@@ -17,7 +17,7 @@ function actualApi() {
   return {
     snapshot: () => fx.engine.snapshot(),
     action: (type: string, payload: Record<string, unknown> = {}) => fx.engine.dispatch({ type, payload }),
-    exportUrl: (exportId: string) => `/creator-studio/api/export/${encodeURIComponent(exportId)}`,
+    exportUrl: (exportId: string, fileKey?: string) => `/creator-studio/api/export/${encodeURIComponent(exportId)}${fileKey ? `/files/${encodeURIComponent(fileKey)}` : ''}`,
   };
 }
 
@@ -130,15 +130,22 @@ describe('App shell and integration', () => {
     fireEvent.change(screen.getByLabelText('确认备注'), { target: { value: '端到端验证通过' } });
     fireEvent.click(screen.getByRole('button', { name: /确认通过并锁定版本/ }));
 
-    expect(await screen.findByRole('button', { name: '导出 JSON 内容包' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '导出 JSON 内容包' }));
-    const download = await screen.findByRole('link', { name: /下载 JSON 内容包/ });
-    expect(download.getAttribute('href')).toMatch(/^\/creator-studio\/api\/export\/export_/);
+    expect(await screen.findByRole('button', { name: '导出发布文件' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '导出发布文件' }));
+    const download = await screen.findByRole('link', { name: '下载小红书图文发布稿 TXT' });
+    expect(download.getAttribute('href')).toMatch(/^\/creator-studio\/api\/export\/export_[^/]+\/files\/xiaohongshu$/);
+    expect(screen.getByRole('link', { name: '下载X thread发布稿 TXT' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '下载发布清单 TXT' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '下载 JSON 校验包', hidden: true })).toBeTruthy();
     expect((await screen.findAllByText(/已导出/)).length).toBeGreaterThan(0);
     const snapshot = await fx.engine.snapshot();
     const created = snapshot.projects.find(project => project.title === 'App 端到端测试');
     expect(created?.status).toBe('exported');
-    expect(snapshot.exports.some(record => record.projectId === created?.id)).toBe(true);
+    const record = snapshot.exports.find(item => item.projectId === created?.id)!;
+    expect(record.publishFiles?.map(file => file.key)).toEqual(['manifest', 'xiaohongshu', 'x']);
+    const text = await fx.engine.readExportFile(record.id, 'x');
+    expect(text.text).toContain('【标题】');
+    expect(text.text).toContain('【正文（含话题标签）】');
   });
 
   it('surfaces an action error as a toast and keeps the edit modal open', async () => {

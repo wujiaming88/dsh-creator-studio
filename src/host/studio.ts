@@ -7,6 +7,7 @@ import type {
   Activity,
   Approval,
   ChannelPack,
+  ExportFile,
   ExportRecord,
   MediaCapability,
   MediaGeneration,
@@ -24,6 +25,7 @@ import type {
 import { buildContent, buildVariantFromMaster, charCount, countErrors, clip, evaluateProject } from './generator';
 import { generateWithModel } from './model-generation';
 import { LlmCallError, type LlmBridge } from './llm';
+import { buildPublishExport } from './publish-export';
 import { MediaCallError, mediaExtension, mediaMime, type MediaBridge, type MediaCall, type MediaSubmission } from './media';
 import { ensureMediaLibrary } from './media-library';
 import { createSeedData } from './seed';
@@ -669,17 +671,21 @@ export class StudioEngine {
   private async exportProject(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const project = this.project(data, payload);
     if (project.status !== 'approved') {
-      throw new StudioError('请先完成人工确认，再导出内容包。', 'INVALID_STATE');
+      throw new StudioError('请先完成人工确认，再导出发布文件。', 'INVALID_STATE');
     }
     const now = this.now();
     const exportId = this.makeId('export');
+    const version = data.exports.filter(item => item.projectId === project.id).length + 1;
+    const selectedChannels = clone(data.channels.filter(channel => project.channelIds.includes(channel.id)));
+    const publishOutputs = buildPublishExport({ exportId, version, exportedAt: now, project, channels: selectedChannels });
+    const publishFiles: ExportFile[] = publishOutputs.map(({ text: _text, ...file }) => file);
     const approval = clone(project.approval);
     const baseBundle = {
       format: 'dsh-creator-studio.export',
       formatVersion: 1,
       exportedAt: now,
       project: clone(project),
-      channels: clone(data.channels.filter(channel => project.channelIds.includes(channel.id))),
+      channels: selectedChannels,
       approval,
       review: clone(project.review),
       workflow: clone(project.workflowSnapshot ?? this.projectWorkflow(data, project)),
@@ -694,23 +700,27 @@ export class StudioEngine {
     const fileName = `${exportId}.json`;
     await mkdir(this.exportsDir, { recursive: true });
     await writeFile(path.join(this.exportsDir, safeFilePart(fileName)), fileText, 'utf8');
+    for (const publishFile of publishOutputs) {
+      await writeFile(path.join(this.exportsDir, safeFilePart(publishFile.fileName)), publishFile.text, 'utf8');
+    }
     const bytes = Buffer.byteLength(fileText, 'utf8');
     const record: ExportRecord = {
       id: exportId,
       projectId: project.id,
       title: project.title,
-      version: data.exports.filter(item => item.projectId === project.id).length + 1,
+      version,
       hash: sha256(fileText),
       createdAt: now,
       fileName,
       bytes,
+      publishFiles,
     };
     project.status = 'exported';
     project.exportId = exportId;
     project.updatedAt = now;
     data.exports.unshift(record);
     this.syncRun(data, project);
-    this.log(data, 'export', `《${project.title}》已导出内容包 v${record.version}。`, project.id);
+    this.log(data, 'export', `《${project.title}》已导出发布文件 v${record.version}。`, project.id);
     return { projectId: project.id, exportId };
   }
 
@@ -1143,6 +1153,23 @@ export class StudioEngine {
     const safeName = safeFilePart(record.fileName);
     const text = await readFile(path.join(this.exportsDir, safeName), 'utf8');
     return { record, text };
+  }
+
+  async readExportFile(exportId: string, fileKey: string): Promise<{ record: ExportRecord; file: ExportFile; text: string }> {
+    await this.init();
+    const record = clone((this.data as StudioData).exports.find(item => item.id === exportId));
+    if (!record) throw new StudioError('找不到这个导出包。', 'NOT_FOUND');
+    const file = record.publishFiles?.find(item => item.key === fileKey);
+    if (!file) throw new StudioError('找不到这个发布文件。', 'NOT_FOUND');
+    const safeName = safeFilePart(file.fileName);
+    let text: string;
+    try {
+      text = await readFile(path.join(this.exportsDir, safeName), 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new StudioError('发布文件不存在。', 'NOT_FOUND');
+      throw new StudioError(`读取发布文件失败：${errorMessage(error)}`, 'IO_ERROR');
+    }
+    return { record, file: clone(file), text };
   }
 }
 

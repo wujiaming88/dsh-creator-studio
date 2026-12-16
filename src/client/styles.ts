@@ -938,6 +938,19 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-exportBox { margin-top: 14px; padding: 14px 0 0; border: 0; border-top: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
 .cs-exportName { font-size: 13px; font-weight: 500; }
 .cs-exportMeta { margin-top: 5px; font-size: 12px; line-height: 1.55; }
+.cs-publishHint { margin-top: 8px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-publishList { display: grid; gap: 0; margin-top: 12px; border-top: 1px solid var(--cs-border); }
+.cs-shell a.cs-publishFile { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding: 9px 0; border-bottom: 1px solid var(--cs-border); color: var(--cs-text); }
+.cs-shell a.cs-publishFile:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cs-publishFileMain { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 550; }
+.cs-publishFileMeta { flex: none; color: var(--cs-muted); font-size: 11px; font-weight: 400; }
+.cs-shell a.cs-publishFile--manifest .cs-publishFileMain { color: var(--cs-muted); font-weight: 450; }
+.cs-shell a.cs-publishFile--manifest:hover .cs-publishFileMain { color: var(--cs-text); }
+.cs-audit { margin-top: 12px; color: var(--cs-muted); font-size: 11.5px; }
+.cs-audit > summary { cursor: pointer; width: fit-content; }
+.cs-audit > summary:hover { color: var(--cs-text); }
+.cs-auditBody { display: grid; gap: 4px; margin-top: 6px; line-height: 1.55; overflow-wrap: anywhere; }
+.cs-shell a.cs-auditLink { color: var(--cs-text); text-decoration: underline; text-underline-offset: 2px; width: fit-content; }
 .cs-sourceList { gap: 0; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--cs-border); }
 .cs-sourceTitle { margin-bottom: 2px; color: var(--cs-muted); font-size: 12px; font-weight: 500; letter-spacing: .01em; }
 .cs-sourceCard { gap: 10px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }

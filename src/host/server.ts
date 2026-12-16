@@ -138,6 +138,18 @@ export function createStudioHandler(engine: StudioEngine): StudioHandler {
         return sendJson(res, 200, response);
       }
 
+      const exportFileMatch = /^\/export\/([^/]+)\/files\/([^/]+)$/.exec(pathname);
+      if (exportFileMatch) {
+        if (method !== 'GET') return methodNotAllowed(res, 'GET');
+        const exportId = decodeURIComponent(exportFileMatch[1]);
+        const fileKey = decodeURIComponent(exportFileMatch[2]);
+        const { file, text } = await engine.readExportFile(exportId, fileKey);
+        return sendText(res, 200, text, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${file.fileName}"`,
+        });
+      }
+
       const exportMatch = /^\/export\/([^/]+)$/.exec(pathname);
       if (exportMatch) {
         if (method !== 'GET') return methodNotAllowed(res, 'GET');

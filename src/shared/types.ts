@@ -237,6 +237,18 @@ export interface ExportRecord {
   createdAt: string;
   fileName: string;
   bytes: number;
+  /** Human-readable UTF-8 files generated for manual publishing. Absent on old exports. */
+  publishFiles?: ExportFile[];
+}
+
+export interface ExportFile {
+  /** `manifest` or a channel id. Used in the download URL. */
+  key: string;
+  kind: 'manifest' | 'channel';
+  label: string;
+  channelId?: string;
+  fileName: string;
+  bytes: number;
 }
 
 export interface MediaGeneration {
@@ -296,6 +308,6 @@ export interface ActionResponse {
 export interface ApiLike {
   snapshot(): Promise<StudioData>;
   action(type: string, payload?: Record<string, unknown>): Promise<ActionResponse>;
-  exportUrl(exportId: string): string;
+  exportUrl(exportId: string, fileKey?: string): string;
   mediaUrl?(mediaId: string): string;
 }

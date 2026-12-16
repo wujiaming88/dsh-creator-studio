@@ -1372,8 +1372,9 @@
           body: JSON.stringify({ type, payload })
         });
       },
-      exportUrl(exportId) {
-        return `${base}/export/${encodeURIComponent(exportId)}`;
+      exportUrl(exportId, fileKey) {
+        const basePath = `${base}/export/${encodeURIComponent(exportId)}`;
+        return fileKey ? `${basePath}/files/${encodeURIComponent(fileKey)}` : basePath;
       },
       mediaUrl(mediaId) {
         return `${base}/media/${encodeURIComponent(mediaId)}`;
@@ -1420,13 +1421,13 @@
     idea: { label: "\u5F85\u751F\u6210", tone: "neutral", hint: "\u8FD8\u6CA1\u6709\u521D\u7A3F\uFF0C\u5148\u628A\u7B80\u62A5\u5199\u6E05\u695A\u3002" },
     in_review: { label: "\u5F85\u786E\u8BA4", tone: "warning", hint: "\u81EA\u52A8\u6821\u9A8C\u5DF2\u901A\u8FC7\uFF0C\u7B49\u4F60\u786E\u8BA4\u8FD9\u4E2A\u7248\u672C\u3002" },
     needs_changes: { label: "\u5F85\u4FEE\u6539", tone: "danger", hint: "\u6709\u786C\u95EE\u9898\u9700\u8981\u89E3\u51B3\uFF0C\u4FEE\u6539\u540E\u518D\u9001\u5BA1\u3002" },
-    approved: { label: "\u5DF2\u786E\u8BA4", tone: "success", hint: "\u4EBA\u5DE5\u786E\u8BA4\u5DF2\u7ED1\u5B9A\u5230\u8FD9\u4E2A\u7248\u672C\uFF0C\u53EF\u4EE5\u5BFC\u51FA\u3002" },
-    exported: { label: "\u5DF2\u5BFC\u51FA", tone: "info", hint: "\u5DF2\u751F\u6210\u5E26\u7248\u672C\u53F7\u4E0E\u54C8\u5E0C\u7684\u5185\u5BB9\u5305\u3002" }
+    approved: { label: "\u5DF2\u786E\u8BA4", tone: "success", hint: "\u4EBA\u5DE5\u786E\u8BA4\u5DF2\u7ED1\u5B9A\u5230\u8FD9\u4E2A\u7248\u672C\uFF0C\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6\u3002" },
+    exported: { label: "\u5DF2\u5BFC\u51FA", tone: "info", hint: "\u53D1\u5E03\u6587\u4EF6\u5DF2\u751F\u6210\uFF0C\u53EF\u76F4\u63A5\u590D\u5236\u53D1\u5E03\u3002" }
   };
   var RUN_STATUS = {
     waiting_confirmation: { label: "\u7B49\u5F85\u786E\u8BA4", tone: "warning", hint: "\u5185\u5BB9\u5DF2\u7ECF\u51C6\u5907\u597D\uFF0C\u7B49\u5F85\u521B\u4F5C\u8005\u786E\u8BA4\u3002" },
-    ready_to_export: { label: "\u53EF\u4EE5\u5BFC\u51FA", tone: "success", hint: "\u4EBA\u5DE5\u786E\u8BA4\u5DF2\u5B8C\u6210\uFF0C\u53EF\u4EE5\u751F\u6210\u5185\u5BB9\u5305\u3002" },
-    completed: { label: "\u5DF2\u5B8C\u6210", tone: "info", hint: "\u5BFC\u51FA\u5305\u5DF2\u751F\u6210\u5E76\u7559\u6863\u3002" },
+    ready_to_export: { label: "\u53EF\u4EE5\u5BFC\u51FA", tone: "success", hint: "\u4EBA\u5DE5\u786E\u8BA4\u5DF2\u5B8C\u6210\uFF0C\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6\u3002" },
+    completed: { label: "\u5DF2\u5B8C\u6210", tone: "info", hint: "\u53D1\u5E03\u6587\u4EF6\u5DF2\u751F\u6210\u5E76\u7559\u6863\u3002" },
     needs_attention: { label: "\u9700\u8981\u5904\u7406", tone: "danger", hint: "\u6709\u786C\u95EE\u9898\u6216\u5185\u5BB9\u88AB\u9000\u56DE\u4FEE\u6539\u3002" }
   };
   var MODEL_CAPABILITY_LABEL = {
@@ -1834,7 +1835,7 @@
       const tasks = [];
       if (waiting.length) tasks.push({ id: "waiting", icon: "shield", title: `\u786E\u8BA4 ${waiting.length} \u7BC7\u5185\u5BB9`, sub: "\u6821\u9A8C\u5DF2\u901A\u8FC7", onClick: () => onOpenProject(waiting[0].id) });
       if (needs.length) tasks.push({ id: "needs", icon: "alert", title: `\u4FEE\u6539 ${needs.length} \u7BC7\u5185\u5BB9`, sub: "\u6709\u5F85\u5904\u7406\u7684\u786C\u95EE\u9898", onClick: () => onOpenProject(needs[0].id) });
-      if (approved.length) tasks.push({ id: "approved", icon: "download", title: `\u5BFC\u51FA ${approved.length} \u4E2A\u5185\u5BB9\u5305`, sub: "\u5DF2\u786E\u8BA4", onClick: () => onOpenProject(approved[0].id) });
+      if (approved.length) tasks.push({ id: "approved", icon: "download", title: `\u5BFC\u51FA ${approved.length} \u4E2A\u53D1\u5E03\u6587\u4EF6`, sub: "\u5DF2\u786E\u8BA4", onClick: () => onOpenProject(approved[0].id) });
       if (pendingSkills) tasks.push({ id: "skills", icon: "skill", title: `\u53D1\u5E03 ${pendingSkills} \u4E2A Skill`, sub: "\u8349\u7A3F\u5DF2\u6539\u597D", onClick: () => onNavigate("skills") });
       const statItems = [
         ["\u5F85\u5904\u7406", pendingTotal],
@@ -2343,7 +2344,10 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const warnings = warningCount(review);
       const staleVariants = project.variants.filter((item) => item.stale);
       const exportRecord = project.exportId ? snapshot.exports.find((item) => item.id === project.exportId) ?? null : null;
-      const stageLabels = ["\u9009\u9898\u7B80\u62A5", "\u751F\u6210\u521D\u7A3F", "\u81EA\u52A8\u5BA1\u7A3F", "\u4EBA\u5DE5\u786E\u8BA4", "\u5BFC\u51FA\u5305"];
+      const publishFiles = exportRecord?.publishFiles ?? [];
+      const channelFiles = publishFiles.filter((file) => file.kind === "channel");
+      const manifestFile = publishFiles.find((file) => file.kind === "manifest");
+      const stageLabels = ["\u9009\u9898\u7B80\u62A5", "\u751F\u6210\u521D\u7A3F", "\u81EA\u52A8\u5BA1\u7A3F", "\u4EBA\u5DE5\u786E\u8BA4", "\u5BFC\u51FA\u53D1\u5E03"];
       const currentStage = stageIndex(project.status);
       async function startGeneration() {
         await runAction("project.generate", { projectId: project.id }, "\u521D\u7A3F\u5DF2\u751F\u6210\uFF0C\u53EF\u4EE5\u5F00\u59CB\u5BA1\u9605\u3002");
@@ -2355,7 +2359,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         await runAction("project.requestChanges", { projectId: project.id }, "\u5DF2\u9000\u56DE\u4FEE\u6539\uFF0C\u539F\u786E\u8BA4\u4E0D\u4F1A\u751F\u6548\u3002");
       }
       async function exportBundle() {
-        await runAction("project.export", { projectId: project.id }, "\u5185\u5BB9\u5305\u5DF2\u751F\u6210\uFF0C\u53EF\u4EE5\u4E0B\u8F7D\u3002");
+        await runAction("project.export", { projectId: project.id }, "\u53D1\u5E03\u6587\u4EF6\u5DF2\u751F\u6210\uFF0C\u53EF\u4EE5\u4E0B\u8F7D\u3002");
       }
       async function regenerateVariant() {
         if (!activeChannel) return;
@@ -2584,13 +2588,88 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     project.approval.note ? ` \xB7 \u201C${project.approval.note}\u201D` : ""
                   ] })
                 ] }) : null,
-                project.status === "approved" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_jsx_runtime2.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: exportBundle, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
-                  " \u5BFC\u51FA JSON \u5185\u5BB9\u5305"
-                ] }) }) }) : null,
-                project.status === "exported" ? exportRecord ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportBox", children: [
+                project.status === "approved" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-publishHint", children: "\u6309\u6E20\u9053\u751F\u6210\u53EF\u76F4\u63A5\u590D\u5236\u7684 TXT \u53D1\u5E03\u7A3F\u4E0E\u53D1\u5E03\u6E05\u5355\uFF1BJSON \u4EC5\u7559\u4F5C\u7248\u672C\u6821\u9A8C\u3002" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: exportBundle, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
+                    " \u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6"
+                  ] }) })
+                ] }) : null,
+                project.status === "exported" ? exportRecord ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-exportBox", children: publishFiles.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportName", children: [
-                    "\u5185\u5BB9\u5305 v",
+                    "\u53D1\u5E03\u6587\u4EF6 v",
+                    exportRecord.version,
+                    " \xB7 ",
+                    channelFiles.length,
+                    " \u4E2A\u6E20\u9053"
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportMeta", children: [
+                    relativeTime(exportRecord.createdAt),
+                    " \xB7 \u5DF2\u786E\u8BA4\u7248\u672C\uFF0C\u53EF\u76F4\u63A5\u590D\u5236\u53D1\u5E03"
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-publishList", children: [
+                    channelFiles.map((file) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+                      "a",
+                      {
+                        className: "cs-publishFile",
+                        href: exportUrl(exportRecord.id, file.key),
+                        download: true,
+                        "aria-label": `\u4E0B\u8F7D${file.label}\u53D1\u5E03\u7A3F TXT`,
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMain", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 14 }),
+                            " ",
+                            file.label
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMeta", children: [
+                            "TXT \xB7 ",
+                            file.bytes,
+                            " \u5B57\u8282"
+                          ] })
+                        ]
+                      },
+                      file.key
+                    )),
+                    manifestFile ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+                      "a",
+                      {
+                        className: "cs-publishFile cs-publishFile--manifest",
+                        href: exportUrl(exportRecord.id, manifestFile.key),
+                        download: true,
+                        "aria-label": "\u4E0B\u8F7D\u53D1\u5E03\u6E05\u5355 TXT",
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMain", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "file", size: 14 }),
+                            " ",
+                            manifestFile.label
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMeta", children: [
+                            "TXT \xB7 ",
+                            manifestFile.bytes,
+                            " \u5B57\u8282"
+                          ] })
+                        ]
+                      }
+                    ) : null
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-publishHint", children: "\u6253\u5F00\u5BF9\u5E94\u6E20\u9053\u7684 .txt\uFF0C\u5206\u522B\u590D\u5236\u3010\u6807\u9898\u3011\u548C\u3010\u6B63\u6587\uFF08\u542B\u8BDD\u9898\u6807\u7B7E\uFF09\u3011\u3002\u4E0D\u4F1A\u81EA\u52A8\u53D1\u5E03\u5230\u5E73\u53F0\u3002" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("details", { className: "cs-audit", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("summary", { children: "\u7248\u672C\u6821\u9A8C\u8BB0\u5F55\uFF08JSON\uFF09" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-auditBody", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
+                        exportRecord.fileName,
+                        " \xB7 ",
+                        exportRecord.bytes,
+                        " \u5B57\u8282 \xB7 sha256 ",
+                        exportRecord.hash.slice(0, 12),
+                        "\u2026"
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { className: "cs-auditLink", href: exportUrl(exportRecord.id), download: true, children: "\u4E0B\u8F7D JSON \u6821\u9A8C\u5305" })
+                    ] })
+                  ] })
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportName", children: [
+                    "\u6821\u9A8C\u8BB0\u5F55 v",
                     exportRecord.version,
                     " \xB7 ",
                     exportRecord.fileName
@@ -2603,11 +2682,12 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     exportRecord.hash.slice(0, 12),
                     "\u2026"
                   ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-publishHint", children: "\u8FD9\u662F\u65E7\u7248 JSON \u5BFC\u51FA\uFF0C\u6CA1\u6709\u53EF\u76F4\u63A5\u590D\u5236\u7684\u53D1\u5E03\u7A3F\u3002\u518D\u6B21\u786E\u8BA4\u540E\u53EF\u751F\u6210 TXT \u53D1\u5E03\u6587\u4EF6\u3002" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("a", { className: "cs-btn cs-btn--primary", href: exportUrl(exportRecord.id), download: true, children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
-                    " \u4E0B\u8F7D JSON \u5185\u5BB9\u5305"
+                    " \u4E0B\u8F7D JSON \u6821\u9A8C\u5305"
                   ] }) })
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: "\u5BFC\u51FA\u8BB0\u5F55\u7F3A\u5931\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4\u540E\u518D\u5BFC\u51FA\u3002" }) : null
+                ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: "\u5BFC\u51FA\u8BB0\u5F55\u7F3A\u5931\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4\u540E\u518D\u5BFC\u51FA\u3002" }) : null
               ] })
             ] })
           ] })
@@ -4769,6 +4849,19 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-exportBox { margin-top: 14px; padding: 14px 0 0; border: 0; border-top: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
 .cs-exportName { font-size: 13px; font-weight: 500; }
 .cs-exportMeta { margin-top: 5px; font-size: 12px; line-height: 1.55; }
+.cs-publishHint { margin-top: 8px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-publishList { display: grid; gap: 0; margin-top: 12px; border-top: 1px solid var(--cs-border); }
+.cs-shell a.cs-publishFile { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding: 9px 0; border-bottom: 1px solid var(--cs-border); color: var(--cs-text); }
+.cs-shell a.cs-publishFile:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cs-publishFileMain { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 550; }
+.cs-publishFileMeta { flex: none; color: var(--cs-muted); font-size: 11px; font-weight: 400; }
+.cs-shell a.cs-publishFile--manifest .cs-publishFileMain { color: var(--cs-muted); font-weight: 450; }
+.cs-shell a.cs-publishFile--manifest:hover .cs-publishFileMain { color: var(--cs-text); }
+.cs-audit { margin-top: 12px; color: var(--cs-muted); font-size: 11.5px; }
+.cs-audit > summary { cursor: pointer; width: fit-content; }
+.cs-audit > summary:hover { color: var(--cs-text); }
+.cs-auditBody { display: grid; gap: 4px; margin-top: 6px; line-height: 1.55; overflow-wrap: anywhere; }
+.cs-shell a.cs-auditLink { color: var(--cs-text); text-decoration: underline; text-underline-offset: 2px; width: fit-content; }
 .cs-sourceList { gap: 0; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--cs-border); }
 .cs-sourceTitle { margin-bottom: 2px; color: var(--cs-muted); font-size: 12px; font-weight: 500; letter-spacing: .01em; }
 .cs-sourceCard { gap: 10px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
@@ -5199,7 +5292,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
                 setProjectId(null);
               },
               runAction,
-              exportUrl: (exportId) => api.exportUrl(exportId)
+              exportUrl: (exportId, fileKey) => api.exportUrl(exportId, fileKey)
             },
             project.id
           ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(

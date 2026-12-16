@@ -602,6 +602,133 @@ async function generateWithModel(input) {
   };
 }
 
+// src/host/publish-export.ts
+function characters(text) {
+  return Array.from(text).length;
+}
+function localDisplayTime(iso) {
+  if (!iso) return "\u672A\u8BB0\u5F55";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const beijing = new Date(date.getTime() + 8 * 60 * 60 * 1e3).toISOString();
+  return `${beijing.slice(0, 10)} ${beijing.slice(11, 16)}\uFF08\u5317\u4EAC\u65F6\u95F4\uFF09`;
+}
+function normalizeHashtags(hashtags) {
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const raw of hashtags ?? []) {
+    const tag = raw.trim();
+    if (!tag) continue;
+    const normalized = tag.startsWith("#") ? tag : `#${tag}`;
+    if (normalized === "#") continue;
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    result.push(normalized);
+  }
+  return result;
+}
+function bodyWithHashtags(variant) {
+  const body = variant.body.trimEnd();
+  const missing = normalizeHashtags(variant.hashtags).filter((tag) => !body.includes(tag));
+  if (!missing.length) return body;
+  const lines = body.split("\n");
+  const lastLine = lines[lines.length - 1].trim();
+  if (/^(?:#[^\s#]+\s*)+$/u.test(lastLine)) {
+    lines[lines.length - 1] = `${lines[lines.length - 1].trimEnd()} ${missing.join(" ")}`;
+    return lines.join("\n");
+  }
+  return `${body}
+
+${missing.join(" ")}`;
+}
+function channelFileName(exportId, channelId) {
+  return `${exportId}-${channelId}.txt`;
+}
+function channelText(input, channel, variant) {
+  const confirmation = confirmationLines(input);
+  return [
+    `\u300A${input.project.title}\u300B \xB7 ${channel.name}\u53D1\u5E03\u7A3F`,
+    `\u7248\u672C v${input.version} \xB7 \u5BFC\u51FA\u7F16\u53F7 ${input.exportId}`,
+    `\u786E\u8BA4\u4EBA\uFF1A${confirmation.by} \xB7 \u786E\u8BA4\u65F6\u95F4\uFF1A${confirmation.time}`,
+    "",
+    "\u3010\u6807\u9898\u3011",
+    variant.title,
+    "",
+    "\u3010\u6B63\u6587\uFF08\u542B\u8BDD\u9898\u6807\u7B7E\uFF09\u3011",
+    bodyWithHashtags(variant),
+    ""
+  ].join("\n");
+}
+function confirmationLines(input) {
+  const approval = input.project.approval;
+  return {
+    by: approval?.by ?? "\u672C\u5730\u521B\u4F5C\u8005",
+    time: localDisplayTime(approval?.at ?? input.exportedAt)
+  };
+}
+function manifestText(input, summaries) {
+  const approval = input.project.approval;
+  const confirmation = confirmationLines(input);
+  const lines = [
+    `\u300A${input.project.title}\u300B\u53D1\u5E03\u6E05\u5355`,
+    `\u7248\u672C v${input.version} \xB7 \u5BFC\u51FA\u7F16\u53F7 ${input.exportId}`,
+    `\u786E\u8BA4\u4EBA\uFF1A${confirmation.by} \xB7 \u786E\u8BA4\u65F6\u95F4\uFF1A${confirmation.time}`
+  ];
+  if (approval?.note) lines.push(`\u786E\u8BA4\u5907\u6CE8\uFF1A${approval.note}`);
+  lines.push(
+    "",
+    "\u53D1\u5E03\u6587\u4EF6",
+    ...summaries,
+    "- \u53D1\u5E03\u6E05\u5355 \u2192 \u672C\u6587\u4EF6",
+    "",
+    "\u600E\u4E48\u7528",
+    "1. \u6253\u5F00\u5BF9\u5E94\u6E20\u9053\u7684 .txt \u6587\u4EF6\uFF0C\u5206\u522B\u590D\u5236\u3010\u6807\u9898\u3011\u548C\u3010\u6B63\u6587\uFF08\u542B\u8BDD\u9898\u6807\u7B7E\uFF09\u3011\u3002",
+    "2. \u5C0F\u7EA2\u4E66\u7B49\u5E73\u53F0\u7684\u6807\u9898\u548C\u6B63\u6587\u5206\u5F00\u586B\u5199\uFF1B\u8BF7\u4EE5\u5BF9\u5E94\u5E73\u53F0\u5F53\u524D\u7F16\u8F91\u5668\u4E3A\u51C6\u3002",
+    "3. X thread \u6CA1\u6709\u72EC\u7ACB\u6807\u9898\u680F\uFF1B\u6807\u9898\u4F9B\u5F52\u6863\u6216\u9996\u5E16\u53C2\u8003\uFF0C\u6B63\u6587\u53EF\u76F4\u63A5\u4F5C\u4E3A\u7EBF\u7A0B\u6587\u6848\u3002",
+    "4. \u8BDD\u9898\u6807\u7B7E\u5DF2\u5E76\u5165\u6B63\u6587\uFF1B\u82E5\u6B63\u6587\u539F\u672C\u5DF2\u542B\u6807\u7B7E\uFF0C\u4E0D\u4F1A\u91CD\u590D\u6DFB\u52A0\u3002",
+    "5. \u8FD9\u662F\u4EBA\u5DE5\u53D1\u5E03\u7528\u7684\u6587\u5B57\u7A3F\uFF1BCreator Studio \u4E0D\u4F1A\u81EA\u52A8\u767B\u5F55\u6216\u53D1\u5E03\u5230\u5E73\u53F0\uFF0C\u4E5F\u4E0D\u5305\u542B\u672A\u7ED1\u5B9A\u5230\u8BE5\u6E20\u9053\u7684\u5A92\u4F53\u6587\u4EF6\u3002",
+    "",
+    "\u6821\u9A8C\u6587\u4EF6",
+    `- ${input.exportId}.json \u2192 \u4EC5\u7528\u4E8E\u7248\u672C\u6821\u9A8C / \u5F52\u6863\uFF08contentHash \u4E0E approval\uFF09\uFF0C\u4E0D\u662F\u53D1\u5E03\u7A3F\u3002`,
+    ""
+  );
+  return lines.join("\n");
+}
+function buildPublishExport(input) {
+  const channelFiles = [];
+  const summaries = [];
+  for (const channel of input.channels) {
+    const variant = input.project.variants.find((item) => item.channelId === channel.id);
+    if (!variant) continue;
+    const text = channelText(input, channel, variant);
+    const fileName = channelFileName(input.exportId, channel.id);
+    channelFiles.push({
+      key: channel.id,
+      kind: "channel",
+      label: channel.name,
+      channelId: channel.id,
+      fileName,
+      bytes: Buffer.byteLength(text, "utf8"),
+      text
+    });
+    summaries.push(
+      `- ${channel.name} \u2192 ${fileName}\uFF08\u6807\u9898 ${characters(variant.title)} \u5B57 \xB7 \u6B63\u6587 ${characters(variant.body)} \u5B57 \xB7 ${normalizeHashtags(variant.hashtags).length} \u4E2A\u6807\u7B7E\uFF09`
+    );
+  }
+  const manifestFileName = `${input.exportId}-manifest.txt`;
+  const manifest = {
+    key: "manifest",
+    kind: "manifest",
+    label: "\u53D1\u5E03\u6E05\u5355",
+    fileName: manifestFileName,
+    bytes: 0,
+    text: ""
+  };
+  manifest.text = manifestText(input, summaries);
+  manifest.bytes = Buffer.byteLength(manifest.text, "utf8");
+  return [manifest, ...channelFiles];
+}
+
 // src/host/media.ts
 var MediaCallError = class extends Error {
   code;
@@ -1243,7 +1370,7 @@ function refreshRun(run, project, now, workflow) {
         break;
       case "export":
         status = exported ? "done" : confirmed ? "active" : "waiting";
-        detail = exported ? "\u5DF2\u751F\u6210\u5E26\u7248\u672C\u53F7\u4E0E\u54C8\u5E0C\u7684\u5BFC\u51FA\u5305\u3002" : confirmed ? "\u53EF\u4EE5\u5BFC\u51FA JSON \u5185\u5BB9\u5305\u3002" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002";
+        detail = exported ? "\u5DF2\u751F\u6210\u53D1\u5E03\u6587\u4EF6\u4E0E JSON \u6821\u9A8C\u8BB0\u5F55\u3002" : confirmed ? "\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6\u3002" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002";
         break;
     }
     return {
@@ -2248,17 +2375,21 @@ var StudioEngine = class {
   async exportProject(data, payload) {
     const project = this.project(data, payload);
     if (project.status !== "approved") {
-      throw new StudioError("\u8BF7\u5148\u5B8C\u6210\u4EBA\u5DE5\u786E\u8BA4\uFF0C\u518D\u5BFC\u51FA\u5185\u5BB9\u5305\u3002", "INVALID_STATE");
+      throw new StudioError("\u8BF7\u5148\u5B8C\u6210\u4EBA\u5DE5\u786E\u8BA4\uFF0C\u518D\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6\u3002", "INVALID_STATE");
     }
     const now = this.now();
     const exportId = this.makeId("export");
+    const version = data.exports.filter((item) => item.projectId === project.id).length + 1;
+    const selectedChannels = clone(data.channels.filter((channel) => project.channelIds.includes(channel.id)));
+    const publishOutputs = buildPublishExport({ exportId, version, exportedAt: now, project, channels: selectedChannels });
+    const publishFiles = publishOutputs.map(({ text: _text, ...file }) => file);
     const approval = clone(project.approval);
     const baseBundle = {
       format: "dsh-creator-studio.export",
       formatVersion: 1,
       exportedAt: now,
       project: clone(project),
-      channels: clone(data.channels.filter((channel) => project.channelIds.includes(channel.id))),
+      channels: selectedChannels,
       approval,
       review: clone(project.review),
       workflow: clone(project.workflowSnapshot ?? this.projectWorkflow(data, project)),
@@ -2274,23 +2405,27 @@ var StudioEngine = class {
     const fileName = `${exportId}.json`;
     await mkdir(this.exportsDir, { recursive: true });
     await writeFile(path.join(this.exportsDir, safeFilePart(fileName)), fileText, "utf8");
+    for (const publishFile of publishOutputs) {
+      await writeFile(path.join(this.exportsDir, safeFilePart(publishFile.fileName)), publishFile.text, "utf8");
+    }
     const bytes = Buffer.byteLength(fileText, "utf8");
     const record2 = {
       id: exportId,
       projectId: project.id,
       title: project.title,
-      version: data.exports.filter((item) => item.projectId === project.id).length + 1,
+      version,
       hash: sha256(fileText),
       createdAt: now,
       fileName,
-      bytes
+      bytes,
+      publishFiles
     };
     project.status = "exported";
     project.exportId = exportId;
     project.updatedAt = now;
     data.exports.unshift(record2);
     this.syncRun(data, project);
-    this.log(data, "export", `\u300A${project.title}\u300B\u5DF2\u5BFC\u51FA\u5185\u5BB9\u5305 v${record2.version}\u3002`, project.id);
+    this.log(data, "export", `\u300A${project.title}\u300B\u5DF2\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6 v${record2.version}\u3002`, project.id);
     return { projectId: project.id, exportId };
   }
   saveSkillDraft(data, payload) {
@@ -2704,6 +2839,22 @@ var StudioEngine = class {
     const text = await readFile(path.join(this.exportsDir, safeName), "utf8");
     return { record: record2, text };
   }
+  async readExportFile(exportId, fileKey) {
+    await this.init();
+    const record2 = clone(this.data.exports.find((item) => item.id === exportId));
+    if (!record2) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5BFC\u51FA\u5305\u3002", "NOT_FOUND");
+    const file = record2.publishFiles?.find((item) => item.key === fileKey);
+    if (!file) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u53D1\u5E03\u6587\u4EF6\u3002", "NOT_FOUND");
+    const safeName = safeFilePart(file.fileName);
+    let text;
+    try {
+      text = await readFile(path.join(this.exportsDir, safeName), "utf8");
+    } catch (error) {
+      if (error.code === "ENOENT") throw new StudioError("\u53D1\u5E03\u6587\u4EF6\u4E0D\u5B58\u5728\u3002", "NOT_FOUND");
+      throw new StudioError(`\u8BFB\u53D6\u53D1\u5E03\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
+    }
+    return { record: record2, file: clone(file), text };
+  }
 };
 function errorMessage3(error) {
   if (error instanceof StudioError) return error.message;
@@ -2825,6 +2976,17 @@ function createStudioHandler(engine) {
         const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : {};
         const response = await engine.dispatch({ type, payload });
         return sendJson(res, 200, response);
+      }
+      const exportFileMatch = /^\/export\/([^/]+)\/files\/([^/]+)$/.exec(pathname);
+      if (exportFileMatch) {
+        if (method !== "GET") return methodNotAllowed(res, "GET");
+        const exportId = decodeURIComponent(exportFileMatch[1]);
+        const fileKey = decodeURIComponent(exportFileMatch[2]);
+        const { file, text } = await engine.readExportFile(exportId, fileKey);
+        return sendText(res, 200, text, {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${file.fileName}"`
+        });
       }
       const exportMatch = /^\/export\/([^/]+)$/.exec(pathname);
       if (exportMatch) {

@@ -47,7 +47,7 @@ describe('OverviewPage', () => {
     expect(screen.getByText(`修改 ${needs.length} 篇内容`)).toBeTruthy();
     expect(screen.getByText(/发布 \d+ 个 Skill/)).toBeTruthy();
     expect(screen.getByText(`全部选题`)).toBeTruthy();
-    if (approved.length) expect(screen.getByText(`导出 ${approved.length} 个内容包`)).toBeTruthy();
+    if (approved.length) expect(screen.getByText(`导出 ${approved.length} 个发布文件`)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /新建选题$/ }));
     expect(onNewProject).toHaveBeenCalledTimes(1);
@@ -62,7 +62,7 @@ describe('OverviewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`确认 ${waiting.length} 篇内容`) }));
     expect(onOpenProject).toHaveBeenCalledWith(waiting[0].id);
     if (approved.length) {
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`导出 ${approved.length} 个内容包`) }));
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`导出 ${approved.length} 个发布文件`) }));
       expect(onOpenProject).toHaveBeenCalledWith(approved[0].id);
     }
 
@@ -350,16 +350,34 @@ describe('ProjectDetailPage', () => {
     const { unmount } = render(<C.ProjectDetailPage snapshot={fx.rich} project={approved} onBack={vi.fn()} runAction={runAction} exportUrl={id => `/exports/${id}`} />);
     expect(screen.getAllByText('已确认').length).toBeGreaterThan(0);
     expect(screen.getByText(/已由 本地创作者 确认/)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: /导出 JSON 内容包/ })[0]);
+    expect(screen.getByText(/按渠道生成可直接复制的 TXT 发布稿与发布清单/)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /导出发布文件/ })[0]);
     expect(runAction).toHaveBeenCalledWith('project.export', { projectId: approved.id }, expect.any(String));
     unmount();
 
     const exported = fx.rich.projects.find(item => item.id === fx.exportedProjectId)!;
     const record = fx.rich.exports.find(item => item.id === exported.exportId)!;
-    render(<C.ProjectDetailPage snapshot={fx.rich} project={exported} onBack={vi.fn()} runAction={vi.fn()} exportUrl={id => `/exports/${id}`} />);
-    const links = screen.getAllByRole('link', { name: /下载.*内容包/ });
-    expect(links.some(link => link.getAttribute('href') === `/exports/${record.id}`)).toBe(true);
+    const exportUrl = (id: string, fileKey?: string) => fileKey ? `/exports/${id}/files/${fileKey}` : `/exports/${id}`;
+    render(<C.ProjectDetailPage snapshot={fx.rich} project={exported} onBack={vi.fn()} runAction={vi.fn()} exportUrl={exportUrl} />);
+    const channels = record.publishFiles!.filter(file => file.kind === 'channel');
+    expect(channels.length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: `下载${channels[0].label}发布稿 TXT` }).getAttribute('href')).toBe(`/exports/${record.id}/files/${channels[0].key}`);
+    expect(screen.getByRole('link', { name: '下载发布清单 TXT' }).getAttribute('href')).toBe(`/exports/${record.id}/files/manifest`);
+    expect(screen.getByRole('link', { name: '下载 JSON 校验包', hidden: true }).getAttribute('href')).toBe(`/exports/${record.id}`);
     expect(screen.getByText(new RegExp(record.fileName))).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /下载.*内容包/ })).toBeNull();
+  });
+
+  it('keeps legacy JSON exports downloadable and explains why they have no publish files', () => {
+    const exported = fx.rich.projects.find(item => item.id === fx.exportedProjectId)!;
+    const record = fx.rich.exports.find(item => item.id === exported.exportId)!;
+    const legacy = { ...record };
+    delete legacy.publishFiles;
+    const snapshot = { ...fx.rich, exports: fx.rich.exports.map(item => item.id === record.id ? legacy : item) };
+    render(<C.ProjectDetailPage snapshot={snapshot} project={exported} onBack={vi.fn()} runAction={vi.fn()} exportUrl={id => `/exports/${id}`} />);
+    expect(screen.getByText(/旧版 JSON 导出/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /发布稿 TXT/ })).toBeNull();
+    expect(screen.getByRole('link', { name: '下载 JSON 校验包' }).getAttribute('href')).toBe(`/exports/${record.id}`);
   });
 
   it('handles a missing variant, bilibili empty hashtags, source URLs and missing export records', () => {

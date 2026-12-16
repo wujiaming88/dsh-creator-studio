@@ -47,7 +47,7 @@ export function createContentPages(React: any, core: any) {
     const tasks: any[] = [];
     if (waiting.length) tasks.push({ id: 'waiting', icon: 'shield', title: `确认 ${waiting.length} 篇内容`, sub: '校验已通过', onClick: () => onOpenProject(waiting[0].id) });
     if (needs.length) tasks.push({ id: 'needs', icon: 'alert', title: `修改 ${needs.length} 篇内容`, sub: '有待处理的硬问题', onClick: () => onOpenProject(needs[0].id) });
-    if (approved.length) tasks.push({ id: 'approved', icon: 'download', title: `导出 ${approved.length} 个内容包`, sub: '已确认', onClick: () => onOpenProject(approved[0].id) });
+    if (approved.length) tasks.push({ id: 'approved', icon: 'download', title: `导出 ${approved.length} 个发布文件`, sub: '已确认', onClick: () => onOpenProject(approved[0].id) });
     if (pendingSkills) tasks.push({ id: 'skills', icon: 'skill', title: `发布 ${pendingSkills} 个 Skill`, sub: '草稿已改好', onClick: () => onNavigate('skills') });
     const statItems = [
       ['待处理', pendingTotal],
@@ -584,7 +584,10 @@ export function createContentPages(React: any, core: any) {
     const exportRecord = project.exportId
       ? snapshot.exports.find((item: any) => item.id === project.exportId) ?? null
       : null;
-    const stageLabels = ['选题简报', '生成初稿', '自动审稿', '人工确认', '导出包'];
+    const publishFiles = exportRecord?.publishFiles ?? [];
+    const channelFiles = publishFiles.filter((file: any) => file.kind === 'channel');
+    const manifestFile = publishFiles.find((file: any) => file.kind === 'manifest');
+    const stageLabels = ['选题简报', '生成初稿', '自动审稿', '人工确认', '导出发布'];
     const currentStage = stageIndex(project.status);
 
     async function startGeneration() {
@@ -597,7 +600,7 @@ export function createContentPages(React: any, core: any) {
       await runAction('project.requestChanges', { projectId: project.id }, '已退回修改，原确认不会生效。');
     }
     async function exportBundle() {
-      await runAction('project.export', { projectId: project.id }, '内容包已生成，可以下载。');
+      await runAction('project.export', { projectId: project.id }, '发布文件已生成，可以下载。');
     }
     async function regenerateVariant() {
       if (!activeChannel) return;
@@ -886,9 +889,10 @@ export function createContentPages(React: any, core: any) {
 
                   {project.status === 'approved' ? (
                     <>
+                      <div className="cs-publishHint">按渠道生成可直接复制的 TXT 发布稿与发布清单；JSON 仅留作版本校验。</div>
                       <div className="cs-confirmActions">
                         <button type="button" className="cs-btn cs-btn--primary" onClick={exportBundle}>
-                          <Icon name="download" size={15} /> 导出 JSON 内容包
+                          <Icon name="download" size={15} /> 导出发布文件
                         </button>
                       </div>
                     </>
@@ -897,15 +901,58 @@ export function createContentPages(React: any, core: any) {
                   {project.status === 'exported' ? (
                     exportRecord ? (
                       <div className="cs-exportBox">
-                        <div className="cs-exportName">内容包 v{exportRecord.version} · {exportRecord.fileName}</div>
-                        <div className="cs-exportMeta">
-                          {relativeTime(exportRecord.createdAt)} · {exportRecord.bytes} 字节 · sha256 {exportRecord.hash.slice(0, 12)}…
-                        </div>
-                        <div className="cs-confirmActions">
-                          <a className="cs-btn cs-btn--primary" href={exportUrl(exportRecord.id)} download>
-                            <Icon name="download" size={15} /> 下载 JSON 内容包
-                          </a>
-                        </div>
+                        {publishFiles.length ? (
+                          <>
+                            <div className="cs-exportName">发布文件 v{exportRecord.version} · {channelFiles.length} 个渠道</div>
+                            <div className="cs-exportMeta">{relativeTime(exportRecord.createdAt)} · 已确认版本，可直接复制发布</div>
+                            <div className="cs-publishList">
+                              {channelFiles.map((file: any) => (
+                                <a
+                                  key={file.key}
+                                  className="cs-publishFile"
+                                  href={exportUrl(exportRecord.id, file.key)}
+                                  download
+                                  aria-label={`下载${file.label}发布稿 TXT`}
+                                >
+                                  <span className="cs-publishFileMain"><Icon name="download" size={14} /> {file.label}</span>
+                                  <span className="cs-publishFileMeta">TXT · {file.bytes} 字节</span>
+                                </a>
+                              ))}
+                              {manifestFile ? (
+                                <a
+                                  className="cs-publishFile cs-publishFile--manifest"
+                                  href={exportUrl(exportRecord.id, manifestFile.key)}
+                                  download
+                                  aria-label="下载发布清单 TXT"
+                                >
+                                  <span className="cs-publishFileMain"><Icon name="file" size={14} /> {manifestFile.label}</span>
+                                  <span className="cs-publishFileMeta">TXT · {manifestFile.bytes} 字节</span>
+                                </a>
+                              ) : null}
+                            </div>
+                            <div className="cs-publishHint">打开对应渠道的 .txt，分别复制【标题】和【正文（含话题标签）】。不会自动发布到平台。</div>
+                            <details className="cs-audit">
+                              <summary>版本校验记录（JSON）</summary>
+                              <div className="cs-auditBody">
+                                <div>{exportRecord.fileName} · {exportRecord.bytes} 字节 · sha256 {exportRecord.hash.slice(0, 12)}…</div>
+                                <a className="cs-auditLink" href={exportUrl(exportRecord.id)} download>下载 JSON 校验包</a>
+                              </div>
+                            </details>
+                          </>
+                        ) : (
+                          <>
+                            <div className="cs-exportName">校验记录 v{exportRecord.version} · {exportRecord.fileName}</div>
+                            <div className="cs-exportMeta">
+                              {relativeTime(exportRecord.createdAt)} · {exportRecord.bytes} 字节 · sha256 {exportRecord.hash.slice(0, 12)}…
+                            </div>
+                            <div className="cs-publishHint">这是旧版 JSON 导出，没有可直接复制的发布稿。再次确认后可生成 TXT 发布文件。</div>
+                            <div className="cs-confirmActions">
+                              <a className="cs-btn cs-btn--primary" href={exportUrl(exportRecord.id)} download>
+                                <Icon name="download" size={15} /> 下载 JSON 校验包
+                              </a>
+                            </div>
+                          </>
+                        )}
                       </div>
                     ) : (
                       <div className="cs-confirmText">导出记录缺失，请重新确认后再导出。</div>

@@ -159,7 +159,7 @@ export function createClientPlugin(React: any) {
             project={project}
             onBack={() => { setView('content'); setProjectId(null); }}
             runAction={runAction}
-            exportUrl={(exportId: string) => api.exportUrl(exportId)}
+            exportUrl={(exportId: string, fileKey?: string) => api.exportUrl(exportId, fileKey)}
           />
         ) : (
           <content.ContentListPage

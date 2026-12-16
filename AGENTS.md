@@ -6,7 +6,7 @@
 
 - 当前代码是 **v2 视觉 / v3 数据的内容与多模态工作台**（包版本仍为 `0.1.0`，本地数据 `version: 3`，支持 v1 / v2 → v3 自动升级）。`docs/design/` 是早期产品与技术设计，包含尚未实现的路线图，不要当作已实现清单。
 - **文本生成有两条路径**：确定性的 Studio 本地模板，或 DSH 已配置的文本模型。DSH 路径经宿主可选服务 `ctx.get('llm')` / `ctx.get('modelController')`，用一次性 `llm.stream` 生成；不建立 DSH Agent Session，不调用工具，不写 DSH Session 日志，不读取也不保存模型密钥（凭据由 DSH 管理）。`model.catalog` 读取真实目录；选了 DSH 但模型未配置、服务不可用、输出不合法或调用失败时返回明确错误，**不静默回退本地模板**。
-- **真实媒体生成**：初始 Skill 库有 4 个可执行媒体 Skills（Seedream 图像 / Seedance 视频 / Seed Audio 音频 / Seed3D 3D），通过 Skill 页「生成媒体」→ `media.generate` / `media.refresh`。Host 的 `src/host/media.ts` 按火山方舟官方 REST 文档直连模型档案中的 endpoint，默认 `https://ark.cn-beijing.volces.com/api/v3`，模型 ID 在初始模型档案中；凭据引用默认 `ARK_API_KEY`，只通过 `ctx.get('credentials').resolve(ref)`（未注入时仅测试 / 环境变量 fallback）解析，绝不读取密钥值返回 / 记录 / 持久化。图像（2K PNG 无水印）与音频（WAV）同步；视频（720p 16:9 5 秒 MP4）与 3D（medium 细分 OBJ ZIP，需要公网参考图 URL）为异步任务。成功产物下载到 `<root>/media/<mediaId>.<ext>`，记录在 `StudioData.media`；下载 / 轮询失败不提交成功状态。媒体调用不建 DSH Agent Session，不调用工具；只有用户主动点击生成 / 刷新时才会把提示词（3D 还含参考图 URL）发到已配置的方舟端点，可能产生费用。渠道规则只读；任意自定义媒体 API / 参考图编辑 / 批量生成 / 把媒体写入内容稿或导出包仍未实现。
+- **真实媒体生成**：初始 Skill 库有 4 个可执行媒体 Skills（Seedream 图像 / Seedance 视频 / Seed Audio 音频 / Seed3D 3D），通过 Skill 页「生成媒体」→ `media.generate` / `media.refresh`。Host 的 `src/host/media.ts` 按火山方舟官方 REST 文档直连模型档案中的 endpoint，默认 `https://ark.cn-beijing.volces.com/api/v3`，模型 ID 在初始模型档案中；凭据引用默认 `ARK_API_KEY`，只通过 `ctx.get('credentials').resolve(ref)`（未注入时仅测试 / 环境变量 fallback）解析，绝不读取密钥值返回 / 记录 / 持久化。图像（2K PNG 无水印）与音频（WAV）同步；视频（720p 16:9 5 秒 MP4）与 3D（medium 细分 OBJ ZIP，需要公网参考图 URL）为异步任务。成功产物下载到 `<root>/media/<mediaId>.<ext>`，记录在 `StudioData.media`；下载 / 轮询失败不提交成功状态。媒体调用不建 DSH Agent Session，不调用工具；只有用户主动点击生成 / 刷新时才会把提示词（3D 还含参考图 URL）发到已配置的方舟端点，可能产生费用。渠道规则只读；任意自定义媒体 API / 参考图编辑 / 批量生成 / 把媒体写入内容稿或发布包仍未实现（媒体产物尚未绑定到项目渠道）。
 - **DSH 模型读到什么**：`src/host/model-generation.ts` 把创作流里的调研 / 母稿 / 渠道改写 / 审稿步骤指令、步骤绑定的岗位（含指令）、岗位绑定 Skill 的 **stable** 内容、渠道规则，以及单渠道重生成时的已有母稿组成 prompt。人工确认与导出仍是人工闸门，不喂给模型。模型必须返回可解析的 JSON；结构不完整不写回项目。
 - **本地模板不读取**流程指令、岗位或 Skill 文本；它仍是可复现的确定性兜底路径，但会把运行时使用的流程快照记到项目、运行记录与导出包。自动审稿始终由本地确定性规则完成；模型生成不会替代规则审稿，也不代表质量判断。
 - **创作流**：有三个默认流程；六个阶段（调研 / 母稿 / 渠道改写 / 审稿 / 确认 / 导出）固定，不能增删；可编辑流程名称、步骤标题、岗位与指令。界面只允许调整前四个自动阶段的顺序（人工确认 / 导出必须留作后两步）；保存递增 revision，新生成的项目复制当时的 `workflowSnapshot`，之后修改流程不会追溯改写旧项目或已导出包。
@@ -22,7 +22,7 @@
 - **每个受影响页面**在 `pnpm build` 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/<page>.png`），逐项检查：正确性、视觉一致性、边界 / 错误 / 禁用态、可读与可访问性、能力边界文案。在 `docs/UI-ACCEPTANCE.md` 写下「通过 / 有条件通过 / 不通过」、剩余问题和未验证范围；有阻断或「不要」清单问题则修复后重新截图再判定。**全局 token / 共享组件变更必须重截所有受影响页面。**
 - **全局生效**：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次，页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类；不要新建页面级主题、重复 hex、平行的按钮 / 卡片体系。修改设计规则时同步改 `DESIGN.md`、实现、`test/design-contract.test.ts` 与受影响页面截图。
 - 截图只保留 Creator Studio 区域，不得包含 DSH 侧栏的私人会话名、账号或其他产品内容。当前截图验收环境是 DSH Desktop 浅色桌面 / 简体中文 / 桌面宽度；深色、窄屏、英文 UI、键盘 / 读屏手测等未完成范围必须在验收记录里如实标出。当前值仍是**固定浅色主题**，没有深色模式或英文 UI。
-- 快速校验：`pnpm design:check`。它检查 DESIGN.md 结构、token 与 runtime 样式一致性、`AGENTS.md` / `README.md` 的门禁引用，以及 29 张已提交页面截图的评估引用；完整的 `pnpm verify` 也会运行它。
+- 快速校验：`pnpm design:check`。它检查 DESIGN.md 结构、token 与 runtime 样式一致性、`AGENTS.md` / `README.md` 的门禁引用，以及 30 张已提交页面截图的评估引用；完整的 `pnpm verify` 也会运行它。
 
 ## 常用命令
 
@@ -47,6 +47,7 @@ pnpm verify             # typecheck + build + test:coverage + bench，提交前�
 | --- | --- |
 | `src/index.ts` | Host 入口：读取 `studioRoot` / `apiPath`，取可选 `llm` / `modelController` / `credentials`，注入 bridge 并注册 DSH webServer 前缀路由 |
 | `src/host/studio.ts` | `StudioEngine`：v3 状态、21 个动作分发、v1 / v2 → v3 升级、文件持久化、导出与媒体读写 |
+| `src/host/publish-export.ts` | 已确认版本的发布稿生成：渠道标题 / 正文 TXT、标签去重补齐、发布清单与字节数 |
 | `src/host/workflow.ts` | 三个默认创作流、步骤校验、六步运行记录派生 |
 | `src/host/llm.ts` | DSH 可选服务 bridge：模型目录读取、一次性 `llm.stream`、错误与 usage 处理；不保存密钥 |
 | `src/host/model-generation.ts` | 模型 prompt 组装、严格 JSON 解析、母稿 / 渠道稿规范化；不负责审稿 |
@@ -66,9 +67,10 @@ pnpm verify             # typecheck + build + test:coverage + bench，提交前�
 | `scripts/build.mjs` | esbuild 构建：Host ESM + Client `__ModuleLoader__` IIFE |
 | `scripts/benchmark.ts` | 性能基准脚本（临时目录，不碰真实 profile） |
 | `test/` | Vitest 功能 / UI / 集成 / 设计契约测试 |
-| `docs/screenshots/` | 29 张真实 DSH 窗口截图（已裁剪，不含私人侧栏） |
+| `docs/screenshots/` | 30 张真实 DSH 窗口截图（已裁剪，不含私人侧栏） |
 | `docs/evidence/media/` | 4 次真实 DSH UI 调用的产物、校验数据与 SHA-256 清单 |
 | `docs/evidence/acceptance/` | 整站真实验收：DSH 文本闭环、真实下载导出包、脱敏 manifest 与未覆盖范围 |
+| `docs/evidence/publish-export/` | 发布稿导出的真实窗口下载 TXT / 清单 / JSON 校验记录、SHA-256 与未覆盖范围 |
 
 生成物 `dist/` 被提交以便直接作为 DSH 本地插件目录使用；改源码后必须重新 `pnpm build`（`pnpm verify` 已包含）。不要手改 `dist/` 内容。
 
@@ -79,7 +81,7 @@ pnpm verify             # typecheck + build + test:coverage + bench，提交前�
 3. **生命周期**：`idea → in_review | needs_changes → approved → exported`。确认只能从 `in_review` 且硬问题数为 0；导出只能从 `approved`；修改母稿 / 渠道稿后重新审稿并清空确认与 `exportId`。编辑母稿还标记全部渠道稿 stale 并产生 `stale_variant` 硬问题；单渠道重生成成功只清除该渠道的 stale。`review` 不把 `approved` / `exported` 降级。
 4. **审稿是确定性的**：硬问题阻塞确认，提醒不阻塞；`score = max(0, 100 - 25*errors - 5*warnings)`。不要偷偷引入随机模型或把模型输出当审稿结论。
 5. **Skill**：`draft` 与 `stable` 分离；`publish` 递增版本并追加 `stableHistory`；`rollback` 只能回到上一稳定版；`versions` 历史永不覆盖。不要把草稿保存写成直接改 stable。
-6. **导出包**：JSON 文件写入 `<root>/exports/<exportId>.json`，`formatVersion: 1`；`baseBundle` 包含项目、渠道、确认、审稿、完整 `workflow` 快照与 `generation`（含 engine / provider / model / usage 等），`contentHash` 用 `baseBundle` 计算并与 generator 一起写入；`generator` 为 `dsh-llm` 或 `studio-local-template-engine`。下载前必须经 `safeFilePart` 防路径穿越；已有导出记录不能覆盖。
+6. **导出**：只有 `approved` 能导出。主产物是 `publishFiles` 中每个渠道的 UTF-8 TXT（`【标题】` + `【正文（含话题标签）】`，只补缺失标签、不重复）与 `manifest` 发布清单，文件写入 `<root>/exports/<exportId>-<key>.txt`；`ExportRecord.publishFiles` 只存元数据。JSON 校验文件写入 `<root>/exports/<exportId>.json`，`formatVersion: 1`；`baseBundle` 包含项目、渠道、确认、审稿、完整 `workflow` 快照与 `generation`，`contentHash` 用 `baseBundle` 计算并与 generator 一起写入；JSON 只作版本 / 哈希 / 审批归档，UI 主入口不得改回 JSON-only。下载发布文件只能按记录里的 `publishFiles` key 查表并经 `safeFilePart` 防路径穿越；旧导出没有 `publishFiles` 时保留 JSON 下载并明确标注不是发布稿。导出不含任何未绑定到渠道的媒体，不自动登录或发布。
 7. **数据目录**：`studioRoot` 默认取 `DSH_PROFILE_DIR/data/creator-studio`，否则 `~/.dsh/creator-studio`；状态文件 `studio.json` 为 `version: 3`，媒体产物在 `media/`。测试和基准必须用 `mkdtemp` 临时目录，不能写真实 profile。升级旧数据时保留已有项目与配置，并补齐 workflows / settings / workflowId / 模型 revision / updatedAt / `media: []` / 初始媒体 Skills 与模型档案；未改动的旧岗位文案刷新，用户修改保留。同一路径重复加载要幂等，不重复 bump revision。
 8. **DSH 集成**：Host 入口 `inject = ['webServer']`，并只通过可选的 `ctx.get('llm')` / `ctx.get('modelController')` / `ctx.get('credentials')` 取文本模型与凭据服务；没有 `llm.stream` 时 bridge 为 null，本地模板路径仍可用。媒体缺少凭据 / 模型档案时返回明确 `MEDIA_*` 错误，不假装成功。路由 `kind: 'prefix'`, `auth: 'required'`；新增 `GET /media/:id` 返回原始字节（图像 / 音频 / 视频 inline，3D ZIP attachment，`Content-Type` 由记录 MIME 决定，`X-Content-Type-Options: nosniff`，`Cache-Control: no-store`），只按记录 ID 查表，不拼接文件名 / 用户路径。Client 通过 `slots.inject('main', ...)` 与 `slots.inject('sidebar.panellist', ...)` 注册。主页面 key / 侧栏 id 都是 `creator-studio`。不要把应用挂到 `document.body`，不要用 iframe。
 9. **主题**：固定浅色 Retool 暖炭 / 骨白。v2 样式集中在 `styles.ts` 的 `.cs-shell` token 与 `.cs-*` 类，旧 v1 规则仅作兼容覆盖；不要重新引入 `--dsw-alias-*` 的大面积主题驱动或外部字体 / CDN。样式以内联 `<style>` 随 React 组件卸载移除。

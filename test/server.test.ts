@@ -116,6 +116,31 @@ describe('creator-studio HTTP API', () => {
     expect(bundle.format).toBe('dsh-creator-studio.export');
     expect(bundle.approval.note).toBe('接口确认');
 
+    response = await fetch(`${server.base}${STUDIO_API_PREFIX}/export/${exportId}/files/xiaohongshu`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/plain; charset=utf-8');
+    expect(response.headers.get('content-disposition')).toContain(`attachment; filename="${exportId}-xiaohongshu.txt"`);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const xhsText = await response.text();
+    const xhsVariant = bundle.project.variants.find((item: any) => item.channelId === 'xiaohongshu');
+    expect(xhsText).toContain('【标题】');
+    expect(xhsText).toContain(xhsVariant.title);
+    expect(xhsText).toContain('【正文（含话题标签）】');
+    expect(xhsText).toContain(xhsVariant.hashtags[0]);
+
+    response = await fetch(`${server.base}${STUDIO_API_PREFIX}/export/${exportId}/files/manifest`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/plain; charset=utf-8');
+    expect(response.headers.get('content-disposition')).toContain(`attachment; filename="${exportId}-manifest.txt"`);
+    expect(await response.text()).toContain('这是人工发布用的文字稿');
+
+    response = await fetch(`${server.base}${STUDIO_API_PREFIX}/export/${exportId}/files/missing`);
+    expect(response.status).toBe(404);
+    expect((await response.json()).error.code).toBe('NOT_FOUND');
+    response = await fetch(`${server.base}${STUDIO_API_PREFIX}/export/${exportId}/files/xiaohongshu`, { method: 'POST' });
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET');
+
     response = await fetch(`${server.base}${STUDIO_API_PREFIX}/export/missing`);
     expect(response.status).toBe(404);
     snapshot = await (await fetch(`${server.base}${STUDIO_API_PREFIX}/snapshot`)).json();

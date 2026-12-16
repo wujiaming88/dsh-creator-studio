@@ -12,14 +12,14 @@ export const PROJECT_STATUS: Record<ProjectStatus, StatusMeta> = {
   idea: { label: '待生成', tone: 'neutral', hint: '还没有初稿，先把简报写清楚。' },
   in_review: { label: '待确认', tone: 'warning', hint: '自动校验已通过，等你确认这个版本。' },
   needs_changes: { label: '待修改', tone: 'danger', hint: '有硬问题需要解决，修改后再送审。' },
-  approved: { label: '已确认', tone: 'success', hint: '人工确认已绑定到这个版本，可以导出。' },
-  exported: { label: '已导出', tone: 'info', hint: '已生成带版本号与哈希的内容包。' },
+  approved: { label: '已确认', tone: 'success', hint: '人工确认已绑定到这个版本，可以导出发布文件。' },
+  exported: { label: '已导出', tone: 'info', hint: '发布文件已生成，可直接复制发布。' },
 };
 
 export const RUN_STATUS: Record<Run['status'], StatusMeta> = {
   waiting_confirmation: { label: '等待确认', tone: 'warning', hint: '内容已经准备好，等待创作者确认。' },
-  ready_to_export: { label: '可以导出', tone: 'success', hint: '人工确认已完成，可以生成内容包。' },
-  completed: { label: '已完成', tone: 'info', hint: '导出包已生成并留档。' },
+  ready_to_export: { label: '可以导出', tone: 'success', hint: '人工确认已完成，可以导出发布文件。' },
+  completed: { label: '已完成', tone: 'info', hint: '发布文件已生成并留档。' },
   needs_attention: { label: '需要处理', tone: 'danger', hint: '有硬问题或内容被退回修改。' },
 };
 

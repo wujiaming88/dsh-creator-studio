@@ -52,6 +52,7 @@ const pageScreenshots = [
   'acceptance-review-restored.png',
   'acceptance-approved.png',
   'acceptance-exported.png',
+  'acceptance-publish-files.png',
   'acceptance-skill-draft.png',
   'acceptance-skill-published.png',
   'acceptance-skill-rolledback.png',

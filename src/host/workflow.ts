@@ -166,9 +166,9 @@ export function refreshRun(run: Run, project: Project, now: string, workflow?: W
       case 'export':
         status = exported ? 'done' : confirmed ? 'active' : 'waiting';
         detail = exported
-          ? '已生成带版本号与哈希的导出包。'
+          ? '已生成发布文件与 JSON 校验记录。'
           : confirmed
-            ? '可以导出 JSON 内容包。'
+            ? '可以导出发布文件。'
             : '等待人工确认。';
         break;
     }

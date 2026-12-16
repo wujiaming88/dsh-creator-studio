@@ -1,0 +1,95 @@
+{
+  "kind": "creator-studio.publish-export",
+  "schemaVersion": 1,
+  "recordedOn": "2026-12-17",
+  "timezone": "Asia/Shanghai",
+  "purpose": "Real manual-publishing files exported from the approved DSH text project after replacing the JSON-only export UX.",
+  "project": {
+    "id": "prj_2abcc32eaa9e",
+    "title": "把复杂工作做简单",
+    "usedModel": "ark / deepseek-v4-1-flash-261214",
+    "channels": ["xiaohongshu", "x"]
+  },
+  "approval": {
+    "by": "本地创作者",
+    "at": "2026-12-16T18:29:27.326Z",
+    "note": "发布稿复验：确认渠道稿件中的标题、正文与标签。"
+  },
+  "export": {
+    "id": "export_3c57eba84cbf",
+    "version": 2,
+    "createdAt": "2026-12-16T18:29:37.836Z",
+    "projectStatus": "exported",
+    "auditJson": {
+      "fileName": "export_3c57eba84cbf.json",
+      "bytes": 13306,
+      "sha256": "6cc8e86a467c23a6d9de2e412fcdf080734faeb0fc61aadd056dd396b9b76b26",
+      "generator": "dsh-llm",
+      "note": "Kept only as version/hash audit; not presented as the publishable deliverable."
+    }
+  },
+  "realUiFlow": [
+    "plugin rebuilt and reloaded; old export_0033e7315bd0 displayed the legacy fallback ('旧版 JSON 导出，没有可直接复制的发布稿')",
+    "reopened the exported DSH project; edited the Xiaohongshu title to invalidate the old version, then restored the exact approved title; status returned to in_review",
+    "clicked 确认通过 and locked the current version with the approval note above",
+    "clicked 导出发布文件; UI showed '发布文件 v2 · 2 个渠道' with TXT links and sizes",
+    "clicked each TXT link; macOS save sheet saved to ~/Downloads; files copied byte-for-byte into this directory"
+  ],
+  "files": [
+    {
+      "key": "xiaohongshu",
+      "kind": "channel",
+      "label": "小红书图文",
+      "fileName": "export_3c57eba84cbf-xiaohongshu.txt",
+      "bytes": 1669,
+      "sha256": "f6e714fbacbfb57b6511268a3485c076765504ecbb69e59848caa27af4c5fcc1",
+      "title": "多项目并行时，先关掉多余的窗口",
+      "titleChars": 15,
+      "approvedBodyChars": 464,
+      "hashtagCount": 4,
+      "downloadEqualsHostStore": true,
+      "downloadEqualsRepoCopy": true,
+      "titleOccurrences": 1,
+      "tagOccurrences": { "#效率": 1, "#团队协作": 1, "#时间管理": 1, "#工作方法": 1 }
+    },
+    {
+      "key": "x",
+      "kind": "channel",
+      "label": "X thread",
+      "fileName": "export_3c57eba84cbf-x.txt",
+      "bytes": 1038,
+      "sha256": "3524359202bfb6fed7978a25ba8a5d6b20c337b7ab41e9d2f96609ae552ede82",
+      "title": "拖慢团队进度的往往不是工作量，而是上下文切换",
+      "titleChars": 22,
+      "approvedBodyChars": 266,
+      "hashtagCount": 2,
+      "downloadEqualsHostStore": true,
+      "downloadEqualsRepoCopy": true,
+      "titleOccurrences": 1,
+      "tagOccurrences": { "#工作方法": 1, "#团队协作": 1 },
+      "note": "Approved body already ended with both hashtags; exporter did not append them again."
+    },
+    {
+      "key": "manifest",
+      "kind": "manifest",
+      "label": "发布清单",
+      "fileName": "export_3c57eba84cbf-manifest.txt",
+      "bytes": 1175,
+      "sha256": "1567643040761f5e515d2165adf7bc029ae68db913aa6bc56990e71ef439a40f",
+      "downloadEqualsHostStore": true,
+      "downloadEqualsRepoCopy": true
+    }
+  ],
+  "verified": [
+    "every downloaded TXT equals the Host-stored file byte for byte and matches the bytes value in studio.json",
+    "both channel files contain the exact approved title and approved body; missing hashtags are merged once, existing hashtags are not duplicated",
+    "the checklist lists file names, character counts, tag counts, how to copy and the explicit limit that media files are not included",
+    "export JSON file sha256 and its contentHash still verify",
+    "real-window screenshot docs/screenshots/acceptance-publish-files.png shows the TXT file list with the JSON link demoted to a collapsed audit disclosure"
+  ],
+  "notCovered": [
+    "automatic posting to any platform (still manual)",
+    "channel-bound media attachments: generated images/video/audio/3D live in the separate Skill media library and are not linked to a project channel, so none are copied into this text pack",
+    "platform-specific length validation or posting via browser automation"
+  ]
+}

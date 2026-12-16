@@ -273,6 +273,25 @@ describe('project lifecycle', () => {
     expect(bundle.contentHash).toMatch(/^[a-f0-9]{64}$/);
     expect(bundle.project.variants).toHaveLength(3);
 
+    const publishFiles = snapshot.exports[0].publishFiles!;
+    expect(publishFiles.map(file => file.key)).toEqual(['manifest', 'xiaohongshu', 'x', 'bilibili']);
+    expect(publishFiles.every(file => file.kind === 'manifest' || file.kind === 'channel')).toBe(true);
+    expect(publishFiles.every(file => file.fileName.endsWith('.txt') && file.bytes > 0)).toBe(true);
+    expect(publishFiles[0]).not.toHaveProperty('text');
+    const channelFile = await engine.readExportFile(project.exportId!, 'xiaohongshu');
+    expect(channelFile.file.kind).toBe('channel');
+    expect(channelFile.text).toContain('【标题】');
+    expect(channelFile.text).toContain('【正文（含话题标签）】');
+    expect(channelFile.text).toContain(project.variants.find(item => item.channelId === 'xiaohongshu')!.title);
+    expect(channelFile.text).toContain(project.variants.find(item => item.channelId === 'xiaohongshu')!.hashtags[0]);
+    const manifestFile = await engine.readExportFile(project.exportId!, 'manifest');
+    expect(manifestFile.file.kind).toBe('manifest');
+    expect(manifestFile.text).toContain('这是人工发布用的文字稿');
+    expect(manifestFile.text).toContain('xiaohongshu.txt');
+    expect(manifestFile.text).toContain('不是发布稿');
+    await expect(engine.readExportFile(project.exportId!, 'missing')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(engine.readExportFile('missing', 'manifest')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
     await expect(engine.dispatch({ type: 'project.export', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
@@ -515,5 +534,24 @@ describe('Skill and role lifecycle', () => {
     await writeFile(file, JSON.stringify(data), 'utf8');
     const second = new StudioEngine({ rootDir });
     await expect(second.readExport(exportId)).rejects.toMatchObject({ message: '导出文件名不安全。' });
+
+    data.exports[0].fileName = `${exportId}.json`;
+    data.exports[0].publishFiles[0].fileName = '../evil.txt';
+    await writeFile(file, JSON.stringify(data), 'utf8');
+    const third = new StudioEngine({ rootDir });
+    await expect(third.readExportFile(exportId, 'manifest')).rejects.toMatchObject({ message: '导出文件名不安全。' });
+  });
+
+  it('reports a missing publish file without falling back to the JSON bundle', async () => {
+    const { engine, rootDir } = await createEngine();
+    const id = await createProject(engine);
+    await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
+    await engine.dispatch({ type: 'project.approve', payload: { projectId: id } });
+    const exported = await engine.dispatch({ type: 'project.export', payload: { projectId: id } });
+    const exportId = (exported.result as any).exportId;
+    const record = (await engine.snapshot()).exports.find(item => item.id === exportId)!;
+    const manifest = record.publishFiles!.find(file => file.kind === 'manifest')!;
+    await rm(path.join(rootDir, 'exports', manifest.fileName));
+    await expect(engine.readExportFile(exportId, 'manifest')).rejects.toMatchObject({ code: 'NOT_FOUND', message: '发布文件不存在。' });
   });
 });

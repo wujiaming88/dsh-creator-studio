@@ -286,7 +286,7 @@ components:
 - 渠道：tab 为 13px 下划线式，active 2px ink 底线；tab 上有「需更新」sky 标签。渠道标题 21px / 480；右上放「重新生成本渠道」「编辑」胶囊按钮。
 - **过期闭环**：母稿被编辑后所有渠道稿标记 `stale`，审稿产生 `stale_variant` 硬错误；不能确认。右侧醒目组件「渠道稿需要更新」显示数量 +「定位过期渠道」；当前渠道的「重新生成本渠道」按当前引擎只生成这一个渠道。全部重新生成并审过才能回到待确认。
 - 规则审稿：卡标题直接叫「规则审稿」，不再有长副标题。分数环为 62px ink 圆环；不宣称模型质量评分。问题仍分硬问题 / 建议。
-- 确认与导出：一张卡完成确认、导出、下载；确认绑定版本与导出引用，任何修改 / 重新生成都会使旧确认失效并删掉旧 `exportId`。空 map / 无渠道的旧数据仍有 fallback 空态和错误 toast。
+- 确认与导出：一张卡完成确认、导出、下载；已确认主按钮是「导出发布文件」。导出后先列「发布文件 v{版本} · {N} 个渠道」及每个渠道的 TXT 链接（名称 + 字节数）、再列发布清单；`【标题】` / `【正文（含话题标签）】` 由用户分别复制。JSON 只放在默认折叠的「版本校验记录（JSON）」里，不占据主下载入口；旧导出没有 `publishFiles` 时明确提示是旧版 JSON 导出，只提供原校验包下载。确认绑定版本与导出引用，任何修改 / 重新生成都会使旧确认失效并删掉旧 `exportId`。空 map / 无渠道的旧数据仍有 fallback 空态和错误 toast。
 
 ### Models & Channels
 
@@ -337,6 +337,7 @@ components:
 
 - `Run` 记录 `workflowId / workflowName / workflowRevision / engine / modelLabel`；步骤状态由内容状态派生，不宣称后台调度。
 - 导出包 `baseBundle` 新增完整的 `workflow` 快照与 `generation`（engine、workflowRevision、provider、model、modelLabel、usage、generatedAt），hash 覆盖它们；`generator` 是 `studio-local-template-engine` 或 `dsh-llm`。
+- `publishFiles` 保存 manifest 与渠道 TXT 的 key / kind / label / 文件名 / 字节数；TXT 正文不写入 `studio.json`。渠道 TXT 保留已确认正文，标签只补缺失项（已在末尾标签行时并入该行）、不重复；清单包含确认信息、字数 / 标签数、复制步骤与「不含未绑定媒体、不自动发布」的边界。
 - DSH 模型是一次性 `llm.stream` 调用；不写入 DSH Session 日志，也不等于真实 DSH Agent Session / Skill 调试会话。凭据由 DSH 管理，插件只保存 `{provider, model, label}`，永不保存 key。
 - 媒体记录 `MediaGeneration` 保存 Skill / capability / 模型 / prompt（3D 另存参考图 URL）/ status（pending | succeeded | failed）/ taskId / 本地文件 / MIME / bytes / 宽高 / durationMs / usage / error 与时间戳；成功产物在 `<root>/media/`，下载 URL 只在生成 / 轮询当次使用，不把带签名的临时地址写入导出包或文档。媒体调用只用 DSH 凭据引用名（默认 `ARK_API_KEY`，由 DSH 凭据服务解析），不保存密钥值；usage 是服务返回的快照，不冒充账单。视频 / 3D 的后台任务由用户在弹窗内刷新，不是宿主常驻调度。
 - 审稿始终由本地确定性规则执行；模型 prompt 会带上 workflow 中调研 / 母稿 / 渠道 / 审稿步骤的指令，但不会把模型结论冒充规则分。

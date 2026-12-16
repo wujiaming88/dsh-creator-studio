@@ -34,7 +34,7 @@
 | `projects` | 选题：状态、母稿、渠道稿（`stale?`）、review、approval、runId、exportId；可选 `workflowId`、`workflowSnapshot`、`generation`、`masterRevision`、`isSample`。 |
 | `runs` | 每次生成创建的六步运行记录；`refreshRun` 从项目状态与对应流程派生步骤状态与提示；记录 `workflowId / workflowName / workflowRevision / engine / modelLabel`。 |
 | `activities` | 最近 60 条动态（新在前）；kind 包含 project / review / approval / export / skill / role / workflow / model / media。 |
-| `exports` | 导出记录：projectId、版本号、文件哈希、文件名、字节数。 |
+| `exports` | 导出记录：projectId、版本号、JSON 校验文件哈希 / 文件名 / 字节数，以及 `publishFiles`（manifest 与各渠道 TXT 的 key / kind / 文件名 / 字节数）。旧记录可以没有 `publishFiles`。 |
 
 `Project.status`：`idea`（待生成）→ `in_review`（待确认）或 `needs_changes`（待修改）→ `approved`（已确认）→ `exported`（已导出）。
 
@@ -174,17 +174,20 @@
 
 生产环境使用 `crypto.randomUUID` 与 `Date.now`；测试可注入 `makeId` / `now`，以便断言。所有时间戳是 ISO 字符串。
 
-## 4. 导出包
+## 4. 发布稿导出与 JSON 校验记录
 
 `project.export` 仅允许 `approved`：
 
 1. 生成 `exportId`（默认 `export_<12位随机十六进制>`），先 clone 当前 project 作为 `baseBundle.project`（包内状态为 `approved`）。
 2. `baseBundle` 含 `format: 'dsh-creator-studio.export'`、`formatVersion: 1`、`exportedAt`、`project`、选中 `channels`、`approval`、`review`、完整 `workflow` 快照（优先 `workflowSnapshot`，否则当前项目流程）、`generation`（旧数据为 `null` 或本地引擎快照）。
 3. `contentHash = sha256(JSON.stringify(baseBundle))`；再加 `generator: 'dsh-llm' | 'studio-local-template-engine'`，连同末尾换行写入 `exports/<exportId>.json`。
-4. `ExportRecord` 记录文件字节数与文件 SHA-256；同一项目再次从 approved 状态导出则 version 递增（正常情况下导出后状态变为 exported，需重新修改 / 确认后才能再次导出）。
-5. 项目置 `exported`、写入 `exportId`、刷新 run、记 activity。
+4. `src/host/publish-export.ts` 的 `buildPublishExport` 为每个有 variant 的选中渠道生成 UTF-8 `.txt`：文件头含项目标题、渠道名、版本、导出编号、确认人与确认时间（北京时间）；`【标题】` 后放 variant.title；`【正文（含话题标签）】` 后放已确认正文，并只补正文中不存在的标签（已有标签行尾则合并到同一行，不重复）。另生成 `manifest`：确认备注、各渠道文件名 / 标题与正文字数 / 标签数、复制说明，以及不会自动发布、不含未绑定媒体文件的边界说明。
+5. 发布 TXT 写入 `exports/<exportId>-<key>.txt`（key 为渠道 ID，清单为 `manifest`）；`ExportRecord.publishFiles` 只保存元数据，不把正文塞进 `studio.json`。同一项目再次从 approved 状态导出则 version 递增（正常情况下导出后状态变为 exported，需重新修改 / 确认后才能再次导出）。
+6. `ExportRecord` 同时记录 JSON 文件字节数与文件 SHA-256；项目置 `exported`、写入 `exportId`、刷新 run、记 activity。
 
-`readExport(exportId)` 找不到记录抛 `NOT_FOUND`；文件名经 `safeFilePart`（`basename` 一致且不含 `..`）检查，否则抛「导出文件名不安全。」。HTTP 下载响应使用记录里的文件名。
+`readExport(exportId)` 找不到记录抛 `NOT_FOUND`；文件名经 `safeFilePart`（`basename` 一致且不含 `..`）检查，否则抛「导出文件名不安全。」。`readExportFile(exportId, fileKey)` 只在对应导出记录的 `publishFiles` 里按 key 查文件名（不接受任意路径），再读取 TXT；导出记录或 key 不存在抛 `NOT_FOUND`「找不到这个发布文件。」，记录存在但文件不在磁盘抛 `NOT_FOUND`「发布文件不存在。」，非法文件名同样经过安全校验。旧导出没有 `publishFiles` 时 `readExportFile` 返回 `NOT_FOUND`，但旧 JSON `readExport` 仍可用。
+
+Client 详情页「确认与导出」在已确认状态提供「导出发布文件」；导出后先列出每个渠道 TXT 与发布清单的下载链接（带字节数），JSON 收进默认折叠的「版本校验记录（JSON）」。旧记录没有 `publishFiles` 时单独显示「校验记录」及旧版 JSON 导出说明，不伪装成新发布稿。
 
 ## 5. 动作表（`POST /action`，共 21 个）
 
@@ -224,7 +227,8 @@
 | --- | --- | --- |
 | `/creator-studio/api/snapshot` | GET | `sendJson(200, snapshot)`；`Cache-Control: no-store` |
 | `/creator-studio/api/action` | POST | 读取 JSON（最多 1 MiB，按字节累计）、要求对象、`type` 为非空字符串；`payload` 为非数组对象，否则 `{}`；调 `engine.dispatch` |
-| `/creator-studio/api/export/:id` | GET | `decodeURIComponent(id)` → `readExport` → 附件下载，`Content-Type: application/json; charset=utf-8`，文件名用记录的 `<exportId>.json` |
+| `/creator-studio/api/export/:id` | GET | `decodeURIComponent(id)` → `readExport` → 下载 JSON 版本校验记录，`Content-Type: application/json; charset=utf-8`，文件名用记录的 `<exportId>.json`；不再是 UI 的主下载入口 |
+| `/creator-studio/api/export/:id/files/:key` | GET | `decodeURIComponent` 后 → `readExportFile` → 下载发布 TXT；`Content-Type: text/plain; charset=utf-8`，`Content-Disposition: attachment; filename="<记录文件名>"`，`Cache-Control: no-store`；key 为渠道 ID 或 `manifest`；非 GET → 405 `Allow: GET`，文件缺失 / 未绑定 → 404 |
 | `/creator-studio/api/media/:id` | GET | 按 `mediaId` → `readMedia` → 返回原始字节；`Content-Type` 为记录 MIME（图像 PNG / 音频 WAV / 视频 MP4 / 3D `application/zip`），`Content-Disposition: inline`（3D 为 `attachment`，文件名用记录 fileName），`Content-Length`、`Cache-Control: no-store`、`X-Content-Type-Options: nosniff`；找不到记录 / 文件 404 |
 | 其他 | 任意 | 404 `NOT_FOUND` |
 
@@ -242,7 +246,7 @@
 - `core.tsx`：`Icon`（本地 SVG path 表，无外部图标包）、`Badge` / `StatusBadge` / `RoleAvatar` / `ChannelChip` / `ScoreRing` / `PageHeading` / `Field` / `Modal` / `ProjectMiniRow` / `ProjectRowBig` / `channelFor` / `stableContentOf` / `isSkillDraftChanged`。
 - `format.ts`：状态文案、`relativeTime`、`issueBadge`、`stageIndex` 等纯函数。
 - 所有 UI 可见文本为简体中文；没有接入 Client locale 动态切换（插件元数据有中英双语）。属于已知限制。
-- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖、截图门禁引用和 29 张已提交截图的有效性。v2 颜色 / 字体 / 圆角 / 间距 token 集中在 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；媒体生成弹窗沿用 `.cs-modal--wide` 与 `.cs-media*` 共享类，没有新主题 / 新配色；全局 token 修改必须重截所有受影响页面。
+- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖、截图门禁引用和 30 张已提交截图的有效性。v2 颜色 / 字体 / 圆角 / 间距 token 集中在 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；媒体生成弹窗沿用 `.cs-modal--wide` 与 `.cs-media*` 共享类，没有新主题 / 新配色；全局 token 修改必须重截所有受影响页面。
 
 ### 可访问性与交互
 
@@ -254,7 +258,7 @@
 ## 8. 明确不在本实现中的内容
 
 - DSH Agent Session / 工具调用 / Agent Preset 编译；文本只做一次性 `llm.stream`，媒体只调用四个初始 Ark Skills 的官方固定接口，不写会话日志，不提供任意供应商 Key 或任意请求体编辑。
-- 图片 / 视频 / 音频 / 3D 生成只支持第 3.3 节列出的固定能力与参数；不支持上传、参考图编辑、图生视频、取消 / 重试队列、批量生成、富媒体编辑或把媒体写入内容稿 / 导出包；媒体模型档案不能自定义任意路由或 protocol。
+- 图片 / 视频 / 音频 / 3D 生成只支持第 3.3 节列出的固定能力与参数；不支持上传、参考图编辑、图生视频、取消 / 重试队列、批量生成、富媒体编辑或把媒体写入内容稿 / 发布包 / JSON 校验记录（媒体产物尚未绑定到项目渠道）；媒体模型档案不能自定义任意路由或 protocol。
 - 社交平台发布、OAuth、定时任务、平台指标回流。
 - 多用户、权限、并发文件锁、审计日志、多人审批流、成本账本。
 - 内容版本历史 / 撤销、导出包删除 / 批量操作、渠道规则 UI 编辑、Skill 新建 / 删除 / 导入、岗位删除、主题 / 语言切换。

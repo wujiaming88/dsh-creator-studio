@@ -2,6 +2,8 @@
 
 这不是接口探针、jsdom 或 static mock。以下旅程在**真实 DSH Desktop 窗口**中，从「自媒体工作台」入口用真实鼠标/键盘等价的窗口定向操作完成；每个状态变化同时核对真实 profile 的 `~/.dsh/creator-studio/studio.json`（本机路径，**不提交**）和下载后的磁盘文件。原始窗口截图含 DSH 侧栏私人会话名，因此只提交裁掉侧栏后的 2223×1557 PNG。
 
+> **后续更新（2026-12-17 02:29 CST）**：本目录保留的是上一轮 **JSON-only 导出** 的真实旅程与 `acceptance-exported.png` 历史证据。由于 JSON 数据包不是可直接复制发布的稿件，当前产品已改为「渠道 TXT 发布稿 + 发布清单」为主、JSON 为折叠的版本校验记录；真实 v2 导出与逐字节下载核对见 [发布稿导出证据](../publish-export/README.md) 与 [当前 UI 验收](../../UI-ACCEPTANCE.md)。本目录的 `export_0033e7315bd0.json`（v1，无 `publishFiles`）仍在真实 profile 中作为旧记录保留，并被新 UI 明确标为旧版 JSON 导出。
+
 - 环境：DSH Desktop `0.3.0-rc.2`，macOS arm64，1512×874 points，固定浅色，简体中文。
 - 插件：`include:creator-studio` 经 `plugin_manager` 应用；修复两处缺陷后重新 `pnpm build` 并再次 `application: applied`，随后在真实窗口重载复验。
 - 验收时间：2026-12-17 01:42–02:01 CST（UTC 2026-12-16 17:42–18:01）；本地模板与规则负向验证延续到约 02:00 CST。

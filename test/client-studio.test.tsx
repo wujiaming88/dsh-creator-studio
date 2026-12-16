@@ -384,18 +384,30 @@ describe('CapabilitiesPage', () => {
       capability: 'mystery' as any,
       status: 'not_configured',
     });
+    preview.models.push({
+      id: 'model-draft',
+      name: '待配置档案',
+      provider: '未连接',
+      capability: 'audio',
+      status: 'not_configured',
+      description: '',
+      note: '',
+    });
     render(<C.CapabilitiesPage snapshot={preview} runAction={vi.fn()} />);
     expect(screen.getByRole('heading', { name: '模型与渠道' })).toBeTruthy();
     expect(screen.getByText('本地模板')).toBeTruthy();
     expect(screen.getByText('DSH 模型')).toBeTruthy();
     expect(screen.getByText('Studio · 离线 · 可复现')).toBeTruthy();
     expect(screen.getByText('尚未选择模型')).toBeTruthy();
-    expect(screen.getByText('封面图能力槽')).toBeTruthy();
+    expect(screen.getByText('Seedream 5.5')).toBeTruthy();
+    expect(screen.getByText('Seedance 2.5 Flash')).toBeTruthy();
+    expect(screen.getByText('Seed Audio 1.5')).toBeTruthy();
+    expect(screen.getByText('Seed3D 2.0')).toBeTruthy();
     expect(screen.getByText('语音预览槽')).toBeTruthy();
     expect(screen.getByText('未知能力槽')).toBeTruthy();
     expect(screen.getAllByText('已配置').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('未配置').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('未连接').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('未连接').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('mystery')).toBeTruthy();
     expect(screen.getByText('渠道规则')).toBeTruthy();
     expect(screen.getAllByText('小红书图文').length).toBeGreaterThan(0);
@@ -482,17 +494,19 @@ describe('CapabilitiesPage', () => {
     render(<C.CapabilitiesPage snapshot={fx.base} runAction={runAction} />);
     fireEvent.click(screen.getAllByRole('button', { name: '编辑' })[0]);
     expect(screen.getByText('编辑模型档案')).toBeTruthy();
-    expect((screen.getByLabelText('模型名称') as HTMLInputElement).value).toBe('封面图能力槽');
-    expect((screen.getByLabelText('模型服务') as HTMLInputElement).value).toBe('未连接');
+    expect((screen.getByLabelText('模型名称') as HTMLInputElement).value).toBe('Seedream 5.5');
+    expect((screen.getByLabelText('模型服务') as HTMLInputElement).value).toBe('ark');
+    expect((screen.getByLabelText('凭据引用') as HTMLInputElement).value).toBe('ARK_API_KEY');
     fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: '新封面模型' } });
     fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: '图片服务' } });
     fireEvent.change(screen.getByLabelText('模型标识'), { target: { value: 'img-1' } });
     fireEvent.change(screen.getByLabelText('模型端点'), { target: { value: 'https://img.example' } });
-    fireEvent.change(screen.getByLabelText('模型类型'), { target: { value: 'video' } });
+    fireEvent.change(screen.getByLabelText('凭据引用'), { target: { value: 'ALT_KEY' } });
+    fireEvent.change(screen.getByLabelText('模型类型'), { target: { value: '3d' } });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('model.save', expect.objectContaining({
-      id: 'model-cover-slot', name: '新封面模型', provider: '图片服务', model: 'img-1',
-      endpoint: 'https://img.example', capability: 'video',
+      id: 'model-image-seedream', name: '新封面模型', provider: '图片服务', model: 'img-1',
+      endpoint: 'https://img.example', capability: '3d', credentialRef: 'ALT_KEY',
     }), '模型档案已保存。'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

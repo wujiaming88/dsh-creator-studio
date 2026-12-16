@@ -59,6 +59,9 @@ export function createApi(fetcher: FetchLike = (input, init) => fetch(input, ini
     exportUrl(exportId: string): string {
       return `${base}/export/${encodeURIComponent(exportId)}`;
     },
+    mediaUrl(mediaId: string): string {
+      return `${base}/media/${encodeURIComponent(mediaId)}`;
+    },
   };
 }
 

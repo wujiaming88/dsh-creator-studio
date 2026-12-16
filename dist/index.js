@@ -602,6 +602,507 @@ async function generateWithModel(input) {
   };
 }
 
+// src/host/media.ts
+var MediaCallError = class extends Error {
+  code;
+  constructor(message, code = "MEDIA_ERROR") {
+    super(message);
+    this.name = "MediaCallError";
+    this.code = code;
+  }
+};
+function errorMessage2(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function finiteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+}
+function numericUsage(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return void 0;
+  const out = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const number = finiteNumber(value);
+    if (number !== void 0) out[key] = number;
+  }
+  return Object.keys(out).length ? out : void 0;
+}
+function formatName(value, fallback) {
+  const raw = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return /^[a-z0-9]+$/.test(raw) ? raw : fallback;
+}
+function mediaMime(capability, format) {
+  const normalized = (format ?? "").toLowerCase();
+  if (capability === "image") return normalized === "jpg" || normalized === "jpeg" ? "image/jpeg" : normalized === "webp" ? "image/webp" : "image/png";
+  if (capability === "video") return normalized === "webm" ? "video/webm" : "video/mp4";
+  if (capability === "audio") return normalized === "mp3" ? "audio/mpeg" : "audio/wav";
+  return normalized === "glb" ? "model/gltf-binary" : normalized === "obj" ? "model/obj" : "application/zip";
+}
+function mediaExtension(capability, format) {
+  const normalized = formatName(format, "");
+  if (normalized === "jpeg") return "jpg";
+  if (normalized) return normalized;
+  if (capability === "image") return "png";
+  if (capability === "video") return "mp4";
+  if (capability === "audio") return "wav";
+  return "zip";
+}
+function baseEndpoint(endpoint) {
+  const value = (endpoint ?? "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(value)) {
+    throw new MediaCallError("\u5A92\u4F53\u6A21\u578B\u7AEF\u70B9\u4E0D\u662F\u6709\u6548\u7684 HTTP(S) URL\u3002", "MEDIA_ENDPOINT_INVALID");
+  }
+  return value;
+}
+function responseMessage(payload, fallback) {
+  const candidates = [payload?.error?.message, payload?.message, payload?.error?.code, payload?.error?.type];
+  return candidates.find((item) => typeof item === "string" && item.trim()) ?? fallback;
+}
+function imageSubmission(payload) {
+  const item = Array.isArray(payload?.data) ? payload.data[0] : null;
+  const format = formatName(item?.output_format ?? payload?.output_format, "png");
+  let fileUrl = typeof item?.url === "string" ? item.url : "";
+  if (!fileUrl && typeof item?.b64_json === "string" && item.b64_json) {
+    fileUrl = `data:${mediaMime("image", format)};base64,${item.b64_json}`;
+  }
+  if (!fileUrl) throw new MediaCallError("Seedream \u6CA1\u6709\u8FD4\u56DE\u56FE\u50CF URL \u6216\u56FE\u50CF\u6570\u636E\u3002", "MEDIA_OUTPUT_INVALID");
+  const size = /^(\d+)x(\d+)$/i.exec(typeof item?.size === "string" ? item.size : "");
+  return {
+    status: "succeeded",
+    fileUrl,
+    format,
+    mime: mediaMime("image", format),
+    ...size ? { width: Number(size[1]), height: Number(size[2]) } : {},
+    ...numericUsage(payload?.usage) ? { usage: numericUsage(payload?.usage) } : {}
+  };
+}
+function audioSubmission(payload) {
+  const content = payload?.content ?? {};
+  const audios = Array.isArray(content.audios) ? content.audios : [];
+  const first = audios[0];
+  const fileUrl = typeof first === "string" ? first : typeof first?.url === "string" ? first.url : typeof content.audio === "string" ? content.audio : typeof content.audio?.url === "string" ? content.audio.url : typeof payload?.audio === "string" ? payload.audio : "";
+  if (!fileUrl) throw new MediaCallError("Seed Audio \u6CA1\u6709\u8FD4\u56DE\u97F3\u9891 URL\u3002", "MEDIA_OUTPUT_INVALID");
+  const format = formatName(payload?.output_format, "wav");
+  const usage = numericUsage(payload?.usage);
+  const durationMs = finiteNumber(payload?.usage?.duration_ms) ?? finiteNumber(payload?.usage?.final_duration_ms);
+  return {
+    status: "succeeded",
+    fileUrl,
+    format,
+    mime: mediaMime("audio", format),
+    ...durationMs !== void 0 ? { durationMs } : {},
+    ...usage ? { usage } : {}
+  };
+}
+function createMediaBridge(options = {}) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const env = options.env ?? process.env;
+  async function resolveCredential(ref) {
+    if (!ref) throw new MediaCallError("\u5A92\u4F53\u6A21\u578B\u6CA1\u6709\u914D\u7F6E\u51ED\u636E\u5F15\u7528\u3002", "MEDIA_CREDENTIAL_MISSING");
+    let stored;
+    if (options.credentials && typeof options.credentials.resolve === "function") {
+      try {
+        const hit = await options.credentials.resolve(ref);
+        stored = typeof hit?.value === "string" ? hit.value.trim() : void 0;
+      } catch (error) {
+        if (!env[ref]) throw new MediaCallError(`\u8BFB\u53D6 DSH \u51ED\u636E\u300C${ref}\u300D\u5931\u8D25\u3002`, "MEDIA_CREDENTIAL_MISSING");
+        stored = env[ref]?.trim();
+      }
+    }
+    const value = stored || env[ref]?.trim();
+    if (!value) throw new MediaCallError(`DSH \u51ED\u636E\u300C${ref}\u300D\u672A\u914D\u7F6E\u3002`, "MEDIA_CREDENTIAL_MISSING");
+    return value;
+  }
+  function headers(key) {
+    return { "Content-Type": "application/json", Authorization: `Bearer ${key}` };
+  }
+  async function requestJson(url, init) {
+    let response;
+    try {
+      response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(12e4) });
+    } catch (error) {
+      throw new MediaCallError(`\u706B\u5C71\u65B9\u821F\u8BF7\u6C42\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MEDIA_REQUEST_FAILED");
+    }
+    let text = "";
+    try {
+      text = await response.text();
+    } catch (error) {
+      throw new MediaCallError(`\u8BFB\u53D6\u706B\u5C71\u65B9\u821F\u54CD\u5E94\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MEDIA_REQUEST_FAILED");
+    }
+    let payload = null;
+    try {
+      payload = text ? JSON.parse(text) : null;
+    } catch {
+      payload = null;
+    }
+    if (!response.ok) {
+      const message = responseMessage(payload, text.trim().slice(0, 300) || `HTTP ${response.status}`);
+      throw new MediaCallError(`\u706B\u5C71\u65B9\u821F\u63A5\u53E3\u8FD4\u56DE\u9519\u8BEF\uFF08${response.status}\uFF09\uFF1A${message}`, "MEDIA_API_ERROR");
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new MediaCallError("\u706B\u5C71\u65B9\u821F\u63A5\u53E3\u8FD4\u56DE\u4E86\u65E0\u6CD5\u89E3\u6790\u7684\u54CD\u5E94\u3002", "MEDIA_OUTPUT_INVALID");
+    }
+    return payload;
+  }
+  async function submit(call) {
+    const base = baseEndpoint(call.endpoint);
+    const key = await resolveCredential(call.credentialRef);
+    const auth = headers(key);
+    if (call.capability === "image") {
+      const payload = await requestJson(`${base}/images/generations`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({
+          model: call.model,
+          prompt: call.prompt,
+          size: "2K",
+          response_format: "url",
+          output_format: "png",
+          watermark: false
+        })
+      });
+      return imageSubmission(payload);
+    }
+    if (call.capability === "audio") {
+      const payload = await requestJson(`${base}/contents/generations`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({
+          model: call.model,
+          content: [{ type: "text", text: call.prompt }],
+          output_format: "wav"
+        })
+      });
+      return audioSubmission(payload);
+    }
+    if (call.capability === "video") {
+      const payload = await requestJson(`${base}/contents/generations/tasks`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({
+          model: call.model,
+          content: [{ type: "text", text: call.prompt }],
+          resolution: "720p",
+          ratio: "16:9",
+          duration: 5,
+          watermark: false
+        })
+      });
+      if (typeof payload.id !== "string" || !payload.id) {
+        throw new MediaCallError("Seedance \u6CA1\u6709\u8FD4\u56DE\u89C6\u9891\u4EFB\u52A1 ID\u3002", "MEDIA_OUTPUT_INVALID");
+      }
+      return { status: "pending", taskId: payload.id, format: "mp4", mime: "video/mp4" };
+    }
+    if (call.capability === "3d") {
+      if (!call.imageUrl) throw new MediaCallError("3D \u751F\u6210\u9700\u8981\u4E00\u5F20\u53C2\u8003\u56FE\u7684\u516C\u7F51 URL\u3002", "VALIDATION_ERROR");
+      const payload = await requestJson(`${base}/contents/generations/tasks`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({
+          model: call.model,
+          content: [
+            { type: "text", text: "--subdivisionlevel medium --fileformat obj" },
+            { type: "image_url", image_url: { url: call.imageUrl } }
+          ]
+        })
+      });
+      if (typeof payload.id !== "string" || !payload.id) {
+        throw new MediaCallError("Seed3D \u6CA1\u6709\u8FD4\u56DE 3D \u4EFB\u52A1 ID\u3002", "MEDIA_OUTPUT_INVALID");
+      }
+      return { status: "pending", taskId: payload.id, format: "zip", mime: "application/zip" };
+    }
+    throw new MediaCallError(`\u4E0D\u652F\u6301\u7684\u5A92\u4F53\u80FD\u529B\uFF1A${String(call.capability)}`, "VALIDATION_ERROR");
+  }
+  async function poll(call) {
+    if (!call.taskId) throw new MediaCallError("\u7F3A\u5C11\u5A92\u4F53\u4EFB\u52A1 ID\u3002", "VALIDATION_ERROR");
+    const base = baseEndpoint(call.endpoint);
+    const key = await resolveCredential(call.credentialRef);
+    const payload = await requestJson(`${base}/contents/generations/tasks/${encodeURIComponent(call.taskId)}`, {
+      method: "GET",
+      headers: headers(key)
+    });
+    const status = typeof payload.status === "string" ? payload.status.toLowerCase() : "";
+    if (status === "queued" || status === "running" || status === "pending") {
+      return { status: "pending", taskId: call.taskId };
+    }
+    if (status === "failed" || status === "cancelled" || status === "expired") {
+      const rawError = payload.error;
+      const message = typeof rawError === "string" ? rawError : responseMessage(payload, typeof rawError?.message === "string" ? rawError.message : "");
+      return {
+        status: "failed",
+        taskId: call.taskId,
+        error: message || `\u5A92\u4F53\u4EFB\u52A1\u72B6\u6001\uFF1A${status}`
+      };
+    }
+    if (status !== "succeeded") {
+      throw new MediaCallError(`\u672A\u77E5\u7684\u5A92\u4F53\u4EFB\u52A1\u72B6\u6001\uFF1A${status || "\u7A7A"}\u3002`, "MEDIA_OUTPUT_INVALID");
+    }
+    const usage = numericUsage(payload.usage);
+    if (call.capability === "video") {
+      const fileUrl = typeof payload.content?.video_url === "string" ? payload.content.video_url : "";
+      if (!fileUrl) throw new MediaCallError("\u89C6\u9891\u4EFB\u52A1\u6210\u529F\uFF0C\u4F46\u6CA1\u6709\u8FD4\u56DE\u89C6\u9891\u4E0B\u8F7D\u5730\u5740\u3002", "MEDIA_OUTPUT_INVALID");
+      const format = formatName(payload.output_format, "mp4");
+      const seconds = finiteNumber(payload.duration);
+      return {
+        status: "succeeded",
+        taskId: call.taskId,
+        fileUrl,
+        format,
+        mime: mediaMime("video", format),
+        ...seconds !== void 0 ? { durationMs: Math.round(seconds * 1e3) } : {},
+        ...usage ? { usage } : {}
+      };
+    }
+    if (call.capability === "3d") {
+      const fileUrl = typeof payload.content?.file_url === "string" ? payload.content.file_url : "";
+      if (!fileUrl) throw new MediaCallError("3D \u4EFB\u52A1\u6210\u529F\uFF0C\u4F46\u6CA1\u6709\u8FD4\u56DE\u6587\u4EF6\u4E0B\u8F7D\u5730\u5740\u3002", "MEDIA_OUTPUT_INVALID");
+      return {
+        status: "succeeded",
+        taskId: call.taskId,
+        fileUrl,
+        format: "zip",
+        mime: "application/zip",
+        ...usage ? { usage } : {}
+      };
+    }
+    throw new MediaCallError("\u53EA\u6709\u89C6\u9891\u4E0E 3D \u4EFB\u52A1\u9700\u8981\u8F6E\u8BE2\u3002", "MEDIA_INVALID_TASK");
+  }
+  async function download(call, url) {
+    if (url.startsWith("data:")) {
+      const match = /^data:([^;]*)?(;base64)?,(.*)$/s.exec(url);
+      if (!match) throw new MediaCallError("\u56FE\u50CF\u6570\u636E\u5730\u5740\u65E0\u6548\u3002", "MEDIA_OUTPUT_INVALID");
+      let bytes2;
+      try {
+        bytes2 = match[2] ? new Uint8Array(Buffer.from(match[3], "base64")) : new Uint8Array(Buffer.from(decodeURIComponent(match[3]), "utf8"));
+      } catch {
+        throw new MediaCallError("\u56FE\u50CF\u6570\u636E\u65E0\u6CD5\u89E3\u7801\u3002", "MEDIA_OUTPUT_INVALID");
+      }
+      if (!bytes2.byteLength) throw new MediaCallError("\u4E0B\u8F7D\u5230\u7684\u56FE\u50CF\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
+      return { bytes: bytes2, ...match[1] ? { contentType: match[1] } : {} };
+    }
+    let response;
+    try {
+      response = await fetchImpl(url, { signal: AbortSignal.timeout(3e5) });
+    } catch (error) {
+      throw new MediaCallError(`\u4E0B\u8F7D\u751F\u6210\u7ED3\u679C\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MEDIA_DOWNLOAD_FAILED");
+    }
+    if (!response.ok) throw new MediaCallError(`\u4E0B\u8F7D\u751F\u6210\u7ED3\u679C\u5931\u8D25\uFF08HTTP ${response.status}\uFF09\u3002`, "MEDIA_DOWNLOAD_FAILED");
+    let bytes;
+    try {
+      bytes = new Uint8Array(await response.arrayBuffer());
+    } catch (error) {
+      throw new MediaCallError(`\u4E0B\u8F7D\u751F\u6210\u7ED3\u679C\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MEDIA_DOWNLOAD_FAILED");
+    }
+    if (!bytes.byteLength) throw new MediaCallError("\u4E0B\u8F7D\u5230\u7684\u751F\u6210\u7ED3\u679C\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
+    return { bytes, ...response.headers.get("content-type") ? { contentType: response.headers.get("content-type") } : {} };
+  }
+  return { submit, poll, download };
+}
+
+// src/host/media-library.ts
+var ARK_MEDIA_ENDPOINT = "https://ark.cn-beijing.volces.com/api/v3";
+var ARK_MEDIA_CREDENTIAL_REF = "ARK_API_KEY";
+var DOCS = {
+  image: "https://docs.volcengine.com/docs/ark/image-generation-api?lang=zh",
+  video: "https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh",
+  audio: "https://docs.volcengine.com/docs/ark/generate-audio-api?lang=zh",
+  "3d": "https://docs.volcengine.com/docs/ark/create-3d-generation-task-api?lang=zh"
+};
+function mediaSkill(id, name2, description, icon, color, capability, defaultPrompt, content, now) {
+  return {
+    id,
+    name: name2,
+    description,
+    category: "\u5A92\u4F53",
+    icon,
+    color,
+    draft: content,
+    stableVersion: 1,
+    stableHistory: [1],
+    versions: [{ version: 1, content, note: "\u521D\u59CB\u7248\u672C \xB7 \u5B98\u65B9 API \u5951\u7EA6", createdAt: now }],
+    updatedAt: now,
+    media: { capability, defaultPrompt, docsUrl: DOCS[capability] },
+    builtin: true
+  };
+}
+function builtinMediaSkills(now) {
+  return [
+    mediaSkill(
+      "skill-media-seedream",
+      "\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5",
+      "\u7528\u4E00\u6BB5\u6587\u5B57\u751F\u6210\u5C01\u9762\u6216\u6B63\u6587\u914D\u56FE\uFF0C\u4FDD\u5B58\u4E3A\u672C\u5730 PNG\u3002",
+      "image",
+      "#C4485B",
+      "image",
+      "\u6781\u7B80\u7F16\u8F91\u5DE5\u4F5C\u53F0\uFF0C\u9AA8\u767D\u8272\u7EB8\u5F20\u4E0E\u6696\u70AD\u8272\u684C\u9762\uFF0C\u4FA7\u4E0A\u65B9\u81EA\u7136\u5149\uFF0C\u514B\u5236\u7684\u6742\u5FD7\u9759\u7269\u6444\u5F71\uFF0C\u65E0\u6587\u5B57",
+      [
+        "# \u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5",
+        "",
+        "\u7528\u9014\uFF1A\u6839\u636E\u6587\u5B57\u63CF\u8FF0\u751F\u6210\u5C01\u9762\u6216\u6B63\u6587\u914D\u56FE\u3002",
+        "",
+        "## \u8C03\u7528\u65B9\u5F0F",
+        "- \u6A21\u578B\uFF1Adoubao-seedream-5-5-261028",
+        "- \u63A5\u53E3\uFF1APOST /images/generations",
+        "- \u56FA\u5B9A\u53C2\u6570\uFF1A2K\u3001PNG\u3001\u65E0\u6C34\u5370",
+        "",
+        "## \u8FD0\u884C\u63D0\u793A",
+        "- \u63D0\u793A\u8BCD\u5199\u6E05\u4E3B\u4F53\u3001\u573A\u666F\u3001\u6784\u56FE\u3001\u98CE\u683C\u4E0E\u5149\u7EBF\u3002",
+        "- \u4E0D\u8981\u5728\u753B\u9762\u91CC\u8981\u6C42\u6A21\u578B\u751F\u6210\u5927\u6BB5\u6587\u5B57\u3002",
+        "- \u751F\u6210\u7ED3\u679C\u4FDD\u5B58\u5728\u672C\u5730\u5A92\u4F53\u5E93\uFF0C\u53EF\u76F4\u63A5\u9884\u89C8\u6216\u4E0B\u8F7D\u3002"
+      ].join("\n"),
+      now
+    ),
+    mediaSkill(
+      "skill-media-seedance",
+      "\u89C6\u9891\u751F\u6210 \xB7 Seedance 2.5 Flash",
+      "\u8F93\u5165\u753B\u9762\u63CF\u8FF0\uFF0C\u63D0\u4EA4 Seedance \u4EFB\u52A1\u5E76\u4FDD\u5B58\u672C\u5730 MP4\u3002",
+      "video",
+      "#6C5CE7",
+      "video",
+      "\u6696\u70AD\u8272\u7F16\u8F91\u5DE5\u4F5C\u53F0\u7279\u5199\uFF0C\u955C\u5934\u7F13\u6162\u6A2A\u79FB\uFF0C\u9AA8\u767D\u7EB8\u9875\u8F7B\u8F7B\u7FFB\u52A8\uFF0C\u4FA7\u5149\u63A0\u8FC7\u684C\u9762\uFF0C\u514B\u5236\u7684\u7535\u5F71\u8D28\u611F",
+      [
+        "# \u89C6\u9891\u751F\u6210 \xB7 Seedance 2.5 Flash",
+        "",
+        "\u7528\u9014\uFF1A\u628A\u4E00\u53E5\u753B\u9762\u63CF\u8FF0\u53D8\u6210 5 \u79D2\u77ED\u89C6\u9891\u3002",
+        "",
+        "## \u8C03\u7528\u65B9\u5F0F",
+        "- \u6A21\u578B\uFF1Adoubao-seedance-2-5-flash-261115",
+        "- \u521B\u5EFA\uFF1APOST /contents/generations/tasks",
+        "- \u67E5\u8BE2\uFF1AGET /contents/generations/tasks/{id}",
+        "- \u9ED8\u8BA4\uFF1A720p\u300116:9\u30015 \u79D2\uFF1B\u8FD4\u56DE MP4",
+        "",
+        "## \u8FD0\u884C\u63D0\u793A",
+        "- \u63CF\u8FF0\u4E3B\u4F53\u52A8\u4F5C\u3001\u955C\u5934\u8FD0\u52A8\u3001\u573A\u666F\u4E0E\u5149\u7EBF\u3002",
+        "- \u4EFB\u52A1\u5728\u540E\u53F0\u751F\u6210\uFF1B\u53EF\u4EE5\u5173\u95ED\u7A97\u53E3\uFF0C\u7A0D\u540E\u56DE\u5230\u5A92\u4F53\u5E93\u5237\u65B0\u72B6\u6001\u3002"
+      ].join("\n"),
+      now
+    ),
+    mediaSkill(
+      "skill-media-seed-audio",
+      "\u97F3\u9891\u751F\u6210 \xB7 Seed Audio 1.5",
+      "\u8F93\u5165\u53E3\u64AD\u6216\u65C1\u767D\u6587\u672C\uFF0C\u751F\u6210\u53EF\u4E0B\u8F7D\u7684 WAV \u97F3\u9891\u3002",
+      "audio",
+      "#2F8F83",
+      "audio",
+      "\u7528\u6C89\u7A33\u514B\u5236\u7684\u4E2D\u6587\u5973\u58F0\u6717\u8BFB\uFF1A\u597D\u7684\u5185\u5BB9\uFF0C\u4ECE\u4E00\u4E2A\u6E05\u6670\u7684\u5224\u65AD\u5F00\u59CB\u3002\u5148\u5199\u6BCD\u7A3F\uFF0C\u518D\u6309\u6E20\u9053\u91CD\u5199\uFF0C\u6700\u540E\u7531\u4F60\u786E\u8BA4\u5E76\u5BFC\u51FA\u3002",
+      [
+        "# \u97F3\u9891\u751F\u6210 \xB7 Seed Audio 1.5",
+        "",
+        "\u7528\u9014\uFF1A\u628A\u6587\u5B57\u8F6C\u6210\u53EF\u4E0B\u8F7D\u7684\u65C1\u767D\u6216\u53E3\u64AD\u97F3\u9891\u3002",
+        "",
+        "## \u8C03\u7528\u65B9\u5F0F",
+        "- \u6A21\u578B\uFF1Adoubao-seed-audio-1-5-261128",
+        "- \u63A5\u53E3\uFF1APOST /contents/generations",
+        "- \u8F93\u51FA\uFF1AWAV\uFF1B\u8FD4\u56DE\u97F3\u9891\u65F6\u957F",
+        "",
+        "## \u8FD0\u884C\u63D0\u793A",
+        "- \u5728\u6587\u672C\u4E2D\u5199\u6E05\u97F3\u8272\u3001\u8BED\u6C14\u4E0E\u6717\u8BFB\u8981\u6C42\u3002",
+        "- \u4F8B\uFF1A\u300C\u7528\u6C89\u7A33\u514B\u5236\u7684\u4E2D\u6587\u5973\u58F0\u6717\u8BFB\uFF1A\u6B22\u8FCE\u6765\u5230 Creator Studio\u3002\u300D"
+      ].join("\n"),
+      now
+    ),
+    mediaSkill(
+      "skill-media-seed3d",
+      "3D \u751F\u6210 \xB7 Seed3D 2.0",
+      "\u8F93\u5165\u4E00\u5F20\u516C\u7F51\u56FE\u7247 URL\uFF0C\u751F\u6210\u5E26\u7EB9\u7406\u7684 3D \u538B\u7F29\u5305\u3002",
+      "cube",
+      "#4A78A8",
+      "3d",
+      "",
+      [
+        "# 3D \u751F\u6210 \xB7 Seed3D 2.0",
+        "",
+        "\u7528\u9014\uFF1A\u4ECE\u4E00\u5F20\u53C2\u8003\u56FE\u7247\u751F\u6210\u5E26\u7EB9\u7406\u7684 3D \u6587\u4EF6\u3002",
+        "",
+        "## \u8C03\u7528\u65B9\u5F0F",
+        "- \u6A21\u578B\uFF1Adoubao-seed3d-2-0-260328",
+        "- \u521B\u5EFA\uFF1APOST /contents/generations/tasks",
+        "- \u67E5\u8BE2\uFF1AGET /contents/generations/tasks/{id}",
+        "- \u56FA\u5B9A\u53C2\u6570\uFF1Amedium \u7EC6\u5206\u3001OBJ \u683C\u5F0F\uFF1B\u8F93\u51FA ZIP \u538B\u7F29\u5305",
+        "",
+        "## \u8FD0\u884C\u63D0\u793A",
+        "- \u9700\u8981\u4E00\u5F20\u516C\u7F51\u53EF\u8BBF\u95EE\u7684\u56FE\u7247 URL\uFF1B\u6E05\u6670\u4E3B\u4F53\u3001\u771F\u5B9E\u7269\u4F53\u66F4\u5408\u9002\u3002",
+        "- \u538B\u7F29\u5305\u5185\u542B OBJ\u3001MTL \u4E0E\u8D34\u56FE\uFF0C\u53EF\u4E0B\u8F7D\u540E\u7528 3D \u8F6F\u4EF6\u6253\u5F00\u3002"
+      ].join("\n"),
+      now
+    )
+  ];
+}
+function builtinMediaModels(now = "") {
+  const model = (id, name2, capability, modelId, description) => ({
+    id,
+    name: name2,
+    provider: "ark",
+    capability,
+    model: modelId,
+    endpoint: ARK_MEDIA_ENDPOINT,
+    credentialRef: ARK_MEDIA_CREDENTIAL_REF,
+    status: "preview",
+    description,
+    note: "\u7531\u521D\u59CB\u5A92\u4F53 Skill \u8C03\u7528\uFF1B\u6A21\u578B\u8C03\u7528\u9700\u8981\u53EF\u7528\u7684 DSH \u51ED\u636E\u3002",
+    revision: 1,
+    updatedAt: now
+  });
+  return [
+    model("model-image-seedream", "Seedream 5.5", "image", "doubao-seedream-5-5-261028", "\u706B\u5C71\u65B9\u821F\u56FE\u50CF\u751F\u6210\u6A21\u578B"),
+    model("model-video-seedance", "Seedance 2.5 Flash", "video", "doubao-seedance-2-5-flash-261115", "\u706B\u5C71\u65B9\u821F\u89C6\u9891\u751F\u6210\u6A21\u578B"),
+    model("model-audio-seed", "Seed Audio 1.5", "audio", "doubao-seed-audio-1-5-261128", "\u706B\u5C71\u65B9\u821F\u97F3\u9891\u751F\u6210\u6A21\u578B"),
+    model("model-3d-seed3d", "Seed3D 2.0", "3d", "doubao-seed3d-2-0-260328", "\u706B\u5C71\u65B9\u821F 3D \u751F\u6210\u6A21\u578B")
+  ];
+}
+function refreshLegacyRoleCopy(data, now) {
+  const visual = data.roles.find((role) => role.id === "role-visual");
+  if (visual) {
+    let changed = false;
+    if (visual.description === "\u8D1F\u8D23\u5C01\u9762\u7B80\u62A5\u3001\u914D\u56FE\u89C4\u5212\u4E0E\u7D20\u6750\u69FD\u4F4D\uFF0C\u4E0D\u63A5\u7BA1\u6587\u5B57\u5224\u65AD\u3002") {
+      visual.description = "\u8D1F\u8D23\u5C01\u9762\u7B80\u62A5\u3001\u914D\u56FE\u89C4\u5212\u4E0E\u56FE\u50CF\u751F\u6210\uFF0C\u4E0D\u63A5\u7BA1\u6587\u5B57\u5224\u65AD\u3002";
+      changed = true;
+    }
+    const oldInstruction = "\u751F\u6210\u56FE\u7247\u524D\u5148\u786E\u8BA4\u56FE\u7247\u6A21\u578B\u69FD\u4F4D\u662F\u5426\u5DF2\u8FDE\u63A5\u3002";
+    if (visual.instructions.includes(oldInstruction)) {
+      visual.instructions = visual.instructions.replace(oldInstruction, "\u9700\u8981\u914D\u56FE\u65F6\u8C03\u7528\u300C\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5\u300D\uFF0C\u5148\u68C0\u67E5\u751F\u6210\u7ED3\u679C\u518D\u91C7\u7528\u3002");
+      changed = true;
+    }
+    if (visual.tools.includes("\u56FE\u7247\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09")) {
+      visual.tools = visual.tools.map((tool) => tool === "\u56FE\u7247\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09" ? "\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5" : tool);
+      changed = true;
+    }
+    if (changed) {
+      visual.revision += 1;
+      visual.updatedAt = now;
+    }
+  }
+  const video = data.roles.find((role) => role.id === "role-video");
+  if (video) {
+    let changed = false;
+    if (video.description === "\u628A\u9002\u5408\u89C6\u9891\u7684\u6BCD\u7A3F\u62C6\u6210\u5F00\u573A\u3001\u7AE0\u8282\u3001\u5B57\u5E55\u70B9\u4E0E\u7ED3\u5C3E\u884C\u52A8\uFF0C\u4E3A\u540E\u7EED\u89C6\u9891\u80FD\u529B\u9884\u7559\u7ED3\u6784\u3002") {
+      video.description = "\u628A\u9002\u5408\u89C6\u9891\u7684\u6BCD\u7A3F\u62C6\u6210\u5F00\u573A\u3001\u7AE0\u8282\u3001\u5B57\u5E55\u70B9\u4E0E\u7ED3\u5C3E\u884C\u52A8\uFF0C\u5E76\u7528\u89C6\u9891\u751F\u6210\u5B8C\u6210\u955C\u5934\u3002";
+      changed = true;
+    }
+    if (video.tools.includes("\u89C6\u9891\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09")) {
+      video.tools = video.tools.map((tool) => tool === "\u89C6\u9891\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09" ? "\u89C6\u9891\u751F\u6210 \xB7 Seedance 2.5 Flash" : tool);
+      changed = true;
+    }
+    if (changed) {
+      video.revision += 1;
+      video.updatedAt = now;
+    }
+  }
+}
+function ensureMediaLibrary(data, now) {
+  if (!Array.isArray(data.media)) data.media = [];
+  const legacyPlaceholders = /* @__PURE__ */ new Set(["model-cover-slot", "model-video-slot"]);
+  data.models = data.models.filter((model) => !(legacyPlaceholders.has(model.id) && !model.model && model.provider === "\u672A\u8FDE\u63A5"));
+  for (const profile of builtinMediaModels(now)) {
+    const alreadyThere = data.models.some((model) => model.id === profile.id || model.provider === profile.provider && model.model === profile.model && model.capability === profile.capability);
+    if (!alreadyThere) data.models.push(profile);
+  }
+  const skillIds = new Set(data.skills.map((skill) => skill.id));
+  for (const skill of builtinMediaSkills(now)) {
+    if (!skillIds.has(skill.id)) data.skills.push(skill);
+  }
+  refreshLegacyRoleCopy(data, now);
+}
+
 // src/host/workflow.ts
 var KINDS = ["research", "master", "adapt", "review", "confirm", "export"];
 var DEFAULT_INSTRUCTIONS = {
@@ -978,7 +1479,8 @@ function builtinSkills(now) {
       ["# \u89C6\u9891\u5206\u955C", "", "- \u5F00\u573A 10 \u79D2\u53EA\u8BB2\u4E00\u4E2A\u53CD\u5E38\u8BC6\u5224\u65AD\u3002", "- \u4E2D\u6BB5\u7528\u4E09\u4E2A\u95EE\u9898\u63A8\u8FDB\u3002", "- \u7ED3\u5C3E\u9080\u8BF7\u89C2\u4F17\u505A\u4E00\u4E2A\u5C0F\u5B9E\u9A8C\u3002"].join(ENTER),
       ["# \u89C6\u9891\u5206\u955C", "", "- \u5F00\u573A 10 \u79D2\u53EA\u8BB2\u4E00\u4E2A\u53CD\u5E38\u8BC6\u5224\u65AD\u3002", "- \u4E2D\u6BB5\u7528\u4E09\u4E2A\u95EE\u9898\u63A8\u8FDB\u3002", "- \u7ED3\u5C3E\u9080\u8BF7\u89C2\u4F17\u505A\u4E00\u4E2A\u5C0F\u5B9E\u9A8C\u3002"].join(ENTER),
       now
-    )
+    ),
+    ...builtinMediaSkills(now)
   ];
 }
 function builtinRoles(now) {
@@ -1042,9 +1544,9 @@ function builtinRoles(now) {
       description: "\u8D1F\u8D23\u5C01\u9762\u7B80\u62A5\u3001\u914D\u56FE\u89C4\u5212\u4E0E\u7D20\u6750\u69FD\u4F4D\uFF0C\u4E0D\u63A5\u7BA1\u6587\u5B57\u5224\u65AD\u3002",
       color: "#0EA5A4",
       initials: "\u89C6",
-      instructions: ["\u5148\u8BFB\u6807\u9898\u4E0E\u6838\u5FC3\u5224\u65AD\u3002", "\u6BCF\u5F20\u56FE\u53EA\u627F\u62C5\u4E00\u4E2A\u4FE1\u606F\u4EFB\u52A1\u3002", "\u751F\u6210\u56FE\u7247\u524D\u5148\u786E\u8BA4\u56FE\u7247\u6A21\u578B\u69FD\u4F4D\u662F\u5426\u5DF2\u8FDE\u63A5\u3002"].join(ENTER),
+      instructions: ["\u5148\u8BFB\u6807\u9898\u4E0E\u6838\u5FC3\u5224\u65AD\u3002", "\u6BCF\u5F20\u56FE\u53EA\u627F\u62C5\u4E00\u4E2A\u4FE1\u606F\u4EFB\u52A1\u3002", "\u9700\u8981\u914D\u56FE\u65F6\u8C03\u7528\u300C\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5\u300D\uFF0C\u5148\u68C0\u67E5\u751F\u6210\u7ED3\u679C\u518D\u91C7\u7528\u3002"].join(ENTER),
       skillIds: ["skill-cover-brief"],
-      tools: ["\u5C01\u9762\u7B80\u62A5", "\u56FE\u7247\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09"],
+      tools: ["\u5C01\u9762\u7B80\u62A5", "\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5"],
       revision: 1,
       updatedAt: now
     },
@@ -1057,13 +1559,13 @@ function builtinRoles(now) {
       initials: "\u5F71",
       instructions: ["\u5148\u5224\u65AD\u8FD9\u4E2A\u9009\u9898\u662F\u5426\u9002\u5408\u89C6\u9891\u3002", "\u6BCF\u4E00\u8282\u53EA\u56DE\u7B54\u4E00\u4E2A\u95EE\u9898\u3002", "\u7528\u955C\u5934\u76EE\u6807\u800C\u4E0D\u662F\u5F62\u5BB9\u8BCD\u5199\u5206\u955C\u3002"].join(ENTER),
       skillIds: ["skill-video-outline"],
-      tools: ["\u89C6\u9891\u811A\u672C", "\u5206\u955C\u6E05\u5355", "\u89C6\u9891\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09"],
+      tools: ["\u89C6\u9891\u811A\u672C", "\u5206\u955C\u6E05\u5355", "\u89C6\u9891\u751F\u6210 \xB7 Seedance 2.5 Flash"],
       revision: 1,
       updatedAt: now
     }
   ];
 }
-function builtinModels() {
+function builtinModels(now = "") {
   return [
     {
       id: "model-local-text",
@@ -1074,47 +1576,27 @@ function builtinModels() {
       description: "\u4E0D\u8054\u7F51\u3001\u53EF\u590D\u73B0\u7684\u79BB\u7EBF\u6A21\u677F\u3002",
       note: "\u9002\u5408\u5148\u9A8C\u8BC1\u6D41\u7A0B\uFF0C\u6216\u5728\u6CA1\u6709\u53EF\u7528\u6A21\u578B\u65F6\u4F7F\u7528\u3002",
       revision: 1,
-      updatedAt: ""
+      updatedAt: now
     },
-    {
-      id: "model-cover-slot",
-      name: "\u5C01\u9762\u56FE\u80FD\u529B\u69FD",
-      provider: "\u672A\u8FDE\u63A5",
-      capability: "image",
-      status: "not_configured",
-      description: "\u7528\u4E8E\u7BA1\u7406\u4E0E\u8BB0\u5F55\u56FE\u7247\u6A21\u578B\u6863\u6848\u3002",
-      note: "\u5F53\u524D\u53EA\u4FDD\u5B58\u914D\u7F6E\uFF0C\u5C1A\u672A\u63A5\u5165\u56FE\u7247\u751F\u6210\u3002",
-      revision: 1,
-      updatedAt: ""
-    },
-    {
-      id: "model-video-slot",
-      name: "\u89C6\u9891\u80FD\u529B\u69FD",
-      provider: "\u672A\u8FDE\u63A5",
-      capability: "video",
-      status: "not_configured",
-      description: "\u7528\u4E8E\u7BA1\u7406\u4E0E\u8BB0\u5F55\u89C6\u9891\u6A21\u578B\u6863\u6848\u3002",
-      note: "\u5F53\u524D\u53EA\u4FDD\u5B58\u914D\u7F6E\uFF0C\u5C1A\u672A\u63A5\u5165\u89C6\u9891\u751F\u6210\u3002",
-      revision: 1,
-      updatedAt: ""
-    }
+    ...builtinMediaModels(now)
   ];
 }
 function createSeedData(now, makeId) {
   const channels = builtinChannels();
   const workflows = defaultWorkflows(now);
   const data = {
-    version: 2,
+    version: 3,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
     channels,
-    models: builtinModels(),
+    models: builtinModels(now),
     workflows,
     settings: { generationEngine: "local", textModel: null },
     projects: [],
     runs: [],
     activities: [],
-    exports: []
+    exports: [],
+    media: []
   };
   const pushActivity = (kind, text, projectId) => {
     data.activities.push({
@@ -1228,7 +1710,7 @@ function asStringArray(value) {
 }
 function isStudioData(value) {
   const item = record(value);
-  return (item.version === 1 || item.version === 2) && Array.isArray(item.roles) && Array.isArray(item.skills) && Array.isArray(item.channels) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
+  return (item.version === 1 || item.version === 2 || item.version === 3) && Array.isArray(item.roles) && Array.isArray(item.skills) && Array.isArray(item.channels) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
 }
 function upgradeStudioData(raw, now) {
   const item = record(raw);
@@ -1255,7 +1737,8 @@ function upgradeStudioData(raw, now) {
     if (!model.revision) model.revision = 1;
     if (!model.updatedAt) model.updatedAt = now;
   }
-  if (item.version !== 2) data.version = 2;
+  ensureMediaLibrary(data, now);
+  data.version = 3;
   return data;
 }
 function safeFilePart(value) {
@@ -1267,13 +1750,21 @@ function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 var ROLE_COLORS = ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6", "#EC4899"];
+var MEDIA_LABELS = { image: "\u56FE\u50CF", video: "\u89C6\u9891", audio: "\u97F3\u9891", "3d": "3D" };
+function asStudioError(error) {
+  if (error instanceof MediaCallError) return new StudioError(error.message, error.code);
+  if (error instanceof Error) return error;
+  return new StudioError("\u5A92\u4F53\u751F\u6210\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "MEDIA_ERROR");
+}
 var StudioEngine = class {
   rootDir;
   stateFile;
   exportsDir;
+  mediaDir;
   clock;
   makeId;
   llm;
+  media;
   data = null;
   initPromise = null;
   pending = Promise.resolve();
@@ -1281,9 +1772,11 @@ var StudioEngine = class {
     this.rootDir = options.rootDir;
     this.stateFile = path.join(options.rootDir, "studio.json");
     this.exportsDir = path.join(options.rootDir, "exports");
+    this.mediaDir = path.join(options.rootDir, "media");
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
+    this.media = options.media ?? null;
   }
   now() {
     return new Date(this.clock()).toISOString();
@@ -1305,7 +1798,8 @@ var StudioEngine = class {
       }
       if (!isStudioData(parsed)) throw new StudioError("\u672C\u5730\u5DE5\u4F5C\u533A\u6570\u636E\u6587\u4EF6\u7ED3\u6784\u4E0D\u53D7\u652F\u6301\u3002", "CORRUPT_STATE");
       const upgraded = upgradeStudioData(parsed, this.now());
-      if (parsed.version !== upgraded.version) await this.persist(upgraded);
+      const changed = JSON.stringify(parsed) !== JSON.stringify(upgraded);
+      if (changed) await this.persist(upgraded);
       this.data = upgraded;
     } catch (error) {
       if (error instanceof StudioError) throw error;
@@ -1445,6 +1939,10 @@ var StudioEngine = class {
         return this.saveTextModel(data, payload);
       case "model.save":
         return this.saveModel(data, payload);
+      case "media.generate":
+        return this.generateMedia(data, payload);
+      case "media.refresh":
+        return this.refreshMedia(data, payload);
       case "settings.save":
         return this.saveSettings(data, payload);
       default:
@@ -1526,7 +2024,7 @@ var StudioEngine = class {
         };
       } catch (error) {
         if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
-        throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MODEL_ERROR");
+        throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MODEL_ERROR");
       }
     } else {
       const content = buildContent({
@@ -1620,7 +2118,7 @@ var StudioEngine = class {
         };
       } catch (error) {
         if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
-        throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MODEL_ERROR");
+        throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MODEL_ERROR");
       }
     } else {
       variant = buildVariantFromMaster({
@@ -1943,7 +2441,7 @@ var StudioEngine = class {
     if (id && !existing) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6A21\u578B\u6863\u6848\u3002", "NOT_FOUND");
     const now = this.now();
     const capability = asText(payload.capability, existing?.capability ?? "image").trim();
-    if (!["image", "video", "audio"].includes(capability)) {
+    if (!["image", "video", "audio", "3d"].includes(capability)) {
       throw new StudioError("\u6587\u672C\u6A21\u578B\u8BF7\u5728\u300C\u751F\u6210\u5F15\u64CE\u300D\u4E2D\u9009\u62E9 DSH \u6A21\u578B\u6216\u4F7F\u7528\u672C\u5730\u6A21\u677F\u3002", "VALIDATION_ERROR");
     }
     const profile = existing ?? {
@@ -1962,12 +2460,13 @@ var StudioEngine = class {
     if (payload.capability !== void 0) profile.capability = capability;
     if (payload.model !== void 0) profile.model = clip(asText(payload.model).trim(), 120);
     if (payload.endpoint !== void 0) profile.endpoint = clip(asText(payload.endpoint).trim(), 300);
+    if (payload.credentialRef !== void 0) profile.credentialRef = clip(asText(payload.credentialRef).trim(), 100) || void 0;
     if (payload.description !== void 0) profile.description = clip(asText(payload.description).trim(), 300);
     if (payload.note !== void 0) profile.note = clip(asText(payload.note).trim(), 300);
     profile.status = profile.model ? "preview" : "not_configured";
     profile.revision = (profile.revision ?? 0) + 1;
     profile.updatedAt = now;
-    if (!profile.note) profile.note = profile.model ? "\u5DF2\u4FDD\u5B58\u6A21\u578B\u6863\u6848\uFF1B\u5C1A\u672A\u63A5\u5165\u8BE5\u5A92\u4F53\u7C7B\u578B\u7684\u751F\u6210\u3002" : "\u5C1A\u672A\u914D\u7F6E\u6A21\u578B\u3002";
+    if (!profile.note) profile.note = profile.model ? "\u5DF2\u4FDD\u5B58\u6A21\u578B\u6863\u6848\uFF0C\u53EF\u7531\u540C\u7C7B\u578B\u5A92\u4F53 Skill \u8C03\u7528\u3002" : "\u5C1A\u672A\u914D\u7F6E\u6A21\u578B\u3002";
     if (!existing) {
       profile.description = profile.description || "\u5A92\u4F53\u6A21\u578B\u6863\u6848";
       data.models.push(profile);
@@ -2017,6 +2516,186 @@ var StudioEngine = class {
     this.log(data, "role", `${existing ? "\u66F4\u65B0" : "\u65B0\u5EFA"}\u5C97\u4F4D\u300C${role.name}\u300D\u4E3A v${role.revision}\u3002`);
     return { roleId: role.id };
   }
+  mediaModelFor(data, capability) {
+    const profile = data.models.find((model) => model.capability === capability && Boolean(model.model?.trim()));
+    const label = MEDIA_LABELS[capability];
+    if (!profile) {
+      throw new StudioError(`\u8FD8\u6CA1\u6709\u53EF\u7528\u7684${label}\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u586B\u5199\u540C\u7C7B\u578B\u6A21\u578B\u6863\u6848\u7684\u6A21\u578B ID\u3002`, "MEDIA_NOT_CONFIGURED");
+    }
+    if (!profile.endpoint?.trim()) {
+      throw new StudioError(`\u6A21\u578B\u300C${profile.name}\u300D\u8FD8\u6CA1\u6709\u914D\u7F6E API \u7AEF\u70B9\u3002`, "MEDIA_NOT_CONFIGURED");
+    }
+    if (!profile.credentialRef?.trim()) {
+      throw new StudioError(`\u6A21\u578B\u300C${profile.name}\u300D\u8FD8\u6CA1\u6709\u914D\u7F6E\u51ED\u636E\u5F15\u7528\u3002`, "MEDIA_CREDENTIAL_MISSING");
+    }
+    return profile;
+  }
+  mediaImageUrl(value) {
+    const text = asText(value).trim();
+    if (!text) throw new StudioError("3D \u751F\u6210\u9700\u8981\u4E00\u5F20\u53C2\u8003\u56FE\u7684\u516C\u7F51 URL\u3002", "VALIDATION_ERROR");
+    if (text.length > 8192) throw new StudioError("\u53C2\u8003\u56FE URL \u8FC7\u957F\u3002", "VALIDATION_ERROR");
+    let parsed;
+    try {
+      parsed = new URL(text);
+    } catch {
+      throw new StudioError("\u53C2\u8003\u56FE URL \u4E0D\u662F\u6709\u6548\u7684\u94FE\u63A5\u3002", "VALIDATION_ERROR");
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new StudioError("\u53C2\u8003\u56FE URL \u53EA\u652F\u6301 http \u6216 https\u3002", "VALIDATION_ERROR");
+    }
+    return text;
+  }
+  mediaCall(record2) {
+    return {
+      capability: record2.capability,
+      provider: record2.provider,
+      model: record2.model,
+      endpoint: record2.endpoint,
+      credentialRef: record2.credentialRef,
+      prompt: record2.prompt,
+      ...record2.sourceImageUrl ? { imageUrl: record2.sourceImageUrl } : {},
+      ...record2.taskId ? { taskId: record2.taskId } : {}
+    };
+  }
+  async generateMedia(data, payload) {
+    const skill = this.skill(data, payload);
+    const spec = skill.media;
+    if (!spec) throw new StudioError("\u8FD9\u4E2A Skill \u4E0D\u662F\u53EF\u6267\u884C\u7684\u5A92\u4F53 Skill\u3002", "VALIDATION_ERROR");
+    if (!this.media) throw new StudioError("\u5A92\u4F53\u751F\u6210\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5\u63D2\u4EF6\u5BBF\u4E3B\u670D\u52A1\u3002", "MEDIA_UNAVAILABLE");
+    const profile = this.mediaModelFor(data, spec.capability);
+    let prompt;
+    if (spec.capability === "3d") {
+      prompt = asText(payload.prompt).trim().slice(0, 4e3) || "\u4ECE\u53C2\u8003\u56FE\u751F\u6210 3D \u6A21\u578B";
+    } else {
+      prompt = requiredText(payload.prompt, "\u63D0\u793A\u8BCD");
+      if (prompt.length > 4e3) throw new StudioError("\u63D0\u793A\u8BCD\u4E0D\u80FD\u8D85\u8FC7 4000 \u4E2A\u5B57\u7B26\u3002", "VALIDATION_ERROR");
+    }
+    const sourceImageUrl = spec.capability === "3d" ? this.mediaImageUrl(payload.imageUrl) : void 0;
+    const call = {
+      capability: spec.capability,
+      provider: profile.provider,
+      model: profile.model.trim(),
+      endpoint: profile.endpoint.trim(),
+      credentialRef: profile.credentialRef.trim(),
+      prompt,
+      ...sourceImageUrl ? { imageUrl: sourceImageUrl } : {}
+    };
+    let submission;
+    try {
+      submission = await this.media.submit(call);
+    } catch (error) {
+      throw asStudioError(error);
+    }
+    const now = this.now();
+    const record2 = {
+      id: this.makeId("media"),
+      skillId: skill.id,
+      skillName: skill.name,
+      capability: spec.capability,
+      provider: call.provider,
+      model: call.model,
+      modelLabel: profile.name,
+      endpoint: call.endpoint,
+      credentialRef: call.credentialRef,
+      prompt,
+      ...sourceImageUrl ? { sourceImageUrl } : {},
+      status: submission.status,
+      ...submission.taskId ? { taskId: submission.taskId } : {},
+      ...submission.format ? { format: submission.format } : {},
+      ...submission.mime ? { mime: submission.mime } : {},
+      createdAt: now,
+      updatedAt: now
+    };
+    if (submission.status === "succeeded") {
+      if (!submission.fileUrl) throw new StudioError("\u5A92\u4F53\u751F\u6210\u7ED3\u679C\u7F3A\u5C11\u4E0B\u8F7D\u5730\u5740\u3002", "MEDIA_OUTPUT_INVALID");
+      await this.storeMedia(record2, call, submission);
+    } else if (submission.status === "failed") {
+      record2.error = submission.error || "\u5A92\u4F53\u751F\u6210\u5931\u8D25\u3002";
+      record2.completedAt = now;
+    }
+    data.media.unshift(record2);
+    if (record2.status === "succeeded") {
+      this.log(data, "media", `\u4F7F\u7528\u300C${skill.name}\u300D\u751F\u6210${MEDIA_LABELS[spec.capability]}\uFF0C\u5DF2\u4FDD\u5B58\u5230\u5A92\u4F53\u5E93\u3002`);
+    }
+    return { mediaId: record2.id, status: record2.status };
+  }
+  async refreshMedia(data, payload) {
+    const mediaId = requiredText(payload.mediaId, "\u5A92\u4F53\u8BB0\u5F55 ID");
+    const record2 = data.media.find((item) => item.id === mediaId);
+    if (!record2) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u6761\u5A92\u4F53\u751F\u6210\u8BB0\u5F55\u3002", "NOT_FOUND");
+    if (record2.status !== "pending") return { mediaId: record2.id, status: record2.status };
+    if (!this.media) throw new StudioError("\u5A92\u4F53\u751F\u6210\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5\u63D2\u4EF6\u5BBF\u4E3B\u670D\u52A1\u3002", "MEDIA_UNAVAILABLE");
+    if (!record2.taskId) throw new StudioError("\u8FD9\u6761\u751F\u6210\u8BB0\u5F55\u7F3A\u5C11\u4EFB\u52A1 ID\uFF0C\u65E0\u6CD5\u5237\u65B0\u3002", "INVALID_STATE");
+    const call = this.mediaCall(record2);
+    let submission;
+    try {
+      submission = await this.media.poll({ ...call, taskId: record2.taskId });
+    } catch (error) {
+      throw asStudioError(error);
+    }
+    const now = this.now();
+    if (submission.status === "pending") {
+      record2.updatedAt = now;
+      return { mediaId: record2.id, status: "pending" };
+    }
+    if (submission.status === "failed") {
+      record2.status = "failed";
+      record2.error = submission.error || "\u5A92\u4F53\u4EFB\u52A1\u751F\u6210\u5931\u8D25\u3002";
+      record2.completedAt = now;
+      record2.updatedAt = now;
+      this.log(data, "media", `\u300C${record2.skillName}\u300D\u751F\u6210\u5931\u8D25\u3002`);
+      return { mediaId: record2.id, status: "failed" };
+    }
+    if (!submission.fileUrl) throw new StudioError("\u5A92\u4F53\u4EFB\u52A1\u5DF2\u5B8C\u6210\uFF0C\u4F46\u6CA1\u6709\u8FD4\u56DE\u4E0B\u8F7D\u5730\u5740\u3002", "MEDIA_OUTPUT_INVALID");
+    await this.storeMedia(record2, call, submission);
+    this.log(data, "media", `\u300C${record2.skillName}\u300D\u751F\u6210\u5B8C\u6210\uFF0C\u5DF2\u4FDD\u5B58\u5230\u5A92\u4F53\u5E93\u3002`);
+    return { mediaId: record2.id, status: record2.status };
+  }
+  async storeMedia(record2, call, submission) {
+    if (!this.media || !submission.fileUrl) throw new StudioError("\u5A92\u4F53\u751F\u6210\u7ED3\u679C\u7F3A\u5C11\u4E0B\u8F7D\u5730\u5740\u3002", "MEDIA_OUTPUT_INVALID");
+    let artifact;
+    try {
+      artifact = await this.media.download(call, submission.fileUrl);
+    } catch (error) {
+      throw asStudioError(error);
+    }
+    const format = submission.format ?? record2.format;
+    const extension = mediaExtension(record2.capability, format);
+    const base = record2.id.replace(/[^a-zA-Z0-9_-]/g, "_") || "media";
+    const fileName = `${base}.${extension}`;
+    await mkdir(this.mediaDir, { recursive: true });
+    await writeFile(path.join(this.mediaDir, fileName), artifact.bytes);
+    const completedAt = this.now();
+    const contentType = artifact.contentType?.split(";")[0]?.trim();
+    record2.status = "succeeded";
+    record2.fileName = fileName;
+    record2.format = format ?? extension;
+    record2.mime = submission.mime ?? (contentType || mediaMime(record2.capability, format));
+    record2.bytes = artifact.bytes.byteLength;
+    if (submission.width !== void 0) record2.width = submission.width;
+    if (submission.height !== void 0) record2.height = submission.height;
+    if (submission.durationMs !== void 0) record2.durationMs = submission.durationMs;
+    if (submission.usage) record2.usage = submission.usage;
+    if (submission.taskId) record2.taskId = submission.taskId;
+    record2.completedAt = completedAt;
+    record2.updatedAt = completedAt;
+    delete record2.error;
+  }
+  async readMedia(mediaId) {
+    await this.init();
+    await this.pending;
+    const record2 = this.data.media.find((item) => item.id === mediaId);
+    if (!record2 || !record2.fileName) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5A92\u4F53\u6587\u4EF6\u3002", "NOT_FOUND");
+    const fileName = safeFilePart(record2.fileName);
+    let bytes;
+    try {
+      bytes = await readFile(path.join(this.mediaDir, fileName));
+    } catch (error) {
+      if (error.code === "ENOENT") throw new StudioError("\u5A92\u4F53\u6587\u4EF6\u4E0D\u5B58\u5728\u3002", "NOT_FOUND");
+      throw new StudioError(`\u8BFB\u53D6\u5A92\u4F53\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
+    }
+    return { record: clone(record2), bytes, contentType: record2.mime || mediaMime(record2.capability, record2.format) };
+  }
   async readExport(exportId) {
     await this.init();
     const record2 = clone(this.data.exports.find((item) => item.id === exportId));
@@ -2026,7 +2705,7 @@ var StudioEngine = class {
     return { record: record2, text };
   }
 };
-function errorMessage2(error) {
+function errorMessage3(error) {
   if (error instanceof StudioError) return error.message;
   if (error instanceof Error) return error.message;
   return String(error);
@@ -2071,12 +2750,20 @@ function sendText(res, status, text, headers) {
   for (const [name2, value] of Object.entries(headers)) res.setHeader(name2, value);
   res.end(text);
 }
+function sendBytes(res, status, bytes, headers) {
+  res.statusCode = status;
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Length", String(bytes.byteLength));
+  for (const [name2, value] of Object.entries(headers)) res.setHeader(name2, value);
+  res.end(bytes);
+}
 function sendError(res, error) {
   const status = statusFor(error);
   const code = error instanceof HttpError || error instanceof StudioError ? error.code : "INTERNAL_ERROR";
   if (status === 500 && !(error instanceof StudioError)) console.error("[creator-studio] request failed:", error);
   sendJson(res, status, {
-    error: { code, message: status === 500 && !(error instanceof StudioError) ? "\u5DE5\u4F5C\u53F0\u5185\u90E8\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" : errorMessage2(error) }
+    error: { code, message: status === 500 && !(error instanceof StudioError) ? "\u5DE5\u4F5C\u53F0\u5185\u90E8\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" : errorMessage3(error) }
   });
 }
 async function readJson(req) {
@@ -2149,6 +2836,17 @@ function createStudioHandler(engine) {
           "Content-Disposition": `attachment; filename="${record2.fileName}"`
         });
       }
+      const mediaMatch = /^\/media\/([^/]+)$/.exec(pathname);
+      if (mediaMatch) {
+        if (method !== "GET") return methodNotAllowed(res, "GET");
+        const mediaId = decodeURIComponent(mediaMatch[1]);
+        const { record: record2, bytes, contentType } = await engine.readMedia(mediaId);
+        const inline = record2.capability !== "3d";
+        return sendBytes(res, 200, bytes, {
+          "Content-Type": contentType,
+          "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${record2.fileName ?? "media"}"`
+        });
+      }
       sendJson(res, 404, { error: { code: "NOT_FOUND", message: "\u63A5\u53E3\u4E0D\u5B58\u5728\u3002" } });
     } catch (error) {
       sendError(res, error);
@@ -2184,9 +2882,11 @@ function apply(ctx, rawConfig = {}) {
   const config = rawConfig && typeof rawConfig === "object" ? rawConfig : {};
   const llm = typeof ctx.get === "function" ? ctx.get("llm") : void 0;
   const modelController = typeof ctx.get === "function" ? ctx.get("modelController") : void 0;
+  const credentials = typeof ctx.get === "function" ? ctx.get("credentials") : void 0;
   const engine = new StudioEngine({
     rootDir: configuredRoot(config),
-    llm: createDshLlmBridge({ llm, modelController })
+    llm: createDshLlmBridge({ llm, modelController }),
+    media: createMediaBridge({ credentials })
   });
   const route = createStudioRoute(engine, configuredPath(config));
   return ctx.effect(() => ctx.webServer.register(route));

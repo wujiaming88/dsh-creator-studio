@@ -175,7 +175,7 @@ export function createClientPlugin(React: any) {
       } else if (view === 'roles') {
         page = <studio.RolesPage snapshot={snapshot} runAction={runAction} />;
       } else if (view === 'skills') {
-        page = <studio.SkillsPage snapshot={snapshot} runAction={runAction} />;
+        page = <studio.SkillsPage snapshot={snapshot} runAction={runAction} api={api} />;
       } else if (view === 'capabilities') {
         page = <studio.CapabilitiesPage snapshot={snapshot} runAction={runAction} />;
       }

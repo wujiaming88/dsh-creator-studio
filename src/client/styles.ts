@@ -1190,4 +1190,39 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* Initial media Skills — one dark sheet, real generated artifacts. */
+.cs-formError { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--cs-error) 35%, var(--cs-border)); background: color-mix(in srgb, var(--cs-error) 8%, transparent); color: var(--cs-error); font-size: 12.5px; line-height: 1.6; }
+.cs-mediaModelLine { display: flex; align-items: center; gap: 10px; min-height: 32px; flex-wrap: wrap; }
+.cs-mediaModelName { color: var(--cs-text); font-size: 13px; font-weight: 500; }
+.cs-mediaDocs { margin-left: auto; color: var(--cs-muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.cs-mediaDocs:hover { color: var(--cs-text); }
+.cs-mediaPrompt { min-height: 120px; resize: vertical; }
+.cs-mediaResult { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--cs-border); background: var(--cs-surface); }
+.cs-mediaResultHead { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.cs-mediaResultTitle { color: var(--cs-text); font-size: 13px; font-weight: 500; }
+.cs-mediaResultModel { color: var(--cs-muted); font-size: 12px; }
+.cs-mediaPending { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cs-mediaPendingText { flex: 1 1 240px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
+.cs-mediaEmpty { padding: 14px; border: 1px dashed var(--cs-border); color: var(--cs-muted); font-size: 12.5px; text-align: center; }
+.cs-mediaArtifact { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cs-mediaPreview { display: block; width: 100%; max-height: 330px; object-fit: contain; border: 1px solid var(--cs-border); background: var(--cs-ink); }
+.cs-mediaAudio { display: block; width: 100%; height: 40px; color-scheme: dark; }
+.cs-media3d { display: flex; gap: 12px; align-items: center; padding: 16px; border: 1px solid var(--cs-border); background: var(--cs-surface2); }
+.cs-media3dIcon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; border: 1px solid var(--cs-border); color: var(--cs-text); }
+.cs-media3dName { color: var(--cs-text); font-size: 13px; font-weight: 500; }
+.cs-mediaMeta { color: var(--cs-muted); font-size: 12px; line-height: 1.55; }
+.cs-mediaDownload { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; color: var(--cs-text); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.cs-mediaDownload:hover { color: var(--cs-muted); }
+.cs-mediaHistory { display: flex; flex-direction: column; padding-top: 12px; border-top: 1px solid var(--cs-border); }
+.cs-mediaHistoryTitle { margin-bottom: 5px; color: var(--cs-muted); font-size: 11.5px; letter-spacing: .04em; }
+.cs-mediaHistoryRow { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 2px; border: 0; border-bottom: 1px solid var(--cs-border); background: transparent; color: var(--cs-text); text-align: left; font-size: 12px; }
+.cs-mediaHistoryRow:last-child { border-bottom: 0; }
+.cs-mediaHistoryRow:hover, .cs-mediaHistoryRow--active { background: var(--cs-brand-soft); }
+.cs-mediaHistoryPrompt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-mediaHistoryTime { flex: 0 0 auto; color: var(--cs-muted); font-size: 11.5px; }
+.cs-mediaStatus { flex: 0 0 auto; }
+.cs-mediaStatus--succeeded { color: var(--cs-success); }
+.cs-mediaStatus--pending { color: var(--cs-warn); }
+.cs-mediaStatus--failed { color: var(--cs-error); }
 `;

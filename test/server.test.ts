@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine, StudioError } from '../src/host/studio';
 import { STUDIO_API_PREFIX, createStudioHandler, createStudioRoute, type StudioHandler } from '../src/host/server';
+import type { MediaBridge } from '../src/host/media';
 
 interface ServerHandle {
   server: http.Server;
@@ -24,12 +25,17 @@ afterEach(async () => {
   }
 });
 
-async function makeEngine(): Promise<{ engine: StudioEngine; dir: string }> {
+async function makeEngine(media?: MediaBridge): Promise<{ engine: StudioEngine; dir: string }> {
   const dir = await mkdtemp(path.join(tmpdir(), 'creator-studio-server-'));
   resources.push({ dir });
   let seq = 0;
   return {
-    engine: new StudioEngine({ rootDir: dir, makeId: prefix => `${prefix}_${++seq}`, now: () => Date.parse('2026-02-01T00:00:00.000Z') + seq * 1000 }),
+    engine: new StudioEngine({
+      rootDir: dir,
+      makeId: prefix => `${prefix}_${++seq}`,
+      now: () => Date.parse('2026-02-01T00:00:00.000Z') + seq * 1000,
+      ...(media ? { media } : {}),
+    }),
     dir,
   };
 }
@@ -78,7 +84,7 @@ describe('creator-studio HTTP API', () => {
 
     response = await fetch(`${server.base}/snapshot?fresh=1`);
     expect(response.status).toBe(200);
-    expect((await response.json()).version).toBe(2);
+    expect((await response.json()).version).toBe(3);
 
     response = await post(server.base, {
       type: 'project.create',
@@ -228,5 +234,50 @@ describe('creator-studio HTTP API', () => {
     response = await fetch(`${server.base}${STUDIO_API_PREFIX}/snapshot`);
     expect(response.status).toBe(500);
     expect((await response.json()).error.code).toBe('IO_ERROR');
+  });
+
+  it('serves generated media inline, serves 3D as an attachment and rejects wrong methods', async () => {
+    const imageBytes = new Uint8Array([137, 80, 78, 71]);
+    const zipBytes = new Uint8Array([80, 75, 3, 4]);
+    const bridge: MediaBridge = {
+      submit: async call => call.capability === 'image'
+        ? { status: 'succeeded', fileUrl: 'https://cdn.test/image.png', format: 'png', mime: 'image/png' }
+        : { status: 'succeeded', fileUrl: 'https://cdn.test/model.zip', format: 'zip', mime: 'application/zip' },
+      poll: async () => { throw new Error('poll not expected'); },
+      download: async call => ({ bytes: call.capability === 'image' ? imageBytes : zipBytes }),
+    };
+    const { engine } = await makeEngine(bridge);
+    const server = await listen(createStudioHandler(engine));
+
+    let response = await post(server.base, { type: 'media.generate', payload: { skillId: 'skill-media-seedream', prompt: 'HTTP 图像' } });
+    expect(response.status).toBe(200);
+    let data = await response.json();
+    const imageId = data.result.mediaId as string;
+    expect(data.result.status).toBe('succeeded');
+    response = await fetch(`${server.base}${STUDIO_API_PREFIX}/media/${encodeURIComponent(imageId)}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('content-disposition')).toBe(`inline; filename="${imageId}.png"`);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(Array.from(new Uint8Array(await response.arrayBuffer()))).toEqual(Array.from(imageBytes));
+
+    response = await post(server.base, { type: 'media.generate', payload: { skillId: 'skill-media-seed3d', imageUrl: 'https://cdn.test/ref.png' } });
+    expect(response.status).toBe(200);
+    data = await response.json();
+    const zipId = data.result.mediaId as string;
+    expect(zipId).not.toBe(imageId);
+    response = await fetch(`${server.base}${STUDIO_API_PREFIX}/media/${encodeURIComponent(zipId)}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/zip');
+    expect(response.headers.get('content-disposition')).toBe(`attachment; filename="${zipId}.zip"`);
+    expect(Array.from(new Uint8Array(await response.arrayBuffer()))).toEqual(Array.from(zipBytes));
+
+    response = await fetch(`${server.base}${STUDIO_API_PREFIX}/media/missing`);
+    expect(response.status).toBe(404);
+    expect((await response.json()).error.code).toBe('NOT_FOUND');
+    response = await fetch(`${server.base}${STUDIO_API_PREFIX}/media/${encodeURIComponent(imageId)}`, { method: 'POST' });
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET');
   });
 });

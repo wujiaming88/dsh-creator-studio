@@ -8,6 +8,8 @@ import type {
   Approval,
   ChannelPack,
   ExportRecord,
+  MediaCapability,
+  MediaGeneration,
   ModelProfile,
   Project,
   RoleProfile,
@@ -22,6 +24,8 @@ import type {
 import { buildContent, buildVariantFromMaster, charCount, countErrors, clip, evaluateProject } from './generator';
 import { generateWithModel } from './model-generation';
 import { LlmCallError, type LlmBridge } from './llm';
+import { MediaCallError, mediaExtension, mediaMime, type MediaBridge, type MediaCall, type MediaSubmission } from './media';
+import { ensureMediaLibrary } from './media-library';
 import { createSeedData } from './seed';
 import { createRun, defaultWorkflows, findWorkflow, isWorkflowKind, refreshRun, workflowForProject } from './workflow';
 
@@ -34,6 +38,8 @@ export interface StudioEngineOptions {
   makeId?: IdFactory;
   /** Optional bridge to DSH's model services. Absent means local template only. */
   llm?: LlmBridge | null;
+  /** Optional direct REST bridge for the initial Ark media Skills. */
+  media?: MediaBridge | null;
 }
 
 export class StudioError extends Error {
@@ -71,7 +77,7 @@ function asStringArray(value: unknown): string[] {
 function isStudioData(value: unknown): boolean {
   const item = record(value);
   return (
-    (item.version === 1 || item.version === 2) &&
+    (item.version === 1 || item.version === 2 || item.version === 3) &&
     Array.isArray(item.roles) &&
     Array.isArray(item.skills) &&
     Array.isArray(item.channels) &&
@@ -84,9 +90,9 @@ function isStudioData(value: unknown): boolean {
 }
 
 /**
- * Upgrade v1 profiles in place. Only the additive workflow/settings fields and
- * lightweight project provenance are introduced; existing content, confirmations,
- * exports and Skill history remain untouched.
+ * Upgrade v1 / v2 profiles in place to v3. Additive workflow / settings /
+ * provenance fields and the initial multimodal media library are introduced;
+ * existing content, confirmations, exports and Skill history remain untouched.
  */
 function upgradeStudioData(raw: unknown, now: string): StudioData {
   const item = record(raw);
@@ -113,7 +119,8 @@ function upgradeStudioData(raw: unknown, now: string): StudioData {
     if (!model.revision) model.revision = 1;
     if (!model.updatedAt) model.updatedAt = now;
   }
-  if (item.version !== 2) data.version = 2;
+  ensureMediaLibrary(data, now);
+  data.version = 3;
   return data as StudioData;
 }
 
@@ -128,14 +135,23 @@ function sha256(value: string): string {
 }
 
 const ROLE_COLORS = ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6', '#EC4899'];
+const MEDIA_LABELS: Record<MediaCapability, string> = { image: '图像', video: '视频', audio: '音频', '3d': '3D' };
+
+function asStudioError(error: unknown): Error {
+  if (error instanceof MediaCallError) return new StudioError(error.message, error.code);
+  if (error instanceof Error) return error;
+  return new StudioError('媒体生成失败，请稍后重试。', 'MEDIA_ERROR');
+}
 
 export class StudioEngine {
   readonly rootDir: string;
   readonly stateFile: string;
   readonly exportsDir: string;
+  readonly mediaDir: string;
   private readonly clock: () => number;
   private readonly makeId: IdFactory;
   private readonly llm: LlmBridge | null;
+  private readonly media: MediaBridge | null;
   private data: StudioData | null = null;
   private initPromise: Promise<void> | null = null;
   private pending: Promise<unknown> = Promise.resolve();
@@ -144,9 +160,11 @@ export class StudioEngine {
     this.rootDir = options.rootDir;
     this.stateFile = path.join(options.rootDir, 'studio.json');
     this.exportsDir = path.join(options.rootDir, 'exports');
+    this.mediaDir = path.join(options.rootDir, 'media');
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
+    this.media = options.media ?? null;
   }
 
   private now(): string {
@@ -171,7 +189,8 @@ export class StudioEngine {
       }
       if (!isStudioData(parsed)) throw new StudioError('本地工作区数据文件结构不受支持。', 'CORRUPT_STATE');
       const upgraded = upgradeStudioData(parsed, this.now());
-      if ((parsed as { version?: number }).version !== upgraded.version) await this.persist(upgraded);
+      const changed = JSON.stringify(parsed) !== JSON.stringify(upgraded);
+      if (changed) await this.persist(upgraded);
       this.data = upgraded;
     } catch (error) {
       if (error instanceof StudioError) throw error;
@@ -325,6 +344,10 @@ export class StudioEngine {
         return this.saveTextModel(data, payload);
       case 'model.save':
         return this.saveModel(data, payload);
+      case 'media.generate':
+        return this.generateMedia(data, payload);
+      case 'media.refresh':
+        return this.refreshMedia(data, payload);
       case 'settings.save':
         return this.saveSettings(data, payload);
       default:
@@ -849,7 +872,7 @@ export class StudioEngine {
     if (id && !existing) throw new StudioError('找不到这个模型档案。', 'NOT_FOUND');
     const now = this.now();
     const capability = asText(payload.capability, existing?.capability ?? 'image').trim() as ModelProfile['capability'];
-    if (!['image', 'video', 'audio'].includes(capability)) {
+    if (!['image', 'video', 'audio', '3d'].includes(capability)) {
       throw new StudioError('文本模型请在「生成引擎」中选择 DSH 模型或使用本地模板。', 'VALIDATION_ERROR');
     }
     const profile: ModelProfile = existing ?? {
@@ -868,12 +891,13 @@ export class StudioEngine {
     if (payload.capability !== undefined) profile.capability = capability;
     if (payload.model !== undefined) profile.model = clip(asText(payload.model).trim(), 120);
     if (payload.endpoint !== undefined) profile.endpoint = clip(asText(payload.endpoint).trim(), 300);
+    if (payload.credentialRef !== undefined) profile.credentialRef = clip(asText(payload.credentialRef).trim(), 100) || undefined;
     if (payload.description !== undefined) profile.description = clip(asText(payload.description).trim(), 300);
     if (payload.note !== undefined) profile.note = clip(asText(payload.note).trim(), 300);
     profile.status = profile.model ? 'preview' : 'not_configured';
     profile.revision = (profile.revision ?? 0) + 1;
     profile.updatedAt = now;
-    if (!profile.note) profile.note = profile.model ? '已保存模型档案；尚未接入该媒体类型的生成。' : '尚未配置模型。';
+    if (!profile.note) profile.note = profile.model ? '已保存模型档案，可由同类型媒体 Skill 调用。' : '尚未配置模型。';
     if (!existing) {
       profile.description = profile.description || '媒体模型档案';
       data.models.push(profile);
@@ -923,6 +947,193 @@ export class StudioEngine {
     if (!existing) data.roles.push(role);
     this.log(data, 'role', `${existing ? '更新' : '新建'}岗位「${role.name}」为 v${role.revision}。`);
     return { roleId: role.id };
+  }
+
+  private mediaModelFor(data: StudioData, capability: MediaCapability): ModelProfile {
+    const profile = data.models.find(model => model.capability === capability && Boolean(model.model?.trim()));
+    const label = MEDIA_LABELS[capability];
+    if (!profile) {
+      throw new StudioError(`还没有可用的${label}模型。请先在「模型与渠道」填写同类型模型档案的模型 ID。`, 'MEDIA_NOT_CONFIGURED');
+    }
+    if (!profile.endpoint?.trim()) {
+      throw new StudioError(`模型「${profile.name}」还没有配置 API 端点。`, 'MEDIA_NOT_CONFIGURED');
+    }
+    if (!profile.credentialRef?.trim()) {
+      throw new StudioError(`模型「${profile.name}」还没有配置凭据引用。`, 'MEDIA_CREDENTIAL_MISSING');
+    }
+    return profile;
+  }
+
+  private mediaImageUrl(value: unknown): string {
+    const text = asText(value).trim();
+    if (!text) throw new StudioError('3D 生成需要一张参考图的公网 URL。', 'VALIDATION_ERROR');
+    if (text.length > 8192) throw new StudioError('参考图 URL 过长。', 'VALIDATION_ERROR');
+    let parsed: URL;
+    try {
+      parsed = new URL(text);
+    } catch {
+      throw new StudioError('参考图 URL 不是有效的链接。', 'VALIDATION_ERROR');
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new StudioError('参考图 URL 只支持 http 或 https。', 'VALIDATION_ERROR');
+    }
+    return text;
+  }
+
+  private mediaCall(record: Pick<MediaGeneration, 'capability' | 'provider' | 'model' | 'endpoint' | 'credentialRef' | 'prompt' | 'sourceImageUrl' | 'taskId'>): MediaCall {
+    return {
+      capability: record.capability,
+      provider: record.provider,
+      model: record.model,
+      endpoint: record.endpoint,
+      credentialRef: record.credentialRef,
+      prompt: record.prompt,
+      ...(record.sourceImageUrl ? { imageUrl: record.sourceImageUrl } : {}),
+      ...(record.taskId ? { taskId: record.taskId } : {}),
+    };
+  }
+
+  private async generateMedia(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const skill = this.skill(data, payload);
+    const spec = skill.media;
+    if (!spec) throw new StudioError('这个 Skill 不是可执行的媒体 Skill。', 'VALIDATION_ERROR');
+    if (!this.media) throw new StudioError('媒体生成服务当前不可用，请检查插件宿主服务。', 'MEDIA_UNAVAILABLE');
+    const profile = this.mediaModelFor(data, spec.capability);
+    let prompt: string;
+    if (spec.capability === '3d') {
+      prompt = asText(payload.prompt).trim().slice(0, 4000) || '从参考图生成 3D 模型';
+    } else {
+      prompt = requiredText(payload.prompt, '提示词');
+      if (prompt.length > 4000) throw new StudioError('提示词不能超过 4000 个字符。', 'VALIDATION_ERROR');
+    }
+    const sourceImageUrl = spec.capability === '3d' ? this.mediaImageUrl(payload.imageUrl) : undefined;
+    const call: MediaCall = {
+      capability: spec.capability,
+      provider: profile.provider,
+      model: profile.model!.trim(),
+      endpoint: profile.endpoint!.trim(),
+      credentialRef: profile.credentialRef!.trim(),
+      prompt,
+      ...(sourceImageUrl ? { imageUrl: sourceImageUrl } : {}),
+    };
+    let submission: MediaSubmission;
+    try {
+      submission = await this.media.submit(call);
+    } catch (error) {
+      throw asStudioError(error);
+    }
+    const now = this.now();
+    const record: MediaGeneration = {
+      id: this.makeId('media'),
+      skillId: skill.id,
+      skillName: skill.name,
+      capability: spec.capability,
+      provider: call.provider,
+      model: call.model,
+      modelLabel: profile.name,
+      endpoint: call.endpoint,
+      credentialRef: call.credentialRef,
+      prompt,
+      ...(sourceImageUrl ? { sourceImageUrl } : {}),
+      status: submission.status,
+      ...(submission.taskId ? { taskId: submission.taskId } : {}),
+      ...(submission.format ? { format: submission.format } : {}),
+      ...(submission.mime ? { mime: submission.mime } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+    if (submission.status === 'succeeded') {
+      if (!submission.fileUrl) throw new StudioError('媒体生成结果缺少下载地址。', 'MEDIA_OUTPUT_INVALID');
+      await this.storeMedia(record, call, submission);
+    } else if (submission.status === 'failed') {
+      record.error = submission.error || '媒体生成失败。';
+      record.completedAt = now;
+    }
+    data.media.unshift(record);
+    if (record.status === 'succeeded') {
+      this.log(data, 'media', `使用「${skill.name}」生成${MEDIA_LABELS[spec.capability]}，已保存到媒体库。`);
+    }
+    return { mediaId: record.id, status: record.status };
+  }
+
+  private async refreshMedia(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const mediaId = requiredText(payload.mediaId, '媒体记录 ID');
+    const record = data.media.find(item => item.id === mediaId);
+    if (!record) throw new StudioError('找不到这条媒体生成记录。', 'NOT_FOUND');
+    if (record.status !== 'pending') return { mediaId: record.id, status: record.status };
+    if (!this.media) throw new StudioError('媒体生成服务当前不可用，请检查插件宿主服务。', 'MEDIA_UNAVAILABLE');
+    if (!record.taskId) throw new StudioError('这条生成记录缺少任务 ID，无法刷新。', 'INVALID_STATE');
+    const call = this.mediaCall(record);
+    let submission: MediaSubmission;
+    try {
+      submission = await this.media.poll({ ...call, taskId: record.taskId });
+    } catch (error) {
+      throw asStudioError(error);
+    }
+    const now = this.now();
+    if (submission.status === 'pending') {
+      record.updatedAt = now;
+      return { mediaId: record.id, status: 'pending' };
+    }
+    if (submission.status === 'failed') {
+      record.status = 'failed';
+      record.error = submission.error || '媒体任务生成失败。';
+      record.completedAt = now;
+      record.updatedAt = now;
+      this.log(data, 'media', `「${record.skillName}」生成失败。`);
+      return { mediaId: record.id, status: 'failed' };
+    }
+    if (!submission.fileUrl) throw new StudioError('媒体任务已完成，但没有返回下载地址。', 'MEDIA_OUTPUT_INVALID');
+    await this.storeMedia(record, call, submission);
+    this.log(data, 'media', `「${record.skillName}」生成完成，已保存到媒体库。`);
+    return { mediaId: record.id, status: record.status };
+  }
+
+  private async storeMedia(record: MediaGeneration, call: MediaCall, submission: MediaSubmission): Promise<void> {
+    if (!this.media || !submission.fileUrl) throw new StudioError('媒体生成结果缺少下载地址。', 'MEDIA_OUTPUT_INVALID');
+    let artifact: { bytes: Uint8Array; contentType?: string };
+    try {
+      artifact = await this.media.download(call, submission.fileUrl);
+    } catch (error) {
+      throw asStudioError(error);
+    }
+    const format = submission.format ?? record.format;
+    const extension = mediaExtension(record.capability, format);
+    const base = record.id.replace(/[^a-zA-Z0-9_-]/g, '_') || 'media';
+    const fileName = `${base}.${extension}`;
+    await mkdir(this.mediaDir, { recursive: true });
+    await writeFile(path.join(this.mediaDir, fileName), artifact.bytes);
+    const completedAt = this.now();
+    const contentType = artifact.contentType?.split(';')[0]?.trim();
+    record.status = 'succeeded';
+    record.fileName = fileName;
+    record.format = format ?? extension;
+    record.mime = submission.mime ?? (contentType || mediaMime(record.capability, format));
+    record.bytes = artifact.bytes.byteLength;
+    if (submission.width !== undefined) record.width = submission.width;
+    if (submission.height !== undefined) record.height = submission.height;
+    if (submission.durationMs !== undefined) record.durationMs = submission.durationMs;
+    if (submission.usage) record.usage = submission.usage;
+    if (submission.taskId) record.taskId = submission.taskId;
+    record.completedAt = completedAt;
+    record.updatedAt = completedAt;
+    delete record.error;
+  }
+
+  async readMedia(mediaId: string): Promise<{ record: MediaGeneration; bytes: Buffer; contentType: string }> {
+    await this.init();
+    await this.pending;
+    const record = (this.data as StudioData).media.find(item => item.id === mediaId);
+    if (!record || !record.fileName) throw new StudioError('找不到这个媒体文件。', 'NOT_FOUND');
+    const fileName = safeFilePart(record.fileName);
+    let bytes: Buffer;
+    try {
+      bytes = await readFile(path.join(this.mediaDir, fileName));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new StudioError('媒体文件不存在。', 'NOT_FOUND');
+      throw new StudioError(`读取媒体文件失败：${errorMessage(error)}`, 'IO_ERROR');
+    }
+    return { record: clone(record), bytes, contentType: record.mime || mediaMime(record.capability, record.format) };
   }
 
   async readExport(exportId: string): Promise<{ record: ExportRecord; text: string }> {

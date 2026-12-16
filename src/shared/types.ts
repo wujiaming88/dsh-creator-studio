@@ -77,6 +77,14 @@ export interface SkillVersion {
   createdAt: string;
 }
 
+export type MediaCapability = 'image' | 'video' | 'audio' | '3d';
+
+export interface MediaSkillSpec {
+  capability: MediaCapability;
+  defaultPrompt: string;
+  docsUrl?: string;
+}
+
 export interface Skill {
   id: string;
   name: string;
@@ -90,6 +98,9 @@ export interface Skill {
   stableHistory: number[];
   versions: SkillVersion[];
   updatedAt: string;
+  /** Present on executable built-in media skills. Their text stays usage notes. */
+  media?: MediaSkillSpec;
+  builtin?: boolean;
 }
 
 export interface RoleProfile {
@@ -128,7 +139,9 @@ export interface ModelProfile {
   /** Concrete model id for a configured provider (optional for placeholders). */
   model?: string;
   endpoint?: string;
-  capability: 'text' | 'image' | 'video' | 'audio';
+  /** DSH credential reference name; never the secret value. */
+  credentialRef?: string;
+  capability: 'text' | MediaCapability;
   status: 'ready' | 'preview' | 'not_configured';
   description: string;
   note: string;
@@ -209,7 +222,7 @@ export interface Run {
 
 export interface Activity {
   id: string;
-  kind: 'project' | 'review' | 'approval' | 'export' | 'skill' | 'role' | 'workflow' | 'model';
+  kind: 'project' | 'review' | 'approval' | 'export' | 'skill' | 'role' | 'workflow' | 'model' | 'media';
   text: string;
   at: string;
   projectId?: string;
@@ -226,8 +239,37 @@ export interface ExportRecord {
   bytes: number;
 }
 
+export interface MediaGeneration {
+  id: string;
+  skillId: string;
+  skillName: string;
+  capability: MediaCapability;
+  provider: string;
+  model: string;
+  modelLabel: string;
+  endpoint: string;
+  credentialRef: string;
+  prompt: string;
+  sourceImageUrl?: string;
+  status: 'pending' | 'succeeded' | 'failed';
+  taskId?: string;
+  /** Local filename under <studioRoot>/media/. Never a URL or absolute path. */
+  fileName?: string;
+  mime?: string;
+  bytes?: number;
+  width?: number;
+  height?: number;
+  durationMs?: number;
+  format?: string;
+  usage?: Record<string, number>;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
 export interface StudioData {
-  version: 2;
+  version: 3;
   roles: RoleProfile[];
   skills: Skill[];
   channels: ChannelPack[];
@@ -238,6 +280,7 @@ export interface StudioData {
   runs: Run[];
   activities: Activity[];
   exports: ExportRecord[];
+  media: MediaGeneration[];
 }
 
 export interface ActionRequest {
@@ -254,4 +297,5 @@ export interface ApiLike {
   snapshot(): Promise<StudioData>;
   action(type: string, payload?: Record<string, unknown>): Promise<ActionResponse>;
   exportUrl(exportId: string): string;
+  mediaUrl?(mediaId: string): string;
 }

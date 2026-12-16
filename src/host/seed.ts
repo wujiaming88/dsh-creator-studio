@@ -9,6 +9,7 @@ import type {
   Workflow,
 } from '../shared/types';
 import { buildContent, countErrors, evaluateProject } from './generator';
+import { builtinMediaModels, builtinMediaSkills } from './media-library';
 import { createRun, defaultWorkflows, refreshRun } from './workflow';
 
 export type IdFactory = (prefix: string) => string;
@@ -223,6 +224,7 @@ export function builtinSkills(now: string): Skill[] {
       ['# 视频分镜', '', '- 开场 10 秒只讲一个反常识判断。', '- 中段用三个问题推进。', '- 结尾邀请观众做一个小实验。'].join(ENTER),
       now,
     ),
+    ...builtinMediaSkills(now),
   ];
 }
 
@@ -287,9 +289,9 @@ export function builtinRoles(now: string): RoleProfile[] {
       description: '负责封面简报、配图规划与素材槽位，不接管文字判断。',
       color: '#0EA5A4',
       initials: '视',
-      instructions: ['先读标题与核心判断。', '每张图只承担一个信息任务。', '生成图片前先确认图片模型槽位是否已连接。'].join(ENTER),
+      instructions: ['先读标题与核心判断。', '每张图只承担一个信息任务。', '需要配图时调用「图像生成 · Seedream 5.5」，先检查生成结果再采用。'].join(ENTER),
       skillIds: ['skill-cover-brief'],
-      tools: ['封面简报', '图片能力槽（未连接）'],
+      tools: ['封面简报', '图像生成 · Seedream 5.5'],
       revision: 1,
       updatedAt: now,
     },
@@ -302,14 +304,14 @@ export function builtinRoles(now: string): RoleProfile[] {
       initials: '影',
       instructions: ['先判断这个选题是否适合视频。', '每一节只回答一个问题。', '用镜头目标而不是形容词写分镜。'].join(ENTER),
       skillIds: ['skill-video-outline'],
-      tools: ['视频脚本', '分镜清单', '视频能力槽（未连接）'],
+      tools: ['视频脚本', '分镜清单', '视频生成 · Seedance 2.5 Flash'],
       revision: 1,
       updatedAt: now,
     },
   ];
 }
 
-export function builtinModels(): ModelProfile[] {
+export function builtinModels(now = ''): ModelProfile[] {
   return [
     {
       id: 'model-local-text',
@@ -320,30 +322,9 @@ export function builtinModels(): ModelProfile[] {
       description: '不联网、可复现的离线模板。',
       note: '适合先验证流程，或在没有可用模型时使用。',
       revision: 1,
-      updatedAt: '',
+      updatedAt: now,
     },
-    {
-      id: 'model-cover-slot',
-      name: '封面图能力槽',
-      provider: '未连接',
-      capability: 'image',
-      status: 'not_configured',
-      description: '用于管理与记录图片模型档案。',
-      note: '当前只保存配置，尚未接入图片生成。',
-      revision: 1,
-      updatedAt: '',
-    },
-    {
-      id: 'model-video-slot',
-      name: '视频能力槽',
-      provider: '未连接',
-      capability: 'video',
-      status: 'not_configured',
-      description: '用于管理与记录视频模型档案。',
-      note: '当前只保存配置，尚未接入视频生成。',
-      revision: 1,
-      updatedAt: '',
-    },
+    ...builtinMediaModels(now),
   ];
 }
 
@@ -351,17 +332,18 @@ export function createSeedData(now: string, makeId: IdFactory): StudioData {
   const channels = builtinChannels();
   const workflows = defaultWorkflows(now);
   const data: StudioData = {
-    version: 2,
+    version: 3,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
     channels,
-    models: builtinModels(),
+    models: builtinModels(now),
     workflows,
     settings: { generationEngine: 'local', textModel: null },
     projects: [],
     runs: [],
     activities: [],
     exports: [],
+    media: [],
   };
 
   const pushActivity = (kind: Activity['kind'], text: string, projectId?: string) => {

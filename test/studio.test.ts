@@ -42,18 +42,18 @@ describe('StudioEngine seed and persistence', () => {
   it('seeds reference data and three sample projects once', async () => {
     const { engine, rootDir } = await createEngine();
     const snapshot = await engine.snapshot();
-    expect(snapshot.version).toBe(2);
+    expect(snapshot.version).toBe(3);
     expect(snapshot.roles).toHaveLength(6);
-    expect(snapshot.skills).toHaveLength(6);
+    expect(snapshot.skills).toHaveLength(10);
     expect(snapshot.channels.map(item => item.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
-    expect(snapshot.models).toHaveLength(3);
+    expect(snapshot.models).toHaveLength(5);
     expect(snapshot.projects.map(item => item.status)).toEqual(['in_review', 'approved', 'idea']);
     expect(snapshot.runs.length).toBeGreaterThanOrEqual(2);
     expect(snapshot.activities.length).toBeGreaterThanOrEqual(4);
     expect(snapshot.exports).toEqual([]);
 
     const saved = JSON.parse(await readFile(path.join(rootDir, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(2);
+    expect(saved.version).toBe(3);
 
     const second = new StudioEngine({ rootDir });
     const reloaded = await second.snapshot();
@@ -97,7 +97,7 @@ describe('StudioEngine edge paths', () => {
   it('shares a single initialization and records invalid payload shapes', async () => {
     const { engine } = await createEngine();
     await Promise.all([engine.init(), engine.init(), engine.snapshot()]);
-    expect((await engine.snapshot()).version).toBe(2);
+    expect((await engine.snapshot()).version).toBe(3);
     await expect(engine.dispatch({ type: 'project.create', payload: null as any }))
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Creator Studio 自媒体工作台",
-    "description": "本地优先的 DSH 自媒体内容生产工作台。从选题简报开始，可选择 Studio 本地模板或 DSH 已配置的文本模型生成母稿与小红书、X、B 站渠道稿；创作流、岗位指令与 stable Skill 会进入模型提示词，再用确定性规则审稿、人工确认并导出 JSON 内容包。媒体模型仅保存档案，尚不生成图片、视频或音频；Skill 本地预览只统计字符与列表项，不写 DSH 会话。数据保存在本机 DSH profile 的 data/creator-studio/studio.json，导出文件位于同目录的 exports 下。请在侧栏点击「自媒体工作台」打开。适配 DSH 0.3.0-rc.2。",
+    "description": "本地优先的 DSH 自媒体内容生产工作台。从选题简报开始，可选择 Studio 本地模板或 DSH 已配置的文本模型生成母稿与小红书、X、B 站渠道稿；创作流、岗位指令与 stable Skill 会进入提示词，再用确定性规则审稿、人工确认并导出 JSON 内容包。Skill 库自带四个可直接调用火山方舟的初始媒体 Skills：Seedream 图像、Seedance 视频、Seed Audio 音频与 Seed3D 3D；从 Skill 页「生成媒体」发起真实调用，凭据引用由 DSH 凭据服务解析，结果保存到本地媒体库（提交提示词 / 3D 参考图 URL 会发送到所配置的方舟端点，可能产生费用）。Skill 本地预览只统计字符与列表项，不写 DSH 会话。数据保存在本机 DSH profile 的 data/creator-studio/studio.json，导出文件在 exports/，媒体产物在 media/。请在侧栏点击「自媒体工作台」打开。适配 DSH 0.3.0-rc.2。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

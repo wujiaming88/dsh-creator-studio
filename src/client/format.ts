@@ -28,6 +28,7 @@ export const MODEL_CAPABILITY_LABEL: Record<string, string> = {
   image: '图片',
   video: '视频',
   audio: '语音',
+  '3d': '3D',
 };
 
 export function statusOf(status: string): StatusMeta {

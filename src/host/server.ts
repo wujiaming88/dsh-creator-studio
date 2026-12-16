@@ -49,6 +49,15 @@ function sendText(res: ServerResponse, status: number, text: string, headers: Re
   res.end(text);
 }
 
+function sendBytes(res: ServerResponse, status: number, bytes: Uint8Array, headers: Record<string, string>): void {
+  res.statusCode = status;
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Length', String(bytes.byteLength));
+  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+  res.end(bytes);
+}
+
 function sendError(res: ServerResponse, error: unknown): void {
   const status = statusFor(error);
   const code = error instanceof HttpError || error instanceof StudioError ? error.code : 'INTERNAL_ERROR';
@@ -137,6 +146,18 @@ export function createStudioHandler(engine: StudioEngine): StudioHandler {
         return sendText(res, 200, text, {
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Disposition': `attachment; filename="${record.fileName}"`,
+        });
+      }
+
+      const mediaMatch = /^\/media\/([^/]+)$/.exec(pathname);
+      if (mediaMatch) {
+        if (method !== 'GET') return methodNotAllowed(res, 'GET');
+        const mediaId = decodeURIComponent(mediaMatch[1]);
+        const { record, bytes, contentType } = await engine.readMedia(mediaId);
+        const inline = record.capability !== '3d';
+        return sendBytes(res, 200, bytes, {
+          'Content-Type': contentType,
+          'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${record.fileName ?? 'media'}"`,
         });
       }
 

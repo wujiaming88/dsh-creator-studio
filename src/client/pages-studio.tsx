@@ -1,5 +1,14 @@
-import type { ChannelPack, ModelProfile, RoleProfile, Run, Skill, Workflow, WorkflowStep } from '../shared/types';
+import type { ChannelPack, MediaCapability, MediaGeneration, ModelProfile, RoleProfile, Run, Skill, Workflow, WorkflowStep } from '../shared/types';
 import { MODEL_CAPABILITY_LABEL, RUN_STATUS, diffSummary, relativeTime } from './format';
+import { STUDIO_API_PREFIX } from '../shared/constants';
+
+const MEDIA_WORD: Record<MediaCapability, string> = { image: '图像', video: '视频', audio: '音频', '3d': '3D' };
+const MEDIA_SPEC_LINE: Record<MediaCapability, string> = {
+  image: '固定参数：2K · PNG · 无水印。结果会保存到本地媒体库。',
+  video: '固定参数：720p · 16:9 · 5 秒。生成中可关闭窗口，稍后回到这个 Skill 继续查看。',
+  audio: '输出 WAV 音频；可写明音色、语气与朗读要求。结果会保存到本地媒体库。',
+  '3d': '固定参数：medium 细分 · OBJ。需一张公网可访问的图片 URL，结果为 ZIP 压缩包。',
+};
 
 export function createStudioPages(React: any, core: any) {
   const { useState, useEffect } = React;
@@ -437,12 +446,14 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
-  function SkillsPage({ snapshot, runAction }: any) {
+  function SkillsPage({ snapshot, runAction, api }: any) {
     const skills = snapshot.skills as Skill[];
+    const mediaRecords = (snapshot.media ?? []) as MediaGeneration[];
     const initial = skills[0] ?? null;
     const [selectedId, setSelectedId] = useState(initial?.id ?? null);
     const [text, setText] = useState(initial?.draft ?? '');
     const [debugOpen, setDebugOpen] = useState(false);
+    const [mediaOpen, setMediaOpen] = useState(false);
 
     const selected = skills.find(skill => skill.id === selectedId) ?? skills[0] ?? null;
 
@@ -471,6 +482,7 @@ export function createStudioPages(React: any, core: any) {
       setSelectedId(skill.id);
       setText(skill.draft);
       setDebugOpen(false);
+      setMediaOpen(false);
     }
 
     async function saveDraft() {
@@ -532,13 +544,20 @@ export function createStudioPages(React: any, core: any) {
                   <span className="cs-chip cs-chip--sm">{selected.category}</span>
                   <Badge tone="success">stable v{selected.stableVersion}</Badge>
                   <Badge tone={draftChanged ? 'warning' : 'neutral'}>{draftChanged ? '草稿与 stable 不同' : '草稿与 stable 一致'}</Badge>
+                  {selected.media ? <Badge tone="info">初始媒体 · {MEDIA_WORD[selected.media.capability]}</Badge> : null}
                   {unsaved ? <Badge tone="warning">有未保存改动</Badge> : null}
                 </div>
               </div>
               <div className="cs-editorActions">
-                <button type="button" className="cs-btn cs-btn--sm" onClick={() => setDebugOpen(true)}>
-                  <Icon name="play" size={13} /> 本地预览
-                </button>
+                {selected.media ? (
+                  <button type="button" className="cs-btn cs-btn--sm cs-btn--primary" onClick={() => setMediaOpen(true)}>
+                    <Icon name="sparkle" size={13} /> 生成媒体
+                  </button>
+                ) : (
+                  <button type="button" className="cs-btn cs-btn--sm" onClick={() => setDebugOpen(true)}>
+                    <Icon name="play" size={13} /> 本地预览
+                  </button>
+                )}
                 <button
                   type="button"
                   className="cs-btn cs-btn--sm"
@@ -559,7 +578,7 @@ export function createStudioPages(React: any, core: any) {
                 </button>
                 <button
                   type="button"
-                  className="cs-btn cs-btn--sm cs-btn--primary"
+                  className={`cs-btn cs-btn--sm${selected.media ? '' : ' cs-btn--primary'}`}
                   onClick={publish}
                   disabled={!canPublish}
                   title={!canPublish ? (unsaved ? '先保存草稿，再发布 stable' : '草稿与 stable 一致，无需发布') : '发布为新的 stable 版本'}
@@ -578,7 +597,13 @@ export function createStudioPages(React: any, core: any) {
               style={{ marginTop: 16 }}
             />
             <div className="cs-skillFooter">
-              <span className="cs-fieldHint">DSH 模型读取 stable 版本；本地模板不读取。预览只统计字符与列表项。</span>
+              {selected.media ? (
+                <span className="cs-fieldHint">
+                  媒体 Skill 绑定「{MEDIA_WORD[selected.media.capability]}」模型档案；提示词直接发送给模型，这里的文本是使用说明。
+                </span>
+              ) : (
+                <span className="cs-fieldHint">DSH 模型读取 stable 版本；本地模板不读取。预览只统计字符与列表项。</span>
+              )}
               <span className="cs-diffStat">
                 <span className="cs-diffAdd">+{diff.added}</span>
                 <span className="cs-diffRemove">−{diff.removed}</span>
@@ -612,7 +637,225 @@ export function createStudioPages(React: any, core: any) {
             runAction={runAction}
           />
         ) : null}
+        {mediaOpen && selected.media ? (
+          <MediaRunModal
+            key={selected.id}
+            skill={selected}
+            models={snapshot.models ?? []}
+            media={mediaRecords}
+            api={api}
+            onClose={() => setMediaOpen(false)}
+            runAction={runAction}
+          />
+        ) : null}
       </div>
+    );
+  }
+
+  function mediaFileUrl(api: any, mediaId: string): string {
+    return api?.mediaUrl ? api.mediaUrl(mediaId) : `${STUDIO_API_PREFIX}/media/${encodeURIComponent(mediaId)}`;
+  }
+
+  function mediaShortBytes(value: number | undefined): string {
+    if (!value) return '';
+    if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
+    return `${Math.max(1, Math.ceil(value / 1024))} KB`;
+  }
+
+  function MediaArtifact({ record, api }: { record: MediaGeneration; api?: any }) {
+    const url = mediaFileUrl(api, record.id);
+    const meta = [
+      record.width && record.height ? `${record.width} × ${record.height}` : '',
+      record.durationMs ? `${(record.durationMs / 1000).toFixed(1)} 秒` : '',
+      record.format ? record.format.toUpperCase() : '',
+      mediaShortBytes(record.bytes),
+    ].filter(Boolean).join(' · ');
+    return (
+      <div className="cs-mediaArtifact">
+        {record.capability === 'image' ? (
+          <img className="cs-mediaPreview" src={url} alt={record.prompt || '生成的图像'} />
+        ) : null}
+        {record.capability === 'video' ? (
+          <video className="cs-mediaPreview" src={url} controls playsInline preload="metadata" aria-label="生成的视频" />
+        ) : null}
+        {record.capability === 'audio' ? (
+          <audio className="cs-mediaAudio" src={url} controls preload="metadata" aria-label="生成的音频" />
+        ) : null}
+        {record.capability === '3d' ? (
+          <div className="cs-media3d">
+            <span className="cs-media3dIcon"><Icon name="cube" size={22} /></span>
+            <div>
+              <div className="cs-media3dName">3D 文件包 · {record.format?.toUpperCase() ?? 'ZIP'}</div>
+              <div className="cs-mediaMeta">含 OBJ、MTL 与贴图，解压后用 3D 软件打开</div>
+            </div>
+          </div>
+        ) : null}
+        {meta ? <div className="cs-mediaMeta">{meta}</div> : null}
+        <a
+          className="cs-mediaDownload"
+          href={url}
+          download={record.fileName ?? true}
+          target={record.capability === '3d' ? undefined : '_blank'}
+          rel="noreferrer"
+        >
+          <Icon name="download" size={13} /> {record.capability === '3d' ? '下载 3D 压缩包' : '下载原文件'}
+        </a>
+      </div>
+    );
+  }
+
+  function MediaRunModal({ skill, models, media, api, onClose, runAction }: any) {
+    const spec = skill.media;
+    const capability = spec.capability as MediaCapability;
+    const word = MEDIA_WORD[capability];
+    const promptLabel = capability === 'audio' ? '口播文本' : '提示词';
+    const records = (media as MediaGeneration[]).filter(item => item.skillId === skill.id);
+    const [prompt, setPrompt] = useState(spec.defaultPrompt ?? '');
+    const [imageUrl, setImageUrl] = useState('');
+    const [currentId, setCurrentId] = useState(records[0]?.id ?? null);
+    const [working, setWorking] = useState(false);
+    const model = (models as ModelProfile[]).find(item => item.capability === capability && Boolean(item.model?.trim()));
+    const current = records.find(item => item.id === currentId) ?? null;
+    const canSubmit = Boolean(model) && !working && current?.status !== 'pending'
+      && (capability === '3d' ? imageUrl.trim().length > 0 : prompt.trim().length > 0);
+    const generateLabel = capability === '3d' ? '生成 3D' : `生成${word}`;
+
+    useEffect(() => {
+      if (!current || current.status !== 'pending') return;
+      let stopped = false;
+      let timer: any;
+      const tick = async () => {
+        if (stopped) return;
+        await runAction('media.refresh', { mediaId: current.id });
+        if (!stopped) timer = setTimeout(tick, 5000);
+      };
+      timer = setTimeout(tick, 4000);
+      return () => {
+        stopped = true;
+        clearTimeout(timer);
+      };
+    }, [current?.id, current?.status]);
+
+    async function generate() {
+      if (!canSubmit) return;
+      setWorking(true);
+      const payload: Record<string, unknown> = { skillId: skill.id };
+      if (capability === '3d') payload.imageUrl = imageUrl.trim();
+      else payload.prompt = prompt.trim();
+      const response = await runAction('media.generate', payload);
+      setWorking(false);
+      const mediaId = response?.result?.mediaId;
+      if (typeof mediaId === 'string') setCurrentId(mediaId);
+    }
+
+    async function refreshNow() {
+      if (!current || working) return;
+      setWorking(true);
+      await runAction('media.refresh', { mediaId: current.id });
+      setWorking(false);
+    }
+
+    return (
+      <Modal
+        title={skill.name}
+        onClose={onClose}
+        onSubmit={generate}
+        wide
+        footer={(
+          <>
+            <button type="button" className="cs-btn" onClick={onClose}>关闭</button>
+            <button type="submit" className="cs-btn cs-btn--primary" disabled={!canSubmit}>
+              {working ? '处理中…' : current?.status === 'pending' ? '生成中…' : generateLabel}
+            </button>
+          </>
+        )}
+      >
+        <div className="cs-mediaModelLine">
+          <span className="cs-skillIcon" style={{ '--cs-tone': skill.color } as any}>
+            <Icon name={skill.icon} size={16} />
+          </span>
+          <span className="cs-mediaModelName">{model ? `${model.name} · ${model.provider}` : `尚未配置${word}模型`}</span>
+          {spec.docsUrl ? (
+            <a className="cs-mediaDocs" href={spec.docsUrl} target="_blank" rel="noreferrer">官方文档</a>
+          ) : null}
+        </div>
+        {!model ? (
+          <div className="cs-formError">请先在「模型与渠道」为{word}模型档案填写模型 ID、端点和凭据引用。</div>
+        ) : null}
+        {capability === '3d' ? (
+          <label className="cs-field">
+            <span className="cs-fieldLabel">参考图 URL</span>
+            <input
+              className="cs-input"
+              value={imageUrl}
+              onChange={(event: any) => setImageUrl(event.target.value)}
+              aria-label="参考图 URL"
+              placeholder="https://..."
+            />
+          </label>
+        ) : (
+          <label className="cs-field">
+            <span className="cs-fieldLabel">{promptLabel}</span>
+            <textarea
+              className="cs-textarea cs-mediaPrompt"
+              value={prompt}
+              onChange={(event: any) => setPrompt(event.target.value)}
+              aria-label={promptLabel}
+              spellCheck={false}
+            />
+          </label>
+        )}
+        <div className="cs-flowScope">{MEDIA_SPEC_LINE[capability]}</div>
+
+        {current ? (
+          <div className="cs-mediaResult">
+            <div className="cs-mediaResultHead">
+              <span className="cs-mediaResultTitle">
+                {current.status === 'succeeded' ? '生成完成' : current.status === 'pending' ? '正在生成…' : '生成失败'}
+              </span>
+              <span className="cs-mediaResultModel">{current.modelLabel}</span>
+            </div>
+            {current.status === 'pending' ? (
+              <div className="cs-mediaPending">
+                <span className="cs-spinner" style={{ width: 14, height: 14 }} />
+                <span className="cs-mediaPendingText">
+                  任务已提交{current.taskId ? `（${current.taskId}）` : ''}，页面会自动刷新状态。
+                </span>
+                <button type="button" className="cs-btn cs-btn--sm" onClick={refreshNow} disabled={working}>
+                  刷新状态
+                </button>
+              </div>
+            ) : null}
+            {current.status === 'failed' ? (
+              <div className="cs-formError">{current.error || '生成失败，请稍后重试。'}</div>
+            ) : null}
+            {current.status === 'succeeded' ? <MediaArtifact record={current} api={api} /> : null}
+          </div>
+        ) : (
+          <div className="cs-mediaEmpty">还没有生成记录。填写上面的内容，生成结果会出现在这里。</div>
+        )}
+
+        {records.length > 1 ? (
+          <div className="cs-mediaHistory" aria-label="最近生成">
+            <div className="cs-mediaHistoryTitle">最近生成</div>
+            {records.slice(0, 6).map(item => (
+              <button
+                type="button"
+                key={item.id}
+                className={`cs-mediaHistoryRow${item.id === currentId ? ' cs-mediaHistoryRow--active' : ''}`}
+                onClick={() => setCurrentId(item.id)}
+                aria-pressed={item.id === currentId}
+              >
+                <span className={`cs-mediaStatus cs-mediaStatus--${item.status}`}>
+                  {item.status === 'succeeded' ? '已完成' : item.status === 'pending' ? '生成中' : '失败'}
+                </span>
+                <span className="cs-mediaHistoryPrompt">{item.prompt}</span>
+                <span className="cs-mediaHistoryTime">{relativeTime(item.updatedAt)}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </Modal>
     );
   }
 
@@ -786,6 +1029,7 @@ export function createStudioPages(React: any, core: any) {
     const [provider, setProvider] = useState(model?.provider ?? '');
     const [modelId, setModelId] = useState(model?.model ?? '');
     const [endpoint, setEndpoint] = useState(model?.endpoint ?? '');
+    const [credentialRef, setCredentialRef] = useState(model?.credentialRef ?? '');
     const [capability, setCapability] = useState(model?.capability ?? 'image');
     const [saving, setSaving] = useState(false);
 
@@ -798,6 +1042,7 @@ export function createStudioPages(React: any, core: any) {
         provider,
         model: modelId,
         endpoint,
+        credentialRef,
         capability,
       }, '模型档案已保存。');
       if (response) onClose();
@@ -829,6 +1074,7 @@ export function createStudioPages(React: any, core: any) {
               <option value="image">图片</option>
               <option value="video">视频</option>
               <option value="audio">语音</option>
+              <option value="3d">3D</option>
             </select>
           </label>
         </div>
@@ -846,7 +1092,11 @@ export function createStudioPages(React: any, core: any) {
           <span className="cs-fieldLabel">端点（可选）</span>
           <input className="cs-input" value={endpoint} aria-label="模型端点" onChange={(event: any) => setEndpoint(event.target.value)} placeholder="https://api.example.com/v1" />
         </label>
-        <div className="cs-flowScope">保存模型档案与版本，不会把密钥写入工作区；媒体生成尚未接入时，这些档案仅作配置记录。</div>
+        <label className="cs-field">
+          <span className="cs-fieldLabel">凭据引用（DSH 凭据名）</span>
+          <input className="cs-input" value={credentialRef} aria-label="凭据引用" onChange={(event: any) => setCredentialRef(event.target.value)} placeholder="ARK_API_KEY" />
+        </label>
+        <div className="cs-flowScope">初始媒体 Skills 调用同类型模型档案。这里只保存凭据引用名；运行时通过 DSH 读取密钥，绝不写入工作区。</div>
       </Modal>
     );
   }
@@ -860,7 +1110,7 @@ export function createStudioPages(React: any, core: any) {
     const [editingModel, setEditingModel] = useState(undefined);
     const [switching, setSwitching] = useState(false);
 
-    const modelIcon = (capability: string) => capability === 'image' ? 'image' : capability === 'video' ? 'video' : capability === 'audio' ? 'capability' : 'sparkle';
+    const modelIcon = (capability: string) => capability === 'image' ? 'image' : capability === 'video' ? 'video' : capability === 'audio' ? 'audio' : capability === '3d' ? 'cube' : 'sparkle';
     const statusMeta = (status: string) => status === 'ready'
       ? { label: '本地可用', tone: 'neutral' }
       : status === 'preview' ? { label: '已配置', tone: 'warning' } : { label: '未配置', tone: 'neutral' };
@@ -927,6 +1177,7 @@ export function createStudioPages(React: any, core: any) {
               <Icon name="plus" size={14} /> 新建模型
             </button>
           </div>
+          <div className="cs-flowScope">初始媒体 Skills 调用同类型模型档案；模型保存后可直接在 Skill 页生成。</div>
           {mediaModels.length ? (
             <div className="cs-mediaGrid">
               {mediaModels.map(model => {
@@ -942,7 +1193,6 @@ export function createStudioPages(React: any, core: any) {
                     <dl className="cs-mediaFacts">
                       <div><dt>服务</dt><dd>{model.provider}</dd></div>
                       {model.model ? <div><dt>模型</dt><dd>{model.model}</dd></div> : null}
-                      {model.endpoint ? <div><dt>端点</dt><dd>{model.endpoint}</dd></div> : null}
                     </dl>
                     <div className="cs-mediaFoot">
                       <span>r{model.revision ?? 1}</span>
@@ -997,5 +1247,7 @@ export function createStudioPages(React: any, core: any) {
     CapabilitiesPage,
     RoleEditorModal,
     SkillDebugModal,
+    MediaArtifact,
+    MediaRunModal,
   };
 }

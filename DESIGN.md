@@ -156,7 +156,7 @@ components:
 
 ## 01 / Visual Theme & Atmosphere
 
-**产品**：DeepSeek Harness 内的自媒体内容工作台。默认用本机模板跑通闭环；可在「模型与渠道」选择 DSH 已配置的文本模型生成，再进入本地规则审稿、人工确认与导出。
+**产品**：DeepSeek Harness 内的自媒体内容工作台。默认用本机模板跑通闭环；可在「模型与渠道」选择 DSH 已配置的文本模型生成，再进入本地规则审稿、人工确认与导出；Skill 库另带四个可真实调用火山方舟的初始媒体 Skills（Seedream 图像、Seedance 视频、Seed Audio 音频、Seed3D 3D）。
 
 **核心气质**：Retool 式暖炭与骨白编辑台。深炭侧栏压住整个界面，骨白画布上的 64px 发丝方格提供工具感；信息像数据板一样以细线、编号、数字和留白组织。几乎不用圆角卡片、渐变或投影，层级靠**暖炭 / 骨白 / 抬升炭面**三种明度与 1px 发丝线建立。
 
@@ -292,7 +292,7 @@ components:
 
 - 页面标题「模型与渠道」，没有副标题或大段边界说明。两块并列引擎卡：本地模板 / DSH 模型；当前引擎在卡片顶部用 3px ink 内边线与「当前」标记。
 - DSH 文本模型选择弹窗在打开时调用 `model.catalog`，通过 DSH 的 modelController 目录读取 provider → model；目录不可用 / 空 provider / failures 都显示明确状态与禁用主按钮。保存调用 `model.text.save`，自动把引擎切到 `dsh`；`settings.save` 可在有模型时切回本地或再次切换到 DSH。
-- 媒体模型档案只接收图片 / 视频 / 语音：标题、服务、模型 ID、端点、类型；`model.save` 以 revision 保存；有模型 ID 即标「已配置」，否则「未配置」。**它们当前仅保存档案，UI 明确写「媒体生成尚未接入」**，不能造成已接通的误解。
+- 媒体模型档案接收图片 / 视频 / 语音 / 3D：标题、服务、模型 ID、端点、能力、凭据引用；`model.save` 以 revision 保存；有非空模型 ID 即标「已配置」，否则「未配置」。初次 seed 带入四个 Ark 真实模型档案（Seedream 5.5 / Seedance 2.5 Flash / Seed Audio 1.5 / Seed3D 2.0），模型页明确写「初始媒体 Skills 调用同类型模型档案；模型保存后可直接在 Skill 页生成」。凭据引用只显示引用名，不显示或回显密钥值；缺引用或未配置时给出明确空 / 禁态，不造成「已接入任意模型」的误解。
 - 渠道规则块展示各渠道的标题 / 正文 / 标签限制与前两条规则。当前只读，不在 UI 中假冒可编辑。
 - 引擎 pill 在顶栏读取 `snapshot.settings.generationEngine`，显示「本地模板」或「DSH 模型」；不使用写死的「Studio 本地引擎」。
 
@@ -313,6 +313,9 @@ components:
 - Skill 文本域 `min-height: 360px`。底部一行简短边界："DSH 模型读取 stable 版本；本地模板不读取。预览只统计字符与列表项。" 不再写三行小字。
 - 本地预览模态保留：只统计字符与以 `-` 开头列表项，不调用模型、不写项目；标题「本地预览」，没有长 callout。真实 DSH 会话调试仍未接入。
 - 版本列表仍展示 vN、备注、时间与当前 stable 徽章（状态点样式）。
+- 初始媒体 Skills 在列表与编辑器用同一套图标 / 版式，另标「初始媒体 · 图像 / 视频 / 音频 / 3D」。选中它们时右侧操作区隐藏「本地预览」并改为唯一 primary「生成媒体」；没有可用模型 ID 时在弹窗内一行提示先到「模型与渠道」配置。底部说明继续只讲 Skill 读取边界，不写营销文案。
+- **媒体生成弹窗**：沿用深色 `.cs-modal--wide`，标题是 Skill 名称；元信息行左侧为能力图标 + `模型名 · ark`，右侧为「官方文档」文字链接。表单字段是深色 textarea「提示词」/「口播文本」，或 3D 的「参考图 URL」单行输入；下面一行 muted 固定参数说明（图像 2K PNG 无水印；视频 720p 16:9 5 秒；音频 WAV；3D medium OBJ ZIP）。主按钮在 foot 右侧，名称是「生成图像 / 生成视频 / 生成音频 / 生成 3D」，空输入或 3D 缺 URL 时禁用。
+- **媒体结果卡**：放在弹窗 body 底部、与表单同宽，1px `--cs-ink-border` 深色边、无圆角、无新配色。顶部左侧状态「正在生成… / 生成完成 / 生成失败」、右侧模型名；图像使用受 max-height 限制的 `<img>`，视频 `controls`，音频 `controls`，3D 只有文件包卡片（不伪造预览）。结果元信息一行显示尺寸 / 时长 / 格式 / 大小；主下载是带下划线的文字，可访问名称明确（「下载原文件」或「下载 3D 压缩包」）。结果较长时由弹窗 body 内滚动，不撑破视口；不能把预览图裁成变形。历史记录是同一媒体 Skill 的顶部横向 chip / 按钮，能切换旧结果；pending 时自动刷新并在完成后停表，另提供「刷新状态」按钮，失败直接显示原因，不用假进度。
 
 ### Modals & Overlays
 
@@ -335,6 +338,7 @@ components:
 - `Run` 记录 `workflowId / workflowName / workflowRevision / engine / modelLabel`；步骤状态由内容状态派生，不宣称后台调度。
 - 导出包 `baseBundle` 新增完整的 `workflow` 快照与 `generation`（engine、workflowRevision、provider、model、modelLabel、usage、generatedAt），hash 覆盖它们；`generator` 是 `studio-local-template-engine` 或 `dsh-llm`。
 - DSH 模型是一次性 `llm.stream` 调用；不写入 DSH Session 日志，也不等于真实 DSH Agent Session / Skill 调试会话。凭据由 DSH 管理，插件只保存 `{provider, model, label}`，永不保存 key。
+- 媒体记录 `MediaGeneration` 保存 Skill / capability / 模型 / prompt（3D 另存参考图 URL）/ status（pending | succeeded | failed）/ taskId / 本地文件 / MIME / bytes / 宽高 / durationMs / usage / error 与时间戳；成功产物在 `<root>/media/`，下载 URL 只在生成 / 轮询当次使用，不把带签名的临时地址写入导出包或文档。媒体调用只用 DSH 凭据引用名（默认 `ARK_API_KEY`，由 DSH 凭据服务解析），不保存密钥值；usage 是服务返回的快照，不冒充账单。视频 / 3D 的后台任务由用户在弹窗内刷新，不是宿主常驻调度。
 - 审稿始终由本地确定性规则执行；模型 prompt 会带上 workflow 中调研 / 母稿 / 渠道 / 审稿步骤的指令，但不会把模型结论冒充规则分。
 
 ## 05 / Layout Principles
@@ -373,7 +377,7 @@ components:
 - 标题用 330–380 的轻字重与负字距，正文 13–15px；所有元信息只在 12px 至少保留可读对比。
 - 状态使用点 + 文字；数量带量词；当前引擎（本地模板 / DSH 模型）与实际生成值一致；模型标签只在成功生成后出现。
 - 让产物自己说话：显示真实母稿、渠道正文、审稿问题、来源、版本与状态，不堆解释性小字段落。
-- 保持三条诚实边界：DSH 图片/视频/音频档案仅配置；Skill 本地预览只统计；DSH 会话日志 / 真实 Agent Session 未接入。
+- 保持三条诚实边界：真实媒体调用只限四个初始 Skills 的官方固定参数（失败 / 缺凭据 / 长任务要直说）；Skill 本地预览只统计字符 / 列表项，不是真实 Skill 执行；DSH 会话日志 / 真实 Agent Session 未接入。结果卡要显示真实状态与规格，pending / failed 不能画成成功。
 - 每个决策区至多一个 primary；在深色面板用 bone / ghost 反相按钮，不用两个同权重 primary。
 - 新页面必须经过真实 DSH 窗口截图 + `docs/UI-ACCEPTANCE.md` 逐页判定后才能标记完成。
 
@@ -382,7 +386,7 @@ components:
 - 不要回退到旧 v1：暖纸、钴蓝主按钮、17–26px 大圆角、投影卡片、渐变光斑、营销 hero、指标卡墙、满屏药丸标签、整段边界说明。
 - 不要把说明段落到 `.cs-viewSub` / `.cs-cardSub` / `.cs-fieldHint` 里又重新显示；默认删除，不靠隐藏字段来塞新长文案。
 - 不要在按钮、卡片上新增阴影 / 位移动画；不要做玻璃拟态、装饰渐变或赛博紫。
-- 不要暗示已支持图片 / 视频 / 音频生成或社交发布；不要写“模型生成审稿结论”“真实 Skill 调试”；不要把规则审稿称为模型质量评分。
+- 不要暗示已支持任意图片 / 视频 / 音频 / 3D 模型或任意 API 参数、图生视频、参考图编辑或社交发布；不要写“模型生成审稿结论”“真实 Skill 调试”；不要把规则审稿称为模型质量评分。
 - 不要捏造 DSH Agent Session 日志、供应商推理过程、真实 token 计费或模型余额；`llm.stream` 的 usage 只作为成功生成快照展示，不自行估算价格。
 - 不要用纯蓝替代单一 primary；不要把 sky / send-blue 大面积铺底；不要给每张数据列加不同颜色。
 - 不要把 `.cs-textarea.cs-textarea--code` 的提权选择器改回单类，不要把它降到 360px 以下。
@@ -429,7 +433,7 @@ components:
 | 颜色 / 主题 / 状态色 | `.cs-shell` token + 本文件 02 | 本文件 front matter `colors` + contract test |
 | 字阶 / 圆角 / 布局 | 本文件 03–05 + `styles.ts` v2 共享类 | 受影响页面 + 全部重截 |
 | 共享按钮 / Modal / 焦点面板 | `styles.ts` / `core.tsx` / `pages-*` | 本文件 04 + 组件测试 + 截图 |
-| 单页 | 对应 `pages-*.tsx` + 该页截图 | `docs/UI-ACCEPTANCE.md` 对应行 |
+| 单页 | 对应 `pages-*.tsx` + 该页截图 | `docs/UI-ACCEPTANCE.md` 对应行（本轮为 `skills.png`、`skills-media.png`、四张 `skill-media-*.png`） |
 | 验收 / 贡献规则 | 本文件 + `AGENTS.md` | README + contract test |
 
 **顺序**：改 DESIGN.md / 契约 → 改 `styles.ts` 与组件 → `pnpm design:check` → 构建并真实 DSH 截图 → 更新 UI-ACCEPTANCE → `pnpm verify`。
@@ -442,7 +446,7 @@ components:
 1. 先列会复用的 token / 组件与页面状态，再修改。
 2. 运行 `pnpm typecheck`、相关测试和 `pnpm build`；在真实 DSH 窗口通过 Plugin Manager / HMR 重载插件。不要只在 jsdom 验证样式。
 3. 逐页打开 DSH 内的 Creator Studio，截完整窗口后**裁掉 DSH 侧栏与其他产品内容**，只保留 Creator Studio 区域；保存 `docs/screenshots/<page>.png`。状态不同且重要的另存（例如 `new-project-modal.png`、`skill-preview.png`、模型选择 modal）。
-4. 对照五项：**对（Correctness）** 数据 / 状态 / 按钮与引擎一致，空 / 错 / 禁用态正确；**好（Craft）** 字阶、明暗、线、对齐、留白符合 v2；**稳（Resilience）** 长标题 / 空数据 / 窄宽不溢出，弹窗焦点不回归；**可读（Accessibility）** 有名称、非仅颜色、focus 可见、禁用可理解；**诚实（Honesty）** 本地模板 / DSH 模型 / 媒体档案 / 本地预览 / 未接入边界清晰。
+4. 对照五项：**对（Correctness）** 数据 / 状态 / 按钮与引擎一致，空 / 错 / 禁用态正确；**好（Craft）** 字阶、明暗、线、对齐、留白符合 v2；**稳（Resilience）** 长标题 / 空数据 / 窄宽不溢出，弹窗焦点不回归；**可读（Accessibility）** 有名称、非仅颜色、focus 可见、禁用可理解；**诚实（Honesty）** 本地模板 / DSH 模型 / 初始媒体 Skills 的真实调用边界 / 本地预览 / 未接入边界清晰，不把 pending / failed 画成成功。
 5. 在 `docs/UI-ACCEPTANCE.md` 写环境、日期、截图、每页「对 / 好 / 待改进 / 未验证范围」与是否通过。发现阻断问题先修再重截；不能把已知阻断写成通过。
 6. 修改全局 token / 共享组件 → 重截所有受影响页面；只改一页 → 至少重截该页。旧判定自动过期。
 7. 提交前确认 `DESIGN.md`、`docs/UI-ACCEPTANCE.md` 与新截图同批提交，`pnpm verify` 通过（含 design contract）。
@@ -466,8 +470,8 @@ components:
 - **固定浅色主题**：v2 用固定暖炭 / 骨白 token，不跟随 DSH 深色主题；深色系统下的显示一致性尚未截图验收。
 - **字体近似**：用系统字体近似 Retool 的 Saans / Px Grotesk，未引入许可字体文件；字重在 Windows / 其他系统可能略有差异。
 - **窄屏 / 触控 / 读屏 / 英文**：有 1120 / 860 / 620 断点与少量响应式规则，未逐页做窄屏 / 移动截图；按钮热区多数小于 44px；未完成 VoiceOver 与全键盘手测；英文界面未验收。
-- **真实 DSH 模型**：仅通过宿主可选 `llm.stream` 一次性生成；不写入 DSH Session 日志，不是真实 DSH Agent Session / Skill 调试会话。模型可用性与输出质量取决于 DSH 当前配置，生成失败不静默回退本地模板。
-- **媒体模型 / 渠道规则**：图片 / 视频 / 音频只保存模型档案，不生成图片 / 视频 / 音频；渠道规则只读，不能在 UI 编辑；导入渠道包 / 素材库 / 社交发布 / 定时调度 / 多用户未实现。
+- **真实 DSH 模型**：文本仅通过宿主可选 `llm.stream` 一次性生成；媒体通过宿主直连火山方舟官方 REST 的初始 Skills。两者都不写入 DSH Session 日志，不是真实 DSH Agent Session / Skill 调试会话。模型可用性与输出质量取决于 DSH / 方舟当前配置，失败不静默回退本地模板。
+- **媒体边界 / 渠道规则**：四个初始媒体 Skills 已真实端到端验证（见 `docs/evidence/media/README.md`），但参数固定（图像 2K PNG 无水印、视频 720p 16:9 5 秒 MP4、音频 WAV、3D medium OBJ ZIP 且需要公网参考图 URL）；视频 / 3D 为异步任务，弹窗关闭后不保证继续轮询，可用「刷新状态」；无取消 / 重试队列 / 批量生成 / 上传 / 媒体编辑 / 写入内容稿或导出包。渠道规则只读，不能在 UI 编辑；导入渠道包 / 大素材库 / 社交发布 / 定时调度 / 多用户未实现。
 - **创作流**：只能编辑名称、步骤标题 / 岗位 / 指令与前四个编辑步骤顺序；六阶段 kind 固定、系统人工确认与导出闸门不可删改或插到前面；不能任意增删步骤或编辑渠道规则。
 - **Skill 调试**：`skill.debug` 仍只有本地字符 / 列表项统计，不调用模型、不写回项目、不写 DSH 日志；没有真实 DSH 会话调试。
 - **审稿**：是确定性规则校验（字数、缺失、话题、绝对化措辞、过期渠道），不是模型质量评分；不验证事实真伪。模型生成可能包含错误，仍需人工确认。

@@ -2,11 +2,11 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件：把「选题简报 → 可编辑创作流 → 母稿 → 多平台渠道稿 → 规则审稿 → 人工确认 → JSON 内容包」放进同一个工作台，同时管理岗位、Skill 与模型配置。
 
-当前版本：**v0.1.0 · 数据结构 v2 · Retool 暖炭与骨白 UI**。适配 DSH `0.3.0-rc.2`，仓库自带构建产物 `dist/`。
+当前版本：**v0.1.0 · 数据结构 v3 · Retool 暖炭与骨白 UI**。适配 DSH `0.3.0-rc.2`，仓库自带构建产物 `dist/`。v3 在 v2 内容工作台上加入四个可真实调用的火山方舟媒体 Skills。
 
 ![Creator Studio v2 总览：暖炭侧栏、骨白网格与待确认焦点面板](docs/screenshots/overview.png)
 
-> **先读这一段：** 初稿可以选择**确定性的 Studio 本地模板**，或在「模型与渠道」选择 **DSH 已配置的文本模型**。模型生成通过 DSH 的一次性 `llm.stream` 调用完成，不建立 DSH Agent Session、不调用工具，也不写 DSH Session 日志；凭据由 DSH 管理，插件不读取或保存密钥。DSH 生成时会读取创作流自动阶段、岗位指令、绑定 Skill 的 stable 内容与渠道规则；模型失败不会静默回退本地模板，错误会直接显示。规则审稿始终是本地确定性检查，不是模型质量评分。Skill 页的「本地预览」只统计字符与以 `-` 开头的列表项；图片 / 视频 / 音频模型只保存档案，尚不生成媒体；渠道规则只读。
+> **先读这一段：** 初稿可以选择**确定性的 Studio 本地模板**，或在「模型与渠道」选择 **DSH 已配置的文本模型**。文本生成通过 DSH 的一次性 `llm.stream` 调用完成，不建立 DSH Agent Session、不调用工具，也不写 DSH Session 日志。Skill 库自带四个可直接调用的**火山方舟媒体 Skills**：Seedream（图像）、Seedance（视频）、Seed Audio（音频）与 Seed3D（3D）。从 Skill 页选中后点「生成媒体」，Host 按火山方舟官方 REST 文档发起真实调用，结果保存到本地媒体库；视频与 3D 异步任务可刷新状态。文本与媒体调用都由 DSH 凭据服务按引用名解析密钥，插件不读取、不返回、不保存密钥值。DSH 文本生成会读取创作流自动阶段、岗位指令、绑定 Skill 的 stable 内容与渠道规则；调用失败会直接显示，不静默回退本地模板。规则审稿始终是本地确定性检查，不是模型质量评分。Skill 页的「本地预览」只统计字符与以 `-` 开头的列表项，**不是**真实 Skill 执行，也不触发模型；渠道规则只读。媒体调用会按你的操作把提示词或参考图 URL 发送到已配置的火山方舟端点，可能产生第三方费用。
 
 ## 功能
 
@@ -40,7 +40,8 @@
 - **生成引擎**：`本地模板` 或 `DSH 模型`。当前引擎在顶栏显示为 `本地模板` / `DSH 模型`，并在模型页的引擎卡上标记「当前」。
 - **文本模型配置**：在「模型与渠道」打开 DSH 文本模型弹窗，实时调用 `model.catalog` 读取 DSH 的 provider → model 目录并选择；保存 `model.text.save` 会把引擎切到 `dsh`。目录不可用 / 为空 / 读取失败时显示对应状态与禁用主按钮，不会假装有模型。
 - **切换引擎**：`settings.save` 可切回 `local`；切回 `dsh` 要求已有文本模型且 DSH bridge 可用，否则报错。模型选择只保存 `provider / model / label`；不读取、不返回、不保存密钥。
-- **媒体模型档案**：可新建 / 编辑图片、视频、音频模型档案（名称、服务、模型 ID、端点、能力、备注）；有模型 ID 即显示已配置，否则未配置。它们目前只保存档案，不生成图片 / 视频 / 音频，UI 明确写「媒体生成尚未接入」。
+- **媒体 Skills 与真实生成**：初始 Skill 库追加 4 个媒体 Skills——「图像生成 · Seedream 5.5」「视频生成 · Seedance 2.5 Flash」「音频生成 · Seed Audio 1.5」「3D 生成 · Seed3D 2.0」，均标「初始媒体」、stable v1，带官方文档链接与默认提示词。选中后点「生成媒体」：图像（Seedream，2K / PNG / 无水印）与音频（Seed Audio，WAV）同步返回并立即下载；视频（Seedance，720p / 16:9 / 5 秒 / MP4）与 3D（Seed3D，medium 细分 / OBJ 打包 ZIP，需要公网参考图 URL）创建异步任务，弹窗内显示「正在生成」，自动轮询或点「刷新状态」直到完成 / 失败。成功产物保存 `<root>/media/`，弹窗支持预览、历史记录与下载；活动流记为媒体动态。默认 4 个 Ark 模型档案与 Skills 一一对应，凭据引用 `ARK_API_KEY`。
+- **媒体模型档案**：可新建 / 编辑图片、视频、音频、3D 模型档案（名称、服务、模型 ID、端点、能力、凭据引用与备注），保存为 revision。有非空模型 ID 即显示「已配置」；一个媒体 Skill 按其能力选择第一个模型 ID 非空的档案。初始四个真实模型档案可编辑但不被其他同模型档案覆盖；没有配置档案 / 凭据时显示明确错误。端点与凭据引用由档案决定，调用参数仍按初始 Skill 的官方契约固定（未开放任意请求体编辑）。
 - **渠道规则**：展示三个内置渠道的标题 / 正文 / 标签限制与规则，只读；规则由 `ChannelPack` 提供并随导出包写出。
 
 ### DSH 集成
@@ -70,7 +71,7 @@ pnpm verify
 
 1. `pnpm typecheck` — `tsc --noEmit`
 2. `pnpm build` — esbuild 打包 `dist/index.js` 与 `dist/client.js`
-3. `pnpm test:coverage` — 134 个功能 / UI / 集成 / 设计契约测试，并执行覆盖率门槛
+3. `pnpm test:coverage` — 176 个功能 / UI / 集成 / 设计契约测试，并执行覆盖率门槛
 4. `pnpm bench` — 本地性能基准、p95 预算与退出码
 
 单独运行：
@@ -97,11 +98,11 @@ pnpm bench
 
 - 优先 `$DSH_PROFILE_DIR/data/creator-studio/`
 - 未设置 `DSH_PROFILE_DIR` 时回退到 `~/.dsh/creator-studio/`
-- 状态文件：`studio.json`（`version: 2`）；导出文件：`exports/<exportId>.json`
-- 读取旧版 `version: 1` 状态时会自动升级：保留已有项目、岗位、Skill、渠道、模型与导出记录，补齐三个默认流程、`settings`（默认本地模板）、项目 `workflowId`、模型 `revision / updatedAt`，然后写回 `studio.json`。
-- 模型调用由 DSH 发出，插件只在本机保存生成快照（provider / model / label / 可选 usage）；用户数据本身只在这台设备，不请求任何遥测服务。
+- 状态文件：`studio.json`（`version: 3`）；导出文件：`exports/<exportId>.json`；真实媒体产物：`media/<mediaId>.<ext>`。
+- 读取旧版 `version: 1 / 2` 状态时会自动升级到 v3 并写回：保留已有项目、岗位、Skill、渠道、模型与导出记录，补齐三个默认流程、`settings`（默认本地模板）、项目 `workflowId`、模型 `revision / updatedAt`、`media: []`，追加四个初始媒体 Skills / 模型档案并移除未改动的旧占位槽；未改动的旧岗位文案也会换成真实媒体 Skills，用户改过的岗位描述与自定义 Skill / 模型保留。
+- 文本调用由 DSH 发出，插件只在本机保存生成快照（provider / model / label / 可选 usage）。媒体调用由 Host 直连档案中的端点：**仅在你主动点击生成时**，提示词会发送给火山方舟，3D 还会发送参考图 URL；媒体产物与 usage 快照保存在本机。插件不请求任何遥测服务；不使用模型功能时数据只留在本机。
 
-首次加载会写入三条示例选题、六个岗位、六个 Skill、三个渠道、三个模型档案（本地文本模板 + 封面图 / 视频媒体档案）、三个创作流与若干运行 / 动态。想回到初始示例：先停用插件并备份，再删除 `studio.json`（及旧的 `exports/` 如需清理），重新启用后首次加载会重新 seed。不要在前端还打开时直接删文件。
+首次加载会写入三条示例选题、六个岗位、十个 Skill（六个 v2 文本 Skill + 四个初始媒体 Skill）、三个渠道、五个模型档案（本地文本模板 + 四个火山方舟媒体模型档案）、三个创作流与若干运行 / 动态；`media` 初始为空。想回到初始示例：先停用插件并备份，再删除 `studio.json`（及旧的 `exports/`、`media/` 如需清理），重新启用后首次加载会重新 seed。不要在前端还打开时直接删文件。
 
 ## 使用指南
 
@@ -115,7 +116,8 @@ pnpm bench
 8. **导出**：已确认后点「导出 JSON 内容包」；成功后详情页提供下载链接。没有「一键发布到平台」。
 9. **流程**：在「创作流」选择流程，编辑名称 / 步骤标题 / 岗位 / 指令与前四步顺序，保存即递增版本；后续生成会使用新快照。
 10. **岗位 / Skill**：分别管理；Skill 顶部的 draft 与 stable 不要混淆。发布 stable 后，DSH 模型生成时会读取该 Skill stable 文本；本地模板不读取。预览只是离线字符 / 列表项统计。
-11. **刷新**：顶栏刷新图标重新读取 Host 的当前快照；操作失败会以 toast 显示原因。
+11. **媒体生成**：在「Skill」选中带「初始媒体」标记的 Skill，点「生成媒体」填写提示词（3D 填公网参考图 URL），再点生成。真实产物出现在弹窗下方，可预览 / 播放、查看大小与规格、下载原文件，并可在同弹窗切换该 Skill 的历史记录；视频与 3D 关闭弹窗后可稍后回来点「刷新状态」。凭据引用由「模型与渠道」的模型档案配置，默认 `ARK_API_KEY`；缺凭据或调用失败会直接显示原因且不写入成功记录。
+12. **刷新**：顶栏刷新图标重新读取 Host 的当前快照；操作失败会以 toast 显示原因。
 
 ### 三个内置渠道的默认规则
 
@@ -128,7 +130,7 @@ pnpm bench
 ## 设计与页面验收
 
 - [DESIGN.md](DESIGN.md) 是根目录的**唯一设计规范**（格式参考 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md)）：当前 v2 方向为 **Retool · 暖炭与骨白**——固定浅色主题、228px 炭黑侧栏、骨白网格画布、1px 发丝边、2px 方角、无卡片阴影、发丝线列表与深色 inspector。颜色 / 排版 / 圆角 / 间距只在 `styles.ts` 的 `.cs-shell` 中定义一次。全局改样式前先改 `DESIGN.md` 与共享 token / 类，再重截所有受影响页面。
-- **页面完成门禁**：每个页面 / 重要状态做完后，必须在真实 DSH 窗口截图（裁掉 DSH 外部侧栏），对照 DESIGN.md 逐项评估，并把「通过 / 有条件通过 / 不通过」、问题、未验证范围写进 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。只跑过 vitest 或 jsdom、只看过代码、只有旧截图都不算完成。当前 11 张验收截图位于 [docs/screenshots/](docs/screenshots/)。
+- **页面完成门禁**：每个页面 / 重要状态做完后，必须在真实 DSH 窗口截图（裁掉 DSH 外部侧栏），对照 DESIGN.md 逐项评估，并把「通过 / 有条件通过 / 不通过」、问题、未验证范围写进 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。只跑过 vitest 或 jsdom、只看过代码、只有旧截图都不算完成。当前 16 张验收截图位于 [docs/screenshots/](docs/screenshots/)。
 - 快速校验：`pnpm design:check`（检查 DESIGN.md 结构、token 与 CSS 一致性、门禁引用与已提交截图证据）；`pnpm verify` 也会运行它。完整流程见 DESIGN.md 第 10 节与 [AGENTS.md](AGENTS.md)。
 - 当前实际截图验收范围：DSH Desktop `0.3.0-rc.2`、1512×874、浅色、简体中文、桌面宽度；未覆盖的窄屏 / 英文 UI / 读屏与键盘手测已在验收记录里列明，不声称已通过。主题为**固定浅色**，没有深色模式。
 
@@ -140,13 +142,15 @@ DSH Web 页面
         └─ React App：总览 / 内容 / 创作流 / 岗位 / Skill / 模型与渠道
               └─ 同源 fetch → /creator-studio/api/{snapshot,action,export/:id}
                     └─ Host entry (dist/index.js)：studioRoot + apiPath
-                          ├─ 可选 DSH services：ctx.get('llm') / ctx.get('modelController')
+                          ├─ 可选 DSH services：ctx.get('llm') / ctx.get('modelController') / ctx.get('credentials')
                           └─ StudioEngine：串行 dispatch、生命周期校验、JSON 持久化
                                 ├─ generator.ts：本地模板生成 / 单渠道重生成 + 规则审稿
                                 ├─ workflow.ts：默认流程与六步运行派生
                                 ├─ llm.ts：DSH 目录 / 一次性 llm.stream 桥
                                 ├─ model-generation.ts：prompt + 严格 JSON 解析
-                                └─ studio.json + exports/*.json（本地 profile 数据）
+                                ├─ media.ts：火山方舟图像 / 音频 / 视频 / 3D 官方 REST 桥
+                                ├─ media-library.ts：四个初始媒体 Skills 与真实模型档案
+                                └─ studio.json + exports/*.json + media/*（本地 profile 数据）
 ```
 
 - Host 与 Client 只共享 `src/shared/` 中的纯类型与常量；浏览器 import 的 React 由 DSH 的模块表提供，不重复打包 React。
@@ -162,10 +166,11 @@ DSH Web 页面
 | `GET /creator-studio/api/snapshot` | 返回当前 `StudioData` 快照（无缓存） |
 | `POST /creator-studio/api/action` | 请求体 `{ "type": "...", "payload": { ... } }`，返回 `{ snapshot, result }` |
 | `GET /creator-studio/api/export/:id` | 下载导出 JSON 内容包（`Content-Disposition: attachment`） |
+| `GET /creator-studio/api/media/:id` | 预览或下载真实媒体产物；按 MIME 返回原始字节，图像 / 音频 / 视频 inline、3D ZIP attachment，`Cache-Control: no-store` |
 
 - 请求体上限 1 MiB；错误统一为 `{ "error": { "code": "...", "message": "..." } }`。
-- 常见错误码：`VALIDATION_ERROR`（400）、`NOT_FOUND`（404）、`INVALID_STATE` / `REVIEW_BLOCKED` / `REVIEW_REQUIRED`（409）、`PAYLOAD_TOO_LARGE`（413）、`CORRUPT_STATE` / `IO_ERROR`（500）、`INTERNAL_ERROR`（500）；模型相关：`MODEL_NOT_CONFIGURED`、`MODEL_UNAVAILABLE`、`MODEL_OUTPUT_INVALID`、`MODEL_ERROR`、`EMPTY_RESPONSE`、`ABORTED` 等（见实现说明）。
-- 19 个动作：`project.create`、`project.generate`、`project.regenerateVariant`、`project.review`、`project.updateMaster`、`project.updateVariant`、`project.requestChanges`、`project.approve`、`project.export`、`skill.saveDraft`、`skill.publish`、`skill.rollback`、`skill.debug`、`role.save`、`workflow.save`、`model.catalog`、`model.text.save`、`model.save`、`settings.save`。
+- 常见错误码：`VALIDATION_ERROR`（400）、`NOT_FOUND`（404）、`INVALID_STATE` / `REVIEW_BLOCKED` / `REVIEW_REQUIRED`（409）、`PAYLOAD_TOO_LARGE`（413）、`CORRUPT_STATE` / `IO_ERROR`（500）、`INTERNAL_ERROR`（500）；文本模型相关：`MODEL_NOT_CONFIGURED`、`MODEL_UNAVAILABLE`、`MODEL_OUTPUT_INVALID`、`MODEL_ERROR`、`EMPTY_RESPONSE`、`ABORTED`；媒体相关：`MEDIA_NOT_CONFIGURED`、`MEDIA_CREDENTIAL_MISSING`、`MEDIA_ENDPOINT_INVALID`、`MEDIA_REQUEST_FAILED`、`MEDIA_API_ERROR`、`MEDIA_OUTPUT_INVALID`、`MEDIA_UNAVAILABLE` 等（见实现说明）。
+- 21 个动作：`project.create`、`project.generate`、`project.regenerateVariant`、`project.review`、`project.updateMaster`、`project.updateVariant`、`project.requestChanges`、`project.approve`、`project.export`、`skill.saveDraft`、`skill.publish`、`skill.rollback`、`skill.debug`、`role.save`、`workflow.save`、`model.catalog`、`model.text.save`、`model.save`、`settings.save`、`media.generate`、`media.refresh`。
 - 插件配置（在 Cordis patch row 的 `config` 中）支持 `studioRoot`（默认见上）与 `apiPath`（默认 `/creator-studio/api`，必须以 `/` 开头）。
 
 ## 测试与实测结果
@@ -174,26 +179,26 @@ DSH Web 页面
 
 | 指标 | 结果 | 门槛 |
 | --- | ---: | ---: |
-| 测试文件 / 用例 | 14 / 134，全部通过 | — |
-| 行覆盖率 | **98.17%** | ≥ 98% |
-| 语句覆盖率 | 96.56% | ≥ 95% |
-| 函数覆盖率 | 98.23% | ≥ 95% |
-| 分支覆盖率 | 90.15% | ≥ 90% |
+| 测试文件 / 用例 | 17 / 176，全部通过 | — |
+| 行覆盖率 | **98.48%** | ≥ 98% |
+| 语句覆盖率 | 97.06% | ≥ 95% |
+| 函数覆盖率 | 98.45% | ≥ 95% |
+| 分支覆盖率 | 91.28% | ≥ 90% |
 
-覆盖范围包括：引擎 seed / 持久化 / 并发队列 / 生命周期 / 校验 / 导出安全 / v1 → v2 迁移；本地模板与审稿规则（含 stale）；DSH 目录与流式调用的 fake bridge、模型 prompt、严格 JSON 解析与失败处理；创作流编辑、岗位 / Skill / 模型 / 设置动作；真实 Node HTTP server 的请求、错误映射与下载；Client API adapter；bootstrap / slot 注册；核心组件、Modal 可访问性；六个页面及弹窗；jsdom 下用真实引擎驱动 App 的「新建 → 生成 → 确认 → 导出 → 下载」闭环；以及 DESIGN.md 与 runtime token、门禁引用、已提交截图证据一致性的设计契约测试。
+覆盖范围包括：引擎 seed / 持久化 / 并发队列 / 生命周期 / 校验 / 导出安全 / v1 / v2 → v3 迁移与旧岗位文案刷新；本地模板与审稿规则（含 stale）；DSH 目录与流式调用的 fake bridge、模型 prompt、严格 JSON 解析与失败处理；火山方舟四类媒体的请求构造、异步轮询、下载、错误与凭据解析（全 fake fetch）；初始媒体 Skills / 模型档案、`media.generate` / `media.refresh` 流程、真实媒体 HTTP 路由；创作流编辑、岗位 / Skill / 模型 / 设置动作；真实 Node HTTP server 的请求、错误映射与下载；Client API adapter；bootstrap / slot 注册；核心组件、Modal 可访问性；六个页面及弹窗、四类媒体结果 / 历史 / 自动轮询；jsdom 下用真实引擎驱动 App 的「新建 → 生成 → 确认 → 导出 → 下载」闭环；以及 DESIGN.md 与 runtime token、门禁引用、已提交截图证据一致性的设计契约测试。**另有 4 次真实 DSH 窗口端到端调用**，见 [原生媒体调用实测](docs/evidence/media/README.md)。
 
-`pnpm bench` 在临时目录中填充到 63 个项目、30 个导出（`studio.json` 约 463.7 KiB）后测量（一次实测，均值 / p95 / p95 预算，单位 ms）：
+`pnpm bench` 在临时目录中填充到 63 个项目、30 个导出（`studio.json` 约 472.1 KiB）后测量（一次实测，均值 / p95 / p95 预算，单位 ms）：
 
 | 操作 | 次数 | 均值 | p95 | p95 预算 |
 | --- | ---: | ---: | ---: | ---: |
-| `snapshot.read` | 60 | 0.09 | 0.13 | 100 |
-| `project.create` | 60 | 2.17 | 3.80 | 150 |
-| `project.generate` | 60 | 3.60 | 5.32 | 150 |
-| `project.approve` | 30 | 4.63 | 5.95 | 100 |
-| `project.export` | 30 | 5.05 | 6.34 | 250 |
-| `export.read` | 30 | 0.18 | 0.37 | 100 |
-| `snapshot.read.large` | 30 | 1.13 | 1.42 | 200 |
-| `skill.debug` | 60 | 4.48 | 5.08 | 100 |
+| `snapshot.read` | 60 | 0.10 | 0.11 | 100 |
+| `project.create` | 60 | 1.11 | 1.51 | 150 |
+| `project.generate` | 60 | 2.93 | 4.17 | 150 |
+| `project.approve` | 30 | 4.43 | 4.98 | 100 |
+| `project.export` | 30 | 4.79 | 5.13 | 250 |
+| `export.read` | 30 | 0.15 | 0.31 | 100 |
+| `snapshot.read.large` | 30 | 1.23 | 1.61 | 200 |
+| `skill.debug` | 60 | 5.20 | 9.13 | 100 |
 
 全部预算通过。这些是本机 JSON 文件持久化与本地模板路径的测量，不是跨机器 SLA，也不包含真实模型推理延迟。复现：`pnpm bench`。完整说明见 [测试说明](docs/TESTING.md)。
 
@@ -201,18 +206,18 @@ DSH Web 页面
 
 **能力边界**
 
-- **模型调用范围有限**：只支持 DSH 已配置文本模型的一次性 `llm.stream` 文本生成；不建立 DSH Agent Session、不调用工具、不写 DSH 会话轨迹，不提供任意供应商 / 自定义 API Key 配置。工作流没有循环、条件分支、等待、重试或后台调度；自动阶段是提示词上下文与运行记录的派生。模型输出质量与可用性取决于 DSH 当前配置，规则审稿不能验证事实真伪。
-- **没有图片 / 视频 / 音频生成**：媒体模型仅保存档案（名称 / 服务 / 模型 ID / 端点 / 类型 / 备注）；没有上传、生成、预览或导出媒体文件，也没有媒体模型调用。
+- **真实模型调用的范围**：文本只支持 DSH 已配置文本模型的一次性 `llm.stream` 文本生成；媒体只支持四个初始 Skills 按火山方舟官方文档封装的图像 / 视频 / 音频 / 3D 请求（模型 ID、端点与凭据引用可在媒体模型档案中修改，请求体参数固定）。不提供任意供应商 SDK、任意请求体编辑、图生视频、参考图编辑、流式媒体、取消或权重 / 存储参数配置。文本与媒体都不建立 DSH Agent Session、不调用工具、不写 DSH 会话轨迹。媒体调用由用户点击触发，可能收取火山方舟费用，插件不估算账单或余额。工作流没有循环、条件分支、等待、重试或后台调度；自动阶段是提示词上下文与运行记录的派生。模型输出质量与可用性取决于 DSH / 火山方舟当前配置与模型服务，规则审稿不能验证事实真伪。
+- **媒体能力的边界**：图像固定 2K / PNG / 无水印；视频固定 720p / 16:9 / 5 秒 / MP4；音频为 WAV，时长由模型返回；3D 固定 medium 细分 / OBJ 的 ZIP 包，需要公网可访问的参考图 URL。视频与 3D 为异步任务：弹窗打开时自动刷新状态，也可手动「刷新状态」；关闭弹窗后不保证后台持续轮询，但已提交任务记录会以 `pending` 保存，重新打开同一媒体 Skill 可继续查看。没有取消 / 删除任务、重试队列、批量生成、素材上传 / 素材编辑、把生成媒体嵌入内容稿或导出包、社交媒体发布。媒体产物只保存在本机 `<root>/media/`，历史列表按创建时间展示；usage 仅作为成功快照，不代表计费结果。
 - **没有社交平台发布**：只生成 JSON 内容包；没有 OAuth、定时发布、平台数据回流或互动管理。
 - **没有多用户 / 多人审批 / 账号系统**：确认人来自请求或默认「本地创作者」；没有登录、角色权限、审计日志、会签审批流。
 - **没有内容历史版本 / 撤销**：母稿与渠道稿只保留当前版本；Skill 有版本历史与回滚；导出记录不可变但不支持删除 / 批量合并 / 重导。
 - **没有并发多进程写协调**：单进程内 `dispatch` 串行；不要在同一 `studioRoot` 上同时运行多个写入者。没有文件锁。
 - **运行记录是派生的**：`runs` 中的步骤状态随项目状态刷新，不是持久任务引擎 / 调度器 / 重试队列。
-- **没有成本账本、模型路由、定时任务、消息通知、素材库、导入 Markdown / DOCX、模板市场、批量生成或外部采集**；模型 usage 只作为成功生成快照展示，不估算价格或余额。
+- **没有成本账本、模型路由、定时任务、消息通知、富媒体素材管理、导入 Markdown / DOCX、模板市场、批量生成或外部采集**；模型 usage 只作为成功生成快照展示，不估算价格或余额。
 - **创作流只能改不能增删**：六阶段固定，不能新增 / 删除 / 重排后两个人工阶段；界面无变量、循环、条件分支、输出 schema 编辑器。渠道规则只读；不能导入 / 导出渠道包。
-- **岗位可建可改不可删**；Skill 不可新建 / 删除 / 导入 / 导出；Skill 本地预览只统计字符与列表项，不是真实 Skill 执行或调试，不写 DSH 会话。
+- **岗位可建可改不可删**；Skill 不可新建 / 删除 / 导入 / 导出；初始媒体 Skills 的 API 封装固定在 Host 代码中，编辑其文本只改变展示 / 可被文本模型读取的内容；本地预览只统计字符与列表项，不是真实 Skill 执行或调试，不写 DSH 会话。
 - **固定浅色 UI、简体中文**；插件元数据提供英 / 中两套，没有客户端 locale 切换或用户自定义主题色。没有深色模式。
-- **DSH 版本**：只对 `0.3.0-rc.2` 的 `llm` / `modelController` 可选服务做过调研与接入；模型目录 / 调用接口在其他 DSH 版本上的兼容性未验证。
+- **DSH 版本**：只对 `0.3.0-rc.2` 的 `llm` / `modelController` / `credentials` 可选服务做过调研与真实调用验证；模型目录 / 凭据解析接口在其他 DSH 版本上的兼容性未验证。
 
 **设计文档说明**：`docs/design/` 是产品设计阶段的调研与高保真方案（包括 M1/M2 范围、真实模型与 Agent 编排、成本与评测等未来规划）。它们保留作上下文与决策记录，**不是已实现清单**；以本 README、代码与测试为准。
 
@@ -240,7 +245,11 @@ DSH Web 页面
 
 **模型密钥配置在哪里？**
 
-在 DSH 自己的模型设置中。Creator Studio 不读取、不保存、不返回密钥，只保存 `provider / model / label` 选择与生成快照。
+文本模型在 DSH 自己的模型设置中。媒体模型默认用 DSH 凭据引用 `ARK_API_KEY`（在 DSH 的凭据配置中提供真实值），初始模型档案已写好引用名；可在「模型与渠道」编辑档案的凭据引用。Creator Studio 不读取、不保存、不返回密钥值，只保存引用名、`provider / model / label` 选择与生成快照；缺凭据时返回 `MEDIA_CREDENTIAL_MISSING` 并提示检查引用。
+
+**媒体调用在哪里、会花钱吗？**
+
+在「Skill」选带「初始媒体」标记的 4 个 Skills，点「生成媒体」。真实调用会消耗火山方舟侧额度 / 费用；插件不发起后台无人值守调用，只有你点击生成或刷新 / 打开待查看任务时才会请求。视频与 3D 常见耗时为数十秒到数分钟，异步任务记录在 `studio.json.media`，产物在 `<root>/media/`；真实端到端样例、耗时与校验结果见 [docs/evidence/media/README.md](docs/evidence/media/README.md)。
 
 **如何重算或重置示例数据？**
 

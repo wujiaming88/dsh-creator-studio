@@ -578,7 +578,7 @@ describe('StudioEngine model workflow', () => {
     await writeFile(path.join(dir, 'studio.json'), JSON.stringify(legacy), 'utf8');
     const engine = new StudioEngine({ rootDir: dir, now: () => Date.parse('2026-05-01T00:00:00.000Z') });
     const snapshot = await engine.snapshot();
-    expect(snapshot.version).toBe(2);
+    expect(snapshot.version).toBe(3);
     expect(snapshot.workflows).toHaveLength(3);
     expect(snapshot.settings).toEqual({ generationEngine: 'local', textModel: null });
     expect(snapshot.projects.every(project => project.workflowId === snapshot.workflows[0].id)).toBe(true);
@@ -587,7 +587,7 @@ describe('StudioEngine model workflow', () => {
     expect(snapshot.projects[0].master).toEqual(legacy.projects[0].master);
     expect(snapshot.projects[0].approval).toEqual(legacy.projects[0].approval);
     const stored = JSON.parse(await readFile(path.join(dir, 'studio.json'), 'utf8'));
-    expect(stored.version).toBe(2);
+    expect(stored.version).toBe(3);
     expect(stored.workflows).toHaveLength(3);
   });
 });

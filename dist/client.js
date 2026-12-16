@@ -1374,6 +1374,9 @@
       },
       exportUrl(exportId) {
         return `${base}/export/${encodeURIComponent(exportId)}`;
+      },
+      mediaUrl(mediaId) {
+        return `${base}/media/${encodeURIComponent(mediaId)}`;
       }
     };
   }
@@ -1403,6 +1406,8 @@
     shield: ["M12 3l8 3v6c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6l8-3z", "M8.5 12l2.3 2.3 4.7-4.7"],
     image: ["M4 5h16v14H4z", "M4 16l5-5 4 4 3-3 4 4", "M8.2 9.2h.1"],
     video: ["M4 6h12v12H4z", "M16 10l4-2v8l-4-2"],
+    audio: ["M4 10v4", "M8 7v10", "M12 4v16", "M16 8v8", "M20 11v2"],
+    cube: ["M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z", "M4 7.5l8 4.5 8-4.5", "M12 12v9"],
     book: ["M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2V5z", "M6 19h12"],
     info: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 11v6", "M12 7.5v.2"],
     sparkle: ["M12 2.5l2.5 6.5 6.5 2.6-6.5 2.8L12 21l-2.5-6.6L3 11.6 9.5 9 12 2.5z"],
@@ -1428,7 +1433,8 @@
     text: "\u6587\u672C",
     image: "\u56FE\u7247",
     video: "\u89C6\u9891",
-    audio: "\u8BED\u97F3"
+    audio: "\u8BED\u97F3",
+    "3d": "3D"
   };
   function statusOf(status) {
     return PROJECT_STATUS[status] ?? { label: status, tone: "neutral", hint: "" };
@@ -2625,6 +2631,13 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
 
   // src/client/pages-studio.tsx
   var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
+  var MEDIA_WORD = { image: "\u56FE\u50CF", video: "\u89C6\u9891", audio: "\u97F3\u9891", "3d": "3D" };
+  var MEDIA_SPEC_LINE = {
+    image: "\u56FA\u5B9A\u53C2\u6570\uFF1A2K \xB7 PNG \xB7 \u65E0\u6C34\u5370\u3002\u7ED3\u679C\u4F1A\u4FDD\u5B58\u5230\u672C\u5730\u5A92\u4F53\u5E93\u3002",
+    video: "\u56FA\u5B9A\u53C2\u6570\uFF1A720p \xB7 16:9 \xB7 5 \u79D2\u3002\u751F\u6210\u4E2D\u53EF\u5173\u95ED\u7A97\u53E3\uFF0C\u7A0D\u540E\u56DE\u5230\u8FD9\u4E2A Skill \u7EE7\u7EED\u67E5\u770B\u3002",
+    audio: "\u8F93\u51FA WAV \u97F3\u9891\uFF1B\u53EF\u5199\u660E\u97F3\u8272\u3001\u8BED\u6C14\u4E0E\u6717\u8BFB\u8981\u6C42\u3002\u7ED3\u679C\u4F1A\u4FDD\u5B58\u5230\u672C\u5730\u5A92\u4F53\u5E93\u3002",
+    "3d": "\u56FA\u5B9A\u53C2\u6570\uFF1Amedium \u7EC6\u5206 \xB7 OBJ\u3002\u9700\u4E00\u5F20\u516C\u7F51\u53EF\u8BBF\u95EE\u7684\u56FE\u7247 URL\uFF0C\u7ED3\u679C\u4E3A ZIP \u538B\u7F29\u5305\u3002"
+  };
   function createStudioPages(React, core) {
     const { useState, useEffect } = React;
     const {
@@ -3059,12 +3072,14 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         }
       );
     }
-    function SkillsPage({ snapshot, runAction }) {
+    function SkillsPage({ snapshot, runAction, api }) {
       const skills = snapshot.skills;
+      const mediaRecords = snapshot.media ?? [];
       const initial = skills[0] ?? null;
       const [selectedId, setSelectedId] = useState(initial?.id ?? null);
       const [text, setText] = useState(initial?.draft ?? "");
       const [debugOpen, setDebugOpen] = useState(false);
+      const [mediaOpen, setMediaOpen] = useState(false);
       const selected = skills.find((skill) => skill.id === selectedId) ?? skills[0] ?? null;
       if (!selected) {
         return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
@@ -3086,6 +3101,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         setSelectedId(skill.id);
         setText(skill.draft);
         setDebugOpen(false);
+        setMediaOpen(false);
       }
       async function saveDraft() {
         const response = await runAction("skill.saveDraft", { skillId: selected.id, content: text }, "\u8349\u7A3F\u5DF2\u4FDD\u5B58\uFF0Cstable \u4E0D\u53D7\u5F71\u54CD\u3002");
@@ -3147,11 +3163,18 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     selected.stableVersion
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Badge, { tone: draftChanged ? "warning" : "neutral", children: draftChanged ? "\u8349\u7A3F\u4E0E stable \u4E0D\u540C" : "\u8349\u7A3F\u4E0E stable \u4E00\u81F4" }),
+                  selected.media ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Badge, { tone: "info", children: [
+                    "\u521D\u59CB\u5A92\u4F53 \xB7 ",
+                    MEDIA_WORD[selected.media.capability]
+                  ] }) : null,
                   unsaved ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Badge, { tone: "warning", children: "\u6709\u672A\u4FDD\u5B58\u6539\u52A8" }) : null
                 ] })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-editorActions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setDebugOpen(true), children: [
+                selected.media ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm cs-btn--primary", onClick: () => setMediaOpen(true), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 13 }),
+                  " \u751F\u6210\u5A92\u4F53"
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setDebugOpen(true), children: [
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "play", size: 13 }),
                   " \u672C\u5730\u9884\u89C8"
                 ] }),
@@ -3187,7 +3210,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   "button",
                   {
                     type: "button",
-                    className: "cs-btn cs-btn--sm cs-btn--primary",
+                    className: `cs-btn cs-btn--sm${selected.media ? "" : " cs-btn--primary"}`,
                     onClick: publish,
                     disabled: !canPublish,
                     title: !canPublish ? unsaved ? "\u5148\u4FDD\u5B58\u8349\u7A3F\uFF0C\u518D\u53D1\u5E03 stable" : "\u8349\u7A3F\u4E0E stable \u4E00\u81F4\uFF0C\u65E0\u9700\u53D1\u5E03" : "\u53D1\u5E03\u4E3A\u65B0\u7684 stable \u7248\u672C",
@@ -3211,7 +3234,11 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               }
             ),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillFooter", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "DSH \u6A21\u578B\u8BFB\u53D6 stable \u7248\u672C\uFF1B\u672C\u5730\u6A21\u677F\u4E0D\u8BFB\u53D6\u3002\u9884\u89C8\u53EA\u7EDF\u8BA1\u5B57\u7B26\u4E0E\u5217\u8868\u9879\u3002" }),
+              selected.media ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-fieldHint", children: [
+                "\u5A92\u4F53 Skill \u7ED1\u5B9A\u300C",
+                MEDIA_WORD[selected.media.capability],
+                "\u300D\u6A21\u578B\u6863\u6848\uFF1B\u63D0\u793A\u8BCD\u76F4\u63A5\u53D1\u9001\u7ED9\u6A21\u578B\uFF0C\u8FD9\u91CC\u7684\u6587\u672C\u662F\u4F7F\u7528\u8BF4\u660E\u3002"
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "DSH \u6A21\u578B\u8BFB\u53D6 stable \u7248\u672C\uFF1B\u672C\u5730\u6A21\u677F\u4E0D\u8BFB\u53D6\u3002\u9884\u89C8\u53EA\u7EDF\u8BA1\u5B57\u7B26\u4E0E\u5217\u8868\u9879\u3002" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-diffStat", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-diffAdd", children: [
                   "+",
@@ -3248,8 +3275,201 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
             runAction
           },
           selected.id
+        ) : null,
+        mediaOpen && selected.media ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          MediaRunModal,
+          {
+            skill: selected,
+            models: snapshot.models ?? [],
+            media: mediaRecords,
+            api,
+            onClose: () => setMediaOpen(false),
+            runAction
+          },
+          selected.id
         ) : null
       ] });
+    }
+    function mediaFileUrl(api, mediaId) {
+      return api?.mediaUrl ? api.mediaUrl(mediaId) : `${STUDIO_API_PREFIX}/media/${encodeURIComponent(mediaId)}`;
+    }
+    function mediaShortBytes(value) {
+      if (!value) return "";
+      if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
+      return `${Math.max(1, Math.ceil(value / 1024))} KB`;
+    }
+    function MediaArtifact({ record, api }) {
+      const url = mediaFileUrl(api, record.id);
+      const meta = [
+        record.width && record.height ? `${record.width} \xD7 ${record.height}` : "",
+        record.durationMs ? `${(record.durationMs / 1e3).toFixed(1)} \u79D2` : "",
+        record.format ? record.format.toUpperCase() : "",
+        mediaShortBytes(record.bytes)
+      ].filter(Boolean).join(" \xB7 ");
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaArtifact", children: [
+        record.capability === "image" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("img", { className: "cs-mediaPreview", src: url, alt: record.prompt || "\u751F\u6210\u7684\u56FE\u50CF" }) : null,
+        record.capability === "video" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("video", { className: "cs-mediaPreview", src: url, controls: true, playsInline: true, preload: "metadata", "aria-label": "\u751F\u6210\u7684\u89C6\u9891" }) : null,
+        record.capability === "audio" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("audio", { className: "cs-mediaAudio", src: url, controls: true, preload: "metadata", "aria-label": "\u751F\u6210\u7684\u97F3\u9891" }) : null,
+        record.capability === "3d" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-media3d", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-media3dIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "cube", size: 22 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-media3dName", children: [
+              "3D \u6587\u4EF6\u5305 \xB7 ",
+              record.format?.toUpperCase() ?? "ZIP"
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-mediaMeta", children: "\u542B OBJ\u3001MTL \u4E0E\u8D34\u56FE\uFF0C\u89E3\u538B\u540E\u7528 3D \u8F6F\u4EF6\u6253\u5F00" })
+          ] })
+        ] }) : null,
+        meta ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-mediaMeta", children: meta }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+          "a",
+          {
+            className: "cs-mediaDownload",
+            href: url,
+            download: record.fileName ?? true,
+            target: record.capability === "3d" ? void 0 : "_blank",
+            rel: "noreferrer",
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "download", size: 13 }),
+              " ",
+              record.capability === "3d" ? "\u4E0B\u8F7D 3D \u538B\u7F29\u5305" : "\u4E0B\u8F7D\u539F\u6587\u4EF6"
+            ]
+          }
+        )
+      ] });
+    }
+    function MediaRunModal({ skill, models, media, api, onClose, runAction }) {
+      const spec = skill.media;
+      const capability = spec.capability;
+      const word = MEDIA_WORD[capability];
+      const promptLabel = capability === "audio" ? "\u53E3\u64AD\u6587\u672C" : "\u63D0\u793A\u8BCD";
+      const records = media.filter((item) => item.skillId === skill.id);
+      const [prompt, setPrompt] = useState(spec.defaultPrompt ?? "");
+      const [imageUrl, setImageUrl] = useState("");
+      const [currentId, setCurrentId] = useState(records[0]?.id ?? null);
+      const [working, setWorking] = useState(false);
+      const model = models.find((item) => item.capability === capability && Boolean(item.model?.trim()));
+      const current = records.find((item) => item.id === currentId) ?? null;
+      const canSubmit = Boolean(model) && !working && current?.status !== "pending" && (capability === "3d" ? imageUrl.trim().length > 0 : prompt.trim().length > 0);
+      const generateLabel = capability === "3d" ? "\u751F\u6210 3D" : `\u751F\u6210${word}`;
+      useEffect(() => {
+        if (!current || current.status !== "pending") return;
+        let stopped = false;
+        let timer;
+        const tick = async () => {
+          if (stopped) return;
+          await runAction("media.refresh", { mediaId: current.id });
+          if (!stopped) timer = setTimeout(tick, 5e3);
+        };
+        timer = setTimeout(tick, 4e3);
+        return () => {
+          stopped = true;
+          clearTimeout(timer);
+        };
+      }, [current?.id, current?.status]);
+      async function generate() {
+        if (!canSubmit) return;
+        setWorking(true);
+        const payload = { skillId: skill.id };
+        if (capability === "3d") payload.imageUrl = imageUrl.trim();
+        else payload.prompt = prompt.trim();
+        const response = await runAction("media.generate", payload);
+        setWorking(false);
+        const mediaId = response?.result?.mediaId;
+        if (typeof mediaId === "string") setCurrentId(mediaId);
+      }
+      async function refreshNow() {
+        if (!current || working) return;
+        setWorking(true);
+        await runAction("media.refresh", { mediaId: current.id });
+        setWorking(false);
+      }
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+        Modal,
+        {
+          title: skill.name,
+          onClose,
+          onSubmit: generate,
+          wide: true,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, children: "\u5173\u95ED" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: !canSubmit, children: working ? "\u5904\u7406\u4E2D\u2026" : current?.status === "pending" ? "\u751F\u6210\u4E2D\u2026" : generateLabel })
+          ] }),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaModelLine", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-skillIcon", style: { "--cs-tone": skill.color }, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: skill.icon, size: 16 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-mediaModelName", children: model ? `${model.name} \xB7 ${model.provider}` : `\u5C1A\u672A\u914D\u7F6E${word}\u6A21\u578B` }),
+              spec.docsUrl ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("a", { className: "cs-mediaDocs", href: spec.docsUrl, target: "_blank", rel: "noreferrer", children: "\u5B98\u65B9\u6587\u6863" }) : null
+            ] }),
+            !model ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formError", children: [
+              "\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u4E3A",
+              word,
+              "\u6A21\u578B\u6863\u6848\u586B\u5199\u6A21\u578B ID\u3001\u7AEF\u70B9\u548C\u51ED\u636E\u5F15\u7528\u3002"
+            ] }) : null,
+            capability === "3d" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u53C2\u8003\u56FE URL" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "input",
+                {
+                  className: "cs-input",
+                  value: imageUrl,
+                  onChange: (event) => setImageUrl(event.target.value),
+                  "aria-label": "\u53C2\u8003\u56FE URL",
+                  placeholder: "https://..."
+                }
+              )
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: promptLabel }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "textarea",
+                {
+                  className: "cs-textarea cs-mediaPrompt",
+                  value: prompt,
+                  onChange: (event) => setPrompt(event.target.value),
+                  "aria-label": promptLabel,
+                  spellCheck: false
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: MEDIA_SPEC_LINE[capability] }),
+            current ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaResult", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaResultHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-mediaResultTitle", children: current.status === "succeeded" ? "\u751F\u6210\u5B8C\u6210" : current.status === "pending" ? "\u6B63\u5728\u751F\u6210\u2026" : "\u751F\u6210\u5931\u8D25" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-mediaResultModel", children: current.modelLabel })
+              ] }),
+              current.status === "pending" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaPending", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-mediaPendingText", children: [
+                  "\u4EFB\u52A1\u5DF2\u63D0\u4EA4",
+                  current.taskId ? `\uFF08${current.taskId}\uFF09` : "",
+                  "\uFF0C\u9875\u9762\u4F1A\u81EA\u52A8\u5237\u65B0\u72B6\u6001\u3002"
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: refreshNow, disabled: working, children: "\u5237\u65B0\u72B6\u6001" })
+              ] }) : null,
+              current.status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-formError", children: current.error || "\u751F\u6210\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" }) : null,
+              current.status === "succeeded" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(MediaArtifact, { record: current, api }) : null
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-mediaEmpty", children: "\u8FD8\u6CA1\u6709\u751F\u6210\u8BB0\u5F55\u3002\u586B\u5199\u4E0A\u9762\u7684\u5185\u5BB9\uFF0C\u751F\u6210\u7ED3\u679C\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\u3002" }),
+            records.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaHistory", "aria-label": "\u6700\u8FD1\u751F\u6210", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-mediaHistoryTitle", children: "\u6700\u8FD1\u751F\u6210" }),
+              records.slice(0, 6).map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: `cs-mediaHistoryRow${item.id === currentId ? " cs-mediaHistoryRow--active" : ""}`,
+                  onClick: () => setCurrentId(item.id),
+                  "aria-pressed": item.id === currentId,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: `cs-mediaStatus cs-mediaStatus--${item.status}`, children: item.status === "succeeded" ? "\u5DF2\u5B8C\u6210" : item.status === "pending" ? "\u751F\u6210\u4E2D" : "\u5931\u8D25" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-mediaHistoryPrompt", children: item.prompt }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-mediaHistoryTime", children: relativeTime(item.updatedAt) })
+                  ]
+                },
+                item.id
+              ))
+            ] }) : null
+          ]
+        }
+      );
     }
     function SkillDebugModal({ skill, sampleDefault, content, onClose, runAction }) {
       const [sample, setSample] = useState(sampleDefault || "");
@@ -3400,6 +3620,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const [provider, setProvider] = useState(model?.provider ?? "");
       const [modelId, setModelId] = useState(model?.model ?? "");
       const [endpoint, setEndpoint] = useState(model?.endpoint ?? "");
+      const [credentialRef, setCredentialRef] = useState(model?.credentialRef ?? "");
       const [capability, setCapability] = useState(model?.capability ?? "image");
       const [saving, setSaving] = useState(false);
       async function submit() {
@@ -3411,6 +3632,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           provider,
           model: modelId,
           endpoint,
+          credentialRef,
           capability
         }, "\u6A21\u578B\u6863\u6848\u5DF2\u4FDD\u5B58\u3002");
         if (response) onClose();
@@ -3437,7 +3659,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("select", { className: "cs-select", value: capability, "aria-label": "\u6A21\u578B\u7C7B\u578B", onChange: (event) => setCapability(event.target.value), children: [
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "image", children: "\u56FE\u7247" }),
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "video", children: "\u89C6\u9891" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "audio", children: "\u8BED\u97F3" })
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "audio", children: "\u8BED\u97F3" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "3d", children: "3D" })
                 ] })
               ] })
             ] }),
@@ -3455,7 +3678,11 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u7AEF\u70B9\uFF08\u53EF\u9009\uFF09" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: endpoint, "aria-label": "\u6A21\u578B\u7AEF\u70B9", onChange: (event) => setEndpoint(event.target.value), placeholder: "https://api.example.com/v1" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u4FDD\u5B58\u6A21\u578B\u6863\u6848\u4E0E\u7248\u672C\uFF0C\u4E0D\u4F1A\u628A\u5BC6\u94A5\u5199\u5165\u5DE5\u4F5C\u533A\uFF1B\u5A92\u4F53\u751F\u6210\u5C1A\u672A\u63A5\u5165\u65F6\uFF0C\u8FD9\u4E9B\u6863\u6848\u4EC5\u4F5C\u914D\u7F6E\u8BB0\u5F55\u3002" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u51ED\u636E\u5F15\u7528\uFF08DSH \u51ED\u636E\u540D\uFF09" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: credentialRef, "aria-label": "\u51ED\u636E\u5F15\u7528", onChange: (event) => setCredentialRef(event.target.value), placeholder: "ARK_API_KEY" })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u521D\u59CB\u5A92\u4F53 Skills \u8C03\u7528\u540C\u7C7B\u578B\u6A21\u578B\u6863\u6848\u3002\u8FD9\u91CC\u53EA\u4FDD\u5B58\u51ED\u636E\u5F15\u7528\u540D\uFF1B\u8FD0\u884C\u65F6\u901A\u8FC7 DSH \u8BFB\u53D6\u5BC6\u94A5\uFF0C\u7EDD\u4E0D\u5199\u5165\u5DE5\u4F5C\u533A\u3002" })
           ]
         }
       );
@@ -3468,7 +3695,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const [textOpen, setTextOpen] = useState(false);
       const [editingModel, setEditingModel] = useState(void 0);
       const [switching, setSwitching] = useState(false);
-      const modelIcon = (capability) => capability === "image" ? "image" : capability === "video" ? "video" : capability === "audio" ? "capability" : "sparkle";
+      const modelIcon = (capability) => capability === "image" ? "image" : capability === "video" ? "video" : capability === "audio" ? "audio" : capability === "3d" ? "cube" : "sparkle";
       const statusMeta = (status) => status === "ready" ? { label: "\u672C\u5730\u53EF\u7528", tone: "neutral" } : status === "preview" ? { label: "\u5DF2\u914D\u7F6E", tone: "warning" } : { label: "\u672A\u914D\u7F6E", tone: "neutral" };
       async function switchLocal() {
         if (!runAction || switching || settings.generationEngine === "local") return;
@@ -3522,6 +3749,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               " \u65B0\u5EFA\u6A21\u578B"
             ] })
           ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u521D\u59CB\u5A92\u4F53 Skills \u8C03\u7528\u540C\u7C7B\u578B\u6A21\u578B\u6863\u6848\uFF1B\u6A21\u578B\u4FDD\u5B58\u540E\u53EF\u76F4\u63A5\u5728 Skill \u9875\u751F\u6210\u3002" }),
           mediaModels.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-mediaGrid", children: mediaModels.map((model) => {
             const meta = statusMeta(model.status);
             return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-mediaCard", children: [
@@ -3539,10 +3767,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 model.model ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "\u6A21\u578B" }),
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: model.model })
-                ] }) : null,
-                model.endpoint ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "\u7AEF\u70B9" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: model.endpoint })
                 ] }) : null
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaFoot", children: [
@@ -3598,7 +3822,9 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       SkillsPage,
       CapabilitiesPage,
       RoleEditorModal,
-      SkillDebugModal
+      SkillDebugModal,
+      MediaArtifact,
+      MediaRunModal
     };
   }
 
@@ -4795,6 +5021,41 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* Initial media Skills \u2014 one dark sheet, real generated artifacts. */
+.cs-formError { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--cs-error) 35%, var(--cs-border)); background: color-mix(in srgb, var(--cs-error) 8%, transparent); color: var(--cs-error); font-size: 12.5px; line-height: 1.6; }
+.cs-mediaModelLine { display: flex; align-items: center; gap: 10px; min-height: 32px; flex-wrap: wrap; }
+.cs-mediaModelName { color: var(--cs-text); font-size: 13px; font-weight: 500; }
+.cs-mediaDocs { margin-left: auto; color: var(--cs-muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.cs-mediaDocs:hover { color: var(--cs-text); }
+.cs-mediaPrompt { min-height: 120px; resize: vertical; }
+.cs-mediaResult { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--cs-border); background: var(--cs-surface); }
+.cs-mediaResultHead { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.cs-mediaResultTitle { color: var(--cs-text); font-size: 13px; font-weight: 500; }
+.cs-mediaResultModel { color: var(--cs-muted); font-size: 12px; }
+.cs-mediaPending { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cs-mediaPendingText { flex: 1 1 240px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
+.cs-mediaEmpty { padding: 14px; border: 1px dashed var(--cs-border); color: var(--cs-muted); font-size: 12.5px; text-align: center; }
+.cs-mediaArtifact { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cs-mediaPreview { display: block; width: 100%; max-height: 330px; object-fit: contain; border: 1px solid var(--cs-border); background: var(--cs-ink); }
+.cs-mediaAudio { display: block; width: 100%; height: 40px; color-scheme: dark; }
+.cs-media3d { display: flex; gap: 12px; align-items: center; padding: 16px; border: 1px solid var(--cs-border); background: var(--cs-surface2); }
+.cs-media3dIcon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; border: 1px solid var(--cs-border); color: var(--cs-text); }
+.cs-media3dName { color: var(--cs-text); font-size: 13px; font-weight: 500; }
+.cs-mediaMeta { color: var(--cs-muted); font-size: 12px; line-height: 1.55; }
+.cs-mediaDownload { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; color: var(--cs-text); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.cs-mediaDownload:hover { color: var(--cs-muted); }
+.cs-mediaHistory { display: flex; flex-direction: column; padding-top: 12px; border-top: 1px solid var(--cs-border); }
+.cs-mediaHistoryTitle { margin-bottom: 5px; color: var(--cs-muted); font-size: 11.5px; letter-spacing: .04em; }
+.cs-mediaHistoryRow { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 2px; border: 0; border-bottom: 1px solid var(--cs-border); background: transparent; color: var(--cs-text); text-align: left; font-size: 12px; }
+.cs-mediaHistoryRow:last-child { border-bottom: 0; }
+.cs-mediaHistoryRow:hover, .cs-mediaHistoryRow--active { background: var(--cs-brand-soft); }
+.cs-mediaHistoryPrompt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-mediaHistoryTime { flex: 0 0 auto; color: var(--cs-muted); font-size: 11.5px; }
+.cs-mediaStatus { flex: 0 0 auto; }
+.cs-mediaStatus--succeeded { color: var(--cs-success); }
+.cs-mediaStatus--pending { color: var(--cs-warn); }
+.cs-mediaStatus--failed { color: var(--cs-error); }
 `;
 
   // src/client/factory.tsx
@@ -4958,7 +5219,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
         } else if (view === "roles") {
           page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.RolesPage, { snapshot, runAction });
         } else if (view === "skills") {
-          page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.SkillsPage, { snapshot, runAction });
+          page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.SkillsPage, { snapshot, runAction, api });
         } else if (view === "capabilities") {
           page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.CapabilitiesPage, { snapshot, runAction });
         }

@@ -43,7 +43,7 @@ export const STUDIO_CSS = `
 .cs-shell *, .cs-shell *::before, .cs-shell *::after { box-sizing: border-box; }
 .cs-shell button, .cs-shell input, .cs-shell textarea, .cs-shell select { font: inherit; }
 .cs-shell button { cursor: pointer; }
-.cs-shell a { color: inherit; text-decoration: none; }
+.cs-shell a:not(.cs-btn) { color: inherit; text-decoration: none; }
 .cs-shell h1, .cs-shell h2, .cs-shell h3, .cs-shell h4, .cs-shell p { margin: 0; }
 .cs-shell :focus-visible { outline: 2px solid var(--cs-brand); outline-offset: 2px; }
 .cs-shell ::selection { background: var(--cs-brand-soft-strong); }

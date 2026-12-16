@@ -3874,7 +3874,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
 .cs-shell *, .cs-shell *::before, .cs-shell *::after { box-sizing: border-box; }
 .cs-shell button, .cs-shell input, .cs-shell textarea, .cs-shell select { font: inherit; }
 .cs-shell button { cursor: pointer; }
-.cs-shell a { color: inherit; text-decoration: none; }
+.cs-shell a:not(.cs-btn) { color: inherit; text-decoration: none; }
 .cs-shell h1, .cs-shell h2, .cs-shell h3, .cs-shell h4, .cs-shell p { margin: 0; }
 .cs-shell :focus-visible { outline: 2px solid var(--cs-brand); outline-offset: 2px; }
 .cs-shell ::selection { background: var(--cs-brand-soft-strong); }
@@ -5090,6 +5090,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
       const [view, setView] = useState(props.__view || "overview");
       const [projectId, setProjectId] = useState(null);
       const [newProjectOpen, setNewProjectOpen] = useState(false);
+      const scrollRef = useRef(null);
       function notify(message, kind = "success") {
         toastSeq.current += 1;
         setToast({ id: toastSeq.current, message, kind });
@@ -5122,6 +5123,9 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
         }, 3600);
         return () => clearTimeout(timer);
       }, [toast]);
+      useEffect(() => {
+        if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      }, [view, projectId]);
       async function refresh() {
         if (busyRef.current) return;
         busyRef.current = true;
@@ -5289,7 +5293,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "cs-refreshBtn", onClick: refresh, "aria-label": "\u5237\u65B0\u5DE5\u4F5C\u533A", title: "\u5237\u65B0\u5DE5\u4F5C\u533A", disabled: busy, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Icon, { name: "refresh", size: 16 }) })
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-scroll", children: page })
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-scroll", ref: scrollRef, children: page })
           ] }),
           newProjectOpen ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
             content.NewProjectModal,

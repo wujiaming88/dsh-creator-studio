@@ -46,6 +46,19 @@ const pageScreenshots = [
   'new-project-modal.png',
   'capabilities.png',
   'model-modal.png',
+  'acceptance-dsh-generated.png',
+  'acceptance-stale-master.png',
+  'acceptance-one-channel-regenerated.png',
+  'acceptance-review-restored.png',
+  'acceptance-approved.png',
+  'acceptance-exported.png',
+  'acceptance-skill-draft.png',
+  'acceptance-skill-published.png',
+  'acceptance-skill-rolledback.png',
+  'acceptance-workflow-saved.png',
+  'acceptance-role-saved.png',
+  'acceptance-local-engine.png',
+  'acceptance-local-project.png',
 ];
 
 describe('DESIGN.md contract', () => {
@@ -102,6 +115,14 @@ describe('DESIGN.md contract', () => {
     expect(design).toContain('暖炭');
     expect(design).toContain('骨白');
     expect(design).toContain('Retool');
+  });
+
+  it('keeps anchor buttons outside the shell’s inherited link color rule', async () => {
+    const styles = await read('src/client/styles.ts');
+    // `.cs-shell a` has higher specificity than `.cs-btn--primary`; without
+    // excluding link-buttons the exported download label is ink-on-ink.
+    expect(styles).toContain('.cs-shell a:not(.cs-btn) { color: inherit; text-decoration: none; }');
+    expect(styles).toMatch(/\.cs-btn--primary\s*\{[^}]*color:\s*var\(--cs-ink-bone\)/);
   });
 
   it('makes screenshot review a mandatory gate in contributor guidance and README', async () => {

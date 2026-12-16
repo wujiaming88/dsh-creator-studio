@@ -71,7 +71,7 @@ pnpm verify
 
 1. `pnpm typecheck` — `tsc --noEmit`
 2. `pnpm build` — esbuild 打包 `dist/index.js` 与 `dist/client.js`
-3. `pnpm test:coverage` — 176 个功能 / UI / 集成 / 设计契约测试，并执行覆盖率门槛
+3. `pnpm test:coverage` — 178 个功能 / UI / 集成 / 设计契约测试，并执行覆盖率门槛
 4. `pnpm bench` — 本地性能基准、p95 预算与退出码
 
 单独运行：
@@ -130,7 +130,7 @@ pnpm bench
 ## 设计与页面验收
 
 - [DESIGN.md](DESIGN.md) 是根目录的**唯一设计规范**（格式参考 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md)）：当前 v2 方向为 **Retool · 暖炭与骨白**——固定浅色主题、228px 炭黑侧栏、骨白网格画布、1px 发丝边、2px 方角、无卡片阴影、发丝线列表与深色 inspector。颜色 / 排版 / 圆角 / 间距只在 `styles.ts` 的 `.cs-shell` 中定义一次。全局改样式前先改 `DESIGN.md` 与共享 token / 类，再重截所有受影响页面。
-- **页面完成门禁**：每个页面 / 重要状态做完后，必须在真实 DSH 窗口截图（裁掉 DSH 外部侧栏），对照 DESIGN.md 逐项评估，并把「通过 / 有条件通过 / 不通过」、问题、未验证范围写进 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。只跑过 vitest 或 jsdom、只看过代码、只有旧截图都不算完成。当前 16 张验收截图位于 [docs/screenshots/](docs/screenshots/)。
+- **页面完成门禁**：每个页面 / 重要状态做完后，必须在真实 DSH 窗口截图（裁掉 DSH 外部侧栏），对照 DESIGN.md 逐项评估，并把「通过 / 有条件通过 / 不通过」、问题、未验证范围写进 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。只跑过 vitest 或 jsdom、只看过代码、只有旧截图都不算完成。当前 29 张验收截图位于 [docs/screenshots/](docs/screenshots/)。
 - 快速校验：`pnpm design:check`（检查 DESIGN.md 结构、token 与 CSS 一致性、门禁引用与已提交截图证据）；`pnpm verify` 也会运行它。完整流程见 DESIGN.md 第 10 节与 [AGENTS.md](AGENTS.md)。
 - 当前实际截图验收范围：DSH Desktop `0.3.0-rc.2`、1512×874、浅色、简体中文、桌面宽度；未覆盖的窄屏 / 英文 UI / 读屏与键盘手测已在验收记录里列明，不声称已通过。主题为**固定浅色**，没有深色模式。
 
@@ -179,28 +179,28 @@ DSH Web 页面
 
 | 指标 | 结果 | 门槛 |
 | --- | ---: | ---: |
-| 测试文件 / 用例 | 17 / 176，全部通过 | — |
+| 测试文件 / 用例 | 17 / 178，全部通过 | — |
 | 行覆盖率 | **98.48%** | ≥ 98% |
 | 语句覆盖率 | 97.06% | ≥ 95% |
 | 函数覆盖率 | 98.45% | ≥ 95% |
-| 分支覆盖率 | 91.28% | ≥ 90% |
+| 分支覆盖率 | 91.29% | ≥ 90% |
 
-覆盖范围包括：引擎 seed / 持久化 / 并发队列 / 生命周期 / 校验 / 导出安全 / v1 / v2 → v3 迁移与旧岗位文案刷新；本地模板与审稿规则（含 stale）；DSH 目录与流式调用的 fake bridge、模型 prompt、严格 JSON 解析与失败处理；火山方舟四类媒体的请求构造、异步轮询、下载、错误与凭据解析（全 fake fetch）；初始媒体 Skills / 模型档案、`media.generate` / `media.refresh` 流程、真实媒体 HTTP 路由；创作流编辑、岗位 / Skill / 模型 / 设置动作；真实 Node HTTP server 的请求、错误映射与下载；Client API adapter；bootstrap / slot 注册；核心组件、Modal 可访问性；六个页面及弹窗、四类媒体结果 / 历史 / 自动轮询；jsdom 下用真实引擎驱动 App 的「新建 → 生成 → 确认 → 导出 → 下载」闭环；以及 DESIGN.md 与 runtime token、门禁引用、已提交截图证据一致性的设计契约测试。**另有 4 次真实 DSH 窗口端到端调用**，见 [原生媒体调用实测](docs/evidence/media/README.md)。
+覆盖范围包括：引擎 seed / 持久化 / 并发队列 / 生命周期 / 校验 / 导出安全 / v1 / v2 → v3 迁移与旧岗位文案刷新；本地模板与审稿规则（含 stale）；DSH 目录与流式调用的 fake bridge、模型 prompt、严格 JSON 解析与失败处理；火山方舟四类媒体的请求构造、异步轮询、下载、错误与凭据解析（全 fake fetch）；初始媒体 Skills / 模型档案、`media.generate` / `media.refresh` 流程、真实媒体 HTTP 路由；创作流编辑、岗位 / Skill / 模型 / 设置动作；真实 Node HTTP server 的请求、错误映射与下载；Client API adapter；bootstrap / slot 注册；核心组件、Modal 可访问性；六个页面及弹窗、四类媒体结果 / 历史 / 自动轮询；jsdom 下用真实引擎驱动 App 的「新建 → 生成 → 确认 → 导出 → 下载」闭环、切页滚动复位与导出链接颜色回归；以及 DESIGN.md 与 runtime token、门禁引用、已提交截图证据一致性的设计契约测试。**另有 4 次真实媒体窗口端到端调用**，见 [原生媒体调用实测](docs/evidence/media/README.md)；**整站真实产品验收**（真实 DSH 文本模型生成 / 母稿编辑 / 逐渠道重生成 / 确认 / 导出下载与哈希 / 管理编辑 / 本地模板与规则闸门）见 [整站验收证据](docs/evidence/acceptance/README.md)。
 
 `pnpm bench` 在临时目录中填充到 63 个项目、30 个导出（`studio.json` 约 472.1 KiB）后测量（一次实测，均值 / p95 / p95 预算，单位 ms）：
 
 | 操作 | 次数 | 均值 | p95 | p95 预算 |
 | --- | ---: | ---: | ---: | ---: |
-| `snapshot.read` | 60 | 0.10 | 0.11 | 100 |
-| `project.create` | 60 | 1.11 | 1.51 | 150 |
-| `project.generate` | 60 | 2.93 | 4.17 | 150 |
-| `project.approve` | 30 | 4.43 | 4.98 | 100 |
-| `project.export` | 30 | 4.79 | 5.13 | 250 |
-| `export.read` | 30 | 0.15 | 0.31 | 100 |
-| `snapshot.read.large` | 30 | 1.23 | 1.61 | 200 |
-| `skill.debug` | 60 | 5.20 | 9.13 | 100 |
+| `snapshot.read` | 60 | 0.09 | 0.11 | 100 |
+| `project.create` | 60 | 1.34 | 2.24 | 150 |
+| `project.generate` | 60 | 3.23 | 4.53 | 150 |
+| `project.approve` | 30 | 4.51 | 5.60 | 100 |
+| `project.export` | 30 | 4.97 | 5.90 | 250 |
+| `export.read` | 30 | 0.13 | 0.17 | 100 |
+| `snapshot.read.large` | 30 | 1.15 | 1.47 | 200 |
+| `skill.debug` | 60 | 4.52 | 5.20 | 100 |
 
-全部预算通过。这些是本机 JSON 文件持久化与本地模板路径的测量，不是跨机器 SLA，也不包含真实模型推理延迟。复现：`pnpm bench`。完整说明见 [测试说明](docs/TESTING.md)。
+全部预算通过。这些是本机 JSON 文件持久化与本地模板路径的测量，不是跨机器 SLA，也不包含真实模型推理延迟。复现：`pnpm bench`。完整说明见 [测试说明](docs/TESTING.md)。整站验收中真实 DSH 文本生成单次观察 12–15 秒，同样只是本机样本、未纳入上述预算。
 
 ## 已知限制与未实现范围
 

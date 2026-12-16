@@ -90,6 +90,29 @@ describe('App shell and integration', () => {
     expect(await screen.findByText('已刷新本地工作区。')).toBeTruthy();
   });
 
+  it('resets workspace scroll when navigating to another screen or project', async () => {
+    render(<App __api={actualApi()} />);
+    await screen.findByRole('heading', { level: 1, name: '总览' });
+    const scroller = document.querySelector('.cs-scroll') as HTMLElement;
+    expect(scroller).toBeTruthy();
+
+    scroller.scrollTop = 420;
+    fireEvent.click(screen.getByRole('button', { name: /^内容(\s\d+)?$/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: '内容库' })).toBeTruthy();
+    expect(scroller.scrollTop).toBe(0);
+
+    const project = fx.rich.projects.find(item => item.id === 'project-skill-loop')!;
+    scroller.scrollTop = 280;
+    fireEvent.click(screen.getByRole('button', { name: `打开《${project.title}》` }));
+    expect(await screen.findByRole('heading', { level: 1, name: project.title })).toBeTruthy();
+    expect(scroller.scrollTop).toBe(0);
+
+    scroller.scrollTop = 320;
+    fireEvent.click(screen.getByRole('button', { name: '返回内容库' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '内容库' })).toBeTruthy();
+    expect(scroller.scrollTop).toBe(0);
+  });
+
   it('runs the full create → generate → confirm → export loop from the page', async () => {
     render(<App __api={actualApi()} />);
     await screen.findByRole('heading', { level: 1, name: '总览' });

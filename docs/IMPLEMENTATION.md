@@ -107,6 +107,8 @@
 
 `model.catalog` 优先调 `modelController.catalog()`，对 `groups[].models[]` 与 `default` 做规范化；失败且 `llm.listProviders` 存在时降级逐个 provider 列 model，否则返回 `{ available: true/false, providers, default, failures }`。它只读，不修改状态；模型目录与 bridge 都是 DSH 可选服务，standalone 情况下返回 `available: false`。
 
+**真实证据（2026-12-17 整站验收）**：真实 DSH Desktop 窗口使用已保存的 `ark / deepseek-v4-1-flash-261214` 完成首次双渠道生成（约 15 s，usage 1183 / 1832 / 3015）和两次单渠道重生成（约 12 s / 13 s，最终 usage 1600 / 2373 / 3973）；母稿修改使两篇 stale（50 分），逐渠道重生成后回到 100 分，人工确认后导出并真实下载 13,322 B 的 `export_0033e7315bd0.json`（`generator: dsh-llm`，文件与 contentHash 均重算一致）。完整轨迹、管理编辑、两处修复与范围在 [evidence/acceptance/README.md](evidence/acceptance/README.md) 与 [manifest.json](evidence/acceptance/manifest.json)。失败 / 超时 / 其他 provider 仍未在真实窗口验证，由上节 fake bridge 与 Host 测试覆盖。
+
 ### 3.3 火山方舟媒体 Skills（`media.generate` / `media.refresh`）
 
 这个版本把火山方舟官方文档的 4 类媒体调用封装成 **Creator Studio Skill 库的初始 Skills**，并在 Host 中真实执行，而不是只检查模型目录或做单元测试：
@@ -234,13 +236,13 @@
 
 ## 7. 客户端结构
 
-- `factory.tsx`：`NAV_ITEMS`（总览、内容、创作流、岗位、Skill、模型与渠道）；`App` 状态包括 snapshot / loading / loadError / busy / toast / view / projectId / newProjectOpen；`runAction(type,payload?,success?)` 是唯一写入口，带 `busyRef` 防重入，成功后替换 snapshot 并按需 toast，失败捕获并显示错误 toast、返回 null；`refresh` 类似；`notify` 与自动消失的 toast。顶栏 engine pill 读取 `snapshot.settings.generationEngine`，显示「本地模板」或「DSH 模型」，busy 时「处理中…」。
+- `factory.tsx`：`NAV_ITEMS`（总览、内容、创作流、岗位、Skill、模型与渠道）；`App` 状态包括 snapshot / loading / loadError / busy / toast / view / projectId / newProjectOpen；`runAction(type,payload?,success?)` 是唯一写入口，带 `busyRef` 防重入，成功后替换 snapshot 并按需 toast，失败捕获并显示错误 toast、返回 null；`refresh` 类似；`notify` 与自动消失的 toast。顶栏 engine pill 读取 `snapshot.settings.generationEngine`，显示「本地模板」或「DSH 模型」，busy 时「处理中…」。主区 `.cs-scroll` 的 ref 在 `view` / `projectId` 变化时把 `scrollTop` 复位为 0，避免长详情滚动后切页仍停在旧偏移。
 - `pages-content.tsx`：v2 总览（炭黑焦点面板 + 统计 + 接下来 + 最近内容 / 动态）、内容库、`ProjectDetailPage`，以及新建 / 编辑母稿 / 编辑渠道稿 / 确认弹窗。详情页把 `master`、渠道 `variants`、`review`、`approval`、导出记录映射为布局；渠道 tab 显示「需更新」与过期提示；提供「重新生成」和「定位过期渠道」；`NewProjectModal` 在创建成功但生成失败时保留已建选题与弹窗，让用户打开选题后再处理。
 - `pages-studio.tsx`：`FlowsPage`（流程下拉、名称、六步按钮、深色 inspector、前四步 ↑↓ 调序、保存与最近运行）、`RolesPage` + `RoleEditorModal`、`SkillsPage` + `SkillDebugModal` + `MediaRunModal` / `MediaArtifact`、`CapabilitiesPage`（引擎卡、`TextModelModal`、媒体模型档案 `MediaModelModal`、只读渠道规则）。`SkillsPage` 选中项、草稿文本与 debug 打开状态为本地 state；`MediaRunModal` 按媒体 Skill 展示默认提示词、口播文本或参考图 URL，调用 `media.generate` 提交，pending 时 4 秒后首次自动 `media.refresh`、随后每 5 秒，卸载 / 非 pending 时清除定时器，另有「刷新状态」按钮；成功后用 `api.mediaUrl(mediaId)`（fallback `/creator-studio/api/media/:id`）显示真实 `<img>` / `<video controls>` / `<audio controls>` / 3D 文件包，显示大小 / 规格 / 任务状态与下载链接，并可按历史记录切换。`diffSummary` 是 LCS 简化实现，只用于显示差异计数，不参与保存。
 - `core.tsx`：`Icon`（本地 SVG path 表，无外部图标包）、`Badge` / `StatusBadge` / `RoleAvatar` / `ChannelChip` / `ScoreRing` / `PageHeading` / `Field` / `Modal` / `ProjectMiniRow` / `ProjectRowBig` / `channelFor` / `stableContentOf` / `isSkillDraftChanged`。
 - `format.ts`：状态文案、`relativeTime`、`issueBadge`、`stageIndex` 等纯函数。
 - 所有 UI 可见文本为简体中文；没有接入 Client locale 动态切换（插件元数据有中英双语）。属于已知限制。
-- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、截图门禁引用和 16 张已提交截图的有效性。v2 颜色 / 字体 / 圆角 / 间距 token 集中在 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；媒体生成弹窗沿用 `.cs-modal--wide` 与 `.cs-media*` 共享类，没有新主题 / 新配色；全局 token 修改必须重截所有受影响页面。
+- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖、截图门禁引用和 29 张已提交截图的有效性。v2 颜色 / 字体 / 圆角 / 间距 token 集中在 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；媒体生成弹窗沿用 `.cs-modal--wide` 与 `.cs-media*` 共享类，没有新主题 / 新配色；全局 token 修改必须重截所有受影响页面。
 
 ### 可访问性与交互
 

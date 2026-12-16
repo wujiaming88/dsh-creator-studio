@@ -23,13 +23,13 @@ pnpm verify
 | 指标 | 结果 | 门槛 |
 | --- | ---: | ---: |
 | 测试文件 | 17 | — |
-| 测试用例 | 176 / 176 通过 | — |
+| 测试用例 | 178 / 178 通过 | — |
 | 行覆盖率 | **98.48%** | ≥ 98% |
 | 语句覆盖率 | 97.06% | ≥ 95% |
 | 函数覆盖率 | 98.45% | ≥ 95% |
-| 分支覆盖率 | 91.28% | ≥ 90% |
+| 分支覆盖率 | 91.29% | ≥ 90% |
 
-覆盖率统计范围为 `src/**/*.{ts,tsx}`，排除 `*.d.ts`、`src/shared/types.ts`、`src/client/types.ts` 这些纯类型文件；`dist/` 不参与覆盖率统计（由 `pnpm build` 另验）。分支覆盖率比门槛高 1.28 个百分点，**不要删除测试或增加没有覆盖的防御分支**。门槛没有为了通过而降低。
+覆盖率统计范围为 `src/**/*.{ts,tsx}`，排除 `*.d.ts`、`src/shared/types.ts`、`src/client/types.ts` 这些纯类型文件；`dist/` 不参与覆盖率统计（由 `pnpm build` 另验）。分支覆盖率比门槛高 1.29 个百分点，**不要删除测试或增加没有覆盖的防御分支**。门槛没有为了通过而降低。
 
 ### 测试文件分布
 
@@ -50,8 +50,8 @@ pnpm verify
 | `test/client-content.test.tsx` | 20 | 新总览各状态与空态、内容库搜索 / 过滤 / 空态、四个内容弹窗、生成失败保留已建选题与弹窗、详情页五种状态、过期渠道提示 / 定位 / 单渠道重生成 / remainingStale、失败 / 空字段回退、无渠道状态 |
 | `test/client-studio.test.tsx` | 21 | 流程选择 / 编辑 / 调序 / 保存与失败、岗位创建 / 编辑 / 校验、Skill 选择 / 保存 / 发布 / 回滚 / 本地预览 / 失败保持、引擎切换、文本模型目录弹窗（加载 / 空 / 失败 / 保存 / 失败保持）、媒体模型新建 / 编辑与纯媒体能力校验、渠道规则 |
 | `test/client-media.test.tsx` | 8 | 媒体 Skill 的「初始媒体」标记 / 隐藏本地预览 / 生成按钮；生成弹窗的默认值、空态、禁用态、提交 media.generate、四类真实元素（`<img>` / `<video>` / `<audio>` / 3D 文件包）、历史切换、自动轮询停在非 pending、刷新失败、3D URL、缺失模型提示 |
-| `test/client-app.test.tsx` | 10 | 加载 / 失败重试、全部导航、刷新、默认 API、卸载后的异步回调、toast 错误与自动消失、真实引擎驱动的「新建 → 生成 → 确认 → 导出 → 下载」闭环 |
-| `test/design-contract.test.ts` | 4 | DESIGN.md 必需章节与结构化 token；颜色 / 断点 / 布局与 `styles.ts` 的一致性；AGENTS / README 的截图门禁与 `design:check` 脚本；16 张已提交截图的 PNG 有效性与 `UI-ACCEPTANCE.md` 引用 |
+| `test/client-app.test.tsx` | 11 | 加载 / 失败重试、全部导航、刷新、默认 API、卸载后的异步回调、toast 错误与自动消失、切页 / 切项目时 `.cs-scroll` 滚动复位、真实引擎驱动的「新建 → 生成 → 确认 → 导出 → 下载」闭环 |
+| `test/design-contract.test.ts` | 5 | DESIGN.md 必需章节与结构化 token；颜色 / 断点 / 布局与 `styles.ts` 的一致性；`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖；AGENTS / README 的截图门禁与 `design:check` 脚本；29 张已提交截图的 PNG 有效性与 `UI-ACCEPTANCE.md` 引用 |
 
 ### 关键集成验证
 
@@ -63,7 +63,7 @@ pnpm verify
 
 `test/server.test.ts` 用真实的 Node HTTP server 和 `fetch` 请求，验证了 JSON 错误 envelope、请求方法、1 MiB 上限、导出下载响应头、`StudioError` 映射与 `console.error` 路径，而不是只测 handler 函数的返回值。
 
-`test/design-contract.test.ts` 是文档与实现之间的约束测试：读取 `DESIGN.md` 的 YAML front matter 语义 token、必需章节、断点与布局数值，与 `src/client/styles.ts` 的运行时声明核对；同时检查 `AGENTS.md` / `README.md` 的截图门禁引用与 16 张 `docs/screenshots/*.png` 的真实 PNG 签名和非空体积。它不替代视觉评审：视觉、层级和逐页判定仍必须看真实 DSH 截图并记录在 `docs/UI-ACCEPTANCE.md`。
+`test/design-contract.test.ts` 是文档与实现之间的约束测试：读取 `DESIGN.md` 的 YAML front matter 语义 token、必需章节、断点与布局数值，与 `src/client/styles.ts` 的运行时声明核对；同时检查 `.cs-shell a:not(.cs-btn)` 与主按钮颜色规则、`AGENTS.md` / `README.md` 的截图门禁引用与 29 张 `docs/screenshots/*.png` 的真实 PNG 签名和非空体积。它不替代视觉评审：视觉、层级和逐页判定仍必须看真实 DSH 截图并记录在 `docs/UI-ACCEPTANCE.md`。
 
 ## 3. 性能基准
 
@@ -81,14 +81,14 @@ pnpm verify
 
 | 操作 | 次数 | 均值 (ms) | p95 (ms) | p95 预算 (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| `snapshot.read` | 60 | 0.10 | 0.11 | 100 |
-| `project.create` | 60 | 1.11 | 1.51 | 150 |
-| `project.generate` | 60 | 2.93 | 4.17 | 150 |
-| `project.approve` | 30 | 4.43 | 4.98 | 100 |
-| `project.export` | 30 | 4.79 | 5.13 | 250 |
-| `export.read` | 30 | 0.15 | 0.31 | 100 |
-| `snapshot.read.large` | 30 | 1.23 | 1.61 | 200 |
-| `skill.debug` | 60 | 5.20 | 9.13 | 100 |
+| `snapshot.read` | 60 | 0.09 | 0.11 | 100 |
+| `project.create` | 60 | 1.34 | 2.24 | 150 |
+| `project.generate` | 60 | 3.23 | 4.53 | 150 |
+| `project.approve` | 30 | 4.51 | 5.60 | 100 |
+| `project.export` | 30 | 4.97 | 5.90 | 250 |
+| `export.read` | 30 | 0.13 | 0.17 | 100 |
+| `snapshot.read.large` | 30 | 1.15 | 1.47 | 200 |
+| `skill.debug` | 60 | 4.52 | 5.20 | 100 |
 
 全部预算通过。数字会随机器、磁盘与 Node 版本变化，**不是跨机器 SLA**。本基准没有调用 DSH / 方舟模型，因此这些数字不包含也不代表真实模型推理延迟；`skill.debug` 测量的是本地字符与列表项统计；v3 数据集因新增 `media`（此基准初始为空）与命名字段略有变化。真实媒体调用的耗时另在下一节记录，不纳入 p95 预算。
 
@@ -134,6 +134,16 @@ pnpm verify
 
 ## 5. 真实窗口 / 真实模型端到端验证（不是自动化测试）
 
+### 5.1 整站真实产品验收（当前基线，2026-12-17 01:42–02:01 CST）
+
+- **真实 DSH 文本模型闭环**：在真实 DSH Desktop 窗口中用已保存的 `ark / deepseek-v4-1-flash-261214` 配置新建「把复杂工作做简单」（小红书 + X），约 15 秒完成首次生成，规则审稿 100 / 0 issues，两篇渠道稿非 stale；首次 usage `1183 / 1832 / 3015`。改母稿后 `needs_changes`、`masterRevision 2`、两篇均 stale、50 分；只重生成小红书（约 12 秒）后剩 X stale、75 分；再重生成 X（约 13 秒）后回到 `in_review`、0 issues、100 分，最终 usage `1600 / 2373 / 3973`。这些数字来自 CUA 单次观察与真实 Host 快照，不是基准。
+- **人工确认 → 导出 → 下载 → 哈希**：真实 UI 填写备注后确认，导出 `export_0033e7315bd0`；通过真实保存面板下载 `export_0033e7315bd0.json` 到磁盘。文件 13,322 B、SHA-256 `1672594f…f989fec`，`generator: dsh-llm`、`formatVersion: 1`；从包内去掉 `contentHash` / `generator` 后重算 SHA-256 与 `contentHash` 一致。PDF / 截屏之外的可核对原件在 [`docs/evidence/acceptance/export_0033e7315bd0.json`](evidence/acceptance/export_0033e7315bd0.json)，索引见 [`docs/evidence/acceptance/README.md`](evidence/acceptance/README.md)。
+- **真实管理与规则路径**：Skill「母稿结构」草稿保存（stable 不动）→ 发布 stable v2 → 回滚 v1（versions 保留 [1,2]）；创作流改名保存 r2 → 恢复 r3；岗位「调研编辑」加工具 r4 → 恢复 r5；Seedream 5.5 名称改「（验收）」r2 → 恢复 r3（模型 ID / 端点 / 凭据引用未改）；真实切换 local 并生成「本地模板验收：内容闭环清单」（100 分），再切回 DSH。本地项目上验证「退回修改 → 重新审稿」与 21 字标题触发 `title_too_long`（75 分）→ 恢复后 100 分。
+- **真实发现并修复**：导出后 `下载 JSON 内容包` 的 `<a>` 被 `.cs-shell a` 颜色规则压成黑底黑字不可见 → `.cs-shell a:not(.cs-btn)` + design-contract 回归；长内容详情滚动后切页仍保留旧 scrollTop、页头被截掉 → `.cs-scroll` 在 `view / projectId` 变化时复位 + `client-app` 回归。两次修复后重新 build、重载插件并在真实窗口复验（`acceptance-exported.png`、最新 `capabilities.png`）。
+- **范围**：整站旅程真实写入了 profile 的 2 个项目与 revision 历史；未由本轮真实覆盖的模型失败 / 超时 / 非法 JSON、其他模型 / 供应商、新建 / 删除对象、窄屏 / 深色 / 英文 / VoiceOver / 纯键盘、成本与 SLA，见 [evidence/acceptance/README.md](evidence/acceptance/README.md) 与 `docs/UI-ACCEPTANCE.md`。这一节不能替代下面四类媒体专项的真实调用证据，也不能反过来说媒体已验证而文本仍未验证。
+
+### 5.2 真实媒体专项（上一轮，2026-12-17 01:19–01:26 CST）
+
 - **真实 DSH 页面与 4 次真实媒体调用**：2026-12-17 01:19–01:26（Asia/Shanghai）在 DSH Desktop `0.3.0-rc.2`（1512×874、浅色、简体中文）的真实窗口内，经侧栏「自媒体工作台」→ Skill → 对应初始媒体 Skill →「生成媒体」→ 点击「生成图像 / 生成视频 / 生成音频 / 生成 3D」。真实 profile 的 `studio.json` 是 v3；四类能力都返回 succeeded 并写入 `media/`；DSH 凭据 `ARK_API_KEY` 解析成功。点击到界面出现「生成完成」的观察耗时、规格与产物校验如下（均为同一窗口内端到端，不是接口探针）：
 
   | 能力 | 模型 | 初始模型 / Skill | 观察耗时 | 产物（已用系统工具复核） |
@@ -143,9 +153,9 @@ pnpm verify
   | 音频 | `doubao-seed-audio-1-5-261128` | Seed Audio 1.5 | 32 s | WAV 2ch 44.1 kHz Int16，10.701 s，1,909,070 B（usage duration_ms 10760） |
   | 3D | `doubao-seed3d-2-0-260328` | Seed3D 2.0 | 268 s | ZIP 19,987,599 B；含 OBJ 56,874,328 B、MTL 680 B、diffuse PNG 5,676,439 B |
 
-  任务 ID（真实方舟返回）：视频 `cgt-20261217011942-7cwx9`、3D `cgt-20261217012156-7k4mj`；3D 使用了先前由 Seedream 5.5 真实生成的公网参考图 URL（签名 URL 不写入仓库）。成功记录里分别保存了 `taskId` / `usage`；图像 `usage.output_tokens = 16224`，视频 `total_tokens = 108900`，3D `total_tokens = 30000`。四个产物与脱敏 manifest（不含任何密钥 / 签名 URL）复制在 `docs/evidence/media/`，SHA-256 与提示词见该目录；真实窗口截图保存为 16 张 PNG（11 张既有重截 + 5 张媒体新增），逐页评估在 `docs/UI-ACCEPTANCE.md`。
+  任务 ID（真实方舟返回）：视频 `cgt-20261217011942-7cwx9`、3D `cgt-20261217012156-7k4mj`；3D 使用了先前由 Seedream 5.5 真实生成的公网参考图 URL（签名 URL 不写入仓库）。成功记录里分别保存了 `taskId` / `usage`；图像 `usage.output_tokens = 16224`，视频 `total_tokens = 108900`，3D `total_tokens = 30000`。四个产物与脱敏 manifest（不含任何密钥 / 签名 URL）复制在 `docs/evidence/media/`，SHA-256 与提示词见该目录；当时真实窗口截图 16 张（11 张既有重截 + 5 张媒体新增），加上整站验收现共 29 张，逐页评估在 `docs/UI-ACCEPTANCE.md`。
 - **UI / 数据层验证**：真实窗口确认选中初始媒体 Skill 时显示「初始媒体 · 图像 / 视频 / 音频 / 3D」、官方文档链接、四类结果卡（图像 `<img>`、视频 / 音频 controls、3D ZIP 文件包）、规格 / 大小 / 下载 / 历史记录；视频与 3D 点击后显示「正在生成」并自动刷新到完成，音频 / 图像同步成功。真实 profile 的 v2 → v3 加载写回已发生；旧岗位工具文案迁移在真实 profile 验证。凭据未落盘：只看到引用名 `ARK_API_KEY`，`studio.json` 无密钥值、`media/` 无密钥；仓库不包含带签名的临时地址。
-- **真实文本模型仍是只读目录验证**：点击「选择模型」打开 DSH 文本模型弹窗时，`model.catalog` 实际返回 DSH 当前 `ark` / `deepseek-v4-1-flash-261214`；随后没有保存选择、`settings.textModel` 保持 `null`、没有在真实窗口执行 `llm.stream`。因此真实目录读取已验证；真实 `llm.stream` 的端到端文本结果仍只由 fake bridge 的引擎测试覆盖，不能声称已在真实窗口完成文本模型生成。本次没有在真实 profile 执行新建选题、保存流程、确认或导出；这些写入闭环仍由 `test/client-app.test.tsx`（真实 `StudioEngine` 临时目录）与 `test/server.test.ts`（真实 HTTP + 导出下载）覆盖验证。
+- **历史只读目录验证（已被 5.1 补证）**：媒体专项轮点击「选择模型」时 `model.catalog` 实际返回 `ark` / `deepseek-v4-1-flash-261214`，但当时没有保存、没有调用 `llm.stream`，所以那一轮只能声称目录读取已验证。整站验收使用真实 UI 保存的同一模型配置完成了 3 次真实 DSH 生成、usage、两篇渠道稿过期 / 重生成、确认与导出下载（见 5.1）；不能再把此处旧句当作当前状态。
 - **历史只读验收**：较早一轮在 DSH Desktop 中只读浏览并截图总览、内容库、内容详情、创作流、岗位、Skill、本地预览、新建选题弹窗、模型与渠道、DSH 文本模型选择弹窗，未写真实 profile；本轮已用真实媒体生成数据和旧岗位文案迁移重截了受影响的总览 / 岗位 / Skill / Skill 本地预览 / 模型与渠道 / 文本模型选择弹窗，并新增媒体 Skill 与四类生成弹窗。
 - **未做视觉验收的范围**：窄屏 / 移动宽度、深色（当前已固定浅色，没有深色模式）、英文 UI、VoiceOver / 纯键盘人工遍历、逐项 WCAG AA 对比度测量。响应式断点仅由 CSS 与单测约束。
 - **无跨机器 / 低端设备的性能测试**；上面的真实媒体耗时是本机单次观察值，不是 SLA / 均值 / p95，也没有并发、取消、重试或成本测试。`pnpm bench` 全部走本地模板，数据来自本机 JSON 文件持久化。
@@ -154,7 +164,7 @@ pnpm verify
 
 ## 6. 复现提示
 
-- 当前验证命令：`pnpm verify`；其中 `pnpm test:coverage` 已包含设计契约测试与 16 张截图的引用 / PNG 判定。
+- 当前验证命令：`pnpm verify`；其中 `pnpm test:coverage` 已包含设计契约测试与 29 张截图的引用 / PNG 判定。整站验收证据更新后已重新运行并记录数字（2026-12-17 02:08 CST：17 files / 178 tests，行 98.48% / 分支 91.29%，bench 全部预算通过）。
 - 若变更 UI：先 `pnpm build`，再在真实 DSH 窗口中重载插件并重新截图；仅修改 `docs/screenshots/` 而没有在 `docs/UI-ACCEPTANCE.md` 写判定不算完成。
 - 若变更模型 / 流程 / 迁移逻辑：至少同步运行 `pnpm typecheck`、`pnpm test:coverage`，并更新本文件的用例分布与实测结果。
 - 自动化测试与基准不得使用真实 DSH profile；只使用 `mkdtemp` 临时目录。真实窗口 / 真实媒体调用会写入真实 profile 并产生第三方费用，只在用户明确授权验收时执行；不要提交任何包含 DSH 侧栏私人信息、账号、密钥值或带签名的临时媒体 URL 的截图 / 文档。真实调用复现前先确认 DSH 凭据引用可用与方舟额度足够；本次真实产物与脱敏 manifest 见 `docs/evidence/media/`。

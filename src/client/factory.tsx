@@ -43,6 +43,7 @@ export function createClientPlugin(React: any) {
     const [view, setView] = useState(props.__view || 'overview');
     const [projectId, setProjectId] = useState(null);
     const [newProjectOpen, setNewProjectOpen] = useState(false);
+    const scrollRef = useRef(null);
 
     function notify(message: string, kind = 'success') {
       toastSeq.current += 1;
@@ -77,6 +78,10 @@ export function createClientPlugin(React: any) {
       }, 3600);
       return () => clearTimeout(timer);
     }, [toast]);
+
+    useEffect(() => {
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }, [view, projectId]);
 
     async function refresh() {
       if (busyRef.current) return;
@@ -251,7 +256,7 @@ export function createClientPlugin(React: any) {
                   </button>
                 </div>
               </header>
-              <div className="cs-scroll">{page}</div>
+              <div className="cs-scroll" ref={scrollRef}>{page}</div>
             </div>
 
             {newProjectOpen ? (

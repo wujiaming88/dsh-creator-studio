@@ -22,7 +22,7 @@
 - **每个受影响页面**在 `pnpm build` 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/<page>.png`），逐项检查：正确性、视觉一致性、边界 / 错误 / 禁用态、可读与可访问性、能力边界文案。在 `docs/UI-ACCEPTANCE.md` 写下「通过 / 有条件通过 / 不通过」、剩余问题和未验证范围；有阻断或「不要」清单问题则修复后重新截图再判定。**全局 token / 共享组件变更必须重截所有受影响页面。**
 - **全局生效**：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次，页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类；不要新建页面级主题、重复 hex、平行的按钮 / 卡片体系。修改设计规则时同步改 `DESIGN.md`、实现、`test/design-contract.test.ts` 与受影响页面截图。
 - 截图只保留 Creator Studio 区域，不得包含 DSH 侧栏的私人会话名、账号或其他产品内容。当前截图验收环境是 DSH Desktop 浅色桌面 / 简体中文 / 桌面宽度；深色、窄屏、英文 UI、键盘 / 读屏手测等未完成范围必须在验收记录里如实标出。当前值仍是**固定浅色主题**，没有深色模式或英文 UI。
-- 快速校验：`pnpm design:check`。它检查 DESIGN.md 结构、token 与 runtime 样式一致性、`AGENTS.md` / `README.md` 的门禁引用，以及 16 张已提交页面截图的评估引用；完整的 `pnpm verify` 也会运行它。
+- 快速校验：`pnpm design:check`。它检查 DESIGN.md 结构、token 与 runtime 样式一致性、`AGENTS.md` / `README.md` 的门禁引用，以及 29 张已提交页面截图的评估引用；完整的 `pnpm verify` 也会运行它。
 
 ## 常用命令
 
@@ -66,8 +66,9 @@ pnpm verify             # typecheck + build + test:coverage + bench，提交前�
 | `scripts/build.mjs` | esbuild 构建：Host ESM + Client `__ModuleLoader__` IIFE |
 | `scripts/benchmark.ts` | 性能基准脚本（临时目录，不碰真实 profile） |
 | `test/` | Vitest 功能 / UI / 集成 / 设计契约测试 |
-| `docs/screenshots/` | 16 张真实 DSH 窗口截图（已裁剪，不含私人侧栏） |
+| `docs/screenshots/` | 29 张真实 DSH 窗口截图（已裁剪，不含私人侧栏） |
 | `docs/evidence/media/` | 4 次真实 DSH UI 调用的产物、校验数据与 SHA-256 清单 |
+| `docs/evidence/acceptance/` | 整站真实验收：DSH 文本闭环、真实下载导出包、脱敏 manifest 与未覆盖范围 |
 
 生成物 `dist/` 被提交以便直接作为 DSH 本地插件目录使用；改源码后必须重新 `pnpm build`（`pnpm verify` 已包含）。不要手改 `dist/` 内容。
 
@@ -90,7 +91,7 @@ pnpm verify             # typecheck + build + test:coverage + bench，提交前�
 - 新动作：在 `StudioEngine.applyAction` 添加 case，在 `StudioData` / `ActionRequest` 需要时扩展类型；补 Host 生命周期测试；在 UI 中调用时记得更新 snapshot / toast，并提供失败路径。动作数变化时同步 README / IMPLEMENTATION。
 - 新页面：先读 `DESIGN.md` 与页面验收流程；接收 `snapshot` 与 `runAction`，所有按钮需要 loading / empty / error 或 disabled 状态；在 `factory.tsx` 的 `NAV_ITEMS` 与渲染分支接线；补 jsdom 测试；在真实 DSH 窗口截图并更新 `docs/UI-ACCEPTANCE.md` 后才算完成。
 - 新生成 / 审稿规则：本地模板改 `generator.ts`；模型输出格式 / prompt 改 `model-generation.ts`；不要削弱既有错误码。`evaluateProject` 的 `issues` 顺序要稳定，便于 UI 测试与导出复现；新增 stale 类问题必须能让确认被阻塞。
-- 新文案：简体中文、短句、动词开头。状态徽章文案来自 `PROJECT_STATUS` / `RUN_STATUS`，不要在页面里散落硬编码同义状态。不要在 UI 中宣称「模型质量评分」「真实 Skill 调试」或「已验证任意模型 / 任意 API」；带「初始媒体」的四个 Skills 可以宣称真实调用，因为已有真实端到端证据。
+- 新文案：简体中文、短句、动词开头。状态徽章文案来自 `PROJECT_STATUS` / `RUN_STATUS`，不要在页面里散落硬编码同义状态。不要在 UI 中宣称「模型质量评分」「真实 Skill 调试」或「已验证任意模型 / 任意 API」；带「初始媒体」的四个 Skills 可以宣称真实调用，因为已有真实端到端证据；DSH 文本模型的真实成功生成与 usage 也有整站验收证据（[docs/evidence/acceptance/README.md](docs/evidence/acceptance/README.md)），但仍只覆盖当时选定的 provider / model。
 - 修改数据结构：提升 `StudioData.version` 并在 `upgradeStudioData` 写迁移；保留旧数据，补 `studio.test.ts` 与 `model-workflow.test.ts` 的迁移用例。不要在没有迁移的情况下直接假定 v1 文件有 `workflows` / `settings`。
 - 修改后：`pnpm verify` 必须通过；更新 `README.md` / `docs/IMPLEMENTATION.md` / `docs/TESTING.md` 中受影响的事实（动作、阈值、限制、性能数字）；改了 UI 则同步 `DESIGN.md`（若规范变化）、`docs/screenshots/` 与 `docs/UI-ACCEPTANCE.md`。
 - 提交前检查 `git status`：`dist/` 须为最新构建；不要提交 `coverage/`、`.studio-data/`、真实用户数据。`*.svg` 为原创资产（MIT），不要替换为无授权素材。

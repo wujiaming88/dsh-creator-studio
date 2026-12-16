@@ -1,0 +1,192 @@
+{
+  "kind": "creator-studio.acceptance",
+  "schemaVersion": 1,
+  "recordedOn": "2026-12-17",
+  "timezone": "Asia/Shanghai",
+  "environment": {
+    "host": "DeepSeek Harness Desktop 0.3.0-rc.2",
+    "os": "macOS darwin/arm64",
+    "windowPoints": "1512x874",
+    "theme": "fixed light",
+    "language": "zh-CN",
+    "entry": "real DSH Desktop window -> 自媒体工作台; window-directed CUA only",
+    "plugin": "include:creator-studio enabled via plugin_manager; application: applied"
+  },
+  "journey": {
+    "dshTextModel": {
+      "projectId": "prj_2abcc32eaa9e",
+      "title": "把复杂工作做简单",
+      "cuaObservedGenerationSeconds": {
+        "initialTwoChannels": 15,
+        "regenerateXiaohongshu": 12,
+        "regenerateX": 13,
+        "note": "single CUA observations, not an SLA"
+      },
+      "model": {
+        "engine": "dsh",
+        "provider": "ark",
+        "model": "deepseek-v4-1-flash-261214"
+      },
+      "workflow": {
+        "id": "flow-multichannel",
+        "name": "一篇母稿 · 多渠道",
+        "revision": 1
+      },
+      "usageByPhase": [
+        { "phase": "initial create", "inputTokens": 1183, "outputTokens": 1832, "totalTokens": 3015 },
+        { "phase": "regenerate xiaohongshu after master edit", "inputTokens": 1610, "outputTokens": 2241, "totalTokens": 3851 },
+        { "phase": "regenerate X after master edit", "inputTokens": 1600, "outputTokens": 2373, "totalTokens": 3973 }
+      ],
+      "masterRevisionFinal": 2,
+      "masterBodyCharsFinal": 750,
+      "staleTransitions": [
+        "after master edit: status needs_changes, masterRevision 2, both variants stale, 50/100, two hard problems",
+        "after regenerating xiaohongshu only: 75/100, X still stale",
+        "after regenerating X: status in_review, zero issues, 100/100, both variants stale=false"
+      ],
+      "finalReview": {
+        "score": 100,
+        "issues": 0,
+        "reviewedAt": "2026-12-16T17:45:01.060Z"
+      },
+      "approval": {
+        "by": "本地创作者",
+        "at": "2026-12-16T17:45:07.152Z",
+        "note": "整站真实验收：核对母稿与小红书、X 两篇渠道稿后确认。"
+      },
+      "finalVariants": [
+        {
+          "channelId": "xiaohongshu",
+          "title": "多项目并行时，先关掉多余的窗口",
+          "titleChars": 15,
+          "bodyChars": 464,
+          "hashtags": ["#效率", "#团队协作", "#时间管理", "#工作方法"],
+          "stale": false
+        },
+        {
+          "channelId": "x",
+          "title": "拖慢团队进度的往往不是工作量，而是上下文切换",
+          "titleChars": 22,
+          "bodyChars": 266,
+          "hashtags": ["#工作方法", "#团队协作"],
+          "stale": false
+        }
+      ],
+      "export": {
+        "id": "export_0033e7315bd0",
+        "fileName": "export_0033e7315bd0.json",
+        "version": 1,
+        "bytes": 13322,
+        "fileSha256": "1672594fb565e624d9d28b00603e35fcd349eb65502e02d9c2493e067f989fec",
+        "contentHash": "f97ccf8a5c96a445251243942afec9996ed0afa7825921f2753f83eade8a9357",
+        "contentHashRule": "sha256(JSON.stringify(export without contentHash and generator))",
+        "contentHashVerified": true,
+        "generator": "dsh-llm",
+        "format": "dsh-creator-studio.export",
+        "formatVersion": 1,
+        "exportedAt": "2026-12-16T17:45:10.637Z",
+        "download": "real macOS save sheet saved to ~/Downloads/export_0033e7315bd0.json; copied byte-for-byte into this directory"
+      }
+    },
+    "localTemplate": {
+      "projectId": "prj_ea1b0723dc1d",
+      "title": "本地模板验收：内容闭环清单",
+      "engine": "local",
+      "createdAt": "2026-12-16T17:57:40.179Z",
+      "generatedAt": "2026-12-16T17:57:40.210Z",
+      "channels": ["xiaohongshu"],
+      "initialReview": { "status": "in_review", "score": 100, "issues": 0 },
+      "requestChanges": { "status": "needs_changes", "issues": 0, "approval": null },
+      "rerunReview": { "status": "in_review", "score": 100, "issues": 0 },
+      "hardRuleCheck": {
+        "edit": "variant title replaced by a 21-character title",
+        "result": { "status": "needs_changes", "score": 75, "issueCode": "title_too_long" },
+        "restore": "original title restored",
+        "afterRestore": { "status": "in_review", "score": 100, "issues": 0 }
+      },
+      "finalStatus": "in_review",
+      "finalApproval": null
+    },
+    "management": {
+      "skill": {
+        "id": "skill-editorial-angle",
+        "name": "母稿结构",
+        "before": { "stableVersion": 1, "stableHistory": [1], "versions": [1] },
+        "afterSaveDraft": { "stableVersion": 1, "stableHistory": [1], "versions": [1], "draftHasAcceptanceSuffix": true },
+        "afterPublish": { "stableVersion": 2, "stableHistory": [1, 2], "versions": [1, 2] },
+        "afterRollback": { "stableVersion": 1, "stableHistory": [1], "versions": [1, 2], "draftRestoredToV1": true }
+      },
+      "workflow": {
+        "id": "flow-multichannel",
+        "revisions": [
+          { "revision": 1, "name": "一篇母稿 · 多渠道", "state": "before" },
+          { "revision": 2, "name": "一篇母稿 · 多渠道（验收）", "state": "saved" },
+          { "revision": 3, "name": "一篇母稿 · 多渠道", "state": "restored" }
+        ]
+      },
+      "role": {
+        "id": "role-researcher",
+        "name": "调研编辑",
+        "revisions": [
+          { "revision": 3, "tools": ["项目简报", "来源卡", "待核实清单"], "state": "before" },
+          { "revision": 4, "tools": ["项目简报", "来源卡", "待核实清单", "验收工具"], "state": "saved" },
+          { "revision": 5, "tools": ["项目简报", "来源卡", "待核实清单"], "state": "restored" }
+        ]
+      },
+      "mediaModel": {
+        "id": "model-image-seedream",
+        "name": "Seedream 5.5",
+        "revisions": [
+          { "revision": 1, "name": "Seedream 5.5", "state": "before" },
+          { "revision": 2, "name": "Seedream 5.5（验收）", "state": "saved" },
+          { "revision": 3, "name": "Seedream 5.5", "state": "restored" }
+        ]
+      },
+      "engine": {
+        "before": "dsh",
+        "afterSwitch": "local",
+        "afterLocalProject": "local",
+        "final": "dsh",
+        "finalTextModel": { "provider": "ark", "model": "deepseek-v4-1-flash-261214" }
+      }
+    }
+  },
+  "bugsFoundAndFixedDuringAcceptance": [
+    {
+      "id": "export-download-anchor-color",
+      "symptom": "After export, the primary download link rendered as a black pill with ink-on-ink invisible text.",
+      "rootCause": ".cs-shell a { color: inherit } outranked .cs-btn--primary color.",
+      "fix": ".cs-shell a:not(.cs-btn) keeps link-button color on the primary token.",
+      "regressionTest": "test/design-contract.test.ts: keeps anchor buttons outside the shell’s inherited link color rule",
+      "realWindowRetest": "fresh plugin reload and exported detail screenshot acceptance-exported.png shows the white download label"
+    },
+    {
+      "id": "scroll-retained-across-view-change",
+      "symptom": "After scrolling a long project detail, clicking 模型与渠道/总览 opened the next view at the previous scroll offset, hiding its heading and first controls.",
+      "rootCause": "The .cs-scroll container was reused across view and project changes without resetting scrollTop.",
+      "fix": "App shell keeps a ref on .cs-scroll and resets scrollTop on view/projectId changes.",
+      "regressionTest": "test/client-app.test.tsx: resets workspace scroll when navigating to another screen or project",
+      "realWindowRetest": "scrolled the exported DSH project detail, then clicked 模型与渠道; the final capabilities.png is at the top with heading and engine cards visible"
+    }
+  ],
+  "screenshots": {
+    "directory": "docs/screenshots",
+    "format": "2223x1557 PNG cropped from real 2693x1557 DSH window screenshots; DSH sidebar removed",
+    "acceptance": [
+      "acceptance-dsh-generated.png",
+      "acceptance-stale-master.png",
+      "acceptance-one-channel-regenerated.png",
+      "acceptance-review-restored.png",
+      "acceptance-approved.png",
+      "acceptance-exported.png",
+      "acceptance-skill-draft.png",
+      "acceptance-skill-published.png",
+      "acceptance-skill-rolledback.png",
+      "acceptance-workflow-saved.png",
+      "acceptance-role-saved.png",
+      "acceptance-local-engine.png",
+      "acceptance-local-project.png"
+    ],
+    "recapturedCanonical": ["overview.png", "content.png", "capabilities.png"]
+  }
+}

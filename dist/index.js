@@ -1,0 +1,1389 @@
+// src/index.ts
+import os from "node:os";
+import path2 from "node:path";
+
+// src/shared/constants.ts
+var STUDIO_API_PREFIX = "/creator-studio/api";
+
+// src/host/studio.ts
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+// src/host/generator.ts
+var BANNED_PATTERN = /全网第一|绝对有效|100%|保证有效|最有效/;
+function charCount(text) {
+  return Array.from(text).length;
+}
+function clip(text, max) {
+  const chars = Array.from(text);
+  if (chars.length <= max) return text;
+  if (max <= 0) return "";
+  return `${chars.slice(0, max - 1).join("")}\u2026`;
+}
+function firstSentence(text, max = 80) {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  const sentence = normalized.split(/[。！？!?.\n]/)[0]?.trim() || normalized;
+  return clip(sentence, max);
+}
+function thesisFor(title, brief) {
+  const lead = firstSentence(brief, 58);
+  if (lead) return lead;
+  return `\u628A\u300C${clip(title, 28)}\u300D\u4ECE\u201C\u542C\u8D77\u6765\u6709\u9053\u7406\u201D\u63A8\u8FDB\u5230\u201C\u4ECA\u5929\u5C31\u80FD\u8BD5\u4E00\u6B21\u201D\u3002`;
+}
+function hashtagsFor(channelId) {
+  if (channelId === "xiaohongshu") return ["#\u5185\u5BB9\u521B\u4F5C", "#AI\u5DE5\u4F5C\u6D41", "#\u6548\u7387\u5DE5\u5177"];
+  if (channelId === "x") return ["#CreatorEconomy", "#Workflow"];
+  return [];
+}
+function sourceCards(brief, makeId) {
+  const urls = brief.match(/https?:\/\/[^\s)）]+/g) ?? [];
+  const cards = urls.slice(0, 3).map((url, index) => ({
+    id: makeId("src"),
+    title: `\u9879\u76EE\u7B80\u62A5\u4E2D\u7684\u53C2\u8003\u94FE\u63A5 ${index + 1}`,
+    note: "\u6765\u81EA\u9879\u76EE\u7B80\u62A5\uFF0C\u5BFC\u51FA\u524D\u8BF7\u4EBA\u5DE5\u6838\u5B9E\u539F\u59CB\u6765\u6E90\u3002",
+    url
+  }));
+  cards.push({
+    id: makeId("src"),
+    title: "\u9879\u76EE\u7B80\u62A5",
+    note: firstSentence(brief, 90) || "\u7531\u521B\u4F5C\u8005\u63D0\u4F9B\u7684\u9009\u9898\u80CC\u666F\u3002"
+  });
+  return cards;
+}
+function buildContent(input) {
+  const topic = clip(input.title.trim() || "\u672A\u547D\u540D\u9009\u9898", 48);
+  const brief = input.brief.trim() || `\u56F4\u7ED5\u300C${topic}\u300D\u628A\u6838\u5FC3\u5224\u65AD\u3001\u4F9D\u636E\u548C\u4E0B\u4E00\u6B65\u52A8\u4F5C\u8BB2\u6E05\u695A\u3002`;
+  const thesis = thesisFor(topic, input.angle.trim() || brief);
+  const lead = firstSentence(brief, 92);
+  const opening = lead && lead !== thesis ? `\u5148\u628A\u80CC\u666F\u8BF4\u6E05\u695A\uFF1A${lead}` : `\u56F4\u7ED5\u300C${topic}\u300D\uFF0C\u5148\u628A\u95EE\u9898\u653E\u56DE\u5177\u4F53\u573A\u666F\u3002`;
+  const master = {
+    thesis,
+    body: [
+      opening,
+      "\u53EF\u4EE5\u4ECE\u4E09\u4E2A\u95EE\u9898\u5F00\u59CB\u62C6\uFF1A",
+      "01. \u573A\u666F\uFF1A\u8FD9\u9879\u53D8\u5316\u5177\u4F53\u53D1\u751F\u5728\u8C01\u8EAB\u4E0A\uFF0C\u89E3\u51B3\u54EA\u4E00\u4E2A\u771F\u5B9E\u95EE\u9898\uFF1F",
+      "02. \u65B9\u6CD5\uFF1A\u628A\u8FC7\u7A0B\u5199\u6E05\u695A\uFF0C\u8BA9\u8BFB\u8005\u80FD\u590D\u7528\uFF0C\u800C\u4E0D\u662F\u53EA\u8BB0\u4F4F\u4E00\u4E2A\u6F02\u4EAE\u7684\u7ED3\u8BBA\u3002",
+      "03. \u9A8C\u8BC1\uFF1A\u7528\u4E00\u6B21\u5C0F\u89C4\u6A21\u8BD5\u8DD1\uFF0C\u68C0\u67E5\u5B83\u662F\u5426\u771F\u7684\u8282\u7701\u65F6\u95F4\u6216\u63D0\u9AD8\u8D28\u91CF\u3002",
+      `\u5982\u679C\u53EA\u5E26\u8D70\u4E00\u53E5\u8BDD\uFF1A${thesis}`,
+      "\u73B0\u5728\uFF0C\u6311\u4E00\u4E2A\u4ECA\u5929\u5C31\u80FD\u5F00\u59CB\u7684\u5C0F\u52A8\u4F5C\uFF0C\u628A\u5224\u65AD\u4EA4\u7ED9\u771F\u5B9E\u53CD\u9988\u3002"
+    ].join("\n\n"),
+    sources: sourceCards(brief, input.makeId),
+    updatedAt: input.now
+  };
+  const variants = input.channelIds.map((channelId) => {
+    const channel = input.channels.find((item) => item.id === channelId);
+    const hashtags = hashtagsFor(channelId);
+    let title = topic;
+    let body;
+    if (channelId === "xiaohongshu") {
+      title = clip(topic, channel?.maxTitle ?? 20);
+      body = [
+        `\u6700\u8FD1\u5728\u590D\u76D8\u300C${topic}\u300D\uFF0C\u628A\u53EF\u4EE5\u5E26\u8D70\u7684 3 \u70B9\u653E\u5728\u8FD9\u91CC\u3002`,
+        "",
+        `01\uFF5C\u5148\u786E\u8BA4\u573A\u666F\uFF1A\u4E0D\u8FFD\u7740\u70ED\u8BCD\u8DD1\uFF0C\u5148\u627E\u5230\u771F\u5B9E\u7684\u4EBA\u4E0E\u95EE\u9898\u3002`,
+        `02\uFF5C\u518D\u62C6\u65B9\u6CD5\uFF1A${clip(thesis, 50)}`,
+        "03\uFF5C\u505A\u4E00\u6B21\u5C0F\u9A8C\u8BC1\uFF1A\u628A\u52A8\u4F5C\u7F29\u5C0F\u5230\u4ECA\u5929\u5C31\u80FD\u5B8C\u6210\uFF0C\u518D\u51B3\u5B9A\u8981\u4E0D\u8981\u653E\u5927\u3002",
+        "",
+        `\u6211\u7684\u5224\u65AD\uFF1A${lead}`,
+        "",
+        "\u4F60\u51C6\u5907\u5148\u8BD5\u54EA\u4E00\u6B65\uFF1F\u8BC4\u8BBA\u533A\u804A\u804A\u3002"
+      ].join("\n");
+    } else if (channelId === "x") {
+      title = clip(topic, channel?.maxTitle ?? 80);
+      body = clip(
+        [
+          `1/ ${clip(thesis, 55)}`,
+          "2/ \u5148\u8FA8\u8BA4\u573A\u666F\uFF0C\u518D\u8C08\u5DE5\u5177\u4E0E\u6D41\u7A0B\u3002",
+          "3/ \u628A\u65B9\u6CD5\u62C6\u6210\u53EF\u4EE5\u590D\u7528\u7684\u6B65\u9AA4\uFF0C\u800C\u4E0D\u662F\u4E00\u6B21\u6027\u7684\u6280\u5DE7\u3002",
+          "4/ \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\uFF0C\u800C\u4E0D\u662F\u7B49\u5F85\u4E00\u4E2A\u5B8C\u7F8E\u65B9\u6848\u3002",
+          "",
+          "\u4F60\u6B63\u5728\u89E3\u51B3\u54EA\u4E00\u6B65\uFF1F"
+        ].join("\n"),
+        channel?.maxBody ?? 280
+      );
+    } else if (channelId === "bilibili") {
+      title = clip(`\u3010\u6DF1\u5EA6\u62C6\u89E3\u3011${topic}`, channel?.maxTitle ?? 80);
+      body = [
+        `\u3010\u5F00\u573A\u3011\u5982\u679C\u628A\u300C${topic}\u300D\u53EA\u5F53\u6210\u4E00\u4E2A\u70ED\u8BCD\uFF0C\u6211\u4EEC\u5F88\u5BB9\u6613\u9519\u8FC7\u5B83\u771F\u6B63\u6539\u53D8\u7684\u5DE5\u4F5C\u65B9\u5F0F\u3002`,
+        `\u3010\u95EE\u9898\u3011${lead}`,
+        `\u3010\u62C6\u89E3\u3011\u7B2C\u4E00\u5C42\uFF0C\u5148\u770B\u573A\u666F\u4E0E\u7EA6\u675F\uFF1B\u7B2C\u4E8C\u5C42\uFF0C\u770B\u65B9\u6CD5\u80FD\u5426\u590D\u7528\u5230\u4E0B\u4E00\u5929\uFF1B\u7B2C\u4E09\u5C42\uFF0C\u7528\u884C\u52A8\u9A8C\u8BC1\u5224\u65AD\uFF0C\u800C\u4E0D\u662F\u7528\u60C5\u7EEA\u8BC1\u660E\u7ACB\u573A\u3002${thesis}`,
+        "\u3010\u884C\u52A8\u6E05\u5355\u3011\u5199\u4E0B\u4F60\u6B63\u5728\u5904\u7406\u7684\u4E00\u4E2A\u5177\u4F53\u4EFB\u52A1\uFF0C\u6311\u51FA\u4E00\u5904\u6700\u8017\u65F6\u7684\u73AF\u8282\uFF0C\u7528\u4E00\u6B21\u5C0F\u5B9E\u9A8C\u66FF\u6362\u5B83\uFF0C\u5E76\u8BB0\u5F55\u5F00\u59CB\u524D\u540E\u7684\u65F6\u95F4\u4E0E\u7ED3\u679C\u3002",
+        "\u3010\u7ED3\u5C3E\u3011\u628A\u8FD9\u671F\u5185\u5BB9\u8F6C\u7ED9\u4F60\u7684\u534F\u4F5C\u4F19\u4F34\uFF0C\u4E00\u8D77\u8BD5\u8BD5\u8FD9\u4E00\u4E2A\u5C0F\u52A8\u4F5C\u3002"
+      ].join("\n");
+    } else {
+      title = clip(topic, channel?.maxTitle ?? 60);
+      body = `${lead}
+
+${thesis}
+
+01. \u5148\u770B\u771F\u5B9E\u573A\u666F\u3002
+02. \u518D\u62C6\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u3002
+03. \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\u5224\u65AD\u3002`;
+    }
+    if (channel) {
+      let guard = 0;
+      while (charCount(body) < channel.minBody && guard < 20) {
+        body = `${body}
+
+\u8865\u5145\u8BF4\u660E\uFF1A${brief}`;
+        guard += 1;
+      }
+      if (charCount(body) > channel.maxBody) body = clip(body, channel.maxBody);
+      while (hashtags.length < channel.minHashtags) hashtags.push(`#\u8BDD\u9898${hashtags.length + 1}`);
+    }
+    return {
+      id: input.makeId("var"),
+      channelId,
+      title,
+      body,
+      hashtags,
+      updatedAt: input.now
+    };
+  });
+  return { master, variants };
+}
+function evaluateProject(project, channels, now) {
+  const issues = [];
+  const pushIssue = (level, code, message, suggestion, channelId) => {
+    issues.push({
+      id: `${level}-${code}-${channelId ?? "master"}-${issues.length + 1}`,
+      level,
+      code,
+      message,
+      suggestion,
+      ...channelId ? { channelId } : {}
+    });
+  };
+  if (!project.channelIds.length) {
+    pushIssue("error", "missing_channels", "\u8FD8\u6CA1\u6709\u9009\u62E9\u53D1\u5E03\u6E20\u9053", "\u81F3\u5C11\u9009\u62E9\u4E00\u4E2A\u6E20\u9053\uFF0C\u518D\u751F\u6210\u6E20\u9053\u7A3F\u3002");
+  }
+  if (!project.master.thesis.trim()) {
+    pushIssue("error", "missing_thesis", "\u6BCD\u7A3F\u7F3A\u5C11\u6838\u5FC3\u5224\u65AD", "\u7528\u4E00\u53E5\u8BDD\u5199\u6E05\u695A\u8FD9\u7BC7\u5185\u5BB9\u60F3\u8BA9\u8BFB\u8005\u8BB0\u4F4F\u4EC0\u4E48\u3002");
+  }
+  if (!project.master.body.trim()) {
+    pushIssue("error", "empty_master", "\u6BCD\u7A3F\u6B63\u6587\u4E3A\u7A7A", "\u5148\u8865\u5145\u8BBA\u70B9\u3001\u4F9D\u636E\u4E0E\u884C\u52A8\u5EFA\u8BAE\u3002");
+  }
+  for (const channelId of project.channelIds) {
+    const channel = channels.find((item) => item.id === channelId);
+    const variant = project.variants.find((item) => item.channelId === channelId);
+    if (!channel) {
+      pushIssue("error", "unknown_channel", `\u6E20\u9053 ${channelId} \u5C1A\u672A\u914D\u7F6E`, "\u5728\u6E20\u9053\u914D\u7F6E\u4E2D\u542F\u7528\u8BE5\u6E20\u9053\uFF0C\u6216\u79FB\u9664\u5B83\u3002", channelId);
+      continue;
+    }
+    if (!variant) {
+      pushIssue("error", "missing_variant", `\u7F3A\u5C11\u300C${channel.name}\u300D\u6E20\u9053\u7A3F`, "\u91CD\u65B0\u751F\u6210\uFF0C\u6216\u4E3A\u8FD9\u4E2A\u6E20\u9053\u8865\u4E00\u7BC7\u7A3F\u3002", channelId);
+      continue;
+    }
+    const title = variant.title.trim();
+    const body = variant.body.trim();
+    if (!title) pushIssue("error", "missing_title", `\u300C${channel.name}\u300D\u7F3A\u5C11\u6807\u9898`, "\u8865\u4E00\u4E2A\u5177\u4F53\u3001\u53EF\u8BFB\u7684\u6807\u9898\u3002", channelId);
+    if (!body) pushIssue("error", "empty_variant", `\u300C${channel.name}\u300D\u6B63\u6587\u4E3A\u7A7A`, "\u8865\u5145\u6B63\u6587\u540E\u518D\u9001\u5BA1\u3002", channelId);
+    if (charCount(title) > channel.maxTitle) {
+      pushIssue(
+        "error",
+        "title_too_long",
+        `\u300C${channel.name}\u300D\u6807\u9898\u8D85\u8FC7 ${channel.maxTitle} \u5B57`,
+        `\u5F53\u524D ${charCount(title)} \u5B57\uFF0C\u8BF7\u5220\u51CF\u5230\u9650\u5236\u5185\u3002`,
+        channelId
+      );
+    }
+    if (charCount(body) > 0 && charCount(body) < channel.minBody) {
+      pushIssue(
+        "error",
+        "body_too_short",
+        `\u300C${channel.name}\u300D\u6B63\u6587\u4F4E\u4E8E ${channel.minBody} \u5B57`,
+        `\u518D\u8865\u5145\u4E00\u4E2A\u4F9D\u636E\u6216\u884C\u52A8\u5EFA\u8BAE\uFF0C\u5F53\u524D ${charCount(body)} \u5B57\u3002`,
+        channelId
+      );
+    }
+    if (charCount(body) > channel.maxBody) {
+      pushIssue(
+        "error",
+        "body_too_long",
+        `\u300C${channel.name}\u300D\u6B63\u6587\u8D85\u8FC7 ${channel.maxBody} \u5B57`,
+        `\u5220\u51CF\u91CD\u590D\u8868\u8FBE\uFF0C\u5F53\u524D ${charCount(body)} \u5B57\u3002`,
+        channelId
+      );
+    }
+    if (variant.hashtags.length < channel.minHashtags) {
+      pushIssue(
+        "error",
+        "hashtag_too_few",
+        `\u300C${channel.name}\u300D\u81F3\u5C11\u9700\u8981 ${channel.minHashtags} \u4E2A\u8BDD\u9898\u6807\u7B7E`,
+        `\u5F53\u524D ${variant.hashtags.length} \u4E2A\uFF0C\u8BF7\u8865\u8DB3\u540E\u518D\u786E\u8BA4\u3002`,
+        channelId
+      );
+    }
+    if (BANNED_PATTERN.test(`${title}
+${body}`)) {
+      pushIssue(
+        "warning",
+        "absolute_claim",
+        `\u300C${channel.name}\u300D\u51FA\u73B0\u7EDD\u5BF9\u5316\u8868\u8FBE`,
+        "\u5EFA\u8BAE\u6539\u6210\u6709\u6761\u4EF6\u7684\u5224\u65AD\uFF0C\u6216\u8865\u5145\u53EF\u6838\u5B9E\u7684\u4F9D\u636E\u3002",
+        channelId
+      );
+    }
+  }
+  if (!project.master.sources.length) {
+    pushIssue("warning", "no_sources", "\u6BCD\u7A3F\u8FD8\u6CA1\u6709\u6765\u6E90\u5361", "\u81F3\u5C11\u8BB0\u5F55\u4E00\u6761\u6765\u6E90\u6216\u660E\u786E\u6807\u6CE8\u4E3A\u4E2A\u4EBA\u89C2\u70B9\u3002");
+  }
+  const errors = issues.filter((issue) => issue.level === "error").length;
+  const warnings = issues.length - errors;
+  const score = Math.max(0, 100 - errors * 25 - warnings * 5);
+  const summary = errors ? `\u53D1\u73B0 ${errors} \u4E2A\u786C\u95EE\u9898${warnings ? `\u3001${warnings} \u4E2A\u63D0\u9192` : ""}\u3002\u4FEE\u6539\u540E\u91CD\u65B0\u5BA1\u7A3F\u3002` : warnings ? `\u786C\u95EE\u9898\u5DF2\u6E05\u96F6\uFF0C\u8FD8\u6709 ${warnings} \u4E2A\u63D0\u9192\uFF0C\u53EF\u4EE5\u8FDB\u5165\u4EBA\u5DE5\u786E\u8BA4\u3002` : "\u5168\u90E8\u68C0\u67E5\u901A\u8FC7\uFF0C\u53EF\u4EE5\u8FDB\u5165\u4EBA\u5DE5\u786E\u8BA4\u3002";
+  return { issues, reviewedAt: now, summary, score };
+}
+function countErrors(review) {
+  return review?.issues.filter((issue) => issue.level === "error").length ?? 0;
+}
+function countWarnings(review) {
+  return review?.issues.filter((issue) => issue.level === "warning").length ?? 0;
+}
+
+// src/host/workflow.ts
+function runStatus(project) {
+  if (project.status === "exported") return "completed";
+  if (project.status === "approved") return "ready_to_export";
+  if (project.status === "needs_changes") return "needs_attention";
+  return "waiting_confirmation";
+}
+function refreshRun(run, project, now) {
+  const errors = countErrors(project.review);
+  const warnings = countWarnings(project.review);
+  const generated = project.status !== "idea";
+  const confirmed = project.status === "approved" || project.status === "exported";
+  const exported = project.status === "exported";
+  const steps = [
+    {
+      id: "research",
+      label: "\u62C6\u89E3\u9009\u9898",
+      roleId: "role-researcher",
+      status: generated ? "done" : "waiting",
+      detail: generated ? "\u628A\u7B80\u62A5\u62C6\u6210\u6838\u5FC3\u5224\u65AD\u4E0E\u6765\u6E90\u5361\u3002" : "\u7B49\u5F85\u5185\u5BB9\u7B80\u62A5\u3002"
+    },
+    {
+      id: "master",
+      label: "\u6BCD\u7A3F\u8D77\u8349",
+      roleId: "role-editor",
+      status: generated ? "done" : "waiting",
+      detail: generated ? "\u5DF2\u5F62\u6210\u53EF\u7EE7\u7EED\u7F16\u8F91\u7684\u6BCD\u7A3F\u3002" : "\u7B49\u5F85\u5F00\u59CB\u751F\u6210\u3002"
+    },
+    {
+      id: "adapt",
+      label: "\u6E20\u9053\u6539\u5199",
+      roleId: "role-writer",
+      status: project.variants.length ? "done" : "waiting",
+      detail: project.variants.length ? `\u5DF2\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F\u3002` : "\u7B49\u5F85\u6BCD\u7A3F\u3002"
+    },
+    {
+      id: "review",
+      label: "\u81EA\u52A8\u5BA1\u7A3F",
+      roleId: "role-reviewer",
+      status: !project.review ? "waiting" : errors ? "error" : "done",
+      detail: !project.review ? "\u7B49\u5F85\u751F\u6210\u540E\u8FD0\u884C\u6821\u9A8C\u3002" : errors ? `\u6709 ${errors} \u4E2A\u786C\u95EE\u9898\u9700\u8981\u4FEE\u6539${warnings ? `\uFF0C\u53E6\u6709 ${warnings} \u4E2A\u63D0\u9192` : ""}\u3002` : `\u6821\u9A8C\u901A\u8FC7${warnings ? `\uFF0C\u4FDD\u7559 ${warnings} \u4E2A\u63D0\u9192` : ""}\u3002`
+    },
+    {
+      id: "confirm",
+      label: "\u4EBA\u5DE5\u786E\u8BA4",
+      status: confirmed ? "done" : project.status === "in_review" ? "active" : "waiting",
+      detail: confirmed ? `\u7531${project.approval?.by ?? "\u521B\u4F5C\u8005"}\u786E\u8BA4\u3002` : project.status === "in_review" ? "\u8BF7\u786E\u8BA4\u7248\u672C\u5185\u5BB9\uFF1B\u4FEE\u6539\u540E\u786E\u8BA4\u4F1A\u5931\u6548\u3002" : "\u786C\u95EE\u9898\u6E05\u96F6\u540E\u5F00\u653E\u786E\u8BA4\u3002"
+    },
+    {
+      id: "export",
+      label: "\u5BFC\u51FA\u5185\u5BB9\u5305",
+      status: exported ? "done" : confirmed ? "active" : "waiting",
+      detail: exported ? "\u5DF2\u751F\u6210\u5E26\u7248\u672C\u53F7\u4E0E\u54C8\u5E0C\u7684\u5BFC\u51FA\u5305\u3002" : confirmed ? "\u53EF\u4EE5\u5BFC\u51FA JSON \u5185\u5BB9\u5305\u3002" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002"
+    }
+  ];
+  return { ...run, status: runStatus(project), updatedAt: now, steps };
+}
+function createRun(project, now, makeId) {
+  const base = {
+    id: makeId("run"),
+    projectId: project.id,
+    title: project.title,
+    status: "waiting_confirmation",
+    createdAt: now,
+    updatedAt: now,
+    steps: []
+  };
+  return refreshRun(base, project, now);
+}
+
+// src/host/seed.ts
+var ENTER = "\n";
+function builtinChannels() {
+  return [
+    {
+      id: "xiaohongshu",
+      name: "\u5C0F\u7EA2\u4E66\u56FE\u6587",
+      platform: "\u5C0F\u7EA2\u4E66",
+      format: "\u56FE\u6587\u7B14\u8BB0",
+      tagline: "\u77ED\u6807\u9898 \xB7 \u5F3A\u6536\u83B7 \xB7 \u8BDD\u9898\u6807\u7B7E",
+      description: "\u9002\u5408\u628A\u4E00\u7BC7\u6BCD\u7A3F\u538B\u7F29\u6210\u53EF\u4EE5\u6536\u85CF\u548C\u8F6C\u53D1\u7684\u56FE\u6587\u7B14\u8BB0\u3002",
+      color: "#F25F7A",
+      maxTitle: 20,
+      minBody: 60,
+      maxBody: 1e3,
+      minHashtags: 3,
+      ruleLines: ["\u6807\u9898\u4E0D\u8D85\u8FC7 20 \u5B57", "\u6B63\u6587 60\u20131000 \u5B57", "\u81F3\u5C11 3 \u4E2A\u8BDD\u9898\u6807\u7B7E", "\u5148\u7ED9\u8BFB\u8005\u6536\u83B7\uFF0C\u518D\u5C55\u5F00\u65B9\u6CD5"]
+    },
+    {
+      id: "x",
+      name: "X thread",
+      platform: "X",
+      format: "\u77ED\u5E16\u4E32",
+      tagline: "\u89C2\u70B9\u5148\u884C \xB7 \u77ED\u53E5\u8282\u594F",
+      description: "\u628A\u6838\u5FC3\u5224\u65AD\u62C6\u6210\u53EF\u4EE5\u8FDE\u7EED\u9605\u8BFB\u7684\u77ED\u5E16\uFF0C\u4FDD\u7559\u6E05\u6670\u7684\u4E2A\u4EBA\u89C6\u89D2\u3002",
+      color: "#4F6BED",
+      maxTitle: 80,
+      minBody: 60,
+      maxBody: 280,
+      minHashtags: 1,
+      ruleLines: ["\u6807\u9898\u4E0D\u8D85\u8FC7 80 \u5B57", "\u6B63\u6587 60\u2013280 \u5B57", "\u81F3\u5C11 1 \u4E2A\u8BDD\u9898\u6807\u7B7E", "\u6BCF\u6761\u53EA\u653E\u4E00\u4E2A\u5224\u65AD"]
+    },
+    {
+      id: "bilibili",
+      name: "B \u7AD9\u89C6\u9891\u7B56\u5212",
+      platform: "\u54D4\u54E9\u54D4\u54E9",
+      format: "\u89C6\u9891\u811A\u672C",
+      tagline: "\u5F00\u573A\u94A9\u5B50 \xB7 \u7AE0\u8282\u7ED3\u6784 \xB7 \u884C\u52A8\u6E05\u5355",
+      description: "\u628A\u89C2\u70B9\u5C55\u5F00\u6210\u6709\u5F00\u573A\u3001\u62C6\u89E3\u548C\u7ED3\u5C3E\u884C\u52A8\u7684\u53E3\u64AD\u811A\u672C\u3002",
+      color: "#0EA5A4",
+      maxTitle: 60,
+      minBody: 120,
+      maxBody: 5e3,
+      minHashtags: 0,
+      ruleLines: ["\u6807\u9898\u4E0D\u8D85\u8FC7 60 \u5B57", "\u6B63\u6587 120\u20135000 \u5B57", "\u5141\u8BB8\u65E0\u8BDD\u9898\u6807\u7B7E", "\u6BCF\u6BB5\u90FD\u8981\u63A8\u8FDB\u4E00\u4E2A\u95EE\u9898"]
+    }
+  ];
+}
+function versionedSkill(id, name2, description, category, icon, color, content, draft, now) {
+  return {
+    id,
+    name: name2,
+    description,
+    category,
+    icon,
+    color,
+    draft,
+    stableVersion: 1,
+    stableHistory: [1],
+    versions: [{ version: 1, content, note: "\u521D\u59CB\u7248\u672C", createdAt: now }],
+    updatedAt: now
+  };
+}
+function builtinSkills(now) {
+  return [
+    versionedSkill(
+      "skill-source-check",
+      "\u6765\u6E90\u6838\u67E5",
+      "\u628A\u7B80\u62A5\u62C6\u6210\u53EF\u8FFD\u6EAF\u7684\u6765\u6E90\u5361\uFF0C\u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u4E0E\u5F85\u6838\u5B9E\u9879\u3002",
+      "\u8C03\u7814",
+      "search",
+      "#3B82F6",
+      [
+        "# \u6765\u6E90\u6838\u67E5",
+        "",
+        "\u76EE\u6807\uFF1A\u5148\u5224\u65AD\u4EC0\u4E48\u80FD\u88AB\u8BC1\u5B9E\uFF0C\u518D\u51B3\u5B9A\u8981\u4E0D\u8981\u5199\u3002",
+        "",
+        "## \u68C0\u67E5\u987A\u5E8F",
+        "1. \u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u8BBA\u3002",
+        "2. \u4E00\u6761\u4E8B\u5B9E\u5BF9\u5E94\u81F3\u5C11\u4E00\u4E2A\u6765\u6E90\u5361\u3002",
+        "3. \u627E\u4E0D\u5230\u6765\u6E90\u65F6\uFF0C\u660E\u786E\u5199\u300C\u4E2A\u4EBA\u5224\u65AD\u300D\u3002"
+      ].join(ENTER),
+      [
+        "# \u6765\u6E90\u6838\u67E5",
+        "",
+        "\u76EE\u6807\uFF1A\u5148\u5224\u65AD\u4EC0\u4E48\u80FD\u88AB\u8BC1\u5B9E\uFF0C\u518D\u51B3\u5B9A\u8981\u4E0D\u8981\u5199\u3002",
+        "",
+        "## \u68C0\u67E5\u987A\u5E8F",
+        "1. \u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u8BBA\u3002",
+        "2. \u4E00\u6761\u4E8B\u5B9E\u5BF9\u5E94\u81F3\u5C11\u4E00\u4E2A\u6765\u6E90\u5361\u3002",
+        "3. \u627E\u4E0D\u5230\u6765\u6E90\u65F6\uFF0C\u660E\u786E\u5199\u300C\u4E2A\u4EBA\u5224\u65AD\u300D\u3002",
+        "4. \u94FE\u63A5\u8981\u4FDD\u7559\u539F\u59CB\u6807\u9898\u3002"
+      ].join(ENTER),
+      now
+    ),
+    versionedSkill(
+      "skill-editorial-angle",
+      "\u6BCD\u7A3F\u7ED3\u6784",
+      "\u7528\u4E00\u4E2A\u6838\u5FC3\u5224\u65AD\u642D\u51FA\u53EF\u7F16\u8F91\u3001\u53EF\u9A8C\u8BC1\u7684\u6BCD\u7A3F\u7ED3\u6784\u3002",
+      "\u5199\u4F5C",
+      "pen",
+      "#7C5CFF",
+      [
+        "# \u6BCD\u7A3F\u7ED3\u6784",
+        "",
+        "- \u5148\u5199\u4E00\u53E5\u6838\u5FC3\u5224\u65AD\u3002",
+        "- \u7528\u4E09\u4E2A\u5C42\u6B21\u5C55\u5F00\uFF1A\u573A\u666F\u3001\u65B9\u6CD5\u3001\u9A8C\u8BC1\u3002",
+        "- \u7ED3\u5C3E\u5FC5\u987B\u7ED9\u51FA\u4E0B\u4E00\u6B65\u884C\u52A8\u3002"
+      ].join(ENTER),
+      [
+        "# \u6BCD\u7A3F\u7ED3\u6784",
+        "",
+        "- \u5148\u5199\u4E00\u53E5\u6838\u5FC3\u5224\u65AD\u3002",
+        "- \u7528\u4E09\u4E2A\u5C42\u6B21\u5C55\u5F00\uFF1A\u573A\u666F\u3001\u65B9\u6CD5\u3001\u9A8C\u8BC1\u3002",
+        "- \u7ED3\u5C3E\u5FC5\u987B\u7ED9\u51FA\u4E0B\u4E00\u6B65\u884C\u52A8\u3002"
+      ].join(ENTER),
+      now
+    ),
+    versionedSkill(
+      "skill-xhs-voice",
+      "\u5C0F\u7EA2\u4E66\u8BED\u611F",
+      "\u8BA9\u56FE\u6587\u7B14\u8BB0\u66F4\u50CF\u4E00\u6B21\u771F\u8BDA\u5206\u4EAB\uFF0C\u800C\u4E0D\u662F\u628A\u957F\u6587\u5207\u788E\u3002",
+      "\u6E20\u9053",
+      "book",
+      "#F25F7A",
+      [
+        "# \u5C0F\u7EA2\u4E66\u8BED\u611F",
+        "",
+        "- \u6807\u9898\u5199\u5177\u4F53\u6536\u83B7\uFF0C\u4E0D\u5199\u7A7A\u6CDB\u53E3\u53F7\u3002",
+        "- \u7B2C\u4E00\u6BB5\u544A\u8BC9\u8BFB\u8005\u300C\u8BFB\u5B8C\u80FD\u5E26\u8D70\u4EC0\u4E48\u300D\u3002",
+        "- \u6BCF 2\u20133 \u884C\u7559\u4E00\u4E2A\u547C\u5438\u4F4D\uFF0C\u7ED3\u5C3E\u7ED9\u4E00\u4E2A\u53EF\u56DE\u7B54\u7684\u95EE\u9898\u3002"
+      ].join(ENTER),
+      [
+        "# \u5C0F\u7EA2\u4E66\u8BED\u611F",
+        "",
+        "- \u6807\u9898\u5199\u5177\u4F53\u6536\u83B7\uFF0C\u4E0D\u5199\u7A7A\u6CDB\u53E3\u53F7\u3002",
+        "- \u7B2C\u4E00\u6BB5\u544A\u8BC9\u8BFB\u8005\u300C\u8BFB\u5B8C\u80FD\u5E26\u8D70\u4EC0\u4E48\u300D\u3002",
+        "- \u5148\u7528\u4E00\u53E5\u771F\u5B9E\u89C2\u5BDF\u5F00\u573A\uFF0C\u518D\u8FDB\u5165\u65B9\u6CD5\u3002",
+        "- \u6BCF 2\u20133 \u884C\u7559\u4E00\u4E2A\u547C\u5438\u4F4D\uFF0C\u7ED3\u5C3E\u7ED9\u4E00\u4E2A\u53EF\u56DE\u7B54\u7684\u95EE\u9898\u3002"
+      ].join(ENTER),
+      now
+    ),
+    versionedSkill(
+      "skill-review-gate",
+      "\u5BA1\u7A3F\u7EA2\u7EBF",
+      "\u53EA\u5BA1\u4E0D\u6539\uFF0C\u7528\u786C\u95EE\u9898\u548C\u5EFA\u8BAE\u4E24\u7EA7\u7ED3\u679C\u628A\u4F4F\u786E\u8BA4\u524D\u7684\u6700\u540E\u4E00\u9053\u95E8\u3002",
+      "\u5BA1\u7A3F",
+      "shield",
+      "#D97706",
+      [
+        "# \u5BA1\u7A3F\u7EA2\u7EBF",
+        "",
+        "## \u786C\u95EE\u9898",
+        "- \u6807\u9898\u8D85\u51FA\u6E20\u9053\u9650\u5236\u3002",
+        "- \u6B63\u6587\u4E3A\u7A7A\u6216\u8FC7\u77ED\u3002",
+        "- \u8BDD\u9898\u6807\u7B7E\u6570\u91CF\u4E0D\u8DB3\u3002",
+        "",
+        "## \u5EFA\u8BAE",
+        "- \u7EDD\u5BF9\u5316\u8868\u8FBE\u6539\u6210\u6709\u6761\u4EF6\u5224\u65AD\u3002",
+        "- \u6CA1\u6709\u6765\u6E90\u5361\u65F6\u660E\u786E\u63D0\u793A\u3002"
+      ].join(ENTER),
+      [
+        "# \u5BA1\u7A3F\u7EA2\u7EBF",
+        "",
+        "## \u786C\u95EE\u9898",
+        "- \u6807\u9898\u8D85\u51FA\u6E20\u9053\u9650\u5236\u3002",
+        "- \u6B63\u6587\u4E3A\u7A7A\u6216\u8FC7\u77ED\u3002",
+        "- \u8BDD\u9898\u6807\u7B7E\u6570\u91CF\u4E0D\u8DB3\u3002",
+        "",
+        "## \u5EFA\u8BAE",
+        "- \u7EDD\u5BF9\u5316\u8868\u8FBE\u6539\u6210\u6709\u6761\u4EF6\u5224\u65AD\u3002",
+        "- \u6CA1\u6709\u6765\u6E90\u5361\u65F6\u660E\u786E\u63D0\u793A\u3002",
+        "- \u5EFA\u8BAE\u53EA\u63D0\u793A\uFF0C\u4E0D\u963B\u585E\u4EBA\u5DE5\u786E\u8BA4\u3002"
+      ].join(ENTER),
+      now
+    ),
+    versionedSkill(
+      "skill-cover-brief",
+      "\u5C01\u9762\u7B80\u62A5",
+      "\u628A\u6807\u9898\u538B\u7F29\u6210\u4E00\u53E5\u5C01\u9762\u4E3B\u6587\u6848\u548C\u4E24\u53E5\u8F85\u52A9\u4FE1\u606F\u3002",
+      "\u89C6\u89C9",
+      "image",
+      "#0EA5A4",
+      ["# \u5C01\u9762\u7B80\u62A5", "", "- \u4E3B\u6587\u6848\u4E00\u53E5\u8BDD\uFF0C\u4E0D\u8D85\u8FC7 16 \u5B57\u3002", "- \u8F85\u52A9\u4FE1\u606F\u53EA\u4FDD\u7559\u4E00\u4E2A\u6570\u5B57\u6216\u5BF9\u8C61\u3002", "- \u753B\u9762\u7559\u51FA\u6807\u9898\u533A\uFF0C\u4E0D\u7528\u6587\u5B57\u5806\u6EE1\u3002"].join(ENTER),
+      ["# \u5C01\u9762\u7B80\u62A5", "", "- \u4E3B\u6587\u6848\u4E00\u53E5\u8BDD\uFF0C\u4E0D\u8D85\u8FC7 16 \u5B57\u3002", "- \u8F85\u52A9\u4FE1\u606F\u53EA\u4FDD\u7559\u4E00\u4E2A\u6570\u5B57\u6216\u5BF9\u8C61\u3002", "- \u753B\u9762\u7559\u51FA\u6807\u9898\u533A\uFF0C\u4E0D\u7528\u6587\u5B57\u5806\u6EE1\u3002"].join(ENTER),
+      now
+    ),
+    versionedSkill(
+      "skill-video-outline",
+      "\u89C6\u9891\u5206\u955C",
+      "\u628A\u4E00\u7BC7\u6BCD\u7A3F\u6539\u5199\u6210\u6709\u5F00\u573A\u3001\u7AE0\u8282\u548C\u884C\u52A8\u6E05\u5355\u7684\u53E3\u64AD\u7ED3\u6784\u3002",
+      "\u89C6\u9891",
+      "video",
+      "#8B5CF6",
+      ["# \u89C6\u9891\u5206\u955C", "", "- \u5F00\u573A 10 \u79D2\u53EA\u8BB2\u4E00\u4E2A\u53CD\u5E38\u8BC6\u5224\u65AD\u3002", "- \u4E2D\u6BB5\u7528\u4E09\u4E2A\u95EE\u9898\u63A8\u8FDB\u3002", "- \u7ED3\u5C3E\u9080\u8BF7\u89C2\u4F17\u505A\u4E00\u4E2A\u5C0F\u5B9E\u9A8C\u3002"].join(ENTER),
+      ["# \u89C6\u9891\u5206\u955C", "", "- \u5F00\u573A 10 \u79D2\u53EA\u8BB2\u4E00\u4E2A\u53CD\u5E38\u8BC6\u5224\u65AD\u3002", "- \u4E2D\u6BB5\u7528\u4E09\u4E2A\u95EE\u9898\u63A8\u8FDB\u3002", "- \u7ED3\u5C3E\u9080\u8BF7\u89C2\u4F17\u505A\u4E00\u4E2A\u5C0F\u5B9E\u9A8C\u3002"].join(ENTER),
+      now
+    )
+  ];
+}
+function builtinRoles(now) {
+  return [
+    {
+      id: "role-researcher",
+      name: "\u8C03\u7814\u7F16\u8F91",
+      tagline: "\u628A\u96F6\u6563\u4FE1\u606F\u53D8\u6210\u53EF\u6838\u67E5\u7684\u7EBF\u7D22",
+      description: "\u5728\u52A8\u7B14\u524D\u628A\u7B80\u62A5\u62C6\u6210\u4E8B\u5B9E\u3001\u89C2\u70B9\u4E0E\u5F85\u6838\u5B9E\u9879\uFF0C\u4E0D\u8BA9\u672A\u7ECF\u68C0\u9A8C\u7684\u5224\u65AD\u6DF7\u8FDB\u6BCD\u7A3F\u3002",
+      color: "#3B82F6",
+      initials: "\u7814",
+      instructions: ["\u5148\u8BFB\u9879\u76EE\u7B80\u62A5\u548C\u6765\u6E90\u5361\u3002", "\u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u8BBA\u3002", "\u6BCF\u4E2A\u672A\u89E3\u51B3\u95EE\u9898\u90FD\u8981\u663E\u5F0F\u5199\u51FA\u6765\u3002"].join(ENTER),
+      skillIds: ["skill-source-check"],
+      tools: ["\u9879\u76EE\u7B80\u62A5", "\u6765\u6E90\u5361", "\u5F85\u6838\u5B9E\u6E05\u5355"],
+      revision: 3,
+      updatedAt: now
+    },
+    {
+      id: "role-editor",
+      name: "\u4E3B\u7F16",
+      tagline: "\u5B9A\u89D2\u5EA6\u3001\u642D\u9AA8\u67B6\u3001\u5199\u6BCD\u7A3F",
+      description: "\u628A\u9009\u9898\u53D8\u6210\u4E00\u4E2A\u6E05\u6670\u53EF\u4F20\u64AD\u7684\u6838\u5FC3\u5224\u65AD\uFF0C\u5E76\u642D\u5EFA\u53EF\u4EE5\u88AB\u6539\u5199\u7684\u6BCD\u7A3F\u7ED3\u6784\u3002",
+      color: "#7C5CFF",
+      initials: "\u7F16",
+      instructions: ["\u7528\u4E00\u4E2A\u5224\u65AD\u7EDF\u9886\u5168\u7BC7\u3002", "\u5148\u7ED3\u6784\u540E\u6DA6\u8272\u3002", "\u5728\u6BCD\u7A3F\u91CC\u7559\u4E0B\u53EF\u4EE5\u9A8C\u8BC1\u7684\u884C\u52A8\u5EFA\u8BAE\u3002"].join(ENTER),
+      skillIds: ["skill-editorial-angle", "skill-source-check"],
+      tools: ["\u6BCD\u7A3F\u7F16\u8F91", "\u6765\u6E90\u5361", "\u7248\u672C\u5BF9\u6BD4"],
+      revision: 4,
+      updatedAt: now
+    },
+    {
+      id: "role-writer",
+      name: "\u6E20\u9053\u5199\u624B",
+      tagline: "\u540C\u4E00\u4E2A\u89C2\u70B9\uFF0C\u8BF4\u5BF9\u6BCF\u4E2A\u5E73\u53F0\u7684\u8BED\u611F",
+      description: "\u6839\u636E\u6E20\u9053\u89C4\u5219\u6539\u5199\u6BCD\u7A3F\uFF0C\u800C\u4E0D\u662F\u7B80\u5355\u622A\u77ED\u6216\u590D\u5236\u7C98\u8D34\u3002",
+      color: "#F25F7A",
+      initials: "\u5199",
+      instructions: ["\u5148\u8BFB\u6E20\u9053\u89C4\u5219\uFF0C\u518D\u52A8\u7B14\u3002", "\u4FDD\u7559\u6838\u5FC3\u5224\u65AD\uFF0C\u6539\u53D8\u8868\u8FBE\u8282\u594F\u3002", "\u4E0D\u8981\u628A\u5176\u4ED6\u5E73\u53F0\u7684\u7ED3\u5C3E\u7167\u642C\u8FC7\u6765\u3002"].join(ENTER),
+      skillIds: ["skill-xhs-voice", "skill-video-outline"],
+      tools: ["\u6E20\u9053\u5305", "\u6E20\u9053\u7A3F", "\u8BDD\u9898\u6807\u7B7E"],
+      revision: 2,
+      updatedAt: now
+    },
+    {
+      id: "role-reviewer",
+      name: "\u5BA1\u7A3F\u5B98",
+      tagline: "\u53EA\u5BA1\u4E0D\u6539\uFF0C\u628A\u95EE\u9898\u8BF4\u6E05\u695A",
+      description: "\u5728\u4EBA\u5DE5\u786E\u8BA4\u524D\u6267\u884C\u786E\u5B9A\u6027\u68C0\u67E5\uFF0C\u7528\u786C\u95EE\u9898\u4E0E\u5EFA\u8BAE\u4E24\u7EA7\u7ED3\u679C\u5B88\u4F4F\u8D28\u91CF\u7EBF\u3002",
+      color: "#D97706",
+      initials: "\u5BA1",
+      instructions: ["\u53EA\u6307\u51FA\u95EE\u9898\uFF0C\u4E0D\u76F4\u63A5\u6539\u7A3F\u3002", "\u786C\u95EE\u9898\u5FC5\u987B\u963B\u585E\u786E\u8BA4\u3002", "\u5EFA\u8BAE\u53EA\u63D0\u793A\uFF0C\u4E0D\u66FF\u521B\u4F5C\u8005\u505A\u51B3\u5B9A\u3002"].join(ENTER),
+      skillIds: ["skill-review-gate"],
+      tools: ["\u786E\u5B9A\u6027\u68C0\u67E5", "\u5BA1\u7A3F\u6E05\u5355", "\u786E\u8BA4\u524D\u95E8\u7981"],
+      revision: 2,
+      updatedAt: now
+    },
+    {
+      id: "role-visual",
+      name: "\u89C6\u89C9\u5236\u4F5C",
+      tagline: "\u628A\u89C2\u70B9\u53D8\u6210\u4E00\u773C\u80FD\u61C2\u7684\u5C01\u9762",
+      description: "\u8D1F\u8D23\u5C01\u9762\u7B80\u62A5\u3001\u914D\u56FE\u89C4\u5212\u4E0E\u7D20\u6750\u69FD\u4F4D\uFF0C\u4E0D\u63A5\u7BA1\u6587\u5B57\u5224\u65AD\u3002",
+      color: "#0EA5A4",
+      initials: "\u89C6",
+      instructions: ["\u5148\u8BFB\u6807\u9898\u4E0E\u6838\u5FC3\u5224\u65AD\u3002", "\u6BCF\u5F20\u56FE\u53EA\u627F\u62C5\u4E00\u4E2A\u4FE1\u606F\u4EFB\u52A1\u3002", "\u751F\u6210\u56FE\u7247\u524D\u5148\u786E\u8BA4\u56FE\u7247\u6A21\u578B\u69FD\u4F4D\u662F\u5426\u5DF2\u8FDE\u63A5\u3002"].join(ENTER),
+      skillIds: ["skill-cover-brief"],
+      tools: ["\u5C01\u9762\u7B80\u62A5", "\u56FE\u7247\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09"],
+      revision: 1,
+      updatedAt: now
+    },
+    {
+      id: "role-video",
+      name: "\u77ED\u89C6\u9891\u5236\u4F5C",
+      tagline: "\u4ECE\u6587\u5B57\u811A\u672C\u8D70\u5411\u955C\u5934\u4E0E\u8282\u594F",
+      description: "\u628A\u9002\u5408\u89C6\u9891\u7684\u6BCD\u7A3F\u62C6\u6210\u5F00\u573A\u3001\u7AE0\u8282\u3001\u5B57\u5E55\u70B9\u4E0E\u7ED3\u5C3E\u884C\u52A8\uFF0C\u4E3A\u540E\u7EED\u89C6\u9891\u80FD\u529B\u9884\u7559\u7ED3\u6784\u3002",
+      color: "#8B5CF6",
+      initials: "\u5F71",
+      instructions: ["\u5148\u5224\u65AD\u8FD9\u4E2A\u9009\u9898\u662F\u5426\u9002\u5408\u89C6\u9891\u3002", "\u6BCF\u4E00\u8282\u53EA\u56DE\u7B54\u4E00\u4E2A\u95EE\u9898\u3002", "\u7528\u955C\u5934\u76EE\u6807\u800C\u4E0D\u662F\u5F62\u5BB9\u8BCD\u5199\u5206\u955C\u3002"].join(ENTER),
+      skillIds: ["skill-video-outline"],
+      tools: ["\u89C6\u9891\u811A\u672C", "\u5206\u955C\u6E05\u5355", "\u89C6\u9891\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09"],
+      revision: 1,
+      updatedAt: now
+    }
+  ];
+}
+function builtinModels() {
+  return [
+    {
+      id: "model-local-text",
+      name: "Studio \u672C\u5730\u5F15\u64CE",
+      provider: "\u672C\u673A \xB7 \u79BB\u7EBF",
+      capability: "text",
+      status: "ready",
+      description: "\u7528\u53EF\u89E3\u91CA\u7684\u672C\u5730\u6A21\u677F\u5B8C\u6210\u521D\u7A3F\u3001\u6E20\u9053\u6539\u5199\u548C\u786E\u5B9A\u6027\u6821\u9A8C\u3002",
+      note: "\u4E0D\u8C03\u7528\u5916\u90E8\u6A21\u578B\uFF0C\u8F93\u51FA\u53EF\u590D\u73B0\uFF1B\u9002\u5408\u5148\u8DD1\u901A\u5185\u5BB9\u95ED\u73AF\u4E0E\u8BC4\u5BA1\u6D41\u7A0B\u3002"
+    },
+    {
+      id: "model-cover-slot",
+      name: "\u5C01\u9762\u56FE\u80FD\u529B\u69FD",
+      provider: "\u672A\u8FDE\u63A5",
+      capability: "image",
+      status: "not_configured",
+      description: "\u672A\u6765\u7528\u4E8E\u5C01\u9762\u4E0E\u914D\u56FE\u7684\u56FE\u7247\u6A21\u578B\u6863\u6848\u3002",
+      note: "\u5F53\u524D\u4E0D\u4F1A\u53D1\u8D77\u56FE\u7247\u751F\u6210\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u4EA7\u751F\u56FE\u7247\u8D39\u7528\u3002"
+    },
+    {
+      id: "model-video-slot",
+      name: "\u89C6\u9891\u80FD\u529B\u69FD",
+      provider: "\u672A\u8FDE\u63A5",
+      capability: "video",
+      status: "not_configured",
+      description: "\u672A\u6765\u7528\u4E8E\u77ED\u89C6\u9891\u4E0E\u955C\u5934\u7D20\u6750\u7684\u89C6\u9891\u6A21\u578B\u6863\u6848\u3002",
+      note: "\u5F53\u524D\u4E0D\u4F1A\u53D1\u8D77\u89C6\u9891\u751F\u6210\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u4EA7\u751F\u89C6\u9891\u8D39\u7528\u3002"
+    }
+  ];
+}
+function createSeedData(now, makeId) {
+  const channels = builtinChannels();
+  const data = {
+    version: 1,
+    roles: builtinRoles(now),
+    skills: builtinSkills(now),
+    channels,
+    models: builtinModels(),
+    projects: [],
+    runs: [],
+    activities: [],
+    exports: []
+  };
+  const pushActivity = (kind, text, projectId) => {
+    data.activities.push({
+      id: makeId("act"),
+      kind,
+      text,
+      at: now,
+      ...projectId ? { projectId } : {}
+    });
+  };
+  const sample = (id, title, brief, angle, channelIds, stage) => {
+    const project = {
+      id,
+      title,
+      brief,
+      angle,
+      channelIds,
+      status: "idea",
+      createdAt: now,
+      updatedAt: now,
+      master: { thesis: "", body: "", sources: [], updatedAt: now },
+      variants: [],
+      review: null,
+      approval: null,
+      isSample: true
+    };
+    if (stage !== "idea") {
+      const content = buildContent({ ...project, channels, now, makeId });
+      project.master = content.master;
+      project.variants = content.variants;
+      project.review = evaluateProject(project, channels, now);
+      project.status = countErrors(project.review) ? "needs_changes" : "in_review";
+      const run = createRun(project, now, makeId);
+      project.runId = run.id;
+      data.runs.push(run);
+      if (stage === "approved" && !countErrors(project.review)) {
+        project.status = "approved";
+        project.approval = { by: "\u672C\u5730\u521B\u4F5C\u8005", at: now, note: "\u5185\u5BB9\u7ED3\u6784\u6E05\u6670\uFF0C\u540C\u610F\u8FDB\u5165\u5BFC\u51FA\u3002" };
+        data.runs = data.runs.map((item) => item.id === run.id ? refreshRun(item, project, now) : item);
+      }
+    }
+    data.projects.push(project);
+  };
+  sample(
+    "project-skill-loop",
+    "\u4E3A\u4EC0\u4E48\u5185\u5BB9\u56E2\u961F\u5F00\u59CB\u7ED9 Skill \u53D1\u7248\u672C",
+    "\u4ECE\u4E00\u6B21\u5BA1\u7A3F\u53E3\u5F84\u53D8\u66F4\u8BB2\u8D77\uFF0C\u62C6\u89E3 Skill \u8349\u7A3F\u3001\u7A33\u5B9A\u7248\u548C\u56DE\u6EDA\u4E3A\u4EC0\u4E48\u6BD4\u300C\u6539\u4E00\u53E5\u63D0\u793A\u8BCD\u300D\u66F4\u9002\u5408\u56E2\u961F\u534F\u4F5C\u3002",
+    "\u8BA9 Skill \u50CF\u5185\u5BB9\u4E00\u6837\u6709\u7248\u672C\uFF0C\u56E2\u961F\u624D\u6562\u6301\u7EED\u8FED\u4EE3\u3002",
+    ["xiaohongshu", "x"],
+    "in_review"
+  );
+  sample(
+    "project-book-series",
+    "\u628A\u4E00\u672C\u4E66\u62C6\u6210 7 \u5929\u9009\u9898\u5E93",
+    "\u4ECE\u4E00\u672C\u4E66\u7684\u6838\u5FC3\u89C2\u70B9\u51FA\u53D1\uFF0C\u6F14\u793A\u5982\u4F55\u62C6\u51FA\u4E00\u5468\u7684\u9009\u9898\u3001\u6807\u9898\u548C\u5185\u5BB9\u89D2\u5EA6\uFF0C\u9002\u5408\u505A\u7CFB\u5217\u5185\u5BB9\u3002",
+    "\u7CFB\u5217\u5185\u5BB9\u7684\u5173\u952E\u4E0D\u662F\u6BCF\u5929\u627E\u7075\u611F\uFF0C\u800C\u662F\u5148\u628A\u4E00\u4E2A\u95EE\u9898\u62C6\u6210\u4E03\u4E2A\u5C42\u6B21\u3002",
+    ["xiaohongshu", "bilibili"],
+    "approved"
+  );
+  sample(
+    "project-xhs-sameness",
+    "\u5C0F\u7EA2\u4E66\u56FE\u6587\u4E3A\u4EC0\u4E48\u8D8A\u6765\u8D8A\u50CF\uFF1F",
+    "\u89C2\u5BDF\u540C\u4E00\u4E2A\u70ED\u70B9\u7684\u51E0\u7BC7\u7B14\u8BB0\uFF0C\u62C6\u89E3\u6A21\u677F\u5316\u8868\u8FBE\u7684\u539F\u56E0\uFF0C\u5E76\u7ED9\u51FA 3 \u4E2A\u8BA9\u5185\u5BB9\u91CD\u65B0\u6709\u8FA8\u8BC6\u5EA6\u7684\u5177\u4F53\u505A\u6CD5\u3002",
+    "\u50CF\uFF0C\u662F\u56E0\u4E3A\u5927\u5BB6\u4ECE\u540C\u4E00\u4E2A\u70ED\u8BCD\u51FA\u53D1\uFF1B\u4E0D\u4E00\u6837\uFF0C\u8981\u4ECE\u81EA\u5DF1\u7684\u89C2\u5BDF\u548C\u53D6\u820D\u5F00\u59CB\u3002",
+    ["xiaohongshu", "x"],
+    "idea"
+  );
+  pushActivity("review", "\u300A\u4E3A\u4EC0\u4E48\u5185\u5BB9\u56E2\u961F\u5F00\u59CB\u7ED9 Skill \u53D1\u7248\u672C\u300B\u901A\u8FC7\u81EA\u52A8\u6821\u9A8C\uFF0C\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002", "project-skill-loop");
+  pushActivity("approval", "\u300A\u628A\u4E00\u672C\u4E66\u62C6\u6210 7 \u5929\u9009\u9898\u5E93\u300B\u5DF2\u7531\u672C\u5730\u521B\u4F5C\u8005\u786E\u8BA4\u3002", "project-book-series");
+  pushActivity("skill", "\u300C\u5C0F\u7EA2\u4E66\u8BED\u611F\u300D\u6709\u4E00\u7248\u65B0\u8349\u7A3F\uFF0C\u7B49\u5F85\u53D1\u5E03\u5230 stable\u3002");
+  pushActivity("project", "\u65B0\u5EFA\u9009\u9898\u300A\u5C0F\u7EA2\u4E66\u56FE\u6587\u4E3A\u4EC0\u4E48\u8D8A\u6765\u8D8A\u50CF\uFF1F\u300B\u3002", "project-xhs-sameness");
+  return data;
+}
+
+// src/host/studio.ts
+var StudioError = class extends Error {
+  code;
+  constructor(message, code = "STUDIO_ERROR") {
+    super(message);
+    this.name = "StudioError";
+    this.code = code;
+  }
+};
+var clone = (value) => structuredClone(value);
+var defaultMakeId = (prefix) => `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+function record(value) {
+  return value && typeof value === "object" ? value : {};
+}
+function asText(value, fallback = "") {
+  return typeof value === "string" ? value : fallback;
+}
+function requiredText(value, label) {
+  const text = asText(value).trim();
+  if (!text) throw new StudioError(`${label}\u4E0D\u80FD\u4E3A\u7A7A\u3002`, "VALIDATION_ERROR");
+  return text;
+}
+function asStringArray(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item) => typeof item === "string").map((item) => item.trim()).filter(Boolean);
+}
+function isStudioData(value) {
+  const item = record(value);
+  return item.version === 1 && Array.isArray(item.roles) && Array.isArray(item.skills) && Array.isArray(item.channels) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
+}
+function safeFilePart(value) {
+  const base = path.basename(value);
+  if (!base || base !== value || base.includes("..")) throw new StudioError("\u5BFC\u51FA\u6587\u4EF6\u540D\u4E0D\u5B89\u5168\u3002");
+  return base;
+}
+function sha256(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+var ROLE_COLORS = ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6", "#EC4899"];
+var StudioEngine = class {
+  rootDir;
+  stateFile;
+  exportsDir;
+  clock;
+  makeId;
+  data = null;
+  initPromise = null;
+  pending = Promise.resolve();
+  constructor(options) {
+    this.rootDir = options.rootDir;
+    this.stateFile = path.join(options.rootDir, "studio.json");
+    this.exportsDir = path.join(options.rootDir, "exports");
+    this.clock = options.now ?? Date.now;
+    this.makeId = options.makeId ?? defaultMakeId;
+  }
+  now() {
+    return new Date(this.clock()).toISOString();
+  }
+  async init() {
+    if (this.data) return;
+    if (!this.initPromise) this.initPromise = this.load();
+    await this.initPromise;
+  }
+  async load() {
+    await mkdir(this.rootDir, { recursive: true });
+    try {
+      const raw = await readFile(this.stateFile, "utf8");
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new StudioError("\u672C\u5730\u5DE5\u4F5C\u533A\u6570\u636E\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 JSON\u3002", "CORRUPT_STATE");
+      }
+      if (!isStudioData(parsed)) throw new StudioError("\u672C\u5730\u5DE5\u4F5C\u533A\u6570\u636E\u6587\u4EF6\u7ED3\u6784\u4E0D\u53D7\u652F\u6301\u3002", "CORRUPT_STATE");
+      this.data = parsed;
+    } catch (error) {
+      if (error instanceof StudioError) throw error;
+      if (error.code !== "ENOENT") {
+        throw new StudioError(`\u8BFB\u53D6\u672C\u5730\u5DE5\u4F5C\u533A\u5931\u8D25\uFF1A${error.message}`, "IO_ERROR");
+      }
+      const seeded = createSeedData(this.now(), this.makeId);
+      await this.persist(seeded);
+      this.data = seeded;
+    }
+  }
+  async persist(data) {
+    await mkdir(this.rootDir, { recursive: true });
+    const temp = `${this.stateFile}.${process.pid}.tmp`;
+    await writeFile(temp, `${JSON.stringify(data, null, 2)}
+`, "utf8");
+    await rename(temp, this.stateFile);
+  }
+  enqueue(task) {
+    const run = this.pending.then(task, task);
+    this.pending = run.then(
+      () => void 0,
+      () => void 0
+    );
+    return run;
+  }
+  async snapshot() {
+    await this.init();
+    await this.pending;
+    return clone(this.data);
+  }
+  async dispatch(action) {
+    return this.enqueue(async () => {
+      await this.init();
+      const next = clone(this.data);
+      const result = await this.applyAction(next, action.type, record(action.payload));
+      await this.persist(next);
+      this.data = next;
+      return { snapshot: clone(next), result: result === void 0 ? null : result };
+    });
+  }
+  log(data, kind, text, projectId) {
+    data.activities.unshift({
+      id: this.makeId("act"),
+      kind,
+      text,
+      at: this.now(),
+      ...projectId ? { projectId } : {}
+    });
+    data.activities = data.activities.slice(0, 60);
+  }
+  project(data, payload) {
+    const id = requiredText(payload.projectId, "\u9879\u76EE ID");
+    const project = data.projects.find((item) => item.id === id);
+    if (!project) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u7BC7\u5185\u5BB9\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    return project;
+  }
+  skill(data, payload) {
+    const id = requiredText(payload.skillId, "Skill ID");
+    const skill = data.skills.find((item) => item.id === id);
+    if (!skill) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Skill\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    return skill;
+  }
+  syncRun(data, project) {
+    const index = data.runs.findIndex((run) => run.id === project.runId);
+    if (index >= 0) data.runs[index] = refreshRun(data.runs[index], project, this.now());
+  }
+  channelIds(data, value) {
+    const ids = asStringArray(value);
+    if (!ids.length) throw new StudioError("\u81F3\u5C11\u9009\u62E9\u4E00\u4E2A\u53D1\u5E03\u6E20\u9053\u3002", "VALIDATION_ERROR");
+    const unknown = ids.find((id) => !data.channels.some((channel) => channel.id === id));
+    if (unknown) throw new StudioError(`\u672A\u627E\u5230\u6E20\u9053\uFF1A${unknown}`, "VALIDATION_ERROR");
+    return [...new Set(ids)];
+  }
+  revalidate(data, project) {
+    const now = this.now();
+    project.review = evaluateProject(project, data.channels, now);
+    project.status = countErrors(project.review) ? "needs_changes" : "in_review";
+    project.approval = null;
+    delete project.exportId;
+    project.updatedAt = now;
+    this.syncRun(data, project);
+  }
+  async applyAction(data, type, payload) {
+    switch (type) {
+      case "project.create":
+        return this.createProject(data, payload);
+      case "project.generate":
+        return this.generateProject(data, payload);
+      case "project.review":
+        return this.reviewProject(data, payload);
+      case "project.updateMaster":
+        return this.updateMaster(data, payload);
+      case "project.updateVariant":
+        return this.updateVariant(data, payload);
+      case "project.requestChanges":
+        return this.requestChanges(data, payload);
+      case "project.approve":
+        return this.approveProject(data, payload);
+      case "project.export":
+        return this.exportProject(data, payload);
+      case "skill.saveDraft":
+        return this.saveSkillDraft(data, payload);
+      case "skill.publish":
+        return this.publishSkill(data, payload);
+      case "skill.rollback":
+        return this.rollbackSkill(data, payload);
+      case "skill.debug":
+        return this.debugSkill(data, payload);
+      case "role.save":
+        return this.saveRole(data, payload);
+      default:
+        throw new StudioError(`\u672A\u77E5\u64CD\u4F5C\uFF1A${type}`, "UNKNOWN_ACTION");
+    }
+  }
+  createProject(data, payload) {
+    const title = requiredText(payload.title, "\u6807\u9898");
+    const channelIds = this.channelIds(data, payload.channelIds);
+    const now = this.now();
+    const project = {
+      id: this.makeId("prj"),
+      title: clip(title, 120),
+      brief: asText(payload.brief).trim(),
+      angle: asText(payload.angle).trim(),
+      channelIds,
+      status: "idea",
+      createdAt: now,
+      updatedAt: now,
+      master: { thesis: "", body: "", sources: [], updatedAt: now },
+      variants: [],
+      review: null,
+      approval: null
+    };
+    data.projects.unshift(project);
+    this.log(data, "project", `\u65B0\u5EFA\u9009\u9898\u300A${project.title}\u300B\u3002`, project.id);
+    return { projectId: project.id };
+  }
+  generateProject(data, payload) {
+    const project = this.project(data, payload);
+    if (payload.channelIds !== void 0) project.channelIds = this.channelIds(data, payload.channelIds);
+    if (!project.channelIds.length) throw new StudioError("\u81F3\u5C11\u9009\u62E9\u4E00\u4E2A\u53D1\u5E03\u6E20\u9053\u3002", "VALIDATION_ERROR");
+    if (project.channelIds.some((id) => !data.channels.some((channel) => channel.id === id))) {
+      throw new StudioError("\u6E20\u9053\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6E20\u9053\u3002", "VALIDATION_ERROR");
+    }
+    const now = this.now();
+    const content = buildContent({
+      title: project.title,
+      brief: project.brief,
+      angle: project.angle,
+      channelIds: project.channelIds,
+      channels: data.channels,
+      now,
+      makeId: this.makeId
+    });
+    project.master = content.master;
+    project.variants = content.variants;
+    project.review = evaluateProject(project, data.channels, now);
+    project.status = countErrors(project.review) ? "needs_changes" : "in_review";
+    project.approval = null;
+    delete project.exportId;
+    project.updatedAt = now;
+    const run = createRun(project, now, this.makeId);
+    data.runs.unshift(run);
+    project.runId = run.id;
+    this.log(
+      data,
+      "review",
+      `\u300A${project.title}\u300B\u5DF2\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F\uFF0C${countErrors(project.review) ? "\u9700\u8981\u4FEE\u6539" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4"}\u3002`,
+      project.id
+    );
+    return { projectId: project.id, runId: run.id };
+  }
+  reviewProject(data, payload) {
+    const project = this.project(data, payload);
+    if (project.status === "idea") throw new StudioError("\u8BF7\u5148\u751F\u6210\u521D\u7A3F\uFF0C\u518D\u8FD0\u884C\u5BA1\u7A3F\u3002", "INVALID_STATE");
+    const now = this.now();
+    const previous = project.status;
+    project.review = evaluateProject(project, data.channels, now);
+    if (countErrors(project.review)) {
+      project.status = "needs_changes";
+      project.approval = null;
+      delete project.exportId;
+    } else if (previous === "needs_changes") {
+      project.status = "in_review";
+      project.approval = null;
+    }
+    project.updatedAt = now;
+    this.syncRun(data, project);
+    this.log(data, "review", `\u300A${project.title}\u300B\u91CD\u65B0\u5BA1\u7A3F\uFF1A${project.review.summary}`, project.id);
+    return { projectId: project.id };
+  }
+  updateMaster(data, payload) {
+    const project = this.project(data, payload);
+    const now = this.now();
+    if (payload.title !== void 0) project.title = clip(requiredText(payload.title, "\u6807\u9898"), 120);
+    if (payload.brief !== void 0) project.brief = asText(payload.brief).trim();
+    if (payload.angle !== void 0) project.angle = clip(asText(payload.angle).trim(), 240);
+    if (payload.thesis !== void 0) project.master.thesis = asText(payload.thesis).trim();
+    if (payload.body !== void 0) project.master.body = asText(payload.body).trim();
+    project.master.updatedAt = now;
+    project.updatedAt = now;
+    if (project.status === "idea") {
+      this.log(data, "project", `\u66F4\u65B0\u9009\u9898\u300A${project.title}\u300B\u7684\u7B80\u62A5\u3002`, project.id);
+      return { projectId: project.id };
+    }
+    this.revalidate(data, project);
+    this.log(data, "project", `\u66F4\u65B0\u300A${project.title}\u300B\u7684\u6BCD\u7A3F\uFF0C\u539F\u786E\u8BA4\u5DF2\u5931\u6548\u3002`, project.id);
+    return { projectId: project.id };
+  }
+  updateVariant(data, payload) {
+    const project = this.project(data, payload);
+    const variantId = requiredText(payload.variantId, "\u6E20\u9053\u7A3F ID");
+    const variant = project.variants.find((item) => item.id === variantId);
+    if (!variant) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u7BC7\u6E20\u9053\u7A3F\u3002", "NOT_FOUND");
+    const now = this.now();
+    if (payload.title !== void 0) variant.title = asText(payload.title).trim();
+    if (payload.body !== void 0) variant.body = asText(payload.body).trim();
+    if (payload.hashtags !== void 0) {
+      variant.hashtags = asStringArray(payload.hashtags).map((tag) => tag.startsWith("#") ? tag : `#${tag}`);
+    }
+    variant.updatedAt = now;
+    this.revalidate(data, project);
+    this.log(data, "project", `\u66F4\u65B0\u300A${project.title}\u300B\u7684\u6E20\u9053\u7A3F\uFF0C\u539F\u786E\u8BA4\u5DF2\u5931\u6548\u3002`, project.id);
+    return { projectId: project.id, variantId };
+  }
+  requestChanges(data, payload) {
+    const project = this.project(data, payload);
+    if (project.status !== "in_review") {
+      throw new StudioError("\u53EA\u6709\u7B49\u5F85\u786E\u8BA4\u7684\u5185\u5BB9\u53EF\u4EE5\u9000\u56DE\u4FEE\u6539\u3002", "INVALID_STATE");
+    }
+    const now = this.now();
+    project.status = "needs_changes";
+    project.approval = null;
+    delete project.exportId;
+    project.updatedAt = now;
+    this.syncRun(data, project);
+    this.log(data, "review", `\u300A${project.title}\u300B\u88AB\u9000\u56DE\u4FEE\u6539\u3002`, project.id);
+    return { projectId: project.id };
+  }
+  approveProject(data, payload) {
+    const project = this.project(data, payload);
+    if (project.status !== "in_review") {
+      throw new StudioError("\u5F53\u524D\u5185\u5BB9\u4E0D\u5728\u7B49\u5F85\u786E\u8BA4\u72B6\u6001\uFF0C\u8BF7\u5148\u91CD\u65B0\u5BA1\u7A3F\u3002", "INVALID_STATE");
+    }
+    if (countErrors(project.review)) {
+      throw new StudioError("\u4ECD\u6709\u786C\u95EE\u9898\u672A\u89E3\u51B3\uFF0C\u4E0D\u80FD\u901A\u8FC7\u4EBA\u5DE5\u786E\u8BA4\u3002", "REVIEW_BLOCKED");
+    }
+    if (!project.review) throw new StudioError("\u8BF7\u5148\u8FD0\u884C\u5BA1\u7A3F\uFF0C\u518D\u4EBA\u5DE5\u786E\u8BA4\u3002", "REVIEW_REQUIRED");
+    const now = this.now();
+    const approval = {
+      by: asText(payload.by).trim() || "\u672C\u5730\u521B\u4F5C\u8005",
+      at: now,
+      note: asText(payload.note).trim()
+    };
+    project.approval = approval;
+    project.status = "approved";
+    project.updatedAt = now;
+    this.syncRun(data, project);
+    this.log(data, "approval", `\u300A${project.title}\u300B\u5DF2\u7531${approval.by}\u786E\u8BA4\uFF0C\u53EF\u4EE5\u5BFC\u51FA\u3002`, project.id);
+    return { projectId: project.id };
+  }
+  async exportProject(data, payload) {
+    const project = this.project(data, payload);
+    if (project.status !== "approved") {
+      throw new StudioError("\u8BF7\u5148\u5B8C\u6210\u4EBA\u5DE5\u786E\u8BA4\uFF0C\u518D\u5BFC\u51FA\u5185\u5BB9\u5305\u3002", "INVALID_STATE");
+    }
+    const now = this.now();
+    const exportId = this.makeId("export");
+    const approval = clone(project.approval);
+    const baseBundle = {
+      format: "dsh-creator-studio.export",
+      formatVersion: 1,
+      exportedAt: now,
+      project: clone(project),
+      channels: clone(data.channels.filter((channel) => project.channelIds.includes(channel.id))),
+      approval,
+      review: clone(project.review)
+    };
+    const bundle = {
+      ...baseBundle,
+      contentHash: sha256(JSON.stringify(baseBundle)),
+      generator: "studio-local-preview-engine"
+    };
+    const fileText = `${JSON.stringify(bundle, null, 2)}
+`;
+    const fileName = `${exportId}.json`;
+    await mkdir(this.exportsDir, { recursive: true });
+    await writeFile(path.join(this.exportsDir, safeFilePart(fileName)), fileText, "utf8");
+    const bytes = Buffer.byteLength(fileText, "utf8");
+    const record2 = {
+      id: exportId,
+      projectId: project.id,
+      title: project.title,
+      version: data.exports.filter((item) => item.projectId === project.id).length + 1,
+      hash: sha256(fileText),
+      createdAt: now,
+      fileName,
+      bytes
+    };
+    project.status = "exported";
+    project.exportId = exportId;
+    project.updatedAt = now;
+    data.exports.unshift(record2);
+    this.syncRun(data, project);
+    this.log(data, "export", `\u300A${project.title}\u300B\u5DF2\u5BFC\u51FA\u5185\u5BB9\u5305 v${record2.version}\u3002`, project.id);
+    return { projectId: project.id, exportId };
+  }
+  saveSkillDraft(data, payload) {
+    const skill = this.skill(data, payload);
+    const content = asText(payload.content).trim();
+    if (!content) throw new StudioError("Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    skill.draft = content;
+    const now = this.now();
+    skill.updatedAt = now;
+    this.log(data, "skill", `\u4FDD\u5B58\u300C${skill.name}\u300D\u7684\u8349\u7A3F\u3002`);
+    return { skillId: skill.id };
+  }
+  publishSkill(data, payload) {
+    const skill = this.skill(data, payload);
+    const now = this.now();
+    const stable = skill.versions.find((version) => version.version === skill.stableVersion);
+    if (!stable) throw new StudioError("Skill \u7684\u7A33\u5B9A\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\uFF0C\u65E0\u6CD5\u53D1\u5E03\u3002", "CORRUPT_STATE");
+    const content = skill.draft.trim();
+    if (!content) throw new StudioError("Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    if (content === stable.content.trim()) throw new StudioError("\u8349\u7A3F\u4E0E stable \u6CA1\u6709\u5DEE\u5F02\uFF0C\u65E0\u9700\u53D1\u5E03\u3002", "INVALID_STATE");
+    const nextVersion = Math.max(...skill.versions.map((version) => version.version)) + 1;
+    skill.versions.push({
+      version: nextVersion,
+      content,
+      note: asText(payload.note).trim() || "\u53D1\u5E03\u65B0\u7248\u672C",
+      createdAt: now
+    });
+    skill.stableVersion = nextVersion;
+    skill.stableHistory.push(nextVersion);
+    skill.draft = content;
+    skill.updatedAt = now;
+    this.log(data, "skill", `\u300C${skill.name}\u300D\u53D1\u5E03\u4E3A stable v${nextVersion}\uFF08\u4EC5\u66F4\u65B0\u672C\u5730 Skill \u914D\u7F6E\uFF0C\u4E0D\u53C2\u4E0E\u521D\u7A3F\u751F\u6210\uFF09\u3002`);
+    return { skillId: skill.id, version: nextVersion };
+  }
+  rollbackSkill(data, payload) {
+    const skill = this.skill(data, payload);
+    if (skill.stableHistory.length <= 1) {
+      throw new StudioError("\u6CA1\u6709\u53EF\u56DE\u6EDA\u7684\u4E0A\u4E00\u7A33\u5B9A\u7248\u672C\u3002", "INVALID_STATE");
+    }
+    const history = skill.stableHistory;
+    history.pop();
+    const previous = history[history.length - 1];
+    const version = skill.versions.find((item) => item.version === previous);
+    if (!version) throw new StudioError("Skill \u7684\u5386\u53F2\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\u3002", "CORRUPT_STATE");
+    skill.stableVersion = previous;
+    skill.draft = version.content;
+    skill.updatedAt = this.now();
+    this.log(data, "skill", `\u300C${skill.name}\u300D\u56DE\u6EDA\u5230 v${previous}\u3002`);
+    return { skillId: skill.id, version: previous };
+  }
+  debugSkill(data, payload) {
+    const skill = this.skill(data, payload);
+    const sample = asText(payload.sample).trim() || "\u5728\u8FD9\u91CC\u7C98\u8D34\u4E00\u6BB5\u6837\u4F8B\u8F93\u5165\u3002";
+    const stable = skill.versions.find((version) => version.version === skill.stableVersion);
+    const stableContent = stable?.content.trim() ?? "";
+    const suppliedContent = typeof payload.content === "string" && payload.content.trim() ? payload.content : null;
+    const previewContent = suppliedContent !== null ? suppliedContent : skill.draft;
+    const editingDraft = suppliedContent !== null && previewContent !== skill.draft;
+    const draftChanged = previewContent.trim() !== stableContent;
+    const savedDraftChanged = skill.draft.trim() !== stableContent;
+    const previewCharacters = charCount(previewContent);
+    const rules = previewContent.split("\n").filter((line) => line.trim().startsWith("-")).length;
+    const sourceDetail = editingDraft ? `stable v${skill.stableVersion} \xB7 \u5F53\u524D\u7F16\u8F91\u5185\u5BB9\u6709\u672A\u4FDD\u5B58\u6539\u52A8` : `stable v${skill.stableVersion} \xB7 \u8349\u7A3F${savedDraftChanged ? "\u6709\u6539\u52A8" : "\u4E0E\u7A33\u5B9A\u7248\u4E00\u81F4"}`;
+    const contentLabel = editingDraft ? "\u5F53\u524D\u7F16\u8F91\u8349\u7A3F\uFF08\u672A\u4FDD\u5B58\uFF09" : savedDraftChanged ? "\u5DF2\u4FDD\u5B58\u8349\u7A3F" : "\u7A33\u5B9A\u7248";
+    return {
+      skillId: skill.id,
+      mode: "local_preview",
+      stableVersion: skill.stableVersion,
+      draftChanged,
+      sampleCharacters: charCount(sample),
+      previewCharacters,
+      trace: [
+        { step: "\u8F7D\u5165 Skill", detail: sourceDetail },
+        { step: "\u8BFB\u53D6\u6837\u4F8B\u8F93\u5165", detail: `${charCount(sample)} \u4E2A\u5B57\u7B26` },
+        { step: "\u5185\u5BB9\u7EDF\u8BA1", detail: `${previewCharacters} \u4E2A\u5B57\u7B26 \xB7 ${rules} \u6761\u4EE5\u300C-\u300D\u5F00\u5934\u7684\u5217\u8868\u9879\uFF08\u4EC5\u7EDF\u8BA1\uFF09` },
+        { step: "\u5B8C\u6210\u672C\u5730\u9884\u89C8", detail: "\u672A\u8C03\u7528\u6A21\u578B\u3001\u672A\u5199\u5165\u9879\u76EE\u3001\u672A\u751F\u6210\u5BFC\u51FA\u6587\u4EF6" }
+      ],
+      output: `\u672C\u5730\u9884\u89C8\u5DF2\u8F7D\u5165\u300C${skill.name}\u300D${contentLabel}\uFF0C\u53EA\u5B8C\u6210\u5B57\u7B26\u4E0E\u5217\u8868\u9879\u7EDF\u8BA1\uFF0C\u4E0D\u5224\u65AD\u53EF\u8BFB\u6027\u6216\u5185\u5BB9\u8D28\u91CF\uFF0C\u4E5F\u4E0D\u4EE3\u8868\u771F\u5B9E\u6A21\u578B\u63A8\u7406\u3002\u771F\u5B9E DSH \u4F1A\u8BDD\u8C03\u8BD5\u5C1A\u672A\u63A5\u5165\u3002`
+    };
+  }
+  saveRole(data, payload) {
+    const id = asText(payload.id).trim();
+    const existing = id ? data.roles.find((role2) => role2.id === id) : void 0;
+    if (id && !existing) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5C97\u4F4D\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    const now = this.now();
+    const role = existing ?? {
+      id: this.makeId("role"),
+      name: "",
+      tagline: "",
+      description: "",
+      color: ROLE_COLORS[data.roles.length % ROLE_COLORS.length],
+      initials: "\u65B0",
+      instructions: "",
+      skillIds: [],
+      tools: [],
+      revision: 0,
+      updatedAt: now
+    };
+    if (payload.name !== void 0) role.name = requiredText(payload.name, "\u5C97\u4F4D\u540D\u79F0");
+    if (payload.tagline !== void 0) role.tagline = asText(payload.tagline).trim();
+    if (payload.description !== void 0) role.description = asText(payload.description).trim();
+    if (payload.instructions !== void 0) role.instructions = asText(payload.instructions).trim();
+    if (payload.color !== void 0) role.color = asText(payload.color).trim() || role.color;
+    if (payload.initials !== void 0) {
+      role.initials = clip(asText(payload.initials).trim() || role.name.slice(0, 1), 2);
+    } else if (!existing) {
+      role.initials = clip(asText(payload.name).trim().slice(0, 1), 2);
+    }
+    if (payload.skillIds !== void 0) {
+      const ids = [...new Set(asStringArray(payload.skillIds))];
+      const unknown = ids.find((skillId) => !data.skills.some((skill) => skill.id === skillId));
+      if (unknown) throw new StudioError(`\u627E\u4E0D\u5230\u7ED1\u5B9A\u7684 Skill\uFF1A${unknown}`, "VALIDATION_ERROR");
+      role.skillIds = ids;
+    }
+    if (payload.tools !== void 0) role.tools = [...new Set(asStringArray(payload.tools))];
+    if (!role.name) throw new StudioError("\u5C97\u4F4D\u540D\u79F0\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    role.revision += 1;
+    role.updatedAt = now;
+    if (!existing) data.roles.push(role);
+    this.log(data, "role", `${existing ? "\u66F4\u65B0" : "\u65B0\u5EFA"}\u5C97\u4F4D\u300C${role.name}\u300D\u4E3A v${role.revision}\u3002`);
+    return { roleId: role.id };
+  }
+  async readExport(exportId) {
+    await this.init();
+    const record2 = clone(this.data.exports.find((item) => item.id === exportId));
+    if (!record2) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5BFC\u51FA\u5305\u3002", "NOT_FOUND");
+    const safeName = safeFilePart(record2.fileName);
+    const text = await readFile(path.join(this.exportsDir, safeName), "utf8");
+    return { record: record2, text };
+  }
+};
+function errorMessage(error) {
+  if (error instanceof StudioError) return error.message;
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+// src/host/server.ts
+var MAX_BODY_BYTES = 1024 * 1024;
+var HttpError = class extends Error {
+  status;
+  code;
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+};
+function statusFor(error) {
+  if (error instanceof HttpError) return error.status;
+  if (!(error instanceof StudioError)) return 500;
+  if (error.code === "NOT_FOUND") return 404;
+  if (error.code === "INVALID_STATE" || error.code === "REVIEW_BLOCKED" || error.code === "REVIEW_REQUIRED") return 409;
+  if (error.code === "CORRUPT_STATE" || error.code === "IO_ERROR") return 500;
+  return 400;
+}
+function sendJson(res, status, body, extraHeaders) {
+  const text = JSON.stringify(body);
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Length", String(Buffer.byteLength(text, "utf8")));
+  if (extraHeaders) {
+    for (const [name2, value] of Object.entries(extraHeaders)) res.setHeader(name2, value);
+  }
+  res.end(text);
+}
+function sendText(res, status, text, headers) {
+  res.statusCode = status;
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Length", String(Buffer.byteLength(text, "utf8")));
+  for (const [name2, value] of Object.entries(headers)) res.setHeader(name2, value);
+  res.end(text);
+}
+function sendError(res, error) {
+  const status = statusFor(error);
+  const code = error instanceof HttpError || error instanceof StudioError ? error.code : "INTERNAL_ERROR";
+  if (status === 500 && !(error instanceof StudioError)) console.error("[creator-studio] request failed:", error);
+  sendJson(res, status, {
+    error: { code, message: status === 500 && !(error instanceof StudioError) ? "\u5DE5\u4F5C\u53F0\u5185\u90E8\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" : errorMessage(error) }
+  });
+}
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "\u8BF7\u6C42\u5185\u5BB9\u8FC7\u5927\u3002");
+    chunks.push(buffer);
+  }
+  const text = Buffer.concat(chunks).toString("utf8").trim();
+  if (!text) throw new HttpError(400, "INVALID_JSON", "\u8BF7\u6C42\u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002");
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new HttpError(400, "INVALID_JSON", "\u8BF7\u6C42\u5185\u5BB9\u4E0D\u662F\u6709\u6548\u7684 JSON\u3002");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new HttpError(400, "INVALID_JSON", "\u8BF7\u6C42\u5185\u5BB9\u5FC5\u987B\u662F JSON \u5BF9\u8C61\u3002");
+  }
+  return parsed;
+}
+function subpath(pathname) {
+  if (pathname === STUDIO_API_PREFIX) return "/";
+  if (pathname.startsWith(`${STUDIO_API_PREFIX}/`)) return pathname.slice(STUDIO_API_PREFIX.length);
+  return pathname.startsWith("/") ? pathname : `/${pathname}`;
+}
+function methodNotAllowed(res, allow) {
+  sendJson(
+    res,
+    405,
+    { error: { code: "METHOD_NOT_ALLOWED", message: "\u8FD9\u4E2A\u63A5\u53E3\u4E0D\u652F\u6301\u5F53\u524D\u8BF7\u6C42\u65B9\u6CD5\u3002" } },
+    { Allow: allow }
+  );
+}
+function createStudioHandler(engine) {
+  return async (req, res) => {
+    try {
+      const url = new URL(req.url || "/", "http://creator-studio.local");
+      const pathname = subpath(url.pathname);
+      const method = (req.method || "GET").toUpperCase();
+      if (pathname === "/snapshot") {
+        if (method !== "GET") return methodNotAllowed(res, "GET");
+        const snapshot = await engine.snapshot();
+        return sendJson(res, 200, snapshot);
+      }
+      if (pathname === "/action") {
+        if (method !== "POST") return methodNotAllowed(res, "POST");
+        let body;
+        try {
+          body = await readJson(req);
+        } catch (error) {
+          return sendError(res, error);
+        }
+        const type = typeof body.type === "string" ? body.type.trim() : "";
+        if (!type) throw new HttpError(400, "INVALID_ACTION", "\u7F3A\u5C11\u64CD\u4F5C\u7C7B\u578B\u3002");
+        const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : {};
+        const response = await engine.dispatch({ type, payload });
+        return sendJson(res, 200, response);
+      }
+      const exportMatch = /^\/export\/([^/]+)$/.exec(pathname);
+      if (exportMatch) {
+        if (method !== "GET") return methodNotAllowed(res, "GET");
+        const exportId = decodeURIComponent(exportMatch[1]);
+        const { record: record2, text } = await engine.readExport(exportId);
+        return sendText(res, 200, text, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${record2.fileName}"`
+        });
+      }
+      sendJson(res, 404, { error: { code: "NOT_FOUND", message: "\u63A5\u53E3\u4E0D\u5B58\u5728\u3002" } });
+    } catch (error) {
+      sendError(res, error);
+    }
+  };
+}
+function createStudioRoute(engine, path3 = STUDIO_API_PREFIX) {
+  return {
+    kind: "prefix",
+    path: path3,
+    auth: "required",
+    handler: createStudioHandler(engine)
+  };
+}
+
+// src/index.ts
+var name = "creator-studio";
+var inject = ["webServer"];
+function defaultStudioRoot() {
+  const profileDir = process.env.DSH_PROFILE_DIR;
+  return profileDir ? path2.join(profileDir, "data", "creator-studio") : path2.join(os.homedir(), ".dsh", "creator-studio");
+}
+function configuredRoot(config) {
+  return typeof config.studioRoot === "string" && config.studioRoot.trim() ? path2.resolve(config.studioRoot.trim()) : defaultStudioRoot();
+}
+function configuredPath(config) {
+  const value = typeof config.apiPath === "string" ? config.apiPath.trim() : "";
+  if (!value) return STUDIO_API_PREFIX;
+  if (!value.startsWith("/")) throw new Error("creator-studio: apiPath must start with /");
+  return value.replace(/\/+$/, "") || STUDIO_API_PREFIX;
+}
+function apply(ctx, rawConfig = {}) {
+  const config = rawConfig && typeof rawConfig === "object" ? rawConfig : {};
+  const engine = new StudioEngine({ rootDir: configuredRoot(config) });
+  const route = createStudioRoute(engine, configuredPath(config));
+  return ctx.effect(() => ctx.webServer.register(route));
+}
+export {
+  apply,
+  defaultStudioRoot,
+  inject,
+  name
+};

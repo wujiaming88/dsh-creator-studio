@@ -1,0 +1,18 @@
+flowchart TB
+  A["Skill 草稿 / 版本"] --> C["编译调试 Preset<br/>岗位人格 · 工具白名单 · 测试 Skill"]
+  B["测试岗位 + 样例输入"] --> C
+  C --> D["隔离 DSH 会话<br/>DebugRun 工作区"]
+  D --> E["sessionQuery 轨迹<br/>回合 · 消息 · Skill 加载 · 工具结果 · usage"]
+  E --> F["调试台<br/>输出 · 对比 · 费用"]
+  F -->|改草稿| A
+  F -->|满意后显式发布| G["stable"]
+  G --> H["正式运行<br/>运行开始时解析并快照"]
+  D -.->|不写| X["内容 / 审批 / 导出 / 定时"]
+  F -->|保存样例| I["DebugCase 样例<br/>M2 保存 · M3 批量断言"]
+
+  classDef debug fill:#e8f0fb,stroke:#5b7fb4,color:#19304f
+  classDef prod fill:#eef7ed,stroke:#6d9a65,color:#254026
+  classDef out fill:#f6f1e7,stroke:#b9a173,color:#514126
+  class A,B,C,D,E,F,I debug
+  class G,H prod
+  class X out

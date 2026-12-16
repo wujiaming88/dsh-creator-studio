@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="csIconPage" x1="10" y1="5" x2="27" y2="31" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6178F7"/>
+      <stop offset="1" stop-color="#3F55D8"/>
+    </linearGradient>
+    <linearGradient id="csIconSpark" x1="20" y1="19" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF967C"/>
+      <stop offset="1" stop-color="#F25F7A"/>
+    </linearGradient>
+  </defs>
+  <rect x="7.5" y="5" width="19" height="26" rx="4.6" fill="url(#csIconPage)"/>
+  <path d="M19.6 5.2h2.5c2.4 0 4.4 2 4.4 4.4v2.5" fill="#AAB8FF" opacity=".82"/>
+  <rect x="11.4" y="13.2" width="10.6" height="2.2" rx="1.1" fill="#FFFFFF" opacity=".95"/>
+  <rect x="11.4" y="18.2" width="6.8" height="2.2" rx="1.1" fill="#FFFFFF" opacity=".68"/>
+  <path d="M25.4 19.1c.55 3.25 1.85 4.65 5.15 5.2-3.3.55-4.6 1.95-5.15 5.2-.55-3.25-1.85-4.65-5.15-5.2 3.3-.55 4.6-1.95 5.15-5.2Z" fill="url(#csIconSpark)"/>
+</svg>

@@ -1,0 +1,4 @@
+- insert:
+    - id: creator-studio
+      name: '@wujiaming88/dsh-creator-studio'
+      config: {}

@@ -1,0 +1,6 @@
+node_modules/
+coverage/
+.studio-data/
+*.log
+.DS_Store
+.vitest/

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Creator Studio",
+    "description": "A local-first content production workbench for DSH. Start from a topic brief, generate a master draft plus channel drafts for Xiaohongshu, X and Bilibili, run deterministic review, confirm a version and export a JSON content pack. It also stores role settings and Skill drafts, publishes stable versions with rollback, and offers an offline preview that only counts characters and list items; role and Skill settings do not affect current draft generation or review. Drafts come from a deterministic local template engine, not an LLM or a DSH Agent Session; the preview is not real model debugging, and image or video model slots are not connected. Data stays in this DSH profile under data/creator-studio/studio.json, with exports in the exports directory. Open it from the sidebar entry “自媒体工作台”. Built for DSH 0.3.0-rc.2.",
+    "detail": "docs/DETAIL.md"
+  }
+}

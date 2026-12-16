@@ -13,6 +13,7 @@ pnpm verify
 
 - 单元、集成与 UI 测试：`pnpm test`（Vitest 5.1.2，Node 环境为主，UI 测试文件使用 jsdom）。
 - 覆盖率：`pnpm test:coverage`（V8 provider），报告输出到 `coverage/`（被 git 忽略）。
+- 设计契约：`pnpm design:check`（`test/design-contract.test.ts`；`test:coverage` / `verify` 也会运行它）。
 - 性能：`pnpm bench`（tsx 执行 `scripts/benchmark.ts`）。
 
 ## 2. 当前结果
@@ -21,8 +22,8 @@ pnpm verify
 
 | 指标 | 结果 | 门槛 |
 | --- | ---: | ---: |
-| 测试文件 | 12 | — |
-| 测试用例 | 105 / 105 通过 | — |
+| 测试文件 | 13 | — |
+| 测试用例 | 109 / 109 通过 | — |
 | 行覆盖率 | **99.04%** | ≥ 98% |
 | 语句覆盖率 | 98.38% | ≥ 95% |
 | 函数覆盖率 | 98.49% | ≥ 95% |
@@ -46,12 +47,15 @@ pnpm verify
 | `test/client-content.test.tsx` | 19 | 总览各状态、内容库搜索 / 过滤 / 空态、四个内容弹窗、详情页五种状态、失败 / 空字段回退、无渠道状态 |
 | `test/client-studio.test.tsx` | 14 | 创作流、岗位创建 / 编辑 / 校验、Skill 选择 / 保存 / 发布 / 回滚 / 本地预览（含当前编辑区未保存文本）/ 失败保持、权限 / 模型展示 |
 | `test/client-app.test.tsx` | 10 | 加载 / 失败重试、全部导航、刷新、默认 API、卸载后的异步回调、toast 错误与自动消失、真实引擎驱动的「新建 → 生成 → 确认 → 导出 → 下载」闭环 |
+| `test/design-contract.test.ts` | 4 | DESIGN.md 必需章节与结构化 token；颜色 / 断点 / 布局与 `styles.ts` 的一致性；AGENTS / README 的截图门禁与 `design:check` 脚本；9 张已提交截图的 PNG 有效性与 `UI-ACCEPTANCE.md` 引用 |
 
 ### 关键集成验证
 
 `test/client-app.test.tsx` 的闭环用例不是用固定 mock API：它在 jsdom 中创建真实的 `StudioEngine` 临时目录，并以 `ApiLike` 适配器（`engine.snapshot` / `engine.dispatch` / 导出 URL）注入 `App`。用例从 UI 新建选题，等待生成和状态更新，打开确认弹窗提交备注，再点击导出，最后断言出现下载链接、引擎快照中项目为 `exported`、`exports` 中有对应记录。这验证了 React 界面与 Host 领域逻辑的同构闭环，而不仅是分段渲染。
 
 `test/server.test.ts` 用真实的 Node HTTP server 和 `fetch` 请求，验证了 JSON 错误 envelope、请求方法、1 MiB 上限、导出下载响应头、`StudioError` 映射与 `console.error` 路径，而不是只测 handler 函数的返回值。
+
+`test/design-contract.test.ts` 是文档与实现之间的约束测试：读取 `DESIGN.md` 的 YAML front matter 语义 token、必需章节、断点与布局数值，与 `src/client/styles.ts` 的运行时声明核对；同时检查 `AGENTS.md` / `README.md` 的截图门禁引用与 9 张 `docs/screenshots/*.png` 的真实 PNG 签名和非空体积。它不替代视觉评审：视觉、层级和逐页判定仍必须看真实 DSH 截图并记录在 `docs/UI-ACCEPTANCE.md`。
 
 ## 3. 性能基准
 
@@ -69,14 +73,14 @@ pnpm verify
 
 | 操作 | 次数 | 均值 (ms) | p95 (ms) | p95 预算 (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| `snapshot.read` | 60 | 0.05 | 0.06 | 100 |
-| `project.create` | 60 | 0.95 | 1.54 | 150 |
-| `project.generate` | 60 | 2.32 | 3.34 | 150 |
-| `project.approve` | 30 | 3.14 | 3.67 | 100 |
-| `project.export` | 30 | 3.81 | 4.81 | 250 |
-| `export.read` | 30 | 0.17 | 0.39 | 100 |
-| `snapshot.read.large` | 30 | 0.81 | 0.98 | 200 |
-| `skill.debug` | 60 | 3.29 | 3.89 | 100 |
+| `snapshot.read` | 60 | 0.07 | 0.14 | 100 |
+| `project.create` | 60 | 1.03 | 1.73 | 150 |
+| `project.generate` | 60 | 2.48 | 3.65 | 150 |
+| `project.approve` | 30 | 3.37 | 4.14 | 100 |
+| `project.export` | 30 | 3.96 | 5.05 | 250 |
+| `export.read` | 30 | 0.23 | 0.80 | 100 |
+| `snapshot.read.large` | 30 | 0.82 | 1.34 | 200 |
+| `skill.debug` | 60 | 3.47 | 4.23 | 100 |
 
 全部预算通过。数字会随机器、磁盘与 Node 版本变化，**不是跨机器 SLA**。本实现没有调用 LLM，因此这些数字不包含也不代表真实模型推理延迟；`skill.debug` 测量的是本地字符与列表项统计。
 
@@ -117,7 +121,7 @@ pnpm verify
 
 ## 5. 不在自动化测试中的验证
 
-- **真实 DSH 页面**的视觉验收不能用 jsdom 代替。本次在 DSH Desktop `0.3.0-rc.2`（1512×874 窗口、浅色主题、简体中文界面）中通过 `plugin_manager` 安装了本仓库（`application: applied`，`warnings: []`），并用 `cordis_inspect` 确认 `main` 与 `sidebar.panellist` 两个 slot 的 `creator-studio` occupant 均为 active。真实窗口中可见侧栏「自媒体工作台」，可打开总览并读取到首启 seed；已实际切换总览、内容库、创作流、岗位、Skill、模型与渠道六个页面，打开并关闭（未提交）新建选题与编辑母稿弹窗，查看待确认项目详情，执行只读的「刷新工作区」与「运行本地预览」。插件管理详情页实际显示了名称、中文描述、图标与 `preview.svg` 预览图。首轮修复后的频道选项换行与 100 分评分环、最终修复后的侧栏「待处理 / 待发布」徽标、单「确认通过」主入口、规则校验说明及 Skill 编辑区高度均在该窗口重新截图确认。最后在 Skill 编辑器写入未保存文本并运行本地预览，trace 与输出显示「当前编辑草稿（未保存）」、字符数和列表项数量，随后切换页面丢弃未保存编辑；没有写入真实 profile 的 Skill 或项目。
+- **真实 DSH 页面**的视觉验收不能用 jsdom 代替。本次在 DSH Desktop `0.3.0-rc.2`（1512×874 窗口、浅色主题、简体中文界面）中通过 `plugin_manager` 安装了本仓库（`application: applied`，`warnings: []`），并用 `cordis_inspect` 确认 `main` 与 `sidebar.panellist` 两个 slot 的 `creator-studio` occupant 均为 active。真实窗口中可见侧栏「自媒体工作台」，可打开总览并读取到首启 seed；已实际切换总览、内容库、创作流、岗位、Skill、模型与渠道六个页面，打开并关闭（未提交）新建选题与编辑母稿弹窗，查看待确认项目详情，执行只读的「刷新工作区」与「运行本地预览」。插件管理详情页实际显示了名称、中文描述、图标与 `preview.svg` 预览图。首轮修复后的频道选项换行与 100 分评分环、最终修复后的侧栏「待处理 / 待发布」徽标、单「确认通过」主入口、规则校验说明及 Skill 编辑区高度均在该窗口重新截图确认。最后在 Skill 编辑器写入未保存文本并运行本地预览，trace 与输出显示「当前编辑草稿（未保存）」、字符数和列表项数量，随后切换页面丢弃未保存编辑；没有写入真实 profile 的 Skill 或项目。此后按 `DESIGN.md` 的页面完成门禁，把 6 个页面与 3 个关键状态（内容详情、新建选题、Skill 本地预览）的裁剪截图提交在 `docs/screenshots/`，逐页评估与剩余问题记录在 `docs/UI-ACCEPTANCE.md`；截图评估本身不由自动化测试判断。
 - **真实窗口的写入边界**：上面的真实窗口验收没有在用户 profile 中提交新建、保存、确认或导出（这些动作会真实写入 `data/creator-studio/`，本版本没有删除功能），只做了导航、读取、只读动作和打开后取消。完整「新建 → 生成 → 确认 → 导出 → 下载」链路由 `test/client-app.test.tsx`（真实 `StudioEngine`）与 `test/server.test.ts`（真实 HTTP + 导出下载）覆盖。真实窗口只验证了浅色；深色主题与英文界面切换未做视觉截图验收。响应式断点由样式与单元测试约束，实际窗口只验收了桌面宽度。
 - 无跨机器 / 低端设备的性能测试；没有真实 LLM 延迟或并发压测，因为本版本没有这些能力。
 - 没有对上游 DSH 0.3.0-rc.2 之外的版本做兼容性测试。

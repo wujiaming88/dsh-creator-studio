@@ -11,6 +11,15 @@
 - 图片 / 视频模型槽在「模型与渠道」里显示为「未连接」；不要声称支持生成封面图或视频。
 - 所有用户数据只保存在本地 DSH profile 下，不发送到外部。不要要求用户提供模型密钥，也不要加入偷偷的遥测。
 
+## 设计与页面验收（强制）
+
+- **唯一设计规范是根目录 [DESIGN.md](DESIGN.md)**；页面完成定义、截图证据和逐页判定在 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。新页面、改样式、改文案或改组件前先读这两份文件。
+- **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 `DESIGN.md` 的评估记录。只跑过 jsdom / 测试、只看代码、或只有过期截图都不算完成；没有新截图与判定的页面，不得标记为完成。
+- **每个受影响页面**在 `pnpm build` 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/<page>.png`），逐项检查：正确性、视觉一致性、边界/错误/禁用态、可读与可访问性、能力边界文案。在 `docs/UI-ACCEPTANCE.md` 写下「通过 / 有条件通过 / 不通过」、剩余问题和未验证范围；有阻断或「不要」清单问题则修复后重新截图再判定。**全局 token / 共享组件变更必须重截所有受影响页面。**
+- **全局生效**：颜色、阴影、字体等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次，页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类；不要新建页面级主题、重复 hex、平行的按钮/卡片体系。修改设计规则时同步改 `DESIGN.md`、实现、`test/design-contract.test.ts` 与受影响页面截图。
+- 截图只保留 Creator Studio 区域，不得包含 DSH 侧栏的私人会话名、账号或其他产品内容。当前截图验收环境是 DSH Desktop 浅色桌面 / 简体中文；深色、窄屏、英文 UI、键盘 / 读屏手测等未完成范围必须在验收记录里如实标出。
+- 快速校验：`pnpm design:check`。它检查 DESIGN.md 结构、token 与 runtime 样式一致性、`AGENTS.md` / `README.md` 的门禁引用，以及九个已提交页面截图的评估引用；完整的 `pnpm verify` 也会运行它。
+
 ## 常用命令
 
 环境：Node ≥ 22（本机验证用 v25.7.0）、pnpm 10、DSH 0.3.0-rc.2。
@@ -20,6 +29,7 @@ pnpm install
 pnpm typecheck          # tsc --noEmit
 pnpm test               # 功能测试
 pnpm test:coverage      # 覆盖率门槛 + coverage/ 报告
+pnpm design:check       # DESIGN.md 契约与已提交页面截图检查
 pnpm bench              # 性能基准与 p95 预算
 pnpm build              # esbuild -> dist/index.js, dist/client.js（dist 提交进仓库）
 pnpm verify             # typecheck + build + test:coverage + bench，提交前必须全过
@@ -68,10 +78,10 @@ pnpm verify             # typecheck + build + test:coverage + bench，提交前�
 ## 修改指引
 
 - 新动作：在 `StudioEngine.applyAction` 添加 case，在 `StudioData` / `ActionRequest` 需要时扩展类型；补 Host 生命周期测试；在 UI 中调用时记得更新 snapshot / toast，并提供失败路径。
-- 新页面：接收 `snapshot` 与 `runAction`，所有按钮需要 loading / empty / error 或 disabled 状态；在 `factory.tsx` 的 `NAV_ITEMS` 与渲染分支接线；补 jsdom 测试。
+- 新页面：先读 `DESIGN.md` 与页面验收流程；接收 `snapshot` 与 `runAction`，所有按钮需要 loading / empty / error 或 disabled 状态；在 `factory.tsx` 的 `NAV_ITEMS` 与渲染分支接线；补 jsdom 测试；在真实 DSH 窗口截图并更新 `docs/UI-ACCEPTANCE.md` 后才算完成。
 - 新生成 / 审稿规则：改 `generator.ts`，补单元测试；不要削弱既有错误码。`evaluateProject` 的 `issues` 顺序要稳定，便于 UI 测试与导出复现。
 - 新文案：简体中文、短句、动词开头。状态徽章文案来自 `PROJECT_STATUS` / `RUN_STATUS`，不要在页面里散落硬编码同义状态。
-- 修改后：`pnpm verify` 必须通过；更新 `README.md` / `docs/IMPLEMENTATION.md` / `docs/TESTING.md` 中受影响的事实（动作、阈值、限制、性能数字）。
+- 修改后：`pnpm verify` 必须通过；更新 `README.md` / `docs/IMPLEMENTATION.md` / `docs/TESTING.md` 中受影响的事实（动作、阈值、限制、性能数字）；改了 UI 则同步 `DESIGN.md`（若规范变化）、`docs/screenshots/` 与 `docs/UI-ACCEPTANCE.md`。
 - 提交前检查 `git status`：`dist/` 须为最新构建；不要提交 `coverage/`、`.studio-data/`、真实用户数据。`*.svg` 为原创资产（MIT），不要替换为无授权素材。
 - 不提交任何模型密钥 / 账号凭据。当前实现不需要、也不应添加 `.env`。
 

@@ -54,7 +54,7 @@ pnpm verify
 
 1. `pnpm typecheck` — `tsc --noEmit`
 2. `pnpm build` — esbuild 打包 `dist/index.js` 与 `dist/client.js`
-3. `pnpm test:coverage` — 105 个功能 / UI / 集成测试，并执行覆盖率门槛
+3. `pnpm test:coverage` — 109 个功能 / UI / 集成 / 设计契约测试，并执行覆盖率门槛
 4. `pnpm bench` — 本地性能基准、p95 预算与退出码
 
 单独运行：
@@ -104,6 +104,13 @@ pnpm bench
 | X thread（`x`） | 80 字 | 60–280 字 | 1 个 |
 | B 站视频策划（`bilibili`） | 60 字 | 120–5000 字 | 0 个 |
 
+## 设计与页面验收
+
+- [DESIGN.md](DESIGN.md) 是根目录的**唯一设计规范**（格式参考 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md)）：固定主题、颜色 token、字体、圆角、间距、组件、布局、响应式、动效、Do / Don't 与 Agent prompt；页面只消费 `--cs-*` token 与共享 `.cs-*` 类。需要全局修改样式时先改 DESIGN.md 与 `src/client/styles.ts` 的 token / 共享类，再重截所有受影响页面。
+- **页面完成门禁**：每个页面 / 重要状态做完后，必须在真实 DSH 窗口截图（裁掉 DSH 外部侧栏），对照 DESIGN.md 逐项评估，并把「通过 / 有条件通过 / 不通过」、问题、未验证范围写进 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。只跑测试、只看代码、只有旧截图都不算完成。当前 9 张验收截图位于 [docs/screenshots/](docs/screenshots/)。
+- 快速校验：`pnpm design:check`（检查 DESIGN.md 结构、token 与 CSS 一致性、门禁引用与截图证据）；`pnpm verify` 也会运行它。完整流程见 DESIGN.md 第 10 节与 [AGENTS.md](AGENTS.md)。
+- 当前实际截图验收范围：DSH Desktop `0.3.0-rc.2`、1512×874、浅色、简体中文、≥1120px 桌面；未覆盖的深色 / 窄屏 / 英文 UI / 读屏与键盘手测已在验收记录里列明，不声称已通过。
+
 ## 架构
 
 ```
@@ -143,26 +150,26 @@ DSH Web 页面
 
 | 指标 | 结果 | 门槛 |
 | --- | ---: | ---: |
-| 测试文件 / 用例 | 12 / 105，全部通过 | — |
+| 测试文件 / 用例 | 13 / 109，全部通过 | — |
 | 行覆盖率 | **99.04%** | ≥ 98% |
 | 语句覆盖率 | 98.38% | ≥ 95% |
 | 函数覆盖率 | 98.49% | ≥ 95% |
 | 分支覆盖率 | 96.74% | ≥ 90% |
 
-覆盖范围包括：引擎 seed / 持久化 / 并发队列 / 生命周期 / 校验 / 导出安全；生成器与审稿规则；真实 Node HTTP server 的请求、错误映射与下载；Client API adapter；bootstrap / slot 注册；核心组件、Modal 可访问性；六个页面及弹窗；jsdom 下用真实引擎驱动 App 的「新建 → 生成 → 确认 → 导出 → 下载」闭环。
+覆盖范围包括：引擎 seed / 持久化 / 并发队列 / 生命周期 / 校验 / 导出安全；生成器与审稿规则；真实 Node HTTP server 的请求、错误映射与下载；Client API adapter；bootstrap / slot 注册；核心组件、Modal 可访问性；六个页面及弹窗；jsdom 下用真实引擎驱动 App 的「新建 → 生成 → 确认 → 导出 → 下载」闭环；以及 DESIGN.md 与 runtime token、门禁引用、已提交截图证据一致性的设计契约测试。
 
 `pnpm bench` 在临时目录中填充到 63 个项目、30 个导出（`studio.json` 约 315 KiB）后测量（一次实测，均值 / p95，单位 ms）：
 
 | 操作 | 次数 | 均值 | p95 | p95 预算 |
 | --- | ---: | ---: | ---: | ---: |
-| `snapshot.read` | 60 | 0.05 | 0.06 | 100 |
-| `project.create` | 60 | 0.95 | 1.54 | 150 |
-| `project.generate` | 60 | 2.32 | 3.34 | 150 |
-| `project.approve` | 30 | 3.14 | 3.67 | 100 |
-| `project.export` | 30 | 3.81 | 4.81 | 250 |
-| `export.read` | 30 | 0.17 | 0.39 | 100 |
-| `snapshot.read.large` | 30 | 0.81 | 0.98 | 200 |
-| `skill.debug` | 60 | 3.29 | 3.89 | 100 |
+| `snapshot.read` | 60 | 0.07 | 0.14 | 100 |
+| `project.create` | 60 | 1.03 | 1.73 | 150 |
+| `project.generate` | 60 | 2.48 | 3.65 | 150 |
+| `project.approve` | 30 | 3.37 | 4.14 | 100 |
+| `project.export` | 30 | 3.96 | 5.05 | 250 |
+| `export.read` | 30 | 0.23 | 0.80 | 100 |
+| `snapshot.read.large` | 30 | 0.82 | 1.34 | 200 |
+| `skill.debug` | 60 | 3.47 | 4.23 | 100 |
 
 全部预算通过。这些是本机 JSON 文件持久化的测量，不是跨机器 SLA，也不代表真实 LLM 推理延迟（本项目不调用模型）。复现：`pnpm bench`。完整说明见 [测试说明](docs/TESTING.md)。
 

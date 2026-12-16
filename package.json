@@ -16,6 +16,8 @@
   "files": [
     "dist",
     "docs",
+    "DESIGN.md",
+    "AGENTS.md",
     "locale",
     "icon.svg",
     "cordis.patch.yml",
@@ -31,6 +33,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "design:check": "vitest run test/design-contract.test.ts",
     "bench": "tsx scripts/benchmark.ts",
     "verify": "pnpm typecheck && pnpm build && pnpm test:coverage && pnpm bench"
   },

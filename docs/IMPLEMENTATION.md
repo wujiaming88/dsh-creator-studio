@@ -168,6 +168,7 @@
 - `core.tsx`：`Icon`（本地 SVG path 表，无外部图标包）、`Badge` / `StatusBadge` / `RoleAvatar` / `ChannelChip` / `ScoreRing` / `PageHeading` / `Field` / `Modal` / `ProjectMiniRow` / `ProjectRowBig` / `channelFor` / `stableContentOf` / `isSkillDraftChanged`。
 - `format.ts`：状态文案、`relativeTime`、`issueBadge`、`stageIndex` 等纯函数。
 - 所有 UI 可见文本为简体中文；没有接入 Client locale 动态切换（插件元数据有中英双语）。这属于已知限制。
+- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、截图门禁引用和已提交截图的有效性。颜色 / 阴影 token 集中定义在 `styles.ts` 的 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；全局 token 修改必须重截所有受影响页面，流程见 DESIGN.md 第 10 节。
 
 ### 可访问性与交互
 

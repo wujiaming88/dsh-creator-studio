@@ -1,6 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { createStudioRoute } from './host/server';
+import { createDshLlmBridge } from './host/llm';
 import { STUDIO_API_PREFIX } from './shared/constants';
 import { StudioEngine } from './host/studio';
 
@@ -39,7 +40,12 @@ function configuredPath(config: ApplyConfig): string {
  */
 export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const config = (rawConfig && typeof rawConfig === 'object' ? rawConfig : {}) as ApplyConfig;
-  const engine = new StudioEngine({ rootDir: configuredRoot(config) });
+  const llm = typeof ctx.get === 'function' ? ctx.get('llm') : undefined;
+  const modelController = typeof ctx.get === 'function' ? ctx.get('modelController') : undefined;
+  const engine = new StudioEngine({
+    rootDir: configuredRoot(config),
+    llm: createDshLlmBridge({ llm, modelController }),
+  });
   const route = createStudioRoute(engine, configuredPath(config));
   return ctx.effect(() => ctx.webServer.register(route));
 }

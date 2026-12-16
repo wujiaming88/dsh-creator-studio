@@ -21,6 +21,8 @@ export interface Variant {
   body: string;
   hashtags: string[];
   updatedAt: string;
+  /** Set when the shared master changes after this channel draft was produced. */
+  stale?: boolean;
 }
 
 export interface ReviewIssue {
@@ -61,6 +63,11 @@ export interface Project {
   exportId?: string;
   runId?: string;
   isSample?: boolean;
+  workflowId?: string;
+  /** Immutable workflow snapshot captured when this project was last generated. */
+  workflowSnapshot?: Workflow;
+  generation?: GenerationSnapshot;
+  masterRevision?: number;
 }
 
 export interface SkillVersion {
@@ -118,10 +125,63 @@ export interface ModelProfile {
   id: string;
   name: string;
   provider: string;
+  /** Concrete model id for a configured provider (optional for placeholders). */
+  model?: string;
+  endpoint?: string;
   capability: 'text' | 'image' | 'video' | 'audio';
   status: 'ready' | 'preview' | 'not_configured';
   description: string;
   note: string;
+  revision?: number;
+  updatedAt?: string;
+}
+
+export type WorkflowStepKind = 'research' | 'master' | 'adapt' | 'review' | 'confirm' | 'export';
+
+export interface WorkflowStep {
+  id: string;
+  kind: WorkflowStepKind;
+  title: string;
+  roleId?: string;
+  instruction: string;
+}
+
+export interface Workflow {
+  id: string;
+  name: string;
+  description: string;
+  steps: WorkflowStep[];
+  revision: number;
+  updatedAt: string;
+}
+
+export interface TextModelSelection {
+  provider: string;
+  model: string;
+  label: string;
+}
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens?: number;
+}
+
+export interface GenerationSnapshot {
+  engine: 'local' | 'dsh';
+  workflowId: string;
+  workflowName: string;
+  workflowRevision: number;
+  modelLabel?: string;
+  provider?: string;
+  model?: string;
+  usage?: TokenUsage;
+  generatedAt: string;
+}
+
+export interface StudioSettings {
+  generationEngine: 'local' | 'dsh';
+  textModel: TextModelSelection | null;
 }
 
 export interface RunStep {
@@ -140,11 +200,16 @@ export interface Run {
   createdAt: string;
   updatedAt: string;
   steps: RunStep[];
+  workflowId?: string;
+  workflowName?: string;
+  workflowRevision?: number;
+  engine?: 'local' | 'dsh';
+  modelLabel?: string;
 }
 
 export interface Activity {
   id: string;
-  kind: 'project' | 'review' | 'approval' | 'export' | 'skill' | 'role';
+  kind: 'project' | 'review' | 'approval' | 'export' | 'skill' | 'role' | 'workflow' | 'model';
   text: string;
   at: string;
   projectId?: string;
@@ -162,11 +227,13 @@ export interface ExportRecord {
 }
 
 export interface StudioData {
-  version: 1;
+  version: 2;
   roles: RoleProfile[];
   skills: Skill[];
   channels: ChannelPack[];
   models: ModelProfile[];
+  workflows: Workflow[];
+  settings: StudioSettings;
   projects: Project[];
   runs: Run[];
   activities: Activity[];

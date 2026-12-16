@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Creator Studio 自媒体工作台",
-    "description": "本地优先的 DSH 自媒体内容生产工作台。从选题简报开始，生成母稿以及小红书、X、B 站渠道稿，自动审稿后由人确认并导出 JSON 内容包；同时可以编辑岗位与 Skill 草稿、发布稳定版本、回滚，并进行离线预览。预览只统计字符数及以「-」开头的列表项，岗位与 Skill 配置当前不参与初稿生成或审稿。所有初稿来自确定性的本地模板引擎，不调用大模型或 DSH Agent 会话；本地预览不是真实模型调试，图片与视频模型槽尚未连接。数据只保存在本机 DSH profile 的 data/creator-studio/studio.json，导出文件位于同目录的 exports 下。请在侧栏点击「自媒体工作台」打开。适配 DSH 0.3.0-rc.2。",
+    "description": "本地优先的 DSH 自媒体内容生产工作台。从选题简报开始，可选择 Studio 本地模板或 DSH 已配置的文本模型生成母稿与小红书、X、B 站渠道稿；创作流、岗位指令与 stable Skill 会进入模型提示词，再用确定性规则审稿、人工确认并导出 JSON 内容包。媒体模型仅保存档案，尚不生成图片、视频或音频；Skill 本地预览只统计字符与列表项，不写 DSH 会话。数据保存在本机 DSH profile 的 data/creator-studio/studio.json，导出文件位于同目录的 exports 下。请在侧栏点击「自媒体工作台」打开。适配 DSH 0.3.0-rc.2。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

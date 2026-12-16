@@ -25,7 +25,7 @@ function quietSnapshot() {
 }
 
 describe('OverviewPage', () => {
-  it('shows the hero, metrics, pipeline, tasks and activity and routes interactions', () => {
+  it('shows the focus panel, pipeline, next tasks and activity and routes interactions', () => {
     const onOpenProject = vi.fn();
     const onNavigate = vi.fn();
     const onNewProject = vi.fn();
@@ -37,30 +37,36 @@ describe('OverviewPage', () => {
         onNewProject={onNewProject}
       />,
     );
-    expect(screen.getByRole('heading', { level: 1, name: /走完整个流程/ })).toBeTruthy();
-    expect(screen.getByText('内容流水线')).toBeTruthy();
+    const waiting = fx.rich.projects.filter(project => project.status === 'in_review');
+    const needs = fx.rich.projects.filter(project => project.status === 'needs_changes');
+    const approved = fx.rich.projects.filter(project => project.status === 'approved');
+    expect(screen.getByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
+    expect(screen.getByText('最近内容')).toBeTruthy();
     expect(screen.getByText('最近动态')).toBeTruthy();
-    expect(screen.getByText('3 个 Skill 草稿待发布')).toBeTruthy();
-    expect(screen.getByText('2 篇内容等待你确认'.replace('2', '1'))).toBeTruthy();
-    expect(screen.getByText('1 篇内容需要修改')).toBeTruthy();
-    expect(screen.getByText('1 篇已确认可导出')).toBeTruthy();
+    expect(screen.getByText(`确认 ${waiting.length} 篇内容`)).toBeTruthy();
+    expect(screen.getByText(`修改 ${needs.length} 篇内容`)).toBeTruthy();
+    expect(screen.getByText(/发布 \d+ 个 Skill/)).toBeTruthy();
+    expect(screen.getByText(`全部选题`)).toBeTruthy();
+    if (approved.length) expect(screen.getByText(`导出 ${approved.length} 个内容包`)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /新建选题$/ }));
     expect(onNewProject).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: /继续待确认内容/ }));
-    expect(onOpenProject).toHaveBeenCalledWith('project-skill-loop');
-    fireEvent.click(screen.getByRole('button', { name: /查看全部/ }));
+    fireEvent.click(screen.getByRole('button', { name: /打开审阅/ }));
+    expect(onOpenProject).toHaveBeenCalledWith(waiting[0].id);
+    fireEvent.click(screen.getByRole('button', { name: /全部内容/ }));
     expect(onNavigate).toHaveBeenCalledWith('content');
-    fireEvent.click(screen.getByRole('button', { name: /查看创作流/ }));
-    expect(onNavigate).toHaveBeenCalledWith('flows');
-    fireEvent.click(screen.getByRole('button', { name: /个 Skill 草稿待发布/ }));
+    fireEvent.click(screen.getByRole('button', { name: /发布 \d+ 个 Skill/ }));
     expect(onNavigate).toHaveBeenCalledWith('skills');
-    fireEvent.click(screen.getByRole('button', { name: /篇内容需要修改/ }));
-    expect(onOpenProject).toHaveBeenCalledWith(fx.needsProjectId);
-    fireEvent.click(screen.getByRole('button', { name: /篇已确认可导出/ }));
-    expect(onOpenProject).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`修改 ${needs.length} 篇内容`) }));
+    expect(onOpenProject).toHaveBeenCalledWith(needs[0].id);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`确认 ${waiting.length} 篇内容`) }));
+    expect(onOpenProject).toHaveBeenCalledWith(waiting[0].id);
+    if (approved.length) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`导出 ${approved.length} 个内容包`) }));
+      expect(onOpenProject).toHaveBeenCalledWith(approved[0].id);
+    }
 
-    const activityButton = container.querySelector('button.cs-activity');
+    const activityButton = container.querySelector('button.cs-activity--v2');
     expect(activityButton).toBeTruthy();
     fireEvent.click(activityButton!);
     expect(onOpenProject).toHaveBeenCalled();
@@ -74,8 +80,8 @@ describe('OverviewPage', () => {
     const { rerender } = render(
       <C.OverviewPage snapshot={quiet} onOpenProject={onOpenProject} onNavigate={onNavigate} onNewProject={onNewProject} />,
     );
-    expect(screen.getByText('当前没有待处理事项')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /浏览内容库/ }));
+    expect(screen.getByText('没有待确认的内容')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /全部内容/ }));
     expect(onNavigate).toHaveBeenCalledWith('content');
     fireEvent.click(screen.getAllByRole('button', { name: /新建选题$/ })[0]);
     expect(onNewProject).toHaveBeenCalledTimes(1);
@@ -84,9 +90,9 @@ describe('OverviewPage', () => {
     empty.projects = [];
     empty.activities = [];
     rerender(<C.OverviewPage snapshot={empty} onOpenProject={onOpenProject} onNavigate={onNavigate} onNewProject={onNewProject} />);
-    expect(screen.getByText('这里还没有内容')).toBeTruthy();
-    expect(screen.getByText('还没有动态')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /新建第一篇内容/ }));
+    expect(screen.getByText('还没有内容')).toBeTruthy();
+    expect(screen.getByText('暂无动态')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /新建选题$/ })[0]);
     expect(onNewProject).toHaveBeenCalledTimes(2);
   });
 });
@@ -139,11 +145,12 @@ describe('content writing modals', () => {
       ? { snapshot: fx.rich, result: { projectId: 'prj_new' } }
       : { snapshot: fx.rich, result: {} });
     render(<C.NewProjectModal snapshot={fx.rich} onClose={onClose} onCreated={onCreated} runAction={runAction} />);
-    const submit = screen.getByRole('button', { name: '创建并生成初稿' });
+    const submit = screen.getByRole('button', { name: '创建并生成' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('选题标题'), { target: { value: '新标题' } });
     fireEvent.change(screen.getByLabelText('内容简报'), { target: { value: '新简报' } });
     fireEvent.change(screen.getByLabelText('核心角度'), { target: { value: '新角度' } });
+    fireEvent.change(screen.getByLabelText('创作流'), { target: { value: 'flow-depth' } });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -157,7 +164,7 @@ describe('content writing modals', () => {
     fireEvent.click(submit);
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('prj_new'));
     expect(runAction).toHaveBeenNthCalledWith(1, 'project.create', {
-      title: '新标题', brief: '新简报', angle: '新角度', channelIds: ['xiaohongshu', 'x'],
+      title: '新标题', brief: '新简报', angle: '新角度', channelIds: ['xiaohongshu', 'x'], workflowId: 'flow-depth',
     });
     expect(runAction.mock.calls[1][0]).toBe('project.generate');
     expect(runAction.mock.calls[1][1]).toEqual({ projectId: 'prj_new' });
@@ -173,7 +180,7 @@ describe('content writing modals', () => {
       .mockResolvedValueOnce(null);
     render(<C.NewProjectModal snapshot={fx.rich} onClose={vi.fn()} onCreated={onCreated} runAction={runAction} />);
     fireEvent.change(screen.getByLabelText('选题标题'), { target: { value: '重试的标题' } });
-    const submit = screen.getByRole('button', { name: '创建并生成初稿' });
+    const submit = screen.getByRole('button', { name: '创建并生成' });
     fireEvent.click(submit);
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
@@ -182,7 +189,14 @@ describe('content writing modals', () => {
     await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
     expect(onCreated).not.toHaveBeenCalled();
     fireEvent.click(submit);
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('prj_ok'));
+    await waitFor(() => expect(runAction).toHaveBeenCalledTimes(4));
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(screen.getByText('选题已保存')).toBeTruthy();
+    expect(screen.getByText(/初稿尚未生成/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '打开选题' })).toBeTruthy();
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '打开选题' }));
+    expect(onCreated).toHaveBeenCalledWith('prj_ok');
     expect(runAction).toHaveBeenCalledTimes(4);
   });
 
@@ -253,7 +267,7 @@ describe('ProjectDetailPage', () => {
     const runAction = vi.fn().mockResolvedValue(response());
     render(<C.ProjectDetailPage snapshot={fx.rich} project={project} onBack={onBack} runAction={runAction} exportUrl={id => `/exports/${id}`} />);
     expect(screen.getByRole('heading', { level: 1, name: project.title })).toBeTruthy();
-    const starts = screen.getAllByRole('button', { name: /开始生成初稿/ });
+    const starts = screen.getAllByRole('button', { name: /生成初稿/ });
     expect(starts.length).toBe(2);
     fireEvent.click(starts[0]);
     expect(runAction).toHaveBeenCalledWith('project.generate', { projectId: project.id }, expect.any(String));
@@ -279,7 +293,7 @@ describe('ProjectDetailPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /编辑渠道稿/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^编辑$/ }));
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -302,9 +316,32 @@ describe('ProjectDetailPage', () => {
     expect(screen.getAllByText('待修改').length).toBeGreaterThan(0);
     expect(screen.getByText(/标题超过 20 字/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^确认通过$/ })).toBeNull();
-    expect(screen.getByText(/当前还有 1 个硬问题/)).toBeTruthy();
+    expect(screen.getByText(/还有 1 个硬问题/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /重新审稿/ })[0]);
     expect(runAction).toHaveBeenCalledWith('project.review', { projectId: project.id }, expect.any(String));
+  });
+
+  it('shows stale variants, locates them and regenerates only the active channel', () => {
+    const project = structuredClone(fx.rich.projects.find(item => item.id === 'project-skill-loop')!);
+    expect(project.variants.length).toBeGreaterThan(1);
+    project.status = 'needs_changes';
+    project.variants = project.variants.map((variant, index) => ({ ...variant, stale: index === 1 }));
+    const staleVariant = project.variants[1];
+    const runAction = vi.fn().mockResolvedValue(response());
+    render(<C.ProjectDetailPage snapshot={fx.rich} project={project} onBack={vi.fn()} runAction={runAction} exportUrl={id => `/exports/${id}`} />);
+    expect(screen.getByText('渠道稿需要更新')).toBeTruthy();
+    expect(screen.getByText('1 篇渠道稿基于旧母稿，重新生成后再审稿。')).toBeTruthy();
+    expect(screen.getAllByText('需更新')).toHaveLength(1);
+    expect(screen.getAllByRole('tab')[0].getAttribute('aria-selected')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: '定位过期渠道' }));
+    expect(screen.getAllByRole('tab')[1].getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /重新生成/ }));
+    expect(runAction).toHaveBeenCalledWith(
+      'project.regenerateVariant',
+      { projectId: project.id, channelId: staleVariant.channelId },
+      expect.any(String),
+    );
   });
 
   it('shows approved and exported states, exports and downloads with an URL', () => {
@@ -364,15 +401,17 @@ describe('content edge states', () => {
     const first = render(
       <C.OverviewPage snapshot={noWaiting} onOpenProject={onOpenProject} onNavigate={vi.fn()} onNewProject={vi.fn()} />,
     );
-    expect(screen.getByText('1 篇内容正在等待修改。')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /先去修改/ }));
+    expect(screen.getByText('需要修改')).toBeTruthy();
+    expect(screen.getByText('修改 1 篇内容')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /继续修改/ }));
     expect(onOpenProject).toHaveBeenCalledWith(fx.needsProjectId);
     first.unmount();
 
     const noNeeds = structuredClone(fx.rich);
     noNeeds.projects.forEach(project => { if (project.status === 'needs_changes') project.status = 'exported'; });
     render(<C.OverviewPage snapshot={noNeeds} onOpenProject={vi.fn()} onNavigate={vi.fn()} onNewProject={vi.fn()} />);
-    expect(screen.getByText('1 篇待确认。')).toBeTruthy();
+    expect(screen.getByText('等你确认')).toBeTruthy();
+    expect(screen.getByText('确认 1 篇内容')).toBeTruthy();
   });
 
   it('renders an unknown activity kind with its fallback icon and tone', () => {
@@ -396,9 +435,9 @@ describe('content edge states', () => {
     const first = render(<C.NewProjectModal snapshot={custom} onClose={vi.fn()} onCreated={onCreated} runAction={runAction} />);
     fireEvent.change(screen.getByLabelText('选题标题'), { target: { value: '自定义渠道标题' } });
     expect((screen.getAllByRole('checkbox')[0] as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: '创建并生成初稿' }));
+    fireEvent.click(screen.getByRole('button', { name: '创建并生成' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('prj_custom'));
-    expect(runAction.mock.calls[0][1]).toMatchObject({ channelIds: ['custom-channel'] });
+    expect(runAction.mock.calls[0][1]).toMatchObject({ channelIds: ['custom-channel'], workflowId: 'flow-multichannel' });
     first.unmount();
 
     const noChannels = { ...fx.rich, channels: [] };
@@ -407,7 +446,7 @@ describe('content edge states', () => {
     const form = second.container.querySelector('form')!;
     fireEvent.submit(form);
     fireEvent.change(screen.getByLabelText('选题标题'), { target: { value: '没有可用渠道' } });
-    expect((screen.getByRole('button', { name: '创建并生成初稿' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '创建并生成' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.submit(form);
     expect(noChannelRun).not.toHaveBeenCalled();
     second.unmount();
@@ -473,7 +512,7 @@ describe('content edge states', () => {
     expect(screen.getByText('硬问题已清零')).toBeTruthy();
     expect(screen.getByText('建议')).toBeTruthy();
     expect(screen.getAllByText('母稿').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('这篇内容已被退回修改。调整完成后重新审稿，再进入人工确认。')).toBeTruthy();
+    expect(screen.getByText('修改完成后重新审稿。')).toBeTruthy();
 
     const approved = structuredClone(fx.rich.projects.find(project => project.status === 'approved')!);
     approved.approval = { ...approved.approval!, note: '' };

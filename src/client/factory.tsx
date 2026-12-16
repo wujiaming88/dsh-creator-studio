@@ -169,6 +169,7 @@ export function createClientPlugin(React: any) {
             snapshot={snapshot}
             onOpenProject={openProject}
             onNewProject={() => setNewProjectOpen(true)}
+            runAction={runAction}
           />
         );
       } else if (view === 'roles') {
@@ -176,7 +177,7 @@ export function createClientPlugin(React: any) {
       } else if (view === 'skills') {
         page = <studio.SkillsPage snapshot={snapshot} runAction={runAction} />;
       } else if (view === 'capabilities') {
-        page = <studio.CapabilitiesPage snapshot={snapshot} />;
+        page = <studio.CapabilitiesPage snapshot={snapshot} runAction={runAction} />;
       }
     }
 
@@ -228,7 +229,7 @@ export function createClientPlugin(React: any) {
                 <div className="cs-localCard">
                   <span className="cs-localDot" />
                   <div className="cs-localText">
-                    <span className="cs-localTitle">本地工作区已保存</span>
+                    <span className="cs-localTitle">本地已保存</span>
                     <span className="cs-localSub">数据只保存在这台设备</span>
                   </div>
                 </div>
@@ -241,10 +242,10 @@ export function createClientPlugin(React: any) {
                   <span>Creator Studio</span>
                   <span className="cs-crumbSep">/</span>
                   <span className="cs-crumbCurrent">{currentNav?.label ?? '总览'}</span>
-                  {busy ? <span className="cs-metaText">· 正在保存…</span> : null}
+                  {busy ? <span className="cs-metaText">· 处理中…</span> : null}
                 </div>
                 <div className="cs-topMeta">
-                  <span className="cs-enginePill"><span className="cs-pulseDot" /> Studio 本地引擎</span>
+                  <span className="cs-enginePill"><span className="cs-pulseDot" /> {snapshot.settings?.generationEngine === 'dsh' ? 'DSH 模型' : '本地模板'}</span>
                   <button type="button" className="cs-refreshBtn" onClick={refresh} aria-label="刷新工作区" title="刷新工作区" disabled={busy}>
                     <Icon name="refresh" size={16} />
                   </button>

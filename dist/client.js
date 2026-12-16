@@ -1792,22 +1792,6 @@
 
   // src/client/pages-content.tsx
   var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
-  var ACTIVITY_ICON = {
-    project: "file",
-    review: "shield",
-    approval: "check",
-    export: "download",
-    skill: "skill",
-    role: "role"
-  };
-  var ACTIVITY_TONE = {
-    project: "var(--cs-brand)",
-    review: "var(--cs-warn)",
-    approval: "var(--cs-success)",
-    export: "var(--cs-success)",
-    skill: "var(--cs-brand)",
-    role: "var(--cs-brand)"
-  };
   function createContentPages(React, core) {
     const { useState, useEffect } = React;
     const {
@@ -1839,232 +1823,105 @@
       const exported = projects.filter((project) => project.status === "exported");
       const pendingSkills = snapshot.skills.filter(core.isSkillDraftChanged).length;
       const pendingTotal = waiting.length + needs.length;
-      const channelIds = /* @__PURE__ */ new Set();
-      for (const project of projects) for (const id of project.channelIds) channelIds.add(id);
-      const metrics = [
-        {
-          label: "\u5F85\u5904\u7406\u5185\u5BB9",
-          value: pendingTotal,
-          sub: `${waiting.length} \u7BC7\u5F85\u786E\u8BA4 \xB7 ${needs.length} \u7BC7\u5F85\u4FEE\u6539`,
-          icon: "clock",
-          tone: pendingTotal ? "var(--cs-warn)" : "var(--cs-success)"
-        },
-        {
-          label: "\u5DF2\u786E\u8BA4",
-          value: approved.length + exported.length,
-          sub: `${exported.length} \u4E2A\u5BFC\u51FA\u5305\u5DF2\u751F\u6210`,
-          icon: "shield",
-          tone: "var(--cs-success)"
-        },
-        {
-          label: "\u5168\u90E8\u9009\u9898",
-          value: projects.length,
-          sub: `\u8986\u76D6 ${channelIds.size} \u4E2A\u6E20\u9053`,
-          icon: "file",
-          tone: "var(--cs-brand)"
-        },
-        {
-          label: "Skill \u5F85\u53D1\u5E03",
-          value: pendingSkills,
-          sub: pendingSkills ? "\u8349\u7A3F\u6539\u52A8\u5F85\u53D1\u5E03\u5230 stable" : "\u8349\u7A3F\u4E0E stable \u4E00\u81F4",
-          icon: "skill",
-          tone: pendingSkills ? "var(--cs-warn)" : "var(--cs-success)"
-        }
-      ];
+      const focus = waiting[0] ?? needs[0];
+      const focusChannel = focus ? core.channelFor(snapshot.channels, focus.channelIds[0]) : null;
       const tasks = [];
-      if (waiting.length) {
-        tasks.push({
-          id: "waiting",
-          icon: "shield",
-          tone: "var(--cs-warn)",
-          title: `${waiting.length} \u7BC7\u5185\u5BB9\u7B49\u5F85\u4F60\u786E\u8BA4`,
-          sub: "\u81EA\u52A8\u6821\u9A8C\u5DF2\u901A\u8FC7\uFF0C\u786E\u8BA4\u4E4B\u540E\u624D\u80FD\u5BFC\u51FA\u3002",
-          onClick: () => onOpenProject(waiting[0].id)
-        });
-      }
-      if (needs.length) {
-        tasks.push({
-          id: "needs",
-          icon: "alert",
-          tone: "var(--cs-error)",
-          title: `${needs.length} \u7BC7\u5185\u5BB9\u9700\u8981\u4FEE\u6539`,
-          sub: "\u5148\u89E3\u51B3\u786C\u95EE\u9898\uFF0C\u91CD\u65B0\u5BA1\u7A3F\u540E\u518D\u786E\u8BA4\u3002",
-          onClick: () => onOpenProject(needs[0].id)
-        });
-      }
-      if (pendingSkills) {
-        tasks.push({
-          id: "skills",
-          icon: "skill",
-          tone: "var(--cs-brand)",
-          title: `${pendingSkills} \u4E2A Skill \u8349\u7A3F\u5F85\u53D1\u5E03`,
-          sub: "\u8349\u7A3F\u6539\u52A8\u4E0D\u4F1A\u5F71\u54CD stable\uFF0C\u53D1\u5E03\u524D\u53EF\u4EE5\u672C\u5730\u9884\u89C8\u3002",
-          onClick: () => onNavigate("skills")
-        });
-      }
-      if (approved.length) {
-        tasks.push({
-          id: "approved",
-          icon: "download",
-          tone: "var(--cs-success)",
-          title: `${approved.length} \u7BC7\u5DF2\u786E\u8BA4\u53EF\u5BFC\u51FA`,
-          sub: "\u5BFC\u51FA\u5305\u4F1A\u8BB0\u5F55\u786E\u8BA4\u4EBA\u3001\u7248\u672C\u4E0E\u5185\u5BB9\u54C8\u5E0C\u3002",
-          onClick: () => onOpenProject(approved[0].id)
-        });
-      }
-      const heroProject = waiting[0] ?? needs[0];
-      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-page", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-hero", "aria-label": "\u5DE5\u4F5C\u53F0\u603B\u89C8", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-heroGlow cs-heroGlow--one" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-heroGlow cs-heroGlow--two" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-heroMain", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-heroKicker", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "sparkle", size: 13 }),
-              " \u672C\u5730\u4F18\u5148 \xB7 \u5185\u5BB9\u95ED\u73AF"
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h1", { className: "cs-heroTitle", children: [
-              "\u628A\u4E00\u4E2A\u597D\u9009\u9898\uFF0C",
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("br", {}),
-              "\u8D70\u5B8C\u6574\u4E2A\u6D41\u7A0B\u3002"
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "cs-heroText", children: "\u4ECE\u9879\u76EE\u7B80\u62A5\u3001\u6BCD\u7A3F\u5230\u6E20\u9053\u7A3F\uFF0C\u518D\u5230\u81EA\u52A8\u5BA1\u7A3F\u3001\u4EBA\u5DE5\u786E\u8BA4\u4E0E\u5BFC\u51FA\u5305\uFF0C\u6BCF\u4E00\u6B65\u90FD\u5728\u540C\u4E00\u4E2A\u5DE5\u4F5C\u53F0\u91CC\u7559\u4E0B\u75D5\u8FF9\u3002 \u5F53\u524D\u521D\u7A3F\u7531 Studio \u672C\u5730\u5F15\u64CE\u751F\u6210\uFF0C\u53EF\u968F\u65F6\u6539\u5199\u3002" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-heroActions", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 16 }),
-                " \u65B0\u5EFA\u9009\u9898"
+      if (waiting.length) tasks.push({ id: "waiting", icon: "shield", title: `\u786E\u8BA4 ${waiting.length} \u7BC7\u5185\u5BB9`, sub: "\u6821\u9A8C\u5DF2\u901A\u8FC7", onClick: () => onOpenProject(waiting[0].id) });
+      if (needs.length) tasks.push({ id: "needs", icon: "alert", title: `\u4FEE\u6539 ${needs.length} \u7BC7\u5185\u5BB9`, sub: "\u6709\u5F85\u5904\u7406\u7684\u786C\u95EE\u9898", onClick: () => onOpenProject(needs[0].id) });
+      if (approved.length) tasks.push({ id: "approved", icon: "download", title: `\u5BFC\u51FA ${approved.length} \u4E2A\u5185\u5BB9\u5305`, sub: "\u5DF2\u786E\u8BA4", onClick: () => onOpenProject(approved[0].id) });
+      if (pendingSkills) tasks.push({ id: "skills", icon: "skill", title: `\u53D1\u5E03 ${pendingSkills} \u4E2A Skill`, sub: "\u8349\u7A3F\u5DF2\u6539\u597D", onClick: () => onNavigate("skills") });
+      const statItems = [
+        ["\u5F85\u5904\u7406", pendingTotal],
+        ["\u5DF2\u786E\u8BA4", approved.length + exported.length],
+        ["\u5168\u90E8\u9009\u9898", projects.length],
+        ["Skill \u5F85\u53D1\u5E03", pendingSkills]
+      ];
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-page cs-overviewPage", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PageHeading, { title: "\u603B\u89C8" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-commandRow", "aria-label": "\u5F53\u524D\u5DE5\u4F5C", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusCard", children: [
+            focus ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusKicker", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-liveDot" }),
+                focus.status === "in_review" ? "\u7B49\u4F60\u786E\u8BA4" : "\u9700\u8981\u4FEE\u6539"
               ] }),
-              heroProject ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn", onClick: () => onOpenProject(heroProject.id), children: [
-                heroProject.status === "needs_changes" ? "\u5148\u53BB\u4FEE\u6539" : "\u7EE7\u7EED\u5F85\u786E\u8BA4\u5185\u5BB9",
-                " ",
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 15 })
-              ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn", onClick: () => onNavigate("content"), children: [
-                "\u6D4F\u89C8\u5185\u5BB9\u5E93 ",
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 15 })
-              ] })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-heroTeam", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-avatarStack", children: snapshot.roles.slice(0, 4).map((role) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(core.RoleAvatar, { role }, role.id)) }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
-                snapshot.roles.length,
-                " \u4E2A\u5C97\u4F4D \xB7 ",
-                snapshot.skills.length,
-                " \u4E2A Skill \u5DF2\u914D\u7F6E\uFF08\u4EC5\u4F5C\u914D\u7F6E\uFF0C\u4E0D\u53C2\u4E0E\u521D\u7A3F\u751F\u6210\uFF09"
-              ] })
-            ] })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("aside", { className: "cs-heroPanel", "aria-label": "\u7B49\u5F85\u5904\u7406\u6982\u89C8", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-heroPanelLabel", children: "\u7B49\u5F85\u4F60" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-heroPanelValue", children: pendingTotal }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-heroPanelText", children: waiting.length ? `${waiting.length} \u7BC7\u5F85\u786E\u8BA4${needs.length ? `\uFF0C${needs.length} \u7BC7\u5F85\u4FEE\u6539` : ""}\u3002` : needs.length ? `${needs.length} \u7BC7\u5185\u5BB9\u6B63\u5728\u7B49\u5F85\u4FEE\u6539\u3002` : "\u5F53\u524D\u6CA1\u6709\u5F85\u5904\u7406\u5185\u5BB9\uFF0C\u53EF\u4EE5\u4ECE\u4E00\u4E2A\u65B0\u9009\u9898\u5F00\u59CB\u3002" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-heroPanelBtns", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--subtle cs-btn--sm cs-heroPanelBtn", onClick: () => onNavigate("flows"), children: [
-              "\u67E5\u770B\u521B\u4F5C\u6D41 ",
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 14 })
-            ] }) })
-          ] })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "cs-metrics", "aria-label": "\u5173\u952E\u6570\u636E", children: metrics.map((metric) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-metric", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-metricIcon", style: { "--cs-tone": metric.tone }, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: metric.icon, size: 18 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-metricBody", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-metricLabel", children: metric.label }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-metricValue", children: metric.value }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-metricSub", children: metric.sub })
-          ] })
-        ] }, metric.label)) }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-dashboardGrid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-stack", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card", "aria-label": "\u5185\u5BB9\u6D41\u6C34\u7EBF", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardHeader", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardTitleGroup", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u5185\u5BB9\u6D41\u6C34\u7EBF" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardSub", children: "\u4ECE\u7B80\u62A5\u4E00\u8DEF\u8D70\u5230\u5BFC\u51FA\u5305\uFF0C\u63A5\u7740\u4E0A\u6B21\u505C\u4E0B\u7684\u5730\u65B9\u7EE7\u7EED\u3002" })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-linkBtn", onClick: () => onNavigate("content"), children: [
-                  "\u67E5\u770B\u5168\u90E8 ",
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 13 })
-                ] })
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-focusTitle", onClick: () => onOpenProject(focus.id), children: focus.title }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusMeta", children: [
+                focusChannel ? focusChannel.name : "\u672A\u9009\u6E20\u9053",
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-dotSep" }),
+                relativeTime(focus.updatedAt),
+                focusChannel && focus.channelIds.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-dotSep" }),
+                  focus.channelIds.length,
+                  " \u4E2A\u6E20\u9053"
+                ] }) : null
               ] }),
-              sorted.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-pipelineList", children: sorted.slice(0, 4).map((project) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectMiniRow, { project, channels: snapshot.channels, onOpen: onOpenProject }, project.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "pen", size: 21 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD9\u91CC\u8FD8\u6CA1\u6709\u5185\u5BB9" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u4ECE\u4E00\u4E2A\u5177\u4F53\u7684\u9009\u9898\u7B80\u62A5\u5F00\u59CB\uFF0C\u5DE5\u4F5C\u53F0\u4F1A\u5E2E\u4F60\u751F\u6210\u6BCD\u7A3F\u3001\u6E20\u9053\u7A3F\uFF0C\u518D\u8D70\u5B8C\u5BA1\u7A3F\u4E0E\u786E\u8BA4\u3002" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
-                  " \u65B0\u5EFA\u7B2C\u4E00\u7BC7\u5185\u5BB9"
-                ] })
-              ] })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card", "aria-label": "\u6700\u8FD1\u52A8\u6001", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardHeader", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardTitleGroup", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u6700\u8FD1\u52A8\u6001" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardSub", children: "\u5BA1\u7A3F\u3001\u786E\u8BA4\u4E0E\u5BFC\u51FA\u7684\u6BCF\u4E00\u6B65\u90FD\u6709\u8BB0\u5F55\u3002" })
-              ] }) }),
-              snapshot.activities.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-activityList", children: snapshot.activities.slice(0, 6).map((activity) => {
-                const tone = ACTIVITY_TONE[activity.kind] ?? "var(--cs-brand)";
-                const content = /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-activityDot", style: { "--cs-tone": tone }, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: ACTIVITY_ICON[activity.kind] ?? "file", size: 14 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-activityBody", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-activityText", children: activity.text }),
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-activityTime", children: relativeTime(activity.at) })
-                  ] })
-                ] });
-                return activity.projectId && snapshot.projects.some((project) => project.id === activity.projectId) ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-                  "button",
-                  {
-                    type: "button",
-                    className: "cs-activity",
-                    onClick: () => onOpenProject(activity.projectId),
-                    children: content
-                  },
-                  activity.id
-                ) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-activity", children: content }, activity.id);
-              }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "clock", size: 21 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u52A8\u6001" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u751F\u6210\u7B2C\u4E00\u7BC7\u521D\u7A3F\u540E\uFF0C\u8FD9\u91CC\u4F1A\u51FA\u73B0\u5BA1\u7A3F\u4E0E\u786E\u8BA4\u8BB0\u5F55\u3002" })
-              ] })
-            ] })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-stack", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card", "aria-label": "\u9700\u8981\u4F60\u5904\u7406", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardHeader", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardTitleGroup", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u9700\u8981\u4F60\u5904\u7406" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardSub", children: "\u6309\u4E0B\u4E00\u6B65\u7684\u5148\u540E\u6392\u597D\uFF0C\u4E0D\u9700\u8981\u627E\u5165\u53E3\u3002" })
-              ] }) }),
-              tasks.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-taskList", children: tasks.map((task) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-task", onClick: task.onClick, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-taskIcon", style: { "--cs-tone": task.tone }, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: task.icon, size: 17 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-taskBody", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-taskTitle", children: task.title }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-taskSub", children: task.sub })
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusActions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--bone", onClick: () => onOpenProject(focus.id), children: [
+                  focus.status === "in_review" ? "\u6253\u5F00\u5BA1\u9605" : "\u7EE7\u7EED\u4FEE\u6539",
+                  " ",
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 15 })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-taskArrow", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "chevronRight", size: 15 }) })
-              ] }, task.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "check", size: 21 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u5F53\u524D\u6CA1\u6709\u5F85\u5904\u7406\u4E8B\u9879" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u53EF\u4EE5\u7EE7\u7EED\u7F16\u8F91\u5DF2\u6709\u5185\u5BB9\uFF0C\u6216\u5F00\u542F\u4E00\u4E2A\u65B0\u9009\u9898\u3002" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn", onClick: onNewProject, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--inkGhost", onClick: onNewProject, children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
                   " \u65B0\u5EFA\u9009\u9898"
                 ] })
               ] })
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusKicker", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-liveDot" }),
+                " \u5F53\u524D\u6E05\u7A7A"
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "cs-focusTitle", children: "\u6CA1\u6709\u5F85\u786E\u8BA4\u7684\u5185\u5BB9" }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-focusActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--bone", onClick: onNewProject, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
+                " \u65B0\u5EFA\u9009\u9898"
+              ] }) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card cs-card--tinted", "aria-label": "\u5DE5\u4F5C\u533A\u8BF4\u660E", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardHeader", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardTitleGroup", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u600E\u4E48\u8D70\u5B8C\u8FD9\u4E2A\u95ED\u73AF\uFF1F" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardSub", children: "\u56DB\u4E2A\u52A8\u4F5C\uFF0C\u7F3A\u4E00\u4E0D\u53EF\u3002" })
-              ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-taskList", children: [
-                ["01", "\u5148\u5199\u6E05\u695A\u7B80\u62A5", "\u6807\u9898\u3001\u5BF9\u8C61\u548C\u4E00\u4E2A\u53EF\u9A8C\u8BC1\u7684\u89D2\u5EA6\u3002"],
-                ["02", "\u751F\u6210\u672C\u5730\u521D\u7A3F", "\u6BCD\u7A3F\u4E0E\u6E20\u9053\u7A3F\u53EF\u4EE5\u9010\u5B57\u6539\u5199\u3002"],
-                ["03", "\u8FC7\u81EA\u52A8\u5BA1\u7A3F", "\u786C\u95EE\u9898\u4F1A\u62E6\u4F4F\u786E\u8BA4\uFF0C\u5EFA\u8BAE\u53EA\u63D0\u9192\u3002"],
-                ["04", "\u4EBA\u5DE5\u786E\u8BA4\u518D\u5BFC\u51FA", "\u786E\u8BA4\u7ED1\u5B9A\u5F53\u524D\u7248\u672C\uFF0C\u4FEE\u6539\u4F1A\u5931\u6548\u3002"]
-              ].map(([num, title, sub]) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-task", style: { cursor: "default" }, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-flowStageNum", children: num }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-taskBody", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-taskTitle", children: title }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-taskSub", children: sub })
-                ] })
-              ] }, num)) })
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-focusStats", children: statItems.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusStat", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: label }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { children: value })
+            ] }, label)) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("aside", { className: "cs-nextPanel", "aria-label": "\u63A5\u4E0B\u6765", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-overMicro", children: "\u63A5\u4E0B\u6765" }),
+            tasks.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-nextList", children: tasks.map((task, index) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-nextRow", onClick: task.onClick, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-nextNum", children: String(index + 1).padStart(2, "0") }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-nextBody", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-nextTitle", children: task.title }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-nextSub", children: task.sub })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "chevronRight", size: 15 })
+            ] }, task.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-nextEmpty", children: "\u6CA1\u6709\u5F85\u529E\u3002\u53EF\u4EE5\u7EE7\u7EED\u5199\u4E0B\u4E00\u7A3F\u3002" })
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-overviewColumns", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-overviewSection", "aria-label": "\u5185\u5BB9\u6D41\u6C34\u7EBF", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-listHead", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { children: "\u6700\u8FD1\u5185\u5BB9" }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-linkBtn", onClick: () => onNavigate("content"), children: [
+                "\u5168\u90E8\u5185\u5BB9 ",
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 13 })
+              ] })
+            ] }),
+            sorted.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-pipelineList", children: sorted.slice(0, 5).map((project) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectMiniRow, { project, channels: snapshot.channels, onOpen: onOpenProject }, project.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty cs-empty--inline", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u5185\u5BB9" }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u4ECE\u4E00\u4E2A\u5177\u4F53\u7684\u9009\u9898\u5F00\u59CB\u3002" }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
+                " \u65B0\u5EFA\u9009\u9898"
+              ] })
             ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("aside", { className: "cs-overviewSide", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-listHead", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { children: "\u6700\u8FD1\u52A8\u6001" }) }),
+            snapshot.activities.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-activityList", children: snapshot.activities.slice(0, 6).map((activity) => {
+              const content = /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-activityTime", children: relativeTime(activity.at) }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-activityText", children: activity.text })
+              ] });
+              return activity.projectId && snapshot.projects.some((project) => project.id === activity.projectId) ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-activity cs-activity--v2", onClick: () => onOpenProject(activity.projectId), children: content }, activity.id) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-activity cs-activity--v2", children: content }, activity.id);
+            }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-overEmpty", children: "\u6682\u65E0\u52A8\u6001" })
           ] })
         ] })
       ] });
@@ -2085,9 +1942,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           PageHeading,
           {
-            eyebrow: "\u5185\u5BB9\u8D44\u4EA7",
             title: "\u5185\u5BB9\u5E93",
-            subtitle: "\u6BCF\u4E2A\u9009\u9898\u90FD\u6709\u72B6\u6001\u3001\u6E20\u9053\u4E0E\u53EF\u7EE7\u7EED\u7F16\u8F91\u7684\u7248\u672C\u3002\u786E\u8BA4\u524D\u5148\u770B\u5BA1\u7A3F\u7ED3\u679C\uFF0C\u786E\u8BA4\u540E\u624D\u53EF\u5BFC\u51FA\u3002",
             actions: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 16 }),
               " \u65B0\u5EFA\u9009\u9898"
@@ -2104,7 +1959,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 type: "search",
                 value: query,
                 onChange: (event) => setQuery(event.target.value),
-                placeholder: "\u641C\u7D22\u6807\u9898\u3001\u7B80\u62A5\u6216\u89D2\u5EA6\u2026",
+                placeholder: "\u641C\u7D22\u5185\u5BB9",
                 "aria-label": "\u641C\u7D22\u5185\u5BB9"
               }
             )
@@ -2128,7 +1983,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         visible.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "cs-projectList", "aria-label": "\u5185\u5BB9\u5217\u8868", children: visible.map((project) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectRowBig, { project, channels: snapshot.channels, onOpen: onOpenProject }, project.id)) }) : projects.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "search", size: 21 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u6CA1\u6709\u627E\u5230\u5339\u914D\u7684\u5185\u5BB9" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u6362\u4E00\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u8005\u6E05\u7A7A\u7B5B\u9009\u6761\u4EF6\u3002" }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u6362\u4E2A\u5173\u952E\u8BCD\u8BD5\u8BD5\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
             "button",
             {
@@ -2144,7 +1999,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "file", size: 21 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u5185\u5BB9\u5E93\u8FD8\u662F\u7A7A\u7684" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u65B0\u5EFA\u4E00\u4E2A\u9009\u9898\uFF0C\u7528 Studio \u672C\u5730\u5F15\u64CE\u751F\u6210\u7B2C\u4E00\u7248\u6BCD\u7A3F\u4E0E\u6E20\u9053\u7A3F\u3002" }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u65B0\u5EFA\u4E00\u4E2A\u9009\u9898\uFF0C\u751F\u6210\u7B2C\u4E00\u7248\u5185\u5BB9\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
             " \u65B0\u5EFA\u7B2C\u4E00\u7BC7\u5185\u5BB9"
@@ -2154,17 +2009,24 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
     }
     function NewProjectModal({ snapshot, onClose, onCreated, runAction }) {
       const channels = snapshot.channels;
+      const workflows = snapshot.workflows ?? [];
       const defaultChannels = channels.some((channel) => channel.id === "xiaohongshu") ? ["xiaohongshu"] : channels[0] ? [channels[0].id] : [];
       const [title, setTitle] = useState("");
       const [brief, setBrief] = useState("");
       const [angle, setAngle] = useState("");
       const [selected, setSelected] = useState(defaultChannels);
+      const [workflowId, setWorkflowId] = useState(workflows[0]?.id ?? "");
       const [working, setWorking] = useState(false);
+      const [createdId, setCreatedId] = useState("");
       function toggleChannel(id) {
         setSelected((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
       }
       async function submit() {
         if (working) return;
+        if (createdId) {
+          onCreated(createdId);
+          return;
+        }
         if (!title.trim()) return;
         if (!selected.length) return;
         setWorking(true);
@@ -2172,7 +2034,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           title,
           brief,
           angle,
-          channelIds: selected
+          channelIds: selected,
+          ...workflowId ? { workflowId } : {}
         });
         if (!created) {
           setWorking(false);
@@ -2183,25 +2046,32 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           setWorking(false);
           return;
         }
-        await runAction("project.generate", { projectId }, "\u521D\u7A3F\u5DF2\u751F\u6210\uFF0C\u7B49\u5F85\u4F60\u786E\u8BA4\u3002");
+        const generated = await runAction("project.generate", { projectId }, snapshot.settings?.generationEngine === "dsh" ? "\u5DF2\u751F\u6210\uFF0C\u7B49\u5F85\u4F60\u5BA1\u9605\u3002" : "\u521D\u7A3F\u5DF2\u751F\u6210\uFF0C\u7B49\u5F85\u4F60\u5BA1\u9605\u3002");
+        if (!generated) {
+          setCreatedId(projectId);
+          setWorking(false);
+          return;
+        }
         onCreated(projectId);
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         Modal,
         {
           title: "\u65B0\u5EFA\u9009\u9898",
-          subtitle: "\u5148\u628A\u7B80\u62A5\u5199\u6E05\u695A\u3002\u5DE5\u4F5C\u53F0\u4F1A\u7528\u672C\u5730\u6A21\u677F\u751F\u6210\u4E00\u7248\u6BCD\u7A3F\u4E0E\u6E20\u9053\u521D\u7A3F\uFF0C\u4E0D\u8C03\u7528\u6A21\u578B\uFF1B\u4E4B\u540E\u6BCF\u4E00\u6B65\u90FD\u53EF\u4EE5\u7F16\u8F91\u3002",
           onClose,
           onSubmit: submit,
           wide: true,
           footer: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, disabled: working, children: "\u53D6\u6D88" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working || !title.trim() || !selected.length, children: [
-              working ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "sparkle", size: 15 }),
-              working ? "\u6B63\u5728\u751F\u6210\u521D\u7A3F\u2026" : "\u521B\u5EFA\u5E76\u751F\u6210\u521D\u7A3F"
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, disabled: working, children: createdId ? "\u5173\u95ED" : "\u53D6\u6D88" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working || !createdId && (!title.trim() || !selected.length), children: [
+              working ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: createdId ? "arrowRight" : "sparkle", size: 15 }),
+              working ? "\u751F\u6210\u4E2D\u2026" : createdId ? "\u6253\u5F00\u9009\u9898" : "\u521B\u5EFA\u5E76\u751F\u6210"
             ] })
           ] }),
-          children: [
+          children: createdId ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-modalNotice", role: "status", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-modalNoticeTitle", children: "\u9009\u9898\u5DF2\u4FDD\u5B58" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-modalNoticeText", children: "\u521D\u7A3F\u5C1A\u672A\u751F\u6210\u3002\u6253\u5F00\u9009\u9898\u540E\uFF0C\u53EF\u4EE5\u68C0\u67E5\u6A21\u578B\u914D\u7F6E\u5E76\u91CD\u65B0\u751F\u6210\u3002" })
+          ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "cs-field", children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-fieldLabel", children: "\u6807\u9898" }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
@@ -2211,7 +2081,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   value: title,
                   maxLength: 120,
                   onChange: (event) => setTitle(event.target.value),
-                  placeholder: "\u4F8B\u5982\uFF1A\u4E3A\u4EC0\u4E48\u5185\u5BB9\u56E2\u961F\u5F00\u59CB\u7ED9 Skill \u53D1\u7248\u672C",
+                  placeholder: "\u8FD9\u4E2A\u9009\u9898\u60F3\u8BB2\u4EC0\u4E48",
                   "aria-label": "\u9009\u9898\u6807\u9898"
                 }
               )
@@ -2224,12 +2094,11 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   className: "cs-textarea",
                   value: brief,
                   onChange: (event) => setBrief(event.target.value),
-                  placeholder: "\u5199\u4E0B\uFF1A\u60F3\u56DE\u7B54\u4EC0\u4E48\u95EE\u9898\uFF1F\u7ED9\u8C01\u770B\uFF1F\u6709\u54EA\u4E9B\u539F\u59CB\u89C2\u5BDF\u6216\u4F9D\u636E\uFF1F",
+                  placeholder: "\u4F60\u770B\u5230\u4E86\u4EC0\u4E48\uFF1F\u60F3\u56DE\u7B54\u4EC0\u4E48\u95EE\u9898\uFF1F",
                   "aria-label": "\u5185\u5BB9\u7B80\u62A5",
                   style: { minHeight: 120 }
                 }
-              ),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-fieldHint", children: "\u7B80\u62A5\u4F1A\u6210\u4E3A\u6BCD\u7A3F\u7684\u8D77\u70B9\u3002\u6CA1\u6709\u771F\u5B9E\u8BC1\u636E\u65F6\uFF0C\u8BF7\u5728\u5BA1\u7A3F\u5EFA\u8BAE\u91CC\u4FDD\u7559\u63D0\u9192\u3002" })
+              )
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "cs-field", children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-fieldLabel", children: "\u6838\u5FC3\u89D2\u5EA6\uFF08\u53EF\u9009\uFF09" }),
@@ -2239,11 +2108,28 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   className: "cs-input",
                   value: angle,
                   onChange: (event) => setAngle(event.target.value),
-                  placeholder: "\u7528\u4E00\u53E5\u8BDD\u8BF4\u51FA\u4F60\u7684\u5224\u65AD",
+                  placeholder: "\u4E00\u53E5\u8BDD\u8BF4\u51FA\u4F60\u7684\u5224\u65AD",
                   "aria-label": "\u6838\u5FC3\u89D2\u5EA6"
                 }
               )
             ] }),
+            workflows.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-fieldLabel", children: "\u521B\u4F5C\u6D41" }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                "select",
+                {
+                  className: "cs-select",
+                  value: workflowId,
+                  onChange: (event) => setWorkflowId(event.target.value),
+                  "aria-label": "\u521B\u4F5C\u6D41",
+                  children: workflows.map((workflow) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("option", { value: workflow.id, children: [
+                    workflow.name,
+                    " \xB7 v",
+                    workflow.revision
+                  ] }, workflow.id))
+                }
+              )
+            ] }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-field", children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-fieldLabel", children: "\u53D1\u5E03\u6E20\u9053" }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-choiceRow", children: channels.map((channel) => {
@@ -2271,10 +2157,9 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   },
                   channel.id
                 );
-              }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-fieldHint", children: "\u6BCF\u4E2A\u6E20\u9053\u4F1A\u6309\u81EA\u5DF1\u7684\u6807\u9898\u3001\u6B63\u6587\u548C\u8BDD\u9898\u89C4\u5219\u751F\u6210\u5E76\u5BA1\u7A3F\u3002" })
+              }) })
             ] })
-          ]
+          ] })
         }
       );
     }
@@ -2450,6 +2335,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const review = project.review;
       const errors = errorCount(review);
       const warnings = warningCount(review);
+      const staleVariants = project.variants.filter((item) => item.stale);
       const exportRecord = project.exportId ? snapshot.exports.find((item) => item.id === project.exportId) ?? null : null;
       const stageLabels = ["\u9009\u9898\u7B80\u62A5", "\u751F\u6210\u521D\u7A3F", "\u81EA\u52A8\u5BA1\u7A3F", "\u4EBA\u5DE5\u786E\u8BA4", "\u5BFC\u51FA\u5305"];
       const currentStage = stageIndex(project.status);
@@ -2464,6 +2350,14 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       }
       async function exportBundle() {
         await runAction("project.export", { projectId: project.id }, "\u5185\u5BB9\u5305\u5DF2\u751F\u6210\uFF0C\u53EF\u4EE5\u4E0B\u8F7D\u3002");
+      }
+      async function regenerateVariant() {
+        if (!activeChannel) return;
+        await runAction(
+          "project.regenerateVariant",
+          { projectId: project.id, channelId: activeChannel.id },
+          `\u5DF2\u91CD\u65B0\u751F\u6210\u300C${activeChannel.name}\u300D\u6E20\u9053\u7A3F\u3002`
+        );
       }
       function headerAction() {
         if (project.status === "idea") {
@@ -2497,7 +2391,11 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-metaText", children: [
                     "\u66F4\u65B0\u4E8E ",
                     relativeTime(project.updatedAt)
-                  ] })
+                  ] }),
+                  project.generation ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-engineMeta", children: [
+                    project.generation.engine === "dsh" ? project.generation.modelLabel : "\u672C\u5730\u6A21\u677F",
+                    project.generation.workflowName ? ` \xB7 ${project.generation.workflowName}` : ""
+                  ] }) : null
                 ] })
               ] })
             ] }),
@@ -2514,36 +2412,22 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
             ] }, label);
           }) }),
           project.status === "idea" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-eyebrow", children: "\u9009\u9898\u7B80\u62A5" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "cs-viewTitle", style: { fontSize: 24 }, children: project.title }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "cs-viewSub", style: { marginTop: 9 }, children: project.brief || "\u8FD8\u6CA1\u6709\u586B\u5199\u7B80\u62A5\uFF0C\u4ECD\u7136\u53EF\u4EE5\u76F4\u63A5\u751F\u6210\u4E00\u7248\u521D\u7A3F\u3002" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u9009\u9898\u7B80\u62A5" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "cs-viewTitle", style: { fontSize: 24, marginTop: 10 }, children: project.title }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "cs-briefBody", children: project.brief || "\u8FD8\u6CA1\u6709\u586B\u5199\u7B80\u62A5\uFF0C\u4ECD\u7136\u53EF\u4EE5\u76F4\u63A5\u751F\u6210\u4E00\u7248\u521D\u7A3F\u3002" }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-masterThesis", style: { marginTop: 18 }, children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-quoteBar" }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-masterThesisText", children: project.angle || "\u8FD8\u6CA1\u6709\u586B\u5199\u6838\u5FC3\u89D2\u5EA6\u3002\u53EF\u4EE5\u5728\u7F16\u8F91\u6BCD\u7A3F\u65F6\u8865\u5145\u5224\u65AD\u3002" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-callout", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-calloutIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "sparkle", size: 16 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-calloutTitle", children: "\u4E0B\u4E00\u6B65\uFF1A\u751F\u6210\u672C\u5730\u521D\u7A3F" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-calloutText", children: "\u5DE5\u4F5C\u53F0\u4F1A\u4E3A\u5DF2\u9009\u6E20\u9053\u751F\u6210\u6BCD\u7A3F\u548C\u6E20\u9053\u7A3F\uFF0C\u7136\u540E\u81EA\u52A8\u8FD0\u884C\u786E\u5B9A\u6027\u5BA1\u7A3F\u3002\u521D\u7A3F\u4E0D\u4F1A\u8C03\u7528\u5916\u90E8\u6A21\u578B\uFF0C\u4E5F\u4E0D\u4F1A\u4EA7\u751F\u8D39\u7528\u3002" })
-              ] })
-            ] }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: startGeneration, children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "play", size: 15 }),
-              " \u5F00\u59CB\u751F\u6210\u521D\u7A3F"
+              " \u751F\u6210\u521D\u7A3F"
             ] }) })
           ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-detailGrid", children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-mainColumn", children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card", "aria-label": "\u6BCD\u7A3F", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardHeader", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardTitleGroup", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u6BCD\u7A3F" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardSub", children: [
-                      "\u6838\u5FC3\u5224\u65AD\u4E0E\u5B8C\u6574\u6B63\u6587 \xB7 ",
-                      project.master.sources.length,
-                      " \u5F20\u6765\u6E90\u5361"
-                    ] })
-                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitleGroup", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u6BCD\u7A3F" }) }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setModal("master"), children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "edit", size: 14 }),
                     " \u7F16\u8F91\u6BCD\u7A3F"
@@ -2563,7 +2447,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-sourceNote", children: source.note }),
                       source.url ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { className: "cs-sourceNote cs-sourceUrl", href: source.url, target: "_blank", rel: "noreferrer noopener", children: source.url }) : null
                     ] })
-                  ] }, source.id)) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-smallNote", children: "\u8FD8\u6CA1\u6709\u6765\u6E90\u5361\u3002\u53EF\u4EE5\u5728\u6BCD\u7A3F\u7B80\u62A5\u91CC\u8865\u5145\u53C2\u8003\u94FE\u63A5\u3002" })
+                  ] }, source.id)) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-smallNote", children: "\u8FD8\u6CA1\u6709\u6765\u6E90\u5361\u3002" })
                 ] })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card", "aria-label": "\u6E20\u9053\u7A3F", children: [
@@ -2582,7 +2466,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                       children: [
                         /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-channelDot" }),
                         " ",
-                        channel.name
+                        channel.name,
+                        item.stale ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-staleTag", children: "\u9700\u66F4\u65B0" }) : null
                       ]
                     },
                     item.channelId
@@ -2591,9 +2476,15 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 variant && activeChannel ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-variantHead", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "cs-variantTitle", children: variant.title || "\u8FD8\u6CA1\u6709\u6807\u9898" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setModal("variant"), children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "edit", size: 14 }),
-                      " \u7F16\u8F91\u6E20\u9053\u7A3F"
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-variantActions", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: regenerateVariant, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "refresh", size: 14 }),
+                        " \u91CD\u65B0\u751F\u6210"
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setModal("variant"), children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "edit", size: 14 }),
+                        " \u7F16\u8F91"
+                      ] })
                     ] })
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-variantBody", children: variant.body || "\u8FD8\u6CA1\u6709\u6B63\u6587\u3002" }),
@@ -2619,10 +2510,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("aside", { className: "cs-sideColumn", children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card", "aria-label": "\u5BA1\u7A3F\u7ED3\u679C", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardHeader", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardTitleGroup", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u5BA1\u7A3F\u7ED3\u679C" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardSub", children: "\u672C\u5730\u89C4\u5219\u6821\u9A8C \xB7 \u4E0D\u4EE3\u8868\u6A21\u578B\u8D28\u91CF\u5224\u65AD" })
-                ] }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardHeader", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitleGroup", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u89C4\u5219\u5BA1\u7A3F" }) }) }),
                 review ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-reviewTop", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ScoreRing, { score: review.score }),
@@ -2644,10 +2532,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-issueSuggestion", children: issue.suggestion })
                   ] }, issue.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-emptyIssues", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-issueCheck", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "check", size: 13 }) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 12, fontWeight: 650 }, children: "\u6CA1\u6709\u786C\u95EE\u9898\uFF0C\u4E5F\u6CA1\u6709\u989D\u5916\u63D0\u9192\u3002" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-smallNote", style: { marginTop: 2 }, children: "\u53EF\u4EE5\u8FDB\u5165\u4EBA\u5DE5\u786E\u8BA4\uFF1B\u5EFA\u8BAE\u4ECD\u7531\u4F60\u6700\u540E\u5224\u65AD\u3002" })
-                    ] })
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 13, fontWeight: 500 }, children: "\u6CA1\u6709\u786C\u95EE\u9898\uFF0C\u4E5F\u6CA1\u6709\u989D\u5916\u63D0\u9192\u3002" }) })
                   ] }),
                   project.status !== "approved" && project.status !== "exported" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: rerunReview, children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "refresh", size: 14 }),
@@ -2660,14 +2545,11 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 ] })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-card", "aria-label": "\u786E\u8BA4\u4E0E\u5BFC\u51FA", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardHeader", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-cardTitleGroup", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u786E\u8BA4\u4E0E\u5BFC\u51FA" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardSub", children: "\u786E\u8BA4\u53EA\u7ED1\u5B9A\u5F53\u524D\u7248\u672C\uFF1B\u5185\u5BB9\u4E00\u6539\uFF0C\u65E7\u786E\u8BA4\u5931\u6548\u3002" })
-                ] }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardHeader", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitleGroup", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-cardTitle", children: "\u786E\u8BA4\u4E0E\u5BFC\u51FA" }) }) }),
                 project.status === "in_review" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmLabel", children: "\u4E0B\u4E00\u6B65" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmTitle", children: "\u7B49\u5F85\u4F60\u786E\u8BA4" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: "\u81EA\u52A8\u5BA1\u7A3F\u5DF2\u628A\u786C\u95EE\u9898\u6E05\u96F6\u3002\u8BF7\u770B\u5B8C\u6BCD\u7A3F\u4E0E\u6240\u6709\u6E20\u9053\u7A3F\uFF0C\u518D\u786E\u8BA4\u8FD9\u4E2A\u7248\u672C\u3002" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: "\u901A\u8BFB\u6BCD\u7A3F\u4E0E\u6E20\u9053\u7A3F\uFF0C\u786E\u8BA4\u5F53\u524D\u7248\u672C\u3002" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-confirmActions", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setModal("approve"), children: [
                       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "shield", size: 15 }),
@@ -2678,8 +2560,9 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 ] }) : null,
                 project.status === "needs_changes" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmLabel", children: "\u4E0B\u4E00\u6B65" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmTitle", children: "\u5148\u5904\u7406\u5BA1\u7A3F\u95EE\u9898" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: errors ? `\u5F53\u524D\u8FD8\u6709 ${errors} \u4E2A\u786C\u95EE\u9898\u3002\u7F16\u8F91\u6BCD\u7A3F\u6216\u6E20\u9053\u7A3F\u540E\uFF0C\u5DE5\u4F5C\u53F0\u4F1A\u81EA\u52A8\u91CD\u65B0\u5BA1\u7A3F\u3002` : "\u8FD9\u7BC7\u5185\u5BB9\u5DF2\u88AB\u9000\u56DE\u4FEE\u6539\u3002\u8C03\u6574\u5B8C\u6210\u540E\u91CD\u65B0\u5BA1\u7A3F\uFF0C\u518D\u8FDB\u5165\u4EBA\u5DE5\u786E\u8BA4\u3002" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmTitle", children: staleVariants.length ? "\u6E20\u9053\u7A3F\u9700\u8981\u66F4\u65B0" : "\u8FD8\u6709\u5185\u5BB9\u5F85\u4FEE\u6539" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: staleVariants.length ? `${staleVariants.length} \u7BC7\u6E20\u9053\u7A3F\u57FA\u4E8E\u65E7\u6BCD\u7A3F\uFF0C\u91CD\u65B0\u751F\u6210\u540E\u518D\u5BA1\u7A3F\u3002` : errors ? `\u8FD8\u6709 ${errors} \u4E2A\u786C\u95EE\u9898\u3002` : "\u4FEE\u6539\u5B8C\u6210\u540E\u91CD\u65B0\u5BA1\u7A3F\u3002" }),
+                  staleVariants.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setActiveChannelId(staleVariants[0].channelId), children: "\u5B9A\u4F4D\u8FC7\u671F\u6E20\u9053" }) }) : null,
                   project.review && !errors ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: rerunReview, children: "\u91CD\u65B0\u5BA1\u7A3F" }) }) : null
                 ] }) : null,
                 (project.status === "approved" || project.status === "exported") && project.approval ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-approvalBox", children: [
@@ -2695,13 +2578,10 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     project.approval.note ? ` \xB7 \u201C${project.approval.note}\u201D` : ""
                   ] })
                 ] }) : null,
-                project.status === "approved" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: "\u5BFC\u51FA\u5305\u4F1A\u8BB0\u5F55\u786E\u8BA4\u4EBA\u3001\u65F6\u95F4\u3001\u5185\u5BB9\u54C8\u5E0C\u4E0E\u6E20\u9053\u89C4\u5219\u3002\u786E\u8BA4\u540E\u4ECD\u53EF\u67E5\u770B\u6216\u4E0B\u8F7D\u3002" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: exportBundle, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
-                    " \u5BFC\u51FA JSON \u5185\u5BB9\u5305"
-                  ] }) })
-                ] }) : null,
+                project.status === "approved" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_jsx_runtime2.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: exportBundle, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
+                  " \u5BFC\u51FA JSON \u5185\u5BB9\u5305"
+                ] }) }) }) : null,
                 project.status === "exported" ? exportRecord ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportBox", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportName", children: [
                     "\u5185\u5BB9\u5305 v",
@@ -2745,16 +2625,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
 
   // src/client/pages-studio.tsx
   var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
-  var FLOW_STEPS = [
-    { id: "research", title: "\u62C6\u89E3\u9009\u9898", roleId: "role-researcher", desc: "\u628A\u7B80\u62A5\u62C6\u6210\u6838\u5FC3\u5224\u65AD\u4E0E\u6765\u6E90\u5361\u3002" },
-    { id: "master", title: "\u6BCD\u7A3F\u8D77\u8349", roleId: "role-editor", desc: "\u642D\u51FA\u573A\u666F\u3001\u65B9\u6CD5\u4E0E\u9A8C\u8BC1\u4E09\u5C42\u7ED3\u6784\u3002" },
-    { id: "adapt", title: "\u6E20\u9053\u6539\u5199", roleId: "role-writer", desc: "\u6309\u6BCF\u4E2A\u5E73\u53F0\u7684\u89C4\u5219\u91CD\u5199\uFF0C\u4E0D\u76F4\u63A5\u622A\u77ED\u3002" },
-    { id: "review", title: "\u81EA\u52A8\u5BA1\u7A3F", roleId: "role-reviewer", desc: "\u786C\u95EE\u9898\u963B\u585E\uFF0C\u5EFA\u8BAE\u53EA\u505A\u63D0\u9192\u3002" },
-    { id: "confirm", title: "\u4EBA\u5DE5\u786E\u8BA4", human: true, desc: "\u786E\u8BA4\u7ED1\u5B9A\u5F53\u524D\u7248\u672C\uFF1B\u4FEE\u6539\u540E\u786E\u8BA4\u5931\u6548\u3002" },
-    { id: "export", title: "\u5BFC\u51FA\u5185\u5BB9\u5305", human: true, desc: "\u5E26\u4E0A\u786E\u8BA4\u4EBA\u3001\u7248\u672C\u53F7\u4E0E\u5185\u5BB9\u54C8\u5E0C\u3002" }
-  ];
   function createStudioPages(React, core) {
-    const { useState } = React;
+    const { useState, useEffect } = React;
     const {
       Icon,
       Badge,
@@ -2769,47 +2641,195 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
     function roleName(roles, id) {
       return roles.find((role) => role.id === id)?.name ?? "\u672A\u7ED1\u5B9A\u5C97\u4F4D";
     }
-    function FlowsPage({ snapshot, onOpenProject, onNewProject }) {
+    function FlowsPage({ snapshot, onOpenProject, onNewProject, runAction }) {
+      const workflows = snapshot.workflows ?? [];
+      const [selectedId, setSelectedId] = useState(workflows[0]?.id ?? "");
+      const current = workflows.find((workflow) => workflow.id === selectedId) ?? workflows[0];
+      const [draft, setDraft] = useState(current ? JSON.parse(JSON.stringify(current)) : null);
+      const [stepKind, setStepKind] = useState(workflows[0]?.steps[0]?.kind ?? "research");
+      const [saving, setSaving] = useState(false);
+      useEffect(() => {
+        if (!current) return;
+        setDraft(JSON.parse(JSON.stringify(current)));
+        setSaving(false);
+        if (!current.steps.some((step) => step.kind === stepKind)) setStepKind(current.steps[0]?.kind ?? "research");
+      }, [current?.id, current?.revision]);
       const runs = [...snapshot.runs].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
+      const roles = snapshot.roles;
+      const activeStep = draft?.steps.find((step) => step.kind === stepKind) ?? draft?.steps[0];
+      const activeIndex = activeStep ? draft.steps.findIndex((step) => step.kind === activeStep.kind) : -1;
+      const dirty = Boolean(draft && current && JSON.stringify(draft) !== JSON.stringify(current));
+      function editStep(kind, patch) {
+        setDraft((previous) => previous ? { ...previous, steps: previous.steps.map((step) => step.kind === kind ? { ...step, ...patch } : step) } : previous);
+      }
+      function moveStep(index, delta) {
+        const target = index + delta;
+        if (target < 0 || target > 3 || index > 3) return;
+        setDraft((previous) => {
+          if (!previous) return previous;
+          const steps = [...previous.steps];
+          [steps[index], steps[target]] = [steps[target], steps[index]];
+          return { ...previous, steps };
+        });
+      }
+      async function saveWorkflow() {
+        if (!draft || !dirty || saving || !runAction) return;
+        setSaving(true);
+        const response = await runAction("workflow.save", {
+          workflowId: draft.id,
+          name: draft.name,
+          description: draft.description,
+          steps: draft.steps
+        }, "\u521B\u4F5C\u6D41\u5DF2\u4FDD\u5B58\u3002");
+        if (!response) setSaving(false);
+      }
+      if (!draft || !current) {
+        return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "\u521B\u4F5C\u6D41" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u521B\u4F5C\u6D41" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 15 }),
+              " \u65B0\u5EFA\u9009\u9898"
+            ] })
+          ] })
+        ] });
+      }
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-flowPage", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
           PageHeading,
           {
-            eyebrow: "\u751F\u4EA7\u65B9\u5F0F",
             title: "\u521B\u4F5C\u6D41",
-            subtitle: "\u4E00\u6761\u6807\u51C6\u7684\u5185\u5BB9\u751F\u4EA7\u6D41\uFF1A\u62C6\u9898\u3001\u6BCD\u7A3F\u3001\u6E20\u9053\u3001\u5BA1\u7A3F\uFF0C\u6700\u540E\u7531\u4F60\u786E\u8BA4\u5E76\u5BFC\u51FA\u3002\u6B65\u9AA4\u72B6\u6001\u7531\u5185\u5BB9\u72B6\u6001\u6D3E\u751F\uFF0C\u4E0D\u662F\u540E\u53F0\u4EFB\u52A1\u8C03\u5EA6\uFF1B\u5C97\u4F4D\u4E0E Skill \u914D\u7F6E\u4E0D\u53C2\u4E0E\u672C\u5730\u6A21\u677F\u751F\u6210\u3002",
-            actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 16 }),
-              " \u65B0\u5EFA\u9009\u9898"
+            actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn", onClick: onNewProject, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 15 }),
+                " \u65B0\u5EFA\u9009\u9898"
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: saveWorkflow, disabled: !dirty || saving || !runAction, children: saving ? "\u4FDD\u5B58\u4E2D\u2026" : dirty ? "\u4FDD\u5B58\u6D41\u7A0B" : "\u5DF2\u4FDD\u5B58" })
             ] })
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "cs-flowHero", "aria-label": "\u6807\u51C6\u5185\u5BB9\u751F\u4EA7\u6D41", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowHeroHead", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-eyebrow", children: "\u6807\u51C6\u6A21\u677F" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowHeroTitle", children: "\u6807\u51C6\u5185\u5BB9\u751F\u4EA7\u6D41" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowHeroDesc", children: "\u9002\u5408\u201C\u4E00\u7BC7\u6BCD\u7A3F \u2192 \u591A\u6E20\u9053\u9002\u914D\u201D\u7684\u65E5\u5E38\u751F\u4EA7\u3002\u4EFB\u4F55\u4E00\u6B65\u90FD\u53EF\u4EE5\u56DE\u5230\u5185\u5BB9\u8BE6\u60C5\u91CC\u76F4\u63A5\u7F16\u8F91\uFF0C\u518D\u7EE7\u7EED\u5F80\u4E0B\u8D70\u3002" })
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "cs-flowWorkbench", "aria-label": "\u7F16\u8F91\u521B\u4F5C\u6D41", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowBar", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-flowPicker", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\u6D41\u7A0B" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "select",
+                {
+                  className: "cs-select cs-flowSelect",
+                  value: current.id,
+                  onChange: (event) => setSelectedId(event.target.value),
+                  "aria-label": "\u9009\u62E9\u521B\u4F5C\u6D41",
+                  children: workflows.map((workflow) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: workflow.id, children: workflow.name }, workflow.id))
+                }
+              )
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn", onClick: onNewProject, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 15 }),
-              " \u7528\u8FD9\u4E2A\u6A21\u677F\u65B0\u5EFA\u5185\u5BB9"
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-flowVersion", children: [
+              "v",
+              draft.revision,
+              dirty ? " \xB7 \u672A\u4FDD\u5B58" : ""
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowStages", children: FLOW_STEPS.map((step, index) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: `cs-flowStage${step.human ? " cs-flowStage--human" : ""}`, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-flowStageNum", children: index + 1 }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowStageTitle", children: step.title }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowStageRole", children: step.human ? "\u4F60 \xB7 \u4EBA\u5DE5\u95F8\u95E8" : roleName(snapshot.roles, step.roleId) }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowStageDesc", children: step.desc })
-          ] }, step.id)) })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionHead", style: { marginTop: 25 }, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionTitle", children: "\u6700\u8FD1\u8FD0\u884C" }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-sectionSub", children: [
-            runs.length,
-            " \u6761\u8FD0\u884C\u8BB0\u5F55 \xB7 \u6B65\u9AA4\u72B6\u6001\u4E0E\u5185\u5BB9\u8BE6\u60C5\u4FDD\u6301\u540C\u6B65"
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowGrid", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowStepsColumn", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field cs-flowNameField", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u540D\u79F0" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                  "input",
+                  {
+                    className: "cs-input cs-input--flowName",
+                    value: draft.name,
+                    maxLength: 60,
+                    "aria-label": "\u6D41\u7A0B\u540D\u79F0",
+                    onChange: (event) => setDraft((previous) => ({ ...previous, name: event.target.value }))
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowSteps", role: "group", "aria-label": "\u6D41\u7A0B\u6B65\u9AA4", children: draft.steps.map((step, index) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: `cs-flowStep${step.kind === activeStep?.kind ? " cs-flowStep--active" : ""}`,
+                  onClick: () => setStepKind(step.kind),
+                  "aria-pressed": step.kind === activeStep?.kind,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-flowStepNum", children: String(index + 1).padStart(2, "0") }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-flowStepBody", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-flowStepTitle", children: step.title }),
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-flowStepRole", children: step.kind === "confirm" || step.kind === "export" ? step.kind === "confirm" ? "\u4EBA\u5DE5\u95F8\u95E8" : "\u7CFB\u7EDF\u5BFC\u51FA" : step.roleId ? roleName(roles, step.roleId) : "\u672A\u7ED1\u5B9A\u5C97\u4F4D" })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "chevronRight", size: 14 })
+                  ]
+                },
+                step.kind
+              )) })
+            ] }),
+            activeStep ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("aside", { className: "cs-flowInspector", "aria-label": "\u6B65\u9AA4\u8BBE\u7F6E", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowInspectorHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowStepIndex", children: [
+                    "STEP ",
+                    String(activeIndex + 1).padStart(2, "0")
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "cs-flowInspectorTitle", children: activeStep.title })
+                ] }),
+                activeIndex <= 3 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-stepMoves", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-iconButton", onClick: () => moveStep(activeIndex, -1), disabled: activeIndex === 0, "aria-label": "\u4E0A\u79FB\u6B65\u9AA4", children: "\u2191" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-iconButton", onClick: () => moveStep(activeIndex, 1), disabled: activeIndex >= 3, "aria-label": "\u4E0B\u79FB\u6B65\u9AA4", children: "\u2193" })
+                ] }) : null
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6807\u9898" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                  "input",
+                  {
+                    className: "cs-input",
+                    value: activeStep.title,
+                    maxLength: 44,
+                    "aria-label": "\u6B65\u9AA4\u6807\u9898",
+                    onChange: (event) => editStep(activeStep.kind, { title: event.target.value })
+                  }
+                )
+              ] }),
+              activeStep.kind !== "confirm" && activeStep.kind !== "export" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5C97\u4F4D" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                  "select",
+                  {
+                    className: "cs-select",
+                    value: activeStep.roleId ?? "",
+                    "aria-label": "\u6B65\u9AA4\u5C97\u4F4D",
+                    onChange: (event) => editStep(activeStep.kind, { roleId: event.target.value || void 0 }),
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "", children: "\u4E0D\u7ED1\u5B9A\u5C97\u4F4D" }),
+                      roles.map((role) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: role.id, children: role.name }, role.id))
+                    ]
+                  }
+                )
+              ] }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6307\u4EE4" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                  "textarea",
+                  {
+                    className: "cs-textarea cs-flowInstruction",
+                    value: activeStep.instruction,
+                    "aria-label": "\u6B65\u9AA4\u6307\u4EE4",
+                    onChange: (event) => editStep(activeStep.kind, { instruction: event.target.value })
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: activeStep.kind === "confirm" || activeStep.kind === "export" ? "\u4EBA\u5DE5\u786E\u8BA4\u4E0E\u5BFC\u51FA\u59CB\u7EC8\u7531\u7CFB\u7EDF\u95F8\u95E8\u63A7\u5236" : "DSH \u6A21\u578B\u751F\u6210\u65F6\uFF0C\u8BFB\u53D6\u5C97\u4F4D\u6307\u4EE4\u3001\u7ED1\u5B9A Skill \u4E0E\u672C\u6B65\u9AA4\u6307\u4EE4" })
+            ] }) : null
           ] })
-        ] }) }),
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-listHead cs-runsHead", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { children: "\u6700\u8FD1\u8FD0\u884C" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-countMeta", children: [
+            runs.length,
+            " \u6761"
+          ] })
+        ] }),
         runs.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-runsList", children: runs.map((run) => {
           const meta = RUN_STATUS[run.status] ?? { label: run.status, tone: "neutral", hint: "" };
           const project = snapshot.projects.find((item) => item.id === run.projectId);
@@ -2819,18 +2839,21 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-runTitleWrap", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-runTitle", children: run.title }),
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-runMeta", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: run.id }),
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\xB7" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
-                    "\u66F4\u65B0\u4E8E ",
-                    relativeTime(run.updatedAt)
-                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: relativeTime(run.updatedAt) }),
                   project ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\xB7" }),
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
                       project.channelIds.length,
                       " \u4E2A\u6E20\u9053"
                     ] })
+                  ] }) : null,
+                  run.workflowName ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\xB7" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: run.workflowName })
+                  ] }) : null,
+                  run.engine === "dsh" && run.modelLabel ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\xB7" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: run.modelLabel })
                   ] }) : null
                 ] })
               ] }),
@@ -2846,18 +2869,16 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               "\uFF1A",
               focus.detail
             ] }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-runFoot", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-metaText", children: meta.hint }),
-              project ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-linkBtn", onClick: () => onOpenProject(run.projectId), children: [
+            project ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-runFoot", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", {}),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-linkBtn", onClick: () => onOpenProject(run.projectId), children: [
                 "\u6253\u5F00\u5185\u5BB9 ",
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "arrowRight", size: 13 })
-              ] }) : null
-            ] })
+              ] })
+            ] }) : null
           ] }, run.id);
         }) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "flow", size: 22 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u8FD0\u884C\u8BB0\u5F55" }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: "\u65B0\u751F\u6210\u4E00\u7BC7\u5185\u5BB9\u65F6\uFF0C\u4F1A\u81EA\u52A8\u521B\u5EFA\u4E00\u6761\u5E26\u6B65\u9AA4\u72B6\u6001\u7684\u8FD0\u884C\u8BB0\u5F55\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 15 }),
             " \u65B0\u5EFA\u9009\u9898"
@@ -2872,9 +2893,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
           PageHeading,
           {
-            eyebrow: "\u751F\u4EA7\u89D2\u8272",
             title: "\u5C97\u4F4D",
-            subtitle: "\u5C97\u4F4D\u5B9A\u4E49\u804C\u8D23\u8FB9\u754C\u3001\u53EF\u7528\u7684 Skill \u4E0E\u5DE5\u5177\u3002\u6BCF\u6B21\u4FEE\u6539\u90FD\u4F1A\u4EA7\u751F\u65B0 revision\uFF1B\u5F53\u524D\u7248\u672C\u53EA\u4FDD\u5B58\u914D\u7F6E\uFF0C\u672C\u5730\u6A21\u677F\u5F15\u64CE\u4E0D\u4F1A\u8BFB\u53D6\u5C97\u4F4D\u53C2\u4E0E\u751F\u6210\u3002",
             actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setEditing(null), children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 16 }),
               " \u65B0\u5EFA\u5C97\u4F4D"
@@ -3085,9 +3104,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
           PageHeading,
           {
-            eyebrow: "\u53EF\u590D\u7528\u80FD\u529B",
-            title: "Skill",
-            subtitle: "\u8349\u7A3F\u4E0E stable \u5206\u5F00\u7BA1\u7406\uFF1Bstable \u53EA\u5728\u53D1\u5E03\u65F6\u79FB\u52A8\u3002\u5F53\u524D\u672C\u5730\u5F15\u64CE\u4E0D\u8BFB\u53D6 Skill \u914D\u7F6E\uFF1B\u672C\u5730\u9884\u89C8\u53EA\u7EDF\u8BA1\u5F53\u524D\u7F16\u8F91\u5185\u5BB9\u7684\u5B57\u7B26\u4E0E\u5217\u8868\u9879\uFF0C\u4E0D\u8C03\u7528\u6A21\u578B\u3002"
+            title: "Skill"
           }
         ),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillLayout", children: [
@@ -3156,7 +3173,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   "button",
                   {
                     type: "button",
-                    className: "cs-btn cs-btn--sm cs-btn--primary",
+                    className: "cs-btn cs-btn--sm",
                     onClick: saveDraft,
                     disabled: !unsaved,
                     title: unsaved ? "\u4FDD\u5B58\u8349\u7A3F\uFF0C\u4E0D\u5F71\u54CD stable" : "\u6CA1\u6709\u672A\u4FDD\u5B58\u7684\u8349\u7A3F\u6539\u52A8",
@@ -3194,7 +3211,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               }
             ),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillFooter", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u5F53\u524D\u672C\u5730\u6A21\u677F\u5F15\u64CE\u4E0D\u8BFB\u53D6 Skill \u914D\u7F6E\uFF1B\u53D1\u5E03\u6216\u56DE\u6EDA\u53EA\u66F4\u65B0\u8FD9\u91CC\u7684\u914D\u7F6E\uFF0C\u4E0D\u5F71\u54CD\u521D\u7A3F\u751F\u6210\u6216\u5BA1\u7A3F\u3002\u672C\u5730\u9884\u89C8\u7EDF\u8BA1\u5F53\u524D\u7F16\u8F91\u5185\u5BB9\uFF08\u542B\u672A\u4FDD\u5B58\u6539\u52A8\uFF09\uFF0C\u4E0D\u5199\u5165\u9879\u76EE\u3002" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "DSH \u6A21\u578B\u8BFB\u53D6 stable \u7248\u672C\uFF1B\u672C\u5730\u6A21\u677F\u4E0D\u8BFB\u53D6\u3002\u9884\u89C8\u53EA\u7EDF\u8BA1\u5B57\u7B26\u4E0E\u5217\u8868\u9879\u3002" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-diffStat", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-diffAdd", children: [
                   "+",
@@ -3251,7 +3268,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         Modal,
         {
           title: `\u672C\u5730\u9884\u89C8 \xB7 ${skill.name}`,
-          subtitle: "\u9884\u89C8\u53EA\u8BFB\u53D6 Skill \u6587\u672C\u4E0E\u6837\u4F8B\u8F93\u5165\uFF0C\u505A\u5B57\u7B26\u4E0E\u5217\u8868\u9879\u7EDF\u8BA1\uFF1B\u4E0D\u5224\u65AD\u53EF\u8BFB\u6027\u6216\u5185\u5BB9\u8D28\u91CF\uFF0C\u4E0D\u8C03\u7528\u6A21\u578B\uFF0C\u4E5F\u4E0D\u5199\u5165\u9879\u76EE\u6216\u751F\u6210\u5BFC\u51FA\u6587\u4EF6\u3002",
           onClose,
           onSubmit: run,
           wide: true,
@@ -3263,13 +3279,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
             ] })
           ] }),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-callout", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-calloutIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "info", size: 16 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-calloutTitle", children: "\u79BB\u7EBF\u9884\u89C8 \u2260 \u771F\u5B9E\u6A21\u578B\u8C03\u8BD5" }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-calloutText", children: "\u8FD9\u91CC\u53EA\u7EDF\u8BA1\u5F53\u524D\u7F16\u8F91\u5185\u5BB9\u7684\u5B57\u7B26\u6570\u4E0E\u4EE5\u300C-\u300D\u5F00\u5934\u7684\u5217\u8868\u9879\uFF0C\u4E0D\u5224\u65AD\u53EF\u8BFB\u6027\u6216\u5185\u5BB9\u8D28\u91CF\uFF0C\u4E5F\u4E0D\u5C55\u793A\u4F9B\u5E94\u5546\u63A8\u7406\u3002\u771F\u5B9E DSH \u4F1A\u8BDD\u8C03\u8BD5\u5C1A\u672A\u63A5\u5165\u3002" })
-              ] })
-            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u79BB\u7EBF\u9884\u89C8\u53EA\u7EDF\u8BA1\u5B57\u7B26\u4E0E\u4EE5\u300C-\u300D\u5F00\u5934\u7684\u5217\u8868\u9879\uFF0C\u4E0D\u8C03\u7528\u6A21\u578B\u3001\u4E0D\u5199\u56DE\u9879\u76EE\u3002" }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6837\u4F8B\u8F93\u5165" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
@@ -3292,83 +3302,294 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 ] })
               ] }, index)) }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-debugOutput", children: result.output })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "cs-modalText", children: "\u70B9\u51FB\u300C\u8FD0\u884C\u672C\u5730\u9884\u89C8\u300D\u67E5\u770B\u7EDF\u8BA1\u7ED3\u679C\u3002\u6240\u6709\u52A8\u4F5C\u53EA\u5728\u672C\u673A\u5B8C\u6210\uFF0C\u4E0D\u8C03\u7528\u6A21\u578B\u3002" })
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "cs-modalText", children: "\u70B9\u51FB\u8FD0\u884C\uFF0C\u67E5\u770B\u7EDF\u8BA1\u7ED3\u679C\u3002" })
           ]
         }
       );
     }
-    function CapabilitiesPage({ snapshot }) {
-      const models = snapshot.models;
-      const channels = snapshot.channels;
-      const modelIcon = (capability) => capability === "text" ? "sparkle" : capability === "image" ? "image" : capability === "video" ? "video" : "capability";
-      const statusMeta = (status) => status === "ready" ? { label: "\u5DF2\u5C31\u7EEA", tone: "success" } : status === "preview" ? { label: "\u9884\u89C8", tone: "warning" } : { label: "\u672A\u8FDE\u63A5", tone: "neutral" };
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-          PageHeading,
-          {
-            eyebrow: "\u8FD0\u884C\u57FA\u7840",
-            title: "\u6A21\u578B\u4E0E\u6E20\u9053",
-            subtitle: "\u80FD\u529B\u69FD\u4F4D\u56DE\u7B54\u300C\u7528\u4EC0\u4E48\u751F\u6210\u300D\uFF0C\u6E20\u9053\u89C4\u5219\u56DE\u7B54\u300C\u6309\u4EC0\u4E48\u7EA6\u675F\u751F\u6210\u300D\u3002\u5F53\u524D\u7248\u672C\u7684\u521D\u7A3F\u7531\u672C\u5730\u5F15\u64CE\u5B8C\u6210\uFF0C\u56FE\u7247\u4E0E\u89C6\u9891\u69FD\u4F4D\u6682\u672A\u8FDE\u63A5\u3002"
-          }
-        ),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-callout", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-calloutIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "info", size: 16 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-calloutTitle", children: "\u8FD9\u4E00\u7248\u4E0D\u4F1A\u4EA7\u751F\u5916\u90E8\u6A21\u578B\u8D39\u7528" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-calloutText", children: "\u6587\u5B57\u521D\u7A3F\u3001\u6E20\u9053\u6539\u5199\u4E0E\u786E\u5B9A\u6027\u5BA1\u7A3F\u90FD\u4F7F\u7528 Studio \u672C\u5730\u5F15\u64CE\u3002\u56FE\u7247\u548C\u89C6\u9891\u80FD\u529B\u69FD\u53EA\u662F\u9884\u7559\u4F4D\u7F6E\uFF0C\u4E0D\u4F1A\u53D1\u8D77\u4EFB\u4F55\u751F\u6210\u4EFB\u52A1\u3002" })
+    function TextModelModal({ current, onClose, runAction }) {
+      const [catalog, setCatalog] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [provider, setProvider] = useState("");
+      const [model, setModel] = useState("");
+      const [saving, setSaving] = useState(false);
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          const response = runAction ? await runAction("model.catalog") : null;
+          if (!alive) return;
+          const data = response?.result && response.result.available ? response.result : { available: false, providers: [], default: null, failures: [] };
+          setCatalog(data);
+          const groups2 = data.providers ?? [];
+          const preferred = groups2.find((group) => group.id === current?.provider) ?? groups2.find((group) => group.id === data.default?.provider) ?? groups2[0];
+          const firstModel = preferred?.models?.find((item) => item.id === current?.model) ?? preferred?.models?.find((item) => item.id === data.default?.model) ?? preferred?.models?.[0];
+          setProvider(preferred?.id ?? "");
+          setModel(firstModel?.id ?? "");
+          setLoading(false);
+        })();
+        return () => {
+          alive = false;
+        };
+      }, []);
+      const groups = catalog?.providers ?? [];
+      const activeGroup = groups.find((group) => group.id === provider) ?? groups[0];
+      const models = activeGroup?.models ?? [];
+      async function submit() {
+        if (!runAction || !provider || !model || saving) return;
+        setSaving(true);
+        const modelName = models.find((item) => item.id === model)?.name ?? model;
+        const response = await runAction("model.text.save", { provider, model, label: modelName }, "DSH \u6A21\u578B\u5DF2\u542F\u7528\u3002");
+        if (response) {
+          onClose();
+        } else {
+          setSaving(false);
+        }
+      }
+      const noCatalog = !loading && (!catalog?.available || !groups.length);
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+        Modal,
+        {
+          title: "DSH \u6587\u672C\u6A21\u578B",
+          onClose,
+          onSubmit: submit,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, children: "\u53D6\u6D88" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: loading || saving || noCatalog || !provider || !model, children: saving ? "\u542F\u7528\u4E2D\u2026" : "\u4FDD\u5B58\u5E76\u542F\u7528" })
+          ] }),
+          children: loading ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inlineLoading", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-spinner" }),
+            " \u8BFB\u53D6\u6A21\u578B\u76EE\u5F55\u2026"
+          ] }) : noCatalog ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty cs-empty--inline", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: catalog?.available ? "\u8FD8\u6CA1\u6709\u53EF\u7528\u6A21\u578B" : "DSH \u6A21\u578B\u670D\u52A1\u4E0D\u53EF\u7528" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: catalog?.available ? "\u8BF7\u5148\u5728 DSH \u7684\u300C\u8BBE\u7F6E \u2192 \u6A21\u578B\u300D\u4E2D\u542F\u7528\u4E00\u4E2A\u6A21\u578B\u3002" : "\u5F53\u524D\u65E0\u6CD5\u8BBF\u95EE DSH \u6A21\u578B\u76EE\u5F55\uFF0C\u8BF7\u68C0\u67E5\u5BBF\u4E3B\u6A21\u578B\u8BBE\u7F6E\u3002" }),
+            catalog?.failures?.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-smallNote", children: [
+              catalog.failures[0].name,
+              "\uFF1A",
+              catalog.failures[0].message
+            ] }) : null
+          ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6A21\u578B\u670D\u52A1" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "select",
+                {
+                  className: "cs-select",
+                  value: provider,
+                  "aria-label": "\u6A21\u578B\u670D\u52A1",
+                  onChange: (event) => {
+                    const next = event.target.value;
+                    const group = groups.find((item) => item.id === next);
+                    setProvider(next);
+                    setModel(group?.models?.[0]?.id ?? "");
+                  },
+                  children: groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: group.id, children: group.name }, group.id))
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6A21\u578B" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("select", { className: "cs-select", value: model, "aria-label": "\u6587\u672C\u6A21\u578B", onChange: (event) => setModel(event.target.value), children: models.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: item.id, children: item.name }, item.id)) })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u6A21\u578B\u8C03\u7528\u4F7F\u7528 DSH \u5DF2\u4FDD\u5B58\u7684\u51ED\u636E\uFF1BCreator Studio \u4E0D\u8BFB\u53D6\u6216\u4FDD\u5B58\u5BC6\u94A5\u3002" })
+          ] })
+        }
+      );
+    }
+    function MediaModelModal({ model, onClose, runAction }) {
+      const [name, setName] = useState(model?.name ?? "");
+      const [provider, setProvider] = useState(model?.provider ?? "");
+      const [modelId, setModelId] = useState(model?.model ?? "");
+      const [endpoint, setEndpoint] = useState(model?.endpoint ?? "");
+      const [capability, setCapability] = useState(model?.capability ?? "image");
+      const [saving, setSaving] = useState(false);
+      async function submit() {
+        if (!runAction || !name.trim() || !provider.trim() || saving) return;
+        setSaving(true);
+        const response = await runAction("model.save", {
+          ...model?.id ? { id: model.id } : {},
+          name,
+          provider,
+          model: modelId,
+          endpoint,
+          capability
+        }, "\u6A21\u578B\u6863\u6848\u5DF2\u4FDD\u5B58\u3002");
+        if (response) onClose();
+        else setSaving(false);
+      }
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+        Modal,
+        {
+          title: model ? "\u7F16\u8F91\u6A21\u578B\u6863\u6848" : "\u65B0\u5EFA\u6A21\u578B\u6863\u6848",
+          onClose,
+          onSubmit: submit,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, children: "\u53D6\u6D88" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: !name.trim() || !provider.trim() || saving, children: saving ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58" })
+          ] }),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u540D\u79F0" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: name, "aria-label": "\u6A21\u578B\u540D\u79F0", onChange: (event) => setName(event.target.value), placeholder: "\u4F8B\u5982\uFF1A\u5C01\u9762\u56FE\u6A21\u578B" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u7C7B\u578B" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("select", { className: "cs-select", value: capability, "aria-label": "\u6A21\u578B\u7C7B\u578B", onChange: (event) => setCapability(event.target.value), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "image", children: "\u56FE\u7247" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "video", children: "\u89C6\u9891" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "audio", children: "\u8BED\u97F3" })
+                ] })
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u670D\u52A1" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: provider, "aria-label": "\u6A21\u578B\u670D\u52A1", onChange: (event) => setProvider(event.target.value), placeholder: "\u4F8B\u5982\uFF1AOpenAI \u517C\u5BB9" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6A21\u578B ID" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: modelId, "aria-label": "\u6A21\u578B\u6807\u8BC6", onChange: (event) => setModelId(event.target.value), placeholder: "gpt-image-1" })
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u7AEF\u70B9\uFF08\u53EF\u9009\uFF09" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: endpoint, "aria-label": "\u6A21\u578B\u7AEF\u70B9", onChange: (event) => setEndpoint(event.target.value), placeholder: "https://api.example.com/v1" })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u4FDD\u5B58\u6A21\u578B\u6863\u6848\u4E0E\u7248\u672C\uFF0C\u4E0D\u4F1A\u628A\u5BC6\u94A5\u5199\u5165\u5DE5\u4F5C\u533A\uFF1B\u5A92\u4F53\u751F\u6210\u5C1A\u672A\u63A5\u5165\u65F6\uFF0C\u8FD9\u4E9B\u6863\u6848\u4EC5\u4F5C\u914D\u7F6E\u8BB0\u5F55\u3002" })
+          ]
+        }
+      );
+    }
+    function CapabilitiesPage({ snapshot, runAction }) {
+      const models = snapshot.models ?? [];
+      const channels = snapshot.channels ?? [];
+      const settings = snapshot.settings ?? { generationEngine: "local", textModel: null };
+      const mediaModels = models.filter((model) => model.capability !== "text");
+      const [textOpen, setTextOpen] = useState(false);
+      const [editingModel, setEditingModel] = useState(void 0);
+      const [switching, setSwitching] = useState(false);
+      const modelIcon = (capability) => capability === "image" ? "image" : capability === "video" ? "video" : capability === "audio" ? "capability" : "sparkle";
+      const statusMeta = (status) => status === "ready" ? { label: "\u672C\u5730\u53EF\u7528", tone: "neutral" } : status === "preview" ? { label: "\u5DF2\u914D\u7F6E", tone: "warning" } : { label: "\u672A\u914D\u7F6E", tone: "neutral" };
+      async function switchLocal() {
+        if (!runAction || switching || settings.generationEngine === "local") return;
+        setSwitching(true);
+        await runAction("settings.save", { generationEngine: "local" }, "\u5DF2\u5207\u6362\u5230\u672C\u5730\u6A21\u677F\u3002");
+        setSwitching(false);
+      }
+      async function useDsh() {
+        if (!runAction || switching) return;
+        if (!settings.textModel) {
+          setTextOpen(true);
+          return;
+        }
+        setSwitching(true);
+        await runAction("settings.save", { generationEngine: "dsh" }, "\u5DF2\u5207\u6362\u5230 DSH \u6A21\u578B\u3002");
+        setSwitching(false);
+      }
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-modelsPage", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "\u6A21\u578B\u4E0E\u6E20\u9053" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { "aria-label": "\u751F\u6210\u5F15\u64CE", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionLabel", children: "\u751F\u6210\u5F15\u64CE" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineGrid", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: `cs-engineCard${settings.generationEngine === "local" ? " cs-engineCard--active" : ""}`, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineMark", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 17 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineName", children: "\u672C\u5730\u6A21\u677F" }),
+                settings.generationEngine === "local" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineCurrent", children: "\u5F53\u524D" }) : null
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineMeta", children: "Studio \xB7 \u79BB\u7EBF \xB7 \u53EF\u590D\u73B0" }),
+              settings.generationEngine === "local" ? null : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: switchLocal, disabled: switching, children: "\u4F7F\u7528\u672C\u5730\u6A21\u677F" })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: `cs-engineCard${settings.generationEngine === "dsh" ? " cs-engineCard--active" : ""}`, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineMark", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "capability", size: 17 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineName", children: "DSH \u6A21\u578B" }),
+                settings.generationEngine === "dsh" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineCurrent", children: "\u5F53\u524D" }) : null
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineMeta", children: settings.textModel ? `${settings.textModel.label} \xB7 ${settings.textModel.provider}` : "\u5C1A\u672A\u9009\u62E9\u6A21\u578B" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineActions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setTextOpen(true), disabled: !runAction, children: settings.textModel ? "\u66F4\u6362\u6A21\u578B" : "\u9009\u62E9\u6A21\u578B" }),
+                settings.textModel && settings.generationEngine !== "dsh" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm cs-btn--primary", onClick: useDsh, disabled: switching, children: "\u4F7F\u7528\u6B64\u6A21\u578B" }) : null
+              ] })
+            ] })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-capSection", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionHead", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionTitle", children: "\u751F\u6210\u80FD\u529B" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-sectionSub", children: [
-              models.length,
-              " \u4E2A\u80FD\u529B\u69FD\u4F4D \xB7 \u6587\u672C\u53EF\u7528\uFF0C\u5176\u4F59\u7B49\u5F85\u63A5\u5165"
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "cs-capSection", "aria-label": "\u5A92\u4F53\u6A21\u578B\u6863\u6848", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-listHead", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { children: "\u6A21\u578B\u6863\u6848" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-linkBtn", onClick: () => setEditingModel(null), disabled: !runAction, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 14 }),
+              " \u65B0\u5EFA\u6A21\u578B"
             ] })
-          ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-capGrid", children: models.map((model) => {
+          ] }),
+          mediaModels.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-mediaGrid", children: mediaModels.map((model) => {
             const meta = statusMeta(model.status);
-            const tone = model.status === "ready" ? "var(--cs-brand)" : "var(--cs-idle)";
-            return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-modelCard", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-modelHead", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-modelIcon", style: { "--cs-tone": tone }, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: modelIcon(model.capability), size: 18 }) }),
+            return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-mediaCard", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaTop", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-mediaIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: modelIcon(model.capability), size: 17 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-mediaType", children: MODEL_CAPABILITY_LABEL[model.capability] ?? model.capability }),
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Badge, { tone: meta.tone, children: meta.label })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-modelName", children: model.name }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-modelProvider", children: [
-                model.provider,
-                " \xB7 ",
-                MODEL_CAPABILITY_LABEL[model.capability] ?? model.capability
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-mediaName", children: model.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("dl", { className: "cs-mediaFacts", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "\u670D\u52A1" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: model.provider })
+                ] }),
+                model.model ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "\u6A21\u578B" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: model.model })
+                ] }) : null,
+                model.endpoint ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "\u7AEF\u70B9" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: model.endpoint })
+                ] }) : null
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-modelDesc", children: model.description }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-modelNote", children: model.note })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-mediaFoot", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
+                  "r",
+                  model.revision ?? 1
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setEditingModel(model), disabled: !runAction, children: "\u7F16\u8F91" })
+              ] })
             ] }, model.id);
-          }) })
+          }) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-overEmpty", children: "\u8FD8\u6CA1\u6709\u5A92\u4F53\u6A21\u578B\u6863\u6848\u3002" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-capSection", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionHead", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionTitle", children: "\u6E20\u9053\u89C4\u5219" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-sectionSub", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "cs-capSection", "aria-label": "\u6E20\u9053\u89C4\u5219", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-listHead", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { children: "\u6E20\u9053\u89C4\u5219" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-countMeta", children: [
               channels.length,
-              " \u4E2A\u6E20\u9053\u5305 \xB7 \u81EA\u52A8\u5BA1\u7A3F\u76F4\u63A5\u8BFB\u53D6\u8FD9\u4E9B\u9650\u5236"
+              " \u4E2A\u6E20\u9053"
             ] })
-          ] }) }),
+          ] }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-channelGrid", children: channels.map((channel) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-channelCard", style: { "--cs-tone": channel.color }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelHead", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-channelName", children: channel.name }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelFormat", children: [
-                  channel.format,
-                  " \xB7 ",
-                  channel.tagline
-                ] })
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(ChannelChip, { channel, small: true })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelTop", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-channelRuleDot" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h3", { className: "cs-channelName", children: channel.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-channelFormat", children: channel.format })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-channelDesc", children: channel.description }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { className: "cs-ruleList", children: channel.ruleLines.map((line) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("li", { className: "cs-ruleItem", children: line }, line)) })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelLimits", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
+                "\u6807\u9898 \u2264 ",
+                channel.maxTitle
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
+                "\u6B63\u6587 ",
+                channel.minBody,
+                "\u2013",
+                channel.maxBody
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
+                "\u6807\u7B7E \u2265 ",
+                channel.minHashtags
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { className: "cs-ruleList", children: channel.ruleLines.slice(0, 2).map((line) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("li", { className: "cs-ruleItem", children: line }, line)) })
           ] }, channel.id)) })
-        ] })
+        ] }),
+        textOpen ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(TextModelModal, { current: settings.textModel, onClose: () => setTextOpen(false), runAction }) : null,
+        editingModel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(MediaModelModal, { model: editingModel, onClose: () => setEditingModel(void 0), runAction }, editingModel?.id ?? "new-model") : null
       ] });
     }
     return {
@@ -3377,32 +3598,39 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       SkillsPage,
       CapabilitiesPage,
       RoleEditorModal,
-      SkillDebugModal,
-      FLOW_STEPS
+      SkillDebugModal
     };
   }
 
   // src/client/styles.ts
   var STUDIO_CSS = `
 .cs-shell {
-  --cs-bg: var(--dsw-alias-bg-base, #f6f5f0);
-  --cs-surface: var(--dsw-alias-bg-layer-1, #ffffff);
-  --cs-surface2: var(--dsw-alias-bg-layer-2, #f8f7f4);
-  --cs-overlay: var(--dsw-alias-bg-overlay, #ffffff);
-  --cs-border: var(--dsw-alias-border-l1, rgba(24, 28, 45, .10));
-  --cs-border-strong: var(--dsw-alias-border-l2, rgba(24, 28, 45, .18));
-  --cs-text: var(--dsw-alias-label-primary, #1d2130);
-  --cs-muted: var(--dsw-alias-label-secondary, #6a7080);
-  --cs-brand: var(--dsw-alias-brand-primary, #4b63e8);
-  --cs-success: var(--dsw-alias-state-success-primary, #15803d);
-  --cs-warn: var(--dsw-alias-state-warn-primary, #b45309);
-  --cs-error: var(--dsw-alias-state-error-primary, #be123c);
-  --cs-idle: var(--dsw-alias-state-idle-primary, #8b8f9d);
-  --cs-brand-soft: color-mix(in srgb, var(--cs-brand) 12%, transparent);
-  --cs-brand-soft-strong: color-mix(in srgb, var(--cs-brand) 20%, transparent);
-  --cs-shadow: 0 12px 34px color-mix(in srgb, var(--cs-text) 7%, transparent);
-  --cs-shadow-soft: 0 2px 10px color-mix(in srgb, var(--cs-text) 5%, transparent);
-  --cs-on-brand: var(--dsw-alias-bg-base, #ffffff);
+  /* DESIGN.md v2 \u2014 warm charcoal & bone, adapted from the Retool reference. */
+  --cs-bg: #e9ebdf;
+  --cs-surface: #f4f4ee;
+  --cs-surface2: #dfe0d4;
+  --cs-overlay: #1c1c1b;
+  --cs-border: rgba(21, 21, 21, .16);
+  --cs-border-strong: rgba(21, 21, 21, .3);
+  --cs-text: #151515;
+  --cs-muted: #64645d;
+  --cs-brand: #151515;
+  --cs-success: #245f45;
+  --cs-warn: #7a4f1e;
+  --cs-error: #9d3e2e;
+  --cs-idle: #77776e;
+  --cs-brand-soft: color-mix(in srgb, var(--cs-brand) 7%, transparent);
+  --cs-brand-soft-strong: color-mix(in srgb, var(--cs-brand) 14%, transparent);
+  --cs-shadow: 0 16px 40px rgba(21, 21, 21, .12);
+  --cs-shadow-soft: 0 1px 0 rgba(21, 21, 21, .04);
+  --cs-on-brand: #f5f6f0;
+  --cs-ink: #151515;
+  --cs-ink-surface: #242424;
+  --cs-ink-bone: #e9ebdf;
+  --cs-ink-muted: #b6b8af;
+  --cs-ink-border: #3f3f3d;
+  --cs-sky: #d8e6f3;
+  --cs-blue: #518dd2;
   position: relative;
   display: flex;
   width: 100%;
@@ -4030,6 +4258,440 @@ button.cs-activity:hover .cs-activityText { color: var(--cs-brand); }
 .cs-srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .cs-dotDivider { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .5; }
 
+/* ============================================================
+   DESIGN.md v2 \u2014 warm charcoal & bone
+   Reference: awesome-design-md / retool, adapted for this workbench.
+   ============================================================ */
+.cs-shell {
+  background-color: var(--cs-bg);
+  background-image:
+    linear-gradient(rgba(21, 21, 21, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(21, 21, 21, .035) 1px, transparent 1px);
+  background-size: 64px 64px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.cs-shell button { transition: background .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease; }
+.cs-shell .cs-eyebrow, .cs-viewSub, .cs-modalSubtitle, .cs-cardSub, .cs-sectionSub, .cs-fieldHint,
+.cs-editorDesc, .cs-roleTagline, .cs-roleDesc, .cs-channelDesc, .cs-modelDesc, .cs-modelNote { display: none !important; }
+.cs-shell .cs-smallNote { color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+
+/* Sidebar: warm charcoal, bone interactions */
+.cs-sidebar { flex: 0 0 228px; width: 228px; padding: 26px 18px 18px; border-right: 0; background: var(--cs-ink); color: var(--cs-ink-bone); }
+.cs-brand { gap: 10px; min-height: 36px; padding: 0 2px; border-radius: 0; color: var(--cs-ink-bone); }
+.cs-brandMark { width: 34px; height: 34px; flex-basis: 34px; border-radius: 50%; background: var(--cs-ink-bone); color: var(--cs-ink); box-shadow: none; }
+.cs-brandTitle { color: var(--cs-ink-bone); font-size: 14px; font-weight: 600; letter-spacing: .005em; }
+.cs-brandSub { margin-top: 3px; color: var(--cs-ink-muted); font-size: 12px; letter-spacing: .015em; }
+.cs-brand:hover .cs-brandTitle { color: var(--cs-ink-bone); }
+.cs-newBtn { justify-content: flex-start; min-height: 42px; margin-top: 28px; padding: 10px 15px; border: 0; border-radius: 999px; background: var(--cs-ink-bone); color: var(--cs-ink); font-size: 13.5px; font-weight: 550; box-shadow: none; }
+.cs-newBtn::after { margin-left: auto; content: "\u2192"; font-size: 15px; font-weight: 400; }
+.cs-newBtn:hover { background: #f7f8f4; box-shadow: none; transform: none; }
+.cs-nav { gap: 1px; margin-top: 28px; }
+.cs-navItem { min-height: 40px; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; color: var(--cs-ink-muted); font-weight: 450; }
+.cs-navItem:hover { background: rgba(233, 235, 223, .07); color: var(--cs-ink-bone); }
+.cs-navItem--active, .cs-navItem--active:hover { border-color: rgba(233, 235, 223, .15); background: rgba(233, 235, 223, .11); color: var(--cs-ink-bone); font-weight: 600; }
+.cs-navLabel { font-size: 13.5px; }
+.cs-navBadge { background: rgba(233, 235, 223, .12); color: var(--cs-ink-bone); font-weight: 500; }
+.cs-navItem:not(.cs-navItem--active) .cs-navBadge { border: 1px solid rgba(233, 235, 223, .16); background: transparent; color: var(--cs-ink-muted); }
+.cs-navBadgeUnit { font-size: 10.5px; }
+.cs-sidebarFoot { padding: 16px 2px 0; border-top: 1px solid var(--cs-ink-border); }
+.cs-localCard { align-items: center; gap: 8px; }
+.cs-localDot { width: 6px; height: 6px; margin-top: 0; background: #a6c9b3; box-shadow: none; }
+.cs-localTitle { color: var(--cs-ink-bone); font-size: 12px; font-weight: 450; }
+.cs-localSub { display: none; }
+
+/* Topbar + canvas */
+.cs-topbar { min-height: 54px; padding: 18px 40px 0; }
+.cs-crumb { gap: 8px; color: var(--cs-muted); font-size: 12.5px; letter-spacing: .005em; }
+.cs-crumbSep { opacity: .45; }
+.cs-crumbCurrent { color: var(--cs-text); font-weight: 550; }
+.cs-topMeta { gap: 10px; }
+.cs-enginePill { gap: 7px; padding: 5px 11px; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-text); font-size: 12px; }
+.cs-pulseDot { background: #4f8767; box-shadow: none; }
+.cs-refreshBtn { width: 34px; height: 34px; border-radius: 50%; color: var(--cs-text); }
+.cs-refreshBtn:hover { border-color: var(--cs-border); background: var(--cs-surface2); }
+.cs-scroll { padding: 10px 40px 64px; scrollbar-color: rgba(21, 21, 21, .25) transparent; }
+.cs-page { max-width: 1280px; }
+
+/* Type scale: light display, quiet metadata */
+.cs-viewHead { align-items: flex-end; gap: 24px; margin-bottom: 30px; }
+.cs-viewTitle { color: var(--cs-text); font-size: clamp(36px, 3.5vw, 52px); font-weight: 330; line-height: 1.05; letter-spacing: -.045em; }
+.cs-headActions { gap: 8px; }
+.cs-sectionHead { margin-bottom: 14px; }
+.cs-sectionTitle, .cs-listHead h2 { color: var(--cs-text); font-size: 18px; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; }
+.cs-cardHeader { margin-bottom: 16px; }
+.cs-cardTitle { color: var(--cs-text); font-size: 19px; font-weight: 500; line-height: 1.3; letter-spacing: -.02em; }
+.cs-cardTitleGroup { gap: 0; }
+.cs-detailTitle { color: var(--cs-text); font-size: clamp(32px, 3.4vw, 46px); font-weight: 360; line-height: 1.08; letter-spacing: -.04em; }
+.cs-detailMeta { gap: 10px 12px; margin-top: 12px; align-items: center; }
+.cs-metaText { color: var(--cs-muted); font-size: 12px; }
+.cs-engineMeta { color: var(--cs-muted); font-size: 12px; }
+.cs-briefBody { margin-top: 14px; max-width: 720px; color: var(--cs-muted); font-size: 14px; line-height: 1.75; }
+
+/* Hairline surfaces, no rounded card language */
+.cs-card { padding: 26px; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 48%, transparent); box-shadow: none; }
+.cs-card--tinted { border-color: var(--cs-border); background: color-mix(in srgb, var(--cs-surface) 72%, transparent); }
+.cs-roleCard, .cs-modelCard, .cs-channelCard, .cs-runCard { border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 42%, transparent); box-shadow: none; }
+
+/* Buttons */
+.cs-btn { min-height: 38px; padding: 9px 16px; border: 1px solid var(--cs-border-strong); border-radius: 999px; background: transparent; color: var(--cs-text); font-size: 13px; font-weight: 500; box-shadow: none; }
+.cs-btn:hover { border-color: var(--cs-text); background: color-mix(in srgb, var(--cs-text) 6%, transparent); box-shadow: none; transform: none; }
+.cs-btn:active { transform: none; }
+.cs-btn--primary { border-color: var(--cs-ink); background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: none; }
+.cs-btn--primary:hover { border-color: #0b0b0a; background: #0b0b0a; color: #f7f8f4; box-shadow: none; }
+.cs-btn--subtle { border-color: transparent; color: var(--cs-muted); }
+.cs-btn--subtle:hover { border-color: transparent; background: color-mix(in srgb, var(--cs-text) 6%, transparent); color: var(--cs-text); }
+.cs-btn--danger { border-color: color-mix(in srgb, var(--cs-error) 36%, var(--cs-border)); background: transparent; color: var(--cs-error); }
+.cs-btn--sm { min-height: 32px; padding: 7px 12px; border-radius: 999px; font-size: 12.5px; }
+.cs-btn--iconOnly { width: 38px; min-height: 38px; padding: 0; }
+.cs-btn--bone { border-color: var(--cs-ink-bone); background: var(--cs-ink-bone); color: var(--cs-ink); }
+.cs-btn--bone:hover { border-color: #f7f8f4; background: #f7f8f4; color: var(--cs-ink); }
+.cs-btn--inkGhost { border-color: var(--cs-ink-border); background: transparent; color: var(--cs-ink-bone); }
+.cs-btn--inkGhost:hover { border-color: rgba(233, 235, 223, .42); background: rgba(233, 235, 223, .07); color: var(--cs-ink-bone); }
+
+/* Status is text + a small dot, not a rainbow pill */
+.cs-badge { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--cs-text); font-size: 12px; font-weight: 500; line-height: 1.3; white-space: nowrap; }
+.cs-badge::before { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: currentColor; content: ""; opacity: .85; }
+.cs-badge--neutral { color: var(--cs-muted); }
+.cs-badge--info { color: var(--cs-blue); }
+.cs-badge--brand { color: var(--cs-text); }
+.cs-badge--success { color: var(--cs-success); }
+.cs-badge--warning { color: var(--cs-warn); }
+.cs-badge--danger { color: var(--cs-error); }
+.cs-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 12px; line-height: 1.4; }
+.cs-chip--sm { font-size: 12px; }
+.cs-chipIcon { width: 6px; height: 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
+
+/* Avatars / covers: ink surfaces, data tones become small accents */
+.cs-avatar { border: 1px solid var(--cs-border); background: transparent; color: var(--cs-text); font-weight: 500; }
+.cs-avatar--role, .cs-avatar--big { border: 1px solid var(--cs-ink-border); border-radius: 50%; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: inset 0 -3px 0 var(--cs-tone, var(--cs-ink-border)); }
+.cs-cover { border-left: 3px solid var(--cs-tone, var(--cs-idle)); border-radius: 2px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: none; }
+.cs-cover::after { display: none; }
+.cs-coverGlyph { color: var(--cs-ink-bone); font-weight: 400; }
+.cs-coverLabel { right: 8px; bottom: 7px; color: var(--cs-ink-muted); font-size: 10px; font-weight: 450; letter-spacing: .02em; }
+.cs-cover--big { width: 84px; height: 84px; flex-basis: 84px; border-radius: 2px; font-size: 28px; }
+
+/* Overview: one ink focus panel, hairline work queues */
+.cs-commandRow { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .75fr); gap: 26px; align-items: stretch; margin-bottom: 38px; }
+.cs-focusCard { position: relative; display: flex; flex-direction: column; min-height: 322px; padding: 30px 32px 0; overflow: hidden; border: 1px solid var(--cs-ink); border-radius: 2px; background-color: var(--cs-ink); background-image: radial-gradient(90% 120% at 92% 0%, rgba(216, 230, 243, .16), transparent 55%); color: var(--cs-ink-bone); }
+.cs-focusKicker { display: flex; align-items: center; gap: 8px; color: var(--cs-ink-muted); font-size: 12px; letter-spacing: .02em; }
+.cs-liveDot { width: 6px; height: 6px; border-radius: 50%; background: #a6c9b3; }
+.cs-focusTitle { display: block; max-width: 760px; margin: 18px 0 0; padding: 0; border: 0; background: transparent; color: var(--cs-ink-bone); font-family: inherit; font-size: clamp(30px, 3.1vw, 44px); font-weight: 360; line-height: 1.12; letter-spacing: -.035em; text-align: left; }
+button.cs-focusTitle { cursor: pointer; }
+button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
+.cs-focusMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 16px; color: var(--cs-ink-muted); font-size: 12.5px; }
+.cs-dotSep { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .55; }
+.cs-focusActions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 24px; }
+.cs-focusStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: auto -32px 0; border-top: 1px solid var(--cs-ink-border); }
+.cs-focusStat { display: flex; flex-direction: column-reverse; gap: 4px; min-width: 0; padding: 16px 18px 18px 20px; }
+.cs-focusStat:first-child { padding-left: 32px; }
+.cs-focusStat:last-child { padding-right: 32px; }
+.cs-focusStat + .cs-focusStat { border-left: 1px solid var(--cs-ink-border); }
+.cs-focusStat span { color: var(--cs-ink-muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-focusStat strong { color: var(--cs-ink-bone); font-size: 32px; font-weight: 350; line-height: 1.05; letter-spacing: -.04em; }
+.cs-nextPanel { display: flex; flex-direction: column; min-width: 0; padding-top: 2px; border-top: 1px solid var(--cs-text); }
+.cs-overMicro { margin: 14px 0 0; color: var(--cs-muted); font-size: 12px; letter-spacing: .02em; }
+.cs-nextList { display: flex; flex-direction: column; margin-top: 10px; }
+.cs-nextRow { display: flex; align-items: center; gap: 13px; width: 100%; padding: 15px 0; border: 0; border-top: 1px solid var(--cs-border); background: transparent; color: var(--cs-text); text-align: left; }
+.cs-nextRow:first-child { border-top: 0; padding-top: 4px; }
+.cs-nextRow:hover .cs-nextTitle { text-decoration: underline; text-underline-offset: 3px; }
+.cs-nextNum { flex: 0 0 20px; color: var(--cs-muted); font-size: 11.5px; letter-spacing: .08em; }
+.cs-nextBody { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.cs-nextTitle { color: var(--cs-text); font-size: 15px; font-weight: 480; line-height: 1.4; }
+.cs-nextSub { color: var(--cs-muted); font-size: 12px; }
+.cs-nextRow > svg { color: var(--cs-muted); }
+.cs-nextEmpty { padding: 18px 0; color: var(--cs-muted); font-size: 13px; }
+.cs-overviewColumns { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, .8fr); gap: 44px; align-items: start; }
+.cs-overviewSection, .cs-overviewSide { min-width: 0; }
+.cs-listHead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 13px; border-bottom: 1px solid var(--cs-text); }
+.cs-countMeta { color: var(--cs-muted); font-size: 12px; }
+.cs-linkBtn { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: var(--cs-text); font-size: 12px; font-weight: 500; }
+.cs-linkBtn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cs-linkBtn:disabled { opacity: .4; }
+.cs-overviewSection .cs-pipelineList { gap: 0; }
+.cs-overviewSection .cs-projRow { gap: 16px; padding: 17px 0; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-overviewSection .cs-projRow:hover { border-color: var(--cs-border); background: transparent; transform: none; }
+.cs-overviewSection .cs-projRow:hover .cs-projTitle { text-decoration: underline; text-underline-offset: 3px; }
+.cs-overviewSide .cs-listHead { margin-bottom: 4px; }
+.cs-activityList { display: flex; flex-direction: column; }
+.cs-activity--v2 { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 13px 0; border: 0; border-bottom: 1px solid var(--cs-border); background: transparent; color: var(--cs-text); text-align: left; }
+.cs-activity--v2:hover .cs-activityText { text-decoration: underline; text-underline-offset: 3px; }
+.cs-activity--v2 .cs-activityTime { color: var(--cs-muted); font-size: 11.5px; }
+.cs-activity--v2 .cs-activityText { display: -webkit-box; overflow: hidden; color: var(--cs-text); font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cs-overEmpty { padding: 22px 0; color: var(--cs-muted); font-size: 13px; }
+.cs-empty--inline { min-height: 170px; align-items: flex-start; padding: 28px 0; border: 0; background: transparent; text-align: left; }
+
+/* Content list: editorial rows, no card repetition */
+.cs-filterBar { align-items: center; gap: 22px; margin: 8px 0 24px; }
+.cs-searchBox { flex-basis: 260px; max-width: 320px; }
+.cs-searchIcon { left: 2px; color: var(--cs-muted); }
+.cs-searchInput { height: 40px; padding: 8px 10px 8px 28px; border: 0; border-bottom: 1px solid var(--cs-border-strong); border-radius: 0; background: transparent; color: var(--cs-text); font-size: 13px; }
+.cs-searchInput:focus { border-color: var(--cs-text); box-shadow: none; }
+.cs-filterPills { gap: 4px; }
+.cs-filterPill { gap: 6px; padding: 7px 12px; border: 1px solid transparent; border-radius: 999px; color: var(--cs-muted); font-size: 12.5px; font-weight: 450; }
+.cs-filterPill:hover { background: rgba(21, 21, 21, .05); color: var(--cs-text); }
+.cs-filterPill--active, .cs-filterPill--active:hover { border-color: var(--cs-ink); background: var(--cs-ink); color: var(--cs-ink-bone); font-weight: 500; }
+.cs-filterCount { font-size: 11.5px; opacity: .65; }
+.cs-projectList { gap: 0; border-top: 1px solid var(--cs-text); }
+.cs-projectRow { gap: 22px; padding: 22px 0; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; box-shadow: none; }
+.cs-projectRow:hover { border-color: var(--cs-border); background: transparent; box-shadow: none; transform: none; }
+.cs-projectRow:hover .cs-projectRowTitle { text-decoration: underline; text-underline-offset: 4px; }
+.cs-projRow { gap: 14px; padding: 15px 0; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-projRow:hover { border-color: var(--cs-border); background: transparent; box-shadow: none; transform: none; }
+.cs-projTitle { font-size: 14px; font-weight: 500; }
+.cs-projDesc { margin-top: 4px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
+.cs-projMeta { gap: 8px 12px; margin-top: 8px; color: var(--cs-muted); font-size: 12px; }
+.cs-projArrow { color: var(--cs-muted); opacity: .5; }
+.cs-projectRowTitle { margin-top: 8px; font-size: 21px; font-weight: 450; line-height: 1.32; letter-spacing: -.02em; }
+.cs-projectRowDesc { max-width: 780px; margin-top: 5px; color: var(--cs-muted); font-size: 13px; line-height: 1.65; }
+.cs-projectRowMeta { gap: 10px 13px; margin-top: 10px; color: var(--cs-muted); font-size: 12px; }
+.cs-projectRowSide { color: var(--cs-muted); font-size: 12px; }
+.cs-cover--big { border-left-width: 3px; }
+
+/* Roles: roster grid as hairline columns */
+.cs-roleGrid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 34px; }
+.cs-roleCard { padding: 20px 0 22px; border: 0; border-top: 1px solid var(--cs-text); border-radius: 0; background: transparent; }
+.cs-roleHead { gap: 13px; align-items: center; }
+.cs-roleName { margin-top: 0; font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
+.cs-roleMeta { gap: 7px 13px; margin-top: 15px; }
+.cs-roleMeta .cs-chip { color: var(--cs-muted); font-size: 12px; }
+.cs-roleFooter { justify-content: flex-end; margin-top: auto; padding-top: 18px; }
+.cs-roleRevision { display: none; }
+
+/* Skills: quiet list, dark inspector-like editor */
+.cs-skillLayout { grid-template-columns: 268px minmax(0, 1fr); gap: 28px; }
+.cs-skillList { gap: 0; padding: 0; border: 0; border-top: 1px solid var(--cs-text); border-radius: 0; background: transparent; box-shadow: none; }
+.cs-skillItem { gap: 12px; padding: 14px 4px; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-skillItem:hover { background: transparent; }
+.cs-skillItem--active, .cs-skillItem--active:hover { padding-left: 12px; border-bottom-color: var(--cs-text); background: transparent; box-shadow: inset 3px 0 0 var(--cs-ink); }
+.cs-skillIcon { width: 34px; height: 34px; flex-basis: 34px; border: 1px solid var(--cs-border); border-radius: 50%; background: transparent; color: var(--cs-text); }
+.cs-skillItem--active .cs-skillIcon { border-color: var(--cs-ink); background: var(--cs-ink); color: var(--cs-ink-bone); }
+.cs-skillName { font-size: 14px; font-weight: 500; }
+.cs-skillMeta { margin-top: 3px; color: var(--cs-muted); font-size: 12px; }
+.cs-editorHeader { align-items: flex-start; gap: 18px; }
+.cs-editorTitle { font-size: 28px; font-weight: 420; line-height: 1.2; letter-spacing: -.03em; }
+.cs-editorMeta { gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.cs-editorActions { gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.cs-textarea.cs-textarea--code { min-height: 360px; padding: 18px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-size: 13px; line-height: 1.8; }
+.cs-skillFooter { gap: 20px; align-items: flex-start; margin-top: 14px; }
+.cs-skillFooter .cs-fieldHint { display: block !important; max-width: 480px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-diffStat { white-space: nowrap; }
+
+/* Inputs become squared and quiet */
+.cs-input, .cs-textarea, .cs-select { border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-size: 13px; }
+.cs-input { height: 40px; }
+.cs-input:focus, .cs-textarea:focus, .cs-select:focus { border-color: var(--cs-text); box-shadow: none; outline: none; }
+.cs-field { gap: 7px; margin-bottom: 16px; }
+.cs-fieldLabel { color: var(--cs-text); font-size: 12px; font-weight: 500; letter-spacing: .01em; }
+.cs-select { width: 100%; height: 40px; padding: 7px 11px; }
+.cs-choice { min-width: 148px; padding: 11px 12px; border: 1px solid var(--cs-border); border-radius: 2px; background: transparent; }
+.cs-choice:hover { border-color: var(--cs-border-strong); }
+.cs-choice--active { border-color: var(--cs-text); background: transparent; box-shadow: inset 0 -2px 0 var(--cs-text); }
+.cs-choiceLabel { font-size: 13px; font-weight: 500; }
+.cs-choiceDesc { margin-top: 3px; color: var(--cs-muted); font-size: 12px; }
+.cs-choice input { accent-color: var(--cs-text); }
+
+/* Detail: stages, master, channels, right rail */
+.cs-backBtn { width: 36px; height: 36px; border: 1px solid var(--cs-border); border-radius: 50%; background: transparent; color: var(--cs-text); }
+.cs-backBtn:hover { border-color: var(--cs-text); background: transparent; }
+.cs-detailHead { align-items: flex-start; gap: 20px; margin-bottom: 18px; }
+.cs-stages { margin: 14px 0 28px; }
+.cs-stageDot { width: 22px; height: 22px; border: 1px solid var(--cs-border); background: transparent; color: var(--cs-muted); font-size: 11px; font-weight: 500; }
+.cs-stage--done .cs-stageDot { border-color: var(--cs-ink); background: var(--cs-ink); color: var(--cs-ink-bone); }
+.cs-stage--active .cs-stageDot { border-color: var(--cs-ink); background: transparent; color: var(--cs-text); font-weight: 600; }
+.cs-stage--error .cs-stageDot { border-color: var(--cs-error); background: transparent; color: var(--cs-error); }
+.cs-stageLabel { color: var(--cs-text); font-size: 12px; font-weight: 450; }
+.cs-stage--waiting .cs-stageLabel { color: var(--cs-muted); }
+.cs-stageLine { background: var(--cs-border); }
+.cs-stageLine--done { background: var(--cs-ink); }
+.cs-detailGrid { grid-template-columns: minmax(0, 1.55fr) minmax(310px, .7fr); gap: 28px; }
+.cs-detailGrid > .cs-card { padding: 26px 28px; }
+.cs-masterHead { margin-bottom: 18px; }
+.cs-masterThesis { gap: 15px; padding: 10px 0 10px 18px; border: 0; border-left: 2px solid var(--cs-ink); border-radius: 0; background: transparent; }
+.cs-masterThesisText { color: var(--cs-text); font-size: 16px; font-weight: 500; line-height: 1.65; }
+.cs-quoteBar { display: none; }
+.cs-masterBody { max-width: 68ch; margin-top: 22px; color: var(--cs-text); font-size: 15px; line-height: 1.95; }
+.cs-channelTabs { gap: 24px; margin-top: 4px; border-bottom: 1px solid var(--cs-border); }
+.cs-channelTab { gap: 7px; padding: 0 0 11px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 13px; }
+.cs-channelTab:hover { background: transparent; color: var(--cs-text); }
+.cs-channelTab--active, .cs-channelTab--active:hover { border-bottom-color: var(--cs-text); background: transparent; color: var(--cs-text); font-weight: 550; }
+.cs-channelDot { width: 6px; height: 6px; background: var(--cs-tone, var(--cs-muted)); }
+.cs-staleTag { margin-left: 2px; padding: 1px 7px; border-radius: 999px; background: var(--cs-sky); color: #26465c; font-size: 10.5px; font-weight: 500; }
+.cs-variantHead { align-items: flex-start; gap: 16px; margin-top: 20px; }
+.cs-variantTitle { font-size: 21px; font-weight: 480; line-height: 1.4; letter-spacing: -.015em; }
+.cs-variantActions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+.cs-variantBody { margin-top: 12px; color: var(--cs-text); font-size: 14px; line-height: 1.9; }
+.cs-hashtags { gap: 10px; margin-top: 14px; color: var(--cs-blue); font-size: 12.5px; }
+.cs-hashtag { padding: 0; border: 0; background: transparent; color: var(--cs-blue); font-size: 12.5px; }
+.cs-sideColumn { gap: 16px; }
+.cs-sideColumn .cs-card { padding: 22px; }
+.cs-reviewTop { gap: 14px; align-items: center; }
+.cs-scoreRing { width: 62px; height: 62px; background: conic-gradient(var(--cs-tone) var(--cs-score), var(--cs-border) 0); }
+.cs-scoreInner { width: 54px; height: 54px; border: 0; background: var(--cs-bg); }
+.cs-scoreValue { font-size: 19px; font-weight: 500; }
+.cs-scoreLabel { font-size: 9px; }
+.cs-reviewSummary { font-size: 15px; font-weight: 500; }
+.cs-issue { border-radius: 2px; background: transparent; }
+.cs-issueHead { font-weight: 500; letter-spacing: .01em; }
+.cs-issueMsg { font-size: 13px; line-height: 1.6; }
+.cs-issueSuggestion { font-size: 12px; line-height: 1.6; }
+.cs-emptyIssues { padding: 2px 0 2px 13px; border: 0; border-left: 2px solid var(--cs-success); border-radius: 0; background: transparent; }
+.cs-emptyIssues .cs-issueCheck { width: 21px; height: 21px; border: 1px solid color-mix(in srgb, var(--cs-success) 44%, var(--cs-border)); border-radius: 50%; background: transparent; color: var(--cs-success); }
+.cs-approvalBox { margin-top: 16px; padding: 14px 0 0; border: 0; border-top: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-approvalBy { font-size: 12.5px; font-weight: 500; }
+.cs-approvalNote { margin-top: 5px; font-size: 12px; line-height: 1.6; }
+.cs-exportBox { margin-top: 14px; padding: 14px 0 0; border: 0; border-top: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-exportName { font-size: 13px; font-weight: 500; }
+.cs-exportMeta { margin-top: 5px; font-size: 12px; line-height: 1.55; }
+.cs-sourceList { gap: 0; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--cs-border); }
+.cs-sourceTitle { margin-bottom: 2px; color: var(--cs-muted); font-size: 12px; font-weight: 500; letter-spacing: .01em; }
+.cs-sourceCard { gap: 10px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-sourceCard:last-child { border-bottom: 0; }
+.cs-sourceIcon { width: 24px; height: 24px; flex-basis: 24px; border: 1px solid var(--cs-border); border-radius: 50%; background: transparent; color: var(--cs-muted); }
+.cs-sourceName { font-size: 13px; font-weight: 500; }
+.cs-sourceNote { margin-top: 3px; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.cs-sourceUrl { color: var(--cs-blue); text-decoration: underline; text-underline-offset: 2px; }
+.cs-confirmLabel { color: var(--cs-muted); font-size: 11.5px; letter-spacing: .03em; }
+.cs-confirmTitle { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
+.cs-confirmText { color: var(--cs-muted); font-size: 13px; line-height: 1.65; }
+.cs-confirmActions { gap: 8px; margin-top: 16px; }
+
+/* Flows: editable list + dark inspector */
+.cs-flowWorkbench { margin-bottom: 36px; }
+.cs-flowBar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0 18px; border-bottom: 1px solid var(--cs-text); }
+.cs-flowPicker { display: flex; align-items: center; gap: 11px; color: var(--cs-muted); font-size: 12px; }
+.cs-flowSelect { width: auto; height: 34px; padding: 3px 24px 3px 0; border: 0; border-radius: 0; background: transparent; color: var(--cs-text); font-size: 17px; font-weight: 480; letter-spacing: -.01em; }
+.cs-flowVersion { color: var(--cs-muted); font-size: 12px; }
+.cs-flowGrid { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 34px; align-items: start; }
+.cs-flowStepsColumn { min-width: 0; padding-top: 18px; }
+.cs-flowNameField .cs-input { height: 44px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; color: var(--cs-text); font-size: 19px; font-weight: 430; letter-spacing: -.02em; }
+.cs-flowSteps { display: flex; flex-direction: column; margin-top: 10px; }
+.cs-flowStep { display: flex; align-items: center; gap: 15px; width: 100%; padding: 16px 4px; border: 0; border-top: 1px solid var(--cs-border); border-radius: 0; background: transparent; color: var(--cs-text); text-align: left; }
+.cs-flowStep:last-child { border-bottom: 1px solid var(--cs-border); }
+.cs-flowStep:hover { background: rgba(21, 21, 21, .04); }
+.cs-flowStep--active, .cs-flowStep--active:hover { padding-right: 14px; padding-left: 14px; border-color: var(--cs-ink); border-radius: 2px; background: var(--cs-ink); color: var(--cs-ink-bone); }
+.cs-flowStepNum { flex: 0 0 26px; color: var(--cs-muted); font-size: 11.5px; letter-spacing: .07em; }
+.cs-flowStep--active .cs-flowStepNum { color: var(--cs-ink-muted); }
+.cs-flowStepBody { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.cs-flowStepTitle { font-size: 16px; font-weight: 480; line-height: 1.4; letter-spacing: -.01em; }
+.cs-flowStepRole { color: var(--cs-muted); font-size: 12px; }
+.cs-flowStep--active .cs-flowStepRole { color: var(--cs-ink-muted); }
+.cs-flowStep > svg { color: var(--cs-muted); }
+.cs-flowStep--active > svg { color: var(--cs-ink-muted); }
+.cs-flowInspector { position: sticky; top: 4px; padding: 26px; border: 1px solid var(--cs-ink); border-radius: 2px; background: var(--cs-ink-surface); color: var(--cs-ink-bone); --cs-text: var(--cs-ink-bone); --cs-muted: var(--cs-ink-muted); --cs-border: var(--cs-ink-border); --cs-border-strong: #68685f; --cs-surface: var(--cs-ink-surface); --cs-surface2: var(--cs-ink); --cs-brand: var(--cs-ink-bone); --cs-on-brand: var(--cs-ink); --cs-brand-soft: rgba(233, 235, 223, .1); }
+.cs-flowInspectorHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.cs-flowStepIndex { margin-bottom: 9px; color: var(--cs-muted); font-size: 11px; letter-spacing: .14em; }
+.cs-flowInspectorTitle { margin: 0; color: var(--cs-text); font-size: 26px; font-weight: 380; line-height: 1.2; letter-spacing: -.03em; }
+.cs-stepMoves { display: flex; gap: 6px; }
+.cs-iconButton { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--cs-border); border-radius: 50%; background: transparent; color: var(--cs-text); font-size: 14px; }
+.cs-iconButton:hover:not(:disabled) { border-color: var(--cs-text); background: rgba(233, 235, 223, .08); }
+.cs-iconButton:disabled { opacity: .3; cursor: not-allowed; }
+.cs-flowInspector .cs-input, .cs-flowInspector .cs-textarea, .cs-flowInspector .cs-select { border-color: var(--cs-border); border-radius: 2px; background: var(--cs-surface2); color: var(--cs-text); }
+.cs-flowInspector .cs-input:focus, .cs-flowInspector .cs-textarea:focus, .cs-flowInspector .cs-select:focus { border-color: var(--cs-ink-bone); }
+.cs-flowInstruction { min-height: 156px; font-size: 13px; line-height: 1.75; resize: vertical; }
+.cs-flowScope { margin-top: 4px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-runsHead { margin-top: 2px; }
+.cs-runsList { gap: 0; }
+.cs-runCard { padding: 20px 0 18px; border: 0; border-top: 1px solid var(--cs-border); border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-runCard + .cs-runCard { border-top: 0; }
+.cs-runTitle { font-size: 15px; font-weight: 500; }
+.cs-runMeta { gap: 7px 10px; margin-top: 6px; color: var(--cs-muted); font-size: 12px; }
+.cs-runSteps { gap: 8px 17px; margin-top: 14px; }
+.cs-runStep { gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 12px; }
+.cs-runStepDot { width: 5px; height: 5px; }
+.cs-runStep--done { border: 0; background: transparent; color: var(--cs-text); }
+.cs-runStep--done .cs-runStepDot { background: #4f8767; }
+.cs-runStep--active { border: 0; background: transparent; color: var(--cs-text); font-weight: 550; }
+.cs-runStep--active .cs-runStepDot { background: var(--cs-text); }
+.cs-runStep--error { border: 0; background: transparent; color: var(--cs-error); }
+.cs-runDetail { margin-top: 12px; padding: 0; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 12px; }
+.cs-runFoot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cs-border); }
+
+/* Models & channels */
+.cs-sectionLabel { padding-bottom: 12px; margin-bottom: 0; border-bottom: 1px solid var(--cs-text); color: var(--cs-text); font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
+.cs-engineGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.cs-engineCard { display: flex; flex-direction: column; min-height: 156px; padding: 22px 24px; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 55%, transparent); }
+.cs-engineCard--active { border-color: var(--cs-ink); box-shadow: inset 0 3px 0 var(--cs-ink); }
+.cs-engineHead { display: flex; align-items: center; gap: 10px; }
+.cs-engineMark { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--cs-border); border-radius: 50%; color: var(--cs-text); }
+.cs-engineName { color: var(--cs-text); font-size: 18px; font-weight: 480; letter-spacing: -.015em; }
+.cs-engineCurrent { margin-left: auto; color: var(--cs-muted); font-size: 11.5px; letter-spacing: .04em; }
+.cs-engineMeta { margin-top: 18px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.cs-engineActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 18px; }
+.cs-mediaGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; margin-top: 0; }
+.cs-mediaCard { display: flex; flex-direction: column; min-width: 0; padding: 20px 0 18px; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-mediaTop { display: flex; align-items: center; gap: 8px; }
+.cs-mediaIcon { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--cs-border); border-radius: 50%; color: var(--cs-text); }
+.cs-mediaType { color: var(--cs-muted); font-size: 12px; }
+.cs-mediaTop .cs-badge { margin-left: auto; }
+.cs-mediaName { margin-top: 14px; color: var(--cs-text); font-size: 17px; font-weight: 500; letter-spacing: -.015em; }
+.cs-mediaFacts { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; }
+.cs-mediaFacts > div { display: flex; gap: 10px; min-width: 0; }
+.cs-mediaFacts dt { flex: 0 0 32px; color: var(--cs-muted); font-size: 12px; }
+.cs-mediaFacts dd { min-width: 0; margin: 0; overflow: hidden; color: var(--cs-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cs-mediaFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; color: var(--cs-muted); font-size: 11.5px; }
+.cs-channelGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; }
+.cs-channelCard { display: flex; flex-direction: column; min-width: 0; padding: 20px 0 18px; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
+.cs-channelTop { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.cs-channelRuleDot { width: 7px; height: 7px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
+.cs-channelName { margin: 0; color: var(--cs-text); font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
+.cs-channelFormat { margin-left: auto; color: var(--cs-muted); font-size: 12px; }
+.cs-channelLimits { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 13px; color: var(--cs-text); font-size: 12px; }
+.cs-ruleList { gap: 6px; margin-top: 13px; }
+.cs-ruleItem { color: var(--cs-muted); font-size: 12px; line-height: 1.55; }
+.cs-inlineLoading { display: flex; align-items: center; gap: 10px; padding: 24px 0; color: var(--cs-muted); font-size: 13px; }
+.cs-capSection { margin-top: 34px; }
+.cs-capSection .cs-listHead { padding-bottom: 12px; }
+.cs-mediaGrid, .cs-channelGrid { margin-top: 2px; }
+
+/* Modal: an ink sheet with bone controls */
+.cs-modalBackdrop { background: rgba(12, 12, 11, .52); backdrop-filter: blur(5px); }
+.cs-modal { --cs-bg: #1c1c1b; --cs-overlay: #1c1c1b; --cs-surface: #242424; --cs-surface2: #151515; --cs-text: #e9ebdf; --cs-muted: #a9aaa1; --cs-border: #3f3f3d; --cs-border-strong: #66665f; --cs-brand: #e9ebdf; --cs-on-brand: #151515; --cs-brand-soft: rgba(233, 235, 223, .08); --cs-brand-soft-strong: rgba(233, 235, 223, .15); --cs-success: #a6c9b3; --cs-warn: #d7aa6e; --cs-error: #e69d8f; --cs-idle: #8e8e84; color-scheme: dark; width: min(560px, 100%); max-height: min(86vh, 860px); border: 1px solid var(--cs-border); border-radius: 4px; background: var(--cs-overlay); color: var(--cs-text); box-shadow: 0 32px 100px rgba(0, 0, 0, .42); }
+.cs-modal--wide { width: min(720px, 100%); }
+.cs-modalHead { align-items: flex-start; padding: 26px 28px 0; }
+.cs-modalTitle { color: var(--cs-text); font-size: 24px; font-weight: 380; line-height: 1.25; letter-spacing: -.03em; }
+.cs-modalClose { width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--cs-muted); }
+.cs-modalClose:hover { background: rgba(233, 235, 223, .08); color: var(--cs-text); }
+.cs-modalBody { padding: 22px 28px 8px; }
+.cs-modalFoot { gap: 9px; padding: 18px 28px 26px; }
+.cs-modal .cs-btn { border-color: var(--cs-border-strong); color: var(--cs-text); }
+.cs-modal .cs-btn:hover { border-color: var(--cs-text); background: rgba(233, 235, 223, .08); color: var(--cs-text); }
+.cs-modal .cs-btn--primary { border-color: var(--cs-ink-bone); background: var(--cs-ink-bone); color: var(--cs-ink); }
+.cs-modal .cs-btn--primary:hover { border-color: #f7f8f4; background: #f7f8f4; color: var(--cs-ink); }
+.cs-modal .cs-input, .cs-modal .cs-textarea, .cs-modal .cs-select { border-color: var(--cs-border); border-radius: 2px; background: var(--cs-surface2); color: var(--cs-text); }
+.cs-modal .cs-input::placeholder, .cs-modal .cs-textarea::placeholder { color: rgba(233, 235, 223, .34); }
+.cs-modal .cs-input:focus, .cs-modal .cs-textarea:focus, .cs-modal .cs-select:focus { border-color: var(--cs-ink-bone); box-shadow: none; }
+.cs-modal .cs-fieldLabel { color: var(--cs-text); }
+.cs-modal .cs-choice { border-color: var(--cs-border); background: transparent; }
+.cs-modal .cs-choice--active { border-color: var(--cs-ink-bone); box-shadow: inset 0 -2px 0 var(--cs-ink-bone); background: rgba(233, 235, 223, .04); }
+.cs-modal .cs-choiceDesc { color: var(--cs-muted); }
+.cs-modal .cs-modalText { color: var(--cs-muted); font-size: 13px; }
+.cs-modal .cs-modalNotice { display: flex; flex-direction: column; gap: 5px; padding: 18px 0; }
+.cs-modalNoticeTitle { color: var(--cs-text); font-size: 18px; font-weight: 430; letter-spacing: -.015em; }
+.cs-modalNoticeText { color: var(--cs-muted); font-size: 13px; line-height: 1.65; }
+.cs-modal .cs-flowScope { color: var(--cs-muted); font-size: 12px; }
+.cs-modal .cs-debugStep { border-color: var(--cs-border); border-radius: 2px; background: var(--cs-surface2); }
+.cs-modal .cs-debugStepNum { background: rgba(233, 235, 223, .08); color: var(--cs-text); font-weight: 500; }
+.cs-modal .cs-debugOutput { border-color: var(--cs-border); border-radius: 2px; background: var(--cs-surface2); color: var(--cs-text); font-size: 12.5px; }
+.cs-modal .cs-empty { color: var(--cs-text); }
+.cs-modal .cs-emptyTitle { color: var(--cs-text); font-weight: 450; }
+.cs-modal .cs-emptyText, .cs-modal .cs-smallNote { color: var(--cs-muted); }
+.cs-modal .cs-issue { border-color: var(--cs-border); }
+
+/* Toast */
+.cs-toast { padding: 10px 16px; border: 1px solid var(--cs-ink-border); border-radius: 999px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: 0 12px 32px rgba(0, 0, 0, .18); font-size: 13px; }
+.cs-toast--error { border-color: var(--cs-error); color: #f2c6bd; }
+.cs-toastIcon { color: currentColor; }
+.cs-loadingTitle { color: var(--cs-text); font-size: 15px; font-weight: 500; }
+.cs-loadingText { color: var(--cs-muted); font-size: 12.5px; }
+.cs-spinner { border-color: rgba(21, 21, 21, .2); border-top-color: var(--cs-text); }
+.cs-modal .cs-spinner { border-color: rgba(233, 235, 223, .24); border-top-color: var(--cs-text); }
+.cs-debugTrace { gap: 5px; }
+.cs-debugStep { border-radius: 2px; }
+.cs-emptyTitle { font-size: 18px; font-weight: 450; letter-spacing: -.01em; }
+.cs-emptyText { color: var(--cs-muted); font-size: 13px; }
+.cs-emptyIcon { border: 1px solid var(--cs-border); border-radius: 50%; background: transparent; color: var(--cs-text); }
+
 @keyframes cs-spin { to { transform: rotate(360deg); } }
 @keyframes cs-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cs-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -4081,6 +4743,54 @@ button.cs-activity:hover .cs-activityText { color: var(--cs-brand); }
   .cs-modalFoot { padding: 14px 17px 18px; }
   .cs-stage { min-width: 83px; }
   .cs-flowStage { min-width: 114px; }
+}
+/* DESIGN.md v2 responsive \u2014 grids and dark work surfaces */
+@media (max-width: 1120px) {
+  .cs-commandRow, .cs-overviewColumns, .cs-flowGrid { grid-template-columns: minmax(0, 1fr); }
+  .cs-focusCard { min-height: 0; }
+  .cs-flowInspector { position: static; }
+  .cs-mediaGrid, .cs-channelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-roleGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .cs-sidebar { padding: 12px 15px; background: var(--cs-ink); }
+  .cs-newBtn::after { display: none; }
+  .cs-scroll { padding: 10px 18px 44px; }
+  .cs-topbar { padding: 14px 18px 0; }
+  .cs-viewTitle { font-size: 30px; }
+  .cs-engineGrid { grid-template-columns: minmax(0, 1fr); }
+  .cs-mediaGrid, .cs-channelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-roleGrid { grid-template-columns: minmax(0, 1fr); }
+  .cs-focusCard { padding: 24px 24px 0; }
+  .cs-focusStats { margin-right: -24px; margin-left: -24px; }
+  .cs-focusStat:first-child { padding-left: 24px; }
+  .cs-focusStat:last-child { padding-right: 24px; }
+  .cs-variantHead { flex-direction: column; }
+  .cs-variantActions { justify-content: flex-start; }
+  .cs-editorHeader { flex-direction: column; }
+  .cs-editorActions { justify-content: flex-start; }
+}
+@media (max-width: 620px) {
+  .cs-focusCard { padding: 22px 20px 0; }
+  .cs-focusStats { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 22px -20px 0; }
+  .cs-focusStat, .cs-focusStat:first-child, .cs-focusStat:last-child { padding: 13px 16px; }
+  .cs-focusStat:nth-child(odd) { border-left: 0; }
+  .cs-focusStat:nth-child(even) { border-left: 1px solid var(--cs-ink-border); }
+  .cs-focusStat:nth-child(n+3) { border-top: 1px solid var(--cs-ink-border); }
+  .cs-mediaGrid, .cs-channelGrid { grid-template-columns: minmax(0, 1fr); }
+  .cs-card { padding: 18px; border-radius: 2px; }
+  .cs-projectRow { align-items: flex-start; gap: 13px; padding: 17px 0; }
+  .cs-cover--big { width: 64px; height: 64px; flex-basis: 64px; font-size: 24px; }
+  .cs-filterBar { align-items: stretch; gap: 12px; }
+  .cs-searchBox { flex-basis: 100%; max-width: none; }
+  .cs-flowInspector { padding: 20px; }
+  .cs-modal { border-radius: 4px; }
+  .cs-modalHead { padding: 20px 18px 0; }
+  .cs-modalBody { padding: 17px 18px 4px; }
+  .cs-modalFoot { padding: 15px 18px 20px; }
+  .cs-detailGrid > .cs-card { padding: 18px; }
+  .cs-skillLayout { grid-template-columns: minmax(0, 1fr); }
+  .cs-skillItem { flex-basis: 190px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
@@ -4241,7 +4951,8 @@ button.cs-activity:hover .cs-activityText { color: var(--cs-brand); }
             {
               snapshot,
               onOpenProject: openProject,
-              onNewProject: () => setNewProjectOpen(true)
+              onNewProject: () => setNewProjectOpen(true),
+              runAction
             }
           );
         } else if (view === "roles") {
@@ -4249,7 +4960,7 @@ button.cs-activity:hover .cs-activityText { color: var(--cs-brand); }
         } else if (view === "skills") {
           page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.SkillsPage, { snapshot, runAction });
         } else if (view === "capabilities") {
-          page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.CapabilitiesPage, { snapshot });
+          page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.CapabilitiesPage, { snapshot, runAction });
         }
       }
       const toastIcon = toast?.kind === "error" ? "alert" : toast?.kind === "success" ? "check" : "info";
@@ -4295,7 +5006,7 @@ button.cs-activity:hover .cs-activityText { color: var(--cs-brand); }
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-sidebarFoot", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-localCard", children: [
               /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-localDot" }),
               /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-localText", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-localTitle", children: "\u672C\u5730\u5DE5\u4F5C\u533A\u5DF2\u4FDD\u5B58" }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-localTitle", children: "\u672C\u5730\u5DF2\u4FDD\u5B58" }),
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-localSub", children: "\u6570\u636E\u53EA\u4FDD\u5B58\u5728\u8FD9\u53F0\u8BBE\u5907" })
               ] })
             ] }) })
@@ -4306,12 +5017,13 @@ button.cs-activity:hover .cs-activityText { color: var(--cs-brand); }
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "Creator Studio" }),
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-crumbSep", children: "/" }),
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-crumbCurrent", children: currentNav?.label ?? "\u603B\u89C8" }),
-                busy ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-metaText", children: "\xB7 \u6B63\u5728\u4FDD\u5B58\u2026" }) : null
+                busy ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-metaText", children: "\xB7 \u5904\u7406\u4E2D\u2026" }) : null
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-topMeta", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-enginePill", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-pulseDot" }),
-                  " Studio \u672C\u5730\u5F15\u64CE"
+                  " ",
+                  snapshot.settings?.generationEngine === "dsh" ? "DSH \u6A21\u578B" : "\u672C\u5730\u6A21\u677F"
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "cs-refreshBtn", onClick: refresh, "aria-label": "\u5237\u65B0\u5DE5\u4F5C\u533A", title: "\u5237\u65B0\u5DE5\u4F5C\u533A", disabled: busy, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Icon, { name: "refresh", size: 16 }) })
               ] })

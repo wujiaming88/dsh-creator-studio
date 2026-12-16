@@ -42,7 +42,7 @@ describe('StudioEngine seed and persistence', () => {
   it('seeds reference data and three sample projects once', async () => {
     const { engine, rootDir } = await createEngine();
     const snapshot = await engine.snapshot();
-    expect(snapshot.version).toBe(1);
+    expect(snapshot.version).toBe(2);
     expect(snapshot.roles).toHaveLength(6);
     expect(snapshot.skills).toHaveLength(6);
     expect(snapshot.channels.map(item => item.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
@@ -53,7 +53,7 @@ describe('StudioEngine seed and persistence', () => {
     expect(snapshot.exports).toEqual([]);
 
     const saved = JSON.parse(await readFile(path.join(rootDir, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(1);
+    expect(saved.version).toBe(2);
 
     const second = new StudioEngine({ rootDir });
     const reloaded = await second.snapshot();
@@ -97,7 +97,7 @@ describe('StudioEngine edge paths', () => {
   it('shares a single initialization and records invalid payload shapes', async () => {
     const { engine } = await createEngine();
     await Promise.all([engine.init(), engine.init(), engine.snapshot()]);
-    expect((await engine.snapshot()).version).toBe(1);
+    expect((await engine.snapshot()).version).toBe(2);
     await expect(engine.dispatch({ type: 'project.create', payload: null as any }))
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
@@ -325,10 +325,21 @@ describe('project lifecycle', () => {
       payload: { projectId: id, thesis: '改过判断以后，需要重新确认。', body: '这是修改后的母稿正文。' },
     });
     project = response.snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('in_review');
+    expect(project.status).toBe('needs_changes');
+    expect(project.review?.issues.some(issue => issue.code === 'stale_variant')).toBe(true);
     expect(project.approval).toBeNull();
     expect(project.exportId).toBeUndefined();
     expect(project.review?.issues.some(issue => issue.code === 'empty_master')).toBe(false);
+
+    for (const variant of project.variants) {
+      response = await engine.dispatch({
+        type: 'project.regenerateVariant',
+        payload: { projectId: id, channelId: variant.channelId },
+      });
+    }
+    project = response.snapshot.projects.find(item => item.id === id)!;
+    expect(project.status).toBe('in_review');
+    expect(project.review?.issues.some(issue => issue.code === 'stale_variant')).toBe(false);
 
     response = await engine.dispatch({ type: 'project.review', payload: { projectId: id } });
     expect(response.snapshot.projects.find(item => item.id === id)?.status).toBe('in_review');

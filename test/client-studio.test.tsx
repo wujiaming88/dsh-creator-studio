@@ -23,19 +23,44 @@ describe('FlowsPage', () => {
     const onNewProject = vi.fn();
     render(<C.FlowsPage snapshot={fx.rich} onOpenProject={onOpenProject} onNewProject={onNewProject} />);
     expect(screen.getByRole('heading', { name: '创作流' })).toBeTruthy();
-    expect(screen.getByText('标准内容生产流')).toBeTruthy();
+    expect((screen.getByLabelText('选择创作流') as HTMLSelectElement).value).toBe('flow-multichannel');
+    expect(screen.getAllByText('一篇母稿 · 多渠道').length).toBeGreaterThan(0);
     expect(screen.getAllByText('人工确认').length).toBeGreaterThan(0);
-    expect(screen.getByText('调研编辑')).toBeTruthy();
+    expect(screen.getAllByText('调研编辑').length).toBeGreaterThan(0);
     expect(screen.getByText('最近运行')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /用这个模板新建内容/ }));
+    fireEvent.click(screen.getByRole('button', { name: /新建选题/ }));
     expect(onNewProject).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getAllByRole('button', { name: /新建选题/ })[0]);
-    expect(onNewProject).toHaveBeenCalledTimes(2);
     const openButtons = screen.getAllByRole('button', { name: /打开内容/ });
     expect(openButtons.length).toBeGreaterThan(0);
     fireEvent.click(openButtons[0]);
     expect(onOpenProject).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits workflow names, steps, roles and order and saves them through workflow.save', async () => {
+    const runAction = vi.fn().mockResolvedValue(response({ workflowId: 'flow-depth', revision: 2 }, fx.rich));
+    render(<C.FlowsPage snapshot={fx.rich} onOpenProject={vi.fn()} onNewProject={vi.fn()} runAction={runAction} />);
+    fireEvent.change(screen.getByLabelText('选择创作流'), { target: { value: 'flow-depth' } });
+    await waitFor(() => expect((screen.getByLabelText('步骤标题') as HTMLInputElement).value).toBe('溯源'));
+    fireEvent.change(screen.getByLabelText('流程名称'), { target: { value: '深度重写' } });
+    fireEvent.change(screen.getByLabelText('步骤标题'), { target: { value: '先找一手依据' } });
+    fireEvent.change(screen.getByLabelText('步骤岗位'), { target: { value: 'role-editor' } });
+    fireEvent.change(screen.getByLabelText('步骤指令'), { target: { value: '寻找一手资料。' } });
+    fireEvent.click(screen.getByRole('button', { name: '下移步骤' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存流程' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
+    expect(runAction).toHaveBeenCalledWith('workflow.save', expect.objectContaining({
+      workflowId: 'flow-depth',
+      name: '深度重写',
+      steps: expect.any(Array),
+    }), '创作流已保存。');
+    const payload = runAction.mock.calls[0][1];
+    expect(payload.steps[0].kind).toBe('master');
+    expect(payload.steps[1]).toMatchObject({
+      kind: 'research', title: '先找一手依据', roleId: 'role-editor', instruction: '寻找一手资料。',
+    });
+    expect((screen.getByLabelText('步骤岗位') as HTMLSelectElement).value).toBe('role-editor');
+    expect(screen.getByRole('button', { name: '保存中…' })).toBeTruthy();
   });
 
   it('renders an empty runs state', () => {
@@ -44,6 +69,30 @@ describe('FlowsPage', () => {
     expect(screen.getByText('还没有运行记录')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /新建选题$/ })[0]);
     expect(onNewProject).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the empty workflow state and handles missing role bindings and system gates', () => {
+    const onNewProject = vi.fn();
+    const { unmount } = render(<C.FlowsPage snapshot={{ ...fx.rich, workflows: [] }} onOpenProject={vi.fn()} onNewProject={onNewProject} />);
+    expect(screen.getByText('还没有创作流')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /新建选题/ }));
+    expect(onNewProject).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const sparse = structuredClone(fx.rich);
+    sparse.workflows[0].steps[0].roleId = undefined;
+    sparse.workflows[0].steps[0].instruction = '';
+    sparse.workflows[0].steps[1].roleId = 'missing-role';
+    render(<C.FlowsPage snapshot={sparse} onOpenProject={vi.fn()} onNewProject={vi.fn()} runAction={vi.fn()} />);
+    expect(screen.getAllByText('未绑定岗位').length).toBeGreaterThanOrEqual(2);
+    expect((screen.getByLabelText('步骤岗位') as HTMLSelectElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: /人工确认/ }));
+    expect(screen.getByRole('heading', { name: '人工确认' })).toBeTruthy();
+    expect(screen.getByText('人工确认与导出始终由系统闸门控制')).toBeTruthy();
+    expect(screen.queryByLabelText('步骤岗位')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /导出内容包/ }));
+    expect(screen.getByRole('heading', { name: '导出内容包' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '下移步骤' })).toBeNull();
   });
 });
 
@@ -148,7 +197,7 @@ describe('SkillsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '本地预览' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('离线预览 ≠ 真实模型调试')).toBeTruthy();
+    expect(screen.getByText(/离线预览只统计字符与以「-」开头的列表项/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /运行本地预览/ }));
     await waitFor(() => expect(screen.getByText('本地预览完成')).toBeTruthy());
     expect(screen.getByText('载入 Skill')).toBeTruthy();
@@ -207,7 +256,7 @@ describe('SkillsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /运行本地预览/ }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('skill.debug', { skillId: 'skill-source-check', sample: '新的样例' }));
     expect(screen.getByRole('button', { name: /运行本地预览/ })).toBeTruthy();
-    expect(screen.getByText(/点击「运行本地预览」/)).toBeTruthy();
+    expect(screen.getByText('点击运行，查看统计结果。')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: '关闭' })[0]);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -335,17 +384,160 @@ describe('CapabilitiesPage', () => {
       capability: 'mystery' as any,
       status: 'not_configured',
     });
-    render(<C.CapabilitiesPage snapshot={preview} />);
+    render(<C.CapabilitiesPage snapshot={preview} runAction={vi.fn()} />);
     expect(screen.getByRole('heading', { name: '模型与渠道' })).toBeTruthy();
-    expect(screen.getByText('Studio 本地引擎')).toBeTruthy();
+    expect(screen.getByText('本地模板')).toBeTruthy();
+    expect(screen.getByText('DSH 模型')).toBeTruthy();
+    expect(screen.getByText('Studio · 离线 · 可复现')).toBeTruthy();
+    expect(screen.getByText('尚未选择模型')).toBeTruthy();
     expect(screen.getByText('封面图能力槽')).toBeTruthy();
     expect(screen.getByText('语音预览槽')).toBeTruthy();
-    expect(screen.getByText('预览')).toBeTruthy();
+    expect(screen.getByText('未知能力槽')).toBeTruthy();
+    expect(screen.getAllByText('已配置').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('未配置').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('未连接').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('mystery')).toBeTruthy();
     expect(screen.getByText('渠道规则')).toBeTruthy();
     expect(screen.getAllByText('小红书图文').length).toBeGreaterThan(0);
     expect(screen.getByText('标题不超过 20 字')).toBeTruthy();
+    expect(screen.getByText('标题 ≤ 20')).toBeTruthy();
     expect(screen.getAllByText(/语音/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/测试 · mystery/)).toBeTruthy();
+  });
+
+  it('reads the DSH catalog, switches provider, and saves a text model', async () => {
+    const catalog = {
+      available: true,
+      providers: [
+        { id: 'provider-a', name: 'Provider A', models: [{ id: 'model-a', name: 'Model A' }, { id: 'model-b', name: 'Model B' }] },
+        { id: 'provider-b', name: 'Provider B', models: [{ id: 'model-c', name: 'Model C' }] },
+      ],
+      default: { provider: 'provider-a', model: 'model-b' },
+      failures: [],
+    };
+    const runAction = vi.fn(async (type: string) => {
+      if (type === 'model.catalog') return response(catalog, fx.base);
+      return response({}, fx.base);
+    });
+    render(<C.CapabilitiesPage snapshot={fx.base} runAction={runAction} />);
+    fireEvent.click(screen.getByRole('button', { name: '选择模型' }));
+    expect(await screen.findByText('DSH 文本模型')).toBeTruthy();
+    await waitFor(() => expect((screen.getByLabelText('模型服务') as HTMLSelectElement).value).toBe('provider-a'));
+    expect((screen.getByLabelText('文本模型') as HTMLSelectElement).value).toBe('model-b');
+    fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: 'provider-b' } });
+    expect((screen.getByLabelText('文本模型') as HTMLSelectElement).value).toBe('model-c');
+    fireEvent.click(screen.getByRole('button', { name: '保存并启用' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith(
+      'model.text.save', { provider: 'provider-b', model: 'model-c', label: 'Model C' }, 'DSH 模型已启用。',
+    ));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows catalog failure, empty providers and a disabled save action', async () => {
+    const runAction = vi.fn().mockResolvedValue(response({
+      available: true, providers: [], default: null,
+      failures: [{ id: 'broken', name: '失效服务', message: '凭据过期' }],
+    }, fx.base));
+    render(<C.CapabilitiesPage snapshot={fx.base} runAction={runAction} />);
+    fireEvent.click(screen.getByRole('button', { name: '选择模型' }));
+    expect(await screen.findByText('还没有可用模型')).toBeTruthy();
+    expect(screen.getByText(/失效服务：凭据过期/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: '保存并启用' }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+
+    const unavailable = vi.fn().mockResolvedValue(response({ available: false, providers: [], default: null, failures: [] }, fx.base));
+    render(<C.CapabilitiesPage snapshot={fx.base} runAction={unavailable} />);
+    fireEvent.click(screen.getByRole('button', { name: '选择模型' }));
+    expect(await screen.findByText('DSH 模型服务不可用')).toBeTruthy();
+    cleanup();
+
+    const failed = vi.fn().mockResolvedValue(null);
+    render(<C.CapabilitiesPage snapshot={fx.base} runAction={failed} />);
+    fireEvent.click(screen.getByRole('button', { name: '选择模型' }));
+    expect(await screen.findByText('DSH 模型服务不可用')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('switches the active engine to local or uses an existing DSH selection', async () => {
+    const dsh = structuredClone(fx.base);
+    dsh.settings = { generationEngine: 'dsh', textModel: { provider: 'provider-a', model: 'model-a', label: 'Model A' } };
+    const runAction = vi.fn().mockResolvedValue(response({}, dsh));
+    render(<C.CapabilitiesPage snapshot={dsh} runAction={runAction} />);
+    expect(screen.getByText(/Model A · provider-a/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '更换模型' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '使用本地模板' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('settings.save', { generationEngine: 'local' }, '已切换到本地模板。'));
+    cleanup();
+
+    const local = structuredClone(fx.base);
+    local.settings = { generationEngine: 'local', textModel: { provider: 'provider-a', model: 'model-a', label: 'Model A' } };
+    const useDsh = vi.fn().mockResolvedValue(response({}, local));
+    render(<C.CapabilitiesPage snapshot={local} runAction={useDsh} />);
+    fireEvent.click(screen.getByRole('button', { name: '使用此模型' }));
+    await waitFor(() => expect(useDsh).toHaveBeenCalledWith('settings.save', { generationEngine: 'dsh' }, '已切换到 DSH 模型。'));
+  });
+
+  it('edits an existing media profile and creates another through the modal', async () => {
+    const runAction = vi.fn().mockResolvedValue(response({}, fx.base));
+    render(<C.CapabilitiesPage snapshot={fx.base} runAction={runAction} />);
+    fireEvent.click(screen.getAllByRole('button', { name: '编辑' })[0]);
+    expect(screen.getByText('编辑模型档案')).toBeTruthy();
+    expect((screen.getByLabelText('模型名称') as HTMLInputElement).value).toBe('封面图能力槽');
+    expect((screen.getByLabelText('模型服务') as HTMLInputElement).value).toBe('未连接');
+    fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: '新封面模型' } });
+    fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: '图片服务' } });
+    fireEvent.change(screen.getByLabelText('模型标识'), { target: { value: 'img-1' } });
+    fireEvent.change(screen.getByLabelText('模型端点'), { target: { value: 'https://img.example' } });
+    fireEvent.change(screen.getByLabelText('模型类型'), { target: { value: 'video' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('model.save', expect.objectContaining({
+      id: 'model-cover-slot', name: '新封面模型', provider: '图片服务', model: 'img-1',
+      endpoint: 'https://img.example', capability: 'video',
+    }), '模型档案已保存。'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: /新建模型/ }));
+    expect(screen.getByText('新建模型档案')).toBeTruthy();
+    const save = screen.getByRole('button', { name: '保存' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: '视频新档' } });
+    fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: '视频服务' } });
+    fireEvent.change(screen.getByLabelText('模型类型'), { target: { value: 'audio' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(runAction).toHaveBeenLastCalledWith('model.save', expect.objectContaining({
+      name: '视频新档', provider: '视频服务', capability: 'audio',
+    }), '模型档案已保存。'));
+    const payload = runAction.mock.calls[runAction.mock.calls.length - 1][1];
+    expect(payload).not.toHaveProperty('id');
+  });
+
+  it('keeps the model modal open when saving fails and guards empty submits', async () => {
+    const runAction = vi.fn(async (type: string) => {
+      if (type === 'model.catalog') {
+        return response({ available: true, providers: [{ id: 'p', name: 'P', models: [{ id: 'm', name: 'M' }] }], default: null, failures: [] }, fx.base);
+      }
+      return null;
+    });
+    render(<C.CapabilitiesPage snapshot={fx.base} runAction={runAction} />);
+    fireEvent.click(screen.getByRole('button', { name: '选择模型' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: '保存并启用' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: '保存并启用' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('model.text.save', { provider: 'p', model: 'm', label: 'M' }, 'DSH 模型已启用。'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /新建模型/ }));
+    const form = screen.getByRole('dialog').querySelector('form')!;
+    fireEvent.submit(form);
+    expect(runAction).toHaveBeenCalledTimes(2);
+    fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: '失败档案' } });
+    fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: '服务' } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(runAction).toHaveBeenLastCalledWith('model.save', expect.objectContaining({ name: '失败档案' }), '模型档案已保存。'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '保存' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

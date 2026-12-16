@@ -143,6 +143,80 @@ ${thesis}
   });
   return { master, variants };
 }
+function buildVariantFromMaster(input) {
+  const topic = clip(input.topic.trim() || "\u672A\u547D\u540D\u9009\u9898", 48);
+  const thesis = input.thesis.trim() || thesisFor(topic, input.brief);
+  const lead = firstSentence(input.masterBody || input.brief, 92) || thesis;
+  const channel = input.channel;
+  const hashtags = hashtagsFor(input.channelId);
+  let title = topic;
+  let body;
+  if (input.channelId === "xiaohongshu") {
+    title = clip(topic, channel?.maxTitle ?? 20);
+    body = [
+      `\u6700\u8FD1\u5728\u590D\u76D8\u300C${topic}\u300D\uFF0C\u628A\u53EF\u4EE5\u5E26\u8D70\u7684 3 \u70B9\u653E\u5728\u8FD9\u91CC\u3002`,
+      "",
+      `01\uFF5C\u5148\u786E\u8BA4\u573A\u666F\uFF1A\u4E0D\u8FFD\u7740\u70ED\u8BCD\u8DD1\uFF0C\u5148\u627E\u5230\u771F\u5B9E\u7684\u4EBA\u4E0E\u95EE\u9898\u3002`,
+      `02\uFF5C\u518D\u62C6\u65B9\u6CD5\uFF1A${clip(thesis, 50)}`,
+      "03\uFF5C\u505A\u4E00\u6B21\u5C0F\u9A8C\u8BC1\uFF1A\u628A\u52A8\u4F5C\u7F29\u5C0F\u5230\u4ECA\u5929\u5C31\u80FD\u5B8C\u6210\uFF0C\u518D\u51B3\u5B9A\u8981\u4E0D\u8981\u653E\u5927\u3002",
+      "",
+      `\u6211\u7684\u5224\u65AD\uFF1A${lead}`,
+      "",
+      "\u4F60\u51C6\u5907\u5148\u8BD5\u54EA\u4E00\u6B65\uFF1F\u8BC4\u8BBA\u533A\u804A\u804A\u3002"
+    ].join("\n");
+  } else if (input.channelId === "x") {
+    title = clip(topic, channel?.maxTitle ?? 80);
+    body = clip(
+      [
+        `1/ ${clip(thesis, 55)}`,
+        "2/ \u5148\u8FA8\u8BA4\u573A\u666F\uFF0C\u518D\u8C08\u5DE5\u5177\u4E0E\u6D41\u7A0B\u3002",
+        "3/ \u628A\u65B9\u6CD5\u62C6\u6210\u53EF\u4EE5\u590D\u7528\u7684\u6B65\u9AA4\uFF0C\u800C\u4E0D\u662F\u4E00\u6B21\u6027\u7684\u6280\u5DE7\u3002",
+        "4/ \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\uFF0C\u800C\u4E0D\u662F\u7B49\u5F85\u4E00\u4E2A\u5B8C\u7F8E\u65B9\u6848\u3002",
+        "",
+        "\u4F60\u6B63\u5728\u89E3\u51B3\u54EA\u4E00\u6B65\uFF1F"
+      ].join("\n"),
+      channel?.maxBody ?? 280
+    );
+  } else if (input.channelId === "bilibili") {
+    title = clip(`\u3010\u6DF1\u5EA6\u62C6\u89E3\u3011${topic}`, channel?.maxTitle ?? 80);
+    body = [
+      `\u3010\u5F00\u573A\u3011\u5982\u679C\u628A\u300C${topic}\u300D\u53EA\u5F53\u6210\u4E00\u4E2A\u70ED\u8BCD\uFF0C\u6211\u4EEC\u5F88\u5BB9\u6613\u9519\u8FC7\u5B83\u771F\u6B63\u6539\u53D8\u7684\u5DE5\u4F5C\u65B9\u5F0F\u3002`,
+      `\u3010\u95EE\u9898\u3011${lead}`,
+      `\u3010\u62C6\u89E3\u3011\u7B2C\u4E00\u5C42\uFF0C\u5148\u770B\u573A\u666F\u4E0E\u7EA6\u675F\uFF1B\u7B2C\u4E8C\u5C42\uFF0C\u770B\u65B9\u6CD5\u80FD\u5426\u590D\u7528\u5230\u4E0B\u4E00\u5929\uFF1B\u7B2C\u4E09\u5C42\uFF0C\u7528\u884C\u52A8\u9A8C\u8BC1\u5224\u65AD\uFF0C\u800C\u4E0D\u662F\u7528\u60C5\u7EEA\u8BC1\u660E\u7ACB\u573A\u3002${thesis}`,
+      "\u3010\u884C\u52A8\u6E05\u5355\u3011\u5199\u4E0B\u4F60\u6B63\u5728\u5904\u7406\u7684\u4E00\u4E2A\u5177\u4F53\u4EFB\u52A1\uFF0C\u6311\u51FA\u4E00\u5904\u6700\u8017\u65F6\u7684\u73AF\u8282\uFF0C\u7528\u4E00\u6B21\u5C0F\u5B9E\u9A8C\u66FF\u6362\u5B83\uFF0C\u5E76\u8BB0\u5F55\u5F00\u59CB\u524D\u540E\u7684\u65F6\u95F4\u4E0E\u7ED3\u679C\u3002",
+      "\u3010\u7ED3\u5C3E\u3011\u628A\u8FD9\u671F\u5185\u5BB9\u8F6C\u7ED9\u4F60\u7684\u534F\u4F5C\u4F19\u4F34\uFF0C\u4E00\u8D77\u8BD5\u8BD5\u8FD9\u4E00\u4E2A\u5C0F\u52A8\u4F5C\u3002"
+    ].join("\n");
+  } else {
+    title = clip(topic, channel?.maxTitle ?? 60);
+    body = `${lead}
+
+${thesis}
+
+01. \u5148\u770B\u771F\u5B9E\u573A\u666F\u3002
+02. \u518D\u62C6\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u3002
+03. \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\u5224\u65AD\u3002`;
+  }
+  if (channel) {
+    let guard = 0;
+    while (charCount(body) < channel.minBody && guard < 20) {
+      body = `${body}
+
+\u8865\u5145\u8BF4\u660E\uFF1A${input.brief}`;
+      guard += 1;
+    }
+    if (charCount(body) > channel.maxBody) body = clip(body, channel.maxBody);
+    while (hashtags.length < channel.minHashtags) hashtags.push(`#\u8BDD\u9898${hashtags.length + 1}`);
+  }
+  return {
+    id: input.makeId("var"),
+    channelId: input.channelId,
+    title,
+    body,
+    hashtags,
+    updatedAt: input.now,
+    stale: false
+  };
+}
 function evaluateProject(project, channels, now) {
   const issues = [];
   const pushIssue = (level, code, message, suggestion, channelId) => {
@@ -174,6 +248,9 @@ function evaluateProject(project, channels, now) {
     if (!variant) {
       pushIssue("error", "missing_variant", `\u7F3A\u5C11\u300C${channel.name}\u300D\u6E20\u9053\u7A3F`, "\u91CD\u65B0\u751F\u6210\uFF0C\u6216\u4E3A\u8FD9\u4E2A\u6E20\u9053\u8865\u4E00\u7BC7\u7A3F\u3002", channelId);
       continue;
+    }
+    if (variant.stale) {
+      pushIssue("error", "stale_variant", `\u300C${channel.name}\u300D\u6E20\u9053\u7A3F\u57FA\u4E8E\u65E7\u6BCD\u7A3F`, "\u6BCD\u7A3F\u5DF2\u4FEE\u6539\uFF0C\u91CD\u65B0\u751F\u6210\u8FD9\u4E2A\u6E20\u9053\u7A3F\u540E\u518D\u786E\u8BA4\u3002", channelId);
     }
     const title = variant.title.trim();
     const body = variant.body.trim();
@@ -242,64 +319,453 @@ function countWarnings(review) {
   return review?.issues.filter((issue) => issue.level === "warning").length ?? 0;
 }
 
+// src/host/llm.ts
+var LlmCallError = class extends Error {
+  code;
+  constructor(message, code = "LLM_ERROR") {
+    super(message);
+    this.name = "LlmCallError";
+    this.code = code;
+  }
+};
+function normalizeCatalog(raw) {
+  const groups = Array.isArray(raw?.groups) ? raw.groups : [];
+  const providers = groups.map((group) => ({
+    id: String(group?.id ?? ""),
+    name: String(group?.name ?? group?.id ?? "\u6A21\u578B\u670D\u52A1"),
+    models: Array.isArray(group?.models) ? group.models.map((model) => ({ id: String(model?.id ?? ""), name: String(model?.name ?? model?.id ?? "") })).filter((model) => model.id) : []
+  })).filter((provider) => provider.id);
+  const rawDefault = raw?.default;
+  const defaultValue = rawDefault && typeof rawDefault.provider === "string" && typeof rawDefault.model === "string" ? { provider: rawDefault.provider, model: rawDefault.model } : null;
+  const failures = Array.isArray(raw?.failures) ? raw.failures.map((failure) => ({
+    id: String(failure?.id ?? ""),
+    name: String(failure?.name ?? failure?.id ?? "\u6A21\u578B\u670D\u52A1"),
+    message: String(failure?.message ?? "\u76EE\u5F55\u8BFB\u53D6\u5931\u8D25\u3002")
+  })) : [];
+  return { available: true, providers, default: defaultValue, failures };
+}
+function createDshLlmBridge(services) {
+  const { llm, modelController } = services;
+  if (!llm || typeof llm.stream !== "function") return null;
+  return {
+    async catalog() {
+      if (modelController && typeof modelController.catalog === "function") {
+        try {
+          return normalizeCatalog(await modelController.catalog());
+        } catch (error) {
+          if (!llm.listProviders) {
+            return { available: true, providers: [], default: null, failures: [{ id: "catalog", name: "\u6A21\u578B\u76EE\u5F55", message: errorMessage(error) }] };
+          }
+        }
+      }
+      if (typeof llm.listProviders !== "function") return { available: false, providers: [], default: null, failures: [] };
+      let providers = [];
+      const failures = [];
+      try {
+        const rawProviders = await llm.listProviders();
+        for (const raw of Array.isArray(rawProviders) ? rawProviders : []) {
+          const id = String(raw?.id ?? "");
+          if (!id) continue;
+          try {
+            const models = typeof llm.listModels === "function" ? await llm.listModels(id) : [];
+            providers.push({
+              id,
+              name: String(raw?.name ?? id),
+              models: (Array.isArray(models) ? models : []).map((model) => ({
+                id: String(model?.id ?? ""),
+                name: String(model?.name ?? model?.id ?? "")
+              })).filter((model) => model.id)
+            });
+          } catch (error) {
+            failures.push({ id, name: String(raw?.name ?? id), message: errorMessage(error) });
+          }
+        }
+      } catch (error) {
+        failures.push({ id: "catalog", name: "\u6A21\u578B\u76EE\u5F55", message: errorMessage(error) });
+      }
+      return { available: true, providers, default: null, failures };
+    },
+    async generate(call) {
+      let text = "";
+      let usage;
+      let finishReason;
+      let stream;
+      try {
+        stream = llm.stream({
+          provider: call.provider,
+          model: call.model,
+          system: call.system,
+          messages: [{ role: "user", content: [{ type: "text", text: call.user }] }],
+          temperature: call.temperature ?? 0.4,
+          maxTokens: call.maxTokens ?? 3200
+        });
+      } catch (error) {
+        throw new LlmCallError(`\u6A21\u578B\u8C03\u7528\u5931\u8D25\uFF1A${errorMessage(error)}`);
+      }
+      for await (const chunk of stream) {
+        if (!chunk || typeof chunk !== "object") continue;
+        if (chunk.type === "text-delta" && typeof chunk.text === "string") text += chunk.text;
+        if (chunk.type === "usage" && chunk.usage) {
+          const inputTokens = Number(chunk.usage.inputTokens ?? 0);
+          const outputTokens = Number(chunk.usage.outputTokens ?? 0);
+          usage = {
+            inputTokens,
+            outputTokens,
+            ...chunk.usage.totalTokens !== void 0 ? { totalTokens: Number(chunk.usage.totalTokens) } : { totalTokens: inputTokens + outputTokens }
+          };
+        }
+        if (chunk.type === "finish") {
+          finishReason = String(chunk.reason?.kind ?? "");
+          if (chunk.reason?.kind === "error" || chunk.reason?.kind === "aborted") {
+            const failure = chunk.reason.failure ?? {};
+            const message = String(failure.message ?? "\u6A21\u578B\u8C03\u7528\u672A\u5B8C\u6210\u3002");
+            const code = String(failure.code ?? (chunk.reason.kind === "aborted" ? "ABORTED" : "LLM_ERROR"));
+            throw new LlmCallError(`\u6A21\u578B\u8C03\u7528\u5931\u8D25\uFF1A${message}`, code);
+          }
+        }
+      }
+      if (!text.trim()) throw new LlmCallError("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u53EF\u7528\u6587\u672C\u3002", "EMPTY_RESPONSE");
+      return { text, ...usage ? { usage } : {}, ...finishReason ? { finishReason } : {} };
+    }
+  };
+}
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// src/host/model-generation.ts
+function stableSkillContent(skill) {
+  const stable = skill.versions.find((version) => version.version === skill.stableVersion);
+  return (stable?.content ?? skill.draft ?? "").trim();
+}
+function buildModelPrompt(input) {
+  const { workflow, roles, skills, channels, channelIds } = input;
+  const editorialSteps = workflow.steps.filter((step) => step.kind === "research" || step.kind === "master" || step.kind === "adapt" || step.kind === "review");
+  const stepLines = editorialSteps.map((step, index) => {
+    const role = roles.find((item) => item.id === step.roleId);
+    const roleLabel = role ? `${role.name}${role.tagline ? ` \xB7 ${role.tagline}` : ""}` : "\u672A\u6307\u5B9A\u5C97\u4F4D";
+    const bound = role ? role.skillIds.map((id) => skills.find((skill) => skill.id === id)).filter((skill) => Boolean(skill)) : [];
+    const skillBlocks = bound.map((skill) => {
+      const content = stableSkillContent(skill);
+      return content ? `\u3010Skill / ${skill.name}\uFF08stable v${skill.stableVersion}\uFF09\u3011
+${clip(content, 2600)}` : "";
+    }).filter(Boolean);
+    const roleInstructions = role?.instructions?.trim();
+    return [
+      `### \u6B65\u9AA4 ${index + 1} \xB7 ${step.title}\uFF08${step.kind}\uFF09`,
+      `\u5C97\u4F4D\uFF1A${roleLabel}`,
+      roleInstructions ? `\u5C97\u4F4D\u6307\u4EE4\uFF1A
+${roleInstructions}` : "",
+      step.instruction?.trim() ? `\u672C\u6B65\u8981\u6C42\uFF1A
+${step.instruction.trim()}` : "",
+      ...skillBlocks
+    ].filter(Boolean).join("\n");
+  }).join("\n\n");
+  const channelLines = channelIds.map((id) => {
+    const channel = channels.find((item) => item.id === id);
+    if (!channel) return `- ${id}`;
+    return [
+      `- channelId: ${channel.id} | ${channel.name}\uFF08${channel.format}\uFF09`,
+      `  \u6807\u9898\u6700\u591A ${channel.maxTitle} \u5B57\uFF1B\u6B63\u6587 ${channel.minBody}\u2013${channel.maxBody} \u5B57\uFF1B\u81F3\u5C11 ${channel.minHashtags} \u4E2A\u8BDD\u9898\u6807\u7B7E\u3002`,
+      channel.ruleLines.length ? `  \u89C4\u5219\uFF1A${channel.ruleLines.join("\uFF1B")}` : ""
+    ].filter(Boolean).join("\n");
+  }).join("\n");
+  const system = [
+    "\u4F60\u662F Creator Studio \u7684\u5185\u5BB9\u751F\u6210\u5F15\u64CE\u3002\u8BF7\u4E25\u683C\u4F9D\u636E\u7ED9\u5B9A\u7684\u5DE5\u4F5C\u6D41\u3001\u5C97\u4F4D\u6307\u4EE4\u4E0E\u7ED1\u5B9A Skill\uFF0C\u628A\u9009\u9898\u7B80\u62A5\u5199\u6210\u4E00\u7248\u53EF\u76F4\u63A5\u5BA1\u9605\u7684\u4E2D\u6587\u6BCD\u7A3F\u548C\u6BCF\u4E2A\u6E20\u9053\u7684\u72EC\u7ACB\u7A3F\u4EF6\u3002",
+    "\u4E0D\u8981\u8C03\u7528\u5DE5\u5177\u3002\u53EA\u8FD4\u56DE\u4E00\u4E2A JSON \u5BF9\u8C61\uFF0C\u4E0D\u8981\u8F93\u51FA Markdown \u4EE3\u7801\u5757\u3001\u89E3\u91CA\u6216 JSON \u4E4B\u5916\u7684\u4EFB\u4F55\u6587\u5B57\u3002",
+    "\u8F93\u51FA JSON \u7ED3\u6784\uFF1A",
+    '{"thesis":"\u4E00\u53E5\u8BDD\u6838\u5FC3\u5224\u65AD","body":"\u6BCD\u7A3F\u6B63\u6587\uFF0C\u6BB5\u843D\u4E4B\u95F4\u7A7A\u4E00\u884C","sources":[{"title":"\u6765\u6E90\u6807\u9898","note":"\u6765\u6E90\u8981\u70B9","url":"\u53EF\u9009\u94FE\u63A5"}],"variants":[{"channelId":"\u5FC5\u987B\u4E0E\u4E0B\u65B9 channelId \u4E00\u81F4","title":"\u6E20\u9053\u6807\u9898","body":"\u6E20\u9053\u6B63\u6587\uFF0C\u6BB5\u843D\u4E4B\u95F4\u7A7A\u4E00\u884C","hashtags":["#\u8BDD\u9898"]}]}',
+    "\u8981\u6C42\uFF1A\u4E8B\u5B9E\u4E0E\u89C2\u70B9\u5206\u5F00\uFF1B\u672A\u63D0\u4F9B\u7684\u5177\u4F53\u4E8B\u5B9E\u4E0D\u8981\u7F16\u9020\uFF0C\u7F3A\u5C11\u4F9D\u636E\u65F6\u5728\u6B63\u6587\u4E2D\u660E\u786E\uFF0C\u5E76\u5728 sources \u91CC\u8BF4\u660E\u6765\u6E90\u4E3A\u9879\u76EE\u7B80\u62A5\u3002\u6BCF\u4E2A\u6E20\u9053\u90FD\u5FC5\u987B\u6709\u4E00\u6761 variant\uFF0C\u9075\u5B88\u5404\u81EA\u6807\u9898\u3001\u6B63\u6587\u957F\u5EA6\u548C\u6807\u7B7E\u8981\u6C42\u3002"
+  ].join("\n");
+  const user = [
+    `\u9009\u9898\u6807\u9898\uFF1A${input.title}`,
+    `\u5185\u5BB9\u7B80\u62A5\uFF1A
+${input.brief.trim() || "\uFF08\u672A\u586B\u5199\uFF0C\u56F4\u7ED5\u6807\u9898\u5199\u4E00\u7248\u53EF\u7EE7\u7EED\u7F16\u8F91\u7684\u521D\u7A3F\uFF09"}`,
+    `\u6838\u5FC3\u89D2\u5EA6\uFF1A${input.angle.trim() || "\uFF08\u672A\u6307\u5B9A\uFF0C\u7531\u4F60\u63D0\u70BC\u4E00\u4E2A\u6E05\u6670\u5224\u65AD\uFF09"}`,
+    `\u5F53\u524D\u5DE5\u4F5C\u6D41\uFF1A${workflow.name} \xB7 v${workflow.revision}
+${workflow.description}`,
+    `\u5305\u542B\u6E20\u9053\uFF1A
+${channelLines}`,
+    `\u5DE5\u4F5C\u6D41\u6B65\u9AA4\u3001\u5C97\u4F4D\u4E0E Skill\uFF1A
+${stepLines || "\uFF08\u6CA1\u6709\u989D\u5916\u6307\u4EE4\uFF0C\u6309\u901A\u7528\u5185\u5BB9\u7F16\u8F91\u6807\u51C6\u5B8C\u6210\uFF09"}`,
+    input.existingMaster ? `\u5DF2\u6709\u6BCD\u7A3F\uFF08\u5FC5\u987B\u4FDD\u7559\u5176\u4E2D\u7684\u6838\u5FC3\u5224\u65AD\u4E0E\u4E8B\u5B9E\uFF0C\u53EA\u6539\u5199\u6307\u5B9A\u6E20\u9053\uFF0C\u4E0D\u8981\u6539\u5199\u6BCD\u7A3F\uFF09\uFF1A
+\u6838\u5FC3\u5224\u65AD\uFF1A${input.existingMaster.thesis}
+${input.existingMaster.body}` : ""
+  ].join("\n\n");
+  return { system, user };
+}
+function parseJsonObject(raw) {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1));
+      } catch {
+      }
+    }
+    throw new LlmCallError("\u6A21\u578B\u8FD4\u56DE\u7684\u5185\u5BB9\u4E0D\u662F\u5408\u6CD5 JSON\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002\u8BF7\u91CD\u8BD5\u6216\u5207\u6362\u5230\u672C\u5730\u6A21\u677F\u3002", "MODEL_OUTPUT_INVALID");
+  }
+}
+function doc(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function textOf(value) {
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) return value.map((item) => textOf(item)).filter(Boolean).join("\n\n");
+  return "";
+}
+function textArray(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => typeof item === "string" ? item.trim() : "").filter(Boolean);
+}
+function normalizeSources(raw, brief, makeId) {
+  const sources = Array.isArray(raw) ? raw : [];
+  const cards = [];
+  for (const item of sources.slice(0, 5)) {
+    const entry = doc(item);
+    const title = textOf(entry.title) || "\u9879\u76EE\u7B80\u62A5";
+    const note = textOf(entry.note) || textOf(entry.summary) || firstSentence(brief, 90) || "\u7531\u521B\u4F5C\u8005\u63D0\u4F9B\u7684\u9009\u9898\u80CC\u666F\u3002";
+    const url = textOf(entry.url);
+    cards.push({
+      id: makeId("src"),
+      title: clip(title, 100),
+      note: clip(note, 500),
+      ...url ? { url } : {}
+    });
+  }
+  if (!cards.length) {
+    cards.push({
+      id: makeId("src"),
+      title: "\u9879\u76EE\u7B80\u62A5",
+      note: firstSentence(brief, 90) || "\u7531\u521B\u4F5C\u8005\u63D0\u4F9B\u7684\u9009\u9898\u80CC\u666F\u3002"
+    });
+  }
+  return cards;
+}
+async function generateWithModel(input) {
+  const { system, user } = buildModelPrompt(input);
+  const result = await input.bridge.generate({
+    provider: input.provider,
+    model: input.model,
+    system,
+    user,
+    temperature: 0.45,
+    maxTokens: 3200
+  });
+  const parsed = doc(parseJsonObject(result.text));
+  const thesis = textOf(parsed.thesis);
+  const body = textOf(parsed.body);
+  if (!thesis) throw new LlmCallError("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u6838\u5FC3\u5224\u65AD\uFF08thesis\uFF09\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "MODEL_OUTPUT_INVALID");
+  if (!body) throw new LlmCallError("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u6BCD\u7A3F\u6B63\u6587\uFF08body\uFF09\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "MODEL_OUTPUT_INVALID");
+  const rawVariants = Array.isArray(parsed.variants) ? parsed.variants : [];
+  const byChannel = /* @__PURE__ */ new Map();
+  for (const raw of rawVariants) {
+    const entry = doc(raw);
+    const channelId = textOf(entry.channelId);
+    if (channelId) byChannel.set(channelId, entry);
+  }
+  const variants = input.channelIds.map((channelId) => {
+    const entry = byChannel.get(channelId);
+    const channel = input.channels.find((item) => item.id === channelId);
+    if (!entry) {
+      throw new LlmCallError(`\u6A21\u578B\u8FD4\u56DE\u7684\u5185\u5BB9\u7F3A\u5C11\u300C${channel?.name ?? channelId}\u300D\u6E20\u9053\u7A3F\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002\u8BF7\u91CD\u8BD5\u6216\u5207\u6362\u672C\u5730\u6A21\u677F\u3002`, "MODEL_OUTPUT_INVALID");
+    }
+    const hashtags = textArray(entry.hashtags).map((tag) => tag.startsWith("#") ? tag : `#${tag}`);
+    const title = textOf(entry.title);
+    const variantBody = textOf(entry.body);
+    if (!title || !variantBody) {
+      throw new LlmCallError(`\u6A21\u578B\u8FD4\u56DE\u7684\u300C${channel?.name ?? channelId}\u300D\u6E20\u9053\u7A3F\u7F3A\u5C11\u6807\u9898\u6216\u6B63\u6587\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002`, "MODEL_OUTPUT_INVALID");
+    }
+    return {
+      id: input.makeId("var"),
+      channelId,
+      title,
+      body: variantBody,
+      hashtags,
+      updatedAt: input.now,
+      stale: false
+    };
+  });
+  return {
+    master: {
+      thesis,
+      body,
+      sources: normalizeSources(parsed.sources, input.brief, input.makeId),
+      updatedAt: input.now
+    },
+    variants,
+    ...result.usage ? { usage: result.usage } : {}
+  };
+}
+
 // src/host/workflow.ts
+var KINDS = ["research", "master", "adapt", "review", "confirm", "export"];
+var DEFAULT_INSTRUCTIONS = {
+  research: "\u628A\u7B80\u62A5\u62C6\u6210\u771F\u5B9E\u95EE\u9898\u3001\u6838\u5FC3\u5224\u65AD\u4E0E\u53EF\u8FFD\u6EAF\u6765\u6E90\uFF1B\u672A\u7ECF\u8BC1\u5B9E\u7684\u63A8\u65AD\u4E0D\u8981\u5199\u6210\u4E8B\u5B9E\u3002",
+  master: "\u5199\u51FA\u4E00\u4EFD\u53EF\u76F4\u63A5\u7EE7\u7EED\u7F16\u8F91\u7684\u6BCD\u7A3F\uFF1A\u6709\u573A\u666F\u3001\u6709\u5224\u65AD\u3001\u6709\u4F9D\u636E\u3001\u6709\u4E0B\u4E00\u6B65\u3002",
+  adapt: "\u6309\u5404\u6E20\u9053\u7684\u6807\u9898\u3001\u5B57\u6570\u548C\u8BED\u6001\u89C4\u5219\u91CD\u5199\uFF0C\u4FDD\u7559\u540C\u4E00\u4E8B\u5B9E\u57FA\u7840\uFF0C\u4E0D\u76F4\u63A5\u622A\u77ED\u3002",
+  review: "\u7528\u786E\u5B9A\u6027\u89C4\u5219\u68C0\u67E5\u7F3A\u5931\u5B57\u6BB5\u3001\u5B57\u6570\u3001\u6807\u7B7E\u4E0E\u7EDD\u5BF9\u5316\u8868\u8FBE\uFF1B\u786C\u95EE\u9898\u963B\u585E\u786E\u8BA4\uFF0C\u5EFA\u8BAE\u53EA\u63D0\u9192\u3002",
+  confirm: "\u7531\u4F60\u786E\u8BA4\u5F53\u524D\u7248\u672C\uFF1B\u4EFB\u4F55\u6B63\u6587\u4FEE\u6539\u90FD\u4F1A\u8BA9\u65E7\u786E\u8BA4\u4E0E\u65E7\u5BFC\u51FA\u5F15\u7528\u5931\u6548\u3002",
+  export: "\u628A\u5F53\u524D\u6BCD\u7A3F\u3001\u6E20\u9053\u7A3F\u4E0E\u786E\u8BA4\u8BB0\u5F55\u6253\u5305\u4E3A\u53EF\u6838\u5BF9\u7684 JSON \u5185\u5BB9\u5305\u3002"
+};
+function defaultWorkflowSteps() {
+  return [
+    { id: "research", kind: "research", title: "\u62C6\u89E3\u9009\u9898", roleId: "role-researcher", instruction: DEFAULT_INSTRUCTIONS.research },
+    { id: "master", kind: "master", title: "\u6BCD\u7A3F\u8D77\u8349", roleId: "role-editor", instruction: DEFAULT_INSTRUCTIONS.master },
+    { id: "adapt", kind: "adapt", title: "\u6E20\u9053\u6539\u5199", roleId: "role-writer", instruction: DEFAULT_INSTRUCTIONS.adapt },
+    { id: "review", kind: "review", title: "\u81EA\u52A8\u5BA1\u7A3F", roleId: "role-reviewer", instruction: DEFAULT_INSTRUCTIONS.review },
+    { id: "confirm", kind: "confirm", title: "\u4EBA\u5DE5\u786E\u8BA4", instruction: DEFAULT_INSTRUCTIONS.confirm },
+    { id: "export", kind: "export", title: "\u5BFC\u51FA\u5185\u5BB9\u5305", instruction: DEFAULT_INSTRUCTIONS.export }
+  ];
+}
+function flow(id, name2, description, now, overrides = {}) {
+  return {
+    id,
+    name: name2,
+    description,
+    revision: 1,
+    updatedAt: now,
+    steps: defaultWorkflowSteps().map((step) => ({ ...step, ...overrides[step.kind] ?? {} }))
+  };
+}
+function defaultWorkflows(now) {
+  return [
+    flow("flow-multichannel", "\u4E00\u7BC7\u6BCD\u7A3F \xB7 \u591A\u6E20\u9053", "\u540C\u4E00\u5224\u65AD\uFF0C\u6309\u6E20\u9053\u5404\u81EA\u91CD\u5199\u3002", now),
+    flow("flow-depth", "\u6DF1\u5EA6\u56FE\u6587", "\u628A\u4E00\u4E2A\u95EE\u9898\u8BB2\u900F\uFF0C\u9002\u5408\u957F\u56FE\u6587\u4E0E\u6DF1\u5EA6\u5E16\u5B50\u3002", now, {
+      research: {
+        title: "\u6EAF\u6E90",
+        instruction: "\u5148\u627E\u51FA\u4E00\u624B\u4F9D\u636E\u3001\u53CD\u4F8B\u4E0E\u5173\u952E\u5DEE\u5F02\uFF0C\u5199\u4E0B\u54EA\u91CC\u4ECD\u7136\u4E0D\u786E\u5B9A\u3002"
+      },
+      master: {
+        title: "\u7ACB\u8BBA",
+        instruction: "\u7528\u4E00\u4E2A\u53CD\u5E38\u8BC6\u5224\u65AD\u5F00\u7BC7\uFF0C\u7ED9\u51FA\u4E09\u5C42\u8BBA\u8BC1\u4E0E\u53EF\u6267\u884C\u7684\u65B9\u6CD5\uFF0C\u907F\u514D\u7A7A\u6CDB\u53E3\u53F7\u3002"
+      },
+      adapt: {
+        title: "\u5206\u5C42\u6539\u5199",
+        instruction: "\u628A\u6BCD\u7A3F\u6539\u5199\u6210\u6709\u8282\u594F\u7684\u6DF1\u5EA6\u5185\u5BB9\uFF1A\u6BCF\u6761\u5E73\u53F0\u90FD\u8981\u4FDD\u7559\u8BBA\u8BC1\u94FE\uFF0C\u4E0D\u8981\u5207\u6210\u788E\u7247\u53E3\u53F7\u3002"
+      },
+      review: {
+        title: "\u4E8B\u5B9E\u4E0E\u8868\u8FBE\u590D\u6838",
+        instruction: "\u6838\u5BF9\u4E8B\u5B9E\u4F9D\u636E\u3001\u7EDD\u5BF9\u5316\u63AA\u8F9E\u4E0E\u6E20\u9053\u9650\u5236\uFF0C\u63D0\u9192\u4FDD\u7559\u53CD\u65B9\u89C6\u89D2\u3002"
+      }
+    }),
+    flow("flow-fast", "\u5FEB\u8BAF\u5FEB\u8BC4", "\u4ECE\u4E00\u4E2A\u65B0\u53D8\u5316\u51FA\u53D1\uFF0C\u5FEB\u901F\u5199\u51FA\u6E05\u6670\u77ED\u8BC4\u3002", now, {
+      research: {
+        title: "\u6293\u4F4F\u53D8\u5316",
+        instruction: "\u53EA\u63D0\u53D6\u6700\u65B0\u53D8\u5316\u3001\u5F71\u54CD\u5BF9\u8C61\u4E0E\u4E00\u4E2A\u503C\u5F97\u8FFD\u95EE\u7684\u95EE\u9898\uFF0C\u4E0D\u5806\u80CC\u666F\u3002"
+      },
+      master: {
+        title: "\u4E0B\u5224\u65AD",
+        instruction: "\u5F00\u5934\u76F4\u63A5\u7ED9\u51FA\u5224\u65AD\uFF0C\u4E09\u6BB5\u5185\u8BF4\u6E05\u4E3A\u4EC0\u4E48\uFF0C\u7ED3\u5C3E\u7ED9\u8BFB\u8005\u4E00\u4E2A\u53EF\u4EE5\u7ACB\u5373\u9A8C\u8BC1\u7684\u52A8\u4F5C\u3002"
+      },
+      adapt: {
+        title: "\u5FEB\u6539\u5206\u53D1",
+        instruction: "\u7528\u77ED\u6BB5\u843D\u548C\u524D\u7F6E\u7ED3\u8BBA\u9002\u914D\u6BCF\u4E2A\u6E20\u9053\uFF0C\u4FDD\u7559\u4E8B\u5B9E\u4E3B\u8BED\uFF0C\u4E0D\u4E3A\u51D1\u5B57\u6570\u91CD\u590D\u3002"
+      },
+      review: {
+        title: "\u5FEB\u68C0",
+        instruction: "\u5FEB\u901F\u786E\u8BA4\u4E8B\u5B9E\u3001\u6807\u9898\u957F\u5EA6\u4E0E\u6E20\u9053\u9650\u5236\uFF0C\u6807\u51FA\u7EDD\u5BF9\u5316\u5224\u65AD\u3002"
+      }
+    })
+  ];
+}
+function findWorkflow(workflows, id) {
+  return (workflows ?? []).find((workflow) => workflow.id === id);
+}
+function workflowForProject(project, workflows) {
+  return project?.workflowSnapshot ?? findWorkflow(workflows, project?.workflowId) ?? (workflows && workflows[0]) ?? {
+    id: "flow-default",
+    name: "\u6807\u51C6\u5185\u5BB9\u751F\u4EA7\u6D41",
+    description: "",
+    steps: defaultWorkflowSteps(),
+    revision: 1,
+    updatedAt: ""
+  };
+}
 function runStatus(project) {
   if (project.status === "exported") return "completed";
   if (project.status === "approved") return "ready_to_export";
   if (project.status === "needs_changes") return "needs_attention";
   return "waiting_confirmation";
 }
-function refreshRun(run, project, now) {
+function refreshRun(run, project, now, workflow) {
   const errors = countErrors(project.review);
   const warnings = countWarnings(project.review);
   const generated = project.status !== "idea";
   const confirmed = project.status === "approved" || project.status === "exported";
   const exported = project.status === "exported";
-  const steps = [
-    {
-      id: "research",
-      label: "\u62C6\u89E3\u9009\u9898",
-      roleId: "role-researcher",
-      status: generated ? "done" : "waiting",
-      detail: generated ? "\u628A\u7B80\u62A5\u62C6\u6210\u6838\u5FC3\u5224\u65AD\u4E0E\u6765\u6E90\u5361\u3002" : "\u7B49\u5F85\u5185\u5BB9\u7B80\u62A5\u3002"
-    },
-    {
-      id: "master",
-      label: "\u6BCD\u7A3F\u8D77\u8349",
-      roleId: "role-editor",
-      status: generated ? "done" : "waiting",
-      detail: generated ? "\u5DF2\u5F62\u6210\u53EF\u7EE7\u7EED\u7F16\u8F91\u7684\u6BCD\u7A3F\u3002" : "\u7B49\u5F85\u5F00\u59CB\u751F\u6210\u3002"
-    },
-    {
-      id: "adapt",
-      label: "\u6E20\u9053\u6539\u5199",
-      roleId: "role-writer",
-      status: project.variants.length ? "done" : "waiting",
-      detail: project.variants.length ? `\u5DF2\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F\u3002` : "\u7B49\u5F85\u6BCD\u7A3F\u3002"
-    },
-    {
-      id: "review",
-      label: "\u81EA\u52A8\u5BA1\u7A3F",
-      roleId: "role-reviewer",
-      status: !project.review ? "waiting" : errors ? "error" : "done",
-      detail: !project.review ? "\u7B49\u5F85\u751F\u6210\u540E\u8FD0\u884C\u6821\u9A8C\u3002" : errors ? `\u6709 ${errors} \u4E2A\u786C\u95EE\u9898\u9700\u8981\u4FEE\u6539${warnings ? `\uFF0C\u53E6\u6709 ${warnings} \u4E2A\u63D0\u9192` : ""}\u3002` : `\u6821\u9A8C\u901A\u8FC7${warnings ? `\uFF0C\u4FDD\u7559 ${warnings} \u4E2A\u63D0\u9192` : ""}\u3002`
-    },
-    {
-      id: "confirm",
-      label: "\u4EBA\u5DE5\u786E\u8BA4",
-      status: confirmed ? "done" : project.status === "in_review" ? "active" : "waiting",
-      detail: confirmed ? `\u7531${project.approval?.by ?? "\u521B\u4F5C\u8005"}\u786E\u8BA4\u3002` : project.status === "in_review" ? "\u8BF7\u786E\u8BA4\u7248\u672C\u5185\u5BB9\uFF1B\u4FEE\u6539\u540E\u786E\u8BA4\u4F1A\u5931\u6548\u3002" : "\u786C\u95EE\u9898\u6E05\u96F6\u540E\u5F00\u653E\u786E\u8BA4\u3002"
-    },
-    {
-      id: "export",
-      label: "\u5BFC\u51FA\u5185\u5BB9\u5305",
-      status: exported ? "done" : confirmed ? "active" : "waiting",
-      detail: exported ? "\u5DF2\u751F\u6210\u5E26\u7248\u672C\u53F7\u4E0E\u54C8\u5E0C\u7684\u5BFC\u51FA\u5305\u3002" : confirmed ? "\u53EF\u4EE5\u5BFC\u51FA JSON \u5185\u5BB9\u5305\u3002" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002"
+  const stale = project.variants.filter((variant) => variant.stale).length;
+  const activeWorkflow = workflow ?? workflowForProject(project);
+  const steps = activeWorkflow.steps.map((step) => {
+    let status = "waiting";
+    let detail = "";
+    switch (step.kind) {
+      case "research":
+        status = generated ? "done" : "waiting";
+        detail = generated ? "\u5DF2\u62C6\u5206\u95EE\u9898\u3001\u5224\u65AD\u4E0E\u6765\u6E90\u3002" : "\u7B49\u5F85\u5185\u5BB9\u7B80\u62A5\u3002";
+        break;
+      case "master":
+        status = generated ? "done" : "waiting";
+        detail = generated ? "\u5DF2\u5F62\u6210\u53EF\u7EE7\u7EED\u7F16\u8F91\u7684\u6BCD\u7A3F\u3002" : "\u7B49\u5F85\u5F00\u59CB\u751F\u6210\u3002";
+        break;
+      case "adapt":
+        if (!project.variants.length) {
+          status = "waiting";
+          detail = "\u7B49\u5F85\u6BCD\u7A3F\u3002";
+        } else if (stale) {
+          status = "error";
+          detail = `${stale} \u7BC7\u6E20\u9053\u7A3F\u5DF2\u8FC7\u671F\uFF0C\u9700\u8981\u91CD\u65B0\u751F\u6210\u3002`;
+        } else {
+          status = "done";
+          detail = `\u5DF2\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F\u3002`;
+        }
+        break;
+      case "review":
+        if (!project.review) {
+          status = "waiting";
+          detail = "\u7B49\u5F85\u751F\u6210\u540E\u8FD0\u884C\u6821\u9A8C\u3002";
+        } else if (errors) {
+          status = "error";
+          detail = `\u6709 ${errors} \u4E2A\u786C\u95EE\u9898\u9700\u8981\u4FEE\u6539${warnings ? `\uFF0C\u53E6\u6709 ${warnings} \u4E2A\u63D0\u9192` : ""}\u3002`;
+        } else {
+          status = "done";
+          detail = `\u6821\u9A8C\u901A\u8FC7${warnings ? `\uFF0C\u4FDD\u7559 ${warnings} \u4E2A\u63D0\u9192` : ""}\u3002`;
+        }
+        break;
+      case "confirm":
+        status = confirmed ? "done" : project.status === "in_review" ? "active" : "waiting";
+        detail = confirmed ? `\u7531${project.approval?.by ?? "\u521B\u4F5C\u8005"}\u786E\u8BA4\u3002` : project.status === "in_review" ? "\u7B49\u5F85\u4F60\u786E\u8BA4\u5F53\u524D\u7248\u672C\u3002" : "\u786C\u95EE\u9898\u6E05\u96F6\u540E\u53EF\u786E\u8BA4\u3002";
+        break;
+      case "export":
+        status = exported ? "done" : confirmed ? "active" : "waiting";
+        detail = exported ? "\u5DF2\u751F\u6210\u5E26\u7248\u672C\u53F7\u4E0E\u54C8\u5E0C\u7684\u5BFC\u51FA\u5305\u3002" : confirmed ? "\u53EF\u4EE5\u5BFC\u51FA JSON \u5185\u5BB9\u5305\u3002" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002";
+        break;
     }
-  ];
-  return { ...run, status: runStatus(project), updatedAt: now, steps };
+    return {
+      id: step.id,
+      label: step.title,
+      ...step.roleId ? { roleId: step.roleId } : {},
+      status,
+      detail
+    };
+  });
+  return {
+    ...run,
+    status: runStatus(project),
+    updatedAt: now,
+    steps,
+    workflowId: activeWorkflow.id,
+    workflowName: activeWorkflow.name,
+    workflowRevision: activeWorkflow.revision,
+    engine: project.generation?.engine ?? run.engine,
+    ...project.generation?.modelLabel ?? run.modelLabel ? { modelLabel: project.generation?.modelLabel ?? run.modelLabel } : {}
+  };
 }
-function createRun(project, now, makeId) {
+function createRun(project, now, makeId, workflow) {
   const base = {
     id: makeId("run"),
     projectId: project.id,
@@ -309,7 +775,10 @@ function createRun(project, now, makeId) {
     updatedAt: now,
     steps: []
   };
-  return refreshRun(base, project, now);
+  return refreshRun(base, project, now, workflow ?? workflowForProject(project));
+}
+function isWorkflowKind(value) {
+  return typeof value === "string" && KINDS.includes(value);
 }
 
 // src/host/seed.ts
@@ -598,12 +1067,14 @@ function builtinModels() {
   return [
     {
       id: "model-local-text",
-      name: "Studio \u672C\u5730\u5F15\u64CE",
+      name: "Studio \u672C\u5730\u6A21\u677F",
       provider: "\u672C\u673A \xB7 \u79BB\u7EBF",
       capability: "text",
       status: "ready",
-      description: "\u7528\u53EF\u89E3\u91CA\u7684\u672C\u5730\u6A21\u677F\u5B8C\u6210\u521D\u7A3F\u3001\u6E20\u9053\u6539\u5199\u548C\u786E\u5B9A\u6027\u6821\u9A8C\u3002",
-      note: "\u4E0D\u8C03\u7528\u5916\u90E8\u6A21\u578B\uFF0C\u8F93\u51FA\u53EF\u590D\u73B0\uFF1B\u9002\u5408\u5148\u8DD1\u901A\u5185\u5BB9\u95ED\u73AF\u4E0E\u8BC4\u5BA1\u6D41\u7A0B\u3002"
+      description: "\u4E0D\u8054\u7F51\u3001\u53EF\u590D\u73B0\u7684\u79BB\u7EBF\u6A21\u677F\u3002",
+      note: "\u9002\u5408\u5148\u9A8C\u8BC1\u6D41\u7A0B\uFF0C\u6216\u5728\u6CA1\u6709\u53EF\u7528\u6A21\u578B\u65F6\u4F7F\u7528\u3002",
+      revision: 1,
+      updatedAt: ""
     },
     {
       id: "model-cover-slot",
@@ -611,8 +1082,10 @@ function builtinModels() {
       provider: "\u672A\u8FDE\u63A5",
       capability: "image",
       status: "not_configured",
-      description: "\u672A\u6765\u7528\u4E8E\u5C01\u9762\u4E0E\u914D\u56FE\u7684\u56FE\u7247\u6A21\u578B\u6863\u6848\u3002",
-      note: "\u5F53\u524D\u4E0D\u4F1A\u53D1\u8D77\u56FE\u7247\u751F\u6210\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u4EA7\u751F\u56FE\u7247\u8D39\u7528\u3002"
+      description: "\u7528\u4E8E\u7BA1\u7406\u4E0E\u8BB0\u5F55\u56FE\u7247\u6A21\u578B\u6863\u6848\u3002",
+      note: "\u5F53\u524D\u53EA\u4FDD\u5B58\u914D\u7F6E\uFF0C\u5C1A\u672A\u63A5\u5165\u56FE\u7247\u751F\u6210\u3002",
+      revision: 1,
+      updatedAt: ""
     },
     {
       id: "model-video-slot",
@@ -620,19 +1093,24 @@ function builtinModels() {
       provider: "\u672A\u8FDE\u63A5",
       capability: "video",
       status: "not_configured",
-      description: "\u672A\u6765\u7528\u4E8E\u77ED\u89C6\u9891\u4E0E\u955C\u5934\u7D20\u6750\u7684\u89C6\u9891\u6A21\u578B\u6863\u6848\u3002",
-      note: "\u5F53\u524D\u4E0D\u4F1A\u53D1\u8D77\u89C6\u9891\u751F\u6210\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u4EA7\u751F\u89C6\u9891\u8D39\u7528\u3002"
+      description: "\u7528\u4E8E\u7BA1\u7406\u4E0E\u8BB0\u5F55\u89C6\u9891\u6A21\u578B\u6863\u6848\u3002",
+      note: "\u5F53\u524D\u53EA\u4FDD\u5B58\u914D\u7F6E\uFF0C\u5C1A\u672A\u63A5\u5165\u89C6\u9891\u751F\u6210\u3002",
+      revision: 1,
+      updatedAt: ""
     }
   ];
 }
 function createSeedData(now, makeId) {
   const channels = builtinChannels();
+  const workflows = defaultWorkflows(now);
   const data = {
-    version: 1,
+    version: 2,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
     channels,
     models: builtinModels(),
+    workflows,
+    settings: { generationEngine: "local", textModel: null },
     projects: [],
     runs: [],
     activities: [],
@@ -648,6 +1126,7 @@ function createSeedData(now, makeId) {
     });
   };
   const sample = (id, title, brief, angle, channelIds, stage) => {
+    const workflow = workflows[0];
     const project = {
       id,
       title,
@@ -661,7 +1140,8 @@ function createSeedData(now, makeId) {
       variants: [],
       review: null,
       approval: null,
-      isSample: true
+      isSample: true,
+      workflowId: workflow.id
     };
     if (stage !== "idea") {
       const content = buildContent({ ...project, channels, now, makeId });
@@ -669,13 +1149,22 @@ function createSeedData(now, makeId) {
       project.variants = content.variants;
       project.review = evaluateProject(project, channels, now);
       project.status = countErrors(project.review) ? "needs_changes" : "in_review";
-      const run = createRun(project, now, makeId);
+      project.workflowSnapshot = structuredClone(workflow);
+      project.generation = {
+        engine: "local",
+        workflowId: workflow.id,
+        workflowName: workflow.name,
+        workflowRevision: workflow.revision,
+        generatedAt: now
+      };
+      project.masterRevision = 1;
+      const run = createRun(project, now, makeId, workflow);
       project.runId = run.id;
       data.runs.push(run);
       if (stage === "approved" && !countErrors(project.review)) {
         project.status = "approved";
         project.approval = { by: "\u672C\u5730\u521B\u4F5C\u8005", at: now, note: "\u5185\u5BB9\u7ED3\u6784\u6E05\u6670\uFF0C\u540C\u610F\u8FDB\u5165\u5BFC\u51FA\u3002" };
-        data.runs = data.runs.map((item) => item.id === run.id ? refreshRun(item, project, now) : item);
+        data.runs = data.runs.map((item) => item.id === run.id ? refreshRun(item, project, now, workflow) : item);
       }
     }
     data.projects.push(project);
@@ -739,7 +1228,35 @@ function asStringArray(value) {
 }
 function isStudioData(value) {
   const item = record(value);
-  return item.version === 1 && Array.isArray(item.roles) && Array.isArray(item.skills) && Array.isArray(item.channels) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
+  return (item.version === 1 || item.version === 2) && Array.isArray(item.roles) && Array.isArray(item.skills) && Array.isArray(item.channels) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
+}
+function upgradeStudioData(raw, now) {
+  const item = record(raw);
+  const data = structuredClone(raw);
+  if (data.version === 1) {
+    data.version = 2;
+    data.workflows = defaultWorkflows(now);
+    data.settings = { generationEngine: "local", textModel: null };
+    const first = data.workflows[0];
+    for (const project of data.projects) {
+      if (!project.workflowId) project.workflowId = first.id;
+    }
+  }
+  if (!Array.isArray(data.workflows) || !data.workflows.length) data.workflows = defaultWorkflows(now);
+  if (!data.settings || typeof data.settings !== "object") {
+    data.settings = { generationEngine: "local", textModel: null };
+  }
+  if (data.settings.generationEngine !== "dsh") data.settings.generationEngine = "local";
+  data.settings.textModel = data.settings.textModel ?? null;
+  for (const project of data.projects) {
+    if (!project.workflowId) project.workflowId = data.workflows[0].id;
+  }
+  for (const model of data.models) {
+    if (!model.revision) model.revision = 1;
+    if (!model.updatedAt) model.updatedAt = now;
+  }
+  if (item.version !== 2) data.version = 2;
+  return data;
 }
 function safeFilePart(value) {
   const base = path.basename(value);
@@ -756,6 +1273,7 @@ var StudioEngine = class {
   exportsDir;
   clock;
   makeId;
+  llm;
   data = null;
   initPromise = null;
   pending = Promise.resolve();
@@ -765,6 +1283,7 @@ var StudioEngine = class {
     this.exportsDir = path.join(options.rootDir, "exports");
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
+    this.llm = options.llm ?? null;
   }
   now() {
     return new Date(this.clock()).toISOString();
@@ -785,7 +1304,9 @@ var StudioEngine = class {
         throw new StudioError("\u672C\u5730\u5DE5\u4F5C\u533A\u6570\u636E\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 JSON\u3002", "CORRUPT_STATE");
       }
       if (!isStudioData(parsed)) throw new StudioError("\u672C\u5730\u5DE5\u4F5C\u533A\u6570\u636E\u6587\u4EF6\u7ED3\u6784\u4E0D\u53D7\u652F\u6301\u3002", "CORRUPT_STATE");
-      this.data = parsed;
+      const upgraded = upgradeStudioData(parsed, this.now());
+      if (parsed.version !== upgraded.version) await this.persist(upgraded);
+      this.data = upgraded;
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if (error.code !== "ENOENT") {
@@ -850,7 +1371,14 @@ var StudioEngine = class {
   }
   syncRun(data, project) {
     const index = data.runs.findIndex((run) => run.id === project.runId);
-    if (index >= 0) data.runs[index] = refreshRun(data.runs[index], project, this.now());
+    if (index >= 0) {
+      data.runs[index] = refreshRun(
+        data.runs[index],
+        project,
+        this.now(),
+        project.workflowSnapshot ?? findWorkflow(data.workflows, project.workflowId)
+      );
+    }
   }
   channelIds(data, value) {
     const ids = asStringArray(value);
@@ -858,6 +1386,17 @@ var StudioEngine = class {
     const unknown = ids.find((id) => !data.channels.some((channel) => channel.id === id));
     if (unknown) throw new StudioError(`\u672A\u627E\u5230\u6E20\u9053\uFF1A${unknown}`, "VALIDATION_ERROR");
     return [...new Set(ids)];
+  }
+  workflow(data, value) {
+    const id = requiredText(value, "\u6D41\u7A0B ID");
+    const workflow = findWorkflow(data.workflows, id);
+    if (!workflow) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u6761\u521B\u4F5C\u6D41\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    return workflow;
+  }
+  projectWorkflow(data, project) {
+    const workflow = project.workflowSnapshot ?? findWorkflow(data.workflows, project.workflowId) ?? data.workflows[0];
+    if (!workflow) throw new StudioError("\u5DE5\u4F5C\u533A\u6CA1\u6709\u53EF\u7528\u7684\u521B\u4F5C\u6D41\u3002", "CORRUPT_STATE");
+    return workflow;
   }
   revalidate(data, project) {
     const now = this.now();
@@ -874,6 +1413,8 @@ var StudioEngine = class {
         return this.createProject(data, payload);
       case "project.generate":
         return this.generateProject(data, payload);
+      case "project.regenerateVariant":
+        return this.regenerateVariant(data, payload);
       case "project.review":
         return this.reviewProject(data, payload);
       case "project.updateMaster":
@@ -896,6 +1437,16 @@ var StudioEngine = class {
         return this.debugSkill(data, payload);
       case "role.save":
         return this.saveRole(data, payload);
+      case "workflow.save":
+        return this.saveWorkflow(data, payload);
+      case "model.catalog":
+        return this.modelCatalog();
+      case "model.text.save":
+        return this.saveTextModel(data, payload);
+      case "model.save":
+        return this.saveModel(data, payload);
+      case "settings.save":
+        return this.saveSettings(data, payload);
       default:
         throw new StudioError(`\u672A\u77E5\u64CD\u4F5C\uFF1A${type}`, "UNKNOWN_ACTION");
     }
@@ -904,6 +1455,8 @@ var StudioEngine = class {
     const title = requiredText(payload.title, "\u6807\u9898");
     const channelIds = this.channelIds(data, payload.channelIds);
     const now = this.now();
+    const workflow = payload.workflowId === void 0 ? data.workflows[0] : this.workflow(data, payload.workflowId);
+    if (!workflow) throw new StudioError("\u5DE5\u4F5C\u533A\u6CA1\u6709\u53EF\u7528\u7684\u521B\u4F5C\u6D41\u3002", "CORRUPT_STATE");
     const project = {
       id: this.makeId("prj"),
       title: clip(title, 120),
@@ -916,46 +1469,192 @@ var StudioEngine = class {
       master: { thesis: "", body: "", sources: [], updatedAt: now },
       variants: [],
       review: null,
-      approval: null
+      approval: null,
+      workflowId: workflow.id
     };
     data.projects.unshift(project);
     this.log(data, "project", `\u65B0\u5EFA\u9009\u9898\u300A${project.title}\u300B\u3002`, project.id);
-    return { projectId: project.id };
+    return { projectId: project.id, workflowId: workflow.id };
   }
-  generateProject(data, payload) {
+  async generateProject(data, payload) {
     const project = this.project(data, payload);
     if (payload.channelIds !== void 0) project.channelIds = this.channelIds(data, payload.channelIds);
     if (!project.channelIds.length) throw new StudioError("\u81F3\u5C11\u9009\u62E9\u4E00\u4E2A\u53D1\u5E03\u6E20\u9053\u3002", "VALIDATION_ERROR");
     if (project.channelIds.some((id) => !data.channels.some((channel) => channel.id === id))) {
       throw new StudioError("\u6E20\u9053\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6E20\u9053\u3002", "VALIDATION_ERROR");
     }
+    const previousWorkflow = payload.workflowId === void 0 ? this.projectWorkflow(data, project) : this.workflow(data, payload.workflowId);
+    const workflow = structuredClone(previousWorkflow);
     const now = this.now();
-    const content = buildContent({
-      title: project.title,
-      brief: project.brief,
-      angle: project.angle,
-      channelIds: project.channelIds,
-      channels: data.channels,
-      now,
-      makeId: this.makeId
-    });
-    project.master = content.master;
-    project.variants = content.variants;
+    const engine = data.settings.generationEngine;
+    let master;
+    let variants;
+    let generation;
+    if (engine === "dsh") {
+      const selection = data.settings.textModel;
+      if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9 DSH \u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u300D\u9875\u5B8C\u6210\u914D\u7F6E\u3002", "MODEL_NOT_CONFIGURED");
+      if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u6A21\u578B\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
+      try {
+        const generated = await generateWithModel({
+          title: project.title,
+          brief: project.brief,
+          angle: project.angle,
+          channelIds: project.channelIds,
+          channels: data.channels,
+          workflow,
+          roles: data.roles,
+          skills: data.skills,
+          provider: selection.provider,
+          model: selection.model,
+          modelLabel: selection.label,
+          bridge: this.llm,
+          now,
+          makeId: this.makeId
+        });
+        master = generated.master;
+        variants = generated.variants;
+        generation = {
+          engine: "dsh",
+          workflowId: workflow.id,
+          workflowName: workflow.name,
+          workflowRevision: workflow.revision,
+          provider: selection.provider,
+          model: selection.model,
+          modelLabel: selection.label,
+          ...generated.usage ? { usage: generated.usage } : {},
+          generatedAt: now
+        };
+      } catch (error) {
+        if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+        throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MODEL_ERROR");
+      }
+    } else {
+      const content = buildContent({
+        title: project.title,
+        brief: project.brief,
+        angle: project.angle,
+        channelIds: project.channelIds,
+        channels: data.channels,
+        now,
+        makeId: this.makeId
+      });
+      master = content.master;
+      variants = content.variants;
+      generation = {
+        engine: "local",
+        workflowId: workflow.id,
+        workflowName: workflow.name,
+        workflowRevision: workflow.revision,
+        generatedAt: now
+      };
+    }
+    project.master = master;
+    project.variants = variants.map((variant) => ({ ...variant, stale: false }));
+    project.workflowId = workflow.id;
+    project.workflowSnapshot = structuredClone(workflow);
+    project.generation = generation;
+    project.masterRevision = (project.masterRevision ?? 0) + 1;
     project.review = evaluateProject(project, data.channels, now);
     project.status = countErrors(project.review) ? "needs_changes" : "in_review";
     project.approval = null;
     delete project.exportId;
     project.updatedAt = now;
-    const run = createRun(project, now, this.makeId);
+    const run = createRun(project, now, this.makeId, workflow);
     data.runs.unshift(run);
     project.runId = run.id;
     this.log(
       data,
       "review",
-      `\u300A${project.title}\u300B\u5DF2\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F\uFF0C${countErrors(project.review) ? "\u9700\u8981\u4FEE\u6539" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4"}\u3002`,
+      `\u300A${project.title}\u300B\u5DF2\u7531${generation.engine === "dsh" ? `\u300C${generation.modelLabel ?? "DSH \u6A21\u578B"}\u300D` : "\u672C\u5730\u6A21\u677F"}\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F${project.status === "needs_changes" ? "\uFF0C\u9700\u8981\u4FEE\u6539" : ""}\u3002`,
       project.id
     );
-    return { projectId: project.id, runId: run.id };
+    return { projectId: project.id, runId: run.id, engine: generation.engine, workflowId: workflow.id };
+  }
+  async regenerateVariant(data, payload) {
+    const project = this.project(data, payload);
+    const channelId = requiredText(payload.channelId, "\u6E20\u9053 ID");
+    if (!project.channelIds.includes(channelId)) {
+      throw new StudioError("\u8FD9\u4E2A\u6E20\u9053\u4E0D\u5728\u5F53\u524D\u5185\u5BB9\u91CC\uFF0C\u4E0D\u80FD\u5355\u72EC\u751F\u6210\u3002", "INVALID_STATE");
+    }
+    const channel = data.channels.find((item) => item.id === channelId);
+    if (!channel) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6E20\u9053\u5305\u3002", "NOT_FOUND");
+    const workflow = structuredClone(this.projectWorkflow(data, project));
+    const now = this.now();
+    const engine = data.settings.generationEngine;
+    let variant;
+    let usage;
+    if (engine === "dsh") {
+      const selection = data.settings.textModel;
+      if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9 DSH \u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u300D\u9875\u5B8C\u6210\u914D\u7F6E\u3002", "MODEL_NOT_CONFIGURED");
+      if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u6A21\u578B\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
+      try {
+        const generated = await generateWithModel({
+          title: project.title,
+          brief: project.brief,
+          angle: project.angle,
+          channelIds: [channelId],
+          channels: data.channels,
+          workflow,
+          roles: data.roles,
+          skills: data.skills,
+          provider: selection.provider,
+          model: selection.model,
+          modelLabel: selection.label,
+          bridge: this.llm,
+          now,
+          makeId: this.makeId,
+          existingMaster: { thesis: project.master.thesis, body: project.master.body }
+        });
+        variant = generated.variants[0];
+        usage = generated.usage;
+        project.generation = {
+          engine: "dsh",
+          workflowId: workflow.id,
+          workflowName: workflow.name,
+          workflowRevision: workflow.revision,
+          provider: selection.provider,
+          model: selection.model,
+          modelLabel: selection.label,
+          ...usage ? { usage } : {},
+          generatedAt: now
+        };
+      } catch (error) {
+        if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+        throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MODEL_ERROR");
+      }
+    } else {
+      variant = buildVariantFromMaster({
+        topic: project.title,
+        thesis: project.master.thesis,
+        brief: project.brief,
+        masterBody: project.master.body,
+        channelId,
+        channel,
+        now,
+        makeId: this.makeId
+      });
+      project.generation = {
+        engine: "local",
+        workflowId: workflow.id,
+        workflowName: workflow.name,
+        workflowRevision: workflow.revision,
+        generatedAt: now
+      };
+    }
+    if (!variant) throw new StudioError("\u6E20\u9053\u7A3F\u751F\u6210\u5931\u8D25\u3002", "MODEL_ERROR");
+    project.variants = project.variants.map((item) => item.channelId === channelId ? { ...variant, stale: false } : item);
+    project.workflowId = workflow.id;
+    project.workflowSnapshot = structuredClone(workflow);
+    project.updatedAt = now;
+    this.revalidate(data, project);
+    const remaining = project.variants.filter((item) => item.stale).length;
+    this.log(
+      data,
+      "review",
+      `\u300A${project.title}\u300B\u91CD\u65B0\u751F\u6210\u4E86\u300C${channel.name}\u300D\u6E20\u9053\u7A3F${remaining ? `\uFF0C\u4ECD\u6709 ${remaining} \u7BC7\u6E20\u9053\u7A3F\u5DF2\u8FC7\u671F` : ""}\u3002`,
+      project.id
+    );
+    return { projectId: project.id, channelId, variantId: variant.id, remainingStale: remaining };
   }
   reviewProject(data, payload) {
     const project = this.project(data, payload);
@@ -990,8 +1689,10 @@ var StudioEngine = class {
       this.log(data, "project", `\u66F4\u65B0\u9009\u9898\u300A${project.title}\u300B\u7684\u7B80\u62A5\u3002`, project.id);
       return { projectId: project.id };
     }
+    for (const variant of project.variants) variant.stale = true;
+    project.masterRevision = (project.masterRevision ?? 0) + 1;
     this.revalidate(data, project);
-    this.log(data, "project", `\u66F4\u65B0\u300A${project.title}\u300B\u7684\u6BCD\u7A3F\uFF0C\u539F\u786E\u8BA4\u5DF2\u5931\u6548\u3002`, project.id);
+    this.log(data, "project", `\u66F4\u65B0\u300A${project.title}\u300B\u7684\u6BCD\u7A3F\uFF1B${project.variants.length} \u7BC7\u6E20\u9053\u7A3F\u5DF2\u8FC7\u671F\u3002`, project.id);
     return { projectId: project.id };
   }
   updateVariant(data, payload) {
@@ -1061,12 +1762,14 @@ var StudioEngine = class {
       project: clone(project),
       channels: clone(data.channels.filter((channel) => project.channelIds.includes(channel.id))),
       approval,
-      review: clone(project.review)
+      review: clone(project.review),
+      workflow: clone(project.workflowSnapshot ?? this.projectWorkflow(data, project)),
+      generation: clone(project.generation ?? null)
     };
     const bundle = {
       ...baseBundle,
       contentHash: sha256(JSON.stringify(baseBundle)),
-      generator: "studio-local-preview-engine"
+      generator: project.generation?.engine === "dsh" ? "dsh-llm" : "studio-local-template-engine"
     };
     const fileText = `${JSON.stringify(bundle, null, 2)}
 `;
@@ -1121,7 +1824,7 @@ var StudioEngine = class {
     skill.stableHistory.push(nextVersion);
     skill.draft = content;
     skill.updatedAt = now;
-    this.log(data, "skill", `\u300C${skill.name}\u300D\u53D1\u5E03\u4E3A stable v${nextVersion}\uFF08\u4EC5\u66F4\u65B0\u672C\u5730 Skill \u914D\u7F6E\uFF0C\u4E0D\u53C2\u4E0E\u521D\u7A3F\u751F\u6210\uFF09\u3002`);
+    this.log(data, "skill", `\u300C${skill.name}\u300D\u53D1\u5E03\u4E3A stable v${nextVersion}\u3002`);
     return { skillId: skill.id, version: nextVersion };
   }
   rollbackSkill(data, payload) {
@@ -1169,6 +1872,108 @@ var StudioEngine = class {
       ],
       output: `\u672C\u5730\u9884\u89C8\u5DF2\u8F7D\u5165\u300C${skill.name}\u300D${contentLabel}\uFF0C\u53EA\u5B8C\u6210\u5B57\u7B26\u4E0E\u5217\u8868\u9879\u7EDF\u8BA1\uFF0C\u4E0D\u5224\u65AD\u53EF\u8BFB\u6027\u6216\u5185\u5BB9\u8D28\u91CF\uFF0C\u4E5F\u4E0D\u4EE3\u8868\u771F\u5B9E\u6A21\u578B\u63A8\u7406\u3002\u771F\u5B9E DSH \u4F1A\u8BDD\u8C03\u8BD5\u5C1A\u672A\u63A5\u5165\u3002`
     };
+  }
+  saveWorkflow(data, payload) {
+    const existing = this.workflow(data, payload.workflowId ?? payload.id);
+    const now = this.now();
+    const next = structuredClone(existing);
+    if (payload.name !== void 0) next.name = clip(requiredText(payload.name, "\u6D41\u7A0B\u540D\u79F0"), 60);
+    if (payload.description !== void 0) next.description = clip(asText(payload.description).trim(), 200);
+    if (payload.steps !== void 0) {
+      if (!Array.isArray(payload.steps)) throw new StudioError("\u6D41\u7A0B\u6B65\u9AA4\u683C\u5F0F\u4E0D\u6B63\u786E\u3002", "VALIDATION_ERROR");
+      const rawSteps = payload.steps.map((item) => record(item));
+      const seen = /* @__PURE__ */ new Set();
+      const steps = rawSteps.map((raw) => {
+        const kind = raw.kind;
+        if (!isWorkflowKind(kind)) throw new StudioError("\u672A\u77E5\u7684\u6D41\u7A0B\u6B65\u9AA4\u7C7B\u578B\u3002", "VALIDATION_ERROR");
+        if (seen.has(kind)) throw new StudioError("\u6D41\u7A0B\u6B65\u9AA4\u4E0D\u80FD\u91CD\u590D\u3002", "VALIDATION_ERROR");
+        seen.add(kind);
+        const title = clip(requiredText(raw.title, "\u6B65\u9AA4\u6807\u9898"), 44);
+        const roleId = asText(raw.roleId).trim();
+        if (roleId && !data.roles.some((role) => role.id === roleId)) {
+          throw new StudioError("\u6D41\u7A0B\u6B65\u9AA4\u5F15\u7528\u4E86\u4E0D\u5B58\u5728\u7684\u5C97\u4F4D\u3002", "VALIDATION_ERROR");
+        }
+        return {
+          id: kind,
+          kind,
+          title,
+          ...roleId ? { roleId } : {},
+          instruction: clip(asText(raw.instruction).trim(), 2e3)
+        };
+      });
+      const required = ["research", "master", "adapt", "review", "confirm", "export"];
+      if (steps.length !== required.length || required.some((kind) => !seen.has(kind))) {
+        throw new StudioError("\u521B\u4F5C\u6D41\u5FC5\u987B\u4FDD\u7559\u5B8C\u6574\u516D\u4E2A\u9636\u6BB5\u3002", "VALIDATION_ERROR");
+      }
+      next.steps = steps;
+    }
+    next.revision += 1;
+    next.updatedAt = now;
+    data.workflows = data.workflows.map((workflow) => workflow.id === next.id ? next : workflow);
+    this.log(data, "workflow", `\u66F4\u65B0\u521B\u4F5C\u6D41\u300C${next.name}\u300D\u4E3A v${next.revision}\u3002`);
+    return { workflowId: next.id, revision: next.revision };
+  }
+  async modelCatalog() {
+    if (!this.llm) return { available: false, providers: [], default: null, failures: [] };
+    return this.llm.catalog();
+  }
+  saveTextModel(data, payload) {
+    const provider = requiredText(payload.provider, "\u6A21\u578B\u670D\u52A1");
+    const model = requiredText(payload.model, "\u6A21\u578B");
+    const label = clip(asText(payload.label).trim() || model, 100);
+    const textModel = { provider, model, label };
+    data.settings.textModel = textModel;
+    data.settings.generationEngine = "dsh";
+    this.log(data, "model", `\u9009\u62E9 DSH \u6587\u672C\u6A21\u578B\u300C${label}\u300D\u3002`);
+    return { textModel, generationEngine: "dsh" };
+  }
+  saveSettings(data, payload) {
+    const engine = asText(payload.generationEngine).trim();
+    if (engine !== "local" && engine !== "dsh") throw new StudioError("\u672A\u77E5\u7684\u751F\u6210\u5F15\u64CE\u3002", "VALIDATION_ERROR");
+    if (engine === "dsh") {
+      if (!data.settings.textModel) throw new StudioError("\u8BF7\u5148\u914D\u7F6E\u4E00\u4E2A DSH \u6587\u672C\u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
+      if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u5207\u6362\u5230\u6A21\u578B\u751F\u6210\u3002", "MODEL_UNAVAILABLE");
+    }
+    data.settings.generationEngine = engine;
+    return { settings: data.settings };
+  }
+  saveModel(data, payload) {
+    const id = asText(payload.id).trim();
+    const existing = id ? data.models.find((model) => model.id === id) : void 0;
+    if (id && !existing) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6A21\u578B\u6863\u6848\u3002", "NOT_FOUND");
+    const now = this.now();
+    const capability = asText(payload.capability, existing?.capability ?? "image").trim();
+    if (!["image", "video", "audio"].includes(capability)) {
+      throw new StudioError("\u6587\u672C\u6A21\u578B\u8BF7\u5728\u300C\u751F\u6210\u5F15\u64CE\u300D\u4E2D\u9009\u62E9 DSH \u6A21\u578B\u6216\u4F7F\u7528\u672C\u5730\u6A21\u677F\u3002", "VALIDATION_ERROR");
+    }
+    const profile = existing ?? {
+      id: this.makeId("model"),
+      name: "",
+      provider: "",
+      capability,
+      status: "not_configured",
+      description: "",
+      note: "",
+      revision: 0,
+      updatedAt: now
+    };
+    if (payload.name !== void 0 || !existing) profile.name = clip(requiredText(payload.name, "\u6A21\u578B\u540D\u79F0"), 60);
+    if (payload.provider !== void 0 || !existing) profile.provider = clip(requiredText(payload.provider, "\u670D\u52A1\u63D0\u4F9B\u65B9"), 80);
+    if (payload.capability !== void 0) profile.capability = capability;
+    if (payload.model !== void 0) profile.model = clip(asText(payload.model).trim(), 120);
+    if (payload.endpoint !== void 0) profile.endpoint = clip(asText(payload.endpoint).trim(), 300);
+    if (payload.description !== void 0) profile.description = clip(asText(payload.description).trim(), 300);
+    if (payload.note !== void 0) profile.note = clip(asText(payload.note).trim(), 300);
+    profile.status = profile.model ? "preview" : "not_configured";
+    profile.revision = (profile.revision ?? 0) + 1;
+    profile.updatedAt = now;
+    if (!profile.note) profile.note = profile.model ? "\u5DF2\u4FDD\u5B58\u6A21\u578B\u6863\u6848\uFF1B\u5C1A\u672A\u63A5\u5165\u8BE5\u5A92\u4F53\u7C7B\u578B\u7684\u751F\u6210\u3002" : "\u5C1A\u672A\u914D\u7F6E\u6A21\u578B\u3002";
+    if (!existing) {
+      profile.description = profile.description || "\u5A92\u4F53\u6A21\u578B\u6863\u6848";
+      data.models.push(profile);
+    }
+    this.log(data, "model", `${existing ? "\u66F4\u65B0" : "\u65B0\u5EFA"}\u300C${profile.name}\u300D\u6A21\u578B\u6863\u6848\u4E3A r${profile.revision}\u3002`);
+    return { modelId: profile.id };
   }
   saveRole(data, payload) {
     const id = asText(payload.id).trim();
@@ -1221,7 +2026,7 @@ var StudioEngine = class {
     return { record: record2, text };
   }
 };
-function errorMessage(error) {
+function errorMessage2(error) {
   if (error instanceof StudioError) return error.message;
   if (error instanceof Error) return error.message;
   return String(error);
@@ -1271,7 +2076,7 @@ function sendError(res, error) {
   const code = error instanceof HttpError || error instanceof StudioError ? error.code : "INTERNAL_ERROR";
   if (status === 500 && !(error instanceof StudioError)) console.error("[creator-studio] request failed:", error);
   sendJson(res, status, {
-    error: { code, message: status === 500 && !(error instanceof StudioError) ? "\u5DE5\u4F5C\u53F0\u5185\u90E8\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" : errorMessage(error) }
+    error: { code, message: status === 500 && !(error instanceof StudioError) ? "\u5DE5\u4F5C\u53F0\u5185\u90E8\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" : errorMessage2(error) }
   });
 }
 async function readJson(req) {
@@ -1377,7 +2182,12 @@ function configuredPath(config) {
 }
 function apply(ctx, rawConfig = {}) {
   const config = rawConfig && typeof rawConfig === "object" ? rawConfig : {};
-  const engine = new StudioEngine({ rootDir: configuredRoot(config) });
+  const llm = typeof ctx.get === "function" ? ctx.get("llm") : void 0;
+  const modelController = typeof ctx.get === "function" ? ctx.get("modelController") : void 0;
+  const engine = new StudioEngine({
+    rootDir: configuredRoot(config),
+    llm: createDshLlmBridge({ llm, modelController })
+  });
   const route = createStudioRoute(engine, configuredPath(config));
   return ctx.effect(() => ctx.webServer.register(route));
 }

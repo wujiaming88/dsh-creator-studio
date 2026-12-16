@@ -8,14 +8,22 @@ import type {
   Approval,
   ChannelPack,
   ExportRecord,
+  ModelProfile,
   Project,
   RoleProfile,
   Skill,
   StudioData,
+  StudioSettings,
+  TextModelSelection,
+  TokenUsage,
+  Workflow,
+  WorkflowStep,
 } from '../shared/types';
-import { buildContent, charCount, countErrors, clip, evaluateProject } from './generator';
+import { buildContent, buildVariantFromMaster, charCount, countErrors, clip, evaluateProject } from './generator';
+import { generateWithModel } from './model-generation';
+import { LlmCallError, type LlmBridge } from './llm';
 import { createSeedData } from './seed';
-import { createRun, refreshRun } from './workflow';
+import { createRun, defaultWorkflows, findWorkflow, isWorkflowKind, refreshRun, workflowForProject } from './workflow';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -24,6 +32,8 @@ export interface StudioEngineOptions {
   /** Injectable clock for deterministic tests and reproducible audits. */
   now?: () => number;
   makeId?: IdFactory;
+  /** Optional bridge to DSH's model services. Absent means local template only. */
+  llm?: LlmBridge | null;
 }
 
 export class StudioError extends Error {
@@ -58,10 +68,10 @@ function asStringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string').map(item => item.trim()).filter(Boolean);
 }
 
-function isStudioData(value: unknown): value is StudioData {
+function isStudioData(value: unknown): boolean {
   const item = record(value);
   return (
-    item.version === 1 &&
+    (item.version === 1 || item.version === 2) &&
     Array.isArray(item.roles) &&
     Array.isArray(item.skills) &&
     Array.isArray(item.channels) &&
@@ -71,6 +81,40 @@ function isStudioData(value: unknown): value is StudioData {
     Array.isArray(item.activities) &&
     Array.isArray(item.exports)
   );
+}
+
+/**
+ * Upgrade v1 profiles in place. Only the additive workflow/settings fields and
+ * lightweight project provenance are introduced; existing content, confirmations,
+ * exports and Skill history remain untouched.
+ */
+function upgradeStudioData(raw: unknown, now: string): StudioData {
+  const item = record(raw);
+  const data = structuredClone(raw) as any;
+  if (data.version === 1) {
+    data.version = 2;
+    data.workflows = defaultWorkflows(now);
+    data.settings = { generationEngine: 'local', textModel: null } satisfies StudioSettings;
+    const first = data.workflows[0];
+    for (const project of data.projects as Project[]) {
+      if (!project.workflowId) project.workflowId = first.id;
+    }
+  }
+  if (!Array.isArray(data.workflows) || !data.workflows.length) data.workflows = defaultWorkflows(now);
+  if (!data.settings || typeof data.settings !== 'object') {
+    data.settings = { generationEngine: 'local', textModel: null } satisfies StudioSettings;
+  }
+  if (data.settings.generationEngine !== 'dsh') data.settings.generationEngine = 'local';
+  data.settings.textModel = data.settings.textModel ?? null;
+  for (const project of data.projects as Project[]) {
+    if (!project.workflowId) project.workflowId = data.workflows[0].id;
+  }
+  for (const model of data.models) {
+    if (!model.revision) model.revision = 1;
+    if (!model.updatedAt) model.updatedAt = now;
+  }
+  if (item.version !== 2) data.version = 2;
+  return data as StudioData;
 }
 
 function safeFilePart(value: string): string {
@@ -91,6 +135,7 @@ export class StudioEngine {
   readonly exportsDir: string;
   private readonly clock: () => number;
   private readonly makeId: IdFactory;
+  private readonly llm: LlmBridge | null;
   private data: StudioData | null = null;
   private initPromise: Promise<void> | null = null;
   private pending: Promise<unknown> = Promise.resolve();
@@ -101,6 +146,7 @@ export class StudioEngine {
     this.exportsDir = path.join(options.rootDir, 'exports');
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
+    this.llm = options.llm ?? null;
   }
 
   private now(): string {
@@ -124,7 +170,9 @@ export class StudioEngine {
         throw new StudioError('本地工作区数据文件不是有效的 JSON。', 'CORRUPT_STATE');
       }
       if (!isStudioData(parsed)) throw new StudioError('本地工作区数据文件结构不受支持。', 'CORRUPT_STATE');
-      this.data = parsed;
+      const upgraded = upgradeStudioData(parsed, this.now());
+      if ((parsed as { version?: number }).version !== upgraded.version) await this.persist(upgraded);
+      this.data = upgraded;
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -196,7 +244,14 @@ export class StudioEngine {
 
   private syncRun(data: StudioData, project: Project): void {
     const index = data.runs.findIndex(run => run.id === project.runId);
-    if (index >= 0) data.runs[index] = refreshRun(data.runs[index], project, this.now());
+    if (index >= 0) {
+      data.runs[index] = refreshRun(
+        data.runs[index],
+        project,
+        this.now(),
+        project.workflowSnapshot ?? findWorkflow(data.workflows, project.workflowId),
+      );
+    }
   }
 
   private channelIds(data: StudioData, value: unknown): string[] {
@@ -205,6 +260,21 @@ export class StudioEngine {
     const unknown = ids.find(id => !data.channels.some(channel => channel.id === id));
     if (unknown) throw new StudioError(`未找到渠道：${unknown}`, 'VALIDATION_ERROR');
     return [...new Set(ids)];
+  }
+
+  private workflow(data: StudioData, value: unknown): Workflow {
+    const id = requiredText(value, '流程 ID');
+    const workflow = findWorkflow(data.workflows, id);
+    if (!workflow) throw new StudioError('找不到这条创作流，请刷新后重试。', 'NOT_FOUND');
+    return workflow;
+  }
+
+  private projectWorkflow(data: StudioData, project: Project): Workflow {
+    const workflow = project.workflowSnapshot
+      ?? findWorkflow(data.workflows, project.workflowId)
+      ?? data.workflows[0];
+    if (!workflow) throw new StudioError('工作区没有可用的创作流。', 'CORRUPT_STATE');
+    return workflow;
   }
 
   private revalidate(data: StudioData, project: Project): void {
@@ -223,6 +293,8 @@ export class StudioEngine {
         return this.createProject(data, payload);
       case 'project.generate':
         return this.generateProject(data, payload);
+      case 'project.regenerateVariant':
+        return this.regenerateVariant(data, payload);
       case 'project.review':
         return this.reviewProject(data, payload);
       case 'project.updateMaster':
@@ -245,6 +317,16 @@ export class StudioEngine {
         return this.debugSkill(data, payload);
       case 'role.save':
         return this.saveRole(data, payload);
+      case 'workflow.save':
+        return this.saveWorkflow(data, payload);
+      case 'model.catalog':
+        return this.modelCatalog();
+      case 'model.text.save':
+        return this.saveTextModel(data, payload);
+      case 'model.save':
+        return this.saveModel(data, payload);
+      case 'settings.save':
+        return this.saveSettings(data, payload);
       default:
         throw new StudioError(`未知操作：${type}`, 'UNKNOWN_ACTION');
     }
@@ -254,6 +336,10 @@ export class StudioEngine {
     const title = requiredText(payload.title, '标题');
     const channelIds = this.channelIds(data, payload.channelIds);
     const now = this.now();
+    const workflow = payload.workflowId === undefined
+      ? data.workflows[0]
+      : this.workflow(data, payload.workflowId);
+    if (!workflow) throw new StudioError('工作区没有可用的创作流。', 'CORRUPT_STATE');
     const project: Project = {
       id: this.makeId('prj'),
       title: clip(title, 120),
@@ -267,46 +353,198 @@ export class StudioEngine {
       variants: [],
       review: null,
       approval: null,
+      workflowId: workflow.id,
     };
     data.projects.unshift(project);
     this.log(data, 'project', `新建选题《${project.title}》。`, project.id);
-    return { projectId: project.id };
+    return { projectId: project.id, workflowId: workflow.id };
   }
 
-  private generateProject(data: StudioData, payload: Record<string, unknown>): unknown {
+  private async generateProject(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const project = this.project(data, payload);
     if (payload.channelIds !== undefined) project.channelIds = this.channelIds(data, payload.channelIds);
     if (!project.channelIds.length) throw new StudioError('至少选择一个发布渠道。', 'VALIDATION_ERROR');
     if (project.channelIds.some(id => !data.channels.some(channel => channel.id === id))) {
       throw new StudioError('渠道配置已变化，请重新选择渠道。', 'VALIDATION_ERROR');
     }
+    const previousWorkflow = payload.workflowId === undefined
+      ? this.projectWorkflow(data, project)
+      : this.workflow(data, payload.workflowId);
+    const workflow = structuredClone(previousWorkflow);
     const now = this.now();
-    const content = buildContent({
-      title: project.title,
-      brief: project.brief,
-      angle: project.angle,
-      channelIds: project.channelIds,
-      channels: data.channels,
-      now,
-      makeId: this.makeId,
-    });
-    project.master = content.master;
-    project.variants = content.variants;
+    const engine = data.settings.generationEngine;
+    let master: Project['master'];
+    let variants: Project['variants'];
+    let generation: Project['generation'];
+
+    if (engine === 'dsh') {
+      const selection = data.settings.textModel;
+      if (!selection) throw new StudioError('尚未选择 DSH 模型。请先在「模型」页完成配置。', 'MODEL_NOT_CONFIGURED');
+      if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，请检查 DSH 模型设置后重试。', 'MODEL_UNAVAILABLE');
+      try {
+        const generated = await generateWithModel({
+          title: project.title,
+          brief: project.brief,
+          angle: project.angle,
+          channelIds: project.channelIds,
+          channels: data.channels,
+          workflow,
+          roles: data.roles,
+          skills: data.skills,
+          provider: selection.provider,
+          model: selection.model,
+          modelLabel: selection.label,
+          bridge: this.llm,
+          now,
+          makeId: this.makeId,
+        });
+        master = generated.master;
+        variants = generated.variants;
+        generation = {
+          engine: 'dsh',
+          workflowId: workflow.id,
+          workflowName: workflow.name,
+          workflowRevision: workflow.revision,
+          provider: selection.provider,
+          model: selection.model,
+          modelLabel: selection.label,
+          ...(generated.usage ? { usage: generated.usage } : {}),
+          generatedAt: now,
+        };
+      } catch (error) {
+        if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+        throw new StudioError(`模型生成失败：${errorMessage(error)}`, 'MODEL_ERROR');
+      }
+    } else {
+      const content = buildContent({
+        title: project.title,
+        brief: project.brief,
+        angle: project.angle,
+        channelIds: project.channelIds,
+        channels: data.channels,
+        now,
+        makeId: this.makeId,
+      });
+      master = content.master;
+      variants = content.variants;
+      generation = {
+        engine: 'local',
+        workflowId: workflow.id,
+        workflowName: workflow.name,
+        workflowRevision: workflow.revision,
+        generatedAt: now,
+      };
+    }
+
+    project.master = master;
+    project.variants = variants.map(variant => ({ ...variant, stale: false }));
+    project.workflowId = workflow.id;
+    project.workflowSnapshot = structuredClone(workflow);
+    project.generation = generation;
+    project.masterRevision = (project.masterRevision ?? 0) + 1;
     project.review = evaluateProject(project, data.channels, now);
     project.status = countErrors(project.review) ? 'needs_changes' : 'in_review';
     project.approval = null;
     delete project.exportId;
     project.updatedAt = now;
-    const run = createRun(project, now, this.makeId);
+    const run = createRun(project, now, this.makeId, workflow);
     data.runs.unshift(run);
     project.runId = run.id;
     this.log(
       data,
       'review',
-      `《${project.title}》已生成 ${project.variants.length} 篇渠道稿，${countErrors(project.review) ? '需要修改' : '等待人工确认'}。`,
+      `《${project.title}》已由${generation.engine === 'dsh' ? `「${generation.modelLabel ?? 'DSH 模型'}」` : '本地模板'}生成 ${project.variants.length} 篇渠道稿${project.status === 'needs_changes' ? '，需要修改' : ''}。`,
       project.id,
     );
-    return { projectId: project.id, runId: run.id };
+    return { projectId: project.id, runId: run.id, engine: generation.engine, workflowId: workflow.id };
+  }
+
+  private async regenerateVariant(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const project = this.project(data, payload);
+    const channelId = requiredText(payload.channelId, '渠道 ID');
+    if (!project.channelIds.includes(channelId)) {
+      throw new StudioError('这个渠道不在当前内容里，不能单独生成。', 'INVALID_STATE');
+    }
+    const channel = data.channels.find(item => item.id === channelId);
+    if (!channel) throw new StudioError('找不到这个渠道包。', 'NOT_FOUND');
+    const workflow = structuredClone(this.projectWorkflow(data, project));
+    const now = this.now();
+    const engine = data.settings.generationEngine;
+    let variant: Project['variants'][number] | undefined;
+    let usage: TokenUsage | undefined;
+
+    if (engine === 'dsh') {
+      const selection = data.settings.textModel;
+      if (!selection) throw new StudioError('尚未选择 DSH 模型。请先在「模型」页完成配置。', 'MODEL_NOT_CONFIGURED');
+      if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，请检查 DSH 模型设置后重试。', 'MODEL_UNAVAILABLE');
+      try {
+        const generated = await generateWithModel({
+          title: project.title,
+          brief: project.brief,
+          angle: project.angle,
+          channelIds: [channelId],
+          channels: data.channels,
+          workflow,
+          roles: data.roles,
+          skills: data.skills,
+          provider: selection.provider,
+          model: selection.model,
+          modelLabel: selection.label,
+          bridge: this.llm,
+          now,
+          makeId: this.makeId,
+          existingMaster: { thesis: project.master.thesis, body: project.master.body },
+        });
+        variant = generated.variants[0];
+        usage = generated.usage;
+        project.generation = {
+          engine: 'dsh',
+          workflowId: workflow.id,
+          workflowName: workflow.name,
+          workflowRevision: workflow.revision,
+          provider: selection.provider,
+          model: selection.model,
+          modelLabel: selection.label,
+          ...(usage ? { usage } : {}),
+          generatedAt: now,
+        };
+      } catch (error) {
+        if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+        throw new StudioError(`模型生成失败：${errorMessage(error)}`, 'MODEL_ERROR');
+      }
+    } else {
+      variant = buildVariantFromMaster({
+        topic: project.title,
+        thesis: project.master.thesis,
+        brief: project.brief,
+        masterBody: project.master.body,
+        channelId,
+        channel,
+        now,
+        makeId: this.makeId,
+      });
+      project.generation = {
+        engine: 'local',
+        workflowId: workflow.id,
+        workflowName: workflow.name,
+        workflowRevision: workflow.revision,
+        generatedAt: now,
+      };
+    }
+    if (!variant) throw new StudioError('渠道稿生成失败。', 'MODEL_ERROR');
+    project.variants = project.variants.map(item => item.channelId === channelId ? { ...variant, stale: false } : item);
+    project.workflowId = workflow.id;
+    project.workflowSnapshot = structuredClone(workflow);
+    project.updatedAt = now;
+    this.revalidate(data, project);
+    const remaining = project.variants.filter(item => item.stale).length;
+    this.log(
+      data,
+      'review',
+      `《${project.title}》重新生成了「${channel.name}」渠道稿${remaining ? `，仍有 ${remaining} 篇渠道稿已过期` : ''}。`,
+      project.id,
+    );
+    return { projectId: project.id, channelId, variantId: variant.id, remainingStale: remaining };
   }
 
   private reviewProject(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -343,8 +581,10 @@ export class StudioEngine {
       this.log(data, 'project', `更新选题《${project.title}》的简报。`, project.id);
       return { projectId: project.id };
     }
+    for (const variant of project.variants) variant.stale = true;
+    project.masterRevision = (project.masterRevision ?? 0) + 1;
     this.revalidate(data, project);
-    this.log(data, 'project', `更新《${project.title}》的母稿，原确认已失效。`, project.id);
+    this.log(data, 'project', `更新《${project.title}》的母稿；${project.variants.length} 篇渠道稿已过期。`, project.id);
     return { projectId: project.id };
   }
 
@@ -419,11 +659,13 @@ export class StudioEngine {
       channels: clone(data.channels.filter(channel => project.channelIds.includes(channel.id))),
       approval,
       review: clone(project.review),
+      workflow: clone(project.workflowSnapshot ?? this.projectWorkflow(data, project)),
+      generation: clone(project.generation ?? null),
     };
     const bundle = {
       ...baseBundle,
       contentHash: sha256(JSON.stringify(baseBundle)),
-      generator: 'studio-local-preview-engine',
+      generator: project.generation?.engine === 'dsh' ? 'dsh-llm' : 'studio-local-template-engine',
     };
     const fileText = `${JSON.stringify(bundle, null, 2)}\n`;
     const fileName = `${exportId}.json`;
@@ -479,7 +721,7 @@ export class StudioEngine {
     skill.stableHistory.push(nextVersion);
     skill.draft = content;
     skill.updatedAt = now;
-    this.log(data, 'skill', `「${skill.name}」发布为 stable v${nextVersion}（仅更新本地 Skill 配置，不参与初稿生成）。`);
+    this.log(data, 'skill', `「${skill.name}」发布为 stable v${nextVersion}。`);
     return { skillId: skill.id, version: nextVersion };
   }
 
@@ -531,6 +773,113 @@ export class StudioEngine {
       ],
       output: `本地预览已载入「${skill.name}」${contentLabel}，只完成字符与列表项统计，不判断可读性或内容质量，也不代表真实模型推理。真实 DSH 会话调试尚未接入。`,
     };
+  }
+
+  private saveWorkflow(data: StudioData, payload: Record<string, unknown>): unknown {
+    const existing = this.workflow(data, payload.workflowId ?? payload.id);
+    const now = this.now();
+    const next = structuredClone(existing);
+    if (payload.name !== undefined) next.name = clip(requiredText(payload.name, '流程名称'), 60);
+    if (payload.description !== undefined) next.description = clip(asText(payload.description).trim(), 200);
+    if (payload.steps !== undefined) {
+      if (!Array.isArray(payload.steps)) throw new StudioError('流程步骤格式不正确。', 'VALIDATION_ERROR');
+      const rawSteps = payload.steps.map(item => record(item));
+      const seen = new Set<string>();
+      const steps: WorkflowStep[] = rawSteps.map(raw => {
+        const kind = raw.kind;
+        if (!isWorkflowKind(kind)) throw new StudioError('未知的流程步骤类型。', 'VALIDATION_ERROR');
+        if (seen.has(kind)) throw new StudioError('流程步骤不能重复。', 'VALIDATION_ERROR');
+        seen.add(kind);
+        const title = clip(requiredText(raw.title, '步骤标题'), 44);
+        const roleId = asText(raw.roleId).trim();
+        if (roleId && !data.roles.some(role => role.id === roleId)) {
+          throw new StudioError('流程步骤引用了不存在的岗位。', 'VALIDATION_ERROR');
+        }
+        return {
+          id: kind,
+          kind,
+          title,
+          ...(roleId ? { roleId } : {}),
+          instruction: clip(asText(raw.instruction).trim(), 2000),
+        };
+      });
+      const required = ['research', 'master', 'adapt', 'review', 'confirm', 'export'];
+      if (steps.length !== required.length || required.some(kind => !seen.has(kind))) {
+        throw new StudioError('创作流必须保留完整六个阶段。', 'VALIDATION_ERROR');
+      }
+      next.steps = steps;
+    }
+    next.revision += 1;
+    next.updatedAt = now;
+    data.workflows = data.workflows.map(workflow => workflow.id === next.id ? next : workflow);
+    this.log(data, 'workflow', `更新创作流「${next.name}」为 v${next.revision}。`);
+    return { workflowId: next.id, revision: next.revision };
+  }
+
+  private async modelCatalog(): Promise<unknown> {
+    if (!this.llm) return { available: false, providers: [], default: null, failures: [] };
+    return this.llm.catalog();
+  }
+
+  private saveTextModel(data: StudioData, payload: Record<string, unknown>): unknown {
+    const provider = requiredText(payload.provider, '模型服务');
+    const model = requiredText(payload.model, '模型');
+    const label = clip(asText(payload.label).trim() || model, 100);
+    const textModel: TextModelSelection = { provider, model, label };
+    data.settings.textModel = textModel;
+    data.settings.generationEngine = 'dsh';
+    this.log(data, 'model', `选择 DSH 文本模型「${label}」。`);
+    return { textModel, generationEngine: 'dsh' };
+  }
+
+  private saveSettings(data: StudioData, payload: Record<string, unknown>): unknown {
+    const engine = asText(payload.generationEngine).trim();
+    if (engine !== 'local' && engine !== 'dsh') throw new StudioError('未知的生成引擎。', 'VALIDATION_ERROR');
+    if (engine === 'dsh') {
+      if (!data.settings.textModel) throw new StudioError('请先配置一个 DSH 文本模型。', 'MODEL_NOT_CONFIGURED');
+      if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，无法切换到模型生成。', 'MODEL_UNAVAILABLE');
+    }
+    data.settings.generationEngine = engine;
+    return { settings: data.settings };
+  }
+
+  private saveModel(data: StudioData, payload: Record<string, unknown>): unknown {
+    const id = asText(payload.id).trim();
+    const existing = id ? data.models.find(model => model.id === id) : undefined;
+    if (id && !existing) throw new StudioError('找不到这个模型档案。', 'NOT_FOUND');
+    const now = this.now();
+    const capability = asText(payload.capability, existing?.capability ?? 'image').trim() as ModelProfile['capability'];
+    if (!['image', 'video', 'audio'].includes(capability)) {
+      throw new StudioError('文本模型请在「生成引擎」中选择 DSH 模型或使用本地模板。', 'VALIDATION_ERROR');
+    }
+    const profile: ModelProfile = existing ?? {
+      id: this.makeId('model'),
+      name: '',
+      provider: '',
+      capability,
+      status: 'not_configured',
+      description: '',
+      note: '',
+      revision: 0,
+      updatedAt: now,
+    };
+    if (payload.name !== undefined || !existing) profile.name = clip(requiredText(payload.name, '模型名称'), 60);
+    if (payload.provider !== undefined || !existing) profile.provider = clip(requiredText(payload.provider, '服务提供方'), 80);
+    if (payload.capability !== undefined) profile.capability = capability;
+    if (payload.model !== undefined) profile.model = clip(asText(payload.model).trim(), 120);
+    if (payload.endpoint !== undefined) profile.endpoint = clip(asText(payload.endpoint).trim(), 300);
+    if (payload.description !== undefined) profile.description = clip(asText(payload.description).trim(), 300);
+    if (payload.note !== undefined) profile.note = clip(asText(payload.note).trim(), 300);
+    profile.status = profile.model ? 'preview' : 'not_configured';
+    profile.revision = (profile.revision ?? 0) + 1;
+    profile.updatedAt = now;
+    if (!profile.note) profile.note = profile.model ? '已保存模型档案；尚未接入该媒体类型的生成。' : '尚未配置模型。';
+    if (!existing) {
+      profile.description = profile.description || '媒体模型档案';
+      data.models.push(profile);
+    }
+    this.log(data, 'model', `${existing ? '更新' : '新建'}「${profile.name}」模型档案为 r${profile.revision}。`);
+    return { modelId: profile.id };
   }
 
   private saveRole(data: StudioData, payload: Record<string, unknown>): unknown {

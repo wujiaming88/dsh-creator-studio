@@ -1,92 +1,85 @@
 ---
-version: 0.1.0
-name: creator-studio-design
-description: "Creator Studio 的本地优先编辑型工作台：暖纸色底面、钴蓝单一主强调色、紧凑但可读的中文工作界面。颜色、字体、间距与组件必须来自同一套 token 与共享类；每个页面完成后必须以真实 DSH 截图对照本文件并在 docs/UI-ACCEPTANCE.md 留下判定。"
+version: 0.2.0
+name: creator-studio-design-retool-warm
+description: "Creator Studio 终态视觉规范：Retool 式暖炭与骨白。深炭导航、骨白工作画布、发丝方格、轻字重展示标题、方角数据格与极少量 sky / send-blue。规范以 src/client/styles.ts 的 v2 运行时 token 为准。"
+reference: "https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/retool/DESIGN.md"
 
 colors:
-  canvas: "#f6f5f0"
-  surface: "#ffffff"
-  surface-2: "#f8f7f4"
-  overlay: "#ffffff"
-  border: "rgba(24, 28, 45, .10)"
-  border-strong: "rgba(24, 28, 45, .18)"
-  ink: "#1d2130"
-  ink-muted: "#6a7080"
-  brand: "#4b63e8"
-  on-brand: "#ffffff"
-  success: "#15803d"
-  warn: "#b45309"
-  error: "#be123c"
-  idle: "#8b8f9d"
+  canvas: "#e9ebdf"
+  surface: "#f4f4ee"
+  surface-2: "#dfe0d4"
+  overlay: "#1c1c1b"
+  border: "rgba(21, 21, 21, .16)"
+  border-strong: "rgba(21, 21, 21, .3)"
+  ink: "#151515"
+  ink-muted: "#64645d"
+  brand: "#151515"
+  on-brand: "#f5f6f0"
+  success: "#245f45"
+  warn: "#7a4f1e"
+  error: "#9d3e2e"
+  idle: "#77776e"
+  charcoal: "#151515"
+  charcoal-raised: "#242424"
+  charcoal-hairline: "#3f3f3d"
+  bone: "#e9ebdf"
+  bone-muted: "#b6b8af"
+  sky: "#d8e6f3"
+  send-blue: "#518dd2"
 
 typography:
-  hero:
+  display:
     fontFamily: 'Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
-    fontSize: "clamp(30px, 4.1vw, 46px)"
-    fontWeight: 780
-    lineHeight: 1.14
-    letterSpacing: "-0.04em"
+    fontSize: "clamp(36px, 3.5vw, 52px)"
+    fontWeight: 330
+    lineHeight: 1.05
+    letterSpacing: "-0.045em"
   page-title:
-    fontFamily: 'Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
-    fontSize: 28px
-    fontWeight: 760
-    lineHeight: 1.25
-    letterSpacing: "-0.025em"
+    fontSize: "clamp(36px, 3.5vw, 52px)"
+    fontWeight: 330
+    lineHeight: 1.05
+    letterSpacing: "-0.045em"
   detail-title:
-    fontSize: "clamp(22px, 2.5vw, 31px)"
-    fontWeight: 770
-    lineHeight: 1.3
-    letterSpacing: "-0.03em"
+    fontSize: "clamp(32px, 3.4vw, 46px)"
+    fontWeight: 360
+    lineHeight: 1.08
+    letterSpacing: "-0.04em"
+  focus-title:
+    fontSize: "clamp(30px, 3.1vw, 44px)"
+    fontWeight: 360
+    lineHeight: 1.12
+    letterSpacing: "-0.035em"
   section-title:
-    fontSize: 16px
-    fontWeight: 730
-    lineHeight: 1.45
-    letterSpacing: "-0.01em"
+    fontSize: 18px
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: "-0.015em"
   card-title:
-    fontSize: 15px
-    fontWeight: 720
-    lineHeight: 1.45
+    fontSize: 19px
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: "-0.02em"
   body:
     fontSize: 14px
     fontWeight: 400
-    lineHeight: 1.55
-  body-sm:
-    fontSize: 13px
+    lineHeight: 1.5
+  reading:
+    fontSize: 15px
     fontWeight: 400
-    lineHeight: 1.6
+    lineHeight: 1.95
   meta:
     fontSize: 12px
     fontWeight: 400
     lineHeight: 1.55
-  micro:
-    fontSize: 11px
-    fontWeight: 400
-    lineHeight: 1.45
   button:
     fontSize: 13px
-    fontWeight: 650
+    fontWeight: 500
     lineHeight: 1.2
-  eyebrow:
-    fontSize: 11px
-    fontWeight: 750
-    lineHeight: 1.4
-    letterSpacing: "0.12em"
-  code:
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace'
-    fontSize: 12.5px
-    fontWeight: 400
-    lineHeight: 1.8
 
 rounded:
-  xs: 7px
-  sm: 9px
-  button: 10px
-  input: 11px
-  nav: 12px
-  panel: 17px
-  card: 20px
-  modal: 22px
-  hero: 26px
+  square: 0px
+  hairline: 2px
+  modal: 4px
   pill: 999px
   circle: 50%
 
@@ -96,394 +89,391 @@ spacing:
   xs: 8px
   sm: 12px
   md: 16px
-  lg: 21px
-  xl: 30px
-  xxl: 42px
+  lg: 20px
+  xl: 28px
+  xxl: 40px
 
 components:
   button-primary:
     backgroundColor: "{colors.brand}"
     textColor: "{colors.on-brand}"
     typography: "{typography.button}"
-    rounded: "{rounded.button}"
-    minHeight: 36px
-    padding: 8px 13px
+    rounded: "{rounded.pill}"
+    minHeight: 38px
+    padding: 9px 16px
   button-secondary:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "transparent"
     textColor: "{colors.ink}"
-    borderColor: "{colors.border}"
+    borderColor: "{colors.border-strong}"
     typography: "{typography.button}"
-    rounded: "{rounded.button}"
-    minHeight: 36px
-    padding: 8px 13px
-  button-small:
-    typography: "{typography.micro}"
-    rounded: "{rounded.sm}"
-    minHeight: 30px
-    padding: 6px 10px
+    rounded: "{rounded.pill}"
+    minHeight: 38px
+    padding: 9px 16px
   card:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "color-mix(surface 48%, transparent)"
     textColor: "{colors.ink}"
     borderColor: "{colors.border}"
-    rounded: "{rounded.card}"
-    padding: 21px
-  metric-card:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.panel}"
-    padding: 15px 16px
+    rounded: "{rounded.hairline}"
+    padding: 26px
   text-input:
-    backgroundColor: "{colors.surface-2}"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     borderColor: "{colors.border}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.input}"
-    height: 39px
+    rounded: "{rounded.hairline}"
+    height: 40px
   modal:
     backgroundColor: "{colors.overlay}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.border}"
+    textColor: "{colors.bone}"
+    borderColor: "{colors.charcoal-hairline}"
     rounded: "{rounded.modal}"
-    width: 580px
+    width: "min(560px, 100%)"
+  focus-panel:
+    backgroundColor: "{colors.charcoal}"
+    textColor: "{colors.bone}"
+    rounded: "{rounded.hairline}"
+    minHeight: 322px
+  inspector:
+    backgroundColor: "{colors.charcoal-raised}"
+    textColor: "{colors.bone}"
+    rounded: "{rounded.hairline}"
+    padding: 26px
   nav-item:
-    textColor: "{colors.ink-muted}"
-    rounded: "{rounded.nav}"
-    minHeight: 42px
-    padding: 9px 11px
-  chip:
-    textColor: "{colors.ink-muted}"
-    borderColor: "{colors.border}"
-    typography: "{typography.micro}"
-    rounded: "{rounded.pill}"
-    padding: 3px 8px
+    textColor: "{colors.bone-muted}"
+    rounded: 10px
+    minHeight: 40px
   status-badge:
-    typography: "{typography.micro}"
-    rounded: "{rounded.pill}"
-    padding: 3px 8px
+    textColor: "{colors.ink}"
+    typography: "{typography.meta}"
+    rounded: "0"
 ---
 
-# Creator Studio Design System
+# Creator Studio Design System · v2
 
-> 本文件是 Creator Studio 的**唯一视觉与交互规范**：新增页面、改样式、做截图评审都先读它。
-> 格式参考 [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 的 Stitch DESIGN.md 结构，内容由本项目原创维护，不摘录任何品牌的令牌。
-> 实现代码：`src/client/styles.ts`（运行时 token 与共享类）、`src/client/core.tsx`（基础组件）、`src/client/factory.tsx`（壳层）、`src/client/pages-content.tsx` / `pages-studio.tsx`（页面）。
-> 页面完成定义、截图证据与逐页判定：`docs/UI-ACCEPTANCE.md`。**没有真实截图和判定记录的页面不算完成。**
+> 本文件是 Creator Studio 的**唯一视觉与交互规范**。v2 选择 **Retool · 暖炭与骨白**，完全取代 v0.1 的“暖纸 + 钴蓝 + 大圆角卡片 + 解释文案”方向。
+> 视觉参考：[VoltAgent/awesome-design-md · retool](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/retool/DESIGN.md)。只参考其原则与本项目的本地化取舍，不照搬其产品文案或字体资产。
+> 实现：`src/client/styles.ts` 顶部 `.cs-shell` token 与末尾 v2 覆盖；`src/client/pages-content.tsx` / `pages-studio.tsx` 负责页面结构与状态；`src/client/factory.tsx` 负责壳层；`src/client/core.tsx` 负责可访问基础组件。
+> 页面完成、截图证据与逐页判定：`docs/UI-ACCEPTANCE.md`。**没有真实截图和判定记录的页面不算完成。**
 
 ## 01 / Visual Theme & Atmosphere
 
-**产品类型**：DeepSeek Harness 内的本地优先自媒体内容生产工作台。
+**产品**：DeepSeek Harness 内的自媒体内容工作台。默认用本机模板跑通闭环；可在「模型与渠道」选择 DSH 已配置的文本模型生成，再进入本地规则审稿、人工确认与导出。
 
-**核心气质**：温暖纸张上的编辑台。浅暖纸色画布（`{colors.canvas}`）托住白色工作卡片，钴蓝（`{colors.brand}`）只负责方向与行动；状态色只表达真实状态，不做装饰。界面应当显得**可信、清醒、可审阅**，不是一个闪闪发光的 AI 玩具。
+**核心气质**：Retool 式暖炭与骨白编辑台。深炭侧栏压住整个界面，骨白画布上的 64px 发丝方格提供工具感；信息像数据板一样以细线、编号、数字和留白组织。几乎不用圆角卡片、渐变或投影，层级靠**暖炭 / 骨白 / 抬升炭面**三种明度与 1px 发丝线建立。
 
-**信息密度**：中等。桌面工作台可以在首屏放标题、指标与一屏任务，但每个卡片只承担一个清晰任务；主要阅读区域（母稿正文、Skill 文本）必须保留呼吸感。
+**高级感来自克制，不来自装饰**：轻字重的大标题、紧字距、一行标题就能说清当前重点；深炭焦点面板承载“现在等你处理什么”；列表行以细线和合理留白分开。绝不回到营销 hero、指标卡片墙、满屏粉彩小标签或成段的小字说明。
 
-**设计哲学**：**内容先于装饰，状态先于颜色，用户确认先于导出。** 产品是一个「把好选题走完流程」的工作台，不是营销落地页；最高效的视觉层级应让用户立刻看到：我现在在哪、下一步做什么、哪些还需要我决定。
+**气质标记**：
 
-**必须保留的气质标记**：
+- 暖炭 `#151515`、抬升炭 `#242424`、骨白 `#e9ebdf`、骨白纸面 `#f4f4ee`；不为追求“更白”而扩大到纯白。
+- 极少量 sky `#d8e6f3` 只做冷调提示（过期标签、焦点面板的微光、少量链接 / hashtag 的 send-blue `#518dd2`）。
+- 展示标题 330–380 字重、负字距；小标签与元信息保持 12px，且数量少。
+- 胶囊只用于按钮与小状态；卡片、输入框、数据槽为 2px 方角；无卡片阴影、无玻璃拟态堆叠。
+- 唯一的深色大面：总览焦点面板、创作流检查器、模态框。它们与骨白主区形成节奏，不把深色当作全站背景。
+- 状态使用「小圆点 + 文字」而非彩色药丸。能力边界用状态和选择器直接表达，不靠堆解释段落。
 
-- 暖纸底 + 白色卡片 + 低对比发丝边框，不用纯黑大面积背景，也不默认用紫色 AI 渐变。
-- 一个钴蓝主强调色；成功 / 警告 / 错误 / 闲置只用于状态、反馈与数据驱动的角色 / 渠道色。
-- 粗而紧的标题（`{typography.hero}`）与克制的 11–14px 正文形成编辑感；中文排版不牺牲可读性。
-- 20px 圆角卡片、17px 圆角指标卡、22px 圆角弹层、药丸形状态徽章；同一类元素只用一个圆角档位。
-- 品牌标记保留一枚深绿圆角方块，作为应用导航的锚点；不要把它扩张成大面积背景。
-- 清楚标出本地模板、离线预览、未连接槽位等能力边界；诚实说明是设计的一部分。
-
-**不要做**：通用管理后台的深灰顶栏、大圆角玻璃拟态堆叠、多个同级高饱和按钮、把「已就绪 / 已确认」做成装饰性彩虹标签。
+**不要做**：旧 v1 的暖纸底 / 钴蓝按钮 / 17–26px 大圆角 / 4 个指标卡 / 「把一个好选题，走完整个流程」营销 hero / 每张卡下面一段小字说明。
 
 ## 02 / Color Palette & Roles
 
-运行时 token 全部定义在 `.cs-shell` 顶部（`src/client/styles.ts`），首先读取 DSH 的 `--dsw-alias-*` 主题变量，括号内是独立预览 / 测试回退值。**页面与组件只能引用 `--cs-*` 语义 token；不要新增页面级颜色表。**
+运行时 token 全部定义在 `src/client/styles.ts` 的 `.cs-shell` 顶部。**页面只能引用 `--cs-*` 语义 token**；v2 不读取 DSH 默认主题变量，固定浅色暖炭 / 骨白。`.cs-modal` 与 `.cs-flowInspector` 局部重映射相同语义变量，从而复用按钮 / 输入 / 徽章样式并得到正确的深底对比。
 
-| 语义名 | 运行时 token | 回退值 | 角色与用法 |
+| 语义 | 运行时 token | 值 | 角色 |
 | --- | --- | --- | --- |
-| Canvas | `--cs-bg` | `#f6f5f0` | 应用外底色；由 DSH `--dsw-alias-bg-base` 驱动 |
-| Surface | `--cs-surface` | `#ffffff` | 卡片、侧栏主面、弹窗以外的抬升表面 |
-| Surface 2 | `--cs-surface2` | `#f8f7f4` | 输入框、次级按钮、低强调填充 |
-| Overlay | `--cs-overlay` | `#ffffff` | 弹窗表面 |
-| Border | `--cs-border` | `rgba(24,28,45,.10)` | 1px 发丝边框、分隔线 |
-| Border strong | `--cs-border-strong` | `rgba(24,28,45,.18)` | 悬停边框、需要加强的边界 |
-| Ink | `--cs-text` | `#1d2130` | 标题与正文主色 |
-| Ink muted | `--cs-muted` | `#6a7080` | 说明、元信息、次级标签（不要用作唯一的关键状态） |
-| Brand | `--cs-brand` | `#4b63e8` | 主按钮、链接、当前导航、焦点环、品牌标记 |
-| On brand | `--cs-on-brand` | `#ffffff`（经 `--dsw-alias-bg-base`） | 主按钮文字 / 图标 |
-| Success | `--cs-success` | `#15803d` | 已确认、通过、已保存等成功状态 |
-| Warn | `--cs-warn` | `#b45309` | 待确认、待发布、需注意的提醒 |
-| Error | `--cs-error` | `#be123c` | 硬问题、错误、需要修复的状态 |
-| Idle | `--cs-idle` | `#8b8f9d` | 未开始 / 中立 / 未连接 |
+| Canvas / bone | `--cs-bg` | `#e9ebdf` | 工作画布、骨白字（深底上下文复用 `--cs-ink-bone`） |
+| Surface | `--cs-surface` | `#f4f4ee` | 骨白纸面、输入、卡片的 48% 透明混合 |
+| Surface 2 | `--cs-surface2` | `#dfe0d4` | 次级填充、hover 表面 |
+| Overlay / ink | `--cs-overlay` / `--cs-ink` | `#1c1c1b` / `#151515` | 模态底、侧栏、焦点面板、主按钮 |
+| Ink raised | `--cs-ink-surface` | `#242424` | 深色创作流检查器 |
+| Hairline | `--cs-border` | `rgba(21, 21, 21, .16)` | 主区 1px 发丝线、输入边框 |
+| Hairline strong | `--cs-border-strong` | `rgba(21, 21, 21, .3)` | 次按钮、hover 与强调边界 |
+| Ink text | `--cs-text` | `#151515` | 主文字 |
+| Ink muted | `--cs-muted` | `#64645d` | 元信息、次说明、占位 |
+| Bone text | `--cs-ink-bone` | `#e9ebdf` | 深底主文字 |
+| Bone muted | `--cs-ink-muted` | `#b6b8af` | 深底元信息 / 次级文案 |
+| Charcoal hairline | `--cs-ink-border` | `#3f3f3d` | 深底边界、分栏线 |
+| Brand | `--cs-brand` | `#151515` | 单色主强调：主按钮、focus-visible、选中态 |
+| On brand | `--cs-on-brand` | `#f5f6f0` | 主按钮文字 |
+| Success | `--cs-success` | `#245f45` | 已确认、通过、已保存 |
+| Warn | `--cs-warn` | `#7a4f1e` | 待确认、需注意 |
+| Error | `--cs-error` | `#9d3e2e` | 硬问题、失败、删除性状态 |
+| Idle | `--cs-idle` | `#77776e` | 未开始 / 未连接 |
+| Sky | `--cs-sky` | `#d8e6f3` | 过期标签底、焦点面板微光 |
+| Send blue | `--cs-blue` | `#518dd2` | 链接 / hashtag / 少量信息状态，只做点缀 |
 
-**透明与派生色**（只用 `color-mix` 计算，不另造色值）：
+**透明的派生**：`--cs-brand-soft` = brand 7% 混 transparent；`--cs-brand-soft-strong` = 14%。卡片使用 `color-mix(in srgb, var(--cs-surface) 48%, transparent)`，让骨白画布与方格隐约透出。主区的悬停使用 text 色 4–6% 混合，而不是第二套蓝色。
 
-- `--cs-brand-soft` = brand 12% 混 transparent；`--cs-brand-soft-strong` = 20%。用于当前导航、图标底、焦点 / 选中态。
-- 浅状态底用语义色 5–12% 混 surface / surface2；文字仍取原语义色。不要把语义色铺满整卡。
-- `--cs-shadow` / `--cs-shadow-soft` 用 text 色混低透明度；阴影不允许写死黑色。
+**数据 tone**：渠道 / 角色仍可把数据里的 `color` 传到内联 `--cs-tone`，但 v2 只把它用于 6px 圆点、封面左侧 3px 色条、选中角色头像的字形颜色 / 底部细线；不再铺大面积渐变色。`sky` / `send-blue` 是唯一允许的额外色相。
 
-**数据驱动的 tone 色**：角色头像、渠道封面 / 标签可以读数据里的 `color`（内联 `--cs-tone`），这是唯一允许的 per-item 色相来源；tint 仍走 `color-mix`，不要把 `--cs-tone` 用于页面背景或大按钮。品牌标记内部的绿色渐变是唯一的多色品牌图形，不要复制到其他组件。
-
-**状态色规则**：颜色永远要配文字（例如 `● 待确认`、`已确认`、`未连接`），不能只靠红绿点传递含义；语义色的边框 / 底色只是辅助。对比度以实际 DSH 浅 / 深主题为准，不能拿回退色当成已完成的主题验收。
+**语义状态**：所有状态必须同时有点与文字（如 `● 待确认`）；不能只用颜色。焦点面板、深色检查器、深色模态中通过局部重映射变量自动得到 bone 文字、炭底与浅色状态色。
 
 ## 03 / Typography Rules
 
-**字体家族**（不加载外部字体、CDN 或脚本）：
+**字体**：不加载外部字体、CDN 或脚本。标题与正文使用 `Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`；代码 / Skill 编辑区使用系统等宽 `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`。Retool 参考使用 Saans / Px Grotesk；本项目以系统字体近似其轻字重和紧字距，不引入许可不明字体。
 
-- 正文 / 标题：`Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`。中文优先使用系统苹方 / 雅黑，避免为中文引入重型 webfont。
-- 代码 / Skill 编辑区：`ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace`，只用等宽字号 `12.5px / 1.8`。
+| 用途 | 规格 | 实现 |
+| --- | --- | --- |
+| 页面展示标题 | `clamp(36px, 3.5vw, 52px)` / 1.05 / **330** / `-.045em` | `.cs-viewTitle` |
+| 详情标题 | `clamp(32px, 3.4vw, 46px)` / 1.08 / 360 / `-.04em` | `.cs-detailTitle` |
+| 总览焦点标题 | `clamp(30px, 3.1vw, 44px)` / 1.12 / 360 / `-.035em` | `.cs-focusTitle` |
+| 区块 / 列表标题 | 18px / 1.3 / 500 / `-.015em` | `.cs-sectionLabel`、`.cs-listHead h2` |
+| 卡片标题 | 19px / 1.3 / 500 / `-.02em` | `.cs-cardTitle` |
+| 正文 | 14px / 1.5 / 400 | `.cs-shell` 基准 |
+| 母稿 / 渠道正文 | 15px / 1.95；渠道 14px / 1.9 | `.cs-masterBody`、`.cs-variantBody` |
+| 元信息 | 12px；状态 12px / 500 | `.cs-metaText`、`.cs-badge` |
+| 表单标签 / 按钮 | 12–13.5px / 500 | `.cs-fieldLabel`、`.cs-btn` |
+| 展示数字 | 32px / 350 / `-.04em` | `.cs-focusStat strong` |
 
-**层级表**（实现即规格，页面不得随意引入新字号）：
+**排版与文案规则**：
 
-| 用途 | 字号 / 行高 | 字重 / 字距 | 代表类 / 说明 |
-| --- | --- | --- | --- |
-| Hero | `clamp(30px, 4.1vw, 46px) / 1.14` | 780 / `-0.04em` | `.cs-heroTitle`；总览首屏最多两行 |
-| 详情标题 | `clamp(22px, 2.5vw, 31px) / 1.3` | 770 / `-0.03em` | `.cs-detailTitle` |
-| 页面标题 | `28px / 1.25` | 760 / `-0.025em` | `.cs-viewTitle`；小屏 25px |
-| 区块标题 | `16px / 1.45` | 730 / `-0.01em` | `.cs-sectionTitle` |
-| 卡片标题 | `15px / 1.45` | 720 / `-0.01em` | `.cs-cardTitle`；编辑器标题 19px |
-| 正文 | `14px / 1.55` | 400 | `.cs-shell` 基准；母稿正文按段落展开 |
-| 次级正文 | `13px / 1.6` | 400 | 表单控件、说明、按钮 13px / 650 |
-| 元信息 | `12px / 1.55` | 400–650 | 卡片副标题、更新时间、路径、提示 |
-| 微型标签 | `11px / 1.45` | 400–750 | 徽章、chip、导航副文案；不要用 10px 以下承载正文 |
-| Eyebrow | `11px / 1.4` | 750 / `+0.12em` | `.cs-eyebrow`，蓝或 muted，全大写英文仅用于装饰性英文短词 |
-| 指标数字 | `26px / 1.15` | 760 / `-0.035em` | `.cs-metricValue`；hero 面板大数字 32px |
-
-**原则**：
-
-- 标题重而紧、正文轻而松；每个卡片最多三级字号（标题 → 正文 → 元信息）。不要用全大写长中文标题。
-- 正文不设固定高度，只靠行高 / 段落间距（`white-space: pre-wrap` 用于母稿与渠道稿）。长列表用 `text-overflow: ellipsis` 单行截断，并保留可打开全文的入口。
-- 界面文案：**所有产品可见文案为简体中文**，使用短句、动词开头、可操作；插件元数据可中英双语。不要把技能名、品牌名、模型名意译；状态词沿用 `PROJECT_STATUS` / `RUN_STATUS` 的既定翻译。
-- 诚实边界优先于营销形容词：写「本地模板」「规则校验」「仅统计字符与列表项」，不要写「AI 生成」「智能审稿」「可读性评分」或暗示调用真实模型。
-- 中文与数字 / 英文之间保留半角空格（例如 `stable v1`、`105 个测试`）；不要堆叠感叹号。
+- 标题要轻、紧、大；正文要小、短、可读。一个区域最多三层文字（标题 → 正文 → 元信息），正文以下只留真正需要读的元数据。
+- **产品自己说话**：说明段落默认删除。页面副标题 `.cs-viewSub`、eyebrow、`.cs-cardSub`、`.cs-modalSubtitle`、`.cs-fieldHint`、角色描述 / tagline、旧渠道 / 模型长描述在 v2 中不再展示。边界只保留短标签、空态一句话或 `.cs-flowScope` 的单行说明（12px、最多两句）。
+- 所有可见产品文案为简体中文；短句、动词开头；保留 `stable`、`Skill`、`DSH`、模型名等必要专名。中文与数字 / 英文之间保留半角空格。
+- 禁止重新引入“AI 生成”“智能审稿”“可读性评分”这类不诚实形容词。审稿始终是规则校验；只有选择并成功调用 DSH 模型时才显示模型标签与生成引擎。
 
 ## 04 / Component Stylings
 
-所有组件必须复用 `.cs-*` 共享类和 `--cs-*` token。以下数值是当前实现契约：
+所有组件复用 `.cs-*` 与 `--cs-*`。以下为 v2 的当前契约：
 
 ### Buttons
 
-| 变体 | 规格 | 用法 |
-| --- | --- | --- |
-| 主按钮 `.cs-btn.cs-btn--primary` | 高 36px、padding `8px 13px`、radius 10px、13px/650、brand 底 + on-brand 字、8px 品牌投影 | 每个决策区只放一个主行动；如「新建选题」「确认通过」「导出 JSON 内容包」 |
-| 次按钮 `.cs-btn` | 同上尺寸，surface 底、1px border、ink 字 | 次要行动：「继续待确认内容」「查看全部」「重新审稿」 |
-| 轻量 `.cs-btn--subtle` | 透明底、muted 字；hover 才出现极浅底 | 「退回修改」等低强调且非破坏性的行动 |
-| 危险 `.cs-btn--danger` | error 8% 底、error 28% 边框、error 字 | 只在真正破坏性操作使用；当前主要用于错误状态提示 |
-| 小按钮 `.cs-btn--sm` | 高 30px、padding `6px 10px`、radius 9px、12px | 卡片内编辑、弹窗快捷动作；不要在小按钮上放唯一主行动（除行内紧凑表格外） |
-| 图标按钮 `.cs-btn--iconOnly` | 34×34px、无文字 | 只给已有无障碍名称的刷新 / 关闭类动作 |
+- `.cs-btn`：胶囊（`border-radius: 999px`），高 38px，padding `9px 16px`，13px / 500，透明底 + `--cs-border-strong` 1px 边框，hover 边框变 ink、底变 6% ink；**无 translateY、无阴影**。
+- `.cs-btn--primary`：暖炭实底 + 骨白文字，hover 到 `#0b0b0a` / `#f7f8f4`。每个决策区最多一个 primary。
+- `.cs-btn--sm`：高 32px，padding `7px 12px`，12.5px，仍为胶囊。`.cs-btn--iconOnly` 38px 圆形。
+- 深色面板内：`.cs-btn--bone`（骨白底 / 炭字）是 primary 等效；`.cs-btn--inkGhost`（透明 + 炭面边框 + 骨白字）是次按钮。普通 `.cs-btn` 在深色上下文自动变成浅字 / 浅边。
+- `.cs-btn--subtle` 透明无边框低强调；`.cs-btn--danger` 用 error 语义色描边。disabled 统一 opacity .45 + not-allowed。
+- 焦点可见由全局 `:focus-visible` 2px `--cs-brand` outline 保证；深底变量重映射后为骨白环。
 
-- hover：边框加强、底色切到 surface2、`translateY(-1px)`；active 回落到 0；disabled 用 opacity .45 且 `cursor: not-allowed`，不要保留投影或悬停动画。
-- 所有 `button` / `a.cs-btn` 都须有可见的 focus-visible 2px brand outline（全局已定义）。
-- 不要给同一决策区域两个并列主按钮；长页面顶栏不重复右侧卡内的主行动（详情页待确认只保留「确认通过」一个入口）。
+### Surfaces / Cards
 
-### Cards & Containers
+- `.cs-card`：2px 方角、1px hairline、透明 / 48% surface 混合、padding 26px、**无阴影**。详情主栏为大面板，右栏审稿 / 确认各一张小面板；总览不再用卡片墙。
+- `.cs-focusCard`：暖炭底 + 右上角极淡 sky 径向微光、2px 方角、padding `30px 32px 0`、最小高约 322px。底部 4 格统计用 `--cs-ink-border` 竖线分隔；数字大于标签。
+- `.cs-roleCard` / `.cs-mediaCard` / `.cs-channelCard`：不再是带影卡片；是顶部 / 底部一条 1px 线的数据列。角色只展示头像、姓名、绑定 Skill / 工具与编辑；角色长描述与 tagline 隐藏。
+- `.cs-flowInspector`：抬升炭 `#242424`、2px 方角、padding 26px、sticky；局部语义变量映射成深色版本。左右布局中它是唯一的深色矩形。
+- `.cs-cover`：暖炭底 + 左侧 3px `--cs-tone` 色条 + 骨白字形；`.cs-cover--big` 84px。小行封面 58px 左右；不使用彩色渐变。
+- 空态 `.cs-empty` 保留标题、简短一句与单一行动；总览内空态 `.cs-empty--inline` 无边框、左对齐。
 
-- 标准卡 `.cs-card`：surface 底、1px border、radius 20px、padding 21px、`--cs-shadow-soft`；卡间距 16px，三/两列网格 gap 13–16px。
-- 指标卡 `.cs-metric`：radius 17px、padding `15px 16px`，左图标 + 右内容；数字用 `--cs-metricValue`。
-- Hero 区：radius 26px、轻品牌 / 成功氛围渐变 + 光斑，只用于总览首屏；不要复制到其他页面。文字最大宽度约 700px；右边的「等待你」面板 224px，融入画面但不能盖过主标题。
-- 嵌套层级最多两层「大地图 → 卡片」；不要给白卡再套 elevation 白卡。空态用 `.cs-empty`（图标 + 标题 + 说明 + 可选单一动作），不要只显示一段裸灰字。
-- 右侧栏 `aside` 承担状态 / 下一步：审稿结果卡 + 确认与导出卡；两张卡之间 16px。
+### Inputs / Forms
 
-### Inputs & Forms
-
-- `.cs-input`：高 39px、padding `8px 11px`、radius 11px、surface2 底；`.cs-textarea`：min-height 92px、padding `9px 11px`、可垂直 resize。
-- 标签 12px / 680；提示 11.5px / muted；`placeholder` 用 muted 72% 透明。表单 gap 12–14px，两个短字段用 `.cs-formGrid`（1fr 1fr，≤620px 单列）。
-- focus 使用品牌 55% 边框 + 3px brand-soft 外圈；错误用 error 语义色 + 文字说明，不要只变红。
-- Skill 编辑区的代码文本框使用 `.cs-textarea.cs-textarea--code`，min-height: 330px、padding 14px 15px、等宽 12.5px / 1.8；**选择器必须保持双类优先级**，防止被通用 `.cs-textarea` 的 min-height 覆盖。
-- 渠道选择用真实 checkbox + `.cs-choice` label 块：名称、格式说明必须分两行（`.cs-choiceLabel` / `.cs-choiceDesc` 均为 block）；选中态用 `--cs-tone` 边框和 8% tint。
-- 必填项靠表单与提交按钮状态共同约束；当前仅对标题必填，空标题或未选渠道时主按钮 disabled。不要用假 enabled 按钮放过非法提交。
+- `.cs-input` / `.cs-select` 高 40px；`.cs-textarea` 默认可 resize；边框 1px、2px 方角、骨白面。focus 只换 border 为 ink，不再有蓝色光圈。
+- 标签 12px / 500，必填只靠按钮禁用来阻止空提交；租户内的错误仍用 toast 或弹窗内持久状态。
+- 渠道选择 `.cs-choice` 2px 方角 + hairline；active 用净墨 2px 底边；真实 checkbox 保留。
+- `skill` 文本域仍用 `.cs-textarea.cs-textarea--code` 双类选择器，**min-height: 360px**，等宽 13px / 1.8，骨白纸面，padding 18px。
+- 新建选题：标题、简报、角度、创作流选择、渠道；主按钮文案「创建并生成」。**若选题创建成功但生成失败**：弹窗不关闭、不重复建题，切换到「选题已保存」状态，主按钮变「打开选题」；错误由全局 toast 展示，用户进入详情后可再次生成。成功才 `onCreated` 跳转。
+- 编辑母稿 / 渠道稿 / 确认 / 模型 / 流程设置仍用同一整套 Modal，不新增第二套弹窗样式。
 
 ### Navigation & Shell
 
-- `.cs-shell`：100% 宽高，最小高度 720px，flex；`background: var(--cs-bg)`、14px 基准字号、Inter 字族。
-- 侧栏宽 244px、padding `22px 15px 16px`、右边 1px border、底部状态卡固定在底部（margin-top auto）。品牌点击回总览；`新建选题` 是侧栏常驻首要入口。
-- 导航项 `.cs-navItem` 高 42px、radius 12px；默认 muted，hover 5% ink 底，当前项 brand-soft 底 + brand 16% border + 700 字重 + `aria-current="page"`。
-- 导航计数：只有存在待处理项才显示 badge；badge 必须同时显示单位（「待处理 1」「待发布 3」）并给出 `title` / `aria-label`。禁止出现无单位的裸数字（容易被误读为内容总数）。
-- 顶栏 `.cs-topbar`：min-height 58px，左侧面包屑，右侧「Studio 本地引擎」pill + 刷新按钮；不要增加全局搜索 / 用户菜单等未实现入口。
-- 主滚动区 `.cs-scroll`：padding `12px 30px 42px`；页面 `.cs-page` max-width 1320px 居中。
+- `.cs-sidebar`：**228px** 宽、暖炭底、padding `26px 18px 18px`；顶部骨白圆标 + 白色粗体 `Creator Studio` + 低对比「自媒体工作台」。
+- `.cs-newBtn`：骨白底、炭字、全圆胶囊、高 42px、右侧自绘 `→`；是侧栏常驻唯一主入口。focus-visible 仍可见。
+- 导航项高 40px、10px 圆角（唯一允许的非胶囊软圆角之一）；默认 `--cs-ink-muted`；hover 骨白 7%；active 骨白 11% 底 + 1px 边框 + 骨白字。导航计数仍带单位；空计数不显示。
+- 侧栏底部只保留一行「本地已保存」与绿色状态点；副文案隐藏，不放第二套状态卡。
+- 顶栏 `.cs-topbar` 高 54px，左侧面包屑；右侧当前引擎 pill（`本地模板` / `DSH 模型`）与圆形刷新按钮。busy 时显示「处理中…」，不隐藏旧内容。
+- `.cs-page` **max-width: 1280px**；`.cs-scroll` padding `10px 40px 64px`；画布是 64px 的 3.5% ink 发丝方格。
+- 页头 `PageHeading` 默认只有大标题与右侧操作；v2 通常隐藏 eyebrow / subtitle。不要在所有页面重复顶部 `新建选题` 与侧栏入口以外的营销文案。
 
-### Status, Chips & Badges
+### Status / Badges / Chips
 
-- `.cs-badge`：药丸 radius、11px / 650、11px 高内边距、前面 5px 圆点；只使用 neutral / brand / info / success / warning / danger 六种语义色，并始终带文字。
-- `.cs-chip`：1px border、pill、11px；小型化 `.cs-chip--sm` 10.5px；channel chip 前面有 8px tone dot。
-- 状态词表来自 `PROJECT_STATUS` / `RUN_STATUS`（待生成、待确认、待修改、已确认、已导出、等待确认、可导出等）；不要把「草稿」「stable」换成同义新词。
-- 数量必须带量词或上下文（「3 个 Skill 草稿待发布」「1 篇内容等待你确认」），避免孤立的数字和含糊的「1」。
+- `.cs-badge`：无底色、无边框、无药丸；`::before` 5px 状态点 + 12px 文字；语义色只作用于文字与点。不要做彩虹标签。
+- `.cs-chip`：不再是独立 pill；是 12px muted 文本 + 可选 tone 点 / 小图标，角色绑定与工具直接排成一行。
+- `.cs-staleTag`：sky 底、深蓝灰字、全圆小标签，仅用于「需更新」；只在渠道 tab 与问题提示内出现。
+- 状态词沿用 `PROJECT_STATUS` / `RUN_STATUS`；导航计数必须有单位（待处理 / 待发布）。
+
+### Content Detail
+
+- 顶部：返回圆章 + 轻字重标题 + 状态点 / 渠道 / 更新时间 / 引擎标签；无副标题。
+- 5 段进度条仍由内容状态派生；完成圆点变实心 ink，当前为空心描边，错误用 error。步骤状态不是后台任务调度。
+- 母稿：浅骨白大卡、无卡副标题；核心判断左侧 2px ink 竖线；正文 max-width 68ch、15px / 1.95。来源卡为数据列。无来源时只留一句短空态。
+- 渠道：tab 为 13px 下划线式，active 2px ink 底线；tab 上有「需更新」sky 标签。渠道标题 21px / 480；右上放「重新生成本渠道」「编辑」胶囊按钮。
+- **过期闭环**：母稿被编辑后所有渠道稿标记 `stale`，审稿产生 `stale_variant` 硬错误；不能确认。右侧醒目组件「渠道稿需要更新」显示数量 +「定位过期渠道」；当前渠道的「重新生成本渠道」按当前引擎只生成这一个渠道。全部重新生成并审过才能回到待确认。
+- 规则审稿：卡标题直接叫「规则审稿」，不再有长副标题。分数环为 62px ink 圆环；不宣称模型质量评分。问题仍分硬问题 / 建议。
+- 确认与导出：一张卡完成确认、导出、下载；确认绑定版本与导出引用，任何修改 / 重新生成都会使旧确认失效并删掉旧 `exportId`。空 map / 无渠道的旧数据仍有 fallback 空态和错误 toast。
+
+### Models & Channels
+
+- 页面标题「模型与渠道」，没有副标题或大段边界说明。两块并列引擎卡：本地模板 / DSH 模型；当前引擎在卡片顶部用 3px ink 内边线与「当前」标记。
+- DSH 文本模型选择弹窗在打开时调用 `model.catalog`，通过 DSH 的 modelController 目录读取 provider → model；目录不可用 / 空 provider / failures 都显示明确状态与禁用主按钮。保存调用 `model.text.save`，自动把引擎切到 `dsh`；`settings.save` 可在有模型时切回本地或再次切换到 DSH。
+- 媒体模型档案只接收图片 / 视频 / 语音：标题、服务、模型 ID、端点、类型；`model.save` 以 revision 保存；有模型 ID 即标「已配置」，否则「未配置」。**它们当前仅保存档案，UI 明确写「媒体生成尚未接入」**，不能造成已接通的误解。
+- 渠道规则块展示各渠道的标题 / 正文 / 标签限制与前两条规则。当前只读，不在 UI 中假冒可编辑。
+- 引擎 pill 在顶栏读取 `snapshot.settings.generationEngine`，显示「本地模板」或「DSH 模型」；不使用写死的「Studio 本地引擎」。
+
+### Flows
+
+- 页面标题「创作流」，右上「新建选题 / 保存流程」；不保留旧 hero 大楼与说明卡。
+- 流程选择器 + 版本行 vN（保存成功后 snapshot 更新）；名称可为内联样式输入。
+- 六步列表：`01` 编号、步骤标题、岗位名 / 人工闸门 / 系统导出；当前项为黑底骨白字数据行（无圆角、hover 轻微 ink 底），其余为 hairline 行。
+- 右侧炭黑检查器：STEP 编号 + 轻字重步骤标题；标题、岗位、指令均可编辑；`↑ ↓` 只能调整前四步编辑阶段顺序，确认与导出固定在最后。保存校验仍在 host：六种 kind 各一次、标题非空、role 存在、instruction ≤2000。**不支持增删阶段或更改系统节点语义**。
+- 最近运行：hairline 行，标题 + 时间 / 渠道数 / 流程名 / 引擎模型 + 状态点；步骤状态 chips 不再有底色，错误 / 活动用前缀点与字重区分；点击打开内容。
+- 保存成功由 snapshot 的 revision 驱动，保存中禁止重复；保存失败保留 draft。
+
+### Roles / Skills
+
+- 岗位：无 long description / tagline；头像 44px 圆形深炭骨白字 + 3px 数据色底边，姓名 18px / 500；Skill / 工具以 muted 小字与色点展示；编辑按钮在卡片右下。没有岗位时空态一句 + 新建。
+- 岗位编辑器保留名称、标签、说明、指令、绑定 Skill、工具；说明 / tagline 作为供 DSH 模型读取的结构化配置仍可编辑，但列表里不堆字。角色指令、绑定 Skill 的 stable 文本和工具会影响 DSH prompt；本地模板不使用它们。
+- Skill 列表：左边 268px 宽，顶部 ink hairline，选中项左侧 3px ink 条、图标黑底骨白；无说明段。右侧编辑器标题 28px / 420，按钮横排；保存草稿为普通按钮，发布 stable 为唯一 primary，回滚为普通。
+- Skill 文本域 `min-height: 360px`。底部一行简短边界："DSH 模型读取 stable 版本；本地模板不读取。预览只统计字符与列表项。" 不再写三行小字。
+- 本地预览模态保留：只统计字符与以 `-` 开头列表项，不调用模型、不写项目；标题「本地预览」，没有长 callout。真实 DSH 会话调试仍未接入。
+- 版本列表仍展示 vN、备注、时间与当前 stable 徽章（状态点样式）。
 
 ### Modals & Overlays
 
-- `.cs-modalBackdrop`：fixed inset 0、z-index 1000、37% ink 透明遮罩 + 4px blur、居中；`prefers-reduced-motion` 下禁用入场动画。
-- `.cs-modal`：宽 `min(580px, 100%)`（`.cs-modal--wide` 760px）、max-height `min(86vh, 860px)`、radius 22px、overlay 底、1px border、大投影；head padding `22px 23px 0`，body `19px 23px 4px`，foot `17px 23px 22px`，body 内部滚动。
-- 交互可访问性不可回退：`role="dialog"`、`aria-modal="true"`、`aria-labelledby`、打开聚焦对话框、Tab / Shift+Tab 焦点环绕、Escape 关闭、遮罩点击关闭、卸载时恢复触发元素焦点。关闭按钮必须是真实 `button` 且有可访问名称。
-- 弹窗里删除 / 提交 / 取消的措辞要明确：主行动动词在右，取消在左；不要用「确定」承担两种语义。
+- `.cs-modalBackdrop`：52% 近黑蒙层 + 5px blur，仅用于模态背景，不是主视觉玻璃拟态；`prefers-reduced-motion` 禁用入场。
+- `.cs-modal`：宽 `min(560px, 100%)`、`.cs-modal--wide` `min(720px, 100%)`、max-height `min(86vh, 860px)`、2px 方角（移动 / 小于 620 时 4px）、深炭底 `#1c1c1b`、1px `#3f3f3d` 边框、`0 32px 100px rgba(0,0,0,.42)`。局部变量的文字 / 边框 / 输入 / 状态色全部重映射成深色主题的骨白版本。
+- head padding `26px 28px 0`，body `22px 28px 8px`，foot `18px 28px 26px`；body 内部滚动。标题 24px / 380。
+- 保留：`role="dialog"`、`aria-modal`、`aria-labelledby`、焦点环、Esc、遮罩点击关闭、卸载恢复焦点；关闭为真实按钮并有名称。
+- 弹窗按钮主右次左；危险 / 保存 / 取消语义清晰。保存失败保持打开与输入不清空；新建失败提示与「打开选题」留在同一深色表单。
+- 含信息提示的空态在 modal 中用 muted 小字（最多一行 / 一句）；不做白卡套深卡。
 
-### Feedback & Empty / Error / Loading States
+### Feedback / Empty / Loading
 
-- 页面初始加载：`.cs-loadingScreen` 居中 spinner + 标题，F5 / 刷新按钮要有 `aria-label`；加载失败显示真实错误文案 + 重试，不只显示「出错了」。
-- 操作结果：`.cs-toast` 底部居中、z-index 1200、最长 520px、3.6s 自动消失、`role="status"`；错误保持可读并带具体原因。
-- 数据为空：给出为什么为空、下一步去哪；列表空结果给出清除搜索 / 筛选的动作。
-- 永久性说明用 `.cs-callout`（信息图标 + 标题 + 正文）：用于离线能力边界、模型未连接、规则校验范围；不要用 toast 承载必须长期可见的边界说明。
-- 保存 / 发布 / 回滚 / 刷新失败时必须保留用户当前输入和弹窗，不要静默清空或乐观关闭。
+- 加载屏标题 15px / 500、说明 12.5px；spinner 用 ink / 骨白自适应。
+- 空态：标题 18px / 450、说明 13px muted，最多一个动作；能区分「没有内容」「没有匹配筛选」「这个渠道还没有稿」等具体状态。
+- Toast 保持胶囊、深炭底骨白字与 error 边框变体；3.6s 自动消失，成功 / 错误具体文字。错误 toast 不会因为新建失败跳转而丢失：失败时留在表单并使用「选题已保存」状态。
+- 所有破坏性 / 保存操作失败都保留当前输入与弹窗。
 
-### Data Display Patterns
+### Data / Provenance
 
-- 进度 `.cs-stages`：五段（选题简报 → 生成初稿 → 自动审稿 → 人工确认 → 导出包）；完成态用 success 勾，当前态用中性描边深色点，needs_changes 当前态用 error，等待态用 idle。
-- 列表行 `.cs-projRow` / `.cs-projRowBig`：左封面（渠道 tone）→ 标题 + 摘要 → 状态与渠道 → 右侧行动；hover 只做轻微横移和表面变化。
-- 审稿卡：`ScoreRing`（68px，内圈 54px，值 18px，`/100` 9.5px）只做规则评分，不冒充模型质量；卡副标题必须说明「本地规则校验 · 不代表模型质量判断」。
-- 创作流 / 最近记录必须写清「步骤状态由内容状态派生，不是后台任务调度；岗位与 Skill 配置不参与本地模板生成」，不要把派生记录画成真实 AI 任务。
-- Skill 预览：只统计当前编辑器内容（含未保存）的字符数与以 `-` 开头的列表项；不得把「0 条列表项」包装成「检查通过 / 可读性分」。真实 DSH 会话调试尚未接入。
-
-### 组件与源码映射
-
-| 规范区块 | 实现 | 变更时必须同步 |
-| --- | --- | --- |
-| 色彩 / 阴影 / 字体 token | `src/client/styles.ts` `.cs-shell` 顶部 | 本文件 `colors` / 排版表 + `test/design-contract.test.ts` |
-| 按钮 / 卡片 / 输入 / 导航 / 徽章 | `src/client/styles.ts` `.cs-btn*`、`.cs-card`、`.cs-input`、`.cs-navItem`、`.cs-badge` | 本文件组件表 + 验收截图 |
-| 可访问 Modal / 图标 / 徽章组件 | `src/client/core.tsx` | 本文件弹窗 / 可访问性规则 + `test/client-core.test.tsx` |
-| 壳层、导航、侧栏计数、顶栏 | `src/client/factory.tsx` | 本文件导航 / 布局规则 + `test/client-app.test.tsx` |
-| 六个页面及弹窗 | `src/client/pages-content.tsx`、`pages-studio.tsx` | 本文件 + `docs/UI-ACCEPTANCE.md` 对应行 + 截图 |
+- `Run` 记录 `workflowId / workflowName / workflowRevision / engine / modelLabel`；步骤状态由内容状态派生，不宣称后台调度。
+- 导出包 `baseBundle` 新增完整的 `workflow` 快照与 `generation`（engine、workflowRevision、provider、model、modelLabel、usage、generatedAt），hash 覆盖它们；`generator` 是 `studio-local-template-engine` 或 `dsh-llm`。
+- DSH 模型是一次性 `llm.stream` 调用；不写入 DSH Session 日志，也不等于真实 DSH Agent Session / Skill 调试会话。凭据由 DSH 管理，插件只保存 `{provider, model, label}`，永不保存 key。
+- 审稿始终由本地确定性规则执行；模型 prompt 会带上 workflow 中调研 / 母稿 / 渠道 / 审稿步骤的指令，但不会把模型结论冒充规则分。
 
 ## 05 / Layout Principles
 
-- **基础单位**：4px。常用节奏：4 / 8 / 12 / 16 / 21 / 30 / 42px；同组间距用 12–16px，卡片内边距 21px，页面左右 30px、底部 42px。不要出现随意 17 / 23px 的新间距（已有视觉细节除外，新增必须从节奏中选）。
-- **应用外壳**：侧栏 244px + 右侧 `.cs-main` flex 填充；顶栏 58px；滚动只发生在 `.cs-scroll` 或弹窗 body。不要出现整页双滚动条。
-- **页面容器**：`.cs-page` max-width 1320px 居中；首屏顺序固定为 PageHeading（eyebrow → 标题 → 说明 → 右侧主行动）→ 页面主体。标题区底部 margin 22px。
-- **热区与折线**：桌面 1512×874 下首屏必须看到页面主行动与第一屏核心内容；总览首屏允许 hero 占据原始宽度，但 hero 下方应立刻出现指标与待办入口，不要增加无内容的装饰区块。
-- **网格**：总览主区 `minmax(0, 1.55fr) minmax(300px, .85fr)`；详情双栏 `minmax(0, 1.25fr) minmax(286px, .75fr)`；角色 `auto-fill minmax(270px, 1fr)`；Skill 编辑区 `282px + 1fr`；能力 / 渠道 3 列。所有网格必须 `min-width: 0` 防内容撑破。
-- **对齐**：数字、头部操作与卡片标题左侧对齐；卡片右侧操作底边对齐；不要把按钮用绝对定位飘到内容上。文本容器必须允许换行，不出现横向滚动；用 `min-width: 0` / `overflow-wrap: anywhere` 兜底。
-- **移动 / 窄屏**：严格按 08 的断点；触屏单列时展示完整内容，不允许靠横向溢出隐藏文字。当前只对 ≥1120 桌面宽度做过截图验收（见 Known Gaps）。
-- **留白哲学**：留白是为了让审稿结果、边界说明和下一步更清楚，不是为了「高级感」而拉大行距。大空区必须有信息或行动承载；没有就删除它。
+- **节奏**：4px 基础单位；主要用 8 / 12 / 16 / 20 / 28 / 40px。页面外层左右 40px，顶栏 54px，页面标题区下方约 30px；卡片 padding 26px（单列 / 移动 18–20px）。不要随意引入 13–17px 的新内边距。
+- **外壳**：暖炭侧栏 228px + 主区 flex；主区背景骨白 + 64px 细格；顶栏 54px；滚动仅在 `.cs-scroll`（移动端壳层纵向）。`.cs-page` max-width 1280px，不撑满超宽视口。
+- **总览**：第一行 `minmax(0,1.55fr) minmax(280px,.75fr)`，左焦点面板 / 右「接下来」队列（顶部粗 hairline）；第二行 `minmax(0,1.6fr) minmax(300px,.8fr)`：最近内容数据行 / 最近动态。任务队列不显示描述小字段；每条最多编号 + 一行标题 + 极短副信息。
+- **内容库**：搜索无边框下划线、状态筛选为 active 黑底骨白胶囊；列表不是卡片，是顶部 1px ink 起头、每行下 hairline 的编辑式条目：84px 炭黑封面 + 标题 + 一行简报摘录 + 元信息。行 hover 仅标题下划线。
+- **详情**：上方标题 + 进度；下方 `minmax(0,1.55fr) minmax(310px,.7fr)`；母稿 / 渠道大卡在左、规则审稿 / 确认与导出在右。母稿与渠道正文不得被挤成窄列。
+- **创作流**：可选流程条 -> `minmax(0,1fr) 430px` 两步布局；左流程步骤与最近运行；右检查器 sticky，最大宽 430px。≤1120px 单列时检查器取消 sticky。
+- **模型与渠道**：引擎 2 列；媒体档案与渠道规则各 3 列 hairline 数据列，≤1120px 两列，≤620px 单列。
+- **岗位 / Skill**：岗位 auto-fill min 260px、行 gap 34px；Skill 268px + 1fr；≤1120px Skill 改 242px + 1fr，移动变单列。
+- **断点**：1120px / 860px / 620px（顺序不可变）。860px 壳层变纵向，侧栏变顶部横条可滑导航、品牌文字 / 底部隐藏、新建按钮缩为胶囊；页面标题 30px；总览双栏变单列。620px 时焦点统计 2×2、引擎 / 档案单列、表单和卡片 padding 缩小、modal 圆角 4px。
+- **触控缺口**：桌面按钮 32–42px 高，未达到 44px 触控建议；窄屏没有专门把全部按钮提升到 44px，不能声称通过触控 / WCAG 认证。
 
 ## 06 / Depth & Elevation
 
-| 层级 | 表现 | 使用场景 |
+| 层级 | 表现 | 使用 |
 | --- | --- | --- |
-| 0 平面 | 无阴影、无边框或仅分隔线 | 页面底、表单项内部、正文 |
-| 1 发丝抬升 | surface 底 + 1px border + `--cs-shadow-soft`（2px 10px，text 5%） | 普通卡片、项目行、指标卡、弹窗内说明卡 |
-| 2 强调抬升 | 稍强 border / tint + `--cs-shadow`（12px 34px，text 7%） | hover、hero 面板、Toast 等需要浮起的局部 |
-| 3 模态 | overlay 底 + 1px border + `0 28px 90px color-mix(text 28%)`；遮罩 37% ink + 4px blur | 仅 Modal |
-| 4 导航 | 侧栏右侧 1px 分隔线，无阴影 | 壳层导航 |
+| 0 / 平面 | 无阴影；仅 hairline 与明暗表面 | 主画布、卡片、列表、输入 |
+| 1 / 发丝 | 1px `--cs-border` 或 ink hairline；顶部 1px ink 划分组 | 数据列、角色、流程步骤、运行行 |
+| 2 / 反转 | 暖炭 `#151515` 或抬升炭 `#242424` 整块反白 | 焦点面板、检查器、按钮、侧栏 |
+| 3 / 模态 | 深炭 sheet + 1px `#3f3f3d` + `0 32px 100px rgba(0,0,0,.42)`；蒙层 52% + 5px blur | Modal |
+| 4 / 轻提示 | 炭黑胶囊 toast 带微弱外投 | 短暂操作反馈 |
 
-- 层次优先使用**表面差 + 边框**，其次才是阴影；同类卡片不要同时使用不同阴影强度。
-- 品牌标记的 `6px 16px` 绿 / 蓝投影可保留为品牌特例；Hero 光斑和背景渐变是唯一允许的装饰性深度，不得泛滥。
-- z-index 只使用约定档：侧栏 2、Modal backdrop 1000、Toast 1200；不要新造 9999 等魔法数。
-- 动效限于 150–180ms 的底色 / 边框 / 位移反馈与 0.16–0.18s 入场；必须尊重 `prefers-reduced-motion`，不要做持续闪烁或把动画当作状态唯一反馈。
+- 主区几乎不用影子；层级来自**表面反差、发丝线、字重与留白**。卡片、按钮、输入、tab 都无投影。
+- 阴影只在模态、toast 与 backdrop 使用；不要添加新的 drop-shadow 堆叠或玻璃拟态。
+- z-index 保持：侧栏 2、modal backdrop 1000、toast 1200。动效限制在 150ms 颜色 / 边框 / 透明度反馈与入场；`prefers-reduced-motion` 全局禁用。不使用旋转 / 脉冲作为唯一状态反馈。
 
 ## 07 / Do's and Don'ts
 
 ### Do
 
-- 改任何界面前先读本文件，改完用 `docs/UI-ACCEPTANCE.md` 的流程留截图与判定。
-- 颜色、圆角、阴影、字体首先用 `.cs-shell` 的 `--cs-*` token 或共享 `.cs-*` 类；新 token 先改这里和 `src/client/styles.ts`，再让页面消费。
-- 一个决策区只有一个最高优先级主按钮；确认 / 导出 / 下载沿用同一命名：「确认通过」「导出 JSON 内容包」「下载 JSON 内容包」。
-- 状态必须同时有色与文字 / 图标；数量必须带量词或单位；待办导航徽标写清「待处理 / 待发布」。
-- 让诚实的能力边界在打开页面、新建内容、审稿、Skill 预览、插件详情五处保持一致：本地模板、规则校验、仅字符统计、未连接、未实现。
-- 重要信息先说结论：页面标题先回答「这是什么」，卡片副标题先回答「这里能做什么 / 这个数字代表什么」。
-- 可访问性默认达标：语义化 `button` / `a`、可见 focus、Modal 焦点环、aria-label / aria-labelledby、禁用原因（若不可通过 title 传达，应另给可读文本）。
-- 修改后在真实 DSH 窗口用浅色桌面截图对照并记录；涉及全部页面的 token 修改要重截全部页面。
+- 改 UI 前先读本文件与 `docs/UI-ACCEPTANCE.md`；任何布局 / token 变更同步 `test/design-contract.test.ts`。
+- 优先用留白、字阶、明暗表面和 1px 线表达层级；卡片 / 数据列能用细线就不加独立圆角卡。
+- 标题用 330–380 的轻字重与负字距，正文 13–15px；所有元信息只在 12px 至少保留可读对比。
+- 状态使用点 + 文字；数量带量词；当前引擎（本地模板 / DSH 模型）与实际生成值一致；模型标签只在成功生成后出现。
+- 让产物自己说话：显示真实母稿、渠道正文、审稿问题、来源、版本与状态，不堆解释性小字段落。
+- 保持三条诚实边界：DSH 图片/视频/音频档案仅配置；Skill 本地预览只统计；DSH 会话日志 / 真实 Agent Session 未接入。
+- 每个决策区至多一个 primary；在深色面板用 bone / ghost 反相按钮，不用两个同权重 primary。
+- 新页面必须经过真实 DSH 窗口截图 + `docs/UI-ACCEPTANCE.md` 逐页判定后才能标记完成。
 
 ### Don't
 
-- **不要**在组件里写死新的十六进制色、`rgba()` 或 `#fff` 叠在数据色上（现有 token 定义 / tone 例外除外）；不要新增第二套蓝紫色渐变主题。
-- **不要**把状态色当作装饰性配色；不要把 error / warning 的 100 分环或成功绿当成「模型评分」。
-- **不要**在未实现的能力上使用「AI 生成 / 智能体协作 / 真实 Skill 调试 / 可读性检查 / 已连接」等词；不要把岗位和 Skill 的配置说成会影响输出。
-- **不要**重复主 CTA；不要在同一个页面同时放两套「确认通过」或两种含义不清的导出命名。
-- **不要**用裸数字做导航徽标、用只有颜色的小圆点表达草稿改动、用 `title` 当作唯一的禁用原因说明。
-- **不要**用超过 44px 高的巨型装饰标题挤压首屏，也不要为了紧凑把正文降到 11px 以下；不要把 `cs-textarea--code` 的提权规则改回单类，避免编辑区被压扁。
-- **不要**用只有图标没有可访问名称的按钮；不要移除 Modal 的 `aria-labelledby` / Escape / 焦点恢复。
-- **不要**在截图里包含 DSH 侧栏的私人会话名、账号或其他非 Creator Studio 内容；不要提交未裁剪的全窗口截图。
-- **不要**只改本文件而不改 `styles.ts` / 测试；也不要把测试通过当作页面完成的唯一证据。
+- 不要回退到旧 v1：暖纸、钴蓝主按钮、17–26px 大圆角、投影卡片、渐变光斑、营销 hero、指标卡墙、满屏药丸标签、整段边界说明。
+- 不要把说明段落到 `.cs-viewSub` / `.cs-cardSub` / `.cs-fieldHint` 里又重新显示；默认删除，不靠隐藏字段来塞新长文案。
+- 不要在按钮、卡片上新增阴影 / 位移动画；不要做玻璃拟态、装饰渐变或赛博紫。
+- 不要暗示已支持图片 / 视频 / 音频生成或社交发布；不要写“模型生成审稿结论”“真实 Skill 调试”；不要把规则审稿称为模型质量评分。
+- 不要捏造 DSH Agent Session 日志、供应商推理过程、真实 token 计费或模型余额；`llm.stream` 的 usage 只作为成功生成快照展示，不自行估算价格。
+- 不要用纯蓝替代单一 primary；不要把 sky / send-blue 大面积铺底；不要给每张数据列加不同颜色。
+- 不要把 `.cs-textarea.cs-textarea--code` 的提权选择器改回单类，不要把它降到 360px 以下。
+- 不要在截图中包含 DSH 侧栏私人会话名、账号、头像或其他产品内容；不得提交未裁剪的整窗口原图。
+- 不要只改本文件或只跑 jsdom 就说页面完成。
 
 ## 08 / Responsive Behavior
 
-实现中的断点（`src/client/styles.ts`）：
-
-| 断点 | 变化 |
+| 断点 | 行为 |
 | --- | --- |
-| 默认 / ≥1121px | 桌面完整布局；侧栏 244px；总览主区 / 详情双栏；指标 4 列；Skill 282px + 1fr；能力 / 渠道 3 列；角色 auto-fill 270px |
-| ≤1120px | 总览 / 详情 / 双栏网格变单列；指标 4→2 列；能力 / 渠道 3→2 列；Skill 列表 282→242px |
-| ≤860px | 壳层变纵向；侧栏变顶部横条（品牌文字与底部状态隐藏，导航可横滑，数字徽标隐藏）；hero 纵向且面板全宽；页面标题区纵排；Skill 布局单列，Skill 列表横滑 |
-| ≤620px | 指标 / 能力 / 渠道 / 表单网格单列；hero 标题 30px、卡片 padding 16 / radius 17；详情标题 23px；Modal 靠底、宽 100%、最大高 92vh；阶段条最小宽 83px |
+| 默认 ≥1121px | 228px 炭黑侧栏 + 骨白主区；总览 / 内容详情双栏；流程 1fr + 430px；模型 / 渠道 3 列；角色 auto-fill 260px；Skill 268px + 1fr |
+| ≤1120px | 总览双栏、详情、流程改单列（检查器取消 sticky）；旧通用双栏也单列；媒体 / 渠道 3→2 列；角色 2 列；Skill 改 242px + 1fr（旧断点保持） |
+| ≤860px | 壳层纵向；侧栏为顶部暖炭横条，品牌文字 / 本地状态隐藏，导航横滑，自绘箭头隐藏；内容 padding 18px；页面标题 30px；引擎 / 角色单列；媒体 / 渠道 2 列；编辑器 toolbar 换行 |
+| ≤620px | 焦点统计 2×2；媒体 / 渠道单列；卡片 padding 18px、圆角 2px；项目行 padding 17px，封面 64px；搜索框占满；Skill 单列横滑列表；modal 近全宽、4px 圆角、padding 20/17px |
 
-**响应式原则**：
-
-- 顶部导航不得把桌面侧栏简单压扁成无法读的窄列；860px 下用横向可滑动导航。
-- 卡片 / 网格到单列后保持同样的内边距节奏；按钮可以换行，但不允许溢出卡片。
-- 截断只用于单行元信息；正文 / Skill 文本在窄屏必须完整可读（通过滚动或换行）。
-- **触控与可访问性差距（已知）**：当前桌面主按钮 36px、小按钮 30px、图标按钮 34px，未达到触屏推荐的 44px；不要声称已通过触控 / 移动 WCAG 验收。新增触屏关键操作应扩大热区（可在 860px 以下提升到 44px），并纳入下一次截图验收。
-- **状态验收边界**：本轮实际截图仅在 DSH Desktop 1512×874、浅色主题、简体中文、≥1120px 桌面宽度下完成。深色、英文 UI、窄屏与屏幕阅读器 / 纯键盘手测未完成，见 Known Gaps。
+**原则**：卡片 / 网格再窄也不横向溢出；只允许元信息单行省略；母稿、渠道正文、Skill 文本在窄屏完整可读。导航不允许压成 30px 窄列。手机 / 触屏截图与读屏验收未完成，断点实现不等于移动验收通过。窄屏下 ≥44px 的触控热区尚未全量实现，见 Known Gaps。
 
 ## 09 / Agent Prompt Guide
 
-### 开始任何 UI 任务前（直接照抄）
+### 开始任何 UI 任务前
 
 ```text
 先读 /Users/bytedance/Workspace/dsh-creator-studio/DESIGN.md 与 docs/UI-ACCEPTANCE.md。
-只使用 .cs-shell 定义的颜色 / 字体 / 圆角 token 与现有 .cs-* 组件；不要新建每页主题。
-修改 UI 后必须按「页面完成门禁」执行：
-1) pnpm typecheck && pnpm test:coverage（至少跑 design-contract + 相关页面测试）
+只使用 .cs-shell 的 --cs-* token 与 v2 共享类；不要新建每页主题、圆角卡或小字段落。
+修改 UI 后按「页面完成门禁」：
+1) pnpm typecheck && pnpm test:coverage（含 design-contract 与受影响页面测试）
 2) pnpm build 并在真实 DSH 窗口重载插件
 3) 对每个受影响页面截图（裁掉 DSH 侧栏）保存到 docs/screenshots/
-4) 对照 DESIGN.md 的 Checklist 自评「对 / 好 / 待改进」，更新 docs/UI-ACCEPTANCE.md 的判定
+4) 对照本文件自评「对 / 好 / 待改进」，更新 docs/UI-ACCEPTANCE.md
 没有新截图与判定的页面，不得称为完成。
 ```
 
-### 快速令牌参考
+### 快速令牌
 
-- 画布 `var(--cs-bg)`；卡片 `var(--cs-surface)`；次面 `var(--cs-surface2)`；边框 `var(--cs-border)` / `--cs-border-strong`。
-- 主色 `var(--cs-brand)`；主按钮文字 `var(--cs-on-brand)`；成功 / 警告 / 错误 / 闲置 `--cs-success` / `--cs-warn` / `--cs-error` / `--cs-idle`。
-- 主按钮 radius 10 / 高 36；卡片 radius 20 / padding 21；弹层 radius 22；徽章 / chip pill。正文 14px；编辑正文 13px；元信息 12px；微型标签 11px。
-- 页面最大宽 1320；侧栏 244；页面间距 16；页面 padding 30；断点 1120 / 860 / 620。
-- 禁止：新硬编码色、AI 话术、无单位数字、重复主 CTA、把 title 当作禁用原因的唯一载体。
+- 画布 `--cs-bg #e9ebdf`；纸面 `--cs-surface #f4f4ee`；次面 `--cs-surface2 #dfe0d4`；炭 `--cs-ink #151515`；抬升炭 `--cs-ink-surface #242424`；深底骨白字 `--cs-ink-bone #e9ebdf`；深底 muted `--cs-ink-muted #b6b8af`；深底线 `--cs-ink-border #3f3f3d`；sky `--cs-sky #d8e6f3`；send-blue `--cs-blue #518dd2`。
+- 主文字 `--cs-text #151515`；次文字 `--cs-muted #64645d`；主强调 `--cs-brand` = ink；on-brand `--cs-on-brand #f5f6f0`；状态 success `#245f45` / warn `#7a4f1e` / error `#9d3e2e` / idle `#77776e`。
+- 展示标题 330–380；区块 18/500；正文 14；母稿 15/1.95；元信息 12。侧栏 228；页宽 1280；页面 padding 40；卡片 26；断点 1120 / 860 / 620。
+- 禁止：新硬编码颜色、旧钴蓝、大圆角、阴影卡片、营销 hero、未实现能力话术、无单位导航数字、重复 primary、只靠颜色表达状态。
 
-### 什么时候改全局
+### 何时改全局
 
-| 想要改变 | 先改哪里 | 必须同时更新 |
+| 想改变 | 先改 | 同时更新 |
 | --- | --- | --- |
-| 颜色、主题、状态色、阴影 | `.cs-shell` 顶部 token | 本文件 `colors` + `test/design-contract.test.ts` |
-| 字体 / 字号 / 圆角 / 间距 | 本文件对应 token 表与 `src/client/styles.ts` 共享类 | 受影响组件与全部页面截图 |
-| 一个共享组件（按钮 / 卡片 / Modal / 导航） | `src/client/styles.ts` / `core.tsx` | 本文件 04 + 组件测试 + 受影响页面截图 |
-| 单个页面 | 对应 `pages-*.tsx` + 该页截图 | `docs/UI-ACCEPTANCE.md` 对应行 |
-| 新增 / 修改规则 | 本文件 + `AGENTS.md` | `README.md`「设计与验收」与截图 Checklist |
+| 颜色 / 主题 / 状态色 | `.cs-shell` token + 本文件 02 | 本文件 front matter `colors` + contract test |
+| 字阶 / 圆角 / 布局 | 本文件 03–05 + `styles.ts` v2 共享类 | 受影响页面 + 全部重截 |
+| 共享按钮 / Modal / 焦点面板 | `styles.ts` / `core.tsx` / `pages-*` | 本文件 04 + 组件测试 + 截图 |
+| 单页 | 对应 `pages-*.tsx` + 该页截图 | `docs/UI-ACCEPTANCE.md` 对应行 |
+| 验收 / 贡献规则 | 本文件 + `AGENTS.md` | README + contract test |
 
-**修改顺序**：先改 DESIGN.md 的规则与 token → 改 `src/client/styles.ts` 的 token / 共享类或组件实现 → 跑 `pnpm design:check` → 真实窗口截图对照 → 更新 `docs/UI-ACCEPTANCE.md` → 跑 `pnpm verify`。若改了全局 token，所有页面都要重新截图与判定，不能只选一页。
+**顺序**：改 DESIGN.md / 契约 → 改 `styles.ts` 与组件 → `pnpm design:check` → 构建并真实 DSH 截图 → 更新 UI-ACCEPTANCE → `pnpm verify`。
 
-## 10 / 页面完成门禁（必须执行）
+## 10 / 页面完成门禁
 
-> **页面「做完」= 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。三者缺一不可。**
+> **页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。三者缺一不可。**
 > 只跑过 vitest 或 jsdom、只看过代码、只有旧截图，都不算完成。
 
-1. **实现前**：读 `DESIGN.md` 与本文件 09 的 prompt；确认会复用的组件 / token；列出当前页面状态。
-2. **实现后**：`pnpm typecheck`、相关测试通过，`pnpm build` 完成；在真实 DSH 窗口通过 Plugin Manager / HMR 重载插件（不要只在 jsdom 里验证样式）。
-3. **截图**：打开该页面的真实 DSH 视图，截取完整窗口后裁掉 DSH 外部侧栏，只保留 Creator Studio 区域；保存为 `docs/screenshots/<page>.png`。一个页面有多个重要状态时分别保存（例如 `content-detail.png`、`new-project-modal.png`、`skill-preview.png`）。截图不得含私人会话名、账号、手机号或其他产品内容。
-4. **对照**：按下面五项逐条检查并写结论：
-   - **对（Correctness）**：数据、状态、数量、按钮结果与底层引擎规则一致；空 / 错误 / 加载 / 禁用态正确；没有暗示未实现能力。
-   - **好（Craft）**：层级、间距、字重、圆角、对齐、颜色、边界 / 阴影符合本文件；首屏能看出下一步。
-   - **稳（Resilience）**：长标题、长列表、窄宽、空数据不溢出；弹窗 / 键盘 / 焦点不回归。
-   - **可读（Accessibility）**：正文与状态不只靠颜色；按钮有名称；禁用原因可理解；focus 可见。
-   - **诚实（Honesty）**：模板 / 模型 / 岗位 / Skill / 预览 / 未连接边界与 README 和插件描述一致。
-5. **判定与修复**：在 `docs/UI-ACCEPTANCE.md` 记录环境、截图链接、逐页结论、剩余问题及优先级。发现阻断或本文件「不要」清单中的问题 → 修复 → 重新截图 → 重新判定，直到通过。不能把已知阻断写成「通过」；剩余问题必须诚实记录，并区分「已接受的小问题」与「未验证范围」。
-6. **变更后复验**：改了全局 token / 共享组件必须重截所有受影响页面；改了单页只少要重截该页。没重截前，旧判定自动视为过期。
-7. **提交前**：`git status` 里应包含更新后的 `DESIGN.md`（若规则变化）、`docs/UI-ACCEPTANCE.md` 与相应截图；`pnpm verify` 必须通过（包含 design contract 测试）。
+1. 先列会复用的 token / 组件与页面状态，再修改。
+2. 运行 `pnpm typecheck`、相关测试和 `pnpm build`；在真实 DSH 窗口通过 Plugin Manager / HMR 重载插件。不要只在 jsdom 验证样式。
+3. 逐页打开 DSH 内的 Creator Studio，截完整窗口后**裁掉 DSH 侧栏与其他产品内容**，只保留 Creator Studio 区域；保存 `docs/screenshots/<page>.png`。状态不同且重要的另存（例如 `new-project-modal.png`、`skill-preview.png`、模型选择 modal）。
+4. 对照五项：**对（Correctness）** 数据 / 状态 / 按钮与引擎一致，空 / 错 / 禁用态正确；**好（Craft）** 字阶、明暗、线、对齐、留白符合 v2；**稳（Resilience）** 长标题 / 空数据 / 窄宽不溢出，弹窗焦点不回归；**可读（Accessibility）** 有名称、非仅颜色、focus 可见、禁用可理解；**诚实（Honesty）** 本地模板 / DSH 模型 / 媒体档案 / 本地预览 / 未接入边界清晰。
+5. 在 `docs/UI-ACCEPTANCE.md` 写环境、日期、截图、每页「对 / 好 / 待改进 / 未验证范围」与是否通过。发现阻断问题先修再重截；不能把已知阻断写成通过。
+6. 修改全局 token / 共享组件 → 重截所有受影响页面；只改一页 → 至少重截该页。旧判定自动过期。
+7. 提交前确认 `DESIGN.md`、`docs/UI-ACCEPTANCE.md` 与新截图同批提交，`pnpm verify` 通过（含 design contract）。
 
-### 新页面截图记录模板
+### 截图记录模板
 
 ```md
-### 页面名 / 状态名
+### 页面名 / 状态
 
 - 截图：`docs/screenshots/<name>.png`
-- 验收环境：DSH Desktop 0.3.0-rc.2 · 1512×874 · 浅色 · 简体中文
+- 环境：DSH Desktop 0.3.0-rc.2 · 日期 · 主题 · 语言 · 实际窗口 / 裁剪尺寸
 - 结论：通过 / 有条件通过 / 不通过（条件：…）
 - 对（正确性）：…
 - 好（视觉 / 层级）：…
 - 待改进：…（阻塞 / 应修 / 可选）
-- 未验证范围：深色 / 窄屏 / 英文 / 读屏 / 键盘手测等
+- 未验证：深色 / 窄屏 / 英文 / 读屏 / 键盘手测等
 ```
 
 ## 11 / Known Gaps（不是通过项）
 
-- **深色主题**：CSS 全部用 DSH token + fallback，但本轮只完成浅色截图验收；深色下对比度与 token 表现未做截图认证。
-- **英文界面**：所有 UI 文案为简体中文；`locale/en.json` 只有插件元数据英文。英文 UI 未做视觉验收。
-- **窄屏 / 触控**：样式有 1120 / 860 / 620 断点与单元测试，但本轮没有逐页窄屏截图；小按钮 30–36px、图标按钮 34px 低于 44px 触屏建议，见 08。
-- **键盘 / 读屏**：Modal 焦点环、Escape、aria 属性有自动化测试与代码约束，但没有完成人工键盘 / VoiceOver 测试；`title` 仍承担部分禁用按钮的原因说明，后续应加可见文案或 `aria-describedby`。
-- **对比度**：未逐项计算所有 token 在浅 / 深主题下的 WCAG 对比度；不要声称已通过完整 WCAG AA 审计。
-- **内容示例数据**：已有 profile 若在模板更新前完成首次 seed，示例母稿仍可能是旧模板文案（例如可见「先给判断」重复句）；新生成 / 重新生成或重新 seed 的项目会走已更新的模板。截图评审应先区分示例数据状态与布局问题。重置 seed 会清空当前示例数据，必须先备份。
-- **未实现能力**：没有真实 LLM / DSH Agent Session、真实 Skill 调试、图片 / 视频生成、社交平台发布、多用户或定时调度。设计要求它们显示为未连接 / 仅配置 / 统计，不要补写不存在的入口。
+- **固定浅色主题**：v2 用固定暖炭 / 骨白 token，不跟随 DSH 深色主题；深色系统下的显示一致性尚未截图验收。
+- **字体近似**：用系统字体近似 Retool 的 Saans / Px Grotesk，未引入许可字体文件；字重在 Windows / 其他系统可能略有差异。
+- **窄屏 / 触控 / 读屏 / 英文**：有 1120 / 860 / 620 断点与少量响应式规则，未逐页做窄屏 / 移动截图；按钮热区多数小于 44px；未完成 VoiceOver 与全键盘手测；英文界面未验收。
+- **真实 DSH 模型**：仅通过宿主可选 `llm.stream` 一次性生成；不写入 DSH Session 日志，不是真实 DSH Agent Session / Skill 调试会话。模型可用性与输出质量取决于 DSH 当前配置，生成失败不静默回退本地模板。
+- **媒体模型 / 渠道规则**：图片 / 视频 / 音频只保存模型档案，不生成图片 / 视频 / 音频；渠道规则只读，不能在 UI 编辑；导入渠道包 / 素材库 / 社交发布 / 定时调度 / 多用户未实现。
+- **创作流**：只能编辑名称、步骤标题 / 岗位 / 指令与前四个编辑步骤顺序；六阶段 kind 固定、系统人工确认与导出闸门不可删改或插到前面；不能任意增删步骤或编辑渠道规则。
+- **Skill 调试**：`skill.debug` 仍只有本地字符 / 列表项统计，不调用模型、不写回项目、不写 DSH 日志；没有真实 DSH 会话调试。
+- **审稿**：是确定性规则校验（字数、缺失、话题、绝对化措辞、过期渠道），不是模型质量评分；不验证事实真伪。模型生成可能包含错误，仍需人工确认。
+- **截图与验证档期**：实际 UI 验收环境与逐页状态见 `docs/UI-ACCEPTANCE.md`；未列入的页面 / 状态 / 主题视为未验证，不是通过。
+- **历史文档**：`docs/design/` 是早期愿景稿，不代表当前已实现能力；以 README、IMPLEMENTATION 与本文件为准。
 
 ---
 
-**维护规则**：本文件与 `src/client/styles.ts` 的 token 一致性由 `test/design-contract.test.ts` 校验；改设计规范必须同步改实现与测试。历史决策与远期愿景在 `docs/design/`，不是实现清单。页面验收证据在 `docs/UI-ACCEPTANCE.md`，不是新的规范来源。
+**维护规则**：本文件 front matter 的颜色 / 字号与 `src/client/styles.ts` v2 的一致性由 `test/design-contract.test.ts` 校验；修改规范先改契约再改实现与截图。页面证据见 `docs/UI-ACCEPTANCE.md`，不是新的规范来源。

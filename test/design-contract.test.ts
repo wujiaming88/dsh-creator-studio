@@ -6,32 +6,41 @@ const root = process.cwd();
 const read = (relative: string) => readFile(path.join(root, relative), 'utf8');
 
 const colorContracts = [
-  ['canvas', '#f6f5f0', '--cs-bg: var(--dsw-alias-bg-base, #f6f5f0);'],
-  ['surface', '#ffffff', '--cs-surface: var(--dsw-alias-bg-layer-1, #ffffff);'],
-  ['surface-2', '#f8f7f4', '--cs-surface2: var(--dsw-alias-bg-layer-2, #f8f7f4);'],
-  ['overlay', '#ffffff', '--cs-overlay: var(--dsw-alias-bg-overlay, #ffffff);'],
-  ['border', 'rgba(24, 28, 45, .10)', '--cs-border: var(--dsw-alias-border-l1, rgba(24, 28, 45, .10));'],
-  ['border-strong', 'rgba(24, 28, 45, .18)', '--cs-border-strong: var(--dsw-alias-border-l2, rgba(24, 28, 45, .18));'],
-  ['ink', '#1d2130', '--cs-text: var(--dsw-alias-label-primary, #1d2130);'],
-  ['ink-muted', '#6a7080', '--cs-muted: var(--dsw-alias-label-secondary, #6a7080);'],
-  ['brand', '#4b63e8', '--cs-brand: var(--dsw-alias-brand-primary, #4b63e8);'],
-  ['success', '#15803d', '--cs-success: var(--dsw-alias-state-success-primary, #15803d);'],
-  ['warn', '#b45309', '--cs-warn: var(--dsw-alias-state-warn-primary, #b45309);'],
-  ['error', '#be123c', '--cs-error: var(--dsw-alias-state-error-primary, #be123c);'],
-  ['idle', '#8b8f9d', '--cs-idle: var(--dsw-alias-state-idle-primary, #8b8f9d);'],
-  ['on-brand', '#ffffff', '--cs-on-brand: var(--dsw-alias-bg-base, #ffffff);'],
+  ['canvas', '#e9ebdf', '--cs-bg: #e9ebdf;'],
+  ['surface', '#f4f4ee', '--cs-surface: #f4f4ee;'],
+  ['surface-2', '#dfe0d4', '--cs-surface2: #dfe0d4;'],
+  ['overlay', '#1c1c1b', '--cs-overlay: #1c1c1b;'],
+  ['border', 'rgba(21, 21, 21, .16)', '--cs-border: rgba(21, 21, 21, .16);'],
+  ['border-strong', 'rgba(21, 21, 21, .3)', '--cs-border-strong: rgba(21, 21, 21, .3);'],
+  ['ink', '#151515', '--cs-text: #151515;'],
+  ['ink-muted', '#64645d', '--cs-muted: #64645d;'],
+  ['brand', '#151515', '--cs-brand: #151515;'],
+  ['success', '#245f45', '--cs-success: #245f45;'],
+  ['warn', '#7a4f1e', '--cs-warn: #7a4f1e;'],
+  ['error', '#9d3e2e', '--cs-error: #9d3e2e;'],
+  ['idle', '#77776e', '--cs-idle: #77776e;'],
+  ['on-brand', '#f5f6f0', '--cs-on-brand: #f5f6f0;'],
+  ['charcoal', '#151515', '--cs-ink: #151515;'],
+  ['charcoal-raised', '#242424', '--cs-ink-surface: #242424;'],
+  ['charcoal-hairline', '#3f3f3d', '--cs-ink-border: #3f3f3d;'],
+  ['bone', '#e9ebdf', '--cs-ink-bone: #e9ebdf;'],
+  ['bone-muted', '#b6b8af', '--cs-ink-muted: #b6b8af;'],
+  ['sky', '#d8e6f3', '--cs-sky: #d8e6f3;'],
+  ['send-blue', '#518dd2', '--cs-blue: #518dd2;'],
 ] as const;
 
 const pageScreenshots = [
   'overview.png',
   'content.png',
   'content-detail.png',
+  'content-detail-channel.png',
   'flows.png',
   'roles.png',
   'skills.png',
   'skill-preview.png',
   'new-project-modal.png',
   'capabilities.png',
+  'model-modal.png',
 ];
 
 describe('DESIGN.md contract', () => {
@@ -73,14 +82,21 @@ describe('DESIGN.md contract', () => {
       expect(design).toContain(breakpoint);
       expect(styles).toContain(`@media (max-width: ${breakpoint})`);
     }
-    expect(design).toMatch(/侧栏[^\n]*244px|侧栏宽 244px/);
-    expect(styles).toContain('width: 244px;');
-    expect(styles).toContain('max-width: 1320px;');
-    expect(design).toContain('1320px');
-    expect(design).toContain('min-height: 330px');
-    expect(styles).toContain('.cs-textarea.cs-textarea--code { min-height: 330px;');
+    expect(design).toContain('228px');
+    expect(styles).toContain('width: 228px;');
+    expect(styles).toContain('max-width: 1280px;');
+    expect(design).toContain('1280px');
+    expect(design).toContain('min-height: 360px');
+    expect(styles).toContain('.cs-textarea.cs-textarea--code { min-height: 360px;');
+    expect(design).toContain('fontWeight: 330');
+    expect(styles).toContain('font-size: clamp(36px, 3.5vw, 52px);');
+    expect(styles).toContain('font-weight: 330;');
+    expect(design).toContain('430px');
+    expect(styles).toContain('grid-template-columns: minmax(0, 1fr) 430px;');
     expect(design).toContain('color-mix');
-    expect(design).toContain('--dsw-alias-');
+    expect(design).toContain('暖炭');
+    expect(design).toContain('骨白');
+    expect(design).toContain('Retool');
   });
 
   it('makes screenshot review a mandatory gate in contributor guidance and README', async () => {

@@ -39,7 +39,7 @@ describe('App shell and integration', () => {
     render(<App __api={api} />);
     expect(screen.getByText('正在打开本地工作区')).toBeTruthy();
     await act(async () => { resolveSnapshot(fx.rich); });
-    expect(await screen.findByRole('heading', { level: 1, name: /走完整个流程/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
   });
 
   it('shows load and refresh errors, retries and recovers', async () => {
@@ -53,7 +53,7 @@ describe('App shell and integration', () => {
     expect(await screen.findByText('没能打开工作区')).toBeTruthy();
     expect(screen.getByText('第一次读取失败')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /重新加载/ }));
-    expect(await screen.findByRole('heading', { level: 1, name: /走完整个流程/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
 
     const refresh = screen.getByRole('button', { name: '刷新工作区' });
     fireEvent.click(refresh);
@@ -65,7 +65,7 @@ describe('App shell and integration', () => {
 
   it('navigates every screen, opens content and refreshes the workspace', async () => {
     render(<App __api={actualApi()} />);
-    expect(await screen.findByRole('heading', { level: 1, name: /走完整个流程/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
 
     for (const [label, heading] of [['岗位', '岗位'], ['Skill', 'Skill'], ['模型与渠道', '模型与渠道'], ['创作流', '创作流'], ['内容', '内容库']]) {
       fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}(\\s\\d+)?$`) }));
@@ -79,7 +79,7 @@ describe('App shell and integration', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '内容库' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '返回工作台总览' }));
-    expect(await screen.findByRole('heading', { level: 1, name: /走完整个流程/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
 
     fireEvent.click(screen.getAllByRole('button', { name: '新建选题' })[0]);
     expect(screen.getByRole('dialog')).toBeTruthy();
@@ -92,14 +92,14 @@ describe('App shell and integration', () => {
 
   it('runs the full create → generate → confirm → export loop from the page', async () => {
     render(<App __api={actualApi()} />);
-    await screen.findByRole('heading', { level: 1, name: /走完整个流程/ });
+    await screen.findByRole('heading', { level: 1, name: '总览' });
 
     fireEvent.click(screen.getAllByRole('button', { name: /新建选题$/ })[0]);
     fireEvent.change(screen.getByLabelText('选题标题'), { target: { value: 'App 端到端测试' } });
     fireEvent.change(screen.getByLabelText('内容简报'), { target: { value: '从一次真实操作出发，验证内容闭环。' } });
     fireEvent.change(screen.getByLabelText('核心角度'), { target: { value: '能走完闭环比多写一句更重要。' } });
     fireEvent.click(screen.getByLabelText('选择X thread'));
-    fireEvent.click(screen.getByRole('button', { name: '创建并生成初稿' }));
+    fireEvent.click(screen.getByRole('button', { name: '创建并生成' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'App 端到端测试' })).toBeTruthy();
     const confirmButtons = await screen.findAllByRole('button', { name: /^确认通过$/ });
@@ -141,7 +141,7 @@ describe('App shell and integration', () => {
     vi.stubGlobal('fetch', fetchMock);
     try {
       render(<App />);
-      expect(await screen.findByRole('heading', { level: 1, name: /走完整个流程/ })).toBeTruthy();
+      expect(await screen.findByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
       expect(fetchMock).toHaveBeenCalledWith('/creator-studio/api/snapshot', undefined);
     } finally {
       vi.unstubAllGlobals();
@@ -189,7 +189,7 @@ describe('App shell and integration', () => {
       exportUrl: (id: string) => `/exports/${id}`,
     };
     render(<App __api={api} />);
-    await screen.findByRole('heading', { level: 1, name: /走完整个流程/ });
+    await screen.findByRole('heading', { level: 1, name: '总览' });
     fireEvent.click(screen.getByRole('button', { name: '刷新工作区' }));
     expect(await screen.findByText('刷新失败，请稍后重试。')).toBeTruthy();
 
@@ -207,7 +207,7 @@ describe('App shell and integration', () => {
       const api = { snapshot: vi.fn().mockResolvedValue(fx.rich), action: vi.fn(), exportUrl: (id: string) => `/exports/${id}` };
       render(<App __api={api} />);
       await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-      expect(screen.getByRole('heading', { level: 1, name: /走完整个流程/ })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: '刷新工作区' }));
       await act(async () => { await Promise.resolve(); await Promise.resolve(); });
       expect(screen.getByText('已刷新本地工作区。')).toBeTruthy();

@@ -6,9 +6,10 @@ import type {
   RoleProfile,
   Skill,
   StudioData,
+  Workflow,
 } from '../shared/types';
 import { buildContent, countErrors, evaluateProject } from './generator';
-import { createRun, refreshRun } from './workflow';
+import { createRun, defaultWorkflows, refreshRun } from './workflow';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -312,12 +313,14 @@ export function builtinModels(): ModelProfile[] {
   return [
     {
       id: 'model-local-text',
-      name: 'Studio 本地引擎',
+      name: 'Studio 本地模板',
       provider: '本机 · 离线',
       capability: 'text',
       status: 'ready',
-      description: '用可解释的本地模板完成初稿、渠道改写和确定性校验。',
-      note: '不调用外部模型，输出可复现；适合先跑通内容闭环与评审流程。',
+      description: '不联网、可复现的离线模板。',
+      note: '适合先验证流程，或在没有可用模型时使用。',
+      revision: 1,
+      updatedAt: '',
     },
     {
       id: 'model-cover-slot',
@@ -325,8 +328,10 @@ export function builtinModels(): ModelProfile[] {
       provider: '未连接',
       capability: 'image',
       status: 'not_configured',
-      description: '未来用于封面与配图的图片模型档案。',
-      note: '当前不会发起图片生成任务，也不会产生图片费用。',
+      description: '用于管理与记录图片模型档案。',
+      note: '当前只保存配置，尚未接入图片生成。',
+      revision: 1,
+      updatedAt: '',
     },
     {
       id: 'model-video-slot',
@@ -334,20 +339,25 @@ export function builtinModels(): ModelProfile[] {
       provider: '未连接',
       capability: 'video',
       status: 'not_configured',
-      description: '未来用于短视频与镜头素材的视频模型档案。',
-      note: '当前不会发起视频生成任务，也不会产生视频费用。',
+      description: '用于管理与记录视频模型档案。',
+      note: '当前只保存配置，尚未接入视频生成。',
+      revision: 1,
+      updatedAt: '',
     },
   ];
 }
 
 export function createSeedData(now: string, makeId: IdFactory): StudioData {
   const channels = builtinChannels();
+  const workflows = defaultWorkflows(now);
   const data: StudioData = {
-    version: 1,
+    version: 2,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
     channels,
     models: builtinModels(),
+    workflows,
+    settings: { generationEngine: 'local', textModel: null },
     projects: [],
     runs: [],
     activities: [],
@@ -372,6 +382,7 @@ export function createSeedData(now: string, makeId: IdFactory): StudioData {
     channelIds: string[],
     stage: 'idea' | 'in_review' | 'approved',
   ): void => {
+    const workflow: Workflow = workflows[0];
     const project: Project = {
       id,
       title,
@@ -386,6 +397,7 @@ export function createSeedData(now: string, makeId: IdFactory): StudioData {
       review: null,
       approval: null,
       isSample: true,
+      workflowId: workflow.id,
     };
     if (stage !== 'idea') {
       const content = buildContent({ ...project, channels, now, makeId });
@@ -393,13 +405,22 @@ export function createSeedData(now: string, makeId: IdFactory): StudioData {
       project.variants = content.variants;
       project.review = evaluateProject(project, channels, now);
       project.status = countErrors(project.review) ? 'needs_changes' : 'in_review';
-      const run = createRun(project, now, makeId);
+      project.workflowSnapshot = structuredClone(workflow);
+      project.generation = {
+        engine: 'local',
+        workflowId: workflow.id,
+        workflowName: workflow.name,
+        workflowRevision: workflow.revision,
+        generatedAt: now,
+      };
+      project.masterRevision = 1;
+      const run = createRun(project, now, makeId, workflow);
       project.runId = run.id;
       data.runs.push(run);
       if (stage === 'approved' && !countErrors(project.review)) {
         project.status = 'approved';
         project.approval = { by: '本地创作者', at: now, note: '内容结构清晰，同意进入导出。' };
-        data.runs = data.runs.map(item => (item.id === run.id ? refreshRun(item, project, now) : item));
+        data.runs = data.runs.map(item => (item.id === run.id ? refreshRun(item, project, now, workflow) : item));
       }
     }
     data.projects.push(project);

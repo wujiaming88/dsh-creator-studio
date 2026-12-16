@@ -3,30 +3,11 @@ import type { RunAction } from './types';
 import {
   errorCount,
   issueBadge,
-  previewText,
   relativeTime,
   statusOf,
   warningCount,
   stageIndex,
 } from './format';
-
-const ACTIVITY_ICON: Record<string, string> = {
-  project: 'file',
-  review: 'shield',
-  approval: 'check',
-  export: 'download',
-  skill: 'skill',
-  role: 'role',
-};
-
-const ACTIVITY_TONE: Record<string, string> = {
-  project: 'var(--cs-brand)',
-  review: 'var(--cs-warn)',
-  approval: 'var(--cs-success)',
-  export: 'var(--cs-success)',
-  skill: 'var(--cs-brand)',
-  role: 'var(--cs-brand)',
-};
 
 export function createContentPages(React: any, core: any) {
   const { useState, useEffect } = React;
@@ -61,286 +42,141 @@ export function createContentPages(React: any, core: any) {
     const exported = projects.filter(project => project.status === 'exported');
     const pendingSkills = snapshot.skills.filter(core.isSkillDraftChanged).length;
     const pendingTotal = waiting.length + needs.length;
-    const channelIds = new Set<string>();
-    for (const project of projects) for (const id of project.channelIds) channelIds.add(id);
-
-    const metrics = [
-      {
-        label: '待处理内容',
-        value: pendingTotal,
-        sub: `${waiting.length} 篇待确认 · ${needs.length} 篇待修改`,
-        icon: 'clock',
-        tone: pendingTotal ? 'var(--cs-warn)' : 'var(--cs-success)',
-      },
-      {
-        label: '已确认',
-        value: approved.length + exported.length,
-        sub: `${exported.length} 个导出包已生成`,
-        icon: 'shield',
-        tone: 'var(--cs-success)',
-      },
-      {
-        label: '全部选题',
-        value: projects.length,
-        sub: `覆盖 ${channelIds.size} 个渠道`,
-        icon: 'file',
-        tone: 'var(--cs-brand)',
-      },
-      {
-        label: 'Skill 待发布',
-        value: pendingSkills,
-        sub: pendingSkills ? '草稿改动待发布到 stable' : '草稿与 stable 一致',
-        icon: 'skill',
-        tone: pendingSkills ? 'var(--cs-warn)' : 'var(--cs-success)',
-      },
+    const focus = waiting[0] ?? needs[0];
+    const focusChannel = focus ? core.channelFor(snapshot.channels, focus.channelIds[0]) : null;
+    const tasks: any[] = [];
+    if (waiting.length) tasks.push({ id: 'waiting', icon: 'shield', title: `确认 ${waiting.length} 篇内容`, sub: '校验已通过', onClick: () => onOpenProject(waiting[0].id) });
+    if (needs.length) tasks.push({ id: 'needs', icon: 'alert', title: `修改 ${needs.length} 篇内容`, sub: '有待处理的硬问题', onClick: () => onOpenProject(needs[0].id) });
+    if (approved.length) tasks.push({ id: 'approved', icon: 'download', title: `导出 ${approved.length} 个内容包`, sub: '已确认', onClick: () => onOpenProject(approved[0].id) });
+    if (pendingSkills) tasks.push({ id: 'skills', icon: 'skill', title: `发布 ${pendingSkills} 个 Skill`, sub: '草稿已改好', onClick: () => onNavigate('skills') });
+    const statItems = [
+      ['待处理', pendingTotal],
+      ['已确认', approved.length + exported.length],
+      ['全部选题', projects.length],
+      ['Skill 待发布', pendingSkills],
     ];
 
-    const tasks: any[] = [];
-    if (waiting.length) {
-      tasks.push({
-        id: 'waiting',
-        icon: 'shield',
-        tone: 'var(--cs-warn)',
-        title: `${waiting.length} 篇内容等待你确认`,
-        sub: '自动校验已通过，确认之后才能导出。',
-        onClick: () => onOpenProject(waiting[0].id),
-      });
-    }
-    if (needs.length) {
-      tasks.push({
-        id: 'needs',
-        icon: 'alert',
-        tone: 'var(--cs-error)',
-        title: `${needs.length} 篇内容需要修改`,
-        sub: '先解决硬问题，重新审稿后再确认。',
-        onClick: () => onOpenProject(needs[0].id),
-      });
-    }
-    if (pendingSkills) {
-      tasks.push({
-        id: 'skills',
-        icon: 'skill',
-        tone: 'var(--cs-brand)',
-        title: `${pendingSkills} 个 Skill 草稿待发布`,
-        sub: '草稿改动不会影响 stable，发布前可以本地预览。',
-        onClick: () => onNavigate('skills'),
-      });
-    }
-    if (approved.length) {
-      tasks.push({
-        id: 'approved',
-        icon: 'download',
-        tone: 'var(--cs-success)',
-        title: `${approved.length} 篇已确认可导出`,
-        sub: '导出包会记录确认人、版本与内容哈希。',
-        onClick: () => onOpenProject(approved[0].id),
-      });
-    }
-
-    const heroProject = waiting[0] ?? needs[0];
-
     return (
-      <div className="cs-page">
-        <section className="cs-hero" aria-label="工作台总览">
-          <div className="cs-heroGlow cs-heroGlow--one" />
-          <div className="cs-heroGlow cs-heroGlow--two" />
-          <div className="cs-heroMain">
-            <span className="cs-heroKicker"><Icon name="sparkle" size={13} /> 本地优先 · 内容闭环</span>
-            <h1 className="cs-heroTitle">把一个好选题，<br />走完整个流程。</h1>
-            <p className="cs-heroText">
-              从项目简报、母稿到渠道稿，再到自动审稿、人工确认与导出包，每一步都在同一个工作台里留下痕迹。
-              当前初稿由 Studio 本地引擎生成，可随时改写。
-            </p>
-            <div className="cs-heroActions">
-              <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
-                <Icon name="plus" size={16} /> 新建选题
-              </button>
-              {heroProject ? (
-                <button type="button" className="cs-btn" onClick={() => onOpenProject(heroProject.id)}>
-                  {heroProject.status === 'needs_changes' ? '先去修改' : '继续待确认内容'} <Icon name="arrowRight" size={15} />
-                </button>
-              ) : (
-                <button type="button" className="cs-btn" onClick={() => onNavigate('content')}>
-                  浏览内容库 <Icon name="arrowRight" size={15} />
-                </button>
-              )}
-            </div>
-            <div className="cs-heroTeam">
-              <div className="cs-avatarStack">
-                {snapshot.roles.slice(0, 4).map((role: any) => <core.RoleAvatar key={role.id} role={role} />)}
-              </div>
-              <span>{snapshot.roles.length} 个岗位 · {snapshot.skills.length} 个 Skill 已配置（仅作配置，不参与初稿生成）</span>
-            </div>
-          </div>
-          <aside className="cs-heroPanel" aria-label="等待处理概览">
-            <div className="cs-heroPanelLabel">等待你</div>
-            <div className="cs-heroPanelValue">{pendingTotal}</div>
-            <div className="cs-heroPanelText">
-              {waiting.length
-                ? `${waiting.length} 篇待确认${needs.length ? `，${needs.length} 篇待修改` : ''}。`
-                : needs.length
-                  ? `${needs.length} 篇内容正在等待修改。`
-                  : '当前没有待处理内容，可以从一个新选题开始。'}
-            </div>
-            <div className="cs-heroPanelBtns">
-              <button type="button" className="cs-btn cs-btn--subtle cs-btn--sm cs-heroPanelBtn" onClick={() => onNavigate('flows')}>
-                查看创作流 <Icon name="arrowRight" size={14} />
-              </button>
-            </div>
-          </aside>
-        </section>
+      <div className="cs-page cs-overviewPage">
+        <PageHeading title="总览" />
 
-        <section className="cs-metrics" aria-label="关键数据">
-          {metrics.map(metric => (
-            <div className="cs-metric" key={metric.label}>
-              <span className="cs-metricIcon" style={{ '--cs-tone': metric.tone } as any}>
-                <Icon name={metric.icon} size={18} />
-              </span>
-              <div className="cs-metricBody">
-                <div className="cs-metricLabel">{metric.label}</div>
-                <div className="cs-metricValue">{metric.value}</div>
-                <div className="cs-metricSub">{metric.sub}</div>
-              </div>
-            </div>
-          ))}
-        </section>
-
-        <div className="cs-dashboardGrid">
-          <div className="cs-stack">
-            <section className="cs-card" aria-label="内容流水线">
-              <div className="cs-cardHeader">
-                <div className="cs-cardTitleGroup">
-                  <div className="cs-cardTitle">内容流水线</div>
-                  <div className="cs-cardSub">从简报一路走到导出包，接着上次停下的地方继续。</div>
+        <section className="cs-commandRow" aria-label="当前工作">
+          <div className="cs-focusCard">
+            {focus ? (
+              <>
+                <div className="cs-focusKicker">
+                  <span className="cs-liveDot" />
+                  {focus.status === 'in_review' ? '等你确认' : '需要修改'}
                 </div>
-                <button type="button" className="cs-linkBtn" onClick={() => onNavigate('content')}>
-                  查看全部 <Icon name="arrowRight" size={13} />
+                <button type="button" className="cs-focusTitle" onClick={() => onOpenProject(focus.id)}>
+                  {focus.title}
                 </button>
-              </div>
-              {sorted.length ? (
-                <div className="cs-pipelineList">
-                  {sorted.slice(0, 4).map((project: Project) => (
-                    <ProjectMiniRow key={project.id} project={project} channels={snapshot.channels} onOpen={onOpenProject} />
-                  ))}
+                <div className="cs-focusMeta">
+                  {focusChannel ? focusChannel.name : '未选渠道'}
+                  <span className="cs-dotSep" />
+                  {relativeTime(focus.updatedAt)}
+                  {focusChannel && focus.channelIds.length > 1 ? <><span className="cs-dotSep" />{focus.channelIds.length} 个渠道</> : null}
                 </div>
-              ) : (
-                <div className="cs-empty">
-                  <span className="cs-emptyIcon"><Icon name="pen" size={21} /></span>
-                  <div className="cs-emptyTitle">这里还没有内容</div>
-                  <div className="cs-emptyText">从一个具体的选题简报开始，工作台会帮你生成母稿、渠道稿，再走完审稿与确认。</div>
-                  <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
-                    <Icon name="plus" size={15} /> 新建第一篇内容
+                <div className="cs-focusActions">
+                  <button type="button" className="cs-btn cs-btn--bone" onClick={() => onOpenProject(focus.id)}>
+                    {focus.status === 'in_review' ? '打开审阅' : '继续修改'} <Icon name="arrowRight" size={15} />
                   </button>
-                </div>
-              )}
-            </section>
-
-            <section className="cs-card" aria-label="最近动态">
-              <div className="cs-cardHeader">
-                <div className="cs-cardTitleGroup">
-                  <div className="cs-cardTitle">最近动态</div>
-                  <div className="cs-cardSub">审稿、确认与导出的每一步都有记录。</div>
-                </div>
-              </div>
-              {snapshot.activities.length ? (
-                <div className="cs-activityList">
-                  {snapshot.activities.slice(0, 6).map((activity: any) => {
-                    const tone = ACTIVITY_TONE[activity.kind] ?? 'var(--cs-brand)';
-                    const content = (
-                      <>
-                        <span className="cs-activityDot" style={{ '--cs-tone': tone } as any}>
-                          <Icon name={ACTIVITY_ICON[activity.kind] ?? 'file'} size={14} />
-                        </span>
-                        <span className="cs-activityBody">
-                          <span className="cs-activityText">{activity.text}</span>
-                          <span className="cs-activityTime">{relativeTime(activity.at)}</span>
-                        </span>
-                      </>
-                    );
-                    return activity.projectId && snapshot.projects.some((project: Project) => project.id === activity.projectId) ? (
-                      <button
-                        type="button"
-                        className="cs-activity"
-                        key={activity.id}
-                        onClick={() => onOpenProject(activity.projectId)}
-                      >
-                        {content}
-                      </button>
-                    ) : (
-                      <div className="cs-activity" key={activity.id}>{content}</div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="cs-empty">
-                  <span className="cs-emptyIcon"><Icon name="clock" size={21} /></span>
-                  <div className="cs-emptyTitle">还没有动态</div>
-                  <div className="cs-emptyText">生成第一篇初稿后，这里会出现审稿与确认记录。</div>
-                </div>
-              )}
-            </section>
-          </div>
-
-          <div className="cs-stack">
-            <section className="cs-card" aria-label="需要你处理">
-              <div className="cs-cardHeader">
-                <div className="cs-cardTitleGroup">
-                  <div className="cs-cardTitle">需要你处理</div>
-                  <div className="cs-cardSub">按下一步的先后排好，不需要找入口。</div>
-                </div>
-              </div>
-              {tasks.length ? (
-                <div className="cs-taskList">
-                  {tasks.map(task => (
-                    <button type="button" className="cs-task" key={task.id} onClick={task.onClick}>
-                      <span className="cs-taskIcon" style={{ '--cs-tone': task.tone } as any}>
-                        <Icon name={task.icon} size={17} />
-                      </span>
-                      <span className="cs-taskBody">
-                        <span className="cs-taskTitle">{task.title}</span>
-                        <span className="cs-taskSub">{task.sub}</span>
-                      </span>
-                      <span className="cs-taskArrow"><Icon name="chevronRight" size={15} /></span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="cs-empty">
-                  <span className="cs-emptyIcon"><Icon name="check" size={21} /></span>
-                  <div className="cs-emptyTitle">当前没有待处理事项</div>
-                  <div className="cs-emptyText">可以继续编辑已有内容，或开启一个新选题。</div>
-                  <button type="button" className="cs-btn" onClick={onNewProject}>
+                  <button type="button" className="cs-btn cs-btn--inkGhost" onClick={onNewProject}>
                     <Icon name="plus" size={15} /> 新建选题
                   </button>
                 </div>
-              )}
-            </section>
-
-            <section className="cs-card cs-card--tinted" aria-label="工作区说明">
-              <div className="cs-cardHeader">
-                <div className="cs-cardTitleGroup">
-                  <div className="cs-cardTitle">怎么走完这个闭环？</div>
-                  <div className="cs-cardSub">四个动作，缺一不可。</div>
+              </>
+            ) : (
+              <>
+                <div className="cs-focusKicker"><span className="cs-liveDot" /> 当前清空</div>
+                <h2 className="cs-focusTitle">没有待确认的内容</h2>
+                <div className="cs-focusActions">
+                  <button type="button" className="cs-btn cs-btn--bone" onClick={onNewProject}>
+                    <Icon name="plus" size={15} /> 新建选题
+                  </button>
                 </div>
-              </div>
-              <div className="cs-taskList">
-                {[
-                  ['01', '先写清楚简报', '标题、对象和一个可验证的角度。'],
-                  ['02', '生成本地初稿', '母稿与渠道稿可以逐字改写。'],
-                  ['03', '过自动审稿', '硬问题会拦住确认，建议只提醒。'],
-                  ['04', '人工确认再导出', '确认绑定当前版本，修改会失效。'],
-                ].map(([num, title, sub]) => (
-                  <div className="cs-task" key={num} style={{ cursor: 'default' }}>
-                    <span className="cs-flowStageNum">{num}</span>
-                    <span className="cs-taskBody">
-                      <span className="cs-taskTitle">{title}</span>
-                      <span className="cs-taskSub">{sub}</span>
+              </>
+            )}
+            <div className="cs-focusStats">
+              {statItems.map(([label, value]) => (
+                <div className="cs-focusStat" key={label as string}>
+                  <span>{label}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <aside className="cs-nextPanel" aria-label="接下来">
+            <div className="cs-overMicro">接下来</div>
+            {tasks.length ? (
+              <div className="cs-nextList">
+                {tasks.map((task, index) => (
+                  <button type="button" className="cs-nextRow" key={task.id} onClick={task.onClick}>
+                    <span className="cs-nextNum">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="cs-nextBody">
+                      <span className="cs-nextTitle">{task.title}</span>
+                      <span className="cs-nextSub">{task.sub}</span>
                     </span>
-                  </div>
+                    <Icon name="chevronRight" size={15} />
+                  </button>
                 ))}
               </div>
-            </section>
-          </div>
+            ) : (
+              <div className="cs-nextEmpty">没有待办。可以继续写下一稿。</div>
+            )}
+          </aside>
+        </section>
+
+        <div className="cs-overviewColumns">
+          <section className="cs-overviewSection" aria-label="内容流水线">
+            <div className="cs-listHead">
+              <h2>最近内容</h2>
+              <button type="button" className="cs-linkBtn" onClick={() => onNavigate('content')}>
+                全部内容 <Icon name="arrowRight" size={13} />
+              </button>
+            </div>
+            {sorted.length ? (
+              <div className="cs-pipelineList">
+                {sorted.slice(0, 5).map((project: Project) => (
+                  <ProjectMiniRow key={project.id} project={project} channels={snapshot.channels} onOpen={onOpenProject} />
+                ))}
+              </div>
+            ) : (
+              <div className="cs-empty cs-empty--inline">
+                <div className="cs-emptyTitle">还没有内容</div>
+                <div className="cs-emptyText">从一个具体的选题开始。</div>
+                <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
+                  <Icon name="plus" size={15} /> 新建选题
+                </button>
+              </div>
+            )}
+          </section>
+
+          <aside className="cs-overviewSide">
+            <div className="cs-listHead"><h2>最近动态</h2></div>
+            {snapshot.activities.length ? (
+              <div className="cs-activityList">
+                {snapshot.activities.slice(0, 6).map((activity: any) => {
+                  const content = (
+                    <>
+                      <span className="cs-activityTime">{relativeTime(activity.at)}</span>
+                      <span className="cs-activityText">{activity.text}</span>
+                    </>
+                  );
+                  return activity.projectId && snapshot.projects.some((project: Project) => project.id === activity.projectId) ? (
+                    <button type="button" className="cs-activity cs-activity--v2" key={activity.id} onClick={() => onOpenProject(activity.projectId)}>
+                      {content}
+                    </button>
+                  ) : (
+                    <div className="cs-activity cs-activity--v2" key={activity.id}>{content}</div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="cs-overEmpty">暂无动态</div>
+            )}
+          </aside>
         </div>
       </div>
     );
@@ -363,9 +199,7 @@ export function createContentPages(React: any, core: any) {
     return (
       <div className="cs-page">
         <PageHeading
-          eyebrow="内容资产"
           title="内容库"
-          subtitle="每个选题都有状态、渠道与可继续编辑的版本。确认前先看审稿结果，确认后才可导出。"
           actions={(
             <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
               <Icon name="plus" size={16} /> 新建选题
@@ -380,7 +214,7 @@ export function createContentPages(React: any, core: any) {
               type="search"
               value={query}
               onChange={(event: any) => setQuery(event.target.value)}
-              placeholder="搜索标题、简报或角度…"
+              placeholder="搜索内容"
               aria-label="搜索内容"
             />
           </div>
@@ -409,7 +243,7 @@ export function createContentPages(React: any, core: any) {
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="search" size={21} /></span>
             <div className="cs-emptyTitle">没有找到匹配的内容</div>
-            <div className="cs-emptyText">换一个关键词，或者清空筛选条件。</div>
+            <div className="cs-emptyText">换个关键词试试。</div>
             <button
               type="button"
               className="cs-btn"
@@ -422,7 +256,7 @@ export function createContentPages(React: any, core: any) {
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="file" size={21} /></span>
             <div className="cs-emptyTitle">内容库还是空的</div>
-            <div className="cs-emptyText">新建一个选题，用 Studio 本地引擎生成第一版母稿与渠道稿。</div>
+            <div className="cs-emptyText">新建一个选题，生成第一版内容。</div>
             <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
               <Icon name="plus" size={15} /> 新建第一篇内容
             </button>
@@ -434,6 +268,7 @@ export function createContentPages(React: any, core: any) {
 
   function NewProjectModal({ snapshot, onClose, onCreated, runAction }: any) {
     const channels = snapshot.channels as any[];
+    const workflows = (snapshot.workflows ?? []) as any[];
     const defaultChannels = channels.some(channel => channel.id === 'xiaohongshu')
       ? ['xiaohongshu']
       : channels[0] ? [channels[0].id] : [];
@@ -441,7 +276,9 @@ export function createContentPages(React: any, core: any) {
     const [brief, setBrief] = useState('');
     const [angle, setAngle] = useState('');
     const [selected, setSelected] = useState(defaultChannels);
+    const [workflowId, setWorkflowId] = useState(workflows[0]?.id ?? '');
     const [working, setWorking] = useState(false);
+    const [createdId, setCreatedId] = useState('');
 
     function toggleChannel(id: string) {
       setSelected(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
@@ -449,6 +286,10 @@ export function createContentPages(React: any, core: any) {
 
     async function submit() {
       if (working) return;
+      if (createdId) {
+        onCreated(createdId);
+        return;
+      }
       if (!title.trim()) return;
       if (!selected.length) return;
       setWorking(true);
@@ -457,6 +298,7 @@ export function createContentPages(React: any, core: any) {
         brief,
         angle,
         channelIds: selected,
+        ...(workflowId ? { workflowId } : {}),
       });
       if (!created) {
         setWorking(false);
@@ -467,27 +309,38 @@ export function createContentPages(React: any, core: any) {
         setWorking(false);
         return;
       }
-      await runAction('project.generate', { projectId }, '初稿已生成，等待你确认。');
+      const generated = await runAction('project.generate', { projectId }, snapshot.settings?.generationEngine === 'dsh' ? '已生成，等待你审阅。' : '初稿已生成，等待你审阅。');
+      if (!generated) {
+        setCreatedId(projectId);
+        setWorking(false);
+        return;
+      }
       onCreated(projectId);
     }
 
     return (
       <Modal
         title="新建选题"
-        subtitle="先把简报写清楚。工作台会用本地模板生成一版母稿与渠道初稿，不调用模型；之后每一步都可以编辑。"
         onClose={onClose}
         onSubmit={submit}
         wide
         footer={(
           <>
-            <button type="button" className="cs-btn" onClick={onClose} disabled={working}>取消</button>
-            <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !title.trim() || !selected.length}>
-              {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="sparkle" size={15} />}
-              {working ? '正在生成初稿…' : '创建并生成初稿'}
+            <button type="button" className="cs-btn" onClick={onClose} disabled={working}>{createdId ? '关闭' : '取消'}</button>
+            <button type="submit" className="cs-btn cs-btn--primary" disabled={working || (!createdId && (!title.trim() || !selected.length))}>
+              {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name={createdId ? 'arrowRight' : 'sparkle'} size={15} />}
+              {working ? '生成中…' : createdId ? '打开选题' : '创建并生成'}
             </button>
           </>
         )}
       >
+        {createdId ? (
+          <div className="cs-modalNotice" role="status">
+            <div className="cs-modalNoticeTitle">选题已保存</div>
+            <div className="cs-modalNoticeText">初稿尚未生成。打开选题后，可以检查模型配置并重新生成。</div>
+          </div>
+        ) : (
+          <>
         <label className="cs-field">
           <span className="cs-fieldLabel">标题</span>
           <input
@@ -495,7 +348,7 @@ export function createContentPages(React: any, core: any) {
             value={title}
             maxLength={120}
             onChange={(event: any) => setTitle(event.target.value)}
-            placeholder="例如：为什么内容团队开始给 Skill 发版本"
+            placeholder="这个选题想讲什么"
             aria-label="选题标题"
           />
         </label>
@@ -505,11 +358,10 @@ export function createContentPages(React: any, core: any) {
             className="cs-textarea"
             value={brief}
             onChange={(event: any) => setBrief(event.target.value)}
-            placeholder="写下：想回答什么问题？给谁看？有哪些原始观察或依据？"
+            placeholder="你看到了什么？想回答什么问题？"
             aria-label="内容简报"
             style={{ minHeight: 120 }}
           />
-          <span className="cs-fieldHint">简报会成为母稿的起点。没有真实证据时，请在审稿建议里保留提醒。</span>
         </label>
         <label className="cs-field">
           <span className="cs-fieldLabel">核心角度（可选）</span>
@@ -517,10 +369,25 @@ export function createContentPages(React: any, core: any) {
             className="cs-input"
             value={angle}
             onChange={(event: any) => setAngle(event.target.value)}
-            placeholder="用一句话说出你的判断"
+            placeholder="一句话说出你的判断"
             aria-label="核心角度"
           />
         </label>
+        {workflows.length ? (
+          <label className="cs-field">
+            <span className="cs-fieldLabel">创作流</span>
+            <select
+              className="cs-select"
+              value={workflowId}
+              onChange={(event: any) => setWorkflowId(event.target.value)}
+              aria-label="创作流"
+            >
+              {workflows.map((workflow: any) => (
+                <option key={workflow.id} value={workflow.id}>{workflow.name} · v{workflow.revision}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <div className="cs-field">
           <span className="cs-fieldLabel">发布渠道</span>
           <div className="cs-choiceRow">
@@ -546,8 +413,9 @@ export function createContentPages(React: any, core: any) {
               );
             })}
           </div>
-          <span className="cs-fieldHint">每个渠道会按自己的标题、正文和话题规则生成并审稿。</span>
         </div>
+          </>
+        )}
       </Modal>
     );
   }
@@ -712,6 +580,7 @@ export function createContentPages(React: any, core: any) {
     const review = project.review;
     const errors = errorCount(review);
     const warnings = warningCount(review);
+    const staleVariants = project.variants.filter((item: any) => item.stale);
     const exportRecord = project.exportId
       ? snapshot.exports.find((item: any) => item.id === project.exportId) ?? null
       : null;
@@ -729,6 +598,14 @@ export function createContentPages(React: any, core: any) {
     }
     async function exportBundle() {
       await runAction('project.export', { projectId: project.id }, '内容包已生成，可以下载。');
+    }
+    async function regenerateVariant() {
+      if (!activeChannel) return;
+      await runAction(
+        'project.regenerateVariant',
+        { projectId: project.id, channelId: activeChannel.id },
+        `已重新生成「${activeChannel.name}」渠道稿。`,
+      );
     }
 
     function headerAction() {
@@ -759,6 +636,12 @@ export function createContentPages(React: any, core: any) {
                     return <ChannelChip key={id} channel={channel} small />;
                   })}
                   <span className="cs-metaText">更新于 {relativeTime(project.updatedAt)}</span>
+                  {project.generation ? (
+                    <span className="cs-engineMeta">
+                      {project.generation.engine === 'dsh' ? project.generation.modelLabel : '本地模板'}
+                      {project.generation.workflowName ? ` · ${project.generation.workflowName}` : ''}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -786,23 +669,16 @@ export function createContentPages(React: any, core: any) {
 
           {project.status === 'idea' ? (
             <section className="cs-card">
-              <div className="cs-eyebrow">选题简报</div>
-              <h2 className="cs-viewTitle" style={{ fontSize: 24 }}>{project.title}</h2>
-              <p className="cs-viewSub" style={{ marginTop: 9 }}>{project.brief || '还没有填写简报，仍然可以直接生成一版初稿。'}</p>
+              <div className="cs-cardTitle">选题简报</div>
+              <h2 className="cs-viewTitle" style={{ fontSize: 24, marginTop: 10 }}>{project.title}</h2>
+              <p className="cs-briefBody">{project.brief || '还没有填写简报，仍然可以直接生成一版初稿。'}</p>
               <div className="cs-masterThesis" style={{ marginTop: 18 }}>
                 <span className="cs-quoteBar" />
                 <span className="cs-masterThesisText">{project.angle || '还没有填写核心角度。可以在编辑母稿时补充判断。'}</span>
               </div>
-              <div className="cs-callout">
-                <span className="cs-calloutIcon"><Icon name="sparkle" size={16} /></span>
-                <div>
-                  <div className="cs-calloutTitle">下一步：生成本地初稿</div>
-                  <div className="cs-calloutText">工作台会为已选渠道生成母稿和渠道稿，然后自动运行确定性审稿。初稿不会调用外部模型，也不会产生费用。</div>
-                </div>
-              </div>
               <div className="cs-confirmActions">
                 <button type="button" className="cs-btn cs-btn--primary" onClick={startGeneration}>
-                  <Icon name="play" size={15} /> 开始生成初稿
+                  <Icon name="play" size={15} /> 生成初稿
                 </button>
               </div>
             </section>
@@ -813,7 +689,6 @@ export function createContentPages(React: any, core: any) {
                   <div className="cs-cardHeader">
                     <div className="cs-cardTitleGroup">
                       <div className="cs-cardTitle">母稿</div>
-                      <div className="cs-cardSub">核心判断与完整正文 · {project.master.sources.length} 张来源卡</div>
                     </div>
                     <button type="button" className="cs-btn cs-btn--sm" onClick={() => setModal('master')}>
                       <Icon name="edit" size={14} /> 编辑母稿
@@ -839,7 +714,7 @@ export function createContentPages(React: any, core: any) {
                           ) : null}
                         </div>
                       </div>
-                    )) : <div className="cs-smallNote">还没有来源卡。可以在母稿简报里补充参考链接。</div>}
+                    )) : <div className="cs-smallNote">还没有来源卡。</div>}
                   </div>
                 </section>
 
@@ -859,6 +734,7 @@ export function createContentPages(React: any, core: any) {
                           onClick={() => setActiveChannelId(item.channelId)}
                         >
                           <span className="cs-channelDot" /> {channel.name}
+                          {item.stale ? <span className="cs-staleTag">需更新</span> : null}
                         </button>
                       );
                     })}
@@ -867,9 +743,14 @@ export function createContentPages(React: any, core: any) {
                     <>
                       <div className="cs-variantHead">
                         <h2 className="cs-variantTitle">{variant.title || '还没有标题'}</h2>
-                        <button type="button" className="cs-btn cs-btn--sm" onClick={() => setModal('variant')}>
-                          <Icon name="edit" size={14} /> 编辑渠道稿
-                        </button>
+                        <div className="cs-variantActions">
+                          <button type="button" className="cs-btn cs-btn--sm" onClick={regenerateVariant}>
+                            <Icon name="refresh" size={14} /> 重新生成
+                          </button>
+                          <button type="button" className="cs-btn cs-btn--sm" onClick={() => setModal('variant')}>
+                            <Icon name="edit" size={14} /> 编辑
+                          </button>
+                        </div>
                       </div>
                       <div className="cs-variantBody">{variant.body || '还没有正文。'}</div>
                       {variant.hashtags.length ? (
@@ -895,8 +776,7 @@ export function createContentPages(React: any, core: any) {
                 <section className="cs-card" aria-label="审稿结果">
                   <div className="cs-cardHeader">
                     <div className="cs-cardTitleGroup">
-                      <div className="cs-cardTitle">审稿结果</div>
-                      <div className="cs-cardSub">本地规则校验 · 不代表模型质量判断</div>
+                      <div className="cs-cardTitle">规则审稿</div>
                     </div>
                   </div>
                   {review ? (
@@ -927,8 +807,7 @@ export function createContentPages(React: any, core: any) {
                         <div className="cs-emptyIssues">
                           <span className="cs-issueCheck"><Icon name="check" size={13} /></span>
                           <div>
-                            <div style={{ fontSize: 12, fontWeight: 650 }}>没有硬问题，也没有额外提醒。</div>
-                            <div className="cs-smallNote" style={{ marginTop: 2 }}>可以进入人工确认；建议仍由你最后判断。</div>
+                            <div style={{ fontSize: 13, fontWeight: 500 }}>没有硬问题，也没有额外提醒。</div>
                           </div>
                         </div>
                       )}
@@ -953,7 +832,6 @@ export function createContentPages(React: any, core: any) {
                   <div className="cs-cardHeader">
                     <div className="cs-cardTitleGroup">
                       <div className="cs-cardTitle">确认与导出</div>
-                      <div className="cs-cardSub">确认只绑定当前版本；内容一改，旧确认失效。</div>
                     </div>
                   </div>
 
@@ -961,7 +839,7 @@ export function createContentPages(React: any, core: any) {
                     <>
                       <div className="cs-confirmLabel">下一步</div>
                       <div className="cs-confirmTitle">等待你确认</div>
-                      <div className="cs-confirmText">自动审稿已把硬问题清零。请看完母稿与所有渠道稿，再确认这个版本。</div>
+                      <div className="cs-confirmText">通读母稿与渠道稿，确认当前版本。</div>
                       <div className="cs-confirmActions">
                         <button type="button" className="cs-btn cs-btn--primary" onClick={() => setModal('approve')}>
                           <Icon name="shield" size={15} /> 确认通过
@@ -974,12 +852,21 @@ export function createContentPages(React: any, core: any) {
                   {project.status === 'needs_changes' ? (
                     <>
                       <div className="cs-confirmLabel">下一步</div>
-                      <div className="cs-confirmTitle">先处理审稿问题</div>
+                      <div className="cs-confirmTitle">{staleVariants.length ? '渠道稿需要更新' : '还有内容待修改'}</div>
                       <div className="cs-confirmText">
-                        {errors
-                          ? `当前还有 ${errors} 个硬问题。编辑母稿或渠道稿后，工作台会自动重新审稿。`
-                          : '这篇内容已被退回修改。调整完成后重新审稿，再进入人工确认。'}
+                        {staleVariants.length
+                          ? `${staleVariants.length} 篇渠道稿基于旧母稿，重新生成后再审稿。`
+                          : errors
+                            ? `还有 ${errors} 个硬问题。`
+                            : '修改完成后重新审稿。'}
                       </div>
+                      {staleVariants.length ? (
+                        <div className="cs-confirmActions">
+                          <button type="button" className="cs-btn cs-btn--sm" onClick={() => setActiveChannelId(staleVariants[0].channelId)}>
+                            定位过期渠道
+                          </button>
+                        </div>
+                      ) : null}
                       {project.review && !errors ? (
                         <div className="cs-confirmActions">
                           <button type="button" className="cs-btn cs-btn--sm" onClick={rerunReview}>重新审稿</button>
@@ -999,7 +886,6 @@ export function createContentPages(React: any, core: any) {
 
                   {project.status === 'approved' ? (
                     <>
-                      <div className="cs-confirmText">导出包会记录确认人、时间、内容哈希与渠道规则。确认后仍可查看或下载。</div>
                       <div className="cs-confirmActions">
                         <button type="button" className="cs-btn cs-btn--primary" onClick={exportBundle}>
                           <Icon name="download" size={15} /> 导出 JSON 内容包

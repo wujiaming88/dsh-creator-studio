@@ -174,6 +174,89 @@ export function buildContent(input: BuildContentInput): {
   return { master, variants };
 }
 
+/**
+ * Deterministic one-channel adaptation of an existing master. Used when the
+ * master was edited and only one downstream channel needs regenerating.
+ */
+export function buildVariantFromMaster(input: {
+  topic: string;
+  thesis: string;
+  brief: string;
+  masterBody: string;
+  channelId: string;
+  channel?: ChannelPack;
+  now: string;
+  makeId: IdFactory;
+}): Variant {
+  const topic = clip(input.topic.trim() || '未命名选题', 48);
+  const thesis = input.thesis.trim() || thesisFor(topic, input.brief);
+  const lead = firstSentence(input.masterBody || input.brief, 92) || thesis;
+  const channel = input.channel;
+  const hashtags = hashtagsFor(input.channelId);
+  let title = topic;
+  let body: string;
+
+  if (input.channelId === 'xiaohongshu') {
+    title = clip(topic, channel?.maxTitle ?? 20);
+    body = [
+      `最近在复盘「${topic}」，把可以带走的 3 点放在这里。`,
+      '',
+      `01｜先确认场景：不追着热词跑，先找到真实的人与问题。`,
+      `02｜再拆方法：${clip(thesis, 50)}`,
+      '03｜做一次小验证：把动作缩小到今天就能完成，再决定要不要放大。',
+      '',
+      `我的判断：${lead}`,
+      '',
+      '你准备先试哪一步？评论区聊聊。',
+    ].join('\n');
+  } else if (input.channelId === 'x') {
+    title = clip(topic, channel?.maxTitle ?? 80);
+    body = clip(
+      [
+        `1/ ${clip(thesis, 55)}`,
+        '2/ 先辨认场景，再谈工具与流程。',
+        '3/ 把方法拆成可以复用的步骤，而不是一次性的技巧。',
+        '4/ 用小实验验证，而不是等待一个完美方案。',
+        '',
+        '你正在解决哪一步？',
+      ].join('\n'),
+      channel?.maxBody ?? 280,
+    );
+  } else if (input.channelId === 'bilibili') {
+    title = clip(`【深度拆解】${topic}`, channel?.maxTitle ?? 80);
+    body = [
+      `【开场】如果把「${topic}」只当成一个热词，我们很容易错过它真正改变的工作方式。`,
+      `【问题】${lead}`,
+      `【拆解】第一层，先看场景与约束；第二层，看方法能否复用到下一天；第三层，用行动验证判断，而不是用情绪证明立场。${thesis}`,
+      '【行动清单】写下你正在处理的一个具体任务，挑出一处最耗时的环节，用一次小实验替换它，并记录开始前后的时间与结果。',
+      '【结尾】把这期内容转给你的协作伙伴，一起试试这一个小动作。',
+    ].join('\n');
+  } else {
+    title = clip(topic, channel?.maxTitle ?? 60);
+    body = `${lead}\n\n${thesis}\n\n01. 先看真实场景。\n02. 再拆可复用的方法。\n03. 用小实验验证判断。`;
+  }
+
+  if (channel) {
+    let guard = 0;
+    while (charCount(body) < channel.minBody && guard < 20) {
+      body = `${body}\n\n补充说明：${input.brief}`;
+      guard += 1;
+    }
+    if (charCount(body) > channel.maxBody) body = clip(body, channel.maxBody);
+    while (hashtags.length < channel.minHashtags) hashtags.push(`#话题${hashtags.length + 1}`);
+  }
+
+  return {
+    id: input.makeId('var'),
+    channelId: input.channelId,
+    title,
+    body,
+    hashtags,
+    updatedAt: input.now,
+    stale: false,
+  };
+}
+
 export function evaluateProject(project: Project, channels: ChannelPack[], now: string): ReviewResult {
   const issues: ReviewIssue[] = [];
   const pushIssue = (
@@ -213,6 +296,9 @@ export function evaluateProject(project: Project, channels: ChannelPack[], now: 
     if (!variant) {
       pushIssue('error', 'missing_variant', `缺少「${channel.name}」渠道稿`, '重新生成，或为这个渠道补一篇稿。', channelId);
       continue;
+    }
+    if (variant.stale) {
+      pushIssue('error', 'stale_variant', `「${channel.name}」渠道稿基于旧母稿`, '母稿已修改，重新生成这个渠道稿后再确认。', channelId);
     }
     const title = variant.title.trim();
     const body = variant.body.trim();

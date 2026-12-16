@@ -1,17 +1,8 @@
-import type { ChannelPack, ModelProfile, RoleProfile, Run, Skill } from '../shared/types';
+import type { ChannelPack, ModelProfile, RoleProfile, Run, Skill, Workflow, WorkflowStep } from '../shared/types';
 import { MODEL_CAPABILITY_LABEL, RUN_STATUS, diffSummary, relativeTime } from './format';
 
-const FLOW_STEPS = [
-  { id: 'research', title: '拆解选题', roleId: 'role-researcher', desc: '把简报拆成核心判断与来源卡。' },
-  { id: 'master', title: '母稿起草', roleId: 'role-editor', desc: '搭出场景、方法与验证三层结构。' },
-  { id: 'adapt', title: '渠道改写', roleId: 'role-writer', desc: '按每个平台的规则重写，不直接截短。' },
-  { id: 'review', title: '自动审稿', roleId: 'role-reviewer', desc: '硬问题阻塞，建议只做提醒。' },
-  { id: 'confirm', title: '人工确认', human: true, desc: '确认绑定当前版本；修改后确认失效。' },
-  { id: 'export', title: '导出内容包', human: true, desc: '带上确认人、版本号与内容哈希。' },
-];
-
 export function createStudioPages(React: any, core: any) {
-  const { useState } = React;
+  const { useState, useEffect } = React;
   const {
     Icon,
     Badge,
@@ -28,53 +19,201 @@ export function createStudioPages(React: any, core: any) {
     return roles.find(role => role.id === id)?.name ?? '未绑定岗位';
   }
 
-  function FlowsPage({ snapshot, onOpenProject, onNewProject }: any) {
+  function FlowsPage({ snapshot, onOpenProject, onNewProject, runAction }: any) {
+    const workflows = (snapshot.workflows ?? []) as Workflow[];
+    const [selectedId, setSelectedId] = useState(workflows[0]?.id ?? '');
+    const current = workflows.find(workflow => workflow.id === selectedId) ?? workflows[0];
+    const [draft, setDraft] = useState(current ? JSON.parse(JSON.stringify(current)) : null);
+    const [stepKind, setStepKind] = useState(workflows[0]?.steps[0]?.kind ?? 'research');
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+      if (!current) return;
+      setDraft(JSON.parse(JSON.stringify(current)));
+      setSaving(false);
+      if (!current.steps.some(step => step.kind === stepKind)) setStepKind(current.steps[0]?.kind ?? 'research');
+    }, [current?.id, current?.revision]);
+
     const runs = [...(snapshot.runs as Run[])].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-    return (
-      <div className="cs-page">
-        <PageHeading
-          eyebrow="生产方式"
-          title="创作流"
-          subtitle="一条标准的内容生产流：拆题、母稿、渠道、审稿，最后由你确认并导出。步骤状态由内容状态派生，不是后台任务调度；岗位与 Skill 配置不参与本地模板生成。"
-          actions={(
+    const roles = snapshot.roles as RoleProfile[];
+    const activeStep = draft?.steps.find((step: WorkflowStep) => step.kind === stepKind) ?? draft?.steps[0];
+    const activeIndex = activeStep ? draft.steps.findIndex((step: WorkflowStep) => step.kind === activeStep.kind) : -1;
+    const dirty = Boolean(draft && current && JSON.stringify(draft) !== JSON.stringify(current));
+
+    function editStep(kind: string, patch: Partial<WorkflowStep>) {
+      setDraft((previous: any) => previous
+        ? { ...previous, steps: previous.steps.map((step: WorkflowStep) => step.kind === kind ? { ...step, ...patch } : step) }
+        : previous);
+    }
+
+    function moveStep(index: number, delta: number) {
+      const target = index + delta;
+      if (target < 0 || target > 3 || index > 3) return;
+      setDraft((previous: any) => {
+        if (!previous) return previous;
+        const steps = [...previous.steps];
+        [steps[index], steps[target]] = [steps[target], steps[index]];
+        return { ...previous, steps };
+      });
+    }
+
+    async function saveWorkflow() {
+      if (!draft || !dirty || saving || !runAction) return;
+      setSaving(true);
+      const response = await runAction('workflow.save', {
+        workflowId: draft.id,
+        name: draft.name,
+        description: draft.description,
+        steps: draft.steps,
+      }, '创作流已保存。');
+      if (!response) setSaving(false);
+    }
+
+    if (!draft || !current) {
+      return (
+        <div className="cs-page">
+          <PageHeading title="创作流" />
+          <div className="cs-empty">
+            <div className="cs-emptyTitle">还没有创作流</div>
             <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
-              <Icon name="plus" size={16} /> 新建选题
+              <Icon name="plus" size={15} /> 新建选题
             </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="cs-page cs-flowPage">
+        <PageHeading
+          title="创作流"
+          actions={(
+            <>
+              <button type="button" className="cs-btn" onClick={onNewProject}>
+                <Icon name="plus" size={15} /> 新建选题
+              </button>
+              <button type="button" className="cs-btn cs-btn--primary" onClick={saveWorkflow} disabled={!dirty || saving || !runAction}>
+                {saving ? '保存中…' : dirty ? '保存流程' : '已保存'}
+              </button>
+            </>
           )}
         />
 
-        <section className="cs-flowHero" aria-label="标准内容生产流">
-          <div className="cs-flowHeroHead">
-            <div>
-              <div className="cs-eyebrow">标准模板</div>
-              <div className="cs-flowHeroTitle">标准内容生产流</div>
-              <div className="cs-flowHeroDesc">适合“一篇母稿 → 多渠道适配”的日常生产。任何一步都可以回到内容详情里直接编辑，再继续往下走。</div>
-            </div>
-            <button type="button" className="cs-btn" onClick={onNewProject}>
-              <Icon name="plus" size={15} /> 用这个模板新建内容
-            </button>
+        <section className="cs-flowWorkbench" aria-label="编辑创作流">
+          <div className="cs-flowBar">
+            <label className="cs-flowPicker">
+              <span>流程</span>
+              <select
+                className="cs-select cs-flowSelect"
+                value={current.id}
+                onChange={(event: any) => setSelectedId(event.target.value)}
+                aria-label="选择创作流"
+              >
+                {workflows.map(workflow => (
+                  <option key={workflow.id} value={workflow.id}>{workflow.name}</option>
+                ))}
+              </select>
+            </label>
+            <span className="cs-flowVersion">v{draft.revision}{dirty ? ' · 未保存' : ''}</span>
           </div>
-          <div className="cs-flowStages">
-            {FLOW_STEPS.map((step, index) => (
-              <div className={`cs-flowStage${step.human ? ' cs-flowStage--human' : ''}`} key={step.id}>
-                <span className="cs-flowStageNum">{index + 1}</span>
-                <div className="cs-flowStageTitle">{step.title}</div>
-                <div className="cs-flowStageRole">
-                  {step.human ? '你 · 人工闸门' : roleName(snapshot.roles, step.roleId)}
-                </div>
-                <div className="cs-flowStageDesc">{step.desc}</div>
+
+          <div className="cs-flowGrid">
+            <div className="cs-flowStepsColumn">
+              <label className="cs-field cs-flowNameField">
+                <span className="cs-fieldLabel">名称</span>
+                <input
+                  className="cs-input cs-input--flowName"
+                  value={draft.name}
+                  maxLength={60}
+                  aria-label="流程名称"
+                  onChange={(event: any) => setDraft((previous: any) => ({ ...previous, name: event.target.value }))}
+                />
+              </label>
+              <div className="cs-flowSteps" role="group" aria-label="流程步骤">
+                {draft.steps.map((step: WorkflowStep, index: number) => (
+                  <button
+                    type="button"
+                    key={step.kind}
+                    className={`cs-flowStep${step.kind === activeStep?.kind ? ' cs-flowStep--active' : ''}`}
+                    onClick={() => setStepKind(step.kind)}
+                    aria-pressed={step.kind === activeStep?.kind}
+                  >
+                    <span className="cs-flowStepNum">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="cs-flowStepBody">
+                      <span className="cs-flowStepTitle">{step.title}</span>
+                      <span className="cs-flowStepRole">
+                        {step.kind === 'confirm' || step.kind === 'export'
+                          ? (step.kind === 'confirm' ? '人工闸门' : '系统导出')
+                          : step.roleId ? roleName(roles, step.roleId) : '未绑定岗位'}
+                      </span>
+                    </span>
+                    <Icon name="chevronRight" size={14} />
+                  </button>
+                ))}
               </div>
-            ))}
+            </div>
+
+            {activeStep ? (
+              <aside className="cs-flowInspector" aria-label="步骤设置">
+                <div className="cs-flowInspectorHead">
+                  <div>
+                    <div className="cs-flowStepIndex">STEP {String(activeIndex + 1).padStart(2, '0')}</div>
+                    <h2 className="cs-flowInspectorTitle">{activeStep.title}</h2>
+                  </div>
+                  {activeIndex <= 3 ? (
+                    <div className="cs-stepMoves">
+                      <button type="button" className="cs-iconButton" onClick={() => moveStep(activeIndex, -1)} disabled={activeIndex === 0} aria-label="上移步骤">↑</button>
+                      <button type="button" className="cs-iconButton" onClick={() => moveStep(activeIndex, 1)} disabled={activeIndex >= 3} aria-label="下移步骤">↓</button>
+                    </div>
+                  ) : null}
+                </div>
+                <label className="cs-field">
+                  <span className="cs-fieldLabel">标题</span>
+                  <input
+                    className="cs-input"
+                    value={activeStep.title}
+                    maxLength={44}
+                    aria-label="步骤标题"
+                    onChange={(event: any) => editStep(activeStep.kind, { title: event.target.value })}
+                  />
+                </label>
+                {activeStep.kind !== 'confirm' && activeStep.kind !== 'export' ? (
+                  <label className="cs-field">
+                    <span className="cs-fieldLabel">岗位</span>
+                    <select
+                      className="cs-select"
+                      value={activeStep.roleId ?? ''}
+                      aria-label="步骤岗位"
+                      onChange={(event: any) => editStep(activeStep.kind, { roleId: event.target.value || undefined })}
+                    >
+                      <option value="">不绑定岗位</option>
+                      {roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
+                    </select>
+                  </label>
+                ) : null}
+                <label className="cs-field">
+                  <span className="cs-fieldLabel">指令</span>
+                  <textarea
+                    className="cs-textarea cs-flowInstruction"
+                    value={activeStep.instruction}
+                    aria-label="步骤指令"
+                    onChange={(event: any) => editStep(activeStep.kind, { instruction: event.target.value })}
+                  />
+                </label>
+                <div className="cs-flowScope">
+                  {activeStep.kind === 'confirm' || activeStep.kind === 'export'
+                    ? '人工确认与导出始终由系统闸门控制'
+                    : 'DSH 模型生成时，读取岗位指令、绑定 Skill 与本步骤指令'}
+                </div>
+              </aside>
+            ) : null}
           </div>
         </section>
 
-        <div className="cs-sectionHead" style={{ marginTop: 25 }}>
-          <div>
-            <div className="cs-sectionTitle">最近运行</div>
-            <div className="cs-sectionSub">{runs.length} 条运行记录 · 步骤状态与内容详情保持同步</div>
-          </div>
+        <div className="cs-listHead cs-runsHead">
+          <h2>最近运行</h2>
+          <span className="cs-countMeta">{runs.length} 条</span>
         </div>
-
         {runs.length ? (
           <div className="cs-runsList">
             {runs.map((run: Run) => {
@@ -88,15 +227,10 @@ export function createStudioPages(React: any, core: any) {
                     <div className="cs-runTitleWrap">
                       <div className="cs-runTitle">{run.title}</div>
                       <div className="cs-runMeta">
-                        <span>{run.id}</span>
-                        <span>·</span>
-                        <span>更新于 {relativeTime(run.updatedAt)}</span>
-                        {project ? (
-                          <>
-                            <span>·</span>
-                            <span>{project.channelIds.length} 个渠道</span>
-                          </>
-                        ) : null}
+                        <span>{relativeTime(run.updatedAt)}</span>
+                        {project ? <><span>·</span><span>{project.channelIds.length} 个渠道</span></> : null}
+                        {run.workflowName ? <><span>·</span><span>{run.workflowName}</span></> : null}
+                        {run.engine === 'dsh' && run.modelLabel ? <><span>·</span><span>{run.modelLabel}</span></> : null}
                       </div>
                     </div>
                     <Badge tone={meta.tone}>{meta.label}</Badge>
@@ -109,23 +243,21 @@ export function createStudioPages(React: any, core: any) {
                     ))}
                   </div>
                   {focus ? <div className="cs-runDetail">{focus.label}：{focus.detail}</div> : null}
-                  <div className="cs-runFoot">
-                    <span className="cs-metaText">{meta.hint}</span>
-                    {project ? (
+                  {project ? (
+                    <div className="cs-runFoot">
+                      <span />
                       <button type="button" className="cs-linkBtn" onClick={() => onOpenProject(run.projectId)}>
                         打开内容 <Icon name="arrowRight" size={13} />
                       </button>
-                    ) : null}
-                  </div>
+                    </div>
+                  ) : null}
                 </article>
               );
             })}
           </div>
         ) : (
           <div className="cs-empty">
-            <span className="cs-emptyIcon"><Icon name="flow" size={22} /></span>
             <div className="cs-emptyTitle">还没有运行记录</div>
-            <div className="cs-emptyText">新生成一篇内容时，会自动创建一条带步骤状态的运行记录。</div>
             <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
               <Icon name="plus" size={15} /> 新建选题
             </button>
@@ -142,9 +274,7 @@ export function createStudioPages(React: any, core: any) {
     return (
       <div className="cs-page">
         <PageHeading
-          eyebrow="生产角色"
           title="岗位"
-          subtitle="岗位定义职责边界、可用的 Skill 与工具。每次修改都会产生新 revision；当前版本只保存配置，本地模板引擎不会读取岗位参与生成。"
           actions={(
             <button type="button" className="cs-btn cs-btn--primary" onClick={() => setEditing(null)}>
               <Icon name="plus" size={16} /> 新建岗位
@@ -362,9 +492,7 @@ export function createStudioPages(React: any, core: any) {
     return (
       <div className="cs-page">
         <PageHeading
-          eyebrow="可复用能力"
           title="Skill"
-          subtitle="草稿与 stable 分开管理；stable 只在发布时移动。当前本地引擎不读取 Skill 配置；本地预览只统计当前编辑内容的字符与列表项，不调用模型。"
         />
         <div className="cs-skillLayout">
           <aside className="cs-skillList" aria-label="Skill 列表">
@@ -422,7 +550,7 @@ export function createStudioPages(React: any, core: any) {
                 </button>
                 <button
                   type="button"
-                  className="cs-btn cs-btn--sm cs-btn--primary"
+                  className="cs-btn cs-btn--sm"
                   onClick={saveDraft}
                   disabled={!unsaved}
                   title={unsaved ? '保存草稿，不影响 stable' : '没有未保存的草稿改动'}
@@ -450,7 +578,7 @@ export function createStudioPages(React: any, core: any) {
               style={{ marginTop: 16 }}
             />
             <div className="cs-skillFooter">
-              <span className="cs-fieldHint">当前本地模板引擎不读取 Skill 配置；发布或回滚只更新这里的配置，不影响初稿生成或审稿。本地预览统计当前编辑内容（含未保存改动），不写入项目。</span>
+              <span className="cs-fieldHint">DSH 模型读取 stable 版本；本地模板不读取。预览只统计字符与列表项。</span>
               <span className="cs-diffStat">
                 <span className="cs-diffAdd">+{diff.added}</span>
                 <span className="cs-diffRemove">−{diff.removed}</span>
@@ -506,7 +634,6 @@ export function createStudioPages(React: any, core: any) {
     return (
       <Modal
         title={`本地预览 · ${skill.name}`}
-        subtitle="预览只读取 Skill 文本与样例输入，做字符与列表项统计；不判断可读性或内容质量，不调用模型，也不写入项目或生成导出文件。"
         onClose={onClose}
         onSubmit={run}
         wide
@@ -520,13 +647,7 @@ export function createStudioPages(React: any, core: any) {
           </>
         )}
       >
-        <div className="cs-callout">
-          <span className="cs-calloutIcon"><Icon name="info" size={16} /></span>
-          <div>
-            <div className="cs-calloutTitle">离线预览 ≠ 真实模型调试</div>
-            <div className="cs-calloutText">这里只统计当前编辑内容的字符数与以「-」开头的列表项，不判断可读性或内容质量，也不展示供应商推理。真实 DSH 会话调试尚未接入。</div>
-          </div>
-        </div>
+        <div className="cs-flowScope">离线预览只统计字符与以「-」开头的列表项，不调用模型、不写回项目。</div>
         <label className="cs-field">
           <span className="cs-fieldLabel">样例输入</span>
           <textarea
@@ -553,89 +674,318 @@ export function createStudioPages(React: any, core: any) {
             <div className="cs-debugOutput">{result.output}</div>
           </>
         ) : (
-          <p className="cs-modalText">点击「运行本地预览」查看统计结果。所有动作只在本机完成，不调用模型。</p>
+          <p className="cs-modalText">点击运行，查看统计结果。</p>
         )}
       </Modal>
     );
   }
 
-  function CapabilitiesPage({ snapshot }: any) {
-    const models = snapshot.models as ModelProfile[];
-    const channels = snapshot.channels as ChannelPack[];
-    const modelIcon = (capability: string) => capability === 'text' ? 'sparkle' : capability === 'image' ? 'image' : capability === 'video' ? 'video' : 'capability';
-    const statusMeta = (status: string) => status === 'ready'
-      ? { label: '已就绪', tone: 'success' }
-      : status === 'preview' ? { label: '预览', tone: 'warning' } : { label: '未连接', tone: 'neutral' };
+  function TextModelModal({ current, onClose, runAction }: any) {
+    const [catalog, setCatalog] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [provider, setProvider] = useState('');
+    const [model, setModel] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+      let alive = true;
+      (async () => {
+        const response = runAction ? await runAction('model.catalog') : null;
+        if (!alive) return;
+        const data = response?.result && response.result.available
+          ? response.result
+          : { available: false, providers: [], default: null, failures: [] };
+        setCatalog(data);
+        const groups = data.providers ?? [];
+        const preferred = groups.find((group: any) => group.id === current?.provider)
+          ?? groups.find((group: any) => group.id === data.default?.provider)
+          ?? groups[0];
+        const firstModel = preferred?.models?.find((item: any) => item.id === current?.model)
+          ?? preferred?.models?.find((item: any) => item.id === data.default?.model)
+          ?? preferred?.models?.[0];
+        setProvider(preferred?.id ?? '');
+        setModel(firstModel?.id ?? '');
+        setLoading(false);
+      })();
+      return () => { alive = false; };
+    }, []);
+
+    const groups = catalog?.providers ?? [];
+    const activeGroup = groups.find((group: any) => group.id === provider) ?? groups[0];
+    const models = activeGroup?.models ?? [];
+
+    async function submit() {
+      if (!runAction || !provider || !model || saving) return;
+      setSaving(true);
+      const modelName = models.find((item: any) => item.id === model)?.name ?? model;
+      const response = await runAction('model.text.save', { provider, model, label: modelName }, 'DSH 模型已启用。');
+      if (response) {
+        onClose();
+      } else {
+        setSaving(false);
+      }
+    }
+
+    const noCatalog = !loading && (!catalog?.available || !groups.length);
 
     return (
-      <div className="cs-page">
-        <PageHeading
-          eyebrow="运行基础"
-          title="模型与渠道"
-          subtitle="能力槽位回答「用什么生成」，渠道规则回答「按什么约束生成」。当前版本的初稿由本地引擎完成，图片与视频槽位暂未连接。"
-        />
-        <div className="cs-callout">
-          <span className="cs-calloutIcon"><Icon name="info" size={16} /></span>
-          <div>
-            <div className="cs-calloutTitle">这一版不会产生外部模型费用</div>
-            <div className="cs-calloutText">文字初稿、渠道改写与确定性审稿都使用 Studio 本地引擎。图片和视频能力槽只是预留位置，不会发起任何生成任务。</div>
+      <Modal
+        title="DSH 文本模型"
+        onClose={onClose}
+        onSubmit={submit}
+        footer={(
+          <>
+            <button type="button" className="cs-btn" onClick={onClose}>取消</button>
+            <button type="submit" className="cs-btn cs-btn--primary" disabled={loading || saving || noCatalog || !provider || !model}>
+              {saving ? '启用中…' : '保存并启用'}
+            </button>
+          </>
+        )}
+      >
+        {loading ? (
+          <div className="cs-inlineLoading"><span className="cs-spinner" /> 读取模型目录…</div>
+        ) : noCatalog ? (
+          <div className="cs-empty cs-empty--inline">
+            <div className="cs-emptyTitle">{catalog?.available ? '还没有可用模型' : 'DSH 模型服务不可用'}</div>
+            <div className="cs-emptyText">{catalog?.available ? '请先在 DSH 的「设置 → 模型」中启用一个模型。' : '当前无法访问 DSH 模型目录，请检查宿主模型设置。'}</div>
+            {catalog?.failures?.length ? <div className="cs-smallNote">{catalog.failures[0].name}：{catalog.failures[0].message}</div> : null}
           </div>
-        </div>
+        ) : (
+          <>
+            <label className="cs-field">
+              <span className="cs-fieldLabel">模型服务</span>
+              <select
+                className="cs-select"
+                value={provider}
+                aria-label="模型服务"
+                onChange={(event: any) => {
+                  const next = event.target.value;
+                  const group = groups.find((item: any) => item.id === next);
+                  setProvider(next);
+                  setModel(group?.models?.[0]?.id ?? '');
+                }}
+              >
+                {groups.map((group: any) => <option key={group.id} value={group.id}>{group.name}</option>)}
+              </select>
+            </label>
+            <label className="cs-field">
+              <span className="cs-fieldLabel">模型</span>
+              <select className="cs-select" value={model} aria-label="文本模型" onChange={(event: any) => setModel(event.target.value)}>
+                {models.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <div className="cs-flowScope">模型调用使用 DSH 已保存的凭据；Creator Studio 不读取或保存密钥。</div>
+          </>
+        )}
+      </Modal>
+    );
+  }
 
-        <div className="cs-capSection">
-          <div className="cs-sectionHead">
-            <div>
-              <div className="cs-sectionTitle">生成能力</div>
-              <div className="cs-sectionSub">{models.length} 个能力槽位 · 文本可用，其余等待接入</div>
-            </div>
-          </div>
-          <div className="cs-capGrid">
-            {models.map(model => {
-              const meta = statusMeta(model.status);
-              const tone = model.status === 'ready' ? 'var(--cs-brand)' : 'var(--cs-idle)';
-              return (
-                <article className="cs-modelCard" key={model.id}>
-                  <div className="cs-modelHead">
-                    <span className="cs-modelIcon" style={{ '--cs-tone': tone } as any}>
-                      <Icon name={modelIcon(model.capability)} size={18} />
-                    </span>
-                    <Badge tone={meta.tone}>{meta.label}</Badge>
-                  </div>
-                  <div className="cs-modelName">{model.name}</div>
-                  <div className="cs-modelProvider">{model.provider} · {MODEL_CAPABILITY_LABEL[model.capability] ?? model.capability}</div>
-                  <div className="cs-modelDesc">{model.description}</div>
-                  <div className="cs-modelNote">{model.note}</div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
+  function MediaModelModal({ model, onClose, runAction }: any) {
+    const [name, setName] = useState(model?.name ?? '');
+    const [provider, setProvider] = useState(model?.provider ?? '');
+    const [modelId, setModelId] = useState(model?.model ?? '');
+    const [endpoint, setEndpoint] = useState(model?.endpoint ?? '');
+    const [capability, setCapability] = useState(model?.capability ?? 'image');
+    const [saving, setSaving] = useState(false);
 
-        <div className="cs-capSection">
-          <div className="cs-sectionHead">
-            <div>
-              <div className="cs-sectionTitle">渠道规则</div>
-              <div className="cs-sectionSub">{channels.length} 个渠道包 · 自动审稿直接读取这些限制</div>
-            </div>
+    async function submit() {
+      if (!runAction || !name.trim() || !provider.trim() || saving) return;
+      setSaving(true);
+      const response = await runAction('model.save', {
+        ...(model?.id ? { id: model.id } : {}),
+        name,
+        provider,
+        model: modelId,
+        endpoint,
+        capability,
+      }, '模型档案已保存。');
+      if (response) onClose();
+      else setSaving(false);
+    }
+
+    return (
+      <Modal
+        title={model ? '编辑模型档案' : '新建模型档案'}
+        onClose={onClose}
+        onSubmit={submit}
+        footer={(
+          <>
+            <button type="button" className="cs-btn" onClick={onClose}>取消</button>
+            <button type="submit" className="cs-btn cs-btn--primary" disabled={!name.trim() || !provider.trim() || saving}>
+              {saving ? '保存中…' : '保存'}
+            </button>
+          </>
+        )}
+      >
+        <div className="cs-formGrid">
+          <label className="cs-field">
+            <span className="cs-fieldLabel">名称</span>
+            <input className="cs-input" value={name} aria-label="模型名称" onChange={(event: any) => setName(event.target.value)} placeholder="例如：封面图模型" />
+          </label>
+          <label className="cs-field">
+            <span className="cs-fieldLabel">类型</span>
+            <select className="cs-select" value={capability} aria-label="模型类型" onChange={(event: any) => setCapability(event.target.value)}>
+              <option value="image">图片</option>
+              <option value="video">视频</option>
+              <option value="audio">语音</option>
+            </select>
+          </label>
+        </div>
+        <div className="cs-formGrid">
+          <label className="cs-field">
+            <span className="cs-fieldLabel">服务</span>
+            <input className="cs-input" value={provider} aria-label="模型服务" onChange={(event: any) => setProvider(event.target.value)} placeholder="例如：OpenAI 兼容" />
+          </label>
+          <label className="cs-field">
+            <span className="cs-fieldLabel">模型 ID</span>
+            <input className="cs-input" value={modelId} aria-label="模型标识" onChange={(event: any) => setModelId(event.target.value)} placeholder="gpt-image-1" />
+          </label>
+        </div>
+        <label className="cs-field">
+          <span className="cs-fieldLabel">端点（可选）</span>
+          <input className="cs-input" value={endpoint} aria-label="模型端点" onChange={(event: any) => setEndpoint(event.target.value)} placeholder="https://api.example.com/v1" />
+        </label>
+        <div className="cs-flowScope">保存模型档案与版本，不会把密钥写入工作区；媒体生成尚未接入时，这些档案仅作配置记录。</div>
+      </Modal>
+    );
+  }
+
+  function CapabilitiesPage({ snapshot, runAction }: any) {
+    const models = (snapshot.models ?? []) as ModelProfile[];
+    const channels = (snapshot.channels ?? []) as ChannelPack[];
+    const settings = snapshot.settings ?? { generationEngine: 'local', textModel: null };
+    const mediaModels = models.filter(model => model.capability !== 'text');
+    const [textOpen, setTextOpen] = useState(false);
+    const [editingModel, setEditingModel] = useState(undefined);
+    const [switching, setSwitching] = useState(false);
+
+    const modelIcon = (capability: string) => capability === 'image' ? 'image' : capability === 'video' ? 'video' : capability === 'audio' ? 'capability' : 'sparkle';
+    const statusMeta = (status: string) => status === 'ready'
+      ? { label: '本地可用', tone: 'neutral' }
+      : status === 'preview' ? { label: '已配置', tone: 'warning' } : { label: '未配置', tone: 'neutral' };
+
+    async function switchLocal() {
+      if (!runAction || switching || settings.generationEngine === 'local') return;
+      setSwitching(true);
+      await runAction('settings.save', { generationEngine: 'local' }, '已切换到本地模板。');
+      setSwitching(false);
+    }
+
+    async function useDsh() {
+      if (!runAction || switching) return;
+      if (!settings.textModel) {
+        setTextOpen(true);
+        return;
+      }
+      setSwitching(true);
+      await runAction('settings.save', { generationEngine: 'dsh' }, '已切换到 DSH 模型。');
+      setSwitching(false);
+    }
+
+    return (
+      <div className="cs-page cs-modelsPage">
+        <PageHeading title="模型与渠道" />
+
+        <section aria-label="生成引擎">
+          <div className="cs-sectionLabel">生成引擎</div>
+          <div className="cs-engineGrid">
+            <article className={`cs-engineCard${settings.generationEngine === 'local' ? ' cs-engineCard--active' : ''}`}>
+              <div className="cs-engineHead">
+                <span className="cs-engineMark"><Icon name="sparkle" size={17} /></span>
+                <span className="cs-engineName">本地模板</span>
+                {settings.generationEngine === 'local' ? <span className="cs-engineCurrent">当前</span> : null}
+              </div>
+              <div className="cs-engineMeta">Studio · 离线 · 可复现</div>
+              {settings.generationEngine === 'local' ? null : (
+                <button type="button" className="cs-btn cs-btn--sm" onClick={switchLocal} disabled={switching}>使用本地模板</button>
+              )}
+            </article>
+            <article className={`cs-engineCard${settings.generationEngine === 'dsh' ? ' cs-engineCard--active' : ''}`}>
+              <div className="cs-engineHead">
+                <span className="cs-engineMark"><Icon name="capability" size={17} /></span>
+                <span className="cs-engineName">DSH 模型</span>
+                {settings.generationEngine === 'dsh' ? <span className="cs-engineCurrent">当前</span> : null}
+              </div>
+              <div className="cs-engineMeta">{settings.textModel ? `${settings.textModel.label} · ${settings.textModel.provider}` : '尚未选择模型'}</div>
+              <div className="cs-engineActions">
+                <button type="button" className="cs-btn cs-btn--sm" onClick={() => setTextOpen(true)} disabled={!runAction}>
+                  {settings.textModel ? '更换模型' : '选择模型'}
+                </button>
+                {settings.textModel && settings.generationEngine !== 'dsh' ? (
+                  <button type="button" className="cs-btn cs-btn--sm cs-btn--primary" onClick={useDsh} disabled={switching}>使用此模型</button>
+                ) : null}
+              </div>
+            </article>
           </div>
+        </section>
+
+        <section className="cs-capSection" aria-label="媒体模型档案">
+          <div className="cs-listHead">
+            <h2>模型档案</h2>
+            <button type="button" className="cs-linkBtn" onClick={() => setEditingModel(null)} disabled={!runAction}>
+              <Icon name="plus" size={14} /> 新建模型
+            </button>
+          </div>
+          {mediaModels.length ? (
+            <div className="cs-mediaGrid">
+              {mediaModels.map(model => {
+                const meta = statusMeta(model.status);
+                return (
+                  <article className="cs-mediaCard" key={model.id}>
+                    <div className="cs-mediaTop">
+                      <span className="cs-mediaIcon"><Icon name={modelIcon(model.capability)} size={17} /></span>
+                      <span className="cs-mediaType">{MODEL_CAPABILITY_LABEL[model.capability] ?? model.capability}</span>
+                      <Badge tone={meta.tone}>{meta.label}</Badge>
+                    </div>
+                    <div className="cs-mediaName">{model.name}</div>
+                    <dl className="cs-mediaFacts">
+                      <div><dt>服务</dt><dd>{model.provider}</dd></div>
+                      {model.model ? <div><dt>模型</dt><dd>{model.model}</dd></div> : null}
+                      {model.endpoint ? <div><dt>端点</dt><dd>{model.endpoint}</dd></div> : null}
+                    </dl>
+                    <div className="cs-mediaFoot">
+                      <span>r{model.revision ?? 1}</span>
+                      <button type="button" className="cs-btn cs-btn--sm" onClick={() => setEditingModel(model)} disabled={!runAction}>编辑</button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="cs-overEmpty">还没有媒体模型档案。</div>
+          )}
+        </section>
+
+        <section className="cs-capSection" aria-label="渠道规则">
+          <div className="cs-listHead"><h2>渠道规则</h2><span className="cs-countMeta">{channels.length} 个渠道</span></div>
           <div className="cs-channelGrid">
             {channels.map(channel => (
               <article className="cs-channelCard" key={channel.id} style={{ '--cs-tone': channel.color } as any}>
-                <div className="cs-channelHead">
-                  <div>
-                    <div className="cs-channelName">{channel.name}</div>
-                    <div className="cs-channelFormat">{channel.format} · {channel.tagline}</div>
-                  </div>
-                  <ChannelChip channel={channel} small />
+                <div className="cs-channelTop">
+                  <span className="cs-channelRuleDot" />
+                  <h3 className="cs-channelName">{channel.name}</h3>
+                  <span className="cs-channelFormat">{channel.format}</span>
                 </div>
-                <div className="cs-channelDesc">{channel.description}</div>
+                <div className="cs-channelLimits">
+                  <span>标题 ≤ {channel.maxTitle}</span>
+                  <span>正文 {channel.minBody}–{channel.maxBody}</span>
+                  <span>标签 ≥ {channel.minHashtags}</span>
+                </div>
                 <ul className="cs-ruleList">
-                  {channel.ruleLines.map(line => <li className="cs-ruleItem" key={line}>{line}</li>)}
+                  {channel.ruleLines.slice(0, 2).map(line => <li className="cs-ruleItem" key={line}>{line}</li>)}
                 </ul>
               </article>
             ))}
           </div>
-        </div>
+        </section>
+
+        {textOpen ? (
+          <TextModelModal current={settings.textModel} onClose={() => setTextOpen(false)} runAction={runAction} />
+        ) : null}
+        {editingModel !== undefined ? (
+          <MediaModelModal key={editingModel?.id ?? 'new-model'} model={editingModel} onClose={() => setEditingModel(undefined)} runAction={runAction} />
+        ) : null}
       </div>
     );
   }
@@ -647,6 +997,5 @@ export function createStudioPages(React: any, core: any) {
     CapabilitiesPage,
     RoleEditorModal,
     SkillDebugModal,
-    FLOW_STEPS,
   };
 }

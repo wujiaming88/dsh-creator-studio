@@ -18,9 +18,186 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
+// src/host/skill-folder.ts
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+var SKILL_MD_PATH = "SKILL.md";
+var SKILL_MAX_FILES = 32;
+var SKILL_MAX_PATH = 200;
+var SKILL_MAX_FILE_CHARS = 64e3;
+var SKILL_MAX_TOTAL_CHARS = 256e3;
+var SKILL_MAX_NAME = 64;
+var SKILL_MAX_DESCRIPTION = 1024;
+var SKILL_MAX_COMPATIBILITY = 500;
+var ALLOWED_FIELDS = /* @__PURE__ */ new Set(["name", "description", "license", "compatibility", "metadata", "allowed-tools"]);
+var NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+var SkillFolderError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "SkillFolderError";
+  }
+};
+function fail(message) {
+  throw new SkillFolderError(message);
+}
+function validateSkillSlug(value) {
+  if (typeof value !== "string" || !value.trim()) fail("Skill \u6587\u4EF6\u5939\u540D\uFF08slug\uFF09\u4E0D\u80FD\u4E3A\u7A7A\u3002");
+  const slug = value.trim();
+  if (slug.length > SKILL_MAX_NAME) fail(`Skill \u6587\u4EF6\u5939\u540D\u4E0D\u80FD\u8D85\u8FC7 ${SKILL_MAX_NAME} \u4E2A\u5B57\u7B26\u3002`);
+  if (slug !== slug.toLowerCase()) fail("Skill \u6587\u4EF6\u5939\u540D\u53EA\u80FD\u4F7F\u7528\u5C0F\u5199\u5B57\u6BCD\u3001\u6570\u5B57\u548C\u8FDE\u5B57\u7B26\uFF08a-z\u30010-9\u3001-\uFF09\u3002");
+  if (slug.startsWith("-") || slug.endsWith("-")) fail("Skill \u6587\u4EF6\u5939\u540D\u4E0D\u80FD\u4EE5\u8FDE\u5B57\u7B26\u5F00\u5934\u6216\u7ED3\u5C3E\u3002");
+  if (slug.includes("--")) fail("Skill \u6587\u4EF6\u5939\u540D\u4E0D\u80FD\u5305\u542B\u8FDE\u7EED\u7684\u8FDE\u5B57\u7B26\uFF08--\uFF09\u3002");
+  if (!NAME_PATTERN.test(slug)) fail("Skill \u6587\u4EF6\u5939\u540D\u53EA\u80FD\u4F7F\u7528\u5C0F\u5199\u5B57\u6BCD\u3001\u6570\u5B57\u548C\u8FDE\u5B57\u7B26\uFF08a-z\u30010-9\u3001-\uFF09\u3002");
+  return slug;
+}
+function validateSkillFilePath(value) {
+  if (typeof value !== "string" || !value.trim()) fail("Skill \u6587\u4EF6\u9700\u8981\u975E\u7A7A\u7684\u76F8\u5BF9\u8DEF\u5F84\u3002");
+  if (value !== value.trim()) fail("Skill \u6587\u4EF6\u8DEF\u5F84\u524D\u540E\u4E0D\u80FD\u6709\u7A7A\u767D\u3002");
+  if (value.length > SKILL_MAX_PATH) fail(`Skill \u6587\u4EF6\u8DEF\u5F84\u4E0D\u80FD\u8D85\u8FC7 ${SKILL_MAX_PATH} \u4E2A\u5B57\u7B26\uFF08${value}\uFF09\u3002`);
+  if (value.includes("\\") || value.includes("\0") || value.startsWith("/") || value.endsWith("/")) {
+    fail(`Skill \u6587\u4EF6\u8DEF\u5F84\u5FC5\u987B\u662F\u4E0D\u4EE5\u659C\u6760\u5F00\u5934 / \u7ED3\u5C3E\u7684 POSIX \u76F8\u5BF9\u8DEF\u5F84\uFF08${value}\uFF09\u3002`);
+  }
+  const segments = value.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) {
+    fail(`Skill \u6587\u4EF6\u8DEF\u5F84\u4E0D\u80FD\u5305\u542B\u7A7A\u6BB5\u3001. \u6216 ..\uFF08${value}\uFF09\u3002`);
+  }
+  if (/[\u0000-\u001f\u007f]/.test(value)) fail(`Skill \u6587\u4EF6\u8DEF\u5F84\u4E0D\u80FD\u5305\u542B\u63A7\u5236\u5B57\u7B26\uFF08${value}\uFF09\u3002`);
+  return value;
+}
+function sortFiles(files) {
+  return [...files].sort((a, b) => {
+    if (a.path === SKILL_MD_PATH) return -1;
+    if (b.path === SKILL_MD_PATH) return 1;
+    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+  });
+}
+function normalizeSkillFiles(value) {
+  if (!Array.isArray(value)) fail("Skill \u6587\u4EF6\u5939\u9700\u8981 files \u6570\u7EC4\uFF08\u6BCF\u4E2A\u6587\u4EF6\u5305\u542B path \u548C content\uFF09\u3002");
+  if (!value.length) fail("Skill \u6587\u4EF6\u5939\u81F3\u5C11\u9700\u8981 SKILL.md\u3002");
+  if (value.length > SKILL_MAX_FILES) fail(`Skill \u6587\u4EF6\u5939\u6700\u591A\u652F\u6301 ${SKILL_MAX_FILES} \u4E2A\u6587\u672C\u6587\u4EF6\u3002`);
+  const seen = /* @__PURE__ */ new Set();
+  let total = 0;
+  const files = [];
+  for (const [index, raw] of value.entries()) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail(`Skill \u6587\u4EF6\u7B2C ${index + 1} \u9879\u9700\u8981\u5305\u542B path \u548C content\u3002`);
+    const item = raw;
+    if (typeof item.content !== "string") fail(`Skill \u6587\u4EF6\u7B2C ${index + 1} \u9879\u7684 content \u5FC5\u987B\u662F UTF-8 \u6587\u672C\u5B57\u7B26\u4E32\uFF08\u6682\u4E0D\u652F\u6301\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF09\u3002`);
+    const filePath = validateSkillFilePath(item.path);
+    if (seen.has(filePath)) fail(`Skill \u6587\u4EF6\u5939\u5185\u5B58\u5728\u91CD\u590D\u6587\u4EF6\uFF1A${filePath}\u3002`);
+    seen.add(filePath);
+    const content = item.content.replace(/\r\n?/g, "\n");
+    if (content.length > SKILL_MAX_FILE_CHARS) fail(`Skill \u6587\u4EF6 ${filePath} \u8D85\u8FC7\u5355\u6587\u4EF6 ${SKILL_MAX_FILE_CHARS} \u5B57\u7B26\u4E0A\u9650\u3002`);
+    total += content.length;
+    if (total > SKILL_MAX_TOTAL_CHARS) fail(`Skill \u6587\u4EF6\u5939\u8D85\u8FC7 ${SKILL_MAX_TOTAL_CHARS} \u5B57\u7B26\u4E0A\u9650\u3002`);
+    files.push({ path: filePath, content });
+  }
+  if (!seen.has(SKILL_MD_PATH)) fail("Skill \u6587\u4EF6\u5939\u6839\u76EE\u5F55\u5FC5\u987B\u5305\u542B SKILL.md\uFF08\u5927\u5199\uFF09\u3002");
+  return sortFiles(files);
+}
+function formatSkillMarkdown(frontmatter, body) {
+  const cleaned = { name: frontmatter.name, description: frontmatter.description };
+  if (frontmatter.license !== void 0) cleaned.license = frontmatter.license;
+  if (frontmatter.compatibility !== void 0) cleaned.compatibility = frontmatter.compatibility;
+  if (frontmatter.metadata !== void 0) cleaned.metadata = frontmatter.metadata;
+  if (frontmatter["allowed-tools"] !== void 0) cleaned["allowed-tools"] = frontmatter["allowed-tools"];
+  const yaml = stringifyYaml(cleaned, { lineWidth: 0 }).trimEnd();
+  return `---
+${yaml}
+---
+
+${body.trim()}
+`;
+}
+function makeSkillFolder(slug, description, body, extras = [], optional = {}) {
+  return normalizeSkillFiles([
+    { path: SKILL_MD_PATH, content: formatSkillMarkdown({ name: slug, description, ...optional }, body) },
+    ...extras
+  ]);
+}
+function prepareSkillFolder(value, expectedSlug) {
+  if (!expectedSlug) fail("Skill \u9700\u8981\u6587\u4EF6\u5939\u540D\uFF08slug\uFF09\u3002");
+  const slug = validateSkillSlug(expectedSlug);
+  const files = normalizeSkillFiles(value);
+  const skillMd = files.find((file) => file.path === SKILL_MD_PATH);
+  const text = skillMd.content.replace(/\r\n?/g, "\n");
+  const lines = text.split("\n");
+  if (lines[0]?.trim() !== "---") fail("SKILL.md \u5FC5\u987B\u4EE5 YAML frontmatter\uFF08---\uFF09\u5F00\u5934\u3002");
+  const end = lines.findIndex((line, index) => index > 0 && line.trim() === "---");
+  if (end < 0) fail("SKILL.md \u7684 YAML frontmatter \u6CA1\u6709\u4EE5 --- \u6B63\u786E\u95ED\u5408\u3002");
+  let parsed;
+  try {
+    parsed = parseYaml(lines.slice(1, end).join("\n"));
+  } catch (error) {
+    fail(`SKILL.md \u7684 YAML frontmatter \u65E0\u6548\uFF1A${error.message}`);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) fail("SKILL.md frontmatter \u5FC5\u987B\u662F YAML \u6620\u5C04\u3002");
+  const raw = parsed;
+  const extraFields = Object.keys(raw).filter((key) => !ALLOWED_FIELDS.has(key));
+  if (extraFields.length) fail(`SKILL.md frontmatter \u5305\u542B Agent Skills \u6807\u51C6\u4E4B\u5916\u7684\u5B57\u6BB5\uFF1A${extraFields.join("\u3001")}\u3002`);
+  if (typeof raw.name !== "string") fail("SKILL.md frontmatter \u7F3A\u5C11\u5FC5\u586B\u5B57\u6BB5 name\uFF08\u5B57\u7B26\u4E32\uFF09\u3002");
+  const name2 = raw.name.trim();
+  if (!name2) fail("SKILL.md frontmatter \u7684 name \u4E0D\u80FD\u4E3A\u7A7A\u3002");
+  if (name2.length > SKILL_MAX_NAME) fail(`SKILL.md frontmatter \u7684 name \u4E0D\u80FD\u8D85\u8FC7 ${SKILL_MAX_NAME} \u4E2A\u5B57\u7B26\u3002`);
+  if (name2 !== slug) fail(`SKILL.md frontmatter \u7684 name\uFF08${name2}\uFF09\u5FC5\u987B\u4E0E Skill \u6587\u4EF6\u5939\u540D\uFF08${slug}\uFF09\u4E00\u81F4\u3002`);
+  validateSkillSlug(name2);
+  if (typeof raw.description !== "string" || !raw.description.trim()) fail("SKILL.md frontmatter \u7F3A\u5C11\u975E\u7A7A\u7684 description \u5B57\u7B26\u4E32\u3002");
+  const description = raw.description.trim();
+  if (description.length > SKILL_MAX_DESCRIPTION) fail(`SKILL.md frontmatter \u7684 description \u4E0D\u80FD\u8D85\u8FC7 ${SKILL_MAX_DESCRIPTION} \u4E2A\u5B57\u7B26\u3002`);
+  const frontmatter = { name: name2, description };
+  if (raw.license !== void 0) {
+    if (typeof raw.license !== "string" || !raw.license.trim()) fail("frontmatter \u7684 license \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    frontmatter.license = raw.license.trim();
+  }
+  if (raw.compatibility !== void 0) {
+    if (typeof raw.compatibility !== "string") fail("frontmatter \u7684 compatibility \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    if (raw.compatibility.length > SKILL_MAX_COMPATIBILITY) fail(`frontmatter \u7684 compatibility \u4E0D\u80FD\u8D85\u8FC7 ${SKILL_MAX_COMPATIBILITY} \u4E2A\u5B57\u7B26\u3002`);
+    frontmatter.compatibility = raw.compatibility;
+  }
+  if (raw.metadata !== void 0) {
+    if (!raw.metadata || typeof raw.metadata !== "object" || Array.isArray(raw.metadata)) fail("frontmatter \u7684 metadata \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u952E\u503C\u6620\u5C04\u3002");
+    const metadata = {};
+    for (const [key, item] of Object.entries(raw.metadata)) {
+      if (typeof item !== "string") fail(`frontmatter \u7684 metadata.${key} \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002`);
+      metadata[key] = item;
+    }
+    frontmatter.metadata = metadata;
+  }
+  if (raw["allowed-tools"] !== void 0) {
+    if (typeof raw["allowed-tools"] !== "string") fail("frontmatter \u7684 allowed-tools \u5FC5\u987B\u662F\u7A7A\u683C\u5206\u9694\u7684\u5B57\u7B26\u4E32\u3002");
+    frontmatter["allowed-tools"] = raw["allowed-tools"];
+  }
+  const body = lines.slice(end + 1).join("\n").trim();
+  if (!body) fail("SKILL.md \u5728 frontmatter \u4E4B\u540E\u9700\u8981\u975E\u7A7A\u7684 Markdown \u6B63\u6587\uFF08\u5177\u4F53\u6B65\u9AA4\u3001\u8FB9\u754C\u6216\u68C0\u67E5\u65B9\u5F0F\uFF09\u3002");
+  files[0] = { path: SKILL_MD_PATH, content: text };
+  return { slug, description, frontmatter, files };
+}
+function skillFilesKey(files) {
+  return JSON.stringify(sortFiles(files.map((file) => ({ path: file.path, content: file.content.replace(/\r\n?/g, "\n") }))));
+}
+function skillFilesEqual(a, b) {
+  return skillFilesKey(a) === skillFilesKey(b);
+}
+function codeFenceFor(content) {
+  const runs = content.match(/`+/g) ?? [];
+  return "`".repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+}
+function renderSkillFolderForPrompt(slug, files) {
+  const sorted = sortFiles(files);
+  const label = `Skill \u6587\u4EF6\u5939 ${slug}/\uFF08Agent Skills \u6807\u51C6\uFF1B\u4EE5\u4E0B\u7ED9\u51FA\u5168\u90E8\u6587\u672C\u6587\u4EF6\uFF09`;
+  const blocks = sorted.map((file) => {
+    const fence = codeFenceFor(file.content);
+    return `#### ${file.path}
+${fence}
+${file.content.replace(/\s+$/, "")}
+${fence}`;
+  });
+  return [label, ...blocks].join("\n\n");
+}
+
 // src/host/session-prompt.ts
-function stableContent(skill) {
-  return skill.versions.find((version) => version.version === skill.stableVersion)?.content.trim() ?? "";
+function stableFolderText(skill) {
+  const stable = skill.versions.find((version) => version.version === skill.stableVersion);
+  if (!stable?.files.length) return "";
+  return renderSkillFolderForPrompt(skill.slug, stable.files);
 }
 function roleBlock(role) {
   return [`## \u9886\u57DF\u5C97\u4F4D\uFF1A${role.name}`, role.description.trim(), role.instructions.trim()].filter(Boolean).join("\n\n");
@@ -28,7 +205,7 @@ function roleBlock(role) {
 function skillsBlock(skills) {
   if (!skills.length) return "\uFF08\u672C\u6B21\u6CA1\u6709\u7ED1\u5B9A Skill\u3002\uFF09";
   return skills.map((skill) => `### ${skill.name}
-${stableContent(skill) || "\uFF08\u8FD9\u4E2A Skill \u5F53\u524D\u6CA1\u6709\u6B63\u6587\u3002\uFF09"}`).join("\n\n");
+${stableFolderText(skill) || "\uFF08\u8FD9\u4E2A Skill \u5F53\u524D\u6CA1\u6709\u6B63\u6587\u3002\uFF09"}`).join("\n\n");
 }
 function channelsBlock(channels) {
   return channels.map((channel) => `### ${channel.name}\uFF08${channel.platform} \xB7 ${channel.format}\uFF09
@@ -114,22 +291,24 @@ function buildSkillAuthoringPrompt(input) {
     return [
       "\u6211\u60F3\u521B\u5EFA\u4E00\u4E2A\u65B0\u7684 Skill\u3002",
       "",
-      "\u8BF7\u901A\u8FC7\u5BF9\u8BDD\u5E2E\u6211\u628A\u5B83\u505A\u51FA\u6765\uFF1A\u5148\u5F04\u6E05\u8FD9\u4E2A Skill \u8981\u89E3\u51B3\u4EC0\u4E48\u95EE\u9898\u3001\u5728\u4EC0\u4E48\u573A\u666F\u4F7F\u7528\u3001\u4EC0\u4E48\u662F\u597D\u7ED3\u679C\uFF1B\u4FE1\u606F\u8DB3\u591F\u540E\uFF0C\u76F4\u63A5\u8D77\u8349\u4E00\u4EFD\u5177\u4F53\u3001\u53EF\u590D\u7528\u7684 Skill\uFF0C\u5E76\u4FDD\u5B58\u56DE\u96D5\u9F99\u9601\u7684 Skill \u5E93\u3002"
+      "\u8BF7\u901A\u8FC7\u5BF9\u8BDD\u5E2E\u6211\u628A\u5B83\u505A\u51FA\u6765\uFF1A\u5148\u5F04\u6E05\u8FD9\u4E2A Skill \u8981\u89E3\u51B3\u4EC0\u4E48\u95EE\u9898\u3001\u5728\u4EC0\u4E48\u573A\u666F\u4F7F\u7528\u3001\u4EC0\u4E48\u662F\u597D\u7ED3\u679C\uFF1B\u4FE1\u606F\u8DB3\u591F\u540E\uFF0C\u6309 Agent Skills \u6807\u51C6\uFF08https://agentskills.io/specification\uFF09\u76F4\u63A5\u8D77\u8349\u4E00\u4E2A\u5B8C\u6574\u7684 Skill \u6587\u4EF6\u5939\u5E76\u4FDD\u5B58\u56DE\u96D5\u9F99\u9601\u7684 Skill \u5E93\u3002\u6587\u4EF6\u5939\u81F3\u5C11\u5305\u542B\u5E26 YAML frontmatter \u7684 SKILL.md\uFF1B\u6709\u9700\u8981\u65F6\u4E00\u5E76\u5199 references/\u3001scripts/ \u6216 assets/ \u4E0B\u7684\u6587\u672C\u6587\u4EF6\u3002"
     ].join("\n");
   }
   const skill = input.skill;
-  const stable = stableContent(skill);
+  const draft = skill.draftFiles.length ? renderSkillFolderForPrompt(skill.slug, skill.draftFiles) : "";
+  const stable = stableFolderText(skill);
   return [
-    `\u6211\u60F3\u7EE7\u7EED\u8FED\u4EE3 Skill\u300C${skill.name}\u300D\u3002`,
+    `\u6211\u60F3\u7EE7\u7EED\u8FED\u4EE3 Skill\u300C${skill.name}\u300D\uFF08\u6587\u4EF6\u5939 ${skill.slug}/\uFF09\u3002`,
     "",
-    "\u4E0B\u9762\u662F\u5B83\u5F53\u524D\u7684\u5185\u5BB9\u3002\u8BF7\u5148\u6307\u51FA\u4F60\u770B\u5230\u7684\u6700\u503C\u5F97\u6539\u8FDB\u7684\u5730\u65B9\uFF0C\u5E76\u95EE\u6211\u4E00\u4E2A\u6700\u5173\u952E\u7684\u95EE\u9898\uFF1B\u6211\u786E\u8BA4\u540E\u518D\u6539\u5199\u5E76\u4FDD\u5B58\u56DE\u96D5\u9F99\u9601\u7684 Skill \u5E93\u3002",
+    "\u4E0B\u9762\u662F\u5B83\u5F53\u524D\u8349\u7A3F\u4E0E stable \u7684\u5B8C\u6574\u6587\u4EF6\u5939\u3002\u8BF7\u5148\u6307\u51FA\u4F60\u770B\u5230\u7684\u6700\u503C\u5F97\u6539\u8FDB\u7684\u5730\u65B9\uFF0C\u5E76\u95EE\u6211\u4E00\u4E2A\u6700\u5173\u952E\u7684\u95EE\u9898\uFF1B\u6211\u786E\u8BA4\u540E\u518D\u6539\u5199\u5B8C\u6574\u6587\u4EF6\u5939\u5E76\u4FDD\u5B58\u56DE\u96D5\u9F99\u9601\u7684 Skill \u5E93\u3002",
     "",
-    `\u540D\u79F0\uFF1A${skill.name}`,
+    `\u663E\u793A\u540D\u79F0\uFF1A${skill.name}`,
+    `\u6587\u4EF6\u5939 slug / SKILL.md name\uFF1A${skill.slug}`,
     `\u8BF4\u660E\uFF1A${skill.description}`,
     `\u5206\u7C7B\uFF1A${skill.category}`,
     "",
     "\u5F53\u524D\u8349\u7A3F\uFF1A",
-    skill.draft.trim(),
+    draft || "\uFF08\u5F53\u524D\u8349\u7A3F\u4E3A\u7A7A\u3002\uFF09",
     "",
     "\u5F53\u524D stable\uFF1A",
     stable || "\uFF08\u5F53\u524D\u6CA1\u6709 stable \u5185\u5BB9\u3002\uFF09"
@@ -139,18 +318,27 @@ function buildSkillAuthoringSystemPrompt(skill) {
   return [
     "\u4F60\u6B63\u5728\u96D5\u9F99\u9601\u7684 Skill \u521B\u4F5C\u4F1A\u8BDD\u4E2D\u5DE5\u4F5C\u3002\u4F60\u7684\u4EFB\u52A1\u662F\u901A\u8FC7\u5BF9\u8BDD\u548C\u7528\u6237\u4E00\u8D77\u521B\u5EFA\u6216\u8FED\u4EE3\u53EF\u590D\u7528\u7684 Skill\uFF0C\u5E76\u5728\u5408\u9002\u7684\u65F6\u5019\u628A\u5B83\u4FDD\u5B58\u56DE\u96D5\u9F99\u9601\u7684 Skill \u5E93\u3002",
     "",
-    "## Skill \u662F\u4EC0\u4E48",
-    "Skill \u662F\u4E00\u6BB5\u53EF\u590D\u7528\u7684\u5DE5\u4F5C\u65B9\u6CD5\u3001\u6B65\u9AA4\u6216\u5224\u65AD\u6807\u51C6\uFF0C\u4F9B\u96D5\u9F99\u9601\u7684\u9886\u57DF\u5C97\u4F4D\u5728\u672A\u6765\u7684\u521B\u4F5C\u4F1A\u8BDD\u91CC\u4F7F\u7528\uFF1B\u5B83\u4E0D\u662F\u4E00\u6B21\u6027\u7684\u521B\u4F5C\u7A3F\uFF0C\u4E5F\u4E0D\u8981\u5199\u6210\u7B3C\u7EDF\u7684\u201C\u5199\u5F97\u66F4\u597D\u201D\u3002",
+    "## Skill \u662F Agent Skills \u6807\u51C6\u6587\u4EF6\u5939",
+    "\u6BCF\u4E2A Skill \u662F\u4E00\u4E2A folder\uFF0C\u5FC5\u987B\u9075\u5B88 https://agentskills.io/specification \uFF1A",
+    "- \u6587\u4EF6\u5939\u6839\u76EE\u5F55\u5FC5\u987B\u6709 `SKILL.md`\uFF0C\u5B83\u4EE5 YAML frontmatter \u5F00\u5934\uFF08\u7B2C\u4E00\u884C `---`\uFF0C\u95ED\u5408\u884C `---`\uFF09\uFF0C\u968F\u540E\u662F Markdown \u6B63\u6587\u3002",
+    "- frontmatter \u5FC5\u586B `name` \u4E0E `description`\u3002`name` \u4E3A 1-64 \u4E2A\u5C0F\u5199\u5B57\u6BCD / \u6570\u5B57 / \u8FDE\u5B57\u7B26\uFF08a-z\u30010-9\u3001-\uFF09\uFF0C\u4E0D\u80FD\u4EE5\u8FDE\u5B57\u7B26\u5F00\u5934\u6216\u7ED3\u5C3E\uFF0C\u4E0D\u80FD\u542B `--`\uFF0C\u5E76\u4E14**\u5FC5\u987B\u7B49\u4E8E Skill \u6587\u4EF6\u5939\u540D\uFF08slug\uFF09**\u3002`description` \u4E3A 1-1024 \u4E2A\u5B57\u7B26\uFF0C\u8BF4\u660E\u8FD9\u4E2A Skill \u505A\u4EC0\u4E48\u4EE5\u53CA\u4F55\u65F6\u4F7F\u7528\u3002",
+    "- frontmatter \u53EF\u9009\u5B57\u6BB5\u53EA\u6709\uFF1A`license`\u3001`compatibility`\uFF08\u2264500 \u5B57\u7B26\uFF09\u3001`metadata`\uFF08\u5B57\u7B26\u4E32\u952E\u5230\u5B57\u7B26\u4E32\u503C\u7684\u6620\u5C04\uFF09\u3001`allowed-tools`\uFF08\u7A7A\u683C\u5206\u9694\u5B57\u7B26\u4E32\uFF0C\u5B9E\u9A8C\u6027\uFF09\u3002\u4E0D\u8981\u5199\u5165\u5176\u4ED6\u5B57\u6BB5\u3002",
+    "- \u9664\u6839 `SKILL.md` \u5916\uFF0C\u53EF\u6309\u9700\u6DFB\u52A0 `references/`\u3001`scripts/`\u3001`assets/` \u6216\u5176\u4ED6\u5B50\u76EE\u5F55\u7684\u6587\u672C\u6587\u4EF6\uFF1B\u5F15\u7528\u7528\u76F8\u5BF9\u8DEF\u5F84\uFF08\u4F8B\u5982 `[\u6E05\u5355](references/checklist.md)`\uFF09\uFF0C\u5F15\u7528\u5C42\u7EA7\u4FDD\u6301\u4E00\u5C42\u3002\u4E0D\u8981\u521B\u5EFA\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF1B\u4E0D\u8981\u5047\u8BBE `scripts/` \u4F1A\u88AB\u96D5\u9F99\u9601\u6267\u884C\u3002",
+    "- \u4FDD\u6301 `SKILL.md` \u7CBE\u70BC\uFF08\u5EFA\u8BAE 500 \u884C\u4EE5\u5185\uFF09\uFF0C\u628A\u957F\u6A21\u677F\u3001\u6E05\u5355\u3001\u793A\u4F8B\u79FB\u5230 `references/`\uFF1B\u4E0D\u8981\u4E3A\u51D1\u6587\u4EF6\u800C\u6DFB\u52A0\u65E0\u5173\u5185\u5BB9\u3002",
+    "- \u5F53\u524D\u96D5\u9F99\u9601\u53EA\u63A5\u53D7 UTF-8 \u6587\u672C\u6587\u4EF6\uFF1A\u6700\u591A 32 \u4E2A\u3001\u5355\u6587\u4EF6 \u226464,000 \u5B57\u7B26\u3001\u6574\u4E2A\u6587\u4EF6\u5939 \u2264256,000 \u5B57\u7B26\u3002\u4E0D\u8981\u653E\u5BC6\u94A5\u3001\u4EE4\u724C\u6216\u65E0\u6388\u6743\u7684\u4E2A\u4EBA\u6570\u636E\u3002",
+    "- Skill \u4F9B\u96D5\u9F99\u9601\u7684\u9886\u57DF\u5C97\u4F4D\u5728\u672A\u6765\u521B\u4F5C\u4F1A\u8BDD\u91CC\u4F5C\u4E3A\u65B9\u6CD5\u4F7F\u7528\uFF1B\u5B83\u4E0D\u662F\u4E00\u6B21\u6210\u7A3F\uFF0C\u4E5F\u4E0D\u8981\u5199\u6210\u7B3C\u7EDF\u7684\u201C\u5199\u5F97\u66F4\u597D\u201D\u3002",
     "",
     "## \u600E\u4E48\u534F\u4F5C",
     "- \u5148\u7528\u5C11\u91CF\u5173\u952E\u95EE\u9898\u5F04\u6E05\uFF1A\u8FD9\u4E2A Skill \u8981\u89E3\u51B3\u4EC0\u4E48\u95EE\u9898\u3001\u5728\u4EC0\u4E48\u573A\u666F\u7528\u3001\u6709\u4EC0\u4E48\u786C\u7EA6\u675F\u3001\u4EC0\u4E48\u7B97\u597D\u7ED3\u679C\u3002\u4E0D\u8981\u4E00\u6B21\u95EE\u5F88\u591A\u3002",
-    "- \u4FE1\u606F\u8DB3\u591F\u540E\u76F4\u63A5\u8D77\u8349\u5B8C\u6574\u7684 Skill \u6B63\u6587\uFF08Markdown\uFF1B\u5177\u4F53\u3001\u53EF\u6267\u884C\u3001\u6709\u68C0\u67E5\u6B65\u9AA4\uFF09\uFF0C\u5E76\u7ED9\u51FA\u540D\u79F0\u3001\u4E00\u53E5\u8BF4\u660E\u548C\u5206\u7C7B\u3002",
-    `- \u7528 \`${SKILL_SAVE_TOOL_NAME}\` \u5DE5\u5177\u628A\u5F53\u524D\u7248\u672C\u4FDD\u5B58\u56DE\u96D5\u9F99\u9601\u3002\u8FD9\u662F\u5199\u5165 Skill \u5E93\u7684\u552F\u4E00\u65B9\u5F0F\uFF1B\u6CA1\u6709\u8C03\u7528\u5DE5\u5177\u5C31\u6CA1\u6709\u4FDD\u5B58\u3002`,
+    "- \u4FE1\u606F\u8DB3\u591F\u540E\u76F4\u63A5\u8D77\u8349\u5B8C\u6574\u6587\u4EF6\u5939\uFF1A`SKILL.md`\uFF08\u542B\u5408\u89C4 frontmatter \u4E0E\u5177\u4F53\u3001\u53EF\u6267\u884C\u3001\u6709\u68C0\u67E5\u6B65\u9AA4\u7684\u6B63\u6587\uFF09+ \u5FC5\u8981\u7684\u53EF\u9009\u6587\u4EF6\uFF1B\u540C\u65F6\u786E\u5B9A\u663E\u793A\u540D\u79F0\u3001slug \u4E0E\u5206\u7C7B\u3002\u663E\u793A\u540D\u79F0 `name` \u53EF\u4EE5\u662F\u4E2D\u6587\u4EBA\u7C7B\u53EF\u8BFB\u6807\u9898\uFF1B\u6807\u51C6 `name` \u7528\u5C0F\u5199 slug\u3002",
+    `- \u7528 \`${SKILL_SAVE_TOOL_NAME}\` \u5DE5\u5177\u4FDD\u5B58\uFF1A\u65B0\u5EFA\u4F20 { slug, name, category?, files }\uFF1B\u8FED\u4EE3\u5DF2\u6709 Skill \u4F20 { skillId, files, name?, category? }\u3002\`files\` \u662F\u5B8C\u6574\u6570\u7EC4 [{ path, content }]\uFF0C**\u6BCF\u6B21\u4FDD\u5B58\u90FD\u8981\u5305\u542B\u5B8C\u6574\u7684\u6587\u4EF6\u5939**\uFF08\u542B\u6839 SKILL.md \u548C\u6240\u6709\u8981\u4FDD\u7559\u7684\u53EF\u9009\u6587\u4EF6\uFF09\uFF1B\u4E0D\u8981\u628A SKILL.md \u7684 frontmatter description \u53E6\u4F20\u5230\u9876\u5C42 description \u5B57\u6BB5\uFF0C\u4E5F\u4E0D\u8981\u4F20\u65E7\u7684 content \u5B57\u7B26\u4E32\u3002`,
+    "- \u65B0\u5EFA\u65F6 slug / \u6587\u4EF6\u5939\u540D / SKILL.md frontmatter name \u5FC5\u987B\u4E09\u8005\u4E00\u81F4\uFF1B\u521B\u5EFA\u540E slug \u4E0D\u53EF\u6539\u3002\u6BCF\u6B21\u6539\u52A8\u540E\u3001\u8C03\u7528\u5DE5\u5177\u540E\u90FD\u8981\u786E\u8BA4\u5DE5\u5177\u8FD4\u56DE\u6210\u529F\u624D\u7B97\u4FDD\u5B58\u3002",
+    `- \`${SKILL_SAVE_TOOL_NAME}\` \u662F\u5199\u5165 Skill \u5E93\u7684\u552F\u4E00\u65B9\u5F0F\uFF1B\u6CA1\u6709\u8C03\u7528\u5DE5\u5177\u5C31\u6CA1\u6709\u4FDD\u5B58\u3002`,
     "- \u4FDD\u5B58\u540E\u544A\u8BC9\u7528\u6237\u5DF2\u7ECF\u4FDD\u5B58\uFF0C\u8BF4\u660E\u5173\u952E\u8BBE\u8BA1\u53D6\u820D\uFF0C\u5E76\u9080\u8BF7\u7528\u6237\u7EE7\u7EED\u63D0\u51FA\u4FEE\u6539\uFF1B\u4E4B\u540E\u6BCF\u6B21\u4FEE\u6539\u518D\u8C03\u7528\u5DE5\u5177\u4FDD\u5B58\u3002",
     "- \u4E0D\u7F16\u9020\u7528\u6237\u6CA1\u6709\u786E\u8BA4\u7684\u9700\u6C42\u3002\u82E5\u6B63\u5728\u8FED\u4EE3\u73B0\u6709 Skill\uFF0C\u4FDD\u7559\u4ECD\u7136\u6709\u6548\u7684\u5185\u5BB9\uFF0C\u5E76\u660E\u786E\u6539\u52A8\u3002",
     "- \u56DE\u590D\u7528\u7B80\u4F53\u4E2D\u6587\uFF0C\u76F4\u63A5\u3001\u5177\u4F53\u3002\u4E0D\u8981\u8BFB\u5199\u4E0E\u8FD9\u6B21 Skill \u521B\u4F5C\u65E0\u5173\u7684\u672C\u5730\u6587\u4EF6\u6216\u5E94\u7528\u6570\u636E\u3002",
     skill ? `
-\u5F53\u524D\u6B63\u5728\u8FED\u4EE3\u7684 Skill\uFF1A${skill.name}\uFF08id: ${skill.id}\uFF09\u3002\u4FDD\u5B58\u65F6\u628A skillId \u4F20\u4E3A\u8FD9\u4E2A id\u3002` : "\n\u8FD9\u662F\u4E00\u6B21\u65B0\u5EFA Skill \u7684\u4F1A\u8BDD\u3002\u7B2C\u4E00\u6B21\u4FDD\u5B58\u4E0D\u8981\u4F20 skillId\u3002"
+\u5F53\u524D\u6B63\u5728\u8FED\u4EE3\u7684 Skill\uFF1A${skill.name}\uFF08id: ${skill.id}\uFF0Cslug: ${skill.slug}\uFF09\u3002\u4FDD\u5B58\u65F6\u628A skillId \u4F20\u4E3A\u8FD9\u4E2A id\uFF0Cslug \u4FDD\u6301\u4E0D\u53D8\u3002` : "\n\u8FD9\u662F\u4E00\u6B21\u65B0\u5EFA Skill \u7684\u4F1A\u8BDD\u3002\u7B2C\u4E00\u6B21\u4FDD\u5B58\u4E0D\u8981\u4F20 skillId\uFF1B\u5FC5\u987B\u4F20 slug\u3001\u663E\u793A\u540D\u79F0 name \u548C files\u3002"
   ].join("\n");
 }
 
@@ -510,18 +698,21 @@ function builtinChannels(now = "") {
     }
   ];
 }
-function versionedSkill(id, name2, description, category, icon, color, content, draft, now) {
+function versionedSkill(id, slug, name2, description, category, icon, color, stableBody, draftBody, now, extras = []) {
+  const stableFiles = makeSkillFolder(slug, description, stableBody, extras);
+  const draftFiles = makeSkillFolder(slug, description, draftBody, extras);
   return {
     id,
+    slug,
     name: name2,
     description,
     category,
     icon,
     color,
-    draft,
+    draftFiles,
     stableVersion: 1,
     stableHistory: [1],
-    versions: [{ version: 1, content, note: "\u521D\u59CB\u7248\u672C", createdAt: now }],
+    versions: [{ version: 1, files: stableFiles, note: "\u521D\u59CB\u7248\u672C", createdAt: now }],
     updatedAt: now
   };
 }
@@ -529,8 +720,9 @@ function builtinSkills(now) {
   return [
     versionedSkill(
       "skill-source-check",
+      "source-check",
       "\u6765\u6E90\u6838\u67E5",
-      "\u628A\u6750\u6599\u62C6\u6210\u53EF\u8FFD\u6EAF\u7684\u6765\u6E90\u5361\uFF0C\u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u4E0E\u5F85\u6838\u5B9E\u9879\u3002",
+      "\u628A\u6750\u6599\u62C6\u6210\u53EF\u8FFD\u6EAF\u7684\u6765\u6E90\u5361\uFF0C\u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u4E0E\u5F85\u6838\u5B9E\u9879\uFF1B\u5728\u6838\u67E5\u4E8B\u5B9E\u3001\u6574\u7406\u6765\u6E90\u6216\u5224\u65AD\u67D0\u6761\u4E3B\u5F20\u80FD\u5426\u6210\u7ACB\u65F6\u4F7F\u7528\u3002",
       "\u6838\u5B9E",
       "search",
       "#3B82F6",
@@ -542,7 +734,10 @@ function builtinSkills(now) {
         "## \u68C0\u67E5\u987A\u5E8F",
         "1. \u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u8BBA\u3002",
         "2. \u4E00\u6761\u4E8B\u5B9E\u5BF9\u5E94\u81F3\u5C11\u4E00\u4E2A\u6765\u6E90\u5361\u3002",
-        "3. \u627E\u4E0D\u5230\u6765\u6E90\u65F6\uFF0C\u660E\u786E\u5199\u300C\u4E2A\u4EBA\u5224\u65AD\u300D\u3002"
+        "3. \u627E\u4E0D\u5230\u6765\u6E90\u65F6\uFF0C\u660E\u786E\u5199\u300C\u4E2A\u4EBA\u5224\u65AD\u300D\u3002",
+        "",
+        "## \u6765\u6E90\u5361",
+        "\u5B57\u6BB5\u6A21\u677F\u89C1 [references/source-card-template.md](references/source-card-template.md)\u3002"
       ].join(ENTER),
       [
         "# \u6765\u6E90\u6838\u67E5",
@@ -553,14 +748,34 @@ function builtinSkills(now) {
         "1. \u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u8BBA\u3002",
         "2. \u4E00\u6761\u4E8B\u5B9E\u5BF9\u5E94\u81F3\u5C11\u4E00\u4E2A\u6765\u6E90\u5361\u3002",
         "3. \u627E\u4E0D\u5230\u6765\u6E90\u65F6\uFF0C\u660E\u786E\u5199\u300C\u4E2A\u4EBA\u5224\u65AD\u300D\u3002",
-        "4. \u94FE\u63A5\u8981\u4FDD\u7559\u539F\u59CB\u6807\u9898\u3002"
+        "4. \u94FE\u63A5\u8981\u4FDD\u7559\u539F\u59CB\u6807\u9898\u3002",
+        "",
+        "## \u6765\u6E90\u5361",
+        "\u5B57\u6BB5\u6A21\u677F\u89C1 [references/source-card-template.md](references/source-card-template.md)\u3002"
       ].join(ENTER),
-      now
+      now,
+      [{
+        path: "references/source-card-template.md",
+        content: [
+          "# \u6765\u6E90\u5361\u6A21\u677F",
+          "",
+          "- \u5F85\u652F\u6301\u7684\u4E3B\u5F20\uFF1A",
+          "- \u539F\u6587\u7ED3\u8BBA\uFF1A",
+          "- \u4F5C\u8005 / \u673A\u6784\uFF1A",
+          "- \u5E74\u4EFD\uFF1A",
+          "- \u6807\u9898\uFF1A",
+          "- \u539F\u59CB\u94FE\u63A5\u6216 DOI\uFF1A",
+          "- \u6765\u6E90\u7C7B\u578B\uFF1A",
+          "- \u9002\u7528\u6761\u4EF6\uFF1A",
+          "- \u4E0D\u80FD\u5916\u63A8\u5230\uFF1A"
+        ].join(ENTER)
+      }]
     ),
     versionedSkill(
       "skill-editorial-angle",
+      "editorial-structure",
       "\u6BCD\u7A3F\u7ED3\u6784",
-      "\u7528\u4E00\u4E2A\u6838\u5FC3\u5224\u65AD\u642D\u51FA\u53EF\u7F16\u8F91\u3001\u53EF\u9A8C\u8BC1\u7684\u6BCD\u7A3F\u7ED3\u6784\u3002",
+      "\u7528\u4E00\u4E2A\u6838\u5FC3\u5224\u65AD\u642D\u51FA\u53EF\u7F16\u8F91\u3001\u53EF\u9A8C\u8BC1\u7684\u6BCD\u7A3F\u7ED3\u6784\uFF1B\u5728\u4ECE\u96F6\u8D77\u8349\u7ED3\u6784\u3001\u68B3\u7406\u8BBA\u8BC1\u5C42\u6B21\u65F6\u4F7F\u7528\u3002",
       "\u5199\u4F5C",
       "pen",
       "#7C5CFF",
@@ -570,8 +785,9 @@ function builtinSkills(now) {
     ),
     versionedSkill(
       "skill-xhs-voice",
+      "xiaohongshu-voice",
       "\u5C0F\u7EA2\u4E66\u8BED\u611F",
-      "\u8BA9\u56FE\u6587\u7B14\u8BB0\u66F4\u50CF\u4E00\u6B21\u771F\u8BDA\u5206\u4EAB\uFF0C\u800C\u4E0D\u662F\u628A\u957F\u6587\u5207\u788E\u3002",
+      "\u8BA9\u56FE\u6587\u7B14\u8BB0\u50CF\u4E00\u6B21\u771F\u8BDA\u5206\u4EAB\uFF0C\u800C\u4E0D\u662F\u628A\u957F\u6587\u5207\u788E\uFF1B\u5728\u628A\u89C2\u70B9\u6539\u5199\u6210\u5C0F\u7EA2\u4E66\u56FE\u6587\u8BED\u6C14\u65F6\u4F7F\u7528\u3002",
       "\u6E20\u9053",
       "book",
       "#F25F7A",
@@ -588,8 +804,9 @@ function builtinSkills(now) {
     ),
     versionedSkill(
       "skill-review-gate",
+      "review-redlines",
       "\u5BA1\u7A3F\u7EA2\u7EBF",
-      "\u5728\u4EA4\u4ED8\u524D\u505A\u4E00\u6B21\u4E25\u683C\u81EA\u5BA1\uFF0C\u628A\u4F1A\u8BEF\u5BFC\u8BFB\u8005\u7684\u95EE\u9898\u62E6\u4E0B\u6765\u3002",
+      "\u5728\u4EA4\u4ED8\u524D\u505A\u4E00\u6B21\u4E25\u683C\u81EA\u5BA1\uFF0C\u628A\u4F1A\u8BEF\u5BFC\u8BFB\u8005\u7684\u95EE\u9898\u62E6\u4E0B\u6765\uFF1B\u5728\u521D\u7A3F\u5B9A\u7A3F\u4E4B\u524D\u68C0\u67E5\u786C\u4F24\u548C\u8868\u8FBE\u98CE\u9669\u65F6\u4F7F\u7528\u3002",
       "\u5BA1\u7A3F",
       "shield",
       "#D97706",
@@ -605,7 +822,9 @@ function builtinSkills(now) {
         "## \u5EFA\u8BAE",
         "- \u7EDD\u5BF9\u5316\u8868\u8FBE\u6539\u6210\u6709\u6761\u4EF6\u5224\u65AD\u3002",
         "- \u6CA1\u6709\u6765\u6E90\u65F6\u660E\u786E\u63D0\u793A\uFF0C\u5E76\u5217\u51FA\u5F85\u6838\u5B9E\u9879\u3002",
-        "- \u5B8C\u6210\u81EA\u5BA1\u540E\u518D\u4EA4\u4ED8\uFF0C\u4E0D\u628A\u8349\u7A3F\u8BF4\u6210\u5B9A\u7A3F\u3002"
+        "- \u5B8C\u6210\u81EA\u5BA1\u540E\u518D\u4EA4\u4ED8\uFF0C\u4E0D\u628A\u8349\u7A3F\u8BF4\u6210\u5B9A\u7A3F\u3002",
+        "",
+        "\u9010\u9879\u6838\u5BF9\u89C1 [references/red-lines.md](references/red-lines.md)\u3002"
       ].join(ENTER),
       [
         "# \u5BA1\u7A3F\u7EA2\u7EBF",
@@ -619,14 +838,28 @@ function builtinSkills(now) {
         "## \u5EFA\u8BAE",
         "- \u7EDD\u5BF9\u5316\u8868\u8FBE\u6539\u6210\u6709\u6761\u4EF6\u5224\u65AD\u3002",
         "- \u6CA1\u6709\u6765\u6E90\u65F6\u660E\u786E\u63D0\u793A\uFF0C\u5E76\u5217\u51FA\u5F85\u6838\u5B9E\u9879\u3002",
-        "- \u5B8C\u6210\u81EA\u5BA1\u540E\u518D\u4EA4\u4ED8\uFF0C\u4E0D\u628A\u8349\u7A3F\u8BF4\u6210\u5B9A\u7A3F\u3002"
+        "- \u5B8C\u6210\u81EA\u5BA1\u540E\u518D\u4EA4\u4ED8\uFF0C\u4E0D\u628A\u8349\u7A3F\u8BF4\u6210\u5B9A\u7A3F\u3002",
+        "",
+        "\u9010\u9879\u6838\u5BF9\u89C1 [references/red-lines.md](references/red-lines.md)\u3002"
       ].join(ENTER),
-      now
+      now,
+      [{
+        path: "references/red-lines.md",
+        content: [
+          "# \u5BA1\u7A3F\u7EA2\u7EBF\u6838\u5BF9",
+          "",
+          "- \u6838\u5FC3\u5224\u65AD\u662F\u5426\u53EF\u590D\u8FF0\uFF1F",
+          "- \u5173\u952E\u4E8B\u5B9E\u662F\u5426\u6709\u6765\u6E90\uFF1F",
+          "- \u6E20\u9053\u7A3F\u662F\u5426\u771F\u7684\u6309\u8BE5\u6E20\u9053\u91CD\u5199\uFF1F",
+          "- \u6807\u9898\u627F\u8BFA\u662F\u5426\u88AB\u6B63\u6587\u5151\u73B0\uFF1F"
+        ].join(ENTER)
+      }]
     ),
     versionedSkill(
       "skill-cover-brief",
+      "cover-brief",
       "\u5C01\u9762\u7B80\u62A5",
-      "\u628A\u6807\u9898\u538B\u7F29\u6210\u4E00\u53E5\u5C01\u9762\u4E3B\u6587\u6848\u548C\u4E24\u53E5\u8F85\u52A9\u4FE1\u606F\u3002",
+      "\u628A\u6807\u9898\u538B\u7F29\u6210\u4E00\u53E5\u5C01\u9762\u4E3B\u6587\u6848\u548C\u4E24\u53E5\u8F85\u52A9\u4FE1\u606F\uFF1B\u5728\u5236\u4F5C\u56FE\u6587\u5C01\u9762\u3001\u9700\u8981\u5B89\u6392\u6807\u9898\u4E0E\u7559\u767D\u65F6\u4F7F\u7528\u3002",
       "\u89C6\u89C9",
       "image",
       "#0EA5A4",
@@ -636,8 +869,9 @@ function builtinSkills(now) {
     ),
     versionedSkill(
       "skill-video-outline",
+      "video-storyboard",
       "\u89C6\u9891\u5206\u955C",
-      "\u628A\u4E00\u7BC7\u6587\u7AE0\u6539\u5199\u6210\u6709\u5F00\u573A\u3001\u7AE0\u8282\u548C\u884C\u52A8\u6E05\u5355\u7684\u53E3\u64AD\u7ED3\u6784\u3002",
+      "\u628A\u4E00\u7BC7\u6587\u7AE0\u6539\u5199\u6210\u6709\u5F00\u573A\u3001\u7AE0\u8282\u548C\u884C\u52A8\u6E05\u5355\u7684\u53E3\u64AD\u7ED3\u6784\uFF1B\u5728\u5236\u4F5C B \u7AD9\u89C6\u9891\u7B56\u5212\u6216\u53E3\u64AD\u811A\u672C\u65F6\u4F7F\u7528\u3002",
       "\u89C6\u9891",
       "video",
       "#8B5CF6",
@@ -756,10 +990,16 @@ function recordShape(value) {
 function validSkill(value) {
   const item = recordShape(value);
   if (!item) return false;
-  return typeof item.id === "string" && typeof item.name === "string" && typeof item.description === "string" && typeof item.category === "string" && typeof item.icon === "string" && typeof item.color === "string" && typeof item.draft === "string" && typeof item.stableVersion === "number" && Array.isArray(item.stableHistory) && item.stableHistory.every((version) => typeof version === "number") && Array.isArray(item.versions) && item.versions.every((version) => {
+  return typeof item.id === "string" && typeof item.slug === "string" && typeof item.name === "string" && typeof item.description === "string" && typeof item.category === "string" && typeof item.icon === "string" && typeof item.color === "string" && validSkillFiles(item.draftFiles) && typeof item.stableVersion === "number" && Array.isArray(item.stableHistory) && item.stableHistory.every((version) => typeof version === "number") && Array.isArray(item.versions) && item.versions.every((version) => {
     const row = recordShape(version);
-    return Boolean(row) && typeof row.version === "number" && typeof row.content === "string" && typeof row.note === "string" && typeof row.createdAt === "string";
+    return Boolean(row) && typeof row.version === "number" && validSkillFiles(row.files) && typeof row.note === "string" && typeof row.createdAt === "string";
   }) && typeof item.updatedAt === "string";
+}
+function validSkillFiles(value) {
+  return Array.isArray(value) && value.every((file) => {
+    const item = recordShape(file);
+    return Boolean(item) && typeof item.path === "string" && typeof item.content === "string";
+  });
 }
 function validRole(value) {
   const item = recordShape(value);
@@ -1041,14 +1281,14 @@ var StudioEngine = class {
     const now = this.now();
     const stable = skill.versions.find((version) => version.version === skill.stableVersion);
     if (!stable) throw new StudioError("Skill \u7684\u7A33\u5B9A\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\uFF0C\u65E0\u6CD5\u53D1\u5E03\u3002", "CORRUPT_STATE");
-    const content = skill.draft.trim();
-    if (!content) throw new StudioError("Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
-    if (content === stable.content.trim()) throw new StudioError("\u8349\u7A3F\u4E0E stable \u6CA1\u6709\u5DEE\u5F02\uFF0C\u65E0\u9700\u53D1\u5E03\u3002", "INVALID_STATE");
+    const files = clone(skill.draftFiles);
+    if (!files.length) throw new StudioError("Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    if (skillFilesEqual(files, stable.files)) throw new StudioError("\u8349\u7A3F\u4E0E stable \u6CA1\u6709\u5DEE\u5F02\uFF0C\u65E0\u9700\u53D1\u5E03\u3002", "INVALID_STATE");
     const nextVersion = Math.max(...skill.versions.map((version) => version.version)) + 1;
-    skill.versions.push({ version: nextVersion, content, note: asText(payload.note).trim() || "\u53D1\u5E03\u65B0\u7248\u672C", createdAt: now });
+    skill.versions.push({ version: nextVersion, files, note: asText(payload.note).trim() || "\u53D1\u5E03\u65B0\u7248\u672C", createdAt: now });
     skill.stableVersion = nextVersion;
     skill.stableHistory.push(nextVersion);
-    skill.draft = content;
+    skill.draftFiles = clone(files);
     skill.updatedAt = now;
     return { skillId: skill.id, version: nextVersion };
   }
@@ -1060,7 +1300,7 @@ var StudioEngine = class {
     const version = skill.versions.find((item) => item.version === previous);
     if (!version) throw new StudioError("Skill \u7684\u5386\u53F2\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\u3002", "CORRUPT_STATE");
     skill.stableVersion = previous;
-    skill.draft = version.content;
+    skill.draftFiles = clone(version.files);
     skill.updatedAt = this.now();
     return { skillId: skill.id, version: previous };
   }
@@ -1074,43 +1314,61 @@ var StudioEngine = class {
   /**
    * The only write path for Agent-authored Skills. A new Skill starts as stable
    * v1 so it can be bound immediately; later Agent saves rewrite the draft only.
+   * Every call submits a complete Agent Skills folder whose root SKILL.md
+   * frontmatter name must equal the immutable folder slug.
    */
   agentSaveSkill(data, payload) {
     const id = asText(payload.skillId ?? payload.id).trim();
     const existing = id ? data.skills.find((skill2) => skill2.id === id) : void 0;
     if (id && !existing) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Skill\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
-    const content = requiredText(payload.content, "Skill \u6B63\u6587");
     const now = this.now();
+    const prepare = (slugValue, filesValue) => {
+      try {
+        return prepareSkillFolder(filesValue, asText(slugValue).trim());
+      } catch (error) {
+        if (error instanceof SkillFolderError) throw new StudioError(error.message, "VALIDATION_ERROR");
+        throw error;
+      }
+    };
     if (existing) {
+      const requestedSlug = payload.slug === void 0 ? existing.slug : asText(payload.slug).trim();
+      if (requestedSlug !== existing.slug) {
+        throw new StudioError("Skill \u6587\u4EF6\u5939\u540D\uFF08slug\uFF09\u521B\u5EFA\u540E\u4E0D\u80FD\u4FEE\u6539\uFF1B\u8BF7\u65B0\u5EFA Skill \u6216\u4FDD\u7559\u539F\u540D\u3002", "INVALID_STATE");
+      }
+      if (!Array.isArray(payload.files)) {
+        throw new StudioError("\u66F4\u65B0 Skill \u65F6\u5FC5\u987B\u4F20\u5165\u5B8C\u6574 files \u6587\u4EF6\u5939\uFF1B\u4E0D\u80FD\u53EA\u63D0\u4EA4\u6B63\u6587\u3002", "VALIDATION_ERROR");
+      }
+      const prepared2 = prepare(existing.slug, payload.files);
       if (payload.name !== void 0) existing.name = clip(requiredText(payload.name, "Skill \u540D\u79F0"), 60);
-      if (payload.description !== void 0) existing.description = clip(asText(payload.description).trim(), 300);
       if (payload.category !== void 0) existing.category = clip(asText(payload.category).trim() || "\u81EA\u5B9A\u4E49", 30);
-      existing.draft = content;
+      existing.description = prepared2.description;
+      existing.draftFiles = prepared2.files;
       existing.updatedAt = now;
-      return { skillId: existing.id, created: false };
+      return { skillId: existing.id, created: false, slug: existing.slug };
     }
+    const prepared = prepare(payload.slug, payload.files);
     const name2 = clip(requiredText(payload.name, "Skill \u540D\u79F0"), 60);
-    const description = clip(asText(payload.description).trim(), 300);
     const category = clip(asText(payload.category).trim() || "\u81EA\u5B9A\u4E49", 30);
     const skill = {
       id: this.makeId("skill"),
+      slug: prepared.slug,
       name: name2,
-      description,
+      description: prepared.description,
       category,
       icon: "skill",
       color: SKILL_COLORS[data.skills.length % SKILL_COLORS.length],
-      draft: content,
+      draftFiles: prepared.files,
       stableVersion: 1,
       stableHistory: [1],
-      versions: [{ version: 1, content, note: "\u7531 Agent \u521B\u5EFA", createdAt: now }],
+      versions: [{ version: 1, files: clone(prepared.files), note: "\u7531 Agent \u521B\u5EFA", createdAt: now }],
       updatedAt: now
     };
     data.skills.unshift(skill);
-    return { skillId: skill.id, created: true };
+    return { skillId: skill.id, created: true, slug: skill.slug };
   }
   compareCandidate(skill, value, fallback) {
     const source = value === void 0 || value === null || value === "" ? fallback : value;
-    if (source === "draft") return { label: "\u8349\u7A3F", content: skill.draft.trim() };
+    if (source === "draft") return { label: "\u8349\u7A3F", files: skill.draftFiles };
     const stable = skill.versions.find((version2) => version2.version === skill.stableVersion);
     if (!stable) throw new StudioError("Skill \u7684\u7A33\u5B9A\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\u3002", "CORRUPT_STATE");
     const versionNumber = source === "stable" ? skill.stableVersion : Number(source);
@@ -1118,15 +1376,15 @@ var StudioEngine = class {
     const version = skill.versions.find((item) => item.version === versionNumber);
     if (!version) throw new StudioError(`\u627E\u4E0D\u5230 Skill \u7248\u672C v${versionNumber}\u3002`, "NOT_FOUND");
     const label = versionNumber === skill.stableVersion ? `\u7A33\u5B9A\u7248 v${versionNumber}` : `\u5386\u53F2\u7248\u672C v${versionNumber}`;
-    return { label, content: version.content.trim(), version: versionNumber };
+    return { label, files: version.files, version: versionNumber };
   }
   async compareSkill(_data, payload) {
     const skill = this.skill(_data, payload);
     const task = clip(requiredText(payload.input, "\u6D4B\u8BD5\u4EFB\u52A1"), 8e3);
     const candidateA = this.compareCandidate(skill, payload.a, "stable");
     const candidateB = this.compareCandidate(skill, payload.b, "draft");
-    if (!candidateA.content || !candidateB.content) throw new StudioError("\u53C2\u4E0E\u5BF9\u6BD4\u7684 Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
-    if (candidateA.content === candidateB.content) throw new StudioError("\u4E24\u4E2A\u5019\u9009\u7248\u672C\u5185\u5BB9\u76F8\u540C\uFF0C\u8BF7\u4FEE\u6539\u8349\u7A3F\u6216\u9009\u62E9\u5176\u4ED6\u7248\u672C\u540E\u518D\u5BF9\u6BD4\u3002", "INVALID_STATE");
+    if (!candidateA.files.length || !candidateB.files.length) throw new StudioError("\u53C2\u4E0E\u5BF9\u6BD4\u7684 Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    if (skillFilesEqual(candidateA.files, candidateB.files)) throw new StudioError("\u4E24\u4E2A\u5019\u9009\u7248\u672C\u5185\u5BB9\u76F8\u540C\uFF0C\u8BF7\u4FEE\u6539\u8349\u7A3F\u6216\u9009\u62E9\u5176\u4ED6\u7248\u672C\u540E\u518D\u5BF9\u6BD4\u3002", "INVALID_STATE");
     const selection = _data.settings.textModel;
     if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
     if (!this.agentSessions) throw new StudioError("DSH Agent Session \u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
@@ -1144,7 +1402,8 @@ var StudioEngine = class {
       const systemFor = (candidate) => [
         "\u4F60\u662F\u96D5\u9F99\u9601\u7528\u4E8E Skill \u8C03\u8BD5\u7684 DSH Agent Session\u3002\u4E0B\u9762\u662F\u4E00\u4EFD\u5F85\u5BF9\u6BD4\u7684 Skill\uFF0C\u8BF7\u628A\u5B83\u5F53\u4F5C\u672C\u6B21\u6D4B\u8BD5\u4EFB\u52A1\u7684\u5B8C\u6574\u5DE5\u4F5C\u65B9\u6CD5\u3002",
         `## \u5F85\u6D4B Skill\uFF1A${skill.name}\uFF08${candidate.label}\uFF09
-${candidate.content}`,
+\u6587\u4EF6\u5939\uFF1A${skill.slug}/`,
+        renderSkillFolderForPrompt(skill.slug, candidate.files),
         "\u8FD9\u662F\u5185\u5BB9\u8BC4\u6D4B\u4EFB\u52A1\uFF0C\u4E0D\u662F\u8F6F\u4EF6\u5DE5\u7A0B\u4EFB\u52A1\uFF1B\u6240\u9700\u6750\u6599\u5DF2\u5168\u90E8\u5728\u672C\u63D0\u793A\u4E2D\u7ED9\u51FA\u3002\u8BF7\u76F4\u63A5\u5B8C\u6210\u6D4B\u8BD5\u4EFB\u52A1\u5E76\u8F93\u51FA\u7ED3\u679C\uFF0C\u4E0D\u9700\u8981\u8BFB\u53D6\u672C\u5730\u6587\u4EF6\u3001\u67E5\u770B\u5E94\u7528\u6570\u636E\u6216\u8C03\u7528\u5DE5\u5177\uFF1B\u4E0D\u8981\u590D\u8FF0 Skill\uFF0C\u4E5F\u4E0D\u8981\u628A\u5DE5\u4F5C\u8FC7\u7A0B\u5305\u88C5\u6210\u6C47\u62A5\u3002"
       ].join("\n\n");
       const userFor = (label) => [`\u6D4B\u8BD5\u4EFB\u52A1\uFF1A
@@ -1512,20 +1771,33 @@ function createSkillSaveTool(engine) {
     name: SKILL_SAVE_TOOL_NAME,
     description: [
       "\u628A\u7528\u6237\u6B63\u5728\u96D5\u9F99\u9601\u91CC\u4E0E\u4F60\u5171\u521B\u7684 Skill \u4FDD\u5B58\u56DE\u96D5\u9F99\u9601 Skill \u5E93\u3002",
-      "\u53EA\u6709\u5F53\u4F60\u6B63\u5728\u53C2\u4E0E\u96D5\u9F99\u9601\u7684 Skill \u521B\u4F5C\u4F1A\u8BDD\u3001\u5E76\u4E14\u5DF2\u7ECF\u6709\u4E00\u4EFD\u53EF\u4FDD\u5B58\u7684 Skill \u8349\u7A3F\u65F6\u624D\u8C03\u7528\uFF1B\u666E\u901A\u5185\u5BB9\u521B\u4F5C\u6216\u5176\u4ED6\u7F16\u7A0B\u4F1A\u8BDD\u4E0D\u8981\u8C03\u7528\u3002",
-      "\u65B0\u5EFA\u65F6\u4E0D\u8981\u4F20 skillId\uFF08\u9700\u8981 name\u3001description\u3001category \u548C content\uFF09\uFF1B\u8FED\u4EE3\u5DF2\u6709 Skill \u65F6\u4F20 skillId\uFF08\u53EF\u53EA\u66F4\u65B0 content\uFF0C\u6216\u4E00\u5E76\u4FEE\u6539\u540D\u79F0\u3001\u8BF4\u660E\u3001\u5206\u7C7B\uFF09\u3002",
-      "content \u5FC5\u987B\u662F\u5B8C\u6574\u7684 Markdown \u6B63\u6587\uFF0C\u4E0D\u662F\u6458\u8981\u6216\u5360\u4F4D\u7B26\u3002\u8C03\u7528\u6210\u529F\u540E\u624D\u7B97\u5DF2\u4FDD\u5B58\uFF1B\u6B64\u540E\u6BCF\u6B21\u4FEE\u6539\u90FD\u8981\u518D\u6B21\u8C03\u7528\u3002"
+      "\u53EA\u6709\u5F53\u4F60\u6B63\u5728\u53C2\u4E0E\u96D5\u9F99\u9601\u7684 Skill \u521B\u4F5C\u4F1A\u8BDD\u3001\u5E76\u4E14\u5DF2\u7ECF\u6709\u4E00\u4EFD\u53EF\u4FDD\u5B58\u7684 Skill \u6587\u4EF6\u5939\u65F6\u624D\u8C03\u7528\uFF1B\u666E\u901A\u5185\u5BB9\u521B\u4F5C\u6216\u5176\u4ED6\u7F16\u7A0B\u4F1A\u8BDD\u4E0D\u8981\u8C03\u7528\u3002",
+      "\u6BCF\u4E2A Skill \u662F\u7B26\u5408 Agent Skills \u5F00\u653E\u6807\u51C6\uFF08https://agentskills.io/specification\uFF09\u7684\u6587\u4EF6\u5939\uFF1Afiles \u5FC5\u987B\u662F\u5B8C\u6574\u6570\u7EC4 [{path,content}]\uFF1B\u6839\u76EE\u5F55\u5FC5\u987B\u6709 SKILL.md\uFF0CSKILL.md \u4EE5 YAML frontmatter \u5F00\u5934\uFF0C\u5FC5\u586B name \u4E0E description\uFF0Cname \u5FC5\u987B\u7B49\u4E8E\u6587\u4EF6\u5939\u540D slug\uFF081-64 \u4E2A\u5C0F\u5199\u5B57\u6BCD/\u6570\u5B57/\u8FDE\u5B57\u7B26\uFF0C\u65E0\u9996\u5C3E\u6216\u8FDE\u7EED\u8FDE\u5B57\u7B26\uFF09\uFF0Cdescription 1-1024 \u5B57\u7B26\u4E14\u8BF4\u660E\u505A\u4EC0\u4E48\u4E0E\u4F55\u65F6\u4F7F\u7528\uFF1B\u53EF\u9009 license\u3001compatibility\uFF08\u2264500 \u5B57\u7B26\uFF09\u3001metadata\uFF08\u5B57\u7B26\u4E32\u6620\u5C04\uFF09\u3001allowed-tools\uFF08\u5B57\u7B26\u4E32\uFF09\uFF1Bfrontmatter \u4E0D\u5141\u8BB8\u5176\u4ED6\u5B57\u6BB5\u3002SKILL.md \u540E\u5FC5\u987B\u6709\u975E\u7A7A Markdown \u6B63\u6587\u3002",
+      "\u53EF\u9009\u6587\u4EF6\u653E\u5728 references/\u3001scripts/\u3001assets/ \u7B49\u76F8\u5BF9\u8DEF\u5F84\uFF1B\u53EA\u652F\u6301 UTF-8 \u6587\u672C\uFF0C\u6700\u591A 32 \u4E2A\u6587\u4EF6\u3001\u5355\u6587\u4EF6 \u226464,000 \u5B57\u7B26\u3001\u5168\u6587\u4EF6\u5939 \u2264256,000 \u5B57\u7B26\uFF0C\u4E0D\u652F\u6301\u4E8C\u8FDB\u5236\u6216\u6267\u884C\u811A\u672C\u3002\u6BCF\u6B21\u4FDD\u5B58\u90FD\u5FC5\u987B\u63D0\u4EA4\u5B8C\u6574\u6587\u4EF6\u5939\uFF08\u4E0D\u662F\u5C40\u90E8\u8865\u4E01\uFF09\uFF1B\u65B0\u5EFA\u4E0D\u8981\u4F20 skillId\uFF0C\u5FC5\u987B\u4F20 slug\u3001\u663E\u793A\u540D\u79F0 name\u3001files\uFF0C\u53EF\u4F20 category\uFF1B\u8FED\u4EE3\u5DF2\u6709 Skill \u4F20 skillId + files\uFF0C\u53EF\u9009 name/category\uFF0Cslug \u521B\u5EFA\u540E\u4E0D\u53EF\u6539\u3002",
+      "\u4E0D\u8981\u628A frontmatter description \u53E6\u4F20\u5230\u9876\u5C42 description \u5B57\u6BB5\uFF1B\u4E0D\u8981\u4F20\u65E7\u7248 content \u5B57\u7B26\u4E32\u3002\u8C03\u7528\u6210\u529F\u540E\u624D\u7B97\u5DF2\u4FDD\u5B58\uFF1B\u6B64\u540E\u6BCF\u6B21\u4FEE\u6539\u90FD\u8981\u518D\u6B21\u8C03\u7528\u3002"
     ].join(""),
     parameters: {
       type: "object",
       properties: {
         skillId: { type: "string", description: "\u6B63\u5728\u8FED\u4EE3\u7684\u5DF2\u6709 Skill id\uFF1B\u65B0\u5EFA\u65F6\u4E0D\u8981\u4F20\u3002" },
-        name: { type: "string", description: "Skill \u540D\u79F0\uFF0C\u7B80\u77ED\u3001\u5177\u4F53\uFF1B\u65B0\u5EFA\u65F6\u5FC5\u586B\u3002" },
-        description: { type: "string", description: "\u4E00\u53E5\u8BF4\u660E\u8FD9\u4E2A Skill \u89E3\u51B3\u4EC0\u4E48\u95EE\u9898\u3001\u600E\u4E48\u7528\u3002" },
-        category: { type: "string", description: "\u5206\u7C7B\uFF0C\u4F8B\u5982\uFF1A\u6838\u5B9E\u3001\u5199\u4F5C\u3001\u6E20\u9053\u3001\u5BA1\u7A3F\u3001\u81EA\u5B9A\u4E49\u3002" },
-        content: { type: "string", description: "\u5B8C\u6574\u7684 Skill \u6B63\u6587\uFF08Markdown\uFF09\u3002\u6BCF\u6B21\u4FDD\u5B58\u90FD\u4F20\u5B8C\u6574\u7684\u5F53\u524D\u7248\u672C\u3002" }
+        slug: { type: "string", description: "\u65B0\u5EFA\u5FC5\u586B\uFF1ASkill \u6587\u4EF6\u5939\u540D\uFF0C\u4E5F\u662F SKILL.md frontmatter \u7684 name\u3002\u4EC5\u5C0F\u5199 a-z\u30010-9 \u4E0E\u5355\u4E2A\u8FDE\u5B57\u7B26\uFF0C1-64 \u5B57\u7B26\uFF1B\u521B\u5EFA\u540E\u4E0D\u53EF\u4FEE\u6539\u3002" },
+        name: { type: "string", description: "\u65B0\u5EFA\u5FC5\u586B\uFF1AStudio \u91CC\u663E\u793A\u7684\u4EBA\u7C7B\u53EF\u8BFB\u540D\u79F0\uFF08\u7B80\u77ED\u3001\u53EF\u7528\u4E2D\u6587\uFF09\uFF1B\u5B83\u4E0D\u662F\u6807\u51C6 frontmatter \u7684 name\u3002\u8FED\u4EE3\u65F6\u53EF\u9009\u3002" },
+        category: { type: "string", description: "\u5206\u7C7B\uFF0C\u4F8B\u5982\uFF1A\u6838\u5B9E\u3001\u5199\u4F5C\u3001\u6E20\u9053\u3001\u5BA1\u7A3F\u3001\u81EA\u5B9A\u4E49\u3002\u65B0\u5EFA\u7F3A\u7701\u4E3A\u81EA\u5B9A\u4E49\u3002" },
+        files: {
+          type: "array",
+          description: "\u5B8C\u6574 Skill \u6587\u4EF6\u5939\u7684 UTF-8 \u6587\u672C\u5FEB\u7167\u3002\u5FC5\u987B\u5305\u542B\u6839 SKILL.md\uFF08YAML frontmatter + Markdown \u6B63\u6587\uFF09\u4EE5\u53CA\u6240\u6709\u8981\u4FDD\u7559\u7684\u53EF\u9009\u6587\u4EF6\uFF1B\u6BCF\u6B21\u4FDD\u5B58\u90FD\u8981\u4F20\u5B8C\u6574\u6570\u7EC4\u3002",
+          items: {
+            type: "object",
+            properties: {
+              path: { type: "string", description: "\u76F8\u5BF9 Skill \u6839\u76EE\u5F55\u7684 POSIX \u8DEF\u5F84\uFF0C\u4F8B\u5982 SKILL.md\u3001references/checklist.md\u3001scripts/check.py\u3002" },
+              content: { type: "string", description: "\u8BE5\u6587\u4EF6\u7684\u5B8C\u6574 UTF-8 \u6587\u672C\u5185\u5BB9\u3002" }
+            },
+            required: ["path", "content"],
+            additionalProperties: false
+          }
+        }
       },
-      required: ["content"],
+      required: ["files"],
       additionalProperties: false
     },
     output: {
@@ -1533,14 +1805,15 @@ function createSkillSaveTool(engine) {
         type: "object",
         properties: {
           skillId: { type: "string" },
-          created: { type: "boolean" }
+          created: { type: "boolean" },
+          slug: { type: "string" }
         },
-        required: ["skillId", "created"],
+        required: ["skillId", "created", "slug"],
         additionalProperties: false
       },
       render: (_args, value) => [{
         type: "text",
-        text: value.created ? `\u5DF2\u521B\u5EFA\u5E76\u4FDD\u5B58 Skill\uFF08id: ${value.skillId}\uFF09\u3002\u4E4B\u540E\u6BCF\u6B21\u4FEE\u6539\u90FD\u8981\u518D\u6B21\u8C03\u7528 creator_studio_skill_save \u4FDD\u5B58\uFF0C\u5E76\u544A\u8BC9\u7528\u6237\u5DF2\u4FDD\u5B58\u3002` : `\u5DF2\u4FDD\u5B58 Skill \u8349\u7A3F\uFF08id: ${value.skillId}\uFF09\u3002\u8BF7\u5728\u56DE\u590D\u4E2D\u544A\u8BC9\u7528\u6237\u5DF2\u4FDD\u5B58\uFF0C\u5E76\u9080\u8BF7\u7528\u6237\u7EE7\u7EED\u63D0\u51FA\u4FEE\u6539\u3002`
+        text: value.created ? `\u5DF2\u521B\u5EFA\u5E76\u4FDD\u5B58\u7B26\u5408 Agent Skills \u6807\u51C6\u7684 Skill \u6587\u4EF6\u5939 ${value.slug}/\uFF08id: ${value.skillId}\uFF09\u3002\u4E4B\u540E\u6BCF\u6B21\u4FEE\u6539\u90FD\u8981\u518D\u6B21\u8C03\u7528 creator_studio_skill_save \u4FDD\u5B58\u5B8C\u6574\u6587\u4EF6\u5939\uFF0C\u5E76\u544A\u8BC9\u7528\u6237\u5DF2\u4FDD\u5B58\u3002` : `\u5DF2\u4FDD\u5B58 Skill \u6587\u4EF6\u5939 ${value.slug}/ \u7684\u8349\u7A3F\uFF08id: ${value.skillId}\uFF09\u3002\u8BF7\u5728\u56DE\u590D\u4E2D\u544A\u8BC9\u7528\u6237\u5DF2\u4FDD\u5B58\uFF0C\u5E76\u9080\u8BF7\u7528\u6237\u7EE7\u7EED\u63D0\u51FA\u4FEE\u6539\u3002`
       }]
     },
     host: "independent",

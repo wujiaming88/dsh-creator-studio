@@ -1,12 +1,22 @@
-import type { ChannelPack, Skill } from '../shared/types';
+import type { ChannelPack, Skill, SkillFile } from '../shared/types';
 import { ICON_PATHS } from './icons';
 
-export function stableContentOf(skill: Skill): string {
-  return skill.versions.find(version => version.version === skill.stableVersion)?.content ?? '';
+export function stableFilesOf(skill: Skill): SkillFile[] {
+  return skill.versions.find(version => version.version === skill.stableVersion)?.files ?? [];
+}
+
+export function skillFilesKey(files: SkillFile[]): string {
+  return JSON.stringify([...files]
+    .map(file => ({ path: file.path, content: file.content.replace(/\r\n?/g, '\n') }))
+    .sort((a, b) => (a.path === 'SKILL.md' ? -1 : b.path === 'SKILL.md' ? 1 : a.path < b.path ? -1 : a.path > b.path ? 1 : 0)));
+}
+
+export function skillMdText(files: SkillFile[]): string {
+  return files.find(file => file.path === 'SKILL.md')?.content ?? '';
 }
 
 export function isSkillDraftChanged(skill: Skill): boolean {
-  return skill.draft.trim() !== stableContentOf(skill).trim();
+  return skillFilesKey(skill.draftFiles) !== skillFilesKey(stableFilesOf(skill));
 }
 
 const ROLE_TONES = ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6', '#EC4899'];
@@ -211,7 +221,9 @@ export function createCore(React: any) {
     PageHeading,
     Field,
     Modal,
-    stableContentOf,
+    stableFilesOf,
+    skillFilesKey,
+    skillMdText,
     isSkillDraftChanged,
   };
 }

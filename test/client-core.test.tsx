@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createSeedData } from '../src/host/seed';
 import { createClientPlugin } from '../src/client/factory';
 import { ICON_PATHS } from '../src/client/icons';
-import { isSkillDraftChanged, roleInitial, roleTone, stableContentOf } from '../src/client/core';
+import { isSkillDraftChanged, roleInitial, roleTone, skillFilesKey, skillMdText, stableFilesOf } from '../src/client/core';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -32,8 +32,14 @@ describe('core UI components and helpers', () => {
   it('derives stable Skill content, draft state, role tones and initials', () => {
     const data = seed();
     const skill = data.skills[0];
-    expect(stableContentOf(skill)).toContain('一条事实对应至少一个来源卡');
-    expect(stableContentOf({ ...skill, versions: [], stableVersion: 99 })).toBe('');
+    const stableFiles = stableFilesOf(skill);
+    expect(skillMdText(stableFiles)).toContain('一条事实对应至少一个来源卡');
+    expect(stableFiles.map(file => file.path)).toEqual(['SKILL.md', 'references/source-card-template.md']);
+    expect(skillMdText(stableFilesOf({ ...skill, versions: [], stableVersion: 99 }))).toBe('');
+    expect(stableFilesOf({ ...skill, versions: [], stableVersion: 99 })).toEqual([]);
+    expect(skillFilesKey(stableFiles)).toBe(skillFilesKey([...stableFiles].reverse()));
+    expect(skillFilesKey([{ path: 'SKILL.md', content: 'a\r\nb' }])).toBe(skillFilesKey([{ path: 'SKILL.md', content: 'a\nb' }]));
+    expect(skillFilesKey(stableFiles)).not.toBe(skillFilesKey(skill.draftFiles));
     expect(isSkillDraftChanged(skill)).toBe(true);
     expect(isSkillDraftChanged(data.skills[1])).toBe(false);
     expect(roleTone({ name: '大模型研究' })).toMatch(/^#/);

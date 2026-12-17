@@ -9,7 +9,7 @@
 v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + 岗位 / Skill / 渠道管理**：
 
 1. **岗位**：领域主理人（`name / description / instructions / skillIds / execution`）。在管理表单里设定；创作时只选一位。绑定 Skill 的 stable 正文进入会话上下文。
-2. **Skill**：可复用的方法。**新建与迭代都由 Agent 在原生 DSH 会话里完成**；UI 只读展示，并提供发布、回滚、删除与 A/B 调试，没有名称 / 正文编辑表单。Agent 通过全局工具 `creator_studio_skill_save` 调 `skill.agentSave` 写入草稿；发布 / 回滚仍由用户在 Studio 点击。
+2. **Skill**：符合 [Agent Skills 开放标准](https://agentskills.io/specification) 的可复用方法文件夹。每个 Skill 以 `<slug>/SKILL.md` 为必需入口（YAML frontmatter + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等相对路径的 UTF-8 文本资源。**新建与迭代都由 Agent 在原生 DSH 会话里完成**，通过全局工具 `creator_studio_skill_save` 提交完整 `files: [{path, content}]` 并调 `skill.agentSave` 写入草稿；UI 只读展示**整个文件夹**，并提供发布、回滚、删除与 A/B 调试，没有名称 / 正文编辑表单。发布 / 回滚仍由用户在 Studio 点击。
 3. **进行创作**：用户写想法（同时给背景、诉求、方向），选岗位与渠道 → `creation.start` 启动**任务书会话** → 用户回雕龙阁审阅 / 修改任务书 → 点「确认并开始创作」才启动**执行会话**。执行会话首条 user message 带入已确认任务书、岗位设定、stable Skills、渠道上下文与完整工作方式；创作、自审、修订与最终确认都在这一条原生会话里继续。Studio 不保存稿件、不做审稿 / 确认 / 导出 / 内容库 / 媒体。
 
 - **数据当前为 v6**（`StudioData.version = 6`）。只接受最新结构，不迁移旧数据；v5 或缺少当前字段的数据会被 `isStudioData` 拒绝并报 `CORRUPT_STATE`。
@@ -20,7 +20,7 @@ v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + 岗位 / Skill / 
 - **模型**：`settings.textModel` 来自 `model.catalog`；未选择报 `MODEL_NOT_CONFIGURED`；没有 Agent Session bridge 报 `MODEL_UNAVAILABLE`；Agent Session 错误保留其 code；其他映射为 `MODEL_ERROR`。不静默回退到本地模板或一次性 LLM。
 - **岗位**字段为 `id, name, description, instructions, skillIds, revision, updatedAt, execution`；`execution = { environmentId: 'dsh', agentId: string | null }`（目前只支持 DSH；null = 默认 Agent）。颜色 / 首字由 name 派生。
 - **渠道**字段为 `id, name, platform, format, color, context, revision, updatedAt`；`context` 是纯自然语言并进入任务书与执行会话的渠道上下文，没有数字长度校验。至少保留一个岗位 / 一个渠道；仍被岗位绑定的 Skill 不可删除。
-- **Skill**：`draft` 与 `stableVersion` 分离；`stableHistory` 记录稳定指针栈；`versions` 永不覆盖；发布需草稿与 stable 不同；回滚只回上一稳定版；`skill.agentSave` 新建即 stable v1，之后只写 draft 与可选元数据，不自动发布。A/B 通过真实 DSH Agent Session 做 A/B，可选用第三个 judge；不改写 Skill，不写回任何稿件。
+- **Skill 数据**：`id, slug, name, description, category, icon, color, draftFiles, stableVersion, stableHistory, versions[{version, files, note, createdAt}], updatedAt`。`slug` 是标准 `name` 与文件夹名（1-64 个小写 a-z / 0-9 / 单连字符，创建后不可变）；`name` 是 Studio 的中文显示标题；`description` 来自 SKILL.md frontmatter；`files` 只保存 UTF-8 文本（最多 32 个、单路径 ≤200、单文件 ≤64,000 字符、全目录 ≤256,000 字符；路径必须为 POSIX 相对路径）。`draftFiles` 与 `stableVersion` 分离；`stableHistory` 记录稳定指针栈；`versions` 永不覆盖；发布需整个文件夹草稿与 stable 不同；回滚只回上一稳定版；`skill.agentSave` 新建即 stable v1，之后只写 draftFiles 与可选显示元数据，不自动发布。A/B 通过真实 DSH Agent Session 做 A/B，可选用第三个 judge；不改写 Skill，不写回任何稿件。
 - **UI 控件优先**：减少说明文字、标签堆叠与长表单；用选择器 / 开关 / toggle / 徽章 / 适量图标表达。新增仅图标按钮必须有 `aria-label` 与 `title`；沿用 `core.Modal` 的可访问对话框契约。固定 **Retool · 暖炭与骨白** 浅色主题。
 
 ## 开发流程（强制）
@@ -64,7 +64,8 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 | `src/shared/types.ts` | v6 数据模型：岗位、Skill、渠道、设置与 `CreationRecord`（任务书 + 会话 id）；无稿件 |
 | `src/shared/constants.ts` | API 前缀、产品名、两个工具名常量 |
 | `src/host/studio.ts` | `StudioEngine`：种子 / 校验 / 持久化 / 串行 dispatch，两段式 creation 与 Skill 动作 |
-| `src/host/seed.ts` | v6 初始数据：4 个领域岗位、6 个写作 / 核实 Skills、3 个渠道 |
+| `src/host/skill-folder.ts` | Agent Skills 文件夹校验、规范化、比较与 prompt 渲染（SKILL.md frontmatter、路径与资源上限） |
+| `src/host/seed.ts` | v6 初始数据：4 个领域岗位、6 个写作 / 核实 Skills（符合标准的文件夹，含 references 示例）、3 个渠道 |
 | `src/host/agent-session.ts` | DSH 原生会话桥：A/B 一次性读取、任务书 / 执行 / 作者化的长驻 launch 与标题 |
 | `src/host/session-prompt.ts` | 任务书、执行、Skill 作者化三种首条 durable user message 与系统强调 |
 | `src/host/brief-tool.ts` / `skill-tool.ts` | 两个全局工具的定义、校验、调用 `engine.dispatch` |
@@ -84,7 +85,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 2. **Host 是校验最终关口**；UI disabled / tooltip 不替代引擎校验。`brief.submit` 是工具专用路径（不暴露给 UI），以 `briefSessionId` 找 creation；`creation.execute` 只能由用户确认 / 修改后触发。
 3. **两段式生命周期**：`creation.start` → 写 `CreationRecord(brief:null, briefSessionId)` → `brief.submit` 保存草稿（可重复覆盖）→ 用户点击「确认并开始创作」→ `creation.execute` 重新读取**当前**岗位 / 渠道 / 文本模型 / stable Skills → 写 `executionSessionId` / `executionAgentPreset` / `executedAt`。之后 `brief.submit` 与该 creation 的第二次 execute 都被拒绝。执行后内容留在原生会话里，不写回 Studio。
 4. **Agent Session 错误映射**：预设不可用 `AGENT_PRESET_UNAVAILABLE`；建会话 / 工作目录失败 `SESSION_CREATE_FAILED`；A/B 运行失败 `SESSION_FAILED`；中断 `SESSION_ABORTED`；空结果 `EMPTY_RESPONSE`；launch 后 follow-up 失败 `SESSION_START_FAILED`；judge 输出不合法 `MODEL_OUTPUT_INVALID`。session 出错不创建新的 creation / 不标记执行已启动。
-5. **Skill**：`draft` 与 `stable` 分离；`publish` 只在有差异时递增版本并追加 `stableHistory`；`rollback` 只能回上一稳定版并还原 draft；`skill.agentSave` 唯一 Agent 写入路径（新建 stable=v1 draft=content；之后只改 draft / 元数据）；`skill.compare` 用 A/B（+ 可选 judge）真实会话输出与 usage，不写回 Skill。
+5. **Skill 文件夹与 Agent Skills 标准**：Host `src/host/skill-folder.ts` 是唯一标准校验器；任何 `files` 写入都必须通过 `prepareSkillFolder`：必需根 `SKILL.md`、frontmatter 仅允许 `name/description/license/compatibility/metadata/allowed-tools`、`name` 必须等于 slug 并遵守命名规则、description 1-1024 字符、compatibility ≤500、metadata 为字符串映射、allowed-tools 为字符串、正文非空；未知字段与缺少 `SKILL.md` 均 `VALIDATION_ERROR`。Prompt 按文件夹渲染 stable Skills（`SKILL.md` + 所有文本资源），A/B 也使用整个文件夹；执行时只注入 stable，不泄露 draft。`draftFiles` 与 `stable` 分离；`publish` 只在文件夹有差异时递增版本并追加 `stableHistory`；`rollback` 只能回上一稳定版并还原 `draftFiles`；`skill.agentSave` 唯一 Agent 写入路径（新建需 slug、显示 name 与 files，stable=v1=draftFiles；之后只改 draftFiles / 显示 name/category，slug 不可变且每次必须提交完整 files）。`skill.compare` 用 A/B（+ 可选 judge）真实会话输出与 usage，不写回 Skill。官方标准：<https://agentskills.io/specification>；本项目不执行 scripts/、不保存二进制文件。
 6. **数据目录**：`studioRoot` 默认 `$DSH_PROFILE_DIR/data/creator-studio`（profile 模式）否则 `~/.dsh/creator-studio`；状态文件 `studio.json` 是 `version: 6`；原生会话工作目录在 `<root>/sessions/<session-id>`；所有测试 / benchmark 用 `mkdtemp`。不写旧版本迁移 / 兼容补齐。
 7. **DSH 集成**：Host 通过可选 `ctx.get(...)` 取服务；`inject = ['webServer','tools']`。两个工具用标准 JSON Schema、`host: 'independent'`，在 root tools 注册。Client 通过 `slots.inject('main' | 'sidebar.panellist')` 注册；`inject = ['slots','uiWorkspace','sessions']`，打开会话前用 `sessions.refresh()` 等列表知道 id 再 `uiWorkspace.openSession(id)`。路由 `kind: 'prefix'`, `auth: 'required'`。
 8. **主题与可访问性**：固定浅色 Retool 暖炭 / 骨白；token 集中在 `styles.ts .cs-shell`；Modal 使用 `core.Modal`；按钮保持 `<button>`，渠道选择用 `aria-pressed`，Switch 用 `role="switch"` + `aria-checked`；仅图标按钮必须有 `aria-label` 与 `title`。

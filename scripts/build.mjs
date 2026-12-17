@@ -24,6 +24,10 @@ await build({
   entryPoints: [path.join(root, 'src/index.ts')],
   format: 'esm',
   platform: 'node',
+  // Host plugins are loaded as ESM. Bundling yaml's CJS build would inject a
+  // dynamic `require("process")` that the DSH ESM loader cannot satisfy, so the
+  // declared runtime dependency stays external and is installed with the bundle.
+  external: ['yaml'],
   outfile: path.join(outdir, 'index.js'),
 });
 

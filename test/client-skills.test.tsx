@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
-import { stableContentOf } from '../src/client/core';
+import { stableFilesOf } from '../src/client/core';
 import { uiSnapshot, UI_NOW } from './client-support';
 
 const ui = createClientPlugin(React);
@@ -46,7 +46,19 @@ describe('SkillsPage read-only library', () => {
     setup(snapshot);
     expect(screen.getByRole('heading', { name: 'Skill' })).toBeTruthy();
     expect(screen.getByLabelText('Skill 列表')).toBeTruthy();
-    expect((screen.getByLabelText('Skill 正文') as HTMLElement).textContent).toBe(snapshot.skills[0].draft);
+    const first = snapshot.skills[0];
+    const firstMd = first.draftFiles.find(file => file.path === 'SKILL.md')!.content;
+    const fileNav = screen.getByRole('navigation', { name: 'Skill 文件' });
+    expect(within(fileNav).getByText('source-check/')).toBeTruthy();
+    expect(within(fileNav).getByRole('button', { name: '查看文件 SKILL.md' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Skill 文件 SKILL.md') as HTMLElement).textContent).toBe(firstMd);
+    expect(firstMd).toContain('name: source-check');
+    expect(screen.getByText('source-check/SKILL.md')).toBeTruthy();
+    fireEvent.click(within(fileNav).getByRole('button', { name: '查看文件 references/source-card-template.md' }));
+    expect(within(fileNav).getByRole('button', { name: '查看文件 references/source-card-template.md' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Skill 文件 references/source-card-template.md') as HTMLElement).textContent).toContain('# 来源卡模板');
+    expect(screen.getByText('source-check/references/source-card-template.md')).toBeTruthy();
+    expect(screen.queryByLabelText('Skill 文件 SKILL.md')).toBeNull();
     expect(screen.queryByDisplayValue('来源核查')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByText('草稿未发布')).toBeTruthy();
@@ -60,7 +72,8 @@ describe('SkillsPage read-only library', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /母稿结构/ }));
     expect(screen.getByText('草稿与 stable 一致')).toBeTruthy();
-    expect((screen.getByLabelText('Skill 正文') as HTMLElement).textContent).toBe(snapshot.skills[1].draft);
+    expect((screen.getByLabelText('Skill 文件 SKILL.md') as HTMLElement).textContent).toBe(snapshot.skills[1].draftFiles.find(file => file.path === 'SKILL.md')!.content);
+    expect(within(screen.getByRole('navigation', { name: 'Skill 文件' })).getByText('editorial-structure/')).toBeTruthy();
     expect(screen.getByText('还没有说明')).toBeTruthy();
     expect((screen.getByRole('button', { name: /发布 stable/ }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -133,11 +146,14 @@ describe('SkillsPage read-only library', () => {
   it('publishes and rolls back through engine actions', async () => {
     const snapshot = uiSnapshot();
     const skill = snapshot.skills[0];
-    const v2 = { version: 2, content: '# 来源核查\n\n第二版正文。', note: '第二版', createdAt: UI_NOW };
+    const v2Files = stableFilesOf(skill).map(file => file.path === 'SKILL.md'
+      ? { ...file, content: `${file.content.trimEnd()}\n\n## 第二版\n\n第二版正文。\n` }
+      : { ...file });
+    const v2 = { version: 2, files: v2Files, note: '第二版', createdAt: UI_NOW };
     skill.versions.push(v2);
     skill.stableVersion = 2;
     skill.stableHistory = [1, 2];
-    skill.draft = `${v2.content}\n草稿补充。`;
+    skill.draftFiles = v2Files.map(file => file.path === 'SKILL.md' ? { ...file, content: `${file.content.trimEnd()}\n\n草稿补充。\n` } : { ...file });
     const { runAction } = setup(snapshot);
     expect((screen.getByRole('button', { name: /回滚上一版/ }) as HTMLButtonElement).disabled).toBe(false);
     runAction.mockResolvedValueOnce({ snapshot, result: { version: 3 } });
@@ -231,11 +247,12 @@ describe('SkillCompareModal', () => {
 
   it('renders a tie verdict without optional summary/reasons and falls back when the draft equals stable', async () => {
     const snapshot = uiSnapshot();
-    const baseContent = stableContentOf(snapshot.skills[0]);
-    snapshot.skills[0].versions.push({ version: 2, content: `${baseContent}\n\n第二版补充。`, note: '第二版', createdAt: UI_NOW });
+    const baseFiles = stableFilesOf(snapshot.skills[0]);
+    const v2Files = baseFiles.map(file => file.path === 'SKILL.md' ? { ...file, content: `${file.content.trimEnd()}\n\n第二版补充。\n` } : { ...file });
+    snapshot.skills[0].versions.push({ version: 2, files: v2Files, note: '第二版', createdAt: UI_NOW });
     snapshot.skills[0].stableVersion = 2;
     snapshot.skills[0].stableHistory = [1, 2];
-    snapshot.skills[0].draft = snapshot.skills[0].versions[1].content;
+    snapshot.skills[0].draftFiles = v2Files;
     const { runAction } = setup(snapshot);
     fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
     expect((screen.getByLabelText('A 版本') as HTMLSelectElement).value).toBe('2');

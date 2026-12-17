@@ -37,6 +37,8 @@ const pageScreenshots = [
   'v03-roles.png',
   'v03-role-editor.png',
   'v03-skills.png',
+  'v03-skill-reference.png',
+  'v03-skill-created.png',
   'v03-skill-compare.png',
   'v03-capabilities.png',
   'v03-model-modal.png',
@@ -66,6 +68,10 @@ const requiredRuntimeClasses = [
   '.cs-composerBar',
   '.cs-inlineNotice',
   '.cs-sessionRow',
+  '.cs-skillFolder',
+  '.cs-skillTree',
+  '.cs-skillFileButton',
+  '.cs-skillFilePane',
 ] as const;
 
 describe('DESIGN.md contract · v0.3', () => {
@@ -84,6 +90,8 @@ describe('DESIGN.md contract · v0.3', () => {
     // v0.3 removed the old content pipeline; DESIGN must keep the red lines visible.
     expect(design).toContain('不要恢复内容库、创作流、审稿、人工确认、导出 ZIP、媒体库或素材生成');
     expect(design).toContain('不要在 UI 里给 Skill 名称 / 正文编辑表单');
+    expect(design).toContain('agentskills.io/specification');
+    expect(design).toContain('Skill 文件 {path}');
     for (const cls of requiredRuntimeClasses) expect(design).toContain(cls);
   });
 
@@ -125,6 +133,7 @@ describe('DESIGN.md contract · v0.3', () => {
     expect(agents).toContain('页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录');
     expect(agents).toContain('只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成');
     expect(agents).toContain('页面完成门禁');
+    expect(agents).toContain('agentskills.io/specification');
     expect(readme).toContain('DESIGN.md');
     expect(readme).toContain('docs/UI-ACCEPTANCE.md');
     expect(readme).toContain('design:check');

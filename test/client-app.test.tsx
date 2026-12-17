@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
-import { stableContentOf } from '../src/client/core';
+import { isSkillDraftChanged } from '../src/client/core';
 import { addCreation, uiBrief, uiSnapshot } from './client-support';
 
 const ui = createClientPlugin(React);
@@ -71,7 +71,7 @@ describe('App shell and navigation', () => {
     render(<fresh.App __api={makeApi(snapshot)} __view="roles" />);
     expect(await screen.findByRole('heading', { name: '岗位' })).toBeTruthy();
     expect(navButton('创作 1').getAttribute('aria-label')).toBe('创作 1');
-    const dirtyCount = snapshot.skills.filter(skill => skill.draft.trim() !== stableContentOf(skill).trim()).length;
+    const dirtyCount = snapshot.skills.filter(isSkillDraftChanged).length;
     expect(dirtyCount).toBeGreaterThan(0);
     expect(within(navButton('创作 1')).getByText('待确认')).toBeTruthy();
     expect(within(navButton(`Skill ${dirtyCount}`)).getByText('待发布')).toBeTruthy();

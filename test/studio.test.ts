@@ -5,6 +5,7 @@ import path from 'node:path';
 import { StudioEngine, errorMessage } from '../src/host/studio';
 import { AgentSessionError } from '../src/host/agent-session';
 import { createSeedData } from '../src/host/seed';
+import { makeSkillFolder, skillMdOf } from '../src/host/skill-folder';
 import {
   TEST_TEXT_MODEL,
   configureTestModel,
@@ -89,11 +90,12 @@ describe('StudioEngine v6 seed and persistence', () => {
     const f = await fixture();
     const first = await f.engine.snapshot();
     first.roles[0].name = '被调用方改动';
-    first.skills[0].draft = '被改动';
+    first.skills[0].draftFiles = [{ ...first.skills[0].draftFiles[0], content: '被改动' }];
     first.channels[0].name = '改掉';
     const second = await f.engine.snapshot();
     expect(second.roles[0].name).toBe('大模型研究');
-    expect(second.skills[0].draft).toContain('链接要保留原始标题');
+    expect(skillMdOf(second.skills[0].draftFiles)).toContain('链接要保留原始标题');
+    expect(second.skills[0].draftFiles.some(file => file.path === 'references/source-card-template.md')).toBe(true);
     expect(second.channels[0].name).toBe('小红书图文');
 
     await f.engine.dispatch({ type: 'role.save', payload: { roleId: 'role-ai-product', description: '更新后的领域简介' } });
@@ -160,7 +162,10 @@ describe('StudioEngine v6 seed and persistence', () => {
     push(draft => { draft.roles[0].execution.agentId = 42; });
     push(draft => { draft.roles[0].updatedAt = null; });
     push(draft => { draft.skills = {}; });
-    push(draft => { delete draft.skills[0].draft; });
+    push(draft => { delete draft.skills[0].draftFiles; });
+    push(draft => { delete draft.skills[0].slug; });
+    push(draft => { draft.skills[0].versions[0].files = 'not-an-array'; });
+    push(draft => { delete draft.skills[0].versions[0].files; });
     push(draft => { draft.skills[0].stableHistory = ['1']; });
     push(draft => { draft.skills[0].versions[0].note = 7; });
     push(draft => { draft.channels = {}; });
@@ -314,10 +319,16 @@ describe('StudioEngine Skill lifecycle and Agent save path', () => {
     expect(saved).toMatchObject({ stableVersion: 2, stableHistory: [1, 2] });
     expect(saved.versions.map(version => version.version)).toEqual([1, 2]);
     expect(saved.versions[1].note).toBe('发布新版本');
-    expect(saved.versions[1].content).toBe(saved.draft);
+    expect(saved.versions[1].files).toEqual(saved.draftFiles);
     await expect(resultOf(f.engine, 'skill.publish', { skillId: before.id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    const notePublished = await resultOf<{ version: number }>(f.engine, 'skill.agentSave', { skillId: before.id, content: `${before.draft}\n5. 增加可核对的时间。`, description: '更新说明' });
-    expect(notePublished).toEqual({ skillId: before.id, created: false });
+    const nextFiles = makeSkillFolder(
+      'source-check',
+      '更新后的核查方法；在发布前核对事实时使用。',
+      '# 来源核查\n\n新的稳定核查方法。\n\n- 增加可核对的时间。',
+      [{ path: 'references/dates.md', content: '# 日期记录\n\n- 记录每一条来源的时间。' }],
+    );
+    const notePublished = await resultOf<{ version: number }>(f.engine, 'skill.agentSave', { skillId: before.id, files: nextFiles });
+    expect(notePublished).toEqual({ skillId: before.id, created: false, slug: 'source-check' });
     await resultOf(f.engine, 'skill.publish', { skillId: before.id, note: ' 加入时间线 ' });
     saved = (await f.engine.snapshot()).skills.find(skill => skill.id === before.id)!;
     expect(saved.versions[2].note).toBe('加入时间线');
@@ -327,7 +338,7 @@ describe('StudioEngine Skill lifecycle and Agent save path', () => {
     saved = (await f.engine.snapshot()).skills.find(skill => skill.id === before.id)!;
     expect(saved.stableVersion).toBe(2);
     expect(saved.stableHistory).toEqual([1, 2]);
-    expect(saved.draft).toBe(saved.versions.find(version => version.version === 2)!.content);
+    expect(saved.draftFiles).toEqual(saved.versions.find(version => version.version === 2)!.files);
     await resultOf(f.engine, 'skill.rollback', { skillId: before.id });
     await expect(resultOf(f.engine, 'skill.rollback', { skillId: before.id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await expect(resultOf(f.engine, 'skill.publish', { skillId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -341,7 +352,13 @@ describe('StudioEngine Skill lifecycle and Agent save path', () => {
     await resultOf(f.engine, 'role.save', { roleId: 'role-cloud-native', skillIds: [] });
     await resultOf(f.engine, 'role.save', { roleId: 'role-ai-product', skillIds: [] });
     await resultOf(f.engine, 'role.save', { roleId: 'role-software-architecture', skillIds: [] });
-    const created = await resultOf<{ skillId: string }>(f.engine, 'skill.agentSave', { name: '新方法', description: '说明', category: '写作', content: '# 新方法\n\n- 先问目标。' });
+    const created = await resultOf<{ skillId: string; slug: string }>(f.engine, 'skill.agentSave', {
+      slug: 'new-method',
+      name: '新方法',
+      category: '写作',
+      files: makeSkillFolder('new-method', '用于测试的新方法；在测试场景使用。', '# 新方法\n\n- 先问目标。'),
+    });
+    expect(created.slug).toBe('new-method');
     await resultOf(f.engine, 'skill.delete', { skillId: created.skillId });
     expect((await f.engine.snapshot()).skills.some(skill => skill.id === created.skillId)).toBe(false);
     await expect(resultOf(f.engine, 'skill.delete', { skillId: created.skillId })).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -349,32 +366,56 @@ describe('StudioEngine Skill lifecycle and Agent save path', () => {
 
   it('agentSave creates a stable v1 Skill and later only rewrites its draft', async () => {
     const f = await fixture();
-    const created = await resultOf<{ skillId: string; created: boolean }>(f.engine, 'skill.agentSave', {
-      name: ' 读者问题清单 ', description: '用五个问题检查文章是否值得写。', category: '', content: '# 读者问题清单\n\n1. 这能解决谁的什么问题？',
+    const firstFiles = makeSkillFolder(
+      'reader-questions',
+      '用五个问题检查文章是否值得写；在初稿自审时使用。',
+      '# 读者问题清单\n\n1. 这能解决谁的什么问题？',
+      [{ path: 'references/questions.md', content: '# 问题卡片\n\n- 谁最需要这份答案？' }],
+    );
+    const created = await resultOf<{ skillId: string; created: boolean; slug: string }>(f.engine, 'skill.agentSave', {
+      slug: 'reader-questions', name: ' 读者问题清单 ', category: '', files: firstFiles,
     });
     expect(created.created).toBe(true);
+    expect(created.slug).toBe('reader-questions');
     let saved = (await f.engine.snapshot()).skills.find(skill => skill.id === created.skillId)!;
     expect(saved).toMatchObject({
-      name: '读者问题清单', description: '用五个问题检查文章是否值得写。', category: '自定义', icon: 'skill', stableVersion: 1,
-      versions: [{ version: 1, content: '# 读者问题清单\n\n1. 这能解决谁的什么问题？', note: '由 Agent 创建' }], stableHistory: [1],
+      slug: 'reader-questions', name: '读者问题清单', description: '用五个问题检查文章是否值得写；在初稿自审时使用。', category: '自定义', icon: 'skill', stableVersion: 1,
+      stableHistory: [1],
     });
+    expect(saved.draftFiles).toEqual(firstFiles);
+    expect(saved.versions[0]).toMatchObject({ version: 1, note: '由 Agent 创建', files: firstFiles });
+    expect(saved.versions[0].files.some(file => file.path === 'references/questions.md')).toBe(true);
+
+    const nextFiles = makeSkillFolder(
+      'reader-questions',
+      '新的说明；在需要读者检查时使用。',
+      '# 读者问题清单\n\n1. 这能解决谁的什么问题？\n2. 为什么现在重要？',
+      [{ path: 'references/questions.md', content: '# 新问题卡片\n\n- 有没有具体读者？' }],
+    );
     const updated = await resultOf<{ created: boolean }>(f.engine, 'skill.agentSave', {
-      skillId: created.skillId, content: '# 读者问题清单\n\n1. 这能解决谁的什么问题？\n2. 为什么现在重要？', name: '新名称', description: '新说明', category: '核实',
+      skillId: created.skillId, files: nextFiles, name: '新名称', category: '核实',
     });
     expect(updated.created).toBe(false);
     saved = (await f.engine.snapshot()).skills.find(skill => skill.id === created.skillId)!;
-    expect(saved).toMatchObject({ name: '新名称', description: '新说明', category: '核实', stableVersion: 1 });
-    expect(saved.draft).toContain('为什么现在重要');
-    expect(saved.versions[0].content).not.toContain('为什么现在重要');
-    await resultOf(f.engine, 'skill.agentSave', { skillId: created.skillId, content: '仅正文' });
+    expect(saved).toMatchObject({ name: '新名称', description: '新的说明；在需要读者检查时使用。', category: '核实', stableVersion: 1 });
+    expect(skillMdOf(saved.draftFiles)).toContain('为什么现在重要');
+    expect(skillMdOf(saved.versions[0].files)).not.toContain('为什么现在重要');
+    expect(saved.draftFiles.some(file => file.path === 'references/questions.md')).toBe(true);
+
+    const thirdFiles = makeSkillFolder('reader-questions', '新的说明；在需要读者检查时使用。', '# 读者问题清单\n\n1. 这能解决谁的什么问题？', []);
+    await resultOf(f.engine, 'skill.agentSave', { skillId: created.skillId, files: thirdFiles });
     saved = (await f.engine.snapshot()).skills.find(skill => skill.id === created.skillId)!;
     expect(saved.name).toBe('新名称');
     expect(saved.category).toBe('核实');
-    await expect(resultOf(f.engine, 'skill.agentSave', { skillId: created.skillId, content: '仅正文', name: '' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(saved.draftFiles.map(file => file.path)).toEqual(['SKILL.md']);
+    await expect(resultOf(f.engine, 'skill.agentSave', { skillId: created.skillId, files: thirdFiles, name: '' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'skill.agentSave', { skillId: created.skillId, files: thirdFiles, slug: 'different-slug' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(resultOf(f.engine, 'skill.agentSave', { skillId: created.skillId })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
-    await expect(resultOf(f.engine, 'skill.agentSave', { content: 'x' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'skill.agentSave', { name: '缺正文' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'skill.agentSave', { skillId: 'missing', content: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(resultOf(f.engine, 'skill.agentSave', { files: firstFiles })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'skill.agentSave', { slug: 'Bad_Slug', name: '缺正文', files: firstFiles })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'skill.agentSave', { slug: 'missing-body', name: '缺正文' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'skill.agentSave', { skillId: 'missing', files: firstFiles })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
 
@@ -463,7 +504,10 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
 
     // Changes after the brief was generated must be reflected in the execution context.
     await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', instructions: '更新后的领域设定。', execution: { agentId: 'researcher' } });
-    await resultOf(f.engine, 'skill.agentSave', { skillId: 'skill-source-check', content: '# 来源核查\n\n新的稳定核查方法。' });
+    await resultOf(f.engine, 'skill.agentSave', {
+      skillId: 'skill-source-check',
+      files: makeSkillFolder('source-check', '更新后的核查方法；在发布前使用。', '# 来源核查\n\n新的稳定核查方法。'),
+    });
     await resultOf(f.engine, 'skill.publish', { skillId: 'skill-source-check', note: '确认后的版本' });
 
     const executed = await resultOf<{ creationId: string; sessionId: string }>(f.engine, 'creation.execute', {

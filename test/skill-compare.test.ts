@@ -3,6 +3,7 @@ import { StudioEngine } from '../src/host/studio';
 import { AgentSessionError, type AgentSessionResult } from '../src/host/agent-session';
 import { configureTestModel, deterministicAgentSessions } from './deterministic-model';
 import { makeStudioFixture, type StudioFixture } from './support';
+import { makeSkillFolder } from '../src/host/skill-folder';
 
 const fixtures: StudioFixture[] = [];
 afterEach(async () => {
@@ -51,7 +52,13 @@ describe('Skill A/B comparison in real DSH sessions', () => {
   it('supports judge-off comparison and explicit historical/draft candidates', async () => {
     const f = await fixture();
     await f.engine.dispatch({ type: 'skill.publish', payload: { skillId: 'skill-source-check', note: '第二版' } });
-    await f.engine.dispatch({ type: 'skill.agentSave', payload: { skillId: 'skill-source-check', content: '# 来源核查\n\n第三版草稿正文。' } });
+    await f.engine.dispatch({
+      type: 'skill.agentSave',
+      payload: {
+        skillId: 'skill-source-check',
+        files: makeSkillFolder('source-check', '把材料拆成可追溯的来源卡，区分事实、观点与待核实项；在核查事实、整理来源或判断某条主张能否成立时使用。', '# 来源核查\n\n第三版草稿正文。'),
+      },
+    });
     const result = await compare(f, { skillId: 'skill-source-check', input: '测试任务', judge: false, a: 1, b: 'stable' });
     expect(result.candidates.a).toMatchObject({ label: '历史版本 v1', version: 1 });
     expect(result.candidates.b).toMatchObject({ label: '稳定版 v2', version: 2 });
@@ -157,8 +164,8 @@ describe('Skill A/B comparison in real DSH sessions', () => {
 
       const rawContent = JSON.parse(JSON.stringify(raw));
       rawContent.skills[0].stableVersion = 1;
-      rawContent.skills[0].versions[0].content = '   ';
-      rawContent.skills[0].draft = '   ';
+      rawContent.skills[0].versions[0].files = [];
+      rawContent.skills[0].draftFiles = [];
       await writeFile(`${f.dir}/studio.json`, JSON.stringify(rawContent));
       const empty = new StudioEngine({ rootDir: f.dir, agentSessions: deterministicAgentSessions() });
       await configureTestModel(empty);

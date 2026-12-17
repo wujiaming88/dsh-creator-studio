@@ -1383,6 +1383,7 @@
   var ICON_PATHS = {
     home: ["M3 11.5 12 4l9 7.5V21H3z", "M9 21v-6h6v6"],
     file: ["M6 3h8l4 4v14H6z", "M14 3v4h4", "M9 12h6", "M9 16h6"],
+    folder: ["M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"],
     flow: ["M4 5h6v5H4z", "M14 14h6v5h-6z", "M10 7.5h1a3 3 0 0 1 3 3V14", "M7 10v4"],
     role: ["M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M3 20a6 6 0 0 1 12 0", "M16 8a3 3 0 0 1 0 6", "M17.5 20a5 5 0 0 0-3.4-4.7"],
     skill: ["M12 3l2.4 6.2L21 12l-6.6 2.8L12 21l-2.4-6.2L3 12l6.6-2.8L12 3z", "M19 3v4", "M17 5h4"],
@@ -1416,11 +1417,17 @@
 
   // src/client/core.tsx
   var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
-  function stableContentOf(skill) {
-    return skill.versions.find((version) => version.version === skill.stableVersion)?.content ?? "";
+  function stableFilesOf(skill) {
+    return skill.versions.find((version) => version.version === skill.stableVersion)?.files ?? [];
+  }
+  function skillFilesKey(files) {
+    return JSON.stringify([...files].map((file) => ({ path: file.path, content: file.content.replace(/\r\n?/g, "\n") })).sort((a, b) => a.path === "SKILL.md" ? -1 : b.path === "SKILL.md" ? 1 : a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+  function skillMdText(files) {
+    return files.find((file) => file.path === "SKILL.md")?.content ?? "";
   }
   function isSkillDraftChanged(skill) {
-    return skill.draft.trim() !== stableContentOf(skill).trim();
+    return skillFilesKey(skill.draftFiles) !== skillFilesKey(stableFilesOf(skill));
   }
   var ROLE_TONES = ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6", "#EC4899"];
   function roleTone(role) {
@@ -1607,7 +1614,9 @@
       PageHeading,
       Field,
       Modal,
-      stableContentOf,
+      stableFilesOf,
+      skillFilesKey,
+      skillMdText,
       isSkillDraftChanged
     };
   }
@@ -2007,6 +2016,15 @@
   function createStudioPages(React, core) {
     const { useState, useEffect } = React;
     const { Icon, Badge, RoleAvatar, Switch, PageHeading, Modal } = core;
+    function skillFileGroups(files) {
+      const groups = /* @__PURE__ */ new Map();
+      for (const file of files) {
+        const slash = file.path.indexOf("/");
+        const group = slash < 0 ? "\u6839\u76EE\u5F55" : `${file.path.slice(0, slash)}/`;
+        groups.set(group, [...groups.get(group) ?? [], file]);
+      }
+      return [...groups.entries()].map(([name, grouped]) => ({ name, files: grouped }));
+    }
     function executionEnvironments(snapshot) {
       const catalog = snapshot?.executionCatalog;
       return catalog?.environments?.length ? catalog.environments : [{
@@ -2278,6 +2296,7 @@
       const [compareTarget, setCompareTarget] = useState(null);
       const [deleteTarget, setDeleteTarget] = useState(null);
       const [authoring, setAuthoring] = useState(false);
+      const [previewPath, setPreviewPath] = useState("SKILL.md");
       const selected = skills.find((skill) => skill.id === selectedId) ?? skills[0] ?? null;
       async function startAuthoring(skill) {
         if (authoring || !modelReady) return;
@@ -2308,7 +2327,7 @@
             {
               eyebrow: "\u65B9\u6CD5\u5E93",
               title: "Skill",
-              subtitle: "Skill \u662F\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u3002\u65B0\u5EFA\u4E0E\u8FED\u4EE3\u90FD\u901A\u8FC7\u548C Agent \u5BF9\u8BDD\u5B8C\u6210\uFF0C\u8FD9\u91CC\u53EA\u8D1F\u8D23\u67E5\u770B\u3001\u5BF9\u6BD4\u3001\u53D1\u5E03\u3001\u56DE\u6EDA\u4E0E\u5220\u9664\u3002",
+              subtitle: "\u6BCF\u4E2A Skill \u662F\u7B26\u5408 Agent Skills \u6807\u51C6\u7684\u6587\u4EF6\u5939\uFF1A\u6839\u76EE\u5F55 SKILL.md + \u53EF\u9009\u7684 references\u3001scripts\u3001assets \u6587\u672C\u6587\u4EF6\u3002\u65B0\u5EFA\u4E0E\u8FED\u4EE3\u90FD\u7531 Agent \u5BF9\u8BDD\u5B8C\u6210\uFF0C\u8FD9\u91CC\u53EA\u8BFB\u67E5\u770B\u6574\u4E2A\u6587\u4EF6\u5939\uFF0C\u5E76\u8D1F\u8D23\u5BF9\u6BD4\u3001\u53D1\u5E03\u3001\u56DE\u6EDA\u4E0E\u5220\u9664\u3002",
               actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
                 "button",
                 {
@@ -2335,22 +2354,24 @@
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "skill", size: 22 }) }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709 Skill" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: "\u70B9\u300C\u65B0\u5EFA Skill\u300D\u540E\u4F1A\u6253\u5F00\u4E00\u6761 DSH \u4F1A\u8BDD\uFF0C\u7531 Agent \u901A\u8FC7\u5BF9\u8BDD\u5E2E\u4F60\u628A\u65B9\u6CD5\u6C89\u6DC0\u6210 Skill\u3002" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: "\u70B9\u300C\u65B0\u5EFA Skill\u300D\u540E\u4F1A\u6253\u5F00\u4E00\u6761 DSH \u4F1A\u8BDD\uFF1BAgent \u4F1A\u6309 Agent Skills \u6807\u51C6\u628A\u5B8C\u6574\u6587\u4EF6\u5939\uFF08SKILL.md \u4E0E\u53EF\u9009\u8D44\u6E90\uFF09\u4FDD\u5B58\u56DE\u96D5\u9F99\u9601\u3002" })
           ] })
         ] });
       }
-      const stable = stableContentOf(selected);
       const draftChanged = isSkillDraftChanged(selected);
       const bound = roles.find((role) => role.skillIds.includes(selected.id));
       const canCompare = selected.versions.length > 1 || draftChanged;
       const sortedVersions = [...selected.versions].sort((a, b) => b.version - a.version);
+      const draftFiles = selected.draftFiles ?? [];
+      const activePath = draftFiles.some((file) => file.path === previewPath) ? previewPath : "SKILL.md";
+      const activeFile = draftFiles.find((file) => file.path === activePath);
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
           PageHeading,
           {
             eyebrow: "\u65B9\u6CD5\u5E93",
             title: "Skill",
-            subtitle: "Skill \u662F\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u3002\u65B0\u5EFA\u4E0E\u8FED\u4EE3\u90FD\u901A\u8FC7\u548C Agent \u5BF9\u8BDD\u5B8C\u6210\uFF0C\u8FD9\u91CC\u53EA\u8D1F\u8D23\u67E5\u770B\u3001\u5BF9\u6BD4\u3001\u53D1\u5E03\u3001\u56DE\u6EDA\u4E0E\u5220\u9664\u3002",
+            subtitle: "\u6BCF\u4E2A Skill \u662F\u7B26\u5408 Agent Skills \u6807\u51C6\u7684\u6587\u4EF6\u5939\uFF1A\u6839\u76EE\u5F55 SKILL.md + \u53EF\u9009\u7684 references\u3001scripts\u3001assets \u6587\u672C\u6587\u4EF6\u3002\u65B0\u5EFA\u4E0E\u8FED\u4EE3\u90FD\u7531 Agent \u5BF9\u8BDD\u5B8C\u6210\uFF0C\u8FD9\u91CC\u53EA\u8BFB\u67E5\u770B\u6574\u4E2A\u6587\u4EF6\u5939\uFF0C\u5E76\u8D1F\u8D23\u5BF9\u6BD4\u3001\u53D1\u5E03\u3001\u56DE\u6EDA\u4E0E\u5220\u9664\u3002",
             actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
               "button",
               {
@@ -2380,7 +2401,10 @@
             {
               type: "button",
               className: `cs-skillItem${selected.id === skill.id ? " cs-skillItem--active" : ""}`,
-              onClick: () => setSelectedId(skill.id),
+              onClick: () => {
+                setSelectedId(skill.id);
+                setPreviewPath("SKILL.md");
+              },
               "aria-pressed": selected.id === skill.id,
               children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-skillIcon", style: { "--cs-tone": skill.color }, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: skill.icon, size: 16 }) }),
@@ -2409,6 +2433,10 @@
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-skillSummary", children: selected.description || "\u8FD8\u6CA1\u6709\u8BF4\u660E" }),
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-editorMeta", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chip cs-chip--sm", children: selected.category }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                    selected.slug,
+                    "/"
+                  ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Badge, { tone: "success", children: [
                     "stable v",
                     selected.stableVersion
@@ -2507,10 +2535,58 @@
               ] })
             ] }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillContentHead", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-sectionLabel", children: draftChanged ? "\u5F53\u524D\u8349\u7A3F\uFF08\u5F85\u53D1\u5E03\uFF09" : "Skill \u6B63\u6587" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-sectionLabel", children: draftChanged ? `\u5F53\u524D\u8349\u7A3F\u6587\u4EF6\u5939\uFF08\u5F85\u53D1\u5E03\uFF09\xB7 ${draftFiles.length} \u4E2A\u6587\u4EF6` : `Skill \u6587\u4EF6\u5939 \xB7 ${draftFiles.length} \u4E2A\u6587\u4EF6` }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u53EA\u8BFB \xB7 \u4FEE\u6539\u8BF7\u8BA9 Agent \u8FED\u4EE3\uFF0C\u7531\u5B83\u4FDD\u5B58\u56DE\u8349\u7A3F" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("pre", { className: "cs-skillReadonly", "aria-label": "Skill \u6B63\u6587", children: selected.draft || stable || "\uFF08\u7A7A\uFF09" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillFolder", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("nav", { className: "cs-skillTree", "aria-label": "Skill \u6587\u4EF6", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillRoot", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "folder", size: 15 }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-skillRootName", children: [
+                    selected.slug,
+                    "/"
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-skillRootCount", children: [
+                    draftFiles.length,
+                    " \u4E2A\u6587\u4EF6"
+                  ] })
+                ] }),
+                skillFileGroups(draftFiles).map((group) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillGroup", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillGroupName", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: group.name === "\u6839\u76EE\u5F55" ? "file" : "folder", size: 13 }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: group.name === "\u6839\u76EE\u5F55" ? "\u6839\u76EE\u5F55" : group.name })
+                  ] }),
+                  group.files.map((file) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: `cs-skillFileButton${file.path === activePath ? " cs-skillFileButton--active" : ""}`,
+                      "aria-label": `\u67E5\u770B\u6587\u4EF6 ${file.path}`,
+                      "aria-pressed": file.path === activePath,
+                      title: file.path,
+                      onClick: () => setPreviewPath(file.path),
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "file", size: 13 }),
+                        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: group.name === "\u6839\u76EE\u5F55" ? file.path : file.path.slice(group.name.length) })
+                      ]
+                    },
+                    file.path
+                  ))
+                ] }, group.name))
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillFilePane", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillFilePath", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "file", size: 13 }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
+                    selected.slug,
+                    "/",
+                    activePath
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-skillFileKind", children: activePath === "SKILL.md" ? "YAML frontmatter + Markdown" : "\u6587\u672C\u6587\u4EF6" })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("pre", { className: "cs-skillReadonly", "aria-label": `Skill \u6587\u4EF6 ${activePath}`, children: activeFile?.content ?? "\uFF08\u7A7A\uFF09" })
+              ] })
+            ] }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-versionList", "aria-label": "Skill \u7248\u672C", children: sortedVersions.map((version) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: `cs-versionItem${version.version === selected.stableVersion ? " cs-versionItem--current" : ""}`, children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-versionNum", children: [
                 "v",
@@ -2518,7 +2594,12 @@
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-versionBody", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-versionNote", children: version.note || "\u53D1\u5E03\u7248\u672C" }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-versionTime", children: relativeTime(version.createdAt) })
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-versionTime", children: [
+                  relativeTime(version.createdAt),
+                  " \xB7 ",
+                  version.files.length,
+                  " \u4E2A\u6587\u4EF6"
+                ] })
               ] }),
               version.version === selected.stableVersion ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Badge, { tone: "success", children: "\u5F53\u524D stable" }) : null
             ] }, version.version)) })
@@ -2548,7 +2629,7 @@
     }
     function SkillCompareModal({ skill, onClose, runAction }) {
       const versions = [...skill.versions].sort((a, b) => b.version - a.version);
-      const draftDiffers = skill.draft.trim() !== stableContentOf(skill).trim();
+      const draftDiffers = isSkillDraftChanged(skill);
       const fallbackB = draftDiffers ? "draft" : versions.find((version) => version.version !== skill.stableVersion)?.version ?? "draft";
       const [testInput, setTestInput] = useState("");
       const [versionA, setVersionA] = useState(String(skill.stableVersion));
@@ -4399,6 +4480,21 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-skillSummary { margin-top: 5px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
 .cs-skillContentHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
 .cs-skillReadonly { min-height: 360px; max-height: 480px; overflow: auto; margin: 8px 0 0; padding: 18px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+.cs-skillFolder { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 10px; align-items: stretch; margin-top: 8px; }
+.cs-skillTree { min-height: 360px; padding: 8px 6px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); font-size: 12px; }
+.cs-skillRoot { display: flex; align-items: center; gap: 6px; padding: 5px 5px 10px; border-bottom: 1px solid var(--cs-border); color: var(--cs-text); font-size: 12px; font-weight: 500; }
+.cs-skillRootName { min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+.cs-skillRootCount { margin-left: auto; color: var(--cs-muted); font-size: 10.5px; font-weight: 400; white-space: nowrap; }
+.cs-skillGroup { margin-top: 9px; }
+.cs-skillGroupName { display: flex; align-items: center; gap: 5px; padding: 3px 6px; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+.cs-skillFileButton { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 4px 6px 4px 16px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 11.5px; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
+.cs-skillFileButton:hover { background: var(--cs-surface2); color: var(--cs-text); }
+.cs-skillFileButton--active { border-left-color: var(--cs-ink); background: var(--cs-surface2); color: var(--cs-text); font-weight: 500; }
+.cs-skillFilePane { min-width: 0; }
+.cs-skillFilePath { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; min-height: 36px; padding: 8px 12px; border: 1px solid var(--cs-border); border-bottom: 0; background: var(--cs-surface2); color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.cs-skillFilePath > span:not(.cs-skillFileKind) { flex: 1; min-width: 0; }
+.cs-skillFileKind { flex-basis: 100%; margin-left: 20px; color: var(--cs-muted); font-size: 10.5px; white-space: nowrap; }
+.cs-skillFolder .cs-skillReadonly { min-height: 324px; max-height: 444px; margin: 0; border-top: 0; }
 
 .cs-composer { margin-top: 24px; padding: 20px 20px 14px; border: 1px solid var(--cs-text); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 72%, transparent); }
 .cs-composer:focus-within { border-color: var(--cs-ink); }
@@ -4481,6 +4577,9 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-roleGrid { grid-template-columns: minmax(0, 1fr); }
   .cs-skillLayout { grid-template-columns: minmax(0, 1fr); }
   .cs-skillList { max-height: 320px; overflow-y: auto; }
+  .cs-skillFolder { grid-template-columns: minmax(0, 1fr); }
+  .cs-skillTree { min-height: 0; }
+  .cs-skillFolder .cs-skillReadonly { min-height: 260px; }
   .cs-channelGrid { grid-template-columns: minmax(0, 1fr); }
   .cs-briefTop { flex-direction: column; }
   .cs-briefWho { max-width: none; }
@@ -4490,6 +4589,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 @media (max-width: 620px) {
   .cs-composerBar { align-items: stretch; flex-direction: column; }
   .cs-briefReview { padding: 18px 16px; }
+  .cs-skillFileKind { display: none; }
+  .cs-skillContentHead { align-items: flex-start; flex-direction: column; }
   .cs-briefFoot { align-items: stretch; flex-direction: column; }
   .cs-briefActions .cs-btn { flex: 1 1 auto; }
   .cs-modal { width: 100%; }

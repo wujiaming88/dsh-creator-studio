@@ -10,7 +10,9 @@
 
 - **两段式创作**：写下想法与背景、选择岗位和渠道后，第一条真实 DSH 原生会话只负责和你把**任务书**打磨清楚；Agent 通过 `creator_studio_brief_save` 工具把 Markdown 任务书存回雕龙阁。你在待确认任务书卡里直接修改标题 / 正文，点「确认并开始创作」才会启动第二条真实会话。执行会话带入已确认任务书、岗位设定、binding Skill 的 **stable** 正文、渠道自然语言上下文与完整工作方式；之后的创作、自审、修订、定稿确认都在同一会话里继续。
 - **岗位是领域主理人**：设定领域简介、领域设定（instructions）、要用的 Skill 与 DSH Agent preset；卡片显示绑定的 Skills 与当前环境。岗位可增删改。
-- **Skill 由 Agent 创作与迭代**：新建和迭代都启动一条 DSH 原生会话，Agent 用 `creator_studio_skill_save` 保存草稿。Studio 只读展示 Skill 正文，并提供发布 stable、回滚上一版、删除与 A/B 调试；UI 不提供名称 / 正文编辑表单。
+- **Agent Skills 标准文件夹**：每个 Skill 都必须符合 [agentskills.io 标准](https://agentskills.io/specification)：根目录 `SKILL.md`（YAML frontmatter 的 `name` / `description` + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源。Host 校验 slug 与 frontmatter `name` 一致、必填字段、标准外字段、路径安全与大小限制；Agent 工具只接受完整 `files` 数组并返回中文校验错误供重试。
+- **Skill 由 Agent 创作与迭代**：新建和迭代都启动一条 DSH 原生会话，Agent 用 `creator_studio_skill_save` 保存完整文件夹草稿。Studio **只读展示整个 Skill 文件夹**（文件树 + 原始文本预览），并提供发布 stable、回滚上一版、删除与 A/B 调试；UI 不提供名称 / 正文编辑表单。任务书 / 执行 / A/B 注入 stable 文件夹的 `SKILL.md` 与全部文本资源。
+- **能力边界**：Skill 仅支持 UTF-8 文本文件（最多 32 个、单文件 ≤64,000 字符、全目录 ≤256,000 字符），不保存二进制 / 图片 / PDF，也不执行 `scripts/`；产品不提供 Skill 文件夹导入 / 导出。
 - **渠道与模型**：模型从 DSH 模型目录选择，凭据由 DSH 提供；渠道保持为可编辑的自然语言规则上下文，不设数字长度阈值。渠道与 Agent Preset 目录随运行时读取，不写入 `studio.json`。
 - **本地优先**：状态以 v6 `studio.json` 保存在本机；原生会话工作目录在数据目录的 `sessions/` 下。只接受最新结构，不迁移旧 v5 数据。
 

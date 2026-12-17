@@ -135,7 +135,7 @@ components:
 
 - 页面标题使用 36–52px 的极轻展示字：`clamp(36px, 3.5vw, 52px)`、`font-weight: 330`、紧字距；这是唯一的大字号。
 - 页面说明用 13–14px 的 muted 正文；任务书审阅卡标题 26px，卡片标题 18–19px、500 字重。
-- 所有正文和控件为简体中文；标签与输入提示用 12px 左右；技能正文使用只读 `<pre>`（13.5px，1.75 行高），不展示可编辑表单。
+- 所有正文和控件为简体中文；标签与输入提示用 12px 左右；技能文件使用等宽只读 `<pre>`（13px，1.8 行高）展示原始 UTF-8 文本（`SKILL.md` 含 YAML frontmatter 与 Markdown），不展示可编辑表单。
 - 代码 / Markdown 内容只读展示，保留换行和标点；不要用 `white-space: nowrap` 截断任务书正文或 Skill 正文。
 
 ## 04 / Component Stylings
@@ -164,9 +164,12 @@ components:
 
 - Skill 页面是只读方法库：左侧 268px 列表（未发布草稿用小圆点 + `cs-srOnly` 文字标记），右侧一张详情卡。
 - 顶部主按钮「新建 Skill」直接打开 Agent 创作会话，**不提供名称 / 正文编辑表单**；详情「和 Agent 迭代」也启动原生会话。
-- 详情显示说明、分类、stable 版本、草稿状态、绑定岗位 badges、只读 `Skill 正文`、版本列表与发布时间。按钮：A/B 调试、发布 stable、回滚上一版、删除（绑定岗位时禁用并 tooltip 解释）。
+- 每个 Skill 是一个 **Agent Skills 标准文件夹**（<https://agentskills.io/specification>）：根目录必须有 `SKILL.md`（YAML frontmatter + Markdown 正文），还可有 `references/`、`scripts/`、`assets/` 等 UTF-8 文本文件。详情显示说明、分类、文件夹 slug、stable 版本、草稿状态、绑定岗位 badges、**整个文件夹的只读浏览器**、版本列表与发布时间（含文件数）。按钮：A/B 调试、发布 stable、回滚上一版、删除（绑定岗位时禁用并 tooltip 解释）。
+- 文件夹浏览使用 `.cs-skillFolder` 两栏：左侧 `.cs-skillTree` 224px 文件树（根 `.cs-skillRoot` 显示 `slug/` 与文件数；`.cs-skillGroup` 按 `references/`、`scripts/`、`assets/` 等目录分组）；文件按钮 `.cs-skillFileButton` 带文件夹 / 文件图标、`aria-label="查看文件 {path}"`、`aria-pressed`、`title={path}`。右侧 `.cs-skillFilePane` 顶部显示 `slug/path` 与类型，下面只读 `<pre class="cs-skillReadonly" aria-label="Skill 文件 {path}">` 展示选中文件原始内容。默认选中 `SKILL.md`，切Skill 时回到 `SKILL.md`；若当前 path 不在草稿中则回退到 `SKILL.md`。展示的是当前草稿文件夹（若与 stable 一致即完整 Skill），不能在此编辑或新建文件。
+- 文件树与内容面板在 860px 以下上下堆叠；620px 以下隐藏文件类型小字、标题行改纵向。视觉只使用既有 `--cs-surface / --cs-surface2 / --cs-border / --cs-ink / --cs-muted`，不新增主题 token；高亮由选中文件左侧 2px 炭黑线 + `surface2` 底 + `aria-pressed` 共同表达，不只用颜色。
 - 草稿与 stable 不同时显示 info 提示，强调岗位仍用 stable；发布 / 回滚由 Host 校验。
-- `SkillCompareModal`：A/B 版本下拉（历史版本 / 草稿）、测试任务、DSH 评审 Switch 与可选评审标准、两个候选输出卡、评审结论（winner 徽章 / 分数 / 摘要 / 理由 / tokens）。同版本禁用并解释；对比只在真实 DSH 会话中运行，不写回 Skill。
+- `SkillCompareModal`：A/B 版本下拉（历史版本 / 草稿）、测试任务、DSH 评审 Switch 与可选评审标准、两个候选输出卡、评审结论（winner 徽章 / 分数 / 摘要 / 理由 / tokens）。同文件夹或同版本禁用并解释；对比只在真实 DSH 会话中运行，以整个 Skill 文件夹为上下文，不写回 Skill。
+- 能力边界文案：只支持 UTF-8 文本（≤32 个、单文件 ≤64,000 字符、全目录 ≤256,000 字符），不支持二进制 / 图片 / PDF 上传或 `scripts/` 自动执行；文件内容只预览不渲染。
 
 ### 模型与渠道
 

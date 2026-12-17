@@ -1,13 +1,13 @@
 # 雕龙阁 v0.3.0 · 真实 DSH 窗口验收记录
 
-> 验收时间：2026-12-17 22:49–23:11（Asia/Shanghai）
+> 验收时间：第一轮（会话化重构）2026-12-17 22:49–23:11；第二轮（Agent Skills 标准文件夹）2026-12-17 23:32–23:43（Asia/Shanghai）。
 > 环境：DSH Desktop `0.3.0-rc.2`，macOS，简体中文，固定浅色主题，桌面宽度（DSH 窗口截图 2693×1557；裁掉 DSH 外部侧栏后雕龙阁截图 2207×1557）。
-> 安装：feature 分支 `feat/v0.3-session-first` 的临时构建 tarball（`.releases/_tmp/v03-feature/wujiaming88-dsh-creator-studio-0.3.0.tgz`），经 `plugin_manager install_bundle` 安装并显示 `application: applied`；不是工作区 `link:`。验收前备份并移走旧 v5 状态，DSH 重启后由插件首次 seed 为 v6。最终发布的 main tag 安装与再次冒烟记录见文末「复验记录」。
+> 安装：feature 分支 `feat/v0.3-session-first` 的临时构建 tarball，经 `plugin_manager install_bundle` 安装并显示 `application: applied`；不是工作区 `link:`。第一轮为 `.releases/_tmp/v03-feature/wujiaming88-dsh-creator-studio-0.3.0.tgz`；第二轮为 `.releases/_tmp/v03-folder/wujiaming88-dsh-creator-studio-0.3.0.tgz`。第一轮前备份并移走旧 v5 状态；第二轮前备份并移走旧单文本 v6 状态（`~/.dsh/creator-studio/studio.backup-v0.3-singletext-20261217-233237.json`），重新 seed 为文件夹结构的 v6，不做数据迁移。最终发布的 main tag 安装与再次冒烟记录见文末「复验记录」。
 > 真实模型：`ark / deepseek-v4-1-flash-261214`（DSH 模型目录的真实入口，凭据由 DSH 提供）。本记录中的 usage / 耗时均为当次界面显示值，不等于价格或 SLA。
 
 ## 总体结论
 
-**通过（真实窗口主流程）；有条件通过（未在本轮真实窗口复跑的长尾交互，见「尚未验证」）。** 四个页面、两段式任务书 → 确认 → 执行会话、Agent 工具回写任务书、Agent 调用 `creator_studio_skill_save` 新建 Skill、模型选择持久化、岗位与渠道编辑 / 新建 / 删除均可工作；返回雕龙阁会自动重新挂载并读取新 snapshot。所有真实截图都只保留雕龙阁区域，旧 v0.2 截图已移除。
+**通过（真实窗口主流程 + Agent Skills 文件夹验收）；有条件通过（未在真实窗口复跑的长尾交互，见「尚未验证」）。** 第一轮验证了四个页面、两段式任务书 → 确认 → 执行会话、Agent 工具回写任务书、旧版单文本 Skill 新建、模型选择持久化、岗位与渠道编辑 / 新建 / 删除。第二轮在独立 seed 的新文件夹 schema 上验证了：真实窗口只读浏览 `SKILL.md` 与 `references/` 文件切换；真实模型 Agent 按新工具 schema 提交完整 `files`，成功保存为 stable v1 的《发布前事实核对清单》（2 个文件），并立即出现在 Studio。返回雕龙阁会自动重新挂载并读取新 snapshot。所有真实截图都只保留雕龙阁区域，旧 v0.2 截图已移除。
 
 | 页面 / 能力 | 结论 | 真实窗口证据 | 说明 |
 | --- | --- | --- | --- |
@@ -15,8 +15,8 @@
 | 创作：待确认任务书 | 通过 | [v03-brief-review.png](screenshots/v03-brief-review.png) | 真正由任务书 Agent 调用工具保存后出现；导航「创作 1 · 待确认」，可直接编辑标题 / 正文，有「继续和 Agent 修改」与「确认并开始创作」 |
 | 创作：确认 → 执行会话 | 通过 | [v03-execution-started.png](screenshots/v03-execution-started.png) | 修改标题后点确认，自动打开新的 DSH 原生执行会话；返回后最近会话显示「执行会话已启动」和两个原生会话入口 |
 | 岗位：列表 / 编辑 / 新建 / 删除 | 通过 | [v03-roles.png](screenshots/v03-roles.png)、[v03-role-editor.png](screenshots/v03-role-editor.png) | 4 张岗位卡；真实 UI 编辑简介保存 → `studio.json` revision 2 并含新文案；恢复原文保存 → revision 3；真实 UI 新建「验收临时岗位」→ 保存 → 出现在列表与文件 → 编辑弹窗删除 → toast「岗位已删除」、文件回到 4 个岗位 |
-| Skill：列表 / 只读正文 / 新建作者化会话 | 有条件通过 | [v03-skills.png](screenshots/v03-skills.png) | 真实点「新建 Skill」→ 原生会话用 `ask_user_question` 收集三问 → Agent 调用全局工具保存《交稿前结论风险自查》→ 回雕龙阁自动出现新 Skill、正文只读且 stable v1；真实窗口的迭代 / 发布 / 回滚 / 删除未单独手测（见下） |
-| Skill：A/B 调试弹窗 | 有条件通过 | [v03-skill-compare.png](screenshots/v03-skill-compare.png) | 真实窗口点「A/B 调试」打开弹窗，A/B 默认 v1 stable / 草稿，测试任务、「DSH 评审」Switch 与「开始对比」禁用态布局正确；本轮**没有**重跑一次真实模型 A/B（避免额外付费调用），真实 A/B 运行结果仍以自动化 / 旧版本验证为限 |
+| Skill：标准文件夹 / 只读预览 / Agent 新建 | 通过（第二轮） | [v03-skills.png](screenshots/v03-skills.png)、[v03-skill-reference.png](screenshots/v03-skill-reference.png)、[v03-skill-created.png](screenshots/v03-skill-created.png) | 真实点文件按钮切换 `SKILL.md` 与 `references/source-card-template.md`；真实模型 Agent 按新 `files` schema 保存《发布前事实核对清单》`pre-publish-fact-check/`，含 `SKILL.md` + `references/fact-check-template.md`，stable v1，自动出现在列表并可选；生成物经官方 `skills-ref validate` 为 valid。真实窗口的迭代 / 发布 / 回滚 / 删除未单独手测（见下） |
+| Skill：A/B 调试弹窗 | 有条件通过 | [v03-skill-compare.png](screenshots/v03-skill-compare.png) | 第二轮重新在文件夹版 Skill 页打开弹窗截图；A/B 默认 v1 stable / 草稿（已保存），测试任务、「DSH 评审」Switch 与「开始对比」禁用态布局正确。两轮都**没有**重跑一次真实模型 A/B（避免额外付费调用），真实 A/B 运行结果仍以自动化与确定性桥验证为限 |
 | 模型与渠道：模型选择 | 通过 | [v03-capabilities.png](screenshots/v03-capabilities.png)、[v03-model-modal.png](screenshots/v03-model-modal.png) | 真实窗口打开模型弹窗，读取 `ark / deepseek-v4-1-flash-261214`，保存后 toast「DSH 模型已启用。」并写入 `settings.textModel`；后续所有真实会话均用此模型 |
 | 模型与渠道：渠道列表 / 编辑 / 新建 / 删除 | 通过 | [v03-capabilities.png](screenshots/v03-capabilities.png)、[v03-channel-editor.png](screenshots/v03-channel-editor.png) | 3 张渠道卡；真实 UI 编辑「小红书图文」上下文并保存 → revision 2 且文件含新文案；恢复原文保存 → revision 3；真实 UI 新建「验收临时渠道」（必填四项）→ 出现 toast「渠道已创建。」且文件多一条 → 点删除 → toast「渠道已删除。」、回到 3 个渠道 |
 
@@ -34,11 +34,14 @@
 - **真实行为**：编辑、恢复、新建临时岗位、删除临时岗位均验证，文件变化与 toast 一致；删除后回到 4 个岗位。岗位卡简介在截图中单行省略（虽可进入编辑查看完整简介）；这是本轮观察到的可改进点，不阻断。
 - **边界 / 可访问性**：字段都有可见 label；skill checkbox 保留原生语义；按钮文字明确。Agent preset 切换与 broken preset 展示、至少保留一位岗位的错误状态由自动化覆盖，未在真实窗口逐个触发。
 
-### 3. Skill 页与 A/B 弹窗
+### 3. Skill 页与 A/B 弹窗（第二轮：Agent Skills 标准文件夹）
 
-- **视觉 / 布局**：左列表 268px + 右详情；新建后 7 个 Skill 全部可见；新 Skill 的名称、说明、分类、stable v1、只读 `Skill 正文` 与按钮均在一屏内可操作；没有名称 / 正文编辑表单，只读提示「只读 · 修改请让 Agent 迭代，由它保存回草稿」清楚可见。
-- **真实行为**：新建会话通过真实 DSH `ask_user_question` 卡片收集三问（1/3→3/3），点击提交后把答案填回输入框并发送；Agent 调用 `creator_studio_skill_save` 保存成功并回复「已保存到雕龙阁 Skill 库……《交稿前结论风险自查》，分类为「审稿」」；回到雕龙阁自动显示该 Skill。真实会话 2 轮 4 步，底部累计显示 163K tokens（首轮 67.7K + 第二轮 95.2K）；新 Skill 草稿正文 4013 字、stable v1、versions 1 条。
-- **待改进 / 限制**：A/B 弹窗只做真实窗口布局与可用性查看，没有重跑真实 A/B 调用；真实窗口的迭代已有 Skill、历史版本选择、运行对比、发布 / 回滚 / 删除未逐一人工操作，由自动化测试覆盖。新建会话需要用户在 DSH 原生问答卡中回答后按发送，这是 DSH `ask_user_question` 的原生行为，不是雕龙阁表单。
+- **视觉 / 布局**：左列表 268px + 右详情。种子 `来源核查` 选中时显示 `source-check/` 根、2 个文件，文件树分「根目录 → SKILL.md」「references/ → source-card-template.md」；右侧路径头为 `source-check/SKILL.md` 与 `YAML frontmatter + Markdown`，下面是只读原始内容（含 YAML frontmatter）。点 `references/source-card-template.md` 后按钮左侧炭黑线与 `aria-pressed` 高亮切换，右侧路径头变 `source-check/references/source-card-template.md`、类型「文本文件」，预览为模板原文。没有名称 / 文件编辑表单，只读提示「只读 · 修改请让 Agent 迭代，由它保存回草稿」清楚可见。第二轮新保存的 Skill 自动排在首位并选中，显示 `pre-publish-fact-check/`、2 个文件（`SKILL.md`、`references/fact-check-template.md`）、stable v1 与「草稿与 stable 一致」，完整说明可见。
+- **真实行为（第二轮）**：新工具 schema 首次真实使用。点「新建 Skill」→ 原生会话首条消息显示新的标准、slug / frontmatter 约束和完整 files 指引；Agent 先用一条普通文本消息问 3 个关键问题（本轮没有触发 `ask_user_question` 卡片），我在 DSH 输入框回复具体范围与「把详细核对清单模板放 references/fact-check-template.md」；Agent 生成并调用 `creator_studio_skill_save`，回复「已成功保存到雕龙阁 Skill 库」，列出显示名称、slug `pre-publish-fact-check`、分类「核实」与两个文件。该轮用时 3 分 14 秒，底部会话累计「2 轮 3 步」、`162K tok`、缓存命中 53%；最新回复用量 127K tok，首轮状态栏 35K tok。回雕龙阁后 Skill 立即出现并被选中。
+- **落盘结果（第二轮）**：`studio.json` 新增 `skill_5db32fde5ea2`：`slug=pre-publish-fact-check`、显示 `name=发布前事实核对清单`、`category=核实`、`description` 自动取自 frontmatter（165 字符）、`stableVersion=1`、`stableHistory=[1]`、`versions=[{version:1, files:[SKILL.md, references/fact-check-template.md]}]`。`SKILL.md` 4,747 字符，frontmatter 只有 `name` 与 `description`，`name` 与 slug 一致，正文有用途、硬规则、20 分钟时间盒、取证方法、最小修改、交付前自检与边界；模板 4,254 字符，SKILL.md 用相对链接 `[核对清单模板](references/fact-check-template.md)` 引用。没有旧 `content` 字符串写入。
+- **官方交叉验证**：把当前持久化快照中的 6 个 seed（`source-check/`、`editorial-structure/`、`xiaohongshu-voice/`、`review-redlines/`、`cover-brief/`、`video-storyboard/`）与新建的 `pre-publish-fact-check/` 共 7 个文件夹物化到临时目录，用官方 agentskills 参考仓库的 `skills_ref.validator.validate`（按官方 `SKILL.md` 路径检查，`strictyaml` 只安装在临时目录）逐一运行，全部返回无错误（valid）。这是手工交叉验证，不是产品内的导入 / 导出功能。
+- **历史对照（第一轮，已由第二轮文件夹版本取代）**：第一轮旧单文本 schema 的真实会话通过 DSH `ask_user_question` 卡片收集三问，Agent 调用旧 `creator_studio_skill_save` 保存《交稿前结论风险自查》（4013 字纯正文、stable v1、2 轮 4 步 / 163K tokens），这说明会话链路与工具回写可用，但旧格式没有 frontmatter 与资源文件，不满足 Agent Skills 标准；该状态保存在备份中，不作为 v0.3.0 交付数据。
+- **待改进 / 限制**：A/B 弹窗只做真实窗口布局与可用性查看，两轮均没有重跑真实模型 A/B 调用；真实窗口的迭代已有 Skill、历史版本选择、运行对比、发布 / 回滚 / 删除未逐一人工操作，由自动化测试覆盖。新建会话中 Agent 是否用普通文本还是 `ask_user_question` 卡片由模型决定；本轮为普通消息，用户仍需在 DSH 输入框发送答案。长路径（如 `pre-publish-fact-check/`、`source-check/references/source-card-template.md`）在 224px 文件树 / 较窄路径头会折行，但可完整辨认且不截断。
 
 ### 4. 模型与渠道页 / TextModelModal / ChannelEditorModal
 
@@ -53,14 +56,15 @@
 1. **任务书会话**：点「生成任务书」后自动打开标题 `大模型研究 · 任务书 · 请为工程团队写一篇关于上下文工程 — DeepSeek Harness` 的原生会话；首条 durable user message 包含 idea、岗位设定、6 个绑定 Skill 的 stable 正文、小红书渠道上下文与任务书要求。Agent 运行约 3 分 53 秒，底部显示 133K tokens，调用 `creator_studio_brief_save` 的代码 / 结果后回复「任务书已保存……请回雕龙阁确认或修改」。保存出 `TaskBrief` 标题《Agent 上下文取舍三问》正文 7294 字（后由用户标题改为《Agent 上下文取舍三问｜验收修改》）。
 2. **确认前未执行**：保存任务书后 `studio.json` 的 `executionSessionId` 不存在；只有点击「确认并开始创作」后（22:55:19）才写入 `executionSessionId=creator-studio-06823b39-43ca-460f-a565-4144056ee011` 与 `executionAgentPreset=ptc`，并打开标题 `大模型研究 · 执行 · Agent 上下文取舍三问｜验收修改 — DeepSeek Harness` 的新会话。
 3. **执行会话首条消息**：可读到已确认任务书（含修改后的标题）、原始想法、岗位设定、6 个 stable Skills、小红书渠道上下文与完整工作方式；核对了修改后的标题确实进入首条消息。执行首轮约 4 分钟，界面累计 344K tokens（1 轮 6 步）；完成后在同一条会话发一条短追问：「只回复一句：你这次依据的任务书标题是什么？不要调用工具，不要重写稿件。」同一会话回复「这次依据的任务书标题是《任务书｜Agent 上下文取舍三问》（验收修改）。」界面显示第 2 轮起 74.7K tokens、会话累计 418K tokens / 2 轮 7 步，证明同一执行会话可继续且保留已确认任务书上下文。
-4. **Skill 作者化会话**：点「新建 Skill」直接打开原生会话，没有 Studio 侧 Skill 编辑表单；Agent 使用 DSH `ask_user_question` 原生卡片收集需求，调用 `creator_studio_skill_save` 成功保存并返回「已保存到雕龙阁 Skill 库」。回雕龙阁后新 Skill 立即在列表出现且被选中；文件新增 `skill_141b9bc28ee0`，name《交稿前结论风险自查》、category 审稿、stableVersion 1、stableHistory [1]、versions [{version:1, note:"由 Agent 创建", content:4013 字}]。
+4. **Skill 作者化会话（第一轮旧单文本 schema）**：点「新建 Skill」直接打开原生会话，没有 Studio 侧 Skill 编辑表单；Agent 使用 DSH `ask_user_question` 原生卡片收集需求，调用旧 `creator_studio_skill_save` 成功保存并返回「已保存到雕龙阁 Skill 库」。回雕龙阁后新 Skill 立即在列表出现且被选中；文件新增 `skill_141b9bc28ee0`，name《交稿前结论风险自查》、category 审稿、stableVersion 1、stableHistory [1]、versions [{version:1, note:"由 Agent 创建", content:4013 字}]。该格式不满足 Agent Skills 标准，已由第二轮取代。
 5. **任务书 / 执行续聊 / Skill 会话都保持真实原生对话**，Studio 进程没有自建 Agent loop、没有在本地生成稿件或模板。
+6. **Skill 作者化会话（第二轮 Agent Skills 文件夹）**：点「新建 Skill」后标题为「新建 Skill」的 PTC 模式原生会话首条 user message 正确包含新的标准说明（含 `https://agentskills.io/specification`、slug / frontmatter 规则、完整 files 参数与 UTF-8 文本上限）。Agent 以普通消息问三问，收到回答后调用 `creator_studio_skill_save`（新 schema）保存成功并回复「已成功保存到雕龙阁 Skill 库……」；随后在真实 Studio 窗口看到新 Skill 文件夹、切换资源预览。原生会话底部显示会话累计 2 轮 3 步 / 162K tok；第二轮用时 3 分 14 秒。这是真实模型调用，未计算货币成本。
 
 ## 自动化与静态校验（与真实窗口分开）
 
 - 完整 `pnpm verify` 结果、覆盖率与基准数字见 [docs/TESTING.md](TESTING.md) 与 PR；`pnpm design:check` 校验本文件引用、DESIGN token 与截图存在 / PNG / >100KB。
-- 真实窗口截图均为 DSH 窗口原始截图（2693×1557）按 x=486 裁去 DSH 外部侧栏后输出 PNG（2207×1557）；未重绘、未拼图、未用 jsdom 替代。`docs/screenshots/` 仅保留 v0.3 的 10 张截图（旧的 51 张已移除）。
-- 验收数据根 `~/.dsh/creator-studio`：最终状态 `version=6`，4 个岗位、7 个 Skill（6 个 seed + 1 个真实 Agent 新建）、3 个渠道、1 条 creation（任务书 / 执行会话 id 完整）；临时岗位 / 渠道已删除。真实模型选择为 `ark / deepseek-v4-1-flash-261214`。
+- 真实窗口截图均为 DSH 窗口原始截图（2693×1557）按 x=486 裁去 DSH 外部侧栏后输出 PNG（2207×1557）；未重绘、未拼图、未用 jsdom 替代。`docs/screenshots/` 仅保留 v0.3 的 12 张截图（旧的 51 张已移除）；其中 `v03-skills.png`、`v03-skill-reference.png`、`v03-skill-created.png`、`v03-skill-compare.png` 来自第二轮文件夹版本的 DSH 窗口，其余 8 张沿用第一轮真实窗口。
+- 第二轮验收数据根 `~/.dsh/creator-studio`：当前状态 `version=6`，4 个岗位、7 个 Skill（6 个 seed + 1 个真实 Agent 新建的 `pre-publish-fact-check`）、3 个渠道、0 条 creation（独立重新 seed，旧单文本状态完整保存在 `studio.backup-v0.3-singletext-20261217-233237.json`，不迁移）；真实模型选择为 `ark / deepseek-v4-1-flash-261214`。第一轮最终状态（4 岗位 / 7 Skill / 3 渠道 / 1 creation）记录在本文件前述内容与旧备份中，第二轮没有重跑创作主流程。
 
 ## 待改进（非阻断）
 
@@ -68,10 +72,12 @@
 2. 岗位卡上的领域简介在卡面单行截断，完整内容需进编辑弹窗查看；若未来强调可扫读，可把一行展示与 tooltip / 可展开说明做得更明确。
 3. A/B 弹窗的「A 版本 / B 版本」使用两个并排下拉，若版本很多时搜索 / 更明确 diff 摘要可能更好；本轮不修改。
 4. 任务书 body 是长 Markdown，当前 textarea 可滚动编辑；大篇幅时编辑体验一般，但满足本轮「直接改后确认」的需求。
+5. 第二轮文件夹预览的 224px 文件树与路径头会对长 slug / 长资源路径自然折行；内容完整可读、未截断，但在 `pre-publish-fact-check/` 与 `references/source-card-template.md` 上能看到多行。后续若常见更长路径，可考虑可拖拽分栏或更宽的文件树。
 
 ## 尚未验证（不要当作通过）
 
-- **真实窗口的 Skill 迭代**（对已有 Skill 点「和 Agent 迭代」并让 Agent 再次保存草稿）、Skill 发布 stable、回滚上一版、删除 Skill，以及真实模型 A/B 对比运行（弹窗布局已看，未运行）。以上由自动化 / 历史版本验证覆盖，但未在 v0.3.0 本轮真实窗口重跑。
+- **真实窗口的 Skill 迭代**（对已有 Skill 点「和 Agent 迭代」并让 Agent 再次提交完整文件夹草稿）、Skill 发布 stable、回滚上一版、删除 Skill，以及真实模型 A/B 对比运行（弹窗布局已看，两轮均未运行）。以上由自动化 / 确定性桥验证覆盖，但未在 v0.3.0 本轮真实窗口重跑。
+- 真实 Agent 收到非法 Skill 文件夹后看见 `VALIDATION_ERROR` 并自我修正重试的完整对话未在真实窗口触发（由单元 / 集成测试覆盖）；真实窗口只验证了一次按新 schema 成功保存的路径。
 - 岗位 Agent preset 真实切换 / broken preset、角色 / Skill / 渠道各种服务端校验失败的真实 UI 提示、模型目录为空 / 失败的实时情况。
 - 窄屏（≤1120 / 860 / 620px）、深色（产品固定浅色，未支持）、英文 UI、完整键盘 / 读屏流程、多标签 / 多窗口并发、跨机器或 DSH 其他版本。
 - 真实模型调用的费用货币、账单或成本上限；本记录仅界面显示 tokens / 耗时，未计算价格。执行会话当次是否完成了完整图文稿件包：本验收只确认会话运行完成并可继续、首条上下文正确，未人工逐项审阅 Agent 产出的最终文稿质量（这是用户可在会话中确认的内容，不在 Studio 存储）。
@@ -79,4 +85,5 @@
 ## 复验记录
 
 - **2026-12-17 23:12**（临时 feature tarball）：上述真实窗口验收完成。最终将按 [docs/DEVELOPMENT.md](DEVELOPMENT.md) 发布 v0.3.0，再用 main tag tarball 重新安装并记录最终安装来源 / 窗口冒烟结果。
+- **2026-12-17 23:43**（第二轮，临时 `v03-folder` tarball）：在真实 DSH 窗口完成 Agent Skills 标准文件夹验收。首次安装含打包版 `yaml` 的 Host 报 `Dynamic require of "process" is not supported`，改为将 `yaml` 声明为运行时 external 依赖并重建 / 重装（`application: applied`）后正常加载；随后重新 seed 文件夹 schema，确认 Skill 页文件树 + `SKILL.md` / `references/source-card-template.md` 切换预览（`v03-skills.png`、`v03-skill-reference.png`），真实模型 Agent 按新 schema 保存《发布前事实核对清单》（`pre-publish-fact-check/`，2 个文件，`v03-skill-created.png`），并重拍 `v03-skill-compare.png`。全部 6 个 seed 与新建 Skill 共 7 个文件夹均通过官方 `skills-ref.validator.validate` 手工交叉校验。
 - 发布后的 main tag 安装来源 / 版本核对与真实窗口最终冒烟记录在 PR 评论与交付回复中；本文件记录的是 feature 临时包的完整真实验收与截图。

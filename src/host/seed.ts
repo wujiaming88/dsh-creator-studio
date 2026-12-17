@@ -1,5 +1,6 @@
-import type { ChannelPack, RoleProfile, Skill, StudioData } from '../shared/types';
+import type { ChannelPack, RoleProfile, Skill, SkillFile, StudioData } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
+import { makeSkillFolder } from './skill-folder';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -65,26 +66,31 @@ export function builtinChannels(now = ''): ChannelPack[] {
 
 function versionedSkill(
   id: string,
+  slug: string,
   name: string,
   description: string,
   category: string,
   icon: string,
   color: string,
-  content: string,
-  draft: string,
+  stableBody: string,
+  draftBody: string,
   now: string,
+  extras: SkillFile[] = [],
 ): Skill {
+  const stableFiles = makeSkillFolder(slug, description, stableBody, extras);
+  const draftFiles = makeSkillFolder(slug, description, draftBody, extras);
   return {
     id,
+    slug,
     name,
     description,
     category,
     icon,
     color,
-    draft,
+    draftFiles,
     stableVersion: 1,
     stableHistory: [1],
-    versions: [{ version: 1, content, note: '初始版本', createdAt: now }],
+    versions: [{ version: 1, files: stableFiles, note: '初始版本', createdAt: now }],
     updatedAt: now,
   };
 }
@@ -93,8 +99,9 @@ export function builtinSkills(now: string): Skill[] {
   return [
     versionedSkill(
       'skill-source-check',
+      'source-check',
       '来源核查',
-      '把材料拆成可追溯的来源卡，区分事实、观点与待核实项。',
+      '把材料拆成可追溯的来源卡，区分事实、观点与待核实项；在核查事实、整理来源或判断某条主张能否成立时使用。',
       '核实',
       'search',
       '#3B82F6',
@@ -107,6 +114,9 @@ export function builtinSkills(now: string): Skill[] {
         '1. 区分事实、观点和推论。',
         '2. 一条事实对应至少一个来源卡。',
         '3. 找不到来源时，明确写「个人判断」。',
+        '',
+        '## 来源卡',
+        '字段模板见 [references/source-card-template.md](references/source-card-template.md)。',
       ].join(ENTER),
       [
         '# 来源核查',
@@ -118,13 +128,33 @@ export function builtinSkills(now: string): Skill[] {
         '2. 一条事实对应至少一个来源卡。',
         '3. 找不到来源时，明确写「个人判断」。',
         '4. 链接要保留原始标题。',
+        '',
+        '## 来源卡',
+        '字段模板见 [references/source-card-template.md](references/source-card-template.md)。',
       ].join(ENTER),
       now,
+      [{
+        path: 'references/source-card-template.md',
+        content: [
+          '# 来源卡模板',
+          '',
+          '- 待支持的主张：',
+          '- 原文结论：',
+          '- 作者 / 机构：',
+          '- 年份：',
+          '- 标题：',
+          '- 原始链接或 DOI：',
+          '- 来源类型：',
+          '- 适用条件：',
+          '- 不能外推到：',
+        ].join(ENTER),
+      }],
     ),
     versionedSkill(
       'skill-editorial-angle',
+      'editorial-structure',
       '母稿结构',
-      '用一个核心判断搭出可编辑、可验证的母稿结构。',
+      '用一个核心判断搭出可编辑、可验证的母稿结构；在从零起草结构、梳理论证层次时使用。',
       '写作',
       'pen',
       '#7C5CFF',
@@ -134,8 +164,9 @@ export function builtinSkills(now: string): Skill[] {
     ),
     versionedSkill(
       'skill-xhs-voice',
+      'xiaohongshu-voice',
       '小红书语感',
-      '让图文笔记更像一次真诚分享，而不是把长文切碎。',
+      '让图文笔记像一次真诚分享，而不是把长文切碎；在把观点改写成小红书图文语气时使用。',
       '渠道',
       'book',
       '#F25F7A',
@@ -152,8 +183,9 @@ export function builtinSkills(now: string): Skill[] {
     ),
     versionedSkill(
       'skill-review-gate',
+      'review-redlines',
       '审稿红线',
-      '在交付前做一次严格自审，把会误导读者的问题拦下来。',
+      '在交付前做一次严格自审，把会误导读者的问题拦下来；在初稿定稿之前检查硬伤和表达风险时使用。',
       '审稿',
       'shield',
       '#D97706',
@@ -170,6 +202,8 @@ export function builtinSkills(now: string): Skill[] {
         '- 绝对化表达改成有条件判断。',
         '- 没有来源时明确提示，并列出待核实项。',
         '- 完成自审后再交付，不把草稿说成定稿。',
+        '',
+        '逐项核对见 [references/red-lines.md](references/red-lines.md)。',
       ].join(ENTER),
       [
         '# 审稿红线',
@@ -184,13 +218,27 @@ export function builtinSkills(now: string): Skill[] {
         '- 绝对化表达改成有条件判断。',
         '- 没有来源时明确提示，并列出待核实项。',
         '- 完成自审后再交付，不把草稿说成定稿。',
+        '',
+        '逐项核对见 [references/red-lines.md](references/red-lines.md)。',
       ].join(ENTER),
       now,
+      [{
+        path: 'references/red-lines.md',
+        content: [
+          '# 审稿红线核对',
+          '',
+          '- 核心判断是否可复述？',
+          '- 关键事实是否有来源？',
+          '- 渠道稿是否真的按该渠道重写？',
+          '- 标题承诺是否被正文兑现？',
+        ].join(ENTER),
+      }],
     ),
     versionedSkill(
       'skill-cover-brief',
+      'cover-brief',
       '封面简报',
-      '把标题压缩成一句封面主文案和两句辅助信息。',
+      '把标题压缩成一句封面主文案和两句辅助信息；在制作图文封面、需要安排标题与留白时使用。',
       '视觉',
       'image',
       '#0EA5A4',
@@ -200,8 +248,9 @@ export function builtinSkills(now: string): Skill[] {
     ),
     versionedSkill(
       'skill-video-outline',
+      'video-storyboard',
       '视频分镜',
-      '把一篇文章改写成有开场、章节和行动清单的口播结构。',
+      '把一篇文章改写成有开场、章节和行动清单的口播结构；在制作 B 站视频策划或口播脚本时使用。',
       '视频',
       'video',
       '#8B5CF6',

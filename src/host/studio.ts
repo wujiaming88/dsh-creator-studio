@@ -9,6 +9,7 @@ import type {
   ExecutionCatalog,
   RoleProfile,
   Skill,
+  SkillFile,
   StudioData,
   TextModelSelection,
   TokenUsage,
@@ -17,6 +18,12 @@ import { AgentSessionError, type AgentSessionBridge } from './agent-session';
 import { unavailableExecutionCatalog, type ExecutionBridge } from './execution';
 import type { LlmBridge } from './llm';
 import { createSeedData } from './seed';
+import {
+  prepareSkillFolder,
+  renderSkillFolderForPrompt,
+  skillFilesEqual,
+  SkillFolderError,
+} from './skill-folder';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 
 export type IdFactory = (prefix: string) => string;
@@ -81,17 +88,25 @@ function validSkill(value: unknown): boolean {
   const item = recordShape(value);
   if (!item) return false;
   return (
-    typeof item.id === 'string' && typeof item.name === 'string' && typeof item.description === 'string'
+    typeof item.id === 'string' && typeof item.slug === 'string'
+    && typeof item.name === 'string' && typeof item.description === 'string'
     && typeof item.category === 'string' && typeof item.icon === 'string' && typeof item.color === 'string'
-    && typeof item.draft === 'string' && typeof item.stableVersion === 'number'
+    && validSkillFiles(item.draftFiles) && typeof item.stableVersion === 'number'
     && Array.isArray(item.stableHistory) && item.stableHistory.every((version: unknown) => typeof version === 'number')
     && Array.isArray(item.versions) && item.versions.every((version: unknown) => {
       const row = recordShape(version);
-      return Boolean(row) && typeof row!.version === 'number' && typeof row!.content === 'string'
+      return Boolean(row) && typeof row!.version === 'number' && validSkillFiles(row!.files)
         && typeof row!.note === 'string' && typeof row!.createdAt === 'string';
     })
     && typeof item.updatedAt === 'string'
   );
+}
+
+function validSkillFiles(value: unknown): value is SkillFile[] {
+  return Array.isArray(value) && value.every(file => {
+    const item = recordShape(file);
+    return Boolean(item) && typeof item!.path === 'string' && typeof item!.content === 'string';
+  });
 }
 
 function validRole(value: unknown): boolean {
@@ -432,14 +447,14 @@ export class StudioEngine {
     const now = this.now();
     const stable = skill.versions.find(version => version.version === skill.stableVersion);
     if (!stable) throw new StudioError('Skill 的稳定版本记录缺失，无法发布。', 'CORRUPT_STATE');
-    const content = skill.draft.trim();
-    if (!content) throw new StudioError('Skill 内容不能为空。', 'VALIDATION_ERROR');
-    if (content === stable.content.trim()) throw new StudioError('草稿与 stable 没有差异，无需发布。', 'INVALID_STATE');
+    const files = clone(skill.draftFiles);
+    if (!files.length) throw new StudioError('Skill 内容不能为空。', 'VALIDATION_ERROR');
+    if (skillFilesEqual(files, stable.files)) throw new StudioError('草稿与 stable 没有差异，无需发布。', 'INVALID_STATE');
     const nextVersion = Math.max(...skill.versions.map(version => version.version)) + 1;
-    skill.versions.push({ version: nextVersion, content, note: asText(payload.note).trim() || '发布新版本', createdAt: now });
+    skill.versions.push({ version: nextVersion, files, note: asText(payload.note).trim() || '发布新版本', createdAt: now });
     skill.stableVersion = nextVersion;
     skill.stableHistory.push(nextVersion);
-    skill.draft = content;
+    skill.draftFiles = clone(files);
     skill.updatedAt = now;
     return { skillId: skill.id, version: nextVersion };
   }
@@ -452,7 +467,7 @@ export class StudioEngine {
     const version = skill.versions.find(item => item.version === previous);
     if (!version) throw new StudioError('Skill 的历史版本记录缺失。', 'CORRUPT_STATE');
     skill.stableVersion = previous;
-    skill.draft = version.content;
+    skill.draftFiles = clone(version.files);
     skill.updatedAt = this.now();
     return { skillId: skill.id, version: previous };
   }
@@ -468,44 +483,62 @@ export class StudioEngine {
   /**
    * The only write path for Agent-authored Skills. A new Skill starts as stable
    * v1 so it can be bound immediately; later Agent saves rewrite the draft only.
+   * Every call submits a complete Agent Skills folder whose root SKILL.md
+   * frontmatter name must equal the immutable folder slug.
    */
   private agentSaveSkill(data: StudioData, payload: Record<string, unknown>): unknown {
     const id = asText(payload.skillId ?? payload.id).trim();
     const existing = id ? data.skills.find(skill => skill.id === id) : undefined;
     if (id && !existing) throw new StudioError('找不到这个 Skill，请刷新后重试。', 'NOT_FOUND');
-    const content = requiredText(payload.content, 'Skill 正文');
     const now = this.now();
+    const prepare = (slugValue: unknown, filesValue: unknown) => {
+      try {
+        return prepareSkillFolder(filesValue, asText(slugValue).trim());
+      } catch (error) {
+        if (error instanceof SkillFolderError) throw new StudioError(error.message, 'VALIDATION_ERROR');
+        throw error;
+      }
+    };
     if (existing) {
+      const requestedSlug = payload.slug === undefined ? existing.slug : asText(payload.slug).trim();
+      if (requestedSlug !== existing.slug) {
+        throw new StudioError('Skill 文件夹名（slug）创建后不能修改；请新建 Skill 或保留原名。', 'INVALID_STATE');
+      }
+      if (!Array.isArray(payload.files)) {
+        throw new StudioError('更新 Skill 时必须传入完整 files 文件夹；不能只提交正文。', 'VALIDATION_ERROR');
+      }
+      const prepared = prepare(existing.slug, payload.files);
       if (payload.name !== undefined) existing.name = clip(requiredText(payload.name, 'Skill 名称'), 60);
-      if (payload.description !== undefined) existing.description = clip(asText(payload.description).trim(), 300);
       if (payload.category !== undefined) existing.category = clip(asText(payload.category).trim() || '自定义', 30);
-      existing.draft = content;
+      existing.description = prepared.description;
+      existing.draftFiles = prepared.files;
       existing.updatedAt = now;
-      return { skillId: existing.id, created: false };
+      return { skillId: existing.id, created: false, slug: existing.slug };
     }
+    const prepared = prepare(payload.slug, payload.files);
     const name = clip(requiredText(payload.name, 'Skill 名称'), 60);
-    const description = clip(asText(payload.description).trim(), 300);
     const category = clip(asText(payload.category).trim() || '自定义', 30);
     const skill: Skill = {
       id: this.makeId('skill'),
+      slug: prepared.slug,
       name,
-      description,
+      description: prepared.description,
       category,
       icon: 'skill',
       color: SKILL_COLORS[data.skills.length % SKILL_COLORS.length],
-      draft: content,
+      draftFiles: prepared.files,
       stableVersion: 1,
       stableHistory: [1],
-      versions: [{ version: 1, content, note: '由 Agent 创建', createdAt: now }],
+      versions: [{ version: 1, files: clone(prepared.files), note: '由 Agent 创建', createdAt: now }],
       updatedAt: now,
     };
     data.skills.unshift(skill);
-    return { skillId: skill.id, created: true };
+    return { skillId: skill.id, created: true, slug: skill.slug };
   }
 
-  private compareCandidate(skill: Skill, value: unknown, fallback: 'stable' | 'draft'): { label: string; content: string; version?: number } {
+  private compareCandidate(skill: Skill, value: unknown, fallback: 'stable' | 'draft'): { label: string; files: SkillFile[]; version?: number } {
     const source = value === undefined || value === null || value === '' ? fallback : value;
-    if (source === 'draft') return { label: '草稿', content: skill.draft.trim() };
+    if (source === 'draft') return { label: '草稿', files: skill.draftFiles };
     const stable = skill.versions.find(version => version.version === skill.stableVersion);
     if (!stable) throw new StudioError('Skill 的稳定版本记录缺失。', 'CORRUPT_STATE');
     const versionNumber = source === 'stable' ? skill.stableVersion : Number(source);
@@ -513,7 +546,7 @@ export class StudioEngine {
     const version = skill.versions.find(item => item.version === versionNumber);
     if (!version) throw new StudioError(`找不到 Skill 版本 v${versionNumber}。`, 'NOT_FOUND');
     const label = versionNumber === skill.stableVersion ? `稳定版 v${versionNumber}` : `历史版本 v${versionNumber}`;
-    return { label, content: version.content.trim(), version: versionNumber };
+    return { label, files: version.files, version: versionNumber };
   }
 
   private async compareSkill(_data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
@@ -521,8 +554,8 @@ export class StudioEngine {
     const task = clip(requiredText(payload.input, '测试任务'), 8000);
     const candidateA = this.compareCandidate(skill, payload.a, 'stable');
     const candidateB = this.compareCandidate(skill, payload.b, 'draft');
-    if (!candidateA.content || !candidateB.content) throw new StudioError('参与对比的 Skill 内容不能为空。', 'VALIDATION_ERROR');
-    if (candidateA.content === candidateB.content) throw new StudioError('两个候选版本内容相同，请修改草稿或选择其他版本后再对比。', 'INVALID_STATE');
+    if (!candidateA.files.length || !candidateB.files.length) throw new StudioError('参与对比的 Skill 内容不能为空。', 'VALIDATION_ERROR');
+    if (skillFilesEqual(candidateA.files, candidateB.files)) throw new StudioError('两个候选版本内容相同，请修改草稿或选择其他版本后再对比。', 'INVALID_STATE');
     const selection = _data.settings.textModel;
     if (!selection) throw new StudioError('尚未选择文本模型。请先在「模型与渠道」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
     if (!this.agentSessions) throw new StudioError('DSH Agent Session 服务当前不可用，请检查 DSH 运行环境后重试。', 'MODEL_UNAVAILABLE');
@@ -537,9 +570,10 @@ export class StudioEngine {
       user,
     });
     try {
-      const systemFor = (candidate: { label: string; content: string }) => [
+      const systemFor = (candidate: { label: string; files: SkillFile[] }) => [
         '你是雕龙阁用于 Skill 调试的 DSH Agent Session。下面是一份待对比的 Skill，请把它当作本次测试任务的完整工作方法。',
-        `## 待测 Skill：${skill.name}（${candidate.label}）\n${candidate.content}`,
+        `## 待测 Skill：${skill.name}（${candidate.label}）\n文件夹：${skill.slug}/`,
+        renderSkillFolderForPrompt(skill.slug, candidate.files),
         '这是内容评测任务，不是软件工程任务；所需材料已全部在本提示中给出。请直接完成测试任务并输出结果，不需要读取本地文件、查看应用数据或调用工具；不要复述 Skill，也不要把工作过程包装成汇报。',
       ].join('\n\n');
       const userFor = (label: string) => [`测试任务：\n${task}`, `请用「${label}」这份 Skill 完成这次测试任务。`].join('\n\n');

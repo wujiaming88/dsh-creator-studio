@@ -7,11 +7,21 @@ import type {
 } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 import { relativeTime } from './format';
-import { isSkillDraftChanged, stableContentOf } from './core';
+import { isSkillDraftChanged, stableFilesOf } from './core';
 
 export function createStudioPages(React: any, core: any) {
   const { useState, useEffect } = React;
   const { Icon, Badge, RoleAvatar, Switch, PageHeading, Modal } = core;
+
+  function skillFileGroups(files: any[]): Array<{ name: string; files: any[] }> {
+    const groups = new Map<string, any[]>();
+    for (const file of files) {
+      const slash = file.path.indexOf('/');
+      const group = slash < 0 ? '根目录' : `${file.path.slice(0, slash)}/`;
+      groups.set(group, [...(groups.get(group) ?? []), file]);
+    }
+    return [...groups.entries()].map(([name, grouped]) => ({ name, files: grouped }));
+  }
 
   function executionEnvironments(snapshot: any): ExecutionEnvironment[] {
     const catalog = snapshot?.executionCatalog as ExecutionCatalog | undefined;
@@ -284,6 +294,7 @@ export function createStudioPages(React: any, core: any) {
     const [compareTarget, setCompareTarget] = useState(null as Skill | null);
     const [deleteTarget, setDeleteTarget] = useState(null as Skill | null);
     const [authoring, setAuthoring] = useState(false);
+    const [previewPath, setPreviewPath] = useState('SKILL.md');
     const selected = skills.find(skill => skill.id === selectedId) ?? skills[0] ?? null;
 
     async function startAuthoring(skill?: Skill) {
@@ -318,7 +329,7 @@ export function createStudioPages(React: any, core: any) {
           <PageHeading
             eyebrow="方法库"
             title="Skill"
-            subtitle="Skill 是可复用的方法。新建与迭代都通过和 Agent 对话完成，这里只负责查看、对比、发布、回滚与删除。"
+            subtitle="每个 Skill 是符合 Agent Skills 标准的文件夹：根目录 SKILL.md + 可选的 references、scripts、assets 文本文件。新建与迭代都由 Agent 对话完成，这里只读查看整个文件夹，并负责对比、发布、回滚与删除。"
             actions={(
               <button
                 type="button"
@@ -342,24 +353,26 @@ export function createStudioPages(React: any, core: any) {
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="skill" size={22} /></span>
             <div className="cs-emptyTitle">还没有 Skill</div>
-            <div className="cs-emptyText">点「新建 Skill」后会打开一条 DSH 会话，由 Agent 通过对话帮你把方法沉淀成 Skill。</div>
+            <div className="cs-emptyText">点「新建 Skill」后会打开一条 DSH 会话；Agent 会按 Agent Skills 标准把完整文件夹（SKILL.md 与可选资源）保存回雕龙阁。</div>
           </div>
         </div>
       );
     }
 
-    const stable = stableContentOf(selected);
     const draftChanged = isSkillDraftChanged(selected);
     const bound = roles.find(role => role.skillIds.includes(selected.id));
     const canCompare = selected.versions.length > 1 || draftChanged;
     const sortedVersions = [...selected.versions].sort((a, b) => b.version - a.version);
+    const draftFiles = selected.draftFiles ?? [];
+    const activePath = draftFiles.some(file => file.path === previewPath) ? previewPath : 'SKILL.md';
+    const activeFile = draftFiles.find(file => file.path === activePath);
 
     return (
       <div className="cs-page">
         <PageHeading
           eyebrow="方法库"
           title="Skill"
-          subtitle="Skill 是可复用的方法。新建与迭代都通过和 Agent 对话完成，这里只负责查看、对比、发布、回滚与删除。"
+          subtitle="每个 Skill 是符合 Agent Skills 标准的文件夹：根目录 SKILL.md + 可选的 references、scripts、assets 文本文件。新建与迭代都由 Agent 对话完成，这里只读查看整个文件夹，并负责对比、发布、回滚与删除。"
           actions={(
             <button
               type="button"
@@ -389,7 +402,7 @@ export function createStudioPages(React: any, core: any) {
                 type="button"
                 key={skill.id}
                 className={`cs-skillItem${selected.id === skill.id ? ' cs-skillItem--active' : ''}`}
-                onClick={() => setSelectedId(skill.id)}
+                onClick={() => { setSelectedId(skill.id); setPreviewPath('SKILL.md'); }}
                 aria-pressed={selected.id === skill.id}
               >
                 <span className="cs-skillIcon" style={{ '--cs-tone': skill.color } as any}>
@@ -418,6 +431,7 @@ export function createStudioPages(React: any, core: any) {
                 <div className="cs-skillSummary">{selected.description || '还没有说明'}</div>
                 <div className="cs-editorMeta">
                   <span className="cs-chip cs-chip--sm">{selected.category}</span>
+                  <span className="cs-chip cs-chip--sm">{selected.slug}/</span>
                   <Badge tone="success">stable v{selected.stableVersion}</Badge>
                   <Badge tone={draftChanged ? 'warning' : 'neutral'}>{draftChanged ? '草稿未发布' : '草稿与 stable 一致'}</Badge>
                   {bound ? <Badge tone="info">被「{bound.name}」绑定</Badge> : null}
@@ -482,10 +496,48 @@ export function createStudioPages(React: any, core: any) {
             ) : null}
 
             <div className="cs-skillContentHead">
-              <span className="cs-sectionLabel">{draftChanged ? '当前草稿（待发布）' : 'Skill 正文'}</span>
+              <span className="cs-sectionLabel">{draftChanged ? `当前草稿文件夹（待发布）· ${draftFiles.length} 个文件` : `Skill 文件夹 · ${draftFiles.length} 个文件`}</span>
               <span className="cs-fieldHint">只读 · 修改请让 Agent 迭代，由它保存回草稿</span>
             </div>
-            <pre className="cs-skillReadonly" aria-label="Skill 正文">{selected.draft || stable || '（空）'}</pre>
+            <div className="cs-skillFolder">
+              <nav className="cs-skillTree" aria-label="Skill 文件">
+                <div className="cs-skillRoot">
+                  <Icon name="folder" size={15} />
+                  <span className="cs-skillRootName">{selected.slug}/</span>
+                  <span className="cs-skillRootCount">{draftFiles.length} 个文件</span>
+                </div>
+                {skillFileGroups(draftFiles).map(group => (
+                  <div className="cs-skillGroup" key={group.name}>
+                    <div className="cs-skillGroupName">
+                      <Icon name={group.name === '根目录' ? 'file' : 'folder'} size={13} />
+                      <span>{group.name === '根目录' ? '根目录' : group.name}</span>
+                    </div>
+                    {group.files.map((file: any) => (
+                      <button
+                        type="button"
+                        key={file.path}
+                        className={`cs-skillFileButton${file.path === activePath ? ' cs-skillFileButton--active' : ''}`}
+                        aria-label={`查看文件 ${file.path}`}
+                        aria-pressed={file.path === activePath}
+                        title={file.path}
+                        onClick={() => setPreviewPath(file.path)}
+                      >
+                        <Icon name="file" size={13} />
+                        <span>{group.name === '根目录' ? file.path : file.path.slice(group.name.length)}</span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </nav>
+              <div className="cs-skillFilePane">
+                <div className="cs-skillFilePath">
+                  <Icon name="file" size={13} />
+                  <span>{selected.slug}/{activePath}</span>
+                  <span className="cs-skillFileKind">{activePath === 'SKILL.md' ? 'YAML frontmatter + Markdown' : '文本文件'}</span>
+                </div>
+                <pre className="cs-skillReadonly" aria-label={`Skill 文件 ${activePath}`}>{activeFile?.content ?? '（空）'}</pre>
+              </div>
+            </div>
 
             <div className="cs-versionList" aria-label="Skill 版本">
               {sortedVersions.map(version => (
@@ -493,7 +545,7 @@ export function createStudioPages(React: any, core: any) {
                   <span className="cs-versionNum">v{version.version}</span>
                   <div className="cs-versionBody">
                     <div className="cs-versionNote">{version.note || '发布版本'}</div>
-                    <div className="cs-versionTime">{relativeTime(version.createdAt)}</div>
+                    <div className="cs-versionTime">{relativeTime(version.createdAt)} · {version.files.length} 个文件</div>
                   </div>
                   {version.version === selected.stableVersion ? <Badge tone="success">当前 stable</Badge> : null}
                 </div>
@@ -524,7 +576,7 @@ export function createStudioPages(React: any, core: any) {
 
   function SkillCompareModal({ skill, onClose, runAction }: any) {
     const versions = [...skill.versions].sort((a: any, b: any) => b.version - a.version);
-    const draftDiffers = skill.draft.trim() !== stableContentOf(skill).trim();
+    const draftDiffers = isSkillDraftChanged(skill);
     const fallbackB = draftDiffers ? 'draft' : (versions.find((version: any) => version.version !== skill.stableVersion)?.version ?? 'draft');
     const [testInput, setTestInput] = useState('');
     const [versionA, setVersionA] = useState(String(skill.stableVersion));

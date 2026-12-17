@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtinChannels, builtinRoles, builtinSkills } from '../src/host/seed';
+import { makeSkillFolder } from '../src/host/skill-folder';
 import {
   buildBriefPrompt, buildBriefSystemPrompt, buildExecutionPrompt, buildSkillAuthoringPrompt, buildSkillAuthoringSystemPrompt,
 } from '../src/host/session-prompt';
@@ -28,7 +29,11 @@ describe('session prompt context builders', () => {
 
   it('degrades gracefully when descriptions are empty, no Skills/channels are bound, or stable content is missing', () => {
     const role = { ...builtinRoles(now)[0], description: '   ', instructions: '  ' };
-    const skill = { ...builtinSkills(now)[0], stableVersion: 999, draft: ' 草稿正文 ' };
+    const skill = {
+      ...builtinSkills(now)[0],
+      stableVersion: 999,
+      draftFiles: makeSkillFolder('source-check', '用于测试；在测试场景使用。', '# 草稿正文\n\n草稿正文。'),
+    };
     const note = builtinChannels(now)[0];
     const brief = buildBriefPrompt({ idea: '想法', role, skills: [skill], channels: [] });
     expect(brief).toContain('## 领域岗位：大模型研究\n\n## 已绑定的 Skill（stable）');
@@ -52,16 +57,35 @@ describe('session prompt context builders', () => {
   it('builds authoring prompts for a new Skill and for an existing draft with or without stable content', () => {
     const newPrompt = buildSkillAuthoringPrompt({});
     expect(newPrompt).toContain('我想创建一个新的 Skill');
-    expect(buildSkillAuthoringSystemPrompt()).toContain('这是一次新建 Skill 的会话');
-    expect(buildSkillAuthoringSystemPrompt()).toContain(SKILL_SAVE_TOOL_NAME);
+    expect(newPrompt).toContain('Agent Skills 标准');
+    expect(newPrompt).toContain('YAML frontmatter');
+    const newSystem = buildSkillAuthoringSystemPrompt();
+    expect(newSystem).toContain('这是一次新建 Skill 的会话');
+    expect(newSystem).toContain(SKILL_SAVE_TOOL_NAME);
+    expect(newSystem).toContain('https://agentskills.io/specification');
+    expect(newSystem).toContain('必须等于 Skill 文件夹名（slug）');
+    expect(newSystem).toContain('description');
+    expect(newSystem).toContain('metadata');
+    expect(newSystem).toContain('每次保存都要包含完整的文件夹');
     const skill = builtinSkills(now)[0];
     const existing = buildSkillAuthoringPrompt({ skill });
     expect(existing).toContain(`我想继续迭代 Skill「${skill.name}」`);
+    expect(existing).toContain(`文件夹 ${skill.slug}/`);
     expect(existing).toContain(skill.description);
     expect(existing).toContain('当前 stable：');
+    expect(existing).toContain('references/source-card-template.md');
+    expect(existing).toContain('name: source-check');
     expect(buildSkillAuthoringSystemPrompt(skill)).toContain(`id: ${skill.id}`);
-    const noStable = buildSkillAuthoringPrompt({ skill: { ...skill, draft: ' 新草稿 ', stableVersion: 999 } });
-    expect(noStable).toContain('当前草稿：\n新草稿');
+    expect(buildSkillAuthoringSystemPrompt(skill)).toContain(`slug: ${skill.slug}`);
+    const noStable = buildSkillAuthoringPrompt({
+      skill: {
+        ...skill,
+        stableVersion: 999,
+        draftFiles: makeSkillFolder('source-check', '新说明；在测试时使用。', '# 新草稿\n\n新草稿内容。'),
+      },
+    });
+    expect(noStable).toContain('当前草稿：\nSkill 文件夹 source-check/');
+    expect(noStable).toContain('# 新草稿\n\n新草稿内容。');
     expect(noStable).toContain('（当前没有 stable 内容。）');
   });
 });

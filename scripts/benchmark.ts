@@ -3,6 +3,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine } from '../src/host/studio';
+import { makeSkillFolder } from '../src/host/skill-folder';
 import { configureTestModel, deterministicAgentSessions, deterministicExecutionBridge, deterministicLlm } from '../test/deterministic-model';
 
 interface Row {
@@ -83,10 +84,15 @@ async function main(): Promise<void> {
     await measure('skill.agentSave', 40, 150, index => engine.dispatch({
       type: 'skill.agentSave',
       payload: {
+        slug: `perf-method-${index + 1}`,
         name: `性能方法 ${index + 1}`,
-        description: '用于本地性能基准的 Skill 草稿。',
         category: '基准',
-        content: `# 性能方法 ${index + 1}\n\n- 先写明目标。\n- 再给出可验证的步骤。`,
+        files: makeSkillFolder(
+          `perf-method-${index + 1}`,
+          '用于本地性能基准的 Skill 文件夹；在基准测试时使用。',
+          `# 性能方法 ${index + 1}\n\n- 先写明目标。\n- 再给出可验证的步骤。`,
+          [{ path: 'references/checklist.md', content: '# 检查清单\n\n- 目标是否可验证？' }],
+        ),
       },
     }));
 

@@ -1424,6 +1424,21 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-skillSummary { margin-top: 5px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
 .cs-skillContentHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
 .cs-skillReadonly { min-height: 360px; max-height: 480px; overflow: auto; margin: 8px 0 0; padding: 18px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+.cs-skillFolder { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 10px; align-items: stretch; margin-top: 8px; }
+.cs-skillTree { min-height: 360px; padding: 8px 6px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); font-size: 12px; }
+.cs-skillRoot { display: flex; align-items: center; gap: 6px; padding: 5px 5px 10px; border-bottom: 1px solid var(--cs-border); color: var(--cs-text); font-size: 12px; font-weight: 500; }
+.cs-skillRootName { min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+.cs-skillRootCount { margin-left: auto; color: var(--cs-muted); font-size: 10.5px; font-weight: 400; white-space: nowrap; }
+.cs-skillGroup { margin-top: 9px; }
+.cs-skillGroupName { display: flex; align-items: center; gap: 5px; padding: 3px 6px; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+.cs-skillFileButton { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 4px 6px 4px 16px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 11.5px; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
+.cs-skillFileButton:hover { background: var(--cs-surface2); color: var(--cs-text); }
+.cs-skillFileButton--active { border-left-color: var(--cs-ink); background: var(--cs-surface2); color: var(--cs-text); font-weight: 500; }
+.cs-skillFilePane { min-width: 0; }
+.cs-skillFilePath { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; min-height: 36px; padding: 8px 12px; border: 1px solid var(--cs-border); border-bottom: 0; background: var(--cs-surface2); color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.cs-skillFilePath > span:not(.cs-skillFileKind) { flex: 1; min-width: 0; }
+.cs-skillFileKind { flex-basis: 100%; margin-left: 20px; color: var(--cs-muted); font-size: 10.5px; white-space: nowrap; }
+.cs-skillFolder .cs-skillReadonly { min-height: 324px; max-height: 444px; margin: 0; border-top: 0; }
 
 .cs-composer { margin-top: 24px; padding: 20px 20px 14px; border: 1px solid var(--cs-text); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 72%, transparent); }
 .cs-composer:focus-within { border-color: var(--cs-ink); }
@@ -1506,6 +1521,9 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-roleGrid { grid-template-columns: minmax(0, 1fr); }
   .cs-skillLayout { grid-template-columns: minmax(0, 1fr); }
   .cs-skillList { max-height: 320px; overflow-y: auto; }
+  .cs-skillFolder { grid-template-columns: minmax(0, 1fr); }
+  .cs-skillTree { min-height: 0; }
+  .cs-skillFolder .cs-skillReadonly { min-height: 260px; }
   .cs-channelGrid { grid-template-columns: minmax(0, 1fr); }
   .cs-briefTop { flex-direction: column; }
   .cs-briefWho { max-width: none; }
@@ -1515,6 +1533,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 @media (max-width: 620px) {
   .cs-composerBar { align-items: stretch; flex-direction: column; }
   .cs-briefReview { padding: 18px 16px; }
+  .cs-skillFileKind { display: none; }
+  .cs-skillContentHead { align-items: flex-start; flex-direction: column; }
   .cs-briefFoot { align-items: stretch; flex-direction: column; }
   .cs-briefActions .cs-btn { flex: 1 1 auto; }
   .cs-modal { width: 100%; }

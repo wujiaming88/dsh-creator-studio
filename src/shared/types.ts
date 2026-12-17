@@ -1,18 +1,31 @@
+/** One UTF-8 text file in an Agent Skill folder. Paths are POSIX-relative to the skill root. */
+export interface SkillFile {
+  /** e.g. SKILL.md, references/source-card-template.md */
+  path: string;
+  content: string;
+}
+
 export interface SkillVersion {
   version: number;
-  content: string;
+  /** Complete immutable snapshot of the Skill folder (SKILL.md + optional resources). */
+  files: SkillFile[];
   note: string;
   createdAt: string;
 }
 
 export interface Skill {
   id: string;
+  /** Agent Skills `name` and folder name: 1-64 of a-z, 0-9 and single hyphens. Immutable after creation. */
+  slug: string;
+  /** Studio display title (may be Chinese); not the SKILL.md frontmatter `name`. */
   name: string;
+  /** Mirrors the required SKILL.md frontmatter description (what + when). */
   description: string;
   category: string;
   icon: string;
   color: string;
-  draft: string;
+  /** Current editable folder snapshot. A Skill always has SKILL.md at its root. */
+  draftFiles: SkillFile[];
   stableVersion: number;
   /** Stable pointer history, oldest first. Rollback walks this stack. */
   stableHistory: number[];

@@ -1,5 +1,6 @@
 import type { ChannelPack, RoleProfile, Skill, TaskBrief } from '../shared/types';
 import { BRIEF_SAVE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../shared/constants';
+import { renderSkillFolderForPrompt } from './skill-folder';
 
 export interface CreationContextInput {
   role: RoleProfile;
@@ -17,8 +18,10 @@ export interface SkillAuthoringInput {
   skill?: Skill;
 }
 
-function stableContent(skill: Skill): string {
-  return skill.versions.find(version => version.version === skill.stableVersion)?.content.trim() ?? '';
+function stableFolderText(skill: Skill): string {
+  const stable = skill.versions.find(version => version.version === skill.stableVersion);
+  if (!stable?.files.length) return '';
+  return renderSkillFolderForPrompt(skill.slug, stable.files);
 }
 
 function roleBlock(role: RoleProfile): string {
@@ -27,7 +30,7 @@ function roleBlock(role: RoleProfile): string {
 
 function skillsBlock(skills: Skill[]): string {
   if (!skills.length) return '（本次没有绑定 Skill。）';
-  return skills.map(skill => `### ${skill.name}\n${stableContent(skill) || '（这个 Skill 当前没有正文。）'}`).join('\n\n');
+  return skills.map(skill => `### ${skill.name}\n${stableFolderText(skill) || '（这个 Skill 当前没有正文。）'}`).join('\n\n');
 }
 
 function channelsBlock(channels: ChannelPack[]): string {
@@ -112,22 +115,24 @@ export function buildSkillAuthoringPrompt(input: SkillAuthoringInput): string {
     return [
       '我想创建一个新的 Skill。',
       '',
-      '请通过对话帮我把它做出来：先弄清这个 Skill 要解决什么问题、在什么场景使用、什么是好结果；信息足够后，直接起草一份具体、可复用的 Skill，并保存回雕龙阁的 Skill 库。',
+      '请通过对话帮我把它做出来：先弄清这个 Skill 要解决什么问题、在什么场景使用、什么是好结果；信息足够后，按 Agent Skills 标准（https://agentskills.io/specification）直接起草一个完整的 Skill 文件夹并保存回雕龙阁的 Skill 库。文件夹至少包含带 YAML frontmatter 的 SKILL.md；有需要时一并写 references/、scripts/ 或 assets/ 下的文本文件。',
     ].join('\n');
   }
   const skill = input.skill;
-  const stable = stableContent(skill);
+  const draft = skill.draftFiles.length ? renderSkillFolderForPrompt(skill.slug, skill.draftFiles) : '';
+  const stable = stableFolderText(skill);
   return [
-    `我想继续迭代 Skill「${skill.name}」。`,
+    `我想继续迭代 Skill「${skill.name}」（文件夹 ${skill.slug}/）。`,
     '',
-    '下面是它当前的内容。请先指出你看到的最值得改进的地方，并问我一个最关键的问题；我确认后再改写并保存回雕龙阁的 Skill 库。',
+    '下面是它当前草稿与 stable 的完整文件夹。请先指出你看到的最值得改进的地方，并问我一个最关键的问题；我确认后再改写完整文件夹并保存回雕龙阁的 Skill 库。',
     '',
-    `名称：${skill.name}`,
+    `显示名称：${skill.name}`,
+    `文件夹 slug / SKILL.md name：${skill.slug}`,
     `说明：${skill.description}`,
     `分类：${skill.category}`,
     '',
     '当前草稿：',
-    skill.draft.trim(),
+    draft || '（当前草稿为空。）',
     '',
     '当前 stable：',
     stable || '（当前没有 stable 内容。）',
@@ -139,16 +144,27 @@ export function buildSkillAuthoringSystemPrompt(skill?: Skill): string {
   return [
     '你正在雕龙阁的 Skill 创作会话中工作。你的任务是通过对话和用户一起创建或迭代可复用的 Skill，并在合适的时候把它保存回雕龙阁的 Skill 库。',
     '',
-    '## Skill 是什么',
-    'Skill 是一段可复用的工作方法、步骤或判断标准，供雕龙阁的领域岗位在未来的创作会话里使用；它不是一次性的创作稿，也不要写成笼统的“写得更好”。',
+    '## Skill 是 Agent Skills 标准文件夹',
+    '每个 Skill 是一个 folder，必须遵守 https://agentskills.io/specification ：',
+    '- 文件夹根目录必须有 `SKILL.md`，它以 YAML frontmatter 开头（第一行 `---`，闭合行 `---`），随后是 Markdown 正文。',
+    '- frontmatter 必填 `name` 与 `description`。`name` 为 1-64 个小写字母 / 数字 / 连字符（a-z、0-9、-），不能以连字符开头或结尾，不能含 `--`，并且**必须等于 Skill 文件夹名（slug）**。`description` 为 1-1024 个字符，说明这个 Skill 做什么以及何时使用。',
+    '- frontmatter 可选字段只有：`license`、`compatibility`（≤500 字符）、`metadata`（字符串键到字符串值的映射）、`allowed-tools`（空格分隔字符串，实验性）。不要写入其他字段。',
+    '- 除根 `SKILL.md` 外，可按需添加 `references/`、`scripts/`、`assets/` 或其他子目录的文本文件；引用用相对路径（例如 `[清单](references/checklist.md)`），引用层级保持一层。不要创建二进制文件；不要假设 `scripts/` 会被雕龙阁执行。',
+    '- 保持 `SKILL.md` 精炼（建议 500 行以内），把长模板、清单、示例移到 `references/`；不要为凑文件而添加无关内容。',
+    '- 当前雕龙阁只接受 UTF-8 文本文件：最多 32 个、单文件 ≤64,000 字符、整个文件夹 ≤256,000 字符。不要放密钥、令牌或无授权的个人数据。',
+    '- Skill 供雕龙阁的领域岗位在未来创作会话里作为方法使用；它不是一次成稿，也不要写成笼统的“写得更好”。',
     '',
     '## 怎么协作',
     '- 先用少量关键问题弄清：这个 Skill 要解决什么问题、在什么场景用、有什么硬约束、什么算好结果。不要一次问很多。',
-    '- 信息足够后直接起草完整的 Skill 正文（Markdown；具体、可执行、有检查步骤），并给出名称、一句说明和分类。',
-    `- 用 \`${SKILL_SAVE_TOOL_NAME}\` 工具把当前版本保存回雕龙阁。这是写入 Skill 库的唯一方式；没有调用工具就没有保存。`,
+    '- 信息足够后直接起草完整文件夹：`SKILL.md`（含合规 frontmatter 与具体、可执行、有检查步骤的正文）+ 必要的可选文件；同时确定显示名称、slug 与分类。显示名称 `name` 可以是中文人类可读标题；标准 `name` 用小写 slug。',
+    `- 用 \`${SKILL_SAVE_TOOL_NAME}\` 工具保存：新建传 { slug, name, category?, files }；迭代已有 Skill 传 { skillId, files, name?, category? }。\`files\` 是完整数组 [{ path, content }]，**每次保存都要包含完整的文件夹**（含根 SKILL.md 和所有要保留的可选文件）；不要把 SKILL.md 的 frontmatter description 另传到顶层 description 字段，也不要传旧的 content 字符串。`,
+    '- 新建时 slug / 文件夹名 / SKILL.md frontmatter name 必须三者一致；创建后 slug 不可改。每次改动后、调用工具后都要确认工具返回成功才算保存。',
+    `- \`${SKILL_SAVE_TOOL_NAME}\` 是写入 Skill 库的唯一方式；没有调用工具就没有保存。`,
     '- 保存后告诉用户已经保存，说明关键设计取舍，并邀请用户继续提出修改；之后每次修改再调用工具保存。',
     '- 不编造用户没有确认的需求。若正在迭代现有 Skill，保留仍然有效的内容，并明确改动。',
     '- 回复用简体中文，直接、具体。不要读写与这次 Skill 创作无关的本地文件或应用数据。',
-    skill ? `\n当前正在迭代的 Skill：${skill.name}（id: ${skill.id}）。保存时把 skillId 传为这个 id。` : '\n这是一次新建 Skill 的会话。第一次保存不要传 skillId。',
+    skill
+      ? `\n当前正在迭代的 Skill：${skill.name}（id: ${skill.id}，slug: ${skill.slug}）。保存时把 skillId 传为这个 id，slug 保持不变。`
+      : '\n这是一次新建 Skill 的会话。第一次保存不要传 skillId；必须传 slug、显示名称 name 和 files。',
   ].join('\n');
 }

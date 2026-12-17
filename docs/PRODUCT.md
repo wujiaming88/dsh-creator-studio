@@ -19,7 +19,7 @@
 ```text
 DSH 模型 ──被选择──▶ settings.textModel
 
-岗位 RoleProfile ──绑定──▶ Skill（stable 版本进入上下文）
+岗位 RoleProfile ──绑定──▶ Skill 文件夹（stable：SKILL.md + 文本资源进入上下文）
    │  Agent preset / 领域设定 / 领域简介
    ▼
 创作 CreationRecord
@@ -27,7 +27,7 @@ DSH 模型 ──被选择──▶ settings.textModel
    ├─ brief ──用户审阅 / 修改──▶ 确认并开始创作
    └─ executionSessionId ─▶ 执行会话（携带全部上下文，持续聊天）
 
-Skill ──draft / stable / stableHistory / versions──▶ A/B 调优会话
+Skill 文件夹 ──draftFiles / stable files / stableHistory / versions──▶ A/B 调优会话
 渠道 ChannelPack ──自然语言 context──▶ 任务书会话 + 执行会话
 ```
 
@@ -36,7 +36,7 @@ Skill ──draft / stable / stableHistory / versions──▶ A/B 调优会话
 | 创作（CreationRecord） | 一次创作会话链路 | 保存原始想法、岗位 / 渠道快照、任务书、任务书会话与执行会话 ID；不保存最终稿件 |
 | 任务书（TaskBrief） | 这次要做什么的确认稿 | 标题 + Markdown 正文；由任务书 Agent 通过工具写入，用户可改，确认后才触发执行 |
 | 岗位（RoleProfile） | 一个领域的长期主理人 | 领域简介、领域设定、绑定 Skill、DSH Agent preset；创作时只选一位 |
-| Skill | 可复用的方法 / 判断标准 | draft 与 stable 分离；按需发布、回滚、删除；A/B 对比不写回 Skill |
+| Skill | 可复用的方法 / 判断标准，符合 [Agent Skills 标准](https://agentskills.io/specification) 的文件夹 | 根 `SKILL.md`（合规 YAML frontmatter + Markdown 正文）+ 可选 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源；draftFiles 与 stable 分离；按需发布、回滚、删除；A/B 使用整个文件夹、不写回 Skill。只支持文本资源，不执行脚本、不保存二进制 |
 | 渠道（ChannelPack） | 小红书图文 / X thread / B 站视频策划等 | 用自然语言写清读者、表达与交付形态，进入两段会话上下文；可增删改 |
 | 模型与 Agent | 由 DSH 提供 | 文本模型来自 DSH 模型目录；Agent preset 来自 DSH Agent 目录；凭据由 DSH 管理 |
 
@@ -73,6 +73,7 @@ Skill ──draft / stable / stableHistory / versions──▶ A/B 调优会话
 ## 5. 成功标准
 
 - 用户能在一条清晰动线里完成：写想法 → 拿到任务书 → 修改 / 确认 → 进入带完整上下文的执行会话；并在该会话里继续聊。
-- Agent 保存的任务书与 Skill 草稿真实出现在 Studio；UI 不提供绕过 Agent 的 Skill 正文编辑。
-- 岗位设定、绑定 Skill 的 stable、渠道上下文可核对地进入任务书 / 执行会话首条上下文。
+- Agent 保存的任务书与符合标准的 Skill 文件夹草稿真实出现在 Studio；UI 只读展示整个文件夹，不提供绕过 Agent 的正文或文件编辑。
+- Agent 每次提交的 Skill 文件夹都通过统一 Host 标准校验（必填 `SKILL.md`、frontmatter 白名单与必填字段、slug 与 name 一致、路径安全、UTF-8 文本上限）；未通过时返回具体中文错误，不落盘。
+- 岗位设定、绑定 Skill 的 stable 文件夹（`SKILL.md` 与全部文本资源）、渠道上下文可核对地进入任务书 / 执行会话首条上下文；draft 不进入上下文。
 - 无模型、无 session bridge、无 Agent preset、非法 Tool 调用、绑定约束、旧数据都给出清楚错误，不假装成功。

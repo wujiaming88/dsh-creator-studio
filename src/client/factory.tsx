@@ -1,5 +1,5 @@
 import type { StudioData } from '../shared/types';
-import { PRODUCT_NAME, PRODUCT_NAME_EN } from '../shared/constants';
+import { PRODUCT_NAME } from '../shared/constants';
 import { defaultApi } from './api';
 import { createCore, isSkillDraftChanged } from './core';
 import { createCreatePages } from './pages-create';
@@ -175,8 +175,6 @@ export function createClientPlugin(React: any) {
       create: { count: pendingBriefs, unit: '待确认' },
       skills: { count: pendingSkills, unit: '待发布' },
     };
-    const currentNav = NAV_ITEMS.find(item => item.key === view) ?? NAV_ITEMS[0];
-
     let page: any = null;
     if (snapshot) {
       if (view === 'create') {
@@ -216,7 +214,6 @@ export function createClientPlugin(React: any) {
                 <span className="cs-brandMark"><Icon name="sparkle" size={20} /></span>
                 <span className="cs-brandText">
                   <span className="cs-brandTitle">{PRODUCT_NAME}</span>
-                  <span className="cs-brandSub">{PRODUCT_NAME_EN}</span>
                 </span>
               </button>
               <nav className="cs-nav" aria-label="工作区">
@@ -236,36 +233,18 @@ export function createClientPlugin(React: any) {
                       <span className="cs-navIcon"><Icon name={item.icon} size={18} /></span>
                       <span className="cs-navLabel">{item.label}</span>
                       {badge && badgeCount ? (
-                        <span className="cs-navBadge" title={`${badgeCount} 项${badge.unit}`}>
-                          <span className="cs-navBadgeUnit" aria-hidden="true">{badge.unit}</span>
-                          {badgeCount}
-                        </span>
+                        <span className="cs-navBadge" title={`${badgeCount} 项${badge.unit}`}>{badgeCount}</span>
                       ) : null}
                     </button>
                   );
                 })}
               </nav>
-              <div className="cs-sidebarFoot">
-                <div className="cs-localCard">
-                  <span className="cs-localDot" />
-                  <div className="cs-localText">
-                    <span className="cs-localTitle">本地已保存</span>
-                    <span className="cs-localSub">仅本机</span>
-                  </div>
-                </div>
-              </div>
             </aside>
 
             <div className="cs-main">
               <header className="cs-topbar">
-                <div className="cs-crumb">
-                  <span>{PRODUCT_NAME}</span>
-                  <span className="cs-crumbSep">/</span>
-                  <span className="cs-crumbCurrent">{currentNav?.label ?? '创作'}</span>
-                  {busy ? <span className="cs-metaText">· 处理中…</span> : null}
-                </div>
                 <div className="cs-topMeta">
-                  <span className="cs-enginePill"><span className="cs-pulseDot" /> DSH 模型</span>
+                  {busy ? <span className="cs-metaText">处理中…</span> : null}
                   <button type="button" className="cs-refreshBtn" onClick={refresh} aria-label="刷新工作区" title="刷新工作区" disabled={busy}>
                     <Icon name="refresh" size={16} />
                   </button>
@@ -280,7 +259,6 @@ export function createClientPlugin(React: any) {
               <>
                 <span className="cs-spinner" />
                 <div className="cs-loadingTitle">正在打开本地工作区</div>
-                <div className="cs-loadingText">读取 Bot、Skill 与会话…</div>
               </>
             ) : (
               <div className="cs-loadError">

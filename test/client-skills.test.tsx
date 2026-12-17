@@ -61,23 +61,31 @@ describe('SkillsPage read-only library', () => {
     expect(screen.queryByLabelText('Skill 文件 SKILL.md')).toBeNull();
     expect(screen.queryByDisplayValue('来源核查')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.getByText('草稿未发布')).toBeTruthy();
-    expect(screen.getByText(/Bot 仍在使用 stable v1/)).toBeTruthy();
+    expect(screen.getByText('草稿待发布')).toBeTruthy();
+    expect(screen.getByText('v1 stable')).toBeTruthy();
+    expect(screen.queryByText(/Bot 仍在使用 stable/)).toBeNull();
+    expect(screen.queryByText(/草稿与 stable 不同/)).toBeNull();
     expect((screen.getByRole('button', { name: /发布 stable/ }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByRole('button', { name: /回滚上一版/ }) as HTMLButtonElement).disabled).toBe(true);
+    // Rollback only appears when there is a previous stable version to return to.
+    expect(screen.queryByRole('button', { name: /回滚上一版/ })).toBeNull();
+    expect(document.querySelector('.cs-versionList')).toBeNull();
+    expect(screen.queryByText(/只读 · 修改请让 Agent 迭代/)).toBeNull();
+    expect(screen.queryByText(/YAML frontmatter/)).toBeNull();
+    expect(document.querySelector('.cs-editorMeta')?.textContent).not.toContain('source-check');
     const remove = screen.getByRole('button', { name: '删除 Skill' }) as HTMLButtonElement;
     expect(remove.disabled).toBe(true);
     expect(remove.getAttribute('title')).toContain('仍被 Bot「大模型研究」使用');
 
     fireEvent.click(screen.getByRole('button', { name: /母稿结构/ }));
-    expect(screen.getByText('草稿与 stable 一致')).toBeTruthy();
+    expect(screen.getByText('v1 stable')).toBeTruthy();
+    expect(screen.queryByText('草稿与 stable 一致')).toBeNull();
+    expect(screen.queryByText('草稿待发布')).toBeNull();
     expect((screen.getByLabelText('Skill 文件 SKILL.md') as HTMLElement).textContent).toBe(snapshot.skills[1].draftFiles.find(file => file.path === 'SKILL.md')!.content);
     expect(within(screen.getByRole('navigation', { name: 'Skill 文件' })).getByText('editorial-structure/')).toBeTruthy();
     expect(screen.getByText('还没有说明')).toBeTruthy();
-    expect((screen.getByRole('button', { name: /发布 stable/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /发布 stable/ })).toBeNull();
     expect((screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: /发布 stable/ }) as HTMLButtonElement).getAttribute('title')).toBe('草稿与 stable 一致，无需发布');
     expect(screen.getByRole('button', { name: /母稿结构/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: /来源核查/ }).getAttribute('aria-pressed')).toBe('false');
   });
@@ -113,11 +121,11 @@ describe('SkillsPage read-only library', () => {
     const noModel = uiSnapshot();
     noModel.settings.textModel = null;
     const first = setup(noModel);
-    expect(screen.getAllByText(/选择 DSH 文本模型/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('选择文本模型后才能新建或迭代。').length).toBeGreaterThan(0);
     expect((screen.getByRole('button', { name: '新建 Skill' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: '和 Agent 迭代' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: '去选择模型' }));
+    fireEvent.click(screen.getByRole('button', { name: '去选择' }));
     expect(first.onNavigate).toHaveBeenCalledWith('capabilities');
     expect(first.runAction).not.toHaveBeenCalled();
 
@@ -138,8 +146,8 @@ describe('SkillsPage read-only library', () => {
     const { onNavigate } = setup(empty);
     expect(screen.getByText('还没有 Skill')).toBeTruthy();
     expect((screen.getByRole('button', { name: '新建 Skill' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/Skill 的新建与迭代需要先在/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '去选择模型' }));
+    expect(screen.getByText('选择文本模型后才能新建或迭代。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '去选择' }));
     expect(onNavigate).toHaveBeenCalledWith('capabilities');
   });
 
@@ -193,7 +201,8 @@ describe('SkillCompareModal', () => {
     const snapshot = uiSnapshot();
     const { runAction } = setup(snapshot);
     fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
-    expect(screen.getByText('A/B 调试 · 来源核查')).toBeTruthy();
+    expect(screen.getByText('A/B · 来源核查')).toBeTruthy();
+    expect(screen.queryByText('真实 DSH Agent Session')).toBeNull();
     expect((screen.getByLabelText('A 版本') as HTMLSelectElement).value).toBe('1');
     expect((screen.getByLabelText('B 版本') as HTMLSelectElement).value).toBe('draft');
     expect((screen.getByRole('button', { name: '开始对比' }) as HTMLButtonElement).disabled).toBe(true);
@@ -218,13 +227,13 @@ describe('SkillCompareModal', () => {
     expect(screen.getByText('理由 B')).toBeTruthy();
     expect(screen.getByText('30 tokens')).toBeTruthy();
     expect(screen.getByText('50 tokens')).toBeTruthy();
-    expect(screen.getByText(/DSH Session · aaaaaaaa/)).toBeTruthy();
+    expect(screen.queryByText(/DSH Session/)).toBeNull();
     expect(screen.getByRole('button', { name: '重新对比' })).toBeTruthy();
 
     // Changing a version clears the previous result; same candidates are blocked.
     fireEvent.change(screen.getByLabelText('A 版本'), { target: { value: 'draft' } });
     expect(screen.queryByLabelText('A 输出')).toBeNull();
-    expect(screen.getByText('A 与 B 选择了同一个版本，请更换其中一个。')).toBeTruthy();
+    expect(screen.getByText('A、B 不能相同。')).toBeTruthy();
     expect((screen.getByRole('button', { name: '开始对比' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('A 版本'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('switch', { name: /DSH 评审/ }));

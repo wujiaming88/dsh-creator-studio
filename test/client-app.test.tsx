@@ -42,18 +42,22 @@ describe('App shell and navigation', () => {
     api.snapshot.mockReturnValueOnce(request.promise);
     render(<ui.App __api={api} />);
     expect(screen.getByText('正在打开本地工作区')).toBeTruthy();
-    expect(screen.getByText('读取 Bot、Skill 与会话…')).toBeTruthy();
+    expect(screen.queryByText('读取 Bot、Skill 与会话…')).toBeNull();
     request.resolve(snapshot);
     await screen.findByRole('heading', { name: '创作' });
     expect(screen.getByRole('button', { name: '返回创作入口' })).toBeTruthy();
-    expect(screen.getByText('仅本机')).toBeTruthy();
+    expect(screen.queryByText('仅本机')).toBeNull();
+    expect(screen.queryByText('本地已保存')).toBeNull();
+    expect(screen.queryByText('Creator Studio')).toBeNull();
+    expect(screen.queryByText('DSH 模型')).toBeNull();
+    expect(screen.queryByText('雕龙阁', { selector: '.cs-crumb' })).toBeNull();
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');
     expect(navButton('Bot').getAttribute('aria-current')).toBeNull();
 
     fireEvent.click(navButton('Bot'));
     expect(screen.getByRole('heading', { name: 'Bot' })).toBeTruthy();
     expect(navButton('Bot').getAttribute('aria-current')).toBe('page');
-    expect(screen.getByText('Bot', { selector: '.cs-crumbCurrent' })).toBeTruthy();
+    expect(document.querySelector('.cs-crumb')).toBeNull();
 
     fireEvent.click(navButton(/^Skill/));
     expect(screen.getByRole('heading', { name: 'Skill' })).toBeTruthy();
@@ -73,8 +77,12 @@ describe('App shell and navigation', () => {
     expect(navButton('创作 1').getAttribute('aria-label')).toBe('创作 1');
     const dirtyCount = snapshot.skills.filter(isSkillDraftChanged).length;
     expect(dirtyCount).toBeGreaterThan(0);
-    expect(within(navButton('创作 1')).getByText('待确认')).toBeTruthy();
-    expect(within(navButton(`Skill ${dirtyCount}`)).getByText('待发布')).toBeTruthy();
+    // The count is the visible badge; its unit remains available as title/tooltip and accessible name.
+    expect(within(navButton('创作 1')).getByText('1')).toBeTruthy();
+    expect(within(navButton('创作 1')).getByTitle('1 项待确认')).toBeTruthy();
+    expect(within(navButton('创作 1')).queryByText('待确认')).toBeNull();
+    expect(within(navButton(`Skill ${dirtyCount}`)).getByText(String(dirtyCount))).toBeTruthy();
+    expect(within(navButton(`Skill ${dirtyCount}`)).getByTitle(`${dirtyCount} 项待发布`)).toBeTruthy();
   });
 
   it('recovers from a failed initial load with retry and handles non-Error failures', async () => {
@@ -99,7 +107,7 @@ describe('App shell and navigation', () => {
     const first = deferred<any>();
     api.snapshot.mockReturnValueOnce(first.promise);
     fireEvent.click(screen.getByRole('button', { name: '刷新工作区' }));
-    await waitFor(() => expect(screen.getByText('· 处理中…')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('处理中…')).toBeTruthy());
     expect((screen.getByRole('button', { name: '刷新工作区' }) as HTMLButtonElement).disabled).toBe(true);
     const next = uiSnapshot();
     addCreation(next, { brief: uiBrief() });
@@ -131,11 +139,11 @@ describe('App shell and navigation', () => {
     await waitFor(() => expect(api.action).toHaveBeenCalledWith('creation.start', {
       idea: '新的创作想法，用来确认创建流程。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'],
     }));
-    expect(screen.getByText('· 处理中…')).toBeTruthy();
+    expect(screen.getByText('处理中…')).toBeTruthy();
     request.resolve({ snapshot: next, result: { creationId: 'creation_1', sessionId: 'brief-session-1' } });
     await waitFor(() => expect(opener).toHaveBeenCalledWith('brief-session-1'));
-    await waitFor(() => expect(screen.getByText('任务书正在由「大模型研究」生成')).toBeTruthy());
-    expect(screen.queryByText('· 处理中…')).toBeNull();
+    await waitFor(() => expect(screen.getByText('「大模型研究」正在生成任务书')).toBeTruthy());
+    expect(screen.queryByText('处理中…')).toBeNull();
   });
 
   it('saves a Skill through an action, shows a success toast and reports action errors', async () => {

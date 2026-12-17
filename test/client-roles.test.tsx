@@ -16,29 +16,21 @@ function pendingAction<T>() {
 }
 
 describe('RolesPage and RoleEditorModal', () => {
-  it('renders domain role cards with description, skills and execution labels', () => {
+  it('renders quiet Bot cards with identity, one-line description and an edit control', () => {
     const snapshot = uiSnapshot();
-    snapshot.roles[0].execution.agentId = 'researcher';
-    snapshot.roles[2].skillIds = [];
-    snapshot.roles[3].execution.agentId = 'ghost-agent';
     render(<C.RolesPage snapshot={snapshot} runAction={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Bot' })).toBeTruthy();
     expect(screen.getByText('大模型研究')).toBeTruthy();
-    expect(screen.getByText('调研 Agent')).toBeTruthy();
-    expect(screen.getAllByText('默认 · 写作 Agent').length).toBeGreaterThan(0);
-    expect(screen.getByText('ghost-agent')).toBeTruthy();
     expect(screen.getByText('追踪大模型能力、训练与推理、评测与安全，把论文和发布讲成可读的判断。')).toBeTruthy();
     expect(screen.getByText('围绕容器、Kubernetes、平台工程、可观测性与稳定性，写有工程依据的技术判断。')).toBeTruthy();
-    expect(screen.getAllByText('未绑定 Skill').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/v\d+ · /).length).toBe(4);
-    expect(screen.getAllByText('+3').length).toBeGreaterThan(0);
-
-    const sparse = uiSnapshot();
-    sparse.executionCatalog = undefined;
-    sparse.roles[0].execution.agentId = '';
-    cleanup();
-    render(<C.RolesPage snapshot={sparse} runAction={vi.fn()} />);
-    expect(screen.getAllByText('默认 Agent').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /^编辑 / })).toHaveLength(4);
+    // Agent, Skill and revision details live in the editor; the roster does not repeat them as chips.
+    expect(screen.queryByText('调研 Agent')).toBeNull();
+    expect(screen.queryByText('默认 · 写作 Agent')).toBeNull();
+    expect(screen.queryByText('ghost-agent')).toBeNull();
+    expect(screen.queryByText('未绑定 Skill')).toBeNull();
+    expect(screen.queryByText('+3')).toBeNull();
+    expect(screen.queryByText(/v\d+ · /)).toBeNull();
   });
 
   it('creates a new role with name, description, setting, preset and selected Skills', async () => {
@@ -48,7 +40,7 @@ describe('RolesPage and RoleEditorModal', () => {
     render(<C.RolesPage snapshot={snapshot} runAction={runAction} />);
     fireEvent.click(screen.getByRole('button', { name: '新建 Bot' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    const save = () => screen.getByRole('button', { name: '保存 Bot' });
+    const save = () => screen.getByRole('button', { name: '保存' });
     expect((save() as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Bot 名称'), { target: { value: '数据工程' } });
     expect((save() as HTMLButtonElement).disabled).toBe(true);
@@ -79,7 +71,7 @@ describe('RolesPage and RoleEditorModal', () => {
     const snapshot = uiSnapshot();
     const runAction = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ snapshot, result: {} });
     render(<C.RolesPage snapshot={snapshot} runAction={runAction} />);
-    fireEvent.click(screen.getAllByRole('button', { name: '编辑设定' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '编辑 大模型研究' }));
     const dialog = screen.getByRole('dialog');
     expect((screen.getByLabelText('Bot 名称') as HTMLInputElement).value).toBe('大模型研究');
     expect((screen.getByLabelText('领域简介') as HTMLInputElement).value).toContain('追踪大模型能力');
@@ -90,7 +82,7 @@ describe('RolesPage and RoleEditorModal', () => {
     fireEvent.change(screen.getByLabelText('领域简介'), { target: { value: '更聚焦模型评测。' } });
     fireEvent.change(screen.getByLabelText('领域设定'), { target: { value: '更新后的领域设定。' } });
     fireEvent.change(screen.getByLabelText('Bot Agent'), { target: { value: 'researcher' } });
-    fireEvent.click(screen.getByRole('button', { name: '保存 Bot' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(runAction.mock.calls[0][0]).toBe('role.save');
     expect(runAction.mock.calls[0][1]).toMatchObject({
@@ -99,14 +91,14 @@ describe('RolesPage and RoleEditorModal', () => {
     });
     expect(runAction.mock.calls[0][1].skillIds).not.toContain('skill-source-check');
     expect(runAction.mock.calls[0][2]).toBe('Bot 设定已更新。');
-    await waitFor(() => expect((screen.getByRole('button', { name: '保存 Bot' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: '保存' }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBe(dialog);
 
-    fireEvent.click(screen.getByRole('button', { name: '保存 Bot' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(runAction).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getAllByRole('button', { name: '编辑设定' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '编辑 大模型研究' }));
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(runAction).toHaveBeenCalledTimes(2);
@@ -116,10 +108,10 @@ describe('RolesPage and RoleEditorModal', () => {
     const snapshot = uiSnapshot();
     const runAction = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ snapshot, result: {} });
     render(<C.RolesPage snapshot={snapshot} runAction={runAction} />);
-    fireEvent.click(screen.getAllByRole('button', { name: '编辑设定' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '编辑 大模型研究' }));
     fireEvent.click(screen.getByRole('button', { name: '删除 Bot' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('role.delete', { roleId: 'role-llm-research' }, 'Bot 已删除。'));
-    await waitFor(() => expect((screen.getByRole('button', { name: '保存 Bot' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: '保存' }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '删除 Bot' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -128,7 +120,7 @@ describe('RolesPage and RoleEditorModal', () => {
     const single = uiSnapshot();
     single.roles = [single.roles[0]];
     render(<C.RolesPage snapshot={single} runAction={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: '编辑设定' }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑 大模型研究' }));
     const remove = screen.getByRole('button', { name: '删除 Bot' }) as HTMLButtonElement;
     expect(remove.disabled).toBe(true);
     expect(remove.getAttribute('title')).toBe('至少保留一个 Bot');
@@ -150,9 +142,9 @@ describe('RolesPage and RoleEditorModal', () => {
     noSkills.executionCatalog = { defaultEnvironmentId: 'dsh', environments: [{ id: 'dsh', name: 'DSH', kind: 'dsh', available: false, defaultAgentId: 'writer', message: '目录暂不可用', agents: [{ id: 'writer', name: '写作 Agent', isDefault: true }, { id: 'broken', name: '失效 Agent', broken: '依赖加载失败' }] }] };
     noSkills.roles[0].execution.agentId = 'ghost';
     render(<C.RolesPage snapshot={noSkills} runAction={runAction} />);
-    fireEvent.click(screen.getAllByRole('button', { name: '编辑设定' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '编辑 大模型研究' }));
     expect(screen.getByText('目录暂不可用')).toBeTruthy();
-    expect(screen.getByText(/还没有 Skill。先到 Skill 页/)).toBeTruthy();
+    expect(screen.getByText('还没有 Skill')).toBeTruthy();
     expect((screen.getByLabelText('Bot Agent') as HTMLSelectElement).value).toBe('ghost');
     expect(screen.getByRole('option', { name: 'ghost（当前配置）' })).toBeTruthy();
     expect(screen.getByRole('option', { name: '失效 Agent · 不可用' })).toBeTruthy();

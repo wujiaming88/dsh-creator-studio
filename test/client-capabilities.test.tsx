@@ -36,10 +36,14 @@ describe('CapabilitiesPage', () => {
     expect(screen.getByRole('heading', { name: '模型与渠道' })).toBeTruthy();
     expect(screen.getByText('测试模型 · test')).toBeTruthy();
     expect(screen.getByRole('button', { name: '更换模型' })).toBeTruthy();
-    expect(screen.getByText('3 个渠道')).toBeTruthy();
+    expect(screen.queryByText('当前')).toBeNull();
+    expect(screen.queryByText('3 个渠道')).toBeNull();
     expect(screen.getByText('小红书图文')).toBeTruthy();
     expect(screen.getByText(/读者通常在刷信息流时快速判断/)).toBeTruthy();
-    expect(screen.getAllByText(/作为自然语言上下文/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/作为自然语言上下文/)).toBeNull();
+    expect(screen.queryByText(/凭据由 DSH 提供/)).toBeNull();
+    expect(screen.queryByText(/纯自然语言进入 Agent 上下文/)).toBeNull();
+    expect(screen.getByRole('region', { name: '渠道' })).toBeTruthy();
   });
 
   it('opens the model catalog, loads provider/model choices and saves the selected text model', async () => {
@@ -50,7 +54,7 @@ describe('CapabilitiesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '更换模型' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('model.catalog'));
     expect(screen.getByText('读取模型目录…')).toBeTruthy();
-    expect((screen.getByRole('button', { name: '保存并启用' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(true);
     request.resolve({ snapshot, result: catalog });
     await waitFor(() => expect(screen.getByText('测试服务')).toBeTruthy());
     expect((screen.getByLabelText('模型服务') as HTMLSelectElement).value).toBe('test');
@@ -58,7 +62,7 @@ describe('CapabilitiesPage', () => {
     fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: 'ark' } });
     expect((screen.getByLabelText('文本模型') as HTMLSelectElement).value).toBe('deepseek');
     runAction.mockResolvedValueOnce({ snapshot, result: { textModel: { provider: 'ark', model: 'deepseek', label: 'DeepSeek' } } });
-    fireEvent.click(screen.getByRole('button', { name: '保存并启用' }));
+    fireEvent.click(screen.getByRole('button', { name: '启用' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(runAction).toHaveBeenCalledWith('model.text.save', { provider: 'ark', model: 'deepseek', label: 'DeepSeek' }, 'DSH 模型已启用。');
   });
@@ -69,9 +73,9 @@ describe('CapabilitiesPage', () => {
     setup(snapshot, runAction);
     fireEvent.click(screen.getByRole('button', { name: '更换模型' }));
     await waitFor(() => expect(screen.getByLabelText('模型服务')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: '保存并启用' }));
+    fireEvent.click(screen.getByRole('button', { name: '启用' }));
     await waitFor(() => expect(runAction).toHaveBeenLastCalledWith('model.text.save', { provider: 'test', model: 'deterministic', label: '测试模型' }, 'DSH 模型已启用。'));
-    await waitFor(() => expect((screen.getByRole('button', { name: '保存并启用' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -86,7 +90,7 @@ describe('CapabilitiesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '更换模型' }));
     await waitFor(() => expect(screen.getByText('DSH 模型服务不可用')).toBeTruthy());
     expect(screen.getByText('方舟：未配置凭据')).toBeTruthy();
-    expect((screen.getByRole('button', { name: '保存并启用' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
 
     cleanup();
@@ -94,14 +98,14 @@ describe('CapabilitiesPage', () => {
     setup(uiSnapshot(), emptyRun);
     fireEvent.click(screen.getByRole('button', { name: '更换模型' }));
     await waitFor(() => expect(screen.getByText('还没有可用模型')).toBeTruthy());
-    expect(screen.getByText(/请先在 DSH 的「设置 → 模型」中启用一个模型/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: '保存并启用' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('在 DSH 设置中启用模型。')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
 
     const onClose = vi.fn();
     render(<C.TextModelModal current={null} onClose={onClose} runAction={undefined} />);
     await waitFor(() => expect(screen.getByText('DSH 模型服务不可用')).toBeTruthy());
-    expect((screen.getByRole('button', { name: '保存并启用' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -133,8 +137,8 @@ describe('CapabilitiesPage', () => {
     expect((screen.getByLabelText('渠道名称') as HTMLInputElement).value).toBe('小红书图文');
     fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: '小红书图文长文' } });
     fireEvent.change(screen.getByLabelText('渠道规则上下文'), { target: { value: '新的渠道自然语言上下文。' } });
-    expect(screen.getByRole('button', { name: '保存渠道' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '保存渠道' }));
+    expect(screen.getByRole('button', { name: '保存' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('channel.save', {
       id: 'xiaohongshu', name: '小红书图文长文', platform: '小红书', format: '图文笔记', context: '新的渠道自然语言上下文。',
     }, '渠道规则上下文已更新。'));
@@ -143,9 +147,9 @@ describe('CapabilitiesPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     fireEvent.click(screen.getByRole('button', { name: '编辑渠道 小红书图文' }));
-    fireEvent.click(screen.getByRole('button', { name: '保存渠道' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect((screen.getByRole('button', { name: '保存渠道' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: '保存' }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     fireEvent.click(screen.getByRole('button', { name: '编辑渠道 X thread' }));
@@ -159,7 +163,7 @@ describe('CapabilitiesPage', () => {
     const runAction = vi.fn().mockResolvedValueOnce({ snapshot, result: { channelId: 'new-channel' } });
     setup(snapshot, runAction);
     fireEvent.click(screen.getByRole('button', { name: '新建渠道' }));
-    const submit = screen.getByRole('button', { name: '创建渠道' }) as HTMLButtonElement;
+    const submit = screen.getByRole('button', { name: '创建' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: '公众号长文' } });
     fireEvent.change(screen.getByLabelText('渠道平台'), { target: { value: '微信公众号' } });
@@ -184,11 +188,11 @@ describe('CapabilitiesPage', () => {
     single.channels = [single.channels[0]];
     single.channels[0].updatedAt = '';
     setup(single, vi.fn());
-    expect(screen.getByText('1 个渠道')).toBeTruthy();
+    expect(screen.queryByText('1 个渠道')).toBeNull();
     const remove = screen.getByRole('button', { name: '删除渠道 小红书图文' }) as HTMLButtonElement;
     expect(remove.disabled).toBe(true);
     expect(remove.getAttribute('title')).toBe('至少保留一个渠道');
-    expect(screen.getByText('r1')).toBeTruthy();
+    expect(screen.queryByText('r1')).toBeNull();
 
     cleanup();
     render(<C.CapabilitiesPage snapshot={uiSnapshot()} runAction={undefined} />);

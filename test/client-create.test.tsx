@@ -25,8 +25,12 @@ describe('CreatePage composer', () => {
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).value).toBe('role-llm-research');
     expect(screen.getAllByText('大模型研究').length).toBeGreaterThan(0);
-    expect(screen.getByText(/追踪大模型能力、训练与推理、评测与安全/)).toBeTruthy();
-    expect(screen.getByText('还没有创作会话')).toBeTruthy();
+    // The composer stays a decision surface: no Bot description, Skill chips, onboarding copy or empty recent list.
+    expect(screen.queryByText(/追踪大模型能力、训练与推理、评测与安全/)).toBeNull();
+    expect(screen.queryByText('还没有创作会话')).toBeNull();
+    expect(screen.queryByRole('heading', { name: '最近会话' })).toBeNull();
+    expect(screen.queryByText('先出任务书')).toBeNull();
+    expect(screen.getByLabelText('创作想法').getAttribute('placeholder')).toBe('写下你的想法、背景、诉求和方向…');
 
     fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '  我想写一篇关于上下文工程的文章，背景是团队上下文越来越长，希望讲清楚取舍。  ' } });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
@@ -49,7 +53,8 @@ describe('CreatePage composer', () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
     fireEvent.change(screen.getByLabelText('选择 Bot'), { target: { value: 'role-cloud-native' } });
-    expect(screen.getByText(/围绕容器、Kubernetes、平台工程/)).toBeTruthy();
+    expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).value).toBe('role-cloud-native');
+    expect(screen.queryByText(/围绕容器、Kubernetes、平台工程/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
     fireEvent.click(screen.getByRole('button', { name: /B 站视频策划/ }));
     expect(screen.getByRole('button', { name: /小红书图文/ }).getAttribute('aria-pressed')).toBe('true');
@@ -67,8 +72,8 @@ describe('CreatePage composer', () => {
     const noModel = uiSnapshot();
     noModel.settings.textModel = null;
     const noModelView = setup(noModel);
-    expect(screen.getAllByText(/还没有选择 DSH 文本模型/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole('button', { name: '去选择模型' })[0]);
+    expect(screen.getAllByText('选择文本模型后才能开始。').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: '去选择' })[0]);
     expect(noModelView.onNavigate).toHaveBeenCalledWith('capabilities');
     fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '想法' } });
     fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
@@ -98,37 +103,39 @@ describe('CreatePage composer', () => {
     const snapshot = uiSnapshot();
     const creation = addCreation(snapshot, { idea: '这是一段很长很长的想法，用来测试省略号是否出现在正在生成的任务书提示里，再多写一些字。' });
     const { onOpenSession } = setup(snapshot);
-    expect(screen.getByText('任务书正在由「大模型研究」生成')).toBeTruthy();
-    expect(screen.getAllByText(/这是一段很长很长的想法/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole('button', { name: '打开任务书会话' })[0]);
+    expect(screen.getByText('「大模型研究」正在生成任务书')).toBeTruthy();
+    // The waiting strip no longer repeats the idea; it only remains as the recent row's title.
+    expect(screen.getAllByText(/这是一段很长很长的想法/)).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole('button', { name: '查看会话' })[0]);
     expect(onOpenSession).toHaveBeenCalledWith(creation.briefSessionId);
-    expect(screen.getByText('任务书生成中')).toBeTruthy();
+    expect(screen.getByText('生成中')).toBeTruthy();
   });
 
   it('lets the user edit and confirm a generated brief, and opens the execution session', async () => {
     const snapshot = uiSnapshot();
     const creation = addCreation(snapshot, { brief: uiBrief() });
     const { runAction, onOpenSession, onNavigate } = setup(snapshot);
-    expect(screen.getByRole('heading', { name: '先确认这次要做什么' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '先确认这次要做什么' })).toBeNull();
+    expect(screen.queryByText(/这是任务书会话的产出/)).toBeNull();
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '上下文工程不是塞更多材料');
     expect(screen.getByLabelText('任务书正文')).toHaveProperty('value', expect.stringContaining('团队里的上下文越来越长'));
     expect(screen.getAllByText('大模型研究').length).toBeGreaterThan(0);
     expect(screen.getAllByText('小红书图文').length).toBeGreaterThan(0);
-    expect(screen.getByText(/查看我最初的想法与背景/)).toBeTruthy();
+    expect(screen.getByText('原始想法')).toBeTruthy();
     // The waiting strip is absent while the brief is awaiting confirmation.
-    expect(screen.queryByText(/任务书正在由/)).toBeNull();
+    expect(screen.queryByText(/正在生成任务书/)).toBeNull();
 
     fireEvent.change(screen.getByLabelText('任务书标题'), { target: { value: '  我改过的标题  ' } });
     fireEvent.change(screen.getByLabelText('任务书正文'), { target: { value: '我改过的任务书正文' } });
-    expect(screen.getByText(/确认后启动执行会话/)).toBeTruthy();
+    expect(screen.queryByText(/确认后启动执行会话/)).toBeNull();
     runAction.mockResolvedValue({ snapshot, result: { creationId: creation.id, sessionId: 'exec-session-1' } });
-    fireEvent.click(screen.getByRole('button', { name: '确认并开始创作' }));
+    fireEvent.click(screen.getByRole('button', { name: '开始创作' }));
     await waitFor(() => expect(onOpenSession).toHaveBeenCalledWith('exec-session-1'));
     expect(runAction).toHaveBeenCalledWith('creation.execute', { creationId: creation.id, title: '  我改过的标题  ', content: '我改过的任务书正文' });
     expect(onNavigate).not.toHaveBeenCalled();
-    expect((screen.getByRole('button', { name: '确认并开始创作' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(false);
 
-    fireEvent.click(screen.getByRole('button', { name: /继续和 Agent 修改/ }));
+    fireEvent.click(screen.getByRole('button', { name: /让 Agent 修改/ }));
     expect(onOpenSession).toHaveBeenCalledWith(creation.briefSessionId);
   });
 
@@ -137,14 +144,14 @@ describe('CreatePage composer', () => {
     const creation = addCreation(snapshot, { brief: uiBrief() });
     const { runAction, onOpenSession } = setup(snapshot);
     fireEvent.change(screen.getByLabelText('任务书标题'), { target: { value: '   ' } });
-    expect((screen.getByRole('button', { name: '确认并开始创作' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('标题和任务书正文不能为空。')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText('标题和任务书正文不能为空。')).toBeNull();
     fireEvent.change(screen.getByLabelText('任务书标题'), { target: { value: '恢复标题' } });
     runAction.mockResolvedValueOnce(null);
-    fireEvent.click(screen.getByRole('button', { name: '确认并开始创作' }));
+    fireEvent.click(screen.getByRole('button', { name: '开始创作' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(onOpenSession).not.toHaveBeenCalled();
-    await waitFor(() => expect((screen.getByRole('button', { name: '确认并开始创作' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(false));
     expect(creation.brief?.title).toBe('上下文工程不是塞更多材料');
 
     cleanup();
@@ -152,9 +159,9 @@ describe('CreatePage composer', () => {
     noModel.settings.textModel = null;
     addCreation(noModel, { brief: uiBrief() });
     const second = setup(noModel);
-    expect((screen.getByRole('button', { name: '确认并开始创作' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getAllByText(/还没有选择 DSH 文本模型/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole('button', { name: '去选择模型' })[0]);
+    expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText('选择文本模型后才能开始。').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: '去选择' })[0]);
     expect(second.onNavigate).toHaveBeenCalledWith('capabilities');
   });
 
@@ -162,7 +169,7 @@ describe('CreatePage composer', () => {
     const snapshot = uiSnapshot();
     const first = addCreation(snapshot, { index: 1, roleName: '大模型研究', brief: uiBrief({ title: '第一份任务书' }) });
     const second = addCreation(snapshot, { index: 2, roleName: '云原生技术', brief: uiBrief({ title: '第二份任务书' }), channelNames: ['小红书图文'] });
-    const { onOpenSession } = setup(snapshot);
+    setup(snapshot);
     expect(screen.getAllByRole('button', { name: '第二份任务书' }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第二份任务书');
     fireEvent.click(screen.getByRole('button', { name: '第一份任务书' }));
@@ -173,12 +180,8 @@ describe('CreatePage composer', () => {
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第二份任务书');
     fireEvent.click(reviewButtons[1]);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第一份任务书');
-    // Its conversation button opens the right native brief session.
-    const conversationButtons = screen.getAllByRole('button', { name: '任务书会话' });
-    fireEvent.click(conversationButtons[0]);
-    expect(onOpenSession).toHaveBeenCalledWith(second.briefSessionId);
-    fireEvent.click(conversationButtons[1]);
-    expect(onOpenSession).toHaveBeenCalledWith(first.briefSessionId);
+    // Pending rows only expose the next action; the brief card already offers the Agent conversation.
+    expect(screen.queryAllByRole('button', { name: '任务书会话' })).toHaveLength(0);
   });
 
   it('renders recent session rows for every stage and opens the right native session', () => {
@@ -190,15 +193,17 @@ describe('CreatePage composer', () => {
     const pending = addCreation(snapshot, { index: 2, id: 'creation_pending', roleName: '云原生技术', brief: uiBrief({ title: '待确认的任务书' }), channelNames: ['X thread'] });
     const generating = addCreation(snapshot, { index: 3, id: 'creation_waiting', roleName: 'AI 产品与创业', channelNames: ['B 站视频策划'] });
     const { onOpenSession } = setup(snapshot);
-    expect(screen.getAllByText('执行会话已启动').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('任务书待确认').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('任务书生成中').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('已开始').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('待确认').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('生成中').length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: '打开执行会话' }));
     expect(onOpenSession).toHaveBeenCalledWith(executed.executionSessionId);
-    fireEvent.click(screen.getAllByRole('button', { name: '打开任务书会话' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: '查看会话' })[0]);
     expect(onOpenSession).toHaveBeenCalledWith(generating.briefSessionId);
-    expect(screen.getAllByRole('button', { name: '任务书会话' }).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('3 项')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: '任务书会话' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '任务书会话' }));
+    expect(onOpenSession).toHaveBeenCalledWith(executed.briefSessionId);
+    expect(screen.queryByText('3 项')).toBeNull();
     // Recent list click on the second pending row's review button just selects it.
     expect(screen.getAllByRole('button', { name: '审阅任务书' })).toHaveLength(1);
     fireEvent.click(screen.getAllByRole('button', { name: '审阅任务书' })[0]);

@@ -2,9 +2,9 @@ import type { ChannelPack, CreationRecord, RoleProfile } from '../shared/types';
 import { relativeTime } from './format';
 
 function stageOf(creation: CreationRecord): { label: string; tone: string } {
-  if (creation.executionSessionId) return { label: '执行会话已启动', tone: 'success' };
-  if (creation.brief) return { label: '任务书待确认', tone: 'warning' };
-  return { label: '任务书生成中', tone: 'info' };
+  if (creation.executionSessionId) return { label: '已开始', tone: 'success' };
+  if (creation.brief) return { label: '待确认', tone: 'warning' };
+  return { label: '生成中', tone: 'info' };
 }
 
 function excerpt(text: string, max = 48): string {
@@ -44,23 +44,17 @@ export function createCreatePages(React: any, core: any) {
     return (
       <section className="cs-briefReview" id="cs-brief-review" aria-label="待确认任务书">
         <div className="cs-briefTop">
-          <div className="cs-briefIntro">
-            <div className="cs-eyebrow">待确认 · 任务书</div>
-            <h2 className="cs-briefTitle">先确认这次要做什么</h2>
-            <p className="cs-briefSub">这是任务书会话的产出。你可以直接修改；确认后才会启动执行会话，并带上 Bot 设定、stable Skill 与渠道上下文。</p>
-          </div>
           <div className="cs-briefWho">
+            <Badge tone="warning">待确认</Badge>
             <RoleAvatar role={{ name: creation.roleName }} />
-            <div>
-              <div className="cs-briefRoleName">{creation.roleName}</div>
-              <div className="cs-briefChannels">
-                {creation.channelIds.map((id: string, index: number) => {
-                  const channel = channels.find((item: ChannelPack) => item.id === id);
-                  return channel
-                    ? <ChannelChip key={id} channel={channel} small />
-                    : <span className="cs-chip cs-chip--sm" key={id}>{creation.channelNames[index] ?? '渠道'}</span>;
-                })}
-              </div>
+            <span className="cs-briefRoleName">{creation.roleName}</span>
+            <div className="cs-briefChannels">
+              {creation.channelIds.map((id: string, index: number) => {
+                const channel = channels.find((item: ChannelPack) => item.id === id);
+                return channel
+                  ? <ChannelChip key={id} channel={channel} small />
+                  : <span className="cs-chip cs-chip--sm" key={id}>{creation.channelNames[index] ?? '渠道'}</span>;
+              })}
             </div>
           </div>
         </div>
@@ -68,13 +62,12 @@ export function createCreatePages(React: any, core: any) {
         {!modelReady ? (
           <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
             <Icon name="alert" size={15} />
-            <span>还没有选择 DSH 文本模型，确认任务书前需要先选择。</span>
-            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择模型</button>
+            <span>选择文本模型后才能开始。</span>
+            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择</button>
           </div>
         ) : null}
 
         <label className="cs-field">
-          <span className="cs-fieldLabel">任务标题</span>
           <input
             className="cs-input cs-briefTitleInput"
             value={title}
@@ -86,7 +79,6 @@ export function createCreatePages(React: any, core: any) {
         </label>
 
         <label className="cs-field">
-          <span className="cs-fieldLabel">任务书</span>
           <textarea
             className="cs-textarea cs-briefEditor"
             value={content}
@@ -97,16 +89,11 @@ export function createCreatePages(React: any, core: any) {
         </label>
 
         <details className="cs-briefIdea">
-          <summary>查看我最初的想法与背景</summary>
+          <summary>原始想法</summary>
           <p>{creation.idea}</p>
         </details>
 
         <div className="cs-briefFoot">
-          <div className="cs-briefHint">
-            {title.trim() && content.trim()
-              ? '确认后启动执行会话；之后的创作、自审与定稿确认都在该会话里完成。'
-              : '标题和任务书正文不能为空。'}
-          </div>
           <div className="cs-briefActions">
             <button
               type="button"
@@ -114,7 +101,7 @@ export function createCreatePages(React: any, core: any) {
               onClick={() => { void onOpenSession(creation.briefSessionId); }}
               disabled={executing}
             >
-              <Icon name="flow" size={14} /> 继续和 Agent 修改
+              <Icon name="flow" size={14} /> 让 Agent 修改
             </button>
             <button
               type="button"
@@ -123,7 +110,7 @@ export function createCreatePages(React: any, core: any) {
               disabled={!canConfirm}
             >
               {executing ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="play" size={14} />}
-              {executing ? '正在启动执行会话…' : '确认并开始创作'}
+              {executing ? '正在启动…' : '开始创作'}
             </button>
           </div>
         </div>
@@ -179,17 +166,9 @@ export function createCreatePages(React: any, core: any) {
       }
     }
 
-    const roleSkills = role
-      ? role.skillIds.map((id: string) => snapshot.skills.find((skill: any) => skill.id === id)).filter(Boolean)
-      : [];
-
     return (
       <div className="cs-page">
-        <PageHeading
-          eyebrow="会话式创作"
-          title="创作"
-          subtitle="写下你的想法、背景、诉求和方向，选一个 Bot 来协作。它会先产出任务书，等你确认或修改后，再启动真正的创作会话。"
-        />
+        <PageHeading title="创作" />
 
         {pending.length ? (
           <div className="cs-briefArea">
@@ -226,11 +205,10 @@ export function createCreatePages(React: any, core: any) {
           <div className="cs-waitingStrip" role="status">
             <span className="cs-waitingIcon"><Icon name="flow" size={16} /></span>
             <div className="cs-waitingText">
-              <div className="cs-waitingTitle">任务书正在由「{waiting.roleName}」生成</div>
-              <div className="cs-waitingSub">{excerpt(waiting.idea, 72)}</div>
+              <div className="cs-waitingTitle">「{waiting.roleName}」正在生成任务书</div>
             </div>
             <button type="button" className="cs-btn cs-btn--sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }}>
-              打开任务书会话
+              查看会话
             </button>
           </div>
         ) : null}
@@ -248,7 +226,7 @@ export function createCreatePages(React: any, core: any) {
                 void start();
               }
             }}
-            placeholder={'写下你的想法，并补充背景、诉求和方向…\n\n比如：我想写一篇关于……，面向……，核心想表达……，希望……，不要……。'}
+            placeholder="写下你的想法、背景、诉求和方向…"
             aria-label="创作想法"
             maxLength={8000}
             rows={6}
@@ -256,7 +234,7 @@ export function createCreatePages(React: any, core: any) {
           <div className="cs-composerBar">
             <div className="cs-composerControls">
               <label className="cs-composerField">
-                <span className="cs-composerLabel"><Icon name="role" size={14} /> Bot</span>
+                <span className="cs-composerIcon"><Icon name="role" size={15} /></span>
                 <select
                   className="cs-composerSelect"
                   aria-label="选择 Bot"
@@ -268,7 +246,7 @@ export function createCreatePages(React: any, core: any) {
                 </select>
               </label>
               <div className="cs-composerField">
-                <span className="cs-composerLabel"><Icon name="file" size={14} /> 渠道</span>
+                <span className="cs-composerIcon"><Icon name="file" size={15} /></span>
                 <div className="cs-channelPicker" role="group" aria-label="选择交付渠道">
                   {channels.map(channel => {
                     const active = selectedChannelIds.includes(channel.id);
@@ -296,44 +274,19 @@ export function createCreatePages(React: any, core: any) {
           </div>
         </form>
 
-        {role ? (
-          <div className="cs-roleHint">
-            <RoleAvatar role={role} />
-            <div className="cs-roleHintMain">
-              <div className="cs-roleHintName">{role.name}</div>
-              <div className="cs-roleHintDesc">{role.description || role.instructions.split('\n')[0]}</div>
-            </div>
-            <div className="cs-roleHintSkills" aria-label="绑定 Skill">
-              {roleSkills.slice(0, 4).map((skill: any) => (
-                <span className="cs-chip cs-chip--sm" key={skill.id}>
-                  <span className="cs-chipIcon" style={{ background: skill.color }} /> {skill.name}
-                </span>
-              ))}
-              {roleSkills.length > 4 ? <span className="cs-chip cs-chip--sm">+{roleSkills.length - 4}</span> : null}
-              {!roleSkills.length ? <span className="cs-chip cs-chip--sm">未绑定 Skill</span> : null}
-            </div>
-          </div>
-        ) : null}
-
         {!modelReady ? (
           <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
             <Icon name="alert" size={15} />
-            <span>还没有选择 DSH 文本模型。任务书会话和执行会话都需要它。</span>
-            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择模型</button>
+            <span>选择文本模型后才能开始。</span>
+            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择</button>
           </div>
         ) : null}
 
-        <div className="cs-composerNote">
-          <span><strong>先出任务书</strong>：Agent 会基于你的输入整理结构、角度、渠道交付与核查清单。</span>
-          <span><strong>确认后再执行</strong>：你可以直接改任务书，确认后才会启动执行会话。</span>
-        </div>
-
-        <section className="cs-recent" aria-label="最近会话">
-          <div className="cs-sectionHead">
-            <h2 className="cs-sectionTitle">最近会话</h2>
-            <span className="cs-sectionMeta">{creations.length} 项</span>
-          </div>
-          {creations.length ? (
+        {creations.length ? (
+          <section className="cs-recent" aria-label="最近会话">
+            <div className="cs-sectionHead">
+              <h2 className="cs-sectionTitle">最近会话</h2>
+            </div>
             <div className="cs-sessionList">
               {creations.map(creation => {
                 const stage = stageOf(creation);
@@ -359,13 +312,9 @@ export function createCreatePages(React: any, core: any) {
                         <button type="button" className="cs-btn cs-btn--sm cs-btn--primary" onClick={() => { void onOpenSession(creation.executionSessionId!); }}>
                           打开执行会话
                         </button>
-                      ) : creation.brief ? (
+                      ) : creation.brief ? null : (
                         <button type="button" className="cs-btn cs-btn--sm" onClick={() => { void onOpenSession(creation.briefSessionId); }}>
-                          任务书会话
-                        </button>
-                      ) : (
-                        <button type="button" className="cs-btn cs-btn--sm" onClick={() => { void onOpenSession(creation.briefSessionId); }}>
-                          打开任务书会话
+                          查看会话
                         </button>
                       )}
                       {creation.executionSessionId ? (
@@ -378,14 +327,8 @@ export function createCreatePages(React: any, core: any) {
                 );
               })}
             </div>
-          ) : (
-            <div className="cs-empty cs-empty--inline">
-              <span className="cs-emptyIcon"><Icon name="flow" size={22} /></span>
-              <div className="cs-emptyTitle">还没有创作会话</div>
-              <div className="cs-emptyText">在上面写下想法并生成任务书；会话会出现在这里，方便你回来继续。</div>
-            </div>
-          )}
-        </section>
+          </section>
+        ) : null}
       </div>
     );
   }

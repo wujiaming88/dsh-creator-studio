@@ -1,6 +1,6 @@
-# 实现说明（v0.3.1）
+# 实现说明（v0.4.0）
 
-> 对应分支 `feat/v0.3-session-first`。数据 v6；不兼容 v5；所有旧项目 / 工作流 / 媒体 / 导出实现已删除。
+> v0.4.0 在 v0.3 会话式架构上只做客户端界面减法，数据、Host 动作、两个 Agent 工具与两段式流程不变。数据 v6；不兼容 v5；所有旧项目 / 工作流 / 媒体 / 导出实现已删除。
 
 ## 1. 数据模型（`src/shared/types.ts`）
 
@@ -154,19 +154,19 @@ Agent 任务书会话
 - `bootstrap.ts` 只做模块加载器注册，暴露 `createClientPlugin(React)`；`factory.tsx` 返回 `inject = ['slots','uiWorkspace','sessions']`。
 - `apply(ctx)`：`slots.inject('main', () => slots.register({name:'main',key:'creator-studio'}, App))` 与 `slots.inject('sidebar.panellist', ... {id:'creator-studio',order:12,label:'雕龙阁'})`。侧栏组件用 sparkle 图标；品牌按钮回创作。
 - `openSession(sessionId)`：优先测试注入 `props.__openSession`，否则 `waitForNativeSession(ctx.sessions, id)` → `ctx.uiWorkspace.openSession(id)`。`waitForNativeSession` 先看 `sessions.list.getSnapshot().byId[id]`，不命中则 `sessions.refresh()`（异常忽略），随后每 100ms 检查、每 5 次再 refresh，默认 30 次；失败抛中文错误（UI toast 提示从最近会话重试）。打开成功后 DSH 自动切主视图并关侧栏面板。
-- `App`：`__api` 注入 `StudioApi`（默认 `defaultApi` 同源 HTTP）；`__view` 可指定默认页；`__openSession` 注入 opener。mount 时 `api.snapshot()`；错误显示加载失败 + 重新加载；`runAction(type,payload,success?)` 防重入（busyRef）、成功后 setSnapshot + success toast、失败 error toast（unknown 文案兜底），返回 response / null。`refresh()` busy 时重读 snapshot 并 info toast。toast 3.6s 自动消失（可点关闭）。顶栏显示 busy `· 处理中…`。
-- 导航 `创作 / Bot / Skill / 模型与渠道`；badge 计数：待确认任务书（brief 且无 executionSessionId）与未发布 Skill 草稿（`skillFilesKey(draftFiles) !== skillFilesKey(stableFilesOf(skill))`）；badge 有 `aria-label` 如「Skill 2」，旁写待确认 / 待发布。
+- `App`：`__api` 注入 `StudioApi`（默认 `defaultApi` 同源 HTTP）；`__view` 可指定默认页；`__openSession` 注入 opener。mount 时 `api.snapshot()`；错误显示加载失败 + 重新加载；`runAction(type,payload,success?)` 防重入（busyRef）、成功后 setSnapshot + success toast、失败 error toast（unknown 文案兜底），返回 response / null。`refresh()` busy 时重读 snapshot 并 info toast。toast 3.6s 自动消失（可点关闭）。顶栏只保留右侧刷新与忙碌文字 `处理中…`，不渲染面包屑 / `DSH 模型` pill；侧栏不渲染英文副标题与保存状态。
+- 导航 `创作 / Bot / Skill / 模型与渠道`；badge 计数：待确认任务书（brief 且无 executionSessionId）与未发布 Skill 草稿（`skillFilesKey(draftFiles) !== skillFilesKey(stableFilesOf(skill))`）；仅显示数字，单位放在 `title`（如「2 项待发布」），按钮 `aria-label` 如「Skill 2」。
 - `pages-create.tsx`：
-  - `CreatePage`：roleId 默认首位、channelIds toggle、idea、working；提交 `creation.start`，成功后清空 idea 并 `await onOpenSession(result.sessionId)`；Cmd/Ctrl+Enter 提交；无模型 warning + 导航到 capabilities；composer 下方 role hint（头像 / 简介 / 绑定 Skills）；pending brief 选择、待确认卡片、waiting strip、最近会话列表。
-  - `BriefReview`：标题 / 正文受控 state 来自 `creation.brief`；`useEffect` 在 `[creation.id, brief?.submittedAt]` 重置；确认 `creation.execute`，成功打开执行会话并重置 executing（失败保持编辑内容）；「继续和 Agent 修改」打开 briefSessionId；无模型 / 空标题 / 空正文禁用并给提示；多个待确认任务书用标签切换。
-  - 阶段：已执行「执行会话已启动」/ 有 brief「任务书待确认」/ 无 brief「任务书生成中」；按钮按阶段提供打开任务书 / 执行会话。
+  - `CreatePage`：roleId 默认首位、channelIds toggle、idea、working；提交 `creation.start`，成功后清空 idea 并 `await onOpenSession(result.sessionId)`；Cmd/Ctrl+Enter 提交；无模型 warning「选择文本模型后才能开始。」+「去选择」+ 导航到 capabilities；composer 控制栏只用图标 + 选择器 / chips，不渲染可见字段标签、Bot hint、绑定 Skills、两段式说明或空最近会话；`creations.length > 0` 才渲染最近会话（无计数）。
+  - `BriefReview`：标题 / 正文受控 state 来自 `creation.brief`；`useEffect` 在 `[creation.id, brief?.submittedAt]` 重置；确认 `creation.execute`，成功打开执行会话并重置 executing（失败保持编辑内容）；顶部只显示 `待确认` Badge、Bot 与渠道；动作是「让 Agent 修改」（打开 briefSessionId）与「开始创作」；无模型 / 空标题 / 空正文禁用，不再另给 hint；「原始想法」为折叠 details；多个待确认任务书用标题标签切换。
+  - 阶段：已执行「已开始」/ 有 brief「待确认」/ 无 brief「生成中」；按钮按阶段提供打开执行会话 / 任务书会话 / 审阅任务书 / 查看会话。
 - `pages-studio.tsx`：
-  - `RolesPage`：Bot 卡、`RoleEditorModal`（新建 / 编辑 / 删除，执行环境与 preset 目录，绑定 Skill checkbox）；空态；`executionLabel` 处理默认 / 未知 / 失效 preset；`ConfirmDialog` 通用确认。
-  - `SkillsPage`：列表 + 整个 Skill 文件夹只读浏览；无编辑表单；启动 `skill.authoring.start`（有 `authoring` / `!modelReady` 防重入）；发布 / 回滚 / 删除确认；A/B 按钮条件 `versions.length>1 || draftChanged`；已绑定 Bot 删除禁用并解释。`previewPath` state 默认 `SKILL.md`，选中 Skill 时重置；`skillFileGroups` 按首个目录段分组（`根目录` / `references/` / `scripts/` / `assets/`）。文件按钮 `aria-label="查看文件 {path}"`、`aria-pressed`、`title`；右侧 `<pre aria-label="Skill 文件 {path}">` 显示原始文件（SKILL.md 含 frontmatter）。subtitle / 空态 / 说明都写明 Agent Skills 标准文件夹与 UTF-8 文本边界。
-  - `SkillCompareModal`：A/B 版本选择（历史版本 / draft）、测试任务、DSH 评审 Switch、可选 criteria；结果展示候选输出、token、judge 结论 / 分数 / 理由；同文件夹 / 同版本禁用；对比不写 Skill。
+  - `RolesPage`：Bot 卡只留头像 / 名称 / 单行简介 / 铅笔 icon button；`RoleEditorModal` 只有短字段（名称 / 简介 / 设定 / Agent / Skill）与「保存 / 删除 Bot」，不再渲染副标题、帮助段落、Skill category 行或 `executionLabel`（Agent 目录不可用 / broken / 未知当前值仍显示）；空态只有图标 + 标题；`ConfirmDialog` 通用确认。
+  - `SkillsPage`：列表只留图标 / 名称 / 草稿圆点；详情顶部只留说明与 `v{stableVersion} stable` / 条件 `草稿待发布` Badge；无草稿长提示、文件类型小字、只读提示、文件计数说明或版本列表。启动 `skill.authoring.start`（有 `authoring` / `!modelReady` 防重入）；主按钮「和 Agent 迭代」、`A/B`（不可比 / 无模型时禁用）与删除（绑定 Bot 时禁用并解释）；「发布」（`aria-label="发布 stable"`）只在 draftChanged 时渲染，「回滚」（`aria-label="回滚上一版"`）只在 `stableHistory.length > 1` 时渲染。`previewPath` state 默认 `SKILL.md`，选中 Skill 时重置；`skillFileGroups` 按首个目录段分组（`根目录` / `references/` / `scripts/` / `assets/`）。文件按钮 `aria-label="查看文件 {path}"`、`aria-pressed`、`title`；右侧 `<pre aria-label="Skill 文件 {path}">` 显示原始文件（SKILL.md 含 frontmatter）。内容区标题只显示「草稿」/「文件」。
+  - `SkillCompareModal`：标题 `A/B · {name}`，无副标题；A / B 版本选择（历史版本 / draft）、任务、DSH 评审 Switch、可选 criteria；结果展示候选输出、token、judge 结论 / 分数 / 理由，不显示 Session 脚注；同版本禁用并提示「A、B 不能相同。」；对比不写 Skill。
   - `TextModelModal`：`model.catalog` 读取，优先当前 provider/project，再 default，再第一组；选择 provider 后 model 取回退；保存 `model.text.save`；目录失败 / 空态 / 无 runAction 保存禁用；错误保留 failure 信息。
-  - `ChannelEditorModal`：新建 / 编辑渠道；四字段必填才可保存；`CapabilitiesPage` 展示 DSH 模型卡与 3 列渠道卡，删除 / 编辑带 aria-label，最后一个渠道禁用删除，无 runAction 时按钮禁用。
-- `core.tsx`：`Icon`（带 fallback；新增 `folder` 图标）、`Badge`、`RoleAvatar`、`ChannelChip`、`Switch`、`PageHeading`、`Field`、`Modal`（focus trap / Esc / backdrop / form submit）；`stableFilesOf`、`skillFilesKey`、`skillMdText`、`isSkillDraftChanged`、`roleTone`、`roleInitial`。所有共享 token 在 `styles.ts .cs-shell`，v0.3 末尾新增 `.cs-inlineNotice / cs-brief* / cs-roleHint* / cs-skillSummary / cs-skillFolder / cs-skillTree / cs-skillFilePane ...`；v0.2 的部分隐藏规则取消了对 `.cs-eyebrow / cs-viewSub / cs-modalSubtitle / cs-fieldHint` 的隐藏，让新的框架文案可见。
+  - `ChannelEditorModal`：新建 / 编辑渠道，字段标签为名称 / 平台 / 形式 / 说明，主按钮「保存 / 创建」，四字段必填才可保存；`CapabilitiesPage` 的模型区是 `.cs-engineRow` 单行（更换 / 选择），渠道区标题「渠道」，卡只留名称 / 平台 · 形式 / 三行 context 摘要（`title` 为全文），删除 / 编辑带 aria-label，最后一个渠道禁用删除，无 runAction 时按钮禁用。
+- `core.tsx`：`Icon`（带 fallback；含 `folder` 图标）、`Badge`、`RoleAvatar`、`ChannelChip`、`Switch`、`PageHeading`（只接收 title 与 actions，不渲染 eyebrow / subtitle）、`Field`（仍供通用组件测试，页面不再使用）、`Modal`（focus trap / Esc / backdrop / form submit；仍支持可选 subtitle，页面不传）；`stableFilesOf`、`skillFilesKey`、`skillMdText`、`isSkillDraftChanged`、`roleTone`、`roleInitial`（空名回退 `B`）。所有共享 token 在 `styles.ts .cs-shell`；`styles.ts` 末尾新增 `/* v0.4 — quiet UI */` 层，包含 `.cs-engineRow`、渠道三行 clamp、Skill 摘要两行 clamp 与 860 / 620px 响应式修正；旧的 v0.2 / v0.3 规则保留但不再有对应节点。
 
 ## 9. 验收与测试实现提示
 

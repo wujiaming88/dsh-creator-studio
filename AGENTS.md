@@ -2,9 +2,18 @@
 
 本文件面向在此仓库中工作的编码 Agent 与贡献者。产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，把人设 / 角色统一称为 **岗位 / RoleProfile**，不要引入 “Bot” 作为本产品概念（外部产品 “Grok Bot” 是专名，原样书写）。
 
+## 开发流程（强制，2026-12-17 起）
+
+完整步骤、按改动范围的回归矩阵与命令见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。以下四条不可省略：
+
+1. **只走 feature 分支与 PR。** 从最新 `origin/main` 建 `feat/`、`fix/`、`docs/` 或 `chore/` 分支；只推 feature 分支，**不能直接推送远端 `main`**。合入必须通过 PR。
+2. **按改动范围做真实回归与冒烟。** `pnpm verify` 是最低自动化门槛，不等于真实窗口验证；feature 分支用临时 / 分支构建在真实 DSH 窗口查看 / 操作受影响功能，记下证据；文档改动也至少核对相关链接 / 契约并说明无产品行为变更。未执行的付费调用与未覆盖状态要如实写出。
+3. **每次合并后打 tag。** feature 分支合并前提升 `package.json` 版本（文档 / 修复默认 patch）；PR 合入后在 `origin/main` 当前 HEAD 的合并提交打 annotated tag `v<version>` 并推送。已推送 tag 不可移动 / 删除；坏版本用新版本号和新 tag 修。
+4. **本机安装以 main tag 为准。** 日常与最终交付时，Creator Studio 必须从最新 `main` tag 打包的 tarball 经 `plugin_manager install_bundle` 安装（`pnpm release:pack <tag>`），来源是 `file:` 而非工作区 `link:`；**feature 开发 / 验证期间允许临时或分支构建安装用于测试，验证后必须恢复为最新 main tag**。不要手改 profile 的 `package.json` / `cordis.patch.yml`。
+
 ## 先看真实边界
 
-- 当前代码是 **v2 视觉 / v4 数据的内容与多模态工作台**（包版本仍为 `0.1.0`，本地数据 `version: 4`）。工作台仍在设计打磨阶段，**只接受最新结构，不迁移旧数据**：旧版本或缺少当前必填字段（如 `role.execution`）的数据会被 `isStudioData` 拒绝并报 `CORRUPT_STATE`。`docs/design/` 是早期产品与技术设计，包含尚未实现的路线图，不要当作已实现清单。
+- 当前代码是 **v2 视觉 / v4 数据的内容与多模态工作台**（包版本为 `0.1.1`，本地数据 `version: 4`）。工作台仍在设计打磨阶段，**只接受最新结构，不迁移旧数据**：旧版本或缺少当前必填字段（如 `role.execution`）的数据会被 `isStudioData` 拒绝并报 `CORRUPT_STATE`。`docs/design/` 是早期产品与技术设计，包含尚未实现的路线图，不要当作已实现清单。
 - **文本生成只有 DSH 模型路径**：经宿主可选服务 `ctx.get('llm')` / `ctx.get('modelController')`，用一次性 `llm.stream` 生成；不建立 DSH Agent Session，不调用工具，不写 DSH Session 日志，不读取也不保存模型密钥（凭据由 DSH 管理）。`model.catalog` 读取真实目录；未选文本模型报 `MODEL_NOT_CONFIGURED`，bridge 不可用报 `MODEL_UNAVAILABLE`，输出不合法或调用失败时返回明确错误，**不静默回退**。本地模板生成选项与 `settings.save` 已移除。
 - **真实媒体生成**：初始 Skill 库有 4 个可执行媒体 Skills（Seedream 图像 / Seedance 视频 / Seed Audio 音频 / Seed3D 3D），通过素材库「生成素材」或 Skill 页「生成媒体」→ `media.generate` / `media.refresh`。Host 的 `src/host/media.ts` 按火山方舟官方 REST 文档直连模型档案中的 endpoint，默认 `https://ark.cn-beijing.volces.com/api/v3`，模型 ID 在初始模型档案中；凭据引用默认 `ARK_API_KEY`，只通过 `ctx.get('credentials').resolve(ref)`（未注入时仅测试 / 环境变量 fallback）解析，绝不读取密钥值返回 / 记录 / 持久化。图像（2K PNG 无水印）与音频（WAV）同步；视频（720p 16:9 5 秒 MP4）与 3D（medium 细分 OBJ ZIP，需要公网参考图 URL）为异步任务。成功产物下载到 `<root>/media/<mediaId>.<ext>`，记录在 `StudioData.media`；下载 / 轮询失败不提交成功状态。媒体调用不建 DSH Agent Session，不调用工具；只有用户主动点击生成 / 刷新时才会把提示词（3D 还含参考图 URL）发到已配置的方舟端点，可能产生费用。成功素材可在「素材库」预览 / 下载 / 用于项目，挂载到项目具体渠道并随发布包导出为原件快照；渠道规则只读；任意自定义媒体 API / 参考图编辑 / 裁切 / 批量生成 / 素材角色与排序仍未实现。
 - **DSH 模型读到什么**：`src/host/model-generation.ts` 把创作流里的调研 / 母稿 / 渠道改写 / 审稿步骤指令、步骤绑定的岗位（含指令）、岗位绑定 Skill 的 **stable** 内容、渠道规则，以及单渠道重生成时的已有母稿组成 prompt。人工确认与导出仍是人工闸门，不喂给模型。模型必须返回可解析的 JSON；结构不完整不写回项目。
@@ -39,6 +48,7 @@ pnpm design:check       # DESIGN.md 契约与已提交页面截图检查
 pnpm bench              # 性能基准与 p95 预算
 pnpm build              # esbuild -> dist/index.js, dist/client.js（dist 提交进仓库）
 pnpm verify             # typecheck + build + test:coverage + bench，提交前必须全过
+pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 worktree 打 tarball 到 .releases/（见 docs/DEVELOPMENT.md）
 ```
 
 不要通过放宽 `vitest.config.ts` 的阈值来让 `verify` 变绿。当前门槛：lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%。如果确需调整，应在 PR 说明理由并保持行覆盖 ≥ 98%。最新一次实测见 `docs/TESTING.md`。
@@ -70,9 +80,11 @@ pnpm verify             # typecheck + build + test:coverage + bench，提交前�
 | `src/shared/` | 前后端共享类型与常量 |
 | `scripts/build.mjs` | esbuild 构建：Host ESM + Client `__ModuleLoader__` IIFE |
 | `scripts/benchmark.ts` | 性能基准脚本（临时目录，不碰真实 profile） |
+| `scripts/pack-release.mjs` | 仅从当前 `origin/main` HEAD 的 annotated tag 干净 worktree 打发布 tarball；校验版本、tag 与 `dist/` |
 | `test/` | Vitest 功能 / UI / 集成 / 设计契约测试；`test/deterministic-model.ts` 是仅测试 / benchmark 使用的确定性 DSH LLM / 执行环境桥（不进入 `src/` / `dist/`） |
 | `docs/screenshots/` | 真实 DSH 窗口截图（已裁剪，不含私人侧栏；当前 47 张） |
 | `docs/PRODUCT.md` | 产品定位、核心对象、JTBD、体验原则、范围与后续优先级 |
+| `docs/DEVELOPMENT.md` | 强制的 feature 分支 / PR、版本与 tag、按范围真实回归、本机从 main tag 打包安装流程 |
 | `docs/evidence/asset-loop/` | 素材绑定 → 重新确认 → ZIP / 素材下载的真实验收证据（见该目录 README） |
 | `docs/evidence/media/` | 4 次真实 DSH UI 调用的产物、校验数据与 SHA-256 清单 |
 | `docs/evidence/acceptance/` | 整站真实验收：DSH 文本闭环、真实下载导出包、脱敏 manifest 与未覆盖范围 |
@@ -101,8 +113,8 @@ pnpm verify             # typecheck + build + test:coverage + bench，提交前�
 - 新生成 / 审稿规则：文本生成只改 DSH 模型路径（prompt / 输出格式在 `model-generation.ts`）；种子示例 / fixture 的确定性内容可在 `generator.ts` 调整，但它不是可选生成引擎；规则审稿在 `generator.ts`；不要削弱既有错误码。`evaluateProject` 的 `issues` 顺序要稳定，便于 UI 测试与导出复现；新增 stale 类问题必须能让确认被阻塞。
 - 新文案：简体中文、短句、动词开头。状态徽章文案来自 `PROJECT_STATUS` / `RUN_STATUS`，不要在页面里散落硬编码同义状态。不要在 UI 中宣称「模型质量评分」「真实 Skill 调试」或「已验证任意模型 / 任意 API」；带「初始媒体」的四个 Skills 可以宣称真实调用，因为已有真实端到端证据；DSH 文本模型的真实成功生成与 usage 也有整站验收证据（[docs/evidence/acceptance/README.md](docs/evidence/acceptance/README.md)），但仍只覆盖当时选定的 provider / model。
 - 修改数据结构：当前阶段**直接从第一性原理对齐最新结构**，不写旧版本迁移或兼容字段；结构性改动时提升 `StudioData.version`、同步 `isStudioData`、seed、fixtures 与文档，并用最新结构测试覆盖、用旧版本 / 缺字段用例确认会被拒绝（`CORRUPT_STATE`）。不要恢复 `generationEngine` / `generation.engine` / `engine` 等旧字段。
-- 修改后：`pnpm verify` 必须通过；更新 `README.md` / `docs/IMPLEMENTATION.md` / `docs/TESTING.md` 中受影响的事实（动作、阈值、限制、性能数字）；改了 UI 则同步 `DESIGN.md`（若规范变化）、`docs/screenshots/` 与 `docs/UI-ACCEPTANCE.md`。
-- 提交前检查 `git status`：`dist/` 须为最新构建；不要提交 `coverage/`、`.studio-data/`、真实用户数据。`*.svg` 为原创资产（MIT），不要替换为无授权素材。
+- 修改后：在 feature 分支完成 `pnpm verify` 与 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 要求的真实回归 / 冒烟；更新 `README.md` / `docs/IMPLEMENTATION.md` / `docs/TESTING.md` 中受影响的事实（动作、阈值、限制、性能数字）；改了 UI 则同步 `DESIGN.md`（若规范变化）、`docs/screenshots/` 与 `docs/UI-ACCEPTANCE.md`。合入后按规范同步 `main`、打 tag、装 tag 并做 main tag 冒烟。
+- 提交前检查 `git status`：`dist/` 须为最新构建；不要提交 `coverage/`、`.studio-data/`、`.releases/`、真实用户数据。`*.svg` 为原创资产（MIT），不要替换为无授权素材。
 - 不提交任何模型密钥 / 账号凭据。当前实现不需要、也不应添加 `.env`。
 
 ## 何时必须说“未实现”

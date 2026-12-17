@@ -1,0 +1,97 @@
+# 开发、验证与发布流程
+
+> 自 2026-12-17 起生效，适用于 Creator Studio 的所有后续改动。与 [AGENTS.md](../AGENTS.md) 和 [DESIGN.md](../DESIGN.md) 的页面完成门禁一起执行。
+
+## 1. Feature 分支与 PR
+
+- **不能直接推送远端 `main`。** `main` 只通过 PR 合入；不要本地 commit 后 `git push origin main`，不要强推 `main`。
+- 从最新 `origin/main` 建短命分支，名称用 `feat/`、`fix/`、`docs/`、`chore/` 前缀：
+
+```bash
+git fetch origin --tags --prune
+git switch main
+git pull --ff-only
+git switch -c feat/<topic> origin/main
+git branch --unset-upstream
+```
+
+- 在 feature 分支提交、推送**该分支**，然后开 PR 到 `main`。PR 正文必须写清：
+  - 改动范围与不包含的范围；
+  - 跑过的自动化命令与结果（例如 `pnpm verify` 数字）；
+  - 按第 3 节执行的真实窗口回归 / 冒烟结果；未执行或未覆盖的项要如实写；
+  - 本次版本号与合并后应打的 tag。
+- 合入只能通过 PR。合入后在本地同步 `main`，再按第 2 节打 tag；不把本地 `main` 直接推上去。
+- 合并后若真实冒烟失败：不在 `main` 上直接改，不移动已发布 tag。从最新 `main` 开 `fix/<topic>` 分支、走 PR、提升版本并打新 tag。
+
+## 2. 版本与 tag
+
+- `package.json` 的 `version` 是版本唯一来源。每个要合入的 feature 分支在合并前更新版本：文档 / 维护 / 修复默认 patch；向后兼容的新功能升 minor；破坏性变更升 major。
+- 每次 PR 合入 `main` 后，在该次 `main` 的合并提交上创建并推送 **annotated tag** `v<package.json version>`。tag 必须指向 `origin/main` 的当前 HEAD，且 `package.json` 版本与 tag 一致。
+
+```bash
+git fetch origin --tags --prune
+git switch main && git pull --ff-only
+test "$(git rev-list -n 1 v0.1.1^{commit})" = "$(git rev-parse origin/main)"
+git tag -a v0.1.1 -m "Creator Studio v0.1.1"
+git push origin v0.1.1
+```
+
+- 已推送的 tag 视为不可变，不移动、不删除、不重打。坏版本通过新版本号和新 tag 修复。
+- 历史基线：`v0.1.0` 指向 `90f24d3`（补建基线 tag）；执行本流程的版本是 `v0.1.1`。
+
+## 3. 按改动范围做真实回归与冒烟
+
+`pnpm verify`（typecheck → build → coverage + design contract → bench）是代码改动的最低自动化要求，**不能代替真实窗口验证**。按范围追加：
+
+| 改动范围 | feature 分支先做 | 合并 / 安装 main tag 后做 |
+| --- | --- | --- |
+| 纯文档 / 流程 | 相关文档链接与事实核对；涉及 DESIGN / 截图约定时 `pnpm design:check`；不改产品代码时注明「无产品行为变更」 | 真实 DSH 窗口打开工作台确认插件加载、对应入口可打开；不发起付费模型 / 媒体调用 |
+| Host / 领域 / API / 数据结构 | `pnpm verify`；针对改动的动作、校验、持久化补测试；可先在 feature 分支临时安装做窗口回归 | 在安装的 main tag 上走受影响动作 / 流程，刷新或重开确认结果与 `studio.json` 持久化；检查旧数据结构行为按约定 |
+| Client / UI / 样式 / 文案 | `pnpm verify`；用临时 / 分支构建在真实窗口看受影响页面与状态；可见变化更新截图与 `docs/UI-ACCEPTANCE.md` | 在 main tag 上复核受影响页面、按钮 / 空态 / 错误态真实可用，检查没有新 console / 页面错误 |
+| 文本模型 / prompt / 生成 | `pnpm verify` + fake bridge 覆盖失败与成功路径；确需真实生成时先确认费用与范围 | 真实生成仅在改动需要且用户授权费用时执行；记录 provider / model / 结果 / usage，未执行就明确未验证 |
+| 媒体 / 外部调用 | `pnpm verify` + fake bridge；真实方舟调用只在明确授权且确实必要时执行 | 真实调用记录能力、模型、任务 / 产物、耗时与费用边界；不能用 fake 或测试截图冒充真实调用 |
+
+- **真实窗口回归**指在真实 DSH Desktop 窗口操作真实安装的插件：进入「自媒体工作台」，打开受影响页面，执行受影响操作；有持久化时刷新 / 重开确认；有 UI 变化时保留新截图与逐页判定（[docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)）。jsdom、单测、只看代码或旧截图都不算完成。
+- **允许临时验证安装。** feature 开发 / 验证期间，可以把临时或分支构建（打包 tarball，不能是工作区 `link:`）安装到本机 DSH 做真实回归；它只用于验证，不是发布版本。PR 里要写明是分支 / 临时构建的验证结果。
+- **最终安装必须恢复为 main tag。** 完成 feature 验证或合并后，按第 4 节安装最新 main tag；交付前核对本机安装来源 / 版本不是 feature 分支、临时 tarball 或工作区源码。未恢复就不算完成。
+- 没有执行的付费调用、设备 / 屏幕 / 状态不能写成已通过；在 PR 与验收记录中列出「尚未验证」。
+
+## 4. 本机从 main tag 打包安装
+
+**日常与最终交付时，本机 DSH 安装的 Creator Studio 必须来自已发布的 `main` tag 的打包 tarball，不是工作区源码。** 不要保留 `link:/Users/.../dsh-creator-studio` 这种指向开发目录的安装；也不要在 feature 分支工作区修改后期待已安装插件跟着变。
+
+1. 先合并 PR、推送 tag 并 `git fetch origin --tags --prune`，确认 `origin/main` 与目标 tag 指向同一提交。
+2. 用脚本从 tag 的**干净临时 worktree**打包（不读取当前分支工作区）：
+
+```bash
+pnpm release:pack v0.1.1
+# 输出例如：
+# /Users/.../dsh-creator-studio/.releases/v0.1.1/wujiaming88-dsh-creator-studio-0.1.1.tgz
+```
+
+   `release:pack` 会校验：tag 是 annotated、指向 `refs/remotes/origin/main` 当前 HEAD、`package.json` 版本与 tag 一致、包内 `dist/` 存在。`.releases/` 被 git 忽略，不提交 tarball。
+
+3. 通过 `plugin_manager` 的 `install_bundle` 安装该 tarball（不手改 profile 的 `package.json` / `cordis.patch.yml`）：
+
+```text
+plugin_manager action="install_bundle" target="file:/绝对路径/.releases/v0.1.1/wujiaming88-dsh-creator-studio-0.1.1.tgz"
+```
+
+   **从旧的 `link:` 安装迁移时**：实测直接 `install_bundle` 可能只改 package.json / lockfile，而 `node_modules` 仍残留指向开发仓库的 symlink。此时先执行 `plugin_manager action="remove_bundle" target="@wujiaming88/dsh-creator-studio"`（会短暂卸载插件，不删除 `~/.dsh/creator-studio` 内容数据），再执行上面的 `install_bundle`；不要用 shell 手动删 `node_modules` 或改 profile 文件。如这次迁移导致仓库工作区的 `node_modules` 被旧 link 清理，只需在仓库根执行 `pnpm install --frozen-lockfile` 恢复开发依赖。
+
+4. 核对安装结果（`list_bundles` 的 source 只是声明，必须再看实际目录）：`plugin_manager list_bundles` 中 `@wujiaming88/dsh-creator-studio` 的 `source` 必须是 `file:/.../.releases/v0.1.1/...tgz`（不是 `link:`），`version` 为 `0.1.1`；profile 的 `node_modules/@wujiaming88/dsh-creator-studio` 必须是**真实目录**而不是指向开发仓库的 symlink，且目录内不含 `src/`（发布 tarball 只带 `dist/` 与文档等 files 白名单）。应用状态以 `application: applied` 与随后真实窗口验证为准。
+5. 重新进入真实 DSH 窗口做第 3 节的 main tag 冒烟 / 回归，并把结果记录在 PR、交付回复或验收证据中。
+
+### Feature 验证期临时安装
+
+- 允许把 feature 分支构建打成 tarball 后用同样的 `install_bundle target="file:/...tgz"` 临时安装做真实窗口回归（不需要给分支打发布 tag；用 `.releases/_tmp/` 并在说明中标注提交 SHA / 分支）。
+- 临时安装也必须来自打包 tarball，不把开发目录 `link:` 当临时安装。验证完成后，无论分支是否保留，都按上面步骤重新安装最新 main tag 并确认真实窗口正常；最终交付状态只能是 main tag。
+
+## 5. 发布清单
+
+- [ ] 从最新 `origin/main` 建 feature 分支，未直接推 `main`。
+- [ ] `package.json` 版本已提升；PR 已写范围、验证证据、未覆盖项与目标 tag。
+- [ ] `pnpm verify` 通过；按第 3 节完成自动化与真实窗口回归 / 冒烟。
+- [ ] PR 已合入；本地 `main` 已同步，`v<version>` annotated tag 指向 `origin/main` HEAD 并已推送。
+- [ ] 用 `pnpm release:pack <tag>` 从 tag 打包并通过 `plugin_manager` 安装；本机安装 `source` 为 `file:` tarball、版本等于 tag，不是源码 link。
+- [ ] 在安装的 main tag 上完成真实窗口冒烟；最终交付的安装状态为最新 main tag。

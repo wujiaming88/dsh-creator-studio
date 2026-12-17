@@ -2,7 +2,7 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件：面向一人内容工作室的「选题 → 渠道发布包」生产台。内容项目聚合母稿、渠道稿、**渠道绑定素材**、审稿与人工确认；确认后导出完整发布包（各渠道 TXT、素材原件、发布清单与 JSON 校验记录）。素材库、岗位、Skill、创作流和模型是支撑生产的可复用资产。产品定位、原则与后续范围见 [docs/PRODUCT.md](docs/PRODUCT.md)。
 
-当前版本：**v0.1.0 · 数据结构 v4 · Retool 暖炭与骨白 UI**。适配 DSH `0.3.0-rc.2`，仓库自带构建产物 `dist/`。**2026-12-17：工作流始终在当前 DSH 中运行；执行环境与 Agent 绑定在岗位上，DSH 按岗位配置驱动执行。当前只接入 DSH Agent Presets；本地 / 远端 Claude Code、Codex 留作后续适配器。** 本地模板已移除，文本生成只走 DSH 模型。工作台仍在设计打磨阶段，只接受最新 v4 结构，不迁移旧数据。
+当前版本：**v0.1.1 · 数据结构 v4 · Retool 暖炭与骨白 UI**。适配 DSH `0.3.0-rc.2`，仓库自带构建产物 `dist/`。**2026-12-17：工作流始终在当前 DSH 中运行；执行环境与 Agent 绑定在岗位上，DSH 按岗位配置驱动执行。当前只接入 DSH Agent Presets；本地 / 远端 Claude Code、Codex 留作后续适配器。** 本地模板已移除，文本生成只走 DSH 模型。工作台仍在设计打磨阶段，只接受最新 v4 结构，不迁移旧数据。
 
 ![Creator Studio 生产看板：四格指标、五列阶段、最近导出与动态](docs/screenshots/acceptance-execution-workbench.png)
 
@@ -65,6 +65,8 @@
 
 ### 开发与验证
 
+**流程约束（强制）**：从最新 `origin/main` 建 feature 分支开发，经 PR 合入，**不直接推送远端 `main`**；每次合并后提升版本并在 `main` 合并提交打不可变 annotated tag `vX.Y.Z`；本机日常 / 最终安装必须来自最新 main tag 的打包 tarball，feature 验证期间可临时安装分支构建但完成后要恢复。完整规则、按改动范围的真实回归矩阵与命令见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+
 ```bash
 pnpm install
 pnpm verify
@@ -74,7 +76,7 @@ pnpm verify
 
 1. `pnpm typecheck` — `tsc --noEmit`
 2. `pnpm build` — esbuild 打包 `dist/index.js` 与 `dist/client.js`
-3. `pnpm test:coverage` — 203 个功能 / UI / 集成 / 设计契约测试，并执行覆盖率门槛
+3. `pnpm test:coverage` — 211 个功能 / UI / 集成 / 设计契约测试，并执行覆盖率门槛
 4. `pnpm bench` — 本地性能基准、p95 预算与退出码
 
 单独运行：
@@ -88,14 +90,15 @@ pnpm bench
 
 ### 安装到 DSH
 
-仓库已包含构建好的 `dist/`，本地目录安装不需要先跑构建（开发修改源码后需要 `pnpm build`）。
+**日常与最终交付使用最新 `main` tag 的打包产物，不安装开发工作区源码。** 仓库已包含构建好的 `dist/`；从 tag 的干净 worktree 执行 `pnpm release:pack vX.Y.Z` 生成 `.releases/` 下的 tarball，再经 Plugin Manager 安装。不要把工作区目录作为长期安装来源。完整步骤见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
 1. 在 DSH 中打开 **Plugins**（插件管理）。
-2. 选择 **Add plugin**，指向本地仓库目录，例如 `/absolute/path/to/dsh-creator-studio`（使用你机器上的实际绝对路径）。
+2. 用 `plugin_manager action="install_bundle" target="file:/absolute/path/to/dsh-creator-studio/.releases/v0.1.1/wujiaming88-dsh-creator-studio-0.1.1.tgz"` 安装 tag tarball；或在 Plugins 中选择该 tarball / 安装包。
 3. 确认插件行状态为已应用；打开或刷新页面后，侧栏会出现 **自媒体工作台**。点击即可进入总览。
-4. 若通过 Agent 工具安装，等价动作是 `plugin_manager action="install_bundle" target="<上面的绝对路径>"`，并检查返回的 `application` 与 `warnings`。
+4. 安装后核对 `plugin_manager list_bundles`：source 为 `file:/…/.releases/vX.Y.Z/…tgz`（不是 `link:`）、version 与 tag 一致；应用状态以 `application: applied` 与真实窗口冒烟为准。
 
 > 不要手动修改 profile 的 `package.json` 或 `cordis.patch.yml`，也不要在 profile 目录运行 pnpm。插件安装、激活与重载由 DSH Plugin Manager 负责。
+> feature 开发 / 验证期间允许临时安装分支构建（同样用打包 tarball，不用 `link:`）；验证结束后必须重新安装最新 main tag，最终本机安装状态不得停留在分支 / 临时版本。
 
 ### 数据放在哪里
 

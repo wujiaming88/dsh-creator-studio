@@ -1,4 +1,5 @@
 import type { StudioData } from '../shared/types';
+import { PRODUCT_NAME, PRODUCT_NAME_EN } from '../shared/constants';
 import { defaultApi } from './api';
 import { createCore, isSkillDraftChanged } from './core';
 import { createContentPages } from './pages-content';
@@ -208,12 +209,12 @@ export function createClientPlugin(React: any) {
         <style>{STUDIO_CSS}</style>
         {snapshot ? (
           <>
-            <aside className="cs-sidebar" aria-label="Creator Studio 导航">
+            <aside className="cs-sidebar" aria-label={`${PRODUCT_NAME} 导航`}>
               <button type="button" className="cs-brand" onClick={() => navigate('overview')} aria-label="返回工作台总览">
                 <span className="cs-brandMark"><Icon name="sparkle" size={20} /></span>
                 <span className="cs-brandText">
-                  <span className="cs-brandTitle">Creator Studio</span>
-                  <span className="cs-brandSub">自媒体工作台</span>
+                  <span className="cs-brandTitle">{PRODUCT_NAME}</span>
+                  <span className="cs-brandSub">{PRODUCT_NAME_EN}</span>
                 </span>
               </button>
               <button type="button" className="cs-newBtn" onClick={() => setNewProjectOpen(true)}>
@@ -259,7 +260,7 @@ export function createClientPlugin(React: any) {
             <div className="cs-main">
               <header className="cs-topbar">
                 <div className="cs-crumb">
-                  <span>Creator Studio</span>
+                  <span>{PRODUCT_NAME}</span>
                   <span className="cs-crumbSep">/</span>
                   <span className="cs-crumbCurrent">{currentNav?.label ?? '总览'}</span>
                   {busy ? <span className="cs-metaText">· 处理中…</span> : null}
@@ -319,7 +320,7 @@ export function createClientPlugin(React: any) {
       name: 'sidebar.panellist',
       id: 'creator-studio',
       order: 12,
-      label: '自媒体工作台',
+      label: PRODUCT_NAME,
     }, StudioIcon));
   }
 

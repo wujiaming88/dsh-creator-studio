@@ -1458,7 +1458,7 @@ export function createStudioPages(React: any, core: any) {
                 {models.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
-        <div className="cs-flowScope">凭据由 DSH 提供，Creator Studio 不保存密钥。</div>
+        <div className="cs-flowScope">凭据由 DSH 提供，雕龙阁不保存密钥。</div>
           </>
         )}
       </Modal>

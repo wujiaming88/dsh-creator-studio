@@ -1,4 +1,4 @@
-# Creator Studio 使用指南
+# 雕龙阁使用指南
 
 本文件承接详细使用说明、数据位置、当前边界与常见问题。安装 / 开发 / 发布流程见 [DEVELOPMENT.md](DEVELOPMENT.md)，实现细节见 [IMPLEMENTATION.md](IMPLEMENTATION.md)。
 
@@ -80,7 +80,7 @@
 
 **模型密钥配置在哪里？**
 
-文本模型在 DSH 自己的模型设置中。媒体模型默认用 DSH 凭据引用 `ARK_API_KEY`（在 DSH 的凭据配置中提供真实值），初始模型档案已写好引用名；可在「模型与渠道」编辑档案的凭据引用。Creator Studio 不读取、不保存、不返回密钥值，只保存引用名、`provider / model / label` 选择与生成快照；缺凭据时返回 `MEDIA_CREDENTIAL_MISSING` 并提示检查引用。
+文本模型在 DSH 自己的模型设置中。媒体模型默认用 DSH 凭据引用 `ARK_API_KEY`（在 DSH 的凭据配置中提供真实值），初始模型档案已写好引用名；可在「模型与渠道」编辑档案的凭据引用。雕龙阁不读取、不保存、不返回密钥值，只保存引用名、`provider / model / label` 选择与生成快照；缺凭据时返回 `MEDIA_CREDENTIAL_MISSING` 并提示检查引用。
 
 **媒体调用在哪里、会花钱吗？**
 

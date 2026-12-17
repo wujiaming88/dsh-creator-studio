@@ -11,7 +11,7 @@
   - `apply` 创建 `StudioEngine` 与 `createStudioRoute`，通过 `ctx.effect(() => ctx.webServer.register(route))` 注册；返回的清理函数会注销路由。
   - 没有导入 DSH 运行时内部模块；构建产物是独立 ESM。DSH 服务仅通过公开的 `ctx.get(...)` 可选取得。
 - **Client**：`src/client/factory.tsx` 创建 `App`、`Icon` 与测试可注入的 `__components`；`src/client/bootstrap.ts` 以包名调用 `window.__ModuleLoader__.load({ id, factory })`，`factory` 从 `react` 取 React。
-  - `apply(ctx)`：`slots.inject('main', () => slots.register({ name: 'main', key: 'creator-studio' }, App))`；`slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: 'creator-studio', order: 12, label: '自媒体工作台' }, StudioIcon))`。
+  - `apply(ctx)`：`slots.inject('main', () => slots.register({ name: 'main', key: 'creator-studio' }, App))`；`slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: 'creator-studio', order: 12, label: '雕龙阁' }, StudioIcon))`。
   - 页面用 `fetch` 调同源 `/creator-studio/api`。`createApi(fetcher, base)` 可在测试中注入。
   - 所有样式在 `STUDIO_CSS` 中，以组件内 `<style>` 注入、随卸载移除；v2 token 在 `.cs-shell` 顶部定义，当前固定浅色 Retool 主题。
 - **构建**：`scripts/build.mjs` 用 esbuild 分别产出 `dist/index.js`（ESM、platform node）与 `dist/client.js`（IIFE、platform browser、JSX classic runtime）。`dist/` 已提交，便于把仓库目录直接安装为插件。
@@ -103,7 +103,7 @@
 
 ### 3.3 火山方舟媒体 Skills（`media.generate` / `media.refresh`）
 
-这个版本把火山方舟官方文档的 4 类媒体调用封装成 **Creator Studio Skill 库的初始 Skills**，并在 Host 中真实执行，而不是只检查模型目录或做单元测试：
+这个版本把火山方舟官方文档的 4 类媒体调用封装成 **雕龙阁 Skill 库的初始 Skills**，并在 Host 中真实执行，而不是只检查模型目录或做单元测试：
 
 | Skill（均 `builtin: true`、stable v1、`media` 规格） | capability | 默认模型 / 实际调用 | 成功产物 |
 | --- | --- | --- | --- |

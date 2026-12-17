@@ -1,10 +1,10 @@
-# Creator Studio 自媒体工作台
+# 雕龙阁 · Creator Studio
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，面向一人内容工作室的「选题 → 渠道发布包」生产台。把母稿、渠道稿、渠道绑定素材、规则审稿、人工确认和完整发布包放在同一个工作台里。
 
 适配 DSH `0.3.0-rc.2` · 数据结构 v4。
 
-![Creator Studio 生产看板：四格指标、五列阶段、最近导出与动态](docs/screenshots/acceptance-execution-workbench.png)
+![雕龙阁生产看板：四格指标、五列阶段、最近导出与动态](docs/screenshots/acceptance-execution-workbench.png)
 
 ## 主要能力
 
@@ -32,7 +32,7 @@ tag=$(git describe --tags --abbrev=0 origin/main)
 pnpm release:pack "$tag"
 ```
 
-把脚本输出的 `.releases/<tag>/…tgz` 交给 DSH 的 **Plugins**，或用 `plugin_manager action="install_bundle" target="file:…tgz"` 安装。打开或刷新 DSH 后，从侧栏 **自媒体工作台** 进入总览。完整步骤、临时分支验证与从旧安装迁移见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+把脚本输出的 `.releases/<tag>/…tgz` 交给 DSH 的 **Plugins**，或用 `plugin_manager action="install_bundle" target="file:…tgz"` 安装。打开或刷新 DSH 后，从侧栏 **雕龙阁** 进入总览。完整步骤、临时分支验证与从旧安装迁移见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
 ### 开发与验证
 

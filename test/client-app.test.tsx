@@ -42,6 +42,9 @@ describe('App shell and integration', () => {
     expect(screen.getByText('正在打开本地工作区')).toBeTruthy();
     await act(async () => { resolveSnapshot(fx.rich); });
     expect(await screen.findByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
+    expect(screen.getAllByText('雕龙阁').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Creator Studio')).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: '雕龙阁 导航' })).toBeTruthy();
   });
 
   it('shows load and refresh errors, retries and recovers', async () => {

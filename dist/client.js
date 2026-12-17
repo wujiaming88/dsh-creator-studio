@@ -1325,6 +1325,8 @@
   // src/shared/constants.ts
   var PLUGIN_ID = "@wujiaming88/dsh-creator-studio";
   var STUDIO_API_PREFIX = "/creator-studio/api";
+  var PRODUCT_NAME = "\u96D5\u9F99\u9601";
+  var PRODUCT_NAME_EN = "Creator Studio";
   var DSH_ENVIRONMENT_ID = "dsh";
 
   // src/client/api.ts
@@ -4444,7 +4446,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6A21\u578B" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("select", { className: "cs-select", value: model, "aria-label": "\u6587\u672C\u6A21\u578B", onChange: (event) => setModel(event.target.value), children: models.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: item.id, children: item.name }, item.id)) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u51ED\u636E\u7531 DSH \u63D0\u4F9B\uFF0CCreator Studio \u4E0D\u4FDD\u5B58\u5BC6\u94A5\u3002" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u51ED\u636E\u7531 DSH \u63D0\u4F9B\uFF0C\u96D5\u9F99\u9601\u4E0D\u4FDD\u5B58\u5BC6\u94A5\u3002" })
           ] })
         }
       );
@@ -6254,12 +6256,12 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
       return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-shell", children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: STUDIO_CSS }),
         snapshot ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("aside", { className: "cs-sidebar", "aria-label": "Creator Studio \u5BFC\u822A", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("aside", { className: "cs-sidebar", "aria-label": `${PRODUCT_NAME} \u5BFC\u822A`, children: [
             /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "cs-brand", onClick: () => navigate("overview"), "aria-label": "\u8FD4\u56DE\u5DE5\u4F5C\u53F0\u603B\u89C8", children: [
               /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-brandMark", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Icon, { name: "sparkle", size: 20 }) }),
               /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-brandText", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-brandTitle", children: "Creator Studio" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-brandSub", children: "\u81EA\u5A92\u4F53\u5DE5\u4F5C\u53F0" })
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-brandTitle", children: PRODUCT_NAME }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-brandSub", children: PRODUCT_NAME_EN })
               ] })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "cs-newBtn", onClick: () => setNewProjectOpen(true), children: [
@@ -6301,7 +6303,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
           /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-main", children: [
             /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("header", { className: "cs-topbar", children: [
               /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-crumb", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "Creator Studio" }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: PRODUCT_NAME }),
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-crumbSep", children: "/" }),
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-crumbCurrent", children: currentNav?.label ?? "\u603B\u89C8" }),
                 busy ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-metaText", children: "\xB7 \u5904\u7406\u4E2D\u2026" }) : null
@@ -6353,7 +6355,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
         name: "sidebar.panellist",
         id: "creator-studio",
         order: 12,
-        label: "\u81EA\u5A92\u4F53\u5DE5\u4F5C\u53F0"
+        label: PRODUCT_NAME
       }, StudioIcon));
     }
     return {

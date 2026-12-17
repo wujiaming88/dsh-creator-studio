@@ -118,7 +118,7 @@ export function builtinMediaSkills(now: string): Skill[] {
         '',
         '## 运行提示',
         '- 在文本中写清音色、语气与朗读要求。',
-        '- 例：「用沉稳克制的中文女声朗读：欢迎来到 Creator Studio。」',
+        '- 例：「用沉稳克制的中文女声朗读：欢迎来到雕龙阁。」',
       ].join('\n'),
       now,
     ),

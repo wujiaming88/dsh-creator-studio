@@ -2,6 +2,8 @@
 
 本文档记录当前 v2 视觉 / v4 数据工作台的验证方式与实测结果。所有命令都在仓库根目录、Node v25.7.0 / darwin-arm64 上执行。包版本见 [package.json](../package.json)，数据结构为 `version: 4`；岗位携带 `execution` 执行环境 / Agent 绑定，工作流始终在当前 DSH 中运行。当前只开放 DSH Agent Presets，逐节点真实 Agent 调度未接入。旧数据不迁移。开发 / 发布过程（feature 分支、PR、tag、tag 安装与真实回归）见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
+> 品牌名说明：当前中文名为「雕龙阁」，英文名仍为 Creator Studio。较早轮次记录中的「自媒体工作台」是当时的入口名称，历史记录不改写。
+
 ## 1. 一键验证
 
 ```bash

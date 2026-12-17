@@ -1,8 +1,8 @@
 /**
- * Thin adapter over DSH's optional `llm` and `modelController` services.
- * The plugin never reads, stores or returns provider credentials: DSH resolves
- * them when the call is dispatched. Outside DSH (tests / standalone preview)
- * the bridge is absent and text generation is unavailable until a bridge is provided.
+ * Read-only model catalog adapter over DSH's optional `llm` and
+ * `modelController` services. Text generation never uses this bridge: every
+ * generation / Skill evaluation call goes through the real DSH Agent Session
+ * boundary in `agent-session.ts`.
  */
 
 export interface CatalogModel {
@@ -23,24 +23,8 @@ export interface ModelCatalog {
   failures: Array<{ id: string; name: string; message: string }>;
 }
 
-export interface GenerateCall {
-  provider: string;
-  model: string;
-  system: string;
-  user: string;
-  temperature?: number;
-  maxTokens?: number;
-}
-
-export interface GenerateResult {
-  text: string;
-  usage?: { inputTokens: number; outputTokens: number; totalTokens?: number };
-  finishReason?: string;
-}
-
 export interface LlmBridge {
   catalog(): Promise<ModelCatalog>;
-  generate(call: GenerateCall): Promise<GenerateResult>;
 }
 
 export class LlmCallError extends Error {
@@ -83,7 +67,8 @@ function normalizeCatalog(raw: any): ModelCatalog {
 
 export function createDshLlmBridge(services: RawLlmServices): LlmBridge | null {
   const { llm, modelController } = services;
-  if (!llm || typeof llm.stream !== 'function') return null;
+  if (!llm && !modelController) return null;
+  const canList = Boolean(llm && typeof llm.listProviders === 'function');
 
   return {
     async catalog(): Promise<ModelCatalog> {
@@ -92,12 +77,12 @@ export function createDshLlmBridge(services: RawLlmServices): LlmBridge | null {
           return normalizeCatalog(await modelController.catalog());
         } catch (error) {
           // Fall through to the lower-level provider/model listing.
-          if (!llm.listProviders) {
+          if (!canList) {
             return { available: true, providers: [], default: null, failures: [{ id: 'catalog', name: '模型目录', message: errorMessage(error) }] };
           }
         }
       }
-      if (typeof llm.listProviders !== 'function') return { available: false, providers: [], default: null, failures: [] };
+      if (!canList) return { available: false, providers: [], default: null, failures: [] };
       let providers: CatalogProvider[] = [];
       const failures: ModelCatalog['failures'] = [];
       try {
@@ -123,51 +108,6 @@ export function createDshLlmBridge(services: RawLlmServices): LlmBridge | null {
         failures.push({ id: 'catalog', name: '模型目录', message: errorMessage(error) });
       }
       return { available: true, providers, default: null, failures };
-    },
-
-    async generate(call: GenerateCall): Promise<GenerateResult> {
-      let text = '';
-      let usage: GenerateResult['usage'];
-      let finishReason: string | undefined;
-      let stream: AsyncIterable<any>;
-      try {
-        stream = llm.stream({
-          provider: call.provider,
-          model: call.model,
-          system: call.system,
-          messages: [{ role: 'user', content: [{ type: 'text', text: call.user }] }],
-          temperature: call.temperature ?? 0.4,
-          maxTokens: call.maxTokens ?? 3200,
-        });
-      } catch (error) {
-        throw new LlmCallError(`模型调用失败：${errorMessage(error)}`);
-      }
-      for await (const chunk of stream) {
-        if (!chunk || typeof chunk !== 'object') continue;
-        if (chunk.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text;
-        if (chunk.type === 'usage' && chunk.usage) {
-          const inputTokens = Number(chunk.usage.inputTokens ?? 0);
-          const outputTokens = Number(chunk.usage.outputTokens ?? 0);
-          usage = {
-            inputTokens,
-            outputTokens,
-            ...(chunk.usage.totalTokens !== undefined
-              ? { totalTokens: Number(chunk.usage.totalTokens) }
-              : { totalTokens: inputTokens + outputTokens }),
-          };
-        }
-        if (chunk.type === 'finish') {
-          finishReason = String(chunk.reason?.kind ?? '');
-          if (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted') {
-            const failure = chunk.reason.failure ?? {};
-            const message = String(failure.message ?? '模型调用未完成。');
-            const code = String(failure.code ?? (chunk.reason.kind === 'aborted' ? 'ABORTED' : 'LLM_ERROR'));
-            throw new LlmCallError(`模型调用失败：${message}`, code);
-          }
-        }
-      }
-      if (!text.trim()) throw new LlmCallError('模型没有返回可用文本。', 'EMPTY_RESPONSE');
-      return { text, ...(usage ? { usage } : {}), ...(finishReason ? { finishReason } : {}) };
     },
   };
 }

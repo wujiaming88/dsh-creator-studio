@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine } from '../src/host/studio';
-import { configureTestModel, deterministicExecutionBridge, deterministicLlm } from './deterministic-model';
+import { configureTestModel, deterministicAgentSessions, deterministicExecutionBridge, deterministicLlm } from './deterministic-model';
 import type { StudioData } from '../src/shared/types';
 
 export interface StudioFixture {
@@ -19,7 +19,7 @@ export interface StudioFixture {
 export async function makeStudioFixture(): Promise<StudioFixture> {
   const dir = await mkdtemp(path.join(tmpdir(), 'creator-studio-ui-'));
   let tick = 0;
-  const engine = new StudioEngine({ rootDir: dir, llm: deterministicLlm(), execution: deterministicExecutionBridge(), now: () => Date.parse('2026-02-02T08:00:00.000Z') + tick++ * 1000 });
+  const engine = new StudioEngine({ rootDir: dir, llm: deterministicLlm(), agentSessions: deterministicAgentSessions(), execution: deterministicExecutionBridge(), now: () => Date.parse('2026-02-02T08:00:00.000Z') + tick++ * 1000 });
   const base = await engine.snapshot();
   await configureTestModel(engine);
 
@@ -37,7 +37,7 @@ export async function makeStudioFixture(): Promise<StudioFixture> {
   const variant = generated.variants.find(item => item.channelId === 'xiaohongshu')!;
   await engine.dispatch({
     type: 'project.updateVariant',
-    payload: { projectId: needsProjectId, variantId: variant.id, title: '长'.repeat(25) },
+    payload: { projectId: needsProjectId, variantId: variant.id, title: '' },
   });
 
   response = await engine.dispatch({

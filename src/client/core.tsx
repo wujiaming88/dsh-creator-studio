@@ -7,14 +7,10 @@ export const FALLBACK_CHANNEL: ChannelPack = {
   name: '未知渠道',
   platform: '',
   format: '',
-  tagline: '',
-  description: '',
   color: '#6b7280',
-  maxTitle: 80,
-  minBody: 0,
-  maxBody: 10000,
-  minHashtags: 0,
-  ruleLines: [],
+  context: '',
+  revision: 0,
+  updatedAt: '',
 };
 
 export function channelFor(channels: ChannelPack[], id: string | undefined | null): ChannelPack {
@@ -27,6 +23,19 @@ export function stableContentOf(skill: Skill): string {
 
 export function isSkillDraftChanged(skill: Skill): boolean {
   return skill.draft.trim() !== stableContentOf(skill).trim();
+}
+
+const ROLE_TONES = ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6', '#EC4899'];
+
+export function roleTone(role: { name: string }): string {
+  const name = role.name || '';
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  return ROLE_TONES[hash % ROLE_TONES.length];
+}
+
+export function roleInitial(role: { name: string }): string {
+  return Array.from(role.name.trim())[0] ?? '岗';
 }
 
 export function createCore(React: any) {
@@ -64,14 +73,15 @@ export function createCore(React: any) {
 
   function RoleAvatar({ role, size = 'sm' }: any) {
     const modifier = size === 'big' ? ' cs-avatar--big' : size === 'role' ? ' cs-avatar--role' : '';
+    const tone = roleTone(role);
     return (
       <span
         className={`cs-avatar${modifier}`}
-        style={{ '--cs-tone': role.color } as any}
+        style={{ '--cs-tone': tone } as any}
         title={role.name}
         aria-label={role.name}
       >
-        {role.initials}
+        {roleInitial(role)}
       </span>
     );
   }

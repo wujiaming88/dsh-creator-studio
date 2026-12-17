@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine } from '../src/host/studio';
-import { configureTestModel, deterministicLlm } from './deterministic-model';
+import { configureTestModel, deterministicAgentSessions, deterministicExecutionBridge, deterministicLlm } from './deterministic-model';
 import type { MediaGeneration } from '../src/shared/types';
 
 const dirs: string[] = [];
@@ -29,7 +29,7 @@ async function createEngine(options: { media?: MediaGeneration[]; files?: Record
   dirs.push(rootDir);
   let seq = 0;
   let tick = 0;
-  const engine = new StudioEngine({ rootDir, llm: deterministicLlm(), makeId: prefix => `${prefix}_${++seq}`, now: () => Date.parse('2026-01-02T03:04:05.000Z') + tick++ * 1000 });
+  const engine = new StudioEngine({ rootDir, llm: deterministicLlm(), agentSessions: deterministicAgentSessions(), execution: deterministicExecutionBridge(), makeId: prefix => `${prefix}_${++seq}`, now: () => Date.parse('2026-01-02T03:04:05.000Z') + tick++ * 1000 });
   await configureTestModel(engine);
   if (options.seedMedia) {
     await engine.snapshot();
@@ -49,7 +49,7 @@ async function createEngine(options: { media?: MediaGeneration[]; files?: Record
 }
 
 async function reload(rootDir: string): Promise<StudioEngine> {
-  return new StudioEngine({ rootDir, llm: deterministicLlm(), now: () => Date.parse('2026-03-02T03:04:05.000Z') });
+  return new StudioEngine({ rootDir, llm: deterministicLlm(), agentSessions: deterministicAgentSessions(), execution: deterministicExecutionBridge(), now: () => Date.parse('2026-03-02T03:04:05.000Z') });
 }
 
 async function action(engine: StudioEngine, type: string, payload: Record<string, unknown>) {

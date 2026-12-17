@@ -229,7 +229,6 @@ export function createContentPages(React: any, core: any) {
     const projects = snapshot.projects as Project[];
     const [filter, setFilter] = useState('all');
     const [channelFilter, setChannelFilter] = useState('all');
-    const [view, setView] = useState('list');
     const [query, setQuery] = useState('');
     const normalized = query.trim().toLowerCase();
     const counts: Record<string, number> = { all: projects.length };
@@ -276,15 +275,6 @@ export function createContentPages(React: any, core: any) {
                 <option key={channel.id} value={channel.id}>{channel.name}</option>
               ))}
             </select>
-            <SegmentedControl
-              label="内容视图"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'list', label: '列表', icon: 'file' },
-                { value: 'board', label: '看板', icon: 'flow' },
-              ]}
-            />
           </div>
         </div>
         <div className="cs-filterBar cs-filterBar--pills">
@@ -304,15 +294,11 @@ export function createContentPages(React: any, core: any) {
         </div>
 
         {visible.length ? (
-          view === 'board' ? (
-            <ProjectBoard projects={visible} channels={snapshot.channels} onOpenProject={onOpenProject} />
-          ) : (
-            <section className="cs-projectList" aria-label="内容列表">
-              {visible.map((project: Project) => (
-                <ProjectRowBig key={project.id} project={project} channels={snapshot.channels} onOpen={onOpenProject} />
-              ))}
-            </section>
-          )
+          <section className="cs-projectList" aria-label="内容列表">
+            {visible.map((project: Project) => (
+              <ProjectRowBig key={project.id} project={project} channels={snapshot.channels} onOpen={onOpenProject} />
+            ))}
+          </section>
         ) : projects.length ? (
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="search" size={21} /></span>
@@ -575,9 +561,7 @@ export function createContentPages(React: any, core: any) {
       >
         <div className="cs-modalSummary">
           <div className="cs-modalSummaryTitle">{channel.name} · {channel.format}</div>
-          <div className="cs-modalSummaryMeta">
-            标题 ≤ {channel.maxTitle} 字 · 正文 {channel.minBody}–{channel.maxBody} 字 · 话题至少 {channel.minHashtags} 个
-          </div>
+          <div className="cs-modalSummaryMeta">{channel.context}</div>
         </div>
         <label className="cs-field">
           <span className="cs-fieldLabel">标题</span>
@@ -945,9 +929,9 @@ export function createContentPages(React: any, core: any) {
                         <div className="cs-hashtags">
                           {variant.hashtags.map((hashtag: string) => <span className="cs-hashtag" key={hashtag}>{hashtag}</span>)}
                         </div>
-                      ) : <div className="cs-smallNote">这个渠道不需要话题标签。</div>}
+                      ) : <div className="cs-smallNote">还没有添加话题标签。</div>}
                       <div className="cs-smallNote">
-                        {activeChannel.platform} · {activeChannel.format} · 标题 {Array.from(variant.title).length}/{activeChannel.maxTitle} 字 · 正文 {Array.from(variant.body).length} 字
+                        {activeChannel.platform} · {activeChannel.format}
                       </div>
                       <div className="cs-channelAssets" aria-label="渠道素材">
                         <div className="cs-channelAssetsHead">

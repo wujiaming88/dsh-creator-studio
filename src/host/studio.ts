@@ -10,6 +10,7 @@ import type {
   ExportFile,
   ExportMediaFile,
   ExportRecord,
+  GenerationSessionTrace,
   MediaCapability,
   MediaGeneration,
   ModelProfile,
@@ -24,8 +25,9 @@ import type {
   ExecutionCatalog,
 } from '../shared/types';
 import { charCount, countErrors, clip, evaluateProject } from './generator';
-import { generateWithModel } from './model-generation';
+import { generateWithModel, parseJsonObject } from './model-generation';
 import { LlmCallError, type LlmBridge } from './llm';
+import { AgentSessionError, type AgentSessionBridge } from './agent-session';
 import { buildPublishExport } from './publish-export';
 import { buildZip } from './publish-archive';
 import { MediaCallError, mediaExtension, mediaMime, type MediaBridge, type MediaCall, type MediaSubmission } from './media';
@@ -43,6 +45,8 @@ export interface StudioEngineOptions {
   makeId?: IdFactory;
   /** Optional bridge to DSH's model services. Absent means text generation is unavailable. */
   llm?: LlmBridge | null;
+  /** Optional real DSH Agent Session boundary used for all generation and Skill evaluation. */
+  agentSessions?: AgentSessionBridge | null;
   /** Optional direct REST bridge for the initial Ark media Skills. */
   media?: MediaBridge | null;
   /** Optional bridge to the host's execution environments and Agent directory. */
@@ -84,11 +88,22 @@ function asStringArray(value: unknown): string[] {
 function isStudioData(value: unknown): boolean {
   const item = record(value);
   return (
-    item.version === 4 &&
+    item.version === 5 &&
     Array.isArray(item.roles) &&
-    (item.roles as any[]).every(role => role && typeof role.execution?.environmentId === 'string' && (role.execution.agentId === null || typeof role.execution.agentId === 'string')) &&
+    (item.roles as any[]).every(role => (
+      role && typeof role.id === 'string' && typeof role.name === 'string'
+      && typeof role.instructions === 'string' && Array.isArray(role.skillIds)
+      && typeof role.execution?.environmentId === 'string'
+      && (role.execution.agentId === null || typeof role.execution.agentId === 'string')
+    )) &&
     Array.isArray(item.skills) &&
     Array.isArray(item.channels) &&
+    (item.channels as any[]).every(channel => (
+      channel && typeof channel.id === 'string' && typeof channel.name === 'string'
+      && typeof channel.platform === 'string' && typeof channel.format === 'string'
+      && typeof channel.context === 'string' && typeof channel.color === 'string'
+    )) &&
+    Array.isArray(item.workflows) &&
     Array.isArray(item.models) &&
     Array.isArray(item.projects) &&
     Array.isArray(item.runs) &&
@@ -107,13 +122,21 @@ function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-const ROLE_COLORS = ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6', '#EC4899'];
 const MEDIA_LABELS: Record<MediaCapability, string> = { image: '图像', video: '视频', audio: '音频', '3d': '3D' };
 
 function asStudioError(error: unknown): Error {
   if (error instanceof MediaCallError) return new StudioError(error.message, error.code);
   if (error instanceof Error) return error;
   return new StudioError('媒体生成失败，请稍后重试。', 'MEDIA_ERROR');
+}
+
+function totalSessionUsage(sessions: GenerationSessionTrace[]): TokenUsage | undefined {
+  const usages = sessions.map(session => session.usage).filter((usage): usage is TokenUsage => Boolean(usage));
+  if (!usages.length) return undefined;
+  const inputTokens = usages.reduce((sum, usage) => sum + Number(usage.inputTokens ?? 0), 0);
+  const outputTokens = usages.reduce((sum, usage) => sum + Number(usage.outputTokens ?? 0), 0);
+  const totalTokens = usages.reduce((sum, usage) => sum + Number(usage.totalTokens ?? (usage.inputTokens + usage.outputTokens)), 0);
+  return { inputTokens, outputTokens, totalTokens };
 }
 
 export class StudioEngine {
@@ -124,6 +147,7 @@ export class StudioEngine {
   private readonly clock: () => number;
   private readonly makeId: IdFactory;
   private readonly llm: LlmBridge | null;
+  private readonly agentSessions: AgentSessionBridge | null;
   private readonly media: MediaBridge | null;
   private readonly execution: ExecutionBridge | null;
   private data: StudioData | null = null;
@@ -138,6 +162,7 @@ export class StudioEngine {
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
+    this.agentSessions = options.agentSessions ?? null;
     this.media = options.media ?? null;
     this.execution = options.execution ?? null;
   }
@@ -321,12 +346,26 @@ export class StudioEngine {
         return this.publishSkill(data, payload);
       case 'skill.rollback':
         return this.rollbackSkill(data, payload);
-      case 'skill.debug':
-        return this.debugSkill(data, payload);
+      case 'skill.create':
+        return this.createSkill(data, payload);
+      case 'skill.update':
+        return this.updateSkill(data, payload);
+      case 'skill.delete':
+        return this.deleteSkill(data, payload);
+      case 'skill.compare':
+        return this.compareSkill(data, payload);
       case 'role.save':
         return this.saveRole(data, payload);
       case 'workflow.save':
         return this.saveWorkflow(data, payload);
+      case 'workflow.create':
+        return this.createWorkflow(data, payload);
+      case 'workflow.delete':
+        return this.deleteWorkflow(data, payload);
+      case 'channel.save':
+        return this.saveChannel(data, payload);
+      case 'channel.delete':
+        return this.deleteChannel(data, payload);
       case 'model.catalog':
         return this.modelCatalog();
       case 'model.text.save':
@@ -384,7 +423,7 @@ export class StudioEngine {
     const now = this.now();
     const selection = data.settings.textModel;
     if (!selection) throw new StudioError('尚未选择文本模型。请先在「模型与渠道」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
-    if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，请检查 DSH 模型设置后重试。', 'MODEL_UNAVAILABLE');
+    if (!this.agentSessions) throw new StudioError('DSH Agent Session 服务当前不可用，请检查 DSH 运行环境后重试。', 'MODEL_UNAVAILABLE');
     let master: Project['master'];
     let variants: Project['variants'];
     let generation: Project['generation'];
@@ -401,7 +440,7 @@ export class StudioEngine {
         provider: selection.provider,
         model: selection.model,
         modelLabel: selection.label,
-        bridge: this.llm,
+        bridge: this.agentSessions,
         now,
         makeId: this.makeId,
       });
@@ -415,10 +454,11 @@ export class StudioEngine {
         model: selection.model,
         modelLabel: selection.label,
         ...(generated.usage ? { usage: generated.usage } : {}),
+        sessions: generated.sessions,
         generatedAt: now,
       };
     } catch (error) {
-      if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+      if (error instanceof LlmCallError || error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
       throw new StudioError(`模型生成失败：${errorMessage(error)}`, 'MODEL_ERROR');
     }
 
@@ -439,7 +479,7 @@ export class StudioEngine {
     this.log(
       data,
       'review',
-      `《${project.title}》已由「${generation.modelLabel ?? 'DSH 模型'}」生成 ${project.variants.length} 篇渠道稿${project.status === 'needs_changes' ? '，需要修改' : ''}。`,
+      `《${project.title}》已由「${generation.modelLabel ?? 'DSH 模型'}」通过 ${generation.sessions?.length ?? 0} 个 DSH Agent Session 生成 ${project.variants.length} 篇渠道稿${project.status === 'needs_changes' ? '，需要修改' : ''}。`,
       project.id,
     );
     return { projectId: project.id, runId: run.id, workflowId: workflow.id };
@@ -457,7 +497,7 @@ export class StudioEngine {
     const now = this.now();
     const selection = data.settings.textModel;
     if (!selection) throw new StudioError('尚未选择文本模型。请先在「模型与渠道」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
-    if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，请检查 DSH 模型设置后重试。', 'MODEL_UNAVAILABLE');
+    if (!this.agentSessions) throw new StudioError('DSH Agent Session 服务当前不可用，请检查 DSH 运行环境后重试。', 'MODEL_UNAVAILABLE');
     let variant: Project['variants'][number] | undefined;
     try {
       const generated = await generateWithModel({
@@ -472,24 +512,32 @@ export class StudioEngine {
         provider: selection.provider,
         model: selection.model,
         modelLabel: selection.label,
-        bridge: this.llm,
+        bridge: this.agentSessions,
         now,
         makeId: this.makeId,
         existingMaster: { thesis: project.master.thesis, body: project.master.body },
       });
       variant = generated.variants[0];
+      const previousGeneration = project.generation;
+      const mergedSessions = [
+        ...(previousGeneration?.sessions ?? []).filter(session => !generated.sessions.some(item => item.kind === session.kind)),
+        ...generated.sessions,
+      ];
+      const mergedUsage = totalSessionUsage(mergedSessions);
       project.generation = {
         workflowId: workflow.id,
+        ...(previousGeneration ?? {}),
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
         provider: selection.provider,
         model: selection.model,
         modelLabel: selection.label,
-        ...(generated.usage ? { usage: generated.usage } : {}),
+        ...(mergedUsage ? { usage: mergedUsage } : {}),
+        sessions: mergedSessions,
         generatedAt: now,
       };
     } catch (error) {
-      if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+      if (error instanceof LlmCallError || error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
       throw new StudioError(`模型生成失败：${errorMessage(error)}`, 'MODEL_ERROR');
     }
     if (!variant) throw new StudioError('渠道稿生成失败。', 'MODEL_ERROR');
@@ -822,37 +870,170 @@ export class StudioEngine {
     return { skillId: skill.id, version: previous };
   }
 
-  private debugSkill(data: StudioData, payload: Record<string, unknown>): unknown {
-    const skill = this.skill(data, payload);
-    const sample = asText(payload.sample).trim() || '在这里粘贴一段样例输入。';
-    const stable = skill.versions.find(version => version.version === skill.stableVersion);
-    const stableContent = stable?.content.trim() ?? '';
-    const suppliedContent = typeof payload.content === 'string' && payload.content.trim() ? payload.content : null;
-    const previewContent = suppliedContent !== null ? suppliedContent : skill.draft;
-    const editingDraft = suppliedContent !== null && previewContent !== skill.draft;
-    const draftChanged = previewContent.trim() !== stableContent;
-    const savedDraftChanged = skill.draft.trim() !== stableContent;
-    const previewCharacters = charCount(previewContent);
-    const rules = previewContent.split('\n').filter(line => line.trim().startsWith('-')).length;
-    const sourceDetail = editingDraft
-      ? `stable v${skill.stableVersion} · 当前编辑内容有未保存改动`
-      : `stable v${skill.stableVersion} · 草稿${savedDraftChanged ? '有改动' : '与稳定版一致'}`;
-    const contentLabel = editingDraft ? '当前编辑草稿（未保存）' : savedDraftChanged ? '已保存草稿' : '稳定版';
-    return {
-      skillId: skill.id,
-      mode: 'local_preview',
-      stableVersion: skill.stableVersion,
-      draftChanged,
-      sampleCharacters: charCount(sample),
-      previewCharacters,
-      trace: [
-        { step: '载入 Skill', detail: sourceDetail },
-        { step: '读取样例输入', detail: `${charCount(sample)} 个字符` },
-        { step: '内容统计', detail: `${previewCharacters} 个字符 · ${rules} 条以「-」开头的列表项（仅统计）` },
-        { step: '完成本地预览', detail: '未调用模型、未写入项目、未生成导出文件' },
-      ],
-      output: `本地预览已载入「${skill.name}」${contentLabel}，只完成字符与列表项统计，不判断可读性或内容质量，也不代表真实模型推理。真实 DSH 会话调试尚未接入。`,
+  private createSkill(data: StudioData, payload: Record<string, unknown>): unknown {
+    const name = clip(requiredText(payload.name, 'Skill 名称'), 60);
+    const description = clip(asText(payload.description).trim(), 300);
+    const category = clip(asText(payload.category).trim() || '自定义', 30);
+    const content = requiredText(payload.content, 'Skill 内容');
+    const now = this.now();
+    const skill: Skill = {
+      id: this.makeId('skill'),
+      name,
+      description,
+      category,
+      icon: 'skill',
+      color: ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6'][data.skills.length % 6],
+      draft: content,
+      stableVersion: 1,
+      stableHistory: [1],
+      versions: [{ version: 1, content, note: '初始版本', createdAt: now }],
+      updatedAt: now,
     };
+    data.skills.unshift(skill);
+    this.log(data, 'skill', `新建 Skill「${skill.name}」。`);
+    return { skillId: skill.id };
+  }
+
+  private updateSkill(data: StudioData, payload: Record<string, unknown>): unknown {
+    const skill = this.skill(data, payload.skillId !== undefined ? payload : { ...payload, skillId: payload.id });
+    if (payload.name !== undefined) skill.name = clip(requiredText(payload.name, 'Skill 名称'), 60);
+    if (payload.description !== undefined) skill.description = clip(asText(payload.description).trim(), 300);
+    if (payload.category !== undefined) skill.category = clip(asText(payload.category).trim() || '自定义', 30);
+    skill.updatedAt = this.now();
+    this.log(data, 'skill', `更新 Skill「${skill.name}」的名称与说明。`);
+    return { skillId: skill.id };
+  }
+
+  private deleteSkill(data: StudioData, payload: Record<string, unknown>): unknown {
+    const skill = this.skill(data, payload);
+    if (skill.media) {
+      throw new StudioError('初始媒体 Skill 是真实媒体生成入口，不能删除。', 'INVALID_STATE');
+    }
+    const boundRole = data.roles.find(role => role.skillIds.includes(skill.id));
+    if (boundRole) {
+      throw new StudioError(`Skill「${skill.name}」仍被岗位「${boundRole.name}」使用，请先解除绑定再删除。`, 'INVALID_STATE');
+    }
+    data.skills = data.skills.filter(item => item.id !== skill.id);
+    this.log(data, 'skill', `删除 Skill「${skill.name}」。`);
+    return { skillId: skill.id };
+  }
+
+  private compareCandidate(skill: Skill, value: unknown, fallback: 'stable' | 'draft'): { label: string; content: string; version?: number } {
+    const source = value === undefined || value === null || value === '' ? fallback : value;
+    if (source === 'draft') {
+      return { label: '草稿', content: skill.draft.trim() };
+    }
+    const stable = skill.versions.find(version => version.version === skill.stableVersion);
+    const versionNumber = source === 'stable' ? skill.stableVersion : Number(source);
+    if (!Number.isInteger(versionNumber)) {
+      throw new StudioError('Skill 对比版本无效。', 'VALIDATION_ERROR');
+    }
+    const version = skill.versions.find(item => item.version === versionNumber);
+    if (!version) throw new StudioError(`找不到 Skill 版本 v${versionNumber}。`, 'NOT_FOUND');
+    const label = versionNumber === skill.stableVersion ? `稳定版 v${versionNumber}` : `历史版本 v${versionNumber}`;
+    return { label, content: version.content.trim(), version: versionNumber };
+  }
+
+  private async compareSkill(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const skill = this.skill(data, payload);
+    const task = clip(requiredText(payload.input, '测试任务'), 8000);
+    const candidateA = this.compareCandidate(skill, payload.a, 'stable');
+    const candidateB = this.compareCandidate(skill, payload.b, 'draft');
+    if (!candidateA.content || !candidateB.content) {
+      throw new StudioError('参与对比的 Skill 内容不能为空。', 'VALIDATION_ERROR');
+    }
+    if (candidateA.content === candidateB.content) {
+      throw new StudioError('两个候选版本内容相同，请修改草稿或选择其他版本后再对比。', 'INVALID_STATE');
+    }
+    const selection = data.settings.textModel;
+    if (!selection) throw new StudioError('尚未选择文本模型。请先在「模型与渠道」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
+    if (!this.agentSessions) throw new StudioError('DSH Agent Session 服务当前不可用，请检查 DSH 运行环境后重试。', 'MODEL_UNAVAILABLE');
+    const judgeEnabled = payload.judge !== false;
+    const criteria = clip(asText(payload.criteria).trim() || '目标达成、清晰度、可执行性、与 Skill 约束的一致性', 1500);
+    const call = (taskKind: 'skill-a' | 'skill-b' | 'skill-judge', system: string, user: string) => this.agentSessions!.run({
+      task: taskKind,
+      agentPreset: null,
+      provider: selection.provider,
+      model: selection.model,
+      system,
+      user,
+    });
+    try {
+      const systemFor = (candidate: { label: string; content: string }) => [
+        '你是雕龙阁用于 Skill 调试的 DSH Agent Session。下面是一份待对比的 Skill，请把它当作本次测试任务的完整工作方法。',
+        `## 待测 Skill：${skill.name}（${candidate.label}）\n${candidate.content}`,
+        '这是内容评测任务，不是软件工程任务；所需材料已全部在本提示中给出。请直接完成测试任务并输出结果，不需要读取本地文件、查看应用数据或调用工具；不要复述 Skill，也不要把工作过程包装成汇报。',
+      ].join('\n\n');
+      const userFor = (label: string) => [`测试任务：\n${task}`, `请用「${label}」这份 Skill 完成这次测试任务。`].join('\n\n');
+      const resultA = await call('skill-a', systemFor(candidateA), userFor(candidateA.label));
+      const resultB = await call('skill-b', systemFor(candidateB), userFor(candidateB.label));
+      let judge: any = null;
+      if (judgeEnabled) {
+        const judgeSystem = [
+          '你是严格的 Skill 评测员。你需要对比同一测试任务下，两份 Skill 引导出的实际结果。',
+          '这是内容评测任务，不是软件工程任务；所需材料已全部在本提示中给出。只根据下面两份结果直接评审，不需要读取本地文件、查看应用数据或调用工具。',
+          `评估标准：${criteria}`,
+          '只根据两份结果本身评判，不要因为标签或篇幅长短而偏袒。只返回一个 JSON 对象，不要输出 Markdown 代码块或额外文字。',
+          '结构：{"winner":"A"|"B"|"tie","scores":{"A":0-10,"B":0-10},"summary":"一句话结论","reasonsA":["..."],"reasonsB":["..."]}',
+        ].join('\n\n');
+        const judgeUser = [
+          `测试任务：\n${task}`,
+          `A（${candidateA.label}）输出：\n${resultA.text}`,
+          `B（${candidateB.label}）输出：\n${resultB.text}`,
+          '请返回评审 JSON。',
+        ].join('\n\n');
+        const judgeResult = await call('skill-judge', judgeSystem, judgeUser);
+        const parsed = record(parseJsonObject(judgeResult.text));
+        const winner = asText(parsed.winner).trim();
+        if (!['A', 'B', 'tie'].includes(winner)) {
+          throw new StudioError('评审结果缺少有效的 winner（A / B / tie）。', 'MODEL_OUTPUT_INVALID');
+        }
+        const scoreA = Number((record(parsed.scores)).A);
+        const scoreB = Number((record(parsed.scores)).B);
+        if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) {
+          throw new StudioError('评审结果缺少有效的 scores.A / scores.B。', 'MODEL_OUTPUT_INVALID');
+        }
+        judge = {
+          winner,
+          scores: { A: scoreA, B: scoreB },
+          summary: asText(parsed.summary).trim(),
+          reasonsA: asStringArray(parsed.reasonsA),
+          reasonsB: asStringArray(parsed.reasonsB),
+          usage: judgeResult.usage,
+          sessionId: judgeResult.sessionId,
+          durationMs: judgeResult.durationMs,
+        };
+      }
+      const candidateView = (candidate: { label: string; version?: number }, result: any) => ({
+        label: candidate.label,
+        ...(candidate.version !== undefined ? { version: candidate.version } : {}),
+        output: result.text,
+        usage: result.usage,
+        sessionId: result.sessionId,
+        agentPreset: result.agentPreset,
+        durationMs: result.durationMs,
+      });
+      const usageSessions: GenerationSessionTrace[] = [
+        { kind: 'research', sessionId: resultA.sessionId, usage: resultA.usage },
+        { kind: 'research', sessionId: resultB.sessionId, usage: resultB.usage },
+        ...(judge?.sessionId ? [{ kind: 'research' as const, sessionId: judge.sessionId, usage: judge.usage }] : []),
+      ];
+      const result = {
+        skillId: skill.id,
+        stableVersion: skill.stableVersion,
+        input: task,
+        criteria,
+        candidates: { a: candidateView(candidateA, resultA), b: candidateView(candidateB, resultB) },
+        judge,
+        usage: totalSessionUsage(usageSessions),
+      };
+      this.log(data, 'skill', `调试 Skill「${skill.name}」：${candidateA.label} vs ${candidateB.label}${judge ? `，DSH 评审：${judge.winner === 'tie' ? '持平' : judge.winner + ' 更优'}` : ''}。`);
+      return result;
+    } catch (error) {
+      if (error instanceof StudioError) throw error;
+      if (error instanceof LlmCallError || error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`Skill 调试失败：${errorMessage(error)}`, 'MODEL_ERROR');
+    }
   }
 
   private saveWorkflow(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -887,7 +1068,13 @@ export class StudioEngine {
       if (steps.length !== required.length || required.some(kind => !seen.has(kind))) {
         throw new StudioError('创作流必须保留完整六个阶段。', 'VALIDATION_ERROR');
       }
+      if (steps.some((step, index) => step.kind !== required[index])) {
+        throw new StudioError('创作流按固定依赖顺序执行：调研 → 母稿起草 → 渠道改写 → 自动审稿 → 人工确认 → 导出。', 'VALIDATION_ERROR');
+      }
       next.steps = steps;
+    }
+    if (next.steps.some((step, index) => step.kind !== ['research', 'master', 'adapt', 'review', 'confirm', 'export'][index])) {
+      throw new StudioError('创作流按固定依赖顺序执行：调研 → 母稿起草 → 渠道改写 → 自动审稿 → 人工确认 → 导出。', 'VALIDATION_ERROR');
     }
     next.revision += 1;
     next.updatedAt = now;
@@ -896,9 +1083,87 @@ export class StudioEngine {
     return { workflowId: next.id, revision: next.revision };
   }
 
+  private createWorkflow(data: StudioData, payload: Record<string, unknown>): unknown {
+    const source = payload.fromWorkflowId === undefined
+      ? data.workflows[0]
+      : this.workflow(data, payload.fromWorkflowId);
+    if (!source) throw new StudioError('工作区没有可用于新建的创作流。', 'CORRUPT_STATE');
+    const now = this.now();
+    const name = clip(asText(payload.name).trim() || `${source.name} · 副本`, 60);
+    const workflow: Workflow = {
+      id: this.makeId('flow'),
+      name,
+      description: clip(asText(payload.description).trim() || source.description, 200),
+      steps: structuredClone(source.steps),
+      revision: 1,
+      updatedAt: now,
+    };
+    data.workflows.push(workflow);
+    this.log(data, 'workflow', `新建创作流「${workflow.name}」（基于「${source.name}」）。`);
+    return { workflowId: workflow.id };
+  }
+
+  private deleteWorkflow(data: StudioData, payload: Record<string, unknown>): unknown {
+    const workflow = this.workflow(data, payload.workflowId ?? payload.id);
+    if (data.workflows.length <= 1) {
+      throw new StudioError('至少保留一条创作流，不能删除最后一条。', 'INVALID_STATE');
+    }
+    data.workflows = data.workflows.filter(item => item.id !== workflow.id);
+    const fallback = data.workflows[0];
+    for (const project of data.projects) {
+      if (project.workflowId === workflow.id && !project.workflowSnapshot) {
+        project.workflowId = fallback.id;
+        project.updatedAt = this.now();
+        this.syncRun(data, project);
+      }
+    }
+    this.log(data, 'workflow', `删除创作流「${workflow.name}」。`);
+    return { workflowId: workflow.id };
+  }
+
   private async modelCatalog(): Promise<unknown> {
     if (!this.llm) return { available: false, providers: [], default: null, failures: [] };
     return this.llm.catalog();
+  }
+
+  private saveChannel(data: StudioData, payload: Record<string, unknown>): unknown {
+    const id = asText(payload.id).trim();
+    const existing = id ? data.channels.find(channel => channel.id === id) : undefined;
+    if (id && !existing) throw new StudioError('找不到这个渠道，请刷新后重试。', 'NOT_FOUND');
+    const now = this.now();
+    const channel: ChannelPack = existing ?? {
+      id: this.makeId('channel'),
+      name: '',
+      platform: '',
+      format: '',
+      color: ['#F25F7A', '#4F6BED', '#0EA5A4', '#D97706', '#7C5CFF', '#8B5CF6'][data.channels.length % 6],
+      context: '',
+      revision: 0,
+      updatedAt: now,
+    };
+    if (payload.name !== undefined || !existing) channel.name = clip(requiredText(payload.name, '渠道名称'), 60);
+    if (payload.platform !== undefined || !existing) channel.platform = clip(requiredText(payload.platform, '平台'), 60);
+    if (payload.format !== undefined || !existing) channel.format = clip(requiredText(payload.format, '产物形态'), 60);
+    if (payload.context !== undefined || !existing) channel.context = clip(requiredText(payload.context, '渠道规则上下文'), 4000);
+    if (payload.color !== undefined) channel.color = clip(asText(payload.color).trim() || channel.color, 30);
+    channel.revision += 1;
+    channel.updatedAt = now;
+    if (!existing) data.channels.push(channel);
+    this.log(data, 'channel', `${existing ? '更新' : '新建'}渠道「${channel.name}」为 r${channel.revision}。`);
+    return { channelId: channel.id };
+  }
+
+  private deleteChannel(data: StudioData, payload: Record<string, unknown>): unknown {
+    const id = requiredText(payload.channelId ?? payload.id, '渠道 ID');
+    const channel = data.channels.find(item => item.id === id);
+    if (!channel) throw new StudioError('找不到这个渠道。', 'NOT_FOUND');
+    const usedBy = data.projects.filter(project => project.channelIds.includes(channel.id));
+    if (usedBy.length) {
+      throw new StudioError(`渠道「${channel.name}」仍被 ${usedBy.length} 个内容项目使用，不能删除。`, 'INVALID_STATE');
+    }
+    data.channels = data.channels.filter(item => item.id !== channel.id);
+    this.log(data, 'channel', `删除渠道「${channel.name}」。`);
+    return { channelId: channel.id };
   }
 
   private saveTextModel(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -959,34 +1224,20 @@ export class StudioEngine {
     const role = existing ?? ({
       id: this.makeId('role'),
       name: '',
-      tagline: '',
-      description: '',
-      color: ROLE_COLORS[data.roles.length % ROLE_COLORS.length],
-      initials: '新',
       instructions: '',
       skillIds: [],
-      tools: [],
       revision: 0,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     } satisfies RoleProfile);
     if (payload.name !== undefined) role.name = requiredText(payload.name, '岗位名称');
-    if (payload.tagline !== undefined) role.tagline = asText(payload.tagline).trim();
-    if (payload.description !== undefined) role.description = asText(payload.description).trim();
-    if (payload.instructions !== undefined) role.instructions = asText(payload.instructions).trim();
-    if (payload.color !== undefined) role.color = asText(payload.color).trim() || role.color;
-    if (payload.initials !== undefined) {
-      role.initials = clip(asText(payload.initials).trim() || role.name.slice(0, 1), 2);
-    } else if (!existing) {
-      role.initials = clip(asText(payload.name).trim().slice(0, 1), 2);
-    }
+    if (payload.instructions !== undefined) role.instructions = clip(asText(payload.instructions).trim(), 6000);
     if (payload.skillIds !== undefined) {
       const ids = [...new Set(asStringArray(payload.skillIds))];
       const unknown = ids.find(skillId => !data.skills.some(skill => skill.id === skillId));
       if (unknown) throw new StudioError(`找不到绑定的 Skill：${unknown}`, 'VALIDATION_ERROR');
       role.skillIds = ids;
     }
-    if (payload.tools !== undefined) role.tools = [...new Set(asStringArray(payload.tools))];
     if (payload.execution !== undefined) {
       const raw = record(payload.execution);
       const environmentId = asText(raw.environmentId).trim() || DSH_ENVIRONMENT_ID;
@@ -1000,6 +1251,7 @@ export class StudioEngine {
       role.execution = { environmentId, agentId };
     }
     if (!role.name) throw new StudioError('岗位名称不能为空。', 'VALIDATION_ERROR');
+    if (!role.instructions.trim()) throw new StudioError('岗位的职责与定位不能为空。', 'VALIDATION_ERROR');
     role.revision += 1;
     role.updatedAt = now;
     if (!existing) data.roles.push(role);

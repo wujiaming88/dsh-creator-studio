@@ -2,6 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createStudioRoute } from './host/server';
 import { createDshLlmBridge } from './host/llm';
+import { createDshAgentSessionBridge } from './host/agent-session';
 import { createDshExecutionBridge } from './host/execution';
 import { createMediaBridge } from './host/media';
 import { STUDIO_API_PREFIX } from './shared/constants';
@@ -44,11 +45,14 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const config = (rawConfig && typeof rawConfig === 'object' ? rawConfig : {}) as ApplyConfig;
   const llm = typeof ctx.get === 'function' ? ctx.get('llm') : undefined;
   const modelController = typeof ctx.get === 'function' ? ctx.get('modelController') : undefined;
+  const agents = typeof ctx.get === 'function' ? ctx.get('agents') : undefined;
   const credentials = typeof ctx.get === 'function' ? ctx.get('credentials') : undefined;
   const agentPresets = typeof ctx.get === 'function' ? ctx.get('agentPresets') : undefined;
+  const rootDir = configuredRoot(config);
   const engine = new StudioEngine({
-    rootDir: configuredRoot(config),
+    rootDir,
     llm: createDshLlmBridge({ llm, modelController }),
+    agentSessions: createDshAgentSessionBridge({ agents, agentPresets }, { rootDir }),
     media: createMediaBridge({ credentials }),
     execution: createDshExecutionBridge(agentPresets),
   });

@@ -1,6 +1,6 @@
 {
   "name": "@wujiaming88/dsh-creator-studio",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "本地优先的 DSH 内容生产工作台「雕龙阁」：岗位、Skill、内容、审稿、人工确认与导出闭环。",
   "private": true,
   "type": "module",

@@ -77,6 +77,10 @@ const pageScreenshots = [
   'acceptance-roles-execution.png',
   'acceptance-role-editor-execution.png',
   'acceptance-workflow-execution.png',
+  'v02-ab-verdict.png',
+  'v02-channel-editor.png',
+  'v02-role-editor.png',
+  'v02-real-generated.png',
 ];
 
 describe('DESIGN.md contract', () => {

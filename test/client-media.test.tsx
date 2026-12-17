@@ -76,14 +76,14 @@ describe('initial media Skills UI', () => {
     const runAction = vi.fn().mockResolvedValue(null);
     render(<C.SkillsPage snapshot={fx.base} runAction={runAction} />);
     expect(screen.queryByRole('button', { name: '生成媒体' })).toBeNull();
-    expect(screen.getByRole('button', { name: '本地预览' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /A\/B 调试/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /图像生成 · Seedream 5\.5/ }));
     expect(screen.getByText('初始媒体 · 图像')).toBeTruthy();
     expect(screen.getByText('图像模型档案')).toBeTruthy();
     expect(screen.getByText(/文本作为使用说明/)).toBeTruthy();
     expect(screen.getByRole('button', { name: '生成媒体' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '本地预览' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /A\/B 调试/ })).toBeNull();
     expect((screen.getByRole('button', { name: /发布 stable/ }) as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: '生成媒体' }));
@@ -108,7 +108,7 @@ describe('initial media Skills UI', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /来源核查/ }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: '本地预览' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /A\/B 调试/ })).toBeTruthy();
   });
 
   it('renders a succeeded image with real metadata, custom URL and fallback URL', () => {
@@ -236,7 +236,7 @@ describe('initial media Skills UI', () => {
     fireEvent.click(screen.getByRole('button', { name: '生成图像' }));
     await waitFor(() => expect(retry).toHaveBeenCalledWith('media.generate', { skillId: 'skill-media-seedream', prompt: '可以重试' }));
     await waitFor(() => expect((screen.getByRole('button', { name: '生成图像' }) as HTMLButtonElement).disabled).toBe(false));
-    expect(emptyPrompt.version).toBe(4);
+    expect(emptyPrompt.version).toBe(5);
   });
 });
 

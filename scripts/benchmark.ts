@@ -3,7 +3,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine } from '../src/host/studio';
-import { configureTestModel, deterministicExecutionBridge, deterministicLlm } from '../test/deterministic-model';
+import { configureTestModel, deterministicAgentSessions, deterministicExecutionBridge, deterministicLlm } from '../test/deterministic-model';
 
 interface Row {
   name: string;
@@ -46,6 +46,7 @@ async function main(): Promise<void> {
     const engine = new StudioEngine({
       rootDir,
       llm: deterministicLlm(),
+      agentSessions: deterministicAgentSessions(),
       execution: deterministicExecutionBridge(),
       now: () => Date.parse('2026-06-01T08:00:00.000Z') + baseTick++ * 1000,
     });
@@ -93,9 +94,13 @@ async function main(): Promise<void> {
 
     await measure('export.read', 30, 100, index => engine.readExport(exportIds[index]));
     await measure('snapshot.read.large', 30, 200, () => engine.snapshot());
-    await measure('skill.debug', 60, 100, index => engine.dispatch({
-      type: 'skill.debug',
-      payload: { skillId: 'skill-xhs-voice', sample: `样例输入 ${index + 1}` },
+    await measure('skill.compare', 60, 250, index => engine.dispatch({
+      type: 'skill.compare',
+      payload: { skillId: 'skill-xhs-voice', input: `样例输入 ${index + 1}`, judge: false },
+    }));
+    await measure('skill.meta.update', 30, 100, index => engine.dispatch({
+      type: 'skill.update',
+      payload: { skillId: 'skill-xhs-voice', description: `性能基准说明 ${index + 1}` },
     }));
 
     const stateSize = (await stat(path.join(rootDir, 'studio.json'))).size;

@@ -95,7 +95,7 @@ describe('initial multimodal Skill library', () => {
   it('seeds four executable initial media Skills and four real model profiles', async () => {
     const { engine } = await createEngine();
     const snapshot = await engine.snapshot();
-    expect(snapshot.version).toBe(4);
+    expect(snapshot.version).toBe(5);
     expect(snapshot.media).toEqual([]);
     expect(snapshot.skills).toHaveLength(10);
     const mediaSkills = snapshot.skills.filter(skill => skill.media);

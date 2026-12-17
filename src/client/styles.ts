@@ -1387,6 +1387,35 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-pickerMeta { margin-top: 3px; color: var(--cs-muted); font-size: 11px; }
 .cs-flowScope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
+/* v0.2 — context-first CRUD and real A/B Skill evaluation */
+.cs-roleTitle { min-width: 0; }
+.cs-roleBrief { margin-top: 3px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.cs-channelHeadActions { display: flex; align-items: center; gap: 8px; }
+.cs-channelHeadActions .cs-iconButton, .cs-channelActions .cs-iconButton { width: 28px; height: 28px; border-radius: 8px; }
+.cs-channelActions { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
+.cs-channelTop--compact { flex-wrap: nowrap; }
+.cs-channelTop--compact .cs-channelFormat { flex: 1; min-width: 0; margin-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-channelContext { margin: 11px 0 0; color: var(--cs-text); font-size: 12px; line-height: 1.65; white-space: pre-line; }
+.cs-channelFoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; color: var(--cs-muted); font-size: 11px; }
+.cs-compareGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.cs-compareCard { min-width: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-surface2); }
+.cs-compareHead { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--cs-border); }
+.cs-compareLabel { font-size: 12px; font-weight: 650; }
+.cs-compareMeta { margin-left: auto; color: var(--cs-muted); font-size: 11px; white-space: nowrap; }
+.cs-compareOutput { max-height: 330px; min-height: 120px; overflow: auto; padding: 12px; color: var(--cs-text); font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.cs-compareFoot { display: flex; align-items: center; gap: 5px; padding: 8px 12px; border-top: 1px solid var(--cs-border); color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
+.cs-compareControls { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.cs-compareCriteria { flex: 1; min-width: 0; }
+.cs-compareHint { margin-top: 6px; color: var(--cs-warn); font-size: 11.5px; line-height: 1.5; }
+.cs-judgePanel { margin-top: 14px; padding: 14px; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-surface); }
+.cs-judgeHead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cs-judgeTitle { font-size: 12px; font-weight: 680; }
+.cs-judgeScore { color: var(--cs-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cs-judgeSummary { margin: 10px 0 0; font-size: 12.5px; line-height: 1.65; }
+.cs-judgeReasons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 10px; }
+.cs-judgeReasons ul { margin: 5px 0 0; padding-left: 17px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+.cs-modalSummaryMeta { white-space: pre-line; }
+
 @media (max-width: 1100px) {
   .cs-board { grid-template-columns: repeat(5, minmax(210px, 1fr)); overflow-x: auto; padding-bottom: 6px; }
   .cs-assetGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1399,5 +1428,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-assetGrid { grid-template-columns: minmax(0, 1fr); }
   .cs-contentControls { width: 100%; margin-left: 0; }
   .cs-channelFilter { flex: 1; }
+  .cs-compareGrid, .cs-judgeReasons { grid-template-columns: minmax(0, 1fr); }
+  .cs-compareControls { align-items: stretch; flex-direction: column; }
 }
 `;

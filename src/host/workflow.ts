@@ -8,8 +8,8 @@ const KINDS: WorkflowStep['kind'][] = ['research', 'master', 'adapt', 'review', 
 const DEFAULT_INSTRUCTIONS: Record<WorkflowStep['kind'], string> = {
   research: '把简报拆成真实问题、核心判断与可追溯来源；未经证实的推断不要写成事实。',
   master: '写出一份可直接继续编辑的母稿：有场景、有判断、有依据、有下一步。',
-  adapt: '按各渠道的标题、字数和语态规则重写，保留同一事实基础，不直接截短。',
-  review: '用确定性规则检查缺失字段、字数、标签与绝对化表达；硬问题阻塞确认，建议只提醒。',
+  adapt: '按各渠道的定位与规则上下文重写，保留同一事实基础，不直接截短。',
+  review: '用确定性规则检查缺失字段、缺失渠道、过期稿与绝对化表达；硬问题阻塞确认，建议只提醒。',
   confirm: '由你确认当前版本；任何正文修改都会让旧确认与旧导出引用失效。',
   export: '把当前母稿、渠道稿与确认记录打包为可核对的 JSON 内容包。',
 };
@@ -61,7 +61,7 @@ export function defaultWorkflows(now: string): Workflow[] {
       },
       review: {
         title: '事实与表达复核',
-        instruction: '核对事实依据、绝对化措辞与渠道限制，提醒保留反方视角。',
+        instruction: '核对事实依据、绝对化措辞与渠道定位，提醒保留反方视角。',
       },
     }),
     flow('flow-fast', '快讯快评', '从一个新变化出发，快速写出清晰短评。', now, {
@@ -75,11 +75,11 @@ export function defaultWorkflows(now: string): Workflow[] {
       },
       adapt: {
         title: '快改分发',
-        instruction: '用短段落和前置结论适配每个渠道，保留事实主语，不为凑字数重复。',
+        instruction: '用短段落和前置结论适配每个渠道，保留事实主语，不为篇幅重复。',
       },
       review: {
         title: '快检',
-        instruction: '快速确认事实、标题长度与渠道限制，标出绝对化判断。',
+        instruction: '快速确认事实与渠道定位，标出绝对化判断。',
       },
     }),
   ];
@@ -172,12 +172,15 @@ export function refreshRun(run: Run, project: Project, now: string, workflow?: W
             : '等待人工确认。';
         break;
     }
+    const session = project.generation?.sessions?.find(item => item.kind === step.kind);
     return {
       id: step.id,
       label: step.title,
       ...(step.roleId ? { roleId: step.roleId } : {}),
       status,
       detail,
+      ...(session?.sessionId ? { sessionId: session.sessionId } : {}),
+      ...(session?.agentPreset ? { agentPreset: session.agentPreset } : {}),
     };
   });
 

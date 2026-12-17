@@ -103,7 +103,7 @@ describe('runtime execution catalog', () => {
     expect(response.snapshot.executionCatalog?.defaultEnvironmentId).toBe('dsh');
     const stored = JSON.parse(await readFile(path.join(dir, 'studio.json'), 'utf8'));
     expect(stored.executionCatalog).toBeUndefined();
-    expect(stored.version).toBe(4);
+    expect(stored.version).toBe(5);
   });
 
   it('uses an unavailable DSH catalog when no bridge is wired or the bridge throws', async () => {
@@ -158,10 +158,10 @@ describe('role execution binding', () => {
       payload: { id: 'role-editor', execution: { environmentId: 'dsh', agentId: 'x'.repeat(121) } },
     })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
-    const created = await engine.dispatch({ type: 'role.save', payload: { name: '执行实验员' } });
+    const created = await engine.dispatch({ type: 'role.save', payload: { name: '执行实验员', instructions: '验证执行环境绑定。' } });
     const role = created.snapshot.roles.find(item => item.name === '执行实验员')!;
     expect(role.execution).toEqual({ environmentId: 'dsh', agentId: null });
-    expect(role.tools).toEqual([]);
+    expect('tools' in role).toBe(false);
     expect(role.skillIds).toEqual([]);
     expect(created.snapshot.roles).toHaveLength(before.roles.length + 1);
 

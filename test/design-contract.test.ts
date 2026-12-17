@@ -60,6 +60,17 @@ const pageScreenshots = [
   'acceptance-role-saved.png',
   'acceptance-local-engine.png',
   'acceptance-local-project.png',
+  'acceptance-workbench.png',
+  'acceptance-assets.png',
+  'acceptance-assets-bound.png',
+  'acceptance-channel-assets.png',
+  'acceptance-asset-export.png',
+  'acceptance-content-library.png',
+  'acceptance-content-board.png',
+  'acceptance-flows-chips.png',
+  'acceptance-roles-compact.png',
+  'acceptance-skills-filter.png',
+  'acceptance-models-channels.png',
 ];
 
 describe('DESIGN.md contract', () => {

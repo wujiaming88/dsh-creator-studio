@@ -305,4 +305,64 @@ describe('creator-studio HTTP API', () => {
     expect(response.status).toBe(405);
     expect(response.headers.get('allow')).toBe('GET');
   });
+
+  it('serves bound export media and the complete publish ZIP over HTTP', async () => {
+    const imageBytes = new Uint8Array([137, 80, 78, 71, 9, 8, 7, 6]);
+    const bridge: MediaBridge = {
+      submit: async () => ({ status: 'succeeded', fileUrl: 'https://cdn.test/cover.png', format: 'png', mime: 'image/png' }),
+      poll: async () => { throw new Error('poll not expected'); },
+      download: async () => ({ bytes: imageBytes }),
+    };
+    const { engine } = await makeEngine(bridge);
+    const server = await listen(createStudioHandler(engine));
+    const api = `${server.base}${STUDIO_API_PREFIX}`;
+
+    let response = await post(server.base, { type: 'media.generate', payload: { skillId: 'skill-media-seedream', prompt: '接口封面' } });
+    const mediaId = (await response.json()).result.mediaId as string;
+    response = await post(server.base, { type: 'project.create', payload: { title: 'HTTP 资产包', brief: '真实 HTTP 导出绑定封面。', channelIds: ['xiaohongshu'] } });
+    const projectId = (await response.json()).result.projectId as string;
+    await post(server.base, { type: 'project.generate', payload: { projectId } });
+    await post(server.base, { type: 'project.approve', payload: { projectId } });
+    response = await post(server.base, { type: 'project.attachMedia', payload: { projectId, channelId: 'xiaohongshu', mediaId } });
+    expect(response.status).toBe(200);
+    expect((await response.json()).result).toEqual({ projectId, channelId: 'xiaohongshu', mediaId });
+    await post(server.base, { type: 'project.approve', payload: { projectId, note: '封面已确认' } });
+    response = await post(server.base, { type: 'project.export', payload: { projectId } });
+    const exportId = (await response.json()).result.exportId as string;
+    const snapshot = await (await fetch(`${api}/snapshot`)).json();
+    const record = snapshot.exports.find((item: any) => item.id === exportId);
+    expect(record.mediaFiles).toHaveLength(1);
+
+    const mediaKey = `xiaohongshu:${mediaId}`;
+    response = await fetch(`${api}/export/${exportId}/media/${encodeURIComponent(mediaKey)}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('content-disposition')).toBe(`attachment; filename="${record.mediaFiles[0].fileName}"`);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(Array.from(new Uint8Array(await response.arrayBuffer()))).toEqual(Array.from(imageBytes));
+
+    response = await fetch(`${api}/export/${exportId}/package.zip`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/zip');
+    expect(response.headers.get('content-disposition')).toBe(`attachment; filename="${exportId}-publish-pack.zip"`);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const archive = Buffer.from(await response.arrayBuffer());
+    expect(archive.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+    expect(archive.includes(Buffer.from(record.mediaFiles[0].fileName))).toBe(true);
+    expect(archive.includes(Buffer.from(record.fileName))).toBe(true);
+
+    response = await fetch(`${api}/export/${exportId}/media/${encodeURIComponent('xiaohongshu:missing')}`);
+    expect(response.status).toBe(404);
+    expect((await response.json()).error.code).toBe('NOT_FOUND');
+    response = await fetch(`${api}/export/${exportId}/media/${encodeURIComponent(mediaKey)}`, { method: 'POST' });
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET');
+    response = await fetch(`${api}/export/${exportId}/package.zip`, { method: 'POST' });
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET');
+    response = await fetch(`${api}/export/missing/package.zip`);
+    expect(response.status).toBe(404);
+    expect((await response.json()).error.code).toBe('NOT_FOUND');
+  });
 });

@@ -8,6 +8,7 @@ import type {
   Approval,
   ChannelPack,
   ExportFile,
+  ExportMediaFile,
   ExportRecord,
   MediaCapability,
   MediaGeneration,
@@ -26,6 +27,7 @@ import { buildContent, buildVariantFromMaster, charCount, countErrors, clip, eva
 import { generateWithModel } from './model-generation';
 import { LlmCallError, type LlmBridge } from './llm';
 import { buildPublishExport } from './publish-export';
+import { buildZip } from './publish-archive';
 import { MediaCallError, mediaExtension, mediaMime, type MediaBridge, type MediaCall, type MediaSubmission } from './media';
 import { ensureMediaLibrary } from './media-library';
 import { createSeedData } from './seed';
@@ -328,6 +330,10 @@ export class StudioEngine {
         return this.approveProject(data, payload);
       case 'project.export':
         return this.exportProject(data, payload);
+      case 'project.attachMedia':
+        return this.attachMedia(data, payload);
+      case 'project.detachMedia':
+        return this.detachMedia(data, payload);
       case 'skill.saveDraft':
         return this.saveSkillDraft(data, payload);
       case 'skill.publish':
@@ -630,6 +636,60 @@ export class StudioEngine {
     return { projectId: project.id, variantId };
   }
 
+  private attachMedia(data: StudioData, payload: Record<string, unknown>): unknown {
+    const project = this.project(data, payload);
+    if (project.status === 'idea') throw new StudioError('请先生成渠道稿，再挂载素材。', 'INVALID_STATE');
+    const channelId = requiredText(payload.channelId, '渠道 ID');
+    if (!project.channelIds.includes(channelId)) throw new StudioError('这个渠道不在当前内容里。', 'VALIDATION_ERROR');
+    const channel = data.channels.find(item => item.id === channelId);
+    if (!channel) throw new StudioError('找不到这个渠道。', 'NOT_FOUND');
+    const mediaId = requiredText(payload.mediaId, '素材 ID');
+    const media = data.media.find(item => item.id === mediaId);
+    if (!media || media.status !== 'succeeded' || !media.fileName) {
+      throw new StudioError('只能挂载生成成功的素材。', 'VALIDATION_ERROR');
+    }
+    const attachments = project.attachments ?? [];
+    if (attachments.some(item => item.channelId === channelId && item.mediaId === mediaId)) {
+      return { projectId: project.id, channelId, mediaId };
+    }
+    const now = this.now();
+    project.attachments = [...attachments, { mediaId, channelId, addedAt: now }];
+    project.updatedAt = now;
+    this.revalidate(data, project);
+    this.log(
+      data,
+      'media',
+      `为《${project.title}》的「${channel.name}」添加了${MEDIA_LABELS[media.capability]}素材。`,
+      project.id,
+    );
+    return { projectId: project.id, channelId, mediaId };
+  }
+
+  private detachMedia(data: StudioData, payload: Record<string, unknown>): unknown {
+    const project = this.project(data, payload);
+    const channelId = requiredText(payload.channelId, '渠道 ID');
+    if (!project.channelIds.includes(channelId)) throw new StudioError('这个渠道不在当前内容里。', 'VALIDATION_ERROR');
+    const channel = data.channels.find(item => item.id === channelId);
+    if (!channel) throw new StudioError('找不到这个渠道。', 'NOT_FOUND');
+    const mediaId = requiredText(payload.mediaId, '素材 ID');
+    const attachments = project.attachments ?? [];
+    if (!attachments.some(item => item.channelId === channelId && item.mediaId === mediaId)) {
+      throw new StudioError('这个素材还没有绑定到当前渠道。', 'NOT_FOUND');
+    }
+    const media = data.media.find(item => item.id === mediaId);
+    const now = this.now();
+    project.attachments = attachments.filter(item => !(item.channelId === channelId && item.mediaId === mediaId));
+    project.updatedAt = now;
+    this.revalidate(data, project);
+    this.log(
+      data,
+      'media',
+      `从《${project.title}》的「${channel.name}」移除了${media ? MEDIA_LABELS[media.capability] : '渠道'}素材。`,
+      project.id,
+    );
+    return { projectId: project.id, channelId, mediaId };
+  }
+
   private requestChanges(data: StudioData, payload: Record<string, unknown>): unknown {
     const project = this.project(data, payload);
     if (project.status !== 'in_review') {
@@ -671,13 +731,22 @@ export class StudioEngine {
   private async exportProject(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const project = this.project(data, payload);
     if (project.status !== 'approved') {
-      throw new StudioError('请先完成人工确认，再导出发布文件。', 'INVALID_STATE');
+      throw new StudioError('请先完成人工确认，再导出发布包。', 'INVALID_STATE');
     }
     const now = this.now();
     const exportId = this.makeId('export');
     const version = data.exports.filter(item => item.projectId === project.id).length + 1;
     const selectedChannels = clone(data.channels.filter(channel => project.channelIds.includes(channel.id)));
-    const publishOutputs = buildPublishExport({ exportId, version, exportedAt: now, project, channels: selectedChannels });
+    const exportedMedia = await this.collectExportMedia(data, project, selectedChannels, exportId);
+    const mediaFiles = exportedMedia.map(item => item.file);
+    const publishOutputs = buildPublishExport({
+      exportId,
+      version,
+      exportedAt: now,
+      project,
+      channels: selectedChannels,
+      media: mediaFiles.map(file => ({ channelId: file.channelId, fileName: file.fileName, capability: file.capability })),
+    });
     const publishFiles: ExportFile[] = publishOutputs.map(({ text: _text, ...file }) => file);
     const approval = clone(project.approval);
     const baseBundle = {
@@ -703,6 +772,9 @@ export class StudioEngine {
     for (const publishFile of publishOutputs) {
       await writeFile(path.join(this.exportsDir, safeFilePart(publishFile.fileName)), publishFile.text, 'utf8');
     }
+    for (const exported of exportedMedia) {
+      await writeFile(path.join(this.exportsDir, safeFilePart(exported.file.fileName)), exported.bytes);
+    }
     const bytes = Buffer.byteLength(fileText, 'utf8');
     const record: ExportRecord = {
       id: exportId,
@@ -714,14 +786,59 @@ export class StudioEngine {
       fileName,
       bytes,
       publishFiles,
+      mediaFiles,
     };
     project.status = 'exported';
     project.exportId = exportId;
     project.updatedAt = now;
     data.exports.unshift(record);
     this.syncRun(data, project);
-    this.log(data, 'export', `《${project.title}》已导出发布文件 v${record.version}。`, project.id);
+    this.log(data, 'export', `《${project.title}》已导出发布包 v${record.version}。`, project.id);
     return { projectId: project.id, exportId };
+  }
+
+  private async collectExportMedia(
+    data: StudioData,
+    project: Project,
+    channels: ChannelPack[],
+    exportId: string,
+  ): Promise<Array<{ file: ExportMediaFile; bytes: Buffer }>> {
+    const outputs: Array<{ file: ExportMediaFile; bytes: Buffer }> = [];
+    for (const channel of channels) {
+      let index = 0;
+      for (const attachment of (project.attachments ?? []).filter(item => item.channelId === channel.id)) {
+        index += 1;
+        const media = data.media.find(item => item.id === attachment.mediaId);
+        if (!media || media.status !== 'succeeded' || !media.fileName) {
+          throw new StudioError('绑定的素材已不可用，请移除后重新导出。', 'INVALID_STATE');
+        }
+        const sourceName = safeFilePart(media.fileName);
+        let bytes: Buffer;
+        try {
+          bytes = await readFile(path.join(this.mediaDir, sourceName));
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            throw new StudioError('绑定的素材文件不存在，请重新挂载后再导出。', 'NOT_FOUND');
+          }
+          throw new StudioError(`读取素材文件失败：${errorMessage(error)}`, 'IO_ERROR');
+        }
+        const fileName = `${exportId}-${safeFilePart(channel.id)}-${String(index).padStart(2, '0')}-${sourceName}`;
+        outputs.push({
+          file: {
+            key: `${channel.id}:${media.id}`,
+            mediaId: media.id,
+            channelId: channel.id,
+            channelName: channel.name,
+            capability: media.capability,
+            fileName,
+            mime: media.mime || mediaMime(media.capability, media.format),
+            bytes: bytes.byteLength,
+          },
+          bytes,
+        });
+      }
+    }
+    return outputs;
   }
 
   private saveSkillDraft(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -1170,6 +1287,42 @@ export class StudioEngine {
       throw new StudioError(`读取发布文件失败：${errorMessage(error)}`, 'IO_ERROR');
     }
     return { record, file: clone(file), text };
+  }
+
+  private async readExportStored(name: string, missingMessage: string): Promise<Buffer> {
+    const safeName = safeFilePart(name);
+    try {
+      return await readFile(path.join(this.exportsDir, safeName));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new StudioError(missingMessage, 'NOT_FOUND');
+      throw new StudioError(`读取发布包文件失败：${errorMessage(error)}`, 'IO_ERROR');
+    }
+  }
+
+  async readExportMedia(exportId: string, mediaKey: string): Promise<{ record: ExportRecord; file: ExportMediaFile; bytes: Buffer }> {
+    await this.init();
+    const record = clone((this.data as StudioData).exports.find(item => item.id === exportId));
+    if (!record) throw new StudioError('找不到这个导出包。', 'NOT_FOUND');
+    const file = record.mediaFiles?.find(item => item.key === mediaKey);
+    if (!file) throw new StudioError('找不到这个发布包素材。', 'NOT_FOUND');
+    const bytes = await this.readExportStored(file.fileName, '发布包素材不存在。');
+    return { record, file: clone(file), bytes };
+  }
+
+  async readExportArchive(exportId: string): Promise<{ record: ExportRecord; bytes: Buffer }> {
+    await this.init();
+    const record = clone((this.data as StudioData).exports.find(item => item.id === exportId));
+    if (!record) throw new StudioError('找不到这个导出包。', 'NOT_FOUND');
+    if (!record.publishFiles?.length) throw new StudioError('这个导出没有可打包的发布文件。', 'NOT_FOUND');
+    const entries: Array<{ name: string; data: Buffer }> = [];
+    for (const file of record.publishFiles) {
+      entries.push({ name: file.fileName, data: await this.readExportStored(file.fileName, '发布文件不存在。') });
+    }
+    for (const file of record.mediaFiles ?? []) {
+      entries.push({ name: file.fileName, data: await this.readExportStored(file.fileName, '发布包素材不存在。') });
+    }
+    entries.push({ name: record.fileName, data: await this.readExportStored(record.fileName, '导出校验文件不存在。') });
+    return { record, bytes: buildZip(entries, record.createdAt) };
   }
 }
 

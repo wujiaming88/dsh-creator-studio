@@ -9,6 +9,7 @@ import type { ViewKey } from './types';
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: 'overview', label: '总览', icon: 'home' },
   { key: 'content', label: '内容', icon: 'file' },
+  { key: 'assets', label: '素材库', icon: 'image' },
   { key: 'flows', label: '创作流', icon: 'flow' },
   { key: 'roles', label: '岗位', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
@@ -149,6 +150,7 @@ export function createClientPlugin(React: any) {
             onOpenProject={openProject}
             onNavigate={navigate}
             onNewProject={() => setNewProjectOpen(true)}
+            exportPackageUrl={api.exportPackageUrl ? (exportId: string) => api.exportPackageUrl!(exportId) : undefined}
           />
         );
       } else if (view === 'content') {
@@ -160,12 +162,25 @@ export function createClientPlugin(React: any) {
             onBack={() => { setView('content'); setProjectId(null); }}
             runAction={runAction}
             exportUrl={(exportId: string, fileKey?: string) => api.exportUrl(exportId, fileKey)}
+            exportMediaUrl={api.exportMediaUrl ? (exportId: string, key: string) => api.exportMediaUrl!(exportId, key) : undefined}
+            exportPackageUrl={api.exportPackageUrl ? (exportId: string) => api.exportPackageUrl!(exportId) : undefined}
+            mediaUrl={api.mediaUrl ? (mediaId: string) => api.mediaUrl!(mediaId) : undefined}
+            onOpenAssets={() => navigate('assets')}
           />
         ) : (
           <content.ContentListPage
             snapshot={snapshot}
             onOpenProject={openProject}
             onNewProject={() => setNewProjectOpen(true)}
+          />
+        );
+      } else if (view === 'assets') {
+        page = (
+          <studio.AssetsPage
+            snapshot={snapshot}
+            runAction={runAction}
+            api={api}
+            onOpenProject={openProject}
           />
         );
       } else if (view === 'flows') {
@@ -235,7 +250,7 @@ export function createClientPlugin(React: any) {
                   <span className="cs-localDot" />
                   <div className="cs-localText">
                     <span className="cs-localTitle">本地已保存</span>
-                    <span className="cs-localSub">数据只保存在这台设备</span>
+                    <span className="cs-localSub">仅本机</span>
                   </div>
                 </div>
               </div>

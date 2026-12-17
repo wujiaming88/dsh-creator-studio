@@ -68,6 +68,14 @@ export interface Project {
   workflowSnapshot?: Workflow;
   generation?: GenerationSnapshot;
   masterRevision?: number;
+  /** Media assets deliberately attached to a channel for the publish pack. */
+  attachments?: ProjectAttachment[];
+}
+
+export interface ProjectAttachment {
+  mediaId: string;
+  channelId: string;
+  addedAt: string;
 }
 
 export interface SkillVersion {
@@ -239,6 +247,8 @@ export interface ExportRecord {
   bytes: number;
   /** Human-readable UTF-8 files generated for manual publishing. Absent on old exports. */
   publishFiles?: ExportFile[];
+  /** Channel-bound media snapshots copied into the export at the approved version. */
+  mediaFiles?: ExportMediaFile[];
 }
 
 export interface ExportFile {
@@ -248,6 +258,18 @@ export interface ExportFile {
   label: string;
   channelId?: string;
   fileName: string;
+  bytes: number;
+}
+
+export interface ExportMediaFile {
+  /** `channelId:mediaId`, unique inside an export record. */
+  key: string;
+  mediaId: string;
+  channelId: string;
+  channelName: string;
+  capability: MediaCapability;
+  fileName: string;
+  mime: string;
   bytes: number;
 }
 
@@ -309,5 +331,7 @@ export interface ApiLike {
   snapshot(): Promise<StudioData>;
   action(type: string, payload?: Record<string, unknown>): Promise<ActionResponse>;
   exportUrl(exportId: string, fileKey?: string): string;
+  exportMediaUrl?(exportId: string, mediaKey: string): string;
+  exportPackageUrl?(exportId: string): string;
   mediaUrl?(mediaId: string): string;
 }

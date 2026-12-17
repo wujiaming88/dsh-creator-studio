@@ -603,6 +603,7 @@ async function generateWithModel(input) {
 }
 
 // src/host/publish-export.ts
+var MEDIA_LABELS = { image: "\u56FE\u50CF", video: "\u89C6\u9891", audio: "\u97F3\u9891", "3d": "3D" };
 function characters(text) {
   return Array.from(text).length;
 }
@@ -687,6 +688,7 @@ function manifestText(input, summaries) {
     "3. X thread \u6CA1\u6709\u72EC\u7ACB\u6807\u9898\u680F\uFF1B\u6807\u9898\u4F9B\u5F52\u6863\u6216\u9996\u5E16\u53C2\u8003\uFF0C\u6B63\u6587\u53EF\u76F4\u63A5\u4F5C\u4E3A\u7EBF\u7A0B\u6587\u6848\u3002",
     "4. \u8BDD\u9898\u6807\u7B7E\u5DF2\u5E76\u5165\u6B63\u6587\uFF1B\u82E5\u6B63\u6587\u539F\u672C\u5DF2\u542B\u6807\u7B7E\uFF0C\u4E0D\u4F1A\u91CD\u590D\u6DFB\u52A0\u3002",
     "5. \u8FD9\u662F\u4EBA\u5DE5\u53D1\u5E03\u7528\u7684\u6587\u5B57\u7A3F\uFF1BCreator Studio \u4E0D\u4F1A\u81EA\u52A8\u767B\u5F55\u6216\u53D1\u5E03\u5230\u5E73\u53F0\uFF0C\u4E5F\u4E0D\u5305\u542B\u672A\u7ED1\u5B9A\u5230\u8BE5\u6E20\u9053\u7684\u5A92\u4F53\u6587\u4EF6\u3002",
+    "6. \u5DF2\u6302\u8F7D\u7684\u6E20\u9053\u7D20\u6750\u5217\u5728\u5BF9\u5E94\u6E20\u9053\u4E0B\u9762\uFF0C\u5E76\u4E0E\u53D1\u5E03\u6E05\u5355\u3001JSON \u6821\u9A8C\u8BB0\u5F55\u4E00\u8D77\u653E\u5165\u5B8C\u6574\u53D1\u5E03\u5305 ZIP\u3002",
     "",
     "\u6821\u9A8C\u6587\u4EF6",
     `- ${input.exportId}.json \u2192 \u4EC5\u7528\u4E8E\u7248\u672C\u6821\u9A8C / \u5F52\u6863\uFF08contentHash \u4E0E approval\uFF09\uFF0C\u4E0D\u662F\u53D1\u5E03\u7A3F\u3002`,
@@ -714,6 +716,9 @@ function buildPublishExport(input) {
     summaries.push(
       `- ${channel.name} \u2192 ${fileName}\uFF08\u6807\u9898 ${characters(variant.title)} \u5B57 \xB7 \u6B63\u6587 ${characters(variant.body)} \u5B57 \xB7 ${normalizeHashtags(variant.hashtags).length} \u4E2A\u6807\u7B7E\uFF09`
     );
+    for (const media of input.media?.filter((item) => item.channelId === channel.id) ?? []) {
+      summaries.push(`  \xB7 \u7D20\u6750\uFF1A${media.fileName}\uFF08${MEDIA_LABELS[media.capability]}\uFF09`);
+    }
   }
   const manifestFileName = `${input.exportId}-manifest.txt`;
   const manifest = {
@@ -727,6 +732,80 @@ function buildPublishExport(input) {
   manifest.text = manifestText(input, summaries);
   manifest.bytes = Buffer.byteLength(manifest.text, "utf8");
   return [manifest, ...channelFiles];
+}
+
+// src/host/publish-archive.ts
+import { crc32 } from "node:zlib";
+function assertEntryName(name2) {
+  if (!name2 || name2.startsWith("/") || name2.includes("\\") || name2.split("/").includes("..")) {
+    throw new Error(`\u4E0D\u5B89\u5168\u7684\u5F52\u6863\u8DEF\u5F84\uFF1A${name2}`);
+  }
+}
+function dosDateTime(iso) {
+  const date = new Date(iso);
+  const safe = Number.isNaN(date.getTime()) || date.getUTCFullYear() < 1980 ? new Date(Date.UTC(1980, 0, 1)) : date;
+  const time = safe.getUTCHours() << 11 | safe.getUTCMinutes() << 5 | Math.floor(safe.getUTCSeconds() / 2);
+  const day = safe.getUTCFullYear() - 1980 << 9 | safe.getUTCMonth() + 1 << 5 | safe.getUTCDate();
+  return { time, date: day };
+}
+function buildZip(entries, modifiedAt) {
+  const names = /* @__PURE__ */ new Set();
+  const { time, date } = dosDateTime(modifiedAt);
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  for (const entry of entries) {
+    assertEntryName(entry.name);
+    if (names.has(entry.name)) throw new Error(`\u5F52\u6863\u5185\u6709\u91CD\u540D\u6587\u4EF6\uFF1A${entry.name}`);
+    names.add(entry.name);
+    const name2 = Buffer.from(entry.name, "utf8");
+    const checksum = crc32(entry.data) >>> 0;
+    const size = entry.data.byteLength;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(67324752, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(2048, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt16LE(time, 10);
+    local.writeUInt16LE(date, 12);
+    local.writeUInt32LE(checksum, 14);
+    local.writeUInt32LE(size, 18);
+    local.writeUInt32LE(size, 22);
+    local.writeUInt16LE(name2.byteLength, 26);
+    local.writeUInt16LE(0, 28);
+    localParts.push(local, name2, entry.data);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(33639248, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(2048, 8);
+    central.writeUInt16LE(0, 10);
+    central.writeUInt16LE(time, 12);
+    central.writeUInt16LE(date, 14);
+    central.writeUInt32LE(checksum, 16);
+    central.writeUInt32LE(size, 20);
+    central.writeUInt32LE(size, 24);
+    central.writeUInt16LE(name2.byteLength, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    centralParts.push(central, name2);
+    offset += local.byteLength + name2.byteLength + size;
+  }
+  const centralDir = Buffer.concat(centralParts);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(101010256, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralDir.byteLength, 12);
+  end.writeUInt32LE(offset, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat([...localParts, centralDir, end]);
 }
 
 // src/host/media.ts
@@ -1370,7 +1449,7 @@ function refreshRun(run, project, now, workflow) {
         break;
       case "export":
         status = exported ? "done" : confirmed ? "active" : "waiting";
-        detail = exported ? "\u5DF2\u751F\u6210\u53D1\u5E03\u6587\u4EF6\u4E0E JSON \u6821\u9A8C\u8BB0\u5F55\u3002" : confirmed ? "\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6\u3002" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002";
+        detail = exported ? "\u5DF2\u751F\u6210\u53D1\u5E03\u5305\u3001\u6E20\u9053\u7D20\u6750\u4E0E JSON \u6821\u9A8C\u8BB0\u5F55\u3002" : confirmed ? "\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u5305\u3002" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002";
         break;
     }
     return {
@@ -1877,7 +1956,7 @@ function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 var ROLE_COLORS = ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6", "#EC4899"];
-var MEDIA_LABELS = { image: "\u56FE\u50CF", video: "\u89C6\u9891", audio: "\u97F3\u9891", "3d": "3D" };
+var MEDIA_LABELS2 = { image: "\u56FE\u50CF", video: "\u89C6\u9891", audio: "\u97F3\u9891", "3d": "3D" };
 function asStudioError(error) {
   if (error instanceof MediaCallError) return new StudioError(error.message, error.code);
   if (error instanceof Error) return error;
@@ -2048,6 +2127,10 @@ var StudioEngine = class {
         return this.approveProject(data, payload);
       case "project.export":
         return this.exportProject(data, payload);
+      case "project.attachMedia":
+        return this.attachMedia(data, payload);
+      case "project.detachMedia":
+        return this.detachMedia(data, payload);
       case "skill.saveDraft":
         return this.saveSkillDraft(data, payload);
       case "skill.publish":
@@ -2336,6 +2419,58 @@ var StudioEngine = class {
     this.log(data, "project", `\u66F4\u65B0\u300A${project.title}\u300B\u7684\u6E20\u9053\u7A3F\uFF0C\u539F\u786E\u8BA4\u5DF2\u5931\u6548\u3002`, project.id);
     return { projectId: project.id, variantId };
   }
+  attachMedia(data, payload) {
+    const project = this.project(data, payload);
+    if (project.status === "idea") throw new StudioError("\u8BF7\u5148\u751F\u6210\u6E20\u9053\u7A3F\uFF0C\u518D\u6302\u8F7D\u7D20\u6750\u3002", "INVALID_STATE");
+    const channelId = requiredText(payload.channelId, "\u6E20\u9053 ID");
+    if (!project.channelIds.includes(channelId)) throw new StudioError("\u8FD9\u4E2A\u6E20\u9053\u4E0D\u5728\u5F53\u524D\u5185\u5BB9\u91CC\u3002", "VALIDATION_ERROR");
+    const channel = data.channels.find((item) => item.id === channelId);
+    if (!channel) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6E20\u9053\u3002", "NOT_FOUND");
+    const mediaId = requiredText(payload.mediaId, "\u7D20\u6750 ID");
+    const media = data.media.find((item) => item.id === mediaId);
+    if (!media || media.status !== "succeeded" || !media.fileName) {
+      throw new StudioError("\u53EA\u80FD\u6302\u8F7D\u751F\u6210\u6210\u529F\u7684\u7D20\u6750\u3002", "VALIDATION_ERROR");
+    }
+    const attachments = project.attachments ?? [];
+    if (attachments.some((item) => item.channelId === channelId && item.mediaId === mediaId)) {
+      return { projectId: project.id, channelId, mediaId };
+    }
+    const now = this.now();
+    project.attachments = [...attachments, { mediaId, channelId, addedAt: now }];
+    project.updatedAt = now;
+    this.revalidate(data, project);
+    this.log(
+      data,
+      "media",
+      `\u4E3A\u300A${project.title}\u300B\u7684\u300C${channel.name}\u300D\u6DFB\u52A0\u4E86${MEDIA_LABELS2[media.capability]}\u7D20\u6750\u3002`,
+      project.id
+    );
+    return { projectId: project.id, channelId, mediaId };
+  }
+  detachMedia(data, payload) {
+    const project = this.project(data, payload);
+    const channelId = requiredText(payload.channelId, "\u6E20\u9053 ID");
+    if (!project.channelIds.includes(channelId)) throw new StudioError("\u8FD9\u4E2A\u6E20\u9053\u4E0D\u5728\u5F53\u524D\u5185\u5BB9\u91CC\u3002", "VALIDATION_ERROR");
+    const channel = data.channels.find((item) => item.id === channelId);
+    if (!channel) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6E20\u9053\u3002", "NOT_FOUND");
+    const mediaId = requiredText(payload.mediaId, "\u7D20\u6750 ID");
+    const attachments = project.attachments ?? [];
+    if (!attachments.some((item) => item.channelId === channelId && item.mediaId === mediaId)) {
+      throw new StudioError("\u8FD9\u4E2A\u7D20\u6750\u8FD8\u6CA1\u6709\u7ED1\u5B9A\u5230\u5F53\u524D\u6E20\u9053\u3002", "NOT_FOUND");
+    }
+    const media = data.media.find((item) => item.id === mediaId);
+    const now = this.now();
+    project.attachments = attachments.filter((item) => !(item.channelId === channelId && item.mediaId === mediaId));
+    project.updatedAt = now;
+    this.revalidate(data, project);
+    this.log(
+      data,
+      "media",
+      `\u4ECE\u300A${project.title}\u300B\u7684\u300C${channel.name}\u300D\u79FB\u9664\u4E86${media ? MEDIA_LABELS2[media.capability] : "\u6E20\u9053"}\u7D20\u6750\u3002`,
+      project.id
+    );
+    return { projectId: project.id, channelId, mediaId };
+  }
   requestChanges(data, payload) {
     const project = this.project(data, payload);
     if (project.status !== "in_review") {
@@ -2375,13 +2510,22 @@ var StudioEngine = class {
   async exportProject(data, payload) {
     const project = this.project(data, payload);
     if (project.status !== "approved") {
-      throw new StudioError("\u8BF7\u5148\u5B8C\u6210\u4EBA\u5DE5\u786E\u8BA4\uFF0C\u518D\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6\u3002", "INVALID_STATE");
+      throw new StudioError("\u8BF7\u5148\u5B8C\u6210\u4EBA\u5DE5\u786E\u8BA4\uFF0C\u518D\u5BFC\u51FA\u53D1\u5E03\u5305\u3002", "INVALID_STATE");
     }
     const now = this.now();
     const exportId = this.makeId("export");
     const version = data.exports.filter((item) => item.projectId === project.id).length + 1;
     const selectedChannels = clone(data.channels.filter((channel) => project.channelIds.includes(channel.id)));
-    const publishOutputs = buildPublishExport({ exportId, version, exportedAt: now, project, channels: selectedChannels });
+    const exportedMedia = await this.collectExportMedia(data, project, selectedChannels, exportId);
+    const mediaFiles = exportedMedia.map((item) => item.file);
+    const publishOutputs = buildPublishExport({
+      exportId,
+      version,
+      exportedAt: now,
+      project,
+      channels: selectedChannels,
+      media: mediaFiles.map((file) => ({ channelId: file.channelId, fileName: file.fileName, capability: file.capability }))
+    });
     const publishFiles = publishOutputs.map(({ text: _text, ...file }) => file);
     const approval = clone(project.approval);
     const baseBundle = {
@@ -2408,6 +2552,9 @@ var StudioEngine = class {
     for (const publishFile of publishOutputs) {
       await writeFile(path.join(this.exportsDir, safeFilePart(publishFile.fileName)), publishFile.text, "utf8");
     }
+    for (const exported of exportedMedia) {
+      await writeFile(path.join(this.exportsDir, safeFilePart(exported.file.fileName)), exported.bytes);
+    }
     const bytes = Buffer.byteLength(fileText, "utf8");
     const record2 = {
       id: exportId,
@@ -2418,15 +2565,54 @@ var StudioEngine = class {
       createdAt: now,
       fileName,
       bytes,
-      publishFiles
+      publishFiles,
+      mediaFiles
     };
     project.status = "exported";
     project.exportId = exportId;
     project.updatedAt = now;
     data.exports.unshift(record2);
     this.syncRun(data, project);
-    this.log(data, "export", `\u300A${project.title}\u300B\u5DF2\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6 v${record2.version}\u3002`, project.id);
+    this.log(data, "export", `\u300A${project.title}\u300B\u5DF2\u5BFC\u51FA\u53D1\u5E03\u5305 v${record2.version}\u3002`, project.id);
     return { projectId: project.id, exportId };
+  }
+  async collectExportMedia(data, project, channels, exportId) {
+    const outputs = [];
+    for (const channel of channels) {
+      let index = 0;
+      for (const attachment of (project.attachments ?? []).filter((item) => item.channelId === channel.id)) {
+        index += 1;
+        const media = data.media.find((item) => item.id === attachment.mediaId);
+        if (!media || media.status !== "succeeded" || !media.fileName) {
+          throw new StudioError("\u7ED1\u5B9A\u7684\u7D20\u6750\u5DF2\u4E0D\u53EF\u7528\uFF0C\u8BF7\u79FB\u9664\u540E\u91CD\u65B0\u5BFC\u51FA\u3002", "INVALID_STATE");
+        }
+        const sourceName = safeFilePart(media.fileName);
+        let bytes;
+        try {
+          bytes = await readFile(path.join(this.mediaDir, sourceName));
+        } catch (error) {
+          if (error.code === "ENOENT") {
+            throw new StudioError("\u7ED1\u5B9A\u7684\u7D20\u6750\u6587\u4EF6\u4E0D\u5B58\u5728\uFF0C\u8BF7\u91CD\u65B0\u6302\u8F7D\u540E\u518D\u5BFC\u51FA\u3002", "NOT_FOUND");
+          }
+          throw new StudioError(`\u8BFB\u53D6\u7D20\u6750\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
+        }
+        const fileName = `${exportId}-${safeFilePart(channel.id)}-${String(index).padStart(2, "0")}-${sourceName}`;
+        outputs.push({
+          file: {
+            key: `${channel.id}:${media.id}`,
+            mediaId: media.id,
+            channelId: channel.id,
+            channelName: channel.name,
+            capability: media.capability,
+            fileName,
+            mime: media.mime || mediaMime(media.capability, media.format),
+            bytes: bytes.byteLength
+          },
+          bytes
+        });
+      }
+    }
+    return outputs;
   }
   saveSkillDraft(data, payload) {
     const skill = this.skill(data, payload);
@@ -2653,7 +2839,7 @@ var StudioEngine = class {
   }
   mediaModelFor(data, capability) {
     const profile = data.models.find((model) => model.capability === capability && Boolean(model.model?.trim()));
-    const label = MEDIA_LABELS[capability];
+    const label = MEDIA_LABELS2[capability];
     if (!profile) {
       throw new StudioError(`\u8FD8\u6CA1\u6709\u53EF\u7528\u7684${label}\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u586B\u5199\u540C\u7C7B\u578B\u6A21\u578B\u6863\u6848\u7684\u6A21\u578B ID\u3002`, "MEDIA_NOT_CONFIGURED");
     }
@@ -2750,7 +2936,7 @@ var StudioEngine = class {
     }
     data.media.unshift(record2);
     if (record2.status === "succeeded") {
-      this.log(data, "media", `\u4F7F\u7528\u300C${skill.name}\u300D\u751F\u6210${MEDIA_LABELS[spec.capability]}\uFF0C\u5DF2\u4FDD\u5B58\u5230\u5A92\u4F53\u5E93\u3002`);
+      this.log(data, "media", `\u4F7F\u7528\u300C${skill.name}\u300D\u751F\u6210${MEDIA_LABELS2[spec.capability]}\uFF0C\u5DF2\u4FDD\u5B58\u5230\u5A92\u4F53\u5E93\u3002`);
     }
     return { mediaId: record2.id, status: record2.status };
   }
@@ -2854,6 +3040,39 @@ var StudioEngine = class {
       throw new StudioError(`\u8BFB\u53D6\u53D1\u5E03\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
     }
     return { record: record2, file: clone(file), text };
+  }
+  async readExportStored(name2, missingMessage) {
+    const safeName = safeFilePart(name2);
+    try {
+      return await readFile(path.join(this.exportsDir, safeName));
+    } catch (error) {
+      if (error.code === "ENOENT") throw new StudioError(missingMessage, "NOT_FOUND");
+      throw new StudioError(`\u8BFB\u53D6\u53D1\u5E03\u5305\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
+    }
+  }
+  async readExportMedia(exportId, mediaKey) {
+    await this.init();
+    const record2 = clone(this.data.exports.find((item) => item.id === exportId));
+    if (!record2) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5BFC\u51FA\u5305\u3002", "NOT_FOUND");
+    const file = record2.mediaFiles?.find((item) => item.key === mediaKey);
+    if (!file) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u53D1\u5E03\u5305\u7D20\u6750\u3002", "NOT_FOUND");
+    const bytes = await this.readExportStored(file.fileName, "\u53D1\u5E03\u5305\u7D20\u6750\u4E0D\u5B58\u5728\u3002");
+    return { record: record2, file: clone(file), bytes };
+  }
+  async readExportArchive(exportId) {
+    await this.init();
+    const record2 = clone(this.data.exports.find((item) => item.id === exportId));
+    if (!record2) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5BFC\u51FA\u5305\u3002", "NOT_FOUND");
+    if (!record2.publishFiles?.length) throw new StudioError("\u8FD9\u4E2A\u5BFC\u51FA\u6CA1\u6709\u53EF\u6253\u5305\u7684\u53D1\u5E03\u6587\u4EF6\u3002", "NOT_FOUND");
+    const entries = [];
+    for (const file of record2.publishFiles) {
+      entries.push({ name: file.fileName, data: await this.readExportStored(file.fileName, "\u53D1\u5E03\u6587\u4EF6\u4E0D\u5B58\u5728\u3002") });
+    }
+    for (const file of record2.mediaFiles ?? []) {
+      entries.push({ name: file.fileName, data: await this.readExportStored(file.fileName, "\u53D1\u5E03\u5305\u7D20\u6750\u4E0D\u5B58\u5728\u3002") });
+    }
+    entries.push({ name: record2.fileName, data: await this.readExportStored(record2.fileName, "\u5BFC\u51FA\u6821\u9A8C\u6587\u4EF6\u4E0D\u5B58\u5728\u3002") });
+    return { record: record2, bytes: buildZip(entries, record2.createdAt) };
   }
 };
 function errorMessage3(error) {
@@ -2986,6 +3205,27 @@ function createStudioHandler(engine) {
         return sendText(res, 200, text, {
           "Content-Type": "text/plain; charset=utf-8",
           "Content-Disposition": `attachment; filename="${file.fileName}"`
+        });
+      }
+      const exportMediaMatch = /^\/export\/([^/]+)\/media\/([^/]+)$/.exec(pathname);
+      if (exportMediaMatch) {
+        if (method !== "GET") return methodNotAllowed(res, "GET");
+        const exportId = decodeURIComponent(exportMediaMatch[1]);
+        const mediaKey = decodeURIComponent(exportMediaMatch[2]);
+        const { file, bytes } = await engine.readExportMedia(exportId, mediaKey);
+        return sendBytes(res, 200, bytes, {
+          "Content-Type": file.mime || "application/octet-stream",
+          "Content-Disposition": `attachment; filename="${file.fileName}"`
+        });
+      }
+      const exportPackageMatch = /^\/export\/([^/]+)\/package\.zip$/.exec(pathname);
+      if (exportPackageMatch) {
+        if (method !== "GET") return methodNotAllowed(res, "GET");
+        const exportId = decodeURIComponent(exportPackageMatch[1]);
+        const { record: record2, bytes } = await engine.readExportArchive(exportId);
+        return sendBytes(res, 200, bytes, {
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="${record2.id}-publish-pack.zip"`
         });
       }
       const exportMatch = /^\/export\/([^/]+)$/.exec(pathname);

@@ -3,6 +3,7 @@ import type { RunAction } from './types';
 import {
   errorCount,
   issueBadge,
+  previewText,
   relativeTime,
   statusOf,
   warningCount,
@@ -16,6 +17,7 @@ export function createContentPages(React: any, core: any) {
     StatusBadge,
     Badge,
     ChannelChip,
+    SegmentedControl,
     ScoreRing,
     ProjectMiniRow,
     ProjectRowBig,
@@ -32,151 +34,192 @@ export function createContentPages(React: any, core: any) {
     { value: 'exported', label: '已导出' },
     { value: 'idea', label: '待生成' },
   ];
+  const MEDIA_WORD: Record<string, string> = { image: '图像', video: '视频', audio: '音频', '3d': '3D' };
 
-  function OverviewPage({ snapshot, onOpenProject, onNavigate, onNewProject }: any) {
+  const BOARD_COLUMNS: Array<{ status: ProjectStatus; label: string }> = [
+    { status: 'idea', label: '待生成' },
+    { status: 'needs_changes', label: '待修改' },
+    { status: 'in_review', label: '待确认' },
+    { status: 'approved', label: '已确认' },
+    { status: 'exported', label: '已导出' },
+  ];
+
+  const ACTIVITY_ICONS: Record<string, string> = {
+    project: 'file', review: 'shield', approval: 'check', export: 'download', skill: 'skill',
+    role: 'role', workflow: 'flow', model: 'capability', media: 'image',
+  };
+
+  function ProjectBoard({ projects, channels, onOpenProject }: any) {
+    return (
+      <div className="cs-board" aria-label="内容生产看板">
+        {BOARD_COLUMNS.map(column => {
+          const cards = (projects as Project[])
+            .filter(project => project.status === column.status)
+            .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+          return (
+            <section className={`cs-boardCol cs-boardCol--${column.status}`} key={column.status} aria-label={column.label}>
+              <h3 className="cs-boardColHead">
+                <span className="cs-boardColLabel">{column.label}</span>
+                <span className="cs-boardColCount">{cards.length}</span>
+              </h3>
+              <div className="cs-boardCards">
+                {cards.map(project => {
+                  const count = project.variants?.length ?? 0;
+                  const attached = project.attachments?.length ?? 0;
+                  return (
+                    <button
+                      type="button"
+                      key={project.id}
+                      className="cs-boardCard"
+                      onClick={() => onOpenProject(project.id)}
+                      aria-label={`打开《${project.title}》`}
+                    >
+                      <span className="cs-boardCardChannels">
+                        {project.channelIds.slice(0, 3).map(id => (
+                          <ChannelChip key={id} channel={channelFor(channels, id)} small />
+                        ))}
+                      </span>
+                      <span className="cs-boardCardTitle">{project.title}</span>
+                      <span className="cs-boardCardFoot">
+                        <span className="cs-boardCardStat">{count ? `渠道 ${count}` : '未生成'}</span>
+                        {attached ? <span className="cs-boardCardStat"><Icon name="image" size={11} /> {attached}</span> : null}
+                        {project.review ? <span className="cs-boardScore" title="规则审稿评分">{project.review.score}</span> : null}
+                        <span className="cs-boardArrow"><Icon name="arrowRight" size={13} /></span>
+                      </span>
+                    </button>
+                  );
+                })}
+                {cards.length ? null : <span className="cs-boardEmpty" aria-hidden="true">—</span>}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function OverviewPage({ snapshot, onOpenProject, onNavigate, onNewProject, exportPackageUrl }: any) {
     const projects = snapshot.projects as Project[];
-    const sorted = [...projects].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    const pending = projects.filter(project => project.status === 'in_review' || project.status === 'needs_changes');
     const waiting = projects.filter(project => project.status === 'in_review');
     const needs = projects.filter(project => project.status === 'needs_changes');
     const approved = projects.filter(project => project.status === 'approved');
     const exported = projects.filter(project => project.status === 'exported');
-    const pendingSkills = snapshot.skills.filter(core.isSkillDraftChanged).length;
-    const pendingTotal = waiting.length + needs.length;
-    const focus = waiting[0] ?? needs[0];
-    const focusChannel = focus ? core.channelFor(snapshot.channels, focus.channelIds[0]) : null;
-    const tasks: any[] = [];
-    if (waiting.length) tasks.push({ id: 'waiting', icon: 'shield', title: `确认 ${waiting.length} 篇内容`, sub: '校验已通过', onClick: () => onOpenProject(waiting[0].id) });
-    if (needs.length) tasks.push({ id: 'needs', icon: 'alert', title: `修改 ${needs.length} 篇内容`, sub: '有待处理的硬问题', onClick: () => onOpenProject(needs[0].id) });
-    if (approved.length) tasks.push({ id: 'approved', icon: 'download', title: `导出 ${approved.length} 个发布文件`, sub: '已确认', onClick: () => onOpenProject(approved[0].id) });
-    if (pendingSkills) tasks.push({ id: 'skills', icon: 'skill', title: `发布 ${pendingSkills} 个 Skill`, sub: '草稿已改好', onClick: () => onNavigate('skills') });
-    const statItems = [
-      ['待处理', pendingTotal],
-      ['已确认', approved.length + exported.length],
-      ['全部选题', projects.length],
-      ['Skill 待发布', pendingSkills],
+    const assets = (snapshot.media ?? []).filter((item: any) => item.status === 'succeeded' && item.fileName);
+    const exports = [...(snapshot.exports ?? [])].sort((a: any, b: any) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const activities = (snapshot.activities ?? []).slice(0, 4);
+    const metrics = [
+      {
+        id: 'pending', label: '待处理', value: pending.length,
+        caption: `待确认 ${waiting.length} · 待修改 ${needs.length}`,
+        onClick: () => (pending[0] ? onOpenProject(pending[0].id) : onNavigate('content')),
+      },
+      {
+        id: 'approved', label: '待导出', value: approved.length, caption: '已确认',
+        onClick: () => (approved[0] ? onOpenProject(approved[0].id) : onNavigate('content')),
+      },
+      {
+        id: 'exported', label: '已导出', value: exported.length, caption: '发布包',
+        onClick: () => (exported[0] ? onOpenProject(exported[0].id) : onNavigate('content')),
+      },
+      { id: 'assets', label: '素材', value: assets.length, caption: '可用', onClick: () => onNavigate('assets') },
     ];
 
     return (
       <div className="cs-page cs-overviewPage">
-        <PageHeading title="总览" />
+        <PageHeading
+          title="总览"
+          actions={(
+            <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
+              <Icon name="plus" size={15} /> 新建选题
+            </button>
+          )}
+        />
 
-        <section className="cs-commandRow" aria-label="当前工作">
-          <div className="cs-focusCard">
-            {focus ? (
-              <>
-                <div className="cs-focusKicker">
-                  <span className="cs-liveDot" />
-                  {focus.status === 'in_review' ? '等你确认' : '需要修改'}
-                </div>
-                <button type="button" className="cs-focusTitle" onClick={() => onOpenProject(focus.id)}>
-                  {focus.title}
-                </button>
-                <div className="cs-focusMeta">
-                  {focusChannel ? focusChannel.name : '未选渠道'}
-                  <span className="cs-dotSep" />
-                  {relativeTime(focus.updatedAt)}
-                  {focusChannel && focus.channelIds.length > 1 ? <><span className="cs-dotSep" />{focus.channelIds.length} 个渠道</> : null}
-                </div>
-                <div className="cs-focusActions">
-                  <button type="button" className="cs-btn cs-btn--bone" onClick={() => onOpenProject(focus.id)}>
-                    {focus.status === 'in_review' ? '打开审阅' : '继续修改'} <Icon name="arrowRight" size={15} />
-                  </button>
-                  <button type="button" className="cs-btn cs-btn--inkGhost" onClick={onNewProject}>
-                    <Icon name="plus" size={15} /> 新建选题
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="cs-focusKicker"><span className="cs-liveDot" /> 当前清空</div>
-                <h2 className="cs-focusTitle">没有待确认的内容</h2>
-                <div className="cs-focusActions">
-                  <button type="button" className="cs-btn cs-btn--bone" onClick={onNewProject}>
-                    <Icon name="plus" size={15} /> 新建选题
-                  </button>
-                </div>
-              </>
-            )}
-            <div className="cs-focusStats">
-              {statItems.map(([label, value]) => (
-                <div className="cs-focusStat" key={label as string}>
-                  <span>{label}</span>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <aside className="cs-nextPanel" aria-label="接下来">
-            <div className="cs-overMicro">接下来</div>
-            {tasks.length ? (
-              <div className="cs-nextList">
-                {tasks.map((task, index) => (
-                  <button type="button" className="cs-nextRow" key={task.id} onClick={task.onClick}>
-                    <span className="cs-nextNum">{String(index + 1).padStart(2, '0')}</span>
-                    <span className="cs-nextBody">
-                      <span className="cs-nextTitle">{task.title}</span>
-                      <span className="cs-nextSub">{task.sub}</span>
-                    </span>
-                    <Icon name="chevronRight" size={15} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="cs-nextEmpty">没有待办。可以继续写下一稿。</div>
-            )}
-          </aside>
+        <section className="cs-kpiRow" aria-label="生产概览">
+          {metrics.map(metric => (
+            <button type="button" className="cs-kpi" key={metric.id} onClick={metric.onClick}>
+              <span className="cs-kpiTop"><span>{metric.label}</span><Icon name="arrowRight" size={13} /></span>
+              <strong className="cs-kpiValue">{metric.value}</strong>
+              <span className="cs-kpiCaption">{metric.caption}</span>
+            </button>
+          ))}
         </section>
 
-        <div className="cs-overviewColumns">
-          <section className="cs-overviewSection" aria-label="内容流水线">
-            <div className="cs-listHead">
-              <h2>最近内容</h2>
-              <button type="button" className="cs-linkBtn" onClick={() => onNavigate('content')}>
-                全部内容 <Icon name="arrowRight" size={13} />
+        <section className="cs-boardSection" aria-label="生产看板">
+          <div className="cs-listHead">
+            <h2>生产看板</h2>
+            <button type="button" className="cs-linkBtn" onClick={() => onNavigate('content')}>
+              内容库 <Icon name="arrowRight" size={13} />
+            </button>
+          </div>
+          {projects.length ? (
+            <ProjectBoard projects={projects} channels={snapshot.channels} onOpenProject={onOpenProject} />
+          ) : (
+            <div className="cs-empty">
+              <div className="cs-emptyTitle">还没有内容</div>
+              <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
+                <Icon name="plus" size={15} /> 新建选题
               </button>
             </div>
-            {sorted.length ? (
-              <div className="cs-pipelineList">
-                {sorted.slice(0, 5).map((project: Project) => (
-                  <ProjectMiniRow key={project.id} project={project} channels={snapshot.channels} onOpen={onOpenProject} />
-                ))}
-              </div>
-            ) : (
-              <div className="cs-empty cs-empty--inline">
-                <div className="cs-emptyTitle">还没有内容</div>
-                <div className="cs-emptyText">从一个具体的选题开始。</div>
-                <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
-                  <Icon name="plus" size={15} /> 新建选题
-                </button>
-              </div>
-            )}
-          </section>
+          )}
+        </section>
 
-          <aside className="cs-overviewSide">
-            <div className="cs-listHead"><h2>最近动态</h2></div>
-            {snapshot.activities.length ? (
-              <div className="cs-activityList">
-                {snapshot.activities.slice(0, 6).map((activity: any) => {
-                  const content = (
-                    <>
-                      <span className="cs-activityTime">{relativeTime(activity.at)}</span>
-                      <span className="cs-activityText">{activity.text}</span>
-                    </>
-                  );
-                  return activity.projectId && snapshot.projects.some((project: Project) => project.id === activity.projectId) ? (
-                    <button type="button" className="cs-activity cs-activity--v2" key={activity.id} onClick={() => onOpenProject(activity.projectId)}>
-                      {content}
-                    </button>
-                  ) : (
-                    <div className="cs-activity cs-activity--v2" key={activity.id}>{content}</div>
+        <div className="cs-overviewFooter">
+          <section className="cs-overviewBlock" aria-label="最近导出">
+            <div className="cs-listHead">
+              <h2>最近导出</h2>
+              <span className="cs-countMeta">{exports.length} 个发布包</span>
+            </div>
+            {exports.length ? (
+              <div className="cs-recentExports">
+                {exports.slice(0, 3).map((record: any) => {
+                  const channelCount = record.publishFiles?.filter((file: any) => file.kind === 'channel').length ?? 0;
+                  const mediaCount = record.mediaFiles?.length ?? 0;
+                  const archiveUrl = exportPackageUrl && record.publishFiles?.length ? exportPackageUrl(record.id) : null;
+                  return (
+                    <div className="cs-exportRow" key={record.id}>
+                      <button type="button" className="cs-exportRowMain" onClick={() => onOpenProject(record.projectId)} aria-label={`打开《${record.title}》`}>
+                        <span className="cs-exportRowTitle">{record.title}</span>
+                        <span className="cs-exportRowMeta">
+                          v{record.version}{channelCount ? ` · ${channelCount} 个渠道` : ' · 旧版 JSON'}{mediaCount ? ` · ${mediaCount} 个素材` : ''} · {relativeTime(record.createdAt)}
+                        </span>
+                      </button>
+                      {archiveUrl ? (
+                        <a className="cs-btn cs-btn--sm" href={archiveUrl} download aria-label={`下载《${record.title}》完整发布包`}>
+                          <Icon name="download" size={13} /> ZIP
+                        </a>
+                      ) : null}
+                    </div>
                   );
                 })}
               </div>
-            ) : (
-              <div className="cs-overEmpty">暂无动态</div>
-            )}
-          </aside>
+            ) : <div className="cs-overEmpty">还没有发布包</div>}
+          </section>
+
+          <section className="cs-overviewBlock" aria-label="最近动态">
+            <div className="cs-listHead"><h2>最近动态</h2></div>
+            {activities.length ? (
+              <div className="cs-overviewActivityList">
+                {activities.map((activity: any) => {
+                  const body = (
+                    <>
+                      <span className="cs-overviewActivityIcon"><Icon name={ACTIVITY_ICONS[activity.kind] ?? 'info'} size={13} /></span>
+                      <span className="cs-overviewActivityText" title={activity.text}>{previewText(activity.text, 42)}</span>
+                      <span className="cs-overviewActivityTime">{relativeTime(activity.at)}</span>
+                    </>
+                  );
+                  return activity.projectId && projects.some(project => project.id === activity.projectId) ? (
+                    <button type="button" className="cs-overviewActivity cs-overviewActivity--link" key={activity.id} onClick={() => onOpenProject(activity.projectId)}>
+                      {body}
+                    </button>
+                  ) : (
+                    <div className="cs-overviewActivity" key={activity.id}>{body}</div>
+                  );
+                })}
+              </div>
+            ) : <div className="cs-overEmpty">暂无动态</div>}
+          </section>
         </div>
       </div>
     );
@@ -185,6 +228,8 @@ export function createContentPages(React: any, core: any) {
   function ContentListPage({ snapshot, onOpenProject, onNewProject }: any) {
     const projects = snapshot.projects as Project[];
     const [filter, setFilter] = useState('all');
+    const [channelFilter, setChannelFilter] = useState('all');
+    const [view, setView] = useState('list');
     const [query, setQuery] = useState('');
     const normalized = query.trim().toLowerCase();
     const counts: Record<string, number> = { all: projects.length };
@@ -193,6 +238,7 @@ export function createContentPages(React: any, core: any) {
     }
     const visible = projects
       .filter(project => (filter === 'all' || project.status === filter)
+        && (channelFilter === 'all' || project.channelIds.includes(channelFilter))
         && (!normalized || `${project.title}\n${project.brief}\n${project.angle}`.toLowerCase().includes(normalized)))
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 
@@ -218,6 +264,30 @@ export function createContentPages(React: any, core: any) {
               aria-label="搜索内容"
             />
           </div>
+          <div className="cs-contentControls">
+            <select
+              className="cs-select cs-channelFilter"
+              value={channelFilter}
+              onChange={(event: any) => setChannelFilter(event.target.value)}
+              aria-label="按渠道筛选"
+            >
+              <option value="all">全部渠道</option>
+              {snapshot.channels.map((channel: any) => (
+                <option key={channel.id} value={channel.id}>{channel.name}</option>
+              ))}
+            </select>
+            <SegmentedControl
+              label="内容视图"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'list', label: '列表', icon: 'file' },
+                { value: 'board', label: '看板', icon: 'flow' },
+              ]}
+            />
+          </div>
+        </div>
+        <div className="cs-filterBar cs-filterBar--pills">
           <div className="cs-filterPills" role="group" aria-label="按状态筛选">
             {STATUS_FILTERS.map(option => (
               <button
@@ -234,20 +304,23 @@ export function createContentPages(React: any, core: any) {
         </div>
 
         {visible.length ? (
-          <section className="cs-projectList" aria-label="内容列表">
-            {visible.map((project: Project) => (
-              <ProjectRowBig key={project.id} project={project} channels={snapshot.channels} onOpen={onOpenProject} />
-            ))}
-          </section>
+          view === 'board' ? (
+            <ProjectBoard projects={visible} channels={snapshot.channels} onOpenProject={onOpenProject} />
+          ) : (
+            <section className="cs-projectList" aria-label="内容列表">
+              {visible.map((project: Project) => (
+                <ProjectRowBig key={project.id} project={project} channels={snapshot.channels} onOpen={onOpenProject} />
+              ))}
+            </section>
+          )
         ) : projects.length ? (
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="search" size={21} /></span>
             <div className="cs-emptyTitle">没有找到匹配的内容</div>
-            <div className="cs-emptyText">换个关键词试试。</div>
             <button
               type="button"
               className="cs-btn"
-              onClick={() => { setFilter('all'); setQuery(''); }}
+              onClick={() => { setFilter('all'); setChannelFilter('all'); setQuery(''); }}
             >
               清除筛选
             </button>
@@ -256,7 +329,6 @@ export function createContentPages(React: any, core: any) {
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="file" size={21} /></span>
             <div className="cs-emptyTitle">内容库还是空的</div>
-            <div className="cs-emptyText">新建一个选题，生成第一版内容。</div>
             <button type="button" className="cs-btn cs-btn--primary" onClick={onNewProject}>
               <Icon name="plus" size={15} /> 新建第一篇内容
             </button>
@@ -440,7 +512,7 @@ export function createContentPages(React: any, core: any) {
     return (
       <Modal
         title="编辑母稿"
-        subtitle="母稿是所有渠道稿的来源。保存后旧确认与旧导出绑定会失效。"
+        subtitle="保存后所有渠道稿需重新生成并确认"
         onClose={onClose}
         onSubmit={submit}
         wide
@@ -490,7 +562,7 @@ export function createContentPages(React: any, core: any) {
     return (
       <Modal
         title={`编辑「${channel.name}」渠道稿`}
-        subtitle="只改当前渠道，不会改动母稿与其他渠道。保存后旧确认会失效。"
+        subtitle="只改当前渠道，保存后需重新确认"
         onClose={onClose}
         onSubmit={submit}
         wide
@@ -533,7 +605,7 @@ export function createContentPages(React: any, core: any) {
     return (
       <Modal
         title="确认当前版本"
-        subtitle="确认会绑定此刻的标题、母稿与所有渠道稿；之后任何编辑都会让这次确认失效。"
+        subtitle="确认绑定当前标题、母稿与渠道稿"
         onClose={onClose}
         onSubmit={submit}
         footer={(
@@ -555,17 +627,103 @@ export function createContentPages(React: any, core: any) {
             className="cs-textarea"
             value={note}
             onChange={(event: any) => setNote(event.target.value)}
-            placeholder="记录为什么可以通过，方便之后回看。"
+            placeholder="可选：记录本次确认依据"
             aria-label="确认备注"
             style={{ minHeight: 82 }}
           />
         </label>
-        <p className="cs-modalText">请确认你已看过所有渠道稿和审稿提醒。硬问题不会允许确认，但提醒仍需要你自己判断。</p>
       </Modal>
     );
   }
 
-  function ProjectDetailPage({ snapshot, project, onBack, runAction, exportUrl }: any) {
+  function AssetPickerModal({ snapshot, channel, boundIds, mediaUrl, onAttach, onClose, onOpenAssets }: any) {
+    const assets = ((snapshot.media ?? []) as any[]).filter(item => item.status === 'succeeded' && Boolean(item.fileName));
+    const [filter, setFilter] = useState('all');
+    const visible = assets
+      .filter(item => filter === 'all' || item.capability === filter)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const counts: Record<string, number> = { all: assets.length, image: 0, video: 0, audio: 0, '3d': 0 };
+    for (const asset of assets) counts[asset.capability] = (counts[asset.capability] ?? 0) + 1;
+
+    return (
+      <Modal
+        title={`为「${channel.name}」添加素材`}
+        onClose={onClose}
+        wide
+        footer={<button type="button" className="cs-btn" onClick={onClose}>完成</button>}
+      >
+        <div className="cs-pickerTools">
+          <SegmentedControl
+            label="按素材类型筛选"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: '全部', count: counts.all },
+              { value: 'image', label: '图像', count: counts.image },
+              { value: 'video', label: '视频', count: counts.video },
+              { value: 'audio', label: '音频', count: counts.audio },
+              { value: '3d', label: '3D', count: counts['3d'] },
+            ]}
+          />
+        </div>
+        {visible.length ? (
+          <div className="cs-pickerGrid">
+            {visible.map(record => {
+              const isBound = boundIds.includes(record.id);
+              return (
+                <div className="cs-pickerItem" key={record.id}>
+                  <div className="cs-pickerPreview">
+                    {record.capability === 'image' ? (
+                      <img src={mediaUrl(record.id)} alt={record.prompt || '生成素材'} loading="lazy" />
+                    ) : (
+                      <Icon name={record.capability === 'video' ? 'video' : record.capability === 'audio' ? 'audio' : 'cube'} size={24} />
+                    )}
+                  </div>
+                  <div className="cs-pickerInfo">
+                    <div className="cs-pickerPrompt" title={record.prompt}>{previewText(record.prompt, 58)}</div>
+                    <div className="cs-pickerMeta">{MEDIA_WORD[record.capability]} · {record.modelLabel} · {relativeTime(record.createdAt)}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`cs-btn cs-btn--sm${isBound ? '' : ' cs-btn--primary'}`}
+                    disabled={isBound}
+                    onClick={() => onAttach(record.id)}
+                    aria-label={isBound ? `已添加${MEDIA_WORD[record.capability]}素材` : `添加${MEDIA_WORD[record.capability]}素材`}
+                  >
+                    {isBound ? '已添加' : '添加'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="cs-empty">
+            <span className="cs-emptyIcon"><Icon name="image" size={21} /></span>
+            <div className="cs-emptyTitle">{assets.length ? '没有匹配的素材' : '还没有可用素材'}</div>
+            {assets.length ? (
+              <button type="button" className="cs-btn" onClick={() => setFilter('all')}>清除筛选</button>
+            ) : (
+              <button type="button" className="cs-btn cs-btn--primary" onClick={() => { onClose(); onOpenAssets?.(); }}>
+                <Icon name="sparkle" size={15} /> 去素材库生成
+              </button>
+            )}
+          </div>
+        )}
+      </Modal>
+    );
+  }
+
+  function ProjectDetailPage({
+    snapshot,
+    project,
+    onBack,
+    runAction,
+    exportUrl,
+    exportMediaUrl,
+    exportPackageUrl,
+    mediaUrl,
+    onOpenAssets,
+  }: any) {
     const initialChannel = project.channelIds[0] ?? snapshot.channels[0]?.id ?? null;
     const [activeChannelId, setActiveChannelId] = useState(initialChannel);
     const [modal, setModal] = useState(null);
@@ -589,6 +747,17 @@ export function createContentPages(React: any, core: any) {
     const manifestFile = publishFiles.find((file: any) => file.kind === 'manifest');
     const stageLabels = ['选题简报', '生成初稿', '自动审稿', '人工确认', '导出发布'];
     const currentStage = stageIndex(project.status);
+    const attachmentList = (project.attachments ?? []).filter((item: any) => item.channelId === activeChannel?.id);
+    const channelAssets = attachmentList
+      .map((item: any) => ({ attachment: item, record: (snapshot.media ?? []).find((media: any) => media.id === item.mediaId) }))
+      .filter((item: any) => item.record && item.record.status === 'succeeded' && item.record.fileName);
+    const firstImageId = channelAssets.find((item: any) => item.record.capability === 'image')?.record.id;
+    const boundIds = attachmentList.map((item: any) => item.mediaId);
+    const exportMediaFiles = exportRecord?.mediaFiles ?? [];
+    const packageUrl = exportRecord && exportPackageUrl ? exportPackageUrl(exportRecord.id) : null;
+    function assetSrc(mediaId: string) {
+      return mediaUrl ? mediaUrl(mediaId) : `/creator-studio/api/media/${encodeURIComponent(mediaId)}`;
+    }
 
     async function startGeneration() {
       await runAction('project.generate', { projectId: project.id }, '初稿已生成，可以开始审阅。');
@@ -600,7 +769,7 @@ export function createContentPages(React: any, core: any) {
       await runAction('project.requestChanges', { projectId: project.id }, '已退回修改，原确认不会生效。');
     }
     async function exportBundle() {
-      await runAction('project.export', { projectId: project.id }, '发布文件已生成，可以下载。');
+      await runAction('project.export', { projectId: project.id }, '发布包已生成，可以下载。');
     }
     async function regenerateVariant() {
       if (!activeChannel) return;
@@ -608,6 +777,22 @@ export function createContentPages(React: any, core: any) {
         'project.regenerateVariant',
         { projectId: project.id, channelId: activeChannel.id },
         `已重新生成「${activeChannel.name}」渠道稿。`,
+      );
+    }
+    async function addAsset(mediaId: string) {
+      if (!activeChannel) return;
+      await runAction(
+        'project.attachMedia',
+        { projectId: project.id, channelId: activeChannel.id, mediaId },
+        '素材已挂到渠道。',
+      );
+    }
+    async function removeAsset(mediaId: string) {
+      if (!activeChannel) return;
+      await runAction(
+        'project.detachMedia',
+        { projectId: project.id, channelId: activeChannel.id, mediaId },
+        '素材已从渠道移除。',
       );
     }
 
@@ -764,6 +949,51 @@ export function createContentPages(React: any, core: any) {
                       <div className="cs-smallNote">
                         {activeChannel.platform} · {activeChannel.format} · 标题 {Array.from(variant.title).length}/{activeChannel.maxTitle} 字 · 正文 {Array.from(variant.body).length} 字
                       </div>
+                      <div className="cs-channelAssets" aria-label="渠道素材">
+                        <div className="cs-channelAssetsHead">
+                          <span className="cs-channelAssetsTitle">
+                            渠道素材
+                            <span className="cs-attachmentCount">{channelAssets.length}</span>
+                          </span>
+                          <button type="button" className="cs-btn cs-btn--sm" onClick={() => setModal('assets')}>
+                            <Icon name="plus" size={13} /> 添加素材
+                          </button>
+                        </div>
+                        {channelAssets.length ? (
+                          <div className="cs-attachmentGrid">
+                            {channelAssets.map(({ record }: any) => (
+                              <div className="cs-attachment" key={record.id}>
+                                <span className="cs-attachmentThumb">
+                                  {record.capability === 'image' ? (
+                                    <img src={assetSrc(record.id)} alt={record.prompt || '渠道素材'} loading="lazy" />
+                                  ) : (
+                                    <Icon name={record.capability === 'video' ? 'video' : record.capability === 'audio' ? 'audio' : 'cube'} size={19} />
+                                  )}
+                                </span>
+                                <span className="cs-attachmentBody">
+                                  <span className="cs-attachmentName" title={record.prompt}>{record.prompt}</span>
+                                  <span className="cs-attachmentMeta">
+                                    {record.id === firstImageId ? `首图 · ${MEDIA_WORD[record.capability]}` : MEDIA_WORD[record.capability]}
+                                  </span>
+                                </span>
+                                <button
+                                  type="button"
+                                  className="cs-iconButton cs-attachmentRemove"
+                                  onClick={() => removeAsset(record.id)}
+                                  aria-label={`移除素材：${record.prompt}`}
+                                  title="移除素材"
+                                >
+                                  <Icon name="close" size={13} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <button type="button" className="cs-attachmentEmpty" onClick={() => setModal('assets')}>
+                            <Icon name="image" size={15} /> 未挂载素材
+                          </button>
+                        )}
+                      </div>
                     </>
                   ) : (
                     <div className="cs-empty">
@@ -842,7 +1072,6 @@ export function createContentPages(React: any, core: any) {
                     <>
                       <div className="cs-confirmLabel">下一步</div>
                       <div className="cs-confirmTitle">等待你确认</div>
-                      <div className="cs-confirmText">通读母稿与渠道稿，确认当前版本。</div>
                       <div className="cs-confirmActions">
                         <button type="button" className="cs-btn cs-btn--primary" onClick={() => setModal('approve')}>
                           <Icon name="shield" size={15} /> 确认通过
@@ -858,10 +1087,10 @@ export function createContentPages(React: any, core: any) {
                       <div className="cs-confirmTitle">{staleVariants.length ? '渠道稿需要更新' : '还有内容待修改'}</div>
                       <div className="cs-confirmText">
                         {staleVariants.length
-                          ? `${staleVariants.length} 篇渠道稿基于旧母稿，重新生成后再审稿。`
+                          ? `${staleVariants.length} 篇渠道稿需重新生成`
                           : errors
-                            ? `还有 ${errors} 个硬问题。`
-                            : '修改完成后重新审稿。'}
+                            ? `${errors} 个硬问题待处理`
+                            : '修改后重新审稿'}
                       </div>
                       {staleVariants.length ? (
                         <div className="cs-confirmActions">
@@ -882,20 +1111,17 @@ export function createContentPages(React: any, core: any) {
                     <div className="cs-approvalBox">
                       <div className="cs-approvalBy"><Icon name="shield" size={14} /> 已由 {project.approval.by} 确认</div>
                       <div className="cs-approvalNote">
-                        {relativeTime(project.approval.at)} · 确认已绑定当前版本{project.approval.note ? ` · “${project.approval.note}”` : ''}
+                        {relativeTime(project.approval.at)}{project.approval.note ? ` · “${project.approval.note}”` : ''}
                       </div>
                     </div>
                   ) : null}
 
                   {project.status === 'approved' ? (
-                    <>
-                      <div className="cs-publishHint">按渠道生成可直接复制的 TXT 发布稿与发布清单；JSON 仅留作版本校验。</div>
-                      <div className="cs-confirmActions">
-                        <button type="button" className="cs-btn cs-btn--primary" onClick={exportBundle}>
-                          <Icon name="download" size={15} /> 导出发布文件
-                        </button>
-                      </div>
-                    </>
+                    <div className="cs-confirmActions">
+                      <button type="button" className="cs-btn cs-btn--primary" onClick={exportBundle}>
+                        <Icon name="download" size={15} /> 导出发布包
+                      </button>
+                    </div>
                   ) : null}
 
                   {project.status === 'exported' ? (
@@ -903,20 +1129,45 @@ export function createContentPages(React: any, core: any) {
                       <div className="cs-exportBox">
                         {publishFiles.length ? (
                           <>
-                            <div className="cs-exportName">发布文件 v{exportRecord.version} · {channelFiles.length} 个渠道</div>
-                            <div className="cs-exportMeta">{relativeTime(exportRecord.createdAt)} · 已确认版本，可直接复制发布</div>
+                            <div className="cs-exportName">发布包 v{exportRecord.version}</div>
+                            <div className="cs-exportMeta">
+                              {channelFiles.length} 个渠道 · {exportMediaFiles.length} 个素材 · {relativeTime(exportRecord.createdAt)}
+                            </div>
+                            {packageUrl ? (
+                              <a
+                                className="cs-btn cs-btn--primary cs-publishZip"
+                                href={packageUrl}
+                                download
+                                aria-label="下载完整发布包 ZIP"
+                              >
+                                <Icon name="download" size={15} /> 下载完整发布包
+                              </a>
+                            ) : null}
                             <div className="cs-publishList">
                               {channelFiles.map((file: any) => (
-                                <a
-                                  key={file.key}
-                                  className="cs-publishFile"
-                                  href={exportUrl(exportRecord.id, file.key)}
-                                  download
-                                  aria-label={`下载${file.label}发布稿 TXT`}
-                                >
-                                  <span className="cs-publishFileMain"><Icon name="download" size={14} /> {file.label}</span>
-                                  <span className="cs-publishFileMeta">TXT · {file.bytes} 字节</span>
-                                </a>
+                                <div className="cs-publishGroup" key={file.key}>
+                                  <a
+                                    className="cs-publishFile"
+                                    href={exportUrl(exportRecord.id, file.key)}
+                                    download
+                                    aria-label={`下载${file.label}发布稿 TXT`}
+                                  >
+                                    <span className="cs-publishFileMain"><Icon name="file" size={14} /> {file.label}</span>
+                                    <span className="cs-publishFileMeta">TXT · {file.bytes} B</span>
+                                  </a>
+                                  {exportMediaFiles.filter((media: any) => media.channelId === file.key).map((media: any) => (
+                                    <a
+                                      key={media.key}
+                                      className="cs-publishMediaFile"
+                                      href={exportMediaUrl ? exportMediaUrl(exportRecord.id, media.key) : '#'}
+                                      download
+                                      aria-label={`下载${file.label}${MEDIA_WORD[media.capability]}素材 ${media.fileName}`}
+                                    >
+                                      <span><Icon name={media.capability === 'image' ? 'image' : media.capability === 'video' ? 'video' : media.capability === 'audio' ? 'audio' : 'cube'} size={13} /> {MEDIA_WORD[media.capability]}</span>
+                                      <span className="cs-publishMediaBytes">{media.bytes} B</span>
+                                    </a>
+                                  ))}
+                                </div>
                               ))}
                               {manifestFile ? (
                                 <a
@@ -926,26 +1177,24 @@ export function createContentPages(React: any, core: any) {
                                   aria-label="下载发布清单 TXT"
                                 >
                                   <span className="cs-publishFileMain"><Icon name="file" size={14} /> {manifestFile.label}</span>
-                                  <span className="cs-publishFileMeta">TXT · {manifestFile.bytes} 字节</span>
+                                  <span className="cs-publishFileMeta">TXT · {manifestFile.bytes} B</span>
                                 </a>
                               ) : null}
                             </div>
-                            <div className="cs-publishHint">打开对应渠道的 .txt，分别复制【标题】和【正文（含话题标签）】。不会自动发布到平台。</div>
                             <details className="cs-audit">
                               <summary>版本校验记录（JSON）</summary>
                               <div className="cs-auditBody">
-                                <div>{exportRecord.fileName} · {exportRecord.bytes} 字节 · sha256 {exportRecord.hash.slice(0, 12)}…</div>
+                                <div>{exportRecord.fileName} · {exportRecord.bytes} B · sha256 {exportRecord.hash.slice(0, 12)}…</div>
                                 <a className="cs-auditLink" href={exportUrl(exportRecord.id)} download>下载 JSON 校验包</a>
                               </div>
                             </details>
                           </>
                         ) : (
                           <>
-                            <div className="cs-exportName">校验记录 v{exportRecord.version} · {exportRecord.fileName}</div>
+                            <div className="cs-exportName">旧版导出 v{exportRecord.version}</div>
                             <div className="cs-exportMeta">
-                              {relativeTime(exportRecord.createdAt)} · {exportRecord.bytes} 字节 · sha256 {exportRecord.hash.slice(0, 12)}…
+                              JSON 校验记录 · {exportRecord.bytes} B · {relativeTime(exportRecord.createdAt)}
                             </div>
-                            <div className="cs-publishHint">这是旧版 JSON 导出，没有可直接复制的发布稿。再次确认后可生成 TXT 发布文件。</div>
                             <div className="cs-confirmActions">
                               <a className="cs-btn cs-btn--primary" href={exportUrl(exportRecord.id)} download>
                                 <Icon name="download" size={15} /> 下载 JSON 校验包
@@ -955,7 +1204,7 @@ export function createContentPages(React: any, core: any) {
                         )}
                       </div>
                     ) : (
-                      <div className="cs-confirmText">导出记录缺失，请重新确认后再导出。</div>
+                      <div className="cs-confirmText">导出记录缺失</div>
                     )
                   ) : null}
                 </section>
@@ -972,6 +1221,17 @@ export function createContentPages(React: any, core: any) {
         ) : null}
         {modal === 'approve' ? (
           <ApproveModal project={project} onClose={() => setModal(null)} runAction={runAction} />
+        ) : null}
+        {modal === 'assets' && activeChannel ? (
+          <AssetPickerModal
+            snapshot={snapshot}
+            channel={activeChannel}
+            boundIds={boundIds}
+            mediaUrl={assetSrc}
+            onAttach={addAsset}
+            onClose={() => setModal(null)}
+            onOpenAssets={onOpenAssets}
+          />
         ) : null}
       </>
     );

@@ -4,10 +4,10 @@ import { STUDIO_API_PREFIX } from '../shared/constants';
 
 const MEDIA_WORD: Record<MediaCapability, string> = { image: '图像', video: '视频', audio: '音频', '3d': '3D' };
 const MEDIA_SPEC_LINE: Record<MediaCapability, string> = {
-  image: '固定参数：2K · PNG · 无水印。结果会保存到本地媒体库。',
-  video: '固定参数：720p · 16:9 · 5 秒。生成中可关闭窗口，稍后回到这个 Skill 继续查看。',
-  audio: '输出 WAV 音频；可写明音色、语气与朗读要求。结果会保存到本地媒体库。',
-  '3d': '固定参数：medium 细分 · OBJ。需一张公网可访问的图片 URL，结果为 ZIP 压缩包。',
+  image: '2K · PNG · 无水印 · 自动入库',
+  video: '720p · 16:9 · 5 秒 · 自动入库',
+  audio: 'WAV · 可填音色、语气与朗读要求',
+  '3d': 'medium · OBJ / ZIP · 需公网图片 URL',
 };
 
 export function createStudioPages(React: any, core: any) {
@@ -17,6 +17,8 @@ export function createStudioPages(React: any, core: any) {
     Badge,
     RoleAvatar,
     ChannelChip,
+    SegmentedControl,
+    Switch,
     PageHeading,
     Modal,
     channelFor,
@@ -47,6 +49,10 @@ export function createStudioPages(React: any, core: any) {
     const roles = snapshot.roles as RoleProfile[];
     const activeStep = draft?.steps.find((step: WorkflowStep) => step.kind === stepKind) ?? draft?.steps[0];
     const activeIndex = activeStep ? draft.steps.findIndex((step: WorkflowStep) => step.kind === activeStep.kind) : -1;
+    const activeRole = activeStep?.roleId ? roles.find(role => role.id === activeStep.roleId) : undefined;
+    const activeSkills = activeRole
+      ? activeRole.skillIds.map(id => (snapshot.skills as Skill[]).find(skill => skill.id === id)).filter(Boolean)
+      : [];
     const dirty = Boolean(draft && current && JSON.stringify(draft) !== JSON.stringify(current));
 
     function editStep(kind: string, patch: Partial<WorkflowStep>) {
@@ -210,9 +216,19 @@ export function createStudioPages(React: any, core: any) {
                   />
                 </label>
                 <div className="cs-flowScope">
-                  {activeStep.kind === 'confirm' || activeStep.kind === 'export'
-                    ? '人工确认与导出始终由系统闸门控制'
-                    : 'DSH 模型生成时，读取岗位指令、绑定 Skill 与本步骤指令'}
+                  {activeStep.kind === 'confirm' || activeStep.kind === 'export' ? (
+                    <span className="cs-chip cs-chip--sm">
+                      <Icon name="lock" size={12} /> {activeStep.kind === 'confirm' ? '人工确认闸门' : '系统导出闸门'}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="cs-chip cs-chip--sm"><Icon name="capability" size={12} /> 本步骤指令</span>
+                      {activeRole ? <span className="cs-chip cs-chip--sm"><Icon name="role" size={12} /> {activeRole.name}</span> : <span className="cs-chip cs-chip--sm">未绑定岗位</span>}
+                      {activeSkills.map((skill: any) => (
+                        <span className="cs-chip cs-chip--sm" key={skill.id}><Icon name={skill.icon} size={12} /> {skill.name}</span>
+                      ))}
+                    </>
+                  )}
                 </div>
               </aside>
             ) : null}
@@ -279,6 +295,12 @@ export function createStudioPages(React: any, core: any) {
   function RolesPage({ snapshot, runAction }: any) {
     const [editing, setEditing] = useState(undefined);
     const roles = snapshot.roles as RoleProfile[];
+    const workflowUsage: Record<string, number> = {};
+    for (const workflow of (snapshot.workflows ?? []) as Workflow[]) {
+      for (const step of workflow.steps ?? []) {
+        if (step.roleId) workflowUsage[step.roleId] = (workflowUsage[step.roleId] ?? 0) + 1;
+      }
+    }
 
     return (
       <div className="cs-page">
@@ -301,7 +323,6 @@ export function createStudioPages(React: any, core: any) {
                     <div className="cs-roleTagline">{role.tagline || '还没有岗位标签'}</div>
                   </div>
                 </div>
-                <div className="cs-roleDesc">{role.description || '还没有岗位说明。'}</div>
                 <div className="cs-roleMeta">
                   {role.skillIds.slice(0, 3).map(skillId => {
                     const skill = snapshot.skills.find((item: any) => item.id === skillId);
@@ -319,7 +340,7 @@ export function createStudioPages(React: any, core: any) {
                   {role.tools.length > 2 ? <span className="cs-chip cs-chip--sm">+{role.tools.length - 2}</span> : null}
                 </div>
                 <div className="cs-roleFooter">
-                  <span className="cs-roleRevision">v{role.revision} · {relativeTime(role.updatedAt)}</span>
+                  <span className="cs-roleRevision">v{role.revision} · {workflowUsage[role.id] ?? 0} 步流程 · {relativeTime(role.updatedAt)}</span>
                   <button type="button" className="cs-btn cs-btn--sm" onClick={() => setEditing(role)}>
                     <Icon name="edit" size={13} /> 编辑
                   </button>
@@ -331,7 +352,6 @@ export function createStudioPages(React: any, core: any) {
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="role" size={22} /></span>
             <div className="cs-emptyTitle">还没有岗位</div>
-            <div className="cs-emptyText">给自己配一个主编岗位，先把一条内容生产流跑起来。</div>
             <button type="button" className="cs-btn cs-btn--primary" onClick={() => setEditing(null)}>
               <Icon name="plus" size={15} /> 新建岗位
             </button>
@@ -384,7 +404,7 @@ export function createStudioPages(React: any, core: any) {
     return (
       <Modal
         title={role ? `编辑岗位 · ${role.name}` : '新建岗位'}
-        subtitle="写清职责和边界，比堆很多工具更重要。保存时会生成新的岗位 revision。"
+        subtitle="保存生成新 revision"
         onClose={onClose}
         onSubmit={submit}
         wide
@@ -454,17 +474,61 @@ export function createStudioPages(React: any, core: any) {
     const [text, setText] = useState(initial?.draft ?? '');
     const [debugOpen, setDebugOpen] = useState(false);
     const [mediaOpen, setMediaOpen] = useState(false);
+    const [kindFilter, setKindFilter] = useState('all');
+    const listed = skills.filter(skill => kindFilter === 'all' || (kindFilter === 'media' ? Boolean(skill.media) : !skill.media));
+    const counts = {
+      all: skills.length,
+      text: skills.filter(skill => !skill.media).length,
+      media: skills.filter(skill => Boolean(skill.media)).length,
+    };
+    const selected = listed.find(skill => skill.id === selectedId) ?? listed[0] ?? null;
 
-    const selected = skills.find(skill => skill.id === selectedId) ?? skills[0] ?? null;
+    useEffect(() => {
+      if (selected && selected.id !== selectedId) {
+        setSelectedId(selected.id);
+        setText(selected.draft);
+        setDebugOpen(false);
+        setMediaOpen(false);
+      }
+    }, [selected?.id]);
+
+    if (!skills.length) {
+      return (
+        <div className="cs-page">
+          <PageHeading title="Skill" />
+          <div className="cs-empty">
+            <span className="cs-emptyIcon"><Icon name="skill" size={22} /></span>
+            <div className="cs-emptyTitle">还没有 Skill</div>
+          </div>
+        </div>
+      );
+    }
+
+    const filterBar = (
+      <div className="cs-assetToolbar">
+        <SegmentedControl
+          label="Skill 类型"
+          value={kindFilter}
+          onChange={setKindFilter}
+          options={[
+            { value: 'all', label: '全部', count: counts.all },
+            { value: 'text', label: '文本', count: counts.text },
+            { value: 'media', label: '媒体', count: counts.media },
+          ]}
+        />
+        <span className="cs-assetCount">{listed.length} 个 Skill</span>
+      </div>
+    );
 
     if (!selected) {
       return (
         <div className="cs-page">
-          <PageHeading eyebrow="可复用能力" title="Skill" subtitle="把可复用的写法、审稿口径和渠道规则沉淀下来。" />
+          <PageHeading title="Skill" />
+          {filterBar}
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="skill" size={22} /></span>
-            <div className="cs-emptyTitle">还没有 Skill</div>
-            <div className="cs-emptyText">Skill 会在后续版本里由插件提供，当前版本没有可编辑的 Skill。</div>
+            <div className="cs-emptyTitle">没有匹配的 Skill</div>
+            <button type="button" className="cs-btn" onClick={() => setKindFilter('all')}>清除筛选</button>
           </div>
         </div>
       );
@@ -503,12 +567,11 @@ export function createStudioPages(React: any, core: any) {
 
     return (
       <div className="cs-page">
-        <PageHeading
-          title="Skill"
-        />
+        <PageHeading title="Skill" />
+        {filterBar}
         <div className="cs-skillLayout">
           <aside className="cs-skillList" aria-label="Skill 列表">
-            {skills.map(skill => (
+            {listed.map(skill => (
               <button
                 type="button"
                 key={skill.id}
@@ -599,10 +662,10 @@ export function createStudioPages(React: any, core: any) {
             <div className="cs-skillFooter">
               {selected.media ? (
                 <span className="cs-fieldHint">
-                  媒体 Skill 绑定「{MEDIA_WORD[selected.media.capability]}」模型档案；提示词直接发送给模型，这里的文本是使用说明。
+                  <span className="cs-chip cs-chip--sm">{MEDIA_WORD[selected.media.capability]}模型档案</span> 文本作为使用说明
                 </span>
               ) : (
-                <span className="cs-fieldHint">DSH 模型读取 stable 版本；本地模板不读取。预览只统计字符与列表项。</span>
+                <span className="cs-fieldHint">DSH 读取 stable · 本地预览只统计字符与列表项</span>
               )}
               <span className="cs-diffStat">
                 <span className="cs-diffAdd">+{diff.added}</span>
@@ -859,6 +922,267 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
+  function MediaGenerateModal({ skills, models, onClose, onPick }: any) {
+    return (
+      <Modal
+        title="生成素材"
+        onClose={onClose}
+        footer={<button type="button" className="cs-btn" onClick={onClose}>取消</button>}
+      >
+        <div className="cs-generatorList">
+          {(skills as Skill[]).map(skill => {
+            const capability = skill.media!.capability;
+            const model = (models as ModelProfile[]).find(item => item.capability === capability && Boolean(item.model?.trim()));
+            return (
+              <button
+                type="button"
+                className="cs-generatorOption"
+                key={skill.id}
+                onClick={() => onPick(skill.id)}
+                aria-label={`生成${MEDIA_WORD[capability]}素材 · ${skill.name}`}
+              >
+                <span className="cs-generatorIcon"><Icon name={skill.icon} size={17} /></span>
+                <span className="cs-generatorBody">
+                  <span className="cs-generatorTitle">{MEDIA_WORD[capability]}</span>
+                  <span className="cs-generatorName">{skill.name}</span>
+                </span>
+                <span className="cs-generatorState">{model ? model.name : '未配置模型'}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
+    );
+  }
+
+  function AssetBindModal({ record, snapshot, runAction, onClose }: any) {
+    const projects = (snapshot.projects as any[]).filter(project => project.status !== 'idea' && project.channelIds.length);
+    const [projectId, setProjectId] = useState(projects[0]?.id ?? '');
+    const project = projects.find((item: any) => item.id === projectId) ?? null;
+    const [channelId, setChannelId] = useState(project?.channelIds[0] ?? '');
+    const [busy, setBusy] = useState(false);
+    useEffect(() => {
+      if (project && !project.channelIds.includes(channelId)) setChannelId(project.channelIds[0] ?? '');
+    }, [projectId]);
+    const attached = Boolean(project?.attachments?.some((item: any) => item.mediaId === record.id && item.channelId === channelId));
+    const needsReconfirm = project && (project.status === 'approved' || project.status === 'exported') && !attached;
+
+    async function submit() {
+      if (!project || !channelId || attached || busy) return;
+      setBusy(true);
+      const response = await runAction(
+        'project.attachMedia',
+        { projectId: project.id, channelId, mediaId: record.id },
+        needsReconfirm ? '素材已挂载，请重新确认后导出。' : '素材已挂载到渠道。',
+      );
+      setBusy(false);
+      if (response) onClose();
+    }
+
+    return (
+      <Modal
+        title="用于项目"
+        onClose={onClose}
+        footer={(
+          <>
+            <button type="button" className="cs-btn" onClick={onClose} disabled={busy}>取消</button>
+            <button type="button" className="cs-btn cs-btn--primary" onClick={submit} disabled={!project || !channelId || attached || busy}>
+              {busy ? '挂载中…' : attached ? '已在此渠道' : '挂到发布包'}
+            </button>
+          </>
+        )}
+      >
+        {projects.length ? (
+          <>
+            <label className="cs-field">
+              <span className="cs-fieldLabel">项目</span>
+              <select className="cs-select" value={projectId} onChange={(event: any) => setProjectId(event.target.value)} aria-label="挂载项目">
+                {projects.map((item: any) => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </select>
+            </label>
+            <label className="cs-field">
+              <span className="cs-fieldLabel">渠道</span>
+              <select className="cs-select" value={channelId} onChange={(event: any) => setChannelId(event.target.value)} aria-label="挂载渠道">
+                {(project?.channelIds ?? []).map((id: string) => {
+                  const channel = channelFor(snapshot.channels, id);
+                  return <option key={id} value={id}>{channel.name}</option>;
+                })}
+              </select>
+            </label>
+            {needsReconfirm ? <div className="cs-formNote">保存后需重新确认当前版本</div> : null}
+          </>
+        ) : (
+          <div className="cs-empty">
+            <div className="cs-emptyTitle">还没有可挂载的内容</div>
+            <div className="cs-emptyText">先生成一篇内容。</div>
+          </div>
+        )}
+      </Modal>
+    );
+  }
+
+  function AssetsPage({ snapshot, runAction, api, onOpenProject }: any) {
+    const allMedia = (snapshot.media ?? []) as MediaGeneration[];
+    const assets = allMedia.filter(item => item.status === 'succeeded' && Boolean(item.fileName));
+    const skills = (snapshot.skills as Skill[]).filter(skill => Boolean(skill.media));
+    const [capability, setCapability] = useState('all');
+    const [usedOnly, setUsedOnly] = useState(false);
+    const [chooserOpen, setChooserOpen] = useState(false);
+    const [runSkillId, setRunSkillId] = useState(null);
+    const [binding, setBinding] = useState(null);
+    const usages: Record<string, Array<{ project: any; channel: any }>> = {};
+    const projectList = (snapshot.projects ?? []) as any[];
+    for (const project of projectList) {
+      for (const attachment of project.attachments ?? []) {
+        (usages[attachment.mediaId] ??= []).push({ project, channel: channelFor(snapshot.channels, attachment.channelId) });
+      }
+    }
+    const counts: Record<string, number> = { all: assets.length, image: 0, video: 0, audio: 0, '3d': 0 };
+    for (const asset of assets) counts[asset.capability] = (counts[asset.capability] ?? 0) + 1;
+    const visible = assets
+      .filter(asset => (capability === 'all' || asset.capability === capability)
+        && (!usedOnly || Boolean(usages[asset.id]?.length)))
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const runSkill = skills.find(skill => skill.id === runSkillId) ?? null;
+
+    return (
+      <div className="cs-page cs-assetsPage">
+        <PageHeading
+          title="素材库"
+          actions={(
+            <button type="button" className="cs-btn cs-btn--primary" onClick={() => setChooserOpen(true)}>
+              <Icon name="sparkle" size={15} /> 生成素材
+            </button>
+          )}
+        />
+        <div className="cs-assetToolbar">
+          <SegmentedControl
+            label="按素材类型筛选"
+            value={capability}
+            onChange={setCapability}
+            options={[
+              { value: 'all', label: '全部', count: counts.all },
+              { value: 'image', label: '图像', count: counts.image },
+              { value: 'video', label: '视频', count: counts.video },
+              { value: 'audio', label: '音频', count: counts.audio },
+              { value: '3d', label: '3D', count: counts['3d'] },
+            ]}
+          />
+          <Switch checked={usedOnly} onChange={setUsedOnly} label="只看已使用" />
+          <span className="cs-assetCount">{visible.length} 个素材</span>
+        </div>
+
+        {visible.length ? (
+          <div className="cs-assetGrid" aria-label="素材列表">
+            {visible.map(asset => {
+              const url = mediaFileUrl(api, asset.id);
+              const linked = usages[asset.id] ?? [];
+              const meta = [
+                asset.width && asset.height ? `${asset.width} × ${asset.height}` : '',
+                asset.durationMs ? `${(asset.durationMs / 1000).toFixed(1)} 秒` : '',
+                asset.format ? asset.format.toUpperCase() : '',
+                mediaShortBytes(asset.bytes),
+              ].filter(Boolean).join(' · ');
+              return (
+                <article className="cs-assetCard" key={asset.id}>
+                  <div className="cs-assetStage">
+                    <span className="cs-assetKind"><Icon name={asset.capability === 'image' ? 'image' : asset.capability === 'video' ? 'video' : asset.capability === 'audio' ? 'audio' : 'cube'} size={13} /> {MEDIA_WORD[asset.capability]}</span>
+                    {asset.capability === 'image' ? (
+                      <img className="cs-assetImage" src={url} alt={asset.prompt || '生成素材'} loading="lazy" />
+                    ) : null}
+                    {asset.capability === 'video' ? (
+                      <video className="cs-assetVideo" src={url} controls preload="metadata" aria-label="素材视频" />
+                    ) : null}
+                    {asset.capability === 'audio' ? (
+                      <div className="cs-assetAudioWrap">
+                        <span className="cs-assetAudioMark"><Icon name="audio" size={28} /></span>
+                        <audio className="cs-assetAudio" src={url} controls preload="metadata" aria-label="素材音频" />
+                      </div>
+                    ) : null}
+                    {asset.capability === '3d' ? (
+                      <div className="cs-asset3d"><Icon name="cube" size={40} /><span>3D 模型 · OBJ / ZIP</span></div>
+                    ) : null}
+                  </div>
+                  <div className="cs-assetBody">
+                    <div className="cs-assetMeta">
+                      <span>{asset.modelLabel}</span>
+                      <span>{relativeTime(asset.createdAt)}</span>
+                    </div>
+                    <div className="cs-assetPrompt" title={asset.prompt}>{asset.prompt}</div>
+                    {meta ? <div className="cs-assetMeta">{meta}</div> : null}
+                    <div className="cs-assetUsage">
+                      {linked.length ? linked.map(({ project, channel }) => (
+                        <button
+                          type="button"
+                          key={`${project.id}-${channel.id}`}
+                          className="cs-assetUse"
+                          onClick={() => onOpenProject(project.id)}
+                          aria-label={`打开《${project.title}》 · ${channel.name}`}
+                        >
+                          <span className="cs-assetUseDot" style={{ '--cs-tone': channel.color } as any} />
+                          {channel.name} · {project.title}
+                        </button>
+                      )) : <span className="cs-assetUnused">未挂载到项目</span>}
+                    </div>
+                    <div className="cs-assetActions">
+                      <button type="button" className="cs-btn cs-btn--sm" onClick={() => setBinding(asset)}>
+                        <Icon name="plus" size={13} /> 用于项目
+                      </button>
+                      <a className="cs-btn cs-btn--sm" href={url} download={asset.fileName ?? true}>
+                        <Icon name="download" size={13} /> 下载
+                      </a>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="cs-empty">
+            <span className="cs-emptyIcon"><Icon name="image" size={22} /></span>
+            <div className="cs-emptyTitle">{assets.length ? '没有匹配的素材' : '还没有素材'}</div>
+            {assets.length ? (
+              <button type="button" className="cs-btn" onClick={() => { setCapability('all'); setUsedOnly(false); }}>清除筛选</button>
+            ) : (
+              <button type="button" className="cs-btn cs-btn--primary" onClick={() => setChooserOpen(true)}>
+                <Icon name="sparkle" size={15} /> 生成第一份素材
+              </button>
+            )}
+          </div>
+        )}
+
+        {chooserOpen ? (
+          <MediaGenerateModal
+            skills={skills}
+            models={snapshot.models ?? []}
+            onClose={() => setChooserOpen(false)}
+            onPick={(skillId: string) => { setChooserOpen(false); setRunSkillId(skillId); }}
+          />
+        ) : null}
+        {runSkill ? (
+          <MediaRunModal
+            key={runSkill.id}
+            skill={runSkill}
+            models={snapshot.models ?? []}
+            media={allMedia}
+            api={api}
+            onClose={() => setRunSkillId(null)}
+            runAction={runAction}
+          />
+        ) : null}
+        {binding ? (
+          <AssetBindModal
+            key={binding.id}
+            record={binding}
+            snapshot={snapshot}
+            runAction={runAction}
+            onClose={() => setBinding(null)}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
   function SkillDebugModal({ skill, sampleDefault, content, onClose, runAction }: any) {
     const [sample, setSample] = useState(sampleDefault || '');
     const [result, setResult] = useState(null);
@@ -1017,7 +1341,7 @@ export function createStudioPages(React: any, core: any) {
                 {models.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
-            <div className="cs-flowScope">模型调用使用 DSH 已保存的凭据；Creator Studio 不读取或保存密钥。</div>
+        <div className="cs-flowScope">凭据由 DSH 提供，Creator Studio 不保存密钥。</div>
           </>
         )}
       </Modal>
@@ -1096,7 +1420,7 @@ export function createStudioPages(React: any, core: any) {
           <span className="cs-fieldLabel">凭据引用（DSH 凭据名）</span>
           <input className="cs-input" value={credentialRef} aria-label="凭据引用" onChange={(event: any) => setCredentialRef(event.target.value)} placeholder="ARK_API_KEY" />
         </label>
-        <div className="cs-flowScope">初始媒体 Skills 调用同类型模型档案。这里只保存凭据引用名；运行时通过 DSH 读取密钥，绝不写入工作区。</div>
+        <div className="cs-flowScope">只保存 DSH 凭据名，不保存密钥。</div>
       </Modal>
     );
   }
@@ -1177,7 +1501,6 @@ export function createStudioPages(React: any, core: any) {
               <Icon name="plus" size={14} /> 新建模型
             </button>
           </div>
-          <div className="cs-flowScope">初始媒体 Skills 调用同类型模型档案；模型保存后可直接在 Skill 页生成。</div>
           {mediaModels.length ? (
             <div className="cs-mediaGrid">
               {mediaModels.map(model => {
@@ -1247,6 +1570,7 @@ export function createStudioPages(React: any, core: any) {
     CapabilitiesPage,
     RoleEditorModal,
     SkillDebugModal,
+    AssetsPage,
     MediaArtifact,
     MediaRunModal,
   };

@@ -91,7 +91,7 @@ describe('workflow step projection', () => {
     run = refreshRun(emptyRun, approved, now);
     expect(run.status).toBe('ready_to_export');
     expect(step(run, 'confirm')).toMatchObject({ status: 'done', detail: '由创作者确认。' });
-    expect(step(run, 'export')).toMatchObject({ status: 'active', detail: '可以导出发布文件。' });
+    expect(step(run, 'export')).toMatchObject({ status: 'active', detail: '可以导出发布包。' });
   });
 
   it('attributes an exported run to its approver', () => {
@@ -104,6 +104,6 @@ describe('workflow step projection', () => {
     const run = refreshRun(emptyRun, exported, now);
     expect(run.status).toBe('completed');
     expect(step(run, 'confirm').detail).toBe('由审稿人确认。');
-    expect(step(run, 'export')).toMatchObject({ status: 'done', detail: '已生成发布文件与 JSON 校验记录。' });
+    expect(step(run, 'export')).toMatchObject({ status: 'done', detail: '已生成发布包、渠道素材与 JSON 校验记录。' });
   });
 });

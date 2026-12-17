@@ -88,6 +88,45 @@ export function createCore(React: any) {
     );
   }
 
+  function SegmentedControl({ label, value, options, onChange }: any) {
+    return (
+      <div className="cs-segmented" role="group" aria-label={label}>
+        {options.map((option: any) => {
+          const active = option.value === value;
+          return (
+            <button
+              type="button"
+              key={option.value}
+              className={`cs-segment${active ? ' cs-segment--active' : ''}`}
+              aria-pressed={active}
+              onClick={() => onChange(option.value)}
+            >
+              {option.icon ? <Icon name={option.icon} size={14} /> : null}
+              <span>{option.label}</span>
+              {option.count !== undefined ? <span className="cs-segmentCount">{option.count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function Switch({ checked, onChange, label, disabled = false }: any) {
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        className={`cs-switch${checked ? ' cs-switch--on' : ''}`}
+        onClick={() => { if (!disabled) onChange(!checked); }}
+        disabled={disabled}
+      >
+        <span className="cs-switchTrack"><span className="cs-switchThumb" /></span>
+        <span>{label}</span>
+      </button>
+    );
+  }
+
   function ScoreRing({ score }: any) {
     const safe = Math.max(0, Math.min(100, Number(score) || 0));
     const tone = safe >= 85 ? 'var(--cs-success)' : safe >= 60 ? 'var(--cs-warn)' : 'var(--cs-error)';
@@ -301,6 +340,8 @@ export function createCore(React: any) {
     StatusBadge,
     RoleAvatar,
     ChannelChip,
+    SegmentedControl,
+    Switch,
     ScoreRing,
     ProjectMiniRow,
     ProjectRowBig,

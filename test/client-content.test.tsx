@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import { makeStudioFixture, type StudioFixture } from './support';
 
@@ -25,7 +25,7 @@ function quietSnapshot() {
 }
 
 describe('OverviewPage', () => {
-  it('shows the focus panel, pipeline, next tasks and activity and routes interactions', () => {
+  it('shows actionable production metrics, a five-column board and recent exports', () => {
     const onOpenProject = vi.fn();
     const onNavigate = vi.fn();
     const onNewProject = vi.fn();
@@ -35,55 +35,67 @@ describe('OverviewPage', () => {
         onOpenProject={onOpenProject}
         onNavigate={onNavigate}
         onNewProject={onNewProject}
+        exportPackageUrl={(id: string) => `/packages/${id}.zip`}
       />,
     );
+    const pending = fx.rich.projects.filter(project => project.status === 'in_review' || project.status === 'needs_changes');
     const waiting = fx.rich.projects.filter(project => project.status === 'in_review');
     const needs = fx.rich.projects.filter(project => project.status === 'needs_changes');
-    const approved = fx.rich.projects.filter(project => project.status === 'approved');
+    const approved = fx.rich.projects.find(project => project.status === 'approved')!;
+    const exported = fx.rich.projects.find(project => project.id === fx.exportedProjectId)!;
+    const latest = fx.rich.exports.find(record => record.publishFiles?.length)!;
     expect(screen.getByRole('heading', { level: 1, name: '总览' })).toBeTruthy();
-    expect(screen.getByText('最近内容')).toBeTruthy();
-    expect(screen.getByText('最近动态')).toBeTruthy();
-    expect(screen.getByText(`确认 ${waiting.length} 篇内容`)).toBeTruthy();
-    expect(screen.getByText(`修改 ${needs.length} 篇内容`)).toBeTruthy();
-    expect(screen.getByText(/发布 \d+ 个 Skill/)).toBeTruthy();
-    expect(screen.getByText(`全部选题`)).toBeTruthy();
-    if (approved.length) expect(screen.getByText(`导出 ${approved.length} 个发布文件`)).toBeTruthy();
+    expect(screen.getByText('生产看板')).toBeTruthy();
+    for (const label of ['待生成', '待修改', '待确认', '已确认', '已导出']) {
+      expect(screen.getByRole('region', { name: label })).toBeTruthy();
+    }
+    expect(within(screen.getByRole('region', { name: '待确认' })).getAllByRole('button', { name: /^打开《/ })).toHaveLength(waiting.length);
+    expect(screen.getByRole('button', { name: /^待处理/ }).textContent).toContain(`待确认 ${waiting.length} · 待修改 ${needs.length}`);
+    expect(screen.getByRole('button', { name: /^待导出/ }).textContent).toContain('1');
 
+    fireEvent.click(within(screen.getByRole('region', { name: '待确认' })).getAllByRole('button', { name: /^打开《/ })[0]);
+    expect(onOpenProject).toHaveBeenCalledWith(waiting[0].id);
+    fireEvent.click(screen.getByRole('button', { name: /^待处理/ }));
+    expect(onOpenProject).toHaveBeenCalledWith(pending[0].id);
+    fireEvent.click(screen.getByRole('button', { name: /^待导出/ }));
+    expect(onOpenProject).toHaveBeenCalledWith(approved.id);
+    fireEvent.click(screen.getByRole('button', { name: /^已导出/ }));
+    expect(onOpenProject).toHaveBeenCalledWith(exported.id);
+    fireEvent.click(screen.getByRole('button', { name: /^素材/ }));
+    expect(onNavigate).toHaveBeenCalledWith('assets');
+    fireEvent.click(screen.getByRole('button', { name: /内容库/ }));
+    expect(onNavigate).toHaveBeenCalledWith('content');
     fireEvent.click(screen.getByRole('button', { name: /新建选题$/ }));
     expect(onNewProject).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: /打开审阅/ }));
-    expect(onOpenProject).toHaveBeenCalledWith(waiting[0].id);
-    fireEvent.click(screen.getByRole('button', { name: /全部内容/ }));
-    expect(onNavigate).toHaveBeenCalledWith('content');
-    fireEvent.click(screen.getByRole('button', { name: /发布 \d+ 个 Skill/ }));
-    expect(onNavigate).toHaveBeenCalledWith('skills');
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`修改 ${needs.length} 篇内容`) }));
-    expect(onOpenProject).toHaveBeenCalledWith(needs[0].id);
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`确认 ${waiting.length} 篇内容`) }));
-    expect(onOpenProject).toHaveBeenCalledWith(waiting[0].id);
-    if (approved.length) {
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`导出 ${approved.length} 个发布文件`) }));
-      expect(onOpenProject).toHaveBeenCalledWith(approved[0].id);
-    }
 
-    const activityButton = container.querySelector('button.cs-activity--v2');
+    const zipLink = screen.getByRole('link', { name: `下载《${latest.title}》完整发布包` });
+    expect(zipLink.getAttribute('href')).toBe(`/packages/${latest.id}.zip`);
+    const recent = within(screen.getByRole('region', { name: '最近导出' }));
+    fireEvent.click(recent.getByRole('button', { name: `打开《${latest.title}》` }));
+    expect(onOpenProject).toHaveBeenCalledWith(latest.projectId);
+    const activityButton = container.querySelector('button.cs-overviewActivity--link');
     expect(activityButton).toBeTruthy();
     fireEvent.click(activityButton!);
-    expect(onOpenProject).toHaveBeenCalled();
+    expect(onOpenProject).toHaveBeenCalledTimes(6);
   });
 
-  it('shows the quiet and empty states and uses fallback hero routes', () => {
+  it('shows quiet and empty states and routes fallback clicks', () => {
     const onOpenProject = vi.fn();
     const onNavigate = vi.fn();
     const onNewProject = vi.fn();
     const quiet = quietSnapshot();
+    quiet.exports = [];
     const { rerender } = render(
       <C.OverviewPage snapshot={quiet} onOpenProject={onOpenProject} onNavigate={onNavigate} onNewProject={onNewProject} />,
     );
-    expect(screen.getByText('没有待确认的内容')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /全部内容/ }));
+    expect(screen.getByRole('button', { name: /^待处理/ }).textContent).toContain('待确认 0 · 待修改 0');
+    expect(screen.getByRole('button', { name: /^待导出/ }).textContent).toContain('0');
+    expect(screen.getByText('还没有发布包')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^待处理/ }));
     expect(onNavigate).toHaveBeenCalledWith('content');
-    fireEvent.click(screen.getAllByRole('button', { name: /新建选题$/ })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /内容库/ }));
+    expect(onNavigate).toHaveBeenCalledWith('content');
+    fireEvent.click(screen.getByRole('button', { name: /新建选题$/ }));
     expect(onNewProject).toHaveBeenCalledTimes(1);
 
     const empty = structuredClone(quiet);
@@ -92,8 +104,28 @@ describe('OverviewPage', () => {
     rerender(<C.OverviewPage snapshot={empty} onOpenProject={onOpenProject} onNavigate={onNavigate} onNewProject={onNewProject} />);
     expect(screen.getByText('还没有内容')).toBeTruthy();
     expect(screen.getByText('暂无动态')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^待处理/ }));
+    expect(onNavigate).toHaveBeenLastCalledWith('content');
+    fireEvent.click(screen.getByRole('button', { name: /^待导出/ }));
+    expect(onNavigate).toHaveBeenLastCalledWith('content');
+    fireEvent.click(screen.getByRole('button', { name: /^已导出/ }));
+    expect(onNavigate).toHaveBeenLastCalledWith('content');
+    fireEvent.click(screen.getByRole('button', { name: /^素材/ }));
+    expect(onNavigate).toHaveBeenCalledWith('assets');
     fireEvent.click(screen.getAllByRole('button', { name: /新建选题$/ })[0]);
     expect(onNewProject).toHaveBeenCalledTimes(2);
+    expect(onOpenProject).not.toHaveBeenCalled();
+  });
+
+  it('shows legacy exports in recent exports without offering a ZIP', () => {
+    const snapshot = structuredClone(fx.rich);
+    const legacy = structuredClone(snapshot.exports[0]);
+    delete legacy.publishFiles;
+    delete legacy.mediaFiles;
+    snapshot.exports = [legacy];
+    render(<C.OverviewPage snapshot={snapshot} onOpenProject={vi.fn()} onNavigate={vi.fn()} onNewProject={vi.fn()} />);
+    expect(screen.getByText(/旧版 JSON/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /完整发布包/ })).toBeNull();
   });
 });
 
@@ -134,6 +166,32 @@ describe('ContentListPage', () => {
     expect(screen.getByText('内容库还是空的')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /新建第一篇内容/ }));
     expect(onNewProject).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches between list and board views and filters projects by channel', () => {
+    const snapshot = structuredClone(fx.rich);
+    snapshot.projects[0].attachments = [{ mediaId: 'media_board', channelId: snapshot.projects[0].channelIds[0], addedAt: '2026-06-01T00:00:00.000Z' }];
+    const channel = snapshot.channels.find(item => {
+      const count = snapshot.projects.filter(project => project.channelIds.includes(item.id)).length;
+      return count > 0 && count < snapshot.projects.length;
+    }) ?? snapshot.channels[0];
+    const expected = snapshot.projects.filter(project => project.channelIds.includes(channel.id));
+    render(<C.ContentListPage snapshot={snapshot} onOpenProject={vi.fn()} onNewProject={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '看板' }));
+    expect(screen.getByLabelText('内容生产看板')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: '内容列表' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('按渠道筛选'), { target: { value: channel.id } });
+    expect(within(screen.getByLabelText('内容生产看板')).getAllByRole('button', { name: /^打开《/ })).toHaveLength(expected.length);
+
+    fireEvent.change(screen.getByLabelText('搜索内容'), { target: { value: '完全匹配不到的关键词' } });
+    expect(screen.getByText('没有找到匹配的内容')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+    expect((screen.getByLabelText('按渠道筛选') as HTMLSelectElement).value).toBe('all');
+    expect((screen.getByLabelText('搜索内容') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: '列表' }));
+    expect(screen.getByRole('region', { name: '内容列表' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^打开《/ })).toHaveLength(snapshot.projects.length);
   });
 });
 
@@ -316,7 +374,7 @@ describe('ProjectDetailPage', () => {
     expect(screen.getAllByText('待修改').length).toBeGreaterThan(0);
     expect(screen.getByText(/标题超过 20 字/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^确认通过$/ })).toBeNull();
-    expect(screen.getByText(/还有 1 个硬问题/)).toBeTruthy();
+    expect(screen.getByText(/1 个硬问题待处理/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /重新审稿/ })[0]);
     expect(runAction).toHaveBeenCalledWith('project.review', { projectId: project.id }, expect.any(String));
   });
@@ -330,7 +388,7 @@ describe('ProjectDetailPage', () => {
     const runAction = vi.fn().mockResolvedValue(response());
     render(<C.ProjectDetailPage snapshot={fx.rich} project={project} onBack={vi.fn()} runAction={runAction} exportUrl={id => `/exports/${id}`} />);
     expect(screen.getByText('渠道稿需要更新')).toBeTruthy();
-    expect(screen.getByText('1 篇渠道稿基于旧母稿，重新生成后再审稿。')).toBeTruthy();
+    expect(screen.getByText('1 篇渠道稿需重新生成')).toBeTruthy();
     expect(screen.getAllByText('需更新')).toHaveLength(1);
     expect(screen.getAllByRole('tab')[0].getAttribute('aria-selected')).toBe('true');
 
@@ -350,8 +408,7 @@ describe('ProjectDetailPage', () => {
     const { unmount } = render(<C.ProjectDetailPage snapshot={fx.rich} project={approved} onBack={vi.fn()} runAction={runAction} exportUrl={id => `/exports/${id}`} />);
     expect(screen.getAllByText('已确认').length).toBeGreaterThan(0);
     expect(screen.getByText(/已由 本地创作者 确认/)).toBeTruthy();
-    expect(screen.getByText(/按渠道生成可直接复制的 TXT 发布稿与发布清单/)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: /导出发布文件/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /导出发布包/ })[0]);
     expect(runAction).toHaveBeenCalledWith('project.export', { projectId: approved.id }, expect.any(String));
     unmount();
 
@@ -375,9 +432,108 @@ describe('ProjectDetailPage', () => {
     delete legacy.publishFiles;
     const snapshot = { ...fx.rich, exports: fx.rich.exports.map(item => item.id === record.id ? legacy : item) };
     render(<C.ProjectDetailPage snapshot={snapshot} project={exported} onBack={vi.fn()} runAction={vi.fn()} exportUrl={id => `/exports/${id}`} />);
-    expect(screen.getByText(/旧版 JSON 导出/)).toBeTruthy();
+    expect(screen.getByText(/旧版导出/)).toBeTruthy();
+    expect(screen.getByText(/JSON 校验记录/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: /发布稿 TXT/ })).toBeNull();
     expect(screen.getByRole('link', { name: '下载 JSON 校验包' }).getAttribute('href')).toBe(`/exports/${record.id}`);
+  });
+
+  it('downloads the complete ZIP and each bound channel asset from an export', () => {
+    const snapshot = structuredClone(fx.rich);
+    const exported = snapshot.projects.find(item => item.id === fx.exportedProjectId)!;
+    const record = structuredClone(snapshot.exports.find(item => item.id === exported.exportId)!);
+    const channelFile = record.publishFiles!.find(file => file.kind === 'channel')!;
+    record.mediaFiles = [{
+      key: `${channelFile.key}:media_cover`, mediaId: 'media_cover', channelId: channelFile.key, channelName: channelFile.label,
+      capability: 'image', fileName: `${record.id}-${channelFile.key}-01-cover.png`, mime: 'image/png', bytes: 2048,
+    }];
+    snapshot.exports = snapshot.exports.map(item => item.id === record.id ? record : item);
+    render(
+      <C.ProjectDetailPage
+        snapshot={snapshot}
+        project={exported}
+        onBack={vi.fn()}
+        runAction={vi.fn()}
+        exportUrl={(id: string, fileKey?: string) => fileKey ? `/exports/${id}/files/${fileKey}` : `/exports/${id}`}
+        exportMediaUrl={(id: string, key: string) => `/exports/${id}/media/${encodeURIComponent(key)}`}
+        exportPackageUrl={(id: string) => `/exports/${id}/package.zip`}
+      />,
+    );
+    expect(screen.getByRole('link', { name: '下载完整发布包 ZIP' }).getAttribute('href')).toBe(`/exports/${record.id}/package.zip`);
+    const assetLink = screen.getByRole('link', { name: new RegExp(`下载${channelFile.label}图像素材`) });
+    expect(assetLink.getAttribute('href')).toBe(`/exports/${record.id}/media/${encodeURIComponent(`${channelFile.key}:media_cover`)}`);
+    expect(screen.getByText(/1 个渠道 · 1 个素材/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: `下载${channelFile.label}发布稿 TXT` }).getAttribute('href')).toBe(`/exports/${record.id}/files/${channelFile.key}`);
+  });
+
+  it('shows channel assets, adds from the library and removes a bound asset', () => {
+    const snapshot = structuredClone(fx.rich);
+    const base = snapshot.projects.find(item => item.status === 'approved')!;
+    const channelId = base.channelIds[0];
+    const channel = snapshot.channels.find(item => item.id === channelId)!;
+    const assetBase = {
+      skillId: 'skill-media-seedream', skillName: '图像生成 · Seedream 5.5', status: 'succeeded' as const,
+      mime: 'image/png', format: 'png', bytes: 4000, createdAt: '2026-06-01T00:00:00.000Z', updatedAt: '2026-06-01T00:00:00.000Z',
+      provider: 'ark', model: 'doubao-seedream-5-5-261028', modelLabel: 'Seedream 5.5',
+      endpoint: 'https://ark.example/api/v3', credentialRef: 'ARK_API_KEY',
+    };
+    snapshot.media = [
+      { ...assetBase, id: 'media_ui_image', skillName: '图像生成 · Seedream 5.5', capability: 'image', prompt: '暖炭桌面封面', fileName: 'media_ui_image.png', width: 800, height: 600 },
+      { ...assetBase, id: 'media_ui_audio', skillName: '音频生成 · Seed Audio 1.5', capability: 'audio', prompt: '开场口播', fileName: 'media_ui_audio.wav', mime: 'audio/wav', format: 'wav' },
+      { ...assetBase, id: 'media_ui_second', capability: 'image', prompt: '第二张配图', fileName: 'media_ui_second.png' },
+    ];
+    const project = {
+      ...base,
+      attachments: [
+        { mediaId: 'media_ui_image', channelId, addedAt: '2026-06-01T00:00:00.000Z' },
+        { mediaId: 'media_ui_audio', channelId, addedAt: '2026-06-01T00:00:00.000Z' },
+      ],
+    };
+    const runAction = vi.fn().mockResolvedValue({ snapshot, result: {} });
+    const onOpenAssets = vi.fn();
+    render(
+      <C.ProjectDetailPage
+        snapshot={snapshot} project={project} onBack={vi.fn()} runAction={runAction}
+        exportUrl={(id: string) => `/exports/${id}`} mediaUrl={(id: string) => `/media/${id}`}
+        onOpenAssets={onOpenAssets}
+      />,
+    );
+    const tray = screen.getByLabelText('渠道素材');
+    expect(within(tray).getByRole('img', { name: '暖炭桌面封面' }).getAttribute('src')).toBe('/media/media_ui_image');
+    expect(within(tray).getByText('首图 · 图像')).toBeTruthy();
+    expect(within(tray).getByText('开场口播')).toBeTruthy();
+    fireEvent.click(within(tray).getByRole('button', { name: /添加素材/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(`为「${channel.name}」添加素材`)).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '已添加图像素材' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '已添加音频素材' })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '添加图像素材' }));
+    expect(runAction).toHaveBeenCalledWith('project.attachMedia', { projectId: project.id, channelId, mediaId: 'media_ui_second' }, '素材已挂到渠道。');
+    fireEvent.click(within(dialog).getByRole('button', { name: '完成' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(within(tray).getByRole('button', { name: '移除素材：暖炭桌面封面' }));
+    expect(runAction).toHaveBeenCalledWith('project.detachMedia', { projectId: project.id, channelId, mediaId: 'media_ui_image' }, '素材已从渠道移除。');
+    expect(onOpenAssets).not.toHaveBeenCalled();
+  });
+
+  it('links to the asset library when a channel has no available assets', () => {
+    const snapshot = structuredClone(fx.rich);
+    snapshot.media = [];
+    const base = snapshot.projects.find(item => item.status === 'approved')!;
+    const onOpenAssets = vi.fn();
+    render(
+      <C.ProjectDetailPage
+        snapshot={snapshot} project={{ ...base, attachments: [] }} onBack={vi.fn()} runAction={vi.fn()}
+        exportUrl={(id: string) => `/exports/${id}`} onOpenAssets={onOpenAssets}
+      />,
+    );
+    expect(screen.getByText('未挂载素材')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /未挂载素材/ }));
+    expect(screen.getByText('还没有可用素材')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /去素材库生成/ }));
+    expect(onOpenAssets).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('handles a missing variant, bilibili empty hashtags, source URLs and missing export records', () => {
@@ -407,29 +563,30 @@ describe('ProjectDetailPage', () => {
     const missingExport = structuredClone(fx.rich.projects.find(item => item.id === fx.exportedProjectId)!);
     delete missingExport.exportId;
     rerender(<C.ProjectDetailPage snapshot={fx.rich} project={missingExport} onBack={vi.fn()} runAction={vi.fn()} exportUrl={id => `/exports/${id}`} />);
-    expect(screen.getByText('导出记录缺失，请重新确认后再导出。')).toBeTruthy();
+    expect(screen.getByText('导出记录缺失')).toBeTruthy();
   });
 });
 
 describe('content edge states', () => {
-  it('shows a needs-changes hero and both queue descriptions', () => {
+  it('summarizes both pending sources in metrics and board regions', () => {
     const onOpenProject = vi.fn();
     const noWaiting = structuredClone(fx.rich);
     noWaiting.projects.forEach(project => { if (project.status === 'in_review') project.status = 'exported'; });
     const first = render(
       <C.OverviewPage snapshot={noWaiting} onOpenProject={onOpenProject} onNavigate={vi.fn()} onNewProject={vi.fn()} />,
     );
-    expect(screen.getByText('需要修改')).toBeTruthy();
-    expect(screen.getByText('修改 1 篇内容')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /继续修改/ }));
+    expect(screen.getByRole('button', { name: /^待处理/ }).textContent).toContain('待确认 0 · 待修改 1');
+    expect(screen.getByRole('region', { name: '待修改' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '打开《需要修复的选题》' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^待处理/ }));
     expect(onOpenProject).toHaveBeenCalledWith(fx.needsProjectId);
     first.unmount();
 
     const noNeeds = structuredClone(fx.rich);
     noNeeds.projects.forEach(project => { if (project.status === 'needs_changes') project.status = 'exported'; });
     render(<C.OverviewPage snapshot={noNeeds} onOpenProject={vi.fn()} onNavigate={vi.fn()} onNewProject={vi.fn()} />);
-    expect(screen.getByText('等你确认')).toBeTruthy();
-    expect(screen.getByText('确认 1 篇内容')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^待处理/ }).textContent).toContain('待确认 1 · 待修改 0');
+    expect(screen.getByRole('region', { name: '待确认' })).toBeTruthy();
   });
 
   it('renders an unknown activity kind with its fallback icon and tone', () => {
@@ -530,21 +687,21 @@ describe('content edge states', () => {
     expect(screen.getByText('硬问题已清零')).toBeTruthy();
     expect(screen.getByText('建议')).toBeTruthy();
     expect(screen.getAllByText('母稿').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('修改完成后重新审稿。')).toBeTruthy();
+    expect(screen.getByText('修改后重新审稿')).toBeTruthy();
 
     const approved = structuredClone(fx.rich.projects.find(project => project.status === 'approved')!);
     approved.approval = { ...approved.approval!, note: '' };
     view.rerender(
       <C.ProjectDetailPage snapshot={fx.rich} project={approved} onBack={vi.fn()} runAction={vi.fn()} exportUrl={id => `/exports/${id}`} />,
     );
-    expect(screen.getByText(/确认已绑定当前版本$/)).toBeTruthy();
+    expect(screen.getByText(/已由 本地创作者 确认/)).toBeTruthy();
 
     const orphan = structuredClone(fx.rich.projects.find(project => project.id === fx.exportedProjectId)!);
     orphan.exportId = 'missing-export';
     view.rerender(
       <C.ProjectDetailPage snapshot={fx.rich} project={orphan} onBack={vi.fn()} runAction={vi.fn()} exportUrl={id => `/exports/${id}`} />,
     );
-    expect(screen.getByText('导出记录缺失，请重新确认后再导出。')).toBeTruthy();
+    expect(screen.getByText('导出记录缺失')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /下载导出包/ })).toBeNull();
   });
 

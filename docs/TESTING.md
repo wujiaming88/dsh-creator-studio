@@ -22,41 +22,43 @@ pnpm verify
 
 | 指标 | 结果 | 门槛 |
 | --- | ---: | ---: |
-| 测试文件 | 18 | — |
-| 测试用例 | 183 / 183 通过 | — |
-| 行覆盖率 | **98.49%** | ≥ 98% |
-| 语句覆盖率 | 97.10% | ≥ 95% |
-| 函数覆盖率 | 98.51% | ≥ 95% |
-| 分支覆盖率 | 91.32% | ≥ 90% |
+| 测试文件 | 20 | — |
+| 测试用例 | 202 / 202 通过 | — |
+| 行覆盖率 | **98.30%** | ≥ 98% |
+| 语句覆盖率 | 96.90% | ≥ 95% |
+| 函数覆盖率 | 97.06% | ≥ 95% |
+| 分支覆盖率 | 90.06% | ≥ 90% |
 
-覆盖率统计范围为 `src/**/*.{ts,tsx}`，排除 `*.d.ts`、`src/shared/types.ts`、`src/client/types.ts` 这些纯类型文件；`dist/` 不参与覆盖率统计（由 `pnpm build` 另验）。分支覆盖率比门槛高 1.29 个百分点，**不要删除测试或增加没有覆盖的防御分支**。门槛没有为了通过而降低。
+覆盖率统计范围为 `src/**/*.{ts,tsx}`，排除 `*.d.ts`、`src/shared/types.ts`、`src/client/types.ts` 这些纯类型文件；`dist/` 不参与覆盖率统计（由 `pnpm build` 另验）。本轮新增素材绑定、导出素材复制、ZIP 写入、素材库 / 看板 / 控件后，分支覆盖率比门槛高 0.06 个百分点；**不要删除测试或增加没有覆盖的防御分支**。门槛没有为了通过而降低。
 
 ### 测试文件分布
 
 | 文件 | 用例 | 重点 |
 | --- | ---: | --- |
 | `test/studio.test.ts` | 21 | seed、v3 数据形态、v1 / v2 迁移、原子持久化、并发队列、生命周期、失效、校验、导出安全、Skill 版本与本地预览、岗位保存、损坏 / IO 状态、异常渠道；发布稿 `publishFiles` 元数据 / TXT 与清单读取 / 标签不重复 / 缺失文件与篡改文件名、旧 JSON 仍可读 |
-| `test/publish-export.test.ts` | 3 | 已确认正文补齐缺失标签并合并已有标签行 / 去重 / 裸 `#` 丢弃；每渠道 TXT 文件头、标题 / 正文 / 摘要字节；清单文件名 / 字数 / 标签数 / 复制说明 / 未绑定媒体边界；缺失或非法确认时间回退 |
+| `test/publish-export.test.ts` | 4 | 已确认正文补齐缺失标签并合并已有标签行 / 去重 / 裸 `#` 丢弃；每渠道 TXT 文件头、标题 / 正文 / 摘要字节；清单文件名 / 字数 / 标签数 / 复制说明 / 未绑定媒体边界；**绑定素材按渠道列在 manifest 摘要下**；缺失或非法确认时间回退 |
 | `test/model-workflow.test.ts` | 17 | DSH bridge 的目录（modelController 优先 / list 降级 / failure）、流式 text-delta / usage / finish 错误 / 空响应 / 同步抛错；模型 prompt 含 workflow 指令 / 岗位 / stable Skill；严格 JSON 解析与规范化；错误不写回、不静默回退；真实引擎路径下的 DSH 生成 / 单渠道重生成；workflow.save 校验；model.catalog / text.save / save / settings.save；v1 迁移；导出带 workflow / generation / generator |
 | `test/media-bridge.test.ts` | 18 | 火山方舟媒体桥（全部 fake fetch）：四类请求构造与端点 / 模型 / 凭据、图像 URL / b64、音频 URL / 时长、视频 / 3D 任务创建与 queued / running / pending / failed / cancelled / expired / succeeded 轮询、下载与 data URL、缺凭据 / resolve 失败 / endpoint 无效 / 网络错 / 非 JSON / 空结果 / 超时 / 未知状态 / 非法数据、usage 与宽高提取、不泄漏密钥 |
 | `test/media-skills.test.ts` | 15 | v2 → v3 迁移与媒体库补种、旧占位槽移除、自定义模型 / Skill 保留、v3 同版本旧岗位文案刷新与持久化、四个初始媒体 Skills 与 Ark 档案、真实引擎的 media.generate / media.refresh（图像 / 音频 / 视频 / 3D 各路径）、pending → succeeded、failed、缺模型 / 缺凭据 / 非法 prompt / URL / 下载失败、任务刷新错误、活动与产物写盘、凭据引用编辑 |
 | `test/workflow.test.ts` | 4 | 三个默认流程、六步运行记录在 idea、needs_changes、stale、in_review、approved、exported 下的派生 |
 | `test/generator.test.ts` | 10 | 字数 / 截断 / 首句 helper、三个渠道与通用渠道、来源 URL、自定义限制、全部审稿错误码与提醒（含 stale_variant）、score / summary |
-| `test/server.test.ts` | 6 | 真实 `node:http` 服务：snapshot（v3）、action、旧 JSON 导出下载、真实媒体 `GET /media/:id`（inline / attachment / MIME / no-store / 404）、**TXT 发布稿 / 发布清单的 Content-Type / attachment / 正文 / 404 / 405**、方法 / 路径 / JSON / 大小 / 状态错误、`StudioError` 500 映射、route 元数据 |
-| `test/api-client.test.ts` | 4 | 同源 snapshot / action、导出 JSON 与 `/files/:key` URL 编码、错误 envelope、JSON 解析失败回退、网络错误、默认 API |
+| `test/server.test.ts` | 7 | 真实 `node:http` 服务：snapshot（v3）、action、旧 JSON 导出下载、真实媒体 `GET /media/:id`（inline / attachment / MIME / no-store / 404）、**TXT 发布稿 / 发布清单的 Content-Type / attachment / 正文 / 404 / 405**、**导出素材 `GET /export/:id/media/:key`、完整 ZIP `GET /export/:id/package.zip` 的 MIME / attachment / 字节 / 404 / 405**、方法 / 路径 / JSON / 大小 / 状态错误、`StudioError` 500 映射、route 元数据 |
+| `test/api-client.test.ts` | 4 | 同源 snapshot / action、导出 JSON 与 `/files/:key` URL 编码、**导出素材 / ZIP URL 编码与默认 API**、错误 envelope、JSON 解析失败回退、网络错误 |
 | `test/host-plugin.test.ts` | 5 | Host `apply` 路由注册 / 释放、`apiPath` 规范化、默认数据根、`DSH_PROFILE_DIR` 分支；可选 DSH 服务不存在时仍可注册 |
 | `test/format.test.ts` | 6 | 状态标签、截断 / 预览、issue 计数、相对时间、阶段索引、LCS diff 与大输入退化 |
 | `test/client-bootstrap.test.ts` | 2 | `__ModuleLoader__` 注册与 factory、DSH `slots.inject` / `register` 元数据 |
-| `test/client-core.test.tsx` | 6 | 图标、徽章 / Avatar / 评分环、两种项目行、Modal 关闭 / 焦点环 / 表单提交、缺省文案回退 |
-| `test/client-content.test.tsx` | 21 | 新总览各状态与空态、内容库搜索 / 过滤 / 空态、四个内容弹窗、生成失败保留已建选题与弹窗、详情页五种状态、过期渠道提示 / 定位 / 单渠道重生成 / remainingStale、失败 / 空字段回退、无渠道状态；已确认主按钮 / 已导出渠道 TXT 与清单链接 / JSON 折叠入口 / 旧记录兼容 |
-| `test/client-studio.test.tsx` | 21 | 流程选择 / 编辑 / 调序 / 保存与失败、岗位创建 / 编辑 / 校验、Skill 选择 / 保存 / 发布 / 回滚 / 本地预览 / 失败保持、引擎切换、文本模型目录弹窗（加载 / 空 / 失败 / 保存 / 失败保持）、媒体模型新建 / 编辑与纯媒体能力校验、渠道规则 |
-| `test/client-media.test.tsx` | 8 | 媒体 Skill 的「初始媒体」标记 / 隐藏本地预览 / 生成按钮；生成弹窗的默认值、空态、禁用态、提交 media.generate、四类真实元素（`<img>` / `<video>` / `<audio>` / 3D 文件包）、历史切换、自动轮询停在非 pending、刷新失败、3D URL、缺失模型提示 |
-| `test/client-app.test.tsx` | 11 | 加载 / 失败重试、全部导航、刷新、默认 API、卸载后的异步回调、toast 错误与自动消失、切页 / 切项目时 `.cs-scroll` 滚动复位、真实引擎驱动的「新建 → 生成 → 确认 → 导出发布文件 → 下载 TXT 发布稿 / 清单」闭环 |
-| `test/design-contract.test.ts` | 5 | DESIGN.md 必需章节与结构化 token；颜色 / 断点 / 布局与 `styles.ts` 的一致性；`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖；AGENTS / README 的截图门禁与 `design:check` 脚本；30 张已提交截图的 PNG 有效性与 `UI-ACCEPTANCE.md` 引用 |
+| `test/client-core.test.tsx` | 7 | 图标、徽章 / Avatar / 评分环、两种项目行、Modal 关闭 / 焦点环 / 表单提交、缺省文案回退、**SegmentedControl / Switch 的按下状态、禁用与切换** |
+| `test/client-content.test.tsx` | 26 | 生产总览指标 / 五列看板 / 最近导出 ZIP 按钮 / 空态与回退路由 / 旧版导出、内容库搜索 / 状态 / 渠道筛选 / 列表 ↔ 看板切换、四个内容弹窗、生成失败保留已建选题与弹窗、详情页五种状态、过期渠道提示 / 定位 / 单渠道重生成 / remainingStale、失败 / 空字段回退、无渠道状态；已确认主按钮 / 已导出渠道 TXT 与清单 / **完整 ZIP 与导出素材链接** / **渠道素材托盘添加 / 移除 / 空态** / JSON 折叠入口 / 旧记录兼容 |
+| `test/client-studio.test.tsx` | 23 | 流程选择 / 编辑 / 调序 / 保存与失败（含岗位 / Skill chips、系统闸门）、岗位创建 / 编辑 / 校验、Skill 选择 / 保存 / 发布 / 回滚 / 本地预览 / 失败保持、**Skill 全部 / 文本 / 媒体筛选与空筛选清除**、引擎切换、文本模型目录弹窗（加载 / 空 / 失败 / 保存 / 失败保持）、媒体模型新建 / 编辑与纯媒体能力校验、渠道规则 |
+| `test/client-media.test.tsx` | 10 | 媒体 Skill 的「初始媒体」标记 / 隐藏本地预览 / 生成按钮；生成弹窗的默认值、空态、禁用态、提交 media.generate、四类真实元素（`<img>` / `<video>` / `<audio>` / 3D 文件包）、历史切换、自动轮询停在非 pending、刷新失败、3D URL、缺失模型提示；**素材库四类预览 / 类型与已使用筛选 / 使用位置跳转 / 用于项目弹窗与重新确认提示 / 空态生成入口** |
+| `test/client-app.test.tsx` | 11 | 加载 / 失败重试、全部导航、刷新、默认 API、卸载后的异步回调、toast 错误与自动消失、切页 / 切项目时 `.cs-scroll` 滚动复位、真实引擎驱动的「新建 → 生成 → 确认 → 导出发布包 → 下载 TXT / ZIP」闭环 |
+| `test/design-contract.test.ts` | 5 | DESIGN.md 必需章节与结构化 token；颜色 / 断点 / 布局与 `styles.ts` 的一致性；`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖；AGENTS / README 的截图门禁与 `design:check` 脚本；41 张已提交截图的 PNG 有效性与 `UI-ACCEPTANCE.md` 引用 |
+| `test/asset-loop.test.ts` | 4 | **Host 资产闭环**：attach / detach 校验、幂等、确认失效、活动文案；导出校验并复制多类型素材原件、`mediaFiles` 元数据、manifest 素材行、完整 ZIP 条目与内容；缺失 / 目录不可读 / 失效素材报错且不产生导出；旧导出不可打包但 JSON 可读；导出后删除素材源文件不影响已导出副本（通过导出后仍可读取副本验证） |
+| `test/publish-archive.test.ts` | 3 | **stored ZIP 写入器**：本地 / 中央目录 / EOCD 头、UTF-8 flag、CRC32、大小与偏移、中文文件名、确定性、非法时间回退、空 / 绝对 / `..` / 反斜杠 / 重名拒绝 |
 
 ### 关键集成验证
 
-`test/client-app.test.tsx` 的闭环用例不是用固定 mock API：它在 jsdom 中创建真实的 `StudioEngine` 临时目录，并以 `ApiLike` 适配器（`engine.snapshot` / `engine.dispatch` / 导出 URL）注入 `App`。用例从 UI 新建选题，等待生成和状态更新，打开确认弹窗提交备注，点击「导出发布文件」，断言小红书 / X / 发布清单的 TXT 链接与折叠的 JSON 入口，并通过 `engine.readExportFile` 读回真实渠道 TXT。这验证了 React 界面与 Host 领域逻辑的同构闭环（本地模板路径），而不仅是分段渲染。
+`test/client-app.test.tsx` 的闭环用例不是用固定 mock API：它在 jsdom 中创建真实的 `StudioEngine` 临时目录，并以 `ApiLike` 适配器（`engine.snapshot` / `engine.dispatch` / 导出 TXT、素材与 ZIP URL）注入 `App`。用例从 UI 新建选题，等待生成和状态更新，打开确认弹窗提交备注，点击「导出发布包」，断言小红书 / X / 发布清单的 TXT 链接、完整 ZIP 入口与折叠的 JSON 入口，并通过 `engine.readExportFile` 读回真实渠道 TXT。这验证了 React 界面与 Host 领域逻辑的同构闭环（本地模板路径），而不仅是分段渲染。`test/asset-loop.test.ts` 进一步在真实 `StudioEngine` 上覆盖素材绑定 → 确认失效 → 重新确认 → 导出素材副本 → 读取素材 / 归档的完整资产链路，并验证 manifest 素材行、旧导出兼容与缺失文件错误。
 
 `test/model-workflow.test.ts` 用 fake `LlmBridge` 驱动真实的 `StudioEngine`：模拟目录、模拟文本块 / usage / finish 错误，断言 DSH prompt 读取流程自动步骤、岗位指令和 stable Skill，模型 JSON 被规范化为母稿 / 渠道稿，单渠道重生成保留母稿，失败时项目和旧数据不被写回；同时验证 DSH 成功与失败路径均不静默回退。真实浏览器 / 真实模型调用不由这个测试替代。
 
@@ -64,7 +66,7 @@ pnpm verify
 
 `test/server.test.ts` 用真实的 Node HTTP server 和 `fetch` 请求，验证了 JSON 错误 envelope、请求方法、1 MiB 上限、导出下载响应头、`StudioError` 映射与 `console.error` 路径，而不是只测 handler 函数的返回值。
 
-`test/design-contract.test.ts` 是文档与实现之间的约束测试：读取 `DESIGN.md` 的 YAML front matter 语义 token、必需章节、断点与布局数值，与 `src/client/styles.ts` 的运行时声明核对；同时检查 `.cs-shell a:not(.cs-btn)` 与主按钮颜色规则、`AGENTS.md` / `README.md` 的截图门禁引用与 30 张 `docs/screenshots/*.png` 的真实 PNG 签名和非空体积。它不替代视觉评审：视觉、层级和逐页判定仍必须看真实 DSH 截图并记录在 `docs/UI-ACCEPTANCE.md`。
+`test/design-contract.test.ts` 是文档与实现之间的约束测试：读取 `DESIGN.md` 的 YAML front matter 语义 token、必需章节、断点与布局数值，与 `src/client/styles.ts` 的运行时声明核对；同时检查 `.cs-shell a:not(.cs-btn)` 与主按钮颜色规则、`AGENTS.md` / `README.md` 的截图门禁引用与 41 张 `docs/screenshots/*.png` 的真实 PNG 签名和非空体积。它不替代视觉评审：视觉、层级和逐页判定仍必须看真实 DSH 截图并记录在 `docs/UI-ACCEPTANCE.md`。
 
 ## 3. 性能基准
 
@@ -78,18 +80,18 @@ pnpm verify
 6. 30 次大状态 `snapshot.read.large`；
 7. 60 次 `skill.debug`（纯本地预览）。
 
-每次操作单独用 `performance.now()` 计时；p95 为升序样本中 `ceil(n * 0.95)` 位置的样本。脚本对每项 p95 做预算断言，任何一项超预算都会设置失败退出码。一次本机实测（63 个项目、30 个导出，数据集 `studio.json` 492.0 KiB）：
+每次操作单独用 `performance.now()` 计时；p95 为升序样本中 `ceil(n * 0.95)` 位置的样本。脚本对每项 p95 做预算断言，任何一项超预算都会设置失败退出码。一次本机实测（63 个项目、30 个导出，数据集 `studio.json` 492.9 KiB）：
 
 | 操作 | 次数 | 均值 (ms) | p95 (ms) | p95 预算 (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| `snapshot.read` | 60 | 0.09 | 0.10 | 100 |
-| `project.create` | 60 | 0.96 | 1.18 | 150 |
-| `project.generate` | 60 | 2.56 | 3.67 | 150 |
-| `project.approve` | 30 | 3.79 | 4.26 | 100 |
-| `project.export` | 30 | 4.64 | 5.09 | 250 |
-| `export.read` | 30 | 0.14 | 0.35 | 100 |
-| `snapshot.read.large` | 30 | 1.09 | 1.16 | 200 |
-| `skill.debug` | 60 | 4.11 | 4.41 | 100 |
+| `snapshot.read` | 60 | 0.11 | 0.21 | 100 |
+| `project.create` | 60 | 1.65 | 4.08 | 150 |
+| `project.generate` | 60 | 4.15 | 7.28 | 150 |
+| `project.approve` | 30 | 6.55 | 9.59 | 100 |
+| `project.export` | 30 | 9.44 | 13.42 | 250 |
+| `export.read` | 30 | 0.15 | 0.45 | 100 |
+| `snapshot.read.large` | 30 | 1.24 | 1.61 | 200 |
+| `skill.debug` | 60 | 7.36 | 9.89 | 100 |
 
 全部预算通过。数字会随机器、磁盘与 Node 版本变化，**不是跨机器 SLA**。本基准没有调用 DSH / 方舟模型，因此这些数字不包含也不代表真实模型推理延迟；`skill.debug` 测量的是本地字符与列表项统计；v3 数据集因新增 `media`（此基准初始为空）与命名字段略有变化。真实媒体调用的耗时另在下一节记录，不纳入 p95 预算。
 
@@ -143,14 +145,22 @@ pnpm verify
 - **真实发现并修复**：导出后 `下载 JSON 内容包` 的 `<a>` 被 `.cs-shell a` 颜色规则压成黑底黑字不可见 → `.cs-shell a:not(.cs-btn)` + design-contract 回归；长内容详情滚动后切页仍保留旧 scrollTop、页头被截掉 → `.cs-scroll` 在 `view / projectId` 变化时复位 + `client-app` 回归。两次修复后重新 build、重载插件并在真实窗口复验（`acceptance-exported.png`、最新 `capabilities.png`）。
 - **范围**：整站旅程真实写入了 profile 的 2 个项目与 revision 历史；未由本轮真实覆盖的模型失败 / 超时 / 非法 JSON、其他模型 / 供应商、新建 / 删除对象、窄屏 / 深色 / 英文 / VoiceOver / 纯键盘、成本与 SLA，见 [evidence/acceptance/README.md](evidence/acceptance/README.md) 与 `docs/UI-ACCEPTANCE.md`。这一节不能替代下面四类媒体专项的真实调用证据，也不能反过来说媒体已验证而文本仍未验证。
 
-### 5.2 发布稿导出真实验收（当前基线，2026-12-17 02:29 CST）
+### 5.2 发布稿导出真实验收（上一轮，2026-12-17 02:29 CST；历史）
+
+> 历史记录。下面「媒体库产物未绑定到项目渠道」的描述已被 5.3 的资产闭环真实验收取代；其余路径与文件证据仍有效。
 
 - **旧记录兼容**：重新 build 并应用插件后，真实窗口打开上一轮的已导出项目 `把复杂工作做简单`（`export_0033e7315bd0`，记录没有 `publishFiles`）。详情页显示「校验记录 v1」与「这是旧版 JSON 导出，没有可直接复制的发布稿。再次确认后可生成 TXT 发布文件。」，只提供下载 JSON 校验包；没有把旧 JSON 说成发布稿。
 - **重新确认生成发布稿**：在真实 UI 编辑小红书渠道稿标题加「（复验）」保存（状态 `in_review`、旧确认 / 导出引用清除），再恢复原标题保存；点「确认通过」并填写「发布稿复验：确认渠道稿件中的标题、正文与标签。」锁定版本。点「导出发布文件」后 Host 写出 `export_3c57eba84cbf`（v2、`generator: dsh-llm`）：新 JSON 校验记录 13,306 B、SHA-256 `6cc8e86a…76b26`，`contentHash` 重算一致；三个 TXT 元数据的字节数与磁盘一致。
 - **真实下载与可复制性**：真实窗口右栏显示「发布文件 v2 · 2 个渠道」、小红书 `TXT · 1669 字节`、X thread `TXT · 1038 字节`、发布清单 `TXT · 1175 字节`；逐个点击 `AXLink` 并经 macOS 保存面板保存到 Downloads，再逐字节复制到仓库并核对与 Host 文件完全相同。小红书 TXT 标题 15 字、正文 464 字 + 4 个标签（`#效率 #团队协作 #时间管理 #工作方法`，各仅 1 次）；X thread 标题 22 字、正文 266 字，已有 `#工作方法 #团队协作`，每个只出现 1 次、没有重复追加；发布清单含版本 / 确认信息 / 各渠道字数与标签数 / 复制步骤 / 不自动发布且不含未绑定媒体文件的说明。文件、SHA-256 与下载过程见 [`docs/evidence/publish-export/README.md`](evidence/publish-export/README.md)，真实窗口截图为 `acceptance-publish-files.png`（30 张之一）。
 - **范围**：发布稿导出只是把已确认渠道稿变成可人工使用的 TXT；不会自动登录或发布到任何平台。媒体库产物未绑定到项目渠道，不能假装已有多媒体投稿包；平台特定格式 / 长度二次校验也没有做。上面的真实路径只覆盖 DSH 文本项目两个渠道与一个清单；完整限制见 [发布稿导出证据](evidence/publish-export/README.md)。
 
-### 5.3 真实媒体专项（上一轮，2026-12-17 01:19–01:26 CST）
+### 5.3 资产闭环真实验收（本轮，2026-12-17 09:58–10:08 CST）
+
+- **真实窗口操作**：`pnpm build` 后经 `plugin_manager` 禁用再启用 `include:creator-studio`（`application: applied`，`warnings: []`）。在真实 DSH Desktop `0.3.0-rc.2` 窗口进入「自媒体工作台」→ 总览（指标 / 五列看板 / 旧版 JSON 兼容）→ 素材库（4 个真实 succeeded 素材、四类预览与类型计数）→ 对图像、音频、视频依次点「用于项目」挂到已确认的本地模板项目 `prj_ea1b0723dc1d` 的小红书图文渠道 → 素材库显示全部使用位置 chips → 从使用位置 chip 打开详情（待确认，渠道素材 3）→「确认通过」填写备注 `资产闭环复验：确认渠道稿与三份绑定素材（图像 / 音频 / 视频）。` →「导出发布包」→ 详情显示发布包 v1 / 1 个渠道 / 3 个素材与 TXT / 各素材字节数 → 点「下载完整发布包」经 macOS 保存面板写出 `export_a223a37e4a67-publish-pack.zip`。
+- **真实文件核对**：ZIP 12,984,603 B，SHA-256 `d97509b970c17fa7983240932a6e5901d46c2394df74df35157a0abe5e0d58a8`；`unzip -t` 无错误，6 个条目（manifest 1,497 B、小红书图文 TXT 884 B、PNG 4,762,637 B、WAV 1,909,070 B、MP4 6,300,868 B、JSON 8,645 B）。解压三份素材与真实 profile `media/` 源文件 SHA-256 逐项一致；JSON `contentHash` 重算一致（`6938e1c5…7227c0`），`generator: studio-local-template-engine`；manifest 列出三份素材及类型、确认时间与备注。旧导出 `export_3c57eba84cbf`（v2）与 `export_0033e7315bd0`（v1，无 `publishFiles`）保留，新导出为 `export_a223a37e4a67`（v1）。真实 profile 的 `prj_ea1b0723dc1d` 现有 3 条 attachments，状态 exported。
+- **真实窗口页面证据**：本轮重截总览（导出后最终态）、内容库列表 / 看板、详情渠道素材 / 导出面板、素材库默认 / 挂载后、创作流、岗位、Skill 筛选、模型与渠道首屏，共 11 张新 `acceptance-*.png`；逐页判定与未验证范围见 `docs/UI-ACCEPTANCE.md`，小型文本证据 / ZIP 清单 / 哈希 / 真实操作流程见 [`docs/evidence/asset-loop/README.md`](evidence/asset-loop/README.md) 和 manifest。本轮未发起新的方舟生成调用；未验证自动发布、平台排版、手动素材排序 / 角色或上传。
+
+### 5.4 真实媒体专项（上一轮，2026-12-17 01:19–01:26 CST）
 
 - **真实 DSH 页面与 4 次真实媒体调用**：2026-12-17 01:19–01:26（Asia/Shanghai）在 DSH Desktop `0.3.0-rc.2`（1512×874、浅色、简体中文）的真实窗口内，经侧栏「自媒体工作台」→ Skill → 对应初始媒体 Skill →「生成媒体」→ 点击「生成图像 / 生成视频 / 生成音频 / 生成 3D」。真实 profile 的 `studio.json` 是 v3；四类能力都返回 succeeded 并写入 `media/`；DSH 凭据 `ARK_API_KEY` 解析成功。点击到界面出现「生成完成」的观察耗时、规格与产物校验如下（均为同一窗口内端到端，不是接口探针）：
 
@@ -172,7 +182,7 @@ pnpm verify
 
 ## 6. 复现提示
 
-- 当前验证命令：`pnpm verify`；其中 `pnpm test:coverage` 已包含设计契约测试与 30 张截图的引用 / PNG 判定。发布稿导出改造后已重新运行并记录数字（2026-12-17 02:38 CST：18 files / 183 tests，行 98.49% / 91.32% 分支，bench 全部预算通过）。
+- 当前验证命令：`pnpm verify`；其中 `pnpm test:coverage` 已包含设计契约测试与 41 张截图的引用 / PNG 判定。资产闭环与控件化改造后已重新运行并记录数字（2026-12-17 10:10 CST：20 files / 202 tests，行 98.30% / 90.06% 分支，bench 全部预算通过）。
 - 若变更 UI：先 `pnpm build`，再在真实 DSH 窗口中重载插件并重新截图；仅修改 `docs/screenshots/` 而没有在 `docs/UI-ACCEPTANCE.md` 写判定不算完成。
 - 若变更模型 / 流程 / 迁移逻辑：至少同步运行 `pnpm typecheck`、`pnpm test:coverage`，并更新本文件的用例分布与实测结果。
 - 自动化测试与基准不得使用真实 DSH profile；只使用 `mkdtemp` 临时目录。真实窗口 / 真实媒体调用会写入真实 profile 并产生第三方费用，只在用户明确授权验收时执行；不要提交任何包含 DSH 侧栏私人信息、账号、密钥值或带签名的临时媒体 URL 的截图 / 文档。真实调用复现前先确认 DSH 凭据引用可用与方舟额度足够；本次真实产物与脱敏 manifest 见 `docs/evidence/media/`。

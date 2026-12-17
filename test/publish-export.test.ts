@@ -69,6 +69,32 @@ describe('publish-ready export files', () => {
     expect(manifest.text).toContain('export_test.json');
   });
 
+  it('lists bound media under their own channel in the manifest', () => {
+    const files = buildPublishExport({
+      ...makeInput(),
+      media: [
+        { channelId: 'xiaohongshu', fileName: 'export_test-xiaohongshu-01-cover.png', capability: 'image' },
+        { channelId: 'xiaohongshu', fileName: 'export_test-xiaohongshu-02-voice.wav', capability: 'audio' },
+        { channelId: 'x', fileName: 'export_test-x-01-clip.mp4', capability: 'video' },
+        { channelId: 'bilibili', fileName: 'not-attached.zip', capability: '3d' },
+      ],
+    });
+    const manifest = files[0].text;
+    const xhsAt = manifest.indexOf('- 小红书图文 → export_test-xiaohongshu.txt');
+    const xhsCoverAt = manifest.indexOf('  · 素材：export_test-xiaohongshu-01-cover.png（图像）');
+    const xhsVoiceAt = manifest.indexOf('  · 素材：export_test-xiaohongshu-02-voice.wav（音频）');
+    const xAt = manifest.indexOf('- X thread → export_test-x.txt');
+    const xClipAt = manifest.indexOf('  · 素材：export_test-x-01-clip.mp4（视频）');
+    expect(xhsAt).toBeGreaterThan(-1);
+    expect(xhsCoverAt).toBeGreaterThan(xhsAt);
+    expect(xhsVoiceAt).toBeGreaterThan(xhsCoverAt);
+    expect(xAt).toBeGreaterThan(xhsVoiceAt);
+    expect(xClipAt).toBeGreaterThan(xAt);
+    expect(manifest).not.toContain('not-attached.zip');
+    expect(manifest).toContain('完整发布包 ZIP');
+    expect(files).toHaveLength(3);
+  });
+
   it('falls back to the export time and local creator when approval metadata is absent or malformed', () => {
     const noApproval = makeInput({ approval: null as any });
     const files = buildPublishExport({ ...noApproval, exportedAt: '2026-01-02T03:04:05.000Z' });

@@ -1,7 +1,13 @@
-import type { ChannelPack, ExportFile, Project, Variant } from '../shared/types';
+import type { ChannelPack, ExportFile, MediaCapability, Project, Variant } from '../shared/types';
 
 export interface BuiltPublishFile extends ExportFile {
   text: string;
+}
+
+export interface PublishMediaSummary {
+  channelId: string;
+  fileName: string;
+  capability: MediaCapability;
 }
 
 export interface PublishExportInput {
@@ -10,7 +16,10 @@ export interface PublishExportInput {
   exportedAt: string;
   project: Project;
   channels: ChannelPack[];
+  media?: PublishMediaSummary[];
 }
+
+const MEDIA_LABELS: Record<MediaCapability, string> = { image: '图像', video: '视频', audio: '音频', '3d': '3D' };
 
 function characters(text: string): number {
   return Array.from(text).length;
@@ -99,6 +108,7 @@ function manifestText(input: PublishExportInput, summaries: string[]): string {
     '3. X thread 没有独立标题栏；标题供归档或首帖参考，正文可直接作为线程文案。',
     '4. 话题标签已并入正文；若正文原本已含标签，不会重复添加。',
     '5. 这是人工发布用的文字稿；Creator Studio 不会自动登录或发布到平台，也不包含未绑定到该渠道的媒体文件。',
+    '6. 已挂载的渠道素材列在对应渠道下面，并与发布清单、JSON 校验记录一起放入完整发布包 ZIP。',
     '',
     '校验文件',
     `- ${input.exportId}.json → 仅用于版本校验 / 归档（contentHash 与 approval），不是发布稿。`,
@@ -127,6 +137,9 @@ export function buildPublishExport(input: PublishExportInput): BuiltPublishFile[
     summaries.push(
       `- ${channel.name} → ${fileName}（标题 ${characters(variant.title)} 字 · 正文 ${characters(variant.body)} 字 · ${normalizeHashtags(variant.hashtags).length} 个标签）`,
     );
+    for (const media of input.media?.filter(item => item.channelId === channel.id) ?? []) {
+      summaries.push(`  · 素材：${media.fileName}（${MEDIA_LABELS[media.capability]}）`);
+    }
   }
   const manifestFileName = `${input.exportId}-manifest.txt`;
   const manifest: BuiltPublishFile = {

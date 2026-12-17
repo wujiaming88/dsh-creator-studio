@@ -31,10 +31,10 @@
 | `roles` | `RoleProfile[]`：名称、标签、说明、工作指令、绑定的 Skill / 工具、颜色、首字母、revision |
 | `workflows` | `Workflow[]`：id / 名称 / 说明 / 六个 `WorkflowStep` / revision / updatedAt。每步有 `kind`、`title`、可选 `roleId`、`instruction`。kind 固定为 research、master、adapt、review、confirm、export。 |
 | `settings` | `{ generationEngine: 'local' \| 'dsh', textModel: TextModelSelection \| null }`；`textModel` 只保存 `{ provider, model, label }`。 |
-| `projects` | 选题：状态、母稿、渠道稿（`stale?`）、review、approval、runId、exportId；可选 `workflowId`、`workflowSnapshot`、`generation`、`masterRevision`、`isSample`。 |
+| `projects` | 选题：状态、母稿、渠道稿（`stale?`）、review、approval、runId、exportId；可选 `workflowId`、`workflowSnapshot`、`generation`、`masterRevision`、`isSample`，以及渠道素材绑定 `attachments?: { mediaId, channelId, addedAt }[]`。 |
 | `runs` | 每次生成创建的六步运行记录；`refreshRun` 从项目状态与对应流程派生步骤状态与提示；记录 `workflowId / workflowName / workflowRevision / engine / modelLabel`。 |
 | `activities` | 最近 60 条动态（新在前）；kind 包含 project / review / approval / export / skill / role / workflow / model / media。 |
-| `exports` | 导出记录：projectId、版本号、JSON 校验文件哈希 / 文件名 / 字节数，以及 `publishFiles`（manifest 与各渠道 TXT 的 key / kind / 文件名 / 字节数）。旧记录可以没有 `publishFiles`。 |
+| `exports` | 导出记录：projectId、版本号、JSON 校验文件哈希 / 文件名 / 字节数，`publishFiles`（manifest 与各渠道 TXT 的 key / kind / 文件名 / 字节数），以及 `mediaFiles?`（导出时复制的素材快照：key=`channelId:mediaId`、mediaId、channelId / channelName、capability、文件名、MIME、字节数）。旧记录可以没有 `publishFiles` / `mediaFiles`；新导出即使没有素材也会写 `mediaFiles: []`。 |
 
 `Project.status`：`idea`（待生成）→ `in_review`（待确认）或 `needs_changes`（待修改）→ `approved`（已确认）→ `exported`（已导出）。
 
@@ -167,6 +167,8 @@
 - `project.requestChanges`：只允许 `in_review` → `needs_changes`，清 approval / exportId，改时间、刷新 run。
 - `project.approve`：只允许 `in_review`；随后 `countErrors(review) > 0` → `REVIEW_BLOCKED`；`!review` → `REVIEW_REQUIRED`；写 `{ by, at, note }`（by 空则「本地创作者」），置 `approved`，刷新 run。没有多人审批 / 会签。
 - `project.export`：只允许 `approved`。
+- `project.attachMedia`：拒绝 `idea`；`channelId` 必须在项目已选渠道中（否则 `VALIDATION_ERROR`）；只接受 `media` 中 `status === 'succeeded'` 且带 `fileName` 的记录；重复挂载同一 `(channelId, mediaId)` 幂等；成功后 `revalidate`（旧确认与 `exportId` 失效），记 media 动态。
+- `project.detachMedia`：只移除当前项目渠道的已绑定素材；未绑定 → `NOT_FOUND`；成功后同样 `revalidate`。素材绑定属于当前内容项目版本，不是全局媒体属性。
 
 `runs` 的六步由流程步骤派生：research / master 在已生成后为 done；adapt 有过期渠道时为 error（提示 n 篇需要重新生成）；review 看硬问题；confirm 在 in_review 时 active、approved/exported done；export 在 approved active / exported done。运行记录只是派生视图。
 
@@ -174,22 +176,26 @@
 
 生产环境使用 `crypto.randomUUID` 与 `Date.now`；测试可注入 `makeId` / `now`，以便断言。所有时间戳是 ISO 字符串。
 
-## 4. 发布稿导出与 JSON 校验记录
+## 4. 发布包导出、素材快照与 JSON 校验记录
 
 `project.export` 仅允许 `approved`：
 
-1. 生成 `exportId`（默认 `export_<12位随机十六进制>`），先 clone 当前 project 作为 `baseBundle.project`（包内状态为 `approved`）。
-2. `baseBundle` 含 `format: 'dsh-creator-studio.export'`、`formatVersion: 1`、`exportedAt`、`project`、选中 `channels`、`approval`、`review`、完整 `workflow` 快照（优先 `workflowSnapshot`，否则当前项目流程）、`generation`（旧数据为 `null` 或本地引擎快照）。
-3. `contentHash = sha256(JSON.stringify(baseBundle))`；再加 `generator: 'dsh-llm' | 'studio-local-template-engine'`，连同末尾换行写入 `exports/<exportId>.json`。
-4. `src/host/publish-export.ts` 的 `buildPublishExport` 为每个有 variant 的选中渠道生成 UTF-8 `.txt`：文件头含项目标题、渠道名、版本、导出编号、确认人与确认时间（北京时间）；`【标题】` 后放 variant.title；`【正文（含话题标签）】` 后放已确认正文，并只补正文中不存在的标签（已有标签行尾则合并到同一行，不重复）。另生成 `manifest`：确认备注、各渠道文件名 / 标题与正文字数 / 标签数、复制说明，以及不会自动发布、不含未绑定媒体文件的边界说明。
-5. 发布 TXT 写入 `exports/<exportId>-<key>.txt`（key 为渠道 ID，清单为 `manifest`）；`ExportRecord.publishFiles` 只保存元数据，不把正文塞进 `studio.json`。同一项目再次从 approved 状态导出则 version 递增（正常情况下导出后状态变为 exported，需重新修改 / 确认后才能再次导出）。
-6. `ExportRecord` 同时记录 JSON 文件字节数与文件 SHA-256；项目置 `exported`、写入 `exportId`、刷新 run、记 activity。
+1. `collectExportMedia` 按 `channels` 顺序遍历当前项目的 `attachments`，只处理当前选中渠道。每条绑定必须是 `status === 'succeeded'` 且带 `fileName` 的素材记录；读取 `<root>/media/` 原件失败（`ENOENT` → `NOT_FOUND`；其他 → `IO_ERROR`）或记录已失效 / 缺失（`INVALID_STATE`）时，整个导出失败，不静默跳过。素材原件复制为 `exports/<exportId>-<channelId>-NN-<原文件名>` 并生成 `ExportMediaFile`（`key = channelId:mediaId`，含渠道名、能力、MIME、字节数）。
+2. clone 当前 project 作为 `baseBundle.project`（包含 `attachments`）。`baseBundle` 含 `format: 'dsh-creator-studio.export'`、`formatVersion: 1`、`exportedAt`、`project`、选中 `channels`、`approval`、`review`、`workflow`（优先 `workflowSnapshot`）与 `generation`；`contentHash = sha256(JSON.stringify(baseBundle))`，JSON 另加 `generator` 与末尾换行后写入 `exports/<exportId>.json`。
+3. `src/host/publish-export.ts` 的 `buildPublishExport` 为每个有 variant 的选中渠道生成 UTF-8 TXT：文件头含项目标题、渠道名、版本、导出编号、确认人与确认时间（北京时间）；`【标题】` 后放 `variant.title`；`【正文（含话题标签）】` 后放已确认正文并只补正文中不存在的标签（已有标签不重复追加）。manifest 列各渠道文件名、标题 / 正文 / 标签统计、复制说明，并在对应渠道摘要下列出 `素材：<导出副本文件名>（图像 / 视频 / 音频 / 3D）`。导出时点没有附件就不会出现素材行。
+4. 渠道稿 TXT、manifest、素材副本都写入 `exports/`；`ExportRecord` 记录 JSON 哈希 / 字节数、`publishFiles`、`mediaFiles`（新导出即使没有素材也为 `[]`）；项目置 `exported`、写入 `exportId`、刷新 run、记 export activity。同一项目重新确认后再导出，`version` 递增，不会覆盖旧导出文件（新 `exportId` 前缀）。
+5. 因为导出时复制素材快照，之后在媒体库追加新素材、移除绑定或替换源文件，不会改变既有导出包；项目再次导出前必须重新确认当前版本。
 
-`readExport(exportId)` 找不到记录抛 `NOT_FOUND`；文件名经 `safeFilePart`（`basename` 一致且不含 `..`）检查，否则抛「导出文件名不安全。」。`readExportFile(exportId, fileKey)` 只在对应导出记录的 `publishFiles` 里按 key 查文件名（不接受任意路径），再读取 TXT；导出记录或 key 不存在抛 `NOT_FOUND`「找不到这个发布文件。」，记录存在但文件不在磁盘抛 `NOT_FOUND`「发布文件不存在。」，非法文件名同样经过安全校验。旧导出没有 `publishFiles` 时 `readExportFile` 返回 `NOT_FOUND`，但旧 JSON `readExport` 仍可用。
+读取与完整性：
 
-Client 详情页「确认与导出」在已确认状态提供「导出发布文件」；导出后先列出每个渠道 TXT 与发布清单的下载链接（带字节数），JSON 收进默认折叠的「版本校验记录（JSON）」。旧记录没有 `publishFiles` 时单独显示「校验记录」及旧版 JSON 导出说明，不伪装成新发布稿。
+- `readExport(exportId)`：读取 JSON 校验记录；找不到记录 / 文件或文件名非法按统一错误码返回。
+- `readExportFile(exportId, fileKey)`：只在记录的 `publishFiles` 中按 key 查文件名并读取 TXT；记录或 key 不存在 → `NOT_FOUND`「找不到这个发布文件。」，磁盘文件不存在 → `NOT_FOUND`「发布文件不存在。」。
+- `readExportMedia(exportId, mediaKey)`：只在记录的 `mediaFiles` 中按 key 查文件名，经 `safeFilePart` 校验后返回 `{ record, file, bytes }`；非法文件名抛「导出文件名不安全。」，找不到记录 / key / 文件均为 `NOT_FOUND`，其他读取失败为 `IO_ERROR`。
+- `readExportArchive(exportId)`：同一校验后组装 ZIP，条目顺序固定为 `publishFiles` → `mediaFiles` → 记录自身的 JSON 校验文件。`src/host/publish-archive.ts` 是无外部依赖的 stored（不压缩）ZIP 写入器：UTF-8 文件名（flag 0x0800）、CRC32、DOS 时间取记录 `createdAt`（非法或早于 1980 回退 1980-01-01）、确定性输出；拒绝空 / 绝对 / `..` / 反斜杠 / 重名条目。旧记录没有 `publishFiles` 时抛 `NOT_FOUND`「这个导出没有可打包的发布文件。」，其 JSON `readExport` 仍可读。
 
-## 5. 动作表（`POST /action`，共 21 个）
+Client 详情页「确认与导出」在已确认状态提供「导出发布包」。导出后先给「下载完整发布包」ZIP，再列每个渠道 TXT（带字节数）及其绑定素材下载，再列发布清单，JSON 收进默认折叠的「版本校验记录（JSON）」。旧记录没有 `publishFiles` 时显示「旧版导出」，只提供原 JSON 校验包，不伪装成新发布包。
+
+## 5. 动作表（`POST /action`，共 23 个）
 
 所有动作返回 `{ snapshot, result }`；下表仅列 `result` 与关键约束。`payload` 不是对象时按 `{}` 处理；字符串字段非字符串按空处理（必填项会因此报 `VALIDATION_ERROR`）。
 
@@ -204,6 +210,8 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布文�
 | `project.requestChanges` | `projectId` | 仅 in_review；清 approval / exportId；`{ projectId }` |
 | `project.approve` | `projectId`, `by?`, `note?` | 仅 in_review 且 0 硬问题；`{ projectId }` |
 | `project.export` | `projectId` | 仅 approved；`{ projectId, exportId }` |
+| `project.attachMedia` | `projectId`, `channelId`, `mediaId` | 仅非 idea；渠道须属于项目；只接受 succeeded 且带 fileName 的媒体；重复绑定幂等；`revalidate` 清除旧确认 / 导出引用；`{ projectId, channelId, mediaId }` |
+| `project.detachMedia` | `projectId`, `channelId`, `mediaId` | 渠道须属于项目且该素材已绑定；`revalidate` 清除旧确认 / 导出引用；未绑定 → `NOT_FOUND`；`{ projectId, channelId, mediaId }` |
 | `skill.saveDraft` | `skillId`, `content`（必填非空） | 只改 draft 与更新时间；`{ skillId }` |
 | `skill.publish` | `skillId`, `note?` | draft 非空且与 stable 不同；新版本号 = 当前最大版本 + 1；更新 stableVersion / stableHistory / draft；note 默认「发布新版本」；`{ skillId, version }` |
 | `skill.rollback` | `skillId` | 要求 stableHistory 至少 2 项；弹出最后一项并回到新的末项；版本记录缺失 → `CORRUPT_STATE`；`{ skillId, version }` |
@@ -229,6 +237,8 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布文�
 | `/creator-studio/api/action` | POST | 读取 JSON（最多 1 MiB，按字节累计）、要求对象、`type` 为非空字符串；`payload` 为非数组对象，否则 `{}`；调 `engine.dispatch` |
 | `/creator-studio/api/export/:id` | GET | `decodeURIComponent(id)` → `readExport` → 下载 JSON 版本校验记录，`Content-Type: application/json; charset=utf-8`，文件名用记录的 `<exportId>.json`；不再是 UI 的主下载入口 |
 | `/creator-studio/api/export/:id/files/:key` | GET | `decodeURIComponent` 后 → `readExportFile` → 下载发布 TXT；`Content-Type: text/plain; charset=utf-8`，`Content-Disposition: attachment; filename="<记录文件名>"`，`Cache-Control: no-store`；key 为渠道 ID 或 `manifest`；非 GET → 405 `Allow: GET`，文件缺失 / 未绑定 → 404 |
+| `/creator-studio/api/export/:id/media/:key` | GET | `readExportMedia` → 按 `ExportMediaFile.mime` 返回原始字节，attachment，文件名用导出副本名；同样带 `no-store` / `nosniff`；非 GET 405，缺失 / 未绑定 404 |
+| `/creator-studio/api/export/:id/package.zip` | GET | `readExportArchive` → `application/zip`，attachment 文件名 `<exportId>-publish-pack.zip`；缺失 / 旧导出无发布文件 404，非 GET 405 |
 | `/creator-studio/api/media/:id` | GET | 按 `mediaId` → `readMedia` → 返回原始字节；`Content-Type` 为记录 MIME（图像 PNG / 音频 WAV / 视频 MP4 / 3D `application/zip`），`Content-Disposition: inline`（3D 为 `attachment`，文件名用记录 fileName），`Content-Length`、`Cache-Control: no-store`、`X-Content-Type-Options: nosniff`；找不到记录 / 文件 404 |
 | 其他 | 任意 | 404 `NOT_FOUND` |
 
@@ -240,13 +250,13 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布文�
 
 ## 7. 客户端结构
 
-- `factory.tsx`：`NAV_ITEMS`（总览、内容、创作流、岗位、Skill、模型与渠道）；`App` 状态包括 snapshot / loading / loadError / busy / toast / view / projectId / newProjectOpen；`runAction(type,payload?,success?)` 是唯一写入口，带 `busyRef` 防重入，成功后替换 snapshot 并按需 toast，失败捕获并显示错误 toast、返回 null；`refresh` 类似；`notify` 与自动消失的 toast。顶栏 engine pill 读取 `snapshot.settings.generationEngine`，显示「本地模板」或「DSH 模型」，busy 时「处理中…」。主区 `.cs-scroll` 的 ref 在 `view` / `projectId` 变化时把 `scrollTop` 复位为 0，避免长详情滚动后切页仍停在旧偏移。
-- `pages-content.tsx`：v2 总览（炭黑焦点面板 + 统计 + 接下来 + 最近内容 / 动态）、内容库、`ProjectDetailPage`，以及新建 / 编辑母稿 / 编辑渠道稿 / 确认弹窗。详情页把 `master`、渠道 `variants`、`review`、`approval`、导出记录映射为布局；渠道 tab 显示「需更新」与过期提示；提供「重新生成」和「定位过期渠道」；`NewProjectModal` 在创建成功但生成失败时保留已建选题与弹窗，让用户打开选题后再处理。
-- `pages-studio.tsx`：`FlowsPage`（流程下拉、名称、六步按钮、深色 inspector、前四步 ↑↓ 调序、保存与最近运行）、`RolesPage` + `RoleEditorModal`、`SkillsPage` + `SkillDebugModal` + `MediaRunModal` / `MediaArtifact`、`CapabilitiesPage`（引擎卡、`TextModelModal`、媒体模型档案 `MediaModelModal`、只读渠道规则）。`SkillsPage` 选中项、草稿文本与 debug 打开状态为本地 state；`MediaRunModal` 按媒体 Skill 展示默认提示词、口播文本或参考图 URL，调用 `media.generate` 提交，pending 时 4 秒后首次自动 `media.refresh`、随后每 5 秒，卸载 / 非 pending 时清除定时器，另有「刷新状态」按钮；成功后用 `api.mediaUrl(mediaId)`（fallback `/creator-studio/api/media/:id`）显示真实 `<img>` / `<video controls>` / `<audio controls>` / 3D 文件包，显示大小 / 规格 / 任务状态与下载链接，并可按历史记录切换。`diffSummary` 是 LCS 简化实现，只用于显示差异计数，不参与保存。
-- `core.tsx`：`Icon`（本地 SVG path 表，无外部图标包）、`Badge` / `StatusBadge` / `RoleAvatar` / `ChannelChip` / `ScoreRing` / `PageHeading` / `Field` / `Modal` / `ProjectMiniRow` / `ProjectRowBig` / `channelFor` / `stableContentOf` / `isSkillDraftChanged`。
+- `factory.tsx`：`NAV_ITEMS`（总览、内容、素材库、创作流、岗位、Skill、模型与渠道）；`App` 状态包括 snapshot / loading / loadError / busy / toast / view / projectId / newProjectOpen；`runAction(type,payload?,success?)` 是唯一写入口，带 `busyRef` 防重入，成功后替换 snapshot 并按需 toast，失败捕获并显示错误 toast、返回 null；`refresh` 类似；`notify` 与自动消失的 toast。顶栏 engine pill 读取 `snapshot.settings.generationEngine`，显示「本地模板」或「DSH 模型」，busy 时「处理中…」。主区 `.cs-scroll` 的 ref 在 `view` / `projectId` 变化时把 `scrollTop` 复位为 0，避免长详情滚动后切页仍停在旧偏移。素材库页接入 `api.mediaUrl`，详情页接入媒体 URL / 导出的单个素材与 ZIP URL。
+- `pages-content.tsx`：`ProjectBoard` + 生产总览（KPI 入口、五列阶段、最近导出 / 动态）、内容库（搜索、状态筛选、渠道筛选、列表 / 看板切换）、`ProjectDetailPage`（含渠道素材托盘、导出 ZIP / 素材链接）、`AssetPickerModal`，以及新建 / 编辑母稿 / 编辑渠道稿 / 确认弹窗。详情页把 `master`、渠道 `variants`、`review`、`approval`、导出记录与 `attachments` 映射为布局；渠道 tab 显示「需更新」与过期提示；提供「重新生成」和「定位过期渠道」；`NewProjectModal` 在创建成功但生成失败时保留已建选题与弹窗，让用户打开选题后再处理。
+- `pages-studio.tsx`：`FlowsPage`（流程下拉、名称、六步按钮、深色 inspector、前四步 ↑↓ 调序、保存与最近运行；用 chips 显示岗位 / 绑定 Skill / 系统闸门）、`RolesPage` + `RoleEditorModal`（显示使用步数）、`SkillsPage` + `SkillDebugModal` + `MediaRunModal` / `MediaArtifact`、`AssetsPage` + `AssetBindModal` + `MediaGenerateModal`（按类型 / 已使用筛选、真实预览、使用位置 chips、用于项目、生成入口）、`CapabilitiesPage`（引擎卡、`TextModelModal`、媒体模型档案 `MediaModelModal`、只读渠道规则）。`SkillsPage` 可按全部 / 文本 / 媒体筛选，选中项、草稿文本与 debug 打开状态为本地 state；`MediaRunModal` 按媒体 Skill 展示默认提示词、口播文本或参考图 URL，调用 `media.generate` 提交，pending 时 4 秒后首次自动 `media.refresh`、随后每 5 秒，卸载 / 非 pending 时清除定时器，另有「刷新状态」按钮；成功后用 `api.mediaUrl(mediaId)`（fallback `/creator-studio/api/media/:id`）显示真实 `<img>` / `<video controls>` / `<audio controls>` / 3D 文件包，显示大小 / 规格 / 任务状态与下载链接，并可按历史记录切换。`diffSummary` 是 LCS 简化实现，只用于显示差异计数，不参与保存。
+- `core.tsx`：`Icon`（本地 SVG path 表，无外部图标包）、`Badge` / `StatusBadge` / `RoleAvatar` / `ChannelChip` / `SegmentedControl` / `Switch` / `ScoreRing` / `PageHeading` / `Field` / `Modal` / `ProjectMiniRow` / `ProjectRowBig` / `channelFor` / `stableContentOf` / `isSkillDraftChanged`。
 - `format.ts`：状态文案、`relativeTime`、`issueBadge`、`stageIndex` 等纯函数。
 - 所有 UI 可见文本为简体中文；没有接入 Client locale 动态切换（插件元数据有中英双语）。属于已知限制。
-- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖、截图门禁引用和 30 张已提交截图的有效性。v2 颜色 / 字体 / 圆角 / 间距 token 集中在 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；媒体生成弹窗沿用 `.cs-modal--wide` 与 `.cs-media*` 共享类，没有新主题 / 新配色；全局 token 修改必须重截所有受影响页面。
+- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖、截图门禁引用和 41 张已提交截图的有效性。v2 颜色 / 字体 / 圆角 / 间距 token 集中在 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；媒体生成弹窗沿用 `.cs-modal--wide` 与 `.cs-media*` 共享类，没有新主题 / 新配色；全局 token 修改必须重截所有受影响页面。
 
 ### 可访问性与交互
 
@@ -258,7 +268,7 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布文�
 ## 8. 明确不在本实现中的内容
 
 - DSH Agent Session / 工具调用 / Agent Preset 编译；文本只做一次性 `llm.stream`，媒体只调用四个初始 Ark Skills 的官方固定接口，不写会话日志，不提供任意供应商 Key 或任意请求体编辑。
-- 图片 / 视频 / 音频 / 3D 生成只支持第 3.3 节列出的固定能力与参数；不支持上传、参考图编辑、图生视频、取消 / 重试队列、批量生成、富媒体编辑或把媒体写入内容稿 / 发布包 / JSON 校验记录（媒体产物尚未绑定到项目渠道）；媒体模型档案不能自定义任意路由或 protocol。
+- 图片 / 视频 / 音频 / 3D 生成只支持第 3.3 节列出的固定能力与参数；生成素材可挂到项目渠道并随发布包导出为原件副本，但不支持上传、参考图编辑、图生视频、取消 / 重试队列、批量生成、裁切 / 转码 / 富媒体编辑、素材角色 / 排序或标签搜索；媒体模型档案不能自定义任意路由或 protocol。
 - 社交平台发布、OAuth、定时任务、平台指标回流。
 - 多用户、权限、并发文件锁、审计日志、多人审批流、成本账本。
 - 内容版本历史 / 撤销、导出包删除 / 批量操作、渠道规则 UI 编辑、Skill 新建 / 删除 / 导入、岗位删除、主题 / 语言切换。

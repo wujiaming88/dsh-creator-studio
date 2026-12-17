@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createClientPlugin } from '../src/client/factory';
 import { makeStudioFixture, type StudioFixture } from './support';
@@ -80,7 +80,8 @@ describe('initial media Skills UI', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /图像生成 · Seedream 5\.5/ }));
     expect(screen.getByText('初始媒体 · 图像')).toBeTruthy();
-    expect(screen.getByText(/媒体 Skill 绑定「图像」模型档案/)).toBeTruthy();
+    expect(screen.getByText('图像模型档案')).toBeTruthy();
+    expect(screen.getByText(/文本作为使用说明/)).toBeTruthy();
     expect(screen.getByRole('button', { name: '生成媒体' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '本地预览' })).toBeNull();
     expect((screen.getByRole('button', { name: /发布 stable/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -88,7 +89,7 @@ describe('initial media Skills UI', () => {
     fireEvent.click(screen.getByRole('button', { name: '生成媒体' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.getByText('Seedream 5.5 · ark')).toBeTruthy();
-    expect(screen.getByText(/固定参数：2K · PNG · 无水印/)).toBeTruthy();
+    expect(screen.getByText(/2K · PNG · 无水印 · 自动入库/)).toBeTruthy();
     const docs = screen.getByRole('link', { name: '官方文档' });
     expect(docs.getAttribute('href')).toBe(skillOf('skill-media-seedream').media!.docsUrl);
 
@@ -250,7 +251,7 @@ describe('media generation pending and 3D UI', () => {
     render(<MediaHarness skill={skillOf('skill-media-seed3d')} initialMedia={[]} runAction={runAction} />);
     expect(screen.queryByLabelText('提示词')).toBeNull();
     expect(screen.queryByLabelText('口播文本')).toBeNull();
-    expect(screen.getByText(/固定参数：medium 细分 · OBJ/)).toBeTruthy();
+    expect(screen.getByText(/medium · OBJ \/ ZIP/)).toBeTruthy();
     expect(screen.getByText('Seed3D 2.0 · ark')).toBeTruthy();
     const generate = screen.getByRole('button', { name: '生成 3D' }) as HTMLButtonElement;
     expect(generate.disabled).toBe(true);
@@ -308,5 +309,99 @@ describe('media generation pending and 3D UI', () => {
     view.unmount();
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
     expect(runAction).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('asset library page', () => {
+  it('previews every media type, filters by type and usage, links usage and opens the bind dialog', async () => {
+    const image = mediaRecord({
+      id: 'media_asset_image', prompt: '暖炭桌面封面', fileName: 'cover.png', mime: 'image/png', format: 'png',
+      bytes: 4096, width: 800, height: 600, modelLabel: 'Seedream 5.5',
+    });
+    const audio = mediaRecord({
+      id: 'media_asset_audio', skillId: 'skill-media-seed-audio', skillName: '音频生成', capability: 'audio', prompt: '开场口播',
+      fileName: 'voice.wav', format: 'wav', mime: 'audio/wav', bytes: 2048, durationMs: 5000, modelLabel: 'Seed Audio 1.5',
+    });
+    const video = mediaRecord({
+      id: 'media_asset_video', skillId: 'skill-media-seedance', skillName: '视频生成', capability: 'video', prompt: '演示短片',
+      fileName: 'clip.mp4', format: 'mp4', mime: 'video/mp4', bytes: 3 * 1024 * 1024, width: 1280, height: 720, durationMs: 5000, modelLabel: 'Seedance 2.0',
+    });
+    const model3d = mediaRecord({
+      id: 'media_asset_3d', skillId: 'skill-media-seed3d', skillName: '3D 生成', capability: '3d', prompt: '立体标志',
+      fileName: 'model.zip', format: 'zip', mime: 'application/zip', bytes: 512, modelLabel: 'Seed3D 2.0',
+    });
+    const pending = mediaRecord({ id: 'media_asset_pending', status: 'pending', prompt: '排队中的素材', fileName: undefined });
+    const snapshot = snapshotWith([image, audio, video, model3d, pending]);
+    const eligible = snapshot.projects.filter(project => project.status !== 'idea' && project.channelIds.length);
+    const defaultProject = eligible[0];
+    const usedProject = eligible[eligible.length - 1];
+    snapshot.projects = snapshot.projects.map(project => project.id === usedProject.id
+      ? { ...project, attachments: [{ mediaId: image.id, channelId: project.channelIds[0], addedAt: '2026-06-01T00:00:00.000Z' }] }
+      : project.id === defaultProject.id
+        ? { ...project, status: 'approved' as const }
+        : project);
+    const channel = snapshot.channels.find(item => item.id === usedProject.channelIds[0])!;
+    const runAction = vi.fn().mockResolvedValue({ snapshot, result: {} });
+    const onOpenProject = vi.fn();
+    const api = customApi();
+    render(<C.AssetsPage snapshot={snapshot} runAction={runAction} api={api} onOpenProject={onOpenProject} />);
+    expect(screen.getByRole('heading', { name: '素材库' })).toBeTruthy();
+    expect(screen.getByText('4 个素材')).toBeTruthy();
+    expect(screen.getAllByText('未挂载到项目')).toHaveLength(3);
+    expect(screen.getByAltText('暖炭桌面封面').getAttribute('src')).toBe('/custom-api/media/media_asset_image');
+    expect(screen.getByLabelText('素材视频')).toBeTruthy();
+    expect(screen.getByLabelText('素材音频')).toBeTruthy();
+    expect(screen.getByText('3D 模型 · OBJ / ZIP')).toBeTruthy();
+    expect(screen.queryByText('排队中的素材')).toBeNull();
+
+    const imageCard = screen.getByAltText('暖炭桌面封面').closest('.cs-assetCard') as HTMLElement;
+    const download = imageCard.querySelector('a[download]')!;
+    expect(download.getAttribute('href')).toBe('/custom-api/media/media_asset_image');
+    expect(download.getAttribute('download')).toBe('cover.png');
+    const usage = screen.getByRole('button', { name: `打开《${usedProject.title}》 · ${channel.name}` });
+    fireEvent.click(usage);
+    expect(onOpenProject).toHaveBeenCalledWith(usedProject.id);
+
+    fireEvent.click(screen.getByRole('button', { name: /^音频/ }));
+    expect(screen.queryByAltText('暖炭桌面封面')).toBeNull();
+    expect(screen.getByLabelText('素材音频')).toBeTruthy();
+    const audioCard = screen.getByLabelText('素材音频').closest('.cs-assetCard') as HTMLElement;
+    fireEvent.click(within(audioCard).getByRole('button', { name: /用于项目/ }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('用于项目')).toBeTruthy();
+    expect((within(dialog).getByLabelText('挂载项目') as HTMLSelectElement).value).toBe(defaultProject.id);
+    expect(within(dialog).getByText('保存后需重新确认当前版本')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '挂到发布包' }));
+    expect(runAction).toHaveBeenCalledWith(
+      'project.attachMedia',
+      { projectId: defaultProject.id, channelId: defaultProject.channelIds[0], mediaId: audio.id },
+      '素材已挂载，请重新确认后导出。',
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('switch', { name: '只看已使用' }));
+    expect(screen.getByText('没有匹配的素材')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+    expect(screen.getByText('4 个素材')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: '只看已使用' }));
+    expect(screen.getByAltText('暖炭桌面封面')).toBeTruthy();
+    expect(screen.queryByLabelText('素材音频')).toBeNull();
+    expect(screen.queryByLabelText('素材视频')).toBeNull();
+    expect(screen.getByText('1 个素材')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: '只看已使用' }));
+    expect(screen.getByText('4 个素材')).toBeTruthy();
+  });
+
+  it('offers generation from the empty state and opens the chosen media Skill', () => {
+    const snapshot = snapshotWith([]);
+    const api = customApi();
+    render(<C.AssetsPage snapshot={snapshot} runAction={vi.fn()} api={api} onOpenProject={vi.fn()} />);
+    expect(screen.getByText('还没有素材')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /生成第一份素材/ }));
+    expect(within(screen.getByRole('dialog')).getByText('生成素材')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /生成图像素材 · 图像生成 · Seedream 5.5/ }));
+    expect(screen.getByLabelText('提示词')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '生成图像' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '官方文档' })).toBeTruthy();
   });
 });

@@ -1376,6 +1376,12 @@
         const basePath = `${base}/export/${encodeURIComponent(exportId)}`;
         return fileKey ? `${basePath}/files/${encodeURIComponent(fileKey)}` : basePath;
       },
+      exportMediaUrl(exportId, mediaKey) {
+        return `${base}/export/${encodeURIComponent(exportId)}/media/${encodeURIComponent(mediaKey)}`;
+      },
+      exportPackageUrl(exportId) {
+        return `${base}/export/${encodeURIComponent(exportId)}/package.zip`;
+      },
       mediaUrl(mediaId) {
         return `${base}/media/${encodeURIComponent(mediaId)}`;
       }
@@ -1421,13 +1427,13 @@
     idea: { label: "\u5F85\u751F\u6210", tone: "neutral", hint: "\u8FD8\u6CA1\u6709\u521D\u7A3F\uFF0C\u5148\u628A\u7B80\u62A5\u5199\u6E05\u695A\u3002" },
     in_review: { label: "\u5F85\u786E\u8BA4", tone: "warning", hint: "\u81EA\u52A8\u6821\u9A8C\u5DF2\u901A\u8FC7\uFF0C\u7B49\u4F60\u786E\u8BA4\u8FD9\u4E2A\u7248\u672C\u3002" },
     needs_changes: { label: "\u5F85\u4FEE\u6539", tone: "danger", hint: "\u6709\u786C\u95EE\u9898\u9700\u8981\u89E3\u51B3\uFF0C\u4FEE\u6539\u540E\u518D\u9001\u5BA1\u3002" },
-    approved: { label: "\u5DF2\u786E\u8BA4", tone: "success", hint: "\u4EBA\u5DE5\u786E\u8BA4\u5DF2\u7ED1\u5B9A\u5230\u8FD9\u4E2A\u7248\u672C\uFF0C\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6\u3002" },
-    exported: { label: "\u5DF2\u5BFC\u51FA", tone: "info", hint: "\u53D1\u5E03\u6587\u4EF6\u5DF2\u751F\u6210\uFF0C\u53EF\u76F4\u63A5\u590D\u5236\u53D1\u5E03\u3002" }
+    approved: { label: "\u5DF2\u786E\u8BA4", tone: "success", hint: "\u53EF\u4EE5\u5BFC\u51FA\u542B\u6E20\u9053\u7D20\u6750\u7684\u53D1\u5E03\u5305\u3002" },
+    exported: { label: "\u5DF2\u5BFC\u51FA", tone: "info", hint: "\u53D1\u5E03\u5305\u5DF2\u751F\u6210\uFF0C\u53EF\u6574\u5305\u4E0B\u8F7D\u3002" }
   };
   var RUN_STATUS = {
     waiting_confirmation: { label: "\u7B49\u5F85\u786E\u8BA4", tone: "warning", hint: "\u5185\u5BB9\u5DF2\u7ECF\u51C6\u5907\u597D\uFF0C\u7B49\u5F85\u521B\u4F5C\u8005\u786E\u8BA4\u3002" },
-    ready_to_export: { label: "\u53EF\u4EE5\u5BFC\u51FA", tone: "success", hint: "\u4EBA\u5DE5\u786E\u8BA4\u5DF2\u5B8C\u6210\uFF0C\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6\u3002" },
-    completed: { label: "\u5DF2\u5B8C\u6210", tone: "info", hint: "\u53D1\u5E03\u6587\u4EF6\u5DF2\u751F\u6210\u5E76\u7559\u6863\u3002" },
+    ready_to_export: { label: "\u53EF\u4EE5\u5BFC\u51FA", tone: "success", hint: "\u4EBA\u5DE5\u786E\u8BA4\u5DF2\u5B8C\u6210\uFF0C\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u5305\u3002" },
+    completed: { label: "\u5DF2\u5B8C\u6210", tone: "info", hint: "\u53D1\u5E03\u5305\u5DF2\u751F\u6210\u5E76\u7559\u6863\u3002" },
     needs_attention: { label: "\u9700\u8981\u5904\u7406", tone: "danger", hint: "\u6709\u786C\u95EE\u9898\u6216\u5185\u5BB9\u88AB\u9000\u56DE\u4FEE\u6539\u3002" }
   };
   var MODEL_CAPABILITY_LABEL = {
@@ -1575,6 +1581,45 @@
           children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cs-chipIcon" }),
             channel.name
+          ]
+        }
+      );
+    }
+    function SegmentedControl({ label, value, options, onChange }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "cs-segmented", role: "group", "aria-label": label, children: options.map((option) => {
+        const active = option.value === value;
+        return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+          "button",
+          {
+            type: "button",
+            className: `cs-segment${active ? " cs-segment--active" : ""}`,
+            "aria-pressed": active,
+            onClick: () => onChange(option.value),
+            children: [
+              option.icon ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: option.icon, size: 14 }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: option.label }),
+              option.count !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cs-segmentCount", children: option.count }) : null
+            ]
+          },
+          option.value
+        );
+      }) });
+    }
+    function Switch({ checked, onChange, label, disabled = false }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        "button",
+        {
+          type: "button",
+          role: "switch",
+          "aria-checked": checked,
+          className: `cs-switch${checked ? " cs-switch--on" : ""}`,
+          onClick: () => {
+            if (!disabled) onChange(!checked);
+          },
+          disabled,
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cs-switchTrack", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cs-switchThumb" }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label })
           ]
         }
       );
@@ -1784,6 +1829,8 @@
       StatusBadge,
       RoleAvatar,
       ChannelChip,
+      SegmentedControl,
+      Switch,
       ScoreRing,
       ProjectMiniRow,
       ProjectRowBig,
@@ -1806,6 +1853,7 @@
       StatusBadge,
       Badge,
       ChannelChip,
+      SegmentedControl,
       ScoreRing,
       ProjectMiniRow,
       ProjectRowBig,
@@ -1821,113 +1869,177 @@
       { value: "exported", label: "\u5DF2\u5BFC\u51FA" },
       { value: "idea", label: "\u5F85\u751F\u6210" }
     ];
-    function OverviewPage({ snapshot, onOpenProject, onNavigate, onNewProject }) {
+    const MEDIA_WORD2 = { image: "\u56FE\u50CF", video: "\u89C6\u9891", audio: "\u97F3\u9891", "3d": "3D" };
+    const BOARD_COLUMNS = [
+      { status: "idea", label: "\u5F85\u751F\u6210" },
+      { status: "needs_changes", label: "\u5F85\u4FEE\u6539" },
+      { status: "in_review", label: "\u5F85\u786E\u8BA4" },
+      { status: "approved", label: "\u5DF2\u786E\u8BA4" },
+      { status: "exported", label: "\u5DF2\u5BFC\u51FA" }
+    ];
+    const ACTIVITY_ICONS = {
+      project: "file",
+      review: "shield",
+      approval: "check",
+      export: "download",
+      skill: "skill",
+      role: "role",
+      workflow: "flow",
+      model: "capability",
+      media: "image"
+    };
+    function ProjectBoard({ projects, channels, onOpenProject }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-board", "aria-label": "\u5185\u5BB9\u751F\u4EA7\u770B\u677F", children: BOARD_COLUMNS.map((column) => {
+        const cards = projects.filter((project) => project.status === column.status).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+        return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: `cs-boardCol cs-boardCol--${column.status}`, "aria-label": column.label, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h3", { className: "cs-boardColHead", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-boardColLabel", children: column.label }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-boardColCount", children: cards.length })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-boardCards", children: [
+            cards.map((project) => {
+              const count = project.variants?.length ?? 0;
+              const attached = project.attachments?.length ?? 0;
+              return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: "cs-boardCard",
+                  onClick: () => onOpenProject(project.id),
+                  "aria-label": `\u6253\u5F00\u300A${project.title}\u300B`,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-boardCardChannels", children: project.channelIds.slice(0, 3).map((id) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ChannelChip, { channel: channelFor2(channels, id), small: true }, id)) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-boardCardTitle", children: project.title }),
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-boardCardFoot", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-boardCardStat", children: count ? `\u6E20\u9053 ${count}` : "\u672A\u751F\u6210" }),
+                      attached ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-boardCardStat", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "image", size: 11 }),
+                        " ",
+                        attached
+                      ] }) : null,
+                      project.review ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-boardScore", title: "\u89C4\u5219\u5BA1\u7A3F\u8BC4\u5206", children: project.review.score }) : null,
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-boardArrow", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 13 }) })
+                    ] })
+                  ]
+                },
+                project.id
+              );
+            }),
+            cards.length ? null : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-boardEmpty", "aria-hidden": "true", children: "\u2014" })
+          ] })
+        ] }, column.status);
+      }) });
+    }
+    function OverviewPage({ snapshot, onOpenProject, onNavigate, onNewProject, exportPackageUrl }) {
       const projects = snapshot.projects;
-      const sorted = [...projects].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+      const pending = projects.filter((project) => project.status === "in_review" || project.status === "needs_changes");
       const waiting = projects.filter((project) => project.status === "in_review");
       const needs = projects.filter((project) => project.status === "needs_changes");
       const approved = projects.filter((project) => project.status === "approved");
       const exported = projects.filter((project) => project.status === "exported");
-      const pendingSkills = snapshot.skills.filter(core.isSkillDraftChanged).length;
-      const pendingTotal = waiting.length + needs.length;
-      const focus = waiting[0] ?? needs[0];
-      const focusChannel = focus ? core.channelFor(snapshot.channels, focus.channelIds[0]) : null;
-      const tasks = [];
-      if (waiting.length) tasks.push({ id: "waiting", icon: "shield", title: `\u786E\u8BA4 ${waiting.length} \u7BC7\u5185\u5BB9`, sub: "\u6821\u9A8C\u5DF2\u901A\u8FC7", onClick: () => onOpenProject(waiting[0].id) });
-      if (needs.length) tasks.push({ id: "needs", icon: "alert", title: `\u4FEE\u6539 ${needs.length} \u7BC7\u5185\u5BB9`, sub: "\u6709\u5F85\u5904\u7406\u7684\u786C\u95EE\u9898", onClick: () => onOpenProject(needs[0].id) });
-      if (approved.length) tasks.push({ id: "approved", icon: "download", title: `\u5BFC\u51FA ${approved.length} \u4E2A\u53D1\u5E03\u6587\u4EF6`, sub: "\u5DF2\u786E\u8BA4", onClick: () => onOpenProject(approved[0].id) });
-      if (pendingSkills) tasks.push({ id: "skills", icon: "skill", title: `\u53D1\u5E03 ${pendingSkills} \u4E2A Skill`, sub: "\u8349\u7A3F\u5DF2\u6539\u597D", onClick: () => onNavigate("skills") });
-      const statItems = [
-        ["\u5F85\u5904\u7406", pendingTotal],
-        ["\u5DF2\u786E\u8BA4", approved.length + exported.length],
-        ["\u5168\u90E8\u9009\u9898", projects.length],
-        ["Skill \u5F85\u53D1\u5E03", pendingSkills]
+      const assets = (snapshot.media ?? []).filter((item) => item.status === "succeeded" && item.fileName);
+      const exports = [...snapshot.exports ?? []].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      const activities = (snapshot.activities ?? []).slice(0, 4);
+      const metrics = [
+        {
+          id: "pending",
+          label: "\u5F85\u5904\u7406",
+          value: pending.length,
+          caption: `\u5F85\u786E\u8BA4 ${waiting.length} \xB7 \u5F85\u4FEE\u6539 ${needs.length}`,
+          onClick: () => pending[0] ? onOpenProject(pending[0].id) : onNavigate("content")
+        },
+        {
+          id: "approved",
+          label: "\u5F85\u5BFC\u51FA",
+          value: approved.length,
+          caption: "\u5DF2\u786E\u8BA4",
+          onClick: () => approved[0] ? onOpenProject(approved[0].id) : onNavigate("content")
+        },
+        {
+          id: "exported",
+          label: "\u5DF2\u5BFC\u51FA",
+          value: exported.length,
+          caption: "\u53D1\u5E03\u5305",
+          onClick: () => exported[0] ? onOpenProject(exported[0].id) : onNavigate("content")
+        },
+        { id: "assets", label: "\u7D20\u6750", value: assets.length, caption: "\u53EF\u7528", onClick: () => onNavigate("assets") }
       ];
       return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-page cs-overviewPage", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PageHeading, { title: "\u603B\u89C8" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-commandRow", "aria-label": "\u5F53\u524D\u5DE5\u4F5C", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusCard", children: [
-            focus ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusKicker", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-liveDot" }),
-                focus.status === "in_review" ? "\u7B49\u4F60\u786E\u8BA4" : "\u9700\u8981\u4FEE\u6539"
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-focusTitle", onClick: () => onOpenProject(focus.id), children: focus.title }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusMeta", children: [
-                focusChannel ? focusChannel.name : "\u672A\u9009\u6E20\u9053",
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-dotSep" }),
-                relativeTime(focus.updatedAt),
-                focusChannel && focus.channelIds.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-dotSep" }),
-                  focus.channelIds.length,
-                  " \u4E2A\u6E20\u9053"
-                ] }) : null
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusActions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--bone", onClick: () => onOpenProject(focus.id), children: [
-                  focus.status === "in_review" ? "\u6253\u5F00\u5BA1\u9605" : "\u7EE7\u7EED\u4FEE\u6539",
-                  " ",
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 15 })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--inkGhost", onClick: onNewProject, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
-                  " \u65B0\u5EFA\u9009\u9898"
-                ] })
-              ] })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusKicker", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-liveDot" }),
-                " \u5F53\u524D\u6E05\u7A7A"
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "cs-focusTitle", children: "\u6CA1\u6709\u5F85\u786E\u8BA4\u7684\u5185\u5BB9" }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-focusActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--bone", onClick: onNewProject, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
-                " \u65B0\u5EFA\u9009\u9898"
-              ] }) })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-focusStats", children: statItems.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-focusStat", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: label }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { children: value })
-            ] }, label)) })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          PageHeading,
+          {
+            title: "\u603B\u89C8",
+            actions: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
+              " \u65B0\u5EFA\u9009\u9898"
+            ] })
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "cs-kpiRow", "aria-label": "\u751F\u4EA7\u6982\u89C8", children: metrics.map((metric) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-kpi", onClick: metric.onClick, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-kpiTop", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: metric.label }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 13 })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("aside", { className: "cs-nextPanel", "aria-label": "\u63A5\u4E0B\u6765", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-overMicro", children: "\u63A5\u4E0B\u6765" }),
-            tasks.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-nextList", children: tasks.map((task, index) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-nextRow", onClick: task.onClick, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-nextNum", children: String(index + 1).padStart(2, "0") }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-nextBody", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-nextTitle", children: task.title }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-nextSub", children: task.sub })
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "chevronRight", size: 15 })
-            ] }, task.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-nextEmpty", children: "\u6CA1\u6709\u5F85\u529E\u3002\u53EF\u4EE5\u7EE7\u7EED\u5199\u4E0B\u4E00\u7A3F\u3002" })
-          ] })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-overviewColumns", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-overviewSection", "aria-label": "\u5185\u5BB9\u6D41\u6C34\u7EBF", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-listHead", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { children: "\u6700\u8FD1\u5185\u5BB9" }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-linkBtn", onClick: () => onNavigate("content"), children: [
-                "\u5168\u90E8\u5185\u5BB9 ",
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 13 })
-              ] })
-            ] }),
-            sorted.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-pipelineList", children: sorted.slice(0, 5).map((project) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectMiniRow, { project, channels: snapshot.channels, onOpen: onOpenProject }, project.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty cs-empty--inline", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u5185\u5BB9" }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u4ECE\u4E00\u4E2A\u5177\u4F53\u7684\u9009\u9898\u5F00\u59CB\u3002" }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
-                " \u65B0\u5EFA\u9009\u9898"
-              ] })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { className: "cs-kpiValue", children: metric.value }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-kpiCaption", children: metric.caption })
+        ] }, metric.id)) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-boardSection", "aria-label": "\u751F\u4EA7\u770B\u677F", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-listHead", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { children: "\u751F\u4EA7\u770B\u677F" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-linkBtn", onClick: () => onNavigate("content"), children: [
+              "\u5185\u5BB9\u5E93 ",
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "arrowRight", size: 13 })
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("aside", { className: "cs-overviewSide", children: [
+          projects.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectBoard, { projects, channels: snapshot.channels, onOpenProject }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u5185\u5BB9" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
+              " \u65B0\u5EFA\u9009\u9898"
+            ] })
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-overviewFooter", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-overviewBlock", "aria-label": "\u6700\u8FD1\u5BFC\u51FA", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-listHead", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { children: "\u6700\u8FD1\u5BFC\u51FA" }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-countMeta", children: [
+                exports.length,
+                " \u4E2A\u53D1\u5E03\u5305"
+              ] })
+            ] }),
+            exports.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-recentExports", children: exports.slice(0, 3).map((record) => {
+              const channelCount = record.publishFiles?.filter((file) => file.kind === "channel").length ?? 0;
+              const mediaCount = record.mediaFiles?.length ?? 0;
+              const archiveUrl = exportPackageUrl && record.publishFiles?.length ? exportPackageUrl(record.id) : null;
+              return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportRow", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-exportRowMain", onClick: () => onOpenProject(record.projectId), "aria-label": `\u6253\u5F00\u300A${record.title}\u300B`, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-exportRowTitle", children: record.title }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-exportRowMeta", children: [
+                    "v",
+                    record.version,
+                    channelCount ? ` \xB7 ${channelCount} \u4E2A\u6E20\u9053` : " \xB7 \u65E7\u7248 JSON",
+                    mediaCount ? ` \xB7 ${mediaCount} \u4E2A\u7D20\u6750` : "",
+                    " \xB7 ",
+                    relativeTime(record.createdAt)
+                  ] })
+                ] }),
+                archiveUrl ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("a", { className: "cs-btn cs-btn--sm", href: archiveUrl, download: true, "aria-label": `\u4E0B\u8F7D\u300A${record.title}\u300B\u5B8C\u6574\u53D1\u5E03\u5305`, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 13 }),
+                  " ZIP"
+                ] }) : null
+              ] }, record.id);
+            }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-overEmpty", children: "\u8FD8\u6CA1\u6709\u53D1\u5E03\u5305" })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-overviewBlock", "aria-label": "\u6700\u8FD1\u52A8\u6001", children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-listHead", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { children: "\u6700\u8FD1\u52A8\u6001" }) }),
-            snapshot.activities.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-activityList", children: snapshot.activities.slice(0, 6).map((activity) => {
-              const content = /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-activityTime", children: relativeTime(activity.at) }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-activityText", children: activity.text })
+            activities.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-overviewActivityList", children: activities.map((activity) => {
+              const body = /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-overviewActivityIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: ACTIVITY_ICONS[activity.kind] ?? "info", size: 13 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-overviewActivityText", title: activity.text, children: previewText(activity.text, 42) }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-overviewActivityTime", children: relativeTime(activity.at) })
               ] });
-              return activity.projectId && snapshot.projects.some((project) => project.id === activity.projectId) ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-activity cs-activity--v2", onClick: () => onOpenProject(activity.projectId), children: content }, activity.id) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-activity cs-activity--v2", children: content }, activity.id);
+              return activity.projectId && projects.some((project) => project.id === activity.projectId) ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-overviewActivity cs-overviewActivity--link", onClick: () => onOpenProject(activity.projectId), children: body }, activity.id) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-overviewActivity", children: body }, activity.id);
             }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-overEmpty", children: "\u6682\u65E0\u52A8\u6001" })
           ] })
         ] })
@@ -1936,13 +2048,15 @@
     function ContentListPage({ snapshot, onOpenProject, onNewProject }) {
       const projects = snapshot.projects;
       const [filter, setFilter] = useState("all");
+      const [channelFilter, setChannelFilter] = useState("all");
+      const [view, setView] = useState("list");
       const [query, setQuery] = useState("");
       const normalized = query.trim().toLowerCase();
       const counts = { all: projects.length };
       for (const option of STATUS_FILTERS) {
         if (option.value !== "all") counts[option.value] = projects.filter((project) => project.status === option.value).length;
       }
-      const visible = projects.filter((project) => (filter === "all" || project.status === filter) && (!normalized || `${project.title}
+      const visible = projects.filter((project) => (filter === "all" || project.status === filter) && (channelFilter === "all" || project.channelIds.includes(channelFilter)) && (!normalized || `${project.title}
 ${project.brief}
 ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
       return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-page", children: [
@@ -1971,26 +2085,52 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-filterPills", role: "group", "aria-label": "\u6309\u72B6\u6001\u7B5B\u9009", children: STATUS_FILTERS.map((option) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
-            "button",
-            {
-              type: "button",
-              className: `cs-filterPill${filter === option.value ? " cs-filterPill--active" : ""}`,
-              onClick: () => setFilter(option.value),
-              "aria-pressed": filter === option.value,
-              children: [
-                option.label,
-                " ",
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-filterCount", children: counts[option.value] ?? 0 })
-              ]
-            },
-            option.value
-          )) })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-contentControls", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+              "select",
+              {
+                className: "cs-select cs-channelFilter",
+                value: channelFilter,
+                onChange: (event) => setChannelFilter(event.target.value),
+                "aria-label": "\u6309\u6E20\u9053\u7B5B\u9009",
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "all", children: "\u5168\u90E8\u6E20\u9053" }),
+                  snapshot.channels.map((channel) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: channel.id, children: channel.name }, channel.id))
+                ]
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+              SegmentedControl,
+              {
+                label: "\u5185\u5BB9\u89C6\u56FE",
+                value: view,
+                onChange: setView,
+                options: [
+                  { value: "list", label: "\u5217\u8868", icon: "file" },
+                  { value: "board", label: "\u770B\u677F", icon: "flow" }
+                ]
+              }
+            )
+          ] })
         ] }),
-        visible.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "cs-projectList", "aria-label": "\u5185\u5BB9\u5217\u8868", children: visible.map((project) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectRowBig, { project, channels: snapshot.channels, onOpen: onOpenProject }, project.id)) }) : projects.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-filterBar cs-filterBar--pills", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-filterPills", role: "group", "aria-label": "\u6309\u72B6\u6001\u7B5B\u9009", children: STATUS_FILTERS.map((option) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+          "button",
+          {
+            type: "button",
+            className: `cs-filterPill${filter === option.value ? " cs-filterPill--active" : ""}`,
+            onClick: () => setFilter(option.value),
+            "aria-pressed": filter === option.value,
+            children: [
+              option.label,
+              " ",
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-filterCount", children: counts[option.value] ?? 0 })
+            ]
+          },
+          option.value
+        )) }) }),
+        visible.length ? view === "board" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectBoard, { projects: visible, channels: snapshot.channels, onOpenProject }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "cs-projectList", "aria-label": "\u5185\u5BB9\u5217\u8868", children: visible.map((project) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectRowBig, { project, channels: snapshot.channels, onOpen: onOpenProject }, project.id)) }) : projects.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "search", size: 21 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u6CA1\u6709\u627E\u5230\u5339\u914D\u7684\u5185\u5BB9" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u6362\u4E2A\u5173\u952E\u8BCD\u8BD5\u8BD5\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
             "button",
             {
@@ -1998,6 +2138,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               className: "cs-btn",
               onClick: () => {
                 setFilter("all");
+                setChannelFilter("all");
                 setQuery("");
               },
               children: "\u6E05\u9664\u7B5B\u9009"
@@ -2006,7 +2147,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "file", size: 21 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u5185\u5BB9\u5E93\u8FD8\u662F\u7A7A\u7684" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyText", children: "\u65B0\u5EFA\u4E00\u4E2A\u9009\u9898\uFF0C\u751F\u6210\u7B2C\u4E00\u7248\u5185\u5BB9\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: onNewProject, children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 15 }),
             " \u65B0\u5EFA\u7B2C\u4E00\u7BC7\u5185\u5BB9"
@@ -2189,7 +2329,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         Modal,
         {
           title: "\u7F16\u8F91\u6BCD\u7A3F",
-          subtitle: "\u6BCD\u7A3F\u662F\u6240\u6709\u6E20\u9053\u7A3F\u7684\u6765\u6E90\u3002\u4FDD\u5B58\u540E\u65E7\u786E\u8BA4\u4E0E\u65E7\u5BFC\u51FA\u7ED1\u5B9A\u4F1A\u5931\u6548\u3002",
+          subtitle: "\u4FDD\u5B58\u540E\u6240\u6709\u6E20\u9053\u7A3F\u9700\u91CD\u65B0\u751F\u6210\u5E76\u786E\u8BA4",
           onClose,
           onSubmit: submit,
           wide: true,
@@ -2236,7 +2376,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         Modal,
         {
           title: `\u7F16\u8F91\u300C${channel.name}\u300D\u6E20\u9053\u7A3F`,
-          subtitle: "\u53EA\u6539\u5F53\u524D\u6E20\u9053\uFF0C\u4E0D\u4F1A\u6539\u52A8\u6BCD\u7A3F\u4E0E\u5176\u4ED6\u6E20\u9053\u3002\u4FDD\u5B58\u540E\u65E7\u786E\u8BA4\u4F1A\u5931\u6548\u3002",
+          subtitle: "\u53EA\u6539\u5F53\u524D\u6E20\u9053\uFF0C\u4FDD\u5B58\u540E\u9700\u91CD\u65B0\u786E\u8BA4",
           onClose,
           onSubmit: submit,
           wide: true,
@@ -2290,7 +2430,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         Modal,
         {
           title: "\u786E\u8BA4\u5F53\u524D\u7248\u672C",
-          subtitle: "\u786E\u8BA4\u4F1A\u7ED1\u5B9A\u6B64\u523B\u7684\u6807\u9898\u3001\u6BCD\u7A3F\u4E0E\u6240\u6709\u6E20\u9053\u7A3F\uFF1B\u4E4B\u540E\u4EFB\u4F55\u7F16\u8F91\u90FD\u4F1A\u8BA9\u8FD9\u6B21\u786E\u8BA4\u5931\u6548\u3002",
+          subtitle: "\u786E\u8BA4\u7ED1\u5B9A\u5F53\u524D\u6807\u9898\u3001\u6BCD\u7A3F\u4E0E\u6E20\u9053\u7A3F",
           onClose,
           onSubmit: submit,
           footer: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
@@ -2318,18 +2458,97 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   className: "cs-textarea",
                   value: note,
                   onChange: (event) => setNote(event.target.value),
-                  placeholder: "\u8BB0\u5F55\u4E3A\u4EC0\u4E48\u53EF\u4EE5\u901A\u8FC7\uFF0C\u65B9\u4FBF\u4E4B\u540E\u56DE\u770B\u3002",
+                  placeholder: "\u53EF\u9009\uFF1A\u8BB0\u5F55\u672C\u6B21\u786E\u8BA4\u4F9D\u636E",
                   "aria-label": "\u786E\u8BA4\u5907\u6CE8",
                   style: { minHeight: 82 }
                 }
               )
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "cs-modalText", children: "\u8BF7\u786E\u8BA4\u4F60\u5DF2\u770B\u8FC7\u6240\u6709\u6E20\u9053\u7A3F\u548C\u5BA1\u7A3F\u63D0\u9192\u3002\u786C\u95EE\u9898\u4E0D\u4F1A\u5141\u8BB8\u786E\u8BA4\uFF0C\u4F46\u63D0\u9192\u4ECD\u9700\u8981\u4F60\u81EA\u5DF1\u5224\u65AD\u3002" })
+            ] })
           ]
         }
       );
     }
-    function ProjectDetailPage({ snapshot, project, onBack, runAction, exportUrl }) {
+    function AssetPickerModal({ snapshot, channel, boundIds, mediaUrl, onAttach, onClose, onOpenAssets }) {
+      const assets = (snapshot.media ?? []).filter((item) => item.status === "succeeded" && Boolean(item.fileName));
+      const [filter, setFilter] = useState("all");
+      const visible = assets.filter((item) => filter === "all" || item.capability === filter).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      const counts = { all: assets.length, image: 0, video: 0, audio: 0, "3d": 0 };
+      for (const asset of assets) counts[asset.capability] = (counts[asset.capability] ?? 0) + 1;
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+        Modal,
+        {
+          title: `\u4E3A\u300C${channel.name}\u300D\u6DFB\u52A0\u7D20\u6750`,
+          onClose,
+          wide: true,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, children: "\u5B8C\u6210" }),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-pickerTools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+              SegmentedControl,
+              {
+                label: "\u6309\u7D20\u6750\u7C7B\u578B\u7B5B\u9009",
+                value: filter,
+                onChange: setFilter,
+                options: [
+                  { value: "all", label: "\u5168\u90E8", count: counts.all },
+                  { value: "image", label: "\u56FE\u50CF", count: counts.image },
+                  { value: "video", label: "\u89C6\u9891", count: counts.video },
+                  { value: "audio", label: "\u97F3\u9891", count: counts.audio },
+                  { value: "3d", label: "3D", count: counts["3d"] }
+                ]
+              }
+            ) }),
+            visible.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-pickerGrid", children: visible.map((record) => {
+              const isBound = boundIds.includes(record.id);
+              return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-pickerItem", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-pickerPreview", children: record.capability === "image" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("img", { src: mediaUrl(record.id), alt: record.prompt || "\u751F\u6210\u7D20\u6750", loading: "lazy" }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: record.capability === "video" ? "video" : record.capability === "audio" ? "audio" : "cube", size: 24 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-pickerInfo", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-pickerPrompt", title: record.prompt, children: previewText(record.prompt, 58) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-pickerMeta", children: [
+                    MEDIA_WORD2[record.capability],
+                    " \xB7 ",
+                    record.modelLabel,
+                    " \xB7 ",
+                    relativeTime(record.createdAt)
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: `cs-btn cs-btn--sm${isBound ? "" : " cs-btn--primary"}`,
+                    disabled: isBound,
+                    onClick: () => onAttach(record.id),
+                    "aria-label": isBound ? `\u5DF2\u6DFB\u52A0${MEDIA_WORD2[record.capability]}\u7D20\u6750` : `\u6DFB\u52A0${MEDIA_WORD2[record.capability]}\u7D20\u6750`,
+                    children: isBound ? "\u5DF2\u6DFB\u52A0" : "\u6DFB\u52A0"
+                  }
+                )
+              ] }, record.id);
+            }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "image", size: 21 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: assets.length ? "\u6CA1\u6709\u5339\u914D\u7684\u7D20\u6750" : "\u8FD8\u6CA1\u6709\u53EF\u7528\u7D20\u6750" }),
+              assets.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-btn", onClick: () => setFilter("all"), children: "\u6E05\u9664\u7B5B\u9009" }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => {
+                onClose();
+                onOpenAssets?.();
+              }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "sparkle", size: 15 }),
+                " \u53BB\u7D20\u6750\u5E93\u751F\u6210"
+              ] })
+            ] })
+          ]
+        }
+      );
+    }
+    function ProjectDetailPage({
+      snapshot,
+      project,
+      onBack,
+      runAction,
+      exportUrl,
+      exportMediaUrl,
+      exportPackageUrl,
+      mediaUrl,
+      onOpenAssets
+    }) {
       const initialChannel = project.channelIds[0] ?? snapshot.channels[0]?.id ?? null;
       const [activeChannelId, setActiveChannelId] = useState(initialChannel);
       const [modal, setModal] = useState(null);
@@ -2349,6 +2568,15 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const manifestFile = publishFiles.find((file) => file.kind === "manifest");
       const stageLabels = ["\u9009\u9898\u7B80\u62A5", "\u751F\u6210\u521D\u7A3F", "\u81EA\u52A8\u5BA1\u7A3F", "\u4EBA\u5DE5\u786E\u8BA4", "\u5BFC\u51FA\u53D1\u5E03"];
       const currentStage = stageIndex(project.status);
+      const attachmentList = (project.attachments ?? []).filter((item) => item.channelId === activeChannel?.id);
+      const channelAssets = attachmentList.map((item) => ({ attachment: item, record: (snapshot.media ?? []).find((media) => media.id === item.mediaId) })).filter((item) => item.record && item.record.status === "succeeded" && item.record.fileName);
+      const firstImageId = channelAssets.find((item) => item.record.capability === "image")?.record.id;
+      const boundIds = attachmentList.map((item) => item.mediaId);
+      const exportMediaFiles = exportRecord?.mediaFiles ?? [];
+      const packageUrl = exportRecord && exportPackageUrl ? exportPackageUrl(exportRecord.id) : null;
+      function assetSrc(mediaId) {
+        return mediaUrl ? mediaUrl(mediaId) : `/creator-studio/api/media/${encodeURIComponent(mediaId)}`;
+      }
       async function startGeneration() {
         await runAction("project.generate", { projectId: project.id }, "\u521D\u7A3F\u5DF2\u751F\u6210\uFF0C\u53EF\u4EE5\u5F00\u59CB\u5BA1\u9605\u3002");
       }
@@ -2359,7 +2587,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         await runAction("project.requestChanges", { projectId: project.id }, "\u5DF2\u9000\u56DE\u4FEE\u6539\uFF0C\u539F\u786E\u8BA4\u4E0D\u4F1A\u751F\u6548\u3002");
       }
       async function exportBundle() {
-        await runAction("project.export", { projectId: project.id }, "\u53D1\u5E03\u6587\u4EF6\u5DF2\u751F\u6210\uFF0C\u53EF\u4EE5\u4E0B\u8F7D\u3002");
+        await runAction("project.export", { projectId: project.id }, "\u53D1\u5E03\u5305\u5DF2\u751F\u6210\uFF0C\u53EF\u4EE5\u4E0B\u8F7D\u3002");
       }
       async function regenerateVariant() {
         if (!activeChannel) return;
@@ -2367,6 +2595,22 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           "project.regenerateVariant",
           { projectId: project.id, channelId: activeChannel.id },
           `\u5DF2\u91CD\u65B0\u751F\u6210\u300C${activeChannel.name}\u300D\u6E20\u9053\u7A3F\u3002`
+        );
+      }
+      async function addAsset(mediaId) {
+        if (!activeChannel) return;
+        await runAction(
+          "project.attachMedia",
+          { projectId: project.id, channelId: activeChannel.id, mediaId },
+          "\u7D20\u6750\u5DF2\u6302\u5230\u6E20\u9053\u3002"
+        );
+      }
+      async function removeAsset(mediaId) {
+        if (!activeChannel) return;
+        await runAction(
+          "project.detachMedia",
+          { projectId: project.id, channelId: activeChannel.id, mediaId },
+          "\u7D20\u6750\u5DF2\u4ECE\u6E20\u9053\u79FB\u9664\u3002"
         );
       }
       function headerAction() {
@@ -2510,6 +2754,39 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     " \u5B57 \xB7 \u6B63\u6587 ",
                     Array.from(variant.body).length,
                     " \u5B57"
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-channelAssets", "aria-label": "\u6E20\u9053\u7D20\u6750", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-channelAssetsHead", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-channelAssetsTitle", children: [
+                        "\u6E20\u9053\u7D20\u6750",
+                        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-attachmentCount", children: channelAssets.length })
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setModal("assets"), children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "plus", size: 13 }),
+                        " \u6DFB\u52A0\u7D20\u6750"
+                      ] })
+                    ] }),
+                    channelAssets.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-attachmentGrid", children: channelAssets.map(({ record }) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-attachment", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-attachmentThumb", children: record.capability === "image" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("img", { src: assetSrc(record.id), alt: record.prompt || "\u6E20\u9053\u7D20\u6750", loading: "lazy" }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: record.capability === "video" ? "video" : record.capability === "audio" ? "audio" : "cube", size: 19 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-attachmentBody", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-attachmentName", title: record.prompt, children: record.prompt }),
+                        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-attachmentMeta", children: record.id === firstImageId ? `\u9996\u56FE \xB7 ${MEDIA_WORD2[record.capability]}` : MEDIA_WORD2[record.capability] })
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "cs-iconButton cs-attachmentRemove",
+                          onClick: () => removeAsset(record.id),
+                          "aria-label": `\u79FB\u9664\u7D20\u6750\uFF1A${record.prompt}`,
+                          title: "\u79FB\u9664\u7D20\u6750",
+                          children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "close", size: 13 })
+                        }
+                      )
+                    ] }, record.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-attachmentEmpty", onClick: () => setModal("assets"), children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "image", size: 15 }),
+                      " \u672A\u6302\u8F7D\u7D20\u6750"
+                    ] })
                   ] })
                 ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "file", size: 21 }) }),
@@ -2559,7 +2836,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 project.status === "in_review" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmLabel", children: "\u4E0B\u4E00\u6B65" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmTitle", children: "\u7B49\u5F85\u4F60\u786E\u8BA4" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: "\u901A\u8BFB\u6BCD\u7A3F\u4E0E\u6E20\u9053\u7A3F\uFF0C\u786E\u8BA4\u5F53\u524D\u7248\u672C\u3002" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-confirmActions", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setModal("approve"), children: [
                       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "shield", size: 15 }),
@@ -2571,7 +2847,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 project.status === "needs_changes" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmLabel", children: "\u4E0B\u4E00\u6B65" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmTitle", children: staleVariants.length ? "\u6E20\u9053\u7A3F\u9700\u8981\u66F4\u65B0" : "\u8FD8\u6709\u5185\u5BB9\u5F85\u4FEE\u6539" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: staleVariants.length ? `${staleVariants.length} \u7BC7\u6E20\u9053\u7A3F\u57FA\u4E8E\u65E7\u6BCD\u7A3F\uFF0C\u91CD\u65B0\u751F\u6210\u540E\u518D\u5BA1\u7A3F\u3002` : errors ? `\u8FD8\u6709 ${errors} \u4E2A\u786C\u95EE\u9898\u3002` : "\u4FEE\u6539\u5B8C\u6210\u540E\u91CD\u65B0\u5BA1\u7A3F\u3002" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: staleVariants.length ? `${staleVariants.length} \u7BC7\u6E20\u9053\u7A3F\u9700\u91CD\u65B0\u751F\u6210` : errors ? `${errors} \u4E2A\u786C\u95EE\u9898\u5F85\u5904\u7406` : "\u4FEE\u6539\u540E\u91CD\u65B0\u5BA1\u7A3F" }),
                   staleVariants.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setActiveChannelId(staleVariants[0].channelId), children: "\u5B9A\u4F4D\u8FC7\u671F\u6E20\u9053" }) }) : null,
                   project.review && !errors ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: rerunReview, children: "\u91CD\u65B0\u5BA1\u7A3F" }) }) : null
                 ] }) : null,
@@ -2584,52 +2860,83 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-approvalNote", children: [
                     relativeTime(project.approval.at),
-                    " \xB7 \u786E\u8BA4\u5DF2\u7ED1\u5B9A\u5F53\u524D\u7248\u672C",
                     project.approval.note ? ` \xB7 \u201C${project.approval.note}\u201D` : ""
                   ] })
                 ] }) : null,
-                project.status === "approved" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-publishHint", children: "\u6309\u6E20\u9053\u751F\u6210\u53EF\u76F4\u63A5\u590D\u5236\u7684 TXT \u53D1\u5E03\u7A3F\u4E0E\u53D1\u5E03\u6E05\u5355\uFF1BJSON \u4EC5\u7559\u4F5C\u7248\u672C\u6821\u9A8C\u3002" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: exportBundle, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
-                    " \u5BFC\u51FA\u53D1\u5E03\u6587\u4EF6"
-                  ] }) })
-                ] }) : null,
+                project.status === "approved" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: exportBundle, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
+                  " \u5BFC\u51FA\u53D1\u5E03\u5305"
+                ] }) }) : null,
                 project.status === "exported" ? exportRecord ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-exportBox", children: publishFiles.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportName", children: [
-                    "\u53D1\u5E03\u6587\u4EF6 v",
-                    exportRecord.version,
-                    " \xB7 ",
-                    channelFiles.length,
-                    " \u4E2A\u6E20\u9053"
+                    "\u53D1\u5E03\u5305 v",
+                    exportRecord.version
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportMeta", children: [
-                    relativeTime(exportRecord.createdAt),
-                    " \xB7 \u5DF2\u786E\u8BA4\u7248\u672C\uFF0C\u53EF\u76F4\u63A5\u590D\u5236\u53D1\u5E03"
+                    channelFiles.length,
+                    " \u4E2A\u6E20\u9053 \xB7 ",
+                    exportMediaFiles.length,
+                    " \u4E2A\u7D20\u6750 \xB7 ",
+                    relativeTime(exportRecord.createdAt)
                   ] }),
+                  packageUrl ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+                    "a",
+                    {
+                      className: "cs-btn cs-btn--primary cs-publishZip",
+                      href: packageUrl,
+                      download: true,
+                      "aria-label": "\u4E0B\u8F7D\u5B8C\u6574\u53D1\u5E03\u5305 ZIP",
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
+                        " \u4E0B\u8F7D\u5B8C\u6574\u53D1\u5E03\u5305"
+                      ]
+                    }
+                  ) : null,
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-publishList", children: [
-                    channelFiles.map((file) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
-                      "a",
-                      {
-                        className: "cs-publishFile",
-                        href: exportUrl(exportRecord.id, file.key),
-                        download: true,
-                        "aria-label": `\u4E0B\u8F7D${file.label}\u53D1\u5E03\u7A3F TXT`,
-                        children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMain", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 14 }),
-                            " ",
-                            file.label
-                          ] }),
-                          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMeta", children: [
-                            "TXT \xB7 ",
-                            file.bytes,
-                            " \u5B57\u8282"
-                          ] })
-                        ]
-                      },
-                      file.key
-                    )),
+                    channelFiles.map((file) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-publishGroup", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+                        "a",
+                        {
+                          className: "cs-publishFile",
+                          href: exportUrl(exportRecord.id, file.key),
+                          download: true,
+                          "aria-label": `\u4E0B\u8F7D${file.label}\u53D1\u5E03\u7A3F TXT`,
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMain", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "file", size: 14 }),
+                              " ",
+                              file.label
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMeta", children: [
+                              "TXT \xB7 ",
+                              file.bytes,
+                              " B"
+                            ] })
+                          ]
+                        }
+                      ),
+                      exportMediaFiles.filter((media) => media.channelId === file.key).map((media) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+                        "a",
+                        {
+                          className: "cs-publishMediaFile",
+                          href: exportMediaUrl ? exportMediaUrl(exportRecord.id, media.key) : "#",
+                          download: true,
+                          "aria-label": `\u4E0B\u8F7D${file.label}${MEDIA_WORD2[media.capability]}\u7D20\u6750 ${media.fileName}`,
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: media.capability === "image" ? "image" : media.capability === "video" ? "video" : media.capability === "audio" ? "audio" : "cube", size: 13 }),
+                              " ",
+                              MEDIA_WORD2[media.capability]
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishMediaBytes", children: [
+                              media.bytes,
+                              " B"
+                            ] })
+                          ]
+                        },
+                        media.key
+                      ))
+                    ] }, file.key)),
                     manifestFile ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
                       "a",
                       {
@@ -2646,13 +2953,12 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-publishFileMeta", children: [
                             "TXT \xB7 ",
                             manifestFile.bytes,
-                            " \u5B57\u8282"
+                            " B"
                           ] })
                         ]
                       }
                     ) : null
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-publishHint", children: "\u6253\u5F00\u5BF9\u5E94\u6E20\u9053\u7684 .txt\uFF0C\u5206\u522B\u590D\u5236\u3010\u6807\u9898\u3011\u548C\u3010\u6B63\u6587\uFF08\u542B\u8BDD\u9898\u6807\u7B7E\uFF09\u3011\u3002\u4E0D\u4F1A\u81EA\u52A8\u53D1\u5E03\u5230\u5E73\u53F0\u3002" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("details", { className: "cs-audit", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("summary", { children: "\u7248\u672C\u6821\u9A8C\u8BB0\u5F55\uFF08JSON\uFF09" }),
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-auditBody", children: [
@@ -2660,7 +2966,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                         exportRecord.fileName,
                         " \xB7 ",
                         exportRecord.bytes,
-                        " \u5B57\u8282 \xB7 sha256 ",
+                        " B \xB7 sha256 ",
                         exportRecord.hash.slice(0, 12),
                         "\u2026"
                       ] }),
@@ -2669,32 +2975,39 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   ] })
                 ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportName", children: [
-                    "\u6821\u9A8C\u8BB0\u5F55 v",
-                    exportRecord.version,
-                    " \xB7 ",
-                    exportRecord.fileName
+                    "\u65E7\u7248\u5BFC\u51FA v",
+                    exportRecord.version
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-exportMeta", children: [
-                    relativeTime(exportRecord.createdAt),
-                    " \xB7 ",
+                    "JSON \u6821\u9A8C\u8BB0\u5F55 \xB7 ",
                     exportRecord.bytes,
-                    " \u5B57\u8282 \xB7 sha256 ",
-                    exportRecord.hash.slice(0, 12),
-                    "\u2026"
+                    " B \xB7 ",
+                    relativeTime(exportRecord.createdAt)
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-publishHint", children: "\u8FD9\u662F\u65E7\u7248 JSON \u5BFC\u51FA\uFF0C\u6CA1\u6709\u53EF\u76F4\u63A5\u590D\u5236\u7684\u53D1\u5E03\u7A3F\u3002\u518D\u6B21\u786E\u8BA4\u540E\u53EF\u751F\u6210 TXT \u53D1\u5E03\u6587\u4EF6\u3002" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmActions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("a", { className: "cs-btn cs-btn--primary", href: exportUrl(exportRecord.id), download: true, children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "download", size: 15 }),
                     " \u4E0B\u8F7D JSON \u6821\u9A8C\u5305"
                   ] }) })
-                ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: "\u5BFC\u51FA\u8BB0\u5F55\u7F3A\u5931\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4\u540E\u518D\u5BFC\u51FA\u3002" }) : null
+                ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-confirmText", children: "\u5BFC\u51FA\u8BB0\u5F55\u7F3A\u5931" }) : null
               ] })
             ] })
           ] })
         ] }),
         modal === "master" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(MasterEditModal, { project, onClose: () => setModal(null), runAction }) : null,
         modal === "variant" && variant && activeChannel ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(VariantEditModal, { project, variant, channel: activeChannel, onClose: () => setModal(null), runAction }) : null,
-        modal === "approve" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ApproveModal, { project, onClose: () => setModal(null), runAction }) : null
+        modal === "approve" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ApproveModal, { project, onClose: () => setModal(null), runAction }) : null,
+        modal === "assets" && activeChannel ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          AssetPickerModal,
+          {
+            snapshot,
+            channel: activeChannel,
+            boundIds,
+            mediaUrl: assetSrc,
+            onAttach: addAsset,
+            onClose: () => setModal(null),
+            onOpenAssets
+          }
+        ) : null
       ] });
     }
     return {
@@ -2713,10 +3026,10 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
   var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
   var MEDIA_WORD = { image: "\u56FE\u50CF", video: "\u89C6\u9891", audio: "\u97F3\u9891", "3d": "3D" };
   var MEDIA_SPEC_LINE = {
-    image: "\u56FA\u5B9A\u53C2\u6570\uFF1A2K \xB7 PNG \xB7 \u65E0\u6C34\u5370\u3002\u7ED3\u679C\u4F1A\u4FDD\u5B58\u5230\u672C\u5730\u5A92\u4F53\u5E93\u3002",
-    video: "\u56FA\u5B9A\u53C2\u6570\uFF1A720p \xB7 16:9 \xB7 5 \u79D2\u3002\u751F\u6210\u4E2D\u53EF\u5173\u95ED\u7A97\u53E3\uFF0C\u7A0D\u540E\u56DE\u5230\u8FD9\u4E2A Skill \u7EE7\u7EED\u67E5\u770B\u3002",
-    audio: "\u8F93\u51FA WAV \u97F3\u9891\uFF1B\u53EF\u5199\u660E\u97F3\u8272\u3001\u8BED\u6C14\u4E0E\u6717\u8BFB\u8981\u6C42\u3002\u7ED3\u679C\u4F1A\u4FDD\u5B58\u5230\u672C\u5730\u5A92\u4F53\u5E93\u3002",
-    "3d": "\u56FA\u5B9A\u53C2\u6570\uFF1Amedium \u7EC6\u5206 \xB7 OBJ\u3002\u9700\u4E00\u5F20\u516C\u7F51\u53EF\u8BBF\u95EE\u7684\u56FE\u7247 URL\uFF0C\u7ED3\u679C\u4E3A ZIP \u538B\u7F29\u5305\u3002"
+    image: "2K \xB7 PNG \xB7 \u65E0\u6C34\u5370 \xB7 \u81EA\u52A8\u5165\u5E93",
+    video: "720p \xB7 16:9 \xB7 5 \u79D2 \xB7 \u81EA\u52A8\u5165\u5E93",
+    audio: "WAV \xB7 \u53EF\u586B\u97F3\u8272\u3001\u8BED\u6C14\u4E0E\u6717\u8BFB\u8981\u6C42",
+    "3d": "medium \xB7 OBJ / ZIP \xB7 \u9700\u516C\u7F51\u56FE\u7247 URL"
   };
   function createStudioPages(React, core) {
     const { useState, useEffect } = React;
@@ -2725,6 +3038,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       Badge,
       RoleAvatar,
       ChannelChip,
+      SegmentedControl,
+      Switch,
       PageHeading,
       Modal,
       channelFor: channelFor2,
@@ -2751,6 +3066,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const roles = snapshot.roles;
       const activeStep = draft?.steps.find((step) => step.kind === stepKind) ?? draft?.steps[0];
       const activeIndex = activeStep ? draft.steps.findIndex((step) => step.kind === activeStep.kind) : -1;
+      const activeRole = activeStep?.roleId ? roles.find((role) => role.id === activeStep.roleId) : void 0;
+      const activeSkills = activeRole ? activeRole.skillIds.map((id) => snapshot.skills.find((skill) => skill.id === id)).filter(Boolean) : [];
       const dirty = Boolean(draft && current && JSON.stringify(draft) !== JSON.stringify(current));
       function editStep(kind, patch) {
         setDraft((previous) => previous ? { ...previous, steps: previous.steps.map((step) => step.kind === kind ? { ...step, ...patch } : step) } : previous);
@@ -2912,7 +3229,26 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: activeStep.kind === "confirm" || activeStep.kind === "export" ? "\u4EBA\u5DE5\u786E\u8BA4\u4E0E\u5BFC\u51FA\u59CB\u7EC8\u7531\u7CFB\u7EDF\u95F8\u95E8\u63A7\u5236" : "DSH \u6A21\u578B\u751F\u6210\u65F6\uFF0C\u8BFB\u53D6\u5C97\u4F4D\u6307\u4EE4\u3001\u7ED1\u5B9A Skill \u4E0E\u672C\u6B65\u9AA4\u6307\u4EE4" })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: activeStep.kind === "confirm" || activeStep.kind === "export" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "lock", size: 12 }),
+                " ",
+                activeStep.kind === "confirm" ? "\u4EBA\u5DE5\u786E\u8BA4\u95F8\u95E8" : "\u7CFB\u7EDF\u5BFC\u51FA\u95F8\u95E8"
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "capability", size: 12 }),
+                  " \u672C\u6B65\u9AA4\u6307\u4EE4"
+                ] }),
+                activeRole ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "role", size: 12 }),
+                  " ",
+                  activeRole.name
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chip cs-chip--sm", children: "\u672A\u7ED1\u5B9A\u5C97\u4F4D" }),
+                activeSkills.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: skill.icon, size: 12 }),
+                  " ",
+                  skill.name
+                ] }, skill.id))
+              ] }) })
             ] }) : null
           ] })
         ] }),
@@ -2982,6 +3318,12 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
     function RolesPage({ snapshot, runAction }) {
       const [editing, setEditing] = useState(void 0);
       const roles = snapshot.roles;
+      const workflowUsage = {};
+      for (const workflow of snapshot.workflows ?? []) {
+        for (const step of workflow.steps ?? []) {
+          if (step.roleId) workflowUsage[step.roleId] = (workflowUsage[step.roleId] ?? 0) + 1;
+        }
+      }
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
           PageHeading,
@@ -3001,7 +3343,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleTagline", children: role.tagline || "\u8FD8\u6CA1\u6709\u5C97\u4F4D\u6807\u7B7E" })
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleDesc", children: role.description || "\u8FD8\u6CA1\u6709\u5C97\u4F4D\u8BF4\u660E\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleMeta", children: [
             role.skillIds.slice(0, 3).map((skillId) => {
               const skill = snapshot.skills.find((item) => item.id === skillId);
@@ -3029,6 +3370,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               "v",
               role.revision,
               " \xB7 ",
+              workflowUsage[role.id] ?? 0,
+              " \u6B65\u6D41\u7A0B \xB7 ",
               relativeTime(role.updatedAt)
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setEditing(role), children: [
@@ -3039,7 +3382,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         ] }, role.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "role", size: 22 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u5C97\u4F4D" }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: "\u7ED9\u81EA\u5DF1\u914D\u4E00\u4E2A\u4E3B\u7F16\u5C97\u4F4D\uFF0C\u5148\u628A\u4E00\u6761\u5185\u5BB9\u751F\u4EA7\u6D41\u8DD1\u8D77\u6765\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setEditing(null), children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 15 }),
             " \u65B0\u5EFA\u5C97\u4F4D"
@@ -3088,7 +3430,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         Modal,
         {
           title: role ? `\u7F16\u8F91\u5C97\u4F4D \xB7 ${role.name}` : "\u65B0\u5EFA\u5C97\u4F4D",
-          subtitle: "\u5199\u6E05\u804C\u8D23\u548C\u8FB9\u754C\uFF0C\u6BD4\u5806\u5F88\u591A\u5DE5\u5177\u66F4\u91CD\u8981\u3002\u4FDD\u5B58\u65F6\u4F1A\u751F\u6210\u65B0\u7684\u5C97\u4F4D revision\u3002",
+          subtitle: "\u4FDD\u5B58\u751F\u6210\u65B0 revision",
           onClose,
           onSubmit: submit,
           wide: true,
@@ -3160,14 +3502,58 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const [text, setText] = useState(initial?.draft ?? "");
       const [debugOpen, setDebugOpen] = useState(false);
       const [mediaOpen, setMediaOpen] = useState(false);
-      const selected = skills.find((skill) => skill.id === selectedId) ?? skills[0] ?? null;
-      if (!selected) {
+      const [kindFilter, setKindFilter] = useState("all");
+      const listed = skills.filter((skill) => kindFilter === "all" || (kindFilter === "media" ? Boolean(skill.media) : !skill.media));
+      const counts = {
+        all: skills.length,
+        text: skills.filter((skill) => !skill.media).length,
+        media: skills.filter((skill) => Boolean(skill.media)).length
+      };
+      const selected = listed.find((skill) => skill.id === selectedId) ?? listed[0] ?? null;
+      useEffect(() => {
+        if (selected && selected.id !== selectedId) {
+          setSelectedId(selected.id);
+          setText(selected.draft);
+          setDebugOpen(false);
+          setMediaOpen(false);
+        }
+      }, [selected?.id]);
+      if (!skills.length) {
         return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { eyebrow: "\u53EF\u590D\u7528\u80FD\u529B", title: "Skill", subtitle: "\u628A\u53EF\u590D\u7528\u7684\u5199\u6CD5\u3001\u5BA1\u7A3F\u53E3\u5F84\u548C\u6E20\u9053\u89C4\u5219\u6C89\u6DC0\u4E0B\u6765\u3002" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "skill", size: 22 }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709 Skill" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: "Skill \u4F1A\u5728\u540E\u7EED\u7248\u672C\u91CC\u7531\u63D2\u4EF6\u63D0\u4F9B\uFF0C\u5F53\u524D\u7248\u672C\u6CA1\u6709\u53EF\u7F16\u8F91\u7684 Skill\u3002" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709 Skill" })
+          ] })
+        ] });
+      }
+      const filterBar = /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-assetToolbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          SegmentedControl,
+          {
+            label: "Skill \u7C7B\u578B",
+            value: kindFilter,
+            onChange: setKindFilter,
+            options: [
+              { value: "all", label: "\u5168\u90E8", count: counts.all },
+              { value: "text", label: "\u6587\u672C", count: counts.text },
+              { value: "media", label: "\u5A92\u4F53", count: counts.media }
+            ]
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-assetCount", children: [
+          listed.length,
+          " \u4E2A Skill"
+        ] })
+      ] });
+      if (!selected) {
+        return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill" }),
+          filterBar,
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "skill", size: 22 }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u6CA1\u6709\u5339\u914D\u7684 Skill" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: () => setKindFilter("all"), children: "\u6E05\u9664\u7B5B\u9009" })
           ] })
         ] });
       }
@@ -3197,14 +3583,10 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         if (updated) setText(updated.draft);
       }
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-          PageHeading,
-          {
-            title: "Skill"
-          }
-        ),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill" }),
+        filterBar,
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillLayout", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("aside", { className: "cs-skillList", "aria-label": "Skill \u5217\u8868", children: skills.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("aside", { className: "cs-skillList", "aria-label": "Skill \u5217\u8868", children: listed.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
             "button",
             {
               type: "button",
@@ -3315,10 +3697,12 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
             ),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillFooter", children: [
               selected.media ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-fieldHint", children: [
-                "\u5A92\u4F53 Skill \u7ED1\u5B9A\u300C",
-                MEDIA_WORD[selected.media.capability],
-                "\u300D\u6A21\u578B\u6863\u6848\uFF1B\u63D0\u793A\u8BCD\u76F4\u63A5\u53D1\u9001\u7ED9\u6A21\u578B\uFF0C\u8FD9\u91CC\u7684\u6587\u672C\u662F\u4F7F\u7528\u8BF4\u660E\u3002"
-              ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "DSH \u6A21\u578B\u8BFB\u53D6 stable \u7248\u672C\uFF1B\u672C\u5730\u6A21\u677F\u4E0D\u8BFB\u53D6\u3002\u9884\u89C8\u53EA\u7EDF\u8BA1\u5B57\u7B26\u4E0E\u5217\u8868\u9879\u3002" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                  MEDIA_WORD[selected.media.capability],
+                  "\u6A21\u578B\u6863\u6848"
+                ] }),
+                " \u6587\u672C\u4F5C\u4E3A\u4F7F\u7528\u8BF4\u660E"
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "DSH \u8BFB\u53D6 stable \xB7 \u672C\u5730\u9884\u89C8\u53EA\u7EDF\u8BA1\u5B57\u7B26\u4E0E\u5217\u8868\u9879" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-diffStat", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-diffAdd", children: [
                   "+",
@@ -3551,6 +3935,251 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         }
       );
     }
+    function MediaGenerateModal({ skills, models, onClose, onPick }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+        Modal,
+        {
+          title: "\u751F\u6210\u7D20\u6750",
+          onClose,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, children: "\u53D6\u6D88" }),
+          children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-generatorList", children: skills.map((skill) => {
+            const capability = skill.media.capability;
+            const model = models.find((item) => item.capability === capability && Boolean(item.model?.trim()));
+            return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+              "button",
+              {
+                type: "button",
+                className: "cs-generatorOption",
+                onClick: () => onPick(skill.id),
+                "aria-label": `\u751F\u6210${MEDIA_WORD[capability]}\u7D20\u6750 \xB7 ${skill.name}`,
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-generatorIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: skill.icon, size: 17 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-generatorBody", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-generatorTitle", children: MEDIA_WORD[capability] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-generatorName", children: skill.name })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-generatorState", children: model ? model.name : "\u672A\u914D\u7F6E\u6A21\u578B" })
+                ]
+              },
+              skill.id
+            );
+          }) })
+        }
+      );
+    }
+    function AssetBindModal({ record, snapshot, runAction, onClose }) {
+      const projects = snapshot.projects.filter((project2) => project2.status !== "idea" && project2.channelIds.length);
+      const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+      const project = projects.find((item) => item.id === projectId) ?? null;
+      const [channelId, setChannelId] = useState(project?.channelIds[0] ?? "");
+      const [busy, setBusy] = useState(false);
+      useEffect(() => {
+        if (project && !project.channelIds.includes(channelId)) setChannelId(project.channelIds[0] ?? "");
+      }, [projectId]);
+      const attached = Boolean(project?.attachments?.some((item) => item.mediaId === record.id && item.channelId === channelId));
+      const needsReconfirm = project && (project.status === "approved" || project.status === "exported") && !attached;
+      async function submit() {
+        if (!project || !channelId || attached || busy) return;
+        setBusy(true);
+        const response = await runAction(
+          "project.attachMedia",
+          { projectId: project.id, channelId, mediaId: record.id },
+          needsReconfirm ? "\u7D20\u6750\u5DF2\u6302\u8F7D\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4\u540E\u5BFC\u51FA\u3002" : "\u7D20\u6750\u5DF2\u6302\u8F7D\u5230\u6E20\u9053\u3002"
+        );
+        setBusy(false);
+        if (response) onClose();
+      }
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+        Modal,
+        {
+          title: "\u7528\u4E8E\u9879\u76EE",
+          onClose,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, disabled: busy, children: "\u53D6\u6D88" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: submit, disabled: !project || !channelId || attached || busy, children: busy ? "\u6302\u8F7D\u4E2D\u2026" : attached ? "\u5DF2\u5728\u6B64\u6E20\u9053" : "\u6302\u5230\u53D1\u5E03\u5305" })
+          ] }),
+          children: projects.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u9879\u76EE" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("select", { className: "cs-select", value: projectId, onChange: (event) => setProjectId(event.target.value), "aria-label": "\u6302\u8F7D\u9879\u76EE", children: projects.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: item.id, children: item.title }, item.id)) })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6E20\u9053" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("select", { className: "cs-select", value: channelId, onChange: (event) => setChannelId(event.target.value), "aria-label": "\u6302\u8F7D\u6E20\u9053", children: (project?.channelIds ?? []).map((id) => {
+                const channel = channelFor2(snapshot.channels, id);
+                return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: id, children: channel.name }, id);
+              }) })
+            ] }),
+            needsReconfirm ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-formNote", children: "\u4FDD\u5B58\u540E\u9700\u91CD\u65B0\u786E\u8BA4\u5F53\u524D\u7248\u672C" }) : null
+          ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u53EF\u6302\u8F7D\u7684\u5185\u5BB9" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: "\u5148\u751F\u6210\u4E00\u7BC7\u5185\u5BB9\u3002" })
+          ] })
+        }
+      );
+    }
+    function AssetsPage({ snapshot, runAction, api, onOpenProject }) {
+      const allMedia = snapshot.media ?? [];
+      const assets = allMedia.filter((item) => item.status === "succeeded" && Boolean(item.fileName));
+      const skills = snapshot.skills.filter((skill) => Boolean(skill.media));
+      const [capability, setCapability] = useState("all");
+      const [usedOnly, setUsedOnly] = useState(false);
+      const [chooserOpen, setChooserOpen] = useState(false);
+      const [runSkillId, setRunSkillId] = useState(null);
+      const [binding, setBinding] = useState(null);
+      const usages = {};
+      const projectList = snapshot.projects ?? [];
+      for (const project of projectList) {
+        for (const attachment of project.attachments ?? []) {
+          (usages[attachment.mediaId] ??= []).push({ project, channel: channelFor2(snapshot.channels, attachment.channelId) });
+        }
+      }
+      const counts = { all: assets.length, image: 0, video: 0, audio: 0, "3d": 0 };
+      for (const asset of assets) counts[asset.capability] = (counts[asset.capability] ?? 0) + 1;
+      const visible = assets.filter((asset) => (capability === "all" || asset.capability === capability) && (!usedOnly || Boolean(usages[asset.id]?.length))).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      const runSkill = skills.find((skill) => skill.id === runSkillId) ?? null;
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-assetsPage", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          PageHeading,
+          {
+            title: "\u7D20\u6750\u5E93",
+            actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setChooserOpen(true), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 15 }),
+              " \u751F\u6210\u7D20\u6750"
+            ] })
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-assetToolbar", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            SegmentedControl,
+            {
+              label: "\u6309\u7D20\u6750\u7C7B\u578B\u7B5B\u9009",
+              value: capability,
+              onChange: setCapability,
+              options: [
+                { value: "all", label: "\u5168\u90E8", count: counts.all },
+                { value: "image", label: "\u56FE\u50CF", count: counts.image },
+                { value: "video", label: "\u89C6\u9891", count: counts.video },
+                { value: "audio", label: "\u97F3\u9891", count: counts.audio },
+                { value: "3d", label: "3D", count: counts["3d"] }
+              ]
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Switch, { checked: usedOnly, onChange: setUsedOnly, label: "\u53EA\u770B\u5DF2\u4F7F\u7528" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-assetCount", children: [
+            visible.length,
+            " \u4E2A\u7D20\u6750"
+          ] })
+        ] }),
+        visible.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-assetGrid", "aria-label": "\u7D20\u6750\u5217\u8868", children: visible.map((asset) => {
+          const url = mediaFileUrl(api, asset.id);
+          const linked = usages[asset.id] ?? [];
+          const meta = [
+            asset.width && asset.height ? `${asset.width} \xD7 ${asset.height}` : "",
+            asset.durationMs ? `${(asset.durationMs / 1e3).toFixed(1)} \u79D2` : "",
+            asset.format ? asset.format.toUpperCase() : "",
+            mediaShortBytes(asset.bytes)
+          ].filter(Boolean).join(" \xB7 ");
+          return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-assetCard", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-assetStage", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-assetKind", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: asset.capability === "image" ? "image" : asset.capability === "video" ? "video" : asset.capability === "audio" ? "audio" : "cube", size: 13 }),
+                " ",
+                MEDIA_WORD[asset.capability]
+              ] }),
+              asset.capability === "image" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("img", { className: "cs-assetImage", src: url, alt: asset.prompt || "\u751F\u6210\u7D20\u6750", loading: "lazy" }) : null,
+              asset.capability === "video" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("video", { className: "cs-assetVideo", src: url, controls: true, preload: "metadata", "aria-label": "\u7D20\u6750\u89C6\u9891" }) : null,
+              asset.capability === "audio" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-assetAudioWrap", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-assetAudioMark", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "audio", size: 28 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("audio", { className: "cs-assetAudio", src: url, controls: true, preload: "metadata", "aria-label": "\u7D20\u6750\u97F3\u9891" })
+              ] }) : null,
+              asset.capability === "3d" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-asset3d", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "cube", size: 40 }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "3D \u6A21\u578B \xB7 OBJ / ZIP" })
+              ] }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-assetBody", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-assetMeta", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: asset.modelLabel }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: relativeTime(asset.createdAt) })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-assetPrompt", title: asset.prompt, children: asset.prompt }),
+              meta ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-assetMeta", children: meta }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-assetUsage", children: linked.length ? linked.map(({ project, channel }) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: "cs-assetUse",
+                  onClick: () => onOpenProject(project.id),
+                  "aria-label": `\u6253\u5F00\u300A${project.title}\u300B \xB7 ${channel.name}`,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-assetUseDot", style: { "--cs-tone": channel.color } }),
+                    channel.name,
+                    " \xB7 ",
+                    project.title
+                  ]
+                },
+                `${project.id}-${channel.id}`
+              )) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-assetUnused", children: "\u672A\u6302\u8F7D\u5230\u9879\u76EE" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-assetActions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setBinding(asset), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 13 }),
+                  " \u7528\u4E8E\u9879\u76EE"
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("a", { className: "cs-btn cs-btn--sm", href: url, download: asset.fileName ?? true, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "download", size: 13 }),
+                  " \u4E0B\u8F7D"
+                ] })
+              ] })
+            ] })
+          ] }, asset.id);
+        }) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "image", size: 22 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: assets.length ? "\u6CA1\u6709\u5339\u914D\u7684\u7D20\u6750" : "\u8FD8\u6CA1\u6709\u7D20\u6750" }),
+          assets.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: () => {
+            setCapability("all");
+            setUsedOnly(false);
+          }, children: "\u6E05\u9664\u7B5B\u9009" }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setChooserOpen(true), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 15 }),
+            " \u751F\u6210\u7B2C\u4E00\u4EFD\u7D20\u6750"
+          ] })
+        ] }),
+        chooserOpen ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          MediaGenerateModal,
+          {
+            skills,
+            models: snapshot.models ?? [],
+            onClose: () => setChooserOpen(false),
+            onPick: (skillId) => {
+              setChooserOpen(false);
+              setRunSkillId(skillId);
+            }
+          }
+        ) : null,
+        runSkill ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          MediaRunModal,
+          {
+            skill: runSkill,
+            models: snapshot.models ?? [],
+            media: allMedia,
+            api,
+            onClose: () => setRunSkillId(null),
+            runAction
+          },
+          runSkill.id
+        ) : null,
+        binding ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          AssetBindModal,
+          {
+            record: binding,
+            snapshot,
+            runAction,
+            onClose: () => setBinding(null)
+          },
+          binding.id
+        ) : null
+      ] });
+    }
     function SkillDebugModal({ skill, sampleDefault, content, onClose, runAction }) {
       const [sample, setSample] = useState(sampleDefault || "");
       const [result, setResult] = useState(null);
@@ -3690,7 +4319,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6A21\u578B" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("select", { className: "cs-select", value: model, "aria-label": "\u6587\u672C\u6A21\u578B", onChange: (event) => setModel(event.target.value), children: models.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: item.id, children: item.name }, item.id)) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u6A21\u578B\u8C03\u7528\u4F7F\u7528 DSH \u5DF2\u4FDD\u5B58\u7684\u51ED\u636E\uFF1BCreator Studio \u4E0D\u8BFB\u53D6\u6216\u4FDD\u5B58\u5BC6\u94A5\u3002" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u51ED\u636E\u7531 DSH \u63D0\u4F9B\uFF0CCreator Studio \u4E0D\u4FDD\u5B58\u5BC6\u94A5\u3002" })
           ] })
         }
       );
@@ -3762,7 +4391,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u51ED\u636E\u5F15\u7528\uFF08DSH \u51ED\u636E\u540D\uFF09" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: credentialRef, "aria-label": "\u51ED\u636E\u5F15\u7528", onChange: (event) => setCredentialRef(event.target.value), placeholder: "ARK_API_KEY" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u521D\u59CB\u5A92\u4F53 Skills \u8C03\u7528\u540C\u7C7B\u578B\u6A21\u578B\u6863\u6848\u3002\u8FD9\u91CC\u53EA\u4FDD\u5B58\u51ED\u636E\u5F15\u7528\u540D\uFF1B\u8FD0\u884C\u65F6\u901A\u8FC7 DSH \u8BFB\u53D6\u5BC6\u94A5\uFF0C\u7EDD\u4E0D\u5199\u5165\u5DE5\u4F5C\u533A\u3002" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u53EA\u4FDD\u5B58 DSH \u51ED\u636E\u540D\uFF0C\u4E0D\u4FDD\u5B58\u5BC6\u94A5\u3002" })
           ]
         }
       );
@@ -3829,7 +4458,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               " \u65B0\u5EFA\u6A21\u578B"
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u521D\u59CB\u5A92\u4F53 Skills \u8C03\u7528\u540C\u7C7B\u578B\u6A21\u578B\u6863\u6848\uFF1B\u6A21\u578B\u4FDD\u5B58\u540E\u53EF\u76F4\u63A5\u5728 Skill \u9875\u751F\u6210\u3002" }),
           mediaModels.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-mediaGrid", children: mediaModels.map((model) => {
             const meta = statusMeta(model.status);
             return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-mediaCard", children: [
@@ -3903,6 +4531,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       CapabilitiesPage,
       RoleEditorModal,
       SkillDebugModal,
+      AssetsPage,
       MediaArtifact,
       MediaRunModal
     };
@@ -5149,6 +5778,153 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-mediaStatus--succeeded { color: var(--cs-success); }
 .cs-mediaStatus--pending { color: var(--cs-warn); }
 .cs-mediaStatus--failed { color: var(--cs-error); }
+
+/* Workspace controls: segmented tabs, switches and production board */
+.cs-segmented { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--cs-border); border-radius: 999px; background: var(--cs-surface); }
+.cs-segment { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--cs-muted); font-family: inherit; font-size: 12px; cursor: pointer; }
+.cs-segment:hover { color: var(--cs-text); }
+.cs-segment--active, .cs-segment--active:hover { background: var(--cs-text); color: var(--cs-on-brand); }
+.cs-segmentCount { font-size: 10.5px; opacity: .7; }
+.cs-switch { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; background: transparent; color: var(--cs-muted); font-family: inherit; font-size: 12px; cursor: pointer; }
+.cs-switch:hover { color: var(--cs-text); }
+.cs-switchTrack { position: relative; display: inline-block; width: 30px; height: 16px; flex: 0 0 30px; padding: 2px; border: 1px solid var(--cs-border-strong); border-radius: 999px; transition: background .15s, border-color .15s; }
+.cs-switchThumb { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--cs-muted); transition: transform .15s, background .15s; }
+.cs-switch--on { color: var(--cs-text); }
+.cs-switch--on .cs-switchTrack { border-color: var(--cs-text); background: var(--cs-text); }
+.cs-switch--on .cs-switchThumb { background: var(--cs-on-brand); transform: translateX(14px); }
+.cs-switch:disabled { cursor: default; opacity: .5; }
+
+.cs-kpiRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0 0 28px; border-top: 1px solid var(--cs-border-strong); border-bottom: 1px solid var(--cs-border); }
+.cs-kpi { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 14px 18px 15px 0; border: 0; border-right: 1px solid var(--cs-border); background: transparent; color: var(--cs-text); text-align: left; font-family: inherit; cursor: pointer; }
+.cs-kpi:last-child { border-right: 0; }
+.cs-kpi:hover { background: var(--cs-surface); }
+.cs-kpiTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--cs-muted); font-size: 12px; }
+.cs-kpiValue { font-size: 34px; font-weight: 330; letter-spacing: -.045em; line-height: 1.05; }
+.cs-kpiCaption { color: var(--cs-muted); font-size: 11px; line-height: 1.4; }
+.cs-boardSection { margin-top: 2px; }
+.cs-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: start; margin-top: 14px; }
+.cs-boardCol { min-width: 0; min-height: 190px; padding: 0 0 10px; border-top: 2px solid var(--cs-tone, var(--cs-border-strong)); }
+.cs-boardCol--idea { --cs-tone: var(--cs-idle); }
+.cs-boardCol--needs_changes { --cs-tone: var(--cs-error); }
+.cs-boardCol--in_review { --cs-tone: var(--cs-warn); }
+.cs-boardCol--approved { --cs-tone: var(--cs-success); }
+.cs-boardCol--exported { --cs-tone: var(--cs-blue); }
+.cs-boardColHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 11px 2px 12px; color: var(--cs-text); font-size: 12.5px; font-weight: 500; }
+.cs-boardColLabel { display: inline-flex; align-items: center; gap: 7px; }
+.cs-boardColLabel::before { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); content: ""; }
+.cs-boardColCount { color: var(--cs-muted); font-size: 11px; font-weight: 400; }
+.cs-boardCards { display: flex; flex-direction: column; gap: 7px; }
+.cs-boardCard { display: flex; flex-direction: column; gap: 7px; width: 100%; min-width: 0; padding: 11px 11px 10px; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 75%, transparent); color: var(--cs-text); text-align: left; font-family: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.cs-boardCard:hover { border-color: var(--cs-border-strong); background: var(--cs-surface); }
+.cs-boardCard:focus-visible { outline: 2px solid var(--cs-text); outline-offset: 2px; }
+.cs-boardCardChannels { display: flex; flex-wrap: wrap; gap: 5px; }
+.cs-boardCardChannels .cs-chip { max-width: 100%; font-size: 10.5px; }
+.cs-boardCardTitle { display: -webkit-box; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.cs-boardCardFoot { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--cs-muted); font-size: 10.5px; }
+.cs-boardCardStat { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.cs-boardScore { padding: 1px 5px; border: 1px solid var(--cs-border); border-radius: 999px; color: var(--cs-muted); font-size: 10px; line-height: 1.35; }
+.cs-boardArrow { margin-left: auto; display: inline-flex; opacity: .55; }
+.cs-boardEmpty { display: block; padding: 10px 2px; color: var(--cs-border-strong); font-size: 13px; }
+
+.cs-overviewFooter { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 30px; margin-top: 32px; }
+.cs-overviewBlock { min-width: 0; }
+.cs-exportRow { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--cs-border); }
+.cs-exportRowMain { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--cs-text); text-align: left; font-family: inherit; cursor: pointer; }
+.cs-exportRowMain:hover .cs-exportRowTitle { text-decoration: underline; text-underline-offset: 3px; }
+.cs-exportRowTitle { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.cs-exportRowMeta { overflow: hidden; color: var(--cs-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.cs-overviewActivityList { display: flex; flex-direction: column; }
+.cs-overviewActivity { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 11px 0; border: 0; border-bottom: 1px solid var(--cs-border); background: transparent; color: var(--cs-text); text-align: left; font-family: inherit; font-size: 12px; }
+.cs-overviewActivity--link { cursor: pointer; }
+.cs-overviewActivity--link:hover .cs-overviewActivityText { text-decoration: underline; text-underline-offset: 3px; }
+.cs-overviewActivityIcon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: 0 0 22px; border: 1px solid var(--cs-border); color: var(--cs-muted); }
+.cs-overviewActivityText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-overviewActivityTime { flex: 0 0 auto; color: var(--cs-muted); font-size: 11px; white-space: nowrap; }
+
+.cs-contentControls { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.cs-channelFilter { width: 126px; min-height: 34px; padding-top: 6px; padding-bottom: 6px; font-size: 12px; }
+.cs-filterBar--pills { margin-top: -10px; justify-content: flex-start; }
+
+/* Asset library + channel attachment tray + publish package */
+.cs-assetToolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin: 4px 0 18px; }
+.cs-assetCount { margin-left: auto; color: var(--cs-muted); font-size: 12px; white-space: nowrap; }
+.cs-assetGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cs-assetCard { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 55%, transparent); }
+.cs-assetStage { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: var(--cs-ink); }
+.cs-assetKind { position: absolute; top: 9px; left: 9px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border: 1px solid var(--cs-ink-border); background: color-mix(in srgb, var(--cs-ink) 90%, transparent); color: var(--cs-ink-bone); font-size: 10.5px; }
+.cs-assetImage { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-assetVideo { width: 100%; height: 100%; object-fit: contain; display: block; background: var(--cs-ink); }
+.cs-assetAudioWrap { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 72%; }
+.cs-assetAudioMark { display: inline-flex; color: var(--cs-ink-muted); }
+.cs-assetAudio { width: 100%; height: 36px; color-scheme: dark; }
+.cs-asset3d { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--cs-ink-muted); font-size: 12px; }
+.cs-assetBody { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 13px 14px 14px; }
+.cs-assetBody .cs-assetMeta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; overflow: hidden; color: var(--cs-muted); font-size: 11px; white-space: nowrap; }
+.cs-assetPrompt { display: -webkit-box; overflow: hidden; color: var(--cs-text); font-size: 13px; font-weight: 500; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cs-assetUsage { display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px; align-items: center; }
+.cs-assetUse { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 7px; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.cs-assetUse:hover { border-color: var(--cs-border-strong); }
+.cs-assetUseDot { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
+.cs-assetUnused { color: var(--cs-muted); font-size: 11px; }
+.cs-assetActions { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 3px; }
+.cs-generatorList { display: flex; flex-direction: column; }
+.cs-generatorOption { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 2px; border: 0; border-bottom: 1px solid var(--cs-border); background: transparent; color: var(--cs-text); text-align: left; font-family: inherit; cursor: pointer; }
+.cs-generatorOption:last-child { border-bottom: 0; }
+.cs-generatorOption:hover { background: var(--cs-brand-soft); }
+.cs-generatorIcon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 34px; border: 1px solid var(--cs-border); color: var(--cs-text); }
+.cs-generatorBody { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.cs-generatorTitle { font-size: 13px; font-weight: 500; }
+.cs-generatorName { overflow: hidden; color: var(--cs-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.cs-generatorState { flex: 0 0 auto; color: var(--cs-muted); font-size: 11px; }
+.cs-formNote { padding: 8px 10px; border-left: 2px solid var(--cs-warn); background: color-mix(in srgb, var(--cs-warn) 8%, transparent); color: var(--cs-warn); font-size: 12px; line-height: 1.5; }
+
+.cs-channelAssets { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--cs-border); }
+.cs-channelAssetsHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cs-channelAssetsTitle { display: inline-flex; align-items: center; gap: 7px; color: var(--cs-text); font-size: 12.5px; font-weight: 500; }
+.cs-attachmentCount { display: inline-flex; justify-content: center; min-width: 18px; padding: 1px 6px; border-radius: 999px; background: var(--cs-surface2); color: var(--cs-muted); font-size: 10.5px; font-weight: 400; }
+.cs-attachmentGrid { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.cs-attachment { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px; border: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface) 64%, transparent); }
+.cs-attachmentThumb { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; flex: 0 0 42px; overflow: hidden; border: 1px solid var(--cs-border); background: var(--cs-surface2); color: var(--cs-muted); }
+.cs-attachmentThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-attachmentBody { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.cs-attachmentName { overflow: hidden; color: var(--cs-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cs-attachmentMeta { color: var(--cs-muted); font-size: 10.5px; }
+.cs-attachmentRemove { width: 27px; height: 27px; flex: 0 0 27px; border-color: transparent; color: var(--cs-muted); }
+.cs-attachmentRemove:hover { border-color: var(--cs-border); color: var(--cs-text); }
+.cs-attachmentEmpty { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 9px; padding: 9px 10px; border: 1px dashed var(--cs-border); background: transparent; color: var(--cs-muted); font-family: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.cs-attachmentEmpty:hover { border-color: var(--cs-border-strong); color: var(--cs-text); }
+.cs-publishZip { width: 100%; justify-content: center; margin-top: 12px; }
+.cs-publishGroup { border-bottom: 1px solid var(--cs-border); }
+.cs-publishGroup .cs-publishFile { border-bottom: 0; }
+.cs-shell a.cs-publishMediaFile { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin: -3px 0 0 20px; padding: 2px 0 9px; color: var(--cs-muted); font-size: 11px; text-decoration: none; }
+.cs-shell a.cs-publishMediaFile:hover { color: var(--cs-text); text-decoration: underline; text-underline-offset: 2px; }
+.cs-publishMediaFile > span:first-child { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.cs-publishMediaBytes { flex: 0 0 auto; font-size: 10.5px; }
+
+.cs-pickerTools { margin-bottom: 10px; }
+.cs-pickerGrid { display: flex; flex-direction: column; max-height: 52vh; overflow: auto; }
+.cs-pickerItem { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--cs-border); }
+.cs-pickerItem:last-child { border-bottom: 0; }
+.cs-pickerPreview { display: flex; align-items: center; justify-content: center; width: 64px; height: 48px; flex: 0 0 64px; overflow: hidden; border: 1px solid var(--cs-border); background: var(--cs-ink); color: var(--cs-ink-muted); }
+.cs-pickerPreview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-pickerInfo { flex: 1; min-width: 0; }
+.cs-pickerPrompt { overflow: hidden; color: var(--cs-text); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.cs-pickerMeta { margin-top: 3px; color: var(--cs-muted); font-size: 11px; }
+.cs-flowScope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+@media (max-width: 1100px) {
+  .cs-board { grid-template-columns: repeat(5, minmax(210px, 1fr)); overflow-x: auto; padding-bottom: 6px; }
+  .cs-assetGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  .cs-kpiRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-kpi:nth-child(2) { border-right: 0; }
+  .cs-kpi:nth-child(n+3) { border-top: 1px solid var(--cs-border); }
+  .cs-overviewFooter { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .cs-assetGrid { grid-template-columns: minmax(0, 1fr); }
+  .cs-contentControls { width: 100%; margin-left: 0; }
+  .cs-channelFilter { flex: 1; }
+}
 `;
 
   // src/client/factory.tsx
@@ -5156,6 +5932,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   var NAV_ITEMS = [
     { key: "overview", label: "\u603B\u89C8", icon: "home" },
     { key: "content", label: "\u5185\u5BB9", icon: "file" },
+    { key: "assets", label: "\u7D20\u6750\u5E93", icon: "image" },
     { key: "flows", label: "\u521B\u4F5C\u6D41", icon: "flow" },
     { key: "roles", label: "\u5C97\u4F4D", icon: "role" },
     { key: "skills", label: "Skill", icon: "skill" },
@@ -5278,7 +6055,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
               snapshot,
               onOpenProject: openProject,
               onNavigate: navigate,
-              onNewProject: () => setNewProjectOpen(true)
+              onNewProject: () => setNewProjectOpen(true),
+              exportPackageUrl: api.exportPackageUrl ? (exportId) => api.exportPackageUrl(exportId) : void 0
             }
           );
         } else if (view === "content") {
@@ -5292,7 +6070,11 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
                 setProjectId(null);
               },
               runAction,
-              exportUrl: (exportId, fileKey) => api.exportUrl(exportId, fileKey)
+              exportUrl: (exportId, fileKey) => api.exportUrl(exportId, fileKey),
+              exportMediaUrl: api.exportMediaUrl ? (exportId, key) => api.exportMediaUrl(exportId, key) : void 0,
+              exportPackageUrl: api.exportPackageUrl ? (exportId) => api.exportPackageUrl(exportId) : void 0,
+              mediaUrl: api.mediaUrl ? (mediaId) => api.mediaUrl(mediaId) : void 0,
+              onOpenAssets: () => navigate("assets")
             },
             project.id
           ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
@@ -5301,6 +6083,16 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
               snapshot,
               onOpenProject: openProject,
               onNewProject: () => setNewProjectOpen(true)
+            }
+          );
+        } else if (view === "assets") {
+          page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            studio.AssetsPage,
+            {
+              snapshot,
+              runAction,
+              api,
+              onOpenProject: openProject
             }
           );
         } else if (view === "flows") {
@@ -5365,7 +6157,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
               /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-localDot" }),
               /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-localText", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-localTitle", children: "\u672C\u5730\u5DF2\u4FDD\u5B58" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-localSub", children: "\u6570\u636E\u53EA\u4FDD\u5B58\u5728\u8FD9\u53F0\u8BBE\u5907" })
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-localSub", children: "\u4EC5\u672C\u673A" })
               ] })
             ] }) })
           ] }),

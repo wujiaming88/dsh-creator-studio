@@ -32,6 +32,8 @@ describe('client API adapter', () => {
     expect(api.exportUrl('export/with?special')).toBe('/custom-api/export/export%2Fwith%3Fspecial');
     expect(api.exportUrl('export/with?special', 'manifest')).toBe('/custom-api/export/export%2Fwith%3Fspecial/files/manifest');
     expect(api.exportUrl('export_1', 'x y')).toBe('/custom-api/export/export_1/files/x%20y');
+    expect(api.exportMediaUrl!('export/with?special', 'xiaohongshu:media 1')).toBe('/custom-api/export/export%2Fwith%3Fspecial/media/xiaohongshu%3Amedia%201');
+    expect(api.exportPackageUrl!('export/with?special')).toBe('/custom-api/export/export%2Fwith%3Fspecial/package.zip');
     expect(api.mediaUrl!('media/with?special')).toBe('/custom-api/media/media%2Fwith%3Fspecial');
   });
 
@@ -71,6 +73,8 @@ describe('client API adapter', () => {
   it('creates the default API and export URLs', () => {
     expect(defaultApi.exportUrl('export_1')).toBe('/creator-studio/api/export/export_1');
     expect(defaultApi.exportUrl('export_1', 'xiaohongshu')).toBe('/creator-studio/api/export/export_1/files/xiaohongshu');
+    expect(defaultApi.exportMediaUrl!('export_1', 'xiaohongshu:media_1')).toBe('/creator-studio/api/export/export_1/media/xiaohongshu%3Amedia_1');
+    expect(defaultApi.exportPackageUrl!('export_1')).toBe('/creator-studio/api/export/export_1/package.zip');
     expect(defaultApi.mediaUrl!('media_1')).toBe('/creator-studio/api/media/media_1');
     const error = new StudioApiError('x');
     expect(error.code).toBe('API_ERROR');

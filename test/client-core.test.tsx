@@ -57,6 +57,33 @@ describe('core UI components', () => {
     expect(screen.getByLabelText('审稿评分 0 分')).toBeTruthy();
   });
 
+  it('renders segmented controls and switches with pressed and disabled states', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <C.SegmentedControl
+        label="视图"
+        value="list"
+        onChange={onChange}
+        options={[{ value: 'list', label: '列表' }, { value: 'board', label: '看板', icon: 'flow', count: 2 }]}
+      />,
+    );
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+    expect(buttons[1].getAttribute('aria-pressed')).toBe('false');
+    expect(buttons[1].textContent).toContain('2');
+    fireEvent.click(buttons[1]);
+    expect(onChange).toHaveBeenCalledWith('board');
+
+    rerender(<C.Switch checked={false} onChange={onChange} label="只看已使用" disabled />);
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('switch'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    rerender(<C.Switch checked onChange={onChange} label="只看已使用" />);
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('switch'));
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('renders headings, fields and both project row variants', () => {
     const data = seed();
     const onOpen = vi.fn();

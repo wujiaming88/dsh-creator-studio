@@ -1,0 +1,221 @@
+{
+  "format": "dsh-creator-studio.export",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-17T02:02:02.683Z",
+  "project": {
+    "id": "prj_ea1b0723dc1d",
+    "title": "本地模板验收：内容闭环清单",
+    "brief": "用本地模板完成从选题到审稿的确定性验收，检查结构、来源、渠道限制和人工确认。",
+    "angle": "可复现的模板让团队先跑通流程，再用模型处理更复杂的内容。",
+    "channelIds": [
+      "xiaohongshu"
+    ],
+    "status": "approved",
+    "createdAt": "2026-12-16T17:57:40.179Z",
+    "updatedAt": "2026-12-17T02:01:52.536Z",
+    "master": {
+      "thesis": "可复现的模板让团队先跑通流程，再用模型处理更复杂的内容",
+      "body": "先把背景说清楚：用本地模板完成从选题到审稿的确定性验收，检查结构、来源、渠道限制和人工确认\n\n可以从三个问题开始拆：\n\n01. 场景：这项变化具体发生在谁身上，解决哪一个真实问题？\n\n02. 方法：把过程写清楚，让读者能复用，而不是只记住一个漂亮的结论。\n\n03. 验证：用一次小规模试跑，检查它是否真的节省时间或提高质量。\n\n如果只带走一句话：可复现的模板让团队先跑通流程，再用模型处理更复杂的内容\n\n现在，挑一个今天就能开始的小动作，把判断交给真实反馈。",
+      "sources": [
+        {
+          "id": "src_c2d307af30a1",
+          "title": "项目简报",
+          "note": "用本地模板完成从选题到审稿的确定性验收，检查结构、来源、渠道限制和人工确认"
+        }
+      ],
+      "updatedAt": "2026-12-16T17:57:40.210Z"
+    },
+    "variants": [
+      {
+        "id": "var_b03c6290cc51",
+        "channelId": "xiaohongshu",
+        "title": "本地模板验收：内容闭环清单",
+        "body": "最近在复盘「本地模板验收：内容闭环清单」，把可以带走的 3 点放在这里。\n\n01｜先确认场景：不追着热词跑，先找到真实的人与问题。\n02｜再拆方法：可复现的模板让团队先跑通流程，再用模型处理更复杂的内容\n03｜做一次小验证：把动作缩小到今天就能完成，再决定要不要放大。\n\n我的判断：用本地模板完成从选题到审稿的确定性验收，检查结构、来源、渠道限制和人工确认\n\n你准备先试哪一步？评论区聊聊。",
+        "hashtags": [
+          "#内容创作",
+          "#AI工作流",
+          "#效率工具"
+        ],
+        "updatedAt": "2026-12-16T18:00:04.135Z",
+        "stale": false
+      }
+    ],
+    "review": {
+      "issues": [],
+      "reviewedAt": "2026-12-17T02:00:56.979Z",
+      "summary": "全部检查通过，可以进入人工确认。",
+      "score": 100
+    },
+    "approval": {
+      "by": "本地创作者",
+      "at": "2026-12-17T02:01:52.536Z",
+      "note": "资产闭环复验：确认渠道稿与三份绑定素材（图像 / 音频 / 视频）。"
+    },
+    "workflowId": "flow-multichannel",
+    "workflowSnapshot": {
+      "id": "flow-multichannel",
+      "name": "一篇母稿 · 多渠道",
+      "description": "同一判断，按渠道各自重写。",
+      "revision": 3,
+      "updatedAt": "2026-12-16T17:52:15.634Z",
+      "steps": [
+        {
+          "id": "research",
+          "kind": "research",
+          "title": "拆解选题",
+          "roleId": "role-researcher",
+          "instruction": "把简报拆成真实问题、核心判断与可追溯来源；未经证实的推断不要写成事实。"
+        },
+        {
+          "id": "master",
+          "kind": "master",
+          "title": "母稿起草",
+          "roleId": "role-editor",
+          "instruction": "写出一份可直接继续编辑的母稿：有场景、有判断、有依据、有下一步。"
+        },
+        {
+          "id": "adapt",
+          "kind": "adapt",
+          "title": "渠道改写",
+          "roleId": "role-writer",
+          "instruction": "按各渠道的标题、字数和语态规则重写，保留同一事实基础，不直接截短。"
+        },
+        {
+          "id": "review",
+          "kind": "review",
+          "title": "自动审稿",
+          "roleId": "role-reviewer",
+          "instruction": "用确定性规则检查缺失字段、字数、标签与绝对化表达；硬问题阻塞确认，建议只提醒。"
+        },
+        {
+          "id": "confirm",
+          "kind": "confirm",
+          "title": "人工确认",
+          "instruction": "由你确认当前版本；任何正文修改都会让旧确认与旧导出引用失效。"
+        },
+        {
+          "id": "export",
+          "kind": "export",
+          "title": "导出内容包",
+          "instruction": "把当前母稿、渠道稿与确认记录打包为可核对的 JSON 内容包。"
+        }
+      ]
+    },
+    "generation": {
+      "engine": "local",
+      "workflowId": "flow-multichannel",
+      "workflowName": "一篇母稿 · 多渠道",
+      "workflowRevision": 3,
+      "generatedAt": "2026-12-16T17:57:40.210Z"
+    },
+    "masterRevision": 1,
+    "runId": "run_7950b7e79add",
+    "attachments": [
+      {
+        "mediaId": "media_480a755f1231",
+        "channelId": "xiaohongshu",
+        "addedAt": "2026-12-17T02:00:42.003Z"
+      },
+      {
+        "mediaId": "media_eef8a52d1a20",
+        "channelId": "xiaohongshu",
+        "addedAt": "2026-12-17T02:00:49.596Z"
+      },
+      {
+        "mediaId": "media_ecb3485a1e36",
+        "channelId": "xiaohongshu",
+        "addedAt": "2026-12-17T02:00:56.979Z"
+      }
+    ]
+  },
+  "channels": [
+    {
+      "id": "xiaohongshu",
+      "name": "小红书图文",
+      "platform": "小红书",
+      "format": "图文笔记",
+      "tagline": "短标题 · 强收获 · 话题标签",
+      "description": "适合把一篇母稿压缩成可以收藏和转发的图文笔记。",
+      "color": "#F25F7A",
+      "maxTitle": 20,
+      "minBody": 60,
+      "maxBody": 1000,
+      "minHashtags": 3,
+      "ruleLines": [
+        "标题不超过 20 字",
+        "正文 60–1000 字",
+        "至少 3 个话题标签",
+        "先给读者收获，再展开方法"
+      ]
+    }
+  ],
+  "approval": {
+    "by": "本地创作者",
+    "at": "2026-12-17T02:01:52.536Z",
+    "note": "资产闭环复验：确认渠道稿与三份绑定素材（图像 / 音频 / 视频）。"
+  },
+  "review": {
+    "issues": [],
+    "reviewedAt": "2026-12-17T02:00:56.979Z",
+    "summary": "全部检查通过，可以进入人工确认。",
+    "score": 100
+  },
+  "workflow": {
+    "id": "flow-multichannel",
+    "name": "一篇母稿 · 多渠道",
+    "description": "同一判断，按渠道各自重写。",
+    "revision": 3,
+    "updatedAt": "2026-12-16T17:52:15.634Z",
+    "steps": [
+      {
+        "id": "research",
+        "kind": "research",
+        "title": "拆解选题",
+        "roleId": "role-researcher",
+        "instruction": "把简报拆成真实问题、核心判断与可追溯来源；未经证实的推断不要写成事实。"
+      },
+      {
+        "id": "master",
+        "kind": "master",
+        "title": "母稿起草",
+        "roleId": "role-editor",
+        "instruction": "写出一份可直接继续编辑的母稿：有场景、有判断、有依据、有下一步。"
+      },
+      {
+        "id": "adapt",
+        "kind": "adapt",
+        "title": "渠道改写",
+        "roleId": "role-writer",
+        "instruction": "按各渠道的标题、字数和语态规则重写，保留同一事实基础，不直接截短。"
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "title": "自动审稿",
+        "roleId": "role-reviewer",
+        "instruction": "用确定性规则检查缺失字段、字数、标签与绝对化表达；硬问题阻塞确认，建议只提醒。"
+      },
+      {
+        "id": "confirm",
+        "kind": "confirm",
+        "title": "人工确认",
+        "instruction": "由你确认当前版本；任何正文修改都会让旧确认与旧导出引用失效。"
+      },
+      {
+        "id": "export",
+        "kind": "export",
+        "title": "导出内容包",
+        "instruction": "把当前母稿、渠道稿与确认记录打包为可核对的 JSON 内容包。"
+      }
+    ]
+  },
+  "generation": {
+    "engine": "local",
+    "workflowId": "flow-multichannel",
+    "workflowName": "一篇母稿 · 多渠道",
+    "workflowRevision": 3,
+    "generatedAt": "2026-12-16T17:57:40.210Z"
+  },
+  "contentHash": "6938e1c5661c424f9d564cdd21d22f7b6b316cd3a791435bf90a57d23c7227c0",
+  "generator": "studio-local-template-engine"
+}

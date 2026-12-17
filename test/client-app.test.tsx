@@ -18,6 +18,8 @@ function actualApi() {
     snapshot: () => fx.engine.snapshot(),
     action: (type: string, payload: Record<string, unknown> = {}) => fx.engine.dispatch({ type, payload }),
     exportUrl: (exportId: string, fileKey?: string) => `/creator-studio/api/export/${encodeURIComponent(exportId)}${fileKey ? `/files/${encodeURIComponent(fileKey)}` : ''}`,
+    exportMediaUrl: (exportId: string, mediaKey: string) => `/creator-studio/api/export/${encodeURIComponent(exportId)}/media/${encodeURIComponent(mediaKey)}`,
+    exportPackageUrl: (exportId: string) => `/creator-studio/api/export/${encodeURIComponent(exportId)}/package.zip`,
   };
 }
 
@@ -130,12 +132,13 @@ describe('App shell and integration', () => {
     fireEvent.change(screen.getByLabelText('确认备注'), { target: { value: '端到端验证通过' } });
     fireEvent.click(screen.getByRole('button', { name: /确认通过并锁定版本/ }));
 
-    expect(await screen.findByRole('button', { name: '导出发布文件' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '导出发布文件' }));
+    expect(await screen.findByRole('button', { name: '导出发布包' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '导出发布包' }));
     const download = await screen.findByRole('link', { name: '下载小红书图文发布稿 TXT' });
     expect(download.getAttribute('href')).toMatch(/^\/creator-studio\/api\/export\/export_[^/]+\/files\/xiaohongshu$/);
     expect(screen.getByRole('link', { name: '下载X thread发布稿 TXT' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '下载发布清单 TXT' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '下载完整发布包 ZIP' }).getAttribute('href')).toMatch(/^\/creator-studio\/api\/export\/export_[^/]+\/package\.zip$/);
     expect(screen.getByRole('link', { name: '下载 JSON 校验包', hidden: true })).toBeTruthy();
     expect((await screen.findAllByText(/已导出/)).length).toBeGreaterThan(0);
     const snapshot = await fx.engine.snapshot();
@@ -223,7 +226,7 @@ describe('App shell and integration', () => {
     fireEvent.click(screen.getByRole('button', { name: '刷新工作区' }));
     expect(await screen.findByText('刷新失败，请稍后重试。')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^内容/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^内容(\s\d+)?$/ }));
     const project = fx.rich.projects.find(item => item.id === 'project-skill-loop')!;
     fireEvent.click(await screen.findByRole('button', { name: `打开《${project.title}》` }));
     fireEvent.click(await screen.findByRole('button', { name: /编辑母稿/ }));

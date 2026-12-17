@@ -150,6 +150,29 @@ export function createStudioHandler(engine: StudioEngine): StudioHandler {
         });
       }
 
+      const exportMediaMatch = /^\/export\/([^/]+)\/media\/([^/]+)$/.exec(pathname);
+      if (exportMediaMatch) {
+        if (method !== 'GET') return methodNotAllowed(res, 'GET');
+        const exportId = decodeURIComponent(exportMediaMatch[1]);
+        const mediaKey = decodeURIComponent(exportMediaMatch[2]);
+        const { file, bytes } = await engine.readExportMedia(exportId, mediaKey);
+        return sendBytes(res, 200, bytes, {
+          'Content-Type': file.mime || 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${file.fileName}"`,
+        });
+      }
+
+      const exportPackageMatch = /^\/export\/([^/]+)\/package\.zip$/.exec(pathname);
+      if (exportPackageMatch) {
+        if (method !== 'GET') return methodNotAllowed(res, 'GET');
+        const exportId = decodeURIComponent(exportPackageMatch[1]);
+        const { record, bytes } = await engine.readExportArchive(exportId);
+        return sendBytes(res, 200, bytes, {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': `attachment; filename="${record.id}-publish-pack.zip"`,
+        });
+      }
+
       const exportMatch = /^\/export\/([^/]+)$/.exec(pathname);
       if (exportMatch) {
         if (method !== 'GET') return methodNotAllowed(res, 'GET');

@@ -88,10 +88,11 @@ describe('FlowsPage', () => {
     expect((screen.getByLabelText('步骤岗位') as HTMLSelectElement).value).toBe('');
     fireEvent.click(screen.getByRole('button', { name: /人工确认/ }));
     expect(screen.getByRole('heading', { name: '人工确认' })).toBeTruthy();
-    expect(screen.getByText('人工确认与导出始终由系统闸门控制')).toBeTruthy();
+    expect(screen.getByText('人工确认闸门')).toBeTruthy();
     expect(screen.queryByLabelText('步骤岗位')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /导出内容包/ }));
     expect(screen.getByRole('heading', { name: '导出内容包' })).toBeTruthy();
+    expect(screen.getByText('系统导出闸门')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '下移步骤' })).toBeNull();
   });
 });
@@ -262,6 +263,38 @@ describe('SkillsPage', () => {
   });
 });
 
+describe('SkillsPage filters', () => {
+  it('switches between text and media Skills and refreshes the editor', async () => {
+    const snapshot = structuredClone(fx.rich);
+    const firstMedia = snapshot.skills.find(skill => skill.media)!;
+    const firstText = snapshot.skills.find(skill => !skill.media)!;
+    render(<C.SkillsPage snapshot={snapshot} runAction={vi.fn()} api={{}} />);
+    expect((screen.getByLabelText('Skill 草稿内容') as HTMLTextAreaElement).value).toBe(snapshot.skills[0].draft);
+
+    fireEvent.click(screen.getByRole('button', { name: /^媒体/ }));
+    await waitFor(() => expect((screen.getByLabelText('Skill 草稿内容') as HTMLTextAreaElement).value).toBe(firstMedia.draft));
+    expect(screen.queryByRole('button', { name: /来源核查/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^文本/ }));
+    await waitFor(() => expect((screen.getByLabelText('Skill 草稿内容') as HTMLTextAreaElement).value).toBe(firstText.draft));
+
+    fireEvent.click(screen.getByRole('button', { name: /^全部/ }));
+    expect(screen.getByRole('button', { name: /来源核查/ })).toBeTruthy();
+  });
+
+  it('shows an empty filter state and clears it', async () => {
+    const snapshot = structuredClone(fx.rich);
+    snapshot.skills = snapshot.skills.filter(skill => !skill.media);
+    render(<C.SkillsPage snapshot={snapshot} runAction={vi.fn()} api={{}} />);
+    fireEvent.click(screen.getByRole('button', { name: /^媒体/ }));
+    expect(screen.getByText('没有匹配的 Skill')).toBeTruthy();
+    expect(screen.queryByLabelText('Skill 草稿内容')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+    await waitFor(() => expect(screen.getByLabelText('Skill 草稿内容')).toBeTruthy());
+    expect((screen.getByLabelText('Skill 草稿内容') as HTMLTextAreaElement).value).toBe(snapshot.skills[0].draft);
+  });
+});
+
 describe('studio page edge states', () => {
   it('renders unknown run metadata, empty steps and unbound role names', () => {
     const snapshot = structuredClone(fx.rich);
@@ -294,7 +327,7 @@ describe('studio page edge states', () => {
     ];
     render(<C.RolesPage snapshot={snapshot} runAction={vi.fn()} />);
     expect(screen.getAllByText('还没有岗位标签')).toHaveLength(2);
-    expect(screen.getAllByText('还没有岗位说明。')).toHaveLength(2);
+    expect(screen.queryByText('还没有岗位说明。')).toBeNull();
     expect(screen.getByText('+2')).toBeTruthy();
     expect(screen.getByText('+1')).toBeTruthy();
     expect(screen.getByText('未绑定 Skill')).toBeTruthy();

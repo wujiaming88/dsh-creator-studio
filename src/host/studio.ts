@@ -23,7 +23,7 @@ import type {
   Workflow,
   WorkflowStep,
 } from '../shared/types';
-import { buildContent, buildVariantFromMaster, charCount, countErrors, clip, evaluateProject } from './generator';
+import { charCount, countErrors, clip, evaluateProject } from './generator';
 import { generateWithModel } from './model-generation';
 import { LlmCallError, type LlmBridge } from './llm';
 import { buildPublishExport } from './publish-export';
@@ -40,7 +40,7 @@ export interface StudioEngineOptions {
   /** Injectable clock for deterministic tests and reproducible audits. */
   now?: () => number;
   makeId?: IdFactory;
-  /** Optional bridge to DSH's model services. Absent means local template only. */
+  /** Optional bridge to DSH's model services. Absent means text generation is unavailable. */
   llm?: LlmBridge | null;
   /** Optional direct REST bridge for the initial Ark media Skills. */
   media?: MediaBridge | null;
@@ -104,7 +104,7 @@ function upgradeStudioData(raw: unknown, now: string): StudioData {
   if (data.version === 1) {
     data.version = 2;
     data.workflows = defaultWorkflows(now);
-    data.settings = { generationEngine: 'local', textModel: null } satisfies StudioSettings;
+    data.settings = { generationEngine: 'dsh', textModel: null } satisfies StudioSettings;
     const first = data.workflows[0];
     for (const project of data.projects as Project[]) {
       if (!project.workflowId) project.workflowId = first.id;
@@ -112,17 +112,23 @@ function upgradeStudioData(raw: unknown, now: string): StudioData {
   }
   if (!Array.isArray(data.workflows) || !data.workflows.length) data.workflows = defaultWorkflows(now);
   if (!data.settings || typeof data.settings !== 'object') {
-    data.settings = { generationEngine: 'local', textModel: null } satisfies StudioSettings;
+    data.settings = { generationEngine: 'dsh', textModel: null } satisfies StudioSettings;
   }
-  if (data.settings.generationEngine !== 'dsh') data.settings.generationEngine = 'local';
+  // 本地模板已从产品中移除：旧 profile 的 local 设置统一升级为 DSH 模型路径。
+  data.settings.generationEngine = 'dsh';
   data.settings.textModel = data.settings.textModel ?? null;
   for (const project of data.projects as Project[]) {
     if (!project.workflowId) project.workflowId = data.workflows[0].id;
+    if (project.generation && project.generation.engine !== 'dsh') project.generation.engine = 'legacy';
+  }
+  for (const run of data.runs) {
+    if (run.engine && run.engine !== 'dsh') run.engine = 'legacy';
   }
   for (const model of data.models) {
     if (!model.revision) model.revision = 1;
     if (!model.updatedAt) model.updatedAt = now;
   }
+  data.models = data.models.filter((model: ModelProfile) => model.id !== 'model-local-text' && model.capability !== 'text');
   ensureMediaLibrary(data, now);
   data.version = 3;
   return data as StudioData;
@@ -356,8 +362,6 @@ export class StudioEngine {
         return this.generateMedia(data, payload);
       case 'media.refresh':
         return this.refreshMedia(data, payload);
-      case 'settings.save':
-        return this.saveSettings(data, payload);
       default:
         throw new StudioError(`未知操作：${type}`, 'UNKNOWN_ACTION');
     }
@@ -403,68 +407,45 @@ export class StudioEngine {
       : this.workflow(data, payload.workflowId);
     const workflow = structuredClone(previousWorkflow);
     const now = this.now();
-    const engine = data.settings.generationEngine;
+    const selection = data.settings.textModel;
+    if (!selection) throw new StudioError('尚未选择文本模型。请先在「模型与渠道」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
+    if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，请检查 DSH 模型设置后重试。', 'MODEL_UNAVAILABLE');
     let master: Project['master'];
     let variants: Project['variants'];
     let generation: Project['generation'];
-
-    if (engine === 'dsh') {
-      const selection = data.settings.textModel;
-      if (!selection) throw new StudioError('尚未选择 DSH 模型。请先在「模型」页完成配置。', 'MODEL_NOT_CONFIGURED');
-      if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，请检查 DSH 模型设置后重试。', 'MODEL_UNAVAILABLE');
-      try {
-        const generated = await generateWithModel({
-          title: project.title,
-          brief: project.brief,
-          angle: project.angle,
-          channelIds: project.channelIds,
-          channels: data.channels,
-          workflow,
-          roles: data.roles,
-          skills: data.skills,
-          provider: selection.provider,
-          model: selection.model,
-          modelLabel: selection.label,
-          bridge: this.llm,
-          now,
-          makeId: this.makeId,
-        });
-        master = generated.master;
-        variants = generated.variants;
-        generation = {
-          engine: 'dsh',
-          workflowId: workflow.id,
-          workflowName: workflow.name,
-          workflowRevision: workflow.revision,
-          provider: selection.provider,
-          model: selection.model,
-          modelLabel: selection.label,
-          ...(generated.usage ? { usage: generated.usage } : {}),
-          generatedAt: now,
-        };
-      } catch (error) {
-        if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
-        throw new StudioError(`模型生成失败：${errorMessage(error)}`, 'MODEL_ERROR');
-      }
-    } else {
-      const content = buildContent({
+    try {
+      const generated = await generateWithModel({
         title: project.title,
         brief: project.brief,
         angle: project.angle,
         channelIds: project.channelIds,
         channels: data.channels,
+        workflow,
+        roles: data.roles,
+        skills: data.skills,
+        provider: selection.provider,
+        model: selection.model,
+        modelLabel: selection.label,
+        bridge: this.llm,
         now,
         makeId: this.makeId,
       });
-      master = content.master;
-      variants = content.variants;
+      master = generated.master;
+      variants = generated.variants;
       generation = {
-        engine: 'local',
+        engine: 'dsh',
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
+        provider: selection.provider,
+        model: selection.model,
+        modelLabel: selection.label,
+        ...(generated.usage ? { usage: generated.usage } : {}),
         generatedAt: now,
       };
+    } catch (error) {
+      if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`模型生成失败：${errorMessage(error)}`, 'MODEL_ERROR');
     }
 
     project.master = master;
@@ -484,7 +465,7 @@ export class StudioEngine {
     this.log(
       data,
       'review',
-      `《${project.title}》已由${generation.engine === 'dsh' ? `「${generation.modelLabel ?? 'DSH 模型'}」` : '本地模板'}生成 ${project.variants.length} 篇渠道稿${project.status === 'needs_changes' ? '，需要修改' : ''}。`,
+      `《${project.title}》已由「${generation.modelLabel ?? 'DSH 模型'}」生成 ${project.variants.length} 篇渠道稿${project.status === 'needs_changes' ? '，需要修改' : ''}。`,
       project.id,
     );
     return { projectId: project.id, runId: run.id, engine: generation.engine, workflowId: workflow.id };
@@ -500,67 +481,43 @@ export class StudioEngine {
     if (!channel) throw new StudioError('找不到这个渠道包。', 'NOT_FOUND');
     const workflow = structuredClone(this.projectWorkflow(data, project));
     const now = this.now();
-    const engine = data.settings.generationEngine;
+    const selection = data.settings.textModel;
+    if (!selection) throw new StudioError('尚未选择文本模型。请先在「模型与渠道」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
+    if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，请检查 DSH 模型设置后重试。', 'MODEL_UNAVAILABLE');
     let variant: Project['variants'][number] | undefined;
-    let usage: TokenUsage | undefined;
-
-    if (engine === 'dsh') {
-      const selection = data.settings.textModel;
-      if (!selection) throw new StudioError('尚未选择 DSH 模型。请先在「模型」页完成配置。', 'MODEL_NOT_CONFIGURED');
-      if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，请检查 DSH 模型设置后重试。', 'MODEL_UNAVAILABLE');
-      try {
-        const generated = await generateWithModel({
-          title: project.title,
-          brief: project.brief,
-          angle: project.angle,
-          channelIds: [channelId],
-          channels: data.channels,
-          workflow,
-          roles: data.roles,
-          skills: data.skills,
-          provider: selection.provider,
-          model: selection.model,
-          modelLabel: selection.label,
-          bridge: this.llm,
-          now,
-          makeId: this.makeId,
-          existingMaster: { thesis: project.master.thesis, body: project.master.body },
-        });
-        variant = generated.variants[0];
-        usage = generated.usage;
-        project.generation = {
-          engine: 'dsh',
-          workflowId: workflow.id,
-          workflowName: workflow.name,
-          workflowRevision: workflow.revision,
-          provider: selection.provider,
-          model: selection.model,
-          modelLabel: selection.label,
-          ...(usage ? { usage } : {}),
-          generatedAt: now,
-        };
-      } catch (error) {
-        if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
-        throw new StudioError(`模型生成失败：${errorMessage(error)}`, 'MODEL_ERROR');
-      }
-    } else {
-      variant = buildVariantFromMaster({
-        topic: project.title,
-        thesis: project.master.thesis,
+    try {
+      const generated = await generateWithModel({
+        title: project.title,
         brief: project.brief,
-        masterBody: project.master.body,
-        channelId,
-        channel,
+        angle: project.angle,
+        channelIds: [channelId],
+        channels: data.channels,
+        workflow,
+        roles: data.roles,
+        skills: data.skills,
+        provider: selection.provider,
+        model: selection.model,
+        modelLabel: selection.label,
+        bridge: this.llm,
         now,
         makeId: this.makeId,
+        existingMaster: { thesis: project.master.thesis, body: project.master.body },
       });
+      variant = generated.variants[0];
       project.generation = {
-        engine: 'local',
+        engine: 'dsh',
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
+        provider: selection.provider,
+        model: selection.model,
+        modelLabel: selection.label,
+        ...(generated.usage ? { usage: generated.usage } : {}),
         generatedAt: now,
       };
+    } catch (error) {
+      if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`模型生成失败：${errorMessage(error)}`, 'MODEL_ERROR');
     }
     if (!variant) throw new StudioError('渠道稿生成失败。', 'MODEL_ERROR');
     project.variants = project.variants.map(item => item.channelId === channelId ? { ...variant, stale: false } : item);
@@ -763,7 +720,7 @@ export class StudioEngine {
     const bundle = {
       ...baseBundle,
       contentHash: sha256(JSON.stringify(baseBundle)),
-      generator: project.generation?.engine === 'dsh' ? 'dsh-llm' : 'studio-local-template-engine',
+      generator: project.generation?.engine === 'dsh' ? 'dsh-llm' : 'legacy-template-engine',
     };
     const fileText = `${JSON.stringify(bundle, null, 2)}\n`;
     const fileName = `${exportId}.json`;
@@ -982,17 +939,6 @@ export class StudioEngine {
     return { textModel, generationEngine: 'dsh' };
   }
 
-  private saveSettings(data: StudioData, payload: Record<string, unknown>): unknown {
-    const engine = asText(payload.generationEngine).trim();
-    if (engine !== 'local' && engine !== 'dsh') throw new StudioError('未知的生成引擎。', 'VALIDATION_ERROR');
-    if (engine === 'dsh') {
-      if (!data.settings.textModel) throw new StudioError('请先配置一个 DSH 文本模型。', 'MODEL_NOT_CONFIGURED');
-      if (!this.llm) throw new StudioError('DSH 模型服务当前不可用，无法切换到模型生成。', 'MODEL_UNAVAILABLE');
-    }
-    data.settings.generationEngine = engine;
-    return { settings: data.settings };
-  }
-
   private saveModel(data: StudioData, payload: Record<string, unknown>): unknown {
     const id = asText(payload.id).trim();
     const existing = id ? data.models.find(model => model.id === id) : undefined;
@@ -1000,7 +946,7 @@ export class StudioEngine {
     const now = this.now();
     const capability = asText(payload.capability, existing?.capability ?? 'image').trim() as ModelProfile['capability'];
     if (!['image', 'video', 'audio', '3d'].includes(capability)) {
-      throw new StudioError('文本模型请在「生成引擎」中选择 DSH 模型或使用本地模板。', 'VALIDATION_ERROR');
+      throw new StudioError('文本模型请在「模型与渠道」选择 DSH 模型。', 'VALIDATION_ERROR');
     }
     const profile: ModelProfile = existing ?? {
       id: this.makeId('model'),

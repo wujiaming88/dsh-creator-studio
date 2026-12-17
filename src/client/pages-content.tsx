@@ -381,7 +381,7 @@ export function createContentPages(React: any, core: any) {
         setWorking(false);
         return;
       }
-      const generated = await runAction('project.generate', { projectId }, snapshot.settings?.generationEngine === 'dsh' ? '已生成，等待你审阅。' : '初稿已生成，等待你审阅。');
+      const generated = await runAction('project.generate', { projectId }, '已生成，等待你审阅。');
       if (!generated) {
         setCreatedId(projectId);
         setWorking(false);
@@ -826,7 +826,7 @@ export function createContentPages(React: any, core: any) {
                   <span className="cs-metaText">更新于 {relativeTime(project.updatedAt)}</span>
                   {project.generation ? (
                     <span className="cs-engineMeta">
-                      {project.generation.engine === 'dsh' ? project.generation.modelLabel : '本地模板'}
+                      {project.generation.engine === 'dsh' ? (project.generation.modelLabel ?? 'DSH 模型') : project.isSample ? '示例内容' : '旧版生成'}
                       {project.generation.workflowName ? ` · ${project.generation.workflowName}` : ''}
                     </span>
                   ) : null}

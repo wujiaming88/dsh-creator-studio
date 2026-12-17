@@ -71,6 +71,7 @@ const pageScreenshots = [
   'acceptance-roles-compact.png',
   'acceptance-skills-filter.png',
   'acceptance-models-channels.png',
+  'acceptance-legacy-content.png',
 ];
 
 describe('DESIGN.md contract', () => {

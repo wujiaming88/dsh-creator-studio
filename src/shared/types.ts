@@ -189,7 +189,8 @@ export interface TokenUsage {
 }
 
 export interface GenerationSnapshot {
-  engine: 'local' | 'dsh';
+  /** `legacy` marks seeded / historical content; new generations are always `dsh`. */
+  engine: 'legacy' | 'dsh';
   workflowId: string;
   workflowName: string;
   workflowRevision: number;
@@ -201,7 +202,7 @@ export interface GenerationSnapshot {
 }
 
 export interface StudioSettings {
-  generationEngine: 'local' | 'dsh';
+  generationEngine: 'dsh';
   textModel: TextModelSelection | null;
 }
 
@@ -224,7 +225,7 @@ export interface Run {
   workflowId?: string;
   workflowName?: string;
   workflowRevision?: number;
-  engine?: 'local' | 'dsh';
+  engine?: 'legacy' | 'dsh';
   modelLabel?: string;
 }
 

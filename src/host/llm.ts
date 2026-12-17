@@ -2,7 +2,7 @@
  * Thin adapter over DSH's optional `llm` and `modelController` services.
  * The plugin never reads, stores or returns provider credentials: DSH resolves
  * them when the call is dispatched. Outside DSH (tests / standalone preview)
- * the bridge is absent and generation stays on the local template engine.
+ * the bridge is absent and text generation is unavailable until a bridge is provided.
  */
 
 export interface CatalogModel {

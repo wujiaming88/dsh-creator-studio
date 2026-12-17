@@ -1428,67 +1428,34 @@ export function createStudioPages(React: any, core: any) {
   function CapabilitiesPage({ snapshot, runAction }: any) {
     const models = (snapshot.models ?? []) as ModelProfile[];
     const channels = (snapshot.channels ?? []) as ChannelPack[];
-    const settings = snapshot.settings ?? { generationEngine: 'local', textModel: null };
+    const settings = snapshot.settings ?? { generationEngine: 'dsh', textModel: null };
     const mediaModels = models.filter(model => model.capability !== 'text');
     const [textOpen, setTextOpen] = useState(false);
     const [editingModel, setEditingModel] = useState(undefined);
-    const [switching, setSwitching] = useState(false);
 
     const modelIcon = (capability: string) => capability === 'image' ? 'image' : capability === 'video' ? 'video' : capability === 'audio' ? 'audio' : capability === '3d' ? 'cube' : 'sparkle';
     const statusMeta = (status: string) => status === 'ready'
       ? { label: '本地可用', tone: 'neutral' }
       : status === 'preview' ? { label: '已配置', tone: 'warning' } : { label: '未配置', tone: 'neutral' };
 
-    async function switchLocal() {
-      if (!runAction || switching || settings.generationEngine === 'local') return;
-      setSwitching(true);
-      await runAction('settings.save', { generationEngine: 'local' }, '已切换到本地模板。');
-      setSwitching(false);
-    }
-
-    async function useDsh() {
-      if (!runAction || switching) return;
-      if (!settings.textModel) {
-        setTextOpen(true);
-        return;
-      }
-      setSwitching(true);
-      await runAction('settings.save', { generationEngine: 'dsh' }, '已切换到 DSH 模型。');
-      setSwitching(false);
-    }
-
     return (
       <div className="cs-page cs-modelsPage">
         <PageHeading title="模型与渠道" />
 
-        <section aria-label="生成引擎">
-          <div className="cs-sectionLabel">生成引擎</div>
-          <div className="cs-engineGrid">
-            <article className={`cs-engineCard${settings.generationEngine === 'local' ? ' cs-engineCard--active' : ''}`}>
-              <div className="cs-engineHead">
-                <span className="cs-engineMark"><Icon name="sparkle" size={17} /></span>
-                <span className="cs-engineName">本地模板</span>
-                {settings.generationEngine === 'local' ? <span className="cs-engineCurrent">当前</span> : null}
-              </div>
-              <div className="cs-engineMeta">Studio · 离线 · 可复现</div>
-              {settings.generationEngine === 'local' ? null : (
-                <button type="button" className="cs-btn cs-btn--sm" onClick={switchLocal} disabled={switching}>使用本地模板</button>
-              )}
-            </article>
-            <article className={`cs-engineCard${settings.generationEngine === 'dsh' ? ' cs-engineCard--active' : ''}`}>
+        <section aria-label="DSH 文本模型">
+          <div className="cs-sectionLabel">文本模型</div>
+          <div className="cs-engineGrid cs-engineGrid--single">
+            <article className="cs-engineCard cs-engineCard--active">
               <div className="cs-engineHead">
                 <span className="cs-engineMark"><Icon name="capability" size={17} /></span>
                 <span className="cs-engineName">DSH 模型</span>
-                {settings.generationEngine === 'dsh' ? <span className="cs-engineCurrent">当前</span> : null}
+                {settings.textModel ? <span className="cs-engineCurrent">当前</span> : null}
               </div>
               <div className="cs-engineMeta">{settings.textModel ? `${settings.textModel.label} · ${settings.textModel.provider}` : '尚未选择模型'}</div>
               <div className="cs-engineActions">
                 <button type="button" className="cs-btn cs-btn--sm" onClick={() => setTextOpen(true)} disabled={!runAction}>
                   {settings.textModel ? '更换模型' : '选择模型'}
                 </button>
-                {settings.textModel && settings.generationEngine !== 'dsh' ? (
-                  <button type="button" className="cs-btn cs-btn--sm cs-btn--primary" onClick={useDsh} disabled={switching}>使用此模型</button>
-                ) : null}
               </div>
             </article>
           </div>

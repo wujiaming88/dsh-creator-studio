@@ -155,7 +155,8 @@ describe('initial multimodal Skill library and v3 migration', () => {
     // Reopening is idempotent (no duplicate initial Skills or models).
     const reopened = await new StudioEngine({ rootDir, now: () => NOW }).snapshot();
     expect(reopened.skills).toHaveLength(10);
-    expect(reopened.models).toHaveLength(5);
+    expect(reopened.models).toHaveLength(4);
+    expect(reopened.models.some(model => model.capability === 'text' || model.id === 'model-local-text')).toBe(false);
   });
 
   it('does not duplicate a user media model that already matches a built-in model', async () => {

@@ -143,80 +143,6 @@ ${thesis}
   });
   return { master, variants };
 }
-function buildVariantFromMaster(input) {
-  const topic = clip(input.topic.trim() || "\u672A\u547D\u540D\u9009\u9898", 48);
-  const thesis = input.thesis.trim() || thesisFor(topic, input.brief);
-  const lead = firstSentence(input.masterBody || input.brief, 92) || thesis;
-  const channel = input.channel;
-  const hashtags = hashtagsFor(input.channelId);
-  let title = topic;
-  let body;
-  if (input.channelId === "xiaohongshu") {
-    title = clip(topic, channel?.maxTitle ?? 20);
-    body = [
-      `\u6700\u8FD1\u5728\u590D\u76D8\u300C${topic}\u300D\uFF0C\u628A\u53EF\u4EE5\u5E26\u8D70\u7684 3 \u70B9\u653E\u5728\u8FD9\u91CC\u3002`,
-      "",
-      `01\uFF5C\u5148\u786E\u8BA4\u573A\u666F\uFF1A\u4E0D\u8FFD\u7740\u70ED\u8BCD\u8DD1\uFF0C\u5148\u627E\u5230\u771F\u5B9E\u7684\u4EBA\u4E0E\u95EE\u9898\u3002`,
-      `02\uFF5C\u518D\u62C6\u65B9\u6CD5\uFF1A${clip(thesis, 50)}`,
-      "03\uFF5C\u505A\u4E00\u6B21\u5C0F\u9A8C\u8BC1\uFF1A\u628A\u52A8\u4F5C\u7F29\u5C0F\u5230\u4ECA\u5929\u5C31\u80FD\u5B8C\u6210\uFF0C\u518D\u51B3\u5B9A\u8981\u4E0D\u8981\u653E\u5927\u3002",
-      "",
-      `\u6211\u7684\u5224\u65AD\uFF1A${lead}`,
-      "",
-      "\u4F60\u51C6\u5907\u5148\u8BD5\u54EA\u4E00\u6B65\uFF1F\u8BC4\u8BBA\u533A\u804A\u804A\u3002"
-    ].join("\n");
-  } else if (input.channelId === "x") {
-    title = clip(topic, channel?.maxTitle ?? 80);
-    body = clip(
-      [
-        `1/ ${clip(thesis, 55)}`,
-        "2/ \u5148\u8FA8\u8BA4\u573A\u666F\uFF0C\u518D\u8C08\u5DE5\u5177\u4E0E\u6D41\u7A0B\u3002",
-        "3/ \u628A\u65B9\u6CD5\u62C6\u6210\u53EF\u4EE5\u590D\u7528\u7684\u6B65\u9AA4\uFF0C\u800C\u4E0D\u662F\u4E00\u6B21\u6027\u7684\u6280\u5DE7\u3002",
-        "4/ \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\uFF0C\u800C\u4E0D\u662F\u7B49\u5F85\u4E00\u4E2A\u5B8C\u7F8E\u65B9\u6848\u3002",
-        "",
-        "\u4F60\u6B63\u5728\u89E3\u51B3\u54EA\u4E00\u6B65\uFF1F"
-      ].join("\n"),
-      channel?.maxBody ?? 280
-    );
-  } else if (input.channelId === "bilibili") {
-    title = clip(`\u3010\u6DF1\u5EA6\u62C6\u89E3\u3011${topic}`, channel?.maxTitle ?? 80);
-    body = [
-      `\u3010\u5F00\u573A\u3011\u5982\u679C\u628A\u300C${topic}\u300D\u53EA\u5F53\u6210\u4E00\u4E2A\u70ED\u8BCD\uFF0C\u6211\u4EEC\u5F88\u5BB9\u6613\u9519\u8FC7\u5B83\u771F\u6B63\u6539\u53D8\u7684\u5DE5\u4F5C\u65B9\u5F0F\u3002`,
-      `\u3010\u95EE\u9898\u3011${lead}`,
-      `\u3010\u62C6\u89E3\u3011\u7B2C\u4E00\u5C42\uFF0C\u5148\u770B\u573A\u666F\u4E0E\u7EA6\u675F\uFF1B\u7B2C\u4E8C\u5C42\uFF0C\u770B\u65B9\u6CD5\u80FD\u5426\u590D\u7528\u5230\u4E0B\u4E00\u5929\uFF1B\u7B2C\u4E09\u5C42\uFF0C\u7528\u884C\u52A8\u9A8C\u8BC1\u5224\u65AD\uFF0C\u800C\u4E0D\u662F\u7528\u60C5\u7EEA\u8BC1\u660E\u7ACB\u573A\u3002${thesis}`,
-      "\u3010\u884C\u52A8\u6E05\u5355\u3011\u5199\u4E0B\u4F60\u6B63\u5728\u5904\u7406\u7684\u4E00\u4E2A\u5177\u4F53\u4EFB\u52A1\uFF0C\u6311\u51FA\u4E00\u5904\u6700\u8017\u65F6\u7684\u73AF\u8282\uFF0C\u7528\u4E00\u6B21\u5C0F\u5B9E\u9A8C\u66FF\u6362\u5B83\uFF0C\u5E76\u8BB0\u5F55\u5F00\u59CB\u524D\u540E\u7684\u65F6\u95F4\u4E0E\u7ED3\u679C\u3002",
-      "\u3010\u7ED3\u5C3E\u3011\u628A\u8FD9\u671F\u5185\u5BB9\u8F6C\u7ED9\u4F60\u7684\u534F\u4F5C\u4F19\u4F34\uFF0C\u4E00\u8D77\u8BD5\u8BD5\u8FD9\u4E00\u4E2A\u5C0F\u52A8\u4F5C\u3002"
-    ].join("\n");
-  } else {
-    title = clip(topic, channel?.maxTitle ?? 60);
-    body = `${lead}
-
-${thesis}
-
-01. \u5148\u770B\u771F\u5B9E\u573A\u666F\u3002
-02. \u518D\u62C6\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u3002
-03. \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\u5224\u65AD\u3002`;
-  }
-  if (channel) {
-    let guard = 0;
-    while (charCount(body) < channel.minBody && guard < 20) {
-      body = `${body}
-
-\u8865\u5145\u8BF4\u660E\uFF1A${input.brief}`;
-      guard += 1;
-    }
-    if (charCount(body) > channel.maxBody) body = clip(body, channel.maxBody);
-    while (hashtags.length < channel.minHashtags) hashtags.push(`#\u8BDD\u9898${hashtags.length + 1}`);
-  }
-  return {
-    id: input.makeId("var"),
-    channelId: input.channelId,
-    title,
-    body,
-    hashtags,
-    updatedAt: input.now,
-    stale: false
-  };
-}
 function evaluateProject(project, channels, now) {
   const issues = [];
   const pushIssue = (level, code, message, suggestion, channelId) => {
@@ -507,7 +433,7 @@ function parseJsonObject(raw) {
       } catch {
       }
     }
-    throw new LlmCallError("\u6A21\u578B\u8FD4\u56DE\u7684\u5185\u5BB9\u4E0D\u662F\u5408\u6CD5 JSON\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002\u8BF7\u91CD\u8BD5\u6216\u5207\u6362\u5230\u672C\u5730\u6A21\u677F\u3002", "MODEL_OUTPUT_INVALID");
+    throw new LlmCallError("\u6A21\u578B\u8FD4\u56DE\u7684\u5185\u5BB9\u4E0D\u662F\u5408\u6CD5 JSON\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002\u8BF7\u91CD\u8BD5\u3002", "MODEL_OUTPUT_INVALID");
   }
 }
 function doc(value) {
@@ -572,7 +498,7 @@ async function generateWithModel(input) {
     const entry = byChannel.get(channelId);
     const channel = input.channels.find((item) => item.id === channelId);
     if (!entry) {
-      throw new LlmCallError(`\u6A21\u578B\u8FD4\u56DE\u7684\u5185\u5BB9\u7F3A\u5C11\u300C${channel?.name ?? channelId}\u300D\u6E20\u9053\u7A3F\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002\u8BF7\u91CD\u8BD5\u6216\u5207\u6362\u672C\u5730\u6A21\u677F\u3002`, "MODEL_OUTPUT_INVALID");
+      throw new LlmCallError(`\u6A21\u578B\u8FD4\u56DE\u7684\u5185\u5BB9\u7F3A\u5C11\u300C${channel?.name ?? channelId}\u300D\u6E20\u9053\u7A3F\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002\u8BF7\u91CD\u8BD5\u3002`, "MODEL_OUTPUT_INVALID");
     }
     const hashtags = textArray(entry.hashtags).map((tag) => tag.startsWith("#") ? tag : `#${tag}`);
     const title = textOf(entry.title);
@@ -1773,17 +1699,6 @@ function builtinRoles(now) {
 }
 function builtinModels(now = "") {
   return [
-    {
-      id: "model-local-text",
-      name: "Studio \u672C\u5730\u6A21\u677F",
-      provider: "\u672C\u673A \xB7 \u79BB\u7EBF",
-      capability: "text",
-      status: "ready",
-      description: "\u4E0D\u8054\u7F51\u3001\u53EF\u590D\u73B0\u7684\u79BB\u7EBF\u6A21\u677F\u3002",
-      note: "\u9002\u5408\u5148\u9A8C\u8BC1\u6D41\u7A0B\uFF0C\u6216\u5728\u6CA1\u6709\u53EF\u7528\u6A21\u578B\u65F6\u4F7F\u7528\u3002",
-      revision: 1,
-      updatedAt: now
-    },
     ...builtinMediaModels(now)
   ];
 }
@@ -1797,7 +1712,7 @@ function createSeedData(now, makeId) {
     channels,
     models: builtinModels(now),
     workflows,
-    settings: { generationEngine: "local", textModel: null },
+    settings: { generationEngine: "dsh", textModel: null },
     projects: [],
     runs: [],
     activities: [],
@@ -1839,7 +1754,7 @@ function createSeedData(now, makeId) {
       project.status = countErrors(project.review) ? "needs_changes" : "in_review";
       project.workflowSnapshot = structuredClone(workflow);
       project.generation = {
-        engine: "local",
+        engine: "legacy",
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
@@ -1924,7 +1839,7 @@ function upgradeStudioData(raw, now) {
   if (data.version === 1) {
     data.version = 2;
     data.workflows = defaultWorkflows(now);
-    data.settings = { generationEngine: "local", textModel: null };
+    data.settings = { generationEngine: "dsh", textModel: null };
     const first = data.workflows[0];
     for (const project of data.projects) {
       if (!project.workflowId) project.workflowId = first.id;
@@ -1932,17 +1847,22 @@ function upgradeStudioData(raw, now) {
   }
   if (!Array.isArray(data.workflows) || !data.workflows.length) data.workflows = defaultWorkflows(now);
   if (!data.settings || typeof data.settings !== "object") {
-    data.settings = { generationEngine: "local", textModel: null };
+    data.settings = { generationEngine: "dsh", textModel: null };
   }
-  if (data.settings.generationEngine !== "dsh") data.settings.generationEngine = "local";
+  data.settings.generationEngine = "dsh";
   data.settings.textModel = data.settings.textModel ?? null;
   for (const project of data.projects) {
     if (!project.workflowId) project.workflowId = data.workflows[0].id;
+    if (project.generation && project.generation.engine !== "dsh") project.generation.engine = "legacy";
+  }
+  for (const run of data.runs) {
+    if (run.engine && run.engine !== "dsh") run.engine = "legacy";
   }
   for (const model of data.models) {
     if (!model.revision) model.revision = 1;
     if (!model.updatedAt) model.updatedAt = now;
   }
+  data.models = data.models.filter((model) => model.id !== "model-local-text" && model.capability !== "text");
   ensureMediaLibrary(data, now);
   data.version = 3;
   return data;
@@ -2153,8 +2073,6 @@ var StudioEngine = class {
         return this.generateMedia(data, payload);
       case "media.refresh":
         return this.refreshMedia(data, payload);
-      case "settings.save":
-        return this.saveSettings(data, payload);
       default:
         throw new StudioError(`\u672A\u77E5\u64CD\u4F5C\uFF1A${type}`, "UNKNOWN_ACTION");
     }
@@ -2194,67 +2112,45 @@ var StudioEngine = class {
     const previousWorkflow = payload.workflowId === void 0 ? this.projectWorkflow(data, project) : this.workflow(data, payload.workflowId);
     const workflow = structuredClone(previousWorkflow);
     const now = this.now();
-    const engine = data.settings.generationEngine;
+    const selection = data.settings.textModel;
+    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
+    if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u6A21\u578B\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
     let master;
     let variants;
     let generation;
-    if (engine === "dsh") {
-      const selection = data.settings.textModel;
-      if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9 DSH \u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u300D\u9875\u5B8C\u6210\u914D\u7F6E\u3002", "MODEL_NOT_CONFIGURED");
-      if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u6A21\u578B\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
-      try {
-        const generated = await generateWithModel({
-          title: project.title,
-          brief: project.brief,
-          angle: project.angle,
-          channelIds: project.channelIds,
-          channels: data.channels,
-          workflow,
-          roles: data.roles,
-          skills: data.skills,
-          provider: selection.provider,
-          model: selection.model,
-          modelLabel: selection.label,
-          bridge: this.llm,
-          now,
-          makeId: this.makeId
-        });
-        master = generated.master;
-        variants = generated.variants;
-        generation = {
-          engine: "dsh",
-          workflowId: workflow.id,
-          workflowName: workflow.name,
-          workflowRevision: workflow.revision,
-          provider: selection.provider,
-          model: selection.model,
-          modelLabel: selection.label,
-          ...generated.usage ? { usage: generated.usage } : {},
-          generatedAt: now
-        };
-      } catch (error) {
-        if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
-        throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MODEL_ERROR");
-      }
-    } else {
-      const content = buildContent({
+    try {
+      const generated = await generateWithModel({
         title: project.title,
         brief: project.brief,
         angle: project.angle,
         channelIds: project.channelIds,
         channels: data.channels,
+        workflow,
+        roles: data.roles,
+        skills: data.skills,
+        provider: selection.provider,
+        model: selection.model,
+        modelLabel: selection.label,
+        bridge: this.llm,
         now,
         makeId: this.makeId
       });
-      master = content.master;
-      variants = content.variants;
+      master = generated.master;
+      variants = generated.variants;
       generation = {
-        engine: "local",
+        engine: "dsh",
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
+        provider: selection.provider,
+        model: selection.model,
+        modelLabel: selection.label,
+        ...generated.usage ? { usage: generated.usage } : {},
         generatedAt: now
       };
+    } catch (error) {
+      if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MODEL_ERROR");
     }
     project.master = master;
     project.variants = variants.map((variant) => ({ ...variant, stale: false }));
@@ -2273,7 +2169,7 @@ var StudioEngine = class {
     this.log(
       data,
       "review",
-      `\u300A${project.title}\u300B\u5DF2\u7531${generation.engine === "dsh" ? `\u300C${generation.modelLabel ?? "DSH \u6A21\u578B"}\u300D` : "\u672C\u5730\u6A21\u677F"}\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F${project.status === "needs_changes" ? "\uFF0C\u9700\u8981\u4FEE\u6539" : ""}\u3002`,
+      `\u300A${project.title}\u300B\u5DF2\u7531\u300C${generation.modelLabel ?? "DSH \u6A21\u578B"}\u300D\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F${project.status === "needs_changes" ? "\uFF0C\u9700\u8981\u4FEE\u6539" : ""}\u3002`,
       project.id
     );
     return { projectId: project.id, runId: run.id, engine: generation.engine, workflowId: workflow.id };
@@ -2288,66 +2184,43 @@ var StudioEngine = class {
     if (!channel) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6E20\u9053\u5305\u3002", "NOT_FOUND");
     const workflow = structuredClone(this.projectWorkflow(data, project));
     const now = this.now();
-    const engine = data.settings.generationEngine;
+    const selection = data.settings.textModel;
+    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
+    if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u6A21\u578B\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
     let variant;
-    let usage;
-    if (engine === "dsh") {
-      const selection = data.settings.textModel;
-      if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9 DSH \u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u300D\u9875\u5B8C\u6210\u914D\u7F6E\u3002", "MODEL_NOT_CONFIGURED");
-      if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u6A21\u578B\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
-      try {
-        const generated = await generateWithModel({
-          title: project.title,
-          brief: project.brief,
-          angle: project.angle,
-          channelIds: [channelId],
-          channels: data.channels,
-          workflow,
-          roles: data.roles,
-          skills: data.skills,
-          provider: selection.provider,
-          model: selection.model,
-          modelLabel: selection.label,
-          bridge: this.llm,
-          now,
-          makeId: this.makeId,
-          existingMaster: { thesis: project.master.thesis, body: project.master.body }
-        });
-        variant = generated.variants[0];
-        usage = generated.usage;
-        project.generation = {
-          engine: "dsh",
-          workflowId: workflow.id,
-          workflowName: workflow.name,
-          workflowRevision: workflow.revision,
-          provider: selection.provider,
-          model: selection.model,
-          modelLabel: selection.label,
-          ...usage ? { usage } : {},
-          generatedAt: now
-        };
-      } catch (error) {
-        if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
-        throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MODEL_ERROR");
-      }
-    } else {
-      variant = buildVariantFromMaster({
-        topic: project.title,
-        thesis: project.master.thesis,
+    try {
+      const generated = await generateWithModel({
+        title: project.title,
         brief: project.brief,
-        masterBody: project.master.body,
-        channelId,
-        channel,
+        angle: project.angle,
+        channelIds: [channelId],
+        channels: data.channels,
+        workflow,
+        roles: data.roles,
+        skills: data.skills,
+        provider: selection.provider,
+        model: selection.model,
+        modelLabel: selection.label,
+        bridge: this.llm,
         now,
-        makeId: this.makeId
+        makeId: this.makeId,
+        existingMaster: { thesis: project.master.thesis, body: project.master.body }
       });
+      variant = generated.variants[0];
       project.generation = {
-        engine: "local",
+        engine: "dsh",
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
+        provider: selection.provider,
+        model: selection.model,
+        modelLabel: selection.label,
+        ...generated.usage ? { usage: generated.usage } : {},
         generatedAt: now
       };
+    } catch (error) {
+      if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MODEL_ERROR");
     }
     if (!variant) throw new StudioError("\u6E20\u9053\u7A3F\u751F\u6210\u5931\u8D25\u3002", "MODEL_ERROR");
     project.variants = project.variants.map((item) => item.channelId === channelId ? { ...variant, stale: false } : item);
@@ -2542,7 +2415,7 @@ var StudioEngine = class {
     const bundle = {
       ...baseBundle,
       contentHash: sha256(JSON.stringify(baseBundle)),
-      generator: project.generation?.engine === "dsh" ? "dsh-llm" : "studio-local-template-engine"
+      generator: project.generation?.engine === "dsh" ? "dsh-llm" : "legacy-template-engine"
     };
     const fileText = `${JSON.stringify(bundle, null, 2)}
 `;
@@ -2746,16 +2619,6 @@ var StudioEngine = class {
     this.log(data, "model", `\u9009\u62E9 DSH \u6587\u672C\u6A21\u578B\u300C${label}\u300D\u3002`);
     return { textModel, generationEngine: "dsh" };
   }
-  saveSettings(data, payload) {
-    const engine = asText(payload.generationEngine).trim();
-    if (engine !== "local" && engine !== "dsh") throw new StudioError("\u672A\u77E5\u7684\u751F\u6210\u5F15\u64CE\u3002", "VALIDATION_ERROR");
-    if (engine === "dsh") {
-      if (!data.settings.textModel) throw new StudioError("\u8BF7\u5148\u914D\u7F6E\u4E00\u4E2A DSH \u6587\u672C\u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
-      if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u5207\u6362\u5230\u6A21\u578B\u751F\u6210\u3002", "MODEL_UNAVAILABLE");
-    }
-    data.settings.generationEngine = engine;
-    return { settings: data.settings };
-  }
   saveModel(data, payload) {
     const id = asText(payload.id).trim();
     const existing = id ? data.models.find((model) => model.id === id) : void 0;
@@ -2763,7 +2626,7 @@ var StudioEngine = class {
     const now = this.now();
     const capability = asText(payload.capability, existing?.capability ?? "image").trim();
     if (!["image", "video", "audio", "3d"].includes(capability)) {
-      throw new StudioError("\u6587\u672C\u6A21\u578B\u8BF7\u5728\u300C\u751F\u6210\u5F15\u64CE\u300D\u4E2D\u9009\u62E9 DSH \u6A21\u578B\u6216\u4F7F\u7528\u672C\u5730\u6A21\u677F\u3002", "VALIDATION_ERROR");
+      throw new StudioError("\u6587\u672C\u6A21\u578B\u8BF7\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "VALIDATION_ERROR");
     }
     const profile = existing ?? {
       id: this.makeId("model"),

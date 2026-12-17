@@ -313,17 +313,6 @@ export function builtinRoles(now: string): RoleProfile[] {
 
 export function builtinModels(now = ''): ModelProfile[] {
   return [
-    {
-      id: 'model-local-text',
-      name: 'Studio 本地模板',
-      provider: '本机 · 离线',
-      capability: 'text',
-      status: 'ready',
-      description: '不联网、可复现的离线模板。',
-      note: '适合先验证流程，或在没有可用模型时使用。',
-      revision: 1,
-      updatedAt: now,
-    },
     ...builtinMediaModels(now),
   ];
 }
@@ -338,7 +327,7 @@ export function createSeedData(now: string, makeId: IdFactory): StudioData {
     channels,
     models: builtinModels(now),
     workflows,
-    settings: { generationEngine: 'local', textModel: null },
+    settings: { generationEngine: 'dsh', textModel: null },
     projects: [],
     runs: [],
     activities: [],
@@ -389,7 +378,7 @@ export function createSeedData(now: string, makeId: IdFactory): StudioData {
       project.status = countErrors(project.review) ? 'needs_changes' : 'in_review';
       project.workflowSnapshot = structuredClone(workflow);
       project.generation = {
-        engine: 'local',
+        engine: 'legacy',
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,

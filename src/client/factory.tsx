@@ -265,7 +265,7 @@ export function createClientPlugin(React: any) {
                   {busy ? <span className="cs-metaText">· 处理中…</span> : null}
                 </div>
                 <div className="cs-topMeta">
-                  <span className="cs-enginePill"><span className="cs-pulseDot" /> {snapshot.settings?.generationEngine === 'dsh' ? 'DSH 模型' : '本地模板'}</span>
+                  <span className="cs-enginePill"><span className="cs-pulseDot" /> DSH 模型</span>
                   <button type="button" className="cs-refreshBtn" onClick={refresh} aria-label="刷新工作区" title="刷新工作区" disabled={busy}>
                     <Icon name="refresh" size={16} />
                   </button>

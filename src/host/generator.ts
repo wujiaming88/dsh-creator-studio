@@ -75,9 +75,9 @@ function sourceCards(brief: string, makeId: IdFactory): SourceCard[] {
 }
 
 /**
- * The offline first-draft engine. It is deliberately deterministic: the same
- * input and clock produce the same content. It is not a language model; the
- * capability screen labels it as the local preview engine.
+ * Builds deterministic content for seeded sample projects and test fixtures.
+ * It is not exposed as a user-selectable generation engine: all new text
+ * generation goes through the DSH text model path in studio.ts.
  */
 export function buildContent(input: BuildContentInput): {
   master: MasterDraft;

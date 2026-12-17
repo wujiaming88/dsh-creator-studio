@@ -6,6 +6,7 @@ import path from 'node:path';
 import { StudioEngine, StudioError } from '../src/host/studio';
 import { STUDIO_API_PREFIX, createStudioHandler, createStudioRoute, type StudioHandler } from '../src/host/server';
 import type { MediaBridge } from '../src/host/media';
+import { configureTestModel, deterministicLlm } from './deterministic-model';
 
 interface ServerHandle {
   server: http.Server;
@@ -29,15 +30,15 @@ async function makeEngine(media?: MediaBridge): Promise<{ engine: StudioEngine; 
   const dir = await mkdtemp(path.join(tmpdir(), 'creator-studio-server-'));
   resources.push({ dir });
   let seq = 0;
-  return {
-    engine: new StudioEngine({
-      rootDir: dir,
-      makeId: prefix => `${prefix}_${++seq}`,
-      now: () => Date.parse('2026-02-01T00:00:00.000Z') + seq * 1000,
-      ...(media ? { media } : {}),
-    }),
-    dir,
-  };
+  const engine = new StudioEngine({
+    rootDir: dir,
+    llm: deterministicLlm(),
+    makeId: prefix => `${prefix}_${++seq}`,
+    now: () => Date.parse('2026-02-01T00:00:00.000Z') + seq * 1000,
+    ...(media ? { media } : {}),
+  });
+  await configureTestModel(engine);
+  return { engine, dir };
 }
 
 async function listen(handler: StudioHandler): Promise<ServerHandle> {

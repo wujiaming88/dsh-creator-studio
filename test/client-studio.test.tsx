@@ -428,10 +428,12 @@ describe('CapabilitiesPage', () => {
     });
     render(<C.CapabilitiesPage snapshot={preview} runAction={vi.fn()} />);
     expect(screen.getByRole('heading', { name: '模型与渠道' })).toBeTruthy();
-    expect(screen.getByText('本地模板')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'DSH 文本模型' })).toBeTruthy();
     expect(screen.getByText('DSH 模型')).toBeTruthy();
-    expect(screen.getByText('Studio · 离线 · 可复现')).toBeTruthy();
     expect(screen.getByText('尚未选择模型')).toBeTruthy();
+    expect(screen.queryByText('本地模板')).toBeNull();
+    expect(screen.queryByRole('button', { name: '使用本地模板' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '使用此模型' })).toBeNull();
     expect(screen.getByText('Seedream 5.5')).toBeTruthy();
     expect(screen.getByText('Seedance 2.5 Flash')).toBeTruthy();
     expect(screen.getByText('Seed Audio 1.5')).toBeTruthy();
@@ -503,23 +505,17 @@ describe('CapabilitiesPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('switches the active engine to local or uses an existing DSH selection', async () => {
-    const dsh = structuredClone(fx.base);
-    dsh.settings = { generationEngine: 'dsh', textModel: { provider: 'provider-a', model: 'model-a', label: 'Model A' } };
-    const runAction = vi.fn().mockResolvedValue(response({}, dsh));
-    render(<C.CapabilitiesPage snapshot={dsh} runAction={runAction} />);
-    expect(screen.getByText(/Model A · provider-a/)).toBeTruthy();
+  it('shows a single DSH model card once a model is configured and never offers a local template', () => {
+    const runAction = vi.fn();
+    render(<C.CapabilitiesPage snapshot={fx.rich} runAction={runAction} />);
+    expect(screen.getByText('测试模型 · test')).toBeTruthy();
     expect(screen.getByRole('button', { name: '更换模型' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '使用本地模板' }));
-    await waitFor(() => expect(runAction).toHaveBeenCalledWith('settings.save', { generationEngine: 'local' }, '已切换到本地模板。'));
-    cleanup();
-
-    const local = structuredClone(fx.base);
-    local.settings = { generationEngine: 'local', textModel: { provider: 'provider-a', model: 'model-a', label: 'Model A' } };
-    const useDsh = vi.fn().mockResolvedValue(response({}, local));
-    render(<C.CapabilitiesPage snapshot={local} runAction={useDsh} />);
-    fireEvent.click(screen.getByRole('button', { name: '使用此模型' }));
-    await waitFor(() => expect(useDsh).toHaveBeenCalledWith('settings.save', { generationEngine: 'dsh' }, '已切换到 DSH 模型。'));
+    expect(screen.getByRole('region', { name: 'DSH 文本模型' })).toBeTruthy();
+    expect(screen.queryByText('本地模板')).toBeNull();
+    expect(screen.queryByRole('button', { name: '使用本地模板' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '使用此模型' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: '更换模型' })).toHaveLength(1);
+    expect(runAction).not.toHaveBeenCalled();
   });
 
   it('edits an existing media profile and creates another through the modal', async () => {

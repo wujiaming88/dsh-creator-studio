@@ -117,7 +117,7 @@ function parseJsonObject(raw: string): unknown {
         // Reported below with one consistent message.
       }
     }
-    throw new LlmCallError('模型返回的内容不是合法 JSON，未写回项目。请重试或切换到本地模板。', 'MODEL_OUTPUT_INVALID');
+    throw new LlmCallError('模型返回的内容不是合法 JSON，未写回项目。请重试。', 'MODEL_OUTPUT_INVALID');
   }
 }
 
@@ -189,7 +189,7 @@ export async function generateWithModel(input: ModelGenerationInput): Promise<Mo
     const entry = byChannel.get(channelId);
     const channel = input.channels.find(item => item.id === channelId);
     if (!entry) {
-      throw new LlmCallError(`模型返回的内容缺少「${channel?.name ?? channelId}」渠道稿，未写回项目。请重试或切换本地模板。`, 'MODEL_OUTPUT_INVALID');
+      throw new LlmCallError(`模型返回的内容缺少「${channel?.name ?? channelId}」渠道稿，未写回项目。请重试。`, 'MODEL_OUTPUT_INVALID');
     }
     const hashtags = textArray(entry.hashtags).map(tag => (tag.startsWith('#') ? tag : `#${tag}`));
     const title = textOf(entry.title);

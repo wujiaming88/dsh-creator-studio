@@ -2193,7 +2193,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           setWorking(false);
           return;
         }
-        const generated = await runAction("project.generate", { projectId }, snapshot.settings?.generationEngine === "dsh" ? "\u5DF2\u751F\u6210\uFF0C\u7B49\u5F85\u4F60\u5BA1\u9605\u3002" : "\u521D\u7A3F\u5DF2\u751F\u6210\uFF0C\u7B49\u5F85\u4F60\u5BA1\u9605\u3002");
+        const generated = await runAction("project.generate", { projectId }, "\u5DF2\u751F\u6210\uFF0C\u7B49\u5F85\u4F60\u5BA1\u9605\u3002");
         if (!generated) {
           setCreatedId(projectId);
           setWorking(false);
@@ -2647,7 +2647,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     relativeTime(project.updatedAt)
                   ] }),
                   project.generation ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-engineMeta", children: [
-                    project.generation.engine === "dsh" ? project.generation.modelLabel : "\u672C\u5730\u6A21\u677F",
+                    project.generation.engine === "dsh" ? project.generation.modelLabel ?? "DSH \u6A21\u578B" : project.isSample ? "\u793A\u4F8B\u5185\u5BB9" : "\u65E7\u7248\u751F\u6210",
                     project.generation.workflowName ? ` \xB7 ${project.generation.workflowName}` : ""
                   ] }) : null
                 ] })
@@ -4399,56 +4399,25 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
     function CapabilitiesPage({ snapshot, runAction }) {
       const models = snapshot.models ?? [];
       const channels = snapshot.channels ?? [];
-      const settings = snapshot.settings ?? { generationEngine: "local", textModel: null };
+      const settings = snapshot.settings ?? { generationEngine: "dsh", textModel: null };
       const mediaModels = models.filter((model) => model.capability !== "text");
       const [textOpen, setTextOpen] = useState(false);
       const [editingModel, setEditingModel] = useState(void 0);
-      const [switching, setSwitching] = useState(false);
       const modelIcon = (capability) => capability === "image" ? "image" : capability === "video" ? "video" : capability === "audio" ? "audio" : capability === "3d" ? "cube" : "sparkle";
       const statusMeta = (status) => status === "ready" ? { label: "\u672C\u5730\u53EF\u7528", tone: "neutral" } : status === "preview" ? { label: "\u5DF2\u914D\u7F6E", tone: "warning" } : { label: "\u672A\u914D\u7F6E", tone: "neutral" };
-      async function switchLocal() {
-        if (!runAction || switching || settings.generationEngine === "local") return;
-        setSwitching(true);
-        await runAction("settings.save", { generationEngine: "local" }, "\u5DF2\u5207\u6362\u5230\u672C\u5730\u6A21\u677F\u3002");
-        setSwitching(false);
-      }
-      async function useDsh() {
-        if (!runAction || switching) return;
-        if (!settings.textModel) {
-          setTextOpen(true);
-          return;
-        }
-        setSwitching(true);
-        await runAction("settings.save", { generationEngine: "dsh" }, "\u5DF2\u5207\u6362\u5230 DSH \u6A21\u578B\u3002");
-        setSwitching(false);
-      }
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-modelsPage", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "\u6A21\u578B\u4E0E\u6E20\u9053" }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { "aria-label": "\u751F\u6210\u5F15\u64CE", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionLabel", children: "\u751F\u6210\u5F15\u64CE" }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineGrid", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: `cs-engineCard${settings.generationEngine === "local" ? " cs-engineCard--active" : ""}`, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineHead", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineMark", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 17 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineName", children: "\u672C\u5730\u6A21\u677F" }),
-                settings.generationEngine === "local" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineCurrent", children: "\u5F53\u524D" }) : null
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineMeta", children: "Studio \xB7 \u79BB\u7EBF \xB7 \u53EF\u590D\u73B0" }),
-              settings.generationEngine === "local" ? null : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: switchLocal, disabled: switching, children: "\u4F7F\u7528\u672C\u5730\u6A21\u677F" })
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { "aria-label": "DSH \u6587\u672C\u6A21\u578B", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionLabel", children: "\u6587\u672C\u6A21\u578B" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineGrid cs-engineGrid--single", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-engineCard cs-engineCard--active", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineHead", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineMark", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "capability", size: 17 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineName", children: "DSH \u6A21\u578B" }),
+              settings.textModel ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineCurrent", children: "\u5F53\u524D" }) : null
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: `cs-engineCard${settings.generationEngine === "dsh" ? " cs-engineCard--active" : ""}`, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineHead", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineMark", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "capability", size: 17 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineName", children: "DSH \u6A21\u578B" }),
-                settings.generationEngine === "dsh" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineCurrent", children: "\u5F53\u524D" }) : null
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineMeta", children: settings.textModel ? `${settings.textModel.label} \xB7 ${settings.textModel.provider}` : "\u5C1A\u672A\u9009\u62E9\u6A21\u578B" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineActions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setTextOpen(true), disabled: !runAction, children: settings.textModel ? "\u66F4\u6362\u6A21\u578B" : "\u9009\u62E9\u6A21\u578B" }),
-                settings.textModel && settings.generationEngine !== "dsh" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm cs-btn--primary", onClick: useDsh, disabled: switching, children: "\u4F7F\u7528\u6B64\u6A21\u578B" }) : null
-              ] })
-            ] })
-          ] })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineMeta", children: settings.textModel ? `${settings.textModel.label} \xB7 ${settings.textModel.provider}` : "\u5C1A\u672A\u9009\u62E9\u6A21\u578B" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineActions", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setTextOpen(true), disabled: !runAction, children: settings.textModel ? "\u66F4\u6362\u6A21\u578B" : "\u9009\u62E9\u6A21\u578B" }) })
+          ] }) })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "cs-capSection", "aria-label": "\u5A92\u4F53\u6A21\u578B\u6863\u6848", children: [
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-listHead", children: [
@@ -5558,6 +5527,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 /* Models & channels */
 .cs-sectionLabel { padding-bottom: 12px; margin-bottom: 0; border-bottom: 1px solid var(--cs-text); color: var(--cs-text); font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
 .cs-engineGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.cs-engineGrid--single { grid-template-columns: minmax(0, 680px); }
 .cs-engineCard { display: flex; flex-direction: column; min-height: 156px; padding: 22px 24px; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 55%, transparent); }
 .cs-engineCard--active { border-color: var(--cs-ink); box-shadow: inset 0 3px 0 var(--cs-ink); }
 .cs-engineHead { display: flex; align-items: center; gap: 10px; }
@@ -6172,8 +6142,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
               /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-topMeta", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-enginePill", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-pulseDot" }),
-                  " ",
-                  snapshot.settings?.generationEngine === "dsh" ? "DSH \u6A21\u578B" : "\u672C\u5730\u6A21\u677F"
+                  " DSH \u6A21\u578B"
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "cs-refreshBtn", onClick: refresh, "aria-label": "\u5237\u65B0\u5DE5\u4F5C\u533A", title: "\u5237\u65B0\u5DE5\u4F5C\u533A", disabled: busy, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Icon, { name: "refresh", size: 16 }) })
               ] })

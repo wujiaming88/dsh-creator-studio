@@ -1018,6 +1018,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 /* Models & channels */
 .cs-sectionLabel { padding-bottom: 12px; margin-bottom: 0; border-bottom: 1px solid var(--cs-text); color: var(--cs-text); font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
 .cs-engineGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.cs-engineGrid--single { grid-template-columns: minmax(0, 680px); }
 .cs-engineCard { display: flex; flex-direction: column; min-height: 156px; padding: 22px 24px; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 55%, transparent); }
 .cs-engineCard--active { border-color: var(--cs-ink); box-shadow: inset 0 3px 0 var(--cs-ink); }
 .cs-engineHead { display: flex; align-items: center; gap: 10px; }

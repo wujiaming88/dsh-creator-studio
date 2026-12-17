@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine, StudioError, errorMessage } from '../src/host/studio';
+import { configureTestModel, deterministicLlm } from './deterministic-model';
 
 const dirs: string[] = [];
 
@@ -18,10 +19,18 @@ async function createEngine(options: { fixed?: boolean } = {}) {
   const base = Date.parse('2026-01-02T03:04:05.000Z');
   const engine = new StudioEngine({
     rootDir,
+    llm: deterministicLlm(),
     now: () => base + tick++ * 1000,
     makeId: prefix => `${prefix}_${++seq}`,
   });
+  await configureTestModel(engine);
   return { engine, rootDir };
+}
+
+async function freshRoot(): Promise<string> {
+  const rootDir = await mkdtemp(path.join(tmpdir(), 'creator-studio-test-'));
+  dirs.push(rootDir);
+  return rootDir;
 }
 
 async function resultOf<T = any>(engine: StudioEngine, type: string, payload: Record<string, unknown>): Promise<T> {
@@ -46,7 +55,9 @@ describe('StudioEngine seed and persistence', () => {
     expect(snapshot.roles).toHaveLength(6);
     expect(snapshot.skills).toHaveLength(10);
     expect(snapshot.channels.map(item => item.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
-    expect(snapshot.models).toHaveLength(5);
+    expect(snapshot.models).toHaveLength(4);
+    expect(snapshot.models.some(model => model.capability === 'text')).toBe(false);
+    expect(snapshot.settings).toMatchObject({ generationEngine: 'dsh', textModel: { label: '测试模型' } });
     expect(snapshot.projects.map(item => item.status)).toEqual(['in_review', 'approved', 'idea']);
     expect(snapshot.runs.length).toBeGreaterThanOrEqual(2);
     expect(snapshot.activities.length).toBeGreaterThanOrEqual(4);
@@ -83,13 +94,13 @@ describe('StudioEngine seed and persistence', () => {
   });
 
   it('reports corrupt state files with a stable error code', async () => {
-    const { engine, rootDir } = await createEngine();
+    const rootDir = await freshRoot();
     await writeFile(path.join(rootDir, 'studio.json'), '{bad json', 'utf8');
-    await expect(engine.snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    await expect(new StudioEngine({ rootDir }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
 
-    const second = await createEngine();
-    await writeFile(path.join(second.rootDir, 'studio.json'), JSON.stringify({ version: 1 }), 'utf8');
-    await expect(second.engine.snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    const secondRoot = await freshRoot();
+    await writeFile(path.join(secondRoot, 'studio.json'), JSON.stringify({ version: 1 }), 'utf8');
+    await expect(new StudioEngine({ rootDir: secondRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
   });
 });
 
@@ -103,7 +114,7 @@ describe('StudioEngine edge paths', () => {
   });
 
   it('maps non-ENOENT read failures to IO_ERROR', async () => {
-    const { rootDir } = await createEngine();
+    const rootDir = await freshRoot();
     await mkdir(path.join(rootDir, 'studio.json'));
     const engine = new StudioEngine({ rootDir });
     await expect(engine.snapshot()).rejects.toMatchObject({ name: 'StudioError', code: 'IO_ERROR' });
@@ -195,7 +206,7 @@ describe('StudioEngine edge paths', () => {
     expect(role.initials).toBe('完');
   });
 
-  it('routes an impossible channel configuration into needs_changes', async () => {
+  it('routes a channel below its minimum body length into needs_changes', async () => {
     const { engine, rootDir } = await createEngine();
     await engine.snapshot();
     const file = path.join(rootDir, 'studio.json');
@@ -208,21 +219,22 @@ describe('StudioEngine edge paths', () => {
       tagline: '',
       description: '',
       color: '#000000',
-      maxTitle: 0,
+      maxTitle: 8,
       minBody: 100,
       maxBody: 50,
       minHashtags: 0,
       ruleLines: [],
     });
     await writeFile(file, JSON.stringify(data), 'utf8');
-    const second = new StudioEngine({ rootDir });
+    const second = new StudioEngine({ rootDir, llm: deterministicLlm() });
     const created = await resultOf<{ projectId: string }>(second, 'project.create', {
       title: '不可行标题', brief: '', channelIds: ['impossible'],
     });
     const generated = await second.dispatch({ type: 'project.generate', payload: { projectId: created.projectId } });
     const project = generated.snapshot.projects.find(item => item.id === created.projectId)!;
     expect(project.status).toBe('needs_changes');
-    expect(project.review?.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['missing_title', 'body_too_short']));
+    expect(project.review?.issues.map(issue => issue.code)).toContain('body_too_short');
+    expect(project.review?.issues.map(issue => issue.code)).not.toContain('missing_title');
     expect(generated.snapshot.activities[0].text).toContain('需要修改');
     const reviewed = await second.dispatch({ type: 'project.review', payload: { projectId: created.projectId } });
     expect(reviewed.snapshot.projects.find(item => item.id === created.projectId)!.status).toBe('needs_changes');

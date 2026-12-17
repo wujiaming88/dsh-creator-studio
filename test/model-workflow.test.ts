@@ -374,23 +374,24 @@ describe('StudioEngine model workflow', () => {
       .rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
-  it('configures models, validates media profiles and gates the DSH engine', async () => {
+  it('configures models, validates media profiles and requires DSH for all text generation', async () => {
     const catalog = { available: true, providers: [], default: null, failures: [] };
     const bridge: LlmBridge = { catalog: vi.fn(async () => catalog), generate: vi.fn(async () => ({ text: '{}' })) };
     const { engine } = await createEngine(bridge);
     expect(await engine.dispatch({ type: 'model.catalog' })).toMatchObject({ result: catalog });
     expect(bridge.catalog).toHaveBeenCalledTimes(1);
-    await expect(engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'dsh' } }))
+    const early = await engine.dispatch({ type: 'project.create', payload: { title: '尚未选模型', brief: '', channelIds: ['xiaohongshu'] } });
+    await expect(engine.dispatch({ type: 'project.generate', payload: { projectId: (early.result as any).projectId } }))
       .rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
-    await expect(engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'bad' } }))
-      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(engine.dispatch({ type: 'project.regenerateVariant', payload: { projectId: 'project-book-series', channelId: 'xiaohongshu' } }))
+      .rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
     await expect(engine.dispatch({ type: 'model.text.save', payload: { provider: '', model: 'm' } }))
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     const saved = await engine.dispatch({ type: 'model.text.save', payload: { provider: 'p', model: 'm' } });
     expect(saved.snapshot.settings).toEqual({ generationEngine: 'dsh', textModel: { provider: 'p', model: 'm', label: 'm' } });
     expect(saved.snapshot.activities[0]).toMatchObject({ kind: 'model' });
-    expect((await engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'local' } })).snapshot.settings.generationEngine).toBe('local');
-    await expect(engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'dsh' } })).resolves.toMatchObject({ result: { settings: { generationEngine: 'dsh' } } });
+    await expect(engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'local' } }))
+      .rejects.toMatchObject({ code: 'UNKNOWN_ACTION' });
 
     const created = await engine.dispatch({ type: 'model.save', payload: { name: '封面模型', provider: '图片服务', capability: 'image', model: 'img-1' } });
     let project = created.snapshot.models.find(model => model.name === '封面模型')!;
@@ -411,11 +412,14 @@ describe('StudioEngine model workflow', () => {
 
     const noBridge = await createEngine();
     expect((await noBridge.engine.dispatch({ type: 'model.catalog' })).result).toEqual({ available: false, providers: [], default: null, failures: [] });
-    await expect(noBridge.engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'dsh' } }))
+    const noBridgeProject = await noBridge.engine.dispatch({ type: 'project.create', payload: { title: '没有模型桥', brief: '', channelIds: ['xiaohongshu'] } });
+    await expect(noBridge.engine.dispatch({ type: 'project.generate', payload: { projectId: (noBridgeProject.result as any).projectId } }))
       .rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
     await noBridge.engine.dispatch({ type: 'model.text.save', payload: { provider: 'p', model: 'm', label: '显示名' } });
-    await expect(noBridge.engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'local' } })).resolves.toBeTruthy();
-    await expect(noBridge.engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'dsh' } }))
+    expect((await noBridge.engine.snapshot()).settings).toEqual({ generationEngine: 'dsh', textModel: { provider: 'p', model: 'm', label: '显示名' } });
+    await expect(noBridge.engine.dispatch({ type: 'project.generate', payload: { projectId: (noBridgeProject.result as any).projectId } }))
+      .rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    await expect(noBridge.engine.dispatch({ type: 'project.regenerateVariant', payload: { projectId: 'project-book-series', channelId: 'xiaohongshu' } }))
       .rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
   });
 
@@ -500,7 +504,7 @@ describe('StudioEngine model workflow', () => {
       .rejects.toMatchObject({ code: 'MODEL_ERROR' });
   });
 
-  it('marks variants stale after master edits and regenerates one channel at a time in both engines', async () => {
+  it('marks variants stale after master edits and regenerates one channel at a time', async () => {
     const { bridge, calls } = await fakeBridge();
     const { engine } = await createEngine(bridge);
     await engine.dispatch({ type: 'model.text.save', payload: { provider: 'provider-a', model: 'model-a' } });
@@ -541,20 +545,9 @@ describe('StudioEngine model workflow', () => {
     expect(project.status).toBe('in_review');
     expect(project.review?.issues.some(issue => issue.code === 'stale_variant')).toBe(false);
 
-    const local = await createEngine();
-    const localCreated = await local.engine.dispatch({
-      type: 'project.create', payload: { title: '本地双渠道', brief: '本地简报内容', channelIds: ['xiaohongshu', 'bilibili'] },
-    });
-    const localId = (localCreated.result as any).projectId as string;
-    await local.engine.dispatch({ type: 'project.generate', payload: { projectId: localId } });
-    await local.engine.dispatch({ type: 'project.updateMaster', payload: { projectId: localId, thesis: '本地新判断', body: '本地母稿的新正文，说明一个清晰的方法。' } });
-    const localRegen = await local.engine.dispatch({ type: 'project.regenerateVariant', payload: { projectId: localId, channelId: 'xiaohongshu' } });
-    const localProject = localRegen.snapshot.projects.find(item => item.id === localId)!;
-    expect(localProject.variants.find(variant => variant.channelId === 'xiaohongshu')!.body).toContain('本地新判断');
-    expect(localProject.variants.find(variant => variant.channelId === 'xiaohongshu')!.stale).toBe(false);
-    expect(localProject.variants.find(variant => variant.channelId === 'bilibili')!.stale).toBe(true);
-    expect(localRegen.result).toMatchObject({ remainingStale: 1 });
-    expect(localProject.generation).toMatchObject({ engine: 'local' });
+    await expect(engine.dispatch({ type: 'settings.save', payload: { generationEngine: 'local' } }))
+      .rejects.toMatchObject({ code: 'UNKNOWN_ACTION' });
+    expect(project.generation).toMatchObject({ engine: 'dsh', provider: 'provider-a', model: 'model-a' });
   });
 
   it('upgrades and persists a v1 workspace without changing its content', async () => {
@@ -580,7 +573,8 @@ describe('StudioEngine model workflow', () => {
     const snapshot = await engine.snapshot();
     expect(snapshot.version).toBe(3);
     expect(snapshot.workflows).toHaveLength(3);
-    expect(snapshot.settings).toEqual({ generationEngine: 'local', textModel: null });
+    expect(snapshot.settings).toEqual({ generationEngine: 'dsh', textModel: null });
+    expect(snapshot.models.some(model => model.capability === 'text')).toBe(false);
     expect(snapshot.projects.every(project => project.workflowId === snapshot.workflows[0].id)).toBe(true);
     expect(snapshot.models.every(model => model.revision === 1 && model.updatedAt)).toBe(true);
     expect(JSON.stringify(snapshot.projects.map(({ workflowId, ...rest }) => rest))).toBe(before);
@@ -590,4 +584,27 @@ describe('StudioEngine model workflow', () => {
     expect(stored.version).toBe(3);
     expect(stored.workflows).toHaveLength(3);
   });
+  it('normalizes a legacy local setting to DSH and removes the retired local template profile', async () => {
+    const dir = await tempDir();
+    const legacy: any = seed();
+    legacy.settings = { generationEngine: 'local', textModel: { provider: 'p', model: 'm', label: 'M' } };
+    legacy.projects[0].generation.engine = 'local';
+    legacy.models.push({
+      id: 'model-local-text', name: 'Studio 本地模板', provider: '本机 · 离线', capability: 'text', status: 'ready',
+      description: '旧本地模板', note: '旧', revision: 2, updatedAt: '2025-01-01T00:00:00.000Z',
+    });
+    await writeFile(path.join(dir, 'studio.json'), JSON.stringify(legacy), 'utf8');
+    const engine = new StudioEngine({ rootDir: dir, now: () => Date.parse('2026-06-01T00:00:00.000Z') });
+    const snapshot = await engine.snapshot();
+    expect(snapshot.settings).toEqual({ generationEngine: 'dsh', textModel: { provider: 'p', model: 'm', label: 'M' } });
+    expect(snapshot.models.some(model => model.id === 'model-local-text' || model.capability === 'text')).toBe(false);
+    expect(snapshot.models).toHaveLength(4);
+    expect(snapshot.projects[0].generation?.engine).toBe('legacy');
+    expect(snapshot.projects[1].generation?.engine).toBe('legacy');
+    const stored = JSON.parse(await readFile(path.join(dir, 'studio.json'), 'utf8'));
+    expect(stored.settings.generationEngine).toBe('dsh');
+    expect(stored.models.some((model: any) => model.capability === 'text')).toBe(false);
+    expect(snapshot.projects.map(project => project.title)).toEqual(legacy.projects.map((project: Project) => project.title));
+  });
+
 });

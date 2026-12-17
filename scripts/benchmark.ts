@@ -3,6 +3,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine } from '../src/host/studio';
+import { configureTestModel, deterministicLlm } from '../test/deterministic-model';
 
 interface Row {
   name: string;
@@ -44,11 +45,15 @@ async function main(): Promise<void> {
   try {
     const engine = new StudioEngine({
       rootDir,
+      llm: deterministicLlm(),
       now: () => Date.parse('2026-06-01T08:00:00.000Z') + baseTick++ * 1000,
     });
 
     // Warm the store once so the measured reads and writes exercise a populated workspace.
     await engine.snapshot();
+    // Text generation only runs through the DSH model path; the deterministic
+    // bridge keeps this local benchmark network-free.
+    await configureTestModel(engine);
 
     await measure('snapshot.read', 60, 100, () => engine.snapshot());
 

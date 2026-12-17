@@ -77,7 +77,9 @@ pnpm release:pack v0.1.1
 plugin_manager action="install_bundle" target="file:/绝对路径/.releases/v0.1.1/wujiaming88-dsh-creator-studio-0.1.1.tgz"
 ```
 
-4. 核对安装结果：`plugin_manager list_bundles` 中 `@wujiaming88/dsh-creator-studio` 的 `source` 必须是 `file:/.../.releases/v0.1.1/...tgz`（不是 `link:`），`version` 为 `0.1.1`；profile 的 `node_modules/@wujiaming88/dsh-creator-studio` 应为真实目录而不是指向开发仓库的 symlink。应用状态以 `application: applied` 与随后真实窗口验证为准。
+   **从旧的 `link:` 安装迁移时**：实测直接 `install_bundle` 可能只改 package.json / lockfile，而 `node_modules` 仍残留指向开发仓库的 symlink。此时先执行 `plugin_manager action="remove_bundle" target="@wujiaming88/dsh-creator-studio"`（会短暂卸载插件，不删除 `~/.dsh/creator-studio` 内容数据），再执行上面的 `install_bundle`；不要用 shell 手动删 `node_modules` 或改 profile 文件。
+
+4. 核对安装结果（`list_bundles` 的 source 只是声明，必须再看实际目录）：`plugin_manager list_bundles` 中 `@wujiaming88/dsh-creator-studio` 的 `source` 必须是 `file:/.../.releases/v0.1.1/...tgz`（不是 `link:`），`version` 为 `0.1.1`；profile 的 `node_modules/@wujiaming88/dsh-creator-studio` 必须是**真实目录**而不是指向开发仓库的 symlink，且目录内不含 `src/`（发布 tarball 只带 `dist/` 与文档等 files 白名单）。应用状态以 `application: applied` 与随后真实窗口验证为准。
 5. 重新进入真实 DSH 窗口做第 3 节的 main tag 冒烟 / 回归，并把结果记录在 PR、交付回复或验收证据中。
 
 ### Feature 验证期临时安装

@@ -99,6 +99,7 @@ pnpm bench
 
 > 不要手动修改 profile 的 `package.json` 或 `cordis.patch.yml`，也不要在 profile 目录运行 pnpm。插件安装、激活与重载由 DSH Plugin Manager 负责。
 > feature 开发 / 验证期间允许临时安装分支构建（同样用打包 tarball，不用 `link:`）；验证结束后必须重新安装最新 main tag，最终本机安装状态不得停留在分支 / 临时版本。
+> 从旧的 `link:` 源码安装切换到 tarball 时，先 `plugin_manager remove_bundle` 再 `install_bundle`，否则可能残留旧 symlink；详见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
 ### 数据放在哪里
 

@@ -168,7 +168,7 @@ describe('ContentListPage', () => {
     expect(onNewProject).toHaveBeenCalledTimes(1);
   });
 
-  it('switches between list and board views and filters projects by channel', () => {
+  it('always uses the list view (no board switcher) and filters projects by channel', () => {
     const snapshot = structuredClone(fx.rich);
     snapshot.projects[0].attachments = [{ mediaId: 'media_board', channelId: snapshot.projects[0].channelIds[0], addedAt: '2026-06-01T00:00:00.000Z' }];
     const channel = snapshot.channels.find(item => {
@@ -178,18 +178,18 @@ describe('ContentListPage', () => {
     const expected = snapshot.projects.filter(project => project.channelIds.includes(channel.id));
     render(<C.ContentListPage snapshot={snapshot} onOpenProject={vi.fn()} onNewProject={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: '看板' }));
-    expect(screen.getByLabelText('内容生产看板')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: '内容列表' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '看板' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '列表' })).toBeNull();
+    expect(screen.queryByLabelText('内容生产看板')).toBeNull();
+    expect(screen.getByRole('region', { name: '内容列表' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('按渠道筛选'), { target: { value: channel.id } });
-    expect(within(screen.getByLabelText('内容生产看板')).getAllByRole('button', { name: /^打开《/ })).toHaveLength(expected.length);
+    expect(within(screen.getByRole('region', { name: '内容列表' })).getAllByRole('button', { name: /^打开《/ })).toHaveLength(expected.length);
 
     fireEvent.change(screen.getByLabelText('搜索内容'), { target: { value: '完全匹配不到的关键词' } });
     expect(screen.getByText('没有找到匹配的内容')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
     expect((screen.getByLabelText('按渠道筛选') as HTMLSelectElement).value).toBe('all');
     expect((screen.getByLabelText('搜索内容') as HTMLInputElement).value).toBe('');
-    fireEvent.click(screen.getByRole('button', { name: '列表' }));
     expect(screen.getByRole('region', { name: '内容列表' })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^打开《/ })).toHaveLength(snapshot.projects.length);
   });
@@ -372,7 +372,7 @@ describe('ProjectDetailPage', () => {
     const runAction = vi.fn().mockResolvedValue(response());
     render(<C.ProjectDetailPage snapshot={fx.rich} project={project} onBack={vi.fn()} runAction={runAction} exportUrl={id => `/exports/${id}`} />);
     expect(screen.getAllByText('待修改').length).toBeGreaterThan(0);
-    expect(screen.getByText(/标题超过 20 字/)).toBeTruthy();
+    expect(screen.getByText(/缺少标题/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^确认通过$/ })).toBeNull();
     expect(screen.getByText(/1 个硬问题待处理/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /重新审稿/ })[0]);
@@ -558,7 +558,7 @@ describe('ProjectDetailPage', () => {
     biliProject.variants = biliProject.variants.filter(item => item.channelId === 'bilibili');
     rerender(<C.ProjectDetailPage snapshot={fx.rich} project={biliProject} onBack={vi.fn()} runAction={vi.fn()} exportUrl={id => `/exports/${id}`} />);
     fireEvent.click(screen.getByRole('tab', { name: /B 站视频策划/ }));
-    expect(screen.getByText('这个渠道不需要话题标签。')).toBeTruthy();
+    expect(screen.getByText('还没有添加话题标签。')).toBeTruthy();
 
     const missingExport = structuredClone(fx.rich.projects.find(item => item.id === fx.exportedProjectId)!);
     delete missingExport.exportId;

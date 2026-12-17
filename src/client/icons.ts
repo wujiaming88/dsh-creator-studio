@@ -29,4 +29,6 @@ export const ICON_PATHS: Record<string, string[]> = {
   sparkle: ['M12 2.5l2.5 6.5 6.5 2.6-6.5 2.8L12 21l-2.5-6.6L3 11.6 9.5 9 12 2.5z'],
   chevronRight: ['M9 5l7 7-7 7'],
   lock: ['M7 11V8a5 5 0 0 1 10 0v3', 'M5 11h14v9H5z'],
+  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v6', 'M14 11v6'],
+  copy: ['M8 8h11v12H8z', 'M5 16H4V4h11v1'],
 };

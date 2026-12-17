@@ -58,7 +58,7 @@ describe('text helpers', () => {
 });
 
 describe('buildContent', () => {
-  it('builds all three channels with valid limits and source cards', () => {
+  it('builds all three channels and source cards without numeric channel constraints', () => {
     const channels = builtinChannels();
     const content = buildContent({
       title: '一篇可以执行的内容',
@@ -74,12 +74,10 @@ describe('buildContent', () => {
     expect(content.master.sources[0].title).toBe('项目简报');
     expect(content.variants.map(item => item.channelId)).toEqual(['xiaohongshu', 'x', 'bilibili']);
     for (const variant of content.variants) {
-      const channel = channels.find(item => item.id === variant.channelId)!;
-      expect(charCount(variant.title)).toBeLessThanOrEqual(channel.maxTitle);
-      expect(charCount(variant.body)).toBeGreaterThanOrEqual(channel.minBody);
-      expect(charCount(variant.body)).toBeLessThanOrEqual(channel.maxBody);
-      expect(variant.hashtags.length).toBeGreaterThanOrEqual(channel.minHashtags);
+      expect(variant.title.trim()).not.toBe('');
+      expect(variant.body.trim()).not.toBe('');
     }
+    expect(content.variants[0].title).toBe('一篇可以执行的内容');
     expect(content.variants[0].hashtags).toHaveLength(3);
     expect(content.variants[1].hashtags?.length).toBe(2);
     expect(content.variants[2].hashtags).toEqual([]);
@@ -121,42 +119,28 @@ describe('buildContent', () => {
     expect(empty.master.sources).toHaveLength(1);
   });
 
-  it('pads and clips channels with custom limits', () => {
-    const custom: ChannelPack[] = [
-      {
-        ...builtinChannels()[0],
-        id: 'custom-pad',
-        maxTitle: 4,
-        minBody: 150,
-        maxBody: 260,
-        minHashtags: 2,
-      },
-      {
-        ...builtinChannels()[0],
-        id: 'custom-clip',
-        maxTitle: 3,
-        minBody: 0,
-        maxBody: 20,
-        minHashtags: 0,
-      },
-    ];
+  it('uses channel ids for style only and never pads or clips by legacy numeric fields', () => {
+    const custom: ChannelPack[] = [{
+      ...builtinChannels()[0],
+      id: 'custom',
+      name: '自定义渠道',
+      context: '按自然语言规则写。',
+    }];
     const content = buildContent({
       title: '这是一个很长的标题内容',
       brief: '足够长的简报。',
       angle: '一个判断。',
-      channelIds: ['custom-pad', 'custom-clip'],
+      channelIds: ['custom'],
       channels: custom,
       now: '2026-01-02T03:04:05.000Z',
       makeId: makeIds(),
     });
-    expect(charCount(content.variants[0].title)).toBeLessThanOrEqual(4);
-    expect(content.variants[0].hashtags).toEqual(['#话题1', '#话题2']);
-    expect(charCount(content.variants[0].body)).toBeGreaterThanOrEqual(150);
-    expect(charCount(content.variants[0].body)).toBeLessThanOrEqual(260);
-    expect(charCount(content.variants[1].body)).toBeLessThanOrEqual(20);
+    expect(content.variants[0].title).toBe('这是一个很长的标题内容');
+    expect(content.variants[0].body).not.toContain('补充说明');
+    expect(content.variants[0].hashtags).toEqual([]);
   });
 
-  it('falls back to default limits when channel metadata is missing', () => {
+  it('falls back for missing channel metadata without applying implicit numeric limits', () => {
     const now = '2026-01-02T03:04:05.000Z';
     const content = buildContent({
       title: '默认限制测试',
@@ -168,12 +152,8 @@ describe('buildContent', () => {
       makeId: makeIds(),
     });
     expect(content.variants).toHaveLength(4);
-    expect(charCount(content.variants[0].title)).toBeLessThanOrEqual(20);
-    expect(charCount(content.variants[1].title)).toBeLessThanOrEqual(80);
-    expect(charCount(content.variants[1].body)).toBeLessThanOrEqual(280);
+    expect(content.variants[0].title).toBe('默认限制测试');
     expect(content.variants[2].title.startsWith('【深度拆解】')).toBe(true);
-    expect(charCount(content.variants[2].title)).toBeLessThanOrEqual(80);
-    expect(charCount(content.variants[3].title)).toBeLessThanOrEqual(60);
     expect(content.variants[3].title).toBe('默认限制测试');
   });
 });
@@ -210,7 +190,7 @@ describe('evaluateProject', () => {
     expect(evaluateProject(missing, channels, '2026-01-02T03:04:05.000Z').issues.map(issue => issue.code)).toContain('missing_variant');
   });
 
-  it('reports variant limits and missing content', () => {
+  it('reports missing content but ignores every removed title, body and hashtag length rule', () => {
     const project = validProject(channels, ['xiaohongshu']);
     const variant = project.variants[0];
     variant.title = '';
@@ -222,12 +202,12 @@ describe('evaluateProject', () => {
     variant.body = '短';
     variant.hashtags = [];
     review = evaluateProject(project, channels, '2026-01-02T03:04:05.000Z');
-    expect(review.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['title_too_long', 'body_too_short', 'hashtag_too_few']));
+    expect(review.issues).toEqual([]);
 
     variant.title = '短标题';
     variant.body = '长'.repeat(1001);
     review = evaluateProject(project, channels, '2026-01-02T03:04:05.000Z');
-    expect(review.issues.map(issue => issue.code)).toContain('body_too_long');
+    expect(review.issues.map(issue => issue.code)).not.toEqual(expect.arrayContaining(['body_too_long', 'body_too_short', 'title_too_long', 'hashtag_too_few']));
   });
 
   it('adds a warning for absolute claims and no sources without adding errors', () => {

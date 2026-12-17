@@ -37,7 +37,7 @@ describe('FlowsPage', () => {
     expect(onOpenProject).toHaveBeenCalledTimes(1);
   });
 
-  it('edits workflow names, steps, roles and order and saves them through workflow.save', async () => {
+  it('edits workflow names, steps and roles and saves them through workflow.save', async () => {
     const runAction = vi.fn().mockResolvedValue(response({ workflowId: 'flow-depth', revision: 2 }, fx.rich));
     render(<C.FlowsPage snapshot={fx.rich} onOpenProject={vi.fn()} onNewProject={vi.fn()} runAction={runAction} />);
     fireEvent.change(screen.getByLabelText('选择创作流'), { target: { value: 'flow-depth' } });
@@ -46,7 +46,6 @@ describe('FlowsPage', () => {
     fireEvent.change(screen.getByLabelText('步骤标题'), { target: { value: '先找一手依据' } });
     fireEvent.change(screen.getByLabelText('步骤岗位'), { target: { value: 'role-editor' } });
     fireEvent.change(screen.getByLabelText('步骤指令'), { target: { value: '寻找一手资料。' } });
-    fireEvent.click(screen.getByRole('button', { name: '下移步骤' }));
     fireEvent.click(screen.getByRole('button', { name: '保存流程' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(runAction).toHaveBeenCalledWith('workflow.save', expect.objectContaining({
@@ -55,8 +54,7 @@ describe('FlowsPage', () => {
       steps: expect.any(Array),
     }), '创作流已保存。');
     const payload = runAction.mock.calls[0][1];
-    expect(payload.steps[0].kind).toBe('master');
-    expect(payload.steps[1]).toMatchObject({
+    expect(payload.steps[0]).toMatchObject({
       kind: 'research', title: '先找一手依据', roleId: 'role-editor', instruction: '寻找一手资料。',
     });
     expect((screen.getByLabelText('步骤岗位') as HTMLSelectElement).value).toBe('role-editor');
@@ -110,6 +108,25 @@ describe('FlowsPage', () => {
     expect(within(screen.getByLabelText('节点执行绑定')).getByText(/继承自岗位「主编」/)).toBeTruthy();
     expect(within(screen.getByLabelText('节点执行绑定')).getByText('调研 Agent')).toBeTruthy();
   });
+
+  it('duplicates and deletes workflows from the toolbar controls', async () => {
+    const copied = structuredClone(fx.rich.workflows[0]);
+    copied.id = 'flow-copied';
+    copied.name = '一篇母稿 · 多渠道 · 副本';
+    const createdSnapshot = { ...fx.rich, workflows: [...fx.rich.workflows, copied] };
+    const runAction = vi.fn()
+      .mockResolvedValueOnce(response({ workflowId: copied.id }, createdSnapshot))
+      .mockResolvedValueOnce(response({ workflowId: copied.id }, fx.rich));
+    const onOpenProject = vi.fn();
+    const onNewProject = vi.fn();
+    const { rerender } = render(<C.FlowsPage snapshot={fx.rich} onOpenProject={onOpenProject} onNewProject={onNewProject} runAction={runAction} />);
+    fireEvent.click(screen.getByRole('button', { name: '复制为新创作流' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('workflow.create', { fromWorkflowId: 'flow-multichannel' }, '已复制为新的创作流。'));
+    rerender(<C.FlowsPage snapshot={createdSnapshot} onOpenProject={onOpenProject} onNewProject={onNewProject} runAction={runAction} />);
+    await waitFor(() => expect((screen.getByLabelText('选择创作流') as HTMLSelectElement).value).toBe(copied.id));
+    fireEvent.click(screen.getByRole('button', { name: '删除当前创作流' }));
+    await waitFor(() => expect(runAction).toHaveBeenLastCalledWith('workflow.delete', { workflowId: copied.id }, '创作流已删除。'));
+  });
 });
 
 describe('RolesPage', () => {
@@ -124,31 +141,28 @@ describe('RolesPage', () => {
     const save = screen.getByRole('button', { name: /保存岗位/ });
     expect((save as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '增长编辑' } });
-    fireEvent.change(screen.getByLabelText('岗位标签'), { target: { value: '测试职责' } });
-    fireEvent.change(screen.getByLabelText('岗位说明'), { target: { value: '测试说明' } });
-    fireEvent.change(screen.getByLabelText('岗位指令'), { target: { value: '先看简报。' } });
+    fireEvent.change(screen.getByLabelText('岗位职责与定位'), { target: { value: '先看简报，再给出判断。' } });
     expect((screen.getByLabelText('岗位执行环境') as HTMLSelectElement).value).toBe('dsh');
     expect((screen.getByLabelText('岗位 Agent') as HTMLSelectElement).value).toBe('');
     fireEvent.change(screen.getByLabelText('岗位 Agent'), { target: { value: 'researcher' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /来源核查/ }));
-    fireEvent.change(screen.getByLabelText('岗位工具'), { target: { value: '母稿编辑\n来源卡,母稿编辑' } });
     fireEvent.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(runAction.mock.calls[0][0]).toBe('role.save');
     expect(runAction.mock.calls[0][1]).toMatchObject({
       name: '增长编辑',
-      tagline: '测试职责',
-      description: '测试说明',
-      instructions: '先看简报。',
+      instructions: '先看简报，再给出判断。',
       skillIds: ['skill-source-check'],
-      tools: ['母稿编辑', '来源卡', '母稿编辑'],
       execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
+    expect(runAction.mock.calls[0][1]).not.toHaveProperty('tagline');
+    expect(runAction.mock.calls[0][1]).not.toHaveProperty('tools');
     expect(runAction.mock.calls[0][1]).not.toHaveProperty('id');
 
     fireEvent.click(screen.getAllByRole('button', { name: /编辑/ })[0]);
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect((screen.getByLabelText('岗位名称') as HTMLInputElement).value).toBe('调研编辑');
+    expect((screen.getByLabelText('岗位职责与定位') as HTMLTextAreaElement).value).toContain('可核查');
     expect((screen.getByLabelText('岗位执行环境') as HTMLSelectElement).value).toBe('dsh');
     expect((screen.getByLabelText('岗位 Agent') as HTMLSelectElement).value).toBe('');
     fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '调研编辑 2' } });
@@ -173,8 +187,9 @@ describe('RolesPage', () => {
     expect(agent.value).toBe('researcher');
     fireEvent.change(screen.getByLabelText('岗位执行环境'), { target: { value: 'dsh' } });
     expect(agent.value).toBe('');
-    expect(screen.getByText(/工作流始终在 DSH 中运行/)).toBeTruthy();
+    expect(screen.getByText(/作为 Agent 指令注入/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '环境重置测试' } });
+    fireEvent.change(screen.getByLabelText('岗位职责与定位'), { target: { value: '测试职责。' } });
     fireEvent.click(screen.getByRole('button', { name: /保存岗位/ }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('role.save', expect.objectContaining({
       name: '环境重置测试', execution: { environmentId: 'dsh', agentId: null },
@@ -188,6 +203,7 @@ describe('RolesPage', () => {
       <C.RoleEditorModal role={null} skills={fx.base.skills} onClose={onClose} runAction={runAction} />,
     );
     fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '失败岗位' } });
+    fireEvent.change(screen.getByLabelText('岗位职责与定位'), { target: { value: '测试职责。' } });
     fireEvent.click(screen.getByRole('button', { name: /保存岗位/ }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(onClose).not.toHaveBeenCalled();
@@ -203,12 +219,18 @@ describe('RolesPage', () => {
 });
 
 describe('SkillsPage', () => {
-  it('selects, saves, publishes, previews and explains the stable boundary', async () => {
+  it('selects, saves, publishes and opens a real A/B comparison dialog', async () => {
     const runAction = vi.fn(async (type: string) => {
-      if (type === 'skill.debug') {
+      if (type === 'skill.compare') {
         return {
           snapshot: fx.base,
-          result: { trace: [{ step: '载入 Skill', detail: 'stable v1' }], output: '本地预览完成' },
+          result: {
+            candidates: {
+              a: { label: '稳定版 v1', output: 'A 输出（稳定版）', sessionId: 'creator-studio-aaaa', usage: { totalTokens: 100 } },
+              b: { label: '草稿', output: 'B 输出（草稿）', sessionId: 'creator-studio-bbbb', usage: { totalTokens: 90 } },
+            },
+            judge: { winner: 'A', scores: { A: 8, B: 7 }, summary: '结论', reasonsA: ['更清楚'], reasonsB: ['还行'], sessionId: 'creator-studio-cccc', usage: { totalTokens: 80 } },
+          },
         };
       }
       return response(null, fx.base);
@@ -240,33 +262,35 @@ describe('SkillsPage', () => {
     ));
     expect((screen.getByRole('button', { name: /回滚上一版/ }) as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: '本地预览' }));
+    fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText(/离线预览只统计字符与以「-」开头的列表项/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /运行本地预览/ }));
-    await waitFor(() => expect(screen.getByText('本地预览完成')).toBeTruthy());
-    expect(screen.getByText('载入 Skill')).toBeTruthy();
+    expect(screen.getByLabelText('A/B 测试任务')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '开始对比' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('skill.compare', expect.objectContaining({
+      skillId: 'skill-source-check',
+      input: expect.any(String),
+      judge: true,
+    })));
+    expect(await screen.findByText('A 输出（稳定版）')).toBeTruthy();
+    expect(screen.getByText('B 输出（草稿）')).toBeTruthy();
+    expect(screen.getByText('A 更优')).toBeTruthy();
+    expect(screen.getByText('A 8 · B 7')).toBeTruthy();
+    expect(screen.getByText('更清楚')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: '关闭' })[0]);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('previews the current editor text, including unsaved edits', async () => {
-    const runAction = vi.fn(async (type: string) => {
-      if (type === 'skill.debug') {
-        return { snapshot: fx.base, result: { trace: [{ step: '内容统计', detail: '2 条列表项' }], output: '本地预览完成' } };
-      }
-      return response(null, fx.base);
-    });
+  it('requires saving the newest draft before A/B debugging', () => {
+    const runAction = vi.fn();
     render(<C.SkillsPage snapshot={fx.base} runAction={runAction} />);
     const textarea = screen.getByLabelText('Skill 草稿内容') as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: '尚未保存的草稿标题\n- 检查一\n- 检查二' } });
-    fireEvent.click(screen.getByRole('button', { name: '本地预览' }));
-    fireEvent.click(screen.getByRole('button', { name: /运行本地预览/ }));
-    await waitFor(() => expect(runAction).toHaveBeenCalledWith(
-      'skill.debug',
-      { skillId: 'skill-source-check', sample: expect.any(String), content: '尚未保存的草稿标题\n- 检查一\n- 检查二' },
-    ));
-    expect(screen.getByText('本地预览完成')).toBeTruthy();
+    const debug = screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement;
+    expect(debug.disabled).toBe(true);
+    expect(debug.title).toContain('先保存草稿');
+    fireEvent.click(debug);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(runAction).not.toHaveBeenCalled();
   });
 
   it('rolls back when history exists and updates the draft text', async () => {
@@ -289,21 +313,100 @@ describe('SkillsPage', () => {
     await waitFor(() => expect((screen.getByLabelText('Skill 草稿内容') as HTMLTextAreaElement).value).toBe('回滚后的草稿'));
   });
 
-  it('renders the no-skills state and handles a failed preview', async () => {
+  it('renders the no-skills state and handles a failed comparison', async () => {
     const { unmount } = render(<C.SkillsPage snapshot={{ ...fx.base, skills: [] }} runAction={vi.fn()} />);
     expect(screen.getByText('还没有 Skill')).toBeTruthy();
     unmount();
 
     const runAction = vi.fn().mockResolvedValue(null);
     const onClose = vi.fn();
-    render(<C.SkillDebugModal skill={fx.base.skills[0]} sampleDefault="样例输入" onClose={onClose} runAction={runAction} />);
-    fireEvent.change(screen.getByLabelText('调试样例输入'), { target: { value: '新的样例' } });
-    fireEvent.click(screen.getByRole('button', { name: /运行本地预览/ }));
-    await waitFor(() => expect(runAction).toHaveBeenCalledWith('skill.debug', { skillId: 'skill-source-check', sample: '新的样例' }));
-    expect(screen.getByRole('button', { name: /运行本地预览/ })).toBeTruthy();
-    expect(screen.getByText('点击运行，查看统计结果。')).toBeTruthy();
+    render(<C.SkillCompareModal skill={fx.base.skills.find(skill => skill.id === 'skill-xhs-voice')!} sampleDefault="样例输入" onClose={onClose} runAction={runAction} />);
+    fireEvent.change(screen.getByLabelText('A/B 测试任务'), { target: { value: '新的样例' } });
+    fireEvent.click(screen.getByRole('button', { name: '开始对比' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('skill.compare', expect.objectContaining({
+      skillId: 'skill-xhs-voice',
+      input: '新的样例',
+    })));
+    expect(screen.getByRole('button', { name: '开始对比' })).toBeTruthy();
+    expect(screen.queryByText(/评审结论/)).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: '关闭' })[0]);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates and edits Skill metadata through the shared form', async () => {
+    const onCreate = vi.fn().mockResolvedValue(response({ skillId: 'skill-custom' }, fx.base));
+    const onClose = vi.fn();
+    const first = render(<C.SkillMetaModal skill={null} onClose={onClose} runAction={onCreate} />);
+    expect((screen.getByRole('button', { name: '创建 Skill' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Skill 名称'), { target: { value: '观点提炼' } });
+    fireEvent.change(screen.getByLabelText('Skill 分类'), { target: { value: '编辑方法' } });
+    fireEvent.change(screen.getByLabelText('Skill 说明'), { target: { value: '把复杂观点说清楚。' } });
+    fireEvent.change(screen.getByLabelText('Skill 初始内容'), { target: { value: '# 观点提炼\n- 一句话写清判断。' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建 Skill' }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith('skill.create', {
+      name: '观点提炼', category: '编辑方法', description: '把复杂观点说清楚。', content: '# 观点提炼\n- 一句话写清判断。',
+    }, 'Skill 已创建。'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    const skill = fx.base.skills[0];
+    const onEdit = vi.fn().mockResolvedValue(response({ skillId: skill.id }, fx.base));
+    const editClose = vi.fn();
+    render(<C.SkillMetaModal skill={skill} onClose={editClose} runAction={onEdit} />);
+    expect((screen.getByLabelText('Skill 名称') as HTMLInputElement).value).toBe(skill.name);
+    expect(screen.queryByLabelText('Skill 初始内容')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Skill 名称'), { target: { value: '新的 Skill 名' } });
+    fireEvent.change(screen.getByLabelText('Skill 说明'), { target: { value: '新的说明' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith('skill.update', {
+      skillId: skill.id, name: '新的 Skill 名', category: skill.category, description: '新的说明',
+    }, 'Skill 名称与说明已更新。'));
+    expect(editClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes an unbound custom Skill and protects a bound one', async () => {
+    const snapshot = structuredClone(fx.base);
+    const base = snapshot.skills.find(skill => !skill.media)!;
+    const custom = structuredClone(base);
+    custom.id = 'skill-custom';
+    custom.name = '可删 Skill';
+    custom.draft = '草稿';
+    custom.versions = [{ version: 1, content: '草稿', note: '初始版本', createdAt: base.updatedAt }];
+    custom.stableVersion = 1;
+    custom.stableHistory = [1];
+    snapshot.skills = [custom, ...snapshot.skills];
+    const after = { ...snapshot, skills: snapshot.skills.slice(1) };
+    const runAction = vi.fn().mockResolvedValue(response({ skillId: custom.id }, after));
+    render(<C.SkillsPage snapshot={snapshot} runAction={runAction} />);
+    expect((screen.getByRole('button', { name: '删除 Skill' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '删除 Skill' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('skill.delete', { skillId: custom.id }, 'Skill 已删除。'));
+    await waitFor(() => expect((screen.getByRole('button', { name: '删除 Skill' }) as HTMLButtonElement).disabled).toBe(true));
+  });
+
+  it('sends chosen versions and criteria, and hides judge options when DSH review is off', async () => {
+    const skill = fx.base.skills.find(item => item.id === 'skill-xhs-voice')!;
+    const runAction = vi.fn().mockResolvedValue({ snapshot: fx.base, result: {
+      candidates: {
+        a: { label: '稳定版 v1', output: 'A', sessionId: 'creator-studio-a' },
+        b: { label: '草稿', output: 'B', sessionId: 'creator-studio-b' },
+      },
+      judge: null,
+    } });
+    render(<C.SkillCompareModal skill={skill} sampleDefault="测试任务" onClose={vi.fn()} runAction={runAction} />);
+    fireEvent.change(screen.getByLabelText('B 版本'), { target: { value: '1' } });
+    expect((screen.getByRole('button', { name: '开始对比' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('A 与 B 选择了同一个版本，请更换其中一个。')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('B 版本'), { target: { value: 'draft' } });
+    fireEvent.change(screen.getByLabelText('评审标准'), { target: { value: '清晰度与可执行性' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'DSH 评审' }));
+    expect(screen.queryByLabelText('评审标准')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '开始对比' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('skill.compare', {
+      skillId: skill.id, input: '测试任务', a: skill.stableVersion, b: 'draft', judge: false,
+    }));
+    expect(await screen.findByText('A', { selector: '.cs-compareOutput' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '重新对比' })).toBeTruthy();
   });
 });
 
@@ -362,18 +465,15 @@ describe('studio page edge states', () => {
       {
         ...baseRole,
         id: 'role_sparse',
-        tagline: '',
-        description: '',
+        instructions: '',
         skillIds: ['ghost-a', 'skill-source-check', 'ghost-c', 'ghost-d', 'extra'],
-        tools: ['工具一', '工具二', '工具三'],
       },
-      { ...baseRole, id: 'role_bare', tagline: '', description: '', skillIds: [], tools: [] },
+      { ...baseRole, id: 'role_bare', instructions: '', skillIds: [] },
     ];
     render(<C.RolesPage snapshot={snapshot} runAction={vi.fn()} />);
-    expect(screen.getAllByText('还没有岗位标签')).toHaveLength(2);
-    expect(screen.queryByText('还没有岗位说明。')).toBeNull();
+    expect(screen.getAllByText('还没有职责与定位')).toHaveLength(2);
     expect(screen.getByText('+2')).toBeTruthy();
-    expect(screen.getByText('+1')).toBeTruthy();
+    expect(screen.queryByText('+1')).toBeNull();
     expect(screen.getByText('未绑定 Skill')).toBeTruthy();
     expect(screen.getByText('来源核查')).toBeTruthy();
   });
@@ -399,13 +499,14 @@ describe('studio page edge states', () => {
     fireEvent.submit(form);
     expect(runAction).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '工作中的岗位' } });
+    fireEvent.change(screen.getByLabelText('岗位职责与定位'), { target: { value: '测试职责。' } });
     fireEvent.submit(form);
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     fireEvent.submit(form);
     expect(runAction).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the draft and preview open when save and publish fail', async () => {
+  it('keeps an unsaved draft when saving fails and closes nothing on a failed publish', async () => {
     const runAction = vi.fn().mockResolvedValue(null);
     render(<C.SkillsPage snapshot={fx.base} runAction={runAction} />);
     fireEvent.click(screen.getByRole('button', { name: /来源核查/ }));
@@ -416,28 +517,41 @@ describe('studio page edge states', () => {
     expect(textarea.value).toBe('  尚未保存的内容  ');
 
     fireEvent.click(screen.getByRole('button', { name: /小红书语感/ }));
-    fireEvent.click(screen.getByRole('button', { name: '本地预览' }));
     fireEvent.click(screen.getByRole('button', { name: /发布 stable/ }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('uses the default debug sample and tolerates a preview result without trace', async () => {
+  it('uses the default comparison sample and tolerates a result without judge', async () => {
     const noBrief = structuredClone(fx.base);
     noBrief.projects = [];
     noBrief.skills[0].versions[0].note = '';
     const first = render(<C.SkillsPage snapshot={noBrief} runAction={vi.fn().mockResolvedValue(null)} />);
     expect(screen.getByText('发布版本')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '本地预览' }));
-    const sample = screen.getByLabelText('调试样例输入') as HTMLTextAreaElement;
+    fireEvent.click(screen.getByRole('button', { name: /小红书语感/ }));
+    fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
+    const sample = screen.getByLabelText('A/B 测试任务') as HTMLTextAreaElement;
     expect(sample.value).toBe('请用三个要点说明：为什么要给 Skill 发版本？');
     first.unmount();
 
-    const runAction = vi.fn().mockResolvedValue({ snapshot: fx.base, result: { output: '没有 trace 的输出' } });
-    render(<C.SkillDebugModal skill={fx.base.skills[0]} sampleDefault="" onClose={vi.fn()} runAction={runAction} />);
-    expect((screen.getByLabelText('调试样例输入') as HTMLTextAreaElement).value).toBe('');
-    fireEvent.click(screen.getByRole('button', { name: /运行本地预览/ }));
-    expect(await screen.findByText('没有 trace 的输出')).toBeTruthy();
+    const runAction = vi.fn().mockResolvedValue({
+      snapshot: fx.base,
+      result: {
+        candidates: {
+          a: { label: '稳定版 v1', output: 'A 输出', sessionId: 'creator-studio-a' },
+          b: { label: '草稿', output: 'B 输出', sessionId: 'creator-studio-b' },
+        },
+        judge: null,
+      },
+    });
+    render(<C.SkillCompareModal skill={fx.base.skills.find(skill => skill.id === 'skill-xhs-voice')!} sampleDefault="" onClose={vi.fn()} runAction={runAction} />);
+    expect((screen.getByLabelText('A/B 测试任务') as HTMLTextAreaElement).value).toBe('');
+    expect((screen.getByRole('button', { name: '开始对比' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('A/B 测试任务'), { target: { value: '新的任务' } });
+    fireEvent.click(screen.getByRole('button', { name: '开始对比' }));
+    expect(await screen.findByText('A 输出')).toBeTruthy();
+    expect(screen.getByText('B 输出')).toBeTruthy();
+    expect(screen.queryByText('评审结论')).toBeNull();
   });
 });
 
@@ -496,8 +610,11 @@ describe('CapabilitiesPage', () => {
     expect(screen.getByText('mystery')).toBeTruthy();
     expect(screen.getByText('渠道规则')).toBeTruthy();
     expect(screen.getAllByText('小红书图文').length).toBeGreaterThan(0);
-    expect(screen.getByText('标题不超过 20 字')).toBeTruthy();
-    expect(screen.getByText('标题 ≤ 20')).toBeTruthy();
+    expect(screen.getByText(/读者通常在刷信息流时快速判断/)).toBeTruthy();
+    expect(screen.queryByText('标题不超过 20 字')).toBeNull();
+    expect(screen.queryByText('标题 ≤ 20')).toBeNull();
+    expect(screen.getByRole('button', { name: '新建渠道' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '编辑渠道 小红书图文' })).toBeTruthy();
     expect(screen.getAllByText(/语音/).length).toBeGreaterThan(0);
   });
 
@@ -641,5 +758,53 @@ describe('CapabilitiesPage', () => {
     expect((screen.getByRole('button', { name: '保存' }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('creates and edits channel context and disables deleting a channel in use', async () => {
+    const runAction = vi.fn().mockResolvedValue(response({ channelId: 'channel-new' }, fx.base));
+    render(<C.CapabilitiesPage snapshot={fx.base} runAction={runAction} />);
+    expect((screen.getByRole('button', { name: '删除渠道 小红书图文' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '新建渠道' }));
+    expect(within(screen.getByRole('dialog')).getByText('新建渠道')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '创建渠道' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: '公众号长文' } });
+    fireEvent.change(screen.getByLabelText('渠道平台'), { target: { value: '微信' } });
+    fireEvent.change(screen.getByLabelText('产物形态'), { target: { value: '长图文' } });
+    fireEvent.change(screen.getByLabelText('渠道规则上下文'), { target: { value: '读者愿意读完，先给背景再给判断。' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建渠道' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('channel.save', {
+      name: '公众号长文', platform: '微信', format: '长图文', context: '读者愿意读完，先给背景再给判断。',
+    }, '渠道已创建。'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑渠道 小红书图文' }));
+    expect((screen.getByLabelText('渠道规则上下文') as HTMLTextAreaElement).value).toContain('读者通常在刷信息流时快速判断');
+    fireEvent.change(screen.getByLabelText('渠道规则上下文'), { target: { value: '更新后的自然语言规则。' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存渠道' }));
+    await waitFor(() => expect(runAction).toHaveBeenLastCalledWith('channel.save', expect.objectContaining({
+      id: 'xiaohongshu', name: '小红书图文', context: '更新后的自然语言规则。',
+    }), '渠道规则上下文已更新。'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('deletes an unused channel and keeps the create dialog open on a failed save', async () => {
+    const snapshot = structuredClone(fx.base);
+    const spare = { ...snapshot.channels[0], id: 'channel-spare', name: '备用渠道', revision: 1 };
+    snapshot.channels.push(spare);
+    const runAction = vi.fn()
+      .mockResolvedValueOnce(response({ channelId: spare.id }, snapshot))
+      .mockResolvedValueOnce(null);
+    render(<C.CapabilitiesPage snapshot={snapshot} runAction={runAction} />);
+    fireEvent.click(screen.getByRole('button', { name: '删除渠道 备用渠道' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('channel.delete', { channelId: spare.id }, '渠道已删除。'));
+    fireEvent.click(screen.getByRole('button', { name: '新建渠道' }));
+    fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: '失败的渠道' } });
+    fireEvent.change(screen.getByLabelText('渠道平台'), { target: { value: '测试' } });
+    fireEvent.change(screen.getByLabelText('产物形态'), { target: { value: '短帖' } });
+    fireEvent.change(screen.getByLabelText('渠道规则上下文'), { target: { value: '自然语言上下文。' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建渠道' }));
+    await waitFor(() => expect(runAction).toHaveBeenLastCalledWith('channel.save', expect.any(Object), '渠道已创建。'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '创建渠道' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

@@ -106,13 +106,12 @@ export function buildContent(input: BuildContentInput): {
   };
 
   const variants: Variant[] = input.channelIds.map(channelId => {
-    const channel = input.channels.find(item => item.id === channelId);
     const hashtags = hashtagsFor(channelId);
     let title = topic;
     let body: string;
 
     if (channelId === 'xiaohongshu') {
-      title = clip(topic, channel?.maxTitle ?? 20);
+      title = topic;
       body = [
         `最近在复盘「${topic}」，把可以带走的 3 点放在这里。`,
         '',
@@ -125,20 +124,17 @@ export function buildContent(input: BuildContentInput): {
         '你准备先试哪一步？评论区聊聊。',
       ].join('\n');
     } else if (channelId === 'x') {
-      title = clip(topic, channel?.maxTitle ?? 80);
-      body = clip(
-        [
-          `1/ ${clip(thesis, 55)}`,
-          '2/ 先辨认场景，再谈工具与流程。',
-          '3/ 把方法拆成可以复用的步骤，而不是一次性的技巧。',
-          '4/ 用小实验验证，而不是等待一个完美方案。',
-          '',
-          '你正在解决哪一步？',
-        ].join('\n'),
-        channel?.maxBody ?? 280,
-      );
+      title = topic;
+      body = [
+        `1/ ${clip(thesis, 55)}`,
+        '2/ 先辨认场景，再谈工具与流程。',
+        '3/ 把方法拆成可以复用的步骤，而不是一次性的技巧。',
+        '4/ 用小实验验证，而不是等待一个完美方案。',
+        '',
+        '你正在解决哪一步？',
+      ].join('\n');
     } else if (channelId === 'bilibili') {
-      title = clip(`【深度拆解】${topic}`, channel?.maxTitle ?? 80);
+      title = `【深度拆解】${topic}`;
       body = [
         `【开场】如果把「${topic}」只当成一个热词，我们很容易错过它真正改变的工作方式。`,
         `【问题】${lead}`,
@@ -147,18 +143,8 @@ export function buildContent(input: BuildContentInput): {
         '【结尾】把这期内容转给你的协作伙伴，一起试试这一个小动作。',
       ].join('\n');
     } else {
-      title = clip(topic, channel?.maxTitle ?? 60);
+      title = topic;
       body = `${lead}\n\n${thesis}\n\n01. 先看真实场景。\n02. 再拆可复用的方法。\n03. 用小实验验证判断。`;
-    }
-
-    if (channel) {
-      let guard = 0;
-      while (charCount(body) < channel.minBody && guard < 20) {
-        body = `${body}\n\n补充说明：${brief}`;
-        guard += 1;
-      }
-      if (charCount(body) > channel.maxBody) body = clip(body, channel.maxBody);
-      while (hashtags.length < channel.minHashtags) hashtags.push(`#话题${hashtags.length + 1}`);
     }
 
     return {
@@ -191,13 +177,12 @@ export function buildVariantFromMaster(input: {
   const topic = clip(input.topic.trim() || '未命名选题', 48);
   const thesis = input.thesis.trim() || thesisFor(topic, input.brief);
   const lead = firstSentence(input.masterBody || input.brief, 92) || thesis;
-  const channel = input.channel;
   const hashtags = hashtagsFor(input.channelId);
   let title = topic;
   let body: string;
 
   if (input.channelId === 'xiaohongshu') {
-    title = clip(topic, channel?.maxTitle ?? 20);
+    title = topic;
     body = [
       `最近在复盘「${topic}」，把可以带走的 3 点放在这里。`,
       '',
@@ -210,20 +195,17 @@ export function buildVariantFromMaster(input: {
       '你准备先试哪一步？评论区聊聊。',
     ].join('\n');
   } else if (input.channelId === 'x') {
-    title = clip(topic, channel?.maxTitle ?? 80);
-    body = clip(
-      [
-        `1/ ${clip(thesis, 55)}`,
-        '2/ 先辨认场景，再谈工具与流程。',
-        '3/ 把方法拆成可以复用的步骤，而不是一次性的技巧。',
-        '4/ 用小实验验证，而不是等待一个完美方案。',
-        '',
-        '你正在解决哪一步？',
-      ].join('\n'),
-      channel?.maxBody ?? 280,
-    );
+    title = topic;
+    body = [
+      `1/ ${clip(thesis, 55)}`,
+      '2/ 先辨认场景，再谈工具与流程。',
+      '3/ 把方法拆成可以复用的步骤，而不是一次性的技巧。',
+      '4/ 用小实验验证，而不是等待一个完美方案。',
+      '',
+      '你正在解决哪一步？',
+    ].join('\n');
   } else if (input.channelId === 'bilibili') {
-    title = clip(`【深度拆解】${topic}`, channel?.maxTitle ?? 80);
+    title = `【深度拆解】${topic}`;
     body = [
       `【开场】如果把「${topic}」只当成一个热词，我们很容易错过它真正改变的工作方式。`,
       `【问题】${lead}`,
@@ -232,18 +214,8 @@ export function buildVariantFromMaster(input: {
       '【结尾】把这期内容转给你的协作伙伴，一起试试这一个小动作。',
     ].join('\n');
   } else {
-    title = clip(topic, channel?.maxTitle ?? 60);
+    title = topic;
     body = `${lead}\n\n${thesis}\n\n01. 先看真实场景。\n02. 再拆可复用的方法。\n03. 用小实验验证判断。`;
-  }
-
-  if (channel) {
-    let guard = 0;
-    while (charCount(body) < channel.minBody && guard < 20) {
-      body = `${body}\n\n补充说明：${input.brief}`;
-      guard += 1;
-    }
-    if (charCount(body) > channel.maxBody) body = clip(body, channel.maxBody);
-    while (hashtags.length < channel.minHashtags) hashtags.push(`#话题${hashtags.length + 1}`);
   }
 
   return {
@@ -304,42 +276,6 @@ export function evaluateProject(project: Project, channels: ChannelPack[], now: 
     const body = variant.body.trim();
     if (!title) pushIssue('error', 'missing_title', `「${channel.name}」缺少标题`, '补一个具体、可读的标题。', channelId);
     if (!body) pushIssue('error', 'empty_variant', `「${channel.name}」正文为空`, '补充正文后再送审。', channelId);
-    if (charCount(title) > channel.maxTitle) {
-      pushIssue(
-        'error',
-        'title_too_long',
-        `「${channel.name}」标题超过 ${channel.maxTitle} 字`,
-        `当前 ${charCount(title)} 字，请删减到限制内。`,
-        channelId,
-      );
-    }
-    if (charCount(body) > 0 && charCount(body) < channel.minBody) {
-      pushIssue(
-        'error',
-        'body_too_short',
-        `「${channel.name}」正文低于 ${channel.minBody} 字`,
-        `再补充一个依据或行动建议，当前 ${charCount(body)} 字。`,
-        channelId,
-      );
-    }
-    if (charCount(body) > channel.maxBody) {
-      pushIssue(
-        'error',
-        'body_too_long',
-        `「${channel.name}」正文超过 ${channel.maxBody} 字`,
-        `删减重复表达，当前 ${charCount(body)} 字。`,
-        channelId,
-      );
-    }
-    if (variant.hashtags.length < channel.minHashtags) {
-      pushIssue(
-        'error',
-        'hashtag_too_few',
-        `「${channel.name}」至少需要 ${channel.minHashtags} 个话题标签`,
-        `当前 ${variant.hashtags.length} 个，请补足后再确认。`,
-        channelId,
-      );
-    }
     if (BANNED_PATTERN.test(`${title}\n${body}`)) {
       pushIssue(
         'warning',

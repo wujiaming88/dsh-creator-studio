@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine, StudioError, errorMessage } from '../src/host/studio';
-import { configureTestModel, deterministicLlm } from './deterministic-model';
+import { configureTestModel, deterministicAgentSessions, deterministicLlm } from './deterministic-model';
 
 const dirs: string[] = [];
 
@@ -20,6 +20,7 @@ async function createEngine(options: { fixed?: boolean } = {}) {
   const engine = new StudioEngine({
     rootDir,
     llm: deterministicLlm(),
+    agentSessions: deterministicAgentSessions(),
     now: () => base + tick++ * 1000,
     makeId: prefix => `${prefix}_${++seq}`,
   });
@@ -51,7 +52,7 @@ describe('StudioEngine seed and persistence', () => {
   it('seeds reference data and three sample projects once', async () => {
     const { engine, rootDir } = await createEngine();
     const snapshot = await engine.snapshot();
-    expect(snapshot.version).toBe(4);
+    expect(snapshot.version).toBe(5);
     expect(snapshot.roles).toHaveLength(6);
     expect(snapshot.skills).toHaveLength(10);
     expect(snapshot.channels.map(item => item.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
@@ -64,7 +65,7 @@ describe('StudioEngine seed and persistence', () => {
     expect(snapshot.exports).toEqual([]);
 
     const saved = JSON.parse(await readFile(path.join(rootDir, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(4);
+    expect(saved.version).toBe(5);
 
     const second = new StudioEngine({ rootDir });
     const reloaded = await second.snapshot();
@@ -108,7 +109,7 @@ describe('StudioEngine edge paths', () => {
   it('shares a single initialization and records invalid payload shapes', async () => {
     const { engine } = await createEngine();
     await Promise.all([engine.init(), engine.init(), engine.snapshot()]);
-    expect((await engine.snapshot()).version).toBe(4);
+    expect((await engine.snapshot()).version).toBe(5);
     await expect(engine.dispatch({ type: 'project.create', payload: null as any }))
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
@@ -120,7 +121,7 @@ describe('StudioEngine edge paths', () => {
     await expect(engine.snapshot()).rejects.toMatchObject({ name: 'StudioError', code: 'IO_ERROR' });
   });
 
-  it('updates variant body and hashtags without a title, then detects blocking edits on review', async () => {
+  it('updates variant body and hashtags without a title, then blocks only structural hard errors', async () => {
     const { engine } = await createEngine();
     const id = await createProject(engine);
     await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
@@ -145,99 +146,120 @@ describe('StudioEngine edge paths', () => {
       type: 'project.updateVariant',
       payload: { projectId: id, variantId: variant.id, title: '长'.repeat(25) },
     });
+    expect(response.snapshot.projects.find(item => item.id === id)!.status).toBe('in_review');
+    expect(response.snapshot.projects.find(item => item.id === id)!.review?.issues.some(issue => issue.code === 'title_too_long')).toBe(false);
+    response = await engine.dispatch({
+      type: 'project.updateVariant',
+      payload: { projectId: id, variantId: variant.id, title: '' },
+    });
     expect(response.snapshot.projects.find(item => item.id === id)!.status).toBe('needs_changes');
     response = await engine.dispatch({ type: 'project.review', payload: { projectId: id } });
-    expect(response.snapshot.projects.find(item => item.id === id)!.status).toBe('needs_changes');
-    expect(response.snapshot.projects.find(item => item.id === id)!.review?.issues.some(issue => issue.code === 'title_too_long')).toBe(true);
+    expect(response.snapshot.projects.find(item => item.id === id)!.review?.issues.some(issue => issue.code === 'missing_title')).toBe(true);
   });
 
-  it('reports a changed draft in the local skill preview', async () => {
+  it('compares saved Skill versions through real DSH sessions and folds in an optional judge', async () => {
     const { engine } = await createEngine();
-    const preview = await resultOf<Record<string, any>>(engine, 'skill.debug', { skillId: 'skill-xhs-voice', sample: '样例' });
-    expect(preview.draftChanged).toBe(true);
-    expect(preview.trace[0].detail).toContain('草稿有改动');
-    expect(preview.output).toContain('本地预览已载入');
+    const preview = await resultOf<Record<string, any>>(engine, 'skill.compare', {
+      skillId: 'skill-xhs-voice',
+      input: '写一条发布说明',
+    });
+    expect(preview.candidates.a.label).toContain('稳定版');
+    expect(preview.candidates.b.label).toBe('草稿');
+    expect(preview.candidates.a.output).toContain('A 输出');
+    expect(preview.candidates.b.output).toContain('B 输出');
+    expect(preview.candidates.a.sessionId).toMatch(/^creator-studio-test-/);
+    expect(preview.judge).toMatchObject({ winner: 'A', scores: { A: 8, B: 7 } });
+    expect(preview.judge.sessionId).toMatch(/^creator-studio-test-/);
+    expect(preview.usage.totalTokens).toBe(600);
   });
 
-  it('previews unsaved editor content without writing it to the Skill', async () => {
+  it('can run A/B without a judge and never writes the compared Skill or a project', async () => {
     const { engine } = await createEngine();
     const before = await engine.snapshot();
-    const preview = await resultOf<Record<string, any>>(engine, 'skill.debug', {
-      skillId: 'skill-source-check',
-      sample: '样例输入',
-      content: '# 临时未保存草稿\n- 核对来源\n- 标注个人判断',
+    const preview = await resultOf<Record<string, any>>(engine, 'skill.compare', {
+      skillId: 'skill-xhs-voice',
+      input: '样例输入',
+      judge: false,
     });
-    expect(preview.draftChanged).toBe(true);
-    expect(preview.previewCharacters).toBe(25);
-    expect(preview.trace[0].detail).toContain('当前编辑内容有未保存改动');
-    expect(preview.trace[2].detail).toContain('2 条以「-」开头');
-    expect(preview.output).toContain('当前编辑草稿（未保存）');
-    expect(preview.output).toContain('不判断可读性或内容质量');
+    expect(preview.judge).toBeNull();
+    expect(preview.candidates.a.sessionId).not.toBe(preview.candidates.b.sessionId);
+    expect(preview.usage.totalTokens).toBe(400);
     const after = await engine.snapshot();
-    expect(after.skills.find(item => item.id === 'skill-source-check')?.draft)
-      .toBe(before.skills.find(item => item.id === 'skill-source-check')?.draft);
+    expect(after.skills).toEqual(before.skills);
+    expect(after.projects).toEqual(before.projects);
+    expect(after.activities.length).toBe(before.activities.length + 1);
   });
 
-  it('handles explicit role color/initial overrides and keeps old values when blank', async () => {
+  it('creates and updates roles with only name, instructions, Skills and execution', async () => {
     const { engine } = await createEngine();
-    let roleId = await resultOf<{ roleId: string }>(engine, 'role.save', { name: '完整岗位' });
-    let response = await engine.dispatch({
-      type: 'role.save',
-      payload: { id: roleId.roleId, color: '#123456', initials: '全' },
+    const created = await resultOf<{ roleId: string }>(engine, 'role.save', {
+      name: '测试岗位',
+      instructions: '先看简报，再给判断。',
+      skillIds: ['skill-editorial-angle'],
     });
-    let role = response.snapshot.roles.find(item => item.id === roleId.roleId)!;
-    expect(role.color).toBe('#123456');
-    expect(role.initials).toBe('全');
+    let snapshot = await engine.snapshot();
+    let role = snapshot.roles.find(item => item.id === created.roleId)!;
+    expect(role).toMatchObject({
+      name: '测试岗位',
+      instructions: '先看简报，再给判断。',
+      revision: 1,
+      skillIds: ['skill-editorial-angle'],
+      execution: { environmentId: 'dsh', agentId: null },
+    });
+    expect('tagline' in role).toBe(false);
+    expect('tools' in role).toBe(false);
 
-    response = await engine.dispatch({
-      type: 'role.save',
-      payload: { id: roleId.roleId, color: '', initials: '' },
+    const updated = await resultOf<{ roleId: string }>(engine, 'role.save', {
+      id: role.id,
+      name: '测试岗位 2',
+      instructions: '更新后的职责与定位。',
+      skillIds: [],
     });
-    role = response.snapshot.roles.find(item => item.id === roleId.roleId)!;
-    expect(role.color).toBe('#123456');
-    expect(role.initials).toBe('完');
+    snapshot = await engine.snapshot();
+    role = snapshot.roles.find(item => item.id === updated.roleId)!;
+    expect(role).toMatchObject({ name: '测试岗位 2', instructions: '更新后的职责与定位。', revision: 2, skillIds: [] });
 
-    response = await engine.dispatch({
-      type: 'role.save',
-      payload: { id: roleId.roleId, name: '只改名字' },
-    });
-    role = response.snapshot.roles.find(item => item.id === roleId.roleId)!;
-    expect(role.name).toBe('只改名字');
-    expect(role.initials).toBe('完');
+    await expect(engine.dispatch({ type: 'role.save', payload: { id: 'nope', name: 'x', instructions: 'y' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(engine.dispatch({ type: 'role.save', payload: { name: 'x', instructions: 'y', skillIds: ['nope'] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(engine.dispatch({ type: 'role.save', payload: { name: '', instructions: 'y' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(engine.dispatch({ type: 'role.save', payload: { name: 'x', instructions: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(engine.dispatch({ type: 'role.save', payload: { skillIds: [] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 
-  it('routes a channel below its minimum body length into needs_changes', async () => {
-    const { engine, rootDir } = await createEngine();
-    await engine.snapshot();
-    const file = path.join(rootDir, 'studio.json');
-    const data = JSON.parse(await readFile(file, 'utf8'));
-    data.channels.push({
-      id: 'impossible',
-      name: '不可行渠道',
-      platform: 'test',
-      format: 'short',
-      tagline: '',
-      description: '',
-      color: '#000000',
-      maxTitle: 8,
-      minBody: 100,
-      maxBody: 50,
-      minHashtags: 0,
-      ruleLines: [],
+  it('creates, edits, deletes and validates natural-language channels', async () => {
+    const { engine } = await createEngine();
+    const created = await resultOf<{ channelId: string }>(engine, 'channel.save', {
+      name: '公众号长文',
+      platform: '微信',
+      format: '长图文',
+      context: '写给愿意读完的人。先交代背景，再给出判断与依据。',
     });
-    await writeFile(file, JSON.stringify(data), 'utf8');
-    const second = new StudioEngine({ rootDir, llm: deterministicLlm() });
-    const created = await resultOf<{ projectId: string }>(second, 'project.create', {
-      title: '不可行标题', brief: '', channelIds: ['impossible'],
-    });
-    const generated = await second.dispatch({ type: 'project.generate', payload: { projectId: created.projectId } });
-    const project = generated.snapshot.projects.find(item => item.id === created.projectId)!;
-    expect(project.status).toBe('needs_changes');
-    expect(project.review?.issues.map(issue => issue.code)).toContain('body_too_short');
-    expect(project.review?.issues.map(issue => issue.code)).not.toContain('missing_title');
-    expect(generated.snapshot.activities[0].text).toContain('需要修改');
-    const reviewed = await second.dispatch({ type: 'project.review', payload: { projectId: created.projectId } });
-    expect(reviewed.snapshot.projects.find(item => item.id === created.projectId)!.status).toBe('needs_changes');
+    let snapshot = await engine.snapshot();
+    let channel = snapshot.channels.find(item => item.id === created.channelId)!;
+    expect(channel).toMatchObject({ revision: 1, context: '写给愿意读完的人。先交代背景，再给出判断与依据。' });
+    expect('ruleLines' in channel).toBe(false);
+    expect('maxTitle' in channel).toBe(false);
+
+    snapshot = (await engine.dispatch({
+      type: 'channel.save',
+      payload: { id: channel.id, context: '更新后的自然语言规则：用具体例子解释判断。' },
+    })).snapshot;
+    channel = snapshot.channels.find(item => item.id === created.channelId)!;
+    expect(channel.revision).toBe(2);
+    expect(channel.context).toContain('用具体例子');
+    snapshot = (await engine.dispatch({ type: 'channel.save', payload: { id: channel.id, color: '#123456' } })).snapshot;
+    expect(snapshot.channels.find(item => item.id === channel.id)!.color).toBe('#123456');
+    snapshot = (await engine.dispatch({ type: 'channel.save', payload: { id: channel.id, color: '' } })).snapshot;
+    expect(snapshot.channels.find(item => item.id === channel.id)!.color).toBe('#123456');
+    await expect(engine.dispatch({ type: 'channel.save', payload: { id: 'nope', name: 'x' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(engine.dispatch({ type: 'channel.save', payload: { name: '', platform: 'x', format: 'y', context: 'z' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(engine.dispatch({ type: 'channel.save', payload: { name: 'x', platform: 'y', format: 'z', context: '  ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    await expect(engine.dispatch({ type: 'channel.delete', payload: { channelId: 'xiaohongshu' } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await engine.dispatch({ type: 'channel.delete', payload: { channelId: channel.id } });
+    snapshot = await engine.snapshot();
+    expect(snapshot.channels.some(item => item.id === channel.id)).toBe(false);
+    await expect(engine.dispatch({ type: 'channel.delete', payload: { channelId: channel.id } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
 
@@ -331,11 +353,11 @@ describe('project lifecycle', () => {
 
     response = await engine.dispatch({
       type: 'project.updateVariant',
-      payload: { projectId: id, variantId: variant.id, title: '长'.repeat(25) },
+      payload: { projectId: id, variantId: variant.id, title: '' },
     });
     project = response.snapshot.projects.find(item => item.id === id)!;
     expect(project.status).toBe('needs_changes');
-    expect(project.review?.issues.some(issue => issue.code === 'title_too_long')).toBe(true);
+    expect(project.review?.issues.some(issue => issue.code === 'missing_title')).toBe(true);
     expect(response.snapshot.projects.find(item => item.id === id)!.approval).toBeNull();
     await expect(engine.dispatch({ type: 'project.approve', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
 
@@ -444,7 +466,7 @@ describe('project lifecycle', () => {
 });
 
 describe('Skill and role lifecycle', () => {
-  it('saves drafts, publishes versions, rolls back and previews locally', async () => {
+  it('saves drafts, publishes versions, rolls back and validates comparison requests', async () => {
     const { engine } = await createEngine();
     let snapshot = await engine.snapshot();
     const seeded = snapshot.skills.find(skill => skill.id === 'skill-xhs-voice')!;
@@ -472,65 +494,63 @@ describe('Skill and role lifecycle', () => {
     skill = response.snapshot.skills.find(item => item.id === seeded.id)!;
     expect(skill.stableVersion).toBe(3);
     expect(skill.versions.at(-1)?.note).toBe('发布新版本');
-
-    const preview = await resultOf<Record<string, any>>(engine, 'skill.debug', { skillId: seeded.id, sample: '样例输入' });
-    expect(preview.mode).toBe('local_preview');
-    expect(preview.sampleCharacters).toBe(4);
-    expect(preview.trace).toHaveLength(4);
-    expect(preview.output).toContain('本地预览');
+    const compared = await resultOf<Record<string, any>>(engine, 'skill.compare', {
+      skillId: seeded.id, input: '比较历史版本', a: 1, b: 2, judge: false,
+    });
+    expect(compared.candidates.a).toMatchObject({ label: '历史版本 v1', version: 1 });
+    expect(compared.candidates.b).toMatchObject({ label: '历史版本 v2', version: 2 });
 
     await expect(engine.dispatch({ type: 'skill.saveDraft', payload: { skillId: 'nope', content: 'x' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(engine.dispatch({ type: 'skill.publish', payload: { skillId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(engine.dispatch({ type: 'skill.rollback', payload: { skillId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'skill.debug', payload: { skillId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'nope', input: '样例' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     snapshot = await engine.snapshot();
     expect(snapshot.skills.find(item => item.id === seeded.id)?.draft).toBe('新的草稿内容');
   });
 
-  it('returns a preview trace without a sample and for an unchanged draft', async () => {
+  it('validates Skill comparison input, candidates and base version fields', async () => {
     const { engine } = await createEngine();
-    const preview = await resultOf<Record<string, any>>(engine, 'skill.debug', { skillId: 'skill-editorial-angle' });
-    expect(preview.draftChanged).toBe(false);
-    expect(preview.trace[0].detail).toContain('与稳定版一致');
-    expect(preview.trace[1].detail).toContain('个字符');
+    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-xhs-voice', input: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-xhs-voice', input: '测试', a: 'stable', b: 'stable' } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-xhs-voice', input: '测试', a: 999 } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-xhs-voice', input: '测试', b: 'not-a-version' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 
-  it('creates and updates roles with revisions, bindings and validation', async () => {
+  it('creates, updates and deletes custom Skills while protecting initial media and bound Skills', async () => {
     const { engine } = await createEngine();
-    const created = await resultOf<{ roleId: string }>(engine, 'role.save', {
-      name: '测试岗位',
-      tagline: '测试职责',
-      description: '测试说明',
-      instructions: '先看简报。',
-      skillIds: ['skill-editorial-angle'],
-      tools: ['来源卡', '来源卡', '母稿编辑'],
+    const created = await resultOf<{ skillId: string }>(engine, 'skill.create', {
+      name: '事实核查',
+      category: '编辑方法',
+      description: '核查事实与观点的边界。',
+      content: '# 事实核查\n- 先确认来源。',
     });
     let snapshot = await engine.snapshot();
-    let role = snapshot.roles.find(item => item.id === created.roleId)!;
-    expect(role).toMatchObject({ name: '测试岗位', initials: '测', revision: 1, skillIds: ['skill-editorial-angle'], tools: ['来源卡', '母稿编辑'] });
-    expect(role.color).toMatch(/^#/);
-
-    const updated = await resultOf<{ roleId: string }>(engine, 'role.save', {
-      id: role.id,
-      name: '测试岗位 2',
-      initials: '岗',
-      tagline: '更新后的职责',
-      skillIds: [],
+    let skill = snapshot.skills.find(item => item.id === created.skillId)!;
+    expect(skill).toMatchObject({
+      name: '事实核查', category: '编辑方法', description: '核查事实与观点的边界。',
+      stableVersion: 1, stableHistory: [1], draft: '# 事实核查\n- 先确认来源。',
     });
+    expect(skill.versions).toHaveLength(1);
+    expect(skill.versions[0].note).toBe('初始版本');
+
+    await resultOf(engine, 'skill.update', { id: skill.id, name: '事实核查 2', description: '更新后的说明', category: '审稿' });
     snapshot = await engine.snapshot();
-    role = snapshot.roles.find(item => item.id === updated.roleId)!;
-    expect(role).toMatchObject({ name: '测试岗位 2', initials: '岗', revision: 2, skillIds: [], tagline: '更新后的职责' });
+    skill = snapshot.skills.find(item => item.id === created.skillId)!;
+    expect(skill).toMatchObject({ name: '事实核查 2', description: '更新后的说明', category: '审稿' });
+    await resultOf(engine, 'skill.update', { skillId: skill.id });
+    await resultOf(engine, 'skill.update', { skillId: skill.id, category: '' });
+    snapshot = await engine.snapshot();
+    expect(snapshot.skills.find(item => item.id === skill.id)!.category).toBe('自定义');
 
-    await expect(engine.dispatch({ type: 'role.save', payload: { id: 'nope', name: 'x' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'role.save', payload: { name: 'x', skillIds: ['nope'] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'role.save', payload: { name: '' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'role.save', payload: { skillIds: [] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-
-    const fallbackColor = await engine.dispatch({ type: 'role.save', payload: { name: '无标签岗位' } });
-    snapshot = fallbackColor.snapshot;
-    const newRole = snapshot.roles.find(item => item.id === (fallbackColor.result as any).roleId)!;
-    expect(newRole.initials).toBe('无');
-    expect(newRole.revision).toBe(1);
+    await expect(engine.dispatch({ type: 'skill.update', payload: { id: 'nope', name: 'x' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(engine.dispatch({ type: 'skill.update', payload: { id: skill.id, name: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(engine.dispatch({ type: 'skill.create', payload: { name: '缺内容' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(engine.dispatch({ type: 'skill.delete', payload: { skillId: 'skill-source-check' } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    const initialMedia = snapshot.skills.find(item => Boolean(item.media))!;
+    await expect(engine.dispatch({ type: 'skill.delete', payload: { skillId: initialMedia.id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(engine.dispatch({ type: 'skill.delete', payload: { skillId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await resultOf(engine, 'skill.delete', { skillId: skill.id });
+    expect((await engine.snapshot()).skills.some(item => item.id === skill.id)).toBe(false);
   });
 
   it('rejects an unsafe export filename from a tampered local record', async () => {

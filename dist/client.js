@@ -1422,7 +1422,9 @@
     info: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 11v6", "M12 7.5v.2"],
     sparkle: ["M12 2.5l2.5 6.5 6.5 2.6-6.5 2.8L12 21l-2.5-6.6L3 11.6 9.5 9 12 2.5z"],
     chevronRight: ["M9 5l7 7-7 7"],
-    lock: ["M7 11V8a5 5 0 0 1 10 0v3", "M5 11h14v9H5z"]
+    lock: ["M7 11V8a5 5 0 0 1 10 0v3", "M5 11h14v9H5z"],
+    trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v6", "M14 11v6"],
+    copy: ["M8 8h11v12H8z", "M5 16H4V4h11v1"]
   };
 
   // src/client/format.ts
@@ -1515,14 +1517,10 @@
     name: "\u672A\u77E5\u6E20\u9053",
     platform: "",
     format: "",
-    tagline: "",
-    description: "",
     color: "#6b7280",
-    maxTitle: 80,
-    minBody: 0,
-    maxBody: 1e4,
-    minHashtags: 0,
-    ruleLines: []
+    context: "",
+    revision: 0,
+    updatedAt: ""
   };
   function channelFor(channels, id) {
     return channels.find((channel) => channel.id === id) ?? channels[0] ?? FALLBACK_CHANNEL;
@@ -1532,6 +1530,16 @@
   }
   function isSkillDraftChanged(skill) {
     return skill.draft.trim() !== stableContentOf(skill).trim();
+  }
+  var ROLE_TONES = ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6", "#EC4899"];
+  function roleTone(role) {
+    const name = role.name || "";
+    let hash = 0;
+    for (const char of name) hash = hash * 31 + char.codePointAt(0) >>> 0;
+    return ROLE_TONES[hash % ROLE_TONES.length];
+  }
+  function roleInitial(role) {
+    return Array.from(role.name.trim())[0] ?? "\u5C97";
   }
   function createCore(React) {
     const { useEffect, useId, useRef } = React;
@@ -1564,14 +1572,15 @@
     }
     function RoleAvatar({ role, size = "sm" }) {
       const modifier = size === "big" ? " cs-avatar--big" : size === "role" ? " cs-avatar--role" : "";
+      const tone = roleTone(role);
       return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
         "span",
         {
           className: `cs-avatar${modifier}`,
-          style: { "--cs-tone": role.color },
+          style: { "--cs-tone": tone },
           title: role.name,
           "aria-label": role.name,
-          children: role.initials
+          children: roleInitial(role)
         }
       );
     }
@@ -2052,7 +2061,6 @@
       const projects = snapshot.projects;
       const [filter, setFilter] = useState("all");
       const [channelFilter, setChannelFilter] = useState("all");
-      const [view, setView] = useState("list");
       const [query, setQuery] = useState("");
       const normalized = query.trim().toLowerCase();
       const counts = { all: projects.length };
@@ -2088,33 +2096,19 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-contentControls", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
-              "select",
-              {
-                className: "cs-select cs-channelFilter",
-                value: channelFilter,
-                onChange: (event) => setChannelFilter(event.target.value),
-                "aria-label": "\u6309\u6E20\u9053\u7B5B\u9009",
-                children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "all", children: "\u5168\u90E8\u6E20\u9053" }),
-                  snapshot.channels.map((channel) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: channel.id, children: channel.name }, channel.id))
-                ]
-              }
-            ),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-              SegmentedControl,
-              {
-                label: "\u5185\u5BB9\u89C6\u56FE",
-                value: view,
-                onChange: setView,
-                options: [
-                  { value: "list", label: "\u5217\u8868", icon: "file" },
-                  { value: "board", label: "\u770B\u677F", icon: "flow" }
-                ]
-              }
-            )
-          ] })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-contentControls", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+            "select",
+            {
+              className: "cs-select cs-channelFilter",
+              value: channelFilter,
+              onChange: (event) => setChannelFilter(event.target.value),
+              "aria-label": "\u6309\u6E20\u9053\u7B5B\u9009",
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "all", children: "\u5168\u90E8\u6E20\u9053" }),
+                snapshot.channels.map((channel) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: channel.id, children: channel.name }, channel.id))
+              ]
+            }
+          ) })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-filterBar cs-filterBar--pills", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-filterPills", role: "group", "aria-label": "\u6309\u72B6\u6001\u7B5B\u9009", children: STATUS_FILTERS.map((option) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
           "button",
@@ -2131,7 +2125,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           },
           option.value
         )) }) }),
-        visible.length ? view === "board" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectBoard, { projects: visible, channels: snapshot.channels, onOpenProject }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "cs-projectList", "aria-label": "\u5185\u5BB9\u5217\u8868", children: visible.map((project) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectRowBig, { project, channels: snapshot.channels, onOpen: onOpenProject }, project.id)) }) : projects.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
+        visible.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "cs-projectList", "aria-label": "\u5185\u5BB9\u5217\u8868", children: visible.map((project) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectRowBig, { project, channels: snapshot.channels, onOpen: onOpenProject }, project.id)) }) : projects.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-empty", children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "search", size: 21 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-emptyTitle", children: "\u6CA1\u6709\u627E\u5230\u5339\u914D\u7684\u5185\u5BB9" }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
@@ -2394,17 +2388,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 " \xB7 ",
                 channel.format
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-modalSummaryMeta", children: [
-                "\u6807\u9898 \u2264 ",
-                channel.maxTitle,
-                " \u5B57 \xB7 \u6B63\u6587 ",
-                channel.minBody,
-                "\u2013",
-                channel.maxBody,
-                " \u5B57 \xB7 \u8BDD\u9898\u81F3\u5C11 ",
-                channel.minHashtags,
-                " \u4E2A"
-              ] })
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-modalSummaryMeta", children: channel.context })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "cs-field", children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-fieldLabel", children: "\u6807\u9898" }),
@@ -2745,18 +2729,11 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     ] })
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-variantBody", children: variant.body || "\u8FD8\u6CA1\u6709\u6B63\u6587\u3002" }),
-                  variant.hashtags.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-hashtags", children: variant.hashtags.map((hashtag) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-hashtag", children: hashtag }, hashtag)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-smallNote", children: "\u8FD9\u4E2A\u6E20\u9053\u4E0D\u9700\u8981\u8BDD\u9898\u6807\u7B7E\u3002" }),
+                  variant.hashtags.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-hashtags", children: variant.hashtags.map((hashtag) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-hashtag", children: hashtag }, hashtag)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-smallNote", children: "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u8BDD\u9898\u6807\u7B7E\u3002" }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-smallNote", children: [
                     activeChannel.platform,
                     " \xB7 ",
-                    activeChannel.format,
-                    " \xB7 \u6807\u9898 ",
-                    Array.from(variant.title).length,
-                    "/",
-                    activeChannel.maxTitle,
-                    " \u5B57 \xB7 \u6B63\u6587 ",
-                    Array.from(variant.body).length,
-                    " \u5B57"
+                    activeChannel.format
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-channelAssets", "aria-label": "\u6E20\u9053\u7D20\u6750", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-channelAssetsHead", children: [
@@ -3102,16 +3079,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       function editStep(kind, patch) {
         setDraft((previous) => previous ? { ...previous, steps: previous.steps.map((step) => step.kind === kind ? { ...step, ...patch } : step) } : previous);
       }
-      function moveStep(index, delta) {
-        const target = index + delta;
-        if (target < 0 || target > 3 || index > 3) return;
-        setDraft((previous) => {
-          if (!previous) return previous;
-          const steps = [...previous.steps];
-          [steps[index], steps[target]] = [steps[target], steps[index]];
-          return { ...previous, steps };
-        });
-      }
       async function saveWorkflow() {
         if (!draft || !dirty || saving || !runAction) return;
         setSaving(true);
@@ -3121,6 +3088,23 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           description: draft.description,
           steps: draft.steps
         }, "\u521B\u4F5C\u6D41\u5DF2\u4FDD\u5B58\u3002");
+        if (!response) setSaving(false);
+      }
+      async function createWorkflow() {
+        if (!runAction || saving || !current) return;
+        setSaving(true);
+        const response = await runAction("workflow.create", { fromWorkflowId: current.id }, "\u5DF2\u590D\u5236\u4E3A\u65B0\u7684\u521B\u4F5C\u6D41\u3002");
+        if (response?.result?.workflowId) setSelectedId(response.result.workflowId);
+        if (!response) setSaving(false);
+      }
+      async function deleteWorkflow() {
+        if (!runAction || saving || !current || workflows.length <= 1) return;
+        setSaving(true);
+        const response = await runAction("workflow.delete", { workflowId: current.id }, "\u521B\u4F5C\u6D41\u5DF2\u5220\u9664\u3002");
+        if (response) {
+          const next = (response.snapshot.workflows ?? [])[0];
+          setSelectedId(next?.id ?? "");
+        }
         if (!response) setSaving(false);
       }
       if (!draft || !current) {
@@ -3164,6 +3148,30 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 }
               )
             ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "cs-iconBtn",
+                onClick: createWorkflow,
+                disabled: !runAction || saving,
+                "aria-label": "\u590D\u5236\u4E3A\u65B0\u521B\u4F5C\u6D41",
+                title: "\u590D\u5236\u4E3A\u65B0\u521B\u4F5C\u6D41",
+                children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "copy", size: 15 })
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "cs-iconBtn",
+                onClick: deleteWorkflow,
+                disabled: !runAction || saving || workflows.length <= 1,
+                "aria-label": "\u5220\u9664\u5F53\u524D\u521B\u4F5C\u6D41",
+                title: workflows.length <= 1 ? "\u81F3\u5C11\u4FDD\u7559\u4E00\u6761\u521B\u4F5C\u6D41" : "\u5220\u9664\u5F53\u524D\u521B\u4F5C\u6D41",
+                children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "trash", size: 15 })
+              }
+            ),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-flowVersion", children: [
               "v",
               draft.revision,
@@ -3205,19 +3213,13 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               )) })
             ] }),
             activeStep ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("aside", { className: "cs-flowInspector", "aria-label": "\u6B65\u9AA4\u8BBE\u7F6E", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowInspectorHead", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowStepIndex", children: [
-                    "STEP ",
-                    String(activeIndex + 1).padStart(2, "0")
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "cs-flowInspectorTitle", children: activeStep.title })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowInspectorHead", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowStepIndex", children: [
+                  "STEP ",
+                  String(activeIndex + 1).padStart(2, "0")
                 ] }),
-                activeIndex <= 3 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-stepMoves", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-iconButton", onClick: () => moveStep(activeIndex, -1), disabled: activeIndex === 0, "aria-label": "\u4E0A\u79FB\u6B65\u9AA4", children: "\u2191" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-iconButton", onClick: () => moveStep(activeIndex, 1), disabled: activeIndex >= 3, "aria-label": "\u4E0B\u79FB\u6B65\u9AA4", children: "\u2193" })
-                ] }) : null
-              ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "cs-flowInspectorTitle", children: activeStep.title })
+              ] }) }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6807\u9898" }),
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
@@ -3390,9 +3392,9 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-roleCard", children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleHead", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(RoleAvatar, { role, size: "role" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleTitle", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleName", children: role.name }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleTagline", children: role.tagline || "\u8FD8\u6CA1\u6709\u5C97\u4F4D\u6807\u7B7E" })
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleBrief", title: role.instructions, children: role.instructions.split("\n")[0] || "\u8FD8\u6CA1\u6709\u804C\u8D23\u4E0E\u5B9A\u4F4D" })
               ] })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleMeta cs-roleExecution", children: [
@@ -3421,13 +3423,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 role.skillIds.length - 3
               ] }) : null,
               !role.skillIds.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chip cs-chip--sm", children: "\u672A\u7ED1\u5B9A Skill" }) : null
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleMeta", children: [
-              role.tools.slice(0, 2).map((tool) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chip cs-chip--sm", children: tool }, tool)),
-              role.tools.length > 2 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
-                "+",
-                role.tools.length - 2
-              ] }) : null
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleFooter", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-roleRevision", children: [
@@ -3467,11 +3462,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
     }
     function RoleEditorModal({ role, skills, executionCatalog, onClose, runAction }) {
       const [name, setName] = useState(role?.name ?? "");
-      const [tagline, setTagline] = useState(role?.tagline ?? "");
-      const [description, setDescription] = useState(role?.description ?? "");
       const [instructions, setInstructions] = useState(role?.instructions ?? "");
       const [selectedSkills, setSelectedSkills] = useState(role?.skillIds ?? []);
-      const [tools, setTools] = useState((role?.tools ?? []).join("\n"));
       const [environmentId, setEnvironmentId] = useState(role?.execution?.environmentId ?? DSH_ENVIRONMENT_ID);
       const [agentId, setAgentId] = useState(role?.execution?.agentId ?? "");
       const [working, setWorking] = useState(false);
@@ -3491,15 +3483,12 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         setSelectedSkills((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
       }
       async function submit() {
-        if (working || !name.trim()) return;
+        if (working || !name.trim() || !instructions.trim()) return;
         setWorking(true);
         const payload = {
           name,
-          tagline,
-          description,
           instructions,
           skillIds: selectedSkills,
-          tools: tools.split(/[\n,，]+/).map((item) => item.trim()).filter(Boolean),
           execution: { environmentId, agentId: agentId || null }
         };
         if (role) payload.id = role.id;
@@ -3517,21 +3506,15 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           wide: true,
           footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, disabled: working, children: "\u53D6\u6D88" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working || !name.trim(), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working || !name.trim() || !instructions.trim(), children: [
               working ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "check", size: 15 }),
               working ? "\u6B63\u5728\u4FDD\u5B58\u2026" : "\u4FDD\u5B58\u5C97\u4F4D"
             ] })
           ] }),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5C97\u4F4D\u540D\u79F0" }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: name, onChange: (event) => setName(event.target.value), placeholder: "\u4F8B\u5982\uFF1A\u4E3B\u7F16", "aria-label": "\u5C97\u4F4D\u540D\u79F0" })
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u4E00\u53E5\u8BDD\u804C\u8D23" }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: tagline, onChange: (event) => setTagline(event.target.value), placeholder: "\u5B9A\u89D2\u5EA6\u3001\u642D\u9AA8\u67B6\u3001\u5199\u6BCD\u7A3F", "aria-label": "\u5C97\u4F4D\u6807\u7B7E" })
-              ] })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5C97\u4F4D\u540D\u79F0" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: name, onChange: (event) => setName(event.target.value), placeholder: "\u4F8B\u5982\uFF1A\u4E3B\u7F16", "aria-label": "\u5C97\u4F4D\u540D\u79F0" })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
@@ -3578,15 +3561,10 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
               ] })
             ] }),
             environment?.message || !environment?.available ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: environment?.message ?? "\u5F53\u524D\u6267\u884C\u73AF\u5883\u76EE\u5F55\u4E0D\u53EF\u7528\u3002" }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u5DE5\u4F5C\u6D41\u59CB\u7EC8\u5728 DSH \u4E2D\u8FD0\u884C\uFF1BDSH \u4F1A\u6309\u8FD9\u91CC\u7ED1\u5B9A\u7684\u6267\u884C\u73AF\u5883\u4E0E Agent \u8C03\u5EA6\u8FD9\u4E2A\u5C97\u4F4D\u3002\u5F53\u524D\u5148\u4FDD\u5B58\u5C97\u4F4D\u7ED1\u5B9A\uFF0C\u9010\u8282\u70B9 Agent \u8C03\u5EA6\u5C1A\u672A\u63A5\u5165\u3002" }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5C97\u4F4D\u8BF4\u660E" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("textarea", { className: "cs-textarea", value: description, onChange: (event) => setDescription(event.target.value), placeholder: "\u8FD9\u4E2A\u5C97\u4F4D\u8D1F\u8D23\u4EC0\u4E48\uFF0C\u4E0D\u8D1F\u8D23\u4EC0\u4E48\uFF1F", "aria-label": "\u5C97\u4F4D\u8BF4\u660E", style: { minHeight: 76 } })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5DE5\u4F5C\u6307\u4EE4" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("textarea", { className: "cs-textarea", value: instructions, onChange: (event) => setInstructions(event.target.value), placeholder: "\u6BCF\u4E00\u884C\u4E00\u6761\u53EF\u6267\u884C\u7684\u8FB9\u754C\u6216\u89C4\u5219\u3002", "aria-label": "\u5C97\u4F4D\u6307\u4EE4", style: { minHeight: 105 } }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u6307\u4EE4\u662F\u5C97\u4F4D revision \u7684\u4E00\u90E8\u5206\u3002\u6B63\u5F0F\u8FD0\u884C\u524D\u4F1A\u7F16\u8BD1\u6210\u53D7\u63A7\u7684\u89D2\u8272\u4E0A\u4E0B\u6587\u3002" })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u804C\u8D23\u4E0E\u5B9A\u4F4D" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("textarea", { className: "cs-textarea", value: instructions, onChange: (event) => setInstructions(event.target.value), placeholder: "\u8FD9\u4E2A\u5C97\u4F4D\u662F\u8C01\u3001\u8D1F\u8D23\u4EC0\u4E48\u3001\u600E\u6837\u5224\u65AD\u505A\u5F97\u597D\u3002", "aria-label": "\u5C97\u4F4D\u804C\u8D23\u4E0E\u5B9A\u4F4D", style: { minHeight: 118 } }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u4F5C\u4E3A Agent \u6307\u4EE4\u6CE8\u5165\u8BE5\u5C97\u4F4D\u7684 DSH Agent Session\uFF1B\u5DE5\u5177\u548C\u6743\u9650\u7531\u6240\u9009 Agent preset \u51B3\u5B9A\u3002" })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-field", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u7ED1\u5B9A Skill" }),
@@ -3612,10 +3590,6 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   skill.id
                 );
               }) })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5DE5\u5177\u767D\u540D\u5355\uFF08\u6BCF\u884C\u4E00\u4E2A\uFF09" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("textarea", { className: "cs-textarea", value: tools, onChange: (event) => setTools(event.target.value), placeholder: "\u6BCD\u7A3F\u7F16\u8F91\n\u6765\u6E90\u5361\n\u7248\u672C\u5BF9\u6BD4", "aria-label": "\u5C97\u4F4D\u5DE5\u5177", style: { minHeight: 86 } })
             ] })
           ]
         }
@@ -3628,6 +3602,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const [selectedId, setSelectedId] = useState(initial?.id ?? null);
       const [text, setText] = useState(initial?.draft ?? "");
       const [debugOpen, setDebugOpen] = useState(false);
+      const [metaSkill, setMetaSkill] = useState(void 0);
       const [mediaOpen, setMediaOpen] = useState(false);
       const [kindFilter, setKindFilter] = useState("all");
       const listed = skills.filter((skill) => kindFilter === "all" || (kindFilter === "media" ? Boolean(skill.media) : !skill.media));
@@ -3647,11 +3622,33 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       }, [selected?.id]);
       if (!skills.length) {
         return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            PageHeading,
+            {
+              title: "Skill",
+              actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setMetaSkill(null), children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 16 }),
+                " \u65B0\u5EFA Skill"
+              ] })
+            }
+          ),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "skill", size: 22 }) }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709 Skill" })
-          ] })
+          ] }),
+          metaSkill !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            SkillMetaModal,
+            {
+              skill: metaSkill,
+              onClose: () => setMetaSkill(void 0),
+              runAction,
+              onCreated: (skillId) => {
+                setSelectedId(skillId);
+                setKindFilter("all");
+              }
+            },
+            metaSkill?.id ?? "new-skill"
+          ) : null
         ] });
       }
       const filterBar = /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-assetToolbar", children: [
@@ -3689,6 +3686,10 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const unsaved = text.trim() !== selected.draft.trim();
       const diff = diffSummary(stable, text);
       const canPublish = !unsaved && selected.draft.trim() !== stable.trim();
+      const deleteBlockedByRole = snapshot.roles.find((role) => role.skillIds.includes(selected.id));
+      const deleteBlocked = Boolean(selected.media || deleteBlockedByRole);
+      const deleteTitle = selected.media ? "\u521D\u59CB\u5A92\u4F53 Skill \u4E0D\u80FD\u5220\u9664" : deleteBlockedByRole ? `\u4ECD\u88AB\u5C97\u4F4D\u300C${deleteBlockedByRole.name}\u300D\u4F7F\u7528` : "\u5220\u9664\u8FD9\u4E2A Skill";
+      const canCompare = selected.versions.length > 1 || draftChanged;
       const sampleDefault = snapshot.projects.find((project) => project.brief?.trim())?.brief?.slice(0, 180) ?? "\u8BF7\u7528\u4E09\u4E2A\u8981\u70B9\u8BF4\u660E\uFF1A\u4E3A\u4EC0\u4E48\u8981\u7ED9 Skill \u53D1\u7248\u672C\uFF1F";
       function selectSkill(skill) {
         setSelectedId(skill.id);
@@ -3709,8 +3710,28 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         const updated = response?.snapshot.skills.find((skill) => skill.id === selected.id);
         if (updated) setText(updated.draft);
       }
+      async function deleteSkill() {
+        if (deleteBlocked) return;
+        const response = await runAction("skill.delete", { skillId: selected.id }, "Skill \u5DF2\u5220\u9664\u3002");
+        if (!response) return;
+        const next = response.snapshot.skills.find((skill) => kindFilter === "media" === Boolean(skill.media) && skill.id !== selected.id) ?? response.snapshot.skills[0];
+        if (next) {
+          setSelectedId(next.id);
+          setText(next.draft);
+        }
+        setDebugOpen(false);
+      }
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          PageHeading,
+          {
+            title: "Skill",
+            actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setMetaSkill(null), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 16 }),
+              " \u65B0\u5EFA Skill"
+            ] })
+          }
+        ),
         filterBar,
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillLayout", children: [
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("aside", { className: "cs-skillList", "aria-label": "Skill \u5217\u8868", children: listed.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
@@ -3763,10 +3784,20 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 selected.media ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm cs-btn--primary", onClick: () => setMediaOpen(true), children: [
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 13 }),
                   " \u751F\u6210\u5A92\u4F53"
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setDebugOpen(true), children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "play", size: 13 }),
-                  " \u672C\u5730\u9884\u89C8"
-                ] }),
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-btn cs-btn--sm",
+                    onClick: () => setDebugOpen(true),
+                    disabled: unsaved || !canCompare,
+                    title: unsaved ? "\u5148\u4FDD\u5B58\u8349\u7A3F\uFF0C\u518D\u7528\u5DF2\u4FDD\u5B58\u7248\u672C\u505A A/B \u8C03\u8BD5" : !canCompare ? "\u5148\u4FDD\u5B58\u4E00\u4EFD\u4E0E stable \u4E0D\u540C\u7684\u8349\u7A3F\uFF0C\u6216\u53D1\u5E03\u7B2C\u4E8C\u4E2A\u7248\u672C" : "\u7528\u771F\u5B9E DSH Agent Session \u505A A/B \u8C03\u8BD5",
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "play", size: 13 }),
+                      " A/B \u8C03\u8BD5"
+                    ]
+                  }
+                ),
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
                   "button",
                   {
@@ -3808,6 +3839,29 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                       " \u53D1\u5E03 stable"
                     ]
                   }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-iconButton",
+                    onClick: () => setMetaSkill(selected),
+                    "aria-label": "\u7F16\u8F91 Skill \u540D\u79F0\u4E0E\u8BF4\u660E",
+                    title: "\u7F16\u8F91\u540D\u79F0\u4E0E\u8BF4\u660E",
+                    children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "edit", size: 14 })
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-iconButton",
+                    onClick: deleteSkill,
+                    disabled: deleteBlocked,
+                    "aria-label": "\u5220\u9664 Skill",
+                    title: deleteTitle,
+                    children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "trash", size: 14 })
+                  }
                 )
               ] })
             ] }),
@@ -3829,7 +3883,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                   "\u6A21\u578B\u6863\u6848"
                 ] }),
                 " \u6587\u672C\u4F5C\u4E3A\u4F7F\u7528\u8BF4\u660E"
-              ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "DSH \u8BFB\u53D6 stable \xB7 \u672C\u5730\u9884\u89C8\u53EA\u7EDF\u8BA1\u5B57\u7B26\u4E0E\u5217\u8868\u9879" }),
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "DSH \u8BFB\u53D6 stable \xB7 A/B \u8C03\u8BD5\u4F7F\u7528\u771F\u5B9E DSH Agent Session" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-diffStat", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-diffAdd", children: [
                   "+",
@@ -3857,15 +3911,28 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           ] })
         ] }),
         debugOpen ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-          SkillDebugModal,
+          SkillCompareModal,
           {
             skill: selected,
             sampleDefault,
-            content: text,
             onClose: () => setDebugOpen(false),
             runAction
           },
           selected.id
+        ) : null,
+        metaSkill !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          SkillMetaModal,
+          {
+            skill: metaSkill,
+            onClose: () => setMetaSkill(void 0),
+            runAction,
+            onCreated: (skillId, content) => {
+              setSelectedId(skillId);
+              setKindFilter("all");
+              if (content !== void 0) setText(content);
+            }
+          },
+          metaSkill?.id ?? "new-skill"
         ) : null,
         mediaOpen && selected.media ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
           MediaRunModal,
@@ -4307,58 +4374,211 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         ) : null
       ] });
     }
-    function SkillDebugModal({ skill, sampleDefault, content, onClose, runAction }) {
-      const [sample, setSample] = useState(sampleDefault || "");
-      const [result, setResult] = useState(null);
+    function SkillMetaModal({ skill, onClose, runAction, onCreated }) {
+      const [name, setName] = useState(skill?.name ?? "");
+      const [category, setCategory] = useState(skill?.category ?? "\u81EA\u5B9A\u4E49");
+      const [description, setDescription] = useState(skill?.description ?? "");
+      const [content, setContent] = useState("");
       const [working, setWorking] = useState(false);
-      async function run() {
-        if (working) return;
+      const editing = Boolean(skill);
+      async function submit() {
+        if (working || !name.trim() || !editing && !content.trim()) return;
         setWorking(true);
-        const payload = { skillId: skill.id, sample };
-        if (typeof content === "string") payload.content = content;
-        const response = await runAction("skill.debug", payload);
-        if (response) setResult(response.result);
-        setWorking(false);
+        const payload = { name, category, description };
+        if (editing) payload.skillId = skill.id;
+        else payload.content = content;
+        const response = await runAction(editing ? "skill.update" : "skill.create", payload, editing ? "Skill \u540D\u79F0\u4E0E\u8BF4\u660E\u5DF2\u66F4\u65B0\u3002" : "Skill \u5DF2\u521B\u5EFA\u3002");
+        if (response) {
+          if (!editing) onCreated?.(response.result.skillId, content);
+          onClose();
+        } else {
+          setWorking(false);
+        }
       }
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
         Modal,
         {
-          title: `\u672C\u5730\u9884\u89C8 \xB7 ${skill.name}`,
+          title: editing ? `\u7F16\u8F91 Skill \xB7 ${skill.name}` : "\u65B0\u5EFA Skill",
           onClose,
-          onSubmit: run,
+          onSubmit: submit,
           wide: true,
           footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, children: "\u5173\u95ED" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working, children: [
-              working ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "play", size: 14 }),
-              working ? "\u6B63\u5728\u9884\u89C8\u2026" : result ? "\u91CD\u65B0\u9884\u89C8" : "\u8FD0\u884C\u672C\u5730\u9884\u89C8"
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, disabled: working, children: "\u53D6\u6D88" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working || !name.trim() || !editing && !content.trim(), children: [
+              working ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "check", size: 15 }),
+              working ? "\u6B63\u5728\u4FDD\u5B58\u2026" : editing ? "\u4FDD\u5B58\u4FEE\u6539" : "\u521B\u5EFA Skill"
             ] })
           ] }),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u79BB\u7EBF\u9884\u89C8\u53EA\u7EDF\u8BA1\u5B57\u7B26\u4E0E\u4EE5\u300C-\u300D\u5F00\u5934\u7684\u5217\u8868\u9879\uFF0C\u4E0D\u8C03\u7528\u6A21\u578B\u3001\u4E0D\u5199\u56DE\u9879\u76EE\u3002" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u540D\u79F0" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: name, onChange: (event) => setName(event.target.value), "aria-label": "Skill \u540D\u79F0", placeholder: "\u4F8B\u5982\uFF1A\u89C2\u70B9\u63D0\u70BC" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5206\u7C7B" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: category, onChange: (event) => setCategory(event.target.value), "aria-label": "Skill \u5206\u7C7B", placeholder: "\u4F8B\u5982\uFF1A\u7F16\u8F91\u65B9\u6CD5" })
+              ] })
+            ] }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6837\u4F8B\u8F93\u5165" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u8BF4\u660E" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: description, onChange: (event) => setDescription(event.target.value), "aria-label": "Skill \u8BF4\u660E", placeholder: "\u4E00\u53E5\u8BDD\u8BF4\u660E\u4EC0\u4E48\u65F6\u5019\u4F7F\u7528\u5B83" })
+            ] }),
+            !editing ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u521D\u59CB\u5185\u5BB9" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("textarea", { className: "cs-textarea cs-textarea--code", value: content, onChange: (event) => setContent(event.target.value), "aria-label": "Skill \u521D\u59CB\u5185\u5BB9", placeholder: "\u5199\u4E0B\u7ED9 Agent \u7684\u5DE5\u4F5C\u65B9\u6CD5\u3001\u6B65\u9AA4\u6216\u5224\u65AD\u6807\u51C6\u3002", spellCheck: false, style: { minHeight: 180 } })
+            ] }) : null
+          ]
+        }
+      );
+    }
+    function SkillCompareModal({ skill, sampleDefault, onClose, runAction }) {
+      const versions = [...skill.versions].sort((a, b) => b.version - a.version);
+      const draftDiffers = skill.draft.trim() !== stableContentOf2(skill).trim();
+      const fallbackB = draftDiffers ? "draft" : versions.find((version) => version.version !== skill.stableVersion)?.version ?? "draft";
+      const [testInput, setTestInput] = useState(sampleDefault || "");
+      const [versionA, setVersionA] = useState(String(skill.stableVersion));
+      const [versionB, setVersionB] = useState(String(fallbackB));
+      const [judge, setJudge] = useState(true);
+      const [criteria, setCriteria] = useState("");
+      const [result, setResult] = useState(null);
+      const [working, setWorking] = useState(false);
+      const sameCandidate = versionA === versionB;
+      const optionLabel = (version) => `v${version.version}${version.version === skill.stableVersion ? " \xB7 stable" : ""}`;
+      async function runCompare() {
+        if (working || !testInput.trim() || sameCandidate) return;
+        setWorking(true);
+        const payload = {
+          skillId: skill.id,
+          input: testInput,
+          a: versionA === "draft" ? "draft" : Number(versionA),
+          b: versionB === "draft" ? "draft" : Number(versionB),
+          judge
+        };
+        if (judge && criteria.trim()) payload.criteria = criteria.trim();
+        const response = await runAction("skill.compare", payload);
+        if (response) setResult(response.result);
+        setWorking(false);
+      }
+      function tokenText(usage) {
+        if (!usage) return "";
+        const total = usage.totalTokens ?? Number(usage.inputTokens ?? 0) + Number(usage.outputTokens ?? 0);
+        return total ? `${total} tokens` : "";
+      }
+      function CandidateCard({ side, candidate }) {
+        return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-compareCard", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("header", { className: "cs-compareHead", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Badge, { tone: side === "A" ? "info" : "warning", children: side }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("strong", { className: "cs-compareLabel", children: candidate.label }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-compareMeta", children: tokenText(candidate.usage) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-compareOutput", "aria-label": `${side} \u8F93\u51FA`, children: candidate.output }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-compareFoot", title: candidate.sessionId, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "flow", size: 12 }),
+            " DSH Session \xB7 ",
+            String(candidate.sessionId ?? "").replace(/^creator-studio-/, "").slice(0, 8)
+          ] })
+        ] });
+      }
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+        Modal,
+        {
+          title: `A/B \u8C03\u8BD5 \xB7 ${skill.name}`,
+          subtitle: "\u771F\u5B9E DSH Agent Session",
+          onClose,
+          onSubmit: runCompare,
+          wide: true,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, disabled: working, children: "\u5173\u95ED" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working || !testInput.trim() || sameCandidate, children: [
+              working ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "play", size: 14 }),
+              working ? judge ? "\u6B63\u5728\u8FD0\u884C A/B \u4E0E\u8BC4\u5BA1\u2026" : "\u6B63\u5728\u8FD0\u884C A/B\u2026" : result ? "\u91CD\u65B0\u5BF9\u6BD4" : "\u5F00\u59CB\u5BF9\u6BD4"
+            ] })
+          ] }),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "A \u7248\u672C" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("select", { className: "cs-select", value: versionA, "aria-label": "A \u7248\u672C", onChange: (event) => {
+                  setVersionA(event.target.value);
+                  setResult(null);
+                }, children: [
+                  versions.map((version) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: String(version.version), children: optionLabel(version) }, version.version)),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "draft", children: "\u8349\u7A3F\uFF08\u5DF2\u4FDD\u5B58\uFF09" })
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "B \u7248\u672C" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("select", { className: "cs-select", value: versionB, "aria-label": "B \u7248\u672C", onChange: (event) => {
+                  setVersionB(event.target.value);
+                  setResult(null);
+                }, children: [
+                  versions.map((version) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: String(version.version), children: optionLabel(version) }, version.version)),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "draft", children: "\u8349\u7A3F\uFF08\u5DF2\u4FDD\u5B58\uFF09" })
+                ] })
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6D4B\u8BD5\u4EFB\u52A1" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
                 "textarea",
                 {
                   className: "cs-textarea",
-                  value: sample,
-                  onChange: (event) => setSample(event.target.value),
-                  "aria-label": "\u8C03\u8BD5\u6837\u4F8B\u8F93\u5165",
-                  style: { minHeight: 110 }
+                  value: testInput,
+                  onChange: (event) => setTestInput(event.target.value),
+                  "aria-label": "A/B \u6D4B\u8BD5\u4EFB\u52A1",
+                  placeholder: "\u63CF\u8FF0\u4E00\u4E2A\u5177\u4F53\u4EFB\u52A1\uFF0C\u8BA9\u4E24\u7248 Skill \u5404\u81EA\u5B8C\u6210\u3002",
+                  style: { minHeight: 96 }
                 }
               )
             ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-compareControls", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Switch, { checked: judge, onChange: (next) => {
+                setJudge(next);
+                setResult(null);
+              }, label: "DSH \u8BC4\u5BA1" }),
+              judge ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "input",
+                {
+                  className: "cs-input cs-compareCriteria",
+                  value: criteria,
+                  onChange: (event) => setCriteria(event.target.value),
+                  "aria-label": "\u8BC4\u5BA1\u6807\u51C6",
+                  placeholder: "\u8BC4\u5BA1\u6807\u51C6\uFF08\u53EF\u9009\uFF09\uFF1A\u76EE\u6807\u8FBE\u6210\u3001\u6E05\u6670\u5EA6\u3001\u53EF\u6267\u884C\u6027\u2026"
+                }
+              ) : null
+            ] }),
+            sameCandidate ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-compareHint", children: "A \u4E0E B \u9009\u62E9\u4E86\u540C\u4E00\u4E2A\u7248\u672C\uFF0C\u8BF7\u66F4\u6362\u5176\u4E2D\u4E00\u4E2A\u3002" }) : null,
             result ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-debugTrace", children: (result.trace ?? []).map((step, index) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-debugStep", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-debugStepNum", children: index + 1 }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-debugStepTitle", children: step.step }),
-                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-debugStepText", children: step.detail })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-compareGrid", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(CandidateCard, { side: "A", candidate: result.candidates.a }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(CandidateCard, { side: "B", candidate: result.candidates.b })
+              ] }),
+              result.judge ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "cs-judgePanel", "aria-label": "DSH \u8BC4\u5BA1\u7ED3\u679C", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-judgeHead", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-judgeTitle", children: "\u8BC4\u5BA1\u7ED3\u8BBA" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Badge, { tone: result.judge.winner === "tie" ? "neutral" : "success", children: result.judge.winner === "tie" ? "\u6301\u5E73" : `${result.judge.winner} \u66F4\u4F18` }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-judgeScore", children: [
+                    "A ",
+                    result.judge.scores.A,
+                    " \xB7 B ",
+                    result.judge.scores.B
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-compareMeta", children: tokenText(result.judge.usage) })
+                ] }),
+                result.judge.summary ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "cs-judgeSummary", children: result.judge.summary }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-judgeReasons", children: [
+                  result.judge.reasonsA?.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "A" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { children: result.judge.reasonsA.map((reason, index) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("li", { children: reason }, index)) })
+                  ] }) : null,
+                  result.judge.reasonsB?.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "B" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { children: result.judge.reasonsB.map((reason, index) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("li", { children: reason }, index)) })
+                  ] }) : null
                 ] })
-              ] }, index)) }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-debugOutput", children: result.output })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "cs-modalText", children: "\u70B9\u51FB\u8FD0\u884C\uFF0C\u67E5\u770B\u7EDF\u8BA1\u7ED3\u679C\u3002" })
+              ] }) : null
+            ] }) : null
           ]
         }
       );
@@ -4523,6 +4743,70 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         }
       );
     }
+    function ChannelEditorModal({ channel, onClose, runAction }) {
+      const [name, setName] = useState(channel?.name ?? "");
+      const [platform, setPlatform] = useState(channel?.platform ?? "");
+      const [format, setFormat] = useState(channel?.format ?? "");
+      const [context, setContext] = useState(channel?.context ?? "");
+      const [working, setWorking] = useState(false);
+      const editing = Boolean(channel);
+      async function submit() {
+        if (working || !name.trim() || !platform.trim() || !format.trim() || !context.trim()) return;
+        setWorking(true);
+        const payload = { name, platform, format, context };
+        if (editing) payload.id = channel.id;
+        const response = await runAction("channel.save", payload, editing ? "\u6E20\u9053\u89C4\u5219\u4E0A\u4E0B\u6587\u5DF2\u66F4\u65B0\u3002" : "\u6E20\u9053\u5DF2\u521B\u5EFA\u3002");
+        if (response) onClose();
+        else setWorking(false);
+      }
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+        Modal,
+        {
+          title: editing ? `\u7F16\u8F91\u6E20\u9053 \xB7 ${channel.name}` : "\u65B0\u5EFA\u6E20\u9053",
+          onClose,
+          onSubmit: submit,
+          wide: true,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, disabled: working, children: "\u53D6\u6D88" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working || !name.trim() || !platform.trim() || !format.trim() || !context.trim(), children: [
+              working ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "check", size: 15 }),
+              working ? "\u6B63\u5728\u4FDD\u5B58\u2026" : editing ? "\u4FDD\u5B58\u6E20\u9053" : "\u521B\u5EFA\u6E20\u9053"
+            ] })
+          ] }),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6E20\u9053\u540D\u79F0" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: name, onChange: (event) => setName(event.target.value), "aria-label": "\u6E20\u9053\u540D\u79F0", placeholder: "\u4F8B\u5982\uFF1A\u5C0F\u7EA2\u4E66\u56FE\u6587" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5E73\u53F0" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: platform, onChange: (event) => setPlatform(event.target.value), "aria-label": "\u6E20\u9053\u5E73\u53F0", placeholder: "\u4F8B\u5982\uFF1A\u5C0F\u7EA2\u4E66" })
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u4EA7\u7269\u5F62\u6001" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: format, onChange: (event) => setFormat(event.target.value), "aria-label": "\u4EA7\u7269\u5F62\u6001", placeholder: "\u4F8B\u5982\uFF1A\u56FE\u6587\u7B14\u8BB0\u3001\u77ED\u5E16\u4E32\u3001\u89C6\u9891\u811A\u672C" })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u89C4\u5219\u4E0A\u4E0B\u6587" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "textarea",
+                {
+                  className: "cs-textarea cs-channelContextInput",
+                  value: context,
+                  onChange: (event) => setContext(event.target.value),
+                  "aria-label": "\u6E20\u9053\u89C4\u5219\u4E0A\u4E0B\u6587",
+                  placeholder: "\u7528\u81EA\u7136\u8BED\u8A00\u63CF\u8FF0\u8FD9\u4E2A\u6E20\u9053\u7684\u8BFB\u8005\u3001\u8868\u8FBE\u4E60\u60EF\u3001\u7ED3\u6784\u4E0E\u6CE8\u610F\u4E8B\u9879\u3002\u8FD9\u6BB5\u6587\u5B57\u4F1A\u8FDB\u5165\u6539\u5199\u5C97\u4F4D\u7684 Agent \u4E0A\u4E0B\u6587\u3002",
+                  style: { minHeight: 190 }
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u7EAF\u81EA\u7136\u8BED\u8A00\u8FDB\u5165 Agent \u4E0A\u4E0B\u6587\uFF0C\u4E0D\u505A\u6570\u5B57\u6821\u9A8C\u3002" })
+            ] })
+          ]
+        }
+      );
+    }
     function CapabilitiesPage({ snapshot, runAction }) {
       const models = snapshot.models ?? [];
       const channels = snapshot.channels ?? [];
@@ -4531,6 +4815,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const environments = executionEnvironments(snapshot);
       const [textOpen, setTextOpen] = useState(false);
       const [editingModel, setEditingModel] = useState(void 0);
+      const [editingChannel, setEditingChannel] = useState(void 0);
       const modelIcon = (capability) => capability === "image" ? "image" : capability === "video" ? "video" : capability === "audio" ? "audio" : capability === "3d" ? "cube" : "sparkle";
       const statusMeta = (status) => status === "ready" ? { label: "\u672C\u5730\u53EF\u7528", tone: "neutral" } : status === "preview" ? { label: "\u5DF2\u914D\u7F6E", tone: "warning" } : { label: "\u672A\u914D\u7F6E", tone: "neutral" };
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-modelsPage", children: [
@@ -4614,38 +4899,84 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "cs-capSection", "aria-label": "\u6E20\u9053\u89C4\u5219", children: [
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-listHead", children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { children: "\u6E20\u9053\u89C4\u5219" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-countMeta", children: [
-              channels.length,
-              " \u4E2A\u6E20\u9053"
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelHeadActions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-countMeta", children: [
+                channels.length,
+                " \u4E2A\u6E20\u9053"
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "cs-iconButton",
+                  onClick: () => setEditingChannel(null),
+                  disabled: !runAction,
+                  "aria-label": "\u65B0\u5EFA\u6E20\u9053",
+                  title: "\u65B0\u5EFA\u6E20\u9053",
+                  children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 15 })
+                }
+              )
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-channelGrid", children: channels.map((channel) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-channelCard", style: { "--cs-tone": channel.color }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelTop", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-channelRuleDot" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h3", { className: "cs-channelName", children: channel.name }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-channelFormat", children: channel.format })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelLimits", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
-                "\u6807\u9898 \u2264 ",
-                channel.maxTitle
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-channelGrid", children: channels.map((channel) => {
+            const used = snapshot.projects.filter((project) => project.channelIds.includes(channel.id)).length;
+            const canDelete = used === 0 && Boolean(runAction);
+            return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-channelCard", style: { "--cs-tone": channel.color }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelTop cs-channelTop--compact", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-channelRuleDot" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h3", { className: "cs-channelName", children: channel.name }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-channelFormat", children: [
+                  channel.platform,
+                  " \xB7 ",
+                  channel.format
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelActions", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "cs-iconButton",
+                      onClick: () => setEditingChannel(channel),
+                      disabled: !runAction,
+                      "aria-label": `\u7F16\u8F91\u6E20\u9053 ${channel.name}`,
+                      title: "\u7F16\u8F91\u6E20\u9053",
+                      children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "edit", size: 14 })
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "cs-iconButton",
+                      onClick: async () => {
+                        await runAction("channel.delete", { channelId: channel.id }, "\u6E20\u9053\u5DF2\u5220\u9664\u3002");
+                      },
+                      disabled: !canDelete,
+                      "aria-label": `\u5220\u9664\u6E20\u9053 ${channel.name}`,
+                      title: used ? `\u4ECD\u88AB ${used} \u4E2A\u5185\u5BB9\u9879\u76EE\u4F7F\u7528` : "\u5220\u9664\u6E20\u9053",
+                      children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "trash", size: 14 })
+                    }
+                  )
+                ] })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
-                "\u6B63\u6587 ",
-                channel.minBody,
-                "\u2013",
-                channel.maxBody
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
-                "\u6807\u7B7E \u2265 ",
-                channel.minHashtags
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "cs-channelContext", children: channel.context }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-channelFoot", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
+                  "r",
+                  channel.revision,
+                  channel.updatedAt ? ` \xB7 ${relativeTime(channel.updatedAt)}` : ""
+                ] }),
+                used ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                  used,
+                  " \u4E2A\u5185\u5BB9\u4F7F\u7528"
+                ] }) : null
               ] })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { className: "cs-ruleList", children: channel.ruleLines.slice(0, 2).map((line) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("li", { className: "cs-ruleItem", children: line }, line)) })
-          ] }, channel.id)) })
+            ] }, channel.id);
+          }) })
         ] }),
         textOpen ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(TextModelModal, { current: settings.textModel, onClose: () => setTextOpen(false), runAction }) : null,
-        editingModel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(MediaModelModal, { model: editingModel, onClose: () => setEditingModel(void 0), runAction }, editingModel?.id ?? "new-model") : null
+        editingModel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(MediaModelModal, { model: editingModel, onClose: () => setEditingModel(void 0), runAction }, editingModel?.id ?? "new-model") : null,
+        editingChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(ChannelEditorModal, { channel: editingChannel, onClose: () => setEditingChannel(void 0), runAction }, editingChannel?.id ?? "new-channel") : null
       ] });
     }
     return {
@@ -4654,7 +4985,9 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       SkillsPage,
       CapabilitiesPage,
       RoleEditorModal,
-      SkillDebugModal,
+      SkillCompareModal,
+      SkillMetaModal,
+      ChannelEditorModal,
       AssetsPage,
       MediaArtifact,
       MediaRunModal
@@ -6051,6 +6384,35 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-pickerMeta { margin-top: 3px; color: var(--cs-muted); font-size: 11px; }
 .cs-flowScope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
+/* v0.2 \u2014 context-first CRUD and real A/B Skill evaluation */
+.cs-roleTitle { min-width: 0; }
+.cs-roleBrief { margin-top: 3px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.cs-channelHeadActions { display: flex; align-items: center; gap: 8px; }
+.cs-channelHeadActions .cs-iconButton, .cs-channelActions .cs-iconButton { width: 28px; height: 28px; border-radius: 8px; }
+.cs-channelActions { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
+.cs-channelTop--compact { flex-wrap: nowrap; }
+.cs-channelTop--compact .cs-channelFormat { flex: 1; min-width: 0; margin-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-channelContext { margin: 11px 0 0; color: var(--cs-text); font-size: 12px; line-height: 1.65; white-space: pre-line; }
+.cs-channelFoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; color: var(--cs-muted); font-size: 11px; }
+.cs-compareGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.cs-compareCard { min-width: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-surface2); }
+.cs-compareHead { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--cs-border); }
+.cs-compareLabel { font-size: 12px; font-weight: 650; }
+.cs-compareMeta { margin-left: auto; color: var(--cs-muted); font-size: 11px; white-space: nowrap; }
+.cs-compareOutput { max-height: 330px; min-height: 120px; overflow: auto; padding: 12px; color: var(--cs-text); font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.cs-compareFoot { display: flex; align-items: center; gap: 5px; padding: 8px 12px; border-top: 1px solid var(--cs-border); color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
+.cs-compareControls { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.cs-compareCriteria { flex: 1; min-width: 0; }
+.cs-compareHint { margin-top: 6px; color: var(--cs-warn); font-size: 11.5px; line-height: 1.5; }
+.cs-judgePanel { margin-top: 14px; padding: 14px; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-surface); }
+.cs-judgeHead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cs-judgeTitle { font-size: 12px; font-weight: 680; }
+.cs-judgeScore { color: var(--cs-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cs-judgeSummary { margin: 10px 0 0; font-size: 12.5px; line-height: 1.65; }
+.cs-judgeReasons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 10px; }
+.cs-judgeReasons ul { margin: 5px 0 0; padding-left: 17px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+.cs-modalSummaryMeta { white-space: pre-line; }
+
 @media (max-width: 1100px) {
   .cs-board { grid-template-columns: repeat(5, minmax(210px, 1fr)); overflow-x: auto; padding-bottom: 6px; }
   .cs-assetGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -6063,6 +6425,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-assetGrid { grid-template-columns: minmax(0, 1fr); }
   .cs-contentControls { width: 100%; margin-left: 0; }
   .cs-channelFilter { flex: 1; }
+  .cs-compareGrid, .cs-judgeReasons { grid-template-columns: minmax(0, 1fr); }
+  .cs-compareControls { align-items: stretch; flex-direction: column; }
 }
 `;
 

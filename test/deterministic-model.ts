@@ -1,8 +1,9 @@
-import type { GenerateCall, LlmBridge } from '../src/host/llm';
+import type { AgentSessionBridge, AgentSessionCall, AgentSessionResult } from '../src/host/agent-session';
+import type { LlmBridge } from '../src/host/llm';
 import type { ExecutionBridge } from '../src/host/execution';
 import { buildContent, buildVariantFromMaster } from '../src/host/generator';
+import { builtinChannels } from '../src/host/seed';
 import { StudioEngine } from '../src/host/studio';
-import type { ChannelPack } from '../src/shared/types';
 
 export const TEST_TEXT_MODEL = { provider: 'test', model: 'deterministic', label: '测试模型' } as const;
 
@@ -29,21 +30,7 @@ export function deterministicExecutionBridge(): ExecutionBridge {
   };
 }
 
-function promptChannels(user: string): ChannelPack[] {
-  const block = /包含渠道：\n([\s\S]*?)\n\n工作流步骤、岗位与 Skill：/.exec(user)?.[1] ?? '';
-  return [...block.matchAll(/^- channelId: ([^ |\n]+) \|[^\n]*\n  标题最多 (\d+) 字；正文 (\d+)–(\d+) 字；至少 (\d+) 个话题标签。/gm)].map(match => ({
-    id: match[1],
-    name: match[1],
-    platform: '', format: '', tagline: '', description: '', color: '',
-    maxTitle: Number(match[2]), minBody: Number(match[3]), maxBody: Number(match[4]), minHashtags: Number(match[5]),
-    ruleLines: [],
-  }));
-}
-
-/**
- * A test-only DSH model bridge. It derives deterministic JSON from the prompt
- * so host / UI / benchmark fixtures never need the removed local-template engine.
- */
+/** Test-only model catalog; generation never calls this bridge. */
 export function deterministicLlm(): LlmBridge {
   return {
     async catalog() {
@@ -54,40 +41,99 @@ export function deterministicLlm(): LlmBridge {
         failures: [],
       };
     },
-    async generate(call: GenerateCall) {
+  };
+}
+
+function field(user: string, label: string, next: string): string {
+  const pattern = new RegExp(`^${label}：(.*?)(?=\\n\\n${next})`, 'ms');
+  return pattern.exec(user)?.[1]?.trim() ?? '';
+}
+
+function testChannelIds(user: string): string[] {
+  return (/^本次需要改写的 channelId：(.*)$/m.exec(user)?.[1] ?? '')
+    .split('、').map(id => id.trim()).filter(Boolean);
+}
+
+/**
+ * Test-only real-boundary stand-in for DSH Agent Sessions. It consumes the
+ * same task-level system/user prompts as the production bridge, but returns
+ * deterministic text so host, UI and benchmark fixtures never call a model.
+ */
+export function deterministicAgentSessions(): AgentSessionBridge {
+  let sequence = 0;
+  const nextSession = () => `creator-studio-test-${++sequence}`;
+  const respond = (call: AgentSessionCall, text: string): AgentSessionResult => ({
+    sessionId: nextSession(),
+    text,
+    usage: { inputTokens: 120, outputTokens: 80, totalTokens: 200 },
+    agentPreset: call.agentPreset ?? 'default',
+    durationMs: 12,
+  });
+
+  return {
+    async run(call: AgentSessionCall): Promise<AgentSessionResult> {
       const user = call.user;
-      const title = /^选题标题：(.*)$/m.exec(user)?.[1] ?? '';
-      const brief = /内容简报：\n([\s\S]*?)\n\n核心角度：/.exec(user)?.[1] ?? '';
-      const rawAngle = /核心角度：(.*?)\n\n当前工作流：/.exec(user)?.[1] ?? '';
-      const angle = rawAngle.startsWith('（未指定') ? '' : rawAngle;
-      const channels = promptChannels(user);
-      const channelIds = channels.map(channel => channel.id);
-      const existingMarker = '已有母稿（必须保留其中的核心判断与事实，只改写指定渠道，不要改写母稿）：\n核心判断：';
-      const existingAt = user.indexOf(existingMarker);
-      if (existingAt >= 0) {
-        const [thesis, ...body] = user.slice(existingAt + existingMarker.length).split('\n');
-        const variant = buildVariantFromMaster({
-          topic: title, thesis, brief, masterBody: body.join('\n'), channelId: channelIds[0], channel: channels[0],
-          now: '2026-01-01T00:00:00.000Z', makeId: prefix => `${prefix}_test`,
-        });
-        return {
-          text: JSON.stringify({
-            thesis, body: body.join('\n'), sources: [],
-            variants: [variant].map(item => ({ channelId: item.channelId, title: item.title, body: item.body, hashtags: item.hashtags })),
-          }),
-        };
+      const task = call.task;
+      if (task === 'research') {
+        const title = /^选题标题：(.*)$/m.exec(user)?.[1]?.trim() ?? '未命名选题';
+        return respond(call, `研究记录：围绕「${title}」核对事实、反例与待确认项。`);
       }
-      const content = buildContent({
-        title, brief, angle, channelIds, channels, now: '2026-01-01T00:00:00.000Z', makeId: prefix => `${prefix}_test`,
-      });
-      return {
-        text: JSON.stringify({
+      if (task === 'master') {
+        const title = /^选题标题：(.*)$/m.exec(user)?.[1]?.trim() ?? '未命名选题';
+        const brief = field(user, '内容简报', '核心角度') || '从真实问题出发。';
+        const angleRaw = field(user, '核心角度', '当前工作流');
+        const angle = angleRaw.startsWith('（未指定') ? '' : angleRaw;
+        const content = buildContent({
+          title,
+          brief,
+          angle,
+          channelIds: [],
+          channels: builtinChannels(),
+          now: '2026-01-01T00:00:00.000Z',
+          makeId: prefix => `${prefix}_test`,
+        });
+        return respond(call, JSON.stringify({
           thesis: content.master.thesis,
           body: content.master.body,
           sources: content.master.sources.map(source => ({ title: source.title, note: source.note, ...(source.url ? { url: source.url } : {}) })),
-          variants: content.variants.map(item => ({ channelId: item.channelId, title: item.title, body: item.body, hashtags: item.hashtags })),
-        }),
-      };
+        }));
+      }
+      if (task === 'adapt') {
+        const title = /^选题标题：(.*)$/m.exec(user)?.[1]?.trim() ?? '未命名选题';
+        const brief = field(user, '内容简报', '已有母稿') || '';
+        const marker = /已有母稿[^\n]*\n核心判断：([^\n]*)\n([\s\S]*?)\n\n本次需要改写的 channelId：/;
+        const existing = marker.exec(user);
+        const thesis = existing?.[1]?.trim() ?? '';
+        const masterBody = existing?.[2]?.trim() ?? '';
+        const channelIds = testChannelIds(user);
+        const variants = channelIds.map(channelId => buildVariantFromMaster({
+          topic: title,
+          thesis,
+          brief,
+          masterBody,
+          channelId,
+          channel: builtinChannels().find(item => item.id === channelId),
+          now: '2026-01-01T00:00:00.000Z',
+          makeId: prefix => `${prefix}_test`,
+        }));
+        return respond(call, JSON.stringify({
+          variants: variants.map(variant => ({ channelId: variant.channelId, title: variant.title, body: variant.body, hashtags: variant.hashtags })),
+        }));
+      }
+      if (task === 'skill-a' || task === 'skill-b') {
+        const candidate = /## 待测 Skill：[^\n]*（([^）]*)）/.exec(call.system)?.[1] ?? task;
+        return respond(call, `${task === 'skill-a' ? 'A' : 'B'} 输出（${candidate}）：用三步完成测试任务，并给出可执行的检查清单。`);
+      }
+      if (task === 'skill-judge') {
+        return respond(call, JSON.stringify({
+          winner: 'A',
+          scores: { A: 8, B: 7 },
+          summary: 'A 的步骤更清晰，B 的可执行性也不错。',
+          reasonsA: ['步骤边界更清楚。', '检查清单更贴近任务。'],
+          reasonsB: ['覆盖了主要步骤。', '约束还可以更具体。'],
+        }));
+      }
+      throw new Error(`deterministic bridge received unknown task: ${String(task)}`);
     },
   };
 }

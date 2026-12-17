@@ -1,0 +1,113 @@
+
+> @wujiaming88/dsh-creator-studio@0.2.0 verify /Users/bytedance/Workspace/dsh-creator-studio
+> pnpm typecheck && pnpm build && pnpm test:coverage && pnpm bench
+
+
+> @wujiaming88/dsh-creator-studio@0.2.0 typecheck /Users/bytedance/Workspace/dsh-creator-studio
+> tsc --noEmit
+
+
+> @wujiaming88/dsh-creator-studio@0.2.0 build /Users/bytedance/Workspace/dsh-creator-studio
+> node scripts/build.mjs
+
+
+  dist/index.js  177.2kb
+
+⚡ Done in 11ms
+
+  dist/client.js  437.7kb
+
+⚡ Done in 10ms
+Built dist/index.js and dist/client.js
+
+> @wujiaming88/dsh-creator-studio@0.2.0 test:coverage /Users/bytedance/Workspace/dsh-creator-studio
+> vitest run --coverage
+
+
+ RUN  v5.1.2 /Users/bytedance/Workspace/dsh-creator-studio
+      Coverage enabled with v8
+
+ ✓ test/design-contract.test.ts (5 tests) 96ms
+ ✓ test/asset-loop.test.ts (4 tests) 252ms
+ ✓ test/model-workflow.test.ts (21 tests) 254ms
+ ✓ test/media-skills.test.ts (12 tests) 302ms
+ ✓ test/server.test.ts (7 tests) 334ms
+ ✓ test/studio.test.ts (21 tests) 499ms
+ ✓ test/execution.test.ts (9 tests) 82ms
+ ✓ test/host-plugin.test.ts (6 tests) 64ms
+ ✓ test/agent-session.test.ts (10 tests) 107ms
+ ✓ test/media-bridge.test.ts (18 tests) 65ms
+ ✓ test/api-client.test.ts (4 tests) 48ms
+ ✓ test/generator.test.ts (10 tests) 19ms
+ ✓ test/publish-archive.test.ts (3 tests) 8ms
+ ✓ test/publish-export.test.ts (4 tests) 6ms
+ ✓ test/workflow.test.ts (4 tests) 11ms
+ ✓ test/format.test.ts (6 tests) 6ms
+ ✓ test/client-core.test.tsx (7 tests) 174ms
+ ✓ test/client-media.test.tsx (10 tests) 504ms
+ ✓ test/client-bootstrap.test.ts (2 tests) 33ms
+ ✓ test/client-content.test.tsx (26 tests) 1116ms
+ ✓ test/client-app.test.tsx (11 tests) 1141ms
+ ✓ test/client-studio.test.tsx (32 tests) 1426ms
+
+ Test Files  22 passed (22)
+      Tests  232 passed (232)
+   Start at  21:58:54
+   Duration  2.99s (tests 46%, environment 36%, import 11%, worker 5%, transform 2%)
+
+    Isolate  22 workers spawned · ~455ms startup each (spawn + environment, per file)
+             at least ~455ms faster with isolate: false — reuses workers across files instead of one per file
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   96.54 |    90.03 |   96.08 |   98.07 |
+ src               |     100 |      100 |     100 |     100 |
+  index.ts         |     100 |      100 |     100 |     100 |
+ src/client        |    94.3 |    88.03 |   93.24 |   96.89 |
+  api.ts           |     100 |      100 |     100 |     100 |
+  bootstrap.ts     |     100 |      100 |     100 |     100 |
+  core.tsx         |   97.67 |    93.51 |     100 |   97.43 | 280-281
+  factory.tsx      |   92.14 |    88.59 |   84.21 |   94.01 | ...68-175,179,192
+  format.ts        |     100 |      100 |     100 |     100 |
+  icons.ts         |     100 |      100 |     100 |     100 |
+  ...s-content.tsx |   97.58 |    88.28 |   97.47 |   99.52 | 688
+  pages-studio.tsx |    91.9 |    86.35 |   90.65 |   95.82 | ...1401,1517,1673
+  styles.ts        |     100 |      100 |     100 |     100 |
+ src/host          |   97.83 |    91.81 |     100 |   98.74 |
+  agent-session.ts |     100 |      100 |     100 |     100 |
+  execution.ts     |     100 |    93.02 |     100 |     100 | 60,66
+  generator.ts     |   97.24 |    91.35 |     100 |   96.87 | 52,217-218
+  llm.ts           |     100 |    89.06 |     100 |     100 | ...,90,98,100-104
+  media-library.ts |     100 |      100 |     100 |     100 |
+  media.ts         |     100 |    96.61 |     100 |     100 | ...73,299,314,341
+  ...generation.ts |     100 |    92.24 |     100 |     100 | ...54-156,178,314
+  ...sh-archive.ts |     100 |      100 |     100 |     100 |
+  ...ish-export.ts |   98.46 |    96.42 |     100 |     100 | 29
+  seed.ts          |     100 |    92.85 |     100 |     100 | 382
+  server.ts        |     100 |    93.61 |     100 |     100 | 74,98-115,160,195
+  studio.ts        |   96.16 |     88.7 |     100 |    97.8 | ...1186,1444,1470
+  workflow.ts      |     100 |     92.5 |     100 |     100 | 89-93,196
+ src/shared        |     100 |      100 |     100 |     100 |
+  constants.ts     |     100 |      100 |     100 |     100 |
+-------------------|---------|----------|---------|---------|-------------------
+
+> @wujiaming88/dsh-creator-studio@0.2.0 bench /Users/bytedance/Workspace/dsh-creator-studio
+> tsx scripts/benchmark.ts
+
+creator-studio local benchmark
+Node v25.7.0 · darwin/arm64
+dataset: 63 projects · 30 exports · studio.json 590.8 KiB
+operation              n     mean(ms)   p95(ms)   max(ms)  budget(ms)
+snapshot.read          60    0.10    0.11    0.34      100  PASS
+project.create         60    1.04    1.31    2.06      150  PASS
+project.generate       60    3.44    5.25    5.33      150  PASS
+project.approve        30    5.60    6.51    8.10      100  PASS
+project.export         30    6.77    7.36    7.39      250  PASS
+export.read            30    0.16    0.23    0.51      100  PASS
+snapshot.read.large    30    1.48    1.73    1.95      200  PASS
+skill.compare          60    5.72    6.36    8.27      250  PASS
+skill.meta.update      30    5.66    6.45    8.16      100  PASS
+
+All latency budgets passed. Measurements are local and not a cross-machine SLA.

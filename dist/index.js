@@ -1,21 +1,18 @@
 // src/index.ts
 import os from "node:os";
-import path2 from "node:path";
+import path3 from "node:path";
 
 // src/shared/constants.ts
 var STUDIO_API_PREFIX = "/creator-studio/api";
 var DSH_ENVIRONMENT_ID = "dsh";
 
 // src/host/studio.ts
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { createHash, randomUUID as randomUUID2 } from "node:crypto";
+import { mkdir as mkdir2, readFile, rename, writeFile } from "node:fs/promises";
+import path2 from "node:path";
 
 // src/host/generator.ts
 var BANNED_PATTERN = /全网第一|绝对有效|100%|保证有效|最有效/;
-function charCount(text) {
-  return Array.from(text).length;
-}
 function clip(text, max) {
   const chars = Array.from(text);
   if (chars.length <= max) return text;
@@ -73,12 +70,11 @@ function buildContent(input) {
     updatedAt: input.now
   };
   const variants = input.channelIds.map((channelId) => {
-    const channel = input.channels.find((item) => item.id === channelId);
     const hashtags = hashtagsFor(channelId);
     let title = topic;
     let body;
     if (channelId === "xiaohongshu") {
-      title = clip(topic, channel?.maxTitle ?? 20);
+      title = topic;
       body = [
         `\u6700\u8FD1\u5728\u590D\u76D8\u300C${topic}\u300D\uFF0C\u628A\u53EF\u4EE5\u5E26\u8D70\u7684 3 \u70B9\u653E\u5728\u8FD9\u91CC\u3002`,
         "",
@@ -91,20 +87,17 @@ function buildContent(input) {
         "\u4F60\u51C6\u5907\u5148\u8BD5\u54EA\u4E00\u6B65\uFF1F\u8BC4\u8BBA\u533A\u804A\u804A\u3002"
       ].join("\n");
     } else if (channelId === "x") {
-      title = clip(topic, channel?.maxTitle ?? 80);
-      body = clip(
-        [
-          `1/ ${clip(thesis, 55)}`,
-          "2/ \u5148\u8FA8\u8BA4\u573A\u666F\uFF0C\u518D\u8C08\u5DE5\u5177\u4E0E\u6D41\u7A0B\u3002",
-          "3/ \u628A\u65B9\u6CD5\u62C6\u6210\u53EF\u4EE5\u590D\u7528\u7684\u6B65\u9AA4\uFF0C\u800C\u4E0D\u662F\u4E00\u6B21\u6027\u7684\u6280\u5DE7\u3002",
-          "4/ \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\uFF0C\u800C\u4E0D\u662F\u7B49\u5F85\u4E00\u4E2A\u5B8C\u7F8E\u65B9\u6848\u3002",
-          "",
-          "\u4F60\u6B63\u5728\u89E3\u51B3\u54EA\u4E00\u6B65\uFF1F"
-        ].join("\n"),
-        channel?.maxBody ?? 280
-      );
+      title = topic;
+      body = [
+        `1/ ${clip(thesis, 55)}`,
+        "2/ \u5148\u8FA8\u8BA4\u573A\u666F\uFF0C\u518D\u8C08\u5DE5\u5177\u4E0E\u6D41\u7A0B\u3002",
+        "3/ \u628A\u65B9\u6CD5\u62C6\u6210\u53EF\u4EE5\u590D\u7528\u7684\u6B65\u9AA4\uFF0C\u800C\u4E0D\u662F\u4E00\u6B21\u6027\u7684\u6280\u5DE7\u3002",
+        "4/ \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\uFF0C\u800C\u4E0D\u662F\u7B49\u5F85\u4E00\u4E2A\u5B8C\u7F8E\u65B9\u6848\u3002",
+        "",
+        "\u4F60\u6B63\u5728\u89E3\u51B3\u54EA\u4E00\u6B65\uFF1F"
+      ].join("\n");
     } else if (channelId === "bilibili") {
-      title = clip(`\u3010\u6DF1\u5EA6\u62C6\u89E3\u3011${topic}`, channel?.maxTitle ?? 80);
+      title = `\u3010\u6DF1\u5EA6\u62C6\u89E3\u3011${topic}`;
       body = [
         `\u3010\u5F00\u573A\u3011\u5982\u679C\u628A\u300C${topic}\u300D\u53EA\u5F53\u6210\u4E00\u4E2A\u70ED\u8BCD\uFF0C\u6211\u4EEC\u5F88\u5BB9\u6613\u9519\u8FC7\u5B83\u771F\u6B63\u6539\u53D8\u7684\u5DE5\u4F5C\u65B9\u5F0F\u3002`,
         `\u3010\u95EE\u9898\u3011${lead}`,
@@ -113,7 +106,7 @@ function buildContent(input) {
         "\u3010\u7ED3\u5C3E\u3011\u628A\u8FD9\u671F\u5185\u5BB9\u8F6C\u7ED9\u4F60\u7684\u534F\u4F5C\u4F19\u4F34\uFF0C\u4E00\u8D77\u8BD5\u8BD5\u8FD9\u4E00\u4E2A\u5C0F\u52A8\u4F5C\u3002"
       ].join("\n");
     } else {
-      title = clip(topic, channel?.maxTitle ?? 60);
+      title = topic;
       body = `${lead}
 
 ${thesis}
@@ -121,17 +114,6 @@ ${thesis}
 01. \u5148\u770B\u771F\u5B9E\u573A\u666F\u3002
 02. \u518D\u62C6\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u3002
 03. \u7528\u5C0F\u5B9E\u9A8C\u9A8C\u8BC1\u5224\u65AD\u3002`;
-    }
-    if (channel) {
-      let guard = 0;
-      while (charCount(body) < channel.minBody && guard < 20) {
-        body = `${body}
-
-\u8865\u5145\u8BF4\u660E\uFF1A${brief}`;
-        guard += 1;
-      }
-      if (charCount(body) > channel.maxBody) body = clip(body, channel.maxBody);
-      while (hashtags.length < channel.minHashtags) hashtags.push(`#\u8BDD\u9898${hashtags.length + 1}`);
     }
     return {
       id: input.makeId("var"),
@@ -183,42 +165,6 @@ function evaluateProject(project, channels, now) {
     const body = variant.body.trim();
     if (!title) pushIssue("error", "missing_title", `\u300C${channel.name}\u300D\u7F3A\u5C11\u6807\u9898`, "\u8865\u4E00\u4E2A\u5177\u4F53\u3001\u53EF\u8BFB\u7684\u6807\u9898\u3002", channelId);
     if (!body) pushIssue("error", "empty_variant", `\u300C${channel.name}\u300D\u6B63\u6587\u4E3A\u7A7A`, "\u8865\u5145\u6B63\u6587\u540E\u518D\u9001\u5BA1\u3002", channelId);
-    if (charCount(title) > channel.maxTitle) {
-      pushIssue(
-        "error",
-        "title_too_long",
-        `\u300C${channel.name}\u300D\u6807\u9898\u8D85\u8FC7 ${channel.maxTitle} \u5B57`,
-        `\u5F53\u524D ${charCount(title)} \u5B57\uFF0C\u8BF7\u5220\u51CF\u5230\u9650\u5236\u5185\u3002`,
-        channelId
-      );
-    }
-    if (charCount(body) > 0 && charCount(body) < channel.minBody) {
-      pushIssue(
-        "error",
-        "body_too_short",
-        `\u300C${channel.name}\u300D\u6B63\u6587\u4F4E\u4E8E ${channel.minBody} \u5B57`,
-        `\u518D\u8865\u5145\u4E00\u4E2A\u4F9D\u636E\u6216\u884C\u52A8\u5EFA\u8BAE\uFF0C\u5F53\u524D ${charCount(body)} \u5B57\u3002`,
-        channelId
-      );
-    }
-    if (charCount(body) > channel.maxBody) {
-      pushIssue(
-        "error",
-        "body_too_long",
-        `\u300C${channel.name}\u300D\u6B63\u6587\u8D85\u8FC7 ${channel.maxBody} \u5B57`,
-        `\u5220\u51CF\u91CD\u590D\u8868\u8FBE\uFF0C\u5F53\u524D ${charCount(body)} \u5B57\u3002`,
-        channelId
-      );
-    }
-    if (variant.hashtags.length < channel.minHashtags) {
-      pushIssue(
-        "error",
-        "hashtag_too_few",
-        `\u300C${channel.name}\u300D\u81F3\u5C11\u9700\u8981 ${channel.minHashtags} \u4E2A\u8BDD\u9898\u6807\u7B7E`,
-        `\u5F53\u524D ${variant.hashtags.length} \u4E2A\uFF0C\u8BF7\u8865\u8DB3\u540E\u518D\u786E\u8BA4\u3002`,
-        channelId
-      );
-    }
     if (BANNED_PATTERN.test(`${title}
 ${body}`)) {
       pushIssue(
@@ -273,19 +219,20 @@ function normalizeCatalog(raw) {
 }
 function createDshLlmBridge(services) {
   const { llm, modelController } = services;
-  if (!llm || typeof llm.stream !== "function") return null;
+  if (!llm && !modelController) return null;
+  const canList = Boolean(llm && typeof llm.listProviders === "function");
   return {
     async catalog() {
       if (modelController && typeof modelController.catalog === "function") {
         try {
           return normalizeCatalog(await modelController.catalog());
         } catch (error) {
-          if (!llm.listProviders) {
+          if (!canList) {
             return { available: true, providers: [], default: null, failures: [{ id: "catalog", name: "\u6A21\u578B\u76EE\u5F55", message: errorMessage(error) }] };
           }
         }
       }
-      if (typeof llm.listProviders !== "function") return { available: false, providers: [], default: null, failures: [] };
+      if (!canList) return { available: false, providers: [], default: null, failures: [] };
       let providers = [];
       const failures = [];
       try {
@@ -311,48 +258,6 @@ function createDshLlmBridge(services) {
         failures.push({ id: "catalog", name: "\u6A21\u578B\u76EE\u5F55", message: errorMessage(error) });
       }
       return { available: true, providers, default: null, failures };
-    },
-    async generate(call) {
-      let text = "";
-      let usage;
-      let finishReason;
-      let stream;
-      try {
-        stream = llm.stream({
-          provider: call.provider,
-          model: call.model,
-          system: call.system,
-          messages: [{ role: "user", content: [{ type: "text", text: call.user }] }],
-          temperature: call.temperature ?? 0.4,
-          maxTokens: call.maxTokens ?? 3200
-        });
-      } catch (error) {
-        throw new LlmCallError(`\u6A21\u578B\u8C03\u7528\u5931\u8D25\uFF1A${errorMessage(error)}`);
-      }
-      for await (const chunk of stream) {
-        if (!chunk || typeof chunk !== "object") continue;
-        if (chunk.type === "text-delta" && typeof chunk.text === "string") text += chunk.text;
-        if (chunk.type === "usage" && chunk.usage) {
-          const inputTokens = Number(chunk.usage.inputTokens ?? 0);
-          const outputTokens = Number(chunk.usage.outputTokens ?? 0);
-          usage = {
-            inputTokens,
-            outputTokens,
-            ...chunk.usage.totalTokens !== void 0 ? { totalTokens: Number(chunk.usage.totalTokens) } : { totalTokens: inputTokens + outputTokens }
-          };
-        }
-        if (chunk.type === "finish") {
-          finishReason = String(chunk.reason?.kind ?? "");
-          if (chunk.reason?.kind === "error" || chunk.reason?.kind === "aborted") {
-            const failure = chunk.reason.failure ?? {};
-            const message = String(failure.message ?? "\u6A21\u578B\u8C03\u7528\u672A\u5B8C\u6210\u3002");
-            const code = String(failure.code ?? (chunk.reason.kind === "aborted" ? "ABORTED" : "LLM_ERROR"));
-            throw new LlmCallError(`\u6A21\u578B\u8C03\u7528\u5931\u8D25\uFF1A${message}`, code);
-          }
-        }
-      }
-      if (!text.trim()) throw new LlmCallError("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u53EF\u7528\u6587\u672C\u3002", "EMPTY_RESPONSE");
-      return { text, ...usage ? { usage } : {}, ...finishReason ? { finishReason } : {} };
     }
   };
 }
@@ -365,61 +270,40 @@ function stableSkillContent(skill) {
   const stable = skill.versions.find((version) => version.version === skill.stableVersion);
   return (stable?.content ?? skill.draft ?? "").trim();
 }
-function buildModelPrompt(input) {
-  const { workflow, roles, skills, channels, channelIds } = input;
-  const editorialSteps = workflow.steps.filter((step) => step.kind === "research" || step.kind === "master" || step.kind === "adapt" || step.kind === "review");
-  const stepLines = editorialSteps.map((step, index) => {
-    const role = roles.find((item) => item.id === step.roleId);
-    const roleLabel = role ? `${role.name}${role.tagline ? ` \xB7 ${role.tagline}` : ""}` : "\u672A\u6307\u5B9A\u5C97\u4F4D";
-    const bound = role ? role.skillIds.map((id) => skills.find((skill) => skill.id === id)).filter((skill) => Boolean(skill)) : [];
-    const skillBlocks = bound.map((skill) => {
-      const content = stableSkillContent(skill);
-      return content ? `\u3010Skill / ${skill.name}\uFF08stable v${skill.stableVersion}\uFF09\u3011
-${clip(content, 2600)}` : "";
-    }).filter(Boolean);
-    const roleInstructions = role?.instructions?.trim();
-    return [
-      `### \u6B65\u9AA4 ${index + 1} \xB7 ${step.title}\uFF08${step.kind}\uFF09`,
-      `\u5C97\u4F4D\uFF1A${roleLabel}`,
-      roleInstructions ? `\u5C97\u4F4D\u6307\u4EE4\uFF1A
-${roleInstructions}` : "",
-      step.instruction?.trim() ? `\u672C\u6B65\u8981\u6C42\uFF1A
-${step.instruction.trim()}` : "",
-      ...skillBlocks
-    ].filter(Boolean).join("\n");
-  }).join("\n\n");
-  const channelLines = channelIds.map((id) => {
+function stepContext(input, kind) {
+  const step = input.workflow.steps.find((item) => item.kind === kind);
+  const role = step?.roleId ? input.roles.find((item) => item.id === step.roleId) : void 0;
+  const skills = role ? role.skillIds.map((id) => input.skills.find((skill) => skill.id === id)).filter((skill) => Boolean(skill)) : [];
+  return { step, role, skills };
+}
+function roleContext(input, kind) {
+  const context = stepContext(input, kind);
+  const { step, role, skills } = context;
+  const parts = [
+    `\u4F60\u662F\u96D5\u9F99\u9601\u5DE5\u4F5C\u6D41\u300C${input.workflow.name}\u300D\u4E2D\u7684${role ? `\u300C${role.name}\u300D\u5C97\u4F4D` : "\u81EA\u52A8\u6B65\u9AA4"}\u3002\u8FD9\u662F\u4E00\u6B21\u771F\u5B9E\u7684 DSH Agent Session\uFF1B\u8BF7\u6309\u4E0B\u9762\u7684\u804C\u8D23\u3001Skill \u548C\u6B65\u9AA4\u8981\u6C42\u5B8C\u6210\u5DE5\u4F5C\u3002`,
+    role?.instructions?.trim() ? `## \u804C\u8D23\u4E0E\u5B9A\u4F4D
+${role.instructions.trim()}` : "## \u804C\u8D23\u4E0E\u5B9A\u4F4D\n\u6309\u672C\u6B65\u9AA4\u8981\u6C42\u5B8C\u6210\u5DE5\u4F5C\u3002",
+    step?.instruction?.trim() ? `## \u672C\u6B65\u9AA4\u8981\u6C42
+${step.instruction.trim()}` : ""
+  ];
+  for (const skill of skills) {
+    const content = stableSkillContent(skill);
+    if (content) parts.push(`## \u7ED1\u5B9A Skill\uFF1A${skill.name}\uFF08stable v${skill.stableVersion}\uFF09
+${clip(content, 3200)}`);
+  }
+  return { context, system: parts.join("\n\n") };
+}
+function channelContext(channels, channelIds) {
+  return channelIds.map((id) => {
     const channel = channels.find((item) => item.id === id);
-    if (!channel) return `- ${id}`;
+    if (!channel) return `### ${id}
+\uFF08\u6E20\u9053\u6863\u6848\u7F3A\u5931\uFF09`;
     return [
-      `- channelId: ${channel.id} | ${channel.name}\uFF08${channel.format}\uFF09`,
-      `  \u6807\u9898\u6700\u591A ${channel.maxTitle} \u5B57\uFF1B\u6B63\u6587 ${channel.minBody}\u2013${channel.maxBody} \u5B57\uFF1B\u81F3\u5C11 ${channel.minHashtags} \u4E2A\u8BDD\u9898\u6807\u7B7E\u3002`,
-      channel.ruleLines.length ? `  \u89C4\u5219\uFF1A${channel.ruleLines.join("\uFF1B")}` : ""
-    ].filter(Boolean).join("\n");
-  }).join("\n");
-  const system = [
-    "\u4F60\u662F\u96D5\u9F99\u9601\u7684\u5185\u5BB9\u751F\u6210\u5F15\u64CE\u3002\u8BF7\u4E25\u683C\u4F9D\u636E\u7ED9\u5B9A\u7684\u5DE5\u4F5C\u6D41\u3001\u5C97\u4F4D\u6307\u4EE4\u4E0E\u7ED1\u5B9A Skill\uFF0C\u628A\u9009\u9898\u7B80\u62A5\u5199\u6210\u4E00\u7248\u53EF\u76F4\u63A5\u5BA1\u9605\u7684\u4E2D\u6587\u6BCD\u7A3F\u548C\u6BCF\u4E2A\u6E20\u9053\u7684\u72EC\u7ACB\u7A3F\u4EF6\u3002",
-    "\u4E0D\u8981\u8C03\u7528\u5DE5\u5177\u3002\u53EA\u8FD4\u56DE\u4E00\u4E2A JSON \u5BF9\u8C61\uFF0C\u4E0D\u8981\u8F93\u51FA Markdown \u4EE3\u7801\u5757\u3001\u89E3\u91CA\u6216 JSON \u4E4B\u5916\u7684\u4EFB\u4F55\u6587\u5B57\u3002",
-    "\u8F93\u51FA JSON \u7ED3\u6784\uFF1A",
-    '{"thesis":"\u4E00\u53E5\u8BDD\u6838\u5FC3\u5224\u65AD","body":"\u6BCD\u7A3F\u6B63\u6587\uFF0C\u6BB5\u843D\u4E4B\u95F4\u7A7A\u4E00\u884C","sources":[{"title":"\u6765\u6E90\u6807\u9898","note":"\u6765\u6E90\u8981\u70B9","url":"\u53EF\u9009\u94FE\u63A5"}],"variants":[{"channelId":"\u5FC5\u987B\u4E0E\u4E0B\u65B9 channelId \u4E00\u81F4","title":"\u6E20\u9053\u6807\u9898","body":"\u6E20\u9053\u6B63\u6587\uFF0C\u6BB5\u843D\u4E4B\u95F4\u7A7A\u4E00\u884C","hashtags":["#\u8BDD\u9898"]}]}',
-    "\u8981\u6C42\uFF1A\u4E8B\u5B9E\u4E0E\u89C2\u70B9\u5206\u5F00\uFF1B\u672A\u63D0\u4F9B\u7684\u5177\u4F53\u4E8B\u5B9E\u4E0D\u8981\u7F16\u9020\uFF0C\u7F3A\u5C11\u4F9D\u636E\u65F6\u5728\u6B63\u6587\u4E2D\u660E\u786E\uFF0C\u5E76\u5728 sources \u91CC\u8BF4\u660E\u6765\u6E90\u4E3A\u9879\u76EE\u7B80\u62A5\u3002\u6BCF\u4E2A\u6E20\u9053\u90FD\u5FC5\u987B\u6709\u4E00\u6761 variant\uFF0C\u9075\u5B88\u5404\u81EA\u6807\u9898\u3001\u6B63\u6587\u957F\u5EA6\u548C\u6807\u7B7E\u8981\u6C42\u3002"
-  ].join("\n");
-  const user = [
-    `\u9009\u9898\u6807\u9898\uFF1A${input.title}`,
-    `\u5185\u5BB9\u7B80\u62A5\uFF1A
-${input.brief.trim() || "\uFF08\u672A\u586B\u5199\uFF0C\u56F4\u7ED5\u6807\u9898\u5199\u4E00\u7248\u53EF\u7EE7\u7EED\u7F16\u8F91\u7684\u521D\u7A3F\uFF09"}`,
-    `\u6838\u5FC3\u89D2\u5EA6\uFF1A${input.angle.trim() || "\uFF08\u672A\u6307\u5B9A\uFF0C\u7531\u4F60\u63D0\u70BC\u4E00\u4E2A\u6E05\u6670\u5224\u65AD\uFF09"}`,
-    `\u5F53\u524D\u5DE5\u4F5C\u6D41\uFF1A${workflow.name} \xB7 v${workflow.revision}
-${workflow.description}`,
-    `\u5305\u542B\u6E20\u9053\uFF1A
-${channelLines}`,
-    `\u5DE5\u4F5C\u6D41\u6B65\u9AA4\u3001\u5C97\u4F4D\u4E0E Skill\uFF1A
-${stepLines || "\uFF08\u6CA1\u6709\u989D\u5916\u6307\u4EE4\uFF0C\u6309\u901A\u7528\u5185\u5BB9\u7F16\u8F91\u6807\u51C6\u5B8C\u6210\uFF09"}`,
-    input.existingMaster ? `\u5DF2\u6709\u6BCD\u7A3F\uFF08\u5FC5\u987B\u4FDD\u7559\u5176\u4E2D\u7684\u6838\u5FC3\u5224\u65AD\u4E0E\u4E8B\u5B9E\uFF0C\u53EA\u6539\u5199\u6307\u5B9A\u6E20\u9053\uFF0C\u4E0D\u8981\u6539\u5199\u6BCD\u7A3F\uFF09\uFF1A
-\u6838\u5FC3\u5224\u65AD\uFF1A${input.existingMaster.thesis}
-${input.existingMaster.body}` : ""
-  ].join("\n\n");
-  return { system, user };
+      `### channelId: ${channel.id} | ${channel.name}`,
+      `\u5E73\u53F0\uFF1A${channel.platform}\uFF1B\u4EA7\u7269\uFF1A${channel.format}`,
+      channel.context.trim()
+    ].join("\n");
+  }).join("\n\n");
 }
 function parseJsonObject(raw) {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
@@ -473,22 +357,146 @@ function normalizeSources(raw, brief, makeId) {
   }
   return cards;
 }
-async function generateWithModel(input) {
-  const { system, user } = buildModelPrompt(input);
-  const result = await input.bridge.generate({
+function totalUsage(usages) {
+  const present = usages.filter((usage) => Boolean(usage));
+  if (!present.length) return void 0;
+  const inputTokens = present.reduce((sum, usage) => sum + Number(usage.inputTokens ?? 0), 0);
+  const outputTokens = present.reduce((sum, usage) => sum + Number(usage.outputTokens ?? 0), 0);
+  const totalTokens = present.reduce((sum, usage) => sum + Number(usage.totalTokens ?? usage.inputTokens + usage.outputTokens), 0);
+  return { inputTokens, outputTokens, totalTokens };
+}
+function trace(kind, role, result) {
+  return {
+    kind,
+    ...role ? { roleId: role.id, roleName: role.name } : {},
+    sessionId: result.sessionId,
+    ...result.agentPreset ? { agentPreset: result.agentPreset } : {},
+    ...result.durationMs !== void 0 ? { durationMs: result.durationMs } : {},
+    ...result.usage ? { usage: result.usage } : {}
+  };
+}
+async function runStep(input, context, task, system, user) {
+  if (!input.bridge) {
+    throw new LlmCallError("DSH Agent Session \u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "MODEL_UNAVAILABLE");
+  }
+  const role = context.role;
+  const environment = role?.execution?.environmentId;
+  if (environment && environment !== "dsh") {
+    throw new LlmCallError(`\u5C97\u4F4D\u300C${role?.name ?? ""}\u300D\u7ED1\u5B9A\u4E86\u4E0D\u652F\u6301\u7684\u6267\u884C\u73AF\u5883\u300C${environment}\u300D\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002`, "VALIDATION_ERROR");
+  }
+  return input.bridge.run({
+    task,
+    agentPreset: role?.execution?.agentId ?? null,
     provider: input.provider,
     model: input.model,
     system,
-    user,
-    temperature: 0.45,
-    maxTokens: 3200
+    user
   });
-  const parsed = doc(parseJsonObject(result.text));
-  const thesis = textOf(parsed.thesis);
-  const body = textOf(parsed.body);
-  if (!thesis) throw new LlmCallError("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u6838\u5FC3\u5224\u65AD\uFF08thesis\uFF09\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "MODEL_OUTPUT_INVALID");
-  if (!body) throw new LlmCallError("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u6BCD\u7A3F\u6B63\u6587\uFF08body\uFF09\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "MODEL_OUTPUT_INVALID");
-  const rawVariants = Array.isArray(parsed.variants) ? parsed.variants : [];
+}
+async function generateWithModel(input) {
+  const sessions = [];
+  const usages = [];
+  const researchContext = roleContext(input, "research");
+  const masterContext = roleContext(input, "master");
+  const adaptContext = roleContext(input, "adapt");
+  let researchNotes = "";
+  let master;
+  if (!input.existingMaster) {
+    if (researchContext.context.step) {
+      const researchSystem = [
+        researchContext.system,
+        "## \u8F93\u51FA\u7EA6\u5B9A",
+        "\u672C\u6B65\u9AA4\u7684\u4EA7\u51FA\u662F\u7ED9\u4E3B\u7F16\u7EE7\u7EED\u4F7F\u7528\u7684\u5185\u90E8\u7814\u7A76\u8BB0\u5F55\uFF0C\u4E0D\u662F\u6700\u7EC8\u53D1\u5E03\u7A3F\u3002",
+        "\u8FD9\u662F\u5185\u5BB9\u751F\u4EA7\u4EFB\u52A1\uFF0C\u4E0D\u662F\u8F6F\u4EF6\u5DE5\u7A0B\u4EFB\u52A1\uFF1B\u6240\u9700\u6750\u6599\u5DF2\u5168\u90E8\u5728\u672C\u63D0\u793A\u4E2D\u7ED9\u51FA\u3002\u76F4\u63A5\u57FA\u4E8E\u9009\u9898\u3001\u5C97\u4F4D\u804C\u8D23\u4E0E Skill \u5B8C\u6210\uFF0C\u4E0D\u9700\u8981\u8BFB\u53D6\u672C\u5730\u6587\u4EF6\u3001\u67E5\u770B\u5E94\u7528\u6570\u636E\u6216\u8C03\u7528\u5DE5\u5177\uFF1B\u4E0D\u8981\u4FEE\u6539\u96D5\u9F99\u9601\u7684\u4E1A\u52A1\u6570\u636E\u3002",
+        "\u8F93\u51FA\u4E2D\u6587\u7EAF\u6587\u672C\uFF08\u53EF\u7528 Markdown \u5217\u8868\uFF09\uFF0C\u628A\u5DF2\u77E5\u4E8B\u5B9E\u3001\u5F85\u6838\u5B9E\u9879\u3001\u6F5C\u5728\u53CD\u4F8B\u548C\u53EF\u7528\u6765\u6E90\u5206\u5F00\u5199\uFF1B\u4E0D\u8981\u8F93\u51FA JSON\u3002"
+      ].join("\n\n");
+      const researchUser = [
+        `\u9009\u9898\u6807\u9898\uFF1A${input.title}`,
+        `\u5185\u5BB9\u7B80\u62A5\uFF1A
+${input.brief.trim() || "\uFF08\u672A\u586B\u5199\uFF0C\u56F4\u7ED5\u6807\u9898\u5199\u4E00\u7248\u53EF\u7EE7\u7EED\u7F16\u8F91\u7684\u521D\u7A3F\uFF09"}`,
+        `\u6838\u5FC3\u89D2\u5EA6\uFF1A${input.angle.trim() || "\uFF08\u672A\u6307\u5B9A\uFF0C\u7531\u4F60\u63D0\u70BC\u4E00\u4E2A\u6E05\u6670\u5224\u65AD\uFF09"}`,
+        `\u5F53\u524D\u5DE5\u4F5C\u6D41\uFF1A${input.workflow.name} \xB7 v${input.workflow.revision}
+${input.workflow.description}`,
+        "\u8BF7\u5B8C\u6210\u672C\u6B65\u9AA4\u300C\u8C03\u7814\u300D\u5E76\u8F93\u51FA\u53EF\u76F4\u63A5\u4EA4\u7ED9\u4E3B\u7F16\u7684\u7814\u7A76\u8BB0\u5F55\u3002"
+      ].join("\n\n");
+      const research = await runStep(input, researchContext.context, "research", researchSystem, researchUser);
+      researchNotes = clip(research.text.trim(), 6e3);
+      sessions.push(trace("research", researchContext.context.role, research));
+      usages.push(research.usage);
+    }
+    if (!masterContext.context.step) {
+      throw new LlmCallError("\u5F53\u524D\u5DE5\u4F5C\u6D41\u7F3A\u5C11\u300C\u6BCD\u7A3F\u8D77\u8349\u300D\u6B65\u9AA4\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "VALIDATION_ERROR");
+    }
+    const masterSystem = [
+      masterContext.system,
+      "## \u8F93\u51FA\u7EA6\u5B9A",
+      "\u8FD9\u662F\u5185\u5BB9\u751F\u4EA7\u4EFB\u52A1\uFF0C\u4E0D\u662F\u8F6F\u4EF6\u5DE5\u7A0B\u4EFB\u52A1\uFF1B\u6240\u9700\u6750\u6599\u5DF2\u5168\u90E8\u5728\u672C\u63D0\u793A\u4E2D\u7ED9\u51FA\u3002\u76F4\u63A5\u57FA\u4E8E\u9009\u9898\u3001\u5C97\u4F4D\u804C\u8D23\u3001Skill \u4E0E\u524D\u5E8F\u8C03\u7814\u5B8C\u6210\uFF0C\u4E0D\u9700\u8981\u8BFB\u53D6\u672C\u5730\u6587\u4EF6\u3001\u67E5\u770B\u5E94\u7528\u6570\u636E\u6216\u8C03\u7528\u5DE5\u5177\u3002",
+      "\u53EA\u8F93\u51FA\u4E00\u4E2A JSON \u5BF9\u8C61\uFF0C\u4E0D\u8981\u8F93\u51FA Markdown \u4EE3\u7801\u5757\u6216 JSON \u4E4B\u5916\u7684\u4EFB\u4F55\u6587\u5B57\u3002",
+      '\u7ED3\u6784\uFF1A{"thesis":"\u4E00\u53E5\u8BDD\u6838\u5FC3\u5224\u65AD","body":"\u6BCD\u7A3F\u6B63\u6587\uFF0C\u6BB5\u843D\u4E4B\u95F4\u7A7A\u4E00\u884C","sources":[{"title":"\u6765\u6E90\u6807\u9898","note":"\u6765\u6E90\u8981\u70B9","url":"\u53EF\u9009\u94FE\u63A5"}]}',
+      "\u4E8B\u5B9E\u4E0E\u89C2\u70B9\u5206\u5F00\uFF1B\u672A\u63D0\u4F9B\u7684\u5177\u4F53\u4E8B\u5B9E\u4E0D\u8981\u7F16\u9020\uFF0C\u7F3A\u5C11\u4F9D\u636E\u65F6\u5728\u6B63\u6587\u4E2D\u660E\u786E\uFF0C\u5E76\u5728 sources \u91CC\u8BF4\u660E\u6765\u6E90\u4E3A\u9879\u76EE\u7B80\u62A5\u3002"
+    ].join("\n\n");
+    const masterUser = [
+      `\u9009\u9898\u6807\u9898\uFF1A${input.title}`,
+      `\u5185\u5BB9\u7B80\u62A5\uFF1A
+${input.brief.trim() || "\uFF08\u672A\u586B\u5199\uFF0C\u56F4\u7ED5\u6807\u9898\u5199\u4E00\u7248\u53EF\u7EE7\u7EED\u7F16\u8F91\u7684\u521D\u7A3F\uFF09"}`,
+      `\u6838\u5FC3\u89D2\u5EA6\uFF1A${input.angle.trim() || "\uFF08\u672A\u6307\u5B9A\uFF0C\u7531\u4F60\u63D0\u70BC\u4E00\u4E2A\u6E05\u6670\u5224\u65AD\uFF09"}`,
+      `\u5F53\u524D\u5DE5\u4F5C\u6D41\uFF1A${input.workflow.name} \xB7 v${input.workflow.revision}
+${input.workflow.description}`,
+      `\u524D\u5E8F\u8C03\u7814\u8BB0\u5F55\uFF1A
+${researchNotes || "\uFF08\u6CA1\u6709\u989D\u5916\u8C03\u7814\u8BB0\u5F55\uFF0C\u6309\u7B80\u62A5\u5B8C\u6210\uFF09"}`,
+      "\u8BF7\u5B8C\u6210\u672C\u6B65\u9AA4\u300C\u6BCD\u7A3F\u8D77\u8349\u300D\u3002"
+    ].join("\n\n");
+    const masterResult = await runStep(input, masterContext.context, "master", masterSystem, masterUser);
+    const parsed = doc(parseJsonObject(masterResult.text));
+    const thesis = textOf(parsed.thesis);
+    const body = textOf(parsed.body);
+    if (!thesis) throw new LlmCallError("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u6838\u5FC3\u5224\u65AD\uFF08thesis\uFF09\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "MODEL_OUTPUT_INVALID");
+    if (!body) throw new LlmCallError("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u6BCD\u7A3F\u6B63\u6587\uFF08body\uFF09\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "MODEL_OUTPUT_INVALID");
+    master = {
+      thesis,
+      body,
+      sources: normalizeSources(parsed.sources, input.brief, input.makeId),
+      updatedAt: input.now
+    };
+    sessions.push(trace("master", masterContext.context.role, masterResult));
+    usages.push(masterResult.usage);
+  } else {
+    master = {
+      thesis: input.existingMaster.thesis,
+      body: input.existingMaster.body,
+      sources: [],
+      updatedAt: input.now
+    };
+  }
+  if (!adaptContext.context.step) {
+    throw new LlmCallError("\u5F53\u524D\u5DE5\u4F5C\u6D41\u7F3A\u5C11\u300C\u6E20\u9053\u6539\u5199\u300D\u6B65\u9AA4\uFF0C\u672A\u5199\u56DE\u9879\u76EE\u3002", "VALIDATION_ERROR");
+  }
+  const channels = channelContext(input.channels, input.channelIds);
+  const adaptSystem = [
+    adaptContext.system,
+    "## \u6E20\u9053\u5B9A\u4F4D\u4E0E\u89C4\u5219\u4E0A\u4E0B\u6587",
+    channels,
+    "## \u8F93\u51FA\u7EA6\u5B9A",
+    "\u8FD9\u662F\u5185\u5BB9\u751F\u4EA7\u4EFB\u52A1\uFF0C\u4E0D\u662F\u8F6F\u4EF6\u5DE5\u7A0B\u4EFB\u52A1\uFF1B\u6240\u9700\u6750\u6599\u5DF2\u5168\u90E8\u5728\u672C\u63D0\u793A\u4E2D\u7ED9\u51FA\u3002\u76F4\u63A5\u57FA\u4E8E\u6BCD\u7A3F\u3001\u5C97\u4F4D\u804C\u8D23\u3001Skill \u4E0E\u6E20\u9053\u4E0A\u4E0B\u6587\u5B8C\u6210\uFF0C\u4E0D\u9700\u8981\u8BFB\u53D6\u672C\u5730\u6587\u4EF6\u3001\u67E5\u770B\u5E94\u7528\u6570\u636E\u6216\u8C03\u7528\u5DE5\u5177\u3002",
+    "\u53EA\u8F93\u51FA\u4E00\u4E2A JSON \u5BF9\u8C61\uFF0C\u4E0D\u8981\u8F93\u51FA Markdown \u4EE3\u7801\u5757\u6216 JSON \u4E4B\u5916\u7684\u4EFB\u4F55\u6587\u5B57\u3002",
+    '\u7ED3\u6784\uFF1A{"variants":[{"channelId":"\u5FC5\u987B\u4E0E\u4E0B\u65B9 channelId \u4E00\u81F4","title":"\u6E20\u9053\u6807\u9898","body":"\u6E20\u9053\u6B63\u6587\uFF0C\u6BB5\u843D\u4E4B\u95F4\u7A7A\u4E00\u884C","hashtags":["#\u8BDD\u9898"]}]}',
+    "\u6BCF\u4E2A\u9009\u4E2D\u7684\u6E20\u9053\u90FD\u8981\u6709\u4E00\u6761 variant\u3002\u9075\u5B88\u4E0A\u9762\u7684\u6E20\u9053\u5B9A\u4F4D\u4E0E\u89C4\u5219\u4E0A\u4E0B\u6587\uFF1B\u4E8B\u5B9E\u4E0E\u89C2\u70B9\u5206\u5F00\uFF0C\u4E0D\u7F16\u9020\u672A\u63D0\u4F9B\u7684\u4E8B\u5B9E\u3002"
+  ].join("\n\n");
+  const adaptUser = [
+    `\u9009\u9898\u6807\u9898\uFF1A${input.title}`,
+    `\u5185\u5BB9\u7B80\u62A5\uFF1A
+${input.brief.trim() || "\uFF08\u672A\u586B\u5199\uFF09"}`,
+    `\u5DF2\u6709\u6BCD\u7A3F\uFF08\u5FC5\u987B\u4FDD\u7559\u5176\u4E2D\u7684\u6838\u5FC3\u5224\u65AD\u4E0E\u4E8B\u5B9E\uFF0C\u53EA\u6539\u5199\u6307\u5B9A\u6E20\u9053\uFF0C\u4E0D\u8981\u6539\u5199\u6BCD\u7A3F\uFF09\uFF1A
+\u6838\u5FC3\u5224\u65AD\uFF1A${master.thesis}
+${master.body}`,
+    `\u672C\u6B21\u9700\u8981\u6539\u5199\u7684 channelId\uFF1A${input.channelIds.join("\u3001")}`,
+    "\u8BF7\u5B8C\u6210\u672C\u6B65\u9AA4\u300C\u6E20\u9053\u6539\u5199\u300D\u5E76\u8FD4\u56DE JSON\u3002"
+  ].join("\n\n");
+  const adaptResult = await runStep(input, adaptContext.context, "adapt", adaptSystem, adaptUser);
+  sessions.push(trace("adapt", adaptContext.context.role, adaptResult));
+  usages.push(adaptResult.usage);
+  const parsedAdapt = doc(parseJsonObject(adaptResult.text));
+  const rawVariants = Array.isArray(parsedAdapt.variants) ? parsedAdapt.variants : [];
   const byChannel = /* @__PURE__ */ new Map();
   for (const raw of rawVariants) {
     const entry = doc(raw);
@@ -518,14 +526,149 @@ async function generateWithModel(input) {
     };
   });
   return {
-    master: {
-      thesis,
-      body,
-      sources: normalizeSources(parsed.sources, input.brief, input.makeId),
-      updatedAt: input.now
-    },
+    master,
     variants,
-    ...result.usage ? { usage: result.usage } : {}
+    ...totalUsage(usages) ? { usage: totalUsage(usages) } : {},
+    sessions
+  };
+}
+
+// src/host/agent-session.ts
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+var AgentSessionError = class extends Error {
+  code;
+  constructor(message, code = "SESSION_FAILED") {
+    super(message);
+    this.name = "AgentSessionError";
+    this.code = code;
+  }
+};
+function errorMessage2(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function textOf2(content) {
+  if (!Array.isArray(content)) return "";
+  return content.filter((block) => block?.type === "text" && typeof block.text === "string").map((block) => block.text).join("");
+}
+function addUsage(total, next) {
+  if (!next) return total;
+  const inputTokens = Number(next.inputTokens ?? 0);
+  const outputTokens = Number(next.outputTokens ?? 0);
+  if (!Number.isFinite(inputTokens) || !Number.isFinite(outputTokens)) return total;
+  const rawTotal = next.totalTokens !== void 0 ? Number(next.totalTokens) : inputTokens + outputTokens;
+  const totalTokens = Number.isFinite(rawTotal) ? rawTotal : inputTokens + outputTokens;
+  const baseInput = total?.inputTokens ?? 0;
+  const baseOutput = total?.outputTokens ?? 0;
+  const baseTotal = total?.totalTokens ?? baseInput + baseOutput;
+  return {
+    inputTokens: baseInput + inputTokens,
+    outputTokens: baseOutput + outputTokens,
+    totalTokens: baseTotal + totalTokens
+  };
+}
+function failureMessage(reason) {
+  const failure = reason?.error ?? reason?.failure ?? reason;
+  return String(failure?.message ?? failure?.reason ?? "\u672A\u77E5\u9519\u8BEF");
+}
+function createDshAgentSessionBridge(services, options) {
+  const { agents, agentPresets } = services;
+  if (!agents || typeof agents.create !== "function" || !agentPresets || typeof agentPresets.resolve !== "function" || typeof agentPresets.mount !== "function") return null;
+  const clock = options.now ?? Date.now;
+  return {
+    async run(call) {
+      const started = clock();
+      let presetId;
+      try {
+        const resolved = await agentPresets.resolve(call.agentPreset || void 0);
+        presetId = String(resolved?.id ?? "");
+      } catch (error) {
+        throw new AgentSessionError(`\u65E0\u6CD5\u89E3\u6790\u5C97\u4F4D\u7ED1\u5B9A\u7684 Agent preset\uFF1A${errorMessage2(error)}`, "AGENT_PRESET_UNAVAILABLE");
+      }
+      if (!presetId) {
+        throw new AgentSessionError("DSH \u6CA1\u6709\u8FD4\u56DE\u53EF\u7528\u7684 Agent preset\u3002", "AGENT_PRESET_UNAVAILABLE");
+      }
+      const sessionId = `creator-studio-${randomUUID()}`;
+      const cwd = path.join(options.rootDir, "sessions", sessionId);
+      try {
+        await mkdir(cwd, { recursive: true });
+      } catch (error) {
+        throw new AgentSessionError(`\u65E0\u6CD5\u521B\u5EFA\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55\uFF1A${errorMessage2(error)}`, "SESSION_CREATE_FAILED");
+      }
+      let handle = null;
+      try {
+        handle = await agents.create({
+          sessionId,
+          meta: { cwd, agentPreset: presetId },
+          agentOptions: { provider: call.provider, model: call.model, ...call.maxTokens ? { maxTokens: call.maxTokens } : {} },
+          setup: async (agentCtx) => {
+            await agentPresets.mount(agentCtx, presetId);
+            const systemPrompt = agentCtx.get?.("systemPrompt") ?? agentCtx.systemPrompt;
+            if (!systemPrompt || typeof systemPrompt.section !== "function") {
+              throw new Error("DSH \u672A\u63D0\u4F9B systemPrompt \u670D\u52A1");
+            }
+            systemPrompt.section({
+              name: "creator-studio:session-context",
+              order: 450,
+              text: call.system
+            });
+          }
+        });
+      } catch (error) {
+        throw new AgentSessionError(`\u65E0\u6CD5\u521B\u5EFA DSH Agent Session\uFF1A${errorMessage2(error)}`, "SESSION_CREATE_FAILED");
+      }
+      try {
+        const baseSeq = Number(handle.agent?.session?.seq ?? 0);
+        const userMessage = {
+          id: randomUUID(),
+          role: "user",
+          content: [{ type: "text", text: call.user }],
+          source: { kind: "user" }
+        };
+        handle.agent.followup(userMessage);
+        await handle.agent.whenIdle();
+        const events = await handle.agent.session.readEvents(baseSeq);
+        let lastText = "";
+        let usage;
+        for (const event of events) {
+          if (event?.type === "assistant/message") {
+            const text = textOf2(event.data?.message?.content);
+            if (text.trim()) lastText = text;
+            usage = addUsage(usage, event.data?.usage);
+          }
+          if (event?.type === "turn/end") {
+            const reason = event.data?.reason;
+            if (reason?.kind === "error") {
+              throw new AgentSessionError(`DSH Agent Session \u8FD0\u884C\u5931\u8D25\uFF1A${failureMessage(reason)}`, "SESSION_FAILED");
+            }
+            if (reason?.kind === "aborted" || reason?.kind === "interrupted") {
+              throw new AgentSessionError("DSH Agent Session \u5DF2\u4E2D\u6B62\u3002", "SESSION_ABORTED");
+            }
+          }
+        }
+        if (!lastText.trim()) {
+          throw new AgentSessionError("DSH Agent Session \u6CA1\u6709\u8FD4\u56DE\u53EF\u7528\u6587\u672C\u3002", "EMPTY_RESPONSE");
+        }
+        return {
+          sessionId: String(handle.agent.session.header?.id ?? handle.agent.id ?? sessionId),
+          text: lastText,
+          ...usage ? { usage } : {},
+          agentPreset: presetId,
+          durationMs: Math.max(0, clock() - started)
+        };
+      } catch (error) {
+        if (error instanceof AgentSessionError) throw error;
+        throw new AgentSessionError(`DSH Agent Session \u8C03\u7528\u5931\u8D25\uFF1A${errorMessage2(error)}`, "SESSION_FAILED");
+      } finally {
+        if (handle && typeof handle.dispose === "function") {
+          try {
+            await handle.dispose();
+          } catch {
+          }
+        }
+      }
+    }
   };
 }
 
@@ -744,7 +887,7 @@ var MediaCallError = class extends Error {
     this.code = code;
   }
 };
-function errorMessage2(error) {
+function errorMessage3(error) {
   return error instanceof Error ? error.message : String(error);
 }
 function finiteNumber(value) {
@@ -853,13 +996,13 @@ function createMediaBridge(options = {}) {
     try {
       response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(12e4) });
     } catch (error) {
-      throw new MediaCallError(`\u706B\u5C71\u65B9\u821F\u8BF7\u6C42\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MEDIA_REQUEST_FAILED");
+      throw new MediaCallError(`\u706B\u5C71\u65B9\u821F\u8BF7\u6C42\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MEDIA_REQUEST_FAILED");
     }
     let text = "";
     try {
       text = await response.text();
     } catch (error) {
-      throw new MediaCallError(`\u8BFB\u53D6\u706B\u5C71\u65B9\u821F\u54CD\u5E94\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MEDIA_REQUEST_FAILED");
+      throw new MediaCallError(`\u8BFB\u53D6\u706B\u5C71\u65B9\u821F\u54CD\u5E94\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MEDIA_REQUEST_FAILED");
     }
     let payload = null;
     try {
@@ -1016,14 +1159,14 @@ function createMediaBridge(options = {}) {
     try {
       response = await fetchImpl(url, { signal: AbortSignal.timeout(3e5) });
     } catch (error) {
-      throw new MediaCallError(`\u4E0B\u8F7D\u751F\u6210\u7ED3\u679C\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MEDIA_DOWNLOAD_FAILED");
+      throw new MediaCallError(`\u4E0B\u8F7D\u751F\u6210\u7ED3\u679C\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MEDIA_DOWNLOAD_FAILED");
     }
     if (!response.ok) throw new MediaCallError(`\u4E0B\u8F7D\u751F\u6210\u7ED3\u679C\u5931\u8D25\uFF08HTTP ${response.status}\uFF09\u3002`, "MEDIA_DOWNLOAD_FAILED");
     let bytes;
     try {
       bytes = new Uint8Array(await response.arrayBuffer());
     } catch (error) {
-      throw new MediaCallError(`\u4E0B\u8F7D\u751F\u6210\u7ED3\u679C\u5931\u8D25\uFF1A${errorMessage2(error)}`, "MEDIA_DOWNLOAD_FAILED");
+      throw new MediaCallError(`\u4E0B\u8F7D\u751F\u6210\u7ED3\u679C\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MEDIA_DOWNLOAD_FAILED");
     }
     if (!bytes.byteLength) throw new MediaCallError("\u4E0B\u8F7D\u5230\u7684\u751F\u6210\u7ED3\u679C\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
     return { bytes, ...response.headers.get("content-type") ? { contentType: response.headers.get("content-type") } : {} };
@@ -1188,8 +1331,8 @@ var KINDS = ["research", "master", "adapt", "review", "confirm", "export"];
 var DEFAULT_INSTRUCTIONS = {
   research: "\u628A\u7B80\u62A5\u62C6\u6210\u771F\u5B9E\u95EE\u9898\u3001\u6838\u5FC3\u5224\u65AD\u4E0E\u53EF\u8FFD\u6EAF\u6765\u6E90\uFF1B\u672A\u7ECF\u8BC1\u5B9E\u7684\u63A8\u65AD\u4E0D\u8981\u5199\u6210\u4E8B\u5B9E\u3002",
   master: "\u5199\u51FA\u4E00\u4EFD\u53EF\u76F4\u63A5\u7EE7\u7EED\u7F16\u8F91\u7684\u6BCD\u7A3F\uFF1A\u6709\u573A\u666F\u3001\u6709\u5224\u65AD\u3001\u6709\u4F9D\u636E\u3001\u6709\u4E0B\u4E00\u6B65\u3002",
-  adapt: "\u6309\u5404\u6E20\u9053\u7684\u6807\u9898\u3001\u5B57\u6570\u548C\u8BED\u6001\u89C4\u5219\u91CD\u5199\uFF0C\u4FDD\u7559\u540C\u4E00\u4E8B\u5B9E\u57FA\u7840\uFF0C\u4E0D\u76F4\u63A5\u622A\u77ED\u3002",
-  review: "\u7528\u786E\u5B9A\u6027\u89C4\u5219\u68C0\u67E5\u7F3A\u5931\u5B57\u6BB5\u3001\u5B57\u6570\u3001\u6807\u7B7E\u4E0E\u7EDD\u5BF9\u5316\u8868\u8FBE\uFF1B\u786C\u95EE\u9898\u963B\u585E\u786E\u8BA4\uFF0C\u5EFA\u8BAE\u53EA\u63D0\u9192\u3002",
+  adapt: "\u6309\u5404\u6E20\u9053\u7684\u5B9A\u4F4D\u4E0E\u89C4\u5219\u4E0A\u4E0B\u6587\u91CD\u5199\uFF0C\u4FDD\u7559\u540C\u4E00\u4E8B\u5B9E\u57FA\u7840\uFF0C\u4E0D\u76F4\u63A5\u622A\u77ED\u3002",
+  review: "\u7528\u786E\u5B9A\u6027\u89C4\u5219\u68C0\u67E5\u7F3A\u5931\u5B57\u6BB5\u3001\u7F3A\u5931\u6E20\u9053\u3001\u8FC7\u671F\u7A3F\u4E0E\u7EDD\u5BF9\u5316\u8868\u8FBE\uFF1B\u786C\u95EE\u9898\u963B\u585E\u786E\u8BA4\uFF0C\u5EFA\u8BAE\u53EA\u63D0\u9192\u3002",
   confirm: "\u7531\u4F60\u786E\u8BA4\u5F53\u524D\u7248\u672C\uFF1B\u4EFB\u4F55\u6B63\u6587\u4FEE\u6539\u90FD\u4F1A\u8BA9\u65E7\u786E\u8BA4\u4E0E\u65E7\u5BFC\u51FA\u5F15\u7528\u5931\u6548\u3002",
   export: "\u628A\u5F53\u524D\u6BCD\u7A3F\u3001\u6E20\u9053\u7A3F\u4E0E\u786E\u8BA4\u8BB0\u5F55\u6253\u5305\u4E3A\u53EF\u6838\u5BF9\u7684 JSON \u5185\u5BB9\u5305\u3002"
 };
@@ -1231,7 +1374,7 @@ function defaultWorkflows(now) {
       },
       review: {
         title: "\u4E8B\u5B9E\u4E0E\u8868\u8FBE\u590D\u6838",
-        instruction: "\u6838\u5BF9\u4E8B\u5B9E\u4F9D\u636E\u3001\u7EDD\u5BF9\u5316\u63AA\u8F9E\u4E0E\u6E20\u9053\u9650\u5236\uFF0C\u63D0\u9192\u4FDD\u7559\u53CD\u65B9\u89C6\u89D2\u3002"
+        instruction: "\u6838\u5BF9\u4E8B\u5B9E\u4F9D\u636E\u3001\u7EDD\u5BF9\u5316\u63AA\u8F9E\u4E0E\u6E20\u9053\u5B9A\u4F4D\uFF0C\u63D0\u9192\u4FDD\u7559\u53CD\u65B9\u89C6\u89D2\u3002"
       }
     }),
     flow("flow-fast", "\u5FEB\u8BAF\u5FEB\u8BC4", "\u4ECE\u4E00\u4E2A\u65B0\u53D8\u5316\u51FA\u53D1\uFF0C\u5FEB\u901F\u5199\u51FA\u6E05\u6670\u77ED\u8BC4\u3002", now, {
@@ -1245,11 +1388,11 @@ function defaultWorkflows(now) {
       },
       adapt: {
         title: "\u5FEB\u6539\u5206\u53D1",
-        instruction: "\u7528\u77ED\u6BB5\u843D\u548C\u524D\u7F6E\u7ED3\u8BBA\u9002\u914D\u6BCF\u4E2A\u6E20\u9053\uFF0C\u4FDD\u7559\u4E8B\u5B9E\u4E3B\u8BED\uFF0C\u4E0D\u4E3A\u51D1\u5B57\u6570\u91CD\u590D\u3002"
+        instruction: "\u7528\u77ED\u6BB5\u843D\u548C\u524D\u7F6E\u7ED3\u8BBA\u9002\u914D\u6BCF\u4E2A\u6E20\u9053\uFF0C\u4FDD\u7559\u4E8B\u5B9E\u4E3B\u8BED\uFF0C\u4E0D\u4E3A\u7BC7\u5E45\u91CD\u590D\u3002"
       },
       review: {
         title: "\u5FEB\u68C0",
-        instruction: "\u5FEB\u901F\u786E\u8BA4\u4E8B\u5B9E\u3001\u6807\u9898\u957F\u5EA6\u4E0E\u6E20\u9053\u9650\u5236\uFF0C\u6807\u51FA\u7EDD\u5BF9\u5316\u5224\u65AD\u3002"
+        instruction: "\u5FEB\u901F\u786E\u8BA4\u4E8B\u5B9E\u4E0E\u6E20\u9053\u5B9A\u4F4D\uFF0C\u6807\u51FA\u7EDD\u5BF9\u5316\u5224\u65AD\u3002"
       }
     })
   ];
@@ -1326,12 +1469,15 @@ function refreshRun(run, project, now, workflow) {
         detail = exported ? "\u5DF2\u751F\u6210\u53D1\u5E03\u5305\u3001\u6E20\u9053\u7D20\u6750\u4E0E JSON \u6821\u9A8C\u8BB0\u5F55\u3002" : confirmed ? "\u53EF\u4EE5\u5BFC\u51FA\u53D1\u5E03\u5305\u3002" : "\u7B49\u5F85\u4EBA\u5DE5\u786E\u8BA4\u3002";
         break;
     }
+    const session = project.generation?.sessions?.find((item) => item.kind === step.kind);
     return {
       id: step.id,
       label: step.title,
       ...step.roleId ? { roleId: step.roleId } : {},
       status,
-      detail
+      detail,
+      ...session?.sessionId ? { sessionId: session.sessionId } : {},
+      ...session?.agentPreset ? { agentPreset: session.agentPreset } : {}
     };
   });
   return {
@@ -1363,49 +1509,52 @@ function isWorkflowKind(value) {
 
 // src/host/seed.ts
 var ENTER = "\n";
-function builtinChannels() {
+function builtinChannels(now = "") {
   return [
     {
       id: "xiaohongshu",
       name: "\u5C0F\u7EA2\u4E66\u56FE\u6587",
       platform: "\u5C0F\u7EA2\u4E66",
       format: "\u56FE\u6587\u7B14\u8BB0",
-      tagline: "\u77ED\u6807\u9898 \xB7 \u5F3A\u6536\u83B7 \xB7 \u8BDD\u9898\u6807\u7B7E",
-      description: "\u9002\u5408\u628A\u4E00\u7BC7\u6BCD\u7A3F\u538B\u7F29\u6210\u53EF\u4EE5\u6536\u85CF\u548C\u8F6C\u53D1\u7684\u56FE\u6587\u7B14\u8BB0\u3002",
       color: "#F25F7A",
-      maxTitle: 20,
-      minBody: 60,
-      maxBody: 1e3,
-      minHashtags: 3,
-      ruleLines: ["\u6807\u9898\u4E0D\u8D85\u8FC7 20 \u5B57", "\u6B63\u6587 60\u20131000 \u5B57", "\u81F3\u5C11 3 \u4E2A\u8BDD\u9898\u6807\u7B7E", "\u5148\u7ED9\u8BFB\u8005\u6536\u83B7\uFF0C\u518D\u5C55\u5F00\u65B9\u6CD5"]
+      context: [
+        "\u5E73\u53F0\u5C0F\u7EA2\u4E66\uFF0C\u4EA7\u7269\u662F\u4E00\u7BC7\u56FE\u6587\u7B14\u8BB0\u3002",
+        "\u8BFB\u8005\u901A\u5E38\u5728\u5237\u4FE1\u606F\u6D41\u65F6\u5FEB\u901F\u5224\u65AD\u4E00\u7BC7\u7B14\u8BB0\u662F\u5426\u503C\u5F97\u6536\u85CF\uFF0C\u6240\u4EE5\u6807\u9898\u8981\u5177\u4F53\u3001\u6709\u753B\u9762\u611F\uFF0C\u7B2C\u4E00\u6BB5\u5C31\u8BA9\u8BFB\u8005\u77E5\u9053\u8BFB\u5B8C\u80FD\u5E26\u8D70\u4EC0\u4E48\u3002",
+        "\u6B63\u6587\u4FDD\u7559\u4E00\u4E2A\u6E05\u6670\u5224\u65AD\uFF0C\u7528\u573A\u666F\u3001\u65B9\u6CD5\u3001\u4F8B\u5B50\u63A8\u8FDB\uFF0C\u6BCF\u4E24\u4E09\u884C\u7ED9\u4E00\u6B21\u547C\u5438\u4F4D\uFF1B\u7ED3\u5C3E\u7528\u4E00\u4E2A\u53EF\u4EE5\u56DE\u7B54\u7684\u95EE\u9898\u6536\u4F4F\u3002",
+        "\u8BED\u6C14\u50CF\u4E00\u6B21\u771F\u8BDA\u5206\u4EAB\uFF0C\u4E0D\u8981\u5199\u6210\u628A\u957F\u6587\u5207\u788E\u7684\u6458\u8981\u3002\u4F7F\u7528\u81EA\u7136\u7684\u8BDD\u9898\u6807\u7B7E\u5E2E\u52A9\u5174\u8DA3\u5206\u53D1\uFF0C\u4E0D\u8981\u5806\u780C\u65E0\u5173\u70ED\u8BCD\u3002"
+      ].join("\n"),
+      revision: 1,
+      updatedAt: now
     },
     {
       id: "x",
       name: "X thread",
       platform: "X",
       format: "\u77ED\u5E16\u4E32",
-      tagline: "\u89C2\u70B9\u5148\u884C \xB7 \u77ED\u53E5\u8282\u594F",
-      description: "\u628A\u6838\u5FC3\u5224\u65AD\u62C6\u6210\u53EF\u4EE5\u8FDE\u7EED\u9605\u8BFB\u7684\u77ED\u5E16\uFF0C\u4FDD\u7559\u6E05\u6670\u7684\u4E2A\u4EBA\u89C6\u89D2\u3002",
       color: "#4F6BED",
-      maxTitle: 80,
-      minBody: 60,
-      maxBody: 280,
-      minHashtags: 1,
-      ruleLines: ["\u6807\u9898\u4E0D\u8D85\u8FC7 80 \u5B57", "\u6B63\u6587 60\u2013280 \u5B57", "\u81F3\u5C11 1 \u4E2A\u8BDD\u9898\u6807\u7B7E", "\u6BCF\u6761\u53EA\u653E\u4E00\u4E2A\u5224\u65AD"]
+      context: [
+        "\u5E73\u53F0 X\uFF0C\u4EA7\u7269\u662F\u4E00\u4E32\u53EF\u4EE5\u8FDE\u7EED\u9605\u8BFB\u7684\u77ED\u5E16\u3002",
+        "\u89C2\u70B9\u5148\u884C\uFF0C\u6BCF\u6761\u53EA\u627F\u62C5\u4E00\u4E2A\u5224\u65AD\uFF0C\u8BA9\u8BFB\u8005\u53EA\u8BFB\u524D\u4E24\u6761\u4E5F\u80FD\u6293\u5230\u6838\u5FC3\uFF1B\u8BED\u6C14\u76F4\u63A5\u3001\u77ED\u53E5\u6709\u8282\u594F\uFF0C\u4FDD\u7559\u4E2A\u4EBA\u89C6\u89D2\u3002",
+        "\u9700\u8981\u5C55\u5F00\u65F6\u7528\u4E32\u5E16\uFF0C\u4E0D\u8981\u628A\u957F\u6587\u6574\u6BB5\u7C98\u8FC7\u6765\uFF0C\u4E5F\u4E0D\u8981\u628A\u5176\u4ED6\u5E73\u53F0\u7684\u4E92\u52A8\u8BDD\u672F\u7167\u642C\u3002",
+        "\u53EF\u4EE5\u628A\u6700\u503C\u5F97\u4F20\u64AD\u7684\u90A3\u53E5\u5224\u65AD\u653E\u5728\u5F00\u5934\uFF0C\u5E76\u6839\u636E\u5185\u5BB9\u51B3\u5B9A\u662F\u5426\u5E26\u4E00\u4E2A\u76F8\u5173\u8BDD\u9898\u6807\u7B7E\u3002"
+      ].join("\n"),
+      revision: 1,
+      updatedAt: now
     },
     {
       id: "bilibili",
       name: "B \u7AD9\u89C6\u9891\u7B56\u5212",
       platform: "\u54D4\u54E9\u54D4\u54E9",
       format: "\u89C6\u9891\u811A\u672C",
-      tagline: "\u5F00\u573A\u94A9\u5B50 \xB7 \u7AE0\u8282\u7ED3\u6784 \xB7 \u884C\u52A8\u6E05\u5355",
-      description: "\u628A\u89C2\u70B9\u5C55\u5F00\u6210\u6709\u5F00\u573A\u3001\u62C6\u89E3\u548C\u7ED3\u5C3E\u884C\u52A8\u7684\u53E3\u64AD\u811A\u672C\u3002",
       color: "#0EA5A4",
-      maxTitle: 60,
-      minBody: 120,
-      maxBody: 5e3,
-      minHashtags: 0,
-      ruleLines: ["\u6807\u9898\u4E0D\u8D85\u8FC7 60 \u5B57", "\u6B63\u6587 120\u20135000 \u5B57", "\u5141\u8BB8\u65E0\u8BDD\u9898\u6807\u7B7E", "\u6BCF\u6BB5\u90FD\u8981\u63A8\u8FDB\u4E00\u4E2A\u95EE\u9898"]
+      context: [
+        "\u5E73\u53F0\u54D4\u54E9\u54D4\u54E9\uFF0C\u4EA7\u7269\u662F\u4E00\u4EFD\u89C6\u9891\u7B56\u5212\u6216\u53E3\u64AD\u811A\u672C\u3002",
+        "\u5F00\u5934\u5148\u629B\u51FA\u53CD\u5E38\u8BC6\u5224\u65AD\u6216\u660E\u786E\u627F\u8BFA\uFF0C\u4E2D\u6BB5\u6309\u95EE\u9898\u5206\u8282\u63A8\u8FDB\uFF0C\u6BCF\u8282\u90FD\u8BA9\u89C2\u4F17\u83B7\u5F97\u65B0\u4FE1\u606F\uFF0C\u7ED3\u5C3E\u843D\u5230\u4E00\u4E2A\u53EF\u4EE5\u9A6C\u4E0A\u5C1D\u8BD5\u7684\u884C\u52A8\u3002",
+        "\u8BED\u8A00\u8981\u53E3\u8BED\u5316\u3001\u6709\u955C\u5934\u611F\uFF0C\u9002\u5408\u5FF5\u51FA\u6765\uFF1BB \u7AD9\u89C2\u4F17\u80FD\u63A5\u53D7\u66F4\u5B8C\u6574\u7684\u80CC\u666F\u548C\u8BBA\u8BC1\uFF0C\u4F46\u4E0D\u8981\u5E73\u94FA\u76F4\u53D9\u6216\u5806\u780C\u5F62\u5BB9\u8BCD\u3002",
+        "\u6807\u9898\u548C\u5C01\u9762\u6587\u6848\u8981\u8BA9\u4EBA\u4E00\u773C\u77E5\u9053\u8FD9\u671F\u89E3\u51B3\u4EC0\u4E48\u95EE\u9898\uFF0C\u8BDD\u9898\u6807\u7B7E\u6309\u5185\u5BB9\u9700\u8981\u6DFB\u52A0\u3002"
+      ].join("\n"),
+      revision: 1,
+      updatedAt: now
     }
   ];
 }
@@ -1514,9 +1663,9 @@ function builtinSkills(now) {
         "# \u5BA1\u7A3F\u7EA2\u7EBF",
         "",
         "## \u786C\u95EE\u9898",
-        "- \u6807\u9898\u8D85\u51FA\u6E20\u9053\u9650\u5236\u3002",
-        "- \u6B63\u6587\u4E3A\u7A7A\u6216\u8FC7\u77ED\u3002",
-        "- \u8BDD\u9898\u6807\u7B7E\u6570\u91CF\u4E0D\u8DB3\u3002",
+        "- \u6E20\u9053\u4E0D\u5B58\u5728\uFF0C\u6216\u7F3A\u5C11\u8BE5\u6E20\u9053\u7684\u7A3F\u4EF6\u3002",
+        "- \u6807\u9898\u6216\u6B63\u6587\u4E3A\u7A7A\u3002",
+        "- \u6E20\u9053\u7A3F\u57FA\u4E8E\u65E7\u6BCD\u7A3F\uFF0C\u5C1A\u672A\u91CD\u65B0\u751F\u6210\u3002",
         "",
         "## \u5EFA\u8BAE",
         "- \u7EDD\u5BF9\u5316\u8868\u8FBE\u6539\u6210\u6709\u6761\u4EF6\u5224\u65AD\u3002",
@@ -1526,9 +1675,9 @@ function builtinSkills(now) {
         "# \u5BA1\u7A3F\u7EA2\u7EBF",
         "",
         "## \u786C\u95EE\u9898",
-        "- \u6807\u9898\u8D85\u51FA\u6E20\u9053\u9650\u5236\u3002",
-        "- \u6B63\u6587\u4E3A\u7A7A\u6216\u8FC7\u77ED\u3002",
-        "- \u8BDD\u9898\u6807\u7B7E\u6570\u91CF\u4E0D\u8DB3\u3002",
+        "- \u6E20\u9053\u4E0D\u5B58\u5728\uFF0C\u6216\u7F3A\u5C11\u8BE5\u6E20\u9053\u7684\u7A3F\u4EF6\u3002",
+        "- \u6807\u9898\u6216\u6B63\u6587\u4E3A\u7A7A\u3002",
+        "- \u6E20\u9053\u7A3F\u57FA\u4E8E\u65E7\u6BCD\u7A3F\uFF0C\u5C1A\u672A\u91CD\u65B0\u751F\u6210\u3002",
         "",
         "## \u5EFA\u8BAE",
         "- \u7EDD\u5BF9\u5316\u8868\u8FBE\u6539\u6210\u6709\u6761\u4EF6\u5224\u65AD\u3002",
@@ -1567,69 +1716,64 @@ function builtinRoles(now) {
     {
       id: "role-researcher",
       name: "\u8C03\u7814\u7F16\u8F91",
-      tagline: "\u628A\u96F6\u6563\u4FE1\u606F\u53D8\u6210\u53EF\u6838\u67E5\u7684\u7EBF\u7D22",
-      description: "\u5728\u52A8\u7B14\u524D\u628A\u7B80\u62A5\u62C6\u6210\u4E8B\u5B9E\u3001\u89C2\u70B9\u4E0E\u5F85\u6838\u5B9E\u9879\uFF0C\u4E0D\u8BA9\u672A\u7ECF\u68C0\u9A8C\u7684\u5224\u65AD\u6DF7\u8FDB\u6BCD\u7A3F\u3002",
-      color: "#3B82F6",
-      initials: "\u7814",
-      instructions: ["\u5148\u8BFB\u9879\u76EE\u7B80\u62A5\u548C\u6765\u6E90\u5361\u3002", "\u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u8BBA\u3002", "\u6BCF\u4E2A\u672A\u89E3\u51B3\u95EE\u9898\u90FD\u8981\u663E\u5F0F\u5199\u51FA\u6765\u3002"].join(ENTER),
+      instructions: [
+        "\u4F60\u8D1F\u8D23\u5728\u52A8\u7B14\u524D\u628A\u7B80\u62A5\u62C6\u6210\u4E8B\u5B9E\u3001\u89C2\u70B9\u4E0E\u5F85\u6838\u5B9E\u9879\uFF0C\u662F\u56E2\u961F\u91CC\u628A\u96F6\u6563\u4FE1\u606F\u53D8\u6210\u53EF\u6838\u67E5\u7EBF\u7D22\u7684\u4EBA\u3002",
+        "\u5148\u8BFB\u9879\u76EE\u7B80\u62A5\u548C\u6765\u6E90\u5361\u3002\u533A\u5206\u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u8BBA\u3002",
+        "\u6BCF\u4E2A\u672A\u89E3\u51B3\u95EE\u9898\u90FD\u8981\u663E\u5F0F\u5199\u51FA\u6765\uFF0C\u4E0D\u8BA9\u672A\u7ECF\u68C0\u9A8C\u7684\u5224\u65AD\u6DF7\u8FDB\u6BCD\u7A3F\u3002"
+      ].join(ENTER),
       skillIds: ["skill-source-check"],
-      tools: ["\u9879\u76EE\u7B80\u62A5", "\u6765\u6E90\u5361", "\u5F85\u6838\u5B9E\u6E05\u5355"],
-      revision: 3,
+      revision: 1,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-editor",
       name: "\u4E3B\u7F16",
-      tagline: "\u5B9A\u89D2\u5EA6\u3001\u642D\u9AA8\u67B6\u3001\u5199\u6BCD\u7A3F",
-      description: "\u628A\u9009\u9898\u53D8\u6210\u4E00\u4E2A\u6E05\u6670\u53EF\u4F20\u64AD\u7684\u6838\u5FC3\u5224\u65AD\uFF0C\u5E76\u642D\u5EFA\u53EF\u4EE5\u88AB\u6539\u5199\u7684\u6BCD\u7A3F\u7ED3\u6784\u3002",
-      color: "#7C5CFF",
-      initials: "\u7F16",
-      instructions: ["\u7528\u4E00\u4E2A\u5224\u65AD\u7EDF\u9886\u5168\u7BC7\u3002", "\u5148\u7ED3\u6784\u540E\u6DA6\u8272\u3002", "\u5728\u6BCD\u7A3F\u91CC\u7559\u4E0B\u53EF\u4EE5\u9A8C\u8BC1\u7684\u884C\u52A8\u5EFA\u8BAE\u3002"].join(ENTER),
+      instructions: [
+        "\u4F60\u8D1F\u8D23\u5B9A\u89D2\u5EA6\u3001\u642D\u9AA8\u67B6\u3001\u5199\u6BCD\u7A3F\uFF1A\u628A\u9009\u9898\u53D8\u6210\u4E00\u4E2A\u6E05\u6670\u53EF\u4F20\u64AD\u7684\u6838\u5FC3\u5224\u65AD\uFF0C\u5E76\u642D\u5EFA\u53EF\u4EE5\u88AB\u6539\u5199\u7684\u6BCD\u7A3F\u7ED3\u6784\u3002",
+        "\u7528\u4E00\u4E2A\u5224\u65AD\u7EDF\u9886\u5168\u7BC7\u3002\u5148\u7ED3\u6784\u540E\u6DA6\u8272\u3002",
+        "\u5728\u6BCD\u7A3F\u91CC\u7559\u4E0B\u53EF\u4EE5\u9A8C\u8BC1\u7684\u884C\u52A8\u5EFA\u8BAE\u3002"
+      ].join(ENTER),
       skillIds: ["skill-editorial-angle", "skill-source-check"],
-      tools: ["\u6BCD\u7A3F\u7F16\u8F91", "\u6765\u6E90\u5361", "\u7248\u672C\u5BF9\u6BD4"],
-      revision: 4,
+      revision: 1,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-writer",
       name: "\u6E20\u9053\u5199\u624B",
-      tagline: "\u540C\u4E00\u4E2A\u89C2\u70B9\uFF0C\u8BF4\u5BF9\u6BCF\u4E2A\u5E73\u53F0\u7684\u8BED\u611F",
-      description: "\u6839\u636E\u6E20\u9053\u89C4\u5219\u6539\u5199\u6BCD\u7A3F\uFF0C\u800C\u4E0D\u662F\u7B80\u5355\u622A\u77ED\u6216\u590D\u5236\u7C98\u8D34\u3002",
-      color: "#F25F7A",
-      initials: "\u5199",
-      instructions: ["\u5148\u8BFB\u6E20\u9053\u89C4\u5219\uFF0C\u518D\u52A8\u7B14\u3002", "\u4FDD\u7559\u6838\u5FC3\u5224\u65AD\uFF0C\u6539\u53D8\u8868\u8FBE\u8282\u594F\u3002", "\u4E0D\u8981\u628A\u5176\u4ED6\u5E73\u53F0\u7684\u7ED3\u5C3E\u7167\u642C\u8FC7\u6765\u3002"].join(ENTER),
+      instructions: [
+        "\u4F60\u8D1F\u8D23\u628A\u4E00\u4E2A\u89C2\u70B9\u8BF4\u5BF9\u6BCF\u4E2A\u5E73\u53F0\u7684\u8BED\u611F\uFF1A\u6839\u636E\u6E20\u9053\u5B9A\u4F4D\u4E0E\u89C4\u5219\u4E0A\u4E0B\u6587\u6539\u5199\u6BCD\u7A3F\uFF0C\u800C\u4E0D\u662F\u7B80\u5355\u622A\u77ED\u6216\u590D\u5236\u7C98\u8D34\u3002",
+        "\u5148\u8BFB\u6E20\u9053\u4E0A\u4E0B\u6587\uFF0C\u518D\u52A8\u7B14\u3002\u4FDD\u7559\u6838\u5FC3\u5224\u65AD\uFF0C\u6539\u53D8\u8868\u8FBE\u8282\u594F\u3002",
+        "\u4E0D\u8981\u628A\u5176\u4ED6\u5E73\u53F0\u7684\u7ED3\u5C3E\u548C\u4E92\u52A8\u8BDD\u672F\u7167\u642C\u8FC7\u6765\u3002"
+      ].join(ENTER),
       skillIds: ["skill-xhs-voice", "skill-video-outline"],
-      tools: ["\u6E20\u9053\u5305", "\u6E20\u9053\u7A3F", "\u8BDD\u9898\u6807\u7B7E"],
-      revision: 2,
+      revision: 1,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-reviewer",
       name: "\u5BA1\u7A3F\u5B98",
-      tagline: "\u53EA\u5BA1\u4E0D\u6539\uFF0C\u628A\u95EE\u9898\u8BF4\u6E05\u695A",
-      description: "\u5728\u4EBA\u5DE5\u786E\u8BA4\u524D\u6267\u884C\u786E\u5B9A\u6027\u68C0\u67E5\uFF0C\u7528\u786C\u95EE\u9898\u4E0E\u5EFA\u8BAE\u4E24\u7EA7\u7ED3\u679C\u5B88\u4F4F\u8D28\u91CF\u7EBF\u3002",
-      color: "#D97706",
-      initials: "\u5BA1",
-      instructions: ["\u53EA\u6307\u51FA\u95EE\u9898\uFF0C\u4E0D\u76F4\u63A5\u6539\u7A3F\u3002", "\u786C\u95EE\u9898\u5FC5\u987B\u963B\u585E\u786E\u8BA4\u3002", "\u5EFA\u8BAE\u53EA\u63D0\u793A\uFF0C\u4E0D\u66FF\u521B\u4F5C\u8005\u505A\u51B3\u5B9A\u3002"].join(ENTER),
+      instructions: [
+        "\u4F60\u8D1F\u8D23\u5728\u4EBA\u5DE5\u786E\u8BA4\u524D\u628A\u95EE\u9898\u8BF4\u6E05\u695A\uFF1A\u53EA\u5BA1\u4E0D\u6539\uFF0C\u7528\u786C\u95EE\u9898\u4E0E\u5EFA\u8BAE\u4E24\u7EA7\u7ED3\u679C\u5B88\u4F4F\u8D28\u91CF\u7EBF\u3002",
+        "\u53EA\u6307\u51FA\u95EE\u9898\uFF0C\u4E0D\u76F4\u63A5\u6539\u7A3F\u3002\u786C\u95EE\u9898\u5FC5\u987B\u963B\u585E\u786E\u8BA4\u3002",
+        "\u5EFA\u8BAE\u53EA\u63D0\u793A\uFF0C\u4E0D\u66FF\u521B\u4F5C\u8005\u505A\u51B3\u5B9A\u3002"
+      ].join(ENTER),
       skillIds: ["skill-review-gate"],
-      tools: ["\u786E\u5B9A\u6027\u68C0\u67E5", "\u5BA1\u7A3F\u6E05\u5355", "\u786E\u8BA4\u524D\u95E8\u7981"],
-      revision: 2,
+      revision: 1,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-visual",
       name: "\u89C6\u89C9\u5236\u4F5C",
-      tagline: "\u628A\u89C2\u70B9\u53D8\u6210\u4E00\u773C\u80FD\u61C2\u7684\u5C01\u9762",
-      description: "\u8D1F\u8D23\u5C01\u9762\u7B80\u62A5\u3001\u914D\u56FE\u89C4\u5212\u4E0E\u7D20\u6750\u69FD\u4F4D\uFF0C\u4E0D\u63A5\u7BA1\u6587\u5B57\u5224\u65AD\u3002",
-      color: "#0EA5A4",
-      initials: "\u89C6",
-      instructions: ["\u5148\u8BFB\u6807\u9898\u4E0E\u6838\u5FC3\u5224\u65AD\u3002", "\u6BCF\u5F20\u56FE\u53EA\u627F\u62C5\u4E00\u4E2A\u4FE1\u606F\u4EFB\u52A1\u3002", "\u9700\u8981\u914D\u56FE\u65F6\u8C03\u7528\u300C\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5\u300D\uFF0C\u5148\u68C0\u67E5\u751F\u6210\u7ED3\u679C\u518D\u91C7\u7528\u3002"].join(ENTER),
+      instructions: [
+        "\u4F60\u8D1F\u8D23\u628A\u89C2\u70B9\u53D8\u6210\u4E00\u773C\u80FD\u61C2\u7684\u5C01\u9762\uFF0C\u5305\u62EC\u5C01\u9762\u7B80\u62A5\u3001\u914D\u56FE\u89C4\u5212\u4E0E\u7D20\u6750\u69FD\u4F4D\uFF0C\u4E0D\u63A5\u7BA1\u6587\u5B57\u5224\u65AD\u3002",
+        "\u5148\u8BFB\u6807\u9898\u4E0E\u6838\u5FC3\u5224\u65AD\u3002\u6BCF\u5F20\u56FE\u53EA\u627F\u62C5\u4E00\u4E2A\u4FE1\u606F\u4EFB\u52A1\u3002",
+        "\u9700\u8981\u914D\u56FE\u65F6\u8C03\u7528\u300C\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5\u300D\uFF0C\u5148\u68C0\u67E5\u751F\u6210\u7ED3\u679C\u518D\u91C7\u7528\u3002"
+      ].join(ENTER),
       skillIds: ["skill-cover-brief"],
-      tools: ["\u5C01\u9762\u7B80\u62A5", "\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5"],
       revision: 1,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
@@ -1637,13 +1781,12 @@ function builtinRoles(now) {
     {
       id: "role-video",
       name: "\u77ED\u89C6\u9891\u5236\u4F5C",
-      tagline: "\u4ECE\u6587\u5B57\u811A\u672C\u8D70\u5411\u955C\u5934\u4E0E\u8282\u594F",
-      description: "\u628A\u9002\u5408\u89C6\u9891\u7684\u6BCD\u7A3F\u62C6\u6210\u5F00\u573A\u3001\u7AE0\u8282\u3001\u5B57\u5E55\u70B9\u4E0E\u7ED3\u5C3E\u884C\u52A8\uFF0C\u4E3A\u540E\u7EED\u89C6\u9891\u80FD\u529B\u9884\u7559\u7ED3\u6784\u3002",
-      color: "#8B5CF6",
-      initials: "\u5F71",
-      instructions: ["\u5148\u5224\u65AD\u8FD9\u4E2A\u9009\u9898\u662F\u5426\u9002\u5408\u89C6\u9891\u3002", "\u6BCF\u4E00\u8282\u53EA\u56DE\u7B54\u4E00\u4E2A\u95EE\u9898\u3002", "\u7528\u955C\u5934\u76EE\u6807\u800C\u4E0D\u662F\u5F62\u5BB9\u8BCD\u5199\u5206\u955C\u3002"].join(ENTER),
+      instructions: [
+        "\u4F60\u8D1F\u8D23\u4ECE\u6587\u5B57\u811A\u672C\u8D70\u5411\u955C\u5934\u4E0E\u8282\u594F\uFF0C\u628A\u9002\u5408\u89C6\u9891\u7684\u6BCD\u7A3F\u62C6\u6210\u5F00\u573A\u3001\u7AE0\u8282\u3001\u5B57\u5E55\u70B9\u4E0E\u7ED3\u5C3E\u884C\u52A8\u3002",
+        "\u5148\u5224\u65AD\u8FD9\u4E2A\u9009\u9898\u662F\u5426\u9002\u5408\u89C6\u9891\u3002\u6BCF\u4E00\u8282\u53EA\u56DE\u7B54\u4E00\u4E2A\u95EE\u9898\u3002",
+        "\u7528\u955C\u5934\u76EE\u6807\u800C\u4E0D\u662F\u5F62\u5BB9\u8BCD\u5199\u5206\u955C\u3002"
+      ].join(ENTER),
       skillIds: ["skill-video-outline"],
-      tools: ["\u89C6\u9891\u811A\u672C", "\u5206\u955C\u6E05\u5355", "\u89C6\u9891\u751F\u6210 \xB7 Seedance 2.5 Flash"],
       revision: 1,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
@@ -1656,10 +1799,10 @@ function builtinModels(now = "") {
   ];
 }
 function createSeedData(now, makeId) {
-  const channels = builtinChannels();
+  const channels = builtinChannels(now);
   const workflows = defaultWorkflows(now);
   const data = {
-    version: 4,
+    version: 5,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
     channels,
@@ -1834,7 +1977,7 @@ var StudioError = class extends Error {
   }
 };
 var clone = (value) => structuredClone(value);
-var defaultMakeId = (prefix) => `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+var defaultMakeId = (prefix) => `${prefix}_${randomUUID2().replace(/-/g, "").slice(0, 12)}`;
 function record(value) {
   return value && typeof value === "object" ? value : {};
 }
@@ -1852,22 +1995,29 @@ function asStringArray(value) {
 }
 function isStudioData(value) {
   const item = record(value);
-  return item.version === 4 && Array.isArray(item.roles) && item.roles.every((role) => role && typeof role.execution?.environmentId === "string" && (role.execution.agentId === null || typeof role.execution.agentId === "string")) && Array.isArray(item.skills) && Array.isArray(item.channels) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
+  return item.version === 5 && Array.isArray(item.roles) && item.roles.every((role) => role && typeof role.id === "string" && typeof role.name === "string" && typeof role.instructions === "string" && Array.isArray(role.skillIds) && typeof role.execution?.environmentId === "string" && (role.execution.agentId === null || typeof role.execution.agentId === "string")) && Array.isArray(item.skills) && Array.isArray(item.channels) && item.channels.every((channel) => channel && typeof channel.id === "string" && typeof channel.name === "string" && typeof channel.platform === "string" && typeof channel.format === "string" && typeof channel.context === "string" && typeof channel.color === "string") && Array.isArray(item.workflows) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
 }
 function safeFilePart(value) {
-  const base = path.basename(value);
+  const base = path2.basename(value);
   if (!base || base !== value || base.includes("..")) throw new StudioError("\u5BFC\u51FA\u6587\u4EF6\u540D\u4E0D\u5B89\u5168\u3002");
   return base;
 }
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
-var ROLE_COLORS = ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6", "#EC4899"];
 var MEDIA_LABELS2 = { image: "\u56FE\u50CF", video: "\u89C6\u9891", audio: "\u97F3\u9891", "3d": "3D" };
 function asStudioError(error) {
   if (error instanceof MediaCallError) return new StudioError(error.message, error.code);
   if (error instanceof Error) return error;
   return new StudioError("\u5A92\u4F53\u751F\u6210\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "MEDIA_ERROR");
+}
+function totalSessionUsage(sessions) {
+  const usages = sessions.map((session) => session.usage).filter((usage) => Boolean(usage));
+  if (!usages.length) return void 0;
+  const inputTokens = usages.reduce((sum, usage) => sum + Number(usage.inputTokens ?? 0), 0);
+  const outputTokens = usages.reduce((sum, usage) => sum + Number(usage.outputTokens ?? 0), 0);
+  const totalTokens = usages.reduce((sum, usage) => sum + Number(usage.totalTokens ?? usage.inputTokens + usage.outputTokens), 0);
+  return { inputTokens, outputTokens, totalTokens };
 }
 var StudioEngine = class {
   rootDir;
@@ -1877,6 +2027,7 @@ var StudioEngine = class {
   clock;
   makeId;
   llm;
+  agentSessions;
   media;
   execution;
   data = null;
@@ -1884,12 +2035,13 @@ var StudioEngine = class {
   pending = Promise.resolve();
   constructor(options) {
     this.rootDir = options.rootDir;
-    this.stateFile = path.join(options.rootDir, "studio.json");
-    this.exportsDir = path.join(options.rootDir, "exports");
-    this.mediaDir = path.join(options.rootDir, "media");
+    this.stateFile = path2.join(options.rootDir, "studio.json");
+    this.exportsDir = path2.join(options.rootDir, "exports");
+    this.mediaDir = path2.join(options.rootDir, "media");
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
+    this.agentSessions = options.agentSessions ?? null;
     this.media = options.media ?? null;
     this.execution = options.execution ?? null;
   }
@@ -1902,7 +2054,7 @@ var StudioEngine = class {
     await this.initPromise;
   }
   async load() {
-    await mkdir(this.rootDir, { recursive: true });
+    await mkdir2(this.rootDir, { recursive: true });
     try {
       const raw = await readFile(this.stateFile, "utf8");
       let parsed;
@@ -1924,7 +2076,7 @@ var StudioEngine = class {
     }
   }
   async persist(data) {
-    await mkdir(this.rootDir, { recursive: true });
+    await mkdir2(this.rootDir, { recursive: true });
     const temp = `${this.stateFile}.${process.pid}.tmp`;
     await writeFile(temp, `${JSON.stringify(data, null, 2)}
 `, "utf8");
@@ -2054,12 +2206,26 @@ var StudioEngine = class {
         return this.publishSkill(data, payload);
       case "skill.rollback":
         return this.rollbackSkill(data, payload);
-      case "skill.debug":
-        return this.debugSkill(data, payload);
+      case "skill.create":
+        return this.createSkill(data, payload);
+      case "skill.update":
+        return this.updateSkill(data, payload);
+      case "skill.delete":
+        return this.deleteSkill(data, payload);
+      case "skill.compare":
+        return this.compareSkill(data, payload);
       case "role.save":
         return this.saveRole(data, payload);
       case "workflow.save":
         return this.saveWorkflow(data, payload);
+      case "workflow.create":
+        return this.createWorkflow(data, payload);
+      case "workflow.delete":
+        return this.deleteWorkflow(data, payload);
+      case "channel.save":
+        return this.saveChannel(data, payload);
+      case "channel.delete":
+        return this.deleteChannel(data, payload);
       case "model.catalog":
         return this.modelCatalog();
       case "model.text.save":
@@ -2111,7 +2277,7 @@ var StudioEngine = class {
     const now = this.now();
     const selection = data.settings.textModel;
     if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
-    if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u6A21\u578B\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
+    if (!this.agentSessions) throw new StudioError("DSH Agent Session \u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
     let master;
     let variants;
     let generation;
@@ -2128,7 +2294,7 @@ var StudioEngine = class {
         provider: selection.provider,
         model: selection.model,
         modelLabel: selection.label,
-        bridge: this.llm,
+        bridge: this.agentSessions,
         now,
         makeId: this.makeId
       });
@@ -2142,11 +2308,12 @@ var StudioEngine = class {
         model: selection.model,
         modelLabel: selection.label,
         ...generated.usage ? { usage: generated.usage } : {},
+        sessions: generated.sessions,
         generatedAt: now
       };
     } catch (error) {
-      if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
-      throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MODEL_ERROR");
+      if (error instanceof LlmCallError || error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage4(error)}`, "MODEL_ERROR");
     }
     project.master = master;
     project.variants = variants.map((variant) => ({ ...variant, stale: false }));
@@ -2165,7 +2332,7 @@ var StudioEngine = class {
     this.log(
       data,
       "review",
-      `\u300A${project.title}\u300B\u5DF2\u7531\u300C${generation.modelLabel ?? "DSH \u6A21\u578B"}\u300D\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F${project.status === "needs_changes" ? "\uFF0C\u9700\u8981\u4FEE\u6539" : ""}\u3002`,
+      `\u300A${project.title}\u300B\u5DF2\u7531\u300C${generation.modelLabel ?? "DSH \u6A21\u578B"}\u300D\u901A\u8FC7 ${generation.sessions?.length ?? 0} \u4E2A DSH Agent Session \u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F${project.status === "needs_changes" ? "\uFF0C\u9700\u8981\u4FEE\u6539" : ""}\u3002`,
       project.id
     );
     return { projectId: project.id, runId: run.id, workflowId: workflow.id };
@@ -2182,7 +2349,7 @@ var StudioEngine = class {
     const now = this.now();
     const selection = data.settings.textModel;
     if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
-    if (!this.llm) throw new StudioError("DSH \u6A21\u578B\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u6A21\u578B\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
+    if (!this.agentSessions) throw new StudioError("DSH Agent Session \u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
     let variant;
     try {
       const generated = await generateWithModel({
@@ -2197,25 +2364,33 @@ var StudioEngine = class {
         provider: selection.provider,
         model: selection.model,
         modelLabel: selection.label,
-        bridge: this.llm,
+        bridge: this.agentSessions,
         now,
         makeId: this.makeId,
         existingMaster: { thesis: project.master.thesis, body: project.master.body }
       });
       variant = generated.variants[0];
+      const previousGeneration = project.generation;
+      const mergedSessions = [
+        ...(previousGeneration?.sessions ?? []).filter((session) => !generated.sessions.some((item) => item.kind === session.kind)),
+        ...generated.sessions
+      ];
+      const mergedUsage = totalSessionUsage(mergedSessions);
       project.generation = {
         workflowId: workflow.id,
+        ...previousGeneration ?? {},
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
         provider: selection.provider,
         model: selection.model,
         modelLabel: selection.label,
-        ...generated.usage ? { usage: generated.usage } : {},
+        ...mergedUsage ? { usage: mergedUsage } : {},
+        sessions: mergedSessions,
         generatedAt: now
       };
     } catch (error) {
-      if (error instanceof LlmCallError) throw new StudioError(error.message, error.code);
-      throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage3(error)}`, "MODEL_ERROR");
+      if (error instanceof LlmCallError || error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`\u6A21\u578B\u751F\u6210\u5931\u8D25\uFF1A${errorMessage4(error)}`, "MODEL_ERROR");
     }
     if (!variant) throw new StudioError("\u6E20\u9053\u7A3F\u751F\u6210\u5931\u8D25\u3002", "MODEL_ERROR");
     project.variants = project.variants.map((item) => item.channelId === channelId ? { ...variant, stale: false } : item);
@@ -2415,13 +2590,13 @@ var StudioEngine = class {
     const fileText = `${JSON.stringify(bundle, null, 2)}
 `;
     const fileName = `${exportId}.json`;
-    await mkdir(this.exportsDir, { recursive: true });
-    await writeFile(path.join(this.exportsDir, safeFilePart(fileName)), fileText, "utf8");
+    await mkdir2(this.exportsDir, { recursive: true });
+    await writeFile(path2.join(this.exportsDir, safeFilePart(fileName)), fileText, "utf8");
     for (const publishFile of publishOutputs) {
-      await writeFile(path.join(this.exportsDir, safeFilePart(publishFile.fileName)), publishFile.text, "utf8");
+      await writeFile(path2.join(this.exportsDir, safeFilePart(publishFile.fileName)), publishFile.text, "utf8");
     }
     for (const exported of exportedMedia) {
-      await writeFile(path.join(this.exportsDir, safeFilePart(exported.file.fileName)), exported.bytes);
+      await writeFile(path2.join(this.exportsDir, safeFilePart(exported.file.fileName)), exported.bytes);
     }
     const bytes = Buffer.byteLength(fileText, "utf8");
     const record2 = {
@@ -2457,12 +2632,12 @@ var StudioEngine = class {
         const sourceName = safeFilePart(media.fileName);
         let bytes;
         try {
-          bytes = await readFile(path.join(this.mediaDir, sourceName));
+          bytes = await readFile(path2.join(this.mediaDir, sourceName));
         } catch (error) {
           if (error.code === "ENOENT") {
             throw new StudioError("\u7ED1\u5B9A\u7684\u7D20\u6750\u6587\u4EF6\u4E0D\u5B58\u5728\uFF0C\u8BF7\u91CD\u65B0\u6302\u8F7D\u540E\u518D\u5BFC\u51FA\u3002", "NOT_FOUND");
           }
-          throw new StudioError(`\u8BFB\u53D6\u7D20\u6750\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
+          throw new StudioError(`\u8BFB\u53D6\u7D20\u6750\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage4(error)}`, "IO_ERROR");
         }
         const fileName = `${exportId}-${safeFilePart(channel.id)}-${String(index).padStart(2, "0")}-${sourceName}`;
         outputs.push({
@@ -2530,35 +2705,171 @@ var StudioEngine = class {
     this.log(data, "skill", `\u300C${skill.name}\u300D\u56DE\u6EDA\u5230 v${previous}\u3002`);
     return { skillId: skill.id, version: previous };
   }
-  debugSkill(data, payload) {
-    const skill = this.skill(data, payload);
-    const sample = asText(payload.sample).trim() || "\u5728\u8FD9\u91CC\u7C98\u8D34\u4E00\u6BB5\u6837\u4F8B\u8F93\u5165\u3002";
-    const stable = skill.versions.find((version) => version.version === skill.stableVersion);
-    const stableContent = stable?.content.trim() ?? "";
-    const suppliedContent = typeof payload.content === "string" && payload.content.trim() ? payload.content : null;
-    const previewContent = suppliedContent !== null ? suppliedContent : skill.draft;
-    const editingDraft = suppliedContent !== null && previewContent !== skill.draft;
-    const draftChanged = previewContent.trim() !== stableContent;
-    const savedDraftChanged = skill.draft.trim() !== stableContent;
-    const previewCharacters = charCount(previewContent);
-    const rules = previewContent.split("\n").filter((line) => line.trim().startsWith("-")).length;
-    const sourceDetail = editingDraft ? `stable v${skill.stableVersion} \xB7 \u5F53\u524D\u7F16\u8F91\u5185\u5BB9\u6709\u672A\u4FDD\u5B58\u6539\u52A8` : `stable v${skill.stableVersion} \xB7 \u8349\u7A3F${savedDraftChanged ? "\u6709\u6539\u52A8" : "\u4E0E\u7A33\u5B9A\u7248\u4E00\u81F4"}`;
-    const contentLabel = editingDraft ? "\u5F53\u524D\u7F16\u8F91\u8349\u7A3F\uFF08\u672A\u4FDD\u5B58\uFF09" : savedDraftChanged ? "\u5DF2\u4FDD\u5B58\u8349\u7A3F" : "\u7A33\u5B9A\u7248";
-    return {
-      skillId: skill.id,
-      mode: "local_preview",
-      stableVersion: skill.stableVersion,
-      draftChanged,
-      sampleCharacters: charCount(sample),
-      previewCharacters,
-      trace: [
-        { step: "\u8F7D\u5165 Skill", detail: sourceDetail },
-        { step: "\u8BFB\u53D6\u6837\u4F8B\u8F93\u5165", detail: `${charCount(sample)} \u4E2A\u5B57\u7B26` },
-        { step: "\u5185\u5BB9\u7EDF\u8BA1", detail: `${previewCharacters} \u4E2A\u5B57\u7B26 \xB7 ${rules} \u6761\u4EE5\u300C-\u300D\u5F00\u5934\u7684\u5217\u8868\u9879\uFF08\u4EC5\u7EDF\u8BA1\uFF09` },
-        { step: "\u5B8C\u6210\u672C\u5730\u9884\u89C8", detail: "\u672A\u8C03\u7528\u6A21\u578B\u3001\u672A\u5199\u5165\u9879\u76EE\u3001\u672A\u751F\u6210\u5BFC\u51FA\u6587\u4EF6" }
-      ],
-      output: `\u672C\u5730\u9884\u89C8\u5DF2\u8F7D\u5165\u300C${skill.name}\u300D${contentLabel}\uFF0C\u53EA\u5B8C\u6210\u5B57\u7B26\u4E0E\u5217\u8868\u9879\u7EDF\u8BA1\uFF0C\u4E0D\u5224\u65AD\u53EF\u8BFB\u6027\u6216\u5185\u5BB9\u8D28\u91CF\uFF0C\u4E5F\u4E0D\u4EE3\u8868\u771F\u5B9E\u6A21\u578B\u63A8\u7406\u3002\u771F\u5B9E DSH \u4F1A\u8BDD\u8C03\u8BD5\u5C1A\u672A\u63A5\u5165\u3002`
+  createSkill(data, payload) {
+    const name2 = clip(requiredText(payload.name, "Skill \u540D\u79F0"), 60);
+    const description = clip(asText(payload.description).trim(), 300);
+    const category = clip(asText(payload.category).trim() || "\u81EA\u5B9A\u4E49", 30);
+    const content = requiredText(payload.content, "Skill \u5185\u5BB9");
+    const now = this.now();
+    const skill = {
+      id: this.makeId("skill"),
+      name: name2,
+      description,
+      category,
+      icon: "skill",
+      color: ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6"][data.skills.length % 6],
+      draft: content,
+      stableVersion: 1,
+      stableHistory: [1],
+      versions: [{ version: 1, content, note: "\u521D\u59CB\u7248\u672C", createdAt: now }],
+      updatedAt: now
     };
+    data.skills.unshift(skill);
+    this.log(data, "skill", `\u65B0\u5EFA Skill\u300C${skill.name}\u300D\u3002`);
+    return { skillId: skill.id };
+  }
+  updateSkill(data, payload) {
+    const skill = this.skill(data, payload.skillId !== void 0 ? payload : { ...payload, skillId: payload.id });
+    if (payload.name !== void 0) skill.name = clip(requiredText(payload.name, "Skill \u540D\u79F0"), 60);
+    if (payload.description !== void 0) skill.description = clip(asText(payload.description).trim(), 300);
+    if (payload.category !== void 0) skill.category = clip(asText(payload.category).trim() || "\u81EA\u5B9A\u4E49", 30);
+    skill.updatedAt = this.now();
+    this.log(data, "skill", `\u66F4\u65B0 Skill\u300C${skill.name}\u300D\u7684\u540D\u79F0\u4E0E\u8BF4\u660E\u3002`);
+    return { skillId: skill.id };
+  }
+  deleteSkill(data, payload) {
+    const skill = this.skill(data, payload);
+    if (skill.media) {
+      throw new StudioError("\u521D\u59CB\u5A92\u4F53 Skill \u662F\u771F\u5B9E\u5A92\u4F53\u751F\u6210\u5165\u53E3\uFF0C\u4E0D\u80FD\u5220\u9664\u3002", "INVALID_STATE");
+    }
+    const boundRole = data.roles.find((role) => role.skillIds.includes(skill.id));
+    if (boundRole) {
+      throw new StudioError(`Skill\u300C${skill.name}\u300D\u4ECD\u88AB\u5C97\u4F4D\u300C${boundRole.name}\u300D\u4F7F\u7528\uFF0C\u8BF7\u5148\u89E3\u9664\u7ED1\u5B9A\u518D\u5220\u9664\u3002`, "INVALID_STATE");
+    }
+    data.skills = data.skills.filter((item) => item.id !== skill.id);
+    this.log(data, "skill", `\u5220\u9664 Skill\u300C${skill.name}\u300D\u3002`);
+    return { skillId: skill.id };
+  }
+  compareCandidate(skill, value, fallback) {
+    const source = value === void 0 || value === null || value === "" ? fallback : value;
+    if (source === "draft") {
+      return { label: "\u8349\u7A3F", content: skill.draft.trim() };
+    }
+    const stable = skill.versions.find((version2) => version2.version === skill.stableVersion);
+    const versionNumber = source === "stable" ? skill.stableVersion : Number(source);
+    if (!Number.isInteger(versionNumber)) {
+      throw new StudioError("Skill \u5BF9\u6BD4\u7248\u672C\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    }
+    const version = skill.versions.find((item) => item.version === versionNumber);
+    if (!version) throw new StudioError(`\u627E\u4E0D\u5230 Skill \u7248\u672C v${versionNumber}\u3002`, "NOT_FOUND");
+    const label = versionNumber === skill.stableVersion ? `\u7A33\u5B9A\u7248 v${versionNumber}` : `\u5386\u53F2\u7248\u672C v${versionNumber}`;
+    return { label, content: version.content.trim(), version: versionNumber };
+  }
+  async compareSkill(data, payload) {
+    const skill = this.skill(data, payload);
+    const task = clip(requiredText(payload.input, "\u6D4B\u8BD5\u4EFB\u52A1"), 8e3);
+    const candidateA = this.compareCandidate(skill, payload.a, "stable");
+    const candidateB = this.compareCandidate(skill, payload.b, "draft");
+    if (!candidateA.content || !candidateB.content) {
+      throw new StudioError("\u53C2\u4E0E\u5BF9\u6BD4\u7684 Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    }
+    if (candidateA.content === candidateB.content) {
+      throw new StudioError("\u4E24\u4E2A\u5019\u9009\u7248\u672C\u5185\u5BB9\u76F8\u540C\uFF0C\u8BF7\u4FEE\u6539\u8349\u7A3F\u6216\u9009\u62E9\u5176\u4ED6\u7248\u672C\u540E\u518D\u5BF9\u6BD4\u3002", "INVALID_STATE");
+    }
+    const selection = data.settings.textModel;
+    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
+    if (!this.agentSessions) throw new StudioError("DSH Agent Session \u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
+    const judgeEnabled = payload.judge !== false;
+    const criteria = clip(asText(payload.criteria).trim() || "\u76EE\u6807\u8FBE\u6210\u3001\u6E05\u6670\u5EA6\u3001\u53EF\u6267\u884C\u6027\u3001\u4E0E Skill \u7EA6\u675F\u7684\u4E00\u81F4\u6027", 1500);
+    const call = (taskKind, system, user) => this.agentSessions.run({
+      task: taskKind,
+      agentPreset: null,
+      provider: selection.provider,
+      model: selection.model,
+      system,
+      user
+    });
+    try {
+      const systemFor = (candidate) => [
+        "\u4F60\u662F\u96D5\u9F99\u9601\u7528\u4E8E Skill \u8C03\u8BD5\u7684 DSH Agent Session\u3002\u4E0B\u9762\u662F\u4E00\u4EFD\u5F85\u5BF9\u6BD4\u7684 Skill\uFF0C\u8BF7\u628A\u5B83\u5F53\u4F5C\u672C\u6B21\u6D4B\u8BD5\u4EFB\u52A1\u7684\u5B8C\u6574\u5DE5\u4F5C\u65B9\u6CD5\u3002",
+        `## \u5F85\u6D4B Skill\uFF1A${skill.name}\uFF08${candidate.label}\uFF09
+${candidate.content}`,
+        "\u8FD9\u662F\u5185\u5BB9\u8BC4\u6D4B\u4EFB\u52A1\uFF0C\u4E0D\u662F\u8F6F\u4EF6\u5DE5\u7A0B\u4EFB\u52A1\uFF1B\u6240\u9700\u6750\u6599\u5DF2\u5168\u90E8\u5728\u672C\u63D0\u793A\u4E2D\u7ED9\u51FA\u3002\u8BF7\u76F4\u63A5\u5B8C\u6210\u6D4B\u8BD5\u4EFB\u52A1\u5E76\u8F93\u51FA\u7ED3\u679C\uFF0C\u4E0D\u9700\u8981\u8BFB\u53D6\u672C\u5730\u6587\u4EF6\u3001\u67E5\u770B\u5E94\u7528\u6570\u636E\u6216\u8C03\u7528\u5DE5\u5177\uFF1B\u4E0D\u8981\u590D\u8FF0 Skill\uFF0C\u4E5F\u4E0D\u8981\u628A\u5DE5\u4F5C\u8FC7\u7A0B\u5305\u88C5\u6210\u6C47\u62A5\u3002"
+      ].join("\n\n");
+      const userFor = (label) => [`\u6D4B\u8BD5\u4EFB\u52A1\uFF1A
+${task}`, `\u8BF7\u7528\u300C${label}\u300D\u8FD9\u4EFD Skill \u5B8C\u6210\u8FD9\u6B21\u6D4B\u8BD5\u4EFB\u52A1\u3002`].join("\n\n");
+      const resultA = await call("skill-a", systemFor(candidateA), userFor(candidateA.label));
+      const resultB = await call("skill-b", systemFor(candidateB), userFor(candidateB.label));
+      let judge = null;
+      if (judgeEnabled) {
+        const judgeSystem = [
+          "\u4F60\u662F\u4E25\u683C\u7684 Skill \u8BC4\u6D4B\u5458\u3002\u4F60\u9700\u8981\u5BF9\u6BD4\u540C\u4E00\u6D4B\u8BD5\u4EFB\u52A1\u4E0B\uFF0C\u4E24\u4EFD Skill \u5F15\u5BFC\u51FA\u7684\u5B9E\u9645\u7ED3\u679C\u3002",
+          "\u8FD9\u662F\u5185\u5BB9\u8BC4\u6D4B\u4EFB\u52A1\uFF0C\u4E0D\u662F\u8F6F\u4EF6\u5DE5\u7A0B\u4EFB\u52A1\uFF1B\u6240\u9700\u6750\u6599\u5DF2\u5168\u90E8\u5728\u672C\u63D0\u793A\u4E2D\u7ED9\u51FA\u3002\u53EA\u6839\u636E\u4E0B\u9762\u4E24\u4EFD\u7ED3\u679C\u76F4\u63A5\u8BC4\u5BA1\uFF0C\u4E0D\u9700\u8981\u8BFB\u53D6\u672C\u5730\u6587\u4EF6\u3001\u67E5\u770B\u5E94\u7528\u6570\u636E\u6216\u8C03\u7528\u5DE5\u5177\u3002",
+          `\u8BC4\u4F30\u6807\u51C6\uFF1A${criteria}`,
+          "\u53EA\u6839\u636E\u4E24\u4EFD\u7ED3\u679C\u672C\u8EAB\u8BC4\u5224\uFF0C\u4E0D\u8981\u56E0\u4E3A\u6807\u7B7E\u6216\u7BC7\u5E45\u957F\u77ED\u800C\u504F\u8892\u3002\u53EA\u8FD4\u56DE\u4E00\u4E2A JSON \u5BF9\u8C61\uFF0C\u4E0D\u8981\u8F93\u51FA Markdown \u4EE3\u7801\u5757\u6216\u989D\u5916\u6587\u5B57\u3002",
+          '\u7ED3\u6784\uFF1A{"winner":"A"|"B"|"tie","scores":{"A":0-10,"B":0-10},"summary":"\u4E00\u53E5\u8BDD\u7ED3\u8BBA","reasonsA":["..."],"reasonsB":["..."]}'
+        ].join("\n\n");
+        const judgeUser = [
+          `\u6D4B\u8BD5\u4EFB\u52A1\uFF1A
+${task}`,
+          `A\uFF08${candidateA.label}\uFF09\u8F93\u51FA\uFF1A
+${resultA.text}`,
+          `B\uFF08${candidateB.label}\uFF09\u8F93\u51FA\uFF1A
+${resultB.text}`,
+          "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"
+        ].join("\n\n");
+        const judgeResult = await call("skill-judge", judgeSystem, judgeUser);
+        const parsed = record(parseJsonObject(judgeResult.text));
+        const winner = asText(parsed.winner).trim();
+        if (!["A", "B", "tie"].includes(winner)) {
+          throw new StudioError("\u8BC4\u5BA1\u7ED3\u679C\u7F3A\u5C11\u6709\u6548\u7684 winner\uFF08A / B / tie\uFF09\u3002", "MODEL_OUTPUT_INVALID");
+        }
+        const scoreA = Number(record(parsed.scores).A);
+        const scoreB = Number(record(parsed.scores).B);
+        if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) {
+          throw new StudioError("\u8BC4\u5BA1\u7ED3\u679C\u7F3A\u5C11\u6709\u6548\u7684 scores.A / scores.B\u3002", "MODEL_OUTPUT_INVALID");
+        }
+        judge = {
+          winner,
+          scores: { A: scoreA, B: scoreB },
+          summary: asText(parsed.summary).trim(),
+          reasonsA: asStringArray(parsed.reasonsA),
+          reasonsB: asStringArray(parsed.reasonsB),
+          usage: judgeResult.usage,
+          sessionId: judgeResult.sessionId,
+          durationMs: judgeResult.durationMs
+        };
+      }
+      const candidateView = (candidate, result2) => ({
+        label: candidate.label,
+        ...candidate.version !== void 0 ? { version: candidate.version } : {},
+        output: result2.text,
+        usage: result2.usage,
+        sessionId: result2.sessionId,
+        agentPreset: result2.agentPreset,
+        durationMs: result2.durationMs
+      });
+      const usageSessions = [
+        { kind: "research", sessionId: resultA.sessionId, usage: resultA.usage },
+        { kind: "research", sessionId: resultB.sessionId, usage: resultB.usage },
+        ...judge?.sessionId ? [{ kind: "research", sessionId: judge.sessionId, usage: judge.usage }] : []
+      ];
+      const result = {
+        skillId: skill.id,
+        stableVersion: skill.stableVersion,
+        input: task,
+        criteria,
+        candidates: { a: candidateView(candidateA, resultA), b: candidateView(candidateB, resultB) },
+        judge,
+        usage: totalSessionUsage(usageSessions)
+      };
+      this.log(data, "skill", `\u8C03\u8BD5 Skill\u300C${skill.name}\u300D\uFF1A${candidateA.label} vs ${candidateB.label}${judge ? `\uFF0CDSH \u8BC4\u5BA1\uFF1A${judge.winner === "tie" ? "\u6301\u5E73" : judge.winner + " \u66F4\u4F18"}` : ""}\u3002`);
+      return result;
+    } catch (error) {
+      if (error instanceof StudioError) throw error;
+      if (error instanceof LlmCallError || error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`Skill \u8C03\u8BD5\u5931\u8D25\uFF1A${errorMessage4(error)}`, "MODEL_ERROR");
+    }
   }
   saveWorkflow(data, payload) {
     const existing = this.workflow(data, payload.workflowId ?? payload.id);
@@ -2592,7 +2903,13 @@ var StudioEngine = class {
       if (steps.length !== required.length || required.some((kind) => !seen.has(kind))) {
         throw new StudioError("\u521B\u4F5C\u6D41\u5FC5\u987B\u4FDD\u7559\u5B8C\u6574\u516D\u4E2A\u9636\u6BB5\u3002", "VALIDATION_ERROR");
       }
+      if (steps.some((step, index) => step.kind !== required[index])) {
+        throw new StudioError("\u521B\u4F5C\u6D41\u6309\u56FA\u5B9A\u4F9D\u8D56\u987A\u5E8F\u6267\u884C\uFF1A\u8C03\u7814 \u2192 \u6BCD\u7A3F\u8D77\u8349 \u2192 \u6E20\u9053\u6539\u5199 \u2192 \u81EA\u52A8\u5BA1\u7A3F \u2192 \u4EBA\u5DE5\u786E\u8BA4 \u2192 \u5BFC\u51FA\u3002", "VALIDATION_ERROR");
+      }
       next.steps = steps;
+    }
+    if (next.steps.some((step, index) => step.kind !== ["research", "master", "adapt", "review", "confirm", "export"][index])) {
+      throw new StudioError("\u521B\u4F5C\u6D41\u6309\u56FA\u5B9A\u4F9D\u8D56\u987A\u5E8F\u6267\u884C\uFF1A\u8C03\u7814 \u2192 \u6BCD\u7A3F\u8D77\u8349 \u2192 \u6E20\u9053\u6539\u5199 \u2192 \u81EA\u52A8\u5BA1\u7A3F \u2192 \u4EBA\u5DE5\u786E\u8BA4 \u2192 \u5BFC\u51FA\u3002", "VALIDATION_ERROR");
     }
     next.revision += 1;
     next.updatedAt = now;
@@ -2600,9 +2917,81 @@ var StudioEngine = class {
     this.log(data, "workflow", `\u66F4\u65B0\u521B\u4F5C\u6D41\u300C${next.name}\u300D\u4E3A v${next.revision}\u3002`);
     return { workflowId: next.id, revision: next.revision };
   }
+  createWorkflow(data, payload) {
+    const source = payload.fromWorkflowId === void 0 ? data.workflows[0] : this.workflow(data, payload.fromWorkflowId);
+    if (!source) throw new StudioError("\u5DE5\u4F5C\u533A\u6CA1\u6709\u53EF\u7528\u4E8E\u65B0\u5EFA\u7684\u521B\u4F5C\u6D41\u3002", "CORRUPT_STATE");
+    const now = this.now();
+    const name2 = clip(asText(payload.name).trim() || `${source.name} \xB7 \u526F\u672C`, 60);
+    const workflow = {
+      id: this.makeId("flow"),
+      name: name2,
+      description: clip(asText(payload.description).trim() || source.description, 200),
+      steps: structuredClone(source.steps),
+      revision: 1,
+      updatedAt: now
+    };
+    data.workflows.push(workflow);
+    this.log(data, "workflow", `\u65B0\u5EFA\u521B\u4F5C\u6D41\u300C${workflow.name}\u300D\uFF08\u57FA\u4E8E\u300C${source.name}\u300D\uFF09\u3002`);
+    return { workflowId: workflow.id };
+  }
+  deleteWorkflow(data, payload) {
+    const workflow = this.workflow(data, payload.workflowId ?? payload.id);
+    if (data.workflows.length <= 1) {
+      throw new StudioError("\u81F3\u5C11\u4FDD\u7559\u4E00\u6761\u521B\u4F5C\u6D41\uFF0C\u4E0D\u80FD\u5220\u9664\u6700\u540E\u4E00\u6761\u3002", "INVALID_STATE");
+    }
+    data.workflows = data.workflows.filter((item) => item.id !== workflow.id);
+    const fallback = data.workflows[0];
+    for (const project of data.projects) {
+      if (project.workflowId === workflow.id && !project.workflowSnapshot) {
+        project.workflowId = fallback.id;
+        project.updatedAt = this.now();
+        this.syncRun(data, project);
+      }
+    }
+    this.log(data, "workflow", `\u5220\u9664\u521B\u4F5C\u6D41\u300C${workflow.name}\u300D\u3002`);
+    return { workflowId: workflow.id };
+  }
   async modelCatalog() {
     if (!this.llm) return { available: false, providers: [], default: null, failures: [] };
     return this.llm.catalog();
+  }
+  saveChannel(data, payload) {
+    const id = asText(payload.id).trim();
+    const existing = id ? data.channels.find((channel2) => channel2.id === id) : void 0;
+    if (id && !existing) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6E20\u9053\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    const now = this.now();
+    const channel = existing ?? {
+      id: this.makeId("channel"),
+      name: "",
+      platform: "",
+      format: "",
+      color: ["#F25F7A", "#4F6BED", "#0EA5A4", "#D97706", "#7C5CFF", "#8B5CF6"][data.channels.length % 6],
+      context: "",
+      revision: 0,
+      updatedAt: now
+    };
+    if (payload.name !== void 0 || !existing) channel.name = clip(requiredText(payload.name, "\u6E20\u9053\u540D\u79F0"), 60);
+    if (payload.platform !== void 0 || !existing) channel.platform = clip(requiredText(payload.platform, "\u5E73\u53F0"), 60);
+    if (payload.format !== void 0 || !existing) channel.format = clip(requiredText(payload.format, "\u4EA7\u7269\u5F62\u6001"), 60);
+    if (payload.context !== void 0 || !existing) channel.context = clip(requiredText(payload.context, "\u6E20\u9053\u89C4\u5219\u4E0A\u4E0B\u6587"), 4e3);
+    if (payload.color !== void 0) channel.color = clip(asText(payload.color).trim() || channel.color, 30);
+    channel.revision += 1;
+    channel.updatedAt = now;
+    if (!existing) data.channels.push(channel);
+    this.log(data, "channel", `${existing ? "\u66F4\u65B0" : "\u65B0\u5EFA"}\u6E20\u9053\u300C${channel.name}\u300D\u4E3A r${channel.revision}\u3002`);
+    return { channelId: channel.id };
+  }
+  deleteChannel(data, payload) {
+    const id = requiredText(payload.channelId ?? payload.id, "\u6E20\u9053 ID");
+    const channel = data.channels.find((item) => item.id === id);
+    if (!channel) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6E20\u9053\u3002", "NOT_FOUND");
+    const usedBy = data.projects.filter((project) => project.channelIds.includes(channel.id));
+    if (usedBy.length) {
+      throw new StudioError(`\u6E20\u9053\u300C${channel.name}\u300D\u4ECD\u88AB ${usedBy.length} \u4E2A\u5185\u5BB9\u9879\u76EE\u4F7F\u7528\uFF0C\u4E0D\u80FD\u5220\u9664\u3002`, "INVALID_STATE");
+    }
+    data.channels = data.channels.filter((item) => item.id !== channel.id);
+    this.log(data, "channel", `\u5220\u9664\u6E20\u9053\u300C${channel.name}\u300D\u3002`);
+    return { channelId: channel.id };
   }
   saveTextModel(data, payload) {
     const provider = requiredText(payload.provider, "\u6A21\u578B\u670D\u52A1");
@@ -2660,34 +3049,20 @@ var StudioEngine = class {
     const role = existing ?? {
       id: this.makeId("role"),
       name: "",
-      tagline: "",
-      description: "",
-      color: ROLE_COLORS[data.roles.length % ROLE_COLORS.length],
-      initials: "\u65B0",
       instructions: "",
       skillIds: [],
-      tools: [],
       revision: 0,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     };
     if (payload.name !== void 0) role.name = requiredText(payload.name, "\u5C97\u4F4D\u540D\u79F0");
-    if (payload.tagline !== void 0) role.tagline = asText(payload.tagline).trim();
-    if (payload.description !== void 0) role.description = asText(payload.description).trim();
-    if (payload.instructions !== void 0) role.instructions = asText(payload.instructions).trim();
-    if (payload.color !== void 0) role.color = asText(payload.color).trim() || role.color;
-    if (payload.initials !== void 0) {
-      role.initials = clip(asText(payload.initials).trim() || role.name.slice(0, 1), 2);
-    } else if (!existing) {
-      role.initials = clip(asText(payload.name).trim().slice(0, 1), 2);
-    }
+    if (payload.instructions !== void 0) role.instructions = clip(asText(payload.instructions).trim(), 6e3);
     if (payload.skillIds !== void 0) {
       const ids = [...new Set(asStringArray(payload.skillIds))];
       const unknown = ids.find((skillId) => !data.skills.some((skill) => skill.id === skillId));
       if (unknown) throw new StudioError(`\u627E\u4E0D\u5230\u7ED1\u5B9A\u7684 Skill\uFF1A${unknown}`, "VALIDATION_ERROR");
       role.skillIds = ids;
     }
-    if (payload.tools !== void 0) role.tools = [...new Set(asStringArray(payload.tools))];
     if (payload.execution !== void 0) {
       const raw = record(payload.execution);
       const environmentId = asText(raw.environmentId).trim() || DSH_ENVIRONMENT_ID;
@@ -2701,6 +3076,7 @@ var StudioEngine = class {
       role.execution = { environmentId, agentId };
     }
     if (!role.name) throw new StudioError("\u5C97\u4F4D\u540D\u79F0\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    if (!role.instructions.trim()) throw new StudioError("\u5C97\u4F4D\u7684\u804C\u8D23\u4E0E\u5B9A\u4F4D\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
     role.revision += 1;
     role.updatedAt = now;
     if (!existing) data.roles.push(role);
@@ -2854,8 +3230,8 @@ var StudioEngine = class {
     const extension = mediaExtension(record2.capability, format);
     const base = record2.id.replace(/[^a-zA-Z0-9_-]/g, "_") || "media";
     const fileName = `${base}.${extension}`;
-    await mkdir(this.mediaDir, { recursive: true });
-    await writeFile(path.join(this.mediaDir, fileName), artifact.bytes);
+    await mkdir2(this.mediaDir, { recursive: true });
+    await writeFile(path2.join(this.mediaDir, fileName), artifact.bytes);
     const completedAt = this.now();
     const contentType = artifact.contentType?.split(";")[0]?.trim();
     record2.status = "succeeded";
@@ -2880,10 +3256,10 @@ var StudioEngine = class {
     const fileName = safeFilePart(record2.fileName);
     let bytes;
     try {
-      bytes = await readFile(path.join(this.mediaDir, fileName));
+      bytes = await readFile(path2.join(this.mediaDir, fileName));
     } catch (error) {
       if (error.code === "ENOENT") throw new StudioError("\u5A92\u4F53\u6587\u4EF6\u4E0D\u5B58\u5728\u3002", "NOT_FOUND");
-      throw new StudioError(`\u8BFB\u53D6\u5A92\u4F53\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
+      throw new StudioError(`\u8BFB\u53D6\u5A92\u4F53\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage4(error)}`, "IO_ERROR");
     }
     return { record: clone(record2), bytes, contentType: record2.mime || mediaMime(record2.capability, record2.format) };
   }
@@ -2892,7 +3268,7 @@ var StudioEngine = class {
     const record2 = clone(this.data.exports.find((item) => item.id === exportId));
     if (!record2) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5BFC\u51FA\u5305\u3002", "NOT_FOUND");
     const safeName = safeFilePart(record2.fileName);
-    const text = await readFile(path.join(this.exportsDir, safeName), "utf8");
+    const text = await readFile(path2.join(this.exportsDir, safeName), "utf8");
     return { record: record2, text };
   }
   async readExportFile(exportId, fileKey) {
@@ -2904,20 +3280,20 @@ var StudioEngine = class {
     const safeName = safeFilePart(file.fileName);
     let text;
     try {
-      text = await readFile(path.join(this.exportsDir, safeName), "utf8");
+      text = await readFile(path2.join(this.exportsDir, safeName), "utf8");
     } catch (error) {
       if (error.code === "ENOENT") throw new StudioError("\u53D1\u5E03\u6587\u4EF6\u4E0D\u5B58\u5728\u3002", "NOT_FOUND");
-      throw new StudioError(`\u8BFB\u53D6\u53D1\u5E03\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
+      throw new StudioError(`\u8BFB\u53D6\u53D1\u5E03\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage4(error)}`, "IO_ERROR");
     }
     return { record: record2, file: clone(file), text };
   }
   async readExportStored(name2, missingMessage) {
     const safeName = safeFilePart(name2);
     try {
-      return await readFile(path.join(this.exportsDir, safeName));
+      return await readFile(path2.join(this.exportsDir, safeName));
     } catch (error) {
       if (error.code === "ENOENT") throw new StudioError(missingMessage, "NOT_FOUND");
-      throw new StudioError(`\u8BFB\u53D6\u53D1\u5E03\u5305\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage3(error)}`, "IO_ERROR");
+      throw new StudioError(`\u8BFB\u53D6\u53D1\u5E03\u5305\u6587\u4EF6\u5931\u8D25\uFF1A${errorMessage4(error)}`, "IO_ERROR");
     }
   }
   async readExportMedia(exportId, mediaKey) {
@@ -2945,7 +3321,7 @@ var StudioEngine = class {
     return { record: record2, bytes: buildZip(entries, record2.createdAt) };
   }
 };
-function errorMessage3(error) {
+function errorMessage4(error) {
   if (error instanceof StudioError) return error.message;
   if (error instanceof Error) return error.message;
   return String(error);
@@ -3003,7 +3379,7 @@ function sendError(res, error) {
   const code = error instanceof HttpError || error instanceof StudioError ? error.code : "INTERNAL_ERROR";
   if (status === 500 && !(error instanceof StudioError)) console.error("[creator-studio] request failed:", error);
   sendJson(res, status, {
-    error: { code, message: status === 500 && !(error instanceof StudioError) ? "\u5DE5\u4F5C\u53F0\u5185\u90E8\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" : errorMessage3(error) }
+    error: { code, message: status === 500 && !(error instanceof StudioError) ? "\u5DE5\u4F5C\u53F0\u5185\u90E8\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" : errorMessage4(error) }
   });
 }
 async function readJson(req) {
@@ -3125,10 +3501,10 @@ function createStudioHandler(engine) {
     }
   };
 }
-function createStudioRoute(engine, path3 = STUDIO_API_PREFIX) {
+function createStudioRoute(engine, path4 = STUDIO_API_PREFIX) {
   return {
     kind: "prefix",
-    path: path3,
+    path: path4,
     auth: "required",
     handler: createStudioHandler(engine)
   };
@@ -3139,10 +3515,10 @@ var name = "creator-studio";
 var inject = ["webServer"];
 function defaultStudioRoot() {
   const profileDir = process.env.DSH_PROFILE_DIR;
-  return profileDir ? path2.join(profileDir, "data", "creator-studio") : path2.join(os.homedir(), ".dsh", "creator-studio");
+  return profileDir ? path3.join(profileDir, "data", "creator-studio") : path3.join(os.homedir(), ".dsh", "creator-studio");
 }
 function configuredRoot(config) {
-  return typeof config.studioRoot === "string" && config.studioRoot.trim() ? path2.resolve(config.studioRoot.trim()) : defaultStudioRoot();
+  return typeof config.studioRoot === "string" && config.studioRoot.trim() ? path3.resolve(config.studioRoot.trim()) : defaultStudioRoot();
 }
 function configuredPath(config) {
   const value = typeof config.apiPath === "string" ? config.apiPath.trim() : "";
@@ -3154,11 +3530,14 @@ function apply(ctx, rawConfig = {}) {
   const config = rawConfig && typeof rawConfig === "object" ? rawConfig : {};
   const llm = typeof ctx.get === "function" ? ctx.get("llm") : void 0;
   const modelController = typeof ctx.get === "function" ? ctx.get("modelController") : void 0;
+  const agents = typeof ctx.get === "function" ? ctx.get("agents") : void 0;
   const credentials = typeof ctx.get === "function" ? ctx.get("credentials") : void 0;
   const agentPresets = typeof ctx.get === "function" ? ctx.get("agentPresets") : void 0;
+  const rootDir = configuredRoot(config);
   const engine = new StudioEngine({
-    rootDir: configuredRoot(config),
+    rootDir,
     llm: createDshLlmBridge({ llm, modelController }),
+    agentSessions: createDshAgentSessionBridge({ agents, agentPresets }, { rootDir }),
     media: createMediaBridge({ credentials }),
     execution: createDshExecutionBridge(agentPresets)
   });

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Creator Studio",
-    "description": "A local-first content production workbench for DSH: topics, master and channel drafts, media binding, deterministic rule review, human confirmation and full publish-package export. Text generation uses models configured in DSH; four built-in Volcengine Ark media Skills may incur charges. It never publishes automatically, and data stays local in this profile. Open it from the sidebar entry “雕龙阁”. Built for DSH 0.3.0-rc.2.",
+    "description": "A local-first content production workbench for DSH: research, master drafting and channel adaptation each run in a real DSH Agent Session driven by the role's Agent preset and stable Skills. Includes Skill A/B debugging, role/channel/workflow management, deterministic rule review, human confirmation and full publish-package export. Media generation uses four built-in Volcengine Ark media Skills and may incur charges. It never publishes automatically, and data stays local in this profile. Open it from the sidebar entry “雕龙阁”. Built for DSH 0.3.0-rc.2.",
     "detail": "docs/DETAIL.md"
   }
 }

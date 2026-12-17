@@ -6,7 +6,7 @@ import path from 'node:path';
 import { StudioEngine, StudioError } from '../src/host/studio';
 import { STUDIO_API_PREFIX, createStudioHandler, createStudioRoute, type StudioHandler } from '../src/host/server';
 import type { MediaBridge } from '../src/host/media';
-import { configureTestModel, deterministicLlm } from './deterministic-model';
+import { configureTestModel, deterministicAgentSessions, deterministicLlm } from './deterministic-model';
 
 interface ServerHandle {
   server: http.Server;
@@ -33,6 +33,7 @@ async function makeEngine(media?: MediaBridge): Promise<{ engine: StudioEngine; 
   const engine = new StudioEngine({
     rootDir: dir,
     llm: deterministicLlm(),
+    agentSessions: deterministicAgentSessions(),
     makeId: prefix => `${prefix}_${++seq}`,
     now: () => Date.parse('2026-02-01T00:00:00.000Z') + seq * 1000,
     ...(media ? { media } : {}),
@@ -85,7 +86,7 @@ describe('creator-studio HTTP API', () => {
 
     response = await fetch(`${server.base}/snapshot?fresh=1`);
     expect(response.status).toBe(200);
-    expect((await response.json()).version).toBe(4);
+    expect((await response.json()).version).toBe(5);
 
     response = await post(server.base, {
       type: 'project.create',

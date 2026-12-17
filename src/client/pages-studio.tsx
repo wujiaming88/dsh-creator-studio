@@ -107,17 +107,6 @@ export function createStudioPages(React: any, core: any) {
         : previous);
     }
 
-    function moveStep(index: number, delta: number) {
-      const target = index + delta;
-      if (target < 0 || target > 3 || index > 3) return;
-      setDraft((previous: any) => {
-        if (!previous) return previous;
-        const steps = [...previous.steps];
-        [steps[index], steps[target]] = [steps[target], steps[index]];
-        return { ...previous, steps };
-      });
-    }
-
     async function saveWorkflow() {
       if (!draft || !dirty || saving || !runAction) return;
       setSaving(true);
@@ -127,6 +116,25 @@ export function createStudioPages(React: any, core: any) {
         description: draft.description,
         steps: draft.steps,
       }, '创作流已保存。');
+      if (!response) setSaving(false);
+    }
+
+    async function createWorkflow() {
+      if (!runAction || saving || !current) return;
+      setSaving(true);
+      const response: any = await runAction('workflow.create', { fromWorkflowId: current.id }, '已复制为新的创作流。');
+      if (response?.result?.workflowId) setSelectedId(response.result.workflowId);
+      if (!response) setSaving(false);
+    }
+
+    async function deleteWorkflow() {
+      if (!runAction || saving || !current || workflows.length <= 1) return;
+      setSaving(true);
+      const response: any = await runAction('workflow.delete', { workflowId: current.id }, '创作流已删除。');
+      if (response) {
+        const next = (response.snapshot.workflows ?? [])[0] as Workflow | undefined;
+        setSelectedId(next?.id ?? '');
+      }
       if (!response) setSaving(false);
     }
 
@@ -175,6 +183,26 @@ export function createStudioPages(React: any, core: any) {
                 ))}
               </select>
             </label>
+            <button
+              type="button"
+              className="cs-iconBtn"
+              onClick={createWorkflow}
+              disabled={!runAction || saving}
+              aria-label="复制为新创作流"
+              title="复制为新创作流"
+            >
+              <Icon name="copy" size={15} />
+            </button>
+            <button
+              type="button"
+              className="cs-iconBtn"
+              onClick={deleteWorkflow}
+              disabled={!runAction || saving || workflows.length <= 1}
+              aria-label="删除当前创作流"
+              title={workflows.length <= 1 ? '至少保留一条创作流' : '删除当前创作流'}
+            >
+              <Icon name="trash" size={15} />
+            </button>
             <span className="cs-flowVersion">v{draft.revision}{dirty ? ' · 未保存' : ''}</span>
           </div>
 
@@ -221,12 +249,6 @@ export function createStudioPages(React: any, core: any) {
                     <div className="cs-flowStepIndex">STEP {String(activeIndex + 1).padStart(2, '0')}</div>
                     <h2 className="cs-flowInspectorTitle">{activeStep.title}</h2>
                   </div>
-                  {activeIndex <= 3 ? (
-                    <div className="cs-stepMoves">
-                      <button type="button" className="cs-iconButton" onClick={() => moveStep(activeIndex, -1)} disabled={activeIndex === 0} aria-label="上移步骤">↑</button>
-                      <button type="button" className="cs-iconButton" onClick={() => moveStep(activeIndex, 1)} disabled={activeIndex >= 3} aria-label="下移步骤">↓</button>
-                    </div>
-                  ) : null}
                 </div>
                 <label className="cs-field">
                   <span className="cs-fieldLabel">标题</span>
@@ -376,9 +398,11 @@ export function createStudioPages(React: any, core: any) {
               <article className="cs-roleCard" key={role.id}>
                 <div className="cs-roleHead">
                   <RoleAvatar role={role} size="role" />
-                  <div>
+                  <div className="cs-roleTitle">
                     <div className="cs-roleName">{role.name}</div>
-                    <div className="cs-roleTagline">{role.tagline || '还没有岗位标签'}</div>
+                    <div className="cs-roleBrief" title={role.instructions}>
+                      {role.instructions.split('\n')[0] || '还没有职责与定位'}
+                    </div>
                   </div>
                 </div>
                 <div className="cs-roleMeta cs-roleExecution">
@@ -396,10 +420,6 @@ export function createStudioPages(React: any, core: any) {
                   })}
                   {role.skillIds.length > 3 ? <span className="cs-chip cs-chip--sm">+{role.skillIds.length - 3}</span> : null}
                   {!role.skillIds.length ? <span className="cs-chip cs-chip--sm">未绑定 Skill</span> : null}
-                </div>
-                <div className="cs-roleMeta">
-                  {role.tools.slice(0, 2).map(tool => <span className="cs-chip cs-chip--sm" key={tool}>{tool}</span>)}
-                  {role.tools.length > 2 ? <span className="cs-chip cs-chip--sm">+{role.tools.length - 2}</span> : null}
                 </div>
                 <div className="cs-roleFooter">
                   <span className="cs-roleRevision">v{role.revision} · {workflowUsage[role.id] ?? 0} 步流程 · {relativeTime(role.updatedAt)}</span>
@@ -437,11 +457,8 @@ export function createStudioPages(React: any, core: any) {
 
   function RoleEditorModal({ role, skills, executionCatalog, onClose, runAction }: any) {
     const [name, setName] = useState(role?.name ?? '');
-    const [tagline, setTagline] = useState(role?.tagline ?? '');
-    const [description, setDescription] = useState(role?.description ?? '');
     const [instructions, setInstructions] = useState(role?.instructions ?? '');
     const [selectedSkills, setSelectedSkills] = useState(role?.skillIds ?? []);
-    const [tools, setTools] = useState((role?.tools ?? []).join('\n'));
     const [environmentId, setEnvironmentId] = useState(role?.execution?.environmentId ?? DSH_ENVIRONMENT_ID);
     const [agentId, setAgentId] = useState(role?.execution?.agentId ?? '');
     const [working, setWorking] = useState(false);
@@ -465,15 +482,12 @@ export function createStudioPages(React: any, core: any) {
     }
 
     async function submit() {
-      if (working || !name.trim()) return;
+      if (working || !name.trim() || !instructions.trim()) return;
       setWorking(true);
       const payload: Record<string, unknown> = {
         name,
-        tagline,
-        description,
         instructions,
         skillIds: selectedSkills,
-        tools: tools.split(/[\n,，]+/).map(item => item.trim()).filter(Boolean),
         execution: { environmentId, agentId: agentId || null },
       };
       if (role) payload.id = role.id;
@@ -492,23 +506,17 @@ export function createStudioPages(React: any, core: any) {
         footer={(
           <>
             <button type="button" className="cs-btn" onClick={onClose} disabled={working}>取消</button>
-            <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !name.trim()}>
+            <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !name.trim() || !instructions.trim()}>
               {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="check" size={15} />}
               {working ? '正在保存…' : '保存岗位'}
             </button>
           </>
         )}
       >
-        <div className="cs-formGrid">
-          <label className="cs-field">
-            <span className="cs-fieldLabel">岗位名称</span>
-            <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} placeholder="例如：主编" aria-label="岗位名称" />
-          </label>
-          <label className="cs-field">
-            <span className="cs-fieldLabel">一句话职责</span>
-            <input className="cs-input" value={tagline} onChange={(event: any) => setTagline(event.target.value)} placeholder="定角度、搭骨架、写母稿" aria-label="岗位标签" />
-          </label>
-        </div>
+        <label className="cs-field">
+          <span className="cs-fieldLabel">岗位名称</span>
+          <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} placeholder="例如：主编" aria-label="岗位名称" />
+        </label>
         <div className="cs-formGrid">
           <label className="cs-field">
             <span className="cs-fieldLabel">执行环境</span>
@@ -544,15 +552,10 @@ export function createStudioPages(React: any, core: any) {
         {environment?.message || !environment?.available ? (
           <div className="cs-flowScope">{environment?.message ?? '当前执行环境目录不可用。'}</div>
         ) : null}
-        <div className="cs-flowScope">工作流始终在 DSH 中运行；DSH 会按这里绑定的执行环境与 Agent 调度这个岗位。当前先保存岗位绑定，逐节点 Agent 调度尚未接入。</div>
         <label className="cs-field">
-          <span className="cs-fieldLabel">岗位说明</span>
-          <textarea className="cs-textarea" value={description} onChange={(event: any) => setDescription(event.target.value)} placeholder="这个岗位负责什么，不负责什么？" aria-label="岗位说明" style={{ minHeight: 76 }} />
-        </label>
-        <label className="cs-field">
-          <span className="cs-fieldLabel">工作指令</span>
-          <textarea className="cs-textarea" value={instructions} onChange={(event: any) => setInstructions(event.target.value)} placeholder="每一行一条可执行的边界或规则。" aria-label="岗位指令" style={{ minHeight: 105 }} />
-          <span className="cs-fieldHint">指令是岗位 revision 的一部分。正式运行前会编译成受控的角色上下文。</span>
+          <span className="cs-fieldLabel">职责与定位</span>
+          <textarea className="cs-textarea" value={instructions} onChange={(event: any) => setInstructions(event.target.value)} placeholder="这个岗位是谁、负责什么、怎样判断做得好。" aria-label="岗位职责与定位" style={{ minHeight: 118 }} />
+          <span className="cs-fieldHint">作为 Agent 指令注入该岗位的 DSH Agent Session；工具和权限由所选 Agent preset 决定。</span>
         </label>
         <div className="cs-field">
           <span className="cs-fieldLabel">绑定 Skill</span>
@@ -575,10 +578,6 @@ export function createStudioPages(React: any, core: any) {
             })}
           </div>
         </div>
-        <label className="cs-field">
-          <span className="cs-fieldLabel">工具白名单（每行一个）</span>
-          <textarea className="cs-textarea" value={tools} onChange={(event: any) => setTools(event.target.value)} placeholder={'母稿编辑\n来源卡\n版本对比'} aria-label="岗位工具" style={{ minHeight: 86 }} />
-        </label>
       </Modal>
     );
   }
@@ -590,6 +589,7 @@ export function createStudioPages(React: any, core: any) {
     const [selectedId, setSelectedId] = useState(initial?.id ?? null);
     const [text, setText] = useState(initial?.draft ?? '');
     const [debugOpen, setDebugOpen] = useState(false);
+    const [metaSkill, setMetaSkill] = useState(undefined as any);
     const [mediaOpen, setMediaOpen] = useState(false);
     const [kindFilter, setKindFilter] = useState('all');
     const listed = skills.filter(skill => kindFilter === 'all' || (kindFilter === 'media' ? Boolean(skill.media) : !skill.media));
@@ -612,11 +612,27 @@ export function createStudioPages(React: any, core: any) {
     if (!skills.length) {
       return (
         <div className="cs-page">
-          <PageHeading title="Skill" />
+          <PageHeading
+            title="Skill"
+            actions={(
+              <button type="button" className="cs-btn cs-btn--primary" onClick={() => setMetaSkill(null)}>
+                <Icon name="plus" size={16} /> 新建 Skill
+              </button>
+            )}
+          />
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="skill" size={22} /></span>
             <div className="cs-emptyTitle">还没有 Skill</div>
           </div>
+          {metaSkill !== undefined ? (
+            <SkillMetaModal
+              key={metaSkill?.id ?? 'new-skill'}
+              skill={metaSkill}
+              onClose={() => setMetaSkill(undefined)}
+              runAction={runAction}
+              onCreated={(skillId: string) => { setSelectedId(skillId); setKindFilter('all'); }}
+            />
+          ) : null}
         </div>
       );
     }
@@ -656,6 +672,12 @@ export function createStudioPages(React: any, core: any) {
     const unsaved = text.trim() !== selected.draft.trim();
     const diff = diffSummary(stable, text);
     const canPublish = !unsaved && selected.draft.trim() !== stable.trim();
+    const deleteBlockedByRole = (snapshot.roles as RoleProfile[]).find(role => role.skillIds.includes(selected.id));
+    const deleteBlocked = Boolean(selected.media || deleteBlockedByRole);
+    const deleteTitle = selected.media
+      ? '初始媒体 Skill 不能删除'
+      : deleteBlockedByRole ? `仍被岗位「${deleteBlockedByRole.name}」使用` : '删除这个 Skill';
+    const canCompare = selected.versions.length > 1 || draftChanged;
     const sampleDefault = snapshot.projects.find((project: any) => project.brief?.trim())?.brief?.slice(0, 180)
       ?? '请用三个要点说明：为什么要给 Skill 发版本？';
 
@@ -682,9 +704,29 @@ export function createStudioPages(React: any, core: any) {
       if (updated) setText(updated.draft);
     }
 
+    async function deleteSkill() {
+      if (deleteBlocked) return;
+      const response: any = await runAction('skill.delete', { skillId: selected!.id }, 'Skill 已删除。');
+      if (!response) return;
+      const next = (response.snapshot.skills as Skill[]).find(skill => (kindFilter === 'media') === Boolean(skill.media) && skill.id !== selected!.id)
+        ?? (response.snapshot.skills as Skill[])[0];
+      if (next) {
+        setSelectedId(next.id);
+        setText(next.draft);
+      }
+      setDebugOpen(false);
+    }
+
     return (
       <div className="cs-page">
-        <PageHeading title="Skill" />
+        <PageHeading
+          title="Skill"
+          actions={(
+            <button type="button" className="cs-btn cs-btn--primary" onClick={() => setMetaSkill(null)}>
+              <Icon name="plus" size={16} /> 新建 Skill
+            </button>
+          )}
+        />
         {filterBar}
         <div className="cs-skillLayout">
           <aside className="cs-skillList" aria-label="Skill 列表">
@@ -734,8 +776,14 @@ export function createStudioPages(React: any, core: any) {
                     <Icon name="sparkle" size={13} /> 生成媒体
                   </button>
                 ) : (
-                  <button type="button" className="cs-btn cs-btn--sm" onClick={() => setDebugOpen(true)}>
-                    <Icon name="play" size={13} /> 本地预览
+                  <button
+                    type="button"
+                    className="cs-btn cs-btn--sm"
+                    onClick={() => setDebugOpen(true)}
+                    disabled={unsaved || !canCompare}
+                    title={unsaved ? '先保存草稿，再用已保存版本做 A/B 调试' : !canCompare ? '先保存一份与 stable 不同的草稿，或发布第二个版本' : '用真实 DSH Agent Session 做 A/B 调试'}
+                  >
+                    <Icon name="play" size={13} /> A/B 调试
                   </button>
                 )}
                 <button
@@ -765,6 +813,25 @@ export function createStudioPages(React: any, core: any) {
                 >
                   <Icon name="shield" size={13} /> 发布 stable
                 </button>
+                <button
+                  type="button"
+                  className="cs-iconButton"
+                  onClick={() => setMetaSkill(selected)}
+                  aria-label="编辑 Skill 名称与说明"
+                  title="编辑名称与说明"
+                >
+                  <Icon name="edit" size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="cs-iconButton"
+                  onClick={deleteSkill}
+                  disabled={deleteBlocked}
+                  aria-label="删除 Skill"
+                  title={deleteTitle}
+                >
+                  <Icon name="trash" size={14} />
+                </button>
               </div>
             </div>
 
@@ -782,7 +849,7 @@ export function createStudioPages(React: any, core: any) {
                   <span className="cs-chip cs-chip--sm">{MEDIA_WORD[selected.media.capability]}模型档案</span> 文本作为使用说明
                 </span>
               ) : (
-                <span className="cs-fieldHint">DSH 读取 stable · 本地预览只统计字符与列表项</span>
+                <span className="cs-fieldHint">DSH 读取 stable · A/B 调试使用真实 DSH Agent Session</span>
               )}
               <span className="cs-diffStat">
                 <span className="cs-diffAdd">+{diff.added}</span>
@@ -808,13 +875,25 @@ export function createStudioPages(React: any, core: any) {
         </div>
 
         {debugOpen ? (
-          <SkillDebugModal
+          <SkillCompareModal
             key={selected.id}
             skill={selected}
             sampleDefault={sampleDefault}
-            content={text}
             onClose={() => setDebugOpen(false)}
             runAction={runAction}
+          />
+        ) : null}
+        {metaSkill !== undefined ? (
+          <SkillMetaModal
+            key={metaSkill?.id ?? 'new-skill'}
+            skill={metaSkill}
+            onClose={() => setMetaSkill(undefined)}
+            runAction={runAction}
+            onCreated={(skillId: string, content?: string) => {
+              setSelectedId(skillId);
+              setKindFilter('all');
+              if (content !== undefined) setText(content);
+            }}
           />
         ) : null}
         {mediaOpen && selected.media ? (
@@ -1300,66 +1379,203 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
-  function SkillDebugModal({ skill, sampleDefault, content, onClose, runAction }: any) {
-    const [sample, setSample] = useState(sampleDefault || '');
-    const [result, setResult] = useState(null);
+  function SkillMetaModal({ skill, onClose, runAction, onCreated }: any) {
+    const [name, setName] = useState(skill?.name ?? '');
+    const [category, setCategory] = useState(skill?.category ?? '自定义');
+    const [description, setDescription] = useState(skill?.description ?? '');
+    const [content, setContent] = useState('');
     const [working, setWorking] = useState(false);
+    const editing = Boolean(skill);
 
-    async function run() {
-      if (working) return;
+    async function submit() {
+      if (working || !name.trim() || (!editing && !content.trim())) return;
       setWorking(true);
-      const payload: Record<string, unknown> = { skillId: skill.id, sample };
-      if (typeof content === 'string') payload.content = content;
-      const response = await runAction('skill.debug', payload);
-      if (response) setResult(response.result);
-      setWorking(false);
+      const payload: Record<string, unknown> = { name, category, description };
+      if (editing) payload.skillId = skill.id;
+      else payload.content = content;
+      const response: any = await runAction(editing ? 'skill.update' : 'skill.create', payload, editing ? 'Skill 名称与说明已更新。' : 'Skill 已创建。');
+      if (response) {
+        if (!editing) onCreated?.(response.result.skillId, content);
+        onClose();
+      } else {
+        setWorking(false);
+      }
     }
 
     return (
       <Modal
-        title={`本地预览 · ${skill.name}`}
+        title={editing ? `编辑 Skill · ${skill.name}` : '新建 Skill'}
         onClose={onClose}
-        onSubmit={run}
+        onSubmit={submit}
         wide
         footer={(
           <>
-            <button type="button" className="cs-btn" onClick={onClose}>关闭</button>
-            <button type="submit" className="cs-btn cs-btn--primary" disabled={working}>
-              {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="play" size={14} />}
-              {working ? '正在预览…' : result ? '重新预览' : '运行本地预览'}
+            <button type="button" className="cs-btn" onClick={onClose} disabled={working}>取消</button>
+            <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !name.trim() || (!editing && !content.trim())}>
+              {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="check" size={15} />}
+              {working ? '正在保存…' : editing ? '保存修改' : '创建 Skill'}
             </button>
           </>
         )}
       >
-        <div className="cs-flowScope">离线预览只统计字符与以「-」开头的列表项，不调用模型、不写回项目。</div>
+        <div className="cs-formGrid">
+          <label className="cs-field">
+            <span className="cs-fieldLabel">名称</span>
+            <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} aria-label="Skill 名称" placeholder="例如：观点提炼" />
+          </label>
+          <label className="cs-field">
+            <span className="cs-fieldLabel">分类</span>
+            <input className="cs-input" value={category} onChange={(event: any) => setCategory(event.target.value)} aria-label="Skill 分类" placeholder="例如：编辑方法" />
+          </label>
+        </div>
         <label className="cs-field">
-          <span className="cs-fieldLabel">样例输入</span>
+          <span className="cs-fieldLabel">说明</span>
+          <input className="cs-input" value={description} onChange={(event: any) => setDescription(event.target.value)} aria-label="Skill 说明" placeholder="一句话说明什么时候使用它" />
+        </label>
+        {!editing ? (
+          <label className="cs-field">
+            <span className="cs-fieldLabel">初始内容</span>
+            <textarea className="cs-textarea cs-textarea--code" value={content} onChange={(event: any) => setContent(event.target.value)} aria-label="Skill 初始内容" placeholder="写下给 Agent 的工作方法、步骤或判断标准。" spellCheck={false} style={{ minHeight: 180 }} />
+          </label>
+        ) : null}
+      </Modal>
+    );
+  }
+
+  function SkillCompareModal({ skill, sampleDefault, onClose, runAction }: any) {
+    const versions = [...skill.versions].sort((a: any, b: any) => b.version - a.version);
+    const draftDiffers = skill.draft.trim() !== stableContentOf(skill).trim();
+    const fallbackB = draftDiffers ? 'draft' : (versions.find((version: any) => version.version !== skill.stableVersion)?.version ?? 'draft');
+    const [testInput, setTestInput] = useState(sampleDefault || '');
+    const [versionA, setVersionA] = useState(String(skill.stableVersion));
+    const [versionB, setVersionB] = useState(String(fallbackB));
+    const [judge, setJudge] = useState(true);
+    const [criteria, setCriteria] = useState('');
+    const [result, setResult] = useState(null as any);
+    const [working, setWorking] = useState(false);
+    const sameCandidate = versionA === versionB;
+    const optionLabel = (version: any) => `v${version.version}${version.version === skill.stableVersion ? ' · stable' : ''}`;
+
+    async function runCompare() {
+      if (working || !testInput.trim() || sameCandidate) return;
+      setWorking(true);
+      const payload: Record<string, unknown> = {
+        skillId: skill.id,
+        input: testInput,
+        a: versionA === 'draft' ? 'draft' : Number(versionA),
+        b: versionB === 'draft' ? 'draft' : Number(versionB),
+        judge,
+      };
+      if (judge && criteria.trim()) payload.criteria = criteria.trim();
+      const response = await runAction('skill.compare', payload);
+      if (response) setResult(response.result);
+      setWorking(false);
+    }
+
+    function tokenText(usage: any): string {
+      if (!usage) return '';
+      const total = usage.totalTokens ?? (Number(usage.inputTokens ?? 0) + Number(usage.outputTokens ?? 0));
+      return total ? `${total} tokens` : '';
+    }
+
+    function CandidateCard({ side, candidate }: any) {
+      return (
+        <article className="cs-compareCard">
+          <header className="cs-compareHead">
+            <Badge tone={side === 'A' ? 'info' : 'warning'}>{side}</Badge>
+            <strong className="cs-compareLabel">{candidate.label}</strong>
+            <span className="cs-compareMeta">{tokenText(candidate.usage)}</span>
+          </header>
+          <div className="cs-compareOutput" aria-label={`${side} 输出`}>{candidate.output}</div>
+          <div className="cs-compareFoot" title={candidate.sessionId}>
+            <Icon name="flow" size={12} /> DSH Session · {String(candidate.sessionId ?? '').replace(/^creator-studio-/, '').slice(0, 8)}
+          </div>
+        </article>
+      );
+    }
+
+    return (
+      <Modal
+        title={`A/B 调试 · ${skill.name}`}
+        subtitle="真实 DSH Agent Session"
+        onClose={onClose}
+        onSubmit={runCompare}
+        wide
+        footer={(
+          <>
+            <button type="button" className="cs-btn" onClick={onClose} disabled={working}>关闭</button>
+            <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !testInput.trim() || sameCandidate}>
+              {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="play" size={14} />}
+              {working ? (judge ? '正在运行 A/B 与评审…' : '正在运行 A/B…') : result ? '重新对比' : '开始对比'}
+            </button>
+          </>
+        )}
+      >
+        <div className="cs-formGrid">
+          <label className="cs-field">
+            <span className="cs-fieldLabel">A 版本</span>
+            <select className="cs-select" value={versionA} aria-label="A 版本" onChange={(event: any) => { setVersionA(event.target.value); setResult(null); }}>
+              {versions.map((version: any) => <option key={version.version} value={String(version.version)}>{optionLabel(version)}</option>)}
+              <option value="draft">草稿（已保存）</option>
+            </select>
+          </label>
+          <label className="cs-field">
+            <span className="cs-fieldLabel">B 版本</span>
+            <select className="cs-select" value={versionB} aria-label="B 版本" onChange={(event: any) => { setVersionB(event.target.value); setResult(null); }}>
+              {versions.map((version: any) => <option key={version.version} value={String(version.version)}>{optionLabel(version)}</option>)}
+              <option value="draft">草稿（已保存）</option>
+            </select>
+          </label>
+        </div>
+        <label className="cs-field">
+          <span className="cs-fieldLabel">测试任务</span>
           <textarea
             className="cs-textarea"
-            value={sample}
-            onChange={(event: any) => setSample(event.target.value)}
-            aria-label="调试样例输入"
-            style={{ minHeight: 110 }}
+            value={testInput}
+            onChange={(event: any) => setTestInput(event.target.value)}
+            aria-label="A/B 测试任务"
+            placeholder="描述一个具体任务，让两版 Skill 各自完成。"
+            style={{ minHeight: 96 }}
           />
         </label>
+        <div className="cs-compareControls">
+          <Switch checked={judge} onChange={(next: boolean) => { setJudge(next); setResult(null); }} label="DSH 评审" />
+          {judge ? (
+            <input
+              className="cs-input cs-compareCriteria"
+              value={criteria}
+              onChange={(event: any) => setCriteria(event.target.value)}
+              aria-label="评审标准"
+              placeholder="评审标准（可选）：目标达成、清晰度、可执行性…"
+            />
+          ) : null}
+        </div>
+        {sameCandidate ? <div className="cs-compareHint">A 与 B 选择了同一个版本，请更换其中一个。</div> : null}
         {result ? (
           <>
-            <div className="cs-debugTrace">
-              {(result.trace ?? []).map((step: any, index: number) => (
-                <div className="cs-debugStep" key={index}>
-                  <span className="cs-debugStepNum">{index + 1}</span>
-                  <div>
-                    <div className="cs-debugStepTitle">{step.step}</div>
-                    <div className="cs-debugStepText">{step.detail}</div>
-                  </div>
-                </div>
-              ))}
+            <div className="cs-compareGrid">
+              <CandidateCard side="A" candidate={result.candidates.a} />
+              <CandidateCard side="B" candidate={result.candidates.b} />
             </div>
-            <div className="cs-debugOutput">{result.output}</div>
+            {result.judge ? (
+              <section className="cs-judgePanel" aria-label="DSH 评审结果">
+                <div className="cs-judgeHead">
+                  <span className="cs-judgeTitle">评审结论</span>
+                  <Badge tone={result.judge.winner === 'tie' ? 'neutral' : 'success'}>
+                    {result.judge.winner === 'tie' ? '持平' : `${result.judge.winner} 更优`}
+                  </Badge>
+                  <span className="cs-judgeScore">A {result.judge.scores.A} · B {result.judge.scores.B}</span>
+                  <span className="cs-compareMeta">{tokenText(result.judge.usage)}</span>
+                </div>
+                {result.judge.summary ? <p className="cs-judgeSummary">{result.judge.summary}</p> : null}
+                <div className="cs-judgeReasons">
+                  {result.judge.reasonsA?.length ? <div><span className="cs-fieldLabel">A</span><ul>{result.judge.reasonsA.map((reason: string, index: number) => <li key={index}>{reason}</li>)}</ul></div> : null}
+                  {result.judge.reasonsB?.length ? <div><span className="cs-fieldLabel">B</span><ul>{result.judge.reasonsB.map((reason: string, index: number) => <li key={index}>{reason}</li>)}</ul></div> : null}
+                </div>
+              </section>
+            ) : null}
           </>
-        ) : (
-          <p className="cs-modalText">点击运行，查看统计结果。</p>
-        )}
+        ) : null}
       </Modal>
     );
   }
@@ -1542,6 +1758,70 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
+  function ChannelEditorModal({ channel, onClose, runAction }: any) {
+    const [name, setName] = useState(channel?.name ?? '');
+    const [platform, setPlatform] = useState(channel?.platform ?? '');
+    const [format, setFormat] = useState(channel?.format ?? '');
+    const [context, setContext] = useState(channel?.context ?? '');
+    const [working, setWorking] = useState(false);
+    const editing = Boolean(channel);
+
+    async function submit() {
+      if (working || !name.trim() || !platform.trim() || !format.trim() || !context.trim()) return;
+      setWorking(true);
+      const payload: Record<string, unknown> = { name, platform, format, context };
+      if (editing) payload.id = channel.id;
+      const response = await runAction('channel.save', payload, editing ? '渠道规则上下文已更新。' : '渠道已创建。');
+      if (response) onClose();
+      else setWorking(false);
+    }
+
+    return (
+      <Modal
+        title={editing ? `编辑渠道 · ${channel.name}` : '新建渠道'}
+        onClose={onClose}
+        onSubmit={submit}
+        wide
+        footer={(
+          <>
+            <button type="button" className="cs-btn" onClick={onClose} disabled={working}>取消</button>
+            <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !name.trim() || !platform.trim() || !format.trim() || !context.trim()}>
+              {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="check" size={15} />}
+              {working ? '正在保存…' : editing ? '保存渠道' : '创建渠道'}
+            </button>
+          </>
+        )}
+      >
+        <div className="cs-formGrid">
+          <label className="cs-field">
+            <span className="cs-fieldLabel">渠道名称</span>
+            <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} aria-label="渠道名称" placeholder="例如：小红书图文" />
+          </label>
+          <label className="cs-field">
+            <span className="cs-fieldLabel">平台</span>
+            <input className="cs-input" value={platform} onChange={(event: any) => setPlatform(event.target.value)} aria-label="渠道平台" placeholder="例如：小红书" />
+          </label>
+        </div>
+        <label className="cs-field">
+          <span className="cs-fieldLabel">产物形态</span>
+          <input className="cs-input" value={format} onChange={(event: any) => setFormat(event.target.value)} aria-label="产物形态" placeholder="例如：图文笔记、短帖串、视频脚本" />
+        </label>
+        <label className="cs-field">
+          <span className="cs-fieldLabel">规则上下文</span>
+          <textarea
+            className="cs-textarea cs-channelContextInput"
+            value={context}
+            onChange={(event: any) => setContext(event.target.value)}
+            aria-label="渠道规则上下文"
+            placeholder="用自然语言描述这个渠道的读者、表达习惯、结构与注意事项。这段文字会进入改写岗位的 Agent 上下文。"
+            style={{ minHeight: 190 }}
+          />
+          <span className="cs-fieldHint">纯自然语言进入 Agent 上下文，不做数字校验。</span>
+        </label>
+      </Modal>
+    );
+  }
+
   function CapabilitiesPage({ snapshot, runAction }: any) {
     const models = (snapshot.models ?? []) as ModelProfile[];
     const channels = (snapshot.channels ?? []) as ChannelPack[];
@@ -1550,6 +1830,7 @@ export function createStudioPages(React: any, core: any) {
     const environments = executionEnvironments(snapshot);
     const [textOpen, setTextOpen] = useState(false);
     const [editingModel, setEditingModel] = useState(undefined);
+    const [editingChannel, setEditingChannel] = useState(undefined);
 
     const modelIcon = (capability: string) => capability === 'image' ? 'image' : capability === 'video' ? 'video' : capability === 'audio' ? 'audio' : capability === '3d' ? 'cube' : 'sparkle';
     const statusMeta = (status: string) => status === 'ready'
@@ -1656,25 +1937,63 @@ export function createStudioPages(React: any, core: any) {
         </section>
 
         <section className="cs-capSection" aria-label="渠道规则">
-          <div className="cs-listHead"><h2>渠道规则</h2><span className="cs-countMeta">{channels.length} 个渠道</span></div>
+          <div className="cs-listHead">
+            <h2>渠道规则</h2>
+            <div className="cs-channelHeadActions">
+              <span className="cs-countMeta">{channels.length} 个渠道</span>
+              <button
+                type="button"
+                className="cs-iconButton"
+                onClick={() => setEditingChannel(null)}
+                disabled={!runAction}
+                aria-label="新建渠道"
+                title="新建渠道"
+              >
+                <Icon name="plus" size={15} />
+              </button>
+            </div>
+          </div>
           <div className="cs-channelGrid">
-            {channels.map(channel => (
-              <article className="cs-channelCard" key={channel.id} style={{ '--cs-tone': channel.color } as any}>
-                <div className="cs-channelTop">
-                  <span className="cs-channelRuleDot" />
-                  <h3 className="cs-channelName">{channel.name}</h3>
-                  <span className="cs-channelFormat">{channel.format}</span>
-                </div>
-                <div className="cs-channelLimits">
-                  <span>标题 ≤ {channel.maxTitle}</span>
-                  <span>正文 {channel.minBody}–{channel.maxBody}</span>
-                  <span>标签 ≥ {channel.minHashtags}</span>
-                </div>
-                <ul className="cs-ruleList">
-                  {channel.ruleLines.slice(0, 2).map(line => <li className="cs-ruleItem" key={line}>{line}</li>)}
-                </ul>
-              </article>
-            ))}
+            {channels.map(channel => {
+              const used = (snapshot.projects as any[]).filter(project => project.channelIds.includes(channel.id)).length;
+              const canDelete = used === 0 && Boolean(runAction);
+              return (
+                <article className="cs-channelCard" key={channel.id} style={{ '--cs-tone': channel.color } as any}>
+                  <div className="cs-channelTop cs-channelTop--compact">
+                    <span className="cs-channelRuleDot" />
+                    <h3 className="cs-channelName">{channel.name}</h3>
+                    <span className="cs-channelFormat">{channel.platform} · {channel.format}</span>
+                    <div className="cs-channelActions">
+                      <button
+                        type="button"
+                        className="cs-iconButton"
+                        onClick={() => setEditingChannel(channel)}
+                        disabled={!runAction}
+                        aria-label={`编辑渠道 ${channel.name}`}
+                        title="编辑渠道"
+                      >
+                        <Icon name="edit" size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="cs-iconButton"
+                        onClick={async () => { await runAction('channel.delete', { channelId: channel.id }, '渠道已删除。'); }}
+                        disabled={!canDelete}
+                        aria-label={`删除渠道 ${channel.name}`}
+                        title={used ? `仍被 ${used} 个内容项目使用` : '删除渠道'}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="cs-channelContext">{channel.context}</p>
+                  <div className="cs-channelFoot">
+                    <span>r{channel.revision}{channel.updatedAt ? ` · ${relativeTime(channel.updatedAt)}` : ''}</span>
+                    {used ? <span className="cs-chip cs-chip--sm">{used} 个内容使用</span> : null}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
 
@@ -1683,6 +2002,9 @@ export function createStudioPages(React: any, core: any) {
         ) : null}
         {editingModel !== undefined ? (
           <MediaModelModal key={editingModel?.id ?? 'new-model'} model={editingModel} onClose={() => setEditingModel(undefined)} runAction={runAction} />
+        ) : null}
+        {editingChannel !== undefined ? (
+          <ChannelEditorModal key={editingChannel?.id ?? 'new-channel'} channel={editingChannel} onClose={() => setEditingChannel(undefined)} runAction={runAction} />
         ) : null}
       </div>
     );
@@ -1694,7 +2016,9 @@ export function createStudioPages(React: any, core: any) {
     SkillsPage,
     CapabilitiesPage,
     RoleEditorModal,
-    SkillDebugModal,
+    SkillCompareModal,
+    SkillMetaModal,
+    ChannelEditorModal,
     AssetsPage,
     MediaArtifact,
     MediaRunModal,

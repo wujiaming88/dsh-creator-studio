@@ -114,13 +114,9 @@ export interface Skill {
 export interface RoleProfile {
   id: string;
   name: string;
-  tagline: string;
-  description: string;
-  color: string;
-  initials: string;
+  /** Agent 设定：这个岗位是谁、负责什么、如何工作；整段进入真实会话的 system prompt。 */
   instructions: string;
   skillIds: string[];
-  tools: string[];
   revision: number;
   updatedAt: string;
   /** 岗位在哪个执行环境、由哪个 Agent 执行；工作流节点通过岗位继承这份绑定。 */
@@ -164,14 +160,11 @@ export interface ChannelPack {
   name: string;
   platform: string;
   format: string;
-  tagline: string;
-  description: string;
   color: string;
-  maxTitle: number;
-  minBody: number;
-  maxBody: number;
-  minHashtags: number;
-  ruleLines: string[];
+  /** 对产物、受众与渠道特点的定位描述；作为自然语言上下文进入生成会话。 */
+  context: string;
+  revision: number;
+  updatedAt: string;
 }
 
 export interface ModelProfile {
@@ -231,6 +224,18 @@ export interface GenerationSnapshot {
   model?: string;
   usage?: TokenUsage;
   generatedAt: string;
+  /** 本次生成实际创建过的 DSH Agent Session（按自动步骤顺序）。 */
+  sessions?: GenerationSessionTrace[];
+}
+
+export interface GenerationSessionTrace {
+  kind: WorkflowStepKind;
+  roleId?: string;
+  roleName?: string;
+  sessionId: string;
+  agentPreset?: string;
+  durationMs?: number;
+  usage?: TokenUsage;
 }
 
 export interface StudioSettings {
@@ -243,6 +248,8 @@ export interface RunStep {
   roleId?: string;
   status: 'done' | 'active' | 'waiting' | 'error';
   detail: string;
+  sessionId?: string;
+  agentPreset?: string;
 }
 
 export interface Run {
@@ -261,7 +268,7 @@ export interface Run {
 
 export interface Activity {
   id: string;
-  kind: 'project' | 'review' | 'approval' | 'export' | 'skill' | 'role' | 'workflow' | 'model' | 'media';
+  kind: 'project' | 'review' | 'approval' | 'export' | 'skill' | 'role' | 'workflow' | 'channel' | 'model' | 'media';
   text: string;
   at: string;
   projectId?: string;
@@ -335,7 +342,7 @@ export interface MediaGeneration {
 
 export interface StudioData {
   /** 只接受最新结构；设计阶段不做旧数据迁移。 */
-  version: 4;
+  version: 5;
   roles: RoleProfile[];
   skills: Skill[];
   channels: ChannelPack[];

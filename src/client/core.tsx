@@ -1,28 +1,22 @@
-import type { ChannelPack, Project, Skill } from '../shared/types';
+import type { ChannelPack, Skill, SkillFile } from '../shared/types';
 import { ICON_PATHS } from './icons';
-import { clipText, previewText, relativeTime, statusOf } from './format';
 
-export const FALLBACK_CHANNEL: ChannelPack = {
-  id: 'unknown',
-  name: '未知渠道',
-  platform: '',
-  format: '',
-  color: '#6b7280',
-  context: '',
-  revision: 0,
-  updatedAt: '',
-};
-
-export function channelFor(channels: ChannelPack[], id: string | undefined | null): ChannelPack {
-  return channels.find(channel => channel.id === id) ?? channels[0] ?? FALLBACK_CHANNEL;
+export function stableFilesOf(skill: Skill): SkillFile[] {
+  return skill.versions.find(version => version.version === skill.stableVersion)?.files ?? [];
 }
 
-export function stableContentOf(skill: Skill): string {
-  return skill.versions.find(version => version.version === skill.stableVersion)?.content ?? '';
+export function skillFilesKey(files: SkillFile[]): string {
+  return JSON.stringify([...files]
+    .map(file => ({ path: file.path, content: file.content.replace(/\r\n?/g, '\n') }))
+    .sort((a, b) => (a.path === 'SKILL.md' ? -1 : b.path === 'SKILL.md' ? 1 : a.path < b.path ? -1 : a.path > b.path ? 1 : 0)));
+}
+
+export function skillMdText(files: SkillFile[]): string {
+  return files.find(file => file.path === 'SKILL.md')?.content ?? '';
 }
 
 export function isSkillDraftChanged(skill: Skill): boolean {
-  return skill.draft.trim() !== stableContentOf(skill).trim();
+  return skillFilesKey(skill.draftFiles) !== skillFilesKey(stableFilesOf(skill));
 }
 
 const ROLE_TONES = ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6', '#EC4899'];
@@ -66,18 +60,12 @@ export function createCore(React: any) {
     return <span className={`cs-badge cs-badge--${tone}`}>{children}</span>;
   }
 
-  function StatusBadge({ status }: any) {
-    const meta = statusOf(status);
-    return <Badge tone={meta.tone}>{meta.label}</Badge>;
-  }
-
   function RoleAvatar({ role, size = 'sm' }: any) {
     const modifier = size === 'big' ? ' cs-avatar--big' : size === 'role' ? ' cs-avatar--role' : '';
-    const tone = roleTone(role);
     return (
       <span
         className={`cs-avatar${modifier}`}
-        style={{ '--cs-tone': tone } as any}
+        style={{ '--cs-tone': roleTone(role) } as any}
         title={role.name}
         aria-label={role.name}
       >
@@ -88,36 +76,10 @@ export function createCore(React: any) {
 
   function ChannelChip({ channel, small = false }: any) {
     return (
-      <span
-        className={`cs-chip${small ? ' cs-chip--sm' : ''}`}
-        style={{ '--cs-tone': channel.color } as any}
-      >
+      <span className={`cs-chip${small ? ' cs-chip--sm' : ''}`} style={{ '--cs-tone': channel.color } as any}>
         <span className="cs-chipIcon" />
         {channel.name}
       </span>
-    );
-  }
-
-  function SegmentedControl({ label, value, options, onChange }: any) {
-    return (
-      <div className="cs-segmented" role="group" aria-label={label}>
-        {options.map((option: any) => {
-          const active = option.value === value;
-          return (
-            <button
-              type="button"
-              key={option.value}
-              className={`cs-segment${active ? ' cs-segment--active' : ''}`}
-              aria-pressed={active}
-              onClick={() => onChange(option.value)}
-            >
-              {option.icon ? <Icon name={option.icon} size={14} /> : null}
-              <span>{option.label}</span>
-              {option.count !== undefined ? <span className="cs-segmentCount">{option.count}</span> : null}
-            </button>
-          );
-        })}
-      </div>
     );
   }
 
@@ -133,100 +95,6 @@ export function createCore(React: any) {
       >
         <span className="cs-switchTrack"><span className="cs-switchThumb" /></span>
         <span>{label}</span>
-      </button>
-    );
-  }
-
-  function ScoreRing({ score }: any) {
-    const safe = Math.max(0, Math.min(100, Number(score) || 0));
-    const tone = safe >= 85 ? 'var(--cs-success)' : safe >= 60 ? 'var(--cs-warn)' : 'var(--cs-error)';
-    return (
-      <div
-        className="cs-scoreRing"
-        style={{ '--cs-tone': tone, '--cs-score': `${safe}%` } as any}
-        role="img"
-        aria-label={`审稿评分 ${safe} 分`}
-      >
-        <div className="cs-scoreInner">
-          <span className="cs-scoreValue">{safe}</span>
-          <span className="cs-scoreLabel">/100</span>
-        </div>
-      </div>
-    );
-  }
-
-  function ProjectMiniRow({ project, channels, onOpen }: any) {
-    const channel = channelFor(channels, project.channelIds[0]);
-    return (
-      <button
-        type="button"
-        className="cs-projRow"
-        onClick={() => onOpen(project.id)}
-        aria-label={`打开《${project.title}》`}
-      >
-        <span className="cs-cover" style={{ '--cs-tone': channel.color } as any}>
-          <span className="cs-coverGlyph">{Array.from(channel.name)[0] ?? '稿'}</span>
-        </span>
-        <span className="cs-projBody">
-          <span className="cs-projTop">
-            <span className="cs-projTitle">{project.title}</span>
-            <StatusBadge status={project.status} />
-          </span>
-          <span className="cs-projDesc">
-            {previewText(project.brief || project.master.thesis || '还没有简报。', 72)}
-          </span>
-          <span className="cs-projMeta">
-            {project.channelIds.slice(0, 2).map((id: string) => {
-              const item = channelFor(channels, id);
-              return <ChannelChip key={id} channel={item} small />;
-            })}
-            {project.channelIds.length > 2 ? (
-              <span className="cs-chip cs-chip--sm">+{project.channelIds.length - 2}</span>
-            ) : null}
-            <span>{relativeTime(project.updatedAt)}</span>
-            {project.isSample ? <span>示例</span> : null}
-          </span>
-        </span>
-        <span className="cs-projArrow"><Icon name="chevronRight" size={16} /></span>
-      </button>
-    );
-  }
-
-  function ProjectRowBig({ project, channels, onOpen }: any) {
-    const channel = channelFor(channels, project.channelIds[0]);
-    const thesis = project.master.thesis || project.brief || '这个选题还没有简报。';
-    return (
-      <button
-        type="button"
-        className="cs-projectRow"
-        onClick={() => onOpen(project.id)}
-        aria-label={`打开《${project.title}》`}
-      >
-        <span className="cs-cover cs-cover--big" style={{ '--cs-tone': channel.color } as any}>
-          <span className="cs-coverGlyph">{Array.from(channel.name)[0] ?? '稿'}</span>
-          <span className="cs-coverLabel">{channel.platform || '选题'}</span>
-        </span>
-        <span className="cs-projectRowBody">
-          <span className="cs-chipRow">
-            <StatusBadge status={project.status} />
-            {project.isSample ? <span className="cs-chip cs-chip--sm">示例内容</span> : null}
-            {project.isSample ? null : <span className="cs-chip cs-chip--sm">我的内容</span>}
-          </span>
-          <span className="cs-projectRowTitle">{project.title}</span>
-          <span className="cs-projectRowDesc">{previewText(thesis, 118)}</span>
-          <span className="cs-projectRowMeta">
-            {project.channelIds.map((id: string) => {
-              const item = channelFor(channels, id);
-              return <ChannelChip key={id} channel={item} small />;
-            })}
-            <span>{relativeTime(project.updatedAt)}</span>
-            {project.variants.length ? <span>· {project.variants.length} 篇渠道稿</span> : null}
-          </span>
-        </span>
-        <span className="cs-projectRowSide">
-          <span className="cs-metaText">{project.status === 'idea' ? '去开始' : '继续处理'}</span>
-          <Icon name="chevronRight" size={17} />
-        </span>
       </button>
     );
   }
@@ -347,23 +215,15 @@ export function createCore(React: any) {
   return {
     Icon,
     Badge,
-    StatusBadge,
     RoleAvatar,
     ChannelChip,
-    SegmentedControl,
     Switch,
-    ScoreRing,
-    ProjectMiniRow,
-    ProjectRowBig,
     PageHeading,
     Field,
     Modal,
-    channelFor,
-    stableContentOf,
+    stableFilesOf,
+    skillFilesKey,
+    skillMdText,
     isSkillDraftChanged,
-    FALLBACK_CHANNEL,
   };
 }
-
-export type Core = ReturnType<typeof createCore>;
-export { clipText };

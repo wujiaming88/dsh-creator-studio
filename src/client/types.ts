@@ -1,6 +1,6 @@
 import type { ActionResponse, StudioData } from '../shared/types';
 
-export type ViewKey = 'overview' | 'content' | 'assets' | 'flows' | 'roles' | 'skills' | 'capabilities';
+export type ViewKey = 'create' | 'roles' | 'skills' | 'capabilities';
 
 export type RunAction = (
   type: string,

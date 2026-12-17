@@ -1,9 +1,14 @@
-import type { AgentSessionBridge, AgentSessionCall, AgentSessionResult } from '../src/host/agent-session';
+import type {
+  AgentSessionBridge,
+  AgentSessionCall,
+  AgentSessionResult,
+  BriefLaunchCall,
+  ExecutionLaunchCall,
+  SkillAuthoringLaunchCall,
+} from '../src/host/agent-session';
 import type { LlmBridge } from '../src/host/llm';
 import type { ExecutionBridge } from '../src/host/execution';
-import { buildContent, buildVariantFromMaster } from '../src/host/generator';
-import { builtinChannels } from '../src/host/seed';
-import { StudioEngine } from '../src/host/studio';
+import type { StudioEngine } from '../src/host/studio';
 
 export const TEST_TEXT_MODEL = { provider: 'test', model: 'deterministic', label: '测试模型' } as const;
 
@@ -30,7 +35,7 @@ export function deterministicExecutionBridge(): ExecutionBridge {
   };
 }
 
-/** Test-only model catalog; generation never calls this bridge. */
+/** Test-only model catalog; session launches never call this bridge. */
 export function deterministicLlm(): LlmBridge {
   return {
     async catalog() {
@@ -44,82 +49,41 @@ export function deterministicLlm(): LlmBridge {
   };
 }
 
-function field(user: string, label: string, next: string): string {
-  const pattern = new RegExp(`^${label}：(.*?)(?=\\n\\n${next})`, 'ms');
-  return pattern.exec(user)?.[1]?.trim() ?? '';
-}
-
-function testChannelIds(user: string): string[] {
-  return (/^本次需要改写的 channelId：(.*)$/m.exec(user)?.[1] ?? '')
-    .split('、').map(id => id.trim()).filter(Boolean);
+export interface DeterministicAgentSessions extends AgentSessionBridge {
+  runCalls: AgentSessionCall[];
+  briefLaunches: BriefLaunchCall[];
+  executionLaunches: ExecutionLaunchCall[];
+  authoringLaunches: SkillAuthoringLaunchCall[];
 }
 
 /**
- * Test-only real-boundary stand-in for DSH Agent Sessions. It consumes the
- * same task-level system/user prompts as the production bridge, but returns
- * deterministic text so host, UI and benchmark fixtures never call a model.
+ * Test-only stand-in for DSH Agent Sessions. `run` returns deterministic Skill
+ * A/B text; native launcher calls return session ids without touching a model
+ * or a real DSH process. Tests inspect the recorded call payloads for context.
  */
-export function deterministicAgentSessions(): AgentSessionBridge {
+export function deterministicAgentSessions(): DeterministicAgentSessions {
   let sequence = 0;
   const nextSession = () => `creator-studio-test-${++sequence}`;
+  const runCalls: AgentSessionCall[] = [];
+  const briefLaunches: BriefLaunchCall[] = [];
+  const executionLaunches: ExecutionLaunchCall[] = [];
+  const authoringLaunches: SkillAuthoringLaunchCall[] = [];
   const respond = (call: AgentSessionCall, text: string): AgentSessionResult => ({
     sessionId: nextSession(),
     text,
     usage: { inputTokens: 120, outputTokens: 80, totalTokens: 200 },
-    agentPreset: call.agentPreset ?? 'default',
+    agentPreset: call.agentPreset ?? 'writer',
     durationMs: 12,
   });
 
   return {
+    runCalls,
+    briefLaunches,
+    executionLaunches,
+    authoringLaunches,
     async run(call: AgentSessionCall): Promise<AgentSessionResult> {
-      const user = call.user;
+      runCalls.push(call);
       const task = call.task;
-      if (task === 'research') {
-        const title = /^选题标题：(.*)$/m.exec(user)?.[1]?.trim() ?? '未命名选题';
-        return respond(call, `研究记录：围绕「${title}」核对事实、反例与待确认项。`);
-      }
-      if (task === 'master') {
-        const title = /^选题标题：(.*)$/m.exec(user)?.[1]?.trim() ?? '未命名选题';
-        const brief = field(user, '内容简报', '核心角度') || '从真实问题出发。';
-        const angleRaw = field(user, '核心角度', '当前工作流');
-        const angle = angleRaw.startsWith('（未指定') ? '' : angleRaw;
-        const content = buildContent({
-          title,
-          brief,
-          angle,
-          channelIds: [],
-          channels: builtinChannels(),
-          now: '2026-01-01T00:00:00.000Z',
-          makeId: prefix => `${prefix}_test`,
-        });
-        return respond(call, JSON.stringify({
-          thesis: content.master.thesis,
-          body: content.master.body,
-          sources: content.master.sources.map(source => ({ title: source.title, note: source.note, ...(source.url ? { url: source.url } : {}) })),
-        }));
-      }
-      if (task === 'adapt') {
-        const title = /^选题标题：(.*)$/m.exec(user)?.[1]?.trim() ?? '未命名选题';
-        const brief = field(user, '内容简报', '已有母稿') || '';
-        const marker = /已有母稿[^\n]*\n核心判断：([^\n]*)\n([\s\S]*?)\n\n本次需要改写的 channelId：/;
-        const existing = marker.exec(user);
-        const thesis = existing?.[1]?.trim() ?? '';
-        const masterBody = existing?.[2]?.trim() ?? '';
-        const channelIds = testChannelIds(user);
-        const variants = channelIds.map(channelId => buildVariantFromMaster({
-          topic: title,
-          thesis,
-          brief,
-          masterBody,
-          channelId,
-          channel: builtinChannels().find(item => item.id === channelId),
-          now: '2026-01-01T00:00:00.000Z',
-          makeId: prefix => `${prefix}_test`,
-        }));
-        return respond(call, JSON.stringify({
-          variants: variants.map(variant => ({ channelId: variant.channelId, title: variant.title, body: variant.body, hashtags: variant.hashtags })),
-        }));
-      }
       if (task === 'skill-a' || task === 'skill-b') {
         const candidate = /## 待测 Skill：[^\n]*（([^）]*)）/.exec(call.system)?.[1] ?? task;
         return respond(call, `${task === 'skill-a' ? 'A' : 'B'} 输出（${candidate}）：用三步完成测试任务，并给出可执行的检查清单。`);
@@ -134,6 +98,18 @@ export function deterministicAgentSessions(): AgentSessionBridge {
         }));
       }
       throw new Error(`deterministic bridge received unknown task: ${String(task)}`);
+    },
+    async launchBrief(call: BriefLaunchCall) {
+      briefLaunches.push(call);
+      return { sessionId: nextSession(), agentPreset: call.agentPreset ?? 'writer' };
+    },
+    async launchExecution(call: ExecutionLaunchCall) {
+      executionLaunches.push(call);
+      return { sessionId: nextSession(), agentPreset: call.agentPreset ?? 'writer' };
+    },
+    async launchSkillAuthoring(call: SkillAuthoringLaunchCall) {
+      authoringLaunches.push(call);
+      return { sessionId: nextSession(), agentPreset: call.agentPreset ?? 'writer' };
     },
   };
 }

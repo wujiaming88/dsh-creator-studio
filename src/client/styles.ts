@@ -667,8 +667,7 @@ button.cs-activity:hover .cs-activityText { color: var(--cs-brand); }
   line-height: 1.5;
 }
 .cs-shell button { transition: background .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease; }
-.cs-shell .cs-eyebrow, .cs-viewSub, .cs-modalSubtitle, .cs-cardSub, .cs-sectionSub, .cs-fieldHint,
-.cs-editorDesc, .cs-roleTagline, .cs-roleDesc, .cs-channelDesc, .cs-modelDesc, .cs-modelNote { display: none !important; }
+.cs-shell .cs-cardSub, .cs-sectionSub, .cs-editorDesc, .cs-roleTagline, .cs-roleDesc, .cs-channelDesc, .cs-modelDesc, .cs-modelNote { display: none !important; }
 .cs-shell .cs-smallNote { color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
 
 /* Sidebar: warm charcoal, bone interactions */
@@ -1416,11 +1415,100 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-judgeReasons ul { margin: 5px 0 0; padding-left: 17px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
 .cs-modalSummaryMeta { white-space: pre-line; }
 
-@media (max-width: 1100px) {
+/* v0.3 — brief → confirm → execution, Agent-authored Skill */
+.cs-inlineNotice { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--cs-border); border-left: 2px solid var(--cs-muted); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 64%, transparent); color: var(--cs-text); font-size: 12.5px; line-height: 1.55; }
+.cs-inlineNotice > span { flex: 1; min-width: 0; }
+.cs-inlineNotice--warn { border-left-color: var(--cs-warn); color: var(--cs-warn); }
+.cs-inlineNotice--info { border-left-color: var(--cs-blue); }
+.cs-confirmText { color: var(--cs-ink-bone); font-size: 13px; line-height: 1.7; }
+.cs-skillSummary { margin-top: 5px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
+.cs-skillContentHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.cs-skillReadonly { min-height: 360px; max-height: 480px; overflow: auto; margin: 8px 0 0; padding: 18px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+.cs-skillFolder { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 10px; align-items: stretch; margin-top: 8px; }
+.cs-skillTree { min-height: 360px; padding: 8px 6px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); font-size: 12px; }
+.cs-skillRoot { display: flex; align-items: center; gap: 6px; padding: 5px 5px 10px; border-bottom: 1px solid var(--cs-border); color: var(--cs-text); font-size: 12px; font-weight: 500; }
+.cs-skillRootName { min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+.cs-skillRootCount { margin-left: auto; color: var(--cs-muted); font-size: 10.5px; font-weight: 400; white-space: nowrap; }
+.cs-skillGroup { margin-top: 9px; }
+.cs-skillGroupName { display: flex; align-items: center; gap: 5px; padding: 3px 6px; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+.cs-skillFileButton { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 4px 6px 4px 16px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 11.5px; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
+.cs-skillFileButton:hover { background: var(--cs-surface2); color: var(--cs-text); }
+.cs-skillFileButton--active { border-left-color: var(--cs-ink); background: var(--cs-surface2); color: var(--cs-text); font-weight: 500; }
+.cs-skillFilePane { min-width: 0; }
+.cs-skillFilePath { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; min-height: 36px; padding: 8px 12px; border: 1px solid var(--cs-border); border-bottom: 0; background: var(--cs-surface2); color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.cs-skillFilePath > span:not(.cs-skillFileKind) { flex: 1; min-width: 0; }
+.cs-skillFileKind { flex-basis: 100%; margin-left: 20px; color: var(--cs-muted); font-size: 10.5px; white-space: nowrap; }
+.cs-skillFolder .cs-skillReadonly { min-height: 324px; max-height: 444px; margin: 0; border-top: 0; }
+
+.cs-composer { margin-top: 24px; padding: 20px 20px 14px; border: 1px solid var(--cs-text); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 72%, transparent); }
+.cs-composer:focus-within { border-color: var(--cs-ink); }
+.cs-composerInput { display: block; width: 100%; min-height: 132px; padding: 0; border: 0; outline: none; background: transparent; color: var(--cs-text); font-size: 16px; line-height: 1.75; resize: vertical; }
+.cs-composerInput::placeholder { color: var(--cs-muted); opacity: .85; }
+.cs-composerInput:focus-visible { outline: none; }
+.cs-composerBar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-top: 14px; border-top: 1px solid var(--cs-border); }
+.cs-composerControls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; min-width: 0; flex: 1; }
+.cs-composerField { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cs-composerLabel { display: inline-flex; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 12px; white-space: nowrap; }
+.cs-composerSelect { min-height: 32px; max-width: 190px; padding: 4px 26px 4px 8px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-size: 12.5px; }
+.cs-composerSend { min-height: 38px; white-space: nowrap; }
+.cs-channelPicker { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-channelPick { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); font-size: 12px; line-height: 1.2; }
+.cs-channelPick:hover { border-color: var(--cs-border-strong); color: var(--cs-text); }
+.cs-channelPick--active { border-color: var(--cs-ink); background: var(--cs-ink); color: var(--cs-ink-bone); }
+.cs-channelDot { width: 6px; height: 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
+.cs-roleHint { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 0 2px; }
+.cs-roleHintMain { flex: 1; min-width: 0; }
+.cs-roleHintName { color: var(--cs-text); font-size: 12.5px; font-weight: 500; }
+.cs-roleHintDesc { margin-top: 2px; overflow: hidden; color: var(--cs-muted); font-size: 12px; line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; }
+.cs-roleHintSkills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 10px; max-width: 55%; }
+.cs-composerNote { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 10px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-composerNote strong { color: var(--cs-text); font-weight: 500; }
+
+.cs-waitingStrip { display: flex; align-items: center; gap: 11px; margin: 18px 0 0; padding: 12px 14px; border: 1px solid var(--cs-border); border-left: 2px solid var(--cs-ink); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 64%, transparent); }
+.cs-waitingIcon { display: inline-flex; color: var(--cs-muted); }
+.cs-waitingText { flex: 1; min-width: 0; }
+.cs-waitingTitle { color: var(--cs-text); font-size: 12.5px; font-weight: 500; }
+.cs-waitingSub { margin-top: 2px; overflow: hidden; color: var(--cs-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+.cs-briefArea { margin-top: 2px; }
+.cs-briefTabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cs-briefTab { padding: 5px 10px; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); font-size: 12px; }
+.cs-briefTab--active { border-color: var(--cs-ink); background: var(--cs-ink); color: var(--cs-ink-bone); }
+.cs-briefReview { margin: 12px 0 22px; padding: 24px 26px; border: 1px solid var(--cs-ink); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 82%, transparent); }
+.cs-briefTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+.cs-briefIntro { min-width: 0; }
+.cs-briefTitle { margin-top: 6px; font-size: 26px; font-weight: 420; line-height: 1.2; letter-spacing: -.025em; }
+.cs-briefSub { max-width: 640px; margin-top: 8px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.65; }
+.cs-briefWho { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; max-width: 280px; }
+.cs-briefRoleName { color: var(--cs-text); font-size: 12.5px; font-weight: 500; }
+.cs-briefChannels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.cs-briefReview .cs-field { margin-top: 12px; }
+.cs-briefTitleInput { font-size: 15px; font-weight: 500; }
+.cs-briefEditor { min-height: 380px; resize: vertical; font-size: 13.5px; line-height: 1.75; }
+.cs-briefIdea { margin-top: 12px; color: var(--cs-muted); font-size: 12px; }
+.cs-briefIdea summary { width: fit-content; cursor: pointer; }
+.cs-briefIdea p { max-width: 900px; margin: 8px 0 0; color: var(--cs-text); font-size: 12.5px; line-height: 1.7; white-space: pre-wrap; }
+.cs-briefFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--cs-border); }
+.cs-briefHint { flex: 1; min-width: 220px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-briefActions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.cs-recent { margin-top: 30px; }
+.cs-sectionMeta { color: var(--cs-muted); font-size: 12px; }
+.cs-sessionList { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--cs-text); }
+.cs-sessionRow { display: flex; align-items: center; gap: 12px; padding: 14px 2px; border-bottom: 1px solid var(--cs-border); }
+.cs-sessionMain { flex: 1; min-width: 0; }
+.cs-sessionTitleRow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cs-sessionTitle { color: var(--cs-text); font-size: 13.5px; font-weight: 500; line-height: 1.45; }
+.cs-sessionMeta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; color: var(--cs-muted); font-size: 12px; }
+.cs-sessionActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 auto; max-width: 360px; }
+
+@media (max-width: 1120px) {
   .cs-board { grid-template-columns: repeat(5, minmax(210px, 1fr)); overflow-x: auto; padding-bottom: 6px; }
   .cs-assetGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-skillLayout { grid-template-columns: 230px minmax(0, 1fr); gap: 20px; }
+  .cs-channelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 800px) {
+@media (max-width: 860px) {
   .cs-kpiRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cs-kpi:nth-child(2) { border-right: 0; }
   .cs-kpi:nth-child(n+3) { border-top: 1px solid var(--cs-border); }
@@ -1428,6 +1516,28 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-assetGrid { grid-template-columns: minmax(0, 1fr); }
   .cs-contentControls { width: 100%; margin-left: 0; }
   .cs-channelFilter { flex: 1; }
+  .cs-compareGrid, .cs-judgeReasons { grid-template-columns: minmax(0, 1fr); }
+  .cs-compareControls { align-items: stretch; flex-direction: column; }
+  .cs-roleGrid { grid-template-columns: minmax(0, 1fr); }
+  .cs-skillLayout { grid-template-columns: minmax(0, 1fr); }
+  .cs-skillList { max-height: 320px; overflow-y: auto; }
+  .cs-skillFolder { grid-template-columns: minmax(0, 1fr); }
+  .cs-skillTree { min-height: 0; }
+  .cs-skillFolder .cs-skillReadonly { min-height: 260px; }
+  .cs-channelGrid { grid-template-columns: minmax(0, 1fr); }
+  .cs-briefTop { flex-direction: column; }
+  .cs-briefWho { max-width: none; }
+  .cs-sessionRow { align-items: flex-start; flex-direction: column; }
+  .cs-sessionActions { justify-content: flex-start; max-width: none; }
+}
+@media (max-width: 620px) {
+  .cs-composerBar { align-items: stretch; flex-direction: column; }
+  .cs-briefReview { padding: 18px 16px; }
+  .cs-skillFileKind { display: none; }
+  .cs-skillContentHead { align-items: flex-start; flex-direction: column; }
+  .cs-briefFoot { align-items: stretch; flex-direction: column; }
+  .cs-briefActions .cs-btn { flex: 1 1 auto; }
+  .cs-modal { width: 100%; }
   .cs-compareGrid, .cs-judgeReasons { grid-template-columns: minmax(0, 1fr); }
   .cs-compareControls { align-items: stretch; flex-direction: column; }
 }

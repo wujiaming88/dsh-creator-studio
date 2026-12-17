@@ -4,12 +4,13 @@ import { createStudioRoute } from './host/server';
 import { createDshLlmBridge } from './host/llm';
 import { createDshAgentSessionBridge } from './host/agent-session';
 import { createDshExecutionBridge } from './host/execution';
-import { createMediaBridge } from './host/media';
+import { createSkillSaveTool } from './host/skill-tool';
+import { createBriefSaveTool } from './host/brief-tool';
 import { STUDIO_API_PREFIX } from './shared/constants';
 import { StudioEngine } from './host/studio';
 
 export const name = 'creator-studio';
-export const inject = ['webServer'];
+export const inject = ['webServer', 'tools'];
 
 interface ApplyConfig {
   studioRoot?: unknown;
@@ -37,25 +38,29 @@ function configuredPath(config: ApplyConfig): string {
 }
 
 /**
- * DSH bundle entry. The Host owns the local data store and exposes an
- * authenticated same-origin JSON API. The Client module renders the workbench
- * in the main and sidebar slots.
+ * DSH bundle entry. The Host owns the local v6 store, exposes an authenticated
+ * same-origin JSON API for the launcher/management UI, and registers the Skill
+ * authoring save tool used by native DSH sessions. Generation itself happens
+ * entirely in native DSH sessions, not in this plugin.
  */
 export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const config = (rawConfig && typeof rawConfig === 'object' ? rawConfig : {}) as ApplyConfig;
-  const llm = typeof ctx.get === 'function' ? ctx.get('llm') : undefined;
-  const modelController = typeof ctx.get === 'function' ? ctx.get('modelController') : undefined;
-  const agents = typeof ctx.get === 'function' ? ctx.get('agents') : undefined;
-  const credentials = typeof ctx.get === 'function' ? ctx.get('credentials') : undefined;
-  const agentPresets = typeof ctx.get === 'function' ? ctx.get('agentPresets') : undefined;
+  const get = (service: string) => (typeof ctx.get === 'function' ? ctx.get(service) : undefined);
+  const agents = get('agents');
+  const agentPresets = get('agentPresets');
+  const sessionTitle = get('sessionTitle');
   const rootDir = configuredRoot(config);
   const engine = new StudioEngine({
     rootDir,
-    llm: createDshLlmBridge({ llm, modelController }),
-    agentSessions: createDshAgentSessionBridge({ agents, agentPresets }, { rootDir }),
-    media: createMediaBridge({ credentials }),
+    llm: createDshLlmBridge({ llm: get('llm'), modelController: get('modelController') }),
+    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, sessionTitle }, { rootDir }),
     execution: createDshExecutionBridge(agentPresets),
   });
+  const tools = get('tools');
+  if (tools && typeof tools.register === 'function') {
+    tools.register(createSkillSaveTool(engine));
+    tools.register(createBriefSaveTool(engine));
+  }
   const route = createStudioRoute(engine, configuredPath(config));
   return ctx.effect(() => ctx.webServer.register(route));
 }

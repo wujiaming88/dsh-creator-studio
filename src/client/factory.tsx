@@ -2,27 +2,56 @@ import type { StudioData } from '../shared/types';
 import { PRODUCT_NAME, PRODUCT_NAME_EN } from '../shared/constants';
 import { defaultApi } from './api';
 import { createCore, isSkillDraftChanged } from './core';
-import { createContentPages } from './pages-content';
+import { createCreatePages } from './pages-create';
 import { createStudioPages } from './pages-studio';
 import { STUDIO_CSS } from './styles';
 import type { ViewKey } from './types';
 
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
-  { key: 'overview', label: '总览', icon: 'home' },
-  { key: 'content', label: '内容', icon: 'file' },
-  { key: 'assets', label: '素材库', icon: 'image' },
-  { key: 'flows', label: '创作流', icon: 'flow' },
+  { key: 'create', label: '创作', icon: 'sparkle' },
   { key: 'roles', label: '岗位', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
   { key: 'capabilities', label: '模型与渠道', icon: 'capability' },
 ];
 
+/**
+ * Wait until the DSH Client sessions list knows a session created by the Host.
+ * `uiWorkspace.openSession` retains synchronously from that list and throws for
+ * an unknown id, so the `api-session/added` push or a list refresh must land first.
+ */
+export async function waitForNativeSession(
+  sessions: any,
+  sessionId: string,
+  options: { attempts?: number; intervalMs?: number } = {},
+): Promise<boolean> {
+  const attempts = options.attempts ?? 30;
+  const intervalMs = options.intervalMs ?? 100;
+  const has = () => Boolean(sessions?.list?.getSnapshot?.()?.byId?.[sessionId]);
+  if (has()) return true;
+  const pull = async () => {
+    try {
+      if (typeof sessions?.refresh === 'function') await sessions.refresh();
+    } catch {
+      // A failed pull is retried below while the push event may still arrive.
+    }
+  };
+  await pull();
+  if (has()) return true;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, intervalMs));
+    if (has()) return true;
+    if (attempt % 5 === 4) await pull();
+  }
+  return has();
+}
+
 export function createClientPlugin(React: any) {
   const { useState, useEffect, useRef } = React;
   const core = createCore(React);
-  const content = createContentPages(React, core);
+  const create = createCreatePages(React, core);
   const studio = createStudioPages(React, core);
   const { Icon } = core;
+  let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
 
   function StudioIcon({ size = 20 }: any) {
     return (
@@ -34,17 +63,15 @@ export function createClientPlugin(React: any) {
 
   function App(props: any = {}) {
     const api = props.__api || defaultApi;
-    const [snapshot, setSnapshot] = useState(null);
+    const [snapshot, setSnapshot] = useState(null as StudioData | null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
     const alive = useRef(true);
     const toastSeq = useRef(0);
-    const [toast, setToast] = useState(null);
-    const [view, setView] = useState(props.__view || 'overview');
-    const [projectId, setProjectId] = useState(null);
-    const [newProjectOpen, setNewProjectOpen] = useState(false);
+    const [toast, setToast] = useState(null as any);
+    const [view, setView] = useState((props.__view || 'create') as ViewKey);
     const scrollRef = useRef(null);
 
     function notify(message: string, kind = 'success') {
@@ -83,7 +110,7 @@ export function createClientPlugin(React: any) {
 
     useEffect(() => {
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
-    }, [view, projectId]);
+    }, [view]);
 
     async function refresh() {
       if (busyRef.current) return;
@@ -121,82 +148,57 @@ export function createClientPlugin(React: any) {
       }
     }
 
+    async function openSession(sessionId: string) {
+      const opener = props.__openSession || openSessionImpl;
+      if (!opener) {
+        notify('当前环境无法打开 DSH 会话，请稍后从「最近会话」重试。', 'error');
+        return false;
+      }
+      try {
+        await opener(sessionId);
+        return true;
+      } catch (error) {
+        notify(error instanceof Error ? error.message : '打开 DSH 会话失败，请稍后重试。', 'error');
+        return false;
+      }
+    }
+
     function navigate(next: ViewKey) {
       setView(next);
-      if (next === 'content') setProjectId(null);
     }
 
-    function openProject(id: string) {
-      setProjectId(id);
-      setView('content');
-    }
-
-    const project = snapshot?.projects.find(item => item.id === projectId) ?? null;
-    const pendingContent = snapshot
-      ? snapshot.projects.filter(item => item.status === 'in_review' || item.status === 'needs_changes').length
+    const pendingBriefs = snapshot
+      ? snapshot.creations.filter(item => Boolean(item.brief) && !item.executionSessionId).length
       : 0;
     const pendingSkills = snapshot ? snapshot.skills.filter(isSkillDraftChanged).length : 0;
     const navBadges: Record<string, { count: number; unit: string }> = {
-      content: { count: pendingContent, unit: '待处理' },
+      create: { count: pendingBriefs, unit: '待确认' },
       skills: { count: pendingSkills, unit: '待发布' },
     };
     const currentNav = NAV_ITEMS.find(item => item.key === view) ?? NAV_ITEMS[0];
 
     let page: any = null;
     if (snapshot) {
-      if (view === 'overview') {
+      if (view === 'create') {
         page = (
-          <content.OverviewPage
+          <create.CreatePage
             snapshot={snapshot}
-            onOpenProject={openProject}
+            runAction={runAction}
+            onOpenSession={openSession}
             onNavigate={navigate}
-            onNewProject={() => setNewProjectOpen(true)}
-            exportPackageUrl={api.exportPackageUrl ? (exportId: string) => api.exportPackageUrl!(exportId) : undefined}
-          />
-        );
-      } else if (view === 'content') {
-        page = project ? (
-          <content.ProjectDetailPage
-            key={project.id}
-            snapshot={snapshot}
-            project={project}
-            onBack={() => { setView('content'); setProjectId(null); }}
-            runAction={runAction}
-            exportUrl={(exportId: string, fileKey?: string) => api.exportUrl(exportId, fileKey)}
-            exportMediaUrl={api.exportMediaUrl ? (exportId: string, key: string) => api.exportMediaUrl!(exportId, key) : undefined}
-            exportPackageUrl={api.exportPackageUrl ? (exportId: string) => api.exportPackageUrl!(exportId) : undefined}
-            mediaUrl={api.mediaUrl ? (mediaId: string) => api.mediaUrl!(mediaId) : undefined}
-            onOpenAssets={() => navigate('assets')}
-          />
-        ) : (
-          <content.ContentListPage
-            snapshot={snapshot}
-            onOpenProject={openProject}
-            onNewProject={() => setNewProjectOpen(true)}
-          />
-        );
-      } else if (view === 'assets') {
-        page = (
-          <studio.AssetsPage
-            snapshot={snapshot}
-            runAction={runAction}
-            api={api}
-            onOpenProject={openProject}
-          />
-        );
-      } else if (view === 'flows') {
-        page = (
-          <studio.FlowsPage
-            snapshot={snapshot}
-            onOpenProject={openProject}
-            onNewProject={() => setNewProjectOpen(true)}
-            runAction={runAction}
           />
         );
       } else if (view === 'roles') {
         page = <studio.RolesPage snapshot={snapshot} runAction={runAction} />;
       } else if (view === 'skills') {
-        page = <studio.SkillsPage snapshot={snapshot} runAction={runAction} api={api} />;
+        page = (
+          <studio.SkillsPage
+            snapshot={snapshot}
+            runAction={runAction}
+            onOpenSession={openSession}
+            onNavigate={navigate}
+          />
+        );
       } else if (view === 'capabilities') {
         page = <studio.CapabilitiesPage snapshot={snapshot} runAction={runAction} />;
       }
@@ -210,15 +212,12 @@ export function createClientPlugin(React: any) {
         {snapshot ? (
           <>
             <aside className="cs-sidebar" aria-label={`${PRODUCT_NAME} 导航`}>
-              <button type="button" className="cs-brand" onClick={() => navigate('overview')} aria-label="返回工作台总览">
+              <button type="button" className="cs-brand" onClick={() => navigate('create')} aria-label="返回创作入口">
                 <span className="cs-brandMark"><Icon name="sparkle" size={20} /></span>
                 <span className="cs-brandText">
                   <span className="cs-brandTitle">{PRODUCT_NAME}</span>
                   <span className="cs-brandSub">{PRODUCT_NAME_EN}</span>
                 </span>
-              </button>
-              <button type="button" className="cs-newBtn" onClick={() => setNewProjectOpen(true)}>
-                <Icon name="plus" size={16} /> 新建选题
               </button>
               <nav className="cs-nav" aria-label="工作区">
                 {NAV_ITEMS.map(item => {
@@ -262,7 +261,7 @@ export function createClientPlugin(React: any) {
                 <div className="cs-crumb">
                   <span>{PRODUCT_NAME}</span>
                   <span className="cs-crumbSep">/</span>
-                  <span className="cs-crumbCurrent">{currentNav?.label ?? '总览'}</span>
+                  <span className="cs-crumbCurrent">{currentNav?.label ?? '创作'}</span>
                   {busy ? <span className="cs-metaText">· 处理中…</span> : null}
                 </div>
                 <div className="cs-topMeta">
@@ -274,15 +273,6 @@ export function createClientPlugin(React: any) {
               </header>
               <div className="cs-scroll" ref={scrollRef}>{page}</div>
             </div>
-
-            {newProjectOpen ? (
-              <content.NewProjectModal
-                snapshot={snapshot}
-                onClose={() => setNewProjectOpen(false)}
-                onCreated={(id: string) => { setNewProjectOpen(false); openProject(id); }}
-                runAction={runAction}
-              />
-            ) : null}
           </>
         ) : (
           <div className="cs-loadingScreen" role="status" aria-live="polite">
@@ -290,7 +280,7 @@ export function createClientPlugin(React: any) {
               <>
                 <span className="cs-spinner" />
                 <div className="cs-loadingTitle">正在打开本地工作区</div>
-                <div className="cs-loadingText">读取选题、岗位与 Skill…</div>
+                <div className="cs-loadingText">读取岗位、Skill 与会话…</div>
               </>
             ) : (
               <div className="cs-loadError">
@@ -315,6 +305,13 @@ export function createClientPlugin(React: any) {
   }
 
   function apply(ctx: any) {
+    openSessionImpl = async (sessionId: string) => {
+      const ready = await waitForNativeSession(ctx.sessions, sessionId);
+      if (!ready) {
+        throw new Error('会话已创建，但还没有出现在 DSH 会话列表中。请稍候从「最近会话」重试打开。');
+      }
+      ctx.uiWorkspace.openSession(sessionId);
+    };
     ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'creator-studio' }, App));
     ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
       name: 'sidebar.panellist',
@@ -325,12 +322,12 @@ export function createClientPlugin(React: any) {
   }
 
   return {
-    inject: ['slots'],
+    inject: ['slots', 'uiWorkspace', 'sessions'],
     apply,
     App,
     Icon,
     __components: {
-      ...content,
+      ...create,
       ...studio,
       ...core,
     },

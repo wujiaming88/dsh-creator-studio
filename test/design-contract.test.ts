@@ -29,7 +29,7 @@ const colorContracts = [
   ['send-blue', '#518dd2', '--cs-blue: #518dd2;'],
 ] as const;
 
-/** v0.3 real-window screenshots, cropped to the 雕龙阁 region only. */
+/** Current real-window screenshots (kept v03-* names for stable doc links), cropped to the 雕龙阁 region only. */
 const pageScreenshots = [
   'v03-create.png',
   'v03-brief-review.png',
@@ -74,11 +74,11 @@ const requiredRuntimeClasses = [
   '.cs-skillFilePane',
 ] as const;
 
-describe('DESIGN.md contract · v0.3.1', () => {
+describe('DESIGN.md contract · v0.4.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.3\.1/);
+    expect(design).toMatch(/version: 0\.4\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -139,7 +139,7 @@ describe('DESIGN.md contract · v0.3.1', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.3.1"');
+    expect(pkg).toContain('"version": "0.4.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -160,7 +160,14 @@ describe('DESIGN.md contract · v0.3.1', () => {
     expect(copy).toContain('选择 Bot');
     expect(copy).toContain('新建 Bot');
     expect(copy).toContain('协作 Bot');
-    expect(copy).toContain('Bot 仍在使用 stable');
+    expect(copy).toContain('草稿待发布');
+    expect(copy).toContain('选择文本模型后才能开始。');
+    expect(copy).toContain('选择文本模型后才能新建或迭代。');
+    // v0.4 removed the old explanatory paragraphs instead of keeping them as visually hidden hints.
+    expect(copy).not.toContain('Bot 仍在使用 stable');
+    expect(copy).not.toContain('先确认这次要做什么');
+    expect(copy).not.toContain('作为自然语言上下文');
+    expect(copy).not.toContain('凭据由 DSH 提供');
 
     const [agents, readme, design, product, usage] = await Promise.all([
       read('AGENTS.md'),
@@ -180,7 +187,7 @@ describe('DESIGN.md contract · v0.3.1', () => {
     expect(usage).toContain('选择一个 **Bot**');
   });
 
-  it('has committed, readable v0.3 page screenshots and a matching page-by-page verdict', async () => {
+  it('has committed, readable current page screenshots and a matching page-by-page verdict', async () => {
     const acceptance = await read('docs/UI-ACCEPTANCE.md');
     for (const section of ['总体结论', '待改进', '尚未验证', '复验记录']) {
       expect(acceptance).toContain(section);

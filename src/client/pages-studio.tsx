@@ -6,7 +6,6 @@ import type {
   Skill,
 } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
-import { relativeTime } from './format';
 import { isSkillDraftChanged, stableFilesOf } from './core';
 
 export function createStudioPages(React: any, core: any) {
@@ -36,18 +35,6 @@ export function createStudioPages(React: any, core: any) {
     }];
   }
 
-  function executionLabel(role: RoleProfile, snapshot: any): { environmentName: string; agentName: string; available: boolean } {
-    const environment = executionEnvironments(snapshot).find(item => item.id === role.execution.environmentId);
-    const agent = role.execution.agentId
-      ? environment?.agents.find(item => item.id === role.execution.agentId)
-      : environment?.agents.find(item => item.id === environment?.defaultAgentId);
-    return {
-      environmentName: environment?.name ?? role.execution.environmentId,
-      agentName: role.execution.agentId ? agent?.name ?? role.execution.agentId : agent ? `默认 · ${agent.name}` : '默认 Agent',
-      available: environment?.available ?? false,
-    };
-  }
-
   function ConfirmDialog({ title, message, confirmLabel = '确认删除', onCancel, onConfirm }: any) {
     return (
       <Modal
@@ -72,9 +59,7 @@ export function createStudioPages(React: any, core: any) {
     return (
       <div className="cs-page">
         <PageHeading
-          eyebrow="协作 Bot"
           title="Bot"
-          subtitle="一个 Bot = 一个领域的设定 + 它要用的 Skill。每次创作选一个 Bot，让它在一条会话里与你协作到底。"
           actions={(
             <button type="button" className="cs-btn cs-btn--primary" onClick={() => setEditing(null)}>
               <Icon name="plus" size={16} /> 新建 Bot
@@ -83,53 +68,33 @@ export function createStudioPages(React: any, core: any) {
         />
         {roles.length ? (
           <div className="cs-roleGrid">
-            {roles.map(role => {
-              const execution = executionLabel(role, snapshot);
-              return (
-                <article className="cs-roleCard" key={role.id}>
-                  <div className="cs-roleHead">
-                    <RoleAvatar role={role} size="role" />
-                    <div className="cs-roleTitle">
-                      <div className="cs-roleName">{role.name}</div>
-                      <div className="cs-roleBrief" title={role.instructions}>
-                        {role.description || role.instructions.split('\n')[0] || '还没有领域简介'}
-                      </div>
+            {roles.map(role => (
+              <article className="cs-roleCard" key={role.id}>
+                <div className="cs-roleHead">
+                  <RoleAvatar role={role} size="role" />
+                  <div className="cs-roleTitle">
+                    <div className="cs-roleName">{role.name}</div>
+                    <div className="cs-roleBrief" title={role.description || role.instructions}>
+                      {role.description || role.instructions.split('\n')[0] || '还没有简介'}
                     </div>
                   </div>
-                  <div className="cs-roleMeta cs-roleExecution">
-                    <span className="cs-chip cs-chip--sm"><Icon name="sparkle" size={12} /> {execution.agentName}</span>
-                    <span className="cs-chip cs-chip--sm"><Icon name="capability" size={12} /> {execution.environmentName}</span>
-                  </div>
-                  <div className="cs-roleMeta">
-                    {role.skillIds.slice(0, 3).map(skillId => {
-                      const skill = snapshot.skills.find((item: any) => item.id === skillId);
-                      return skill ? (
-                        <span className="cs-chip cs-chip--sm" key={skillId}>
-                          <Icon name={skill.icon} size={12} /> {skill.name}
-                        </span>
-                      ) : null;
-                    })}
-                    {role.skillIds.length > 3 ? <span className="cs-chip cs-chip--sm">+{role.skillIds.length - 3}</span> : null}
-                    {!role.skillIds.length ? <span className="cs-chip cs-chip--sm">未绑定 Skill</span> : null}
-                  </div>
-                  <div className="cs-roleFooter">
-                    <span className="cs-roleRevision">v{role.revision} · {relativeTime(role.updatedAt)}</span>
-                    <button type="button" className="cs-btn cs-btn--sm" onClick={() => setEditing(role)}>
-                      <Icon name="edit" size={13} /> 编辑设定
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+                  <button
+                    type="button"
+                    className="cs-iconBtn cs-roleEdit"
+                    onClick={() => setEditing(role)}
+                    aria-label={`编辑 ${role.name}`}
+                    title="编辑"
+                  >
+                    <Icon name="edit" size={15} />
+                  </button>
+                </div>
+              </article>
+            ))}
           </div>
         ) : (
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="role" size={22} /></span>
             <div className="cs-emptyTitle">还没有 Bot</div>
-            <div className="cs-emptyText">新建一个领域 Bot，给它设定和 Skill，就能和它一起创作。</div>
-            <button type="button" className="cs-btn cs-btn--primary" onClick={() => setEditing(null)}>
-              <Icon name="plus" size={15} /> 新建 Bot
-            </button>
           </div>
         )}
 
@@ -192,7 +157,6 @@ export function createStudioPages(React: any, core: any) {
     return (
       <Modal
         title={role ? `编辑 Bot · ${role.name}` : '新建 Bot'}
-        subtitle="设定这个 Bot 的领域、关注点与工作方式，以及它要带上哪些 Skill。"
         onClose={onClose}
         onSubmit={submit}
         wide
@@ -213,35 +177,34 @@ export function createStudioPages(React: any, core: any) {
             <button type="button" className="cs-btn" onClick={onClose} disabled={working}>取消</button>
             <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !name.trim() || !instructions.trim()}>
               {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="check" size={15} />}
-              {working ? '正在保存…' : '保存 Bot'}
+              {working ? '正在保存…' : '保存'}
             </button>
           </>
         )}
       >
         <div className="cs-formGrid">
           <label className="cs-field">
-            <span className="cs-fieldLabel">Bot 名称</span>
+            <span className="cs-fieldLabel">名称</span>
             <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} placeholder="例如：大模型研究" aria-label="Bot 名称" />
           </label>
           <label className="cs-field">
-            <span className="cs-fieldLabel">领域简介</span>
-            <input className="cs-input" value={description} onChange={(event: any) => setDescription(event.target.value)} placeholder="一句话说明领域与能交付什么" aria-label="领域简介" />
+            <span className="cs-fieldLabel">简介</span>
+            <input className="cs-input" value={description} onChange={(event: any) => setDescription(event.target.value)} placeholder="一句话简介" aria-label="领域简介" />
           </label>
         </div>
         <label className="cs-field">
-          <span className="cs-fieldLabel">领域设定</span>
+          <span className="cs-fieldLabel">设定</span>
           <textarea
             className="cs-textarea"
             value={instructions}
             onChange={(event: any) => setInstructions(event.target.value)}
-            placeholder="这个 Bot 是哪个领域的协作助手？它长期关注什么、如何判断、有什么边界……"
+            placeholder="这个 Bot 的专长、判断方式与边界"
             aria-label="领域设定"
             style={{ minHeight: 170 }}
           />
-          <span className="cs-fieldHint">这段设定与绑定的 stable Skill 一起进入任务书会话和执行会话，是 Bot 的长期协作背景。</span>
         </label>
         <label className="cs-field">
-          <span className="cs-fieldLabel">Agent Preset</span>
+          <span className="cs-fieldLabel">Agent</span>
           <select className="cs-select" value={agentId} aria-label="Bot Agent" onChange={(event: any) => setAgentId(event.target.value)}>
             <option value="">{defaultAgent ? `默认 Agent · ${defaultAgent.name}` : '默认 Agent'}</option>
             {agents.map(item => (
@@ -251,13 +214,12 @@ export function createStudioPages(React: any, core: any) {
             ))}
             {agentId && !agents.some(item => item.id === agentId) ? <option value={agentId}>{agentId}（当前配置）</option> : null}
           </select>
-          <span className="cs-fieldHint">留空跟随 DSH 默认 Agent；这里只改变这个 Bot 启动的会话，不改变其他会话。</span>
         </label>
         {!environment?.available || environment?.message ? (
           <div className="cs-flowScope">{environment?.message ?? '当前 DSH Agent 目录不可用。'}</div>
         ) : null}
         <div className="cs-field">
-          <span className="cs-fieldLabel">绑定 Skill</span>
+          <span className="cs-fieldLabel">Skill</span>
           {skills.length ? (
             <div className="cs-choiceRow">
               {skills.map((skill: Skill) => {
@@ -269,18 +231,14 @@ export function createStudioPages(React: any, core: any) {
                     style={{ '--cs-tone': skill.color } as any}
                   >
                     <input type="checkbox" checked={active} onChange={() => toggleSkill(skill.id)} />
-                    <span>
-                      <span className="cs-choiceLabel">{skill.name}</span>
-                      <span className="cs-choiceDesc">{skill.category} · stable v{skill.stableVersion}</span>
-                    </span>
+                    <span className="cs-choiceLabel">{skill.name}</span>
                   </label>
                 );
               })}
             </div>
           ) : (
-            <div className="cs-flowScope">还没有 Skill。先到 Skill 页让 Agent 通过对话创建一个，再回来绑定。</div>
+            <div className="cs-flowScope">还没有 Skill</div>
           )}
-          <span className="cs-fieldHint">创作时 Bot 会带上绑定 Skill 的 stable 正文。想改 Skill，请到 Skill 页和 Agent 迭代并发布。</span>
         </div>
       </Modal>
     );
@@ -327,9 +285,7 @@ export function createStudioPages(React: any, core: any) {
       return (
         <div className="cs-page">
           <PageHeading
-            eyebrow="方法库"
             title="Skill"
-            subtitle="每个 Skill 是符合 Agent Skills 标准的文件夹：根目录 SKILL.md + 可选的 references、scripts、assets 文本文件。新建与迭代都由 Agent 对话完成，这里只读查看整个文件夹，并负责对比、发布、回滚与删除。"
             actions={(
               <button
                 type="button"
@@ -346,14 +302,13 @@ export function createStudioPages(React: any, core: any) {
           {!modelReady ? (
             <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
               <Icon name="alert" size={15} />
-              <span>Skill 的新建与迭代需要先在「模型与渠道」选择 DSH 文本模型。</span>
-              <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择模型</button>
+              <span>选择文本模型后才能新建或迭代。</span>
+              <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择</button>
             </div>
           ) : null}
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="skill" size={22} /></span>
             <div className="cs-emptyTitle">还没有 Skill</div>
-            <div className="cs-emptyText">点「新建 Skill」后会打开一条 DSH 会话；Agent 会按 Agent Skills 标准把完整文件夹（SKILL.md 与可选资源）保存回雕龙阁。</div>
           </div>
         </div>
       );
@@ -362,7 +317,6 @@ export function createStudioPages(React: any, core: any) {
     const draftChanged = isSkillDraftChanged(selected);
     const bound = roles.find(role => role.skillIds.includes(selected.id));
     const canCompare = selected.versions.length > 1 || draftChanged;
-    const sortedVersions = [...selected.versions].sort((a, b) => b.version - a.version);
     const draftFiles = selected.draftFiles ?? [];
     const activePath = draftFiles.some(file => file.path === previewPath) ? previewPath : 'SKILL.md';
     const activeFile = draftFiles.find(file => file.path === activePath);
@@ -370,9 +324,7 @@ export function createStudioPages(React: any, core: any) {
     return (
       <div className="cs-page">
         <PageHeading
-          eyebrow="方法库"
           title="Skill"
-          subtitle="每个 Skill 是符合 Agent Skills 标准的文件夹：根目录 SKILL.md + 可选的 references、scripts、assets 文本文件。新建与迭代都由 Agent 对话完成，这里只读查看整个文件夹，并负责对比、发布、回滚与删除。"
           actions={(
             <button
               type="button"
@@ -390,8 +342,8 @@ export function createStudioPages(React: any, core: any) {
         {!modelReady ? (
           <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
             <Icon name="alert" size={15} />
-            <span>新建、迭代与 A/B 调试需要先在「模型与渠道」选择 DSH 文本模型。</span>
-            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择模型</button>
+            <span>选择文本模型后才能新建或迭代。</span>
+            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择</button>
           </div>
         ) : null}
 
@@ -418,7 +370,6 @@ export function createStudioPages(React: any, core: any) {
                       </>
                     ) : null}
                   </span>
-                  <span className="cs-skillMeta">{skill.category} · stable v{skill.stableVersion}</span>
                 </span>
               </button>
             ))}
@@ -430,11 +381,8 @@ export function createStudioPages(React: any, core: any) {
                 <div className="cs-editorTitle">{selected.name}</div>
                 <div className="cs-skillSummary">{selected.description || '还没有说明'}</div>
                 <div className="cs-editorMeta">
-                  <span className="cs-chip cs-chip--sm">{selected.category}</span>
-                  <span className="cs-chip cs-chip--sm">{selected.slug}/</span>
-                  <Badge tone="success">stable v{selected.stableVersion}</Badge>
-                  <Badge tone={draftChanged ? 'warning' : 'neutral'}>{draftChanged ? '草稿未发布' : '草稿与 stable 一致'}</Badge>
-                  {bound ? <Badge tone="info">被「{bound.name}」绑定</Badge> : null}
+                  <Badge tone={draftChanged ? 'neutral' : 'success'}>v{selected.stableVersion} stable</Badge>
+                  {draftChanged ? <Badge tone="warning">草稿待发布</Badge> : null}
                 </div>
               </div>
               <div className="cs-editorActions">
@@ -448,33 +396,38 @@ export function createStudioPages(React: any, core: any) {
                   {authoring ? <span className="cs-spinner" style={{ width: 13, height: 13 }} /> : <Icon name="sparkle" size={13} />}
                   {authoring ? '正在启动会话…' : '和 Agent 迭代'}
                 </button>
-                <button
+               <button
                   type="button"
                   className="cs-btn cs-btn--sm"
                   onClick={() => setCompareTarget(selected)}
                   disabled={!canCompare || !modelReady}
+                  aria-label="A/B 调试"
                   title={!modelReady ? '请先在「模型与渠道」选择 DSH 文本模型' : !canCompare ? '先让 Agent 迭代出草稿，或发布第二个版本' : '用真实 DSH Agent Session 做 A/B 调试'}
                 >
-                  <Icon name="play" size={13} /> A/B 调试
+                  <Icon name="play" size={13} /> A/B
                 </button>
-                <button
-                  type="button"
-                  className="cs-btn cs-btn--sm"
-                  onClick={() => { void publish(selected); }}
-                  disabled={!draftChanged}
-                  title={!draftChanged ? '草稿与 stable 一致，无需发布' : '将当前草稿发布为新的 stable 版本'}
-                >
-                  <Icon name="shield" size={13} /> 发布 stable
-                </button>
-                <button
-                  type="button"
-                  className="cs-btn cs-btn--sm"
-                  onClick={() => { void rollback(selected); }}
-                  disabled={selected.stableHistory.length <= 1}
-                  title={selected.stableHistory.length <= 1 ? '还没有可回滚的上一稳定版本' : '回滚到上一稳定版本'}
-                >
-                  <Icon name="refresh" size={13} /> 回滚上一版
-                </button>
+                {draftChanged ? (
+                  <button
+                    type="button"
+                    className="cs-btn cs-btn--sm"
+                    onClick={() => { void publish(selected); }}
+                    aria-label="发布 stable"
+                    title="将当前草稿发布为新的 stable 版本"
+                  >
+                    <Icon name="shield" size={13} /> 发布
+                  </button>
+                ) : null}
+                {selected.stableHistory.length > 1 ? (
+                  <button
+                    type="button"
+                    className="cs-btn cs-btn--sm"
+                    onClick={() => { void rollback(selected); }}
+                    aria-label="回滚上一版"
+                    title="回滚到上一稳定版本"
+                  >
+                    <Icon name="refresh" size={13} /> 回滚
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="cs-iconButton"
@@ -488,16 +441,8 @@ export function createStudioPages(React: any, core: any) {
               </div>
             </div>
 
-            {draftChanged ? (
-              <div className="cs-inlineNotice cs-inlineNotice--info" role="status">
-                <Icon name="info" size={15} />
-                <span>草稿与 stable 不同。Bot 仍在使用 stable v{selected.stableVersion}；发布后，新草稿才会成为绑定 Bot 使用的方法。</span>
-              </div>
-            ) : null}
-
             <div className="cs-skillContentHead">
-              <span className="cs-sectionLabel">{draftChanged ? `当前草稿文件夹（待发布）· ${draftFiles.length} 个文件` : `Skill 文件夹 · ${draftFiles.length} 个文件`}</span>
-              <span className="cs-fieldHint">只读 · 修改请让 Agent 迭代，由它保存回草稿</span>
+              <span className="cs-sectionLabel">{draftChanged ? '草稿' : '文件'}</span>
             </div>
             <div className="cs-skillFolder">
               <nav className="cs-skillTree" aria-label="Skill 文件">
@@ -533,24 +478,11 @@ export function createStudioPages(React: any, core: any) {
                 <div className="cs-skillFilePath">
                   <Icon name="file" size={13} />
                   <span>{selected.slug}/{activePath}</span>
-                  <span className="cs-skillFileKind">{activePath === 'SKILL.md' ? 'YAML frontmatter + Markdown' : '文本文件'}</span>
                 </div>
                 <pre className="cs-skillReadonly" aria-label={`Skill 文件 ${activePath}`}>{activeFile?.content ?? '（空）'}</pre>
               </div>
             </div>
 
-            <div className="cs-versionList" aria-label="Skill 版本">
-              {sortedVersions.map(version => (
-                <div className={`cs-versionItem${version.version === selected.stableVersion ? ' cs-versionItem--current' : ''}`} key={version.version}>
-                  <span className="cs-versionNum">v{version.version}</span>
-                  <div className="cs-versionBody">
-                    <div className="cs-versionNote">{version.note || '发布版本'}</div>
-                    <div className="cs-versionTime">{relativeTime(version.createdAt)} · {version.files.length} 个文件</div>
-                  </div>
-                  {version.version === selected.stableVersion ? <Badge tone="success">当前 stable</Badge> : null}
-                </div>
-              ))}
-            </div>
           </section>
         </div>
 
@@ -565,7 +497,7 @@ export function createStudioPages(React: any, core: any) {
         {deleteTarget ? (
           <ConfirmDialog
             title={`删除 Skill · ${deleteTarget.name}`}
-            message="删除后不能恢复，绑定了它的 Bot 也会失去这项 Skill。"
+            message="删除后不能恢复。"
             onCancel={() => setDeleteTarget(null)}
             onConfirm={() => { void remove(deleteTarget); }}
           />
@@ -586,7 +518,7 @@ export function createStudioPages(React: any, core: any) {
     const [result, setResult] = useState(null as any);
     const [working, setWorking] = useState(false);
     const sameCandidate = versionA === versionB;
-    const optionLabel = (version: any) => `v${version.version}${version.version === skill.stableVersion ? ' · stable' : ''}`;
+    const optionLabel = (version: any) => `v${version.version}${version.version === skill.stableVersion ? ' stable' : ''}`;
 
     async function runCompare() {
       if (working || !testInput.trim() || sameCandidate) return;
@@ -619,17 +551,13 @@ export function createStudioPages(React: any, core: any) {
             <span className="cs-compareMeta">{tokenText(candidate.usage)}</span>
           </header>
           <div className="cs-compareOutput" aria-label={`${side} 输出`}>{candidate.output}</div>
-          <div className="cs-compareFoot" title={candidate.sessionId}>
-            <Icon name="flow" size={12} /> DSH Session · {String(candidate.sessionId ?? '').replace(/^creator-studio-/, '').slice(0, 8)}
-          </div>
         </article>
       );
     }
 
     return (
       <Modal
-        title={`A/B 调试 · ${skill.name}`}
-        subtitle="真实 DSH Agent Session"
+        title={`A/B · ${skill.name}`}
         onClose={onClose}
         onSubmit={runCompare}
         wide
@@ -645,28 +573,28 @@ export function createStudioPages(React: any, core: any) {
       >
         <div className="cs-formGrid">
           <label className="cs-field">
-            <span className="cs-fieldLabel">A 版本</span>
+            <span className="cs-fieldLabel">A</span>
             <select className="cs-select" value={versionA} aria-label="A 版本" onChange={(event: any) => { setVersionA(event.target.value); setResult(null); }}>
               {versions.map((version: any) => <option key={version.version} value={String(version.version)}>{optionLabel(version)}</option>)}
-              <option value="draft">草稿（已保存）</option>
+              <option value="draft">草稿</option>
             </select>
           </label>
           <label className="cs-field">
-            <span className="cs-fieldLabel">B 版本</span>
+            <span className="cs-fieldLabel">B</span>
             <select className="cs-select" value={versionB} aria-label="B 版本" onChange={(event: any) => { setVersionB(event.target.value); setResult(null); }}>
               {versions.map((version: any) => <option key={version.version} value={String(version.version)}>{optionLabel(version)}</option>)}
-              <option value="draft">草稿（已保存）</option>
+              <option value="draft">草稿</option>
             </select>
           </label>
         </div>
         <label className="cs-field">
-          <span className="cs-fieldLabel">测试任务</span>
+          <span className="cs-fieldLabel">任务</span>
           <textarea
             className="cs-textarea"
             value={testInput}
             onChange={(event: any) => setTestInput(event.target.value)}
             aria-label="A/B 测试任务"
-            placeholder="描述一个具体任务，让两版 Skill 各自完成。"
+            placeholder="描述一个具体任务"
             style={{ minHeight: 96 }}
           />
         </label>
@@ -678,11 +606,11 @@ export function createStudioPages(React: any, core: any) {
               value={criteria}
               onChange={(event: any) => setCriteria(event.target.value)}
               aria-label="评审标准"
-              placeholder="评审标准（可选）：目标达成、清晰度、可执行性…"
+              placeholder="评审标准（可选）"
             />
           ) : null}
         </div>
-        {sameCandidate ? <div className="cs-compareHint">A 与 B 选择了同一个版本，请更换其中一个。</div> : null}
+        {sameCandidate ? <div className="cs-compareHint">A、B 不能相同。</div> : null}
         {result ? (
           <>
             <div className="cs-compareGrid">
@@ -760,14 +688,14 @@ export function createStudioPages(React: any, core: any) {
 
     return (
       <Modal
-        title="DSH 文本模型"
+        title="选择模型"
         onClose={onClose}
         onSubmit={submit}
         footer={(
           <>
             <button type="button" className="cs-btn" onClick={onClose}>取消</button>
             <button type="submit" className="cs-btn cs-btn--primary" disabled={loading || saving || noCatalog || !provider || !model}>
-              {saving ? '启用中…' : '保存并启用'}
+              {saving ? '启用中…' : '启用'}
             </button>
           </>
         )}
@@ -777,13 +705,13 @@ export function createStudioPages(React: any, core: any) {
         ) : noCatalog ? (
           <div className="cs-empty cs-empty--inline">
             <div className="cs-emptyTitle">{catalog?.available ? '还没有可用模型' : 'DSH 模型服务不可用'}</div>
-            <div className="cs-emptyText">{catalog?.available ? '请先在 DSH 的「设置 → 模型」中启用一个模型。' : '当前无法访问 DSH 模型目录，请检查宿主模型设置。'}</div>
+            <div className="cs-emptyText">{catalog?.available ? '在 DSH 设置中启用模型。' : '无法读取 DSH 模型目录。'}</div>
             {catalog?.failures?.length ? <div className="cs-smallNote">{catalog.failures[0].name}：{catalog.failures[0].message}</div> : null}
           </div>
         ) : (
           <>
             <label className="cs-field">
-              <span className="cs-fieldLabel">模型服务</span>
+              <span className="cs-fieldLabel">服务</span>
               <select
                 className="cs-select"
                 value={provider}
@@ -804,7 +732,6 @@ export function createStudioPages(React: any, core: any) {
                 {models.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
-            <div className="cs-flowScope">凭据由 DSH 提供，雕龙阁不保存密钥。</div>
           </>
         )}
       </Modal>
@@ -840,14 +767,14 @@ export function createStudioPages(React: any, core: any) {
             <button type="button" className="cs-btn" onClick={onClose} disabled={working}>取消</button>
             <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !name.trim() || !platform.trim() || !format.trim() || !context.trim()}>
               {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="check" size={15} />}
-              {working ? '正在保存…' : editing ? '保存渠道' : '创建渠道'}
+              {working ? '正在保存…' : editing ? '保存' : '创建'}
             </button>
           </>
         )}
       >
         <div className="cs-formGrid">
           <label className="cs-field">
-            <span className="cs-fieldLabel">渠道名称</span>
+            <span className="cs-fieldLabel">名称</span>
             <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} aria-label="渠道名称" placeholder="例如：小红书图文" />
           </label>
           <label className="cs-field">
@@ -856,20 +783,19 @@ export function createStudioPages(React: any, core: any) {
           </label>
         </div>
         <label className="cs-field">
-          <span className="cs-fieldLabel">产物形态</span>
+          <span className="cs-fieldLabel">形式</span>
           <input className="cs-input" value={format} onChange={(event: any) => setFormat(event.target.value)} aria-label="产物形态" placeholder="例如：图文笔记、短帖串、视频脚本" />
         </label>
         <label className="cs-field">
-          <span className="cs-fieldLabel">规则上下文</span>
+          <span className="cs-fieldLabel">说明</span>
           <textarea
             className="cs-textarea cs-channelContextInput"
             value={context}
             onChange={(event: any) => setContext(event.target.value)}
             aria-label="渠道规则上下文"
-            placeholder="用自然语言描述这个渠道的读者、表达习惯、结构与注意事项。这段文字会进入任务书会话与执行会话的渠道上下文。"
+            placeholder="描述读者、表达方式与交付要求"
             style={{ minHeight: 190 }}
           />
-          <span className="cs-fieldHint">纯自然语言进入 Agent 上下文，不做数字校验。</span>
         </label>
       </Modal>
     );
@@ -884,36 +810,32 @@ export function createStudioPages(React: any, core: any) {
     return (
       <div className="cs-page cs-modelsPage">
         <PageHeading
-          eyebrow="运行配置"
           title="模型与渠道"
-          subtitle="模型决定由谁思考；渠道把平台的读者、结构与表达习惯交给 Agent。"
         />
 
         <section aria-label="DSH 文本模型">
-          <div className="cs-sectionLabel">文本模型</div>
-          <div className="cs-engineGrid cs-engineGrid--single">
-            <article className="cs-engineCard cs-engineCard--active">
-              <div className="cs-engineHead">
-                <span className="cs-engineMark"><Icon name="capability" size={17} /></span>
-                <span className="cs-engineName">DSH 模型</span>
-                {settings.textModel ? <span className="cs-engineCurrent">当前</span> : null}
-              </div>
-              <div className="cs-engineMeta">{settings.textModel ? `${settings.textModel.label} · ${settings.textModel.provider}` : '尚未选择模型'}</div>
-              <div className="cs-engineActions">
-                <button type="button" className="cs-btn cs-btn--sm" onClick={() => setTextOpen(true)} disabled={!runAction}>
-                  {settings.textModel ? '更换模型' : '选择模型'}
-                </button>
-              </div>
-            </article>
+          <div className="cs-engineRow">
+            <span className="cs-engineMark"><Icon name="capability" size={17} /></span>
+            <div className="cs-engineRowText">
+              <div className="cs-sectionLabel">文本模型</div>
+              <div className="cs-engineMeta">{settings.textModel ? `${settings.textModel.label} · ${settings.textModel.provider}` : '未选择'}</div>
+            </div>
+            <button
+              type="button"
+              className="cs-btn cs-btn--sm"
+              onClick={() => setTextOpen(true)}
+              disabled={!runAction}
+              aria-label={settings.textModel ? '更换模型' : '选择模型'}
+            >
+              {settings.textModel ? '更换' : '选择'}
+            </button>
           </div>
-          <div className="cs-flowScope">任务书、执行与 Skill A/B 都使用这个模型。凭据由 DSH 提供，雕龙阁不保存密钥。</div>
         </section>
 
-        <section className="cs-capSection" aria-label="渠道规则">
+        <section className="cs-capSection" aria-label="渠道">
           <div className="cs-listHead">
-            <h2>渠道规则</h2>
+            <h2>渠道</h2>
             <div className="cs-channelHeadActions">
-              <span className="cs-countMeta">{channels.length} 个渠道</span>
               <button
                 type="button"
                 className="cs-iconButton"
@@ -958,11 +880,7 @@ export function createStudioPages(React: any, core: any) {
                       </button>
                     </div>
                   </div>
-                  <p className="cs-channelContext">{channel.context}</p>
-                  <div className="cs-channelFoot">
-                    <span>r{channel.revision}{channel.updatedAt ? ` · ${relativeTime(channel.updatedAt)}` : ''}</span>
-                    <span className="cs-chip cs-chip--sm">作为自然语言上下文</span>
-                  </div>
+                  <p className="cs-channelContext" title={channel.context}>{channel.context}</p>
                 </article>
               );
             })}

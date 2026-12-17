@@ -24,7 +24,7 @@ Bot RoleProfile ──绑定──▶ Skill 文件夹（stable：SKILL.md + 文�
    ▼
 创作 CreationRecord
    ├─ briefSessionId ──▶ 任务书会话（Agent 产出 TaskBrief）
-   ├─ brief ──用户审阅 / 修改──▶ 确认并开始创作
+   ├─ brief ──用户审阅 / 修改──▶ 开始创作
    └─ executionSessionId ─▶ 执行会话（携带全部上下文，持续聊天）
 
 Skill 文件夹 ──draftFiles / stable files / stableHistory / versions──▶ A/B 调优会话
@@ -49,15 +49,15 @@ Skill 文件夹 ──draftFiles / stable files / stableHistory / versions──
 ### Skill 增删改
 
 - **新建 Skill**：点「新建 Skill」→ 直接打开原生 DSH 会话，和 Agent 对话；Agent 调用 `creator_studio_skill_save` 保存草稿。没有名称 / 正文表单。
-- **迭代 Skill**：在 Skill 详情点「和 Agent 迭代」→ 打开该 Skill 的原生会话；Agent 保存回草稿。已绑定的 Bot 仍使用 stable，只有用户点「发布 stable」才切换。
+- **迭代 Skill**：在 Skill 详情点「和 Agent 迭代」→ 打开该 Skill 的原生会话；Agent 保存回草稿。已绑定的 Bot 仍使用 stable，只有用户点「发布」才切换。
 - **删除 / 回滚 / A/B**：都在 Studio 中操作；仍被 Bot 绑定的 Skill 不可删除；A/B 可指定历史版本 / 草稿，并可选 DSH 评审。
 
 ### 进行创作（两段式，不得合并）
 
 1. 用户写入想法（含背景、诉求、方向），选 Bot，选至少一个渠道 →「生成任务书」→ 启动**任务书会话**。
 2. 任务书会话中 Agent 先给判断，再调用 `creator_studio_brief_save` 保存标题 + Markdown。**Agent 不得自行启动执行会话**。
-3. 用户回到雕龙阁，在「最近会话」/ 待确认任务书卡审阅；可直接改标题与正文，或点「继续和 Agent 修改」回到原任务书会话。
-4. 只有用户点「确认并开始创作」才调用 `creation.execute`，重新解析当前 Bot、当前渠道、当前 stable Skills 与文本模型，启动**执行会话**。
+3. 用户回到雕龙阁，在待确认任务书卡审阅；可直接改标题与正文，或点「让 Agent 修改」回到原任务书会话。有待确认项时最近会话行提供「审阅任务书」入口。
+4. 只有用户点「开始创作」才调用 `creation.execute`，重新解析当前 Bot、当前渠道、当前 stable Skills 与文本模型，启动**执行会话**。
 5. 执行会话首条消息带入：已确认任务书（优先）、原始想法、Bot 设定、stable Skills、渠道上下文与工作方式。执行、自审、修订都在此会话内完成；用户后续在该会话继续聊天。Studio 不保存稿件。
 6. 执行会话启动后，这次创作不再允许改任务书或再次启动执行。
 
@@ -68,7 +68,7 @@ Skill 文件夹 ──draftFiles / stable files / stableHistory / versions──
 - 素材库、渠道素材绑定、火山方舟媒体生成与模型档案。
 - 多渠道成稿的保存 / 重生成；执行会话里交付，不在 Studio 汇总。
 - 社交平台自动发布、跨执行环境（Claude Code / Codex）、任意工具白名单、定时任务、模板市场、多用户 / 权限、成本账本、审计导出。
-- 旧 v5 数据迁移：v0.3 只接受 v6，首次启动重新 seed。升级前需备份旧数据并重置数据目录。
+- 旧 v5 数据迁移：当前版本只接受 v6，首次启动重新 seed。升级前需备份旧数据并重置数据目录。
 
 ## 5. 成功标准
 
@@ -77,3 +77,4 @@ Skill 文件夹 ──draftFiles / stable files / stableHistory / versions──
 - Agent 每次提交的 Skill 文件夹都通过统一 Host 标准校验（必填 `SKILL.md`、frontmatter 白名单与必填字段、slug 与 name 一致、路径安全、UTF-8 文本上限）；未通过时返回具体中文错误，不落盘。
 - Bot 设定、绑定 Skill 的 stable 文件夹（`SKILL.md` 与全部文本资源）、渠道上下文可核对地进入任务书 / 执行会话首条上下文；draft 不进入上下文。
 - 无模型、无 session bridge、无 Agent preset、非法 Tool 调用、绑定约束、旧数据都给出清楚错误，不假装成功。
+- v0.4 的界面减法：每页只留一个主线动作；说明文只出现在占位符、tooltip、错误提示与编辑弹窗里。状态用少量 Badge 或条件渲染的按钮表达，不靠一整段说明重复同一状态。

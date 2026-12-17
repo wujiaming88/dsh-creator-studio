@@ -29,7 +29,7 @@ export function roleTone(role: { name: string }): string {
 }
 
 export function roleInitial(role: { name: string }): string {
-  return Array.from(role.name.trim())[0] ?? '岗';
+  return Array.from(role.name.trim())[0] ?? 'B';
 }
 
 export function createCore(React: any) {
@@ -99,14 +99,10 @@ export function createCore(React: any) {
     );
   }
 
-  function PageHeading({ eyebrow, title, subtitle, actions }: any) {
+  function PageHeading({ title, actions }: any) {
     return (
       <header className="cs-viewHead">
-        <div>
-          {eyebrow ? <div className="cs-eyebrow">{eyebrow}</div> : null}
-          <div className="cs-viewTitleRow"><h1 className="cs-viewTitle">{title}</h1></div>
-          {subtitle ? <p className="cs-viewSub">{subtitle}</p> : null}
-        </div>
+        <div className="cs-viewTitleRow"><h1 className="cs-viewTitle">{title}</h1></div>
         {actions ? <div className="cs-headActions">{actions}</div> : null}
       </header>
     );

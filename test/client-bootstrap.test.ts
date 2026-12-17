@@ -26,7 +26,7 @@ describe('client bundle wiring', () => {
     plugin.apply(ctx);
     expect(injected).toEqual(['main', 'sidebar.panellist']);
     expect(registrations[0].options).toMatchObject({ name: 'main', key: 'creator-studio' });
-    expect(registrations[1].options).toMatchObject({ name: 'sidebar.panellist', id: 'creator-studio', order: 12, label: '自媒体工作台' });
+    expect(registrations[1].options).toMatchObject({ name: 'sidebar.panellist', id: 'creator-studio', order: 12, label: '雕龙阁' });
     expect(registrations[1].component).toBeTypeOf('function');
 
     const { container } = render(React.createElement(registrations[1].component, { size: 20 }));

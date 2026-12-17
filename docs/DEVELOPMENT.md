@@ -1,6 +1,6 @@
 # 开发、验证与发布流程
 
-> 自 2026-12-17 起生效，适用于 Creator Studio 的所有后续改动。与 [AGENTS.md](../AGENTS.md) 和 [DESIGN.md](../DESIGN.md) 的页面完成门禁一起执行。
+> 自 2026-12-17 起生效，适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md) 和 [DESIGN.md](../DESIGN.md) 的页面完成门禁一起执行。
 
 ## 1. Feature 分支与 PR
 
@@ -32,7 +32,7 @@ git branch --unset-upstream
 git fetch origin --tags --prune
 git switch main && git pull --ff-only
 test "$(git rev-list -n 1 vX.Y.Z^{commit})" = "$(git rev-parse origin/main)"
-git tag -a vX.Y.Z -m "Creator Studio vX.Y.Z"
+git tag -a vX.Y.Z -m "雕龙阁 vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
@@ -51,14 +51,14 @@ git push origin vX.Y.Z
 | 文本模型 / prompt / 生成 | `pnpm verify` + fake bridge 覆盖失败与成功路径；确需真实生成时先确认费用与范围 | 真实生成仅在改动需要且用户授权费用时执行；记录 provider / model / 结果 / usage，未执行就明确未验证 |
 | 媒体 / 外部调用 | `pnpm verify` + fake bridge；真实方舟调用只在明确授权且确实必要时执行 | 真实调用记录能力、模型、任务 / 产物、耗时与费用边界；不能用 fake 或测试截图冒充真实调用 |
 
-- **真实窗口回归**指在真实 DSH Desktop 窗口操作真实安装的插件：进入「自媒体工作台」，打开受影响页面，执行受影响操作；有持久化时刷新 / 重开确认；有 UI 变化时保留新截图与逐页判定（[docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)）。jsdom、单测、只看代码或旧截图都不算完成。
+- **真实窗口回归**指在真实 DSH Desktop 窗口操作真实安装的插件：进入「雕龙阁」，打开受影响页面，执行受影响操作；有持久化时刷新 / 重开确认；有 UI 变化时保留新截图与逐页判定（[docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)）。jsdom、单测、只看代码或旧截图都不算完成。
 - **允许临时验证安装。** feature 开发 / 验证期间，可以把临时或分支构建（打包 tarball，不能是工作区 `link:`）安装到本机 DSH 做真实回归；它只用于验证，不是发布版本。PR 里要写明是分支 / 临时构建的验证结果。
 - **最终安装必须恢复为 main tag。** 完成 feature 验证或合并后，按第 4 节安装最新 main tag；交付前核对本机安装来源 / 版本不是 feature 分支、临时 tarball 或工作区源码。未恢复就不算完成。
 - 没有执行的付费调用、设备 / 屏幕 / 状态不能写成已通过；在 PR 与验收记录中列出「尚未验证」。
 
 ## 4. 本机从 main tag 打包安装
 
-**日常与最终交付时，本机 DSH 安装的 Creator Studio 必须来自已发布的 `main` tag 的打包 tarball，不是工作区源码。** 不要保留 `link:/Users/.../dsh-creator-studio` 这种指向开发目录的安装；也不要在 feature 分支工作区修改后期待已安装插件跟着变。
+**日常与最终交付时，本机 DSH 安装的雕龙阁（Creator Studio）必须来自已发布的 `main` tag 的打包 tarball，不是工作区源码。** 不要保留 `link:/Users/.../dsh-creator-studio` 这种指向开发目录的安装；也不要在 feature 分支工作区修改后期待已安装插件跟着变。
 
 1. 先合并 PR、推送 tag 并 `git fetch origin --tags --prune`，确认 `origin/main` 与目标 tag 指向同一提交。
 2. 用脚本从 tag 的**干净临时 worktree**打包（不读取当前分支工作区）：

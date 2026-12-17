@@ -2,6 +2,8 @@
 
 本文件面向在此仓库中工作的编码 Agent 与贡献者。产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，把人设 / 角色统一称为 **岗位 / RoleProfile**，不要引入 “Bot” 作为本产品概念（外部产品 “Grok Bot” 是专名，原样书写）。
 
+产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要跟着改。
+
 ## 开发流程（强制，2026-12-17 起）
 
 完整步骤、按改动范围的回归矩阵与命令见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。以下四条不可省略：
@@ -9,7 +11,7 @@
 1. **只走 feature 分支与 PR。** 从最新 `origin/main` 建 `feat/`、`fix/`、`docs/` 或 `chore/` 分支；只推 feature 分支，**不能直接推送远端 `main`**。合入必须通过 PR。
 2. **按改动范围做真实回归与冒烟。** `pnpm verify` 是最低自动化门槛，不等于真实窗口验证；feature 分支用临时 / 分支构建在真实 DSH 窗口查看 / 操作受影响功能，记下证据；文档改动也至少核对相关链接 / 契约并说明无产品行为变更。未执行的付费调用与未覆盖状态要如实写出。
 3. **每次合并后打 tag。** feature 分支合并前提升 `package.json` 版本（文档 / 修复默认 patch）；PR 合入后在 `origin/main` 当前 HEAD 的合并提交打 annotated tag `v<version>` 并推送。已推送 tag 不可移动 / 删除；坏版本用新版本号和新 tag 修。
-4. **本机安装以 main tag 为准。** 日常与最终交付时，Creator Studio 必须从最新 `main` tag 打包的 tarball 经 `plugin_manager install_bundle` 安装（`pnpm release:pack <tag>`），来源是 `file:` 而非工作区 `link:`；**feature 开发 / 验证期间允许临时或分支构建安装用于测试，验证后必须恢复为最新 main tag**。不要手改 profile 的 `package.json` / `cordis.patch.yml`。
+4. **本机安装以 main tag 为准。** 日常与最终交付时，雕龙阁必须从最新 `main` tag 打包的 tarball 经 `plugin_manager install_bundle` 安装（`pnpm release:pack <tag>`），来源是 `file:` 而非工作区 `link:`；**feature 开发 / 验证期间允许临时或分支构建安装用于测试，验证后必须恢复为最新 main tag**。不要手改 profile 的 `package.json` / `cordis.patch.yml`。
 
 ## 先看真实边界
 
@@ -32,7 +34,7 @@
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 `DESIGN.md` 的评估记录。只跑过 vitest 或 jsdom、只看过代码、或只有过期截图都不算完成；**没有新截图与判定的页面，不得标记为完成**。
 - **每个受影响页面**在 `pnpm build` 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/<page>.png`），逐项检查：正确性、视觉一致性、边界 / 错误 / 禁用态、可读与可访问性、能力边界文案。在 `docs/UI-ACCEPTANCE.md` 写下「通过 / 有条件通过 / 不通过」、剩余问题和未验证范围；有阻断或「不要」清单问题则修复后重新截图再判定。**全局 token / 共享组件变更必须重截所有受影响页面。**
 - **全局生效**：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次，页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类；不要新建页面级主题、重复 hex、平行的按钮 / 卡片体系。修改设计规则时同步改 `DESIGN.md`、实现、`test/design-contract.test.ts` 与受影响页面截图。
-- 截图只保留 Creator Studio 区域，不得包含 DSH 侧栏的私人会话名、账号或其他产品内容。当前截图验收环境是 DSH Desktop 浅色桌面 / 简体中文 / 桌面宽度；深色、窄屏、英文 UI、键盘 / 读屏手测等未完成范围必须在验收记录里如实标出。当前值仍是**固定浅色主题**，没有深色模式或英文 UI。
+- 截图只保留雕龙阁（Creator Studio）区域，不得包含 DSH 侧栏的私人会话名、账号或其他产品内容。当前截图验收环境是 DSH Desktop 浅色桌面 / 简体中文 / 桌面宽度；深色、窄屏、英文 UI、键盘 / 读屏手测等未完成范围必须在验收记录里如实标出。当前值仍是**固定浅色主题**，没有深色模式或英文 UI。
 - 快速校验：`pnpm design:check`。它检查 DESIGN.md 结构、token 与 runtime 样式一致性、`AGENTS.md` / `README.md` 的门禁引用，以及已提交页面截图的评估引用（当前 47 张）；完整的 `pnpm verify` 也会运行它。
 
 ## 常用命令

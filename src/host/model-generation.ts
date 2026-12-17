@@ -81,7 +81,7 @@ export function buildModelPrompt(input: Omit<ModelGenerationInput, 'bridge' | 'n
   }).join('\n');
 
   const system = [
-    '你是 Creator Studio 的内容生成引擎。请严格依据给定的工作流、岗位指令与绑定 Skill，把选题简报写成一版可直接审阅的中文母稿和每个渠道的独立稿件。',
+    '你是雕龙阁的内容生成引擎。请严格依据给定的工作流、岗位指令与绑定 Skill，把选题简报写成一版可直接审阅的中文母稿和每个渠道的独立稿件。',
     '不要调用工具。只返回一个 JSON 对象，不要输出 Markdown 代码块、解释或 JSON 之外的任何文字。',
     '输出 JSON 结构：',
     '{"thesis":"一句话核心判断","body":"母稿正文，段落之间空一行","sources":[{"title":"来源标题","note":"来源要点","url":"可选链接"}],"variants":[{"channelId":"必须与下方 channelId 一致","title":"渠道标题","body":"渠道正文，段落之间空一行","hashtags":["#话题"]}]}',

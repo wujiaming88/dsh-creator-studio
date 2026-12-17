@@ -1,7 +1,7 @@
 ---
 version: 0.2.0
 name: creator-studio-design-retool-warm
-description: "Creator Studio 终态视觉规范：Retool 式暖炭与骨白。深炭导航、骨白工作画布、发丝方格、轻字重展示标题、方角数据格与极少量 sky / send-blue。规范以 src/client/styles.ts 的 v2 运行时 token 为准。"
+description: "雕龙阁（Creator Studio）终态视觉规范：Retool 式暖炭与骨白。深炭导航、骨白工作画布、发丝方格、轻字重展示标题、方角数据格与极少量 sky / send-blue。规范以 src/client/styles.ts 的 v2 运行时 token 为准。"
 reference: "https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/retool/DESIGN.md"
 
 colors:
@@ -147,9 +147,9 @@ components:
     rounded: "0"
 ---
 
-# Creator Studio Design System · v2
+# 雕龙阁 Design System · v2
 
-> 本文件是 Creator Studio 的**唯一视觉与交互规范**。v2 选择 **Retool · 暖炭与骨白**，完全取代 v0.1 的“暖纸 + 钴蓝 + 大圆角卡片 + 解释文案”方向。
+> 本文件是雕龙阁（英文名 Creator Studio）的**唯一视觉与交互规范**。v2 选择 **Retool · 暖炭与骨白**，完全取代 v0.1 的“暖纸 + 钴蓝 + 大圆角卡片 + 解释文案”方向。
 > 视觉参考：[VoltAgent/awesome-design-md · retool](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/retool/DESIGN.md)。只参考其原则与本项目的本地化取舍，不照搬其产品文案或字体资产。
 > 实现：`src/client/styles.ts` 顶部 `.cs-shell` token 与末尾 v2 覆盖；`src/client/pages-content.tsx` / `pages-studio.tsx` 负责页面结构与状态；`src/client/factory.tsx` 负责壳层；`src/client/core.tsx` 负责可访问基础组件。
 > 页面完成、截图证据与逐页判定：`docs/UI-ACCEPTANCE.md`。**没有真实截图和判定记录的页面不算完成。**
@@ -263,7 +263,7 @@ components:
 
 ### Navigation & Shell
 
-- `.cs-sidebar`：**228px** 宽、暖炭底、padding `26px 18px 18px`；顶部骨白圆标 + 白色粗体 `Creator Studio` + 低对比「自媒体工作台」。
+- `.cs-sidebar`：**228px** 宽、暖炭底、padding `26px 18px 18px`；顶部骨白圆标 + 白色粗体「雕龙阁」+ 低对比 `Creator Studio`。
 - `.cs-newBtn`：骨白底、炭字、全圆胶囊、高 42px、右侧自绘 `→`；是侧栏常驻唯一主入口。focus-visible 仍可见。
 - 导航项高 40px、10px 圆角（唯一允许的非胶囊软圆角之一）；默认 `--cs-ink-muted`；hover 骨白 7%；active 骨白 11% 底 + 1px 边框 + 骨白字。导航计数仍带单位；空计数不显示。
 - 侧栏底部只保留一行「本地已保存」与绿色状态点；副文案隐藏，不放第二套状态卡。
@@ -458,7 +458,7 @@ components:
 
 1. 先列会复用的 token / 组件与页面状态，再修改。
 2. 运行 `pnpm typecheck`、相关测试和 `pnpm build`；在真实 DSH 窗口通过 Plugin Manager / HMR 重载插件。不要只在 jsdom 验证样式。
-3. 逐页打开 DSH 内的 Creator Studio，截完整窗口后**裁掉 DSH 侧栏与其他产品内容**，只保留 Creator Studio 区域；保存 `docs/screenshots/<page>.png`。状态不同且重要的另存（例如 `new-project-modal.png`、`skill-preview.png`、模型选择 modal）。
+3. 逐页打开 DSH 内的雕龙阁，截完整窗口后**裁掉 DSH 侧栏与其他产品内容**，只保留雕龙阁区域；保存 `docs/screenshots/<page>.png`。状态不同且重要的另存（例如 `new-project-modal.png`、`skill-preview.png`、模型选择 modal）。
 4. 对照五项：**对（Correctness）** 数据 / 状态 / 按钮与 DSH 文本模型一致，空 / 错 / 禁用态正确；**好（Craft）** 字阶、明暗、线、对齐、留白符合 v2；**稳（Resilience）** 长标题 / 空数据 / 窄宽不溢出，弹窗焦点不回归；**可读（Accessibility）** 有名称、非仅颜色、focus 可见、禁用可理解；**诚实（Honesty）** 文本生成只有 DSH 模型路径、旧内容为历史 / 示例，初始媒体 Skills 的真实调用边界与本地预览 / 未接入边界清晰，不把 pending / failed 画成成功。
 5. 在 `docs/UI-ACCEPTANCE.md` 写环境、日期、截图、每页「对 / 好 / 待改进 / 未验证范围」与是否通过。发现阻断问题先修再重截；不能把已知阻断写成通过。
 6. 修改全局 token / 共享组件 → 重截所有受影响页面；只改一页 → 至少重截该页。旧判定自动过期。

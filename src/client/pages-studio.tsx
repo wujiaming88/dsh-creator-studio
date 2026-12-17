@@ -7,9 +7,10 @@ import type {
 } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 import { isSkillDraftChanged, stableFilesOf } from './core';
+import { skillFilesFromFolder, skillFilesFromZip } from './skill-upload';
 
 export function createStudioPages(React: any, core: any) {
-  const { useState, useEffect } = React;
+  const { useState, useEffect, useRef } = React;
   const { Icon, Badge, RoleAvatar, Switch, PageHeading, Modal } = core;
 
   function skillFileGroups(files: any[]): Array<{ name: string; files: any[] }> {
@@ -147,7 +148,6 @@ export function createStudioPages(React: any, core: any) {
     }
 
     async function remove() {
-      if (working || !role || !canDelete) return;
       setWorking(true);
       const response = await runAction('role.delete', { roleId: role.id }, 'Bot 已删除。');
       if (response) onClose();
@@ -221,17 +221,26 @@ export function createStudioPages(React: any, core: any) {
         <div className="cs-field">
           <span className="cs-fieldLabel">Skill</span>
           {skills.length ? (
-            <div className="cs-choiceRow">
+            <div className="cs-skillPicker">
               {skills.map((skill: Skill) => {
                 const active = selectedSkills.includes(skill.id);
+                const draftChanged = isSkillDraftChanged(skill);
                 return (
                   <label
                     key={skill.id}
-                    className={`cs-choice${active ? ' cs-choice--active' : ''}`}
+                    className={`cs-skillPick${active ? ' cs-skillPick--active' : ''}`}
                     style={{ '--cs-tone': skill.color } as any}
                   >
                     <input type="checkbox" checked={active} onChange={() => toggleSkill(skill.id)} />
-                    <span className="cs-choiceLabel">{skill.name}</span>
+                    <span className="cs-skillPickBody">
+                      <span className="cs-skillPickHead">
+                        <span className="cs-skillPickName">{skill.name}</span>
+                        <span className="cs-skillPickVersion">v{skill.stableVersion} stable</span>
+                        {draftChanged ? <span className="cs-skillPickDraft">草稿待发布</span> : null}
+                      </span>
+                      <span className="cs-skillPickDesc">{skill.description}</span>
+                      <span className="cs-skillPickMeta">{skill.category} · {stableFilesOf(skill).length} 个文件</span>
+                    </span>
                   </label>
                 );
               })}
@@ -244,6 +253,103 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
+  function SkillUploadModal({ onClose, runAction, onUploaded }: any) {
+    const zipRef = useRef(null);
+    const folderRef = useRef(null);
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState('');
+
+    async function importFiles(selected: File[], kind: 'zip' | 'folder') {
+      if (working || !selected.length) return;
+      setError('');
+      setWorking(true);
+      try {
+        const files = kind === 'zip' ? await skillFilesFromZip(selected[0]) : await skillFilesFromFolder(selected);
+        const response = await runAction('skill.upload', { files }, 'Skill 已上传，校验通过并已可直接使用。');
+        if (!response) {
+          setError('未通过校验，请根据提示修正后重试。');
+          return;
+        }
+        const skillId = response?.result?.skillId;
+        onUploaded(typeof skillId === 'string' ? skillId : undefined);
+        onClose();
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : '读取 Skill 失败，请重试。');
+      } finally {
+        setWorking(false);
+      }
+    }
+
+    return (
+      <Modal
+        title="上传 Skill"
+        onClose={onClose}
+        footer={(
+          <button type="button" className="cs-btn" onClick={onClose} disabled={working}>取消</button>
+        )}
+      >
+        <p className="cs-uploadHint">ZIP 或文件夹，根目录包含 SKILL.md；校验通过后直接可用。</p>
+        {error ? <div className="cs-uploadError" role="alert">{error}</div> : null}
+        <div className="cs-uploadChoices">
+          <button
+            type="button"
+            className="cs-uploadChoice"
+            onClick={() => (zipRef.current as any)?.click()}
+            disabled={working}
+          >
+            <span className="cs-uploadChoiceIcon"><Icon name="upload" size={18} /></span>
+            <span className="cs-uploadChoiceText">
+              <span className="cs-uploadChoiceTitle">选择 ZIP</span>
+              <span className="cs-uploadChoiceMeta">.zip</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="cs-uploadChoice"
+            onClick={() => (folderRef.current as any)?.click()}
+            disabled={working}
+          >
+            <span className="cs-uploadChoiceIcon"><Icon name="folder" size={18} /></span>
+            <span className="cs-uploadChoiceText">
+              <span className="cs-uploadChoiceTitle">选择文件夹</span>
+              <span className="cs-uploadChoiceMeta">含 SKILL.md 的目录</span>
+            </span>
+          </button>
+        </div>
+        {working ? (
+          <div className="cs-inlineLoading" role="status"><span className="cs-spinner" /> 正在校验…</div>
+        ) : null}
+        <input
+          ref={zipRef}
+          className="cs-fileInput"
+          type="file"
+          accept=".zip,application/zip"
+          aria-label="选择 Skill ZIP 文件"
+          disabled={working}
+          onChange={(event: any) => {
+            const files = Array.from(event.target.files ?? []) as File[];
+            event.target.value = '';
+            void importFiles(files, 'zip');
+          }}
+        />
+        <input
+          ref={folderRef}
+          className="cs-fileInput"
+          type="file"
+          multiple
+          aria-label="选择 Skill 文件夹"
+          disabled={working}
+          onChange={(event: any) => {
+            const files = Array.from(event.target.files ?? []) as File[];
+            event.target.value = '';
+            void importFiles(files, 'folder');
+          }}
+          {...({ webkitdirectory: '', directory: '' } as any)}
+        />
+      </Modal>
+    );
+  }
+
   function SkillsPage({ snapshot, runAction, onOpenSession, onNavigate }: any) {
     const skills = snapshot.skills as Skill[];
     const roles = snapshot.roles as RoleProfile[];
@@ -252,11 +358,11 @@ export function createStudioPages(React: any, core: any) {
     const [compareTarget, setCompareTarget] = useState(null as Skill | null);
     const [deleteTarget, setDeleteTarget] = useState(null as Skill | null);
     const [authoring, setAuthoring] = useState(false);
+    const [uploadOpen, setUploadOpen] = useState(false);
     const [previewPath, setPreviewPath] = useState('SKILL.md');
     const selected = skills.find(skill => skill.id === selectedId) ?? skills[0] ?? null;
 
     async function startAuthoring(skill?: Skill) {
-      if (authoring || !modelReady) return;
       setAuthoring(true);
       const response = await runAction('skill.authoring.start', skill ? { skillId: skill.id } : {});
       setAuthoring(false);
@@ -281,35 +387,52 @@ export function createStudioPages(React: any, core: any) {
       }
     }
 
+    const pageActions = (
+      <>
+        <button
+          type="button"
+          className="cs-btn"
+          onClick={() => setUploadOpen(true)}
+          disabled={!runAction}
+          title="上传 ZIP 或 Skill 文件夹，校验通过后直接可用"
+        >
+          <Icon name="upload" size={15} /> 上传 Skill
+        </button>
+        <button
+          type="button"
+          className="cs-btn cs-btn--primary"
+          onClick={() => { void startAuthoring(); }}
+          disabled={authoring || !modelReady}
+          title={!modelReady ? '请先在「配置」选择 DSH 文本模型' : '通过和 Agent 对话创建一个新 Skill'}
+        >
+          {authoring ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="plus" size={16} />}
+          {authoring ? '正在启动会话…' : '新建 Skill'}
+        </button>
+      </>
+    );
+
     if (!selected) {
       return (
         <div className="cs-page">
-          <PageHeading
-            title="Skill"
-            actions={(
-              <button
-                type="button"
-                className="cs-btn cs-btn--primary"
-                onClick={() => { void startAuthoring(); }}
-                disabled={authoring || !modelReady}
-                title={!modelReady ? '请先在「模型与渠道」选择 DSH 文本模型' : '通过和 Agent 对话创建一个新 Skill'}
-              >
-                {authoring ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="plus" size={16} />}
-                {authoring ? '正在启动会话…' : '新建 Skill'}
-              </button>
-            )}
-          />
+          <PageHeading title="Skill" actions={pageActions} />
           {!modelReady ? (
             <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
               <Icon name="alert" size={15} />
               <span>选择文本模型后才能新建或迭代。</span>
-              <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择</button>
+              <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('config')}>去选择</button>
             </div>
           ) : null}
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="skill" size={22} /></span>
             <div className="cs-emptyTitle">还没有 Skill</div>
           </div>
+          {uploadOpen ? (
+            <SkillUploadModal
+              onClose={() => setUploadOpen(false)}
+              runAction={runAction}
+              onUploaded={(skillId?: string) => { if (skillId) { setSelectedId(skillId); setPreviewPath('SKILL.md'); } }}
+            />
+          ) : null}
         </div>
       );
     }
@@ -323,27 +446,13 @@ export function createStudioPages(React: any, core: any) {
 
     return (
       <div className="cs-page">
-        <PageHeading
-          title="Skill"
-          actions={(
-            <button
-              type="button"
-              className="cs-btn cs-btn--primary"
-              onClick={() => { void startAuthoring(); }}
-              disabled={authoring || !modelReady}
-              title={!modelReady ? '请先在「模型与渠道」选择 DSH 文本模型' : '通过和 Agent 对话创建一个新 Skill'}
-            >
-              {authoring ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="plus" size={16} />}
-              {authoring ? '正在启动会话…' : '新建 Skill'}
-            </button>
-          )}
-        />
+        <PageHeading title="Skill" actions={pageActions} />
 
         {!modelReady ? (
           <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
             <Icon name="alert" size={15} />
             <span>选择文本模型后才能新建或迭代。</span>
-            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('capabilities')}>去选择</button>
+            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('config')}>去选择</button>
           </div>
         ) : null}
 
@@ -391,7 +500,7 @@ export function createStudioPages(React: any, core: any) {
                   className="cs-btn cs-btn--sm cs-btn--primary"
                   onClick={() => { void startAuthoring(selected); }}
                   disabled={authoring || !modelReady}
-                  title={!modelReady ? '请先在「模型与渠道」选择 DSH 文本模型' : '打开一条 DSH 会话，和 Agent 一起迭代这个 Skill'}
+                  title={!modelReady ? '请先在「配置」选择 DSH 文本模型' : '打开一条 DSH 会话，和 Agent 一起迭代这个 Skill'}
                 >
                   {authoring ? <span className="cs-spinner" style={{ width: 13, height: 13 }} /> : <Icon name="sparkle" size={13} />}
                   {authoring ? '正在启动会话…' : '和 Agent 迭代'}
@@ -402,7 +511,7 @@ export function createStudioPages(React: any, core: any) {
                   onClick={() => setCompareTarget(selected)}
                   disabled={!canCompare || !modelReady}
                   aria-label="A/B 调试"
-                  title={!modelReady ? '请先在「模型与渠道」选择 DSH 文本模型' : !canCompare ? '先让 Agent 迭代出草稿，或发布第二个版本' : '用真实 DSH Agent Session 做 A/B 调试'}
+                  title={!modelReady ? '请先在「配置」选择 DSH 文本模型' : !canCompare ? '先让 Agent 迭代出草稿，或发布第二个版本' : '用真实 DSH Agent Session 做 A/B 调试'}
                 >
                   <Icon name="play" size={13} /> A/B
                 </button>
@@ -500,6 +609,13 @@ export function createStudioPages(React: any, core: any) {
             message="删除后不能恢复。"
             onCancel={() => setDeleteTarget(null)}
             onConfirm={() => { void remove(deleteTarget); }}
+          />
+        ) : null}
+        {uploadOpen ? (
+          <SkillUploadModal
+            onClose={() => setUploadOpen(false)}
+            runAction={runAction}
+            onUploaded={(skillId?: string) => { if (skillId) { setSelectedId(skillId); setPreviewPath('SKILL.md'); } }}
           />
         ) : null}
       </div>
@@ -751,14 +867,14 @@ export function createStudioPages(React: any, core: any) {
       setWorking(true);
       const payload: Record<string, unknown> = { name, platform, format, context };
       if (editing) payload.id = channel.id;
-      const response = await runAction('channel.save', payload, editing ? '渠道规则上下文已更新。' : '渠道已创建。');
+      const response = await runAction('channel.save', payload, editing ? '平台规则上下文已更新。' : '平台已创建。');
       if (response) onClose();
       else setWorking(false);
     }
 
     return (
       <Modal
-        title={editing ? `编辑渠道 · ${channel.name}` : '新建渠道'}
+        title={editing ? `编辑平台 · ${channel.name}` : '新建平台'}
         onClose={onClose}
         onSubmit={submit}
         wide
@@ -775,11 +891,11 @@ export function createStudioPages(React: any, core: any) {
         <div className="cs-formGrid">
           <label className="cs-field">
             <span className="cs-fieldLabel">名称</span>
-            <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} aria-label="渠道名称" placeholder="例如：小红书图文" />
+            <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} aria-label="平台名称" placeholder="例如：小红书图文" />
           </label>
           <label className="cs-field">
-            <span className="cs-fieldLabel">平台</span>
-            <input className="cs-input" value={platform} onChange={(event: any) => setPlatform(event.target.value)} aria-label="渠道平台" placeholder="例如：小红书" />
+            <span className="cs-fieldLabel">所属平台</span>
+            <input className="cs-input" value={platform} onChange={(event: any) => setPlatform(event.target.value)} aria-label="所属平台" placeholder="例如：小红书" />
           </label>
         </div>
         <label className="cs-field">
@@ -792,7 +908,7 @@ export function createStudioPages(React: any, core: any) {
             className="cs-textarea cs-channelContextInput"
             value={context}
             onChange={(event: any) => setContext(event.target.value)}
-            aria-label="渠道规则上下文"
+            aria-label="平台规则上下文"
             placeholder="描述读者、表达方式与交付要求"
             style={{ minHeight: 190 }}
           />
@@ -801,18 +917,13 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
-  function CapabilitiesPage({ snapshot, runAction }: any) {
-    const channels = (snapshot.channels ?? []) as ChannelPack[];
+  function ConfigPage({ snapshot, runAction }: any) {
     const settings = snapshot.settings ?? { textModel: null };
     const [textOpen, setTextOpen] = useState(false);
-    const [editingChannel, setEditingChannel] = useState(undefined as ChannelPack | null | undefined);
 
     return (
-      <div className="cs-page cs-modelsPage">
-        <PageHeading
-          title="模型与渠道"
-        />
-
+      <div className="cs-page cs-configPage">
+        <PageHeading title="配置" />
         <section aria-label="DSH 文本模型">
           <div className="cs-engineRow">
             <span className="cs-engineMark"><Icon name="capability" size={17} /></span>
@@ -831,65 +942,78 @@ export function createStudioPages(React: any, core: any) {
             </button>
           </div>
         </section>
-
-        <section className="cs-capSection" aria-label="渠道">
-          <div className="cs-listHead">
-            <h2>渠道</h2>
-            <div className="cs-channelHeadActions">
-              <button
-                type="button"
-                className="cs-iconButton"
-                onClick={() => setEditingChannel(null)}
-                disabled={!runAction}
-                aria-label="新建渠道"
-                title="新建渠道"
-              >
-                <Icon name="plus" size={15} />
-              </button>
-            </div>
-          </div>
-          <div className="cs-channelGrid">
-            {channels.map(channel => {
-              const canDelete = channels.length > 1 && Boolean(runAction);
-              return (
-                <article className="cs-channelCard" key={channel.id} style={{ '--cs-tone': channel.color } as any}>
-                  <div className="cs-channelTop cs-channelTop--compact">
-                    <span className="cs-channelRuleDot" />
-                    <h3 className="cs-channelName">{channel.name}</h3>
-                    <span className="cs-channelFormat">{channel.platform} · {channel.format}</span>
-                    <div className="cs-channelActions">
-                      <button
-                        type="button"
-                        className="cs-iconButton"
-                        onClick={() => setEditingChannel(channel)}
-                        disabled={!runAction}
-                        aria-label={`编辑渠道 ${channel.name}`}
-                        title="编辑渠道"
-                      >
-                        <Icon name="edit" size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="cs-iconButton"
-                        onClick={async () => { await runAction('channel.delete', { channelId: channel.id }, '渠道已删除。'); }}
-                        disabled={!canDelete}
-                        aria-label={`删除渠道 ${channel.name}`}
-                        title={channels.length <= 1 ? '至少保留一个渠道' : '删除渠道'}
-                      >
-                        <Icon name="trash" size={14} />
-                      </button>
-                    </div>
-                  </div>
-                  <p className="cs-channelContext" title={channel.context}>{channel.context}</p>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
         {textOpen ? (
           <TextModelModal current={settings.textModel} onClose={() => setTextOpen(false)} runAction={runAction} />
         ) : null}
+      </div>
+    );
+  }
+
+  function PlatformsPage({ snapshot, runAction }: any) {
+    const channels = (snapshot.channels ?? []) as ChannelPack[];
+    const [editingChannel, setEditingChannel] = useState(undefined as ChannelPack | null | undefined);
+
+    return (
+      <div className="cs-page cs-platformsPage">
+        <PageHeading
+          title="平台"
+          actions={(
+            <button
+              type="button"
+              className="cs-btn cs-btn--primary"
+              onClick={() => setEditingChannel(null)}
+              disabled={!runAction}
+              aria-label="新建平台"
+            >
+              <Icon name="plus" size={16} /> 新建平台
+            </button>
+          )}
+        />
+        <section className="cs-capSection" aria-label="平台列表">
+          {channels.length ? (
+            <div className="cs-channelGrid">
+              {channels.map(channel => {
+                const canDelete = channels.length > 1 && Boolean(runAction);
+                return (
+                  <article className="cs-channelCard" key={channel.id} style={{ '--cs-tone': channel.color } as any}>
+                    <div className="cs-channelTop cs-channelTop--compact">
+                      <span className="cs-channelRuleDot" />
+                      <h3 className="cs-channelName">{channel.name}</h3>
+                      <span className="cs-channelFormat">{channel.platform} · {channel.format}</span>
+                      <div className="cs-channelActions">
+                        <button
+                          type="button"
+                          className="cs-iconButton"
+                          onClick={() => setEditingChannel(channel)}
+                          disabled={!runAction}
+                          aria-label={`编辑平台 ${channel.name}`}
+                          title="编辑平台"
+                        >
+                          <Icon name="edit" size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="cs-iconButton"
+                          onClick={async () => { await runAction('channel.delete', { channelId: channel.id }, '平台已删除。'); }}
+                          disabled={!canDelete}
+                          aria-label={`删除平台 ${channel.name}`}
+                          title={channels.length <= 1 ? '至少保留一个平台' : '删除平台'}
+                        >
+                          <Icon name="trash" size={14} />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="cs-channelContext" title={channel.context}>{channel.context}</p>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="cs-empty">
+              <div className="cs-emptyTitle">还没有平台</div>
+            </div>
+          )}
+        </section>
         {editingChannel !== undefined ? (
           <ChannelEditorModal
             key={editingChannel?.id ?? 'new-channel'}
@@ -905,8 +1029,10 @@ export function createStudioPages(React: any, core: any) {
   return {
     RolesPage,
     SkillsPage,
-    CapabilitiesPage,
+    ConfigPage,
+    PlatformsPage,
     RoleEditorModal,
+    SkillUploadModal,
     SkillCompareModal,
     TextModelModal,
     ChannelEditorModal,

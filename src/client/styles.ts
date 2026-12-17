@@ -1593,4 +1593,77 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-engineRow { align-items: flex-start; }
   .cs-skillContentHead { align-items: flex-start; }
 }
+
+/* v0.5 — attachments, upload and creation lifecycle. */
+.cs-fileInput { display: none; }
+.cs-composerTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.cs-quietBtn { padding: 3px 5px; border: 0; border-radius: 2px; background: transparent; color: var(--cs-muted); font-size: 12px; cursor: pointer; }
+.cs-quietBtn:hover:not(:disabled) { color: var(--cs-text); text-decoration: underline; }
+.cs-quietBtn:disabled { opacity: .4; cursor: not-allowed; }
+.cs-composerAttachments { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 2px; }
+.cs-attachmentList { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-attachmentChip { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 340px); padding: 7px 7px 7px 10px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); }
+.cs-attachmentIcon { display: inline-flex; flex: 0 0 auto; color: var(--cs-muted); }
+.cs-attachmentText { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.cs-attachmentName { overflow: hidden; color: var(--cs-text); font-size: 12.5px; font-weight: 520; text-overflow: ellipsis; white-space: nowrap; }
+.cs-attachmentMeta { color: var(--cs-muted); font-size: 11px; white-space: nowrap; }
+.cs-attachmentRemove { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: 0 0 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--cs-muted); cursor: pointer; }
+.cs-attachmentRemove:hover:not(:disabled) { background: var(--cs-surface2); color: var(--cs-text); }
+.cs-attachmentRemove:disabled { opacity: .4; cursor: not-allowed; }
+.cs-attachmentUploading { display: inline-flex; align-items: center; gap: 8px; color: var(--cs-muted); font-size: 12px; }
+.cs-attachBtn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 9px; border: 1px dashed var(--cs-border-strong); border-radius: 2px; background: transparent; color: var(--cs-text); font-size: 12.5px; cursor: pointer; }
+.cs-attachBtn:hover:not(:disabled) { border-style: solid; background: var(--cs-surface2); }
+.cs-attachBtn:disabled { opacity: .4; cursor: not-allowed; }
+.cs-composerActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
+.cs-draftSave { min-height: 38px; white-space: nowrap; }
+.cs-uploadError { padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--cs-error) 38%, var(--cs-border)); border-radius: 2px; color: var(--cs-error); font-size: 12px; line-height: 1.55; }
+.cs-briefFiles { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 2px; }
+.cs-briefFile { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 9px; border: 1px solid var(--cs-border); border-radius: 2px; color: var(--cs-text); font-size: 12px; overflow-wrap: anywhere; }
+.cs-recordHead { align-items: center; flex-wrap: wrap; }
+.cs-recordFilters { display: inline-flex; align-items: center; gap: 2px; }
+.cs-recordFilter { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--cs-muted); font-size: 12px; cursor: pointer; }
+.cs-recordFilter:hover { color: var(--cs-text); }
+.cs-recordFilter--active { border-bottom-color: var(--cs-text); color: var(--cs-text); }
+.cs-recordCount { color: inherit; font-size: 11px; font-variant-numeric: tabular-nums; opacity: .72; }
+.cs-recordEmpty { padding: 16px 2px; border-bottom: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 12.5px; line-height: 1.6; }
+.cs-sessionActions { align-items: center; max-width: 480px; }
+.cs-iconBtn.cs-sessionIconBtn { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; color: var(--cs-text); }
+.cs-iconBtn.cs-sessionIconBtn:hover:not(:disabled) { border-color: var(--cs-text); background: var(--cs-surface); }
+.cs-iconBtn.cs-sessionIconBtn:disabled { opacity: .35; cursor: not-allowed; }
+.cs-sessionAttachmentCount { display: inline-flex; align-items: center; gap: 3px; color: var(--cs-muted); }
+
+.cs-skillPicker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 310px; overflow-y: auto; padding: 2px; }
+.cs-skillPick { display: flex; align-items: flex-start; gap: 9px; padding: 10px 11px; border: 1px solid var(--cs-border); border-radius: 2px; background: transparent; color: var(--cs-text); cursor: pointer; transition: border-color .15s, background .15s; }
+.cs-skillPick:hover { border-color: var(--cs-border-strong); }
+.cs-skillPick--active { border-color: var(--cs-ink-bone); background: rgba(233, 235, 223, .04); box-shadow: inset 0 -2px 0 var(--cs-ink-bone); }
+.cs-skillPick input { flex: 0 0 auto; margin: 3px 0 0; accent-color: var(--cs-text); }
+.cs-skillPickBody { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.cs-skillPickHead { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.cs-skillPickName { color: var(--cs-text); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.cs-skillPickVersion { color: var(--cs-muted); font-size: 11px; white-space: nowrap; }
+.cs-skillPickDraft { color: var(--cs-warn); font-size: 11px; white-space: nowrap; }
+.cs-skillPickDesc { display: -webkit-box; overflow: hidden; color: var(--cs-muted); font-size: 12px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cs-skillPickMeta { color: var(--cs-muted); font-size: 11px; line-height: 1.4; opacity: .8; }
+
+.cs-uploadHint { margin: 0; color: var(--cs-muted); font-size: 12.5px; line-height: 1.65; }
+.cs-uploadChoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cs-uploadChoice { display: flex; align-items: center; gap: 12px; padding: 15px 14px; border: 1px dashed var(--cs-border-strong); border-radius: 2px; background: transparent; color: var(--cs-text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.cs-uploadChoice:hover:not(:disabled) { border-style: solid; border-color: var(--cs-text); background: rgba(233, 235, 223, .05); }
+.cs-uploadChoice:disabled { opacity: .45; cursor: not-allowed; }
+.cs-uploadChoiceIcon { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border: 1px solid var(--cs-border); border-radius: 50%; }
+.cs-uploadChoiceText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cs-uploadChoiceTitle { font-size: 13px; font-weight: 560; line-height: 1.35; }
+.cs-uploadChoiceMeta { color: var(--cs-muted); font-size: 11px; line-height: 1.35; }
+
+@media (max-width: 860px) {
+  .cs-skillPicker { grid-template-columns: minmax(0, 1fr); max-height: 300px; }
+}
+@media (max-width: 620px) {
+  .cs-composerActions { width: 100%; }
+  .cs-draftSave { flex: 0 0 auto; }
+  .cs-composerActions .cs-composerSend { flex: 1 1 auto; justify-content: center; }
+  .cs-recordHead { align-items: flex-start; flex-direction: column; }
+  .cs-uploadChoices { grid-template-columns: minmax(0, 1fr); }
+  .cs-skillPicker { max-height: 42vh; }
+}
 `;

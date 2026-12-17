@@ -204,6 +204,59 @@ export function prepareSkillFolder(value: unknown, expectedSlug?: string): Prepa
   return { slug, description, frontmatter, files };
 }
 
+/**
+ * Read `name` from SKILL.md only to derive the slug of a root-level upload
+ * (a ZIP whose entries are SKILL.md + references/...). All full frontmatter
+ * validation still runs in prepareSkillFolder.
+ */
+function uploadedRootSlug(files: SkillFile[]): string {
+  const skillMd = files.find(file => file.path === SKILL_MD_PATH)!;
+  const lines = skillMd.content.replace(/\r\n?/g, '\n').split('\n');
+  if (lines[0]?.trim() !== '---') fail('SKILL.md 必须以 YAML frontmatter（---）开头。');
+  const end = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
+  if (end < 0) fail('SKILL.md 的 YAML frontmatter 没有以 --- 正确闭合。');
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(lines.slice(1, end).join('\n'));
+  } catch (error) {
+    fail(`SKILL.md 的 YAML frontmatter 无效：${(error as Error).message}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) fail('SKILL.md frontmatter 必须是 YAML 映射。');
+  const raw = (parsed as Record<string, unknown>).name;
+  if (typeof raw !== 'string') fail('SKILL.md frontmatter 缺少必填字段 name（字符串）。');
+  const name = raw.trim();
+  if (!name) fail('SKILL.md frontmatter 的 name 不能为空。');
+  return validateSkillSlug(name);
+}
+
+/**
+ * Validate an uploaded Skill folder. Accepts either files rooted at SKILL.md
+ * (ZIP contents) or a single top-level folder root (folder uploads); derives
+ * the slug and then applies the exact same Agent Skills validator as every
+ * other write path. Client-side OS junk must be removed before this call.
+ */
+export function prepareUploadedSkillFolder(value: unknown): PreparedSkillFolder {
+  if (!Array.isArray(value) || !value.length) fail('Skill 文件夹至少需要 SKILL.md。');
+  const rawFiles: SkillFile[] = value.map((raw, index) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail(`Skill 文件第 ${index + 1} 项需要包含 path 和 content。`);
+    const item = raw as Record<string, unknown>;
+    if (typeof item.path !== 'string' || typeof item.content !== 'string') {
+      fail(`Skill 文件第 ${index + 1} 项的 path 和 content 必须是字符串。`);
+    }
+    return { path: item.path, content: item.content };
+  });
+  const paths = rawFiles.map(file => file.path);
+  let prefix = '';
+  if (!paths.includes(SKILL_MD_PATH)) {
+    const first = paths[0].split('/')[0];
+    if (first && paths.every(filePath => filePath.startsWith(`${first}/`))) prefix = `${first}/`;
+  }
+  const files = prefix ? rawFiles.map(file => ({ ...file, path: file.path.slice(prefix.length) })) : rawFiles;
+  if (!files.some(file => file.path === SKILL_MD_PATH)) fail('Skill 文件夹根目录必须包含 SKILL.md（大写）。');
+  const expectedSlug = prefix ? prefix.slice(0, -1) : uploadedRootSlug(files);
+  return prepareSkillFolder(files, expectedSlug);
+}
+
 /** Deterministic comparison/serialization key for folder snapshots. */
 export function skillFilesKey(files: SkillFile[]): string {
   return JSON.stringify(sortFiles(files.map(file => ({ path: file.path, content: file.content.replace(/\r\n?/g, '\n') }))));

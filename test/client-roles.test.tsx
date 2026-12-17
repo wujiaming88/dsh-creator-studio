@@ -40,6 +40,8 @@ describe('RolesPage and RoleEditorModal', () => {
     render(<C.RolesPage snapshot={snapshot} runAction={runAction} />);
     fireEvent.click(screen.getByRole('button', { name: '新建 Bot' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+    expect(runAction).not.toHaveBeenCalled();
     const save = () => screen.getByRole('button', { name: '保存' });
     expect((save() as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Bot 名称'), { target: { value: '数据工程' } });
@@ -148,5 +150,20 @@ describe('RolesPage and RoleEditorModal', () => {
     expect((screen.getByLabelText('Bot Agent') as HTMLSelectElement).value).toBe('ghost');
     expect(screen.getByRole('option', { name: 'ghost（当前配置）' })).toBeTruthy();
     expect(screen.getByRole('option', { name: '失效 Agent · 不可用' })).toBeTruthy();
+  });
+
+  it('shows Skill descriptions, category, file count, stable version and draft status in the Bot editor', () => {
+    render(<C.RolesPage snapshot={uiSnapshot()} runAction={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: '新建 Bot' }));
+    const sourceCard = screen.getByRole('checkbox', { name: /来源核查/ }).closest('label')!;
+    expect(sourceCard.textContent).toContain('v1 stable');
+    expect(sourceCard.textContent).toContain('草稿待发布');
+    expect(sourceCard.textContent).toContain('把材料拆成可追溯的来源卡');
+    expect(sourceCard.textContent).toContain('核实 · 2 个文件');
+    const structureCard = screen.getByRole('checkbox', { name: /母稿结构/ }).closest('label')!;
+    expect(structureCard.textContent).toContain('用一个核心判断搭出可编辑、可验证的母稿结构');
+    expect(structureCard.textContent).toContain('写作 · 1 个文件');
+    expect(structureCard.textContent).not.toContain('草稿待发布');
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(1);
   });
 });

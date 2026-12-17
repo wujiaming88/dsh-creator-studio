@@ -32,4 +32,9 @@ export const ICON_PATHS: Record<string, string[]> = {
   lock: ['M7 11V8a5 5 0 0 1 10 0v3', 'M5 11h14v9H5z'],
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v6', 'M14 11v6'],
   copy: ['M8 8h11v12H8z', 'M5 16H4V4h11v1'],
+  paperclip: ['M21 11.5l-8.8 8.8a5 5 0 0 1-7.1-7.1l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.2-8.2'],
+  upload: ['M12 16V4', 'M7 9l5-5 5 5', 'M4 20h16'],
+  archive: ['M3 7h18v4H3z', 'M5 11v9h14v-9', 'M9 15h6'],
+  platform: ['M12 3l9 4.5-9 4.5-9-4.5z', 'M3 12l9 4.5 9-4.5', 'M3 16.5L12 21l9-4.5'],
+  settings: ['M4 7h8', 'M16 7h4', 'M4 17h4', 'M12 17h8', 'M14 4v6', 'M10 14v6'],
 };

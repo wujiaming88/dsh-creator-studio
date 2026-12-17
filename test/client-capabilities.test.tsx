@@ -10,7 +10,12 @@ const C = ui.__components;
 afterEach(cleanup);
 
 function setup(snapshot = uiSnapshot(), runAction = vi.fn()) {
-  render(<C.CapabilitiesPage snapshot={snapshot} runAction={runAction} />);
+  render(<C.ConfigPage snapshot={snapshot} runAction={runAction} />);
+  return { snapshot, runAction };
+}
+
+function setupPlatforms(snapshot = uiSnapshot(), runAction = vi.fn()) {
+  render(<C.PlatformsPage snapshot={snapshot} runAction={runAction} />);
   return { snapshot, runAction };
 }
 
@@ -30,20 +35,30 @@ const catalog = {
   ],
 };
 
-describe('CapabilitiesPage', () => {
-  it('shows the current text model and channel context cards', () => {
+describe('ConfigPage', () => {
+  it('shows only the current text model on its own configuration tab', () => {
     setup();
-    expect(screen.getByRole('heading', { name: '模型与渠道' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '配置' })).toBeTruthy();
     expect(screen.getByText('测试模型 · test')).toBeTruthy();
     expect(screen.getByRole('button', { name: '更换模型' })).toBeTruthy();
     expect(screen.queryByText('当前')).toBeNull();
-    expect(screen.queryByText('3 个渠道')).toBeNull();
+    expect(screen.queryByText('小红书图文')).toBeNull();
+    expect(screen.queryByRole('region', { name: '平台' })).toBeNull();
+    expect(screen.queryByText(/凭据由 DSH 提供/)).toBeNull();
+  });
+
+  it('moves platform cards to the dedicated platform tab', () => {
+    setupPlatforms();
+    expect(screen.getByRole('heading', { name: '平台' })).toBeTruthy();
+    expect(screen.queryByText('测试模型 · test')).toBeNull();
     expect(screen.getByText('小红书图文')).toBeTruthy();
     expect(screen.getByText(/读者通常在刷信息流时快速判断/)).toBeTruthy();
+    expect(screen.queryByText('3 个平台')).toBeNull();
     expect(screen.queryByText(/作为自然语言上下文/)).toBeNull();
     expect(screen.queryByText(/凭据由 DSH 提供/)).toBeNull();
     expect(screen.queryByText(/纯自然语言进入 Agent 上下文/)).toBeNull();
-    expect(screen.getByRole('region', { name: '渠道' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: '平台列表' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '新建平台' })).toBeTruthy();
   });
 
   it('opens the model catalog, loads provider/model choices and saves the selected text model', async () => {
@@ -59,6 +74,8 @@ describe('CapabilitiesPage', () => {
     await waitFor(() => expect(screen.getByText('测试服务')).toBeTruthy());
     expect((screen.getByLabelText('模型服务') as HTMLSelectElement).value).toBe('test');
     expect((screen.getByLabelText('文本模型') as HTMLSelectElement).value).toBe('deterministic');
+    fireEvent.change(screen.getByLabelText('文本模型'), { target: { value: 'other' } });
+    expect((screen.getByLabelText('文本模型') as HTMLSelectElement).value).toBe('other');
     fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: 'ark' } });
     expect((screen.getByLabelText('文本模型') as HTMLSelectElement).value).toBe('deepseek');
     runAction.mockResolvedValueOnce({ snapshot, result: { textModel: { provider: 'ark', model: 'deepseek', label: 'DeepSeek' } } });
@@ -106,6 +123,7 @@ describe('CapabilitiesPage', () => {
     render(<C.TextModelModal current={null} onClose={onClose} runAction={undefined} />);
     await waitFor(() => expect(screen.getByText('DSH 模型服务不可用')).toBeTruthy());
     expect((screen.getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -127,32 +145,46 @@ describe('CapabilitiesPage', () => {
     expect((screen.getByLabelText('文本模型') as HTMLSelectElement).value).toBe('m1');
   });
 
+  it('ignores a model catalog response that arrives after the modal closes', async () => {
+    const snapshot = uiSnapshot();
+    const request = deferredAction();
+    const runAction = vi.fn().mockReturnValueOnce(request.promise);
+    setup(snapshot, runAction);
+    fireEvent.click(screen.getByRole('button', { name: '更换模型' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('model.catalog'));
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    request.resolve({ snapshot, result: catalog });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(runAction).toHaveBeenCalledTimes(1);
+  });
+
   it('edits an existing channel and resets after failures and cancel', async () => {
     const snapshot = uiSnapshot();
     const request = deferredAction();
     const runAction = vi.fn().mockReturnValueOnce(request.promise).mockResolvedValueOnce(null);
-    setup(snapshot, runAction);
-    fireEvent.click(screen.getByRole('button', { name: '编辑渠道 小红书图文' }));
-    expect(screen.getByText('编辑渠道 · 小红书图文')).toBeTruthy();
-    expect((screen.getByLabelText('渠道名称') as HTMLInputElement).value).toBe('小红书图文');
-    fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: '小红书图文长文' } });
-    fireEvent.change(screen.getByLabelText('渠道规则上下文'), { target: { value: '新的渠道自然语言上下文。' } });
+    setupPlatforms(snapshot, runAction);
+    fireEvent.click(screen.getByRole('button', { name: '编辑平台 小红书图文' }));
+    expect(screen.getByText('编辑平台 · 小红书图文')).toBeTruthy();
+    expect((screen.getByLabelText('平台名称') as HTMLInputElement).value).toBe('小红书图文');
+    fireEvent.change(screen.getByLabelText('平台名称'), { target: { value: '小红书图文长文' } });
+    fireEvent.change(screen.getByLabelText('平台规则上下文'), { target: { value: '新的平台自然语言上下文。' } });
     expect(screen.getByRole('button', { name: '保存' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('channel.save', {
-      id: 'xiaohongshu', name: '小红书图文长文', platform: '小红书', format: '图文笔记', context: '新的渠道自然语言上下文。',
-    }, '渠道规则上下文已更新。'));
+      id: 'xiaohongshu', name: '小红书图文长文', platform: '小红书', format: '图文笔记', context: '新的平台自然语言上下文。',
+    }, '平台规则上下文已更新。'));
     expect(screen.getByRole('button', { name: '正在保存…' }).hasAttribute('disabled')).toBe(true);
     request.resolve({ snapshot, result: { channelId: 'xiaohongshu' } });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    fireEvent.click(screen.getByRole('button', { name: '编辑渠道 小红书图文' }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑平台 小红书图文' }));
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(2));
     await waitFor(() => expect((screen.getByRole('button', { name: '保存' }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
-    fireEvent.click(screen.getByRole('button', { name: '编辑渠道 X thread' }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑平台 X thread' }));
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(runAction).toHaveBeenCalledTimes(2);
@@ -161,44 +193,48 @@ describe('CapabilitiesPage', () => {
   it('creates a channel only after all fields are filled', async () => {
     const snapshot = uiSnapshot();
     const runAction = vi.fn().mockResolvedValueOnce({ snapshot, result: { channelId: 'new-channel' } });
-    setup(snapshot, runAction);
-    fireEvent.click(screen.getByRole('button', { name: '新建渠道' }));
+    setupPlatforms(snapshot, runAction);
+    fireEvent.click(screen.getByRole('button', { name: '新建平台' }));
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+    expect(runAction).not.toHaveBeenCalled();
     const submit = screen.getByRole('button', { name: '创建' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: '公众号长文' } });
-    fireEvent.change(screen.getByLabelText('渠道平台'), { target: { value: '微信公众号' } });
+    fireEvent.change(screen.getByLabelText('平台名称'), { target: { value: '公众号长文' } });
+    fireEvent.change(screen.getByLabelText('所属平台'), { target: { value: '微信公众号' } });
     fireEvent.change(screen.getByLabelText('产物形态'), { target: { value: '长文' } });
     expect(submit.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('渠道规则上下文'), { target: { value: '读者会认真读论证。' } });
+    fireEvent.change(screen.getByLabelText('平台规则上下文'), { target: { value: '读者会认真读论证。' } });
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
-    await waitFor(() => expect(runAction).toHaveBeenCalledWith('channel.save', { name: '公众号长文', platform: '微信公众号', format: '长文', context: '读者会认真读论证。' }, '渠道已创建。'));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('channel.save', { name: '公众号长文', platform: '微信公众号', format: '长文', context: '读者会认真读论证。' }, '平台已创建。'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('deletes channels directly, protects the last channel and disables controls without runAction', async () => {
     const snapshot = uiSnapshot();
     const runAction = vi.fn().mockResolvedValue({ snapshot, result: {} });
-    setup(snapshot, runAction);
-    fireEvent.click(screen.getByRole('button', { name: '删除渠道 X thread' }));
-    await waitFor(() => expect(runAction).toHaveBeenCalledWith('channel.delete', { channelId: 'x' }, '渠道已删除。'));
+    setupPlatforms(snapshot, runAction);
+    fireEvent.click(screen.getByRole('button', { name: '删除平台 X thread' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('channel.delete', { channelId: 'x' }, '平台已删除。'));
 
     cleanup();
     const single = uiSnapshot();
     single.channels = [single.channels[0]];
     single.channels[0].updatedAt = '';
-    setup(single, vi.fn());
-    expect(screen.queryByText('1 个渠道')).toBeNull();
-    const remove = screen.getByRole('button', { name: '删除渠道 小红书图文' }) as HTMLButtonElement;
+    setupPlatforms(single, vi.fn());
+    expect(screen.queryByText('1 个平台')).toBeNull();
+    const remove = screen.getByRole('button', { name: '删除平台 小红书图文' }) as HTMLButtonElement;
     expect(remove.disabled).toBe(true);
-    expect(remove.getAttribute('title')).toBe('至少保留一个渠道');
+    expect(remove.getAttribute('title')).toBe('至少保留一个平台');
     expect(screen.queryByText('r1')).toBeNull();
 
     cleanup();
-    render(<C.CapabilitiesPage snapshot={uiSnapshot()} runAction={undefined} />);
+    render(<C.PlatformsPage snapshot={uiSnapshot()} runAction={undefined} />);
+    expect((screen.getByRole('button', { name: '新建平台' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '编辑平台 小红书图文' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '删除平台 小红书图文' }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    render(<C.ConfigPage snapshot={uiSnapshot()} runAction={undefined} />);
     expect((screen.getByRole('button', { name: '更换模型' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: '新建渠道' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: '编辑渠道 小红书图文' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: '删除渠道 小红书图文' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

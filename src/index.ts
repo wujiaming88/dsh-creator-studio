@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createStudioRoute } from './host/server';
 import { createDshLlmBridge } from './host/llm';
 import { createDshAgentSessionBridge } from './host/agent-session';
+import { createDshAttachmentBridge } from './host/attachments';
 import { createDshExecutionBridge } from './host/execution';
 import { createSkillSaveTool } from './host/skill-tool';
 import { createBriefSaveTool } from './host/brief-tool';
@@ -49,12 +50,14 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const agents = get('agents');
   const agentPresets = get('agentPresets');
   const sessionTitle = get('sessionTitle');
+  const attachments = createDshAttachmentBridge(get('attachments'));
   const rootDir = configuredRoot(config);
   const engine = new StudioEngine({
     rootDir,
     llm: createDshLlmBridge({ llm: get('llm'), modelController: get('modelController') }),
-    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, sessionTitle }, { rootDir }),
+    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, sessionTitle, attachments }, { rootDir }),
     execution: createDshExecutionBridge(agentPresets),
+    attachments,
   });
   const tools = get('tools');
   if (tools && typeof tools.register === 'function') {

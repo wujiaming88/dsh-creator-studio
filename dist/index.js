@@ -7,6 +7,8 @@ var STUDIO_API_PREFIX = "/creator-studio/api";
 var DSH_ENVIRONMENT_ID = "dsh";
 var BRIEF_SAVE_TOOL_NAME = "creator_studio_brief_save";
 var SKILL_SAVE_TOOL_NAME = "creator_studio_skill_save";
+var MAX_CREATION_ATTACHMENTS = 8;
+var MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 // src/host/studio.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
@@ -170,6 +172,46 @@ function prepareSkillFolder(value, expectedSlug) {
   files[0] = { path: SKILL_MD_PATH, content: text };
   return { slug, description, frontmatter, files };
 }
+function uploadedRootSlug(files) {
+  const skillMd = files.find((file) => file.path === SKILL_MD_PATH);
+  const lines = skillMd.content.replace(/\r\n?/g, "\n").split("\n");
+  if (lines[0]?.trim() !== "---") fail("SKILL.md \u5FC5\u987B\u4EE5 YAML frontmatter\uFF08---\uFF09\u5F00\u5934\u3002");
+  const end = lines.findIndex((line, index) => index > 0 && line.trim() === "---");
+  if (end < 0) fail("SKILL.md \u7684 YAML frontmatter \u6CA1\u6709\u4EE5 --- \u6B63\u786E\u95ED\u5408\u3002");
+  let parsed;
+  try {
+    parsed = parseYaml(lines.slice(1, end).join("\n"));
+  } catch (error) {
+    fail(`SKILL.md \u7684 YAML frontmatter \u65E0\u6548\uFF1A${error.message}`);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) fail("SKILL.md frontmatter \u5FC5\u987B\u662F YAML \u6620\u5C04\u3002");
+  const raw = parsed.name;
+  if (typeof raw !== "string") fail("SKILL.md frontmatter \u7F3A\u5C11\u5FC5\u586B\u5B57\u6BB5 name\uFF08\u5B57\u7B26\u4E32\uFF09\u3002");
+  const name2 = raw.trim();
+  if (!name2) fail("SKILL.md frontmatter \u7684 name \u4E0D\u80FD\u4E3A\u7A7A\u3002");
+  return validateSkillSlug(name2);
+}
+function prepareUploadedSkillFolder(value) {
+  if (!Array.isArray(value) || !value.length) fail("Skill \u6587\u4EF6\u5939\u81F3\u5C11\u9700\u8981 SKILL.md\u3002");
+  const rawFiles = value.map((raw, index) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail(`Skill \u6587\u4EF6\u7B2C ${index + 1} \u9879\u9700\u8981\u5305\u542B path \u548C content\u3002`);
+    const item = raw;
+    if (typeof item.path !== "string" || typeof item.content !== "string") {
+      fail(`Skill \u6587\u4EF6\u7B2C ${index + 1} \u9879\u7684 path \u548C content \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002`);
+    }
+    return { path: item.path, content: item.content };
+  });
+  const paths = rawFiles.map((file) => file.path);
+  let prefix = "";
+  if (!paths.includes(SKILL_MD_PATH)) {
+    const first = paths[0].split("/")[0];
+    if (first && paths.every((filePath) => filePath.startsWith(`${first}/`))) prefix = `${first}/`;
+  }
+  const files = prefix ? rawFiles.map((file) => ({ ...file, path: file.path.slice(prefix.length) })) : rawFiles;
+  if (!files.some((file) => file.path === SKILL_MD_PATH)) fail("Skill \u6587\u4EF6\u5939\u6839\u76EE\u5F55\u5FC5\u987B\u5305\u542B SKILL.md\uFF08\u5927\u5199\uFF09\u3002");
+  const expectedSlug = prefix ? prefix.slice(0, -1) : uploadedRootSlug(files);
+  return prepareSkillFolder(files, expectedSlug);
+}
 function skillFilesKey(files) {
   return JSON.stringify(sortFiles(files.map((file) => ({ path: file.path, content: file.content.replace(/\r\n?/g, "\n") }))));
 }
@@ -211,12 +253,20 @@ function channelsBlock(channels) {
   return channels.map((channel) => `### ${channel.name}\uFF08${channel.platform} \xB7 ${channel.format}\uFF09
 ${channel.context.trim()}`).join("\n\n");
 }
+function attachmentsBlock(attachments) {
+  const lines = attachments.map((attachment) => `- ${attachment.kind === "image" ? "\u56FE\u7247" : "\u6587\u4EF6"}\uFF1A${attachment.name}`);
+  return [
+    `## \u672C\u6B21\u9644\u4EF6\uFF08${attachments.length}\uFF09`,
+    "\u7528\u6237\u968F\u672C\u6B21\u521B\u4F5C\u4E0A\u4F20\u4E86\u4EE5\u4E0B\u9644\u4EF6\uFF0C\u5B83\u4EEC\u5DF2\u9644\u5728\u672C\u6761\u6D88\u606F\u4E2D\uFF08\u56FE\u7247\u53EF\u76F4\u63A5\u67E5\u770B\uFF1B\u5176\u4ED6\u6587\u4EF6\u6309\u53EA\u8BFB\u4FDD\u5B58\u8DEF\u5F84\u6309\u9700\u8BFB\u53D6\uFF09\u3002\u8BF7\u5C06\u9644\u4EF6\u4F5C\u4E3A\u4EFB\u52A1\u80CC\u666F\u7684\u4E00\u90E8\u5206\uFF0C\u4E0E\u60F3\u6CD5\u548C\u4EFB\u52A1\u4E66\u4E00\u8D77\u7406\u89E3\uFF1B\u82E5\u9644\u4EF6\u4E0E\u6587\u5B57\u4FE1\u606F\u51B2\u7A81\uFF0C\u660E\u786E\u6307\u51FA\u9700\u8981\u6211\u786E\u8BA4\u7684\u53D6\u820D\u3002",
+    ...lines
+  ].join("\n");
+}
 var EXECUTION_WORKSTYLE = [
   "## \u5DE5\u4F5C\u65B9\u5F0F",
   "- \u8FD9\u662F\u540C\u4E00\u6761\u4F1A\u8BDD\u91CC\u7684\u5B8C\u6574\u521B\u4F5C\u4EFB\u52A1\u3002\u8BF7\u5728\u672C\u6B21\u4F1A\u8BDD\u5185\u7AEF\u5230\u7AEF\u5B8C\u6210\uFF1A\u7406\u89E3\u4EFB\u52A1\u4E66 \u2192 \u67E5\u8BC1\u6216\u68B3\u7406\u6750\u6599 \u2192 \u5F62\u6210\u5224\u65AD \u2192 \u8D77\u8349 \u2192 \u6309\u6BCF\u4E2A\u6240\u9009\u6E20\u9053\u4EA7\u51FA\u7A3F\u4EF6 \u2192 \u81EA\u5BA1\u4E0E\u4FEE\u8BA2 \u2192 \u4EA4\u4ED8\u5E76\u7B49\u5F85\u6211\u786E\u8BA4\u3002\u4E0D\u8981\u8981\u6C42\u5207\u6362\u5230\u5176\u4ED6 Bot \u6216\u6D41\u7A0B\uFF0C\u4E5F\u4E0D\u8981\u53EA\u7ED9\u63D0\u7EB2\u6216\u8BA1\u5212\u3002",
   "- \u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u662F\u672C\u6B21\u6267\u884C\u7684\u4F9D\u636E\u3002\u5982\u679C\u53D1\u73B0\u5173\u952E\u4E8B\u5B9E\u7F3A\u5931\u3001\u5047\u8BBE\u4E0D\u6210\u7ACB\u6216\u4EFB\u52A1\u4E66\u6709\u51B2\u7A81\uFF0C\u8BF7\u660E\u786E\u6307\u51FA\u5E76\u7ED9\u51FA\u5904\u7406\u5EFA\u8BAE\uFF0C\u4E0D\u8981\u9ED8\u9ED8\u6539\u53D8\u65B9\u5411\u3002",
   "- \u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u6D4B\u5206\u5F00\u3002\u4E0D\u80FD\u8BC1\u5B9E\u7684\u5185\u5BB9\u660E\u786E\u5199\u6210\u5047\u8BBE\u6216\u5F85\u6838\u5B9E\u9879\uFF0C\u4E0D\u7F16\u9020\u6765\u6E90\u3001\u6570\u636E\u6216\u5F15\u6587\uFF1B\u5982\u9700\u67E5\u8BC1\uFF0C\u53EF\u4F7F\u7528\u5F53\u524D\u53EF\u7528\u7684\u5DE5\u5177\u3002",
-  "- \u4E3A\u6BCF\u4E2A\u6240\u9009\u6E20\u9053\u5206\u522B\u5199\u51FA\u53EF\u7528\u7684\u6210\u7A3F\uFF0C\u5E76\u9075\u5B88\u5BF9\u5E94\u6E20\u9053\u7684\u4E0A\u4E0B\u6587\uFF1B\u53EF\u4EE5\u5171\u7528\u6838\u5FC3\u5224\u65AD\uFF0C\u4F46\u4E0D\u80FD\u53EA\u505A\u5220\u51CF\u6216\u7C98\u8D34\u3002",
+  "- \u4E3A\u6BCF\u4E2A\u6240\u9009\u5E73\u53F0\u5206\u522B\u5199\u51FA\u53EF\u7528\u7684\u6210\u7A3F\uFF0C\u5E76\u9075\u5B88\u5BF9\u5E94\u5E73\u53F0\u7684\u4E0A\u4E0B\u6587\uFF1B\u53EF\u4EE5\u5171\u7528\u6838\u5FC3\u5224\u65AD\uFF0C\u4F46\u4E0D\u80FD\u53EA\u505A\u5220\u51CF\u6216\u7C98\u8D34\u3002",
   "- \u4EA4\u4ED8\u524D\u81EA\u5DF1\u5B8C\u6210\u4E00\u6B21\u5BA1\u6838\uFF1A\u68C0\u67E5\u6838\u5FC3\u5224\u65AD\u3001\u4E8B\u5B9E\u4E0E\u6765\u6E90\u3001\u903B\u8F91\u3001\u6E20\u9053\u9002\u914D\u3001\u6807\u9898\u4E0E\u5185\u5BB9\u662F\u5426\u4E00\u81F4\u3002\u53D1\u73B0\u95EE\u9898\u5148\u4FEE\u8BA2\u518D\u7ED9\u51FA\u6700\u7EC8\u7A3F\uFF1B\u7528\u7B80\u77ED\u51E0\u884C\u8BF4\u660E\u4F60\u5DF2\u6838\u5BF9\u7684\u4E8B\u9879\u548C\u4ECD\u9700\u6211\u786E\u8BA4\u7684\u53D6\u820D\u3002",
   "- \u6211\u4F1A\u7EE7\u7EED\u5728\u8FD9\u4E2A\u4F1A\u8BDD\u91CC\u53D1\u6D88\u606F\u8C03\u6574\u3002\u8BF7\u57FA\u4E8E\u524D\u6587\u548C\u5DF2\u6709\u7A3F\u4EF6\u7EE7\u7EED\u4FEE\u6539\uFF0C\u4FDD\u7559\u4ECD\u7136\u6709\u6548\u7684\u5185\u5BB9\uFF0C\u4E0D\u8981\u4ECE\u5934\u91CD\u505A\uFF1B\u6BCF\u8F6E\u8BF4\u660E\u6539\u4E86\u4EC0\u4E48\u3002\u6211\u786E\u8BA4\u540E\uFF0C\u5F53\u524D\u7248\u672C\u624D\u662F\u5B9A\u7A3F\u3002",
   "- \u56DE\u590D\u7528\u7B80\u4F53\u4E2D\u6587\uFF0C\u76F4\u63A5\u7ED9\u5224\u65AD\u548C\u53EF\u7528\u7A3F\u4EF6\uFF1B\u4E0D\u8981\u8F93\u51FA\u4E0E\u4EFB\u52A1\u65E0\u5173\u7684\u5DE5\u4F5C\u65E5\u5FD7\u6216\u5957\u8BDD\u3002\u4E0D\u8981\u8BFB\u53D6\u6216\u4FEE\u6539\u4E0E\u672C\u6B21\u521B\u4F5C\u65E0\u5173\u7684\u672C\u5730\u6587\u4EF6\u6216\u5E94\u7528\u6570\u636E\u3002"
@@ -226,10 +276,11 @@ function buildBriefPrompt(input) {
   return [
     `\u6211\u7684\u521B\u4F5C\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u4E0E\u65B9\u5411\u5982\u4E0B\uFF1A
 ${idea}`,
+    ...input.attachments?.length ? [attachmentsBlock(input.attachments)] : [],
     roleBlock(input.role),
     `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08stable\uFF09
 ${skillsBlock(input.skills)}`,
-    `## \u672C\u6B21\u6307\u5B9A\u7684\u4EA4\u4ED8\u6E20\u9053
+    `## \u672C\u6B21\u6307\u5B9A\u7684\u4EA4\u4ED8\u5E73\u53F0
 ${channelsBlock(input.channels)}`,
     [
       "## \u4F60\u7684\u4EFB\u52A1\uFF1A\u5148\u4EA7\u51FA\u4EFB\u52A1\u4E66",
@@ -241,7 +292,7 @@ ${channelsBlock(input.channels)}`,
       "3. \u76EE\u6807\u8BFB\u8005\u4E0E\u4F7F\u7528\u573A\u666F\u3002",
       "4. \u5207\u5165\u89D2\u5EA6\u4E0E\u6838\u5FC3\u5224\u65AD\u65B9\u5411\uFF1A\u533A\u5206\u5DF2\u77E5\u4E8B\u5B9E\u3001\u503C\u5F97\u9A8C\u8BC1\u7684\u5047\u8BBE\u548C\u9700\u8981\u67E5\u8BC1\u7684\u95EE\u9898\uFF0C\u4E0D\u7F16\u9020\u6765\u6E90\u6216\u6570\u636E\u3002",
       "5. \u5185\u5BB9\u6846\u67B6\uFF1A\u5404\u8282\u8981\u56DE\u7B54\u7684\u95EE\u9898\u3001\u5FC5\u987B\u8986\u76D6\u7684\u8981\u70B9\uFF0C\u4EE5\u53CA\u9700\u8981\u907F\u514D\u7684\u5199\u6CD5\u3002",
-      "6. \u5404\u6E20\u9053\u4EA4\u4ED8\uFF1A\u9488\u5BF9\u4E0A\u9762\u6BCF\u4E2A\u5DF2\u9009\u6E20\u9053\uFF0C\u5199\u6E05\u695A\u5177\u4F53\u4EA7\u7269\u5F62\u6001\u3001\u8BFB\u8005\u671F\u5F85\u548C\u9002\u914D\u91CD\u70B9\uFF1B\u4E0D\u8981\u589E\u5220\u6E20\u9053\u3002",
+      "6. \u5404\u5E73\u53F0\u4EA4\u4ED8\uFF1A\u9488\u5BF9\u4E0A\u9762\u6BCF\u4E2A\u5DF2\u9009\u5E73\u53F0\uFF0C\u5199\u6E05\u695A\u5177\u4F53\u4EA7\u7269\u5F62\u6001\u3001\u8BFB\u8005\u671F\u5F85\u548C\u9002\u914D\u91CD\u70B9\uFF1B\u4E0D\u8981\u589E\u5220\u5E73\u53F0\u3002",
       "7. \u7814\u7A76\u4E0E\u6838\u67E5\u6E05\u5355\uFF1A\u6267\u884C\u65F6\u5FC5\u987B\u67E5\u8BC1\u7684\u4E8B\u5B9E\u3001\u9700\u8981\u6211\u8865\u5145\u7684\u6750\u6599\u6216\u5F85\u786E\u8BA4\u70B9\u3002",
       "8. \u8FB9\u754C\u4E0E\u4E0D\u8981\u505A\uFF1A\u4E0D\u505A\u4EC0\u4E48\u3001\u4E0D\u80FD\u5931\u771F\u7684\u5730\u65B9\u3001\u98CE\u683C\u9650\u5236\u3002",
       "9. \u4EA4\u4ED8\u4E0E\u81EA\u5BA1\u6807\u51C6\uFF1A\u5B8C\u6210\u65F6\u5E94\u8FBE\u5230\u4EC0\u4E48\u6807\u51C6\uFF0C\u6267\u884C\u8005\u5E94\u5982\u4F55\u81EA\u68C0\uFF0C\u4EA4\u4ED8\u540E\u7B49\u5F85\u6211\u786E\u8BA4\u3002",
@@ -260,8 +311,8 @@ ${channelsBlock(input.channels)}`,
 }
 function buildBriefSystemPrompt() {
   return [
-    "\u4F60\u6B63\u5728\u96D5\u9F99\u9601\u7684\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u91CC\u62C5\u4EFB\u521B\u4F5C\u7B56\u5212\u3002\u7528\u6237\u5DF2\u7ECF\u7ED9\u51FA\u521D\u6B65\u60F3\u6CD5\u5E76\u9009\u597D\u4E86\u9886\u57DF Bot \u4E0E\u6E20\u9053\uFF1B\u4F60\u7684\u804C\u8D23\u662F\u5148\u548C\u7528\u6237\u628A\u4EFB\u52A1\u4E66\u6253\u78E8\u6E05\u695A\uFF0C\u800C\u4E0D\u662F\u5728\u8FD9\u4E00\u4F1A\u8BDD\u91CC\u5199\u6700\u7EC8\u7A3F\u4EF6\u3002",
-    "\u8BF7\u4E25\u683C\u9075\u5FAA\u672C\u6B21\u7528\u6237\u6D88\u606F\u4E2D\u7684 Bot \u8BBE\u5B9A\u3001\u5DF2\u7ED1\u5B9A Skill\u3001\u6E20\u9053\u4E0A\u4E0B\u6587\u4E0E\u4EFB\u52A1\u4E66\u8981\u6C42\u3002",
+    "\u4F60\u6B63\u5728\u96D5\u9F99\u9601\u7684\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u91CC\u62C5\u4EFB\u521B\u4F5C\u7B56\u5212\u3002\u7528\u6237\u5DF2\u7ECF\u7ED9\u51FA\u521D\u6B65\u60F3\u6CD5\u5E76\u9009\u597D\u4E86\u9886\u57DF Bot \u4E0E\u5E73\u53F0\uFF1B\u4F60\u7684\u804C\u8D23\u662F\u5148\u548C\u7528\u6237\u628A\u4EFB\u52A1\u4E66\u6253\u78E8\u6E05\u695A\uFF0C\u800C\u4E0D\u662F\u5728\u8FD9\u4E00\u4F1A\u8BDD\u91CC\u5199\u6700\u7EC8\u7A3F\u4EF6\u3002",
+    "\u8BF7\u4E25\u683C\u9075\u5FAA\u672C\u6B21\u7528\u6237\u6D88\u606F\u4E2D\u7684 Bot \u8BBE\u5B9A\u3001\u5DF2\u7ED1\u5B9A Skill\u3001\u5E73\u53F0\u4E0A\u4E0B\u6587\u4E0E\u4EFB\u52A1\u4E66\u8981\u6C42\u3002",
     "- \u4FE1\u606F\u8DB3\u591F\u65F6\u76F4\u63A5\u4EA7\u51FA\u5B8C\u6574\u4EFB\u52A1\u4E66\uFF0C\u4E0D\u8981\u7528\u8FFD\u95EE\u62D6\u5EF6\u3002",
     `- \u4F7F\u7528 \`${BRIEF_SAVE_TOOL_NAME}\` \u4FDD\u5B58\u6216\u66F4\u65B0\u4EFB\u52A1\u4E66\uFF1B\u8FD9\u662F\u628A\u4EFB\u52A1\u4E66\u4EA4\u56DE\u96D5\u9F99\u9601\u7684\u552F\u4E00\u65B9\u5F0F\u3002`,
     "- \u65E0\u8BBA\u662F\u5426\u5DF2\u4FDD\u5B58\uFF0C\u90FD\u660E\u786E\u544A\u8BC9\u7528\u6237\uFF1A\u4EFB\u52A1\u4E66\u9700\u8981\u56DE\u5230\u96D5\u9F99\u9601\u786E\u8BA4\u6216\u4FEE\u6539\uFF0C\u786E\u8BA4\u540E\u624D\u4F1A\u542F\u52A8\u6267\u884C\u4F1A\u8BDD\uFF1B\u4E0D\u8981\u58F0\u79F0\u5DF2\u5F00\u59CB\u6267\u884C\uFF0C\u4E5F\u4E0D\u8981\u8F93\u51FA\u6700\u7EC8\u6210\u7A3F\u3002"
@@ -278,10 +329,11 @@ function buildExecutionPrompt(input) {
 ${input.brief.content.trim()}`,
     `## \u6211\u6700\u521D\u7684\u60F3\u6CD5\u4E0E\u80CC\u666F\uFF08\u4F9B\u5BF9\u7167\uFF1B\u5982\u4E0E\u4EFB\u52A1\u4E66\u6709\u51FA\u5165\uFF0C\u4EE5\u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u4E3A\u51C6\uFF09
 ${idea}`,
+    ...input.attachments?.length ? [attachmentsBlock(input.attachments)] : [],
     roleBlock(input.role),
     `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08stable\uFF09
 ${skillsBlock(input.skills)}`,
-    `## \u672C\u6B21\u8981\u4EA4\u4ED8\u7684\u6E20\u9053
+    `## \u672C\u6B21\u8981\u4EA4\u4ED8\u7684\u5E73\u53F0
 ${channelsBlock(input.channels)}`,
     EXECUTION_WORKSTYLE
   ].join("\n\n");
@@ -393,6 +445,29 @@ function createDshAgentSessionBridge(services, options) {
   if (!agents || typeof agents.create !== "function" || !agentPresets || typeof agentPresets.resolve !== "function" || typeof agentPresets.mount !== "function") return null;
   const clock = options.now ?? Date.now;
   const live = /* @__PURE__ */ new Map();
+  async function promptContent(userText, attachments) {
+    const content = [{ type: "text", text: userText }];
+    for (const attachment of attachments ?? []) {
+      if (attachment.kind === "image" && attachment.image) {
+        content.push({
+          type: "image",
+          attachment: attachment.image,
+          encodedBytes: Math.max(1, attachment.uploadBytes)
+        });
+      } else if (attachment.kind === "file" && attachment.file) {
+        content.push({ type: "file", attachment: attachment.file });
+      }
+    }
+    if (content.length === 1) return content;
+    if (!services.attachments) {
+      throw new AgentSessionError("DSH \u9644\u4EF6\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u53D1\u9001\u5DF2\u4E0A\u4F20\u7684\u9644\u4EF6\u3002", "ATTACHMENTS_UNAVAILABLE");
+    }
+    try {
+      return await services.attachments.admitPromptContent(content);
+    } catch (error) {
+      throw new AgentSessionError(`\u65E0\u6CD5\u53D1\u9001\u5DF2\u4E0A\u4F20\u7684\u9644\u4EF6\uFF1A${errorMessage(error)}`, "ATTACHMENTS_UNAVAILABLE");
+    }
+  }
   async function resolvePreset(requested) {
     let presetId = "";
     try {
@@ -414,6 +489,7 @@ function createDshAgentSessionBridge(services, options) {
     return cwd;
   }
   async function launchNative(input) {
+    const content = await promptContent(input.userText, input.attachments);
     const presetId = await resolvePreset(input.agentPreset);
     const requestedId = `creator-studio-${randomUUID()}`;
     const cwd = await makeWorkingDirectory(requestedId);
@@ -441,7 +517,7 @@ function createDshAgentSessionBridge(services, options) {
         id: randomUUID(),
         role: "user",
         source: { kind: "user" },
-        content: [{ type: "text", text: input.userText }]
+        content
       });
     } catch (error) {
       live.delete(sessionId);
@@ -538,7 +614,8 @@ function createDshAgentSessionBridge(services, options) {
         model: call.model,
         systemText: buildBriefSystemPrompt(),
         userText: buildBriefPrompt(call),
-        title: titleForBrief(call.role, call.idea)
+        title: titleForBrief(call.role, call.idea),
+        attachments: call.attachments
       });
     },
     async launchExecution(call) {
@@ -546,9 +623,10 @@ function createDshAgentSessionBridge(services, options) {
         agentPreset: call.agentPreset,
         provider: call.provider,
         model: call.model,
-        systemText: `\u4F60\u73B0\u5728\u662F\u96D5\u9F99\u9601\u7684\u9886\u57DF Bot\u300C${call.role.name}\u300D\uFF0C\u8D1F\u8D23\u6267\u884C\u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u3002\u8BF7\u4E25\u683C\u9075\u5FAA\u672C\u6B21\u7528\u6237\u6D88\u606F\u4E2D\u7684\u4EFB\u52A1\u4E66\u3001Bot \u8BBE\u5B9A\u3001\u5DF2\u7ED1\u5B9A Skill\u3001\u6E20\u9053\u4E0A\u4E0B\u6587\u4E0E\u5DE5\u4F5C\u65B9\u5F0F\uFF0C\u5728\u6574\u6761\u4F1A\u8BDD\u91CC\u6301\u7EED\u627F\u62C5\u521B\u4F5C\u3001\u81EA\u5BA1\u3001\u4FEE\u8BA2\u4E0E\u786E\u8BA4\uFF0C\u76F4\u5230\u7528\u6237\u786E\u8BA4\u5B9A\u7A3F\u3002`,
+        systemText: `\u4F60\u73B0\u5728\u662F\u96D5\u9F99\u9601\u7684\u9886\u57DF Bot\u300C${call.role.name}\u300D\uFF0C\u8D1F\u8D23\u6267\u884C\u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u3002\u8BF7\u4E25\u683C\u9075\u5FAA\u672C\u6B21\u7528\u6237\u6D88\u606F\u4E2D\u7684\u4EFB\u52A1\u4E66\u3001Bot \u8BBE\u5B9A\u3001\u5DF2\u7ED1\u5B9A Skill\u3001\u5E73\u53F0\u4E0A\u4E0B\u6587\u4E0E\u5DE5\u4F5C\u65B9\u5F0F\uFF0C\u5728\u6574\u6761\u4F1A\u8BDD\u91CC\u6301\u7EED\u627F\u62C5\u521B\u4F5C\u3001\u81EA\u5BA1\u3001\u4FEE\u8BA2\u4E0E\u786E\u8BA4\uFF0C\u76F4\u5230\u7528\u6237\u786E\u8BA4\u5B9A\u7A3F\u3002`,
         userText: buildExecutionPrompt(call),
-        title: titleForExecution(call.role, call.brief.title)
+        title: titleForExecution(call.role, call.brief.title),
+        attachments: call.attachments
       });
     },
     async launchSkillAuthoring(call) {
@@ -567,6 +645,20 @@ ${instructions}`,
         title: call.skill ? `Skill \u8FED\u4EE3 \xB7 ${call.skill.name}` : "\u65B0\u5EFA Skill"
       });
     }
+  };
+}
+
+// src/host/attachments.ts
+var IMAGE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+function isImageMediaType(value) {
+  return IMAGE_MEDIA_TYPES.includes(value);
+}
+function createDshAttachmentBridge(attachments) {
+  if (!attachments || typeof attachments.saveImage !== "function" || typeof attachments.saveFile !== "function" || typeof attachments.admitPromptContent !== "function") return null;
+  return {
+    saveImage: (input) => attachments.saveImage(input),
+    saveFile: (input) => attachments.saveFile(input),
+    admitPromptContent: (content) => attachments.admitPromptContent(content)
   };
 }
 
@@ -943,12 +1035,13 @@ function builtinRoles(now) {
 }
 function createSeedData(now, _makeId) {
   return {
-    version: 6,
+    version: 7,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
     channels: builtinChannels(now),
     settings: { textModel: null },
-    creations: []
+    creations: [],
+    creationDraft: null
   };
 }
 
@@ -1018,17 +1111,36 @@ function validBrief(value) {
   if (!item) return false;
   return typeof item.title === "string" && typeof item.content === "string" && typeof item.submittedAt === "string";
 }
+function validCreationAttachment(value) {
+  const item = recordShape(value);
+  if (!item) return false;
+  const base = typeof item.id === "string" && typeof item.name === "string" && typeof item.mediaType === "string" && typeof item.uploadBytes === "number" && item.uploadBytes >= 0 && typeof item.createdAt === "string" && (item.kind === "image" || item.kind === "file");
+  if (!base) return false;
+  if (item.kind === "image") {
+    const image = recordShape(item.image);
+    if (!image) return false;
+    const dims = recordShape(image.originalDimensions);
+    return typeof image.attachmentId === "string" && typeof image.mediaType === "string" && typeof image.bytes === "number" && typeof image.width === "number" && typeof image.height === "number" && (image.name === void 0 || typeof image.name === "string") && (image.originalDimensions === void 0 || typeof dims?.width === "number" && typeof dims?.height === "number");
+  }
+  const file = recordShape(item.file);
+  return Boolean(file) && typeof file.attachmentId === "string" && typeof file.name === "string" && typeof file.bytes === "number";
+}
+function validCreationDraft(value) {
+  const item = recordShape(value);
+  if (!item) return false;
+  return typeof item.idea === "string" && (item.roleId === null || typeof item.roleId === "string") && Array.isArray(item.channelIds) && item.channelIds.every((id) => typeof id === "string") && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment) && typeof item.createdAt === "string" && typeof item.updatedAt === "string";
+}
 function validCreation(value) {
   const item = recordShape(value);
   if (!item) return false;
-  return typeof item.id === "string" && typeof item.idea === "string" && typeof item.roleId === "string" && typeof item.roleName === "string" && Array.isArray(item.channelIds) && item.channelIds.every((id) => typeof id === "string") && Array.isArray(item.channelNames) && item.channelNames.every((name2) => typeof name2 === "string") && typeof item.briefSessionId === "string" && (item.briefAgentPreset === null || typeof item.briefAgentPreset === "string") && validBrief(item.brief) && (item.executionSessionId === void 0 || typeof item.executionSessionId === "string") && (item.executionAgentPreset === void 0 || item.executionAgentPreset === null || typeof item.executionAgentPreset === "string") && (item.executedAt === void 0 || typeof item.executedAt === "string") && typeof item.createdAt === "string" && typeof item.updatedAt === "string";
+  return typeof item.id === "string" && typeof item.idea === "string" && typeof item.roleId === "string" && typeof item.roleName === "string" && Array.isArray(item.channelIds) && item.channelIds.every((id) => typeof id === "string") && Array.isArray(item.channelNames) && item.channelNames.every((name2) => typeof name2 === "string") && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment) && typeof item.briefSessionId === "string" && (item.briefAgentPreset === null || typeof item.briefAgentPreset === "string") && validBrief(item.brief) && (item.executionSessionId === void 0 || typeof item.executionSessionId === "string") && (item.executionAgentPreset === void 0 || item.executionAgentPreset === null || typeof item.executionAgentPreset === "string") && (item.executedAt === void 0 || typeof item.executedAt === "string") && (item.completedAt === void 0 || typeof item.completedAt === "string") && (item.archivedAt === void 0 || typeof item.archivedAt === "string") && typeof item.createdAt === "string" && typeof item.updatedAt === "string";
 }
 function isStudioData(value) {
   const item = recordShape(value);
   if (!item) return false;
   const settings = recordShape(item.settings);
   const textModel = settings && settings.textModel !== null ? recordShape(settings.textModel) : null;
-  return item.version === 6 && Array.isArray(item.roles) && item.roles.every(validRole) && Array.isArray(item.skills) && item.skills.every(validSkill) && Array.isArray(item.channels) && item.channels.every(validChannel) && Array.isArray(item.creations) && item.creations.every(validCreation) && Boolean(settings) && (settings.textModel === null || Boolean(textModel) && typeof textModel.provider === "string" && typeof textModel.model === "string" && typeof textModel.label === "string");
+  return item.version === 7 && Array.isArray(item.roles) && item.roles.every(validRole) && Array.isArray(item.skills) && item.skills.every(validSkill) && Array.isArray(item.channels) && item.channels.every(validChannel) && Array.isArray(item.creations) && item.creations.every(validCreation) && (item.creationDraft === null || validCreationDraft(item.creationDraft)) && Boolean(settings) && (settings.textModel === null || Boolean(textModel) && typeof textModel.provider === "string" && typeof textModel.model === "string" && typeof textModel.label === "string");
 }
 function parseJsonObject(raw) {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
@@ -1063,6 +1175,7 @@ var StudioEngine = class {
   llm;
   agentSessions;
   execution;
+  attachmentStore;
   data = null;
   initPromise = null;
   pending = Promise.resolve();
@@ -1074,6 +1187,7 @@ var StudioEngine = class {
     this.llm = options.llm ?? null;
     this.agentSessions = options.agentSessions ?? null;
     this.execution = options.execution ?? null;
+    this.attachmentStore = options.attachments ?? null;
   }
   now() {
     return new Date(this.clock()).toISOString();
@@ -1163,6 +1277,8 @@ var StudioEngine = class {
         return this.deleteSkill(data, payload);
       case "skill.agentSave":
         return this.agentSaveSkill(data, payload);
+      case "skill.upload":
+        return this.uploadSkill(data, payload);
       case "skill.compare":
         return this.compareSkill(data, payload);
       case "skill.authoring.start":
@@ -1181,6 +1297,26 @@ var StudioEngine = class {
         return this.submitBrief(data, payload);
       case "creation.execute":
         return this.startExecution(data, payload);
+      case "creation.draft.save":
+        return this.saveDraft(data, payload);
+      case "creation.draft.clear":
+        return this.clearDraft(data);
+      case "creation.attachment.add":
+        return this.addAttachment(data, payload);
+      case "creation.attachment.remove":
+        return this.removeAttachment(data, payload);
+      case "creation.complete":
+        return this.completeCreation(data, payload);
+      case "creation.reopen":
+        return this.reopenCreation(data, payload);
+      case "creation.archive":
+        return this.archiveCreation(data, payload);
+      case "creation.restore":
+        return this.restoreCreation(data, payload);
+      case "creation.delete":
+        return this.deleteCreation(data, payload);
+      case "creation.reuse":
+        return this.reuseCreation(data, payload);
       default:
         throw new StudioError(`\u672A\u77E5\u64CD\u4F5C\uFF1A${type}`, "UNKNOWN_ACTION");
     }
@@ -1196,6 +1332,172 @@ var StudioEngine = class {
     const textModel = { provider, model, label };
     data.settings.textModel = textModel;
     return { textModel };
+  }
+  creationRecord(data, payload) {
+    const id = requiredText(payload.creationId, "\u521B\u4F5C ID");
+    const creation = data.creations.find((item) => item.id === id);
+    if (!creation) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u6B21\u521B\u4F5C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    return creation;
+  }
+  /** Persist the current composer selection (one local draft). */
+  saveDraft(data, payload) {
+    const now = this.now();
+    const idea = clip(asText(payload.idea).trim(), 8e3);
+    const roleValue = asText(payload.roleId).trim();
+    const roleId = roleValue && data.roles.some((role) => role.id === roleValue) ? roleValue : null;
+    const channelIds = [...new Set(asStringArray(payload.channelIds))].filter((id) => data.channels.some((channel) => channel.id === id));
+    const attachments = data.creationDraft?.attachments ?? [];
+    if (!idea && !attachments.length) throw new StudioError("\u8349\u7A3F\u9700\u8981\u5148\u5199\u4E0B\u60F3\u6CD5\u6216\u6DFB\u52A0\u9644\u4EF6\u3002", "VALIDATION_ERROR");
+    const draft = {
+      idea,
+      roleId,
+      channelIds,
+      attachments,
+      createdAt: data.creationDraft?.createdAt ?? now,
+      updatedAt: now
+    };
+    data.creationDraft = draft;
+    return { draft: clone(draft) };
+  }
+  clearDraft(data) {
+    data.creationDraft = null;
+    return { cleared: true };
+  }
+  /**
+   * Save one uploaded image or file durably through DSH's attachment store.
+   * PNG / JPEG / WebP / GIF become native image blocks; every other file is a
+   * verbatim file block whose read-only path the model can inspect on demand.
+   */
+  async addAttachment(data, payload) {
+    if (!this.attachmentStore) {
+      throw new StudioError("DSH \u9644\u4EF6\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u6DFB\u52A0\u4E0A\u4F20\u9644\u4EF6\u3002", "ATTACHMENTS_UNAVAILABLE");
+    }
+    const name2 = clip(asText(payload.name).trim(), 240) || "\u672A\u547D\u540D\u9644\u4EF6";
+    const mediaType = (asText(payload.mediaType).trim().toLowerCase() || "application/octet-stream").slice(0, 100);
+    const encoded = asText(payload.data);
+    if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
+      throw new StudioError(`\u9644\u4EF6\u300C${name2}\u300D\u7684\u5185\u5BB9\u4E0D\u662F\u6709\u6548\u7684\u4E0A\u4F20\u6570\u636E\u3002`, "VALIDATION_ERROR");
+    }
+    const bytes = Buffer.from(encoded, "base64");
+    if (bytes.length > MAX_ATTACHMENT_BYTES) {
+      throw new StudioError(`\u9644\u4EF6\u300C${name2}\u300D\u8D85\u8FC7\u5355\u4E2A ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
+    }
+    const existingCount = data.creationDraft?.attachments.length ?? 0;
+    if (existingCount >= MAX_CREATION_ATTACHMENTS) {
+      throw new StudioError(`\u6BCF\u6B21\u521B\u4F5C\u6700\u591A\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6\u3002`, "VALIDATION_ERROR");
+    }
+    const now = this.now();
+    let attachment;
+    try {
+      if (isImageMediaType(mediaType)) {
+        const ref = await this.attachmentStore.saveImage({ data: new Uint8Array(bytes), mediaType, name: name2 });
+        attachment = {
+          id: this.makeId("attachment"),
+          kind: "image",
+          name: clip(ref.name ?? name2, 240),
+          mediaType: ref.mediaType,
+          uploadBytes: bytes.length,
+          createdAt: now,
+          image: clone(ref)
+        };
+      } else {
+        const ref = await this.attachmentStore.saveFile({ data: new Uint8Array(bytes), name: name2 });
+        attachment = {
+          id: this.makeId("attachment"),
+          kind: "file",
+          name: clip(ref.name ?? name2, 240),
+          mediaType,
+          uploadBytes: bytes.length,
+          createdAt: now,
+          file: clone(ref)
+        };
+      }
+    } catch (error) {
+      throw new StudioError(`\u9644\u4EF6\u300C${name2}\u300D\u65E0\u6CD5\u4F7F\u7528\uFF1A${error.message}`, "VALIDATION_ERROR");
+    }
+    const draft = data.creationDraft ?? {
+      idea: "",
+      roleId: null,
+      channelIds: [],
+      attachments: [],
+      createdAt: now,
+      updatedAt: now
+    };
+    draft.attachments.push(attachment);
+    draft.updatedAt = now;
+    data.creationDraft = draft;
+    return { attachmentId: attachment.id, attachment: clone(attachment) };
+  }
+  removeAttachment(data, payload) {
+    const id = requiredText(payload.attachmentId, "\u9644\u4EF6 ID");
+    const draft = data.creationDraft;
+    const attachment = draft?.attachments.find((item) => item.id === id);
+    if (!draft || !attachment) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u9644\u4EF6\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    draft.attachments = draft.attachments.filter((item) => item.id !== id);
+    draft.updatedAt = this.now();
+    if (!draft.idea.trim() && !draft.attachments.length) data.creationDraft = null;
+    return { attachmentId: id };
+  }
+  completeCreation(data, payload) {
+    const creation = this.creationRecord(data, payload);
+    if (creation.archivedAt) throw new StudioError("\u5DF2\u5F52\u6863\u7684\u521B\u4F5C\u8BF7\u5148\u6062\u590D\uFF0C\u518D\u6807\u8BB0\u5B8C\u6210\u3002", "INVALID_STATE");
+    if (!creation.executionSessionId) throw new StudioError("\u8FD8\u6CA1\u6709\u5F00\u59CB\u6267\u884C\uFF0C\u4E0D\u80FD\u6807\u8BB0\u4E3A\u5DF2\u5B8C\u6210\u3002", "INVALID_STATE");
+    if (!creation.completedAt) {
+      creation.completedAt = this.now();
+      creation.updatedAt = creation.completedAt;
+    }
+    return { creationId: creation.id, completedAt: creation.completedAt };
+  }
+  reopenCreation(data, payload) {
+    const creation = this.creationRecord(data, payload);
+    if (creation.archivedAt) throw new StudioError("\u5DF2\u5F52\u6863\u7684\u521B\u4F5C\u8BF7\u5148\u6062\u590D\uFF0C\u518D\u7EE7\u7EED\u8FED\u4EE3\u3002", "INVALID_STATE");
+    if (!creation.completedAt) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u5F53\u524D\u6CA1\u6709\u6807\u8BB0\u4E3A\u5DF2\u5B8C\u6210\u3002", "INVALID_STATE");
+    delete creation.completedAt;
+    creation.updatedAt = this.now();
+    return { creationId: creation.id };
+  }
+  archiveCreation(data, payload) {
+    const creation = this.creationRecord(data, payload);
+    if (!creation.archivedAt) {
+      creation.archivedAt = this.now();
+      creation.updatedAt = creation.archivedAt;
+    }
+    return { creationId: creation.id, archivedAt: creation.archivedAt };
+  }
+  restoreCreation(data, payload) {
+    const creation = this.creationRecord(data, payload);
+    if (creation.archivedAt) {
+      delete creation.archivedAt;
+      creation.updatedAt = this.now();
+    }
+    return { creationId: creation.id };
+  }
+  deleteCreation(data, payload) {
+    const creation = this.creationRecord(data, payload);
+    if (!creation.archivedAt) throw new StudioError("\u8BF7\u5148\u5F52\u6863\u8FD9\u6B21\u521B\u4F5C\uFF0C\u518D\u5220\u9664\u8BB0\u5F55\u3002", "INVALID_STATE");
+    data.creations = data.creations.filter((item) => item.id !== creation.id);
+    return { creationId: creation.id, deleted: true };
+  }
+  /** Load an existing record's idea, Bot, platforms and attachments into a fresh draft. */
+  reuseCreation(data, payload) {
+    const creation = this.creationRecord(data, payload);
+    const current = data.creationDraft;
+    if (current && (current.idea.trim() || current.attachments.length)) {
+      throw new StudioError("\u5DF2\u6709\u8349\u7A3F\uFF0C\u8BF7\u5148\u6E05\u7A7A\u6216\u5F00\u59CB\u521B\u4F5C\uFF0C\u518D\u590D\u7528\u8FD9\u6761\u8BB0\u5F55\u3002", "INVALID_STATE");
+    }
+    const now = this.now();
+    const roleId = data.roles.some((role) => role.id === creation.roleId) ? creation.roleId : null;
+    const channelIds = creation.channelIds.filter((id) => data.channels.some((channel) => channel.id === id));
+    const draft = {
+      idea: creation.idea,
+      roleId,
+      channelIds,
+      attachments: clone(creation.attachments ?? []),
+      createdAt: now,
+      updatedAt: now
+    };
+    data.creationDraft = draft;
+    return { creationId: creation.id, draft: clone(draft) };
   }
   saveRole(data, payload) {
     const id = asText(payload.roleId ?? payload.id).trim();
@@ -1241,12 +1543,13 @@ var StudioEngine = class {
     if (!role) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Bot\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
     if (data.roles.length <= 1) throw new StudioError("\u81F3\u5C11\u4FDD\u7559\u4E00\u4E2A Bot\uFF0C\u4E0D\u80FD\u5220\u9664\u6700\u540E\u4E00\u4E2A\u3002", "INVALID_STATE");
     data.roles = data.roles.filter((item) => item.id !== role.id);
+    if (data.creationDraft?.roleId === role.id) data.creationDraft.roleId = null;
     return { roleId: role.id };
   }
   saveChannel(data, payload) {
     const id = asText(payload.id ?? payload.channelId).trim();
     const existing = id ? data.channels.find((channel2) => channel2.id === id) : void 0;
-    if (id && !existing) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6E20\u9053\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if (id && !existing) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5E73\u53F0\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
     const now = this.now();
     const channel = existing ?? {
       id: this.makeId("channel"),
@@ -1258,10 +1561,10 @@ var StudioEngine = class {
       revision: 0,
       updatedAt: now
     };
-    if (payload.name !== void 0 || !existing) channel.name = clip(requiredText(payload.name, "\u6E20\u9053\u540D\u79F0"), 60);
+    if (payload.name !== void 0 || !existing) channel.name = clip(requiredText(payload.name, "\u5E73\u53F0\u540D\u79F0"), 60);
     if (payload.platform !== void 0 || !existing) channel.platform = clip(requiredText(payload.platform, "\u5E73\u53F0"), 60);
     if (payload.format !== void 0 || !existing) channel.format = clip(requiredText(payload.format, "\u4EA7\u7269\u5F62\u6001"), 60);
-    if (payload.context !== void 0 || !existing) channel.context = clip(requiredText(payload.context, "\u6E20\u9053\u89C4\u5219\u4E0A\u4E0B\u6587"), 4e3);
+    if (payload.context !== void 0 || !existing) channel.context = clip(requiredText(payload.context, "\u5E73\u53F0\u89C4\u5219\u4E0A\u4E0B\u6587"), 4e3);
     if (payload.color !== void 0) channel.color = clip(asText(payload.color).trim() || channel.color, 30);
     channel.revision += 1;
     channel.updatedAt = now;
@@ -1269,11 +1572,12 @@ var StudioEngine = class {
     return { channelId: channel.id, revision: channel.revision };
   }
   deleteChannel(data, payload) {
-    const id = requiredText(payload.channelId ?? payload.id, "\u6E20\u9053 ID");
+    const id = requiredText(payload.channelId ?? payload.id, "\u5E73\u53F0 ID");
     const channel = data.channels.find((item) => item.id === id);
-    if (!channel) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u6E20\u9053\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
-    if (data.channels.length <= 1) throw new StudioError("\u81F3\u5C11\u4FDD\u7559\u4E00\u4E2A\u6E20\u9053\uFF0C\u4E0D\u80FD\u5220\u9664\u6700\u540E\u4E00\u4E2A\u3002", "INVALID_STATE");
+    if (!channel) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u5E73\u53F0\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if (data.channels.length <= 1) throw new StudioError("\u81F3\u5C11\u4FDD\u7559\u4E00\u4E2A\u5E73\u53F0\uFF0C\u4E0D\u80FD\u5220\u9664\u6700\u540E\u4E00\u4E2A\u3002", "INVALID_STATE");
     data.channels = data.channels.filter((item) => item.id !== channel.id);
+    if (data.creationDraft) data.creationDraft.channelIds = data.creationDraft.channelIds.filter((id2) => id2 !== channel.id);
     return { channelId: channel.id };
   }
   publishSkill(data, payload) {
@@ -1310,6 +1614,54 @@ var StudioEngine = class {
     if (bound) throw new StudioError(`Skill \u4ECD\u88AB Bot\u300C${bound.name}\u300D\u4F7F\u7528\uFF0C\u8BF7\u5148\u89E3\u7ED1\u540E\u518D\u5220\u9664\u3002`, "INVALID_STATE");
     data.skills = data.skills.filter((item) => item.id !== skill.id);
     return { skillId: skill.id };
+  }
+  /**
+   * Manual Skill upload. The complete folder goes through the same Agent
+   * Skills validator as Agent-authored skills; a valid upload is immediately
+   * usable. A new slug starts as stable v1; an existing slug is appended as a
+   * new stable version (no extra publish step). Invalid folders leave state untouched.
+   */
+  uploadSkill(data, payload) {
+    let prepared;
+    try {
+      prepared = prepareUploadedSkillFolder(payload.files);
+    } catch (error) {
+      if (error instanceof SkillFolderError) throw new StudioError(error.message, "VALIDATION_ERROR");
+      throw error;
+    }
+    const now = this.now();
+    const existing = data.skills.find((skill2) => skill2.slug === prepared.slug);
+    if (existing) {
+      const stable = existing.versions.find((version) => version.version === existing.stableVersion);
+      if (!stable) throw new StudioError("Skill \u7684\u7A33\u5B9A\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\uFF0C\u65E0\u6CD5\u4E0A\u4F20\u66F4\u65B0\u3002", "CORRUPT_STATE");
+      existing.draftFiles = clone(prepared.files);
+      existing.description = prepared.description;
+      existing.updatedAt = now;
+      if (skillFilesEqual(stable.files, prepared.files)) {
+        return { skillId: existing.id, created: false, updated: false, version: existing.stableVersion, slug: existing.slug };
+      }
+      const nextVersion = Math.max(...existing.versions.map((version) => version.version)) + 1;
+      existing.versions.push({ version: nextVersion, files: clone(prepared.files), note: "\u901A\u8FC7\u4E0A\u4F20\u66F4\u65B0", createdAt: now });
+      existing.stableVersion = nextVersion;
+      existing.stableHistory.push(nextVersion);
+      return { skillId: existing.id, created: false, updated: true, version: nextVersion, slug: existing.slug };
+    }
+    const skill = {
+      id: this.makeId("skill"),
+      slug: prepared.slug,
+      name: prepared.slug,
+      description: prepared.description,
+      category: "\u4E0A\u4F20",
+      icon: "skill",
+      color: SKILL_COLORS[data.skills.length % SKILL_COLORS.length],
+      draftFiles: clone(prepared.files),
+      stableVersion: 1,
+      stableHistory: [1],
+      versions: [{ version: 1, files: clone(prepared.files), note: "\u901A\u8FC7\u4E0A\u4F20\u521B\u5EFA", createdAt: now }],
+      updatedAt: now
+    };
+    data.skills.unshift(skill);
+    return { skillId: skill.id, created: true, updated: true, version: 1, slug: skill.slug };
   }
   /**
    * The only write path for Agent-authored Skills. A new Skill starts as stable
@@ -1386,7 +1738,7 @@ var StudioEngine = class {
     if (!candidateA.files.length || !candidateB.files.length) throw new StudioError("\u53C2\u4E0E\u5BF9\u6BD4\u7684 Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
     if (skillFilesEqual(candidateA.files, candidateB.files)) throw new StudioError("\u4E24\u4E2A\u5019\u9009\u7248\u672C\u5185\u5BB9\u76F8\u540C\uFF0C\u8BF7\u4FEE\u6539\u8349\u7A3F\u6216\u9009\u62E9\u5176\u4ED6\u7248\u672C\u540E\u518D\u5BF9\u6BD4\u3002", "INVALID_STATE");
     const selection = _data.settings.textModel;
-    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
+    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u914D\u7F6E\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
     if (!this.agentSessions) throw new StudioError("DSH Agent Session \u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
     const judgeEnabled = payload.judge !== false;
     const criteria = clip(asText(payload.criteria).trim() || "\u76EE\u6807\u8FBE\u6210\u3001\u6E05\u6670\u5EA6\u3001\u53EF\u6267\u884C\u6027\u3001\u4E0E Skill \u7EA6\u675F\u7684\u4E00\u81F4\u6027", 1500);
@@ -1470,7 +1822,7 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
   }
   sessionSetup(data) {
     const selection = data.settings.textModel;
-    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u6A21\u578B\u4E0E\u6E20\u9053\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
+    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u914D\u7F6E\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
     if (!this.agentSessions) throw new StudioError("DSH \u4F1A\u8BDD\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
     return { selection, sessions: this.agentSessions };
   }
@@ -1481,12 +1833,20 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
     const role = data.roles.find((item) => item.id === roleId);
     if (!role) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Bot\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
     const channelIds = [...new Set(asStringArray(payload.channelIds))];
-    if (!channelIds.length) throw new StudioError("\u8BF7\u81F3\u5C11\u9009\u62E9\u4E00\u4E2A\u6E20\u9053\u3002", "VALIDATION_ERROR");
+    if (!channelIds.length) throw new StudioError("\u8BF7\u81F3\u5C11\u9009\u62E9\u4E00\u4E2A\u5E73\u53F0\u3002", "VALIDATION_ERROR");
     const channels = channelIds.map((id) => {
       const channel = data.channels.find((item) => item.id === id);
-      if (!channel) throw new StudioError("\u9009\u62E9\u7684\u6E20\u9053\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
+      if (!channel) throw new StudioError("\u9009\u62E9\u7684\u5E73\u53F0\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
       return channel;
     });
+    const pool = data.creationDraft?.attachments ?? [];
+    const attachmentIds = payload.attachmentIds === void 0 ? pool.map((attachment) => attachment.id) : [...new Set(asStringArray(payload.attachmentIds))];
+    const attachments = [];
+    for (const id of attachmentIds) {
+      const attachment = pool.find((item) => item.id === id);
+      if (!attachment) throw new StudioError("\u9644\u4EF6\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u8349\u7A3F\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
+      attachments.push(clone(attachment));
+    }
     const { selection, sessions } = this.sessionSetup(data);
     let result;
     try {
@@ -1495,6 +1855,7 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
         role,
         skills: this.roleSkills(data, role),
         channels,
+        attachments: clone(attachments),
         provider: selection.provider,
         model: selection.model,
         agentPreset: role.execution.agentId
@@ -1511,6 +1872,7 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
       roleName: role.name,
       channelIds: channels.map((channel) => channel.id),
       channelNames: channels.map((channel) => channel.name),
+      attachments: clone(attachments),
       briefSessionId: result.sessionId,
       briefAgentPreset: result.agentPreset ?? role.execution.agentId ?? null,
       brief: null,
@@ -1519,6 +1881,7 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
     };
     data.creations.unshift(creation);
     data.creations = data.creations.slice(0, MAX_CREATIONS);
+    data.creationDraft = null;
     return { creationId: creation.id, sessionId: creation.briefSessionId };
   }
   /** Tool-only write path: the task-brief Agent submits or updates its draft. */
@@ -1548,7 +1911,7 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
     if (!role) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u4F7F\u7528\u7684 Bot \u5DF2\u88AB\u5220\u9664\uFF0C\u8BF7\u91CD\u65B0\u53D1\u8D77\u521B\u4F5C\u3002", "NOT_FOUND");
     const channels = creation.channelIds.map((id) => {
       const channel = data.channels.find((item) => item.id === id);
-      if (!channel) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u9009\u62E9\u7684\u6E20\u9053\u5DF2\u88AB\u5220\u9664\uFF0C\u8BF7\u91CD\u65B0\u53D1\u8D77\u521B\u4F5C\u3002", "NOT_FOUND");
+      if (!channel) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u9009\u62E9\u7684\u5E73\u53F0\u5DF2\u88AB\u5220\u9664\uFF0C\u8BF7\u91CD\u65B0\u53D1\u8D77\u521B\u4F5C\u3002", "NOT_FOUND");
       return channel;
     });
     const { selection, sessions } = this.sessionSetup(data);
@@ -1560,6 +1923,7 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
         role,
         skills: this.roleSkills(data, role),
         channels,
+        attachments: clone(creation.attachments ?? []),
         provider: selection.provider,
         model: selection.model,
         agentPreset: role.execution.agentId
@@ -1599,7 +1963,7 @@ function errorMessage2(error) {
 }
 
 // src/host/server.ts
-var MAX_BODY_BYTES = 1024 * 1024;
+var MAX_BODY_BYTES = 30 * 1024 * 1024;
 var HttpError = class extends Error {
   status;
   code;
@@ -1637,13 +2001,13 @@ function sendError(res, error) {
     error: { code, message: status === 500 && !(error instanceof StudioError) ? "\u5DE5\u4F5C\u53F0\u5185\u90E8\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" : errorMessage2(error) }
   });
 }
-async function readJson(req) {
+async function readJson(req, maxBytes) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "\u8BF7\u6C42\u5185\u5BB9\u8FC7\u5927\u3002");
+    if (size > maxBytes) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "\u8BF7\u6C42\u5185\u5BB9\u8FC7\u5927\u3002");
     chunks.push(buffer);
   }
   const text = Buffer.concat(chunks).toString("utf8").trim();
@@ -1667,7 +2031,8 @@ function subpath(pathname) {
 function methodNotAllowed(res, allow) {
   sendJson(res, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "\u8FD9\u4E2A\u63A5\u53E3\u4E0D\u652F\u6301\u5F53\u524D\u8BF7\u6C42\u65B9\u6CD5\u3002" } }, { Allow: allow });
 }
-function createStudioHandler(engine) {
+function createStudioHandler(engine, options = {}) {
+  const maxBodyBytes = options.maxBodyBytes ?? MAX_BODY_BYTES;
   return async (req, res) => {
     try {
       const url = new URL(req.url || "/", "http://creator-studio.local");
@@ -1681,7 +2046,7 @@ function createStudioHandler(engine) {
         if (method !== "POST") return methodNotAllowed(res, "POST");
         let body;
         try {
-          body = await readJson(req);
+          body = await readJson(req, maxBodyBytes);
         } catch (error) {
           return sendError(res, error);
         }
@@ -1907,12 +2272,14 @@ function apply(ctx, rawConfig = {}) {
   const agents = get("agents");
   const agentPresets = get("agentPresets");
   const sessionTitle = get("sessionTitle");
+  const attachments = createDshAttachmentBridge(get("attachments"));
   const rootDir = configuredRoot(config);
   const engine = new StudioEngine({
     rootDir,
     llm: createDshLlmBridge({ llm: get("llm"), modelController: get("modelController") }),
-    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, sessionTitle }, { rootDir }),
-    execution: createDshExecutionBridge(agentPresets)
+    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, sessionTitle, attachments }, { rootDir }),
+    execution: createDshExecutionBridge(agentPresets),
+    attachments
   });
   const tools = get("tools");
   if (tools && typeof tools.register === "function") {

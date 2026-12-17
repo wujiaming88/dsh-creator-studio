@@ -17,8 +17,8 @@ async function fixture(): Promise<StudioFixture> {
   return item;
 }
 
-async function withServer(engine: any, fn: (base: string, close: () => Promise<void>) => Promise<void>) {
-  const server = http.createServer(createStudioHandler(engine));
+async function withServer(engine: any, fn: (base: string, close: () => Promise<void>) => Promise<void>, options?: any) {
+  const server = http.createServer(createStudioHandler(engine, options));
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => resolve());
@@ -58,12 +58,12 @@ describe('local Creator Studio HTTP handler', () => {
       expect(prefixed.headers.get('cache-control')).toBe('no-store');
       expect(prefixed.headers.get('x-content-type-options')).toBe('nosniff');
       const snapshot = await prefixed.json() as any;
-      expect(snapshot.version).toBe(6);
+      expect(snapshot.version).toBe(7);
       expect(snapshot.roles).toHaveLength(4);
 
       const suffix = await fetch(`${base}/snapshot`);
       expect(suffix.status).toBe(200);
-      expect((await suffix.json() as any).version).toBe(6);
+      expect((await suffix.json() as any).version).toBe(7);
 
       const root = await fetch(`${base}${STUDIO_API_PREFIX}`);
       expect(root.status).toBe(404);
@@ -120,10 +120,10 @@ describe('local Creator Studio HTTP handler', () => {
       const array = await post(base, '[]');
       expect(array.status).toBe(400);
       expect(await array.json()).toMatchObject({ error: { code: 'INVALID_JSON' } });
-      const huge = await post(base, JSON.stringify({ type: 'model.catalog', payload: { junk: 'x'.repeat(1024 * 1024 + 10) } }));
+      const huge = await post(base, JSON.stringify({ type: 'model.catalog', payload: { junk: 'x'.repeat(5000) } }));
       expect(huge.status).toBe(413);
       expect(await huge.json()).toMatchObject({ error: { code: 'PAYLOAD_TOO_LARGE' } });
-    });
+    }, { maxBodyBytes: 4096 });
   });
 
   it('maps Studio errors and unknown failures to safe HTTP envelopes', async () => {

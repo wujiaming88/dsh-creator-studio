@@ -2,6 +2,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { strToU8, zipSync } from 'fflate';
 import { createClientPlugin } from '../src/client/factory';
 import { stableFilesOf } from '../src/client/core';
 import { uiSnapshot, UI_NOW } from './client-support';
@@ -126,7 +127,7 @@ describe('SkillsPage read-only library', () => {
     expect((screen.getByRole('button', { name: '和 Agent 迭代' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: '去选择' }));
-    expect(first.onNavigate).toHaveBeenCalledWith('capabilities');
+    expect(first.onNavigate).toHaveBeenCalledWith('config');
     expect(first.runAction).not.toHaveBeenCalled();
 
     cleanup();
@@ -148,7 +149,7 @@ describe('SkillsPage read-only library', () => {
     expect((screen.getByRole('button', { name: '新建 Skill' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('选择文本模型后才能新建或迭代。')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '去选择' }));
-    expect(onNavigate).toHaveBeenCalledWith('capabilities');
+    expect(onNavigate).toHaveBeenCalledWith('config');
   });
 
   it('publishes and rolls back through engine actions', async () => {
@@ -207,6 +208,12 @@ describe('SkillCompareModal', () => {
     expect((screen.getByLabelText('B 版本') as HTMLSelectElement).value).toBe('draft');
     expect((screen.getByRole('button', { name: '开始对比' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByLabelText('评审标准')).toBeTruthy();
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+    expect(runAction).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('B 版本'), { target: { value: '1' } });
+    expect((screen.getByLabelText('B 版本') as HTMLSelectElement).value).toBe('1');
+    expect((screen.getByRole('button', { name: '开始对比' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('B 版本'), { target: { value: 'draft' } });
     fireEvent.change(screen.getByLabelText('A/B 测试任务'), { target: { value: '请核查这段关于推理成本的说法。' } });
     fireEvent.change(screen.getByLabelText('评审标准'), { target: { value: '优先看来源与可执行性' } });
     const pending = deferredAction();
@@ -285,5 +292,87 @@ describe('SkillCompareModal', () => {
     expect(screen.queryByText('理由 A')).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: '关闭' }).at(-1)!);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the Skill upload modal from the library header with ZIP and folder choices', () => {
+    setup(uiSnapshot());
+    fireEvent.click(screen.getByRole('button', { name: '上传 Skill' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('ZIP 或文件夹，根目录包含 SKILL.md；校验通过后直接可用。')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: /选择 ZIP/ })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: /选择文件夹/ })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('uploads a ZIP, reports inline failures for rejected server results, and shows local ZIP errors', async () => {
+    const snapshot = uiSnapshot();
+    const skillText = '---\nname: method-zip\ndescription: 从压缩包上传方法。\n---\n\n# 方法\n\n- 一步。\n';
+    const runAction = vi.fn().mockResolvedValueOnce({ snapshot, result: { skillId: 'skill-uploaded' } });
+    const onClose = vi.fn();
+    const onUploaded = vi.fn();
+    render(<C.SkillUploadModal onClose={onClose} runAction={runAction} onUploaded={onUploaded} />);
+    fireEvent.change(screen.getByLabelText('选择 Skill 文件夹'), { target: { files: [] } });
+    expect(runAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /选择 ZIP/ }));
+    fireEvent.click(screen.getByRole('button', { name: /选择文件夹/ }));
+    const zip = new File([zipSync({ 'method-zip/SKILL.md': strToU8(skillText) }) as any], 'method.zip', { type: 'application/zip' });
+    fireEvent.change(screen.getByLabelText('选择 Skill ZIP 文件'), { target: { files: [zip] } });
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith('skill-uploaded'));
+    expect(runAction).toHaveBeenCalledWith('skill.upload', {
+      files: [{ path: 'method-zip/SKILL.md', content: skillText }],
+    }, 'Skill 已上传，校验通过并已可直接使用。');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    const rejected = vi.fn().mockResolvedValueOnce(null);
+    const rejectedClose = vi.fn();
+    const rejectedUpload = vi.fn();
+    render(<C.SkillUploadModal onClose={rejectedClose} runAction={rejected} onUploaded={rejectedUpload} />);
+    const folderFile = new File([skillText], 'SKILL.md', { type: 'text/markdown' });
+    Object.defineProperty(folderFile, 'webkitRelativePath', { value: 'method-folder/SKILL.md' });
+    fireEvent.change(screen.getByLabelText('选择 Skill 文件夹'), { target: { files: [folderFile] } });
+    await waitFor(() => expect(rejected).toHaveBeenCalledWith('skill.upload', {
+      files: [{ path: 'method-folder/SKILL.md', content: skillText }],
+    }, 'Skill 已上传，校验通过并已可直接使用。'));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('未通过校验'));
+    expect(rejectedClose).not.toHaveBeenCalled();
+    expect(rejectedUpload).not.toHaveBeenCalled();
+    await waitFor(() => expect((screen.getByRole('button', { name: /选择 ZIP/ }) as HTMLButtonElement).disabled).toBe(false));
+
+    cleanup();
+    const local = vi.fn();
+    render(<C.SkillUploadModal onClose={vi.fn()} runAction={local} onUploaded={vi.fn()} />);
+    const badZip = new File([new Uint8Array([1, 2, 3, 4])], 'bad.zip', { type: 'application/zip' });
+    fireEvent.change(screen.getByLabelText('选择 Skill ZIP 文件'), { target: { files: [badZip] } });
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('无法读取这个 ZIP'));
+    expect(local).not.toHaveBeenCalled();
+  });
+
+  it('opens, cancels and completes uploads from both the empty and populated library states', async () => {
+    const empty = uiSnapshot();
+    empty.skills = [];
+    const emptyView = setup(empty);
+    fireEvent.click(screen.getByRole('button', { name: '上传 Skill' }));
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '上传 Skill' }));
+    emptyView.runAction.mockResolvedValueOnce({ snapshot: empty, result: { skillId: 'skill-from-empty' } });
+    const file = new File(['---\nname: from-empty\ndescription: 空库上传。\n---\n\n# 方法\n'], 'SKILL.md', { type: 'text/markdown' });
+    Object.defineProperty(file, 'webkitRelativePath', { value: 'from-empty/SKILL.md' });
+    fireEvent.change(screen.getByLabelText('选择 Skill 文件夹'), { target: { files: [file] } });
+    await waitFor(() => expect(emptyView.runAction).toHaveBeenCalledWith('skill.upload', expect.objectContaining({ files: expect.any(Array) }), 'Skill 已上传，校验通过并已可直接使用。'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    cleanup();
+    const populated = setup(uiSnapshot());
+    populated.runAction.mockResolvedValueOnce({ snapshot: populated.snapshot, result: { skillId: populated.snapshot.skills[0].id } });
+    fireEvent.click(screen.getByRole('button', { name: '上传 Skill' }));
+    fireEvent.click(screen.getAllByRole('button', { name: /选择文件夹/ })[0]);
+    const populatedFile = new File(['---\nname: populated\ndescription: 已有库上传。\n---\n\n# 方法\n'], 'SKILL.md', { type: 'text/markdown' });
+    Object.defineProperty(populatedFile, 'webkitRelativePath', { value: 'populated/SKILL.md' });
+    fireEvent.change(screen.getByLabelText('选择 Skill 文件夹'), { target: { files: [populatedFile] } });
+    await waitFor(() => expect(populated.runAction).toHaveBeenCalledWith('skill.upload', expect.anything(), 'Skill 已上传，校验通过并已可直接使用。'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

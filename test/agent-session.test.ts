@@ -327,7 +327,7 @@ describe('DSH native session launches', () => {
     expect(text).toContain('我想写云原生稳定性');
     expect(text).toContain('## 领域 Bot：云原生技术');
     expect(text).toContain('## 已绑定的 Skill（stable）');
-    expect(text).toContain('## 本次指定的交付渠道');
+    expect(text).toContain('## 本次指定的交付平台');
     expect(text).toContain('X thread');
     expect(text).toContain(BRIEF_SAVE_TOOL_NAME);
     expect(text).toContain('不要自行启动执行会话');
@@ -386,7 +386,7 @@ describe('DSH native session launches', () => {
     expect(text).toContain('## 已绑定的 Skill（stable）');
     expect(text).toContain('一条事实对应至少一个来源卡');
     expect(text).not.toContain('PUBLIC DRAFT SHOULD NOT BE USED');
-    expect(text).toContain('## 本次要交付的渠道');
+    expect(text).toContain('## 本次要交付的平台');
     expect(text).toContain('小红书图文');
     expect(h.titles[0].title).toBe('大模型研究 · 执行 · 上下文工程的三条边界');
     expect(h.sections[0].text).toContain('执行已确认的任务书');
@@ -415,5 +415,62 @@ describe('DSH native session launches', () => {
     expect(h.followups[1].content[0].text).toContain('链接要保留原始标题');
     expect(h.followups[1].content[0].text).toContain(SKILL_SAVE_TOOL_NAME);
     expect(h.disposeCount()).toBe(0);
+  });
+
+  it('admits image and file attachments into both brief and execution first messages', async () => {
+    const dir = await tempDir();
+    const h = harness({ neverIdle: true });
+    const admitPromptContent = vi.fn(async (content: any[]) => content.map(part => part.type === 'image' ? { type: 'image', attachment: part.attachment } : part));
+    h.services.attachments = { admitPromptContent };
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const attachments = [
+      {
+        id: 'att-img', kind: 'image', name: '参考图.png', mediaType: 'image/png', uploadBytes: 1234, createdAt: '2026-03-03T08:00:00.000Z',
+        image: { attachmentId: 'sha256:abc', mediaType: 'image/png', bytes: 900, width: 800, height: 600, name: '参考图.png' },
+      },
+      {
+        id: 'att-file', kind: 'file', name: '资料.txt', mediaType: 'text/plain', uploadBytes: 42, createdAt: '2026-03-03T08:00:00.000Z',
+        file: { attachmentId: 'sha256:def', name: '资料.txt', bytes: 42 },
+      },
+    ] as any;
+    await bridge.launchBrief(briefCall({ attachments }));
+    expect(admitPromptContent).toHaveBeenCalledTimes(1);
+    expect(admitPromptContent.mock.calls[0][0]).toEqual([
+      { type: 'text', text: expect.stringContaining('## 本次附件（2）') },
+      { type: 'image', attachment: attachments[0].image, encodedBytes: 1234 },
+      { type: 'file', attachment: attachments[1].file },
+    ]);
+    expect(h.followups[0].content[0].text).toContain('参考图.png');
+    expect(h.followups[0].content[1]).toEqual({ type: 'image', attachment: attachments[0].image });
+    expect(h.followups[0].content[2]).toEqual({ type: 'file', attachment: attachments[1].file });
+
+    await bridge.launchExecution({
+      ...briefCall({ attachments }),
+      brief: { title: '上下文取舍', content: '结合参考图与资料。' },
+    });
+    expect(admitPromptContent).toHaveBeenCalledTimes(2);
+    expect(admitPromptContent.mock.calls[1][0][1]).toMatchObject({ type: 'image', attachment: { attachmentId: 'sha256:abc' }, encodedBytes: 1234 });
+    expect(h.followups[1].content[0].text).toContain('## 本次附件（2）');
+    expect(h.followups[1].content[1]).toEqual({ type: 'image', attachment: attachments[0].image });
+    expect(h.followups[1].content[2]).toEqual({ type: 'file', attachment: attachments[1].file });
+  });
+
+  it('refuses to launch with attachments when DSH attachment admission is missing or rejects', async () => {
+    const dir = await tempDir();
+    const attachment = [{
+      id: 'att', kind: 'file', name: 'a.txt', mediaType: 'text/plain', uploadBytes: 1, createdAt: '2026-03-03T08:00:00.000Z',
+      file: { attachmentId: 'sha256:aaa', name: 'a.txt', bytes: 1 },
+    }] as any;
+    const missing = harness({ neverIdle: true });
+    const missingBridge = createDshAgentSessionBridge(missing.services, { rootDir: dir })!;
+    await expect(missingBridge.launchBrief(briefCall({ attachments: attachment }))).rejects.toMatchObject({ code: 'ATTACHMENTS_UNAVAILABLE' });
+    expect(missing.created).toHaveLength(0);
+
+    const rejecting = harness({ neverIdle: true });
+    rejecting.services.attachments = { admitPromptContent: vi.fn(async () => { throw new Error('too many images'); }) };
+    const rejectingBridge = createDshAgentSessionBridge(rejecting.services, { rootDir: dir })!;
+    await expect(rejectingBridge.launchExecution({ ...briefCall({ attachments: attachment }), brief: { title: 't', content: 'c' } }))
+      .rejects.toMatchObject({ code: 'ATTACHMENTS_UNAVAILABLE', message: expect.stringContaining('too many images') });
+    expect(rejecting.created).toHaveLength(0);
   });
 });

@@ -9,6 +9,7 @@ import type {
 import type { LlmBridge } from '../src/host/llm';
 import type { ExecutionBridge } from '../src/host/execution';
 import type { StudioEngine } from '../src/host/studio';
+import type { AttachmentBridge } from '../src/host/attachments';
 
 export const TEST_TEXT_MODEL = { provider: 'test', model: 'deterministic', label: '测试模型' } as const;
 
@@ -116,4 +117,41 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
 
 export async function configureTestModel(engine: StudioEngine): Promise<void> {
   await engine.dispatch({ type: 'model.text.save', payload: { ...TEST_TEXT_MODEL } });
+}
+
+/** Deterministic stand-in for DSH's durable attachment store. */
+export function deterministicAttachments(): AttachmentBridge & { images: any[]; files: any[]; admitted: any[] } {
+  const images: any[] = [];
+  const files: any[] = [];
+  const admitted: any[] = [];
+  let sequence = 0;
+  return {
+    images,
+    files,
+    admitted,
+    async saveImage(input) {
+      images.push(input);
+      sequence += 1;
+      return {
+        attachmentId: `sha256:test-image-${sequence}`,
+        mediaType: input.mediaType,
+        bytes: input.data.length,
+        width: 800,
+        height: 600,
+        ...(input.name ? { name: input.name } : {}),
+      };
+    },
+    async saveFile(input) {
+      files.push(input);
+      sequence += 1;
+      return { attachmentId: `sha256:test-file-${sequence}`, name: input.name ?? 'file', bytes: input.data.length };
+    },
+    async admitPromptContent(content) {
+      admitted.push(content);
+      return content.map(part => {
+        const item = part as any;
+        return item.type === 'image' ? { type: 'image', attachment: item.attachment } : item;
+      });
+    },
+  };
 }

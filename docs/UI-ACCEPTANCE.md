@@ -1,84 +1,95 @@
-# UI 验收记录（v0.5.0）
+# 雕龙阁 v0.6.0 · 页面验收记录
 
-> 本文件是 v0.5.0「创作全生命周期」的真实 DSH 窗口验收记录。验收对象是 **临时构建的 v0.5.0 tarball**（`.releases/_tmp/v05-lifecycle/wujiaming88-dsh-creator-studio-0.5.0.tgz`），不是正式 main tag。最终 main tag 安装与复验在「复验记录」末尾追加。
+> 验收对象：真实 DSH Desktop 窗口中的 **v0.6.0 最终候选包**（`.releases/_tmp/v06-final/wujiaming88-dsh-creator-studio-0.6.0.tgz`，SHA-256 `3f5296201993ecd831c4723f0b4e9260e451d619240178e7918a39b127519aab`；与 `pnpm verify` 全绿后的最终构建一致）。环境：macOS / DSH Desktop `0.3.0-rc.2` / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度；原始截图 2693×1557，裁掉 DSH 外部侧栏后为 2207×1557。
 >
-> 截图均在真实 DSH Desktop 0.3.0-rc.2 窗口拍摄：原始窗口截图 2693×1557，按 x=486 裁掉 DSH 外部侧栏得到 **2207×1557 PNG**，只保留雕龙阁区域（含插件自己的 228px 导航栏）。17 张均 >100 KB，存放在 `docs/screenshots/` 并以 `v05-*` 命名；旧 `v03-*` 截图已移除。所有截图不作为模型生成结果或历史数据的替代证据。
+> **证据索引**：[v06-manifest.json](screenshots/v06-manifest.json) 逐张登记页面 / 状态、数据来源、人工内容复核摘要、宽高与 SHA-256。17 张图均已逐张用 `read_image` 人工核对，确认画面是雕龙阁当前页面对应状态，不含 DSH 外部侧栏的私人会话或账号内容。哈希只用于防止复核后被替换；不能单独证明画面语义正确。
 
 ## 总体结论
 
-**有条件通过。** v0.5 的五个入口（创作 / Bot / Skill / 平台 / 配置）、真实附件上传与草稿保存、真实 Skill ZIP 上传、Lifecycle 展示与只读交互均已在真实 DSH 窗口核对；界面与 DESIGN.md 的暖炭 / 骨白、材料、字号、布局与可读性一致，没有发现阻断性界面缺陷。自动化的 Host / 客户端 / 边界用例在 `pnpm verify` 中全绿（见 [docs/TESTING.md](TESTING.md)）。
+**有条件通过（仅候选包 / 真实 DSH 窗口 / 桌面浅色）。** 用户对 v0.5 的两条核心批评——创作页布局混乱、整体缺少美感——在本轮有实质修复：
 
-**限制（决定“有条件”）**：本轮 `0` 次付费模型调用。`v05-brief-review`、`v05-execution-started`、`v05-create-records`、`v05-archived-records` 是**展示态**（由临时 v7 fixture 恢复，详见每张说明），不是本轮真实 Agent 生成或真实执行的结果；真实会话首条消息的附件块 / 准入、真实工具写入、A/B、发布 / 回滚与多数错误态只由自动化 / 确定性桥覆盖。真实窗口完成了 **图片 + Markdown 附件上传、草稿保存、Skill ZIP 上传**；Skill 文件夹上传与错误态未在真实窗口手动走。完整范围与未验证项见下。
+- 创作页一屏只有一个主任务：有待确认任务书时默认显示审阅卡，顶部 `.cs-createModes` 切到「新创作」才显示 composer；两者不再同时出现。待确认卡在 1512×874 窗口首屏可见「开始创作」与确认 hint。
+- 设计语言从拼装控件升级为统一的暖纸与墨绿系统：衬线标题（weight 400）、220px 暖炭侧栏、浅纸主卡、统一 10px 控件圆角、墨绿主按钮与低权次操作、全浅纸弹窗与固定 footer。
+- Bot / Skill / 平台 / 配置四个管理页不再是未打磨的次级界面：Bot 与平台为两列可读纸卡，Skill 列表与详情 / 文件分层清楚，配置为 720px 单卡；平台上下文全文显示。
+- 自动化、真实窗口操作与证据闸门同步加强：新增创作视图互斥回归测试；`v06-manifest.json` + `design-contract` 重算哈希并拒绝未登记文件；旧 `v05-*` 截图不再留在当前版本目录。
 
-## 环境、安装与证据
+**本轮真实窗口实际操作过的动作**：打开五个入口并滚动核对；打开并关闭新建 Bot、上传 Skill、A/B、编辑平台、选择模型弹窗；在真实 macOS 文件选择器中选取 `/tmp/cs-v05-upload-method.zip` 并实际上传，确认 Toast「Skill 已上传，校验通过并已可直接使用。」、新 Skill `upload-method v1 stable` 出现并被选中、只读树显示 `SKILL.md` 与 `references/checklist.md`；点选 Skill 文件树中的 `references/source-card-template.md`；切换记录筛选「已归档」。弹窗均用 Esc / 取消关闭。
 
-- **环境**：macOS / DSH Desktop 0.3.0-rc.2 / 简体中文 / 浅色 / 桌面宽度；文本模型 `ark / deepseek-v4-1-flash-261214`（沿用备份值，未在验收中切换或调用）。
-- **数据备份**：验收前把当前 v6 `studio.json` 备份为 `~/.dsh/creator-studio/studio.backup-v0.6-pre-v0.5.0-20261218-011947.json`，没有删除任何旧备份或 `.releases/`。移除插件（让 Host 把状态写回）后写入 v7 seed：**4 Bot / 6 seed Skill / 3 平台 / 0 creation / 0 creationDraft**，模型保留；安装临时 v0.5.0 后 `plugin_manager` 返回 `application: applied`、`version: 0.5.0`。
-- **自动验收**：`pnpm verify` 结果、覆盖率与 bench 见 [docs/TESTING.md](TESTING.md)。`test/design-contract.test.ts` 断言这 17 张 PNG 存在、>100 KB、是 PNG 且被本文件引用。
-- **真实窗口操作清单**：
-  1. 打开全部五个入口；Bot 页打开「大模型研究」编辑弹窗（看到 Skill picker 的 `v1 stable` / `草稿待发布` / 描述 / `分类 · N 个文件`），未保存，取消关闭。
-  2. Skill 页切换「来源核查」的 `SKILL.md` 与 `references/source-card-template.md`；打开 A/B 弹窗并输入任务「请核查这段关于推理成本的说法。」，看到「开始对比」启用后关闭，未运行对比。
-  3. 打开「上传 Skill」→「选择 ZIP」→ 原生文件选择器选 `/tmp/cs-v05-upload-method.zip`（817 B，内含 `upload-method/SKILL.md` 与 `upload-method/references/checklist.md`）。Toast「Skill 已上传，校验通过并已可直接使用。」新 Skill `upload-method` 选中，`v1 stable`，文件树 2 个文件，`category: 上传`；落盘 v7 中 `draftFiles` 与 stable 一致（`skills.length: 7`，第 7 个即本次真实上传）。最终交付前会复位到干净 seed，不用该验收 Skill 冒充 seed。
-  4. 创作页用「添加附件」的真实系统文件选择器依次上传 `/tmp/cs-v05-attachment-cover.png`（900×560，12,050 B）与 `/tmp/cs-v05-attachment-notes.md`（223 B）。界面出现两张 chip（文件名 / 尺寸或大小 / 移除按钮）、`草稿` Badge；填写想法并选择「小红书图文」后点「保存草稿」，Toast「草稿已保存。」。
-     - 落盘验证：`creationDraft.attachments` 两项分别引用 DSH image ref `sha256:0f53bd…1442b8` 与 file ref `sha256:b47359…ca819e`；DSH 本地存储实际存在对应 12,050 B 图像对象与 223 B 文件对象（`~/.dsh/attachments/v1/objects/0f/...`、`~/.dsh/attachments/v1/file-objects/b4/...`），证明 Studio 只存引用、二进制在 DSH store。
-  5. 平台页打开「新建平台」弹窗；配置页打开「选择模型」弹窗；均未提交，取消关闭。
-- **桌面锁定恢复**：验收过程中 macOS 两次锁定桌面，CUA 返回 `sessionLocked=true` / `SESSION_LOCKED`；按提示请用户解锁后重新检查 capability、重新打开雕龙阁并重取截图。最终 17 张均是在解锁、无遮挡、无系统弹窗的状态下拍摄；文件选择器只用于上传动作，不进入最终截图。
-- **构建**：工作树 `pnpm build` → `pnpm pack` 到 `.releases/_tmp/v05-lifecycle/`；临时包内 `dist/index.js` 137.2 kb、`dist/client.js` 348.0 kb。
+**没有做的事**：本轮**没有触发真实模型调用**（0 次、无模型费用）。任务书 / 执行 / A/B 的结果画面使用展示态 fixture；fixture 里的手写任务书、记录、占位 session id 与附件引用不是本轮模型输出，也不是可点击打开的真实会话证据。最终 clean seed 恢复与 main tag 安装冒烟见文末「复验记录」与 PR 评论。
 
-## 逐页 / 逐状态判定与证据
+## 逐页判定
 
-| 截图 | 页面 / 状态 | 判定 | 实际看到与核对 |
-| --- | --- | --- | --- |
-| [v05-create.png](screenshots/v05-create.png) | 创作 / 干净 seed 空态 | 通过 | 五入口「创作 / Bot / Skill / 平台 / 配置」；大标题「创作」；composer 占位符、Bot 选择 `大模型研究`、三个平台 toggle（未选）、附件按钮、禁用的「保存草稿」「生成任务书」；没有旧记录区或旧文案。 |
-| [v05-create-attachments.png](screenshots/v05-create-attachments.png) | 创作 / 草稿 + 附件 | 通过（真实上传） | 图片与 Markdown 两张 chip（`900×560 · 12 KB`、`223 B`）、各自移除按钮（`aria-label` 含文件名）、`草稿` Badge、已填想法、`小红书图文` 选中（深色 + `aria-pressed`）、「保存草稿」Toast。来自本轮真实文件选择器上传与保存。 |
-| [v05-create-records.png](screenshots/v05-create-records.png) | 创作 / 当前创作记录 | 有条件通过（展示态） | 3 条 fixture 记录：`当前 2 / 已归档 1 / 全部 3`；当前显示「进行中」「已完成」两行，标题 / Bot / 平台 / 回形针 ×2 / 相对时间 / 阶段 Badge 可读；行内有「打开执行会话」「任务书会话」与带 aria-label + title 的生命周期 icon 按钮（标记完成 / 重新打开、复用、归档）。**不是真实模型记录**。 |
-| [v05-archived-records.png](screenshots/v05-archived-records.png) | 创作 / 已归档筛选 | 有条件通过（展示态） | `已归档 1` 选中后显示「发布说明写作任务书 · 已归档」；「打开执行会话」「任务书会话」「恢复」与复用 / 删除记录 icon 按钮可读，当前筛选内没有待确认或进行中记录。未点删除。fixture 同上。 |
-| [v05-brief-review.png](screenshots/v05-brief-review.png) | 创作 / 待确认任务书 | 有条件通过（展示态） | 顶部 `待确认`、Bot 头像 / 名称、平台 chip；可编辑任务书标题与正文；折叠「原始想法」；底部只读附件名 `cs-v05-attachment-cover.png`、`cs-v05-attachment-notes.md`；只有「让 Agent 修改」「开始创作」。来自 `/tmp/cs-v05-brief.json` 恢复的展示态（真实附件引用 + 手写任务书），**不是本轮模型输出**。 |
-| [v05-execution-started.png](screenshots/v05-execution-started.png) | 创作 / 执行已开始 | 有条件通过（展示态） | 只有一条「真实附件核查说明任务书 · 进行中」记录，含「打开执行会话」「任务书会话」、标记完成 / 复用 / 归档 icon 按钮；composer 为空，待确认卡已消失。来自 `/tmp/cs-v05-execution.json`（含占位 `executionSessionId: session-v05-exec-demo`），**不是实际启动的会话**。 |
-| [v05-roles.png](screenshots/v05-roles.png) | Bot 页 | 通过 | 4 张 Bot 卡（大模型研究 / 云原生技术 / AI 产品与创业 / 软件工程与架构），名称、单行简介、编辑 icon 按钮；无旧角色 / 渠道文案。 |
-| [v05-role-editor.png](screenshots/v05-role-editor.png) | Bot 编辑弹窗 | 通过（界面） | 标题「编辑 Bot · 大模型研究」；名称 / 简介 / 设定 / Agent；Skill 选择器为两列卡，能读到 `来源核查 v1 stable 草稿待发布`、完整两行说明、`核实 · 2 个文件`，以及 `母稿结构 v1 stable`、`写作 · 1 个文件`；底部删除 Bot / 取消 / 保存。未修改与保存。 |
-| [v05-skills.png](screenshots/v05-skills.png) | Skill 库 | 通过 | 标题 Skill、页头「上传 Skill」「新建 Skill」；左侧 6 个 seed Skill 与未发布草稿小圆点；右侧「来源核查」只读详情，Badge `v1 stable` / `草稿待发布`，按钮「和 Agent 迭代」「A/B」「发布」；文件夹树与文件预览均渲染。 |
-| [v05-skill-reference.png](screenshots/v05-skill-reference.png) | Skill 只读文件 | 通过 | 选中 `references/source-card-template.md`（`aria-pressed` + 选中底色 / 左线），右侧顶部 `source-check/references/source-card-template.md`，只读内容显示「来源卡模板」原文；没有可编辑表单。 |
-| [v05-skill-upload.png](screenshots/v05-skill-upload.png) | 上传 Skill 弹窗 | 通过 | 标题「上传 Skill」；说明「ZIP 或文件夹，根目录包含 SKILL.md；校验通过后直接可用。」；「选择 ZIP」/「选择文件夹」两个来源按钮与取消。遮罩下页面模糊、无旧入口。 |
-| [v05-skill-uploaded.png](screenshots/v05-skill-uploaded.png) | Skill 上传成功 | 通过（真实 ZIP 上传） | 新 `upload-method` 列表项处于选中态；`1 stable` v1，无「草稿待发布」；2 个文件 `SKILL.md`、`references/checklist.md`；底部 Toast「Skill 已上传，校验通过并已可直接使用。」这是本轮真实上传落盘。 |
-| [v05-skill-compare.png](screenshots/v05-skill-compare.png) | A/B 调试弹窗 | 通过（界面）；未运行对比 | 标题「A/B · 来源核查」；A `v1 stable`、B `草稿`、任务「请核查这段关于推理成本的说法。」、DSH 评审 Switch、评审标准（可选）；「开始对比」启用。没有点击开始，不产生模型调用。 |
-| [v05-platforms.png](screenshots/v05-platforms.png) | 平台页 | 通过 | 标题「平台」、主按钮「新建平台」；3 张平台规则卡（名称、所属平台·形态、自然语言上下文摘要、编辑 / 删除 icon 按钮，最后一个删除禁用）。页面不再混入模型选择或旧「模型与渠道」文案。 |
-| [v05-config.png](screenshots/v05-config.png) | 配置页 | 通过 | 标题「配置」；只有一段 `DSH 文本模型` 行：`deepseek-v4-1-flash-261214 · ark`，右侧「更换」；没有平台规则或说明段落。 |
-| [v05-model-modal.png](screenshots/v05-model-modal.png) | 选择模型弹窗 | 通过（界面） | 标题「选择模型」；服务 `ark`、模型 `deepseek-v4-1-flash-261214`；取消 / 启用。未切换、未保存。 |
-| [v05-platform-editor.png](screenshots/v05-platform-editor.png) | 新建平台弹窗 | 通过（界面） | 标题「新建平台」；可见字段为 名称 / 所属平台 / 形式 / 说明，具体 `aria-label` 为 平台名称 / 所属平台 / 产物形态 / 平台规则上下文；取消 / 创建。未填写与保存。 |
+| # | 判定 | 页面 / 状态 | 证据（均来自真实 DSH 窗口） | 依据与备注 |
+| --- | --- | --- | --- | --- |
+| 1 | 通过 | 创作 · 空态 composer | [v06-create.png](screenshots/v06-create.png) | 衬线页头 + 一行说明；浅纸卡；可见 `BOT` / `平台` 标签同排；选中平台是墨绿胶囊；无待确认时无模式切换、无空记录区。clean seed。 |
+| 2 | 通过 | 创作 · 草稿 + 附件 | [v06-create-attachments.png](screenshots/v06-create-attachments.png) | 草稿 Badge 与清空；已填想法；两张附件 chip（图片含 900×560 / 12 KB，文件 223 B）；选中平台、主 / 次按钮层级清楚。draft fixture。 |
+| 3 | 通过 | 创作 · 新创作 + 记录 | [v06-create-records.png](screenshots/v06-create-records.png) | 记录区是一张圆角容器；分段筛选与计数清晰；当前两条记录以墨绿「打开执行会话」为主操作，任务书会话 / 生命周期 icon 降权。showcase fixture。 |
+| 4 | 通过 | 创作 · 已归档筛选 | [v06-archived-records.png](screenshots/v06-archived-records.png) | 只显示「发布说明写作任务书」归档行；恢复 / 复用 / 删除入口可用，主按钮按状态降权；无旧记录或跨筛选残留。showcase fixture。 |
+| 5 | 通过 | 创作 · 待确认审阅 | [v06-brief-review.png](screenshots/v06-brief-review.png) | 默认「待确认 1」active；审阅卡有衬线标题输入、正文、原始想法折叠、只读附件、确认 hint 与「开始创作」「让 Agent 修改」；composer 不在同屏。brief fixture。 |
+| 6 | 通过 | 创作 · 执行已开始 | [v06-execution-started.png](screenshots/v06-execution-started.png) | 记录进入「进行中」，出现「打开执行会话」与任务书会话 / 标记完成 / 复用 / 归档；无待确认卡与 composer 竞争。execution fixture。 |
+| 7 | 通过 | Bot · 列表 | [v06-roles.png](screenshots/v06-roles.png) | 两列浅纸卡；42px 头像 + 衬线 22px 名称 + 两行简介；编辑 icon 静默但可发现；「新建 Bot」主按钮明确。clean seed。 |
+| 8 | 通过 | Bot · 新建弹窗 | [v06-role-editor.png](screenshots/v06-role-editor.png) | 浅纸 840px 弹窗；名称 / 简介两列，设定 / Agent / Skill 选择器；两列 Skill 卡含 stable 与草稿状态；body 滚动、footer 固定且不覆盖。clean seed。 |
+| 9 | 通过 | Skill · 默认详情 | [v06-skills.png](screenshots/v06-skills.png) | 左 256px 纸卡列表、浅墨绿选中；右侧衬线名称、说明、状态 badge、主次操作；只读文件树与 SKILL.md 预览层级清楚。clean seed。 |
+| 10 | 通过 | Skill · references 文件 | [v06-skill-reference.png](screenshots/v06-skill-reference.png) | 树中选中 `references/source-card-template.md` 的浅墨绿 active 与右侧只读 Markdown 对应；没有误显示旧文件内容。clean seed。 |
+| 11 | 通过 | Skill · 上传入口 | [v06-skill-upload.png](screenshots/v06-skill-upload.png) | 浅纸弹窗；选择 ZIP / 选择文件夹两卡 + 取消；footer 固定；无嵌套滚动；背景为 Skill 页。clean seed。 |
+| 12 | 通过 | Skill · 实际 ZIP 上传后 | [v06-skill-uploaded.png](screenshots/v06-skill-uploaded.png) | 真实 ZIP 上传后新 `upload-method v1 stable` 排在列表首位并被选中，右侧显示只读 SKILL.md 与 references/checklist.md；底部仍可见真实成功 Toast「Skill 已上传，校验通过并已可直接使用。」clean seed + ZIP。 |
+| 13 | 通过 | Skill · A/B 弹窗 | [v06-skill-compare.png](screenshots/v06-skill-compare.png) | 浅纸 840px 弹窗；A `v1 stable` / B `草稿`；任务 textarea、DSH 评审 switch 与评审标准输入；未填任务时「开始对比」禁用。clean seed。 |
+| 14 | 通过 | 平台 · 列表 | [v06-platforms.png](screenshots/v06-platforms.png) | 两列三张纸卡；全文显示平台上下文，无截断；名称衬线 22px；静默编辑 / 删除 icon，主按钮新建平台明确。clean seed。 |
+| 15 | 通过 | 配置 · 文本模型卡 | [v06-config.png](screenshots/v06-config.png) | 720px 单卡居中：46px 图标块、文本模型标签、`ark · deepseek-v4-1-flash-261214`、DSH 托管 hint、更换入口；无多余设置。clean seed。 |
+| 16 | 通过 | 配置 · 选择模型弹窗 | [v06-model-modal.png](screenshots/v06-model-modal.png) | 浅纸弹窗；服务 / 模型两个字段带值；取消次按钮 + 启用墨绿主按钮；无「确定」歧义。clean seed。 |
+| 17 | 通过 | 平台 · 编辑弹窗 | [v06-platform-editor.png](screenshots/v06-platform-editor.png) | 「编辑平台 · 小红书图文」浅纸弹窗；名称 / 所属平台 / 形式 / 说明完整；长上下文在 textarea 内可滚动；取消 / 保存层级明确。clean seed。 |
 
-截图最小 123,844 B，最大 637,778 B，全部为 2207×1557 PNG。
+### 数据来源声明
 
-## 对 DESIGN.md 的评估
+| 状态 | 来源 | 用途 |
+| --- | --- | --- |
+| clean seed | `/tmp/cs-v06-base.json`：4 Bot / 6 seed Skill / 3 平台 / 0 creation / 0 draft；模型选择 `ark / deepseek-v4-1-flash-261214` | 截图 1、7–11、13–17；截图 12 在此状态上真实上传后拍摄 |
+| 真实 ZIP 上传 | `/tmp/cs-v05-upload-method.zip`，817 B，2 个文件（`upload-method/SKILL.md` + `references/checklist.md`） | 截图 12；通过原生文件选择器实际选取 |
+| draft fixture | `/tmp/cs-v05-state-real-draft.json`；手写想法 + 早前真实上传的 DSH 附件引用（`cs-v05-attachment-cover.png`、`cs-v05-attachment-notes.md`） | 截图 2 |
+| showcase fixture | `/tmp/cs-v05-showcase.json`；3 条手写记录（2 当前、1 已归档）、每行 2 个附件引用、占位 session id | 截图 3、4 |
+| brief fixture | `/tmp/cs-v05-brief.json`；1 条待确认手写任务书 + 2 个附件引用 | 截图 5 |
+| execution fixture | `/tmp/cs-v05-execution.json`；1 条含 `executionSessionId` 占位的手写记录 | 截图 6 |
 
-- **通过**：五入口与 v0.5 暖炭 / 骨白配色、轻字重展示标题、发丝方格画布、炭黑导航和 1px 边 / 2px 方角一致；没有新增第二套 token、卡片阴影或大圆角。
-- **通过**：创作页的草稿 Badge、显式保存 / 清空、附件 chip、Bot 与平台 toggle、记录阶段 Badge、筛选与生命周期 icon 按钮都按 DESIGN 出现；图标按钮的可访问名称在 AX tree 中核对（如「归档：…」「复用为新创作：…」「删除记录：…」），并不只靠颜色。
-- **通过**：Bot 选择器的 Skill 信息、Skill 只读文件夹、上传弹窗、A/B 弹窗、平台与配置职责分开，均与 DESIGN v0.5 的主体描述一致。
-- **文档校准**：平台编辑弹窗的可见短标签是「名称 / 所属平台 / 形式 / 说明」，具体语义由 `aria-label`（平台名称 / 产物形态 / 平台规则上下文）补足；DESIGN v0.5 已按实际实现写清，不把表单的通用短标签误写成可见长标签。
-- **未从截图完全判定**：focus trap 的键盘循环、读屏全流程、全部 hover / focus 样式只在 jsdom 或单点检查中覆盖，未做完整人工走查；窄屏断点与深色未纳入本轮实际窗口。
+fixture 仅用于展示态的视觉验收，**不是本轮真实模型结果**；在真实会话中点击这些占位 session id 不会打开有效会话。v0.6 没改数据模型，这些均为 `StudioData.version = 7`。每换一个 fixture 都经 `plugin_manager remove_bundle` → 写 `studio.json` → `install_bundle` 重新加载，因为 Host 的 `StudioEngine` 在启用时把状态读入内存，直接改文件后点 UI 刷新不会重读。验收结束恢复 clean seed。
 
-## 待改进（非阻断）
+### 证据缺陷更正（重要）
 
-1. **付费主链路仍缺一轮真实窗口验收**：`creation.start` 之后由真实模型生成任务书、`brief.submit` 工具写入、用户确认后 `creation.execute` 真实启动执行，再检查原生会话首条消息里的 image / file blocks 与 `admitPromptContent`，能补上当前只由确定性桥覆盖的最后一公里。本轮因未获付费调用授权而标为尚未验证。
-2. **真实窗口的错误 / 禁用态只做了代码与 jsdom 覆盖**：附件超限 / 读取失败、无 attachments 服务、Skill 校验失败、重复 slug 追加 stable 等没有在真实窗口逐一手动触发；错误文案与内联呈现仍建议在下一轮真实验收中抽测。
-3. **平台编辑弹窗可见标签较泛**：「名称 / 形式 / 说明」对功能无碍且 aria 已更具体；若未来改 UI，建议可见标签直接采用「平台名称 / 产物形态 / 规则上下文」，减少视觉与语义的轻微落差。
-4. **上传后的 Skill 命名**：真实上传的默认名是 slug（`upload-method`）而不是 frontmatter 的长标题；`SkillUploadModal` 文案已说明校验即用，但若要用户更容易辨认，可考虑在后续版本显示可读名称或提示改名入口（本轮不扩展）。
+**v0.5.0 tag 的 `v05-create.png` 不是创作页**：它实际是一张 DSH 对话截图，含与本次验收无关的私人文字，且出现在当时被当成交付证据的截图目录。v0.5 的 `design-contract` 只检查文件名、PNG 头、尺寸与 >100 KB，因此错误内容没有被拦住。这是验收流程的失败，不是单纯排版问题；在此明确记录，不把它继续当历史通过证据。
+
+v0.6 的处理：
+
+1. 当前分支的 `docs/screenshots/` 已删除全部 `v05-*`，只保留 17 张重拍的 `v06-*` 与 manifest；旧 v0.5.0 tag 与已发布 tarball 不可改写，本记录保留审计事实。
+2. 每张 v0.6 截图来自真实 DSH 窗口的当前插件区域，逐张 `read_image` 人工核对页面归属、对象和状态，再写 `reviewed: true`、`contentReview`、状态与 fixture 来源。
+3. `test/design-contract.test.ts` 现在要求 manifest 版本 0.6.0、文件顺序与 17 项严格一致、逐项 `reviewed` / 宽高 / 人工复核摘要、重算 SHA-256 与文件一致，并拒绝目录里出现未登记或旧版本 PNG。
+4. 内容语义仍由人工复核负责：哈希只能证明「复核后的文件没有被替换」，不能证明「拍的是对的页面」。因此本轮先用看图确认内容，再生成 manifest 哈希；后续任何截图替换都必须重跑这些步骤。
+
+## 待改进
+
+不阻断 v0.6.0 发布，但应在后续版本继续处理：
+
+1. **Bot 编辑器 Skill 选择器仍较长**：新建 Bot 弹窗首屏只露出前两行 Skill 卡，其余要滚动 body 才能看到。v0.6 已去掉嵌套滚动、固定 footer 不盖内容，但若 Skill 数继续增加，可考虑默认折叠已选项 / 搜索；本轮未擅自加交互。
+2. **占位会话与真实内容边界**：截图 2–6 的 fixture 有展示用占位 session id 和手写任务书；它们适合检验视觉层级，不适合证明「回到原生会话」「模型输出质量」。不能拿这些图声称 v0.6 已真实验证生成 / 执行 / A/B。
+3. **原生选择框外观**：Bot / 平台 / 模型弹窗中的 `<select>` 保留系统箭头（在浅纸控件里可读、对比度正常），没有自绘复杂 dropdown；若后续要统一微交互，可替换，但属于打磨项。
+4. **高密度数据**：平台全文显示在 3 条 seed 上下文下舒适；很长的上下文会让卡片更高。当前选择保留完整内容，后续可评估折行 / 展开，不应无声截成三行。
+5. **系统大字号 / 页面缩放**：弹窗固定 footer + body 滚动在 100% 桌面缩放通过；系统字号放大或 200% 缩放下 footer 会挤压阅读区，未实测，后续需要评估。
+6. **主题只有浅色**：固定暖纸 / 墨绿是产品选择；深色模式未实现，不应把它当作通过项。
 
 ## 尚未验证
 
-- **真实模型 / 付费调用**：本轮 0 次；Bot 任务书生成、执行、A/B 运行、Skill 新建 / 迭代的真实会话均未执行（历史 v0.3.1 / v0.4 的证据不冒充 v0.5 新结果）。`MODEL_ERROR`、`SESSION_*`、`ATTACHMENTS_UNAVAILABLE` 等只在自动化 / 确定性桥中覆盖。
-- **真实附件进入会话**：真实窗口已证明上传、DSH 引用、草稿保存与落盘；**没有**真实模型调用去检查首条 durable user message 的 image / file block、`admitPromptContent` 或模型是否读懂图片 / 文件。此链路只有 `test/lifecycle.test.ts`、`test/agent-session.test.ts`、`test/session-prompt.test.ts` 对确定性桥的覆盖。
-- **真实 Skill 上传的错误边界**：真实窗口只上传了一个合法 ZIP；文件夹来源、非法 ZIP / 超限 / 非 UTF-8 等只在 jsdom 与 Host 测试覆盖，未在真实系统文件选择器下逐项触发。
-- **写操作**：真实窗口未点击保存 Bot / 平台 / 模型、发布 / 回滚 / 删除 Skill、运行 A/B、标记完成 / 重新打开 / 归档 / 恢复 / 复用 / 删除记录；这些仅由客户端与 Host 自动化覆盖。`v05-create-records` 等 lifecycle 动作是 fixture 展示态。
-- **工具注册与全局工具实际调用**：`creator_studio_brief_save`、`creator_studio_skill_save` 的真实 Host 注册与调用未在本轮真实会话中重测；自动化 `agent-tools.test.ts` / `host-plugin.test.ts` 通过。
-- **设备与可访问性**：窄屏、深色、英文 UI、完整键盘 / 读屏流程、跨 DSH 版本、跨机器性能 SLA 未手测；benchmark 只是本地确定性桥数值。
+- **真实模型链路（本轮 0 调用，无费用）**：生成任务书、任务书工具回写、用户点「开始创作」后的真实执行会话、真实「让 Agent 修改」、真实 Skill 作者化 / 发布 / 回滚、真实 A/B 与 DSH 评审、真实附件由模型读取，都未在 v0.6.0 重新执行；它们由 v0.5 的自动化 / 当轮记录覆盖，v0.6 只改界面与显示文案。不能把 v0.6 验收表述为端到端模型回归通过。
+- **点击 fixture 的会话入口**：未在 v0.6 测试占位会话，因为不是可打开的真实会话；未修改 / 取消 / 删除真实记录来检验生命周期写路径（由自动化与 v0.5 覆盖）。
+- **窄屏真机**：1120 / 860 / 620 的响应式 CSS 已实现，但本轮只在 DSH Desktop 1512×874 窗口截图；未用手机 / 窄窗 / 触屏手测，不能声称像素级通过。
+- **深色、英文、Windows / Linux、其他 DSH 版本**：未测。
+- **读屏与完整键盘流程**：使用 `core.Modal` 焦点圈定与语义化控件，做了代码 / jsdom 级回归；本轮未做 VoiceOver 全流程走查。
+- **上传的文件夹路线与错误态**：本轮真实走了 ZIP 成功路径并看到成功 toast；未在 v0.6 重新走「选择文件夹」成功、超大 ZIP / 重复更新 / 校验失败提示等分支（自动化与 v0.5 有覆盖，但不能代替真实窗口结论）。
+- **性能 / p95**：自动化 bench 有门槛；真实大型工作区（大量 Bot / Skill / 记录）的滚动与长列表未做压力验收。
+- **正式 main tag 的最终安装**：本文件记录的是候选 tarball 的真实验收；PR 合并后按 tag 安装的最终冒烟另见 PR 评论，不能把候选验收说成 tag 安装已完成。
 
 ## 复验记录
 
-- **2026-12-18 01:19**：备份 v6 数据；`pnpm pack` 生成临时 v0.5.0 tarball。移除旧 `0.4.0` 安装，写 v7 seed，安装临时 v0.5.0；`plugin_manager` 返回 `application: applied`。验收基础：4 Bot / 6 seed Skill / 3 平台 / 0 creation / 0 draft，模型 `ark / deepseek-v4-1-flash-261214`。
-- **01:26–01:28**：真实窗口拍摄 `v05-create`、`v05-roles`、`v05-role-editor`、`v05-skills`、`v05-skill-reference`、`v05-skill-compare`、`v05-skill-upload`。中途桌面第一次锁定；按提示待用户解锁后重新打开雕龙阁继续。A/B 任务输入后只关闭，未运行。
-- **01:28–01:35**：第二次桌面锁定打断文件选择；解锁后重开上传弹窗，用系统文件选择器上传 ZIP 成功。`v05-skill-uploaded` 重拍为成功 Toast / `upload-method` 选中态；回读 `studio.json` 为 v7、7 个 Skill，`upload-method` stable v1 = draft（2 个文件）。
-- **01:35–01:38**：拍摄 `v05-platforms`、`v05-platform-editor`、`v05-config`、`v05-model-modal`、`v05-create-attachments`。创作页真实上传图片与 Markdown、填想法、选平台并保存草稿；回读 draft 含 DSH refs，DSH store 对象存在。`v05-create-attachments` 为真实上传 / 草稿保存态。
-- **01:38–01:40**：移除临时插件 → 写 `/tmp/cs-v05-showcase.json` → 重装临时 v0.5.0，打开创作页拍 `v05-create-records`，点击「已归档」拍 `v05-archived-records`；随后写 `/tmp/cs-v05-brief.json` 重装拍 `v05-brief-review`，写 `/tmp/cs-v05-execution.json` 重装拍 `v05-execution-started`。四张为**展示态 fixture**：由真实上传的附件引用 + 手写任务书 / 占位会话 id 构成，不是本轮真实模型 / 工具结果。没有删除任何旧备份。
-- **自动化**：见 [docs/TESTING.md](TESTING.md)「本次实测」；`pnpm verify` 全绿后进入提交 / PR / tag / 最终 main tag 安装。最终正式安装与干净 seed 冒烟待「发布后复验」补记（不得把临时包验收写成正式 tag 验收）。
-- **发布后复验**：待补记。
+| 时间（Asia/Shanghai） | 对象 / 方式 | 结果 |
+| --- | --- | --- |
+| 2026-12-18 02:11–02:21 | `pnpm build`；在 design contract 发现 `.cs-configSection` 缺少运行时样式后补上无视觉影响的布局规则并重建；`pnpm verify` 全绿（183 tests / 23 files，覆盖率与 bench 达标）；`pnpm pack` 生成最终候选 `v06-final` tarball；`plugin_manager install_bundle` 返回 `version: 0.6.0`、`application: applied` | 通过；17 张截图从这份最终构建重拍 |
+| 2026-12-18 02:22–02:27 | 真实 DSH Desktop 窗口重拍：五入口 + 创作记录 / 归档筛选 / 草稿附件 / 待确认 / 执行已开始 + 五类弹窗 + Skill 文件切换；实际 ZIP 上传并截到成功 Toast | 通过；17 张 `read_image` 人工核对并写入 manifest（文件顺序 / 哈希见索引） |
+| 2026-12-18 | 验收完成后恢复 `/tmp/cs-v06-base.json`（4 Bot / 6 seed Skill / 3 平台 / 0 creation / 0 draft，模型保留 `ark/deepseek-v4-1-flash-261214`）；移除候选包并改从 `origin/main` tag 的 tarball 安装 | 以最终 PR 证据评论为准；本记录不替代 tag 安装冒烟 |
+| 2026-12-18 | 完整自动化：`pnpm design:check`、`pnpm verify`（typecheck / build / coverage / bench） | 见 [TESTING.md](TESTING.md)「本次实测」；实际通过后发布 v0.6.0 |

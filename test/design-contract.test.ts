@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -6,48 +7,49 @@ const root = process.cwd();
 const read = (relative: string) => readFile(path.join(root, relative), 'utf8');
 
 const colorContracts = [
-  ['canvas', '#e9ebdf', '--cs-bg: #e9ebdf;'],
-  ['surface', '#f4f4ee', '--cs-surface: #f4f4ee;'],
-  ['surface-2', '#dfe0d4', '--cs-surface2: #dfe0d4;'],
-  ['overlay', '#1c1c1b', '--cs-overlay: #1c1c1b;'],
-  ['border', 'rgba(21, 21, 21, .16)', '--cs-border: rgba(21, 21, 21, .16);'],
-  ['border-strong', 'rgba(21, 21, 21, .3)', '--cs-border-strong: rgba(21, 21, 21, .3);'],
-  ['ink', '#151515', '--cs-text: #151515;'],
-  ['ink-muted', '#64645d', '--cs-muted: #64645d;'],
-  ['brand', '#151515', '--cs-brand: #151515;'],
-  ['success', '#245f45', '--cs-success: #245f45;'],
-  ['warn', '#7a4f1e', '--cs-warn: #7a4f1e;'],
-  ['error', '#9d3e2e', '--cs-error: #9d3e2e;'],
-  ['idle', '#77776e', '--cs-idle: #77776e;'],
-  ['on-brand', '#f5f6f0', '--cs-on-brand: #f5f6f0;'],
-  ['charcoal', '#151515', '--cs-ink: #151515;'],
-  ['charcoal-raised', '#242424', '--cs-ink-surface: #242424;'],
-  ['charcoal-hairline', '#3f3f3d', '--cs-ink-border: #3f3f3d;'],
-  ['bone', '#e9ebdf', '--cs-ink-bone: #e9ebdf;'],
-  ['bone-muted', '#b6b8af', '--cs-ink-muted: #b6b8af;'],
-  ['sky', '#d8e6f3', '--cs-sky: #d8e6f3;'],
-  ['send-blue', '#518dd2', '--cs-blue: #518dd2;'],
+  ['canvas', '#edece4', '--cs-bg: #edece4;'],
+  ['surface', '#faf9f4', '--cs-surface: #faf9f4;'],
+  ['surface-2', '#e7e6dc', '--cs-surface2: #e7e6dc;'],
+  ['overlay', '#f9f8f2', '--cs-overlay: #f9f8f2;'],
+  ['border', 'rgba(27, 31, 26, .13)', '--cs-border: rgba(27, 31, 26, .13);'],
+  ['border-strong', 'rgba(27, 31, 26, .28)', '--cs-border-strong: rgba(27, 31, 26, .28);'],
+  ['ink', '#1e221d', '--cs-text: #1e221d;'],
+  ['ink-muted', '#6b6e63', '--cs-muted: #6b6e63;'],
+  ['brand', '#294a39', '--cs-brand: #294a39;'],
+  ['success', '#2f6048', '--cs-success: #2f6048;'],
+  ['warn', '#8b5a22', '--cs-warn: #8b5a22;'],
+  ['error', '#a44635', '--cs-error: #a44635;'],
+  ['idle', '#7e8075', '--cs-idle: #7e8075;'],
+  ['on-brand', '#f7f6ef', '--cs-on-brand: #f7f6ef;'],
+  ['charcoal', '#1c211c', '--cs-ink: #1c211c;'],
+  ['charcoal-raised', '#2b312a', '--cs-ink-surface: #2b312a;'],
+  ['charcoal-hairline', 'rgba(236, 236, 226, .15)', '--cs-ink-border: rgba(236, 236, 226, .15);'],
+  ['bone', '#ecece2', '--cs-ink-bone: #ecece2;'],
+  ['bone-muted', '#b0b6a9', '--cs-ink-muted: #b0b6a9;'],
+  ['sky', '#e2ece9', '--cs-sky: #e2ece9;'],
+  ['send-blue', '#3e7c7c', '--cs-blue: #3e7c7c;'],
+  ['clay', '#b36249', '--cs-accent: #b36249;'],
 ] as const;
 
-/** Current v0.5 real-window screenshots, cropped to the 雕龙阁 region only. */
+/** Current v0.6 real-window screenshots, cropped to the 雕龙阁 region only. */
 const pageScreenshots = [
-  'v05-create.png',
-  'v05-create-attachments.png',
-  'v05-create-records.png',
-  'v05-archived-records.png',
-  'v05-brief-review.png',
-  'v05-execution-started.png',
-  'v05-roles.png',
-  'v05-role-editor.png',
-  'v05-skills.png',
-  'v05-skill-reference.png',
-  'v05-skill-upload.png',
-  'v05-skill-uploaded.png',
-  'v05-skill-compare.png',
-  'v05-platforms.png',
-  'v05-config.png',
-  'v05-model-modal.png',
-  'v05-platform-editor.png',
+  'v06-create.png',
+  'v06-create-attachments.png',
+  'v06-create-records.png',
+  'v06-archived-records.png',
+  'v06-brief-review.png',
+  'v06-execution-started.png',
+  'v06-roles.png',
+  'v06-role-editor.png',
+  'v06-skills.png',
+  'v06-skill-reference.png',
+  'v06-skill-upload.png',
+  'v06-skill-uploaded.png',
+  'v06-skill-compare.png',
+  'v06-platforms.png',
+  'v06-config.png',
+  'v06-model-modal.png',
+  'v06-platform-editor.png',
 ] as const;
 
 const requiredSections = [
@@ -77,13 +79,18 @@ const requiredRuntimeClasses = [
   '.cs-skillTree',
   '.cs-skillFileButton',
   '.cs-skillFilePane',
+  '.cs-createModes',
+  '.cs-composerLabel',
+  '.cs-briefHint',
+  '.cs-configSection',
+  '.cs-engineHint',
 ] as const;
 
-describe('DESIGN.md contract · v0.5.0', () => {
+describe('DESIGN.md contract · v0.6.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.5\.0/);
+    expect(design).toMatch(/version: 0\.6\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -118,18 +125,22 @@ describe('DESIGN.md contract · v0.5.0', () => {
       expect(design).toContain(breakpoint);
       expect(styles).toContain(`@media (max-width: ${breakpoint})`);
     }
-    expect(design).toContain('228px');
-    expect(styles).toContain('width: 228px;');
-    expect(design).toContain('1280px');
-    expect(styles).toContain('max-width: 1280px;');
-    expect(design).toContain('fontWeight: 330');
-    expect(design).toContain('clamp(36px, 3.5vw, 52px)');
-    expect(styles).toContain('font-size: clamp(36px, 3.5vw, 52px);');
-    expect(styles).toContain('font-weight: 330;');
+    expect(design).toContain('220px');
+    expect(styles).toContain('width: 220px;');
+    for (const width of ['1180px', '1000px', '1120px', '720px']) {
+      expect(design).toContain(width);
+      expect(styles).toContain(`max-width: ${width};`);
+    }
+    expect(design).toContain('fontWeight: 400');
+    expect(design).toContain('clamp(30px, 3vw, 38px)');
+    expect(styles).toContain('font-size: clamp(30px, 3vw, 38px);');
+    expect(styles).toContain('font-family: var(--cs-font-display);');
     expect(design).toContain('color-mix');
     expect(design).toContain('暖炭');
     expect(design).toContain('骨白');
-    expect(design).toContain('Retool');
+    expect(design).toContain('暖纸');
+    expect(design).toContain('墨绿');
+    expect(design).toContain('--cs-font-display');
     for (const cls of requiredRuntimeClasses) expect(styles).toContain(cls);
     expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
   });
@@ -152,7 +163,7 @@ describe('DESIGN.md contract · v0.5.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.5.0"');
+    expect(pkg).toContain('"version": "0.6.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -214,11 +225,24 @@ describe('DESIGN.md contract · v0.5.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    // No stale screenshots from earlier versions may remain in the screenshot folder.
-    const oldNames = ['overview.png', 'content.png', 'capabilities.png', 'roles.png', 'skills.png', 'v03-create.png', 'v03-capabilities.png', 'v04-create.png'];
-    for (const name of oldNames) {
-      expect(acceptance).not.toContain(`screenshots/${name}`);
-      await expect(stat(path.join(root, 'docs/screenshots', name))).rejects.toThrow();
+    // The manifest is the evidence index: a filename can no longer silently point at an unrelated capture.
+    // Its "reviewed" labels are filled by human inspection; hashes stop accidental replacement after review.
+    const manifest = JSON.parse(await read('docs/screenshots/v06-manifest.json'));
+    expect(manifest.version).toBe('0.6.0');
+    expect(manifest.screenshots.map((item: any) => item.file)).toEqual([...pageScreenshots]);
+    for (const item of manifest.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect(item.width).toBe(2207);
+      expect(item.height).toBe(1557);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
+    // No stale screenshots from earlier versions may remain in the screenshot folder.
+    const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
+    expect(files.sort()).toEqual([...pageScreenshots].sort());
+    for (const file of files) expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
   });
 });

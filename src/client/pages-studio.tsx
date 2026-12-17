@@ -58,9 +58,10 @@ export function createStudioPages(React: any, core: any) {
     const roles = snapshot.roles as RoleProfile[];
 
     return (
-      <div className="cs-page">
+      <div className="cs-page cs-rolesPage">
         <PageHeading
           title="Bot"
+          description="为不同领域设定协作方式，并选择要用的 Skill。"
           actions={(
             <button type="button" className="cs-btn cs-btn--primary" onClick={() => setEditing(null)}>
               <Icon name="plus" size={16} /> 新建 Bot
@@ -413,8 +414,8 @@ export function createStudioPages(React: any, core: any) {
 
     if (!selected) {
       return (
-        <div className="cs-page">
-          <PageHeading title="Skill" actions={pageActions} />
+        <div className="cs-page cs-skillPage">
+          <PageHeading title="Skill" description="只读查看可复用的方法文件夹；通过 Agent 或上传更新。" actions={pageActions} />
           {!modelReady ? (
             <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
               <Icon name="alert" size={15} />
@@ -445,8 +446,8 @@ export function createStudioPages(React: any, core: any) {
     const activeFile = draftFiles.find(file => file.path === activePath);
 
     return (
-      <div className="cs-page">
-        <PageHeading title="Skill" actions={pageActions} />
+      <div className="cs-page cs-skillPage">
+        <PageHeading title="Skill" description="只读查看可复用的方法文件夹；通过 Agent 或上传更新。" actions={pageActions} />
 
         {!modelReady ? (
           <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
@@ -923,13 +924,14 @@ export function createStudioPages(React: any, core: any) {
 
     return (
       <div className="cs-page cs-configPage">
-        <PageHeading title="配置" />
-        <section aria-label="DSH 文本模型">
+        <PageHeading title="配置" description="选择用于任务书、执行与 Skill 调试的 DSH 文本模型。" />
+        <section className="cs-configSection" aria-label="DSH 文本模型">
           <div className="cs-engineRow">
             <span className="cs-engineMark"><Icon name="capability" size={17} /></span>
             <div className="cs-engineRowText">
               <div className="cs-sectionLabel">文本模型</div>
               <div className="cs-engineMeta">{settings.textModel ? `${settings.textModel.label} · ${settings.textModel.provider}` : '未选择'}</div>
+              <div className="cs-engineHint">模型由 DSH 托管；凭据与调用留在 DSH，不会写入雕龙阁数据。</div>
             </div>
             <button
               type="button"
@@ -957,6 +959,7 @@ export function createStudioPages(React: any, core: any) {
       <div className="cs-page cs-platformsPage">
         <PageHeading
           title="平台"
+          description="记下每个平台的读者、语气与交付习惯。"
           actions={(
             <button
               type="button"

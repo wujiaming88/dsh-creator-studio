@@ -1,62 +1,71 @@
 ---
-version: 0.5.0
-name: creator-studio-design-retool-warm
-description: "雕龙阁（Creator Studio）v0.5 创作全生命周期的视觉规范：Retool 式暖炭与骨白。深炭导航、骨白工作画布、发丝方格、轻字重展示标题、方角数据格与极少量 sky / send-blue。v0.5 保留 v0.4 的界面减法，并新增附件、草稿与创作生命周期控件；规范以 src/client/styles.ts 的运行时 token 为准。"
-reference: "https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/retool/DESIGN.md"
+version: 0.6.0
+name: creator-studio-design-paper-moss
+description: "雕龙阁（Creator Studio）v0.6 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；版面从生硬方角与拼装控件改为成套的编辑工作台。规范以 src/client/styles.ts 的运行时 token 为准。"
+reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md)"
 
 colors:
-  canvas: "#e9ebdf"
-  surface: "#f4f4ee"
-  surface-2: "#dfe0d4"
-  overlay: "#1c1c1b"
-  border: "rgba(21, 21, 21, .16)"
-  border-strong: "rgba(21, 21, 21, .3)"
-  ink: "#151515"
-  ink-muted: "#64645d"
-  brand: "#151515"
-  on-brand: "#f5f6f0"
-  success: "#245f45"
-  warn: "#7a4f1e"
-  error: "#9d3e2e"
-  idle: "#77776e"
-  charcoal: "#151515"
-  charcoal-raised: "#242424"
-  charcoal-hairline: "#3f3f3d"
-  bone: "#e9ebdf"
-  bone-muted: "#b6b8af"
-  sky: "#d8e6f3"
-  send-blue: "#518dd2"
+  canvas: "#edece4"
+  surface: "#faf9f4"
+  surface-2: "#e7e6dc"
+  overlay: "#f9f8f2"
+  border: "rgba(27, 31, 26, .13)"
+  border-strong: "rgba(27, 31, 26, .28)"
+  ink: "#1e221d"
+  ink-muted: "#6b6e63"
+  brand: "#294a39"
+  on-brand: "#f7f6ef"
+  success: "#2f6048"
+  warn: "#8b5a22"
+  error: "#a44635"
+  idle: "#7e8075"
+  charcoal: "#1c211c"
+  charcoal-raised: "#2b312a"
+  charcoal-hairline: "rgba(236, 236, 226, .15)"
+  bone: "#ecece2"
+  bone-muted: "#b0b6a9"
+  sky: "#e2ece9"
+  send-blue: "#3e7c7c"
+  clay: "#b36249"
 
 typography:
   display:
-    fontFamily: 'Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
-    fontSize: "clamp(36px, 3.5vw, 52px)"
-    fontWeight: 330
-    lineHeight: 1.05
-    letterSpacing: "-0.045em"
+    fontFamily: '"Iowan Old Style", "Palatino Linotype", "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif'
+    fontSize: "clamp(30px, 3vw, 38px)"
+    fontWeight: 400
+    lineHeight: 1.1
+    letterSpacing: "-0.012em"
   card-title:
-    fontSize: 19px
-    fontWeight: 500
-    lineHeight: 1.3
-    letterSpacing: "-0.02em"
+    fontFamily: "var(--cs-font-display)"
+    fontSize: 22px
+    fontWeight: 400
+    lineHeight: 1.25
+    letterSpacing: "-0.01em"
   body:
+    fontFamily: "Inter, SF Pro Text, PingFang SC, Microsoft YaHei, sans-serif"
     fontSize: 14px
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.55
   meta:
     fontSize: 12px
     fontWeight: 400
     lineHeight: 1.55
+  label:
+    fontSize: 11px
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "0.045em"
   button:
     fontSize: 13px
-    fontWeight: 500
+    fontWeight: 550
     lineHeight: 1.2
 
 rounded:
-  square: 0px
-  hairline: 2px
-  modal: 4px
-  pill: 999px
+  control: 10px
+  small: 9px
+  card: 14px
+  modal: 16px
+  chip: 999px
   circle: 50%
 
 spacing:
@@ -73,218 +82,218 @@ components:
   shell:
     background: "var(--cs-bg)"
     textColor: "{colors.ink}"
-    sidebarWidth: 228px
-    contentMaxWidth: 1280px
+    sidebarWidth: 220px
+    contentMaxWidth: 1180px
+    createWidth: 1000px
+    manageWidth: 1120px
+    configWidth: 720px
   button-primary:
     backgroundColor: "{colors.brand}"
     textColor: "{colors.on-brand}"
-    rounded: "{rounded.pill}"
-    minHeight: 38px
+    rounded: "{rounded.control}"
+    minHeight: 40px
   button-secondary:
-    backgroundColor: "transparent"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    borderColor: "{colors.border-strong}"
-    rounded: "{rounded.pill}"
+    borderColor: "{colors.border}"
+    rounded: "{rounded.control}"
+    minHeight: 40px
   composer:
-    backgroundColor: "color-mix(surface 82%, transparent)"
-    borderColor: "{colors.ink}"
-    rounded: "{rounded.hairline}"
-    padding: 26px
-  brief-review:
-    backgroundColor: "color-mix(surface 82%, transparent)"
-    borderColor: "{colors.ink}"
-    rounded: "{rounded.hairline}"
-    padding: "24px 26px"
-  form:
-    backgroundColor: "{colors.overlay}"
-    textColor: "{colors.bone}"
+    backgroundColor: "{colors.surface}"
+    borderColor: "color-mix(in srgb, var(--cs-border) 92%, var(--cs-text) 8%)"
     rounded: "{rounded.modal}"
+    padding: "20px 24px"
+  brief-review:
+    backgroundColor: "{colors.surface}"
+    borderColor: "color-mix(in srgb, var(--cs-brand) 24%, var(--cs-border))"
+    rounded: "{rounded.modal}"
+    padding: "24px 28px 20px"
+  form:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
   modal:
-    backgroundColor: "{colors.overlay}"
-    textColor: "{colors.bone}"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.5.0（创作全生命周期）
+# 雕龙阁 Design System · v0.6.0（暖纸与墨绿）
+
+> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，**不改数据模型**：`StudioData.version = 7`，后端动作与两段式授权语义保持。
 
 ## 01 / Visual Theme & Atmosphere
 
-雕龙阁是 DeepSeek Harness 里的一个本地创作入口，不是内容生产流水线。视觉延续 **Retool · 暖炭与骨白**：228px 炭黑侧栏、骨白方格画布、1px 发丝边、2px 方角、固定浅色主题、无卡片阴影。页面轻量、留白充足，用户主要做四件事：
+雕龙阁是 DeepSeek Harness 里的本地创作入口，不是内容生产流水线。v0.6 的语言是 **暖纸与墨绿**：保留 **暖炭** 侧栏与 **骨白** 纸面，但把主色从生硬纯黑改为低饱和墨绿（moss）；页面标题使用衬线字（Iowan Old Style / Songti SC / STSong），正文和控件使用现代无衬线。浅纸卡片、轻发丝边、低阴影与克制的圆角取代 v0.5 的「线框 + 纯黑 + 大圆 / 方角混用」。
 
-1. **创作**：在一个 composer 里写下想法、背景、诉求与方向，选 Bot 和平台，按需添加图片 / 文件附件与保存草稿；先生成任务书，审阅 / 修改后才启动执行会话。记录区承接生成中、待确认、进行中、已完成、已归档的入口状态。
-2. **管理方法**：Bot 是协同创作的领域助手（设定 + 绑定 Skill）；Skill 的创建和迭代由 Agent 对话或用户上传 ZIP / 文件夹完成，这里只读、对比、发布、回滚与删除。
-3. **维护平台规则**：在独立的「平台」页维护平台自然语言上下文。
-4. **配置模型**：在独立的「配置」页选择一个 DSH 文本模型。
+v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**。页面只承担四类工作：
 
-视觉层级只保留三层：炭黑导航 → 骨白页面 → 用户当前要做的那一张工作卡（composer、待确认任务书、Skill 详情、Bot 卡、平台卡）。不要把管理页面做成仪表盘；不显示生产看板、内容库、发布包、媒体库等 v0.2 旧实体。v0.5 的新增成分只服务于「把资料带进会话」与「管理一次创作的入口状态」，不把附件或记录做成第二个内容库。
+1. **创作**：先写想法，选 Bot 与平台，按需添加图片 / 文件附件或保存草稿；先生成任务书，审阅 / 修改后才启动执行会话。待确认任务书对新创作 composer 是互斥视图，一屏只做一个主任务。
+2. **管理方法**：Bot 是协同创作的领域助手（设定 + 绑定 Skill）；Skill 只读展示、对比、发布、回滚与删除，写入只来自 Agent 对话或上传。
+3. **维护平台规则**：在「平台」页维护平台自然语言上下文。
+4. **配置模型**：在「配置」页选择一个 DSH 文本模型；凭据与调用留在 DSH。
+
+不要恢复旧内容库 / 审稿 / 导出 / 媒体闭环，也不要把管理页做成仪表盘。美感来自比例、字体、留白、统一几何与颜色克制，而不是新增装饰。
 
 ## 02 / Color Palette & Roles
 
-全部颜色 token 只在 `src/client/styles.ts` 的 `.cs-shell` 中定义一次，页面只消费 token。
+全部运行时 token 只定义在 `src/client/styles.ts` 顶部 `.cs-shell`。页面与弹窗只消费 `var(--cs-*)` 或 `color-mix`。
 
-- `canvas` `#e9ebdf`：骨白画布与方格线底色。
-- `surface` / `surface-2` `#f4f4ee` / `#dfe0d4`：审阅卡、输入底、附件 chip 与分层。
-- `overlay` `#1c1c1b`：弹窗、toast；弹窗上使用 `bone` `#e9ebdf` 与 `charcoal-hairline` `#3f3f3d`。
-- `ink` `#151515` 与 `ink-muted` `#64645d`：正文与次级信息；品牌按钮用 ink 底 + on-brand 字。
-- `charcoal` / `charcoal-raised` / `charcoal-hairline` / `bone` / `bone-muted`：228px 炭黑侧栏及暗色表面。
-- `success` `#245f45`、`warn` `#7a4f1e`、`error` `#9d3e2e`、`idle` `#77776e`：阶段、草稿状态、风险与等待态。只在语义处点色。
-- `sky` `#d8e6f3`、`send-blue` `#518dd2`：信息提示左边线、少量链接式强调；不做大面积主色。
-
-颜色可使用 `color-mix` 与 `transparent` 调透明度，但不能在页面里新造第二套主题。
+- `canvas` `#edece4`：暖纸主画布；叠一层极淡的 80px 网格与顶部暖光。
+- `surface` `#faf9f4`：浅纸卡面（composer、任务书、Bot / 平台卡、弹窗）；`surface-2` `#e7e6dc`：控件底、分段控件轨道、分隔。
+- `overlay` `#f9f8f2`：弹窗纸面（v0.6 起弹窗为浅色，不再使用深色 sheet）。
+- `ink` `#1e221d`、`ink-muted` `#6b6e63`：正文与次级文字；`border` / `border-strong`：1px 发丝边与 hover 边。
+- `brand` `#294a39`（墨绿）：唯一主强调色。主按钮、当前选择、active tab、主要链接式状态使用它；`on-brand` `#f7f6ef`。
+- `charcoal` / `charcoal-raised` / `charcoal-hairline` / `bone` / `bone-muted`：220px 暖炭侧栏及其文字 / 边线。
+- `success` `#2f6048`、`warn` `#8b5a22`、`error` `#a44635`、`idle` `#7e8075`：阶段 badge、草稿、风险与等待态；状态始终是「色 + 文字 + 小点」双编码。
+- `sky` `#e2ece9`、`send-blue` `#3e7c7c`：次要信息；`clay` `#b36249`：少量暖色标识（平台色点等的降饱和参考）。
+- 平台原始色只作为 6–8px 小圆点出现；当前选中的平台 chip 会把点收敛为 currentColor，避免彩虹噪点。
+- **禁止**第二套页面主题、在组件内重复 hex、用渐变替代层级、彩色大面积底或高饱和霓虹。
 
 ## 03 / Typography Rules
 
-- 页面标题使用 36–52px 的极轻展示字：`clamp(36px, 3.5vw, 52px)`、`font-weight: 330`、紧字距；这是唯一的大字号。
-- 页面标题只保留对象名（创作 / Bot / Skill / 平台 / 配置），不配 eyebrow 或长副标题。页面说明不再铺在画布上；用户证据是输入框、对象内容与控件本身。
-- 表单只在编辑弹窗内保留短标签（名称 / 简介 / 设定 / Agent / Skill / 服务 / 模型 / 所属平台 / 产物形态 / 平台规则上下文）；提示语只留占位符，不写第二段解释。状态用少量 Badge 或条件渲染的按钮表达。
-- 任务书审阅卡保留 28px 的卡片标题（任务名）与 15px 标题输入，正文为 13.5px 等宽编辑器；卡片标题 18–19px、500 字重。所有正文和控件为简体中文。
-- 技能文件使用等宽只读 `<pre>`（13px，1.8 行高）展示原始 UTF-8 文本（`SKILL.md` 含 YAML frontmatter 与 Markdown），不展示可编辑表单。
-- 附件名称、大小和元数据用 12–12.5px；长文件名在 chip 内省略，完整名称 / 大小 / 图片尺寸由 `title` 与 `aria-label` 提供。不要用 `white-space: nowrap` 截断任务书正文或 Skill 正文。
+- **页面标题**：衬线展示字，`clamp(30px, 3vw, 38px)`、`font-weight: 400`、`line-height: 1.1`、`letter-spacing: -0.012em`。只在页头出现一次；对象名用「创作 / Bot / Skill / 平台 / 配置」。标题下可有一行 13px 的短说明（说明这一页做什么，不写功能清单）。
+- **分区标题**：如「创作记录」22px 衬线 400；卡片主名（Bot 名、平台名）22px 衬线 400；Skill 详情标题 30px 衬线 400；弹窗标题 26px 衬线 400；任务书标题 24–30px 衬线 400。衬线是气质，不是装饰：只在标题与对象名上使用。
+- **正文 / 控件**：Inter / SF / PingFang 无衬线，14px 基准。composer 输入 16.5px / 1.75 行高；任务书正文 13.5px / 1.85；Skill 只读文件 12px 等宽 / 1.8（`ui-monospace, SFMono-Regular, Menlo`）。正文可读宽度约 60–78ch，不超长行。
+- **标签**：`Bot`、`平台` 等 composer 字段标签是 11px / 600 / 0.045em 大写节奏的小标签；表单标签 12px / 600 用 muted 色。标签用中文或产品术语（Bot），不把内部字段名暴露给用户。
+- **元数据 / 附件**：11–12px muted；数字使用 tabular-nums；长文件名在 chip 内省略，完整名字与大小由 `title` / `aria-label` 提供。不要用 nowrap 截断任务书正文或 Skill 正文。
+- 字重停在 400（衬线标题）、500–550（正文强调 / 按钮）、600（小标签 / badge），不回到 v0.4 的 330 纸片细字或 700 的沉重粗字。
 
 ## 04 / Component Stylings
 
 ### 外壳与导航
 
-- 228px 炭黑侧栏，品牌只显示「雕龙阁」并点击回创作入口；五个入口：创作、Bot、Skill、平台、配置。不显示英文副标题与底部「本地已保存 / 仅本机」。
-- 当前页用深色高亮与 `aria-current="page"`。创作待确认数、Skill 未发布草稿数使用只显示数字的 `.cs-navBadge`；含义由 `aria-label`（如「Skill 2」）与 `title`（如「2 项待发布」）补足，不只用颜色。
-- 顶栏不显示重复当前页的面包屑或常驻 `DSH 模型` pill；只在右侧保留带 `aria-label` 的刷新按钮，忙碌时紧邻显示「处理中…」。顶栏下方 `.cs-scroll` 是唯一滚动区。
+- 220px 暖炭侧栏（`linear-gradient(180deg,#1f251f,#191e19)`），品牌圆形骨白 mark + 衬线「雕龙阁」，点击回创作入口。五个入口：创作、Bot、Skill、平台、配置；当前页用 `.cs-navItem--active`（浅面提亮 + 内边）与 `aria-current="page"`。待确认 / 待发布数字徽标只显示数字，含义由 `aria-label` 与 `title` 补足。
+- 顶栏不放重复当前页的面包屑或常驻模型 pill；右侧保留带 `aria-label="刷新工作区"` 的浅纸方形刷新按钮；忙碌时显示「处理中…」。`.cs-scroll` 是唯一主滚动区。
+- 内容居中：`.cs-page` 最大 1180px；`.cs-createPage` 1000px；Bot / 平台 1120px；配置卡 720px。水平内边距 40px，窄屏收窄到 17px。
 
 ### 创作 composer、草稿与附件
 
-- composer 是页面第一视觉中心：大 textarea（`aria-label="创作想法"`，单行占位符「写下你的想法、背景、诉求和方向…」）、带角色图标的 Bot 选择（`aria-label="选择 Bot"`）、带平台图标的平台 toggle 组（`role="group"`，`aria-label="选择交付平台"`，按钮 `aria-pressed`）与「生成任务书」主按钮。无文本模型时才显示 warning「选择文本模型后才能开始。」与「去选择」，按钮禁用。不显示可见的「Bot」「平台」文字标签。
-- 草稿存在时在 composer 顶部显示 `草稿` Badge 和「清空」（`aria-label="清空创作草稿"`，仅文字按钮，不抢主线）。底栏在「生成任务书」左侧提供次按钮「保存草稿」，保存中显示 spinner；没有内容时禁用。保存是显式动作，不做焦点竞争式的隐式并发自动保存。
-- 回形针「附件」按钮位于 Bot / 平台选择之后、主按钮之前；`aria-label="添加附件"`，达到 8 个上限后禁用并给出 tooltip。隐藏的 `<input type="file" multiple aria-label="上传图片或文件">` 负责本地选择；上传 / 启动时按钮显示 spinner 与「正在添加附件…」「正在启动…」。
-- 附件区在 textarea 下方、底栏上方，使用 `.cs-attachmentList` 与 `.cs-attachmentChip`：图标、名称、大小（图片含 `宽×高`）、移除 icon button（`aria-label="移除附件 {name}"`、带 `title`）。上传时出现「正在添加附件…」状态；本地读取 / 数量 / 单文件超限或 Host 校验错误在附件区用 `.cs-uploadError`（`role="alert"`）说明，不静默吞掉。
-- 已保存草稿被「生成任务书」消费后，附件引用与本次创作绑定；待确认任务书卡只读显示 `.cs-briefFiles` 附件名称（`aria-label="本次附件"`），不在审阅卡编辑附件，也不会额外上传一份。
-- composer 下方不铺 Bot 简介、绑定 Skill chips、「先出任务书 / 确认后再执行」说明或空记录列表。
+- **一屏一个主任务**：存在待确认任务书时，页头下出现 `.cs-createModes` 分段切换（`role="group" aria-label="创作视图"`，按钮 `aria-pressed`）：`待确认 {n}` 与 `新创作`。默认进入待确认；点「新创作」显示 composer，点「待确认」回到任务书。没有待确认时只显示 composer。记录行里的「审阅任务书」会切回审阅视图。旧版两张大卡（任务书 + composer）叠放已删除。
+- `.cs-composer` 是浅纸主卡：16px 圆角、1px 发丝边、低阴影，focus-within 时墨绿边 + 4px 柔光。顶部在草稿存在时显示 `草稿` Badge 与「清空」（`aria-label="清空创作草稿"`）。textarea（`aria-label="创作想法"`，占位符「写下你的想法、背景、诉求和方向…」）是主体，16.5px / 1.75，无内部边框；min-height 104px。
+- 底栏 `.cs-composerBar` 用一条发丝线与输入区分开，**桌面一行排完、底对齐**：
+  - `.cs-composerControls` 左：`Bot` 字段（可见标签 + `role` 图标 + `.cs-composerSelect`，`aria-label="选择 Bot"`，36px 高、10px 圆角、墨绿 focus 环）与 `平台` 字段（可见标签 + `platform` 图标 + `.cs-channelPicker` 内 `.cs-channelPick` 胶囊，36px 高、`aria-pressed`；选中为墨绿底 + 骨白字，未选为透明纸底 + muted 字 + 6px 平台色点）；然后是 `.cs-attachBtn`（36px 高、10px 圆角、纸底发丝边，回形针 + 「附件」，`aria-label="添加附件"`，不再使用虚线框）。
+  - `.cs-composerActions` 右：`保存草稿` 为静默 / 次按钮（未改动时禁用，不是主色），`生成任务书 →` 为墨绿主按钮（40px 高、600 字重、轻阴影）。禁用态降低不透明度，不显示彩色光晕。
+- 回形针按钮达到 8 个上限后禁用并 tooltip；隐藏的 `<input type="file" multiple aria-label="上传图片或文件">` 负责本地选择；上传 / 启动时显示 spinner 与「正在添加附件…」「正在启动…」。附件 chip 在 textarea 下方、底栏上方（`.cs-attachmentList` / `.cs-attachmentChip`，纸底、10px 圆角、图标小方块、名称 / 大小（图片含尺寸）/ 移除 `aria-label="移除附件 {name}"`）；错误在附件区用 `.cs-uploadError`（`role="alert"`）。
+- 已保存草稿被「生成任务书」消费后，附件引用与本次创作绑定；待确认卡只读显示 `.cs-briefFiles`（`aria-label="本次附件"`），不在审阅卡编辑附件。composer 下不铺 Bot 简介、Skill chips、空创作记录区或教程段落。
+- 窄屏（<=860px）：字段块占满一行，保存草稿 / 生成任务书保持在底部右对齐（<=620px 可换行），按钮保持至少 36px 高。
 
 ### 待确认任务书与创作记录
 
-- 生成中显示单行 `.cs-waitingStrip`（「{Bot}」正在生成任务书）与「查看会话」；待确认时在 `.cs-briefReview` 卡顶部显示 `待确认` Badge、Bot 头像 / 名称与平台 chips，直接编辑任务书标题输入与正文 textarea（`aria-label="任务书标题"` / `"任务书正文"`，不显示可见字段标签）。卡内只有「让 Agent 修改」与「开始创作」两个动作，以及折叠的「原始想法」；有附件时只读展示文件名；确认才启动执行会话。
-- 创作记录区只在存在 creation 时出现，标题「创作记录」；右侧 `role="group" aria-label="筛选创作记录"` 的「当前 / 已归档 / 全部」文字按钮带数量（`aria-pressed`），默认「当前」。归档记录不再渲染在待确认 / 生成中区域。
-- 每行 `.cs-sessionRow` 展示头像、任务标题（无 task brief 时用想法摘要）、阶段 Badge、Bot、平台、附件回形针计数（有附件时，`title` 列出名称）与相对时间。阶段为 `生成中` / `待确认` / `进行中` / `已完成` / `已归档`；这是轻量入口状态，不是内容库，不保存稿件。
-- 行内文字动作按状态出现：待确认（未归档、未执行）给「审阅任务书」；无任务书且未归档给「查看会话」；已执行给「打开执行会话」（归档时为次按钮）和「任务书会话」。生命周期 icon button 全部有 `aria-label`（含任务标题）与 `title`：进行中给「标记完成」，已完成给「重新打开」，任意未归档给「归档」「复用为新创作」，已归档给「恢复」「复用为新创作」「删除记录」。
-- 归档筛选无结果时显示「没有已归档的创作。」；当前筛选为空但存在归档时显示简短恢复提示。删除前用 `core.Modal` 确认，标题「删除创作记录」，说明只删除本地记录、不删除 DSH 原会话。
-- 多个待确认任务书用 `.cs-briefTabs` 切换，标签标题代替额外说明；确认后的记录保留任务书会话与执行会话入口。
+- 生成中若有 `.cs-waitingStrip`，仅一条纸底提示「{Bot}」正在生成任务书 + 查看会话；它不抢待确认主任务。待确认视图内有多个任务书时用 `.cs-briefTabs` 胶囊切换。
+- `.cs-briefReview` 是浅纸主卡：16px 圆角、墨绿 24% 混色发丝边、低阴影；顶部 `.cs-briefTop` 一行（`待确认` Badge、Bot 头像 / 名称、平台 chips），任务书标题输入使用衬线 24–30px、透明底 + 下划线（不是表单框），正文 `.cs-briefEditor` 为纸底内嵌 12px 圆角、13.5px / 1.85，可独立滚动。`.cs-briefIdea` 是可折叠的「原始想法」，`.cs-briefFiles` 只读附件。
+- 卡底 `.cs-briefFoot` 带顶部分隔线：左侧 `.cs-briefHint`「只有点击「开始创作」才会启动执行会话。」，右侧两个动作：`让 Agent 修改`（次按钮）与 `开始创作`（墨绿主按钮）。确认才启动执行会话；没有模型时卡内显示 warning + 去选择，主按钮禁用。
+- 创作记录只在存在 creation 时出现：`.cs-sectionHead.cs-recordHead` 左侧衬线 22px「创作记录」，右侧 `.cs-recordFilters` 分段胶囊（`当前 / 已归档 / 全部` + 数字，`role="group" aria-label="筛选创作记录"`，`aria-pressed`，默认当前）。
+- `.cs-sessionList` 是一个浅纸圆角 14px 容器（非裸线）；每行 `.cs-sessionRow` 为头像 + 标题 / 阶段 badge / 元数据（Bot、平台、附件回形针计数、相对时间）+ 操作组。标题 14px / 560；元数据 11.5px muted，分隔符由 CSS 生成不进入可读文本。hover 时行底变浅暖纸。
+- 行动作按状态出现并有明确主次：待确认给墨绿实心「审阅任务书」；生成中给「查看会话」；已执行给墨绿实心「打开执行会话」（归档时为描边次按钮）+ 低权重静默「任务书会话」。生命周期 icon（30px 小方按钮，muted，hover 才提亮）都有 `aria-label`（含任务标题）与 `title`：进行中「标记完成」，已完成「重新打开」，未归档「归档」「复用为新创作」，已归档「恢复」「复用为新创作」「删除记录」。`cs-delete` 等危险动作只在已归档记录的终点。
+- 空筛选只用一句短状态（`.cs-recordEmpty`，虚线纸底容器）：如「没有已归档的创作。」；当前为空但有归档时提示可恢复。删除前 `core.Modal` 确认，文案写清只删本地记录、不删 DSH 会话。
 
 ### Bot
 
-- Bot 页只有标题 `Bot` 与右上「新建 Bot」；空态只显示图标与「还没有 Bot」，不重复说明和按钮。Bot 卡只显示派生头像、名称、单行领域简介，以及右上带 `aria-label="编辑 {名称}"` 的铅笔 icon button；不显示 Agent / DSH / 绑定 Skill chips、`+N` 或 revision。无说明时回退到领域设定首行；完整简介通过 `title` 可读。
-- `RoleEditorModal`：标题「编辑 Bot · 名称」/「新建 Bot」，字段为名称、简介、设定（textarea）、Agent、Skill 选择器；底部有「保存」与（≥2 Bot 时）「删除 Bot」。不显示副标题、帮助段落；无 Skill 时只留一句「还没有 Skill」。错误以 toast 显示。
-- Skill 选择器使用 `.cs-skillPicker` 两列滚动卡（<=860px 单列，<=620px 限高）与 `.cs-skillPick`：checkbox、名称、`vN stable`、有差异时 `草稿待发布`、最多两行的 `description`、`分类 · N 个文件`（N 为 stable 文件数）。选中态由 `aria-checked` 的 checkbox、边框与 `--cs-tone` 共同表达。完整说明由选择器承载，Bot 卡不重复。
-- Agent preset 目录不可用 / broken / 当前未知值仍要显式显示（环境 message、`不可用`、`当前配置` option），不假装可用。
+- `Bot` 页头 = 衬线对象名 + 一行短说明（「为不同领域设定协作方式，并选择要用的 Skill。」）+ 右上墨绿主按钮「新建 Bot」。空态：纸底虚线空态 + 图标 / 「还没有 Bot」。
+- `.cs-roleGrid` 为**两列**浅纸卡（<=860px 一列）；`.cs-roleCard` 14px 圆角、1px 发丝边、低阴影、hover 轻抬升。每卡：42px 墨炭圆形头像 + 衬线 22px 名称 + **两行可读简介**（`-webkit-line-clamp: 2`，不是单行省略）+ 右上 36px 静默编辑按钮（`aria-label="编辑 {名称}"`、`title="编辑"`）。无说明时回退到领域设定首行；`title` 保留完整简介。不显示 Agent / Skill chips / revision。
+- `RoleEditorModal` 是浅纸 840px 弹窗：衬线标题「编辑 Bot · 名称 / 新建 Bot」；字段 名称 / 简介（两列 `.cs-formGrid`）、设定 textarea、Agent select、Skill 选择器；footer 固定且有顶部分隔线，含「取消」与「保存」（≥2 Bot 时有「删除 Bot」在次位置）。弹窗 body 是唯一滚动区；错误用 toast。
+- `.cs-skillPicker` 两列选择卡（<=860px 单列；<=620px 也单列，但**不在内部再套滚动**，由弹窗 body 滚动）；`.cs-skillPick` 纸底 11px 圆角，选中态 = checkbox + 墨绿 45% 边框 + 7% 墨绿底 + 内环，不只靠颜色；包含名称、`vN stable`、有差异时 `草稿待发布`、最多两行说明、`分类 · N 个文件`。checkbox 保持原生语义，完整信息在选择器承载，Bot 卡不重复。
 
 ### Skill
 
-- Skill 页面是只读方法库：左侧 268px 列表只显示图标、名称与未发布草稿的小圆点（`cs-srOnly` + `title` 文字），右侧一张详情卡。页面标题 `Skill` 与页头按钮「上传 Skill」「新建 Skill」；空态同样提供这两个入口（上传不依赖文本模型，新建依赖文本模型）。
-- 「新建 Skill」直接打开 Agent 创作会话，**不提供名称 / 正文编辑表单**；详情「和 Agent 迭代」也启动原生会话，A/B 按钮可见文字为 `A/B`、`aria-label="A/B 调试"`。
-- 「上传 Skill」打开 `SkillUploadModal`：标题「上传 Skill」，只含一句说明「ZIP 或文件夹，根目录包含 SKILL.md；校验通过后直接可用。」、`.cs-uploadChoices` 中的两个选择按钮（「选择 ZIP」/「选择文件夹」，带文件图标与 `.zip` / 含 SKILL.md 目录小字）和取消；`working` 时显示「正在校验…」并禁用选择与取消。失败 / 读取错误以 `.cs-uploadError`（`role="alert"`）内联显示并保持弹窗；成功后调用 `onUploaded` 并关闭。隐藏的 file input 有 `aria-label="选择 Skill ZIP 文件"` / `"选择 Skill 文件夹"`。
-- 每个 Skill 是一个 **Agent Skills 标准文件夹**（<https://agentskills.io/specification>）：根目录必须有 `SKILL.md`（YAML frontmatter + Markdown 正文），还可有 `references/`、`scripts/`、`assets/` 等 UTF-8 文本文件。详情顶部只有名称、最多两行的说明与两个状态 Badge：`v{stableVersion} stable`，草稿有差异时再显示 `草稿待发布`。不显示分类、slug chip、绑定 Bot Badge、`草稿与 stable 一致` 或长警告。
-- 动作按状态出现：`A/B` 在不可比或没有模型时禁用并 tooltip 说明；`发布`（`aria-label="发布 stable"`）只在草稿有差异时渲染；`回滚`（`aria-label="回滚上一版"`）只在 `stableHistory.length > 1` 时渲染；删除 icon button 绑定 Bot 时禁用并以 tooltip 说明。缺少的历史仍可在 A/B 版本下拉中选择；底部版本列表已删除。发布 / 回滚由 Host 校验。
-- 文件夹浏览使用 `.cs-skillFolder` 两栏：左侧 `.cs-skillTree` 224px 文件树（根 `.cs-skillRoot` 显示 `slug/` 与文件数；`.cs-skillGroup` 按 `references/`、`scripts/`、`assets/` 等目录分组）；文件按钮 `.cs-skillFileButton` 带文件夹 / 文件图标、`aria-label="查看文件 {path}"`、`aria-pressed`、`title={path}`。右侧 `.cs-skillFilePane` 顶部只显示 `slug/path`，下面只读 `<pre class="cs-skillReadonly" aria-label="Skill 文件 {path}">` 展示选中文件原始内容。默认选中 `SKILL.md`，切 Skill 时回到 `SKILL.md`；若当前 path 不在草稿中则回退到 `SKILL.md`。展示的是当前草稿文件夹（若与 stable 一致即完整 Skill），不能在此编辑或新建文件。内容区标题只显示 `草稿` 或 `文件`，不写文件类型小字、计数说明或只读提醒。
-- 文件树与内容面板在 860px 以下上下堆叠。视觉只使用既有 `--cs-surface / --cs-surface2 / --cs-border / --cs-ink / --cs-muted`，不新增主题 token；高亮由选中文件左侧 2px 炭黑线 + `surface2` 底 + `aria-pressed` 共同表达，不只用颜色。
-- `SkillCompareModal`：标题 `A/B · {name}`，无副标题；A / B 版本下拉（历史版本 / 草稿）、任务、DSH 评审 Switch 与可选评审标准、两个候选输出卡、评审结论（winner 徽章 / 分数 / 摘要 / 理由 / tokens），不显示 Session 技术脚注。同版本时提示「A、B 不能相同。」并禁用；对比只在真实 DSH 会话中运行，以整个 Skill 文件夹为上下文，不写回 Skill。
-- 能力边界文案：只支持 UTF-8 文本（≤32 个、单文件 ≤64,000 字符、全目录 ≤256,000 字符），不支持二进制 / 图片 / PDF 文件成为 Skill 资源，也不自动执行 `scripts/`；文件内容只预览不渲染。手动上传只接受 ZIP / 文件夹并受客户端 ZIP 体积 / 条目 / 解压上限与 Host 统一校验约束。
+- Skill 页头 = 衬线 `Skill` + 一行说明（「只读查看可复用的方法文件夹；通过 Agent 或上传更新。」）+「上传 Skill」次按钮 /「新建 Skill」主按钮；空态同样给这两个入口（上传不依赖文本模型，新建依赖模型）。
+- `.cs-skillLayout` 为 `256px + minmax(0,1fr)` 两栏（<=1120px 232px；<=860px 上下堆叠），gap 18px。`.cs-skillList` 是浅纸圆角 16px 列表，内边距 8px；`.cs-skillItem` 行高约 50px、圆角 11px、图标 32px 小方块；**选中态**是浅墨绿底 + 18% 墨绿边 + 墨绿 icon 方块（不再用粗黑框或左侧黑条）；未发布草稿用小橙点 + `cs-srOnly` + `title`。
+- 详情卡 `.cs-skillLayout > .cs-card`：16px 圆角、浅纸底、低阴影、26–28px 内边距。头部：衬线 30px 名称、最多两行说明、两个状态 Badge（`v{stableVersion} stable` / `草稿待发布`）；右侧动作组 `和 Agent 迭代`（墨绿主按钮，`aria-label` / `title` 说明会在 DSH 迭代）、`A/B`（`aria-label="A/B 调试"`）、有差异时 `发布`（`aria-label="发布 stable"`）、多版本时 `回滚`（`aria-label="回滚上一版"`）、删除 icon（被 Bot 使用时禁用并 tooltip）。详情页**不提供名称 / 正文编辑表单**，新建与迭代只能去原生会话。
+- Skill 文件区：`.cs-skillContentHead` 顶部分隔线 + 小标签「草稿 / 文件」；`.cs-skillFolder` 为 `218px + 1fr`（<=860px 单列），左 `.cs-skillTree` 纸底 12px 圆角文件树（根路径 `.cs-skillRoot`、分组、`aria-label="查看文件 {path}"` + `aria-pressed`；选中为 9% 墨绿底 + 墨绿字 + 2px 内墨绿线，圆角 8px）；右 `.cs-skillFilePane` 是圆角 12px 边框容器，`.cs-skillFilePath` 顶条 + `.cs-skillReadonly` 只读 `<pre>`（`aria-label="Skill 文件 {path}"`，12px 等宽 / 1.8）。展示当前草稿完整文件夹；切 Skill 回到 SKILL.md，路径失效回退。内容只预览不执行 `scripts/`，不支持二进制。
+- 每个 Skill 是 Agent Skills 标准文件夹（<https://agentskills.io/specification>）：根 `SKILL.md`（YAML frontmatter + Markdown 正文）+ 可选文本资源；`draftFiles` / `stableVersion` / `stableHistory` 分离。草稿待发布、发布、回滚由 Host 校验；A/B 用真实 DSH 会话且不写回 Skill。
+- `SkillUploadModal`（标题「上传 Skill」）浅纸弹窗，一句说明「ZIP 或文件夹，根目录包含 SKILL.md；校验通过后直接可用。」+ `.cs-uploadChoices` 两选一纸卡（38px 图标方块、标题、`.zip` / 含 SKILL.md 目录小字；<=860px 单列）+ 取消；`.cs-uploadChoice` 用浅纸底与 12px 圆角、hover 墨绿 5% 底，不再是虚/实线混用。进行时显示「正在校验…」；错误 `.cs-uploadError`（`role="alert"`）留在弹窗内。隐藏 input 的 `aria-label="选择 Skill ZIP 文件"` / `"选择 Skill 文件夹"`。
+- `SkillCompareModal`（`A/B · {name}`，wide 840px 浅纸）：A / B 版本下拉、任务 textarea、DSH 评审 Switch 与可选评审标准；`.cs-compareCard` 为纸底圆角输出卡，`.cs-judgePanel` 为浅纸评审面板；同版本提示「A、B 不能相同。」并禁用。能力边界（≤32 文件、单文件 ≤64,000 字符、全目录 ≤256,000 字符、仅 UTF-8 文本、不执行脚本）沿用 v0.5。
 
 ### 平台
 
-- 「平台」页标题 `平台`；右上主按钮「新建平台」（带 plus 图标）。平台卡沿用 `.cs-channelGrid` / `.cs-channelCard`：名称、所属平台 · 产物形态、最多三行的自然语言上下文摘要，`title` 保留全文；不显示平台数量、revision、时间或「作为自然语言上下文」chip。
-- 卡内编辑 / 删除 icon button 带 `aria-label="编辑平台 {name}"` / `"删除平台 {name}"`；至少保留一个平台，最后一个禁用并 `title="至少保留一个平台"`。空态「还没有平台」。
-- `ChannelEditorModal` 标题「编辑平台 · {name}」/「新建平台」；可见短标签为 名称 / 所属平台 / 形式 / 说明，具体语义由 `aria-label` 补足：`平台名称` / `所属平台` / `产物形态` / `平台规则上下文`；主按钮「保存 / 创建」。不显示帮助段落或长 placeholder。自然语言进入两段会话的平台上下文，不做数字长度校验。
+- 「平台」页头 = 衬线对象名 + 一行说明（「记下每个平台的读者、语气与交付习惯。」）+ 墨绿主按钮「新建平台」。`.cs-channelGrid` 为**两列**纸卡（v0.5 三列压缩换两列；<=860px 一列），16px gap。`.cs-channelCard` 14px 圆角、20–22px 内边距、低阴影；顶部为 8px 平台色点 + 衬线 22px 名称 + 11.5px muted 的「所属平台 · 产物形态」+ 右侧 32px 静默编辑 / 删除按钮（`aria-label="编辑平台 {name}"` / `"删除平台 {name}"`）。`.cs-channelContext` **完整显示** 12.5px / 1.75 的上下文（不再 3 行截断，也不显示 revision / 时间 / 数量）。至少保留一个平台，最后删除禁用 + `title="至少保留一个平台"`；空态「还没有平台」。
+- `ChannelEditorModal` 浅纸弹窗：标题「编辑平台 · {name}」/「新建平台」，短标签 名称 / 所属平台 / 形式 / 说明（`aria-label` 补全语义：平台名称 / 所属平台 / 产物形态 / 平台规则上下文），主按钮「保存 / 创建」；错误 toast。
 
 ### 配置
 
-- 「配置」页标题 `配置`；只包含 `<section aria-label="DSH 文本模型">` 的一条 `.cs-engineRow`：左侧圆形图标、`文本模型`、模型 label · provider（或「未选择」），右侧只显示「更换」或「选择」（`aria-label="更换模型"` / `"选择模型"`）。不显示「当前」chip、底部说明或大块 engine 卡，也不混入平台规则。
-- `TextModelModal` 标题「选择模型」，从 DSH `model.catalog` 读取服务与模型；字段为「服务」「模型」，主按钮「启用」；无模型或目录失败显示空态、失败原因与禁用按钮。
+- 「配置」页头 = 衬线「配置」+ 一行说明（「选择用于任务书、执行与 Skill 调试的 DSH 文本模型。」）；一个 `section.cs-configSection[aria-label="DSH 文本模型"]` 包一张 720px 的浅纸 `.cs-engineRow` 设置卡：46px 墨绿浅底图标方块、`文本模型` muted 小标签、模型 `${label} · ${provider}`（或「未选择」）16px / 550、下方 `.cs-engineHint` 一句「模型由 DSH 托管；凭据与调用留在 DSH，不会写入雕龙阁数据。」；右侧「更换 / 选择」次按钮（`aria-label="更换模型"` / `"选择模型"`）。窄屏时换行，按钮占整行。
+- `TextModelModal` 浅纸：字段「服务」「模型」，主按钮「启用」；无模型 / 目录失败有空态、原因与禁用按钮。
 
 ### 弹窗、反馈与空态
 
-- 统一使用 `core.Modal`：`role="dialog"`、`aria-modal`、关闭按钮、Esc / 点击背景关闭、焦点圈定在弹窗内。危险操作（删除 Bot / Skill、删除创作记录）留在编辑弹窗或 `ConfirmDialog` / `Modal` 中，文案写明后果。
-- 所有异步操作在按钮上显示「正在…」与 spinner，并置 `disabled`；失败以 toast（error）或内联 warning / alert 显示，不静默重置输入；附件本地校验错误保留在附件区。
-- 空态：Bot / Skill 只保留图标 + 标题，下一步动作由页头主按钮承担；没有创作记录时整个记录区隐藏；模型目录空态给出 DSH 设置出路与禁用主按钮；当前筛选无记录时只给一句短状态。不使用装饰性图表或第二段解释。
-- 仅图标按钮必须有 `aria-label` 与 `title`；checkbox / switch 保持原生语义；阶段与草稿状态用文字徽章与色彩双编码。
-
-### v0.5 增量审计（产品经理视角）
-
-| 层级 | 新增 / 调整 | 表达方式 | 必须保留 |
-| --- | --- | --- | --- |
-| 导航 | 「模型与渠道」拆为「平台」「配置」 | 五个入口：创作 / Bot / Skill / 平台 / 配置，各自独立页 | 当前页 `aria-current`、数字徽标与可读单位 |
-| 创作 | 草稿、附件与生命周期状态 | 草稿 Badge + 保存 / 清空；回形针按钮与附件 chip；记录阶段 Badge、筛选与 icon button；删除用确认弹窗 | 想法与任务书正文、附件名称 / 大小 / 移除、原文与操作可读、错误 toast / inline、没有最终稿件库 |
-| Bot | Skill 选择信息更完整 | 两列滚动选择卡：名称、`vN stable`、`草稿待发布`、两行说明、`分类 · N 个文件` | checkbox 绑定、至少一个 Bot、无 Skill 空态、Agent 可用性 |
-| Skill | 上传即用 | 页头「上传 Skill」+ 两选一弹窗 + 校验错误 inline；成功后直接是 stable 或最新 stable 版本 | 只读文件夹、发布 / 回滚 / A/B / 删除保护、UTF-8 文本上限、无名称 / 正文编辑表单 |
-| 平台 / 配置 | 拆分职责 | 平台页只维护规则；配置页只选择文本模型；字段标签用平台 / 所属平台 / 规则上下文 / 服务 / 模型 | 至少一个平台、最后保护、模型目录失败原因、模型选择 / 更换 |
-| 可访问性 | 新增图标动作与上传入口 | 全部 icon button 带 `aria-label` + `title`；上传选择是 button + 隐藏 input；附件移除含文件名；筛选 `aria-pressed` | 键盘路径、focus trap、`aria-pressed` / `aria-current`、文字 + 色彩双编码 |
+- 统一使用 `core.Modal`（`role="dialog"`、`aria-modal`、关闭按钮、Esc / 点击背景关闭、焦点圈定）。v0.6 所有弹窗都是**浅纸**：`.cs-modal` 用 `surface`；16px 圆角；大阴影；遮罩 `rgba(19,24,19,.46)` + 6px blur；标题衬线 26px；`cs-modalBody` 是唯一滚动区，footer 固定且带顶部发丝线；宽度 560 / wide 840（<=860px 100%）；<=620px 外距 12px、圆角 14px、body / footer 内边距缩为 16–18px。
+- `.cs-input` / `.cs-textarea` / `.cs-select` 统一 42px 高（输入框）、10px 圆角、纸底、1px 发丝边、墨绿 focus 环；tag / badge 是 999px 胶囊；只有 chip / 状态 / 分段选择用全圆，卡片 / 按钮 / 输入不混圆角家族。
+- 按钮四级：主按钮 `.cs-btn--primary`（墨绿实心 + 轻影）、次按钮 `.cs-btn`（浅纸 + 发丝边）、静默 `.cs-btn--subtle` / `.cs-draftSave`（透明边 + muted）、危险 `.cs-btn--danger`（错误色描边，hover 浅红纸底）。最小 40px（sm 34px，session action 32px / icon 30px 等紧凑区）；hover 抬升最多 1px；`prefers-reduced-motion` 把动效降到 0.01ms。
+- 空态 `.cs-empty`：虚线发丝框 + 浅纸底 + 44px 圆角 12px 图标方块 + 衬线 21px 标题；只出现真正无对象时，不显示假卡片或占位条文。加载态保留 spinner + 短句 + 重试；错误 toast 仍是深墨胶囊，`role="alert"` / `role="status"` 不省略。
+- 仅图标按钮必须有 `aria-label` 与 `title`；checkbox / switch 保持原生语义；阶段、草稿、等待态以文字 + 色彩双编码；错误不静默重置输入。
 
 ## 05 / Layout Principles
 
-- 侧栏 228px，内容最大 `max-width: 1280px`；页面水平内边距 40px（窄屏收窄），顶栏 54px 起。
-- 创作页为单列主要工作流：待确认任务书 / 生成中提示（若存在）→ composer（草稿、附件、Bot / 平台、保存草稿 / 生成）→ 无模型提示 → 创作记录（仅存在记录时）。管理页 Bot 最多两列卡片；Skill 为「列表 + 详情」两栏；平台、配置各自独立页面。
-- 附件 chip 在 composer 内自动换行，不占用超出卡宽；记录行动作在 860px 以下靠左并可换行；Bot Skill 选择器在 860px 以下单列，620px 以下限高滚动。
-- 留白优先于分隔线：使用发丝边、顶线与 2px 方角；不要阴影浮层、圆角卡片堆叠或大 marketing hero。
-- 响应式断点：1120px（管理页两栏收窄 / Skill 栏调整）、860px（侧栏与内容改为窄屏排布）、620px（单列、内边距与按钮换行）。断点规则在 `styles.ts` 的 `@media (max-width: ...)` 中，必须与 DESIGN 同步。
+- 220px 侧栏 + 居中主区：普通页 `max-width: 1180px`，创作 1000px，Bot / 平台 1120px，配置卡 720px；`.cs-scroll` 水平内边距 40px，顶栏 46px 起，`.cs-page` 底部 24px。内容起始节奏：页头 margin-bottom 28px，标题与副说明间距 9px。
+- 创作页单列顺序：页头 → `.cs-createModes`（仅有待确认时）→ 可选 `.cs-waitingStrip` → `showingReview ? .cs-briefReview : .cs-composer` → 无模型提示 → 创作记录。待确认时 composer 不渲染（互斥视图），不是简单隐藏或降低透明度。
+- 管理页：Bot / 平台两列纸卡；Skill `256px + 详情`（<=1120px 232px）；配置一张 720px 卡。网格在 860px 以下变单列；Skill 列表在窄屏变横向可滑行，详情与文件预览上下堆叠。
+- 留白为节奏服务，不为空而空：正文 / 表单行宽 60–78ch；区块间距 14–36px；卡片内 16–28px；页面最大宽度与内容类型匹配。不要把每个对象都塞进同一张卡或堆叠多个同级 Primary 按钮。
+- 响应式断点：1120px（Skill 侧栏变窄）、860px（侧栏变横向顶栏；页面与网格单列；composer 底栏换行但保持右对齐；弹窗 wide 100%；Skill 选择器 / 上传选择 / 表单变单列）、620px（内边距与 footer 进一步收窄；记录筛查换行；任务书 footer 列排；保存 / 生成按钮可扩展）。所有 `@media (max-width: ...)` 规则在 `styles.ts` 的 v0.6 层中与 DESIGN 同步。
 
 ## 06 / Depth & Elevation
 
-- 固定浅色平面体系；卡片 0 阴影，只用 1px border、炭黑顶线与背景明度区分层级。
-- 唯一允许的阴影是 toast / 浮层用于离开画布；modal 用遮罩 `overlay` + 轻阴影，背景页面不可交互。
-- 方角：卡片 2px，modal 4px；pill 只用于状态 tags、平台 chips 与主按钮。附件 chip 沿用 2px 发丝边方角，不做浮卡。不要恢复 v0.1 的大圆角 / 暖纸主题。
+- 关闭「零阴影平面」时代：浅纸卡（composer、任务书、Bot / 平台卡、Skill 详情、记录列表）用低阴影 `--cs-shadow-soft`（0 1px 2px + 0 16px 36px -28px），hover 才略微增强；不堆叠大投影。
+- 弹窗用 `--cs-shadow`（0 28px 64px -24px + 低层 2px 8px）；toast 用深墨胶囊；遮罩为暖墨 46% + blur 6px。阴影只用来表示「离开画布」，不用于装饰每条线。
+- 圆角家族：输入 / 按钮 10px（小按钮 9px）、卡片 14px、大卡 / 弹窗 16px、小内嵌区 8–12px、状态 / 选择 chip 999px；同一元素不同时混用方角与胶囊。1px 发丝边与背景明度仍负责主要层级。
 
 ## 07 / Do's and Don'ts
 
 ### Do
 
-- 先给用户一个明确的下一步：「生成任务书」→ 待确认任务书 →「开始创作」→ 原生执行会话；执行后利用记录行的「标记完成 / 重新打开 / 归档」管理入口。
-- 把 Agent 写入路径讲清楚：任务书与 Agent 新建 / 迭代的 Skill 都由原生会话中的工具保存回本地库，UI 只展示真实保存结果；手动上传的 Skill 由 Host 统一校验后立即可用。
-- 让不可用状态可理解：无模型 / 无 Agent bridge / 无 attachments 服务 / 绑定 Bot / 同版本 / 最后一个 Bot 或平台 / 附件超限 / 校验失败都要解释原因并提供出路。
-- 用短中文、具体动词、真实对象名；一屏只给一个主线动作。只有用户可能不知道下一步或危险后果时才写一句话，条件能由状态 / 按钮表达就不再加第二行文字。
-- 对象内容（Bot 简介、Skill 说明、平台上下文、任务书正文、附件名称）是内容，不是说明文；说明文只留在编辑弹窗的占位符、tooltip、`aria-label` 与错误提示里。
-- 所有页面、样式、文案改动后，先跑 `pnpm design:check` 与 `pnpm verify`，再做真实 DSH 窗口截图与 UI-ACCEPTANCE 判定。
+- 先给用户一个明确的下一步：写想法 → 生成任务书 → 待确认任务书 → 开始创作 → 原生执行会话；执行后用记录行的「标记完成 / 重新打开 / 归档」管理。创作页在待确认与新创作间用分段切换，**一屏一个主任务**。
+- 把真实写入路径讲清楚：任务书与 Agent 新建 / 迭代的 Skill 由原生会话中的工具保存；上传的 Skill 经 Host 统一校验后直接可用；Studio 只展示真实保存结果。
+- 让不可用状态可理解：无模型 / 无 Agent bridge / 无 attachments 服务 / 绑定 Bot / 同版本 / 最后一个 Bot 或平台 / 附件超限 / 校验失败都解释原因并提供出路；disabled 状态在视觉上明确降权。
+- 用短中文、具体动词、真实对象名。说明只出现在能帮助决策的位置：页头一行、字段标签、占位符、tooltip、`aria-label`、错误与确认 hint。内容（简介、上下文、任务书、Skill 原文）优先于装饰。
+- 统一复用 token 与组件：`.cs-btn` 四级、`.cs-input`、`.cs-badge`、`.cs-chip`、`.cs-composer*`、`.cs-brief*`、`.cs-session*`、`.cs-role*`、`.cs-skill*`、`.cs-channel*`、`.cs-modal*`。新增样式先改本文件与 design-contract，再改代码。
+- 每次页面 / 样式 / 文案改动后：`pnpm design:check`、`pnpm verify`，然后在真实 DSH Desktop 窗口重拍、逐张人工复核、写入 manifest 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ### Don't
 
-- 不要恢复内容库、创作流、审稿、人工确认、导出 ZIP、媒体库或素材生成；当前版本只保留会话启动器 + 管理 + 创作入口状态。
+- 不要恢复内容库、创作流、审稿、人工确认、导出 ZIP、媒体库或素材生成；当前只保留会话启动器 + 管理 + 创作入口状态。
 - 不要在 UI 里给 Skill 名称 / 正文编辑表单，也不要在任务书会话外启动执行会话。
-- 不要把附件或生命周期状态扩展成稿件存储 / 素材库 / 审批流；删除创作记录不删除 DSH 会话或附件存储，脚本不能暗示它会。
-- 不要用静默回退的离线模板 / 一次性 LLM 充当 Agent；不要篡改真实工具保存结果，也不要在没有 DSH `attachments` 服务时伪造附件成功。
-- 不要增加第二套 token、页面级主题、重复 hex、卡片阴影或大圆角；不要隐藏关键状态文字只靠颜色。
-- 不要把设计规范、字段解释或操作教程铺到正常界面上；不要用三个同义标签重复同一状态（页头 eyebrow、卡片说明、提示条与底部附注只留一个最靠近决策的位置）。
-- 不要恢复已删除的版本列表、平台 revision / 时间、Skill 分类与绑定 Bot chips、常驻禁用发布 / 回滚按钮、空创作记录区或空态长说明。需要时用状态 Badge、条件渲染、tooltip 与弹窗内内容承载。
-- 不要把未做真实窗口验收的页面写成通过；不要用 jsdom 或旧截图替代新截图。
+- 不要把附件或生命周期状态扩展成稿件存储 / 素材库 / 审批流；删除创作记录不删除 DSH 会话或附件存储。
+- 不要用静默回退的离线模板 / 一次性 LLM 冒充 Agent；不要篡改真实工具保存结果；无 DSH `attachments` 时不要伪造附件成功。
+- 不要新增第二套页面主题、重复 hex、随机混用圆角 / 描边家族、彩虹底、渐变球、玻璃拟态或大面积高饱和色；不要用隐藏标签的代价值替清晰（v0.6 起 composer 的 `Bot` / `平台` 标签必须可见）。
+- 不要把设计规范、字段解释或操作教程铺到正常界面上；同一信息不要用页头 eyebrow + 卡片说明 + 提示条 + 脚注重复四次。
+- 不要恢复旧版本列表、平台 revision / 时间、Skill 分类与绑定 Bot chips、常驻禁用发布 / 回滚、空创作记录区或空态长说明。
+- 不要把 jsdom、尺寸检查或旧截图当成真实窗口验收；不能用非对应页面的截图冒充当前版本的证据。
 
 ## 08 / Responsive Behavior
 
-- `>1120px`：228px 侧栏 + 1280px 主区；Skill 列表 268px + 详情；Bot 2 列；平台 3 列；记录行动作右对齐。
-- `<=1120px`：内容左右内边距收窄，Skill 布局与 Bot 列宽调整；平台仍尽量多列以保持可扫读。
-- `<=860px`：侧栏压缩为 icon rail（不丢 `aria-label`）；顶栏 / 页头换行；平台网格改为 2 列；Bot Skill 选择器改单列；记录行与操作区靠左、可换行。
-- `<=620px`：主区单列；composer 底栏、任务书 footer、平台卡与弹窗 footer 自动换行；保存草稿 / 生成任务书保持至少 38px 高；Bot Skill 选择器限高滚动；上传来源选择改单列。固定桌面浅色是验收范围；窄屏、深色、英文 UI 未手测时在验收记录中如实标出。
+- `>1120px`：220px 侧栏 + 居中主区；创作 1000px、普通页 1180px、Bot / 平台 1120px；Skill 列表 256px + 详情；Bot 2 列；平台 2 列；记录行动作右对齐。
+- `<=1120px`：Skill 布局 232px + 详情，间距 16px；其余内容宽随窗口收窄（`.cs-scroll` 仍留 40px 内边距）。
+- `<=860px`：`.cs-shell` 纵向堆叠；侧栏变横向暖炭顶栏（品牌文字隐藏，导航横滑，数字徽标隐藏但 `aria-label` 保留）；顶栏刷新按钮仍在右；`.cs-scroll` 内边距 0 17px 44px；页头换行、标题 32px；Bot / 平台 / Skill 网格单列；Skill 列表变横向可滑行；composer 底栏折行（字段满行、操作右对齐）；记录行与动作组左对齐换行；弹窗 `wide` 100%，Skill 选择器 / 上传选择 / 表单单列。
+- `<=620px`：弹窗 backdrop 12px、modal 圆角 14px、body / footer 内边距 16–18px；任务书 footer 列排、任务书按钮伸展；保存草稿 / 生成任务书保持主次并可伸展；平台 / 配置卡内边距收窄；记录元数据分隔点隐藏；配置行按钮整行。
+- 当前只对 **DSH Desktop 1512×874（截图裁切 2207×1557）/ 浅色 / 简体中文 / 桌面宽度** 做真实窗口验收；窄屏、深色、英文 UI 未手测时写入「尚未验证」。
 
 ## 09 / Agent Prompt Guide
 
-- 开始 UI 工作前先读本文件与 `docs/UI-ACCEPTANCE.md`，再查 `src/client/core.tsx`、`pages-create.tsx`、`pages-studio.tsx` 与 `styles.ts` 的现有类，优先复用 `.cs-btn`、`.cs-chip`、`.cs-card`、`.cs-inlineNotice`、`.cs-brief*`、`.cs-skill*`、`.cs-channel*`、`.cs-attachment*`、`.cs-record*`。
-- 全局 token 只改 `.cs-shell` 顶部；新增颜色 / 圆角 / 字重必须同步本文件与 design-contract。页面级局部 class 只能消费 `var(--cs-*)`；v0.5 样式集中在 `styles.ts` 末尾的 `/* v0.5 — attachments, upload and creation lifecycle. */` 层，旧规则保留但不新增重复 token。
-- 新增 UI 必须同时提供：空态、加载态、错误态、禁用态与 `aria-label` / `title`；修改交互要补 jsdom 测试和真实 DSH 窗口复验。
-- 任务书与 Agent Skill 的写路径只有 `creator_studio_brief_save`、`creator_studio_skill_save` 两个工具；手动 Skill 上传走 `skill.upload` 引擎动作并经过 `prepareUploadedSkillFolder` 统一校验；所有状态只经 `StudioEngine.dispatch`。
-- 任何「页面完成」结论必须引用 `docs/UI-ACCEPTANCE.md` 中对应截图和判定；尚未在真实窗口验证的项明确写「尚未验证」。
+- 开始 UI 工作前先读本文件、[docs/UX-REVIEW.md](docs/UX-REVIEW.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)，再看 `src/client/core.tsx`、`pages-create.tsx`、`pages-studio.tsx` 与 `styles.ts`。复用现有类，不绕开 v0.6 层重复定义。
+- 运行时 token 只在 `.cs-shell` 顶部；`--cs-font-display` 用于衬线标题，`--cs-font-ui` 用于正文；v0.6 全站覆盖层在 `styles.ts` 末尾 `/* v0.6 — warm paper & moss ink */`，带 `.cs-shell` 前缀确保覆盖历史规则，旧层暂留作回滚信息、不再新增。
+- 新 UI 必须同时有空态、加载态、错误态、禁用态、键盘 focus 与 `aria-label` / `title`；修改交互同步 jsdom 测试与真实 DSH 窗口截图。不要把「写了 CSS」当完成。
+- 任务书与 Agent Skill 只有两个写工具：`creator_studio_brief_save` / `creator_studio_skill_save`；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；状态只经 `StudioEngine.dispatch`。
+- 任何「页面完成」结论必须引用 UI-ACCEPTANCE 中的截图、manifest 哈希与逐页判定。v0.5.0 tag 的 `v05-create.png` 内容误拍已在 UX-REVIEW 记录；v0.6 目录只保留 `v06-*` 当前截图与 manifest。
 
 ### 快速令牌
 
-- 画布 `var(--cs-bg)`，卡面 `var(--cs-surface)` / `color-mix(...)`，文字 `var(--cs-text)` / `var(--cs-muted)`，发丝边 `var(--cs-border)`。
-- 语义色：`var(--cs-success)`、`var(--cs-warn)`、`var(--cs-error)`、`var(--cs-blue)`。
-- 主按钮 `.cs-btn--primary`；图标按钮 `.cs-iconBtn` / `.cs-iconButton` 必须有 `aria-label` + `title`；状态 `.cs-chip`、`.cs-badge`；任务书审阅 `.cs-briefReview`。
-- 关键布局类：`.cs-briefReview`、`.cs-briefTop`、`.cs-skillLayout`、`.cs-channelGrid`、`.cs-roleGrid`、`.cs-composerBar`、`.cs-inlineNotice`、`.cs-sessionRow`、`.cs-skillFolder`、`.cs-skillTree`、`.cs-skillFileButton`、`.cs-skillFilePane`；响应式规则与这组类名一同维护。
+- 画布 `var(--cs-bg)`、暖纸卡 `var(--cs-surface)`、内嵌底 `var(--cs-surface2)`、正文 `var(--cs-text)`、次级 `var(--cs-muted)`、发丝边 `var(--cs-border)`、主强调 `var(--cs-brand)`。
+- 语义色：`var(--cs-success)`、`var(--cs-warn)`、`var(--cs-error)`、`var(--cs-blue)`、`var(--cs-accent)`。
+- 主按钮 `.cs-btn--primary`；静默 `.cs-btn--subtle` / `.cs-draftSave`；icon 按钮 `.cs-iconBtn` / `.cs-iconButton`；状态 `.cs-chip`、`.cs-badge`；输入 `.cs-input` / `.cs-textarea` / `.cs-select`；弹窗 `.cs-modal`（浅纸）。
+- 关键布局类：`.cs-briefReview`、`.cs-briefTop`、`.cs-skillLayout`、`.cs-channelGrid`、`.cs-roleGrid`、`.cs-composerBar`、`.cs-inlineNotice`、`.cs-sessionRow`、`.cs-skillFolder`、`.cs-skillTree`、`.cs-skillFileButton`、`.cs-skillFilePane`、`.cs-createModes`、`.cs-composerLabel`、`.cs-briefHint`、`.cs-configSection`、`.cs-engineHint`；响应式规则与这组类名一同维护。
 
 ## 10 / 页面完成门禁
 
 **页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。** 只跑过 vitest 或 jsdom、只看过代码、只有旧截图，都不算完成。每次页面 / 样式 / 文案或交互改动，必须在 build 后重新进入真实 DSH 窗口，截图保存到 `docs/screenshots/`，并在 `docs/UI-ACCEPTANCE.md` 写明通过 / 有条件通过 / 不通过、剩余问题与尚未验证范围。没有真实截图和判定记录的页面不算完成。
 
-截图只保留雕龙阁区域（裁掉 DSH 外部侧栏，不包含私人会话名、账号或其他产品内容）；当前验收环境是 DSH Desktop 浅色桌面 / 简体中文 / 桌面宽度。每张截图必须大于 100 KB、为 PNG，被 UI-ACCEPTANCE 引用，并被 `test/design-contract.test.ts` 检查存在与格式。
+截图只保留雕龙阁区域（从真实 DSH Desktop 窗口裁掉 DSH 外部侧栏，不包含私人会话名、账号或其他产品内容）；当前验收环境是 DSH Desktop 浅色 / 简体中文 / 桌面宽度。每张 `v06-*` 截图必须为 2207×1557 PNG、>100 KB、被 UI-ACCEPTANCE 引用并在 `docs/screenshots/v06-manifest.json` 登记内容复核标签、宽高与 SHA-256；`test/design-contract.test.ts` 重新计算哈希并拒绝任何旧版或未登记文件。**哈希与尺寸只能防止「复核后被掉包」；页面内容归属仍由逐张 `read_image` 人工复核与验收记录证明。**
 
 ## 11 / Known Gaps（不是通过项）
 
-- 窄屏 / 深色 / 英文 UI、键盘和读屏全流程手测未覆盖；固定浅色主题没有深色模式。
-- 真实长任务耗时 / 用量只记录验收当次会话，不做跨机器 SLA、成本账本或并发竞态证明。
-- Skill A/B 的评审结果由模型生成，不是绝对质量分；最终真实 A/B 的成功 / 失败证据需按 UI-ACCEPTANCE 记录的验收范围为准。
-- 附件依赖 DSH `attachments` 服务；服务缺失时上传与带附件启动被阻断。图片是否能被模型直接理解取决于模型多模态能力，其他文件由模型按需读取只读路径，不在本轮对所有格式作支持承诺。
-- 上传 ZIP 的解析在客户端完成，Host 仍是最终校验关口；未验证超大二进制 / 非 UTF-8 / 任意编码 ZIP 的所有边界，只按 UI-ACCEPTANCE 范围记录。
-- 生命周期状态保存在本地 `studio.json`，不跨设备同步；不保存最终稿件，也不删除 DSH 会话或附件存储。
-- 自动刷新 / 原生会话列表同步取决于 DSH `sessions` 服务；未验证的 DSH 版本或其他 profile 不保证。
+- 窄屏 / 深色 / 英文 UI、键盘与读屏全流程手测未覆盖；固定浅色主题没有深色模式。
+- 真实长任务耗时 / 用量只记录验收当次范围，不做跨机器 SLA、成本账本或并发竞态证明。
+- Skill A/B 的评审结果由模型生成，不是绝对质量分；本轮真实模型调用范围见 UI-ACCEPTANCE / TESTING。展示态 fixture 不是本轮模型输出。
+- 附件依赖 DSH `attachments` 服务；服务缺失时上传与带附件启动被阻断。图片能否被模型直接理解取决于多模态能力，其他文件由模型按需读取，不承诺所有格式可解析。
+- 上传 ZIP 的客户端解析上限（3 MB / 40 条目 / 单条 512 KB / 解压 2 MB）与 Host 校验均在 v0.5 覆盖；v0.6 没改上传协议，本轮只回归上传入口与校验失败路径。
+- 生命周期状态在本地 `studio.json`，不跨设备同步；不保存最终稿件，也不删除 DSH 会话或附件存储。
+- v0.5.0 tag 中 `v05-create.png` 的误拍证据是历史 tag 的缺陷；v0.6 不能改写已推送 tag，只通过新标签、新截图和 manifest 更正，审计记录保留在 UX-REVIEW。

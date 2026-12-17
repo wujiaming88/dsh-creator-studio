@@ -137,6 +137,7 @@ export function createCreatePages(React: any, core: any) {
         ) : null}
 
         <div className="cs-briefFoot">
+          <span className="cs-briefHint">只有点击「开始创作」才会启动执行会话。</span>
           <div className="cs-briefActions">
             <button
               type="button"
@@ -188,6 +189,14 @@ export function createCreatePages(React: any, core: any) {
     const pending = activeCreations.filter(item => Boolean(item.brief) && !item.executionSessionId);
     const selectedPending = pending.find(item => item.id === selectedBriefId) ?? pending[0] ?? null;
     const waiting = activeCreations.find(item => !item.brief && !item.executionSessionId) ?? null;
+    const [createView, setCreateView] = useState((pending.length ? 'review' : 'compose') as 'review' | 'compose');
+    const pendingKey = pending.map(item => item.id).join('|');
+    const hadNoPending = useRef(pending.length === 0);
+    useEffect(() => {
+      if (pending.length && hadNoPending.current) setCreateView('review');
+      hadNoPending.current = pending.length === 0;
+    }, [pendingKey]);
+    const showingReview = createView === 'review' && Boolean(selectedPending);
     const archivedCount = creations.length - activeCreations.length;
     const currentCount = activeCreations.length;
     const filterCount = recordFilter === 'archived' ? archivedCount : recordFilter === 'all' ? creations.length : currentCount;
@@ -295,6 +304,7 @@ export function createCreatePages(React: any, core: any) {
         setIdea(draft.idea ?? '');
         setRoleId(draft.roleId && roles.some(item => item.id === draft.roleId) ? draft.roleId : roles[0]?.id ?? '');
         setChannelIds((draft.channelIds ?? []).filter(id => channels.some(channel => channel.id === id)));
+        setCreateView('compose');
         setAttachmentError('');
         if (typeof document !== 'undefined') {
           const element = document.getElementById('cs-creation-idea');
@@ -326,6 +336,7 @@ export function createCreatePages(React: any, core: any) {
 
     function reviewBrief(id: string) {
       setSelectedBriefId(id);
+      setCreateView('review');
       if (typeof document !== 'undefined') {
         const element = document.getElementById('cs-brief-review');
         if (element && typeof (element as any).scrollIntoView === 'function') {
@@ -335,10 +346,31 @@ export function createCreatePages(React: any, core: any) {
     }
 
     return (
-      <div className="cs-page">
-        <PageHeading title="创作" />
+      <div className="cs-page cs-createPage">
+        <PageHeading title="创作" description="写下想法，确认任务书后再开始创作。" />
 
         {pending.length ? (
+          <div className="cs-createModes" role="group" aria-label="创作视图">
+            <button
+              type="button"
+              className={`cs-createMode${showingReview ? ' cs-createMode--active' : ''}`}
+              aria-pressed={showingReview}
+              onClick={() => setCreateView('review')}
+            >
+              待确认<span className="cs-createModeCount">{pending.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`cs-createMode${!showingReview ? ' cs-createMode--active' : ''}`}
+              aria-pressed={!showingReview}
+              onClick={() => setCreateView('compose')}
+            >
+              新创作
+            </button>
+          </div>
+        ) : null}
+
+        {showingReview ? (
           <div className="cs-briefArea">
             {pending.length > 1 ? (
               <div className="cs-briefTabs" role="group" aria-label="待确认任务书列表">
@@ -381,6 +413,7 @@ export function createCreatePages(React: any, core: any) {
           </div>
         ) : null}
 
+        {!showingReview ? (
         <form className="cs-composer" onSubmit={start}>
           {savedDraft ? (
             <div className="cs-composerTop">
@@ -448,7 +481,7 @@ export function createCreatePages(React: any, core: any) {
           <div className="cs-composerBar">
             <div className="cs-composerControls">
               <label className="cs-composerField">
-                <span className="cs-composerIcon"><Icon name="role" size={15} /></span>
+                <span className="cs-composerLabel"><Icon name="role" size={13} /> Bot</span>
                 <select
                   className="cs-composerSelect"
                   aria-label="选择 Bot"
@@ -460,7 +493,7 @@ export function createCreatePages(React: any, core: any) {
                 </select>
               </label>
               <div className="cs-composerField">
-                <span className="cs-composerIcon"><Icon name="platform" size={15} /></span>
+                <span className="cs-composerLabel"><Icon name="platform" size={13} /> 平台</span>
                 <div className="cs-channelPicker" role="group" aria-label="选择交付平台">
                   {channels.map(channel => {
                     const active = selectedChannelIds.includes(channel.id);
@@ -524,6 +557,7 @@ export function createCreatePages(React: any, core: any) {
             </div>
           </div>
         </form>
+        ) : null}
 
         {!modelReady ? (
           <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
@@ -583,7 +617,7 @@ export function createCreatePages(React: any, core: any) {
                       </div>
                       <div className="cs-sessionActions">
                         {!archived && creation.brief && !creation.executionSessionId ? (
-                          <button type="button" className="cs-btn cs-btn--sm" onClick={() => reviewBrief(creation.id)}>审阅任务书</button>
+                          <button type="button" className="cs-btn cs-btn--sm cs-btn--primary" onClick={() => reviewBrief(creation.id)}>审阅任务书</button>
                         ) : null}
                         {creation.executionSessionId ? (
                           <button

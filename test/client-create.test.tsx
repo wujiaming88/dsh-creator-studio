@@ -18,6 +18,31 @@ function setup(snapshot = uiSnapshot()) {
 }
 
 describe('CreatePage composer', () => {
+  it('separates pending review from a new composition without losing in-progress input', () => {
+    const snapshot = uiSnapshot();
+    addCreation(snapshot, { brief: uiBrief({ title: '待确认的版式测试任务书' }) });
+    setup(snapshot);
+
+    // A pending brief owns the first screen; the composer is not stacked underneath it.
+    expect((screen.getByLabelText('任务书标题') as HTMLInputElement).value).toBe('待确认的版式测试任务书');
+    expect(screen.queryByLabelText('创作想法')).toBeNull();
+    expect(screen.getByRole('button', { name: '待确认1' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: '新创作' }));
+    expect(screen.getByLabelText('创作想法')).toBeTruthy();
+    expect(screen.queryByLabelText('任务书标题')).toBeNull();
+    expect(screen.getByText('Bot', { selector: '.cs-composerLabel' })).toBeTruthy();
+    expect(screen.getByText('平台', { selector: '.cs-composerLabel' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '还没写完的新想法' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '待确认1' }));
+    expect(screen.getByLabelText('任务书标题')).toBeTruthy();
+    expect(screen.queryByLabelText('创作想法')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '新创作' }));
+    expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('还没写完的新想法');
+  });
+
   it('starts a brief session from idea + role + channels and opens the native session', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);

@@ -42,18 +42,18 @@ describe('App shell and navigation', () => {
     api.snapshot.mockReturnValueOnce(request.promise);
     render(<ui.App __api={api} />);
     expect(screen.getByText('正在打开本地工作区')).toBeTruthy();
-    expect(screen.getByText('读取岗位、Skill 与会话…')).toBeTruthy();
+    expect(screen.getByText('读取 Bot、Skill 与会话…')).toBeTruthy();
     request.resolve(snapshot);
     await screen.findByRole('heading', { name: '创作' });
     expect(screen.getByRole('button', { name: '返回创作入口' })).toBeTruthy();
     expect(screen.getByText('仅本机')).toBeTruthy();
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');
-    expect(navButton('岗位').getAttribute('aria-current')).toBeNull();
+    expect(navButton('Bot').getAttribute('aria-current')).toBeNull();
 
-    fireEvent.click(navButton('岗位'));
-    expect(screen.getByRole('heading', { name: '岗位' })).toBeTruthy();
-    expect(navButton('岗位').getAttribute('aria-current')).toBe('page');
-    expect(screen.getByText('岗位', { selector: '.cs-crumbCurrent' })).toBeTruthy();
+    fireEvent.click(navButton('Bot'));
+    expect(screen.getByRole('heading', { name: 'Bot' })).toBeTruthy();
+    expect(navButton('Bot').getAttribute('aria-current')).toBe('page');
+    expect(screen.getByText('Bot', { selector: '.cs-crumbCurrent' })).toBeTruthy();
 
     fireEvent.click(navButton(/^Skill/));
     expect(screen.getByRole('heading', { name: 'Skill' })).toBeTruthy();
@@ -69,7 +69,7 @@ describe('App shell and navigation', () => {
     addCreation(snapshot, { brief: uiBrief() });
     const fresh = createClientPlugin(React);
     render(<fresh.App __api={makeApi(snapshot)} __view="roles" />);
-    expect(await screen.findByRole('heading', { name: '岗位' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Bot' })).toBeTruthy();
     expect(navButton('创作 1').getAttribute('aria-label')).toBe('创作 1');
     const dirtyCount = snapshot.skills.filter(isSkillDraftChanged).length;
     expect(dirtyCount).toBeGreaterThan(0);

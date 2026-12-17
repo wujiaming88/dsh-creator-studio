@@ -63,9 +63,9 @@ async function main(): Promise<void> {
     await measure('role.save', 40, 150, index => engine.dispatch({
       type: 'role.save',
       payload: {
-        name: `性能岗位 ${index + 1}`,
-        description: '用于本地性能基准的领域岗位。',
-        instructions: '你是这个领域的主理人。先澄清问题，再给出可以验证的判断。',
+        name: `性能 Bot ${index + 1}`,
+        description: '用于本地性能基准的领域 Bot。',
+        instructions: '你是这个领域的协作 Bot。先澄清问题，再给出可以验证的判断。',
         skillIds: ['skill-source-check'],
         execution: { environmentId: 'dsh', agentId: null },
       },

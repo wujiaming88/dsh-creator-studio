@@ -1,15 +1,17 @@
 # 雕龙阁 · Creator Studio
 
-一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域岗位、可复用 Skill、渠道上下文、任务书确认与执行会话放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
+一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、渠道上下文、任务书确认与执行会话放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2` · 数据结构 v6 · v0.3.0。
+适配 DSH `0.3.0-rc.2` · 数据结构 v6 · v0.3.1。
+
+v0.3.1 起产品统一使用 **Bot**（协同创作的领域助手）这一称谓；内部 `RoleProfile / roleId / roles` 持久化字段保持不变，现有 v0.3.0 数据无需重置。
 
 ![雕龙阁：会话式创作入口](docs/screenshots/v03-create.png)
 
 ## 主要能力
 
-- **两段式创作**：写下想法与背景、选择岗位和渠道后，第一条真实 DSH 原生会话只负责和你把**任务书**打磨清楚；Agent 通过 `creator_studio_brief_save` 工具把 Markdown 任务书存回雕龙阁。你在待确认任务书卡里直接修改标题 / 正文，点「确认并开始创作」才会启动第二条真实会话。执行会话带入已确认任务书、岗位设定、binding Skill 的 **stable** 正文、渠道自然语言上下文与完整工作方式；之后的创作、自审、修订、定稿确认都在同一会话里继续。
-- **岗位是领域主理人**：设定领域简介、领域设定（instructions）、要用的 Skill 与 DSH Agent preset；卡片显示绑定的 Skills 与当前环境。岗位可增删改。
+- **两段式创作**：写下想法与背景、选择 Bot 和渠道后，第一条真实 DSH 原生会话只负责和你把**任务书**打磨清楚；Agent 通过 `creator_studio_brief_save` 工具把 Markdown 任务书存回雕龙阁。你在待确认任务书卡里直接修改标题 / 正文，点「确认并开始创作」才会启动第二条真实会话。执行会话带入已确认任务书、Bot 设定、binding Skill 的 **stable** 正文、渠道自然语言上下文与完整工作方式；之后的创作、自审、修订、定稿确认都在同一会话里继续。
+- **Bot 是协作助手**：每个 Bot 有领域简介、领域设定（instructions）、要用的 Skill 与 DSH Agent preset；卡片显示绑定的 Skills 与当前环境。每次创作选一个 Bot 与它协作，Bot 可增删改。
 - **Agent Skills 标准文件夹**：每个 Skill 都必须符合 [agentskills.io 标准](https://agentskills.io/specification)：根目录 `SKILL.md`（YAML frontmatter 的 `name` / `description` + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源。Host 校验 slug 与 frontmatter `name` 一致、必填字段、标准外字段、路径安全与大小限制；Agent 工具只接受完整 `files` 数组并返回中文校验错误供重试。
 - **Skill 由 Agent 创作与迭代**：新建和迭代都启动一条 DSH 原生会话，Agent 用 `creator_studio_skill_save` 保存完整文件夹草稿。Studio **只读展示整个 Skill 文件夹**（文件树 + 原始文本预览），并提供发布 stable、回滚上一版、删除与 A/B 调试；UI 不提供名称 / 正文编辑表单。任务书 / 执行 / A/B 注入 stable 文件夹的 `SKILL.md` 与全部文本资源。
 - **能力边界**：Skill 仅支持 UTF-8 文本文件（最多 32 个、单文件 ≤64,000 字符、全目录 ≤256,000 字符），不保存二进制 / 图片 / PDF，也不执行 `scripts/`；产品不提供 Skill 文件夹导入 / 导出。

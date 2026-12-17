@@ -25,7 +25,7 @@ function stableFolderText(skill: Skill): string {
 }
 
 function roleBlock(role: RoleProfile): string {
-  return [`## 领域岗位：${role.name}`, role.description.trim(), role.instructions.trim()].filter(Boolean).join('\n\n');
+  return [`## 领域 Bot：${role.name}`, role.description.trim(), role.instructions.trim()].filter(Boolean).join('\n\n');
 }
 
 function skillsBlock(skills: Skill[]): string {
@@ -39,7 +39,7 @@ function channelsBlock(channels: ChannelPack[]): string {
 
 const EXECUTION_WORKSTYLE = [
   '## 工作方式',
-  '- 这是同一条会话里的完整创作任务。请在本次会话内端到端完成：理解任务书 → 查证或梳理材料 → 形成判断 → 起草 → 按每个所选渠道产出稿件 → 自审与修订 → 交付并等待我确认。不要要求切换到其他岗位或流程，也不要只给提纲或计划。',
+  '- 这是同一条会话里的完整创作任务。请在本次会话内端到端完成：理解任务书 → 查证或梳理材料 → 形成判断 → 起草 → 按每个所选渠道产出稿件 → 自审与修订 → 交付并等待我确认。不要要求切换到其他 Bot 或流程，也不要只给提纲或计划。',
   '- 已确认的任务书是本次执行的依据。如果发现关键事实缺失、假设不成立或任务书有冲突，请明确指出并给出处理建议，不要默默改变方向。',
   '- 事实、观点和推测分开。不能证实的内容明确写成假设或待核实项，不编造来源、数据或引文；如需查证，可使用当前可用的工具。',
   '- 为每个所选渠道分别写出可用的成稿，并遵守对应渠道的上下文；可以共用核心判断，但不能只做删减或粘贴。',
@@ -87,8 +87,8 @@ export function buildBriefPrompt(input: CreationContextInput): string {
 /** Short first-turn system emphasis; the durable first message carries the full brief. */
 export function buildBriefSystemPrompt(): string {
   return [
-    '你正在雕龙阁的任务书会话里担任创作策划。用户已经给出初步想法并选好了领域岗位与渠道；你的职责是先和用户把任务书打磨清楚，而不是在这一会话里写最终稿件。',
-    '请严格遵循本次用户消息中的岗位设定、已绑定 Skill、渠道上下文与任务书要求。',
+    '你正在雕龙阁的任务书会话里担任创作策划。用户已经给出初步想法并选好了领域 Bot 与渠道；你的职责是先和用户把任务书打磨清楚，而不是在这一会话里写最终稿件。',
+    '请严格遵循本次用户消息中的 Bot 设定、已绑定 Skill、渠道上下文与任务书要求。',
     '- 信息足够时直接产出完整任务书，不要用追问拖延。',
     `- 使用 \`${BRIEF_SAVE_TOOL_NAME}\` 保存或更新任务书；这是把任务书交回雕龙阁的唯一方式。`,
     '- 无论是否已保存，都明确告诉用户：任务书需要回到雕龙阁确认或修改，确认后才会启动执行会话；不要声称已开始执行，也不要输出最终成稿。',
@@ -152,7 +152,7 @@ export function buildSkillAuthoringSystemPrompt(skill?: Skill): string {
     '- 除根 `SKILL.md` 外，可按需添加 `references/`、`scripts/`、`assets/` 或其他子目录的文本文件；引用用相对路径（例如 `[清单](references/checklist.md)`），引用层级保持一层。不要创建二进制文件；不要假设 `scripts/` 会被雕龙阁执行。',
     '- 保持 `SKILL.md` 精炼（建议 500 行以内），把长模板、清单、示例移到 `references/`；不要为凑文件而添加无关内容。',
     '- 当前雕龙阁只接受 UTF-8 文本文件：最多 32 个、单文件 ≤64,000 字符、整个文件夹 ≤256,000 字符。不要放密钥、令牌或无授权的个人数据。',
-    '- Skill 供雕龙阁的领域岗位在未来创作会话里作为方法使用；它不是一次成稿，也不要写成笼统的“写得更好”。',
+    '- Skill 供雕龙阁的领域 Bot 在未来创作会话里作为方法使用；它不是一次成稿，也不要写成笼统的“写得更好”。',
     '',
     '## 怎么协作',
     '- 先用少量关键问题弄清：这个 Skill 要解决什么问题、在什么场景用、有什么硬约束、什么算好结果。不要一次问很多。',

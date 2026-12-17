@@ -22,7 +22,7 @@ describe('RolesPage and RoleEditorModal', () => {
     snapshot.roles[2].skillIds = [];
     snapshot.roles[3].execution.agentId = 'ghost-agent';
     render(<C.RolesPage snapshot={snapshot} runAction={vi.fn()} />);
-    expect(screen.getByRole('heading', { name: '岗位' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Bot' })).toBeTruthy();
     expect(screen.getByText('大模型研究')).toBeTruthy();
     expect(screen.getByText('调研 Agent')).toBeTruthy();
     expect(screen.getAllByText('默认 · 写作 Agent').length).toBeGreaterThan(0);
@@ -46,14 +46,14 @@ describe('RolesPage and RoleEditorModal', () => {
     const request = pendingAction<any>();
     const runAction = vi.fn(() => request.promise);
     render(<C.RolesPage snapshot={snapshot} runAction={runAction} />);
-    fireEvent.click(screen.getByRole('button', { name: '新建岗位' }));
+    fireEvent.click(screen.getByRole('button', { name: '新建 Bot' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    const save = () => screen.getByRole('button', { name: '保存岗位' });
+    const save = () => screen.getByRole('button', { name: '保存 Bot' });
     expect((save() as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '数据工程' } });
+    fireEvent.change(screen.getByLabelText('Bot 名称'), { target: { value: '数据工程' } });
     expect((save() as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('领域简介'), { target: { value: '讲清楚数据平台的工程实践。' } });
-    fireEvent.change(screen.getByLabelText('领域设定'), { target: { value: '你是数据工程领域的主理人。' } });
+    fireEvent.change(screen.getByLabelText('领域设定'), { target: { value: '你是数据工程领域的协作 Bot。' } });
     const source = screen.getByRole('checkbox', { name: /来源核查/ }) as HTMLInputElement;
     const review = screen.getByRole('checkbox', { name: /审稿红线/ }) as HTMLInputElement;
     expect(source.checked).toBe(false);
@@ -66,10 +66,10 @@ describe('RolesPage and RoleEditorModal', () => {
     fireEvent.click(save());
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(runAction).toHaveBeenCalledWith('role.save', {
-      name: '数据工程', description: '讲清楚数据平台的工程实践。', instructions: '你是数据工程领域的主理人。',
+      name: '数据工程', description: '讲清楚数据平台的工程实践。', instructions: '你是数据工程领域的协作 Bot。',
       skillIds: ['skill-review-gate', 'skill-source-check'],
       execution: { environmentId: 'dsh', agentId: null },
-    }, '岗位已创建。');
+    }, 'Bot 已创建。');
     expect(screen.getByRole('button', { name: /正在保存/ }).hasAttribute('disabled')).toBe(true);
     request.resolve({ snapshot, result: { roleId: 'new-role' } });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -81,16 +81,16 @@ describe('RolesPage and RoleEditorModal', () => {
     render(<C.RolesPage snapshot={snapshot} runAction={runAction} />);
     fireEvent.click(screen.getAllByRole('button', { name: '编辑设定' })[0]);
     const dialog = screen.getByRole('dialog');
-    expect((screen.getByLabelText('岗位名称') as HTMLInputElement).value).toBe('大模型研究');
+    expect((screen.getByLabelText('Bot 名称') as HTMLInputElement).value).toBe('大模型研究');
     expect((screen.getByLabelText('领域简介') as HTMLInputElement).value).toContain('追踪大模型能力');
     expect((screen.getByLabelText('领域设定') as HTMLTextAreaElement).value).toContain('大模型研究');
     expect((screen.getByRole('checkbox', { name: /来源核查/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole('checkbox', { name: /来源核查/ }));
-    fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '大模型研究组' } });
+    fireEvent.change(screen.getByLabelText('Bot 名称'), { target: { value: '大模型研究组' } });
     fireEvent.change(screen.getByLabelText('领域简介'), { target: { value: '更聚焦模型评测。' } });
     fireEvent.change(screen.getByLabelText('领域设定'), { target: { value: '更新后的领域设定。' } });
-    fireEvent.change(screen.getByLabelText('岗位 Agent'), { target: { value: 'researcher' } });
-    fireEvent.click(screen.getByRole('button', { name: '保存岗位' }));
+    fireEvent.change(screen.getByLabelText('Bot Agent'), { target: { value: 'researcher' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存 Bot' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(runAction.mock.calls[0][0]).toBe('role.save');
     expect(runAction.mock.calls[0][1]).toMatchObject({
@@ -98,11 +98,11 @@ describe('RolesPage and RoleEditorModal', () => {
       instructions: '更新后的领域设定。', execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
     expect(runAction.mock.calls[0][1].skillIds).not.toContain('skill-source-check');
-    expect(runAction.mock.calls[0][2]).toBe('岗位设定已更新。');
-    await waitFor(() => expect((screen.getByRole('button', { name: '保存岗位' }) as HTMLButtonElement).disabled).toBe(false));
+    expect(runAction.mock.calls[0][2]).toBe('Bot 设定已更新。');
+    await waitFor(() => expect((screen.getByRole('button', { name: '保存 Bot' }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBe(dialog);
 
-    fireEvent.click(screen.getByRole('button', { name: '保存岗位' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存 Bot' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(runAction).toHaveBeenCalledTimes(2);
 
@@ -117,11 +117,11 @@ describe('RolesPage and RoleEditorModal', () => {
     const runAction = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ snapshot, result: {} });
     render(<C.RolesPage snapshot={snapshot} runAction={runAction} />);
     fireEvent.click(screen.getAllByRole('button', { name: '编辑设定' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: '删除岗位' }));
-    await waitFor(() => expect(runAction).toHaveBeenCalledWith('role.delete', { roleId: 'role-llm-research' }, '岗位已删除。'));
-    await waitFor(() => expect((screen.getByRole('button', { name: '保存岗位' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: '删除 Bot' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('role.delete', { roleId: 'role-llm-research' }, 'Bot 已删除。'));
+    await waitFor(() => expect((screen.getByRole('button', { name: '保存 Bot' }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '删除岗位' }));
+    fireEvent.click(screen.getByRole('button', { name: '删除 Bot' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     cleanup();
@@ -129,9 +129,9 @@ describe('RolesPage and RoleEditorModal', () => {
     single.roles = [single.roles[0]];
     render(<C.RolesPage snapshot={single} runAction={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: '编辑设定' }));
-    const remove = screen.getByRole('button', { name: '删除岗位' }) as HTMLButtonElement;
+    const remove = screen.getByRole('button', { name: '删除 Bot' }) as HTMLButtonElement;
     expect(remove.disabled).toBe(true);
-    expect(remove.getAttribute('title')).toBe('至少保留一个岗位');
+    expect(remove.getAttribute('title')).toBe('至少保留一个 Bot');
   });
 
   it('shows empty states for roles or Skills, plus unavailable Agent catalog guidance', () => {
@@ -139,8 +139,8 @@ describe('RolesPage and RoleEditorModal', () => {
     emptyRoles.roles = [];
     const runAction = vi.fn();
     render(<C.RolesPage snapshot={emptyRoles} runAction={runAction} />);
-    expect(screen.getByText('还没有岗位')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: '新建岗位' })[0]);
+    expect(screen.getByText('还没有 Bot')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: '新建 Bot' })[0]);
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
 
@@ -153,7 +153,7 @@ describe('RolesPage and RoleEditorModal', () => {
     fireEvent.click(screen.getAllByRole('button', { name: '编辑设定' })[0]);
     expect(screen.getByText('目录暂不可用')).toBeTruthy();
     expect(screen.getByText(/还没有 Skill。先到 Skill 页/)).toBeTruthy();
-    expect((screen.getByLabelText('岗位 Agent') as HTMLSelectElement).value).toBe('ghost');
+    expect((screen.getByLabelText('Bot Agent') as HTMLSelectElement).value).toBe('ghost');
     expect(screen.getByRole('option', { name: 'ghost（当前配置）' })).toBeTruthy();
     expect(screen.getByRole('option', { name: '失效 Agent · 不可用' })).toBeTruthy();
   });

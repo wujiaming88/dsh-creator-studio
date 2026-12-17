@@ -1,16 +1,16 @@
 # AGENTS.md — 在雕龙阁（Creator Studio）仓库里工作
 
-本文件面向在此仓库里工作的编码 Agent 与贡献者。产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，把人设 / 角色统一称为 **岗位 / RoleProfile**，不要引入 “Bot” 作为本产品概念。
+本文件面向在此仓库里工作的编码 Agent 与贡献者。产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的「岗位」属于已过时的界面文案。
 
 产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要跟着改。
 
-## 当前产品（v0.3.0 / 数据 v6）
+## 当前产品（v0.3.1 / 数据 v6）
 
-v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + 岗位 / Skill / 渠道管理**：
+v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + Bot / Skill / 渠道管理**：
 
-1. **岗位**：领域主理人（`name / description / instructions / skillIds / execution`）。在管理表单里设定；创作时只选一位。绑定 Skill 的 stable 正文进入会话上下文。
+1. **Bot**：协同创作的领域助手（`name / description / instructions / skillIds / execution`）。在 Bot 页设定它的领域、协作方式与绑定 Skill；每次创作选一个 Bot，与它在一条 DSH 原生会话里协作。绑定 Skill 的 stable 文件夹进入会话上下文。
 2. **Skill**：符合 [Agent Skills 开放标准](https://agentskills.io/specification) 的可复用方法文件夹。每个 Skill 以 `<slug>/SKILL.md` 为必需入口（YAML frontmatter + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等相对路径的 UTF-8 文本资源。**新建与迭代都由 Agent 在原生 DSH 会话里完成**，通过全局工具 `creator_studio_skill_save` 提交完整 `files: [{path, content}]` 并调 `skill.agentSave` 写入草稿；UI 只读展示**整个文件夹**，并提供发布、回滚、删除与 A/B 调试，没有名称 / 正文编辑表单。发布 / 回滚仍由用户在 Studio 点击。
-3. **进行创作**：用户写想法（同时给背景、诉求、方向），选岗位与渠道 → `creation.start` 启动**任务书会话** → 用户回雕龙阁审阅 / 修改任务书 → 点「确认并开始创作」才启动**执行会话**。执行会话首条 user message 带入已确认任务书、岗位设定、stable Skills、渠道上下文与完整工作方式；创作、自审、修订与最终确认都在这一条原生会话里继续。Studio 不保存稿件、不做审稿 / 确认 / 导出 / 内容库 / 媒体。
+3. **进行创作**：用户写想法（同时给背景、诉求、方向），选 Bot 与渠道 → `creation.start` 启动**任务书会话** → 用户回雕龙阁审阅 / 修改任务书 → 点「确认并开始创作」才启动**执行会话**。执行会话首条 user message 带入已确认任务书、Bot 设定、stable Skills、渠道上下文与完整工作方式；创作、自审、修订与最终确认都在这一条原生会话里继续。Studio 不保存稿件、不做审稿 / 确认 / 导出 / 内容库 / 媒体。
 
 - **数据当前为 v6**（`StudioData.version = 6`）。只接受最新结构，不迁移旧数据；v5 或缺少当前字段的数据会被 `isStudioData` 拒绝并报 `CORRUPT_STATE`。
 - **写路径**：所有状态只通过 `StudioEngine.dispatch` 改变；快照返回独立副本、dispatch 串行、写盘成功后才提交。两个 Agent 工具：`creator_studio_brief_save` → `brief.submit`，`creator_studio_skill_save` → `skill.agentSave`。全局工具通过 Host `tools` 服务注册，不依赖 scoped setup。
@@ -18,8 +18,8 @@ v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + 岗位 / Skill / 
 - **两段式授权**：Agent 只能保存任务书草稿，**不能自行启动执行会话**；`creation.execute` 只能由用户确认 / 修改后触发。`brief.submit` 在已有执行会话后拒绝修改；`creation.execute` 对同一 creation 只允许一次。
 - **无旧主线**：不要恢复 project / workflow / run / review / approve / export / media / assets / template 等模型或接口。`src/host/llm.ts` 只负责读取 DSH 模型目录，不生成文本；`src/host/execution.ts` 只读取 Agent Preset 目录。
 - **模型**：`settings.textModel` 来自 `model.catalog`；未选择报 `MODEL_NOT_CONFIGURED`；没有 Agent Session bridge 报 `MODEL_UNAVAILABLE`；Agent Session 错误保留其 code；其他映射为 `MODEL_ERROR`。不静默回退到本地模板或一次性 LLM。
-- **岗位**字段为 `id, name, description, instructions, skillIds, revision, updatedAt, execution`；`execution = { environmentId: 'dsh', agentId: string | null }`（目前只支持 DSH；null = 默认 Agent）。颜色 / 首字由 name 派生。
-- **渠道**字段为 `id, name, platform, format, color, context, revision, updatedAt`；`context` 是纯自然语言并进入任务书与执行会话的渠道上下文，没有数字长度校验。至少保留一个岗位 / 一个渠道；仍被岗位绑定的 Skill 不可删除。
+- **Bot** 字段为 `id, name, description, instructions, skillIds, revision, updatedAt, execution`；`execution = { environmentId: 'dsh', agentId: string | null }`（目前只支持 DSH；null = 默认 Agent）。颜色 / 首字由 name 派生。
+- **渠道**字段为 `id, name, platform, format, color, context, revision, updatedAt`；`context` 是纯自然语言并进入任务书与执行会话的渠道上下文，没有数字长度校验。至少保留一个 Bot / 一个渠道；仍被 Bot 绑定的 Skill 不可删除。
 - **Skill 数据**：`id, slug, name, description, category, icon, color, draftFiles, stableVersion, stableHistory, versions[{version, files, note, createdAt}], updatedAt`。`slug` 是标准 `name` 与文件夹名（1-64 个小写 a-z / 0-9 / 单连字符，创建后不可变）；`name` 是 Studio 的中文显示标题；`description` 来自 SKILL.md frontmatter；`files` 只保存 UTF-8 文本（最多 32 个、单路径 ≤200、单文件 ≤64,000 字符、全目录 ≤256,000 字符；路径必须为 POSIX 相对路径）。`draftFiles` 与 `stableVersion` 分离；`stableHistory` 记录稳定指针栈；`versions` 永不覆盖；发布需整个文件夹草稿与 stable 不同；回滚只回上一稳定版；`skill.agentSave` 新建即 stable v1，之后只写 draftFiles 与可选显示元数据，不自动发布。A/B 通过真实 DSH Agent Session 做 A/B，可选用第三个 judge；不改写 Skill，不写回任何稿件。
 - **UI 控件优先**：减少说明文字、标签堆叠与长表单；用选择器 / 开关 / toggle / 徽章 / 适量图标表达。新增仅图标按钮必须有 `aria-label` 与 `title`；沿用 `core.Modal` 的可访问对话框契约。固定 **Retool · 暖炭与骨白** 浅色主题。
 
@@ -61,11 +61,11 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 | 路径 | 作用 |
 | --- | --- |
 | `src/index.ts` | Host 入口：取可选 `webServer / tools / agents / agentPresets / sessionTitle / llm / modelController`，注册两个全局工具与 HTTP prefix 路由 |
-| `src/shared/types.ts` | v6 数据模型：岗位、Skill、渠道、设置与 `CreationRecord`（任务书 + 会话 id）；无稿件 |
+| `src/shared/types.ts` | v6 数据模型：Bot、Skill、渠道、设置与 `CreationRecord`（任务书 + 会话 id）；无稿件 |
 | `src/shared/constants.ts` | API 前缀、产品名、两个工具名常量 |
 | `src/host/studio.ts` | `StudioEngine`：种子 / 校验 / 持久化 / 串行 dispatch，两段式 creation 与 Skill 动作 |
 | `src/host/skill-folder.ts` | Agent Skills 文件夹校验、规范化、比较与 prompt 渲染（SKILL.md frontmatter、路径与资源上限） |
-| `src/host/seed.ts` | v6 初始数据：4 个领域岗位、6 个写作 / 核实 Skills（符合标准的文件夹，含 references 示例）、3 个渠道 |
+| `src/host/seed.ts` | v6 初始数据：4 个领域 Bot、6 个写作 / 核实 Skills（符合标准的文件夹，含 references 示例）、3 个渠道 |
 | `src/host/agent-session.ts` | DSH 原生会话桥：A/B 一次性读取、任务书 / 执行 / 作者化的长驻 launch 与标题 |
 | `src/host/session-prompt.ts` | 任务书、执行、Skill 作者化三种首条 durable user message 与系统强调 |
 | `src/host/brief-tool.ts` / `skill-tool.ts` | 两个全局工具的定义、校验、调用 `engine.dispatch` |
@@ -73,7 +73,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 | `src/host/llm.ts` / `execution.ts` | 只读 DSH 模型目录 / Agent Preset 目录 |
 | `src/client/factory.tsx` | App shell、导航、runAction、刷新、`waitForNativeSession`、slot / sidebar 注册 |
 | `src/client/pages-create.tsx` | 创作 composer、待确认任务书审阅卡、最近会话列表 |
-| `src/client/pages-studio.tsx` | 岗位 / Skill / 模型与渠道管理、编辑弹窗、A/B 弹窗 |
+| `src/client/pages-studio.tsx` | Bot / Skill / 模型与渠道管理、编辑弹窗、A/B 弹窗 |
 | `src/client/core.tsx` / `styles.ts` | 共享控件与 Retool 主题 token / 全部 CSS |
 | `test/` | Vitest 自动化；`deterministic-model.ts` 是仅测试 / benchmark 用的确定性桥 |
 | `docs/screenshots/` | 已裁剪真实 DSH v0.3 窗口截图（仅当前版本） |
@@ -83,7 +83,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 
 1. **状态只通过 `StudioEngine.dispatch` 改变**；snapshot 返回独立副本；dispatch 串行，clone 后应用，写盘成功才提交，失败不污染状态。`model.catalog` 等只读动作与 `executionCatalog` 运行时目录不写入 `studio.json`。
 2. **Host 是校验最终关口**；UI disabled / tooltip 不替代引擎校验。`brief.submit` 是工具专用路径（不暴露给 UI），以 `briefSessionId` 找 creation；`creation.execute` 只能由用户确认 / 修改后触发。
-3. **两段式生命周期**：`creation.start` → 写 `CreationRecord(brief:null, briefSessionId)` → `brief.submit` 保存草稿（可重复覆盖）→ 用户点击「确认并开始创作」→ `creation.execute` 重新读取**当前**岗位 / 渠道 / 文本模型 / stable Skills → 写 `executionSessionId` / `executionAgentPreset` / `executedAt`。之后 `brief.submit` 与该 creation 的第二次 execute 都被拒绝。执行后内容留在原生会话里，不写回 Studio。
+3. **两段式生命周期**：`creation.start` → 写 `CreationRecord(brief:null, briefSessionId)` → `brief.submit` 保存草稿（可重复覆盖）→ 用户点击「确认并开始创作」→ `creation.execute` 重新读取**当前** Bot / 渠道 / 文本模型 / stable Skills → 写 `executionSessionId` / `executionAgentPreset` / `executedAt`。之后 `brief.submit` 与该 creation 的第二次 execute 都被拒绝。执行后内容留在原生会话里，不写回 Studio。
 4. **Agent Session 错误映射**：预设不可用 `AGENT_PRESET_UNAVAILABLE`；建会话 / 工作目录失败 `SESSION_CREATE_FAILED`；A/B 运行失败 `SESSION_FAILED`；中断 `SESSION_ABORTED`；空结果 `EMPTY_RESPONSE`；launch 后 follow-up 失败 `SESSION_START_FAILED`；judge 输出不合法 `MODEL_OUTPUT_INVALID`。session 出错不创建新的 creation / 不标记执行已启动。
 5. **Skill 文件夹与 Agent Skills 标准**：Host `src/host/skill-folder.ts` 是唯一标准校验器；任何 `files` 写入都必须通过 `prepareSkillFolder`：必需根 `SKILL.md`、frontmatter 仅允许 `name/description/license/compatibility/metadata/allowed-tools`、`name` 必须等于 slug 并遵守命名规则、description 1-1024 字符、compatibility ≤500、metadata 为字符串映射、allowed-tools 为字符串、正文非空；未知字段与缺少 `SKILL.md` 均 `VALIDATION_ERROR`。Prompt 按文件夹渲染 stable Skills（`SKILL.md` + 所有文本资源），A/B 也使用整个文件夹；执行时只注入 stable，不泄露 draft。`draftFiles` 与 `stable` 分离；`publish` 只在文件夹有差异时递增版本并追加 `stableHistory`；`rollback` 只能回上一稳定版并还原 `draftFiles`；`skill.agentSave` 唯一 Agent 写入路径（新建需 slug、显示 name 与 files，stable=v1=draftFiles；之后只改 draftFiles / 显示 name/category，slug 不可变且每次必须提交完整 files）。`skill.compare` 用 A/B（+ 可选 judge）真实会话输出与 usage，不写回 Skill。官方标准：<https://agentskills.io/specification>；本项目不执行 scripts/、不保存二进制文件。
 6. **数据目录**：`studioRoot` 默认 `$DSH_PROFILE_DIR/data/creator-studio`（profile 模式）否则 `~/.dsh/creator-studio`；状态文件 `studio.json` 是 `version: 6`；原生会话工作目录在 `<root>/sessions/<session-id>`；所有测试 / benchmark 用 `mkdtemp`。不写旧版本迁移 / 兼容补齐。

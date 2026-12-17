@@ -40,13 +40,17 @@ export interface RoleExecution {
   agentId: string | null;
 }
 
-/** 领域主理人：一个岗位负责一个领域的一件事，并在一条 DSH 会话里端到端完成。 */
+/**
+ * 领域 Bot：用户每次创作选择一个 Bot，与它在一条 DSH 会话里协作完成。
+ * 内部类型 / JSON 字段沿用 RoleProfile / roleId / roles，保持对已发布 v0.3.x 数据的兼容；
+ * 对用户统一称 Bot。
+ */
 export interface RoleProfile {
   id: string;
   name: string;
-  /** 领域简介：在创作入口与岗位卡里帮助用户选择。 */
+  /** 领域简介：在创作入口与 Bot 卡里帮助用户选择。 */
   description: string;
-  /** 领域设定：这个岗位是谁、关心什么、如何工作；完整进入会话上下文。 */
+  /** 领域设定：这个 Bot 的协作专长、关注点与工作边界；完整进入会话上下文。 */
   instructions: string;
   skillIds: string[];
   revision: number;
@@ -117,7 +121,7 @@ export interface TaskBrief {
 
 /**
  * 一次创作的会话链路：先由任务书会话生成任务书，用户确认/修改后，
- * 再启动携带岗位设定与 stable Skill 的执行会话。这里只记录会话与任务书，
+ * 再启动携带 Bot 设定与 stable Skill 的执行会话。这里只记录会话与任务书，
  * 不保存任何最终稿件。
  */
 export interface CreationRecord {

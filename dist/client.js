@@ -1677,7 +1677,7 @@
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-briefIntro", children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "cs-eyebrow", children: "\u5F85\u786E\u8BA4 \xB7 \u4EFB\u52A1\u4E66" }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "cs-briefTitle", children: "\u5148\u786E\u8BA4\u8FD9\u6B21\u8981\u505A\u4EC0\u4E48" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "cs-briefSub", children: "\u8FD9\u662F\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u7684\u4EA7\u51FA\u3002\u4F60\u53EF\u4EE5\u76F4\u63A5\u4FEE\u6539\uFF1B\u786E\u8BA4\u540E\u624D\u4F1A\u542F\u52A8\u6267\u884C\u4F1A\u8BDD\uFF0C\u5E76\u5E26\u4E0A\u5C97\u4F4D\u8BBE\u5B9A\u3001stable Skill \u4E0E\u6E20\u9053\u4E0A\u4E0B\u6587\u3002" })
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "cs-briefSub", children: "\u8FD9\u662F\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u7684\u4EA7\u51FA\u3002\u4F60\u53EF\u4EE5\u76F4\u63A5\u4FEE\u6539\uFF1B\u786E\u8BA4\u540E\u624D\u4F1A\u542F\u52A8\u6267\u884C\u4F1A\u8BDD\uFF0C\u5E76\u5E26\u4E0A Bot \u8BBE\u5B9A\u3001stable Skill \u4E0E\u6E20\u9053\u4E0A\u4E0B\u6587\u3002" })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-briefWho", children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RoleAvatar, { role: { name: creation.roleName } }),
@@ -1814,7 +1814,7 @@
           {
             eyebrow: "\u4F1A\u8BDD\u5F0F\u521B\u4F5C",
             title: "\u521B\u4F5C",
-            subtitle: "\u5199\u4E0B\u4F60\u7684\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u548C\u65B9\u5411\uFF0C\u9009\u4E00\u4F4D\u9886\u57DF\u5C97\u4F4D\u3002\u5B83\u4F1A\u5148\u4EA7\u51FA\u4EFB\u52A1\u4E66\uFF0C\u7B49\u4F60\u786E\u8BA4\u6216\u4FEE\u6539\u540E\uFF0C\u518D\u542F\u52A8\u771F\u6B63\u7684\u521B\u4F5C\u4F1A\u8BDD\u3002"
+            subtitle: "\u5199\u4E0B\u4F60\u7684\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u548C\u65B9\u5411\uFF0C\u9009\u4E00\u4E2A Bot \u6765\u534F\u4F5C\u3002\u5B83\u4F1A\u5148\u4EA7\u51FA\u4EFB\u52A1\u4E66\uFF0C\u7B49\u4F60\u786E\u8BA4\u6216\u4FEE\u6539\u540E\uFF0C\u518D\u542F\u52A8\u771F\u6B63\u7684\u521B\u4F5C\u4F1A\u8BDD\u3002"
           }
         ),
         pending.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "cs-briefArea", children: [
@@ -1882,17 +1882,17 @@
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "cs-composerField", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-composerLabel", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Icon, { name: "role", size: 14 }),
-                  " \u5C97\u4F4D"
+                  " Bot"
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
                   "select",
                   {
                     className: "cs-composerSelect",
-                    "aria-label": "\u9009\u62E9\u5C97\u4F4D",
+                    "aria-label": "\u9009\u62E9 Bot",
                     value: role?.id ?? "",
                     onChange: (event) => setRoleId(event.target.value),
                     disabled: !roles.length,
-                    children: roles.length ? roles.map((item) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: item.id, children: item.name }, item.id)) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "", children: "\u8FD8\u6CA1\u6709\u5C97\u4F4D" })
+                    children: roles.length ? roles.map((item) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: item.id, children: item.name }, item.id)) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "", children: "\u8FD8\u6CA1\u6709 Bot" })
                   }
                 )
               ] }),
@@ -2067,12 +2067,12 @@
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
           PageHeading,
           {
-            eyebrow: "\u9886\u57DF\u4E3B\u7406\u4EBA",
-            title: "\u5C97\u4F4D",
-            subtitle: "\u4E00\u4E2A\u5C97\u4F4D = \u4E00\u4E2A\u9886\u57DF\u7684\u8BBE\u5B9A + \u5B83\u8981\u7528\u7684 Skill\u3002\u521B\u4F5C\u65F6\u53EA\u9009\u4E00\u4F4D\uFF0C\u7531\u5B83\u5728\u4E00\u6761\u4F1A\u8BDD\u91CC\u8D1F\u8D23\u5230\u5E95\u3002",
+            eyebrow: "\u534F\u4F5C Bot",
+            title: "Bot",
+            subtitle: "\u4E00\u4E2A Bot = \u4E00\u4E2A\u9886\u57DF\u7684\u8BBE\u5B9A + \u5B83\u8981\u7528\u7684 Skill\u3002\u6BCF\u6B21\u521B\u4F5C\u9009\u4E00\u4E2A Bot\uFF0C\u8BA9\u5B83\u5728\u4E00\u6761\u4F1A\u8BDD\u91CC\u4E0E\u4F60\u534F\u4F5C\u5230\u5E95\u3002",
             actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setEditing(null), children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 16 }),
-              " \u65B0\u5EFA\u5C97\u4F4D"
+              " \u65B0\u5EFA Bot"
             ] })
           }
         ),
@@ -2128,11 +2128,11 @@
           ] }, role.id);
         }) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "role", size: 22 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u5C97\u4F4D" }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: "\u65B0\u5EFA\u4E00\u4E2A\u9886\u57DF\u5C97\u4F4D\uFF0C\u7ED9\u5B83\u8BBE\u5B9A\u548C Skill\uFF0C\u5C31\u80FD\u5F00\u59CB\u521B\u4F5C\u3002" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709 Bot" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyText", children: "\u65B0\u5EFA\u4E00\u4E2A\u9886\u57DF Bot\uFF0C\u7ED9\u5B83\u8BBE\u5B9A\u548C Skill\uFF0C\u5C31\u80FD\u548C\u5B83\u4E00\u8D77\u521B\u4F5C\u3002" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setEditing(null), children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "plus", size: 15 }),
-            " \u65B0\u5EFA\u5C97\u4F4D"
+            " \u65B0\u5EFA Bot"
           ] })
         ] }),
         editing !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
@@ -2175,22 +2175,22 @@
           execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: agentId || null }
         };
         if (role) payload.roleId = role.id;
-        const response = await runAction("role.save", payload, role ? "\u5C97\u4F4D\u8BBE\u5B9A\u5DF2\u66F4\u65B0\u3002" : "\u5C97\u4F4D\u5DF2\u521B\u5EFA\u3002");
+        const response = await runAction("role.save", payload, role ? "Bot \u8BBE\u5B9A\u5DF2\u66F4\u65B0\u3002" : "Bot \u5DF2\u521B\u5EFA\u3002");
         if (response) onClose();
         else setWorking(false);
       }
       async function remove() {
         if (working || !role || !canDelete) return;
         setWorking(true);
-        const response = await runAction("role.delete", { roleId: role.id }, "\u5C97\u4F4D\u5DF2\u5220\u9664\u3002");
+        const response = await runAction("role.delete", { roleId: role.id }, "Bot \u5DF2\u5220\u9664\u3002");
         if (response) onClose();
         else setWorking(false);
       }
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
         Modal,
         {
-          title: role ? `\u7F16\u8F91\u5C97\u4F4D \xB7 ${role.name}` : "\u65B0\u5EFA\u5C97\u4F4D",
-          subtitle: "\u8BBE\u5B9A\u8FD9\u4E2A\u9886\u57DF\u4E3B\u7406\u4EBA\u662F\u8C01\u3001\u5173\u6CE8\u4EC0\u4E48\uFF0C\u4EE5\u53CA\u5B83\u8981\u5E26\u4E0A\u54EA\u4E9B Skill\u3002",
+          title: role ? `\u7F16\u8F91 Bot \xB7 ${role.name}` : "\u65B0\u5EFA Bot",
+          subtitle: "\u8BBE\u5B9A\u8FD9\u4E2A Bot \u7684\u9886\u57DF\u3001\u5173\u6CE8\u70B9\u4E0E\u5DE5\u4F5C\u65B9\u5F0F\uFF0C\u4EE5\u53CA\u5B83\u8981\u5E26\u4E0A\u54EA\u4E9B Skill\u3002",
           onClose,
           onSubmit: submit,
           wide: true,
@@ -2203,24 +2203,24 @@
                 style: { marginRight: "auto" },
                 onClick: remove,
                 disabled: working || !canDelete,
-                title: !canDelete ? "\u81F3\u5C11\u4FDD\u7559\u4E00\u4E2A\u5C97\u4F4D" : "\u5220\u9664\u8FD9\u4E2A\u5C97\u4F4D",
+                title: !canDelete ? "\u81F3\u5C11\u4FDD\u7559\u4E00\u4E2A Bot" : "\u5220\u9664\u8FD9\u4E2A Bot",
                 children: [
                   /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "trash", size: 14 }),
-                  " \u5220\u9664\u5C97\u4F4D"
+                  " \u5220\u9664 Bot"
                 ]
               }
             ) : null,
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "cs-btn", onClick: onClose, disabled: working, children: "\u53D6\u6D88" }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "submit", className: "cs-btn cs-btn--primary", disabled: working || !name.trim() || !instructions.trim(), children: [
               working ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-spinner", style: { width: 14, height: 14 } }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "check", size: 15 }),
-              working ? "\u6B63\u5728\u4FDD\u5B58\u2026" : "\u4FDD\u5B58\u5C97\u4F4D"
+              working ? "\u6B63\u5728\u4FDD\u5B58\u2026" : "\u4FDD\u5B58 Bot"
             ] })
           ] }),
           children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5C97\u4F4D\u540D\u79F0" }),
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: name, onChange: (event) => setName(event.target.value), placeholder: "\u4F8B\u5982\uFF1A\u5927\u6A21\u578B\u7814\u7A76", "aria-label": "\u5C97\u4F4D\u540D\u79F0" })
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "Bot \u540D\u79F0" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: name, onChange: (event) => setName(event.target.value), placeholder: "\u4F8B\u5982\uFF1A\u5927\u6A21\u578B\u7814\u7A76", "aria-label": "Bot \u540D\u79F0" })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u9886\u57DF\u7B80\u4ECB" }),
@@ -2235,16 +2235,16 @@
                   className: "cs-textarea",
                   value: instructions,
                   onChange: (event) => setInstructions(event.target.value),
-                  placeholder: "\u4F60\u662F\u8FD9\u4E2A\u9886\u57DF\u7684\u4E3B\u7406\u4EBA\u3002\u4F60\u957F\u671F\u5173\u6CE8\u4EC0\u4E48\u3001\u5982\u4F55\u5224\u65AD\u3001\u6709\u4EC0\u4E48\u8FB9\u754C\u2026\u2026",
+                  placeholder: "\u8FD9\u4E2A Bot \u662F\u54EA\u4E2A\u9886\u57DF\u7684\u534F\u4F5C\u52A9\u624B\uFF1F\u5B83\u957F\u671F\u5173\u6CE8\u4EC0\u4E48\u3001\u5982\u4F55\u5224\u65AD\u3001\u6709\u4EC0\u4E48\u8FB9\u754C\u2026\u2026",
                   "aria-label": "\u9886\u57DF\u8BBE\u5B9A",
                   style: { minHeight: 170 }
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u8FD9\u6BB5\u8BBE\u5B9A\u4E0E\u7ED1\u5B9A\u7684 stable Skill \u4E00\u8D77\u8FDB\u5165\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u548C\u6267\u884C\u4F1A\u8BDD\uFF0C\u662F\u5C97\u4F4D\u7684\u957F\u671F\u8EAB\u4EFD\u3002" })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u8FD9\u6BB5\u8BBE\u5B9A\u4E0E\u7ED1\u5B9A\u7684 stable Skill \u4E00\u8D77\u8FDB\u5165\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u548C\u6267\u884C\u4F1A\u8BDD\uFF0C\u662F Bot \u7684\u957F\u671F\u534F\u4F5C\u80CC\u666F\u3002" })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "Agent Preset" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("select", { className: "cs-select", value: agentId, "aria-label": "\u5C97\u4F4D Agent", onChange: (event) => setAgentId(event.target.value), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("select", { className: "cs-select", value: agentId, "aria-label": "Bot Agent", onChange: (event) => setAgentId(event.target.value), children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "", children: defaultAgent ? `\u9ED8\u8BA4 Agent \xB7 ${defaultAgent.name}` : "\u9ED8\u8BA4 Agent" }),
                 agents.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("option", { value: item.id, disabled: Boolean(item.broken), children: [
                   item.name,
@@ -2255,7 +2255,7 @@
                   "\uFF08\u5F53\u524D\u914D\u7F6E\uFF09"
                 ] }) : null
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u7559\u7A7A\u8DDF\u968F DSH \u9ED8\u8BA4 Agent\uFF1B\u8FD9\u91CC\u53EA\u6539\u53D8\u8FD9\u4E2A\u5C97\u4F4D\u542F\u52A8\u7684\u4F1A\u8BDD\uFF0C\u4E0D\u6539\u53D8\u5176\u4ED6\u4F1A\u8BDD\u3002" })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u7559\u7A7A\u8DDF\u968F DSH \u9ED8\u8BA4 Agent\uFF1B\u8FD9\u91CC\u53EA\u6539\u53D8\u8FD9\u4E2A Bot \u542F\u52A8\u7684\u4F1A\u8BDD\uFF0C\u4E0D\u6539\u53D8\u5176\u4ED6\u4F1A\u8BDD\u3002" })
             ] }),
             !environment?.available || environment?.message ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: environment?.message ?? "\u5F53\u524D DSH Agent \u76EE\u5F55\u4E0D\u53EF\u7528\u3002" }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-field", children: [
@@ -2282,7 +2282,7 @@
                   skill.id
                 );
               }) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u8FD8\u6CA1\u6709 Skill\u3002\u5148\u5230 Skill \u9875\u8BA9 Agent \u901A\u8FC7\u5BF9\u8BDD\u521B\u5EFA\u4E00\u4E2A\uFF0C\u518D\u56DE\u6765\u7ED1\u5B9A\u3002" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u521B\u4F5C\u65F6\u5C97\u4F4D\u4F1A\u5E26\u4E0A\u7ED1\u5B9A Skill \u7684 stable \u6B63\u6587\u3002\u60F3\u6539 Skill\uFF0C\u8BF7\u5230 Skill \u9875\u548C Agent \u8FED\u4EE3\u5E76\u53D1\u5E03\u3002" })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u521B\u4F5C\u65F6 Bot \u4F1A\u5E26\u4E0A\u7ED1\u5B9A Skill \u7684 stable \u6B63\u6587\u3002\u60F3\u6539 Skill\uFF0C\u8BF7\u5230 Skill \u9875\u548C Agent \u8FED\u4EE3\u5E76\u53D1\u5E03\u3002" })
             ] })
           ]
         }
@@ -2520,7 +2520,7 @@
                     onClick: () => setDeleteTarget(selected),
                     disabled: Boolean(bound),
                     "aria-label": "\u5220\u9664 Skill",
-                    title: bound ? `\u4ECD\u88AB\u5C97\u4F4D\u300C${bound.name}\u300D\u4F7F\u7528\uFF0C\u5148\u5728\u5C97\u4F4D\u91CC\u89E3\u7ED1` : "\u5220\u9664\u8FD9\u4E2A Skill",
+                    title: bound ? `\u4ECD\u88AB Bot\u300C${bound.name}\u300D\u4F7F\u7528\uFF0C\u5148\u5728 Bot \u9875\u89E3\u7ED1` : "\u5220\u9664\u8FD9\u4E2A Skill",
                     children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "trash", size: 14 })
                   }
                 )
@@ -2529,9 +2529,9 @@
             draftChanged ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inlineNotice cs-inlineNotice--info", role: "status", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "info", size: 15 }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { children: [
-                "\u8349\u7A3F\u4E0E stable \u4E0D\u540C\u3002\u5C97\u4F4D\u4ECD\u5728\u4F7F\u7528 stable v",
+                "\u8349\u7A3F\u4E0E stable \u4E0D\u540C\u3002Bot \u4ECD\u5728\u4F7F\u7528 stable v",
                 selected.stableVersion,
-                "\uFF1B\u53D1\u5E03\u540E\uFF0C\u65B0\u8349\u7A3F\u624D\u4F1A\u6210\u4E3A\u7ED1\u5B9A\u5C97\u4F4D\u4F7F\u7528\u7684\u65B9\u6CD5\u3002"
+                "\uFF1B\u53D1\u5E03\u540E\uFF0C\u65B0\u8349\u7A3F\u624D\u4F1A\u6210\u4E3A\u7ED1\u5B9A Bot \u4F7F\u7528\u7684\u65B9\u6CD5\u3002"
               ] })
             ] }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillContentHead", children: [
@@ -2618,7 +2618,7 @@
           ConfirmDialog,
           {
             title: `\u5220\u9664 Skill \xB7 ${deleteTarget.name}`,
-            message: "\u5220\u9664\u540E\u4E0D\u80FD\u6062\u590D\uFF0C\u7ED1\u5B9A\u4E86\u5B83\u7684\u5C97\u4F4D\u4E5F\u4F1A\u5931\u53BB\u8FD9\u9879 Skill\u3002",
+            message: "\u5220\u9664\u540E\u4E0D\u80FD\u6062\u590D\uFF0C\u7ED1\u5B9A\u4E86\u5B83\u7684 Bot \u4E5F\u4F1A\u5931\u53BB\u8FD9\u9879 Skill\u3002",
             onCancel: () => setDeleteTarget(null),
             onConfirm: () => {
               void remove(deleteTarget);
@@ -4603,7 +4603,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   var import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
   var NAV_ITEMS = [
     { key: "create", label: "\u521B\u4F5C", icon: "sparkle" },
-    { key: "roles", label: "\u5C97\u4F4D", icon: "role" },
+    { key: "roles", label: "Bot", icon: "role" },
     { key: "skills", label: "Skill", icon: "skill" },
     { key: "capabilities", label: "\u6A21\u578B\u4E0E\u6E20\u9053", icon: "capability" }
   ];
@@ -4835,7 +4835,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-loadingScreen", role: "status", "aria-live": "polite", children: loading ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-spinner" }),
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-loadingTitle", children: "\u6B63\u5728\u6253\u5F00\u672C\u5730\u5DE5\u4F5C\u533A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-loadingText", children: "\u8BFB\u53D6\u5C97\u4F4D\u3001Skill \u4E0E\u4F1A\u8BDD\u2026" })
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-loadingText", children: "\u8BFB\u53D6 Bot\u3001Skill \u4E0E\u4F1A\u8BDD\u2026" })
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-loadError", children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-emptyIcon", style: { margin: "0 auto 13px" }, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Icon, { name: "alert", size: 21 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-loadingTitle", children: "\u6CA1\u80FD\u6253\u5F00\u5DE5\u4F5C\u533A" }),

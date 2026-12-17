@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import { makeStudioFixture, type StudioFixture } from './support';
 
@@ -95,6 +95,21 @@ describe('FlowsPage', () => {
     expect(screen.getByText('系统导出闸门')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '下移步骤' })).toBeNull();
   });
+
+  it('shows the execution binding inherited from the selected role and never binds a workflow step directly', () => {
+    const snapshot = structuredClone(fx.rich);
+    snapshot.roles.find(role => role.id === 'role-editor')!.execution = { environmentId: 'dsh', agentId: 'researcher' };
+    render(<C.FlowsPage snapshot={snapshot} onOpenProject={vi.fn()} onNewProject={vi.fn()} runAction={vi.fn()} />);
+    const binding = screen.getByLabelText('节点执行绑定');
+    expect(within(binding).getByText('DSH')).toBeTruthy();
+    expect(within(binding).getByText('默认 · 写作 Agent')).toBeTruthy();
+    expect(within(binding).getByText(/继承自岗位「调研编辑」/)).toBeTruthy();
+    expect(screen.queryByLabelText('步骤执行环境')).toBeNull();
+    expect(screen.queryByLabelText('步骤 Agent')).toBeNull();
+    fireEvent.change(screen.getByLabelText('步骤岗位'), { target: { value: 'role-editor' } });
+    expect(within(screen.getByLabelText('节点执行绑定')).getByText(/继承自岗位「主编」/)).toBeTruthy();
+    expect(within(screen.getByLabelText('节点执行绑定')).getByText('调研 Agent')).toBeTruthy();
+  });
 });
 
 describe('RolesPage', () => {
@@ -112,6 +127,9 @@ describe('RolesPage', () => {
     fireEvent.change(screen.getByLabelText('岗位标签'), { target: { value: '测试职责' } });
     fireEvent.change(screen.getByLabelText('岗位说明'), { target: { value: '测试说明' } });
     fireEvent.change(screen.getByLabelText('岗位指令'), { target: { value: '先看简报。' } });
+    expect((screen.getByLabelText('岗位执行环境') as HTMLSelectElement).value).toBe('dsh');
+    expect((screen.getByLabelText('岗位 Agent') as HTMLSelectElement).value).toBe('');
+    fireEvent.change(screen.getByLabelText('岗位 Agent'), { target: { value: 'researcher' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /来源核查/ }));
     fireEvent.change(screen.getByLabelText('岗位工具'), { target: { value: '母稿编辑\n来源卡,母稿编辑' } });
     fireEvent.click(save);
@@ -124,17 +142,43 @@ describe('RolesPage', () => {
       instructions: '先看简报。',
       skillIds: ['skill-source-check'],
       tools: ['母稿编辑', '来源卡', '母稿编辑'],
+      execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
     expect(runAction.mock.calls[0][1]).not.toHaveProperty('id');
 
     fireEvent.click(screen.getAllByRole('button', { name: /编辑/ })[0]);
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect((screen.getByLabelText('岗位名称') as HTMLInputElement).value).toBe('调研编辑');
+    expect((screen.getByLabelText('岗位执行环境') as HTMLSelectElement).value).toBe('dsh');
+    expect((screen.getByLabelText('岗位 Agent') as HTMLSelectElement).value).toBe('');
     fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '调研编辑 2' } });
     fireEvent.click(screen.getByRole('button', { name: /保存岗位/ }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(2));
     expect(runAction.mock.calls[1][1]).toMatchObject({ id: 'role-researcher', name: '调研编辑 2' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('lists DSH Agent Presets on roles, resets the Agent when the environment changes, and disables broken presets', async () => {
+    const runAction = vi.fn().mockResolvedValue(response({ roleId: 'role_new' }, fx.base));
+    render(<C.RolesPage snapshot={fx.base} runAction={runAction} />);
+    expect(screen.getAllByText('默认 · 写作 Agent').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('DSH').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /新建岗位/ }));
+    const agent = screen.getByLabelText('岗位 Agent') as HTMLSelectElement;
+    expect(Array.from(agent.options).map(option => option.textContent)).toEqual([
+      '默认 Agent · 写作 Agent', '写作 Agent', '调研 Agent', '失效 Agent · 不可用',
+    ]);
+    expect(Array.from(agent.options).find(option => option.value === 'broken')!.disabled).toBe(true);
+    fireEvent.change(agent, { target: { value: 'researcher' } });
+    expect(agent.value).toBe('researcher');
+    fireEvent.change(screen.getByLabelText('岗位执行环境'), { target: { value: 'dsh' } });
+    expect(agent.value).toBe('');
+    expect(screen.getByText(/工作流始终在 DSH 中运行/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('岗位名称'), { target: { value: '环境重置测试' } });
+    fireEvent.click(screen.getByRole('button', { name: /保存岗位/ }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('role.save', expect.objectContaining({
+      name: '环境重置测试', execution: { environmentId: 'dsh', agentId: null },
+    }), '岗位已创建。'));
   });
 
   it('keeps the role editor open on failure and shows the empty roles state', async () => {
@@ -429,6 +473,12 @@ describe('CapabilitiesPage', () => {
     render(<C.CapabilitiesPage snapshot={preview} runAction={vi.fn()} />);
     expect(screen.getByRole('heading', { name: '模型与渠道' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'DSH 文本模型' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: '工作流执行环境' })).toBeTruthy();
+    expect(screen.getByText('工作流始终在当前 DSH 中运行；DSH 按岗位的执行环境与 Agent 配置驱动执行。')).toBeTruthy();
+    expect(screen.getByText('当前执行宿主')).toBeTruthy();
+    expect(screen.getByText('写作 Agent · 默认')).toBeTruthy();
+    expect(screen.getByText('调研 Agent')).toBeTruthy();
+    expect(screen.getByText('失效 Agent · 不可用')).toBeTruthy();
     expect(screen.getByText('DSH 模型')).toBeTruthy();
     expect(screen.getByText('尚未选择模型')).toBeTruthy();
     expect(screen.queryByText('本地模板')).toBeNull();
@@ -516,6 +566,15 @@ describe('CapabilitiesPage', () => {
     expect(screen.queryByRole('button', { name: '使用此模型' })).toBeNull();
     expect(screen.getAllByRole('button', { name: '更换模型' })).toHaveLength(1);
     expect(runAction).not.toHaveBeenCalled();
+  });
+
+  it('shows an unavailable execution environment when the DSH Agent directory is not connected', () => {
+    const snapshot = structuredClone(fx.base);
+    delete snapshot.executionCatalog;
+    render(<C.CapabilitiesPage snapshot={snapshot} runAction={vi.fn()} />);
+    expect(screen.getByRole('region', { name: '工作流执行环境' })).toBeTruthy();
+    expect(screen.getByText('未连接 DSH Agent 目录。')).toBeTruthy();
+    expect(screen.getByText('未连接')).toBeTruthy();
   });
 
   it('edits an existing media profile and creates another through the modal', async () => {

@@ -17,11 +17,11 @@ import type {
   RoleProfile,
   Skill,
   StudioData,
-  StudioSettings,
   TextModelSelection,
   TokenUsage,
   Workflow,
   WorkflowStep,
+  ExecutionCatalog,
 } from '../shared/types';
 import { charCount, countErrors, clip, evaluateProject } from './generator';
 import { generateWithModel } from './model-generation';
@@ -29,9 +29,10 @@ import { LlmCallError, type LlmBridge } from './llm';
 import { buildPublishExport } from './publish-export';
 import { buildZip } from './publish-archive';
 import { MediaCallError, mediaExtension, mediaMime, type MediaBridge, type MediaCall, type MediaSubmission } from './media';
-import { ensureMediaLibrary } from './media-library';
 import { createSeedData } from './seed';
 import { createRun, defaultWorkflows, findWorkflow, isWorkflowKind, refreshRun, workflowForProject } from './workflow';
+import { unavailableExecutionCatalog, type ExecutionBridge } from './execution';
+import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -44,6 +45,8 @@ export interface StudioEngineOptions {
   llm?: LlmBridge | null;
   /** Optional direct REST bridge for the initial Ark media Skills. */
   media?: MediaBridge | null;
+  /** Optional bridge to the host's execution environments and Agent directory. */
+  execution?: ExecutionBridge | null;
 }
 
 export class StudioError extends Error {
@@ -81,8 +84,9 @@ function asStringArray(value: unknown): string[] {
 function isStudioData(value: unknown): boolean {
   const item = record(value);
   return (
-    (item.version === 1 || item.version === 2 || item.version === 3) &&
+    item.version === 4 &&
     Array.isArray(item.roles) &&
+    (item.roles as any[]).every(role => role && typeof role.execution?.environmentId === 'string' && (role.execution.agentId === null || typeof role.execution.agentId === 'string')) &&
     Array.isArray(item.skills) &&
     Array.isArray(item.channels) &&
     Array.isArray(item.models) &&
@@ -91,47 +95,6 @@ function isStudioData(value: unknown): boolean {
     Array.isArray(item.activities) &&
     Array.isArray(item.exports)
   );
-}
-
-/**
- * Upgrade v1 / v2 profiles in place to v3. Additive workflow / settings /
- * provenance fields and the initial multimodal media library are introduced;
- * existing content, confirmations, exports and Skill history remain untouched.
- */
-function upgradeStudioData(raw: unknown, now: string): StudioData {
-  const item = record(raw);
-  const data = structuredClone(raw) as any;
-  if (data.version === 1) {
-    data.version = 2;
-    data.workflows = defaultWorkflows(now);
-    data.settings = { generationEngine: 'dsh', textModel: null } satisfies StudioSettings;
-    const first = data.workflows[0];
-    for (const project of data.projects as Project[]) {
-      if (!project.workflowId) project.workflowId = first.id;
-    }
-  }
-  if (!Array.isArray(data.workflows) || !data.workflows.length) data.workflows = defaultWorkflows(now);
-  if (!data.settings || typeof data.settings !== 'object') {
-    data.settings = { generationEngine: 'dsh', textModel: null } satisfies StudioSettings;
-  }
-  // 本地模板已从产品中移除：旧 profile 的 local 设置统一升级为 DSH 模型路径。
-  data.settings.generationEngine = 'dsh';
-  data.settings.textModel = data.settings.textModel ?? null;
-  for (const project of data.projects as Project[]) {
-    if (!project.workflowId) project.workflowId = data.workflows[0].id;
-    if (project.generation && project.generation.engine !== 'dsh') project.generation.engine = 'legacy';
-  }
-  for (const run of data.runs) {
-    if (run.engine && run.engine !== 'dsh') run.engine = 'legacy';
-  }
-  for (const model of data.models) {
-    if (!model.revision) model.revision = 1;
-    if (!model.updatedAt) model.updatedAt = now;
-  }
-  data.models = data.models.filter((model: ModelProfile) => model.id !== 'model-local-text' && model.capability !== 'text');
-  ensureMediaLibrary(data, now);
-  data.version = 3;
-  return data as StudioData;
 }
 
 function safeFilePart(value: string): string {
@@ -162,6 +125,7 @@ export class StudioEngine {
   private readonly makeId: IdFactory;
   private readonly llm: LlmBridge | null;
   private readonly media: MediaBridge | null;
+  private readonly execution: ExecutionBridge | null;
   private data: StudioData | null = null;
   private initPromise: Promise<void> | null = null;
   private pending: Promise<unknown> = Promise.resolve();
@@ -175,6 +139,7 @@ export class StudioEngine {
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
     this.media = options.media ?? null;
+    this.execution = options.execution ?? null;
   }
 
   private now(): string {
@@ -198,10 +163,7 @@ export class StudioEngine {
         throw new StudioError('本地工作区数据文件不是有效的 JSON。', 'CORRUPT_STATE');
       }
       if (!isStudioData(parsed)) throw new StudioError('本地工作区数据文件结构不受支持。', 'CORRUPT_STATE');
-      const upgraded = upgradeStudioData(parsed, this.now());
-      const changed = JSON.stringify(parsed) !== JSON.stringify(upgraded);
-      if (changed) await this.persist(upgraded);
-      this.data = upgraded;
+      this.data = parsed as StudioData;
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -229,10 +191,23 @@ export class StudioEngine {
     return run;
   }
 
+  private async executionCatalog(): Promise<ExecutionCatalog> {
+    if (!this.execution) return unavailableExecutionCatalog();
+    try {
+      return await this.execution.catalog();
+    } catch (error) {
+      return unavailableExecutionCatalog(`执行环境目录读取失败：${(error as Error).message}`);
+    }
+  }
+
+  private async view(data: StudioData): Promise<StudioData> {
+    return { ...clone(data), executionCatalog: await this.executionCatalog() };
+  }
+
   async snapshot(): Promise<StudioData> {
     await this.init();
     await this.pending;
-    return clone(this.data as StudioData);
+    return this.view(this.data as StudioData);
   }
 
   async dispatch(action: ActionRequest): Promise<ActionResponse> {
@@ -242,7 +217,7 @@ export class StudioEngine {
       const result = await this.applyAction(next, action.type, record(action.payload));
       await this.persist(next);
       this.data = next;
-      return { snapshot: clone(next), result: result === undefined ? null : result };
+      return { snapshot: await this.view(next), result: result === undefined ? null : result };
     });
   }
 
@@ -433,7 +408,6 @@ export class StudioEngine {
       master = generated.master;
       variants = generated.variants;
       generation = {
-        engine: 'dsh',
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
@@ -468,7 +442,7 @@ export class StudioEngine {
       `《${project.title}》已由「${generation.modelLabel ?? 'DSH 模型'}」生成 ${project.variants.length} 篇渠道稿${project.status === 'needs_changes' ? '，需要修改' : ''}。`,
       project.id,
     );
-    return { projectId: project.id, runId: run.id, engine: generation.engine, workflowId: workflow.id };
+    return { projectId: project.id, runId: run.id, workflowId: workflow.id };
   }
 
   private async regenerateVariant(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
@@ -505,7 +479,6 @@ export class StudioEngine {
       });
       variant = generated.variants[0];
       project.generation = {
-        engine: 'dsh',
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
@@ -720,7 +693,7 @@ export class StudioEngine {
     const bundle = {
       ...baseBundle,
       contentHash: sha256(JSON.stringify(baseBundle)),
-      generator: project.generation?.engine === 'dsh' ? 'dsh-llm' : 'legacy-template-engine',
+      generator: project.isSample ? 'sample-content' : 'dsh-llm',
     };
     const fileText = `${JSON.stringify(bundle, null, 2)}\n`;
     const fileName = `${exportId}.json`;
@@ -934,9 +907,8 @@ export class StudioEngine {
     const label = clip(asText(payload.label).trim() || model, 100);
     const textModel: TextModelSelection = { provider, model, label };
     data.settings.textModel = textModel;
-    data.settings.generationEngine = 'dsh';
     this.log(data, 'model', `选择 DSH 文本模型「${label}」。`);
-    return { textModel, generationEngine: 'dsh' };
+    return { textModel };
   }
 
   private saveModel(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -996,6 +968,7 @@ export class StudioEngine {
       tools: [],
       revision: 0,
       updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     } satisfies RoleProfile);
     if (payload.name !== undefined) role.name = requiredText(payload.name, '岗位名称');
     if (payload.tagline !== undefined) role.tagline = asText(payload.tagline).trim();
@@ -1014,6 +987,18 @@ export class StudioEngine {
       role.skillIds = ids;
     }
     if (payload.tools !== undefined) role.tools = [...new Set(asStringArray(payload.tools))];
+    if (payload.execution !== undefined) {
+      const raw = record(payload.execution);
+      const environmentId = asText(raw.environmentId).trim() || DSH_ENVIRONMENT_ID;
+      if (environmentId !== DSH_ENVIRONMENT_ID) {
+        throw new StudioError('当前只支持 DSH 执行环境。', 'VALIDATION_ERROR');
+      }
+      const agentId = asText(raw.agentId).trim() || null;
+      if (agentId && agentId.length > 120) {
+        throw new StudioError('Agent 标识格式不正确。', 'VALIDATION_ERROR');
+      }
+      role.execution = { environmentId, agentId };
+    }
     if (!role.name) throw new StudioError('岗位名称不能为空。', 'VALIDATION_ERROR');
     role.revision += 1;
     role.updatedAt = now;

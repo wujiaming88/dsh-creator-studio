@@ -1,9 +1,33 @@
 import type { GenerateCall, LlmBridge } from '../src/host/llm';
+import type { ExecutionBridge } from '../src/host/execution';
 import { buildContent, buildVariantFromMaster } from '../src/host/generator';
 import { StudioEngine } from '../src/host/studio';
 import type { ChannelPack } from '../src/shared/types';
 
 export const TEST_TEXT_MODEL = { provider: 'test', model: 'deterministic', label: '测试模型' } as const;
+
+/** Test-only roster standing in for DSH Agent Presets. */
+export function deterministicExecutionBridge(): ExecutionBridge {
+  return {
+    async catalog() {
+      return {
+        defaultEnvironmentId: 'dsh',
+        environments: [{
+          id: 'dsh',
+          name: 'DSH',
+          kind: 'dsh' as const,
+          available: true,
+          defaultAgentId: 'writer',
+          agents: [
+            { id: 'writer', name: '写作 Agent', description: '默认写作 Agent Preset', isDefault: true },
+            { id: 'researcher', name: '调研 Agent', description: '调研 Agent Preset' },
+            { id: 'broken', name: '失效 Agent', broken: '依赖加载失败' },
+          ],
+        }],
+      };
+    },
+  };
+}
 
 function promptChannels(user: string): ChannelPack[] {
   const block = /包含渠道：\n([\s\S]*?)\n\n工作流步骤、岗位与 Skill：/.exec(user)?.[1] ?? '';
@@ -66,10 +90,6 @@ export function deterministicLlm(): LlmBridge {
       };
     },
   };
-}
-
-export function deterministicEngineOptions<T extends { rootDir: string }>(options: T): T & { llm: LlmBridge } {
-  return { ...options, llm: deterministicLlm() };
 }
 
 export async function configureTestModel(engine: StudioEngine): Promise<void> {

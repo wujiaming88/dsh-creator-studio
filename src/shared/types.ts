@@ -123,6 +123,40 @@ export interface RoleProfile {
   tools: string[];
   revision: number;
   updatedAt: string;
+  /** 岗位在哪个执行环境、由哪个 Agent 执行；工作流节点通过岗位继承这份绑定。 */
+  execution: RoleExecution;
+}
+
+export interface RoleExecution {
+  /** 当前只开放 `dsh`；未来可扩展为本地 / 远端 claude-code、codex 环境。 */
+  environmentId: string;
+  /** `null` 表示使用该环境的默认 Agent。 */
+  agentId: string | null;
+}
+
+export interface ExecutionAgent {
+  id: string;
+  name: string;
+  description?: string;
+  isDefault?: boolean;
+  /** 非空表示预设加载失败，不能作为新选择。 */
+  broken?: string;
+}
+
+export interface ExecutionEnvironment {
+  id: string;
+  name: string;
+  kind: 'dsh' | 'claude-code' | 'codex';
+  available: boolean;
+  agents: ExecutionAgent[];
+  defaultAgentId: string | null;
+  message?: string;
+}
+
+/** 运行时从宿主读取的执行环境 / Agent 目录，不写入 studio.json。 */
+export interface ExecutionCatalog {
+  defaultEnvironmentId: string;
+  environments: ExecutionEnvironment[];
 }
 
 export interface ChannelPack {
@@ -189,8 +223,6 @@ export interface TokenUsage {
 }
 
 export interface GenerationSnapshot {
-  /** `legacy` marks seeded / historical content; new generations are always `dsh`. */
-  engine: 'legacy' | 'dsh';
   workflowId: string;
   workflowName: string;
   workflowRevision: number;
@@ -202,7 +234,6 @@ export interface GenerationSnapshot {
 }
 
 export interface StudioSettings {
-  generationEngine: 'dsh';
   textModel: TextModelSelection | null;
 }
 
@@ -225,7 +256,6 @@ export interface Run {
   workflowId?: string;
   workflowName?: string;
   workflowRevision?: number;
-  engine?: 'legacy' | 'dsh';
   modelLabel?: string;
 }
 
@@ -304,7 +334,8 @@ export interface MediaGeneration {
 }
 
 export interface StudioData {
-  version: 3;
+  /** 只接受最新结构；设计阶段不做旧数据迁移。 */
+  version: 4;
   roles: RoleProfile[];
   skills: Skill[];
   channels: ChannelPack[];
@@ -316,6 +347,8 @@ export interface StudioData {
   activities: Activity[];
   exports: ExportRecord[];
   media: MediaGeneration[];
+  /** 仅随 snapshot 返回的运行时目录；持久化数据中不包含。 */
+  executionCatalog?: ExecutionCatalog;
 }
 
 export interface ActionRequest {

@@ -1325,6 +1325,7 @@
   // src/shared/constants.ts
   var PLUGIN_ID = "@wujiaming88/dsh-creator-studio";
   var STUDIO_API_PREFIX = "/creator-studio/api";
+  var DSH_ENVIRONMENT_ID = "dsh";
 
   // src/client/api.ts
   var StudioApiError = class extends Error {
@@ -2647,7 +2648,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     relativeTime(project.updatedAt)
                   ] }),
                   project.generation ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "cs-engineMeta", children: [
-                    project.generation.engine === "dsh" ? project.generation.modelLabel ?? "DSH \u6A21\u578B" : project.isSample ? "\u793A\u4F8B\u5185\u5BB9" : "\u65E7\u7248\u751F\u6210",
+                    project.generation.modelLabel ?? (project.isSample ? "\u793A\u4F8B\u5185\u5BB9" : "DSH \u6A21\u578B"),
                     project.generation.workflowName ? ` \xB7 ${project.generation.workflowName}` : ""
                   ] }) : null
                 ] })
@@ -3049,6 +3050,32 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
     function roleName(roles, id) {
       return roles.find((role) => role.id === id)?.name ?? "\u672A\u7ED1\u5B9A\u5C97\u4F4D";
     }
+    function executionEnvironments(snapshot) {
+      const catalog = snapshot?.executionCatalog;
+      return catalog?.environments?.length ? catalog.environments : [{
+        id: DSH_ENVIRONMENT_ID,
+        name: "DSH",
+        kind: "dsh",
+        available: false,
+        agents: [],
+        defaultAgentId: null,
+        message: "\u672A\u8FDE\u63A5 DSH Agent \u76EE\u5F55\u3002"
+      }];
+    }
+    function executionLabel(role, snapshot) {
+      const environment = executionEnvironments(snapshot).find((item) => item.id === role.execution.environmentId);
+      const agent = role.execution.agentId ? environment?.agents.find((item) => item.id === role.execution.agentId) : environment?.agents.find((item) => item.id === environment.defaultAgentId);
+      return {
+        environmentName: environment?.name ?? role.execution.environmentId,
+        agentName: role.execution.agentId ? agent?.name ?? role.execution.agentId : agent ? `\u9ED8\u8BA4 \xB7 ${agent.name}` : "\u73AF\u5883\u9ED8\u8BA4 Agent",
+        available: environment?.available ?? false,
+        environment
+      };
+    }
+    function roleFlowLabel(roles, roleId, snapshot) {
+      const role = roles.find((item) => item.id === roleId);
+      return role ? `${role.name} \xB7 ${executionLabel(role, snapshot).environmentName}` : "\u672A\u7ED1\u5B9A\u5C97\u4F4D";
+    }
     function FlowsPage({ snapshot, onOpenProject, onNewProject, runAction }) {
       const workflows = snapshot.workflows ?? [];
       const [selectedId, setSelectedId] = useState(workflows[0]?.id ?? "");
@@ -3067,6 +3094,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
       const activeStep = draft?.steps.find((step) => step.kind === stepKind) ?? draft?.steps[0];
       const activeIndex = activeStep ? draft.steps.findIndex((step) => step.kind === activeStep.kind) : -1;
       const activeRole = activeStep?.roleId ? roles.find((role) => role.id === activeStep.roleId) : void 0;
+      const activeExecution = activeRole ? executionLabel(activeRole, snapshot) : void 0;
       const activeSkills = activeRole ? activeRole.skillIds.map((id) => snapshot.skills.find((skill) => skill.id === id)).filter(Boolean) : [];
       const dirty = Boolean(draft && current && JSON.stringify(draft) !== JSON.stringify(current));
       function editStep(kind, patch) {
@@ -3166,7 +3194,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-flowStepNum", children: String(index + 1).padStart(2, "0") }),
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-flowStepBody", children: [
                       /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-flowStepTitle", children: step.title }),
-                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-flowStepRole", children: step.kind === "confirm" || step.kind === "export" ? step.kind === "confirm" ? "\u4EBA\u5DE5\u95F8\u95E8" : "\u7CFB\u7EDF\u5BFC\u51FA" : step.roleId ? roleName(roles, step.roleId) : "\u672A\u7ED1\u5B9A\u5C97\u4F4D" })
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-flowStepRole", children: step.kind === "confirm" || step.kind === "export" ? step.kind === "confirm" ? "\u4EBA\u5DE5\u95F8\u95E8" : "\u7CFB\u7EDF\u5BFC\u51FA" : step.roleId ? roleFlowLabel(roles, step.roleId, snapshot) : "\u672A\u7ED1\u5B9A\u5C97\u4F4D" })
                     ] }),
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "chevronRight", size: 14 })
                   ]
@@ -3216,6 +3244,26 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     ]
                   }
                 )
+              ] }) : null,
+              activeRole && activeExecution ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowExecution", "aria-label": "\u8282\u70B9\u6267\u884C\u7ED1\u5B9A", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-fieldLabel", children: [
+                  "\u6267\u884C\u7ED1\u5B9A\uFF08\u7EE7\u627F\u81EA\u5C97\u4F4D\u300C",
+                  activeRole.name,
+                  "\u300D\uFF09"
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-chipRow", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "capability", size: 12 }),
+                    " ",
+                    activeExecution.environmentName
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 12 }),
+                    " ",
+                    activeExecution.agentName
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldHint", children: "\u5DE5\u4F5C\u6D41\u59CB\u7EC8\u5728 DSH \u4E2D\u8FD0\u884C\uFF1BDSH \u6309\u5C97\u4F4D\u7ED1\u5B9A\u7684\u6267\u884C\u73AF\u5883\u4E0E Agent \u8C03\u5EA6\u3002" })
               ] }) : null,
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6307\u4EE4" }),
@@ -3280,7 +3328,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\xB7" }),
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: run.workflowName })
                   ] }) : null,
-                  run.engine === "dsh" && run.modelLabel ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+                  run.modelLabel ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\xB7" }),
                     /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: run.modelLabel })
                   ] }) : null
@@ -3335,51 +3383,66 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
             ] })
           }
         ),
-        roles.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleGrid", children: roles.map((role) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-roleCard", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleHead", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(RoleAvatar, { role, size: "role" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleName", children: role.name }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleTagline", children: role.tagline || "\u8FD8\u6CA1\u6709\u5C97\u4F4D\u6807\u7B7E" })
-            ] })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleMeta", children: [
-            role.skillIds.slice(0, 3).map((skillId) => {
-              const skill = snapshot.skills.find((item) => item.id === skillId);
-              return skill ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: skill.icon, size: 12 }),
-                " ",
-                skill.name
-              ] }, skillId) : null;
-            }),
-            role.skillIds.length > 3 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
-              "+",
-              role.skillIds.length - 3
-            ] }) : null,
-            !role.skillIds.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chip cs-chip--sm", children: "\u672A\u7ED1\u5B9A Skill" }) : null
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleMeta", children: [
-            role.tools.slice(0, 2).map((tool) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chip cs-chip--sm", children: tool }, tool)),
-            role.tools.length > 2 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
-              "+",
-              role.tools.length - 2
-            ] }) : null
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleFooter", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-roleRevision", children: [
-              "v",
-              role.revision,
-              " \xB7 ",
-              workflowUsage[role.id] ?? 0,
-              " \u6B65\u6D41\u7A0B \xB7 ",
-              relativeTime(role.updatedAt)
+        roles.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleGrid", children: roles.map((role) => {
+          const execution = executionLabel(role, snapshot);
+          return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-roleCard", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleHead", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(RoleAvatar, { role, size: "role" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleName", children: role.name }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleTagline", children: role.tagline || "\u8FD8\u6CA1\u6709\u5C97\u4F4D\u6807\u7B7E" })
+              ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setEditing(role), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "edit", size: 13 }),
-              " \u7F16\u8F91"
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleMeta cs-roleExecution", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "capability", size: 12 }),
+                " ",
+                execution.environmentName
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 12 }),
+                " ",
+                execution.agentName
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleMeta", children: [
+              role.skillIds.slice(0, 3).map((skillId) => {
+                const skill = snapshot.skills.find((item) => item.id === skillId);
+                return skill ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: skill.icon, size: 12 }),
+                  " ",
+                  skill.name
+                ] }, skillId) : null;
+              }),
+              role.skillIds.length > 3 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                "+",
+                role.skillIds.length - 3
+              ] }) : null,
+              !role.skillIds.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chip cs-chip--sm", children: "\u672A\u7ED1\u5B9A Skill" }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleMeta", children: [
+              role.tools.slice(0, 2).map((tool) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chip cs-chip--sm", children: tool }, tool)),
+              role.tools.length > 2 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                "+",
+                role.tools.length - 2
+              ] }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleFooter", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-roleRevision", children: [
+                "v",
+                role.revision,
+                " \xB7 ",
+                workflowUsage[role.id] ?? 0,
+                " \u6B65\u6D41\u7A0B \xB7 ",
+                relativeTime(role.updatedAt)
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--sm", onClick: () => setEditing(role), children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "edit", size: 13 }),
+                " \u7F16\u8F91"
+              ] })
             ] })
-          ] })
-        ] }, role.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
+          ] }, role.id);
+        }) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-empty", children: [
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "role", size: 22 }) }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-emptyTitle", children: "\u8FD8\u6CA1\u6709\u5C97\u4F4D" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("button", { type: "button", className: "cs-btn cs-btn--primary", onClick: () => setEditing(null), children: [
@@ -3392,6 +3455,7 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           {
             role: editing,
             skills: snapshot.skills,
+            executionCatalog: snapshot.executionCatalog,
             onClose: () => setEditing(void 0),
             runAction
           },
@@ -3399,14 +3463,28 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
         ) : null
       ] });
     }
-    function RoleEditorModal({ role, skills, onClose, runAction }) {
+    function RoleEditorModal({ role, skills, executionCatalog, onClose, runAction }) {
       const [name, setName] = useState(role?.name ?? "");
       const [tagline, setTagline] = useState(role?.tagline ?? "");
       const [description, setDescription] = useState(role?.description ?? "");
       const [instructions, setInstructions] = useState(role?.instructions ?? "");
       const [selectedSkills, setSelectedSkills] = useState(role?.skillIds ?? []);
       const [tools, setTools] = useState((role?.tools ?? []).join("\n"));
+      const [environmentId, setEnvironmentId] = useState(role?.execution?.environmentId ?? DSH_ENVIRONMENT_ID);
+      const [agentId, setAgentId] = useState(role?.execution?.agentId ?? "");
       const [working, setWorking] = useState(false);
+      const environments = executionCatalog?.environments?.length ? executionCatalog.environments : [{
+        id: DSH_ENVIRONMENT_ID,
+        name: "DSH",
+        kind: "dsh",
+        available: false,
+        agents: [],
+        defaultAgentId: null,
+        message: "\u672A\u8FDE\u63A5 DSH Agent \u76EE\u5F55\u3002"
+      }];
+      const environment = environments.find((item) => item.id === environmentId) ?? environments[0];
+      const agents = environment?.agents ?? [];
+      const defaultAgent = agents.find((item) => item.id === environment?.defaultAgentId);
       function toggleSkill(id) {
         setSelectedSkills((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
       }
@@ -3419,7 +3497,8 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
           description,
           instructions,
           skillIds: selectedSkills,
-          tools: tools.split(/[\n,，]+/).map((item) => item.trim()).filter(Boolean)
+          tools: tools.split(/[\n,，]+/).map((item) => item.trim()).filter(Boolean),
+          execution: { environmentId, agentId: agentId || null }
         };
         if (role) payload.id = role.id;
         const response = await runAction("role.save", payload, role ? "\u5C97\u4F4D\u5DF2\u66F4\u65B0\u4E3A\u65B0 revision\u3002" : "\u5C97\u4F4D\u5DF2\u521B\u5EFA\u3002");
@@ -3452,6 +3531,52 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
                 /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("input", { className: "cs-input", value: tagline, onChange: (event) => setTagline(event.target.value), placeholder: "\u5B9A\u89D2\u5EA6\u3001\u642D\u9AA8\u67B6\u3001\u5199\u6BCD\u7A3F", "aria-label": "\u5C97\u4F4D\u6807\u7B7E" })
               ] })
             ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-formGrid", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u6267\u884C\u73AF\u5883" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                  "select",
+                  {
+                    className: "cs-select",
+                    value: environmentId,
+                    "aria-label": "\u5C97\u4F4D\u6267\u884C\u73AF\u5883",
+                    onChange: (event) => {
+                      setEnvironmentId(event.target.value);
+                      setAgentId("");
+                    },
+                    children: environments.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("option", { value: item.id, children: [
+                      item.name,
+                      item.available ? "" : " \xB7 \u672A\u8FDE\u63A5"
+                    ] }, item.id))
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "Agent" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                  "select",
+                  {
+                    className: "cs-select",
+                    value: agentId,
+                    "aria-label": "\u5C97\u4F4D Agent",
+                    onChange: (event) => setAgentId(event.target.value),
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "", children: defaultAgent ? `\u9ED8\u8BA4 Agent \xB7 ${defaultAgent.name}` : "\u73AF\u5883\u9ED8\u8BA4 Agent" }),
+                      agents.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("option", { value: item.id, disabled: Boolean(item.broken), children: [
+                        item.name,
+                        item.broken ? " \xB7 \u4E0D\u53EF\u7528" : ""
+                      ] }, item.id)),
+                      agentId && !agents.some((item) => item.id === agentId) ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("option", { value: agentId, children: [
+                        agentId,
+                        "\uFF08\u5F53\u524D\u914D\u7F6E\uFF09"
+                      ] }) : null
+                    ]
+                  }
+                )
+              ] })
+            ] }),
+            environment?.message || !environment?.available ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: environment?.message ?? "\u5F53\u524D\u6267\u884C\u73AF\u5883\u76EE\u5F55\u4E0D\u53EF\u7528\u3002" }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u5DE5\u4F5C\u6D41\u59CB\u7EC8\u5728 DSH \u4E2D\u8FD0\u884C\uFF1BDSH \u4F1A\u6309\u8FD9\u91CC\u7ED1\u5B9A\u7684\u6267\u884C\u73AF\u5883\u4E0E Agent \u8C03\u5EA6\u8FD9\u4E2A\u5C97\u4F4D\u3002\u5F53\u524D\u5148\u4FDD\u5B58\u5C97\u4F4D\u7ED1\u5B9A\uFF0C\u9010\u8282\u70B9 Agent \u8C03\u5EA6\u5C1A\u672A\u63A5\u5165\u3002" }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "cs-field", children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5C97\u4F4D\u8BF4\u660E" }),
               /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("textarea", { className: "cs-textarea", value: description, onChange: (event) => setDescription(event.target.value), placeholder: "\u8FD9\u4E2A\u5C97\u4F4D\u8D1F\u8D23\u4EC0\u4E48\uFF0C\u4E0D\u8D1F\u8D23\u4EC0\u4E48\uFF1F", "aria-label": "\u5C97\u4F4D\u8BF4\u660E", style: { minHeight: 76 } })
@@ -4399,14 +4524,42 @@ ${project.angle}`.toLowerCase().includes(normalized))).sort((a, b) => Date.parse
     function CapabilitiesPage({ snapshot, runAction }) {
       const models = snapshot.models ?? [];
       const channels = snapshot.channels ?? [];
-      const settings = snapshot.settings ?? { generationEngine: "dsh", textModel: null };
+      const settings = snapshot.settings ?? { textModel: null };
       const mediaModels = models.filter((model) => model.capability !== "text");
+      const environments = executionEnvironments(snapshot);
       const [textOpen, setTextOpen] = useState(false);
       const [editingModel, setEditingModel] = useState(void 0);
       const modelIcon = (capability) => capability === "image" ? "image" : capability === "video" ? "video" : capability === "audio" ? "audio" : capability === "3d" ? "cube" : "sparkle";
       const statusMeta = (status) => status === "ready" ? { label: "\u672C\u5730\u53EF\u7528", tone: "neutral" } : status === "preview" ? { label: "\u5DF2\u914D\u7F6E", tone: "warning" } : { label: "\u672A\u914D\u7F6E", tone: "neutral" };
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-modelsPage", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "\u6A21\u578B\u4E0E\u6E20\u9053" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { "aria-label": "\u5DE5\u4F5C\u6D41\u6267\u884C\u73AF\u5883", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionLabel", children: "\u5DE5\u4F5C\u6D41\u6267\u884C\u73AF\u5883" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineGrid cs-engineGrid--single", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-executionCard", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-executionHead", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineMark", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "capability", size: 17 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-executionIdentity", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-executionName", children: "DSH" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-executionMeta", children: "\u5DE5\u4F5C\u6D41\u59CB\u7EC8\u5728\u5F53\u524D DSH \u4E2D\u8FD0\u884C\uFF1BDSH \u6309\u5C97\u4F4D\u7684\u6267\u884C\u73AF\u5883\u4E0E Agent \u914D\u7F6E\u9A71\u52A8\u6267\u884C\u3002" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Badge, { tone: "neutral", children: "\u5F53\u524D\u6267\u884C\u5BBF\u4E3B" })
+            ] }),
+            environments.map((environment) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-executionTarget", "aria-label": `${environment.name} \u76EE\u6807\u6267\u884C\u73AF\u5883`, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-executionTargetHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-fieldLabel", children: "\u5C97\u4F4D\u53EF\u7ED1\u5B9A\u7684\u76EE\u6807\u73AF\u5883" }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-executionTargetName", children: environment.name }),
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Badge, { tone: environment.available ? "neutral" : "warning", children: environment.available ? "\u5DF2\u8FDE\u63A5" : "\u672A\u8FDE\u63A5" })
+              ] }),
+              environment.available ? environment.agents.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-executionAgents", children: environment.agents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip cs-chip--sm", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "sparkle", size: 12 }),
+                agent.name,
+                agent.isDefault ? " \xB7 \u9ED8\u8BA4" : "",
+                agent.broken ? " \xB7 \u4E0D\u53EF\u7528" : ""
+              ] }, agent.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: environment.message ?? "\u5F53\u524D\u73AF\u5883\u6CA1\u6709\u53EF\u7528\u7684 Agent Preset\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: environment.message ?? "\u672A\u8FDE\u63A5\u8BE5\u6267\u884C\u73AF\u5883\u3002" })
+            ] }, environment.id)),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "Agent \u5217\u8868\u6765\u81EA DSH Agent Presets\u3002\u672C\u5730 / \u8FDC\u7AEF Claude Code\u3001Codex \u7B49\u6267\u884C\u73AF\u5883\u5C06\u5728\u540E\u7EED\u901A\u8FC7\u9002\u914D\u5668\u63A5\u5165\u3002" })
+          ] }) })
+        ] }),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { "aria-label": "DSH \u6587\u672C\u6A21\u578B", children: [
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionLabel", children: "\u6587\u672C\u6A21\u578B" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineGrid cs-engineGrid--single", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-engineCard cs-engineCard--active", children: [
@@ -5507,6 +5660,9 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-flowInspector .cs-input:focus, .cs-flowInspector .cs-textarea:focus, .cs-flowInspector .cs-select:focus { border-color: var(--cs-ink-bone); }
 .cs-flowInstruction { min-height: 156px; font-size: 13px; line-height: 1.75; resize: vertical; }
 .cs-flowScope { margin-top: 4px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-flowExecution { display: grid; gap: 8px; margin-bottom: 14px; padding: 13px 15px; border: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface2) 55%, transparent); }
+.cs-flowExecution .cs-chipRow { gap: 6px; }
+.cs-flowExecution .cs-chip { padding: 2px 7px; border: 1px solid var(--cs-border); border-radius: 999px; color: var(--cs-text); font-size: 11px; }
 .cs-runsHead { margin-top: 2px; }
 .cs-runsList { gap: 0; }
 .cs-runCard { padding: 20px 0 18px; border: 0; border-top: 1px solid var(--cs-border); border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
@@ -5536,6 +5692,17 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-engineCurrent { margin-left: auto; color: var(--cs-muted); font-size: 11.5px; letter-spacing: .04em; }
 .cs-engineMeta { margin-top: 18px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .cs-engineActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 18px; }
+.cs-executionCard { display: flex; flex-direction: column; gap: 16px; margin-top: 18px; padding: 22px 24px; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 55%, transparent); }
+.cs-executionHead { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.cs-executionIdentity { flex: 1 1 260px; min-width: 0; }
+.cs-executionHead > .cs-badge { margin-left: auto; }
+.cs-executionName { color: var(--cs-text); font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
+.cs-executionMeta { margin-top: 5px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
+.cs-executionTarget { display: flex; flex-direction: column; gap: 9px; padding-top: 14px; border-top: 1px solid var(--cs-border); }
+.cs-executionTargetHead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cs-executionTargetHead > .cs-badge { margin-left: auto; }
+.cs-executionTargetName { color: var(--cs-text); font-size: 13px; font-weight: 500; }
+.cs-executionAgents { display: flex; flex-wrap: wrap; gap: 7px; }
 .cs-mediaGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; margin-top: 0; }
 .cs-mediaCard { display: flex; flex-direction: column; min-width: 0; padding: 20px 0 18px; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
 .cs-mediaTop { display: flex; align-items: center; gap: 8px; }

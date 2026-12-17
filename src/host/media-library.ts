@@ -1,4 +1,4 @@
-import type { MediaCapability, ModelProfile, Skill, StudioData } from '../shared/types';
+import type { MediaCapability, ModelProfile, Skill } from '../shared/types';
 
 /**
  * Built-in multimodal Skills and their matching model profiles.
@@ -177,69 +177,4 @@ export function builtinMediaModels(now = ''): ModelProfile[] {
     model('model-audio-seed', 'Seed Audio 1.5', 'audio', 'doubao-seed-audio-1-5-261128', '火山方舟音频生成模型'),
     model('model-3d-seed3d', 'Seed3D 2.0', '3d', 'doubao-seed3d-2-0-260328', '火山方舟 3D 生成模型'),
   ];
-}
-
-/** Only rewrites untouched built-in role copy from v2; custom edits are kept. */
-function refreshLegacyRoleCopy(data: StudioData, now: string): void {
-  const visual = data.roles.find(role => role.id === 'role-visual');
-  if (visual) {
-    let changed = false;
-    if (visual.description === '负责封面简报、配图规划与素材槽位，不接管文字判断。') {
-      visual.description = '负责封面简报、配图规划与图像生成，不接管文字判断。';
-      changed = true;
-    }
-    const oldInstruction = '生成图片前先确认图片模型槽位是否已连接。';
-    if (visual.instructions.includes(oldInstruction)) {
-      visual.instructions = visual.instructions.replace(oldInstruction, '需要配图时调用「图像生成 · Seedream 5.5」，先检查生成结果再采用。');
-      changed = true;
-    }
-    if (visual.tools.includes('图片能力槽（未连接）')) {
-      visual.tools = visual.tools.map(tool => tool === '图片能力槽（未连接）' ? '图像生成 · Seedream 5.5' : tool);
-      changed = true;
-    }
-    if (changed) {
-      visual.revision += 1;
-      visual.updatedAt = now;
-    }
-  }
-  const video = data.roles.find(role => role.id === 'role-video');
-  if (video) {
-    let changed = false;
-    if (video.description === '把适合视频的母稿拆成开场、章节、字幕点与结尾行动，为后续视频能力预留结构。') {
-      video.description = '把适合视频的母稿拆成开场、章节、字幕点与结尾行动，并用视频生成完成镜头。';
-      changed = true;
-    }
-    if (video.tools.includes('视频能力槽（未连接）')) {
-      video.tools = video.tools.map(tool => tool === '视频能力槽（未连接）' ? '视频生成 · Seedance 2.5 Flash' : tool);
-      changed = true;
-    }
-    if (changed) {
-      video.revision += 1;
-      video.updatedAt = now;
-    }
-  }
-}
-
-/**
- * Idempotently adds the initial multimodal Skills and their real model
- * profiles to fresh or existing v2 data. Untouched old placeholder slots are
- * removed; user-authored skills and configured models are never replaced.
- */
-export function ensureMediaLibrary(data: StudioData, now: string): void {
-  if (!Array.isArray(data.media)) data.media = [];
-  const legacyPlaceholders = new Set(['model-cover-slot', 'model-video-slot']);
-  data.models = data.models.filter(model => !(
-    legacyPlaceholders.has(model.id) && !model.model && model.provider === '未连接'
-  ));
-  for (const profile of builtinMediaModels(now)) {
-    const alreadyThere = data.models.some(model => model.id === profile.id || (
-      model.provider === profile.provider && model.model === profile.model && model.capability === profile.capability
-    ));
-    if (!alreadyThere) data.models.push(profile);
-  }
-  const skillIds = new Set(data.skills.map(skill => skill.id));
-  for (const skill of builtinMediaSkills(now)) {
-    if (!skillIds.has(skill.id)) data.skills.push(skill);
-  }
-  refreshLegacyRoleCopy(data, now);
 }

@@ -3,7 +3,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine } from '../src/host/studio';
-import { configureTestModel, deterministicLlm } from '../test/deterministic-model';
+import { configureTestModel, deterministicExecutionBridge, deterministicLlm } from '../test/deterministic-model';
 
 interface Row {
   name: string;
@@ -46,6 +46,7 @@ async function main(): Promise<void> {
     const engine = new StudioEngine({
       rootDir,
       llm: deterministicLlm(),
+      execution: deterministicExecutionBridge(),
       now: () => Date.parse('2026-06-01T08:00:00.000Z') + baseTick++ * 1000,
     });
 

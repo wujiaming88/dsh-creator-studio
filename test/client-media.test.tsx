@@ -236,7 +236,7 @@ describe('initial media Skills UI', () => {
     fireEvent.click(screen.getByRole('button', { name: '生成图像' }));
     await waitFor(() => expect(retry).toHaveBeenCalledWith('media.generate', { skillId: 'skill-media-seedream', prompt: '可以重试' }));
     await waitFor(() => expect((screen.getByRole('button', { name: '生成图像' }) as HTMLButtonElement).disabled).toBe(false));
-    expect(emptyPrompt.version).toBe(3);
+    expect(emptyPrompt.version).toBe(4);
   });
 });
 

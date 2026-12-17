@@ -826,7 +826,7 @@ export function createContentPages(React: any, core: any) {
                   <span className="cs-metaText">更新于 {relativeTime(project.updatedAt)}</span>
                   {project.generation ? (
                     <span className="cs-engineMeta">
-                      {project.generation.engine === 'dsh' ? (project.generation.modelLabel ?? 'DSH 模型') : project.isSample ? '示例内容' : '旧版生成'}
+                      {project.generation.modelLabel ?? (project.isSample ? '示例内容' : 'DSH 模型')}
                       {project.generation.workflowName ? ` · ${project.generation.workflowName}` : ''}
                     </span>
                   ) : null}

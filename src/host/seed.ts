@@ -11,6 +11,7 @@ import type {
 import { buildContent, countErrors, evaluateProject } from './generator';
 import { builtinMediaModels, builtinMediaSkills } from './media-library';
 import { createRun, defaultWorkflows, refreshRun } from './workflow';
+import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -242,6 +243,7 @@ export function builtinRoles(now: string): RoleProfile[] {
       tools: ['项目简报', '来源卡', '待核实清单'],
       revision: 3,
       updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     },
     {
       id: 'role-editor',
@@ -255,6 +257,7 @@ export function builtinRoles(now: string): RoleProfile[] {
       tools: ['母稿编辑', '来源卡', '版本对比'],
       revision: 4,
       updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     },
     {
       id: 'role-writer',
@@ -268,6 +271,7 @@ export function builtinRoles(now: string): RoleProfile[] {
       tools: ['渠道包', '渠道稿', '话题标签'],
       revision: 2,
       updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     },
     {
       id: 'role-reviewer',
@@ -281,6 +285,7 @@ export function builtinRoles(now: string): RoleProfile[] {
       tools: ['确定性检查', '审稿清单', '确认前门禁'],
       revision: 2,
       updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     },
     {
       id: 'role-visual',
@@ -294,6 +299,7 @@ export function builtinRoles(now: string): RoleProfile[] {
       tools: ['封面简报', '图像生成 · Seedream 5.5'],
       revision: 1,
       updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     },
     {
       id: 'role-video',
@@ -307,6 +313,7 @@ export function builtinRoles(now: string): RoleProfile[] {
       tools: ['视频脚本', '分镜清单', '视频生成 · Seedance 2.5 Flash'],
       revision: 1,
       updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     },
   ];
 }
@@ -321,13 +328,13 @@ export function createSeedData(now: string, makeId: IdFactory): StudioData {
   const channels = builtinChannels();
   const workflows = defaultWorkflows(now);
   const data: StudioData = {
-    version: 3,
+    version: 4,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
     channels,
     models: builtinModels(now),
     workflows,
-    settings: { generationEngine: 'dsh', textModel: null },
+    settings: { textModel: null },
     projects: [],
     runs: [],
     activities: [],
@@ -378,7 +385,6 @@ export function createSeedData(now: string, makeId: IdFactory): StudioData {
       project.status = countErrors(project.review) ? 'needs_changes' : 'in_review';
       project.workflowSnapshot = structuredClone(workflow);
       project.generation = {
-        engine: 'legacy',
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,

@@ -189,7 +189,6 @@ export function refreshRun(run: Run, project: Project, now: string, workflow?: W
     workflowId: activeWorkflow.id,
     workflowName: activeWorkflow.name,
     workflowRevision: activeWorkflow.revision,
-    engine: project.generation?.engine ?? run.engine,
     ...(project.generation?.modelLabel ?? run.modelLabel
       ? { modelLabel: project.generation?.modelLabel ?? run.modelLabel }
       : {}),

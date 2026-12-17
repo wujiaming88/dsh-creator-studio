@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import os from 'node:os';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { apply, defaultStudioRoot, inject, name } from '../src/index';
 import { STUDIO_API_PREFIX } from '../src/shared/constants';
 
@@ -78,6 +80,36 @@ describe('host plugin entry', () => {
     const { ctx, routes } = fakeContext();
     expect(() => apply(ctx, { studioRoot: dir, apiPath: 'no-slash' })).toThrow(/must start with/);
     expect(routes).toHaveLength(0);
+  });
+
+  it('reads DSH Agent Presets through the optional host service into the runtime snapshot', async () => {
+    const dir = await tempDir();
+    const { ctx, routes } = fakeContext();
+    const get = vi.fn((service: string) => service === 'agentPresets' ? {
+      list: async () => [{ id: 'writer', name: '写作 Agent' }],
+      resolve: async () => ({ id: 'writer' }),
+    } : undefined);
+    ctx.get = get;
+    apply(ctx, { studioRoot: dir });
+    const server = http.createServer(routes[0].handler);
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => resolve());
+    });
+    try {
+      const address = server.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${address.port}${STUDIO_API_PREFIX}/snapshot`);
+      const body = await response.json() as any;
+      expect(response.status).toBe(200);
+      expect(body.executionCatalog.environments[0]).toMatchObject({
+        id: 'dsh', available: true, defaultAgentId: 'writer',
+        agents: [{ id: 'writer', name: '写作 Agent', isDefault: true }],
+      });
+      expect(get).toHaveBeenCalledWith('agentPresets');
+      expect(get).toHaveBeenCalledWith('llm');
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
   });
 
   it('resolves the default data root from DSH_PROFILE_DIR or the home fallback', () => {

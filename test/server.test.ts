@@ -85,7 +85,7 @@ describe('creator-studio HTTP API', () => {
 
     response = await fetch(`${server.base}/snapshot?fresh=1`);
     expect(response.status).toBe(200);
-    expect((await response.json()).version).toBe(3);
+    expect((await response.json()).version).toBe(4);
 
     response = await post(server.base, {
       type: 'project.create',

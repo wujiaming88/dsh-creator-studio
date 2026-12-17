@@ -1,6 +1,18 @@
-import type { ChannelPack, MediaCapability, MediaGeneration, ModelProfile, RoleProfile, Run, Skill, Workflow, WorkflowStep } from '../shared/types';
+import type {
+  ChannelPack,
+  ExecutionCatalog,
+  ExecutionEnvironment,
+  MediaCapability,
+  MediaGeneration,
+  ModelProfile,
+  RoleProfile,
+  Run,
+  Skill,
+  Workflow,
+  WorkflowStep,
+} from '../shared/types';
 import { MODEL_CAPABILITY_LABEL, RUN_STATUS, diffSummary, relativeTime } from './format';
-import { STUDIO_API_PREFIX } from '../shared/constants';
+import { DSH_ENVIRONMENT_ID, STUDIO_API_PREFIX } from '../shared/constants';
 
 const MEDIA_WORD: Record<MediaCapability, string> = { image: '图像', video: '视频', audio: '音频', '3d': '3D' };
 const MEDIA_SPEC_LINE: Record<MediaCapability, string> = {
@@ -30,6 +42,39 @@ export function createStudioPages(React: any, core: any) {
     return roles.find(role => role.id === id)?.name ?? '未绑定岗位';
   }
 
+  function executionEnvironments(snapshot: any): ExecutionEnvironment[] {
+    const catalog = snapshot?.executionCatalog as ExecutionCatalog | undefined;
+    return catalog?.environments?.length ? catalog.environments : [{
+      id: DSH_ENVIRONMENT_ID,
+      name: 'DSH',
+      kind: 'dsh',
+      available: false,
+      agents: [],
+      defaultAgentId: null,
+      message: '未连接 DSH Agent 目录。',
+    }];
+  }
+
+  function executionLabel(role: RoleProfile, snapshot: any): { environmentName: string; agentName: string; available: boolean; environment?: ExecutionEnvironment } {
+    const environment = executionEnvironments(snapshot).find(item => item.id === role.execution.environmentId);
+    const agent = role.execution.agentId
+      ? environment?.agents.find(item => item.id === role.execution.agentId)
+      : environment?.agents.find(item => item.id === environment.defaultAgentId);
+    return {
+      environmentName: environment?.name ?? role.execution.environmentId,
+      agentName: role.execution.agentId
+        ? agent?.name ?? role.execution.agentId
+        : agent ? `默认 · ${agent.name}` : '环境默认 Agent',
+      available: environment?.available ?? false,
+      environment,
+    };
+  }
+
+  function roleFlowLabel(roles: RoleProfile[], roleId: string | undefined, snapshot: any): string {
+    const role = roles.find(item => item.id === roleId);
+    return role ? `${role.name} · ${executionLabel(role, snapshot).environmentName}` : '未绑定岗位';
+  }
+
   function FlowsPage({ snapshot, onOpenProject, onNewProject, runAction }: any) {
     const workflows = (snapshot.workflows ?? []) as Workflow[];
     const [selectedId, setSelectedId] = useState(workflows[0]?.id ?? '');
@@ -50,6 +95,7 @@ export function createStudioPages(React: any, core: any) {
     const activeStep = draft?.steps.find((step: WorkflowStep) => step.kind === stepKind) ?? draft?.steps[0];
     const activeIndex = activeStep ? draft.steps.findIndex((step: WorkflowStep) => step.kind === activeStep.kind) : -1;
     const activeRole = activeStep?.roleId ? roles.find(role => role.id === activeStep.roleId) : undefined;
+    const activeExecution = activeRole ? executionLabel(activeRole, snapshot) : undefined;
     const activeSkills = activeRole
       ? activeRole.skillIds.map(id => (snapshot.skills as Skill[]).find(skill => skill.id === id)).filter(Boolean)
       : [];
@@ -159,7 +205,7 @@ export function createStudioPages(React: any, core: any) {
                       <span className="cs-flowStepRole">
                         {step.kind === 'confirm' || step.kind === 'export'
                           ? (step.kind === 'confirm' ? '人工闸门' : '系统导出')
-                          : step.roleId ? roleName(roles, step.roleId) : '未绑定岗位'}
+                          : step.roleId ? roleFlowLabel(roles, step.roleId, snapshot) : '未绑定岗位'}
                       </span>
                     </span>
                     <Icon name="chevronRight" size={14} />
@@ -205,6 +251,16 @@ export function createStudioPages(React: any, core: any) {
                       {roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
                     </select>
                   </label>
+                ) : null}
+                {activeRole && activeExecution ? (
+                  <div className="cs-flowExecution" aria-label="节点执行绑定">
+                    <span className="cs-fieldLabel">执行绑定（继承自岗位「{activeRole.name}」）</span>
+                    <div className="cs-chipRow">
+                      <span className="cs-chip"><Icon name="capability" size={12} /> {activeExecution.environmentName}</span>
+                      <span className="cs-chip"><Icon name="sparkle" size={12} /> {activeExecution.agentName}</span>
+                    </div>
+                    <span className="cs-fieldHint">工作流始终在 DSH 中运行；DSH 按岗位绑定的执行环境与 Agent 调度。</span>
+                  </div>
                 ) : null}
                 <label className="cs-field">
                   <span className="cs-fieldLabel">指令</span>
@@ -255,7 +311,7 @@ export function createStudioPages(React: any, core: any) {
                         <span>{relativeTime(run.updatedAt)}</span>
                         {project ? <><span>·</span><span>{project.channelIds.length} 个渠道</span></> : null}
                         {run.workflowName ? <><span>·</span><span>{run.workflowName}</span></> : null}
-                        {run.engine === 'dsh' && run.modelLabel ? <><span>·</span><span>{run.modelLabel}</span></> : null}
+                        {run.modelLabel ? <><span>·</span><span>{run.modelLabel}</span></> : null}
                       </div>
                     </div>
                     <Badge tone={meta.tone}>{meta.label}</Badge>
@@ -314,7 +370,9 @@ export function createStudioPages(React: any, core: any) {
         />
         {roles.length ? (
           <div className="cs-roleGrid">
-            {roles.map(role => (
+            {roles.map(role => {
+              const execution = executionLabel(role, snapshot);
+              return (
               <article className="cs-roleCard" key={role.id}>
                 <div className="cs-roleHead">
                   <RoleAvatar role={role} size="role" />
@@ -322,6 +380,10 @@ export function createStudioPages(React: any, core: any) {
                     <div className="cs-roleName">{role.name}</div>
                     <div className="cs-roleTagline">{role.tagline || '还没有岗位标签'}</div>
                   </div>
+                </div>
+                <div className="cs-roleMeta cs-roleExecution">
+                  <span className="cs-chip cs-chip--sm"><Icon name="capability" size={12} /> {execution.environmentName}</span>
+                  <span className="cs-chip cs-chip--sm"><Icon name="sparkle" size={12} /> {execution.agentName}</span>
                 </div>
                 <div className="cs-roleMeta">
                   {role.skillIds.slice(0, 3).map(skillId => {
@@ -346,7 +408,8 @@ export function createStudioPages(React: any, core: any) {
                   </button>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="cs-empty">
@@ -363,6 +426,7 @@ export function createStudioPages(React: any, core: any) {
             key={editing?.id ?? 'new-role'}
             role={editing}
             skills={snapshot.skills}
+            executionCatalog={snapshot.executionCatalog}
             onClose={() => setEditing(undefined)}
             runAction={runAction}
           />
@@ -371,14 +435,30 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
-  function RoleEditorModal({ role, skills, onClose, runAction }: any) {
+  function RoleEditorModal({ role, skills, executionCatalog, onClose, runAction }: any) {
     const [name, setName] = useState(role?.name ?? '');
     const [tagline, setTagline] = useState(role?.tagline ?? '');
     const [description, setDescription] = useState(role?.description ?? '');
     const [instructions, setInstructions] = useState(role?.instructions ?? '');
     const [selectedSkills, setSelectedSkills] = useState(role?.skillIds ?? []);
     const [tools, setTools] = useState((role?.tools ?? []).join('\n'));
+    const [environmentId, setEnvironmentId] = useState(role?.execution?.environmentId ?? DSH_ENVIRONMENT_ID);
+    const [agentId, setAgentId] = useState(role?.execution?.agentId ?? '');
     const [working, setWorking] = useState(false);
+    const environments = (executionCatalog as ExecutionCatalog | undefined)?.environments?.length
+      ? (executionCatalog as ExecutionCatalog).environments
+      : [{
+        id: DSH_ENVIRONMENT_ID,
+        name: 'DSH',
+        kind: 'dsh' as const,
+        available: false,
+        agents: [],
+        defaultAgentId: null,
+        message: '未连接 DSH Agent 目录。',
+      }];
+    const environment = environments.find(item => item.id === environmentId) ?? environments[0];
+    const agents = environment?.agents ?? [];
+    const defaultAgent = agents.find(item => item.id === environment?.defaultAgentId);
 
     function toggleSkill(id: string) {
       setSelectedSkills(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
@@ -394,6 +474,7 @@ export function createStudioPages(React: any, core: any) {
         instructions,
         skillIds: selectedSkills,
         tools: tools.split(/[\n,，]+/).map(item => item.trim()).filter(Boolean),
+        execution: { environmentId, agentId: agentId || null },
       };
       if (role) payload.id = role.id;
       const response = await runAction('role.save', payload, role ? '岗位已更新为新 revision。' : '岗位已创建。');
@@ -428,6 +509,42 @@ export function createStudioPages(React: any, core: any) {
             <input className="cs-input" value={tagline} onChange={(event: any) => setTagline(event.target.value)} placeholder="定角度、搭骨架、写母稿" aria-label="岗位标签" />
           </label>
         </div>
+        <div className="cs-formGrid">
+          <label className="cs-field">
+            <span className="cs-fieldLabel">执行环境</span>
+            <select
+              className="cs-select"
+              value={environmentId}
+              aria-label="岗位执行环境"
+              onChange={(event: any) => { setEnvironmentId(event.target.value); setAgentId(''); }}
+            >
+              {environments.map(item => (
+                <option key={item.id} value={item.id}>{item.name}{item.available ? '' : ' · 未连接'}</option>
+              ))}
+            </select>
+          </label>
+          <label className="cs-field">
+            <span className="cs-fieldLabel">Agent</span>
+            <select
+              className="cs-select"
+              value={agentId}
+              aria-label="岗位 Agent"
+              onChange={(event: any) => setAgentId(event.target.value)}
+            >
+              <option value="">{defaultAgent ? `默认 Agent · ${defaultAgent.name}` : '环境默认 Agent'}</option>
+              {agents.map(item => (
+                <option key={item.id} value={item.id} disabled={Boolean(item.broken)}>
+                  {item.name}{item.broken ? ' · 不可用' : ''}
+                </option>
+              ))}
+              {agentId && !agents.some(item => item.id === agentId) ? <option value={agentId}>{agentId}（当前配置）</option> : null}
+            </select>
+          </label>
+        </div>
+        {environment?.message || !environment?.available ? (
+          <div className="cs-flowScope">{environment?.message ?? '当前执行环境目录不可用。'}</div>
+        ) : null}
+        <div className="cs-flowScope">工作流始终在 DSH 中运行；DSH 会按这里绑定的执行环境与 Agent 调度这个岗位。当前先保存岗位绑定，逐节点 Agent 调度尚未接入。</div>
         <label className="cs-field">
           <span className="cs-fieldLabel">岗位说明</span>
           <textarea className="cs-textarea" value={description} onChange={(event: any) => setDescription(event.target.value)} placeholder="这个岗位负责什么，不负责什么？" aria-label="岗位说明" style={{ minHeight: 76 }} />
@@ -1428,8 +1545,9 @@ export function createStudioPages(React: any, core: any) {
   function CapabilitiesPage({ snapshot, runAction }: any) {
     const models = (snapshot.models ?? []) as ModelProfile[];
     const channels = (snapshot.channels ?? []) as ChannelPack[];
-    const settings = snapshot.settings ?? { generationEngine: 'dsh', textModel: null };
+    const settings = snapshot.settings ?? { textModel: null };
     const mediaModels = models.filter(model => model.capability !== 'text');
+    const environments = executionEnvironments(snapshot);
     const [textOpen, setTextOpen] = useState(false);
     const [editingModel, setEditingModel] = useState(undefined);
 
@@ -1441,6 +1559,46 @@ export function createStudioPages(React: any, core: any) {
     return (
       <div className="cs-page cs-modelsPage">
         <PageHeading title="模型与渠道" />
+
+        <section aria-label="工作流执行环境">
+          <div className="cs-sectionLabel">工作流执行环境</div>
+          <div className="cs-engineGrid cs-engineGrid--single">
+            <article className="cs-executionCard">
+              <div className="cs-executionHead">
+                <span className="cs-engineMark"><Icon name="capability" size={17} /></span>
+                <div className="cs-executionIdentity">
+                  <div className="cs-executionName">DSH</div>
+                  <div className="cs-executionMeta">工作流始终在当前 DSH 中运行；DSH 按岗位的执行环境与 Agent 配置驱动执行。</div>
+                </div>
+                <Badge tone="neutral">当前执行宿主</Badge>
+              </div>
+              {environments.map(environment => (
+                <div className="cs-executionTarget" key={environment.id} aria-label={`${environment.name} 目标执行环境`}>
+                  <div className="cs-executionTargetHead">
+                    <span className="cs-fieldLabel">岗位可绑定的目标环境</span>
+                    <span className="cs-executionTargetName">{environment.name}</span>
+                    <Badge tone={environment.available ? 'neutral' : 'warning'}>{environment.available ? '已连接' : '未连接'}</Badge>
+                  </div>
+                  {environment.available ? (
+                    environment.agents.length ? (
+                      <div className="cs-executionAgents">
+                        {environment.agents.map(agent => (
+                          <span className="cs-chip cs-chip--sm" key={agent.id}>
+                            <Icon name="sparkle" size={12} />
+                            {agent.name}
+                            {agent.isDefault ? ' · 默认' : ''}
+                            {agent.broken ? ' · 不可用' : ''}
+                          </span>
+                        ))}
+                      </div>
+                    ) : <div className="cs-flowScope">{environment.message ?? '当前环境没有可用的 Agent Preset。'}</div>
+                  ) : <div className="cs-flowScope">{environment.message ?? '未连接该执行环境。'}</div>}
+                </div>
+              ))}
+              <div className="cs-flowScope">Agent 列表来自 DSH Agent Presets。本地 / 远端 Claude Code、Codex 等执行环境将在后续通过适配器接入。</div>
+            </article>
+          </div>
+        </section>
 
         <section aria-label="DSH 文本模型">
           <div className="cs-sectionLabel">文本模型</div>

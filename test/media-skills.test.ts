@@ -91,11 +91,11 @@ const imageCall = (overrides: Partial<MediaCall> = {}): MediaCall => ({
   ...overrides,
 });
 
-describe('initial multimodal Skill library and v3 migration', () => {
+describe('initial multimodal Skill library', () => {
   it('seeds four executable initial media Skills and four real model profiles', async () => {
     const { engine } = await createEngine();
     const snapshot = await engine.snapshot();
-    expect(snapshot.version).toBe(3);
+    expect(snapshot.version).toBe(4);
     expect(snapshot.media).toEqual([]);
     expect(snapshot.skills).toHaveLength(10);
     const mediaSkills = snapshot.skills.filter(skill => skill.media);
@@ -112,110 +112,14 @@ describe('initial multimodal Skill library and v3 migration', () => {
       expect(skill.media!.docsUrl).toMatch(/^https:\/\/docs\.volcengine\.com\//);
     }
     expect(mediaSkills.find(skill => skill.id === 'skill-media-seed3d')!.media!.defaultPrompt).toBe('');
-    expect(snapshot.models.some(model => model.id === 'model-cover-slot')).toBe(false);
-    expect(snapshot.models.some(model => model.id === 'model-video-slot')).toBe(false);
-    const mediaModels = snapshot.models.filter(model => model.capability !== 'text');
-    expect(mediaModels.map(model => [model.capability, model.model, model.provider, model.endpoint, model.credentialRef])).toEqual([
+    expect(snapshot.models).toHaveLength(4);
+    expect(snapshot.models.some(model => model.capability === 'text')).toBe(false);
+    expect(snapshot.models.map(model => [model.capability, model.model, model.provider, model.endpoint, model.credentialRef])).toEqual([
       ['image', 'doubao-seedream-5-5-261028', 'ark', ARK_MEDIA_ENDPOINT, ARK_MEDIA_CREDENTIAL_REF],
       ['video', 'doubao-seedance-2-5-flash-261115', 'ark', ARK_MEDIA_ENDPOINT, ARK_MEDIA_CREDENTIAL_REF],
       ['audio', 'doubao-seed-audio-1-5-261128', 'ark', ARK_MEDIA_ENDPOINT, ARK_MEDIA_CREDENTIAL_REF],
       ['3d', 'doubao-seed3d-2-0-260328', 'ark', ARK_MEDIA_ENDPOINT, ARK_MEDIA_CREDENTIAL_REF],
     ]);
-  });
-
-  it('upgrades v2 data, installs the initial library once and keeps existing edits', async () => {
-    const { engine, rootDir } = await createEngine();
-    await engine.snapshot();
-    // Build a v2-shaped file from a fresh seed: no media array, no media Skills,
-    // old placeholder slots, and one user-edited Skill draft.
-    const legacy: any = createSeedData(new Date(NOW).toISOString(), fixedIds());
-    legacy.version = 2;
-    delete legacy.media;
-    legacy.skills = legacy.skills.filter((skill: any) => !skill.media);
-    legacy.skills[0].draft = '我的旧版自定义草稿';
-    legacy.models = legacy.models.filter((model: any) => model.capability === 'text').concat([
-      { id: 'model-cover-slot', name: '封面图能力槽', provider: '未连接', capability: 'image', status: 'not_configured', description: '', note: '', revision: 1, updatedAt: NOW.toString() },
-      { id: 'model-video-slot', name: '视频能力槽', provider: '未连接', capability: 'video', status: 'not_configured', description: '', note: '', revision: 1, updatedAt: NOW.toString() },
-    ]);
-    await writeFile(path.join(rootDir, 'studio.json'), JSON.stringify(legacy), 'utf8');
-    const reader = new StudioEngine({ rootDir, now: () => NOW });
-    const upgraded = await reader.snapshot();
-    expect(upgraded.version).toBe(3);
-    expect(upgraded.skills).toHaveLength(10);
-    expect(upgraded.skills[0].draft).toBe('我的旧版自定义草稿');
-    expect(upgraded.skills.filter(skill => skill.media)).toHaveLength(4);
-    expect(upgraded.media).toEqual([]);
-    expect(upgraded.models.some(model => model.id === 'model-cover-slot')).toBe(false);
-    expect(upgraded.models.some(model => model.id === 'model-video-slot')).toBe(false);
-    expect(upgraded.models.filter(model => model.capability !== 'text')).toHaveLength(4);
-    const stored = JSON.parse(await readFile(path.join(rootDir, 'studio.json'), 'utf8'));
-    expect(stored.version).toBe(3);
-    expect(stored.media).toEqual([]);
-    expect(stored.skills).toHaveLength(10);
-    // Reopening is idempotent (no duplicate initial Skills or models).
-    const reopened = await new StudioEngine({ rootDir, now: () => NOW }).snapshot();
-    expect(reopened.skills).toHaveLength(10);
-    expect(reopened.models).toHaveLength(4);
-    expect(reopened.models.some(model => model.capability === 'text' || model.id === 'model-local-text')).toBe(false);
-  });
-
-  it('does not duplicate a user media model that already matches a built-in model', async () => {
-    const { engine, rootDir } = await createEngine();
-    await engine.snapshot();
-    const data: any = createSeedData(new Date(NOW).toISOString(), fixedIds());
-    data.version = 2;
-    delete data.media;
-    data.skills = data.skills.filter((skill: any) => !skill.media);
-    data.models = data.models.filter((model: any) => !model.credentialRef && model.id !== 'model-cover-slot' && model.id !== 'model-video-slot');
-    data.models.push({
-      id: 'my-seedream', name: '用户自己的图像模型', provider: 'ark', capability: 'image',
-      model: 'doubao-seedream-5-5-261028', endpoint: 'https://custom.example/v3', credentialRef: 'MY_KEY', status: 'preview',
-      description: '自定义', note: '自定义', revision: 4, updatedAt: '2026-01-01T00:00:00.000Z',
-    });
-    data.models.push({ ...data.models[0], id: 'unrelated-untouched' });
-    await writeFile(path.join(rootDir, 'studio.json'), JSON.stringify(data), 'utf8');
-    const upgraded = await new StudioEngine({ rootDir, now: () => NOW }).snapshot();
-    expect(upgraded.models.some(model => model.id === 'model-image-seedream')).toBe(false);
-    expect(upgraded.models.find(model => model.id === 'my-seedream')).toMatchObject({ endpoint: 'https://custom.example/v3', revision: 4 });
-    // Unrelated placeholder-like data is preserved too.
-    expect(upgraded.models.some(model => model.id === 'unrelated-untouched')).toBe(true);
-  });
-
-  it('refreshes untouched v2 role copy and persists v3 data when only role migration changed', async () => {
-    const { engine, rootDir } = await createEngine();
-    await engine.snapshot();
-    const data: any = createSeedData(new Date(NOW).toISOString(), fixedIds());
-    const visual = data.roles.find((role: any) => role.id === 'role-visual');
-    visual.description = '负责封面简报、配图规划与素材槽位，不接管文字判断。';
-    visual.instructions = '先读标题与核心判断。\n每张图只承担一个信息任务。\n生成图片前先确认图片模型槽位是否已连接。';
-    visual.tools = ['封面简报', '图片能力槽（未连接）'];
-    visual.revision = 2;
-    const video = data.roles.find((role: any) => role.id === 'role-video');
-    video.description = '我自己的视频岗位描述';
-    video.tools = ['视频脚本', '分镜清单', '视频能力槽（未连接）'];
-    const custom = data.roles.find((role: any) => role.id === 'role-researcher');
-    custom.tools = ['我的自定义工具'];
-    await writeFile(path.join(rootDir, 'studio.json'), JSON.stringify(data), 'utf8');
-    const reread = new StudioEngine({ rootDir, now: () => NOW }).snapshot();
-    const upgraded = await reread;
-    const visualAfter = upgraded.roles.find(role => role.id === 'role-visual')!;
-    expect(visualAfter).toMatchObject({
-      description: '负责封面简报、配图规划与图像生成，不接管文字判断。',
-      tools: ['封面简报', '图像生成 · Seedream 5.5'],
-      revision: 3,
-    });
-    expect(visualAfter.instructions).toContain('需要配图时调用「图像生成 · Seedream 5.5」');
-    expect(visualAfter.instructions).not.toContain('未连接');
-    const videoAfter = upgraded.roles.find(role => role.id === 'role-video')!;
-    expect(videoAfter.description).toBe('我自己的视频岗位描述');
-    expect(videoAfter.tools).toEqual(['视频脚本', '分镜清单', '视频生成 · Seedance 2.5 Flash']);
-    expect(videoAfter.revision).toBe(2);
-    expect(upgraded.roles.find(role => role.id === 'role-researcher')!.tools).toEqual(['我的自定义工具']);
-    const stored = JSON.parse(await readFile(path.join(rootDir, 'studio.json'), 'utf8'));
-    expect(stored.roles.find((role: any) => role.id === 'role-visual').tools).toEqual(['封面简报', '图像生成 · Seedream 5.5']);
-    // The idempotent second read does not bump revisions again.
-    const again = await new StudioEngine({ rootDir, now: () => NOW }).snapshot();
-    expect(again.roles.find(role => role.id === 'role-visual')!.revision).toBe(3);
   });
 });
 

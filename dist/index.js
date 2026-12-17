@@ -4,6 +4,7 @@ import path2 from "node:path";
 
 // src/shared/constants.ts
 var STUDIO_API_PREFIX = "/creator-studio/api";
+var DSH_ENVIRONMENT_ID = "dsh";
 
 // src/host/studio.ts
 import { createHash, randomUUID } from "node:crypto";
@@ -1181,59 +1182,6 @@ function builtinMediaModels(now = "") {
     model("model-3d-seed3d", "Seed3D 2.0", "3d", "doubao-seed3d-2-0-260328", "\u706B\u5C71\u65B9\u821F 3D \u751F\u6210\u6A21\u578B")
   ];
 }
-function refreshLegacyRoleCopy(data, now) {
-  const visual = data.roles.find((role) => role.id === "role-visual");
-  if (visual) {
-    let changed = false;
-    if (visual.description === "\u8D1F\u8D23\u5C01\u9762\u7B80\u62A5\u3001\u914D\u56FE\u89C4\u5212\u4E0E\u7D20\u6750\u69FD\u4F4D\uFF0C\u4E0D\u63A5\u7BA1\u6587\u5B57\u5224\u65AD\u3002") {
-      visual.description = "\u8D1F\u8D23\u5C01\u9762\u7B80\u62A5\u3001\u914D\u56FE\u89C4\u5212\u4E0E\u56FE\u50CF\u751F\u6210\uFF0C\u4E0D\u63A5\u7BA1\u6587\u5B57\u5224\u65AD\u3002";
-      changed = true;
-    }
-    const oldInstruction = "\u751F\u6210\u56FE\u7247\u524D\u5148\u786E\u8BA4\u56FE\u7247\u6A21\u578B\u69FD\u4F4D\u662F\u5426\u5DF2\u8FDE\u63A5\u3002";
-    if (visual.instructions.includes(oldInstruction)) {
-      visual.instructions = visual.instructions.replace(oldInstruction, "\u9700\u8981\u914D\u56FE\u65F6\u8C03\u7528\u300C\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5\u300D\uFF0C\u5148\u68C0\u67E5\u751F\u6210\u7ED3\u679C\u518D\u91C7\u7528\u3002");
-      changed = true;
-    }
-    if (visual.tools.includes("\u56FE\u7247\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09")) {
-      visual.tools = visual.tools.map((tool) => tool === "\u56FE\u7247\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09" ? "\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5" : tool);
-      changed = true;
-    }
-    if (changed) {
-      visual.revision += 1;
-      visual.updatedAt = now;
-    }
-  }
-  const video = data.roles.find((role) => role.id === "role-video");
-  if (video) {
-    let changed = false;
-    if (video.description === "\u628A\u9002\u5408\u89C6\u9891\u7684\u6BCD\u7A3F\u62C6\u6210\u5F00\u573A\u3001\u7AE0\u8282\u3001\u5B57\u5E55\u70B9\u4E0E\u7ED3\u5C3E\u884C\u52A8\uFF0C\u4E3A\u540E\u7EED\u89C6\u9891\u80FD\u529B\u9884\u7559\u7ED3\u6784\u3002") {
-      video.description = "\u628A\u9002\u5408\u89C6\u9891\u7684\u6BCD\u7A3F\u62C6\u6210\u5F00\u573A\u3001\u7AE0\u8282\u3001\u5B57\u5E55\u70B9\u4E0E\u7ED3\u5C3E\u884C\u52A8\uFF0C\u5E76\u7528\u89C6\u9891\u751F\u6210\u5B8C\u6210\u955C\u5934\u3002";
-      changed = true;
-    }
-    if (video.tools.includes("\u89C6\u9891\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09")) {
-      video.tools = video.tools.map((tool) => tool === "\u89C6\u9891\u80FD\u529B\u69FD\uFF08\u672A\u8FDE\u63A5\uFF09" ? "\u89C6\u9891\u751F\u6210 \xB7 Seedance 2.5 Flash" : tool);
-      changed = true;
-    }
-    if (changed) {
-      video.revision += 1;
-      video.updatedAt = now;
-    }
-  }
-}
-function ensureMediaLibrary(data, now) {
-  if (!Array.isArray(data.media)) data.media = [];
-  const legacyPlaceholders = /* @__PURE__ */ new Set(["model-cover-slot", "model-video-slot"]);
-  data.models = data.models.filter((model) => !(legacyPlaceholders.has(model.id) && !model.model && model.provider === "\u672A\u8FDE\u63A5"));
-  for (const profile of builtinMediaModels(now)) {
-    const alreadyThere = data.models.some((model) => model.id === profile.id || model.provider === profile.provider && model.model === profile.model && model.capability === profile.capability);
-    if (!alreadyThere) data.models.push(profile);
-  }
-  const skillIds = new Set(data.skills.map((skill) => skill.id));
-  for (const skill of builtinMediaSkills(now)) {
-    if (!skillIds.has(skill.id)) data.skills.push(skill);
-  }
-  refreshLegacyRoleCopy(data, now);
-}
 
 // src/host/workflow.ts
 var KINDS = ["research", "master", "adapt", "review", "confirm", "export"];
@@ -1394,7 +1342,6 @@ function refreshRun(run, project, now, workflow) {
     workflowId: activeWorkflow.id,
     workflowName: activeWorkflow.name,
     workflowRevision: activeWorkflow.revision,
-    engine: project.generation?.engine ?? run.engine,
     ...project.generation?.modelLabel ?? run.modelLabel ? { modelLabel: project.generation?.modelLabel ?? run.modelLabel } : {}
   };
 }
@@ -1628,7 +1575,8 @@ function builtinRoles(now) {
       skillIds: ["skill-source-check"],
       tools: ["\u9879\u76EE\u7B80\u62A5", "\u6765\u6E90\u5361", "\u5F85\u6838\u5B9E\u6E05\u5355"],
       revision: 3,
-      updatedAt: now
+      updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-editor",
@@ -1641,7 +1589,8 @@ function builtinRoles(now) {
       skillIds: ["skill-editorial-angle", "skill-source-check"],
       tools: ["\u6BCD\u7A3F\u7F16\u8F91", "\u6765\u6E90\u5361", "\u7248\u672C\u5BF9\u6BD4"],
       revision: 4,
-      updatedAt: now
+      updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-writer",
@@ -1654,7 +1603,8 @@ function builtinRoles(now) {
       skillIds: ["skill-xhs-voice", "skill-video-outline"],
       tools: ["\u6E20\u9053\u5305", "\u6E20\u9053\u7A3F", "\u8BDD\u9898\u6807\u7B7E"],
       revision: 2,
-      updatedAt: now
+      updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-reviewer",
@@ -1667,7 +1617,8 @@ function builtinRoles(now) {
       skillIds: ["skill-review-gate"],
       tools: ["\u786E\u5B9A\u6027\u68C0\u67E5", "\u5BA1\u7A3F\u6E05\u5355", "\u786E\u8BA4\u524D\u95E8\u7981"],
       revision: 2,
-      updatedAt: now
+      updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-visual",
@@ -1680,7 +1631,8 @@ function builtinRoles(now) {
       skillIds: ["skill-cover-brief"],
       tools: ["\u5C01\u9762\u7B80\u62A5", "\u56FE\u50CF\u751F\u6210 \xB7 Seedream 5.5"],
       revision: 1,
-      updatedAt: now
+      updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     },
     {
       id: "role-video",
@@ -1693,7 +1645,8 @@ function builtinRoles(now) {
       skillIds: ["skill-video-outline"],
       tools: ["\u89C6\u9891\u811A\u672C", "\u5206\u955C\u6E05\u5355", "\u89C6\u9891\u751F\u6210 \xB7 Seedance 2.5 Flash"],
       revision: 1,
-      updatedAt: now
+      updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     }
   ];
 }
@@ -1706,13 +1659,13 @@ function createSeedData(now, makeId) {
   const channels = builtinChannels();
   const workflows = defaultWorkflows(now);
   const data = {
-    version: 3,
+    version: 4,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
     channels,
     models: builtinModels(now),
     workflows,
-    settings: { generationEngine: "dsh", textModel: null },
+    settings: { textModel: null },
     projects: [],
     runs: [],
     activities: [],
@@ -1754,7 +1707,6 @@ function createSeedData(now, makeId) {
       project.status = countErrors(project.review) ? "needs_changes" : "in_review";
       project.workflowSnapshot = structuredClone(workflow);
       project.generation = {
-        engine: "legacy",
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
@@ -1803,6 +1755,75 @@ function createSeedData(now, makeId) {
   return data;
 }
 
+// src/host/execution.ts
+function unavailableExecutionCatalog(message = "\u672A\u8FDE\u63A5 DSH Agent \u76EE\u5F55\u3002") {
+  return {
+    defaultEnvironmentId: DSH_ENVIRONMENT_ID,
+    environments: [{
+      id: DSH_ENVIRONMENT_ID,
+      name: "DSH",
+      kind: "dsh",
+      available: false,
+      agents: [],
+      defaultAgentId: null,
+      message
+    }]
+  };
+}
+function errorText(error) {
+  return error instanceof Error ? error.message : "\u672A\u77E5\u9519\u8BEF";
+}
+function createDshExecutionBridge(service) {
+  if (!service || typeof service.list !== "function") return null;
+  return {
+    async catalog() {
+      let raw;
+      try {
+        raw = await service.list();
+      } catch (error) {
+        return unavailableExecutionCatalog(`DSH Agent \u76EE\u5F55\u8BFB\u53D6\u5931\u8D25\uFF1A${errorText(error)}`);
+      }
+      const rows = Array.isArray(raw) ? raw : [];
+      const sorted = rows.map((item) => ({
+        id: String(item?.id ?? "").trim(),
+        name: String(item?.name ?? item?.id ?? "").trim(),
+        description: typeof item?.description === "string" && item.description.trim() ? item.description.trim() : void 0,
+        broken: typeof item?.broken === "string" && item.broken.trim() ? item.broken.trim() : void 0,
+        order: Number.isFinite(Number(item?.order)) ? Number(item.order) : Number.MAX_SAFE_INTEGER
+      })).filter((item) => item.id).sort((left, right) => left.order - right.order || left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+      let defaultAgentId = null;
+      if (typeof service.resolve === "function") {
+        try {
+          const resolved = await service.resolve();
+          const id = String(resolved?.id ?? "").trim();
+          if (id) defaultAgentId = id;
+        } catch {
+        }
+      }
+      const agents = sorted.map((item) => ({
+        id: item.id,
+        name: item.name || item.id,
+        ...item.description ? { description: item.description } : {},
+        ...item.broken ? { broken: item.broken } : {},
+        isDefault: item.id === defaultAgentId
+      }));
+      const message = agents.length ? void 0 : "DSH \u5F53\u524D\u6CA1\u6709\u53EF\u7528\u7684 Agent Preset\u3002";
+      return {
+        defaultEnvironmentId: DSH_ENVIRONMENT_ID,
+        environments: [{
+          id: DSH_ENVIRONMENT_ID,
+          name: "DSH",
+          kind: "dsh",
+          available: true,
+          agents,
+          defaultAgentId,
+          ...message ? { message } : {}
+        }]
+      };
+    }
+  };
+}
+
 // src/host/studio.ts
 var StudioError = class extends Error {
   code;
@@ -1831,41 +1852,7 @@ function asStringArray(value) {
 }
 function isStudioData(value) {
   const item = record(value);
-  return (item.version === 1 || item.version === 2 || item.version === 3) && Array.isArray(item.roles) && Array.isArray(item.skills) && Array.isArray(item.channels) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
-}
-function upgradeStudioData(raw, now) {
-  const item = record(raw);
-  const data = structuredClone(raw);
-  if (data.version === 1) {
-    data.version = 2;
-    data.workflows = defaultWorkflows(now);
-    data.settings = { generationEngine: "dsh", textModel: null };
-    const first = data.workflows[0];
-    for (const project of data.projects) {
-      if (!project.workflowId) project.workflowId = first.id;
-    }
-  }
-  if (!Array.isArray(data.workflows) || !data.workflows.length) data.workflows = defaultWorkflows(now);
-  if (!data.settings || typeof data.settings !== "object") {
-    data.settings = { generationEngine: "dsh", textModel: null };
-  }
-  data.settings.generationEngine = "dsh";
-  data.settings.textModel = data.settings.textModel ?? null;
-  for (const project of data.projects) {
-    if (!project.workflowId) project.workflowId = data.workflows[0].id;
-    if (project.generation && project.generation.engine !== "dsh") project.generation.engine = "legacy";
-  }
-  for (const run of data.runs) {
-    if (run.engine && run.engine !== "dsh") run.engine = "legacy";
-  }
-  for (const model of data.models) {
-    if (!model.revision) model.revision = 1;
-    if (!model.updatedAt) model.updatedAt = now;
-  }
-  data.models = data.models.filter((model) => model.id !== "model-local-text" && model.capability !== "text");
-  ensureMediaLibrary(data, now);
-  data.version = 3;
-  return data;
+  return item.version === 4 && Array.isArray(item.roles) && item.roles.every((role) => role && typeof role.execution?.environmentId === "string" && (role.execution.agentId === null || typeof role.execution.agentId === "string")) && Array.isArray(item.skills) && Array.isArray(item.channels) && Array.isArray(item.models) && Array.isArray(item.projects) && Array.isArray(item.runs) && Array.isArray(item.activities) && Array.isArray(item.exports);
 }
 function safeFilePart(value) {
   const base = path.basename(value);
@@ -1891,6 +1878,7 @@ var StudioEngine = class {
   makeId;
   llm;
   media;
+  execution;
   data = null;
   initPromise = null;
   pending = Promise.resolve();
@@ -1903,6 +1891,7 @@ var StudioEngine = class {
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
     this.media = options.media ?? null;
+    this.execution = options.execution ?? null;
   }
   now() {
     return new Date(this.clock()).toISOString();
@@ -1923,10 +1912,7 @@ var StudioEngine = class {
         throw new StudioError("\u672C\u5730\u5DE5\u4F5C\u533A\u6570\u636E\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 JSON\u3002", "CORRUPT_STATE");
       }
       if (!isStudioData(parsed)) throw new StudioError("\u672C\u5730\u5DE5\u4F5C\u533A\u6570\u636E\u6587\u4EF6\u7ED3\u6784\u4E0D\u53D7\u652F\u6301\u3002", "CORRUPT_STATE");
-      const upgraded = upgradeStudioData(parsed, this.now());
-      const changed = JSON.stringify(parsed) !== JSON.stringify(upgraded);
-      if (changed) await this.persist(upgraded);
-      this.data = upgraded;
+      this.data = parsed;
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if (error.code !== "ENOENT") {
@@ -1952,10 +1938,21 @@ var StudioEngine = class {
     );
     return run;
   }
+  async executionCatalog() {
+    if (!this.execution) return unavailableExecutionCatalog();
+    try {
+      return await this.execution.catalog();
+    } catch (error) {
+      return unavailableExecutionCatalog(`\u6267\u884C\u73AF\u5883\u76EE\u5F55\u8BFB\u53D6\u5931\u8D25\uFF1A${error.message}`);
+    }
+  }
+  async view(data) {
+    return { ...clone(data), executionCatalog: await this.executionCatalog() };
+  }
   async snapshot() {
     await this.init();
     await this.pending;
-    return clone(this.data);
+    return this.view(this.data);
   }
   async dispatch(action) {
     return this.enqueue(async () => {
@@ -1964,7 +1961,7 @@ var StudioEngine = class {
       const result = await this.applyAction(next, action.type, record(action.payload));
       await this.persist(next);
       this.data = next;
-      return { snapshot: clone(next), result: result === void 0 ? null : result };
+      return { snapshot: await this.view(next), result: result === void 0 ? null : result };
     });
   }
   log(data, kind, text, projectId) {
@@ -2138,7 +2135,6 @@ var StudioEngine = class {
       master = generated.master;
       variants = generated.variants;
       generation = {
-        engine: "dsh",
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
@@ -2172,7 +2168,7 @@ var StudioEngine = class {
       `\u300A${project.title}\u300B\u5DF2\u7531\u300C${generation.modelLabel ?? "DSH \u6A21\u578B"}\u300D\u751F\u6210 ${project.variants.length} \u7BC7\u6E20\u9053\u7A3F${project.status === "needs_changes" ? "\uFF0C\u9700\u8981\u4FEE\u6539" : ""}\u3002`,
       project.id
     );
-    return { projectId: project.id, runId: run.id, engine: generation.engine, workflowId: workflow.id };
+    return { projectId: project.id, runId: run.id, workflowId: workflow.id };
   }
   async regenerateVariant(data, payload) {
     const project = this.project(data, payload);
@@ -2208,7 +2204,6 @@ var StudioEngine = class {
       });
       variant = generated.variants[0];
       project.generation = {
-        engine: "dsh",
         workflowId: workflow.id,
         workflowName: workflow.name,
         workflowRevision: workflow.revision,
@@ -2415,7 +2410,7 @@ var StudioEngine = class {
     const bundle = {
       ...baseBundle,
       contentHash: sha256(JSON.stringify(baseBundle)),
-      generator: project.generation?.engine === "dsh" ? "dsh-llm" : "legacy-template-engine"
+      generator: project.isSample ? "sample-content" : "dsh-llm"
     };
     const fileText = `${JSON.stringify(bundle, null, 2)}
 `;
@@ -2615,9 +2610,8 @@ var StudioEngine = class {
     const label = clip(asText(payload.label).trim() || model, 100);
     const textModel = { provider, model, label };
     data.settings.textModel = textModel;
-    data.settings.generationEngine = "dsh";
     this.log(data, "model", `\u9009\u62E9 DSH \u6587\u672C\u6A21\u578B\u300C${label}\u300D\u3002`);
-    return { textModel, generationEngine: "dsh" };
+    return { textModel };
   }
   saveModel(data, payload) {
     const id = asText(payload.id).trim();
@@ -2674,7 +2668,8 @@ var StudioEngine = class {
       skillIds: [],
       tools: [],
       revision: 0,
-      updatedAt: now
+      updatedAt: now,
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
     };
     if (payload.name !== void 0) role.name = requiredText(payload.name, "\u5C97\u4F4D\u540D\u79F0");
     if (payload.tagline !== void 0) role.tagline = asText(payload.tagline).trim();
@@ -2693,6 +2688,18 @@ var StudioEngine = class {
       role.skillIds = ids;
     }
     if (payload.tools !== void 0) role.tools = [...new Set(asStringArray(payload.tools))];
+    if (payload.execution !== void 0) {
+      const raw = record(payload.execution);
+      const environmentId = asText(raw.environmentId).trim() || DSH_ENVIRONMENT_ID;
+      if (environmentId !== DSH_ENVIRONMENT_ID) {
+        throw new StudioError("\u5F53\u524D\u53EA\u652F\u6301 DSH \u6267\u884C\u73AF\u5883\u3002", "VALIDATION_ERROR");
+      }
+      const agentId = asText(raw.agentId).trim() || null;
+      if (agentId && agentId.length > 120) {
+        throw new StudioError("Agent \u6807\u8BC6\u683C\u5F0F\u4E0D\u6B63\u786E\u3002", "VALIDATION_ERROR");
+      }
+      role.execution = { environmentId, agentId };
+    }
     if (!role.name) throw new StudioError("\u5C97\u4F4D\u540D\u79F0\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
     role.revision += 1;
     role.updatedAt = now;
@@ -3148,10 +3155,12 @@ function apply(ctx, rawConfig = {}) {
   const llm = typeof ctx.get === "function" ? ctx.get("llm") : void 0;
   const modelController = typeof ctx.get === "function" ? ctx.get("modelController") : void 0;
   const credentials = typeof ctx.get === "function" ? ctx.get("credentials") : void 0;
+  const agentPresets = typeof ctx.get === "function" ? ctx.get("agentPresets") : void 0;
   const engine = new StudioEngine({
     rootDir: configuredRoot(config),
     llm: createDshLlmBridge({ llm, modelController }),
-    media: createMediaBridge({ credentials })
+    media: createMediaBridge({ credentials }),
+    execution: createDshExecutionBridge(agentPresets)
   });
   const route = createStudioRoute(engine, configuredPath(config));
   return ctx.effect(() => ctx.webServer.register(route));

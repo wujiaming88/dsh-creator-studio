@@ -1,13 +1,13 @@
-# 实现说明（数据结构 v3）
+# 实现说明（数据结构 v4）
 
-本文档描述**已经实现并经过测试**的行为。产品调研与远期方案在 [design/](design/README.md)，不要把它们当作当前能力。当前包版本仍为 `0.1.0`，本地数据 `StudioData.version = 3`。v3 在数据上新增真实媒体生成记录与媒体库；v2 视觉方向不变。
+本文档描述**已经实现并经过测试**的行为。产品调研与远期方案在 [design/](design/README.md)，不要把它们当作当前能力。当前包版本仍为 `0.1.0`，本地数据 `StudioData.version = 4`。v4 在岗位上加入 `execution` 执行环境和 Agent 绑定，并删除旧引擎字段及全部旧数据迁移；当前只开放 DSH 目标环境，工作流始终在当前 DSH 中运行。
 
 ## 1. 进程与入口
 
 - **Host**：`src/index.ts` 导出 `name = 'creator-studio'`、`inject = ['webServer']`、`apply(ctx, config)`。
   - `config.studioRoot`：数据根目录；未提供时若设置了 `DSH_PROFILE_DIR` 则为 `<profile>/data/creator-studio`，否则为 `~/.dsh/creator-studio`。
   - `config.apiPath`：默认 `/creator-studio/api`；必须以 `/` 开头，尾斜杠会被去掉；空或仅 `/` 时回退默认值。
-  - `apply` 从 `ctx.get('llm')` 与 `ctx.get('modelController')` 取可选的 DSH 服务，经 `createDshLlmBridge` 生成 `LlmBridge | null`；另取可选的 `ctx.get('credentials')` 注入 `createMediaBridge` 的 `MediaBridge | null`。没有 `llm.stream` 时文本 bridge 为 null，文本生成报 `MODEL_UNAVAILABLE`（无本地模板兜底）；没有凭据服务时媒体 bridge 仍可创建（只依赖显式注入的 store 或环境变量 fallback），缺少引用值时返回 `MEDIA_CREDENTIAL_MISSING`，不会假装调用成功。
+  - `apply` 从 `ctx.get('llm')` 与 `ctx.get('modelController')` 取可选的 DSH 服务，经 `createDshLlmBridge` 生成 `LlmBridge | null`；另取可选的 `ctx.get('credentials')` 注入 `createMediaBridge` 的 `MediaBridge | null`；再取可选的 `ctx.get('agentPresets')` 传给 `createDshExecutionBridge` 生成 `ExecutionBridge | null`。没有 `llm.stream` 时文本 bridge 为 null，文本生成报 `MODEL_UNAVAILABLE`（无本地模板兜底）；没有凭据服务时媒体 bridge 仍可创建（只依赖显式注入的 store 或环境变量 fallback），缺少引用值时返回 `MEDIA_CREDENTIAL_MISSING`，不会假装调用成功。
   - `apply` 创建 `StudioEngine` 与 `createStudioRoute`，通过 `ctx.effect(() => ctx.webServer.register(route))` 注册；返回的清理函数会注销路由。
   - 没有导入 DSH 运行时内部模块；构建产物是独立 ESM。DSH 服务仅通过公开的 `ctx.get(...)` 可选取得。
 - **Client**：`src/client/factory.tsx` 创建 `App`、`Icon` 与测试可注入的 `__components`；`src/client/bootstrap.ts` 以包名调用 `window.__ModuleLoader__.load({ id, factory })`，`factory` 从 `react` 取 React。
@@ -20,44 +20,46 @@
 
 类型定义在 `src/shared/types.ts`。
 
-`StudioData`（`studio.json`，`version: 3`）包含：
+`StudioData`（`studio.json`，`version: 4`）包含：
 
 | 字段 | 内容 |
 | --- | --- |
 | `channels` | `ChannelPack[]`：id / 名称 / 平台 / 描述 / 颜色 / 标题上限 / 正文最小与最大长度 / 最少话题标签 / 规则文案。只读。 |
-| `models` | `ModelProfile[]`：能力 `text \| image \| video \| audio \| 3d`，状态 `ready \| preview \| not_configured`，可选 `model` / `endpoint` / `credentialRef`，以及 `revision` / `updatedAt`。seed 只含四个真实 Ark 媒体档案（`provider: 'ark'`、默认端点、`credentialRef: 'ARK_API_KEY'`）；旧的 `model-local-text` / 任何 `capability === 'text'` 档案在加载升级时移除。媒体档案可由 UI 编辑，一个媒体 Skill 按能力取第一个模型 ID 非空的档案。 |
+| `models` | `ModelProfile[]`：能力 `text \| image \| video \| audio \| 3d`，状态 `ready \| preview \| not_configured`，可选 `model` / `endpoint` / `credentialRef`，以及 `revision` / `updatedAt`。seed 只含四个真实 Ark 媒体档案（`provider: 'ark'`、默认端点、`credentialRef: 'ARK_API_KEY'`），不再有本地文本模板档案。媒体档案可由 UI 编辑，一个媒体 Skill 按能力取第一个模型 ID 非空的档案。 |
 | `media` | `MediaGeneration[]`：真实媒体生成记录（见 3.3），按 `unshift` 新在前；id、skillId / skillName / capability / provider / model / modelLabel / endpoint / credentialRef、prompt（3D 另存 `sourceImageUrl`）、status、taskId、fileName / format / mime / bytes / width / height / durationMs / usage、error、createdAt / updatedAt / completedAt。`endpoint` 与 `credentialRef` 只在本地存储，不含密钥值。 |
 | `skills` | `Skill[]`：`draft`、稳定版本 `stableVersion`、`stableHistory`、`versions[]`（内容 + note + 时间） |
-| `roles` | `RoleProfile[]`：名称、标签、说明、工作指令、绑定的 Skill / 工具、颜色、首字母、revision |
+| `roles` | `RoleProfile[]`：名称、标签、说明、工作指令、绑定的 Skill / 工具、颜色、首字母、revision，以及必填的 `execution: RoleExecution`（`{ environmentId: string; agentId: string \| null }`）。`agentId: null` 表示跟随环境的默认 Agent。 |
 | `workflows` | `Workflow[]`：id / 名称 / 说明 / 六个 `WorkflowStep` / revision / updatedAt。每步有 `kind`、`title`、可选 `roleId`、`instruction`。kind 固定为 research、master、adapt、review、confirm、export。 |
-| `settings` | `{ generationEngine: 'dsh', textModel: TextModelSelection \| null }`；`textModel` 只保存 `{ provider, model, label }`。`generationEngine` 仅作兼容字段并固定为 `'dsh'`；`settings.save` 动作已移除。 |
+| `settings` | 只有 `{ textModel: TextModelSelection \| null }`；`textModel` 只保存 `{ provider, model, label }`。`generationEngine` 与 `settings.save` 已删除。 |
 | `projects` | 选题：状态、母稿、渠道稿（`stale?`）、review、approval、runId、exportId；可选 `workflowId`、`workflowSnapshot`、`generation`、`masterRevision`、`isSample`，以及渠道素材绑定 `attachments?: { mediaId, channelId, addedAt }[]`。 |
-| `runs` | 每次生成创建的六步运行记录；`refreshRun` 从项目状态与对应流程派生步骤状态与提示；记录 `workflowId / workflowName / workflowRevision / engine / modelLabel`。 |
+| `runs` | 每次生成创建的六步运行记录；`refreshRun` 从项目状态与对应流程派生步骤状态与提示；记录 `workflowId / workflowName / workflowRevision / modelLabel`，不再有 `engine`。 |
 | `activities` | 最近 60 条动态（新在前）；kind 包含 project / review / approval / export / skill / role / workflow / model / media。 |
 | `exports` | 导出记录：projectId、版本号、JSON 校验文件哈希 / 文件名 / 字节数，`publishFiles`（manifest 与各渠道 TXT 的 key / kind / 文件名 / 字节数），以及 `mediaFiles?`（导出时复制的素材快照：key=`channelId:mediaId`、mediaId、channelId / channelName、capability、文件名、MIME、字节数）。旧记录可以没有 `publishFiles` / `mediaFiles`；新导出即使没有素材也会写 `mediaFiles: []`。 |
 
 `Project.status`：`idea`（待生成）→ `in_review`（待确认）或 `needs_changes`（待修改）→ `approved`（已确认）→ `exported`（已导出）。
 
-`Project.generation`（`GenerationSnapshot`）：`engine`（`legacy` / `dsh`）、`workflowId / workflowName / workflowRevision`、可选 `modelLabel / provider / model / usage`、`generatedAt`。新生成只写 `engine: 'dsh'` 及 provider / model / usage；`legacy` 只标记种子示例或历史内容。`runs.engine` 同样使用 `legacy | dsh`。
+`Project.generation`（`GenerationSnapshot`）：`workflowId / workflowName / workflowRevision`、可选 `modelLabel / provider / model / usage`、`generatedAt`；没有 `engine` 字段。种子示例由 `Project.isSample` 标记；UI 优先用 `modelLabel`，种子示例没有模型标签时显示「示例内容」。`runs` 同样没有 `engine`。
 
-初始数据由 `src/host/seed.ts` 的 `createSeedData(now, makeId)` 提供：3 个示例选题（in_review / approved / idea）、6 个岗位、10 个 Skill（6 个 v2 文本 Skill 中 3 个草稿与 stable 不同，加 4 个初始媒体 Skill）、3 个内置渠道、4 个 Ark 媒体模型档案、3 个内置创作流、默认 `settings = { generationEngine: 'dsh', textModel: null }`、若干 run 与 activity；`exports` 与 `media` 初始为空。岗位「视觉制作 / 短视频制作」的工具与说明已指向真实 Seedream / Seedance 媒体 Skills。
+初始数据由 `src/host/seed.ts` 的 `createSeedData(now, makeId)` 提供：3 个示例选题（in_review / approved / idea）、6 个岗位（每个 `execution = { environmentId: 'dsh', agentId: null }`）、10 个 Skill（6 个文本 Skill 中 3 个草稿与 stable 不同，加 4 个初始媒体 Skill）、3 个内置渠道、4 个 Ark 媒体模型档案、3 个内置创作流、默认 `settings = { textModel: null }`、若干 run 与 activity；`exports` 与 `media` 初始为空。岗位「视觉制作 / 短视频制作」的工具与说明已指向真实 Seedream / Seedance 媒体 Skills。
 
-### v1 / v2 → v3 升级
+### 仅接受最新结构（不迁移）
 
-`StudioEngine.load()` 接受 `version: 1`、`2` 或 `3` 的既有结构；`upgradeStudioData` 在每次加载时幂等运行，并比较升级前后的 JSON，有变化就写回（所以同版本 profile 也能收到修正文案，如本轮的旧岗位文案）。读到 v1 时：
+工作台处于设计打磨阶段：**没有 `upgradeStudioData`、`ensureMediaLibrary` 旧数据刷新或旧引擎字段兼容。** `isStudioData` 只接受 `version: 4`、必需集合为数组、且每个岗位 `execution` 为 `{ environmentId: string, agentId: string | null }` 的当前结构。旧版本（v1/v2/v3）、缺少 `role.execution`、仍依赖旧 `workflowId` 补全等旧结构都会在 `load()` 被拒绝为 `CORRUPT_STATE`，不会改写原文件，不会补齐默认值或保留旧示例。验收 / 开发重置旧 profile 时先备份旧数据目录，再移走 `studio.json` 让首次启动重新 seed。
 
-- `version` 先设为 2，补齐 `workflows = defaultWorkflows(now)` 与 `settings`（`generationEngine: 'dsh'`、无文本模型）；
-- 给缺少 `workflowId` 的旧项目填第一个流程 id，已有内容、确认、导出与 Skill 历史保持不变；
-- 补齐模型的 `revision = 1` 与 `updatedAt = now`（v2 文件缺这些字段时也补齐）；
-- 然后统一升级到 v3：保证 `media` 为数组，调用 `ensureMediaLibrary(data, now)` 补齐 4 个媒体 Skills 与 4 个 Ark 模型档案、移除 v2 未改动的旧占位槽。未改动的旧岗位说明 / 工具（`图片能力槽（未连接）` / `视频能力槽（未连接）`）替换为真实媒体 Skills 并 bump revision；用户改过的岗位描述或其他岗位保持原样。真实 profile 的 v2 → v3 升级、媒体记录与岗位文案写回已在 DSH 窗口验证。
-- 每次加载还把 `settings.generationEngine` 归一化为 `'dsh'`，移除 `model-local-text` / `capability === 'text'` 档案；旧 `project.generation.engine` / `run.engine` 的 `'local'` 归一化为 `'legacy'`，内容、确认与既有导出文件保持原样。
-- 旧项目没有 `workflowSnapshot` / `generation` 时，运行与导出按当前工作流 / 旧版 provenance 回退；不会假装它们曾由 DSH 模型生成。
+#### 运行态执行环境目录
+
+- `ExecutionBridge.catalog()` 读取 DSH Agent Presets；`createDshExecutionBridge(service)` 在 `service.list` 缺失时返回 `null`，`StudioEngine` 用 `unavailableExecutionCatalog()` 给出 `available: false` 的 DSH 环境。
+- `ExecutionCatalog`：`{ defaultEnvironmentId: 'dsh', environments: ExecutionEnvironment[] }`；每个环境有 `id / name / kind ('dsh' | 'claude-code' | 'codex') / available / agents / defaultAgentId / message?`，每个 Agent 有 `id / name / description? / isDefault? / broken?`。
+- `createDshExecutionBridge` 过滤无效 preset，按 `order`、名称、id 排序；`resolve()` 得到默认 Agent 并标 `isDefault`；`broken` 原样保留供 UI 禁用；列表异常返回不可用目录与 `DSH Agent 目录读取失败：…`；空列表提示「DSH 当前没有可用的 Agent Preset。」。`resolve` 失败或缺失不阻止环境可用，只是没有默认 Agent。
+- 该目录只随 `snapshot()` / `dispatch()` 响应返回，**不写入 `studio.json`**；当前只映射 DSH 一个环境，`claude-code` / `codex` 仅存在于类型与后续适配器边界。
+- `role.save`：新岗位默认 `execution = { environmentId: 'dsh', agentId: null }`；payload 带 `execution` 时校验环境只能是 `dsh`，`agentId` 经 trim 后空串存 `null`，长度超过 120 报 `VALIDATION_ERROR`。本轮不校验 agentId 是否已在当前目录中（目录可能离线 / 变更）；未带 `execution` 的更新保留原绑定。
+- 工作流节点只保存 `roleId`，没有节点级 `execution`。`FlowsPage` 只读显示选中岗位的环境 / Agent；当前文本生成仍是 3.2 的一次性 DSH `llm.stream` 路径，**尚未按岗位执行绑定真正调度 Agent**。
 
 ### 持久化与并发
 
 - 状态文件：`<studioRoot>/studio.json`；导出目录：`<studioRoot>/exports/`；媒体目录：`<studioRoot>/media/`。
 - `StudioEngine.init()` 单飞（single-flight）；读取时：
-  - JSON 坏或结构不符合（version 为 1/2/3 且各必需集合为数组）→ `StudioError(..., 'CORRUPT_STATE')`。
+  - JSON 坏、version 不是 4，或缺少当前结构 / 岗位 `execution` → `StudioError(..., 'CORRUPT_STATE')`；不做迁移。
   - 文件不存在（`ENOENT`）→ 创建 seed 并写盘。
   - 其他读失败 → `IO_ERROR`。
 - `dispatch` 通过内存 Promise 队列串行。每次：`clone(data)` → `applyAction`（可能等待模型）→ 写临时文件（`studio.json.<pid>.tmp`）→ `rename` 覆盖 → 才替换内存状态并返回 `{ snapshot, result }`。动作抛错或写盘失败不会提交新状态。成功结果若为 `undefined`，对外规范为 `null`。
@@ -68,9 +70,9 @@
 
 ### 3.1 文本生成唯一路径与种子示例
 
-文本生成只走 3.2 的 DSH 模型路径。本地模板不再出现在设置、UI、动作表或运行时生成分支中：`StudioEngine.generateProject` / `regenerateVariant` 只检查 `settings.textModel` 与 `llm`；缺少时分别抛 `MODEL_NOT_CONFIGURED` / `MODEL_UNAVAILABLE`。`settings.generationEngine` 仅作为兼容字段固定为 `'dsh'`；`settings.save` 已移除。
+文本生成只走 3.2 的 DSH 模型路径。本地模板不再出现在设置、UI、动作表或运行时生成分支中：`StudioEngine.generateProject` / `regenerateVariant` 只检查 `settings.textModel` 与 `llm`；缺少时分别抛 `MODEL_NOT_CONFIGURED` / `MODEL_UNAVAILABLE`。`settings` 只有 `textModel`；`generationEngine` 与 `settings.save` 已删除。
 
-`src/host/generator.ts` 仍导出 `buildContent` / `buildVariantFromMaster`，只用于 `createSeedData` 的示例项目、单测 fixture 与 `test/deterministic-model.ts` 的本地确定性 DSH bridge；它们不读取流程 / 岗位 / Skill 指令，也不参与真实产品生成。种子的 `generation.engine` 记为 `'legacy'`；历史旧项目里的 `'local'` 在加载时归一化为 `'legacy'`，内容、审批、导出保持可读。导出 JSON 的 `generator` 对 DSH 生成写 `dsh-llm`，对历史 / 示例项目写 `legacy-template-engine`（已存在的旧导出文件保持原样；asset-loop 的历史文件仍为当时的 `studio-local-template-engine`）。
+`src/host/generator.ts` 仍导出 `buildContent` / `buildVariantFromMaster`，只用于 `createSeedData` 的示例项目、单测 fixture 与 `test/deterministic-model.ts` 的本地确定性 DSH bridge；它们不读取流程 / 岗位 / Skill 指令，也不参与真实产品生成。种子示例由 `Project.isSample` 标记，`GenerationSnapshot` / `Run` 不再有 `engine`。导出 JSON 的 `generator` 对 DSH 生成写 `dsh-llm`，对种子示例项目写 `sample-content`（已存在的旧导出文件保持原样；asset-loop 的历史文件仍为当时的 `studio-local-template-engine`）。
 
 ### 3.2 DSH 文本模型生成
 
@@ -84,7 +86,7 @@
    - 单渠道重生成时附上已有母稿，要求保留核心判断与事实，只改指定渠道。
 2. `bridge.generate` 调 `llm.stream({ provider, model, system, messages: [{ role: 'user', content: [{ type: 'text', text }] }], temperature: 0.45, maxTokens: 3200 })`，收集 `text-delta` 与 `usage`，处理 `finish` 的 error / aborted，及空响应。它**不创建 DSH Agent Session、不注册工具、不写 Session 日志**。
 3. 严格解析：接受纯 JSON、```json 代码块或夹着解释文字的 JSON（取首 `{` 到末 `}`）；`thesis`、`body` 非空；`variants` 必须覆盖本次的每一个 channelId，每个有非空 `title` 与 `body`；缺失或空字段抛 `MODEL_OUTPUT_INVALID`，不写回项目。`hashtags` 去空并补 `#`；`sources` 最多取 5 条并规范化，空时补「项目简报」卡。
-4. 成功才写入项目：母稿、按本次渠道生成的 variants、`stale: false`、`workflowSnapshot`、`generation`（engine dsh、provider、model、modelLabel、usage、time），`masterRevision + 1`，重新规则审稿，清除旧 approval 与 exportId，新建 run。模型输出不会自动通过确认。
+4. 成功才写入项目：母稿、按本次渠道生成的 variants、`stale: false`、`workflowSnapshot`、`generation`（provider、model、modelLabel、usage、time），`masterRevision + 1`，重新规则审稿，清除旧 approval 与 exportId，新建 run。模型输出不会自动通过确认。`generation` 与 run 均不写 `engine`。
 
 失败路径：
 
@@ -110,7 +112,7 @@
 | 音频生成 · Seed Audio 1.5 | audio | `doubao-seed-audio-1-5-261128`，`POST /contents/generations` | WAV，记录时长与 usage |
 | 3D 生成 · Seed3D 2.0 | 3d | `doubao-seed3d-2-0-260328`，异步任务；content 为 `--subdivisionlevel medium --fileformat obj` + 参考图 URL | ZIP（OBJ + MTL + 贴图），记录任务 ID 与 usage |
 
-- **初始库与迁移**：`media-library.ts` 定义 4 个初始媒体 Skills（text 只是使用说明，API 绑定在 Host 代码与模型档案）和 4 个默认 Ark 档案（端点 `https://ark.cn-beijing.volces.com/api/v3`、凭据引用 `ARK_API_KEY`、`status: 'preview'`）。`ensureMediaLibrary` 幂等补缺；仅删除未改动的 `model-cover-slot` / `model-video-slot` 旧占位；同名 / 同 provider+model+capability 已存在时不覆盖用户自定义档案。初始 Skills 默认 `media.defaultPrompt`，3D default prompt 为空，需 UI 填公网参考图 URL。
+- **初始库**：`media-library.ts` 定义 4 个初始媒体 Skills（text 只是使用说明，API 绑定在 Host 代码与模型档案）和 4 个默认 Ark 档案（端点 `https://ark.cn-beijing.volces.com/api/v3`、凭据引用 `ARK_API_KEY`、`status: 'preview'`）。它们只在 `createSeedData` 首次加载时写入；已删除 `ensureMediaLibrary` 及全部旧占位槽 / 旧岗位文案迁移，不做补缺或覆盖逻辑。初始 Skills 默认 `media.defaultPrompt`，3D default prompt 为空，需 UI 填公网参考图 URL。
 - **入口与凭据**：`createMediaBridge({ credentials, fetchImpl?, env? })` 在每次 submit / poll 时调用 `credentials.resolve(credentialRef)`（只取 `.value`），没有 store 或 store 无值时以环境变量 fallback 供独立运行 / 测试；不保存、不返回、不记录密钥值。请求失败只显示脱敏后的 `error.message` 等通用信息；binaries 与签名 URL 不落日志。
 - **图像**：body 固定 `model`、`prompt`、`size: '2K'`、`response_format: 'url'`、`output_format: 'png'`、`watermark: false`；解析 `data[0].url` 或 `b64_json`，以及可选 `size` 宽高与 usage。同步成功后立即下载并写盘。
 - **音频**：body 固定 `model`、`content: [{ type: 'text', text: prompt }]`、`output_format: 'wav'`；解析 `content.audios[0].url`（兼容字符串 / url 对象与 audio fallback）、`output_format`、usage 的 `duration_ms` / `final_duration_ms`。同步成功后立即下载并写盘。
@@ -192,7 +194,7 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布包�
 | type | payload | 约束与 result |
 | --- | --- | --- |
 | `project.create` | `title`（必填）, `brief?`, `angle?`, `channelIds`（必填，非空、已配置、去重）, `workflowId?` | 新建 idea，置顶项目列表；未指定流程用列表第一个；`{ projectId }` |
-| `project.generate` | `projectId`, `channelIds?`, `workflowId?` | 只走 DSH 模型；覆盖并清旧确认；`channelIds` 可改所选渠道；`{ projectId, runId, engine: 'dsh', workflowId }`；未选模型 / 无 bridge 分别报 `MODEL_NOT_CONFIGURED` / `MODEL_UNAVAILABLE`，见 3.2 |
+| `project.generate` | `projectId`, `channelIds?`, `workflowId?` | 只走 DSH 模型；覆盖并清旧确认；`channelIds` 可改所选渠道；`{ projectId, runId, workflowId }`（无 engine）；未选模型 / 无 bridge 分别报 `MODEL_NOT_CONFIGURED` / `MODEL_UNAVAILABLE`，见 3.2 |
 | `project.regenerateVariant` | `projectId`, `channelId`（必填） | 仅该项目已选渠道；只走 DSH 模型并在当前母稿基础上替换该渠道，`stale: false`；其余仍过期需再处理；`{ projectId, channelId, variantId, remainingStale }` |
 | `project.review` | `projectId` | 不得为 idea；更新 review 与状态；`{ projectId }` |
 | `project.updateMaster` | `projectId`, `title?`, `brief?`, `angle?`, `thesis?`, `body?` | `title` 出现时不能为空（截断 120）；非 idea 将所有 variants 置 stale 并 revalidate；`{ projectId }` |
@@ -206,10 +208,10 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布包�
 | `skill.publish` | `skillId`, `note?` | draft 非空且与 stable 不同；新版本号 = 当前最大版本 + 1；更新 stableVersion / stableHistory / draft；note 默认「发布新版本」；`{ skillId, version }` |
 | `skill.rollback` | `skillId` | 要求 stableHistory 至少 2 项；弹出最后一项并回到新的末项；版本记录缺失 → `CORRUPT_STATE`；`{ skillId, version }` |
 | `skill.debug` | `skillId`, `sample?`, `content?` | 只读本地预览；`content` 为非空字符串时按其统计当前编辑内容（无需先保存），否则读已保存 `draft`。返回 `{ skillId, mode: 'local_preview', stableVersion, draftChanged, sampleCharacters, previewCharacters, trace[4], output }`；不调模型、不写状态、不建项目 |
-| `role.save` | `id?`, `name?`, `tagline?`, `description?`, `instructions?`, `skillIds?`, `tools?`, `color?`, `initials?` | 有 id 必须存在；无 id 新建且 name 必填；skillIds 必须已存在且去重；tools 去重去空；颜色空时保留旧值 / 新岗位用调色板；首字母优先 payload，其次名称首字；revision + 1；`{ roleId }` |
+| `role.save` | `id?`, `name?`, `tagline?`, `description?`, `instructions?`, `skillIds?`, `tools?`, `color?`, `initials?`, `execution?` | 有 id 必须存在；无 id 新建且 name 必填；新岗位默认 `execution: { environmentId: 'dsh', agentId: null }`；`execution` 只允许 `dsh` 环境，`agentId` trim 后空串存 `null`，拒绝超过 120；未带 execution 的更新保留旧绑定；skillIds 必须已存在且去重；tools 去重去空；颜色空时保留旧值 / 新岗位用调色板；首字母优先 payload，其次名称首字；revision + 1；`{ roleId }` |
 | `workflow.save` | `workflowId`（或 `id`）, `name?`, `description?`, `steps?` | 流程必须已存在；可改名称（截 60）/ 说明（截 200）/ steps；steps 必须是非空数组，kind 只能为六种、无重复且六种齐全，每个 title 必填并截 44，roleId 可选且必须存在，instruction 截 2000；revision + 1；`{ workflowId, revision }`。服务端不额外限制步骤顺序，界面只开放前四步调序 |
 | `model.catalog` | 无 | 只读返回 `{ available, providers:[{id,name,models:[{id,name}]}], default, failures }`；无 bridge 时 `{ available:false, providers:[], default:null, failures:[] }`；不写状态 |
-| `model.text.save` | `provider`, `model`（必填）；`label?` | 保存 `settings.textModel`（label 空则用 model）；`generationEngine` 固定为 `dsh`；不读取 / 返回密钥，不校验目录；`{ textModel, generationEngine: 'dsh' }` |
+| `model.text.save` | `provider`, `model`（必填）；`label?` | 保存 `settings.textModel`（label 空则用 model）；不读取 / 返回密钥，不校验目录；`{ textModel }`（无 generationEngine） |
 | `model.save` | `id?`, `name?`, `provider?`, `capability?`, `model?`, `endpoint?`, `credentialRef?`, `description?`, `note?` | id 存在则更新，不存在且无 id 时新建（name/provider 必填）；capability 为 image / video / audio / 3d，**拒绝 text**；`credentialRef` 清空则 undefined；`status = model ? 'preview' : 'not_configured'`；revision + 1；`{ modelId }` |
 | `media.generate` | `skillId`, `prompt`（必填，3D 可空；≤4000 字）, `imageUrl?`（仅 3D，必须 http/https，≤8192） | Skill 必须有 `media` 规格；按 capability 找第一个非空模型档案；校验 bridge / endpoint / 凭据引用；图像和音频同步下载成功后记 succeeded，视频 / 3D 返回 pending + taskId；失败不写成功记录；`{ mediaId, status }` |
 | `media.refresh` | `mediaId`（必填） | 只对 pending 记录轮询，非 pending 原样返回；需要 taskId；pending 不新提交、failed 带 error、succeeded 下载并置成功；`{ mediaId, status }` |
@@ -222,7 +224,7 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布包�
 
 | 路径 | 方法 | 行为 |
 | --- | --- | --- |
-| `/creator-studio/api/snapshot` | GET | `sendJson(200, snapshot)`；`Cache-Control: no-store` |
+| `/creator-studio/api/snapshot` | GET | `sendJson(200, snapshot)`；快照带运行态 `executionCatalog`（不落盘）；`Cache-Control: no-store` |
 | `/creator-studio/api/action` | POST | 读取 JSON（最多 1 MiB，按字节累计）、要求对象、`type` 为非空字符串；`payload` 为非数组对象，否则 `{}`；调 `engine.dispatch` |
 | `/creator-studio/api/export/:id` | GET | `decodeURIComponent(id)` → `readExport` → 下载 JSON 版本校验记录，`Content-Type: application/json; charset=utf-8`，文件名用记录的 `<exportId>.json`；不再是 UI 的主下载入口 |
 | `/creator-studio/api/export/:id/files/:key` | GET | `decodeURIComponent` 后 → `readExportFile` → 下载发布 TXT；`Content-Type: text/plain; charset=utf-8`，`Content-Disposition: attachment; filename="<记录文件名>"`，`Cache-Control: no-store`；key 为渠道 ID 或 `manifest`；非 GET → 405 `Allow: GET`，文件缺失 / 未绑定 → 404 |
@@ -239,13 +241,13 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布包�
 
 ## 7. 客户端结构
 
-- `factory.tsx`：`NAV_ITEMS`（总览、内容、素材库、创作流、岗位、Skill、模型与渠道）；`App` 状态包括 snapshot / loading / loadError / busy / toast / view / projectId / newProjectOpen；`runAction(type,payload?,success?)` 是唯一写入口，带 `busyRef` 防重入，成功后替换 snapshot 并按需 toast，失败捕获并显示错误 toast、返回 null；`refresh` 类似；`notify` 与自动消失的 toast。顶栏 pill 固定显示「DSH 模型」，busy 时「处理中…」；`settings.generationEngine` 只作为兼容字段固定为 `dsh`，UI 不提供本地模板或引擎切换。主区 `.cs-scroll` 的 ref 在 `view` / `projectId` 变化时把 `scrollTop` 复位为 0，避免长详情滚动后切页仍停在旧偏移。素材库页接入 `api.mediaUrl`，详情页接入媒体 URL / 导出的单个素材与 ZIP URL。
-- `pages-content.tsx`：`ProjectBoard` + 生产总览（KPI 入口、五列阶段、最近导出 / 动态）、内容库（搜索、状态筛选、渠道筛选、列表 / 看板切换）、`ProjectDetailPage`（含渠道素材托盘、导出 ZIP / 素材链接）、`AssetPickerModal`，以及新建 / 编辑母稿 / 编辑渠道稿 / 确认弹窗。详情页把 `master`、渠道 `variants`、`review`、`approval`、导出记录与 `attachments` 映射为布局；generation 为 DSH 时显示模型 / provider，为 `legacy` 时示例标「示例内容」、其他历史标「旧版生成」；渠道 tab 显示「需更新」与过期提示；提供「重新生成」和「定位过期渠道」；`NewProjectModal` 在创建成功但生成失败时保留已建选题与弹窗，让用户打开选题后再处理。
-- `pages-studio.tsx`：`FlowsPage`（流程下拉、名称、六步按钮、深色 inspector、前四步 ↑↓ 调序、保存与最近运行；用 chips 显示岗位 / 绑定 Skill / 系统闸门）、`RolesPage` + `RoleEditorModal`（显示使用步数）、`SkillsPage` + `SkillDebugModal` + `MediaRunModal` / `MediaArtifact`、`AssetsPage` + `AssetBindModal` + `MediaGenerateModal`（按类型 / 已使用筛选、真实预览、使用位置 chips、用于项目、生成入口）、`CapabilitiesPage`（「文本模型」区单张 DSH 模型卡、`TextModelModal`、媒体模型档案 `MediaModelModal`、只读渠道规则；无本地模板 / 切换按钮）。`SkillsPage` 可按全部 / 文本 / 媒体筛选，选中项、草稿文本与 debug 打开状态为本地 state；`MediaRunModal` 按媒体 Skill 展示默认提示词、口播文本或参考图 URL，调用 `media.generate` 提交，pending 时 4 秒后首次自动 `media.refresh`、随后每 5 秒，卸载 / 非 pending 时清除定时器，另有「刷新状态」按钮；成功后用 `api.mediaUrl(mediaId)`（fallback `/creator-studio/api/media/:id`）显示真实 `<img>` / `<video controls>` / `<audio controls>` / 3D 文件包，显示大小 / 规格 / 任务状态与下载链接，并可按历史记录切换。`diffSummary` 是 LCS 简化实现，只用于显示差异计数，不参与保存。
+- `factory.tsx`：`NAV_ITEMS`（总览、内容、素材库、创作流、岗位、Skill、模型与渠道）；`App` 状态包括 snapshot / loading / loadError / busy / toast / view / projectId / newProjectOpen；`runAction(type,payload?,success?)` 是唯一写入口，带 `busyRef` 防重入，成功后替换 snapshot 并按需 toast，失败捕获并显示错误 toast、返回 null；`refresh` 类似；`notify` 与自动消失的 toast。顶栏 pill 固定显示「DSH 模型」，busy 时「处理中…」；UI 不提供本地模板或引擎切换。主区 `.cs-scroll` 的 ref 在 `view` / `projectId` 变化时把 `scrollTop` 复位为 0，避免长详情滚动后切页仍停在旧偏移。素材库页接入 `api.mediaUrl`，详情页接入媒体 URL / 导出的单个素材与 ZIP URL。
+- `pages-content.tsx`：`ProjectBoard` + 生产总览（KPI 入口、五列阶段、最近导出 / 动态）、内容库（搜索、状态筛选、渠道筛选、列表 / 看板切换）、`ProjectDetailPage`（含渠道素材托盘、导出 ZIP / 素材链接）、`AssetPickerModal`，以及新建 / 编辑母稿 / 编辑渠道稿 / 确认弹窗。详情页把 `master`、渠道 `variants`、`review`、`approval`、导出记录与 `attachments` 映射为布局；生成标签显示 `modelLabel`，没有时种子示例显示「示例内容」、其余显示「DSH 模型」；渠道 tab 显示「需更新」与过期提示；提供「重新生成」和「定位过期渠道」；`NewProjectModal` 在创建成功但生成失败时保留已建选题与弹窗，让用户打开选题后再处理。
+- `pages-studio.tsx`：`FlowsPage`（流程下拉、名称、六步按钮、深色 inspector、前四步 ↑↓ 调序、保存与最近运行；步骤 chips 显示岗位 + 继承环境；岗位字段下只读显示「执行绑定（继承自岗位「…」）」的环境 / Agent，不提供节点级环境选择器）、`RolesPage` + `RoleEditorModal`（岗位卡显示执行环境与 Agent；弹窗有 `岗位执行环境` / `岗位 Agent` 下拉：环境来自 `snapshot.executionCatalog`，Agent 第一项跟随环境默认，broken 项禁用，保留当前不在目录中的已保存 id；保存 payload 带 `execution`；提示工作流始终在 DSH 中运行，逐节点调度尚未接入）、`SkillsPage` + `SkillDebugModal` + `MediaRunModal` / `MediaArtifact`、`AssetsPage` + `AssetBindModal` + `MediaGenerateModal`（按类型 / 已使用筛选、真实预览、使用位置 chips、用于项目、生成入口）、`CapabilitiesPage`（顶部「工作流执行环境」区显示 DSH 执行宿主、岗位可绑定目标环境、真实 Agent Presets chips / 默认 / 不可用 / 未连接状态；其下「文本模型」区单张 DSH 模型卡、`TextModelModal`、媒体模型档案 `MediaModelModal`、只读渠道规则；无本地模板 / 切换按钮）。`SkillsPage` 可按全部 / 文本 / 媒体筛选，选中项、草稿文本与 debug 打开状态为本地 state；`MediaRunModal` 按媒体 Skill 展示默认提示词、口播文本或参考图 URL，调用 `media.generate` 提交，pending 时 4 秒后首次自动 `media.refresh`、随后每 5 秒，卸载 / 非 pending 时清除定时器，另有「刷新状态」按钮；成功后用 `api.mediaUrl(mediaId)`（fallback `/creator-studio/api/media/:id`）显示真实 `<img>` / `<video controls>` / `<audio controls>` / 3D 文件包，显示大小 / 规格 / 任务状态与下载链接，并可按历史记录切换。`diffSummary` 是 LCS 简化实现，只用于显示差异计数，不参与保存。
 - `core.tsx`：`Icon`（本地 SVG path 表，无外部图标包）、`Badge` / `StatusBadge` / `RoleAvatar` / `ChannelChip` / `SegmentedControl` / `Switch` / `ScoreRing` / `PageHeading` / `Field` / `Modal` / `ProjectMiniRow` / `ProjectRowBig` / `channelFor` / `stableContentOf` / `isSkillDraftChanged`。
 - `format.ts`：状态文案、`relativeTime`、`issueBadge`、`stageIndex` 等纯函数。
 - 所有 UI 可见文本为简体中文；没有接入 Client locale 动态切换（插件元数据有中英双语）。属于已知限制。
-- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖、截图门禁引用和 42 张已提交截图的有效性。v2 颜色 / 字体 / 圆角 / 间距 token 集中在 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；媒体生成弹窗沿用 `.cs-modal--wide` 与 `.cs-media*` 共享类，没有新主题 / 新配色；全局 token 修改必须重截所有受影响页面。
+- 设计系统：根目录 `DESIGN.md` 是唯一视觉 / 交互规范，`docs/UI-ACCEPTANCE.md` 是真实窗口截图与逐页判定证据；`test/design-contract.test.ts` 核对 DESIGN.md token 与 `styles.ts` 的一致性、`.cs-btn` 链接按钮颜色不被 `.cs-shell a` 覆盖、截图门禁引用和 47 张已提交截图的有效性。v2 颜色 / 字体 / 圆角 / 间距 token 集中在 `.cs-shell` 顶部，页面与组件只消费 `var(--cs-*)` 和共享 `.cs-*` 类；执行环境区与只读执行绑定复用现有卡片 / chip / scope 语言，只新增少量 `.cs-execution*` / `.cs-flowExecution` 类；全局 token 修改必须重截所有受影响页面。
 
 ### 可访问性与交互
 
@@ -256,12 +258,12 @@ Client 详情页「确认与导出」在已确认状态提供「导出发布包�
 
 ## 8. 明确不在本实现中的内容
 
-- DSH Agent Session / 工具调用 / Agent Preset 编译；文本只做一次性 `llm.stream`，媒体只调用四个初始 Ark Skills 的官方固定接口，不写会话日志，不提供任意供应商 Key 或任意请求体编辑。
+- 逐节点真实 Agent 调度 / 跨执行环境派发 / 结果回收 / DSH Agent Session 建立 / 工具调用 / Agent Preset 编译；本轮只落位岗位 `execution` 配置模型、目录读取、保存与只读继承，文本仍只做一次性 `llm.stream`，媒体只调用四个初始 Ark Skills 的官方固定接口，不写会话日志，不提供任意供应商 Key 或任意请求体编辑。当前目标环境只有 DSH；本地 / 远端 Claude Code、Codex 未接入。
 - 图片 / 视频 / 音频 / 3D 生成只支持第 3.3 节列出的固定能力与参数；生成素材可挂到项目渠道并随发布包导出为原件副本，但不支持上传、参考图编辑、图生视频、取消 / 重试队列、批量生成、裁切 / 转码 / 富媒体编辑、素材角色 / 排序或标签搜索；媒体模型档案不能自定义任意路由或 protocol。
 - 社交平台发布、OAuth、定时任务、平台指标回流。
 - 多用户、权限、并发文件锁、审计日志、多人审批流、成本账本。
 - 内容版本历史 / 撤销、导出包删除 / 批量操作、渠道规则 UI 编辑、Skill 新建 / 删除 / 导入、岗位删除、主题 / 语言切换。
 - 创作流六阶段增删 / 任意后两步重排 / 条件分支 / 循环 / 重试 / 后台调度；现有流程只影响提示词上下文与派生运行记录，不是可执行工作流引擎。
-- 外部数据库；只有本地 JSON 文件、`media/` 文件与 v1 / v2 → v3 迁移。媒体产物仅在本机，不承诺云端持久化或成本 / 余额查询。
+- 外部数据库；只有本地 JSON 文件、`media/` 文件与最新 v4 结构，不迁移旧数据。媒体产物仅在本机，不承诺云端持久化或成本 / 余额查询。
 
 这些限制同时写在 README 与插件元数据 `meta.description` 中；如果后续增加能力，必须同步更新这里和测试。

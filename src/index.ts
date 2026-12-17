@@ -2,6 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createStudioRoute } from './host/server';
 import { createDshLlmBridge } from './host/llm';
+import { createDshExecutionBridge } from './host/execution';
 import { createMediaBridge } from './host/media';
 import { STUDIO_API_PREFIX } from './shared/constants';
 import { StudioEngine } from './host/studio';
@@ -44,10 +45,12 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const llm = typeof ctx.get === 'function' ? ctx.get('llm') : undefined;
   const modelController = typeof ctx.get === 'function' ? ctx.get('modelController') : undefined;
   const credentials = typeof ctx.get === 'function' ? ctx.get('credentials') : undefined;
+  const agentPresets = typeof ctx.get === 'function' ? ctx.get('agentPresets') : undefined;
   const engine = new StudioEngine({
     rootDir: configuredRoot(config),
     llm: createDshLlmBridge({ llm, modelController }),
     media: createMediaBridge({ credentials }),
+    execution: createDshExecutionBridge(agentPresets),
   });
   const route = createStudioRoute(engine, configuredPath(config));
   return ctx.effect(() => ctx.webServer.register(route));

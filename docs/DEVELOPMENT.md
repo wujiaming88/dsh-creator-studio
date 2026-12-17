@@ -31,13 +31,13 @@ git branch --unset-upstream
 ```bash
 git fetch origin --tags --prune
 git switch main && git pull --ff-only
-test "$(git rev-list -n 1 v0.1.1^{commit})" = "$(git rev-parse origin/main)"
-git tag -a v0.1.1 -m "Creator Studio v0.1.1"
-git push origin v0.1.1
+test "$(git rev-list -n 1 vX.Y.Z^{commit})" = "$(git rev-parse origin/main)"
+git tag -a vX.Y.Z -m "Creator Studio vX.Y.Z"
+git push origin vX.Y.Z
 ```
 
 - 已推送的 tag 视为不可变，不移动、不删除、不重打。坏版本通过新版本号和新 tag 修复。
-- 历史基线：`v0.1.0` 指向 `90f24d3`（补建基线 tag）；执行本流程的版本是 `v0.1.1`。
+- 历史基线：`v0.1.0` 指向 `90f24d3`（补建基线 tag）；`v0.1.1` 是流程首次落地版本。命令中的 `X.Y.Z` 换成当次已发布版本号。
 
 ## 3. 按改动范围做真实回归与冒烟
 
@@ -64,9 +64,9 @@ git push origin v0.1.1
 2. 用脚本从 tag 的**干净临时 worktree**打包（不读取当前分支工作区）：
 
 ```bash
-pnpm release:pack v0.1.1
+pnpm release:pack vX.Y.Z
 # 输出例如：
-# /Users/.../dsh-creator-studio/.releases/v0.1.1/wujiaming88-dsh-creator-studio-0.1.1.tgz
+# /Users/.../dsh-creator-studio/.releases/vX.Y.Z/wujiaming88-dsh-creator-studio-X.Y.Z.tgz
 ```
 
    `release:pack` 会校验：tag 是 annotated、指向 `refs/remotes/origin/main` 当前 HEAD、`package.json` 版本与 tag 一致、包内 `dist/` 存在。`.releases/` 被 git 忽略，不提交 tarball。
@@ -74,12 +74,12 @@ pnpm release:pack v0.1.1
 3. 通过 `plugin_manager` 的 `install_bundle` 安装该 tarball（不手改 profile 的 `package.json` / `cordis.patch.yml`）：
 
 ```text
-plugin_manager action="install_bundle" target="file:/绝对路径/.releases/v0.1.1/wujiaming88-dsh-creator-studio-0.1.1.tgz"
+plugin_manager action="install_bundle" target="file:/绝对路径/.releases/vX.Y.Z/wujiaming88-dsh-creator-studio-X.Y.Z.tgz"
 ```
 
    **从旧的 `link:` 安装迁移时**：实测直接 `install_bundle` 可能只改 package.json / lockfile，而 `node_modules` 仍残留指向开发仓库的 symlink。此时先执行 `plugin_manager action="remove_bundle" target="@wujiaming88/dsh-creator-studio"`（会短暂卸载插件，不删除 `~/.dsh/creator-studio` 内容数据），再执行上面的 `install_bundle`；不要用 shell 手动删 `node_modules` 或改 profile 文件。如这次迁移导致仓库工作区的 `node_modules` 被旧 link 清理，只需在仓库根执行 `pnpm install --frozen-lockfile` 恢复开发依赖。
 
-4. 核对安装结果（`list_bundles` 的 source 只是声明，必须再看实际目录）：`plugin_manager list_bundles` 中 `@wujiaming88/dsh-creator-studio` 的 `source` 必须是 `file:/.../.releases/v0.1.1/...tgz`（不是 `link:`），`version` 为 `0.1.1`；profile 的 `node_modules/@wujiaming88/dsh-creator-studio` 必须是**真实目录**而不是指向开发仓库的 symlink，且目录内不含 `src/`（发布 tarball 只带 `dist/` 与文档等 files 白名单）。应用状态以 `application: applied` 与随后真实窗口验证为准。
+4. 核对安装结果（`list_bundles` 的 source 只是声明，必须再看实际目录）：`plugin_manager list_bundles` 中 `@wujiaming88/dsh-creator-studio` 的 `source` 必须是 `file:/.../.releases/vX.Y.Z/...tgz`（不是 `link:`），`version` 为 `X.Y.Z`；profile 的 `node_modules/@wujiaming88/dsh-creator-studio` 必须是**真实目录**而不是指向开发仓库的 symlink，且目录内不含 `src/`（发布 tarball 只带 `dist/` 与文档等 files 白名单）。应用状态以 `application: applied` 与随后真实窗口验证为准。
 5. 重新进入真实 DSH 窗口做第 3 节的 main tag 冒烟 / 回归，并把结果记录在 PR、交付回复或验收证据中。
 
 ### Feature 验证期临时安装

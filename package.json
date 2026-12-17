@@ -1,6 +1,6 @@
 {
   "name": "@wujiaming88/dsh-creator-studio",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "本地优先的 DSH 自媒体工作台：岗位、Skill、内容、审稿、人工确认与导出闭环。",
   "private": true,
   "type": "module",

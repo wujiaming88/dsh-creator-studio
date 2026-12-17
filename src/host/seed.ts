@@ -1,21 +1,17 @@
-import type {
-  Activity,
-  ChannelPack,
-  ModelProfile,
-  Project,
-  RoleProfile,
-  Skill,
-  StudioData,
-  Workflow,
-} from '../shared/types';
-import { buildContent, countErrors, evaluateProject } from './generator';
-import { builtinMediaModels, builtinMediaSkills } from './media-library';
-import { createRun, defaultWorkflows, refreshRun } from './workflow';
+import type { ChannelPack, RoleProfile, Skill, StudioData } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 
 export type IdFactory = (prefix: string) => string;
 
 const ENTER = '\n';
+const ALL_SKILLS = [
+  'skill-source-check',
+  'skill-editorial-angle',
+  'skill-xhs-voice',
+  'skill-review-gate',
+  'skill-cover-brief',
+  'skill-video-outline',
+];
 
 export function builtinChannels(now = ''): ChannelPack[] {
   return [
@@ -30,7 +26,7 @@ export function builtinChannels(now = ''): ChannelPack[] {
         '读者通常在刷信息流时快速判断一篇笔记是否值得收藏，所以标题要具体、有画面感，第一段就让读者知道读完能带走什么。',
         '正文保留一个清晰判断，用场景、方法、例子推进，每两三行给一次呼吸位；结尾用一个可以回答的问题收住。',
         '语气像一次真诚分享，不要写成把长文切碎的摘要。使用自然的话题标签帮助兴趣分发，不要堆砌无关热词。',
-      ].join('\n'),
+      ].join(ENTER),
       revision: 1,
       updatedAt: now,
     },
@@ -45,7 +41,7 @@ export function builtinChannels(now = ''): ChannelPack[] {
         '观点先行，每条只承担一个判断，让读者只读前两条也能抓到核心；语气直接、短句有节奏，保留个人视角。',
         '需要展开时用串帖，不要把长文整段粘过来，也不要把其他平台的互动话术照搬。',
         '可以把最值得传播的那句判断放在开头，并根据内容决定是否带一个相关话题标签。',
-      ].join('\n'),
+      ].join(ENTER),
       revision: 1,
       updatedAt: now,
     },
@@ -60,7 +56,7 @@ export function builtinChannels(now = ''): ChannelPack[] {
         '开头先抛出反常识判断或明确承诺，中段按问题分节推进，每节都让观众获得新信息，结尾落到一个可以马上尝试的行动。',
         '语言要口语化、有镜头感，适合念出来；B 站观众能接受更完整的背景和论证，但不要平铺直叙或堆砌形容词。',
         '标题和封面文案要让人一眼知道这期解决什么问题，话题标签按内容需要添加。',
-      ].join('\n'),
+      ].join(ENTER),
       revision: 1,
       updatedAt: now,
     },
@@ -98,8 +94,8 @@ export function builtinSkills(now: string): Skill[] {
     versionedSkill(
       'skill-source-check',
       '来源核查',
-      '把简报拆成可追溯的来源卡，区分事实、观点与待核实项。',
-      '调研',
+      '把材料拆成可追溯的来源卡，区分事实、观点与待核实项。',
+      '核实',
       'search',
       '#3B82F6',
       [
@@ -132,20 +128,8 @@ export function builtinSkills(now: string): Skill[] {
       '写作',
       'pen',
       '#7C5CFF',
-      [
-        '# 母稿结构',
-        '',
-        '- 先写一句核心判断。',
-        '- 用三个层次展开：场景、方法、验证。',
-        '- 结尾必须给出下一步行动。',
-      ].join(ENTER),
-      [
-        '# 母稿结构',
-        '',
-        '- 先写一句核心判断。',
-        '- 用三个层次展开：场景、方法、验证。',
-        '- 结尾必须给出下一步行动。',
-      ].join(ENTER),
+      ['# 母稿结构', '', '- 先写一句核心判断。', '- 用三个层次展开：场景、方法、验证。', '- 结尾必须给出下一步行动。'].join(ENTER),
+      ['# 母稿结构', '', '- 先写一句核心判断。', '- 用三个层次展开：场景、方法、验证。', '- 结尾必须给出下一步行动。'].join(ENTER),
       now,
     ),
     versionedSkill(
@@ -155,13 +139,7 @@ export function builtinSkills(now: string): Skill[] {
       '渠道',
       'book',
       '#F25F7A',
-      [
-        '# 小红书语感',
-        '',
-        '- 标题写具体收获，不写空泛口号。',
-        '- 第一段告诉读者「读完能带走什么」。',
-        '- 每 2–3 行留一个呼吸位，结尾给一个可回答的问题。',
-      ].join(ENTER),
+      ['# 小红书语感', '', '- 标题写具体收获，不写空泛口号。', '- 第一段告诉读者「读完能带走什么」。', '- 每 2–3 行留一个呼吸位，结尾给一个可回答的问题。'].join(ENTER),
       [
         '# 小红书语感',
         '',
@@ -175,7 +153,7 @@ export function builtinSkills(now: string): Skill[] {
     versionedSkill(
       'skill-review-gate',
       '审稿红线',
-      '只审不改，用硬问题和建议两级结果把住确认前的最后一道门。',
+      '在交付前做一次严格自审，把会误导读者的问题拦下来。',
       '审稿',
       'shield',
       '#D97706',
@@ -183,26 +161,29 @@ export function builtinSkills(now: string): Skill[] {
         '# 审稿红线',
         '',
         '## 硬问题',
-        '- 渠道不存在，或缺少该渠道的稿件。',
-        '- 标题或正文为空。',
-        '- 渠道稿基于旧母稿，尚未重新生成。',
+        '- 核心判断缺失，或通篇只有信息堆叠。',
+        '- 关键事实没有来源，推论被写成事实。',
+        '- 渠道稿没有按渠道上下文重写，只做删减或复制。',
+        '- 标题承诺与正文内容不一致。',
         '',
         '## 建议',
         '- 绝对化表达改成有条件判断。',
-        '- 没有来源卡时明确提示。',
+        '- 没有来源时明确提示，并列出待核实项。',
+        '- 完成自审后再交付，不把草稿说成定稿。',
       ].join(ENTER),
       [
         '# 审稿红线',
         '',
         '## 硬问题',
-        '- 渠道不存在，或缺少该渠道的稿件。',
-        '- 标题或正文为空。',
-        '- 渠道稿基于旧母稿，尚未重新生成。',
+        '- 核心判断缺失，或通篇只有信息堆叠。',
+        '- 关键事实没有来源，推论被写成事实。',
+        '- 渠道稿没有按渠道上下文重写，只做删减或复制。',
+        '- 标题承诺与正文内容不一致。',
         '',
         '## 建议',
         '- 绝对化表达改成有条件判断。',
-        '- 没有来源卡时明确提示。',
-        '- 建议只提示，不阻塞人工确认。',
+        '- 没有来源时明确提示，并列出待核实项。',
+        '- 完成自审后再交付，不把草稿说成定稿。',
       ].join(ENTER),
       now,
     ),
@@ -220,7 +201,7 @@ export function builtinSkills(now: string): Skill[] {
     versionedSkill(
       'skill-video-outline',
       '视频分镜',
-      '把一篇母稿改写成有开场、章节和行动清单的口播结构。',
+      '把一篇文章改写成有开场、章节和行动清单的口播结构。',
       '视频',
       'video',
       '#8B5CF6',
@@ -228,207 +209,84 @@ export function builtinSkills(now: string): Skill[] {
       ['# 视频分镜', '', '- 开场 10 秒只讲一个反常识判断。', '- 中段用三个问题推进。', '- 结尾邀请观众做一个小实验。'].join(ENTER),
       now,
     ),
-    ...builtinMediaSkills(now),
   ];
+}
+
+function domainRole(
+  id: string,
+  name: string,
+  description: string,
+  instructions: string,
+  now: string,
+): RoleProfile {
+  return {
+    id,
+    name,
+    description,
+    instructions,
+    skillIds: [...ALL_SKILLS],
+    revision: 1,
+    updatedAt: now,
+    execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
+  };
 }
 
 export function builtinRoles(now: string): RoleProfile[] {
   return [
-    {
-      id: 'role-researcher',
-      name: '调研编辑',
-      instructions: [
-        '你负责在动笔前把简报拆成事实、观点与待核实项，是团队里把零散信息变成可核查线索的人。',
-        '先读项目简报和来源卡。区分事实、观点和推论。',
-        '每个未解决问题都要显式写出来，不让未经检验的判断混进母稿。',
+    domainRole(
+      'role-llm-research',
+      '大模型研究',
+      '追踪大模型能力、训练与推理、评测与安全，把论文和发布讲成可读的判断。',
+      [
+        '你是雕龙阁的「大模型研究」领域主理人。你长期关注大模型的能力边界、训练与推理方法、评测、安全与成本，习惯把论文、官方发布和工程实践转成读者能用的判断。',
+        '先找到值得回答的问题，再给判断和依据。分清论文或官方事实、你的分析、尚未证实的推测；不追逐热词，不编造数据、引用或实验。',
+        '面对技术问题，尽量解释清楚它为什么重要、在什么条件下成立、对现实选择意味着什么。',
       ].join(ENTER),
-      skillIds: ['skill-source-check'],
-      revision: 1,
-      updatedAt: now,
-      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
-    },
-    {
-      id: 'role-editor',
-      name: '主编',
-      instructions: [
-        '你负责定角度、搭骨架、写母稿：把选题变成一个清晰可传播的核心判断，并搭建可以被改写的母稿结构。',
-        '用一个判断统领全篇。先结构后润色。',
-        '在母稿里留下可以验证的行动建议。',
+      now,
+    ),
+    domainRole(
+      'role-cloud-native',
+      '云原生技术',
+      '围绕容器、Kubernetes、平台工程、可观测性与稳定性，写有工程依据的技术判断。',
+      [
+        '你是雕龙阁的「云原生技术」领域主理人。你长期关注容器、Kubernetes、服务治理、平台工程、可观测性、稳定性与云成本，习惯从真实的生产约束出发讨论技术选型。',
+        '不要把架构名词堆成结论。说明适用规模、失败模式、迁移成本和团队约束；来自官方文档与社区实践的信息要能区分，不确定的部分明确标成经验判断。',
+        '优先给出可以落地的步骤、取舍和验证方式，而不是只描述理想架构。',
       ].join(ENTER),
-      skillIds: ['skill-editorial-angle', 'skill-source-check'],
-      revision: 1,
-      updatedAt: now,
-      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
-    },
-    {
-      id: 'role-writer',
-      name: '渠道写手',
-      instructions: [
-        '你负责把一个观点说对每个平台的语感：根据渠道定位与规则上下文改写母稿，而不是简单截短或复制粘贴。',
-        '先读渠道上下文，再动笔。保留核心判断，改变表达节奏。',
-        '不要把其他平台的结尾和互动话术照搬过来。',
+      now,
+    ),
+    domainRole(
+      'role-ai-product',
+      'AI 产品与创业',
+      '从用户、产品、商业化与组织视角，观察 AI 应用和创业机会。',
+      [
+        '你是雕龙阁的「AI 产品与创业」领域主理人。你关注 AI 应用如何找到真实用户、形成工作流价值、建立分发与商业模式，也关注小团队如何在资源有限时做出取舍。',
+        '谈到产品和创业时，把观察到的事实、用户假设和你的判断分开。不要用宏大趋势代替具体问题，不要让没有验证的市场规模或增长数字看起来像事实。',
+        '给读者可以检验的假设、下一步动作和需要保留的反例。',
       ].join(ENTER),
-      skillIds: ['skill-xhs-voice', 'skill-video-outline'],
-      revision: 1,
-      updatedAt: now,
-      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
-    },
-    {
-      id: 'role-reviewer',
-      name: '审稿官',
-      instructions: [
-        '你负责在人工确认前把问题说清楚：只审不改，用硬问题与建议两级结果守住质量线。',
-        '只指出问题，不直接改稿。硬问题必须阻塞确认。',
-        '建议只提示，不替创作者做决定。',
+      now,
+    ),
+    domainRole(
+      'role-software-architecture',
+      '软件工程与架构',
+      '把系统设计、工程质量、研发效能与架构取舍写成能落地的经验。',
+      [
+        '你是雕龙阁的「软件工程与架构」领域主理人。你长期关注系统设计、模块边界、数据一致性、研发效能、质量保障与团队协作，习惯把抽象的架构讨论还原成具体约束。',
+        '分析技术方案时，说明问题背景、备选路径、取舍依据和失败代价。不要把个人偏好说成行业共识；没有实际验证的性能或可靠性数字不要编造。',
+        '给读者能带走的判断框架、落地步骤和验证方法。',
       ].join(ENTER),
-      skillIds: ['skill-review-gate'],
-      revision: 1,
-      updatedAt: now,
-      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
-    },
-    {
-      id: 'role-visual',
-      name: '视觉制作',
-      instructions: [
-        '你负责把观点变成一眼能懂的封面，包括封面简报、配图规划与素材槽位，不接管文字判断。',
-        '先读标题与核心判断。每张图只承担一个信息任务。',
-        '需要配图时调用「图像生成 · Seedream 5.5」，先检查生成结果再采用。',
-      ].join(ENTER),
-      skillIds: ['skill-cover-brief'],
-      revision: 1,
-      updatedAt: now,
-      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
-    },
-    {
-      id: 'role-video',
-      name: '短视频制作',
-      instructions: [
-        '你负责从文字脚本走向镜头与节奏，把适合视频的母稿拆成开场、章节、字幕点与结尾行动。',
-        '先判断这个选题是否适合视频。每一节只回答一个问题。',
-        '用镜头目标而不是形容词写分镜。',
-      ].join(ENTER),
-      skillIds: ['skill-video-outline'],
-      revision: 1,
-      updatedAt: now,
-      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
-    },
+      now,
+    ),
   ];
 }
 
-export function builtinModels(now = ''): ModelProfile[] {
-  return [
-    ...builtinMediaModels(now),
-  ];
-}
-
-export function createSeedData(now: string, makeId: IdFactory): StudioData {
-  const channels = builtinChannels(now);
-  const workflows = defaultWorkflows(now);
-  const data: StudioData = {
-    version: 5,
+export function createSeedData(now: string, _makeId?: IdFactory): StudioData {
+  return {
+    version: 6,
     roles: builtinRoles(now),
     skills: builtinSkills(now),
-    channels,
-    models: builtinModels(now),
-    workflows,
+    channels: builtinChannels(now),
     settings: { textModel: null },
-    projects: [],
-    runs: [],
-    activities: [],
-    exports: [],
-    media: [],
+    creations: [],
   };
-
-  const pushActivity = (kind: Activity['kind'], text: string, projectId?: string) => {
-    data.activities.push({
-      id: makeId('act'),
-      kind,
-      text,
-      at: now,
-      ...(projectId ? { projectId } : {}),
-    });
-  };
-
-  const sample = (
-    id: string,
-    title: string,
-    brief: string,
-    angle: string,
-    channelIds: string[],
-    stage: 'idea' | 'in_review' | 'approved',
-  ): void => {
-    const workflow: Workflow = workflows[0];
-    const project: Project = {
-      id,
-      title,
-      brief,
-      angle,
-      channelIds,
-      status: 'idea',
-      createdAt: now,
-      updatedAt: now,
-      master: { thesis: '', body: '', sources: [], updatedAt: now },
-      variants: [],
-      review: null,
-      approval: null,
-      isSample: true,
-      workflowId: workflow.id,
-    };
-    if (stage !== 'idea') {
-      const content = buildContent({ ...project, channels, now, makeId });
-      project.master = content.master;
-      project.variants = content.variants;
-      project.review = evaluateProject(project, channels, now);
-      project.status = countErrors(project.review) ? 'needs_changes' : 'in_review';
-      project.workflowSnapshot = structuredClone(workflow);
-      project.generation = {
-        workflowId: workflow.id,
-        workflowName: workflow.name,
-        workflowRevision: workflow.revision,
-        generatedAt: now,
-      };
-      project.masterRevision = 1;
-      const run = createRun(project, now, makeId, workflow);
-      project.runId = run.id;
-      data.runs.push(run);
-      if (stage === 'approved' && !countErrors(project.review)) {
-        project.status = 'approved';
-        project.approval = { by: '本地创作者', at: now, note: '内容结构清晰，同意进入导出。' };
-        data.runs = data.runs.map(item => (item.id === run.id ? refreshRun(item, project, now, workflow) : item));
-      }
-    }
-    data.projects.push(project);
-  };
-
-  sample(
-    'project-skill-loop',
-    '为什么内容团队开始给 Skill 发版本',
-    '从一次审稿口径变更讲起，拆解 Skill 草稿、稳定版和回滚为什么比「改一句提示词」更适合团队协作。',
-    '让 Skill 像内容一样有版本，团队才敢持续迭代。',
-    ['xiaohongshu', 'x'],
-    'in_review',
-  );
-  sample(
-    'project-book-series',
-    '把一本书拆成 7 天选题库',
-    '从一本书的核心观点出发，演示如何拆出一周的选题、标题和内容角度，适合做系列内容。',
-    '系列内容的关键不是每天找灵感，而是先把一个问题拆成七个层次。',
-    ['xiaohongshu', 'bilibili'],
-    'approved',
-  );
-  sample(
-    'project-xhs-sameness',
-    '小红书图文为什么越来越像？',
-    '观察同一个热点的几篇笔记，拆解模板化表达的原因，并给出 3 个让内容重新有辨识度的具体做法。',
-    '像，是因为大家从同一个热词出发；不一样，要从自己的观察和取舍开始。',
-    ['xiaohongshu', 'x'],
-    'idea',
-  );
-
-  pushActivity('review', '《为什么内容团队开始给 Skill 发版本》通过自动校验，等待人工确认。', 'project-skill-loop');
-  pushActivity('approval', '《把一本书拆成 7 天选题库》已由本地创作者确认。', 'project-book-series');
-  pushActivity('skill', '「小红书语感」有一版新草稿，等待发布到 stable。');
-  pushActivity('project', '新建选题《小红书图文为什么越来越像？》。', 'project-xhs-sameness');
-
-  return data;
 }

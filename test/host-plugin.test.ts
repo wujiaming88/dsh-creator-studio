@@ -6,16 +6,17 @@ import os from 'node:os';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { apply, defaultStudioRoot, inject, name } from '../src/index';
-import { STUDIO_API_PREFIX } from '../src/shared/constants';
+import { STUDIO_API_PREFIX, BRIEF_SAVE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
 
 const dirs: string[] = [];
 afterEach(async () => {
   await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true })));
 });
 
-function fakeContext() {
+function fakeContext(services: Record<string, any> = {}) {
   const routes: any[] = [];
   const cleanups: any[] = [];
+  const tools: any[] = [];
   const ctx: any = {
     webServer: {
       register(route: any) {
@@ -28,8 +29,12 @@ function fakeContext() {
       cleanups.push(dispose);
       return dispose;
     },
+    get(service: string) {
+      if (service === 'tools') return { register: (tool: any) => { tools.push(tool); } };
+      return services[service];
+    },
   };
-  return { ctx, routes, cleanups };
+  return { ctx, routes, cleanups, tools };
 }
 
 async function tempDir() {
@@ -39,23 +44,21 @@ async function tempDir() {
 }
 
 describe('host plugin entry', () => {
-  it('declares the Host dependency and a display name', () => {
-    expect(inject).toEqual(['webServer']);
+  it('declares its Host dependencies and a display name', () => {
+    expect(inject).toEqual(['webServer', 'tools']);
     expect(name).toBe('creator-studio');
   });
 
-  it('registers an authenticated prefix route, then disposes it with the effect', async () => {
+  it('registers two Agent tools, an authenticated prefix route and disposes the route with its effect', async () => {
     const dir = await tempDir();
-    const { ctx, routes, cleanups } = fakeContext();
+    const { ctx, routes, cleanups, tools } = fakeContext();
     const returned = apply(ctx, { studioRoot: dir, apiPath: '/creator-studio/custom-api/' });
     expect(returned).toBeTypeOf('function');
     expect(routes).toHaveLength(1);
-    expect(routes[0]).toMatchObject({
-      kind: 'prefix',
-      path: '/creator-studio/custom-api',
-      auth: 'required',
-    });
+    expect(routes[0]).toMatchObject({ kind: 'prefix', path: '/creator-studio/custom-api', auth: 'required' });
     expect(typeof routes[0].handler).toBe('function');
+    expect(tools.map(tool => tool.name)).toEqual([SKILL_SAVE_TOOL_NAME, BRIEF_SAVE_TOOL_NAME]);
+    expect(tools.every(tool => tool.execute && tool.output && tool.parameters)).toBe(true);
     (returned as any)();
     expect(cleanups).toContain('disposed');
   });
@@ -75,11 +78,20 @@ describe('host plugin entry', () => {
     expect(third.routes[0].path).toBe(STUDIO_API_PREFIX);
   });
 
-  it('rejects an apiPath that does not start with a slash', async () => {
+  it('rejects an apiPath that does not start with a slash before registering anything', async () => {
     const dir = await tempDir();
     const { ctx, routes } = fakeContext();
     expect(() => apply(ctx, { studioRoot: dir, apiPath: 'no-slash' })).toThrow(/must start with/);
     expect(routes).toHaveLength(0);
+  });
+
+  it('treats optional host services gracefully when a context lacks ctx.get', async () => {
+    const dir = await tempDir();
+    const ctx: any = {
+      webServer: { register: () => () => undefined },
+      effect(fn: () => unknown) { return fn(); },
+    };
+    expect(() => apply(ctx, { studioRoot: dir })).not.toThrow();
   });
 
   it('reads DSH Agent Presets through the optional host service into the runtime snapshot', async () => {
@@ -88,7 +100,7 @@ describe('host plugin entry', () => {
     const get = vi.fn((service: string) => service === 'agentPresets' ? {
       list: async () => [{ id: 'writer', name: '写作 Agent' }],
       resolve: async () => ({ id: 'writer' }),
-    } : undefined);
+    } : service === 'tools' ? { register() {} } : undefined);
     ctx.get = get;
     apply(ctx, { studioRoot: dir });
     const server = http.createServer(routes[0].handler);
@@ -101,12 +113,15 @@ describe('host plugin entry', () => {
       const response = await fetch(`http://127.0.0.1:${address.port}${STUDIO_API_PREFIX}/snapshot`);
       const body = await response.json() as any;
       expect(response.status).toBe(200);
+      expect(body.version).toBe(6);
       expect(body.executionCatalog.environments[0]).toMatchObject({
         id: 'dsh', available: true, defaultAgentId: 'writer',
         agents: [{ id: 'writer', name: '写作 Agent', isDefault: true }],
       });
       expect(get).toHaveBeenCalledWith('agentPresets');
       expect(get).toHaveBeenCalledWith('llm');
+      expect(get).toHaveBeenCalledWith('tools');
+      expect(get).toHaveBeenCalledWith('sessionTitle');
     } finally {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     }

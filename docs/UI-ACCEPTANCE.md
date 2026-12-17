@@ -1,596 +1,82 @@
-# UI / UX 页面验收记录
+# 雕龙阁 v0.3.0 · 真实 DSH 窗口验收记录
 
-> 本文件是**验收证据与逐页判定**，不是规范来源。规范以根目录 [DESIGN.md](../DESIGN.md) 为准。
-> 页面「做完」的定义是：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑测试不算完成。
+> 验收时间：2026-12-17 22:49–23:11（Asia/Shanghai）
+> 环境：DSH Desktop `0.3.0-rc.2`，macOS，简体中文，固定浅色主题，桌面宽度（DSH 窗口截图 2693×1557；裁掉 DSH 外部侧栏后雕龙阁截图 2207×1557）。
+> 安装：feature 分支 `feat/v0.3-session-first` 的临时构建 tarball（`.releases/_tmp/v03-feature/wujiaming88-dsh-creator-studio-0.3.0.tgz`），经 `plugin_manager install_bundle` 安装并显示 `application: applied`；不是工作区 `link:`。验收前备份并移走旧 v5 状态，DSH 重启后由插件首次 seed 为 v6。最终发布的 main tag 安装与再次冒烟记录见文末「复验记录」。
+> 真实模型：`ark / deepseek-v4-1-flash-261214`（DSH 模型目录的真实入口，凭据由 DSH 提供）。本记录中的 usage / 耗时均为当次界面显示值，不等于价格或 SLA。
 
-## v0.2.0 雕龙阁产品重构真实窗口验收（当前基线）
+## 总体结论
 
-> **当前判定取代下方 v0.1.3 及更早记录的「当前」结论**；旧段落继续作为历史证据保留。本轮同名重截 7 张受 v0.2.0 影响的页面基线图（`overview.png`、`content.png`、`flows.png`、`roles.png`、`skills.png`、`skill-preview.png`、`capabilities.png`），并新增 4 张 `v02-*.png`；当前共 **51 张**已提交截图（47 张历史基线 + 4 张新增）。历史段落引用同名文件时，图片已更新为当前实拍图。
+**通过（真实窗口主流程）；有条件通过（未在本轮真实窗口复跑的长尾交互，见「尚未验证」）。** 四个页面、两段式任务书 → 确认 → 执行会话、Agent 工具回写任务书、Agent 调用 `creator_studio_skill_save` 新建 Skill、模型选择持久化、岗位与渠道编辑 / 新建 / 删除均可工作；返回雕龙阁会自动重新挂载并读取新 snapshot。所有真实截图都只保留雕龙阁区域，旧 v0.2 截图已移除。
 
-### 验收范围与环境
+| 页面 / 能力 | 结论 | 真实窗口证据 | 说明 |
+| --- | --- | --- | --- |
+| 创作：空态 / composer / 填写态 | 通过 | [v03-create.png](screenshots/v03-create.png) | 初始 v6 seed 后进入创作页可见四入口、模型未选 warning 与「去选择模型」；填写想法、岗位与「小红书图文」后「生成任务书」可用 |
+| 创作：待确认任务书 | 通过 | [v03-brief-review.png](screenshots/v03-brief-review.png) | 真正由任务书 Agent 调用工具保存后出现；导航「创作 1 · 待确认」，可直接编辑标题 / 正文，有「继续和 Agent 修改」与「确认并开始创作」 |
+| 创作：确认 → 执行会话 | 通过 | [v03-execution-started.png](screenshots/v03-execution-started.png) | 修改标题后点确认，自动打开新的 DSH 原生执行会话；返回后最近会话显示「执行会话已启动」和两个原生会话入口 |
+| 岗位：列表 / 编辑 / 新建 / 删除 | 通过 | [v03-roles.png](screenshots/v03-roles.png)、[v03-role-editor.png](screenshots/v03-role-editor.png) | 4 张岗位卡；真实 UI 编辑简介保存 → `studio.json` revision 2 并含新文案；恢复原文保存 → revision 3；真实 UI 新建「验收临时岗位」→ 保存 → 出现在列表与文件 → 编辑弹窗删除 → toast「岗位已删除」、文件回到 4 个岗位 |
+| Skill：列表 / 只读正文 / 新建作者化会话 | 有条件通过 | [v03-skills.png](screenshots/v03-skills.png) | 真实点「新建 Skill」→ 原生会话用 `ask_user_question` 收集三问 → Agent 调用全局工具保存《交稿前结论风险自查》→ 回雕龙阁自动出现新 Skill、正文只读且 stable v1；真实窗口的迭代 / 发布 / 回滚 / 删除未单独手测（见下） |
+| Skill：A/B 调试弹窗 | 有条件通过 | [v03-skill-compare.png](screenshots/v03-skill-compare.png) | 真实窗口点「A/B 调试」打开弹窗，A/B 默认 v1 stable / 草稿，测试任务、「DSH 评审」Switch 与「开始对比」禁用态布局正确；本轮**没有**重跑一次真实模型 A/B（避免额外付费调用），真实 A/B 运行结果仍以自动化 / 旧版本验证为限 |
+| 模型与渠道：模型选择 | 通过 | [v03-capabilities.png](screenshots/v03-capabilities.png)、[v03-model-modal.png](screenshots/v03-model-modal.png) | 真实窗口打开模型弹窗，读取 `ark / deepseek-v4-1-flash-261214`，保存后 toast「DSH 模型已启用。」并写入 `settings.textModel`；后续所有真实会话均用此模型 |
+| 模型与渠道：渠道列表 / 编辑 / 新建 / 删除 | 通过 | [v03-capabilities.png](screenshots/v03-capabilities.png)、[v03-channel-editor.png](screenshots/v03-channel-editor.png) | 3 张渠道卡；真实 UI 编辑「小红书图文」上下文并保存 → revision 2 且文件含新文案；恢复原文保存 → revision 3；真实 UI 新建「验收临时渠道」（必填四项）→ 出现 toast「渠道已创建。」且文件多一条 → 点删除 → toast「渠道已删除。」、回到 3 个渠道 |
 
-| 项目 | 记录 |
-| --- | --- |
-| 验收日期 | 2026-12-17 21:36–21:55 CST（v0.2.0 临时 feature 构建）；正式 main tag 安装后的冒烟见本节「复验记录」 |
-| 运行环境 | DSH Desktop `0.3.0-rc.2` · macOS arm64 · 窗口 2693×1557 原始截图、裁去 DSH 外部侧栏 486 px 后保存 2207×1557 · 固定浅色 Retool 主题 · 简体中文 |
-| 安装来源 | feature 分支工作区 `pnpm build` 后 `pnpm pack` 的临时 tarball `.releases/_tmp/v02-feature-3/wujiaming88-dsh-creator-studio-0.2.0.tgz`，经 `plugin_manager install_bundle` 安装，`application: applied`、`warnings: []`；没有手改 profile 的 `package.json` / `cordis.patch.yml` |
-| 真实数据 | 旧 v4 profile 已完整备份移走：`~/.dsh/creator-studio.backup-v0.1.3-20261217-213414`（不迁移、不覆盖）。新 v5 seed 后本轮真实验收写入了自己的数据：4 个项目（种子 3 + 真实生成 1）、6 个岗位、10 个 Skill、3 个渠道、3 个创作流；测试用 Skill / 渠道 / 创作流副本和岗位临时备注均已还原或删除。真实 profile 的 agent session 工作目录共 7 个：1 个首次失败样本、research / master / adapt 3 个、Skill A/B 候选 2 个、评审 1 个 |
-| 验证范围 | 真实点击选中 DSH 模型；真实生成 3 个 Agent Session；真实 Skill A/B 对比（2 候选 + DSH 评审）；真实渠道新建 / 编辑 / 删除；Skill 新建 / 编辑 / 删除；岗位编辑保存并恢复；创作流复制 / 删除。媒体生成没有在本轮重跑，继续引用历史真实证据；本轮没有发起新的方舟媒体调用 |
-| 截图来源 | 全部来自真实 DSH Desktop 窗口，非 jsdom 渲染图；裁图只保留雕龙阁区域，未提交含私人会话名、账号或其他产品内容的完整窗口图 |
+## 逐页评估（对照 DESIGN.md）
 
-### 逐页判定
+### 1. 创作页（composer / 任务书审阅 / 最近会话）
 
-#### 1. 总览 — 通过
+- **视觉 / 布局**：228px 炭黑侧栏 + 骨白方格画布 + 发丝边；标题「创作」为极轻展示字，eyebrow「会话式创作」与副标题可见；composer 的 2px 方角、骨白卡面与炭黑主按钮一致，无旧内容库 / 导出入口。确认此前的 CSS 隐藏规则取消后，eyebrow / 副标题 / 提示文字没有溢出或重叠。
+- **交互 / 状态**：未选模型时显示 warning 与跳转按钮；填写后主按钮由禁用到可用；提交后清空 composer 并自动打开 DSH 原生任务书会话；任务书保存前没有本地占位卡，保存后返回即出现待确认卡。待确认期 direct edit 标题、正文与真实保存结果均验证。
+- **边界 / 可访问性**：textarea 有 `aria-label="创作想法"`；岗位选择为 popup，渠道为 `aria-checked` toggle，渠道按钮可辨。多待确认任务书标签、多选渠道、无岗位 / 无渠道等未真实窗口手测（自动化覆盖）。
 
-![v0.2.0 总览：待处理 2 / 待导出 1 / 已导出 0 / 素材 0，五列生产看板与最近动态](screenshots/overview.png)
+### 2. 岗位页与 RoleEditorModal
 
-- 顶栏「DSH 模型」、新侧栏导航、四格指标与五列生产看板（待生成 / 待修改 / 待确认 / 已确认 / 已导出）正常；卡片显示渠道色点、状态、渠道数、评分与箭头；内容较长时在卡片内截断。
-- **待改进**：五列看板在 2207px 截图宽度下文字仍偏小，窄屏只由 CSS 断点 / 自动化约束，未做真实窄屏手测。
-- **尚未验证**：空数据总览、最近导出列表非空时的真实截图；搜索 / 筛选后的总览；深色、读屏、纯键盘。
+- **视觉 / 布局**：四张 `cs-roleGrid` 卡（三列 + 第四张换行）；派生头像、名称、简介、agent/DSH 与绑定 Skill chips、revision 操作区齐全；编辑弹窗使用 dark overlay 主题，字段分组清楚，6 个绑定 Skill checkbox 在可滚动区域内，footer 的取消 / 保存 / 删除位置正确。
+- **真实行为**：编辑、恢复、新建临时岗位、删除临时岗位均验证，文件变化与 toast 一致；删除后回到 4 个岗位。岗位卡简介在截图中单行省略（虽可进入编辑查看完整简介）；这是本轮观察到的可改进点，不阻断。
+- **边界 / 可访问性**：字段都有可见 label；skill checkbox 保留原生语义；按钮文字明确。Agent preset 切换与 broken preset 展示、至少保留一位岗位的错误状态由自动化覆盖，未在真实窗口逐个触发。
 
-#### 2. 内容库 — 通过（默认列表态）
+### 3. Skill 页与 A/B 弹窗
 
-![v0.2.0 内容库：只有列表视图，搜索、状态筛选与三条种子项目](screenshots/content.png)
+- **视觉 / 布局**：左列表 268px + 右详情；新建后 7 个 Skill 全部可见；新 Skill 的名称、说明、分类、stable v1、只读 `Skill 正文` 与按钮均在一屏内可操作；没有名称 / 正文编辑表单，只读提示「只读 · 修改请让 Agent 迭代，由它保存回草稿」清楚可见。
+- **真实行为**：新建会话通过真实 DSH `ask_user_question` 卡片收集三问（1/3→3/3），点击提交后把答案填回输入框并发送；Agent 调用 `creator_studio_skill_save` 保存成功并回复「已保存到雕龙阁 Skill 库……《交稿前结论风险自查》，分类为「审稿」」；回到雕龙阁自动显示该 Skill。真实会话 2 轮 4 步，底部累计显示 163K tokens（首轮 67.7K + 第二轮 95.2K）；新 Skill 草稿正文 4013 字、stable v1、versions 1 条。
+- **待改进 / 限制**：A/B 弹窗只做真实窗口布局与可用性查看，没有重跑真实 A/B 调用；真实窗口的迭代已有 Skill、历史版本选择、运行对比、发布 / 回滚 / 删除未逐一人工操作，由自动化测试覆盖。新建会话需要用户在 DSH 原生问答卡中回答后按发送，这是 DSH `ask_user_question` 的原生行为，不是雕龙阁表单。
 
-- 内容库**只保留列表**：没有看板切换按钮、没有看板区域；搜索框、状态筛选、三条示例项目、待生成 / 待确认等状态标签正常。点击真实项目进入详情，列表到详情路由正确。
-- **待改进**：列表行默认只显示标题、状态、渠道与更新时间；按渠道 / 状态筛选后的空结果与长标题换行未在真实窗口逐一截图。
-- **尚未验证**：空库、搜索无结果、窄屏横向滚动；这些由 `test/client-content.test.tsx` / `test/client-app.test.tsx` 覆盖。
+### 4. 模型与渠道页 / TextModelModal / ChannelEditorModal
 
-#### 3. 创作流 — 通过
+- **视觉 / 布局**：模型卡、`DSH 模型` pill、渠道三列网格、`r3 · 13 分钟前` 元信息、右侧加号 / 行内编辑与删除图标。模型弹窗、渠道编辑弹窗均为 dark overlay，字段与说明可见，不存在旧「模型档案 / 素材 / 媒体」入口。
+- **真实行为**：模型 modal 保存后展示 `deepseek-v4-1-flash-261214 · ark`；渠道上下文编辑保存 / 恢复与临时渠道新建 / 删除均持久化并 toast 准确。
+- **可访问性 / 边界**：渠道编辑 / 删除 icon button 有完整 `aria-label` 和 `title`；Switch / select 语义正确。观察：岗位弹窗「删除岗位」与渠道卡 icon 删除点击后直接生效（有 toast），没有二次确认；这是本轮发现的破坏性操作可改进项，不阻断主流程。最后一个岗位 / 渠道不可删除、模型目录为空 / 失败态由自动化覆盖，未在真实窗口手动制造。
 
-![v0.2.0 创作流：六步固定、只读继承岗位绑定，顶部复制 / 删除为图标按钮](screenshots/flows.png)
+### 5. 原生会话链路（DSH 原生界面，不在 docs/screenshots 内）
 
-- 固定六步 `拆解选题 → 母稿起草 → 渠道改写 → 自动审稿 → 人工确认 → 导出内容包` 可读，无上 / 下移重排按钮；右侧只读显示「执行绑定（继承自岗位）」，没有节点级环境 / Agent 输入；「已保存」无改动时为禁用主按钮；复制 / 删除为带 `aria-label` 的图标按钮。
-- **真实验证**：点击「复制为新创作流」→ 列表新增「一篇母稿 · 多渠道 · 副本」并自动选中，toast「已复制为新的创作流。」；再点击「删除当前创作流」→ toast「创作流已删除。」并回退选中原始流程。真实 `studio.json` 回到 3 条创作流。
-- **待改进**：复制是即时动作，没有命名输入框；副本默认叫「… · 副本」，重命名要再编辑一次。
-- **尚未验证**：六步中点击每个步骤的岗位切换 / 指令编辑未逐一截图；删除最后一条流程的拒绝态由 Host / UI 测试覆盖。
+原生会话截图包含 DSH 外围界面（工作区 / 会话名），不满足「只保留雕龙阁区域」的截图约定，故只在此记录实际观察，不把原生窗口图作为仓库截图。所有操作均通过真实 DSH Desktop 窗口完成：
 
-#### 4. 岗位 — 通过
+1. **任务书会话**：点「生成任务书」后自动打开标题 `大模型研究 · 任务书 · 请为工程团队写一篇关于上下文工程 — DeepSeek Harness` 的原生会话；首条 durable user message 包含 idea、岗位设定、6 个绑定 Skill 的 stable 正文、小红书渠道上下文与任务书要求。Agent 运行约 3 分 53 秒，底部显示 133K tokens，调用 `creator_studio_brief_save` 的代码 / 结果后回复「任务书已保存……请回雕龙阁确认或修改」。保存出 `TaskBrief` 标题《Agent 上下文取舍三问》正文 7294 字（后由用户标题改为《Agent 上下文取舍三问｜验收修改》）。
+2. **确认前未执行**：保存任务书后 `studio.json` 的 `executionSessionId` 不存在；只有点击「确认并开始创作」后（22:55:19）才写入 `executionSessionId=creator-studio-06823b39-43ca-460f-a565-4144056ee011` 与 `executionAgentPreset=ptc`，并打开标题 `大模型研究 · 执行 · Agent 上下文取舍三问｜验收修改 — DeepSeek Harness` 的新会话。
+3. **执行会话首条消息**：可读到已确认任务书（含修改后的标题）、原始想法、岗位设定、6 个 stable Skills、小红书渠道上下文与完整工作方式；核对了修改后的标题确实进入首条消息。执行首轮约 4 分钟，界面累计 344K tokens（1 轮 6 步）；完成后在同一条会话发一条短追问：「只回复一句：你这次依据的任务书标题是什么？不要调用工具，不要重写稿件。」同一会话回复「这次依据的任务书标题是《任务书｜Agent 上下文取舍三问》（验收修改）。」界面显示第 2 轮起 74.7K tokens、会话累计 418K tokens / 2 轮 7 步，证明同一执行会话可继续且保留已确认任务书上下文。
+4. **Skill 作者化会话**：点「新建 Skill」直接打开原生会话，没有 Studio 侧 Skill 编辑表单；Agent 使用 DSH `ask_user_question` 原生卡片收集需求，调用 `creator_studio_skill_save` 成功保存并返回「已保存到雕龙阁 Skill 库」。回雕龙阁后新 Skill 立即在列表出现且被选中；文件新增 `skill_141b9bc28ee0`，name《交稿前结论风险自查》、category 审稿、stableVersion 1、stableHistory [1]、versions [{version:1, note:"由 Agent 创建", content:4013 字}]。
+5. **任务书 / 执行续聊 / Skill 会话都保持真实原生对话**，Studio 进程没有自建 Agent loop、没有在本地生成稿件或模板。
 
-![v0.2.0 岗位：卡片精简为名称、职责首行、execution 与绑定 chips](screenshots/roles.png)
+## 自动化与静态校验（与真实窗口分开）
 
-![v0.2.0 岗位编辑弹窗：名称、DSH / 默认 Agent · ptc、职责与定位、绑定 Skill 多选](screenshots/v02-role-editor.png)
+- 完整 `pnpm verify` 结果、覆盖率与基准数字见 [docs/TESTING.md](TESTING.md) 与 PR；`pnpm design:check` 校验本文件引用、DESIGN token 与截图存在 / PNG / >100KB。
+- 真实窗口截图均为 DSH 窗口原始截图（2693×1557）按 x=486 裁去 DSH 外部侧栏后输出 PNG（2207×1557）；未重绘、未拼图、未用 jsdom 替代。`docs/screenshots/` 仅保留 v0.3 的 10 张截图（旧的 51 张已移除）。
+- 验收数据根 `~/.dsh/creator-studio`：最终状态 `version=6`，4 个岗位、7 个 Skill（6 个 seed + 1 个真实 Agent 新建）、3 个渠道、1 条 creation（任务书 / 执行会话 id 完整）；临时岗位 / 渠道已删除。真实模型选择为 `ark / deepseek-v4-1-flash-261214`。
 
-- 岗位卡片不再显示标签 / 描述 / 工具 / 颜色 / 首字母字段，只保留名称、职责首行、`DSH` 与 `默认 · ptc`（或所选 Agent）chips、绑定 Skill 概览、revision / 步数 / 时间与编辑图标按钮。弹窗只有名称、执行环境、Agent、职责与定位、绑定 Skill 多选。
-- **真实验证**：打开「调研编辑」弹窗，临时在职责末尾追加验收备注并保存，toast「岗位已更新为新 revision。」；重新打开恢复原文并再保存。真实 `studio.json` 现 `role-researcher.revision = 3`，指令中不再含验收备注。
-- **待改进**：岗位弹窗的 Skill 多选列表在 2207px 画面下底部需滚动才能看到全部；弹窗没有保存前预览 Agent 指令效果。
-- **尚未验证**：真实切换 Agent preset 后的保存（上一轮已真实选过 `standard`，本轮为保持默认 `ptc` 的真实生成路径未改）；未创建新岗位；broken preset 禁用态由自动化测试覆盖；没有跨执行环境（Claude Code / Codex）选项。
+## 待改进（非阻断）
 
-#### 5. Skill — 通过
+1. 岗位弹窗「删除岗位」和渠道卡删除 icon 点击后立刻生效，仅有成功 toast，没有二次确认；对破坏性操作可在后续版本加确认。
+2. 岗位卡上的领域简介在卡面单行截断，完整内容需进编辑弹窗查看；若未来强调可扫读，可把一行展示与 tooltip / 可展开说明做得更明确。
+3. A/B 弹窗的「A 版本 / B 版本」使用两个并排下拉，若版本很多时搜索 / 更明确 diff 摘要可能更好；本轮不修改。
+4. 任务书 body 是长 Markdown，当前 textarea 可滚动编辑；大篇幅时编辑体验一般，但满足本轮「直接改后确认」的需求。
 
-![v0.2.0 Skill：新建 Skill、A/B 调试、只读 stable 说明与逐 icon 编辑 / 删除按钮](screenshots/skills.png)
+## 尚未验证（不要当作通过）
 
-- 左侧列表按全部 / 文本 / 媒体筛选；右侧显示草稿与 stable 关系、A/B 调试、回滚上一版、保存草稿、发布 stable、编辑名称与说明、删除 Skill；无改动时「保存草稿」禁用；被岗位绑定的 Skill 删除按钮禁用并显示说明。
-- **真实验证**：新建临时 Skill「验收用 · 三步提纲」（分类 / 说明 / 初始内容），列表出现新 stable v1 并自动选中；编辑名称为「…（已编辑）」、说明并保存，toast「Skill 名称与说明已更新。」；最后删除，toast「Skill 已删除。」。真实 `studio.json` 回到 10 个 Skill，临时对象无残留。
-- **待改进**：新建 Skill 以 stable v1 直接出现，没有独立草稿态；若想先试写再发布，需在创建后手动保存草稿再发布 v2。
-- **尚未验证**：真实窗口中的 Skill 发布 / 回滚 / 保存草稿（自动化覆盖，历史 v0.1.3 曾真实验过）；初始媒体 Skill 禁删态的真实截图。
-
-#### 6. Skill A/B 调试 — 通过
-
-![v0.2.0 Skill A/B 调试结果：A 稳定版 v1 与 B 草稿两份真实 Agent 输出、token 数与 DSH Session](screenshots/skill-preview.png)
-
-![v0.2.0 Skill A/B 评审结论：持平 A 9 · B 9，35853 tokens，逐条评审理由](screenshots/v02-ab-verdict.png)
-
-- 弹窗可选 A / B 版本（A 稳定版 v1、B 草稿）、输入测试任务与评审标准，`DSH 评审` 开关默认开启；提交后禁用按钮并显示「正在运行 A/B 与评审…」。
-- **真实调用**：对「来源核查」stable v1 vs 草稿执行了测试任务，生成两份真实候选结果并启用第三个评审 Agent。UI 显示 A `36184 tokens` / B `35260 tokens`，评审 `35853 tokens`；评审结论「持平 A 9 · B 9」，给出 A / B 理由；候选底部分别出现 `DSH Session · 16477d7a`、`DSH Session · d3d52146`（真实会话目录为 `creator-studio-16477d7a-…`、`creator-studio-d3d52146-…`，评审为 `creator-studio-2751d42d-…`）。真实 `studio.json` 只新增一条活动「调试 Skill『来源核查』：稳定版 v1 vs 草稿，DSH 评审：持平。」，没有改写 Skill 或项目。
-- **待改进**：本次 3 个候选 / 评审会话耗时约 40 秒，弹窗只有整体运行中状态，没有分阶段进度 / 取消；评审是模型主观判断，**不是绝对质量分**，UI 已用「评审结论」而非质量保证措辞。
-- **尚未验证**：关闭 `DSH 评审` 只产出两份候选的真实窗口结果（Host / UI 测试覆盖）；出错 / 内容相同的错误 toast；窄屏下双列候选。
-
-#### 7. 模型与渠道 — 通过
-
-![v0.2.0 模型与渠道：已选 DSH 文本模型、执行环境卡与模型档案首屏](screenshots/capabilities.png)
-
-![v0.2.0 新建渠道弹窗：名称、平台、产物形态与纯自然语言规则上下文](screenshots/v02-channel-editor.png)
-
-- 顶部只读执行环境卡显示 DSH 当前宿主、岗位可绑定目标环境与真实 Agent Presets；文本模型区只有一张 DSH 模型卡（本轮在真实窗口点「选择模型」→ DSH 目录弹窗 →「保存并启用」→ toast「DSH 模型已启用。」，模型卡显示 `deepseek-v4-1-flash-261214 · ark` /「当前」，顶栏 pill 为「DSH 模型」）。模型档案区仍为 4 个 Ark 媒体档案。
-- 渠道规则区每张卡展示自然语言 `context` 全文（不再有字数 / 标签数字规则），编辑 / 删除为带 aria-label + title 的图标按钮；仍被项目使用的渠道显示禁删原因。新建渠道弹窗只有名称、平台、产物形态、规则上下文四项，上下文为自然语言 textarea。
-- **真实验证**：新建「公众号深度长文」（微信公众号 / 长图文 / 91 字自然语言上下文），列表出现新卡并显示 r1；编辑上下文追加「每次只聚焦一个判断。」保存，toast「渠道规则上下文已更新。」，真实 `studio.json` revision 2；删除该临时渠道，toast「渠道已删除。」，`studio.json` 回到 3 个渠道。截图 `v02-channel-editor.png` 为新建弹窗填写态。
-- **待改进**：第一张渠道卡「小红书图文」的上下文在窄列里折行较多；「规则上下文」字段没有字数提示（纯自然语言、不限制数字），这是有意取舍，但首次使用者可能不确定写多长。
-- **尚未验证**：真实窗口中的模型目录失败 / 空列表 / 保存失败 toast；渠道被引用时的禁删提示仅通过 DOM 读取，未单独截图；真实窗口未新建媒体模型。
-
-#### 8. 真实 Agent Session 生成 — 通过（修复一轮后）
-
-![v0.2.0 真实生成项目详情：真实 Agent 生成后待确认、规则审稿 100、模型与流程标签](screenshots/v02-real-generated.png)
-
-- **真实操作**：真实窗口新建选题「v0.2 真实 Agent 验收：让改写回到渠道语境」（小红书图文 + X thread），点击「创建并生成」，等待后台完成。项目进入 `in_review`，UI 显示待确认、模型标签 `deepseek-v4-1-flash-261214 · 一篇母稿 · 多渠道` 与规则审稿 100 / 全部检查通过；两篇渠道稿均非 stale。真实 `studio.json` 中 `version = 5`，项目 `generation.sessions` 记录 3 条真实 trace：
-
-| 步骤 | 岗位 | 真实 session（短 id） | preset | usage in / out / total | 耗时 |
-| --- | --- | --- | --- | --- | ---: |
-| research | 调研编辑 | `9a829d94` | `ptc` | 32464 / 4392 / 36856 | 32861 ms |
-| master | 主编 | `957c7e6b` | `ptc` | 34156 / 3764 / 37920 | 26011 ms |
-| adapt | 渠道写手 | `d7f17cb4` | `ptc` | 33732 / 5121 / 38853 | 27132 ms |
-
-  合计 `inputTokens = 100352`、`outputTokens = 13277`、`totalTokens = 113629`。`generation.sessions` 与 `RunStep.sessionId / agentPreset` 一致；真实会话工作目录在 `~/.dsh/creator-studio/sessions/creator-studio-9a829d94-…`、`…-957c7e6b-…`、`…-d7f17cb4-…`，DSH 侧边栏也出现对应的「选题标题：…」会话记录。母稿正文 1452 字，两个 variant 分别 1290 / 1086 字，各含自然语言渠道上下文引导的内容；模型在简报缺少具体事件 / 数据时如实标注了「示例 / 个人判断」，没有编造事实。
-- **真实发现并修复**：第一次生成时保留了强制 `maxTokens = 2400`，默认 `ptc` Agent 把调研当工程任务，调用工具读本地文件、尝试创建时间线，最后以 `turn/end: max-tokens` 结束且没有最终文本，UI 只显示「初稿尚未生成」；该失败样本保留在 `creator-studio-22096f15-…`。随后把 `research / master / adapt` 的强制 `maxTokens` 移除（交给 DSH preset / 模型默认），并在生成 prompt 中明确内容生产任务、材料已给全、无需读取本地文件或调用工具。重新打包安装后的第二次真实生成三个会话均 `tools = 0`、`turn/end: completed`，全部成功。Skill A/B 的强制 token 上限也同步移除；最终 A/B 三个会话均未调用工具。
-- **待改进**：生成失败时 UI 只提示「初稿尚未生成。打开选题后，可以检查模型配置并重新生成。」，没有直接展示 Agent Session 的失败原因；默认 `ptc` Agent 仍可能根据 profile / 工具可用性自行决定调用工具，尚无超时、取消、重试预算或用量上限控件。详情页只显示模型 / 流程标签与最终内容，sessionId / token / 耗时要读 `studio.json`（无独立生成记录抽屉）。
-- **尚未验证**：真实窗口单渠道重生成保留已有 trace（自动化覆盖）；真实确认 / 导出本 v0.2.0 项目的完整发布包（保留历史导出真实证据与自动化测试）；真实模型错误 / 超时 / 非法 JSON 的 UI 错误状态；真实多项目并发生成。
-
-### 总体结论
-
-**v0.2.0 的桌面浅色真实窗口验收通过（覆盖范围内）**：v5 新 UI 的总览、仅列表内容库、六步固定创作流、精简岗位、Skill CRUD / A/B、自然语言渠道 CRUD、模型选择与真实 Agent Session 三代生成均已验证；真实 profile 写入的是新的 v5 验收数据，未迁移旧 v4 备份。首次真实生成暴露的 tool-loop / 强制 token 上限问题已通过移除上限与 prompt 边界修复，并在重新构建、安装后复验成功。真实生成和 A/B 会产生模型费用；本轮调用均经本机已选 `ark / deepseek-v4-1-flash-261214`，未调用媒体模型。
-
-### 待改进
-
-1. 生成失败详情不透明：UI 只有「初稿尚未生成」与「重试」类操作，没有显示失败 Agent Session 的 error code / 原因；会话 trace 也只落在 JSON，不在详情页以抽屉展示。
-2. Agent 执行没有超时 / 取消 / 预算上限；默认 `ptc` preset 的工具可用性由 profile 决定。本轮通过 prompt 明确「不需要调用工具」成功，但这不是硬隔离，后续应给出可观察的步骤状态与中止入口。
-3. 真实生成耗时约 86 秒（3 个会话 32.9 / 26.0 / 27.1 秒之和），UI 只有「处理中…」与阶段轨道，等待期间缺少逐阶段进度；A/B 也只有整体运行态。
-4. 新建 Skill 直接成为 stable v1，没有独立草稿；岗位弹窗底部绑定 Skill 网格在桌面高度下需滚动。
-5. 演示种子文案带有「示例 / 模型」口吻，且简报缺少具体事件时真实生成会诚实标注「示例 / 个人判断」；这是输入质量问题，不是规则审稿错误，但可作为后续示例质量改进项。
-
-### 尚未验证
-
-- v0.2.0 轮未重新调用真实火山方舟媒体（图像 / 视频 / 音频 / 3D）；历史真实媒体证据仍见下方 00:29–01:31 与 5.4 节，不代表 v0.2.0 重新验证。
-- v0.2.0 真实生成项目未在真实窗口重走「编辑母稿 → 逐渠道重生成 → 人工确认 → 导出发布包 → 下载 ZIP」；该闭环由历史真实窗口（v0.1.3）与当前自动化覆盖，不能声称本轮重验。
-- 跨执行环境 Claude Code / Codex 调度未实现；媒体仍为直连方舟，不创建 Agent Session。
-- 窄屏 / 移动宽度、深色（当前固定浅色、无深色模式）、英文 UI、VoiceOver / 纯键盘人工遍历未做；颜色对比度未逐项测量。
-- 真实模型超时 / 取消 / 并发 / 非法 JSON / 目录断开 / broken preset；本轮只真实遇到并修复了一次 `max-tokens` 空文本失败。没有成本 / 余额 / 模型 SLA 验证。
-- 真实窗口的 Skill 发布 / 回滚 / 保存草稿、模型保存失败、渠道禁删态截图、新建岗位、删除岗位；这些由自动化或历史记录覆盖。
-
-### 复验记录
-
-| 日期 / 时间 | 构建与数据 | 结果 |
-| --- | --- | --- |
-| 2026-12-17 21:36–21:44 | feature 临时 tarball `.releases/_tmp/v02-feature-2`，v5 新 seed；首次真实生成 | **发现并修复**：默认 `ptc` + 强制 `maxTokens 2400` 触发工具调用循环，`turn/end: max-tokens` 无文本；失败样本 `creator-studio-22096f15-…` |
-| 2026-12-17 21:44–21:55 | 重打包 feature-3（移除强制上限、prompt 边界、Skill A/B 同步）；DSH 窗口重新进入 | **通过**：3 个真实生成会话 + 2 候选 + 1 评审均 completed、无工具调用；页面截图与真实 CRUD / A/B 复验见上；当前共 51 张截图 |
-| 待完成后补 | 合并后 `origin/main` annotated tag `v0.2.0` → `pnpm release:pack v0.2.0` → `plugin_manager install_bundle` 最终 tarball 冒烟 | 见下方/提交后的最终复验记录 |
-
----
-
-> **以下为 v0.1.3 及更早的历史验收记录。** 其中的「本轮」「当前」均指当时版本；v0.2.0 的当前判定以本节上文为准。
-
-## 本轮验收范围
-
-| 项目 | 记录 |
-| --- | --- |
-| 验收日期 | 2026-12-17 00:29–00:36 CST（v2 页面初验）、01:19–01:31 CST（v3 真实媒体 / 受影响页面复验）、01:42–02:01 CST（整站真实产品旅程 / 修复复验）、02:29 CST（发布稿导出专项复验）、09:58–10:08 CST（资产闭环 / 控件化改造真实窗口复验）、10:27–10:32 CST（移除本地模板复验）、10:48–10:59 CST（岗位执行环境 / Agent 绑定复验）与 **13:18–13:30 CST（中文品牌名「雕龙阁」复验）** |
-| 运行环境 | DSH Desktop `0.3.0-rc.2` · macOS · 窗口 1512×874 points · 固定浅色 Retool 主题 · 简体中文 |
-| 运行方式 | 插件 `include:creator-studio` 经 `plugin_manager` 启用并应用：`application: applied`，`warnings: []`。在真实 DSH 窗口重载后进入侧栏「雕龙阁」；Host 的 `webServer`、`llm` / `modelController`、`credentials` 与 **`agentPresets`** 均从 DSH 运行时取得。岗位编辑弹窗真实列出 `ctx.get('agentPresets').list()` 返回的 `standard / chat / ptc / minimal / cordis`；历史轮次四个初始媒体 Skills 通过 Skill 页「生成媒体」触发真实火山方舟调用，整站旅程完成 DSH 文本生成 / 编辑 / 确认 / 导出。非接口探针、非只截图 |
-| 数据来源 | **当前真实 profile 为上一轮 seed 的 v4，不做旧数据迁移。** 3 个示例项目、6 个岗位、10 个 Skill、4 个 Ark 媒体模型档案、0 个导出；`settings = { textModel: null }`。本轮未写入数据：只读打开总览 / 模型与渠道 / 岗位 / 创作流，打开「主编」编辑弹窗后取消；沿用上一轮真实保存的 `version = 4`、`role-editor.revision = 5`、`role-editor.execution = { environmentId: 'dsh', agentId: 'standard' }`，所有岗位均有 `execution`，运行态 `executionCatalog` 未写入文件。旧开发 profile 备份与历史证据仅作历史记录 |
-| 截图方法 | 逐页在真实 DSH 窗口中操作后截图，再裁掉 DSH 外部侧栏及其他产品内容，只保留雕龙阁区域（2207×1557 px，自全窗口 2693×1557 裁去左侧 486 px）。本轮按新名称同名重截 5 张当前基线图。**未提交含私人会话名、账号或其他产品内容的完整窗口图** |
-| 本轮 UI 代码基线 | **中文品牌名改为「雕龙阁」**：炭色品牌区为粗体「雕龙阁」+ 低对比 `Creator Studio`，顶栏面包屑为「雕龙阁 / 当前页」，DSH 侧栏入口 label 与导航 `aria-label` 为「雕龙阁」；英文名 Creator Studio、包名、插件 id、API 前缀与 slot / 路由 id 均保留。当前共 47 张截图：本轮重截 5 张当前基线图（`acceptance-execution-workbench.png`、`acceptance-execution-environments.png`、`acceptance-roles-execution.png`、`acceptance-role-editor-execution.png`、`acceptance-workflow-execution.png`）；此前 42 张保留为历史 / 上一轮截图，未重截。功能基线仍是 v4 岗位执行环境与 Agent 绑定 |
-| 总体结论 | **桌面浅色「雕龙阁」中文品牌复验通过；上一轮 v4「岗位执行环境与 Agent 绑定」功能验收结论保留**。真实窗口确认：DSH 侧栏入口、品牌区、各页顶栏面包屑均为「雕龙阁」，5 张当前基线图已重截；模型页真实 Agent Presets、六岗位默认 `DSH` + 默认 `ptc`、「主编」的 `DSH` / `standard`、创作流「母稿起草」只读继承仍可读。无功能行为变更；仍不会真实调度 Agent、不会自动发布；未验证窄屏 / 深色 / 读屏 / 纯键盘。细节与未覆盖范围见下 |
-
-页面截图位于 [`docs/screenshots/`](screenshots/)。所有截图来自真实 DSH 窗口；jsdom 测试只作为行为补充，不替代截图。
-
-## 中文品牌「雕龙阁」复验（2026-12-17 13:18–13:30 CST，当前 UI 基线）
-
-> 环境：DSH Desktop `0.3.0-rc.2` · macOS arm64 · 窗口 1512×874 points · 固定浅色 / 简体中文。验证安装来自 feature 分支 commit `68efb02` 的干净 worktree `pnpm pack` tarball `wujiaming88-dsh-creator-studio-0.1.3.tgz`，经 `plugin_manager` 卸载旧 bundle 后安装（`application: applied`，`warnings: []`）。本轮只做改名后的真实窗口回归与截图；没有发起文本或媒体模型调用，没有创建 Agent Session，也没有保存任何表单（打开主编弹窗后取消）。
-
-- **通过（Correctness）**：DSH 侧栏入口为「雕龙阁」；点击进入后，炭色侧栏顶部显示「雕龙阁」+ `Creator Studio`，顶栏面包屑按页显示「雕龙阁 / 总览」「雕龙阁 / 模型与渠道」「雕龙阁 / 岗位」「雕龙阁 / 创作流」。页面标题 / 数据仍为上一轮 v4 状态：总览 待处理 1 / 待导出 1 / 已导出 0 / 素材 0，模型与渠道显示真实 Agent Presets 与「尚未选择模型」，岗位「主编」为 DSH / standard，其余默认 DSH / ptc，创作流「母稿起草」只读继承「主编」DSH / standard。没有功能行为变更。
-- **通过（Craft）**：品牌区主标题换为三个汉字的「雕龙阁」、副标题保留 `Creator Studio`，字号与两行基线沿用原有 `.cs-brandTitle` / `.cs-brandSub`；顶栏面包屑和侧栏入口长度变化没有挤压图标、按钮或页面标题。骨白网格、发丝线、状态色与控件层级未改。
-- **逐页截图**：本轮同名重截 5 张当前基线图：[总览](screenshots/acceptance-execution-workbench.png)、[模型与渠道](screenshots/acceptance-execution-environments.png)、[岗位](screenshots/acceptance-roles-execution.png)、[岗位编辑弹窗](screenshots/acceptance-role-editor-execution.png)、[创作流母稿起草](screenshots/acceptance-workflow-execution.png)。对应功能 / 视觉详细判定见下一节（上一轮同页记录，功能未变）；本轮截图仅替换品牌与当前状态。
-- **历史说明**：其余 42 张 `docs/screenshots/` 截图、`docs/evidence/` 与较早验收段落中的「自媒体工作台」为当时名称与历史证据，未重截也不改写；当前产品中文名为「雕龙阁」。
-- **尚未验证**：本轮未重跑真实文本生成 / 媒体生成 / 导出（避免模型费用与数据变更；功能证据沿用上一轮记录）；未验证窄屏、深色（当前无深色模式）、VoiceOver / 纯键盘人工遍历，也未对英文 UI 做改动。最终本机安装须回到发布后的 `main` tag tarball，并另做发布后冒烟。
-
-## 岗位执行环境与 Agent 绑定复验（上一功能基线，2026-12-17 10:48–10:59 CST）
-
-> 品牌说明：本节判定写于中文名变更前，文中「自媒体工作台」为当时名称；本节引用的 5 张当前基线截图已由上一节「雕龙阁」复验同名重截，画面中的名称为「雕龙阁」，功能与数据状态未变。
-
-> 真实 DSH Desktop `0.3.0-rc.2` · macOS arm64 · 窗口 1512×874 points · 固定浅色 / 简体中文。`pnpm build` 后经 `plugin_manager` 将 `include:creator-studio` 禁用再启用（`application: applied`，`warnings: []`）。验收前备份并移走旧 v3 开发 profile，由插件在当前真实目录重新 seed v4（数据来源见上表）。本轮没有发起真实文本或媒体模型调用，没有创建 Agent Session，也不把「配置 / 继承」说成「已经实际调度」。
-
-### 工作台总览（新 v4 profile）
-
-![新 v4 profile 的总览：3 个种子项目，0 个导出，侧栏导航与顶栏 DSH 模型](screenshots/acceptance-execution-workbench.png)
-
-- **通过（Correctness）**：真实窗口重新进入「自媒体工作台」后的总览为 seed 新状态：4 格指标 待处理 1 / 待导出 1 / 已导出 0 / 素材 0；五列看板为 待生成 1 / 待修改 0 / 待确认 1 / 已确认 1 / 已导出 0；最近导出 0 个发布包；最近动态提示「新话题《小红书图文为什么越来越像？》」「新建选题」（首屏可读）并随后出现「更新岗位『主编』为 v5。」。侧栏仍为总览 / 内容 / 素材库 / 创作流 / 岗位 / Skill / 模型与渠道。
-- **通过（Craft）**：骨白网格、发丝线、KPI 数字和五列状态线与既定 Retool 主题一致；执行绑定没有挤占总览，导航计数与空状态干净。
-- **尚未验证**：本轮只验收新 profile 的默认总览；没有在真实窗口新建 / 删除项目，且未真实点击下方「最近导出」ZIP（当前 0 导出）。历史轮次的资产 / 导出证据仍可读。
-
-### 模型与渠道：工作流执行宿主与真实 DSH Agent Presets
-
-![工作流执行环境区：DSH 为当前执行宿主，目标环境列出真实 Agent Presets，下面仍是单张 DSH 文本模型卡](screenshots/acceptance-execution-environments.png)
-
-- **通过（Correctness）**：真实页面顶部「工作流执行环境」区显示 DSH 与「当前执行宿主」徽章，说明「工作流始终在当前 DSH 中运行；DSH 按岗位的执行环境与 Agent 配置驱动执行。」；「岗位可绑定的目标环境」显示 DSH「已连接」，Agent chips 为真实 `ctx.get('agentPresets')` 返回的 `standard`、`chat`、`ptc · 默认`、`minimal`、`cordis`；没有本地模板 / 引擎切换。下方单张 DSH 文本模型卡在新 seed 下显示「尚未选择模型」与「选择模型」，不冒充有模型。图下说明 Agent 列表来自 DSH Agent Presets，并明说 Claude Code / Codex 后续通过适配器接入。
-- **通过（Craft）**：执行环境与文本模型两区同宽（`cs-engineGrid--single` / 最大 680px），沿用骨白卡、发丝线、圆章图标、`.cs-chip` 与 `.cs-scope` 的层级，没有新主题色；五个 Agent chips 自然换行，默认 `ptc` 有明确标记，`ptc · 默认` 无额外装饰。模型页没有因新增信息变成长段说明。
-- **尚未验证 / 待改进**：真实窗口未制造「DSH 目录未连接 / list 失败 / 空列表 / broken」画面；这些状态由 `test/execution.test.ts` 与 `test/client-studio.test.tsx` 的 jsdom 覆盖。未在真实窗口点「选择模型」并保存（新 seed 没有模型；本轮避免模型调用，未验证真实文本生成；上一轮整站验收覆盖过真实 DSH 生成）。
-
-### 岗位：卡片显示执行环境与 Agent
-
-![岗位页：六个岗位都显示 DSH 与默认 ptc；主编保存后显示 DSH 与 standard](screenshots/acceptance-roles-execution.png)
-
-- **通过（Correctness）**：真实岗位页六个岗位都有 `DSH` 与 Agent chips；默认角色显示「默认 · ptc」。在「编辑岗位 · 主编」中把 Agent 选为 `standard` 并保存后，toast 为「岗位已更新为新 revision。」，卡片立即显示 `DSH` / `standard`；其余岗位保持 `默认 · ptc`。读取真实 `studio.json` 确认 `role-editor.execution = { environmentId: 'dsh', agentId: 'standard' }`、revision 5；这不是仅前端 state。
-- **通过（Craft）**：执行环境与 Agent 作为姓名 / 职责下的 muted 小 chips，与 Skill / 工具行使用同一字体、间距和信息层级；不增加卡片高度到失衡，不把长说明堆在列表。头像 / 名称 / 职责 / chips / 工具 / 编辑按钮的扫视顺序清楚。
-- **尚未验证**：未在真实窗口新建岗位或切换「岗位执行环境」（当前只有一个可选 DSH，故无跨环境可选）；新岗位默认 `dsh + null`、切换环境重置 Agent、Agent 不在目录时保留「当前配置」选项、缺目录 fallback 由 `test/client-studio.test.tsx` 覆盖。未真实打开 broken Agent 的禁用态（当前真实 Presets 无 broken 项）。
-
-### 岗位编辑弹窗：选择并保存真实 Agent Preset
-
-![编辑岗位弹窗：岗位执行环境 DSH，岗位 Agent 为已保存的 standard，下方明说当前只保存绑定、逐节点调度尚未接入](screenshots/acceptance-role-editor-execution.png)
-
-- **通过（Correctness）**：弹窗 `role="dialog"`，标题「编辑岗位 · 主编」；执行环境 select 为 `DSH`，Agent select 首次为「默认 Agent · ptc」。真实点击原生 select 后菜单列出 `standard / chat / ptc / minimal / cordis`；选择 `standard` 保存成功，重新打开同一弹窗显示 `standard`，证明已从 snapshot 读回。保存后真实 profile 的 revision / execution 见数据来源。
-- **通过（Craft）**：两个字段以二列表单与名称 / 一句话职责保持同一基线和控件样式；在 name 字段下的深色弹窗中，select 轮廓、字阶、内边距与既有字段一致。说明只保留两行 `.cs-flowScope`：一行说清 DSH 始终执行、按岗位配置调度；一行诚实说明「当前先保存岗位绑定，逐节点 Agent 调度尚未接入」。没有夸大执行能力。
-- **尚未验证**：真实窗口未尝试切换环境（只有一个），未触发 API 保存失败 / 校验错误 / broken 禁用态 / 空 Agent 目录；这些由自动化测试覆盖。未在真实窗口修改其他字段或新建岗位，避免改写更多 profile。
-
-### 创作流：节点只引用岗位，只读继承执行绑定
-
-![创作流母稿起草：右侧岗位 select 下只读显示继承自岗位「主编」的 DSH 与 standard](screenshots/acceptance-workflow-execution.png)
-
-- **通过（Correctness）**：真实「创作流」的步骤列表显示 `调研编辑 · DSH`、`主编 · DSH` 等继承环境；选中 `02 母稿起草` 时右侧岗位 select 仍只有 `主编`（这是唯一可编辑的绑定），其下只读小卡标题「执行绑定（继承自岗位「主编」）」并显示 `DSH` 与 `standard`；没有节点级环境或 Agent 选择器。把岗位改选到带 `researcher` 绑定的「调研编辑」后，只读卡应随之切换，由 `test/client-studio.test.tsx` 的岗位切换用例验证。节点数据仍只有 `roleId`，由 `test/execution.test.ts` 校验。
-- **通过（Craft）**：深色 inspector 中的执行绑定使用发丝边分组与现有 chips，未抢走标题 / 岗位 / 指令的编辑层次；文案指明「工作流始终在 DSH 中运行；DSH 按岗位绑定的执行环境与 Agent 调度」，与模型页说明一致。步骤行旁的环境短标签不增加圆角卡或新颜色。
-- **待改进 / 尚未验证**：执行绑定小卡在 inspector 中占用约一行半高度，窄屏 / 低高度窗口尚未手测是否遮挡指令区底部；节点实际执行时是否读取绑定尚未实现。真实窗口未验证未绑定岗位 / 人工确认 / 系统导出时该小卡不出现的截图分支，也未验证切换岗位后 agent 读回的真实画面（自动化测试已覆盖）。
-
-## 本地模板移除复验（上一轮，2026-12-17 10:27–10:32 CST；历史）
-
-> 真实 DSH Desktop `0.3.0-rc.2` 窗口；`pnpm build` 后通过 `plugin_manager` 对 `include:creator-studio` 禁用再启用（`application: applied`，`warnings: []`），重新进入「自媒体工作台」。本轮没有发起新的文本模型或媒体生成调用，避免付费与数据变更；读取真实 profile 核对迁移结果。
-
-### 模型与渠道：只保留 DSH 文本模型
-
-![移除本地模板后的模型与渠道页：文本模型区只有一张 DSH 模型卡](screenshots/acceptance-models-channels.png)
-
-- **通过（Correctness）**：真实页面「文本模型」区只有一张 DSH 模型卡，显示 `deepseek-v4-1-flash-261214 · ark`、「当前」与「更换模型」；不再出现「本地模板」卡、「使用本地模板」或「使用此模型」按钮，也没有「生成引擎」双卡切换。顶栏 pill 仍为 `DSH 模型`；下方 4 个 Ark 媒体模型档案（Seedream 5.5 / Seedance 2.5 Flash / Seed Audio 1.5 / Seed3D 2.0）均「已配置」。读取真实 profile：`settings.generationEngine = 'dsh'`，`models` 只含 4 个媒体档案，`model-local-text` 已移除；所有既有项目和 run 的 `local` 已归一化为 `legacy`。
-- **通过（Craft）**：单张 `cs-engineGrid--single` 卡最大 680px，与下方 3 列档案网格同一左对齐基线；空出的右侧留白让「只有一个文本模型」成为明确信息，不是缺了一张卡的布局事故。没有新增主题色或阴影。
-- **待改进 / 尚未验证**：未选模型的「尚未选择模型 + 选择模型」真实空态只由 `test/client-studio.test.tsx` 与确定性 bridge 测试覆盖；本轮真实 profile 已配置模型，未在真实窗口点「更换模型」或重新生成（避免模型调用费用）。未验证目录失败 / 空目录 / 模型输出错误态的真实截图。
-
-### 总览与历史内容兼容
-
-![移除本地模板后的生产总览：顶栏 DSH 模型、数据保持不变](screenshots/acceptance-workbench.png)
-
-![历史项目仍可读：标注旧版生成，原本地模板项目标题与正文作为既有数据保留](screenshots/acceptance-legacy-content.png)
-
-- **通过（Correctness）**：重载后总览 KPI 仍为 待处理 1 / 待导出 1 / 已导出 2 / 素材 4，五列看板 1 / 0 / 1 / 1 / 2，最近导出仍 3 个发布包（新 v1 + 旧 v2 各有 ZIP，旧 v1「旧版 JSON」无 ZIP）。打开历史项目《本地模板验收：内容闭环清单》：状态已导出、审稿 100、发布包 v1 与三份素材下载仍可见，说明升级没有破坏既有确认 / 导出 / 素材；顶部 generation 标签显示「旧版生成」而非旧的「本地模板」。项目标题和正文里的「本地模板」是既有数据内容，未改写用户数据；实例的 `generation.engine` 已是 `legacy`，新建 / 重新生成只会走 DSH 模型。
-- **通过（Craft）**：移除一个选项后页面密度更干净，总览 / 详情布局未受影响；历史项目仍保留完整审稿 / 导出上下文。
-- **尚未验证**：未在真实 profile 新建选题或点击「重新生成」来消耗 DSH 模型调用；生成错误态（未选模型 / bridge 不可用 / 输出非法）由 Host 与 Client 自动化测试覆盖。窄屏 / 深色 / 读屏 / 全键盘未手测。
-
-## 资产闭环与控件化改造真实验收（上一轮，2026-12-17 09:58–10:08 CST）
-
-> 以下为上一轮验收记录；其中模型与渠道页的「生成引擎 / 本地模板」状态已被上节移除。其余页面与资产闭环数据仍然有效。
-
-> 环境：DSH Desktop `0.3.0-rc.2` · macOS arm64 · 窗口 1512×874 points · 固定浅色 / 简体中文。`pnpm build` 后经 `plugin_manager` 将 `include:creator-studio` 禁用再启用（`application: applied`，`warnings: []`），在真实 DSH 窗口「自媒体工作台」逐页操作并截图。中间桌面两次自动锁定，解锁后重新打开工作台继续；无伪造渲染图。完整数据 / 文件哈希 / ZIP 下载过程见 [evidence/asset-loop/README.md](evidence/asset-loop/README.md)。
-
-### 生产总览
-
-![资产闭环导出后的生产总览](screenshots/acceptance-workbench.png)
-
-- **通过（Correctness）**：这是完成本轮资产闭环后的真实总览。四格 KPI 为 待处理 1 / 待导出 1 / 已导出 2 / 素材 4（待处理 caption「待确认 1 · 待修改 0」）；五列生产看板依次为 待生成 1 / 待修改 0 / 待确认 1 / 已确认 1 / 已导出 2。已导出的「本地模板验收：内容闭环清单」卡片带 `渠道 1 · 图 3 · 100`；`为什么内容团队开始给 Skill 发版本` 仍在已确认列。最近导出共 3 个发布包：本轮 v1（1 渠道 · 3 素材）与旧 v2 行各带 ZIP 图标，旧 `export_0033e7315bd0` 标「v1 · 旧版 JSON」且无 ZIP；最近动态显示导出包 v1、确认和两次素材挂载记录。边栏仍是总览 / 内容 / 素材库 / 创作流 / 岗位 / Skill / 模型与渠道。
-- **通过（Craft）**：骨白底、KPI 顶部发丝线、五列状态色线 / 计数与有内容的实体卡形成清楚的生产节奏；没有旧焦点面板或长段说明。最近导出 / 动态两栏对齐，标题与元信息层级清楚。
-- **待改进**：五列看板在 2207px 截图宽度下卡片较窄，渠道标签会截到 2 列；这是可读内容的自然宽度，窄屏仍有横向滚动规则。动态文案长内容由行内截断，未溢出。
-- **尚未验证**：窄屏 / 深色（当前无深色模式）/ 读屏 / 键盘；本轮没有在真实窗口点击 KPI 或最近导出 ZIP 图标（ZIP 主下载在详情面板真实点击，见下）。
-
-### 内容库：列表与看板
-
-![内容库列表视图：搜索、渠道、列表 / 看板切换与状态 pills](screenshots/acceptance-content-library.png)
-
-![内容库看板视图：五列与带素材数的卡片](screenshots/acceptance-content-board.png)
-
-- **通过（Correctness）**：列表视图真实显示 5 个项目（已导出 2、待确认 1、待修改 0、已确认 1、待生成 1），搜索框、渠道 select（全部渠道）与列表 / 看板分段控件都在首行，状态 pills 在下一行；已导出项目「本地模板验收：内容闭环清单」显示 5 分钟前的导出与 1 篇渠道稿。点击「看板」后显示同一个五列组件，列头 1 / 0 / 1 / 1 / 2；已导出卡片有 `渠道 1 · 图 3 · 100`，已确认卡片有 `渠道 2 · 100`。
-- **通过（Craft）**：列表仍是发丝线编辑式数据行，控件不抢标题；看板的状态色线、卡片留白与总览一致，无新颜色或新卡片体系。
-- **尚未验证**：搜索输入、渠道筛选切换、空结果、窄屏横向滚动只有自动化测试；本轮真实窗口只截了默认列表与看板切换。
-
-### 详情：渠道素材托盘与发布包导出
-
-![详情页渠道稿与三份已挂载素材](screenshots/acceptance-channel-assets.png)
-
-![导出后的确认信息、ZIP 主按钮、TXT 与三份素材下载](screenshots/acceptance-asset-export.png)
-
-- **通过（Correctness）**：在素材库挂载三份素材后，详情状态为「待确认」，渠道稿末尾「渠道素材 3」依次显示图像（`首图 · 图像`，真实缩略图）、音频、视频，各有移除按钮与再添加入口。重新确认后右栏显示确认人 / 时间 / 本轮备注；「确认与导出」显示「发布包 v1 · 1 个渠道 · 3 个素材」，主按钮「下载完整发布包」，下方为小红书图文 TXT 884 B、图像 4,762,637 B、音频 1,909,070 B、视频 6,300,868 B、发布清单 1,497 B（清单在首屏底部略被截到，滚动可及；截图未裁掉）。真实点击主按钮并在 macOS 保存面板保存 ZIP，解压 6 项，哈希见 evidence。
-- **通过（Craft）**：渠道稿阅读区仍是最大面积；素材托盘不挤压正文；导出卡用主按钮与数据行把「下载全部 / 渠道稿 / 各素材」区分开，说明文案已缩短为功能标签与字节数。确认弹窗（09:59 CST 左右）显示「本地模板验收：内容闭环清单 / 1 篇渠道稿 · 自动审稿全部通过 · 确认人：本地创作者」，备注可选，没有旧长段。
-- **待改进**：素材行只显示提示词单行截断 + 类型标签；多个图像时仅有「首个图像 = 首图」的视觉标识，不能拖拽排序或重设首图；移除后旧确认失效的提示仍依赖用户注意 toast / 状态变化。
-- **尚未验证**：本轮真实窗口从素材库挂载，未在详情里重新点「添加素材」弹窗（该弹窗由单测与素材页同组件覆盖）；未在真实窗口逐个点击素材 / TXT 下载（ZIP 内文件哈希已与源文件、Host 导出文件逐字节核对）；未挂载 3D 到该导出；不支持上传 / 裁切 / 转码 / 平台发布。
-
-### 素材库
-
-![素材库：四类真实预览、类型计数与未使用空位](screenshots/acceptance-assets.png)
-
-![素材库：三份素材挂载后的使用位置 chips 与提示](screenshots/acceptance-assets-bound.png)
-
-- **通过（Correctness）**：素材库真实读取 4 个 succeeded 素材；顶部分段为 全部 4 / 图像 1 / 视频 1 / 音频 1 / 3D 1，3D / 音频 / 视频 / 图像分别显示 3D 文件图示、真实音频控件、真实视频帧 / 控件与真实图像；提示词、规格、字节数与模型 / 时间都可见。挂载三份后每张对应卡片出现「小红书图文 · 本地模板验收：内容闭环清单」使用位置 chip；侧栏待处理数同步骤变为 2，toast 提示成功。
-- **通过（Craft）**：一级入口与总览 / 内容并列；深色预览台 + 骨白卡片正文突出素材本身，工具栏和卡片间距紧凑，没有说明段落。未使用素材与已使用素材可通过开关筛选（单测验证）。
-- **待改进 / 尚未验证**：真实窗口只看了顶部默认与挂载后视口；「只看已使用」开关、类型切换、空筛选清除、空库首图、下载素材原件的真实点击由组件测试 / HTTP 测试覆盖，未在真实窗口逐个截图；没有上传 / 重命名 / 删除 / 标签 / 排序。
-
-### 创作流 / 岗位 / Skill / 模型与渠道（本轮控件化与文案减法）
-
-![创作流：右侧 inspector 的短 chips 取代说明段落](screenshots/acceptance-flows-chips.png)
-
-![岗位：紧凑卡片只留标签 chips 与编辑按钮](screenshots/acceptance-roles-compact.png)
-
-![Skill：全部 / 文本 / 媒体筛选与单行边界说明](screenshots/acceptance-skills-filter.png)
-
-![模型与渠道：已配置媒体模型档案（当前文本模型卡的单一态见上节）](screenshots/acceptance-models-channels.png)
-
-- **创作流 — 通过**：真实页 v3、六步流程与深色 inspector 布局保持；inspector 底部只显示「本步骤指令 / 调研编辑 / 来源核查」等小 chips，不再有长解释；人工确认 / 系统导出闸门 chip 与切口由测试覆盖。尚未在真实窗口逐个点击步骤并截图，但 chips 在默认第一步可见。
-- **岗位 — 通过**：六张岗位卡片为头像 + 名称 + Skill chips + 工具 chips + 右下编辑按钮，无 description 段落；不再显示版本副信息（CSS 隐藏 `.cs-roleRevision`）。编辑弹窗保留说明 / tagline 供 DSH 模型读取；本轮未重新打开真实编辑弹窗，沿用上一轮行为与现有测试。
-- **Skill — 通过**：真实页显示 全部 10 / 文本 6 / 媒体 4 分段筛选（带数量），当前文本 Skill 编辑器下方只留一行「DSH 读取 stable · 本地预览只统计字符与列表项」；右侧仍为本地预览 / 回滚 / 保存草稿 / 发布 stable 的真实按钮。未在本轮真实窗口点击「媒体」筛选或空筛选状态，由组件测试覆盖；媒体生成弹窗未改动，历史真实截图仍有效。
-- **模型与渠道 — 上一轮通过，现已被上节取代**：当前截图显示单张 DSH 文本模型卡（`deepseek-v4-1-flash-261214 · ark`）与下方四张已配置媒体档案（Seedream / Seedance / Seed Audio / Seed3D）；不再有本地模板卡或双引擎切换。渠道规则区在本屏截图下方，未在本轮重新滚动截图；规则实现未变，沿用上一轮截图与测试。
-- **边界 / 尚未验证**：以上管理页仅截了默认首屏；弹窗、空态、错误态和窄屏由自动化测试与上一轮证据覆盖，不声称本轮真实窗口逐状态通过。
-
-### 真实下载与数据核对
-
-- 通过 AXLink「下载完整发布包 ZIP」打开真实 macOS 保存面板，保存到 `~/Downloads/export_a223a37e4a67-publish-pack.zip`；`unzip -t`：`No errors detected in compressed data`。ZIP 12,984,603 B，SHA-256 `d97509b9…0d58a8`；6 项（manifest 1,497 B、小红书 TXT 884 B、PNG 4,762,637 B、WAV 1,909,070 B、MP4 6,300,868 B、JSON 8,645 B）。
-- 解压后 PNG / WAV / MP4 的 SHA-256 与真实 profile `media/` 原件逐项相同；JSON 记录 `hash` 与解压文件 SHA-256 相同，`contentHash` 重算一致（`6938e1c5…7227c0`），`generator` 为 `studio-local-template-engine`。ZIP 内 manifest 列出三条渠道素材及类型；TXT 使用确认版本正文与备注。
-- profile 中旧 v2 与旧 v1 导出未受影响；本轮新增导出 `export_a223a37e4a67` 是独立版本；小型文本证据在 [evidence/asset-loop/](evidence/asset-loop/)。
-
-### 当前基线的总体结论与剩余边界
-
-**桌面浅色 v3 资产闭环 / 控件化改造在下列覆盖范围内通过**：总览、内容库（列表 + 看板）、详情（渠道素材 + 导出）、素材库（默认 + 挂载后）、创作流 / 岗位 / Skill / 模型与渠道默认首屏均已在最新构建的真实 DSH 窗口重截并核对。上一轮整站真实产品旅程与发布稿专项的结论仍作为历史证据保留，但**其中「媒体附件尚未绑定到渠道」已被本轮取代**：现在生成素材可经素材库或详情挂到具体项目渠道，并随已确认版本导出为 ZIP 内的原件副本。
-
-未通过本轮真实窗口覆盖的范围：自动登录 / 发布、平台实际排版、上传本地素材、素材手动排序 / 角色 / 标签与搜索、裁切转码、批量生成 / 取消 / 重试、超大素材性能；窄屏、深色（未实现）、VoiceOver、全键盘手测、跨机器性能等仍按 DESIGN / TESTING 的 Known Gaps 处理，不计入通过项。旧截图 `overview.png`、`content.png`、`content-detail*.png`、`flows.png`、`roles.png`、`skills.png`、`capabilities.png` 等仍保留为上一轮证据；本节新增 `acceptance-*.png` 为该轮证据，最新当前判定见文首「岗位执行环境与 Agent 绑定复验」。
-
-## 上一轮整站真实产品验收（2026-12-17 01:42–02:01 CST；旧 JSON-only 导出）
-
-> 下面的「逐页判定」保留 00:29–01:31 CST 的视觉 / 媒体专项记录；上一轮在同一个真实 DSH Desktop 窗口（`0.3.0-rc.2` / macOS arm64 / 1512×874 points / 固定浅色 / 简体中文）中补完产品级旅程，并对两处真实缺陷修复后重载复验。操作细节、token usage、文件哈希、profile 状态与未覆盖项以 [evidence/acceptance/README.md](evidence/acceptance/README.md) 和 [manifest.json](evidence/acceptance/manifest.json) 为准；真实下载文件是 [export_0033e7315bd0.json](evidence/acceptance/export_0033e7315bd0.json)。**该轮 `acceptance-exported.png` 与 JSON 下载证据记录的是旧 JSON-only 界面，已被下方「发布稿导出改造验收」取代为当前导出主路径，但仍是旧记录 / 哈希的历史证据。**
-
-### A. 真实 DSH 文本模型：生成 → 改动失效 → 逐渠道恢复 → 确认 → 导出下载
-
-![真实 DSH 文本模型首次生成](screenshots/acceptance-dsh-generated.png)
-
-![母稿修改后两篇渠道稿需更新](screenshots/acceptance-stale-master.png)
-
-![只重新生成小红书后 X 仍需更新](screenshots/acceptance-one-channel-regenerated.png)
-
-![两篇渠道稿重新生成后恢复待确认](screenshots/acceptance-review-restored.png)
-
-![人工确认通过](screenshots/acceptance-approved.png)
-
-![导出成功且下载按钮文字可见（修复后）](screenshots/acceptance-exported.png)
-
-- **对（正确性）**：真实 profile 的 `settings.textModel = ark / deepseek-v4-1-flash-261214`（活动记录显示由真实 UI 保存），新建「把复杂工作做简单」并选择小红书 + X 后，15 秒出现详情页，状态 `待确认`、规则审稿 100/100，两篇渠道稿非过期；`generation.engine = dsh`、provider / model 与 token usage（首次 1183 / 1832 / 3015）来自 Host 快照，非本地模板。编辑母稿保存后为 `待修改`、`masterRevision 2`、两个 tab 均「需更新」、50 分、2 个硬问题，且无可用的确认按钮；只重生成小红书后剩 1 个 stale、75 分；再重生成 X 后回到 `待确认`、0 issues、100/100、usage 3973。确认后状态 `已确认`，记录确认人与备注；导出后 `已导出`，真实下载 `export_0033e7315bd0.json`（13,322 B，SHA-256 `1672594f…f989fec`，包内 `contentHash` 重算一致，`generator: dsh-llm`）。所有截图与真实 DSH 窗口 / 真实 profile 一致。
-- **好（视觉完成度）**：详情阶段轨道、两个渠道 tab 的「需更新」、母稿修订后的分数环和右侧「确认与导出」提示共同解释 blocked→可确认的转换；修复后深色胶囊中的下载文字（骨白）清晰，没有改变主按钮层级。导出的内容包结构完整：project / channels / approval / review / workflow / generation / contentHash。
-- **待改进**：DSH 真实生成耗时 12–15 秒一次，页面只有阶段轨道与顶部「处理中…」，没有细粒度进度（不当成缺陷，但等待缺乏预期）；导出文件与 UI 校验仍需要用户自行核对哈希。新渠道稿 266 字、笔记标题自然，但事实依据只有一份项目简报，属于输入内容质量问题，不是规则错误。
-- **尚未验证**：模型失败 / 超时 / 空输出 / 非法 JSON / 不同模型或供应商的真实窗口表现，只由 fake bridge 与 Host 测试覆盖。不把一次成功样本当作 SLA、成本或模型质量证明。
-
-### B. 本地模板、退回修改与规则硬闸门
-
-![切到本地模板并保留 DSH 模型配置](screenshots/acceptance-local-engine.png)
-
-![本地模板项目生成后待确认](screenshots/acceptance-local-project.png)
-
-- **对（正确性）**：在模型与渠道页真实点「使用本地模板」，顶栏与快照都切到 local；新建「本地模板验收：内容闭环清单」约 0.1 秒完成，`in_review` / 100 分 / 0 issues，`generation.engine = local`。点「退回修改」后 `needs_changes`、approval 为 null；「重新审稿」回到 `in_review` 100 分。把小红书渠道稿标题改为 21 字保存后变 `needs_changes`、75 分、硬问题 `title_too_long` 且界面显示原因；恢复原标题后又回到 `in_review` 100 分。最后在真实 UI 点「使用此模型」切回 `dsh`，DSH 文本模型配置仍在。
-- **好（视觉完成度）**：本地模板与 DSH 当前态用同一边线 / 「当前」标记；「退回修改」←→「重新审稿」的路径与原状态一致，硬错误在待修改状态中可定位，不会让用户误以为可以确认。
-- **待改进**：两段说明（引擎卡与 Skill 底部）在小字里区分本地模板 / DSH 读取 Skill，首次使用仍可能忽略；可以在新手指引里加一步解释。
-- **尚未验证**：本地模板新生成失败态、所有规则码的真实窗口表现；本轮只实测了 `title_too_long` 与 stale 两类硬闸门。
-
-### C. 管理能力：Skill、创作流、岗位、媒体模型
-
-![Skill 草稿已保存且 stable 未受影响](screenshots/acceptance-skill-draft.png)
-
-![Skill 发布为 stable v2](screenshots/acceptance-skill-published.png)
-
-![Skill 回滚到 stable v1，历史 v2 保留](screenshots/acceptance-skill-rolledback.png)
-
-![创作流名称保存后 revision v2](screenshots/acceptance-workflow-saved.png)
-
-![岗位工具修改保存后的岗位页](screenshots/acceptance-role-saved.png)
-
-- **对（正确性）**：Skill「母稿结构」从 stable v1 / 草稿无改动开始，真实 UI 保存草稿后 stable 仍 v1、diff +2 −0、toast「草稿已保存，stable 不受影响。」；发布后 stable v2、历史 [1,2]、toast「已发布为新的 stable 版本。」；回滚后 stable v1、历史 [1]、`versions` 仍 [1,2]、正文恢复 v1，toast「已回滚到上一稳定版本。」。流程改名保存 revision 2，恢复原名保存 revision 3。岗位「调研编辑」加「验收工具」保存 revision 4，重新打开恢复工具后 revision 5。Seedream 5.5 名称改「（验收）」后 revision 2，再恢复原名 revision 3；只改名称，未动模型 ID / 端点 / 凭据引用。每一步均与真实 `studio.json` 核对。
-- **好（视觉完成度）**：Skill 用未保存改动 / 与 stable 一致 / 不同与禁用态明确区分，发布与回滚的 toast 是不同文案；已保存与未保存的顶部按钮状态可辨。草稿追加的验收文字在 textarea 正常换行；模型页 r3 与引擎卡并存，没有把 revision 与当前选择混淆。
-- **待改进**：发布和回滚是即时动作、没有二次确认（回滚只回上一版）；回滚后版本历史列表仍显示 v2 但没有「当前 stable 是 v1」以外的明显「非当前」标记，需要读徽章。属于可改进项，不是阻断。
-- **尚未验证**：新建 / 删除 Skill、岗位、流程、模型；发布或回滚时并发点击；窄屏下编辑弹窗。
-
-### 本轮整站验收结论
-
-**通过（桌面浅色、已覆盖旅程）**。真实 DSH 文本模型闭环、导出下载与哈希、管理编辑、本地模板与硬规则均可复现；发现的两处缺陷（见下）已在源码修复并完成真实窗口复验。13 张新截图与 3 张状态变化后的重截图共同构成本轮证据；不是只有 jsdom 或测试报告。
-
-本轮修复在 [evidence/acceptance/README.md](evidence/acceptance/README.md) 的第 4 节有根因、测试名与复验细节：`.cs-shell a:not(.cs-btn)` 恢复导出下载链接文字；`.cs-scroll` 的 `scrollTop` 在视图 / 项目切换时复位（从长详情滚到底后点模型与渠道，当前 `capabilities.png` 顶部页头与引擎卡可见）。**未覆盖**的真实窗口范围：DSH / 模型失败态、任意模型 / 参数 / 供应商、任何成本账单、并发与跨机 SLA、窄屏 / 深色（固定浅色，无深色模式）/ 英文 UI / VoiceOver / 纯键盘人工遍历。四类真实媒体调用证据保留在上一轮 `docs/evidence/media/`；本轮没有重新发起付费媒体生成。
-
-## 发布稿导出改造验收（当前导出 UI 基线，2026-12-17 02:29 CST）
-
-![真实窗口导出发布文件后：右栏先列渠道 TXT 与发布清单，JSON 收进折叠的版本校验记录](screenshots/acceptance-publish-files.png)
-
-- **对（正确性）**：真实窗口重载插件后，先打开上一轮的 `export_0033e7315bd0`（record 无 `publishFiles`）：右栏明确显示「校验记录 v1」「这是旧版 JSON 导出，没有可直接复制的发布稿。再次确认后可生成 TXT 发布文件。」，只提供下载 JSON 校验包。随后编辑小红书标题加「（复验）」保存（`in_review`，旧确认 / 旧 `exportId` 清除），恢复原标题保存；点「确认通过」填写发布复验备注后，按钮成为「导出发布文件」；点击后真实 `studio.json` 中项目 `exported`、导出 `export_3c57eba84cbf`（v2，`generator: dsh-llm`）。右栏现为「发布文件 v2 · 2 个渠道」及三个下载链接：小红书图文 `TXT · 1669 字节`、X thread `TXT · 1038 字节`、发布清单 `TXT · 1175 字节`，下面提示「分别复制【标题】和【正文（含话题标签）】。不会自动发布到平台。」；JSON 链接放在「版本校验记录（JSON）」折叠区。三个 TXT 均经真实 `AXLink` 点击和 macOS 保存面板下载到 `~/Downloads`，与 Host 存储逐字节一致；小红书 15 字标题 + 464 字正文 + 4 个标签各出现 1 次；X 的 22 字标题 + 266 字正文原本已有 `#工作方法 #团队协作`，导出未重复追加。文件、SHA-256、真实下载与校验见 [evidence/publish-export/README.md](evidence/publish-export/README.md)。
-- **好（视觉完成度）**：沿用现有暖炭 / 骨白与发丝分隔线（`.cs-exportBox` 下新增 `.cs-publishList` / `.cs-publishFile` / `.cs-audit`，没有新主题或圆角卡片）；右栏先以较大的「发布文件 v2 · 2 个渠道」明确这是可用的发布稿，再按「渠道 → 清单 → 折叠的 JSON 校验」排序；三个 TXT 行以图标、名称和字节数对齐，主操作不需用户辨认导出编号或 JSON 字段；旧记录有单独说明，不把旧校验记录伪装成新 TXT。
-- **待改进（不阻断）**：1512×874 首屏可看到完整三个下载行，但提示下半句与折叠的 JSON 校验入口在右栏下方，需要向下滚动一点；`X thread` 作为渠道名与「发布稿」在文件头中连写（`X thread发布稿`）略紧，可在后续统一中英混排间距。截图中的 toast 为「发布文件已生成，可以下载。」，是导出后的瞬时反馈，不是持久状态。
-- **尚未验证**：这是人工复制用的文本发布稿，未验证任何平台的粘贴 / 排版 / 发布结果；没有自动登录、发布或平台长度校验；媒体库产物未绑定到项目渠道，所以本轮没有图文 / 视频投稿包。新版 JSON 校验记录由 Host 写入并已核对文件 SHA-256 / `contentHash`；该折叠区的展开态和「新 JSON 经 UI 下载」本轮未留截图（旧 JSON 下载在上一轮真实验收中已实测，组件测试覆盖展开态入口）。真实窗口截图只覆盖一个 DSH 项目（两个渠道）；本地模板、更多渠道与旧记录兼容由自动化测试覆盖。
-
-## 视觉与媒体专项历史逐页记录（00:29–01:31 CST）
-
-> 以下逐页判定是初验 / 媒体专项轮的真实截图评审，保留以记录当时的设计评估。其中「尚未验证」等句子有的已被上面整站验收补全，以最新结论为准；总览 / 内容库 / 能力页已按整站验收后的真实状态重截，其他页仍保留当时截图。
->
-> **最新当前判定**：岗位执行环境 / Agent 绑定以本文件开头「岗位执行环境与 Agent 绑定复验」为准；以下旧轮次提到的本地模板、`generationEngine`、引擎标签与自动迁移均为历史事实。
-
-## 逐页判定
-
-### 1. 总览 — 通过
-
-![总览](screenshots/overview.png)
-
-- **对（正确性）**：最新截图来自整站验收后的真实 profile：焦点面板显示「等你确认 / 本地模板验收：内容闭环清单」与「打开审阅」，四项统计 1 待处理 / 3 已确认 / 5 全部选题 / 3 Skill 待发布；「接下来」3 条任务、最近内容 5 条（含已导出的 DSH 项目）、最近动态的验收编辑记录与真实快照一致。主 CTA「新建选题」进入新建弹窗；最近内容行可打开项目。
-- **好（视觉完成度）**：本次重做的核心页。228px 炭黑侧栏 + 骨白网格主区形成强对比；大标题用 330 字重；焦点面板是深色整块（没有大圆角、阴影或渐变营销 hero），四项数字在同一面板底部用发丝线分隔；「最近内容」/「最近动态」回归发丝线列表，信息扫描顺序清楚，已移除指标卡墙和说明小字。
-- **待改进**：待修改焦点态仍未单留最新图，但待确认焦点态已在最新 `overview.png` 中可见，过期 / 退回态见 `acceptance-stale-master.png`。首屏底部「最近动态」的最后几行正常折在滚动区，不是溢出；验收记录条目在窄列里折行正常。
-- **尚未验证**：深色模式（当前固定浅色，没有该模式）、窄屏、读屏。
-
-### 2. 内容库 — 通过
-
-![内容库](screenshots/content.png)
-
-- **对（正确性）**：最新截图来自整站验收后的真实 profile：全部 5 条与真实项目数一致；筛选计数（全部 5、待确认 1、待修改 0、已确认 2、已导出 1、待生成 1）、状态标签、渠道、时间与篇数均与真实数据一致。首行是本地模板验收项目（待确认），第二行是已导出的 DSH 项目。搜索框和筛选入口可访问，打开项目入口均是整行按钮。
-- **好（视觉完成度）**：标题回到轻字重；封面块与行内信息用同一套炭黑 / 洋红 / 蓝点 tone；行之间是一像素发丝线，行高与留白比 v1 的圆角卡更干净。首行标题下划线是鼠标悬停态；本轮修复了旧规则残留的 hover 阴影，现在悬停只下划线、不浮起、不变圆角。
-- **待改进**：截图时鼠标停在首行，故首行呈 hover 下划线；这是真实交互态，不影响判定。搜索为空 / 无结果的空态未留真实截图。筛选标签仍是桌面紧凑高度，不声称触控尺寸通过。
-- **尚未验证**：搜索 / 筛选后的真实窗口状态；窄屏与缩放。
-
-### 3. 内容详情 — 通过
-
-![内容详情](screenshots/content-detail.png)
-
-- **对（正确性）**：这是一篇已确认示例项目：五段进度中前四步打勾、第 5 步显示编号；标题、母稿、核心判断、审稿摘要「全部检查通过 100/100」、确认记录、导出按钮与真实快照一致；「编辑母稿」「重新审稿」等入口存在。母稿卡片标题是「母稿」，审稿卡直接叫「规则审稿」，不再使用「模型质量评分」措辞。页面顶栏显示「本地模板」，与当前设置一致。
-- **好（视觉完成度）**：双栏面板和发丝线边框保持克制；本轮把旧 v1 残留的绿色圆角提示底全部改成无底色、左绿条 / 底线分隔的提示行（通过提示一行、确认记录一行），来源卡也改成透明发丝行；深绿色只保留在圆环、图标与状态点。页面扫描顺序为标题 → 阶段轨道 → 母稿 → 规则审稿 / 确认与导出，首屏能看到完整主信息。
-- **待改进**：详情页较长，来源卡和渠道稿位于折线以下（下方另有专门截图）；示例种子数据仍含早期模板文案（如「先给判断」等），属于旧示例数据状态，不在本轮重置真实 profile。
-- **已补证**：本页示例图是较早的已确认示例项目；真实 DSH 生成项目在真实窗口完成编辑母稿、重新审稿、确认、导出、下载与哈希校验，全流程见上方「整站真实产品验收」和 `acceptance-*.png`。
-
-### 4. 内容详情 · 来源与渠道区 — 通过
-
-![内容详情下半屏](screenshots/content-detail-channel.png)
-
-- **对（正确性）**：向下滚动后能看到来源卡「项目简报」、渠道 tab（小红书图文 / X thread）、当前渠道稿标题、正文，以及「重新生成」「编辑」两个操作；这些都来自真实项目快照。本轮渠道按钮由旧长文案「重新生成本渠道」简化为「重新生成」，标题因此回到单行，含义仍由渠道 tab 与当前卡片上下文表达。
-- **好（视觉完成度）**：来源卡已从旧 v1 的圆角米色填充块改成无背景的发丝行（圆形描边图标 + 标题 + 说明）；渠道 tab 选中态为 ink 下划线；标题一行的断行自然，按钮为小型描边 pill；正文 1.9 行高在此宽度可读。该截图与上一张共同覆盖完整详情布局。
-- **待改进**：渠道区的「重新生成」只负责当前选中渠道，这个范围由按钮文本、渠道 tab 与过期提示共同表达，没有额外的确认对话框；对于过期渠道会先在 tab 上显示「需更新」并在确认区提示「定位过期渠道」。
-- **已补证**：整站验收真实窗口已验证母稿修改后两个渠道同时「需更新」、只重生成其中一个剩 1 个 stale、全部恢复后进入待确认；见 `acceptance-stale-master.png`、`acceptance-one-channel-regenerated.png`、`acceptance-review-restored.png`。
-
-### 5. 创作流 — 通过
-
-![创作流](screenshots/flows.png)
-
-- **对（正确性）**：流程选择器显示当前默认流程「一篇母稿 · 多渠道」与 v1；六个步骤、步骤标题、岗位与顺序来自真实 workflow；选中「拆解选题」时深色 inspector 显示 STEP 01、步骤标题、岗位下拉与指令文本，以及上下调序按钮（当前第一步上移禁用、下移可用）。保存按钮在无改动时显示禁用的「已保存」。本项目使用真实 profile 已补齐的 v2 默认流程。
-- **好（视觉完成度）**：这是 v2 最有辨识度的一页：左侧编辑区是骨白发丝结构，右侧 430px 深炭 inspector 形成明确的编辑焦点，与浅色表格区强烈分层；步骤用大号 01–06 编号 + 标题 / 岗位二级信息，没有 v1 的营销副标题和长描述；深色文本域与浅色表单控件在同一页统一使用 2px 方角。
-- **待改进**：无改动时的「已保存」是禁用主按钮样式，灰色填充在浅色页里略显安静（可读作状态而非行动）；它不会误导为可点击。最近运行列表在首屏折线以下，截图未包含其展开态；没有 workflow 空态截图。
-- **已补证**：整站验收在真实窗口把流程名称改为「一篇母稿 · 多渠道（验收）」保存到 revision 2，再改回原名保存到 revision 3，见 `acceptance-workflow-saved.png` 与真实 `studio.json`；前四步调序 / 后两步不可拖动仍未在真实窗口操作，由 UI 与测试约束。
-
-### 6. 岗位 — 通过
-
-![岗位](screenshots/roles.png)
-
-- **对（正确性）**：六个岗位与真实配置一致；每张卡能看到岗位名、首字、绑定技能 / 工具标签与「编辑」入口。本轮迁移后「视觉制作」绑定「封面简报 / 图像生成 · Seedream 5.5」，「短视频制作」绑定「视频分镜 / 视频生成 · Seedance 2.5 Flash」；不再出现「能力槽（未连接）」旧文案。页面已去掉 v1 的「仅配置，不参与生成」长副标题，但岗位的真实影响仍由页面结构和模型流程约定表达：本页编辑的是 DSH 模型提示词会用到的结构化配置；本地模板不使用。
-- **好（视觉完成度）**：三列发丝线单元、深色圆形首字徽标、单个浅描边编辑按钮；不再有 v1 的圆角卡片和说明段落。岗位标签与工具以轻量 chip 显示，留白远大于小字密度，整体与创作流左栏同一节奏。
-- **待改进**：卡片的职责长描述未在列表展开，需进入编辑；这符合 v2「页面自己说话」的取舍。卡片里通过「+1」收纳部分绑定项（原有数据形态），编辑弹窗可看到完整列表；未核实每个被收纳的标签在窄屏下的换行。
-- **已补证**：整站验收在真实窗口打开「调研编辑」编辑弹窗，给「岗位工具」加「验收工具」保存为 revision 4，再恢复工具保存为 revision 5，见 `acceptance-role-saved.png`；窄屏下自动填充列数仍未截图。
-
-### 7. Skill — 通过
-
-![Skill](screenshots/skills.png)
-
-- **对（正确性）**：左侧十个 Skill 与真实配置一致（6 个 v2 Skill + 4 个带「初始媒体」标记的媒体 Skill），选中「来源核查」；右侧草稿 / stable 版本、差异计数（+1 −0）、当前编辑文本、保存草稿（无改动则禁用）、发布 stable、回滚上一版、本地预览均来自真实快照。页面底部边界缩成一行：「DSH 模型读取 stable 版本；本地模板不读取。预览只统计字符与列表项。」与实现一致。列表在 1512×874 真实窗口内能完整看到 3D 初始媒体 Skill，无横向溢出。
-- **好（视觉完成度）**：左侧列表 268px 发丝线选择列 + 右侧编辑区；深色图标只在选中项，正文 textarea 保持足够高度；操作按钮按主次排列（深色发布 stable、浅描边本地预览 / 回滚 / 保存草稿）；没有 v1 的 eyebrow、两段小字说明与浅色卡片包边。版本历史行用轻量 hairlines。
-- **待改进**：「保存草稿」在无改动时禁用呈浅灰文字，对比度较低但属非主操作禁用态；真实窗口未展示有未保存改动时的 dirty 状态。列表增至 10 项后底部贴近视口边缘，需要精确滚动才能看到全部；本次截图刚好完整，但更小高度会折入滚动区（正常滚动，不是截断）。
-- **已补证**：整站验收真实窗口完成母稿结构草稿保存、发布 stable v2、回滚 v1；见 `acceptance-skill-draft.png`、`acceptance-skill-published.png`、`acceptance-skill-rolledback.png` 与真实 `studio.json`（`versions` 保留 [1,2]）。
-
-### 8. Skill 本地预览（Modal）— 通过
-
-![Skill 本地预览](screenshots/skill-preview.png)
-
-- **对（正确性）**：弹窗标题为「本地预览 · 来源核查」；顶部边界一行明确「离线预览只统计字符与以「-」开头的列表项，不调用模型、不写回项目。」；样例输入预填、按钮「运行本地预览」与「关闭」；当前是运行前状态。它不调用模型、不写 DSH 会话、不改变项目或 Skill。
-- **好（视觉完成度）**：深色 modal 与浅色页面的背景虚化分层、2px 方角、短说明和底部按钮一屏可见；表单字段与全站深色弹窗使用同一套样式，没有 v1 的四步 trace 大卡和长 FAQ。
-- **待改进**：截图是运行前状态；运行后的统计 trace 与输出态没有本轮真实截图（由 jsdom 测试覆盖）。弹窗关闭后不提示未保存输入，与全站其他 modal 的既有取舍一致。
-- **尚未验证**：真实窗口点击「运行本地预览」后的结果态与未保存编辑内容读取；由自动化测试覆盖。真实模型调试 / DSH 会话调试未实现，不宣称支持。
-
-### 9. 新建选题（Modal）— 通过
-
-![新建选题](screenshots/new-project-modal.png)
-
-- **对（正确性）**：标题、内容简报、核心角度（可选）、创作流选择（一篇母稿 · 多渠道 · v1）、发布渠道多选与底部取消 /「创建并生成」按钮都在视口内；未填标题时「创建并生成」禁用，符合 Host 必填规则。渠道选项来自真实三个渠道。新建弹窗不再承诺只用本地模板，实际引擎由「模型与渠道」的当前设置决定。
-- **好（视觉完成度）**：深色 modal 是紧凑表单节奏；标签与输入用同一 2px 方角描边；渠道选项为可选择卡片（checkbox + 名称 + 格式两行），选中用白色下划线 / 边框表达；主按钮在空表单时呈灰色禁用，未误导。整页没有营销说明或模型参数小字。
-- **待改进**：关闭弹窗仍不会提示丢失已填输入；必填只通过禁用表达，没有可见「必填」标注（P2 既有债务）。
-- **已补证**：整站验收真实窗口用此弹窗创建并生成 DSH 文本项目「把复杂工作做简单」（双渠道）和本地模板项目「本地模板验收：内容闭环清单」，并查看全部详情；生成失败保留弹窗与已建选题的路径仍未在真实窗口触发。
-
-### 10. 模型与渠道 — 通过
-
-![模型与渠道](screenshots/capabilities.png)
-
-- **对（正确性）**：最新截图来自整站验收后的真实状态：DSH 模型为当前，显示 `deepseek-v4-1-flash-261214 · ark`，本地模板卡提供「使用本地模板」；四个真实 Ark 模型档案都显示「已配置」，Seedream 5.5 为 r3（真实编辑 / 恢复后）、其余 r1；点击「更换模型」可打开真实目录。页面短说明「初始媒体 Skills 调用同类型模型档案；模型保存后可直接在 Skill 页生成」；当前顶栏为「DSH 模型」，与 `settings.generationEngine = "dsh"` 一致。
-- **好（视觉完成度）**：引擎卡顶部以 ink 内边线、角标「当前」和更重边框表达选择，未使用大色块或阴影；模型档案和渠道规则变成发丝线数据列；标题「模型与渠道」字重与内页统一，没有长副标题或 hidden 小字堆叠。第一屏包含四个模型档案（3 + 1 两行），渠道规则在其下方正常滚动区，无横向溢出；3D 卡与上方三列对齐。
-- **待改进**：媒体模型变成 4 条后第一屏下方仅露出第二行 3D 卡，渠道规则要滚动才看到（较长页）；三列网格的第二行只有一张卡，留下两格空位，属可接受的数据网格。编辑表单里凭据引用是普通文本输入，曝光明文引用名（不是密钥），但缺少对「引用名不是密钥」的占位说明。渠道规则只读，没有编辑入口（能力边界，不是缺陷）。
-- **已补证**：整站验收真实窗口把 Seedream 5.5 改名为「Seedream 5.5（验收）」保存 r2，再恢复原名保存 r3（只改名称，未动模型 ID / 端点 / 凭据引用）；并真实切换本地模板、再切回 DSH；见 `acceptance-local-engine.png` 与 `acceptance-local-project.png`。空目录 / 读取失败 / 缺凭据仍仅由自动化覆盖。
-
-### 11. DSH 文本模型（Modal，真实目录）— 通过
-
-![DSH 文本模型](screenshots/model-modal.png)
-
-- **对（正确性）**：本图是初验打开「选择模型」时真实调用 `model.catalog` 的界面：provider 下拉为 DSH 当前目录中的 `ark`，model 下拉为 `deepseek-v4-1-flash-261214`，底部说明「模型调用使用 DSH 已保存的凭据；Creator Studio 不读取或保存密钥。」与 `llm.ts` 一致。当时只读、没有保存；随后真实 UI 已保存该模型并用于整站验收的 3 次 DSH 文本生成（详见上方 A 节），现 `settings.textModel` 即这两个值。
-- **好（视觉完成度）**：同一套深炭 modal，背景页面被虚化；标签 / 原生 select / 说明 / 按钮层级清楚，2px 方角与全站一致；目录选择中的模型字段可读，未截断。该图同时证明模型配置入口已从占位变为真实可选。
-- **待改进**：原生下拉在深色 modal 中的展开态没有截图；长 provider / model 名依靠 select 截断，当前真实目录名未溢出。
-- **已补证 / 尚未验证**：真实保存并启用、`llm.stream` 成功生成与 usage 已在整站验收验证；模型服务失败 / 空目录 / failures 的真实窗口状态仍未验证，由 fake bridge 与 Host 测试覆盖。
-
-### 12. 初始媒体 Skill 库（Seedream 选中）— 通过
-
-![初始媒体 Skill](screenshots/skills-media.png)
-
-- **对（正确性）**：选中「图像生成 · Seedream 5.5」，左侧其他三个媒体 Skill 以同一「初始媒体」类型呈现；右侧编辑区显示 stable v1、草稿长度与「生成媒体」唯一主按钮，隐藏「本地预览」；底部说明绑定同类型模型档案。此截图来自媒体技能选择态，属于四个初始 Skills 在库中可发现、可进入的直接证据。
-- **好（视觉完成度）**：与普通文本 Skill 同一版式，媒体图标（图像 / 视频 / 音频 / 3D 立方体）只是既有 `/icons` 体系补充，不引入新卡片墙或新色系；「生成媒体」与下方「保存草稿」等按钮层级清楚。
-- **待改进**：左侧 10 项列表较紧密，3D 项在首屏底部；默认选中的「来源核查」草稿有未发布改动，并非本轮新增问题。媒体 Skill 的「生成媒体」与 Skill 文本的「保存草稿 / 发布 stable」都在同一屏，需要用户理解「生成」与「发布文本」是两条路径；当前底部说明 + 独立 modal 足够区分，但还可以在后续给媒体 Skill 更明确的分组标题（非阻塞）。
-- **尚未验证**：真实窗口保存 / 发布媒体 Skill 文本；窄屏 Skill 列表的横向滑动；VoiceOver 命名是否完整读出「初始媒体」。
-
-### 13. 媒体生成 · Seedream 图像（真实结果）— 通过
-
-![Seedream 图像结果](screenshots/skill-media-image.png)
-
-- **对（正确性）**：这是 2026-12-17 01:19 CST 在真实 DSH 窗口点击「生成图像」后的 succeeded 状态。弹窗标题「图像生成 · Seedream 5.5」、`Seedream 5.5 · ark` 元信息、官方文档链接、默认提示词与固定参数 2K PNG 无水印均与实现和快照一致；结果卡显示「生成完成」与 2496×1664 的真实 PNG 预览。对应记录 `media_480a755f1231`，文件 4,762,637 B，系统 sips 复核为 2496×1664 PNG，已入库。（截图折叠区下面的规格 / 下载由真实快照与 DOM 树核实，见 `docs/evidence/media/manifest.json`。）
-- **好（视觉完成度）**：深炭 modal 与浅色背景分层清楚；输入 textarea、参数说明、结果卡使用同一套 ink 边线与 muted 文本；图像以受约束的 `<img>` 显示，未用伪造的空白框或外链占位；底部「关闭 / 生成图像」主次按钮完整可见。真实生成的暖炭桌面 / 骨白纸张和页面配色呼应，属于真实产物带来的内容证据，不是装饰。
-- **待改进**：在 1512×874 窗口下，提示词 + 大图预览使结果卡中的规格与「下载原文件」落在弹窗 body 折叠线以下，需要滚动；截图未展示该区段。可考虑后续给图片预览更紧凑的高度，或把规格 / 下载固定在结果卡顶部（非阻塞，当前能滚动到达）。
-- **尚未验证**：失败 / 缺凭据的图片弹窗真实截图；窄屏下图片预览与按钮溢出；真实生成多张同 Skill 后的历史切换（由 jsdom 切换测试与真实记录存在覆盖，未留切换后截图）。
-
-### 14. 媒体生成 · Seedance 视频（真实结果）— 通过
-
-![Seedance 视频结果](screenshots/skill-media-video.png)
-
-- **对（正确性）**：01:19:48 点击「生成视频」后真实任务 `cgt-20261217011942-7cwx9` 处于 pending（CUA 实测「正在生成…」持续多轮），约 49 秒后出现「生成完成」；截图显示原生 `<video controls>` 的首帧、`5.0 秒 · MP4 · 6.0 MB` 与下载链接。记录 `media_ecb3485a1e36`，ffprobe 复核 H.264 1280×720 + AAC、5.056 秒、6,300,868 B。弹窗提示「720p · 16:9 · 5 秒。生成中可关闭窗口，稍后回到这个 Skill 继续查看。」与实际一致，没有承诺后台常驻。
-- **好（视觉完成度）**：视频控件为原生 `<video controls>`，未做伪造帧或外链；弹窗结构、结果卡与图像一致；真实的运动画面在静态截图里能读作编辑工作台桌面，和 Seedream 产物主题连续；状态 / 模型 / 规格层级清楚。
-- **待改进**：原生视频控件的第一帧较暗，静态截图对视频内容的表达有限；截图无法证明播放中的声音 / 动效（文件已由 ffprobe 确认音频轨存在）。视频结果卡在 1512×874 下与底部按钮都可见，但若 prompt 更长仍需滚动；无进度条百分比，只有「正在生成…」与刷新按钮（服务端只返回状态枚举，不能伪造进度）。
-- **尚未验证**：真实截图中未保留 pending / 失败画面（pending 已由 CUA 真实观测，失败与轮询异常由自动化覆盖）；关闭弹窗后重新打开继续同一任务的真实截图；窄屏 / 读屏下的原生视频控件。
-
-### 15. 媒体生成 · Seed Audio 音频（真实结果）— 通过
-
-![Seed Audio 音频结果](screenshots/skill-media-audio.png)
-
-- **对（正确性）**：01:21 点击「生成音频」，约 32 秒后「生成完成」；截图显示原生 `<audio controls>`、`10.8 秒 · WAV · 1.8 MB` 与下载原文件，口播文本预填与「输出 WAV 音频；可写明音色、语气与朗读要求」说明都来自真实 Skill。记录 `media_eef8a52d1a20`，afinfo 复核 2ch、44.1 kHz、Int16、10.701 秒、1,909,070 B（记录 usage 的 duration_ms 为 10,760）；UI 取整显示 10.8 秒，并非错报。
-- **好（视觉完成度）**：音频结果用紧凑单行控制条，和表单同宽、无多余卡片；filename 未强制展示但大小 / 时长 / 格式一行可读；深色原生控件在深底上可见，按钮主次清楚。真实生成的音频是可用本地 WAV，不是装饰波形。
-- **待改进**：没有展示可读的完整文本稿 / 转录（模型未返回，不伪造）；截图中的音频处于 0:00，未在真实窗口点击播放以确认系统音频输出；不同端原生音频控件外观差异未验证。
-- **尚未验证**：真实失败 / 凭据缺失的音频弹窗截图；300 秒超长文本的实际行为（Host 只允许 ≤4000 字符，服务端实际边界未试）；VoiceOver 对音频控制条的朗读。
-
-### 16. 媒体生成 · Seed3D 3D（真实结果）— 通过
-
-![Seed3D 3D 结果](screenshots/skill-media-3d.png)
-
-- **对（正确性）**：01:21:56 创建真实异步任务 `cgt-20261217012156-7k4mj`，约 268 秒后完成；截图显示「3D 文件包 · ZIP」、「含 OBJ、MTL 与贴图，解压后用 3D 软件打开」、「ZIP · 19.1 MB」与「下载 3D 压缩包」。记录 `media_5fcad41a9d78`，SHA-256 清单与 unzip -l 确认 OBJ 56,874,328 B、MTL 680 B、diffuse PNG 5,676,439 B（共 19,987,599 B），不是预览占位。参考图 URL 输入中可见的是先前真实 Seedream 5.5 生成图 URL 的前缀；完整签名参数不写入文档。
-- **好（视觉完成度）**：没有伪造 3D 查看器或旋转预览，而是用立方体图标 + 文件包信息卡诚实呈现；结构与图像 / 视频 / 音频结果一致，长 URL 输入在工作台字段内可读且不撑破弹窗；「生成 3D」在缺少 URL 时为禁用态（已有测试）。
-- **待改进**：长 URL 在输入框内单行，完整签名不一定可见（浏览器可为原生光标横向滚动），后续可加「只读参考图预览」；3D 等待约 4.5 分钟，当前只有静态「正在生成…」文字与手动刷新 / 自动刷新，无预计时间或进度（不伪造进度）；结果不渲染 3D 预览（本版范围外，卡片明确说明要用 3D 软件解压打开）。
-- **尚未验证**：真实 3D 失败任务（如无效 URL / 过期 URL）的弹窗截图；重新打开历史 3D 记录 / 自动刷新继续任务；ZIP 在本机 3D 软件中的打开效果（已用 unzip 验证结构，未做渲染质量评估）。
-
-## 全局评估与剩余问题（上一轮基线，历史）
-
-> 本节保留发布稿导出专项完成时的全局评估。当前 UI 的判定、截图数量与剩余边界以文首「岗位执行环境与 Agent 绑定复验」为准；其中「总览深色焦点面板」「30 张截图」「媒体附件未绑定」等是当时的事实，已被后续生产看板 / 素材库 / 渠道素材 / 47 张截图与导出实测取代。
-
-### 总体结论
-
-**Retool 暖炭与骨白（v2）桌面浅色页面 + v3 整站真实验收通过；发布稿导出专项在已覆盖范围内通过**。视觉沿用炭黑固定侧栏、骨白发丝网格、深色焦点面板 / inspector 与 2px 方角；媒体生成弹窗与整站页面复用同一套 token，没有平行配色或圆角卡片。当前 30 张截图均来自真实 DSH 窗口，未用测试渲染图代替；其中四张媒体结果图来自在真实窗口点击后成功的方舟调用，另有整站验收的 DSH 文本闭环、管理编辑、修复复验图与发布稿导出后的 TXT 下载列表。发布稿专项的结论以「发布稿导出改造验收」一节为准：JSON 已降为折叠的校验记录，主入口是渠道 TXT + 清单；仍未实现自动发布与绑定渠道的多媒体附件。
-
-### 做得好的地方
-
-1. **高级感有结构原因**：高对比炭黑 / 骨白、固定 228px 侧栏、1024 内容网格与发丝线，而不是只换配色；总览的深色焦点面板、创作流的深色 inspector、深色表单 modal 构成统一的编辑语气。
-2. **文案收敛**：删除了 hero 营销话术、卡片下小字段落、重复副标题与旧 FAQ；只在模型 / Skill / 预览 / 引擎切换等必要位置保留单行边界文案，且与实现一致。
-3. **规则诚实**：本地模板、DSH 模型、真实 `model.catalog`、DSH 管理的凭据、媒体档案仅配置、Skill 本地预览仅统计，都在对应页面与弹窗有一处清楚、不夸张的说明；没有把规则审稿称为模型质量评分。
-4. **闭环反馈**：生成失败不跳走 / 不重复建题；过期渠道在 tab 与确认区有定位提示，单渠道可重新生成；导出带流程与生成快照。整站验收真实窗口覆盖了生成 → 过期 → 逐渠道恢复 → 确认 → 导出下载，写入转换同时有真实旅程与自动化验证。
-5. **可访问性基础**：真实按钮 / 链接语义、`aria-pressed` 流程步骤、tab / dialog / 隐藏文字、focus-visible、Escape 与焦点环绕、`prefers-reduced-motion` 有自动化约束。列表和操作在桌面宽度无横向溢出。
-6. **真实媒体链路可见**：四个初始 Skills 在库内可直接找到；弹窗展示真实默认提示词、模型与固定参数；pending 时真实轮询，完成出现真实预览 / 控件 / 规格 / 下载，结果与 `docs/evidence/media/` 的本地产物和清单一一对应，未把档案配置冒充生成。
-7. **迁移保留用户内容**：v2 → v3 只补初始媒体库、移除未改动占位并替换未改动的旧岗位文案；真实 profile 的示例项目、原 Skill 文本与已确认状态保持，迁移写回已核实。
-
-### 修复并复核的问题（含整站验收）
-
-- 导出成功后 `下载 JSON 内容包` 链接为纯黑胶囊、文字与背景同色不可见 → 根因是 `.cs-shell a` 颜色规则压过 `.cs-btn--primary`；改为 `.cs-shell a:not(.cs-btn)` 并加设计契约回归，真实窗口重载后 `acceptance-exported.png` 可见骨白下载文字，下载包与哈希仍正确。
-- 长内容详情向下滚动后切到总览 / 模型与渠道，新页面仍保留旧滚动偏移、页头被截在上方 → 为 `.cs-scroll` 加 ref，在 `view` / `projectId` 变化时复位 `scrollTop`，加 jsdom 回归；真实窗口滚到详情正文后切换，`capabilities.png` 顶部页头、DSH 当前卡和四个模型档案可见。
-- 内容库 hover 沿用了 v1 的卡片阴影 → v2 hover 去除阴影 / 浮起，只留下划线；新截图首行可见下划线且无阴影底。
-- 详情页审稿与确认区仍残留 v1 的绿色大圆角 tint 底 → 无底色、左绿色条 / 顶部分隔线，复审截图确认层次变轻。
-- 来源卡仍是米色圆角填充块 → 透明发丝行，截图 `content-detail-channel.png` 确认。
-- 通过提示多一行小字「可以进入人工确认…」→ 删除，仅留「没有硬问题，也没有额外提醒。」。
-- 渠道「重新生成本渠道」过长导致标题折成两行 → 改为「重新生成」，截图确认标题单行且按钮层级清楚。
-- 旧代码里未使用的 v1 页面 / 说明 / 常量被移除；设计契约仍通过，无死代码装饰页面。
-- 真实 DSH 模型目录读取接入后，弹窗显示真实 provider / model；不再用「本地模板」冒充模型配置。
-- 岗位卡片旧「能力槽（未连接）」文案与媒体「仅保存档案」说明已过时 → 通过幂等迁移改为真实 Seedream / Seedance Skills，并补自动化回归；真实窗口岗位截图复核。
-- 媒体模型页旧两列空占位 → 换成 4 个已配置 Ark 档案；总览 / Skill 页因新增数据重截；真实媒体生成弹窗补齐 `.cs-media*` 共享深色样式与四类结果卡。
-- `Route GET /media/:id` 与弹窗下载链接走真实文件；媒体 URL / MIME / disposition / no-store 由真实 HTTP 测试与真实窗口截图双重核验。
-
-### 待改进（不阻断交付）
-
-| 优先级 | 项 | 说明 / 建议 |
-| --- | --- | --- |
-| P2 | 新建弹窗关闭不提示丢失已填输入 | 为脏表单增加关闭确认或草稿恢复；本轮未实现 |
-| P2 | disabled 原因只在 `title` / 视觉上 | 为保存 / 发布等按钮补可见原因或 `aria-describedby` |
-| P2 | 桌面紧凑控件触控高度不足 | 桌面截图为 ≥1120px；移动断点下把主按钮 / 关键操作提升到 44px 并做触控验收 |
-| P2 | 部分状态仍只有自动化截图 / 测试 | 整站验收已补过期渠道 / 重生成 / 待确认 / 待修改 / 已确认 / 已导出真实图；生成失败保留弹窗、Skill 预览结果、模型空目录 / 失败、流程未保存等仍只有自动化测试，没有真实截图 |
-| P3 | 详情长页 | 来源与渠道位于首屏以下；页面已分有下半截图，但可考虑右侧 sticky 目录 / 阶段锚点（不引入新卡片墙） |
-| P3 | 「最近运行」等次级区在折线以下 | 首屏优先流程编辑；可在后续加锚点或折叠而不是堆摘要 |
-| P2 | 图像真实结果首屏看不到规格 / 下载 | 1512×874 下大图使规格与下载在弹窗 body 折叠线以下；可压缩预览高度或把元信息上移，当前可滚动到达 |
-| P2 | 模型页渠道规则被推到首屏以下 | 4 条媒体档案 + 3 列网格占满首屏；模型页的重要规则需滚动，后续可压缩卡片或给锚点；当前未截到渠道规则区 |
-| P3 | 媒体结果 / pending 的真实状态截图不全 | 已真实观测 pending 到 succeeded 与四类成功结果；失败、缺凭据、无模型、历史切换等状态由 jsdom 覆盖，没有真实截图 |
-
-### 尚未验证（必须如实说明，整站验收后）
-
-- **真实 DSH 文本模型已验证，但范围有限**：真实窗口完成 3 次成功 DSH 文本生成（首次 2 渠道与两次单渠道重生成，token usage 与截图见上）。未验证真实窗口的失败 / 超时 / 空输出 / 非法 JSON、其他 provider / model、参数调节、成本账单或质量评估；这些只由 fake bridge / Host 测试覆盖。**真实媒体调用已通过（4 类，上一轮）**，本轮未重新发起付费媒体调用。
-- **真实 profile 写入边界**：整站验收真实写入并已在窗口与 `studio.json` 核对：新建 2 个项目、DSH 生成与 2 次单渠道重生成、编辑母稿 / 渠道稿、审稿、退回修改、确认、导出与下载、本地模板生成、DSH ↔ local 引擎切换、Skill 草稿 / 发布 / 回滚、流程 / 岗位 / 模型档案保存（内容恢复但 revision 历史保留）。尚未真实点击的新写入类型：新建 / 删除 Skill、岗位、流程、模型、Skill 本地预览运行。真实 profile 验收前备份在 `/tmp/cs-acceptance-backup-20261217-014149`（不提交）。
-- **特定状态截图**：已补待确认 / 待修改 / 已确认 / 已导出、两篇渠道过期、只重生成一篇、全恢复、Skill 草稿 / 发布 / 回滚、流程 / 岗位保存、本地引擎 / 本地项目。仍未有真实图：生成失败保留弹窗、Skill 本地预览结果、模型目录空 / failure、媒体缺凭据 / 失败 / 空模型 / 历史切换、岗位 / 流程编辑弹窗的所有中间态。
-- **固定浅色之外的视觉**：没有深色模式（当前固定浅色，不是「仅未截图」）；英文 UI 未做；窄屏 / 移动端与缩放未逐页截图，仅由 CSS 断点与单测约束。
-- **读屏 / 键盘**：有自动化 aria 与焦点测试，但未做 VoiceOver 或纯键盘人工遍历；未做完整 WCAG AA 对比度审计，不能声称通过。
-- **性能 / 兼容**：基准只覆盖本地模板和本机 JSON；真实 DSH 文本生成单次观察 12–15 秒只是本机样本，不是 SLA；未核验成本。上一轮 4 次真实媒体调用单次观察耗时（14.7 s / 49 s / 32 s / 268 s）同理。未验证 DSH 0.3.0-rc.2 之外版本。
+- **真实窗口的 Skill 迭代**（对已有 Skill 点「和 Agent 迭代」并让 Agent 再次保存草稿）、Skill 发布 stable、回滚上一版、删除 Skill，以及真实模型 A/B 对比运行（弹窗布局已看，未运行）。以上由自动化 / 历史版本验证覆盖，但未在 v0.3.0 本轮真实窗口重跑。
+- 岗位 Agent preset 真实切换 / broken preset、角色 / Skill / 渠道各种服务端校验失败的真实 UI 提示、模型目录为空 / 失败的实时情况。
+- 窄屏（≤1120 / 860 / 620px）、深色（产品固定浅色，未支持）、英文 UI、完整键盘 / 读屏流程、多标签 / 多窗口并发、跨机器或 DSH 其他版本。
+- 真实模型调用的费用货币、账单或成本上限；本记录仅界面显示 tokens / 耗时，未计算价格。执行会话当次是否完成了完整图文稿件包：本验收只确认会话运行完成并可继续、首条上下文正确，未人工逐项审阅 Agent 产出的最终文稿质量（这是用户可在会话中确认的内容，不在 Studio 存储）。
 
 ## 复验记录
 
-- 下一次 UI 变更：在下方追加一行（日期、范围、改了哪些页面、截图路径、结论、遗留项），并把旧截图移除或标明过期；**修改全局 token 或共享组件时必须覆盖全部受影响页面**。
-- 未更新本文件与截图的新页面 / 新样式，不能标记为完成。
-
-| 日期 | 范围 | 截图 | 结论 |
-| --- | --- | --- | --- |
-| 2026-12-16 | `65e9fdf`：v1 暖纸与钴蓝 MVP，六页 + 三状态 | 旧 9 张（均已替换） | 历史记录；已被 2026-12-17 的 v2 验收取代，不再作为当前证据 |
-| 2026-12-17 | v2 Retool 暖炭与骨白：六个页面 + 内容详情下半屏 + 新建 + Skill 本地预览 + 真实 DSH 模型目录弹窗；DSH Desktop 0.3.0-rc.2 / 1512×874 / 浅色桌面 | 本文件当前 11 张 | **桌面浅色通过**；真实模型生成 / 真实 profile 写入 / 窄屏 / 读屏未验证，见上 |
-| 2026-12-17 01:19–01:31 | v3 初始媒体 Skills：四个真实 Ark 能力、受影响的总览 / 岗位 / Skill / 本地预览 / 模型与渠道重截；真实 DSH Desktop / 1512×874 / 浅色 | 当时 16 张（原 11 + `skills-media.png` + 4 张 `skill-media-*.png`；后经整站验收与发布稿专项扩为 30 张） | **桌面浅色通过**；4 次真实 UI 调用成功（14.7 / 49 / 32 / 268 s），产物 / SHA-256 见 evidence；当时真实文本模型生成未验证，已由下一行补证 |
-| 2026-12-17 01:42–02:01 | v3 整站真实验收：DSH 文本模型双渠道生成、母稿编辑、逐渠道重生成、确认、旧 JSON 导出下载、本地模板、退回修改、标题硬规则、Skill / 流程 / 岗位 / 模型编辑、引擎切换；修复导出下载链接颜色与切页滚动 | 当时 29 张（原 16 + 13 张 `acceptance-*.png`；按验收后状态重截 `overview.png` / `content.png` / `capabilities.png`）；`acceptance-exported.png` 是旧 JSON-only 历史 | **桌面浅色整站通过**；真实 DSH 文本、旧导出下载、管理闭环与管理修改已在窗口验证；两处缺陷修复后重载复验；未覆盖项见上 |
-| 2026-12-17 02:29 | 发布稿导出改造：真实窗口确认旧记录兼容、编辑失效后恢复、重新确认、导出 v2、下载两个渠道 TXT + 清单并逐字节核对；JSON 降为折叠的版本校验记录 | 当前 30 张（新增 `acceptance-publish-files.png`；原 29 张保留，其中 `acceptance-exported.png` 标为旧 JSON-only 历史） | **桌面浅色通过（发布稿导出覆盖范围）**；真实 TXT 下载与 Host 文件字节一致，小红书 / X 标签正确，旧记录有明确提示；未验证自动发布与未绑定媒体附件，详见上节 |
-| 2026-12-17 09:58–10:08 | 资产闭环与控件化改造：真实窗口挂载三份素材、旧确认失效、重新确认、导出 v1、下载 12,984,603 B ZIP、解压 6 项与 SHA-256 核对；总览 / 内容库 / 详情 / 素材库 / 流程 / 岗位 / Skill / 模型页重截 | 当时 41 张（新增 11 张 `acceptance-*.png`，其中 `acceptance-workbench.png` 为导出后最终态） | **桌面浅色通过（资产闭环范围）**；真实 ZIP / 素材 / 哈希核对；当时数据为旧 v3 profile，已在本轮验收前备份并移除 |
-| 2026-12-17 10:27–10:32 | 移除本地模板：真实窗口核对单张 DSH 文本模型卡、无本地模板入口、旧项目标「旧版生成」与旧 profile 升级 | 当时 42 张（重截 `acceptance-models-channels.png`、`acceptance-workbench.png`，新增 `acceptance-legacy-content.png`） | **桌面浅色通过（当时范围）**；后续「不做迁移」决策已删除该升级路径与旧引擎字段，本轮以新 v4 profile 重新验收 |
-| 2026-12-17 10:48–10:59 | 岗位执行环境与 Agent 绑定：新 v4 profile；模型页真实 DSH Agent Presets；岗位卡 / 编辑弹窗选择 `standard` 并保存；`studio.json` 持久化；创作流节点只读继承 | 当时 47 张（新增 `acceptance-execution-workbench.png`、`acceptance-execution-environments.png`、`acceptance-roles-execution.png`、`acceptance-role-editor-execution.png`、`acceptance-workflow-execution.png`；旧 42 张保留为历史） | **桌面浅色通过（目录读取 / 选择 / 保存 / 只读继承范围）**；真实 profile v4，无旧数据迁移；逐节点 Agent 实际调度尚未接入，未验证窄屏 / 深色 / 读屏 / 纯键盘 |
-| **2026-12-17 13:18–13:30** | **中文品牌名「雕龙阁」复验：feature 临时 tarball；DSH 侧栏入口、品牌区、顶栏面包屑；重截 5 张当前基线图，功能与数据未变** | **当前 47 张：同名重截 `acceptance-execution-workbench.png`、`acceptance-execution-environments.png`、`acceptance-roles-execution.png`、`acceptance-role-editor-execution.png`、`acceptance-workflow-execution.png`；旧 42 张历史截图保留原名称** | **桌面浅色通过（中文命名范围）**；无文本 / 媒体模型调用，未保存表单；逐节点 Agent 实际调度、窄屏 / 深色 / 读屏 / 纯键盘仍未验证 |
+- **2026-12-17 23:12**（临时 feature tarball）：上述真实窗口验收完成。最终将按 [docs/DEVELOPMENT.md](DEVELOPMENT.md) 发布 v0.3.0，再用 main tag tarball 重新安装并记录最终安装来源 / 窗口冒烟结果。
+- 发布后的 main tag 安装来源 / 版本核对与真实窗口最终冒烟记录在 PR 评论与交付回复中；本文件记录的是 feature 临时包的完整真实验收与截图。

@@ -1,7 +1,7 @@
 {
   "name": "@wujiaming88/dsh-creator-studio",
-  "version": "0.2.0",
-  "description": "本地优先的 DSH 内容生产工作台「雕龙阁」：岗位、Skill、内容、审稿、人工确认与导出闭环。",
+  "version": "0.3.0",
+  "description": "本地优先的 DSH 会话式创作入口「雕龙阁」：领域岗位、Skill、渠道、任务书确认与原生 Agent 创作会话。",
   "private": true,
   "type": "module",
   "license": "MIT",

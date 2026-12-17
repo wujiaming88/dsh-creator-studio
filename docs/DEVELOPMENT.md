@@ -45,11 +45,12 @@ git push origin vX.Y.Z
 
 | 改动范围 | feature 分支先做 | 合并 / 安装 main tag 后做 |
 | --- | --- | --- |
-| 纯文档 / 流程 | 相关文档链接与事实核对；涉及 DESIGN / 截图约定时 `pnpm design:check`；不改产品代码时注明「无产品行为变更」 | 真实 DSH 窗口打开工作台确认插件加载、对应入口可打开；不发起付费模型 / 媒体调用 |
+| 纯文档 / 流程 | 相关文档链接与事实核对；涉及 DESIGN / 截图约定时 `pnpm design:check`；不改产品代码时注明「无产品行为变更」 | 真实 DSH 窗口打开雕龙阁确认插件加载、对应入口可打开；不发起付费模型调用 |
 | Host / 领域 / API / 数据结构 | `pnpm verify`；针对改动的动作、校验、持久化补测试；可先在 feature 分支临时安装做窗口回归 | 在安装的 main tag 上走受影响动作 / 流程，刷新或重开确认结果与 `studio.json` 持久化；检查旧数据结构行为按约定 |
 | Client / UI / 样式 / 文案 | `pnpm verify`；用临时 / 分支构建在真实窗口看受影响页面与状态；可见变化更新截图与 `docs/UI-ACCEPTANCE.md` | 在 main tag 上复核受影响页面、按钮 / 空态 / 错误态真实可用，检查没有新 console / 页面错误 |
-| 文本模型 / prompt / 生成 | `pnpm verify` + fake bridge 覆盖失败与成功路径；确需真实生成时先确认费用与范围 | 真实生成仅在改动需要且用户授权费用时执行；记录 provider / model / 结果 / usage，未执行就明确未验证 |
-| 媒体 / 外部调用 | `pnpm verify` + fake bridge；真实方舟调用只在明确授权且确实必要时执行 | 真实调用记录能力、模型、任务 / 产物、耗时与费用边界；不能用 fake 或测试截图冒充真实调用 |
+| 文本模型 / prompt / 原生会话 | `pnpm verify` + deterministic bridge 覆盖失败与成功路径；确需真实调用时先确认费用与范围 | 真实调用仅在改动需要且用户授权费用时执行；记录 provider / model / 会话类型 / 结果 / usage，未执行就明确未验证 |
+| Agent 工具 / Skill 作者化 | `pnpm verify` + 工具与引擎测试；可先用临时包在真实会话观察一次工具回写 | 确需真实调用时授权后执行；记录工具名、会话、保存结果与 usage，未执行就明确未验证 |
+| 旧内容库 / 导出 / 媒体 | 不属于 v0.3；改动中若出现相关模型、动作、路由或 UI 应删除 / 拒绝，不补兼容 | 真实窗口确认四个入口没有旧功能暗示；不要恢复已移除的主线 |
 
 - **真实窗口回归**指在真实 DSH Desktop 窗口操作真实安装的插件：进入「雕龙阁」，打开受影响页面，执行受影响操作；有持久化时刷新 / 重开确认；有 UI 变化时保留新截图与逐页判定（[docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)）。jsdom、单测、只看代码或旧截图都不算完成。
 - **允许临时验证安装。** feature 开发 / 验证期间，可以把临时或分支构建（打包 tarball，不能是工作区 `link:`）安装到本机 DSH 做真实回归；它只用于验证，不是发布版本。PR 里要写明是分支 / 临时构建的验证结果。
@@ -77,7 +78,7 @@ pnpm release:pack vX.Y.Z
 plugin_manager action="install_bundle" target="file:/绝对路径/.releases/vX.Y.Z/wujiaming88-dsh-creator-studio-X.Y.Z.tgz"
 ```
 
-   **从旧的 `link:` 安装迁移时**：实测直接 `install_bundle` 可能只改 package.json / lockfile，而 `node_modules` 仍残留指向开发仓库的 symlink。此时先执行 `plugin_manager action="remove_bundle" target="@wujiaming88/dsh-creator-studio"`（会短暂卸载插件，不删除 `~/.dsh/creator-studio` 内容数据），再执行上面的 `install_bundle`；不要用 shell 手动删 `node_modules` 或改 profile 文件。如这次迁移导致仓库工作区的 `node_modules` 被旧 link 清理，只需在仓库根执行 `pnpm install --frozen-lockfile` 恢复开发依赖。
+   **从旧的 `link:` 安装迁移时**：实测直接 `install_bundle` 可能只改 package.json / lockfile，而 `node_modules` 仍残留指向开发仓库的 symlink。此时先执行 `plugin_manager action="remove_bundle" target="@wujiaming88/dsh-creator-studio"`（会短暂卸载插件，不删除 `~/.dsh/creator-studio` 中的本地数据），再执行上面的 `install_bundle`；不要用 shell 手动删 `node_modules` 或改 profile 文件。如这次迁移导致仓库工作区的 `node_modules` 被旧 link 清理，只需在仓库根执行 `pnpm install --frozen-lockfile` 恢复开发依赖。
 
 4. 核对安装结果（`list_bundles` 的 source 只是声明，必须再看实际目录）：`plugin_manager list_bundles` 中 `@wujiaming88/dsh-creator-studio` 的 `source` 必须是 `file:/.../.releases/vX.Y.Z/...tgz`（不是 `link:`），`version` 为 `X.Y.Z`；profile 的 `node_modules/@wujiaming88/dsh-creator-studio` 必须是**真实目录**而不是指向开发仓库的 symlink，且目录内不含 `src/`（发布 tarball 只带 `dist/` 与文档等 files 白名单）。应用状态以 `application: applied` 与随后真实窗口验证为准。
 5. 重新进入真实 DSH 窗口做第 3 节的 main tag 冒烟 / 回归，并把结果记录在 PR、交付回复或验收证据中。

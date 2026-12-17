@@ -103,7 +103,7 @@ describe('runtime execution catalog', () => {
     expect(response.snapshot.executionCatalog?.defaultEnvironmentId).toBe('dsh');
     const stored = JSON.parse(await readFile(path.join(dir, 'studio.json'), 'utf8'));
     expect(stored.executionCatalog).toBeUndefined();
-    expect(stored.version).toBe(5);
+    expect(stored.version).toBe(6);
   });
 
   it('uses an unavailable DSH catalog when no bridge is wired or the bridge throws', async () => {
@@ -130,9 +130,8 @@ describe('role execution binding', () => {
       makeId,
     });
     const snapshot = await engine.snapshot();
-    expect(snapshot.roles).toHaveLength(6);
+    expect(snapshot.roles).toHaveLength(4);
     expect(snapshot.roles.every(role => role.execution.environmentId === 'dsh' && role.execution.agentId === null)).toBe(true);
-    expect(snapshot.workflows.every(workflow => workflow.steps.every(step => !('execution' in step)))).toBe(true);
   });
 
   it('saves environment and Agent on roles, defaults new roles, and rejects invalid environments', async () => {
@@ -141,21 +140,21 @@ describe('role execution binding', () => {
     const before = await engine.snapshot();
     const selected = await engine.dispatch({
       type: 'role.save',
-      payload: { id: 'role-editor', execution: { environmentId: 'dsh', agentId: 'researcher' } },
+      payload: { id: 'role-llm-research', execution: { environmentId: 'dsh', agentId: 'researcher' } },
     });
-    expect(selected.snapshot.roles.find(role => role.id === 'role-editor')!.execution).toEqual({ environmentId: 'dsh', agentId: 'researcher' });
+    expect(selected.snapshot.roles.find(role => role.id === 'role-llm-research')!.execution).toEqual({ environmentId: 'dsh', agentId: 'researcher' });
     const cleared = await engine.dispatch({
       type: 'role.save',
-      payload: { id: 'role-editor', execution: { environmentId: 'dsh', agentId: '' } },
+      payload: { id: 'role-llm-research', execution: { environmentId: 'dsh', agentId: '' } },
     });
-    expect(cleared.snapshot.roles.find(role => role.id === 'role-editor')!.execution).toEqual({ environmentId: 'dsh', agentId: null });
+    expect(cleared.snapshot.roles.find(role => role.id === 'role-llm-research')!.execution).toEqual({ environmentId: 'dsh', agentId: null });
     await expect(engine.dispatch({
       type: 'role.save',
-      payload: { id: 'role-editor', execution: { environmentId: 'claude-code', agentId: 'x' } },
+      payload: { id: 'role-llm-research', execution: { environmentId: 'claude-code', agentId: 'x' } },
     })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(engine.dispatch({
       type: 'role.save',
-      payload: { id: 'role-editor', execution: { environmentId: 'dsh', agentId: 'x'.repeat(121) } },
+      payload: { id: 'role-llm-research', execution: { environmentId: 'dsh', agentId: 'x'.repeat(121) } },
     })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
     const created = await engine.dispatch({ type: 'role.save', payload: { name: '执行实验员', instructions: '验证执行环境绑定。' } });

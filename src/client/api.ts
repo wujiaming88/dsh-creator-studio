@@ -56,19 +56,6 @@ export function createApi(fetcher: FetchLike = (input, init) => fetch(input, ini
         body: JSON.stringify({ type, payload }),
       })) as ActionResponse;
     },
-    exportUrl(exportId: string, fileKey?: string): string {
-      const basePath = `${base}/export/${encodeURIComponent(exportId)}`;
-      return fileKey ? `${basePath}/files/${encodeURIComponent(fileKey)}` : basePath;
-    },
-    exportMediaUrl(exportId: string, mediaKey: string): string {
-      return `${base}/export/${encodeURIComponent(exportId)}/media/${encodeURIComponent(mediaKey)}`;
-    },
-    exportPackageUrl(exportId: string): string {
-      return `${base}/export/${encodeURIComponent(exportId)}/package.zip`;
-    },
-    mediaUrl(mediaId: string): string {
-      return `${base}/media/${encodeURIComponent(mediaId)}`;
-    },
   };
 }
 

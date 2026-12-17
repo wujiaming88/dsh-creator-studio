@@ -1,589 +1,583 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { StudioEngine, StudioError, errorMessage } from '../src/host/studio';
-import { configureTestModel, deterministicAgentSessions, deterministicLlm } from './deterministic-model';
+import { StudioEngine, errorMessage } from '../src/host/studio';
+import { AgentSessionError } from '../src/host/agent-session';
+import { createSeedData } from '../src/host/seed';
+import {
+  TEST_TEXT_MODEL,
+  configureTestModel,
+  deterministicAgentSessions,
+  deterministicExecutionBridge,
+  deterministicLlm,
+  type DeterministicAgentSessions,
+} from './deterministic-model';
+import { makeStudioFixture, type StudioFixture } from './support';
 
 const dirs: string[] = [];
-
 afterEach(async () => {
   await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true })));
 });
 
-async function createEngine(options: { fixed?: boolean } = {}) {
-  const rootDir = await mkdtemp(path.join(tmpdir(), 'creator-studio-test-'));
-  dirs.push(rootDir);
-  let tick = 0;
-  let seq = 0;
-  const base = Date.parse('2026-01-02T03:04:05.000Z');
-  const engine = new StudioEngine({
-    rootDir,
-    llm: deterministicLlm(),
-    agentSessions: deterministicAgentSessions(),
-    now: () => base + tick++ * 1000,
-    makeId: prefix => `${prefix}_${++seq}`,
-  });
-  await configureTestModel(engine);
-  return { engine, rootDir };
-}
+const fixturePool: StudioFixture[] = [];
+afterEach(async () => {
+  await Promise.all(fixturePool.splice(0).map(item => item.cleanup()));
+});
 
-async function freshRoot(): Promise<string> {
-  const rootDir = await mkdtemp(path.join(tmpdir(), 'creator-studio-test-'));
-  dirs.push(rootDir);
-  return rootDir;
+async function fixture(): Promise<StudioFixture> {
+  const item = await makeStudioFixture();
+  fixturePool.push(item);
+  return item;
 }
 
 async function resultOf<T = any>(engine: StudioEngine, type: string, payload: Record<string, unknown>): Promise<T> {
   return (await engine.dispatch({ type, payload })).result as T;
 }
 
-async function createProject(engine: StudioEngine, title = '一个可以验证的选题', channels = ['xiaohongshu']) {
-  const created = await resultOf<{ projectId: string }>(engine, 'project.create', {
-    title,
-    brief: '从真实问题出发，讲清楚一个可以马上验证的方法。',
-    angle: '先把场景写清楚，再谈工具。',
-    channelIds: channels,
-  });
-  return created.projectId;
+async function freshRoot(): Promise<string> {
+  const rootDir = await mkdtemp(path.join(tmpdir(), 'creator-studio-v03-'));
+  dirs.push(rootDir);
+  return rootDir;
 }
 
-describe('StudioEngine seed and persistence', () => {
-  it('seeds reference data and three sample projects once', async () => {
-    const { engine, rootDir } = await createEngine();
-    const snapshot = await engine.snapshot();
-    expect(snapshot.version).toBe(5);
-    expect(snapshot.roles).toHaveLength(6);
-    expect(snapshot.skills).toHaveLength(10);
-    expect(snapshot.channels.map(item => item.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
-    expect(snapshot.models).toHaveLength(4);
-    expect(snapshot.models.some(model => model.capability === 'text')).toBe(false);
-    expect(snapshot.settings).toEqual({ textModel: { label: '测试模型', provider: 'test', model: 'deterministic' } });
-    expect(snapshot.projects.map(item => item.status)).toEqual(['in_review', 'approved', 'idea']);
-    expect(snapshot.runs.length).toBeGreaterThanOrEqual(2);
-    expect(snapshot.activities.length).toBeGreaterThanOrEqual(4);
-    expect(snapshot.exports).toEqual([]);
-
-    const saved = JSON.parse(await readFile(path.join(rootDir, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(5);
-
-    const second = new StudioEngine({ rootDir });
-    const reloaded = await second.snapshot();
-    expect(reloaded.projects).toHaveLength(3);
-    expect(reloaded.roles).toHaveLength(6);
+async function manualEngine(options: { sessions?: DeterministicAgentSessions | null; llm?: any; execution?: any } = {}) {
+  const rootDir = await freshRoot();
+  let tick = 0;
+  const engine = new StudioEngine({
+    rootDir,
+    ...(options.sessions !== undefined ? { agentSessions: options.sessions } : {}),
+    ...(options.llm !== undefined ? { llm: options.llm } : {}),
+    ...(options.execution !== undefined ? { execution: options.execution } : {}),
+    now: () => Date.parse('2026-03-03T08:00:00.000Z') + tick++ * 1000,
   });
+  return { engine, rootDir };
+}
 
-  it('serializes concurrent dispatches and waits for in-flight writes in snapshot()', async () => {
-    const { engine } = await createEngine();
-    await engine.snapshot();
-    const pending = engine.dispatch({
-      type: 'project.create',
-      payload: { title: '并发 A', channelIds: ['xiaohongshu'] },
-    });
-    const snapshot = await engine.snapshot();
-    expect(snapshot.projects.some(project => project.title === '并发 A')).toBe(true);
-    await pending;
-
-    const [a, b] = await Promise.all([
-      engine.dispatch({ type: 'project.create', payload: { title: '并发 B', channelIds: ['x'] } }),
-      engine.dispatch({ type: 'project.create', payload: { title: '并发 C', channelIds: ['bilibili'] } }),
-    ]);
-    const after = await engine.snapshot();
-    expect(after.projects.some(project => project.title === '并发 B')).toBe(true);
-    expect(after.projects.some(project => project.title === '并发 C')).toBe(true);
-    expect((a as any).snapshot.projects).not.toBe((b as any).snapshot.projects);
+async function startBrief(f: StudioFixture, overrides: Record<string, unknown> = {}) {
+  return resultOf<{ creationId: string; sessionId: string }>(f.engine, 'creation.start', {
+    idea: '想写一篇关于上下文工程的文章，面向工程团队，核心是把上下文当作设计问题。',
+    roleId: 'role-llm-research',
+    channelIds: ['xiaohongshu', 'x'],
+    ...overrides,
   });
+}
 
-  it('reports corrupt state files with a stable error code', async () => {
-    const rootDir = await freshRoot();
-    await writeFile(path.join(rootDir, 'studio.json'), '{bad json', 'utf8');
-    await expect(new StudioEngine({ rootDir }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+describe('StudioEngine v6 seed and persistence', () => {
+  it('seeds four domain roles, six editorial Skills and three channels with no legacy collections', async () => {
+    const f = await fixture();
+    const snapshot = await f.engine.snapshot();
+    expect(snapshot.version).toBe(6);
+    expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
+    expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
+    expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '审稿红线', '封面简报', '视频分镜']);
+    expect(snapshot.channels.map(channel => channel.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
+    expect(snapshot.settings).toEqual({ textModel: { ...TEST_TEXT_MODEL } });
+    expect(snapshot.creations).toEqual([]);
+    expect(snapshot.executionCatalog?.environments[0].agents.length).toBeGreaterThan(0);
 
-    const secondRoot = await freshRoot();
-    await writeFile(path.join(secondRoot, 'studio.json'), JSON.stringify({ version: 1 }), 'utf8');
-    await expect(new StudioEngine({ rootDir: secondRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-  });
-});
-
-describe('StudioEngine edge paths', () => {
-  it('shares a single initialization and records invalid payload shapes', async () => {
-    const { engine } = await createEngine();
-    await Promise.all([engine.init(), engine.init(), engine.snapshot()]);
-    expect((await engine.snapshot()).version).toBe(5);
-    await expect(engine.dispatch({ type: 'project.create', payload: null as any }))
-      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-  });
-
-  it('maps non-ENOENT read failures to IO_ERROR', async () => {
-    const rootDir = await freshRoot();
-    await mkdir(path.join(rootDir, 'studio.json'));
-    const engine = new StudioEngine({ rootDir });
-    await expect(engine.snapshot()).rejects.toMatchObject({ name: 'StudioError', code: 'IO_ERROR' });
-  });
-
-  it('updates variant body and hashtags without a title, then blocks only structural hard errors', async () => {
-    const { engine } = await createEngine();
-    const id = await createProject(engine);
-    await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
-    const generated = await engine.snapshot();
-    const variant = generated.projects.find(item => item.id === id)!.variants[0];
-
-    let response = await engine.dispatch({
-      type: 'project.updateVariant',
-      payload: {
-        projectId: id,
-        variantId: variant.id,
-        body: `${variant.body}\n补一段可以验证的正文。`,
-        hashtags: ['新标签', '#现成标签'],
-      },
-    });
-    let updated = response.snapshot.projects.find(item => item.id === id)!.variants[0];
-    expect(updated.title).toBe(variant.title);
-    expect(updated.body).toContain('补一段可以验证的正文。');
-    expect(updated.hashtags).toEqual(['#新标签', '#现成标签']);
-
-    response = await engine.dispatch({
-      type: 'project.updateVariant',
-      payload: { projectId: id, variantId: variant.id, title: '长'.repeat(25) },
-    });
-    expect(response.snapshot.projects.find(item => item.id === id)!.status).toBe('in_review');
-    expect(response.snapshot.projects.find(item => item.id === id)!.review?.issues.some(issue => issue.code === 'title_too_long')).toBe(false);
-    response = await engine.dispatch({
-      type: 'project.updateVariant',
-      payload: { projectId: id, variantId: variant.id, title: '' },
-    });
-    expect(response.snapshot.projects.find(item => item.id === id)!.status).toBe('needs_changes');
-    response = await engine.dispatch({ type: 'project.review', payload: { projectId: id } });
-    expect(response.snapshot.projects.find(item => item.id === id)!.review?.issues.some(issue => issue.code === 'missing_title')).toBe(true);
-  });
-
-  it('compares saved Skill versions through real DSH sessions and folds in an optional judge', async () => {
-    const { engine } = await createEngine();
-    const preview = await resultOf<Record<string, any>>(engine, 'skill.compare', {
-      skillId: 'skill-xhs-voice',
-      input: '写一条发布说明',
-    });
-    expect(preview.candidates.a.label).toContain('稳定版');
-    expect(preview.candidates.b.label).toBe('草稿');
-    expect(preview.candidates.a.output).toContain('A 输出');
-    expect(preview.candidates.b.output).toContain('B 输出');
-    expect(preview.candidates.a.sessionId).toMatch(/^creator-studio-test-/);
-    expect(preview.judge).toMatchObject({ winner: 'A', scores: { A: 8, B: 7 } });
-    expect(preview.judge.sessionId).toMatch(/^creator-studio-test-/);
-    expect(preview.usage.totalTokens).toBe(600);
-  });
-
-  it('can run A/B without a judge and never writes the compared Skill or a project', async () => {
-    const { engine } = await createEngine();
-    const before = await engine.snapshot();
-    const preview = await resultOf<Record<string, any>>(engine, 'skill.compare', {
-      skillId: 'skill-xhs-voice',
-      input: '样例输入',
-      judge: false,
-    });
-    expect(preview.judge).toBeNull();
-    expect(preview.candidates.a.sessionId).not.toBe(preview.candidates.b.sessionId);
-    expect(preview.usage.totalTokens).toBe(400);
-    const after = await engine.snapshot();
-    expect(after.skills).toEqual(before.skills);
-    expect(after.projects).toEqual(before.projects);
-    expect(after.activities.length).toBe(before.activities.length + 1);
-  });
-
-  it('creates and updates roles with only name, instructions, Skills and execution', async () => {
-    const { engine } = await createEngine();
-    const created = await resultOf<{ roleId: string }>(engine, 'role.save', {
-      name: '测试岗位',
-      instructions: '先看简报，再给判断。',
-      skillIds: ['skill-editorial-angle'],
-    });
-    let snapshot = await engine.snapshot();
-    let role = snapshot.roles.find(item => item.id === created.roleId)!;
-    expect(role).toMatchObject({
-      name: '测试岗位',
-      instructions: '先看简报，再给判断。',
-      revision: 1,
-      skillIds: ['skill-editorial-angle'],
-      execution: { environmentId: 'dsh', agentId: null },
-    });
-    expect('tagline' in role).toBe(false);
-    expect('tools' in role).toBe(false);
-
-    const updated = await resultOf<{ roleId: string }>(engine, 'role.save', {
-      id: role.id,
-      name: '测试岗位 2',
-      instructions: '更新后的职责与定位。',
-      skillIds: [],
-    });
-    snapshot = await engine.snapshot();
-    role = snapshot.roles.find(item => item.id === updated.roleId)!;
-    expect(role).toMatchObject({ name: '测试岗位 2', instructions: '更新后的职责与定位。', revision: 2, skillIds: [] });
-
-    await expect(engine.dispatch({ type: 'role.save', payload: { id: 'nope', name: 'x', instructions: 'y' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'role.save', payload: { name: 'x', instructions: 'y', skillIds: ['nope'] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'role.save', payload: { name: '', instructions: 'y' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'role.save', payload: { name: 'x', instructions: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'role.save', payload: { skillIds: [] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-  });
-
-  it('creates, edits, deletes and validates natural-language channels', async () => {
-    const { engine } = await createEngine();
-    const created = await resultOf<{ channelId: string }>(engine, 'channel.save', {
-      name: '公众号长文',
-      platform: '微信',
-      format: '长图文',
-      context: '写给愿意读完的人。先交代背景，再给出判断与依据。',
-    });
-    let snapshot = await engine.snapshot();
-    let channel = snapshot.channels.find(item => item.id === created.channelId)!;
-    expect(channel).toMatchObject({ revision: 1, context: '写给愿意读完的人。先交代背景，再给出判断与依据。' });
-    expect('ruleLines' in channel).toBe(false);
-    expect('maxTitle' in channel).toBe(false);
-
-    snapshot = (await engine.dispatch({
-      type: 'channel.save',
-      payload: { id: channel.id, context: '更新后的自然语言规则：用具体例子解释判断。' },
-    })).snapshot;
-    channel = snapshot.channels.find(item => item.id === created.channelId)!;
-    expect(channel.revision).toBe(2);
-    expect(channel.context).toContain('用具体例子');
-    snapshot = (await engine.dispatch({ type: 'channel.save', payload: { id: channel.id, color: '#123456' } })).snapshot;
-    expect(snapshot.channels.find(item => item.id === channel.id)!.color).toBe('#123456');
-    snapshot = (await engine.dispatch({ type: 'channel.save', payload: { id: channel.id, color: '' } })).snapshot;
-    expect(snapshot.channels.find(item => item.id === channel.id)!.color).toBe('#123456');
-    await expect(engine.dispatch({ type: 'channel.save', payload: { id: 'nope', name: 'x' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'channel.save', payload: { name: '', platform: 'x', format: 'y', context: 'z' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'channel.save', payload: { name: 'x', platform: 'y', format: 'z', context: '  ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-
-    await expect(engine.dispatch({ type: 'channel.delete', payload: { channelId: 'xiaohongshu' } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await engine.dispatch({ type: 'channel.delete', payload: { channelId: channel.id } });
-    snapshot = await engine.snapshot();
-    expect(snapshot.channels.some(item => item.id === channel.id)).toBe(false);
-    await expect(engine.dispatch({ type: 'channel.delete', payload: { channelId: channel.id } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-  });
-});
-
-describe('project lifecycle', () => {
-  it('moves a fresh idea through generation, approval, export and download', async () => {
-    const { engine } = await createEngine();
-    const id = await createProject(engine, '可以导出的一次验证', ['xiaohongshu', 'x', 'bilibili']);
-    let snapshot = await engine.snapshot();
-    let project = snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('idea');
-    expect(project.variants).toEqual([]);
-
-    const generated = await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
-    snapshot = generated.snapshot;
-    project = snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('in_review');
-    expect(project.variants).toHaveLength(3);
-    expect(project.review?.issues.filter(issue => issue.level === 'error')).toEqual([]);
-    expect(project.runId).toBe((generated.result as any).runId);
-    const run = snapshot.runs.find(item => item.id === project.runId)!;
-    expect(run.status).toBe('waiting_confirmation');
-    expect(run.steps.find(step => step.id === 'confirm')?.status).toBe('active');
-
-    const approved = await engine.dispatch({ type: 'project.approve', payload: { projectId: id, note: '看过没有问题' } });
-    snapshot = approved.snapshot;
-    project = snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('approved');
-    expect(project.approval).toMatchObject({ by: '本地创作者', note: '看过没有问题' });
-    expect(snapshot.runs.find(item => item.id === project.runId)?.status).toBe('ready_to_export');
-
-    const exported = await engine.dispatch({ type: 'project.export', payload: { projectId: id } });
-    snapshot = exported.snapshot;
-    project = snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('exported');
-    expect(project.exportId).toBe((exported.result as any).exportId);
-    expect(snapshot.exports[0]).toMatchObject({ projectId: id, version: 1, title: '可以导出的一次验证' });
-    expect(snapshot.exports[0].hash).toMatch(/^[a-f0-9]{64}$/);
-    expect(snapshot.runs.find(item => item.id === project.runId)?.status).toBe('completed');
-
-    const downloaded = await engine.readExport(project.exportId!);
-    expect(downloaded.record.fileName).toMatch(/^export_\d+\.json$/);
-    const bundle = JSON.parse(downloaded.text);
-    expect(bundle.format).toBe('dsh-creator-studio.export');
-    expect(bundle.approval.note).toBe('看过没有问题');
-    expect(bundle.contentHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(bundle.project.variants).toHaveLength(3);
-
-    const publishFiles = snapshot.exports[0].publishFiles!;
-    expect(publishFiles.map(file => file.key)).toEqual(['manifest', 'xiaohongshu', 'x', 'bilibili']);
-    expect(publishFiles.every(file => file.kind === 'manifest' || file.kind === 'channel')).toBe(true);
-    expect(publishFiles.every(file => file.fileName.endsWith('.txt') && file.bytes > 0)).toBe(true);
-    expect(publishFiles[0]).not.toHaveProperty('text');
-    const channelFile = await engine.readExportFile(project.exportId!, 'xiaohongshu');
-    expect(channelFile.file.kind).toBe('channel');
-    expect(channelFile.text).toContain('【标题】');
-    expect(channelFile.text).toContain('【正文（含话题标签）】');
-    expect(channelFile.text).toContain(project.variants.find(item => item.channelId === 'xiaohongshu')!.title);
-    expect(channelFile.text).toContain(project.variants.find(item => item.channelId === 'xiaohongshu')!.hashtags[0]);
-    const manifestFile = await engine.readExportFile(project.exportId!, 'manifest');
-    expect(manifestFile.file.kind).toBe('manifest');
-    expect(manifestFile.text).toContain('这是人工发布用的文字稿');
-    expect(manifestFile.text).toContain('xiaohongshu.txt');
-    expect(manifestFile.text).toContain('不是发布稿');
-    await expect(engine.readExportFile(project.exportId!, 'missing')).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.readExportFile('missing', 'manifest')).rejects.toMatchObject({ code: 'NOT_FOUND' });
-
-    await expect(engine.dispatch({ type: 'project.export', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-  });
-
-  it('rejects exporting an unapproved or missing project', async () => {
-    const { engine } = await createEngine();
-    const id = await createProject(engine);
-    await expect(resultOf(engine, 'project.generate', { projectId: id })).resolves.toBeTruthy();
-    await expect(engine.dispatch({ type: 'project.export', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await expect(engine.dispatch({ type: 'project.approve', payload: { projectId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'project.review', payload: { projectId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'project.updateMaster', payload: { projectId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'project.updateVariant', payload: { projectId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'project.requestChanges', payload: { projectId: id } })).resolves.toBeTruthy();
-    await expect(engine.dispatch({ type: 'project.requestChanges', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await expect(engine.dispatch({ type: 'project.export', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-  });
-
-  it('blocks review errors, then reopens review after a fix and invalidates approval on edits', async () => {
-    const { engine } = await createEngine();
-    const id = await createProject(engine, '一个正常标题', ['xiaohongshu']);
-    let response = await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
-    let project = response.snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('in_review');
-    const variant = project.variants[0];
-
-    response = await engine.dispatch({
-      type: 'project.updateVariant',
-      payload: { projectId: id, variantId: variant.id, title: '' },
-    });
-    project = response.snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('needs_changes');
-    expect(project.review?.issues.some(issue => issue.code === 'missing_title')).toBe(true);
-    expect(response.snapshot.projects.find(item => item.id === id)!.approval).toBeNull();
-    await expect(engine.dispatch({ type: 'project.approve', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-
-    response = await engine.dispatch({
-      type: 'project.updateVariant',
-      payload: { projectId: id, variantId: variant.id, title: '短标题' },
-    });
-    project = response.snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('in_review');
-    expect(project.review?.issues.filter(issue => issue.level === 'error')).toEqual([]);
-
-    await engine.dispatch({ type: 'project.approve', payload: { projectId: id, note: '通过' } });
-    let snapshot = await engine.snapshot();
-    expect(snapshot.projects.find(item => item.id === id)?.status).toBe('approved');
-
-    response = await engine.dispatch({
-      type: 'project.updateMaster',
-      payload: { projectId: id, thesis: '改过判断以后，需要重新确认。', body: '这是修改后的母稿正文。' },
-    });
-    project = response.snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('needs_changes');
-    expect(project.review?.issues.some(issue => issue.code === 'stale_variant')).toBe(true);
-    expect(project.approval).toBeNull();
-    expect(project.exportId).toBeUndefined();
-    expect(project.review?.issues.some(issue => issue.code === 'empty_master')).toBe(false);
-
-    for (const variant of project.variants) {
-      response = await engine.dispatch({
-        type: 'project.regenerateVariant',
-        payload: { projectId: id, channelId: variant.channelId },
-      });
+    const saved = JSON.parse(await readFile(path.join(f.dir, 'studio.json'), 'utf8'));
+    expect(saved.version).toBe(6);
+    expect(saved.creations).toEqual([]);
+    expect(saved.executionCatalog).toBeUndefined();
+    for (const retired of ['projects', 'workflows', 'runs', 'models', 'activities', 'exports', 'media', 'launches']) {
+      expect(saved).not.toHaveProperty(retired);
     }
-    project = response.snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('in_review');
-    expect(project.review?.issues.some(issue => issue.code === 'stale_variant')).toBe(false);
-
-    response = await engine.dispatch({ type: 'project.review', payload: { projectId: id } });
-    expect(response.snapshot.projects.find(item => item.id === id)?.status).toBe('in_review');
-    await engine.dispatch({ type: 'project.approve', payload: { projectId: id } });
-    response = await engine.dispatch({ type: 'project.review', payload: { projectId: id } });
-    expect(response.snapshot.projects.find(item => item.id === id)?.status).toBe('approved');
-    const exported = await engine.dispatch({ type: 'project.export', payload: { projectId: id } });
-    expect((exported.result as any).exportId).toBeTruthy();
-    const reviewedAfterExport = await engine.dispatch({ type: 'project.review', payload: { projectId: id } });
-    expect(reviewedAfterExport.snapshot.projects.find(item => item.id === id)?.status).toBe('exported');
   });
 
-  it('supports request changes, re-review and idea edits', async () => {
-    const { engine } = await createEngine();
-    const id = await createProject(engine);
-    await expect(engine.dispatch({ type: 'project.review', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  it('snapshots are isolated clones and a new engine reloads persisted state', async () => {
+    const f = await fixture();
+    const first = await f.engine.snapshot();
+    first.roles[0].name = '被调用方改动';
+    first.skills[0].draft = '被改动';
+    first.channels[0].name = '改掉';
+    const second = await f.engine.snapshot();
+    expect(second.roles[0].name).toBe('大模型研究');
+    expect(second.skills[0].draft).toContain('链接要保留原始标题');
+    expect(second.channels[0].name).toBe('小红书图文');
 
-    let response = await engine.dispatch({
-      type: 'project.updateMaster',
-      payload: { projectId: id, title: '只改选题标题', brief: '新的简报', angle: '新的角度' },
-    });
-    let project = response.snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('idea');
-    expect(project.title).toBe('只改选题标题');
-    expect(project.angle).toBe('新的角度');
-
-    await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
-    response = await engine.dispatch({ type: 'project.requestChanges', payload: { projectId: id } });
-    project = response.snapshot.projects.find(item => item.id === id)!;
-    expect(project.status).toBe('needs_changes');
-    expect(project.approval).toBeNull();
-
-    response = await engine.dispatch({ type: 'project.review', payload: { projectId: id } });
-    expect(response.snapshot.projects.find(item => item.id === id)?.status).toBe('in_review');
-    await engine.dispatch({ type: 'project.requestChanges', payload: { projectId: id } });
-    await expect(engine.dispatch({ type: 'project.requestChanges', payload: { projectId: id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await f.engine.dispatch({ type: 'role.save', payload: { roleId: 'role-ai-product', description: '更新后的领域简介' } });
+    const reloaded = new StudioEngine({ rootDir: f.dir });
+    const after = await reloaded.snapshot();
+    expect(after.roles.find(role => role.id === 'role-ai-product')?.description).toBe('更新后的领域简介');
+    expect(after.settings.textModel).toEqual(TEST_TEXT_MODEL);
   });
 
-  it('validates inputs and unknown operations', async () => {
-    const { engine } = await createEngine();
-    await expect(engine.dispatch({ type: 'project.create', payload: { channelIds: ['xiaohongshu'] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'project.create', payload: { title: '没有渠道' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'project.create', payload: { title: '未知渠道', channelIds: ['nope'] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    const id = await createProject(engine);
-
-    await expect(engine.dispatch({ type: 'project.generate', payload: { projectId: id, channelIds: [] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'project.generate', payload: { projectId: id, channelIds: ['nope'] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-
-    await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
-    await expect(engine.dispatch({ type: 'project.updateVariant', payload: { projectId: id, variantId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'some.unknown.action', payload: {} })).rejects.toMatchObject({ code: 'UNKNOWN_ACTION' });
-
-    const deduped = await engine.dispatch({
-      type: 'project.create',
-      payload: { title: '去重渠道', brief: '', channelIds: ['x', 'x', 'bilibili'] },
-    });
-    const created = deduped.snapshot.projects.find(item => item.id === (deduped.result as any).projectId)!;
-    expect(created.channelIds).toEqual(['x', 'bilibili']);
+  it('serializes concurrent dispatches and snapshot waits for queued writes', async () => {
+    const f = await fixture();
+    await f.engine.snapshot();
+    const pending = f.engine.dispatch({ type: 'channel.save', payload: { name: '并发渠道', platform: '测试', format: '帖子', context: '读者喜欢短句。' } });
+    const snapshot = await f.engine.snapshot();
+    expect(snapshot.channels.some(channel => channel.name === '并发渠道')).toBe(true);
+    await pending;
+    const [a, b] = await Promise.all([
+      f.engine.dispatch({ type: 'channel.save', payload: { name: '并发 B', platform: 'X', format: '短帖', context: '直接。' } }),
+      f.engine.dispatch({ type: 'channel.save', payload: { name: '并发 C', platform: 'X', format: '短帖', context: '具体。' } }),
+    ]);
+    const after = await f.engine.snapshot();
+    expect(after.channels.some(channel => channel.name === '并发 B')).toBe(true);
+    expect(after.channels.some(channel => channel.name === '并发 C')).toBe(true);
+    expect(a.snapshot.channels).not.toBe(b.snapshot.channels);
   });
 
-  it('reads errors and exports consistently', async () => {
-    const { engine } = await createEngine();
-    await expect(engine.readExport('missing')).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    const error = new StudioError('测试错误', 'TEST');
-    expect(error.name).toBe('StudioError');
-    expect(error.code).toBe('TEST');
-    expect(errorMessage(error)).toBe('测试错误');
-    expect(errorMessage(new Error('普通错误'))).toBe('普通错误');
-    expect(errorMessage('字符串错误')).toBe('字符串错误');
+  it('uses an injected makeId and default makeId when saving new records', async () => {
+    const rootDir = await freshRoot();
+    let seq = 0;
+    const engine = new StudioEngine({ rootDir, makeId: prefix => `${prefix}_${++seq}` });
+    const role = await resultOf<{ roleId: string }>(engine, 'role.save', { name: '新领域', description: '', instructions: '你是这个领域的主理人。' });
+    expect(role.roleId).toBe('role_1');
+    const channel = await resultOf<{ channelId: string }>(engine, 'channel.save', { name: '新渠道', platform: '平台', format: '文章', context: '写长文。' });
+    expect(channel.channelId).toBe('channel_2');
+    const root2 = await freshRoot();
+    const defaultEngine = new StudioEngine({ rootDir: root2 });
+    const snapshot = await defaultEngine.snapshot();
+    expect(snapshot.version).toBe(6);
+  });
+
+  it('reports corrupt state with stable codes and rejects v5 data without migration', async () => {
+    const malformed = await freshRoot();
+    await writeFile(path.join(malformed, 'studio.json'), '{bad json', 'utf8');
+    await expect(new StudioEngine({ rootDir: malformed }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+
+    const oldRoot = await freshRoot();
+    await writeFile(path.join(oldRoot, 'studio.json'), JSON.stringify({ version: 5, roles: [], skills: [], channels: [], models: [], workflows: [], settings: { textModel: null }, projects: [], runs: [], activities: [], exports: [], media: [] }), 'utf8');
+    await expect(new StudioEngine({ rootDir: oldRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE', message: expect.stringContaining('结构不受支持') });
+
+    const unreadable = await freshRoot();
+    await mkdir(path.join(unreadable, 'studio.json'));
+    await expect(new StudioEngine({ rootDir: unreadable }).snapshot()).rejects.toMatchObject({ code: 'IO_ERROR' });
+  });
+
+  it('rejects structurally invalid v6 files across every collection', async () => {
+    const now = '2026-03-03T08:00:00.000Z';
+    const valid = createSeedData(now);
+    const badVariants: any[] = [];
+    const push = (mutate: (draft: any) => void) => { const draft = structuredClone(valid as any); mutate(draft); badVariants.push(draft); };
+    push(draft => { draft.version = 5; });
+    push(draft => { draft.roles = {}; });
+    push(draft => { delete draft.roles[0].description; });
+    push(draft => { draft.roles[0].skillIds = [42]; });
+    push(draft => { draft.roles[0].execution.agentId = 42; });
+    push(draft => { draft.roles[0].updatedAt = null; });
+    push(draft => { draft.skills = {}; });
+    push(draft => { delete draft.skills[0].draft; });
+    push(draft => { draft.skills[0].stableHistory = ['1']; });
+    push(draft => { draft.skills[0].versions[0].note = 7; });
+    push(draft => { draft.channels = {}; });
+    push(draft => { delete draft.channels[0].context; });
+    push(draft => { delete draft.channels[0].updatedAt; });
+    push(draft => { draft.creations = {}; });
+    push(draft => { draft.creations = [{ id: 'c', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now, executionSessionId: 3 }]; });
+    push(draft => { draft.creations = [{ id: 'c', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: null, brief: { title: 't', content: 'x' }, createdAt: now, updatedAt: now }]; });
+    push(draft => { draft.creations = [{ id: 'c', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now, executedAt: 42 }]; });
+    push(draft => { draft.settings = {}; });
+    push(draft => { draft.settings = { textModel: { provider: 'p', model: 'm' } }; });
+    push(draft => { draft.settings = { textModel: 'test' }; });
+    push(draft => { draft.settings = null; });
+    for (const variant of badVariants) {
+      const root = await freshRoot();
+      await writeFile(path.join(root, 'studio.json'), JSON.stringify(variant), 'utf8');
+      await expect(new StudioEngine({ rootDir: root }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    }
+  });
+
+  it('accepts optional creation fields and a null text model when loading valid state', async () => {
+    const now = '2026-03-03T08:00:00.000Z';
+    const data: any = createSeedData(now);
+    data.settings.textModel = null;
+    data.creations = [
+      { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
+      { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: null, executedAt: now },
+    ];
+    const root = await freshRoot();
+    await writeFile(path.join(root, 'studio.json'), JSON.stringify(data), 'utf8');
+    const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
+    expect(snapshot.creations).toHaveLength(2);
+    expect(snapshot.settings.textModel).toBeNull();
+  });
+
+  it('reports execution catalog failures without breaking the snapshot', async () => {
+    const rootDir = await freshRoot();
+    const unavailable = new StudioEngine({ rootDir });
+    expect((await unavailable.snapshot()).executionCatalog?.environments[0]).toMatchObject({ available: false });
+    const throwing = new StudioEngine({ rootDir: await freshRoot(), execution: { async catalog() { throw new Error('目录炸了'); } } });
+    const catalog = (await throwing.snapshot()).executionCatalog!;
+    expect(catalog.environments[0].available).toBe(false);
+    expect(catalog.environments[0].message).toContain('目录炸了');
+  });
+
+  it('applies optional execution catalog from a bridge', async () => {
+    const { engine } = await manualEngine({ execution: deterministicExecutionBridge() });
+    const snapshot = await engine.snapshot();
+    expect(snapshot.executionCatalog?.environments[0].available).toBe(true);
   });
 });
 
-describe('Skill and role lifecycle', () => {
-  it('saves drafts, publishes versions, rolls back and validates comparison requests', async () => {
-    const { engine } = await createEngine();
-    let snapshot = await engine.snapshot();
-    const seeded = snapshot.skills.find(skill => skill.id === 'skill-xhs-voice')!;
-    expect(seeded.draft).not.toBe(seeded.versions[0].content);
+describe('StudioEngine model, role and channel operations', () => {
+  it('reads model catalog, handles missing/throwing catalog bridges and saves text model', async () => {
+    const { engine } = await manualEngine();
+    expect(await resultOf(engine, 'model.catalog', {})).toMatchObject({ available: false, providers: [] });
+    const { engine: llmEngine } = await manualEngine({ llm: deterministicLlm() });
+    expect((await resultOf<any>(llmEngine, 'model.catalog', {})).providers[0].id).toBe('test');
+    const { engine: throwing } = await manualEngine({ llm: { async catalog() { throw new Error('目录失败'); } } });
+    await expect(throwing.dispatch({ type: 'model.catalog' })).rejects.toThrow('目录失败');
+    expect(await resultOf(throwing, 'model.text.save', { provider: 'p', model: 'm' })).toEqual({ textModel: { provider: 'p', model: 'm', label: 'm' } });
+    await expect(resultOf(throwing, 'model.text.save', { provider: ' ', model: 'm' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(throwing, 'model.text.save', { provider: 'p', model: '' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
 
-    let response = await engine.dispatch({ type: 'skill.publish', payload: { skillId: seeded.id, note: '发布语感更新' } });
-    let skill = response.snapshot.skills.find(item => item.id === seeded.id)!;
-    expect(skill.stableVersion).toBe(2);
-    expect(skill.stableHistory).toEqual([1, 2]);
-    expect(skill.versions.at(-1)).toMatchObject({ version: 2, note: '发布语感更新' });
-    await expect(engine.dispatch({ type: 'skill.publish', payload: { skillId: seeded.id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-
-    response = await engine.dispatch({ type: 'skill.rollback', payload: { skillId: seeded.id } });
-    skill = response.snapshot.skills.find(item => item.id === seeded.id)!;
-    expect(skill.stableVersion).toBe(1);
-    expect(skill.draft).toBe(skill.versions[0].content);
-    await expect(engine.dispatch({ type: 'skill.rollback', payload: { skillId: seeded.id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-
-    await expect(engine.dispatch({ type: 'skill.saveDraft', payload: { skillId: seeded.id, content: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    response = await engine.dispatch({ type: 'skill.saveDraft', payload: { skillId: seeded.id, content: '新的草稿内容' } });
-    skill = response.snapshot.skills.find(item => item.id === seeded.id)!;
-    expect(skill.draft).toBe('新的草稿内容');
-    expect(skill.stableVersion).toBe(1);
-    response = await engine.dispatch({ type: 'skill.publish', payload: { skillId: seeded.id } });
-    skill = response.snapshot.skills.find(item => item.id === seeded.id)!;
-    expect(skill.stableVersion).toBe(3);
-    expect(skill.versions.at(-1)?.note).toBe('发布新版本');
-    const compared = await resultOf<Record<string, any>>(engine, 'skill.compare', {
-      skillId: seeded.id, input: '比较历史版本', a: 1, b: 2, judge: false,
+  it('creates, updates and deletes domain roles with validation', async () => {
+    const f = await fixture();
+    const created = await resultOf<{ roleId: string; revision: number }>(f.engine, 'role.save', {
+      name: '  数据工程  ',
+      description: '把数据平台的工程实践写清楚。',
+      instructions: '你是数据工程领域的主理人。',
+      skillIds: ['skill-source-check', 'skill-source-check', 'skill-review-gate', 42],
+      execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
-    expect(compared.candidates.a).toMatchObject({ label: '历史版本 v1', version: 1 });
-    expect(compared.candidates.b).toMatchObject({ label: '历史版本 v2', version: 2 });
-
-    await expect(engine.dispatch({ type: 'skill.saveDraft', payload: { skillId: 'nope', content: 'x' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'skill.publish', payload: { skillId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'skill.rollback', payload: { skillId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'nope', input: '样例' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    snapshot = await engine.snapshot();
-    expect(snapshot.skills.find(item => item.id === seeded.id)?.draft).toBe('新的草稿内容');
-  });
-
-  it('validates Skill comparison input, candidates and base version fields', async () => {
-    const { engine } = await createEngine();
-    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-xhs-voice', input: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-xhs-voice', input: '测试', a: 'stable', b: 'stable' } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-xhs-voice', input: '测试', a: 999 } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-xhs-voice', input: '测试', b: 'not-a-version' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-  });
-
-  it('creates, updates and deletes custom Skills while protecting initial media and bound Skills', async () => {
-    const { engine } = await createEngine();
-    const created = await resultOf<{ skillId: string }>(engine, 'skill.create', {
-      name: '事实核查',
-      category: '编辑方法',
-      description: '核查事实与观点的边界。',
-      content: '# 事实核查\n- 先确认来源。',
+    expect(created).toMatchObject({ revision: 1 });
+    const createdRole = (await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!;
+    expect(createdRole).toMatchObject({
+      name: '数据工程', description: '把数据平台的工程实践写清楚。', instructions: '你是数据工程领域的主理人。',
+      skillIds: ['skill-source-check', 'skill-review-gate'], execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
-    let snapshot = await engine.snapshot();
-    let skill = snapshot.skills.find(item => item.id === created.skillId)!;
-    expect(skill).toMatchObject({
-      name: '事实核查', category: '编辑方法', description: '核查事实与观点的边界。',
-      stableVersion: 1, stableHistory: [1], draft: '# 事实核查\n- 先确认来源。',
+
+    const updated = await resultOf<{ revision: number }>(f.engine, 'role.save', {
+      id: created.roleId, description: '新的简介', execution: { agentId: '   ' }, skillIds: [],
     });
-    expect(skill.versions).toHaveLength(1);
-    expect(skill.versions[0].note).toBe('初始版本');
+    expect(updated.revision).toBe(2);
+    const afterUpdate = (await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!;
+    expect(afterUpdate).toMatchObject({ name: '数据工程', description: '新的简介', instructions: '你是数据工程领域的主理人。', skillIds: [], execution: { environmentId: 'dsh', agentId: null } });
+    const longDescription = '长'.repeat(200);
+    await resultOf(f.engine, 'role.save', { roleId: created.roleId, description: longDescription });
+    expect((await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!.description).toHaveLength(160);
 
-    await resultOf(engine, 'skill.update', { id: skill.id, name: '事实核查 2', description: '更新后的说明', category: '审稿' });
-    snapshot = await engine.snapshot();
-    skill = snapshot.skills.find(item => item.id === created.skillId)!;
-    expect(skill).toMatchObject({ name: '事实核查 2', description: '更新后的说明', category: '审稿' });
-    await resultOf(engine, 'skill.update', { skillId: skill.id });
-    await resultOf(engine, 'skill.update', { skillId: skill.id, category: '' });
-    snapshot = await engine.snapshot();
-    expect(snapshot.skills.find(item => item.id === skill.id)!.category).toBe('自定义');
+    await expect(resultOf(f.engine, 'role.save', { description: '缺名称' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'role.save', { name: '缺设定' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'role.save', { name: '坏 Skill', instructions: 'x', skillIds: ['missing'] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'role.save', { name: '坏环境', instructions: 'x', execution: { environmentId: 'claude-code', agentId: null } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'role.save', { name: '坏 Agent', instructions: 'x', execution: { agentId: 'a'.repeat(121) } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'role.save', { roleId: 'role_missing', name: '更新不存在' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
-    await expect(engine.dispatch({ type: 'skill.update', payload: { id: 'nope', name: 'x' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(engine.dispatch({ type: 'skill.update', payload: { id: skill.id, name: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'skill.create', payload: { name: '缺内容' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(engine.dispatch({ type: 'skill.delete', payload: { skillId: 'skill-source-check' } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    const initialMedia = snapshot.skills.find(item => Boolean(item.media))!;
-    await expect(engine.dispatch({ type: 'skill.delete', payload: { skillId: initialMedia.id } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await expect(engine.dispatch({ type: 'skill.delete', payload: { skillId: 'nope' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await resultOf(engine, 'skill.delete', { skillId: skill.id });
-    expect((await engine.snapshot()).skills.some(item => item.id === skill.id)).toBe(false);
+    await resultOf(f.engine, 'role.delete', { roleId: created.roleId });
+    expect((await f.engine.snapshot()).roles.some(role => role.id === created.roleId)).toBe(false);
+    await expect(resultOf(f.engine, 'role.delete', { roleId: created.roleId })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(resultOf(f.engine, 'role.delete', {})).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    // Leave exactly one and then refuse to delete the final role.
+    const initial = (await f.engine.snapshot()).roles;
+    for (const role of initial.slice(1)) await resultOf(f.engine, 'role.delete', { roleId: role.id });
+    await expect(resultOf(f.engine, 'role.delete', { roleId: initial[0].id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
-  it('rejects an unsafe export filename from a tampered local record', async () => {
-    const { engine, rootDir } = await createEngine();
-    const id = await createProject(engine);
-    await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
-    await engine.dispatch({ type: 'project.approve', payload: { projectId: id } });
-    const exported = await engine.dispatch({ type: 'project.export', payload: { projectId: id } });
-    const exportId = (exported.result as any).exportId;
-    const file = path.join(rootDir, 'studio.json');
-    const data = JSON.parse(await readFile(file, 'utf8'));
-    data.exports[0].fileName = '../evil.json';
-    await writeFile(file, JSON.stringify(data), 'utf8');
-    const second = new StudioEngine({ rootDir });
-    await expect(second.readExport(exportId)).rejects.toMatchObject({ message: '导出文件名不安全。' });
+  it('creates, updates and deletes channels while keeping the last channel', async () => {
+    const f = await fixture();
+    const created = await resultOf<{ channelId: string; revision: number }>(f.engine, 'channel.save', {
+      name: '  公众号深度  ', platform: '微信公众号', format: '长文', context: '读者愿意读完整论证。', color: '#123456',
+    });
+    expect(created.revision).toBe(1);
+    const saved = (await f.engine.snapshot()).channels.find(channel => channel.id === created.channelId)!;
+    expect(saved).toMatchObject({ name: '公众号深度', platform: '微信公众号', format: '长文', context: '读者愿意读完整论证。', color: '#123456' });
+    const updated = await resultOf<{ revision: number }>(f.engine, 'channel.save', { channelId: created.channelId, name: '新名字', color: '   ' });
+    expect(updated.revision).toBe(2);
+    const afterUpdate = (await f.engine.snapshot()).channels.find(channel => channel.id === created.channelId)!;
+    expect(afterUpdate).toMatchObject({ name: '新名字', platform: '微信公众号', color: '#123456' });
 
-    data.exports[0].fileName = `${exportId}.json`;
-    data.exports[0].publishFiles[0].fileName = '../evil.txt';
-    await writeFile(file, JSON.stringify(data), 'utf8');
-    const third = new StudioEngine({ rootDir });
-    await expect(third.readExportFile(exportId, 'manifest')).rejects.toMatchObject({ message: '导出文件名不安全。' });
+    await expect(resultOf(f.engine, 'channel.save', { platform: 'x', format: 'x', context: 'x' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'channel.save', { name: 'x', platform: 'x', format: 'x', context: 'x', id: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(resultOf(f.engine, 'channel.save', { name: ' ', platform: 'x', format: 'x', context: 'x' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await resultOf(f.engine, 'channel.delete', { channelId: created.channelId });
+    await expect(resultOf(f.engine, 'channel.delete', { channelId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(resultOf(f.engine, 'channel.delete', {})).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    const rest = (await f.engine.snapshot()).channels;
+    for (const channel of rest.slice(1)) await resultOf(f.engine, 'channel.delete', { channelId: channel.id });
+    await expect(resultOf(f.engine, 'channel.delete', { channelId: rest[0].id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
-  it('reports a missing publish file without falling back to the JSON bundle', async () => {
-    const { engine, rootDir } = await createEngine();
-    const id = await createProject(engine);
-    await engine.dispatch({ type: 'project.generate', payload: { projectId: id } });
-    await engine.dispatch({ type: 'project.approve', payload: { projectId: id } });
-    const exported = await engine.dispatch({ type: 'project.export', payload: { projectId: id } });
-    const exportId = (exported.result as any).exportId;
-    const record = (await engine.snapshot()).exports.find(item => item.id === exportId)!;
-    const manifest = record.publishFiles!.find(file => file.kind === 'manifest')!;
-    await rm(path.join(rootDir, 'exports', manifest.fileName));
-    await expect(engine.readExportFile(exportId, 'manifest')).rejects.toMatchObject({ code: 'NOT_FOUND', message: '发布文件不存在。' });
+  it('rejects unknown actions and preserves state on failed dispatch', async () => {
+    const f = await fixture();
+    const before = await f.engine.snapshot();
+    await expect(f.engine.dispatch({ type: 'project.create', payload: {} })).rejects.toMatchObject({ code: 'UNKNOWN_ACTION' });
+    await expect(f.engine.dispatch({ type: 'role.save', payload: { name: '', instructions: '' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(await f.engine.snapshot()).toEqual(before);
+    expect(errorMessage(new Error('boom'))).toBe('boom');
+    expect(errorMessage('plain')).toBe('plain');
+  });
+});
+
+describe('StudioEngine Skill lifecycle and Agent save path', () => {
+  it('publishes a draft, tracks history and rolls back to the previous stable version', async () => {
+    const f = await fixture();
+    const before = (await f.engine.snapshot()).skills.find(skill => skill.id === 'skill-source-check')!;
+    const published = await resultOf<{ version: number }>(f.engine, 'skill.publish', { skillId: before.id });
+    expect(published.version).toBe(2);
+    let saved = (await f.engine.snapshot()).skills.find(skill => skill.id === before.id)!;
+    expect(saved).toMatchObject({ stableVersion: 2, stableHistory: [1, 2] });
+    expect(saved.versions.map(version => version.version)).toEqual([1, 2]);
+    expect(saved.versions[1].note).toBe('发布新版本');
+    expect(saved.versions[1].content).toBe(saved.draft);
+    await expect(resultOf(f.engine, 'skill.publish', { skillId: before.id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    const notePublished = await resultOf<{ version: number }>(f.engine, 'skill.agentSave', { skillId: before.id, content: `${before.draft}\n5. 增加可核对的时间。`, description: '更新说明' });
+    expect(notePublished).toEqual({ skillId: before.id, created: false });
+    await resultOf(f.engine, 'skill.publish', { skillId: before.id, note: ' 加入时间线 ' });
+    saved = (await f.engine.snapshot()).skills.find(skill => skill.id === before.id)!;
+    expect(saved.versions[2].note).toBe('加入时间线');
+
+    const rollback = await resultOf<{ version: number }>(f.engine, 'skill.rollback', { skillId: before.id });
+    expect(rollback.version).toBe(2);
+    saved = (await f.engine.snapshot()).skills.find(skill => skill.id === before.id)!;
+    expect(saved.stableVersion).toBe(2);
+    expect(saved.stableHistory).toEqual([1, 2]);
+    expect(saved.draft).toBe(saved.versions.find(version => version.version === 2)!.content);
+    await resultOf(f.engine, 'skill.rollback', { skillId: before.id });
+    await expect(resultOf(f.engine, 'skill.rollback', { skillId: before.id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(resultOf(f.engine, 'skill.publish', { skillId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(resultOf(f.engine, 'skill.publish', {})).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('refuses to delete a Skill bound to a role and allows deleting an unbound Skill', async () => {
+    const f = await fixture();
+    await expect(resultOf(f.engine, 'skill.delete', { skillId: 'skill-source-check' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', skillIds: [] });
+    await resultOf(f.engine, 'role.save', { roleId: 'role-cloud-native', skillIds: [] });
+    await resultOf(f.engine, 'role.save', { roleId: 'role-ai-product', skillIds: [] });
+    await resultOf(f.engine, 'role.save', { roleId: 'role-software-architecture', skillIds: [] });
+    const created = await resultOf<{ skillId: string }>(f.engine, 'skill.agentSave', { name: '新方法', description: '说明', category: '写作', content: '# 新方法\n\n- 先问目标。' });
+    await resultOf(f.engine, 'skill.delete', { skillId: created.skillId });
+    expect((await f.engine.snapshot()).skills.some(skill => skill.id === created.skillId)).toBe(false);
+    await expect(resultOf(f.engine, 'skill.delete', { skillId: created.skillId })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('agentSave creates a stable v1 Skill and later only rewrites its draft', async () => {
+    const f = await fixture();
+    const created = await resultOf<{ skillId: string; created: boolean }>(f.engine, 'skill.agentSave', {
+      name: ' 读者问题清单 ', description: '用五个问题检查文章是否值得写。', category: '', content: '# 读者问题清单\n\n1. 这能解决谁的什么问题？',
+    });
+    expect(created.created).toBe(true);
+    let saved = (await f.engine.snapshot()).skills.find(skill => skill.id === created.skillId)!;
+    expect(saved).toMatchObject({
+      name: '读者问题清单', description: '用五个问题检查文章是否值得写。', category: '自定义', icon: 'skill', stableVersion: 1,
+      versions: [{ version: 1, content: '# 读者问题清单\n\n1. 这能解决谁的什么问题？', note: '由 Agent 创建' }], stableHistory: [1],
+    });
+    const updated = await resultOf<{ created: boolean }>(f.engine, 'skill.agentSave', {
+      skillId: created.skillId, content: '# 读者问题清单\n\n1. 这能解决谁的什么问题？\n2. 为什么现在重要？', name: '新名称', description: '新说明', category: '核实',
+    });
+    expect(updated.created).toBe(false);
+    saved = (await f.engine.snapshot()).skills.find(skill => skill.id === created.skillId)!;
+    expect(saved).toMatchObject({ name: '新名称', description: '新说明', category: '核实', stableVersion: 1 });
+    expect(saved.draft).toContain('为什么现在重要');
+    expect(saved.versions[0].content).not.toContain('为什么现在重要');
+    await resultOf(f.engine, 'skill.agentSave', { skillId: created.skillId, content: '仅正文' });
+    saved = (await f.engine.snapshot()).skills.find(skill => skill.id === created.skillId)!;
+    expect(saved.name).toBe('新名称');
+    expect(saved.category).toBe('核实');
+    await expect(resultOf(f.engine, 'skill.agentSave', { skillId: created.skillId, content: '仅正文', name: '' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    await expect(resultOf(f.engine, 'skill.agentSave', { content: 'x' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'skill.agentSave', { name: '缺正文' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'skill.agentSave', { skillId: 'missing', content: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('StudioEngine two-stage creation: brief then confirmed execution', () => {
+  it('starts a real-session brief launch, records context and passes role/skills/channels', async () => {
+    const f = await fixture();
+    const idea = '  想写一篇关于上下文工程的文章。\n背景：团队上下文越来越长。\n方向：讲清楚取舍。  ';
+    const result = await startBrief(f, { idea, roleId: 'role-cloud-native', channelIds: ['x', 'x', 'bilibili', 'missing-throw'] }).catch((error: any) => error);
+    // Unknown channel is rejected before launching.
+    expect(result).toMatchObject({ code: 'VALIDATION_ERROR' });
+    const ok = await startBrief(f, { idea, roleId: 'role-cloud-native', channelIds: ['x', 'x', 'bilibili'] });
+    expect(ok.sessionId).toBeTruthy();
+    const snapshot = await f.engine.snapshot();
+    const record = snapshot.creations.find(item => item.id === ok.creationId)!;
+    expect(record).toMatchObject({
+      idea: idea.trim(), roleId: 'role-cloud-native', roleName: '云原生技术',
+      channelIds: ['x', 'bilibili'], channelNames: ['X thread', 'B 站视频策划'],
+      briefSessionId: ok.sessionId, briefAgentPreset: 'writer', brief: null,
+    });
+    expect(record.executionSessionId).toBeUndefined();
+    expect(record.updatedAt).toBe(record.createdAt);
+    expect(f.sessions.briefLaunches).toHaveLength(1);
+    const call = f.sessions.briefLaunches[0];
+    expect(call.idea).toBe(idea.trim());
+    expect(call.role.id).toBe('role-cloud-native');
+    expect(call.skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice', 'skill-review-gate', 'skill-cover-brief', 'skill-video-outline']);
+    expect(call.channels.map(channel => channel.id)).toEqual(['x', 'bilibili']);
+    expect(call).toMatchObject({ provider: 'test', model: 'deterministic', agentPreset: null });
+  });
+
+  it('validates brief launch inputs before calling the session bridge', async () => {
+    const f = await fixture();
+    await expect(startBrief(f, { idea: '   ' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(startBrief(f, { roleId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(startBrief(f, { channelIds: [] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(startBrief(f, { channelIds: ['missing'] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(f.sessions.briefLaunches).toHaveLength(0);
+
+    const root = await freshRoot();
+    const noModel = new StudioEngine({ rootDir: root, agentSessions: deterministicAgentSessions() });
+    await expect(resultOf(noModel, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] })).rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
+    await configureTestModel(noModel);
+    // Now remove bridge by creating an engine without one.
+    const root2 = await freshRoot();
+    const noBridge = new StudioEngine({ rootDir: root2 });
+    await configureTestModel(noBridge);
+    await expect(resultOf(noBridge, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+  });
+
+  it('maps native brief launch errors to stable codes and writes no creation on failure', async () => {
+    const f = await fixture();
+    const before = await f.engine.snapshot();
+    f.sessions.launchBrief = async () => { throw new AgentSessionError('preset 不可用', 'AGENT_PRESET_UNAVAILABLE'); };
+    await expect(startBrief(f)).rejects.toMatchObject({ code: 'AGENT_PRESET_UNAVAILABLE', message: 'preset 不可用' });
+    f.sessions.launchBrief = async () => { throw new Error('崩溃'); };
+    await expect(startBrief(f)).rejects.toMatchObject({ code: 'MODEL_ERROR', message: expect.stringContaining('崩溃') });
+    expect((await f.engine.snapshot()).creations).toEqual(before.creations);
+  });
+
+  it('saves Agent-submitted task briefs through the session id and supports updates', async () => {
+    const f = await fixture();
+    const started = await startBrief(f);
+    const submitted = await resultOf<{ creationId: string; title: string }>(f.engine, 'brief.submit', {
+      sessionId: started.sessionId, title: '  上下文工程不是拼提示词  ', content: '  # 任务书\n\n背景与目标……  ',
+    });
+    expect(submitted).toEqual({ creationId: started.creationId, title: '上下文工程不是拼提示词' });
+    let record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
+    expect(record.brief).toMatchObject({ title: '上下文工程不是拼提示词', content: '# 任务书\n\n背景与目标……' });
+    expect(record.brief?.submittedAt).toBe(record.updatedAt);
+    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '更新后的标题', content: '更新后的内容' });
+    record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
+    expect(record.brief).toMatchObject({ title: '更新后的标题', content: '更新后的内容' });
+
+    await expect(resultOf(f.engine, 'brief.submit', { sessionId: 'not-our-session', title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: ' ', content: 'c' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: 't', content: ' ' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'brief.submit', { title: 't', content: 'c' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('does not start execution until the user confirms, and uses the edited brief plus current role/skills', async () => {
+    const f = await fixture();
+    const started = await startBrief(f);
+    expect(f.sessions.executionLaunches).toHaveLength(0);
+    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '原任务书', content: '原任务书正文' });
+    expect(f.sessions.executionLaunches).toHaveLength(0);
+
+    // Changes after the brief was generated must be reflected in the execution context.
+    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', instructions: '更新后的领域设定。', execution: { agentId: 'researcher' } });
+    await resultOf(f.engine, 'skill.agentSave', { skillId: 'skill-source-check', content: '# 来源核查\n\n新的稳定核查方法。' });
+    await resultOf(f.engine, 'skill.publish', { skillId: 'skill-source-check', note: '确认后的版本' });
+
+    const executed = await resultOf<{ creationId: string; sessionId: string }>(f.engine, 'creation.execute', {
+      creationId: started.creationId, title: '我改过的任务书', content: '我确认并修改后的任务书正文。',
+    });
+    expect(executed.creationId).toBe(started.creationId);
+    expect(executed.sessionId).toMatch(/^creator-studio-test-/);
+    const record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
+    expect(record).toMatchObject({
+      brief: { title: '我改过的任务书', content: '我确认并修改后的任务书正文。' },
+      executionSessionId: executed.sessionId, executionAgentPreset: 'researcher',
+    });
+    expect(record.executedAt).toBeTruthy();
+    expect(f.sessions.executionLaunches).toHaveLength(1);
+    const call = f.sessions.executionLaunches[0];
+    expect(call.brief).toEqual({ title: '我改过的任务书', content: '我确认并修改后的任务书正文。' });
+    expect(call.idea).toContain('上下文工程');
+    expect(call.role.instructions).toBe('更新后的领域设定。');
+    expect(call.role.execution.agentId).toBe('researcher');
+    expect(call.skills.find(skill => skill.id === 'skill-source-check')?.stableVersion).toBe(2);
+    expect(call.provider).toBe('test');
+    expect(call.agentPreset).toBe('researcher');
+
+    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '再次', content: '再次' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '再改', content: '再改' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
+
+  it('validates execution inputs and handles missing role/channel/model/bridge', async () => {
+    const f = await fixture();
+    const started = await startBrief(f);
+    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '任务书', content: '任务书正文' });
+    await expect(resultOf(f.engine, 'creation.execute', { creationId: 'missing', title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: ' ', content: 'c' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: 't', content: '' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'creation.execute', { title: 't', content: 'c' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    // A separate creation whose role is deleted later cannot execute.
+    const second = await startBrief(f, { roleId: 'role-software-architecture' });
+    await resultOf(f.engine, 'role.delete', { roleId: 'role-software-architecture' });
+    await expect(resultOf(f.engine, 'creation.execute', { creationId: second.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    // Delete a channel selected by a third creation after starting it.
+    const third = await startBrief(f, { roleId: 'role-ai-product', channelIds: ['bilibili'] });
+    await resultOf(f.engine, 'channel.delete', { channelId: 'bilibili' });
+    await expect(resultOf(f.engine, 'creation.execute', { creationId: third.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    // Model missing at confirm time.
+    await resultOf(f.engine, 'model.text.save', { provider: 'x', model: 'y' });
+    const root = await freshRoot();
+    const base = await startBrief(f);
+    await f.engine.dispatch({ type: 'model.text.save', payload: { ...TEST_TEXT_MODEL } });
+    // Use a separate engine file to test no model at confirm.
+    const noModelRoot = await freshRoot();
+    const noModel = new StudioEngine({ rootDir: noModelRoot, agentSessions: deterministicAgentSessions() });
+    await configureTestModel(noModel);
+    const noModelStart = await resultOf<any>(noModel, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] });
+    const saved = JSON.parse(await readFile(path.join(noModelRoot, 'studio.json'), 'utf8'));
+    saved.settings.textModel = null;
+    await writeFile(path.join(noModelRoot, 'studio.json'), JSON.stringify(saved), 'utf8');
+    const noModelReloaded = new StudioEngine({ rootDir: noModelRoot, agentSessions: deterministicAgentSessions() });
+    await expect(resultOf(noModelReloaded, 'creation.execute', { creationId: noModelStart.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
+
+    // Bridge missing at confirm time.
+    const root2 = await freshRoot();
+    const bridgeEngine = new StudioEngine({ rootDir: root2, agentSessions: deterministicAgentSessions() });
+    await configureTestModel(bridgeEngine);
+    const started2 = await resultOf<any>(bridgeEngine, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] });
+    const raw = JSON.parse(await readFile(path.join(root2, 'studio.json'), 'utf8'));
+    const withoutBridge = new StudioEngine({ rootDir: root2 });
+    await expect(resultOf(withoutBridge, 'creation.execute', { creationId: started2.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    expect(raw.creations).toHaveLength(1);
+    expect(root).toBeTruthy();
+    expect(base).toBeTruthy();
+    expect(root2).toBeTruthy();
+  });
+
+  it('maps execution launch errors and leaves the creation ready for retry', async () => {
+    const f = await fixture();
+    const started = await startBrief(f);
+    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '任务书', content: '正文' });
+    f.sessions.launchExecution = async () => { throw new AgentSessionError('首轮启动失败', 'SESSION_START_FAILED'); };
+    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '任务书', content: '正文' })).rejects.toMatchObject({ code: 'SESSION_START_FAILED' });
+    f.sessions.launchExecution = async () => { throw new Error('连接中断'); };
+    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '任务书', content: '正文' })).rejects.toMatchObject({ code: 'MODEL_ERROR' });
+    const record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
+    expect(record.executionSessionId).toBeUndefined();
+    expect(record.brief).toBeTruthy();
+  });
+
+  it('starts a Skill authoring session for new and existing Skills and maps errors', async () => {
+    const f = await fixture();
+    const newSession = await resultOf<any>(f.engine, 'skill.authoring.start', {});
+    expect(newSession.sessionId).toMatch(/^creator-studio-test-/);
+    expect(newSession.skillId).toBeUndefined();
+    expect(f.sessions.authoringLaunches[0].skill).toBeUndefined();
+    expect(f.sessions.authoringLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic', agentPreset: null });
+
+    const existing = await resultOf<any>(f.engine, 'skill.authoring.start', { skillId: 'skill-xhs-voice' });
+    expect(existing.skillId).toBe('skill-xhs-voice');
+    expect(f.sessions.authoringLaunches[1].skill?.name).toBe('小红书语感');
+    await expect(resultOf(f.engine, 'skill.authoring.start', { id: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    f.sessions.launchSkillAuthoring = async () => { throw new AgentSessionError('暂无模型', 'MODEL_UNAVAILABLE'); };
+    await expect(resultOf(f.engine, 'skill.authoring.start', {})).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    f.sessions.launchSkillAuthoring = async () => { throw new Error('无法启动'); };
+    await expect(resultOf(f.engine, 'skill.authoring.start', {})).rejects.toMatchObject({ code: 'MODEL_ERROR' });
+
+    const root = await freshRoot();
+    const noModel = new StudioEngine({ rootDir: root, agentSessions: deterministicAgentSessions() });
+    await expect(resultOf(noModel, 'skill.authoring.start', {})).rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
+    await configureTestModel(noModel);
+    const root2 = await freshRoot();
+    const noBridge = new StudioEngine({ rootDir: root2 });
+    await configureTestModel(noBridge);
+    await expect(resultOf(noBridge, 'skill.authoring.start', {})).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
   });
 });

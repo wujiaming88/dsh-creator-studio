@@ -29,80 +29,51 @@ const colorContracts = [
   ['send-blue', '#518dd2', '--cs-blue: #518dd2;'],
 ] as const;
 
+/** v0.3 real-window screenshots, cropped to the 雕龙阁 region only. */
 const pageScreenshots = [
-  'overview.png',
-  'content.png',
-  'content-detail.png',
-  'content-detail-channel.png',
-  'flows.png',
-  'roles.png',
-  'skills.png',
-  'skill-preview.png',
-  'skills-media.png',
-  'skill-media-image.png',
-  'skill-media-video.png',
-  'skill-media-audio.png',
-  'skill-media-3d.png',
-  'new-project-modal.png',
-  'capabilities.png',
-  'model-modal.png',
-  'acceptance-dsh-generated.png',
-  'acceptance-stale-master.png',
-  'acceptance-one-channel-regenerated.png',
-  'acceptance-review-restored.png',
-  'acceptance-approved.png',
-  'acceptance-exported.png',
-  'acceptance-publish-files.png',
-  'acceptance-skill-draft.png',
-  'acceptance-skill-published.png',
-  'acceptance-skill-rolledback.png',
-  'acceptance-workflow-saved.png',
-  'acceptance-role-saved.png',
-  'acceptance-local-engine.png',
-  'acceptance-local-project.png',
-  'acceptance-workbench.png',
-  'acceptance-assets.png',
-  'acceptance-assets-bound.png',
-  'acceptance-channel-assets.png',
-  'acceptance-asset-export.png',
-  'acceptance-content-library.png',
-  'acceptance-content-board.png',
-  'acceptance-flows-chips.png',
-  'acceptance-roles-compact.png',
-  'acceptance-skills-filter.png',
-  'acceptance-models-channels.png',
-  'acceptance-legacy-content.png',
-  'acceptance-execution-workbench.png',
-  'acceptance-execution-environments.png',
-  'acceptance-roles-execution.png',
-  'acceptance-role-editor-execution.png',
-  'acceptance-workflow-execution.png',
-  'v02-ab-verdict.png',
-  'v02-channel-editor.png',
-  'v02-role-editor.png',
-  'v02-real-generated.png',
-];
+  'v03-create.png',
+  'v03-brief-review.png',
+  'v03-execution-started.png',
+  'v03-roles.png',
+  'v03-role-editor.png',
+  'v03-skills.png',
+  'v03-skill-compare.png',
+  'v03-capabilities.png',
+  'v03-model-modal.png',
+  'v03-channel-editor.png',
+] as const;
 
-describe('DESIGN.md contract', () => {
+const requiredSections = [
+  'Visual Theme & Atmosphere',
+  'Color Palette & Roles',
+  'Typography Rules',
+  'Component Stylings',
+  'Layout Principles',
+  'Depth & Elevation',
+  "Do's and Don'ts",
+  'Responsive Behavior',
+  'Agent Prompt Guide',
+  '页面完成门禁',
+  'Known Gaps',
+] as const;
+
+const requiredRuntimeClasses = [
+  '.cs-briefReview',
+  '.cs-briefTop',
+  '.cs-skillLayout',
+  '.cs-channelGrid',
+  '.cs-roleGrid',
+  '.cs-composerBar',
+  '.cs-inlineNotice',
+  '.cs-sessionRow',
+] as const;
+
+describe('DESIGN.md contract · v0.3', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/\n---\n/);
-    for (const section of [
-      'Visual Theme & Atmosphere',
-      'Color Palette & Roles',
-      'Typography Rules',
-      'Component Stylings',
-      'Layout Principles',
-      'Depth & Elevation',
-      "Do's and Don'ts",
-      'Responsive Behavior',
-      'Agent Prompt Guide',
-      '页面完成门禁',
-      'Known Gaps',
-    ]) {
-      expect(design).toContain(section);
-    }
+    expect(design).toMatch(/version: 0\.3\.0/);
+    for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
     }
@@ -110,9 +81,13 @@ describe('DESIGN.md contract', () => {
     expect(design).toContain('docs/screenshots/');
     expect(design).toContain('没有真实截图和判定记录的页面不算完成');
     expect(design).toContain('只跑过 vitest 或 jsdom、只看过代码、只有旧截图，都不算完成');
+    // v0.3 removed the old content pipeline; DESIGN must keep the red lines visible.
+    expect(design).toContain('不要恢复内容库、创作流、审稿、人工确认、导出 ZIP、媒体库或素材生成');
+    expect(design).toContain('不要在 UI 里给 Skill 名称 / 正文编辑表单');
+    for (const cls of requiredRuntimeClasses) expect(design).toContain(cls);
   });
 
-  it('keeps DESIGN.md colors and layout contract synchronized with the runtime styles', async () => {
+  it('keeps colors, typography and layout synchronized with the runtime styles', async () => {
     const [design, styles] = await Promise.all([read('DESIGN.md'), read('src/client/styles.ts')]);
     for (const [name, value, cssDeclaration] of colorContracts) {
       expect(design).toContain(`${name}: "${value}"`);
@@ -124,30 +99,21 @@ describe('DESIGN.md contract', () => {
     }
     expect(design).toContain('228px');
     expect(styles).toContain('width: 228px;');
-    expect(styles).toContain('max-width: 1280px;');
     expect(design).toContain('1280px');
-    expect(design).toContain('min-height: 360px');
-    expect(styles).toContain('.cs-textarea.cs-textarea--code { min-height: 360px;');
+    expect(styles).toContain('max-width: 1280px;');
     expect(design).toContain('fontWeight: 330');
+    expect(design).toContain('clamp(36px, 3.5vw, 52px)');
     expect(styles).toContain('font-size: clamp(36px, 3.5vw, 52px);');
     expect(styles).toContain('font-weight: 330;');
-    expect(design).toContain('430px');
-    expect(styles).toContain('grid-template-columns: minmax(0, 1fr) 430px;');
     expect(design).toContain('color-mix');
     expect(design).toContain('暖炭');
     expect(design).toContain('骨白');
     expect(design).toContain('Retool');
+    for (const cls of requiredRuntimeClasses) expect(styles).toContain(cls);
+    expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
   });
 
-  it('keeps anchor buttons outside the shell’s inherited link color rule', async () => {
-    const styles = await read('src/client/styles.ts');
-    // `.cs-shell a` has higher specificity than `.cs-btn--primary`; without
-    // excluding link-buttons the exported download label is ink-on-ink.
-    expect(styles).toContain('.cs-shell a:not(.cs-btn) { color: inherit; text-decoration: none; }');
-    expect(styles).toMatch(/\.cs-btn--primary\s*\{[^}]*color:\s*var\(--cs-ink-bone\)/);
-  });
-
-  it('makes screenshot review a mandatory gate in contributor guidance and README', async () => {
+  it('makes the real-window screenshot gate mandatory in contributor guidance and README', async () => {
     const [agents, readme, pkg] = await Promise.all([
       read('AGENTS.md'),
       read('README.md'),
@@ -156,27 +122,36 @@ describe('DESIGN.md contract', () => {
     expect(agents).toContain('DESIGN.md');
     expect(agents).toContain('docs/UI-ACCEPTANCE.md');
     expect(agents).toContain('截图');
-    expect(agents).toMatch(/页面完成[\s\S]{0,120}(截图|真实 DSH)/);
-    expect(agents).toContain('没有新截图与判定的页面，不得标记为完成');
+    expect(agents).toContain('页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录');
+    expect(agents).toContain('只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成');
+    expect(agents).toContain('页面完成门禁');
     expect(readme).toContain('DESIGN.md');
-    expect(readme).toContain('UI-ACCEPTANCE.md');
+    expect(readme).toContain('docs/UI-ACCEPTANCE.md');
     expect(readme).toContain('design:check');
+    expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
+    expect(pkg).toContain('"version": "0.3.0"');
   });
 
-  it('has committed, readable page screenshots and a matching page-by-page verdict', async () => {
+  it('has committed, readable v0.3 page screenshots and a matching page-by-page verdict', async () => {
     const acceptance = await read('docs/UI-ACCEPTANCE.md');
+    for (const section of ['总体结论', '待改进', '尚未验证', '复验记录']) {
+      expect(acceptance).toContain(section);
+    }
     for (const file of pageScreenshots) {
       expect(acceptance).toContain(`screenshots/${file}`);
-      const info = await stat(path.join(root, 'docs/screenshots', file));
+      const screenshotPath = path.join(root, 'docs/screenshots', file);
+      const info = await stat(screenshotPath);
       expect(info.isFile()).toBe(true);
       expect(info.size).toBeGreaterThan(100_000);
-      const bytes = await readFile(path.join(root, 'docs/screenshots', file));
+      const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    expect(acceptance).toContain('总体结论');
-    expect(acceptance).toContain('待改进');
-    expect(acceptance).toContain('尚未验证');
-    expect(acceptance).toContain('复验记录');
+    // No stale v0.2 screenshots may remain in the v0.3 screenshot folder.
+    const oldNames = ['overview.png', 'content.png', 'capabilities.png', 'roles.png', 'skills.png'];
+    for (const name of oldNames) {
+      expect(acceptance).not.toContain(`screenshots/${name}`);
+      await expect(stat(path.join(root, 'docs/screenshots', name))).rejects.toThrow();
+    }
   });
 });

@@ -1,23 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { TokenUsage } from '../shared/types';
+import type { ChannelPack, RoleProfile, Skill, TaskBrief, TokenUsage } from '../shared/types';
+import {
+  buildBriefPrompt,
+  buildBriefSystemPrompt,
+  buildExecutionPrompt,
+  buildSkillAuthoringPrompt,
+  buildSkillAuthoringSystemPrompt,
+} from './session-prompt';
 
 /**
- * One real DSH Agent Session invocation. The plugin passes complete system and
- * user context; the DSH host owns model routing, tools, permissions and session
- * persistence under the selected Agent preset.
+ * One complete DSH Agent Session turn used by Skill A/B comparison. The plugin
+ * passes complete system and user context; DSH owns model routing, tools and
+ * session persistence under the selected Agent preset.
  */
 export interface AgentSessionCall {
   /** Plugin-level intent label used by local test bridges and diagnostics; DSH does not interpret it. */
-  task?: 'research' | 'master' | 'adapt' | 'skill-a' | 'skill-b' | 'skill-judge';
+  task?: 'skill-a' | 'skill-b' | 'skill-judge';
   /** Explicit preset id from the selected role, or null/undefined for the DSH default preset. */
   agentPreset?: string | null;
   provider: string;
   model: string;
-  /** Role instructions, stable Skill content and channel context assembled by the plugin. */
   system: string;
-  /** The concrete task for this turn. */
   user: string;
   maxTokens?: number;
 }
@@ -30,9 +35,41 @@ export interface AgentSessionResult {
   durationMs?: number;
 }
 
+export interface BriefLaunchCall {
+  idea: string;
+  role: RoleProfile;
+  skills: Skill[];
+  channels: ChannelPack[];
+  provider: string;
+  model: string;
+  agentPreset?: string | null;
+}
+
+export interface ExecutionLaunchCall extends BriefLaunchCall {
+  brief: Pick<TaskBrief, 'title' | 'content'>;
+}
+
+export interface SkillAuthoringLaunchCall {
+  skill?: Skill;
+  provider: string;
+  model: string;
+  agentPreset?: string | null;
+}
+
+export interface NativeSessionLaunch {
+  sessionId: string;
+  agentPreset: string | null;
+}
+
 /** Injectable boundary used by host tests and the real DSH Agent Session adapter. */
 export interface AgentSessionBridge {
   run(call: AgentSessionCall): Promise<AgentSessionResult>;
+  /** Create the durable task-brief session, enqueue its first turn, and return immediately. */
+  launchBrief(call: BriefLaunchCall): Promise<NativeSessionLaunch>;
+  /** Create the execution session from the user-confirmed task brief. */
+  launchExecution(call: ExecutionLaunchCall): Promise<NativeSessionLaunch>;
+  /** Create a native DSH session where the Agent authors a Skill through the save tool. */
+  launchSkillAuthoring(call: SkillAuthoringLaunchCall): Promise<NativeSessionLaunch>;
 }
 
 export class AgentSessionError extends Error {
@@ -48,6 +85,7 @@ export class AgentSessionError extends Error {
 interface DshAgentServices {
   agents?: any;
   agentPresets?: any;
+  sessionTitle?: any;
 }
 
 function errorMessage(error: unknown): string {
@@ -84,63 +122,143 @@ function failureMessage(reason: any): string {
   return String(failure?.message ?? failure?.reason ?? '未知错误');
 }
 
+function shorten(text: string, max = 24): string {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+function titleForBrief(role: RoleProfile, idea: string): string {
+  const firstLine = idea.split(/\r?\n/).map(line => line.trim()).find(Boolean) ?? '';
+  return firstLine ? `${role.name} · 任务书 · ${shorten(firstLine)}` : `${role.name} · 任务书`;
+}
+
+function titleForExecution(role: RoleProfile, title: string): string {
+  return `${role.name} · 执行 · ${shorten(title.trim())}`;
+}
+
 /**
- * Build the real DSH Agent Session boundary. A session is created for each
- * generation step with its role's Agent preset, a scoped system-prompt section
- * for role + Skill + channel context, and an isolated working directory. The
- * session emits exactly one follow-up turn; its durable assistant message and
- * token usage are read before the handle is disposed.
+ * Build the real DSH Agent Session boundary. `run` is the blocking one-shot
+ * used by Skill A/B; `launchCreation` / `launchSkillAuthoring` create durable
+ * native sessions, enqueue one first turn and return immediately. Live handles
+ * stay attached to the plugin scope so the user can keep chatting in the
+ * native DSH UI; the full role / Skill / channel context is in the first
+ * durable user message, so it also survives a later resume or DSH restart.
  */
 export function createDshAgentSessionBridge(
   services: DshAgentServices,
   options: { rootDir: string; now?: () => number },
 ): AgentSessionBridge | null {
-  const { agents, agentPresets } = services;
+  const { agents, agentPresets, sessionTitle } = services;
   if (
     !agents || typeof agents.create !== 'function'
     || !agentPresets || typeof agentPresets.resolve !== 'function' || typeof agentPresets.mount !== 'function'
   ) return null;
   const clock = options.now ?? Date.now;
+  const live = new Map<string, any>();
+
+  async function resolvePreset(requested: string | null | undefined): Promise<string> {
+    let presetId = '';
+    try {
+      const resolved = await agentPresets.resolve(requested || undefined);
+      presetId = String(resolved?.id ?? '');
+    } catch (error) {
+      throw new AgentSessionError(`无法解析岗位绑定的 Agent preset：${errorMessage(error)}`, 'AGENT_PRESET_UNAVAILABLE');
+    }
+    if (!presetId) throw new AgentSessionError('DSH 没有返回可用的 Agent preset。', 'AGENT_PRESET_UNAVAILABLE');
+    return presetId;
+  }
+
+  async function makeWorkingDirectory(sessionId: string): Promise<string> {
+    const cwd = path.join(options.rootDir, 'sessions', sessionId);
+    try {
+      await mkdir(cwd, { recursive: true });
+    } catch (error) {
+      throw new AgentSessionError(`无法创建会话工作目录：${errorMessage(error)}`, 'SESSION_CREATE_FAILED');
+    }
+    return cwd;
+  }
+
+  /**
+   * Create the native session and enqueue its first user message. The handle is
+   * intentionally kept live: disposing it during a turn would cancel the task.
+   */
+  async function launchNative(input: {
+    agentPreset?: string | null;
+    provider: string;
+    model: string;
+    systemText: string;
+    userText: string;
+    title: string;
+  }): Promise<NativeSessionLaunch> {
+    const presetId = await resolvePreset(input.agentPreset);
+    const requestedId = `creator-studio-${randomUUID()}`;
+    const cwd = await makeWorkingDirectory(requestedId);
+    let handle: any = null;
+    try {
+      handle = await agents.create({
+        sessionId: requestedId,
+        meta: { cwd, agentPreset: presetId },
+        agentOptions: { provider: input.provider, model: input.model },
+        setup: async (agentCtx: any) => {
+          await agentPresets.mount(agentCtx, presetId);
+          const systemPrompt = agentCtx.get?.('systemPrompt') ?? agentCtx.systemPrompt;
+          if (!systemPrompt || typeof systemPrompt.section !== 'function') throw new Error('DSH 未提供 systemPrompt 服务');
+          systemPrompt.section({ name: 'creator-studio:session-context', order: 450, text: input.systemText });
+        },
+      });
+    } catch (error) {
+      throw new AgentSessionError(`无法创建 DSH Agent Session：${errorMessage(error)}`, 'SESSION_CREATE_FAILED');
+    }
+
+    let sessionId = requestedId;
+    try {
+      sessionId = String(handle.agent?.session?.header?.id ?? handle.agent?.id ?? requestedId);
+      live.set(sessionId, handle);
+      handle.agent.followup({
+        id: randomUUID(),
+        role: 'user',
+        source: { kind: 'user' },
+        content: [{ type: 'text', text: input.userText }],
+      });
+    } catch (error) {
+      live.delete(sessionId);
+      if (handle && typeof handle.dispose === 'function') {
+        try {
+          await handle.dispose();
+        } catch {
+          // Cleanup is best-effort; surface the follow-up error below.
+        }
+      }
+      throw new AgentSessionError(`无法启动 DSH 会话首轮：${errorMessage(error)}`, 'SESSION_START_FAILED');
+    }
+
+    if (sessionTitle && typeof sessionTitle.rename === 'function') {
+      try {
+        await sessionTitle.rename(handle.agent.session, input.title);
+      } catch {
+        // A title is a convenience; the session is already created and running.
+      }
+    }
+    return { sessionId, agentPreset: presetId };
+  }
 
   return {
     async run(call: AgentSessionCall): Promise<AgentSessionResult> {
       const started = clock();
-      let presetId: string;
-      try {
-        const resolved = await agentPresets.resolve(call.agentPreset || undefined);
-        presetId = String(resolved?.id ?? '');
-      } catch (error) {
-        throw new AgentSessionError(`无法解析岗位绑定的 Agent preset：${errorMessage(error)}`, 'AGENT_PRESET_UNAVAILABLE');
-      }
-      if (!presetId) {
-        throw new AgentSessionError('DSH 没有返回可用的 Agent preset。', 'AGENT_PRESET_UNAVAILABLE');
-      }
-
-      const sessionId = `creator-studio-${randomUUID()}`;
-      const cwd = path.join(options.rootDir, 'sessions', sessionId);
-      try {
-        await mkdir(cwd, { recursive: true });
-      } catch (error) {
-        throw new AgentSessionError(`无法创建会话工作目录：${errorMessage(error)}`, 'SESSION_CREATE_FAILED');
-      }
+      const presetId = await resolvePreset(call.agentPreset);
+      const requestedId = `creator-studio-${randomUUID()}`;
+      const cwd = await makeWorkingDirectory(requestedId);
 
       let handle: any = null;
       try {
         handle = await agents.create({
-          sessionId,
+          sessionId: requestedId,
           meta: { cwd, agentPreset: presetId },
           agentOptions: { provider: call.provider, model: call.model, ...(call.maxTokens ? { maxTokens: call.maxTokens } : {}) },
           setup: async (agentCtx: any) => {
             await agentPresets.mount(agentCtx, presetId);
             const systemPrompt = agentCtx.get?.('systemPrompt') ?? agentCtx.systemPrompt;
-            if (!systemPrompt || typeof systemPrompt.section !== 'function') {
-              throw new Error('DSH 未提供 systemPrompt 服务');
-            }
-            systemPrompt.section({
-              name: 'creator-studio:session-context',
-              order: 450,
-              text: call.system,
-            });
+            if (!systemPrompt || typeof systemPrompt.section !== 'function') throw new Error('DSH 未提供 systemPrompt 服务');
+            systemPrompt.section({ name: 'creator-studio:session-context', order: 450, text: call.system });
           },
         });
       } catch (error) {
@@ -149,13 +267,12 @@ export function createDshAgentSessionBridge(
 
       try {
         const baseSeq = Number(handle.agent?.session?.seq ?? 0);
-        const userMessage = {
+        handle.agent.followup({
           id: randomUUID(),
           role: 'user',
           content: [{ type: 'text', text: call.user }],
           source: { kind: 'user' },
-        };
-        handle.agent.followup(userMessage);
+        });
         await handle.agent.whenIdle();
 
         const events = await handle.agent.session.readEvents(baseSeq) as any[];
@@ -177,11 +294,9 @@ export function createDshAgentSessionBridge(
             }
           }
         }
-        if (!lastText.trim()) {
-          throw new AgentSessionError('DSH Agent Session 没有返回可用文本。', 'EMPTY_RESPONSE');
-        }
+        if (!lastText.trim()) throw new AgentSessionError('DSH Agent Session 没有返回可用文本。', 'EMPTY_RESPONSE');
         return {
-          sessionId: String(handle.agent.session.header?.id ?? handle.agent.id ?? sessionId),
+          sessionId: String(handle.agent.session.header?.id ?? handle.agent.id ?? requestedId),
           text: lastText,
           ...(usage ? { usage } : {}),
           agentPreset: presetId,
@@ -195,10 +310,44 @@ export function createDshAgentSessionBridge(
           try {
             await handle.dispose();
           } catch {
-            // The result is already captured; a teardown warning must not turn it into a failed generation.
+            // The result is already captured; a teardown warning must not turn it into a failed turn.
           }
         }
       }
+    },
+
+    async launchBrief(call: BriefLaunchCall): Promise<NativeSessionLaunch> {
+      return launchNative({
+        agentPreset: call.agentPreset,
+        provider: call.provider,
+        model: call.model,
+        systemText: buildBriefSystemPrompt(),
+        userText: buildBriefPrompt(call),
+        title: titleForBrief(call.role, call.idea),
+      });
+    },
+
+    async launchExecution(call: ExecutionLaunchCall): Promise<NativeSessionLaunch> {
+      return launchNative({
+        agentPreset: call.agentPreset,
+        provider: call.provider,
+        model: call.model,
+        systemText: `你现在以雕龙阁领域岗位「${call.role.name}」的身份执行已确认的任务书。请严格遵循本次用户消息中的任务书、岗位设定、已绑定 Skill、渠道上下文与工作方式，在整条会话里持续承担创作、自审、修订与确认，直到用户确认定稿。`,
+        userText: buildExecutionPrompt(call),
+        title: titleForExecution(call.role, call.brief.title),
+      });
+    },
+
+    async launchSkillAuthoring(call: SkillAuthoringLaunchCall): Promise<NativeSessionLaunch> {
+      const instructions = buildSkillAuthoringSystemPrompt(call.skill);
+      return launchNative({
+        agentPreset: call.agentPreset,
+        provider: call.provider,
+        model: call.model,
+        systemText: instructions,
+        userText: `${buildSkillAuthoringPrompt({ ...(call.skill ? { skill: call.skill } : {}) })}\n\n---\n\n## Skill 创作协作说明\n${instructions}`,
+        title: call.skill ? `Skill 迭代 · ${call.skill.name}` : '新建 Skill',
+      });
     },
   };
 }

@@ -53,62 +53,88 @@ async function main(): Promise<void> {
 
     // Warm the store once so the measured reads and writes exercise a populated workspace.
     await engine.snapshot();
-    // Text generation only runs through the DSH model path; the deterministic
-    // bridge keeps this local benchmark network-free.
+    // Session launches and Skill A/B only run through the DSH paths; the deterministic
+    // bridges keep this local benchmark network-free.
     await configureTestModel(engine);
 
     await measure('snapshot.read', 60, 100, () => engine.snapshot());
 
-    const projectIds: string[] = [];
-    await measure('project.create', 60, 150, async index => {
+    await measure('role.save', 40, 150, index => engine.dispatch({
+      type: 'role.save',
+      payload: {
+        name: `性能岗位 ${index + 1}`,
+        description: '用于本地性能基准的领域岗位。',
+        instructions: '你是这个领域的主理人。先澄清问题，再给出可以验证的判断。',
+        skillIds: ['skill-source-check'],
+        execution: { environmentId: 'dsh', agentId: null },
+      },
+    }));
+
+    await measure('channel.save', 40, 150, index => engine.dispatch({
+      type: 'channel.save',
+      payload: {
+        name: `性能渠道 ${index + 1}`,
+        platform: '本地基准',
+        format: '短帖',
+        context: '读者希望一次读到一个清晰判断。先给结论，再给依据。',
+      },
+    }));
+
+    await measure('skill.agentSave', 40, 150, index => engine.dispatch({
+      type: 'skill.agentSave',
+      payload: {
+        name: `性能方法 ${index + 1}`,
+        description: '用于本地性能基准的 Skill 草稿。',
+        category: '基准',
+        content: `# 性能方法 ${index + 1}\n\n- 先写明目标。\n- 再给出可验证的步骤。`,
+      },
+    }));
+
+    const creationIds: string[] = [];
+    await measure('creation.start', 40, 200, async index => {
       const response = await engine.dispatch({
-        type: 'project.create',
+        type: 'creation.start',
         payload: {
-          title: `性能基准选题 ${index + 1}`,
-          brief: '从真实问题出发，用一次小规模试跑验证方法是否真的节省时间。',
-          angle: '先写清楚约束，再讨论工具。',
+          idea: `性能基准想法 ${index + 1}：从真实工程约束出发，写清楚一次技术取舍。`,
+          roleId: 'role-llm-research',
           channelIds: ['xiaohongshu', 'x'],
         },
       });
-      projectIds.push((response.result as { projectId: string }).projectId);
+      const result = response.result as { creationId: string };
+      creationIds.push(result.creationId);
     });
 
-    await measure('project.generate', 60, 150, index => engine.dispatch({
-      type: 'project.generate',
-      payload: { projectId: projectIds[index] },
+    await measure('brief.submit', 40, 150, index => engine.dispatch({
+      type: 'brief.submit',
+      payload: {
+        sessionId: `creator-studio-test-${index + 1}`,
+        title: `性能基准任务书 ${index + 1}`,
+        content: '## 目标\n给出一个可以验证的工程判断。\n\n## 约束\n区分事实、观点和推测。',
+      },
     }));
 
-    await measure('project.approve', 30, 100, index => engine.dispatch({
-      type: 'project.approve',
-      payload: { projectId: projectIds[index], note: '性能基准确认' },
+    await measure('creation.execute', 30, 250, index => engine.dispatch({
+      type: 'creation.execute',
+      payload: {
+        creationId: creationIds[index],
+        title: `已确认任务书 ${index + 1}`,
+        content: '## 目标\n在每个所选渠道产出一份可用成稿，并完成自审。',
+      },
     }));
 
-    const exportIds: string[] = [];
-    await measure('project.export', 30, 250, async index => {
-      const response = await engine.dispatch({
-        type: 'project.export',
-        payload: { projectId: projectIds[index] },
-      });
-      exportIds.push((response.result as { exportId: string }).exportId);
-    });
-
-    await measure('export.read', 30, 100, index => engine.readExport(exportIds[index]));
-    await measure('snapshot.read.large', 30, 200, () => engine.snapshot());
-    await measure('skill.compare', 60, 250, index => engine.dispatch({
+    await measure('skill.compare', 30, 250, index => engine.dispatch({
       type: 'skill.compare',
       payload: { skillId: 'skill-xhs-voice', input: `样例输入 ${index + 1}`, judge: false },
     }));
-    await measure('skill.meta.update', 30, 100, index => engine.dispatch({
-      type: 'skill.update',
-      payload: { skillId: 'skill-xhs-voice', description: `性能基准说明 ${index + 1}` },
-    }));
+
+    await measure('snapshot.read.large', 30, 200, () => engine.snapshot());
 
     const stateSize = (await stat(path.join(rootDir, 'studio.json'))).size;
     const snapshot = await engine.snapshot();
 
     console.log('creator-studio local benchmark');
     console.log(`Node ${process.version} · ${process.platform}/${process.arch}`);
-    console.log(`dataset: ${snapshot.projects.length} projects · ${snapshot.exports.length} exports · studio.json ${(stateSize / 1024).toFixed(1)} KiB`);
+    console.log(`dataset: ${snapshot.roles.length} roles · ${snapshot.skills.length} Skills · ${snapshot.channels.length} channels · ${snapshot.creations.length} creations · studio.json ${(stateSize / 1024).toFixed(1)} KiB`);
     console.log('operation              n     mean(ms)   p95(ms)   max(ms)  budget(ms)');
     for (const row of rows) {
       const pass = row.p95 <= row.budget;

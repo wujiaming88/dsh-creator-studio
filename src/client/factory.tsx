@@ -9,7 +9,7 @@ import type { ViewKey } from './types';
 
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: 'create', label: '创作', icon: 'sparkle' },
-  { key: 'roles', label: '岗位', icon: 'role' },
+  { key: 'roles', label: 'Bot', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
   { key: 'capabilities', label: '模型与渠道', icon: 'capability' },
 ];
@@ -280,7 +280,7 @@ export function createClientPlugin(React: any) {
               <>
                 <span className="cs-spinner" />
                 <div className="cs-loadingTitle">正在打开本地工作区</div>
-                <div className="cs-loadingText">读取岗位、Skill 与会话…</div>
+                <div className="cs-loadingText">读取 Bot、Skill 与会话…</div>
               </>
             ) : (
               <div className="cs-loadError">

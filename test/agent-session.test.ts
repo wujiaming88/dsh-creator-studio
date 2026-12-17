@@ -124,7 +124,7 @@ const call = (overrides: Partial<AgentSessionCall> = {}): AgentSessionCall => ({
   agentPreset: 'researcher',
   provider: 'provider-a',
   model: 'model-a',
-  system: '岗位职责与渠道上下文',
+  system: 'Bot 职责与渠道上下文',
   user: '请完成这次对比。',
   maxTokens: 1200,
   ...overrides,
@@ -162,7 +162,7 @@ describe('DSH Agent Session bridge', () => {
 
     expect(h.resolve).toHaveBeenCalledWith('researcher');
     expect(h.mount).toHaveBeenCalledWith(expect.anything(), 'researcher');
-    expect(h.sections).toEqual([{ name: 'creator-studio:session-context', order: 450, text: '岗位职责与渠道上下文' }]);
+    expect(h.sections).toEqual([{ name: 'creator-studio:session-context', order: 450, text: 'Bot 职责与渠道上下文' }]);
     const creation = h.created[0].options;
     expect(creation.sessionId).toMatch(/^creator-studio-/);
     expect(creation.meta).toEqual({ cwd: path.join(dir, 'sessions', creation.sessionId), agentPreset: 'researcher' });
@@ -325,7 +325,7 @@ describe('DSH native session launches', () => {
     expect(h.followups[0]).toMatchObject({ role: 'user', source: { kind: 'user' } });
     const text = h.followups[0].content[0].text;
     expect(text).toContain('我想写云原生稳定性');
-    expect(text).toContain('## 领域岗位：云原生技术');
+    expect(text).toContain('## 领域 Bot：云原生技术');
     expect(text).toContain('## 已绑定的 Skill（stable）');
     expect(text).toContain('## 本次指定的交付渠道');
     expect(text).toContain('X thread');
@@ -381,8 +381,8 @@ describe('DSH native session launches', () => {
     expect(text).toContain('# 开始执行');
     expect(text).toContain('### 上下文工程的三条边界');
     expect(text).toContain('只使用已确认的任务书内容');
-    expect(text).toContain('## 领域岗位：大模型研究');
-    expect(text).toContain('你是雕龙阁的「大模型研究」领域主理人');
+    expect(text).toContain('## 领域 Bot：大模型研究');
+    expect(text).toContain('你是雕龙阁的「大模型研究」领域 Bot');
     expect(text).toContain('## 已绑定的 Skill（stable）');
     expect(text).toContain('一条事实对应至少一个来源卡');
     expect(text).not.toContain('PUBLIC DRAFT SHOULD NOT BE USED');

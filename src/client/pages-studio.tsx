@@ -72,12 +72,12 @@ export function createStudioPages(React: any, core: any) {
     return (
       <div className="cs-page">
         <PageHeading
-          eyebrow="领域主理人"
-          title="岗位"
-          subtitle="一个岗位 = 一个领域的设定 + 它要用的 Skill。创作时只选一位，由它在一条会话里负责到底。"
+          eyebrow="协作 Bot"
+          title="Bot"
+          subtitle="一个 Bot = 一个领域的设定 + 它要用的 Skill。每次创作选一个 Bot，让它在一条会话里与你协作到底。"
           actions={(
             <button type="button" className="cs-btn cs-btn--primary" onClick={() => setEditing(null)}>
-              <Icon name="plus" size={16} /> 新建岗位
+              <Icon name="plus" size={16} /> 新建 Bot
             </button>
           )}
         />
@@ -125,10 +125,10 @@ export function createStudioPages(React: any, core: any) {
         ) : (
           <div className="cs-empty">
             <span className="cs-emptyIcon"><Icon name="role" size={22} /></span>
-            <div className="cs-emptyTitle">还没有岗位</div>
-            <div className="cs-emptyText">新建一个领域岗位，给它设定和 Skill，就能开始创作。</div>
+            <div className="cs-emptyTitle">还没有 Bot</div>
+            <div className="cs-emptyText">新建一个领域 Bot，给它设定和 Skill，就能和它一起创作。</div>
             <button type="button" className="cs-btn cs-btn--primary" onClick={() => setEditing(null)}>
-              <Icon name="plus" size={15} /> 新建岗位
+              <Icon name="plus" size={15} /> 新建 Bot
             </button>
           </div>
         )}
@@ -176,7 +176,7 @@ export function createStudioPages(React: any, core: any) {
         execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: agentId || null },
       };
       if (role) payload.roleId = role.id;
-      const response = await runAction('role.save', payload, role ? '岗位设定已更新。' : '岗位已创建。');
+      const response = await runAction('role.save', payload, role ? 'Bot 设定已更新。' : 'Bot 已创建。');
       if (response) onClose();
       else setWorking(false);
     }
@@ -184,15 +184,15 @@ export function createStudioPages(React: any, core: any) {
     async function remove() {
       if (working || !role || !canDelete) return;
       setWorking(true);
-      const response = await runAction('role.delete', { roleId: role.id }, '岗位已删除。');
+      const response = await runAction('role.delete', { roleId: role.id }, 'Bot 已删除。');
       if (response) onClose();
       else setWorking(false);
     }
 
     return (
       <Modal
-        title={role ? `编辑岗位 · ${role.name}` : '新建岗位'}
-        subtitle="设定这个领域主理人是谁、关注什么，以及它要带上哪些 Skill。"
+        title={role ? `编辑 Bot · ${role.name}` : '新建 Bot'}
+        subtitle="设定这个 Bot 的领域、关注点与工作方式，以及它要带上哪些 Skill。"
         onClose={onClose}
         onSubmit={submit}
         wide
@@ -205,23 +205,23 @@ export function createStudioPages(React: any, core: any) {
                 style={{ marginRight: 'auto' }}
                 onClick={remove}
                 disabled={working || !canDelete}
-                title={!canDelete ? '至少保留一个岗位' : '删除这个岗位'}
+                title={!canDelete ? '至少保留一个 Bot' : '删除这个 Bot'}
               >
-                <Icon name="trash" size={14} /> 删除岗位
+                <Icon name="trash" size={14} /> 删除 Bot
               </button>
             ) : null}
             <button type="button" className="cs-btn" onClick={onClose} disabled={working}>取消</button>
             <button type="submit" className="cs-btn cs-btn--primary" disabled={working || !name.trim() || !instructions.trim()}>
               {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="check" size={15} />}
-              {working ? '正在保存…' : '保存岗位'}
+              {working ? '正在保存…' : '保存 Bot'}
             </button>
           </>
         )}
       >
         <div className="cs-formGrid">
           <label className="cs-field">
-            <span className="cs-fieldLabel">岗位名称</span>
-            <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} placeholder="例如：大模型研究" aria-label="岗位名称" />
+            <span className="cs-fieldLabel">Bot 名称</span>
+            <input className="cs-input" value={name} onChange={(event: any) => setName(event.target.value)} placeholder="例如：大模型研究" aria-label="Bot 名称" />
           </label>
           <label className="cs-field">
             <span className="cs-fieldLabel">领域简介</span>
@@ -234,15 +234,15 @@ export function createStudioPages(React: any, core: any) {
             className="cs-textarea"
             value={instructions}
             onChange={(event: any) => setInstructions(event.target.value)}
-            placeholder="你是这个领域的主理人。你长期关注什么、如何判断、有什么边界……"
+            placeholder="这个 Bot 是哪个领域的协作助手？它长期关注什么、如何判断、有什么边界……"
             aria-label="领域设定"
             style={{ minHeight: 170 }}
           />
-          <span className="cs-fieldHint">这段设定与绑定的 stable Skill 一起进入任务书会话和执行会话，是岗位的长期身份。</span>
+          <span className="cs-fieldHint">这段设定与绑定的 stable Skill 一起进入任务书会话和执行会话，是 Bot 的长期协作背景。</span>
         </label>
         <label className="cs-field">
           <span className="cs-fieldLabel">Agent Preset</span>
-          <select className="cs-select" value={agentId} aria-label="岗位 Agent" onChange={(event: any) => setAgentId(event.target.value)}>
+          <select className="cs-select" value={agentId} aria-label="Bot Agent" onChange={(event: any) => setAgentId(event.target.value)}>
             <option value="">{defaultAgent ? `默认 Agent · ${defaultAgent.name}` : '默认 Agent'}</option>
             {agents.map(item => (
               <option key={item.id} value={item.id} disabled={Boolean(item.broken)}>
@@ -251,7 +251,7 @@ export function createStudioPages(React: any, core: any) {
             ))}
             {agentId && !agents.some(item => item.id === agentId) ? <option value={agentId}>{agentId}（当前配置）</option> : null}
           </select>
-          <span className="cs-fieldHint">留空跟随 DSH 默认 Agent；这里只改变这个岗位启动的会话，不改变其他会话。</span>
+          <span className="cs-fieldHint">留空跟随 DSH 默认 Agent；这里只改变这个 Bot 启动的会话，不改变其他会话。</span>
         </label>
         {!environment?.available || environment?.message ? (
           <div className="cs-flowScope">{environment?.message ?? '当前 DSH Agent 目录不可用。'}</div>
@@ -280,7 +280,7 @@ export function createStudioPages(React: any, core: any) {
           ) : (
             <div className="cs-flowScope">还没有 Skill。先到 Skill 页让 Agent 通过对话创建一个，再回来绑定。</div>
           )}
-          <span className="cs-fieldHint">创作时岗位会带上绑定 Skill 的 stable 正文。想改 Skill，请到 Skill 页和 Agent 迭代并发布。</span>
+          <span className="cs-fieldHint">创作时 Bot 会带上绑定 Skill 的 stable 正文。想改 Skill，请到 Skill 页和 Agent 迭代并发布。</span>
         </div>
       </Modal>
     );
@@ -481,7 +481,7 @@ export function createStudioPages(React: any, core: any) {
                   onClick={() => setDeleteTarget(selected)}
                   disabled={Boolean(bound)}
                   aria-label="删除 Skill"
-                  title={bound ? `仍被岗位「${bound.name}」使用，先在岗位里解绑` : '删除这个 Skill'}
+                  title={bound ? `仍被 Bot「${bound.name}」使用，先在 Bot 页解绑` : '删除这个 Skill'}
                 >
                   <Icon name="trash" size={14} />
                 </button>
@@ -491,7 +491,7 @@ export function createStudioPages(React: any, core: any) {
             {draftChanged ? (
               <div className="cs-inlineNotice cs-inlineNotice--info" role="status">
                 <Icon name="info" size={15} />
-                <span>草稿与 stable 不同。岗位仍在使用 stable v{selected.stableVersion}；发布后，新草稿才会成为绑定岗位使用的方法。</span>
+                <span>草稿与 stable 不同。Bot 仍在使用 stable v{selected.stableVersion}；发布后，新草稿才会成为绑定 Bot 使用的方法。</span>
               </div>
             ) : null}
 
@@ -565,7 +565,7 @@ export function createStudioPages(React: any, core: any) {
         {deleteTarget ? (
           <ConfirmDialog
             title={`删除 Skill · ${deleteTarget.name}`}
-            message="删除后不能恢复，绑定了它的岗位也会失去这项 Skill。"
+            message="删除后不能恢复，绑定了它的 Bot 也会失去这项 Skill。"
             onCancel={() => setDeleteTarget(null)}
             onConfirm={() => { void remove(deleteTarget); }}
           />

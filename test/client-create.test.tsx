@@ -23,7 +23,7 @@ describe('CreatePage composer', () => {
     const { runAction, onOpenSession } = setup(snapshot);
     const submit = screen.getByRole('button', { name: /生成任务书/ });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByLabelText('选择岗位') as HTMLSelectElement).value).toBe('role-llm-research');
+    expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).value).toBe('role-llm-research');
     expect(screen.getAllByText('大模型研究').length).toBeGreaterThan(0);
     expect(screen.getByText(/追踪大模型能力、训练与推理、评测与安全/)).toBeTruthy();
     expect(screen.getByText('还没有创作会话')).toBeTruthy();
@@ -48,7 +48,7 @@ describe('CreatePage composer', () => {
   it('supports Meta/Ctrl+Enter, switching roles, toggling multiple channels and onNavigate for no model', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
-    fireEvent.change(screen.getByLabelText('选择岗位'), { target: { value: 'role-cloud-native' } });
+    fireEvent.change(screen.getByLabelText('选择 Bot'), { target: { value: 'role-cloud-native' } });
     expect(screen.getByText(/围绕容器、Kubernetes、平台工程/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
     fireEvent.click(screen.getByRole('button', { name: /B 站视频策划/ }));

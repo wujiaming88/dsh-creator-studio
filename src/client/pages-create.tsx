@@ -47,7 +47,7 @@ export function createCreatePages(React: any, core: any) {
           <div className="cs-briefIntro">
             <div className="cs-eyebrow">待确认 · 任务书</div>
             <h2 className="cs-briefTitle">先确认这次要做什么</h2>
-            <p className="cs-briefSub">这是任务书会话的产出。你可以直接修改；确认后才会启动执行会话，并带上岗位设定、stable Skill 与渠道上下文。</p>
+            <p className="cs-briefSub">这是任务书会话的产出。你可以直接修改；确认后才会启动执行会话，并带上 Bot 设定、stable Skill 与渠道上下文。</p>
           </div>
           <div className="cs-briefWho">
             <RoleAvatar role={{ name: creation.roleName }} />
@@ -188,7 +188,7 @@ export function createCreatePages(React: any, core: any) {
         <PageHeading
           eyebrow="会话式创作"
           title="创作"
-          subtitle="写下你的想法、背景、诉求和方向，选一位领域岗位。它会先产出任务书，等你确认或修改后，再启动真正的创作会话。"
+          subtitle="写下你的想法、背景、诉求和方向，选一个 Bot 来协作。它会先产出任务书，等你确认或修改后，再启动真正的创作会话。"
         />
 
         {pending.length ? (
@@ -256,15 +256,15 @@ export function createCreatePages(React: any, core: any) {
           <div className="cs-composerBar">
             <div className="cs-composerControls">
               <label className="cs-composerField">
-                <span className="cs-composerLabel"><Icon name="role" size={14} /> 岗位</span>
+                <span className="cs-composerLabel"><Icon name="role" size={14} /> Bot</span>
                 <select
                   className="cs-composerSelect"
-                  aria-label="选择岗位"
+                  aria-label="选择 Bot"
                   value={role?.id ?? ''}
                   onChange={(event: any) => setRoleId(event.target.value)}
                   disabled={!roles.length}
                 >
-                  {roles.length ? roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>) : <option value="">还没有岗位</option>}
+                  {roles.length ? roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>) : <option value="">还没有 Bot</option>}
                 </select>
               </label>
               <div className="cs-composerField">

@@ -1,5 +1,5 @@
 ---
-version: 0.3.0
+version: 0.3.1
 name: creator-studio-design-retool-warm
 description: "雕龙阁（Creator Studio）v0.3 会话式创作入口的视觉规范：Retool 式暖炭与骨白。深炭导航、骨白工作画布、发丝方格、轻字重展示标题、方角数据格与极少量 sky / send-blue。任务书审阅与原生会话入口是新的视觉中心，规范以 src/client/styles.ts 的运行时 token 为准。"
 reference: "https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/retool/DESIGN.md"
@@ -105,17 +105,17 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.3（会话式创作）
+# 雕龙阁 Design System · v0.3.1（会话式创作）
 
 ## 01 / Visual Theme & Atmosphere
 
 雕龙阁是 DeepSeek Harness 里的一个本地创作入口，不是内容生产流水线。视觉延续 **Retool · 暖炭与骨白**：228px 炭黑侧栏、骨白方格画布、1px 发丝边、2px 方角、固定浅色主题、无卡片阴影。页面轻量、留白充足，用户主要做三件事：
 
-1. **创作**：在一个 composer 里写下想法、背景、诉求与方向，选岗位和渠道，先生成任务书；审阅 / 修改后才启动执行会话。
-2. **管理方法**：岗位是领域主理人（设定 + 绑定 Skill）；Skill 的创建和迭代由 Agent 对话完成，这里只读、对比、发布、回滚与删除。
+1. **创作**：在一个 composer 里写下想法、背景、诉求与方向，选 Bot 和渠道，先生成任务书；审阅 / 修改后才启动执行会话。
+2. **管理方法**：Bot 是协同创作的领域助手（设定 + 绑定 Skill）；Skill 的创建和迭代由 Agent 对话完成，这里只读、对比、发布、回滚与删除。
 3. **运行配置**：选择一个 DSH 文本模型，维护渠道的自然语言上下文。
 
-视觉层级只保留三层：炭黑导航 → 骨白页面 → 用户当前要做的那一张工作卡（composer、待确认任务书、Skill 详情、岗位卡或渠道卡）。不要把管理页面做成仪表盘；不显示生产看板、内容库、发布包、媒体库等 v0.2 旧实体。
+视觉层级只保留三层：炭黑导航 → 骨白页面 → 用户当前要做的那一张工作卡（composer、待确认任务书、Skill 详情、Bot 卡或渠道卡）。不要把管理页面做成仪表盘；不显示生产看板、内容库、发布包、媒体库等 v0.2 旧实体。
 
 ## 02 / Color Palette & Roles
 
@@ -142,32 +142,32 @@ components:
 
 ### 外壳与导航
 
-- 228px 炭黑侧栏，品牌「雕龙阁 / Creator Studio」点击回创作入口；四个入口：创作、岗位、Skill、模型与渠道。
+- 228px 炭黑侧栏，品牌「雕龙阁 / Creator Studio」点击回创作入口；四个入口：创作、Bot、Skill、模型与渠道。
 - 当前页用深色高亮与 `aria-current="page"`；创作待确认数、Skill 未发布草稿数进入 `navBadge`，数字旁写明「待确认 / 待发布」，不只用颜色。
 - 顶栏只保留面包屑、忙碌文字「· 处理中…」、`DSH 模型` 状态 pill 与刷新按钮。顶栏下方 `.cs-scroll` 是唯一滚动区。
 
 ### 创作 composer 与任务书审阅
 
-- composer 是页面第一视觉中心：大 textarea（`aria-label="创作想法"`）、岗位选择、可选多渠道 toggle（`aria-pressed`）、「生成任务书」主按钮。无文本模型时显示 warning 提示与「去选择模型」，按钮禁用。
-- composer 下方是当前岗位的简介与绑定 Skill chips（最多 3 个再显示 `+N`）；再下方用两条短句说明「先出任务书 / 确认后再执行」，不写长篇说明。
+- composer 是页面第一视觉中心：大 textarea（`aria-label="创作想法"`）、Bot 选择、可选多渠道 toggle（`aria-pressed`）、「生成任务书」主按钮。无文本模型时显示 warning 提示与「去选择模型」，按钮禁用。
+- composer 下方是当前 Bot 的简介与绑定 Skill chips（最多 3 个再显示 `+N`）；再下方用两条短句说明「先出任务书 / 确认后再执行」，不写长篇说明。
 - 生成中显示 `.cs-waitingStrip`，可打开任务书原生会话；待确认时在 `.cs-briefReview` 卡内直接编辑 **任务书标题** 与 **任务书正文**。卡内必须有「继续和 Agent 修改」与「确认并开始创作」两个动作；确认才启动执行会话。
-- 最近会话列表展示每个 creation 的阶段（任务书生成中 / 待确认 / 执行会话已启动）、岗位、渠道、相对时间与可继续的原生会话入口。它是轻量历史，不是内容库，不保存稿件。
+- 最近会话列表展示每个 creation 的阶段（任务书生成中 / 待确认 / 执行会话已启动）、Bot、渠道、相对时间与可继续的原生会话入口。它是轻量历史，不是内容库，不保存稿件。
 - 多个待确认任务书用 `.cs-briefTabs` 切换；确认后的记录保留任务书会话与执行会话入口。
 
-### 岗位
+### Bot
 
-- 岗位卡显示派生头像、岗位名称、领域简介、Agent / DSH 环境 chips、绑定 Skill chips、revision 与「编辑设定」按钮；无说明时回退到领域设定首行。
-- `RoleEditorModal`：岗位名称、领域简介、领域设定（textarea）、Agent Preset 选择、绑定 Skill checkbox 行；底部有保存与（≥2 岗位时）删除岗位。`帮助`文字说明设定 / stable Skill 进入两段会话，默认 Agent 留空；错误以 toast 显示。
+- Bot 页标题 `Bot`、eyebrow `协作 Bot`、右上「新建 Bot」；空态提示还没有 Bot 并给出新建入口。Bot 卡显示派生头像、Bot 名称、领域简介、Agent / DSH 环境 chips、绑定 Skill chips、revision 与「编辑设定」按钮；无说明时回退到领域设定首行。
+- `RoleEditorModal`：标题「编辑 Bot · 名称」/「新建 Bot」，Bot 名称、领域简介、领域设定（textarea）、Agent Preset 选择、绑定 Skill checkbox 行；底部有「保存 Bot」与（≥2 Bot 时）「删除 Bot」。帮助文字说明设定 / stable Skill 进入两段会话，默认 Agent 留空；错误以 toast 显示。
 - Agent preset 目录不可用 / broken / 当前未知值都要显式显示，不假装可用。
 
 ### Skill
 
 - Skill 页面是只读方法库：左侧 268px 列表（未发布草稿用小圆点 + `cs-srOnly` 文字标记），右侧一张详情卡。
 - 顶部主按钮「新建 Skill」直接打开 Agent 创作会话，**不提供名称 / 正文编辑表单**；详情「和 Agent 迭代」也启动原生会话。
-- 每个 Skill 是一个 **Agent Skills 标准文件夹**（<https://agentskills.io/specification>）：根目录必须有 `SKILL.md`（YAML frontmatter + Markdown 正文），还可有 `references/`、`scripts/`、`assets/` 等 UTF-8 文本文件。详情显示说明、分类、文件夹 slug、stable 版本、草稿状态、绑定岗位 badges、**整个文件夹的只读浏览器**、版本列表与发布时间（含文件数）。按钮：A/B 调试、发布 stable、回滚上一版、删除（绑定岗位时禁用并 tooltip 解释）。
+- 每个 Skill 是一个 **Agent Skills 标准文件夹**（<https://agentskills.io/specification>）：根目录必须有 `SKILL.md`（YAML frontmatter + Markdown 正文），还可有 `references/`、`scripts/`、`assets/` 等 UTF-8 文本文件。详情显示说明、分类、文件夹 slug、stable 版本、草稿状态、绑定 Bot badges、**整个文件夹的只读浏览器**、版本列表与发布时间（含文件数）。按钮：A/B 调试、发布 stable、回滚上一版、删除（绑定 Bot 时禁用并 tooltip 解释）。
 - 文件夹浏览使用 `.cs-skillFolder` 两栏：左侧 `.cs-skillTree` 224px 文件树（根 `.cs-skillRoot` 显示 `slug/` 与文件数；`.cs-skillGroup` 按 `references/`、`scripts/`、`assets/` 等目录分组）；文件按钮 `.cs-skillFileButton` 带文件夹 / 文件图标、`aria-label="查看文件 {path}"`、`aria-pressed`、`title={path}`。右侧 `.cs-skillFilePane` 顶部显示 `slug/path` 与类型，下面只读 `<pre class="cs-skillReadonly" aria-label="Skill 文件 {path}">` 展示选中文件原始内容。默认选中 `SKILL.md`，切Skill 时回到 `SKILL.md`；若当前 path 不在草稿中则回退到 `SKILL.md`。展示的是当前草稿文件夹（若与 stable 一致即完整 Skill），不能在此编辑或新建文件。
 - 文件树与内容面板在 860px 以下上下堆叠；620px 以下隐藏文件类型小字、标题行改纵向。视觉只使用既有 `--cs-surface / --cs-surface2 / --cs-border / --cs-ink / --cs-muted`，不新增主题 token；高亮由选中文件左侧 2px 炭黑线 + `surface2` 底 + `aria-pressed` 共同表达，不只用颜色。
-- 草稿与 stable 不同时显示 info 提示，强调岗位仍用 stable；发布 / 回滚由 Host 校验。
+- 草稿与 stable 不同时显示 info 提示，强调 Bot 仍用 stable；发布 / 回滚由 Host 校验。
 - `SkillCompareModal`：A/B 版本下拉（历史版本 / 草稿）、测试任务、DSH 评审 Switch 与可选评审标准、两个候选输出卡、评审结论（winner 徽章 / 分数 / 摘要 / 理由 / tokens）。同文件夹或同版本禁用并解释；对比只在真实 DSH 会话中运行，以整个 Skill 文件夹为上下文，不写回 Skill。
 - 能力边界文案：只支持 UTF-8 文本（≤32 个、单文件 ≤64,000 字符、全目录 ≤256,000 字符），不支持二进制 / 图片 / PDF 上传或 `scripts/` 自动执行；文件内容只预览不渲染。
 
@@ -179,15 +179,15 @@ components:
 
 ### 弹窗、反馈与空态
 
-- 统一使用 `core.Modal`：`role="dialog"`、`aria-modal`、关闭按钮、Esc / 点击背景关闭、焦点圈定在弹窗内。危险操作（删除岗位 / Skill）留在编辑弹窗或 `ConfirmDialog` 中，文案写明后果。
+- 统一使用 `core.Modal`：`role="dialog"`、`aria-modal`、关闭按钮、Esc / 点击背景关闭、焦点圈定在弹窗内。危险操作（删除 Bot / Skill）留在编辑弹窗或 `ConfirmDialog` 中，文案写明后果。
 - 所有异步操作在按钮上显示「正在…」与 spinner，并置 `disabled`；失败以 toast（error）或内联 warning 显示，不静默重置输入。
-- 空态：岗位 / Skill / 最近会话 / 模型目录 / 渠道均有明确空态与下一步按钮；不使用装饰性图表。
+- 空态：Bot / Skill / 最近会话 / 模型目录 / 渠道均有明确空态与下一步按钮；不使用装饰性图表。
 - 仅图标按钮必须有 `aria-label` 与 `title`；checkbox / switch 保持原生语义；阶段用文字徽章与色彩双编码。
 
 ## 05 / Layout Principles
 
 - 侧栏 228px，内容最大 `max-width: 1280px`；页面水平内边距 40px（窄屏收窄），顶栏 54px 起。
-- 创作页为单列主要工作流：composer → 岗位提示 → 任务书审阅（若存在）→ 最近会话。管理页岗位最多两列卡片；Skill 为「列表 + 详情」两栏；模型与渠道上下两区。
+- 创作页为单列主要工作流：composer → Bot 提示 → 任务书审阅（若存在）→ 最近会话。管理页 Bot 最多两列卡片；Skill 为「列表 + 详情」两栏；模型与渠道上下两区。
 - 留白优先于分隔线：使用发丝边、顶线与 2px 方角；不要阴影浮层、圆角卡片堆叠或大 marketing hero。
 - 响应式断点：1120px（管理页两栏收窄 / Skill 栏调整）、860px（侧栏与内容改为窄屏排布）、620px（单列、内边距与按钮换行）。断点规则在 `styles.ts` 的 `@media (max-width: ...)` 中，必须与 DESIGN 同步。
 
@@ -203,7 +203,7 @@ components:
 
 - 先给用户一个明确的下一步：「生成任务书」→ 审阅卡 →「确认并开始创作」→ 原生执行会话。
 - 把 Agent 写入路径讲清楚：任务书与 Skill 都由原生会话中的工具保存回本地库，UI 只展示真实保存结果。
-- 让不可用状态可理解：无模型 / 无 Agent bridge / 绑定岗位 / 同版本 / 最后一个岗位或渠道都要解释原因并提供出路。
+- 让不可用状态可理解：无模型 / 无 Agent bridge / 绑定 Bot / 同版本 / 最后一个 Bot 或渠道都要解释原因并提供出路。
 - 用短中文、具体动词、真实对象名；空态与禁用态都写出当前条件。
 - 所有页面、样式、文案改动后，先跑 `pnpm design:check` 与 `pnpm verify`，再做真实 DSH 窗口截图与 UI-ACCEPTANCE 判定。
 
@@ -217,8 +217,8 @@ components:
 
 ## 08 / Responsive Behavior
 
-- `>1120px`：228px 侧栏 + 1280px 主区；Skill 列表 268px + 详情；岗位 2 列；渠道 3 列。
-- `<=1120px`：内容左右内边距收窄，Skill 布局与岗位列宽调整；渠道仍尽量多列以保持可扫读。
+- `>1120px`：228px 侧栏 + 1280px 主区；Skill 列表 268px + 详情；Bot 2 列；渠道 3 列。
+- `<=1120px`：内容左右内边距收窄，Skill 布局与 Bot 列宽调整；渠道仍尽量多列以保持可扫读。
 - `<=860px`：侧栏压缩为 icon rail（不丢 `aria-label`）；顶栏 / 页头换行；渠道网格改为 2 列。
 - `<=620px`：主区单列；composer 底栏、任务书 footer、渠道卡与弹窗 footer 自动换行；所有按钮保持至少 38px 高。固定桌面浅色是验收范围；窄屏、深色、英文 UI 未手测时在验收记录中如实标出。
 

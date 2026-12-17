@@ -362,7 +362,7 @@ export class StudioEngine {
   private saveRole(data: StudioData, payload: Record<string, unknown>): unknown {
     const id = asText(payload.roleId ?? payload.id).trim();
     const existing = id ? data.roles.find(role => role.id === id) : undefined;
-    if (id && !existing) throw new StudioError('找不到这个岗位，请刷新后重试。', 'NOT_FOUND');
+    if (id && !existing) throw new StudioError('找不到这个 Bot，请刷新后重试。', 'NOT_FOUND');
     const now = this.now();
     const role: RoleProfile = existing ?? {
       id: this.makeId('role'),
@@ -374,7 +374,7 @@ export class StudioEngine {
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
     };
-    if (payload.name !== undefined || !existing) role.name = clip(requiredText(payload.name, '岗位名称'), 60);
+    if (payload.name !== undefined || !existing) role.name = clip(requiredText(payload.name, 'Bot 名称'), 60);
     if (payload.description !== undefined) role.description = clip(asText(payload.description).trim(), 160);
     if (payload.instructions !== undefined || !existing) role.instructions = clip(requiredText(payload.instructions, '领域设定'), 4000);
     if (payload.skillIds !== undefined) {
@@ -399,10 +399,10 @@ export class StudioEngine {
   }
 
   private deleteRole(data: StudioData, payload: Record<string, unknown>): unknown {
-    const id = requiredText(payload.roleId ?? payload.id, '岗位 ID');
+    const id = requiredText(payload.roleId ?? payload.id, 'Bot ID');
     const role = data.roles.find(item => item.id === id);
-    if (!role) throw new StudioError('找不到这个岗位，请刷新后重试。', 'NOT_FOUND');
-    if (data.roles.length <= 1) throw new StudioError('至少保留一个岗位，不能删除最后一个。', 'INVALID_STATE');
+    if (!role) throw new StudioError('找不到这个 Bot，请刷新后重试。', 'NOT_FOUND');
+    if (data.roles.length <= 1) throw new StudioError('至少保留一个 Bot，不能删除最后一个。', 'INVALID_STATE');
     data.roles = data.roles.filter(item => item.id !== role.id);
     return { roleId: role.id };
   }
@@ -475,7 +475,7 @@ export class StudioEngine {
   private deleteSkill(data: StudioData, payload: Record<string, unknown>): unknown {
     const skill = this.skill(data, payload);
     const bound = data.roles.find(role => role.skillIds.includes(skill.id));
-    if (bound) throw new StudioError(`Skill 仍被岗位「${bound.name}」使用，请先解绑后再删除。`, 'INVALID_STATE');
+    if (bound) throw new StudioError(`Skill 仍被 Bot「${bound.name}」使用，请先解绑后再删除。`, 'INVALID_STATE');
     data.skills = data.skills.filter(item => item.id !== skill.id);
     return { skillId: skill.id };
   }
@@ -646,9 +646,9 @@ export class StudioEngine {
   /** Stage one: start a native DSH task-brief session from the user's idea. */
   private async startBrief(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const idea = clip(requiredText(payload.idea, '创作想法'), 8000);
-    const roleId = requiredText(payload.roleId, '岗位');
+    const roleId = requiredText(payload.roleId, 'Bot');
     const role = data.roles.find(item => item.id === roleId);
-    if (!role) throw new StudioError('找不到这个岗位，请刷新后重试。', 'NOT_FOUND');
+    if (!role) throw new StudioError('找不到这个 Bot，请刷新后重试。', 'NOT_FOUND');
     const channelIds = [...new Set(asStringArray(payload.channelIds))];
     if (!channelIds.length) throw new StudioError('请至少选择一个渠道。', 'VALIDATION_ERROR');
     const channels: ChannelPack[] = channelIds.map(id => {
@@ -716,7 +716,7 @@ export class StudioEngine {
     const title = clip(requiredText(payload.title, '任务书标题'), 120);
     const content = clip(requiredText(payload.content, '任务书正文'), 16000);
     const role = data.roles.find(item => item.id === creation.roleId);
-    if (!role) throw new StudioError('这次创作使用的岗位已被删除，请重新发起创作。', 'NOT_FOUND');
+    if (!role) throw new StudioError('这次创作使用的 Bot 已被删除，请重新发起创作。', 'NOT_FOUND');
     const channels: ChannelPack[] = creation.channelIds.map(id => {
       const channel = data.channels.find(item => item.id === id);
       if (!channel) throw new StudioError('这次创作选择的渠道已被删除，请重新发起创作。', 'NOT_FOUND');

@@ -161,7 +161,7 @@ export function createDshAgentSessionBridge(
       const resolved = await agentPresets.resolve(requested || undefined);
       presetId = String(resolved?.id ?? '');
     } catch (error) {
-      throw new AgentSessionError(`无法解析岗位绑定的 Agent preset：${errorMessage(error)}`, 'AGENT_PRESET_UNAVAILABLE');
+      throw new AgentSessionError(`无法解析 Bot 绑定的 Agent preset：${errorMessage(error)}`, 'AGENT_PRESET_UNAVAILABLE');
     }
     if (!presetId) throw new AgentSessionError('DSH 没有返回可用的 Agent preset。', 'AGENT_PRESET_UNAVAILABLE');
     return presetId;
@@ -332,7 +332,7 @@ export function createDshAgentSessionBridge(
         agentPreset: call.agentPreset,
         provider: call.provider,
         model: call.model,
-        systemText: `你现在以雕龙阁领域岗位「${call.role.name}」的身份执行已确认的任务书。请严格遵循本次用户消息中的任务书、岗位设定、已绑定 Skill、渠道上下文与工作方式，在整条会话里持续承担创作、自审、修订与确认，直到用户确认定稿。`,
+        systemText: `你现在是雕龙阁的领域 Bot「${call.role.name}」，负责执行已确认的任务书。请严格遵循本次用户消息中的任务书、Bot 设定、已绑定 Skill、渠道上下文与工作方式，在整条会话里持续承担创作、自审、修订与确认，直到用户确认定稿。`,
         userText: buildExecutionPrompt(call),
         title: titleForExecution(call.role, call.brief.title),
       });

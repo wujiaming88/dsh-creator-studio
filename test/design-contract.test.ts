@@ -74,11 +74,11 @@ const requiredRuntimeClasses = [
   '.cs-skillFilePane',
 ] as const;
 
-describe('DESIGN.md contract · v0.3', () => {
+describe('DESIGN.md contract · v0.3.1', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.3\.0/);
+    expect(design).toMatch(/version: 0\.3\.1/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -139,7 +139,45 @@ describe('DESIGN.md contract · v0.3', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.3.0"');
+    expect(pkg).toContain('"version": "0.3.1"');
+  });
+
+  it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
+    const files = [
+      'src/client/factory.tsx',
+      'src/client/pages-create.tsx',
+      'src/client/pages-studio.tsx',
+      'src/host/agent-session.ts',
+      'src/host/seed.ts',
+      'src/host/session-prompt.ts',
+      'src/host/studio.ts',
+      'locale/zh.json',
+      'locale/en.json',
+      'scripts/benchmark.ts',
+    ];
+    const copy = (await Promise.all(files.map(read))).join('\n');
+    expect(copy).not.toMatch(/岗位|领域主理人/);
+    expect(copy).toContain('选择 Bot');
+    expect(copy).toContain('新建 Bot');
+    expect(copy).toContain('协作 Bot');
+    expect(copy).toContain('Bot 仍在使用 stable');
+
+    const [agents, readme, design, product, usage] = await Promise.all([
+      read('AGENTS.md'),
+      read('README.md'),
+      read('DESIGN.md'),
+      read('docs/PRODUCT.md'),
+      read('docs/USAGE.md'),
+    ]);
+    for (const doc of [readme, design, product, usage]) {
+      expect(doc).not.toMatch(/岗位|领域主理人/);
+    }
+    expect(agents).toContain('统一称 **Bot**');
+    expect(agents).toContain('`RoleProfile / roleId / roles`');
+    expect(readme).toContain('**Bot 是协作助手**');
+    expect(design).toContain('Bot 是协同创作的领域助手');
+    expect(product).toContain('Bot（内部 `RoleProfile`）');
+    expect(usage).toContain('选择一个 **Bot**');
   });
 
   it('has committed, readable v0.3 page screenshots and a matching page-by-page verdict', async () => {

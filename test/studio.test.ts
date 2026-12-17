@@ -126,7 +126,7 @@ describe('StudioEngine v6 seed and persistence', () => {
     const rootDir = await freshRoot();
     let seq = 0;
     const engine = new StudioEngine({ rootDir, makeId: prefix => `${prefix}_${++seq}` });
-    const role = await resultOf<{ roleId: string }>(engine, 'role.save', { name: '新领域', description: '', instructions: '你是这个领域的主理人。' });
+    const role = await resultOf<{ roleId: string }>(engine, 'role.save', { name: '新领域', description: '', instructions: '你是这个领域的协作 Bot。' });
     expect(role.roleId).toBe('role_1');
     const channel = await resultOf<{ channelId: string }>(engine, 'channel.save', { name: '新渠道', platform: '平台', format: '文章', context: '写长文。' });
     expect(channel.channelId).toBe('channel_2');
@@ -236,14 +236,14 @@ describe('StudioEngine model, role and channel operations', () => {
     const created = await resultOf<{ roleId: string; revision: number }>(f.engine, 'role.save', {
       name: '  数据工程  ',
       description: '把数据平台的工程实践写清楚。',
-      instructions: '你是数据工程领域的主理人。',
+      instructions: '你是数据工程领域的协作 Bot。',
       skillIds: ['skill-source-check', 'skill-source-check', 'skill-review-gate', 42],
       execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
     expect(created).toMatchObject({ revision: 1 });
     const createdRole = (await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!;
     expect(createdRole).toMatchObject({
-      name: '数据工程', description: '把数据平台的工程实践写清楚。', instructions: '你是数据工程领域的主理人。',
+      name: '数据工程', description: '把数据平台的工程实践写清楚。', instructions: '你是数据工程领域的协作 Bot。',
       skillIds: ['skill-source-check', 'skill-review-gate'], execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
 
@@ -252,7 +252,7 @@ describe('StudioEngine model, role and channel operations', () => {
     });
     expect(updated.revision).toBe(2);
     const afterUpdate = (await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!;
-    expect(afterUpdate).toMatchObject({ name: '数据工程', description: '新的简介', instructions: '你是数据工程领域的主理人。', skillIds: [], execution: { environmentId: 'dsh', agentId: null } });
+    expect(afterUpdate).toMatchObject({ name: '数据工程', description: '新的简介', instructions: '你是数据工程领域的协作 Bot。', skillIds: [], execution: { environmentId: 'dsh', agentId: null } });
     const longDescription = '长'.repeat(200);
     await resultOf(f.engine, 'role.save', { roleId: created.roleId, description: longDescription });
     expect((await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!.description).toHaveLength(160);

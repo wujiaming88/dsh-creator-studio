@@ -62,13 +62,13 @@ describe('SkillsPage read-only library', () => {
     expect(screen.queryByDisplayValue('来源核查')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByText('草稿未发布')).toBeTruthy();
-    expect(screen.getByText(/岗位仍在使用 stable v1/)).toBeTruthy();
+    expect(screen.getByText(/Bot 仍在使用 stable v1/)).toBeTruthy();
     expect((screen.getByRole('button', { name: /发布 stable/ }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole('button', { name: /回滚上一版/ }) as HTMLButtonElement).disabled).toBe(true);
     const remove = screen.getByRole('button', { name: '删除 Skill' }) as HTMLButtonElement;
     expect(remove.disabled).toBe(true);
-    expect(remove.getAttribute('title')).toContain('仍被岗位「大模型研究」使用');
+    expect(remove.getAttribute('title')).toContain('仍被 Bot「大模型研究」使用');
 
     fireEvent.click(screen.getByRole('button', { name: /母稿结构/ }));
     expect(screen.getByText('草稿与 stable 一致')).toBeTruthy();

@@ -1,6 +1,6 @@
-# 实现说明（v0.5.0）
+# 实现说明（v0.6.0）
 
-> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传。数据升级为 **v7**；不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
+> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
 
 ## 1. 数据模型（`src/shared/types.ts`）
 
@@ -190,7 +190,7 @@ Agent 任务书会话
   - **删除旧 `CapabilitiesPage`**，拆成 `PlatformsPage`（平台规则：`.cs-channelGrid` / `.cs-channelCard`，编辑 / 删除 aria-label 用「平台」，至少保留一个平台，空态「还没有平台」）与 `ConfigPage`（`section aria-label="DSH 文本模型"` + `.cs-engineRow`，`TextModelModal` 只在这里打开）。`ChannelEditorModal` 标题与字段改平台术语（`平台名称` / `所属平台` / `产物形态` / `平台规则上下文`）。
   - `SkillCompareModal`、`TextModelModal` 与 v0.4 语义一致（后者从 `ConfigPage` 打开）。
 - `core.tsx`：`Icon`（新增 `paperclip` / `upload` / `archive` / `platform` / `settings` 等 name）、`Badge`、`RoleAvatar`、`ChannelChip`、`Switch`、`PageHeading`、`Field`、`Modal`（focus trap / Esc / backdrop / form submit）；`stableFilesOf`、`skillFilesKey`、`skillMdText`、`isSkillDraftChanged` 等。
-- `styles.ts`：token 仍只在 `.cs-shell`；末尾追加 `/* v0.5 — attachments, upload and creation lifecycle. */` 样式层（Skill picker、上传弹窗、附件 chips、草稿 / 记录筛选、生命周期 icon button、响应式）。v0.4 与更早规则保留但不再有对应节点。required runtime classes 均保留。
+- `styles.ts`：token 仍只在 `.cs-shell` 顶部（v0.6 更新色板、字体、圆角、阴影）；末尾新增 `/* v0.6 — warm paper & moss ink */` 全站覆盖层，覆盖外壳 / 页头 / 按钮 / 表单 / badge / 创作模式切换 / composer / 任务书 / 记录 / Bot / Skill / 平台 / 配置 / 浅色弹窗 / Skill 选择器 / 上传 / A/B / 空态与 1120 / 860 / 620 响应式。v0.5 与更早规则保留作历史信息、不再新增或直接修改。`PageHeading` 新增可选 `description`（五个页面传入一行短说明）；`CreatePage` 新增 `createView` 状态，存在待确认时用 `.cs-createModes` 在审阅与 composer 间互斥切换，新待确认出现时切到审阅，`reuse` / `reviewBrief` 也同步切视图；composer 字段标签（`Bot` / `平台`）恢复可见；`.cs-briefFoot` 新增确认 hint；记录「审阅任务书」升为墨绿主按钮。`ConfigPage` 增设 `.cs-engineHint`（DSH 托管说明），`RoleEditorModal` 的 Skill 选择器不再嵌套滚动，改由弹窗 body 滚动。
 
 ## 9. 验收与测试实现提示
 

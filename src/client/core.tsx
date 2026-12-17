@@ -99,10 +99,15 @@ export function createCore(React: any) {
     );
   }
 
-  function PageHeading({ title, actions }: any) {
+  function PageHeading({ title, description, actions }: any) {
     return (
       <header className="cs-viewHead">
-        <div className="cs-viewTitleRow"><h1 className="cs-viewTitle">{title}</h1></div>
+        <div className="cs-viewTitleRow">
+          <div className="cs-viewTitleBlock">
+            <h1 className="cs-viewTitle">{title}</h1>
+            {description ? <p className="cs-viewSub">{description}</p> : null}
+          </div>
+        </div>
         {actions ? <div className="cs-headActions">{actions}</div> : null}
       </header>
     );

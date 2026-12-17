@@ -11,7 +11,8 @@ const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: 'create', label: '创作', icon: 'sparkle' },
   { key: 'roles', label: 'Bot', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
-  { key: 'capabilities', label: '模型与渠道', icon: 'capability' },
+  { key: 'platforms', label: '平台', icon: 'platform' },
+  { key: 'config', label: '配置', icon: 'settings' },
 ];
 
 /**
@@ -151,7 +152,7 @@ export function createClientPlugin(React: any) {
     async function openSession(sessionId: string) {
       const opener = props.__openSession || openSessionImpl;
       if (!opener) {
-        notify('当前环境无法打开 DSH 会话，请稍后从「最近会话」重试。', 'error');
+        notify('当前环境无法打开 DSH 会话，请稍后从「创作记录」重试。', 'error');
         return false;
       }
       try {
@@ -197,8 +198,10 @@ export function createClientPlugin(React: any) {
             onNavigate={navigate}
           />
         );
-      } else if (view === 'capabilities') {
-        page = <studio.CapabilitiesPage snapshot={snapshot} runAction={runAction} />;
+      } else if (view === 'platforms') {
+        page = <studio.PlatformsPage snapshot={snapshot} runAction={runAction} />;
+      } else if (view === 'config') {
+        page = <studio.ConfigPage snapshot={snapshot} runAction={runAction} />;
       }
     }
 
@@ -286,7 +289,7 @@ export function createClientPlugin(React: any) {
     openSessionImpl = async (sessionId: string) => {
       const ready = await waitForNativeSession(ctx.sessions, sessionId);
       if (!ready) {
-        throw new Error('会话已创建，但还没有出现在 DSH 会话列表中。请稍候从「最近会话」重试打开。');
+        throw new Error('会话已创建，但还没有出现在 DSH 会话列表中。请稍候从「创作记录」重试打开。');
       }
       ctx.uiWorkspace.openSession(sessionId);
     };

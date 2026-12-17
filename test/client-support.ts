@@ -43,6 +43,7 @@ export function addCreation(
     roleName: '大模型研究',
     channelIds: ['xiaohongshu', 'x'],
     channelNames: ['小红书图文', 'X thread'],
+    attachments: [],
     briefSessionId: `brief-session-${index}`,
     briefAgentPreset: 'writer',
     brief: null,

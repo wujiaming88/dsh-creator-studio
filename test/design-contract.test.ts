@@ -29,20 +29,25 @@ const colorContracts = [
   ['send-blue', '#518dd2', '--cs-blue: #518dd2;'],
 ] as const;
 
-/** Current real-window screenshots (kept v03-* names for stable doc links), cropped to the 雕龙阁 region only. */
+/** Current v0.5 real-window screenshots, cropped to the 雕龙阁 region only. */
 const pageScreenshots = [
-  'v03-create.png',
-  'v03-brief-review.png',
-  'v03-execution-started.png',
-  'v03-roles.png',
-  'v03-role-editor.png',
-  'v03-skills.png',
-  'v03-skill-reference.png',
-  'v03-skill-created.png',
-  'v03-skill-compare.png',
-  'v03-capabilities.png',
-  'v03-model-modal.png',
-  'v03-channel-editor.png',
+  'v05-create.png',
+  'v05-create-attachments.png',
+  'v05-create-records.png',
+  'v05-archived-records.png',
+  'v05-brief-review.png',
+  'v05-execution-started.png',
+  'v05-roles.png',
+  'v05-role-editor.png',
+  'v05-skills.png',
+  'v05-skill-reference.png',
+  'v05-skill-upload.png',
+  'v05-skill-uploaded.png',
+  'v05-skill-compare.png',
+  'v05-platforms.png',
+  'v05-config.png',
+  'v05-model-modal.png',
+  'v05-platform-editor.png',
 ] as const;
 
 const requiredSections = [
@@ -74,11 +79,11 @@ const requiredRuntimeClasses = [
   '.cs-skillFilePane',
 ] as const;
 
-describe('DESIGN.md contract · v0.4.0', () => {
+describe('DESIGN.md contract · v0.5.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.4\.0/);
+    expect(design).toMatch(/version: 0\.5\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -92,7 +97,15 @@ describe('DESIGN.md contract · v0.4.0', () => {
     expect(design).toContain('不要在 UI 里给 Skill 名称 / 正文编辑表单');
     expect(design).toContain('agentskills.io/specification');
     expect(design).toContain('Skill 文件 {path}');
+    expect(design).toContain('草稿待发布');
+    expect(design).toContain('上传 Skill');
+    expect(design).toContain('创作记录');
+    expect(design).toContain('已归档');
     for (const cls of requiredRuntimeClasses) expect(design).toContain(cls);
+    for (const cls of ['.cs-skillPicker', '.cs-uploadChoices', '.cs-attachmentChip', '.cs-briefFiles', '.cs-uploadError']) {
+      expect(design).toContain(cls);
+      expect(await read('src/client/styles.ts')).toContain(cls);
+    }
   });
 
   it('keeps colors, typography and layout synchronized with the runtime styles', async () => {
@@ -139,7 +152,7 @@ describe('DESIGN.md contract · v0.4.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.4.0"');
+    expect(pkg).toContain('"version": "0.5.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -201,8 +214,8 @@ describe('DESIGN.md contract · v0.4.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    // No stale v0.2 screenshots may remain in the v0.3 screenshot folder.
-    const oldNames = ['overview.png', 'content.png', 'capabilities.png', 'roles.png', 'skills.png'];
+    // No stale screenshots from earlier versions may remain in the screenshot folder.
+    const oldNames = ['overview.png', 'content.png', 'capabilities.png', 'roles.png', 'skills.png', 'v03-create.png', 'v03-capabilities.png', 'v04-create.png'];
     for (const name of oldNames) {
       expect(acceptance).not.toContain(`screenshots/${name}`);
       await expect(stat(path.join(root, 'docs/screenshots', name))).rejects.toThrow();

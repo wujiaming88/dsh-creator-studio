@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { ChannelPack, RoleProfile, Skill, TaskBrief, TokenUsage } from '../shared/types';
+import type { ChannelPack, CreationAttachment, RoleProfile, Skill, TaskBrief, TokenUsage } from '../shared/types';
+import type { AttachmentBridge } from './attachments';
 import {
   buildBriefPrompt,
   buildBriefSystemPrompt,
@@ -40,6 +41,8 @@ export interface BriefLaunchCall {
   role: RoleProfile;
   skills: Skill[];
   channels: ChannelPack[];
+  /** User uploads admitted by DSH, replayed as image / file content blocks. */
+  attachments?: CreationAttachment[];
   provider: string;
   model: string;
   agentPreset?: string | null;
@@ -86,6 +89,7 @@ interface DshAgentServices {
   agents?: any;
   agentPresets?: any;
   sessionTitle?: any;
+  attachments?: AttachmentBridge | null;
 }
 
 function errorMessage(error: unknown): string {
@@ -155,6 +159,30 @@ export function createDshAgentSessionBridge(
   const clock = options.now ?? Date.now;
   const live = new Map<string, any>();
 
+  async function promptContent(userText: string, attachments: CreationAttachment[] | undefined): Promise<unknown[]> {
+    const content: any[] = [{ type: 'text', text: userText }];
+    for (const attachment of attachments ?? []) {
+      if (attachment.kind === 'image' && attachment.image) {
+        content.push({
+          type: 'image',
+          attachment: attachment.image,
+          encodedBytes: Math.max(1, attachment.uploadBytes),
+        });
+      } else if (attachment.kind === 'file' && attachment.file) {
+        content.push({ type: 'file', attachment: attachment.file });
+      }
+    }
+    if (content.length === 1) return content;
+    if (!services.attachments) {
+      throw new AgentSessionError('DSH 附件服务当前不可用，无法发送已上传的附件。', 'ATTACHMENTS_UNAVAILABLE');
+    }
+    try {
+      return await services.attachments.admitPromptContent(content);
+    } catch (error) {
+      throw new AgentSessionError(`无法发送已上传的附件：${errorMessage(error)}`, 'ATTACHMENTS_UNAVAILABLE');
+    }
+  }
+
   async function resolvePreset(requested: string | null | undefined): Promise<string> {
     let presetId = '';
     try {
@@ -188,7 +216,9 @@ export function createDshAgentSessionBridge(
     systemText: string;
     userText: string;
     title: string;
+    attachments?: CreationAttachment[];
   }): Promise<NativeSessionLaunch> {
+    const content = await promptContent(input.userText, input.attachments);
     const presetId = await resolvePreset(input.agentPreset);
     const requestedId = `creator-studio-${randomUUID()}`;
     const cwd = await makeWorkingDirectory(requestedId);
@@ -217,7 +247,7 @@ export function createDshAgentSessionBridge(
         id: randomUUID(),
         role: 'user',
         source: { kind: 'user' },
-        content: [{ type: 'text', text: input.userText }],
+        content,
       });
     } catch (error) {
       live.delete(sessionId);
@@ -324,6 +354,7 @@ export function createDshAgentSessionBridge(
         systemText: buildBriefSystemPrompt(),
         userText: buildBriefPrompt(call),
         title: titleForBrief(call.role, call.idea),
+        attachments: call.attachments,
       });
     },
 
@@ -332,9 +363,10 @@ export function createDshAgentSessionBridge(
         agentPreset: call.agentPreset,
         provider: call.provider,
         model: call.model,
-        systemText: `你现在是雕龙阁的领域 Bot「${call.role.name}」，负责执行已确认的任务书。请严格遵循本次用户消息中的任务书、Bot 设定、已绑定 Skill、渠道上下文与工作方式，在整条会话里持续承担创作、自审、修订与确认，直到用户确认定稿。`,
+        systemText: `你现在是雕龙阁的领域 Bot「${call.role.name}」，负责执行已确认的任务书。请严格遵循本次用户消息中的任务书、Bot 设定、已绑定 Skill、平台上下文与工作方式，在整条会话里持续承担创作、自审、修订与确认，直到用户确认定稿。`,
         userText: buildExecutionPrompt(call),
         title: titleForExecution(call.role, call.brief.title),
+        attachments: call.attachments,
       });
     },
 

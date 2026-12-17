@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
-import { addCreation, uiBrief, uiSnapshot } from './client-support';
+import { addCreation, uiBrief, uiSnapshot, UI_NOW } from './client-support';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -28,7 +28,7 @@ describe('CreatePage composer', () => {
     // The composer stays a decision surface: no Bot description, Skill chips, onboarding copy or empty recent list.
     expect(screen.queryByText(/追踪大模型能力、训练与推理、评测与安全/)).toBeNull();
     expect(screen.queryByText('还没有创作会话')).toBeNull();
-    expect(screen.queryByRole('heading', { name: '最近会话' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '创作记录' })).toBeNull();
     expect(screen.queryByText('先出任务书')).toBeNull();
     expect(screen.getByLabelText('创作想法').getAttribute('placeholder')).toBe('写下你的想法、背景、诉求和方向…');
 
@@ -45,6 +45,7 @@ describe('CreatePage composer', () => {
       idea: '我想写一篇关于上下文工程的文章，背景是团队上下文越来越长，希望讲清楚取舍。',
       roleId: 'role-llm-research',
       channelIds: ['x'],
+      attachmentIds: [],
     });
     expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('');
   });
@@ -74,7 +75,7 @@ describe('CreatePage composer', () => {
     const noModelView = setup(noModel);
     expect(screen.getAllByText('选择文本模型后才能开始。').length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole('button', { name: '去选择' })[0]);
-    expect(noModelView.onNavigate).toHaveBeenCalledWith('capabilities');
+    expect(noModelView.onNavigate).toHaveBeenCalledWith('config');
     fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '想法' } });
     fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
     expect((screen.getByRole('button', { name: /生成任务书/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -162,13 +163,15 @@ describe('CreatePage composer', () => {
     expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByText('选择文本模型后才能开始。').length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole('button', { name: '去选择' })[0]);
-    expect(second.onNavigate).toHaveBeenCalledWith('capabilities');
+    expect(second.onNavigate).toHaveBeenCalledWith('config');
   });
 
   it('switches between multiple pending briefs from tabs and the recent list', () => {
     const snapshot = uiSnapshot();
     const first = addCreation(snapshot, { index: 1, roleName: '大模型研究', brief: uiBrief({ title: '第一份任务书' }) });
     const second = addCreation(snapshot, { index: 2, roleName: '云原生技术', brief: uiBrief({ title: '第二份任务书' }), channelNames: ['小红书图文'] });
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
     setup(snapshot);
     expect(screen.getAllByRole('button', { name: '第二份任务书' }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第二份任务书');
@@ -178,6 +181,7 @@ describe('CreatePage composer', () => {
     const reviewButtons = screen.getAllByRole('button', { name: '审阅任务书' });
     fireEvent.click(reviewButtons[0]);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第二份任务书');
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
     fireEvent.click(reviewButtons[1]);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第一份任务书');
     // Pending rows only expose the next action; the brief card already offers the Agent conversation.
@@ -193,13 +197,16 @@ describe('CreatePage composer', () => {
     const pending = addCreation(snapshot, { index: 2, id: 'creation_pending', roleName: '云原生技术', brief: uiBrief({ title: '待确认的任务书' }), channelNames: ['X thread'] });
     const generating = addCreation(snapshot, { index: 3, id: 'creation_waiting', roleName: 'AI 产品与创业', channelNames: ['B 站视频策划'] });
     const { onOpenSession } = setup(snapshot);
-    expect(screen.getAllByText('已开始').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('进行中').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('待确认').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('生成中').length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: '打开执行会话' }));
     expect(onOpenSession).toHaveBeenCalledWith(executed.executionSessionId);
     fireEvent.click(screen.getAllByRole('button', { name: '查看会话' })[0]);
     expect(onOpenSession).toHaveBeenCalledWith(generating.briefSessionId);
+    const viewButtons = screen.getAllByRole('button', { name: '查看会话' });
+    fireEvent.click(viewButtons[viewButtons.length - 1]);
+    expect(onOpenSession).toHaveBeenCalledTimes(3);
     expect(screen.getAllByRole('button', { name: '任务书会话' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: '任务书会话' }));
     expect(onOpenSession).toHaveBeenCalledWith(executed.briefSessionId);
@@ -208,5 +215,261 @@ describe('CreatePage composer', () => {
     expect(screen.getAllByRole('button', { name: '审阅任务书' })).toHaveLength(1);
     fireEvent.click(screen.getAllByRole('button', { name: '审阅任务书' })[0]);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', pending.brief?.title);
+  });
+
+  it('saves and restores a lifecycle draft, then clears the local selections', async () => {
+    const snapshot = uiSnapshot();
+    const { runAction } = setup(snapshot);
+    const save = screen.getByRole('button', { name: '保存草稿' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: '清空创作草稿' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('选择 Bot'), { target: { value: 'role-cloud-native' } });
+    fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '  先存下来的草稿想法  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /X thread/ }));
+    expect(save.disabled).toBe(false);
+    runAction.mockResolvedValueOnce({ snapshot, result: { draft: {} } });
+    fireEvent.click(save);
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.save', {
+      idea: '先存下来的草稿想法', roleId: 'role-cloud-native', channelIds: ['x'],
+    }, '草稿已保存。'));
+    await waitFor(() => expect((screen.getByRole('button', { name: '保存草稿' }) as HTMLButtonElement).disabled).toBe(false));
+
+    cleanup();
+    const withDraft = uiSnapshot();
+    withDraft.creationDraft = {
+      idea: '恢复的草稿想法', roleId: 'role-cloud-native', channelIds: ['x'], attachments: [],
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const second = setup(withDraft);
+    expect(screen.getByText('草稿')).toBeTruthy();
+    expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('恢复的草稿想法');
+    expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).value).toBe('role-cloud-native');
+    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('true');
+    second.runAction.mockResolvedValueOnce({ snapshot: withDraft, result: { cleared: true } });
+    fireEvent.click(screen.getByRole('button', { name: '清空创作草稿' }));
+    await waitFor(() => expect(second.runAction).toHaveBeenCalledWith('creation.draft.clear'));
+    expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('');
+    expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).value).toBe('role-llm-research');
+    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('keeps the draft when clearing fails', async () => {
+    const withDraft = uiSnapshot();
+    withDraft.creationDraft = {
+      idea: '无法清空的草稿', roleId: 'role-llm-research', channelIds: ['x'], attachments: [],
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const { runAction } = setup(withDraft);
+    runAction.mockResolvedValueOnce(null);
+    fireEvent.click(screen.getByRole('button', { name: '清空创作草稿' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.clear'));
+    expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('无法清空的草稿');
+    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('uploads and removes draft attachments and surfaces report names on the brief review', async () => {
+    const snapshot = uiSnapshot();
+    snapshot.creationDraft = {
+      idea: '参考这些材料', roleId: 'role-llm-research', channelIds: ['x'], attachments: [],
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const { runAction } = setup(snapshot);
+    const input = screen.getByLabelText('上传图片或文件');
+    fireEvent.click(screen.getByRole('button', { name: '添加附件' }));
+    const image = new File([new Uint8Array([137, 80, 78, 71])], '图.png', { type: 'image/png' });
+    runAction.mockResolvedValue({ snapshot, result: { attachmentId: 'att_1' } });
+    fireEvent.change(input, { target: { files: [image] } });
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.attachment.add', {
+      name: '图.png', mediaType: 'image/png', data: 'iVBORw==',
+    }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.save', {
+      idea: '参考这些材料', roleId: 'role-llm-research', channelIds: ['x'],
+    }));
+    await waitFor(() => expect((screen.getByLabelText('上传图片或文件') as HTMLInputElement).disabled).toBe(false));
+
+    cleanup();
+    const withAttachments = uiSnapshot();
+    const imageAttachment: any = {
+      id: 'att_img', kind: 'image' as const, name: '参考图.png', mediaType: 'image/png', uploadBytes: 2048, createdAt: UI_NOW,
+      image: { attachmentId: 'sha256:img', mediaType: 'image/png', bytes: 2048, width: 800, height: 600, name: '参考图.png' },
+    };
+    const fileAttachment = {
+      id: 'att_file', kind: 'file' as const, name: '资料.txt', mediaType: 'text/plain', uploadBytes: 42, createdAt: UI_NOW,
+      file: { attachmentId: 'sha256:file', name: '资料.txt', bytes: 42 },
+    };
+    withAttachments.creationDraft = {
+      idea: '参考这些材料', roleId: 'role-llm-research', channelIds: ['x'], attachments: [imageAttachment, fileAttachment],
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const second = setup(withAttachments);
+    expect(screen.getByText('参考图.png')).toBeTruthy();
+    expect(screen.getByTitle('参考图.png · 800×600 · 2.0 KB')).toBeTruthy();
+    expect(screen.getByText('资料.txt')).toBeTruthy();
+    expect(screen.getByTitle('资料.txt · 42 B')).toBeTruthy();
+    second.runAction.mockResolvedValueOnce({ snapshot: withAttachments, result: {} });
+    fireEvent.click(screen.getByRole('button', { name: '移除附件 参考图.png' }));
+    await waitFor(() => expect(second.runAction).toHaveBeenCalledWith('creation.attachment.remove', { attachmentId: 'att_img' }));
+
+    cleanup();
+    const briefSnapshot = uiSnapshot();
+    addCreation(briefSnapshot, { attachments: [imageAttachment, fileAttachment], brief: uiBrief({ title: '带附件的任务书' }) });
+    setup(briefSnapshot);
+    const reviewFiles = screen.getByLabelText('本次附件');
+    expect(reviewFiles.textContent).toContain('参考图.png');
+    expect(reviewFiles.textContent).toContain('资料.txt');
+  });
+
+  it('rejects an oversized local attachment before calling the host', async () => {
+    const snapshot = uiSnapshot();
+    snapshot.creationDraft = {
+      idea: '参考这些材料', roleId: 'role-llm-research', channelIds: ['x'], attachments: [],
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const { runAction } = setup(snapshot);
+    const input = screen.getByLabelText('上传图片或文件');
+    fireEvent.change(input, { target: { files: [] } });
+    expect(runAction).not.toHaveBeenCalled();
+    const huge = new File(['x'], '巨大.bin', { type: 'application/octet-stream' });
+    Object.defineProperty(huge, 'size', { value: 20 * 1024 * 1024 + 1 });
+    fireEvent.change(input, { target: { files: [huge] } });
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('超过单个 20.0 MB 上限'));
+    expect(runAction).not.toHaveBeenCalled();
+  });
+
+  it('stops on rejected or unreadable attachments, and enforces the eight-file client limit', async () => {
+    const base = uiSnapshot();
+    base.creationDraft = {
+      idea: '附件错误路径', roleId: 'role-llm-research', channelIds: ['x'], attachments: [],
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const rejected = setup(base);
+    rejected.runAction.mockResolvedValueOnce(null);
+    fireEvent.change(screen.getByLabelText('上传图片或文件'), {
+      target: { files: [new File(['abc'], 'a.txt', { type: 'text/plain' })] },
+    });
+    await waitFor(() => expect(rejected.runAction).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect((screen.getByLabelText('上传图片或文件') as HTMLInputElement).disabled).toBe(false));
+
+    cleanup();
+    const unreadable = setup(base);
+    const badFile = { name: '坏.txt', type: 'text/plain', size: 5, arrayBuffer: async () => { throw new Error('本地读取失败'); } };
+    fireEvent.change(screen.getByLabelText('上传图片或文件'), { target: { files: [badFile] } });
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('本地读取失败'));
+    expect(unreadable.runAction).not.toHaveBeenCalled();
+
+    cleanup();
+    const nearlyFull = uiSnapshot();
+    nearlyFull.creationDraft = {
+      idea: '附件数量限制', roleId: 'role-llm-research', channelIds: ['x'],
+      attachments: Array.from({ length: 7 }, (_, index) => ({
+        id: `att_${index}`, kind: 'file' as const, name: `a${index}.txt`, mediaType: 'text/plain', uploadBytes: 3, createdAt: UI_NOW,
+        file: { attachmentId: `sha256:${index}`, name: `a${index}.txt`, bytes: 3 },
+      })),
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const limited = setup(nearlyFull);
+    limited.runAction.mockResolvedValue({ snapshot: nearlyFull, result: { attachmentId: 'new' } });
+    fireEvent.change(screen.getByLabelText('上传图片或文件'), {
+      target: { files: [new File(['a'], 'a.txt', { type: 'text/plain' }), new File(['b'], 'b.txt', { type: 'text/plain' })] },
+    });
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('最多添加 8 个附件'));
+    expect(limited.runAction).toHaveBeenCalledWith('creation.attachment.add', expect.objectContaining({ name: 'a.txt' }));
+    expect(limited.runAction).not.toHaveBeenCalledWith('creation.attachment.add', expect.objectContaining({ name: 'b.txt' }));
+    await waitFor(() => expect(limited.runAction).toHaveBeenCalledWith('creation.draft.save', expect.objectContaining({ idea: '附件数量限制' })));
+  });
+
+  it('passes saved draft attachment ids on start and clears the idea after opening the session', async () => {
+    const snapshot = uiSnapshot();
+    snapshot.creationDraft = {
+      idea: '带着附件开始创作', roleId: 'role-llm-research', channelIds: ['x'], attachments: [{
+        id: 'att_img', kind: 'image', name: '参考图.png', mediaType: 'image/png', uploadBytes: 2048, createdAt: UI_NOW,
+        image: { attachmentId: 'sha256:img', mediaType: 'image/png', bytes: 2048, width: 800, height: 600 },
+      }],
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const { runAction, onOpenSession } = setup(snapshot);
+    runAction.mockResolvedValue({ snapshot, result: { creationId: 'creation_1', sessionId: 'brief-with-files' } });
+    fireEvent.click(screen.getByRole('button', { name: /生成任务书/ }));
+    await waitFor(() => expect(onOpenSession).toHaveBeenCalledWith('brief-with-files'));
+    expect(runAction).toHaveBeenCalledWith('creation.start', {
+      idea: '带着附件开始创作', roleId: 'role-llm-research', channelIds: ['x'], attachmentIds: ['att_img'],
+    });
+    expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('shows lifecycle controls, filters archived records, and confirms deletion', async () => {
+    const snapshot = uiSnapshot();
+    addCreation(snapshot, {
+      index: 1, id: 'creation_exec', brief: uiBrief({ title: '进行中的任务' }), executionSessionId: 'exec-1', executedAt: UI_NOW,
+    });
+    addCreation(snapshot, {
+      index: 2, id: 'creation_done', brief: uiBrief({ title: '已完成任务' }), executionSessionId: 'exec-2', executedAt: UI_NOW, completedAt: UI_NOW,
+    });
+    addCreation(snapshot, {
+      index: 3, id: 'creation_archived', brief: uiBrief({ title: '旧创作' }), executionSessionId: 'exec-3', executedAt: UI_NOW, archivedAt: UI_NOW,
+    });
+    const { runAction } = setup(snapshot);
+    runAction.mockResolvedValue({ snapshot, result: {} });
+    expect(screen.getAllByText('进行中').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('已完成').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('旧创作')).toBeNull();
+    expect(screen.queryByRole('button', { name: /标记完成：已完成任务/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '标记完成：进行中的任务' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.complete', { creationId: 'creation_exec' }, '已标记完成。'));
+    fireEvent.click(screen.getByRole('button', { name: '归档：进行中的任务' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.archive', { creationId: 'creation_exec' }, '已归档。'));
+    fireEvent.click(screen.getByRole('button', { name: '重新打开：已完成任务' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.reopen', { creationId: 'creation_done' }, '已重新打开。'));
+
+    fireEvent.click(screen.getByRole('button', { name: /^已归档/ }));
+    expect(screen.getByText('旧创作')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '恢复：旧创作' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.restore', { creationId: 'creation_archived' }, '已恢复。'));
+    fireEvent.click(screen.getByRole('button', { name: '删除记录：旧创作' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByText('删除创作记录')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '删除记录：旧创作' }));
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '删除记录：旧创作' }));
+    fireEvent.click(screen.getByRole('button', { name: '删除记录' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.delete', { creationId: 'creation_archived' }, '创作记录已删除。'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('reuses a record into the composer as a new draft', async () => {
+    const snapshot = uiSnapshot();
+    const creation = addCreation(snapshot, { index: 1, id: 'creation_reuse', idea: '复用的旧想法' });
+    snapshot.creations.find(item => item.id === creation.id)!.roleName = '大模型研究';
+    const reusedSnapshot = uiSnapshot();
+    reusedSnapshot.creationDraft = {
+      idea: '复用的旧想法', roleId: 'role-cloud-native', channelIds: ['x'], attachments: [],
+      createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const { runAction } = setup(snapshot);
+    runAction.mockImplementation(async (type: string) => type === 'creation.reuse'
+      ? { snapshot: reusedSnapshot, result: { creationId: creation.id, draft: reusedSnapshot.creationDraft } }
+      : { snapshot, result: {} });
+    fireEvent.click(screen.getByRole('button', { name: '复用为新创作：复用的旧想法' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.reuse', { creationId: 'creation_reuse' }, '已载入到创作草稿。'));
+    await waitFor(() => expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('复用的旧想法'));
+    expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).value).toBe('role-cloud-native');
+    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('leaves the composer untouched when reuse fails or returns no draft', async () => {
+    const snapshot = uiSnapshot();
+    addCreation(snapshot, { index: 1, id: 'creation_reuse', idea: '不能复用的旧想法' });
+    const { runAction } = setup(snapshot);
+    runAction.mockResolvedValueOnce(null);
+    fireEvent.click(screen.getByRole('button', { name: '复用为新创作：不能复用的旧想法' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
+    expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('');
+    runAction.mockResolvedValueOnce({ snapshot, result: {} });
+    fireEvent.click(screen.getByRole('button', { name: '复用为新创作：不能复用的旧想法' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledTimes(2));
+    expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('');
   });
 });

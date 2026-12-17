@@ -3,7 +3,12 @@ import { STUDIO_API_PREFIX } from '../shared/constants';
 import { StudioError, errorMessage, type StudioEngine } from './studio';
 
 export { STUDIO_API_PREFIX };
-const MAX_BODY_BYTES = 1024 * 1024;
+/** One 20 MiB attachment plus base64 overhead and envelope; protects the local API. */
+export const MAX_BODY_BYTES = 30 * 1024 * 1024;
+
+export interface StudioHandlerOptions {
+  maxBodyBytes?: number;
+}
 
 export type StudioHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
@@ -49,13 +54,13 @@ function sendError(res: ServerResponse, error: unknown): void {
   });
 }
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readJson(req: IncomingMessage, maxBytes: number): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'PAYLOAD_TOO_LARGE', '请求内容过大。');
+    if (size > maxBytes) throw new HttpError(413, 'PAYLOAD_TOO_LARGE', '请求内容过大。');
     chunks.push(buffer);
   }
   const text = Buffer.concat(chunks).toString('utf8').trim();
@@ -90,7 +95,8 @@ function methodNotAllowed(res: ServerResponse, allow: string): void {
  * StudioEngine directly and never use this HTTP surface. There is no export,
  * media, review or content-library endpoint anymore.
  */
-export function createStudioHandler(engine: StudioEngine): StudioHandler {
+export function createStudioHandler(engine: StudioEngine, options: StudioHandlerOptions = {}): StudioHandler {
+  const maxBodyBytes = options.maxBodyBytes ?? MAX_BODY_BYTES;
   return async (req, res) => {
     try {
       const url = new URL(req.url || '/', 'http://creator-studio.local');
@@ -106,7 +112,7 @@ export function createStudioHandler(engine: StudioEngine): StudioHandler {
         if (method !== 'POST') return methodNotAllowed(res, 'POST');
         let body: Record<string, unknown>;
         try {
-          body = await readJson(req);
+          body = await readJson(req, maxBodyBytes);
         } catch (error) {
           return sendError(res, error);
         }

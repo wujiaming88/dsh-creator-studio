@@ -113,7 +113,7 @@ describe('host plugin entry', () => {
       const response = await fetch(`http://127.0.0.1:${address.port}${STUDIO_API_PREFIX}/snapshot`);
       const body = await response.json() as any;
       expect(response.status).toBe(200);
-      expect(body.version).toBe(6);
+      expect(body.version).toBe(7);
       expect(body.executionCatalog.environments[0]).toMatchObject({
         id: 'dsh', available: true, defaultAgentId: 'writer',
         agents: [{ id: 'writer', name: '写作 Agent', isDefault: true }],

@@ -5,6 +5,8 @@ import type {
   ActionRequest,
   ActionResponse,
   ChannelPack,
+  CreationAttachment,
+  CreationDraft,
   CreationRecord,
   ExecutionCatalog,
   RoleProfile,
@@ -15,16 +17,18 @@ import type {
   TokenUsage,
 } from '../shared/types';
 import { AgentSessionError, type AgentSessionBridge } from './agent-session';
+import { isImageMediaType, type AttachmentBridge } from './attachments';
 import { unavailableExecutionCatalog, type ExecutionBridge } from './execution';
 import type { LlmBridge } from './llm';
 import { createSeedData } from './seed';
 import {
   prepareSkillFolder,
+  prepareUploadedSkillFolder,
   renderSkillFolderForPrompt,
   skillFilesEqual,
   SkillFolderError,
 } from './skill-folder';
-import { DSH_ENVIRONMENT_ID } from '../shared/constants';
+import { DSH_ENVIRONMENT_ID, MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS } from '../shared/constants';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -39,6 +43,8 @@ export interface StudioEngineOptions {
   agentSessions?: AgentSessionBridge | null;
   /** Optional bridge to the host's Agent preset directory. */
   execution?: ExecutionBridge | null;
+  /** DSH native durable attachment service; absent disables uploads. */
+  attachments?: AttachmentBridge | null;
 }
 
 export class StudioError extends Error {
@@ -140,6 +146,44 @@ function validBrief(value: unknown): boolean {
   return typeof item.title === 'string' && typeof item.content === 'string' && typeof item.submittedAt === 'string';
 }
 
+function validCreationAttachment(value: unknown): boolean {
+  const item = recordShape(value);
+  if (!item) return false;
+  const base = (
+    typeof item.id === 'string' && typeof item.name === 'string'
+    && typeof item.mediaType === 'string' && typeof item.uploadBytes === 'number'
+    && item.uploadBytes >= 0 && typeof item.createdAt === 'string'
+    && (item.kind === 'image' || item.kind === 'file')
+  );
+  if (!base) return false;
+  if (item.kind === 'image') {
+    const image = recordShape(item.image);
+    if (!image) return false;
+    const dims = recordShape(image.originalDimensions);
+    return (
+      typeof image.attachmentId === 'string' && typeof image.mediaType === 'string'
+      && typeof image.bytes === 'number' && typeof image.width === 'number' && typeof image.height === 'number'
+      && (image.name === undefined || typeof image.name === 'string')
+      && (image.originalDimensions === undefined || (typeof dims?.width === 'number' && typeof dims?.height === 'number'))
+    );
+  }
+  const file = recordShape(item.file);
+  return Boolean(file)
+    && typeof file!.attachmentId === 'string' && typeof file!.name === 'string' && typeof file!.bytes === 'number';
+}
+
+function validCreationDraft(value: unknown): boolean {
+  const item = recordShape(value);
+  if (!item) return false;
+  return (
+    typeof item.idea === 'string'
+    && (item.roleId === null || typeof item.roleId === 'string')
+    && Array.isArray(item.channelIds) && item.channelIds.every(id => typeof id === 'string')
+    && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment)
+    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string'
+  );
+}
+
 function validCreation(value: unknown): boolean {
   const item = recordShape(value);
   if (!item) return false;
@@ -148,12 +192,15 @@ function validCreation(value: unknown): boolean {
     && typeof item.roleId === 'string' && typeof item.roleName === 'string'
     && Array.isArray(item.channelIds) && item.channelIds.every((id: unknown) => typeof id === 'string')
     && Array.isArray(item.channelNames) && item.channelNames.every((name: unknown) => typeof name === 'string')
+    && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment)
     && typeof item.briefSessionId === 'string'
     && (item.briefAgentPreset === null || typeof item.briefAgentPreset === 'string')
     && validBrief(item.brief)
     && (item.executionSessionId === undefined || typeof item.executionSessionId === 'string')
     && (item.executionAgentPreset === undefined || item.executionAgentPreset === null || typeof item.executionAgentPreset === 'string')
     && (item.executedAt === undefined || typeof item.executedAt === 'string')
+    && (item.completedAt === undefined || typeof item.completedAt === 'string')
+    && (item.archivedAt === undefined || typeof item.archivedAt === 'string')
     && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string'
   );
 }
@@ -164,11 +211,12 @@ function isStudioData(value: unknown): boolean {
   const settings = recordShape(item.settings);
   const textModel = settings && settings.textModel !== null ? recordShape(settings.textModel) : null;
   return (
-    item.version === 6
+    item.version === 7
     && Array.isArray(item.roles) && item.roles.every(validRole)
     && Array.isArray(item.skills) && item.skills.every(validSkill)
     && Array.isArray(item.channels) && item.channels.every(validChannel)
     && Array.isArray(item.creations) && item.creations.every(validCreation)
+    && (item.creationDraft === null || validCreationDraft(item.creationDraft))
     && Boolean(settings)
     && (settings!.textModel === null || Boolean(textModel)
       && typeof textModel!.provider === 'string' && typeof textModel!.model === 'string' && typeof textModel!.label === 'string')
@@ -211,6 +259,7 @@ export class StudioEngine {
   private readonly llm: LlmBridge | null;
   private readonly agentSessions: AgentSessionBridge | null;
   private readonly execution: ExecutionBridge | null;
+  private readonly attachmentStore: AttachmentBridge | null;
   private data: StudioData | null = null;
   private initPromise: Promise<void> | null = null;
   private pending: Promise<unknown> = Promise.resolve();
@@ -223,6 +272,7 @@ export class StudioEngine {
     this.llm = options.llm ?? null;
     this.agentSessions = options.agentSessions ?? null;
     this.execution = options.execution ?? null;
+    this.attachmentStore = options.attachments ?? null;
   }
 
   private now(): string {
@@ -322,6 +372,8 @@ export class StudioEngine {
         return this.deleteSkill(data, payload);
       case 'skill.agentSave':
         return this.agentSaveSkill(data, payload);
+      case 'skill.upload':
+        return this.uploadSkill(data, payload);
       case 'skill.compare':
         return this.compareSkill(data, payload);
       case 'skill.authoring.start':
@@ -340,6 +392,26 @@ export class StudioEngine {
         return this.submitBrief(data, payload);
       case 'creation.execute':
         return this.startExecution(data, payload);
+      case 'creation.draft.save':
+        return this.saveDraft(data, payload);
+      case 'creation.draft.clear':
+        return this.clearDraft(data);
+      case 'creation.attachment.add':
+        return this.addAttachment(data, payload);
+      case 'creation.attachment.remove':
+        return this.removeAttachment(data, payload);
+      case 'creation.complete':
+        return this.completeCreation(data, payload);
+      case 'creation.reopen':
+        return this.reopenCreation(data, payload);
+      case 'creation.archive':
+        return this.archiveCreation(data, payload);
+      case 'creation.restore':
+        return this.restoreCreation(data, payload);
+      case 'creation.delete':
+        return this.deleteCreation(data, payload);
+      case 'creation.reuse':
+        return this.reuseCreation(data, payload);
       default:
         throw new StudioError(`未知操作：${type}`, 'UNKNOWN_ACTION');
     }
@@ -357,6 +429,183 @@ export class StudioEngine {
     const textModel: TextModelSelection = { provider, model, label };
     data.settings.textModel = textModel;
     return { textModel };
+  }
+
+  private creationRecord(data: StudioData, payload: Record<string, unknown>): CreationRecord {
+    const id = requiredText(payload.creationId, '创作 ID');
+    const creation = data.creations.find(item => item.id === id);
+    if (!creation) throw new StudioError('找不到这次创作，请刷新后重试。', 'NOT_FOUND');
+    return creation;
+  }
+
+  /** Persist the current composer selection (one local draft). */
+  private saveDraft(data: StudioData, payload: Record<string, unknown>): unknown {
+    const now = this.now();
+    const idea = clip(asText(payload.idea).trim(), 8000);
+    const roleValue = asText(payload.roleId).trim();
+    const roleId = roleValue && data.roles.some(role => role.id === roleValue) ? roleValue : null;
+    const channelIds = [...new Set(asStringArray(payload.channelIds))].filter(id => data.channels.some(channel => channel.id === id));
+    const attachments = data.creationDraft?.attachments ?? [];
+    if (!idea && !attachments.length) throw new StudioError('草稿需要先写下想法或添加附件。', 'VALIDATION_ERROR');
+    const draft: CreationDraft = {
+      idea,
+      roleId,
+      channelIds,
+      attachments,
+      createdAt: data.creationDraft?.createdAt ?? now,
+      updatedAt: now,
+    };
+    data.creationDraft = draft;
+    return { draft: clone(draft) };
+  }
+
+  private clearDraft(data: StudioData): unknown {
+    data.creationDraft = null;
+    return { cleared: true };
+  }
+
+  /**
+   * Save one uploaded image or file durably through DSH's attachment store.
+   * PNG / JPEG / WebP / GIF become native image blocks; every other file is a
+   * verbatim file block whose read-only path the model can inspect on demand.
+   */
+  private async addAttachment(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    if (!this.attachmentStore) {
+      throw new StudioError('DSH 附件服务当前不可用，无法添加上传附件。', 'ATTACHMENTS_UNAVAILABLE');
+    }
+    const name = clip(asText(payload.name).trim(), 240) || '未命名附件';
+    const mediaType = (asText(payload.mediaType).trim().toLowerCase() || 'application/octet-stream').slice(0, 100);
+    const encoded = asText(payload.data);
+    if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
+      throw new StudioError(`附件「${name}」的内容不是有效的上传数据。`, 'VALIDATION_ERROR');
+    }
+    const bytes = Buffer.from(encoded, 'base64');
+    if (bytes.length > MAX_ATTACHMENT_BYTES) {
+      throw new StudioError(`附件「${name}」超过单个 ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB 上限。`, 'VALIDATION_ERROR');
+    }
+    const existingCount = data.creationDraft?.attachments.length ?? 0;
+    if (existingCount >= MAX_CREATION_ATTACHMENTS) {
+      throw new StudioError(`每次创作最多添加 ${MAX_CREATION_ATTACHMENTS} 个附件。`, 'VALIDATION_ERROR');
+    }
+    const now = this.now();
+    let attachment: CreationAttachment;
+    try {
+      if (isImageMediaType(mediaType)) {
+        const ref = await this.attachmentStore.saveImage({ data: new Uint8Array(bytes), mediaType, name });
+        attachment = {
+          id: this.makeId('attachment'),
+          kind: 'image',
+          name: clip(ref.name ?? name, 240),
+          mediaType: ref.mediaType,
+          uploadBytes: bytes.length,
+          createdAt: now,
+          image: clone(ref),
+        };
+      } else {
+        const ref = await this.attachmentStore.saveFile({ data: new Uint8Array(bytes), name });
+        attachment = {
+          id: this.makeId('attachment'),
+          kind: 'file',
+          name: clip(ref.name ?? name, 240),
+          mediaType,
+          uploadBytes: bytes.length,
+          createdAt: now,
+          file: clone(ref),
+        };
+      }
+    } catch (error) {
+      throw new StudioError(`附件「${name}」无法使用：${(error as Error).message}`, 'VALIDATION_ERROR');
+    }
+    const draft: CreationDraft = data.creationDraft ?? {
+      idea: '',
+      roleId: null,
+      channelIds: [],
+      attachments: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    draft.attachments.push(attachment);
+    draft.updatedAt = now;
+    data.creationDraft = draft;
+    return { attachmentId: attachment.id, attachment: clone(attachment) };
+  }
+
+  private removeAttachment(data: StudioData, payload: Record<string, unknown>): unknown {
+    const id = requiredText(payload.attachmentId, '附件 ID');
+    const draft = data.creationDraft;
+    const attachment = draft?.attachments.find(item => item.id === id);
+    if (!draft || !attachment) throw new StudioError('找不到这个附件，请刷新后重试。', 'NOT_FOUND');
+    draft.attachments = draft.attachments.filter(item => item.id !== id);
+    draft.updatedAt = this.now();
+    if (!draft.idea.trim() && !draft.attachments.length) data.creationDraft = null;
+    return { attachmentId: id };
+  }
+
+  private completeCreation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const creation = this.creationRecord(data, payload);
+    if (creation.archivedAt) throw new StudioError('已归档的创作请先恢复，再标记完成。', 'INVALID_STATE');
+    if (!creation.executionSessionId) throw new StudioError('还没有开始执行，不能标记为已完成。', 'INVALID_STATE');
+    if (!creation.completedAt) {
+      creation.completedAt = this.now();
+      creation.updatedAt = creation.completedAt;
+    }
+    return { creationId: creation.id, completedAt: creation.completedAt };
+  }
+
+  private reopenCreation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const creation = this.creationRecord(data, payload);
+    if (creation.archivedAt) throw new StudioError('已归档的创作请先恢复，再继续迭代。', 'INVALID_STATE');
+    if (!creation.completedAt) throw new StudioError('这次创作当前没有标记为已完成。', 'INVALID_STATE');
+    delete creation.completedAt;
+    creation.updatedAt = this.now();
+    return { creationId: creation.id };
+  }
+
+  private archiveCreation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const creation = this.creationRecord(data, payload);
+    if (!creation.archivedAt) {
+      creation.archivedAt = this.now();
+      creation.updatedAt = creation.archivedAt;
+    }
+    return { creationId: creation.id, archivedAt: creation.archivedAt };
+  }
+
+  private restoreCreation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const creation = this.creationRecord(data, payload);
+    if (creation.archivedAt) {
+      delete creation.archivedAt;
+      creation.updatedAt = this.now();
+    }
+    return { creationId: creation.id };
+  }
+
+  private deleteCreation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const creation = this.creationRecord(data, payload);
+    if (!creation.archivedAt) throw new StudioError('请先归档这次创作，再删除记录。', 'INVALID_STATE');
+    data.creations = data.creations.filter(item => item.id !== creation.id);
+    return { creationId: creation.id, deleted: true };
+  }
+
+  /** Load an existing record's idea, Bot, platforms and attachments into a fresh draft. */
+  private reuseCreation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const creation = this.creationRecord(data, payload);
+    const current = data.creationDraft;
+    if (current && (current.idea.trim() || current.attachments.length)) {
+      throw new StudioError('已有草稿，请先清空或开始创作，再复用这条记录。', 'INVALID_STATE');
+    }
+    const now = this.now();
+    const roleId = data.roles.some(role => role.id === creation.roleId) ? creation.roleId : null;
+    const channelIds = creation.channelIds.filter(id => data.channels.some(channel => channel.id === id));
+    const draft: CreationDraft = {
+      idea: creation.idea,
+      roleId,
+      channelIds,
+      attachments: clone(creation.attachments ?? []),
+      createdAt: now,
+      updatedAt: now,
+    };
+    data.creationDraft = draft;
+    return { creationId: creation.id, draft: clone(draft) };
   }
 
   private saveRole(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -404,13 +653,14 @@ export class StudioEngine {
     if (!role) throw new StudioError('找不到这个 Bot，请刷新后重试。', 'NOT_FOUND');
     if (data.roles.length <= 1) throw new StudioError('至少保留一个 Bot，不能删除最后一个。', 'INVALID_STATE');
     data.roles = data.roles.filter(item => item.id !== role.id);
+    if (data.creationDraft?.roleId === role.id) data.creationDraft.roleId = null;
     return { roleId: role.id };
   }
 
   private saveChannel(data: StudioData, payload: Record<string, unknown>): unknown {
     const id = asText(payload.id ?? payload.channelId).trim();
     const existing = id ? data.channels.find(channel => channel.id === id) : undefined;
-    if (id && !existing) throw new StudioError('找不到这个渠道，请刷新后重试。', 'NOT_FOUND');
+    if (id && !existing) throw new StudioError('找不到这个平台，请刷新后重试。', 'NOT_FOUND');
     const now = this.now();
     const channel: ChannelPack = existing ?? {
       id: this.makeId('channel'),
@@ -422,10 +672,10 @@ export class StudioEngine {
       revision: 0,
       updatedAt: now,
     };
-    if (payload.name !== undefined || !existing) channel.name = clip(requiredText(payload.name, '渠道名称'), 60);
+    if (payload.name !== undefined || !existing) channel.name = clip(requiredText(payload.name, '平台名称'), 60);
     if (payload.platform !== undefined || !existing) channel.platform = clip(requiredText(payload.platform, '平台'), 60);
     if (payload.format !== undefined || !existing) channel.format = clip(requiredText(payload.format, '产物形态'), 60);
-    if (payload.context !== undefined || !existing) channel.context = clip(requiredText(payload.context, '渠道规则上下文'), 4000);
+    if (payload.context !== undefined || !existing) channel.context = clip(requiredText(payload.context, '平台规则上下文'), 4000);
     if (payload.color !== undefined) channel.color = clip(asText(payload.color).trim() || channel.color, 30);
     channel.revision += 1;
     channel.updatedAt = now;
@@ -434,11 +684,12 @@ export class StudioEngine {
   }
 
   private deleteChannel(data: StudioData, payload: Record<string, unknown>): unknown {
-    const id = requiredText(payload.channelId ?? payload.id, '渠道 ID');
+    const id = requiredText(payload.channelId ?? payload.id, '平台 ID');
     const channel = data.channels.find(item => item.id === id);
-    if (!channel) throw new StudioError('找不到这个渠道，请刷新后重试。', 'NOT_FOUND');
-    if (data.channels.length <= 1) throw new StudioError('至少保留一个渠道，不能删除最后一个。', 'INVALID_STATE');
+    if (!channel) throw new StudioError('找不到这个平台，请刷新后重试。', 'NOT_FOUND');
+    if (data.channels.length <= 1) throw new StudioError('至少保留一个平台，不能删除最后一个。', 'INVALID_STATE');
     data.channels = data.channels.filter(item => item.id !== channel.id);
+    if (data.creationDraft) data.creationDraft.channelIds = data.creationDraft.channelIds.filter(id => id !== channel.id);
     return { channelId: channel.id };
   }
 
@@ -478,6 +729,55 @@ export class StudioEngine {
     if (bound) throw new StudioError(`Skill 仍被 Bot「${bound.name}」使用，请先解绑后再删除。`, 'INVALID_STATE');
     data.skills = data.skills.filter(item => item.id !== skill.id);
     return { skillId: skill.id };
+  }
+
+  /**
+   * Manual Skill upload. The complete folder goes through the same Agent
+   * Skills validator as Agent-authored skills; a valid upload is immediately
+   * usable. A new slug starts as stable v1; an existing slug is appended as a
+   * new stable version (no extra publish step). Invalid folders leave state untouched.
+   */
+  private uploadSkill(data: StudioData, payload: Record<string, unknown>): unknown {
+    let prepared;
+    try {
+      prepared = prepareUploadedSkillFolder(payload.files);
+    } catch (error) {
+      if (error instanceof SkillFolderError) throw new StudioError(error.message, 'VALIDATION_ERROR');
+      throw error;
+    }
+    const now = this.now();
+    const existing = data.skills.find(skill => skill.slug === prepared.slug);
+    if (existing) {
+      const stable = existing.versions.find(version => version.version === existing.stableVersion);
+      if (!stable) throw new StudioError('Skill 的稳定版本记录缺失，无法上传更新。', 'CORRUPT_STATE');
+      existing.draftFiles = clone(prepared.files);
+      existing.description = prepared.description;
+      existing.updatedAt = now;
+      if (skillFilesEqual(stable.files, prepared.files)) {
+        return { skillId: existing.id, created: false, updated: false, version: existing.stableVersion, slug: existing.slug };
+      }
+      const nextVersion = Math.max(...existing.versions.map(version => version.version)) + 1;
+      existing.versions.push({ version: nextVersion, files: clone(prepared.files), note: '通过上传更新', createdAt: now });
+      existing.stableVersion = nextVersion;
+      existing.stableHistory.push(nextVersion);
+      return { skillId: existing.id, created: false, updated: true, version: nextVersion, slug: existing.slug };
+    }
+    const skill: Skill = {
+      id: this.makeId('skill'),
+      slug: prepared.slug,
+      name: prepared.slug,
+      description: prepared.description,
+      category: '上传',
+      icon: 'skill',
+      color: SKILL_COLORS[data.skills.length % SKILL_COLORS.length],
+      draftFiles: clone(prepared.files),
+      stableVersion: 1,
+      stableHistory: [1],
+      versions: [{ version: 1, files: clone(prepared.files), note: '通过上传创建', createdAt: now }],
+      updatedAt: now,
+    };
+    data.skills.unshift(skill);
+    return { skillId: skill.id, created: true, updated: true, version: 1, slug: skill.slug };
   }
 
   /**
@@ -557,7 +857,7 @@ export class StudioEngine {
     if (!candidateA.files.length || !candidateB.files.length) throw new StudioError('参与对比的 Skill 内容不能为空。', 'VALIDATION_ERROR');
     if (skillFilesEqual(candidateA.files, candidateB.files)) throw new StudioError('两个候选版本内容相同，请修改草稿或选择其他版本后再对比。', 'INVALID_STATE');
     const selection = _data.settings.textModel;
-    if (!selection) throw new StudioError('尚未选择文本模型。请先在「模型与渠道」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
+    if (!selection) throw new StudioError('尚未选择文本模型。请先在「配置」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
     if (!this.agentSessions) throw new StudioError('DSH Agent Session 服务当前不可用，请检查 DSH 运行环境后重试。', 'MODEL_UNAVAILABLE');
     const judgeEnabled = payload.judge !== false;
     const criteria = clip(asText(payload.criteria).trim() || '目标达成、清晰度、可执行性、与 Skill 约束的一致性', 1500);
@@ -638,7 +938,7 @@ export class StudioEngine {
 
   private sessionSetup(data: StudioData): { selection: TextModelSelection; sessions: AgentSessionBridge } {
     const selection = data.settings.textModel;
-    if (!selection) throw new StudioError('尚未选择文本模型。请先在「模型与渠道」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
+    if (!selection) throw new StudioError('尚未选择文本模型。请先在「配置」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
     if (!this.agentSessions) throw new StudioError('DSH 会话服务当前不可用，请检查 DSH 运行环境后重试。', 'MODEL_UNAVAILABLE');
     return { selection, sessions: this.agentSessions };
   }
@@ -650,12 +950,22 @@ export class StudioEngine {
     const role = data.roles.find(item => item.id === roleId);
     if (!role) throw new StudioError('找不到这个 Bot，请刷新后重试。', 'NOT_FOUND');
     const channelIds = [...new Set(asStringArray(payload.channelIds))];
-    if (!channelIds.length) throw new StudioError('请至少选择一个渠道。', 'VALIDATION_ERROR');
+    if (!channelIds.length) throw new StudioError('请至少选择一个平台。', 'VALIDATION_ERROR');
     const channels: ChannelPack[] = channelIds.map(id => {
       const channel = data.channels.find(item => item.id === id);
-      if (!channel) throw new StudioError('选择的渠道不存在，请刷新后重试。', 'VALIDATION_ERROR');
+      if (!channel) throw new StudioError('选择的平台不存在，请刷新后重试。', 'VALIDATION_ERROR');
       return channel;
     });
+    const pool = data.creationDraft?.attachments ?? [];
+    const attachmentIds = payload.attachmentIds === undefined
+      ? pool.map(attachment => attachment.id)
+      : [...new Set(asStringArray(payload.attachmentIds))];
+    const attachments: CreationAttachment[] = [];
+    for (const id of attachmentIds) {
+      const attachment = pool.find(item => item.id === id);
+      if (!attachment) throw new StudioError('附件已更新，请刷新草稿后重试。', 'VALIDATION_ERROR');
+      attachments.push(clone(attachment));
+    }
     const { selection, sessions } = this.sessionSetup(data);
     let result: { sessionId: string; agentPreset: string | null };
     try {
@@ -664,6 +974,7 @@ export class StudioEngine {
         role,
         skills: this.roleSkills(data, role),
         channels,
+        attachments: clone(attachments),
         provider: selection.provider,
         model: selection.model,
         agentPreset: role.execution.agentId,
@@ -680,6 +991,7 @@ export class StudioEngine {
       roleName: role.name,
       channelIds: channels.map(channel => channel.id),
       channelNames: channels.map(channel => channel.name),
+      attachments: clone(attachments),
       briefSessionId: result.sessionId,
       briefAgentPreset: result.agentPreset ?? role.execution.agentId ?? null,
       brief: null,
@@ -688,6 +1000,7 @@ export class StudioEngine {
     };
     data.creations.unshift(creation);
     data.creations = data.creations.slice(0, MAX_CREATIONS);
+    data.creationDraft = null;
     return { creationId: creation.id, sessionId: creation.briefSessionId };
   }
 
@@ -719,7 +1032,7 @@ export class StudioEngine {
     if (!role) throw new StudioError('这次创作使用的 Bot 已被删除，请重新发起创作。', 'NOT_FOUND');
     const channels: ChannelPack[] = creation.channelIds.map(id => {
       const channel = data.channels.find(item => item.id === id);
-      if (!channel) throw new StudioError('这次创作选择的渠道已被删除，请重新发起创作。', 'NOT_FOUND');
+      if (!channel) throw new StudioError('这次创作选择的平台已被删除，请重新发起创作。', 'NOT_FOUND');
       return channel;
     });
     const { selection, sessions } = this.sessionSetup(data);
@@ -731,6 +1044,7 @@ export class StudioEngine {
         role,
         skills: this.roleSkills(data, role),
         channels,
+        attachments: clone(creation.attachments ?? []),
         provider: selection.provider,
         model: selection.model,
         agentPreset: role.execution.agentId,

@@ -38,7 +38,7 @@ describe('session prompt context builders', () => {
     const brief = buildBriefPrompt({ idea: '想法', role, skills: [skill], channels: [] });
     expect(brief).toContain('## 领域 Bot：大模型研究\n\n## 已绑定的 Skill（stable）');
     expect(brief).toContain('### 来源核查\n（这个 Skill 当前没有正文。）');
-    expect(brief).toMatch(/## 本次指定的交付渠道\s+## 你的任务/);
+    expect(brief).toMatch(/## 本次指定的交付平台\s+## 你的任务/);
     const emptySkills = buildBriefPrompt({ idea: '想法', role, skills: [], channels: [note] });
     expect(emptySkills).toContain('（本次没有绑定 Skill。）');
     const noDescription = buildBriefPrompt({ idea: 'x', role: { ...role, description: '', instructions: '你是协作 Bot。' }, skills: [], channels: [note] });
@@ -46,7 +46,7 @@ describe('session prompt context builders', () => {
     const execution = buildExecutionPrompt({ idea: '原始想法', role, skills: [skill], channels: [note], brief: { title: ' 任务书标题 ', content: ' 任务书正文 ' } });
     expect(execution).toContain('### 任务书标题\n任务书正文');
     expect(execution).toContain('## 我最初的想法与背景');
-    expect(execution).toContain('## 本次要交付的渠道');
+    expect(execution).toContain('## 本次要交付的平台');
     expect(execution).toContain('这个 Skill 当前没有正文');
     expect(execution).toContain('## 领域 Bot：大模型研究');
     const executionEmpty = buildExecutionPrompt({ idea: '  ', role, skills: [], channels: [], brief: { title: 't', content: 'c' } });

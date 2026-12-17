@@ -35,7 +35,7 @@ async function renderReady(api: ReturnType<typeof makeApi>, extraProps: Record<s
 }
 
 describe('App shell and navigation', () => {
-  it('shows a loading state, loads the snapshot and navigates between the four Studio sections', async () => {
+  it('shows a loading state, loads the snapshot and navigates between the five Studio sections', async () => {
     const snapshot = uiSnapshot();
     const api = makeApi(snapshot);
     const request = deferred<any>();
@@ -61,8 +61,13 @@ describe('App shell and navigation', () => {
 
     fireEvent.click(navButton(/^Skill/));
     expect(screen.getByRole('heading', { name: 'Skill' })).toBeTruthy();
-    fireEvent.click(navButton('模型与渠道'));
-    expect(screen.getByRole('heading', { name: '模型与渠道' })).toBeTruthy();
+    fireEvent.click(navButton('平台'));
+    expect(screen.getByRole('heading', { name: '平台' })).toBeTruthy();
+    expect(screen.queryByText('测试模型 · test')).toBeNull();
+    fireEvent.click(navButton('配置'));
+    expect(screen.getByRole('heading', { name: '配置' })).toBeTruthy();
+    expect(screen.getByText('测试模型 · test')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /新建平台/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '返回创作入口' }));
     expect(screen.getByRole('heading', { name: '创作' })).toBeTruthy();
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');
@@ -137,7 +142,7 @@ describe('App shell and navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
     fireEvent.click(screen.getByRole('button', { name: /生成任务书/ }));
     await waitFor(() => expect(api.action).toHaveBeenCalledWith('creation.start', {
-      idea: '新的创作想法，用来确认创建流程。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'],
+      idea: '新的创作想法，用来确认创建流程。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'], attachmentIds: [],
     }));
     expect(screen.getByText('处理中…')).toBeTruthy();
     request.resolve({ snapshot: next, result: { creationId: 'creation_1', sessionId: 'brief-session-1' } });
@@ -172,7 +177,7 @@ describe('App shell and navigation', () => {
     render(<fresh.App __api={api} __view="skills" />);
     await screen.findByRole('heading', { name: 'Skill' });
     fireEvent.click(screen.getByRole('button', { name: '新建 Skill' }));
-    await waitFor(() => expect(screen.getByText('当前环境无法打开 DSH 会话，请稍后从「最近会话」重试。')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('当前环境无法打开 DSH 会话，请稍后从「创作记录」重试。')).toBeTruthy());
     cleanup();
 
     const main = makeApi(snapshot);

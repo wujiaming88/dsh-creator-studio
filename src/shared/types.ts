@@ -95,6 +95,50 @@ export interface ChannelPack {
   updatedAt: string;
 }
 
+/** Normalized raster reference returned by DSH's durable attachment store. */
+export interface CreationImageRef {
+  attachmentId: string;
+  mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+  bytes: number;
+  width: number;
+  height: number;
+  name?: string;
+  originalDimensions?: { width: number; height: number };
+}
+
+/** Verbatim file reference returned by DSH's durable attachment store. */
+export interface CreationFileRef {
+  attachmentId: string;
+  name: string;
+  bytes: number;
+}
+
+/**
+ * One user attachment captured with a creation. `uploadBytes` is the original
+ * upload size (shown in Studio); `image` / `file` hold the durable DSH-native
+ * reference which is replayed into both the brief and execution messages.
+ */
+export interface CreationAttachment {
+  id: string;
+  kind: 'image' | 'file';
+  name: string;
+  mediaType: string;
+  uploadBytes: number;
+  createdAt: string;
+  image?: CreationImageRef;
+  file?: CreationFileRef;
+}
+
+/** Saved composer state: one local draft that survives reloads and navigation. */
+export interface CreationDraft {
+  idea: string;
+  roleId: string | null;
+  channelIds: string[];
+  attachments: CreationAttachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TextModelSelection {
   provider: string;
   model: string;
@@ -132,24 +176,32 @@ export interface CreationRecord {
   roleName: string;
   channelIds: string[];
   channelNames: string[];
+  /** User uploads carried from the composer through brief and execution sessions. */
+  attachments: CreationAttachment[];
   briefSessionId: string;
   briefAgentPreset: string | null;
   brief: TaskBrief | null;
   executionSessionId?: string;
   executionAgentPreset?: string | null;
   executedAt?: string;
+  /** User marked the execution work as finished; final copy remains in the native session. */
+  completedAt?: string;
+  /** Archived records stay recoverable but leave the active lifecycle list. */
+  archivedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface StudioData {
   /** 只接受最新结构；设计阶段不做旧数据迁移。 */
-  version: 6;
+  version: 7;
   roles: RoleProfile[];
   skills: Skill[];
   channels: ChannelPack[];
   settings: StudioSettings;
   creations: CreationRecord[];
+  /** Latest saved composer draft (idea, selection and attachments). */
+  creationDraft: CreationDraft | null;
   /** 仅随 snapshot 返回的运行时目录；持久化数据中不包含。 */
   executionCatalog?: ExecutionCatalog;
 }

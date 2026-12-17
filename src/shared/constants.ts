@@ -5,3 +5,5 @@ export const PRODUCT_NAME_EN = 'Creator Studio';
 export const DSH_ENVIRONMENT_ID = 'dsh';
 export const BRIEF_SAVE_TOOL_NAME = 'creator_studio_brief_save';
 export const SKILL_SAVE_TOOL_NAME = 'creator_studio_skill_save';
+export const MAX_CREATION_ATTACHMENTS = 8;
+export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;

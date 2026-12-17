@@ -68,7 +68,7 @@ describe('StudioEngine v6 seed and persistence', () => {
   it('seeds four domain roles, six editorial Skills and three channels with no legacy collections', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
-    expect(snapshot.version).toBe(6);
+    expect(snapshot.version).toBe(7);
     expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
     expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
     expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '审稿红线', '封面简报', '视频分镜']);
@@ -78,7 +78,7 @@ describe('StudioEngine v6 seed and persistence', () => {
     expect(snapshot.executionCatalog?.environments[0].agents.length).toBeGreaterThan(0);
 
     const saved = JSON.parse(await readFile(path.join(f.dir, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(6);
+    expect(saved.version).toBe(7);
     expect(saved.creations).toEqual([]);
     expect(saved.executionCatalog).toBeUndefined();
     for (const retired of ['projects', 'workflows', 'runs', 'models', 'activities', 'exports', 'media', 'launches']) {
@@ -133,7 +133,7 @@ describe('StudioEngine v6 seed and persistence', () => {
     const root2 = await freshRoot();
     const defaultEngine = new StudioEngine({ rootDir: root2 });
     const snapshot = await defaultEngine.snapshot();
-    expect(snapshot.version).toBe(6);
+    expect(snapshot.version).toBe(7);
   });
 
   it('reports corrupt state with stable codes and rejects v5 data without migration', async () => {
@@ -150,11 +150,15 @@ describe('StudioEngine v6 seed and persistence', () => {
     await expect(new StudioEngine({ rootDir: unreadable }).snapshot()).rejects.toMatchObject({ code: 'IO_ERROR' });
   });
 
-  it('rejects structurally invalid v6 files across every collection', async () => {
+  it('rejects structurally invalid v7 files across every collection', async () => {
     const now = '2026-03-03T08:00:00.000Z';
     const valid = createSeedData(now);
     const badVariants: any[] = [];
     const push = (mutate: (draft: any) => void) => { const draft = structuredClone(valid as any); mutate(draft); badVariants.push(draft); };
+    const creation = (overrides: Record<string, unknown> = {}) => ({
+      id: 'c', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [],
+      briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now, ...overrides,
+    });
     push(draft => { draft.version = 5; });
     push(draft => { draft.roles = {}; });
     push(draft => { delete draft.roles[0].description; });
@@ -162,6 +166,14 @@ describe('StudioEngine v6 seed and persistence', () => {
     push(draft => { draft.roles[0].execution.agentId = 42; });
     push(draft => { draft.roles[0].updatedAt = null; });
     push(draft => { draft.skills = {}; });
+    push(draft => { draft.roles = [null]; });
+    push(draft => { draft.skills = [null]; });
+    push(draft => { draft.channels = [null]; });
+    push(draft => { draft.creations = [null]; });
+    push(draft => { draft.creations = [creation({ brief: 7 })]; });
+    push(draft => { draft.creations = [creation({ attachments: [null] })]; });
+    push(draft => { draft.creations = [creation({ attachments: [{ id: 'a' }] })]; });
+    push(draft => { draft.creationDraft = []; });
     push(draft => { delete draft.skills[0].draftFiles; });
     push(draft => { delete draft.skills[0].slug; });
     push(draft => { draft.skills[0].versions[0].files = 'not-an-array'; });
@@ -172,13 +184,21 @@ describe('StudioEngine v6 seed and persistence', () => {
     push(draft => { delete draft.channels[0].context; });
     push(draft => { delete draft.channels[0].updatedAt; });
     push(draft => { draft.creations = {}; });
-    push(draft => { draft.creations = [{ id: 'c', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now, executionSessionId: 3 }]; });
-    push(draft => { draft.creations = [{ id: 'c', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: null, brief: { title: 't', content: 'x' }, createdAt: now, updatedAt: now }]; });
-    push(draft => { draft.creations = [{ id: 'c', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now, executedAt: 42 }]; });
+    push(draft => { draft.creations = [creation({ executionSessionId: 3 })]; });
+    push(draft => { draft.creations = [creation({ brief: { title: 't', content: 'x' } })]; });
+    push(draft => { draft.creations = [creation({ executedAt: 42 })]; });
+    push(draft => { draft.creations = [{ ...creation(), attachments: undefined }]; });
+    push(draft => { draft.creations = [creation({ completedAt: 42 })]; });
+    push(draft => { draft.creations = [creation({ archivedAt: 42 })]; });
+    push(draft => { draft.creations = [creation({ attachments: [{ id: 'a', kind: 'image', name: 'a.png', mediaType: 'image/png', uploadBytes: 1, createdAt: now }] })]; });
+    push(draft => { draft.creations = [creation({ attachments: [{ id: 'a', kind: 'file', name: 'a.txt', mediaType: 'text/plain', uploadBytes: 1, createdAt: now, file: { attachmentId: 1, name: 'a.txt', bytes: 1 } }] })]; });
+    push(draft => { draft.creationDraft = { idea: '草稿', roleId: null, channelIds: [], attachments: 'bad', createdAt: now, updatedAt: now }; });
+    push(draft => { draft.creationDraft = { idea: '草稿', roleId: null, channelIds: [42], attachments: [], createdAt: now, updatedAt: now }; });
     push(draft => { draft.settings = {}; });
     push(draft => { draft.settings = { textModel: { provider: 'p', model: 'm' } }; });
     push(draft => { draft.settings = { textModel: 'test' }; });
     push(draft => { draft.settings = null; });
+    badVariants.push(null);
     for (const variant of badVariants) {
       const root = await freshRoot();
       await writeFile(path.join(root, 'studio.json'), JSON.stringify(variant), 'utf8');
@@ -191,14 +211,28 @@ describe('StudioEngine v6 seed and persistence', () => {
     const data: any = createSeedData(now);
     data.settings.textModel = null;
     data.creations = [
-      { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
-      { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: null, executedAt: now },
+      { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
+      { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: null, executedAt: now },
     ];
     const root = await freshRoot();
     await writeFile(path.join(root, 'studio.json'), JSON.stringify(data), 'utf8');
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
     expect(snapshot.creations).toHaveLength(2);
     expect(snapshot.settings.textModel).toBeNull();
+  });
+
+  it('reports corrupt Skill stable pointers without mutating state', async () => {
+    const root = await freshRoot();
+    const data: any = createSeedData('2026-03-03T08:00:00.000Z');
+    data.skills[0].versions = [];
+    data.skills[0].stableHistory = [1, 2];
+    await writeFile(path.join(root, 'studio.json'), JSON.stringify(data), 'utf8');
+    const engine = new StudioEngine({ rootDir: root });
+    await expect(resultOf(engine, 'skill.publish', { skillId: data.skills[0].id })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    await expect(resultOf(engine, 'skill.rollback', { skillId: data.skills[0].id })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    const folder = makeSkillFolder('source-check', '更新', '# 更新\n\n- 内容。');
+    await expect(resultOf(engine, 'skill.upload', { files: folder })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    expect((await engine.snapshot()).skills[0].versions).toEqual([]);
   });
 
   it('reports execution catalog failures without breaking the snapshot', async () => {

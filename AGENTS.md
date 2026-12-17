@@ -13,7 +13,7 @@
 
 ## 先看真实边界
 
-- 当前代码是 **v2 视觉 / v4 数据的内容与多模态工作台**（包版本为 `0.1.1`，本地数据 `version: 4`）。工作台仍在设计打磨阶段，**只接受最新结构，不迁移旧数据**：旧版本或缺少当前必填字段（如 `role.execution`）的数据会被 `isStudioData` 拒绝并报 `CORRUPT_STATE`。`docs/design/` 是早期产品与技术设计，包含尚未实现的路线图，不要当作已实现清单。
+- 当前代码是 **v2 视觉 / v4 数据的内容与多模态工作台**（包版本见 `package.json`，本地数据 `version: 4`）。工作台仍在设计打磨阶段，**只接受最新结构，不迁移旧数据**：旧版本或缺少当前必填字段（如 `role.execution`）的数据会被 `isStudioData` 拒绝并报 `CORRUPT_STATE`。`docs/design/` 是早期产品与技术设计，包含尚未实现的路线图，不要当作已实现清单。
 - **文本生成只有 DSH 模型路径**：经宿主可选服务 `ctx.get('llm')` / `ctx.get('modelController')`，用一次性 `llm.stream` 生成；不建立 DSH Agent Session，不调用工具，不写 DSH Session 日志，不读取也不保存模型密钥（凭据由 DSH 管理）。`model.catalog` 读取真实目录；未选文本模型报 `MODEL_NOT_CONFIGURED`，bridge 不可用报 `MODEL_UNAVAILABLE`，输出不合法或调用失败时返回明确错误，**不静默回退**。本地模板生成选项与 `settings.save` 已移除。
 - **真实媒体生成**：初始 Skill 库有 4 个可执行媒体 Skills（Seedream 图像 / Seedance 视频 / Seed Audio 音频 / Seed3D 3D），通过素材库「生成素材」或 Skill 页「生成媒体」→ `media.generate` / `media.refresh`。Host 的 `src/host/media.ts` 按火山方舟官方 REST 文档直连模型档案中的 endpoint，默认 `https://ark.cn-beijing.volces.com/api/v3`，模型 ID 在初始模型档案中；凭据引用默认 `ARK_API_KEY`，只通过 `ctx.get('credentials').resolve(ref)`（未注入时仅测试 / 环境变量 fallback）解析，绝不读取密钥值返回 / 记录 / 持久化。图像（2K PNG 无水印）与音频（WAV）同步；视频（720p 16:9 5 秒 MP4）与 3D（medium 细分 OBJ ZIP，需要公网参考图 URL）为异步任务。成功产物下载到 `<root>/media/<mediaId>.<ext>`，记录在 `StudioData.media`；下载 / 轮询失败不提交成功状态。媒体调用不建 DSH Agent Session，不调用工具；只有用户主动点击生成 / 刷新时才会把提示词（3D 还含参考图 URL）发到已配置的方舟端点，可能产生费用。成功素材可在「素材库」预览 / 下载 / 用于项目，挂载到项目具体渠道并随发布包导出为原件快照；渠道规则只读；任意自定义媒体 API / 参考图编辑 / 裁切 / 批量生成 / 素材角色与排序仍未实现。
 - **DSH 模型读到什么**：`src/host/model-generation.ts` 把创作流里的调研 / 母稿 / 渠道改写 / 审稿步骤指令、步骤绑定的岗位（含指令）、岗位绑定 Skill 的 **stable** 内容、渠道规则，以及单渠道重生成时的已有母稿组成 prompt。人工确认与导出仍是人工闸门，不喂给模型。模型必须返回可解析的 JSON；结构不完整不写回项目。
@@ -84,6 +84,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 | `test/` | Vitest 功能 / UI / 集成 / 设计契约测试；`test/deterministic-model.ts` 是仅测试 / benchmark 使用的确定性 DSH LLM / 执行环境桥（不进入 `src/` / `dist/`） |
 | `docs/screenshots/` | 真实 DSH 窗口截图（已裁剪，不含私人侧栏；当前 47 张） |
 | `docs/PRODUCT.md` | 产品定位、核心对象、JTBD、体验原则、范围与后续优先级 |
+| `docs/USAGE.md` | 配置与生产步骤、渠道规则、数据、已知限制与常见问题 |
 | `docs/DEVELOPMENT.md` | 强制的 feature 分支 / PR、版本与 tag、按范围真实回归、本机从 main tag 打包安装流程 |
 | `docs/evidence/asset-loop/` | 素材绑定 → 重新确认 → ZIP / 素材下载的真实验收证据（见该目录 README） |
 | `docs/evidence/media/` | 4 次真实 DSH UI 调用的产物、校验数据与 SHA-256 清单 |
@@ -119,4 +120,4 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 
 ## 何时必须说“未实现”
 
-遇到下列主题，要明确说明当前边界，而不是给出愿望式描述：逐节点真实 Agent 调度 / 跨执行环境派发 / Agent Session 建立与结果回收、任意模型工具调用、Agent Preset 编译、真实 Skill 会话调试、任意供应商 / 任意请求体的媒体 API、图生视频 / 参考图编辑、社交媒体发布、定时任务、后台上传 / 大素材库、导入 Markdown / DOCX、模板市场、多用户与权限、成本账本、审计导出、内容历史版本、多人审批流。当前只开放 DSH 目标环境，Claude Code / Codex 未接入。Skill 本地预览只统计字符 / 列表项；渠道规则只读；创作流六阶段不可增删。四个初始媒体 Skills 的真实调用与固定参数边界见 [README](README.md) 的「已知限制与未实现范围」。
+遇到下列主题，要明确说明当前边界，而不是给出愿望式描述：逐节点真实 Agent 调度 / 跨执行环境派发 / Agent Session 建立与结果回收、任意模型工具调用、Agent Preset 编译、真实 Skill 会话调试、任意供应商 / 任意请求体的媒体 API、图生视频 / 参考图编辑、社交媒体发布、定时任务、后台上传 / 大素材库、导入 Markdown / DOCX、模板市场、多用户与权限、成本账本、审计导出、内容历史版本、多人审批流。当前只开放 DSH 目标环境，Claude Code / Codex 未接入。Skill 本地预览只统计字符 / 列表项；渠道规则只读；创作流六阶段不可增删。四个初始媒体 Skills 的真实调用与固定参数边界见 [docs/USAGE.md](docs/USAGE.md) 的「已知限制与未实现范围」。

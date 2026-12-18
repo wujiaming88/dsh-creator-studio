@@ -8,7 +8,7 @@ import {
   type AgentSessionCall,
   type BriefLaunchCall,
 } from '../src/host/agent-session';
-import { BRIEF_SAVE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
+import { BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
 import { builtinRoles, builtinSkills, builtinChannels } from '../src/host/seed';
 
 const dirs: string[] = [];
@@ -358,17 +358,24 @@ describe('DSH native session launches', () => {
       ...base,
       skills,
       brief: { title: '上下文工程的三条边界', content: '只使用已确认的任务书内容。' },
+      briefFile: '/tmp/creator-studio/briefs/c1.md',
     });
     const cwd = path.join(dir, 'sessions', launched.sessionId);
     for (const file of source.versions.find(version => version.version === source.stableVersion)!.files) {
       expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', file.path), 'utf8')).toBe(file.content);
     }
     const text = h.followups[0].content[0].text;
-    expect(text).toContain('## 已绑定的 Skill（DSH 原生）');
-    expect(text).toContain('先调用 DSH 的 `skill` 工具加载本次绑定的全部 Skill');
+    expect(text).toContain('# 开始执行');
+    expect(text).toContain('/tmp/creator-studio/briefs/c1.md');
+    expect(text).toContain('请完整阅读任务书文件');
+    expect(text).toContain('DSH 的 `skill` 工具');
+    expect(text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
+    expect(text).not.toContain('只使用已确认的任务书内容');
+    expect(text).not.toContain('## 已绑定的 Skill（DSH 原生）');
     expect(text).not.toContain('## 已绑定的 Skill（stable）');
     expect(text).not.toContain(draftMarker);
-    expect(h.sections[0].text).toContain('并使用本次绑定的 Skill');
+    expect(h.sections[0].text).toContain('完整阅读任务书文件');
+    expect(h.sections[0].text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
   });
 
   it('falls back to inline stable Skill folders when the preset lacks native skill plugins or inspection fails', async () => {
@@ -467,7 +474,7 @@ describe('DSH native session launches', () => {
     expect(failedWithBadDispose.disposeCount()).toBe(1);
   });
 
-  it('launches execution with confirmed brief, stable Skills, role setting and title', async () => {
+  it('launches execution with the short mounted prompt even when the preset lacks native skill plugins', async () => {
     const dir = await tempDir();
     const h = harness({ neverIdle: true });
     const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
@@ -477,23 +484,54 @@ describe('DSH native session launches', () => {
       ...base,
       skills: stable,
       brief: { title: '上下文工程的三条边界', content: '## 背景\n只使用已确认的任务书内容。' },
+      briefFile: '/tmp/creator-studio/briefs/c2.md',
     });
     expect(launched.sessionId).toBeTruthy();
     expect(h.disposeCount()).toBe(0);
     const text = h.followups[0].content[0].text;
     expect(text).toContain('# 开始执行');
-    expect(text).toContain('### 上下文工程的三条边界');
-    expect(text).toContain('只使用已确认的任务书内容');
-    expect(text).toContain('## 领域 Bot：大模型研究');
-    expect(text).toContain('你是雕龙阁的「大模型研究」领域 Bot');
-    expect(text).toContain('## 已绑定的 Skill（stable）');
-    expect(text).toContain('一条事实对应至少一个来源卡');
+    expect(text).toContain('/tmp/creator-studio/briefs/c2.md');
+    expect(text).toContain('请完整阅读任务书文件');
+    expect(text).toContain('当前工作目录的 `.dsh/skills/<slug>/SKILL.md`');
+    expect(text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
+    expect(text).not.toContain('只使用已确认的任务书内容');
+    expect(text).not.toContain('## 领域 Bot：大模型研究');
+    expect(text).not.toContain('## 已绑定的 Skill（stable）');
+    expect(text).not.toContain('一条事实对应至少一个来源卡');
+    expect(text).not.toContain('## 本次要交付的平台');
     expect(text).not.toContain('PUBLIC DRAFT SHOULD NOT BE USED');
+    const cwd = path.join(dir, 'sessions', launched.sessionId);
+    const source = stable.find(skill => skill.id === 'skill-source-check')!;
+    expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', 'SKILL.md'), 'utf8'))
+      .toContain(source.versions.find(version => version.version === source.stableVersion)!.files.find(file => file.path === 'SKILL.md')!.content.split('\n')[0]);
+    expect(h.titles[0].title).toBe('大模型研究 · 执行 · 上下文工程的三条边界');
+    expect(h.sections[0].text).toContain('完整阅读任务书文件并直接按任务书执行');
+    expect(h.sections[0].text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
+    expect(h.sections[0].text).toContain('大模型研究');
+  });
+
+  it('falls back to the inline execution prompt only when the Skill folders cannot be mounted', async () => {
+    const dir = await tempDir();
+    const h = enableNativeSkills(harness({ neverIdle: true }));
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const base = briefCall({ role: builtinRoles('')[0], agentPreset: 'researcher' });
+    const missingStable = { ...base.skills[0], stableVersion: 999 };
+    const launched = await bridge.launchExecution({
+      ...base,
+      skills: [missingStable],
+      brief: { title: '回退任务书', content: '回退时仍需可独立执行的任务书正文。' },
+      briefFile: '/tmp/fallback-not-used.md',
+    });
+    const text = h.followups[0].content[0].text;
+    expect(text).toContain('### 回退任务书');
+    expect(text).toContain('回退时仍需可独立执行的任务书正文');
+    expect(text).toContain('## 已绑定的 Skill（stable）');
+    expect(text).toContain('（这个 Skill 当前没有正文。）');
     expect(text).toContain('## 本次要交付的平台');
     expect(text).toContain('小红书图文');
-    expect(h.titles[0].title).toBe('大模型研究 · 执行 · 上下文工程的三条边界');
-    expect(h.sections[0].text).toContain('执行已确认的任务书');
-    expect(h.sections[0].text).toContain('大模型研究');
+    expect(text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
+    expect(text).not.toContain('当前工作目录的 `.dsh/skills/<slug>/SKILL.md`');
+    await expect(access(path.join(dir, 'sessions', launched.sessionId, '.dsh', 'skills'))).rejects.toThrow();
   });
 
   it('launches Skill authoring sessions for a new Skill and an existing Skill with tool guidance', async () => {
@@ -550,6 +588,7 @@ describe('DSH native session launches', () => {
     await bridge.launchExecution({
       ...briefCall({ attachments }),
       brief: { title: '上下文取舍', content: '结合参考图与资料。' },
+      briefFile: '/tmp/creator-studio/briefs/c3.md',
     });
     expect(admitPromptContent).toHaveBeenCalledTimes(2);
     expect(admitPromptContent.mock.calls[1][0][1]).toMatchObject({ type: 'image', attachment: { attachmentId: 'sha256:abc' }, encodedBytes: 1234 });
@@ -572,7 +611,7 @@ describe('DSH native session launches', () => {
     const rejecting = harness({ neverIdle: true });
     rejecting.services.attachments = { admitPromptContent: vi.fn(async () => { throw new Error('too many images'); }) };
     const rejectingBridge = createDshAgentSessionBridge(rejecting.services, { rootDir: dir })!;
-    await expect(rejectingBridge.launchExecution({ ...briefCall({ attachments: attachment }), brief: { title: 't', content: 'c' } }))
+    await expect(rejectingBridge.launchExecution({ ...briefCall({ attachments: attachment }), brief: { title: 't', content: 'c' }, briefFile: '/tmp/c.md' }))
       .rejects.toMatchObject({ code: 'ATTACHMENTS_UNAVAILABLE', message: expect.stringContaining('too many images') });
     expect(rejecting.created).toHaveLength(0);
   });

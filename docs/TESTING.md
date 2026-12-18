@@ -1,6 +1,6 @@
-# 测试与验证（v0.7.1）
+# 测试与验证（v0.8.0）
 
-> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [截图 manifest](screenshots/v06-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；v0.7.1 也明确区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.6.2 只改 Host prompt，v0.7.0 只新增 Host 原生 Skill 挂载，v0.7.1 只补全并修正真实执行 / 回退验证记录（无运行时代码改动）；三者均未改客户端与样式，视觉证据仍以 v0.6.1 的 17 张截图与 manifest 为基线。
+> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[v0.6.1 视觉基线 manifest](screenshots/v06-manifest.json) 与 [v0.8.0 增补截图 manifest](screenshots/v08-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；v0.8.0 仍区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.6.2 只改 Host prompt，v0.7.0 新增 Host 原生 Skill 挂载，v0.7.1 只补全验证记录；v0.8.0 新增任务书 Markdown 落盘、短执行 prompt、执行完成工具、四个内置生成 Skill 与 DSH 原生媒体工具，**不改客户端与样式**，17 张 v0.6.1 视觉基线仍有效，新增 1 张 v0.8.0 Skill 列表截图记录内置 Skill 内容。
 
 ## 1. 一键验证
 
@@ -18,7 +18,19 @@ pnpm verify
 
 单独使用：`pnpm test`（不强制 coverage）、`pnpm design:check`（只跑设计契约）、`pnpm test:coverage`。不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿。
 
-## 2. 本次实测（v0.7.1 真实执行 / 回退补验 + v0.7.0 原生 Skill 挂载 + v0.6.2 / v0.6.1 历史）
+## 2. 本次实测（v0.8.0 真实任务书 / 执行 / 图像生成验证 + v0.7.1–v0.6.1 历史）
+
+### v0.8.0 自动化与真实窗口 / 真实模型验证（2026-12-18 23:23–23:49 Asia/Shanghai，候选包）
+
+- **自动化**：`pnpm verify` exit 0；28 test files / 234 tests 全过；覆盖率 Statements 98.65% / Branches 91.58% / Functions 99.04% / Lines 99.65%；bench 9 项全部 PASS。新增 `test/generation-skills.test.ts`（四个生成 Skill 标准 / API 引用 / 无脚本与旧密钥名、seed 与已有 v7 数据补齐幂等、slug 冲突保留用户 Skill）与 `test/media-tools.test.ts`（四个工具注册 / schema / 参数校验、图像 / 音频 / 视频 / 3D 的 mock 传输、模型目录 / credentials / cwd 缺失、下载与失败边界、密钥脱敏）；原工具、prompt、会话、种子测试已同步到 7 个全局工具与内置生成 Skill。
+- **候选安装 / 数据保护**：验收前备份 `~/.dsh/creator-studio/studio.json` 为 `/tmp/cs-v080-user-backup-1218-232418.json`（用户原有 4 Bot / 7 Skill（6 seed + 1 自定义）/ 3 平台 / 0 creation / 0 draft，SHA-256 前缀 `de0c2ddab8dd`）；通过 `plugin_manager install_bundle` 安装候选 tarball `.releases/_tmp/wujiaming88-dsh-creator-studio-0.8.0.tgz`（SHA-256 `18549bf2a0cec26de4b969298b57e08dc9794ee8db235f3058ad30e813226d11`），`application: applied`、版本 `0.8.0`，profile 中为真实目录且无 `src/`。加载后只在 v7 数据中幂等补齐四个内置生成 Skill；原有 4 Bot（每个仍绑定原 6 个 Skill）、7 个原 Skill、3 平台与文本模型 `ark/deepseek-v4-1-flash-261214` 均原样保留。
+- **真实任务书会话**（`creator-studio-76eca333-192d-435d-aa93-b7b03e99e4b1`，ptc）：从真实窗口填写一个立春图文＋透明 PNG 的想法并选「小红书图文」，点「生成任务书」。首条 user message 3,866 字符；四个内置生成 Skill 与 Bot 的 6 个绑定 Skill 均挂载并出现在原生 catalog；模型调用 `creator_studio_brief_save` 成功（23:30:04），保存《立春：先醒的芽，先到的燕》（正文 1,748 字符）。回雕龙阁待确认卡可见，`<root>/briefs/creation_dcdb982909c4.md` 为 `# 标题\n\n正文\n`（4,951 B），逐字节等于 `studio.json` 中的任务书。任务书只写了「使用 `image-generation` Skill」及用途 / 规格 / 验收，不含模型 ID、API 字段或调用步骤。
+- **真实执行会话**（`creator-studio-d43cfcfd-0187-4caf-888f-55516f644d35`，ptc）：点「开始创作」后首条 durable user message 仅 **252 字符**，只给完整任务书绝对路径、完整阅读后直接执行、点名 Skill 加载、全部交付并自检后调用 `creator_studio_execution_complete`。真实执行者先 `read` 任务书文件，再调用 `skill` 加载 `image-generation` 并读取 references；没有被要求复述或重建任务书。执行 cwd 的 `.dsh/skills/` 有 10 个 stable Skill（6 绑定 + 4 内置）。
+- **真实媒体工具**（`creator_studio_image_generate`，模型由 DSH 模型目录解析为 `doubao-seedream-5-5-261028`）：真实调用 4 次，其中 3 次成功、1 次付费生成后下载 `fetch failed`（返回 `MEDIA_DOWNLOAD_FAILED` 文案，未重复提交同一付费请求；模型随后自行重试了新请求）。3 个成功产物均为 1024×1024 RGBA PNG（640,790 / 693,450 / 672,224 B），保存在执行 cwd 的 `outputs/image/<时间>-<随机>/image-01.png` 并带 `manifest.json`；首张透明像素 939,532 / 1,048,576。真实执行者又用 Python 检查 alpha / 边缘并做了多轮自检。最终交付使用 `20261218154124-9ecf6796` 的图片。
+- **真实完成工具**：23:44:11 执行会话通过 PTC 派发调用 `creator_studio_execution_complete`（`isError: false`，无参数），返回「已将创作《立春：先醒的芽，先到的燕》标记为完成…」；`studio.json` 中该记录的 `completedAt` 从空变为 `2026-12-18T15:44:11.136Z`。回雕龙阁后记录显示「已完成」，可在真实窗口打开执行会话。整轮执行时长 12 分 11 秒 / 32 步，turn 以 `completed` 结束；这是单个真实样本，不代表其他模型或网络条件下的时延。
+- **真实窗口 / 截图**：Skill 页真实显示新增的「图像生成 / 视频生成 / 音频生成 / 3D 生成」并选中「图像生成」展示 `SKILL.md`、`references/api.md`、`references/prompt-guide.md`；截图已裁剪保存为 [v08-skills.png](screenshots/v08-skills.png) 并逐张 `read_image` 核对，登记于 [v08-manifest.json](screenshots/v08-manifest.json)。其他页面视觉不变，沿用 v0.6.1 基线，未伪称重拍。
+- **清理 / 最终数据**：真实测试记录经界面归档后删除；测试产生的 brief 文件与两个测试 session 工作目录已清理。最终 `studio.json` 为原用户数据 + 四个内置生成 Skill（11 Skill / 4 Bot / 3 平台 / 0 creation / 0 draft，任务书与绑定保留），全部测试创作清理完毕；DSH 原会话记录按产品语义保留在会话历史中（不是 Studio 创作记录）。证据摘要 `/tmp/cs-v080-evidence.json`、解压日志 `/tmp/cs-v080-brief-session.jsonl` / `/tmp/cs-v080-exec-session.jsonl`。
+- **未验证范围**：视频、音频、3D 的真实 Ark 调用本轮未执行（仅 mock 传输层与静态能力 / 约束测试）；4 个媒体工具的下载失败重试未实现；长期 DSH 进程重启后的媒体产物持久性、minimal preset 执行回退与多个真实样本未重跑；图片生成的真实计费金额未核对。真实图生成暴露的下载瞬时失败已如实记为边界，不写成完整通过。
 
 ### v0.7.1 真实执行 / 进程重启 / 真实回退补验（2026-12-18 22:07–22:27 Asia/Shanghai，official v0.7.0 包）
 
@@ -100,23 +112,25 @@ pnpm verify
 | `test/skill-upload.test.ts` | 浏览器文件夹 / ZIP 读取、ZIP 体积 / 条目 / 单条 / 总解压限制、UTF-8 校验、系统垃圾过滤、根级 / 单顶层文件夹解析与错误 |
 | `test/studio.test.ts` | v7 seed、损坏 / 旧 v6 状态拒载、Bot / 平台 / 模型 / Skill 生命周期、`skill.agentSave`、`skill.upload`、两段式 creation、`brief.submit`、重新读取当前 Bot / 平台 / Skills、错误与持久化 |
 | `test/agent-session.test.ts` | 原生 bridge：preset resolve / mount / systemPrompt.section / followup / whenIdle；launchBrief / launchExecution / launchSkillAuthoring 长驻会话；`run` A/B + judge；附件准入成功 / 拒绝 / 服务缺失；错误映射、事件解析、usage；v0.7.0 原生挂载 prompt / cwd 文件（不写 draft）/ inspect 缺失或模块不全 / 挂载失败回退 |
-| `test/session-prompt.test.ts` | 任务书 / 执行 / Skill 作者化首条 user message：`## 本次附件（n）`、平台术语、Bot 设定、stable 而非 draft、已确认任务书、工作方式与工具名；v0.6.2 增加精炼任务书方向、软字数目标、不设九段目录、立即保存 / 修订 / 工具失败重试的断言；v0.7.0 增加原生 `## 已绑定的 Skill（DSH 原生）` 绑定列表 + 加载要求、不重复正文的断言；不泄露旧内容闭环 |
+| `test/session-prompt.test.ts` | v0.8.0：任务书 prompt 的自包含 Markdown 说明 / 四个生成 Skill 只点名规则；执行短 prompt 只给 `briefFile`、完整阅读直接执行、Skill 加载提示与完成工具；挂载失败回退 `buildExecutionFallbackPrompt` 保留完整上下文。历史：附件、平台术语、Bot、stable、精炼任务书与原生 Skill 绑定断言 |
 | `test/skill-mount.test.ts`（v0.7.0 新增） | stable 全目录写入 `cwd/.dsh/skills/<slug>/` 且不写 draft；缺失 stable / 空列表 / 非法越界路径 / 目标不可创建时返回 null 并清理部分挂载；`.git` 祖先改变 project root 时不挂载；`projectRootIsSessionCwd` 的 cwd 自身无 git / 有 git / 祖先后三种判定 |
-| `test/agent-tools.test.ts` | 两个全局工具的 schema / execute / 错误：`creator_studio_brief_save` 从 exec 会话 id 派生并调 `brief.submit`；`creator_studio_skill_save` 调 `skill.agentSave`；坏参数 / 非雕龙阁会话 / 工具输出 schema / render |
+| `test/agent-tools.test.ts` | v0.8.0：`creator_studio_execution_complete` 幂等标记完成 / 错误参数 / 非执行会话 / 归档拒绝；任务书 Markdown 保存与执行前重写；brief / execution 启动 Skills 含四个内置。历史：brief / skill 工具 schema、execute、错误与 render |
+| `test/generation-skills.test.ts`（v0.8.0 新增） | 四个内置生成 Skill 的 frontmatter / slug / API 引用 / DSH 工具名 / 模型前缀 / 无独立脚本与旧密钥名；seed 10 个 Skill；已有 v7 数据加载补齐并持久化、幂等；slug 冲突保留用户 Skill |
+| `test/media-tools.test.ts`（v0.8.0 新增） | 四个 DSH 原生媒体工具注册 / schema / render / 参数校验；图像、音频、视频、3D 的 mock 传输、模型目录、credentials、cwd、产物路径与 manifest、超时 / 失败 / 畸形响应 / 密钥脱敏；默认 sleeper、wait abort 等边界 |
 | `test/skill-compare.test.ts` | A/B 版本解析、默认 stable / draft、同版本拒绝、无 judge、judge winner / 分数 / 理由 / usage、非法 judge 输出、空结果 / 中断 / 失败 |
 | `test/skill-folder.test.ts` | Agent Skills 文件夹校验：slug / 路径 / 文件数 / 字符上限、YAML frontmatter 白名单与字段约束、name=slug、metadata / allowed-tools、CRLF 与排序比较、`prepareUploadedSkillFolder` 上传规范化与错误、围栏渲染；6 个 seed 全部合规 |
-| `test/server.test.ts` / `host-plugin.test.ts` | GET snapshot、POST action、405 / 400 / 413 / 404 / 错误码映射、默认与注入 `maxBodyBytes`（30 MiB / 测试 4096 超限）、无旧路由；Host 注册、两个工具注册、attachments 桥注入、`inject`、API path 配置、路由 |
+| `test/server.test.ts` / `host-plugin.test.ts` | GET snapshot、POST action、405 / 400 / 413 / 404 / 错误码映射、默认与注入 `maxBodyBytes`（30 MiB / 测试 4096 超限）、无旧路由；Host 注册、7 个全局工具注册、attachments 桥注入、`inject`、API path 配置、路由 |
 | `test/llm.test.ts` / `execution.test.ts` / `api-client.test.ts` | DSH 模型目录适配、provider / model 规范化、failures / default；Agent preset 目录 / broken / 不可用；Bot execution 默认值；真实 API 客户端 |
 | `test/client-*.test.tsx` / `client-bootstrap.test.ts` / `format.test.ts` | 五个入口渲染 / 状态 / 操作 / 弹窗 / 错误 toast；创作页的待确认 vs 新创作互斥切换（默认审阅、无 composer、切回保留输入、可见标签）与草稿 / 附件 / 生命周期 / 复用 / 删除确认；Skill 上传弹窗（ZIP、文件夹、拒绝、错误、空 / 非空库）；Bot Skill picker 信息；平台 / 配置拆分（含配置 hint）；A/B 迟到响应；可访问名称 / aria-pressed / Esc / focus；时间格式化；模块加载与注册 |
 | `test/client-ui-kit.test.tsx`（v0.6.1 新增） | UI kit 的 Button 变体 / 尺寸 / loading / 图标槽、IconButton 无障碍名与 danger、Card 语义与 Chip、Notice / InlineError / InlineLoading / EmptyState / SectionHeader、Field / FieldGroup / TextInput / TextArea / Select / FileInput、SegmentedControl 三种变体与 ConfirmDialog 回调 |
 | `test/ui-kit-contract.test.ts`（v0.6.1 新增） | 唯一 `createUiKit` 源与 `core` 展开；创作 / 管理页不出现手拼原子类与裸 `textarea` / `select`（仅允许 Skill 多选 checkbox），factory 不使用 `cs-btn` / `cs-spinner`；COMPONENTS / DESIGN / AGENTS / README 链接与检查清单存在 |
-| `test/design-contract.test.ts` | DESIGN 章节 / token 与 `styles.ts` 一致（含 220 / 1180 / 1000 / 1120 / 720、衬线题字、v0.6 token、clay、断点与 required classes）；AGENTS / README / DESIGN 页面完成门禁与术语；`v06-manifest.json` 版本 0.6.1 / 顺序 / reviewed / 人工概要 / 宽高 / SHA-256；17 张真实 v0.6.1 重拍截图存在、PNG、>100 KB、被 UI-ACCEPTANCE 逐张引用；旧截图不再存在 / 引用 |
+| `test/design-contract.test.ts` | DESIGN 章节 / token 与 `styles.ts` 一致；AGENTS / README / DESIGN 页面完成门禁、v0.8.0 版本与生成能力边界文案；`v06-manifest.json` 的 17 张 v0.6.1 视觉基线完整性与哈希；新增 `v08-manifest.json` 登记 v0.8.0 的 Skill 列表真实截图并校验哈希；`docs/screenshots/` 不残留旧版本截图 |
 
 `test/deterministic-model.ts` 的 `DeterministicAgentSessions` 实现同一 `AgentSessionBridge`：记录 `runCalls / briefLaunches / executionLaunches / authoringLaunches`（含 attachments），返回确定性 sessionId；`deterministicAttachments()` 记录 `images / files / admitted`；**不启动真实进程或网络**。`scripts/benchmark.ts` 只用这一确定性桥与临时目录。
 
 ## 4. 真实窗口验收摘要（v0.6.1 视觉基线，历史）
 
-> v0.6.2 / v0.7.0 / v0.7.1 的真实模型与原生 Skill 验证已在第 2 节记录；本节保留 v0.6.1 的 17 张真实窗口截图与安装证据。UI 与样式在这三版未改，因此仍为当前视觉基线。
+> v0.6.2 / v0.7.0 / v0.7.1 / v0.8.0 的真实模型与原生 Skill 验证已在第 2 节记录；本节保留 v0.6.1 的 17 张真实窗口截图与安装证据。UI 与样式在这四版未改，因此仍为当前视觉基线；v0.8.0 另增补一张 Skill 列表截图见 `v08-manifest.json`。
 
 完整逐页判定、fixture 说明、限制与尚未验证项在 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；逐张内容复核与哈希在 [docs/screenshots/v06-manifest.json](screenshots/v06-manifest.json)。
 
@@ -137,6 +151,7 @@ pnpm verify
 - 真实调用失败先看 toast 的错误码与 DSH 会话日志；`MODEL_NOT_CONFIGURED` 先去「配置」选择模型，`MODEL_UNAVAILABLE` 检查 Host 是否取得 DSH agents 服务，`ATTACHMENTS_UNAVAILABLE` 检查 DSH attachments 服务，`CORRUPT_STATE` 是旧 / 损坏的 v7 状态，不在原文件上修复而是备份后重置。
 - 真实系统文件选择器可用 Cmd+Shift+G 前往绝对路径，再 Return 选中、Return 打开；上传完成后回读 `~/.dsh/creator-studio/studio.json` 验证落盘。v0.6.1 的 ZIP 上传截图保留了成功 toast；若重新拍摄，务必在 toast 消失前复制原始截图。
 - 真实任务书会话若只停在思考 / 草稿而没有调用 `creator_studio_brief_save`，`studio.json` 的 `creation.brief` 仍是 `null`；到同一条原生会话补一句“请现在用工具保存当前版本”即可继续，不要误以为插件没监听。v0.6.2 已放宽字数并加入“立刻保存”降低这种风险。
+- v0.8.0：任务书保存后检查 `<root>/briefs/<creationId>.md` 与 `studio.json` 中 `brief.title/content`；执行会话若没有读取任务书路径，先确认 DSH `read` 工具能访问 studioRoot 绝对路径。媒体工具返回 `MEDIA_MODEL_UNAVAILABLE` / `MEDIA_AUTH_MISSING` 时在 DSH 的模型设置中配置对应 Ark 模型与凭据，不要向模型发密钥。真实图像生成已经在 2026-12-18 验证一次；视频 / 音频 / 3D 的真实 Ark 调用仍未执行。若图片下载瞬时失败，工具会返回 `MEDIA_DOWNLOAD_FAILED`，不要自动重复提交同一付费请求。
 - DSH 原生会话 composer 对 CUA `setValue` 不总是生效：先点输入框再用 `app.paste(...)`，读 `value` 确认后再点「发送消息」。`studio.json` 由 Host 在工具调用成功后写盘，可独立用它确认 brief 是否真保存。
 - v0.7.0 原生 Skill：确认 `<profile>/creator-studio/sessions/<sessionId>/.dsh/skills/<slug>/SKILL.md` 有 stable 文件且在 DSH session log 看到 `available_skills`；用 `agentPresets.inspectCompositions()` 的 `modules[].moduleName` 判断 preset 是否同时有 `@deepseek-ai/dsh-skill-filesystem` 与 `@deepseek-ai/dsh-tool-skill`。如果没有原生 heading 但仍有 stable 全文，就是走了兼容回退；不要把它误判为挂载成功。
 - v0.7.0 没有使用回执：真实会话的 `tool/ptc-dispatch-start` 里 `skill` 调用是查证据的入口；不要要求模型额外输出「已使用 Skill」回执或加阻断门禁。

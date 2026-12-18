@@ -1,6 +1,6 @@
-# 实现说明（v0.7.1）
+# 实现说明（v0.8.0）
 
-> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 不改数据模型、动作与视觉，把控件固化到 `src/client/ui-kit.tsx`：页面 / 弹窗 / shell 重试按钮迁移为 kit 组件，补组件与静态复用契约，并把组件规范写进 `docs/COMPONENTS.md`。v0.6.2 不改界面、数据与动作，只重写任务书 generation prompt：从强制九项清单改为「核心判断 → 按任务组织 → 平台交付 → 核查与边界 → 自检」，一般约 800–1600 中文字，修订时只改相关部分并重新调用保存工具。v0.7.0 不改界面、数据与动作，只新增 DSH 原生 Skill 挂载：任务书 / 执行启动时把 Bot 的 stable Skill 文件夹写入会话 cwd 的 `.dsh/skills/<slug>/`，在 preset 同时挂载 `dsh-skill-filesystem` 与 `dsh-tool-skill` 时用首条 prompt 列绑定并提示经由原生 `skill` 工具加载，否则回退为原来的 stable 全文注入；没有使用回执、硬门禁或新数据字段。v0.7.1 只补全真实执行 / 真实进程重启 / 真实 `minimal` preset 回退的验证记录，不改运行时代码。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
+> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 不改数据模型、动作与视觉，把控件固化到 `src/client/ui-kit.tsx`。v0.6.2 只重写任务书 generation prompt。v0.7.0 新增 DSH 原生 Skill 挂载；v0.7.1 只补全验证记录。v0.8.0 **仍为数据 v7 与同一套界面 / 动作**，但新增：① 确认后的任务书写入 `<root>/briefs/<creationId>.md`；② 执行首条消息改为短指令，只给 Markdown 路径与完成工具提示；③ `creator_studio_execution_complete` 与 `execution.complete` 动作；④ 四个内置生成 Skill 与四个 DSH 原生媒体工具，工具从 DSH 模型目录 / credentials 服务解析模型与 Ark Key，调用火山方舟官方接口并把产物写入会话 cwd 的 `outputs/`。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 内容库 / 导出实现，也不新增独立媒体库或旧 `media` 集合。
 
 ## 1. 数据模型（`src/shared/types.ts`）
 
@@ -47,7 +47,7 @@ CreationRecord {
 - **ExecutionCatalog**（仅 snapshot）：由 Host 的 Agent Preset / 执行桥运行时生成。
 - `CreationRecord.completedAt / archivedAt` 是本地生命周期时间戳；没有 `status` 字段或稿件字段。`attachments` 从 v7 起必填；旧记录不迁移。
 
-`isStudioData` 严格校验 v7 的每个集合、草稿与附件引用结构；旧版本、缺字段、类型不符、损坏 JSON 抛 `CORRUPT_STATE`，不迁移。首次打开空目录写入 seed v7（4 个领域 Bot、6 个 Skill、3 个平台、空 `creations` / `creationDraft: null`、textModel null）；初始 `来源核查` 与 `小红书语感` 的 `draftFiles` 与 stable 不同。
+`isStudioData` 严格校验 v7 的每个集合、草稿与附件引用结构；旧版本、缺字段、类型不符、损坏 JSON 抛 `CORRUPT_STATE`，不迁移。首次打开空目录写入 seed v7（4 个领域 Bot、**6 个写作 / 核实 Skill + 4 个内置生成 Skill**、3 个平台、空 `creations` / `creationDraft: null`、textModel null）；初始 `来源核查` 与 `小红书语感` 的 `draftFiles` 与 stable 不同。已有 v7 数据加载时 `ensureGenerationSkills` 只补齐缺少的四个内置生成 Skill（按 id，slug 冲突时保留用户已有 Skill），并在有新增时原子写回 `studio.json`；不修改版本号，不碰已有 Bot / Skill / 平台 / 记录 / 草稿。任务书 Markdown 在 `<root>/briefs/`，不属于 `StudioData`。
 
 ## 2. `StudioEngine` 与动作表（`src/host/studio.ts`）
 
@@ -63,8 +63,9 @@ CreationRecord {
 | `skill.upload` | 手动上传 Skill | `files` 经 `prepareUploadedSkillFolder` → 统一校验；新 slug：显示名 slug、分类「上传」、stable v1（「通过上传创建」）；已有 slug：保留 id / 显示名，追加 stable 版本（「通过上传更新」）并 push stableHistory；内容相同只更新说明 / 草稿并返回 `updated:false`；返回 `{skillId, created, updated, version, slug}` |
 | `skill.compare` / `skill.authoring.start` | A/B 与 Agent 作者化 | 只读 / 启动会话；同 v0.4，技能作者化会话不写 Skill 本身 |
 | `creation.start` | 启动任务书会话 | 需想法、roleId、至少一个现有平台、模型、bridge；从 `data.creationDraft.attachments` 按 `attachmentIds`（缺省全部；缺失 id → VALIDATION_ERROR）挑附件并 clone 进记录与 `launchBrief`；成功写 `CreationRecord(brief:null, attachments, briefSessionId)` **并清空 `creationDraft`**；最多 100 条 |
-| `brief.submit` | Agent 工具保存任务书 | 同 v0.4；已有执行会话后拒绝；上限标题 120 / 正文 16000 |
-| `creation.execute` | 确认后启动执行会话 | 需 creationId/title/content；已执行 → INVALID_STATE；重新解析当前 Bot / 平台 / 文本模型 / stable Skills，并把记录已有的 `attachments` 传给 `launchExecution`；成功后写执行会话字段并保留用户修改任务书 |
+| `brief.submit` | Agent 工具保存任务书 | 现在是 async；已有执行会话后拒绝；上限标题 120 / 正文 16000；保存成功后写 `<root>/briefs/<creationId>.md`（`# 标题` + 正文） |
+| `creation.execute` | 确认后启动执行会话 | 需 creationId/title/content；已执行 → INVALID_STATE；先写/覆盖任务书 Markdown 得到 `briefFile`；重新解析当前 Bot / 平台 / 文本模型 / 6 个绑定 Skills + 4 个内置生成 Skills（当前数据版本优先），并把 `briefFile`、`brief`、`attachments` 传给 `launchExecution`；成功后写执行会话字段并保留用户修改任务书 |
+| `execution.complete` | 执行完成工具专用 | 以当前执行会话 id 查找 creation（`executionSessionId`）；仅未归档且已启动的可标；幂等；返回 `{creationId, title, completedAt, alreadyCompleted}`；复用 `completeCreation` 的语义 |
 | `creation.draft.save` | 保存草稿 | `idea` trim 后最多 8000；`roleId` / `channelIds` 过滤为当前存在对象；想法空且无附件 → VALIDATION_ERROR；保留 createdAt、更新 updatedAt；返回 `{draft}` |
 | `creation.draft.clear` | 清空草稿 | `creationDraft = null`，返回 `{cleared:true}` |
 | `creation.attachment.add` | 上传附件到草稿 | 需 attachments 桥；base64 正则 / 长度 / 解码后大小 / 数量校验；图片白名单走 `saveImage`（`kind:'image'`、`image` ref），其他走 `saveFile`（`kind:'file'`、`file` ref）；`uploadBytes` 为原始字节数；无草稿时以空想法 / 空选择创建；返回 `{attachmentId, attachment}` |
@@ -95,17 +96,18 @@ POST creation.start { idea, roleId, channelIds, attachmentIds? }
 
 Agent 任务书会话
   → creator_studio_brief_save → brief.submit（sessionId 来自当前会话）
-  → TaskBrief 保存（可重复覆盖；已执行后拒绝）
+  → TaskBrief 保存（可重复覆盖；已执行后拒绝）并写 briefs/<creationId>.md
 
 用户在 Studio 审阅 / 修改任务书或直接提交
   POST creation.execute { creationId, title, content }
-  → 重新解析 role / channels / skills(stable) / textModel
-  → sessions.launchExecution({ ..., brief, attachments: record.attachments })
-  → 再次 admitPromptContent；首条消息包含同一组附件引用
+  → 写/覆盖 briefs/<creationId>.md；重新解析 role / channels / skills(stable + 4 生成) / textModel
+  → sessions.launchExecution({ ..., brief, briefFile, attachments: record.attachments })
+  → 再次 admitPromptContent；首条消息只给 briefFile 路径、短指令、完成工具与附件名称
   → append executionSessionId / executionAgentPreset / executedAt，保留 brief 修改
 
 执行之后
   → 对话与稿件继续在同一执行会话；Studio 不保存稿件
+  → Agent 全部完成并自检后调用 creator_studio_execution_complete → execution.complete → completedAt
   → creation.complete / reopen / archive / restore / delete / reuse 只改本地入口状态
 ```
 
@@ -121,7 +123,9 @@ Agent 任务书会话
 ### `src/host/session-prompt.ts`
 
 - `buildBriefPrompt(input, options = {})`：首条 durable user message；idea 后是 `## 本次附件（n）`（说明图片可直接看到、其他文件由模型按只读路径读取，列 `- 图片：name` / `- 文件：name`），再是 `## 领域 Bot`、Skill 段、`## 本次指定的交付平台`。默认 Skill 段为 `## 已绑定的 Skill（stable）` + `renderSkillFolderForPrompt` 全文；`options.nativeSkills` 为真时为 `## 已绑定的 Skill（DSH 原生）` + 绑定 slug / 显示名 / 说明 +「先调用 DSH 的 `skill` 工具加载全部绑定 Skill」的要求，不重复 stable 正文。v0.6.2 的「写一份精炼、可执行的任务书」块不再列 9 个必写章节，而是要求先立核心判断、保留用户观点、按任务本身组织 5 类内容、一般约 800–1600 中文字、正文不重复 title / 不照抄 Skill、不确定事实标为待核实 / 假设；工作方式要求修改时只改相关部分、重新保存；保存说明要求工具失败时修正重试，成功后简短点出待拍板取舍，不得自行启动执行会话。`buildBriefSystemPrompt()` 同步要求「精炼、有主见、可直接执行」、不套固定目录、修订后再次保存、使用已绑定 Skill。
-- `buildExecutionPrompt(input, options = {})`：`# 开始执行` + 已确认任务书 + 原始想法 + `## 本次附件（n）` + Bot 设定 + Skill 段 + `## 本次要交付的平台` + 工作方式；Skill 段同样默认是 stable 全文、`options.nativeSkills` 时是 DSH 原生绑定列表 + 加载要求。强调端到端完成、事实 / 观点 / 推测区分、平台适配、自审、等待确认。用户可见文案使用「平台」。
+- `buildBriefPrompt` 额外包含「生成类基础 Skill（始终可用）」段：列出 `image-generation` / `video-generation` / `audio-generation` / `3d-generation` 及中文名；要求需要生成时只写用途、数量、规格 / 风格与流程位置并一句点名 Skill，**不要在任务书里展开模型 ID / API 字段 / 调用步骤或长提示词模板**；不需要时不要强行安排。另说明任务书会被保存为 Markdown 文件，必须自包含、不能只交摘要。`buildBriefSystemPrompt()` 同步强调这两点。
+- `buildExecutionPrompt(input, options = {})`：现在是**短执行消息**，输入仅 `{briefFile, attachments?}`。输出 `# 开始执行`、任务书 Markdown 绝对路径、「完整读完任务书后直接按任务书执行，不要重新写或只给提纲」、Skill 加载提示（`options.nativeSkills` → 用 DSH `skill` 工具；`options.skillFilesAvailable` → 读当前工作目录 `.dsh/skills/<slug>/SKILL.md`）、有附件时 `## 本次附件（n）` 名称说明，以及「全部交付物完成并自检后调用 `creator_studio_execution_complete`，未真正完成前不要调用」。不再携带 brief 全文、原始想法、Bot 设定或平台上下文。
+- `buildExecutionFallbackPrompt(input, options = {})`：仅在 stable Skill 文件夹挂载失败时兜底；保留旧的完整内联上下文（任务书 + 原始想法 + 附件 + Bot + Skill + 平台 + 工作方式），工作方式末尾同样要求完成后调用 `creator_studio_execution_complete`。`buildExecutionPrompt` 的短消息用于正常路径，避免长 prompt。
 - `buildSkillAuthoringPrompt(input)` / system：不变（新建 / 迭代的完整文件上下文与 `creator_studio_skill_save` 指引；迭代同时附 draft 与 stable）。
 - 系统强调由 `buildBriefSystemPrompt()` / `buildSkillAuthoringSystemPrompt(skill?)` 生成，只通过 `setup` 的 `systemPrompt.section` 注入。任务书、Bot 设定、平台上下文等完整信息仍在首条 user message；原生 Skill 的完整正文由 cwd 下的 stable 文件承载，resume / 重启后由 DSH filesystem provider 重新发现。
 
@@ -131,10 +135,10 @@ Agent 任务书会话
 
 - `run(call)`：仅 Skill A/B 一次性任务（`skill-a | skill-b | skill-judge`）。resolve preset → mkdir `sessions/<id>` → `agents.create` → mount + systemPrompt.section → followup → whenIdle → readEvents → 取最后 assistant text 与 usage → dispose。错误按 code 映射；中断 `SESSION_ABORTED`，空文本 `EMPTY_RESPONSE`。
 - `launchBrief` / `launchExecution` / `launchSkillAuthoring`：内部 `launchNative` 启动，返回 `{sessionId, agentPreset}`；不 await whenIdle、不 dispose（handle 留在 Map，可继续聊）。followup 失败 dispose 并抛 `SESSION_START_FAILED`；create / mount / systemPrompt / mkdir 失败映射 `SESSION_CREATE_FAILED` / `AGENT_PRESET_UNAVAILABLE`。启动前附件准入失败 `ATTACHMENTS_UNAVAILABLE`，不会调用 agents.create。`BriefLaunchCall / ExecutionLaunchCall` 均可带 `attachments?: CreationAttachment[]`。
-- **原生 Skill 选择**：`launchNative` 在 `resolvePreset` → `makeWorkingDirectory` 后，仅当 `nativeUserText` / `nativeSkills` 非空、`presetSupportsNativeSkills(agentPresets, presetId)` 为真且 `mountBotSkills(cwd, nativeSkills)` 成功时改用 native prompt；否则保留默认的全文 prompt。`presetSupportsNativeSkills` 调用 `agentPresets.inspectCompositions()`，要求同一 preset 的 active modules 同时包含 `@deepseek-ai/dsh-skill-filesystem` 与 `@deepseek-ai/dsh-tool-skill`；方法缺失、抛错或结构异常一律回退。`run`（A/B）与 `launchSkillAuthoring` 不挂载 Bot Skill；无数据 / API 新增错误码。
+- **原生 Skill 选择**：`launchNative` 在 `resolvePreset` → `makeWorkingDirectory` 后挂载 Skill。`mountPolicy: 'always'`（执行）始终尝试写 `<cwd>/.dsh/skills/`；任务书保持默认 `'native'`（仅确认 preset 支持原生 Skill 才挂载，否则全文回退）。`nativeUserText` 仅在 `presetSupportsNativeSkills(agentPresets, presetId)` 为真且 Skills 已挂载（或无 Skills）时使用；若 preset 不支持原生 Skill 但 `mountedUserText` 存在且文件挂载成功，则用 `mountedUserText`（指向 cwd 的 `.dsh/skills/<slug>/SKILL.md`）；否则保留 `userText` 的完整内联兜底。`presetSupportsNativeSkills` 调用 `agentPresets.inspectCompositions()`，要求同一 preset 的 active modules 同时包含 `@deepseek-ai/dsh-skill-filesystem` 与 `@deepseek-ai/dsh-tool-skill`；方法缺失、抛错或结构异常返回 false。`run`（A/B）与 `launchSkillAuthoring` 不挂载 Bot Skill；无新增错误码。
 - 标题（可选 `sessionTitle` 服务）：任务书 `Bot · 任务书 · idea 首行摘要`；执行 `Bot · 执行 · 任务书标题`；Skill 迭代 `Skill 迭代 · 名称`，新建 `新建 Skill`。
 - preset：`agentPresets.resolve(agentPreset ?? undefined)`；实际 preset id 写入 `meta.agentPreset` 并返回。会话 cwd 为 `<root>/sessions/<sessionId>`。
-- 首条 durable user message 承载任务书 / Bot 设定 / 平台上下文等；原生 Skill 另有 `<cwd>/.dsh/skills/<slug>/` 的 stable 文件，可在 resume 后被 DSH filesystem provider 重新发现。systemPrompt.section 是 live agentCtx 的作用域强调，不写入日志。
+- 任务书会话首条 durable user message 仍承载任务书上下文；执行会话首条只给 `briefFile` 路径与短指令（完整任务书在 `<root>/briefs/<creationId>.md`，原生 Skill 另在 `<cwd>/.dsh/skills/<slug>/`）；systemPrompt.section 是 live agentCtx 的作用域强调，不写入日志。执行 system 强调领域 Bot 名、完整阅读任务书并直接执行、使用任务书点名的 Skill、完成后调用 `creator_studio_execution_complete`。
 
 ## 5. Agent Skills 文件夹标准与上传（`src/host/skill-folder.ts`）
 
@@ -154,23 +158,33 @@ Agent 任务书会话
 - 原生 catalog 由 DSH `dsh-skill-filesystem` 发现项目 `.dsh/skills`、`dsh-tool-skill` 在首个 pre-step 发出 `<available_skills>` 并提供 `skill({name})`；加载返回 `SKILL.md` 等正文与 `resourceBase`，引用文件由模型按需读取。雕龙阁不另写全局 DSH skills、不回写 `studio.json`、不做使用回执或硬门禁。
 - **上传适配 `prepareUploadedSkillFolder(value)`**：`value` 必须为非空文件数组，每项 `path` / `content` 都必须是字符串（失败消息含具体项）。若路径里没有根 `SKILL.md`，只有当所有路径共享同一个首段（如 `my-skill/...`）时才剥去该前缀并把该首段作为 slug；否则报「根目录必须包含 SKILL.md」类错误。根级 `SKILL.md` 时仅解析 frontmatter 的 `name` 作为 slug（完整校验随后仍由 `prepareSkillFolder` 执行），`name` 非字符串 / 为空 / 格式非法会明确报错。随后调用统一校验。
 
-## 6. 全局 Agent 工具
+## 6. 全局 Agent 工具与内置生成 Skill
 
-两个工具由 `src/index.ts` 注册到 Host `ctx.get('tools').register(...)`（root 工具，resume 后仍可用）：
+以下工具由 `src/index.ts` 注册到 Host `ctx.get('tools').register(...)`（root 工具，resume 后仍可用）：
 
 - `creator_studio_brief_save`（`brief-tool.ts`）：schema `{title, content}` 必填，`additionalProperties:false`；从当前 session id 推 sessionId，dispatch `brief.submit`，返回 `{creationId,title}`；render 提示回雕龙阁确认 / 修改。`isConcurrencySafe:()=>false`。
 - `creator_studio_skill_save`（`skill-tool.ts`）：schema `skillId?, slug?, name?, category?, files`（required 仅 `files`，files 每项严格 `{path, content}`）；dispatch `skill.agentSave`，返回 `{skillId, created, slug}`；新建需 `slug + name + files`，迭代 `skillId + files`，slug 不可变。工具只写草稿，不自动发布。
-- 两个工具只通过引擎 dispatch，不直接访问文件系统 / 不绕过校验。手动上传不经过工具，由 `skill.upload` 引擎动作写入并立即可用。
+- `creator_studio_execution_complete`（`execution-tool.ts`）：无参数严格 schema；仅在当前会话是雕龙阁执行会话、全部交付物完成并自检后调用。从当前 session id 推 `sessionId`，dispatch `execution.complete`，返回 `{creationId, title, completedAt, alreadyCompleted}`；render 分别提示新完成 / 此前已完成；`isConcurrencySafe:()=>false`，`timeoutMs:30000`。提前调用、非执行会话、已归档会明确失败。
+- 上述三个 Agent 工具只通过引擎 dispatch；brief 工具会触发任务书 Markdown 写盘（`briefs/`），这是仅有的额外文件副作用。手动上传不经过工具，由 `skill.upload` 引擎动作写入并立即可用。
+
+### 内置生成 Skill 与 DSH 原生媒体工具
+
+- **来源与生成**：人工可编辑源在 `src/builtin-skills/<slug>/`（`SKILL.md` + `references/api.md` + `references/prompt-guide.md`），`scripts/sync-builtin-skills.mjs`（`pnpm sync:builtin-skills`）生成 `src/host/generation-skill-files.generated.ts` 并随 esbuild 打进 Host bundle，运行时不依赖源文件。`src/host/generation-skills.ts` 导出 `GENERATION_SKILL_REFS`（任务书 prompt 用的 slug / 中文名）、`GENERATION_SKILL_IDS` 与 `builtinGenerationSkills(now)`；每个 Skill 是标准 `Skill` 对象（stable v1、versions[1]、draftFiles = stable）。`createSeedData` 为 6 个编辑 Skill + 4 个生成 Skill；`StudioEngine.load` 对已有 v7 数据按 id / slug 去重补齐；sessionSkills 把四个内置放在前、Bot 绑定在后，始终加入会话（若用户发布过同名内置，使用数据中的副本）。四个不绑定到任何 Bot 的 `skillIds`，但始终随会话挂载。
+- **内容写法**：Skill 仅提供「何时用、选模式 / 字段、提示词与验收、失败恢复、官方约束」；不携带独立 Python / shell 脚本，不要求 `SEEDREAM_API_KEY` / `SEEDANCE_API_KEY` 等自管密钥；调用入口明确指向 DSH 工具，不要求模型自己 curl。参考用户提供 zip 的写法与官方文档，但按 **DSH 的模型目录 + 凭据服务 + 原生工具** 改写（模型为 `doubao-seedream-5-5-*`、`doubao-seedance-2-5-flash-*`、`doubao-seed-audio-1-5-*`、`doubao-seed3d-2-0-*`）。
+- **媒体工具（`src/host/media-tools.ts`）**：`createMediaTools({runtime})` 返回四个工具：`creator_studio_image_generate`（timeout 600000）、`creator_studio_audio_generate`（1800000）、`creator_studio_video_generate`（120000）、`creator_studio_3d_generate`（120000）；全部 `host:'independent'`、`isConcurrencySafe:()=>false`、标准输出 schema / render。`request` 是官方请求体去掉 `model` 的对象，宿主注入模型；image 字段白名单 / audio、video、3d 基本枚举与模式互斥校验在本地做一遍，服务端仍为最终关口。本地图片 / 音频路径转为 Data URI（视频本地不支持），网络 URL / `data:` / `speaker://` / `file://` 等按需透传。
+- **模型与凭据**：`resolveModel(kind)` 调用注入的 `llm.catalog()`，按 `doubao-seedream-5-5-\d+` / `doubao-seedance-2-5-flash-\d+` / `doubao-seed-audio-1-5-\d+` / `doubao-seed3d-2-0-\d+` 匹配，优先 Ark provider；没有 DSH 模型目录时 `MEDIA_MODEL_UNAVAILABLE`。`resolveKey` 调用 DSH `credentials.resolve('ARK_API_KEY')`；只有凭据服务不存在时才读 `process.env.ARK_API_KEY`；无值时 `MEDIA_AUTH_MISSING`。密钥只进入 Authorization header，错误文本经 `redact` 去掉；不写进日志 / 产物。
+- **API**：`POST {baseUrl}/images/generations`（Seedream 5.5，同步）、`POST {baseUrl}/contents/generations`（Seed-Audio 1.5，同步）、`POST {baseUrl}/contents/generations/tasks` 与 `GET /…/tasks/{id}`（Seedance 2.5 flash / Seed3D 2.0，异步）；默认 baseUrl `https://ark.cn-beijing.volces.com/api/v3`，测试可注入。`fetch`、`sleep`、`now` 可注入。成功的图像 / 音频下载到 `<cwd>/outputs/{image|audio}/<时间>-<随机>/` 并写 `manifest.json`（音频另写 `response.json`）；视频 / 3D 创建后先写 `<cwd>/outputs/{video|3d}/<taskId>/task.json`，成功后下载视频 + 可选尾帧 / `model.zip` 并写 `manifest.json` / `response.json`。`wait` 本地最多 25 秒（默认 20），超时只返回当前状态、不取消远端任务；`get` 成功也会下载。
+- **工具输出**：统一 `{kind, message, model?, taskId?, status?, outDir?, files?}`；render 输出 message / taskId / status / outDir / 文件列表。媒体工具使用 `runtime.workingDirectory.ensure(exec.agent, exec.signal)` 获取会话 cwd，失败时回退 `exec.agent.session.header.cwd` / `session.cwd`；没有 cwd 时 `MEDIA_CWD_UNAVAILABLE`。`exec.signal` 透传 fetch / download / wait，在 DSH `timeoutMs` 策略下可取消。
 
 ## 7. Host 入口与路由
 
 `src/index.ts`：
 
 - `inject = ['webServer','tools']`；`name = 'creator-studio'`。
-- `apply(ctx, config)` 读取可选 `ctx.get('agents' | 'agentPresets' | 'sessionTitle' | 'llm' | 'modelController' | 'attachments')`。构造 `llm`、`agentSessions`（`createDshAgentSessionBridge({agents, agentPresets, sessionTitle, attachments}, {rootDir})`）、`execution`，并把 `createDshAttachmentBridge(attachments)` 同时传给 agentSessions 与 `StudioEngine`（`StudioEngine` 用于上传保存；桥接层用于首条消息准入）。
+- `apply(ctx, config)` 读取可选 `ctx.get('agents' | 'agentPresets' | 'sessionTitle' | 'llm' | 'modelController' | 'attachments' | 'credentials' | 'workingDirectory')`。构造单个 `llm = createDshLlmBridge(...)` 同时供 StudioEngine 与媒体工具使用；构造 `agentSessions`、`execution` 与 `createDshAttachmentBridge(attachments)`。
 - 根目录：`config.studioRoot` 优先；否则 `$DSH_PROFILE_DIR/data/creator-studio`，再否则 `~/.dsh/creator-studio`。`apiPath` 默认 `/creator-studio/api`，去尾斜杠。
-- 注册两个工具（`tools.register` 可选）；`ctx.effect(() => ctx.webServer.register(createStudioRoute(engine, apiPath)))`。
-- `llm.ts` / `execution.ts`：只读 DSH 模型目录 / Agent Preset 目录，不生成文本、不派发执行环境。
+- 注册 7 个工具：`createSkillSaveTool`、`createBriefSaveTool`、`createExecutionCompleteTool` 与 `createMediaTools({runtime:{credentials, llm, workingDirectory}})` 的四个工具；`ctx.effect(() => ctx.webServer.register(createStudioRoute(engine, apiPath)))`。
+- `llm.ts` / `execution.ts`：只读 DSH 模型目录 / Agent Preset 目录，不生成文本、不派发执行环境；媒体工具直接用官方 Ark API，属于用户明确要求的生成能力，不是旧媒体库 / 稿件模型。
 
 ### HTTP（`src/host/server.ts`）
 

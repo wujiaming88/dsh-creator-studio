@@ -1,0 +1,22 @@
+{
+  "version": "0.8.0",
+  "capturedOn": "2026-12-18 23:29 Asia/Shanghai（v0.8.0 候选包，真实 DSH 窗口）",
+  "environment": "DSH Desktop 0.3.0-rc.2 / macOS / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度",
+  "crop": "原始 CUA 截图 2693×1557；裁掉 DSH 外部侧栏 (486,0,2693,1557)，仅保留雕龙阁区域后为 2207×1557 PNG",
+  "candidateTarball": ".releases/_tmp/wujiaming88-dsh-creator-studio-0.8.0.tgz",
+  "reviewedBy": "lead agent 用 read_image 人工核对页面内容归属",
+  "evidenceNote": "v0.8.0 不改变界面与样式，因此 v0.6.1 的 17 张视觉基线仍有效；但默认 Skill 列表新增四个始终可用的生成 Skill，故新增一张真实窗口截图记录该内容变化，不伪称重拍其他页面。截图含当前用户原有的一个自定义 Skill 与测试数据；测试完成后恢复用户数据，最终交付不保留测试创作。",
+  "screenshots": [
+    {
+      "file": "v08-skills.png",
+      "page": "Skill",
+      "state": "默认 Skill 列表，选中内置「图像生成」",
+      "fixture": "真实 v7 用户数据 + 加载补齐的四个内置生成 Skill；选中 Skill 的 SKILL.md 与 references/api.md、references/prompt-guide.md 只读展示",
+      "reviewed": true,
+      "contentReview": "真实 DSH 窗口中的雕龙阁 Skill 页：暖炭导航、衬线页头、左侧列表现有写作 Skill 后依次出现图像生成 / 视频生成 / 音频生成 / 3D 生成；选中图像生成后右侧显示 v1 stable、创建者说明、3 个文件和只读 SKILL.md 正文；无 DSH 外部侧栏、私人会话或账号信息。",
+      "width": 2207,
+      "height": 1557,
+      "sha256": "c571ff43280226fb61084bcb50be7ab9acab51a4bf391d081a1882ad070f47f0"
+    }
+  ]
+}

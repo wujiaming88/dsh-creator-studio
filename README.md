@@ -2,15 +2,19 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2` · 数据结构 v7 · v0.7.1。
+适配 DSH `0.3.0-rc.2` · 数据结构 v7 · v0.8.0。
 
 v0.5.0 把「生成任务书」扩成覆盖创作全生命周期的入口：附件随任务书与执行会话复用，平台与配置拆开，Skill 支持上传，创作记录可保存草稿、标记完成、重新打开、归档、恢复、复用与删除。v0.6.0 不改功能与数据模型，而是响应用户对创作页「布局太乱、一点美感没有」的反馈做 **UX/UI 全局改版**：暖纸与墨绿设计系统、衬线标题、浅纸卡与浅色弹窗、统一控件几何；创作页把待确认任务书与新创作 composer 做成互斥视图，一屏只做一个主任务；`Bot` / `平台` 控件标签重新可见；Bot / 平台卡改为两列可读纸卡，Skill 详情与记录区重新分层。审计与取舍见 [UX / UI 全局审计](docs/UX-REVIEW.md)。v0.6.1 不改功能、数据或视觉基线，把 v0.6 的按钮、表单、分段切换、提示、空态、卡片与弹窗固化为共享 **UI kit**，供后续页面直接复用；组件 API 与扩展规范见 [组件与控件复用规范](docs/COMPONENTS.md)。v0.6.2 不改界面、数据或动作，只优化任务书生成的 Host prompt：围绕一个核心判断组织可执行的任务书，按任务复杂度合并章节、一般约 800–1600 个中文字；正文不重复标题、不照抄 Skill 或平台规则，修改时只改相关部分并重新保存。v0.7.0 仍不改界面、数据或动作，只把 Bot 绑定的 stable Skill 在任务书 / 执行会话启动时挂载为 DSH 原生 project Skills：stable 文件夹写入该会话 cwd 的 `.dsh/skills/<slug>/`，由 DSH 原生 catalog 与 `skill` 工具按需加载完整内容，首条消息只列绑定名称与加载要求；所选 preset 不带原生 Skill 插件或挂载失败时回退到原来的 stable 全文注入。不做使用回执或硬门禁。v0.7.1 仅补全真实执行、真实 DSH 进程重启恢复与 `minimal` preset 回退的验证记录，不改运行时行为、界面、数据或操作方式。
+
+v0.8.0 把任务书从「长 prompt」变成可读的 Markdown 文件：确认后的任务书写入数据目录 `briefs/<creationId>.md`，执行会话首条消息只给绝对路径、要求完整读完并直接执行；新增 `creator_studio_execution_complete` 让执行 Agent 在全部交付物完成并自检后标记完成。新增四个内置生成 Skill（`image-generation` / `video-generation` / `audio-generation` / `3d-generation`）作为基础能力始终进入任务书与执行会话：Skill 只负责方法、提示词与验收，真正调用模型由 DSH 原生 Host 工具 `creator_studio_image_generate` / `creator_studio_video_generate` / `creator_studio_audio_generate` / `creator_studio_3d_generate` 完成。工具从 **DSH 模型目录**解析已配置的 Ark 生成模型（Seedream 5.5、Seedance 2.5 flash、Seed-Audio 1.5、Seed3D 2.0），经 **DSH 凭据服务**取 `ARK_API_KEY`，把产物下载到当前会话工作目录；不搬运独立 Python CLI，也不让模型读取密钥。已有 v7 数据会在加载时补齐四个内置 Skill，不丢失原有 Bot / Skill / 平台 / 记录。界面与数据模型不变。
 
 ![雕龙阁：重做后的创作页与创作记录](docs/screenshots/v06-create-records.png)
 
 ## 主要能力
 
 - **全生命周期创作**：写想法、选 Bot 与平台、添加附件；可显式「保存草稿」并稍后继续。生成任务书后进入待确认，用户可以直接改标题 / 正文或点「让 Agent 修改」；只有点「开始创作」才启动执行会话。执行会话启动后记录进入「进行中」，可在创作记录中标记「已完成」、重新打开继续，或归档 / 恢复 / 复用为新创作。归档后的记录可删除入口，但雕龙阁不删除 DSH 原会话。
+- **任务书落盘与完成工具**：确认后的任务书是 `<数据目录>/briefs/<creationId>.md` 的完整 Markdown；执行 prompt 只给路径并简要要求读完即执行。执行 Agent 在全部交付物完成并自检后调用 `creator_studio_execution_complete`，Host 按调用会话找到创作并幂等写入 `completedAt`；提前调用或非执行会话会被拒绝。
+- **四个内置生成 Skill**：图像、视频、音频（语音）与 3D 生成随数据种子并提供给已有 v7 数据；在任务书 prompt 中只点名 Skill，不展开模型 ID / API 字段 / 长提示词模板。四个 DSH 原生媒体工具从 DSH 模型目录解析模型、从 DSH 凭据服务取 Ark Key；图片 / 音频同步调用，视频 / 3D 通过官方异步任务 `create → wait / get` 并自动下载产物到 `outputs/<kind>/`。Skill 方法参考用户提供的 Seedream / Seedance 写法与火山方舟官方文档，按 DSH 工具模型改写。
 - **附件随任务书与执行会话复用**：每次创作最多 8 个附件、单文件上限 20 MB。PNG / JPEG / WebP / GIF 使用 DSH 原生图片附件块，其他文件使用 DSH 文件附件块（模型按只读路径读取）；同一组 DSH 引用同时进入任务书会话与执行会话的首条消息。Studio 只保存名称、大小与引用元数据，不把二进制写进 `studio.json`，也不复制一份附件库。
 - **Bot 是协作助手**：每个 Bot 有领域简介、领域设定（instructions）、要用的 Skill 与 DSH Agent preset。编辑 / 新建 Bot 时，Skill 选择器展示每条方法的说明、分类、`vN stable`、文件数与 `草稿待发布`；配置都在编辑弹窗内完成，Bot 可增删改。
 - **Agent Skills 标准文件夹**：每个 Skill 都必须符合 [agentskills.io 标准](https://agentskills.io/specification)：根目录 `SKILL.md`（YAML frontmatter 的 `name` / `description` + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源。Host 校验 slug 与 frontmatter `name` 一致、必填字段、标准外字段、路径安全与大小限制。
@@ -25,6 +29,7 @@ v0.5.0 把「生成任务书」扩成覆盖创作全生命周期的入口：附�
 - Node.js ≥ 22
 - pnpm 10
 - DSH Desktop `0.3.0-rc.2`，并已启用可用的 DSH 文本模型与 `attachments` 服务（附件上传 / 引用需要）
+- 生成媒体还需要在 DSH 模型设置 / Ark 提供商中配置 `doubao-seedream-5-5-*`、`doubao-seedance-2-5-flash-*`、`doubao-seed-audio-1-5-*`、`doubao-seed3d-2-0-*`，并配置 `ARK_API_KEY` 凭据；缺少时媒体工具会明确报错，不会改用环境里来路不明的密钥或自行发请求
 
 ### 安装
 
@@ -53,7 +58,7 @@ pnpm verify
 
 - [产品定位与边界](docs/PRODUCT.md) — 用户、核心对象、工作方式、明确不做
 - [使用指南](docs/USAGE.md) — 草稿与附件、创作全生命周期、Skill 上传 / Agent 迭代、平台与配置
-- [实现说明](docs/IMPLEMENTATION.md) — v7 数据、动作表、两个全局工具、DSH 附件桥、原生会话与 HTTP API
+- [实现说明](docs/IMPLEMENTATION.md) — v7 数据、动作表、全局工具、DSH 原生媒体工具、原生会话与 HTTP API
 - [测试说明](docs/TESTING.md) — 自动化覆盖、性能基准与真实窗口验收范围
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — v0.6.1 UI kit 的组件 API、变体、可访问性约定、上下文修饰类与扩展检查清单
@@ -64,8 +69,9 @@ pnpm verify
 
 - 真实任务书、执行与 Skill 作者化都需要已配置的 DSH 文本模型；调用会产生模型费用，耗时 / 用量以当次会话为准。失败会显式报错，不静默回退到本地模板或一次性 LLM。
 - 附件必须由 DSH 原生 `attachments` 服务保存与准入；服务不可用时返回 `ATTACHMENTS_UNAVAILABLE`，不会绕过 DSH 写另一套附件存储。图片是否被模型实际理解取决于当前文本模型的多模态能力；其他文件由模型按需使用工具读取只读路径。
+- 媒体生成会产生 Ark 模型费用，真实图片 / 视频 / 音频 / 3D 质量与耗时取决于账号已开通的模型与上游服务；四个工具都有 mock 传输层自动化验证，v0.8.0 另外用真实 DSH 会话验证了 Seedream 5.5 图片生成（3 次成功 / 1 次下载瞬时失败后由执行代理重试），视频 / 音频 / 3D 的真实调用尚未执行，范围记录在 [测试说明](docs/TESTING.md)。生成的产物保存在对应 DSH 会话工作目录的 `outputs/` 下，雕龙阁不新建媒体库，也不替用户自动发布。
 - Skill 上传只接受 UTF-8 文本文件夹（最多 32 个文件、单文件 ≤64,000 字符、全目录 ≤256,000 字符）；ZIP 客户端限制 3 MB / 40 条目 / 单条 512 KB / 解压总量 2 MB；不执行 `scripts/`，不保存二进制资源。
-- 雕龙阁的生命周期是**任务入口与状态记录**，不是内容库：不保存最终稿件、不做审稿 / 最终确认 / 导出 / 媒体生成；删除创作记录不删除 DSH 会话或附件存储。
+- 雕龙阁的生命周期是**任务入口与状态记录**，不是内容库：不保存最终稿件、不做审稿 / 最终确认 / 导出；媒体生成文件只保存在 DSH 会话工作目录，不进入 `studio.json`。删除创作记录不删除 DSH 会话、附件或已生成文件。
 - 只支持 DSH 作为执行环境；Claude Code / Codex 等跨执行环境适配、任意工具白名单、自动发布、定时任务、多人审批与成本账本未实现。
 - 只接受 v7 数据结构，不迁移旧 v6 数据；主题固定浅色，UI 为简体中文。真实 Agent 会话可能较慢，耗时不构成 SLA。
 

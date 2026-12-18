@@ -7,10 +7,12 @@ import {
   buildBriefPrompt,
   buildBriefSystemPrompt,
   buildExecutionPrompt,
+  buildExecutionFallbackPrompt,
   buildSkillAuthoringPrompt,
   buildSkillAuthoringSystemPrompt,
 } from './session-prompt';
 import { mountBotSkills } from './skill-mount';
+import { EXECUTION_COMPLETE_TOOL_NAME } from '../shared/constants';
 
 /**
  * One complete DSH Agent Session turn used by Skill A/B comparison. The plugin
@@ -51,6 +53,8 @@ export interface BriefLaunchCall {
 
 export interface ExecutionLaunchCall extends BriefLaunchCall {
   brief: Pick<TaskBrief, 'title' | 'content'>;
+  /** Confirmed task brief Markdown file; the execution message points here. */
+  briefFile: string;
 }
 
 export interface SkillAuthoringLaunchCall {
@@ -242,8 +246,12 @@ export function createDshAgentSessionBridge(
     userText: string;
     /** Native prompt (name/description list + load instruction) when native mounting succeeds. */
     nativeUserText?: string;
+    /** Short prompt used when Skill files were mounted but this preset has no native skill tool. */
+    mountedUserText?: string;
     /** Bot-bound Skills to mount as project Skills in this fresh session cwd. */
     nativeSkills?: Skill[];
+    /** Execution always mounts Skill files; briefs keep the native-capability gate. */
+    mountPolicy?: 'native' | 'always';
     title: string;
     attachments?: CreationAttachment[];
   }): Promise<NativeSessionLaunch> {
@@ -251,13 +259,16 @@ export function createDshAgentSessionBridge(
     const requestedId = `creator-studio-${randomUUID()}`;
     const cwd = await makeWorkingDirectory(requestedId);
     let userText = input.userText;
-    if (
-      input.nativeUserText
-      && input.nativeSkills?.length
-      && presetSupportsNativeSkills(agentPresets, presetId)
-      && await mountBotSkills(cwd, input.nativeSkills)
-    ) {
+    const nativeSupported = presetSupportsNativeSkills(agentPresets, presetId);
+    let skillsMounted = true;
+    if (input.nativeSkills?.length) {
+      const shouldMount = input.mountPolicy === 'always' || nativeSupported;
+      skillsMounted = shouldMount ? Boolean(await mountBotSkills(cwd, input.nativeSkills)) : false;
+    }
+    if (input.nativeUserText && nativeSupported && skillsMounted) {
       userText = input.nativeUserText;
+    } else if (input.mountedUserText && skillsMounted) {
+      userText = input.mountedUserText;
     }
     const content = await promptContent(userText, input.attachments);
     let handle: any = null;
@@ -398,13 +409,22 @@ export function createDshAgentSessionBridge(
     },
 
     async launchExecution(call: ExecutionLaunchCall): Promise<NativeSessionLaunch> {
+      const systemText = [
+        `你是雕龙阁的领域 Bot「${call.role.name}」。`,
+        '请完整阅读任务书文件并直接按任务书执行；任务书点名使用的 Skill 先加载再使用。',
+        `全部交付物完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记本次创作完成；未完成前不要调用。`,
+      ].join('');
+      const promptInput = { briefFile: call.briefFile, ...(call.attachments?.length ? { attachments: call.attachments } : {}) };
       return launchNative({
         agentPreset: call.agentPreset,
         provider: call.provider,
         model: call.model,
-        systemText: `你现在是雕龙阁的领域 Bot「${call.role.name}」，负责执行已确认的任务书。请严格遵循本次用户消息中的任务书、Bot 设定、平台上下文与工作方式，并使用本次绑定的 Skill，在整条会话里持续承担创作、自审、修订与确认，直到用户确认定稿。`,
-        userText: buildExecutionPrompt(call),
-        ...(call.skills.length ? { nativeUserText: buildExecutionPrompt(call, { nativeSkills: true }), nativeSkills: call.skills } : {}),
+        systemText,
+        userText: buildExecutionFallbackPrompt(call),
+        mountedUserText: buildExecutionPrompt(promptInput, { skillFilesAvailable: true }),
+        nativeUserText: buildExecutionPrompt(promptInput, { nativeSkills: true }),
+        nativeSkills: call.skills,
+        mountPolicy: 'always',
         title: titleForExecution(call.role, call.brief.title),
         attachments: call.attachments,
       });

@@ -21,6 +21,7 @@ import { isImageMediaType, type AttachmentBridge } from './attachments';
 import { unavailableExecutionCatalog, type ExecutionBridge } from './execution';
 import type { LlmBridge } from './llm';
 import { createSeedData } from './seed';
+import { builtinGenerationSkills } from './generation-skills';
 import {
   prepareSkillFolder,
   prepareUploadedSkillFolder,
@@ -296,7 +297,9 @@ export class StudioEngine {
         throw new StudioError('本地数据文件不是有效的 JSON。', 'CORRUPT_STATE');
       }
       if (!isStudioData(parsed)) throw new StudioError('本地数据文件结构不受支持，请备份后重置数据。', 'CORRUPT_STATE');
-      this.data = parsed as StudioData;
+      const loaded = parsed as StudioData;
+      if (this.ensureGenerationSkills(loaded)) await this.persist(loaded);
+      this.data = loaded;
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -402,6 +405,8 @@ export class StudioEngine {
         return this.removeAttachment(data, payload);
       case 'creation.complete':
         return this.completeCreation(data, payload);
+      case 'execution.complete':
+        return this.completeExecution(data, payload);
       case 'creation.reopen':
         return this.reopenCreation(data, payload);
       case 'creation.archive':
@@ -550,6 +555,16 @@ export class StudioEngine {
       creation.updatedAt = creation.completedAt;
     }
     return { creationId: creation.id, completedAt: creation.completedAt };
+  }
+
+  /** DSH execution-completion tool path: derive the creation from the calling execution session. */
+  private completeExecution(data: StudioData, payload: Record<string, unknown>): unknown {
+    const sessionId = requiredText(payload.sessionId, '执行会话');
+    const creation = data.creations.find(item => item.executionSessionId === sessionId);
+    if (!creation) throw new StudioError('当前会话不是雕龙阁的执行会话，不能标记创作完成。', 'NOT_FOUND');
+    const alreadyCompleted = Boolean(creation.completedAt);
+    const result = this.completeCreation(data, { creationId: creation.id }) as { creationId: string; completedAt: string };
+    return { ...result, title: creation.brief?.title ?? '', alreadyCompleted };
   }
 
   private reopenCreation(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -936,6 +951,47 @@ export class StudioEngine {
     return role.skillIds.map(id => data.skills.find(skill => skill.id === id)).filter((skill): skill is Skill => Boolean(skill));
   }
 
+  /**
+   * The four generation Skills are built-in base capabilities: they are always
+   * available to brief and execution sessions in addition to the Bot-bound
+   * Skills. If a user edited/published one in Studio, that current copy wins.
+   */
+  private sessionSkills(data: StudioData, role: RoleProfile): Skill[] {
+    const result: Skill[] = [];
+    const add = (skill: Skill | undefined) => {
+      if (!skill) return;
+      if (result.some(item => item.id === skill.id || item.slug === skill.slug)) return;
+      result.push(skill);
+    };
+    for (const builtin of builtinGenerationSkills(this.now())) {
+      add(data.skills.find(skill => skill.id === builtin.id) ?? data.skills.find(skill => skill.slug === builtin.slug) ?? builtin);
+    }
+    for (const bound of this.roleSkills(data, role)) add(bound);
+    return result;
+  }
+
+  private ensureGenerationSkills(data: StudioData): boolean {
+    let changed = false;
+    for (const builtin of builtinGenerationSkills(this.now())) {
+      if (data.skills.some(skill => skill.id === builtin.id)) continue;
+      if (data.skills.some(skill => skill.slug === builtin.slug)) continue;
+      data.skills.push(builtin);
+      changed = true;
+    }
+    return changed;
+  }
+
+  private briefFilePath(creationId: string): string {
+    return path.join(this.rootDir, 'briefs', `${creationId}.md`);
+  }
+
+  private async writeBriefFile(creationId: string, title: string, content: string): Promise<string> {
+    const file = this.briefFilePath(creationId);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, `# ${title.trim()}\n\n${content.trim()}\n`, 'utf8');
+    return file;
+  }
+
   private sessionSetup(data: StudioData): { selection: TextModelSelection; sessions: AgentSessionBridge } {
     const selection = data.settings.textModel;
     if (!selection) throw new StudioError('尚未选择文本模型。请先在「配置」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
@@ -972,7 +1028,7 @@ export class StudioEngine {
       result = await sessions.launchBrief({
         idea,
         role,
-        skills: this.roleSkills(data, role),
+        skills: this.sessionSkills(data, role),
         channels,
         attachments: clone(attachments),
         provider: selection.provider,
@@ -1005,7 +1061,7 @@ export class StudioEngine {
   }
 
   /** Tool-only write path: the task-brief Agent submits or updates its draft. */
-  private submitBrief(data: StudioData, payload: Record<string, unknown>): unknown {
+  private async submitBrief(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const sessionId = requiredText(payload.sessionId, '任务书会话');
     const creation = data.creations.find(item => item.briefSessionId === sessionId);
     if (!creation) throw new StudioError('当前会话不是雕龙阁任务书会话，无法保存任务书。', 'NOT_FOUND');
@@ -1017,6 +1073,7 @@ export class StudioEngine {
     const now = this.now();
     creation.brief = { title, content, submittedAt: now };
     creation.updatedAt = now;
+    await this.writeBriefFile(creation.id, title, content);
     return { creationId: creation.id, title };
   }
 
@@ -1035,14 +1092,16 @@ export class StudioEngine {
       if (!channel) throw new StudioError('这次创作选择的平台已被删除，请重新发起创作。', 'NOT_FOUND');
       return channel;
     });
+    const briefFile = await this.writeBriefFile(creation.id, title, content);
     const { selection, sessions } = this.sessionSetup(data);
     let result: { sessionId: string; agentPreset: string | null };
     try {
       result = await sessions.launchExecution({
         idea: creation.idea,
         brief: { title, content },
+        briefFile,
         role,
-        skills: this.roleSkills(data, role),
+        skills: this.sessionSkills(data, role),
         channels,
         attachments: clone(creation.attachments ?? []),
         provider: selection.provider,

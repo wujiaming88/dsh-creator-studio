@@ -7,6 +7,8 @@ import { createDshAttachmentBridge } from './host/attachments';
 import { createDshExecutionBridge } from './host/execution';
 import { createSkillSaveTool } from './host/skill-tool';
 import { createBriefSaveTool } from './host/brief-tool';
+import { createExecutionCompleteTool } from './host/execution-tool';
+import { createMediaTools } from './host/media-tools';
 import { STUDIO_API_PREFIX } from './shared/constants';
 import { StudioEngine } from './host/studio';
 
@@ -41,8 +43,8 @@ function configuredPath(config: ApplyConfig): string {
 /**
  * DSH bundle entry. The Host owns the local v6 store, exposes an authenticated
  * same-origin JSON API for the launcher/management UI, and registers the Skill
- * authoring save tool used by native DSH sessions. Generation itself happens
- * entirely in native DSH sessions, not in this plugin.
+ * authoring / brief / execution tools used by native DSH sessions, and the
+ * DSH-native media tools backed by the configured Ark generation models.
  */
 export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const config = (rawConfig && typeof rawConfig === 'object' ? rawConfig : {}) as ApplyConfig;
@@ -52,9 +54,10 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const sessionTitle = get('sessionTitle');
   const attachments = createDshAttachmentBridge(get('attachments'));
   const rootDir = configuredRoot(config);
+  const llm = createDshLlmBridge({ llm: get('llm'), modelController: get('modelController') });
   const engine = new StudioEngine({
     rootDir,
-    llm: createDshLlmBridge({ llm: get('llm'), modelController: get('modelController') }),
+    llm,
     agentSessions: createDshAgentSessionBridge({ agents, agentPresets, sessionTitle, attachments }, { rootDir }),
     execution: createDshExecutionBridge(agentPresets),
     attachments,
@@ -63,6 +66,16 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   if (tools && typeof tools.register === 'function') {
     tools.register(createSkillSaveTool(engine));
     tools.register(createBriefSaveTool(engine));
+    tools.register(createExecutionCompleteTool(engine));
+    for (const tool of createMediaTools({
+      runtime: {
+        credentials: get('credentials'),
+        llm,
+        workingDirectory: get('workingDirectory'),
+      },
+    })) {
+      tools.register(tool);
+    }
   }
   const route = createStudioRoute(engine, configuredPath(config));
   return ctx.effect(() => ctx.webServer.register(route));

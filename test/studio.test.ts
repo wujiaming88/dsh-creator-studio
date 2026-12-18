@@ -65,13 +65,14 @@ async function startBrief(f: StudioFixture, overrides: Record<string, unknown> =
 }
 
 describe('StudioEngine v6 seed and persistence', () => {
-  it('seeds four domain roles, six editorial Skills and three channels with no legacy collections', async () => {
+  it('seeds four domain roles, ten Skills (six editorial + four generation) and three channels with no legacy collections', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
     expect(snapshot.version).toBe(7);
     expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
     expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
-    expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '审稿红线', '封面简报', '视频分镜']);
+    expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '审稿红线', '封面简报', '视频分镜', '图像生成', '视频生成', '音频生成', '3D 生成']);
+    expect(snapshot.skills.slice(0, 6).every(skill => !skill.id.includes('generation'))).toBe(true);
     expect(snapshot.channels.map(channel => channel.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
     expect(snapshot.settings).toEqual({ textModel: { ...TEST_TEXT_MODEL } });
     expect(snapshot.creations).toEqual([]);
@@ -475,7 +476,10 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     const call = f.sessions.briefLaunches[0];
     expect(call.idea).toBe(idea.trim());
     expect(call.role.id).toBe('role-cloud-native');
-    expect(call.skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice', 'skill-review-gate', 'skill-cover-brief', 'skill-video-outline']);
+    expect(call.skills.map(skill => skill.id)).toEqual([
+      'skill-image-generation', 'skill-video-generation', 'skill-audio-generation', 'skill-3d-generation',
+      'skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice', 'skill-review-gate', 'skill-cover-brief', 'skill-video-outline',
+    ]);
     expect(call.channels.map(channel => channel.id)).toEqual(['x', 'bilibili']);
     expect(call).toMatchObject({ provider: 'test', model: 'deterministic', agentPreset: null });
   });

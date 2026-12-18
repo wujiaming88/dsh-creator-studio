@@ -86,11 +86,11 @@ const requiredRuntimeClasses = [
   '.cs-engineHint',
 ] as const;
 
-describe('DESIGN.md contract · v0.6.1', () => {
+describe('DESIGN.md contract · v0.6.2', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.6\.1/);
+    expect(design).toMatch(/version: 0\.6\.2/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -163,7 +163,7 @@ describe('DESIGN.md contract · v0.6.1', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.6.1"');
+    expect(pkg).toContain('"version": "0.6.2"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -228,6 +228,7 @@ describe('DESIGN.md contract · v0.6.1', () => {
     // The manifest is the evidence index: a filename can no longer silently point at an unrelated capture.
     // Its "reviewed" labels are filled by human inspection; hashes stop accidental replacement after review.
     const manifest = JSON.parse(await read('docs/screenshots/v06-manifest.json'));
+    // v0.6.2 是只改 Host prompt 的补丁：客户端与样式未变，视觉证据仍是 v0.6.1 基线，不伪称重拍。
     expect(manifest.version).toBe('0.6.1');
     expect(manifest.screenshots.map((item: any) => item.file)).toEqual([...pageScreenshots]);
     for (const item of manifest.screenshots) {

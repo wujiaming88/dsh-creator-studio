@@ -54,6 +54,29 @@ describe('session prompt context builders', () => {
     expect(executionEmpty).toContain('### t\nc');
   });
 
+  it('asks for a sharp, compact brief instead of a nine-section fill-in template', () => {
+    const role = builtinRoles(now)[0];
+    const prompt = buildBriefPrompt({ idea: '  一个值得写清的观点  ', role, skills: [], channels: [builtinChannels(now)[0]] });
+    const system = buildBriefSystemPrompt();
+    // 旧版“任务书至少写清楚”的 9 项固定目录会让真实输出机械展开九节；新提示要求按任务组织、先立核心判断。
+    expect(prompt).not.toContain('任务书至少写清楚');
+    expect(prompt).toContain('先立主心骨');
+    expect(prompt).toContain('不必逐条凑成固定目录');
+    expect(prompt).toContain('800–1600 个中文字');
+    expect(prompt).toContain('不要用工具逐字统计');
+    expect(prompt).toContain('立刻调用工具保存一份完整版本');
+    expect(prompt).toContain('不要重复 title 写成 H1');
+    expect(prompt).toContain('不要把 Skill 正文整段抄进任务书');
+    expect(prompt).toContain('不要把我的想法替换成四平八稳的行业综述');
+    expect(prompt).toContain('只改相关部分并保留仍然成立的内容');
+    expect(prompt).toContain('不要在未成功时声称已保存');
+    expect(prompt).toContain('不要复述整份任务书');
+    expect(system).toContain('不要套用固定目录或写空泛套话');
+    expect(system).toContain('核心判断与结构成形后直接保存');
+    expect(system).toContain('只改相关部分并保留仍然成立的内容');
+    expect(system).toContain('工具返回失败时按错误修正并重试');
+  });
+
   it('builds authoring prompts for a new Skill and for an existing draft with or without stable content', () => {
     const newPrompt = buildSkillAuthoringPrompt({});
     expect(newPrompt).toContain('我想创建一个新的 Skill');

@@ -1,8 +1,8 @@
 ---
-version: 0.6.1
+version: 0.6.2
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.6.1 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），视觉基线不变。规范以 src/client/styles.ts 的运行时 token 为准。"
-reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md)"
+description: "雕龙阁（Creator Studio）v0.6.2 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），v0.6.2 只优化任务书生成 prompt，不改视觉基线。规范以 src/client/styles.ts 的运行时 token 为准。"
+reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement"
 
 colors:
   canvas: "#edece4"
@@ -118,9 +118,9 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.6.1（暖纸与墨绿）
+# 雕龙阁 Design System · v0.6.2（暖纸与墨绿）
 
-> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，**不改数据模型**：`StudioData.version = 7`，后端动作与两段式授权语义保持。v0.6.1 在同一视觉基线上固化 v0.6 的控件为共享 UI kit，组件 API 与复用规则见 [docs/COMPONENTS.md](docs/COMPONENTS.md)。
+> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，**不改数据模型**：`StudioData.version = 7`，后端动作与两段式授权语义保持。v0.6.1 在同一视觉基线上固化 v0.6 的控件为共享 UI kit，组件 API 与复用规则见 [docs/COMPONENTS.md](docs/COMPONENTS.md)。v0.6.2 只重写任务书生成的 Host prompt，不改界面、样式、组件或 token；页面视觉证据继续以 `docs/screenshots/v06-manifest.json` 的 v0.6.1 基线为准。
 
 ## 01 / Visual Theme & Atmosphere
 

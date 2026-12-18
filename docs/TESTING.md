@@ -1,6 +1,6 @@
-# 测试与验证（v0.6.1）
+# 测试与验证（v0.6.2）
 
-> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [截图 manifest](screenshots/v06-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；v0.6.1 也明确区分「候选包真实窗口验收」与「main tag 安装冒烟」。
+> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [截图 manifest](screenshots/v06-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；v0.6.2 也明确区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.6.2 只改 Host prompt，客户端与样式未变；视觉证据仍以 v0.6.1 的 17 张截图与 manifest 为基线。
 
 ## 1. 一键验证
 
@@ -18,7 +18,21 @@ pnpm verify
 
 单独使用：`pnpm test`（不强制 coverage）、`pnpm design:check`（只跑设计契约）、`pnpm test:coverage`。不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿。
 
-## 2. 本次实测（2026-12-18 09:06 Asia/Shanghai，Node v25.7.0 / darwin-arm64，v0.6.1 组件固化）
+## 2. 本次实测（v0.6.2 任务书 prompt 补丁 + v0.6.1 组件固化历史）
+
+### v0.6.2 任务书 prompt 补丁（2026-12-18 13:04 Asia/Shanghai，Node v25.7.0 / darwin-arm64）
+
+- **改动范围**：只改 `src/host/session-prompt.ts` 的 `buildBriefPrompt` / `buildBriefSystemPrompt`，同步 prompt 单测、版本与文档；客户端、样式、数据结构、动作与工具 schema 未改。`dist/client.js` 407,279 B 与 v0.6.1 字节一致（SHA-256 `6df70d6f5c83f30bb8fa4e22368e688fd7ea498a2f7e6aeefcc08589d790c37c`）；`dist/index.js` 144,907 B（只增量 prompt 文本）。`pnpm verify`：exit 0。25 test files / **195 tests** 全过（`session-prompt.test.ts` 由 3→4 项）；覆盖率 Statements 99.19% / Branches 92.43% / Functions 99.43% / Lines 99.59%，未降阈值。Bench 9 项 PASS（两次实测 p95 最高 2.23 / 3.74 ms，均远低于预算；本地确定性桥，不是跨机器 SLA）。
+- **prompt 目标（写入 `buildBriefPrompt` / `buildBriefSystemPrompt`）**：从「任务书至少写清楚」9 项固定目录改为「先立主心骨」；按任务本身写透读者与落点、角度与骨架、每个所选平台的交付、核查点与边界、风格与完成标准；不再要求九段，正文一般约 800–1600 个中文字（字数非硬指标、不要用工具逐字统计）；正文直接从核心判断起、不重复 title 写成 H1、不抄 Skill 全文、不写“以下是任务书”；修订只改相关部分并重新保存；核心判断与结构成形后立刻保存，工具失败修正重试、不伪称已保存。
+- **真实模型验证（会产生费用，仅验证任务书生成，不做执行）**：macOS / DSH Desktop 0.3.0-rc.2，provider `ark`，model `deepseek-v4-1-flash-261214`；Bot `大模型研究`、平台 `小红书图文`、clean seed（4 Bot / 6 seed Skill / 3 平台 / 0 creation）。想法约 150 字：工程团队接入 AI 编程但交付没有明显变快，判断瓶颈在需求拆解、验收标准、上下文传递，希望给明天能试的做法，不要工具评测或趋势盘点。真实窗口点「生成任务书」两次、两个新任务书会话；验证前备份原数据库到 `~/.dsh/creator-studio/studio.backup-v0.6.2-pre-prompt-20261218-115516.json`，验证后恢复原数据（7 Skill / 0 creation，SHA-256 `de0c2ddab8ddd14b...`）并暂装回 official v0.6.1。
+  - **第 1 次（严格 700–1400 中文字版本）**：模型写出完整草稿（约 1,964 字符 / 1,461 中文字），又用 `run_code` 统计字数、试图压到 1,400 内；随后一轮只产生思考，turn 以 `completed` 结束，**没有调用保存工具，也没有回复**，6 分钟后 `studio.json` 仍是 `brief: null`。在真实窗口补发一条「请现在用 creator_studio_brief_save 保存当前版本」后 **12 秒**内保存成功：标题 `AI 写得更快，交付为何没快`，1,912 字符 / 1,404 中文字 / 4 个 H2 / 无 H1 / 无“以下是任务书”套话；停在待确认，`executionSessionId` 为空。**据此调整**：把字数改为软目标并明确「不要用工具逐字统计、不要为凑 / 压字数反复润色」，同时要求核心判断与结构成形后立刻保存，不把时间耗在反复统计上。
+  - **第 2 次（调整后的最终 prompt）**：同一想法、新建会话；约 **2 分 23 秒**后一次保存成功（真实 CUA 轮询在 143.6 s 读到 brief；UI 显示 1 轮 2 步、用量 108K tok）。回到雕龙阁真实窗口读到「待确认 1」与任务书标题 `AI 写快了，交付为何没快`，`executionSessionId` 为空。正文 2,206 字符 / 1,750 中文字 / 7 个 H2 / 无 H1。未点「开始创作」。
+  - **人工对照**：2026-12-17 22:50 的旧 prompt 真实样本为 7,295 字符 / 5,511 中文字 / 1 个 H1 + 9 个 H2（共 15 个标题、10 节），结构逐条对应九项清单；最终版第 2 次正文 2,206 字符，篇幅约少 70%，标题更像可发布的选题，开头直接给核心判断和“时间账 / 三处卡点”框架，并把「一页开工单」、小红书固定交付物、事实边界、最小验证与完成标准写到执行者可照做的程度，未编造统计或案例，将示意案例明确标注。第 1 次保存的版本更短（1,912 字符 / 4 H2）。
+  - **残留与未验证**：第 2 次 1,750 中文字略超建议的 800–1600、7 个 H2 仍偏多；属于 soft target，未继续硬卡。第 1 次未保存的失败真实发生并已通过放宽字数与“立刻保存”修正，第 2 次一次保存成功不代表所有模型 / 输入必然一次成功。只验证了「任务书生成 → 保存 → 待确认卡」；未执行「开始创作」、真实执行 / A/B / 真实 Skill 作者化，也未验证长附件、多平台或空想法分支。没有精确费用账单，模型调用会产生费用。
+- **证据**：`/tmp/cs-v062-real-brief-1.json`（第 1 次保存结果）、`/tmp/cs-v062-real-brief-2.json`（第 2 次保存结果）、`/tmp/cs-v062-pending-brief.webp`（真实窗口待确认卡）。不把这些加入 `docs/screenshots`：UI 未改，17 张 v0.6.1 视觉基线与 `v06-manifest.json` 原样保留；`test/design-contract.test.ts` 已显式区分 package / DESIGN 0.6.2 与视觉 manifest 0.6.1。
+- **最终安装**：PR 合并后打 tag、打包并从 official tag 安装，真实窗口冒烟结果记入 PR 证据评论；不在本文件预写。
+
+### v0.6.1 组件固化（2026-12-18 09:06 实测，历史）
 
 - **`pnpm verify`：全绿，exit 0。** 先完成 `ui-kit.tsx` / `core.tsx` 抽取与页面迁移、补组件与静态契约测试；`pnpm build`（esbuild）→ `pnpm test:coverage` → `pnpm bench` 全部通过后，按这份最终构建打包 `v061-final` 并从真实窗口重拍全部 17 张证据。没有降低 `vitest.config.ts` 的阈值。
 - **测试文件**：25 passed / 25；**测试**：194 passed / 194（含 `test/design-contract.test.ts` 5 项、新 `test/client-ui-kit.test.tsx` 8 项、新 `test/ui-kit-contract.test.ts` 3 项）。相对 v0.6.0 的 23 文件 / 183 项，新增 2 个文件、11 项组件 / 契约测试；原 183 项全部通过。
@@ -63,7 +77,7 @@ pnpm verify
 | `test/skill-upload.test.ts` | 浏览器文件夹 / ZIP 读取、ZIP 体积 / 条目 / 单条 / 总解压限制、UTF-8 校验、系统垃圾过滤、根级 / 单顶层文件夹解析与错误 |
 | `test/studio.test.ts` | v7 seed、损坏 / 旧 v6 状态拒载、Bot / 平台 / 模型 / Skill 生命周期、`skill.agentSave`、`skill.upload`、两段式 creation、`brief.submit`、重新读取当前 Bot / 平台 / Skills、错误与持久化 |
 | `test/agent-session.test.ts` | 原生 bridge：preset resolve / mount / systemPrompt.section / followup / whenIdle；launchBrief / launchExecution / launchSkillAuthoring 长驻会话；`run` A/B + judge；附件准入成功 / 拒绝 / 服务缺失；错误映射、事件解析、usage |
-| `test/session-prompt.test.ts` | 任务书 / 执行 / Skill 作者化首条 user message：`## 本次附件（n）`、平台术语、Bot 设定、stable 而非 draft、已确认任务书、工作方式与工具名；不泄露旧内容闭环 |
+| `test/session-prompt.test.ts` | 任务书 / 执行 / Skill 作者化首条 user message：`## 本次附件（n）`、平台术语、Bot 设定、stable 而非 draft、已确认任务书、工作方式与工具名；v0.6.2 增加精炼任务书方向、软字数目标、不设九段目录、立即保存 / 修订 / 工具失败重试的断言；不泄露旧内容闭环 |
 | `test/agent-tools.test.ts` | 两个全局工具的 schema / execute / 错误：`creator_studio_brief_save` 从 exec 会话 id 派生并调 `brief.submit`；`creator_studio_skill_save` 调 `skill.agentSave`；坏参数 / 非雕龙阁会话 / 工具输出 schema / render |
 | `test/skill-compare.test.ts` | A/B 版本解析、默认 stable / draft、同版本拒绝、无 judge、judge winner / 分数 / 理由 / usage、非法 judge 输出、空结果 / 中断 / 失败 |
 | `test/skill-folder.test.ts` | Agent Skills 文件夹校验：slug / 路径 / 文件数 / 字符上限、YAML frontmatter 白名单与字段约束、name=slug、metadata / allowed-tools、CRLF 与排序比较、`prepareUploadedSkillFolder` 上传规范化与错误、围栏渲染；6 个 seed 全部合规 |
@@ -76,7 +90,9 @@ pnpm verify
 
 `test/deterministic-model.ts` 的 `DeterministicAgentSessions` 实现同一 `AgentSessionBridge`：记录 `runCalls / briefLaunches / executionLaunches / authoringLaunches`（含 attachments），返回确定性 sessionId；`deterministicAttachments()` 记录 `images / files / admitted`；**不启动真实进程或网络**。`scripts/benchmark.ts` 只用这一确定性桥与临时目录。
 
-## 4. 真实窗口验收摘要（v0.6.1，最终候选包）
+## 4. 真实窗口验收摘要（v0.6.1 视觉基线，历史）
+
+> v0.6.2 的真实模型验证已在第 2 节记录；本节保留 v0.6.1 的 17 张真实窗口截图与安装证据。UI 与样式在 v0.6.2 未改，因此仍为当前视觉基线。
 
 完整逐页判定、fixture 说明、限制与尚未验证项在 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；逐张内容复核与哈希在 [docs/screenshots/v06-manifest.json](screenshots/v06-manifest.json)。
 
@@ -96,6 +112,8 @@ pnpm verify
 - jsdom 测试里焦点 / Modal / CSS 不会重现 DSH 实际样式；视觉与原生会话问题必须在真实窗口复验。
 - 真实调用失败先看 toast 的错误码与 DSH 会话日志；`MODEL_NOT_CONFIGURED` 先去「配置」选择模型，`MODEL_UNAVAILABLE` 检查 Host 是否取得 DSH agents 服务，`ATTACHMENTS_UNAVAILABLE` 检查 DSH attachments 服务，`CORRUPT_STATE` 是旧 / 损坏的 v7 状态，不在原文件上修复而是备份后重置。
 - 真实系统文件选择器可用 Cmd+Shift+G 前往绝对路径，再 Return 选中、Return 打开；上传完成后回读 `~/.dsh/creator-studio/studio.json` 验证落盘。v0.6.1 的 ZIP 上传截图保留了成功 toast；若重新拍摄，务必在 toast 消失前复制原始截图。
+- 真实任务书会话若只停在思考 / 草稿而没有调用 `creator_studio_brief_save`，`studio.json` 的 `creation.brief` 仍是 `null`；到同一条原生会话补一句“请现在用工具保存当前版本”即可继续，不要误以为插件没监听。v0.6.2 已放宽字数并加入“立刻保存”降低这种风险。
+- DSH 原生会话 composer 对 CUA `setValue` 不总是生效：先点输入框再用 `app.paste(...)`，读 `value` 确认后再点「发送消息」。`studio.json` 由 Host 在工具调用成功后写盘，可独立用它确认 brief 是否真保存。
 - 直接 `cp` fixture 到 `~/.dsh/creator-studio/studio.json` 后点 UI 刷新不会重读：Host `StudioEngine` 在插件启用时载入内存；需 `remove_bundle` → 写数据 → `install_bundle` 重新启用。
 - `docs/screenshots/v06-manifest.json` 的哈希只用于防替换；截图内容归属必须逐张 `read_image` 核对并写 `contentReview`。只查尺寸、字节数、PNG 头或哈希会重演 v0.5.0 的误拍漏检。
 - 不把 `coverage/`、`.releases/`、真实数据目录或密钥提交进仓库；`pnpm verify` 只生成 `coverage/`（ignored）。

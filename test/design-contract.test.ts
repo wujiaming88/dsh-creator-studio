@@ -86,11 +86,11 @@ const requiredRuntimeClasses = [
   '.cs-engineHint',
 ] as const;
 
-describe('DESIGN.md contract · v0.6.0', () => {
+describe('DESIGN.md contract · v0.6.1', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.6\.0/);
+    expect(design).toMatch(/version: 0\.6\.1/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -163,7 +163,7 @@ describe('DESIGN.md contract · v0.6.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.6.0"');
+    expect(pkg).toContain('"version": "0.6.1"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -228,7 +228,7 @@ describe('DESIGN.md contract · v0.6.0', () => {
     // The manifest is the evidence index: a filename can no longer silently point at an unrelated capture.
     // Its "reviewed" labels are filled by human inspection; hashes stop accidental replacement after review.
     const manifest = JSON.parse(await read('docs/screenshots/v06-manifest.json'));
-    expect(manifest.version).toBe('0.6.0');
+    expect(manifest.version).toBe('0.6.1');
     expect(manifest.screenshots.map((item: any) => item.file)).toEqual([...pageScreenshots]);
     for (const item of manifest.screenshots) {
       expect(item.reviewed).toBe(true);

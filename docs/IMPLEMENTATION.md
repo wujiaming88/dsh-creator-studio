@@ -1,6 +1,6 @@
-# 实现说明（v0.6.0）
+# 实现说明（v0.6.1）
 
-> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
+> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 不改数据模型、动作与视觉，把控件固化到 `src/client/ui-kit.tsx`：页面 / 弹窗 / shell 重试按钮迁移为 kit 组件，补组件与静态复用契约，并把组件规范写进 `docs/COMPONENTS.md`。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
 
 ## 1. 数据模型（`src/shared/types.ts`）
 
@@ -189,8 +189,10 @@ Agent 任务书会话
   - `SkillUploadModal`：两个 choice buttons（选择 ZIP / 选择文件夹）分别触发隐藏 inputs；`skillFilesFromZip` / `skillFilesFromFolder` → `runAction('skill.upload', {files}, 'Skill 已上传，校验通过并已可直接使用。')`；响应 null → 内联错误「未通过校验，请根据提示修正后重试。」；异常消息内联；成功 `onUploaded(skillId)` + `onClose()`；`working` 显示「正在校验…」并禁用。客户端解析器在 `src/client/skill-upload.ts`（fflate）；所有路径仍由 Host 最终校验。
   - **删除旧 `CapabilitiesPage`**，拆成 `PlatformsPage`（平台规则：`.cs-channelGrid` / `.cs-channelCard`，编辑 / 删除 aria-label 用「平台」，至少保留一个平台，空态「还没有平台」）与 `ConfigPage`（`section aria-label="DSH 文本模型"` + `.cs-engineRow`，`TextModelModal` 只在这里打开）。`ChannelEditorModal` 标题与字段改平台术语（`平台名称` / `所属平台` / `产物形态` / `平台规则上下文`）。
   - `SkillCompareModal`、`TextModelModal` 与 v0.4 语义一致（后者从 `ConfigPage` 打开）。
-- `core.tsx`：`Icon`（新增 `paperclip` / `upload` / `archive` / `platform` / `settings` 等 name）、`Badge`、`RoleAvatar`、`ChannelChip`、`Switch`、`PageHeading`、`Field`、`Modal`（focus trap / Esc / backdrop / form submit）；`stableFilesOf`、`skillFilesKey`、`skillMdText`、`isSkillDraftChanged` 等。
-- `styles.ts`：token 仍只在 `.cs-shell` 顶部（v0.6 更新色板、字体、圆角、阴影）；末尾新增 `/* v0.6 — warm paper & moss ink */` 全站覆盖层，覆盖外壳 / 页头 / 按钮 / 表单 / badge / 创作模式切换 / composer / 任务书 / 记录 / Bot / Skill / 平台 / 配置 / 浅色弹窗 / Skill 选择器 / 上传 / A/B / 空态与 1120 / 860 / 620 响应式。v0.5 与更早规则保留作历史信息、不再新增或直接修改。`PageHeading` 新增可选 `description`（五个页面传入一行短说明）；`CreatePage` 新增 `createView` 状态，存在待确认时用 `.cs-createModes` 在审阅与 composer 间互斥切换，新待确认出现时切到审阅，`reuse` / `reviewBrief` 也同步切视图；composer 字段标签（`Bot` / `平台`）恢复可见；`.cs-briefFoot` 新增确认 hint；记录「审阅任务书」升为墨绿主按钮。`ConfigPage` 增设 `.cs-engineHint`（DSH 托管说明），`RoleEditorModal` 的 Skill 选择器不再嵌套滚动，改由弹窗 body 滚动。
+- `ui-kit.tsx`（**v0.6.1 唯一通用组件源**）：`createUiKit(React)` 返回 `Icon`（`paperclip` / `upload` / `archive` / `platform` / `settings` 等 name）、`Spinner`、`Button`（primary / secondary / quiet / danger × md / sm；icon、iconAfter、iconSize、loading + loadingLabel）、`IconButton`（必填 label、danger tone）、`Card`（`.cs-surface` 纸面基元）、`Badge`、`Chip`、`ChannelChip`、`RoleAvatar`、`Switch`、`PageHeading`、`Field`、`FieldGroup`、`FormGrid`、`TextInput`、`TextArea`、`Select`、`FileInput`、`SegmentedControl`（pill / compact / tabs，原生 button + aria-pressed）、`Notice`、`InlineError`、`InlineLoading`、`EmptyState`、`SectionHeader`、`Modal`（focus trap / Esc / backdrop / form submit）与 `ConfirmDialog`。原有 `Modal` 的焦点行为、`aria-*` 与结构保持不变；`RoleAvatar` 的名称派生色 / 首字 helper 也移入 kit 并由 `core` re-export。组件目录与扩展规则见 [COMPONENTS.md](COMPONENTS.md)。
+- `core.tsx`：聚合 `createUiKit(React)`（展开到页面消费的 `core`）与 `stableFilesOf`、`skillFilesKey`、`skillMdText`、`isSkillDraftChanged` 数据辅助；`pages-create.tsx` / `pages-studio.tsx` 继续解构 `core`，不直接依赖 UI kit React 实例。
+- `pages-create.tsx` / `pages-studio.tsx`：原子按钮、icon 按钮、输入、字段、分段切换、提示、空态、卡片与删除确认全部改由 kit 渲染；领域组合（Skill 列表 / 文件树 / 多选 checkbox、上传选择卡、A/B 结果卡、应用外壳导航 / toast）留下。DOM 可访问名与交互不变。`factory.tsx` 的加载错误重试改用 `Button`、加载 spinner 改用 `Spinner`。`test/ui-kit-contract.test.ts` 扫描两个页面文件，禁止回写 `cs-btn` / `cs-input` 等原子类与裸 `textarea` / `select`（仅允许 Skill 多选 checkbox）。
+- `styles.ts`：token 仍只在 `.cs-shell` 顶部（v0.6 更新色板、字体、圆角、阴影）；`/* v0.6 — warm paper & moss ink */` 层开头新增 `.cs-shell .cs-surface`（纸底 + 发丝边 + 14px 圆角 + `--cs-shadow-soft`），末尾新增 v0.6.1 kit 适配：`.cs-iconButton--danger:hover` 错误色语气、附件移除按钮去边、quiet 文本字重。`.cs-iconBtn.cs-sessionIconBtn` 选择器同步为 `.cs-iconButton.cs-sessionIconBtn`（记录行紧接着 v0.6 的紧凑 30px 规则）。v0.5 与更早规则保留作历史信息、不再新增或直接修改。`PageHeading` 可选 `description`（五个页面传入一行短说明）；`CreatePage` 用 `SegmentedControl` 维护 `createView`（存在待确认时互斥切换，新待确认 / reuse / reviewBrief 同步切视图）；composer 字段标签（`Bot` / `平台`）仍可见；`.cs-briefFoot` 确认 hint 保留；记录「审阅任务书」仍为墨绿主按钮；`.cs-engineHint`、`RoleEditorModal` 的 Skill 选择器滚动与其余 v0.6 视觉不变。
 
 ## 9. 验收与测试实现提示
 
@@ -198,5 +200,6 @@ Agent 任务书会话
 - `test/lifecycle.test.ts` 覆盖草稿保存 / 清空、附件 add / remove、上传限制 / 服务缺失 / 存储异常、start / execute 附件复用、生命周期转换、复用与 Skill 上传（新 slug、同名更新、幂等、校验失败、顶层文件夹、root frontmatter slug）。
 - `test/attachments.test.ts` 覆盖桥的方法检查、白名单与委托；`test/skill-upload.test.ts` 覆盖浏览器文件夹 / ZIP 解析、UTF-8、junk 过滤与 ZIP 限制。
 - `test/studio.test.ts` 覆盖 v7 seed / 损坏 / 校验、旧数据拒载、Bot / 平台 / 模型 / Skill 生命周期 / 两段式 creation；`test/agent-session.test.ts` 增加附件准入 / 缺失 / 拒绝路径；`test/session-prompt.test.ts` 覆盖附件 prompt 与平台术语。
+- `test/client-ui-kit.test.tsx`（v0.6.1 新增）覆盖 Button 变体 / loading / 图标槽、IconButton label / danger、Card / Chip、Notice / EmptyState / InlineError / InlineLoading / SectionHeader、Field / FieldGroup / 文本控件 / FileInput、SegmentedControl 三种变体与 ConfirmDialog 回调；`test/ui-kit-contract.test.ts` 守护唯一组件源、页面不绕过 kit、文档链接与复用规则。
 - 客户端：`client-create.test.tsx` 覆盖草稿 / 附件 / 生命周期 / 复用 / 删除确认；`client-skills.test.tsx` 覆盖上传弹窗（ZIP、文件夹、拒绝、本地错误、空 / 非空库）；`client-roles.test.tsx` 覆盖 Skill picker 信息；`client-capabilities.test.tsx` 现在覆盖 `ConfigPage` 与 `PlatformsPage`；`client-app.test.tsx` 覆盖五入口与导航。
 - 真实 DSH 窗口中的 `tools.register`、attachments 服务、任务书 / 执行 / Skill 会话标题与 UI 刷新路径必须按 `docs/UI-ACCEPTANCE.md` 记录；不要用确定性桥结果代替真实窗口证据。

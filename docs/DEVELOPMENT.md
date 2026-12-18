@@ -1,6 +1,6 @@
 # 开发、验证与发布流程
 
-> 自 2026-12-17 起生效，适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md) 和 [DESIGN.md](../DESIGN.md) 的页面完成门禁一起执行。
+> 自 2026-12-17 起生效，适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。
 
 ## 1. Feature 分支与 PR
 
@@ -37,7 +37,7 @@ git push origin vX.Y.Z
 ```
 
 - 已推送的 tag 视为不可变，不移动、不删除、不重打。坏版本通过新版本号和新 tag 修复。
-- 历史基线：`v0.1.0` 指向 `90f24d3`（补建基线 tag）；`v0.1.1` 是流程首次落地版本号；`v0.4.0` 是 v6 数据 / 界面减法基线；`v0.5.0` 是创作全生命周期与 v7 数据基线；当前 `v0.6.0` 使用 **v7** 数据（只做 UX/UI 改版，不升数据版本）。命令中的 `X.Y.Z` 换成当次已发布版本号。
+- 历史基线：`v0.1.0` 指向 `90f24d3`（补建基线 tag）；`v0.1.1` 是流程首次落地版本号；`v0.4.0` 是 v6 数据 / 界面减法基线；`v0.5.0` 是创作全生命周期与 v7 数据基线；`v0.6.0` 是暖纸与墨绿 UX/UI 改版基线；当前 `v0.6.1` 仍使用 **v7** 数据，只把控件固化为共享 UI kit（视觉与功能不变），不升数据版本。命令中的 `X.Y.Z` 换成当次已发布版本号。
 - **数据版本升级**（如 v6 → v7）不写迁移：验收或真实窗口安装前先备份当前 `~/.dsh/creator-studio/studio.json` 为带版本号的独立备份（不删旧备份），移除插件后写入新的 seed / fixture，再安装新包；旧结构打开时会 `CORRUPT_STATE`。最终交付前恢复干净的新版本 seed（4 Bot / 6 seed Skill / 3 平台 / 0 creation / 0 draft），模型选择保留当次验收值；验收时上传的示例 Skill 不留在交付状态。
 
 ## 3. 按改动范围做真实回归与冒烟
@@ -49,6 +49,7 @@ git push origin vX.Y.Z
 | 纯文档 / 流程 | 相关文档链接与事实核对；涉及 DESIGN / 截图约定时 `pnpm design:check`；不改产品代码时注明「无产品行为变更」 | 真实 DSH 窗口打开雕龙阁确认插件加载、对应入口可打开；不发起付费模型调用 |
 | Host / 领域 / API / 数据结构 | `pnpm verify`；针对改动的动作、校验、持久化补测试；可先在 feature 分支临时安装做窗口回归 | 在安装的 main tag 上走受影响动作 / 流程，刷新或重开确认结果与 `studio.json` 持久化；检查旧数据结构行为按约定 |
 | Client / UI / 样式 / 文案 | `pnpm verify`；用临时 / 分支构建在真实窗口看受影响页面与状态；可见变化更新截图与 `docs/UI-ACCEPTANCE.md` | 在 main tag 上复核受影响页面、按钮 / 空态 / 错误态真实可用，检查没有新 console / 页面错误 |
+| UI kit / 共享控件 | `pnpm verify`；补 `client-ui-kit.test.tsx` 变体 / 状态 / 可访问性；`ui-kit-contract.test.ts` 必须通过（页面不绕过 kit）；同步 `docs/COMPONENTS.md`、DESIGN 04.5、IMPLEMENTATION；真实窗口重看所有受影响页面并重拍截图 | 在 main tag 上复核受影响页面与共享控件，确认无样式回退或 console / 页面错误，更新 UI-ACCEPTANCE 与 manifest |
 | 文本模型 / prompt / 原生会话 | `pnpm verify` + deterministic bridge 覆盖失败与成功路径；确需真实调用时先确认费用与范围 | 真实调用仅在改动需要且用户授权费用时执行；记录 provider / model / 会话类型 / 结果 / usage，未执行就明确未验证 |
 | Agent 工具 / Skill 作者化 | `pnpm verify` + 工具与引擎测试；可先用临时包在真实会话观察一次工具回写 | 确需真实调用时授权后执行；记录工具名、会话、保存结果与 usage，未执行就明确未验证 |
 | 旧内容库 / 导出 / 媒体 | 不属于当前产品；改动中若出现相关模型、动作、路由或 UI 应删除 / 拒绝，不补兼容 | 真实窗口确认五个入口没有旧功能暗示；不要恢复已移除的主线 |

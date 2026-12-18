@@ -1,21 +1,23 @@
-# 雕龙阁 v0.6.0 · 页面验收记录
+# 雕龙阁 v0.6.1 · 页面验收记录（组件固化复验）
 
-> 验收对象：真实 DSH Desktop 窗口中的 **v0.6.0 最终候选包**（`.releases/_tmp/v06-final/wujiaming88-dsh-creator-studio-0.6.0.tgz`，SHA-256 `3f5296201993ecd831c4723f0b4e9260e451d619240178e7918a39b127519aab`；与 `pnpm verify` 全绿后的最终构建一致）。环境：macOS / DSH Desktop `0.3.0-rc.2` / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度；原始截图 2693×1557，裁掉 DSH 外部侧栏后为 2207×1557。
+> 验收对象：真实 DSH Desktop 窗口中的 **v0.6.1 最终候选包**（`.releases/_tmp/v061-final/wujiaming88-dsh-creator-studio-0.6.1.tgz`，SHA-256 `8843fc48e51063ad75f6460789182310b2ddf71023736c58dab0be9ffb209288`；与 `pnpm verify` 全绿后的最终构建一致）。环境：macOS / DSH Desktop `0.3.0-rc.2` / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度；原始 CUA 截图 2693×1557，裁掉 DSH 外部侧栏后为 2207×1557。
 >
-> **证据索引**：[v06-manifest.json](screenshots/v06-manifest.json) 逐张登记页面 / 状态、数据来源、人工内容复核摘要、宽高与 SHA-256。17 张图均已逐张用 `read_image` 人工核对，确认画面是雕龙阁当前页面对应状态，不含 DSH 外部侧栏的私人会话或账号内容。哈希只用于防止复核后被替换；不能单独证明画面语义正确。
+> **证据索引**：[v06-manifest.json](screenshots/v06-manifest.json)（`version: 0.6.1`）逐张登记页面 / 状态、数据来源、人工内容复核摘要、宽高与 SHA-256。17 张图均已逐张用 `read_image` 人工核对，确认画面是雕龙阁当前页面对应状态，不含 DSH 外部侧栏的私人会话或账号内容。哈希只用于防止复核后被替换；不能单独证明画面语义正确。
+>
+> **本轮范围**：v0.6.1 不改功能、数据模型或视觉基线，只把 v0.6 的控件固化为可复用 **UI kit**（`src/client/ui-kit.tsx`，经 `core` 展开给页面），迁移创作页 / 管理页与 shell 重试按钮，新增组件与静态契约测试，并把 API / 变体 / 扩展规则写进 [docs/COMPONENTS.md](COMPONENTS.md)。17 张 `v06-*` 均已从 **v0.6.1 候选包**重新拍摄（文件名保留是为了沿用证据链路），**没有复用 v0.6.0 的截图或哈希**。
 
 ## 总体结论
 
-**有条件通过（仅候选包 / 真实 DSH 窗口 / 桌面浅色）。** 用户对 v0.5 的两条核心批评——创作页布局混乱、整体缺少美感——在本轮有实质修复：
+**有条件通过（仅候选包 / 真实 DSH 窗口 / 桌面浅色；v0.6.1 组件层复验）。** v0.6.0 的视觉与交互结论仍成立：创作页一屏只有一个主任务，待确认审阅与新创作 composer 互斥；暖纸与墨绿的衬线标题、220px 暖炭侧栏、浅纸主卡 / 弹窗、统一 10px 控件圆角与一个墨绿主按钮保持一致；Bot / Skill / 平台 / 配置分层清楚。
 
-- 创作页一屏只有一个主任务：有待确认任务书时默认显示审阅卡，顶部 `.cs-createModes` 切到「新创作」才显示 composer；两者不再同时出现。待确认卡在 1512×874 窗口首屏可见「开始创作」与确认 hint。
-- 设计语言从拼装控件升级为统一的暖纸与墨绿系统：衬线标题（weight 400）、220px 暖炭侧栏、浅纸主卡、统一 10px 控件圆角、墨绿主按钮与低权次操作、全浅纸弹窗与固定 footer。
-- Bot / Skill / 平台 / 配置四个管理页不再是未打磨的次级界面：Bot 与平台为两列可读纸卡，Skill 列表与详情 / 文件分层清楚，配置为 720px 单卡；平台上下文全文显示。
-- 自动化、真实窗口操作与证据闸门同步加强：新增创作视图互斥回归测试；`v06-manifest.json` + `design-contract` 重算哈希并拒绝未登记文件；旧 `v05-*` 截图不再留在当前版本目录。
+- **组件固化落地**：`src/client/ui-kit.tsx` 是通用控件的唯一实现源，`createUiKit(React)` 通过 `core.tsx` 的 `createCore(React)` 展开；`pages-create.tsx` / `pages-studio.tsx` 的原子按钮、icon 按钮、表单字段、输入框、分段切换、提示条、卡片、空态与确认弹窗均已迁移。`factory.tsx` 加载错误重试改用 `Button`、加载指示改用 `Spinner`。Skill 列表项 / 文件树 / 多选 checkbox、上传选择卡、A/B 结果卡与 shell 导航 / toast 保留为文档化的领域组合。
+- **真实窗口回归结论**：五入口与全部 17 个状态从最终候选包重新拍摄并逐张看图确认；分段筛选（已归档）、任务书审阅、技能文件切换、A/B / 模型 / 平台 / Bot 弹窗、真实 ZIP 上传后的 Toast 与只读文件预览都仍正常，未见组件迁移引起的布局或交互回退。
+- **自动化**：最终构建 `pnpm verify` 全绿；25 个测试文件 / 194 项测试，覆盖率 Statements 99.19% / Branches 92.43% / Functions 99.43% / Lines 99.59%，9 项 benchmark 全 PASS。新增 `client-ui-kit.test.tsx` 8 项与 `ui-kit-contract.test.ts` 3 项；详见 [TESTING.md](TESTING.md)。
+- **没有做的事**：本轮 **0 次真实模型调用 / 无费用**。任务书 / 执行 / A/B 画面来自展示态 fixture；fixture 里的手写任务书、占位 session id 与附件引用不是本轮模型输出，也不是可点击打开真实会话的证明。
 
-**本轮真实窗口实际操作过的动作**：打开五个入口并滚动核对；打开并关闭新建 Bot、上传 Skill、A/B、编辑平台、选择模型弹窗；在真实 macOS 文件选择器中选取 `/tmp/cs-v05-upload-method.zip` 并实际上传，确认 Toast「Skill 已上传，校验通过并已可直接使用。」、新 Skill `upload-method v1 stable` 出现并被选中、只读树显示 `SKILL.md` 与 `references/checklist.md`；点选 Skill 文件树中的 `references/source-card-template.md`；切换记录筛选「已归档」。弹窗均用 Esc / 取消关闭。
+**本轮真实窗口实际操作过的动作**：打开并切换五个入口；打开 / 关闭新建 Bot、上传 Skill、A/B、选择模型弹窗，用 Esc 关闭；切换记录筛选「已归档」；点选 `references/source-card-template.md`；在真实 macOS 文件选择器中选取 `/tmp/cs-v05-upload-method.zip` 并实际上传，确认 Toast「Skill 已上传，校验通过并已可直接使用。」、新 `upload-method v1 stable` 出现并被选中、只读树显示 `SKILL.md` 与 `references/checklist.md`；打开编辑平台弹窗并捕捉其布局，再 Esc 关闭。
 
-**没有做的事**：本轮**没有触发真实模型调用**（0 次、无模型费用）。任务书 / 执行 / A/B 的结果画面使用展示态 fixture；fixture 里的手写任务书、记录、占位 session id 与附件引用不是本轮模型输出，也不是可点击打开的真实会话证据。最终 clean seed 恢复与 main tag 安装冒烟见文末「复验记录」与 PR 评论。
+**仅由 jsdom / 组件测试覆盖、未在本轮真实窗口重新触发的状态**：`Notice` / `InlineError` / `InlineLoading` / `EmptyState`（clean seed 未出现这些状态）、`Button` 的 loading 过程、`ConfirmDialog` 与 danger 操作、shell 加载错误的重试按钮、kbd Tab 焦点圈定与 `prefers-reduced-motion`。它们由 `test/client-ui-kit.test.tsx`、既有 client 测试与 `design-contract` 守护，不计入真实窗口已通过项。
 
 ## 逐页判定
 
@@ -50,46 +52,49 @@
 | brief fixture | `/tmp/cs-v05-brief.json`；1 条待确认手写任务书 + 2 个附件引用 | 截图 5 |
 | execution fixture | `/tmp/cs-v05-execution.json`；1 条含 `executionSessionId` 占位的手写记录 | 截图 6 |
 
-fixture 仅用于展示态的视觉验收，**不是本轮真实模型结果**；在真实会话中点击这些占位 session id 不会打开有效会话。v0.6 没改数据模型，这些均为 `StudioData.version = 7`。每换一个 fixture 都经 `plugin_manager remove_bundle` → 写 `studio.json` → `install_bundle` 重新加载，因为 Host 的 `StudioEngine` 在启用时把状态读入内存，直接改文件后点 UI 刷新不会重读。验收结束恢复 clean seed。
+fixture 仅用于展示态的视觉验收，**不是本轮真实模型结果**；在真实会话中点击这些占位 session id 不会打开有效会话。v0.6.1 没改数据模型，这些均为 `StudioData.version = 7`。每换一个 fixture 都经 `plugin_manager remove_bundle` → 写 `studio.json` → `install_bundle` 重新加载，因为 Host 的 `StudioEngine` 在启用时把状态读入内存，直接改文件后点 UI 刷新不会重读。验收结束恢复 clean seed。
 
 ### 证据缺陷更正（重要）
 
 **v0.5.0 tag 的 `v05-create.png` 不是创作页**：它实际是一张 DSH 对话截图，含与本次验收无关的私人文字，且出现在当时被当成交付证据的截图目录。v0.5 的 `design-contract` 只检查文件名、PNG 头、尺寸与 >100 KB，因此错误内容没有被拦住。这是验收流程的失败，不是单纯排版问题；在此明确记录，不把它继续当历史通过证据。
 
-v0.6 的处理：
+v0.6.1 的处理：
 
 1. 当前分支的 `docs/screenshots/` 已删除全部 `v05-*`，只保留 17 张重拍的 `v06-*` 与 manifest；旧 v0.5.0 tag 与已发布 tarball 不可改写，本记录保留审计事实。
-2. 每张 v0.6 截图来自真实 DSH 窗口的当前插件区域，逐张 `read_image` 人工核对页面归属、对象和状态，再写 `reviewed: true`、`contentReview`、状态与 fixture 来源。
-3. `test/design-contract.test.ts` 现在要求 manifest 版本 0.6.0、文件顺序与 17 项严格一致、逐项 `reviewed` / 宽高 / 人工复核摘要、重算 SHA-256 与文件一致，并拒绝目录里出现未登记或旧版本 PNG。
+2. 每张 v0.6.1 截图来自真实 DSH 窗口的当前插件区域，逐张 `read_image` 人工核对页面归属、对象和状态，再写 `reviewed: true`、`contentReview`、状态与 fixture 来源。
+3. `test/design-contract.test.ts` 要求 manifest 版本 0.6.1、文件顺序与 17 项严格一致、逐项 `reviewed` / 宽高 / 人工复核摘要、重算 SHA-256 与文件一致，并拒绝目录里出现未登记或旧版本 PNG。
 4. 内容语义仍由人工复核负责：哈希只能证明「复核后的文件没有被替换」，不能证明「拍的是对的页面」。因此本轮先用看图确认内容，再生成 manifest 哈希；后续任何截图替换都必须重跑这些步骤。
 
 ## 待改进
 
-不阻断 v0.6.0 发布，但应在后续版本继续处理：
+不阻断 v0.6.1 发布，但应在后续版本继续处理：
 
 1. **Bot 编辑器 Skill 选择器仍较长**：新建 Bot 弹窗首屏只露出前两行 Skill 卡，其余要滚动 body 才能看到。v0.6 已去掉嵌套滚动、固定 footer 不盖内容，但若 Skill 数继续增加，可考虑默认折叠已选项 / 搜索；本轮未擅自加交互。
-2. **占位会话与真实内容边界**：截图 2–6 的 fixture 有展示用占位 session id 和手写任务书；它们适合检验视觉层级，不适合证明「回到原生会话」「模型输出质量」。不能拿这些图声称 v0.6 已真实验证生成 / 执行 / A/B。
+2. **占位会话与真实内容边界**：截图 2–6 的 fixture 有展示用占位 session id 和手写任务书；它们适合检验视觉层级，不适合证明「回到原生会话」「模型输出质量」。不能拿这些图声称 v0.6.1 已真实验证生成 / 执行 / A/B。
 3. **原生选择框外观**：Bot / 平台 / 模型弹窗中的 `<select>` 保留系统箭头（在浅纸控件里可读、对比度正常），没有自绘复杂 dropdown；若后续要统一微交互，可替换，但属于打磨项。
 4. **高密度数据**：平台全文显示在 3 条 seed 上下文下舒适；很长的上下文会让卡片更高。当前选择保留完整内容，后续可评估折行 / 展开，不应无声截成三行。
 5. **系统大字号 / 页面缩放**：弹窗固定 footer + body 滚动在 100% 桌面缩放通过；系统字号放大或 200% 缩放下 footer 会挤压阅读区，未实测，后续需要评估。
 6. **主题只有浅色**：固定暖纸 / 墨绿是产品选择；深色模式未实现，不应把它当作通过项。
+7. **样式历史层仍保留**：v0.6.1 新增 UI kit 与适配胶水，但 `styles.ts` 的 v0.3–v0.5 规则仍作为历史覆盖层存在；组件迁移降低了新增页面再拼原子类的风险，却没有完成整份旧 CSS 清理，后续做视觉改动时仍需核对选择器优先级。
 
 ## 尚未验证
 
-- **真实模型链路（本轮 0 调用，无费用）**：生成任务书、任务书工具回写、用户点「开始创作」后的真实执行会话、真实「让 Agent 修改」、真实 Skill 作者化 / 发布 / 回滚、真实 A/B 与 DSH 评审、真实附件由模型读取，都未在 v0.6.0 重新执行；它们由 v0.5 的自动化 / 当轮记录覆盖，v0.6 只改界面与显示文案。不能把 v0.6 验收表述为端到端模型回归通过。
-- **点击 fixture 的会话入口**：未在 v0.6 测试占位会话，因为不是可打开的真实会话；未修改 / 取消 / 删除真实记录来检验生命周期写路径（由自动化与 v0.5 覆盖）。
+- **真实模型链路（本轮 0 调用，无费用）**：生成任务书、任务书工具回写、用户点「开始创作」后的真实执行会话、真实「让 Agent 修改」、真实 Skill 作者化 / 发布 / 回滚、真实 A/B 与 DSH 评审、真实附件由模型读取，都未在 v0.6.1 重新执行；它们由 v0.5 的自动化 / 当轮记录覆盖，v0.6.1 只做组件固化，不改模型链路或界面文案。不能把 v0.6.1 验收表述为端到端模型回归通过。
+- **点击 fixture 的会话入口**：未在 v0.6.1 测试占位会话，因为不是可打开的真实会话；未修改 / 取消 / 删除真实记录来检验生命周期写路径（由自动化与 v0.5 覆盖）。
 - **窄屏真机**：1120 / 860 / 620 的响应式 CSS 已实现，但本轮只在 DSH Desktop 1512×874 窗口截图；未用手机 / 窄窗 / 触屏手测，不能声称像素级通过。
 - **深色、英文、Windows / Linux、其他 DSH 版本**：未测。
 - **读屏与完整键盘流程**：使用 `core.Modal` 焦点圈定与语义化控件，做了代码 / jsdom 级回归；本轮未做 VoiceOver 全流程走查。
-- **上传的文件夹路线与错误态**：本轮真实走了 ZIP 成功路径并看到成功 toast；未在 v0.6 重新走「选择文件夹」成功、超大 ZIP / 重复更新 / 校验失败提示等分支（自动化与 v0.5 有覆盖，但不能代替真实窗口结论）。
+- **上传的文件夹路线与错误态**：本轮真实走了 ZIP 成功路径并看到成功 toast；未在 v0.6.1 重新走「选择文件夹」成功、超大 ZIP / 重复更新 / 校验失败提示等分支（自动化与 v0.5 有覆盖，但不能代替真实窗口结论）。
 - **性能 / p95**：自动化 bench 有门槛；真实大型工作区（大量 Bot / Skill / 记录）的滚动与长列表未做压力验收。
 - **正式 main tag 的最终安装**：本文件记录的是候选 tarball 的真实验收；PR 合并后按 tag 安装的最终冒烟另见 PR 评论，不能把候选验收说成 tag 安装已完成。
 
 ## 复验记录
 
+> v0.6.0 02:11–02:27 的完整页面验收记录见 git history；以下为 v0.6.1 组件固化后的实际重验记录。最终 main tag 安装冒烟不预写，完成后记入 PR 证据评论。
+
 | 时间（Asia/Shanghai） | 对象 / 方式 | 结果 |
 | --- | --- | --- |
-| 2026-12-18 02:11–02:21 | `pnpm build`；在 design contract 发现 `.cs-configSection` 缺少运行时样式后补上无视觉影响的布局规则并重建；`pnpm verify` 全绿（183 tests / 23 files，覆盖率与 bench 达标）；`pnpm pack` 生成最终候选 `v06-final` tarball；`plugin_manager install_bundle` 返回 `version: 0.6.0`、`application: applied` | 通过；17 张截图从这份最终构建重拍 |
-| 2026-12-18 02:22–02:27 | 真实 DSH Desktop 窗口重拍：五入口 + 创作记录 / 归档筛选 / 草稿附件 / 待确认 / 执行已开始 + 五类弹窗 + Skill 文件切换；实际 ZIP 上传并截到成功 Toast | 通过；17 张 `read_image` 人工核对并写入 manifest（文件顺序 / 哈希见索引） |
-| 2026-12-18 | 验收完成后恢复 `/tmp/cs-v06-base.json`（4 Bot / 6 seed Skill / 3 平台 / 0 creation / 0 draft，模型保留 `ark/deepseek-v4-1-flash-261214`）；移除候选包并改从 `origin/main` tag 的 tarball 安装 | 以最终 PR 证据评论为准；本记录不替代 tag 安装冒烟 |
-| 2026-12-18 | 完整自动化：`pnpm design:check`、`pnpm verify`（typecheck / build / coverage / bench） | 见 [TESTING.md](TESTING.md)「本次实测」；实际通过后发布 v0.6.0 |
+| 2026-12-18 08:44–08:45 | 完成 `ui-kit.tsx` / `core.tsx` 与页面 / shell 迁移、组件与契约测试、文档；`pnpm verify` 全绿（25 test files / 194 tests；覆盖率 Statements 99.19% / Branches 92.43% / Functions 99.43% / Lines 99.59%；9 项 bench PASS）；`pnpm pack` 生成候选 `.releases/_tmp/v061-final/wujiaming88-dsh-creator-studio-0.6.1.tgz`（SHA-256 `8843fc48e51063ad75f6460789182310b2ddf71023736c58dab0be9ffb209288`）；`install_bundle` 返回 `version: 0.6.1` / `application: applied` | 通过；`dist/index.js` 140,493 B、`dist/client.js` 407,279 B |
+| 2026-12-18 08:46–09:03 | 在真实 DSH Desktop 窗口按候选包重拍 17 张（clean seed、draft、showcase、brief、execution、实际上传 ZIP 后、五入口与弹窗）；切换筛选、文件树、弹窗与 ZIP 真实上传重做 | 通过；逐张 `read_image` 人工复核，17 张 `v06-*` PNG 全部替换为候选截图；manifest `version: 0.6.1` 与哈希重算 |
+| 2026-12-18 09:06 | 补齐 COMPONENTS / DESIGN / AGENTS / README / IMPLEMENTATION / TESTING / UI-ACCEPTANCE 后再次 `pnpm verify`；`pnpm design:check` 通过；核对 `dist/client.js` SHA-256 `6df70d6f5c83f30bb8fa4e22368e688fd7ea498a2f7e6aeefcc08589d790c37c` 与候选 tarball 内文件一致 | 通过；最终源码 / dist / 候选包一致 |
+| 2026-12-18 | 验收结束恢复 `/tmp/cs-v06-base.json`（4 Bot / 6 seed Skill / 3 平台 / 0 creation / 0 draft，模型保留 `ark/deepseek-v4-1-flash-261214`）；PR 合入后在 `origin/main` HEAD 打 annotated `v0.6.1`、`pnpm release:pack v0.6.1`、移除候选包并从 tag tarball 安装，真实窗口冒烟五入口与一个新组件交互 | 结果以最终 PR 证据评论为准；本文件不预写尚未完成的 tag 安装 |

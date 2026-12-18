@@ -1,11 +1,11 @@
 {
-  "version": "0.6.0",
-  "capturedOn": "2026-12-18 02:22–02:27 Asia/Shanghai（候选最终包）",
+  "version": "0.6.1",
+  "capturedOn": "2026-12-18 08:46–09:03 Asia/Shanghai（最终候选包 v0.6.1）",
   "environment": "DSH Desktop 0.3.0-rc.2 / macOS / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度",
   "crop": "每张原始 CUA 截图 2693×1557；裁掉 DSH 外部侧栏 (486,0,2693,1557)，仅保留雕龙阁区域后为 2207×1557 PNG",
-  "candidateTarball": ".releases/_tmp/v06-final/wujiaming88-dsh-creator-studio-0.6.0.tgz",
+  "candidateTarball": ".releases/_tmp/v061-final/wujiaming88-dsh-creator-studio-0.6.1.tgz",
   "reviewedBy": "lead agent 逐张 read_image 人工核对页面内容归属；未使用 OCR 或只看尺寸的自动通过",
-  "evidenceNote": "哈希防止复核后被替换，不证明内容语义；内容归属由逐张人工复核与 UI-ACCEPTANCE 记录证明。v0.5.0 的 v05-create.png 误拍教训见 docs/UX-REVIEW.md。展示态 fixture 的 brief / execution / records 是手写占位内容，不是本轮真实模型结果。",
+  "evidenceNote": "v0.6.1 的 17 张截图均从最终候选包安装后的真实 DSH 窗口重新拍摄，未复用 v0.6.0 图片。哈希防止复核后被替换，不证明内容语义；内容归属由逐张 read_image 人工复核与 UI-ACCEPTANCE 记录证明。v0.5.0 的 v05-create.png 误拍教训见 docs/UX-REVIEW.md。展示态 fixture 的 brief / execution / records 是手写占位内容，不是本轮真实模型结果。",
   "screenshots": [
     {
       "file": "v06-create.png",
@@ -16,7 +16,7 @@
       "contentReview": "创作页空态：左暖炭导航、衬线「创作」页头；浅纸 composer 内为空输入框；Bot / 平台控件同排一行；保存草稿 / 生成任务书禁用；无创作记录。确认为插件创作页，不是 DSH 会话。",
       "width": 2207,
       "height": 1557,
-      "sha256": "b8d7f097b3904e61442a438328dc6daba6b05314fcbbd714d622b7a4b7825df2"
+      "sha256": "e6122e422706b3bd72974684c49d5fee5124c77f462cef38aecf5373cf5697ff"
     },
     {
       "file": "v06-create-attachments.png",
@@ -27,7 +27,7 @@
       "contentReview": "创作页带草稿与附件：草稿 Badge 与清空；已填想法；两张附件 chip（PNG 900×560 / MD）；小红书图文选中墨绿；生成任务书可用。",
       "width": 2207,
       "height": 1557,
-      "sha256": "3748a695a6eb024ecbaa6271b1cf88ea1763c34549e5904ad51596e469a4338e"
+      "sha256": "1a6b6ee572428d693c3d80099fed0234de148a01f14f44cb8976f9116456f32f"
     },
     {
       "file": "v06-create-records.png",
@@ -35,10 +35,10 @@
       "state": "新创作 + 记录",
       "fixture": "展示态 fixture：/tmp/cs-v05-showcase.json（3 条手写记录，含真实附件引用 / 占位 session id）",
       "reviewed": true,
-      "contentReview": "创作页有记录：composer 为空；创作记录两条当前行；分段筛选当前2 / 已归档1 / 全部3；行内有墨绿「打开执行会话」与弱化 icon 动作。",
+      "contentReview": "创作页有记录：composer 为空；创作记录两条当前行；分段筛选当前2 / 已归档1 / 全部3；行内有墨绿「打开执行会话」与弱化 icon 动作（进行中行是标记完成 icon，已完成行是重新打开 icon）。",
       "width": 2207,
       "height": 1557,
-      "sha256": "716dc118781dd8d83b20e7e71019425970fd8c09fbf81bf3781c604d3214bd75"
+      "sha256": "3a3d5dc834c0fb5c45cc918494b7ab9e862196f23ca8ac1b8f601274dfe14b93"
     },
     {
       "file": "v06-archived-records.png",
@@ -46,10 +46,10 @@
       "state": "已归档筛选",
       "fixture": "展示态 fixture：/tmp/cs-v05-showcase.json",
       "reviewed": true,
-      "contentReview": "已归档筛选：只展示「发布说明写作任务书」归档行；恢复 / 复用 / 删除入口，主按钮为低权描边；无其它当前行。",
+      "contentReview": "已归档筛选：只展示「发布说明写作任务书」归档行；打开执行会话 / 任务书会话 / 恢复为低权文本动作，复用与删除为 icon；无其它当前行。",
       "width": 2207,
       "height": 1557,
-      "sha256": "4791a8532d1bd15f1340de23c1696eff4ae44dd900b8624a6f3fc2f79ea23c28"
+      "sha256": "dbef74e78c1b16b06ff17ab0be27eee9f45909a59f74e26bb09bb2feda8edc01"
     },
     {
       "file": "v06-brief-review.png",
@@ -60,7 +60,7 @@
       "contentReview": "待确认任务书视图：分段切换待确认1（active）/ 新创作；审阅卡有标题输入、正文 textarea、原始想法、附件 chips、确认 hint 与「开始创作」；composer 未同时出现。",
       "width": 2207,
       "height": 1557,
-      "sha256": "ef4507606e8db18a651b69cdc51fd096a0ab6fb4eb4f7095a5c864218440f291"
+      "sha256": "e1baa344699bb6b86ad48363cca9db56374a122df7c4600341e430e4dec0f5bb"
     },
     {
       "file": "v06-execution-started.png",
@@ -71,7 +71,7 @@
       "contentReview": "执行已开始：空 composer + 记录「进行中」行；「打开执行会话」墨绿主按钮与任务书会话 / 标记完成 / 复用 / 归档 icon；无任务书审阅卡。",
       "width": 2207,
       "height": 1557,
-      "sha256": "604ebba2c7e05bf6d5a6e7a82ebd5176b7a22c1ec61970422dba44011f2a4f9b"
+      "sha256": "d633cae24648b00fbff84ca358f16f91be9b333276ea1920ca35cf4478b8c649"
     },
     {
       "file": "v06-roles.png",
@@ -82,7 +82,7 @@
       "contentReview": "Bot 列表：四项两列浅纸卡，完整两行简介、圆形头像、右侧编辑 icon；页头有说明与新建 Bot。",
       "width": 2207,
       "height": 1557,
-      "sha256": "45f0a2ce0c148777082328ea4a089f596998122cf0b0241fef166131844f0cd0"
+      "sha256": "5e21bc958a1b40adeddf0acbe646277d88672ea64d02540f09b4957c3a2883ef"
     },
     {
       "file": "v06-role-editor.png",
@@ -93,7 +93,7 @@
       "contentReview": "新建 Bot 浅纸 840px 弹窗：名称 / 简介两列、设定 textarea、Agent select、两列 Skill 选择卡；footer 取消 / 保存；底部部分 Skill 行落在 body 滚动区（正常滚动，footer 不覆盖内容）。",
       "width": 2207,
       "height": 1557,
-      "sha256": "b89ee3c768218af91d985ce7238cf8c86359d5a7db899aa8c9d9b7d8b2a24234"
+      "sha256": "f51f5f4fe0a29d6c9d53bbd5378fe83d871dd8efbb064b9b558861ec503794da"
     },
     {
       "file": "v06-skills.png",
@@ -104,7 +104,7 @@
       "contentReview": "Skill 页默认选中「来源核查」：左侧六项浅纸列表与浅墨绿选中；右侧衬线详情、状态 badges、操作组、只读文件树与 SKILL.md 预览。",
       "width": 2207,
       "height": 1557,
-      "sha256": "69d45a16967c1a026dec217ddeb9a63bc7c975fec1c6a286ac4aa80bc0c13f1b"
+      "sha256": "3694e4b107fe1b487ef76ae23386f2a3997d59f1e48dd5ccfc365b01c6d6c37b"
     },
     {
       "file": "v06-skill-reference.png",
@@ -115,7 +115,7 @@
       "contentReview": "Skill 文件切换：树选中 references/source-card-template.md；右侧显示该只读 Markdown；左侧 active 项与文件 chip 对应。",
       "width": 2207,
       "height": 1557,
-      "sha256": "d8e3a122d7771f9922cd6ba25cd6f0fbd1b110773de38135494f7d25086adeeb"
+      "sha256": "af07696469f4e438100d5373538d1416dabeb1e0c9f058b464a13acc90da343e"
     },
     {
       "file": "v06-skill-upload.png",
@@ -126,7 +126,7 @@
       "contentReview": "上传 Skill 浅纸弹窗：选择 ZIP / 选择文件夹两张浅纸卡与取消；背景是 Skill 页面；无系统文件选择器或隐私内容。",
       "width": 2207,
       "height": 1557,
-      "sha256": "86e1ece69a49821b59a7cac76e7a21927060fb9ddd8dd6bf58637324675a7a12"
+      "sha256": "8357e44574d4971bbe050901ba02b4c9e366d53b4cc0f2f2ca67d06f021cf762"
     },
     {
       "file": "v06-skill-uploaded.png",
@@ -134,10 +134,10 @@
       "state": "ZIP 上传成功后",
       "fixture": "clean v7 seed + 真实上传 /tmp/cs-v05-upload-method.zip（817 B，2 文件）后 upload-method v1 stable",
       "reviewed": true,
-      "contentReview": "实际 ZIP 上传后新增 upload-method（v1 stable）并选中：左侧七项、右侧只读 SKILL.md 与 references/checklist.md；底部仍显示真实成功 Toast「Skill 已上传，校验通过并已可直接使用。」",
+      "contentReview": "实际 ZIP 上传后新增 upload-method（v1 stable）并选中：左侧七项、右侧只读 SKILL.md 与 references/checklist.md；底部显示真实成功 Toast「Skill 已上传，校验通过并已可直接使用。」。",
       "width": 2207,
       "height": 1557,
-      "sha256": "cea3bf8e20e7b64304d8eba194240c7e4cc4f520b3e6ae2bd697cb20ec136fcc"
+      "sha256": "064d1d1f0338272b3fff67ff265a20fbfd227bd4238257fe26115b3a18705d39"
     },
     {
       "file": "v06-skill-compare.png",
@@ -148,7 +148,7 @@
       "contentReview": "A/B · 来源核查浅纸 840px 弹窗：A v1 stable / B 草稿；任务 textarea 空；DSH 评审 switch 开；关闭 / 禁用开始对比。",
       "width": 2207,
       "height": 1557,
-      "sha256": "b99853a7763bb27a559ca5645e5f605573d2fe540c550f3acd944021a1e7b8d4"
+      "sha256": "d89cc2e2ae8741d616e4438a4d517ee546745b6a2b1e44b50bfb8d0e1e37a787"
     },
     {
       "file": "v06-platforms.png",
@@ -159,7 +159,7 @@
       "contentReview": "平台页：三张浅纸卡两列排布；衬线名称；完整平台上下文四至五行；编辑 / 删除 icon 与新建平台。",
       "width": 2207,
       "height": 1557,
-      "sha256": "9a867048263ca8c67eed5bf40679066c584b82ba0e025b7aba12e27fe52c7f15"
+      "sha256": "79568d7d6ad8359618e2c26d2d37a6c8a8455772d629ecc2622e4c44b77fd4f8"
     },
     {
       "file": "v06-config.png",
@@ -170,7 +170,7 @@
       "contentReview": "配置页：单张 720px 浅纸卡，文本模型标签 / 模型名 / DSH 托管 hint 与更换按钮；无其它假设置。",
       "width": 2207,
       "height": 1557,
-      "sha256": "3e3661586608635e1545b01e6769d15ee2fc21283bfda3760b64201f182bf4da"
+      "sha256": "67cbbea65f0dd130a406082b4c628b4b34e4dd221d94290c0ace7c02f32514d9"
     },
     {
       "file": "v06-model-modal.png",
@@ -181,7 +181,7 @@
       "contentReview": "选择模型浅纸弹窗：服务 ark / 模型 deepseek-v4-1-flash-261214；取消与墨绿启用。",
       "width": 2207,
       "height": 1557,
-      "sha256": "bfa31eadf76888fcf68557f534c190b8e8884d7f124316f0cc25d231c506bb4e"
+      "sha256": "ccb2941fd3e29110f739df97acce51f082658974f275888dcdf4700075fe2290"
     },
     {
       "file": "v06-platform-editor.png",
@@ -192,7 +192,7 @@
       "contentReview": "编辑平台 · 小红书图文浅纸弹窗：名称 / 所属平台 / 形式 / 说明 textarea 完整；取消与墨绿保存。",
       "width": 2207,
       "height": 1557,
-      "sha256": "bf9307613708463f12eb9648b012aa302fe8da4ef529b187e66e53dc6d582768"
+      "sha256": "ab3b483ba609c827d0ed931829e83c15efeef9f6be31d1134497ebfab6885179"
     }
   ],
   "candidateSha256": "3f5296201993ecd831c4723f0b4e9260e451d619240178e7918a39b127519aab"

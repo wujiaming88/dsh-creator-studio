@@ -1675,6 +1675,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
    v0.6 — warm paper & moss ink
    One intentional layer for type, rhythm, surfaces and controls.
    ============================================================ */
+.cs-shell .cs-surface { min-width: 0; border: 1px solid var(--cs-border); border-radius: 14px; background: var(--cs-surface); box-shadow: var(--cs-shadow-soft); }
 .cs-shell {
   font-family: var(--cs-font-ui);
   background-color: var(--cs-bg);
@@ -1857,9 +1858,9 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-sessionActions .cs-btn--sm { min-height: 32px; padding: 0 11px; border-radius: 8px; font-size: 12px; }
 .cs-shell .cs-sessionActions .cs-btn:not(.cs-btn--primary):not(.cs-btn--danger) { border-color: transparent; background: transparent; color: var(--cs-muted); }
 .cs-shell .cs-sessionActions .cs-btn:not(.cs-btn--primary):not(.cs-btn--danger):hover:not(:disabled) { border-color: var(--cs-border); background: var(--cs-surface); color: var(--cs-text); }
-.cs-shell .cs-iconBtn.cs-sessionIconBtn { width: 30px; height: 30px; flex: 0 0 30px; border: 1px solid transparent; border-radius: 8px; color: var(--cs-muted); }
-.cs-shell .cs-iconBtn.cs-sessionIconBtn:hover:not(:disabled) { border-color: var(--cs-border); background: var(--cs-surface); color: var(--cs-text); }
-.cs-shell .cs-iconBtn.cs-sessionIconBtn:disabled { opacity: .32; }
+.cs-shell .cs-iconButton.cs-sessionIconBtn { width: 30px; height: 30px; flex: 0 0 30px; border: 1px solid transparent; border-radius: 8px; color: var(--cs-muted); }
+.cs-shell .cs-iconButton.cs-sessionIconBtn:hover:not(:disabled) { border-color: var(--cs-border); background: var(--cs-surface); color: var(--cs-text); }
+.cs-shell .cs-iconButton.cs-sessionIconBtn:disabled { opacity: .32; }
 .cs-shell .cs-recordEmpty { margin-top: 0; padding: 22px 16px; border: 1px dashed var(--cs-border); border-radius: 12px; background: color-mix(in srgb, var(--cs-surface) 40%, transparent); color: var(--cs-muted); font-size: 12.5px; line-height: 1.6; text-align: center; }
 
 /* Bot cards */
@@ -2033,6 +2034,11 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-toast { border: 1px solid var(--cs-ink-border); border-radius: 12px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: var(--cs-shadow); font-size: 13px; }
 .cs-shell .cs-loadingTitle { color: var(--cs-text); font-size: 15px; font-weight: 550; }
 .cs-shell .cs-loadingText { color: var(--cs-muted); font-size: 12.5px; }
+
+/* v0.7 — reusable UI kit glue: semantic variants layered on the v0.6 primitives. */
+.cs-shell .cs-iconButton--danger:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-error) 22%, transparent); background: color-mix(in srgb, var(--cs-error) 8%, transparent); color: var(--cs-error); }
+.cs-shell .cs-attachmentRemove { border: 0; }
+.cs-shell .cs-quietBtn { font-weight: 500; letter-spacing: 0; }
 
 @media (max-width: 1120px) {
   .cs-shell .cs-skillLayout { grid-template-columns: 232px minmax(0, 1fr); gap: 16px; }

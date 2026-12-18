@@ -1,8 +1,8 @@
 ---
-version: 0.6.0
+version: 0.6.1
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.6 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；版面从生硬方角与拼装控件改为成套的编辑工作台。规范以 src/client/styles.ts 的运行时 token 为准。"
-reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md)"
+description: "雕龙阁（Creator Studio）v0.6.1 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），视觉基线不变。规范以 src/client/styles.ts 的运行时 token 为准。"
+reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md)"
 
 colors:
   canvas: "#edece4"
@@ -118,9 +118,9 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.6.0（暖纸与墨绿）
+# 雕龙阁 Design System · v0.6.1（暖纸与墨绿）
 
-> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，**不改数据模型**：`StudioData.version = 7`，后端动作与两段式授权语义保持。
+> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，**不改数据模型**：`StudioData.version = 7`，后端动作与两段式授权语义保持。v0.6.1 在同一视觉基线上固化 v0.6 的控件为共享 UI kit，组件 API 与复用规则见 [docs/COMPONENTS.md](docs/COMPONENTS.md)。
 
 ## 01 / Visual Theme & Atmosphere
 
@@ -223,6 +223,15 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 - 空态 `.cs-empty`：虚线发丝框 + 浅纸底 + 44px 圆角 12px 图标方块 + 衬线 21px 标题；只出现真正无对象时，不显示假卡片或占位条文。加载态保留 spinner + 短句 + 重试；错误 toast 仍是深墨胶囊，`role="alert"` / `role="status"` 不省略。
 - 仅图标按钮必须有 `aria-label` 与 `title`；checkbox / switch 保持原生语义；阶段、草稿、等待态以文字 + 色彩双编码；错误不静默重置输入。
 
+## 04.5 / UI Kit 组件复用接口
+
+- **唯一组件源**是 `src/client/ui-kit.tsx` 的 `createUiKit(React)`；`src/client/core.tsx` 通过 `createCore(React)` 把它展开到 `core`，页面工厂继续从 `core` 解构控件。组件目录、props、用法与扩展检查清单见 [docs/COMPONENTS.md](docs/COMPONENTS.md)。
+- 原子控件已固化为语义 API：`Button`（`primary` / `secondary` / `quiet` / `danger` × `md` / `sm`，`loading` 自动禁用 + spinner）、`IconButton`（必填 `label`，`tone="danger"` 用于删除）、`Field` / `FieldGroup` / `TextInput` / `TextArea` / `Select` / `FileInput`、`SegmentedControl`（`pill` 视图切换 / `compact` 带计数筛选 / `tabs` 任务书切换）、`Card`（`.cs-surface` 纸面基元）、`Notice` / `InlineError` / `InlineLoading` / `EmptyState` / `SectionHeader` / `Spinner`、`Modal` / `ConfirmDialog`，以及自 v0.6 延续的 `Icon` / `Badge` / `Chip` / `ChannelChip` / `RoleAvatar` / `Switch` / `PageHeading`。
+- 页面不得再手写 `.cs-btn*`、`.cs-iconButton*`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-createMode*`、`.cs-recordFilter*`、`.cs-briefTab*`、`.cs-inlineNotice`、`.cs-empty*`、`.cs-formGrid`；`test/ui-kit-contract.test.ts` 会扫描 `pages-create.tsx` / `pages-studio.tsx` 拒绝回退。允许保留的页面专属组合只有 Skill 列表项、文件树按钮、上传选择卡、Skill 多选 checkbox、A/B 结果面板、应用外壳导航 / 品牌 / toast 等壳层元素。
+- 上下文修饰类（如 `.cs-sessionIconBtn`、`.cs-roleEdit`、`.cs-quietBtn`、`.cs-composerSend`、`.cs-attachBtn`）只调局部尺寸 / 排布，不改变 token、颜色与圆角；新增语义变体必须先改 `ui-kit.tsx`、测试与 [docs/COMPONENTS.md](docs/COMPONENTS.md)，再同步本文件与 design-contract。
+- `Card` 的 `.cs-surface` 基元 = 暖纸底 `--cs-surface` + 发丝边 + 14px 圆角 + `--cs-shadow-soft`；具体卡片类（`.cs-roleCard` / `.cs-channelCard` / `.cs-briefReview` / `.cs-sessionList` / `.cs-card`）继续定义各自的间距与布局。图标危险态 `.cs-iconButton--danger` 只在 hover 时换成错误色描边 / 浅红纸底，与 `.cs-btn--danger` 同一语气。
+- 扩展流程：优先加组件变体而非复制页面类；补 `test/client-ui-kit.test.tsx` 分支测试与静态契约；更新 COMPONENTS / DESIGN；真实窗口重拍受影响页面；`pnpm verify` 全绿。
+
 ## 05 / Layout Principles
 
 - 220px 侧栏 + 居中主区：普通页 `max-width: 1180px`，创作 1000px，Bot / 平台 1120px，配置卡 720px；`.cs-scroll` 水平内边距 40px，顶栏 46px 起，`.cs-page` 底部 24px。内容起始节奏：页头 margin-bottom 28px，标题与副说明间距 9px。
@@ -245,7 +254,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 - 把真实写入路径讲清楚：任务书与 Agent 新建 / 迭代的 Skill 由原生会话中的工具保存；上传的 Skill 经 Host 统一校验后直接可用；Studio 只展示真实保存结果。
 - 让不可用状态可理解：无模型 / 无 Agent bridge / 无 attachments 服务 / 绑定 Bot / 同版本 / 最后一个 Bot 或平台 / 附件超限 / 校验失败都解释原因并提供出路；disabled 状态在视觉上明确降权。
 - 用短中文、具体动词、真实对象名。说明只出现在能帮助决策的位置：页头一行、字段标签、占位符、tooltip、`aria-label`、错误与确认 hint。内容（简介、上下文、任务书、Skill 原文）优先于装饰。
-- 统一复用 token 与组件：`.cs-btn` 四级、`.cs-input`、`.cs-badge`、`.cs-chip`、`.cs-composer*`、`.cs-brief*`、`.cs-session*`、`.cs-role*`、`.cs-skill*`、`.cs-channel*`、`.cs-modal*`。新增样式先改本文件与 design-contract，再改代码。
+- 统一复用 token 与组件：优先使用 [docs/COMPONENTS.md](docs/COMPONENTS.md) 里的 `Button` / `IconButton` / `Field` / `TextInput` / `Card` / `SegmentedControl` / `Notice` / `EmptyState` / `Modal` / `ConfirmDialog` 等 kit 组件；只有布局和领域组合才写 `.cs-composer*`、`.cs-brief*`、`.cs-session*`、`.cs-role*`、`.cs-skill*`、`.cs-channel*` 这类场景类。新增样式先改本文件与 design-contract，再改代码。
 - 每次页面 / 样式 / 文案改动后：`pnpm design:check`、`pnpm verify`，然后在真实 DSH Desktop 窗口重拍、逐张人工复核、写入 manifest 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ### Don't
@@ -269,7 +278,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 
 ## 09 / Agent Prompt Guide
 
-- 开始 UI 工作前先读本文件、[docs/UX-REVIEW.md](docs/UX-REVIEW.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)，再看 `src/client/core.tsx`、`pages-create.tsx`、`pages-studio.tsx` 与 `styles.ts`。复用现有类，不绕开 v0.6 层重复定义。
+- 开始 UI 工作前先读本文件、[docs/COMPONENTS.md](docs/COMPONENTS.md)、[docs/UX-REVIEW.md](docs/UX-REVIEW.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)，再看 `src/client/ui-kit.tsx`、`core.tsx`、`pages-create.tsx`、`pages-studio.tsx` 与 `styles.ts`。原子控件从 kit 解构，不绕开 v0.6 层重复定义。
 - 运行时 token 只在 `.cs-shell` 顶部；`--cs-font-display` 用于衬线标题，`--cs-font-ui` 用于正文；v0.6 全站覆盖层在 `styles.ts` 末尾 `/* v0.6 — warm paper & moss ink */`，带 `.cs-shell` 前缀确保覆盖历史规则，旧层暂留作回滚信息、不再新增。
 - 新 UI 必须同时有空态、加载态、错误态、禁用态、键盘 focus 与 `aria-label` / `title`；修改交互同步 jsdom 测试与真实 DSH 窗口截图。不要把「写了 CSS」当完成。
 - 任务书与 Agent Skill 只有两个写工具：`creator_studio_brief_save` / `creator_studio_skill_save`；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；状态只经 `StudioEngine.dispatch`。

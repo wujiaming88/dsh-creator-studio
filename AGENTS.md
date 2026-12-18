@@ -4,9 +4,9 @@
 
 产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要跟着改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 字段保持兼容）。
 
-## 当前产品（v0.6.0 / 数据 v7）
+## 当前产品（v0.6.1 / 数据 v7）
 
-v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + Bot / Skill / 平台管理**，v0.4 做界面减法，v0.5.0 做「创作全生命周期升级」；v0.6.0 不改功能与数据模型，基于用户对创作页「布局太乱、没有美感」的批评做 **UX/UI 全局改版**（暖纸与墨绿设计系统、互斥的待确认 / 新创作视图、可见的 `Bot` / `平台` 控件标签、浅纸弹窗、逐页真实截图与 manifest）。完整审计与取舍见 `docs/UX-REVIEW.md` 与 `DESIGN.md`。产品能力如下：
+v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + Bot / Skill / 平台管理**，v0.4 做界面减法，v0.5.0 做「创作全生命周期升级」；v0.6.0 不改功能与数据模型，基于用户对创作页「布局太乱、没有美感」的批评做 **UX/UI 全局改版**（暖纸与墨绿设计系统、互斥的待确认 / 新创作视图、可见的 `Bot` / `平台` 控件标签、浅纸弹窗、逐页真实截图与 manifest）。v0.6.1 不改功能、数据或视觉基线，把 v0.6 的控件固化为可复用 **UI kit**（`src/client/ui-kit.tsx`，创作 / 管理 / shell 重试迁移，组件测试与 [docs/COMPONENTS.md](docs/COMPONENTS.md) 复用规范），后续页面必须优先消费 kit。完整审计与取舍见 `docs/UX-REVIEW.md`、`DESIGN.md` 与 `docs/COMPONENTS.md`。产品能力如下：
 
 1. **Bot**：协同创作的领域助手（`name / description / instructions / skillIds / execution`）。在 Bot 页设定领域、协作方式与绑定 Skill；编辑弹窗的 Skill 选择器显示每个方法的说明、分类、`vN stable`、stable 文件数与 `草稿待发布`。每次创作选一个 Bot，与它在一条 DSH 原生会话里协作。绑定 Skill 的 stable 文件夹进入会话上下文。
 2. **Skill**：符合 [Agent Skills 开放标准](https://agentskills.io/specification) 的可复用方法文件夹。每个 Skill 以 `<slug>/SKILL.md` 为必需入口（YAML frontmatter + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等相对路径的 UTF-8 文本资源；UI 只读展示**整个文件夹**，没有名称 / 正文编辑表单。双通道写入：
@@ -23,7 +23,7 @@ v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + Bot / Skill / 平
 - **无旧主线**：不要恢复 project / workflow / run / review / approve / export / media / assets / template 等模型或接口。`src/host/llm.ts` 只负责读取 DSH 模型目录，不生成文本；`src/host/execution.ts` 只读取 Agent Preset 目录。
 - **Bot** 字段为 `id, name, description, instructions, skillIds, revision, updatedAt, execution`；`execution = { environmentId: 'dsh', agentId: string | null }`（目前只支持 DSH；null = 默认 Agent）。颜色 / 首字由 name 派生；至少保留一个 Bot。
 - **Skill 数据**：`id, slug, name, description, category, icon, color, draftFiles, stableVersion, stableHistory, versions[{version, files, note, createdAt}], updatedAt`。`slug` 是标准 `name` 与文件夹名（1-64 个小写 a-z / 0-9 / 单连字符，创建后不可变）；`name` 是 Studio 的显示标题；`files` 只保存 UTF-8 文本（最多 32 个、单路径 ≤200、单文件 ≤64,000 字符、全目录 ≤256,000 字符；路径必须为 POSIX 相对路径）。`draftFiles` 与 `stableVersion` 分离；`stableHistory` 记录稳定指针栈；`versions` 永不覆盖；发布需整个文件夹草稿与 stable 不同；回滚只回上一稳定版；`skill.agentSave` 之后只写 draftFiles 与可选显示元数据，不自动发布；`skill.upload` 校验通过直接成为 stable 或追加 stable 版本。A/B 通过真实 DSH Agent Session，可选用第三个 judge；不改写 Skill，不写回任何稿件。
-- **UI 约束（v0.6 暖纸与墨绿）**：正常界面只保留对象名、必要状态、真实内容与下一步动作；页头可有一行 13px 短说明，composer 的 `Bot` / `平台` 字段标签与待确认任务书的确认 hint 是可见的。说明文字其余仍留在占位符、tooltip、`aria-label`、错误提示与编辑弹窗；不要加回老 eyebrow / 长副标题、装饰性 chips、Bot 提示块、空创作记录区、版本列表、平台 revision、Skill 草稿长提示或常驻不可用按钮。发布 / 回滚 / 生命周期动作按状态渲染，状态用少量 Badge，优先用选择器 / 开关 / toggle / 图标表达。新增仅图标按钮必须有 `aria-label` 与 `title`；沿用 `core.Modal` 的可访问对话框契约。固定浅色 **暖纸与墨绿**（骨白纸面、220px 暖炭侧栏、衬线标题、浅纸弹窗）；v0.6 样式集中在 `styles.ts` 末尾 `/* v0.6 — warm paper & moss ink */` 层，token 只在 `.cs-shell` 顶部定义。存在待确认任务书时，创作页用 `.cs-createModes` 在待确认与 `新创作` composer 之间互斥切换，一屏只显示一个主任务；不得恢复两张大卡同时叠放。
+- **UI 约束（v0.6.1 暖纸与墨绿 + UI kit）**：正常界面只保留对象名、必要状态、真实内容与下一步动作；页头可有一行 13px 短说明，composer 的 `Bot` / `平台` 字段标签与待确认任务书的确认 hint 是可见的。说明文字其余仍留在占位符、tooltip、`aria-label`、错误提示与编辑弹窗；不要加回老 eyebrow / 长副标题、装饰性 chips、Bot 提示块、空创作记录区、版本列表、平台 revision、Skill 草稿长提示或常驻不可用按钮。发布 / 回滚 / 生命周期动作按状态渲染，状态用少量 Badge，优先用选择器 / 开关 / toggle / 图标表达。新增仅图标按钮必须有 `aria-label` 与 `title`；弹窗只使用 `core.Modal` / `ConfirmDialog`。固定浅色 **暖纸与墨绿**（骨白纸面、220px 暖炭侧栏、衬线标题、浅纸弹窗）；v0.6 样式集中在 `styles.ts` 末尾 `/* v0.6 — warm paper & moss ink */` 层，token 只在 `.cs-shell` 顶部定义。存在待确认任务书时，创作页用 `.cs-createModes` 在待确认与 `新创作` composer 之间互斥切换，一屏只显示一个主任务；不得恢复两张大卡同时叠放。**通用原子控件必须从 `core` 解构 UI kit**（`Button` / `IconButton` / `Field` / `TextInput` / `TextArea` / `Select` / `FileInput` / `SegmentedControl` / `Notice` / `InlineError` / `InlineLoading` / `EmptyState` / `SectionHeader` / `Card` / `Chip` / `FormGrid` / `ConfirmDialog` 等），不在页面手写 `.cs-btn*` / `.cs-input` 等原子类或新增一套按钮、输入、弹窗。只有 Skill 列表项、文件树、上传选择卡、多选 checkbox、A/B 结果面板与 shell 导航等专属组合可留在页面。
 
 ## 开发流程（强制）
 
@@ -35,7 +35,8 @@ v0.3 把产品收敛为 **DSH 原生会话的创作启动器 + Bot / Skill / 平
 
 ## 设计与页面验收（强制）
 
-- 唯一设计规范是根目录 [DESIGN.md](DESIGN.md)；页面完成定义、截图证据与逐页判定在 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。新页面、改样式、改文案或改组件前先读这两份文件。
+- 设计规范是根目录 [DESIGN.md](DESIGN.md)；组件与控件的复用 API / 变体 / 扩展检查清单是 [docs/COMPONENTS.md](docs/COMPONENTS.md)；页面完成定义、截图证据与逐页判定在 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。新页面、改样式、改文案或改组件前先读这三份文件；通用控件优先使用 `src/client/ui-kit.tsx` 的现有 API。
+- **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `cs-btn`、`cs-input`、`cs-textarea`、`cs-select`、`cs-field`、`cs-iconButton`、`cs-inlineNotice`、`cs-empty`、`cs-createMode*`、`cs-recordFilter*`、`cs-briefTab*`、`cs-formGrid` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`；其他领域组合按钮必须是自有场景类）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。当前 `v06-*` 截图必须逐张人工核对内容归属，并在 `docs/screenshots/v06-manifest.json` 登记页面 / 状态 / 复核说明 / SHA-256；哈希只能防止复核后被替换，不能替代人工看图。v0.5.0 tag 的 `v05-create.png` 误拍记录在 `docs/UX-REVIEW.md`，不得再作为证据引用。
 - 截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。当前验收环境为 DSH Desktop 浅色 / 简体中文 / 桌面宽度；深色、窄屏、英文 UI 等未覆盖项如实记录。
@@ -79,8 +80,8 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 | `src/client/pages-create.tsx` | 草稿与附件 composer、待确认任务书审阅卡、创作记录生命周期操作 |
 | `src/client/pages-studio.tsx` | Bot / Skill / 平台 / 配置管理、Skill 上传与编辑弹窗、A/B 弹窗 |
 | `src/client/skill-upload.ts` | 浏览器端文件夹 / ZIP 读取、UTF-8 与体积校验（fflate） |
-| `src/client/core.tsx` / `styles.ts` | 共享控件与暖纸 / 墨绿主题 token / 全部 CSS；v0.6 覆盖层追加在末尾 |
-| `test/` | Vitest 自动化；`deterministic-model.ts` 是仅测试 / benchmark 用的确定性桥与附件桥 |
+| `src/client/ui-kit.tsx` / `core.tsx` / `styles.ts` | UI kit 唯一组件源（`createUiKit(React)`）/ 数据辅助 + `core` 聚合入口 / 暖纸与墨绿 token 与全部 CSS；组件复用规范见 `docs/COMPONENTS.md` |
+| `test/` | Vitest 自动化；`client-ui-kit.test.tsx` / `ui-kit-contract.test.ts` 守护组件变体、无障碍与页面复用；`deterministic-model.ts` 是仅测试 / benchmark 用的确定性桥与附件桥 |
 | `docs/screenshots/` | 已裁剪真实 DSH v0.6 窗口截图（`v06-*` 当前版本 + `v06-manifest.json`；旧版截图已清理） |
 | `docs/` | PRODUCT / USAGE / IMPLEMENTATION / TESTING / DEVELOPMENT / UI-ACCEPTANCE |
 
@@ -95,7 +96,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 的干净 work
 7. **Skill 文件夹与 Agent Skills 标准**：Host `src/host/skill-folder.ts` 是唯一标准校验器；任何 `files` 写入都必须通过 `prepareSkillFolder` 或 `prepareUploadedSkillFolder`：必需根 `SKILL.md`、frontmatter 仅允许 `name/description/license/compatibility/metadata/allowed-tools`、`name` 必须等于 slug 并遵守命名规则、description 1-1024 字符、compatibility ≤500、metadata 为字符串映射、allowed-tools 为字符串、正文非空；未知字段与缺少 `SKILL.md` 均 `VALIDATION_ERROR`。Prompt 按文件夹渲染 stable Skills（`SKILL.md` + 所有文本资源），A/B 也使用整个文件夹；执行时只注入 stable，不泄露 draft。`draftFiles` 与 `stable` 分离；`publish` 只在文件夹有差异时递增版本并追加 `stableHistory`；`rollback` 只能回上一稳定版并还原 `draftFiles`；`skill.agentSave` 写草稿 / 新建 stable v1；`skill.upload` 校验通过即创建 stable v1 或追加 stable 版本（不增量则 only metadata）。`skill.compare` 用 A/B（+ 可选 judge）真实会话输出与 usage，不写回 Skill。官方标准：<https://agentskills.io/specification>；本项目不执行 scripts/、不保存二进制资源。
 8. **数据目录**：`studioRoot` 默认 `$DSH_PROFILE_DIR/data/creator-studio`（profile 模式）否则 `~/.dsh/creator-studio`；状态文件 `studio.json` 是 `version: 7`；原生会话工作目录在 `<root>/sessions/<session-id>`；所有测试 / benchmark 用 `mkdtemp`。不写旧版本迁移 / 兼容补齐。
 9. **DSH 集成**：Host 通过可选 `ctx.get(...)` 取服务；`inject = ['webServer','tools']`。两个工具用标准 JSON Schema、`host: 'independent'`，在 root tools 注册。Client 通过 `slots.inject('main' | 'sidebar.panellist')` 注册；`inject = ['slots','uiWorkspace','sessions']`，打开会话前用 `sessions.refresh()` 等列表知道 id 再 `uiWorkspace.openSession(id)`。路由 `kind: 'prefix'`, `auth: 'required'`。
-10. **主题与可访问性**：固定浅色暖纸与墨绿（暖炭侧栏保留）；token 集中在 `styles.ts .cs-shell`，标题使用 `--cs-font-display`，正文使用 `--cs-font-ui`；Modal 使用 `core.Modal` 且为浅纸弹窗；按钮保持 `<button>`，平台选择用 `aria-pressed`，创作视图切换用 `aria-pressed`，Switch 用 `role="switch"` + `aria-checked`；仅图标按钮必须有 `aria-label` 与 `title`；focus 环与 `prefers-reduced-motion` 不可移除。
+10. **主题与可访问性**：固定浅色暖纸与墨绿（暖炭侧栏保留）；token 集中在 `styles.ts .cs-shell`，标题使用 `--cs-font-display`，正文使用 `--cs-font-ui`；通用控件只走 `src/client/ui-kit.tsx`（由 `core` 展开），`Modal` / `ConfirmDialog` 为浅纸弹窗；按钮保持 `<button>`，平台选择用 `aria-pressed`，创作视图切换用 `aria-pressed`，Switch 用 `role="switch"` + `aria-checked`；仅图标按钮必须有 `aria-label` 与 `title`；focus 环与 `prefers-reduced-motion` 不可移除；扩展 kit 同步 `docs/COMPONENTS.md` 与契约测试。
 11. **浏览器端刷新**：App 在 mount / reload 时读取 snapshot；手动刷新按钮兜底。不要引入自建轮询存储或第二套会话推送；原生会话保存后返回 Studio 会重新挂载读取。
 12. **不含旧内容闭环**：不保存稿件、不审核、不确认成稿、不导出、不生成媒体；不冒充发布平台，也不把 A/B 评审说成绝对质量分。若用户问未实现能力，直接说未实现。
 

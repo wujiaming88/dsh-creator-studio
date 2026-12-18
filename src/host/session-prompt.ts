@@ -1,6 +1,7 @@
 import type { ChannelPack, CreationAttachment, RoleProfile, Skill, TaskBrief } from '../shared/types';
 import { BRIEF_SAVE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../shared/constants';
 import { renderSkillFolderForPrompt } from './skill-folder';
+import { stableSkillFiles } from './skill-mount';
 
 export interface CreationContextInput {
   role: RoleProfile;
@@ -20,10 +21,15 @@ export interface SkillAuthoringInput {
   skill?: Skill;
 }
 
+export interface SkillPromptOptions {
+  /** The stable Skill folders were mounted as native project Skills in this session's cwd. */
+  nativeSkills?: boolean;
+}
+
 function stableFolderText(skill: Skill): string {
-  const stable = skill.versions.find(version => version.version === skill.stableVersion);
-  if (!stable?.files.length) return '';
-  return renderSkillFolderForPrompt(skill.slug, stable.files);
+  const stable = stableSkillFiles(skill);
+  if (!stable) return '';
+  return renderSkillFolderForPrompt(skill.slug, stable);
 }
 
 function roleBlock(role: RoleProfile): string {
@@ -33,6 +39,32 @@ function roleBlock(role: RoleProfile): string {
 function skillsBlock(skills: Skill[]): string {
   if (!skills.length) return '（本次没有绑定 Skill。）';
   return skills.map(skill => `### ${skill.name}\n${stableFolderText(skill) || '（这个 Skill 当前没有正文。）'}`).join('\n\n');
+}
+
+/**
+ * DSH discovers the mounted folders and exposes a native catalog + `skill`
+ * loader. Keep only the binding list and loading instruction here; the full
+ * stable folders must be loaded through DSH rather than repeated in the prompt.
+ */
+function nativeSkillsBlock(skills: Skill[]): string {
+  if (!skills.length) return '（本次没有绑定 Skill。）';
+  const rows = skills.map(skill => {
+    const description = skill.description.trim();
+    const missing = stableSkillFiles(skill) ? '' : '（当前没有 stable 正文）';
+    return `- \`${skill.slug}\`（${skill.name}）${description ? `：${description}` : ''}${missing}`;
+  });
+  return [
+    '以下 Skill 已由雕龙阁挂载为本次会话的 DSH 原生 Skill：',
+    ...rows,
+    '',
+    '开始任务前，先调用 DSH 的 `skill` 工具加载本次绑定的全部 Skill（`name` 传上面的 slug；可分次或批量加载）。不要只依据目录摘要猜测正文；加载后按其中适用于当前任务的方法执行，需要 references 时按工具给出的路径继续读取。不要把 Skill 正文整段抄进任务书或输出。',
+  ].join('\n');
+}
+
+function skillSection(skills: Skill[], options: SkillPromptOptions): string {
+  return options.nativeSkills
+    ? `## 已绑定的 Skill（DSH 原生）\n${nativeSkillsBlock(skills)}`
+    : `## 已绑定的 Skill（stable）\n${skillsBlock(skills)}`;
 }
 
 function channelsBlock(channels: ChannelPack[]): string {
@@ -60,13 +92,13 @@ const EXECUTION_WORKSTYLE = [
 ].join('\n');
 
 /** Durable first message for the task-brief conversation (stage one). */
-export function buildBriefPrompt(input: CreationContextInput): string {
+export function buildBriefPrompt(input: CreationContextInput, options: SkillPromptOptions = {}): string {
   const idea = input.idea.trim();
   return [
     `我的创作想法、背景、诉求与方向如下：\n${idea}`,
     ...(input.attachments?.length ? [attachmentsBlock(input.attachments)] : []),
     roleBlock(input.role),
-    `## 已绑定的 Skill（stable）\n${skillsBlock(input.skills)}`,
+    skillSection(input.skills, options),
     `## 本次指定的交付平台\n${channelsBlock(input.channels)}`,
     [
       '## 你的任务：写一份精炼、可执行的任务书',
@@ -78,7 +110,7 @@ export function buildBriefPrompt(input: CreationContextInput): string {
       '- **按任务本身组织**：把下面几件事写透即可，不必逐条凑成固定目录：①读者与场景——读完后应获得什么判断或行动；②角度与内容骨架——怎么开场、推进、收束，各段承担什么任务；③每个所选平台的具体交付物、体裁与适配重点（只写所选平台，不增删；可共用母稿，但不能互相粘贴）；④必须查证或标为待核实 / 假设的事实、数据、来源、案例与仍需我确认的取舍；⑤风格、红线、完成与自检标准。',
       '- **篇幅与形态**：正文一般约 800–1600 个中文字（简单任务可更短，多平台或研究型可适当扩展）；字数不是硬指标，不要用工具逐字统计，也不要为凑字数或压字数反复润色。信息密度优先，能用一句话说清就不写两句。用干净 Markdown，正文直接从核心判断或第一节开始：不要重复 title 写成 H1，不要写“以下是任务书”“任务书已按要求…”之类的开场白或交付说明。',
       '- **事实与边界**：只用已有信息；不确定的事实、数字、来源、案例与亲历一律标为待核实或假设，不编造。不要在这一会话里写最终成稿，也不要假装已经执行。',
-      '- Skill 是本次可用的方法参考：遇到相关取舍时按它做，不要把 Skill 正文整段抄进任务书，也不需要逐条复述所有平台规则。',
+      '- 已绑定的 Skill 是本次的方法参考：遇到相关取舍时按它做，不要把 Skill 正文整段抄进任务书，也不需要逐条复述所有平台规则。',
       '',
       '### 工作方式',
       '- 信息够就直接给完整任务书，不要用提问拖延；只有会明显改变方向的缺口才先问最多 2–3 个关键问题。能用标注假设继续的，就先给出可执行版本，并在任务书里点出待确认项。',
@@ -99,7 +131,7 @@ export function buildBriefPrompt(input: CreationContextInput): string {
 export function buildBriefSystemPrompt(): string {
   return [
     '你正在雕龙阁的任务书会话里担任创作策划。用户已经给出初步想法并选好了领域 Bot 与平台；你的职责是产出一份精炼、有主见、可直接执行的创作任务书，而不是写行业报告或最终稿件。',
-    '请严格遵循本次用户消息中的 Bot 设定、已绑定 Skill、平台上下文与任务书要求。',
+    '请严格遵循本次用户消息中的 Bot 设定、平台上下文与任务书要求，并使用已绑定的 Skill。',
     '- 信息足够时直接产出完整任务书，不要用追问拖延。',
     '- 先立住一个核心判断，再围绕它取舍；按任务复杂度组织板块，不要套用固定目录或写空泛套话。',
     '- 核心判断与结构成形后直接保存，不要停在思考或未保存的草稿里。',
@@ -111,7 +143,7 @@ export function buildBriefSystemPrompt(): string {
 }
 
 /** Durable first message for the execution conversation (stage two). */
-export function buildExecutionPrompt(input: ExecutionContextInput): string {
+export function buildExecutionPrompt(input: ExecutionContextInput, options: SkillPromptOptions = {}): string {
   const idea = input.idea.trim();
   return [
     `# 开始执行\n\n下面是我在雕龙阁已经确认的任务书。请直接按照任务书开始创作，不要再重新产出任务书，也不要只给提纲或计划。`,
@@ -119,7 +151,7 @@ export function buildExecutionPrompt(input: ExecutionContextInput): string {
     `## 我最初的想法与背景（供对照；如与任务书有出入，以已确认的任务书为准）\n${idea}`,
     ...(input.attachments?.length ? [attachmentsBlock(input.attachments)] : []),
     roleBlock(input.role),
-    `## 已绑定的 Skill（stable）\n${skillsBlock(input.skills)}`,
+    skillSection(input.skills, options),
     `## 本次要交付的平台\n${channelsBlock(input.channels)}`,
     EXECUTION_WORKSTYLE,
   ].join('\n\n');

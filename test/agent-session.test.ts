@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -142,6 +142,18 @@ function briefCall(overrides: Partial<BriefLaunchCall> = {}): BriefLaunchCall {
     agentPreset: null,
     ...overrides,
   };
+}
+
+const NATIVE_SKILL_MODULES = [
+  '@deepseek-ai/dsh-skill-filesystem',
+  '@deepseek-ai/dsh-tool-skill',
+];
+
+function enableNativeSkills(h: ReturnType<typeof harness>, id = 'default-preset', modules = NATIVE_SKILL_MODULES) {
+  h.services.agentPresets.inspectCompositions = vi.fn(() => [
+    { id, modules: modules.map(moduleName => ({ moduleName })) },
+  ]);
+  return h;
 }
 
 describe('DSH Agent Session bridge', () => {
@@ -305,6 +317,97 @@ describe('DSH Agent Session bridge', () => {
 });
 
 describe('DSH native session launches', () => {
+  it('mounts stable Bot Skills into the brief session cwd and switches the prompt to DSH native loading', async () => {
+    const dir = await tempDir();
+    const h = enableNativeSkills(harness({ neverIdle: true }));
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const base = briefCall();
+    const source = base.skills.find(skill => skill.slug === 'source-check')!;
+    const draftMarker = 'DRAFT ONLY MUST NOT BE MOUNTED';
+    const skills = base.skills.map(skill => skill.slug === 'source-check'
+      ? { ...skill, draftFiles: skill.draftFiles.map(file => file.path === 'SKILL.md' ? { ...file, content: `${file.content}\n${draftMarker}` } : file) }
+      : skill);
+    const launched = await bridge.launchBrief({ ...base, skills });
+    const cwd = path.join(dir, 'sessions', launched.sessionId);
+    const stable = source.versions.find(version => version.version === source.stableVersion)!;
+    for (const file of stable.files) {
+      expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', file.path), 'utf8')).toBe(file.content);
+    }
+    expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', 'SKILL.md'), 'utf8')).not.toContain(draftMarker);
+
+    const text = h.followups[0].content[0].text;
+    expect(text).toContain('## 已绑定的 Skill（DSH 原生）');
+    expect(text).toContain('`source-check`（来源核查）');
+    expect(text).toContain('先调用 DSH 的 `skill` 工具加载本次绑定的全部 Skill');
+    expect(text).not.toContain('## 已绑定的 Skill（stable）');
+    expect(text).not.toContain('一条事实对应至少一个来源卡');
+    expect(h.services.agentPresets.inspectCompositions).toHaveBeenCalledTimes(1);
+  });
+
+  it('mounts native Skills for execution with the current stable folder and native prompt', async () => {
+    const dir = await tempDir();
+    const h = enableNativeSkills(harness({ neverIdle: true }), 'researcher');
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const base = briefCall({ role: builtinRoles('')[0], agentPreset: 'researcher' });
+    const source = base.skills.find(skill => skill.slug === 'source-check')!;
+    const draftMarker = 'PUBLIC DRAFT SHOULD NOT BE MOUNTED';
+    const skills = base.skills.map(skill => skill.slug === 'source-check'
+      ? { ...skill, draftFiles: [{ path: 'SKILL.md', content: `---\nname: source-check\ndescription: x\n---\n\n${draftMarker}\n` }] }
+      : skill);
+    const launched = await bridge.launchExecution({
+      ...base,
+      skills,
+      brief: { title: '上下文工程的三条边界', content: '只使用已确认的任务书内容。' },
+    });
+    const cwd = path.join(dir, 'sessions', launched.sessionId);
+    for (const file of source.versions.find(version => version.version === source.stableVersion)!.files) {
+      expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', file.path), 'utf8')).toBe(file.content);
+    }
+    const text = h.followups[0].content[0].text;
+    expect(text).toContain('## 已绑定的 Skill（DSH 原生）');
+    expect(text).toContain('先调用 DSH 的 `skill` 工具加载本次绑定的全部 Skill');
+    expect(text).not.toContain('## 已绑定的 Skill（stable）');
+    expect(text).not.toContain(draftMarker);
+    expect(h.sections[0].text).toContain('并使用本次绑定的 Skill');
+  });
+
+  it('falls back to inline stable Skill folders when the preset lacks native skill plugins or inspection fails', async () => {
+    const dir = await tempDir();
+    const missingProvider = enableNativeSkills(harness({ neverIdle: true }), 'default-preset', ['@deepseek-ai/dsh-tool-skill']);
+    const launchedMissingProvider = await createDshAgentSessionBridge(missingProvider.services, { rootDir: dir })!.launchBrief(briefCall());
+    expect(missingProvider.followups[0].content[0].text).toContain('## 已绑定的 Skill（stable）');
+    expect(missingProvider.followups[0].content[0].text).toContain('一条事实对应至少一个来源卡');
+    await expect(access(path.join(dir, 'sessions', launchedMissingProvider.sessionId, '.dsh', 'skills'))).rejects.toThrow();
+
+    const brokenInspection = harness({ neverIdle: true });
+    brokenInspection.services.agentPresets.inspectCompositions = vi.fn(() => { throw new Error('registry busy'); });
+    await createDshAgentSessionBridge(brokenInspection.services, { rootDir: dir })!.launchBrief(briefCall());
+    expect(brokenInspection.followups[0].content[0].text).toContain('## 已绑定的 Skill（stable）');
+    expect(brokenInspection.followups[0].content[0].text).toContain('一条事实对应至少一个来源卡');
+
+    const invalidInspection = harness({ neverIdle: true });
+    invalidInspection.services.agentPresets.inspectCompositions = vi.fn(() => 'not-an-array');
+    await createDshAgentSessionBridge(invalidInspection.services, { rootDir: dir })!.launchBrief(briefCall());
+    expect(invalidInspection.followups[0].content[0].text).toContain('## 已绑定的 Skill（stable）');
+    expect(invalidInspection.followups[0].content[0].text).toContain('一条事实对应至少一个来源卡');
+  });
+
+  it('falls back to inline Skills when a stable folder cannot be mounted or no Skill is bound', async () => {
+    const dir = await tempDir();
+    const h = enableNativeSkills(harness({ neverIdle: true }));
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const base = briefCall();
+    const missingStable = { ...base.skills[0], stableVersion: 999 };
+    const launched = await bridge.launchBrief({ ...base, skills: [missingStable] });
+    expect(h.followups[0].content[0].text).toContain('## 已绑定的 Skill（stable）');
+    expect(h.followups[0].content[0].text).toContain('（这个 Skill 当前没有正文。）');
+    await expect(access(path.join(dir, 'sessions', launched.sessionId, '.dsh', 'skills'))).rejects.toThrow();
+
+    await bridge.launchBrief({ ...base, skills: [] });
+    expect(h.followups[1].content[0].text).toContain('## 已绑定的 Skill（stable）\n（本次没有绑定 Skill。）');
+    expect(h.followups[1].content[0].text).not.toContain('## 已绑定的 Skill（DSH 原生）');
+  });
+
   it('launches a brief session immediately, keeps the handle live and pins a task-brief title', async () => {
     const dir = await tempDir();
     const h = harness({ neverIdle: true });

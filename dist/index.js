@@ -1,6 +1,6 @@
 // src/index.ts
 import os from "node:os";
-import path3 from "node:path";
+import path4 from "node:path";
 
 // src/shared/constants.ts
 var STUDIO_API_PREFIX = "/creator-studio/api";
@@ -12,13 +12,13 @@ var MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 // src/host/studio.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
-import { mkdir as mkdir2, readFile, rename, writeFile } from "node:fs/promises";
-import path2 from "node:path";
+import { mkdir as mkdir3, readFile, rename, writeFile as writeFile2 } from "node:fs/promises";
+import path3 from "node:path";
 
 // src/host/agent-session.ts
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+import { mkdir as mkdir2 } from "node:fs/promises";
+import path2 from "node:path";
 
 // src/host/skill-folder.ts
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -235,11 +235,58 @@ ${fence}`;
   return [label, ...blocks].join("\n\n");
 }
 
+// src/host/skill-mount.ts
+import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+var DSH_PROJECT_SKILLS_DIR = path.join(".dsh", "skills");
+function stableSkillFiles(skill) {
+  const stable = skill.versions.find((version) => version.version === skill.stableVersion);
+  return stable?.files.length ? stable.files : null;
+}
+function projectRootIsSessionCwd(cwd) {
+  let current = path.resolve(cwd);
+  for (; ; ) {
+    if (existsSync(path.join(current, ".git"))) return current === path.resolve(cwd);
+    const parent = path.dirname(current);
+    if (parent === current) return true;
+    current = parent;
+  }
+}
+async function mountBotSkills(cwd, skills) {
+  if (!skills.length || !projectRootIsSessionCwd(cwd)) return null;
+  const directory = path.join(cwd, DSH_PROJECT_SKILLS_DIR);
+  try {
+    for (const skill of skills) {
+      const slug = validateSkillSlug(skill.slug);
+      const files = stableSkillFiles(skill);
+      if (!files) throw new Error(`Skill ${slug} has no stable folder`);
+      const skillDir = path.join(directory, slug);
+      for (const file of files) {
+        const relative = validateSkillFilePath(file.path);
+        const target = path.resolve(skillDir, relative);
+        if (!target.startsWith(`${path.resolve(skillDir)}${path.sep}`)) {
+          throw new Error(`Skill ${slug} has a path outside its folder`);
+        }
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, file.content, "utf8");
+      }
+    }
+    return { directory, slugs: skills.map((skill) => skill.slug) };
+  } catch {
+    try {
+      await rm(directory, { recursive: true, force: true });
+    } catch {
+    }
+    return null;
+  }
+}
+
 // src/host/session-prompt.ts
 function stableFolderText(skill) {
-  const stable = skill.versions.find((version) => version.version === skill.stableVersion);
-  if (!stable?.files.length) return "";
-  return renderSkillFolderForPrompt(skill.slug, stable.files);
+  const stable = stableSkillFiles(skill);
+  if (!stable) return "";
+  return renderSkillFolderForPrompt(skill.slug, stable);
 }
 function roleBlock(role) {
   return [`## \u9886\u57DF Bot\uFF1A${role.name}`, role.description.trim(), role.instructions.trim()].filter(Boolean).join("\n\n");
@@ -248,6 +295,25 @@ function skillsBlock(skills) {
   if (!skills.length) return "\uFF08\u672C\u6B21\u6CA1\u6709\u7ED1\u5B9A Skill\u3002\uFF09";
   return skills.map((skill) => `### ${skill.name}
 ${stableFolderText(skill) || "\uFF08\u8FD9\u4E2A Skill \u5F53\u524D\u6CA1\u6709\u6B63\u6587\u3002\uFF09"}`).join("\n\n");
+}
+function nativeSkillsBlock(skills) {
+  if (!skills.length) return "\uFF08\u672C\u6B21\u6CA1\u6709\u7ED1\u5B9A Skill\u3002\uFF09";
+  const rows = skills.map((skill) => {
+    const description = skill.description.trim();
+    const missing = stableSkillFiles(skill) ? "" : "\uFF08\u5F53\u524D\u6CA1\u6709 stable \u6B63\u6587\uFF09";
+    return `- \`${skill.slug}\`\uFF08${skill.name}\uFF09${description ? `\uFF1A${description}` : ""}${missing}`;
+  });
+  return [
+    "\u4EE5\u4E0B Skill \u5DF2\u7531\u96D5\u9F99\u9601\u6302\u8F7D\u4E3A\u672C\u6B21\u4F1A\u8BDD\u7684 DSH \u539F\u751F Skill\uFF1A",
+    ...rows,
+    "",
+    "\u5F00\u59CB\u4EFB\u52A1\u524D\uFF0C\u5148\u8C03\u7528 DSH \u7684 `skill` \u5DE5\u5177\u52A0\u8F7D\u672C\u6B21\u7ED1\u5B9A\u7684\u5168\u90E8 Skill\uFF08`name` \u4F20\u4E0A\u9762\u7684 slug\uFF1B\u53EF\u5206\u6B21\u6216\u6279\u91CF\u52A0\u8F7D\uFF09\u3002\u4E0D\u8981\u53EA\u4F9D\u636E\u76EE\u5F55\u6458\u8981\u731C\u6D4B\u6B63\u6587\uFF1B\u52A0\u8F7D\u540E\u6309\u5176\u4E2D\u9002\u7528\u4E8E\u5F53\u524D\u4EFB\u52A1\u7684\u65B9\u6CD5\u6267\u884C\uFF0C\u9700\u8981 references \u65F6\u6309\u5DE5\u5177\u7ED9\u51FA\u7684\u8DEF\u5F84\u7EE7\u7EED\u8BFB\u53D6\u3002\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u6284\u8FDB\u4EFB\u52A1\u4E66\u6216\u8F93\u51FA\u3002"
+  ].join("\n");
+}
+function skillSection(skills, options) {
+  return options.nativeSkills ? `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08DSH \u539F\u751F\uFF09
+${nativeSkillsBlock(skills)}` : `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08stable\uFF09
+${skillsBlock(skills)}`;
 }
 function channelsBlock(channels) {
   return channels.map((channel) => `### ${channel.name}\uFF08${channel.platform} \xB7 ${channel.format}\uFF09
@@ -271,15 +337,14 @@ var EXECUTION_WORKSTYLE = [
   "- \u6211\u4F1A\u7EE7\u7EED\u5728\u8FD9\u4E2A\u4F1A\u8BDD\u91CC\u53D1\u6D88\u606F\u8C03\u6574\u3002\u8BF7\u57FA\u4E8E\u524D\u6587\u548C\u5DF2\u6709\u7A3F\u4EF6\u7EE7\u7EED\u4FEE\u6539\uFF0C\u4FDD\u7559\u4ECD\u7136\u6709\u6548\u7684\u5185\u5BB9\uFF0C\u4E0D\u8981\u4ECE\u5934\u91CD\u505A\uFF1B\u6BCF\u8F6E\u8BF4\u660E\u6539\u4E86\u4EC0\u4E48\u3002\u6211\u786E\u8BA4\u540E\uFF0C\u5F53\u524D\u7248\u672C\u624D\u662F\u5B9A\u7A3F\u3002",
   "- \u56DE\u590D\u7528\u7B80\u4F53\u4E2D\u6587\uFF0C\u76F4\u63A5\u7ED9\u5224\u65AD\u548C\u53EF\u7528\u7A3F\u4EF6\uFF1B\u4E0D\u8981\u8F93\u51FA\u4E0E\u4EFB\u52A1\u65E0\u5173\u7684\u5DE5\u4F5C\u65E5\u5FD7\u6216\u5957\u8BDD\u3002\u4E0D\u8981\u8BFB\u53D6\u6216\u4FEE\u6539\u4E0E\u672C\u6B21\u521B\u4F5C\u65E0\u5173\u7684\u672C\u5730\u6587\u4EF6\u6216\u5E94\u7528\u6570\u636E\u3002"
 ].join("\n");
-function buildBriefPrompt(input) {
+function buildBriefPrompt(input, options = {}) {
   const idea = input.idea.trim();
   return [
     `\u6211\u7684\u521B\u4F5C\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u4E0E\u65B9\u5411\u5982\u4E0B\uFF1A
 ${idea}`,
     ...input.attachments?.length ? [attachmentsBlock(input.attachments)] : [],
     roleBlock(input.role),
-    `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08stable\uFF09
-${skillsBlock(input.skills)}`,
+    skillSection(input.skills, options),
     `## \u672C\u6B21\u6307\u5B9A\u7684\u4EA4\u4ED8\u5E73\u53F0
 ${channelsBlock(input.channels)}`,
     [
@@ -292,7 +357,7 @@ ${channelsBlock(input.channels)}`,
       "- **\u6309\u4EFB\u52A1\u672C\u8EAB\u7EC4\u7EC7**\uFF1A\u628A\u4E0B\u9762\u51E0\u4EF6\u4E8B\u5199\u900F\u5373\u53EF\uFF0C\u4E0D\u5FC5\u9010\u6761\u51D1\u6210\u56FA\u5B9A\u76EE\u5F55\uFF1A\u2460\u8BFB\u8005\u4E0E\u573A\u666F\u2014\u2014\u8BFB\u5B8C\u540E\u5E94\u83B7\u5F97\u4EC0\u4E48\u5224\u65AD\u6216\u884C\u52A8\uFF1B\u2461\u89D2\u5EA6\u4E0E\u5185\u5BB9\u9AA8\u67B6\u2014\u2014\u600E\u4E48\u5F00\u573A\u3001\u63A8\u8FDB\u3001\u6536\u675F\uFF0C\u5404\u6BB5\u627F\u62C5\u4EC0\u4E48\u4EFB\u52A1\uFF1B\u2462\u6BCF\u4E2A\u6240\u9009\u5E73\u53F0\u7684\u5177\u4F53\u4EA4\u4ED8\u7269\u3001\u4F53\u88C1\u4E0E\u9002\u914D\u91CD\u70B9\uFF08\u53EA\u5199\u6240\u9009\u5E73\u53F0\uFF0C\u4E0D\u589E\u5220\uFF1B\u53EF\u5171\u7528\u6BCD\u7A3F\uFF0C\u4F46\u4E0D\u80FD\u4E92\u76F8\u7C98\u8D34\uFF09\uFF1B\u2463\u5FC5\u987B\u67E5\u8BC1\u6216\u6807\u4E3A\u5F85\u6838\u5B9E / \u5047\u8BBE\u7684\u4E8B\u5B9E\u3001\u6570\u636E\u3001\u6765\u6E90\u3001\u6848\u4F8B\u4E0E\u4ECD\u9700\u6211\u786E\u8BA4\u7684\u53D6\u820D\uFF1B\u2464\u98CE\u683C\u3001\u7EA2\u7EBF\u3001\u5B8C\u6210\u4E0E\u81EA\u68C0\u6807\u51C6\u3002",
       "- **\u7BC7\u5E45\u4E0E\u5F62\u6001**\uFF1A\u6B63\u6587\u4E00\u822C\u7EA6 800\u20131600 \u4E2A\u4E2D\u6587\u5B57\uFF08\u7B80\u5355\u4EFB\u52A1\u53EF\u66F4\u77ED\uFF0C\u591A\u5E73\u53F0\u6216\u7814\u7A76\u578B\u53EF\u9002\u5F53\u6269\u5C55\uFF09\uFF1B\u5B57\u6570\u4E0D\u662F\u786C\u6307\u6807\uFF0C\u4E0D\u8981\u7528\u5DE5\u5177\u9010\u5B57\u7EDF\u8BA1\uFF0C\u4E5F\u4E0D\u8981\u4E3A\u51D1\u5B57\u6570\u6216\u538B\u5B57\u6570\u53CD\u590D\u6DA6\u8272\u3002\u4FE1\u606F\u5BC6\u5EA6\u4F18\u5148\uFF0C\u80FD\u7528\u4E00\u53E5\u8BDD\u8BF4\u6E05\u5C31\u4E0D\u5199\u4E24\u53E5\u3002\u7528\u5E72\u51C0 Markdown\uFF0C\u6B63\u6587\u76F4\u63A5\u4ECE\u6838\u5FC3\u5224\u65AD\u6216\u7B2C\u4E00\u8282\u5F00\u59CB\uFF1A\u4E0D\u8981\u91CD\u590D title \u5199\u6210 H1\uFF0C\u4E0D\u8981\u5199\u201C\u4EE5\u4E0B\u662F\u4EFB\u52A1\u4E66\u201D\u201C\u4EFB\u52A1\u4E66\u5DF2\u6309\u8981\u6C42\u2026\u201D\u4E4B\u7C7B\u7684\u5F00\u573A\u767D\u6216\u4EA4\u4ED8\u8BF4\u660E\u3002",
       "- **\u4E8B\u5B9E\u4E0E\u8FB9\u754C**\uFF1A\u53EA\u7528\u5DF2\u6709\u4FE1\u606F\uFF1B\u4E0D\u786E\u5B9A\u7684\u4E8B\u5B9E\u3001\u6570\u5B57\u3001\u6765\u6E90\u3001\u6848\u4F8B\u4E0E\u4EB2\u5386\u4E00\u5F8B\u6807\u4E3A\u5F85\u6838\u5B9E\u6216\u5047\u8BBE\uFF0C\u4E0D\u7F16\u9020\u3002\u4E0D\u8981\u5728\u8FD9\u4E00\u4F1A\u8BDD\u91CC\u5199\u6700\u7EC8\u6210\u7A3F\uFF0C\u4E5F\u4E0D\u8981\u5047\u88C5\u5DF2\u7ECF\u6267\u884C\u3002",
-      "- Skill \u662F\u672C\u6B21\u53EF\u7528\u7684\u65B9\u6CD5\u53C2\u8003\uFF1A\u9047\u5230\u76F8\u5173\u53D6\u820D\u65F6\u6309\u5B83\u505A\uFF0C\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u6284\u8FDB\u4EFB\u52A1\u4E66\uFF0C\u4E5F\u4E0D\u9700\u8981\u9010\u6761\u590D\u8FF0\u6240\u6709\u5E73\u53F0\u89C4\u5219\u3002",
+      "- \u5DF2\u7ED1\u5B9A\u7684 Skill \u662F\u672C\u6B21\u7684\u65B9\u6CD5\u53C2\u8003\uFF1A\u9047\u5230\u76F8\u5173\u53D6\u820D\u65F6\u6309\u5B83\u505A\uFF0C\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u6284\u8FDB\u4EFB\u52A1\u4E66\uFF0C\u4E5F\u4E0D\u9700\u8981\u9010\u6761\u590D\u8FF0\u6240\u6709\u5E73\u53F0\u89C4\u5219\u3002",
       "",
       "### \u5DE5\u4F5C\u65B9\u5F0F",
       "- \u4FE1\u606F\u591F\u5C31\u76F4\u63A5\u7ED9\u5B8C\u6574\u4EFB\u52A1\u4E66\uFF0C\u4E0D\u8981\u7528\u63D0\u95EE\u62D6\u5EF6\uFF1B\u53EA\u6709\u4F1A\u660E\u663E\u6539\u53D8\u65B9\u5411\u7684\u7F3A\u53E3\u624D\u5148\u95EE\u6700\u591A 2\u20133 \u4E2A\u5173\u952E\u95EE\u9898\u3002\u80FD\u7528\u6807\u6CE8\u5047\u8BBE\u7EE7\u7EED\u7684\uFF0C\u5C31\u5148\u7ED9\u51FA\u53EF\u6267\u884C\u7248\u672C\uFF0C\u5E76\u5728\u4EFB\u52A1\u4E66\u91CC\u70B9\u51FA\u5F85\u786E\u8BA4\u9879\u3002",
@@ -311,7 +376,7 @@ ${channelsBlock(input.channels)}`,
 function buildBriefSystemPrompt() {
   return [
     "\u4F60\u6B63\u5728\u96D5\u9F99\u9601\u7684\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u91CC\u62C5\u4EFB\u521B\u4F5C\u7B56\u5212\u3002\u7528\u6237\u5DF2\u7ECF\u7ED9\u51FA\u521D\u6B65\u60F3\u6CD5\u5E76\u9009\u597D\u4E86\u9886\u57DF Bot \u4E0E\u5E73\u53F0\uFF1B\u4F60\u7684\u804C\u8D23\u662F\u4EA7\u51FA\u4E00\u4EFD\u7CBE\u70BC\u3001\u6709\u4E3B\u89C1\u3001\u53EF\u76F4\u63A5\u6267\u884C\u7684\u521B\u4F5C\u4EFB\u52A1\u4E66\uFF0C\u800C\u4E0D\u662F\u5199\u884C\u4E1A\u62A5\u544A\u6216\u6700\u7EC8\u7A3F\u4EF6\u3002",
-    "\u8BF7\u4E25\u683C\u9075\u5FAA\u672C\u6B21\u7528\u6237\u6D88\u606F\u4E2D\u7684 Bot \u8BBE\u5B9A\u3001\u5DF2\u7ED1\u5B9A Skill\u3001\u5E73\u53F0\u4E0A\u4E0B\u6587\u4E0E\u4EFB\u52A1\u4E66\u8981\u6C42\u3002",
+    "\u8BF7\u4E25\u683C\u9075\u5FAA\u672C\u6B21\u7528\u6237\u6D88\u606F\u4E2D\u7684 Bot \u8BBE\u5B9A\u3001\u5E73\u53F0\u4E0A\u4E0B\u6587\u4E0E\u4EFB\u52A1\u4E66\u8981\u6C42\uFF0C\u5E76\u4F7F\u7528\u5DF2\u7ED1\u5B9A\u7684 Skill\u3002",
     "- \u4FE1\u606F\u8DB3\u591F\u65F6\u76F4\u63A5\u4EA7\u51FA\u5B8C\u6574\u4EFB\u52A1\u4E66\uFF0C\u4E0D\u8981\u7528\u8FFD\u95EE\u62D6\u5EF6\u3002",
     "- \u5148\u7ACB\u4F4F\u4E00\u4E2A\u6838\u5FC3\u5224\u65AD\uFF0C\u518D\u56F4\u7ED5\u5B83\u53D6\u820D\uFF1B\u6309\u4EFB\u52A1\u590D\u6742\u5EA6\u7EC4\u7EC7\u677F\u5757\uFF0C\u4E0D\u8981\u5957\u7528\u56FA\u5B9A\u76EE\u5F55\u6216\u5199\u7A7A\u6CDB\u5957\u8BDD\u3002",
     "- \u6838\u5FC3\u5224\u65AD\u4E0E\u7ED3\u6784\u6210\u5F62\u540E\u76F4\u63A5\u4FDD\u5B58\uFF0C\u4E0D\u8981\u505C\u5728\u601D\u8003\u6216\u672A\u4FDD\u5B58\u7684\u8349\u7A3F\u91CC\u3002",
@@ -321,7 +386,7 @@ function buildBriefSystemPrompt() {
     "- \u65E0\u8BBA\u662F\u5426\u5DF2\u4FDD\u5B58\uFF0C\u90FD\u660E\u786E\u544A\u8BC9\u7528\u6237\uFF1A\u4EFB\u52A1\u4E66\u9700\u8981\u56DE\u5230\u96D5\u9F99\u9601\u786E\u8BA4\u6216\u4FEE\u6539\uFF0C\u786E\u8BA4\u540E\u624D\u4F1A\u542F\u52A8\u6267\u884C\u4F1A\u8BDD\uFF1B\u4E0D\u8981\u58F0\u79F0\u5DF2\u5F00\u59CB\u6267\u884C\uFF0C\u4E5F\u4E0D\u8981\u8F93\u51FA\u6700\u7EC8\u6210\u7A3F\u3002"
   ].join("\n");
 }
-function buildExecutionPrompt(input) {
+function buildExecutionPrompt(input, options = {}) {
   const idea = input.idea.trim();
   return [
     `# \u5F00\u59CB\u6267\u884C
@@ -334,8 +399,7 @@ ${input.brief.content.trim()}`,
 ${idea}`,
     ...input.attachments?.length ? [attachmentsBlock(input.attachments)] : [],
     roleBlock(input.role),
-    `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08stable\uFF09
-${skillsBlock(input.skills)}`,
+    skillSection(input.skills, options),
     `## \u672C\u6B21\u8981\u4EA4\u4ED8\u7684\u5E73\u53F0
 ${channelsBlock(input.channels)}`,
     EXECUTION_WORKSTYLE
@@ -406,6 +470,20 @@ var AgentSessionError = class extends Error {
     this.code = code;
   }
 };
+var NATIVE_SKILL_MODULES = [
+  "@deepseek-ai/dsh-skill-filesystem",
+  "@deepseek-ai/dsh-tool-skill"
+];
+function presetSupportsNativeSkills(agentPresets, presetId) {
+  if (typeof agentPresets?.inspectCompositions !== "function") return false;
+  try {
+    const compositions = agentPresets.inspectCompositions();
+    if (!Array.isArray(compositions)) return false;
+    return compositions.filter((entry) => entry?.id === presetId).some((entry) => NATIVE_SKILL_MODULES.every((moduleName) => Array.isArray(entry.modules) && entry.modules.some((module) => module?.moduleName === moduleName)));
+  } catch {
+    return false;
+  }
+}
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -483,19 +561,23 @@ function createDshAgentSessionBridge(services, options) {
     return presetId;
   }
   async function makeWorkingDirectory(sessionId) {
-    const cwd = path.join(options.rootDir, "sessions", sessionId);
+    const cwd = path2.join(options.rootDir, "sessions", sessionId);
     try {
-      await mkdir(cwd, { recursive: true });
+      await mkdir2(cwd, { recursive: true });
     } catch (error) {
       throw new AgentSessionError(`\u65E0\u6CD5\u521B\u5EFA\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55\uFF1A${errorMessage(error)}`, "SESSION_CREATE_FAILED");
     }
     return cwd;
   }
   async function launchNative(input) {
-    const content = await promptContent(input.userText, input.attachments);
     const presetId = await resolvePreset(input.agentPreset);
     const requestedId = `creator-studio-${randomUUID()}`;
     const cwd = await makeWorkingDirectory(requestedId);
+    let userText = input.userText;
+    if (input.nativeUserText && input.nativeSkills?.length && presetSupportsNativeSkills(agentPresets, presetId) && await mountBotSkills(cwd, input.nativeSkills)) {
+      userText = input.nativeUserText;
+    }
+    const content = await promptContent(userText, input.attachments);
     let handle = null;
     try {
       handle = await agents.create({
@@ -617,6 +699,7 @@ function createDshAgentSessionBridge(services, options) {
         model: call.model,
         systemText: buildBriefSystemPrompt(),
         userText: buildBriefPrompt(call),
+        ...call.skills.length ? { nativeUserText: buildBriefPrompt(call, { nativeSkills: true }), nativeSkills: call.skills } : {},
         title: titleForBrief(call.role, call.idea),
         attachments: call.attachments
       });
@@ -626,8 +709,9 @@ function createDshAgentSessionBridge(services, options) {
         agentPreset: call.agentPreset,
         provider: call.provider,
         model: call.model,
-        systemText: `\u4F60\u73B0\u5728\u662F\u96D5\u9F99\u9601\u7684\u9886\u57DF Bot\u300C${call.role.name}\u300D\uFF0C\u8D1F\u8D23\u6267\u884C\u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u3002\u8BF7\u4E25\u683C\u9075\u5FAA\u672C\u6B21\u7528\u6237\u6D88\u606F\u4E2D\u7684\u4EFB\u52A1\u4E66\u3001Bot \u8BBE\u5B9A\u3001\u5DF2\u7ED1\u5B9A Skill\u3001\u5E73\u53F0\u4E0A\u4E0B\u6587\u4E0E\u5DE5\u4F5C\u65B9\u5F0F\uFF0C\u5728\u6574\u6761\u4F1A\u8BDD\u91CC\u6301\u7EED\u627F\u62C5\u521B\u4F5C\u3001\u81EA\u5BA1\u3001\u4FEE\u8BA2\u4E0E\u786E\u8BA4\uFF0C\u76F4\u5230\u7528\u6237\u786E\u8BA4\u5B9A\u7A3F\u3002`,
+        systemText: `\u4F60\u73B0\u5728\u662F\u96D5\u9F99\u9601\u7684\u9886\u57DF Bot\u300C${call.role.name}\u300D\uFF0C\u8D1F\u8D23\u6267\u884C\u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u3002\u8BF7\u4E25\u683C\u9075\u5FAA\u672C\u6B21\u7528\u6237\u6D88\u606F\u4E2D\u7684\u4EFB\u52A1\u4E66\u3001Bot \u8BBE\u5B9A\u3001\u5E73\u53F0\u4E0A\u4E0B\u6587\u4E0E\u5DE5\u4F5C\u65B9\u5F0F\uFF0C\u5E76\u4F7F\u7528\u672C\u6B21\u7ED1\u5B9A\u7684 Skill\uFF0C\u5728\u6574\u6761\u4F1A\u8BDD\u91CC\u6301\u7EED\u627F\u62C5\u521B\u4F5C\u3001\u81EA\u5BA1\u3001\u4FEE\u8BA2\u4E0E\u786E\u8BA4\uFF0C\u76F4\u5230\u7528\u6237\u786E\u8BA4\u5B9A\u7A3F\u3002`,
         userText: buildExecutionPrompt(call),
+        ...call.skills.length ? { nativeUserText: buildExecutionPrompt(call, { nativeSkills: true }), nativeSkills: call.skills } : {},
         title: titleForExecution(call.role, call.brief.title),
         attachments: call.attachments
       });
@@ -1184,7 +1268,7 @@ var StudioEngine = class {
   pending = Promise.resolve();
   constructor(options) {
     this.rootDir = options.rootDir;
-    this.stateFile = path2.join(options.rootDir, "studio.json");
+    this.stateFile = path3.join(options.rootDir, "studio.json");
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
@@ -1201,7 +1285,7 @@ var StudioEngine = class {
     await this.initPromise;
   }
   async load() {
-    await mkdir2(this.rootDir, { recursive: true });
+    await mkdir3(this.rootDir, { recursive: true });
     try {
       const raw = await readFile(this.stateFile, "utf8");
       let parsed;
@@ -1223,9 +1307,9 @@ var StudioEngine = class {
     }
   }
   async persist(data) {
-    await mkdir2(this.rootDir, { recursive: true });
+    await mkdir3(this.rootDir, { recursive: true });
     const temp = `${this.stateFile}.${process.pid}.tmp`;
-    await writeFile(temp, `${JSON.stringify(data, null, 2)}
+    await writeFile2(temp, `${JSON.stringify(data, null, 2)}
 `, "utf8");
     await rename(temp, this.stateFile);
   }
@@ -2064,8 +2148,8 @@ function createStudioHandler(engine, options = {}) {
     }
   };
 }
-function createStudioRoute(engine, path4 = STUDIO_API_PREFIX) {
-  return { kind: "prefix", path: path4, auth: "required", handler: createStudioHandler(engine) };
+function createStudioRoute(engine, path5 = STUDIO_API_PREFIX) {
+  return { kind: "prefix", path: path5, auth: "required", handler: createStudioHandler(engine) };
 }
 
 // src/host/llm.ts
@@ -2258,10 +2342,10 @@ var name = "creator-studio";
 var inject = ["webServer", "tools"];
 function defaultStudioRoot() {
   const profileDir = process.env.DSH_PROFILE_DIR;
-  return profileDir ? path3.join(profileDir, "data", "creator-studio") : path3.join(os.homedir(), ".dsh", "creator-studio");
+  return profileDir ? path4.join(profileDir, "data", "creator-studio") : path4.join(os.homedir(), ".dsh", "creator-studio");
 }
 function configuredRoot(config) {
-  return typeof config.studioRoot === "string" && config.studioRoot.trim() ? path3.resolve(config.studioRoot.trim()) : defaultStudioRoot();
+  return typeof config.studioRoot === "string" && config.studioRoot.trim() ? path4.resolve(config.studioRoot.trim()) : defaultStudioRoot();
 }
 function configuredPath(config) {
   const value = typeof config.apiPath === "string" ? config.apiPath.trim() : "";

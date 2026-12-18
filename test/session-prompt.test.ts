@@ -77,6 +77,32 @@ describe('session prompt context builders', () => {
     expect(system).toContain('工具返回失败时按错误修正并重试');
   });
 
+  it('points to mounted native Skills and asks the model to load them through the skill tool', () => {
+    const role = builtinRoles(now)[0];
+    const skills = builtinSkills(now).slice(0, 2);
+    const context = {
+      idea: '一个值得写清的观点',
+      role,
+      skills,
+      channels: [builtinChannels(now)[0]],
+    };
+    const brief = buildBriefPrompt(context, { nativeSkills: true });
+    const execution = buildExecutionPrompt({
+      ...context,
+      brief: { title: '任务书标题', content: '任务书正文' },
+    }, { nativeSkills: true });
+    for (const prompt of [brief, execution]) {
+      expect(prompt).toContain('## 已绑定的 Skill（DSH 原生）');
+      expect(prompt).toContain('`source-check`（来源核查）');
+      expect(prompt).toContain('先调用 DSH 的 `skill` 工具加载本次绑定的全部 Skill');
+      expect(prompt).not.toContain('## 已绑定的 Skill（stable）');
+      expect(prompt).not.toContain('#### SKILL.md');
+      expect(prompt).not.toContain('一条事实对应至少一个来源卡');
+    }
+    const empty = buildBriefPrompt({ ...context, skills: [] }, { nativeSkills: true });
+    expect(empty).toContain('## 已绑定的 Skill（DSH 原生）\n（本次没有绑定 Skill。）');
+  });
+
   it('builds authoring prompts for a new Skill and for an existing draft with or without stable content', () => {
     const newPrompt = buildSkillAuthoringPrompt({});
     expect(newPrompt).toContain('我想创建一个新的 Skill');

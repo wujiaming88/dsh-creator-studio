@@ -10,6 +10,7 @@ import {
   buildSkillAuthoringPrompt,
   buildSkillAuthoringSystemPrompt,
 } from './session-prompt';
+import { mountBotSkills } from './skill-mount';
 
 /**
  * One complete DSH Agent Session turn used by Skill A/B comparison. The plugin
@@ -90,6 +91,30 @@ interface DshAgentServices {
   agentPresets?: any;
   sessionTitle?: any;
   attachments?: AttachmentBridge | null;
+}
+
+const NATIVE_SKILL_MODULES = [
+  '@deepseek-ai/dsh-skill-filesystem',
+  '@deepseek-ai/dsh-tool-skill',
+] as const;
+
+/**
+ * Only replace the inline Skill prompt when this preset actually composes
+ * DSH's filesystem provider and model-facing skill tool. A custom preset can
+ * omit either; without both the mounted folders would not reach the model.
+ */
+function presetSupportsNativeSkills(agentPresets: any, presetId: string): boolean {
+  if (typeof agentPresets?.inspectCompositions !== 'function') return false;
+  try {
+    const compositions = agentPresets.inspectCompositions();
+    if (!Array.isArray(compositions)) return false;
+    return compositions
+      .filter((entry: any) => entry?.id === presetId)
+      .some((entry: any) => NATIVE_SKILL_MODULES.every((moduleName: string) =>
+        Array.isArray(entry.modules) && entry.modules.some((module: any) => module?.moduleName === moduleName)));
+  } catch {
+    return false;
+  }
 }
 
 function errorMessage(error: unknown): string {
@@ -215,13 +240,26 @@ export function createDshAgentSessionBridge(
     model: string;
     systemText: string;
     userText: string;
+    /** Native prompt (name/description list + load instruction) when native mounting succeeds. */
+    nativeUserText?: string;
+    /** Bot-bound Skills to mount as project Skills in this fresh session cwd. */
+    nativeSkills?: Skill[];
     title: string;
     attachments?: CreationAttachment[];
   }): Promise<NativeSessionLaunch> {
-    const content = await promptContent(input.userText, input.attachments);
     const presetId = await resolvePreset(input.agentPreset);
     const requestedId = `creator-studio-${randomUUID()}`;
     const cwd = await makeWorkingDirectory(requestedId);
+    let userText = input.userText;
+    if (
+      input.nativeUserText
+      && input.nativeSkills?.length
+      && presetSupportsNativeSkills(agentPresets, presetId)
+      && await mountBotSkills(cwd, input.nativeSkills)
+    ) {
+      userText = input.nativeUserText;
+    }
+    const content = await promptContent(userText, input.attachments);
     let handle: any = null;
     try {
       handle = await agents.create({
@@ -353,6 +391,7 @@ export function createDshAgentSessionBridge(
         model: call.model,
         systemText: buildBriefSystemPrompt(),
         userText: buildBriefPrompt(call),
+        ...(call.skills.length ? { nativeUserText: buildBriefPrompt(call, { nativeSkills: true }), nativeSkills: call.skills } : {}),
         title: titleForBrief(call.role, call.idea),
         attachments: call.attachments,
       });
@@ -363,8 +402,9 @@ export function createDshAgentSessionBridge(
         agentPreset: call.agentPreset,
         provider: call.provider,
         model: call.model,
-        systemText: `你现在是雕龙阁的领域 Bot「${call.role.name}」，负责执行已确认的任务书。请严格遵循本次用户消息中的任务书、Bot 设定、已绑定 Skill、平台上下文与工作方式，在整条会话里持续承担创作、自审、修订与确认，直到用户确认定稿。`,
+        systemText: `你现在是雕龙阁的领域 Bot「${call.role.name}」，负责执行已确认的任务书。请严格遵循本次用户消息中的任务书、Bot 设定、平台上下文与工作方式，并使用本次绑定的 Skill，在整条会话里持续承担创作、自审、修订与确认，直到用户确认定稿。`,
         userText: buildExecutionPrompt(call),
+        ...(call.skills.length ? { nativeUserText: buildExecutionPrompt(call, { nativeSkills: true }), nativeSkills: call.skills } : {}),
         title: titleForExecution(call.role, call.brief.title),
         attachments: call.attachments,
       });

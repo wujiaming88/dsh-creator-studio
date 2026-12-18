@@ -1,6 +1,6 @@
-# 实现说明（v0.6.2）
+# 实现说明（v0.7.0）
 
-> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 不改数据模型、动作与视觉，把控件固化到 `src/client/ui-kit.tsx`：页面 / 弹窗 / shell 重试按钮迁移为 kit 组件，补组件与静态复用契约，并把组件规范写进 `docs/COMPONENTS.md`。v0.6.2 不改界面、数据与动作，只重写任务书 generation prompt：从强制九项清单改为「核心判断 → 按任务组织 → 平台交付 → 核查与边界 → 自检」，一般约 800–1600 中文字，修订时只改相关部分并重新调用保存工具。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
+> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 不改数据模型、动作与视觉，把控件固化到 `src/client/ui-kit.tsx`：页面 / 弹窗 / shell 重试按钮迁移为 kit 组件，补组件与静态复用契约，并把组件规范写进 `docs/COMPONENTS.md`。v0.6.2 不改界面、数据与动作，只重写任务书 generation prompt：从强制九项清单改为「核心判断 → 按任务组织 → 平台交付 → 核查与边界 → 自检」，一般约 800–1600 中文字，修订时只改相关部分并重新调用保存工具。v0.7.0 不改界面、数据与动作，只新增 DSH 原生 Skill 挂载：任务书 / 执行启动时把 Bot 的 stable Skill 文件夹写入会话 cwd 的 `.dsh/skills/<slug>/`，在 preset 同时挂载 `dsh-skill-filesystem` 与 `dsh-tool-skill` 时用首条 prompt 列绑定并提示经由原生 `skill` 工具加载，否则回退为原来的 stable 全文注入；没有使用回执、硬门禁或新数据字段。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
 
 ## 1. 数据模型（`src/shared/types.ts`）
 
@@ -114,16 +114,16 @@ Agent 任务书会话
 - `createDshAttachmentBridge(attachments)`：仅当 `attachments` 上 `saveImage`、`saveFile`、`admitPromptContent` 都是函数时返回桥，否则返回 `null`。桥只是把调用转给 DSH 服务，不复制存储。
 - `isImageMediaType(mediaType)` 白名单为 `image/png`、`image/jpeg`、`image/webp`、`image/gif`；其他媒体类型一律走 `saveFile`。客户端不自行决定；Host 根据 mediaType 选择。
 - `creation.attachment.add` 的 data 是浏览器端 base64（无 `data:` 前缀）；Host 校验后得到字节，上限 `MAX_ATTACHMENT_BYTES = 20 MB`、每次 `MAX_CREATION_ATTACHMENTS = 8`。`AttachmentBridge` 抛错被包装为 VALIDATION_ERROR；服务不存在为 `ATTACHMENTS_UNAVAILABLE`。
-- `agent-session.ts` 的 `promptContent(userText, attachments)` 先构造 `{type:'text', text}`，再为图片加 `{type:'image', attachment: item.image, encodedBytes: item.uploadBytes}`、为文件加 `{type:'file', attachment: item.file}`。有附件时调用 `attachments.admitPromptContent(content)` 并发送返回的 blocks；无桥或准入抛错 → `AgentSessionError(..., 'ATTACHMENTS_UNAVAILABLE')`。没有附件时不调用准入，行为与 v0.4 一致。`promptContent` 在 `launchNative` 的 preset / agents.create 之前构造，附件失败不会创建会话。
+- `agent-session.ts` 的 `promptContent(userText, attachments)` 先构造 `{type:'text', text}`，再为图片加 `{type:'image', attachment: item.image, encodedBytes: item.uploadBytes}`、为文件加 `{type:'file', attachment: item.file}`。有附件时调用 `attachments.admitPromptContent(content)` 并发送返回的 blocks；无桥或准入抛错 → `AgentSessionError(..., 'ATTACHMENTS_UNAVAILABLE')`。没有附件时不调用准入，行为与 v0.4 一致。`promptContent` 在 `launchNative` 的 `agents.create` 之前构造（preset resolve 与 Skill cwd 挂载之后）；附件失败不会创建会话。
 - **不进入 `studio.json` 的内容**：附件二进制、DSH attachment id 以外的存储内容、稿件。`CreationAttachment` 只保留 `uploadBytes` 与 DSH 引用（`image` 中的 `attachmentId / mediaType / bytes / width / height / originalDimensions?`；`file` 中的 `attachmentId / name / bytes`）。
 - 清空草稿 / 移除附件 / 删除记录不会调用 DSH 删除接口，也不清理 `~/.dsh/attachments`；这是有意的非破坏行为。
 
 ### `src/host/session-prompt.ts`
 
-- `buildBriefPrompt(input)`：首条 durable user message；idea 后是 `## 本次附件（n）`（说明图片可直接看到、其他文件由模型按只读路径读取，列 `- 图片：name` / `- 文件：name`），再是 `## 领域 Bot`、`## 已绑定的 Skill（stable）`、`## 本次指定的交付平台`。v0.6.2 的「写一份精炼、可执行的任务书」块不再列 9 个必写章节，而是要求先立核心判断、保留用户观点、按任务本身组织 5 类内容、一般约 800–1600 中文字、正文不重复 title / 不照抄 Skill、不确定事实标为待核实 / 假设；工作方式要求修改时只改相关部分、重新保存；保存说明要求工具失败时修正重试，成功后简短点出待拍板取舍，不得自行启动执行会话。`buildBriefSystemPrompt()` 同步要求「精炼、有主见、可直接执行」、不套固定目录、修订后再次保存。
-- `buildExecutionPrompt(input)`：`# 开始执行` + 已确认任务书 + 原始想法 + `## 本次附件（n）` + Bot 设定 + stable Skills + `## 本次要交付的平台` + 工作方式；强调端到端完成、事实 / 观点 / 推测区分、平台适配、自审、等待确认。用户可见文案使用「平台」。
+- `buildBriefPrompt(input, options = {})`：首条 durable user message；idea 后是 `## 本次附件（n）`（说明图片可直接看到、其他文件由模型按只读路径读取，列 `- 图片：name` / `- 文件：name`），再是 `## 领域 Bot`、Skill 段、`## 本次指定的交付平台`。默认 Skill 段为 `## 已绑定的 Skill（stable）` + `renderSkillFolderForPrompt` 全文；`options.nativeSkills` 为真时为 `## 已绑定的 Skill（DSH 原生）` + 绑定 slug / 显示名 / 说明 +「先调用 DSH 的 `skill` 工具加载全部绑定 Skill」的要求，不重复 stable 正文。v0.6.2 的「写一份精炼、可执行的任务书」块不再列 9 个必写章节，而是要求先立核心判断、保留用户观点、按任务本身组织 5 类内容、一般约 800–1600 中文字、正文不重复 title / 不照抄 Skill、不确定事实标为待核实 / 假设；工作方式要求修改时只改相关部分、重新保存；保存说明要求工具失败时修正重试，成功后简短点出待拍板取舍，不得自行启动执行会话。`buildBriefSystemPrompt()` 同步要求「精炼、有主见、可直接执行」、不套固定目录、修订后再次保存、使用已绑定 Skill。
+- `buildExecutionPrompt(input, options = {})`：`# 开始执行` + 已确认任务书 + 原始想法 + `## 本次附件（n）` + Bot 设定 + Skill 段 + `## 本次要交付的平台` + 工作方式；Skill 段同样默认是 stable 全文、`options.nativeSkills` 时是 DSH 原生绑定列表 + 加载要求。强调端到端完成、事实 / 观点 / 推测区分、平台适配、自审、等待确认。用户可见文案使用「平台」。
 - `buildSkillAuthoringPrompt(input)` / system：不变（新建 / 迭代的完整文件上下文与 `creator_studio_skill_save` 指引；迭代同时附 draft 与 stable）。
-- 系统强调由 `buildBriefSystemPrompt()` / `buildSkillAuthoringSystemPrompt(skill?)` 生成，只通过 `setup` 的 `systemPrompt.section` 注入；完整信息仍在首条 user message，保证 resume / 重启后可用。
+- 系统强调由 `buildBriefSystemPrompt()` / `buildSkillAuthoringSystemPrompt(skill?)` 生成，只通过 `setup` 的 `systemPrompt.section` 注入。任务书、Bot 设定、平台上下文等完整信息仍在首条 user message；原生 Skill 的完整正文由 cwd 下的 stable 文件承载，resume / 重启后由 DSH filesystem provider 重新发现。
 
 ## 4. 原生会话桥（`src/host/agent-session.ts`）
 
@@ -131,9 +131,10 @@ Agent 任务书会话
 
 - `run(call)`：仅 Skill A/B 一次性任务（`skill-a | skill-b | skill-judge`）。resolve preset → mkdir `sessions/<id>` → `agents.create` → mount + systemPrompt.section → followup → whenIdle → readEvents → 取最后 assistant text 与 usage → dispose。错误按 code 映射；中断 `SESSION_ABORTED`，空文本 `EMPTY_RESPONSE`。
 - `launchBrief` / `launchExecution` / `launchSkillAuthoring`：内部 `launchNative` 启动，返回 `{sessionId, agentPreset}`；不 await whenIdle、不 dispose（handle 留在 Map，可继续聊）。followup 失败 dispose 并抛 `SESSION_START_FAILED`；create / mount / systemPrompt / mkdir 失败映射 `SESSION_CREATE_FAILED` / `AGENT_PRESET_UNAVAILABLE`。启动前附件准入失败 `ATTACHMENTS_UNAVAILABLE`，不会调用 agents.create。`BriefLaunchCall / ExecutionLaunchCall` 均可带 `attachments?: CreationAttachment[]`。
+- **原生 Skill 选择**：`launchNative` 在 `resolvePreset` → `makeWorkingDirectory` 后，仅当 `nativeUserText` / `nativeSkills` 非空、`presetSupportsNativeSkills(agentPresets, presetId)` 为真且 `mountBotSkills(cwd, nativeSkills)` 成功时改用 native prompt；否则保留默认的全文 prompt。`presetSupportsNativeSkills` 调用 `agentPresets.inspectCompositions()`，要求同一 preset 的 active modules 同时包含 `@deepseek-ai/dsh-skill-filesystem` 与 `@deepseek-ai/dsh-tool-skill`；方法缺失、抛错或结构异常一律回退。`run`（A/B）与 `launchSkillAuthoring` 不挂载 Bot Skill；无数据 / API 新增错误码。
 - 标题（可选 `sessionTitle` 服务）：任务书 `Bot · 任务书 · idea 首行摘要`；执行 `Bot · 执行 · 任务书标题`；Skill 迭代 `Skill 迭代 · 名称`，新建 `新建 Skill`。
 - preset：`agentPresets.resolve(agentPreset ?? undefined)`；实际 preset id 写入 `meta.agentPreset` 并返回。会话 cwd 为 `<root>/sessions/<sessionId>`。
-- 首条 user message 是唯一跨 resume 依赖；systemPrompt.section 是 live agentCtx 的作用域强调，不写入日志。
+- 首条 durable user message 承载任务书 / Bot 设定 / 平台上下文等；原生 Skill 另有 `<cwd>/.dsh/skills/<slug>/` 的 stable 文件，可在 resume 后被 DSH filesystem provider 重新发现。systemPrompt.section 是 live agentCtx 的作用域强调，不写入日志。
 
 ## 5. Agent Skills 文件夹标准与上传（`src/host/skill-folder.ts`）
 
@@ -143,7 +144,14 @@ Agent 任务书会话
 - **frontmatter 白名单**：仅允许 `name / description / license / compatibility / metadata / allowed-tools`；`name` 必填并等于 slug（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，≤64）；`description` 1-1024；`compatibility` ≤500；`metadata` 为字符串映射；`allowed-tools` 字符串；未知字段与缺少字段拒绝。
 - **路径 / 上限**：POSIX 相对路径、≤200 字符；最多 32 文件、单文件 ≤64,000 字符、全目录 ≤256,000 字符（换行归一后计）；只保存 UTF-8 文本，不支持二进制资源，不执行 `scripts/`。
 - **规范化与比较**：`normalizeSkillFiles` 将 `SKILL.md` 排第一、其余按路径排序；`skillFilesKey` / `skillFilesEqual` 用于 draft / stable / 版本 / A/B 同内容判断；`skillMdOf` 读取根文件。
-- **prompt 渲染**：`renderSkillFolderForPrompt(slug, files)` 输出文件夹名与各文件路径 + 按内容最长反引号串适配的围栏代码块，用于任务书 / 执行 / 迭代 / A/B 上下文（因 Studio 会话不挂载 Skill 目录，文本随首条 durable user message 进入）。
+- **prompt 渲染**：`renderSkillFolderForPrompt(slug, files)` 输出文件夹名与各文件路径 + 按内容最长反引号串适配的围栏代码块，用于任务书 / 执行的回退全文 prompt、Skill 迭代与 A/B 上下文。
+
+### 原生 Skill 挂载（`src/host/skill-mount.ts`）
+
+- `stableSkillFiles(skill)`：取 `versions` 中 `stableVersion` 指向的不可变文件夹；不存在或无文件时返回 `null`（draft 永远不参与）。
+- `projectRootIsSessionCwd(cwd)`：从解析后的 cwd 向上找 `.git`；只有不存在 `.git` 或 `.git` 就在 cwd 本身时返回 true。DSH filesystem provider 以最近 `.git` 祖先或 cwd 自身为 project root；studioRoot 位于别的 git 仓库内时不能用 project Skills 挂载，回退全文。
+- `mountBotSkills(cwd, skills)`：逐个 `validateSkillSlug` / `validateSkillFilePath`，把 stable 文件夹（含 `references/` 等全部文本）写到 `<cwd>/.dsh/skills/<slug>/<path>`；没有 skills、不在 project-root 条件或任一 stable 缺失时返回 `null`；任一步失败会 `rm` 整棵 `<cwd>/.dsh/skills` 并返回 `null`，调用方走全文回退。
+- 原生 catalog 由 DSH `dsh-skill-filesystem` 发现项目 `.dsh/skills`、`dsh-tool-skill` 在首个 pre-step 发出 `<available_skills>` 并提供 `skill({name})`；加载返回 `SKILL.md` 等正文与 `resourceBase`，引用文件由模型按需读取。雕龙阁不另写全局 DSH skills、不回写 `studio.json`、不做使用回执或硬门禁。
 - **上传适配 `prepareUploadedSkillFolder(value)`**：`value` 必须为非空文件数组，每项 `path` / `content` 都必须是字符串（失败消息含具体项）。若路径里没有根 `SKILL.md`，只有当所有路径共享同一个首段（如 `my-skill/...`）时才剥去该前缀并把该首段作为 slug；否则报「根目录必须包含 SKILL.md」类错误。根级 `SKILL.md` 时仅解析 frontmatter 的 `name` 作为 slug（完整校验随后仍由 `prepareSkillFolder` 执行），`name` 非字符串 / 为空 / 格式非法会明确报错。随后调用统一校验。
 
 ## 6. 全局 Agent 工具
@@ -199,7 +207,7 @@ Agent 任务书会话
 - `test/deterministic-model.ts` 的 `DeterministicAgentSessions` 实现同一 `AgentSessionBridge`，记录 `runCalls / briefLaunches / executionLaunches / authoringLaunches`（含 attachments）；新增 `deterministicAttachments()` 记录 `images / files / admitted`，供 Studio / bridge 生命周期测试。不启动真实进程 / 网络。
 - `test/lifecycle.test.ts` 覆盖草稿保存 / 清空、附件 add / remove、上传限制 / 服务缺失 / 存储异常、start / execute 附件复用、生命周期转换、复用与 Skill 上传（新 slug、同名更新、幂等、校验失败、顶层文件夹、root frontmatter slug）。
 - `test/attachments.test.ts` 覆盖桥的方法检查、白名单与委托；`test/skill-upload.test.ts` 覆盖浏览器文件夹 / ZIP 解析、UTF-8、junk 过滤与 ZIP 限制。
-- `test/studio.test.ts` 覆盖 v7 seed / 损坏 / 校验、旧数据拒载、Bot / 平台 / 模型 / Skill 生命周期 / 两段式 creation；`test/agent-session.test.ts` 增加附件准入 / 缺失 / 拒绝路径；`test/session-prompt.test.ts` 覆盖附件 prompt、平台术语以及 v0.6.2 的精炼任务书约束 / 修订 / 保存失败重试规则。
+- `test/studio.test.ts` 覆盖 v7 seed / 损坏 / 校验、旧数据拒载、Bot / 平台 / 模型 / Skill 生命周期 / 两段式 creation；`test/agent-session.test.ts` 覆盖附件准入 / 缺失 / 拒绝路径与 v0.7.0 原生挂载切换 / 回退；`test/skill-mount.test.ts` 覆盖 stable 全目录写入、不写草稿、缺失 / 越界 / 写入失败清理与 `.git` 祖先判定；`test/session-prompt.test.ts` 覆盖附件 prompt、平台术语、v0.6.2 精炼任务书约束与 v0.7.0 原生加载提示。
 - `test/client-ui-kit.test.tsx`（v0.6.1 新增）覆盖 Button 变体 / loading / 图标槽、IconButton label / danger、Card / Chip、Notice / EmptyState / InlineError / InlineLoading / SectionHeader、Field / FieldGroup / 文本控件 / FileInput、SegmentedControl 三种变体与 ConfirmDialog 回调；`test/ui-kit-contract.test.ts` 守护唯一组件源、页面不绕过 kit、文档链接与复用规则。
 - 客户端：`client-create.test.tsx` 覆盖草稿 / 附件 / 生命周期 / 复用 / 删除确认；`client-skills.test.tsx` 覆盖上传弹窗（ZIP、文件夹、拒绝、本地错误、空 / 非空库）；`client-roles.test.tsx` 覆盖 Skill picker 信息；`client-capabilities.test.tsx` 现在覆盖 `ConfigPage` 与 `PlatformsPage`；`client-app.test.tsx` 覆盖五入口与导航。
 - 真实 DSH 窗口中的 `tools.register`、attachments 服务、任务书 / 执行 / Skill 会话标题与 UI 刷新路径必须按 `docs/UI-ACCEPTANCE.md` 记录；不要用确定性桥结果代替真实窗口证据。

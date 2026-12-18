@@ -52,6 +52,9 @@ const pageScreenshots = [
   'v06-platform-editor.png',
 ] as const;
 
+/** v0.8.0 real-window additions; the v0.6.1 visual baseline above remains unchanged. */
+const supplementalScreenshots = ['v08-skills.png'] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -86,11 +89,11 @@ const requiredRuntimeClasses = [
   '.cs-engineHint',
 ] as const;
 
-describe('DESIGN.md contract · v0.7.1', () => {
+describe('DESIGN.md contract · v0.8.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.7\.1/);
+    expect(design).toMatch(/version: 0\.8\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -99,8 +102,9 @@ describe('DESIGN.md contract · v0.7.1', () => {
     expect(design).toContain('docs/screenshots/');
     expect(design).toContain('没有真实截图和判定记录的页面不算完成');
     expect(design).toContain('只跑过 vitest 或 jsdom、只看过代码、只有旧截图，都不算完成');
-    // v0.3 removed the old content pipeline; DESIGN must keep the red lines visible.
-    expect(design).toContain('不要恢复内容库、创作流、审稿、人工确认、导出 ZIP、媒体库或素材生成');
+    // v0.3 removed the old content pipeline; v0.8.0 adds DSH-native media generation without restoring old library/pipeline models.
+    expect(design).toContain('不要恢复旧版内容库、创作流、审稿、人工确认、导出 ZIP、素材库或独立媒体库');
+    expect(design).toContain('四个内置生成 Skill 与 DSH 原生媒体工具');
     expect(design).toContain('不要在 UI 里给 Skill 名称 / 正文编辑表单');
     expect(design).toContain('agentskills.io/specification');
     expect(design).toContain('Skill 文件 {path}');
@@ -163,7 +167,7 @@ describe('DESIGN.md contract · v0.7.1', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.7.1"');
+    expect(pkg).toContain('"version": "0.8.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -225,6 +229,15 @@ describe('DESIGN.md contract · v0.7.1', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
+    for (const file of supplementalScreenshots) {
+      expect(acceptance).toContain(`screenshots/${file}`);
+      const screenshotPath = path.join(root, 'docs/screenshots', file);
+      const info = await stat(screenshotPath);
+      expect(info.isFile()).toBe(true);
+      expect(info.size).toBeGreaterThan(100_000);
+      const bytes = await readFile(screenshotPath);
+      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    }
     // The manifest is the evidence index: a filename can no longer silently point at an unrelated capture.
     // Its "reviewed" labels are filled by human inspection; hashes stop accidental replacement after review.
     const manifest = JSON.parse(await read('docs/screenshots/v06-manifest.json'));
@@ -241,9 +254,25 @@ describe('DESIGN.md contract · v0.7.1', () => {
       const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
+    // v0.8.0 adds built-in generation Skills, so the default Skill list is re-captured in its own manifest.
+    const supplemental = JSON.parse(await read('docs/screenshots/v08-manifest.json'));
+    expect(supplemental.version).toBe('0.8.0');
+    expect(supplemental.screenshots.map((item: any) => item.file)).toEqual([...supplementalScreenshots]);
+    for (const item of supplemental.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect(item.width).toBe(2207);
+      expect(item.height).toBe(1557);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots].sort());
-    for (const file of files) expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots].sort());
+    for (const file of files.filter(name => name.startsWith('v06-'))) {
+      expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
+    }
   });
 });

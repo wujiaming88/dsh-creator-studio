@@ -2,11 +2,27 @@
 
 > 验收对象：真实 DSH Desktop 窗口中的 **v0.6.1 最终候选包**（`.releases/_tmp/v061-final/wujiaming88-dsh-creator-studio-0.6.1.tgz`，SHA-256 `8843fc48e51063ad75f6460789182310b2ddf71023736c58dab0be9ffb209288`；与 `pnpm verify` 全绿后的最终构建一致）。环境：macOS / DSH Desktop `0.3.0-rc.2` / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度；原始 CUA 截图 2693×1557，裁掉 DSH 外部侧栏后为 2207×1557。
 >
-> **v0.6.2 / v0.7.0 / v0.7.1 沿用说明**：v0.6.2 只优化 Host 任务书生成 prompt，v0.7.0 只新增 Host 的 DSH 原生 Skill 挂载与会话 prompt 切换，v0.7.1 只补全真实执行与回退验证记录；三者均未改客户端、组件、样式或页面文案，因此本页的 v0.6.1 真实窗口验收与 17 张截图 / manifest 仍是当前视觉基线，没有伪称重拍。真实模型与原生 Skill 验证记录见 [docs/TESTING.md](TESTING.md)。
+> **v0.6.2 / v0.7.0 / v0.7.1 / v0.8.0 沿用说明**：v0.6.2 只优化 Host 任务书生成 prompt，v0.7.0 只新增 Host 的 DSH 原生 Skill 挂载与会话 prompt 切换，v0.7.1 只补全真实执行与回退验证记录；三者均未改客户端、组件、样式或页面文案。v0.8.0 同样不改客户端、组件与样式，但新增四个内置生成 Skill，因此在本页顶部增补 v0.8.0 范围说明与一张 Skill 列表截图（`v08-manifest.json`）；v0.6.1 的 17 张截图 / manifest 仍是视觉基线，没有伪称重拍。真实模型与原生 Skill 验证记录见 [docs/TESTING.md](TESTING.md)。
 >
 > **证据索引**：[v06-manifest.json](screenshots/v06-manifest.json)（`version: 0.6.1`）逐张登记页面 / 状态、数据来源、人工内容复核摘要、宽高与 SHA-256。17 张图均已逐张用 `read_image` 人工核对，确认画面是雕龙阁当前页面对应状态，不含 DSH 外部侧栏的私人会话或账号内容。哈希只用于防止复核后被替换；不能单独证明画面语义正确。
 >
 > **本轮范围**：v0.6.1 不改功能、数据模型或视觉基线，只把 v0.6 的控件固化为可复用 **UI kit**（`src/client/ui-kit.tsx`，经 `core` 展开给页面），迁移创作页 / 管理页与 shell 重试按钮，新增组件与静态契约测试，并把 API / 变体 / 扩展规则写进 [docs/COMPONENTS.md](COMPONENTS.md)。17 张 `v06-*` 均已从 **v0.6.1 候选包**重新拍摄（文件名保留是为了沿用证据链路），**没有复用 v0.6.0 的截图或哈希**。
+
+## v0.8.0 增补验收（2026-12-18，候选包 / 真实 DSH 窗口）
+
+> **范围**：v0.8.0 不改客户端、组件、样式或页面文案；受影响的是任务书内容与执行链路（任务书 Markdown、短执行 prompt、完成工具）、Skill 列表内容（新增四个始终可用的内置生成 Skill）与 Host 媒体工具。此页的 v0.6.1 17 张截图仍作为视觉基线保留；v0.8.0 只增补 1 张真实窗口截图，不伪称重拍其余页面。
+>
+> **证据索引**：[v08-manifest.json](screenshots/v08-manifest.json)（`version: 0.8.0`）登记 [v08-skills.png](screenshots/v08-skills.png)，2207×1557 PNG，由真实 DSH Desktop 窗口原始 2693×1557 CUA 截图裁掉 DSH 外部侧栏 `(486,0,2693,1557)` 后保存；已用 `read_image` 人工核对画面为雕龙阁 Skill 页。候选 tarball `.releases/_tmp/wujiaming88-dsh-creator-studio-0.8.0.tgz`，SHA-256 `18549bf2a0cec26de4b969298b57e08dc9794ee8db235f3058ad30e813226d11`。
+>
+> **真实窗口 / 真实模型**：完整记录与耗时见 [TESTING.md](TESTING.md) 第 2 节 v0.8.0。真实任务书会话保存成功并写入 briefs Markdown；执行首条消息 252 字符，真实读取任务书、加载 image-generation Skill 并调用 4 次 DSH 原生图像工具（3 成功、1 次下载 `fetch failed`，未自动重发付费请求）；完成工具成功写入 `completedAt`，回到雕龙阁记录显示「已完成」。
+
+**总体结论**：**有条件通过（候选包真实窗口 / 真实模型冒烟；其余见未验证）。** Skill 页的四个内置生成 Skill、只读正文与 references 展示正常；任务书落盘与执行短 prompt、完成工具在真实会话中端到端跑通；暖纸与墨绿视觉、导航与弹窗基线未改。条件：视频 / 音频 / 3D 真实生成未执行，图像工具真实出现一次下载瞬时失败；只做单次样本与桌面浅色窗口。
+
+**待改进 / 已知边界**：① 图像下载偶发 `fetch failed` 时工具返回 `MEDIA_DOWNLOAD_FAILED` 并保留空输出目录；本轮未实现自动重试，真实执行代理自行重试成功；② 视频 / 音频 / 3D 只完成 mock 传输层、静态约束校验与工具注册验证；③ 冒烟产生的 DSH 会话日志按产品语义保留在 DSH 会话历史中，但 Studio 测试创作已归档删除，测试 brief 与媒体产物目录已清理；④ 真实执行代理自行额外生成了 4 次付费图片、做了多轮 Python 检查，属于该次模型行为与费用，不是插件内置步骤。
+
+**尚未验证**：视频、音频、3D 的真实 Ark API 调用 / 产物下载 / 费用；图片 / 音频的参考素材上传与视频首尾帧 / 音频分轨等真实服务端行为；4 个模型的错误码与配额限制真实验证；DSH 进程重启后的媒体产物读取；minimal preset 在 v0.8.0 的执行回退复跑；窄屏、深色、英文 UI。
+
+**复验记录**：见 [TESTING.md](TESTING.md) v0.8.0 实测与 `v08-manifest.json`。本节的 v0.8.0 增补证据不修改 v0.6.1 的 17 张截图及其哈希。
 
 ## 总体结论
 

@@ -1,6 +1,7 @@
 import type { ChannelPack, RoleProfile, Skill, SkillFile, StudioData } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 import { makeSkillFolder } from './skill-folder';
+import { builtinGenerationSkills } from './generation-skills';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -333,7 +334,7 @@ export function createSeedData(now: string, _makeId?: IdFactory): StudioData {
   return {
     version: 7,
     roles: builtinRoles(now),
-    skills: builtinSkills(now),
+    skills: [...builtinSkills(now), ...builtinGenerationSkills(now)],
     channels: builtinChannels(now),
     settings: { textModel: null },
     creations: [],

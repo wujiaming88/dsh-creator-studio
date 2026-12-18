@@ -6,7 +6,16 @@ import os from 'node:os';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { apply, defaultStudioRoot, inject, name } from '../src/index';
-import { STUDIO_API_PREFIX, BRIEF_SAVE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
+import {
+  AUDIO_GENERATE_TOOL_NAME,
+  BRIEF_SAVE_TOOL_NAME,
+  EXECUTION_COMPLETE_TOOL_NAME,
+  IMAGE_GENERATE_TOOL_NAME,
+  SKILL_SAVE_TOOL_NAME,
+  STUDIO_API_PREFIX,
+  THREE_D_GENERATE_TOOL_NAME,
+  VIDEO_GENERATE_TOOL_NAME,
+} from '../src/shared/constants';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -49,7 +58,7 @@ describe('host plugin entry', () => {
     expect(name).toBe('creator-studio');
   });
 
-  it('registers two Agent tools, an authenticated prefix route and disposes the route with its effect', async () => {
+  it('registers the Agent tools, media tools, an authenticated prefix route and disposes the route with its effect', async () => {
     const dir = await tempDir();
     const { ctx, routes, cleanups, tools } = fakeContext();
     const returned = apply(ctx, { studioRoot: dir, apiPath: '/creator-studio/custom-api/' });
@@ -57,7 +66,10 @@ describe('host plugin entry', () => {
     expect(routes).toHaveLength(1);
     expect(routes[0]).toMatchObject({ kind: 'prefix', path: '/creator-studio/custom-api', auth: 'required' });
     expect(typeof routes[0].handler).toBe('function');
-    expect(tools.map(tool => tool.name)).toEqual([SKILL_SAVE_TOOL_NAME, BRIEF_SAVE_TOOL_NAME]);
+    expect(tools.map(tool => tool.name)).toEqual([
+      SKILL_SAVE_TOOL_NAME, BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME,
+      IMAGE_GENERATE_TOOL_NAME, AUDIO_GENERATE_TOOL_NAME, VIDEO_GENERATE_TOOL_NAME, THREE_D_GENERATE_TOOL_NAME,
+    ]);
     expect(tools.every(tool => tool.execute && tool.output && tool.parameters)).toBe(true);
     (returned as any)();
     expect(cleanups).toContain('disposed');

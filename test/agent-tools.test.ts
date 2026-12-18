@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSkillSaveTool } from '../src/host/skill-tool';
 import { createBriefSaveTool } from '../src/host/brief-tool';
-import { BRIEF_SAVE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
+import { createExecutionCompleteTool } from '../src/host/execution-tool';
+import { BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
 import { makeStudioFixture, type StudioFixture } from './support';
 import { makeSkillFolder, skillMdOf } from '../src/host/skill-folder';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 const fixtures: StudioFixture[] = [];
 afterEach(async () => {
@@ -110,5 +113,97 @@ describe('task-brief save tool', () => {
     await expect(tool.execute(null, { agent: { session: { id: started.sessionId } } })).rejects.toThrow('需要一个对象参数');
     await expect(tool.execute({ title: '仅 fallback', content: '正文' }, { agent: { id: 'not-our-session' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(tool.execute({ title: '缺正文', content: '' }, { agent: { session: { id: started.sessionId } } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+});
+
+describe('execution completion tool', () => {
+  async function startExecution(f: StudioFixture) {
+    const started = await f.engine.dispatch({
+      type: 'creation.start',
+      payload: { idea: '想写一篇上下文工程的文章。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'] },
+    });
+    const briefSessionId = (started.result as { sessionId: string; creationId: string }).sessionId;
+    const creationId = (started.result as { creationId: string }).creationId;
+    await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: briefSessionId, title: '任务书标题', content: '任务书正文' } });
+    const executed = await f.engine.dispatch({
+      type: 'creation.execute',
+      payload: { creationId, title: '任务书标题', content: '任务书正文' },
+    });
+    return { creationId, sessionId: (executed.result as { sessionId: string }).sessionId };
+  }
+
+  it('declares a strict no-argument tool and reports completion idempotently through the calling session', async () => {
+    const f = await fixture();
+    const tool = createExecutionCompleteTool(f.engine);
+    expect(tool.name).toBe(EXECUTION_COMPLETE_TOOL_NAME);
+    expect(tool.description).toContain('全部交付物都已完成、自检通过时');
+    expect(tool.parameters).toEqual({ type: 'object', properties: {}, additionalProperties: false });
+    expect(tool.output.schema).toMatchObject({ required: ['creationId', 'title', 'completedAt', 'alreadyCompleted'], additionalProperties: false });
+    expect(tool).toMatchObject({ host: 'independent', timeoutMs: 30000 });
+    expect(tool.isConcurrencySafe({})).toBe(false);
+    const { creationId, sessionId } = await startExecution(f);
+    const first = await tool.execute({}, { agent: { session: { id: sessionId } } });
+    expect(first).toMatchObject({ creationId, title: '任务书标题', alreadyCompleted: false });
+    expect((first as any).completedAt).toBeTruthy();
+    expect(tool.output.render({}, first)[0].text).toContain('已将创作《任务书标题》标记为完成');
+    const record = (await f.engine.snapshot()).creations.find(item => item.id === creationId)!;
+    expect(record.completedAt).toBe((first as any).completedAt);
+
+    const second = await tool.execute({}, { agent: { session: { header: { id: sessionId } } } });
+    expect(second).toMatchObject({ creationId, title: '任务书标题', alreadyCompleted: true });
+    expect(tool.output.render({}, second)[0].text).toContain('此前已标记完成');
+  });
+
+  it('rejects malformed arguments, missing sessions, non-execution sessions and archived creations', async () => {
+    const f = await fixture();
+    const tool = createExecutionCompleteTool(f.engine);
+    const { creationId, sessionId } = await startExecution(f);
+    await expect(tool.execute(null, { agent: { session: { id: sessionId } } })).rejects.toThrow('需要一个对象参数');
+    await expect(tool.execute([], { agent: { session: { id: sessionId } } })).rejects.toThrow('需要一个对象参数');
+    await expect(tool.execute({}, {})).rejects.toThrow('无法识别当前 DSH 会话');
+    await expect(tool.execute({}, { agent: { id: 'unknown' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // A brief session is not an execution session.
+    const started = await f.engine.dispatch({
+      type: 'creation.start',
+      payload: { idea: '另一个创作', roleId: 'role-llm-research', channelIds: ['x'] },
+    });
+    const briefSessionId = (started.result as { sessionId: string }).sessionId;
+    await expect(tool.execute({}, { agent: { session: { id: briefSessionId } } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    await f.engine.dispatch({ type: 'creation.archive', payload: { creationId } });
+    await expect(tool.execute({}, { agent: { session: { id: sessionId } } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
+
+  it('writes confirmed Markdown briefs on submit and execution and injects the current file path/skills', async () => {
+    const f = await fixture();
+    const { creationId, sessionId } = await startExecution(f);
+    const file = path.join(f.dir, 'briefs', `${creationId}.md`);
+    expect(await readFile(file, 'utf8')).toBe('# 任务书标题\n\n任务书正文\n');
+    const launch = f.sessions.executionLaunches[0];
+    expect(launch.briefFile).toBe(file);
+    expect(launch.skills.map(skill => skill.id)).toEqual(expect.arrayContaining([
+      'skill-image-generation', 'skill-video-generation', 'skill-audio-generation', 'skill-3d-generation',
+    ]));
+    expect(sessionId).toBeTruthy();
+    const briefLaunch = f.sessions.briefLaunches[0];
+    expect(briefLaunch.skills.map(skill => skill.id)).toEqual(expect.arrayContaining([
+      'skill-image-generation', 'skill-video-generation', 'skill-audio-generation', 'skill-3d-generation',
+    ]));
+
+    // A24 context already preserved; now edit & re-save on a fresh creation: execution reads edited title/content.
+    const second = await f.engine.dispatch({
+      type: 'creation.start',
+      payload: { idea: '第二个创作', roleId: 'role-llm-research', channelIds: ['x'] },
+    });
+    const secondId = (second.result as { creationId: string }).creationId;
+    const secondSession = (second.result as { sessionId: string }).sessionId;
+    await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: secondSession, title: '第一版', content: '第一版正文' } });
+    const saved = await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: secondSession, title: '定稿标题', content: '定稿正文' } });
+    expect(saved.result).toMatchObject({ creationId: secondId, title: '定稿标题' });
+    const secondFile = path.join(f.dir, 'briefs', `${secondId}.md`);
+    expect(await readFile(secondFile, 'utf8')).toBe('# 定稿标题\n\n定稿正文\n');
+    await f.engine.dispatch({ type: 'creation.execute', payload: { creationId: secondId, title: '执行时再改的标题', content: '执行时再改的正文' } });
+    expect(await readFile(secondFile, 'utf8')).toBe('# 执行时再改的标题\n\n执行时再改的正文\n');
+    expect(f.sessions.executionLaunches[1].briefFile).toBe(secondFile);
   });
 });

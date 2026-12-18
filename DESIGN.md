@@ -1,8 +1,8 @@
 ---
-version: 0.7.1
+version: 0.8.0
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.7.1 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），v0.6.2 优化任务书生成 prompt，v0.7.0 接入 DSH 原生 Skill 挂载，v0.7.1 补全验证文档；均不改视觉基线。规范以 src/client/styles.ts 的运行时 token 为准。"
-reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.7.1 validation records only"
+description: "雕龙阁（Creator Studio）v0.8.0 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），v0.6.2 优化任务书生成 prompt，v0.7.0 接入 DSH 原生 Skill 挂载，v0.7.1 补全验证文档，v0.8.0 增加四个内置生成 Skill 与 DSH 原生媒体工具（界面与视觉基线不变）。规范以 src/client/styles.ts 的运行时 token 为准。"
+reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.7.1 validation records only; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills"
 
 colors:
   canvas: "#edece4"
@@ -118,9 +118,9 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.7.1（暖纸与墨绿）
+# 雕龙阁 Design System · v0.8.0（暖纸与墨绿）
 
-> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，**不改数据模型**：`StudioData.version = 7`，后端动作与两段式授权语义保持。v0.6.1 在同一视觉基线上固化 v0.6 的控件为共享 UI kit，组件 API 与复用规则见 [docs/COMPONENTS.md](docs/COMPONENTS.md)。v0.6.2 重写任务书生成的 Host prompt，v0.7.0 只接入 DSH 原生 Skill 挂载与对应会话 prompt，v0.7.1 仅补全验证文档；均不改界面、样式、组件或 token，页面视觉证据继续以 `docs/screenshots/v06-manifest.json` 的 v0.6.1 基线为准。
+> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，**不改数据模型**：`StudioData.version = 7`，后端动作与两段式授权语义保持。v0.6.1 在同一视觉基线上固化 v0.6 的控件为共享 UI kit，组件 API 与复用规则见 [docs/COMPONENTS.md](docs/COMPONENTS.md)。v0.6.2 重写任务书生成的 Host prompt，v0.7.0 接入 DSH 原生 Skill 挂载与对应会话 prompt，v0.7.1 仅补全验证文档，v0.8.0 新增四个内置生成 Skill 与 DSH 原生媒体工具；均不改界面、样式、组件或 token，页面视觉证据以 `docs/UI-ACCEPTANCE.md` 的当前 manifest 为准。
 
 ## 01 / Visual Theme & Atmosphere
 
@@ -259,7 +259,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 
 ### Don't
 
-- 不要恢复内容库、创作流、审稿、人工确认、导出 ZIP、媒体库或素材生成；当前只保留会话启动器 + 管理 + 创作入口状态。
+- 不要恢复旧版内容库、创作流、审稿、人工确认、导出 ZIP、素材库或独立媒体库；v0.8.0 的媒体生成只通过四个内置生成 Skill 与 DSH 原生媒体工具完成，产物保存在会话 `outputs/`，不进入 Studio 导航 / 数据页面，当前只保留会话启动器 + 管理 + 创作入口状态。
 - 不要在 UI 里给 Skill 名称 / 正文编辑表单，也不要在任务书会话外启动执行会话。
 - 不要把附件或生命周期状态扩展成稿件存储 / 素材库 / 审批流；删除创作记录不删除 DSH 会话或附件存储。
 - 不要用静默回退的离线模板 / 一次性 LLM 冒充 Agent；不要篡改真实工具保存结果；无 DSH `attachments` 时不要伪造附件成功。
@@ -281,7 +281,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 - 开始 UI 工作前先读本文件、[docs/COMPONENTS.md](docs/COMPONENTS.md)、[docs/UX-REVIEW.md](docs/UX-REVIEW.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)，再看 `src/client/ui-kit.tsx`、`core.tsx`、`pages-create.tsx`、`pages-studio.tsx` 与 `styles.ts`。原子控件从 kit 解构，不绕开 v0.6 层重复定义。
 - 运行时 token 只在 `.cs-shell` 顶部；`--cs-font-display` 用于衬线标题，`--cs-font-ui` 用于正文；v0.6 全站覆盖层在 `styles.ts` 末尾 `/* v0.6 — warm paper & moss ink */`，带 `.cs-shell` 前缀确保覆盖历史规则，旧层暂留作回滚信息、不再新增。
 - 新 UI 必须同时有空态、加载态、错误态、禁用态、键盘 focus 与 `aria-label` / `title`；修改交互同步 jsdom 测试与真实 DSH 窗口截图。不要把「写了 CSS」当完成。
-- 任务书与 Agent Skill 只有两个写工具：`creator_studio_brief_save` / `creator_studio_skill_save`；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；状态只经 `StudioEngine.dispatch`。
+- Agent 写回工具：`creator_studio_brief_save` / `creator_studio_skill_save` / `creator_studio_execution_complete`；媒体生成走四个 `creator_studio_*_generate` 工具（产物在会话 `outputs/`）；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；所有 Studio 状态只经 `StudioEngine.dispatch`。
 - 任何「页面完成」结论必须引用 UI-ACCEPTANCE 中的截图、manifest 哈希与逐页判定。v0.5.0 tag 的 `v05-create.png` 内容误拍已在 UX-REVIEW 记录；v0.6 目录只保留 `v06-*` 当前截图与 manifest。
 
 ### 快速令牌

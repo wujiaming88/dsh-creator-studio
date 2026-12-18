@@ -1,6 +1,6 @@
 {
   "name": "@wujiaming88/dsh-creator-studio",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "本地优先的 DSH 会话式创作入口「雕龙阁」：领域岗位、Skill、渠道、任务书确认与原生 Agent 创作会话。",
   "private": true,
   "type": "module",
@@ -34,6 +34,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "design:check": "vitest run test/design-contract.test.ts",
+    "sync:builtin-skills": "node scripts/sync-builtin-skills.mjs",
     "bench": "tsx scripts/benchmark.ts",
     "verify": "pnpm typecheck && pnpm build && pnpm test:coverage && pnpm bench",
     "release:pack": "node scripts/pack-release.mjs"

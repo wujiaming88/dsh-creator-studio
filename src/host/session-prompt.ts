@@ -1,7 +1,8 @@
 import type { ChannelPack, CreationAttachment, RoleProfile, Skill, TaskBrief } from '../shared/types';
-import { BRIEF_SAVE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../shared/constants';
+import { BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../shared/constants';
 import { renderSkillFolderForPrompt } from './skill-folder';
 import { stableSkillFiles } from './skill-mount';
+import { GENERATION_SKILL_REFS } from './generation-skills';
 
 export interface CreationContextInput {
   role: RoleProfile;
@@ -13,8 +14,14 @@ export interface CreationContextInput {
   idea: string;
 }
 
-export interface ExecutionContextInput extends CreationContextInput {
+export interface ExecutionFallbackContextInput extends CreationContextInput {
   brief: Pick<TaskBrief, 'title' | 'content'>;
+}
+
+/** Short execution context: the durable task brief is read from this Markdown file. */
+export interface ExecutionContextInput {
+  briefFile: string;
+  attachments?: CreationAttachment[];
 }
 
 export interface SkillAuthoringInput {
@@ -24,6 +31,8 @@ export interface SkillAuthoringInput {
 export interface SkillPromptOptions {
   /** The stable Skill folders were mounted as native project Skills in this session's cwd. */
   nativeSkills?: boolean;
+  /** The stable Skill folders exist in cwd/.dsh/skills even though this preset lacks a native skill tool. */
+  skillFilesAvailable?: boolean;
 }
 
 function stableFolderText(skill: Skill): string {
@@ -80,6 +89,25 @@ function attachmentsBlock(attachments: CreationAttachment[]): string {
   ].join('\n');
 }
 
+function executionAttachmentsBlock(attachments: CreationAttachment[]): string {
+  const lines = attachments.map(attachment => `- ${attachment.kind === 'image' ? '图片' : '文件'}：${attachment.name}`);
+  return [
+    `## 本次附件（${attachments.length}）`,
+    '已随本条消息附上以下附件，请作为任务书执行的材料：',
+    ...lines,
+  ].join('\n');
+}
+
+function generationSkillsBlock(): string {
+  const names = GENERATION_SKILL_REFS.map(item => `\`${item.slug}\`（${item.name}）`).join('、');
+  return [
+    '### 生成类基础 Skill（始终可用）',
+    `- 本次始终可用的生成 Skill：${names}。`,
+    '- 如果任务需要生成图像、视频、音频（语音）或 3D，只需写清用途、数量、规格 / 风格与在流程中的位置，并用一句「使用 `image-generation` Skill」这样的方式点名对应 Skill。不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板——执行者会自行完整阅读该 Skill 再调用。',
+    '- 不需要生成时，不要为了凑内容强行安排生成。',
+  ].join('\n');
+}
+
 const EXECUTION_WORKSTYLE = [
   '## 工作方式',
   '- 这是同一条会话里的完整创作任务。请在本次会话内端到端完成：理解任务书 → 查证或梳理材料 → 形成判断 → 起草 → 按每个所选渠道产出稿件 → 自审与修订 → 交付并等待我确认。不要要求切换到其他 Bot 或流程，也不要只给提纲或计划。',
@@ -87,7 +115,7 @@ const EXECUTION_WORKSTYLE = [
   '- 事实、观点和推测分开。不能证实的内容明确写成假设或待核实项，不编造来源、数据或引文；如需查证，可使用当前可用的工具。',
   '- 为每个所选平台分别写出可用的成稿，并遵守对应平台的上下文；可以共用核心判断，但不能只做删减或粘贴。',
   '- 交付前自己完成一次审核：检查核心判断、事实与来源、逻辑、渠道适配、标题与内容是否一致。发现问题先修订再给出最终稿；用简短几行说明你已核对的事项和仍需我确认的取舍。',
-  '- 我会继续在这个会话里发消息调整。请基于前文和已有稿件继续修改，保留仍然有效的内容，不要从头重做；每轮说明改了什么。我确认后，当前版本才是定稿。',
+  '- 我会继续在这个会话里发消息调整。请基于前文和已有稿件继续修改，保留仍然有效的内容，不要从头重做；每轮说明改了什么。全部交付物完成并通过自检后，调用 `creator_studio_execution_complete` 标记完成；未完成时不要调用。',
   '- 回复用简体中文，直接给判断和可用稿件；不要输出与任务无关的工作日志或套话。不要读取或修改与本次创作无关的本地文件或应用数据。',
 ].join('\n');
 
@@ -111,6 +139,8 @@ export function buildBriefPrompt(input: CreationContextInput, options: SkillProm
       '- **篇幅与形态**：正文一般约 800–1600 个中文字（简单任务可更短，多平台或研究型可适当扩展）；字数不是硬指标，不要用工具逐字统计，也不要为凑字数或压字数反复润色。信息密度优先，能用一句话说清就不写两句。用干净 Markdown，正文直接从核心判断或第一节开始：不要重复 title 写成 H1，不要写“以下是任务书”“任务书已按要求…”之类的开场白或交付说明。',
       '- **事实与边界**：只用已有信息；不确定的事实、数字、来源、案例与亲历一律标为待核实或假设，不编造。不要在这一会话里写最终成稿，也不要假装已经执行。',
       '- 已绑定的 Skill 是本次的方法参考：遇到相关取舍时按它做，不要把 Skill 正文整段抄进任务书，也不需要逐条复述所有平台规则。',
+      '- **自包含的 Markdown 任务书**：你的任务书会被保存为一份 Markdown 文件供执行者完整阅读；写清执行所需的上下文，不要只给摘要或依赖本会话才能理解的指代。',
+      generationSkillsBlock(),
       '',
       '### 工作方式',
       '- 信息够就直接给完整任务书，不要用提问拖延；只有会明显改变方向的缺口才先问最多 2–3 个关键问题。能用标注假设继续的，就先给出可执行版本，并在任务书里点出待确认项。',
@@ -119,7 +149,7 @@ export function buildBriefPrompt(input: CreationContextInput, options: SkillProm
       '- 用简体中文，像给同事交代一项真正的创作任务：具体、有判断、可检查。',
       '',
       '### 保存任务书',
-      `- 调用工具 \`${BRIEF_SAVE_TOOL_NAME}\`，传入 title（一行明确的工作标题，能看出主题与切入角度，不要用“任务书”“创作方案”这类泛标题）和 content（完整的 Markdown 正文）。`,
+      `- 调用工具 \`${BRIEF_SAVE_TOOL_NAME}\`，传入 title（一行明确的工作标题，能看出主题与切入角度，不要用“任务书”“创作方案”这类泛标题）和 content（完整的 Markdown 正文）。雕龙阁会把确认后的完整任务书写入供执行者读取的 Markdown 文件；必须保存完整正文，不要只保存摘要。`,
       '- 保存前自检：主心骨是否清楚、是否每个平台都有可交付结果、是否有编造的事实或空话、是否复述了输入；有则先改再存。',
       '- 每次写完或修改完都必须调用工具保存；没有调用工具，我在雕龙阁就看不到最新版。若工具返回失败，按错误修正后重试，不要在未成功时声称已保存。',
       '- 保存成功后回复：“任务书已保存，请回雕龙阁确认或修改，确认后才会启动执行会话。” 对话里可再用一两句点出最值得我拍板的一个取舍，不要复述整份任务书。不要自行启动执行会话，也不要声称已经启动。',
@@ -136,17 +166,42 @@ export function buildBriefSystemPrompt(): string {
     '- 先立住一个核心判断，再围绕它取舍；按任务复杂度组织板块，不要套用固定目录或写空泛套话。',
     '- 核心判断与结构成形后直接保存，不要停在思考或未保存的草稿里。',
     '- 用户提出修改时，只改相关部分并保留仍然成立的内容；改完必须再次调用工具保存最新版。',
+    '- 任务书要自包含，执行者会从 Markdown 文件完整阅读；涉及图像 / 视频 / 音频 / 3D 生成时只点名对应生成 Skill，不展开接口细节。',
     `- 使用 \`${BRIEF_SAVE_TOOL_NAME}\` 保存或更新任务书；这是把任务书交回雕龙阁的唯一方式。`,
     '- 工具返回失败时按错误修正并重试，不要在未成功时声称已保存。',
     '- 无论是否已保存，都明确告诉用户：任务书需要回到雕龙阁确认或修改，确认后才会启动执行会话；不要声称已开始执行，也不要输出最终成稿。',
   ].join('\n');
 }
 
-/** Durable first message for the execution conversation (stage two). */
+/**
+ * Short first message for the execution conversation. The full task brief lives
+ * in a Markdown file on disk; role settings, channel rules and generation
+ * skills are discoverable through DSH and the task brief rather than repeated here.
+ */
 export function buildExecutionPrompt(input: ExecutionContextInput, options: SkillPromptOptions = {}): string {
+  const lines = [
+    '# 开始执行',
+    `请完整阅读任务书文件：\`${input.briefFile}\`\n\n完整读完任务书后，直接按任务书执行；不要重新写任务书，也不要只给提纲或计划。`,
+  ];
+  if (options.nativeSkills) {
+    lines.push('任务书点名使用的 Skill 先调用 DSH 的 `skill` 工具加载，再按其中的方法执行。');
+  } else if (options.skillFilesAvailable) {
+    lines.push('任务书点名使用的 Skill 位于当前工作目录的 `.dsh/skills/<slug>/SKILL.md`；请先读取对应文件并按其中的方法执行。');
+  }
+  if (input.attachments?.length) lines.push(executionAttachmentsBlock(input.attachments));
+  lines.push(`全部交付物完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记本次创作完成；未真正完成前不要调用。`);
+  return lines.join('\n\n');
+}
+
+/**
+ * Last-resort execution prompt when stable Skill folders cannot be written to
+ * the session cwd. It keeps the old self-contained context so execution can
+ * still proceed; the normal DSH path above stays short.
+ */
+export function buildExecutionFallbackPrompt(input: ExecutionFallbackContextInput, options: SkillPromptOptions = {}): string {
   const idea = input.idea.trim();
   return [
-    `# 开始执行\n\n下面是我在雕龙阁已经确认的任务书。请直接按照任务书开始创作，不要再重新产出任务书，也不要只给提纲或计划。`,
+    `# 开始执行\n\n本次已确认的任务书如下（包含全部上下文）。请直接按照任务书开始创作，不要再重新产出任务书，也不要只给提纲或计划。整项任务全部完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记完成。`,
     `## 已确认的任务书\n### ${input.brief.title.trim()}\n${input.brief.content.trim()}`,
     `## 我最初的想法与背景（供对照；如与任务书有出入，以已确认的任务书为准）\n${idea}`,
     ...(input.attachments?.length ? [attachmentsBlock(input.attachments)] : []),

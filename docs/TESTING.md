@@ -1,6 +1,6 @@
-# 测试与验证（v0.7.0）
+# 测试与验证（v0.7.1）
 
-> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [截图 manifest](screenshots/v06-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；v0.7.0 也明确区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.6.2 只改 Host prompt，v0.7.0 只新增 Host 原生 Skill 挂载；两者均未改客户端与样式，视觉证据仍以 v0.6.1 的 17 张截图与 manifest 为基线。
+> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [截图 manifest](screenshots/v06-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；v0.7.1 也明确区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.6.2 只改 Host prompt，v0.7.0 只新增 Host 原生 Skill 挂载，v0.7.1 只补全并修正真实执行 / 回退验证记录（无运行时代码改动）；三者均未改客户端与样式，视觉证据仍以 v0.6.1 的 17 张截图与 manifest 为基线。
 
 ## 1. 一键验证
 
@@ -18,7 +18,18 @@ pnpm verify
 
 单独使用：`pnpm test`（不强制 coverage）、`pnpm design:check`（只跑设计契约）、`pnpm test:coverage`。不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿。
 
-## 2. 本次实测（v0.7.0 原生 Skill 挂载 + v0.6.2 / v0.6.1 历史）
+## 2. 本次实测（v0.7.1 真实执行 / 回退补验 + v0.7.0 原生 Skill 挂载 + v0.6.2 / v0.6.1 历史）
+
+### v0.7.1 真实执行 / 进程重启 / 真实回退补验（2026-12-18 22:07–22:27 Asia/Shanghai，official v0.7.0 包）
+
+- **性质**：在已安装的 official v0.7.0 包上补做真实模型验证；不改运行时代码，v0.7.1 只同步本记录、版本号与设计契约。`pnpm verify`：exit 0；26 test files / 205 tests 全过；覆盖率 Statements 99.16% / Branches 92.43% / Functions 99.45% / Lines 99.54%；bench 9 项全 PASS（未降阈值；dist 与 v0.7.0 相同）。
+- **真实执行到最终稿（原生 ptc）**：DSH 应用进程在当前轮已于 20:50:32 重新启动（`ps -p 51508 -o lstart`；早于 18:51 创建的执行会话、晚于前轮 19:00 的发布安装）。通过雕龙阁「打开执行会话」重开旧会话 `creator-studio-5146…`（显示「已停止 / PTC 模式」），22:07:31 发「从刚才中断处继续…」，22:16:09 `turn/end: completed`：续跑 **8 分 38 秒 / 31 步 / 30 次 `run_code`**（模型反复起草、数长度、压缩与自改，不是省 token 样本；本续跑步级 usage 合计 input 47,546 / output 85,849 tokens，最大上下文 163,410 tokens，累计 cacheRead 3,789,696，仅供量级参考，不是账单）。`.dsh/skills` 的 6 个 stable 目录仍在；重启后 DSH 重新发出 20,861 字符的 `available_skills` catalog，6 个绑定 slug 全在；续跑本身没有再调 `skill`（上次已加载的正文留在上下文摘要中），随后发只读探针，22:27:26–22:27:31 成功 `skill({name:"source-check"})`，回复 `1. 区分事实、观点和推论。`，证明真实 DSH 进程重启后原生 Skill 工具仍可达。
+- **最终稿**：真实执行会话写出并展示 `~/.dsh/creator-studio/sessions/creator-studio-5146…/小红书图文_可验收任务包.md`（11,469 B / 4,417 字符，SHA-256 `7f144001b20dac862a39dd9acdb03b52da66fea2812178ac1cdac063bc389093`）：1 个发布标题 `AI写得快，交付慢？把工单改成验收任务包`、9 张图卡（1 封面 + 8 内页）、20 段正文（不含空白 798 字符，其中汉字 672，含标点）、4 个话题标签。逐项核对：标题实际 20 字符；`### 01`–`09` 齐全；正文在任务书约 500–800 字目标内（按不含空白、含标点）；结尾问题、行动、合成示意标注、无外部引用 / 统计数字 / 提效承诺均符合已确认任务书；模型自审也承认第 07 页信息密集、排版会偏挤。未点「标记完成」，只记录为模型交付了最终稿，不声称用户已验收。
+- **真实不支持 preset 回退（`minimal`）**：从真实 Bot 编辑弹窗把测试副本里 `大模型研究` 的 Agent 改为 `minimal`（弹窗可见 `minimal`；原数据已备份），新想法用 `X thread`：
+  - 任务书会话 `creator-studio-0853…`（UI「极简模式」）：cwd 无 `.dsh/skills`；首条 user message 3,984 字符，是 `## 已绑定的 Skill（stable）` 全文（含 `来源核查` / `母稿结构` / `小红书语感` / `审稿红线` / `封面简报` / `视频分镜` 六个 stable 文件夹），无原生标题、无 `available_skills`；一轮 54.4 秒，调用 1 次 `creator_studio_brief_save`，保存《给 AI 派活，先写「反向完成定义」》（1,737 字符 / 6 个 H2）。
+  - 点「开始创作」后 `creation.execute` 记录 `executionAgentPreset: "minimal"`，执行会话 `creator-studio-3b46…`（UI「极简模式」）：无 `.dsh/skills` 目录；首条 user message 4,890 字符，无原生标题、无 catalog，含六个 stable Skill 全文；32 步 / 29 次 bash 后 `turn/end: completed`（203.9 秒），在会话中交付 4 条 X thread（最终回复 851 字符）；cwd 无产物文件（最终稿在对话里）。这真实走通了非原生 preset 的任务书与执行两条回退路径；只验证了 `minimal`，未验证 `chat` / `cordis`。
+- **模型加载 / 遵循结论（仅本轮样本）**：两次新启的原生会话（任务书 + 执行首次）都在第一步调用 `skill` 加载全部 6 个绑定（任务书 8 次含 2 次复查 + 2 次 `read` references；执行首次 6 次 + 2 次 `read` references）；重启续跑没有重复调用，而是沿用上下文中的已加载内容，探针确认工具仍可用。最终稿满足可核对的格式 / 事实边界 / 平台约束；这是单个真实样本，且任务书和平台本身已写明许多约束，不能把遵循完全归因于 Skill，也不能外推为每次都会加载或遵守。
+- **证据**：`/tmp/cs-v070-followup-evidence.json`、`/tmp/cs-v070-real-exec-final-deliverable.md`、`/tmp/cs-v070-fallback-final-assistant.txt`、`/tmp/cs-v070-post-restart-skill-probe.txt`、`/tmp/cs-v070-dsh-process-evidence.txt`；原始 DSH 日志仍在 `~/.dsh/sessions/…-5146…` 等目录。测试前备份 `/tmp/cs-v070-followup-pre-215515.json`，结束后已恢复原用户数据（SHA-256 前缀 `de0c2ddab8ddd14b`，4 Bot / 7 Skill / 3 平台 / 0 creation / 0 draft），重新安装 official v0.7.0 包并确认空创作页、无测试记录；备份未删。尝试过程留下的孤立测试会话目录 / 文件不删（DSH 会话仍可打开）。
 
 ### v0.7.0 原生 Skill 挂载（2026-12-18 18:55 Asia/Shanghai，Node v25.7.0 / darwin-arm64）
 
@@ -26,11 +37,11 @@ pnpm verify
 - **实现要点**：`launchNative` 在 `resolvePreset` → `makeWorkingDirectory` 后，若 `call.skills` 非空、`agentPresets.inspectCompositions()` 证明 preset 的活动模块同时有 `@deepseek-ai/dsh-skill-filesystem` 与 `@deepseek-ai/dsh-tool-skill`，且 `mountBotSkills(cwd, skills)` 成功，就把首条 prompt 换成「已绑定的 Skill（DSH 原生）」绑定列表 + 「先调用 DSH 的 `skill` 工具加载本次绑定的全部 Skill」要求；同时把 stable 文件夹（`SKILL.md` + references 等全部文本）写到 `<cwd>/.dsh/skills/<slug>/`。任一条件不满足、或存在缺失 stable / 路径越界 / 写入失败时，不创建 / 清理半套挂载并保留原来的 `## 已绑定的 Skill（stable）` 全文 prompt。只写 stable，不写 draft；不改全局 DSH skills；不做使用回执 / 硬门禁 / 新 UI。
 - **真实模型验证（会产生费用）**：macOS / DSH Desktop 0.3.0-rc.2，provider `ark` / model `deepseek-v4-1-flash-261214`；使用用户数据备份 `/tmp/cs-v070-user-backup.json`（4 Bot / 7 Skill / 3 平台 / 0 creation，角色「大模型研究」绑定 6 个 Skill）制作清空 creation 的测试副本；点「生成任务书」使用同一想法（AI 编程未让工程团队交付变快），平台「小红书图文」。
   - **任务书会话**：约 112 秒后一次保存成功，标题 `AI 编程不提速：把工单改成可验收任务包`，正文 2,121 字符 / 1,625 中文字 / 5 个 H2 / 无 H1；UI 显示 1 轮 4 步、175K tok。DSH 会话日志（56 行）：首条 user message 2,717 字符，含 `## 已绑定的 Skill（DSH 原生）`、无旧的 `（stable）` 标题、无 Skill 正文；同一日志有 DSH `available_skills` catalog，6 个绑定 slug 都在；`tool/ptc-dispatch-start` 有 8 次 `skill`（第一步加载全部 `source-check` / `editorial-structure` / `xiaohongshu-voice` / `review-redlines` / `cover-brief` / `video-storyboard`，第二步再加载 `source-check` / `review-redlines` 查 references）+ 2 次 `read` + 1 次 `creator_studio_brief_save`。任务书确实采用了来源核查、审稿红线等 Skill 输出（人工阅读；未做统计式合规评分）。
-  - **执行会话**：点「开始创作」后 1.2 秒 `studio.json` 写入 `executionSessionId`；`<cwd>/.dsh/skills` 有 6 个 slug 的完整 stable 文件夹（`source-check`、`review-redlines` 含 `references/`）。执行会话日志（截至手动停止 54 行）：首条 user prompt 4,009 字符、同样是原生绑定列表、无内联 stable 正文、无完整正文；存在 catalog；`skill` dispatch 6 次（6 个绑定全部），随后 1 次 `bash` 列 references、2 次 `read`；UI 当时显示 1 轮 3 步、用量约 111K tok。**为避免持续费用并保持用户数据干净，在确认原生加载后通过真实窗口「停止生成」中止；没有等到最终稿件，也未点完成 / 归档。**
-  - **插件重载 / 冷恢复**：用 `plugin_manager remove_bundle` → 同一候选包 `install_bundle` 后，真实窗口的旧会话一度显示「会话不可用」；从雕龙阁的「任务书会话」按钮重新打开（DSH 日志追加 `session/end-seed`，进入 turn 2），发一条只读追问「调用 skill 工具加载 source-check，只回复检查顺序第 1 条原文，不要修改或保存任务书」；日志新增 1 次 `skill({name:"source-check"})` dispatch，助手回复 `1. 区分事实、观点和推论。`，studio 中任务书未被改写。这是 **Host bundle reload + 从磁盘恢复旧会话**，没有做整个 DSH 应用进程退出 / 重启，也不把它说成后者。
+  - **执行会话**：点「开始创作」后 1.2 秒 `studio.json` 写入 `executionSessionId`；`<cwd>/.dsh/skills` 有 6 个 slug 的完整 stable 文件夹（`source-check`、`review-redlines` 含 `references/`）。执行会话日志（截至手动停止 54 行）：首条 user prompt 4,009 字符、同样是原生绑定列表、无内联 stable 正文、无完整正文；存在 catalog；`skill` dispatch 6 次（6 个绑定全部），随后 1 次 `bash` 列 references、2 次 `read`；UI 当时显示 1 轮 3 步、用量约 111K tok。**为避免持续费用并保持用户数据干净，在确认原生加载后通过真实窗口「停止生成」中止；初次验证没有等到最终稿件，也未点完成 / 归档（v0.7.1 已在真实进程重启后续跑至最终稿，见上）。**
+  - **插件重载 / 冷恢复**：用 `plugin_manager remove_bundle` → 同一候选包 `install_bundle` 后，真实窗口的旧会话一度显示「会话不可用」；从雕龙阁的「任务书会话」按钮重新打开（DSH 日志追加 `session/end-seed`，进入 turn 2），发一条只读追问「调用 skill 工具加载 source-check，只回复检查顺序第 1 条原文，不要修改或保存任务书」；日志新增 1 次 `skill({name:"source-check"})` dispatch，助手回复 `1. 区分事实、观点和推论。`，studio 中任务书未被改写。这是 **Host bundle reload + 从磁盘恢复旧会话**；整 DSH 进程退出 / 重启后的恢复在 v0.7.1 补验（见上）。
   - **与 v0.6.2 对照（同一想法、同一 Bot / 平台）**：v0.6.2 首条 prompt 4,052 字符且含 stable 全文、1 次 PTC dispatch；v0.7.0 首条 2,717 字符且只列绑定、原生 catalog 因加入 6 个 Skill 从 42,190 增至 43,118 字符，本样本模型因此多做了 skill 加载步骤（2 步 / 108K → 4 步 / 175K）。**原生挂载的收益是标准可发现 / 可用 `skill` 工具加载 / 可追踪，不宣称省总 token。** 注：v0.6.2 对照是 seed 6 Skill，本轮是备份副本 7 Skill（Bot 仍绑定同一组 6 个），并非严格 A/B。
   - **证据与恢复**：候选 tarball `.releases/_tmp/native-skills-spike/wujiaming88-dsh-creator-studio-0.7.0.tgz`（dist 哈希与上列一致）；备份 `~/.dsh/creator-studio/studio.backup-v0.7.0-pre-native-20261218-184151.json` 与 `/tmp/cs-v070-user-backup.json`；结果 `/tmp/cs-v070-real-brief-1.json`、`/tmp/cs-v070-real-exec-aborted.json`、`/tmp/cs-v070-native-session-evidence.json`。验证完成后恢复原用户数据（4 Bot / 7 Skill / 3 平台 / 0 creation / 0 draft，SHA-256 `de0c2ddab8ddd14b...`）。
-  - **未验证 / 残留**：未等真实执行会话产出最终稿（中途主动停止）；未做整 DSH 进程退出再启动；未真实跑 A/B、Skill 作者化 / 发布 / 回滚；未真实跑一个不带 `dsh-tool-skill` 的 preset（回退由单元测试覆盖），未测多平台 / 附件 / 无 Skill / 大文件夹边界；DSH catalog 仍列出用户全局已安装的 skills（并非只列 Bot 绑定），我们靠首条提示显式点名 6 个绑定并要求先加载；模型是否每次都加载 / 遵循不由代码保证，本轮样本的 6/6 加载不能外推。只做原生挂载，不做使用回执 / 硬门禁；没有截图或 UI 变更。
+  - **v0.7.1 补验已覆盖**：真实执行最终稿、真实 DSH 进程重启恢复（含强制 skill 探针）、真实 `minimal` preset 下任务书与执行回退（见上）。**仍未验证 / 残留**：真实 A/B、Skill 作者化 / 发布 / 回滚；真实 `chat` / `cordis` 回退；多平台 / 附件 / 无 Skill / 大文件夹边界；DSH catalog 仍列出用户全局已安装的 skills（并非只列 Bot 绑定），我们靠首条提示显式点名 6 个绑定并要求先加载；模型是否每次都加载 / 遵循不由代码保证，本轮样本的 6/6 加载不能外推。只做原生挂载，不做使用回执 / 硬门禁；没有截图或 UI 变更。
 
 ### v0.6.2 任务书 prompt 补丁（2026-12-18 13:04 Asia/Shanghai，Node v25.7.0 / darwin-arm64）
 
@@ -105,7 +116,7 @@ pnpm verify
 
 ## 4. 真实窗口验收摘要（v0.6.1 视觉基线，历史）
 
-> v0.6.2 / v0.7.0 的真实模型与原生 Skill 验证已在第 2 节记录；本节保留 v0.6.1 的 17 张真实窗口截图与安装证据。UI 与样式在这两版未改，因此仍为当前视觉基线。
+> v0.6.2 / v0.7.0 / v0.7.1 的真实模型与原生 Skill 验证已在第 2 节记录；本节保留 v0.6.1 的 17 张真实窗口截图与安装证据。UI 与样式在这三版未改，因此仍为当前视觉基线。
 
 完整逐页判定、fixture 说明、限制与尚未验证项在 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；逐张内容复核与哈希在 [docs/screenshots/v06-manifest.json](screenshots/v06-manifest.json)。
 

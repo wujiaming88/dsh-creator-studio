@@ -2,7 +2,7 @@
 
 > 验收对象：真实 DSH Desktop 窗口中的 **v0.6.1 最终候选包**（`.releases/_tmp/v061-final/wujiaming88-dsh-creator-studio-0.6.1.tgz`，SHA-256 `8843fc48e51063ad75f6460789182310b2ddf71023736c58dab0be9ffb209288`；与 `pnpm verify` 全绿后的最终构建一致）。环境：macOS / DSH Desktop `0.3.0-rc.2` / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度；原始 CUA 截图 2693×1557，裁掉 DSH 外部侧栏后为 2207×1557。
 >
-> **v0.6.2 / v0.7.0 沿用说明**：v0.6.2 只优化 Host 任务书生成 prompt，v0.7.0 只新增 Host 的 DSH 原生 Skill 挂载与会话 prompt 切换；两者均未改客户端、组件、样式或页面文案，因此本页的 v0.6.1 真实窗口验收与 17 张截图 / manifest 仍是当前视觉基线，没有伪称重拍。真实模型与原生 Skill 验证记录见 [docs/TESTING.md](TESTING.md)。
+> **v0.6.2 / v0.7.0 / v0.7.1 沿用说明**：v0.6.2 只优化 Host 任务书生成 prompt，v0.7.0 只新增 Host 的 DSH 原生 Skill 挂载与会话 prompt 切换，v0.7.1 只补全真实执行与回退验证记录；三者均未改客户端、组件、样式或页面文案，因此本页的 v0.6.1 真实窗口验收与 17 张截图 / manifest 仍是当前视觉基线，没有伪称重拍。真实模型与原生 Skill 验证记录见 [docs/TESTING.md](TESTING.md)。
 >
 > **证据索引**：[v06-manifest.json](screenshots/v06-manifest.json)（`version: 0.6.1`）逐张登记页面 / 状态、数据来源、人工内容复核摘要、宽高与 SHA-256。17 张图均已逐张用 `read_image` 人工核对，确认画面是雕龙阁当前页面对应状态，不含 DSH 外部侧栏的私人会话或账号内容。哈希只用于防止复核后被替换；不能单独证明画面语义正确。
 >

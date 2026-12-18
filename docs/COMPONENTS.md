@@ -1,0 +1,163 @@
+# 雕龙阁 UI Kit · 组件与控件复用规范
+
+> 版本：v0.6.1（基于 v0.6.0 的暖纸与墨绿风格固化）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+
+## 1. 为什么固化、固化在哪里
+
+v0.6.0 重做了视觉与交互，但控件当时仍由页面里重复的 JSX 拼装。v0.6.1 把通用控件收进 **UI kit**，现有创作页与管理页全部迁移；目标是让新页面默认就长得对、交互对，不靠复制旧页面。
+
+```text
+src/client/ui-kit.tsx     组件实现（通过注入的 React 创建 hooks）
+src/client/core.tsx       数据辅助 + createUiKit 聚合入口
+src/client/pages-*.tsx    只做页面组合与领域控件（Skill 列表项 / 文件树 / 上传选择卡 / A/B 输出）
+src/client/styles.ts      token（顶部）+ 组件样式（v0.6 层 + v0.6.1 kit 适配层）
+test/client-ui-kit.test.tsx      组件变体、状态、可访问性回归
+test/ui-kit-contract.test.ts     页面不得绕过 kit 重新拼原子类 / 原生表单控件
+docs/COMPONENTS.md        本文件
+```
+
+**怎么用：** 页面工厂签名保持 `(React, core)`，从 `core` 解构组件即可；不要从 `ui-kit.tsx` 单独 new 一套 React 运行时。
+
+```tsx
+export function createExamplePages(React: any, core: any) {
+  const {
+    PageHeading, SectionHeader, Card, Button, IconButton, Badge,
+    Field, TextInput, SegmentedControl, EmptyState, Notice,
+  } = core;
+
+  return function ExamplePage() {
+    return (
+      <div className="cs-page cs-examplePage">
+        <PageHeading
+          title="示例"
+          description="一行短说明，解释这一页做什么。"
+          actions={<Button variant="primary" icon="plus" onClick={() => openCreate()}>新建</Button>}
+        />
+        <Notice>没有可用模型时，用一句原因 + 一个低优先级的出路。</Notice>
+        <Card as="section" className="cs-exampleCard">
+          <SectionHeader title="最近" actions={<Badge tone="success">已保存</Badge>} />
+          <Field label="名称" hint="给用户看的名字">
+            <TextInput value={name} onChange={event => setName(event.target.value)} aria-label="名称" />
+          </Field>
+          <Button icon="check" loading={saving} loadingLabel="正在保存…" onClick={save}>保存</Button>
+          <IconButton icon="trash" tone="danger" label="删除示例" onClick={() => setConfirmOpen(true)} />
+        </Card>
+        <EmptyState icon="file" title="还没有示例" description="创建后会出现在这里。" />
+      </div>
+    );
+  };
+}
+```
+
+## 2. 规则速览
+
+1. **原子控件只从 kit 取。** 页面里不得再出现 `cs-btn` / `cs-iconBtn` / `cs-input` / `cs-textarea` / `cs-select` / `cs-field` 等原子类或裸的 `input / textarea / select`。需要新控件先改 kit，再加测试与本文。
+2. **页面专属布局留在页面。** `.cs-page`、`.cs-roleGrid`、`.cs-skillLayout`、`.cs-briefReview` 这类布局 / 领域类仍可由页面组合；原子样式不能复制。
+3. **只消费语义变体。** `Button` 用 `variant` / `size`；`IconButton` 用 `tone`；`Notice` 用 `tone`；`EmptyState` 用 `inline`。不要用 `style` 或新 className 重造颜色、圆角、阴影。
+4. **上下文修饰类允许但不滥用。** 例如头像 / 编辑按钮的 `.cs-roleEdit`、记录行 icon 的 `.cs-sessionIconBtn`、composer 的 `.cs-draftSave` / `.cs-composerSend`、`.cs-quietBtn`、`.cs-attachBtn`、`.cs-attachmentRemove` 只处理布局或紧凑尺寸。**不要**在 className 里塞 `--primary`、新颜色、新圆角。
+5. **一屏一个主任务、一个主按钮。** 同屏只留一个 `variant="primary"` 作为用户下一步；其他动作按层级降为 `secondary` / `quiet`；破坏性操作才用 `danger`。
+6. **可访问性是组件 API 的一部分。** 仅图标按钮必须给 `label`；表单控件用 `Field` 包住（或已有 `aria-label`）；切换用 `aria-pressed`、开关用 `role="switch"`；错误用 `role="alert"`、加载与提示用 `role="status"`；不能删掉 focus 环。
+7. **v0.6 的审美是基线。** 暖纸与墨绿、衬线标题 400、220px 暖炭侧栏、浅纸卡 + 淡阴影、10px 控件圆角、40px 主控件、浅纸弹窗与 fixed footer。新组件默认继承这些，不另开视觉风格。
+
+## 3. 组件目录
+
+### 3.1 版面与容器
+
+| 组件 | 关键 props | 用途 / 约定 | 产出类名（勿绕过组件手写） |
+| --- | --- | --- | --- |
+| `PageHeading` | `title`（必填）、`description?`、`actions?` | 每个页面唯一主标题。`description` 只写一行短说明，不写教程；`actions` 放页面级动作（通常一个主按钮 + 一个次按钮）。 | `.cs-viewHead` / `.cs-viewTitle` / `.cs-viewSub` / `.cs-headActions` |
+| `SectionHeader` | `title`、`actions?`、`className?` | 页内分区标题（如「创作记录」）；`actions` 放筛选器或小型次操作，不放主 CTA。 | `.cs-sectionHead` / `.cs-sectionTitle` |
+| `Card` | `as?`（默认 `article`）、`className?`、其原生属性 | 纸张卡面基元；默认带暖纸底、发丝边、14px 圆角与 low shadow。用 `className` 接具体卡片的排版类（如 `.cs-roleCard`、`.cs-channelCard`、`.cs-briefReview`、`.cs-sessionList`、`.cs-card`）。弹窗里的密集内嵌块（如 A/B 结果卡）继续用页面类，不必强行套 Card。 | `.cs-surface` + 页面类 |
+| `EmptyState` | `icon?`、`title?`、`description?`、`inline?`、`children?` | 真正没有对象时使用。`inline` 用于弹窗内部；`children` 放失败原因等附加说明。页内一行短空文案仍可用页面 `.cs-recordEmpty`。 | `.cs-empty` / `.cs-empty--inline` / `.cs-emptyIcon` / `.cs-emptyTitle` / `.cs-emptyText` |
+| `FormGrid` | `children`、`className?` | 两列表单行（<=860px 单列）；放两个 `Field`。 | `.cs-formGrid` |
+
+### 3.2 动作控件
+
+| 组件 | 关键 props | 用途 / 约定 |
+| --- | --- | --- |
+| `Button` | `variant`: `'primary' \| 'secondary' \| 'quiet' \| 'danger'`（默认 `secondary`）；`size`: `'md' \| 'sm'`；`icon?` / `iconAfter?`（Icon 名）；`iconSize?`；`loading?`；`loadingLabel?`；`disabled?`；`type`（默认 `button`）；`className?`；其余原生 button 属性透传 | **primary** 墨绿实心，一屏一个主行动；**secondary** 纸底描边（取消 / 普通动作）；**quiet** 透明，仅低权重动作（清空、保存草稿、任务书会话、记录里的次操作）；**danger** 错误色描边，用于已确认的删除。`loading` 会禁用按钮、前导 icon 换成 spinner、并用 `loadingLabel` 替换文字；`iconAfter` 在 loading 时隐藏。`type="submit"` 用于弹窗表单提交。 |
+| `IconButton` | `icon`（必填）、`label`（必填，作为 `aria-label`）、`title?`（默认同 label）、`tone`: `'default' \| 'danger'`、`iconSize?`（默认 14）、`className?`、原生 button 属性 | 仅图标按钮。语义是「删除」时用 `tone="danger"`；`label` 要带对象名（如 `编辑 大模型研究` / `归档：任务标题`）；`title` 可更短（悬停提示如「归档」）。`disabled` + `title` 解释为何不可用。上下文紧凑尺寸用 `.cs-sessionIconBtn`、`.cs-roleEdit` 等修饰类。 |
+| `SegmentedControl` | `ariaLabel`（必填）、`value`、`onChange(value)`、`items: [{ value, label, count? }]`、`variant`: `'pill' \| 'compact' \| 'tabs'`（默认 `pill`）、`className?` | 原生 `<button aria-pressed>` 分段切换。`pill`：视图切换（如待确认 / 新创作），可带计数；`compact`：带计数的筛选（当前 / 已归档 / 全部）；`tabs`：多个待确认任务书之间的胶囊切换。`value` 必须唯一；切换不会重置页面其他输入状态，调用方自己保证。 |
+
+按钮禁用与 loading：`Button` 在 `loading` 时自动 `disabled` 与 `aria-busy`，调用方仍可传自己的 `disabled` 条件（例如表单未填）。不要手写 spinner 在按钮里；需要不同加载文案时传 `loadingLabel`。
+
+### 3.3 展示、标识与反馈
+
+| 组件 | 关键 props | 用途 / 约定 |
+| --- | --- | --- |
+| `Badge` | `tone`: `neutral` / `success` / `warning` / `danger` / `info` 等；`children` | 状态、阶段、草稿标记。始终「色 + 文字」双编码；不给普通装饰使用。 |
+| `Chip` | `small?`、`dot?`、`tone?`（平台色）、`className?`、原生 span 属性 | 静态胶囊标签。`dot` 与 `tone` 同时用于平台点；最多一处用平台原始色。不可点击的标签不要伪装成按钮。 |
+| `ChannelChip` | `channel`（name / color）、`small?` | 平台静态标签的领域封装，等价于 `<Chip small={small} tone={channel.color} dot>{channel.name}</Chip>`。 |
+| `RoleAvatar` | `role`（至少 name）、`size`: `'sm' \| 'big' \| 'role'` | 首字圆形头像，颜色由名称派生；`aria-label` = role.name。 |
+| `Switch` | `checked`、`onChange(next)`、`label`、`disabled?` | 二元设置（如 DSH 评审）。原生 button + `role="switch"` + `aria-checked`；label 必须可见。 |
+| `Spinner` | `size?`（默认 14） | 纯视觉 spinner，无文字时可放在已带 `role="status"` 的容器内。不要单独作为加载反馈而不给文字。 |
+| `InlineLoading` | `label`、`className?` | 行内加载（读取模型目录 / 校验上传）；自带 `role="status"` 与 spinner + 短句。 |
+| `InlineError` | `children`、`className?` | 表单 / 附件 / 上传的错误文案，`role="alert"`；错误原因用中文、可理解，不静默吞错。 |
+| `Notice` | `tone`: `'warn' \| 'info'`（默认 warn）、`icon?`、`action?`、`children` | 页内提示条（如未选模型）；一个提示只讲一件事，`action` 一般是一个 `size="sm"` 的次按钮。默认 warn 用 alert icon；`info` 可自选 icon。不要放长教程或多颗按钮。 |
+
+### 3.4 表单控件
+
+| 组件 | 关键 props | 用途 / 约定 |
+| --- | --- | --- |
+| `Field` | `label?`、`hint?`、`children`、`className?` | 单个控件的 `<label>` 外壳。可见 `label` + 控件 + 可选 `hint`。短标题（如任务书标题）可只给控件 `aria-label` 而 `label` 留空，但必须保留可访问名。 |
+| `FieldGroup` | `label?`、`children`、`className?` | 多个控件的字段组（例如 Skill 多选卡）；用 `<div class="cs-field">`，不把一组 checkbox 包进 `<label>`。 |
+| `TextInput` | 原生 input 属性；`className?` | 单行输入。默认 class `.cs-input`；在具体场景可追加 `.cs-briefTitleInput` 等排版修饰类；`aria-label` 用于与可见 label 不同的精确可访问名。 |
+| `TextArea` | 原生 textarea 属性；`className?` | 多行输入（任务书正文 / 平台说明 / 领域设定 / A/B 任务），默认 `.cs-textarea`；高度用 `style.minHeight` 或场景类，不另造边框。 |
+| `Select` | 原生 select 属性；`children` options；`className?` | 选项选择（Bot、Agent、模型服务 / 模型、A/B 版本）。原生语义优先，不用自绘 dropdown；`aria-label` 给精确名称。 |
+| `FileInput` | `label`（必填，作为 aria-label）、`inputRef`、其余原生 file 属性 | 隐藏的原生文件选择器（`.cs-fileInput`）。点击触发由调用方的可见 `Button` / 上传选择卡负责；`inputRef` 兼容现有 ref 用法。 |
+
+所有输入都保留 focus 环与可读对比度；`disabled` 状态必须明显降权；错误用 `InlineError` 就近呈现。新增表单时优先 `Field` + `TextInput / TextArea / Select`，不要直接写 `<input className="cs-input">`。
+
+### 3.5 弹窗与确认
+
+| 组件 | 关键 props | 用途 / 约定 |
+| --- | --- | --- |
+| `Modal` | `title`、`subtitle?`、`onClose`、`children`、`footer?`、`onSubmit?`、`wide?` | 唯一对话框基元。`role="dialog"` + `aria-modal` + `aria-labelledby`；Esc / 点击遮罩关闭；Tab 焦点圈定；关闭后焦点归还。`wide` 用于复杂编辑（Bot 编辑、A/B 等，840px）。`children` 落在唯一滚动 body，`footer` 固定不覆盖。带 `onSubmit` 时自动用 form 包裹，footer 内主按钮用 `type="submit"`。 |
+| `ConfirmDialog` | `title`、`message`、`confirmLabel?`（默认「确认删除」）、`onCancel`、`onConfirm` | 删除 / 不可恢复动作的确认。基于 `Modal` + 纸底取消 + `danger` 主按钮。确认后由调用方决定关闭与结果；写失败时弹窗留在原地并给错误反馈。 |
+
+## 4. 领域组合：仍然是页面自己的部分
+
+以下模式不是“没迁移”，而是领域语义强、组合布局特殊，继续放在页面文件中；它们应使用 kit 原子作为内部零件，不要复制一套通用按钮：
+
+- **Skill 列表项 / Skill 文件树**：`.cs-skillItem`、`.cs-skillFileButton` 的选中态与树结构；按钮本身是 bespoke 可切换控件，靠 `aria-pressed`。
+- **Skill 多选卡**：`.cs-skillPick`（checkbox + 两行说明 + stable / draft 状态）放在 `FieldGroup` 内，是领域数据展示卡片而不是通用 Button。
+- **上传选择卡**：`.cs-uploadChoice` 两张卡片（ZIP / 文件夹）带图标 + 标题 + 辅助说明；用 `Button` 会破坏卡片的双行布局。
+- **A/B 输出 / 评审面板**：`.cs-compareCard`、`.cs-judgePanel` 展示模型输出与评分，不是卡面基元 `Card` 的 shadow 规格。
+- **应用外壳导航 / 品牌 / toast**：侧栏 `cs-brand`、`cs-navItem` 与 toast 是 shell 级专属元素；只保留现有样式，不升级为通用 Button。加载错误里的重试按钮使用 kit `Button`。
+
+当某段页面 JSX 同时满足「跨页面使用 + 有独立交互语义 + 可以只靠现有 token 表达」时，就把它从页面提升进 UI kit，并同步本文与测试。
+
+## 5. 上下文修饰类（允许的 className）
+
+以下 className 只负责**位置与局部尺寸**，不改变组件语义颜色；由页面传入 kit 组件是预期用法：
+
+| 场景 | className | 作用 |
+| --- | --- | --- |
+| Bot 卡编辑 icon | `cs-roleEdit` | 推到卡片右上，微调负边距 |
+| 记录行动作 icon | `cs-sessionIconBtn` | 30px 紧凑方形，悬停才提亮 |
+| 平台卡动作 icon | 由 `.cs-channelActions .cs-iconButton` 上下文控制 | 32px；无需额外 className |
+| 弹窗关闭 | `cs-modalClose`（由 Modal 内部使用） | 34px，浅纸 hover |
+| composer 保存草稿 | `cs-draftSave` | 透明静默，高度对齐主按钮 |
+| composer 清空 | `cs-quietBtn` | 28px 文字按钮 |
+| composer 生成任务书 | `cs-composerSend` | 40px 墨绿主按钮，窄屏可伸展 |
+| composer 附件 | `cs-attachBtn` | 36px 描边按钮 |
+| composer 附件移除 | `cs-attachmentRemove` | 24px 圆形紧凑 icon |
+| 页面堆叠 / 文案宽度 | 页面 `.cs-*Page` / `.cs-briefEditor` 等 | 只调布局或字号，不改 token 与颜色 |
+
+规范提醒：上面这些修饰类由 `styles.ts` 的 v0.6 / v0.6.1 层统一维护。新增上下文类前先问「它能不能用已有 className 或组件 prop 表达」；不能就把规则写进 `docs/COMPONENTS.md` 与 CSS / 契约测试。
+
+## 6. 扩展组件检查清单
+
+- [ ] 先找 `ui-kit.tsx` 是否已有同语义组件；优先加变体，而不是复制另一个组件。
+- [ ] 只用 `--cs-*` token；圆角 / 字重 / 色值对齐 [DESIGN.md](../DESIGN.md)。不新增第二套按钮或弹窗。
+- [ ] API 覆盖：默认、hover、focus-visible、disabled、loading / 空 / 错误（如适用）；loading 自动禁用。
+- [ ] 可访问：原生 button / input / select；仅图标有 `aria-label` + `title`；toggle 用 `aria-pressed`；Switch 用 `aria-checked`；错误 `role="alert"`；状态 `role="status"`。
+- [ ] 迁移现有页面中重复的同类写法；页面里不得留原子类手拼。
+- [ ] 加 `test/client-ui-kit.test.tsx` 分支测试；确保 `test/ui-kit-contract.test.ts` 仍然通过；必要时更新 `test/design-contract.test.ts`。
+- [ ] 更新本文 + DESIGN.md 的组件章节；在真实 DSH 窗口重拍受影响页面并更新 UI-ACCEPTANCE / manifest。
+- [ ] `pnpm verify` 全绿后才算完成。
+
+## 7. 版本记录
+
+- **v0.6.1**：建立 `ui-kit.tsx`，新增 `Button` / `IconButton` / `Card` / `Chip` / `FieldGroup` / `FormGrid` / `TextInput` / `TextArea` / `Select` / `FileInput` / `SegmentedControl` / `Notice` / `InlineError` / `InlineLoading` / `EmptyState` / `SectionHeader` / `Spinner` / `ConfirmDialog`；把原 `core.tsx` 的 `Icon` / `Badge` / `RoleAvatar` / `ChannelChip` / `Switch` / `PageHeading` / `Field` / `Modal` 一并迁入；创作页、管理页与 shell 重试按钮迁移；加入页面不得绕过 kit 的静态契约。无视觉重设计。
+- **v0.6.0**：暖纸与墨绿设计系统、互斥创作视图、浅纸弹窗与管理页重做；本 kit 冻结其视觉 / 交互基线。

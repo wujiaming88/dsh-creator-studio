@@ -1,0 +1,280 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createClientPlugin } from '../src/client/factory';
+
+const ui = createClientPlugin(React);
+const C = ui.__components;
+
+afterEach(cleanup);
+
+describe('UI kit · Button and IconButton', () => {
+  it('maps button variants, sizes, icon slots and loading to the v0.6 control contract', () => {
+    const onClick = vi.fn();
+    const { rerender } = render(
+      <C.Button
+        variant="primary"
+        size="sm"
+        icon="plus"
+        iconSize={17}
+        iconAfter="arrowRight"
+        className="extra"
+        type="submit"
+        aria-label="提交创作"
+        onClick={onClick}
+      >
+        开始
+      </C.Button>,
+    );
+    const primary = screen.getByRole('button', { name: '提交创作' });
+    expect(primary.getAttribute('type')).toBe('submit');
+    expect(primary.className).toBe('cs-btn cs-btn--primary cs-btn--sm extra');
+    const icons = primary.querySelectorAll('svg');
+    expect(icons).toHaveLength(2);
+    expect(icons[0].getAttribute('width')).toBe('17');
+    fireEvent.click(primary);
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    rerender(<C.Button variant="quiet" loading loadingLabel="正在保存…" icon="check" iconAfter="arrowRight">保存</C.Button>);
+    const quiet = screen.getByRole('button', { name: '正在保存…' });
+    expect(quiet.className).toBe('cs-btn cs-btn--subtle');
+    expect(quiet.getAttribute('aria-busy')).toBe('true');
+    expect((quiet as HTMLButtonElement).disabled).toBe(true);
+    expect(quiet.querySelectorAll('svg')).toHaveLength(0);
+    expect(quiet.querySelector('.cs-spinner')).toBeTruthy();
+    fireEvent.click(quiet);
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    rerender(<C.Button variant="danger" icon="trash" loading>删除</C.Button>);
+    const danger = screen.getByRole('button', { name: '删除' });
+    expect(danger.className).toBe('cs-btn cs-btn--danger');
+    expect(danger.querySelector('svg')).toBeNull();
+    expect(danger.querySelector('.cs-spinner')).toBeTruthy();
+
+    rerender(<C.Button type="button">普通</C.Button>);
+    const plain = screen.getByRole('button', { name: '普通' });
+    expect(plain.className).toBe('cs-btn');
+    expect(plain.getAttribute('type')).toBe('button');
+    expect(plain.querySelector('svg')).toBeNull();
+    fireEvent.click(plain);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires an accessible label for icon-only buttons and supports danger tone', () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<C.IconButton icon="edit" label="编辑来源核查" onClick={onClick} />);
+    const button = screen.getByRole('button', { name: '编辑来源核查' });
+    expect(button.className).toBe('cs-iconButton');
+    expect(button.getAttribute('title')).toBe('编辑来源核查');
+    expect(button.querySelector('svg')).toBeTruthy();
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    rerender(<C.IconButton icon="trash" label="删除来源核查" title="删除这个 Skill" tone="danger" iconSize={18} className="extra" disabled onClick={onClick} />);
+    const danger = screen.getByRole('button', { name: '删除来源核查' });
+    expect(danger.className).toBe('cs-iconButton cs-iconButton--danger extra');
+    expect(danger.getAttribute('title')).toBe('删除这个 Skill');
+    expect(danger.querySelector('svg')?.getAttribute('width')).toBe('18');
+    expect((danger as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(danger);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('UI kit · surfaces and labels', () => {
+  it('renders Card semantics and Chip tones / dots', () => {
+    const { container } = render(
+      <div>
+        <C.Card className="custom-card">文章卡</C.Card>
+        <C.Card as="section" className="section-card">区块卡</C.Card>
+        <C.Chip small dot tone="#aabbcc">带点标签</C.Chip>
+        <C.Chip>纯文本标签</C.Chip>
+      </div>,
+    );
+    const article = screen.getByText('文章卡');
+    expect(article.tagName).toBe('ARTICLE');
+    expect(article.className).toBe('cs-surface custom-card');
+    const section = screen.getByText('区块卡');
+    expect(section.tagName).toBe('SECTION');
+    expect(section.className).toBe('cs-surface section-card');
+    const chips = Array.from(container.querySelectorAll('.cs-chip')) as HTMLElement[];
+    expect(chips).toHaveLength(2);
+    expect(chips[0].className).toBe('cs-chip cs-chip--sm');
+    expect(chips[0].style.getPropertyValue('--cs-tone')).toBe('#aabbcc');
+    expect(chips[0].querySelector('.cs-chipIcon')).toBeTruthy();
+    expect(chips[1].className).toBe('cs-chip');
+    expect(chips[1].querySelector('.cs-chipIcon')).toBeNull();
+    expect(chips[1].style.getPropertyValue('--cs-tone')).toBe('');
+  });
+
+  it('wraps Button feedback, empty states and section headings consistently', () => {
+    const { container } = render(
+      <div>
+        <C.Notice action={<button type="button">去选择</button>}>缺少模型</C.Notice>
+        <C.Notice tone="info" icon="check" className="info-note">已就绪</C.Notice>
+        <C.InlineError>上传失败</C.InlineError>
+        <C.InlineLoading label="读取模型目录…" />
+        <C.EmptyState icon="skill" title="还没有 Skill" description="上传一个试试">附加说明</C.EmptyState>
+        <C.EmptyState inline title="内联空态" />
+        <C.SectionHeader title="创作记录" className="extra-head" actions={<span>筛选器</span>} />
+      </div>,
+    );
+    const notices = Array.from(container.querySelectorAll('.cs-inlineNotice')) as HTMLElement[];
+    expect(notices[0].className).toBe('cs-inlineNotice cs-inlineNotice--warn');
+    expect(notices[0].getAttribute('role')).toBe('status');
+    expect(notices[0].querySelector('svg')).toBeTruthy();
+    expect(notices[1].className).toBe('cs-inlineNotice info-note');
+    expect(notices[1].querySelector('svg')).toBeTruthy();
+    const error = screen.getByRole('alert');
+    expect(error.className).toBe('cs-uploadError');
+    expect(error.textContent).toBe('上传失败');
+    const loading = container.querySelector('.cs-inlineLoading');
+    expect(loading?.getAttribute('role')).toBe('status');
+    expect(loading?.textContent).toContain('读取模型目录…');
+    const empties = Array.from(container.querySelectorAll('.cs-empty')) as HTMLElement[];
+    expect(empties[0].querySelector('.cs-emptyIcon')).toBeTruthy();
+    expect(empties[0].querySelector('.cs-emptyTitle')?.textContent).toBe('还没有 Skill');
+    expect(empties[0].querySelector('.cs-emptyText')?.textContent).toBe('上传一个试试');
+    expect(empties[0].textContent).toContain('附加说明');
+    expect(empties[1].className).toBe('cs-empty cs-empty--inline');
+    expect(screen.getByRole('heading', { level: 2, name: '创作记录' })).toBeTruthy();
+    expect(container.querySelector('.cs-sectionHead.extra-head')?.textContent).toContain('筛选器');
+  });
+});
+
+describe('UI kit · form controls', () => {
+  it('composes Field / FormGrid with TextInput, TextArea and Select', () => {
+    const onInput = vi.fn();
+    const onArea = vi.fn();
+    const onSelect = vi.fn();
+    const { container } = render(
+      <C.FormGrid className="extra-grid">
+        <C.Field label="名称" hint="给用户看的名字">
+          <C.TextInput value="来源核查" onChange={onInput} aria-label="名称输入" />
+        </C.Field>
+        <C.Field label="说明">
+          <C.TextArea value="正文" onChange={onArea} aria-label="说明输入" />
+        </C.Field>
+        <C.Field label="选项">
+          <C.Select value="b" onChange={onSelect} aria-label="选择选项">
+            <option value="a">A</option>
+            <option value="b">B</option>
+          </C.Select>
+        </C.Field>
+        <C.FieldGroup label="Skill">
+          <label><input type="checkbox" aria-label="绑定 Skill" /></label>
+        </C.FieldGroup>
+      </C.FormGrid>,
+    );
+    expect(container.querySelector('.cs-formGrid.extra-grid')).toBeTruthy();
+    const input = screen.getByRole('textbox', { name: '名称输入' });
+    expect(input.className).toBe('cs-input');
+    fireEvent.change(input, { target: { value: '新的名称' } });
+    expect(onInput).toHaveBeenCalledTimes(1);
+    const textarea = screen.getByRole('textbox', { name: '说明输入' });
+    expect(textarea.className).toBe('cs-textarea');
+    fireEvent.change(textarea, { target: { value: '新的正文' } });
+    expect(onArea).toHaveBeenCalledTimes(1);
+    const select = screen.getByRole('combobox', { name: '选择选项' });
+    expect(select.className).toBe('cs-select');
+    fireEvent.change(select, { target: { value: 'a' } });
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('给用户看的名字')).toBeTruthy();
+    const groups = Array.from(container.querySelectorAll('.cs-field')) as HTMLElement[];
+    expect(groups).toHaveLength(4);
+    expect(groups[3].tagName).toBe('DIV');
+    expect(groups[3].textContent).toContain('Skill');
+    expect(screen.getByRole('checkbox', { name: '绑定 Skill' })).toBeTruthy();
+  });
+
+  it('renders a hidden file input with accessible name and forwarded ref', () => {
+    const ref = React.createRef<HTMLInputElement>();
+    const { container } = render(
+      <C.FileInput label="选择 Skill ZIP 文件" inputRef={ref} type="file" accept=".zip" className="extra-file" disabled />,
+    );
+    const input = container.querySelector('input') as HTMLInputElement;
+    expect(ref.current).toBe(input);
+    expect(input.className).toBe('cs-fileInput extra-file');
+    expect(input.getAttribute('aria-label')).toBe('选择 Skill ZIP 文件');
+    expect(input.getAttribute('accept')).toBe('.zip');
+    expect(input.disabled).toBe(true);
+  });
+});
+
+describe('UI kit · segmented control and confirm dialog', () => {
+  it('renders the three segmented variants with aria-pressed and count badges', () => {
+    const onChange = vi.fn();
+    const items = [
+      { value: 'review', label: '待确认', count: 2 },
+      { value: 'compose', label: '新创作' },
+    ];
+    const { rerender, container } = render(
+      <C.SegmentedControl ariaLabel="创作视图" value="review" onChange={onChange} items={items} />,
+    );
+    expect(screen.getByRole('group', { name: '创作视图' })).toBeTruthy();
+    const first = screen.getByRole('button', { name: '待确认2' });
+    expect(first.className).toBe('cs-createMode cs-createMode--active');
+    expect(first.getAttribute('aria-pressed')).toBe('true');
+    expect(first.querySelector('.cs-createModeCount')?.textContent).toBe('2');
+    expect(screen.getByRole('button', { name: '新创作' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: '新创作' }));
+    expect(onChange).toHaveBeenLastCalledWith('compose');
+
+    rerender(
+      <C.SegmentedControl
+        ariaLabel="筛选创作记录"
+        variant="compact"
+        value="archived"
+        onChange={onChange}
+        items={[
+          { value: 'current', label: '当前', count: 0 },
+          { value: 'archived', label: '已归档', count: 1 },
+        ]}
+      />,
+    );
+    const filter = screen.getByRole('button', { name: /^已归档/ });
+    expect(filter.className).toBe('cs-recordFilter cs-recordFilter--active');
+    expect(filter.querySelector('.cs-recordCount')?.textContent).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: /^当前/ }));
+    expect(onChange).toHaveBeenLastCalledWith('current');
+
+    rerender(
+      <C.SegmentedControl
+        ariaLabel="待确认任务书列表"
+        variant="tabs"
+        value="one"
+        onChange={onChange}
+        items={[{ value: 'one', label: '第一份' }, { value: 'two', label: '第二份' }]}
+      />,
+    );
+    expect(container.querySelector('.cs-briefTabs')).toBeTruthy();
+    const tab = screen.getByRole('button', { name: '第一份' });
+    expect(tab.className).toBe('cs-briefTab cs-briefTab--active');
+    expect(tab.querySelector('span')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '第二份' }));
+    expect(onChange).toHaveBeenLastCalledWith('two');
+  });
+
+  it('renders the shared ConfirmDialog with cancel and danger actions', () => {
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <C.ConfirmDialog
+        title="删除创作记录"
+        message="只删除雕龙阁里的这条记录。"
+        confirmLabel="删除记录"
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      />,
+    );
+    expect(screen.getByRole('dialog', { name: '删除创作记录' })).toBeTruthy();
+    expect(screen.getByText('只删除雕龙阁里的这条记录。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    const confirm = screen.getByRole('button', { name: '删除记录' });
+    expect(confirm.className).toBe('cs-btn cs-btn--danger');
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});

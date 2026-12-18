@@ -46,7 +46,11 @@ function attachmentIcon(attachment: CreationAttachment): string {
 
 export function createCreatePages(React: any, core: any) {
   const { useState, useEffect, useRef } = React;
-  const { Icon, Badge, RoleAvatar, ChannelChip, PageHeading, Modal } = core;
+  const {
+    Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, PageHeading,
+    Button, IconButton, Card, Field, TextInput, TextArea, Select, FileInput,
+    SegmentedControl, Notice, InlineError, SectionHeader, ConfirmDialog,
+  } = core;
 
   function BriefReview({ creation, channels, modelReady, runAction, onOpenSession, onNavigate }: any) {
     const brief = creation.brief;
@@ -74,7 +78,7 @@ export function createCreatePages(React: any, core: any) {
     }
 
     return (
-      <section className="cs-briefReview" id="cs-brief-review" aria-label="待确认任务书">
+      <Card as="section" className="cs-briefReview" id="cs-brief-review" aria-label="待确认任务书">
         <div className="cs-briefTop">
           <div className="cs-briefWho">
             <Badge tone="warning">待确认</Badge>
@@ -85,40 +89,38 @@ export function createCreatePages(React: any, core: any) {
                 const channel = channels.find((item: ChannelPack) => item.id === id);
                 return channel
                   ? <ChannelChip key={id} channel={channel} small />
-                  : <span className="cs-chip cs-chip--sm" key={id}>{creation.channelNames[index] ?? '平台'}</span>;
+                  : <Chip key={id} small>{creation.channelNames[index] ?? '平台'}</Chip>;
               })}
             </div>
           </div>
         </div>
 
         {!modelReady ? (
-          <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
-            <Icon name="alert" size={15} />
-            <span>选择文本模型后才能开始。</span>
-            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('config')}>去选择</button>
-          </div>
+          <Notice action={<Button size="sm" onClick={() => onNavigate?.('config')}>去选择</Button>}>
+            选择文本模型后才能开始。
+          </Notice>
         ) : null}
 
-        <label className="cs-field">
-          <input
-            className="cs-input cs-briefTitleInput"
+        <Field>
+          <TextInput
+            className="cs-briefTitleInput"
             value={title}
             onChange={(event: any) => setTitle(event.target.value)}
             aria-label="任务书标题"
             maxLength={120}
             placeholder="这次创作要解决的核心问题"
           />
-        </label>
+        </Field>
 
-        <label className="cs-field">
-          <textarea
-            className="cs-textarea cs-briefEditor"
+        <Field>
+          <TextArea
+            className="cs-briefEditor"
             value={content}
             onChange={(event: any) => setContent(event.target.value)}
             aria-label="任务书正文"
             placeholder="任务书正文"
           />
-        </label>
+        </Field>
 
         <details className="cs-briefIdea">
           <summary>原始想法</summary>
@@ -139,26 +141,28 @@ export function createCreatePages(React: any, core: any) {
         <div className="cs-briefFoot">
           <span className="cs-briefHint">只有点击「开始创作」才会启动执行会话。</span>
           <div className="cs-briefActions">
-            <button
-              type="button"
-              className="cs-btn"
+            <Button
+              icon="flow"
+              iconSize={14}
               onClick={() => { void onOpenSession(creation.briefSessionId); }}
               disabled={executing}
             >
-              <Icon name="flow" size={14} /> 让 Agent 修改
-            </button>
-            <button
-              type="button"
-              className="cs-btn cs-btn--primary"
+              让 Agent 修改
+            </Button>
+            <Button
+              variant="primary"
+              icon="play"
+              iconSize={14}
+              loading={executing}
+              loadingLabel="正在启动…"
               onClick={() => { void confirm(); }}
               disabled={!canConfirm}
             >
-              {executing ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="play" size={14} />}
-              {executing ? '正在启动…' : '开始创作'}
-            </button>
+              开始创作
+            </Button>
           </div>
         </div>
-      </section>
+      </Card>
     );
   }
 
@@ -350,42 +354,28 @@ export function createCreatePages(React: any, core: any) {
         <PageHeading title="创作" description="写下想法，确认任务书后再开始创作。" />
 
         {pending.length ? (
-          <div className="cs-createModes" role="group" aria-label="创作视图">
-            <button
-              type="button"
-              className={`cs-createMode${showingReview ? ' cs-createMode--active' : ''}`}
-              aria-pressed={showingReview}
-              onClick={() => setCreateView('review')}
-            >
-              待确认<span className="cs-createModeCount">{pending.length}</span>
-            </button>
-            <button
-              type="button"
-              className={`cs-createMode${!showingReview ? ' cs-createMode--active' : ''}`}
-              aria-pressed={!showingReview}
-              onClick={() => setCreateView('compose')}
-            >
-              新创作
-            </button>
-          </div>
+          <SegmentedControl
+            ariaLabel="创作视图"
+            variant="pill"
+            value={showingReview ? 'review' : 'compose'}
+            onChange={(next: 'review' | 'compose') => setCreateView(next)}
+            items={[
+              { value: 'review', label: '待确认', count: pending.length },
+              { value: 'compose', label: '新创作' },
+            ]}
+          />
         ) : null}
 
         {showingReview ? (
           <div className="cs-briefArea">
             {pending.length > 1 ? (
-              <div className="cs-briefTabs" role="group" aria-label="待确认任务书列表">
-                {pending.map(item => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    className={`cs-briefTab${selectedPending?.id === item.id ? ' cs-briefTab--active' : ''}`}
-                    aria-pressed={selectedPending?.id === item.id}
-                    onClick={() => setSelectedBriefId(item.id)}
-                  >
-                    {excerpt(item.brief?.title ?? '', 26)}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                ariaLabel="待确认任务书列表"
+                variant="tabs"
+                value={selectedPending?.id ?? ''}
+                onChange={(id: string) => setSelectedBriefId(id)}
+                items={pending.map(item => ({ value: item.id, label: excerpt(item.brief?.title ?? '', 26) }))}
+              />
             ) : null}
             {selectedPending ? (
               <BriefReview
@@ -407,9 +397,9 @@ export function createCreatePages(React: any, core: any) {
             <div className="cs-waitingText">
               <div className="cs-waitingTitle">「{waiting.roleName}」正在生成任务书</div>
             </div>
-            <button type="button" className="cs-btn cs-btn--sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }}>
+            <Button size="sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }}>
               查看会话
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -418,8 +408,9 @@ export function createCreatePages(React: any, core: any) {
           {savedDraft ? (
             <div className="cs-composerTop">
               <Badge tone="neutral">草稿</Badge>
-              <button
-                type="button"
+              <Button
+                variant="quiet"
+                size="sm"
                 className="cs-quietBtn"
                 onClick={() => { void clearDraft(); }}
                 disabled={working || uploading || savingDraft}
@@ -427,11 +418,11 @@ export function createCreatePages(React: any, core: any) {
                 title="清空当前草稿"
               >
                 清空
-              </button>
+              </Button>
             </div>
           ) : null}
           <label className="cs-srOnly" htmlFor="cs-creation-idea">创作想法、背景、诉求与方向</label>
-          <textarea
+          <TextArea
             id="cs-creation-idea"
             className="cs-composerInput"
             value={idea}
@@ -459,22 +450,21 @@ export function createCreatePages(React: any, core: any) {
                         <span className="cs-attachmentName">{attachment.name}</span>
                         <span className="cs-attachmentMeta">{attachmentMeta(attachment)}</span>
                       </span>
-                      <button
-                        type="button"
+                      <IconButton
+                        icon="close"
+                        iconSize={12}
+                        label={`移除附件 ${attachment.name}`}
+                        title="移除附件"
                         className="cs-attachmentRemove"
                         onClick={() => { void removeAttachment(attachment); }}
                         disabled={uploading || working}
-                        aria-label={`移除附件 ${attachment.name}`}
-                        title="移除附件"
-                      >
-                        <Icon name="close" size={12} />
-                      </button>
+                      />
                     </span>
                   ))}
                 </div>
               ) : null}
-              {uploading ? <span className="cs-attachmentUploading" role="status"><span className="cs-spinner" style={{ width: 13, height: 13 }} /> 正在添加附件…</span> : null}
-              {attachmentError ? <div className="cs-uploadError" role="alert">{attachmentError}</div> : null}
+              {uploading ? <span className="cs-attachmentUploading" role="status"><Spinner size={13} /> 正在添加附件…</span> : null}
+              {attachmentError ? <InlineError>{attachmentError}</InlineError> : null}
             </div>
           ) : null}
 
@@ -482,7 +472,7 @@ export function createCreatePages(React: any, core: any) {
             <div className="cs-composerControls">
               <label className="cs-composerField">
                 <span className="cs-composerLabel"><Icon name="role" size={13} /> Bot</span>
-                <select
+                <Select
                   className="cs-composerSelect"
                   aria-label="选择 Bot"
                   value={role?.id ?? ''}
@@ -490,7 +480,7 @@ export function createCreatePages(React: any, core: any) {
                   disabled={!roles.length}
                 >
                   {roles.length ? roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>) : <option value="">还没有 Bot</option>}
-                </select>
+                </Select>
               </label>
               <div className="cs-composerField">
                 <span className="cs-composerLabel"><Icon name="platform" size={13} /> 平台</span>
@@ -512,9 +502,11 @@ export function createCreatePages(React: any, core: any) {
                   })}
                 </div>
               </div>
-              <button
-                type="button"
+              <Button
                 className="cs-attachBtn"
+                icon="paperclip"
+                iconSize={14}
+                loading={uploading}
                 onClick={() => (fileInputRef.current as any)?.click()}
                 disabled={attachDisabled}
                 aria-label="添加附件"
@@ -522,15 +514,13 @@ export function createCreatePages(React: any, core: any) {
                   ? `最多已添加 ${MAX_CREATION_ATTACHMENTS} 个附件`
                   : `添加图片或文件（单个不超过 ${sizeLabel(MAX_ATTACHMENT_BYTES)}）`}
               >
-                {uploading ? <span className="cs-spinner" style={{ width: 13, height: 13 }} /> : <Icon name="paperclip" size={14} />}
-                <span>附件</span>
-              </button>
-              <input
-                ref={fileInputRef}
-                className="cs-fileInput"
+                附件
+              </Button>
+              <FileInput
+                inputRef={fileInputRef}
                 type="file"
                 multiple
-                aria-label="上传图片或文件"
+                label="上传图片或文件"
                 disabled={uploading || working}
                 onChange={(event: any) => {
                   const files = Array.from(event.target.files ?? []) as File[];
@@ -539,58 +529,61 @@ export function createCreatePages(React: any, core: any) {
               />
             </div>
             <div className="cs-composerActions">
-              <button
-                type="button"
-                className="cs-btn cs-draftSave"
+              <Button
+                variant="quiet"
+                className="cs-draftSave"
                 onClick={() => { void saveDraft(); }}
+                loading={savingDraft}
+                loadingLabel="保存中…"
                 disabled={!canSaveDraft}
                 title="保存当前想法、选择与附件为草稿"
               >
-                {savingDraft ? <span className="cs-spinner" style={{ width: 13, height: 13 }} /> : null}
-                {savingDraft ? '保存中…' : '保存草稿'}
-              </button>
-              <button type="submit" className="cs-btn cs-btn--primary cs-composerSend" disabled={!canStart}>
-                {working ? <span className="cs-spinner" style={{ width: 14, height: 14 }} /> : <Icon name="play" size={15} />}
-                <span>{working ? '正在启动…' : '生成任务书'}</span>
-                {!working ? <Icon name="arrowRight" size={15} /> : null}
-              </button>
+                保存草稿
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                icon="play"
+                iconAfter="arrowRight"
+                className="cs-composerSend"
+                loading={working}
+                loadingLabel="正在启动…"
+                disabled={!canStart}
+              >
+                生成任务书
+              </Button>
             </div>
           </div>
         </form>
         ) : null}
 
         {!modelReady ? (
-          <div className="cs-inlineNotice cs-inlineNotice--warn" role="status">
-            <Icon name="alert" size={15} />
-            <span>选择文本模型后才能开始。</span>
-            <button type="button" className="cs-btn cs-btn--sm" onClick={() => onNavigate?.('config')}>去选择</button>
-          </div>
+          <Notice action={<Button size="sm" onClick={() => onNavigate?.('config')}>去选择</Button>}>
+            选择文本模型后才能开始。
+          </Notice>
         ) : null}
 
         {creations.length ? (
           <section className="cs-recent" aria-label="创作记录">
-            <div className="cs-sectionHead cs-recordHead">
-              <h2 className="cs-sectionTitle">创作记录</h2>
-              <div className="cs-recordFilters" role="group" aria-label="筛选创作记录">
-                {([
-                  ['current', '当前', currentCount],
-                  ['archived', '已归档', archivedCount],
-                  ['all', '全部', creations.length],
-                ] as const).map(([key, label, count]) => (
-                  <button
-                    type="button"
-                    key={key}
-                    className={`cs-recordFilter${recordFilter === key ? ' cs-recordFilter--active' : ''}`}
-                    aria-pressed={recordFilter === key}
-                    onClick={() => setRecordFilter(key)}
-                  >
-                    {label}<span className="cs-recordCount">{count}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <SectionHeader
+              title="创作记录"
+              className="cs-recordHead"
+              actions={(
+                <SegmentedControl
+                  ariaLabel="筛选创作记录"
+                  variant="compact"
+                  value={recordFilter}
+                  onChange={(next: RecordFilter) => setRecordFilter(next)}
+                  items={[
+                    { value: 'current', label: '当前', count: currentCount },
+                    { value: 'archived', label: '已归档', count: archivedCount },
+                    { value: 'all', label: '全部', count: creations.length },
+                  ]}
+                />
+              )}
+            />
             {visibleCreations.length ? (
-              <div className="cs-sessionList">
+              <Card as="div" className="cs-sessionList">
                 {visibleCreations.map(creation => {
                   const stage = stageOf(creation);
                   const title = creation.brief?.title || excerpt(creation.idea, 30);
@@ -617,93 +610,84 @@ export function createCreatePages(React: any, core: any) {
                       </div>
                       <div className="cs-sessionActions">
                         {!archived && creation.brief && !creation.executionSessionId ? (
-                          <button type="button" className="cs-btn cs-btn--sm cs-btn--primary" onClick={() => reviewBrief(creation.id)}>审阅任务书</button>
+                          <Button variant="primary" size="sm" onClick={() => reviewBrief(creation.id)}>审阅任务书</Button>
                         ) : null}
                         {creation.executionSessionId ? (
-                          <button
-                            type="button"
-                            className={`cs-btn cs-btn--sm${archived ? '' : ' cs-btn--primary'}`}
+                          <Button
+                            variant={archived ? 'quiet' : 'primary'}
+                            size="sm"
                             onClick={() => { void onOpenSession(creation.executionSessionId!); }}
                           >
                             打开执行会话
-                          </button>
+                          </Button>
                         ) : null}
                         {!archived && !creation.brief ? (
-                          <button type="button" className="cs-btn cs-btn--sm" onClick={() => { void onOpenSession(creation.briefSessionId); }}>
+                          <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }}>
                             查看会话
-                          </button>
+                          </Button>
                         ) : null}
                         {creation.executionSessionId ? (
-                          <button type="button" className="cs-btn cs-btn--sm" onClick={() => { void onOpenSession(creation.briefSessionId); }}>
+                          <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }}>
                             任务书会话
-                          </button>
+                          </Button>
                         ) : null}
                         {archived ? (
-                          <button
-                            type="button"
-                            className="cs-btn cs-btn--sm"
+                          <Button
+                            variant="quiet"
+                            size="sm"
                             onClick={() => { void restore(creation); }}
                             aria-label={`恢复：${title}`}
                             title="恢复到当前创作"
                           >
                             恢复
-                          </button>
+                          </Button>
                         ) : creation.executionSessionId && (creation.completedAt ? (
-                          <button
-                            type="button"
-                            className="cs-iconBtn cs-sessionIconBtn"
-                            onClick={() => { void reopen(creation); }}
-                            aria-label={`重新打开：${title}`}
+                          <IconButton
+                            icon="refresh"
+                            label={`重新打开：${title}`}
                             title="重新打开"
-                          >
-                            <Icon name="refresh" size={14} />
-                          </button>
+                            className="cs-sessionIconBtn"
+                            onClick={() => { void reopen(creation); }}
+                          />
                         ) : (
-                          <button
-                            type="button"
-                            className="cs-iconBtn cs-sessionIconBtn"
-                            onClick={() => { void complete(creation); }}
-                            aria-label={`标记完成：${title}`}
+                          <IconButton
+                            icon="check"
+                            label={`标记完成：${title}`}
                             title="标记完成"
-                          >
-                            <Icon name="check" size={14} />
-                          </button>
+                            className="cs-sessionIconBtn"
+                            onClick={() => { void complete(creation); }}
+                          />
                         ))}
-                        <button
-                          type="button"
-                          className="cs-iconBtn cs-sessionIconBtn"
-                          onClick={() => { void reuse(creation); }}
-                          aria-label={`复用为新创作：${title}`}
+                        <IconButton
+                          icon="copy"
+                          label={`复用为新创作：${title}`}
                           title="复用为新创作"
-                        >
-                          <Icon name="copy" size={14} />
-                        </button>
+                          className="cs-sessionIconBtn"
+                          onClick={() => { void reuse(creation); }}
+                        />
                         {archived ? (
-                          <button
-                            type="button"
-                            className="cs-iconBtn cs-sessionIconBtn"
-                            onClick={() => setDeleteTarget(creation)}
-                            aria-label={`删除记录：${title}`}
+                          <IconButton
+                            icon="trash"
+                            tone="danger"
+                            label={`删除记录：${title}`}
                             title="删除记录"
-                          >
-                            <Icon name="trash" size={14} />
-                          </button>
+                            className="cs-sessionIconBtn"
+                            onClick={() => setDeleteTarget(creation)}
+                          />
                         ) : (
-                          <button
-                            type="button"
-                            className="cs-iconBtn cs-sessionIconBtn"
-                            onClick={() => { void archive(creation); }}
-                            aria-label={`归档：${title}`}
+                          <IconButton
+                            icon="archive"
+                            label={`归档：${title}`}
                             title="归档"
-                          >
-                            <Icon name="archive" size={14} />
-                          </button>
+                            className="cs-sessionIconBtn"
+                            onClick={() => { void archive(creation); }}
+                          />
                         )}
                       </div>
                     </article>
                   );
                 })}
-              </div>
+              </Card>
             ) : (
               <div className="cs-recordEmpty">
                 {recordFilter === 'archived'
@@ -717,18 +701,13 @@ export function createCreatePages(React: any, core: any) {
         ) : null}
 
         {deleteTarget ? (
-          <Modal
+          <ConfirmDialog
             title="删除创作记录"
-            onClose={() => setDeleteTarget(null)}
-            footer={(
-              <>
-                <button type="button" className="cs-btn" onClick={() => setDeleteTarget(null)}>取消</button>
-                <button type="button" className="cs-btn cs-btn--danger" onClick={() => { void deleteRecord(deleteTarget); }}>删除记录</button>
-              </>
-            )}
-          >
-            <p className="cs-confirmText">只删除雕龙阁里的这条记录，DSH 原会话不会被删除。</p>
-          </Modal>
+            message="只删除雕龙阁里的这条记录，DSH 原会话不会被删除。"
+            confirmLabel="删除记录"
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={() => { void deleteRecord(deleteTarget); }}
+          />
         ) : null}
       </div>
     );

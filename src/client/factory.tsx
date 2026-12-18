@@ -51,7 +51,7 @@ export function createClientPlugin(React: any) {
   const core = createCore(React);
   const create = createCreatePages(React, core);
   const studio = createStudioPages(React, core);
-  const { Icon } = core;
+  const { Icon, Button, Spinner } = core;
   let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
 
   function StudioIcon({ size = 20 }: any) {
@@ -260,7 +260,7 @@ export function createClientPlugin(React: any) {
           <div className="cs-loadingScreen" role="status" aria-live="polite">
             {loading ? (
               <>
-                <span className="cs-spinner" />
+                <Spinner size={22} />
                 <div className="cs-loadingTitle">正在打开本地工作区</div>
               </>
             ) : (
@@ -268,9 +268,9 @@ export function createClientPlugin(React: any) {
                 <div className="cs-emptyIcon" style={{ margin: '0 auto 13px' }}><Icon name="alert" size={21} /></div>
                 <div className="cs-loadingTitle">没能打开工作区</div>
                 <div className="cs-loadingText" style={{ marginTop: 7 }}>{loadError || '请稍后重试。'}</div>
-                <button type="button" className="cs-btn cs-btn--primary" style={{ marginTop: 16 }} onClick={loadInitial}>
-                  <Icon name="refresh" size={15} /> 重新加载
-                </button>
+                <Button variant="primary" icon="refresh" iconSize={15} style={{ marginTop: 16 }} onClick={loadInitial}>
+                  重新加载
+                </Button>
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
-# 实现说明（v0.6.1）
+# 实现说明（v0.6.2）
 
-> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 不改数据模型、动作与视觉，把控件固化到 `src/client/ui-kit.tsx`：页面 / 弹窗 / shell 重试按钮迁移为 kit 组件，补组件与静态复用契约，并把组件规范写进 `docs/COMPONENTS.md`。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
+> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 不改数据模型、动作与视觉，把控件固化到 `src/client/ui-kit.tsx`：页面 / 弹窗 / shell 重试按钮迁移为 kit 组件，补组件与静态复用契约，并把组件规范写进 `docs/COMPONENTS.md`。v0.6.2 不改界面、数据与动作，只重写任务书 generation prompt：从强制九项清单改为「核心判断 → 按任务组织 → 平台交付 → 核查与边界 → 自检」，一般约 800–1600 中文字，修订时只改相关部分并重新调用保存工具。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 媒体 / 导出实现。
 
 ## 1. 数据模型（`src/shared/types.ts`）
 
@@ -120,7 +120,7 @@ Agent 任务书会话
 
 ### `src/host/session-prompt.ts`
 
-- `buildBriefPrompt(input)`：首条 durable user message；idea 后新增 `## 本次附件（n）`（说明图片可直接看到、其他文件由模型按只读路径读取，列 `- 图片：name` / `- 文件：name`），再是 `## 领域 Bot`、`## 已绑定的 Skill（stable）`、`## 本次指定的交付平台`、任务书必写章节、工作方式与 `creator_studio_brief_save` 保存说明。要求先直接产出完整任务书、不得自行启动执行会话。
+- `buildBriefPrompt(input)`：首条 durable user message；idea 后是 `## 本次附件（n）`（说明图片可直接看到、其他文件由模型按只读路径读取，列 `- 图片：name` / `- 文件：name`），再是 `## 领域 Bot`、`## 已绑定的 Skill（stable）`、`## 本次指定的交付平台`。v0.6.2 的「写一份精炼、可执行的任务书」块不再列 9 个必写章节，而是要求先立核心判断、保留用户观点、按任务本身组织 5 类内容、一般约 800–1600 中文字、正文不重复 title / 不照抄 Skill、不确定事实标为待核实 / 假设；工作方式要求修改时只改相关部分、重新保存；保存说明要求工具失败时修正重试，成功后简短点出待拍板取舍，不得自行启动执行会话。`buildBriefSystemPrompt()` 同步要求「精炼、有主见、可直接执行」、不套固定目录、修订后再次保存。
 - `buildExecutionPrompt(input)`：`# 开始执行` + 已确认任务书 + 原始想法 + `## 本次附件（n）` + Bot 设定 + stable Skills + `## 本次要交付的平台` + 工作方式；强调端到端完成、事实 / 观点 / 推测区分、平台适配、自审、等待确认。用户可见文案使用「平台」。
 - `buildSkillAuthoringPrompt(input)` / system：不变（新建 / 迭代的完整文件上下文与 `creator_studio_skill_save` 指引；迭代同时附 draft 与 stable）。
 - 系统强调由 `buildBriefSystemPrompt()` / `buildSkillAuthoringSystemPrompt(skill?)` 生成，只通过 `setup` 的 `systemPrompt.section` 注入；完整信息仍在首条 user message，保证 resume / 重启后可用。
@@ -199,7 +199,7 @@ Agent 任务书会话
 - `test/deterministic-model.ts` 的 `DeterministicAgentSessions` 实现同一 `AgentSessionBridge`，记录 `runCalls / briefLaunches / executionLaunches / authoringLaunches`（含 attachments）；新增 `deterministicAttachments()` 记录 `images / files / admitted`，供 Studio / bridge 生命周期测试。不启动真实进程 / 网络。
 - `test/lifecycle.test.ts` 覆盖草稿保存 / 清空、附件 add / remove、上传限制 / 服务缺失 / 存储异常、start / execute 附件复用、生命周期转换、复用与 Skill 上传（新 slug、同名更新、幂等、校验失败、顶层文件夹、root frontmatter slug）。
 - `test/attachments.test.ts` 覆盖桥的方法检查、白名单与委托；`test/skill-upload.test.ts` 覆盖浏览器文件夹 / ZIP 解析、UTF-8、junk 过滤与 ZIP 限制。
-- `test/studio.test.ts` 覆盖 v7 seed / 损坏 / 校验、旧数据拒载、Bot / 平台 / 模型 / Skill 生命周期 / 两段式 creation；`test/agent-session.test.ts` 增加附件准入 / 缺失 / 拒绝路径；`test/session-prompt.test.ts` 覆盖附件 prompt 与平台术语。
+- `test/studio.test.ts` 覆盖 v7 seed / 损坏 / 校验、旧数据拒载、Bot / 平台 / 模型 / Skill 生命周期 / 两段式 creation；`test/agent-session.test.ts` 增加附件准入 / 缺失 / 拒绝路径；`test/session-prompt.test.ts` 覆盖附件 prompt、平台术语以及 v0.6.2 的精炼任务书约束 / 修订 / 保存失败重试规则。
 - `test/client-ui-kit.test.tsx`（v0.6.1 新增）覆盖 Button 变体 / loading / 图标槽、IconButton label / danger、Card / Chip、Notice / EmptyState / InlineError / InlineLoading / SectionHeader、Field / FieldGroup / 文本控件 / FileInput、SegmentedControl 三种变体与 ConfirmDialog 回调；`test/ui-kit-contract.test.ts` 守护唯一组件源、页面不绕过 kit、文档链接与复用规则。
 - 客户端：`client-create.test.tsx` 覆盖草稿 / 附件 / 生命周期 / 复用 / 删除确认；`client-skills.test.tsx` 覆盖上传弹窗（ZIP、文件夹、拒绝、本地错误、空 / 非空库）；`client-roles.test.tsx` 覆盖 Skill picker 信息；`client-capabilities.test.tsx` 现在覆盖 `ConfigPage` 与 `PlatformsPage`；`client-app.test.tsx` 覆盖五入口与导航。
 - 真实 DSH 窗口中的 `tools.register`、attachments 服务、任务书 / 执行 / Skill 会话标题与 UI 刷新路径必须按 `docs/UI-ACCEPTANCE.md` 记录；不要用确定性桥结果代替真实窗口证据。

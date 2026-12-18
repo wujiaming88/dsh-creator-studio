@@ -1,6 +1,6 @@
 {
   "name": "@wujiaming88/dsh-creator-studio",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "本地优先的 DSH 会话式创作入口「雕龙阁」：领域岗位、Skill、渠道、任务书确认与原生 Agent 创作会话。",
   "private": true,
   "type": "module",

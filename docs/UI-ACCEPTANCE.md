@@ -2,6 +2,8 @@
 
 > 验收对象：真实 DSH Desktop 窗口中的 **v0.6.1 最终候选包**（`.releases/_tmp/v061-final/wujiaming88-dsh-creator-studio-0.6.1.tgz`，SHA-256 `8843fc48e51063ad75f6460789182310b2ddf71023736c58dab0be9ffb209288`；与 `pnpm verify` 全绿后的最终构建一致）。环境：macOS / DSH Desktop `0.3.0-rc.2` / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度；原始 CUA 截图 2693×1557，裁掉 DSH 外部侧栏后为 2207×1557。
 >
+> **v0.6.2 沿用说明**：v0.6.2 只优化 Host 任务书生成 prompt，未改客户端、组件、样式或页面文案；因此本页的 v0.6.1 真实窗口验收与 17 张截图 / manifest 仍是当前视觉基线，没有伪称重拍。v0.6.2 的真实模型验证记录见 [docs/TESTING.md](TESTING.md)。
+>
 > **证据索引**：[v06-manifest.json](screenshots/v06-manifest.json)（`version: 0.6.1`）逐张登记页面 / 状态、数据来源、人工内容复核摘要、宽高与 SHA-256。17 张图均已逐张用 `read_image` 人工核对，确认画面是雕龙阁当前页面对应状态，不含 DSH 外部侧栏的私人会话或账号内容。哈希只用于防止复核后被替换；不能单独证明画面语义正确。
 >
 > **本轮范围**：v0.6.1 不改功能、数据模型或视觉基线，只把 v0.6 的控件固化为可复用 **UI kit**（`src/client/ui-kit.tsx`，经 `core` 展开给页面），迁移创作页 / 管理页与 shell 重试按钮，新增组件与静态契约测试，并把 API / 变体 / 扩展规则写进 [docs/COMPONENTS.md](COMPONENTS.md)。17 张 `v06-*` 均已从 **v0.6.1 候选包**重新拍摄（文件名保留是为了沿用证据链路），**没有复用 v0.6.0 的截图或哈希**。

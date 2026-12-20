@@ -55,7 +55,7 @@ const pageScreenshots = [
 /** v0.8.0 real-window additions; the v0.6.1 visual baseline above remains unchanged. */
 const supplementalScreenshots = ['v08-skills.png'] as const;
 
-/** Current v0.9.0 real-window screenshots for the pages and states changed with per-Bot model settings. */
+/** v0.9.0 real-window screenshots for the pages and states changed with per-Bot model settings; visuals unchanged in v0.9.1. */
 const currentScreenshots = [
   'v09-create.png',
   'v09-roles.png',
@@ -98,11 +98,11 @@ const requiredRuntimeClasses = [
   '.cs-roleModel',
 ] as const;
 
-describe('DESIGN.md contract · v0.9.0', () => {
+describe('DESIGN.md contract · v0.9.1', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.9\.0/);
+    expect(design).toMatch(/version: 0\.9\.1/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -179,7 +179,7 @@ describe('DESIGN.md contract · v0.9.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.9.0"');
+    expect(pkg).toContain('"version": "0.9.1"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {

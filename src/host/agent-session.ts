@@ -24,7 +24,7 @@ export interface AgentSessionCall {
   task?: 'skill-a' | 'skill-b' | 'skill-judge';
   /** Explicit preset id from the selected role, or null/undefined for the DSH default preset. */
   agentPreset?: string | null;
-  /** Omitted with `model` to let DSH resolve its default model. */
+  /** Omitted with `model`; the bridge resolves DSH's current default model before creating the session. */
   provider?: string;
   model?: string;
   /** Adapter-owned reasoning effort for this exact model route. */
@@ -49,7 +49,7 @@ export interface BriefLaunchCall {
   channels: ChannelPack[];
   /** User uploads admitted by DSH, replayed as image / file content blocks. */
   attachments?: CreationAttachment[];
-  /** Omitted with `model` to follow the DSH default model. */
+  /** Omitted with `model`; the bridge resolves DSH's current default model at launch time. */
   provider?: string;
   model?: string;
   /** Adapter-owned reasoning effort configured on the Bot. */
@@ -100,6 +100,8 @@ interface DshAgentServices {
   agentPresets?: any;
   sessionTitle?: any;
   attachments?: AttachmentBridge | null;
+  /** DSH's deployment default model selection; read on every launch without a Bot route. */
+  agentDefaultModel?: { currentSelection?: () => unknown } | null;
 }
 
 const NATIVE_SKILL_MODULES = [
@@ -174,10 +176,9 @@ function titleForExecution(role: RoleProfile, title: string): string {
 }
 
 /**
- * Build DSH AgentOptions only when this call has an explicit model route.
- * Omitting both provider and model lets DSH resolve its configured default
- * (including the default reasoning effort); reasoningEffort is optional even
- * for an explicit route and otherwise uses the adapter default.
+ * Build DSH AgentOptions from an already-resolved route. Every DSH session
+ * must name a provider and model; callers without an explicit Bot route
+ * resolve DSH's current `agentDefaultModel` selection before calling this.
  */
 function agentOptionsFor(
   route: { provider?: string; model?: string; reasoningEffort?: string },
@@ -212,6 +213,33 @@ export function createDshAgentSessionBridge(
   ) return null;
   const clock = options.now ?? Date.now;
   const live = new Map<string, any>();
+
+  /** Read the live DSH default model selection. Never write it back to Studio data. */
+  function defaultModelRoute(): { provider: string; model: string; reasoningEffort?: string } {
+    let selection: any;
+    try {
+      selection = typeof services.agentDefaultModel?.currentSelection === 'function'
+        ? services.agentDefaultModel.currentSelection()
+        : undefined;
+    } catch (error) {
+      throw new AgentSessionError(`无法读取 DSH 默认模型：${errorMessage(error)}`, 'MODEL_UNAVAILABLE');
+    }
+    const provider = typeof selection?.provider === 'string' ? selection.provider.trim() : '';
+    const model = typeof selection?.model === 'string' ? selection.model.trim() : '';
+    if (!provider || !model) {
+      throw new AgentSessionError('DSH 未配置默认模型。请先在 DSH 设置中选择默认模型，或为这个 Bot 配置模型。', 'MODEL_UNAVAILABLE');
+    }
+    const reasoningEffort = typeof selection?.reasoningEffort === 'string' ? selection.reasoningEffort.trim() : '';
+    return { provider, model, ...(reasoningEffort ? { reasoningEffort } : {}) };
+  }
+
+  function resolvedAgentOptions(
+    route: { provider?: string; model?: string; reasoningEffort?: string },
+    extras: { maxTokens?: number } = {},
+  ): Record<string, unknown> | undefined {
+    const selected = route.provider && route.model ? route : defaultModelRoute();
+    return agentOptionsFor(selected, extras);
+  }
 
   async function promptContent(userText: string, attachments: CreationAttachment[] | undefined): Promise<unknown[]> {
     const content: any[] = [{ type: 'text', text: userText }];
@@ -282,6 +310,7 @@ export function createDshAgentSessionBridge(
     attachments?: CreationAttachment[];
   }): Promise<NativeSessionLaunch> {
     const presetId = await resolvePreset(input.agentPreset);
+    const agentOptions = resolvedAgentOptions(input);
     const requestedId = `creator-studio-${randomUUID()}`;
     const cwd = await makeWorkingDirectory(requestedId);
     let userText = input.userText;
@@ -299,7 +328,6 @@ export function createDshAgentSessionBridge(
     const content = await promptContent(userText, input.attachments);
     let handle: any = null;
     try {
-      const agentOptions = agentOptionsFor(input);
       handle = await agents.create({
         sessionId: requestedId,
         meta: { cwd, agentPreset: presetId },
@@ -351,12 +379,12 @@ export function createDshAgentSessionBridge(
     async run(call: AgentSessionCall): Promise<AgentSessionResult> {
       const started = clock();
       const presetId = await resolvePreset(call.agentPreset);
+      const agentOptions = resolvedAgentOptions(call, { maxTokens: call.maxTokens });
       const requestedId = `creator-studio-${randomUUID()}`;
       const cwd = await makeWorkingDirectory(requestedId);
 
       let handle: any = null;
       try {
-        const agentOptions = agentOptionsFor(call, { maxTokens: call.maxTokens });
         handle = await agents.create({
           sessionId: requestedId,
           meta: { cwd, agentPreset: presetId },

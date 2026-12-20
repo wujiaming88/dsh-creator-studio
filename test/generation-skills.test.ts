@@ -91,7 +91,7 @@ describe('built-in generation Skills', () => {
     expect(snapshot.channels[0].name).toBe('我改过的平台');
     const saved = JSON.parse(await readFile(stateFile, 'utf8'));
     expect(saved.skills.filter((skill: any) => skill.id.includes('generation'))).toHaveLength(4);
-    expect(saved.version).toBe(7);
+    expect(saved.version).toBe(8);
 
     // Loading again is stable and does not duplicate built-ins.
     const again = await new StudioEngine({ rootDir: f.dir }).snapshot();

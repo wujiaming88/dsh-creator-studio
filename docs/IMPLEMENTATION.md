@@ -1,16 +1,15 @@
-# 实现说明（v0.8.0）
+# 实现说明（v0.9.0）
 
-> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、五入口导航（平台 / 配置拆分）与 Skill 上传，数据升级为 **v7**。v0.6.0 不改数据模型与动作，只做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 不改数据模型、动作与视觉，把控件固化到 `src/client/ui-kit.tsx`。v0.6.2 只重写任务书 generation prompt。v0.7.0 新增 DSH 原生 Skill 挂载；v0.7.1 只补全验证记录。v0.8.0 **仍为数据 v7 与同一套界面 / 动作**，但新增：① 确认后的任务书写入 `<root>/briefs/<creationId>.md`；② 执行首条消息改为短指令，只给 Markdown 路径与完成工具提示；③ `creator_studio_execution_complete` 与 `execution.complete` 动作；④ 四个内置生成 Skill 与四个 DSH 原生媒体工具，工具从 DSH 模型目录 / credentials 服务解析模型与 Ark Key，调用火山方舟官方接口并把产物写入会话 cwd 的 `outputs/`。不迁移旧 v6 及更早数据，不恢复旧项目 / 工作流 / 内容库 / 导出实现，也不新增独立媒体库或旧 `media` 集合。
+> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、平台规则与 Skill 上传，数据升级为 **v7**。v0.6.0 做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 把控件固化到 `src/client/ui-kit.tsx`；v0.6.2 只重写任务书 generation prompt；v0.7.0 新增 DSH 原生 Skill 挂载；v0.7.1 只补全验证记录。v0.8.0 新增任务书 Markdown 落盘、短执行首条消息、`creator_studio_execution_complete`、四个内置生成 Skill 与四个 DSH 原生媒体工具，数据仍为 v7。**v0.9.0 数据升级为 v8，四入口导航（创作 / Bot / Skill / 平台）**：① 删除全局「配置」页、全局 `settings.textModel`、`model.text.save` 与 `MODEL_NOT_CONFIGURED`；② 每个 Bot 带 `model: TextModelSelection | null`（`provider / model / label / reasoningEffort? / reasoningLabel?`，null = 跟随 DSH 默认），Bot 编辑弹窗从 `model.catalog` 选「模型服务 / 模型 / 推理等级」，卡片显示模型摘要；③ 任务书与执行会话传当前 Bot 的路由，未配置时省略 `agentOptions` 由 DSH `agent-default-model` 解析默认模型与推理等级；Skill 创作 / 迭代 / A/B 不传模型 route；④ `load()` 只对真实 v7 做一次性升级：校验旧结构，把旧全局模型复制到每个 Bot 的 `model`，移除 `settings` 并写回 v8；v6 及更早仍拒绝。不恢复旧项目 / 工作流 / 内容库 / 导出实现，也不新增独立媒体库或旧 `media` 集合。
 
 ## 1. 数据模型（`src/shared/types.ts`）
 
 ```ts
 StudioData {
-  version: 7
+  version: 8
   roles: RoleProfile[]
   skills: Skill[]
   channels: ChannelPack[]              // 用户界面称「平台」，内部字段保持兼容
-  settings: { textModel: TextSelection | null }
   creations: CreationRecord[]
   creationDraft: CreationDraft | null
   executionCatalog?: ExecutionCatalog  // 运行时目录，不写盘
@@ -40,14 +39,14 @@ CreationRecord {
 }
 ```
 
-- **RoleProfile**（用户统一称 **Bot**；内部 `RoleProfile / roleId / roles` 不迁移）：`id, name, description, instructions, skillIds, revision, updatedAt, execution`；`execution = { environmentId: 'dsh', agentId: string | null }`。名称最多 60 字，description 160 字，instructions 4000 字；新 Bot 必须名称 + 领域设定。
+- **RoleProfile**（用户统一称 **Bot**；内部 `RoleProfile / roleId / roles` 不迁移）：`id, name, description, instructions, skillIds, model, revision, updatedAt, execution`；`execution = { environmentId: 'dsh', agentId: string | null }`；`model: { provider, model, label, reasoningEffort?, reasoningLabel? } | null`。名称最多 60 字，description 160 字，instructions 4000 字；新 Bot 必须名称 + 领域设定；新 Bot `model` 默认 `null`。`provider/model` 非空，label 可回退 model；`reasoningEffort` 须为字符串（trim 后 ≤80）；`reasoningLabel` 在没有 `reasoningEffort` 时忽略，有 effort 时回退 effort 文本。没有 `settings` 字段。
 - **Skill**（[Agent Skills 标准](https://agentskills.io/specification) 文件夹）：`id, slug, name, description, category, icon, color, draftFiles, stableVersion, stableHistory, versions[{version, files, note, createdAt}], updatedAt`。`slug` 创建后不可变；`name` 是 Studio 显示标题；`description` 来自 `SKILL.md` frontmatter；`files: {path, content}[]` 只保存 UTF-8 文本。`draftFiles` 是当前完整文件夹快照，stable 由 `versions.find(v => v.version === stableVersion).files` 读取。`skill.upload` 新 slug 默认名称 = slug、分类 = 「上传」。
 - **ChannelPack**（用户称「平台」）：`id, name, platform, format, color, context, revision, updatedAt`；`context` 为纯自然语言。运行时错误与提示中的名称统一为「平台」。
 - **TaskBrief**：`title, content, submittedAt`。
 - **ExecutionCatalog**（仅 snapshot）：由 Host 的 Agent Preset / 执行桥运行时生成。
 - `CreationRecord.completedAt / archivedAt` 是本地生命周期时间戳；没有 `status` 字段或稿件字段。`attachments` 从 v7 起必填；旧记录不迁移。
 
-`isStudioData` 严格校验 v7 的每个集合、草稿与附件引用结构；旧版本、缺字段、类型不符、损坏 JSON 抛 `CORRUPT_STATE`，不迁移。首次打开空目录写入 seed v7（4 个领域 Bot、**6 个写作 / 核实 Skill + 4 个内置生成 Skill**、3 个平台、空 `creations` / `creationDraft: null`、textModel null）；初始 `来源核查` 与 `小红书语感` 的 `draftFiles` 与 stable 不同。已有 v7 数据加载时 `ensureGenerationSkills` 只补齐缺少的四个内置生成 Skill（按 id，slug 冲突时保留用户已有 Skill），并在有新增时原子写回 `studio.json`；不修改版本号，不碰已有 Bot / Skill / 平台 / 记录 / 草稿。任务书 Markdown 在 `<root>/briefs/`，不属于 `StudioData`。
+`isStudioData` 严格校验 v8 的每个集合、草稿、附件引用与 Bot `model` 结构；非 v7/v8 的版本、缺字段、类型不符、损坏 JSON 抛 `CORRUPT_STATE`。`load()` 遇到 v7 时先用 `isLegacyV7Data` 校验旧结构（含旧 `settings.textModel` 为 `null` 或合法模型对象）：通过则 `upgradeLegacyV7` 把旧全局模型 clone 到每个 Bot 的 `model`（旧全局为 `null` 时 bot `model` 为 `null`），移除 `settings`，写入 v8 后再按 v8 读取；旧 v7 格式不合法则报错且不覆盖文件。v8 加载时 `ensureGenerationSkills` 只补齐缺少的四个内置生成 Skill（按 id，slug 冲突时保留用户已有 Skill），并在有新增时原子写回 `studio.json`，不碰已有 Bot / Skill / 平台 / 记录 / 草稿。首次打开空目录写入 seed v8（4 个领域 Bot 且 `model: null`、**6 个写作 / 核实 Skill + 4 个内置生成 Skill**、3 个平台、空 `creations` / `creationDraft: null`）；初始 `来源核查` 与 `小红书语感` 的 `draftFiles` 与 stable 不同。任务书 Markdown 在 `<root>/briefs/`，不属于 `StudioData`。v6 及更早不迁移。
 
 ## 2. `StudioEngine` 与动作表（`src/host/studio.ts`）
 
@@ -55,16 +54,16 @@ CreationRecord {
 
 | type | 用途 | 主要校验 / 结果 |
 | --- | --- | --- |
-| `role.save` / `role.delete` | Bot 管理 | 同 v0.4；删除清理草稿 `roleId`；至少保留 1 个 Bot |
+| `role.save` / `role.delete` | Bot 管理 | `role.save` 的 `payload.model`：`undefined` 保留原值（新 Bot / seed 默认 null）；`null` 清空为跟随 DSH 默认；对象校验 provider / model 非空、label 与可选 reasoning effort / label（≤80）并保存。删除清理草稿 `roleId`；至少保留 1 个 Bot |
 | `channel.save` / `channel.delete` | 平台规则管理 | 删除清理草稿 `channelIds`；至少保留 1 个平台；错误文案为「平台」 |
-| `model.catalog` / `model.text.save` | DSH 文本模型目录 / 保存模型 | 只读不落盘；`provider/model` 必填，label 回退 model |
+| `model.catalog` | DSH 模型目录（含推理等级） | 只读不落盘；每个 provider group 的模型保留 `reasoning: { efforts, defaultEffort, description? }` 与默认模型的 `reasoningEffort`；失败返回 `available:false` 与 failures，不污染已保存 Bot 配置 |
 | `skill.publish` / `skill.rollback` / `skill.delete` | Skill 稳定版本管理 | 同 v0.4；绑定 Bot 的 Skill 不可删；回滚只上一版 |
 | `skill.agentSave` | Agent 技能写入 | 新 Skill stable v1 = draftFiles = files；已有只改 draftFiles / 显示元数据；slug 不可变；description 来自 frontmatter |
 | `skill.upload` | 手动上传 Skill | `files` 经 `prepareUploadedSkillFolder` → 统一校验；新 slug：显示名 slug、分类「上传」、stable v1（「通过上传创建」）；已有 slug：保留 id / 显示名，追加 stable 版本（「通过上传更新」）并 push stableHistory；内容相同只更新说明 / 草稿并返回 `updated:false`；返回 `{skillId, created, updated, version, slug}` |
-| `skill.compare` / `skill.authoring.start` | A/B 与 Agent 作者化 | 只读 / 启动会话；同 v0.4，技能作者化会话不写 Skill 本身 |
-| `creation.start` | 启动任务书会话 | 需想法、roleId、至少一个现有平台、模型、bridge；从 `data.creationDraft.attachments` 按 `attachmentIds`（缺省全部；缺失 id → VALIDATION_ERROR）挑附件并 clone 进记录与 `launchBrief`；成功写 `CreationRecord(brief:null, attachments, briefSessionId)` **并清空 `creationDraft`**；最多 100 条 |
+| `skill.compare` / `skill.authoring.start` | A/B 与 Agent 作者化 | 启动会话走 DSH 默认模型与默认推理等级：不传 `provider / model / reasoningEffort`，`agentOptions` 省略；技能作者化不写 Skill 本身 |
+| `creation.start` | 启动任务书会话 | 需想法、roleId、至少一个现有平台、bridge；不再需要全局模型；从 `data.creationDraft.attachments` 按 `attachmentIds`（缺省全部；缺失 id → VALIDATION_ERROR）挑附件并 clone 进记录与 `launchBrief`；`roleRoute(role)` 得当前 Bot 的 `{provider, model, reasoningEffort?}` 或省略；成功写 `CreationRecord(brief:null, attachments, briefSessionId)` **并清空 `creationDraft`**；最多 100 条 |
 | `brief.submit` | Agent 工具保存任务书 | 现在是 async；已有执行会话后拒绝；上限标题 120 / 正文 16000；保存成功后写 `<root>/briefs/<creationId>.md`（`# 标题` + 正文） |
-| `creation.execute` | 确认后启动执行会话 | 需 creationId/title/content；已执行 → INVALID_STATE；先写/覆盖任务书 Markdown 得到 `briefFile`；重新解析当前 Bot / 平台 / 文本模型 / 6 个绑定 Skills + 4 个内置生成 Skills（当前数据版本优先），并把 `briefFile`、`brief`、`attachments` 传给 `launchExecution`；成功后写执行会话字段并保留用户修改任务书 |
+| `creation.execute` | 确认后启动执行会话 | 需 creationId/title/content；已执行 → INVALID_STATE；先写/覆盖任务书 Markdown 得到 `briefFile`；重新解析当前 Bot（含其模型与推理等级）/ 平台 / 6 个绑定 Skills + 4 个内置生成 Skills（当前数据版本优先），并把 `briefFile`、`brief`、`attachments` 与 Bot 路由传给 `launchExecution`；成功后写执行会话字段并保留用户修改任务书 |
 | `execution.complete` | 执行完成工具专用 | 以当前执行会话 id 查找 creation（`executionSessionId`）；仅未归档且已启动的可标；幂等；返回 `{creationId, title, completedAt, alreadyCompleted}`；复用 `completeCreation` 的语义 |
 | `creation.draft.save` | 保存草稿 | `idea` trim 后最多 8000；`roleId` / `channelIds` 过滤为当前存在对象；想法空且无附件 → VALIDATION_ERROR；保留 createdAt、更新 updatedAt；返回 `{draft}` |
 | `creation.draft.clear` | 清空草稿 | `creationDraft = null`，返回 `{cleared:true}` |
@@ -76,7 +75,7 @@ CreationRecord {
 | `creation.delete` | 删除本地记录入口 | **仅允许已归档**，否则 INVALID_STATE；只移除 `creations` 里的记录，不删 DSH 会话 / 附件；返回 `{creationId, deleted:true}` |
 | `creation.reuse` | 复用为新创作草稿 | 当前草稿已有想法或附件时 INVALID_STATE；记录不存在 NOT_FOUND；复制想法、仍存在的 roleId、仍存在的 channelIds 与附件引用成新草稿，不复制会话 / 任务书 / 完成 / 归档状态；返回 `{creationId, draft}` |
 
-未知 type → `UNKNOWN_ACTION`。`StudioError` 代码：`VALIDATION_ERROR / NOT_FOUND / INVALID_STATE / CORRUPT_STATE / IO_ERROR / UNKNOWN_ACTION / MODEL_NOT_CONFIGURED / MODEL_UNAVAILABLE / MODEL_ERROR / MODEL_OUTPUT_INVALID / AGENT_PRESET_UNAVAILABLE / SESSION_CREATE_FAILED / SESSION_FAILED / SESSION_ABORTED / EMPTY_RESPONSE / SESSION_START_FAILED / ATTACHMENTS_UNAVAILABLE` 等。session bridge 的 `AgentSessionError` code 原样保留。
+未知 type → `UNKNOWN_ACTION`。`StudioError` 代码：`VALIDATION_ERROR / NOT_FOUND / INVALID_STATE / CORRUPT_STATE / IO_ERROR / UNKNOWN_ACTION / MODEL_UNAVAILABLE / MODEL_ERROR / MODEL_OUTPUT_INVALID / AGENT_PRESET_UNAVAILABLE / SESSION_CREATE_FAILED / SESSION_FAILED / SESSION_ABORTED / EMPTY_RESPONSE / SESSION_START_FAILED / ATTACHMENTS_UNAVAILABLE` 等。`MODEL_NOT_CONFIGURED` 已随全局模型设置移除。session bridge 的 `AgentSessionError` code 原样保留。
 
 注意：`creation.start` 只保存当时的 Bot 名 / 平台名作为展示；`creation.execute` 会重新按 `roleId` / `channelIds` 查当前记录。Bot 或平台在确认前被删会 NOT_FOUND 并提示重新发起；草稿选择在 `role.delete` / `channel.delete` 时被清理。
 
@@ -89,8 +88,9 @@ CreationRecord {
   → studio.json 只存引用元数据
 
 POST creation.start { idea, roleId, channelIds, attachmentIds? }
-  → 必须已选 text model，agentSessions bridge 存在
-  → 从草稿挑附件（缺省全选），sessions.launchBrief({ idea, role, skills(stable), channels, provider, model, agentPreset, attachments })
+  → 不需要全局模型；agentSessions bridge 存在
+  → 从草稿挑附件（缺省全选）；roleRoute(role) 得 {provider, model, reasoningEffort?}（Bot model:null 时省略）
+  → sessions.launchBrief({ idea, role, skills(stable), channels, ...route, agentPreset, attachments })
   → 首条 durable user message：文本 + image / file blocks（先 admitPromptContent）
   → append CreationRecord(brief:null, briefSessionId, attachments)；清空 creationDraft
 
@@ -100,8 +100,8 @@ Agent 任务书会话
 
 用户在 Studio 审阅 / 修改任务书或直接提交
   POST creation.execute { creationId, title, content }
-  → 写/覆盖 briefs/<creationId>.md；重新解析 role / channels / skills(stable + 4 生成) / textModel
-  → sessions.launchExecution({ ..., brief, briefFile, attachments: record.attachments })
+  → 写/覆盖 briefs/<creationId>.md；重新解析 role / channels / skills(stable + 4 生成) 与当前 Bot 的 route（model + reasoningEffort?）
+  → sessions.launchExecution({ ..., brief, briefFile, attachments: record.attachments, ...route })
   → 再次 admitPromptContent；首条消息只给 briefFile 路径、短指令、完成工具与附件名称
   → append executionSessionId / executionAgentPreset / executedAt，保留 brief 修改
 
@@ -199,29 +199,29 @@ Agent 任务书会话
 
 - `bootstrap.ts` 注册模块加载器，暴露 `createClientPlugin(React)`；`factory.tsx` 的 `inject = ['slots','uiWorkspace','sessions']`。`apply` 注册 main 与 sidebar panel（id `creator-studio`、label 雕龙阁）。
 - `openSession(sessionId)`：优先 `props.__openSession`（测试 / 嵌入），否则 `waitForNativeSession` → `ctx.uiWorkspace.openSession(id)`；失败 toast 文案提示从「创作记录」重试。
-- `App`：`__api` / `__view` / `__openSession` 注入；mount 时 snapshot；`runAction(type,payload,success?)` 防重入、成功后 setSnapshot + toast、失败 error toast 并返回 null；`refresh()` busy 时重读；toast 3.6s 自动消失。导航为 **创作 / Bot / Skill / 平台 / 配置** 五项；badge 计数仍是待确认任务书（未归档 brief 且无 executionSessionId）与未发布 Skill 草稿。
+- `App`：`__api` / `__view` / `__openSession` 注入；mount 时 snapshot；`runAction(type,payload,success?)` 防重入、成功后 setSnapshot + toast、失败 error toast 并返回 null；`refresh()` busy 时重读；toast 3.6s 自动消失。导航为 **创作 / Bot / Skill / 平台** 四项；badge 计数仍是待确认任务书（未归档 brief 且无 executionSessionId）与未发布 Skill 草稿。
 - `pages-create.tsx`：
   - **CreatePage**：本地 state `idea / roleId / channelIds` 由 `snapshot.creationDraft` 初始化；`savedDraft` 由 snapshot 派生；附件来自 `savedDraft.attachments`。`保存草稿` 显式调用 `creation.draft.save`（toast「草稿已保存。」）；`清空` 调 `creation.draft.clear`，成功才重置本地；不自动 debounce 保存。`附件` 触发隐藏 file input；`uploadFiles` 客户端限制数量 / 单文件大小，`file.arrayBuffer()` → base64 → 顺序 `creation.attachment.add`；有成功上传后调 `creation.draft.save` 同步当前想法 / Bot / 平台；捕获读取错误并显示在 `.cs-uploadError`。`移除附件` 调 `creation.attachment.remove`。
   - `creation.start` payload 含 `attachmentIds: savedDraft.attachments.map(a => a.id)`；成功后清空本地 idea 并 `await onOpenSession(result.sessionId)`。附件草稿的 chips 用 `title` 提供名称 / 大小 / 图片尺寸；按钮可访问名称完整。
-  - **BriefReview**：同 v0.4；新增只读 `本次附件` 名称列表（`.cs-briefFiles`）；`onNavigate('config')`；确认逻辑不变。
+  - **BriefReview**：同 v0.4；保留只读 `本次附件` 名称列表（`.cs-briefFiles`）；移除全局模型门禁与跳转「配置」；确认逻辑不变。
   - **记录**：`stageOf`：archived → `已归档`；completedAt → `已完成`；executionSessionId → `进行中`；brief → `待确认`；否则 `生成中`。`recordFilter` 默认 `current`；`当前 / 已归档 / 全部` 带计数，`aria-pressed`。`pending` 只含未归档且 brief 无执行记录；`waiting` 只含未归档无 brief 无执行记录。行动作与 icon button：审阅任务书、打开执行会话、查看会话、任务书会话、标记完成 / 重新打开、归档 / 恢复 / 复用、删除（已归档，确认 Modal）。`reuse` 用返回 snapshot 的 `creationDraft` 回填本地状态并聚焦输入框。
 - `pages-studio.tsx`：
-  - `RolesPage` / `RoleEditorModal`：Bot 卡与字段同 v0.4；Skill 选择区改为 `.cs-skillPicker` / `.cs-skillPick`，显示名称、`vN stable`、条件 `草稿待发布`、description、`category · stableFilesOf(skill).length 个文件`。
-  - `SkillsPage`：页头 actions 为「上传 Skill」（次按钮，`!runAction` 时禁用）与「新建 Skill」（主按钮，`!modelReady` 时禁用）；空态与正常态都可打开 `SkillUploadModal`。成功上传后更新 `selectedId` 与 `previewPath='SKILL.md'`。其余只读详情 / 文件树 / A/B / 发布 / 回滚 / 删除同 v0.4。
+  - `RolesPage` / `RoleEditorModal`：Bot 卡显示名称 / 简介 / `.cs-roleModel` 摘要（`label · provider`，有显式推理等级时追加 `· reasoningLabel`，无模型显示「跟随 DSH 默认模型」）。编辑弹窗保留 v0.4 字段，新增挂载时 `model.catalog`（try/catch/finally）：`provider` 来自 groups（首项空值「跟随 DSH 默认模型」），`model` 来自当前 provider 组，`reasoningEffort` 来自模型 `reasoning` 的 efforts / defaultEffort；切换 provider 清空模型并重置 effort；切换模型重置 effort 为模型默认；已保存但目录缺失的 provider / model / effort 保留为「当前配置」并可清回默认；目录不可用显示原因且不丢当前值；无 efforts 时提示使用模型默认。保存 `role.save` 的 `model` 为 `{ provider, model, label, reasoningEffort?, reasoningLabel? }` 或 `null`。Skill 选择区仍为 `.cs-skillPicker` / `.cs-skillPick`。
+  - `SkillsPage`：页头 actions 为「上传 Skill」（次按钮，`!runAction` 时禁用）与「新建 Skill」（主按钮，只受 busy 控制，无全局模型门禁）；空态与正常态都可打开 `SkillUploadModal`。成功上传后更新 `selectedId` 与 `previewPath='SKILL.md'`。Skill 新建 / 迭代 / A/B 都使用 DSH 默认模型，不需要 Bot 或全局模型。`SkillCompareModal` 说明「A/B 与 DSH 评审使用 DSH 默认模型与默认推理等级。」；其余只读详情 / 文件树 / A/B / 发布 / 回滚 / 删除同 v0.4。
   - `SkillUploadModal`：两个 choice buttons（选择 ZIP / 选择文件夹）分别触发隐藏 inputs；`skillFilesFromZip` / `skillFilesFromFolder` → `runAction('skill.upload', {files}, 'Skill 已上传，校验通过并已可直接使用。')`；响应 null → 内联错误「未通过校验，请根据提示修正后重试。」；异常消息内联；成功 `onUploaded(skillId)` + `onClose()`；`working` 显示「正在校验…」并禁用。客户端解析器在 `src/client/skill-upload.ts`（fflate）；所有路径仍由 Host 最终校验。
-  - **删除旧 `CapabilitiesPage`**，拆成 `PlatformsPage`（平台规则：`.cs-channelGrid` / `.cs-channelCard`，编辑 / 删除 aria-label 用「平台」，至少保留一个平台，空态「还没有平台」）与 `ConfigPage`（`section aria-label="DSH 文本模型"` + `.cs-engineRow`，`TextModelModal` 只在这里打开）。`ChannelEditorModal` 标题与字段改平台术语（`平台名称` / `所属平台` / `产物形态` / `平台规则上下文`）。
-  - `SkillCompareModal`、`TextModelModal` 与 v0.4 语义一致（后者从 `ConfigPage` 打开）。
+  - **移除旧 `CapabilitiesPage`、`ConfigPage`、`TextModelModal` 与全局模型门禁**；保留 `PlatformsPage`（平台规则：`.cs-channelGrid` / `.cs-channelCard`，编辑 / 删除 aria-label 用「平台」，至少保留一个平台，空态「还没有平台」）。`ChannelEditorModal` 标题与字段用平台术语（`平台名称` / `所属平台` / `产物形态` / `平台规则上下文`）。
+  - `SkillCompareModal` 延续 v0.4 语义并去掉全局模型依赖；A/B 与 judge 调用不传模型 route。
 - `ui-kit.tsx`（**v0.6.1 唯一通用组件源**）：`createUiKit(React)` 返回 `Icon`（`paperclip` / `upload` / `archive` / `platform` / `settings` 等 name）、`Spinner`、`Button`（primary / secondary / quiet / danger × md / sm；icon、iconAfter、iconSize、loading + loadingLabel）、`IconButton`（必填 label、danger tone）、`Card`（`.cs-surface` 纸面基元）、`Badge`、`Chip`、`ChannelChip`、`RoleAvatar`、`Switch`、`PageHeading`、`Field`、`FieldGroup`、`FormGrid`、`TextInput`、`TextArea`、`Select`、`FileInput`、`SegmentedControl`（pill / compact / tabs，原生 button + aria-pressed）、`Notice`、`InlineError`、`InlineLoading`、`EmptyState`、`SectionHeader`、`Modal`（focus trap / Esc / backdrop / form submit）与 `ConfirmDialog`。原有 `Modal` 的焦点行为、`aria-*` 与结构保持不变；`RoleAvatar` 的名称派生色 / 首字 helper 也移入 kit 并由 `core` re-export。组件目录与扩展规则见 [COMPONENTS.md](COMPONENTS.md)。
 - `core.tsx`：聚合 `createUiKit(React)`（展开到页面消费的 `core`）与 `stableFilesOf`、`skillFilesKey`、`skillMdText`、`isSkillDraftChanged` 数据辅助；`pages-create.tsx` / `pages-studio.tsx` 继续解构 `core`，不直接依赖 UI kit React 实例。
 - `pages-create.tsx` / `pages-studio.tsx`：原子按钮、icon 按钮、输入、字段、分段切换、提示、空态、卡片与删除确认全部改由 kit 渲染；领域组合（Skill 列表 / 文件树 / 多选 checkbox、上传选择卡、A/B 结果卡、应用外壳导航 / toast）留下。DOM 可访问名与交互不变。`factory.tsx` 的加载错误重试改用 `Button`、加载 spinner 改用 `Spinner`。`test/ui-kit-contract.test.ts` 扫描两个页面文件，禁止回写 `cs-btn` / `cs-input` 等原子类与裸 `textarea` / `select`（仅允许 Skill 多选 checkbox）。
-- `styles.ts`：token 仍只在 `.cs-shell` 顶部（v0.6 更新色板、字体、圆角、阴影）；`/* v0.6 — warm paper & moss ink */` 层开头新增 `.cs-shell .cs-surface`（纸底 + 发丝边 + 14px 圆角 + `--cs-shadow-soft`），末尾新增 v0.6.1 kit 适配：`.cs-iconButton--danger:hover` 错误色语气、附件移除按钮去边、quiet 文本字重。`.cs-iconBtn.cs-sessionIconBtn` 选择器同步为 `.cs-iconButton.cs-sessionIconBtn`（记录行紧接着 v0.6 的紧凑 30px 规则）。v0.5 与更早规则保留作历史信息、不再新增或直接修改。`PageHeading` 可选 `description`（五个页面传入一行短说明）；`CreatePage` 用 `SegmentedControl` 维护 `createView`（存在待确认时互斥切换，新待确认 / reuse / reviewBrief 同步切视图）；composer 字段标签（`Bot` / `平台`）仍可见；`.cs-briefFoot` 确认 hint 保留；记录「审阅任务书」仍为墨绿主按钮；`.cs-engineHint`、`RoleEditorModal` 的 Skill 选择器滚动与其余 v0.6 视觉不变。
+- `styles.ts`：token 仍只在 `.cs-shell` 顶部（v0.6 更新色板、字体、圆角、阴影）；`/* v0.6 — warm paper & moss ink */` 层开头新增 `.cs-shell .cs-surface`（纸底 + 发丝边 + 14px 圆角 + `--cs-shadow-soft`），末尾新增 v0.6.1 kit 适配与 v0.9.0 的 `.cs-roleModel`（11.5px muted 单行省略）。`.cs-iconBtn.cs-sessionIconBtn` 选择器同步为 `.cs-iconButton.cs-sessionIconBtn`（记录行紧接着 v0.6 的紧凑 30px 规则）。v0.5 与更早规则保留作历史信息、不再新增；旧全局配置样式（`.cs-configSection` / `.cs-engineHint`）已无页面使用。`PageHeading` 可选 `description`（四个页面传入一行短说明）；`CreatePage` 用 `SegmentedControl` 维护 `createView`（存在待确认时互斥切换，新待确认 / reuse / reviewBrief 同步切视图）；composer 字段标签（`Bot` / `平台`）仍可见；`.cs-briefFoot` 确认 hint 保留；记录「审阅任务书」仍为墨绿主按钮；`RoleEditorModal` 的 Skill 选择器滚动与其余 v0.6 视觉不变。
 
 ## 9. 验收与测试实现提示
 
-- `test/deterministic-model.ts` 的 `DeterministicAgentSessions` 实现同一 `AgentSessionBridge`，记录 `runCalls / briefLaunches / executionLaunches / authoringLaunches`（含 attachments）；新增 `deterministicAttachments()` 记录 `images / files / admitted`，供 Studio / bridge 生命周期测试。不启动真实进程 / 网络。
+- `test/deterministic-model.ts` 的 `DeterministicAgentSessions` 实现同一 `AgentSessionBridge`，记录 `runCalls / briefLaunches / executionLaunches / authoringLaunches`（含可选 `provider / model / reasoningEffort` 与 attachments，未传的字段不出现）；模型目录含 `TEST_REASONING_MODEL` 的 efforts / defaultEffort；`configureTestModel(engine, roleId)` 通过 `role.save` 设置该 Bot 模型。`deterministicAttachments()` 记录 `images / files / admitted`，供 Studio / bridge 生命周期测试。不启动真实进程 / 网络。
 - `test/lifecycle.test.ts` 覆盖草稿保存 / 清空、附件 add / remove、上传限制 / 服务缺失 / 存储异常、start / execute 附件复用、生命周期转换、复用与 Skill 上传（新 slug、同名更新、幂等、校验失败、顶层文件夹、root frontmatter slug）。
 - `test/attachments.test.ts` 覆盖桥的方法检查、白名单与委托；`test/skill-upload.test.ts` 覆盖浏览器文件夹 / ZIP 解析、UTF-8、junk 过滤与 ZIP 限制。
-- `test/studio.test.ts` 覆盖 v7 seed / 损坏 / 校验、旧数据拒载、Bot / 平台 / 模型 / Skill 生命周期 / 两段式 creation；`test/agent-session.test.ts` 覆盖附件准入 / 缺失 / 拒绝路径与 v0.7.0 原生挂载切换 / 回退；`test/skill-mount.test.ts` 覆盖 stable 全目录写入、不写草稿、缺失 / 越界 / 写入失败清理与 `.git` 祖先判定；`test/session-prompt.test.ts` 覆盖附件 prompt、平台术语、v0.6.2 精炼任务书约束与 v0.7.0 原生加载提示。
+- `test/studio.test.ts` 覆盖 v8 seed / 损坏 / 校验、v7→v8 迁移（旧全局模型复制到每个 Bot、旧无模型为 null、损坏旧格式拒绝）、`role.save` 的模型 / 推理等级保存与清理、Bot 模型目录、任务书 / 执行按当前 Bot route（含 reasoningEffort）、Bot 未配置模型不传 route、Skill 创作 / A/B 不传模型，以及原 Bot / 平台 / Skill / 两段式 creation 生命周期；`test/agent-session.test.ts` 覆盖 reasoningEffort、缺省 route 省略 `agentOptions`、maxTokens 单独传、任务书 / 执行路由与 Skill 作者化不传 route、附件准入与原生挂载切换 / 回退；`test/llm.test.ts` 覆盖 DSH reasoning efforts / defaultEffort 规范化；`test/skill-compare.test.ts` 覆盖 A/B 不传模型 route。其余 `skill-mount` / `session-prompt` 测试维持既有覆盖。
 - `test/client-ui-kit.test.tsx`（v0.6.1 新增）覆盖 Button 变体 / loading / 图标槽、IconButton label / danger、Card / Chip、Notice / EmptyState / InlineError / InlineLoading / SectionHeader、Field / FieldGroup / 文本控件 / FileInput、SegmentedControl 三种变体与 ConfirmDialog 回调；`test/ui-kit-contract.test.ts` 守护唯一组件源、页面不绕过 kit、文档链接与复用规则。
-- 客户端：`client-create.test.tsx` 覆盖草稿 / 附件 / 生命周期 / 复用 / 删除确认；`client-skills.test.tsx` 覆盖上传弹窗（ZIP、文件夹、拒绝、本地错误、空 / 非空库）；`client-roles.test.tsx` 覆盖 Skill picker 信息；`client-capabilities.test.tsx` 现在覆盖 `ConfigPage` 与 `PlatformsPage`；`client-app.test.tsx` 覆盖五入口与导航。
+- 客户端：`client-create.test.tsx` 覆盖草稿 / 附件 / 生命周期 / 复用 / 删除确认与 Bot 未配置模型时仍可生成 / 执行（无全局模型门禁）；`client-skills.test.tsx` 覆盖上传弹窗（ZIP、文件夹、拒绝、本地错误、空 / 非空库）与 Skill 创作 / 迭代 / A/B 使用 DSH 默认文案；`client-roles.test.tsx` 覆盖模型摘要、新建跟随默认、编辑模型与推理等级、切换模型重置、目录不可用保留当前值、清空跟随默认、删除保护与 Skill picker；`client-capabilities.test.tsx` 覆盖 `PlatformsPage`（配置页与 TextModelModal 已移除）；`client-app.test.tsx` 覆盖四入口导航与 Bot 卡片模型摘要。
 - 真实 DSH 窗口中的 `tools.register`、attachments 服务、任务书 / 执行 / Skill 会话标题与 UI 刷新路径必须按 `docs/UI-ACCEPTANCE.md` 记录；不要用确定性桥结果代替真实窗口证据。

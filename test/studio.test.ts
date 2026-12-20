@@ -7,8 +7,8 @@ import { AgentSessionError } from '../src/host/agent-session';
 import { createSeedData } from '../src/host/seed';
 import { makeSkillFolder, skillMdOf } from '../src/host/skill-folder';
 import {
+  TEST_REASONING_MODEL,
   TEST_TEXT_MODEL,
-  configureTestModel,
   deterministicAgentSessions,
   deterministicExecutionBridge,
   deterministicLlm,
@@ -68,18 +68,21 @@ describe('StudioEngine v6 seed and persistence', () => {
   it('seeds four domain roles, ten Skills (six editorial + four generation) and three channels with no legacy collections', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
-    expect(snapshot.version).toBe(7);
+    expect(snapshot.version).toBe(8);
     expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
     expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
+    expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic')).toBe(true);
     expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '审稿红线', '封面简报', '视频分镜', '图像生成', '视频生成', '音频生成', '3D 生成']);
     expect(snapshot.skills.slice(0, 6).every(skill => !skill.id.includes('generation'))).toBe(true);
     expect(snapshot.channels.map(channel => channel.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
-    expect(snapshot.settings).toEqual({ textModel: { ...TEST_TEXT_MODEL } });
+    expect(snapshot).not.toHaveProperty('settings');
     expect(snapshot.creations).toEqual([]);
     expect(snapshot.executionCatalog?.environments[0].agents.length).toBeGreaterThan(0);
 
     const saved = JSON.parse(await readFile(path.join(f.dir, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(7);
+    expect(saved.version).toBe(8);
+    expect(saved).not.toHaveProperty('settings');
+    expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
     expect(saved.executionCatalog).toBeUndefined();
     for (const retired of ['projects', 'workflows', 'runs', 'models', 'activities', 'exports', 'media', 'launches']) {
@@ -103,7 +106,7 @@ describe('StudioEngine v6 seed and persistence', () => {
     const reloaded = new StudioEngine({ rootDir: f.dir });
     const after = await reloaded.snapshot();
     expect(after.roles.find(role => role.id === 'role-ai-product')?.description).toBe('更新后的领域简介');
-    expect(after.settings.textModel).toEqual(TEST_TEXT_MODEL);
+    expect(after.roles.find(role => role.id === 'role-ai-product')?.model).toEqual(TEST_TEXT_MODEL);
   });
 
   it('serializes concurrent dispatches and snapshot waits for queued writes', async () => {
@@ -134,7 +137,9 @@ describe('StudioEngine v6 seed and persistence', () => {
     const root2 = await freshRoot();
     const defaultEngine = new StudioEngine({ rootDir: root2 });
     const snapshot = await defaultEngine.snapshot();
-    expect(snapshot.version).toBe(7);
+    expect(snapshot.version).toBe(8);
+    expect(snapshot.roles.every(role => role.model === null)).toBe(true);
+    expect(snapshot).not.toHaveProperty('settings');
   });
 
   it('reports corrupt state with stable codes and rejects v5 data without migration', async () => {
@@ -151,7 +156,7 @@ describe('StudioEngine v6 seed and persistence', () => {
     await expect(new StudioEngine({ rootDir: unreadable }).snapshot()).rejects.toMatchObject({ code: 'IO_ERROR' });
   });
 
-  it('rejects structurally invalid v7 files across every collection', async () => {
+  it('rejects structurally invalid v8 files across every collection', async () => {
     const now = '2026-03-03T08:00:00.000Z';
     const valid = createSeedData(now);
     const badVariants: any[] = [];
@@ -195,10 +200,13 @@ describe('StudioEngine v6 seed and persistence', () => {
     push(draft => { draft.creations = [creation({ attachments: [{ id: 'a', kind: 'file', name: 'a.txt', mediaType: 'text/plain', uploadBytes: 1, createdAt: now, file: { attachmentId: 1, name: 'a.txt', bytes: 1 } }] })]; });
     push(draft => { draft.creationDraft = { idea: '草稿', roleId: null, channelIds: [], attachments: 'bad', createdAt: now, updatedAt: now }; });
     push(draft => { draft.creationDraft = { idea: '草稿', roleId: null, channelIds: [42], attachments: [], createdAt: now, updatedAt: now }; });
-    push(draft => { draft.settings = {}; });
-    push(draft => { draft.settings = { textModel: { provider: 'p', model: 'm' } }; });
-    push(draft => { draft.settings = { textModel: 'test' }; });
-    push(draft => { draft.settings = null; });
+    push(draft => { delete draft.roles[0].model; });
+    push(draft => { draft.roles[0].model = {}; });
+    push(draft => { draft.roles[0].model = { provider: '', model: 'm', label: 'M' }; });
+    push(draft => { draft.roles[0].model = { provider: 'p', model: '', label: 'M' }; });
+    push(draft => { draft.roles[0].model = { provider: 'p', model: 'm', label: 7 }; });
+    push(draft => { draft.roles[0].model = { provider: 'p', model: 'm', label: 'M', reasoningEffort: 7 }; });
+    push(draft => { draft.roles[0].model = { provider: 'p', model: 'm', label: 'M', reasoningEffort: 'high', reasoningLabel: 7 }; });
     badVariants.push(null);
     for (const variant of badVariants) {
       const root = await freshRoot();
@@ -207,10 +215,10 @@ describe('StudioEngine v6 seed and persistence', () => {
     }
   });
 
-  it('accepts optional creation fields and a null text model when loading valid state', async () => {
+  it('accepts optional creation fields and a null Bot model when loading valid state', async () => {
     const now = '2026-03-03T08:00:00.000Z';
     const data: any = createSeedData(now);
-    data.settings.textModel = null;
+    data.roles[0].model = null;
     data.creations = [
       { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
       { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: null, executedAt: now },
@@ -219,7 +227,61 @@ describe('StudioEngine v6 seed and persistence', () => {
     await writeFile(path.join(root, 'studio.json'), JSON.stringify(data), 'utf8');
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
     expect(snapshot.creations).toHaveLength(2);
-    expect(snapshot.settings.textModel).toBeNull();
+    expect(snapshot.roles[0].model).toBeNull();
+  });
+
+  it('upgrades v7 data once by moving the old global model into every Bot', async () => {
+    const now = '2026-03-03T08:00:00.000Z';
+    const seed: any = createSeedData(now);
+    const legacy = {
+      version: 7,
+      roles: seed.roles.map(({ model: _model, ...role }: any) => role),
+      skills: seed.skills,
+      channels: seed.channels,
+      settings: { textModel: { ...TEST_TEXT_MODEL } },
+      creations: [],
+      creationDraft: null,
+    };
+    const root = await freshRoot();
+    await writeFile(path.join(root, 'studio.json'), JSON.stringify(legacy), 'utf8');
+    const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
+    expect(snapshot.version).toBe(8);
+    expect(snapshot).not.toHaveProperty('settings');
+    expect(snapshot.roles).toHaveLength(4);
+    expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic' && role.model.label === '测试模型')).toBe(true);
+    expect(snapshot.roles.every(role => role.skillIds.length === 6 && !('model' in role.execution))).toBe(true);
+    const saved = JSON.parse(await readFile(path.join(root, 'studio.json'), 'utf8'));
+    expect(saved.version).toBe(8);
+    expect(saved.settings).toBeUndefined();
+    expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
+    const reloaded = await new StudioEngine({ rootDir: root }).snapshot();
+    expect(reloaded.roles.map(role => role.model)).toEqual(snapshot.roles.map(role => role.model));
+  });
+
+  it('upgrades v7 with no global model to Bot models null and rejects malformed v7 data', async () => {
+    const now = '2026-03-03T08:00:00.000Z';
+    const seed: any = createSeedData(now);
+    const legacy = {
+      version: 7,
+      roles: seed.roles.map(({ model: _model, ...role }: any) => role),
+      skills: seed.skills,
+      channels: seed.channels,
+      settings: { textModel: null },
+      creations: [],
+      creationDraft: null,
+    };
+    const root = await freshRoot();
+    await writeFile(path.join(root, 'studio.json'), JSON.stringify(legacy), 'utf8');
+    const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
+    expect(snapshot.version).toBe(8);
+    expect(snapshot.roles.every(role => role.model === null)).toBe(true);
+
+    const malformedRoot = await freshRoot();
+    await writeFile(path.join(malformedRoot, 'studio.json'), JSON.stringify({ ...legacy, settings: { textModel: { provider: 'only' } } }), 'utf8');
+    await expect(new StudioEngine({ rootDir: malformedRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    const noSettingsRoot = await freshRoot();
+    await writeFile(path.join(noSettingsRoot, 'studio.json'), JSON.stringify({ ...legacy, settings: null }), 'utf8');
+    await expect(new StudioEngine({ rootDir: noSettingsRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
   });
 
   it('reports corrupt Skill stable pointers without mutating state', async () => {
@@ -254,16 +316,41 @@ describe('StudioEngine v6 seed and persistence', () => {
 });
 
 describe('StudioEngine model, role and channel operations', () => {
-  it('reads model catalog, handles missing/throwing catalog bridges and saves text model', async () => {
+  it('reads the DSH model catalog and saves a Bot model with reasoning metadata', async () => {
     const { engine } = await manualEngine();
     expect(await resultOf(engine, 'model.catalog', {})).toMatchObject({ available: false, providers: [] });
     const { engine: llmEngine } = await manualEngine({ llm: deterministicLlm() });
-    expect((await resultOf<any>(llmEngine, 'model.catalog', {})).providers[0].id).toBe('test');
+    expect((await resultOf<any>(llmEngine, 'model.catalog', {})).providers[0]).toMatchObject({
+      id: 'test',
+      models: [{ id: 'deterministic', reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'high' } }],
+    });
     const { engine: throwing } = await manualEngine({ llm: { async catalog() { throw new Error('目录失败'); } } });
     await expect(throwing.dispatch({ type: 'model.catalog' })).rejects.toThrow('目录失败');
-    expect(await resultOf(throwing, 'model.text.save', { provider: 'p', model: 'm' })).toEqual({ textModel: { provider: 'p', model: 'm', label: 'm' } });
-    await expect(resultOf(throwing, 'model.text.save', { provider: ' ', model: 'm' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(throwing, 'model.text.save', { provider: 'p', model: '' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(throwing.dispatch({ type: 'model.text.save', payload: { provider: 'p', model: 'm' } })).rejects.toMatchObject({ code: 'UNKNOWN_ACTION' });
+
+    await resultOf(throwing, 'role.save', {
+      roleId: 'role-llm-research',
+      model: { provider: ' p ', model: ' m ', label: '', reasoningEffort: ' high ', reasoningLabel: ' High ' },
+    });
+    let role = (await throwing.snapshot()).roles.find(item => item.id === 'role-llm-research')!;
+    expect(role.model).toEqual({ provider: 'p', model: 'm', label: 'm', reasoningEffort: 'high', reasoningLabel: 'High' });
+    await resultOf(throwing, 'role.save', { roleId: role.id, description: '只改简介', model: undefined });
+    role = (await throwing.snapshot()).roles.find(item => item.id === role.id)!;
+    expect(role.model?.reasoningEffort).toBe('high');
+    await resultOf(throwing, 'role.save', { roleId: role.id, model: { provider: 'p', model: 'm', label: '模型 M', reasoningLabel: 'ignored' } });
+    expect((await throwing.snapshot()).roles.find(item => item.id === role.id)!.model).toEqual({ provider: 'p', model: 'm', label: '模型 M' });
+    await resultOf(throwing, 'role.save', { roleId: role.id, model: null });
+    expect((await throwing.snapshot()).roles.find(item => item.id === role.id)!.model).toBeNull();
+    const invalid: any[] = [
+      'bad',
+      { provider: ' ', model: 'm' },
+      { provider: 'p', model: '' },
+      { provider: 'p', model: 'm', reasoningEffort: 7 },
+      { provider: 'p', model: 'm', reasoningEffort: 'x'.repeat(81) },
+    ];
+    for (const model of invalid) {
+      await expect(resultOf(throwing, 'role.save', { roleId: role.id, model })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    }
   });
 
   it('creates, updates and deletes domain roles with validation', async () => {
@@ -492,15 +579,35 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     await expect(startBrief(f, { channelIds: ['missing'] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     expect(f.sessions.briefLaunches).toHaveLength(0);
 
-    const root = await freshRoot();
-    const noModel = new StudioEngine({ rootDir: root, agentSessions: deterministicAgentSessions() });
-    await expect(resultOf(noModel, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] })).rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
-    await configureTestModel(noModel);
-    // Now remove bridge by creating an engine without one.
-    const root2 = await freshRoot();
-    const noBridge = new StudioEngine({ rootDir: root2 });
-    await configureTestModel(noBridge);
+    const defaults = deterministicAgentSessions();
+    const defaultEngine = new StudioEngine({ rootDir: await freshRoot(), agentSessions: defaults });
+    await resultOf(defaultEngine, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] });
+    const defaultCall = defaults.briefLaunches[0];
+    expect(defaultCall).not.toHaveProperty('provider');
+    expect(defaultCall).not.toHaveProperty('model');
+    expect(defaultCall).not.toHaveProperty('reasoningEffort');
+    const noBridge = new StudioEngine({ rootDir: await freshRoot() });
     await expect(resultOf(noBridge, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+  });
+
+  it('uses the current Bot model and reasoning for its brief, and can clear back to DSH defaults', async () => {
+    const f = await fixture();
+    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', model: { ...TEST_REASONING_MODEL } });
+    await startBrief(f);
+    expect(f.sessions.briefLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic', reasoningEffort: 'high', agentPreset: null });
+    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', model: null });
+    await startBrief(f);
+    const defaultCall = f.sessions.briefLaunches[1];
+    expect(defaultCall).not.toHaveProperty('provider');
+    expect(defaultCall).not.toHaveProperty('model');
+    expect(defaultCall).not.toHaveProperty('reasoningEffort');
+    await resultOf(f.engine, 'role.save', {
+      roleId: 'role-cloud-native',
+      model: { provider: 'other', model: 'deterministic', label: 'Other', reasoningEffort: 'low', reasoningLabel: 'Low' },
+    });
+    await startBrief(f, { roleId: 'role-cloud-native' });
+    expect(f.sessions.briefLaunches[2]).toMatchObject({ provider: 'other', model: 'deterministic', reasoningEffort: 'low' });
+    expect(f.sessions.briefLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic', reasoningEffort: 'high' });
   });
 
   it('maps native brief launch errors to stable codes and writes no creation on failure', async () => {
@@ -541,7 +648,7 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     expect(f.sessions.executionLaunches).toHaveLength(0);
 
     // Changes after the brief was generated must be reflected in the execution context.
-    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', instructions: '更新后的领域设定。', execution: { agentId: 'researcher' } });
+    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', instructions: '更新后的领域设定。', execution: { agentId: 'researcher' }, model: { ...TEST_REASONING_MODEL } });
     await resultOf(f.engine, 'skill.agentSave', {
       skillId: 'skill-source-check',
       files: makeSkillFolder('source-check', '更新后的核查方法；在发布前使用。', '# 来源核查\n\n新的稳定核查方法。'),
@@ -566,14 +673,13 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     expect(call.role.instructions).toBe('更新后的领域设定。');
     expect(call.role.execution.agentId).toBe('researcher');
     expect(call.skills.find(skill => skill.id === 'skill-source-check')?.stableVersion).toBe(2);
-    expect(call.provider).toBe('test');
-    expect(call.agentPreset).toBe('researcher');
+    expect(call).toMatchObject({ provider: 'test', model: 'deterministic', reasoningEffort: 'high', agentPreset: 'researcher' });
 
     await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '再次', content: '再次' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await expect(resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '再改', content: '再改' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
-  it('validates execution inputs and handles missing role/channel/model/bridge', async () => {
+  it('validates execution inputs and handles missing role/channel/bridge', async () => {
     const f = await fixture();
     const started = await startBrief(f);
     await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '任务书', content: '任务书正文' });
@@ -592,34 +698,9 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     await resultOf(f.engine, 'channel.delete', { channelId: 'bilibili' });
     await expect(resultOf(f.engine, 'creation.execute', { creationId: third.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
-    // Model missing at confirm time.
-    await resultOf(f.engine, 'model.text.save', { provider: 'x', model: 'y' });
-    const root = await freshRoot();
-    const base = await startBrief(f);
-    await f.engine.dispatch({ type: 'model.text.save', payload: { ...TEST_TEXT_MODEL } });
-    // Use a separate engine file to test no model at confirm.
-    const noModelRoot = await freshRoot();
-    const noModel = new StudioEngine({ rootDir: noModelRoot, agentSessions: deterministicAgentSessions() });
-    await configureTestModel(noModel);
-    const noModelStart = await resultOf<any>(noModel, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] });
-    const saved = JSON.parse(await readFile(path.join(noModelRoot, 'studio.json'), 'utf8'));
-    saved.settings.textModel = null;
-    await writeFile(path.join(noModelRoot, 'studio.json'), JSON.stringify(saved), 'utf8');
-    const noModelReloaded = new StudioEngine({ rootDir: noModelRoot, agentSessions: deterministicAgentSessions() });
-    await expect(resultOf(noModelReloaded, 'creation.execute', { creationId: noModelStart.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
-
     // Bridge missing at confirm time.
-    const root2 = await freshRoot();
-    const bridgeEngine = new StudioEngine({ rootDir: root2, agentSessions: deterministicAgentSessions() });
-    await configureTestModel(bridgeEngine);
-    const started2 = await resultOf<any>(bridgeEngine, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] });
-    const raw = JSON.parse(await readFile(path.join(root2, 'studio.json'), 'utf8'));
-    const withoutBridge = new StudioEngine({ rootDir: root2 });
-    await expect(resultOf(withoutBridge, 'creation.execute', { creationId: started2.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
-    expect(raw.creations).toHaveLength(1);
-    expect(root).toBeTruthy();
-    expect(base).toBeTruthy();
-    expect(root2).toBeTruthy();
+    const withoutBridge = new StudioEngine({ rootDir: f.dir });
+    await expect(resultOf(withoutBridge, 'creation.execute', { creationId: started.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
   });
 
   it('maps execution launch errors and leaves the creation ready for retry', async () => {
@@ -641,7 +722,9 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     expect(newSession.sessionId).toMatch(/^creator-studio-test-/);
     expect(newSession.skillId).toBeUndefined();
     expect(f.sessions.authoringLaunches[0].skill).toBeUndefined();
-    expect(f.sessions.authoringLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic', agentPreset: null });
+    expect(f.sessions.authoringLaunches[0]).toMatchObject({ agentPreset: null });
+    expect(f.sessions.authoringLaunches[0]).not.toHaveProperty('provider');
+    expect(f.sessions.authoringLaunches[0]).not.toHaveProperty('model');
 
     const existing = await resultOf<any>(f.engine, 'skill.authoring.start', { skillId: 'skill-xhs-voice' });
     expect(existing.skillId).toBe('skill-xhs-voice');
@@ -653,13 +736,7 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     f.sessions.launchSkillAuthoring = async () => { throw new Error('无法启动'); };
     await expect(resultOf(f.engine, 'skill.authoring.start', {})).rejects.toMatchObject({ code: 'MODEL_ERROR' });
 
-    const root = await freshRoot();
-    const noModel = new StudioEngine({ rootDir: root, agentSessions: deterministicAgentSessions() });
-    await expect(resultOf(noModel, 'skill.authoring.start', {})).rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
-    await configureTestModel(noModel);
-    const root2 = await freshRoot();
-    const noBridge = new StudioEngine({ rootDir: root2 });
-    await configureTestModel(noBridge);
+    const noBridge = new StudioEngine({ rootDir: await freshRoot() });
     await expect(resultOf(noBridge, 'skill.authoring.start', {})).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
   });
 });

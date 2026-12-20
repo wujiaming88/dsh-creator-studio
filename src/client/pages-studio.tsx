@@ -14,7 +14,7 @@ export function createStudioPages(React: any, core: any) {
   const {
     Icon, Badge, RoleAvatar, Switch, PageHeading, Modal,
     Button, IconButton, Card, Field, FieldGroup, FormGrid, TextInput, TextArea, Select, FileInput,
-    Notice, InlineError, InlineLoading, EmptyState, ConfirmDialog,
+    InlineError, InlineLoading, EmptyState, ConfirmDialog,
   } = core;
 
   function skillFileGroups(files: any[]): Array<{ name: string; files: any[] }> {
@@ -48,7 +48,7 @@ export function createStudioPages(React: any, core: any) {
       <div className="cs-page cs-rolesPage">
         <PageHeading
           title="Bot"
-          description="为不同领域设定协作方式，并选择要用的 Skill。"
+          description="为不同领域设定协作方式、模型与 Skill。"
           actions={(
             <Button variant="primary" icon="plus" iconSize={16} onClick={() => setEditing(null)}>新建 Bot</Button>
           )}
@@ -63,6 +63,14 @@ export function createStudioPages(React: any, core: any) {
                     <div className="cs-roleName">{role.name}</div>
                     <div className="cs-roleBrief" title={role.description || role.instructions}>
                       {role.description || role.instructions.split('\n')[0] || '还没有简介'}
+                    </div>
+                    <div
+                      className="cs-roleModel"
+                      title={role.model ? `${role.model.label} · ${role.model.provider}${role.model.reasoningLabel ? ` · ${role.model.reasoningLabel}` : ''}` : '在 DSH 中使用默认模型与默认推理等级'}
+                    >
+                      {role.model
+                        ? `${role.model.label} · ${role.model.provider}${role.model.reasoningLabel ? ` · ${role.model.reasoningLabel}` : ''}`
+                        : '跟随 DSH 默认模型'}
                     </div>
                   </div>
                   <IconButton
@@ -102,6 +110,13 @@ export function createStudioPages(React: any, core: any) {
     const [instructions, setInstructions] = useState(role?.instructions ?? '');
     const [selectedSkills, setSelectedSkills] = useState((role?.skillIds ?? []) as string[]);
     const [agentId, setAgentId] = useState(role?.execution?.agentId ?? '');
+    const initialModel = role?.model ?? null;
+    const [provider, setProvider] = useState(initialModel?.provider ?? '');
+    const [model, setModel] = useState(initialModel?.model ?? '');
+    const [reasoningEffort, setReasoningEffort] = useState(initialModel?.reasoningEffort ?? '');
+    const [reasoningLabel, setReasoningLabel] = useState(initialModel?.reasoningLabel ?? '');
+    const [catalog, setCatalog] = useState(null as any);
+    const [catalogLoading, setCatalogLoading] = useState(true);
     const [working, setWorking] = useState(false);
     const environmentId = role?.execution?.environmentId ?? DSH_ENVIRONMENT_ID;
     const environments = executionEnvironments({ executionCatalog });
@@ -109,19 +124,89 @@ export function createStudioPages(React: any, core: any) {
     const agents = environment?.agents ?? [];
     const defaultAgent = agents.find(item => item.id === environment?.defaultAgentId);
 
+    useEffect(() => {
+      let alive = true;
+      (async () => {
+        try {
+          const response = runAction ? await runAction('model.catalog') : null;
+          if (!alive) return;
+          const raw = response?.result;
+          setCatalog(raw && typeof raw.available === 'boolean' && Array.isArray(raw.providers)
+            ? raw
+            : { available: false, providers: [], default: null, failures: Array.isArray(raw?.failures) ? raw.failures : [] });
+        } catch {
+          if (alive) setCatalog({ available: false, providers: [], default: null, failures: [] });
+        } finally {
+          if (alive) setCatalogLoading(false);
+        }
+      })();
+      return () => { alive = false; };
+    }, []);
+
+    const groups = catalog?.providers ?? [];
+    const activeGroup = provider ? groups.find((group: any) => group.id === provider) : undefined;
+    const models = !provider ? [] : (activeGroup?.models?.length
+      ? activeGroup.models
+      : (initialModel?.provider === provider ? [{ id: initialModel.model, name: initialModel.label }] : []));
+    const modelOptions = [...models];
+    if (provider && model && !modelOptions.some((item: any) => item.id === model)) {
+      modelOptions.push({
+        id: model,
+        name: initialModel?.provider === provider && initialModel?.model === model ? initialModel.label : model,
+      });
+    }
+    const activeModel = models.find((item: any) => item.id === model);
+    const efforts = activeModel?.reasoning?.efforts ?? [];
+    const defaultEffort = activeModel?.reasoning?.defaultEffort;
+    const defaultEffortName = efforts.find((item: any) => item.id === defaultEffort)?.name;
+    const selectedModelName = activeModel?.name
+      ?? (initialModel?.provider === provider && initialModel?.model === model ? initialModel.label : model);
+    const selectedEffortName = efforts.find((item: any) => item.id === reasoningEffort)?.name
+      ?? reasoningLabel ?? reasoningEffort;
+    const noCatalog = !catalogLoading && (!catalog?.available || !groups.length);
+
+    function changeProvider(next: string) {
+      setProvider(next);
+      setReasoningEffort('');
+      setReasoningLabel('');
+      if (!next) {
+        setModel('');
+        return;
+      }
+      const group = groups.find((item: any) => item.id === next);
+      const preferred = group?.models?.find((item: any) => next === catalog?.default?.provider && item.id === catalog?.default?.model)
+        ?? group?.models?.[0];
+      if (preferred) setModel(preferred.id);
+      else if (initialModel?.provider === next) setModel(initialModel.model);
+      else setModel('');
+    }
+
+    function changeModel(next: string) {
+      setModel(next);
+      setReasoningEffort('');
+      setReasoningLabel('');
+    }
+
     function toggleSkill(id: string) {
       setSelectedSkills(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
     }
 
     async function submit() {
-      if (working || !name.trim() || !instructions.trim()) return;
+      if (working || !name.trim() || !instructions.trim() || (provider && !model)) return;
       setWorking(true);
+      const selectedModel = provider && model ? {
+        provider,
+        model,
+        label: selectedModelName || model,
+        ...(reasoningEffort ? { reasoningEffort, reasoningLabel: selectedEffortName || reasoningEffort } : {}),
+      } : null;
       const payload: Record<string, unknown> = {
         name,
         description,
         instructions,
         skillIds: selectedSkills,
         execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: agentId || null },
+        model: selectedModel,
       };
       if (role) payload.roleId = role.id;
       const response = await runAction('role.save', payload, role ? 'Bot 设定已更新。' : 'Bot 已创建。');
@@ -164,7 +249,7 @@ export function createStudioPages(React: any, core: any) {
               icon="check"
               loading={working}
               loadingLabel="正在保存…"
-              disabled={working || !name.trim() || !instructions.trim()}
+              disabled={working || !name.trim() || !instructions.trim() || (Boolean(provider) && !model)}
             >
               保存
             </Button>
@@ -202,6 +287,70 @@ export function createStudioPages(React: any, core: any) {
         {!environment?.available || environment?.message ? (
           <div className="cs-flowScope">{environment?.message ?? '当前 DSH Agent 目录不可用。'}</div>
         ) : null}
+        <FormGrid>
+          <Field label="模型服务">
+            <Select
+              value={provider}
+              aria-label="Bot 模型服务"
+              onChange={(event: any) => changeProvider(event.target.value)}
+              disabled={working}
+            >
+              <option value="">跟随 DSH 默认模型</option>
+              {groups.map((group: any) => <option key={group.id} value={group.id}>{group.name}</option>)}
+              {provider && !groups.some((group: any) => group.id === provider)
+                ? <option value={provider}>{provider}（当前配置）</option>
+                : null}
+            </Select>
+          </Field>
+          <Field label="模型">
+            <Select
+              value={model}
+              aria-label="Bot 模型"
+              onChange={(event: any) => changeModel(event.target.value)}
+              disabled={working || !provider}
+            >
+              {!provider ? <option value="">跟随 DSH 默认</option> : null}
+              {provider && !modelOptions.length ? <option value="">没有可用模型</option> : null}
+              {modelOptions.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </Select>
+          </Field>
+        </FormGrid>
+        <Field label="推理等级">
+          <Select
+            value={reasoningEffort}
+            aria-label="Bot 推理等级"
+            onChange={(event: any) => {
+              const next = event.target.value;
+              setReasoningEffort(next);
+              setReasoningLabel(efforts.find((item: any) => item.id === next)?.name ?? next);
+            }}
+            disabled={working || !provider || !model || (!efforts.length && !reasoningEffort)}
+          >
+            <option value="">{defaultEffortName ? `模型默认 · ${defaultEffortName}` : '模型默认'}</option>
+            {efforts.map((item: any) => (
+              <option key={item.id} value={item.id}>{item.name}{item.id === defaultEffort ? '（默认）' : ''}</option>
+            ))}
+            {reasoningEffort && !efforts.some((item: any) => item.id === reasoningEffort)
+              ? <option value={reasoningEffort}>{reasoningLabel || reasoningEffort}（当前配置）</option>
+              : null}
+          </Select>
+        </Field>
+        {catalogLoading ? <InlineLoading label="读取模型目录…" /> : null}
+        {noCatalog ? (
+          <div className="cs-flowScope">
+            {catalog?.available ? 'DSH 当前没有可用模型。' : '无法读取 DSH 模型目录。'}
+            {catalog?.failures?.[0] ? ` ${catalog.failures[0].name}：${catalog.failures[0].message}` : ''}
+            可保存当前配置或跟随 DSH 默认模型。
+          </div>
+        ) : null}
+        {!catalogLoading && provider && model && !efforts.length ? (
+          <div className="cs-flowScope">当前模型未提供可选推理等级，使用模型默认等级。</div>
+        ) : null}
+        <div className="cs-flowScope">
+          {provider
+            ? '这个 Bot 生成任务书和执行会话时都使用这里的模型与推理等级；修改从下次会话生效。'
+            : '这个 Bot 的任务书和执行会话跟随 DSH 默认模型与默认推理等级；可在上面选择自己的模型与推理等级。'}
+        </div>
         <FieldGroup label="Skill">
           {skills.length ? (
             <div className="cs-skillPicker">
@@ -331,10 +480,9 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
-  function SkillsPage({ snapshot, runAction, onOpenSession, onNavigate }: any) {
+  function SkillsPage({ snapshot, runAction, onOpenSession }: any) {
     const skills = snapshot.skills as Skill[];
     const roles = snapshot.roles as RoleProfile[];
-    const modelReady = Boolean(snapshot.settings?.textModel);
     const [selectedId, setSelectedId] = useState(skills[0]?.id ?? null);
     const [compareTarget, setCompareTarget] = useState(null as Skill | null);
     const [deleteTarget, setDeleteTarget] = useState(null as Skill | null);
@@ -368,11 +516,6 @@ export function createStudioPages(React: any, core: any) {
       }
     }
 
-    const modelNotice = !modelReady ? (
-      <Notice action={<Button size="sm" onClick={() => onNavigate?.('config')}>去选择</Button>}>
-        选择文本模型后才能新建或迭代。
-      </Notice>
-    ) : null;
     const pageActions = (
       <>
         <Button
@@ -391,8 +534,8 @@ export function createStudioPages(React: any, core: any) {
           onClick={() => { void startAuthoring(); }}
           loading={authoring}
           loadingLabel="正在启动会话…"
-          disabled={authoring || !modelReady}
-          title={!modelReady ? '请先在「配置」选择 DSH 文本模型' : '通过和 Agent 对话创建一个新 Skill'}
+          disabled={authoring}
+          title="通过和 Agent 对话创建一个新 Skill"
         >
           新建 Skill
         </Button>
@@ -402,8 +545,7 @@ export function createStudioPages(React: any, core: any) {
     if (!selected) {
       return (
         <div className="cs-page cs-skillPage">
-          <PageHeading title="Skill" description="只读查看可复用的方法文件夹；通过 Agent 或上传更新。" actions={pageActions} />
-          {modelNotice}
+          <PageHeading title="Skill" description="只读查看可复用的方法文件夹；Agent 创作与 A/B 使用 DSH 默认模型。" actions={pageActions} />
           <EmptyState icon="skill" title="还没有 Skill" />
           {uploadOpen ? (
             <SkillUploadModal
@@ -425,9 +567,7 @@ export function createStudioPages(React: any, core: any) {
 
     return (
       <div className="cs-page cs-skillPage">
-        <PageHeading title="Skill" description="只读查看可复用的方法文件夹；通过 Agent 或上传更新。" actions={pageActions} />
-
-        {modelNotice}
+        <PageHeading title="Skill" description="只读查看可复用的方法文件夹；Agent 创作与 A/B 使用 DSH 默认模型。" actions={pageActions} />
 
         <div className="cs-skillLayout">
           <aside className="cs-skillList" aria-label="Skill 列表">
@@ -476,8 +616,8 @@ export function createStudioPages(React: any, core: any) {
                   onClick={() => { void startAuthoring(selected); }}
                   loading={authoring}
                   loadingLabel="正在启动会话…"
-                  disabled={authoring || !modelReady}
-                  title={!modelReady ? '请先在「配置」选择 DSH 文本模型' : '打开一条 DSH 会话，和 Agent 一起迭代这个 Skill'}
+                  disabled={authoring}
+                  title="打开一条 DSH 会话，和 Agent 一起迭代这个 Skill"
                 >
                   和 Agent 迭代
                 </Button>
@@ -486,9 +626,9 @@ export function createStudioPages(React: any, core: any) {
                   icon="play"
                   iconSize={13}
                   onClick={() => setCompareTarget(selected)}
-                  disabled={!canCompare || !modelReady}
+                  disabled={!canCompare}
                   aria-label="A/B 调试"
-                  title={!modelReady ? '请先在「配置」选择 DSH 文本模型' : !canCompare ? '先让 Agent 迭代出草稿，或发布第二个版本' : '用真实 DSH Agent Session 做 A/B 调试'}
+                  title={!canCompare ? '先让 Agent 迭代出草稿，或发布第二个版本' : '用真实 DSH Agent Session 做 A/B 调试'}
                 >
                   A/B
                 </Button>
@@ -706,6 +846,7 @@ export function createStudioPages(React: any, core: any) {
             />
           ) : null}
         </div>
+        <div className="cs-compareHint">A/B 与 DSH 评审使用 DSH 默认模型与默认推理等级。</div>
         {sameCandidate ? <div className="cs-compareHint">A、B 不能相同。</div> : null}
         {result ? (
           <>
@@ -732,109 +873,6 @@ export function createStudioPages(React: any, core: any) {
             ) : null}
           </>
         ) : null}
-      </Modal>
-    );
-  }
-
-  function TextModelModal({ current, onClose, runAction }: any) {
-    const [catalog, setCatalog] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [provider, setProvider] = useState('');
-    const [model, setModel] = useState('');
-    const [saving, setSaving] = useState(false);
-
-    useEffect(() => {
-      let alive = true;
-      (async () => {
-        const response = await runAction ? await runAction('model.catalog') : null;
-        if (!alive) return;
-        const raw = response?.result;
-        const data = raw && typeof raw.available === 'boolean' && Array.isArray(raw.providers)
-          ? raw
-          : { available: false, providers: [], default: null, failures: Array.isArray(raw?.failures) ? raw.failures : [] };
-        setCatalog(data);
-        const groups = data.providers ?? [];
-        const preferred = groups.find((group: any) => group.id === current?.provider)
-          ?? groups.find((group: any) => group.id === data.default?.provider)
-          ?? groups[0];
-        const firstModel = preferred?.models?.find((item: any) => item.id === current?.model)
-          ?? preferred?.models?.find((item: any) => item.id === data.default?.model)
-          ?? preferred?.models?.[0];
-        setProvider(preferred?.id ?? '');
-        setModel(firstModel?.id ?? '');
-        setLoading(false);
-      })();
-      return () => { alive = false; };
-    }, []);
-
-    const groups = catalog?.providers ?? [];
-    const activeGroup = groups.find((group: any) => group.id === provider) ?? groups[0];
-    const models = activeGroup?.models ?? [];
-
-    async function submit() {
-      if (!runAction || !provider || !model || saving) return;
-      setSaving(true);
-      const modelName = models.find((item: any) => item.id === model)?.name ?? model;
-      const response = await runAction('model.text.save', { provider, model, label: modelName }, 'DSH 模型已启用。');
-      if (response) onClose();
-      else setSaving(false);
-    }
-
-    const noCatalog = !loading && (!catalog?.available || !groups.length);
-
-    return (
-      <Modal
-        title="选择模型"
-        onClose={onClose}
-        onSubmit={submit}
-        footer={(
-          <>
-            <Button onClick={onClose}>取消</Button>
-            <Button
-              type="submit"
-              variant="primary"
-              loading={saving}
-              loadingLabel="启用中…"
-              disabled={loading || saving || noCatalog || !provider || !model}
-            >
-              启用
-            </Button>
-          </>
-        )}
-      >
-        {loading ? (
-          <InlineLoading label="读取模型目录…" />
-        ) : noCatalog ? (
-          <EmptyState
-            inline
-            title={catalog?.available ? '还没有可用模型' : 'DSH 模型服务不可用'}
-            description={catalog?.available ? '在 DSH 设置中启用模型。' : '无法读取 DSH 模型目录。'}
-          >
-            {catalog?.failures?.length ? <div className="cs-smallNote">{catalog.failures[0].name}：{catalog.failures[0].message}</div> : null}
-          </EmptyState>
-        ) : (
-          <>
-            <Field label="服务">
-              <Select
-                value={provider}
-                aria-label="模型服务"
-                onChange={(event: any) => {
-                  const next = event.target.value;
-                  const group = groups.find((item: any) => item.id === next);
-                  setProvider(next);
-                  setModel(group?.models?.[0]?.id ?? '');
-                }}
-              >
-                {groups.map((group: any) => <option key={group.id} value={group.id}>{group.name}</option>)}
-              </Select>
-            </Field>
-            <Field label="模型">
-              <Select value={model} aria-label="文本模型" onChange={(event: any) => setModel(event.target.value)}>
-                {models.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </Select>
-            </Field>
-          </>
-        )}
       </Modal>
     );
   }
@@ -902,38 +940,6 @@ export function createStudioPages(React: any, core: any) {
           />
         </Field>
       </Modal>
-    );
-  }
-
-  function ConfigPage({ snapshot, runAction }: any) {
-    const settings = snapshot.settings ?? { textModel: null };
-    const [textOpen, setTextOpen] = useState(false);
-
-    return (
-      <div className="cs-page cs-configPage">
-        <PageHeading title="配置" description="选择用于任务书、执行与 Skill 调试的 DSH 文本模型。" />
-        <section className="cs-configSection" aria-label="DSH 文本模型">
-          <div className="cs-engineRow">
-            <span className="cs-engineMark"><Icon name="capability" size={17} /></span>
-            <div className="cs-engineRowText">
-              <div className="cs-sectionLabel">文本模型</div>
-              <div className="cs-engineMeta">{settings.textModel ? `${settings.textModel.label} · ${settings.textModel.provider}` : '未选择'}</div>
-              <div className="cs-engineHint">模型由 DSH 托管；凭据与调用留在 DSH，不会写入雕龙阁数据。</div>
-            </div>
-            <Button
-              size="sm"
-              onClick={() => setTextOpen(true)}
-              disabled={!runAction}
-              aria-label={settings.textModel ? '更换模型' : '选择模型'}
-            >
-              {settings.textModel ? '更换' : '选择'}
-            </Button>
-          </div>
-        </section>
-        {textOpen ? (
-          <TextModelModal current={settings.textModel} onClose={() => setTextOpen(false)} runAction={runAction} />
-        ) : null}
-      </div>
     );
   }
 
@@ -1012,12 +1018,10 @@ export function createStudioPages(React: any, core: any) {
   return {
     RolesPage,
     SkillsPage,
-    ConfigPage,
     PlatformsPage,
     RoleEditorModal,
     SkillUploadModal,
     SkillCompareModal,
-    TextModelModal,
     ChannelEditorModal,
     ConfirmDialog,
   };

@@ -11,19 +11,20 @@
 雕龙阁把一次创作从想法到收尾的**入口与状态**收口：
 
 1. **把意图和资料收成任务书**：用户写想法并给背景、诉求、方向，选 Bot 与平台，可上传图片 / 文件；DSH 原生任务书会话产出结构化任务书，用户可以在 Studio 直接改。草稿可显式保存并稍后继续。
-2. **把任务书和同一组附件交给真正的执行会话**：只有用户确认后才启动第二条原生会话。完整任务书写入 Markdown 文件 `briefs/<creationId>.md`，执行首条消息只给该文件路径与短指令；执行者先完整读任务书，再按任务书使用对应 Skill。Bot 设定、绑定的 stable Skill 与四个内置生成 Skill（挂载为 DSH 原生 Skill，由 `skill` 工具按需加载）、平台上下文与附件引用一起进入执行会话；之后的创作、自审、修订、定稿确认都在这个会话里继续。
+2. **把任务书和同一组附件交给真正的执行会话**：只有用户确认后才启动第二条原生会话。完整任务书写入 Markdown 文件 `briefs/<creationId>.md`，执行首条消息只给该文件路径与短指令；执行者先完整读任务书，再按任务书使用对应 Skill。Bot 设定、当前 Bot 的模型与推理等级、绑定的 stable Skill 与四个内置生成 Skill（挂载为 DSH 原生 Skill，由 `skill` 工具按需加载）、平台上下文与附件引用一起进入执行会话；之后的创作、自审、修订、定稿确认都在这个会话里继续。
 3. **把可复用的方法管理好**：Bot 是协同创作的领域助手；Skill 可由 Agent 在原生会话里创建 / 迭代，也可直接上传符合标准的 ZIP / 文件夹，校验通过即 stable 可用。除现有六个写作 / 核实 Skill 外，内置图像、视频、音频（语音）、3D 四个生成 Skill 始终可用。
 4. **把创作生命周期记清楚**：任务书待确认、执行进行中、已完成 / 重新打开、归档 / 恢复、复用为新创作、归档后删除本地入口；这些只是入口与状态，不是稿件库。执行 Agent 在全部交付物完成并自检后，通过 `creator_studio_execution_complete` 标记完成。
-5. **用 DSH 的方式调用生成模型**：四个 Host 媒体工具从 DSH 模型目录解析已配置的 Ark 模型、从 DSH 凭据服务读取 Ark Key，调用火山方舟官方接口并把产物下载到会话 cwd 的 `outputs/`；Skill 只写方法、约束与验收，不携带独立 Python CLI 或密钥脚本。
+5. **用 DSH 的方式调用模型**：每个 Bot 可单独选择模型服务、模型与推理等级，用于它全部的任务书 / 执行会话；不配置则跟随 DSH 默认模型与默认推理等级。Skill 创作 / 迭代 / A/B 统一使用 DSH 默认模型。四个 Host 媒体工具从 DSH 模型目录解析已配置的 Ark 生成模型、从 DSH 凭据服务读取 Ark Key，调用火山方舟官方接口并把产物下载到会话 cwd 的 `outputs/`；Skill 只写方法、约束与验收，不携带独立 Python CLI 或密钥脚本。
 
 ## 2. 核心对象与关系
 
 ```text
-DSH 模型 ──被选择──▶ settings.textModel（配置 tab）
+DSH 模型目录 ──可选──▶ Bot.model（provider / model / reasoningEffort?；null = 跟随 DSH 默认）
+DSH 默认模型 ──未配置 Bot 时──▶ 任务书会话 / 执行会话 / Skill 创作 / Skill A/B
 DSH attachments 服务 ──保存引用──▶ CreationAttachment[]（元数据在 studio.json）
 
-Bot RoleProfile ──绑定──▶ Skill 文件夹（stable：SKILL.md + 文本资源在任务书 / 执行会话中挂载为 DSH 原生 Skill）
-   │  Agent preset / 领域设定 / 领域简介
+Bot RoleProfile（领域简介 / 设定 / Agent preset / model / 绑定 Skill）
+   │  Skill 文件夹（stable：SKILL.md + 文本资源在任务书 / 执行会话挂载为 DSH 原生 Skill；Skill 创作与 A/B 走 DSH 默认）
    ▼
 CreationDraft（可保存 / 清空）──生成任务书──▶ CreationRecord
    ├─ attachments[] ──同一组 DSH 引用──▶ 任务书会话 + 执行会话首条消息
@@ -44,33 +45,33 @@ Skill 文件夹 ──draft / stable / versions──▶ 发布、回滚、A/B �
 | 附件（CreationAttachment） | 本次创作的参考图片 / 文件 | 元数据 + DSH 引用；图片走 image 块，其他文件走只读路径文件块；二进制不写入 studio.json |
 | 任务书（TaskBrief） | 这次要做什么的确认稿 | 标题 + Markdown 正文；由任务书 Agent 通过工具写入，用户可改，确认后才触发执行 |
 | 任务书文件 | 执行者阅读的完整任务书 | `<数据目录>/briefs/<creationId>.md`；保存 / 执行时由 Host 写入，内容为 `# 标题` + 完整正文 |
-| Bot（内部 `RoleProfile`） | 协同创作的领域助手 | 领域简介、领域设定、绑定 Skill、DSH Agent preset；每次创作选一个 Bot，在一条会话里协作 |
+| Bot（内部 `RoleProfile`） | 协同创作的领域助手 | 领域简介、领域设定、绑定 Skill、DSH Agent preset、可选模型服务 / 模型 / 推理等级（null 跟随 DSH 默认）；每次创作选一个 Bot，其任务书与执行会话都使用这套模型配置 |
 | Skill | 可复用的方法 / 判断标准，符合 [Agent Skills 标准](https://agentskills.io/specification) 的文件夹 | 根 `SKILL.md` + 可选 UTF-8 文本资源；Agent 新建 / 迭代或手动上传；draft 与 stable 分离；发布、回滚、删除、A/B；不执行脚本 |
 | 平台（内部 `ChannelPack`） | 小红书图文 / X thread / B 站视频策划等 | 用自然语言写清读者、表达与交付形态，进入两段会话上下文；可增删改 |
-| 模型与 Agent | 由 DSH 提供 | 配置 tab 只选择文本模型；Agent preset 来自 DSH Agent 目录；凭据由 DSH 管理 |
+| 模型与 Agent | 由 DSH 提供 | 模型目录（含推理等级 efforts / defaultEffort）与 Agent preset 来自 DSH；模型选择收在 Bot 编辑弹窗，没有全局模型设置页；凭据由 DSH 管理 |
 
 ## 3. 用户动线（必须保持）
 
 ### Bot 增删改
 
-在「Bot」页编辑设定、选 Agent preset、勾选要绑定的 Skill；Skill 选择器显示说明、分类、stable 版本、文件数与草稿状态。至少保留一位 Bot。Bot 不保存稿件，不承载内容生产流程。
+在「Bot」页编辑设定、选 Agent preset、按需选择模型服务 / 模型 / 推理等级、勾选要绑定的 Skill；Skill 选择器显示说明、分类、stable 版本、文件数与草稿状态。模型留空表示跟随 DSH 默认模型与默认推理等级，修改只影响之后启动的会话。至少保留一位 Bot。Bot 不保存稿件，不承载内容生产流程。
 
 ### Skill 创作 / 上传 / 删除 / 回滚 / A/B
 
 - **新建 Skill**：点「新建 Skill」→ 直接打开原生 DSH 会话，和 Agent 对话；Agent 调用 `creator_studio_skill_save` 保存草稿。没有名称 / 正文表单。
-- **上传 Skill**：点「上传 Skill」→ 选 ZIP 或文件夹（根 SKILL.md 或单一顶层文件夹）。Host 做 Agent Skills 统一校验；新 slug 立即 stable v1 可用，同名 slug 直接追加 stable 版本；校验失败不改状态。上传不需要文本模型。
+- **上传 Skill**：点「上传 Skill」→ 选 ZIP 或文件夹（根 SKILL.md 或单一顶层文件夹）。Host 做 Agent Skills 统一校验；新 slug 立即 stable v1 可用，同名 slug 直接追加 stable 版本；校验失败不改状态。
 - **迭代 Skill**：在 Skill 详情点「和 Agent 迭代」→ 打开该 Skill 的原生会话；Agent 保存回草稿。已绑定的 Bot 仍使用 stable，只有发布或上传更新才切换。
-- **删除 / 回滚 / A/B**：都在 Studio 中操作；仍被 Bot 绑定的 Skill 不可删除；A/B 可指定历史版本 / 草稿，并可选 DSH 评审。
+- **删除 / 回滚 / A/B**：都在 Studio 中操作；仍被 Bot 绑定的 Skill 不可删除；A/B 可指定历史版本 / 草稿，并可选 DSH 评审；Skill 创作、迭代与 A/B 都使用 DSH 默认模型与默认推理等级。
 
 ### 创作全生命周期
 
 1. 用户写入想法、选 Bot、选平台，按需添加图片 / 文件附件（最多 8 个、单个 ≤20 MB）；可先保存草稿。
 2. 点「生成任务书」启动**任务书会话**。Agent 调用 `creator_studio_brief_save` 保存标题 + Markdown；**Agent 不得自行启动执行会话**。
 3. 用户回到雕龙阁，在待确认任务书卡审阅（可直接改标题与正文，或让 Agent 修改）；有附件时卡上只读列出名称。
-4. 只有用户点「开始创作」才调用 `creation.execute`，重新解析当前 Bot、当前平台、当前 stable Skills 与文本模型，并把 stable Skills 挂载为执行会话的 DSH 原生 Skill、同一组附件引用放进执行会话首条消息。
+4. 只有用户点「开始创作」才调用 `creation.execute`，重新解析当前 Bot、当前平台、当前 stable Skills 与当前 Bot 的模型 / 推理等级（未配置则 DSH 默认），并把 stable Skills 挂载为执行会话的 DSH 原生 Skill、同一组附件引用放进执行会话首条消息。
 5. Host 在执行前把确认后的标题与正文（优先于原任务书草稿）重新写入 `briefs/<creationId>.md`。执行首条消息很短：给任务书文件的绝对路径，要求完整阅读后直接执行，并提示全部交付物完成并自检后调用 `creator_studio_execution_complete`。任务书点名的 Skill 先加载再执行；稳定 Skill 与四个内置生成 Skill 的文件夹写到会话 cwd 的 `.dsh/skills/<slug>/`，由 DSH 原生 catalog 与 `skill` 工具按需加载；未带原生 Skill 插件的 preset 仍挂载文件并给「读取 `.dsh/skills/<slug>/SKILL.md`」短提示；只有文件夹挂载失败时才回退到完整内联上下文。同一组附件仍以图片 / 文件块进入首条消息。执行、自审、修订都在此会话内完成；Studio 不保存稿件。
 6. 执行会话启动后进入「进行中」，用户可标记「已完成」，执行 Agent 也可在完成并自检后调用 `creator_studio_execution_complete` 标记完成（幂等，未执行 / 归档 / 非执行会话会被拒绝）。之后可重新打开、归档 / 恢复、复用为新创作；归档后可删除本地记录。删除记录、清空草稿都不删除 DSH 会话、附件或已生成的媒体文件。
-7. 两个原生会话都只使用任务书 / 执行当时绑定的上下文；已生成的会话不会因 Studio 之后改 Bot / Skill / 平台而回溯变化。
+7. 两个原生会话都只使用任务书 / 执行当时绑定的上下文与 Bot 模型配置；已生成的会话不会因 Studio 之后改 Bot / Skill / 平台 / 模型而回溯变化。
 
 ## 4. 明确不做 / 已移除
 
@@ -79,7 +80,7 @@ Skill 文件夹 ──draft / stable / versions──▶ 发布、回滚、A/B �
 - 素材库、平台素材绑定、媒体档案与独立媒体存储；附件只作为本次会话的 DSH 引用，生成产物只保存在会话 cwd 的 `outputs/`，不是素材库。生成能力本身由四个内置 Skill 与 DSH 原生媒体工具提供，不恢复旧的内容库 / 工作流模型。
 - 多渠道成稿的保存 / 重生成；执行会话里交付，不在 Studio 汇总。
 - 社交平台自动发布、跨执行环境（Claude Code / Codex）、任意工具白名单、定时任务、模板市场、多用户 / 权限、成本账本、审计导出。
-- 旧数据迁移：当前版本只接受 v7，首次启动重新 seed。升级前需备份旧数据并重置数据目录。
+- 旧数据兼容：当前版本为 v8，只自动升级真实 v7（旧全局模型复制到每个 Bot、移除 `settings` 并写回）；v6 及更早不迁移，升级前需备份。不会重建旧 project / workflow / 配置页。
 
 ## 5. 成功标准
 
@@ -89,5 +90,5 @@ Skill 文件夹 ──draft / stable / versions──▶ 发布、回滚、A/B �
 - Agent 每次提交的 Skill 文件夹都通过统一校验（必填 `SKILL.md`、frontmatter 白名单与必填字段、slug 与 name 一致、路径安全、UTF-8 文本上限）。
 - 任务书文件在执行前存在且是完整 Markdown；执行首条消息只含路径、短执行要求、Skill 加载提示、附件说明与完成工具提示，不重复全文。Bot 设定、绑定 Skill 的 stable 文件夹与四个内置生成 Skill、平台上下文与附件可核对地进入会话；原生挂载可用时 Skill 正文由 DSH `skill` 工具按需加载，未带原生 Skill 插件的 preset 读 cwd 文件，只有挂载失败才回退全文；draft 不进入上下文。
 - 四个生成 Skill 通过统一 Agent Skills 校验、不包含独立 API 密钥脚本；媒体工具只使用 DSH 模型目录与 DSH 凭据服务，缺模型 / 缺凭据时给出清楚错误，不自动换取其他供应商或模型。
-- 无模型、无 session bridge、无 attachments 服务、无 Agent preset、非法 Tool 调用、绑定约束、旧数据、未归档删除、复用覆盖草稿等都给出清楚错误，不假装成功。
+- 每个 Bot 的模型与推理等级按预期进入它的任务书与执行会话；未配置时跟随 DSH 默认，Skill 创作 / A/B 走 DSH 默认；真实请求头与界面摘要可核对。模型目录不可用、无 session bridge、无可用模型、无 attachments 服务、无 Agent preset、非法 Tool 调用、绑定约束、旧数据、未归档删除、复用覆盖草稿等都给出清楚错误或明确空态，不假装成功。
 - 界面继续保持 v0.4 的减法原则（对象名、必要状态、真实内容、下一步动作）；新增的附件、草稿与生命周期控件仍用具体状态 / 操作表达。

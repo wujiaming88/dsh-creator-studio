@@ -5,9 +5,22 @@
  * boundary in `agent-session.ts`.
  */
 
+/** Adapter-owned reasoning effort shown for an exact model route. */
+export interface CatalogReasoningEffort {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+export interface CatalogReasoning {
+  efforts: CatalogReasoningEffort[];
+  defaultEffort?: string;
+}
+
 export interface CatalogModel {
   id: string;
   name: string;
+  reasoning?: CatalogReasoning;
 }
 
 export interface CatalogProvider {
@@ -19,7 +32,7 @@ export interface CatalogProvider {
 export interface ModelCatalog {
   available: boolean;
   providers: CatalogProvider[];
-  default: { provider: string; model: string } | null;
+  default: { provider: string; model: string; reasoningEffort?: string } | null;
   failures: Array<{ id: string; name: string; message: string }>;
 }
 
@@ -41,19 +54,51 @@ interface RawLlmServices {
   modelController?: any;
 }
 
+function normalizeReasoning(raw: any): CatalogReasoning | undefined {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.efforts)) return undefined;
+  const efforts: CatalogReasoningEffort[] = raw.efforts
+    .map((effort: any) => ({
+      id: typeof effort?.id === 'string' ? effort.id : '',
+      name: typeof effort?.name === 'string' ? effort.name : String(effort?.id ?? ''),
+      ...(typeof effort?.description === 'string' ? { description: effort.description } : {}),
+    }))
+    .filter((effort: CatalogReasoningEffort) => effort.id);
+  if (!efforts.length) return undefined;
+  const defaultEffort = typeof raw.defaultEffort === 'string' && efforts.some(effort => effort.id === raw.defaultEffort)
+    ? raw.defaultEffort
+    : undefined;
+  return { efforts, ...(defaultEffort === undefined ? {} : { defaultEffort }) };
+}
+
+function normalizeModel(model: any): CatalogModel | null {
+  const id = String(model?.id ?? '');
+  if (!id) return null;
+  const reasoning = normalizeReasoning(model?.reasoning);
+  return {
+    id,
+    name: String(model?.name ?? id),
+    ...(reasoning ? { reasoning } : {}),
+  };
+}
+
 function normalizeCatalog(raw: any): ModelCatalog {
   const groups = Array.isArray(raw?.groups) ? raw.groups : [];
   const providers: CatalogProvider[] = groups.map((group: any) => ({
     id: String(group?.id ?? ''),
     name: String(group?.name ?? group?.id ?? '模型服务'),
     models: Array.isArray(group?.models)
-      ? group.models.map((model: any) => ({ id: String(model?.id ?? ''), name: String(model?.name ?? model?.id ?? '') }))
-        .filter((model: any) => model.id)
+      ? group.models.map(normalizeModel).filter((model: CatalogModel | null): model is CatalogModel => Boolean(model))
       : [],
   })).filter((provider: CatalogProvider) => provider.id);
   const rawDefault = raw?.default;
   const defaultValue = rawDefault && typeof rawDefault.provider === 'string' && typeof rawDefault.model === 'string'
-    ? { provider: rawDefault.provider, model: rawDefault.model }
+    ? {
+      provider: rawDefault.provider,
+      model: rawDefault.model,
+      ...(typeof rawDefault.reasoningEffort === 'string' && rawDefault.reasoningEffort
+        ? { reasoningEffort: rawDefault.reasoningEffort }
+        : {}),
+    }
     : null;
   const failures = Array.isArray(raw?.failures)
     ? raw.failures.map((failure: any) => ({
@@ -95,10 +140,9 @@ export function createDshLlmBridge(services: RawLlmServices): LlmBridge | null {
             providers.push({
               id,
               name: String(raw?.name ?? id),
-              models: (Array.isArray(models) ? models : []).map((model: any) => ({
-                id: String(model?.id ?? ''),
-                name: String(model?.name ?? model?.id ?? ''),
-              })).filter((model: CatalogModel) => model.id),
+              models: (Array.isArray(models) ? models : [])
+                .map(normalizeModel)
+                .filter((model: CatalogModel | null): model is CatalogModel => Boolean(model)),
             });
           } catch (error) {
             failures.push({ id, name: String(raw?.name ?? id), message: errorMessage(error) });

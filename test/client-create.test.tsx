@@ -12,9 +12,8 @@ afterEach(cleanup);
 function setup(snapshot = uiSnapshot()) {
   const runAction = vi.fn();
   const onOpenSession = vi.fn().mockResolvedValue(true);
-  const onNavigate = vi.fn();
-  const view = render(<C.CreatePage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} onNavigate={onNavigate} />);
-  return { snapshot, runAction, onOpenSession, onNavigate, view };
+  const view = render(<C.CreatePage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} />);
+  return { snapshot, runAction, onOpenSession, view };
 }
 
 describe('CreatePage composer', () => {
@@ -75,7 +74,7 @@ describe('CreatePage composer', () => {
     expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('');
   });
 
-  it('supports Meta/Ctrl+Enter, switching roles, toggling multiple channels and onNavigate for no model', async () => {
+  it('supports Meta/Ctrl+Enter, switching roles and toggling multiple channels', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
     fireEvent.change(screen.getByLabelText('选择 Bot'), { target: { value: 'role-cloud-native' } });
@@ -93,17 +92,32 @@ describe('CreatePage composer', () => {
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(runAction.mock.calls[0][1]).toMatchObject({ roleId: 'role-cloud-native', channelIds: ['xiaohongshu'] });
     expect(onOpenSession).toHaveBeenCalledWith('brief-session-1');
+  });
 
-    cleanup();
-    const noModel = uiSnapshot();
-    noModel.settings.textModel = null;
-    const noModelView = setup(noModel);
-    expect(screen.getAllByText('选择文本模型后才能开始。').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole('button', { name: '去选择' })[0]);
-    expect(noModelView.onNavigate).toHaveBeenCalledWith('config');
+  it('does not block composing or confirming a brief when the Bot follows DSH defaults', async () => {
+    const snapshot = uiSnapshot();
+    for (const role of snapshot.roles) role.model = null;
+    const { runAction, onOpenSession } = setup(snapshot);
+    expect(screen.queryByText('选择文本模型后才能开始。')).toBeNull();
     fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '想法' } });
     fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
-    expect((screen.getByRole('button', { name: /生成任务书/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /生成任务书/ }) as HTMLButtonElement).disabled).toBe(false);
+    runAction.mockResolvedValue({ snapshot, result: { creationId: 'creation_1', sessionId: 'brief-default-1' } });
+    fireEvent.click(screen.getByRole('button', { name: /生成任务书/ }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.start', expect.objectContaining({ roleId: 'role-llm-research' })));
+    expect(onOpenSession).toHaveBeenCalledWith('brief-default-1');
+
+    cleanup();
+    const review = uiSnapshot();
+    review.roles[0].model = null;
+    addCreation(review, { brief: uiBrief() });
+    const second = setup(review);
+    const confirm = screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(false);
+    second.runAction.mockResolvedValue({ snapshot: review, result: { creationId: 'creation_1', sessionId: 'exec-default-1' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(second.runAction).toHaveBeenCalledWith('creation.execute', expect.objectContaining({ creationId: 'creation_1' })));
+    expect(second.onOpenSession).toHaveBeenCalledWith('exec-default-1');
   });
 
   it('returns to idle without clearing the idea when the start action fails and ignores Ctrl+Enter when incomplete', async () => {
@@ -140,7 +154,7 @@ describe('CreatePage composer', () => {
   it('lets the user edit and confirm a generated brief, and opens the execution session', async () => {
     const snapshot = uiSnapshot();
     const creation = addCreation(snapshot, { brief: uiBrief() });
-    const { runAction, onOpenSession, onNavigate } = setup(snapshot);
+    const { runAction, onOpenSession } = setup(snapshot);
     expect(screen.queryByRole('heading', { name: '先确认这次要做什么' })).toBeNull();
     expect(screen.queryByText(/这是任务书会话的产出/)).toBeNull();
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '上下文工程不是塞更多材料');
@@ -158,14 +172,13 @@ describe('CreatePage composer', () => {
     fireEvent.click(screen.getByRole('button', { name: '开始创作' }));
     await waitFor(() => expect(onOpenSession).toHaveBeenCalledWith('exec-session-1'));
     expect(runAction).toHaveBeenCalledWith('creation.execute', { creationId: creation.id, title: '  我改过的标题  ', content: '我改过的任务书正文' });
-    expect(onNavigate).not.toHaveBeenCalled();
     expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: /让 Agent 修改/ }));
     expect(onOpenSession).toHaveBeenCalledWith(creation.briefSessionId);
   });
 
-  it('does not confirm an empty brief, requires a model and surfaces a failed execute', async () => {
+  it('does not confirm an empty brief and surfaces a failed execute', async () => {
     const snapshot = uiSnapshot();
     const creation = addCreation(snapshot, { brief: uiBrief() });
     const { runAction, onOpenSession } = setup(snapshot);
@@ -179,16 +192,6 @@ describe('CreatePage composer', () => {
     expect(onOpenSession).not.toHaveBeenCalled();
     await waitFor(() => expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(false));
     expect(creation.brief?.title).toBe('上下文工程不是塞更多材料');
-
-    cleanup();
-    const noModel = uiSnapshot();
-    noModel.settings.textModel = null;
-    addCreation(noModel, { brief: uiBrief() });
-    const second = setup(noModel);
-    expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getAllByText('选择文本模型后才能开始。').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole('button', { name: '去选择' })[0]);
-    expect(second.onNavigate).toHaveBeenCalledWith('config');
   });
 
   it('switches between multiple pending briefs from tabs and the recent list', () => {

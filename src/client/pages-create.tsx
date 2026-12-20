@@ -49,10 +49,10 @@ export function createCreatePages(React: any, core: any) {
   const {
     Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, PageHeading,
     Button, IconButton, Card, Field, TextInput, TextArea, Select, FileInput,
-    SegmentedControl, Notice, InlineError, SectionHeader, ConfirmDialog,
+    SegmentedControl, InlineError, SectionHeader, ConfirmDialog,
   } = core;
 
-  function BriefReview({ creation, channels, modelReady, runAction, onOpenSession, onNavigate }: any) {
+  function BriefReview({ creation, channels, runAction, onOpenSession }: any) {
     const brief = creation.brief;
     const [title, setTitle] = useState(brief?.title ?? '');
     const [content, setContent] = useState(brief?.content ?? '');
@@ -65,7 +65,7 @@ export function createCreatePages(React: any, core: any) {
       setExecuting(false);
     }, [creation.id, brief?.submittedAt]);
 
-    const canConfirm = Boolean(title.trim() && content.trim() && modelReady && !executing);
+    const canConfirm = Boolean(title.trim() && content.trim() && !executing);
 
     async function confirm() {
       setExecuting(true);
@@ -94,12 +94,6 @@ export function createCreatePages(React: any, core: any) {
             </div>
           </div>
         </div>
-
-        {!modelReady ? (
-          <Notice action={<Button size="sm" onClick={() => onNavigate?.('config')}>去选择</Button>}>
-            选择文本模型后才能开始。
-          </Notice>
-        ) : null}
 
         <Field>
           <TextInput
@@ -166,13 +160,12 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function CreatePage({ snapshot, runAction, onOpenSession, onNavigate }: any) {
+  function CreatePage({ snapshot, runAction, onOpenSession }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const channels = snapshot.channels as ChannelPack[];
     const creations = snapshot.creations as CreationRecord[];
     const savedDraft = (snapshot.creationDraft ?? null) as CreationDraft | null;
     const draftAttachments = (savedDraft?.attachments ?? []) as CreationAttachment[];
-    const modelReady = Boolean(snapshot.settings?.textModel);
     const initialRole = savedDraft?.roleId && roles.some(item => item.id === savedDraft.roleId)
       ? savedDraft.roleId
       : roles[0]?.id ?? '';
@@ -209,7 +202,7 @@ export function createCreatePages(React: any, core: any) {
       if (recordFilter === 'archived') return Boolean(item.archivedAt);
       return !item.archivedAt;
     });
-    const canStart = Boolean(role && idea.trim() && selectedChannelIds.length && modelReady && !working && !uploading && !savingDraft);
+    const canStart = Boolean(role && idea.trim() && selectedChannelIds.length && !working && !uploading && !savingDraft);
     const canSaveDraft = Boolean(idea.trim() || draftAttachments.length) && !working && !uploading && !savingDraft;
     const attachDisabled = uploading || working || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
 
@@ -382,10 +375,8 @@ export function createCreatePages(React: any, core: any) {
                 key={selectedPending.id}
                 creation={selectedPending}
                 channels={channels}
-                modelReady={modelReady}
                 runAction={runAction}
                 onOpenSession={onOpenSession}
-                onNavigate={onNavigate}
               />
             ) : null}
           </div>
@@ -555,12 +546,6 @@ export function createCreatePages(React: any, core: any) {
             </div>
           </div>
         </form>
-        ) : null}
-
-        {!modelReady ? (
-          <Notice action={<Button size="sm" onClick={() => onNavigate?.('config')}>去选择</Button>}>
-            选择文本模型后才能开始。
-          </Notice>
         ) : null}
 
         {creations.length ? (

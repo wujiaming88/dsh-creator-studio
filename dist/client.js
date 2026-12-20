@@ -1891,12 +1891,11 @@
       Select,
       FileInput,
       SegmentedControl,
-      Notice,
       InlineError,
       SectionHeader,
       ConfirmDialog
     } = core;
-    function BriefReview({ creation, channels, modelReady, runAction, onOpenSession, onNavigate }) {
+    function BriefReview({ creation, channels, runAction, onOpenSession }) {
       const brief = creation.brief;
       const [title, setTitle] = useState(brief?.title ?? "");
       const [content, setContent] = useState(brief?.content ?? "");
@@ -1907,7 +1906,7 @@
         setContent(brief?.content ?? "");
         setExecuting(false);
       }, [creation.id, brief?.submittedAt]);
-      const canConfirm = Boolean(title.trim() && content.trim() && modelReady && !executing);
+      const canConfirm = Boolean(title.trim() && content.trim() && !executing);
       async function confirm() {
         setExecuting(true);
         const response = await runAction("creation.execute", { creationId: creation.id, title, content });
@@ -1927,7 +1926,6 @@
             return channel ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ChannelChip, { channel, small: true }, id) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Chip, { small: true, children: creation.channelNames[index] ?? "\u5E73\u53F0" }, id);
           }) })
         ] }) }),
-        !modelReady ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Notice, { action: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, { size: "sm", onClick: () => onNavigate?.("config"), children: "\u53BB\u9009\u62E9" }), children: "\u9009\u62E9\u6587\u672C\u6A21\u578B\u540E\u624D\u80FD\u5F00\u59CB\u3002" }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Field, { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           TextInput,
           {
@@ -1991,13 +1989,12 @@
         ] })
       ] });
     }
-    function CreatePage({ snapshot, runAction, onOpenSession, onNavigate }) {
+    function CreatePage({ snapshot, runAction, onOpenSession }) {
       const roles = snapshot.roles;
       const channels = snapshot.channels;
       const creations = snapshot.creations;
       const savedDraft = snapshot.creationDraft ?? null;
       const draftAttachments = savedDraft?.attachments ?? [];
-      const modelReady = Boolean(snapshot.settings?.textModel);
       const initialRole = savedDraft?.roleId && roles.some((item) => item.id === savedDraft.roleId) ? savedDraft.roleId : roles[0]?.id ?? "";
       const [roleId, setRoleId] = useState(initialRole);
       const [channelIds, setChannelIds] = useState((savedDraft?.channelIds ?? []).filter((id) => channels.some((channel) => channel.id === id)));
@@ -2032,7 +2029,7 @@
         if (recordFilter === "archived") return Boolean(item.archivedAt);
         return !item.archivedAt;
       });
-      const canStart = Boolean(role && idea.trim() && selectedChannelIds.length && modelReady && !working && !uploading && !savingDraft);
+      const canStart = Boolean(role && idea.trim() && selectedChannelIds.length && !working && !uploading && !savingDraft);
       const canSaveDraft = Boolean(idea.trim() || draftAttachments.length) && !working && !uploading && !savingDraft;
       const attachDisabled = uploading || working || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
       function toggleChannel(id) {
@@ -2189,10 +2186,8 @@
             {
               creation: selectedPending,
               channels,
-              modelReady,
               runAction,
-              onOpenSession,
-              onNavigate
+              onOpenSession
             },
             selectedPending.id
           ) : null
@@ -2381,7 +2376,6 @@
             ] })
           ] })
         ] }) : null,
-        !modelReady ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Notice, { action: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, { size: "sm", onClick: () => onNavigate?.("config"), children: "\u53BB\u9009\u62E9" }), children: "\u9009\u62E9\u6587\u672C\u6A21\u578B\u540E\u624D\u80FD\u5F00\u59CB\u3002" }) : null,
         creations.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "cs-recent", "aria-label": "\u521B\u4F5C\u8BB0\u5F55", children: [
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
             SectionHeader,
@@ -3108,7 +3102,6 @@
       TextArea,
       Select,
       FileInput,
-      Notice,
       InlineError,
       InlineLoading,
       EmptyState,
@@ -3143,7 +3136,7 @@
           PageHeading,
           {
             title: "Bot",
-            description: "\u4E3A\u4E0D\u540C\u9886\u57DF\u8BBE\u5B9A\u534F\u4F5C\u65B9\u5F0F\uFF0C\u5E76\u9009\u62E9\u8981\u7528\u7684 Skill\u3002",
+            description: "\u4E3A\u4E0D\u540C\u9886\u57DF\u8BBE\u5B9A\u534F\u4F5C\u65B9\u5F0F\u3001\u6A21\u578B\u4E0E Skill\u3002",
             actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Button, { variant: "primary", icon: "plus", iconSize: 16, onClick: () => setEditing(null), children: "\u65B0\u5EFA Bot" })
           }
         ),
@@ -3151,7 +3144,15 @@
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(RoleAvatar, { role, size: "role" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-roleTitle", children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleName", children: role.name }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleBrief", title: role.description || role.instructions, children: role.description || role.instructions.split("\n")[0] || "\u8FD8\u6CA1\u6709\u7B80\u4ECB" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-roleBrief", title: role.description || role.instructions, children: role.description || role.instructions.split("\n")[0] || "\u8FD8\u6CA1\u6709\u7B80\u4ECB" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              "div",
+              {
+                className: "cs-roleModel",
+                title: role.model ? `${role.model.label} \xB7 ${role.model.provider}${role.model.reasoningLabel ? ` \xB7 ${role.model.reasoningLabel}` : ""}` : "\u5728 DSH \u4E2D\u4F7F\u7528\u9ED8\u8BA4\u6A21\u578B\u4E0E\u9ED8\u8BA4\u63A8\u7406\u7B49\u7EA7",
+                children: role.model ? `${role.model.label} \xB7 ${role.model.provider}${role.model.reasoningLabel ? ` \xB7 ${role.model.reasoningLabel}` : ""}` : "\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B"
+              }
+            )
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
             IconButton,
@@ -3185,24 +3186,92 @@
       const [instructions, setInstructions] = useState(role?.instructions ?? "");
       const [selectedSkills, setSelectedSkills] = useState(role?.skillIds ?? []);
       const [agentId, setAgentId] = useState(role?.execution?.agentId ?? "");
+      const initialModel = role?.model ?? null;
+      const [provider, setProvider] = useState(initialModel?.provider ?? "");
+      const [model, setModel] = useState(initialModel?.model ?? "");
+      const [reasoningEffort, setReasoningEffort] = useState(initialModel?.reasoningEffort ?? "");
+      const [reasoningLabel, setReasoningLabel] = useState(initialModel?.reasoningLabel ?? "");
+      const [catalog, setCatalog] = useState(null);
+      const [catalogLoading, setCatalogLoading] = useState(true);
       const [working, setWorking] = useState(false);
       const environmentId = role?.execution?.environmentId ?? DSH_ENVIRONMENT_ID;
       const environments = executionEnvironments({ executionCatalog });
       const environment = environments.find((item) => item.id === environmentId) ?? environments[0];
       const agents = environment?.agents ?? [];
       const defaultAgent = agents.find((item) => item.id === environment?.defaultAgentId);
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          try {
+            const response = runAction ? await runAction("model.catalog") : null;
+            if (!alive) return;
+            const raw = response?.result;
+            setCatalog(raw && typeof raw.available === "boolean" && Array.isArray(raw.providers) ? raw : { available: false, providers: [], default: null, failures: Array.isArray(raw?.failures) ? raw.failures : [] });
+          } catch {
+            if (alive) setCatalog({ available: false, providers: [], default: null, failures: [] });
+          } finally {
+            if (alive) setCatalogLoading(false);
+          }
+        })();
+        return () => {
+          alive = false;
+        };
+      }, []);
+      const groups = catalog?.providers ?? [];
+      const activeGroup = provider ? groups.find((group) => group.id === provider) : void 0;
+      const models = !provider ? [] : activeGroup?.models?.length ? activeGroup.models : initialModel?.provider === provider ? [{ id: initialModel.model, name: initialModel.label }] : [];
+      const modelOptions = [...models];
+      if (provider && model && !modelOptions.some((item) => item.id === model)) {
+        modelOptions.push({
+          id: model,
+          name: initialModel?.provider === provider && initialModel?.model === model ? initialModel.label : model
+        });
+      }
+      const activeModel = models.find((item) => item.id === model);
+      const efforts = activeModel?.reasoning?.efforts ?? [];
+      const defaultEffort = activeModel?.reasoning?.defaultEffort;
+      const defaultEffortName = efforts.find((item) => item.id === defaultEffort)?.name;
+      const selectedModelName = activeModel?.name ?? (initialModel?.provider === provider && initialModel?.model === model ? initialModel.label : model);
+      const selectedEffortName = efforts.find((item) => item.id === reasoningEffort)?.name ?? reasoningLabel ?? reasoningEffort;
+      const noCatalog = !catalogLoading && (!catalog?.available || !groups.length);
+      function changeProvider(next) {
+        setProvider(next);
+        setReasoningEffort("");
+        setReasoningLabel("");
+        if (!next) {
+          setModel("");
+          return;
+        }
+        const group = groups.find((item) => item.id === next);
+        const preferred = group?.models?.find((item) => next === catalog?.default?.provider && item.id === catalog?.default?.model) ?? group?.models?.[0];
+        if (preferred) setModel(preferred.id);
+        else if (initialModel?.provider === next) setModel(initialModel.model);
+        else setModel("");
+      }
+      function changeModel(next) {
+        setModel(next);
+        setReasoningEffort("");
+        setReasoningLabel("");
+      }
       function toggleSkill(id) {
         setSelectedSkills((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
       }
       async function submit() {
-        if (working || !name.trim() || !instructions.trim()) return;
+        if (working || !name.trim() || !instructions.trim() || provider && !model) return;
         setWorking(true);
+        const selectedModel = provider && model ? {
+          provider,
+          model,
+          label: selectedModelName || model,
+          ...reasoningEffort ? { reasoningEffort, reasoningLabel: selectedEffortName || reasoningEffort } : {}
+        } : null;
         const payload = {
           name,
           description,
           instructions,
           skillIds: selectedSkills,
-          execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: agentId || null }
+          execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: agentId || null },
+          model: selectedModel
         };
         if (role) payload.roleId = role.id;
         const response = await runAction("role.save", payload, role ? "Bot \u8BBE\u5B9A\u5DF2\u66F4\u65B0\u3002" : "Bot \u5DF2\u521B\u5EFA\u3002");
@@ -3245,7 +3314,7 @@
                 icon: "check",
                 loading: working,
                 loadingLabel: "\u6B63\u5728\u4FDD\u5B58\u2026",
-                disabled: working || !name.trim() || !instructions.trim(),
+                disabled: working || !name.trim() || !instructions.trim() || Boolean(provider) && !model,
                 children: "\u4FDD\u5B58"
               }
             )
@@ -3277,6 +3346,71 @@
               ] }) : null
             ] }) }),
             !environment?.available || environment?.message ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: environment?.message ?? "\u5F53\u524D DSH Agent \u76EE\u5F55\u4E0D\u53EF\u7528\u3002" }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(FormGrid, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u6A21\u578B\u670D\u52A1", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                Select,
+                {
+                  value: provider,
+                  "aria-label": "Bot \u6A21\u578B\u670D\u52A1",
+                  onChange: (event) => changeProvider(event.target.value),
+                  disabled: working,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "", children: "\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B" }),
+                    groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: group.id, children: group.name }, group.id)),
+                    provider && !groups.some((group) => group.id === provider) ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("option", { value: provider, children: [
+                      provider,
+                      "\uFF08\u5F53\u524D\u914D\u7F6E\uFF09"
+                    ] }) : null
+                  ]
+                }
+              ) }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u6A21\u578B", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                Select,
+                {
+                  value: model,
+                  "aria-label": "Bot \u6A21\u578B",
+                  onChange: (event) => changeModel(event.target.value),
+                  disabled: working || !provider,
+                  children: [
+                    !provider ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "", children: "\u8DDF\u968F DSH \u9ED8\u8BA4" }) : null,
+                    provider && !modelOptions.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "", children: "\u6CA1\u6709\u53EF\u7528\u6A21\u578B" }) : null,
+                    modelOptions.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: item.id, children: item.name }, item.id))
+                  ]
+                }
+              ) })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u63A8\u7406\u7B49\u7EA7", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+              Select,
+              {
+                value: reasoningEffort,
+                "aria-label": "Bot \u63A8\u7406\u7B49\u7EA7",
+                onChange: (event) => {
+                  const next = event.target.value;
+                  setReasoningEffort(next);
+                  setReasoningLabel(efforts.find((item) => item.id === next)?.name ?? next);
+                },
+                disabled: working || !provider || !model || !efforts.length && !reasoningEffort,
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: "", children: defaultEffortName ? `\u6A21\u578B\u9ED8\u8BA4 \xB7 ${defaultEffortName}` : "\u6A21\u578B\u9ED8\u8BA4" }),
+                  efforts.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("option", { value: item.id, children: [
+                    item.name,
+                    item.id === defaultEffort ? "\uFF08\u9ED8\u8BA4\uFF09" : ""
+                  ] }, item.id)),
+                  reasoningEffort && !efforts.some((item) => item.id === reasoningEffort) ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("option", { value: reasoningEffort, children: [
+                    reasoningLabel || reasoningEffort,
+                    "\uFF08\u5F53\u524D\u914D\u7F6E\uFF09"
+                  ] }) : null
+                ]
+              }
+            ) }),
+            catalogLoading ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(InlineLoading, { label: "\u8BFB\u53D6\u6A21\u578B\u76EE\u5F55\u2026" }) : null,
+            noCatalog ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-flowScope", children: [
+              catalog?.available ? "DSH \u5F53\u524D\u6CA1\u6709\u53EF\u7528\u6A21\u578B\u3002" : "\u65E0\u6CD5\u8BFB\u53D6 DSH \u6A21\u578B\u76EE\u5F55\u3002",
+              catalog?.failures?.[0] ? ` ${catalog.failures[0].name}\uFF1A${catalog.failures[0].message}` : "",
+              "\u53EF\u4FDD\u5B58\u5F53\u524D\u914D\u7F6E\u6216\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B\u3002"
+            ] }) : null,
+            !catalogLoading && provider && model && !efforts.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: "\u5F53\u524D\u6A21\u578B\u672A\u63D0\u4F9B\u53EF\u9009\u63A8\u7406\u7B49\u7EA7\uFF0C\u4F7F\u7528\u6A21\u578B\u9ED8\u8BA4\u7B49\u7EA7\u3002" }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-flowScope", children: provider ? "\u8FD9\u4E2A Bot \u751F\u6210\u4EFB\u52A1\u4E66\u548C\u6267\u884C\u4F1A\u8BDD\u65F6\u90FD\u4F7F\u7528\u8FD9\u91CC\u7684\u6A21\u578B\u4E0E\u63A8\u7406\u7B49\u7EA7\uFF1B\u4FEE\u6539\u4ECE\u4E0B\u6B21\u4F1A\u8BDD\u751F\u6548\u3002" : "\u8FD9\u4E2A Bot \u7684\u4EFB\u52A1\u4E66\u548C\u6267\u884C\u4F1A\u8BDD\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B\u4E0E\u9ED8\u8BA4\u63A8\u7406\u7B49\u7EA7\uFF1B\u53EF\u5728\u4E0A\u9762\u9009\u62E9\u81EA\u5DF1\u7684\u6A21\u578B\u4E0E\u63A8\u7406\u7B49\u7EA7\u3002" }),
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(FieldGroup, { label: "Skill", children: skills.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-skillPicker", children: skills.map((skill) => {
               const active = selectedSkills.includes(skill.id);
               const draftChanged = isSkillDraftChanged(skill);
@@ -3418,10 +3552,9 @@
         }
       );
     }
-    function SkillsPage({ snapshot, runAction, onOpenSession, onNavigate }) {
+    function SkillsPage({ snapshot, runAction, onOpenSession }) {
       const skills = snapshot.skills;
       const roles = snapshot.roles;
-      const modelReady = Boolean(snapshot.settings?.textModel);
       const [selectedId, setSelectedId] = useState(skills[0]?.id ?? null);
       const [compareTarget, setCompareTarget] = useState(null);
       const [deleteTarget, setDeleteTarget] = useState(null);
@@ -3450,7 +3583,6 @@
           setSelectedId(null);
         }
       }
-      const modelNotice = !modelReady ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Notice, { action: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Button, { size: "sm", onClick: () => onNavigate?.("config"), children: "\u53BB\u9009\u62E9" }), children: "\u9009\u62E9\u6587\u672C\u6A21\u578B\u540E\u624D\u80FD\u65B0\u5EFA\u6216\u8FED\u4EE3\u3002" }) : null;
       const pageActions = /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
           Button,
@@ -3474,16 +3606,15 @@
             },
             loading: authoring,
             loadingLabel: "\u6B63\u5728\u542F\u52A8\u4F1A\u8BDD\u2026",
-            disabled: authoring || !modelReady,
-            title: !modelReady ? "\u8BF7\u5148\u5728\u300C\u914D\u7F6E\u300D\u9009\u62E9 DSH \u6587\u672C\u6A21\u578B" : "\u901A\u8FC7\u548C Agent \u5BF9\u8BDD\u521B\u5EFA\u4E00\u4E2A\u65B0 Skill",
+            disabled: authoring,
+            title: "\u901A\u8FC7\u548C Agent \u5BF9\u8BDD\u521B\u5EFA\u4E00\u4E2A\u65B0 Skill",
             children: "\u65B0\u5EFA Skill"
           }
         )
       ] });
       if (!selected) {
         return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-skillPage", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill", description: "\u53EA\u8BFB\u67E5\u770B\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u6587\u4EF6\u5939\uFF1B\u901A\u8FC7 Agent \u6216\u4E0A\u4F20\u66F4\u65B0\u3002", actions: pageActions }),
-          modelNotice,
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill", description: "\u53EA\u8BFB\u67E5\u770B\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u6587\u4EF6\u5939\uFF1BAgent \u521B\u4F5C\u4E0E A/B \u4F7F\u7528 DSH \u9ED8\u8BA4\u6A21\u578B\u3002", actions: pageActions }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(EmptyState, { icon: "skill", title: "\u8FD8\u6CA1\u6709 Skill" }),
           uploadOpen ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
             SkillUploadModal,
@@ -3507,8 +3638,7 @@
       const activePath = draftFiles.some((file) => file.path === previewPath) ? previewPath : "SKILL.md";
       const activeFile = draftFiles.find((file) => file.path === activePath);
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-skillPage", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill", description: "\u53EA\u8BFB\u67E5\u770B\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u6587\u4EF6\u5939\uFF1B\u901A\u8FC7 Agent \u6216\u4E0A\u4F20\u66F4\u65B0\u3002", actions: pageActions }),
-        modelNotice,
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "Skill", description: "\u53EA\u8BFB\u67E5\u770B\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u6587\u4EF6\u5939\uFF1BAgent \u521B\u4F5C\u4E0E A/B \u4F7F\u7528 DSH \u9ED8\u8BA4\u6A21\u578B\u3002", actions: pageActions }),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-skillLayout", children: [
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("aside", { className: "cs-skillList", "aria-label": "Skill \u5217\u8868", children: skills.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
             "button",
@@ -3560,8 +3690,8 @@
                     },
                     loading: authoring,
                     loadingLabel: "\u6B63\u5728\u542F\u52A8\u4F1A\u8BDD\u2026",
-                    disabled: authoring || !modelReady,
-                    title: !modelReady ? "\u8BF7\u5148\u5728\u300C\u914D\u7F6E\u300D\u9009\u62E9 DSH \u6587\u672C\u6A21\u578B" : "\u6253\u5F00\u4E00\u6761 DSH \u4F1A\u8BDD\uFF0C\u548C Agent \u4E00\u8D77\u8FED\u4EE3\u8FD9\u4E2A Skill",
+                    disabled: authoring,
+                    title: "\u6253\u5F00\u4E00\u6761 DSH \u4F1A\u8BDD\uFF0C\u548C Agent \u4E00\u8D77\u8FED\u4EE3\u8FD9\u4E2A Skill",
                     children: "\u548C Agent \u8FED\u4EE3"
                   }
                 ),
@@ -3572,9 +3702,9 @@
                     icon: "play",
                     iconSize: 13,
                     onClick: () => setCompareTarget(selected),
-                    disabled: !canCompare || !modelReady,
+                    disabled: !canCompare,
                     "aria-label": "A/B \u8C03\u8BD5",
-                    title: !modelReady ? "\u8BF7\u5148\u5728\u300C\u914D\u7F6E\u300D\u9009\u62E9 DSH \u6587\u672C\u6A21\u578B" : !canCompare ? "\u5148\u8BA9 Agent \u8FED\u4EE3\u51FA\u8349\u7A3F\uFF0C\u6216\u53D1\u5E03\u7B2C\u4E8C\u4E2A\u7248\u672C" : "\u7528\u771F\u5B9E DSH Agent Session \u505A A/B \u8C03\u8BD5",
+                    title: !canCompare ? "\u5148\u8BA9 Agent \u8FED\u4EE3\u51FA\u8349\u7A3F\uFF0C\u6216\u53D1\u5E03\u7B2C\u4E8C\u4E2A\u7248\u672C" : "\u7528\u771F\u5B9E DSH Agent Session \u505A A/B \u8C03\u8BD5",
                     children: "A/B"
                   }
                 ),
@@ -3814,6 +3944,7 @@
                 }
               ) : null
             ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-compareHint", children: "A/B \u4E0E DSH \u8BC4\u5BA1\u4F7F\u7528 DSH \u9ED8\u8BA4\u6A21\u578B\u4E0E\u9ED8\u8BA4\u63A8\u7406\u7B49\u7EA7\u3002" }),
             sameCandidate ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-compareHint", children: "A\u3001B \u4E0D\u80FD\u76F8\u540C\u3002" }) : null,
             result ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
               /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-compareGrid", children: [
@@ -3846,95 +3977,6 @@
               ] }) : null
             ] }) : null
           ]
-        }
-      );
-    }
-    function TextModelModal({ current, onClose, runAction }) {
-      const [catalog, setCatalog] = useState(null);
-      const [loading, setLoading] = useState(true);
-      const [provider, setProvider] = useState("");
-      const [model, setModel] = useState("");
-      const [saving, setSaving] = useState(false);
-      useEffect(() => {
-        let alive = true;
-        (async () => {
-          const response = await runAction ? await runAction("model.catalog") : null;
-          if (!alive) return;
-          const raw = response?.result;
-          const data = raw && typeof raw.available === "boolean" && Array.isArray(raw.providers) ? raw : { available: false, providers: [], default: null, failures: Array.isArray(raw?.failures) ? raw.failures : [] };
-          setCatalog(data);
-          const groups2 = data.providers ?? [];
-          const preferred = groups2.find((group) => group.id === current?.provider) ?? groups2.find((group) => group.id === data.default?.provider) ?? groups2[0];
-          const firstModel = preferred?.models?.find((item) => item.id === current?.model) ?? preferred?.models?.find((item) => item.id === data.default?.model) ?? preferred?.models?.[0];
-          setProvider(preferred?.id ?? "");
-          setModel(firstModel?.id ?? "");
-          setLoading(false);
-        })();
-        return () => {
-          alive = false;
-        };
-      }, []);
-      const groups = catalog?.providers ?? [];
-      const activeGroup = groups.find((group) => group.id === provider) ?? groups[0];
-      const models = activeGroup?.models ?? [];
-      async function submit() {
-        if (!runAction || !provider || !model || saving) return;
-        setSaving(true);
-        const modelName = models.find((item) => item.id === model)?.name ?? model;
-        const response = await runAction("model.text.save", { provider, model, label: modelName }, "DSH \u6A21\u578B\u5DF2\u542F\u7528\u3002");
-        if (response) onClose();
-        else setSaving(false);
-      }
-      const noCatalog = !loading && (!catalog?.available || !groups.length);
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-        Modal,
-        {
-          title: "\u9009\u62E9\u6A21\u578B",
-          onClose,
-          onSubmit: submit,
-          footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Button, { onClick: onClose, children: "\u53D6\u6D88" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-              Button,
-              {
-                type: "submit",
-                variant: "primary",
-                loading: saving,
-                loadingLabel: "\u542F\u7528\u4E2D\u2026",
-                disabled: loading || saving || noCatalog || !provider || !model,
-                children: "\u542F\u7528"
-              }
-            )
-          ] }),
-          children: loading ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(InlineLoading, { label: "\u8BFB\u53D6\u6A21\u578B\u76EE\u5F55\u2026" }) : noCatalog ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-            EmptyState,
-            {
-              inline: true,
-              title: catalog?.available ? "\u8FD8\u6CA1\u6709\u53EF\u7528\u6A21\u578B" : "DSH \u6A21\u578B\u670D\u52A1\u4E0D\u53EF\u7528",
-              description: catalog?.available ? "\u5728 DSH \u8BBE\u7F6E\u4E2D\u542F\u7528\u6A21\u578B\u3002" : "\u65E0\u6CD5\u8BFB\u53D6 DSH \u6A21\u578B\u76EE\u5F55\u3002",
-              children: catalog?.failures?.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-smallNote", children: [
-                catalog.failures[0].name,
-                "\uFF1A",
-                catalog.failures[0].message
-              ] }) : null
-            }
-          ) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u670D\u52A1", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-              Select,
-              {
-                value: provider,
-                "aria-label": "\u6A21\u578B\u670D\u52A1",
-                onChange: (event) => {
-                  const next = event.target.value;
-                  const group = groups.find((item) => item.id === next);
-                  setProvider(next);
-                  setModel(group?.models?.[0]?.id ?? "");
-                },
-                children: groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: group.id, children: group.name }, group.id))
-              }
-            ) }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u6A21\u578B", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Select, { value: model, "aria-label": "\u6587\u672C\u6A21\u578B", onChange: (event) => setModel(event.target.value), children: models.map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("option", { value: item.id, children: item.name }, item.id)) }) })
-          ] })
         }
       );
     }
@@ -3997,32 +4039,6 @@
           ]
         }
       );
-    }
-    function ConfigPage({ snapshot, runAction }) {
-      const settings = snapshot.settings ?? { textModel: null };
-      const [textOpen, setTextOpen] = useState(false);
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-page cs-configPage", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PageHeading, { title: "\u914D\u7F6E", description: "\u9009\u62E9\u7528\u4E8E\u4EFB\u52A1\u4E66\u3001\u6267\u884C\u4E0E Skill \u8C03\u8BD5\u7684 DSH \u6587\u672C\u6A21\u578B\u3002" }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("section", { className: "cs-configSection", "aria-label": "DSH \u6587\u672C\u6A21\u578B", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineRow", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-engineMark", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Icon, { name: "capability", size: 17 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-engineRowText", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-sectionLabel", children: "\u6587\u672C\u6A21\u578B" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineMeta", children: settings.textModel ? `${settings.textModel.label} \xB7 ${settings.textModel.provider}` : "\u672A\u9009\u62E9" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-engineHint", children: "\u6A21\u578B\u7531 DSH \u6258\u7BA1\uFF1B\u51ED\u636E\u4E0E\u8C03\u7528\u7559\u5728 DSH\uFF0C\u4E0D\u4F1A\u5199\u5165\u96D5\u9F99\u9601\u6570\u636E\u3002" })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-            Button,
-            {
-              size: "sm",
-              onClick: () => setTextOpen(true),
-              disabled: !runAction,
-              "aria-label": settings.textModel ? "\u66F4\u6362\u6A21\u578B" : "\u9009\u62E9\u6A21\u578B",
-              children: settings.textModel ? "\u66F4\u6362" : "\u9009\u62E9"
-            }
-          )
-        ] }) }),
-        textOpen ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(TextModelModal, { current: settings.textModel, onClose: () => setTextOpen(false), runAction }) : null
-      ] });
     }
     function PlatformsPage({ snapshot, runAction }) {
       const channels = snapshot.channels ?? [];
@@ -4101,12 +4117,10 @@
     return {
       RolesPage,
       SkillsPage,
-      ConfigPage,
       PlatformsPage,
       RoleEditorModal,
       SkillUploadModal,
       SkillCompareModal,
-      TextModelModal,
       ChannelEditorModal,
       ConfirmDialog
     };
@@ -5333,6 +5347,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-skillLayout { grid-template-columns: minmax(0, 1fr); }
   .cs-skillItem { flex-basis: 190px; }
 }
+/* v0.9 \u2014 per-Bot model and reasoning summary */
+.cs-shell .cs-roleModel { margin-top: 4px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
@@ -6215,6 +6231,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-engineRow { align-items: flex-start; flex-wrap: wrap; padding: 18px; }
   .cs-shell .cs-engineRow > .cs-btn { flex: 1 1 100%; }
 }
+/* v0.9 \u2014 per-Bot model and reasoning summary */
+.cs-shell .cs-roleModel { margin-top: 4px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
@@ -6226,8 +6244,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
     { key: "create", label: "\u521B\u4F5C", icon: "sparkle" },
     { key: "roles", label: "Bot", icon: "role" },
     { key: "skills", label: "Skill", icon: "skill" },
-    { key: "platforms", label: "\u5E73\u53F0", icon: "platform" },
-    { key: "config", label: "\u914D\u7F6E", icon: "settings" }
+    { key: "platforms", label: "\u5E73\u53F0", icon: "platform" }
   ];
   async function waitForNativeSession(sessions, sessionId, options = {}) {
     const attempts = options.attempts ?? 30;
@@ -6371,8 +6388,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
             {
               snapshot,
               runAction,
-              onOpenSession: openSession,
-              onNavigate: navigate
+              onOpenSession: openSession
             }
           );
         } else if (view === "roles") {
@@ -6383,14 +6399,11 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
             {
               snapshot,
               runAction,
-              onOpenSession: openSession,
-              onNavigate: navigate
+              onOpenSession: openSession
             }
           );
         } else if (view === "platforms") {
           page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.PlatformsPage, { snapshot, runAction });
-        } else if (view === "config") {
-          page = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(studio.ConfigPage, { snapshot, runAction });
         }
       }
       const toastIcon = toast?.kind === "error" ? "alert" : toast?.kind === "success" ? "check" : "info";

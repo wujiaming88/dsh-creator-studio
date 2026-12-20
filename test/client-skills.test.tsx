@@ -14,9 +14,8 @@ afterEach(cleanup);
 function setup(snapshot = uiSnapshot()) {
   const runAction = vi.fn();
   const onOpenSession = vi.fn().mockResolvedValue(true);
-  const onNavigate = vi.fn();
-  render(<C.SkillsPage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} onNavigate={onNavigate} />);
-  return { snapshot, runAction, onOpenSession, onNavigate };
+  render(<C.SkillsPage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} />);
+  return { snapshot, runAction, onOpenSession };
 }
 
 function deferredAction() {
@@ -118,16 +117,18 @@ describe('SkillsPage read-only library', () => {
     expect(onOpenSession).toHaveBeenCalledTimes(2);
   });
 
-  it('requires a model for authoring and A/B, links to model settings and handles empty Skills', () => {
-    const noModel = uiSnapshot();
-    noModel.settings.textModel = null;
-    const first = setup(noModel);
-    expect(screen.getAllByText('选择文本模型后才能新建或迭代。').length).toBeGreaterThan(0);
-    expect((screen.getByRole('button', { name: '新建 Skill' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: '和 Agent 迭代' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: '去选择' }));
-    expect(first.onNavigate).toHaveBeenCalledWith('config');
+  it('allows authoring and A/B with DSH defaults, labels that rule and handles empty Skills', async () => {
+    const snapshot = uiSnapshot();
+    for (const role of snapshot.roles) role.model = null;
+    const first = setup(snapshot);
+    expect(screen.queryByText('选择文本模型后才能新建或迭代。')).toBeNull();
+    expect(screen.getByText('只读查看可复用的方法文件夹；Agent 创作与 A/B 使用 DSH 默认模型。')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '新建 Skill' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: '和 Agent 迭代' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: /A\/B 调试/ }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
+    expect(screen.getByText('A/B 与 DSH 评审使用 DSH 默认模型与默认推理等级。')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: '关闭' })[0]);
     expect(first.runAction).not.toHaveBeenCalled();
 
     cleanup();
@@ -137,19 +138,21 @@ describe('SkillsPage read-only library', () => {
     expect(screen.getByText('还没有 Skill')).toBeTruthy();
     second.runAction.mockResolvedValueOnce({ snapshot: empty, result: { sessionId: 'empty-new-session' } });
     fireEvent.click(screen.getByRole('button', { name: '新建 Skill' }));
-    return waitFor(() => expect(second.onOpenSession).toHaveBeenCalledWith('empty-new-session'));
+    await waitFor(() => expect(second.onOpenSession).toHaveBeenCalledWith('empty-new-session'));
   });
 
-  it('shows the empty Skill page with a disabled new button when no model is selected', () => {
+  it('shows the empty Skill page and allows creating a Skill without a global model', async () => {
     const empty = uiSnapshot();
     empty.skills = [];
-    empty.settings.textModel = null;
-    const { onNavigate } = setup(empty);
+    const { runAction, onOpenSession } = setup(empty);
     expect(screen.getByText('还没有 Skill')).toBeTruthy();
-    expect((screen.getByRole('button', { name: '新建 Skill' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('选择文本模型后才能新建或迭代。')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '去选择' }));
-    expect(onNavigate).toHaveBeenCalledWith('config');
+    const create = screen.getByRole('button', { name: '新建 Skill' }) as HTMLButtonElement;
+    expect(create.disabled).toBe(false);
+    expect(screen.queryByText('选择文本模型后才能新建或迭代。')).toBeNull();
+    runAction.mockResolvedValueOnce({ snapshot: empty, result: { sessionId: 'empty-new-session' } });
+    fireEvent.click(create);
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('skill.authoring.start', {}));
+    expect(onOpenSession).toHaveBeenCalledWith('empty-new-session');
   });
 
   it('publishes and rolls back through engine actions', async () => {

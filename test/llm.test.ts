@@ -45,6 +45,43 @@ describe('DSH model catalog adapter', () => {
     });
   });
 
+  it('preserves adapter reasoning efforts, descriptions, default efforts and default route reasoning', async () => {
+    const bridge = createDshLlmBridge({ modelController: { catalog: async () => ({
+      groups: [{
+        id: 'ark', name: '方舟',
+        models: [
+          {
+            id: 'ds', name: 'DeepSeek',
+            reasoning: {
+              efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High', description: '更深入' }, { id: '', name: 'bad' }, null],
+              defaultEffort: 'high',
+            },
+          },
+          { id: 'plain', name: 'Plain', reasoning: { efforts: [], defaultEffort: 'high' } },
+          { id: 'bad-default', reasoning: { efforts: [{ id: 'low', name: 'Low' }], defaultEffort: 'ghost' } },
+          { id: 'bad-reasoning', reasoning: { efforts: 'nope' } },
+        ],
+      }],
+      default: { provider: 'ark', model: 'ds', reasoningEffort: 'high' },
+    }) } })!;
+    expect(await bridge.catalog()).toEqual({
+      available: true,
+      providers: [{
+        id: 'ark', name: '方舟',
+        models: [
+          { id: 'ds', name: 'DeepSeek', reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High', description: '更深入' }], defaultEffort: 'high' } },
+          { id: 'plain', name: 'Plain' },
+          { id: 'bad-default', name: 'bad-default', reasoning: { efforts: [{ id: 'low', name: 'Low' }] } },
+          { id: 'bad-reasoning', name: 'bad-reasoning' },
+        ],
+      }],
+      default: { provider: 'ark', model: 'ds', reasoningEffort: 'high' },
+      failures: [],
+    });
+    const noEffort = createDshLlmBridge({ modelController: { catalog: async () => ({ groups: [], default: { provider: 'p', model: 'm', reasoningEffort: '' } }) } })!;
+    expect((await noEffort.catalog()).default).toEqual({ provider: 'p', model: 'm' });
+  });
+
   it('sanitizes missing fields and invalid defaults from modelController', async () => {
     const bridge = createDshLlmBridge({ modelController: { catalog: async () => ({
       groups: [{ id: 'g', name: 12, models: 'not-array' }, { id: 'h', models: [{ id: 'ok' }] }],

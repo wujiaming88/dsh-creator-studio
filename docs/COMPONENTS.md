@@ -33,7 +33,7 @@ export function createExamplePages(React: any, core: any) {
           description="一行短说明，解释这一页做什么。"
           actions={<Button variant="primary" icon="plus" onClick={() => openCreate()}>新建</Button>}
         />
-        <Notice>没有可用模型时，用一句原因 + 一个低优先级的出路。</Notice>
+        <Notice>模型目录不可用时，用一句原因 + 一个低优先级的出路。</Notice>
         <Card as="section" className="cs-exampleCard">
           <SectionHeader title="最近" actions={<Badge tone="success">已保存</Badge>} />
           <Field label="名称" hint="给用户看的名字">
@@ -93,7 +93,7 @@ export function createExamplePages(React: any, core: any) {
 | `Spinner` | `size?`（默认 14） | 纯视觉 spinner，无文字时可放在已带 `role="status"` 的容器内。不要单独作为加载反馈而不给文字。 |
 | `InlineLoading` | `label`、`className?` | 行内加载（读取模型目录 / 校验上传）；自带 `role="status"` 与 spinner + 短句。 |
 | `InlineError` | `children`、`className?` | 表单 / 附件 / 上传的错误文案，`role="alert"`；错误原因用中文、可理解，不静默吞错。 |
-| `Notice` | `tone`: `'warn' \| 'info'`（默认 warn）、`icon?`、`action?`、`children` | 页内提示条（如未选模型）；一个提示只讲一件事，`action` 一般是一个 `size="sm"` 的次按钮。默认 warn 用 alert icon；`info` 可自选 icon。不要放长教程或多颗按钮。 |
+| `Notice` | `tone`: `'warn' \| 'info'`（默认 warn）、`icon?`、`action?`、`children` | 页内提示条（如模型目录不可用、当前模型没有可选推理等级）；一个提示只讲一件事，`action` 一般是一个 `size="sm"` 的次按钮。默认 warn 用 alert icon；`info` 可自选 icon。不要放长教程或多颗按钮。 |
 
 ### 3.4 表单控件
 

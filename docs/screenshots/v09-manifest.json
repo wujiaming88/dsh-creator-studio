@@ -1,0 +1,78 @@
+{
+  "version": "0.9.0",
+  "capturedOn": "2026-12-20 13:39–13:42 Asia/Shanghai（v0.9.0 候选包真实 DSH 窗口）",
+  "environment": "DSH Desktop 0.3.0-rc.2 / macOS / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度",
+  "crop": "原始 CUA 截图 2693×1557；裁掉 DSH 外部侧栏 (486,0,2693,1557)，仅保留雕龙阁区域后为 2207×1557 PNG",
+  "candidateTarball": ".releases/_tmp/wujiaming88-dsh-creator-studio-0.9.0.tgz",
+  "candidateSha256": "e95c65b24ea99a1de3b53fa420bdfc9504a6e30e9ebaf415adec20cdcd49e1d0",
+  "reviewedBy": "lead agent 用 read_image 人工核对页面内容归属",
+  "evidenceNote": "v0.9.0 修改了客户端（移除全局配置入口、Bot 卡片新增模型摘要、Bot 编辑弹窗新增模型服务 / 模型 / 推理等级、Skill 文案与 A/B 默认模型说明），因此重新拍摄 6 张受影响页面 / 状态的真实窗口截图。v0.6 / v0.8 manifest 与图片保留为历史视觉基线，其中旧截图的五入口导航不是当前界面。真实模型验证后已清理测试创作并恢复迁移后的用户数据。",
+  "screenshots": [
+    {
+      "file": "v09-create.png",
+      "page": "创作",
+      "state": "干净的新创作视图（4 Bot / 11 Skill / 3 平台 / 0 creation / 0 draft 的迁移后真实数据）",
+      "fixture": "真实 v8 用户数据（从 v7 迁移并已清理测试记录）；真实 DSH Desktop 窗口",
+      "reviewed": true,
+      "contentReview": "真实 DSH 窗口中的雕龙阁创作页：暖炭导航只有创作 / Bot / Skill 平台四项，无「配置」入口；页头「创作」与说明；空 composer 显示 Bot=大模型研究、三个平台胶囊、附件、保存草稿与生成任务书，无全局模型提示或门禁；不含 DSH 外部侧栏、私人会话或账号信息。",
+      "width": 2207,
+      "height": 1557,
+      "sha256": "6c02e1e7a1410e0f3e351a9eb93611377b1bbc3aa0e2a82e39e8fdf0ea774c1d"
+    },
+    {
+      "file": "v09-roles.png",
+      "page": "Bot",
+      "state": "Bot 列表与模型摘要（4 张卡）",
+      "fixture": "真实 v8 用户数据（从 v7 全局模型迁移到每个 Bot，全部 deepseek-v4-1-flash-261214 · ark）",
+      "reviewed": true,
+      "contentReview": "真实 DSH 窗口中的雕龙阁 Bot 页：暖炭四项导航；页头「Bot」与说明「为不同领域设定协作方式、模型与 Skill。」；两列四张 Bot 卡，每张显示领域简介、模型摘要 `deepseek-v4-1-flash-261214 · ark` 与铅笔编辑按钮；无旧配置入口。",
+      "width": 2207,
+      "height": 1557,
+      "sha256": "2e8b826b19c0b7ce7f89fab25e114d636e7ca1852aa119dbc9ced708bbbe4969"
+    },
+    {
+      "file": "v09-role-editor.png",
+      "page": "Bot 编辑弹窗",
+      "state": "编辑 Bot · 大模型研究",
+      "fixture": "真实 v8 用户数据（Bot 模型 261214；推理等级为空）",
+      "reviewed": true,
+      "contentReview": "真实 DSH 窗口中的 Bot 编辑浅纸弹窗：字段名称 / 简介 / 设定 / Agent，新增「模型服务」=ark、「模型」=deepseek-v4-1-flash-261214、「推理等级」=模型默认；底部固定 footer 含取消 / 保存；弹窗后有模糊的 Bot 页背景，无私人内容。",
+      "width": 2207,
+      "height": 1557,
+      "sha256": "b976c580b9e36d3e67745e939d3e44c16454cd5e2ca3a56c852761e67dfb57ee"
+    },
+    {
+      "file": "v09-platforms.png",
+      "page": "平台",
+      "state": "平台列表（3 张平台卡）",
+      "fixture": "真实 v8 用户数据",
+      "reviewed": true,
+      "contentReview": "真实 DSH 窗口中的雕龙阁平台页：四项侧栏无「配置」；页头「平台」与说明，右上新建平台；三张平台卡完整展示平台、格式与自然语言上下文（小红书图文 / X thread / B 站视频策划）；模型设置未混入平台页。",
+      "width": 2207,
+      "height": 1557,
+      "sha256": "bf405fde4218833c04c9321e7dcfb8bd76024ad99fd8efdb1749c60bb5b999f5"
+    },
+    {
+      "file": "v09-skills.png",
+      "page": "Skill",
+      "state": "Skill 列表与只读详情（11 个 Skill）",
+      "fixture": "真实 v8 用户数据（含用户自定义合规检测 Skill 与 4 个内置生成 Skill）",
+      "reviewed": true,
+      "contentReview": "真实 DSH 窗口中的雕龙阁 Skill 页：四项导航；页头「Skill」与说明「只读查看可复用的方法文件夹；Agent 创作与 A/B 使用 DSH 默认模型。」；列表含用户自定义 Skill 与来源核查等；详情只读显示 SKILL.md 文件树和内容，无旧全局模型门禁提示。",
+      "width": 2207,
+      "height": 1557,
+      "sha256": "1fed3ab2760a6d9d438f17f85c81df087f02462c433c8c43b9f4a4ae966a724f"
+    },
+    {
+      "file": "v09-skill-compare.png",
+      "page": "Skill A/B 弹窗",
+      "state": "A/B · 来源核查（测试任务为空）",
+      "fixture": "真实 v8 用户数据；打开来源核查的 A/B 弹窗后未发起模型调用",
+      "reviewed": true,
+      "contentReview": "真实 DSH 窗口中的浅纸 A/B 弹窗：A=v1 stable、B=草稿、任务输入框、DSH 评审 Switch 与可选标准；底部显示「A/B 与 DSH 评审使用 DSH 默认模型与默认推理等级。」；开始对比按钮因任务为空而禁用；背景为模糊的 Skill 页。",
+      "width": 2207,
+      "height": 1557,
+      "sha256": "0a272e6b9acd22337b3167bc2d92de8fbcce799292fc8dc8dcb38306747f8c4f"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import type { StudioEngine } from '../src/host/studio';
 import type { AttachmentBridge } from '../src/host/attachments';
 
 export const TEST_TEXT_MODEL = { provider: 'test', model: 'deterministic', label: '测试模型' } as const;
+export const TEST_REASONING_MODEL = { ...TEST_TEXT_MODEL, reasoningEffort: 'high', reasoningLabel: 'High' } as const;
 
 /** Test-only roster standing in for DSH Agent Presets. */
 export function deterministicExecutionBridge(): ExecutionBridge {
@@ -42,8 +43,14 @@ export function deterministicLlm(): LlmBridge {
     async catalog() {
       return {
         available: true,
-        providers: [{ id: 'test', name: '测试服务', models: [{ id: 'deterministic', name: '测试模型' }] }],
-        default: { provider: 'test', model: 'deterministic' },
+        providers: [{
+          id: 'test', name: '测试服务',
+          models: [{
+            id: 'deterministic', name: '测试模型',
+            reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'high' },
+          }],
+        }],
+        default: { provider: 'test', model: 'deterministic', reasoningEffort: 'high' },
         failures: [],
       };
     },
@@ -115,8 +122,9 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
   };
 }
 
-export async function configureTestModel(engine: StudioEngine): Promise<void> {
-  await engine.dispatch({ type: 'model.text.save', payload: { ...TEST_TEXT_MODEL } });
+/** Set one Bot's model through the public role.save action. */
+export async function configureTestModel(engine: StudioEngine, roleId = 'role-llm-research'): Promise<void> {
+  await engine.dispatch({ type: 'role.save', payload: { roleId, model: { ...TEST_TEXT_MODEL } } });
 }
 
 /** Deterministic stand-in for DSH's durable attachment store. */

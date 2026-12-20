@@ -1,6 +1,6 @@
-# 测试与验证（v0.9.1）
+# 测试与验证（v0.9.2）
 
-> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[v0.9.0 manifest](screenshots/v09-manifest.json) 与历史 [v0.6.1 视觉基线](screenshots/v06-manifest.json) / [v0.8.0 增补截图](screenshots/v08-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；仍区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.9.0 改动客户端与 Host：移除全局配置页、Bot 模型 / 推理等级、数据 v8 与 v7→v8 迁移；6 张 `v09-*` 是当前受影响页面 / 状态的真实窗口证据，v06 / v08 只保留为历史视觉基线（旧图中五入口导航不代表当前界面）。v0.9.1 只修复真实 DSH 会话的默认模型解析（未配置 Bot 与 Skill 创作 / 迭代 / A/B），界面、数据与 v0.9.0 截图不变。v0.9.0 及更早的验证记录保留在下方，其未验证项由 v0.9.1 的真实验证补充。
+> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[v0.9.0 manifest](screenshots/v09-manifest.json) 与历史 [v0.6.1 视觉基线](screenshots/v06-manifest.json) / [v0.8.0 增补截图](screenshots/v08-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；仍区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.9.0 改动客户端与 Host：移除全局配置页、Bot 模型 / 推理等级、数据 v8 与 v7→v8 迁移；6 张 `v09-*` 是当前受影响页面 / 状态的真实窗口证据，v06 / v08 只保留为历史视觉基线（旧图中五入口导航不代表当前界面）。v0.9.1 只修复真实 DSH 会话的默认模型解析（未配置 Bot 与 Skill 创作 / 迭代 / A/B），界面、数据与 v0.9.0 截图不变；v0.9.2 只修复 DSH 插件详情页的详情元数据（`locale` 的 `meta.detail` 补齐 `docs/DETAIL.md` / `docs/DETAIL.zh.md` 与共享 `docs/preview.svg`），界面、数据与截图不变。v0.9.0 及更早的验证记录保留在下方，其未验证项由 v0.9.1 的真实验证补充。
 
 ## 1. 一键验证
 
@@ -18,7 +18,15 @@ pnpm verify
 
 单独使用：`pnpm test`（不强制 coverage）、`pnpm design:check`（只跑设计契约）、`pnpm test:coverage`。不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿。
 
-## 2. 本次实测（v0.9.1 默认模型修复与真实回归 + v0.9.0–v0.6.1 历史）
+## 2. 本次实测（v0.9.2 插件详情修复 + v0.9.1 默认模型修复与真实回归 + v0.9.0–v0.6.1 历史）
+
+### v0.9.2 插件详情元数据修复与真实插件页验证（2026-12-20 17:29–17:45 Asia/Shanghai，候选包）
+
+- **问题 / 根因**：v0.9.1 的 `locale/en.json` 声明 `meta.detail = "docs/DETAIL.md"`、`locale/zh.json` 声明 `docs/DETAIL.zh.md`，但仓库与已安装的 v0.9.1 包都没有这两个文件（`package.json#files` 虽包含 `docs`，文件名从未创建）。在本轮真实 DSH Desktop `0.3.0-rc.4`（`@deepseek-ai/dsh` 安装锚点 `package.json` 与设置页「当前版本」均为 `0.3.0-rc.4`；插件 `engines.dsh` 仍为 `^0.3.0-rc.2`）打开「雕龙阁」插件详情时，描述下方出现红点「插件声明的详细介绍文件无效」与「重试」。DSH `dsh-plugin-detail` 语义是：只要 locale 声明了 `meta.detail`，格式错误或文件缺失即返回 `invalid`，不会回退到 README；因此 v0.9.1 之前的 `pnpm verify` 通过并不能发现此运行时元数据错误。
+- **修复**：新增 `docs/DETAIL.md`（英文）与 `docs/DETAIL.zh.md`（中文），各严格为一行带本地化 alt 的 Markdown 图片，引用同目录共享的自包含预览 `docs/preview.svg`（`width="640" height="300" viewBox="0 0 640 300"`；暖纸 `#F5F1E7`、暖炭 `#252C25`、墨绿 `#2A4C3B` 等固定色；无文字、字体、脚本、样式表、动画、外链、`<text>`、`<foreignObject>`；7,657 B）。用 `qlmanage` 渲染人工查看后放进 `docs/`；`package.json#files` 已包含 `docs`，重新打包确认三文件与 locale 都在 tarball 中。新增 `test/plugin-detail.test.ts` 2 项：校验 en / zh 的 `meta.title` / `meta.description` 非空、`meta.detail` 是安全相对 `.md` 路径且文件存在、详情文档只有一行 Markdown 图片、alt 非空、图片相对路径不逃逸、SVG 尺寸 / 自包含 / 体积 ≤1 MiB；并检查预览使用固定纸墨色而非运行时主题 token。`test/design-contract.test.ts` 与版本说明更新至 v0.9.2，未改运行时源码、客户端、数据 v8 或 0.9.0 视觉基线。
+- **自动化**：`pnpm verify` exit 0；**29 test files / 240 tests passed**（新增 1 个测试文件 / 2 项测试）；覆盖率 Statements **98.31%** / Branches **91.00%** / Functions **98.75%** / Lines **99.41%**（未降阈值）；bench 9 项 PASS。构建 `dist/index.js` 315,797 B（SHA-256 `fea3e6fd551aa193f3e07fe9608e488b9bb78f22a1000a84bb3aacad2e1332c4`）、`dist/client.js` 408,133 B（SHA-256 `226ef445f17a91ee03001e993a473bc747467467226cf709dd170ea7f0e83d58`），与 v0.9.1 相同（本次仅改元数据 / 文档 / 测试）。
+- **真实窗口验证（中文 locale）**：构建候选包 `.releases/_tmp/v092-detail-fix/wujiaming88-dsh-creator-studio-0.9.2.tgz`（9,719,811 B，SHA-256 `48b97f3ae51e4ee555b758a2e6409ff91a0d5e3687aa209312e5a71459c0aca2`）并用 `plugin_manager install_bundle` 安装：返回 `version: 0.9.2`、`application: applied`、`warnings: []`。在真实 DSH Desktop 窗口进入「插件 → 已安装插件 → 查看 雕龙阁」：页面版本标签为 `v0.9.2`，标题与 `meta.description` 描述正常；「详细介绍」区出现 `AXImage`，alt 为「雕龙阁：写下想法并选择 Bot 与平台，确认任务书后进入真实 DSH 执行会话」，url 为 `dsh-app://app/api/plugin-manager/detail-file?bundle=%40wujiaming88%2Fdsh-creator-studio&document=docs%2FDETAIL.zh.md&path=preview.svg`；窗口截图人工复核确认整张暖纸预览图完整渲染（排版、能力图与文字描述无溢出），原先的「插件声明的详细介绍文件无效」与「重试」完全消失。截图仅留本地证据 `/tmp/cs-v092-detail-zh.webp`（包含 DSH 外部侧栏，未提交、未冒充雕龙阁页面截图基线）。本次仅为只读详情页检查，不调用模型、不改工作室数据；候选安装后 `studio.json` SHA-256 仍为 `fadf483ec43a79f2fa76971a1b6acc2c3e2f4ea55f5c1e5730b0c03ad363eae5`。
+- **英文 locale / 未验证范围**：英文 `docs/DETAIL.md` 与中文文档同为单图 Markdown 且共享同一预览；`test/plugin-detail.test.ts` 对两份声明、文档、图片做了同等校验，包内也同时包含 `docs/DETAIL.md`、`docs/DETAIL.zh.md`、`docs/preview.svg`。真实窗口直接打开的 locale 证据为中文。其余 locale 未声明，按 DSH 语言链会回退到英文，未逐一打开验证；深色主题下的 DSH 插件详情页未单独验证（预览自带不透明暖纸底与固定墨色，契约测试只确保不依赖主题 token）；正式 tag 包的安装与只读冒烟记录将补在 PR 评论。
 
 ### v0.9.1 自动化与默认模型真实回归（2026-12-20 16:08–17:10 Asia/Shanghai，候选包）
 

@@ -4,8 +4,11 @@ import type {
   AgentSessionResult,
   BriefLaunchCall,
   ExecutionLaunchCall,
+  MainSessionCall,
+  SessionIdleEvent,
   SkillAuthoringLaunchCall,
 } from '../src/host/agent-session';
+import { AgentSessionError } from '../src/host/agent-session';
 import type { LlmBridge } from '../src/host/llm';
 import type { ExecutionBridge } from '../src/host/execution';
 import type { StudioEngine } from '../src/host/studio';
@@ -62,6 +65,12 @@ export interface DeterministicAgentSessions extends AgentSessionBridge {
   briefLaunches: BriefLaunchCall[];
   executionLaunches: ExecutionLaunchCall[];
   authoringLaunches: SkillAuthoringLaunchCall[];
+  mainLaunches: MainSessionCall[];
+  followups: Array<{ sessionId: string; text: string }>;
+  selectedModels: Array<{ sessionId: string; route: Record<string, unknown> }>;
+  failNextResume: boolean;
+  followupSucceeds: boolean;
+  emitWorker(sessionId: string, event: SessionIdleEvent): void;
 }
 
 /**
@@ -71,11 +80,16 @@ export interface DeterministicAgentSessions extends AgentSessionBridge {
  */
 export function deterministicAgentSessions(): DeterministicAgentSessions {
   let sequence = 0;
+  let mainSequence = 0;
   const nextSession = () => `creator-studio-test-${++sequence}`;
   const runCalls: AgentSessionCall[] = [];
   const briefLaunches: BriefLaunchCall[] = [];
   const executionLaunches: ExecutionLaunchCall[] = [];
   const authoringLaunches: SkillAuthoringLaunchCall[] = [];
+  const mainLaunches: MainSessionCall[] = [];
+  const followups: Array<{ sessionId: string; text: string }> = [];
+  const selectedModels: Array<{ sessionId: string; route: Record<string, unknown> }> = [];
+  const watchers = new Map<string, Set<(event: SessionIdleEvent) => void>>();
   const respond = (call: AgentSessionCall, text: string): AgentSessionResult => ({
     sessionId: nextSession(),
     text,
@@ -89,6 +103,11 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
     briefLaunches,
     executionLaunches,
     authoringLaunches,
+    mainLaunches,
+    followups,
+    selectedModels,
+    failNextResume: false,
+    followupSucceeds: true,
     async run(call: AgentSessionCall): Promise<AgentSessionResult> {
       runCalls.push(call);
       const task = call.task;
@@ -118,6 +137,35 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
     async launchSkillAuthoring(call: SkillAuthoringLaunchCall) {
       authoringLaunches.push(call);
       return { sessionId: nextSession(), agentPreset: call.agentPreset ?? 'writer' };
+    },
+    async launchMain(call: MainSessionCall) {
+      mainLaunches.push(call);
+      if (call.sessionId) {
+        if (this.failNextResume) {
+          this.failNextResume = false;
+          throw new AgentSessionError('测试模拟恢复失败。', 'SESSION_RESUME_FAILED');
+        }
+        return { sessionId: call.sessionId, agentPreset: 'main-test', resumed: true };
+      }
+      mainSequence += 1;
+      return { sessionId: `creator-studio-main-${mainSequence}`, agentPreset: 'main-test', resumed: false };
+    },
+    async followup(sessionId: string, text: string) {
+      followups.push({ sessionId, text });
+      return this.followupSucceeds;
+    },
+    async selectModel(sessionId: string, route: Record<string, unknown>) {
+      selectedModels.push({ sessionId, route });
+      return true;
+    },
+    watch(sessionId: string, listener: (event: SessionIdleEvent) => void) {
+      const listeners = watchers.get(sessionId) ?? new Set();
+      listeners.add(listener);
+      watchers.set(sessionId, listeners);
+      return () => { listeners.delete(listener); };
+    },
+    emitWorker(sessionId: string, event: SessionIdleEvent) {
+      for (const listener of [...(watchers.get(sessionId) ?? [])]) listener(event);
     },
   };
 }

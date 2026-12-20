@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
   ActionRequest,
@@ -9,6 +9,9 @@ import type {
   CreationDraft,
   CreationRecord,
   ExecutionCatalog,
+  MainApproval,
+  MainBotState,
+  MainJob,
   RoleProfile,
   Skill,
   SkillFile,
@@ -30,6 +33,14 @@ import {
   SkillFolderError,
 } from './skill-folder';
 import { DSH_ENVIRONMENT_ID, MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS } from '../shared/constants';
+import { StudioDatabase } from './db/studio-db';
+import { studioDataSchema } from '../shared/schemas';
+import { actionPayloadSchemas } from '../shared/action-schemas';
+import {
+  buildMainBotContext,
+  buildMainBotSystemPrompt,
+  buildMainGreeting,
+} from './session-prompt';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -91,184 +102,6 @@ function recordShape(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-function validSkill(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.id === 'string' && typeof item.slug === 'string'
-    && typeof item.name === 'string' && typeof item.description === 'string'
-    && typeof item.category === 'string' && typeof item.icon === 'string' && typeof item.color === 'string'
-    && validSkillFiles(item.draftFiles) && typeof item.stableVersion === 'number'
-    && Array.isArray(item.stableHistory) && item.stableHistory.every((version: unknown) => typeof version === 'number')
-    && Array.isArray(item.versions) && item.versions.every((version: unknown) => {
-      const row = recordShape(version);
-      return Boolean(row) && typeof row!.version === 'number' && validSkillFiles(row!.files)
-        && typeof row!.note === 'string' && typeof row!.createdAt === 'string';
-    })
-    && typeof item.updatedAt === 'string'
-  );
-}
-
-function validSkillFiles(value: unknown): value is SkillFile[] {
-  return Array.isArray(value) && value.every(file => {
-    const item = recordShape(file);
-    return Boolean(item) && typeof item!.path === 'string' && typeof item!.content === 'string';
-  });
-}
-
-function validModelSelection(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.provider === 'string' && item.provider.length > 0
-    && typeof item.model === 'string' && item.model.length > 0
-    && typeof item.label === 'string'
-    && (item.reasoningEffort === undefined || typeof item.reasoningEffort === 'string')
-    && (item.reasoningLabel === undefined || typeof item.reasoningLabel === 'string')
-  );
-}
-
-function validRole(value: unknown, requireModel = true): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  const execution = recordShape(item.execution);
-  return (
-    typeof item.id === 'string' && typeof item.name === 'string' && typeof item.description === 'string'
-    && typeof item.instructions === 'string' && Array.isArray(item.skillIds)
-    && item.skillIds.every((id: unknown) => typeof id === 'string')
-    && typeof item.revision === 'number' && typeof item.updatedAt === 'string'
-    && Boolean(execution) && typeof execution!.environmentId === 'string'
-    && (execution!.agentId === null || typeof execution!.agentId === 'string')
-    && (!requireModel || item.model === null || validModelSelection(item.model))
-  );
-}
-
-function validChannel(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.id === 'string' && typeof item.name === 'string' && typeof item.platform === 'string'
-    && typeof item.format === 'string' && typeof item.color === 'string' && typeof item.context === 'string'
-    && typeof item.revision === 'number' && typeof item.updatedAt === 'string'
-  );
-}
-
-function validBrief(value: unknown): boolean {
-  if (value === null) return true;
-  const item = recordShape(value);
-  if (!item) return false;
-  return typeof item.title === 'string' && typeof item.content === 'string' && typeof item.submittedAt === 'string';
-}
-
-function validCreationAttachment(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  const base = (
-    typeof item.id === 'string' && typeof item.name === 'string'
-    && typeof item.mediaType === 'string' && typeof item.uploadBytes === 'number'
-    && item.uploadBytes >= 0 && typeof item.createdAt === 'string'
-    && (item.kind === 'image' || item.kind === 'file')
-  );
-  if (!base) return false;
-  if (item.kind === 'image') {
-    const image = recordShape(item.image);
-    if (!image) return false;
-    const dims = recordShape(image.originalDimensions);
-    return (
-      typeof image.attachmentId === 'string' && typeof image.mediaType === 'string'
-      && typeof image.bytes === 'number' && typeof image.width === 'number' && typeof image.height === 'number'
-      && (image.name === undefined || typeof image.name === 'string')
-      && (image.originalDimensions === undefined || (typeof dims?.width === 'number' && typeof dims?.height === 'number'))
-    );
-  }
-  const file = recordShape(item.file);
-  return Boolean(file)
-    && typeof file!.attachmentId === 'string' && typeof file!.name === 'string' && typeof file!.bytes === 'number';
-}
-
-function validCreationDraft(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.idea === 'string'
-    && (item.roleId === null || typeof item.roleId === 'string')
-    && Array.isArray(item.channelIds) && item.channelIds.every(id => typeof id === 'string')
-    && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment)
-    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string'
-  );
-}
-
-function validCreation(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.id === 'string' && typeof item.idea === 'string'
-    && typeof item.roleId === 'string' && typeof item.roleName === 'string'
-    && Array.isArray(item.channelIds) && item.channelIds.every((id: unknown) => typeof id === 'string')
-    && Array.isArray(item.channelNames) && item.channelNames.every((name: unknown) => typeof name === 'string')
-    && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment)
-    && typeof item.briefSessionId === 'string'
-    && (item.briefAgentPreset === null || typeof item.briefAgentPreset === 'string')
-    && validBrief(item.brief)
-    && (item.executionSessionId === undefined || typeof item.executionSessionId === 'string')
-    && (item.executionAgentPreset === undefined || item.executionAgentPreset === null || typeof item.executionAgentPreset === 'string')
-    && (item.executedAt === undefined || typeof item.executedAt === 'string')
-    && (item.completedAt === undefined || typeof item.completedAt === 'string')
-    && (item.archivedAt === undefined || typeof item.archivedAt === 'string')
-    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string'
-  );
-}
-
-function isStudioData(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    item.version === 8
-    && Array.isArray(item.roles) && item.roles.every((role: unknown) => validRole(role, true))
-    && Array.isArray(item.skills) && item.skills.every(validSkill)
-    && Array.isArray(item.channels) && item.channels.every(validChannel)
-    && Array.isArray(item.creations) && item.creations.every(validCreation)
-    && (item.creationDraft === null || validCreationDraft(item.creationDraft))
-  );
-}
-
-/** v7 stored one global textModel; v8 moves it into every Bot as its initial model. */
-function isLegacyV7Data(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  const settings = recordShape(item.settings);
-  const textModel = settings && settings.textModel !== null ? recordShape(settings.textModel) : null;
-  return (
-    item.version === 7
-    && Array.isArray(item.roles) && item.roles.every((role: unknown) => validRole(role, false))
-    && Array.isArray(item.skills) && item.skills.every(validSkill)
-    && Array.isArray(item.channels) && item.channels.every(validChannel)
-    && Array.isArray(item.creations) && item.creations.every(validCreation)
-    && (item.creationDraft === null || validCreationDraft(item.creationDraft))
-    && Boolean(settings)
-    && (settings!.textModel === null || Boolean(textModel)
-      && typeof textModel!.provider === 'string' && typeof textModel!.model === 'string' && typeof textModel!.label === 'string')
-  );
-}
-
-function upgradeLegacyV7(value: unknown): StudioData | null {
-  if (!isLegacyV7Data(value)) return null;
-  const legacy = value as Record<string, any>;
-  const legacyModel = legacy.settings.textModel;
-  const model = legacyModel
-    ? { provider: legacyModel.provider, model: legacyModel.model, label: legacyModel.label }
-    : null;
-  const upgraded = {
-    version: 8,
-    roles: legacy.roles.map((role: any) => ({ ...role, model: model ? { ...model } : null })),
-    skills: legacy.skills,
-    channels: legacy.channels,
-    creations: legacy.creations,
-    creationDraft: legacy.creationDraft,
-  };
-  return isStudioData(upgraded) ? upgraded as StudioData : null;
-}
-
 function parseRoleModel(value: unknown): TextModelSelection | null {
   if (value === null || value === undefined) return null;
   const item = recordShape(value);
@@ -314,22 +147,37 @@ function totalUsage(usages: Array<TokenUsage | undefined>): TokenUsage | undefin
   }), { inputTokens: 0, outputTokens: 0, totalTokens: 0 });
 }
 
+function digestText(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+function briefDigest(creation: Pick<CreationRecord, 'brief'>): string {
+  return digestText(JSON.stringify([creation.brief?.title ?? '', creation.brief?.content ?? '']));
+}
+
+function skillDraftDigest(skill: Pick<Skill, 'draftFiles'>): string {
+  const files = [...skill.draftFiles].sort((a, b) => a.path.localeCompare(b.path));
+  return digestText(JSON.stringify(files));
+}
+
 export class StudioEngine {
   readonly rootDir: string;
-  readonly stateFile: string;
   private readonly clock: () => number;
   private readonly makeId: IdFactory;
   private readonly llm: LlmBridge | null;
   private readonly agentSessions: AgentSessionBridge | null;
   private readonly execution: ExecutionBridge | null;
   private readonly attachmentStore: AttachmentBridge | null;
+  private database: StudioDatabase | null = null;
+  private notices: string[] = [];
+  private readonly watchGeneration = new Map<string, number>();
+  private readonly background = new Set<Promise<void>>();
   private data: StudioData | null = null;
   private initPromise: Promise<void> | null = null;
   private pending: Promise<unknown> = Promise.resolve();
 
   constructor(options: StudioEngineOptions) {
     this.rootDir = options.rootDir;
-    this.stateFile = path.join(options.rootDir, 'studio.json');
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
@@ -349,37 +197,55 @@ export class StudioEngine {
   }
 
   private async load(): Promise<void> {
-    await mkdir(this.rootDir, { recursive: true });
+    let database: StudioDatabase;
     try {
-      const raw = await readFile(this.stateFile, 'utf8');
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        throw new StudioError('本地数据文件不是有效的 JSON。', 'CORRUPT_STATE');
-      }
-      const upgraded = isStudioData(parsed) ? parsed as StudioData : upgradeLegacyV7(parsed);
-      if (!upgraded) throw new StudioError('本地数据文件结构不受支持，请备份后重置数据。', 'CORRUPT_STATE');
-      const migrated = (parsed as { version?: unknown })?.version === 7;
-      const changed = this.ensureGenerationSkills(upgraded);
-      if (migrated || changed) await this.persist(upgraded);
-      this.data = upgraded;
+      database = new StudioDatabase(this.rootDir);
     } catch (error) {
-      if (error instanceof StudioError) throw error;
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw new StudioError(`读取本地数据失败：${(error as Error).message}`, 'IO_ERROR');
-      }
-      const seeded = createSeedData(this.now(), this.makeId);
-      await this.persist(seeded);
-      this.data = seeded;
+      throw new StudioError(`无法打开本地数据库：${(error as Error).message}`, 'CORRUPT_STATE');
     }
+    this.database = database;
+    if (database.fresh) {
+      const seeded = createSeedData(this.now(), this.makeId);
+      database.write(seeded);
+      this.data = seeded;
+      return;
+    }
+    let stored: StudioData;
+    try {
+      stored = database.read();
+    } catch (error) {
+      throw new StudioError(`本地数据库结构无效：${(error as Error).message}`, 'CORRUPT_STATE');
+    }
+    try {
+      const changed = this.ensureGenerationSkills(stored);
+      const recovered = this.markInterruptedJobs(stored);
+      if (changed || recovered) await this.persist(stored);
+    } catch (error) {
+      throw new StudioError(`本地数据库无法保存：${(error as Error).message}`, 'IO_ERROR');
+    }
+    this.data = stored;
+  }
+
+  /**
+   * In-process watchers do not survive a Host reload. Keep the task and its
+   * worker session id, but surface that live feedback must be re-checked.
+   */
+  private markInterruptedJobs(data: StudioData): boolean {
+    let changed = false;
+    const now = this.now();
+    for (const job of data.jobs) {
+      if (job.status !== 'running' && job.status !== 'waiting') continue;
+      job.status = 'interrupted';
+      job.error = '雕龙阁已重新加载，没有保留这次任务的实时监听。原工作会话仍在 DSH 中，可打开会话检查，或重新发起任务。';
+      job.updatedAt = now;
+      changed = true;
+    }
+    return changed;
   }
 
   private async persist(data: StudioData): Promise<void> {
-    await mkdir(this.rootDir, { recursive: true });
-    const temp = `${this.stateFile}.${process.pid}.tmp`;
-    await writeFile(temp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-    await rename(temp, this.stateFile);
+    if (!this.database) throw new StudioError('本地数据库尚未初始化。', 'INVALID_STATE');
+    this.database.write(data);
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -398,7 +264,10 @@ export class StudioEngine {
   }
 
   private async view(data: StudioData): Promise<StudioData> {
-    return { ...clone(data), executionCatalog: await this.executionCatalog() };
+    return {
+      ...clone(data),
+      executionCatalog: await this.executionCatalog(),
+    };
   }
 
   async snapshot(): Promise<StudioData> {
@@ -411,11 +280,47 @@ export class StudioEngine {
     return this.enqueue(async () => {
       await this.init();
       const next = clone(this.data as StudioData);
-      const result = await this.applyAction(next, action.type, record(action.payload));
-      await this.persist(next);
-      this.data = next;
-      return { snapshot: await this.view(next), result: result === undefined ? null : result };
+      this.notices = [];
+      let result: unknown;
+      try {
+        const rawPayload = record(action.payload);
+        const payloadSchema = actionPayloadSchemas[action.type];
+        let payload = rawPayload;
+        if (payloadSchema) {
+          const parsed = payloadSchema.safeParse(rawPayload);
+          if (!parsed.success) {
+            throw new StudioError(`操作参数格式不正确：${parsed.error.issues[0]?.message ?? '未知字段'}`, 'VALIDATION_ERROR');
+          }
+          payload = parsed.data;
+        }
+        result = await this.applyAction(next, action.type, payload);
+        await this.persist(next);
+        this.data = next;
+      } catch (error) {
+        this.notices = [];
+        throw error;
+      }
+      const notices = this.notices;
+      this.notices = [];
+      const snapshot = await this.view(next);
+      for (const text of notices) await this.deliverMainNotice(text);
+      return { snapshot, result: result === undefined ? null : result };
     });
+  }
+
+  private notifyMain(text: string): void {
+    if (!this.data?.mainBot) return;
+    this.notices.push(text);
+  }
+
+  private async deliverMainNotice(text: string): Promise<void> {
+    const sessionId = this.data?.mainBot?.sessionId;
+    if (!sessionId || typeof this.agentSessions?.followup !== 'function') return;
+    try {
+      await this.agentSessions.followup(sessionId, `[雕龙阁任务事件] ${text}`);
+    } catch {
+      // The job record is authoritative; a missed live notice is visible in snapshot.
+    }
   }
 
   private skill(data: StudioData, payload: Record<string, unknown>): Skill {
@@ -423,6 +328,15 @@ export class StudioEngine {
     const skill = data.skills.find(item => item.id === id);
     if (!skill) throw new StudioError('找不到这个 Skill，请刷新后重试。', 'NOT_FOUND');
     return skill;
+  }
+
+  private supersedePendingPublish(data: StudioData, skillId: string, now: string): void {
+    for (const approval of data.approvals) {
+      if (approval.kind === 'publish' && approval.status === 'pending' && approval.skillId === skillId) {
+        approval.status = 'superseded';
+        approval.decidedAt = now;
+      }
+    }
   }
 
   private async applyAction(data: StudioData, type: string, payload: Record<string, unknown>): Promise<unknown> {
@@ -479,6 +393,32 @@ export class StudioEngine {
         return this.deleteCreation(data, payload);
       case 'creation.reuse':
         return this.reuseCreation(data, payload);
+      case 'main.start':
+        return this.startMainBot(data);
+      case 'main.model.save':
+        return this.saveMainModel(data, payload);
+      case 'main.task.start':
+        return this.mainTaskStart(data, payload);
+      case 'main.task.revise':
+        return this.mainTaskRevise(data, payload);
+      case 'main.job.status':
+        return this.mainJobStatus(data, payload);
+      case 'main.job.worker_event':
+        return this.mainWorkerEvent(data, payload);
+      case 'main.skill.start':
+        return this.mainSkillStart(data, payload);
+      case 'main.skill.followup':
+        return this.mainSkillFollowup(data, payload);
+      case 'main.skill.compare':
+        return this.mainSkillCompare(data, payload);
+      case 'main.skill.compare_done':
+        return this.mainCompareDone(data, payload);
+      case 'main.skill.compare_failed':
+        return this.mainCompareFailed(data, payload);
+      case 'main.request.publish':
+        return this.mainRequestPublish(data, payload);
+      case 'main.approval.decide':
+        return this.decideMainApproval(data, payload);
       default:
         throw new StudioError(`未知操作：${type}`, 'UNKNOWN_ACTION');
     }
@@ -617,6 +557,7 @@ export class StudioEngine {
     if (!creation) throw new StudioError('当前会话不是雕龙阁的执行会话，不能标记创作完成。', 'NOT_FOUND');
     const alreadyCompleted = Boolean(creation.completedAt);
     const result = this.completeCreation(data, { creationId: creation.id }) as { creationId: string; completedAt: string };
+    this.syncExecutionCompleted(data, creation, result.completedAt, alreadyCompleted);
     return { ...result, title: creation.brief?.title ?? '', alreadyCompleted };
   }
 
@@ -763,7 +704,7 @@ export class StudioEngine {
     return { channelId: channel.id };
   }
 
-  private publishSkill(data: StudioData, payload: Record<string, unknown>): unknown {
+  private publishSkill(data: StudioData, payload: Record<string, unknown>, fromMainApproval = false): unknown {
     const skill = this.skill(data, payload);
     const now = this.now();
     const stable = skill.versions.find(version => version.version === skill.stableVersion);
@@ -777,6 +718,11 @@ export class StudioEngine {
     skill.stableHistory.push(nextVersion);
     skill.draftFiles = clone(files);
     skill.updatedAt = now;
+    this.supersedePendingPublish(data, skill.id, now);
+    if (!fromMainApproval) {
+      const job = data.jobs.find(item => item.skillId === skill.id && (item.kind === 'skill_authoring' || item.kind === 'skill_iteration'));
+      if (job) this.notifyMain(`用户已在 Skill 页面直接发布 Skill「${skill.name}」为稳定 v${nextVersion}。请知悉，不需要再请求确认。`);
+    }
     return { skillId: skill.id, version: nextVersion };
   }
 
@@ -789,7 +735,9 @@ export class StudioEngine {
     if (!version) throw new StudioError('Skill 的历史版本记录缺失。', 'CORRUPT_STATE');
     skill.stableVersion = previous;
     skill.draftFiles = clone(version.files);
-    skill.updatedAt = this.now();
+    const now = this.now();
+    skill.updatedAt = now;
+    this.supersedePendingPublish(data, skill.id, now);
     return { skillId: skill.id, version: previous };
   }
 
@@ -797,6 +745,7 @@ export class StudioEngine {
     const skill = this.skill(data, payload);
     const bound = data.roles.find(role => role.skillIds.includes(skill.id));
     if (bound) throw new StudioError(`Skill 仍被 Bot「${bound.name}」使用，请先解绑后再删除。`, 'INVALID_STATE');
+    this.supersedePendingPublish(data, skill.id, this.now());
     data.skills = data.skills.filter(item => item.id !== skill.id);
     return { skillId: skill.id };
   }
@@ -830,6 +779,7 @@ export class StudioEngine {
       existing.versions.push({ version: nextVersion, files: clone(prepared.files), note: '通过上传更新', createdAt: now });
       existing.stableVersion = nextVersion;
       existing.stableHistory.push(nextVersion);
+      this.supersedePendingPublish(data, existing.id, now);
       return { skillId: existing.id, created: false, updated: true, version: nextVersion, slug: existing.slug };
     }
     const skill: Skill = {
@@ -883,6 +833,8 @@ export class StudioEngine {
       existing.description = prepared.description;
       existing.draftFiles = prepared.files;
       existing.updatedAt = now;
+      this.supersedePendingPublish(data, existing.id, now);
+      this.syncSkillSaved(data, payload, existing, false, now);
       return { skillId: existing.id, created: false, slug: existing.slug };
     }
     const prepared = prepare(payload.slug, payload.files);
@@ -903,6 +855,7 @@ export class StudioEngine {
       updatedAt: now,
     };
     data.skills.unshift(skill);
+    this.syncSkillSaved(data, payload, skill, true, now);
     return { skillId: skill.id, created: true, slug: skill.slug };
   }
 
@@ -1133,6 +1086,7 @@ export class StudioEngine {
     creation.brief = { title, content, submittedAt: now };
     creation.updatedAt = now;
     await this.writeBriefFile(creation.id, title, content);
+    this.syncBriefReady(data, creation, now);
     return { creationId: creation.id, title };
   }
 
@@ -1176,6 +1130,7 @@ export class StudioEngine {
     creation.executionAgentPreset = result.agentPreset;
     creation.executedAt = now;
     creation.updatedAt = now;
+    this.syncExecutionStarted(data, creation, result.sessionId, now);
     return { creationId: creation.id, sessionId: creation.executionSessionId };
   }
 
@@ -1187,12 +1142,563 @@ export class StudioEngine {
       const result = await sessions.launchSkillAuthoring({
         ...(skill ? { skill } : {}),
         agentPreset: null,
+        ...(typeof payload.request === 'string' && payload.request.trim() ? { request: payload.request.trim() } : {}),
       });
       return { sessionId: result.sessionId, ...(skill ? { skillId: skill.id } : {}) };
     } catch (error) {
       if (error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
       throw new StudioError(`启动 Skill 创作会话失败：${(error as Error).message}`, 'MODEL_ERROR');
     }
+  }
+
+  private assertMainCaller(data: StudioData, value: unknown): string {
+    const sessionId = requiredText(value, '主 Bot 会话');
+    if (!data.mainBot || data.mainBot.sessionId !== sessionId) {
+      throw new StudioError('只有当前雕龙阁主 Bot 会话可以执行这个操作。', 'FORBIDDEN');
+    }
+    return sessionId;
+  }
+
+  private trimMainRecords(data: StudioData): void {
+    if (data.jobs.length > 100) data.jobs = data.jobs.slice(0, 100);
+    if (data.approvals.length > 100) data.approvals = data.approvals.slice(0, 100);
+  }
+
+  /** Register the in-process idle watcher for one worker turn. */
+  private armWorkerWatch(jobId: string, sessionId: string): void {
+    const watch = this.agentSessions?.watch;
+    if (!watch) return;
+    const generation = (this.watchGeneration.get(jobId) ?? 0) + 1;
+    this.watchGeneration.set(jobId, generation);
+    try {
+      watch.call(this.agentSessions, sessionId, event => {
+        void this.dispatch({ type: 'main.job.worker_event', payload: { jobId, generation, event } }).catch(() => {});
+      });
+    } catch {
+      // Watching is supplemental; tool callbacks and snapshot remain authoritative.
+    }
+  }
+
+  private async startMainBot(data: StudioData): Promise<unknown> {
+    const sessions = this.sessionBridge();
+    if (typeof sessions.launchMain !== 'function') {
+      throw new StudioError('当前 DSH 不支持主 Bot 会话。', 'MODEL_UNAVAILABLE');
+    }
+    const selected = data.mainBot?.model ?? null;
+    const route = selected ? {
+      provider: selected.provider,
+      model: selected.model,
+      ...(selected.reasoningEffort ? { reasoningEffort: selected.reasoningEffort } : {}),
+    } : {};
+    const systemText = [buildMainBotSystemPrompt(), buildMainBotContext(data)].join('\n\n');
+    let result: { sessionId: string; agentPreset: string | null; resumed: boolean };
+    const hadMainBot = Boolean(data.mainBot);
+    let replacement = false;
+    try {
+      if (data.mainBot) {
+        try {
+          result = await sessions.launchMain({ ...route, sessionId: data.mainBot.sessionId, systemText, greeting: buildMainGreeting() });
+        } catch (error) {
+          if (error instanceof AgentSessionError && error.code === 'SESSION_RESUME_FAILED') {
+            result = await sessions.launchMain({ ...route, systemText, greeting: buildMainGreeting() });
+            replacement = true;
+          } else {
+            throw error;
+          }
+        }
+      } else {
+        result = await sessions.launchMain({ ...route, systemText, greeting: buildMainGreeting() });
+        replacement = true;
+      }
+    } catch (error) {
+      if (error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`启动主 Bot 失败：${(error as Error).message}`, 'MODEL_ERROR');
+    }
+    const now = this.now();
+    if (data.mainBot && !replacement) {
+      data.mainBot.sessionId = result.sessionId;
+      data.mainBot.agentPreset = result.agentPreset;
+      data.mainBot.updatedAt = now;
+    } else {
+      data.mainBot = {
+        sessionId: result.sessionId,
+        agentPreset: result.agentPreset,
+        model: data.mainBot?.model ?? null,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+    return { sessionId: data.mainBot.sessionId, resumed: hadMainBot && !replacement, replaced: hadMainBot && replacement };
+  }
+
+  private async saveMainModel(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    if (!data.mainBot) throw new StudioError('请先启动主 Bot，再设置它的模型。', 'INVALID_STATE');
+    if (!Object.prototype.hasOwnProperty.call(payload, 'model')) throw new StudioError('缺少主 Bot 模型配置。', 'VALIDATION_ERROR');
+    const model = parseRoleModel(payload.model);
+    const now = this.now();
+    data.mainBot.model = model;
+    data.mainBot.updatedAt = now;
+    let applied = false;
+    if (model && typeof this.agentSessions?.selectModel === 'function') {
+      try {
+        applied = await this.agentSessions.selectModel(data.mainBot.sessionId, {
+          provider: model.provider,
+          model: model.model,
+          ...(model.reasoningEffort ? { reasoningEffort: model.reasoningEffort } : {}),
+        });
+      } catch {
+        applied = false;
+      }
+    }
+    return { model: model ? clone(model) : null, applied };
+  }
+
+  private async mainTaskStart(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
+    const previousDraft = data.creationDraft;
+    const result = await this.startBrief(data, {
+      idea: payload.idea,
+      roleId: payload.roleId,
+      channelIds: payload.channelIds,
+      attachmentIds: [],
+    }) as { creationId: string; sessionId: string };
+    data.creationDraft = previousDraft;
+    const creation = data.creations.find(item => item.id === result.creationId);
+    if (!creation) throw new StudioError('找不到刚创建的任务。', 'CORRUPT_STATE');
+    const now = this.now();
+    const firstLine = creation.idea.split(/\r?\n/).map(line => line.trim()).find(Boolean) ?? creation.idea;
+    const job: MainJob = {
+      id: this.makeId('job'),
+      kind: 'brief',
+      status: 'running',
+      title: clip(`任务书 · ${firstLine}`, 100),
+      mainSessionId,
+      workerSessionId: creation.briefSessionId,
+      creationId: creation.id,
+      roleId: creation.roleId,
+      roleName: creation.roleName,
+      summary: '任务书会话已启动，等待工作 Bot 保存任务书。',
+      createdAt: now,
+      updatedAt: now,
+    };
+    data.jobs.unshift(job);
+    this.trimMainRecords(data);
+    this.armWorkerWatch(job.id, creation.briefSessionId);
+    return { creationId: creation.id, jobId: job.id, sessionId: creation.briefSessionId };
+  }
+
+  private async mainTaskRevise(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    this.assertMainCaller(data, payload.mainSessionId);
+    const creationId = requiredText(payload.creationId, '创作 ID');
+    const creation = data.creations.find(item => item.id === creationId);
+    if (!creation) throw new StudioError('找不到这次创作，请刷新后重试。', 'NOT_FOUND');
+    if (creation.executionSessionId) throw new StudioError('这次创作已经启动执行，不能再修改任务书。', 'INVALID_STATE');
+    const job = data.jobs.find(item => item.kind === 'brief' && item.creationId === creation.id);
+    if (!job) throw new StudioError('这个创作不是主 Bot 发起的任务。', 'NOT_FOUND');
+    const message = clip(requiredText(payload.message, '修改意见'), 8000);
+    if (typeof this.agentSessions?.followup !== 'function') {
+      throw new StudioError('当前 DSH 会话桥不支持发送消息。', 'MODEL_UNAVAILABLE');
+    }
+    let delivered = false;
+    try {
+      delivered = await this.agentSessions.followup(
+        creation.briefSessionId,
+        `[主 Bot 转达用户修改意见]\n${message}\n\n请按此修改任务书，完成后再次调用 creator_studio_brief_save 保存完整任务书。`,
+      );
+    } catch {
+      delivered = false;
+    }
+    if (!delivered) throw new StudioError('任务书会话当前不可用，请重新发起任务或在原会话中继续。', 'INVALID_STATE');
+    const now = this.now();
+    job.status = 'running';
+    job.updatedAt = now;
+    job.summary = '已收到修改意见，正在更新任务书。';
+    delete job.error;
+    for (const approval of data.approvals) {
+      if (approval.kind === 'execute' && approval.status === 'pending' && approval.creationId === creation.id) {
+        approval.status = 'superseded';
+        approval.decidedAt = now;
+      }
+    }
+    this.armWorkerWatch(job.id, creation.briefSessionId);
+    return { jobId: job.id, creationId: creation.id, sent: true };
+  }
+
+  private mainJobStatus(data: StudioData, payload: Record<string, unknown>): unknown {
+    if (payload.mainSessionId !== undefined) this.assertMainCaller(data, payload.mainSessionId);
+    const jobId = asText(payload.jobId).trim();
+    if (jobId) {
+      const job = data.jobs.find(item => item.id === jobId);
+      if (!job) throw new StudioError('找不到这个主 Bot 任务，请刷新后重试。', 'NOT_FOUND');
+      return { job: clone(job) };
+    }
+    return { jobs: clone(data.jobs), approvals: clone(data.approvals) };
+  }
+
+  private async mainWorkerEvent(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const jobId = asText(payload.jobId).trim();
+    const generation = Number(payload.generation);
+    const event = record(payload.event);
+    if (!jobId || (this.watchGeneration.get(jobId) ?? 0) !== generation) return { ignored: true };
+    const job = data.jobs.find(item => item.id === jobId);
+    if (!job || (job.status !== 'running' && job.status !== 'waiting')) return { ignored: true };
+    const now = this.now();
+    if (event.kind === 'error' || event.kind === 'aborted') {
+      const message = event.kind === 'aborted' ? '工作会话已中止。' : clip(asText(event.message).trim() || '工作会话运行失败。', 500);
+      job.status = 'failed';
+      job.error = message;
+      job.lastEvent = message;
+      job.updatedAt = now;
+      this.notifyMain(`任务「${job.title}」的工作会话失败：${message} 请向用户说明，并询问是否重试或调整。`);
+      return { jobId: job.id, status: job.status };
+    }
+    const text = clip(asText(event.text).trim(), 800);
+    job.status = 'waiting';
+    job.updatedAt = now;
+    job.lastEvent = text || '工作会话本轮已停下，等待你的回复。';
+    job.summary = text || '工作会话本轮已停下，等待你的回复。';
+    this.notifyMain(`任务「${job.title}」的工作会话本轮已停下${text ? `：${text}` : '，正在等待你的回复'}。若它在向用户确认或提问，请转达用户；收到用户回答后，用对应的主 Bot 工具继续发送。`);
+    return { jobId: job.id, status: job.status };
+  }
+
+  private async mainSkillStart(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
+    const request = clip(requiredText(payload.request, 'Skill 需求'), 8000);
+    const mode = asText(payload.mode).trim();
+    if (mode && mode !== 'new' && mode !== 'iterate') throw new StudioError('Skill 模式无效。', 'VALIDATION_ERROR');
+    const skillId = asText(payload.skillId).trim();
+    if (mode === 'new' && skillId) throw new StudioError('新建 Skill 不能传 skillId。', 'VALIDATION_ERROR');
+    if (mode === 'iterate' && !skillId) throw new StudioError('迭代 Skill 需要指定 skillId。', 'VALIDATION_ERROR');
+    const skill = skillId ? this.skill(data, { skillId }) : undefined;
+    const result = await this.startSkillAuthoring(data, {
+      request,
+      ...(skill ? { skillId: skill.id } : {}),
+    }) as { sessionId: string; skillId?: string };
+    const now = this.now();
+    const job: MainJob = {
+      id: this.makeId('job'),
+      kind: skill ? 'skill_iteration' : 'skill_authoring',
+      status: 'running',
+      title: clip(skill ? `迭代 Skill · ${skill.name}` : '新建 Skill', 100),
+      mainSessionId,
+      workerSessionId: result.sessionId,
+      ...(skill ? { skillId: skill.id, skillName: skill.name } : {}),
+      summary: 'Skill 工作会话已启动。',
+      createdAt: now,
+      updatedAt: now,
+    };
+    data.jobs.unshift(job);
+    this.trimMainRecords(data);
+    this.armWorkerWatch(job.id, result.sessionId);
+    return { jobId: job.id, sessionId: result.sessionId, ...(skill ? { skillId: skill.id } : {}) };
+  }
+
+  private async mainSkillFollowup(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    this.assertMainCaller(data, payload.mainSessionId);
+    const jobId = asText(payload.jobId).trim();
+    const skillId = asText(payload.skillId).trim();
+    let job: MainJob | undefined;
+    if (jobId) job = data.jobs.find(item => item.id === jobId);
+    else if (skillId) job = data.jobs.find(item => item.skillId === skillId && (item.kind === 'skill_authoring' || item.kind === 'skill_iteration'));
+    if (!job) throw new StudioError('找不到这个 Skill 工作会话，请刷新后重试。', 'NOT_FOUND');
+    if (job.kind !== 'skill_authoring' && job.kind !== 'skill_iteration') throw new StudioError('这个任务不是 Skill 工作会话。', 'INVALID_STATE');
+    if (!job.workerSessionId) throw new StudioError('这个 Skill 任务没有可用的工作会话。', 'INVALID_STATE');
+    const message = clip(requiredText(payload.message, '修改意见'), 8000);
+    if (typeof this.agentSessions?.followup !== 'function') {
+      throw new StudioError('当前 DSH 会话桥不支持发送消息。', 'MODEL_UNAVAILABLE');
+    }
+    let delivered = false;
+    try {
+      delivered = await this.agentSessions.followup(job.workerSessionId, `[主 Bot 转达用户反馈]\n${message}\n\n请按用户反馈继续处理；修改完成后再次调用 creator_studio_skill_save 保存完整文件夹。`);
+    } catch {
+      delivered = false;
+    }
+    if (!delivered) throw new StudioError('Skill 工作会话当前不可用，请在原会话中继续。', 'INVALID_STATE');
+    const now = this.now();
+    job.status = 'running';
+    job.updatedAt = now;
+    job.summary = '已收到用户反馈，正在继续处理。';
+    delete job.error;
+    this.armWorkerWatch(job.id, job.workerSessionId);
+    return { jobId: job.id, sent: true };
+  }
+
+  private async mainSkillCompare(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
+    const skill = this.skill(data, payload);
+    const task = clip(requiredText(payload.input, '测试任务'), 8000);
+    const candidateA = this.compareCandidate(skill, payload.a, 'stable');
+    const candidateB = this.compareCandidate(skill, payload.b, 'draft');
+    if (skillFilesEqual(candidateA.files, candidateB.files)) {
+      throw new StudioError('两个候选版本内容相同，请修改草稿或选择其他版本后再对比。', 'INVALID_STATE');
+    }
+    const now = this.now();
+    const job: MainJob = {
+      id: this.makeId('job'),
+      kind: 'skill_compare',
+      status: 'running',
+      title: clip(`Skill 对比 · ${skill.name}`, 100),
+      mainSessionId,
+      skillId: skill.id,
+      skillName: skill.name,
+      summary: 'A/B 对比测试后台运行中。',
+      createdAt: now,
+      updatedAt: now,
+    };
+    data.jobs.unshift(job);
+    this.trimMainRecords(data);
+    const args: Record<string, unknown> = {
+      skillId: skill.id,
+      input: task,
+      ...(payload.a !== undefined ? { a: payload.a } : {}),
+      ...(payload.b !== undefined ? { b: payload.b } : {}),
+      ...(payload.judge !== undefined ? { judge: payload.judge } : {}),
+      ...(payload.criteria !== undefined ? { criteria: payload.criteria } : {}),
+    };
+    let tracked: Promise<void>;
+    tracked = new Promise<void>(resolve => setTimeout(resolve, 0))
+      .then(() => this.runSkillCompareJob(job.id, args))
+      .catch(() => {})
+      .finally(() => { this.background.delete(tracked); });
+    this.background.add(tracked);
+    return { jobId: job.id, status: 'running' };
+  }
+
+  private async runSkillCompareJob(jobId: string, payload: Record<string, unknown>): Promise<void> {
+    try {
+      const result = await this.compareSkill(this.data as StudioData, payload);
+      await this.dispatch({ type: 'main.skill.compare_done', payload: { jobId, result } });
+    } catch (error) {
+      await this.dispatch({ type: 'main.skill.compare_failed', payload: { jobId, error: errorMessage(error) } }).catch(() => {});
+    }
+  }
+
+  private mainCompareDone(data: StudioData, payload: Record<string, unknown>): unknown {
+    const job = data.jobs.find(item => item.id === asText(payload.jobId).trim());
+    if (!job) throw new StudioError('找不到这个 A/B 任务。', 'NOT_FOUND');
+    const result = record(payload.result);
+    const judge = record(result.judge);
+    const now = this.now();
+    const conclusion = clip(asText(judge.summary).trim() || (asText(judge.winner).trim() ? `评审结果 ${asText(judge.winner).trim()}` : '未启用评审'), 200);
+    job.status = 'completed';
+    job.compare = clone(result);
+    job.summary = `A/B 已完成${conclusion ? `：${conclusion}` : ''}`;
+    job.completedAt = now;
+    job.updatedAt = now;
+    delete job.error;
+    this.notifyMain(`Skill「${job.skillName ?? ''}」的 A/B 已完成：${conclusion || '已生成对比结果'}。结果已保存在任务里，没有写回 Skill。请向用户汇报结论，并询问是否继续修改草稿或发布。`);
+    return { jobId: job.id, status: job.status };
+  }
+
+  private mainCompareFailed(data: StudioData, payload: Record<string, unknown>): unknown {
+    const job = data.jobs.find(item => item.id === asText(payload.jobId).trim());
+    if (!job) throw new StudioError('找不到这个 A/B 任务。', 'NOT_FOUND');
+    if (job.status !== 'running') return { jobId: job.id, ignored: true };
+    const now = this.now();
+    const message = clip(asText(payload.error).trim() || 'A/B 对比失败。', 500);
+    job.status = 'failed';
+    job.error = message;
+    job.updatedAt = now;
+    this.notifyMain(`Skill「${job.skillName ?? ''}」的 A/B 失败：${message} 没有写回 Skill；请向用户说明并询问是否重试。`);
+    return { jobId: job.id, status: job.status };
+  }
+
+  private mainRequestPublish(data: StudioData, payload: Record<string, unknown>): unknown {
+    this.assertMainCaller(data, payload.mainSessionId);
+    const skill = this.skill(data, payload);
+    const stable = skill.versions.find(version => version.version === skill.stableVersion);
+    if (!stable) throw new StudioError('Skill 的稳定版本记录缺失，无法发布。', 'CORRUPT_STATE');
+    if (!skill.draftFiles.length) throw new StudioError('Skill 内容不能为空。', 'VALIDATION_ERROR');
+    if (skillFilesEqual(skill.draftFiles, stable.files)) {
+      throw new StudioError('草稿与 stable 没有差异，无需发布。', 'INVALID_STATE');
+    }
+    const now = this.now();
+    for (const approval of data.approvals) {
+      if (approval.kind === 'publish' && approval.status === 'pending' && approval.skillId === skill.id) {
+        approval.status = 'superseded';
+        approval.decidedAt = now;
+      }
+    }
+    const requestedJobId = asText(payload.jobId).trim();
+    const related = (requestedJobId ? data.jobs.find(job => job.id === requestedJobId) : undefined)
+      ?? data.jobs.find(job => job.skillId === skill.id && (job.kind === 'skill_authoring' || job.kind === 'skill_iteration'));
+    const approval: MainApproval = {
+      id: this.makeId('approval'),
+      kind: 'publish',
+      status: 'pending',
+      title: `发布 Skill《${clip(skill.name, 60)}》`,
+      detail: `将草稿发布为稳定版本（当前 stable v${skill.stableVersion}）。`,
+      contentDigest: skillDraftDigest(skill),
+      createdAt: now,
+      skillId: skill.id,
+      ...(related ? { jobId: related.id } : {}),
+    };
+    data.approvals.unshift(approval);
+    this.trimMainRecords(data);
+    return { approvalId: approval.id, title: approval.title };
+  }
+
+  private async decideMainApproval(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const approvalId = requiredText(payload.approvalId, '确认卡 ID');
+    const approval = data.approvals.find(item => item.id === approvalId);
+    if (!approval) throw new StudioError('找不到这张确认卡，请刷新后重试。', 'NOT_FOUND');
+    if (approval.status !== 'pending') throw new StudioError('这张确认卡已经处理，请刷新页面。', 'INVALID_STATE');
+    if (typeof payload.approved !== 'boolean') throw new StudioError('请明确批准或拒绝这张确认卡。', 'VALIDATION_ERROR');
+    const now = this.now();
+    if (!payload.approved) {
+      approval.status = 'rejected';
+      approval.decidedAt = now;
+      if (approval.jobId) {
+        const job = data.jobs.find(item => item.id === approval.jobId);
+        if (job && job.kind === 'brief' && job.status === 'awaiting_confirmation') {
+          job.status = 'waiting';
+          job.updatedAt = now;
+          job.summary = '用户暂未确认执行；任务书仍可继续修改。';
+        }
+      }
+      this.notifyMain(`用户拒绝了确认卡「${approval.title}」。没有执行下一步；任务书或草稿仍然保留，可以根据用户后续意见继续调整。`);
+      return { approvalId: approval.id, status: approval.status };
+    }
+    if (approval.kind === 'execute') {
+      const creation = data.creations.find(item => item.id === approval.creationId);
+      if (!creation) throw new StudioError('这次创作已不存在，无法执行。', 'NOT_FOUND');
+      if (!creation.brief) throw new StudioError('任务书尚未保存，无法执行。', 'INVALID_STATE');
+      if (briefDigest(creation) !== approval.contentDigest) {
+        approval.status = 'superseded';
+        approval.decidedAt = now;
+        this.notifyMain(`确认卡「${approval.title}」对应的任务书已经变化，旧卡已失效，未启动执行。请让用户查看最新任务书并重新确认。`);
+        return { approvalId: approval.id, status: approval.status, stale: true };
+      }
+      approval.status = 'approved';
+      approval.decidedAt = now;
+      const started = await this.startExecution(data, {
+        creationId: creation.id,
+        title: creation.brief.title,
+        content: creation.brief.content,
+      }) as { sessionId: string };
+      return { approvalId: approval.id, status: approval.status, executionSessionId: started.sessionId, creationId: creation.id };
+    }
+    const skill = this.skill(data, { skillId: approval.skillId });
+    if (skillDraftDigest(skill) !== approval.contentDigest) {
+      approval.status = 'superseded';
+      approval.decidedAt = now;
+      this.notifyMain(`确认卡「${approval.title}」对应的 Skill 草稿已经变化，旧卡已失效，未发布。请让用户查看最新草稿并重新确认。`);
+      return { approvalId: approval.id, status: approval.status, stale: true };
+    }
+    approval.status = 'approved';
+    approval.decidedAt = now;
+    const published = this.publishSkill(data, { skillId: skill.id }, true) as { version: number };
+    this.notifyMain(`用户已确认发布 Skill「${skill.name}」，现已是稳定版 v${published.version}。请告诉用户；如需要，可以回顾这次改动。`);
+    return { approvalId: approval.id, status: approval.status, skillId: skill.id, version: published.version };
+  }
+
+  private syncBriefReady(data: StudioData, creation: CreationRecord, now: string): void {
+    const job = data.jobs.find(item => item.kind === 'brief' && item.creationId === creation.id);
+    if (!job) return;
+    const title = creation.brief?.title ?? '任务书';
+    job.status = 'awaiting_confirmation';
+    job.updatedAt = now;
+    job.summary = `任务书《${clip(title, 80)}》已保存，等待用户确认。`;
+    delete job.error;
+    for (const approval of data.approvals) {
+      if (approval.kind === 'execute' && approval.status === 'pending' && approval.creationId === creation.id) {
+        approval.status = 'superseded';
+        approval.decidedAt = now;
+      }
+    }
+    const approval: MainApproval = {
+      id: this.makeId('approval'),
+      kind: 'execute',
+      status: 'pending',
+      title: `开始创作《${clip(title, 80)}》`,
+      detail: `Bot：${creation.roleName} · 平台：${creation.channelNames.join('、')}`,
+      contentDigest: briefDigest(creation),
+      createdAt: now,
+      creationId: creation.id,
+      jobId: job.id,
+    };
+    data.approvals.unshift(approval);
+    this.trimMainRecords(data);
+    this.notifyMain(`任务书《${title}》已保存，等待用户在雕龙阁「主 Bot」页确认开始创作。请提醒用户确认；用户点击前不要启动执行。`);
+  }
+
+  private syncExecutionStarted(data: StudioData, creation: CreationRecord, sessionId: string, now: string): void {
+    const briefJob = data.jobs.find(item => item.kind === 'brief' && item.creationId === creation.id);
+    if (!briefJob) return;
+    const title = creation.brief?.title ?? '任务书';
+    briefJob.status = 'completed';
+    briefJob.completedAt = briefJob.completedAt ?? now;
+    briefJob.updatedAt = now;
+    briefJob.summary = `任务书《${clip(title, 80)}》已确认并进入执行。`;
+    delete briefJob.error;
+    for (const approval of data.approvals) {
+      if (approval.kind === 'execute' && approval.status === 'pending' && approval.creationId === creation.id) {
+        approval.status = 'superseded';
+        approval.decidedAt = now;
+      }
+    }
+    const existing = data.jobs.find(item => item.kind === 'execution' && item.creationId === creation.id);
+    const job: MainJob = existing ?? {
+      id: this.makeId('job'),
+      kind: 'execution',
+      status: 'running',
+      title: clip(`执行 · ${title}`, 100),
+      mainSessionId: briefJob.mainSessionId,
+      workerSessionId: sessionId,
+      creationId: creation.id,
+      roleId: creation.roleId,
+      roleName: creation.roleName,
+      summary: '执行会话已启动。',
+      createdAt: now,
+      updatedAt: now,
+    };
+    if (existing) {
+      existing.status = 'running';
+      existing.workerSessionId = sessionId;
+      existing.updatedAt = now;
+      existing.summary = '执行会话已启动。';
+      delete existing.error;
+      delete existing.completedAt;
+    } else {
+      data.jobs.unshift(job);
+    }
+    this.trimMainRecords(data);
+    this.armWorkerWatch(job.id, sessionId);
+    this.notifyMain(`用户已确认《${title}》，已启动 Bot「${creation.roleName}」的执行会话。执行完成后你会收到通知。`);
+  }
+
+  private syncExecutionCompleted(data: StudioData, creation: CreationRecord, completedAt: string | undefined, alreadyCompleted: boolean): void {
+    const job = data.jobs.find(item => item.kind === 'execution' && item.creationId === creation.id);
+    if (!job || job.status === 'completed') return;
+    const title = creation.brief?.title ?? '执行任务';
+    job.status = 'completed';
+    job.completedAt = completedAt ?? this.now();
+    job.updatedAt = job.completedAt;
+    job.summary = `任务《${clip(title, 80)}》已标记完成。`;
+    delete job.error;
+    if (!alreadyCompleted) {
+      this.notifyMain(`执行任务《${title}》已由工作会话标记完成。请向用户汇报实际交付物和未解决项；稿件与产物仍在原生会话里。`);
+    }
+  }
+
+  private syncSkillSaved(data: StudioData, payload: Record<string, unknown>, skill: Skill, created: boolean, now: string): void {
+    const sessionId = asText(payload.sessionId).trim();
+    if (!sessionId) return;
+    const job = data.jobs.find(item => item.workerSessionId === sessionId && (item.kind === 'skill_authoring' || item.kind === 'skill_iteration'));
+    if (!job) return;
+    job.skillId = skill.id;
+    job.skillName = skill.name;
+    job.status = 'completed';
+    job.completedAt = now;
+    job.updatedAt = now;
+    delete job.error;
+    job.summary = `已保存 Skill 草稿「${skill.name}」${created ? '（新建）' : '（更新）'}，stable v${skill.stableVersion}。`;
+    this.notifyMain(`Skill 草稿「${skill.name}」已保存${created ? '（新建）' : '（更新）'}。如用户要发布，调用 creator_studio_main_request_publish 创建确认卡；用户要修改就继续向同一工作会话转达反馈。`);
+  }
+
+  /** Wait for Host-scheduled A/B jobs; used by tests and shutdown coordinators. */
+  async waitForBackground(): Promise<void> {
+    while (this.background.size) await Promise.allSettled([...this.background]);
   }
 }
 

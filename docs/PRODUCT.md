@@ -8,6 +8,8 @@
 
 独立创作者、小团队的内容负责人常常在两处之间来回：先在 Studio 里整理“这次到底要写什么、让谁写、写成什么样”，再切到 DSH 会话里实际写。切来切去会丢掉上下文、Bot 设定和平台要求，而且很难把一次创作的角色、方法、资料、任务书和后续修改留在同一条可继续的会话里。
 
+v0.10.0 在这套创作入口之上新增 **主 Bot 总控**：一个独立、持久的 DSH 原生总控会话负责理解目标、派发领域 Bot 的任务书 / 执行与 Skill 工作，并把需要用户决定的事项变成页面确认卡。长期记忆自 v0.10.0 起由 MemOS 官方本地插件自动召回与后台采集，雕龙阁不再自研记忆账本或审核 UI（主 Bot 页提供 Viewer 入口）。主 Bot 不直接执行任务、不保存稿件、不能批准自己的请求；所有领域 Bot 的模型、Skill、平台与执行语义保持不变。设计见 [MAIN-BOT.md](MAIN-BOT.md)。
+
 雕龙阁把一次创作从想法到收尾的**入口与状态**收口：
 
 1. **把意图和资料收成任务书**：用户写想法并给背景、诉求、方向，选 Bot 与平台，可上传图片 / 文件；DSH 原生任务书会话产出结构化任务书，用户可以在 Studio 直接改。草稿可显式保存并稍后继续。
@@ -21,7 +23,7 @@
 ```text
 DSH 模型目录 ──可选──▶ Bot.model（provider / model / reasoningEffort?；null = 跟随 DSH 默认）
 DSH 默认模型 ──未配置 Bot 时──▶ 任务书会话 / 执行会话 / Skill 创作 / Skill A/B
-DSH attachments 服务 ──保存引用──▶ CreationAttachment[]（元数据在 studio.json）
+DSH attachments 服务 ──保存引用──▶ CreationAttachment[]（元数据在 studio.db）
 
 Bot RoleProfile（领域简介 / 设定 / Agent preset / model / 绑定 Skill）
    │  Skill 文件夹（stable：SKILL.md + 文本资源在任务书 / 执行会话挂载为 DSH 原生 Skill；Skill 创作与 A/B 走 DSH 默认）
@@ -42,7 +44,7 @@ Skill 文件夹 ──draft / stable / versions──▶ 发布、回滚、A/B �
 | --- | --- | --- |
 | 创作草稿（CreationDraft） | 还没提交的一次创作准备 | 想法、Bot / 平台选择、附件引用；显式保存，刷新仍在；生成任务书后被消费 |
 | 创作（CreationRecord） | 一次创作会话链路 + 生命周期状态 | 原始想法、Bot / 平台快照、附件引用、任务书、会话 ID、完成 / 归档时间；不保存最终稿件 |
-| 附件（CreationAttachment） | 本次创作的参考图片 / 文件 | 元数据 + DSH 引用；图片走 image 块，其他文件走只读路径文件块；二进制不写入 studio.json |
+| 附件（CreationAttachment） | 本次创作的参考图片 / 文件 | 元数据 + DSH 引用；图片走 image 块，其他文件走只读路径文件块；二进制不写入 studio.db |
 | 任务书（TaskBrief） | 这次要做什么的确认稿 | 标题 + Markdown 正文；由任务书 Agent 通过工具写入，用户可改，确认后才触发执行 |
 | 任务书文件 | 执行者阅读的完整任务书 | `<数据目录>/briefs/<creationId>.md`；保存 / 执行时由 Host 写入，内容为 `# 标题` + 完整正文 |
 | Bot（内部 `RoleProfile`） | 协同创作的领域助手 | 领域简介、领域设定、绑定 Skill、DSH Agent preset、可选模型服务 / 模型 / 推理等级（null 跟随 DSH 默认）；每次创作选一个 Bot，其任务书与执行会话都使用这套模型配置 |
@@ -80,7 +82,7 @@ Skill 文件夹 ──draft / stable / versions──▶ 发布、回滚、A/B �
 - 素材库、平台素材绑定、媒体档案与独立媒体存储；附件只作为本次会话的 DSH 引用，生成产物只保存在会话 cwd 的 `outputs/`，不是素材库。生成能力本身由四个内置 Skill 与 DSH 原生媒体工具提供，不恢复旧的内容库 / 工作流模型。
 - 多渠道成稿的保存 / 重生成；执行会话里交付，不在 Studio 汇总。
 - 社交平台自动发布、跨执行环境（Claude Code / Codex）、任意工具白名单、定时任务、模板市场、多用户 / 权限、成本账本、审计导出。
-- 旧数据兼容：当前版本为 v8，只自动升级真实 v7（旧全局模型复制到每个 Bot、移除 `settings` 并写回）；v6 及更早不迁移，升级前需备份。不会重建旧 project / workflow / 配置页。
+- 数据终态：v0.10.0 只使用 SQLite `studio.db` 与 Drizzle；旧 `studio.json` / `memory.json` 不读取、不迁移，也不保留长期兼容分支。不会重建旧 project / workflow / 配置页。
 
 ## 5. 成功标准
 

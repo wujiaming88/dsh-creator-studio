@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 
 const ui = createClientPlugin(React);
@@ -147,7 +147,8 @@ describe('UI kit · form controls', () => {
   it('composes Field / FormGrid with TextInput, TextArea and Select', () => {
     const onInput = vi.fn();
     const onArea = vi.fn();
-    const onSelect = vi.fn();
+    let selectedValue = '';
+    const onSelect = vi.fn((event: any) => { selectedValue = event.target.value; });
     const { container } = render(
       <C.FormGrid className="extra-grid">
         <C.Field label="名称" hint="给用户看的名字">
@@ -178,8 +179,11 @@ describe('UI kit · form controls', () => {
     expect(onArea).toHaveBeenCalledTimes(1);
     const select = screen.getByRole('combobox', { name: '选择选项' });
     expect(select.className).toBe('cs-select');
+    expect(select.tagName).toBe('SELECT');
+    expect(select.querySelectorAll('option')).toHaveLength(2);
     fireEvent.change(select, { target: { value: 'a' } });
     expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(selectedValue).toBe('a');
     expect(screen.getByText('给用户看的名字')).toBeTruthy();
     const groups = Array.from(container.querySelectorAll('.cs-field')) as HTMLElement[];
     expect(groups).toHaveLength(4);
@@ -276,5 +280,97 @@ describe('UI kit · segmented control and confirm dialog', () => {
     expect(confirm.className).toBe('cs-btn cs-btn--danger');
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('UI kit · Radix interaction primitives', () => {
+  it('toggles Switch with Radix role and state semantics unless disabled', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<C.Switch checked={false} onChange={onChange} label="DSH 评审" disabled />);
+    const disabled = screen.getByRole('switch', { name: 'DSH 评审' });
+    expect(disabled.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(disabled);
+    expect(onChange).not.toHaveBeenCalled();
+
+    rerender(<C.Switch checked={false} onChange={onChange} label="DSH 评审" />);
+    const off = screen.getByRole('switch', { name: 'DSH 评审' });
+    expect(off.getAttribute('aria-checked')).toBe('false');
+    expect(off.className).toBe('cs-switch');
+    fireEvent.click(off);
+    expect(onChange).toHaveBeenLastCalledWith(true);
+
+    rerender(<C.Switch checked onChange={onChange} label="DSH 评审" />);
+    const on = screen.getByRole('switch', { name: 'DSH 评审' });
+    expect(on.getAttribute('aria-checked')).toBe('true');
+    expect(on.className).toBe('cs-switch cs-switch--on');
+    fireEvent.click(on);
+    expect(onChange).toHaveBeenLastCalledWith(false);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders Modal through Radix Dialog with theme scope, ARIA, focus trap, Esc and focus return', async () => {
+    const onClose = vi.fn();
+    const opener = document.createElement('button');
+    opener.textContent = '打开弹窗';
+    document.body.appendChild(opener);
+    opener.focus();
+    const { unmount } = render(
+      <div className="cs-shell">
+        <C.Modal title="模型设置" subtitle="只影响当前 Bot" onClose={onClose}>
+          <label>名称<input aria-label="名称输入" /></label>
+        </C.Modal>
+      </div>,
+    );
+    const dialog = screen.getByRole('dialog', { name: '模型设置' });
+    expect(dialog.className).toBe('cs-modal');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(dialog.getAttribute('aria-describedby')).toBe(screen.getByText('只影响当前 Bot').id);
+    expect(dialog.closest('.cs-shell')).toBeTruthy();
+    expect(dialog.closest('.cs-modalHost')).toBeTruthy();
+    const close = screen.getByRole('button', { name: '关闭' });
+    expect(close.className).toBe('cs-iconButton cs-modalClose');
+    expect(document.activeElement).toBe(close);
+    const input = screen.getByLabelText('名称输入');
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    unmount();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    opener.remove();
+  });
+
+  it('renders ConfirmDialog through Radix AlertDialog while keeping the dialog role and explicit confirm', () => {
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <C.ConfirmDialog
+        title="删除创作记录"
+        message="只删除雕龙阁里的这条记录。"
+        confirmLabel="删除记录"
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: '删除创作记录' });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-describedby')).toBe(screen.getByText('只删除雕龙阁里的这条记录。').id);
+    const cancel = screen.getByRole('button', { name: '取消' });
+    expect(document.activeElement).toBe(cancel);
+    const confirm = screen.getByRole('button', { name: '删除记录' });
+    expect(confirm.className).toBe('cs-btn cs-btn--danger');
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.mouseDown(document.querySelector('.cs-modalBackdrop')!);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(cancel, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(2);
+    fireEvent.click(cancel);
+    expect(onCancel).toHaveBeenCalledTimes(3);
   });
 });

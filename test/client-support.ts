@@ -2,6 +2,19 @@ import type { CreationRecord, StudioData, TaskBrief } from '../src/shared/types'
 import { createSeedData } from '../src/host/seed';
 import { TEST_TEXT_MODEL } from './deterministic-model';
 
+// Radix Switch renders a hidden form input (sized via ResizeObserver) when it
+// sits inside a <form>. jsdom, unlike DSH Desktop's browser, has no
+// ResizeObserver; install a no-op observer only in that test environment.
+if (typeof window !== 'undefined' && typeof (window as any).ResizeObserver === 'undefined') {
+  class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  (window as any).ResizeObserver = ResizeObserverStub;
+  (globalThis as any).ResizeObserver = ResizeObserverStub;
+}
+
 export const UI_NOW = '2026-03-03T08:00:00.000Z';
 
 export function uiSnapshot(): StudioData {

@@ -67,11 +67,33 @@ export interface SkillAuthoringLaunchCall {
   skill?: Skill;
   /** Skill authoring uses DSH's default model and reasoning effort. */
   agentPreset?: string | null;
+  /** Initial user demand relayed by the main Bot for an orchestrated authoring session. */
+  request?: string;
 }
 
 export interface NativeSessionLaunch {
   sessionId: string;
   agentPreset: string | null;
+}
+
+export interface MainSessionCall {
+  /** Existing main-Bot session to resume. Omit to create a fresh persistent main session. */
+  sessionId?: string;
+  provider?: string;
+  model?: string;
+  reasoningEffort?: string;
+  systemText: string;
+  greeting: string;
+}
+
+export interface MainSessionLaunch extends NativeSessionLaunch {
+  resumed: boolean;
+}
+
+export interface SessionIdleEvent {
+  kind: 'idle' | 'error' | 'aborted';
+  text?: string;
+  message?: string;
 }
 
 /** Injectable boundary used by host tests and the real DSH Agent Session adapter. */
@@ -83,6 +105,14 @@ export interface AgentSessionBridge {
   launchExecution(call: ExecutionLaunchCall): Promise<NativeSessionLaunch>;
   /** Create a native DSH session where the Agent authors a Skill through the save tool. */
   launchSkillAuthoring(call: SkillAuthoringLaunchCall): Promise<NativeSessionLaunch>;
+  /** Create or resume the one persistent main-Bot session. */
+  launchMain?(call: MainSessionCall): Promise<MainSessionLaunch>;
+  /** Send a Host-originated message to a live native session; false when no live agent exists. */
+  followup?(sessionId: string, text: string): Promise<boolean>;
+  /** Observe one worker turn ending; used for questions, failures and quiet stops. */
+  watch?(sessionId: string, listener: (event: SessionIdleEvent) => void): () => void;
+  /** Apply a main-Bot model route to an already live session when DSH supports it. */
+  selectModel?(sessionId: string, route: { provider?: string; model?: string; reasoningEffort?: string }): Promise<boolean>;
 }
 
 export class AgentSessionError extends Error {
@@ -490,12 +520,147 @@ export function createDshAgentSessionBridge(
 
     async launchSkillAuthoring(call: SkillAuthoringLaunchCall): Promise<NativeSessionLaunch> {
       const instructions = buildSkillAuthoringSystemPrompt(call.skill);
+      const requestBlock = call.request ? `\n\n---\n\n## 用户需求（由主 Bot 转达）\n${call.request}` : '';
       return launchNative({
         agentPreset: call.agentPreset,
         systemText: instructions,
-        userText: `${buildSkillAuthoringPrompt({ ...(call.skill ? { skill: call.skill } : {}) })}\n\n---\n\n## Skill 创作协作说明\n${instructions}`,
+        userText: `${buildSkillAuthoringPrompt({ ...(call.skill ? { skill: call.skill } : {}) })}\n\n---\n\n## Skill 创作协作说明\n${instructions}${requestBlock}`,
         title: call.skill ? `Skill 迭代 · ${call.skill.name}` : '新建 Skill',
       });
+    },
+
+    async launchMain(call: MainSessionCall): Promise<MainSessionLaunch> {
+      if (call.sessionId) {
+        const sessionId = call.sessionId;
+        let handle: any = live.get(sessionId);
+        if (!handle) {
+          const existingAgent = typeof agents.get === 'function' ? agents.get(sessionId) : undefined;
+          if (existingAgent) handle = { agent: existingAgent };
+        }
+        if (!handle) {
+          if (typeof agents.resume !== 'function') {
+            throw new AgentSessionError('当前 DSH 不支持恢复主 Bot 会话，请重新创建主 Bot。', 'SESSION_RESUME_FAILED');
+          }
+          const presetId = await resolvePreset(null);
+          const agentOptions = resolvedAgentOptions(call);
+          try {
+            handle = await agents.resume({
+              resumeSessionId: sessionId,
+              ...(agentOptions ? { agentOptions } : {}),
+              setup: async (agentCtx: any) => {
+                await agentPresets.mount(agentCtx, presetId);
+                const systemPrompt = agentCtx.get?.('systemPrompt') ?? agentCtx.systemPrompt;
+                if (!systemPrompt || typeof systemPrompt.section !== 'function') throw new Error('DSH 未提供 systemPrompt 服务');
+                systemPrompt.section({ name: 'creator-studio:main-context', order: 450, text: call.systemText });
+              },
+            });
+          } catch (error) {
+            throw new AgentSessionError(`无法恢复主 Bot 会话：${errorMessage(error)}`, 'SESSION_RESUME_FAILED');
+          }
+          live.set(sessionId, handle);
+        }
+        try {
+          if (call.provider && call.model && typeof handle.agent?.model?.select === 'function') {
+            handle.agent.model.select({
+              provider: call.provider,
+              model: call.model,
+              ...(call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}),
+            });
+          }
+        } catch {
+          // The stored route still applies the next time a fresh main session is created.
+        }
+        return {
+          sessionId: String(handle.agent?.session?.header?.id ?? handle.agent?.id ?? sessionId),
+          agentPreset: handle.agent?.session?.header?.agentPreset ?? null,
+          resumed: true,
+        };
+      }
+      const result = await launchNative({
+        agentPreset: null,
+        ...(call.provider ? { provider: call.provider } : {}),
+        ...(call.model ? { model: call.model } : {}),
+        ...(call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}),
+        systemText: call.systemText,
+        userText: call.greeting,
+        title: '雕龙阁 · 主 Bot',
+      });
+      return { ...result, resumed: false };
+    },
+
+    async followup(sessionId: string, text: string): Promise<boolean> {
+      const handle = live.get(sessionId);
+      const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
+      if (!agent || typeof agent.followup !== 'function') return false;
+      try {
+        agent.followup({
+          id: randomUUID(),
+          role: 'user',
+          source: { kind: 'creator-studio' },
+          content: [{ type: 'text', text }],
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    watch(sessionId: string, listener: (event: SessionIdleEvent) => void): () => void {
+      const handle = live.get(sessionId);
+      const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
+      if (!agent) return () => {};
+      let active = true;
+      const currentSeq = Number(agent.session?.seq ?? 0);
+      const baseSeq = Math.max(0, Number.isFinite(currentSeq) ? currentSeq - 80 : 0);
+      void (async () => {
+        try {
+          await agent.whenIdle();
+          if (!active) return;
+          let events: any[] = [];
+          try {
+            events = typeof agent.session?.readEvents === 'function' ? await agent.session.readEvents(baseSeq) : [];
+          } catch {
+            events = [];
+          }
+          let text = '';
+          let failure = '';
+          let aborted = false;
+          for (const event of events) {
+            if (event?.type === 'assistant/message') {
+              const candidate = textOf(event.data?.message?.content);
+              if (candidate.trim()) text = candidate;
+            }
+            if (event?.type === 'turn/end') {
+              const reason = event.data?.reason;
+              if (reason?.kind === 'error') failure = failureMessage(reason);
+              else if (reason?.kind === 'aborted' || reason?.kind === 'interrupted') aborted = true;
+            }
+          }
+          if (!active) return;
+          if (failure) listener({ kind: 'error', message: failure });
+          else if (aborted) listener({ kind: 'aborted' });
+          else listener({ kind: 'idle', text });
+        } catch (error) {
+          if (active) listener({ kind: 'error', message: errorMessage(error) });
+        }
+      })();
+      return () => { active = false; };
+    },
+
+    async selectModel(sessionId: string, route: { provider?: string; model?: string; reasoningEffort?: string }): Promise<boolean> {
+      const handle = live.get(sessionId);
+      const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
+      if (!agent || typeof agent.model?.select !== 'function' || !route.provider || !route.model) return false;
+      try {
+        agent.model.select({
+          provider: route.provider,
+          model: route.model,
+          ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}),
+        });
+        return true;
+      } catch {
+        return false;
+      }
     },
   };
 }

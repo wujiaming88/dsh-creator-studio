@@ -1,13 +1,21 @@
 # 使用指南
 
-雕龙阁 v0.9.2 有四个入口：**创作 / Bot / Skill / 平台**。这份说明按真实界面动作写，详细解释留在这里，不铺到界面上。v0.6 做的是界面与设计系统改版（暖纸与墨绿、衬线标题、浅纸弹窗、互斥的待确认 / 新创作视图），v0.6.1 把同一套视觉的控件固化为共享 UI kit，v0.6.2 重写任务书生成 prompt（更精炼、更有判断、更可执行）。v0.7.0 把 Bot 绑定的 stable Skill 挂载为 DSH 原生 Skill；v0.7.1 补全验证记录。v0.8.0 不改界面与数据模型，新增：任务书保存为完整 Markdown 文件、执行首条消息改为简短读文件指令、执行完成工具 `creator_studio_execution_complete`、四个始终可用的内置生成 Skill 与四个 DSH 原生媒体工具（图像 / 视频 / 音频 / 3D）。v0.9.0 把模型与推理等级配置收进每个 Bot（数据 v8），移除全局「配置」页；v0.9.1 只修复默认模型解析，界面不变；v0.9.2 只修复插件详情页的详情文档声明，功能不变；详情见第 3 节与第 6 节。
+雕龙阁 v0.10.0 有五个入口：**主 Bot / 创作 / Bot / Skill / 平台**，默认打开主 Bot。这份说明按真实界面动作写，详细解释留在这里，不铺到界面上。暖纸与墨绿设计系统、共享 UI kit、DSH 原生 Skill 挂载、任务书 Markdown 落盘、四个内置生成 Skill 与 DSH 原生媒体工具、每 Bot 模型与推理等级继续保留。v0.10.0 新增主 Bot 总控默认页、8 个主控 Host 工具、官方 MemOS 自动记忆入口与任务恢复；业务状态改为 SQLite + Drizzle 终态（不再迁移旧 studio.json），页面边界用 Zod，Dialog / AlertDialog / Switch 由 Radix 支撑。详见 [主 Bot 方案](MAIN-BOT.md)。
 
 ## 1. 第一次打开
 
 1. 确认 DSH 已配置并启用至少一个可用的模型（在 DSH 的模型设置中）；Bot 未指定模型时跟随 DSH 默认模型与默认推理等级。需要使用生成能力时，还要在 DSH 模型设置 / Ark 提供商中配置 Seedream 5.5、Seedance 2.5 flash、Seed-Audio 1.5、Seed3D 2.0 对应的模型 ID（见第 9 节）与 `ARK_API_KEY`；媒体工具只使用 DSH 模型目录与 DSH 凭据服务，不会向对话索要密钥。
 2. 进入雕龙阁 →「Bot」→ 编辑需要独立模型的 Bot，选择「模型服务」「模型」与「推理等级」，保存即可。全局「配置」页已移除，凭据由 DSH 管理，雕龙阁不保存密钥。
 3. 到「平台」检查平台规则，例如小红书图文、X thread、B 站视频策划；可按你的工作方式增删改。
-4. 初始数据（v8）包含 4 个领域 Bot（`model: null`，默认跟随 DSH）、6 个写作 / 核实 Skill、4 个内置生成 Skill（`image-generation` 图像生成、`video-generation` 视频生成、`audio-generation` 音频生成、`3d-generation` 3D 生成）、3 个平台。v7 数据首次加载会自动升级为 v8：旧全局 `settings.textModel` 复制到每个 Bot 的 `model`，旧全局无模型时为 `null`（跟随 DSH 默认），随后移除 `settings` 并写回，原有 Bot / Skill / 平台 / 记录保留；旧 v6 及更早数据不会被迁移。首次升级前仍建议按 [开发流程](DEVELOPMENT.md) 备份数据目录。
+4. 初始数据包含 4 个领域 Bot（`model: null`，默认跟随 DSH）、6 个写作 / 核实 Skill、4 个内置生成 Skill（`image-generation` / `video-generation` / `audio-generation` / `3d-generation`）、3 个平台，以及空的主 Bot 运行字段（`mainBot: null`、空 `jobs` / `approvals`）。数据库是 `<数据目录>/studio.db`；`studio.json` / `memory.json` 不再读取、不迁移。旧文件如需留存请先备份。
+- 长期记忆需要安装并启用官方 MemOS DSH 插件 `@memtensor/memos-local-plugin@2.0.22`。它默认在 `http://127.0.0.1:18801` 提供 Viewer，并在每个用户回合自动召回、后台采集；雕龙阁主 Bot 页的「长期记忆」区有「打开 MemOS Viewer」链接。
+
+### 1.1 主 Bot 入口与记忆
+
+- 打开雕龙阁默认进入「主 Bot」。没有会话时点「开始对话」创建一条独立的持久 DSH 原生会话；之后显示「继续对话」。主 Bot 只通过 8 个主控 Host 工具派发任务与 Skill 工作，不能自行批准执行或发布。
+- 「待确认」区显示执行 / 发布确认卡：批准前重新计算当前任务书或 Skill 草稿摘要，摘要不符的旧卡自动失效并提示刷新；「拒绝」保留任务书或草稿可继续修改。「任务」区显示任务书、执行、Skill 作者化与 A/B 任务，可打开对应工作会话。
+- 「长期记忆」区由官方 MemOS 插件自动管理：DSH 在每个 direct-user turn 自动召回，真实会话在后台自动采集。这里不再提供候选审核、置顶、暂停、编辑、导入导出或搜索框；需要查看或管理时请打开 MemOS Viewer。主 Bot 的工具面没有写入记忆的工具，也不应声称自己已经记住或忘记。
+- 完整设计、状态机、动作与工具见 [主 Bot 方案](MAIN-BOT.md)；实现见 [实现说明](IMPLEMENTATION.md)。
 
 ## 2. 创作全生命周期
 
@@ -110,10 +118,12 @@
 
 ## 7. 数据与重置
 
-- 状态文件为 `$DSH_PROFILE_DIR/data/creator-studio/studio.json`（profile 模式），否则 `~/.dsh/creator-studio/studio.json`；结构 `version: 8`。它包含每个 Bot 的 `model`（可空，含可选 `reasoningEffort` / `reasoningLabel`）、`creationDraft`（草稿）与 `creations[].attachments` 元数据，不包含附件二进制或稿件；旧 `settings` 已移除。
-- 原生会话由 DSH 保存，工作目录为数据目录下 `sessions/`；附件二进制由 DSH `attachments` 存储管理。雕龙阁不保存另一份会话内容或媒体库。任务书 Markdown 在 `briefs/`；媒体生成产物只在对应会话工作目录的 `outputs/`，不写入 `studio.json`。若需要保留或清理这些文件，请直接按本地文件管理。
-- 备份旧数据后移走 `studio.json` 并重新加载插件即可重新 seed 当前示例数据；不要在 DSH 正在保存时手动改状态文件。v7 数据首次加载会先校验、把旧全局模型复制到每个 Bot 的 `model` 并写回 v8（原文件覆盖前建议先备份）；v6 及更早或损坏数据会报 `CORRUPT_STATE`，不会迁移或覆盖。迁移后的数据不再含 `settings`，后续只按 v8 读取。
-- 真实任务书 / 执行 / Skill / A/B 会话可能产生模型费用与等待；本插件不提供成本账本或后台调度。一次旧版验收中任务书会话约 4 分钟、133K tokens，仅当次记录，不是 SLA。
+- 业务状态在 `$DSH_PROFILE_DIR/data/creator-studio/studio.db`（profile 模式），否则 `~/.dsh/creator-studio/studio.db`。它由 SQLite + Drizzle 管理，包含 Bot、Skill、平台、创作、草稿、主 Bot 会话、任务与确认卡；每集合用 `ordinal` 保持顺序。数据没有 `version` 字段，旧 `studio.json` / `memory.json` 不再读取或迁移。
+- `StudioData` 的读 / 写由 `StudioDatabase` 与 Zod 校验；`PRAGMA user_version=1`，WAL。不要在其他进程激活时用编辑器改 SQLite 二进制文件。
+- 原生会话由 DSH 保存，工作目录为数据目录下 `sessions/`；附件二进制由 DSH `attachments` 存储管理。雕龙阁不保存另一份会话内容或媒体库。任务书 Markdown 在 `briefs/`；媒体生成产物只在对应会话工作目录的 `outputs/`，不写入 `studio.db`。
+- 要重新 seed 示例数据：停止写入后备份/移走 `studio.db`、`studio.db-wal`、`studio.db-shm` 与旧 `briefs/`、`sessions/`，再重新打开雕龙阁。旧 JSON 不会参与初始化，也不会被写回。
+- 长期记忆不在 Studio DB：由 MemOS 官方插件维护 `~/.dsh/memos-plugin/data/memos.db` 与自己的 Viewer，详见 [主 Bot 方案](MAIN-BOT.md)。不要在 Studio 备份里找记忆，也不要直接改 MemOS 数据库。
+- 真实任务书 / 执行 / Skill / A/B 会话可能产生模型费用与等待；本插件不提供成本账本或后台调度。一次历史验收中任务书会话约 4 分钟、133K tokens，仅当次记录，不是 SLA。
 - 真实媒体生成会产生 Ark 模型费用（图片 / 音频同步、视频 / 3D 异步）；任务失败或等待超时不会自动重复提交付费任务。缺少已配置模型或 Ark 凭据时工具会明确报 `MEDIA_MODEL_UNAVAILABLE` / `MEDIA_AUTH_MISSING`。
 
 ## 9. 内置生成 Skill 与媒体工具
@@ -134,7 +144,7 @@
 
 **任务书、Skill 的编辑表单在哪里？** 任务书在待确认卡里可直接编辑；Skill 没有名称 / 正文字段编辑表单，要通过「新建 Skill / 和 Agent 迭代」的原生会话，或用「上传 Skill」导入符合规范的文件夹。这是产品约束，不是缺功能。
 
-**上传的图片 / 文件保存在哪里？** 元数据（名称、大小、DSH 引用）在本地状态里；二进制在 DSH `attachments` 存储。Studio 不会将其复制到 `studio.json`，也不会在删除记录或清空草稿时清理 DSH 附件。如果你需要保留或清除这些附件，请按 DSH 的附件管理方式处理。
+**上传的图片 / 文件保存在哪里？** 元数据（名称、大小、DSH 引用）在本地状态里；二进制在 DSH `attachments` 存储。Studio 不会将其复制到 `studio.db`，也不会在删除记录或清空草稿时清理 DSH 附件。如果你需要保留或清除这些附件，请按 DSH 的附件管理方式处理。
 
 **为什么我上传了文件，但模型没有直接读正文？** 只有 PNG / JPEG / WebP / GIF 作为图片块直接进入首条消息；其他文件以带只读路径的文件附件交给模型，模型需要时用工具读取。模型能力 / 是否调用工具以当前 DSH 配置为准，不能保证读懂所有二进制格式。
 
@@ -152,7 +162,7 @@
 
 **可以删除最后一个 Bot 或平台吗？** 不可以；至少保留一个。仍被 Bot 绑定的 Skill 也不可以删除；未归档的创作也不可以删除，要先归档。
 
-**以前的内容库、导出 ZIP、素材库去哪了？** 自 v0.3 起已移除，v0.5 / v0.6 没有恢复。旧 v6 / v5 数据不会被读取或迁移；升级前先备份并重置。需要旧版可回到对应 main tag 的安装包，但不要与 v8 数据混用（仅 v7 可自动升级到 v8）。
+**以前的内容库、导出 ZIP、素材库去哪了？** 自 v0.3 起已移除，v0.5 / v0.6 没有恢复。v0.10.0 起旧 `studio.json`（含 v8 / v9）与 `memory.json` 不再读取、不迁移；需要旧数据请保留原备份，不要把旧 JSON 放回当前数据目录期待恢复。长期记忆请查看 MemOS Viewer。
 
 ## 9. 相关文档
 

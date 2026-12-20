@@ -64,11 +64,12 @@ export function createSkillSaveTool(engine: Pick<StudioEngine, 'dispatch'>): any
     host: 'independent',
     timeoutMs: 30000,
     isConcurrencySafe: () => false,
-    async execute(args: unknown): Promise<unknown> {
+    async execute(args: unknown, exec?: any): Promise<unknown> {
       if (!args || typeof args !== 'object' || Array.isArray(args)) {
         throw new Error('creator_studio_skill_save 需要一个对象参数。');
       }
-      const payload = args as Record<string, unknown>;
+      const sessionId = String(exec?.agent?.session?.id ?? exec?.agent?.session?.header?.id ?? exec?.agent?.id ?? '').trim();
+      const payload = { ...(args as Record<string, unknown>), ...(sessionId ? { sessionId } : {}) };
       const response = await engine.dispatch({ type: 'skill.agentSave', payload });
       return response.result;
     },

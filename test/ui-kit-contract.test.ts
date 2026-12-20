@@ -68,4 +68,23 @@ describe('UI kit contracts · v0.6.1', () => {
     expect(components).toContain('aria-label');
     expect(components).toContain('loadingLabel');
   });
+
+  it('bases dialogs, confirmations and switches on Radix while keeping Select native for option children', async () => {
+    const kit = await read('src/client/ui-kit.tsx');
+    expect(kit).toContain("import * as RadixDialog from 'radix-ui/dialog'");
+    expect(kit).toContain("import * as RadixAlertDialog from 'radix-ui/alert-dialog'");
+    expect(kit).toContain("import * as RadixSwitch from 'radix-ui/switch'");
+    expect(kit).toContain('<RadixSwitch.Root');
+    expect(kit).toContain('<Part.Root open');
+    expect(kit).toContain('<Part.Portal container={container}>');
+    expect(kit).toContain('<ModalFrame kind="dialog" {...props} />');
+    expect(kit).toContain('kind="alert"');
+    // Select stays a native <select>: pages pass <option> children and rely on
+    // the native change event / always-present option semantics.
+    const selectSource = kit.slice(kit.indexOf('function Select('), kit.indexOf('function FileInput('));
+    expect(selectSource).toContain('<select');
+    expect(selectSource).toContain('{children}</select>');
+    expect(selectSource).not.toContain('Radix');
+    expect(kit).not.toContain('aria-checked={checked}');
+  });
 });

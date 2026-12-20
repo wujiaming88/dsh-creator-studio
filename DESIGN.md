@@ -1,8 +1,8 @@
 ---
-version: 0.9.2
+version: 0.10.0
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.9.2 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），v0.6.2 优化任务书生成 prompt，v0.7.0 接入 DSH 原生 Skill 挂载，v0.7.1 补全验证文档，v0.8.0 增加四个内置生成 Skill 与 DSH 原生媒体工具，v0.9.0 把模型与推理等级配置收进 Bot 编辑弹窗、卡片显示模型摘要、移除全局配置入口；v0.9.1 修复默认模型解析、v0.9.2 修复插件详情元数据，视觉不变（视觉基线保持暖纸与墨绿）。规范以 src/client/styles.ts 的运行时 token 为准。"
-reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.7.1 validation records only; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.9.1 default-model resolution fix; v0.9.2 plugin-detail metadata fix, visual baseline unchanged"
+description: "雕龙阁（Creator Studio）v0.10.0 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），v0.6.2 优化任务书生成 prompt，v0.7.0 接入 DSH 原生 Skill 挂载，v0.7.1 补全验证文档，v0.8.0 增加四个内置生成 Skill 与 DSH 原生媒体工具，v0.9.0 把模型与推理等级配置收进 Bot 编辑弹窗、卡片显示模型摘要、移除全局配置入口；v0.9.1 修复默认模型解析、v0.9.2 修复插件详情元数据；v0.10.0 新增主 Bot 总控默认页（确认卡、任务、模型弹窗与 MemOS Viewer 入口），沿用同一暖纸 / 墨绿系统与 UI kit，视觉基线不变。Dialog / AlertDialog / Switch 改由 Radix 提供，Select 暂保留原生。规范以 src/client/styles.ts 的运行时 token 为准。"
+reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.7.1 validation records only; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.9.1 default-model resolution fix; v0.9.2 plugin-detail metadata fix; v0.10.0 main Bot control page, Radix dialogs and MemOS Viewer entry on the same visual baseline"
 
 colors:
   canvas: "#edece4"
@@ -118,9 +118,9 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.9.2（暖纸与墨绿）
+# 雕龙阁 Design System · v0.10.0（暖纸与墨绿）
 
-> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，随后 v0.6.1 固化 UI kit、v0.6.2 重写任务书生成 prompt、v0.7.0 接入 DSH 原生 Skill 挂载、v0.7.1 补全验证记录、v0.8.0 新增四个内置生成 Skill 与 DSH 原生媒体工具。v0.9.0 保持同一视觉系统，把模型与推理等级配置从全局「配置」页收进 Bot 编辑弹窗，Bot 卡显示模型摘要；数据升级为 v8（`StudioData.version = 8`），后端两段式授权语义保持。v0.9.1 只修复真实 DSH 会话的默认模型解析（`agentDefaultModel` 显式传入），v0.9.2 只补齐插件详情文档与预览元数据；两者均不改界面、数据或视觉；页面视觉证据仍以 `docs/UI-ACCEPTANCE.md` 的 v0.9 manifest 为准，v0.6 / v0.8 截图保留为历史基线。
+> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，随后 v0.6.1 固化 UI kit、v0.6.2 重写任务书生成 prompt、v0.7.0 接入 DSH 原生 Skill 挂载、v0.7.1 补全验证记录、v0.8.0 新增四个内置生成 Skill 与 DSH 原生媒体工具。v0.9.0 保持同一视觉系统，把模型与推理等级配置从全局「配置」页收进 Bot 编辑弹窗，Bot 卡显示模型摘要；数据升级为 v8（`StudioData.version = 8`），后端两段式授权语义保持。v0.9.1 只修复真实 DSH 会话的默认模型解析（`agentDefaultModel` 显式传入），v0.9.2 只补齐插件详情文档与预览元数据。v0.10.0 新增「主 Bot」为导航第一项与默认页：独立总控会话卡、待确认卡（含执行 / 发布摘要校验）、任务卡、长期记忆说明（官方 MemOS 自动管理 + Viewer 外链）与主 Bot 模型弹窗；仍复用 UI kit、暖纸纸卡、墨绿主按钮与衬线标题，不新增全局 token。Studio 业务状态改为 SQLite + Drizzle 终态；Dialog / AlertDialog / Switch 用 Radix 原语，Select 保留原生。页面视觉证据以 `docs/UI-ACCEPTANCE.md` 的 `v010-manifest.json` 为当前版本，`v09-manifest.json` 与 `v06-*` / `v08-*` 保留为历史基线。
 
 ## 01 / Visual Theme & Atmosphere
 
@@ -212,16 +212,16 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 
 ### 弹窗、反馈与空态
 
-- 统一使用 `core.Modal`（`role="dialog"`、`aria-modal`、关闭按钮、Esc / 点击背景关闭、焦点圈定）。v0.6 所有弹窗都是**浅纸**：`.cs-modal` 用 `surface`；16px 圆角；大阴影；遮罩 `rgba(19,24,19,.46)` + 6px blur；标题衬线 26px；`cs-modalBody` 是唯一滚动区，footer 固定且带顶部发丝线；宽度 560 / wide 840（<=860px 100%）；<=620px 外距 12px、圆角 14px、body / footer 内边距缩为 16–18px。
+- 统一使用 `core.Modal` / `ConfirmDialog`（v0.10.0 起分别由 Radix Dialog / AlertDialog 提供，保留 `role="dialog"`、`aria-modal`、关闭按钮、Esc / 点击背景关闭，焦点圈定与焦点归还交给 Radix）。v0.6 所有弹窗都是**浅纸**：`.cs-modal` 用 `surface`；16px 圆角；大阴影；遮罩 `rgba(19,24,19,.46)` + 6px blur；标题衬线 26px；`cs-modalBody` 是唯一滚动区，footer 固定且带顶部发丝线；宽度 560 / wide 840（<=860px 100%）；<=620px 外距 12px、圆角 14px、body / footer 内边距缩为 16–18px。
 - `.cs-input` / `.cs-textarea` / `.cs-select` 统一 42px 高（输入框）、10px 圆角、纸底、1px 发丝边、墨绿 focus 环；tag / badge 是 999px 胶囊；只有 chip / 状态 / 分段选择用全圆，卡片 / 按钮 / 输入不混圆角家族。
 - 按钮四级：主按钮 `.cs-btn--primary`（墨绿实心 + 轻影）、次按钮 `.cs-btn`（浅纸 + 发丝边）、静默 `.cs-btn--subtle` / `.cs-draftSave`（透明边 + muted）、危险 `.cs-btn--danger`（错误色描边，hover 浅红纸底）。最小 40px（sm 34px，session action 32px / icon 30px 等紧凑区）；hover 抬升最多 1px；`prefers-reduced-motion` 把动效降到 0.01ms。
 - 空态 `.cs-empty`：虚线发丝框 + 浅纸底 + 44px 圆角 12px 图标方块 + 衬线 21px 标题；只出现真正无对象时，不显示假卡片或占位条文。加载态保留 spinner + 短句 + 重试；错误 toast 仍是深墨胶囊，`role="alert"` / `role="status"` 不省略。
-- 仅图标按钮必须有 `aria-label` 与 `title`；checkbox / switch 保持原生语义；阶段、草稿、等待态以文字 + 色彩双编码；错误不静默重置输入。
+- 仅图标按钮必须有 `aria-label` 与 `title`；checkbox 保持原生语义，Switch 自 v0.10.0 起由 Radix Switch 提供并保留 `role="switch"` / `aria-checked`；`Select` 暂保留原生。阶段、草稿、等待态以文字 + 色彩双编码；错误不静默重置输入。
 
 ## 04.5 / UI Kit 组件复用接口
 
 - **唯一组件源**是 `src/client/ui-kit.tsx` 的 `createUiKit(React)`；`src/client/core.tsx` 通过 `createCore(React)` 把它展开到 `core`，页面工厂继续从 `core` 解构控件。组件目录、props、用法与扩展检查清单见 [docs/COMPONENTS.md](docs/COMPONENTS.md)。
-- 原子控件已固化为语义 API：`Button`（`primary` / `secondary` / `quiet` / `danger` × `md` / `sm`，`loading` 自动禁用 + spinner）、`IconButton`（必填 `label`，`tone="danger"` 用于删除）、`Field` / `FieldGroup` / `TextInput` / `TextArea` / `Select` / `FileInput`、`SegmentedControl`（`pill` 视图切换 / `compact` 带计数筛选 / `tabs` 任务书切换）、`Card`（`.cs-surface` 纸面基元）、`Notice` / `InlineError` / `InlineLoading` / `EmptyState` / `SectionHeader` / `Spinner`、`Modal` / `ConfirmDialog`，以及自 v0.6 延续的 `Icon` / `Badge` / `Chip` / `ChannelChip` / `RoleAvatar` / `Switch` / `PageHeading`。
+- 原子控件已固化为语义 API：`Button`（`primary` / `secondary` / `quiet` / `danger` × `md` / `sm`，`loading` 自动禁用 + spinner）、`IconButton`（必填 `label`，`tone="danger"` 用于删除）、`Field` / `FieldGroup` / `TextInput` / `TextArea` / `Select` / `FileInput`、`SegmentedControl`（`pill` 视图切换 / `compact` 带计数筛选 / `tabs` 任务书切换）、`Card`（`.cs-surface` 纸面基元）、`Notice` / `InlineError` / `InlineLoading` / `EmptyState` / `SectionHeader` / `Spinner`、`Modal`（Radix Dialog）/ `ConfirmDialog`（Radix AlertDialog），以及自 v0.6 延续的 `Icon` / `Badge` / `Chip` / `ChannelChip` / `RoleAvatar` / `Switch`（Radix Switch）/ `PageHeading`。`Select` 暂留原生 `<select>`，不创建第二套 dropdown。
 - 页面不得再手写 `.cs-btn*`、`.cs-iconButton*`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-createMode*`、`.cs-recordFilter*`、`.cs-briefTab*`、`.cs-inlineNotice`、`.cs-empty*`、`.cs-formGrid`；`test/ui-kit-contract.test.ts` 会扫描 `pages-create.tsx` / `pages-studio.tsx` 拒绝回退。允许保留的页面专属组合只有 Skill 列表项、文件树按钮、上传选择卡、Skill 多选 checkbox、A/B 结果面板、应用外壳导航 / 品牌 / toast 等壳层元素。
 - 上下文修饰类（如 `.cs-sessionIconBtn`、`.cs-roleEdit`、`.cs-quietBtn`、`.cs-composerSend`、`.cs-attachBtn`）只调局部尺寸 / 排布，不改变 token、颜色与圆角；新增语义变体必须先改 `ui-kit.tsx`、测试与 [docs/COMPONENTS.md](docs/COMPONENTS.md)，再同步本文件与 design-contract。
 - `Card` 的 `.cs-surface` 基元 = 暖纸底 `--cs-surface` + 发丝边 + 14px 圆角 + `--cs-shadow-soft`；具体卡片类（`.cs-roleCard` / `.cs-channelCard` / `.cs-briefReview` / `.cs-sessionList` / `.cs-card`）继续定义各自的间距与布局。图标危险态 `.cs-iconButton--danger` 只在 hover 时换成错误色描边 / 浅红纸底，与 `.cs-btn--danger` 同一语气。
@@ -277,7 +277,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 - 运行时 token 只在 `.cs-shell` 顶部；`--cs-font-display` 用于衬线标题，`--cs-font-ui` 用于正文；v0.6 全站覆盖层在 `styles.ts` 末尾 `/* v0.6 — warm paper & moss ink */`，带 `.cs-shell` 前缀确保覆盖历史规则，旧层暂留作回滚信息、不再新增。
 - 新 UI 必须同时有空态、加载态、错误态、禁用态、键盘 focus 与 `aria-label` / `title`；修改交互同步 jsdom 测试与真实 DSH 窗口截图。不要把「写了 CSS」当完成。
 - Agent 写回工具：`creator_studio_brief_save` / `creator_studio_skill_save` / `creator_studio_execution_complete`；媒体生成走四个 `creator_studio_*_generate` 工具（产物在会话 `outputs/`）；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；所有 Studio 状态只经 `StudioEngine.dispatch`。
-- 任何「页面完成」结论必须引用 UI-ACCEPTANCE 中的截图、manifest 哈希与逐页判定。v0.5.0 tag 的 `v05-create.png` 内容误拍已在 UX-REVIEW 记录；`v06-*` / `v08-*` 保留为历史基线，v0.9.0 引入并在 v0.9.1 / v0.9.2 沿用的 Bot / Skill / 创作 / 平台当前态由 `v09-manifest.json` 登记。
+- 任何「页面完成」结论必须引用 UI-ACCEPTANCE 中的截图、manifest 哈希与逐页判定。v0.5.0 tag 的 `v05-create.png` 内容误拍已在 UX-REVIEW 记录；`v06-*` / `v08-*` 保留为历史基线，v0.9.0 引入并在 v0.9.1 / v0.9.2 沿用的 Bot / Skill / 创作 / 平台当前态由 `v09-manifest.json` 登记；v0.10.0 新增主 Bot 页面的当前态由 `v010-manifest.json` 登记。
 
 ### 快速令牌
 
@@ -299,6 +299,6 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 - Skill A/B 的评审结果由模型生成，不是绝对质量分；本轮真实模型调用范围见 UI-ACCEPTANCE / TESTING。展示态 fixture 不是本轮模型输出。
 - 附件依赖 DSH `attachments` 服务；服务缺失时上传与带附件启动被阻断。图片能否被模型直接理解取决于多模态能力，其他文件由模型按需读取，不承诺所有格式可解析。
 - 上传 ZIP 的客户端解析上限（3 MB / 40 条目 / 单条 512 KB / 解压 2 MB）与 Host 校验均在 v0.5 覆盖；v0.6 没改上传协议，本轮只回归上传入口与校验失败路径。
-- 生命周期状态在本地 `studio.json`，不跨设备同步；不保存最终稿件，也不删除 DSH 会话或附件存储。
+- 生命周期状态在本地 SQLite `studio.db`，不跨设备同步；长期记忆在 MemOS 官方插件自有数据中；不保存最终稿件，也不删除 DSH 会话或附件存储。
 - Bot 模型目录与推理等级由 DSH 提供；目录读不到时编辑弹窗保留已保存的「当前配置」并允许清空回 DSH 默认。本轮真实请求头验证了 `ark / deepseek-v4-1-flash-261017 / low` 同时用于任务书与执行会话，其他提供商、其他推理等级和未配置 Bot 跟随当前 DSH 默认的真实请求未逐一穷举；Skill 创作 / A/B 的默认路由由单元与桥接测试覆盖，本轮未重跑真实 A/B 生成。
 - v0.5.0 tag 中 `v05-create.png` 的误拍证据是历史 tag 的缺陷；v0.6 不能改写已推送 tag，只通过新标签、新截图和 manifest 更正，审计记录保留在 UX-REVIEW。

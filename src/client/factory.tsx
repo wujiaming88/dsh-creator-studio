@@ -4,10 +4,12 @@ import { defaultApi } from './api';
 import { createCore, isSkillDraftChanged } from './core';
 import { createCreatePages } from './pages-create';
 import { createStudioPages } from './pages-studio';
+import { createMainPages } from './pages-main';
 import { STUDIO_CSS } from './styles';
 import type { ViewKey } from './types';
 
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
+  { key: 'main', label: '主 Bot', icon: 'home' },
   { key: 'create', label: '创作', icon: 'sparkle' },
   { key: 'roles', label: 'Bot', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
@@ -50,6 +52,7 @@ export function createClientPlugin(React: any) {
   const core = createCore(React);
   const create = createCreatePages(React, core);
   const studio = createStudioPages(React, core);
+  const main = createMainPages(React, core);
   const { Icon, Button, Spinner } = core;
   let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
 
@@ -71,7 +74,7 @@ export function createClientPlugin(React: any) {
     const alive = useRef(true);
     const toastSeq = useRef(0);
     const [toast, setToast] = useState(null as any);
-    const [view, setView] = useState((props.__view || 'create') as ViewKey);
+    const [view, setView] = useState((props.__view || 'main') as ViewKey);
     const scrollRef = useRef(null);
 
     function notify(message: string, kind = 'success') {
@@ -172,6 +175,7 @@ export function createClientPlugin(React: any) {
       : 0;
     const pendingSkills = snapshot ? snapshot.skills.filter(isSkillDraftChanged).length : 0;
     const navBadges: Record<string, { count: number; unit: string }> = {
+      main: { count: snapshot ? (snapshot.approvals ?? []).filter(approval => approval.status === 'pending').length : 0, unit: '待确认' },
       create: { count: pendingBriefs, unit: '待确认' },
       skills: { count: pendingSkills, unit: '待发布' },
     };
@@ -185,6 +189,8 @@ export function createClientPlugin(React: any) {
             onOpenSession={openSession}
           />
         );
+      } else if (view === 'main') {
+        page = <main.MainPage snapshot={snapshot} runAction={runAction} onOpenSession={openSession} />;
       } else if (view === 'roles') {
         page = <studio.RolesPage snapshot={snapshot} runAction={runAction} />;
       } else if (view === 'skills') {
@@ -208,7 +214,7 @@ export function createClientPlugin(React: any) {
         {snapshot ? (
           <>
             <aside className="cs-sidebar" aria-label={`${PRODUCT_NAME} 导航`}>
-              <button type="button" className="cs-brand" onClick={() => navigate('create')} aria-label="返回创作入口">
+              <button type="button" className="cs-brand" onClick={() => navigate('main')} aria-label="返回主 Bot 入口">
                 <span className="cs-brandMark"><Icon name="sparkle" size={20} /></span>
                 <span className="cs-brandText">
                   <span className="cs-brandTitle">{PRODUCT_NAME}</span>
@@ -305,6 +311,7 @@ export function createClientPlugin(React: any) {
     __components: {
       ...create,
       ...studio,
+      ...main,
       ...core,
     },
   };

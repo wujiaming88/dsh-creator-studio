@@ -4,6 +4,7 @@ import { AgentSessionError, type AgentSessionResult } from '../src/host/agent-se
 import { deterministicAgentSessions } from './deterministic-model';
 import { makeStudioFixture, type StudioFixture } from './support';
 import { makeSkillFolder } from '../src/host/skill-folder';
+import { readStudioDb, writeStudioDb } from './sqlite-helpers';
 
 const fixtures: StudioFixture[] = [];
 afterEach(async () => {
@@ -142,26 +143,19 @@ describe('Skill A/B comparison in real DSH sessions', () => {
   });
 
   it('covers candidate corruption and judge-without-usage paths', async () => {
-    const { mkdtemp, readFile, writeFile, rm } = await import('node:fs/promises');
-    const { tmpdir } = await import('node:os');
-    const root = await mkdtemp(`${tmpdir()}/creator-studio-corrupt-compare-`);
-    try {
-      const f = await fixture();
-      const raw = JSON.parse(await readFile(`${f.dir}/studio.json`, 'utf8'));
-      raw.skills[0].stableVersion = 999;
-      await writeFile(`${f.dir}/studio.json`, JSON.stringify(raw));
-      const corrupt = new StudioEngine({ rootDir: f.dir, agentSessions: deterministicAgentSessions() });
-      await expect(corrupt.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-source-check', input: '任务', b: 'stable' } })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    const f = await fixture();
+    const raw = readStudioDb(f.dir);
+    raw.skills[0].stableVersion = 999;
+    writeStudioDb(f.dir, raw);
+    const corrupt = new StudioEngine({ rootDir: f.dir, agentSessions: deterministicAgentSessions() });
+    await expect(corrupt.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-source-check', input: '任务', b: 'stable' } })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
 
-      const rawContent = JSON.parse(JSON.stringify(raw));
-      rawContent.skills[0].stableVersion = 1;
-      rawContent.skills[0].versions[0].files = [];
-      rawContent.skills[0].draftFiles = [];
-      await writeFile(`${f.dir}/studio.json`, JSON.stringify(rawContent));
-      const empty = new StudioEngine({ rootDir: f.dir, agentSessions: deterministicAgentSessions() });
-      await expect(empty.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-source-check', input: '任务', a: 'draft', b: 'stable' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    const rawContent = structuredClone(raw);
+    rawContent.skills[0].stableVersion = 1;
+    rawContent.skills[0].versions[0].files = [];
+    rawContent.skills[0].draftFiles = [];
+    writeStudioDb(f.dir, rawContent);
+    const empty = new StudioEngine({ rootDir: f.dir, agentSessions: deterministicAgentSessions() });
+    await expect(empty.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-source-check', input: '任务', a: 'draft', b: 'stable' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 });

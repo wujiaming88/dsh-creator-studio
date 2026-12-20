@@ -29,7 +29,7 @@ function navButton(name: string | RegExp) {
 }
 
 async function renderReady(api: ReturnType<typeof makeApi>, extraProps: Record<string, unknown> = {}) {
-  const view = render(<ui.App __api={api} {...extraProps} />);
+  const view = render(<ui.App __api={api} {...extraProps} __view={extraProps.__view ?? 'create'} />);
   await screen.findByRole('heading', { name: '创作' });
   return view;
 }
@@ -40,12 +40,12 @@ describe('App shell and navigation', () => {
     const api = makeApi(snapshot);
     const request = deferred<any>();
     api.snapshot.mockReturnValueOnce(request.promise);
-    render(<ui.App __api={api} />);
+    render(<ui.App __api={api} __view="create" />);
     expect(screen.getByText('正在打开本地工作区')).toBeTruthy();
     expect(screen.queryByText('读取 Bot、Skill 与会话…')).toBeNull();
     request.resolve(snapshot);
     await screen.findByRole('heading', { name: '创作' });
-    expect(screen.getByRole('button', { name: '返回创作入口' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '返回主 Bot 入口' })).toBeTruthy();
     expect(screen.queryByText('仅本机')).toBeNull();
     expect(screen.queryByText('本地已保存')).toBeNull();
     expect(screen.queryByText('Creator Studio')).toBeNull();
@@ -67,9 +67,9 @@ describe('App shell and navigation', () => {
     expect(screen.getByRole('heading', { name: '平台' })).toBeTruthy();
     expect(screen.queryByText('测试模型 · test')).toBeNull();
     expect(screen.queryByRole('heading', { name: '配置' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '返回创作入口' }));
-    expect(screen.getByRole('heading', { name: '创作' })).toBeTruthy();
-    expect(navButton('创作').getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('button', { name: '返回主 Bot 入口' }));
+    expect(screen.getByRole('heading', { name: '主 Bot' })).toBeTruthy();
+    expect(navButton('主 Bot').getAttribute('aria-current')).toBe('page');
   });
 
   it('shows pending nav badges and can start on an injected view', async () => {
@@ -100,7 +100,7 @@ describe('App shell and navigation', () => {
     expect(await screen.findByText('读取失败：磁盘不可读')).toBeTruthy();
     api.snapshot.mockResolvedValueOnce(uiSnapshot());
     fireEvent.click(screen.getByRole('button', { name: /重新加载/ }));
-    await screen.findByRole('heading', { name: '创作' });
+    await screen.findByRole('heading', { name: '主 Bot' });
     expect(api.snapshot).toHaveBeenCalledTimes(3);
   });
 

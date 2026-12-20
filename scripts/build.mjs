@@ -24,10 +24,10 @@ await build({
   entryPoints: [path.join(root, 'src/index.ts')],
   format: 'esm',
   platform: 'node',
-  // Host plugins are loaded as ESM. Bundling yaml's CJS build would inject a
-  // dynamic `require("process")` that the DSH ESM loader cannot satisfy, so the
-  // declared runtime dependency stays external and is installed with the bundle.
-  external: ['yaml'],
+  // Host plugins are loaded as ESM. Runtime dependencies that ship native
+  // binaries (better-sqlite3) or CJS helper requirements (yaml) stay external;
+  // DSH installs them with the bundle from `dependencies`.
+  external: ['better-sqlite3', 'yaml'],
   outfile: path.join(outdir, 'index.js'),
 });
 

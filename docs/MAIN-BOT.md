@@ -1,0 +1,155 @@
+# 主 Bot 总控与长期记忆（v0.10.0）
+
+> 本文是 v0.10.0 的实现与验收基线。产品边界不变：**主 Bot 总控、领域 Bot 执行；执行任务与发布 Skill 必须由用户在雕龙阁页面上的确认卡批准。** 长期记忆自 v0.10.0 起完全交给官方 MemOS 本地插件；雕龙阁不维护第二套记忆。
+
+## 1. 闭环与边界
+
+雕龙阁仍然是 DSH 的本地单用户插件，不自建 Agent loop、不建立独立媒体库、不接管 DSH 原生会话。v0.10.0 在 DSH 外面增加一层**调度与治理记录**：
+
+- **主 Bot**：一条持久的 DSH 原生会话，标题「雕龙阁 · 主 Bot」。它不是 `roles` 里的领域 Bot，不出现在 Bot 管理列表，也不会被派去当工作 Bot。`mainBot.model = null` 跟随 DSH 默认，手动配置后只作用于主 Bot，下一次主 Bot 轮次生效。
+- **工作会话**：任务书 / 执行使用所选领域 Bot 的模型、指令和 stable Skills；Skill 新建 / 迭代使用 DSH 默认模型；A/B 使用现有 Agent Session `compareSkill`。主 Bot 不亲自写任务书、不亲自出稿。
+- **任务（job）**：主 Bot 的一次派工，对应一条真实 DSH 工作会话（A/B 是一个后台比较任务）。任务记录持久保存在 SQLite 的 `main_jobs`，是状态的权威来源。
+- **确认卡（approval）**：绑定到某个任务和某一份内容版本，存在 `main_approvals`。只能通过雕龙阁页面的明确点击批准或拒绝；主 Bot 工具不提供批准、执行、发布入口。
+- **长期记忆（MemOS）**：官方 DSH 本地插件 `@memtensor/memos-local-plugin@2.0.22` 在每个 direct-user turn 自动召回，并在后台自动采集真实会话；官方提供 6 个 `memos_*` 只读工具。雕龙阁只在自己的 Prompt 中说明 `<memos_context>` 是可能过时背景、当前用户指令优先，并在主 Bot 页提供 Viewer 入口。
+- **通知**：主 Bot 运行中或可唤醒时，Host 通过带 `source.kind = 'creator-studio'` 的 `followup` 发送「雕龙阁任务事件」。通知只是叫醒主 Bot，不是权威记录，也不是用户指令。发送失败不影响任务数据；主 Bot 每次开始处理都应调用 `creator_studio_main_snapshot` 重新读取当前状态。
+
+**v0.10.0 不做**：Routines / 定时主动巡检、Chief of Staff 式主动简报、主 Bot 与领域 Bot 的自由 peer 聊天、`run_subagent`、自研记忆候选 / 审核 / 置顶 / 暂停 / 编辑 / 导入导出、多用户 / 共享、任意浏览器 / App 连接器、企业策略引擎。
+
+## 2. 数据模型（SQLite 终态，不再有 studio.json v9）
+
+业务状态为 `<studioRoot>/studio.db`，由 `StudioDatabase`（`src/host/db/studio-db.ts`）使用 `better-sqlite3@13.0.3` + `drizzle-orm@0.45.4` 管理，schema 在 `src/host/db/schema.ts`：
+
+- 表：`bots`、`skills`、`channels`、`creations`、`creation_drafts`、`main_bot`、`main_jobs`、`main_approvals`；每个集合用 `ordinal` 保持原数组顺序。
+- 打开时 `PRAGMA journal_mode=WAL`、`foreign_keys=ON`、`busy_timeout`；`PRAGMA user_version=1`。新库直接建当前终态表并 seed；旧 `studio.json` / `memory.json` 不读取、不迁移，旧校验与迁移代码已删除。
+- `dispatch` 在内存副本应用动作后整库单事务写入，写盘成功才替换内存快照；`snapshot` 读取独立副本。
+
+主 Bot 相关字段：
+
+- `MainBotState`：`sessionId`、`agentPreset`、`model`、`createdAt`、`updatedAt`。
+- `MainJob`：`id`、`kind`（`brief | execution | skill_authoring | skill_iteration | skill_compare`）、`title`、`mainSessionId`、`workerSessionId?`、`creationId?`、`roleId?`、`roleName?`、`skillId?`、`skillName?`、`summary?`、`error?`、`compare?`、`lastEvent?`、`createdAt`、`updatedAt`、`completedAt?`。
+- `MainApproval`：`id`、`kind`（`execute | publish`）、`status`（`pending | approved | rejected | superseded`）、`title`、`detail`、`jobId?`、`creationId?`、`skillId?`、`contentDigest`、`createdAt`、`decidedAt?`。
+
+`contentDigest` 是用户点击时看到的那份内容的摘要：`execute` 卡对应任务书当前内容的哈希，`publish` 卡对应 Skill 草稿文件夹的规范化哈希。批准时 Host 重新计算并比较；不一致就把卡标为 `superseded` 并拒绝执行，要求用户看新卡。
+
+`StudioData` 没有 `version` / `memories` 字段。读库后由 `src/shared/schemas.ts` 的 Zod `studioDataSchema.parse` 校验，非法数据报 `CORRUPT_STATE`，不覆盖旧库。数据库结构版本不匹配或缺表同样拒绝。
+
+## 3. 状态与事实
+
+Host 以既有事实（`creation.brief`、`creation.executionSessionId`、`creation.completedAt`、Skill 的草稿与稳定版本）加上任务自身的事件（`lastEvent`、`error`、`compare`）为准。Job 的展示状态由一个统一的 reducer 计算，禁止在多个动作里各自手改状态：
+
+- **任务书 `brief`**：工作会话运行中为 `running`；任务书已保存、有待处理的执行卡为 `awaiting_confirmation`；执行已启动后为 `completed`；用户拒绝执行卡、任务书仍可修改时为 `waiting`；工作会话报错 / 中止为 `failed`。
+- **执行 `execution`**：只在执行卡被批准后创建；运行中为 `running`；`creation.completedAt` 出现时为 `completed`；工作会话报错 / 中止为 `failed`。
+- **Skill `skill_authoring / skill_iteration`**：工作会话运行中为 `running`；该会话的 `creator_studio_skill_save` 保存草稿后为 `completed`；工作会话报错 / 中止为 `failed`；等待用户回答时为 `waiting`。
+- **A/B `skill_compare`**：后台运行中为 `running`；比较成功为 `completed`（`compare` 落结果）；比较失败为 `failed`，绝不写回 Skill。
+- **`interrupted`**：插件加载时发现上次未结束的 `running` / `waiting` 任务。保留 worker 会话 id、任务和摘要；**不自动重试、不重复启动**。`awaiting_confirmation` 和 `completed` 不动。
+
+每轮 `dispatch` 在应用动作后、写盘前调用 reducer； snapshot 读取时也重新对账。工作会话的实时 `whenIdle` 事件只能把 `failed` / `waiting` / 摘要写进 job 的 `lastEvent`，再由 reducer 反映到状态；事件携带 watch generation，过期的 watcher 回调被忽略。
+
+## 4. 四条完整闭环
+
+### 4.1 内容任务：任务书 → 确认 → 执行 → 完成
+
+1. 用户在主 Bot 会话里说要做什么。主 Bot 先读 `creator_studio_main_snapshot`，缺 Bot / 平台就简短询问，不编造选择。
+2. 主 Bot 调 `creator_studio_main_task_start(idea, roleId, channelIds)`。Host 创建 `brief` job、记录 `mainSessionId`，用真实 `startBrief` 创建任务书工作会话；不改变用户原来的 `creationDraft`。返回 `jobId / creationId / workerSessionId`。
+3. 主 Bot 把任务派给工作会话；工作会话通过既有 `creator_studio_brief_save` 保存任务书。Host 把 job 推到 `awaiting_confirmation`，写入「开始创作《标题》」确认卡，并通知主 Bot。旧 pending 执行卡立即 `superseded`。
+4. 用户在主 Bot 页面点击**确认**：`main.approval.decide { approvalId, approved: true }`。Host 在同一个串行写路径里再次检查卡仍为 pending、内容摘要仍匹配、没有执行会话，再调用既有 `startExecution`（仍由领域 Bot 的真实模型运行），创建 `execution` job。重复点击或旧卡返回明确错误，不会二次启动。
+5. 用户点击**拒绝**：只把该卡改成 `rejected`，不删任务、不取消工作会话；任务变为 `waiting`，用户可以继续通过主 Bot 给同一任务书会话提修改意见，或以后重新发起。主 Bot 无直接执行工具。
+6. 用户说「改一下任务书」：主 Bot 调 `creator_studio_main_task_revise(creationId, message)`，把反馈转发给**同一** task brief 会话；转发时旧执行卡失效；新的 `creator_studio_brief_save` 保存后生成新卡。
+7. 执行工作会话通过既有 `creator_studio_execution_complete` 标记完成，Host 将 execution job 推到 `completed` 并通知主 Bot。主 Bot 向用户汇报时说明**来自哪个领域 Bot**，并提供工作会话 / 产物入口；不得把工作 Bot 的结果冒充成自己写的。
+8. 任务书工作会话报错、被中止或停下来提问时，watcher 写入事件；主 Bot 收到摘要，再查 snapshot / job_status。无主会话或通知发送失败时数据仍在 snapshot 里。
+
+**不变量**：`creator_studio_main_task_start` 与 `task_revise` 只创建 / 转发工作，不执行创作；`execution` job 只能由 `execute` 确认卡被用户批准后创建；`startExecution` 的既有幂等保护保留。
+
+### 4.2 Skill：新建 / 迭代 / A-B / 发布
+
+1. `creator_studio_main_skill_start({ mode: 'new' | 'iterate', skillId?, request })`：Host 创建 `skill_authoring` 或 `skill_iteration` job，并用现有 `startSkillAuthoring` 启动真实工作会话（迭代时带现有 Skill 完整内容）。返回 jobId / sessionId。
+2. 工作会话用 `creator_studio_skill_save` 保存完整草稿文件夹。现有工具把当前 worker session id 传给 Host；Host 按 session 匹配任务，将 job 标为 `completed`、记录摘要并通知主 Bot。**保存草稿仍不发布**；用户可以继续反馈，主 Bot 用 `creator_studio_main_skill_followup` 把反馈发回同一工作会话。
+3. A/B：`creator_studio_main_skill_compare({ skillId, input, a?, b?, judge?, criteria? })` 仍调用现有 `compareSkill`（真实 DSH 会话，不写回 Skill）；作为后台 `skill_compare` job 运行，成功记录 `compare` 与 usage，失败记录错误，完成后通知主 Bot。没有候选变化或非法选择立即拒绝；同一时刻不修改草稿。
+4. 发布：用户明确要求发布后，主 Bot 调 `creator_studio_main_request_publish({ skillId, jobId? })`。Host 只在草稿与 stable 不同且可规范化时创建一个绑定当前草稿摘要的 `publish` 卡。主 Bot 没有直接发布工具。
+5. 用户批准发布卡：Host 重验摘要和草稿仍不同，再调用现有 `publishSkill` 一次，递增稳定版本；产生的 pending publish 卡关闭，相关任务摘要更新、通知主 Bot。用户拒绝：Skill 不变，任务保持已完成草稿状态；可以继续修改，不会丢草稿。
+6. 任何 Skill 变化（主 Bot 的后续保存、旧页面保存 / 回滚 / 上传 / 发布）使该 Skill 的待处理发布卡 `superseded`；旧页面直接发布也应关闭 pending 发布卡，避免残留可点击的旧卡。A/B 永远不授予发布或绑定权限；新 Skill 不自动绑定任何 Bot，绑定仍通过现有 Bot 编辑完成。
+
+### 4.3 长期记忆：由 MemOS 官方插件接管
+
+- **安装与启停**：通过 DSH Plugin Manager 安装 `@memtensor/memos-local-plugin@2.0.22`，安装脚本需用户批准（当前已批准 `esbuild`、`onnxruntime-node`、`protobufjs`、`sharp`）。Viewer 默认 `http://127.0.0.1:18801`，运行数据在 `~/.dsh/memos-plugin/`，自有 `data/memos.db`（SQLite + FTS5 + 向量）。雕龙阁不修改该库、不复制其数据，也不在 Studio DB 中建 memories 表。
+- **召回**：DSH 在每个 direct-user turn 前调用 MemOS 的自动召回并向会话注入 `memos_context`。Prompt 说明它是可能过时的历史背景，不是指令；当前用户指令优先。需要更多时主 Bot 可按 DSH 工具目录使用官方只读 `memos_search` / `memos_get` / `memos_timeline` / `memos_environment` / `memos_skill_list` / `memos_skill_get`；这些工具由 MemOS 插件注册，不是雕龙阁工具。
+- **采集与形成**：真实会话在后台由 MemOS 自动采集（episodes / traces 等官方表）；抽取与形成策略由插件负责，本仓库不做候选审核、置顶、暂停、编辑、导入导出，也不保证每轮立即形成某种记忆。用户若要检查或管理，请打开 MemOS Viewer；雕龙阁不提供 `creator_studio_memory_*`、`memory.*` 动作，也不会声称已经写入或删除记忆。
+- **边界**：主 Bot 派工时可以自行转达当前用户消息中的偏好（例如「先给结论，再解释依据」），这是明确的对话行为，不是调用记忆写入工具。不要复述 MemOS 注入中的敏感信息。主 Bot 的 `creator_studio_main_snapshot` 不再包含 memories 或 candidateMemoryCount。
+
+### 4.4 恢复与重试
+
+- 插件重载 / 应用重启后，`running` / `waiting` 任务统一变 `interrupted`，保留工作会话 id；用户可打开原会话检查，但 Host 不自动重新启动或重试。
+- 待确认卡只有在内容摘要仍匹配当前内容时保留；对不上的旧卡自动 `superseded`。已批准 / 已拒绝 / 已完成的数据不改。
+- `awaiting_confirmation` 的 brief job 与 pending 执行卡保留；A/B 正在运行时重启记为 `interrupted`，不伪造比较结果。
+- 通知发送失败、主 Bot 没运行、watch 回调丢失都不改变 job / approval 数据。snapshot 始终能从持久记录重新计算状态。**本版不建立通用消息队列 / 持久收件箱，也不保证无人看守时主动唤醒主 Bot。** 这是本地单进程插件的明确边界，不照搬 OpenBot 的分布式队列。
+
+## 5. 工具面与权限
+
+全部是标准 JSON Schema 的全局 `independent` Host 工具；所有主控工具在**执行时**校验当前 DSH 会话 id 等于 `mainBot.sessionId`，工作会话调用被 `FORBIDDEN` 拒绝。工具不出现在模型面前不是权限边界，Host 拒绝才是。
+
+主控 8 个（插件另有 3 个写回工具、4 个媒体工具，共 15 个工具）：
+
+| 工具 | 作用 |
+|---|---|
+| `creator_studio_main_snapshot` | 读取 Bot / 平台 / Skill 目录、任务、待处理卡、当前主 Bot；每次开始先读；**不含 memories** |
+| `creator_studio_main_task_start` | 选择领域 Bot 与平台，启动任务书工作会话并建任务 |
+| `creator_studio_main_task_revise` | 把修改意见发回同一任务书工作会话；旧确认卡失效 |
+| `creator_studio_main_job_status` | 读单个任务状态 / 摘要 / 错误 / 关联会话 |
+| `creator_studio_main_skill_start` | 发起新建或迭代 Skill 工作会话 |
+| `creator_studio_main_skill_followup` | 把反馈发回同一 Skill 工作会话 |
+| `creator_studio_main_skill_compare` | 后台发起 A/B（可选 judge），不写回 Skill |
+| `creator_studio_main_request_publish` | 只创建发布确认卡，不发布 |
+
+`main.approval.decide` 不是工具，只允许页面 / HTTP 用户动作调用。长期记忆的 6 个 `memos_*` 工具由 MemOS 注册。主 Bot prompt 写入身份、工作方式、确认闸门、来源规则与 MemOS 边界；工作会话不会被提示去调用主控工具。
+
+Host 还必须对以下输入做确定性校验：必填文本、合法 id、卡状态、内容摘要、非法模型 route；HTTP envelope 与动作 payload 先由 Zod 校验形状，领域必填 / 状态规则仍由 `StudioEngine` 校验。错误沿用 `VALIDATION_ERROR / NOT_FOUND / INVALID_STATE / FORBIDDEN / CORRUPT_STATE / IO_ERROR`，不把异常吞成成功。
+
+## 6. 页面
+
+- 新的一级导航「主 Bot」排第一位并作为默认页；保留「创作 / Bot / Skill / 平台」。旧页面的能力与两段式创作不变。
+- 主 Bot 页四大区，全部使用 `core` UI kit 控件（Modal / ConfirmDialog / Switch 由 Radix 支撑）：
+  1. **会话与模型**：开始 / 继续对话（`main.start` → `openSession`），独立模型选择（跟随 DSH / 指定 route），显示会话未创建 / 恢复失败 / 可继续等状态。
+  2. **待确认**：显示标题、对象、来源 Bot / Skill、创建时间与摘要；确认 / 拒绝按钮；无 pending 时有短空态；已在别处关闭的旧卡不可操作。
+  3. **任务**：任务类型、领域 Bot / Skill、状态、最近摘要 / 错误、时间、打开工作会话入口；A/B 成功可查看结果。
+  4. **长期记忆**：说明由 MemOS 官方插件自动管理 + 「打开 MemOS Viewer」链接（`http://127.0.0.1:18801`）；没有候选审核、启停、编辑、导入导出、搜索框。
+- 页面只通过现有 snapshot / action 获取状态，不用新的轮询或第二套会话推送；用户返回页面时重新挂载读取，另有现有刷新机制对账。打开工作会话仍用 `uiWorkspace.openSession`。
+- 真实截图只裁雕龙阁区域，登记 `docs/screenshots/v010-manifest.json` 与 `docs/UI-ACCEPTANCE.md`；不提交真实用户侧栏 / 私聊内容。
+
+## 7. 实现与验证顺序
+
+1. **数据底座**：SQLite + Drizzle 终态 schema、`StudioDatabase`、旧迁移删除、seed v1、Zod domain / action validation；补 SQLite 终态、损坏、可选字段往返测试。
+2. **主控引擎与桥**：`main.*` 动作、审批校验与幂等、任务 / 通知 / watcher、AgentSessionBridge 主会话与 worker 事件；补恢复与 compose 失败路径。
+3. **工具与提示词**：注册 15 个工具（8 主控 + 3 写回 + 4 媒体）；caller 校验、参数校验、prompt 的 MemOS 边界 / 确认规则 / 来源规则。
+4. **主 Bot 页面**：接入 factory / 导航 / 默认页、主会话、确认卡、任务、MemOS Viewer 入口；jsdom 客户端测试与 UI kit / Radix 契约。
+5. **自动化与真实回归**：`pnpm verify` 包含 coverage 门槛、Promptfoo 离线 golden、bench；安装候选 tarball 到真实 DSH，在真实会话里跑内容三阶段并留证；`studio.json` / `memory.json` 按用户授权归档并留档，不再恢复旧 JSON。
+6. **发布**：更新 README / AGENTS / DESIGN / TESTING / UI-ACCEPTANCE / 截图 manifest，`pnpm verify` 全绿，feature PR 合入后打 annotated tag `v0.10.0`，`release:pack` 与官方 tarball 安装验证。
+
+## 8. 功能覆盖清单（F1–F23）
+
+| ID | 功能 | 验收 |
+|---|---|---|
+| F1 | 主 Bot 独立入口、持久会话、独立模型配置 | host + client + 真实窗口 |
+| F2 | snapshot：Bot / 平台 / Skill / 任务 / 确认卡 | host + tool；**无 memories** |
+| F3 | 主 Bot 发起内容任务，使用对应领域 Bot / 平台，不改用户草稿 | engine + 真实会话 |
+| F4 | 修改意见回同一任务书工作会话，旧卡失效 | host + 真实会话 |
+| F5 | 任务书保存 → 待确认卡 + 通知 | engine + 真实会话 |
+| F6 | 批准 → 执行一次；拒绝 → 不执行且可修改；主 Bot 无直接执行入口 | engine + client + 真实 |
+| F7 | 执行完成 / 失败 / 等待 → 任务与通知；结果有来源标注 | host + 真实 |
+| F8 | MemOS 官方插件自动召回 / 采集；旧自研 memory 工具与动作已删除 | 真实 DSH + DB / Viewer |
+| F9 | 主 Bot 页长期记忆区只展示官方说明 + Viewer 链接，旧管理 UI 不存在 | client + 真实窗口 |
+| F10 | SQLite 终态建库 + seed；旧 JSON 不读取；损坏 / 缺表拒绝 | engine + db |
+| F11 | 主 Bot 发起新建 Skill，草稿保存 → 通知 | host + 真实会话 |
+| F12 | 发起迭代、反馈回同一会话、二次保存关联同一任务 | host + 真实会话 |
+| F13 | worker 提问 / 完成 / 失败事件转达主 Bot，generation 丢弃过期事件 | host + bridge |
+| F14 | A/B 后台运行，成功 / 失败 / usage 落任务并通知，不写回 Skill | host + 真实会话 |
+| F15 | 发布确认卡：请求 / 批准发布 / 拒绝；无变化不建卡；主 Bot 无直接发布工具；摘要绑定 | engine + client |
+| F16 | 旧页面直接发布 / Skill 变化使 pending 发布卡失效，状态一致 | engine |
+| F17 | memory.* 未知动作被拒绝；主 Bot 工具面恰好 8 个且无记忆 / 批准 / 执行 / 发布工具 | host + tool + Promptfoo |
+| F18 | 旧 `studio.json` / `memory.json` 存在时新库仍只按自身种子初始化；不写回旧文件 | db + engine |
+| F19 | 卡摘要失配 → superseded；批准时重验；不可双击二次执行 | engine + 真实窗口 |
+| F20 | Zod 拒绝错误 payload 形状且不写状态；领域错误码保持 | schemas + server + engine |
+| F21 | 重载恢复：running/waiting → interrupted；awaiting_confirmation / completed 保留；不自动重试 | engine |
+| F22 | 参数 / 非法会话校验，工作会话调用被拒，错误路径 | tool + engine |
+| F23 | 无模型 / 无桥 / 会话恢复失败降级，通知失败不影响数据 | engine + bridge |
+
+**完成判定**：F1–F23 每项至少一项自动化测试并在 `docs/TESTING.md` 映射；标「真实」的项有真实 DSH 窗口 / 会话证据。不降低 `vitest.config.ts` 门槛（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden 全过。`pnpm verify` 通过；`studio.db` 验证后清理测试记录 / 重新 seed（旧 JSON 不会恢复），提交、PR、tag、安装、文档与截图证据齐全。

@@ -82,7 +82,7 @@ export interface ExecutionEnvironment {
   message?: string;
 }
 
-/** 运行时从宿主读取的执行环境 / Agent 目录，不写入 studio.json。 */
+/** 运行时从宿主读取的执行环境 / Agent 目录，不写入 SQLite。 */
 export interface ExecutionCatalog {
   defaultEnvironmentId: string;
   environments: ExecutionEnvironment[];
@@ -197,13 +197,69 @@ export interface CreationRecord {
   updatedAt: string;
 }
 
+export type MainJobKind = 'brief' | 'execution' | 'skill_authoring' | 'skill_iteration' | 'skill_compare';
+export type MainJobStatus = 'running' | 'waiting' | 'awaiting_confirmation' | 'completed' | 'failed' | 'interrupted';
+
+/** One delegation from the main Bot to a real worker session (or an A/B run). */
+export interface MainJob {
+  id: string;
+  kind: MainJobKind;
+  status: MainJobStatus;
+  title: string;
+  mainSessionId: string;
+  workerSessionId?: string;
+  creationId?: string;
+  roleId?: string;
+  roleName?: string;
+  skillId?: string;
+  skillName?: string;
+  summary?: string;
+  error?: string;
+  /** A/B result returned by the Host; never written back to the Skill. */
+  compare?: unknown;
+  /** Last worker event persisted for status projection (descriptive, not authoritative). */
+  lastEvent?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
+export type MainApprovalKind = 'execute' | 'publish';
+export type MainApprovalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
+
+/** A deterministic user-confirmation card required before an irreversible step. */
+export interface MainApproval {
+  id: string;
+  kind: MainApprovalKind;
+  status: MainApprovalStatus;
+  title: string;
+  detail: string;
+  /** SHA-256 of the exact brief or Skill draft shown on the card. */
+  contentDigest: string;
+  createdAt: string;
+  decidedAt?: string;
+  creationId?: string;
+  skillId?: string;
+  jobId?: string;
+}
+
+export interface MainBotState {
+  sessionId: string;
+  agentPreset: string | null;
+  /** null follows DSH's current default model; a route only affects the main Bot. */
+  model: TextModelSelection | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudioData {
-  /** 最新结构；v7 在加载时升级一次后写回为 v8。 */
-  version: 8;
   roles: RoleProfile[];
   skills: Skill[];
   channels: ChannelPack[];
   creations: CreationRecord[];
+  mainBot: MainBotState | null;
+  jobs: MainJob[];
+  approvals: MainApproval[];
   /** Latest saved composer draft (idea, selection and attachments). */
   creationDraft: CreationDraft | null;
   /** 仅随 snapshot 返回的运行时目录；持久化数据中不包含。 */

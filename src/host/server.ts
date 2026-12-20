@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { STUDIO_API_PREFIX } from '../shared/constants';
+import { actionRequestSchema } from '../shared/schemas';
 import { StudioError, errorMessage, type StudioEngine } from './studio';
 
 export { STUDIO_API_PREFIX };
@@ -54,7 +55,7 @@ function sendError(res: ServerResponse, error: unknown): void {
   });
 }
 
-async function readJson(req: IncomingMessage, maxBytes: number): Promise<Record<string, unknown>> {
+async function readJson(req: IncomingMessage, maxBytes: number): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -74,7 +75,7 @@ async function readJson(req: IncomingMessage, maxBytes: number): Promise<Record<
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new HttpError(400, 'INVALID_JSON', '请求内容必须是 JSON 对象。');
   }
-  return parsed as Record<string, unknown>;
+  return parsed;
 }
 
 function subpath(pathname: string): string {
@@ -110,18 +111,18 @@ export function createStudioHandler(engine: StudioEngine, options: StudioHandler
 
       if (pathname === '/action') {
         if (method !== 'POST') return methodNotAllowed(res, 'POST');
-        let body: Record<string, unknown>;
+        let body: unknown;
         try {
           body = await readJson(req, maxBodyBytes);
         } catch (error) {
           return sendError(res, error);
         }
-        const type = typeof body.type === 'string' ? body.type.trim() : '';
-        if (!type) throw new HttpError(400, 'INVALID_ACTION', '缺少操作类型。');
-        const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
-          ? body.payload as Record<string, unknown>
-          : {};
-        return sendJson(res, 200, await engine.dispatch({ type, payload }));
+        const parsed = actionRequestSchema.safeParse(body);
+        if (!parsed.success) {
+          throw new HttpError(400, 'INVALID_ACTION', parsed.error.issues[0]?.message ?? '动作请求格式不正确。');
+        }
+        const { type, payload } = parsed.data;
+        return sendJson(res, 200, await engine.dispatch({ type, payload: payload ?? {} }));
       }
 
       sendJson(res, 404, { error: { code: 'NOT_FOUND', message: '接口不存在。' } });

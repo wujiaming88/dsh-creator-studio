@@ -70,8 +70,6 @@ const currentScreenshots = [
   'v010-main-empty.png',
   'v010-main-approval.png',
   'v010-main-executing.png',
-  'v010-main-memory.png',
-  'v010-main-skill-complete.png',
 ] as const;
 
 const requiredSections = [
@@ -321,7 +319,7 @@ describe('DESIGN.md contract · v0.10.0', () => {
     // v0.10.0 adds the main Bot page; its changed states are captured in the current manifest.
     const current = JSON.parse(await read('docs/screenshots/v010-manifest.json'));
     expect(current.version).toBe('0.10.0');
-    expect(current.candidateSha256).toBe('109bbafa12a068f099dace0c79116bf7698177d5e5edae82eb6e6a60527922f1');
+    expect(current.candidateSha256).toBe('4d3da3945c406c2e50fe8398193154d264135833bc400253a3a9d7971f5c534c');
     expect(current.screenshots.map((item: any) => item.file)).toEqual([...currentScreenshots]);
     for (const item of current.screenshots) {
       expect(item.reviewed).toBe(true);

@@ -82,7 +82,7 @@ export interface ExecutionEnvironment {
   message?: string;
 }
 
-/** 运行时从宿主读取的执行环境 / Agent 目录，不写入 studio.json。 */
+/** 运行时从宿主读取的执行环境 / Agent 目录，不写入 SQLite。 */
 export interface ExecutionCatalog {
   defaultEnvironmentId: string;
   environments: ExecutionEnvironment[];

@@ -37,20 +37,20 @@ git push origin vX.Y.Z
 ```
 
 - 已推送的 tag 视为不可变，不移动、不删除、不重打。坏版本通过新版本号和新 tag 修复。
-- 历史基线：`v0.1.0` 指向 `90f24d3`（补建基线 tag）；`v0.1.1` 是流程首次落地版本号；`v0.4.0` 是 v6 数据 / 界面减法基线；`v0.5.0` 是创作全生命周期与 v7 数据基线；`v0.6.0` 是暖纸与墨绿 UX/UI 改版基线；`v0.6.1` 把控件固化为共享 UI kit（视觉与功能不变）；`v0.6.2` 优化任务书生成 prompt；`v0.7.0` 接入 DSH 原生 Skill 挂载与会话 prompt 切换；`v0.7.1` 补全真实执行 / 回退验证记录；`v0.8.0` 任务书 Markdown 落盘 / 短执行 prompt / 执行完成工具 / 四个内置生成 Skill 与 DSH 原生媒体工具（仍使用 **v7** 数据）；`v0.9.0` 每 Bot 模型 / 推理等级、移除全局配置（**v8** 数据，含 v7→v8 一次性升级）；`v0.9.1` 修复真实会话的默认模型解析（Bot `model:null` 与 Skill 创作 / 迭代 / A/B 启动时显式传 DSH `agentDefaultModel` 当前选择），界面、数据与 v0.9.0 截图不变；`v0.9.2` 修复插件详情元数据（`locale/*.json` 的 `meta.detail` 声明补齐 `docs/DETAIL.md` / `docs/DETAIL.zh.md` 与 `docs/preview.svg`，新增 `test/plugin-detail.test.ts`），界面、数据与功能不变。命令中的 `X.Y.Z` 换成当次已发布版本号。
-- **数据版本升级默认不保留长期兼容分支；仅对真实上一版做一次性升级。** v0.10.0 对真实 v8 做一次性 v8→v9：验收或真实窗口安装前先备份当前 `~/.dsh/creator-studio/studio.json` 为带版本号的独立备份（不删旧备份），若已有 `memory.json` 一并备份；再安装新包。`load()` 校验 v8 后补齐 `mainBot: null`、`jobs: []`、`approvals: []` 并写回 v9，原 Bot / Skill / 平台 / 记录保留；v7 及更早或损坏结构仍报 `CORRUPT_STATE`，不迁移。加载 v9 时仍幂等补齐四个内置生成 Skill（任务书在 `briefs/`，生成产物在各会话 `outputs/`，不写入 `studio.json`）。最终交付前恢复用户的真实数据：4 Bot / 原 6 个写作 Skill + 4 个内置生成 Skill / 3 平台 / 0 creation / 0 draft，主 Bot 与任务 / 审批运行字段为空，并移除本次验收新建的 `memory.json`；验收产生的创作、测试附件、任务书与生成产物必须清理，且不覆盖用户原数据或旧备份。
+- 历史基线：`v0.1.0` 指向 `90f24d3`（补建基线 tag）；`v0.1.1` 是流程首次落地版本号；`v0.4.0` 是 v6 数据 / 界面减法基线；`v0.5.0` 是创作全生命周期与 v7 数据基线；`v0.6.0` 是暖纸与墨绿 UX/UI 改版基线；`v0.6.1` 把控件固化为共享 UI kit（视觉与功能不变）；`v0.6.2` 优化任务书生成 prompt；`v0.7.0` 接入 DSH 原生 Skill 挂载与会话 prompt 切换；`v0.7.1` 补全真实执行 / 回退验证记录；`v0.8.0` 任务书 Markdown 落盘 / 短执行 prompt / 执行完成工具 / 四个内置生成 Skill 与 DSH 原生媒体工具（仍使用 **v7** 数据）；`v0.9.0` 每 Bot 模型 / 推理等级、移除全局配置（**v8** 数据，含 v7→v8 一次性升级）；`v0.9.1` 修复真实会话的默认模型解析（Bot `model:null` 与 Skill 创作 / 迭代 / A/B 启动时显式传 DSH `agentDefaultModel` 当前选择），界面、数据与 v0.9.0 截图不变；`v0.9.2` 修复插件详情元数据（`locale/*.json` 的 `meta.detail` 声明补齐 `docs/DETAIL.md` / `docs/DETAIL.zh.md` 与 `docs/preview.svg`，新增 `test/plugin-detail.test.ts`），界面、数据与功能不变；`v0.10.0` 新增主 Bot 总控、SQLite + Drizzle 终态数据（不再使用旧 JSON）、Zod、Radix（Dialog / AlertDialog / Switch）、官方 MemOS 长期记忆入口与 Promptfoo 离线 golden。命令中的 `X.Y.Z` 换成当次已发布版本号。
+- **数据架构终态（v0.10.0）：不保留旧 JSON 兼容分支。** 业务状态使用 SQLite + Drizzle 的 `studio.db`（`PRAGMA user_version=1`），仅新库 + seed；旧 `studio.json`（v8/v9 等）与 `memory.json` 不再读取、不迁移，旧校验 / 迁移代码已删除。验收或安装前可按需把旧文件归档到数据目录外（本次已归档到 `/tmp/cs-v010-legacy-archive-20261220-2245`）。长期记忆由官方 MemOS 本地插件自有 `~/.dsh/memos-plugin` 管理，不进 Studio DB。最终交付前清理真实验收产生的创作 / 任务 / 确认卡 / 任务书 / 会话与测试 `studio.db`，重新 seed 4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 空 mainBot / jobs / approvals；不得试图恢复旧 JSON。
 
 ## 3. 按改动范围做真实回归与冒烟
 
-`pnpm verify`（typecheck → build → coverage + design contract → bench）是代码改动的最低自动化要求，**不能代替真实窗口验证**。按范围追加：
+`pnpm verify`（typecheck → build → coverage + design contract → Promptfoo 离线 golden → bench）是代码改动的最低自动化要求，**不能代替真实窗口验证**。按范围追加：
 
 | 改动范围 | feature 分支先做 | 合并 / 安装 main tag 后做 |
 | --- | --- | --- |
 | 纯文档 / 流程 | 相关文档链接与事实核对；涉及 DESIGN / 截图约定时 `pnpm design:check`；不改产品代码时注明「无产品行为变更」 | 真实 DSH 窗口打开雕龙阁确认插件加载、对应入口可打开；不发起付费模型调用 |
-| Host / 领域 / API / 数据结构 | `pnpm verify`；针对改动的动作、校验、持久化补测试；可先在 feature 分支临时安装做窗口回归 | 在安装的 main tag 上走受影响动作 / 流程，刷新或重开确认结果与 `studio.json` 持久化；检查旧数据结构行为按约定 |
+| Host / 领域 / API / 数据结构 | `pnpm verify`；针对改动的动作、校验、持久化补测试；可先在 feature 分支临时安装做窗口回归 | 在安装的 main tag 上走受影响动作 / 流程，刷新或重开确认结果与 SQLite `studio.db` 持久化；检查旧数据结构行为按约定 |
 | Client / UI / 样式 / 文案 | `pnpm verify`；用临时 / 分支构建在真实窗口看受影响页面与状态；可见变化更新截图与 `docs/UI-ACCEPTANCE.md` | 在 main tag 上复核受影响页面、按钮 / 空态 / 错误态真实可用，检查没有新 console / 页面错误 |
 | UI kit / 共享控件 | `pnpm verify`；补 `client-ui-kit.test.tsx` 变体 / 状态 / 可访问性；`ui-kit-contract.test.ts` 必须通过（页面不绕过 kit）；同步 `docs/COMPONENTS.md`、DESIGN 04.5、IMPLEMENTATION；真实窗口重看所有受影响页面并重拍截图 | 在 main tag 上复核受影响页面与共享控件，确认无样式回退或 console / 页面错误，更新 UI-ACCEPTANCE 与 manifest |
-| 文本模型 / prompt / 原生会话 | `pnpm verify` + deterministic bridge 覆盖失败与成功路径；确需真实调用时先确认费用与范围 | 真实调用仅在改动需要且用户授权费用时执行；记录 provider / model / 会话类型 / 结果 / usage，未执行就明确未验证 |
+| 文本模型 / prompt / 原生会话 | `pnpm verify`（含 Promptfoo 离线 golden）+ deterministic bridge 覆盖失败与成功路径；确需真实调用时先确认费用与范围 | 真实调用仅在改动需要且用户授权费用时执行；记录 provider / model / 会话类型 / 结果 / usage，未执行就明确未验证 |
 | Agent 工具 / Skill 作者化 | `pnpm verify` + 工具与引擎测试；可先用临时包在真实会话观察一次工具回写 | 确需真实调用时授权后执行；记录工具名、会话、保存结果与 usage，未执行就明确未验证 |
 | 旧内容库 / 导出 / 旧媒体库 / 全局配置 | 不属于当前产品；改动中若出现旧 project / workflow / 素材库模型、配置 tab 或 UI 应删除 / 拒绝，不补兼容；v0.8.0 的生成能力走 DSH 原生媒体工具，产物在会话 `outputs/` | 真实窗口确认四个入口没有旧功能或全局模型设置暗示；不要恢复已移除的主线 |
 

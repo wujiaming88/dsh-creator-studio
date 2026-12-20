@@ -89,7 +89,7 @@ export function createExamplePages(React: any, core: any) {
 | `Chip` | `small?`、`dot?`、`tone?`（平台色）、`className?`、原生 span 属性 | 静态胶囊标签。`dot` 与 `tone` 同时用于平台点；最多一处用平台原始色。不可点击的标签不要伪装成按钮。 |
 | `ChannelChip` | `channel`（name / color）、`small?` | 平台静态标签的领域封装，等价于 `<Chip small={small} tone={channel.color} dot>{channel.name}</Chip>`。 |
 | `RoleAvatar` | `role`（至少 name）、`size`: `'sm' \| 'big' \| 'role'` | 首字圆形头像，颜色由名称派生；`aria-label` = role.name。 |
-| `Switch` | `checked`、`onChange(next)`、`label`、`disabled?` | 二元设置（如 DSH 评审）。原生 button + `role="switch"` + `aria-checked`；label 必须可见。 |
+| `Switch` | `checked`、`onChange(next)`、`label`、`disabled?` | 二元设置（如 DSH 评审）。v0.10.0 起由 Radix Switch 提供（`radix-ui`），保留 `role="switch"` / `aria-checked` / label 可见；表单内自动用隐藏 input 支持提交。 |
 | `Spinner` | `size?`（默认 14） | 纯视觉 spinner，无文字时可放在已带 `role="status"` 的容器内。不要单独作为加载反馈而不给文字。 |
 | `InlineLoading` | `label`、`className?` | 行内加载（读取模型目录 / 校验上传）；自带 `role="status"` 与 spinner + 短句。 |
 | `InlineError` | `children`、`className?` | 表单 / 附件 / 上传的错误文案，`role="alert"`；错误原因用中文、可理解，不静默吞错。 |
@@ -103,17 +103,17 @@ export function createExamplePages(React: any, core: any) {
 | `FieldGroup` | `label?`、`children`、`className?` | 多个控件的字段组（例如 Skill 多选卡）；用 `<div class="cs-field">`，不把一组 checkbox 包进 `<label>`。 |
 | `TextInput` | 原生 input 属性；`className?` | 单行输入。默认 class `.cs-input`；在具体场景可追加 `.cs-briefTitleInput` 等排版修饰类；`aria-label` 用于与可见 label 不同的精确可访问名。 |
 | `TextArea` | 原生 textarea 属性；`className?` | 多行输入（任务书正文 / 平台说明 / 领域设定 / A/B 任务），默认 `.cs-textarea`；高度用 `style.minHeight` 或场景类，不另造边框。 |
-| `Select` | 原生 select 属性；`children` options；`className?` | 选项选择（Bot、Agent、模型服务 / 模型、A/B 版本）。原生语义优先，不用自绘 dropdown；`aria-label` 给精确名称。 |
+| `Select` | 原生 select 属性；`children` options；`className?` | **v0.10.0 暂保留原生 `<select>`**：现有页面与测试直接传 `<option>` children 并读 `onChange(event)` / `fireEvent.change`，迁移 Radix Select 会破坏该 API；`aria-label` 给精确名称。其它 Dialog / AlertDialog / Switch 已迁 Radix。 |
 | `FileInput` | `label`（必填，作为 aria-label）、`inputRef`、其余原生 file 属性 | 隐藏的原生文件选择器（`.cs-fileInput`）。点击触发由调用方的可见 `Button` / 上传选择卡负责；`inputRef` 兼容现有 ref 用法。 |
 
-所有输入都保留 focus 环与可读对比度；`disabled` 状态必须明显降权；错误用 `InlineError` 就近呈现。新增表单时优先 `Field` + `TextInput / TextArea / Select`，不要直接写 `<input className="cs-input">`。
+所有输入都保留 focus 环与可读对比度；`disabled` 状态必须明显降权；错误用 `InlineError` 就近呈现。新增表单时优先 `Field` + `TextInput / TextArea / Select`，不要直接写 `<input className="cs-input">`。v0.10.0 的 Radix 迁移范围是 Dialog / AlertDialog / Switch；Select 保持原生是明确取舍，不新建第二套 dropdown。
 
 ### 3.5 弹窗与确认
 
 | 组件 | 关键 props | 用途 / 约定 |
 | --- | --- | --- |
-| `Modal` | `title`、`subtitle?`、`onClose`、`children`、`footer?`、`onSubmit?`、`wide?` | 唯一对话框基元。`role="dialog"` + `aria-modal` + `aria-labelledby`；Esc / 点击遮罩关闭；Tab 焦点圈定；关闭后焦点归还。`wide` 用于复杂编辑（Bot 编辑、A/B 等，840px）。`children` 落在唯一滚动 body，`footer` 固定不覆盖。带 `onSubmit` 时自动用 form 包裹，footer 内主按钮用 `type="submit"`。 |
-| `ConfirmDialog` | `title`、`message`、`confirmLabel?`（默认「确认删除」）、`onCancel`、`onConfirm` | 删除 / 不可恢复动作的确认。基于 `Modal` + 纸底取消 + `danger` 主按钮。确认后由调用方决定关闭与结果；写失败时弹窗留在原地并给错误反馈。 |
+| `Modal` | `title`、`subtitle?`、`onClose`、`children`、`footer?`、`onSubmit?`、`wide?` | 唯一对话框基元。v0.10.0 起基于 `radix-ui/dialog`（Radix Dialog / Portal）；`role="dialog"`、`aria-modal`、标题关联、Esc / 遮罩关闭、焦点圈定与归还由 Radix 提供。通过 `.cs-modalHost` portal 留在 `.cs-shell` 内；`wide` 用于复杂编辑（Bot 编辑、A/B 等，840px），body 是唯一滚动区。带 `onSubmit` 时自动用 form 包裹，footer 内主按钮用 `type="submit"`。 |
+| `ConfirmDialog` | `title`、`message`、`confirmLabel?`（默认「确认删除」）、`onCancel`、`onConfirm` | 删除 / 不可恢复动作的确认。v0.10.0 起基于 `radix-ui/alert-dialog`（Radix AlertDialog）；保留 `role="dialog"` / `aria-modal="true"`、纸底取消 + `danger` 主按钮。确认后由调用方决定关闭与结果；写失败时弹窗留在原地并给错误反馈。 |
 
 ## 4. 领域组合：仍然是页面自己的部分
 
@@ -151,7 +151,7 @@ export function createExamplePages(React: any, core: any) {
 - [ ] 先找 `ui-kit.tsx` 是否已有同语义组件；优先加变体，而不是复制另一个组件。
 - [ ] 只用 `--cs-*` token；圆角 / 字重 / 色值对齐 [DESIGN.md](../DESIGN.md)。不新增第二套按钮或弹窗。
 - [ ] API 覆盖：默认、hover、focus-visible、disabled、loading / 空 / 错误（如适用）；loading 自动禁用。
-- [ ] 可访问：原生 button / input / select；仅图标有 `aria-label` + `title`；toggle 用 `aria-pressed`；Switch 用 `aria-checked`；错误 `role="alert"`；状态 `role="status"`。
+- [ ] 可访问：原生 button / input / select；仅图标有 `aria-label` + `title`；toggle 用 `aria-pressed`；Radix Switch 的 `role="switch"` / `aria-checked`；Radix Dialog / AlertDialog 的焦点圈定、Esc 与焦点归还；错误 `role="alert"`；状态 `role="status"`。
 - [ ] 迁移现有页面中重复的同类写法；页面里不得留原子类手拼。
 - [ ] 加 `test/client-ui-kit.test.tsx` 分支测试；确保 `test/ui-kit-contract.test.ts` 仍然通过；必要时更新 `test/design-contract.test.ts`。
 - [ ] 更新本文 + DESIGN.md 的组件章节；在真实 DSH 窗口重拍受影响页面并更新 UI-ACCEPTANCE / manifest。

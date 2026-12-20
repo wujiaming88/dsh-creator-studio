@@ -12,6 +12,8 @@
 
 > **v0.9.1 更新说明**：v0.9.1 只修复真实 DSH 会话的默认模型解析——Bot `model:null` 与 Skill 创作 / 迭代 / A/B 在启动时读取 DSH 当前 `agentDefaultModel` 选择并显式传入 `agents.create`。客户端、样式、文案与数据 v8 均未变化，因此 6 张 `v09-*` 真实窗口截图与 `v09-manifest.json` 继续作为当前视觉基线，不伪称重拍。v0.9.1 的真实模型回归记录见 [docs/TESTING.md](TESTING.md) 的 v0.9.1 节；v0.9.0 节保留其当时范围与结论，其中的「默认模型未真实验证」限制由 v0.9.1 补测。
 
+> **v0.9.2 更新说明**：v0.9.2 只修复 DSH 插件详情页的详情元数据——`locale/en.json` 与 `locale/zh.json` 的 `meta.detail` 现在分别指向真实存在并随包发布的单图文档 `docs/DETAIL.md` / `docs/DETAIL.zh.md`，共享自包含预览 `docs/preview.svg`。雕龙阁自身客户端、样式、文案与数据 v8 均未变化，因此 6 张 `v09-*` 截图与 `v09-manifest.json` 继续作为当前视觉基线，不伪称重拍；DSH 插件详情页的真实验证记录见 [docs/TESTING.md](TESTING.md) 的 v0.9.2 节。
+
 ## v0.9.0 验收（2026-12-20，候选包 / 真实 DSH 窗口 + 真实模型）
 
 > **范围**：每个 Bot 独立配置「模型服务 + 模型 + 推理等级」并用于该 Bot 的任务书与执行会话；不配置则跟随 DSH 默认；全局配置页移除；Skill 创作 / 迭代 / A/B 改用 DSH 默认模型；v7 用户数据一次性升级为 v8。真实模型验证在安装的 **v0.9.0 候选包** `.releases/_tmp/wujiaming88-dsh-creator-studio-0.9.0.tgz`（SHA-256 `e95c65b24ea99a1de3b53fa420bdfc9504a6e30e9ebaf415adec20cdcd49e1d0`）上完成；真实数据迁移、真实任务书 / 执行会话的模型与推理等级请求头均已回读。

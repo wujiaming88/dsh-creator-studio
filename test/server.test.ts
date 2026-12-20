@@ -58,12 +58,15 @@ describe('local Creator Studio HTTP handler', () => {
       expect(prefixed.headers.get('cache-control')).toBe('no-store');
       expect(prefixed.headers.get('x-content-type-options')).toBe('nosniff');
       const snapshot = await prefixed.json() as any;
-      expect(snapshot.version).toBe(9);
+      expect(snapshot).not.toHaveProperty('version');
+      expect(snapshot).not.toHaveProperty('memories');
       expect(snapshot.roles).toHaveLength(4);
 
       const suffix = await fetch(`${base}/snapshot`);
       expect(suffix.status).toBe(200);
-      expect((await suffix.json() as any).version).toBe(9);
+      const suffixBody = await suffix.json() as any;
+      expect(suffixBody).not.toHaveProperty('version');
+      expect(suffixBody.roles).toHaveLength(4);
 
       const root = await fetch(`${base}${STUDIO_API_PREFIX}`);
       expect(root.status).toBe(404);
@@ -79,7 +82,7 @@ describe('local Creator Studio HTTP handler', () => {
     });
   });
 
-  it('defaults non-object or missing payloads to an empty object and validates the action type', async () => {
+  it('validates the action envelope with Zod and defaults a missing payload to an empty object', async () => {
     const f = await fixture();
     await withServer(f.engine, async base => {
       const missingType = await post(base, { payload: {} });
@@ -88,8 +91,14 @@ describe('local Creator Studio HTTP handler', () => {
       const blankType = await post(base, { type: '  ' });
       expect(blankType.status).toBe(400);
       const arrayPayload = await post(base, { type: 'model.catalog', payload: [1, 2] });
-      expect(arrayPayload.status).toBe(200);
-      const unknown = await post(base, { type: 'no.such.action', payload: 'not-object' });
+      expect(arrayPayload.status).toBe(400);
+      expect(await arrayPayload.json()).toMatchObject({ error: { code: 'INVALID_ACTION' } });
+      const missingPayload = await post(base, { type: 'model.catalog' });
+      expect(missingPayload.status).toBe(200);
+      const stringPayload = await post(base, { type: 'no.such.action', payload: 'not-object' });
+      expect(stringPayload.status).toBe(400);
+      expect(await stringPayload.json()).toMatchObject({ error: { code: 'INVALID_ACTION' } });
+      const unknown = await post(base, { type: 'no.such.action', payload: {} });
       expect(unknown.status).toBe(400);
       expect(await unknown.json()).toMatchObject({ error: { code: 'UNKNOWN_ACTION' } });
     });

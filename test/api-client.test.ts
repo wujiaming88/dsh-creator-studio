@@ -11,12 +11,12 @@ describe('client API adapter', () => {
     const calls: Array<{ input: string; init?: RequestInit }> = [];
     const api = createApi(async (input, init) => {
       calls.push({ input, init });
-      if (input.endsWith('/snapshot')) return json({ version: 9, creations: [] });
-      return json({ snapshot: { version: 9 }, result: { creationId: 'creation_1', sessionId: 'session_1' } });
+      if (input.endsWith('/snapshot')) return json({ creations: [] });
+      return json({ snapshot: {}, result: { creationId: 'creation_1', sessionId: 'session_1' } });
     }, '/custom-api');
 
     const snapshot = await api.snapshot();
-    expect(snapshot.version).toBe(9);
+    expect(snapshot.creations).toEqual([]);
     expect(calls[0]).toEqual({ input: '/custom-api/snapshot', init: undefined });
 
     const response = await api.action('creation.start', { idea: '写一个想法' });

@@ -1221,7 +1221,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 /* v0.9 — per-Bot model and reasoning summary */
 .cs-shell .cs-roleModel { margin-top: 4px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 
-/* v0.10 — main Bot workspace: approvals, jobs and local memories */
+/* v0.10 — main Bot workspace: approvals, jobs and the MemOS viewer entry */
 .cs-shell .cs-mainHero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding: 22px 24px; border-color: color-mix(in srgb, var(--cs-brand) 20%, var(--cs-border)); background: linear-gradient(120deg, var(--cs-surface), color-mix(in srgb, var(--cs-brand-soft) 55%, var(--cs-surface))); }
 .cs-shell .cs-mainHeroMain { display: flex; align-items: center; gap: 13px; min-width: 0; }
 .cs-shell .cs-mainHeroIcon { display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; background: var(--cs-brand-soft-strong); color: var(--cs-brand); }
@@ -1233,7 +1233,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-mainCards { display: flex; flex-direction: column; gap: 9px; }
 .cs-shell .cs-mainApproval, .cs-shell .cs-mainJob { padding: 16px 18px; }
 .cs-shell .cs-mainApproval { border-left: 3px solid var(--cs-warn); }
-.cs-shell .cs-mainApprovalHead, .cs-shell .cs-mainJobHead, .cs-shell .cs-memoryHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cs-shell .cs-mainApprovalHead, .cs-shell .cs-mainJobHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .cs-shell .cs-mainJobHeading { min-width: 0; }
 .cs-shell .cs-mainItemTitle { overflow-wrap: anywhere; font-size: 14px; font-weight: 600; line-height: 1.5; }
 .cs-shell .cs-mainItemSub { margin-top: 3px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
@@ -1244,25 +1244,17 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-mainCompare { margin-top: 10px; font-size: 12px; }
 .cs-shell .cs-mainCompare summary { cursor: pointer; color: var(--cs-muted); }
 .cs-shell .cs-mainCompare pre { max-height: 280px; margin: 8px 0 0; padding: 11px; overflow: auto; border-radius: 8px; background: var(--cs-surface2); color: var(--cs-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.cs-shell .cs-mainMemToolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.cs-shell .cs-mainMemSearch { max-width: 300px; }
-.cs-shell .cs-mainMemoryGroup { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-.cs-shell .cs-mainMemoryGroupTitle { color: var(--cs-muted); font-size: 12px; font-weight: 600; letter-spacing: .03em; }
-.cs-shell .cs-memoryItem { padding: 14px 16px; }
-.cs-shell .cs-memoryItem--candidate { border-style: dashed; border-color: color-mix(in srgb, var(--cs-warn) 38%, var(--cs-border)); }
-.cs-shell .cs-memoryItem--paused { background: color-mix(in srgb, var(--cs-surface2) 55%, var(--cs-surface)); }
-.cs-shell .cs-memoryItem--paused .cs-memoryText { color: var(--cs-muted); }
-.cs-shell .cs-memoryMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.7; }
-.cs-shell .cs-memoryText { margin-top: 8px; color: var(--cs-text); font-size: 13px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cs-shell .cs-mainMemoryInfo { padding: 18px 20px; }
+.cs-shell .cs-mainMemoryInfoHead { display: flex; align-items: flex-start; gap: 12px; }
+.cs-shell .cs-mainMemoryInfoHead .cs-mainHeroIcon { width: 36px; height: 36px; border-radius: 10px; }
+.cs-shell .cs-mainMemoryInfo .cs-mainHint { max-width: 760px; margin-top: 4px; }
+.cs-shell .cs-mainMemoryInfoFoot { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 11.5px; line-height: 1.7; }
+.cs-shell .cs-linkBtn { text-decoration: none; }
 .cs-shell .cs-mainForm { display: flex; flex-direction: column; gap: 13px; }
 .cs-shell .cs-mainFormRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
 .cs-shell .cs-mainSwitches { display: flex; flex-wrap: wrap; gap: 10px 22px; }
-.cs-shell .cs-memoryItem .cs-mainButtons { margin-top: 0; flex-wrap: wrap; }
 @media (max-width: 860px) {
-  .cs-shell .cs-mainApprovalHead, .cs-shell .cs-mainJobHead, .cs-shell .cs-memoryHead { flex-direction: column; }
-  .cs-shell .cs-memoryHead .cs-mainButtons { justify-content: flex-start; }
-  .cs-shell .cs-mainMemToolbar { align-items: stretch; flex-direction: column; }
-  .cs-shell .cs-mainMemSearch { max-width: none; }
+  .cs-shell .cs-mainApprovalHead, .cs-shell .cs-mainJobHead { flex-direction: column; }
   .cs-shell .cs-mainFormRow { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

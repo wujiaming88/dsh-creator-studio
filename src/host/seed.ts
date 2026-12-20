@@ -333,7 +333,6 @@ export function builtinRoles(now: string): RoleProfile[] {
 
 export function createSeedData(now: string, _makeId?: IdFactory): StudioData {
   return {
-    version: 9,
     roles: builtinRoles(now),
     skills: [...builtinSkills(now), ...builtinGenerationSkills(now)],
     channels: builtinChannels(now),

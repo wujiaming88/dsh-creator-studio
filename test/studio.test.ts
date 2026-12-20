@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine, errorMessage } from '../src/host/studio';
@@ -15,6 +16,7 @@ import {
   type DeterministicAgentSessions,
 } from './deterministic-model';
 import { makeStudioFixture, type StudioFixture } from './support';
+import { mutateStudioDb, readStudioDb, writeStudioDb } from './sqlite-helpers';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -64,11 +66,12 @@ async function startBrief(f: StudioFixture, overrides: Record<string, unknown> =
   });
 }
 
-describe('StudioEngine v6 seed and persistence', () => {
-  it('seeds four domain roles, ten Skills (six editorial + four generation) and three channels with no legacy collections', async () => {
+describe('StudioEngine terminal SQLite seed and persistence', () => {
+  it('seeds four domain roles, ten Skills (six editorial + four generation) and three channels into SQLite with no legacy fields', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
-    expect(snapshot.version).toBe(9);
+    expect(snapshot).not.toHaveProperty('version');
+    expect(snapshot).not.toHaveProperty('memories');
     expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
     expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
     expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic')).toBe(true);
@@ -77,17 +80,29 @@ describe('StudioEngine v6 seed and persistence', () => {
     expect(snapshot.channels.map(channel => channel.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
     expect(snapshot).not.toHaveProperty('settings');
     expect(snapshot.creations).toEqual([]);
+    expect(snapshot.mainBot).toBeNull();
+    expect(snapshot.jobs).toEqual([]);
+    expect(snapshot.approvals).toEqual([]);
     expect(snapshot.executionCatalog?.environments[0].agents.length).toBeGreaterThan(0);
 
-    const saved = JSON.parse(await readFile(path.join(f.dir, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(9);
+    const saved = readStudioDb(f.dir);
+    expect(saved).not.toHaveProperty('version');
+    expect(saved).not.toHaveProperty('memories');
     expect(saved).not.toHaveProperty('settings');
+    expect(saved.roles).toHaveLength(4);
+    expect(saved.skills).toHaveLength(10);
+    expect(saved.channels).toHaveLength(3);
     expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
+    expect(saved.mainBot).toBeNull();
+    expect(saved.jobs).toEqual([]);
+    expect(saved.approvals).toEqual([]);
     expect(saved.executionCatalog).toBeUndefined();
     for (const retired of ['projects', 'workflows', 'runs', 'models', 'activities', 'exports', 'media', 'launches']) {
       expect(saved).not.toHaveProperty(retired);
     }
+    expect(existsSync(path.join(f.dir, 'studio.db'))).toBe(true);
+    expect(existsSync(path.join(f.dir, 'studio.json'))).toBe(false);
   });
 
   it('snapshots are isolated clones and a new engine reloads persisted state', async () => {
@@ -137,172 +152,153 @@ describe('StudioEngine v6 seed and persistence', () => {
     const root2 = await freshRoot();
     const defaultEngine = new StudioEngine({ rootDir: root2 });
     const snapshot = await defaultEngine.snapshot();
-    expect(snapshot.version).toBe(9);
+    expect(snapshot).not.toHaveProperty('version');
+    expect(snapshot).not.toHaveProperty('memories');
     expect(snapshot.roles.every(role => role.model === null)).toBe(true);
     expect(snapshot).not.toHaveProperty('settings');
   });
 
-  it('reports corrupt state with stable codes and rejects v5 data without migration', async () => {
-    const malformed = await freshRoot();
-    await writeFile(path.join(malformed, 'studio.json'), '{bad json', 'utf8');
-    await expect(new StudioEngine({ rootDir: malformed }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-
-    const oldRoot = await freshRoot();
-    await writeFile(path.join(oldRoot, 'studio.json'), JSON.stringify({ version: 5, roles: [], skills: [], channels: [], models: [], workflows: [], settings: { textModel: null }, projects: [], runs: [], activities: [], exports: [], media: [] }), 'utf8');
-    await expect(new StudioEngine({ rootDir: oldRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE', message: expect.stringContaining('结构不受支持') });
-
-    const unreadable = await freshRoot();
-    await mkdir(path.join(unreadable, 'studio.json'));
-    await expect(new StudioEngine({ rootDir: unreadable }).snapshot()).rejects.toMatchObject({ code: 'IO_ERROR' });
-  });
-
-  it('rejects structurally invalid v8 files across every collection', async () => {
+  it('ignores legacy studio.json (valid or malformed) and seeds the terminal studio.db directly', async () => {
     const now = '2026-03-03T08:00:00.000Z';
-    const valid = createSeedData(now);
-    const badVariants: any[] = [];
-    const push = (mutate: (draft: any) => void) => { const draft = structuredClone(valid as any); mutate(draft); badVariants.push(draft); };
-    const creation = (overrides: Record<string, unknown> = {}) => ({
-      id: 'c', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [],
-      briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now, ...overrides,
-    });
-    push(draft => { draft.version = 5; });
-    push(draft => { draft.roles = {}; });
-    push(draft => { delete draft.roles[0].description; });
-    push(draft => { draft.roles[0].skillIds = [42]; });
-    push(draft => { draft.roles[0].execution.agentId = 42; });
-    push(draft => { draft.roles[0].updatedAt = null; });
-    push(draft => { draft.skills = {}; });
-    push(draft => { draft.roles = [null]; });
-    push(draft => { draft.skills = [null]; });
-    push(draft => { draft.channels = [null]; });
-    push(draft => { draft.creations = [null]; });
-    push(draft => { draft.creations = [creation({ brief: 7 })]; });
-    push(draft => { draft.creations = [creation({ attachments: [null] })]; });
-    push(draft => { draft.creations = [creation({ attachments: [{ id: 'a' }] })]; });
-    push(draft => { draft.creationDraft = []; });
-    push(draft => { delete draft.skills[0].draftFiles; });
-    push(draft => { delete draft.skills[0].slug; });
-    push(draft => { draft.skills[0].versions[0].files = 'not-an-array'; });
-    push(draft => { delete draft.skills[0].versions[0].files; });
-    push(draft => { draft.skills[0].stableHistory = ['1']; });
-    push(draft => { draft.skills[0].versions[0].note = 7; });
-    push(draft => { draft.channels = {}; });
-    push(draft => { delete draft.channels[0].context; });
-    push(draft => { delete draft.channels[0].updatedAt; });
-    push(draft => { draft.creations = {}; });
-    push(draft => { draft.creations = [creation({ executionSessionId: 3 })]; });
-    push(draft => { draft.creations = [creation({ brief: { title: 't', content: 'x' } })]; });
-    push(draft => { draft.creations = [creation({ executedAt: 42 })]; });
-    push(draft => { draft.creations = [{ ...creation(), attachments: undefined }]; });
-    push(draft => { draft.creations = [creation({ completedAt: 42 })]; });
-    push(draft => { draft.creations = [creation({ archivedAt: 42 })]; });
-    push(draft => { draft.creations = [creation({ attachments: [{ id: 'a', kind: 'image', name: 'a.png', mediaType: 'image/png', uploadBytes: 1, createdAt: now }] })]; });
-    push(draft => { draft.creations = [creation({ attachments: [{ id: 'a', kind: 'file', name: 'a.txt', mediaType: 'text/plain', uploadBytes: 1, createdAt: now, file: { attachmentId: 1, name: 'a.txt', bytes: 1 } }] })]; });
-    push(draft => { draft.creationDraft = { idea: '草稿', roleId: null, channelIds: [], attachments: 'bad', createdAt: now, updatedAt: now }; });
-    push(draft => { draft.creationDraft = { idea: '草稿', roleId: null, channelIds: [42], attachments: [], createdAt: now, updatedAt: now }; });
-    push(draft => { delete draft.roles[0].model; });
-    push(draft => { draft.roles[0].model = {}; });
-    push(draft => { draft.roles[0].model = { provider: '', model: 'm', label: 'M' }; });
-    push(draft => { draft.roles[0].model = { provider: 'p', model: '', label: 'M' }; });
-    push(draft => { draft.roles[0].model = { provider: 'p', model: 'm', label: 7 }; });
-    push(draft => { draft.roles[0].model = { provider: 'p', model: 'm', label: 'M', reasoningEffort: 7 }; });
-    push(draft => { draft.roles[0].model = { provider: 'p', model: 'm', label: 'M', reasoningEffort: 'high', reasoningLabel: 7 }; });
-    badVariants.push(null);
-    for (const variant of badVariants) {
-      const root = await freshRoot();
-      await writeFile(path.join(root, 'studio.json'), JSON.stringify(variant), 'utf8');
-      await expect(new StudioEngine({ rootDir: root }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-    }
-  });
-
-  it('accepts optional creation fields and a null Bot model when loading valid state', async () => {
-    const now = '2026-03-03T08:00:00.000Z';
-    const data: any = createSeedData(now);
-    data.roles[0].model = null;
-    data.creations = [
-      { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
-      { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: null, executedAt: now },
-    ];
     const root = await freshRoot();
-    await writeFile(path.join(root, 'studio.json'), JSON.stringify(data), 'utf8');
-    const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
-    expect(snapshot.creations).toHaveLength(2);
-    expect(snapshot.roles[0].model).toBeNull();
-  });
-
-  it('upgrades v8 data once by adding the empty main Bot collections while preserving old data', async () => {
-    const now = '2026-03-03T08:00:00.000Z';
-    const seed: any = createSeedData(now);
+    const legacyFile = path.join(root, 'studio.json');
     const legacy = {
-      version: 8,
-      roles: seed.roles,
-      skills: seed.skills,
-      channels: seed.channels,
+      version: 9,
+      roles: [],
+      skills: [],
+      channels: [],
       creations: [{
-        id: 'legacy-creation', idea: '旧任务', roleId: seed.roles[0].id, roleName: seed.roles[0].name,
+        id: 'legacy-creation', idea: '旧任务', roleId: 'role-llm-research', roleName: '大模型研究',
         channelIds: [], channelNames: [], attachments: [], briefSessionId: 'legacy-session',
         briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now,
       }],
       creationDraft: null,
+      mainBot: null,
+      jobs: [],
+      approvals: [],
+      memories: [{ id: 'legacy-memory' }],
     };
-    const root = await freshRoot();
-    await writeFile(path.join(root, 'studio.json'), JSON.stringify(legacy), 'utf8');
+    await writeFile(legacyFile, JSON.stringify(legacy), 'utf8');
+
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
-    expect(snapshot.version).toBe(9);
-    expect(snapshot.roles).toHaveLength(4);
-    expect(snapshot.roles.every(role => role.model === null)).toBe(true);
-    expect(snapshot.roles.every(role => role.skillIds.length === 6 && !('model' in role.execution))).toBe(true);
-    expect(snapshot.mainBot).toBeNull();
+    expect(snapshot.roles.map(role => role.id)).toEqual(['role-llm-research', 'role-cloud-native', 'role-ai-product', 'role-software-architecture']);
+    expect(snapshot.skills).toHaveLength(10);
+    expect(snapshot.channels.map(channel => channel.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
+    expect(snapshot.creations).toEqual([]);
+    expect(snapshot).not.toHaveProperty('version');
+    expect(snapshot).not.toHaveProperty('memories');
     expect(snapshot.jobs).toEqual([]);
     expect(snapshot.approvals).toEqual([]);
-    expect(snapshot.creations[0].id).toBe('legacy-creation');
-    const saved = JSON.parse(await readFile(path.join(root, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(9);
-    expect(saved.roles.every((role: any) => role.model === null)).toBe(true);
-    expect(saved.mainBot).toBeNull();
-    expect(saved.jobs).toEqual([]);
-    expect(saved.approvals).toEqual([]);
-    const reloaded = await new StudioEngine({ rootDir: root }).snapshot();
-    expect(reloaded.roles.map(role => role.model)).toEqual(snapshot.roles.map(role => role.model));
-  });
 
-  it('rejects v7 and malformed v8 data without writing over the original file', async () => {
-    const now = '2026-03-03T08:00:00.000Z';
-    const seed: any = createSeedData(now);
-    const legacy = {
-      version: 7,
-      roles: seed.roles.map(({ model: _model, ...role }: any) => role),
-      skills: seed.skills,
-      channels: seed.channels,
-      settings: { textModel: null },
-      creations: [],
-      creationDraft: null,
-    };
-    const root = await freshRoot();
-    await writeFile(path.join(root, 'studio.json'), JSON.stringify(legacy), 'utf8');
-    await expect(new StudioEngine({ rootDir: root }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    expect(existsSync(path.join(root, 'studio.db'))).toBe(true);
+    const stored = readStudioDb(root);
+    expect(stored.creations).toEqual([]);
+    expect(stored.roles).toHaveLength(4);
+    const legacyAfter = JSON.parse(await readFile(legacyFile, 'utf8'));
+    expect(legacyAfter.creations[0].id).toBe('legacy-creation');
 
     const malformedRoot = await freshRoot();
-    await writeFile(path.join(malformedRoot, 'studio.json'), JSON.stringify({ ...legacy, settings: { textModel: { provider: 'only' } } }), 'utf8');
-    await expect(new StudioEngine({ rootDir: malformedRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-    const badV8Root = await freshRoot();
-    const badV8 = { ...legacy, version: 8, roles: [{ ...legacy.roles[0], model: { provider: 'only' } }] };
-    await writeFile(path.join(badV8Root, 'studio.json'), JSON.stringify(badV8), 'utf8');
-    await expect(new StudioEngine({ rootDir: badV8Root }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    await writeFile(path.join(malformedRoot, 'studio.json'), '{bad json', 'utf8');
+    const malformed = await new StudioEngine({ rootDir: malformedRoot }).snapshot();
+    expect(malformed.creations).toEqual([]);
+    expect(malformed.roles).toHaveLength(4);
   });
 
-  it('reports corrupt Skill stable pointers without mutating state', async () => {
+  it('reports corrupt database files and unopenable database paths with CORRUPT_STATE', async () => {
+    const corrupt = await freshRoot();
+    await writeFile(path.join(corrupt, 'studio.db'), 'this is not a SQLite database', 'utf8');
+    await expect(new StudioEngine({ rootDir: corrupt }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+
+    const unopenable = await freshRoot();
+    await mkdir(path.join(unopenable, 'studio.db'));
+    await expect(new StudioEngine({ rootDir: unopenable }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+  });
+
+  it('rejects terminal SQLite rows that violate the StudioData schema', async () => {
+    const now = '2026-03-03T08:00:00.000Z';
+    const data = createSeedData(now);
+    data.jobs = [{
+      id: 'job-corrupt', kind: 'brief', status: 'completed', title: '损坏任务',
+      mainSessionId: 'main-session', createdAt: now, updatedAt: now,
+    }];
+    data.approvals = [{
+      id: 'approval-corrupt', kind: 'publish', status: 'pending', title: '损坏确认卡',
+      detail: '内容', contentDigest: 'a'.repeat(64), createdAt: now,
+    }];
+    const variants: Array<{ name: string; corrupt: (root: string) => void }> = [
+      {
+        name: 'main_jobs.status',
+        corrupt: root => mutateStudioDb(root, database => {
+          database.sqlite.prepare('UPDATE main_jobs SET status = ? WHERE id = ?').run('not-a-job-status', 'job-corrupt');
+        }),
+      },
+      {
+        name: 'main_approvals.content_digest',
+        corrupt: root => mutateStudioDb(root, database => {
+          database.sqlite.prepare('UPDATE main_approvals SET content_digest = ? WHERE id = ?').run('not-a-digest', 'approval-corrupt');
+        }),
+      },
+      {
+        name: 'skills.versions',
+        corrupt: root => mutateStudioDb(root, database => {
+          database.sqlite.prepare('UPDATE skills SET versions = ? WHERE id = ?').run('{not json', 'skill-source-check');
+        }),
+      },
+    ];
+    for (const variant of variants) {
+      const root = await freshRoot();
+      writeStudioDb(root, structuredClone(data));
+      variant.corrupt(root);
+      await expect(new StudioEngine({ rootDir: root }).snapshot(), variant.name).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    }
+  });
+
+  it('round-trips optional creation fields and a null Bot model through SQLite', async () => {
+    const now = '2026-03-03T08:00:00.000Z';
+    const data = createSeedData(now);
+    data.roles[0].model = null;
+    data.roles[1].model = { provider: 'test', model: 'deterministic', label: '确定性模型' };
+    data.creations = [
+      { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
+      { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: 'researcher', executedAt: now },
+    ];
     const root = await freshRoot();
-    const data: any = createSeedData('2026-03-03T08:00:00.000Z');
+    writeStudioDb(root, data);
+
+    const stored = readStudioDb(root);
+    expect(stored.roles[0].model).toBeNull();
+    expect(stored.roles[1].model).toEqual({ provider: 'test', model: 'deterministic', label: '确定性模型' });
+    expect(stored.creations).toHaveLength(2);
+    expect(stored.creations[0]).not.toHaveProperty('executionSessionId');
+    expect(stored.creations[0]).not.toHaveProperty('executedAt');
+    expect(stored.creations[1]).toMatchObject({
+      brief: { title: 't', content: 'x', submittedAt: now },
+      executionSessionId: 'e', executionAgentPreset: 'researcher', executedAt: now,
+    });
+
+    const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
+    expect(snapshot.creations).toHaveLength(2);
+    expect(snapshot.roles[0].model).toBeNull();
+    expect(snapshot.roles[1].model).toEqual({ provider: 'test', model: 'deterministic', label: '确定性模型' });
+    expect(snapshot.creations[1]).toMatchObject({
+      brief: { title: 't', content: 'x', submittedAt: now },
+      executionSessionId: 'e', executionAgentPreset: 'researcher', executedAt: now,
+    });
+  });
+
+  it('reports corrupt Skill stable pointers without mutating SQLite state', async () => {
+    const root = await freshRoot();
+    const data = createSeedData('2026-03-03T08:00:00.000Z');
     data.skills[0].versions = [];
     data.skills[0].stableHistory = [1, 2];
-    await writeFile(path.join(root, 'studio.json'), JSON.stringify(data), 'utf8');
+    writeStudioDb(root, data);
     const engine = new StudioEngine({ rootDir: root });
     await expect(resultOf(engine, 'skill.publish', { skillId: data.skills[0].id })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
     await expect(resultOf(engine, 'skill.rollback', { skillId: data.skills[0].id })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
     const folder = makeSkillFolder('source-check', '更新', '# 更新\n\n- 内容。');
     await expect(resultOf(engine, 'skill.upload', { files: folder })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
     expect((await engine.snapshot()).skills[0].versions).toEqual([]);
+    expect(readStudioDb(root).skills[0].versions).toEqual([]);
   });
 
   it('reports execution catalog failures without breaking the snapshot', async () => {
@@ -366,7 +362,7 @@ describe('StudioEngine model, role and channel operations', () => {
       name: '  数据工程  ',
       description: '把数据平台的工程实践写清楚。',
       instructions: '你是数据工程领域的协作 Bot。',
-      skillIds: ['skill-source-check', 'skill-source-check', 'skill-review-gate', 42],
+      skillIds: ['skill-source-check', 'skill-source-check', 'skill-review-gate'],
       execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
     expect(created).toMatchObject({ revision: 1 });
@@ -386,6 +382,7 @@ describe('StudioEngine model, role and channel operations', () => {
     await resultOf(f.engine, 'role.save', { roleId: created.roleId, description: longDescription });
     expect((await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!.description).toHaveLength(160);
 
+    await expect(resultOf(f.engine, 'role.save', { name: '坏 Skill 类型', instructions: 'x', skillIds: ['skill-source-check', 42] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(resultOf(f.engine, 'role.save', { description: '缺名称' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(resultOf(f.engine, 'role.save', { name: '缺设定' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(resultOf(f.engine, 'role.save', { name: '坏 Skill', instructions: 'x', skillIds: ['missing'] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });

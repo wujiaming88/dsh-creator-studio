@@ -135,12 +135,12 @@ async function main(): Promise<void> {
 
     await measure('snapshot.read.large', 30, 200, () => engine.snapshot());
 
-    const stateSize = (await stat(path.join(rootDir, 'studio.json'))).size;
+    const stateSize = (await stat(path.join(rootDir, 'studio.db'))).size;
     const snapshot = await engine.snapshot();
 
     console.log('creator-studio local benchmark');
     console.log(`Node ${process.version} · ${process.platform}/${process.arch}`);
-    console.log(`dataset: ${snapshot.roles.length} roles · ${snapshot.skills.length} Skills · ${snapshot.channels.length} channels · ${snapshot.creations.length} creations · studio.json ${(stateSize / 1024).toFixed(1)} KiB`);
+    console.log(`dataset: ${snapshot.roles.length} roles · ${snapshot.skills.length} Skills · ${snapshot.channels.length} channels · ${snapshot.creations.length} creations · studio.db ${(stateSize / 1024).toFixed(1)} KiB`);
     console.log('operation              n     mean(ms)   p95(ms)   max(ms)  budget(ms)');
     for (const row of rows) {
       const pass = row.p95 <= row.budget;

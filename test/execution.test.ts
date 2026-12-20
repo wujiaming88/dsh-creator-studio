@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createDshExecutionBridge } from '../src/host/execution';
 import { StudioEngine } from '../src/host/studio';
-import { createSeedData } from '../src/host/seed';
 import { deterministicExecutionBridge, deterministicLlm } from './deterministic-model';
+import { readStudioDb } from './sqlite-helpers';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -101,9 +101,10 @@ describe('runtime execution catalog', () => {
     expect(snapshot.executionCatalog?.environments[0].defaultAgentId).toBe('writer');
     const response = await engine.dispatch({ type: 'role.save', payload: { roleId: 'role-llm-research', model: { provider: 'p', model: 'm', label: 'm' } } });
     expect(response.snapshot.executionCatalog?.defaultEnvironmentId).toBe('dsh');
-    const stored = JSON.parse(await readFile(path.join(dir, 'studio.json'), 'utf8'));
+    const stored = readStudioDb(dir);
     expect(stored.executionCatalog).toBeUndefined();
-    expect(stored.version).toBe(9);
+    expect(stored).not.toHaveProperty('version');
+    expect(stored).not.toHaveProperty('memories');
   });
 
   it('uses an unavailable DSH catalog when no bridge is wired or the bridge throws', async () => {
@@ -164,21 +165,8 @@ describe('role execution binding', () => {
     expect(role.skillIds).toEqual([]);
     expect(created.snapshot.roles).toHaveLength(before.roles.length + 1);
 
-    const stored = JSON.parse(await readFile(path.join(dir, 'studio.json'), 'utf8'));
-    expect(stored.roles.find((item: any) => item.name === '执行实验员').execution).toEqual({ environmentId: 'dsh', agentId: null });
+    const stored = readStudioDb(dir);
+    expect(stored.roles.find(item => item.name === '执行实验员')?.execution).toEqual({ environmentId: 'dsh', agentId: null });
   });
 
-  it('does not migrate older or partial data shapes', async () => {
-    const dir = await tempDir();
-    const old = createSeedData('2026-07-01T00:00:00.000Z', makeId) as any;
-    old.version = 3;
-    await writeFile(path.join(dir, 'studio.json'), JSON.stringify(old), 'utf8');
-    await expect(new StudioEngine({ rootDir: dir }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-
-    const partial = createSeedData('2026-07-01T00:00:00.000Z', makeId) as any;
-    delete partial.roles[0].execution;
-    const other = await tempDir();
-    await writeFile(path.join(other, 'studio.json'), JSON.stringify(partial), 'utf8');
-    await expect(new StudioEngine({ rootDir: other }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-  });
 });

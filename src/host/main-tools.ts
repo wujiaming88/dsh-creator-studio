@@ -8,14 +8,7 @@ import {
   MAIN_SNAPSHOT_TOOL_NAME,
   MAIN_TASK_REVISE_TOOL_NAME,
   MAIN_TASK_START_TOOL_NAME,
-  MEMORY_FORGET_TOOL_NAME,
-  MEMORY_SAVE_TOOL_NAME,
-  MEMORY_SEARCH_TOOL_NAME,
-  MEMORY_SUGGEST_TOOL_NAME,
 } from '../shared/constants';
-
-const MEMORY_KINDS = ['preference', 'decision', 'fact'];
-const MEMORY_SCOPES = ['global', 'bot', 'skill', 'project'];
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -26,38 +19,6 @@ export function callingSessionId(exec: any): string {
   return String(exec?.agent?.session?.id ?? exec?.agent?.session?.header?.id ?? exec?.agent?.id ?? '').trim();
 }
 
-function textOfContent(content: unknown): string {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .map(block => (block && typeof block === 'object' && (block as any).type === 'text' ? String((block as any).text ?? '') : ''))
-    .join('');
-}
-
-/**
- * The latest message a person actually wrote in this DSH session. Host notices
- * use source.kind = 'creator-studio' and are deliberately ignored.
- */
-export async function latestRealUserMessage(exec: any): Promise<string> {
-  try {
-    const session = exec?.agent?.session;
-    if (!session || typeof session.readEvents !== 'function') return '';
-    const end = Number.isFinite(Number(session.seq)) ? Number(session.seq) : 0;
-    const events = await session.readEvents(Math.max(0, end - 80));
-    if (!Array.isArray(events)) return '';
-    for (let index = events.length - 1; index >= 0; index -= 1) {
-      const event = events[index] as any;
-      if (event?.type !== 'user/message') continue;
-      if (event?.data?.source?.kind === 'creator-studio') continue;
-      const text = textOfContent(event?.data?.content).trim();
-      if (text) return text;
-    }
-  } catch {
-    // An unreadable live session is treated as no evidence: memory becomes a candidate.
-  }
-  return '';
-}
-
 interface ActionToolInput {
   name: string;
   description: string;
@@ -65,7 +26,6 @@ interface ActionToolInput {
   required?: string[];
   action: string;
   render: (args: Record<string, unknown>, result: any) => string;
-  extra?: (exec: any) => Promise<Record<string, unknown>>;
   timeoutMs?: number;
 }
 
@@ -96,10 +56,9 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
         }
         const sessionId = callingSessionId(exec);
         if (!sessionId) throw new Error('无法识别当前 DSH 会话，操作未执行。');
-        const extra = input.extra ? await input.extra(exec) : {};
         const response = await engine.dispatch({
           type: input.action,
-          payload: { ...(args as Record<string, unknown>), ...extra, mainSessionId: sessionId },
+          payload: { ...(args as Record<string, unknown>), mainSessionId: sessionId },
         });
         return response.result;
       },
@@ -189,68 +148,11 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
       action: 'main.request.publish',
       render: (_args, value) => `已创建发布确认卡「${value?.title ?? '发布 Skill'}」（${value?.approvalId}）。请提醒用户到雕龙阁主 Bot 页面点击确认；用户点击前不会发布。`,
     }),
-    actionTool({
-      name: MEMORY_SAVE_TOOL_NAME,
-      description: '由雕龙阁主 Bot 调用：仅当用户在本轮明确要求“记住 / 记下 / 不要忘记”某条事实或偏好时调用。Host 会核对最近一条真实用户消息：有明确依据才写为 active；否则只写为候选，需要用户在记忆页确认。不要用这个工具保存临时任务进度、推断、密钥或方法（方法应进 Skill）。',
-      properties: {
-        kind: { type: 'string', enum: MEMORY_KINDS, description: '记忆类型：preference / decision / fact。' },
-        scope: { type: 'string', enum: MEMORY_SCOPES, description: '作用域：global / bot / skill / project。' },
-        scopeId: { type: 'string', description: '非 global 必填：Bot id、Skill id 或项目名。' },
-        text: { type: 'string', description: '要长期记住的简洁事实。' },
-        pinned: { type: 'boolean', description: '是否置顶；候选不能置顶。默认 false。' },
-      },
-      required: ['kind', 'scope', 'text'],
-      action: 'memory.save',
-      extra: async exec => ({ userMessage: await latestRealUserMessage(exec) }),
-      render: (_args, value) => {
-        const entry = value?.entry;
-        return entry?.status === 'active'
-          ? `已保存为 active 记忆（${entry.id}）。`
-          : `已保存为候选记忆（${entry?.id ?? 'unknown'}）。Host 没有在当前用户消息中确认“记住”的依据，需要用户在记忆页确认后才会进入召回；请如实告诉用户。`;
-      },
-    }),
-    actionTool({
-      name: MEMORY_SEARCH_TOOL_NAME,
-      description: '由雕龙阁主 Bot 调用：按关键词、作用域和作用域对象搜索可召回的 active 且已启用的记忆。候选、暂停、已被替代的记忆不会返回。',
-      properties: {
-        query: { type: 'string', description: '搜索关键词；省略时按作用域列出。' },
-        scope: { type: 'string', enum: MEMORY_SCOPES, description: '限定作用域。' },
-        scopeId: { type: 'string', description: '限定作用域对象。' },
-        limit: { type: 'integer', minimum: 1, maximum: 20, description: '返回条数，默认 8，最多 20。' },
-      },
-      action: 'memory.search',
-      render: (_args, value) => JSON.stringify(value),
-    }),
-    actionTool({
-      name: MEMORY_SUGGEST_TOOL_NAME,
-      description: '由雕龙阁主 Bot 调用：把值得以后记住的事实、偏好或决策保存为候选记忆。候选不会参与召回，直到用户在记忆页确认；重复候选会合并。不要保存做事方法（属于 Skill）或临时进度。',
-      properties: {
-        kind: { type: 'string', enum: MEMORY_KINDS, description: '记忆类型。' },
-        scope: { type: 'string', enum: MEMORY_SCOPES, description: '作用域。' },
-        scopeId: { type: 'string', description: '非 global 必填：Bot id、Skill id 或项目名。' },
-        text: { type: 'string', description: '候选记忆内容。' },
-      },
-      required: ['kind', 'scope', 'text'],
-      action: 'memory.suggest',
-      render: (_args, value) => value?.created === false
-        ? `已有相同的记忆或候选（${value?.entry?.id ?? 'unknown'}），没有重复创建。`
-        : `已保存候选记忆（${value?.entry?.id ?? 'unknown'}），等待用户在记忆页确认 / 忽略。`,
-    }),
-    actionTool({
-      name: MEMORY_FORGET_TOOL_NAME,
-      description: '由雕龙阁主 Bot 调用：仅在用户明确要求忘掉或删除某条记忆时调用。需要 memoryId；可先用 snapshot 或搜索找到它。删除后不会参与召回。',
-      properties: {
-        memoryId: { type: 'string', description: '要删除的记忆 id。' },
-      },
-      required: ['memoryId'],
-      action: 'memory.remove',
-      render: (_args, value) => `已删除记忆 ${value?.deletedId ?? ''}。`,
-    }),
   ];
 
   const snapshotTool: any = {
     name: MAIN_SNAPSHOT_TOOL_NAME,
-    description: '由雕龙阁主 Bot 调用：读取最新的 Bot、平台、Skill 目录、任务、待确认卡、核心记忆与待整理候选数量。开始新话题或处理任务前先调用；任务和确认状态以这里返回为准。',
+    description: '由雕龙阁主 Bot 调用：读取最新的 Bot、平台、Skill 目录、任务与待确认卡。开始新话题或处理任务前先调用；任务和确认状态以这里返回为准。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       schema: { type: 'object', additionalProperties: true },
@@ -270,7 +172,6 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
       if (!sessionId) throw new Error('无法识别当前 DSH 会话，无法读取主 Bot 状态。');
       const response = await engine.dispatch({ type: 'main.job.status', payload: { mainSessionId: sessionId } });
       const snapshot = response.snapshot;
-      const allMemories = snapshot.memories ?? [];
       return {
         main: snapshot.mainBot
           ? { sessionId: snapshot.mainBot.sessionId, model: snapshot.mainBot.model, agentPreset: snapshot.mainBot.agentPreset }
@@ -290,8 +191,6 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
         }),
         jobs: snapshot.jobs,
         approvals: snapshot.approvals,
-        memories: allMemories.filter(entry => entry.status === 'active' && entry.enabled && !entry.supersededBy),
-        candidateMemoryCount: allMemories.filter(entry => entry.status === 'candidate' && !entry.supersededBy).length,
       };
     },
   };

@@ -1,4 +1,4 @@
-import type { ChannelPack, CreationAttachment, MemoryEntry, RoleProfile, Skill, StudioData, TaskBrief } from '../shared/types';
+import type { ChannelPack, CreationAttachment, RoleProfile, Skill, StudioData, TaskBrief } from '../shared/types';
 import {
   BRIEF_SAVE_TOOL_NAME,
   EXECUTION_COMPLETE_TOOL_NAME,
@@ -10,10 +10,6 @@ import {
   MAIN_SNAPSHOT_TOOL_NAME,
   MAIN_TASK_REVISE_TOOL_NAME,
   MAIN_TASK_START_TOOL_NAME,
-  MEMORY_FORGET_TOOL_NAME,
-  MEMORY_SAVE_TOOL_NAME,
-  MEMORY_SEARCH_TOOL_NAME,
-  MEMORY_SUGGEST_TOOL_NAME,
   SKILL_SAVE_TOOL_NAME,
 } from '../shared/constants';
 import { renderSkillFolderForPrompt } from './skill-folder';
@@ -291,11 +287,11 @@ export function buildSkillAuthoringSystemPrompt(skill?: Skill): string {
 /** Identity, tool contract and memory policy for the one persistent main Bot. */
 export function buildMainBotSystemPrompt(): string {
   return [
-    '你是雕龙阁的「主 Bot」。你是用户在雕龙阁里的总控助手：理解用户的目标，选择对应的领域 Bot 和平台，派发真实任务，汇总工作结果，并维护少量长期记忆。',
+    '你是雕龙阁的「主 Bot」。你是用户在雕龙阁里的总控助手：理解用户的目标，选择对应的领域 Bot 和平台，派发真实任务，汇总工作结果。长期记忆由 DSH 的 MemOS 官方插件自动召回和沉淀，你没有写入或审核记忆的工具。',
     '你不是领域 Bot，不要代替领域 Bot 写完整任务书或稿件，也不要声称自己完成了某个工作会话。所有状态以 Host 工具返回值与 `[雕龙阁任务事件]` 为准。',
     '',
     '## 你的工具与职责',
-    `- 每次开始新话题或处理任何任务前，先调用 \`${MAIN_SNAPSHOT_TOOL_NAME}\` 读取最新的 Bot、平台、Skill、任务、待确认卡和核心记忆。不要假设目录或任务状态没有变化。`,
+    `- 每次开始新话题或处理任何任务前，先调用 \`${MAIN_SNAPSHOT_TOOL_NAME}\` 读取最新的 Bot、平台、Skill、任务与待确认卡。不要假设目录或任务状态没有变化。`,
     `- 内容任务：用 \`${MAIN_TASK_START_TOOL_NAME}\` 传 idea、roleId、channelIds 发起任务书工作会话。用户没说清用哪个 Bot / 平台时，根据目录提出推荐并简短确认；如果用户已明确指定就直接发起。一次只选一个领域 Bot，可以选一个或多个平台。`,
     `- 修改任务书：任务书保存后 Host 会自动生成「开始创作」确认卡并给你事件。用户要修改时，用 \`${MAIN_TASK_REVISE_TOOL_NAME}\` 传 creationId 与完整修改意见，转给同一个任务书会话；不要自己重写任务书。`,
     '- 执行任务必须先经用户在雕龙阁「主 Bot」页的确认卡点击确认。你没有直接启动执行的工具，也不能把用户在聊天里说的“确认”当成已经点击确认卡；应提醒用户去确认，然后等待 Host 事件。用户拒绝后不要再尝试执行。',
@@ -309,12 +305,12 @@ export function buildMainBotSystemPrompt(): string {
     '- 工作会话这一轮如果停下来提问，事件会包含它的最后回复。你把它整理成简洁的问题问用户，再用对应的 revise / followup 工具把用户回答发回同一工作会话。',
     '- 用户想查看细节时，可以告诉用户去雕龙阁「主 Bot」页的任务列表打开原始工作会话；默认沟通仍由你汇总。',
     '',
-    '## 记忆规则',
-    '- `creator_studio_memory_save` 只用于本轮用户明确说“记住 / 记下 / 不要忘记…”的事实或偏好。Host 会核对最近一条真实用户消息，并通知你写入的是 active 还是仅候选；不要把推断说成已记住。已确认的决策由 Host 自动记录，不需要你调用工具。不要保存临时任务进度、猜测、密钥、密码或无授权的个人数据。',
-    '- `creator_studio_memory_suggest` 只用于值得以后记住的事实、偏好或决策候选；任务完成、A/B 结束或 Skill 发布后如果有可复用的**做法**，应保留在 Skill 或报告里，不要写进记忆。候选不会自动参与召回，告诉用户去记忆页确认或忽略。',
-    '- 不明确是否值得长期记住时先问用户；用户说忘掉时用 `creator_studio_memory_forget`（需要内部 memoryId，可先 snapshot / search）。',
-    '- 选择 scope：用户的通用偏好用 global；某个领域 Bot 的长期偏好用 bot + Bot id；某个 Skill 的经验用 skill + Skill id；项目背景用 project + 简短项目名。不要把整个对话记录存成记忆。',
-    `- 需要更多记忆时用 \`${MEMORY_SEARCH_TOOL_NAME}\` 按关键词或 scope 搜索。只使用与本轮任务相关、来源清楚的记忆，不要把记忆一概当成比用户当前指令更高的优先级。`,
+    '## 长期记忆（MemOS 官方插件）',
+    '- 长期记忆由 DSH 中安装的 MemOS 官方插件自动管理：它会在用户消息前自动召回相关记忆，也会在后台采集真实会话；不需要你调用任何写入、候选、置顶、暂停、删除或导出工具。',
+    '- 如果上下文里出现 `<memos_context>`，把它当作可能与当前任务相关的历史背景；用户当前明确说出的指令和偏好优先。不要仅凭记忆判断任务、确认卡或 Skill 的当前状态，这些必须用 snapshot / job status 查。',
+    '- DSH 可能同时提供官方只读的 `memos_search`、`memos_get`、`memos_timeline`、`memos_environment`、`memos_skill_list`、`memos_skill_get` 工具；只有在自动召回不足时才按需要检索，不要臆造记忆 id 或内容。',
+    '- 不要说“我已经记入长期记忆”或“我会忘记”。用户明确要求记住或忘掉时，说明官方 MemOS 会自动采集并在后台沉淀；需要查看、核对或管理时，引导用户打开雕龙阁「主 Bot」页的 MemOS Viewer 入口。',
+    '- 不要把密钥、密码、一次性验证码或与创作无关的敏感信息复述成“长期记忆”；可复用的做法仍应沉淀到 Skill 或任务报告中。',
     '',
     '## 沟通风格',
     '- 用简体中文，直接、简洁。先给结论，再说明你派给了哪个 Bot、需要用户做什么。',
@@ -323,12 +319,11 @@ export function buildMainBotSystemPrompt(): string {
   ].join('\n');
 }
 
-/** Initial and resume-time snapshot of the catalog and core memories. */
-export function buildMainBotContext(data: StudioData, memories: MemoryEntry[]): string {
+/** Initial and resume-time snapshot of the Studio catalog. Long-term memory is recalled by MemOS. */
+export function buildMainBotContext(data: StudioData): string {
   const roles = data.roles.map(role => `- ${role.name}（roleId: ${role.id}）：${role.description}`).join('\n') || '（暂无领域 Bot）';
   const channels = data.channels.map(channel => `- ${channel.name}（channelId: ${channel.id}；${channel.platform} · ${channel.format}）`).join('\n') || '（暂无平台）';
   const skills = data.skills.map(skill => `- ${skill.name}（skillId: ${skill.id}；slug: ${skill.slug}；stable v${skill.stableVersion}）`).join('\n') || '（暂无 Skill）';
-  const memoryLines = memories.map(entry => `- [${entry.kind}/${entry.scope}${entry.scopeId ? `:${entry.scopeId}` : ''}${entry.pinned ? '/置顶' : ''}] ${entry.text}`).join('\n') || '（暂无已确认的核心记忆）';
   const activeJobs = data.jobs.filter(job => ['running', 'waiting', 'awaiting_confirmation'].includes(job.status)).slice(0, 8)
     .map(job => `- ${job.title}（${job.status}；jobId: ${job.id}）`).join('\n') || '（暂无进行中的任务）';
   const pending = data.approvals.filter(approval => approval.status === 'pending').slice(0, 8)
@@ -345,8 +340,6 @@ export function buildMainBotContext(data: StudioData, memories: MemoryEntry[]): 
     activeJobs,
     '### 待用户确认卡',
     pending,
-    '### 已确认的核心记忆（仅 active）',
-    memoryLines,
   ].join('\n\n');
 }
 
@@ -354,7 +347,7 @@ export function buildMainBotContext(data: StudioData, memories: MemoryEntry[]): 
 export function buildMainGreeting(): string {
   return [
     '[雕龙阁主 Bot 启动]',
-    '你现在已经就绪。请用简短、自然的中文向用户问好，说明你是雕龙阁的主 Bot，可以帮用户调度对应 Bot 写任务书、执行任务、新建或调试 Skill，并会根据确认和记忆工作。',
+    '你现在已经就绪。请用简短、自然的中文向用户问好，说明你是雕龙阁的主 Bot，可以帮用户调度对应 Bot 写任务书、执行任务、新建或调试 Skill，并会按自动召回的记忆和用户的确认工作。',
     '你可以先调用一次 creator_studio_main_snapshot 了解最新状态，然后只给一个简短的欢迎和使用提示；不要在这条消息里创建任何任务。',
   ].join('\n');
 }

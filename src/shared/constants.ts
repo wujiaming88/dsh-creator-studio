@@ -1,5 +1,8 @@
 export const PLUGIN_ID = '@wujiaming88/dsh-creator-studio';
 export const STUDIO_API_PREFIX = '/creator-studio/api';
+
+/** Official MemOS local Viewer default loopback address. */
+export const MEMOS_VIEWER_URL = 'http://127.0.0.1:18801';
 export const PRODUCT_NAME = '雕龙阁';
 export const PRODUCT_NAME_EN = 'Creator Studio';
 export const DSH_ENVIRONMENT_ID = 'dsh';
@@ -18,9 +21,5 @@ export const MAIN_SKILL_START_TOOL_NAME = 'creator_studio_main_skill_start';
 export const MAIN_SKILL_FOLLOWUP_TOOL_NAME = 'creator_studio_main_skill_followup';
 export const MAIN_SKILL_COMPARE_TOOL_NAME = 'creator_studio_main_skill_compare';
 export const MAIN_REQUEST_PUBLISH_TOOL_NAME = 'creator_studio_main_request_publish';
-export const MEMORY_SAVE_TOOL_NAME = 'creator_studio_memory_save';
-export const MEMORY_SEARCH_TOOL_NAME = 'creator_studio_memory_search';
-export const MEMORY_SUGGEST_TOOL_NAME = 'creator_studio_memory_suggest';
-export const MEMORY_FORGET_TOOL_NAME = 'creator_studio_memory_forget';
 export const MAX_CREATION_ATTACHMENTS = 8;
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;

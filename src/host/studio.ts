@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
   ActionRequest,
@@ -12,8 +12,6 @@ import type {
   MainApproval,
   MainBotState,
   MainJob,
-  MainJobKind,
-  MemoryEntry,
   RoleProfile,
   Skill,
   SkillFile,
@@ -35,7 +33,9 @@ import {
   SkillFolderError,
 } from './skill-folder';
 import { DSH_ENVIRONMENT_ID, MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS } from '../shared/constants';
-import { MemoryError, MemoryStore, hasExplicitRememberCue } from './memory';
+import { StudioDatabase } from './db/studio-db';
+import { studioDataSchema } from '../shared/schemas';
+import { actionPayloadSchemas } from '../shared/action-schemas';
 import {
   buildMainBotContext,
   buildMainBotSystemPrompt,
@@ -102,224 +102,6 @@ function recordShape(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-function validSkill(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.id === 'string' && typeof item.slug === 'string'
-    && typeof item.name === 'string' && typeof item.description === 'string'
-    && typeof item.category === 'string' && typeof item.icon === 'string' && typeof item.color === 'string'
-    && validSkillFiles(item.draftFiles) && typeof item.stableVersion === 'number'
-    && Array.isArray(item.stableHistory) && item.stableHistory.every((version: unknown) => typeof version === 'number')
-    && Array.isArray(item.versions) && item.versions.every((version: unknown) => {
-      const row = recordShape(version);
-      return Boolean(row) && typeof row!.version === 'number' && validSkillFiles(row!.files)
-        && typeof row!.note === 'string' && typeof row!.createdAt === 'string';
-    })
-    && typeof item.updatedAt === 'string'
-  );
-}
-
-function validSkillFiles(value: unknown): value is SkillFile[] {
-  return Array.isArray(value) && value.every(file => {
-    const item = recordShape(file);
-    return Boolean(item) && typeof item!.path === 'string' && typeof item!.content === 'string';
-  });
-}
-
-function validModelSelection(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.provider === 'string' && item.provider.length > 0
-    && typeof item.model === 'string' && item.model.length > 0
-    && typeof item.label === 'string'
-    && (item.reasoningEffort === undefined || typeof item.reasoningEffort === 'string')
-    && (item.reasoningLabel === undefined || typeof item.reasoningLabel === 'string')
-  );
-}
-
-function validRole(value: unknown, requireModel = true): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  const execution = recordShape(item.execution);
-  return (
-    typeof item.id === 'string' && typeof item.name === 'string' && typeof item.description === 'string'
-    && typeof item.instructions === 'string' && Array.isArray(item.skillIds)
-    && item.skillIds.every((id: unknown) => typeof id === 'string')
-    && typeof item.revision === 'number' && typeof item.updatedAt === 'string'
-    && Boolean(execution) && typeof execution!.environmentId === 'string'
-    && (execution!.agentId === null || typeof execution!.agentId === 'string')
-    && (!requireModel || item.model === null || validModelSelection(item.model))
-  );
-}
-
-function validChannel(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.id === 'string' && typeof item.name === 'string' && typeof item.platform === 'string'
-    && typeof item.format === 'string' && typeof item.color === 'string' && typeof item.context === 'string'
-    && typeof item.revision === 'number' && typeof item.updatedAt === 'string'
-  );
-}
-
-function validBrief(value: unknown): boolean {
-  if (value === null) return true;
-  const item = recordShape(value);
-  if (!item) return false;
-  return typeof item.title === 'string' && typeof item.content === 'string' && typeof item.submittedAt === 'string';
-}
-
-function validCreationAttachment(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  const base = (
-    typeof item.id === 'string' && typeof item.name === 'string'
-    && typeof item.mediaType === 'string' && typeof item.uploadBytes === 'number'
-    && item.uploadBytes >= 0 && typeof item.createdAt === 'string'
-    && (item.kind === 'image' || item.kind === 'file')
-  );
-  if (!base) return false;
-  if (item.kind === 'image') {
-    const image = recordShape(item.image);
-    if (!image) return false;
-    const dims = recordShape(image.originalDimensions);
-    return (
-      typeof image.attachmentId === 'string' && typeof image.mediaType === 'string'
-      && typeof image.bytes === 'number' && typeof image.width === 'number' && typeof image.height === 'number'
-      && (image.name === undefined || typeof image.name === 'string')
-      && (image.originalDimensions === undefined || (typeof dims?.width === 'number' && typeof dims?.height === 'number'))
-    );
-  }
-  const file = recordShape(item.file);
-  return Boolean(file)
-    && typeof file!.attachmentId === 'string' && typeof file!.name === 'string' && typeof file!.bytes === 'number';
-}
-
-function validCreationDraft(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.idea === 'string'
-    && (item.roleId === null || typeof item.roleId === 'string')
-    && Array.isArray(item.channelIds) && item.channelIds.every(id => typeof id === 'string')
-    && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment)
-    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string'
-  );
-}
-
-function validCreation(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.id === 'string' && typeof item.idea === 'string'
-    && typeof item.roleId === 'string' && typeof item.roleName === 'string'
-    && Array.isArray(item.channelIds) && item.channelIds.every((id: unknown) => typeof id === 'string')
-    && Array.isArray(item.channelNames) && item.channelNames.every((name: unknown) => typeof name === 'string')
-    && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment)
-    && typeof item.briefSessionId === 'string'
-    && (item.briefAgentPreset === null || typeof item.briefAgentPreset === 'string')
-    && validBrief(item.brief)
-    && (item.executionSessionId === undefined || typeof item.executionSessionId === 'string')
-    && (item.executionAgentPreset === undefined || item.executionAgentPreset === null || typeof item.executionAgentPreset === 'string')
-    && (item.executedAt === undefined || typeof item.executedAt === 'string')
-    && (item.completedAt === undefined || typeof item.completedAt === 'string')
-    && (item.archivedAt === undefined || typeof item.archivedAt === 'string')
-    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string'
-  );
-}
-
-const MAIN_JOB_KINDS: MainJobKind[] = ['brief', 'execution', 'skill_authoring', 'skill_iteration', 'skill_compare'];
-const MAIN_JOB_STATUSES = ['running', 'waiting', 'awaiting_confirmation', 'completed', 'failed', 'interrupted'];
-const MAIN_APPROVAL_KINDS = ['execute', 'publish'];
-const MAIN_APPROVAL_STATUSES = ['pending', 'approved', 'rejected', 'superseded'];
-
-function validMainBot(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.sessionId === 'string' && item.sessionId.length > 0
-    && (item.agentPreset === null || typeof item.agentPreset === 'string')
-    && (item.model === null || validModelSelection(item.model))
-    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string'
-  );
-}
-
-function validMainJob(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.id === 'string' && item.id.length > 0
-    && MAIN_JOB_KINDS.includes(item.kind as MainJobKind)
-    && MAIN_JOB_STATUSES.includes(item.status as string)
-    && typeof item.title === 'string' && typeof item.mainSessionId === 'string'
-    && ['workerSessionId', 'creationId', 'roleId', 'roleName', 'skillId', 'skillName', 'summary', 'error', 'lastEvent', 'completedAt']
-      .every(key => item[key] === undefined || typeof item[key] === 'string')
-    && (item.compare === undefined || item.compare !== null)
-    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string'
-  );
-}
-
-function validMainApproval(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    typeof item.id === 'string' && item.id.length > 0
-    && MAIN_APPROVAL_KINDS.includes(item.kind as string)
-    && MAIN_APPROVAL_STATUSES.includes(item.status as string)
-    && typeof item.title === 'string' && typeof item.detail === 'string'
-    && typeof item.contentDigest === 'string' && /^[a-f0-9]{64}$/.test(item.contentDigest)
-    && ['creationId', 'skillId', 'jobId', 'decidedAt'].every(key => item[key] === undefined || typeof item[key] === 'string')
-    && typeof item.createdAt === 'string'
-  );
-}
-
-function validLegacyCollections(item: Record<string, unknown>): boolean {
-  return (
-    Array.isArray(item.roles) && item.roles.every((role: unknown) => validRole(role, true))
-    && Array.isArray(item.skills) && item.skills.every(validSkill)
-    && Array.isArray(item.channels) && item.channels.every(validChannel)
-    && Array.isArray(item.creations) && item.creations.every(validCreation)
-    && (item.creationDraft === null || validCreationDraft(item.creationDraft))
-  );
-}
-
-function isStudioData(value: unknown): boolean {
-  const item = recordShape(value);
-  if (!item) return false;
-  return (
-    item.version === 9
-    && validLegacyCollections(item)
-    && (item.mainBot === null || validMainBot(item.mainBot))
-    && Array.isArray(item.jobs) && item.jobs.every(validMainJob)
-    && Array.isArray(item.approvals) && item.approvals.every(validMainApproval)
-  );
-}
-
-/** v8 had the four collections + draft; v9 adds the main Bot session, jobs and approvals. */
-function isLegacyV8Data(value: unknown): boolean {
-  const item = recordShape(value);
-  return Boolean(item) && item!.version === 8 && validLegacyCollections(item!);
-}
-
-function upgradeLegacyV8(value: unknown): StudioData | null {
-  if (!isLegacyV8Data(value)) return null;
-  const legacy = value as Record<string, any>;
-  const upgraded = {
-    version: 9,
-    roles: legacy.roles,
-    skills: legacy.skills,
-    channels: legacy.channels,
-    creations: legacy.creations,
-    mainBot: null,
-    jobs: [],
-    approvals: [],
-    creationDraft: legacy.creationDraft,
-  };
-  return isStudioData(upgraded) ? upgraded as StudioData : null;
-}
-
 function parseRoleModel(value: unknown): TextModelSelection | null {
   if (value === null || value === undefined) return null;
   const item = recordShape(value);
@@ -380,14 +162,13 @@ function skillDraftDigest(skill: Pick<Skill, 'draftFiles'>): string {
 
 export class StudioEngine {
   readonly rootDir: string;
-  readonly stateFile: string;
   private readonly clock: () => number;
   private readonly makeId: IdFactory;
   private readonly llm: LlmBridge | null;
   private readonly agentSessions: AgentSessionBridge | null;
   private readonly execution: ExecutionBridge | null;
   private readonly attachmentStore: AttachmentBridge | null;
-  private readonly memoryStore: MemoryStore;
+  private database: StudioDatabase | null = null;
   private notices: string[] = [];
   private readonly watchGeneration = new Map<string, number>();
   private readonly background = new Set<Promise<void>>();
@@ -397,18 +178,12 @@ export class StudioEngine {
 
   constructor(options: StudioEngineOptions) {
     this.rootDir = options.rootDir;
-    this.stateFile = path.join(options.rootDir, 'studio.json');
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
     this.agentSessions = options.agentSessions ?? null;
     this.execution = options.execution ?? null;
     this.attachmentStore = options.attachments ?? null;
-    this.memoryStore = new MemoryStore({
-      rootDir: options.rootDir,
-      ...(options.now ? { now: options.now } : {}),
-      ...(options.makeId ? { makeId: options.makeId } : {}),
-    });
   }
 
   private now(): string {
@@ -422,37 +197,33 @@ export class StudioEngine {
   }
 
   private async load(): Promise<void> {
-    await mkdir(this.rootDir, { recursive: true });
+    let database: StudioDatabase;
     try {
-      await this.memoryStore.init();
+      database = new StudioDatabase(this.rootDir);
     } catch (error) {
-      if (error instanceof MemoryError) throw new StudioError(error.message, error.code);
-      throw new StudioError(`读取本地记忆失败：${(error as Error).message}`, 'IO_ERROR');
+      throw new StudioError(`无法打开本地数据库：${(error as Error).message}`, 'CORRUPT_STATE');
     }
-    try {
-      const raw = await readFile(this.stateFile, 'utf8');
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        throw new StudioError('本地数据文件不是有效的 JSON。', 'CORRUPT_STATE');
-      }
-      const upgraded = isStudioData(parsed) ? parsed as StudioData : upgradeLegacyV8(parsed);
-      if (!upgraded) throw new StudioError('本地数据文件结构不受支持，请备份后重置数据。', 'CORRUPT_STATE');
-      const migrated = (parsed as { version?: unknown })?.version === 8;
-      let changed = this.ensureGenerationSkills(upgraded);
-      const recovered = this.markInterruptedJobs(upgraded);
-      if (migrated || changed || recovered) await this.persist(upgraded);
-      this.data = upgraded;
-    } catch (error) {
-      if (error instanceof StudioError) throw error;
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw new StudioError(`读取本地数据失败：${(error as Error).message}`, 'IO_ERROR');
-      }
+    this.database = database;
+    if (database.fresh) {
       const seeded = createSeedData(this.now(), this.makeId);
-      await this.persist(seeded);
+      database.write(seeded);
       this.data = seeded;
+      return;
     }
+    let stored: StudioData;
+    try {
+      stored = database.read();
+    } catch (error) {
+      throw new StudioError(`本地数据库结构无效：${(error as Error).message}`, 'CORRUPT_STATE');
+    }
+    try {
+      const changed = this.ensureGenerationSkills(stored);
+      const recovered = this.markInterruptedJobs(stored);
+      if (changed || recovered) await this.persist(stored);
+    } catch (error) {
+      throw new StudioError(`本地数据库无法保存：${(error as Error).message}`, 'IO_ERROR');
+    }
+    this.data = stored;
   }
 
   /**
@@ -473,10 +244,8 @@ export class StudioEngine {
   }
 
   private async persist(data: StudioData): Promise<void> {
-    await mkdir(this.rootDir, { recursive: true });
-    const temp = `${this.stateFile}.${process.pid}.tmp`;
-    await writeFile(temp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-    await rename(temp, this.stateFile);
+    if (!this.database) throw new StudioError('本地数据库尚未初始化。', 'INVALID_STATE');
+    this.database.write(data);
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -498,7 +267,6 @@ export class StudioEngine {
     return {
       ...clone(data),
       executionCatalog: await this.executionCatalog(),
-      memories: this.memoryStore.list(),
     };
   }
 
@@ -515,7 +283,17 @@ export class StudioEngine {
       this.notices = [];
       let result: unknown;
       try {
-        result = await this.applyAction(next, action.type, record(action.payload));
+        const rawPayload = record(action.payload);
+        const payloadSchema = actionPayloadSchemas[action.type];
+        let payload = rawPayload;
+        if (payloadSchema) {
+          const parsed = payloadSchema.safeParse(rawPayload);
+          if (!parsed.success) {
+            throw new StudioError(`操作参数格式不正确：${parsed.error.issues[0]?.message ?? '未知字段'}`, 'VALIDATION_ERROR');
+          }
+          payload = parsed.data;
+        }
+        result = await this.applyAction(next, action.type, payload);
         await this.persist(next);
         this.data = next;
       } catch (error) {
@@ -641,22 +419,6 @@ export class StudioEngine {
         return this.mainRequestPublish(data, payload);
       case 'main.approval.decide':
         return this.decideMainApproval(data, payload);
-      case 'memory.save':
-        return this.memorySave(data, payload);
-      case 'memory.update':
-        return this.memoryUpdate(data, payload);
-      case 'memory.remove':
-        return this.memoryRemove(data, payload);
-      case 'memory.confirm':
-        return this.memoryConfirm(data, payload);
-      case 'memory.search':
-        return this.memorySearch(payload);
-      case 'memory.suggest':
-        return this.memorySuggest(data, payload);
-      case 'memory.export':
-        return { export: this.memoryStore.exportData() };
-      case 'memory.import':
-        return this.memoryImport(payload);
       default:
         throw new StudioError(`未知操作：${type}`, 'UNKNOWN_ACTION');
     }
@@ -1428,7 +1190,7 @@ export class StudioEngine {
       model: selected.model,
       ...(selected.reasoningEffort ? { reasoningEffort: selected.reasoningEffort } : {}),
     } : {};
-    const systemText = [buildMainBotSystemPrompt(), buildMainBotContext(data, this.memoryStore.core({}, 2600))].join('\n\n');
+    const systemText = [buildMainBotSystemPrompt(), buildMainBotContext(data)].join('\n\n');
     let result: { sessionId: string; agentPreset: string | null; resumed: boolean };
     const hadMainBot = Boolean(data.mainBot);
     let replacement = false;
@@ -1814,26 +1576,6 @@ export class StudioEngine {
         title: creation.brief.title,
         content: creation.brief.content,
       }) as { sessionId: string };
-      const job = data.jobs.find(item => item.kind === 'brief' && item.creationId === creation.id);
-      if (job) {
-        try {
-          await this.memoryStore.save({
-            kind: 'decision',
-            scope: 'bot',
-            scopeId: creation.roleId,
-            text: `已确认任务《${clip(creation.brief.title, 100)}》（Bot：${creation.roleName}；平台：${creation.channelNames.join('、')}）。`,
-            status: 'active',
-            pinned: false,
-            enabled: true,
-          }, {
-            ...(data.mainBot ? { sourceSessionId: data.mainBot.sessionId } : {}),
-            sourceJobId: job.id,
-            formedBy: 'host_decision',
-          });
-        } catch {
-          // Remembering a confirmed decision is best-effort and must never block execution.
-        }
-      }
       return { approvalId: approval.id, status: approval.status, executionSessionId: started.sessionId, creationId: creation.id };
     }
     const skill = this.skill(data, { skillId: approval.skillId });
@@ -1846,25 +1588,6 @@ export class StudioEngine {
     approval.status = 'approved';
     approval.decidedAt = now;
     const published = this.publishSkill(data, { skillId: skill.id }, true) as { version: number };
-    const relatedJob = (approval.jobId ? data.jobs.find(job => job.id === approval.jobId) : undefined)
-      ?? data.jobs.find(job => job.skillId === skill.id && (job.kind === 'skill_authoring' || job.kind === 'skill_iteration'));
-    try {
-      await this.memoryStore.save({
-        kind: 'decision',
-        scope: 'skill',
-        scopeId: skill.id,
-        text: `已确认发布 Skill《${clip(skill.name, 100)}》为稳定 v${published.version}。`,
-        status: 'active',
-        pinned: false,
-        enabled: true,
-      }, {
-        ...(data.mainBot ? { sourceSessionId: data.mainBot.sessionId } : {}),
-        ...(relatedJob ? { sourceJobId: relatedJob.id } : {}),
-        formedBy: 'host_decision',
-      });
-    } catch {
-      // Recording the confirmed decision must never turn a completed publish into a failure.
-    }
     this.notifyMain(`用户已确认发布 Skill「${skill.name}」，现已是稳定版 v${published.version}。请告诉用户；如需要，可以回顾这次改动。`);
     return { approvalId: approval.id, status: approval.status, skillId: skill.id, version: published.version };
   }
@@ -1973,104 +1696,6 @@ export class StudioEngine {
     this.notifyMain(`Skill 草稿「${skill.name}」已保存${created ? '（新建）' : '（更新）'}。如用户要发布，调用 creator_studio_main_request_publish 创建确认卡；用户要修改就继续向同一工作会话转达反馈。`);
   }
 
-  private async memorySave(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
-    const fromMainTool = payload.mainSessionId !== undefined;
-    if (fromMainTool) this.assertMainCaller(data, payload.mainSessionId);
-    const input: Record<string, unknown> = { ...payload };
-    delete input.mainSessionId;
-    delete input.sourceJobId;
-    delete input.userMessage;
-    let formedBy: 'user' | 'main_bot' = fromMainTool ? 'main_bot' : 'user';
-    if (fromMainTool) {
-      // The tool layer forwards the latest real user message. Only an explicit
-      // remember request activates a main-Bot memory; everything else is a candidate.
-      const explicit = hasExplicitRememberCue(asText(payload.userMessage));
-      input.status = explicit ? 'active' : 'candidate';
-      input.enabled = explicit;
-      if (!explicit) input.pinned = false;
-      formedBy = 'main_bot';
-    }
-    try {
-      return await this.memoryStore.save(input, {
-        ...(asText(payload.mainSessionId).trim() ? { sourceSessionId: asText(payload.mainSessionId).trim() } : {}),
-        ...(asText(payload.sourceJobId).trim() ? { sourceJobId: asText(payload.sourceJobId).trim() } : {}),
-        formedBy,
-      });
-    } catch (error) {
-      memoryErrorToStudio(error);
-    }
-  }
-
-  private async memoryUpdate(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
-    if (payload.mainSessionId !== undefined) this.assertMainCaller(data, payload.mainSessionId);
-    const memoryId = requiredText(payload.memoryId ?? payload.id, '记忆 ID');
-    const patch: Record<string, unknown> = { ...payload };
-    delete patch.memoryId;
-    delete patch.id;
-    delete patch.mainSessionId;
-    try {
-      return { entry: await this.memoryStore.update(memoryId, patch) };
-    } catch (error) {
-      memoryErrorToStudio(error);
-    }
-  }
-
-  private async memoryRemove(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
-    if (payload.mainSessionId !== undefined) this.assertMainCaller(data, payload.mainSessionId);
-    try {
-      return await this.memoryStore.remove(requiredText(payload.memoryId ?? payload.id, '记忆 ID'));
-    } catch (error) {
-      memoryErrorToStudio(error);
-    }
-  }
-
-  private async memoryConfirm(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
-    if (payload.mainSessionId !== undefined) this.assertMainCaller(data, payload.mainSessionId);
-    try {
-      return await this.memoryStore.confirm(requiredText(payload.memoryId ?? payload.id, '记忆 ID'));
-    } catch (error) {
-      memoryErrorToStudio(error);
-    }
-  }
-
-  private async memorySearch(payload: Record<string, unknown>): Promise<unknown> {
-    if (payload.mainSessionId !== undefined) this.assertMainCaller(this.data as StudioData, payload.mainSessionId);
-    try {
-      const entries = await this.memoryStore.search(payload.query ?? '', {
-        ...(payload.scope !== undefined ? { scope: payload.scope } : {}),
-        ...(payload.scopeId !== undefined ? { scopeId: payload.scopeId } : {}),
-        ...(payload.limit !== undefined ? { limit: payload.limit } : {}),
-      });
-      return { entries };
-    } catch (error) {
-      memoryErrorToStudio(error);
-    }
-  }
-
-  private async memorySuggest(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
-    if (payload.mainSessionId !== undefined) this.assertMainCaller(data, payload.mainSessionId);
-    const input: Record<string, unknown> = { ...payload };
-    delete input.mainSessionId;
-    delete input.sourceJobId;
-    try {
-      return await this.memoryStore.suggest(input, {
-        ...(asText(payload.mainSessionId).trim() ? { sourceSessionId: asText(payload.mainSessionId).trim() } : {}),
-        ...(asText(payload.sourceJobId).trim() ? { sourceJobId: asText(payload.sourceJobId).trim() } : {}),
-        formedBy: 'main_bot',
-      });
-    } catch (error) {
-      memoryErrorToStudio(error);
-    }
-  }
-
-  private async memoryImport(payload: Record<string, unknown>): Promise<unknown> {
-    try {
-      return await this.memoryStore.importEntries(payload.data ?? payload.export ?? payload, payload.mode);
-    } catch (error) {
-      memoryErrorToStudio(error);
-    }
-  }
-
   /** Wait for Host-scheduled A/B jobs; used by tests and shutdown coordinators. */
   async waitForBackground(): Promise<void> {
     while (this.background.size) await Promise.allSettled([...this.background]);
@@ -2079,11 +1704,6 @@ export class StudioEngine {
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function memoryErrorToStudio(error: unknown): never {
-  if (error instanceof MemoryError) throw new StudioError(error.message, error.code);
-  throw error;
 }
 
 export type { ChannelPack };

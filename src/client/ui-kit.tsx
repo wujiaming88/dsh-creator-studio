@@ -1,4 +1,7 @@
 import { ICON_PATHS } from './icons';
+import * as RadixAlertDialog from 'radix-ui/alert-dialog';
+import * as RadixDialog from 'radix-ui/dialog';
+import * as RadixSwitch from 'radix-ui/switch';
 
 const ROLE_TONES = ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6', '#EC4899'];
 
@@ -32,7 +35,7 @@ const SEGMENTED_CLASSES: Record<string, { group: string; item: string; active: s
  * React 由调用方注入，保持单份运行时。
  */
 export function createUiKit(React: any) {
-  const { useEffect, useId, useRef } = React;
+  const { useLayoutEffect, useRef, useState } = React;
 
   function Icon({ name, size = 18 }: any) {
     const paths = ICON_PATHS[name] ?? ICON_PATHS.info;
@@ -170,19 +173,18 @@ export function createUiKit(React: any) {
     );
   }
 
-  function Switch({ checked, onChange, label, disabled = false }: any) {
+  function Switch({ checked, onChange, label, disabled = false, className, ...rest }: any) {
     return (
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        className={`cs-switch${checked ? ' cs-switch--on' : ''}`}
-        onClick={() => { if (!disabled) onChange(!checked); }}
+      <RadixSwitch.Root
+        checked={checked}
+        onCheckedChange={(next: boolean) => onChange?.(next)}
+        className={cx('cs-switch', checked && 'cs-switch--on', className)}
         disabled={disabled}
+        {...rest}
       >
         <span className="cs-switchTrack"><span className="cs-switchThumb" /></span>
         <span>{label}</span>
-      </button>
+      </RadixSwitch.Root>
     );
   }
 
@@ -233,6 +235,11 @@ export function createUiKit(React: any) {
     return <textarea className={cx('cs-textarea', className)} {...rest} />;
   }
 
+  /**
+   * 原生 select。页面普遍把 <option> 直接作为 children（含条件渲染 / 分组），
+   * 测试与表单也依赖 onChange 的 event.target.value 和未展开时的 option 语义；
+   * 因此这里暂不换成 Radix Select，交互原语迁移范围以 Modal / ConfirmDialog / Switch 为准。
+   */
   function Select({ className, children, ...rest }: any) {
     return <select className={cx('cs-select', className)} {...rest}>{children}</select>;
   }
@@ -309,109 +316,135 @@ export function createUiKit(React: any) {
     );
   }
 
-  function Modal({ title, subtitle, onClose, children, footer, onSubmit, wide = false }: any) {
-    const titleId = useId();
-    const dialogRef = useRef(null);
+  /**
+   * Radix Dialog / AlertDialog 的共同外壳：portal 挂到 Modal 原位置的宿主节点，
+   * 让内容仍处于页面 `.cs-shell` 子树内，继承暖纸 token 与 `.cs-modal*` 样式。
+   * ConfirmDialog 用 AlertDialog 的模态语义（初始聚焦取消、显式确认），同时保留
+   * `role="dialog"` 与既有 `aria-modal` / `.cs-modal*` 契约，避免页面与测试查询变化。
+   */
+  function ModalFrame({
+    kind = 'dialog',
+    title,
+    subtitle,
+    description,
+    onClose,
+    children,
+    footer,
+    onSubmit,
+    wide = false,
+    initialFocusSelector,
+  }: any) {
+    const Part: any = kind === 'alert' ? RadixAlertDialog : RadixDialog;
+    const hostRef = useRef(null);
+    const contentRef = useRef(null);
+    const previousFocusRef = useRef(null);
+    const [container, setContainer] = useState(null);
     const closeRef = useRef(onClose);
     closeRef.current = onClose;
 
-    useEffect(() => {
-      const previous = typeof document !== 'undefined' ? document.activeElement : null;
-      const dialog = dialogRef.current;
-      if (dialog && typeof dialog.focus === 'function') dialog.focus();
-      function onKeyDown(event: any) {
-        if (event.key === 'Escape') {
+    useLayoutEffect(() => {
+      setContainer(hostRef.current);
+    }, []);
+
+    function onOpenAutoFocus(event: any) {
+      if (previousFocusRef.current == null) {
+        previousFocusRef.current = typeof document !== 'undefined' ? document.activeElement : null;
+      }
+      if (initialFocusSelector) {
+        const target = contentRef.current?.querySelector(initialFocusSelector);
+        if (target && typeof target.focus === 'function') {
           event.preventDefault();
-          closeRef.current?.();
-          return;
-        }
-        if (event.key !== 'Tab' || !dialog) return;
-        const focusable = Array.from(
-          dialog.querySelectorAll(
-            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-          ),
-        ) as any[];
-        if (!focusable.length) {
-          event.preventDefault();
-          return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
+          target.focus();
         }
       }
-      document.addEventListener('keydown', onKeyDown, true);
-      return () => {
-        document.removeEventListener('keydown', onKeyDown, true);
-        if (previous && typeof (previous as any).focus === 'function') (previous as any).focus();
-      };
-    }, []);
+    }
+
+    function onCloseAutoFocus(event: any) {
+      event.preventDefault();
+      const previous: any = previousFocusRef.current;
+      if (previous && typeof previous.focus === 'function' && previous.isConnected !== false) previous.focus();
+    }
 
     const body = (
       <>
-        <div className="cs-modalBody">{children}</div>
+        <div className="cs-modalBody">
+          {description ? <Part.Description asChild>{description}</Part.Description> : null}
+          {children}
+        </div>
         {footer ? <div className="cs-modalFoot">{footer}</div> : null}
       </>
     );
 
     return (
-      <div
-        className="cs-modalBackdrop"
-        onMouseDown={(event: any) => {
-          if (event.target === event.currentTarget) onClose();
-        }}
-      >
-        <div
-          ref={dialogRef}
-          className={`cs-modal${wide ? ' cs-modal--wide' : ''}`}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          tabIndex={-1}
-        >
-          <div className="cs-modalHead">
-            <div>
-              <div className="cs-modalTitle" id={titleId}>{title}</div>
-              {subtitle ? <div className="cs-modalSubtitle">{subtitle}</div> : null}
-            </div>
-            <IconButton icon="close" label="关闭" iconSize={17} className="cs-modalClose" onClick={onClose} />
-          </div>
-          {onSubmit ? (
-            <form
-              className="cs-modalForm"
-              onSubmit={(event: any) => {
-                event.preventDefault();
-                onSubmit(event);
-              }}
-            >
-              {body}
-            </form>
-          ) : body}
-        </div>
+      <div ref={hostRef} className="cs-modalHost" style={{ display: 'contents' }}>
+        {container ? (
+          <Part.Root open onOpenChange={(open: boolean) => { if (!open) closeRef.current?.(); }}>
+            <Part.Portal container={container}>
+              <Part.Overlay
+                className="cs-modalBackdrop"
+                onMouseDown={(event: any) => { if (event.target === event.currentTarget) closeRef.current?.(); }}
+              >
+                <Part.Content
+                  ref={contentRef}
+                  className={cx('cs-modal', wide && 'cs-modal--wide')}
+                  role="dialog"
+                  aria-modal="true"
+                  onOpenAutoFocus={onOpenAutoFocus}
+                  onCloseAutoFocus={onCloseAutoFocus}
+                >
+                  <div className="cs-modalHead">
+                    <div>
+                      <Part.Title asChild>
+                        <div className="cs-modalTitle">{title}</div>
+                      </Part.Title>
+                      {subtitle ? (
+                        <Part.Description asChild>
+                          <div className="cs-modalSubtitle">{subtitle}</div>
+                        </Part.Description>
+                      ) : null}
+                    </div>
+                    <IconButton icon="close" label="关闭" iconSize={17} className="cs-modalClose" onClick={onClose} />
+                  </div>
+                  {onSubmit ? (
+                    <form
+                      className="cs-modalForm"
+                      onSubmit={(event: any) => {
+                        event.preventDefault();
+                        onSubmit(event);
+                      }}
+                    >
+                      {body}
+                    </form>
+                  ) : body}
+                </Part.Content>
+              </Part.Overlay>
+            </Part.Portal>
+          </Part.Root>
+        ) : null}
       </div>
     );
+  }
+
+  function Modal(props: any) {
+    return <ModalFrame kind="dialog" {...props} />;
   }
 
   /** 删除 / 不可恢复动作的统一确认弹窗。点击确认不会自动关闭，由调用方的写结果决定。 */
   function ConfirmDialog({ title, message, confirmLabel = '确认删除', onCancel, onConfirm }: any) {
     return (
-      <Modal
+      <ModalFrame
+        kind="alert"
         title={title}
+        description={<p className="cs-confirmText">{message}</p>}
         onClose={onCancel}
+        initialFocusSelector="[data-cs-confirm-cancel]"
         footer={(
           <>
-            <Button onClick={onCancel}>取消</Button>
+            <Button data-cs-confirm-cancel="" onClick={onCancel}>取消</Button>
             <Button variant="danger" onClick={onConfirm}>{confirmLabel}</Button>
           </>
         )}
-      >
-        <p className="cs-confirmText">{message}</p>
-      </Modal>
+      />
     );
   }
 

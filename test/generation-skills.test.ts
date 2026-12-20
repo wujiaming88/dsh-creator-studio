@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { builtinGenerationSkills, GENERATION_SKILL_IDS, GENERATION_SKILL_REFS } from '../src/host/generation-skills';
 import { createSeedData } from '../src/host/seed';
 import { prepareSkillFolder, skillMdOf } from '../src/host/skill-folder';
 import { StudioEngine } from '../src/host/studio';
 import { makeStudioFixture, type StudioFixture } from './support';
+import { readStudioDb, writeStudioDb } from './sqlite-helpers';
 
 const fixtures: StudioFixture[] = [];
 afterEach(async () => {
@@ -66,19 +65,18 @@ describe('built-in generation Skills', () => {
     }
   });
 
-  it('is seeded with the existing six editorial Skills and is added to existing v7 data without losing user content', async () => {
+  it('re-adds missing generation Skills on load and persists them without losing user content', async () => {
     const seeded = createSeedData(now);
     expect(seeded.skills).toHaveLength(10);
     expect(seeded.skills.slice(6).map(skill => skill.id)).toEqual(GENERATION_SKILL_IDS);
 
     const f = await fixture();
-    const stateFile = path.join(f.dir, 'studio.json');
-    const raw = JSON.parse(await readFile(stateFile, 'utf8'));
+    const raw = readStudioDb(f.dir);
     raw.skills = raw.skills.filter((skill: any) => !skill.id.includes('generation'));
     raw.skills[0].name = '我改过的来源核查';
     raw.roles[0].name = '我改过的 Bot';
     raw.channels[0].name = '我改过的平台';
-    await writeFile(stateFile, JSON.stringify(raw, null, 2), 'utf8');
+    writeStudioDb(f.dir, raw);
     expect(raw.skills).toHaveLength(6);
 
     const reloaded = new StudioEngine({ rootDir: f.dir });
@@ -89,9 +87,9 @@ describe('built-in generation Skills', () => {
     expect(snapshot.skills[0].name).toBe('我改过的来源核查');
     expect(snapshot.roles[0].name).toBe('我改过的 Bot');
     expect(snapshot.channels[0].name).toBe('我改过的平台');
-    const saved = JSON.parse(await readFile(stateFile, 'utf8'));
+    const saved = readStudioDb(f.dir);
     expect(saved.skills.filter((skill: any) => skill.id.includes('generation'))).toHaveLength(4);
-    expect(saved.version).toBe(9);
+    expect(saved).not.toHaveProperty('version');
 
     // Loading again is stable and does not duplicate built-ins.
     const again = await new StudioEngine({ rootDir: f.dir }).snapshot();
@@ -100,17 +98,17 @@ describe('built-in generation Skills', () => {
 
   it('preserves a user-owned Skill if its slug already occupies a built-in generation slug', async () => {
     const f = await fixture();
-    const stateFile = path.join(f.dir, 'studio.json');
-    const raw = JSON.parse(await readFile(stateFile, 'utf8'));
+    const raw = readStudioDb(f.dir);
     raw.skills = raw.skills.filter((skill: any) => !skill.id.includes('generation'));
     const original = raw.skills[0];
     raw.skills.push({ ...original, id: 'user-custom-image', slug: 'image-generation', name: '我的图像生成' });
-    await writeFile(stateFile, JSON.stringify(raw, null, 2), 'utf8');
+    writeStudioDb(f.dir, raw);
     const engine = new StudioEngine({ rootDir: f.dir });
     const snapshot = await engine.snapshot();
     expect(snapshot.skills.filter((skill: any) => skill.slug === 'image-generation')).toHaveLength(1);
     expect(snapshot.skills.find((skill: any) => skill.slug === 'image-generation')?.name).toBe('我的图像生成');
     expect(snapshot.skills.filter((skill: any) => skill.id.includes('generation'))).toHaveLength(3);
+    expect(readStudioDb(f.dir).skills.filter((skill: any) => skill.id.includes('generation'))).toHaveLength(3);
   });
 });
 

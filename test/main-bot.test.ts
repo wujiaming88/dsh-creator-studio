@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StudioEngine } from '../src/host/studio';
@@ -35,6 +35,11 @@ async function resultOf<T = any>(engine: StudioEngine, type: string, payload: Re
 
 async function snapshot(engine: StudioEngine): Promise<StudioData> {
   return engine.snapshot();
+}
+
+/** Test-only view of the live state, for simulating pre-existing records or un-invalidated edits without touching storage. */
+function currentState(engine: StudioEngine): StudioData {
+  return (engine as any).data as StudioData;
 }
 
 function job(snap: StudioData, id: string): MainJob {
@@ -130,7 +135,6 @@ describe('main Bot lifecycle', () => {
     await expect(resultOf(f.engine, 'main.task.start', forbidden)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(resultOf(f.engine, 'main.skill.start', { mainSessionId: 'not-main', request: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(resultOf(f.engine, 'main.request.publish', { mainSessionId: 'not-main', skillId: 's' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(resultOf(f.engine, 'memory.search', { mainSessionId: 'not-main' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(resultOf(f.engine, 'main.job.status', { mainSessionId: 'not-main' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect((await snapshot(f.engine)).mainBot?.sessionId).toBe(mainSessionId);
   });
@@ -176,7 +180,8 @@ describe('content task closed loop', () => {
     expect(job(snap, started.jobId)).toMatchObject({ status: 'waiting' });
     expect(snap.creations.find(item => item.id === started.creationId)?.executionSessionId).toBeUndefined();
     expect(f.sessions.executionLaunches).toHaveLength(0);
-    expect(snap.memories?.filter(entry => entry.kind === 'decision')).toHaveLength(0);
+    expect(snap).not.toHaveProperty('memories');
+    expect(snap.approvals.find(item => item.id === secondApproval.id)?.status).toBe('rejected');
     await expect(resultOf(f.engine, 'main.approval.decide', { approvalId: secondApproval.id, approved: true })).rejects.toMatchObject({ code: 'INVALID_STATE' });
 
     await resultOf(f.engine, 'main.task.revise', { mainSessionId, creationId: started.creationId, message: '继续' });
@@ -188,10 +193,11 @@ describe('content task closed loop', () => {
     expect(f.sessions.executionLaunches).toHaveLength(1);
     snap = await snapshot(f.engine);
     expect(job(snap, started.jobId).status).toBe('completed');
+    expect(snap.approvals.find(item => item.id === third.id)?.status).toBe('approved');
+    expect(snap).not.toHaveProperty('memories');
     const execJob = snap.jobs.find(item => item.kind === 'execution' && item.creationId === started.creationId)!;
     expect(execJob.status).toBe('running');
     expect(execJob.workerSessionId).toBe(snap.creations.find(item => item.id === started.creationId)?.executionSessionId);
-    expect(snap.memories?.some(entry => entry.kind === 'decision' && entry.scope === 'bot' && entry.formedBy === 'host_decision' && entry.enabled)).toBe(true);
     await expect(resultOf(f.engine, 'main.approval.decide', { approvalId: third.id, approved: true })).rejects.toMatchObject({ code: 'INVALID_STATE' });
 
     await resultOf(f.engine, 'execution.complete', { sessionId: execJob.workerSessionId });
@@ -281,7 +287,8 @@ describe('skill task closed loop', () => {
     expect(published).toMatchObject({ status: 'approved', skillId: skill.id, version: 2 });
     snap = await snapshot(f.engine);
     expect(snap.skills.find(item => item.id === skill.id)?.stableVersion).toBe(2);
-    expect(snap.memories?.some(entry => entry.kind === 'decision' && entry.scope === 'skill' && entry.scopeId === skill.id && entry.formedBy === 'host_decision')).toBe(true);
+    expect(snap.approvals.find(item => item.id === approval.id)?.status).toBe('approved');
+    expect(snap).not.toHaveProperty('memories');
     await expect(resultOf(f.engine, 'main.request.publish', { mainSessionId, skillId: skill.id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
@@ -345,29 +352,29 @@ describe('approval integrity and recovery', () => {
     const mainSessionId = await startMain(f.engine);
     const started = await startTask(f.engine, mainSessionId);
     await saveBrief(f.engine, started.sessionId, '原任务书');
-    let snap = await snapshot(f.engine);
+    const snap = await snapshot(f.engine);
     const approval = snap.approvals.find(item => item.kind === 'execute' && item.status === 'pending')!;
-    const data = JSON.parse(await readFile(path.join(f.dir, 'studio.json'), 'utf8')) as StudioData;
+    const data = currentState(f.engine);
     const yes = data.creations.find(item => item.id === started.creationId)!;
     yes.brief = { title: '被改写', content: '别的内容', submittedAt: yes.brief!.submittedAt };
-    const root = await tempDir();
-    await writeFile(path.join(root, 'studio.json'), JSON.stringify(data), 'utf8');
-    const loaded = new StudioEngine({ rootDir: root, agentSessions: f.sessions });
-    const stale = await resultOf(loaded, 'main.approval.decide', { approvalId: approval.id, approved: true });
+    const stale = await resultOf(f.engine, 'main.approval.decide', { approvalId: approval.id, approved: true });
     expect(stale).toMatchObject({ status: 'superseded', stale: true });
-    expect((await snapshot(loaded)).creations.find(item => item.id === started.creationId)?.executionSessionId).toBeUndefined();
+    const afterBrief = await snapshot(f.engine);
+    expect(afterBrief.creations.find(item => item.id === started.creationId)?.executionSessionId).toBeUndefined();
+    expect(afterBrief.approvals.find(item => item.id === approval.id)?.status).toBe('superseded');
+    expect(f.sessions.executionLaunches).toHaveLength(0);
 
     const g = await fixture();
     const mainId = await startMain(g.engine);
     const { skillId } = await publishDraft(g.engine, mainId, 'stale-skill', 'stale-skill');
     const req = await resultOf(g.engine, 'main.request.publish', { mainSessionId: mainId, skillId });
-    const skillData = JSON.parse(await readFile(path.join(g.dir, 'studio.json'), 'utf8')) as StudioData;
+    const skillData = currentState(g.engine);
     const skill = skillData.skills.find(item => item.id === skillId)!;
     skill.draftFiles = makeSkillFolder('stale-skill', '测试方法说明。', '# 已经换掉\n\n- 新内容。');
-    const root2 = await tempDir();
-    await writeFile(path.join(root2, 'studio.json'), JSON.stringify(skillData), 'utf8');
-    const loaded2 = new StudioEngine({ rootDir: root2, agentSessions: g.sessions });
-    expect(await resultOf(loaded2, 'main.approval.decide', { approvalId: req.approvalId, approved: true })).toMatchObject({ status: 'superseded', stale: true });
+    expect(await resultOf(g.engine, 'main.approval.decide', { approvalId: req.approvalId, approved: true })).toMatchObject({ status: 'superseded', stale: true });
+    const afterSkill = await snapshot(g.engine);
+    expect(afterSkill.skills.find(item => item.id === skillId)?.stableVersion).toBe(1);
+    expect(afterSkill.approvals.find(item => item.id === req.approvalId)?.status).toBe('superseded');
   });
 
   it('keeps a pending card and completed jobs across reload, marks running jobs interrupted, and never auto-retries', async () => {
@@ -386,59 +393,6 @@ describe('approval integrity and recovery', () => {
     expect(f.sessions.executionLaunches).toHaveLength(0);
   });
 
-  it('reports corrupt memory independently and leaves the original memory file untouched', async () => {
-    const dir = await tempDir();
-    await writeFile(path.join(dir, 'memory.json'), '{not json', 'utf8');
-    await expect(new StudioEngine({ rootDir: dir }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-    expect(await readFile(path.join(dir, 'memory.json'), 'utf8')).toBe('{not json');
-  });
-});
-
-describe('memory actions through the Host', () => {
-  it('supports UI add/update/confirm/pin/pause/delete, explicit remember, suggestions and search filtering', async () => {
-    const f = await fixture();
-    const mainSessionId = await startMain(f.engine);
-    const added = await resultOf(f.engine, 'memory.save', { kind: 'preference', scope: 'global', text: '文章标题尽量短。' });
-    expect(added.entry).toMatchObject({ status: 'active', enabled: true, pinned: false, formedBy: 'user' });
-    const id = added.entry.id as string;
-    await resultOf(f.engine, 'memory.update', { memoryId: id, pinned: true });
-    expect((await snapshot(f.engine)).memories?.find(entry => entry.id === id)).toMatchObject({ pinned: true });
-    await resultOf(f.engine, 'memory.update', { memoryId: id, enabled: false });
-    expect(await resultOf(f.engine, 'memory.search', { mainSessionId, query: '标题' })).toEqual({ entries: [] });
-    await resultOf(f.engine, 'memory.update', { memoryId: id, enabled: true });
-
-    const replacement = await resultOf(f.engine, 'memory.update', { memoryId: id, text: '文章标题不超过二十字。' });
-    expect(replacement.entry).toMatchObject({ text: '文章标题不超过二十字。' });
-    expect(replacement.entry.supersedes).toEqual([id]);
-    let snap = await snapshot(f.engine);
-    expect(snap.memories?.find(entry => entry.id === id)?.supersededBy).toBe(replacement.entry.id);
-    expect(await resultOf(f.engine, 'memory.search', { mainSessionId, query: '标题' })).toMatchObject({ entries: [{ id: replacement.entry.id }] });
-
-    const explicit = await resultOf(f.engine, 'memory.save', { mainSessionId, userMessage: '请记住：我的读者主要是工程团队。', kind: 'fact', scope: 'project', scopeId: '上下文专栏', text: '读者主要是工程团队。' });
-    expect(explicit.entry).toMatchObject({ status: 'active', formedBy: 'main_bot', enabled: true });
-    const inferred = await resultOf(f.engine, 'memory.save', { mainSessionId, userMessage: '我最近在写一个专栏。', kind: 'fact', scope: 'project', scopeId: '上下文专栏', text: '用户在写一个专栏。', pinned: true });
-    expect(inferred.entry).toMatchObject({ status: 'candidate', formedBy: 'main_bot', enabled: false, pinned: false });
-    const suggestion = await resultOf(f.engine, 'memory.suggest', { mainSessionId, kind: 'preference', scope: 'global', text: '用户喜欢直接给结论。' });
-    expect(suggestion.entry).toMatchObject({ status: 'candidate', formedBy: 'main_bot', enabled: false });
-    expect(await resultOf(f.engine, 'memory.suggest', { mainSessionId, kind: 'preference', scope: 'global', text: '用户喜欢直接给结论。' })).toMatchObject({ created: false });
-    const confirmed = await resultOf(f.engine, 'memory.confirm', { memoryId: suggestion.entry.id });
-    expect(confirmed.entry).toMatchObject({ status: 'active', enabled: true });
-
-    const scoped = await resultOf(f.engine, 'memory.search', { mainSessionId, scope: 'project', scopeId: '上下文专栏', query: '工程团队' });
-    expect(scoped.entries).toHaveLength(1);
-    expect((await resultOf(f.engine, 'memory.search', { mainSessionId, limit: 1 })).entries).toHaveLength(1);
-    const exported = await resultOf(f.engine, 'memory.export', {});
-    expect(exported.export.version).toBe(1);
-    expect(exported.export.entries.length).toBeGreaterThan(3);
-    await expect(resultOf(f.engine, 'memory.import', { data: { version: 1, entries: [{ id: 'bad' }] } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'memory.update', { memoryId: 'missing', pinned: true })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(resultOf(f.engine, 'memory.confirm', { memoryId: id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-
-    const removed = await resultOf(f.engine, 'memory.remove', { memoryId: replacement.entry.id });
-    expect(removed.deletedId).toBe(replacement.entry.id);
-    snap = await snapshot(f.engine);
-    expect(snap.memories?.find(entry => entry.id === id)?.supersededBy).toBeUndefined();
-  });
 });
 
 describe('main Bot error paths and maintenance', () => {
@@ -558,25 +512,35 @@ describe('main Bot error paths and maintenance', () => {
     (g.sessions as any).launchMain = originalLaunch;
   });
 
-  it('trims old jobs and approvals when loading an oversized state and converts unexpected memory errors', async () => {
+  it('trims old jobs and approvals when a main Bot action appends new records', async () => {
     const f = await fixture();
     const mainSessionId = await startMain(f.engine);
     const task = await startTask(f.engine, mainSessionId);
     await saveBrief(f.engine, task.sessionId);
-    const data = JSON.parse(await readFile(path.join(f.dir, 'studio.json'), 'utf8')) as StudioData;
+    const data = currentState(f.engine);
     const baseJob = data.jobs[0];
     const baseApproval = data.approvals[0];
+    expect(baseJob).toBeTruthy();
+    expect(baseApproval).toBeTruthy();
     data.jobs = Array.from({ length: 101 }, (_, index) => ({ ...baseJob, id: `job_trim_${index}` }));
     data.approvals = Array.from({ length: 101 }, (_, index) => ({ ...baseApproval, id: `approval_trim_${index}` }));
-    const dir = await tempDir();
-    await writeFile(path.join(dir, 'studio.json'), JSON.stringify(data), 'utf8');
-    const loaded = new StudioEngine({ rootDir: dir });
-    await resultOf(loaded, 'brief.submit', { sessionId: task.sessionId, title: '裁剪任务书', content: '# 正文' });
-    const snap = await snapshot(loaded);
+    const appended = await startTask(f.engine, mainSessionId);
+    const snap = await snapshot(f.engine);
     expect(snap.jobs).toHaveLength(100);
     expect(snap.approvals).toHaveLength(100);
+    expect(snap.jobs[0].id).toBe(appended.jobId);
+    expect(snap.approvals[0].id).toBe('approval_trim_0');
+  });
 
-    (loaded as any).memoryStore.search = async () => { throw new Error('意外错误'); };
-    await expect(resultOf(loaded, 'memory.search', { query: 'x' })).rejects.toThrow('意外错误');
+  it('rejects removed memory actions as unknown operations', async () => {
+    const f = await fixture();
+    const mainSessionId = await startMain(f.engine);
+    for (const type of ['memory.search', 'memory.save', 'memory.suggest', 'memory.update', 'memory.confirm', 'memory.remove', 'memory.export', 'memory.import']) {
+      await expect(resultOf(f.engine, type, { mainSessionId, query: 'x', kind: 'fact', scope: 'global', text: 'x' }))
+        .rejects.toMatchObject({ code: 'UNKNOWN_ACTION' });
+    }
+    const snap = await snapshot(f.engine);
+    expect(snap).not.toHaveProperty('memories');
+    expect(snap).not.toHaveProperty('version');
   });
 });

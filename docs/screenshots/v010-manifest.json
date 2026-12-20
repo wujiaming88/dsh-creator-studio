@@ -1,12 +1,14 @@
 {
-  "version": "0.10.0",
-  "capturedOn": "2026-12-20 22:49–23:15 Asia/Shanghai（v0.10.0 架构迁移候选包真实 DSH 窗口）",
+  "version": "0.10.1",
+  "capturedOn": "2026-12-20 22:49–23:15（v0.10.0 三张基线）与 23:40–23:50（v0.10.1 交互修复四张）Asia/Shanghai（真实 DSH 窗口）",
   "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 1512×874 点窗口 / 浅色 / 简体中文 / 桌面宽度",
   "crop": "原始 CUA 截图 2693×1557；裁掉 DSH 外部侧栏 (486,0,2693,1557)，仅保留雕龙阁区域后为 2207×1557 PNG",
-  "candidateTarball": ".releases/_tmp/v010-arch-candidate/wujiaming88-dsh-creator-studio-0.10.0.tgz",
-  "candidateSha256": "4d3da3945c406c2e50fe8398193154d264135833bc400253a3a9d7971f5c534c",
-  "reviewedBy": "lead agent 用 read_image 人工核对了已保存的裁剪截图内容归属；三张图均不含 DSH 外部侧栏",
-  "evidenceNote": "v0.10.0 架构迁移（SQLite + Drizzle / MemOS 官方长期记忆 / Zod / Radix / Promptfoo）后的真实候选包验收：主 Bot 空态、真实任务书确认卡与确认后执行中三种状态。旧的 v010 自研记忆管理截图已删除，不再引用；v0.6 / v0.8 / v0.9 保留为未改动页面的历史视觉基线。真实执行后续通过 creator_studio_execution_complete 标记完成，随后清理测试 DB 并重新 seed 以拍空态。",
+  "candidateTarball": ".releases/_tmp/v0101-interaction2/wujiaming88-dsh-creator-studio-0.10.0.tgz",
+  "candidateSha256": "895a49525b4ba847c9c26629c1d221e7c33069517db8e5041f374c8b2318c995",
+  "previousCandidateTarball": ".releases/_tmp/v010-arch-candidate/wujiaming88-dsh-creator-studio-0.10.0.tgz",
+  "previousCandidateSha256": "4d3da3945c406c2e50fe8398193154d264135833bc400253a3a9d7971f5c534c",
+  "reviewedBy": "lead agent 用 read_image 人工核对了已保存的裁剪截图内容归属；七张图均不含 DSH 外部侧栏",
+  "evidenceNote": "v0.10.0 架构迁移（SQLite + Drizzle / MemOS 官方长期记忆 / Zod / Radix / Promptfoo）后的真实候选包验收：主 Bot 空态、真实任务书确认卡与确认后执行中三种状态。v0.10.1 交互闭环补丁保留上述三张基线，并增补修复 Radix/宿主双 React 白屏后的真实证据：主 Bot 模型弹窗、Bot 编辑弹窗、Skill A/B 弹窗（含 Radix Switch）与创作草稿保存反馈。旧的 v010 自研记忆管理截图已删除，不再引用；v0.6 / v0.8 / v0.9 保留为未改动页面的历史视觉基线。真实执行后续通过 creator_studio_execution_complete 标记完成，随后清理测试 DB 并重新 seed 以拍空态。",
   "screenshots": [
     {
       "file": "v010-main-empty.png",
@@ -37,6 +39,50 @@
       "fixture": "真实用户点击 main.approval.decide 后的 Host 状态（approval_4742c1d7f00e → approved）；真实 DSH Desktop 窗口",
       "contentReview": "真实 DSH 窗口中雕龙阁主 Bot 页：顶部提示「已确认，Host 已按确认内容触发下一步。」；待确认为空态「没有等待你确认的卡片」；任务区新增执行任务「执行 · 上下文工程：常驻少而硬，按需多而准」显示进行中与「执行会话已启动。」，下方原任务书任务保留；主 Bot 助手卡为 0 项待确认 / 1 项进行中；五项导航与暖纸层级保持。",
       "sha256": "5d6cd0eb679031cc3b3f475cb0e52521922375a9ca3be9c7186b48ad91373aab",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0101-main-model.png",
+      "page": "主 Bot",
+      "state": "存在主 Bot 会话时点击「模型」，MainModelModal 正常打开（修复 Radix 双 React 白屏）",
+      "fixture": "v0.10.1 交互修复临时候选包；使用归档的主 Bot 验收状态复放（mainBot 已存在），随后清理并恢复 fresh seed",
+      "contentReview": "真实 DSH 窗口中雕龙阁主 Bot 页：点击「模型」后居中显示「主 Bot 模型」纸底弹窗，含副标题「只影响主 Bot；领域 Bot 与 Skill 工作会话仍使用各自配置。」、「模型服务」下拉「跟随 DSH 默认模型」、说明文字、取消与墨绿「保存模型」按钮和关闭图标；背景主 Bot 页正常可见，没有白屏或空白面板。裁掉 DSH 外部侧栏。",
+      "sha256": "4cfb9437e31ae26db679daf714c9f8ceaaf1eb53b6499d23736906c7cbaa7938",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0101-bot-editor.png",
+      "page": "Bot",
+      "state": "点击「新建 Bot」打开 Radix Dialog，字段完整可操作",
+      "fixture": "v0.10.1 交互修复临时候选包；真实 DSH 窗口；临时 Bot 已创建、编辑并删除，fresh seed 恢复",
+      "contentReview": "真实 DSH 窗口中 Bot 页的「新建 Bot」纸底宽弹窗：名称、简介、设定文本域、Agent 选择、模型服务、模型、推理等级字段完整；保存按钮初始为禁用态，含取消、关闭与标题；背景被遮罩且没有白屏。裁掉 DSH 外部侧栏。",
+      "sha256": "b50c83193bfb06aa2e45dbcfed91097c0a4ad8cac28dc176871fe1a93b8674b8",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0101-skill-compare.png",
+      "page": "Skill",
+      "state": "A/B 调试弹窗打开，Radix Switch 可用；任务为空时开始按钮禁用",
+      "fixture": "v0.10.1 交互修复临时候选包；真实 DSH 窗口中的「来源核查」Skill",
+      "contentReview": "真实 DSH 窗口中 Skill 页的「A/B · 来源核查」纸底弹窗：A 版本为 v1 stable、B 版本为草稿，任务文本域为空，DSH 评审开关可切换，评审标准输入与说明文字可读；底部关闭与灰置的「开始对比」按钮正在；背景遮罩正常，没有白屏。裁掉 DSH 外部侧栏。",
+      "sha256": "c7cd00f0fdc103aad60effac0cab476fef1cb9bd5e24e7d7afc9d7035465b009",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0101-create-saved.png",
+      "page": "创作",
+      "state": "填写想法、选中平台并点击「保存草稿」后底部出现成功 toast，页面保持可操作",
+      "fixture": "v0.10.1 交互修复临时候选包；真实 DSH 窗口；验收草稿随后经清空与 fresh seed 清理",
+      "contentReview": "真实 DSH 窗口中创作页：五项导航中「创作」高亮，页头「创作」、想法文本域显示验收文案，Bot 选择「大模型研究」，平台「小红书图文」为墨绿选中态，清空、保存草稿与「生成任务书」按钮在草稿保存后可用；底部出现墨绿纸底 toast「草稿已保存。」，没有卡死或空白。裁掉 DSH 外部侧栏。",
+      "sha256": "8575830b568afc33e028f67ed36d148d43fc895f13ee7bca5d1181ba6b250d96",
       "width": 2207,
       "height": 1557,
       "reviewed": true

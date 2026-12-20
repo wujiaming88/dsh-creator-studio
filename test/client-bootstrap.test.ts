@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
+import * as jsxRuntime from 'react/jsx-runtime';
+import * as ReactDom from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin, waitForNativeSession } from '../src/client/factory';
 import { PLUGIN_ID } from '../src/shared/constants';
 import { uiSnapshot } from './client-support';
@@ -36,17 +40,38 @@ describe('client bundle wiring', () => {
     expect(defaultSize.querySelector('svg')).toBeTruthy();
   });
 
-  it('registers its lazy factory with the module loader', async () => {
+  it('built client registers a lazy factory and renders Radix with the host React module table', async () => {
     let loaded: any = null;
     (window as any).__ModuleLoader__ = {
       load(entry: any) { loaded = entry; },
     };
-    await import('../src/client/bootstrap');
+    const bundle = readFileSync(path.resolve(process.cwd(), 'dist/client.js'), 'utf8');
+    new Function('window', bundle)(window);
     expect(loaded?.id).toBe(PLUGIN_ID);
     expect(loaded.factory).toBeTypeOf('function');
-    const plugin = loaded.factory((id: string) => id === 'react' ? React : null);
+    const hostModules: Record<string, any> = {
+      react: React,
+      'react/jsx-runtime': jsxRuntime,
+      'react-dom': ReactDom,
+    };
+    const plugin = loaded.factory((id: string) => {
+      if (id in hostModules) return hostModules[id];
+      throw new Error(`bundle requested non-baseline module: ${id}`);
+    });
     expect(plugin.inject).toEqual(['slots', 'uiWorkspace', 'sessions']);
     expect(plugin.App).toBeTypeOf('function');
+
+    const snapshot = uiSnapshot();
+    const api = {
+      snapshot: vi.fn().mockResolvedValue(snapshot),
+      action: vi.fn().mockResolvedValue({ snapshot, result: {} }),
+    };
+    render(React.createElement(plugin.App, { __api: api, __view: 'roles' }));
+    await screen.findByRole('heading', { name: 'Bot' });
+    fireEvent.click(screen.getByRole('button', { name: '新建 Bot' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByText('新建 Bot')).toBeTruthy();
+    cleanup();
   });
 
   it('opens a session through the applied plugin after waiting for the sessions list to know it', async () => {
@@ -118,5 +143,14 @@ describe('waitForNativeSession', () => {
     await expect(waitForNativeSession(sessions, 'missing', { attempts: 12, intervalMs: 1 })).resolves.toBe(false);
     expect(refresh).toHaveBeenCalledTimes(3);
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('returns false when sessions.refresh never settles instead of hanging the opener', async () => {
+    const sessions = { list: { getSnapshot: () => ({ byId: {} }) }, refresh: () => new Promise(() => {}) };
+    const started = Date.now();
+    await expect(waitForNativeSession(sessions, 'never', {
+      attempts: 2, intervalMs: 1, refreshTimeoutMs: 5,
+    })).resolves.toBe(false);
+    expect(Date.now() - started).toBeLessThan(500);
   });
 });

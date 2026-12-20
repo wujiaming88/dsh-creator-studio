@@ -53,13 +53,18 @@ export function createMainPages(React: any, core: any) {
     useEffect(() => {
       let alive = true;
       (async () => {
-        const response = await runAction('model.catalog');
-        if (!alive) return;
-        const raw = response?.result;
-        setCatalog(raw && typeof raw.available === 'boolean' && Array.isArray(raw.providers)
-          ? raw
-          : { available: false, providers: [], default: null, failures: [] });
-        setLoading(false);
+        try {
+          const response = await runAction('model.catalog');
+          if (!alive) return;
+          const raw = response?.result;
+          setCatalog(raw && typeof raw.available === 'boolean' && Array.isArray(raw.providers)
+            ? raw
+            : { available: false, providers: [], default: null, failures: [] });
+        } catch {
+          if (alive) setCatalog({ available: false, providers: [], default: null, failures: [] });
+        } finally {
+          if (alive) setLoading(false);
+        }
       })();
       return () => { alive = false; };
     }, []);
@@ -104,9 +109,12 @@ export function createMainPages(React: any, core: any) {
         label: selectedModelName || model,
         ...(reasoningEffort ? { reasoningEffort, reasoningLabel: selectedEffortName || reasoningEffort } : {}),
       } : null;
-      const response = await runAction('main.model.save', { model: payload }, '主 Bot 模型配置已保存，下次主 Bot 轮次生效。');
-      setWorking(false);
-      if (response) onClose();
+      try {
+        const response = await runAction('main.model.save', { model: payload }, '主 Bot 模型配置已保存，下次主 Bot 轮次生效。');
+        if (response) onClose();
+      } finally {
+        setWorking(false);
+      }
     }
 
     return (
@@ -114,6 +122,7 @@ export function createMainPages(React: any, core: any) {
         title="主 Bot 模型"
         subtitle="只影响主 Bot；领域 Bot 与 Skill 工作会话仍使用各自配置。"
         onClose={onClose}
+        busy={working}
         onSubmit={save}
         footer={(
           <>
@@ -126,14 +135,17 @@ export function createMainPages(React: any, core: any) {
       >
         <div className="cs-mainForm">
           <Field label="模型服务">
-            <Select value={provider} onChange={(event: any) => changeProvider(event.target.value)} aria-label="主 Bot 模型服务">
+            <Select value={provider} onChange={(event: any) => changeProvider(event.target.value)} aria-label="主 Bot 模型服务" disabled={working}>
               <option value="">跟随 DSH 默认模型</option>
               {groups.map((group: any) => <option key={group.id} value={group.id}>{group.name ?? group.id}</option>)}
+              {provider && !groups.some((group: any) => group.id === provider)
+                ? <option value={provider}>{provider}（当前配置）</option>
+                : null}
             </Select>
           </Field>
           {provider ? (
             <Field label="模型">
-              <Select value={model} onChange={(event: any) => { setModel(event.target.value); setReasoningEffort(''); setReasoningLabel(''); }} aria-label="主 Bot 模型">
+              <Select value={model} disabled={working} onChange={(event: any) => { setModel(event.target.value); setReasoningEffort(''); setReasoningLabel(''); }} aria-label="主 Bot 模型">
                 {!modelOptions.length ? <option value="">没有可选模型</option> : null}
                 {modelOptions.map((item: any) => <option key={item.id} value={item.id}>{item.name ?? item.id}</option>)}
               </Select>
@@ -143,6 +155,7 @@ export function createMainPages(React: any, core: any) {
             <Field label="推理等级">
               <Select
                 value={reasoningEffort}
+                disabled={working}
                 onChange={(event: any) => {
                   const value = event.target.value;
                   setReasoningEffort(value);
@@ -171,7 +184,7 @@ export function createMainPages(React: any, core: any) {
     );
   }
 
-  function MainPage({ snapshot, runAction, onOpenSession }: { snapshot: StudioData; runAction: any; onOpenSession: (sessionId: string) => Promise<boolean> }) {
+  function MainPage({ snapshot, runAction, onOpenSession, busy = false }: { snapshot: StudioData; runAction: any; onOpenSession: (sessionId: string) => Promise<boolean>; busy?: boolean }) {
     const mainBot = snapshot.mainBot;
     const jobs: MainJob[] = snapshot.jobs ?? [];
     const approvals: MainApproval[] = snapshot.approvals ?? [];
@@ -182,24 +195,30 @@ export function createMainPages(React: any, core: any) {
     const [decidingId, setDecidingId] = useState('');
     const [decisionNote, setDecisionNote] = useState('');
     async function startMain() {
-      if (starting) return;
+      if (starting || busy) return;
       setStarting(true);
-      const response = await runAction('main.start');
-      setStarting(false);
-      const sessionId = response?.result?.sessionId ?? response?.snapshot?.mainBot?.sessionId;
-      if (typeof sessionId === 'string') await onOpenSession(sessionId);
+      try {
+        const response = await runAction('main.start');
+        const sessionId = response?.result?.sessionId ?? response?.snapshot?.mainBot?.sessionId;
+        if (typeof sessionId === 'string') await onOpenSession(sessionId);
+      } finally {
+        setStarting(false);
+      }
     }
 
     async function decide(approval: MainApproval, approved: boolean) {
-      if (decidingId) return;
+      if (decidingId || busy) return;
       setDecidingId(approval.id);
       setDecisionNote('');
-      const response = await runAction('main.approval.decide', { approvalId: approval.id, approved });
-      setDecidingId('');
-      if (!response) return;
-      const result: any = response.result;
-      if (result?.stale) setDecisionNote('这张卡对应的内容已经变化，旧卡已失效，没有执行。请查看最新任务或草稿后重新确认。');
-      else setDecisionNote(approved ? '已确认，Host 已按确认内容触发下一步。' : '已拒绝；任务书或草稿仍然保留，可以继续修改。');
+      try {
+        const response = await runAction('main.approval.decide', { approvalId: approval.id, approved });
+        if (!response) return;
+        const result: any = response.result;
+        if (result?.stale) setDecisionNote('这张卡对应的内容已经变化，旧卡已失效，没有执行。请查看最新任务或草稿后重新确认。');
+        else setDecisionNote(approved ? '已确认，Host 已按确认内容触发下一步。' : '已拒绝；任务书或草稿仍然保留，可以继续修改。');
+      } finally {
+        setDecidingId('');
+      }
     }
 
     const modelLabel = mainBot?.model
@@ -213,8 +232,8 @@ export function createMainPages(React: any, core: any) {
           description="总控任务、确认下一步；长期记忆由 MemOS 自动管理。"
           actions={(
             <>
-              <Button icon="settings" onClick={() => setModelOpen(true)} disabled={!mainBot}>模型</Button>
-              <Button variant="primary" icon="sparkle" loading={starting} loadingLabel="正在进入…" onClick={() => { void startMain(); }}>
+              <Button icon="settings" onClick={() => setModelOpen(true)} disabled={!mainBot || busy} title={!mainBot ? '先开始主 Bot 对话' : '设置主 Bot 模型'}>模型</Button>
+              <Button variant="primary" icon="sparkle" loading={starting} loadingLabel="正在进入…" onClick={() => { void startMain(); }} disabled={busy}>
                 {mainBot ? '继续对话' : '开始对话'}
               </Button>
             </>
@@ -263,7 +282,7 @@ export function createMainPages(React: any, core: any) {
                         <Button
                           size="sm"
                           onClick={() => { void decide(approval, false); }}
-                          disabled={Boolean(decidingId)}
+                          disabled={Boolean(decidingId) || busy}
                           loading={deciding}
                           loadingLabel="处理中…"
                         >
@@ -274,7 +293,7 @@ export function createMainPages(React: any, core: any) {
                           variant="primary"
                           icon="check"
                           onClick={() => { void decide(approval, true); }}
-                          disabled={Boolean(decidingId)}
+                          disabled={Boolean(decidingId) || busy}
                           loading={deciding}
                           loadingLabel="处理中…"
                           aria-label={`确认 ${approval.title}`}

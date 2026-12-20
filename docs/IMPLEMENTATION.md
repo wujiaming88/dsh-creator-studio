@@ -1,6 +1,6 @@
-# 实现说明（v0.10.0 架构终态）
+# 实现说明（v0.10.1 交互可靠性补丁 / v0.10.0 架构终态）
 
-> 本文记录 v0.10.0 的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
+> 本文记录 v0.10.0 架构终态与 v0.10.1 交互可靠性补丁的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
 
 ## 1. 技术栈与边界
 
@@ -14,6 +14,13 @@
 | 其他 | TypeScript、React、esbuild（`dist/index.js` / `dist/client.js` 提交）、fflate、yaml、Vitest v5 |
 
 `src/shared/types.ts` 保留领域 TypeScript 接口；`src/shared/schemas.ts` 的 Zod 推断类型与接口有一致性测试。`StudioData` 无 `version` 与 `memories` 字段。旧 `MemoryEntry` / 记忆作用域等类型已删除。
+
+### 客户端 bundle 与交互边界（v0.10.1）
+
+- **宿主 React 唯一性：** `scripts/build.mjs` 的客户端 esbuild 将 `react`、`react-dom`、`react/jsx-runtime` 设为 external；输出包进 `__ModuleLoader__.load({ id, factory(require) { ... } })`，由宿主 `require('react')` 得到的 React 调用 `createPlugin(React)`。`dist/client.js` 中不包含第二份 React；否则 Radix Dialog / AlertDialog / Switch 首次渲染会抛 hooks 错误并白屏。
+- **API 超时与中止：** `src/client/api.ts` 的 `createApi` 用 `AbortController` + 超时 Promise 包住请求与 JSON 响应体读取；`snapshot` 默认 10 秒、普通 action 120 秒、`skill.compare` 600 秒；超时映射为 `StudioApiError(code='TIMEOUT')`，普通 fetch 失败仍是 `NETWORK_ERROR`。
+- **渲染与加载恢复：** `factory.tsx` 的 `App` 外层与页面区各有 `ErrorBoundary`（页面失败可切换到其他页或重试 / 重新加载；壳层失败有完整样式化 fallback）；`assertStudioSnapshot` 在进入页面状态前校验顶层数组与 `mainBot` / `creationDraft` 形状；加载使用序号防止迟到响应覆盖，会话刷新有 400ms 超时。
+- **动作与交互状态：** `runAction` / `refresh` 经 `enqueueTask` 串行排队，busy 在所有任务完成后才复位；页面收到 `busy` 并禁用重复入口；Modal / ConfirmDialog 接受 `busy` 并阻断关闭，表单字段在请求期间 disabled；`openSession` 防止重入并给即时 toast。失败不会关闭确认框或清空旧 snapshot。
 
 ## 2. SQLite + Drizzle
 

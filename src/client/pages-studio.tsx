@@ -40,7 +40,7 @@ export function createStudioPages(React: any, core: any) {
     }];
   }
 
-  function RolesPage({ snapshot, runAction }: any) {
+  function RolesPage({ snapshot, runAction, busy = false }: any) {
     const [editing, setEditing] = useState(undefined);
     const roles = snapshot.roles as RoleProfile[];
 
@@ -50,7 +50,7 @@ export function createStudioPages(React: any, core: any) {
           title="Bot"
           description="为不同领域设定协作方式、模型与 Skill。"
           actions={(
-            <Button variant="primary" icon="plus" iconSize={16} onClick={() => setEditing(null)}>新建 Bot</Button>
+            <Button variant="primary" icon="plus" iconSize={16} onClick={() => setEditing(null)} disabled={busy}>新建 Bot</Button>
           )}
         />
         {roles.length ? (
@@ -80,6 +80,7 @@ export function createStudioPages(React: any, core: any) {
                     title="编辑"
                     className="cs-roleEdit"
                     onClick={() => setEditing(role)}
+                    disabled={busy}
                   />
                 </div>
               </Card>
@@ -216,15 +217,20 @@ export function createStudioPages(React: any, core: any) {
 
     async function remove() {
       setWorking(true);
-      const response = await runAction('role.delete', { roleId: role.id }, 'Bot 已删除。');
-      if (response) onClose();
-      else setWorking(false);
+      try {
+        const response = await runAction('role.delete', { roleId: role.id }, 'Bot 已删除。');
+        if (response) onClose();
+        else setWorking(false);
+      } catch {
+        setWorking(false);
+      }
     }
 
     return (
       <Modal
         title={role ? `编辑 Bot · ${role.name}` : '新建 Bot'}
         onClose={onClose}
+        busy={working}
         onSubmit={submit}
         wide
         footer={(
@@ -258,15 +264,16 @@ export function createStudioPages(React: any, core: any) {
       >
         <FormGrid>
           <Field label="名称">
-            <TextInput value={name} onChange={(event: any) => setName(event.target.value)} placeholder="例如：大模型研究" aria-label="Bot 名称" />
+            <TextInput value={name} disabled={working} onChange={(event: any) => setName(event.target.value)} placeholder="例如：大模型研究" aria-label="Bot 名称" />
           </Field>
           <Field label="简介">
-            <TextInput value={description} onChange={(event: any) => setDescription(event.target.value)} placeholder="一句话简介" aria-label="领域简介" />
+            <TextInput value={description} disabled={working} onChange={(event: any) => setDescription(event.target.value)} placeholder="一句话简介" aria-label="领域简介" />
           </Field>
         </FormGrid>
         <Field label="设定">
           <TextArea
             value={instructions}
+            disabled={working}
             onChange={(event: any) => setInstructions(event.target.value)}
             placeholder="这个 Bot 的专长、判断方式与边界"
             aria-label="领域设定"
@@ -274,7 +281,7 @@ export function createStudioPages(React: any, core: any) {
           />
         </Field>
         <Field label="Agent">
-          <Select value={agentId} aria-label="Bot Agent" onChange={(event: any) => setAgentId(event.target.value)}>
+          <Select value={agentId} disabled={working} aria-label="Bot Agent" onChange={(event: any) => setAgentId(event.target.value)}>
             <option value="">{defaultAgent ? `默认 Agent · ${defaultAgent.name}` : '默认 Agent'}</option>
             {agents.map(item => (
               <option key={item.id} value={item.id} disabled={Boolean(item.broken)}>
@@ -363,7 +370,7 @@ export function createStudioPages(React: any, core: any) {
                     className={`cs-skillPick${active ? ' cs-skillPick--active' : ''}`}
                     style={{ '--cs-tone': skill.color } as any}
                   >
-                    <input type="checkbox" checked={active} onChange={() => toggleSkill(skill.id)} />
+                    <input type="checkbox" checked={active} disabled={working} onChange={() => toggleSkill(skill.id)} />
                     <span className="cs-skillPickBody">
                       <span className="cs-skillPickHead">
                         <span className="cs-skillPickName">{skill.name}</span>
@@ -399,7 +406,7 @@ export function createStudioPages(React: any, core: any) {
         const files = kind === 'zip' ? await skillFilesFromZip(selected[0]) : await skillFilesFromFolder(selected);
         const response = await runAction('skill.upload', { files }, 'Skill 已上传，校验通过并已可直接使用。');
         if (!response) {
-          setError('未通过校验，请根据提示修正后重试。');
+          setError('未通过校验，或操作未完成；请根据上方提示修正后重试。');
           return;
         }
         const skillId = response?.result?.skillId;
@@ -416,6 +423,7 @@ export function createStudioPages(React: any, core: any) {
       <Modal
         title="上传 Skill"
         onClose={onClose}
+        busy={working}
         footer={(
           <Button onClick={onClose} disabled={working}>取消</Button>
         )}
@@ -480,7 +488,7 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
-  function SkillsPage({ snapshot, runAction, onOpenSession }: any) {
+  function SkillsPage({ snapshot, runAction, onOpenSession, busy = false }: any) {
     const skills = snapshot.skills as Skill[];
     const roles = snapshot.roles as RoleProfile[];
     const [selectedId, setSelectedId] = useState(skills[0]?.id ?? null);
@@ -492,23 +500,30 @@ export function createStudioPages(React: any, core: any) {
     const selected = skills.find(skill => skill.id === selectedId) ?? skills[0] ?? null;
 
     async function startAuthoring(skill?: Skill) {
+      if (authoring || busy) return;
       setAuthoring(true);
-      const response = await runAction('skill.authoring.start', skill ? { skillId: skill.id } : {});
-      setAuthoring(false);
-      const sessionId = response?.result?.sessionId;
-      if (typeof sessionId === 'string') await onOpenSession(sessionId);
+      try {
+        const response = await runAction('skill.authoring.start', skill ? { skillId: skill.id } : {});
+        const sessionId = response?.result?.sessionId;
+        if (typeof sessionId === 'string') await onOpenSession(sessionId);
+      } finally {
+        setAuthoring(false);
+      }
     }
 
     async function publish(skill: Skill) {
+      if (busy) return;
       const response = await runAction('skill.publish', { skillId: skill.id, note: '从雕龙阁发布' }, '已发布为新的 stable 版本。');
       if (response) setCompareTarget(null);
     }
 
     async function rollback(skill: Skill) {
+      if (busy) return;
       await runAction('skill.rollback', { skillId: skill.id }, '已回滚到上一稳定版本。');
     }
 
     async function remove(skill: Skill) {
+      if (busy) return;
       const response = await runAction('skill.delete', { skillId: skill.id }, 'Skill 已删除。');
       if (response) {
         setDeleteTarget(null);
@@ -522,7 +537,7 @@ export function createStudioPages(React: any, core: any) {
           icon="upload"
           iconSize={15}
           onClick={() => setUploadOpen(true)}
-          disabled={!runAction}
+          disabled={!runAction || busy}
           title="上传 ZIP 或 Skill 文件夹，校验通过后直接可用"
         >
           上传 Skill
@@ -534,7 +549,8 @@ export function createStudioPages(React: any, core: any) {
           onClick={() => { void startAuthoring(); }}
           loading={authoring}
           loadingLabel="正在启动会话…"
-          disabled={authoring}
+          disabled={authoring || busy}
+          aria-busy={busy || authoring || undefined}
           title="通过和 Agent 对话创建一个新 Skill"
         >
           新建 Skill
@@ -616,7 +632,7 @@ export function createStudioPages(React: any, core: any) {
                   onClick={() => { void startAuthoring(selected); }}
                   loading={authoring}
                   loadingLabel="正在启动会话…"
-                  disabled={authoring}
+                  disabled={authoring || busy}
                   title="打开一条 DSH 会话，和 Agent 一起迭代这个 Skill"
                 >
                   和 Agent 迭代
@@ -626,7 +642,7 @@ export function createStudioPages(React: any, core: any) {
                   icon="play"
                   iconSize={13}
                   onClick={() => setCompareTarget(selected)}
-                  disabled={!canCompare}
+                  disabled={!canCompare || busy}
                   aria-label="A/B 调试"
                   title={!canCompare ? '先让 Agent 迭代出草稿，或发布第二个版本' : '用真实 DSH Agent Session 做 A/B 调试'}
                 >
@@ -638,6 +654,7 @@ export function createStudioPages(React: any, core: any) {
                     icon="shield"
                     iconSize={13}
                     onClick={() => { void publish(selected); }}
+                    loading={busy}
                     aria-label="发布 stable"
                     title="将当前草稿发布为新的 stable 版本"
                   >
@@ -650,6 +667,7 @@ export function createStudioPages(React: any, core: any) {
                     icon="refresh"
                     iconSize={13}
                     onClick={() => { void rollback(selected); }}
+                    loading={busy}
                     aria-label="回滚上一版"
                     title="回滚到上一稳定版本"
                   >
@@ -661,7 +679,7 @@ export function createStudioPages(React: any, core: any) {
                   label="删除 Skill"
                   tone="danger"
                   onClick={() => setDeleteTarget(selected)}
-                  disabled={Boolean(bound)}
+                  disabled={Boolean(bound) || busy}
                   title={bound ? `仍被 Bot「${bound.name}」使用，先在 Bot 页解绑` : '删除这个 Skill'}
                 />
               </div>
@@ -726,6 +744,7 @@ export function createStudioPages(React: any, core: any) {
             message="删除后不能恢复。"
             onCancel={() => setDeleteTarget(null)}
             onConfirm={() => { void remove(deleteTarget); }}
+            busy={busy}
           />
         ) : null}
         {uploadOpen ? (
@@ -764,9 +783,12 @@ export function createStudioPages(React: any, core: any) {
         judge,
       };
       if (judge && criteria.trim()) payload.criteria = criteria.trim();
-      const response = await runAction('skill.compare', payload);
-      if (response) setResult(response.result);
-      setWorking(false);
+      try {
+        const response = await runAction('skill.compare', payload);
+        if (response) setResult(response.result);
+      } finally {
+        setWorking(false);
+      }
     }
 
     function tokenText(usage: any): string {
@@ -792,6 +814,7 @@ export function createStudioPages(React: any, core: any) {
       <Modal
         title={`A/B · ${skill.name}`}
         onClose={onClose}
+        busy={working}
         onSubmit={runCompare}
         wide
         footer={(
@@ -813,13 +836,13 @@ export function createStudioPages(React: any, core: any) {
       >
         <FormGrid>
           <Field label="A">
-            <Select value={versionA} aria-label="A 版本" onChange={(event: any) => { setVersionA(event.target.value); setResult(null); }}>
+            <Select value={versionA} disabled={working} aria-label="A 版本" onChange={(event: any) => { setVersionA(event.target.value); setResult(null); }}>
               {versions.map((version: any) => <option key={version.version} value={String(version.version)}>{optionLabel(version)}</option>)}
               <option value="draft">草稿</option>
             </Select>
           </Field>
           <Field label="B">
-            <Select value={versionB} aria-label="B 版本" onChange={(event: any) => { setVersionB(event.target.value); setResult(null); }}>
+            <Select value={versionB} disabled={working} aria-label="B 版本" onChange={(event: any) => { setVersionB(event.target.value); setResult(null); }}>
               {versions.map((version: any) => <option key={version.version} value={String(version.version)}>{optionLabel(version)}</option>)}
               <option value="draft">草稿</option>
             </Select>
@@ -828,19 +851,21 @@ export function createStudioPages(React: any, core: any) {
         <Field label="任务">
           <TextArea
             value={testInput}
-            onChange={(event: any) => setTestInput(event.target.value)}
+            disabled={working}
+            onChange={(event: any) => { setTestInput(event.target.value); setResult(null); }}
             aria-label="A/B 测试任务"
             placeholder="描述一个具体任务"
             style={{ minHeight: 96 }}
           />
         </Field>
         <div className="cs-compareControls">
-          <Switch checked={judge} onChange={(next: boolean) => { setJudge(next); setResult(null); }} label="DSH 评审" />
+          <Switch checked={judge} disabled={working} onChange={(next: boolean) => { setJudge(next); setResult(null); }} label="DSH 评审" />
           {judge ? (
             <TextInput
               className="cs-compareCriteria"
               value={criteria}
-              onChange={(event: any) => setCriteria(event.target.value)}
+              disabled={working}
+              onChange={(event: any) => { setCriteria(event.target.value); setResult(null); }}
               aria-label="评审标准"
               placeholder="评审标准（可选）"
             />
@@ -899,6 +924,7 @@ export function createStudioPages(React: any, core: any) {
       <Modal
         title={editing ? `编辑平台 · ${channel.name}` : '新建平台'}
         onClose={onClose}
+        busy={working}
         onSubmit={submit}
         wide
         footer={(
@@ -920,19 +946,20 @@ export function createStudioPages(React: any, core: any) {
       >
         <FormGrid>
           <Field label="名称">
-            <TextInput value={name} onChange={(event: any) => setName(event.target.value)} aria-label="平台名称" placeholder="例如：小红书图文" />
+            <TextInput value={name} disabled={working} onChange={(event: any) => setName(event.target.value)} aria-label="平台名称" placeholder="例如：小红书图文" />
           </Field>
           <Field label="所属平台">
-            <TextInput value={platform} onChange={(event: any) => setPlatform(event.target.value)} aria-label="所属平台" placeholder="例如：小红书" />
+            <TextInput value={platform} disabled={working} onChange={(event: any) => setPlatform(event.target.value)} aria-label="所属平台" placeholder="例如：小红书" />
           </Field>
         </FormGrid>
         <Field label="形式">
-          <TextInput value={format} onChange={(event: any) => setFormat(event.target.value)} aria-label="产物形态" placeholder="例如：图文笔记、短帖串、视频脚本" />
+            <TextInput value={format} disabled={working} onChange={(event: any) => setFormat(event.target.value)} aria-label="产物形态" placeholder="例如：图文笔记、短帖串、视频脚本" />
         </Field>
         <Field label="说明">
           <TextArea
             className="cs-channelContextInput"
             value={context}
+            disabled={working}
             onChange={(event: any) => setContext(event.target.value)}
             aria-label="平台规则上下文"
             placeholder="描述读者、表达方式与交付要求"
@@ -943,7 +970,7 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
-  function PlatformsPage({ snapshot, runAction }: any) {
+  function PlatformsPage({ snapshot, runAction, busy = false }: any) {
     const channels = (snapshot.channels ?? []) as ChannelPack[];
     const [editingChannel, setEditingChannel] = useState(undefined as ChannelPack | null | undefined);
 
@@ -958,7 +985,7 @@ export function createStudioPages(React: any, core: any) {
               icon="plus"
               iconSize={16}
               onClick={() => setEditingChannel(null)}
-              disabled={!runAction}
+              disabled={!runAction || busy}
               aria-label="新建平台"
             >
               新建平台
@@ -969,7 +996,7 @@ export function createStudioPages(React: any, core: any) {
           {channels.length ? (
             <div className="cs-channelGrid">
               {channels.map(channel => {
-                const canDelete = channels.length > 1 && Boolean(runAction);
+                const canDelete = channels.length > 1 && Boolean(runAction) && !busy;
                 return (
                   <Card className="cs-channelCard" key={channel.id} style={{ '--cs-tone': channel.color } as any}>
                     <div className="cs-channelTop cs-channelTop--compact">
@@ -982,7 +1009,7 @@ export function createStudioPages(React: any, core: any) {
                           label={`编辑平台 ${channel.name}`}
                           title="编辑平台"
                           onClick={() => setEditingChannel(channel)}
-                          disabled={!runAction}
+                          disabled={!runAction || busy}
                         />
                         <IconButton
                           icon="trash"

@@ -17,7 +17,8 @@ describe('client API adapter', () => {
 
     const snapshot = await api.snapshot();
     expect(snapshot.creations).toEqual([]);
-    expect(calls[0]).toEqual({ input: '/custom-api/snapshot', init: undefined });
+    expect(calls[0].input).toBe('/custom-api/snapshot');
+    expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal);
 
     const response = await api.action('creation.start', { idea: '写一个想法' });
     expect(response.result).toEqual({ creationId: 'creation_1', sessionId: 'session_1' });
@@ -52,6 +53,46 @@ describe('client API adapter', () => {
     await expect(api.snapshot()).rejects.toMatchObject({
       name: 'StudioApiError', code: 'NETWORK_ERROR', status: 0, message: '无法连接本地工作台，请确认插件已启用后重试。',
     });
+  });
+
+  it('rejects a hung snapshot or action with a timed-out error and aborts the request', async () => {
+    let aborted = false;
+    const api = createApi((_input, init) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        aborted = true;
+        reject(new DOMException('aborted', 'AbortError'));
+      });
+    }), '/api', { snapshotMs: 15, actionMs: 20, compareMs: 25 });
+
+    await expect(api.snapshot()).rejects.toMatchObject({
+      name: 'StudioApiError', code: 'TIMEOUT', status: 0, message: expect.stringContaining('读取本地工作区超时'),
+    });
+    expect(aborted).toBe(true);
+    await expect(api.action('creation.start')).rejects.toMatchObject({
+      code: 'TIMEOUT', message: expect.stringContaining('操作超过'),
+    });
+    await expect(api.action('skill.compare')).rejects.toMatchObject({
+      code: 'TIMEOUT', message: expect.stringContaining('操作超过'),
+    });
+
+    const stalledBody = createApi(async () => new Response(new ReadableStream({ start() {} })), '/api', { snapshotMs: 15 });
+    await expect(stalledBody.snapshot()).rejects.toMatchObject({ code: 'TIMEOUT' });
+  });
+
+  it('uses the documented default fetch adapter when no fetcher is supplied', async () => {
+    const original = globalThis.fetch;
+    const calls: Array<{ input: string; init?: RequestInit }> = [];
+    globalThis.fetch = (async (input: any, init?: RequestInit) => {
+      calls.push({ input, init });
+      return json({ ok: true });
+    }) as typeof fetch;
+    try {
+      const snapshot = await createApi(undefined).snapshot();
+      expect(snapshot).toEqual({ ok: true });
+      expect(calls[0].input).toBe('/creator-studio/api/snapshot');
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 
   it('creates the default API', () => {

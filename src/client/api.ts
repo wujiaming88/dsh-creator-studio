@@ -15,6 +15,21 @@ export class StudioApiError extends Error {
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+export interface ApiTimeouts {
+  /** Snapshot reads are small and local; fail quickly so the retry screen appears. */
+  snapshotMs?: number;
+  /** Normal Studio actions are local state transitions. */
+  actionMs?: number;
+  /** A/B runs real DSH agents and an optional judge, so it gets a longer ceiling. */
+  compareMs?: number;
+}
+
+const DEFAULT_TIMEOUTS: Required<ApiTimeouts> = {
+  snapshotMs: 10_000,
+  actionMs: 120_000,
+  compareMs: 600_000,
+};
+
 interface ErrorEnvelope {
   error?: { code?: unknown; message?: unknown };
 }
@@ -27,15 +42,50 @@ async function parseJson(response: Response): Promise<unknown> {
   }
 }
 
-export function createApi(fetcher: FetchLike = (input, init) => fetch(input, init), base = STUDIO_API_PREFIX): ApiLike {
-  async function request(path: string, init?: RequestInit): Promise<unknown> {
+function timeoutLabel(ms: number): string {
+  if (ms >= 60_000) return `${Math.round(ms / 60_000)} 分钟`;
+  return `${Math.max(1, Math.round(ms / 1000))} 秒`;
+}
+
+export function createApi(
+  fetcher: FetchLike = (input, init) => fetch(input, init),
+  base = STUDIO_API_PREFIX,
+  timeouts: ApiTimeouts = {},
+): ApiLike {
+  const resolvedTimeouts = { ...DEFAULT_TIMEOUTS, ...timeouts };
+
+  async function request(path: string, init: RequestInit | undefined, timeoutMs: number, timeoutText: string): Promise<unknown> {
+    const controller = typeof AbortController === 'undefined' ? null : new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelTimeout: (() => void) | undefined;
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      cancelTimeout = () => reject(new StudioApiError(timeoutText, 'TIMEOUT', 0));
+    });
+    // Avoid an unhandled rejection when the timeout loses the race.
+    timeoutPromise.catch(() => undefined);
+    timer = setTimeout(() => {
+      controller?.abort();
+      cancelTimeout?.();
+    }, timeoutMs);
+
     let response: Response;
+    let data: unknown;
     try {
-      response = await fetcher(`${base}${path}`, init);
-    } catch {
+      const requestInit = controller ? { ...(init ?? {}), signal: controller.signal } : init;
+      const responsePromise = Promise.resolve().then(() => fetcher(`${base}${path}`, requestInit));
+      response = await Promise.race([responsePromise, timeoutPromise]);
+      // A response whose headers arrived but whose body never completes must
+      // also time out; otherwise busy state would still hang after JSON parse.
+      data = await Promise.race([parseJson(response), timeoutPromise]);
+    } catch (error) {
+      if (error instanceof StudioApiError) throw error;
+      if (controller?.signal.aborted) {
+        throw new StudioApiError(timeoutText, 'TIMEOUT', 0);
+      }
       throw new StudioApiError('无法连接本地工作台，请确认插件已启用后重试。', 'NETWORK_ERROR');
+    } finally {
+      clearTimeout(timer);
     }
-    const data = await parseJson(response);
     if (!response.ok) {
       const error = (data && typeof data === 'object' ? (data as ErrorEnvelope).error : undefined) ?? {};
       const message = typeof error.message === 'string' ? error.message : '工作台请求失败，请稍后重试。';
@@ -47,14 +97,25 @@ export function createApi(fetcher: FetchLike = (input, init) => fetch(input, ini
 
   return {
     async snapshot(): Promise<StudioData> {
-      return (await request('/snapshot')) as StudioData;
+      return (await request(
+        '/snapshot',
+        undefined,
+        resolvedTimeouts.snapshotMs,
+        `读取本地工作区超时（${timeoutLabel(resolvedTimeouts.snapshotMs)}），请稍后重试。`,
+      )) as StudioData;
     },
     async action(type: string, payload: Record<string, unknown> = {}): Promise<ActionResponse> {
-      return (await request('/action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, payload }),
-      })) as ActionResponse;
+      const timeoutMs = type === 'skill.compare' ? resolvedTimeouts.compareMs : resolvedTimeouts.actionMs;
+      return (await request(
+        '/action',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, payload }),
+        },
+        timeoutMs,
+        `操作超过 ${timeoutLabel(timeoutMs)}仍未完成，可能仍在处理。请点击刷新工作区确认最新状态后再试。`,
+      )) as ActionResponse;
     },
   };
 }

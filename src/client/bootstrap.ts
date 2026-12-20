@@ -1,11 +1,12 @@
-import { PLUGIN_ID } from '../shared/constants';
 import { createClientPlugin } from './factory';
 
-const runtime = window as any;
-
-runtime.__ModuleLoader__.load({
-  id: PLUGIN_ID,
-  factory(require: (id: string) => any) {
-    return createClientPlugin(require('react'));
-  },
-});
+/**
+ * Client bundle entry. `scripts/build.mjs` compiles this module to CommonJS
+ * with React left external, then wraps it in the browser module loader's
+ * `factory(require)`. The DSH module table supplies the one shared React
+ * instance (including for Radix), so the bundle must never include its own
+ * React copy.
+ */
+export function createPlugin(React: any) {
+  return createClientPlugin(React);
+}

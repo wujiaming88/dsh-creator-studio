@@ -52,7 +52,7 @@ export function createCreatePages(React: any, core: any) {
     SegmentedControl, InlineError, SectionHeader, ConfirmDialog,
   } = core;
 
-  function BriefReview({ creation, channels, runAction, onOpenSession }: any) {
+  function BriefReview({ creation, channels, runAction, onOpenSession, busy = false }: any) {
     const brief = creation.brief;
     const [title, setTitle] = useState(brief?.title ?? '');
     const [content, setContent] = useState(brief?.content ?? '');
@@ -65,16 +65,20 @@ export function createCreatePages(React: any, core: any) {
       setExecuting(false);
     }, [creation.id, brief?.submittedAt]);
 
-    const canConfirm = Boolean(title.trim() && content.trim() && !executing);
+    const canConfirm = Boolean(title.trim() && content.trim() && !executing && !busy);
 
     async function confirm() {
+      if (executing || busy) return;
       setExecuting(true);
-      const response = await runAction('creation.execute', { creationId: creation.id, title, content });
-      const sessionId = response?.result?.sessionId;
-      if (typeof sessionId === 'string') {
-        await onOpenSession(sessionId);
+      try {
+        const response = await runAction('creation.execute', { creationId: creation.id, title, content });
+        const sessionId = response?.result?.sessionId;
+        if (typeof sessionId === 'string') {
+          await onOpenSession(sessionId);
+        }
+      } finally {
+        setExecuting(false);
       }
-      setExecuting(false);
     }
 
     return (
@@ -99,6 +103,7 @@ export function createCreatePages(React: any, core: any) {
           <TextInput
             className="cs-briefTitleInput"
             value={title}
+            disabled={executing || busy}
             onChange={(event: any) => setTitle(event.target.value)}
             aria-label="任务书标题"
             maxLength={120}
@@ -110,6 +115,7 @@ export function createCreatePages(React: any, core: any) {
           <TextArea
             className="cs-briefEditor"
             value={content}
+            disabled={executing || busy}
             onChange={(event: any) => setContent(event.target.value)}
             aria-label="任务书正文"
             placeholder="任务书正文"
@@ -139,7 +145,7 @@ export function createCreatePages(React: any, core: any) {
               icon="flow"
               iconSize={14}
               onClick={() => { void onOpenSession(creation.briefSessionId); }}
-              disabled={executing}
+              disabled={executing || busy}
             >
               让 Agent 修改
             </Button>
@@ -160,7 +166,7 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function CreatePage({ snapshot, runAction, onOpenSession }: any) {
+  function CreatePage({ snapshot, runAction, onOpenSession, busy = false }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const channels = snapshot.channels as ChannelPack[];
     const creations = snapshot.creations as CreationRecord[];
@@ -202,9 +208,10 @@ export function createCreatePages(React: any, core: any) {
       if (recordFilter === 'archived') return Boolean(item.archivedAt);
       return !item.archivedAt;
     });
-    const canStart = Boolean(role && idea.trim() && selectedChannelIds.length && !working && !uploading && !savingDraft);
-    const canSaveDraft = Boolean(idea.trim() || draftAttachments.length) && !working && !uploading && !savingDraft;
-    const attachDisabled = uploading || working || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
+    const composerLocked = busy || working || uploading || savingDraft;
+    const canStart = Boolean(role && idea.trim() && selectedChannelIds.length && !composerLocked);
+    const canSaveDraft = Boolean(idea.trim() || draftAttachments.length) && !composerLocked;
+    const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
 
     function toggleChannel(id: string) {
       setChannelIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
@@ -214,31 +221,39 @@ export function createCreatePages(React: any, core: any) {
       event?.preventDefault?.();
       if (!canStart || !role) return;
       setWorking(true);
-      const response = await runAction('creation.start', {
-        idea: idea.trim(),
-        roleId: role.id,
-        channelIds: selectedChannelIds,
-        attachmentIds: draftAttachments.map(attachment => attachment.id),
-      });
-      setWorking(false);
-      const sessionId = response?.result?.sessionId;
-      if (typeof sessionId === 'string') {
-        setIdea('');
-        await onOpenSession(sessionId);
+      try {
+        const response = await runAction('creation.start', {
+          idea: idea.trim(),
+          roleId: role.id,
+          channelIds: selectedChannelIds,
+          attachmentIds: draftAttachments.map(attachment => attachment.id),
+        });
+        const sessionId = response?.result?.sessionId;
+        if (typeof sessionId === 'string') {
+          setIdea('');
+          await onOpenSession(sessionId);
+        }
+      } finally {
+        setWorking(false);
       }
     }
 
     async function saveDraft() {
+      if (!canSaveDraft) return;
       setSavingDraft(true);
-      await runAction('creation.draft.save', {
-        idea: idea.trim(),
-        roleId: role?.id ?? null,
-        channelIds: selectedChannelIds,
-      }, '草稿已保存。');
-      setSavingDraft(false);
+      try {
+        await runAction('creation.draft.save', {
+          idea: idea.trim(),
+          roleId: role?.id ?? null,
+          channelIds: selectedChannelIds,
+        }, '草稿已保存。');
+      } finally {
+        setSavingDraft(false);
+      }
     }
 
     async function clearDraft() {
+      if (composerLocked) return;
       const response = await runAction('creation.draft.clear');
       if (!response) return;
       setIdea('');
@@ -248,7 +263,7 @@ export function createCreatePages(React: any, core: any) {
     }
 
     async function uploadFiles(selected: File[]) {
-      if (!selected.length || uploading || working) return;
+      if (!selected.length || composerLocked) return;
       setAttachmentError('');
       setUploading(true);
       let count = draftAttachments.length;
@@ -269,7 +284,10 @@ export function createCreatePages(React: any, core: any) {
             mediaType: file.type || 'application/octet-stream',
             data,
           });
-          if (!response) break;
+          if (!response) {
+            setAttachmentError('附件未添加，请查看上方提示后重试。');
+            break;
+          }
           uploaded += 1;
           count += 1;
         } catch (error) {
@@ -289,11 +307,13 @@ export function createCreatePages(React: any, core: any) {
     }
 
     async function removeAttachment(attachment: CreationAttachment) {
+      if (composerLocked) return;
       setAttachmentError('');
       await runAction('creation.attachment.remove', { attachmentId: attachment.id });
     }
 
     async function reuse(creation: CreationRecord) {
+      if (busy) return;
       const response = await runAction('creation.reuse', { creationId: creation.id }, '已载入到创作草稿。');
       if (!response) return;
       const draft = response.snapshot?.creationDraft as CreationDraft | null | undefined;
@@ -311,24 +331,29 @@ export function createCreatePages(React: any, core: any) {
     }
 
     async function complete(creation: CreationRecord) {
+      if (busy) return;
       await runAction('creation.complete', { creationId: creation.id }, '已标记完成。');
     }
 
     async function reopen(creation: CreationRecord) {
+      if (busy) return;
       await runAction('creation.reopen', { creationId: creation.id }, '已重新打开。');
     }
 
     async function archive(creation: CreationRecord) {
+      if (busy) return;
       await runAction('creation.archive', { creationId: creation.id }, '已归档。');
     }
 
     async function restore(creation: CreationRecord) {
+      if (busy) return;
       await runAction('creation.restore', { creationId: creation.id }, '已恢复。');
     }
 
     async function deleteRecord(target: CreationRecord) {
-      await runAction('creation.delete', { creationId: target.id }, '创作记录已删除。');
-      setDeleteTarget(null);
+      if (busy) return;
+      const response = await runAction('creation.delete', { creationId: target.id }, '创作记录已删除。');
+      if (response) setDeleteTarget(null);
     }
 
     function reviewBrief(id: string) {
@@ -377,6 +402,7 @@ export function createCreatePages(React: any, core: any) {
                 channels={channels}
                 runAction={runAction}
                 onOpenSession={onOpenSession}
+                busy={busy}
               />
             ) : null}
           </div>
@@ -388,7 +414,7 @@ export function createCreatePages(React: any, core: any) {
             <div className="cs-waitingText">
               <div className="cs-waitingTitle">「{waiting.roleName}」正在生成任务书</div>
             </div>
-            <Button size="sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }}>
+            <Button size="sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }} disabled={busy}>
               查看会话
             </Button>
           </div>
@@ -404,7 +430,7 @@ export function createCreatePages(React: any, core: any) {
                 size="sm"
                 className="cs-quietBtn"
                 onClick={() => { void clearDraft(); }}
-                disabled={working || uploading || savingDraft}
+                disabled={composerLocked}
                 aria-label="清空创作草稿"
                 title="清空当前草稿"
               >
@@ -417,6 +443,7 @@ export function createCreatePages(React: any, core: any) {
             id="cs-creation-idea"
             className="cs-composerInput"
             value={idea}
+            disabled={composerLocked}
             onChange={(event: any) => setIdea(event.target.value)}
             onKeyDown={(event: any) => {
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -448,7 +475,7 @@ export function createCreatePages(React: any, core: any) {
                         title="移除附件"
                         className="cs-attachmentRemove"
                         onClick={() => { void removeAttachment(attachment); }}
-                        disabled={uploading || working}
+                        disabled={composerLocked}
                       />
                     </span>
                   ))}
@@ -468,7 +495,7 @@ export function createCreatePages(React: any, core: any) {
                   aria-label="选择 Bot"
                   value={role?.id ?? ''}
                   onChange={(event: any) => setRoleId(event.target.value)}
-                  disabled={!roles.length}
+                  disabled={composerLocked || !roles.length}
                 >
                   {roles.length ? roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>) : <option value="">还没有 Bot</option>}
                 </Select>
@@ -486,6 +513,7 @@ export function createCreatePages(React: any, core: any) {
                         style={{ '--cs-tone': channel.color } as any}
                         aria-pressed={active}
                         onClick={() => toggleChannel(channel.id)}
+                        disabled={composerLocked}
                       >
                         <span className="cs-channelDot" /> {channel.name}
                       </button>
@@ -512,7 +540,7 @@ export function createCreatePages(React: any, core: any) {
                 type="file"
                 multiple
                 label="上传图片或文件"
-                disabled={uploading || working}
+                disabled={composerLocked}
                 onChange={(event: any) => {
                   const files = Array.from(event.target.files ?? []) as File[];
                   void uploadFiles(files);
@@ -595,24 +623,25 @@ export function createCreatePages(React: any, core: any) {
                       </div>
                       <div className="cs-sessionActions">
                         {!archived && creation.brief && !creation.executionSessionId ? (
-                          <Button variant="primary" size="sm" onClick={() => reviewBrief(creation.id)}>审阅任务书</Button>
+                          <Button variant="primary" size="sm" onClick={() => reviewBrief(creation.id)} disabled={busy}>审阅任务书</Button>
                         ) : null}
                         {creation.executionSessionId ? (
                           <Button
                             variant={archived ? 'quiet' : 'primary'}
                             size="sm"
                             onClick={() => { void onOpenSession(creation.executionSessionId!); }}
+                            disabled={busy}
                           >
                             打开执行会话
                           </Button>
                         ) : null}
                         {!archived && !creation.brief ? (
-                          <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }}>
+                          <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }} disabled={busy}>
                             查看会话
                           </Button>
                         ) : null}
                         {creation.executionSessionId ? (
-                          <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }}>
+                          <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }} disabled={busy}>
                             任务书会话
                           </Button>
                         ) : null}
@@ -623,6 +652,7 @@ export function createCreatePages(React: any, core: any) {
                             onClick={() => { void restore(creation); }}
                             aria-label={`恢复：${title}`}
                             title="恢复到当前创作"
+                            disabled={busy}
                           >
                             恢复
                           </Button>
@@ -633,6 +663,7 @@ export function createCreatePages(React: any, core: any) {
                             title="重新打开"
                             className="cs-sessionIconBtn"
                             onClick={() => { void reopen(creation); }}
+                            disabled={busy}
                           />
                         ) : (
                           <IconButton
@@ -641,6 +672,7 @@ export function createCreatePages(React: any, core: any) {
                             title="标记完成"
                             className="cs-sessionIconBtn"
                             onClick={() => { void complete(creation); }}
+                            disabled={busy}
                           />
                         ))}
                         <IconButton
@@ -649,6 +681,7 @@ export function createCreatePages(React: any, core: any) {
                           title="复用为新创作"
                           className="cs-sessionIconBtn"
                           onClick={() => { void reuse(creation); }}
+                          disabled={busy}
                         />
                         {archived ? (
                           <IconButton
@@ -658,6 +691,7 @@ export function createCreatePages(React: any, core: any) {
                             title="删除记录"
                             className="cs-sessionIconBtn"
                             onClick={() => setDeleteTarget(creation)}
+                            disabled={busy}
                           />
                         ) : (
                           <IconButton
@@ -666,6 +700,7 @@ export function createCreatePages(React: any, core: any) {
                             title="归档"
                             className="cs-sessionIconBtn"
                             onClick={() => { void archive(creation); }}
+                            disabled={busy}
                           />
                         )}
                       </div>
@@ -692,6 +727,7 @@ export function createCreatePages(React: any, core: any) {
             confirmLabel="删除记录"
             onCancel={() => setDeleteTarget(null)}
             onConfirm={() => { void deleteRecord(deleteTarget); }}
+            busy={busy}
           />
         ) : null}
       </div>

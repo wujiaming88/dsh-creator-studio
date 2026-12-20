@@ -176,7 +176,7 @@ describe('App shell and navigation', () => {
     render(<fresh.App __api={api} __view="skills" />);
     await screen.findByRole('heading', { name: 'Skill' });
     fireEvent.click(screen.getByRole('button', { name: '新建 Skill' }));
-    await waitFor(() => expect(screen.getByText('当前环境无法打开 DSH 会话，请稍后从「创作记录」重试。')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('当前环境无法打开 DSH 会话，请稍后重试。')).toBeTruthy());
     cleanup();
 
     const main = makeApi(snapshot);

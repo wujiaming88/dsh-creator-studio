@@ -2,7 +2,9 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 保留）。
 
-## 当前产品（v0.10.0）
+## 当前产品（v0.10.1）
+
+v0.10.1 是交互可靠性补丁：`scripts/build.mjs` 的客户端 bundle 必须 external 宿主共享的 `react` / `react-dom` / `react/jsx-runtime`，并在 `__ModuleLoader__.load` 的 `factory(require)` 中由宿主 React 创建插件；**绝不能把第二份 React 打进 `dist/client.js`**，否则 Radix Dialog / AlertDialog / Switch 首次渲染会白屏。客户端所有异步动作都要有超时 / 错误反馈 / 忙碌锁与重复点击防护，页面与壳层都要有可重试的渲染错误边界。新增交互必须补 `test/client-resilience.test.tsx` 风格的失败 / 迟到 / 拒绝对话框关闭 / 双击回归。
 
 v0.10.0 新增 **主 Bot 总控**：侧栏第一项与默认页是「主 Bot」，独立持久 DSH 原生会话只负责总控对话与派发，所有执行在领域 Bot 会话。主 Bot 页面显示待确认卡、任务、模型设置与长期记忆说明；确认只能由用户点击，批准执行 / 发布前按内容摘要校验，旧稿使旧卡 superseded。主对话可派发内容任务（任务书→确认→执行）与 Skill 新建 / 迭代 / A-B / 发布申请。完整方案与动作表见 [docs/MAIN-BOT.md](docs/MAIN-BOT.md)。
 
@@ -11,7 +13,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 1. **长期记忆由官方 MemOS 本地插件接管**：`@memtensor/memos-local-plugin@2.0.22` 在每个 direct-user turn 自动召回、后台自动采集；官方 6 个 `memos_*` 只读工具，Viewer 默认 `http://127.0.0.1:18801`，数据在 `~/.dsh/memos-plugin/`。雕龙阁没有自研 MemoryStore、`memory.json`、`memory.*` 动作、`creator_studio_memory_*` 工具、候选审核 / 置顶 / 暂停 / 编辑 / 导入导出 UI。主 Bot 页只保留长期记忆说明与 Viewer 外链。
 2. **Studio 业务状态为 SQLite + Drizzle 终态**：`StudioDatabase`（`src/host/db/studio-db.ts`）与 `src/host/db/schema.ts`；`~/.dsh/creator-studio/studio.db`，8 张表（bots / skills / channels / creations / creation_drafts / main_bot / main_jobs / main_approvals），WAL、`PRAGMA user_version=1`、ordinal 排序。仅新库 + seed；**旧 studio.json（v8/v9 等）与 memory.json 不读取、不迁移**，旧校验 / 迁移代码已删除。`StudioData` 无 `version` / `memories`。
 3. **Zod 4.6.7 边界校验**：`src/shared/schemas.ts`（领域 / 持久化 schema，22 个）与 `src/shared/action-schemas.ts`（每个 action 的 loose payload schema）；`server.ts` 用 Zod 校验 HTTP envelope；`StudioDatabase.read()` 用 `studioDataSchema.parse`。领域规则 / 错误码仍在 StudioEngine。
-4. **Radix 原语**：`radix-ui@1.9.1`；Modal → Radix Dialog、ConfirmDialog → Radix AlertDialog、Switch → Radix Switch，portal 留在 `.cs-shell` 内。**Select 暂保留原生 `<select>`**（页面 / 测试直接用 `<option>` children + `onChange(event)`）；不要再写回自绘焦点 trap / 自定义 Switch。
+4. **Radix 原语**：`radix-ui@1.9.1`；Modal → Radix Dialog、ConfirmDialog → Radix AlertDialog、Switch → Radix Switch，portal 留在 `.cs-shell` 内。**Select 暂保留原生 `<select>`**（页面 / 测试直接用 `<option>` children + `onChange(event)`）；不要再写回自绘焦点 trap / 自定义 Switch。Radix 与页面必须共用宿主 React；`dist/client.js` 也由 `test/client-bootstrap.test.ts` 直接执行并用宿主模块解析来守护。
 5. **Promptfoo 离线评测**：`promptfoo@0.120.0`，`pnpm eval:promptfoo` 用程序化 `evaluate()` + 确定性 provider，15 golden / 61 assertions，无付费模型调用；已纳入 `pnpm verify` 和 `.github/workflows/ci.yml`。不要求 Promptfoo CLI 的本地 SQLite dashboard。
 
 ## 产品能力与数据不变量
@@ -40,7 +42,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 - **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `.cs-btn`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-iconButton`、`.cs-inlineNotice`、`.cs-empty` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。
-- 当前截图契约：`docs/screenshots/v010-manifest.json` 是 v0.10.0 主 Bot 页面的当前证据（确认卡 / 任务 / MemOS Viewer 入口等）；`v09-*`、`v08-*`、`v06-*` 是历史视觉基线（旧图中记忆管理 / 旧导航不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
+- 当前截图契约：`docs/screenshots/v010-manifest.json` 是 v0.10.1 当前证据（v0.10.0 主 Bot 三态 + v0.10.1 模型弹窗 / Bot 编辑弹窗 / A/B Switch / 创作保存反馈四张真实窗口回归）；`v09-*`、`v08-*`、`v06-*` 是历史视觉基线（旧图中记忆管理 / 旧导航不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
 - 插件详情元数据 `locale/*.json` 的 `meta.detail` 必须指向真实存在、随包发布的本地化文档（当前 `docs/DETAIL.md` / `docs/DETAIL.zh.md` + `docs/preview.svg`），由 `test/plugin-detail.test.ts` 守护。
 
 ## 常用命令
@@ -78,8 +80,8 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/pages-create.tsx` / `pages-studio.tsx` | 创作、Bot / Skill / 平台管理 |
 | `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog/AlertDialog/Switch；Select 原生）/ 暖纸墨绿 token 与 CSS |
 | `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 15 golden / 61 assertions 离线 Promptfoo 评测 |
-| `test/` | Vitest：SQLite、Zod、action schema、主 Bot、Radix 契约、设计契约等 36 files / 383 tests |
-| `docs/screenshots/` | v010 当前主 Bot 证据 + v09/v08/v06 历史基线，各 manifest 记录哈希 |
+| `test/` | Vitest：SQLite、Zod、action schema、主 Bot、Radix 契约、设计契约、交互可靠性等 37 files / 398 tests |
+| `docs/screenshots/` | v010 / v0101 当前证据 + v09/v08/v06 历史基线，各 manifest 记录哈希 |
 
 ## 架构不变量与修改指引
 

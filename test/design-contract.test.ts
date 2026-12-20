@@ -55,14 +55,23 @@ const pageScreenshots = [
 /** v0.8.0 real-window additions; the v0.6.1 visual baseline above remains unchanged. */
 const supplementalScreenshots = ['v08-skills.png'] as const;
 
-/** v0.9.0 real-window screenshots for the pages and states changed with per-Bot model settings; visuals unchanged in v0.9.1 / v0.9.2. */
-const currentScreenshots = [
+/** v0.9.0 real-window screenshots retained as the historical baseline for Bot / Skill / 创作 / 平台. */
+const v09Screenshots = [
   'v09-create.png',
   'v09-roles.png',
   'v09-role-editor.png',
   'v09-platforms.png',
   'v09-skills.png',
   'v09-skill-compare.png',
+] as const;
+
+/** v0.10.0 real-window screenshots for the new main Bot page states. */
+const currentScreenshots = [
+  'v010-main-empty.png',
+  'v010-main-approval.png',
+  'v010-main-executing.png',
+  'v010-main-memory.png',
+  'v010-main-skill-complete.png',
 ] as const;
 
 const requiredSections = [
@@ -98,11 +107,11 @@ const requiredRuntimeClasses = [
   '.cs-roleModel',
 ] as const;
 
-describe('DESIGN.md contract · v0.9.2', () => {
+describe('DESIGN.md contract · v0.10.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.9\.2/);
+    expect(design).toMatch(/version: 0\.10\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -179,7 +188,7 @@ describe('DESIGN.md contract · v0.9.2', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.9.2"');
+    expect(pkg).toContain('"version": "0.10.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -254,7 +263,7 @@ describe('DESIGN.md contract · v0.9.2', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of currentScreenshots) {
+    for (const file of [...v09Screenshots, ...currentScreenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -295,9 +304,24 @@ describe('DESIGN.md contract · v0.9.2', () => {
     }
     // v0.9.0 moves model settings into Bot and removes the global config page, so the changed pages and states
     // are captured in a current manifest; earlier baselines stay immutable.
-    const current = JSON.parse(await read('docs/screenshots/v09-manifest.json'));
-    expect(current.version).toBe('0.9.0');
-    expect(current.candidateSha256).toBe('e95c65b24ea99a1de3b53fa420bdfc9504a6e30e9ebaf415adec20cdcd49e1d0');
+    const previous = JSON.parse(await read('docs/screenshots/v09-manifest.json'));
+    expect(previous.version).toBe('0.9.0');
+    expect(previous.candidateSha256).toBe('e95c65b24ea99a1de3b53fa420bdfc9504a6e30e9ebaf415adec20cdcd49e1d0');
+    expect(previous.screenshots.map((item: any) => item.file)).toEqual([...v09Screenshots]);
+    for (const item of previous.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect(item.width).toBe(2207);
+      expect(item.height).toBe(1557);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
+    // v0.10.0 adds the main Bot page; its changed states are captured in the current manifest.
+    const current = JSON.parse(await read('docs/screenshots/v010-manifest.json'));
+    expect(current.version).toBe('0.10.0');
+    expect(current.candidateSha256).toBe('109bbafa12a068f099dace0c79116bf7698177d5e5edae82eb6e6a60527922f1');
     expect(current.screenshots.map((item: any) => item.file)).toEqual([...currentScreenshots]);
     for (const item of current.screenshots) {
       expect(item.reviewed).toBe(true);
@@ -311,7 +335,7 @@ describe('DESIGN.md contract · v0.9.2', () => {
     }
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...currentScreenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

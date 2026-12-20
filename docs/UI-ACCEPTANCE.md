@@ -1,4 +1,4 @@
-# 雕龙阁 v0.6.1 · 页面验收记录（组件固化复验）
+# 雕龙阁 · 页面验收记录（v0.10.0 当前 / v0.6.1 历史基线）
 
 > 验收对象：真实 DSH Desktop 窗口中的 **v0.6.1 最终候选包**（`.releases/_tmp/v061-final/wujiaming88-dsh-creator-studio-0.6.1.tgz`，SHA-256 `8843fc48e51063ad75f6460789182310b2ddf71023736c58dab0be9ffb209288`；与 `pnpm verify` 全绿后的最终构建一致）。环境：macOS / DSH Desktop `0.3.0-rc.2` / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度；原始 CUA 截图 2693×1557，裁掉 DSH 外部侧栏后为 2207×1557。
 >
@@ -13,6 +13,32 @@
 > **v0.9.1 更新说明**：v0.9.1 只修复真实 DSH 会话的默认模型解析——Bot `model:null` 与 Skill 创作 / 迭代 / A/B 在启动时读取 DSH 当前 `agentDefaultModel` 选择并显式传入 `agents.create`。客户端、样式、文案与数据 v8 均未变化，因此 6 张 `v09-*` 真实窗口截图与 `v09-manifest.json` 继续作为当前视觉基线，不伪称重拍。v0.9.1 的真实模型回归记录见 [docs/TESTING.md](TESTING.md) 的 v0.9.1 节；v0.9.0 节保留其当时范围与结论，其中的「默认模型未真实验证」限制由 v0.9.1 补测。
 
 > **v0.9.2 更新说明**：v0.9.2 只修复 DSH 插件详情页的详情元数据——`locale/en.json` 与 `locale/zh.json` 的 `meta.detail` 现在分别指向真实存在并随包发布的单图文档 `docs/DETAIL.md` / `docs/DETAIL.zh.md`，共享自包含预览 `docs/preview.svg`。雕龙阁自身客户端、样式、文案与数据 v8 均未变化，因此 6 张 `v09-*` 截图与 `v09-manifest.json` 继续作为当前视觉基线，不伪称重拍；DSH 插件详情页的真实验证记录见 [docs/TESTING.md](TESTING.md) 的 v0.9.2 节。
+
+## v0.10.0 验收（2026-12-20，候选包 / 真实 DSH 窗口 + 真实模型）
+
+> **范围**：新增「主 Bot」为默认页与导航第一项；主 Bot 持久会话、待确认执行 / 发布卡、任务列表、记忆管理（候选 / 已确认 / 编辑 / 暂停 / 导入导出）与模型弹窗；数据 v8→v9（保留 4 Bot / 11 Skill / 3 平台 / 0 creation，主 Bot 运行字段为空）。真实窗口验证在已安装的 **v0.10.0 候选包** `.releases/_tmp/v010-candidate/wujiaming88-dsh-creator-studio-0.10.0.tgz`（SHA-256 `109bbafa12a068f099dace0c79116bf7698177d5e5edae82eb6e6a60527922f1`）上完成；真实模型为页面显示的 DSH 默认 `ark / deepseek-v4-1-flash-261214 / Max`（未改任何 Bot 模型）。
+>
+> **证据索引**：[v010-manifest.json](screenshots/v010-manifest.json)（`version: 0.10.0`）登记 5 张真实 DSH Desktop 窗口截图，原始 CUA 2693×1557 按 `(486,0,2693,1557)` 裁掉 DSH 外部侧栏后保存为 2207×1557 PNG，逐张人工看图并登记 `contentReview` / SHA-256。v0.6 / v0.8 / v0.9 截图与哈希保持为历史基线（v0.9 侧栏为四项导航，不是 v0.10 当前界面）。
+
+| # | 判定 | 页面 / 状态 | 截图 | 观察与结论 |
+| --- | --- | --- | --- | --- |
+| 1 | 通过 | 主 Bot · 空态 | [v010-main-empty.png](screenshots/v010-main-empty.png) | 暖炭侧栏第一项为主 Bot，五项导航；主 Bot 总控卡为空态并显示跟随 DSH 默认模型；待确认与任务空态；无旧页面残留。 |
+| 2 | 通过 | 主 Bot · 待确认执行卡 | [v010-main-approval.png](screenshots/v010-main-approval.png) | 真实任务书保存后出现「开始创作《上下文工程：窗口是工作台，不是仓库》」卡，显示 Bot / 平台、拒绝与确认按钮；任务书任务显示待确认；总控卡 1 项待确认 / 1 项进行中。 |
+| 3 | 通过 | 主 Bot · 批准后执行已启动 | [v010-main-executing.png](screenshots/v010-main-executing.png) | 真实点击确认后旧卡消失、显示「已确认，Host 已按确认内容触发下一步。」；执行任务显示进行中，任务书任务已完成；记忆为空态（此时尚未添加）。 |
+| 4 | 通过 | 主 Bot · 已确认记忆列表 | [v010-main-memory.png](screenshots/v010-main-memory.png) | 手动添加的偏好全局记忆与批准执行自动写入的 Bot 决策记忆同时显示，来源为「用户添加 / 已确认决策」；置顶、暂停、编辑、删除、搜索、导入导出入口齐全，暖纸 / 墨绿视觉与任务卡一致。 |
+| 5 | 通过 | 主 Bot · Skill 草稿完成 | [v010-main-skill-complete.png](screenshots/v010-main-skill-complete.png) | 真实主 Bot 派发新建 Skill 后任务卡显示已完成并提示「已保存 Skill 草稿『结论先行』（新建），stable v1。」，可打开工作会话；下方执行任务仍进行中；总控计数正确。 |
+
+**真实模型与数据验证（同一候选包 / 真实窗口）**：
+
+- **迁移 / 数据保护**：验收前备份真实 v8 数据为 `/tmp/cs-v010-pre-acceptance-studio.json`，SHA-256 `fadf483ec43a79f2fa76971a1b6acc2c3e2f4ea55f5c1e5730b0c03ad363eae5`（4 Bot / 11 Skill / 3 平台 / 0 creation / 0 draft / 无 `mainBot`）；当时没有 `memory.json`。打开新候选包的主 Bot 页后 `studio.json` 变为 `version: 9`，原 4 Bot / 11 Skill / 3 平台 / 0 creation 保留，`mainBot: null`、`jobs: []`、`approvals: []`；未提前创建主 Bot 会话。未改真实模型选择。
+- **主 Bot 启动与内容任务**：真实窗口点「开始对话」创建独立原生会话 `creator-studio-a4a0d485-b100-45cf-a93f-37c0c41c3026`，模型自动调用 snapshot 并完成中文欢迎。向主 Bot 说明「大模型研究 + 小红书图文 + 写《上下文工程不是塞更多材料》」后，主 Bot 创建任务书任务 `job_940ea9856c87`，工作会话 `creator-studio-f099f898-6c49-4b21-8840-c732484c8ac7`，creation `creation_7fb0e2f33ed3`；子会话调用 `creator_studio_brief_save` 保存《上下文工程：窗口是工作台，不是仓库》（3,695 字符）后 Host 产生 `approval_52c71213221d`（execute / pending）。
+- **页面批准与执行**：真实点击卡片「确认 开始创作《…》」后，approval 变 approved、`decidedAt=2026-12-20T13:49:33.918Z`；`creation.executedAt=2026-12-20T13:49:34.026Z`，执行任务 `job_cb6e3f6ddfb2` 与执行会话 `creator-studio-f3ee57eb-f5c1-4fce-8cc3-c3dc72a334d3` 启动；任务书任务 completed，总控卡清空确认。真实执行在会话 `outputs/image/20261220135100-873bd29b/image-01.png` 生成了图片产物（`manifest.json` 同时生成），随后继续整理交付与自检。执行完成与最终恢复数据的结果见 [docs/TESTING.md](TESTING.md) 的 v0.10.0 节。
+- **Host 自动决策记忆**：批准执行后 `memory.json` 立即出现 `decision / bot / role-llm-research / formedBy: host_decision` 的 active 条目「已确认任务《上下文工程：窗口是工作台，不是仓库》（Bot：大模型研究；平台：小红书图文）。」；该条由 Host 写，不是模型自行保存。
+- **手动记忆与候选确认**：在真实记忆弹窗手动添加全局偏好「我偏好技术文章先给结论，再解释依据。」→ `memory.json` 中 `formedBy: user`、active、enabled。再在真实主 Bot 会话发送「把『团队写技术文章时默认先给结论』保存为候选偏好，不要直接确认」→ 主 Bot 调用记忆工具，落盘 `formedBy: main_bot`、`status: candidate`、`enabled: false`；真实主 Bot 页显示「1 条候选」及候选卡（此状态回读了页面 AX 文本，未单独保留一张合适截图）；点击卡片「确认」后条目变 `status: active`、`enabled: true`，主 Bot 页显示已确认记忆。
+- **Skill 新建**：在真实主 Bot 会话要求新建 `conclusion-first`（显示名「结论先行」）并说明三步方法 / 检查清单；主 Bot 创建 `job_2ddf902d5abb`（skill_authoring），作者会话 `creator-studio-ba1444ff-b329-45bf-a40b-24cf40384c50` 保存完整草稿：`SKILL.md` + `references/checklist.md`。Host 记录 `skill_d2c9556cf062`，`stableVersion: 1`、`stableHistory: [1]`、`versions[0].note: 由 Agent 创建`；主 Bot 任务完成后真实页面刷新显示已完成（图 5）。没有执行发布或绕过用户确认。
+- **视觉判定**：5 张图均通过：暖纸画布 + 暖炭五项侧栏、衬线标题、浅纸卡、单一墨绿主按钮、10px 控件圆角与 UI kit 一致；确认卡 / 任务 / 候选 / 已确认记忆分层清楚；没有新增 token 或破坏 v0.6 设计系统。长任务 / 候选确认时页面需点刷新才显示后台已完成状态（产品当前为手动刷新兜底，属已知体验边界）。
+
+**总体结论（v0.10.0 候选包）**：**通过（真实窗口 + 真实模型候选包）**。主 Bot 独立会话可启动并自动读取 snapshot；内容任务从主对话→任务书→页面确认卡→执行→真实产物跑通；Host 自动决策记忆与主 Bot 候选记忆的写入 / 页面确认可回读；Skill 新建由主 Bot 派发并只保存草稿。**尚未验证 / 边界**：本轮未再经主 Bot 做 Skill 迭代、A-B 与发布申请的真实模型调用（由自动化测试覆盖状态机、摘要失效与工具桥）；未验证真实用户拒绝卡后的顶端路径；未验证重启 DSH 后 interrupted 标记的真实窗口表现（有 Host 重载单测）；未测窄屏、深色、英文、其他模型或 provider；真实执行完整结束状态、恢复真实数据与正式 tag 安装见 TESTING 与 PR 记录。
 
 ## v0.9.0 验收（2026-12-20，候选包 / 真实 DSH 窗口 + 真实模型）
 

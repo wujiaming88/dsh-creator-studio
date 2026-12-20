@@ -11,6 +11,18 @@ import {
   BRIEF_SAVE_TOOL_NAME,
   EXECUTION_COMPLETE_TOOL_NAME,
   IMAGE_GENERATE_TOOL_NAME,
+  MAIN_JOB_STATUS_TOOL_NAME,
+  MAIN_REQUEST_PUBLISH_TOOL_NAME,
+  MAIN_SKILL_COMPARE_TOOL_NAME,
+  MAIN_SKILL_FOLLOWUP_TOOL_NAME,
+  MAIN_SKILL_START_TOOL_NAME,
+  MAIN_SNAPSHOT_TOOL_NAME,
+  MAIN_TASK_REVISE_TOOL_NAME,
+  MAIN_TASK_START_TOOL_NAME,
+  MEMORY_FORGET_TOOL_NAME,
+  MEMORY_SAVE_TOOL_NAME,
+  MEMORY_SEARCH_TOOL_NAME,
+  MEMORY_SUGGEST_TOOL_NAME,
   SKILL_SAVE_TOOL_NAME,
   STUDIO_API_PREFIX,
   THREE_D_GENERATE_TOOL_NAME,
@@ -68,6 +80,9 @@ describe('host plugin entry', () => {
     expect(typeof routes[0].handler).toBe('function');
     expect(tools.map(tool => tool.name)).toEqual([
       SKILL_SAVE_TOOL_NAME, BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME,
+      MAIN_SNAPSHOT_TOOL_NAME, MAIN_TASK_START_TOOL_NAME, MAIN_TASK_REVISE_TOOL_NAME, MAIN_JOB_STATUS_TOOL_NAME,
+      MAIN_SKILL_START_TOOL_NAME, MAIN_SKILL_FOLLOWUP_TOOL_NAME, MAIN_SKILL_COMPARE_TOOL_NAME, MAIN_REQUEST_PUBLISH_TOOL_NAME,
+      MEMORY_SAVE_TOOL_NAME, MEMORY_SEARCH_TOOL_NAME, MEMORY_SUGGEST_TOOL_NAME, MEMORY_FORGET_TOOL_NAME,
       IMAGE_GENERATE_TOOL_NAME, AUDIO_GENERATE_TOOL_NAME, VIDEO_GENERATE_TOOL_NAME, THREE_D_GENERATE_TOOL_NAME,
     ]);
     expect(tools.every(tool => tool.execute && tool.output && tool.parameters)).toBe(true);
@@ -125,7 +140,7 @@ describe('host plugin entry', () => {
       const response = await fetch(`http://127.0.0.1:${address.port}${STUDIO_API_PREFIX}/snapshot`);
       const body = await response.json() as any;
       expect(response.status).toBe(200);
-      expect(body.version).toBe(8);
+      expect(body.version).toBe(9);
       expect(body.executionCatalog.environments[0]).toMatchObject({
         id: 'dsh', available: true, defaultAgentId: 'writer',
         agents: [{ id: 'writer', name: '写作 Agent', isDefault: true }],

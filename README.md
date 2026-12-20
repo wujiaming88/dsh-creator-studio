@@ -2,7 +2,7 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2` · 数据结构 v8 · v0.9.2。
+适配 DSH `0.3.0-rc.2+` · 数据结构 v9 · v0.10.0。
 
 v0.5.0 把「生成任务书」扩成覆盖创作全生命周期的入口：附件随任务书与执行会话复用，平台与配置拆开，Skill 支持上传，创作记录可保存草稿、标记完成、重新打开、归档、恢复、复用与删除。v0.6.0 不改功能与数据模型，而是响应用户对创作页「布局太乱、一点美感没有」的反馈做 **UX/UI 全局改版**：暖纸与墨绿设计系统、衬线标题、浅纸卡与浅色弹窗、统一控件几何；创作页把待确认任务书与新创作 composer 做成互斥视图，一屏只做一个主任务；`Bot` / `平台` 控件标签重新可见；Bot / 平台卡改为两列可读纸卡，Skill 详情与记录区重新分层。审计与取舍见 [UX / UI 全局审计](docs/UX-REVIEW.md)。v0.6.1 不改功能、数据或视觉基线，把 v0.6 的按钮、表单、分段切换、提示、空态、卡片与弹窗固化为共享 **UI kit**，供后续页面直接复用；组件 API 与扩展规范见 [组件与控件复用规范](docs/COMPONENTS.md)。v0.6.2 不改界面、数据或动作，只优化任务书生成的 Host prompt：围绕一个核心判断组织可执行的任务书，按任务复杂度合并章节、一般约 800–1600 个中文字；正文不重复标题、不照抄 Skill 或平台规则，修改时只改相关部分并重新保存。v0.7.0 仍不改界面、数据或动作，只把 Bot 绑定的 stable Skill 在任务书 / 执行会话启动时挂载为 DSH 原生 project Skills：stable 文件夹写入该会话 cwd 的 `.dsh/skills/<slug>/`，由 DSH 原生 catalog 与 `skill` 工具按需加载完整内容，首条消息只列绑定名称与加载要求；所选 preset 不带原生 Skill 插件或挂载失败时回退到原来的 stable 全文注入。不做使用回执或硬门禁。v0.7.1 仅补全真实执行、真实 DSH 进程重启恢复与 `minimal` preset 回退的验证记录，不改运行时行为、界面、数据或操作方式。
 
@@ -14,11 +14,19 @@ v0.9.1 修复 v0.9.0 在真实 DSH 会话中暴露的默认模型解析问题：
 
 v0.9.2 修复 DSH 插件详情页的「插件声明的详细介绍文件无效」：`locale/en.json` 与 `locale/zh.json` 的 `meta.detail` 现在都指向真实存在并随包发布的单图详情文档（`docs/DETAIL.md` / `docs/DETAIL.zh.md`）与自包含预览 `docs/preview.svg`，并新增防回归契约测试。功能、界面与数据 v8 不变。
 
+v0.10.0 新增 **主 Bot 总控**：侧栏第一项进入主 Bot，独立持久 DSH 原生会话通过 Host 工具派发内容任务与 Skill 工作，卡片只由用户点击批准，摘要绑定防止旧稿误执行；新增本地记忆账本 `memory.json`（`{version: 1, entries}`）、可见的候选确认 / 启停 / 编辑 / 替代 / 导入导出，以及 running / waiting 任务重载后标记 interrupted 的恢复语义。数据升级为 v9：v8 首次加载一次性升级，保留 Bot / Skill / 平台 / 记录并补齐 `mainBot / jobs / approvals / memories` 运行字段；v7 及更早不再迁移。完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)。
+
 ![雕龙阁：v0.9.0 创作页](docs/screenshots/v09-create.png)
 
 ![雕龙阁：Bot 卡片显示模型服务与推理等级摘要](docs/screenshots/v09-roles.png)
 
 ## 主要能力
+
+- **主 Bot 总控**：独立持久 DSH 原生会话（不占领域 Bot 列表），理解用户目标后调用 Host 工具派发任务书、执行、Skill 新建 / 迭代 / A-B 与发布申请；也能搜索和记录长期记忆。主 Bot 没有批准、执行或发布工具，所有确认都来自主 Bot 页面卡片。
+- **内容任务闭环**：主 Bot 建任务书工作会话 → 子会话保存任务书 → 页面出现确认卡 → 用户批准后启动现有执行会话 → 执行完成工具回写；拒绝只处理该卡并保留任务书可改，旧卡摘要失配自动 superseded。
+- **Skill 主对话入口**：新建 / 迭代在真实 DSH 作者会话完成并只写草稿；主 Bot 可发起 A-B 对比（不写回）；`main.request.publish` 只创建发布确认卡，用户批准后发布；任何 Skill 改动使旧发布卡失效。
+- **本地记忆可见可管理**：`preference / decision / fact` 三种类型，`candidate → active`、置顶、暂停、替代历史、来源与来源会话/任务 id；候选永不召回，只取 active + enabled + 未替代，并按 global / project / bot / skill 作用域过滤。用户明确的“记住”才可由主 Bot 写 active，其余只进候选；已确认执行 / 发布由 Host 自动记决策记忆。
+- **任务恢复**：插件重载把 running / waiting 任务标为 interrupted，不自动重试；awaiting_confirmation 与 completed 保留，确认卡摘要仍有效。
 
 - **全生命周期创作**：写想法、选 Bot 与平台、添加附件；可显式「保存草稿」并稍后继续。生成任务书后进入待确认，用户可以直接改标题 / 正文或点「让 Agent 修改」；只有点「开始创作」才启动执行会话。执行会话启动后记录进入「进行中」，可在创作记录中标记「已完成」、重新打开继续，或归档 / 恢复 / 复用为新创作。归档后的记录可删除入口，但雕龙阁不删除 DSH 原会话。
 - **任务书落盘与完成工具**：确认后的任务书是 `<数据目录>/briefs/<creationId>.md` 的完整 Markdown；执行 prompt 只给路径并简要要求读完即执行。执行 Agent 在全部交付物完成并自检后调用 `creator_studio_execution_complete`，Host 按调用会话找到创作并幂等写入 `completedAt`；提前调用或非执行会话会被拒绝。
@@ -28,7 +36,7 @@ v0.9.2 修复 DSH 插件详情页的「插件声明的详细介绍文件无效�
 - **Agent Skills 标准文件夹**：每个 Skill 都必须符合 [agentskills.io 标准](https://agentskills.io/specification)：根目录 `SKILL.md`（YAML frontmatter 的 `name` / `description` + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源。Host 校验 slug 与 frontmatter `name` 一致、必填字段、标准外字段、路径安全与大小限制。
 - **Skill 双通道**：新建 / 迭代仍可启动原生 DSH 会话，由 `creator_studio_skill_save` 保存草稿；也可以在 Skill 页点「上传 Skill」，选择 ZIP 或文件夹（根目录含 `SKILL.md`，或单一顶层文件夹）。校验通过后新 Skill 直接是 stable v1 并用；同名 slug 上传直接追加新的 stable 版本。UI 始终只读展示整个 Skill 文件夹，不提供名称 / 正文字段编辑表单。
 - **平台**：**平台**页维护小红书图文 / X thread / B 站视频策划等平台规则的自然语言上下文。平台与 Agent Preset 目录随运行时读取，不写入 `studio.json`。全局「配置」页已移除，凭据继续由 DSH 管理，不在雕龙阁保存。
-- **本地优先**：状态以 v8 `studio.json` 保存在本机；原生会话工作目录在数据目录的 `sessions/` 下。v7 数据加载时一次性升级为 v8（旧全局模型复制到每个 Bot）；v6 及更早或结构损坏仍拒绝，升级前先备份。
+- **本地优先**：状态以 v9 `studio.json` 保存在本机，记忆在独立 `memory.json`；原生会话工作目录在数据目录的 `sessions/` 下。v8 数据首次加载时一次性升级为 v9（保留 Bot / Skill / 平台 / 记录并补齐主 Bot 运行字段）；v7 及更早或结构损坏仍拒绝，升级前先备份。
 
 ## 快速开始
 
@@ -49,7 +57,7 @@ tag=$(git describe --tags --abbrev=0 origin/main)
 pnpm release:pack "$tag"
 ```
 
-把脚本输出的 `.releases/<tag>/…tgz` 交给 DSH 的 **Plugins**，或用 `plugin_manager action="install_bundle" target="file:…tgz"` 安装。刷新 DSH 后从侧栏 **雕龙阁** 进入；第一次打开当前版本会 seed 一个全新的 v8 数据目录。若本机是 v7 数据，首次加载会自动升级为 v8 并写回；若是 v6 或更旧数据，请先按 [开发流程](docs/DEVELOPMENT.md) 备份旧数据，当前版本不会迁移它。
+把脚本输出的 `.releases/<tag>/…tgz` 交给 DSH 的 **Plugins**，或用 `plugin_manager action="install_bundle" target="file:…tgz"` 安装。刷新 DSH 后从侧栏 **雕龙阁** 进入；第一次打开当前版本会 seed 一个全新的 v9 数据目录。若本机是 v8 数据，首次加载会自动升级为 v9 并写回；若是 v7 或更旧数据，请先按 [开发流程](docs/DEVELOPMENT.md) 备份旧数据，当前版本不会迁移它。
 
 ### 开发与验证
 
@@ -66,7 +74,8 @@ pnpm verify
 
 - [产品定位与边界](docs/PRODUCT.md) — 用户、核心对象、工作方式、明确不做
 - [使用指南](docs/USAGE.md) — 草稿与附件、创作全生命周期、Bot 模型与推理等级、Skill 上传 / Agent 迭代、平台
-- [实现说明](docs/IMPLEMENTATION.md) — v8 数据与 v7 升级、动作表、全局工具、DSH 原生媒体工具、原生会话与 HTTP API
+- [主 Bot 方案](docs/MAIN-BOT.md) — 主 Bot 总控、确认卡摘要、三阶段闭环、记忆状态机与恢复语义
+- [实现说明](docs/IMPLEMENTATION.md) — v9 数据与 v8 升级、动作表、全局工具、DSH 原生媒体工具、原生会话与 HTTP API
 - [测试说明](docs/TESTING.md) — 自动化覆盖、性能基准与真实窗口验收范围
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — v0.6.1 UI kit 的组件 API、变体、可访问性约定、上下文修饰类与扩展检查清单
@@ -81,7 +90,7 @@ pnpm verify
 - Skill 上传只接受 UTF-8 文本文件夹（最多 32 个文件、单文件 ≤64,000 字符、全目录 ≤256,000 字符）；ZIP 客户端限制 3 MB / 40 条目 / 单条 512 KB / 解压总量 2 MB；不执行 `scripts/`，不保存二进制资源。
 - 雕龙阁的生命周期是**任务入口与状态记录**，不是内容库：不保存最终稿件、不做审稿 / 最终确认 / 导出；媒体生成文件只保存在 DSH 会话工作目录，不进入 `studio.json`。删除创作记录不删除 DSH 会话、附件或已生成文件。
 - 只支持 DSH 作为执行环境；Claude Code / Codex 等跨执行环境适配、任意工具白名单、自动发布、定时任务、多人审批与成本账本未实现。
-- 当前数据结构为 v8，仅提供 v7→v8 的一次性自动升级；不迁移 v6 及更早版本。主题固定浅色，UI 为简体中文。真实 Agent 会话可能较慢，耗时不构成 SLA。
+- 当前数据结构为 v9，仅提供 v8→v9 的一次性自动升级；不迁移 v7 及更早版本。主题固定浅色，UI 为简体中文。真实 Agent 会话可能较慢，耗时不构成 SLA。
 
 完整限制见 [使用指南](docs/USAGE.md) 与 [实现说明](docs/IMPLEMENTATION.md)。
 

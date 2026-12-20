@@ -197,17 +197,109 @@ export interface CreationRecord {
   updatedAt: string;
 }
 
+export type MemoryKind = 'preference' | 'decision' | 'fact';
+export type MemoryScope = 'global' | 'bot' | 'skill' | 'project';
+export type MemoryStatus = 'active' | 'candidate';
+export type MemoryFormedBy = 'user' | 'main_bot' | 'host_decision' | 'import';
+
+/**
+ * One editable long-term memory shown to the main Bot only when relevant.
+ * Candidates are proposals: users must confirm them before they enter recall.
+ */
+export interface MemoryEntry {
+  id: string;
+  kind: MemoryKind;
+  scope: MemoryScope;
+  /** Required for bot / skill / project memories; omitted for global. */
+  scopeId?: string;
+  text: string;
+  pinned: boolean;
+  /** A paused memory stays in the library but never enters recall. */
+  enabled: boolean;
+  status: MemoryStatus;
+  /** Who first formed this entry; importing or Host-confirmed decisions are visible provenance. */
+  formedBy: MemoryFormedBy;
+  sourceSessionId?: string;
+  sourceJobId?: string;
+  /** Older memories replaced by this entry (they stay in export history). */
+  supersedes?: string[];
+  /** Set on the replaced memory when another entry supersedes it. */
+  supersededBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MainJobKind = 'brief' | 'execution' | 'skill_authoring' | 'skill_iteration' | 'skill_compare';
+export type MainJobStatus = 'running' | 'waiting' | 'awaiting_confirmation' | 'completed' | 'failed' | 'interrupted';
+
+/** One delegation from the main Bot to a real worker session (or an A/B run). */
+export interface MainJob {
+  id: string;
+  kind: MainJobKind;
+  status: MainJobStatus;
+  title: string;
+  mainSessionId: string;
+  workerSessionId?: string;
+  creationId?: string;
+  roleId?: string;
+  roleName?: string;
+  skillId?: string;
+  skillName?: string;
+  summary?: string;
+  error?: string;
+  /** A/B result returned by the Host; never written back to the Skill. */
+  compare?: unknown;
+  /** Last worker event persisted for status projection (descriptive, not authoritative). */
+  lastEvent?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
+export type MainApprovalKind = 'execute' | 'publish';
+export type MainApprovalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
+
+/** A deterministic user-confirmation card required before an irreversible step. */
+export interface MainApproval {
+  id: string;
+  kind: MainApprovalKind;
+  status: MainApprovalStatus;
+  title: string;
+  detail: string;
+  /** SHA-256 of the exact brief or Skill draft shown on the card. */
+  contentDigest: string;
+  createdAt: string;
+  decidedAt?: string;
+  creationId?: string;
+  skillId?: string;
+  jobId?: string;
+}
+
+export interface MainBotState {
+  sessionId: string;
+  agentPreset: string | null;
+  /** null follows DSH's current default model; a route only affects the main Bot. */
+  model: TextModelSelection | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudioData {
-  /** 最新结构；v7 在加载时升级一次后写回为 v8。 */
-  version: 8;
+  /** 最新结构；加载 v8 时一次性补全主 Bot 空状态并写回为 v9。 */
+  version: 9;
   roles: RoleProfile[];
   skills: Skill[];
   channels: ChannelPack[];
   creations: CreationRecord[];
+  mainBot: MainBotState | null;
+  jobs: MainJob[];
+  approvals: MainApproval[];
   /** Latest saved composer draft (idea, selection and attachments). */
   creationDraft: CreationDraft | null;
   /** 仅随 snapshot 返回的运行时目录；持久化数据中不包含。 */
   executionCatalog?: ExecutionCatalog;
+  /** 仅随 snapshot 返回的运行时记忆；持久化在独立的 memory.json。 */
+  memories?: MemoryEntry[];
 }
 
 export interface ActionRequest {

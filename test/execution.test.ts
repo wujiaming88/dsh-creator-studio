@@ -103,7 +103,7 @@ describe('runtime execution catalog', () => {
     expect(response.snapshot.executionCatalog?.defaultEnvironmentId).toBe('dsh');
     const stored = JSON.parse(await readFile(path.join(dir, 'studio.json'), 'utf8'));
     expect(stored.executionCatalog).toBeUndefined();
-    expect(stored.version).toBe(8);
+    expect(stored.version).toBe(9);
   });
 
   it('uses an unavailable DSH catalog when no bridge is wired or the bridge throws', async () => {

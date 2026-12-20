@@ -1,6 +1,6 @@
 // src/index.ts
 import os from "node:os";
-import path5 from "node:path";
+import path6 from "node:path";
 
 // src/shared/constants.ts
 var STUDIO_API_PREFIX = "/creator-studio/api";
@@ -12,13 +12,25 @@ var IMAGE_GENERATE_TOOL_NAME = "creator_studio_image_generate";
 var VIDEO_GENERATE_TOOL_NAME = "creator_studio_video_generate";
 var AUDIO_GENERATE_TOOL_NAME = "creator_studio_audio_generate";
 var THREE_D_GENERATE_TOOL_NAME = "creator_studio_3d_generate";
+var MAIN_SNAPSHOT_TOOL_NAME = "creator_studio_main_snapshot";
+var MAIN_TASK_START_TOOL_NAME = "creator_studio_main_task_start";
+var MAIN_TASK_REVISE_TOOL_NAME = "creator_studio_main_task_revise";
+var MAIN_JOB_STATUS_TOOL_NAME = "creator_studio_main_job_status";
+var MAIN_SKILL_START_TOOL_NAME = "creator_studio_main_skill_start";
+var MAIN_SKILL_FOLLOWUP_TOOL_NAME = "creator_studio_main_skill_followup";
+var MAIN_SKILL_COMPARE_TOOL_NAME = "creator_studio_main_skill_compare";
+var MAIN_REQUEST_PUBLISH_TOOL_NAME = "creator_studio_main_request_publish";
+var MEMORY_SAVE_TOOL_NAME = "creator_studio_memory_save";
+var MEMORY_SEARCH_TOOL_NAME = "creator_studio_memory_search";
+var MEMORY_SUGGEST_TOOL_NAME = "creator_studio_memory_suggest";
+var MEMORY_FORGET_TOOL_NAME = "creator_studio_memory_forget";
 var MAX_CREATION_ATTACHMENTS = 8;
 var MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 // src/host/studio.ts
-import { randomUUID as randomUUID2 } from "node:crypto";
-import { mkdir as mkdir3, readFile, rename, writeFile as writeFile2 } from "node:fs/promises";
-import path3 from "node:path";
+import { createHash, randomUUID as randomUUID3 } from "node:crypto";
+import { mkdir as mkdir4, readFile as readFile2, rename as rename2, writeFile as writeFile3 } from "node:fs/promises";
+import path4 from "node:path";
 
 // src/host/agent-session.ts
 import { randomUUID } from "node:crypto";
@@ -624,6 +636,69 @@ function buildSkillAuthoringSystemPrompt(skill) {
 \u5F53\u524D\u6B63\u5728\u8FED\u4EE3\u7684 Skill\uFF1A${skill.name}\uFF08id: ${skill.id}\uFF0Cslug: ${skill.slug}\uFF09\u3002\u4FDD\u5B58\u65F6\u628A skillId \u4F20\u4E3A\u8FD9\u4E2A id\uFF0Cslug \u4FDD\u6301\u4E0D\u53D8\u3002` : "\n\u8FD9\u662F\u4E00\u6B21\u65B0\u5EFA Skill \u7684\u4F1A\u8BDD\u3002\u7B2C\u4E00\u6B21\u4FDD\u5B58\u4E0D\u8981\u4F20 skillId\uFF1B\u5FC5\u987B\u4F20 slug\u3001\u663E\u793A\u540D\u79F0 name \u548C files\u3002"
   ].join("\n");
 }
+function buildMainBotSystemPrompt() {
+  return [
+    "\u4F60\u662F\u96D5\u9F99\u9601\u7684\u300C\u4E3B Bot\u300D\u3002\u4F60\u662F\u7528\u6237\u5728\u96D5\u9F99\u9601\u91CC\u7684\u603B\u63A7\u52A9\u624B\uFF1A\u7406\u89E3\u7528\u6237\u7684\u76EE\u6807\uFF0C\u9009\u62E9\u5BF9\u5E94\u7684\u9886\u57DF Bot \u548C\u5E73\u53F0\uFF0C\u6D3E\u53D1\u771F\u5B9E\u4EFB\u52A1\uFF0C\u6C47\u603B\u5DE5\u4F5C\u7ED3\u679C\uFF0C\u5E76\u7EF4\u62A4\u5C11\u91CF\u957F\u671F\u8BB0\u5FC6\u3002",
+    "\u4F60\u4E0D\u662F\u9886\u57DF Bot\uFF0C\u4E0D\u8981\u4EE3\u66FF\u9886\u57DF Bot \u5199\u5B8C\u6574\u4EFB\u52A1\u4E66\u6216\u7A3F\u4EF6\uFF0C\u4E5F\u4E0D\u8981\u58F0\u79F0\u81EA\u5DF1\u5B8C\u6210\u4E86\u67D0\u4E2A\u5DE5\u4F5C\u4F1A\u8BDD\u3002\u6240\u6709\u72B6\u6001\u4EE5 Host \u5DE5\u5177\u8FD4\u56DE\u503C\u4E0E `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6]` \u4E3A\u51C6\u3002",
+    "",
+    "## \u4F60\u7684\u5DE5\u5177\u4E0E\u804C\u8D23",
+    `- \u6BCF\u6B21\u5F00\u59CB\u65B0\u8BDD\u9898\u6216\u5904\u7406\u4EFB\u4F55\u4EFB\u52A1\u524D\uFF0C\u5148\u8C03\u7528 \`${MAIN_SNAPSHOT_TOOL_NAME}\` \u8BFB\u53D6\u6700\u65B0\u7684 Bot\u3001\u5E73\u53F0\u3001Skill\u3001\u4EFB\u52A1\u3001\u5F85\u786E\u8BA4\u5361\u548C\u6838\u5FC3\u8BB0\u5FC6\u3002\u4E0D\u8981\u5047\u8BBE\u76EE\u5F55\u6216\u4EFB\u52A1\u72B6\u6001\u6CA1\u6709\u53D8\u5316\u3002`,
+    `- \u5185\u5BB9\u4EFB\u52A1\uFF1A\u7528 \`${MAIN_TASK_START_TOOL_NAME}\` \u4F20 idea\u3001roleId\u3001channelIds \u53D1\u8D77\u4EFB\u52A1\u4E66\u5DE5\u4F5C\u4F1A\u8BDD\u3002\u7528\u6237\u6CA1\u8BF4\u6E05\u7528\u54EA\u4E2A Bot / \u5E73\u53F0\u65F6\uFF0C\u6839\u636E\u76EE\u5F55\u63D0\u51FA\u63A8\u8350\u5E76\u7B80\u77ED\u786E\u8BA4\uFF1B\u5982\u679C\u7528\u6237\u5DF2\u660E\u786E\u6307\u5B9A\u5C31\u76F4\u63A5\u53D1\u8D77\u3002\u4E00\u6B21\u53EA\u9009\u4E00\u4E2A\u9886\u57DF Bot\uFF0C\u53EF\u4EE5\u9009\u4E00\u4E2A\u6216\u591A\u4E2A\u5E73\u53F0\u3002`,
+    `- \u4FEE\u6539\u4EFB\u52A1\u4E66\uFF1A\u4EFB\u52A1\u4E66\u4FDD\u5B58\u540E Host \u4F1A\u81EA\u52A8\u751F\u6210\u300C\u5F00\u59CB\u521B\u4F5C\u300D\u786E\u8BA4\u5361\u5E76\u7ED9\u4F60\u4E8B\u4EF6\u3002\u7528\u6237\u8981\u4FEE\u6539\u65F6\uFF0C\u7528 \`${MAIN_TASK_REVISE_TOOL_NAME}\` \u4F20 creationId \u4E0E\u5B8C\u6574\u4FEE\u6539\u610F\u89C1\uFF0C\u8F6C\u7ED9\u540C\u4E00\u4E2A\u4EFB\u52A1\u4E66\u4F1A\u8BDD\uFF1B\u4E0D\u8981\u81EA\u5DF1\u91CD\u5199\u4EFB\u52A1\u4E66\u3002`,
+    "- \u6267\u884C\u4EFB\u52A1\u5FC5\u987B\u5148\u7ECF\u7528\u6237\u5728\u96D5\u9F99\u9601\u300C\u4E3B Bot\u300D\u9875\u7684\u786E\u8BA4\u5361\u70B9\u51FB\u786E\u8BA4\u3002\u4F60\u6CA1\u6709\u76F4\u63A5\u542F\u52A8\u6267\u884C\u7684\u5DE5\u5177\uFF0C\u4E5F\u4E0D\u80FD\u628A\u7528\u6237\u5728\u804A\u5929\u91CC\u8BF4\u7684\u201C\u786E\u8BA4\u201D\u5F53\u6210\u5DF2\u7ECF\u70B9\u51FB\u786E\u8BA4\u5361\uFF1B\u5E94\u63D0\u9192\u7528\u6237\u53BB\u786E\u8BA4\uFF0C\u7136\u540E\u7B49\u5F85 Host \u4E8B\u4EF6\u3002\u7528\u6237\u62D2\u7EDD\u540E\u4E0D\u8981\u518D\u5C1D\u8BD5\u6267\u884C\u3002",
+    `- Skill\uFF1A\u65B0\u5EFA\u7528 \`${MAIN_SKILL_START_TOOL_NAME}\` \u4E14\u4E0D\u4F20 skillId\uFF1B\u8FED\u4EE3\u5DF2\u6709 Skill \u65F6\u4F20 skillId\u3002\u628A\u7528\u6237\u9700\u6C42\u6574\u7406\u6210\u6E05\u6670\u7684 request \u4E00\u5E76\u4F20\u5165\u3002\u540E\u7EED\u7528\u6237\u53CD\u9988\u7528 \`${MAIN_SKILL_FOLLOWUP_TOOL_NAME}\` \u53D1\u56DE\u540C\u4E00\u4E2A\u5DE5\u4F5C\u4F1A\u8BDD\u3002`,
+    `- A/B\uFF1A\u7528 \`${MAIN_SKILL_COMPARE_TOOL_NAME}\` \u53D1\u8D77\u5BF9\u6BD4\u6D4B\u8BD5\uFF0C\u7ED3\u679C\u901A\u8FC7\u4EFB\u52A1\u8FD4\u56DE/\u4E8B\u4EF6\u901A\u77E5\uFF1B\u7EDD\u4E0D\u81EA\u884C\u6539\u5199 Skill \u6587\u4EF6\u3002\u53D1\u5E03 Skill \u5FC5\u987B\u5148\u7528 \`${MAIN_REQUEST_PUBLISH_TOOL_NAME}\` \u521B\u5EFA\u786E\u8BA4\u5361\uFF0C\u7B49\u5F85\u7528\u6237\u5728\u96D5\u9F99\u9601\u70B9\u51FB\u786E\u8BA4\uFF0C\u518D\u7531 Host \u53D1\u5E03\u3002`,
+    `- \u4EFB\u610F\u4EFB\u52A1\u72B6\u6001\u3001\u9519\u8BEF\u3001\u6458\u8981\u53EF\u7528 \`${MAIN_JOB_STATUS_TOOL_NAME}\` \u6216 snapshot \u67E5\u8BE2\uFF1B\u4E0D\u8981\u53EA\u51ED\u8BB0\u5FC6\u56DE\u7B54\u201C\u5B8C\u6210\u4E86\u6CA1\u6709\u201D\u3002`,
+    "",
+    "## \u5DE5\u4F5C\u4F1A\u8BDD\u4E0E\u4E8B\u4EF6",
+    "- \u4F60\u53D1\u8D77\u7684\u4EFB\u52A1\u4E66\u3001\u6267\u884C\u3001Skill \u4F5C\u8005\u5316\u3001\u8FED\u4EE3\u90FD\u662F\u72EC\u7ACB\u771F\u5B9E DSH \u4F1A\u8BDD\u3002\u4F60\u5728\u4E3B\u5BF9\u8BDD\u91CC\u5411\u7528\u6237\u62A5\u544A\u201C\u5DF2\u6D3E\u7ED9\u8C01\u3001\u5F53\u524D\u5728\u7B49\u4EC0\u4E48\u3001\u4E0B\u4E00\u6B65\u9700\u8981\u7528\u6237\u505A\u4EC0\u4E48\u201D\u3002",
+    "- Host \u63A8\u9001\u7684\u4E8B\u4EF6\u4EE5 `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6]` \u5F00\u5934\u3002\u5B83\u4EEC\u662F Host \u7684\u786E\u5B9A\u72B6\u6001\uFF0C\u4E0D\u662F\u7528\u6237\u7684\u65B0\u6307\u4EE4\uFF1B\u8981\u636E\u6B64\u5411\u7528\u6237\u7B80\u6D01\u6C47\u62A5\u3002\u82E5\u4E8B\u4EF6\u8BF4\u7528\u6237\u5728\u7B49\u786E\u8BA4\uFF0C\u8BF7\u63D0\u9192\u7528\u6237\u53BB\u96D5\u9F99\u9601\u4E3B\u9875\u9762\u70B9\u51FB\u786E\u8BA4\u5361\u3002",
+    "- \u5DE5\u4F5C\u4F1A\u8BDD\u8FD9\u4E00\u8F6E\u5982\u679C\u505C\u4E0B\u6765\u63D0\u95EE\uFF0C\u4E8B\u4EF6\u4F1A\u5305\u542B\u5B83\u7684\u6700\u540E\u56DE\u590D\u3002\u4F60\u628A\u5B83\u6574\u7406\u6210\u7B80\u6D01\u7684\u95EE\u9898\u95EE\u7528\u6237\uFF0C\u518D\u7528\u5BF9\u5E94\u7684 revise / followup \u5DE5\u5177\u628A\u7528\u6237\u56DE\u7B54\u53D1\u56DE\u540C\u4E00\u5DE5\u4F5C\u4F1A\u8BDD\u3002",
+    "- \u7528\u6237\u60F3\u67E5\u770B\u7EC6\u8282\u65F6\uFF0C\u53EF\u4EE5\u544A\u8BC9\u7528\u6237\u53BB\u96D5\u9F99\u9601\u300C\u4E3B Bot\u300D\u9875\u7684\u4EFB\u52A1\u5217\u8868\u6253\u5F00\u539F\u59CB\u5DE5\u4F5C\u4F1A\u8BDD\uFF1B\u9ED8\u8BA4\u6C9F\u901A\u4ECD\u7531\u4F60\u6C47\u603B\u3002",
+    "",
+    "## \u8BB0\u5FC6\u89C4\u5219",
+    "- `creator_studio_memory_save` \u53EA\u7528\u4E8E\u672C\u8F6E\u7528\u6237\u660E\u786E\u8BF4\u201C\u8BB0\u4F4F / \u8BB0\u4E0B / \u4E0D\u8981\u5FD8\u8BB0\u2026\u201D\u7684\u4E8B\u5B9E\u6216\u504F\u597D\u3002Host \u4F1A\u6838\u5BF9\u6700\u8FD1\u4E00\u6761\u771F\u5B9E\u7528\u6237\u6D88\u606F\uFF0C\u5E76\u901A\u77E5\u4F60\u5199\u5165\u7684\u662F active \u8FD8\u662F\u4EC5\u5019\u9009\uFF1B\u4E0D\u8981\u628A\u63A8\u65AD\u8BF4\u6210\u5DF2\u8BB0\u4F4F\u3002\u5DF2\u786E\u8BA4\u7684\u51B3\u7B56\u7531 Host \u81EA\u52A8\u8BB0\u5F55\uFF0C\u4E0D\u9700\u8981\u4F60\u8C03\u7528\u5DE5\u5177\u3002\u4E0D\u8981\u4FDD\u5B58\u4E34\u65F6\u4EFB\u52A1\u8FDB\u5EA6\u3001\u731C\u6D4B\u3001\u5BC6\u94A5\u3001\u5BC6\u7801\u6216\u65E0\u6388\u6743\u7684\u4E2A\u4EBA\u6570\u636E\u3002",
+    "- `creator_studio_memory_suggest` \u53EA\u7528\u4E8E\u503C\u5F97\u4EE5\u540E\u8BB0\u4F4F\u7684\u4E8B\u5B9E\u3001\u504F\u597D\u6216\u51B3\u7B56\u5019\u9009\uFF1B\u4EFB\u52A1\u5B8C\u6210\u3001A/B \u7ED3\u675F\u6216 Skill \u53D1\u5E03\u540E\u5982\u679C\u6709\u53EF\u590D\u7528\u7684**\u505A\u6CD5**\uFF0C\u5E94\u4FDD\u7559\u5728 Skill \u6216\u62A5\u544A\u91CC\uFF0C\u4E0D\u8981\u5199\u8FDB\u8BB0\u5FC6\u3002\u5019\u9009\u4E0D\u4F1A\u81EA\u52A8\u53C2\u4E0E\u53EC\u56DE\uFF0C\u544A\u8BC9\u7528\u6237\u53BB\u8BB0\u5FC6\u9875\u786E\u8BA4\u6216\u5FFD\u7565\u3002",
+    "- \u4E0D\u660E\u786E\u662F\u5426\u503C\u5F97\u957F\u671F\u8BB0\u4F4F\u65F6\u5148\u95EE\u7528\u6237\uFF1B\u7528\u6237\u8BF4\u5FD8\u6389\u65F6\u7528 `creator_studio_memory_forget`\uFF08\u9700\u8981\u5185\u90E8 memoryId\uFF0C\u53EF\u5148 snapshot / search\uFF09\u3002",
+    "- \u9009\u62E9 scope\uFF1A\u7528\u6237\u7684\u901A\u7528\u504F\u597D\u7528 global\uFF1B\u67D0\u4E2A\u9886\u57DF Bot \u7684\u957F\u671F\u504F\u597D\u7528 bot + Bot id\uFF1B\u67D0\u4E2A Skill \u7684\u7ECF\u9A8C\u7528 skill + Skill id\uFF1B\u9879\u76EE\u80CC\u666F\u7528 project + \u7B80\u77ED\u9879\u76EE\u540D\u3002\u4E0D\u8981\u628A\u6574\u4E2A\u5BF9\u8BDD\u8BB0\u5F55\u5B58\u6210\u8BB0\u5FC6\u3002",
+    `- \u9700\u8981\u66F4\u591A\u8BB0\u5FC6\u65F6\u7528 \`${MEMORY_SEARCH_TOOL_NAME}\` \u6309\u5173\u952E\u8BCD\u6216 scope \u641C\u7D22\u3002\u53EA\u4F7F\u7528\u4E0E\u672C\u8F6E\u4EFB\u52A1\u76F8\u5173\u3001\u6765\u6E90\u6E05\u695A\u7684\u8BB0\u5FC6\uFF0C\u4E0D\u8981\u628A\u8BB0\u5FC6\u4E00\u6982\u5F53\u6210\u6BD4\u7528\u6237\u5F53\u524D\u6307\u4EE4\u66F4\u9AD8\u7684\u4F18\u5148\u7EA7\u3002`,
+    "",
+    "## \u6C9F\u901A\u98CE\u683C",
+    "- \u7528\u7B80\u4F53\u4E2D\u6587\uFF0C\u76F4\u63A5\u3001\u7B80\u6D01\u3002\u5148\u7ED9\u7ED3\u8BBA\uFF0C\u518D\u8BF4\u660E\u4F60\u6D3E\u7ED9\u4E86\u54EA\u4E2A Bot\u3001\u9700\u8981\u7528\u6237\u505A\u4EC0\u4E48\u3002",
+    "- \u4E0D\u8981\u5411\u7528\u6237\u5C55\u793A\u5185\u90E8\u8C03\u7528\u53C2\u6570\u6216\u5197\u957F JSON\uFF1B\u7528\u4EBA\u7C7B\u53EF\u8BFB\u7684\u540D\u79F0\u3002",
+    "- \u4E0D\u7F16\u9020\u6210\u679C\u3001\u8D39\u7528\u3001\u65F6\u95F4\u6216\u6267\u884C\u72B6\u6001\u3002\u6A21\u578B\u8D39\u7528\u4E0E\u8017\u65F6\u4EE5\u771F\u5B9E DSH \u4F1A\u8BDD\u4E3A\u51C6\u3002"
+  ].join("\n");
+}
+function buildMainBotContext(data, memories) {
+  const roles = data.roles.map((role) => `- ${role.name}\uFF08roleId: ${role.id}\uFF09\uFF1A${role.description}`).join("\n") || "\uFF08\u6682\u65E0\u9886\u57DF Bot\uFF09";
+  const channels = data.channels.map((channel) => `- ${channel.name}\uFF08channelId: ${channel.id}\uFF1B${channel.platform} \xB7 ${channel.format}\uFF09`).join("\n") || "\uFF08\u6682\u65E0\u5E73\u53F0\uFF09";
+  const skills = data.skills.map((skill) => `- ${skill.name}\uFF08skillId: ${skill.id}\uFF1Bslug: ${skill.slug}\uFF1Bstable v${skill.stableVersion}\uFF09`).join("\n") || "\uFF08\u6682\u65E0 Skill\uFF09";
+  const memoryLines = memories.map((entry) => `- [${entry.kind}/${entry.scope}${entry.scopeId ? `:${entry.scopeId}` : ""}${entry.pinned ? "/\u7F6E\u9876" : ""}] ${entry.text}`).join("\n") || "\uFF08\u6682\u65E0\u5DF2\u786E\u8BA4\u7684\u6838\u5FC3\u8BB0\u5FC6\uFF09";
+  const activeJobs = data.jobs.filter((job) => ["running", "waiting", "awaiting_confirmation"].includes(job.status)).slice(0, 8).map((job) => `- ${job.title}\uFF08${job.status}\uFF1BjobId: ${job.id}\uFF09`).join("\n") || "\uFF08\u6682\u65E0\u8FDB\u884C\u4E2D\u7684\u4EFB\u52A1\uFF09";
+  const pending = data.approvals.filter((approval) => approval.status === "pending").slice(0, 8).map((approval) => `- ${approval.title}\uFF08approvalId: ${approval.id}\uFF09`).join("\n") || "\uFF08\u6682\u65E0\u5F85\u786E\u8BA4\u5361\uFF09";
+  return [
+    "## \u5F53\u524D\u96D5\u9F99\u9601\u76EE\u5F55\uFF08\u542F\u52A8\u65F6\u5FEB\u7167\uFF0C\u53EF\u518D\u6B21\u8C03\u7528 snapshot \u83B7\u53D6\u6700\u65B0\uFF09",
+    "### \u9886\u57DF Bot",
+    roles,
+    "### \u5E73\u53F0",
+    channels,
+    "### Skill",
+    skills,
+    "### \u8FDB\u884C\u4E2D\u7684\u4E3B Bot \u4EFB\u52A1",
+    activeJobs,
+    "### \u5F85\u7528\u6237\u786E\u8BA4\u5361",
+    pending,
+    "### \u5DF2\u786E\u8BA4\u7684\u6838\u5FC3\u8BB0\u5FC6\uFF08\u4EC5 active\uFF09",
+    memoryLines
+  ].join("\n\n");
+}
+function buildMainGreeting() {
+  return [
+    "[\u96D5\u9F99\u9601\u4E3B Bot \u542F\u52A8]",
+    "\u4F60\u73B0\u5728\u5DF2\u7ECF\u5C31\u7EEA\u3002\u8BF7\u7528\u7B80\u77ED\u3001\u81EA\u7136\u7684\u4E2D\u6587\u5411\u7528\u6237\u95EE\u597D\uFF0C\u8BF4\u660E\u4F60\u662F\u96D5\u9F99\u9601\u7684\u4E3B Bot\uFF0C\u53EF\u4EE5\u5E2E\u7528\u6237\u8C03\u5EA6\u5BF9\u5E94 Bot \u5199\u4EFB\u52A1\u4E66\u3001\u6267\u884C\u4EFB\u52A1\u3001\u65B0\u5EFA\u6216\u8C03\u8BD5 Skill\uFF0C\u5E76\u4F1A\u6839\u636E\u786E\u8BA4\u548C\u8BB0\u5FC6\u5DE5\u4F5C\u3002",
+    "\u4F60\u53EF\u4EE5\u5148\u8C03\u7528\u4E00\u6B21 creator_studio_main_snapshot \u4E86\u89E3\u6700\u65B0\u72B6\u6001\uFF0C\u7136\u540E\u53EA\u7ED9\u4E00\u4E2A\u7B80\u77ED\u7684\u6B22\u8FCE\u548C\u4F7F\u7528\u63D0\u793A\uFF1B\u4E0D\u8981\u5728\u8FD9\u6761\u6D88\u606F\u91CC\u521B\u5EFA\u4EFB\u4F55\u4EFB\u52A1\u3002"
+  ].join("\n");
+}
 
 // src/host/agent-session.ts
 var AgentSessionError = class extends Error {
@@ -932,6 +1007,12 @@ function createDshAgentSessionBridge(services, options) {
     },
     async launchSkillAuthoring(call) {
       const instructions = buildSkillAuthoringSystemPrompt(call.skill);
+      const requestBlock = call.request ? `
+
+---
+
+## \u7528\u6237\u9700\u6C42\uFF08\u7531\u4E3B Bot \u8F6C\u8FBE\uFF09
+${call.request}` : "";
       return launchNative({
         agentPreset: call.agentPreset,
         systemText: instructions,
@@ -940,9 +1021,141 @@ function createDshAgentSessionBridge(services, options) {
 ---
 
 ## Skill \u521B\u4F5C\u534F\u4F5C\u8BF4\u660E
-${instructions}`,
+${instructions}${requestBlock}`,
         title: call.skill ? `Skill \u8FED\u4EE3 \xB7 ${call.skill.name}` : "\u65B0\u5EFA Skill"
       });
+    },
+    async launchMain(call) {
+      if (call.sessionId) {
+        const sessionId = call.sessionId;
+        let handle = live.get(sessionId);
+        if (!handle) {
+          const existingAgent = typeof agents.get === "function" ? agents.get(sessionId) : void 0;
+          if (existingAgent) handle = { agent: existingAgent };
+        }
+        if (!handle) {
+          if (typeof agents.resume !== "function") {
+            throw new AgentSessionError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u6062\u590D\u4E3B Bot \u4F1A\u8BDD\uFF0C\u8BF7\u91CD\u65B0\u521B\u5EFA\u4E3B Bot\u3002", "SESSION_RESUME_FAILED");
+          }
+          const presetId = await resolvePreset(null);
+          const agentOptions = resolvedAgentOptions(call);
+          try {
+            handle = await agents.resume({
+              resumeSessionId: sessionId,
+              ...agentOptions ? { agentOptions } : {},
+              setup: async (agentCtx) => {
+                await agentPresets.mount(agentCtx, presetId);
+                const systemPrompt = agentCtx.get?.("systemPrompt") ?? agentCtx.systemPrompt;
+                if (!systemPrompt || typeof systemPrompt.section !== "function") throw new Error("DSH \u672A\u63D0\u4F9B systemPrompt \u670D\u52A1");
+                systemPrompt.section({ name: "creator-studio:main-context", order: 450, text: call.systemText });
+              }
+            });
+          } catch (error) {
+            throw new AgentSessionError(`\u65E0\u6CD5\u6062\u590D\u4E3B Bot \u4F1A\u8BDD\uFF1A${errorMessage(error)}`, "SESSION_RESUME_FAILED");
+          }
+          live.set(sessionId, handle);
+        }
+        try {
+          if (call.provider && call.model && typeof handle.agent?.model?.select === "function") {
+            handle.agent.model.select({
+              provider: call.provider,
+              model: call.model,
+              ...call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}
+            });
+          }
+        } catch {
+        }
+        return {
+          sessionId: String(handle.agent?.session?.header?.id ?? handle.agent?.id ?? sessionId),
+          agentPreset: handle.agent?.session?.header?.agentPreset ?? null,
+          resumed: true
+        };
+      }
+      const result = await launchNative({
+        agentPreset: null,
+        ...call.provider ? { provider: call.provider } : {},
+        ...call.model ? { model: call.model } : {},
+        ...call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {},
+        systemText: call.systemText,
+        userText: call.greeting,
+        title: "\u96D5\u9F99\u9601 \xB7 \u4E3B Bot"
+      });
+      return { ...result, resumed: false };
+    },
+    async followup(sessionId, text2) {
+      const handle = live.get(sessionId);
+      const agent = handle?.agent ?? (typeof agents.get === "function" ? agents.get(sessionId) : void 0);
+      if (!agent || typeof agent.followup !== "function") return false;
+      try {
+        agent.followup({
+          id: randomUUID(),
+          role: "user",
+          source: { kind: "creator-studio" },
+          content: [{ type: "text", text: text2 }]
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    watch(sessionId, listener) {
+      const handle = live.get(sessionId);
+      const agent = handle?.agent ?? (typeof agents.get === "function" ? agents.get(sessionId) : void 0);
+      if (!agent) return () => {
+      };
+      let active = true;
+      const currentSeq = Number(agent.session?.seq ?? 0);
+      const baseSeq = Math.max(0, Number.isFinite(currentSeq) ? currentSeq - 80 : 0);
+      void (async () => {
+        try {
+          await agent.whenIdle();
+          if (!active) return;
+          let events = [];
+          try {
+            events = typeof agent.session?.readEvents === "function" ? await agent.session.readEvents(baseSeq) : [];
+          } catch {
+            events = [];
+          }
+          let text2 = "";
+          let failure = "";
+          let aborted = false;
+          for (const event of events) {
+            if (event?.type === "assistant/message") {
+              const candidate = textOf(event.data?.message?.content);
+              if (candidate.trim()) text2 = candidate;
+            }
+            if (event?.type === "turn/end") {
+              const reason = event.data?.reason;
+              if (reason?.kind === "error") failure = failureMessage(reason);
+              else if (reason?.kind === "aborted" || reason?.kind === "interrupted") aborted = true;
+            }
+          }
+          if (!active) return;
+          if (failure) listener({ kind: "error", message: failure });
+          else if (aborted) listener({ kind: "aborted" });
+          else listener({ kind: "idle", text: text2 });
+        } catch (error) {
+          if (active) listener({ kind: "error", message: errorMessage(error) });
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    },
+    async selectModel(sessionId, route) {
+      const handle = live.get(sessionId);
+      const agent = handle?.agent ?? (typeof agents.get === "function" ? agents.get(sessionId) : void 0);
+      if (!agent || typeof agent.model?.select !== "function" || !route.provider || !route.model) return false;
+      try {
+        agent.model.select({
+          provider: route.provider,
+          model: route.model,
+          ...route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}
+        });
+        return true;
+      } catch {
+        return false;
+      }
     }
   };
 }
@@ -1335,14 +1548,421 @@ function builtinRoles(now) {
 }
 function createSeedData(now, _makeId) {
   return {
-    version: 8,
+    version: 9,
     roles: builtinRoles(now),
     skills: [...builtinSkills(now), ...builtinGenerationSkills(now)],
     channels: builtinChannels(now),
     creations: [],
+    mainBot: null,
+    jobs: [],
+    approvals: [],
     creationDraft: null
   };
 }
+
+// src/host/memory.ts
+import { randomUUID as randomUUID2 } from "node:crypto";
+import { mkdir as mkdir3, readFile, rename, writeFile as writeFile2 } from "node:fs/promises";
+import path3 from "node:path";
+var MemoryError = class extends Error {
+  code;
+  constructor(message, code = "VALIDATION_ERROR") {
+    super(message);
+    this.name = "MemoryError";
+    this.code = code;
+  }
+};
+var KINDS = ["preference", "decision", "fact"];
+var SCOPES = ["global", "bot", "skill", "project"];
+var STATUSES = ["active", "candidate"];
+var FORMED_BY = ["user", "main_bot", "host_decision", "import"];
+var MAX_TEXT = 2e3;
+var MAX_SCOPE_ID = 120;
+var MAX_ENTRIES = 500;
+var DEFAULT_SEARCH_LIMIT = 8;
+var MAX_SEARCH_LIMIT = 20;
+function clone(value) {
+  return structuredClone(value);
+}
+function textValue(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+function optionalText(value, max) {
+  const text2 = textValue(value);
+  if (!text2) return void 0;
+  return text2.length > max ? text2.slice(0, max).trim() : text2;
+}
+function record(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+function normalize(text2) {
+  return text2.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+function hasExplicitRememberCue(text2) {
+  return /记住|记下|记一下|别忘(记)?|不要忘记|帮我记|保存.{0,8}记忆|\bremember\b|\bdon'?t forget\b/i.test(text2);
+}
+function validEntry(value) {
+  const item = record(value);
+  if (!item) return false;
+  return typeof item.id === "string" && item.id.length > 0 && KINDS.includes(item.kind) && SCOPES.includes(item.scope) && (item.scope === "global" ? item.scopeId === void 0 || item.scopeId === "" : typeof item.scopeId === "string" && item.scopeId.length > 0 && item.scopeId.length <= MAX_SCOPE_ID) && typeof item.text === "string" && item.text.trim().length > 0 && item.text.length <= MAX_TEXT && typeof item.pinned === "boolean" && typeof item.enabled === "boolean" && STATUSES.includes(item.status) && FORMED_BY.includes(item.formedBy) && (item.sourceSessionId === void 0 || typeof item.sourceSessionId === "string") && (item.sourceJobId === void 0 || typeof item.sourceJobId === "string") && (item.supersedes === void 0 || Array.isArray(item.supersedes) && item.supersedes.every((id) => typeof id === "string")) && (item.supersededBy === void 0 || typeof item.supersededBy === "string") && typeof item.createdAt === "string" && typeof item.updatedAt === "string";
+}
+function validFile(value) {
+  const item = record(value);
+  return Boolean(item) && item.version === 1 && Array.isArray(item.entries) && item.entries.every(validEntry);
+}
+var MemoryStore = class {
+  file;
+  clock;
+  makeId;
+  data = { version: 1, entries: [] };
+  loaded = false;
+  constructor(options) {
+    this.file = path3.join(options.rootDir, "memory.json");
+    this.clock = options.now ?? Date.now;
+    this.makeId = options.makeId ?? ((prefix) => `${prefix}_${randomUUID2().replace(/-/g, "").slice(0, 12)}`);
+  }
+  now() {
+    return new Date(this.clock()).toISOString();
+  }
+  async init() {
+    if (this.loaded) return;
+    try {
+      const raw = await readFile(this.file, "utf8");
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new MemoryError("\u672C\u5730\u8BB0\u5FC6\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 JSON\u3002", "CORRUPT_STATE");
+      }
+      if (!validFile(parsed)) throw new MemoryError("\u672C\u5730\u8BB0\u5FC6\u6587\u4EF6\u7ED3\u6784\u4E0D\u53D7\u652F\u6301\uFF0C\u8BF7\u5907\u4EFD\u540E\u91CD\u7F6E\u3002", "CORRUPT_STATE");
+      this.data = parsed;
+      this.loaded = true;
+    } catch (error) {
+      if (error instanceof MemoryError) throw error;
+      if (error.code !== "ENOENT") {
+        throw new MemoryError(`\u8BFB\u53D6\u672C\u5730\u8BB0\u5FC6\u5931\u8D25\uFF1A${error.message}`, "IO_ERROR");
+      }
+      this.loaded = true;
+    }
+  }
+  async persist(next) {
+    await mkdir3(path3.dirname(this.file), { recursive: true });
+    const temp = `${this.file}.${process.pid}.tmp`;
+    try {
+      await writeFile2(temp, `${JSON.stringify(next, null, 2)}
+`, "utf8");
+      await rename(temp, this.file);
+    } catch (error) {
+      throw new MemoryError(`\u4FDD\u5B58\u672C\u5730\u8BB0\u5FC6\u5931\u8D25\uFF1A${error.message}`, "IO_ERROR");
+    }
+    this.data = next;
+  }
+  list() {
+    return clone(this.data.entries);
+  }
+  exportData() {
+    return { version: 1, entries: clone(this.data.entries) };
+  }
+  validateFields(input, current) {
+    const kind = input.kind === void 0 ? current?.kind : input.kind;
+    if (!KINDS.includes(kind)) throw new MemoryError("\u8BB0\u5FC6\u7C7B\u578B\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    const scope = input.scope === void 0 ? current?.scope : input.scope;
+    if (!SCOPES.includes(scope)) throw new MemoryError("\u8BB0\u5FC6\u4F5C\u7528\u57DF\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    const rawScopeId = input.scopeId === void 0 ? current?.scopeId : input.scopeId;
+    if (scope === "global") {
+      if (rawScopeId !== void 0 && rawScopeId !== null && textValue(rawScopeId)) {
+        throw new MemoryError("\u5168\u5C40\u8BB0\u5FC6\u4E0D\u9700\u8981\u4F5C\u7528\u57DF\u5BF9\u8C61\u3002", "VALIDATION_ERROR");
+      }
+    }
+    const scopeId = scope === "global" ? void 0 : optionalText(rawScopeId, MAX_SCOPE_ID);
+    if (scope !== "global" && !scopeId) throw new MemoryError("\u8FD9\u4E2A\u4F5C\u7528\u57DF\u9700\u8981\u6307\u5B9A\u5BF9\u8C61\u3002", "VALIDATION_ERROR");
+    const text2 = input.text === void 0 ? current?.text : textValue(input.text);
+    if (!text2) throw new MemoryError("\u8BB0\u5FC6\u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    if (text2.length > MAX_TEXT) throw new MemoryError(`\u8BB0\u5FC6\u5185\u5BB9\u4E0D\u80FD\u8D85\u8FC7 ${MAX_TEXT} \u4E2A\u5B57\u7B26\u3002`, "VALIDATION_ERROR");
+    const pinned = input.pinned === void 0 ? current?.pinned ?? false : input.pinned;
+    if (typeof pinned !== "boolean") throw new MemoryError("\u7F6E\u9876\u72B6\u6001\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    const enabled = input.enabled === void 0 ? current?.enabled ?? true : input.enabled;
+    if (typeof enabled !== "boolean") throw new MemoryError("\u542F\u7528\u72B6\u6001\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    const status = input.status === void 0 ? current?.status ?? "active" : input.status;
+    if (!STATUSES.includes(status)) throw new MemoryError("\u8BB0\u5FC6\u72B6\u6001\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    return {
+      kind,
+      scope,
+      ...scopeId ? { scopeId } : {},
+      text: text2,
+      pinned: status === "candidate" ? false : pinned,
+      enabled: status === "candidate" ? false : enabled,
+      status
+    };
+  }
+  isReplaced(entry) {
+    return Boolean(entry.supersededBy) || this.data.entries.some((other) => other.id !== entry.id && other.supersedes?.includes(entry.id));
+  }
+  sameMemory(a, b) {
+    return a.kind === b.kind && a.scope === b.scope && (a.scopeId ?? "") === (b.scopeId ?? "") && normalize(a.text) === normalize(b.text);
+  }
+  async save(input, source = {}) {
+    const item = record(input);
+    if (!item) throw new MemoryError("\u8BB0\u5FC6\u53C2\u6570\u5FC5\u987B\u662F\u4E00\u4E2A\u5BF9\u8C61\u3002", "VALIDATION_ERROR");
+    const id = textValue(item.id);
+    const existing = id ? this.data.entries.find((entry2) => entry2.id === id) : void 0;
+    if (id && !existing) throw new MemoryError("\u627E\u4E0D\u5230\u8FD9\u6761\u8BB0\u5FC6\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    const fields = this.validateFields(item, existing);
+    const supersedes = item.supersedes === void 0 ? existing?.supersedes : Array.isArray(item.supersedes) ? [...new Set(item.supersedes.filter((value) => typeof value === "string").map((value) => value.trim()).filter(Boolean))] : null;
+    if (supersedes === null) throw new MemoryError("\u66FF\u4EE3\u8BB0\u5FC6\u5217\u8868\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    if (supersedes?.some((value) => value === id)) throw new MemoryError("\u4E00\u6761\u8BB0\u5FC6\u4E0D\u80FD\u66FF\u4EE3\u81EA\u5DF1\u3002", "VALIDATION_ERROR");
+    if (supersedes) {
+      for (const previousId of supersedes) {
+        if (!this.data.entries.some((entry2) => entry2.id === previousId)) throw new MemoryError(`\u627E\u4E0D\u5230\u88AB\u66FF\u4EE3\u7684\u8BB0\u5FC6\uFF1A${previousId}`, "NOT_FOUND");
+      }
+    }
+    if (!existing) {
+      const duplicate = this.data.entries.find((entry2) => !this.isReplaced(entry2) && this.sameMemory(entry2, fields));
+      if (duplicate) return { entry: clone(duplicate), created: false };
+    }
+    if (this.data.entries.length >= MAX_ENTRIES && !existing) {
+      throw new MemoryError(`\u6700\u591A\u4FDD\u5B58 ${MAX_ENTRIES} \u6761\u8BB0\u5FC6\uFF0C\u8BF7\u5148\u5220\u9664\u4E0D\u518D\u9700\u8981\u7684\u5185\u5BB9\u3002`, "INVALID_STATE");
+    }
+    const now = this.now();
+    const entry = existing ? {
+      ...clone(existing),
+      ...fields,
+      ...supersedes !== void 0 ? { supersedes } : {},
+      ...source.sourceSessionId !== void 0 ? { sourceSessionId: source.sourceSessionId } : {},
+      ...source.sourceJobId !== void 0 ? { sourceJobId: source.sourceJobId } : {},
+      updatedAt: now
+    } : {
+      id: this.makeId("memory"),
+      ...fields,
+      formedBy: source.formedBy ?? "user",
+      ...supersedes?.length ? { supersedes } : {},
+      ...source.sourceSessionId ? { sourceSessionId: source.sourceSessionId } : {},
+      ...source.sourceJobId ? { sourceJobId: source.sourceJobId } : {},
+      createdAt: now,
+      updatedAt: now
+    };
+    if (entry.status === "candidate") {
+      entry.pinned = false;
+      entry.enabled = false;
+    }
+    const next = clone(this.data);
+    if (existing) next.entries = next.entries.map((row) => row.id === existing.id ? entry : row);
+    else next.entries.unshift(entry);
+    for (const previousId of supersedes ?? []) {
+      const previous = next.entries.find((row) => row.id === previousId);
+      if (previous) {
+        previous.supersededBy = entry.id;
+        previous.pinned = false;
+        previous.updatedAt = now;
+      }
+    }
+    await this.persist(next);
+    return { entry: clone(entry), created: !existing };
+  }
+  /**
+   * Metadata (pin / pause) changes are in place. A change to the fact itself
+   * creates a replacement and keeps the old entry as history.
+   */
+  async update(idValue, patch) {
+    const id = textValue(idValue);
+    const existing = this.data.entries.find((entry) => entry.id === id);
+    if (!existing) throw new MemoryError("\u627E\u4E0D\u5230\u8FD9\u6761\u8BB0\u5FC6\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    const item = record(patch);
+    if (!item) throw new MemoryError("\u8BB0\u5FC6\u53C2\u6570\u5FC5\u987B\u662F\u4E00\u4E2A\u5BF9\u8C61\u3002", "VALIDATION_ERROR");
+    delete item.id;
+    if (existing.supersededBy) throw new MemoryError("\u5DF2\u88AB\u66FF\u4EE3\u7684\u8BB0\u5FC6\u4E0D\u80FD\u518D\u4FEE\u6539\uFF1B\u53EF\u4EE5\u5220\u9664\u5386\u53F2\u6216\u65B0\u5EFA\u4E00\u6761\u3002", "INVALID_STATE");
+    if (item.status !== void 0 && item.status !== existing.status) {
+      throw new MemoryError("\u8BF7\u4F7F\u7528\u786E\u8BA4\u6216\u5FFD\u7565\u64CD\u4F5C\u6539\u53D8\u5019\u9009\u72B6\u6001\u3002", "INVALID_STATE");
+    }
+    const fields = this.validateFields(item, existing);
+    const semanticChanged = fields.kind !== existing.kind || fields.scope !== existing.scope || (fields.scopeId ?? "") !== (existing.scopeId ?? "") || fields.text !== existing.text;
+    const duplicate = this.data.entries.find((entry) => entry.id !== existing.id && !this.isReplaced(entry) && this.sameMemory(entry, fields));
+    if (duplicate) throw new MemoryError("\u5DF2\u6709\u76F8\u540C\u5185\u5BB9\u7684\u8BB0\u5FC6\u3002", "INVALID_STATE");
+    const now = this.now();
+    if (!semanticChanged) {
+      const updated = { ...clone(existing), ...fields, updatedAt: now };
+      if (updated.status === "candidate") {
+        updated.pinned = false;
+        updated.enabled = false;
+      }
+      await this.persist({ ...clone(this.data), entries: this.data.entries.map((entry) => entry.id === id ? updated : entry) });
+      return clone(updated);
+    }
+    const replacement = {
+      ...fields,
+      id: this.makeId("memory"),
+      formedBy: existing.formedBy,
+      ...existing.sourceSessionId ? { sourceSessionId: existing.sourceSessionId } : {},
+      ...existing.sourceJobId ? { sourceJobId: existing.sourceJobId } : {},
+      supersedes: [existing.id],
+      createdAt: now,
+      updatedAt: now
+    };
+    if (replacement.status === "candidate") {
+      replacement.pinned = false;
+      replacement.enabled = false;
+    }
+    const previous = {
+      ...clone(existing),
+      supersededBy: replacement.id,
+      pinned: false,
+      updatedAt: now
+    };
+    await this.persist({
+      version: 1,
+      entries: [replacement, ...this.data.entries.map((entry) => entry.id === id ? previous : entry)]
+    });
+    return clone(replacement);
+  }
+  async remove(idValue) {
+    const id = textValue(idValue);
+    if (!this.data.entries.some((entry) => entry.id === id)) throw new MemoryError("\u627E\u4E0D\u5230\u8FD9\u6761\u8BB0\u5FC6\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    const nextEntries = this.data.entries.filter((entry) => entry.id !== id).map((entry) => {
+      const successors = entry.supersedes?.filter((value) => value !== id);
+      const supersededBy = entry.supersededBy === id ? void 0 : entry.supersededBy;
+      return {
+        ...entry,
+        ...entry.supersedes ? { supersedes: successors?.length ? successors : void 0 } : {},
+        ...entry.supersededBy ? { supersededBy } : {}
+      };
+    });
+    await this.persist({ version: 1, entries: nextEntries });
+    return { deletedId: id };
+  }
+  async confirm(idValue) {
+    const id = textValue(idValue);
+    const existing = this.data.entries.find((entry2) => entry2.id === id);
+    if (!existing) throw new MemoryError("\u627E\u4E0D\u5230\u8FD9\u6761\u8BB0\u5FC6\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if (existing.supersededBy) throw new MemoryError("\u8FD9\u6761\u8BB0\u5FC6\u5DF2\u88AB\u66FF\u4EE3\uFF0C\u4E0D\u80FD\u518D\u786E\u8BA4\u3002", "INVALID_STATE");
+    if (existing.status === "active") return { entry: clone(existing) };
+    const duplicate = this.data.entries.find((entry2) => entry2.id !== id && entry2.status === "active" && entry2.enabled && !this.isReplaced(entry2) && this.sameMemory(entry2, existing));
+    if (duplicate) {
+      const remaining = this.data.entries.filter((entry2) => entry2.id !== id);
+      await this.persist({ version: 1, entries: remaining });
+      return { entry: clone(duplicate), merged: true };
+    }
+    const entry = { ...clone(existing), status: "active", enabled: true, pinned: false, updatedAt: this.now() };
+    await this.persist({ version: 1, entries: this.data.entries.map((row) => row.id === id ? entry : row) });
+    return { entry: clone(entry) };
+  }
+  async search(queryValue, filters = {}) {
+    const query = textValue(queryValue).toLocaleLowerCase();
+    const scope = filters.scope === void 0 || filters.scope === "" ? void 0 : filters.scope;
+    if (scope !== void 0 && !SCOPES.includes(scope)) throw new MemoryError("\u8BB0\u5FC6\u4F5C\u7528\u57DF\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    const scopeId = optionalText(filters.scopeId, MAX_SCOPE_ID);
+    const rawLimit = filters.limit === void 0 || filters.limit === null || filters.limit === "" ? DEFAULT_SEARCH_LIMIT : Number(filters.limit);
+    if (!Number.isInteger(rawLimit) || rawLimit < 1) throw new MemoryError("\u8BB0\u5FC6\u641C\u7D22\u6761\u6570\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    const limit = Math.min(MAX_SEARCH_LIMIT, rawLimit);
+    const terms = query ? [...new Set(query.split(/\s+/).filter(Boolean))] : [];
+    const compact = query.replace(/\s+/g, "");
+    if (compact.length >= 2) {
+      for (let index = 0; index < compact.length - 1; index += 1) terms.push(compact.slice(index, index + 2));
+    }
+    return this.data.entries.filter((entry) => entry.status === "active" && entry.enabled && !this.isReplaced(entry)).filter((entry) => scope === void 0 || entry.scope === scope).filter((entry) => !scopeId || entry.scopeId === scopeId).map((entry) => {
+      const haystack = normalize(`${entry.text} ${entry.kind} ${entry.scope} ${entry.scopeId ?? ""}`);
+      const score = terms.length === 0 ? 1 : terms.reduce((sum, term) => sum + (haystack.includes(term) ? term.length >= 2 ? 2 : 1 : 0), 0) + (query && haystack.includes(query) ? 5 : 0);
+      return { entry, score };
+    }).filter((hit) => terms.length === 0 || hit.score > 0).sort((a, b) => b.score - a.score || Number(b.entry.pinned) - Number(a.entry.pinned) || b.entry.updatedAt.localeCompare(a.entry.updatedAt)).slice(0, limit).map((hit) => clone(hit.entry));
+  }
+  /** The bounded always-on memory section injected into the main Bot prompt. */
+  core(context = {}, charLimit = 3e3) {
+    const relevant = this.data.entries.filter((entry) => {
+      if (entry.status !== "active" || !entry.enabled || this.isReplaced(entry)) return false;
+      if (entry.scope === "global" || entry.scope === "project") return true;
+      if (entry.scope === "bot") return Boolean(context.roleId && entry.scopeId === context.roleId);
+      return Boolean(context.skillIds?.includes(entry.scopeId ?? ""));
+    });
+    const ranked = [...relevant].sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.scope === "global" || a.scope === "project" ? 0 : 1) - (b.scope === "global" || b.scope === "project" ? 0 : 1) || b.updatedAt.localeCompare(a.updatedAt));
+    const selected = [];
+    let used = 0;
+    for (const entry of ranked) {
+      const cost = entry.text.length + 24;
+      if (selected.length && used + cost > charLimit) continue;
+      selected.push(clone(entry));
+      used += cost;
+    }
+    return selected;
+  }
+  async suggest(input, source = {}) {
+    const item = record(input);
+    if (!item) throw new MemoryError("\u5019\u9009\u8BB0\u5FC6\u53C2\u6570\u5FC5\u987B\u662F\u4E00\u4E2A\u5BF9\u8C61\u3002", "VALIDATION_ERROR");
+    const fields = this.validateFields({ ...item, status: "candidate", pinned: false, enabled: false }, void 0);
+    const duplicate = this.data.entries.find((entry2) => !this.isReplaced(entry2) && this.sameMemory(entry2, fields));
+    if (duplicate) return { entry: clone(duplicate), created: false };
+    const now = this.now();
+    const entry = {
+      id: this.makeId("memory"),
+      ...fields,
+      status: "candidate",
+      pinned: false,
+      enabled: false,
+      formedBy: source.formedBy ?? "main_bot",
+      ...source.sourceSessionId ? { sourceSessionId: source.sourceSessionId } : {},
+      ...source.sourceJobId ? { sourceJobId: source.sourceJobId } : {},
+      createdAt: now,
+      updatedAt: now
+    };
+    if (this.data.entries.length >= MAX_ENTRIES) throw new MemoryError(`\u6700\u591A\u4FDD\u5B58 ${MAX_ENTRIES} \u6761\u8BB0\u5FC6\uFF0C\u8BF7\u5148\u6574\u7406\u3002`, "INVALID_STATE");
+    await this.persist({ version: 1, entries: [entry, ...clone(this.data.entries)] });
+    return { entry: clone(entry), created: true };
+  }
+  async importEntries(value, modeValue = "merge") {
+    const mode = modeValue === void 0 || modeValue === null || modeValue === "" ? "merge" : modeValue;
+    if (mode !== "merge" && mode !== "replace") throw new MemoryError("\u5BFC\u5165\u6A21\u5F0F\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    const root = record(value);
+    const rawEntries = Array.isArray(value) ? value : root?.entries;
+    if (!Array.isArray(rawEntries)) throw new MemoryError("\u5BFC\u5165\u6570\u636E\u7F3A\u5C11 entries \u6570\u7EC4\u3002", "VALIDATION_ERROR");
+    if (root && root.version !== void 0 && root.version !== 1) throw new MemoryError("\u5BFC\u5165\u7684\u8BB0\u5FC6\u7248\u672C\u4E0D\u53D7\u652F\u6301\u3002", "VALIDATION_ERROR");
+    if (!rawEntries.every(validEntry)) throw new MemoryError("\u5BFC\u5165\u6570\u636E\u5305\u542B\u4E0D\u5408\u6CD5\u7684\u8BB0\u5FC6\u6761\u76EE\u3002", "VALIDATION_ERROR");
+    const incoming = rawEntries.map((entry) => ({
+      ...clone(entry),
+      formedBy: "import",
+      ...entry.status === "candidate" ? { pinned: false, enabled: false } : {}
+    }));
+    const incomingIds = /* @__PURE__ */ new Set();
+    for (const entry of incoming) {
+      if (incomingIds.has(entry.id)) throw new MemoryError("\u5BFC\u5165\u6570\u636E\u5305\u542B\u91CD\u590D\u7684\u8BB0\u5FC6 id\u3002", "VALIDATION_ERROR");
+      incomingIds.add(entry.id);
+      for (const previous of entry.supersedes ?? []) {
+        if (previous === entry.id) throw new MemoryError("\u4E00\u6761\u8BB0\u5FC6\u4E0D\u80FD\u66FF\u4EE3\u81EA\u5DF1\u3002", "VALIDATION_ERROR");
+      }
+    }
+    const base = mode === "replace" ? [] : clone(this.data.entries);
+    let imported = 0;
+    let updated = 0;
+    for (const entry of incoming) {
+      const index = base.findIndex((row) => row.id === entry.id);
+      if (index >= 0) {
+        base[index] = clone(entry);
+        updated += 1;
+      } else {
+        base.push(clone(entry));
+        imported += 1;
+      }
+    }
+    if (base.length > MAX_ENTRIES) throw new MemoryError(`\u6700\u591A\u4FDD\u5B58 ${MAX_ENTRIES} \u6761\u8BB0\u5FC6\uFF0C\u8BF7\u5148\u6574\u7406\u3002`, "INVALID_STATE");
+    for (const entry of incoming) {
+      for (const previousId of entry.supersedes ?? []) {
+        if (!base.some((row) => row.id === previousId)) throw new MemoryError(`\u627E\u4E0D\u5230\u88AB\u66FF\u4EE3\u7684\u8BB0\u5FC6\uFF1A${previousId}`, "VALIDATION_ERROR");
+      }
+    }
+    for (const entry of base) {
+      for (const previousId of entry.supersedes ?? []) {
+        const previous = base.find((row) => row.id === previousId);
+        if (previous) {
+          previous.supersededBy = entry.id;
+          previous.pinned = false;
+        }
+      }
+      if (entry.status === "candidate") {
+        entry.pinned = false;
+        entry.enabled = false;
+      }
+    }
+    await this.persist({ version: 1, entries: base });
+    return { imported, updated, total: base.length };
+  }
+};
 
 // src/host/studio.ts
 var StudioError = class extends Error {
@@ -1353,12 +1973,12 @@ var StudioError = class extends Error {
     this.code = code;
   }
 };
-var clone = (value) => structuredClone(value);
-var defaultMakeId = (prefix) => `${prefix}_${randomUUID2().replace(/-/g, "").slice(0, 12)}`;
+var clone2 = (value) => structuredClone(value);
+var defaultMakeId = (prefix) => `${prefix}_${randomUUID3().replace(/-/g, "").slice(0, 12)}`;
 var CHANNEL_COLORS = ["#F25F7A", "#4F6BED", "#0EA5A4", "#D97706", "#7C5CFF", "#8B5CF6"];
 var SKILL_COLORS = ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6"];
 var MAX_CREATIONS = 100;
-function record(value) {
+function record2(value) {
   return value && typeof value === "object" ? value : {};
 }
 function asText(value, fallback = "") {
@@ -1439,29 +2059,49 @@ function validCreation(value) {
   if (!item) return false;
   return typeof item.id === "string" && typeof item.idea === "string" && typeof item.roleId === "string" && typeof item.roleName === "string" && Array.isArray(item.channelIds) && item.channelIds.every((id) => typeof id === "string") && Array.isArray(item.channelNames) && item.channelNames.every((name2) => typeof name2 === "string") && Array.isArray(item.attachments) && item.attachments.every(validCreationAttachment) && typeof item.briefSessionId === "string" && (item.briefAgentPreset === null || typeof item.briefAgentPreset === "string") && validBrief(item.brief) && (item.executionSessionId === void 0 || typeof item.executionSessionId === "string") && (item.executionAgentPreset === void 0 || item.executionAgentPreset === null || typeof item.executionAgentPreset === "string") && (item.executedAt === void 0 || typeof item.executedAt === "string") && (item.completedAt === void 0 || typeof item.completedAt === "string") && (item.archivedAt === void 0 || typeof item.archivedAt === "string") && typeof item.createdAt === "string" && typeof item.updatedAt === "string";
 }
+var MAIN_JOB_KINDS = ["brief", "execution", "skill_authoring", "skill_iteration", "skill_compare"];
+var MAIN_JOB_STATUSES = ["running", "waiting", "awaiting_confirmation", "completed", "failed", "interrupted"];
+var MAIN_APPROVAL_KINDS = ["execute", "publish"];
+var MAIN_APPROVAL_STATUSES = ["pending", "approved", "rejected", "superseded"];
+function validMainBot(value) {
+  const item = recordShape(value);
+  if (!item) return false;
+  return typeof item.sessionId === "string" && item.sessionId.length > 0 && (item.agentPreset === null || typeof item.agentPreset === "string") && (item.model === null || validModelSelection(item.model)) && typeof item.createdAt === "string" && typeof item.updatedAt === "string";
+}
+function validMainJob(value) {
+  const item = recordShape(value);
+  if (!item) return false;
+  return typeof item.id === "string" && item.id.length > 0 && MAIN_JOB_KINDS.includes(item.kind) && MAIN_JOB_STATUSES.includes(item.status) && typeof item.title === "string" && typeof item.mainSessionId === "string" && ["workerSessionId", "creationId", "roleId", "roleName", "skillId", "skillName", "summary", "error", "lastEvent", "completedAt"].every((key) => item[key] === void 0 || typeof item[key] === "string") && (item.compare === void 0 || item.compare !== null) && typeof item.createdAt === "string" && typeof item.updatedAt === "string";
+}
+function validMainApproval(value) {
+  const item = recordShape(value);
+  if (!item) return false;
+  return typeof item.id === "string" && item.id.length > 0 && MAIN_APPROVAL_KINDS.includes(item.kind) && MAIN_APPROVAL_STATUSES.includes(item.status) && typeof item.title === "string" && typeof item.detail === "string" && typeof item.contentDigest === "string" && /^[a-f0-9]{64}$/.test(item.contentDigest) && ["creationId", "skillId", "jobId", "decidedAt"].every((key) => item[key] === void 0 || typeof item[key] === "string") && typeof item.createdAt === "string";
+}
+function validLegacyCollections(item) {
+  return Array.isArray(item.roles) && item.roles.every((role) => validRole(role, true)) && Array.isArray(item.skills) && item.skills.every(validSkill) && Array.isArray(item.channels) && item.channels.every(validChannel) && Array.isArray(item.creations) && item.creations.every(validCreation) && (item.creationDraft === null || validCreationDraft(item.creationDraft));
+}
 function isStudioData(value) {
   const item = recordShape(value);
   if (!item) return false;
-  return item.version === 8 && Array.isArray(item.roles) && item.roles.every((role) => validRole(role, true)) && Array.isArray(item.skills) && item.skills.every(validSkill) && Array.isArray(item.channels) && item.channels.every(validChannel) && Array.isArray(item.creations) && item.creations.every(validCreation) && (item.creationDraft === null || validCreationDraft(item.creationDraft));
+  return item.version === 9 && validLegacyCollections(item) && (item.mainBot === null || validMainBot(item.mainBot)) && Array.isArray(item.jobs) && item.jobs.every(validMainJob) && Array.isArray(item.approvals) && item.approvals.every(validMainApproval);
 }
-function isLegacyV7Data(value) {
+function isLegacyV8Data(value) {
   const item = recordShape(value);
-  if (!item) return false;
-  const settings = recordShape(item.settings);
-  const textModel = settings && settings.textModel !== null ? recordShape(settings.textModel) : null;
-  return item.version === 7 && Array.isArray(item.roles) && item.roles.every((role) => validRole(role, false)) && Array.isArray(item.skills) && item.skills.every(validSkill) && Array.isArray(item.channels) && item.channels.every(validChannel) && Array.isArray(item.creations) && item.creations.every(validCreation) && (item.creationDraft === null || validCreationDraft(item.creationDraft)) && Boolean(settings) && (settings.textModel === null || Boolean(textModel) && typeof textModel.provider === "string" && typeof textModel.model === "string" && typeof textModel.label === "string");
+  return Boolean(item) && item.version === 8 && validLegacyCollections(item);
 }
-function upgradeLegacyV7(value) {
-  if (!isLegacyV7Data(value)) return null;
+function upgradeLegacyV8(value) {
+  if (!isLegacyV8Data(value)) return null;
   const legacy = value;
-  const legacyModel = legacy.settings.textModel;
-  const model = legacyModel ? { provider: legacyModel.provider, model: legacyModel.model, label: legacyModel.label } : null;
   const upgraded = {
-    version: 8,
-    roles: legacy.roles.map((role) => ({ ...role, model: model ? { ...model } : null })),
+    version: 9,
+    roles: legacy.roles,
     skills: legacy.skills,
     channels: legacy.channels,
     creations: legacy.creations,
+    mainBot: null,
+    jobs: [],
+    approvals: [],
     creationDraft: legacy.creationDraft
   };
   return isStudioData(upgraded) ? upgraded : null;
@@ -1507,6 +2147,16 @@ function totalUsage(usages) {
     totalTokens: (sum.totalTokens ?? 0) + Number(usage.totalTokens ?? usage.inputTokens + usage.outputTokens)
   }), { inputTokens: 0, outputTokens: 0, totalTokens: 0 });
 }
+function digestText(text2) {
+  return createHash("sha256").update(text2).digest("hex");
+}
+function briefDigest(creation) {
+  return digestText(JSON.stringify([creation.brief?.title ?? "", creation.brief?.content ?? ""]));
+}
+function skillDraftDigest(skill) {
+  const files = [...skill.draftFiles].sort((a, b) => a.path.localeCompare(b.path));
+  return digestText(JSON.stringify(files));
+}
 var StudioEngine = class {
   rootDir;
   stateFile;
@@ -1516,18 +2166,27 @@ var StudioEngine = class {
   agentSessions;
   execution;
   attachmentStore;
+  memoryStore;
+  notices = [];
+  watchGeneration = /* @__PURE__ */ new Map();
+  background = /* @__PURE__ */ new Set();
   data = null;
   initPromise = null;
   pending = Promise.resolve();
   constructor(options) {
     this.rootDir = options.rootDir;
-    this.stateFile = path3.join(options.rootDir, "studio.json");
+    this.stateFile = path4.join(options.rootDir, "studio.json");
     this.clock = options.now ?? Date.now;
     this.makeId = options.makeId ?? defaultMakeId;
     this.llm = options.llm ?? null;
     this.agentSessions = options.agentSessions ?? null;
     this.execution = options.execution ?? null;
     this.attachmentStore = options.attachments ?? null;
+    this.memoryStore = new MemoryStore({
+      rootDir: options.rootDir,
+      ...options.now ? { now: options.now } : {},
+      ...options.makeId ? { makeId: options.makeId } : {}
+    });
   }
   now() {
     return new Date(this.clock()).toISOString();
@@ -1538,20 +2197,27 @@ var StudioEngine = class {
     await this.initPromise;
   }
   async load() {
-    await mkdir3(this.rootDir, { recursive: true });
+    await mkdir4(this.rootDir, { recursive: true });
     try {
-      const raw = await readFile(this.stateFile, "utf8");
+      await this.memoryStore.init();
+    } catch (error) {
+      if (error instanceof MemoryError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`\u8BFB\u53D6\u672C\u5730\u8BB0\u5FC6\u5931\u8D25\uFF1A${error.message}`, "IO_ERROR");
+    }
+    try {
+      const raw = await readFile2(this.stateFile, "utf8");
       let parsed;
       try {
         parsed = JSON.parse(raw);
       } catch {
         throw new StudioError("\u672C\u5730\u6570\u636E\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 JSON\u3002", "CORRUPT_STATE");
       }
-      const upgraded = isStudioData(parsed) ? parsed : upgradeLegacyV7(parsed);
+      const upgraded = isStudioData(parsed) ? parsed : upgradeLegacyV8(parsed);
       if (!upgraded) throw new StudioError("\u672C\u5730\u6570\u636E\u6587\u4EF6\u7ED3\u6784\u4E0D\u53D7\u652F\u6301\uFF0C\u8BF7\u5907\u4EFD\u540E\u91CD\u7F6E\u6570\u636E\u3002", "CORRUPT_STATE");
-      const migrated = parsed?.version === 7;
-      const changed = this.ensureGenerationSkills(upgraded);
-      if (migrated || changed) await this.persist(upgraded);
+      const migrated = parsed?.version === 8;
+      let changed = this.ensureGenerationSkills(upgraded);
+      const recovered = this.markInterruptedJobs(upgraded);
+      if (migrated || changed || recovered) await this.persist(upgraded);
       this.data = upgraded;
     } catch (error) {
       if (error instanceof StudioError) throw error;
@@ -1563,12 +2229,28 @@ var StudioEngine = class {
       this.data = seeded;
     }
   }
+  /**
+   * In-process watchers do not survive a Host reload. Keep the task and its
+   * worker session id, but surface that live feedback must be re-checked.
+   */
+  markInterruptedJobs(data) {
+    let changed = false;
+    const now = this.now();
+    for (const job of data.jobs) {
+      if (job.status !== "running" && job.status !== "waiting") continue;
+      job.status = "interrupted";
+      job.error = "\u96D5\u9F99\u9601\u5DF2\u91CD\u65B0\u52A0\u8F7D\uFF0C\u6CA1\u6709\u4FDD\u7559\u8FD9\u6B21\u4EFB\u52A1\u7684\u5B9E\u65F6\u76D1\u542C\u3002\u539F\u5DE5\u4F5C\u4F1A\u8BDD\u4ECD\u5728 DSH \u4E2D\uFF0C\u53EF\u6253\u5F00\u4F1A\u8BDD\u68C0\u67E5\uFF0C\u6216\u91CD\u65B0\u53D1\u8D77\u4EFB\u52A1\u3002";
+      job.updatedAt = now;
+      changed = true;
+    }
+    return changed;
+  }
   async persist(data) {
-    await mkdir3(this.rootDir, { recursive: true });
+    await mkdir4(this.rootDir, { recursive: true });
     const temp = `${this.stateFile}.${process.pid}.tmp`;
-    await writeFile2(temp, `${JSON.stringify(data, null, 2)}
+    await writeFile3(temp, `${JSON.stringify(data, null, 2)}
 `, "utf8");
-    await rename(temp, this.stateFile);
+    await rename2(temp, this.stateFile);
   }
   enqueue(task) {
     const run = this.pending.then(task, task);
@@ -1584,7 +2266,11 @@ var StudioEngine = class {
     }
   }
   async view(data) {
-    return { ...clone(data), executionCatalog: await this.executionCatalog() };
+    return {
+      ...clone2(data),
+      executionCatalog: await this.executionCatalog(),
+      memories: this.memoryStore.list()
+    };
   }
   async snapshot() {
     await this.init();
@@ -1594,18 +2280,49 @@ var StudioEngine = class {
   async dispatch(action) {
     return this.enqueue(async () => {
       await this.init();
-      const next = clone(this.data);
-      const result = await this.applyAction(next, action.type, record(action.payload));
-      await this.persist(next);
-      this.data = next;
-      return { snapshot: await this.view(next), result: result === void 0 ? null : result };
+      const next = clone2(this.data);
+      this.notices = [];
+      let result;
+      try {
+        result = await this.applyAction(next, action.type, record2(action.payload));
+        await this.persist(next);
+        this.data = next;
+      } catch (error) {
+        this.notices = [];
+        throw error;
+      }
+      const notices = this.notices;
+      this.notices = [];
+      const snapshot = await this.view(next);
+      for (const text2 of notices) await this.deliverMainNotice(text2);
+      return { snapshot, result: result === void 0 ? null : result };
     });
+  }
+  notifyMain(text2) {
+    if (!this.data?.mainBot) return;
+    this.notices.push(text2);
+  }
+  async deliverMainNotice(text2) {
+    const sessionId = this.data?.mainBot?.sessionId;
+    if (!sessionId || typeof this.agentSessions?.followup !== "function") return;
+    try {
+      await this.agentSessions.followup(sessionId, `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6] ${text2}`);
+    } catch {
+    }
   }
   skill(data, payload) {
     const id = requiredText(payload.skillId ?? payload.id, "Skill ID");
     const skill = data.skills.find((item) => item.id === id);
     if (!skill) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Skill\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
     return skill;
+  }
+  supersedePendingPublish(data, skillId, now) {
+    for (const approval of data.approvals) {
+      if (approval.kind === "publish" && approval.status === "pending" && approval.skillId === skillId) {
+        approval.status = "superseded";
+        approval.decidedAt = now;
+      }
+    }
   }
   async applyAction(data, type, payload) {
     switch (type) {
@@ -1661,6 +2378,48 @@ var StudioEngine = class {
         return this.deleteCreation(data, payload);
       case "creation.reuse":
         return this.reuseCreation(data, payload);
+      case "main.start":
+        return this.startMainBot(data);
+      case "main.model.save":
+        return this.saveMainModel(data, payload);
+      case "main.task.start":
+        return this.mainTaskStart(data, payload);
+      case "main.task.revise":
+        return this.mainTaskRevise(data, payload);
+      case "main.job.status":
+        return this.mainJobStatus(data, payload);
+      case "main.job.worker_event":
+        return this.mainWorkerEvent(data, payload);
+      case "main.skill.start":
+        return this.mainSkillStart(data, payload);
+      case "main.skill.followup":
+        return this.mainSkillFollowup(data, payload);
+      case "main.skill.compare":
+        return this.mainSkillCompare(data, payload);
+      case "main.skill.compare_done":
+        return this.mainCompareDone(data, payload);
+      case "main.skill.compare_failed":
+        return this.mainCompareFailed(data, payload);
+      case "main.request.publish":
+        return this.mainRequestPublish(data, payload);
+      case "main.approval.decide":
+        return this.decideMainApproval(data, payload);
+      case "memory.save":
+        return this.memorySave(data, payload);
+      case "memory.update":
+        return this.memoryUpdate(data, payload);
+      case "memory.remove":
+        return this.memoryRemove(data, payload);
+      case "memory.confirm":
+        return this.memoryConfirm(data, payload);
+      case "memory.search":
+        return this.memorySearch(payload);
+      case "memory.suggest":
+        return this.memorySuggest(data, payload);
+      case "memory.export":
+        return { export: this.memoryStore.exportData() };
+      case "memory.import":
+        return this.memoryImport(payload);
       default:
         throw new StudioError(`\u672A\u77E5\u64CD\u4F5C\uFF1A${type}`, "UNKNOWN_ACTION");
     }
@@ -1693,7 +2452,7 @@ var StudioEngine = class {
       updatedAt: now
     };
     data.creationDraft = draft;
-    return { draft: clone(draft) };
+    return { draft: clone2(draft) };
   }
   clearDraft(data) {
     data.creationDraft = null;
@@ -1734,7 +2493,7 @@ var StudioEngine = class {
           mediaType: ref.mediaType,
           uploadBytes: bytes.length,
           createdAt: now,
-          image: clone(ref)
+          image: clone2(ref)
         };
       } else {
         const ref = await this.attachmentStore.saveFile({ data: new Uint8Array(bytes), name: name2 });
@@ -1745,7 +2504,7 @@ var StudioEngine = class {
           mediaType,
           uploadBytes: bytes.length,
           createdAt: now,
-          file: clone(ref)
+          file: clone2(ref)
         };
       }
     } catch (error) {
@@ -1762,7 +2521,7 @@ var StudioEngine = class {
     draft.attachments.push(attachment);
     draft.updatedAt = now;
     data.creationDraft = draft;
-    return { attachmentId: attachment.id, attachment: clone(attachment) };
+    return { attachmentId: attachment.id, attachment: clone2(attachment) };
   }
   removeAttachment(data, payload) {
     const id = requiredText(payload.attachmentId, "\u9644\u4EF6 ID");
@@ -1791,6 +2550,7 @@ var StudioEngine = class {
     if (!creation) throw new StudioError("\u5F53\u524D\u4F1A\u8BDD\u4E0D\u662F\u96D5\u9F99\u9601\u7684\u6267\u884C\u4F1A\u8BDD\uFF0C\u4E0D\u80FD\u6807\u8BB0\u521B\u4F5C\u5B8C\u6210\u3002", "NOT_FOUND");
     const alreadyCompleted = Boolean(creation.completedAt);
     const result = this.completeCreation(data, { creationId: creation.id });
+    this.syncExecutionCompleted(data, creation, result.completedAt, alreadyCompleted);
     return { ...result, title: creation.brief?.title ?? "", alreadyCompleted };
   }
   reopenCreation(data, payload) {
@@ -1837,12 +2597,12 @@ var StudioEngine = class {
       idea: creation.idea,
       roleId,
       channelIds,
-      attachments: clone(creation.attachments ?? []),
+      attachments: clone2(creation.attachments ?? []),
       createdAt: now,
       updatedAt: now
     };
     data.creationDraft = draft;
-    return { creationId: creation.id, draft: clone(draft) };
+    return { creationId: creation.id, draft: clone2(draft) };
   }
   saveRole(data, payload) {
     const id = asText(payload.roleId ?? payload.id).trim();
@@ -1870,7 +2630,7 @@ var StudioEngine = class {
       }
       role.skillIds = ids;
     }
-    const rawExecution = record(payload.execution);
+    const rawExecution = record2(payload.execution);
     if (payload.execution !== void 0) {
       const environmentId = asText(rawExecution.environmentId, DSH_ENVIRONMENT_ID).trim() || DSH_ENVIRONMENT_ID;
       if (environmentId !== DSH_ENVIRONMENT_ID) throw new StudioError("\u5F53\u524D\u53EA\u652F\u6301 DSH \u6267\u884C\u73AF\u5883\u3002", "VALIDATION_ERROR");
@@ -1927,20 +2687,25 @@ var StudioEngine = class {
     if (data.creationDraft) data.creationDraft.channelIds = data.creationDraft.channelIds.filter((id2) => id2 !== channel.id);
     return { channelId: channel.id };
   }
-  publishSkill(data, payload) {
+  publishSkill(data, payload, fromMainApproval = false) {
     const skill = this.skill(data, payload);
     const now = this.now();
     const stable = skill.versions.find((version) => version.version === skill.stableVersion);
     if (!stable) throw new StudioError("Skill \u7684\u7A33\u5B9A\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\uFF0C\u65E0\u6CD5\u53D1\u5E03\u3002", "CORRUPT_STATE");
-    const files = clone(skill.draftFiles);
+    const files = clone2(skill.draftFiles);
     if (!files.length) throw new StudioError("Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
     if (skillFilesEqual(files, stable.files)) throw new StudioError("\u8349\u7A3F\u4E0E stable \u6CA1\u6709\u5DEE\u5F02\uFF0C\u65E0\u9700\u53D1\u5E03\u3002", "INVALID_STATE");
     const nextVersion = Math.max(...skill.versions.map((version) => version.version)) + 1;
     skill.versions.push({ version: nextVersion, files, note: asText(payload.note).trim() || "\u53D1\u5E03\u65B0\u7248\u672C", createdAt: now });
     skill.stableVersion = nextVersion;
     skill.stableHistory.push(nextVersion);
-    skill.draftFiles = clone(files);
+    skill.draftFiles = clone2(files);
     skill.updatedAt = now;
+    this.supersedePendingPublish(data, skill.id, now);
+    if (!fromMainApproval) {
+      const job = data.jobs.find((item) => item.skillId === skill.id && (item.kind === "skill_authoring" || item.kind === "skill_iteration"));
+      if (job) this.notifyMain(`\u7528\u6237\u5DF2\u5728 Skill \u9875\u9762\u76F4\u63A5\u53D1\u5E03 Skill\u300C${skill.name}\u300D\u4E3A\u7A33\u5B9A v${nextVersion}\u3002\u8BF7\u77E5\u6089\uFF0C\u4E0D\u9700\u8981\u518D\u8BF7\u6C42\u786E\u8BA4\u3002`);
+    }
     return { skillId: skill.id, version: nextVersion };
   }
   rollbackSkill(data, payload) {
@@ -1951,14 +2716,17 @@ var StudioEngine = class {
     const version = skill.versions.find((item) => item.version === previous);
     if (!version) throw new StudioError("Skill \u7684\u5386\u53F2\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\u3002", "CORRUPT_STATE");
     skill.stableVersion = previous;
-    skill.draftFiles = clone(version.files);
-    skill.updatedAt = this.now();
+    skill.draftFiles = clone2(version.files);
+    const now = this.now();
+    skill.updatedAt = now;
+    this.supersedePendingPublish(data, skill.id, now);
     return { skillId: skill.id, version: previous };
   }
   deleteSkill(data, payload) {
     const skill = this.skill(data, payload);
     const bound = data.roles.find((role) => role.skillIds.includes(skill.id));
     if (bound) throw new StudioError(`Skill \u4ECD\u88AB Bot\u300C${bound.name}\u300D\u4F7F\u7528\uFF0C\u8BF7\u5148\u89E3\u7ED1\u540E\u518D\u5220\u9664\u3002`, "INVALID_STATE");
+    this.supersedePendingPublish(data, skill.id, this.now());
     data.skills = data.skills.filter((item) => item.id !== skill.id);
     return { skillId: skill.id };
   }
@@ -1981,16 +2749,17 @@ var StudioEngine = class {
     if (existing) {
       const stable = existing.versions.find((version) => version.version === existing.stableVersion);
       if (!stable) throw new StudioError("Skill \u7684\u7A33\u5B9A\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\uFF0C\u65E0\u6CD5\u4E0A\u4F20\u66F4\u65B0\u3002", "CORRUPT_STATE");
-      existing.draftFiles = clone(prepared.files);
+      existing.draftFiles = clone2(prepared.files);
       existing.description = prepared.description;
       existing.updatedAt = now;
       if (skillFilesEqual(stable.files, prepared.files)) {
         return { skillId: existing.id, created: false, updated: false, version: existing.stableVersion, slug: existing.slug };
       }
       const nextVersion = Math.max(...existing.versions.map((version) => version.version)) + 1;
-      existing.versions.push({ version: nextVersion, files: clone(prepared.files), note: "\u901A\u8FC7\u4E0A\u4F20\u66F4\u65B0", createdAt: now });
+      existing.versions.push({ version: nextVersion, files: clone2(prepared.files), note: "\u901A\u8FC7\u4E0A\u4F20\u66F4\u65B0", createdAt: now });
       existing.stableVersion = nextVersion;
       existing.stableHistory.push(nextVersion);
+      this.supersedePendingPublish(data, existing.id, now);
       return { skillId: existing.id, created: false, updated: true, version: nextVersion, slug: existing.slug };
     }
     const skill = {
@@ -2001,10 +2770,10 @@ var StudioEngine = class {
       category: "\u4E0A\u4F20",
       icon: "skill",
       color: SKILL_COLORS[data.skills.length % SKILL_COLORS.length],
-      draftFiles: clone(prepared.files),
+      draftFiles: clone2(prepared.files),
       stableVersion: 1,
       stableHistory: [1],
-      versions: [{ version: 1, files: clone(prepared.files), note: "\u901A\u8FC7\u4E0A\u4F20\u521B\u5EFA", createdAt: now }],
+      versions: [{ version: 1, files: clone2(prepared.files), note: "\u901A\u8FC7\u4E0A\u4F20\u521B\u5EFA", createdAt: now }],
       updatedAt: now
     };
     data.skills.unshift(skill);
@@ -2043,6 +2812,8 @@ var StudioEngine = class {
       existing.description = prepared2.description;
       existing.draftFiles = prepared2.files;
       existing.updatedAt = now;
+      this.supersedePendingPublish(data, existing.id, now);
+      this.syncSkillSaved(data, payload, existing, false, now);
       return { skillId: existing.id, created: false, slug: existing.slug };
     }
     const prepared = prepare(payload.slug, payload.files);
@@ -2059,10 +2830,11 @@ var StudioEngine = class {
       draftFiles: prepared.files,
       stableVersion: 1,
       stableHistory: [1],
-      versions: [{ version: 1, files: clone(prepared.files), note: "\u7531 Agent \u521B\u5EFA", createdAt: now }],
+      versions: [{ version: 1, files: clone2(prepared.files), note: "\u7531 Agent \u521B\u5EFA", createdAt: now }],
       updatedAt: now
     };
     data.skills.unshift(skill);
+    this.syncSkillSaved(data, payload, skill, true, now);
     return { skillId: skill.id, created: true, slug: skill.slug };
   }
   compareCandidate(skill, value, fallback) {
@@ -2119,11 +2891,11 @@ ${task}`, `A\uFF08${candidateA.label}\uFF09\u8F93\u51FA\uFF1A
 ${resultA.text}`, `B\uFF08${candidateB.label}\uFF09\u8F93\u51FA\uFF1A
 ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
         const judgeResult = await call("skill-judge", judgeSystem, judgeUser);
-        const parsed = record(parseJsonObject(judgeResult.text));
+        const parsed = record2(parseJsonObject(judgeResult.text));
         const winner = asText(parsed.winner).trim();
         if (!["A", "B", "tie"].includes(winner)) throw new StudioError("\u8BC4\u5BA1\u7ED3\u679C\u7F3A\u5C11\u6709\u6548\u7684 winner\uFF08A / B / tie\uFF09\u3002", "MODEL_OUTPUT_INVALID");
-        const scoreA = Number(record(parsed.scores).A);
-        const scoreB = Number(record(parsed.scores).B);
+        const scoreA = Number(record2(parsed.scores).A);
+        const scoreB = Number(record2(parsed.scores).B);
         if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB)) throw new StudioError("\u8BC4\u5BA1\u7ED3\u679C\u7F3A\u5C11\u6709\u6548\u7684 scores.A / scores.B\u3002", "MODEL_OUTPUT_INVALID");
         judge = {
           winner,
@@ -2192,12 +2964,12 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
     return changed;
   }
   briefFilePath(creationId) {
-    return path3.join(this.rootDir, "briefs", `${creationId}.md`);
+    return path4.join(this.rootDir, "briefs", `${creationId}.md`);
   }
   async writeBriefFile(creationId, title, content) {
     const file = this.briefFilePath(creationId);
-    await mkdir3(path3.dirname(file), { recursive: true });
-    await writeFile2(file, `# ${title.trim()}
+    await mkdir4(path4.dirname(file), { recursive: true });
+    await writeFile3(file, `# ${title.trim()}
 
 ${content.trim()}
 `, "utf8");
@@ -2236,7 +3008,7 @@ ${content.trim()}
     for (const id of attachmentIds) {
       const attachment = pool.find((item) => item.id === id);
       if (!attachment) throw new StudioError("\u9644\u4EF6\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u8349\u7A3F\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
-      attachments.push(clone(attachment));
+      attachments.push(clone2(attachment));
     }
     const sessions = this.sessionBridge();
     let result;
@@ -2246,7 +3018,7 @@ ${content.trim()}
         role,
         skills: this.sessionSkills(data, role),
         channels,
-        attachments: clone(attachments),
+        attachments: clone2(attachments),
         ...this.roleRoute(role),
         agentPreset: role.execution.agentId
       });
@@ -2262,7 +3034,7 @@ ${content.trim()}
       roleName: role.name,
       channelIds: channels.map((channel) => channel.id),
       channelNames: channels.map((channel) => channel.name),
-      attachments: clone(attachments),
+      attachments: clone2(attachments),
       briefSessionId: result.sessionId,
       briefAgentPreset: result.agentPreset ?? role.execution.agentId ?? null,
       brief: null,
@@ -2288,6 +3060,7 @@ ${content.trim()}
     creation.brief = { title, content, submittedAt: now };
     creation.updatedAt = now;
     await this.writeBriefFile(creation.id, title, content);
+    this.syncBriefReady(data, creation, now);
     return { creationId: creation.id, title };
   }
   /** Stage two: the user confirmed or edited the task brief; start execution. */
@@ -2316,7 +3089,7 @@ ${content.trim()}
         role,
         skills: this.sessionSkills(data, role),
         channels,
-        attachments: clone(creation.attachments ?? []),
+        attachments: clone2(creation.attachments ?? []),
         ...this.roleRoute(role),
         agentPreset: role.execution.agentId
       });
@@ -2330,6 +3103,7 @@ ${content.trim()}
     creation.executionAgentPreset = result.agentPreset;
     creation.executedAt = now;
     creation.updatedAt = now;
+    this.syncExecutionStarted(data, creation, result.sessionId, now);
     return { creationId: creation.id, sessionId: creation.executionSessionId };
   }
   async startSkillAuthoring(data, payload) {
@@ -2339,7 +3113,8 @@ ${content.trim()}
     try {
       const result = await sessions.launchSkillAuthoring({
         ...skill ? { skill } : {},
-        agentPreset: null
+        agentPreset: null,
+        ...typeof payload.request === "string" && payload.request.trim() ? { request: payload.request.trim() } : {}
       });
       return { sessionId: result.sessionId, ...skill ? { skillId: skill.id } : {} };
     } catch (error) {
@@ -2347,9 +3122,672 @@ ${content.trim()}
       throw new StudioError(`\u542F\u52A8 Skill \u521B\u4F5C\u4F1A\u8BDD\u5931\u8D25\uFF1A${error.message}`, "MODEL_ERROR");
     }
   }
+  assertMainCaller(data, value) {
+    const sessionId = requiredText(value, "\u4E3B Bot \u4F1A\u8BDD");
+    if (!data.mainBot || data.mainBot.sessionId !== sessionId) {
+      throw new StudioError("\u53EA\u6709\u5F53\u524D\u96D5\u9F99\u9601\u4E3B Bot \u4F1A\u8BDD\u53EF\u4EE5\u6267\u884C\u8FD9\u4E2A\u64CD\u4F5C\u3002", "FORBIDDEN");
+    }
+    return sessionId;
+  }
+  trimMainRecords(data) {
+    if (data.jobs.length > 100) data.jobs = data.jobs.slice(0, 100);
+    if (data.approvals.length > 100) data.approvals = data.approvals.slice(0, 100);
+  }
+  /** Register the in-process idle watcher for one worker turn. */
+  armWorkerWatch(jobId, sessionId) {
+    const watch = this.agentSessions?.watch;
+    if (!watch) return;
+    const generation = (this.watchGeneration.get(jobId) ?? 0) + 1;
+    this.watchGeneration.set(jobId, generation);
+    try {
+      watch.call(this.agentSessions, sessionId, (event) => {
+        void this.dispatch({ type: "main.job.worker_event", payload: { jobId, generation, event } }).catch(() => {
+        });
+      });
+    } catch {
+    }
+  }
+  async startMainBot(data) {
+    const sessions = this.sessionBridge();
+    if (typeof sessions.launchMain !== "function") {
+      throw new StudioError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u4E3B Bot \u4F1A\u8BDD\u3002", "MODEL_UNAVAILABLE");
+    }
+    const selected = data.mainBot?.model ?? null;
+    const route = selected ? {
+      provider: selected.provider,
+      model: selected.model,
+      ...selected.reasoningEffort ? { reasoningEffort: selected.reasoningEffort } : {}
+    } : {};
+    const systemText = [buildMainBotSystemPrompt(), buildMainBotContext(data, this.memoryStore.core({}, 2600))].join("\n\n");
+    let result;
+    const hadMainBot = Boolean(data.mainBot);
+    let replacement = false;
+    try {
+      if (data.mainBot) {
+        try {
+          result = await sessions.launchMain({ ...route, sessionId: data.mainBot.sessionId, systemText, greeting: buildMainGreeting() });
+        } catch (error) {
+          if (error instanceof AgentSessionError && error.code === "SESSION_RESUME_FAILED") {
+            result = await sessions.launchMain({ ...route, systemText, greeting: buildMainGreeting() });
+            replacement = true;
+          } else {
+            throw error;
+          }
+        }
+      } else {
+        result = await sessions.launchMain({ ...route, systemText, greeting: buildMainGreeting() });
+        replacement = true;
+      }
+    } catch (error) {
+      if (error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
+      throw new StudioError(`\u542F\u52A8\u4E3B Bot \u5931\u8D25\uFF1A${error.message}`, "MODEL_ERROR");
+    }
+    const now = this.now();
+    if (data.mainBot && !replacement) {
+      data.mainBot.sessionId = result.sessionId;
+      data.mainBot.agentPreset = result.agentPreset;
+      data.mainBot.updatedAt = now;
+    } else {
+      data.mainBot = {
+        sessionId: result.sessionId,
+        agentPreset: result.agentPreset,
+        model: data.mainBot?.model ?? null,
+        createdAt: now,
+        updatedAt: now
+      };
+    }
+    return { sessionId: data.mainBot.sessionId, resumed: hadMainBot && !replacement, replaced: hadMainBot && replacement };
+  }
+  async saveMainModel(data, payload) {
+    if (!data.mainBot) throw new StudioError("\u8BF7\u5148\u542F\u52A8\u4E3B Bot\uFF0C\u518D\u8BBE\u7F6E\u5B83\u7684\u6A21\u578B\u3002", "INVALID_STATE");
+    if (!Object.prototype.hasOwnProperty.call(payload, "model")) throw new StudioError("\u7F3A\u5C11\u4E3B Bot \u6A21\u578B\u914D\u7F6E\u3002", "VALIDATION_ERROR");
+    const model = parseRoleModel(payload.model);
+    const now = this.now();
+    data.mainBot.model = model;
+    data.mainBot.updatedAt = now;
+    let applied = false;
+    if (model && typeof this.agentSessions?.selectModel === "function") {
+      try {
+        applied = await this.agentSessions.selectModel(data.mainBot.sessionId, {
+          provider: model.provider,
+          model: model.model,
+          ...model.reasoningEffort ? { reasoningEffort: model.reasoningEffort } : {}
+        });
+      } catch {
+        applied = false;
+      }
+    }
+    return { model: model ? clone2(model) : null, applied };
+  }
+  async mainTaskStart(data, payload) {
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
+    const previousDraft = data.creationDraft;
+    const result = await this.startBrief(data, {
+      idea: payload.idea,
+      roleId: payload.roleId,
+      channelIds: payload.channelIds,
+      attachmentIds: []
+    });
+    data.creationDraft = previousDraft;
+    const creation = data.creations.find((item) => item.id === result.creationId);
+    if (!creation) throw new StudioError("\u627E\u4E0D\u5230\u521A\u521B\u5EFA\u7684\u4EFB\u52A1\u3002", "CORRUPT_STATE");
+    const now = this.now();
+    const firstLine = creation.idea.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? creation.idea;
+    const job = {
+      id: this.makeId("job"),
+      kind: "brief",
+      status: "running",
+      title: clip(`\u4EFB\u52A1\u4E66 \xB7 ${firstLine}`, 100),
+      mainSessionId,
+      workerSessionId: creation.briefSessionId,
+      creationId: creation.id,
+      roleId: creation.roleId,
+      roleName: creation.roleName,
+      summary: "\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u5DF2\u542F\u52A8\uFF0C\u7B49\u5F85\u5DE5\u4F5C Bot \u4FDD\u5B58\u4EFB\u52A1\u4E66\u3002",
+      createdAt: now,
+      updatedAt: now
+    };
+    data.jobs.unshift(job);
+    this.trimMainRecords(data);
+    this.armWorkerWatch(job.id, creation.briefSessionId);
+    return { creationId: creation.id, jobId: job.id, sessionId: creation.briefSessionId };
+  }
+  async mainTaskRevise(data, payload) {
+    this.assertMainCaller(data, payload.mainSessionId);
+    const creationId = requiredText(payload.creationId, "\u521B\u4F5C ID");
+    const creation = data.creations.find((item) => item.id === creationId);
+    if (!creation) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u6B21\u521B\u4F5C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if (creation.executionSessionId) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u5DF2\u7ECF\u542F\u52A8\u6267\u884C\uFF0C\u4E0D\u80FD\u518D\u4FEE\u6539\u4EFB\u52A1\u4E66\u3002", "INVALID_STATE");
+    const job = data.jobs.find((item) => item.kind === "brief" && item.creationId === creation.id);
+    if (!job) throw new StudioError("\u8FD9\u4E2A\u521B\u4F5C\u4E0D\u662F\u4E3B Bot \u53D1\u8D77\u7684\u4EFB\u52A1\u3002", "NOT_FOUND");
+    const message = clip(requiredText(payload.message, "\u4FEE\u6539\u610F\u89C1"), 8e3);
+    if (typeof this.agentSessions?.followup !== "function") {
+      throw new StudioError("\u5F53\u524D DSH \u4F1A\u8BDD\u6865\u4E0D\u652F\u6301\u53D1\u9001\u6D88\u606F\u3002", "MODEL_UNAVAILABLE");
+    }
+    let delivered = false;
+    try {
+      delivered = await this.agentSessions.followup(
+        creation.briefSessionId,
+        `[\u4E3B Bot \u8F6C\u8FBE\u7528\u6237\u4FEE\u6539\u610F\u89C1]
+${message}
+
+\u8BF7\u6309\u6B64\u4FEE\u6539\u4EFB\u52A1\u4E66\uFF0C\u5B8C\u6210\u540E\u518D\u6B21\u8C03\u7528 creator_studio_brief_save \u4FDD\u5B58\u5B8C\u6574\u4EFB\u52A1\u4E66\u3002`
+      );
+    } catch {
+      delivered = false;
+    }
+    if (!delivered) throw new StudioError("\u4EFB\u52A1\u4E66\u4F1A\u8BDD\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u53D1\u8D77\u4EFB\u52A1\u6216\u5728\u539F\u4F1A\u8BDD\u4E2D\u7EE7\u7EED\u3002", "INVALID_STATE");
+    const now = this.now();
+    job.status = "running";
+    job.updatedAt = now;
+    job.summary = "\u5DF2\u6536\u5230\u4FEE\u6539\u610F\u89C1\uFF0C\u6B63\u5728\u66F4\u65B0\u4EFB\u52A1\u4E66\u3002";
+    delete job.error;
+    for (const approval of data.approvals) {
+      if (approval.kind === "execute" && approval.status === "pending" && approval.creationId === creation.id) {
+        approval.status = "superseded";
+        approval.decidedAt = now;
+      }
+    }
+    this.armWorkerWatch(job.id, creation.briefSessionId);
+    return { jobId: job.id, creationId: creation.id, sent: true };
+  }
+  mainJobStatus(data, payload) {
+    if (payload.mainSessionId !== void 0) this.assertMainCaller(data, payload.mainSessionId);
+    const jobId = asText(payload.jobId).trim();
+    if (jobId) {
+      const job = data.jobs.find((item) => item.id === jobId);
+      if (!job) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u4E3B Bot \u4EFB\u52A1\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+      return { job: clone2(job) };
+    }
+    return { jobs: clone2(data.jobs), approvals: clone2(data.approvals) };
+  }
+  async mainWorkerEvent(data, payload) {
+    const jobId = asText(payload.jobId).trim();
+    const generation = Number(payload.generation);
+    const event = record2(payload.event);
+    if (!jobId || (this.watchGeneration.get(jobId) ?? 0) !== generation) return { ignored: true };
+    const job = data.jobs.find((item) => item.id === jobId);
+    if (!job || job.status !== "running" && job.status !== "waiting") return { ignored: true };
+    const now = this.now();
+    if (event.kind === "error" || event.kind === "aborted") {
+      const message = event.kind === "aborted" ? "\u5DE5\u4F5C\u4F1A\u8BDD\u5DF2\u4E2D\u6B62\u3002" : clip(asText(event.message).trim() || "\u5DE5\u4F5C\u4F1A\u8BDD\u8FD0\u884C\u5931\u8D25\u3002", 500);
+      job.status = "failed";
+      job.error = message;
+      job.lastEvent = message;
+      job.updatedAt = now;
+      this.notifyMain(`\u4EFB\u52A1\u300C${job.title}\u300D\u7684\u5DE5\u4F5C\u4F1A\u8BDD\u5931\u8D25\uFF1A${message} \u8BF7\u5411\u7528\u6237\u8BF4\u660E\uFF0C\u5E76\u8BE2\u95EE\u662F\u5426\u91CD\u8BD5\u6216\u8C03\u6574\u3002`);
+      return { jobId: job.id, status: job.status };
+    }
+    const text2 = clip(asText(event.text).trim(), 800);
+    job.status = "waiting";
+    job.updatedAt = now;
+    job.lastEvent = text2 || "\u5DE5\u4F5C\u4F1A\u8BDD\u672C\u8F6E\u5DF2\u505C\u4E0B\uFF0C\u7B49\u5F85\u4F60\u7684\u56DE\u590D\u3002";
+    job.summary = text2 || "\u5DE5\u4F5C\u4F1A\u8BDD\u672C\u8F6E\u5DF2\u505C\u4E0B\uFF0C\u7B49\u5F85\u4F60\u7684\u56DE\u590D\u3002";
+    this.notifyMain(`\u4EFB\u52A1\u300C${job.title}\u300D\u7684\u5DE5\u4F5C\u4F1A\u8BDD\u672C\u8F6E\u5DF2\u505C\u4E0B${text2 ? `\uFF1A${text2}` : "\uFF0C\u6B63\u5728\u7B49\u5F85\u4F60\u7684\u56DE\u590D"}\u3002\u82E5\u5B83\u5728\u5411\u7528\u6237\u786E\u8BA4\u6216\u63D0\u95EE\uFF0C\u8BF7\u8F6C\u8FBE\u7528\u6237\uFF1B\u6536\u5230\u7528\u6237\u56DE\u7B54\u540E\uFF0C\u7528\u5BF9\u5E94\u7684\u4E3B Bot \u5DE5\u5177\u7EE7\u7EED\u53D1\u9001\u3002`);
+    return { jobId: job.id, status: job.status };
+  }
+  async mainSkillStart(data, payload) {
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
+    const request = clip(requiredText(payload.request, "Skill \u9700\u6C42"), 8e3);
+    const mode = asText(payload.mode).trim();
+    if (mode && mode !== "new" && mode !== "iterate") throw new StudioError("Skill \u6A21\u5F0F\u65E0\u6548\u3002", "VALIDATION_ERROR");
+    const skillId = asText(payload.skillId).trim();
+    if (mode === "new" && skillId) throw new StudioError("\u65B0\u5EFA Skill \u4E0D\u80FD\u4F20 skillId\u3002", "VALIDATION_ERROR");
+    if (mode === "iterate" && !skillId) throw new StudioError("\u8FED\u4EE3 Skill \u9700\u8981\u6307\u5B9A skillId\u3002", "VALIDATION_ERROR");
+    const skill = skillId ? this.skill(data, { skillId }) : void 0;
+    const result = await this.startSkillAuthoring(data, {
+      request,
+      ...skill ? { skillId: skill.id } : {}
+    });
+    const now = this.now();
+    const job = {
+      id: this.makeId("job"),
+      kind: skill ? "skill_iteration" : "skill_authoring",
+      status: "running",
+      title: clip(skill ? `\u8FED\u4EE3 Skill \xB7 ${skill.name}` : "\u65B0\u5EFA Skill", 100),
+      mainSessionId,
+      workerSessionId: result.sessionId,
+      ...skill ? { skillId: skill.id, skillName: skill.name } : {},
+      summary: "Skill \u5DE5\u4F5C\u4F1A\u8BDD\u5DF2\u542F\u52A8\u3002",
+      createdAt: now,
+      updatedAt: now
+    };
+    data.jobs.unshift(job);
+    this.trimMainRecords(data);
+    this.armWorkerWatch(job.id, result.sessionId);
+    return { jobId: job.id, sessionId: result.sessionId, ...skill ? { skillId: skill.id } : {} };
+  }
+  async mainSkillFollowup(data, payload) {
+    this.assertMainCaller(data, payload.mainSessionId);
+    const jobId = asText(payload.jobId).trim();
+    const skillId = asText(payload.skillId).trim();
+    let job;
+    if (jobId) job = data.jobs.find((item) => item.id === jobId);
+    else if (skillId) job = data.jobs.find((item) => item.skillId === skillId && (item.kind === "skill_authoring" || item.kind === "skill_iteration"));
+    if (!job) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Skill \u5DE5\u4F5C\u4F1A\u8BDD\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if (job.kind !== "skill_authoring" && job.kind !== "skill_iteration") throw new StudioError("\u8FD9\u4E2A\u4EFB\u52A1\u4E0D\u662F Skill \u5DE5\u4F5C\u4F1A\u8BDD\u3002", "INVALID_STATE");
+    if (!job.workerSessionId) throw new StudioError("\u8FD9\u4E2A Skill \u4EFB\u52A1\u6CA1\u6709\u53EF\u7528\u7684\u5DE5\u4F5C\u4F1A\u8BDD\u3002", "INVALID_STATE");
+    const message = clip(requiredText(payload.message, "\u4FEE\u6539\u610F\u89C1"), 8e3);
+    if (typeof this.agentSessions?.followup !== "function") {
+      throw new StudioError("\u5F53\u524D DSH \u4F1A\u8BDD\u6865\u4E0D\u652F\u6301\u53D1\u9001\u6D88\u606F\u3002", "MODEL_UNAVAILABLE");
+    }
+    let delivered = false;
+    try {
+      delivered = await this.agentSessions.followup(job.workerSessionId, `[\u4E3B Bot \u8F6C\u8FBE\u7528\u6237\u53CD\u9988]
+${message}
+
+\u8BF7\u6309\u7528\u6237\u53CD\u9988\u7EE7\u7EED\u5904\u7406\uFF1B\u4FEE\u6539\u5B8C\u6210\u540E\u518D\u6B21\u8C03\u7528 creator_studio_skill_save \u4FDD\u5B58\u5B8C\u6574\u6587\u4EF6\u5939\u3002`);
+    } catch {
+      delivered = false;
+    }
+    if (!delivered) throw new StudioError("Skill \u5DE5\u4F5C\u4F1A\u8BDD\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5728\u539F\u4F1A\u8BDD\u4E2D\u7EE7\u7EED\u3002", "INVALID_STATE");
+    const now = this.now();
+    job.status = "running";
+    job.updatedAt = now;
+    job.summary = "\u5DF2\u6536\u5230\u7528\u6237\u53CD\u9988\uFF0C\u6B63\u5728\u7EE7\u7EED\u5904\u7406\u3002";
+    delete job.error;
+    this.armWorkerWatch(job.id, job.workerSessionId);
+    return { jobId: job.id, sent: true };
+  }
+  async mainSkillCompare(data, payload) {
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
+    const skill = this.skill(data, payload);
+    const task = clip(requiredText(payload.input, "\u6D4B\u8BD5\u4EFB\u52A1"), 8e3);
+    const candidateA = this.compareCandidate(skill, payload.a, "stable");
+    const candidateB = this.compareCandidate(skill, payload.b, "draft");
+    if (skillFilesEqual(candidateA.files, candidateB.files)) {
+      throw new StudioError("\u4E24\u4E2A\u5019\u9009\u7248\u672C\u5185\u5BB9\u76F8\u540C\uFF0C\u8BF7\u4FEE\u6539\u8349\u7A3F\u6216\u9009\u62E9\u5176\u4ED6\u7248\u672C\u540E\u518D\u5BF9\u6BD4\u3002", "INVALID_STATE");
+    }
+    const now = this.now();
+    const job = {
+      id: this.makeId("job"),
+      kind: "skill_compare",
+      status: "running",
+      title: clip(`Skill \u5BF9\u6BD4 \xB7 ${skill.name}`, 100),
+      mainSessionId,
+      skillId: skill.id,
+      skillName: skill.name,
+      summary: "A/B \u5BF9\u6BD4\u6D4B\u8BD5\u540E\u53F0\u8FD0\u884C\u4E2D\u3002",
+      createdAt: now,
+      updatedAt: now
+    };
+    data.jobs.unshift(job);
+    this.trimMainRecords(data);
+    const args = {
+      skillId: skill.id,
+      input: task,
+      ...payload.a !== void 0 ? { a: payload.a } : {},
+      ...payload.b !== void 0 ? { b: payload.b } : {},
+      ...payload.judge !== void 0 ? { judge: payload.judge } : {},
+      ...payload.criteria !== void 0 ? { criteria: payload.criteria } : {}
+    };
+    let tracked;
+    tracked = new Promise((resolve) => setTimeout(resolve, 0)).then(() => this.runSkillCompareJob(job.id, args)).catch(() => {
+    }).finally(() => {
+      this.background.delete(tracked);
+    });
+    this.background.add(tracked);
+    return { jobId: job.id, status: "running" };
+  }
+  async runSkillCompareJob(jobId, payload) {
+    try {
+      const result = await this.compareSkill(this.data, payload);
+      await this.dispatch({ type: "main.skill.compare_done", payload: { jobId, result } });
+    } catch (error) {
+      await this.dispatch({ type: "main.skill.compare_failed", payload: { jobId, error: errorMessage2(error) } }).catch(() => {
+      });
+    }
+  }
+  mainCompareDone(data, payload) {
+    const job = data.jobs.find((item) => item.id === asText(payload.jobId).trim());
+    if (!job) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A A/B \u4EFB\u52A1\u3002", "NOT_FOUND");
+    const result = record2(payload.result);
+    const judge = record2(result.judge);
+    const now = this.now();
+    const conclusion = clip(asText(judge.summary).trim() || (asText(judge.winner).trim() ? `\u8BC4\u5BA1\u7ED3\u679C ${asText(judge.winner).trim()}` : "\u672A\u542F\u7528\u8BC4\u5BA1"), 200);
+    job.status = "completed";
+    job.compare = clone2(result);
+    job.summary = `A/B \u5DF2\u5B8C\u6210${conclusion ? `\uFF1A${conclusion}` : ""}`;
+    job.completedAt = now;
+    job.updatedAt = now;
+    delete job.error;
+    this.notifyMain(`Skill\u300C${job.skillName ?? ""}\u300D\u7684 A/B \u5DF2\u5B8C\u6210\uFF1A${conclusion || "\u5DF2\u751F\u6210\u5BF9\u6BD4\u7ED3\u679C"}\u3002\u7ED3\u679C\u5DF2\u4FDD\u5B58\u5728\u4EFB\u52A1\u91CC\uFF0C\u6CA1\u6709\u5199\u56DE Skill\u3002\u8BF7\u5411\u7528\u6237\u6C47\u62A5\u7ED3\u8BBA\uFF0C\u5E76\u8BE2\u95EE\u662F\u5426\u7EE7\u7EED\u4FEE\u6539\u8349\u7A3F\u6216\u53D1\u5E03\u3002`);
+    return { jobId: job.id, status: job.status };
+  }
+  mainCompareFailed(data, payload) {
+    const job = data.jobs.find((item) => item.id === asText(payload.jobId).trim());
+    if (!job) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A A/B \u4EFB\u52A1\u3002", "NOT_FOUND");
+    if (job.status !== "running") return { jobId: job.id, ignored: true };
+    const now = this.now();
+    const message = clip(asText(payload.error).trim() || "A/B \u5BF9\u6BD4\u5931\u8D25\u3002", 500);
+    job.status = "failed";
+    job.error = message;
+    job.updatedAt = now;
+    this.notifyMain(`Skill\u300C${job.skillName ?? ""}\u300D\u7684 A/B \u5931\u8D25\uFF1A${message} \u6CA1\u6709\u5199\u56DE Skill\uFF1B\u8BF7\u5411\u7528\u6237\u8BF4\u660E\u5E76\u8BE2\u95EE\u662F\u5426\u91CD\u8BD5\u3002`);
+    return { jobId: job.id, status: job.status };
+  }
+  mainRequestPublish(data, payload) {
+    this.assertMainCaller(data, payload.mainSessionId);
+    const skill = this.skill(data, payload);
+    const stable = skill.versions.find((version) => version.version === skill.stableVersion);
+    if (!stable) throw new StudioError("Skill \u7684\u7A33\u5B9A\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\uFF0C\u65E0\u6CD5\u53D1\u5E03\u3002", "CORRUPT_STATE");
+    if (!skill.draftFiles.length) throw new StudioError("Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+    if (skillFilesEqual(skill.draftFiles, stable.files)) {
+      throw new StudioError("\u8349\u7A3F\u4E0E stable \u6CA1\u6709\u5DEE\u5F02\uFF0C\u65E0\u9700\u53D1\u5E03\u3002", "INVALID_STATE");
+    }
+    const now = this.now();
+    for (const approval2 of data.approvals) {
+      if (approval2.kind === "publish" && approval2.status === "pending" && approval2.skillId === skill.id) {
+        approval2.status = "superseded";
+        approval2.decidedAt = now;
+      }
+    }
+    const requestedJobId = asText(payload.jobId).trim();
+    const related = (requestedJobId ? data.jobs.find((job) => job.id === requestedJobId) : void 0) ?? data.jobs.find((job) => job.skillId === skill.id && (job.kind === "skill_authoring" || job.kind === "skill_iteration"));
+    const approval = {
+      id: this.makeId("approval"),
+      kind: "publish",
+      status: "pending",
+      title: `\u53D1\u5E03 Skill\u300A${clip(skill.name, 60)}\u300B`,
+      detail: `\u5C06\u8349\u7A3F\u53D1\u5E03\u4E3A\u7A33\u5B9A\u7248\u672C\uFF08\u5F53\u524D stable v${skill.stableVersion}\uFF09\u3002`,
+      contentDigest: skillDraftDigest(skill),
+      createdAt: now,
+      skillId: skill.id,
+      ...related ? { jobId: related.id } : {}
+    };
+    data.approvals.unshift(approval);
+    this.trimMainRecords(data);
+    return { approvalId: approval.id, title: approval.title };
+  }
+  async decideMainApproval(data, payload) {
+    const approvalId = requiredText(payload.approvalId, "\u786E\u8BA4\u5361 ID");
+    const approval = data.approvals.find((item) => item.id === approvalId);
+    if (!approval) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u5F20\u786E\u8BA4\u5361\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if (approval.status !== "pending") throw new StudioError("\u8FD9\u5F20\u786E\u8BA4\u5361\u5DF2\u7ECF\u5904\u7406\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u3002", "INVALID_STATE");
+    if (typeof payload.approved !== "boolean") throw new StudioError("\u8BF7\u660E\u786E\u6279\u51C6\u6216\u62D2\u7EDD\u8FD9\u5F20\u786E\u8BA4\u5361\u3002", "VALIDATION_ERROR");
+    const now = this.now();
+    if (!payload.approved) {
+      approval.status = "rejected";
+      approval.decidedAt = now;
+      if (approval.jobId) {
+        const job = data.jobs.find((item) => item.id === approval.jobId);
+        if (job && job.kind === "brief" && job.status === "awaiting_confirmation") {
+          job.status = "waiting";
+          job.updatedAt = now;
+          job.summary = "\u7528\u6237\u6682\u672A\u786E\u8BA4\u6267\u884C\uFF1B\u4EFB\u52A1\u4E66\u4ECD\u53EF\u7EE7\u7EED\u4FEE\u6539\u3002";
+        }
+      }
+      this.notifyMain(`\u7528\u6237\u62D2\u7EDD\u4E86\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u3002\u6CA1\u6709\u6267\u884C\u4E0B\u4E00\u6B65\uFF1B\u4EFB\u52A1\u4E66\u6216\u8349\u7A3F\u4ECD\u7136\u4FDD\u7559\uFF0C\u53EF\u4EE5\u6839\u636E\u7528\u6237\u540E\u7EED\u610F\u89C1\u7EE7\u7EED\u8C03\u6574\u3002`);
+      return { approvalId: approval.id, status: approval.status };
+    }
+    if (approval.kind === "execute") {
+      const creation = data.creations.find((item) => item.id === approval.creationId);
+      if (!creation) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u5DF2\u4E0D\u5B58\u5728\uFF0C\u65E0\u6CD5\u6267\u884C\u3002", "NOT_FOUND");
+      if (!creation.brief) throw new StudioError("\u4EFB\u52A1\u4E66\u5C1A\u672A\u4FDD\u5B58\uFF0C\u65E0\u6CD5\u6267\u884C\u3002", "INVALID_STATE");
+      if (briefDigest(creation) !== approval.contentDigest) {
+        approval.status = "superseded";
+        approval.decidedAt = now;
+        this.notifyMain(`\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u5BF9\u5E94\u7684\u4EFB\u52A1\u4E66\u5DF2\u7ECF\u53D8\u5316\uFF0C\u65E7\u5361\u5DF2\u5931\u6548\uFF0C\u672A\u542F\u52A8\u6267\u884C\u3002\u8BF7\u8BA9\u7528\u6237\u67E5\u770B\u6700\u65B0\u4EFB\u52A1\u4E66\u5E76\u91CD\u65B0\u786E\u8BA4\u3002`);
+        return { approvalId: approval.id, status: approval.status, stale: true };
+      }
+      approval.status = "approved";
+      approval.decidedAt = now;
+      const started = await this.startExecution(data, {
+        creationId: creation.id,
+        title: creation.brief.title,
+        content: creation.brief.content
+      });
+      const job = data.jobs.find((item) => item.kind === "brief" && item.creationId === creation.id);
+      if (job) {
+        try {
+          await this.memoryStore.save({
+            kind: "decision",
+            scope: "bot",
+            scopeId: creation.roleId,
+            text: `\u5DF2\u786E\u8BA4\u4EFB\u52A1\u300A${clip(creation.brief.title, 100)}\u300B\uFF08Bot\uFF1A${creation.roleName}\uFF1B\u5E73\u53F0\uFF1A${creation.channelNames.join("\u3001")}\uFF09\u3002`,
+            status: "active",
+            pinned: false,
+            enabled: true
+          }, {
+            ...data.mainBot ? { sourceSessionId: data.mainBot.sessionId } : {},
+            sourceJobId: job.id,
+            formedBy: "host_decision"
+          });
+        } catch {
+        }
+      }
+      return { approvalId: approval.id, status: approval.status, executionSessionId: started.sessionId, creationId: creation.id };
+    }
+    const skill = this.skill(data, { skillId: approval.skillId });
+    if (skillDraftDigest(skill) !== approval.contentDigest) {
+      approval.status = "superseded";
+      approval.decidedAt = now;
+      this.notifyMain(`\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u5BF9\u5E94\u7684 Skill \u8349\u7A3F\u5DF2\u7ECF\u53D8\u5316\uFF0C\u65E7\u5361\u5DF2\u5931\u6548\uFF0C\u672A\u53D1\u5E03\u3002\u8BF7\u8BA9\u7528\u6237\u67E5\u770B\u6700\u65B0\u8349\u7A3F\u5E76\u91CD\u65B0\u786E\u8BA4\u3002`);
+      return { approvalId: approval.id, status: approval.status, stale: true };
+    }
+    approval.status = "approved";
+    approval.decidedAt = now;
+    const published = this.publishSkill(data, { skillId: skill.id }, true);
+    const relatedJob = (approval.jobId ? data.jobs.find((job) => job.id === approval.jobId) : void 0) ?? data.jobs.find((job) => job.skillId === skill.id && (job.kind === "skill_authoring" || job.kind === "skill_iteration"));
+    try {
+      await this.memoryStore.save({
+        kind: "decision",
+        scope: "skill",
+        scopeId: skill.id,
+        text: `\u5DF2\u786E\u8BA4\u53D1\u5E03 Skill\u300A${clip(skill.name, 100)}\u300B\u4E3A\u7A33\u5B9A v${published.version}\u3002`,
+        status: "active",
+        pinned: false,
+        enabled: true
+      }, {
+        ...data.mainBot ? { sourceSessionId: data.mainBot.sessionId } : {},
+        ...relatedJob ? { sourceJobId: relatedJob.id } : {},
+        formedBy: "host_decision"
+      });
+    } catch {
+    }
+    this.notifyMain(`\u7528\u6237\u5DF2\u786E\u8BA4\u53D1\u5E03 Skill\u300C${skill.name}\u300D\uFF0C\u73B0\u5DF2\u662F\u7A33\u5B9A\u7248 v${published.version}\u3002\u8BF7\u544A\u8BC9\u7528\u6237\uFF1B\u5982\u9700\u8981\uFF0C\u53EF\u4EE5\u56DE\u987E\u8FD9\u6B21\u6539\u52A8\u3002`);
+    return { approvalId: approval.id, status: approval.status, skillId: skill.id, version: published.version };
+  }
+  syncBriefReady(data, creation, now) {
+    const job = data.jobs.find((item) => item.kind === "brief" && item.creationId === creation.id);
+    if (!job) return;
+    const title = creation.brief?.title ?? "\u4EFB\u52A1\u4E66";
+    job.status = "awaiting_confirmation";
+    job.updatedAt = now;
+    job.summary = `\u4EFB\u52A1\u4E66\u300A${clip(title, 80)}\u300B\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u7528\u6237\u786E\u8BA4\u3002`;
+    delete job.error;
+    for (const approval2 of data.approvals) {
+      if (approval2.kind === "execute" && approval2.status === "pending" && approval2.creationId === creation.id) {
+        approval2.status = "superseded";
+        approval2.decidedAt = now;
+      }
+    }
+    const approval = {
+      id: this.makeId("approval"),
+      kind: "execute",
+      status: "pending",
+      title: `\u5F00\u59CB\u521B\u4F5C\u300A${clip(title, 80)}\u300B`,
+      detail: `Bot\uFF1A${creation.roleName} \xB7 \u5E73\u53F0\uFF1A${creation.channelNames.join("\u3001")}`,
+      contentDigest: briefDigest(creation),
+      createdAt: now,
+      creationId: creation.id,
+      jobId: job.id
+    };
+    data.approvals.unshift(approval);
+    this.trimMainRecords(data);
+    this.notifyMain(`\u4EFB\u52A1\u4E66\u300A${title}\u300B\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u7528\u6237\u5728\u96D5\u9F99\u9601\u300C\u4E3B Bot\u300D\u9875\u786E\u8BA4\u5F00\u59CB\u521B\u4F5C\u3002\u8BF7\u63D0\u9192\u7528\u6237\u786E\u8BA4\uFF1B\u7528\u6237\u70B9\u51FB\u524D\u4E0D\u8981\u542F\u52A8\u6267\u884C\u3002`);
+  }
+  syncExecutionStarted(data, creation, sessionId, now) {
+    const briefJob = data.jobs.find((item) => item.kind === "brief" && item.creationId === creation.id);
+    if (!briefJob) return;
+    const title = creation.brief?.title ?? "\u4EFB\u52A1\u4E66";
+    briefJob.status = "completed";
+    briefJob.completedAt = briefJob.completedAt ?? now;
+    briefJob.updatedAt = now;
+    briefJob.summary = `\u4EFB\u52A1\u4E66\u300A${clip(title, 80)}\u300B\u5DF2\u786E\u8BA4\u5E76\u8FDB\u5165\u6267\u884C\u3002`;
+    delete briefJob.error;
+    for (const approval of data.approvals) {
+      if (approval.kind === "execute" && approval.status === "pending" && approval.creationId === creation.id) {
+        approval.status = "superseded";
+        approval.decidedAt = now;
+      }
+    }
+    const existing = data.jobs.find((item) => item.kind === "execution" && item.creationId === creation.id);
+    const job = existing ?? {
+      id: this.makeId("job"),
+      kind: "execution",
+      status: "running",
+      title: clip(`\u6267\u884C \xB7 ${title}`, 100),
+      mainSessionId: briefJob.mainSessionId,
+      workerSessionId: sessionId,
+      creationId: creation.id,
+      roleId: creation.roleId,
+      roleName: creation.roleName,
+      summary: "\u6267\u884C\u4F1A\u8BDD\u5DF2\u542F\u52A8\u3002",
+      createdAt: now,
+      updatedAt: now
+    };
+    if (existing) {
+      existing.status = "running";
+      existing.workerSessionId = sessionId;
+      existing.updatedAt = now;
+      existing.summary = "\u6267\u884C\u4F1A\u8BDD\u5DF2\u542F\u52A8\u3002";
+      delete existing.error;
+      delete existing.completedAt;
+    } else {
+      data.jobs.unshift(job);
+    }
+    this.trimMainRecords(data);
+    this.armWorkerWatch(job.id, sessionId);
+    this.notifyMain(`\u7528\u6237\u5DF2\u786E\u8BA4\u300A${title}\u300B\uFF0C\u5DF2\u542F\u52A8 Bot\u300C${creation.roleName}\u300D\u7684\u6267\u884C\u4F1A\u8BDD\u3002\u6267\u884C\u5B8C\u6210\u540E\u4F60\u4F1A\u6536\u5230\u901A\u77E5\u3002`);
+  }
+  syncExecutionCompleted(data, creation, completedAt, alreadyCompleted) {
+    const job = data.jobs.find((item) => item.kind === "execution" && item.creationId === creation.id);
+    if (!job || job.status === "completed") return;
+    const title = creation.brief?.title ?? "\u6267\u884C\u4EFB\u52A1";
+    job.status = "completed";
+    job.completedAt = completedAt ?? this.now();
+    job.updatedAt = job.completedAt;
+    job.summary = `\u4EFB\u52A1\u300A${clip(title, 80)}\u300B\u5DF2\u6807\u8BB0\u5B8C\u6210\u3002`;
+    delete job.error;
+    if (!alreadyCompleted) {
+      this.notifyMain(`\u6267\u884C\u4EFB\u52A1\u300A${title}\u300B\u5DF2\u7531\u5DE5\u4F5C\u4F1A\u8BDD\u6807\u8BB0\u5B8C\u6210\u3002\u8BF7\u5411\u7528\u6237\u6C47\u62A5\u5B9E\u9645\u4EA4\u4ED8\u7269\u548C\u672A\u89E3\u51B3\u9879\uFF1B\u7A3F\u4EF6\u4E0E\u4EA7\u7269\u4ECD\u5728\u539F\u751F\u4F1A\u8BDD\u91CC\u3002`);
+    }
+  }
+  syncSkillSaved(data, payload, skill, created, now) {
+    const sessionId = asText(payload.sessionId).trim();
+    if (!sessionId) return;
+    const job = data.jobs.find((item) => item.workerSessionId === sessionId && (item.kind === "skill_authoring" || item.kind === "skill_iteration"));
+    if (!job) return;
+    job.skillId = skill.id;
+    job.skillName = skill.name;
+    job.status = "completed";
+    job.completedAt = now;
+    job.updatedAt = now;
+    delete job.error;
+    job.summary = `\u5DF2\u4FDD\u5B58 Skill \u8349\u7A3F\u300C${skill.name}\u300D${created ? "\uFF08\u65B0\u5EFA\uFF09" : "\uFF08\u66F4\u65B0\uFF09"}\uFF0Cstable v${skill.stableVersion}\u3002`;
+    this.notifyMain(`Skill \u8349\u7A3F\u300C${skill.name}\u300D\u5DF2\u4FDD\u5B58${created ? "\uFF08\u65B0\u5EFA\uFF09" : "\uFF08\u66F4\u65B0\uFF09"}\u3002\u5982\u7528\u6237\u8981\u53D1\u5E03\uFF0C\u8C03\u7528 creator_studio_main_request_publish \u521B\u5EFA\u786E\u8BA4\u5361\uFF1B\u7528\u6237\u8981\u4FEE\u6539\u5C31\u7EE7\u7EED\u5411\u540C\u4E00\u5DE5\u4F5C\u4F1A\u8BDD\u8F6C\u8FBE\u53CD\u9988\u3002`);
+  }
+  async memorySave(data, payload) {
+    const fromMainTool = payload.mainSessionId !== void 0;
+    if (fromMainTool) this.assertMainCaller(data, payload.mainSessionId);
+    const input = { ...payload };
+    delete input.mainSessionId;
+    delete input.sourceJobId;
+    delete input.userMessage;
+    let formedBy = fromMainTool ? "main_bot" : "user";
+    if (fromMainTool) {
+      const explicit = hasExplicitRememberCue(asText(payload.userMessage));
+      input.status = explicit ? "active" : "candidate";
+      input.enabled = explicit;
+      if (!explicit) input.pinned = false;
+      formedBy = "main_bot";
+    }
+    try {
+      return await this.memoryStore.save(input, {
+        ...asText(payload.mainSessionId).trim() ? { sourceSessionId: asText(payload.mainSessionId).trim() } : {},
+        ...asText(payload.sourceJobId).trim() ? { sourceJobId: asText(payload.sourceJobId).trim() } : {},
+        formedBy
+      });
+    } catch (error) {
+      memoryErrorToStudio(error);
+    }
+  }
+  async memoryUpdate(data, payload) {
+    if (payload.mainSessionId !== void 0) this.assertMainCaller(data, payload.mainSessionId);
+    const memoryId = requiredText(payload.memoryId ?? payload.id, "\u8BB0\u5FC6 ID");
+    const patch = { ...payload };
+    delete patch.memoryId;
+    delete patch.id;
+    delete patch.mainSessionId;
+    try {
+      return { entry: await this.memoryStore.update(memoryId, patch) };
+    } catch (error) {
+      memoryErrorToStudio(error);
+    }
+  }
+  async memoryRemove(data, payload) {
+    if (payload.mainSessionId !== void 0) this.assertMainCaller(data, payload.mainSessionId);
+    try {
+      return await this.memoryStore.remove(requiredText(payload.memoryId ?? payload.id, "\u8BB0\u5FC6 ID"));
+    } catch (error) {
+      memoryErrorToStudio(error);
+    }
+  }
+  async memoryConfirm(data, payload) {
+    if (payload.mainSessionId !== void 0) this.assertMainCaller(data, payload.mainSessionId);
+    try {
+      return await this.memoryStore.confirm(requiredText(payload.memoryId ?? payload.id, "\u8BB0\u5FC6 ID"));
+    } catch (error) {
+      memoryErrorToStudio(error);
+    }
+  }
+  async memorySearch(payload) {
+    if (payload.mainSessionId !== void 0) this.assertMainCaller(this.data, payload.mainSessionId);
+    try {
+      const entries = await this.memoryStore.search(payload.query ?? "", {
+        ...payload.scope !== void 0 ? { scope: payload.scope } : {},
+        ...payload.scopeId !== void 0 ? { scopeId: payload.scopeId } : {},
+        ...payload.limit !== void 0 ? { limit: payload.limit } : {}
+      });
+      return { entries };
+    } catch (error) {
+      memoryErrorToStudio(error);
+    }
+  }
+  async memorySuggest(data, payload) {
+    if (payload.mainSessionId !== void 0) this.assertMainCaller(data, payload.mainSessionId);
+    const input = { ...payload };
+    delete input.mainSessionId;
+    delete input.sourceJobId;
+    try {
+      return await this.memoryStore.suggest(input, {
+        ...asText(payload.mainSessionId).trim() ? { sourceSessionId: asText(payload.mainSessionId).trim() } : {},
+        ...asText(payload.sourceJobId).trim() ? { sourceJobId: asText(payload.sourceJobId).trim() } : {},
+        formedBy: "main_bot"
+      });
+    } catch (error) {
+      memoryErrorToStudio(error);
+    }
+  }
+  async memoryImport(payload) {
+    try {
+      return await this.memoryStore.importEntries(payload.data ?? payload.export ?? payload, payload.mode);
+    } catch (error) {
+      memoryErrorToStudio(error);
+    }
+  }
+  /** Wait for Host-scheduled A/B jobs; used by tests and shutdown coordinators. */
+  async waitForBackground() {
+    while (this.background.size) await Promise.allSettled([...this.background]);
+  }
 };
 function errorMessage2(error) {
   return error instanceof Error ? error.message : String(error);
+}
+function memoryErrorToStudio(error) {
+  if (error instanceof MemoryError) throw new StudioError(error.message, error.code);
+  throw error;
 }
 
 // src/host/server.ts
@@ -2451,8 +3889,8 @@ function createStudioHandler(engine, options = {}) {
     }
   };
 }
-function createStudioRoute(engine, path6 = STUDIO_API_PREFIX) {
-  return { kind: "prefix", path: path6, auth: "required", handler: createStudioHandler(engine) };
+function createStudioRoute(engine, path7 = STUDIO_API_PREFIX) {
+  return { kind: "prefix", path: path7, auth: "required", handler: createStudioHandler(engine) };
 }
 
 // src/host/llm.ts
@@ -2596,11 +4034,12 @@ function createSkillSaveTool(engine) {
     host: "independent",
     timeoutMs: 3e4,
     isConcurrencySafe: () => false,
-    async execute(args) {
+    async execute(args, exec) {
       if (!args || typeof args !== "object" || Array.isArray(args)) {
         throw new Error("creator_studio_skill_save \u9700\u8981\u4E00\u4E2A\u5BF9\u8C61\u53C2\u6570\u3002");
       }
-      const payload = args;
+      const sessionId = String(exec?.agent?.session?.id ?? exec?.agent?.session?.header?.id ?? exec?.agent?.id ?? "").trim();
+      const payload = { ...args, ...sessionId ? { sessionId } : {} };
       const response = await engine.dispatch({ type: "skill.agentSave", payload });
       return response.result;
     }
@@ -2715,9 +4154,9 @@ function createExecutionCompleteTool(engine) {
 }
 
 // src/host/media-tools.ts
-import { createHash, randomUUID as randomUUID3 } from "node:crypto";
-import { mkdir as mkdir4, readFile as readFile2, stat, writeFile as writeFile3 } from "node:fs/promises";
-import path4 from "node:path";
+import { createHash as createHash2, randomUUID as randomUUID4 } from "node:crypto";
+import { mkdir as mkdir5, readFile as readFile3, stat, writeFile as writeFile4 } from "node:fs/promises";
+import path5 from "node:path";
 var MediaToolError = class extends Error {
   code;
   constructor(message, code = "MEDIA_ERROR") {
@@ -2756,7 +4195,7 @@ var AUDIO_MIME = { wav: "audio/wav", mp3: "audio/mpeg" };
 function text(value) {
   return typeof value === "string" ? value : "";
 }
-function record2(value, label) {
+function record3(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new MediaToolError(`${label} \u5FC5\u987B\u662F\u4E00\u4E2A\u5BF9\u8C61\u3002`, "VALIDATION_ERROR");
   }
@@ -2783,7 +4222,7 @@ function isNetworkUrl(value) {
 }
 function taskSegment(taskId) {
   const cleaned = taskId.replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "").slice(0, 80);
-  return cleaned || createHash("sha256").update(taskId).digest("hex").slice(0, 16);
+  return cleaned || createHash2("sha256").update(taskId).digest("hex").slice(0, 16);
 }
 function timestamp(now) {
   return new Date(now).toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
@@ -2896,11 +4335,11 @@ async function download(runtime, url, destination, signal) {
   if (!response.ok) throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1AHTTP ${response.status}`, "MEDIA_DOWNLOAD_FAILED");
   const buffer = Buffer.from(await response.arrayBuffer());
   if (!buffer.length) throw new MediaToolError("\u751F\u6210\u4EA7\u7269\u7684\u4E0B\u8F7D\u5185\u5BB9\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
-  await writeFile3(destination, buffer);
+  await writeFile4(destination, buffer);
   return { bytes: buffer.length };
 }
 async function localMediaUrl(filePath, cwd, kind) {
-  const resolved = path4.resolve(cwd, filePath);
+  const resolved = path5.resolve(cwd, filePath);
   let info;
   try {
     info = await stat(resolved);
@@ -2908,13 +4347,13 @@ async function localMediaUrl(filePath, cwd, kind) {
     throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u4E0D\u5B58\u5728\uFF1A${filePath}`, "VALIDATION_ERROR");
   }
   if (!info.isFile()) throw new MediaToolError(`\u672C\u5730\u7D20\u6750\u4E0D\u662F\u6587\u4EF6\uFF1A${filePath}`, "VALIDATION_ERROR");
-  const ext = path4.extname(resolved).slice(1).toLowerCase();
+  const ext = path5.extname(resolved).slice(1).toLowerCase();
   const mimes = kind === "image" ? IMAGE_MIME : AUDIO_MIME;
   const mime = mimes[ext];
   if (!mime) throw new MediaToolError(`\u4E0D\u652F\u6301\u7684\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u683C\u5F0F\uFF1A${ext || "\uFF08\u65E0\u6269\u5C55\u540D\uFF09"}`, "VALIDATION_ERROR");
   const limit = kind === "image" ? 30 * 1024 * 1024 : 15 * 1024 * 1024;
   if (info.size > limit) throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u8D85\u8FC7 ${limit / 1024 / 1024} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
-  const bytes = await readFile2(resolved);
+  const bytes = await readFile3(resolved);
   return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 async function normaliseMediaUrl(value, cwd, kind) {
@@ -2965,8 +4404,8 @@ async function saveImageResponse(runtime, response, outDir, signal) {
     }
     if (!bytes.length) throw new MediaToolError("\u751F\u6210\u56FE\u7247\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
     const ext = imageExtension(item, contentType);
-    const file = path4.join(outDir, `image-${String(index + 1).padStart(2, "0")}.${ext}`);
-    await writeFile3(file, bytes);
+    const file = path5.join(outDir, `image-${String(index + 1).padStart(2, "0")}.${ext}`);
+    await writeFile4(file, bytes);
     files.push(file);
     const { b64_json: _b64, ...metadata } = item;
     items.push({ index: index + 1, file, bytes: bytes.length, ...metadata });
@@ -2974,11 +4413,11 @@ async function saveImageResponse(runtime, response, outDir, signal) {
   return { files, items };
 }
 function baseFromCwd(cwd, ...parts) {
-  return path4.join(cwd, "outputs", ...parts);
+  return path5.join(cwd, "outputs", ...parts);
 }
 async function runImage(runtime, args, exec) {
   const cwd = await resolveCwd(runtime, exec);
-  const request = record2(args.request, "request");
+  const request = record3(args.request, "request");
   ensureModelOmitted(request);
   const allowed = /* @__PURE__ */ new Set(["prompt", "image", "size", "output_format", "background", "optimize_prompt_options", "response_format", "watermark", "layer_decomposition", "layer_decomposition_options"]);
   const unknown = Object.keys(request).filter((key2) => !allowed.has(key2));
@@ -3018,8 +4457,8 @@ async function runImage(runtime, args, exec) {
   else delete body.image;
   const key = await resolveKey(runtime);
   const response = await apiRequest(runtime, key, "POST", "/images/generations", body, exec?.signal);
-  const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID3().slice(0, 8)}`);
-  await mkdir4(outDir, { recursive: true });
+  const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID4().slice(0, 8)}`);
+  await mkdir5(outDir, { recursive: true });
   const { files, items } = await saveImageResponse(runtime, response, outDir, exec?.signal);
   const manifest = {
     kind: "image",
@@ -3030,7 +4469,7 @@ async function runImage(runtime, args, exec) {
     items,
     request: { ...request, ...images.length ? { image: images.map((item) => item.startsWith("data:") ? item.split(",", 1)[0] + ",[BASE64 OMITTED]" : item) } : {} }
   };
-  await writeFile3(path4.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path5.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
   return {
     kind: "image",
     model: body.model,
@@ -3043,7 +4482,7 @@ async function normaliseAudioContent(content, cwd) {
   if (!Array.isArray(content) || !content.length) throw new MediaToolError("content \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\u3002", "VALIDATION_ERROR");
   const result = [];
   for (const rawItem of content) {
-    const item = record2(rawItem, "content \u5143\u7D20");
+    const item = record3(rawItem, "content \u5143\u7D20");
     const type = item.type;
     if (type === "text") {
       if (!text(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
@@ -3053,7 +4492,7 @@ async function normaliseAudioContent(content, cwd) {
     if (!["audio_url", "image_url", "video_url"].includes(type)) {
       throw new MediaToolError(`\u97F3\u9891\u751F\u6210 content.type \u4E0D\u652F\u6301\uFF1A${String(type)}\u3002`, "VALIDATION_ERROR");
     }
-    const holder = record2(item[type], `${type} \u7D20\u6750`);
+    const holder = record3(item[type], `${type} \u7D20\u6750`);
     const url = requireText(holder.url, `${type}.url`);
     if (type === "audio_url" && (url.startsWith("speaker://") || url.startsWith("file://"))) {
       result.push({ ...item, [type]: { ...holder, url } });
@@ -3067,7 +4506,7 @@ async function normaliseAudioContent(content, cwd) {
 }
 async function runAudio(runtime, args, exec) {
   const cwd = await resolveCwd(runtime, exec);
-  const request = record2(args.request, "request");
+  const request = record3(args.request, "request");
   ensureModelOmitted(request);
   const allowed = /* @__PURE__ */ new Set(["content", "audio_config", "dubbing_config", "include", "output_format", "watermark"]);
   const unknown = Object.keys(request).filter((key2) => !allowed.has(key2));
@@ -3079,8 +4518,8 @@ async function runAudio(runtime, args, exec) {
   const key = await resolveKey(runtime);
   const body = { model, ...request, content };
   const response = await apiRequest(runtime, key, "POST", "/contents/generations", body, exec?.signal);
-  const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID3().slice(0, 8)}`);
-  await mkdir4(outDir, { recursive: true });
+  const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID4().slice(0, 8)}`);
+  await mkdir5(outDir, { recursive: true });
   const payload = response?.content ?? {};
   const files = [];
   const outputs = [];
@@ -3089,7 +4528,7 @@ async function runAudio(runtime, args, exec) {
   for (let index = 0; index < (Array.isArray(payload.audios) ? payload.audios.length : 0); index += 1) {
     const item = payload.audios[index];
     if (!item?.url) continue;
-    const file = path4.join(outDir, `audio-${String(index + 1).padStart(2, "0")}.${audioExt}`);
+    const file = path5.join(outDir, `audio-${String(index + 1).padStart(2, "0")}.${audioExt}`);
     const { bytes } = await download(runtime, item.url, file, exec?.signal);
     files.push(file);
     outputs.push({ kind: "audio", index: index + 1, file, bytes, ...item.type ? { type: item.type } : {}, ...item.description ? { description: item.description } : {} });
@@ -3100,14 +4539,14 @@ async function runAudio(runtime, args, exec) {
       const item = items[index];
       if (!item?.url) continue;
       const format = text(item.format) === "jsonl" ? "jsonl" : "srt";
-      const file = path4.join(outDir, `${prefix}-${String(index + 1).padStart(2, "0")}.${format}`);
+      const file = path5.join(outDir, `${prefix}-${String(index + 1).padStart(2, "0")}.${format}`);
       const { bytes } = await download(runtime, item.url, file, exec?.signal);
       files.push(file);
       outputs.push({ kind: "subtitle", index: index + 1, file, bytes, format });
     }
   }
   if (typeof payload.video_url === "string" && payload.video_url) {
-    const file = path4.join(outDir, "video.mp4");
+    const file = path5.join(outDir, "video.mp4");
     const { bytes } = await download(runtime, payload.video_url, file, exec?.signal);
     files.push(file);
     outputs.push({ kind: "video", file, bytes });
@@ -3123,8 +4562,8 @@ async function runAudio(runtime, args, exec) {
     outputFormat: audioFormat,
     meta: { id: response?.id, usage: response?.usage, request: { ...request, content: request.content } }
   };
-  await writeFile3(path4.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile3(path4.join(outDir, "response.json"), JSON.stringify(response, null, 2) + "\n", "utf8");
+  await writeFile4(path5.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path5.join(outDir, "response.json"), JSON.stringify(response, null, 2) + "\n", "utf8");
   return {
     kind: "audio",
     model,
@@ -3138,7 +4577,7 @@ async function normaliseVideoContent(content, cwd) {
   const roles = {};
   const result = [];
   for (const rawItem of content) {
-    const item = record2(rawItem, "content \u5143\u7D20");
+    const item = record3(rawItem, "content \u5143\u7D20");
     const type = item.type;
     if (type === "text") {
       if (!text(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
@@ -3152,7 +4591,7 @@ async function normaliseVideoContent(content, cwd) {
     };
     const entry = typeMap[type];
     if (!entry) throw new MediaToolError(`Seedance 2.5 flash content.type \u4E0D\u652F\u6301\uFF1A${String(type)}\u3002`, "VALIDATION_ERROR");
-    const holder = record2(item[type], `${type} \u7D20\u6750`);
+    const holder = record3(item[type], `${type} \u7D20\u6750`);
     const url = requireText(holder.url, `${type}.url`);
     const rawRole = item.role ?? (type === "image_url" ? "first_frame" : type === "video_url" ? "reference_video" : "reference_audio");
     if (typeof rawRole !== "string" || !entry.roles.includes(rawRole)) {
@@ -3251,7 +4690,7 @@ async function waitForTask(runtime, key, suffix, exec, waitSeconds) {
 }
 async function loadTaskReceipt(outDir) {
   try {
-    return JSON.parse(await readFile2(path4.join(outDir, "task.json"), "utf8"));
+    return JSON.parse(await readFile3(path5.join(outDir, "task.json"), "utf8"));
   } catch {
     return null;
   }
@@ -3261,7 +4700,7 @@ async function runVideoTask(runtime, args, exec) {
   if (!["create", "wait", "get"].includes(action)) throw new MediaToolError("action \u4EC5\u652F\u6301 create / wait / get\u3002", "VALIDATION_ERROR");
   const cwd = await resolveCwd(runtime, exec);
   if (action === "create") {
-    const request = record2(args.request, "request");
+    const request = record3(args.request, "request");
     ensureModelOmitted(request);
     const content = await normaliseVideoContent(request.content, cwd);
     const roles = {};
@@ -3282,9 +4721,9 @@ async function runVideoTask(runtime, args, exec) {
     const taskId2 = text(response?.id).trim();
     if (!taskId2) throw new MediaToolError("\u89C6\u9891\u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\uFF1B\u53EF\u67E5\u8BE2\u4EFB\u52A1\u5217\u8868\u3002", "MEDIA_API_ERROR");
     const outDir2 = baseFromCwd(cwd, "video", taskSegment(taskId2));
-    await mkdir4(outDir2, { recursive: true });
+    await mkdir5(outDir2, { recursive: true });
     const outputFormat2 = request.output_format === "mov" ? "mov" : "mp4";
-    await writeFile3(path4.join(outDir2, "task.json"), JSON.stringify({
+    await writeFile4(path5.join(outDir2, "task.json"), JSON.stringify({
       kind: "video",
       taskId: taskId2,
       model: model2,
@@ -3312,7 +4751,7 @@ async function runVideoTask(runtime, args, exec) {
   const status = text(task?.status);
   if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`\u89C6\u9891\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
   const outDir = baseFromCwd(cwd, "video", taskSegment(taskId));
-  await mkdir4(outDir, { recursive: true });
+  await mkdir5(outDir, { recursive: true });
   const previous = await loadTaskReceipt(outDir);
   const outputFormat = previous?.outputFormat === "mov" ? "mov" : "mp4";
   const model = text(task?.model) || text(previous?.model);
@@ -3330,13 +4769,13 @@ async function runVideoTask(runtime, args, exec) {
   const files = [];
   const videoUrl = text(task?.content?.video_url);
   if (!videoUrl) throw new MediaToolError("\u89C6\u9891\u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.video_url\u3002", "MEDIA_API_ERROR");
-  const videoFile = path4.join(outDir, `video.${outputFormat}`);
+  const videoFile = path5.join(outDir, `video.${outputFormat}`);
   const videoInfo = await download(runtime, videoUrl, videoFile, exec?.signal);
   files.push(videoFile);
   const outputs = [{ kind: "video", file: videoFile, bytes: videoInfo.bytes, format: outputFormat }];
   const lastFrameUrl = text(task?.content?.last_frame_url);
   if (lastFrameUrl) {
-    const file = path4.join(outDir, "last-frame.jpg");
+    const file = path5.join(outDir, "last-frame.jpg");
     const info = await download(runtime, lastFrameUrl, file, exec?.signal);
     files.push(file);
     outputs.push({ kind: "last_frame", file, bytes: info.bytes });
@@ -3351,8 +4790,8 @@ async function runVideoTask(runtime, args, exec) {
     outputs,
     meta: { status, usage: task?.usage, resolution: task?.resolution, ratio: task?.ratio, duration: task?.duration, generateAudio: task?.generate_audio }
   };
-  await writeFile3(path4.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile3(path4.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
+  await writeFile4(path5.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path5.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
   return {
     kind: "video",
     ...model ? { model } : {},
@@ -3368,14 +4807,14 @@ async function normaliseThreeDContent(content, cwd) {
   const result = [];
   let images = 0;
   for (const rawItem of content) {
-    const item = record2(rawItem, "content \u5143\u7D20");
+    const item = record3(rawItem, "content \u5143\u7D20");
     if (item.type === "text") {
       if (!text(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
       result.push({ ...item });
       continue;
     }
     if (item.type !== "image_url") throw new MediaToolError("Seed3D 2.0 content \u4EC5\u652F\u6301 text \u4E0E image_url\u3002", "VALIDATION_ERROR");
-    const holder = record2(item.image_url, "image_url \u7D20\u6750");
+    const holder = record3(item.image_url, "image_url \u7D20\u6750");
     const url = await normaliseMediaUrl(requireText(holder.url, "image_url.url"), cwd, "image");
     images += 1;
     result.push({ ...item, image_url: { ...holder, url } });
@@ -3388,7 +4827,7 @@ async function runThreeDTask(runtime, args, exec) {
   if (!["create", "wait", "get"].includes(action)) throw new MediaToolError("action \u4EC5\u652F\u6301 create / wait / get\u3002", "VALIDATION_ERROR");
   const cwd = await resolveCwd(runtime, exec);
   if (action === "create") {
-    const request = record2(args.request, "request");
+    const request = record3(args.request, "request");
     ensureModelOmitted(request);
     const allowed = /* @__PURE__ */ new Set(["content", "file_format", "subdivision_level"]);
     const unknown = Object.keys(request).filter((key3) => !allowed.has(key3));
@@ -3403,8 +4842,8 @@ async function runThreeDTask(runtime, args, exec) {
     const taskId2 = text(response?.id).trim();
     if (!taskId2) throw new MediaToolError("3D \u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\u3002", "MEDIA_API_ERROR");
     const outDir2 = baseFromCwd(cwd, "3d", taskSegment(taskId2));
-    await mkdir4(outDir2, { recursive: true });
-    await writeFile3(path4.join(outDir2, "task.json"), JSON.stringify({
+    await mkdir5(outDir2, { recursive: true });
+    await writeFile4(path5.join(outDir2, "task.json"), JSON.stringify({
       kind: "3d",
       taskId: taskId2,
       model: model2,
@@ -3431,7 +4870,7 @@ async function runThreeDTask(runtime, args, exec) {
   const status = text(task?.status);
   if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`3D \u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
   const outDir = baseFromCwd(cwd, "3d", taskSegment(taskId));
-  await mkdir4(outDir, { recursive: true });
+  await mkdir5(outDir, { recursive: true });
   const previous = await loadTaskReceipt(outDir);
   const model = text(task?.model) || text(previous?.model);
   if (status !== "succeeded") {
@@ -3447,7 +4886,7 @@ async function runThreeDTask(runtime, args, exec) {
   }
   const fileUrl = text(task?.content?.file_url);
   if (!fileUrl) throw new MediaToolError("3D \u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.file_url\u3002", "MEDIA_API_ERROR");
-  const file = path4.join(outDir, "model.zip");
+  const file = path5.join(outDir, "model.zip");
   const info = await download(runtime, fileUrl, file, exec?.signal);
   const files = [file];
   const manifest = {
@@ -3460,8 +4899,8 @@ async function runThreeDTask(runtime, args, exec) {
     outputs: [{ kind: "model_archive", file, bytes: info.bytes, fileFormat: task?.fileformat ?? previous?.request?.file_format ?? "glb", subdivisionLevel: task?.subdivisionlevel ?? previous?.request?.subdivision_level ?? "medium" }],
     meta: { status, usage: task?.usage, fileformat: task?.fileformat, subdivisionlevel: task?.subdivisionlevel }
   };
-  await writeFile3(path4.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile3(path4.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
+  await writeFile4(path5.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path5.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
   return {
     kind: "3d",
     ...model ? { model } : {},
@@ -3506,7 +4945,7 @@ ${value.files.map((file) => `- ${file}`).join("\n")}`);
     timeoutMs: input.timeoutMs,
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      const payload = record2(args, "\u5DE5\u5177\u53C2\u6570");
+      const payload = record3(args, "\u5DE5\u5177\u53C2\u6570");
       try {
         return await input.run(payload, exec);
       } catch (error) {
@@ -3584,15 +5023,273 @@ function createMediaTools(options) {
   ];
 }
 
+// src/host/main-tools.ts
+var MEMORY_KINDS = ["preference", "decision", "fact"];
+var MEMORY_SCOPES = ["global", "bot", "skill", "project"];
+function record4(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function callingSessionId(exec) {
+  return String(exec?.agent?.session?.id ?? exec?.agent?.session?.header?.id ?? exec?.agent?.id ?? "").trim();
+}
+function textOfContent(content) {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.map((block) => block && typeof block === "object" && block.type === "text" ? String(block.text ?? "") : "").join("");
+}
+async function latestRealUserMessage(exec) {
+  try {
+    const session = exec?.agent?.session;
+    if (!session || typeof session.readEvents !== "function") return "";
+    const end = Number.isFinite(Number(session.seq)) ? Number(session.seq) : 0;
+    const events = await session.readEvents(Math.max(0, end - 80));
+    if (!Array.isArray(events)) return "";
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      const event = events[index];
+      if (event?.type !== "user/message") continue;
+      if (event?.data?.source?.kind === "creator-studio") continue;
+      const text2 = textOfContent(event?.data?.content).trim();
+      if (text2) return text2;
+    }
+  } catch {
+  }
+  return "";
+}
+function createMainTools(engine) {
+  function actionTool(input) {
+    return {
+      name: input.name,
+      description: input.description,
+      parameters: {
+        type: "object",
+        properties: input.properties,
+        ...input.required?.length ? { required: input.required } : {},
+        additionalProperties: false
+      },
+      output: {
+        schema: { type: "object", additionalProperties: true },
+        render: (args, result) => [{
+          type: "text",
+          text: input.render(record4(args), result)
+        }]
+      },
+      host: "independent",
+      timeoutMs: input.timeoutMs ?? 3e4,
+      isConcurrencySafe: () => false,
+      async execute(args, exec) {
+        if (!args || typeof args !== "object" || Array.isArray(args)) {
+          throw new Error(`${input.name} \u9700\u8981\u4E00\u4E2A\u5BF9\u8C61\u53C2\u6570\u3002`);
+        }
+        const sessionId = callingSessionId(exec);
+        if (!sessionId) throw new Error("\u65E0\u6CD5\u8BC6\u522B\u5F53\u524D DSH \u4F1A\u8BDD\uFF0C\u64CD\u4F5C\u672A\u6267\u884C\u3002");
+        const extra = input.extra ? await input.extra(exec) : {};
+        const response = await engine.dispatch({
+          type: input.action,
+          payload: { ...args, ...extra, mainSessionId: sessionId }
+        });
+        return response.result;
+      }
+    };
+  }
+  const actionTools = [
+    actionTool({
+      name: MAIN_TASK_START_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u4E3A\u7528\u6237\u7684\u521B\u4F5C\u60F3\u6CD5\u9009\u62E9\u4E00\u4E2A\u9886\u57DF Bot \u4E0E\u4E00\u4E2A\u6216\u591A\u4E2A\u5E73\u53F0\uFF0C\u542F\u52A8\u771F\u5B9E\u7684 DSH \u4EFB\u52A1\u4E66\u5DE5\u4F5C\u4F1A\u8BDD\u5E76\u521B\u5EFA\u4E3B Bot \u4EFB\u52A1\u3002\u53EA\u521B\u5EFA\u4EFB\u52A1\u4E66\u4F1A\u8BDD\uFF0C\u4E0D\u63D0\u4EA4\u4EFB\u52A1\u4E66\u3001\u4E0D\u542F\u52A8\u6267\u884C\uFF1B\u8C03\u7528\u524D\u5148\u8BFB snapshot\uFF0C\u7F3A Bot / \u5E73\u53F0\u65F6\u5148\u95EE\u7528\u6237\u3002",
+      properties: {
+        idea: { type: "string", description: "\u7528\u6237\u7684\u5B8C\u6574\u521B\u4F5C\u60F3\u6CD5\u6216\u9700\u6C42\u3002" },
+        roleId: { type: "string", description: "\u6267\u884C\u8FD9\u4E2A\u4EFB\u52A1\u7684\u9886\u57DF Bot id\uFF08\u6765\u81EA snapshot \u7684 roles\uFF09\u3002" },
+        channelIds: { type: "array", items: { type: "string" }, minItems: 1, description: "\u76EE\u6807\u5E73\u53F0 id \u5217\u8868\uFF08\u6765\u81EA snapshot \u7684 channels\uFF09\u3002" }
+      },
+      required: ["idea", "roleId", "channelIds"],
+      action: "main.task.start",
+      render: (_args, value) => `\u5DF2\u6D3E\u53D1\u4EFB\u52A1\u4E66\u5DE5\u4F5C\u4F1A\u8BDD\uFF1A\u4F5C\u4E1A jobId=${value?.jobId}\uFF0CcreationId=${value?.creationId}\uFF0CworkerSessionId=${value?.sessionId}\u3002\u8BF7\u5411\u7528\u6237\u8BF4\u660E\u5DF2\u4EA4\u7ED9\u5BF9\u5E94\u9886\u57DF Bot \u8D77\u8349\u4EFB\u52A1\u4E66\uFF1B\u4FDD\u5B58\u540E\u8FD8\u9700\u8981\u7528\u6237\u5728\u9875\u9762\u786E\u8BA4\u624D\u4F1A\u6267\u884C\u3002`
+    }),
+    actionTool({
+      name: MAIN_TASK_REVISE_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u628A\u7528\u6237\u5BF9\u4EFB\u52A1\u4E66\u7684\u4FEE\u6539\u610F\u89C1\u53D1\u56DE\u540C\u4E00\u4E2A\u4EFB\u52A1\u4E66\u5DE5\u4F5C\u4F1A\u8BDD\u3002\u53EA\u80FD\u5728\u4EFB\u52A1\u5C1A\u672A\u6267\u884C\u65F6\u8C03\u7528\uFF1B\u65E7\u7684\u5F85\u786E\u8BA4\u6267\u884C\u5361\u4F1A\u5931\u6548\uFF0C\u65B0\u4EFB\u52A1\u4E66\u4FDD\u5B58\u540E Host \u4F1A\u521B\u5EFA\u65B0\u5361\u3002",
+      properties: {
+        creationId: { type: "string", description: "\u4E3B Bot \u4EFB\u52A1\u6216 snapshot \u4E2D\u7684 creationId\u3002" },
+        message: { type: "string", description: "\u5B8C\u6574\u3001\u5FE0\u4E8E\u7528\u6237\u672C\u610F\u7684\u4FEE\u6539\u610F\u89C1\u3002" }
+      },
+      required: ["creationId", "message"],
+      action: "main.task.revise",
+      render: (_args, value) => `\u4FEE\u6539\u610F\u89C1\u5DF2\u53D1\u56DE\u4EFB\u52A1\u4E66\u5DE5\u4F5C\u4F1A\u8BDD\uFF08creationId=${value?.creationId}\uFF0CjobId=${value?.jobId}\uFF09\u3002\u8BF7\u544A\u8BC9\u7528\u6237\u7B49\u5F85\u5DE5\u4F5C Bot \u66F4\u65B0\uFF1B\u5B8C\u6210\u540E\u4F1A\u751F\u6210\u65B0\u7684\u786E\u8BA4\u5361\u3002`
+    }),
+    actionTool({
+      name: MAIN_JOB_STATUS_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u8BFB\u53D6\u4E3B Bot \u6D3E\u51FA\u7684\u4E00\u4E2A\u4EFB\u52A1\u6216\u5168\u90E8\u4EFB\u52A1\u7684\u786E\u5B9A\u72B6\u6001\u3001\u6458\u8981\u3001\u9519\u8BEF\u4E0E\u5173\u8054\u4F1A\u8BDD id\u3002\u4EFB\u52A1\u72B6\u6001\u4EE5 Host \u8FD4\u56DE\u4E3A\u51C6\u3002",
+      properties: {
+        jobId: { type: "string", description: "\u8981\u67E5\u8BE2\u7684 jobId\uFF1B\u7701\u7565\u65F6\u8FD4\u56DE\u5168\u90E8\u4EFB\u52A1\u548C\u786E\u8BA4\u5361\u3002" }
+      },
+      action: "main.job.status",
+      render: (_args, value) => JSON.stringify(value)
+    }),
+    actionTool({
+      name: MAIN_SKILL_START_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u53D1\u8D77\u65B0\u5EFA\u6216\u8FED\u4EE3 Skill \u7684\u771F\u5B9E DSH \u5DE5\u4F5C\u4F1A\u8BDD\u3002\u65B0\u5EFA\u4E0D\u8981\u4F20 skillId\uFF1B\u8FED\u4EE3\u5DF2\u6709 Skill \u5FC5\u987B\u4F20 skillId\u3002\u53EA\u542F\u52A8\u4F1A\u8BDD\u5E76\u4FDD\u5B58\u8349\u7A3F\uFF0C\u4E0D\u53D1\u5E03\u3001\u4E0D\u81EA\u52A8\u7ED1\u5B9A Bot\uFF1B\u53D1\u5E03\u5FC5\u987B\u53E6\u5EFA\u786E\u8BA4\u5361\u3002",
+      properties: {
+        request: { type: "string", description: "\u7528\u6237\u60F3\u8981\u521B\u5EFA\u6216\u4FEE\u6539\u7684\u5B8C\u6574\u9700\u6C42\u3002" },
+        mode: { type: "string", enum: ["new", "iterate"], description: "new = \u65B0\u5EFA\uFF1Biterate = \u8FED\u4EE3\u73B0\u6709 Skill\u3002\u7701\u7565\u65F6\u6309\u662F\u5426\u63D0\u4F9B skillId \u63A8\u65AD\u3002" },
+        skillId: { type: "string", description: "\u8FED\u4EE3\u5DF2\u6709 Skill \u65F6\u5FC5\u4F20\u7684 id\u3002" }
+      },
+      required: ["request"],
+      action: "main.skill.start",
+      render: (_args, value) => `Skill \u5DE5\u4F5C\u4F1A\u8BDD\u5DF2\u542F\u52A8\uFF1AjobId=${value?.jobId}\uFF0CworkerSessionId=${value?.sessionId}${value?.skillId ? `\uFF0CskillId=${value.skillId}` : ""}\u3002\u8BF7\u544A\u8BC9\u7528\u6237\u5DF2\u6D3E\u7ED9 Skill \u5DE5\u4F5C\u4F1A\u8BDD\uFF1B\u8349\u7A3F\u4FDD\u5B58\u540E\u4F1A\u6536\u5230\u4E8B\u4EF6\uFF0C\u53D1\u5E03\u4ECD\u9700\u7528\u6237\u786E\u8BA4\u3002`
+    }),
+    actionTool({
+      name: MAIN_SKILL_FOLLOWUP_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u628A\u7528\u6237\u5BF9 Skill \u8349\u7A3F\u7684\u53CD\u9988\u53D1\u56DE\u540C\u4E00\u4E2A Skill \u521B\u4F5C / \u8FED\u4EE3\u5DE5\u4F5C\u4F1A\u8BDD\u3002\u7528 jobId \u7CBE\u786E\u5B9A\u4F4D\uFF0C\u6216\u7528 skillId \u627E\u6700\u8FD1\u7684 Skill \u4EFB\u52A1\u3002",
+      properties: {
+        message: { type: "string", description: "\u5B8C\u6574\u3001\u5FE0\u4E8E\u7528\u6237\u672C\u610F\u7684\u53CD\u9988\u3002" },
+        jobId: { type: "string", description: "\u8981\u7EED\u53D1\u7684 Skill \u4EFB\u52A1 id\u3002" },
+        skillId: { type: "string", description: "\u6CA1\u6709 jobId \u65F6\uFF0C\u7528 Skill id \u627E\u6700\u8FD1\u7684\u4EFB\u52A1\u3002" }
+      },
+      required: ["message"],
+      action: "main.skill.followup",
+      render: (_args, value) => `\u53CD\u9988\u5DF2\u53D1\u56DE Skill \u5DE5\u4F5C\u4F1A\u8BDD\uFF08jobId=${value?.jobId}\uFF09\u3002\u8BF7\u544A\u8BC9\u7528\u6237\u6B63\u5728\u7EE7\u7EED\u5904\u7406\uFF1B\u4FDD\u5B58\u540E\u4F1A\u518D\u6B21\u901A\u77E5\u3002`
+    }),
+    actionTool({
+      name: MAIN_SKILL_COMPARE_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u7528\u771F\u5B9E DSH \u4F1A\u8BDD\u5BF9\u540C\u4E00 Skill \u7684\u4E24\u4E2A\u5019\u9009\u7248\u672C\u505A A/B\uFF08\u9ED8\u8BA4 stable \u5BF9 draft\uFF0C\u53EF\u542F\u7528 judge\uFF09\u3002\u540E\u53F0\u8FD0\u884C\uFF0C\u7ED3\u679C\u5199\u5165\u4EFB\u52A1\u5E76\u901A\u77E5\u4E3B Bot\uFF1B\u7EDD\u4E0D\u4FEE\u6539 Skill\u3001stable \u6216\u8349\u7A3F\u3002\u4E24\u4E2A\u5019\u9009\u5185\u5BB9\u76F8\u540C\u4F1A\u88AB\u62D2\u7EDD\u3002",
+      properties: {
+        skillId: { type: "string", description: "\u8981\u5BF9\u6BD4\u7684 Skill id\u3002" },
+        input: { type: "string", description: "\u7ED9\u4E24\u4E2A\u5019\u9009\u6267\u884C\u7684\u540C\u4E00\u6D4B\u8BD5\u4EFB\u52A1\u3002" },
+        a: { type: "string", description: "A \u5019\u9009\uFF1Astable\u3001draft \u6216\u7248\u672C\u53F7\uFF1B\u7701\u7565\u4E3A stable\u3002" },
+        b: { type: "string", description: "B \u5019\u9009\uFF1Astable\u3001draft \u6216\u7248\u672C\u53F7\uFF1B\u7701\u7565\u4E3A draft\u3002" },
+        judge: { type: "boolean", description: "\u662F\u5426\u52A0\u7B2C\u4E09\u4E2A\u8BC4\u5BA1\u4F1A\u8BDD\uFF1B\u9ED8\u8BA4 true\u3002" },
+        criteria: { type: "string", description: "\u8BC4\u5BA1\u6807\u51C6\uFF1B\u7701\u7565\u65F6\u7528\u9ED8\u8BA4\u6807\u51C6\u3002" }
+      },
+      required: ["skillId", "input"],
+      action: "main.skill.compare",
+      render: (_args, value) => `A/B \u5BF9\u6BD4\u5DF2\u5728\u540E\u53F0\u5F00\u59CB\uFF08jobId=${value?.jobId}\uFF09\u3002\u7ED3\u679C\u4E0D\u4F1A\u5199\u56DE Skill\uFF1B\u5B8C\u6210\u540E Host \u4F1A\u901A\u77E5\u4F60\u3002`
+    }),
+    actionTool({
+      name: MAIN_REQUEST_PUBLISH_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u4E3A\u5DF2\u6709 Skill \u8349\u7A3F\u521B\u5EFA\u53D1\u5E03\u786E\u8BA4\u5361\u3002\u53EA\u6709\u7528\u6237\u660E\u786E\u8981\u6C42\u53D1\u5E03\u65F6\u624D\u8C03\u7528\uFF1B\u672C\u8EAB\u4E0D\u53D1\u5E03\uFF0C\u5FC5\u987B\u7531\u7528\u6237\u5728\u96D5\u9F99\u9601\u9875\u9762\u70B9\u51FB\u786E\u8BA4\u3002\u8349\u7A3F\u4E0E stable \u65E0\u5DEE\u5F02\u65F6\u4F1A\u88AB\u62D2\u7EDD\u3002",
+      properties: {
+        skillId: { type: "string", description: "\u51C6\u5907\u53D1\u5E03\u7684 Skill id\u3002" },
+        jobId: { type: "string", description: "\u53EF\u9009\uFF1A\u76F8\u5173\u7684 Skill \u4EFB\u52A1 id\u3002" }
+      },
+      required: ["skillId"],
+      action: "main.request.publish",
+      render: (_args, value) => `\u5DF2\u521B\u5EFA\u53D1\u5E03\u786E\u8BA4\u5361\u300C${value?.title ?? "\u53D1\u5E03 Skill"}\u300D\uFF08${value?.approvalId}\uFF09\u3002\u8BF7\u63D0\u9192\u7528\u6237\u5230\u96D5\u9F99\u9601\u4E3B Bot \u9875\u9762\u70B9\u51FB\u786E\u8BA4\uFF1B\u7528\u6237\u70B9\u51FB\u524D\u4E0D\u4F1A\u53D1\u5E03\u3002`
+    }),
+    actionTool({
+      name: MEMORY_SAVE_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u4EC5\u5F53\u7528\u6237\u5728\u672C\u8F6E\u660E\u786E\u8981\u6C42\u201C\u8BB0\u4F4F / \u8BB0\u4E0B / \u4E0D\u8981\u5FD8\u8BB0\u201D\u67D0\u6761\u4E8B\u5B9E\u6216\u504F\u597D\u65F6\u8C03\u7528\u3002Host \u4F1A\u6838\u5BF9\u6700\u8FD1\u4E00\u6761\u771F\u5B9E\u7528\u6237\u6D88\u606F\uFF1A\u6709\u660E\u786E\u4F9D\u636E\u624D\u5199\u4E3A active\uFF1B\u5426\u5219\u53EA\u5199\u4E3A\u5019\u9009\uFF0C\u9700\u8981\u7528\u6237\u5728\u8BB0\u5FC6\u9875\u786E\u8BA4\u3002\u4E0D\u8981\u7528\u8FD9\u4E2A\u5DE5\u5177\u4FDD\u5B58\u4E34\u65F6\u4EFB\u52A1\u8FDB\u5EA6\u3001\u63A8\u65AD\u3001\u5BC6\u94A5\u6216\u65B9\u6CD5\uFF08\u65B9\u6CD5\u5E94\u8FDB Skill\uFF09\u3002",
+      properties: {
+        kind: { type: "string", enum: MEMORY_KINDS, description: "\u8BB0\u5FC6\u7C7B\u578B\uFF1Apreference / decision / fact\u3002" },
+        scope: { type: "string", enum: MEMORY_SCOPES, description: "\u4F5C\u7528\u57DF\uFF1Aglobal / bot / skill / project\u3002" },
+        scopeId: { type: "string", description: "\u975E global \u5FC5\u586B\uFF1ABot id\u3001Skill id \u6216\u9879\u76EE\u540D\u3002" },
+        text: { type: "string", description: "\u8981\u957F\u671F\u8BB0\u4F4F\u7684\u7B80\u6D01\u4E8B\u5B9E\u3002" },
+        pinned: { type: "boolean", description: "\u662F\u5426\u7F6E\u9876\uFF1B\u5019\u9009\u4E0D\u80FD\u7F6E\u9876\u3002\u9ED8\u8BA4 false\u3002" }
+      },
+      required: ["kind", "scope", "text"],
+      action: "memory.save",
+      extra: async (exec) => ({ userMessage: await latestRealUserMessage(exec) }),
+      render: (_args, value) => {
+        const entry = value?.entry;
+        return entry?.status === "active" ? `\u5DF2\u4FDD\u5B58\u4E3A active \u8BB0\u5FC6\uFF08${entry.id}\uFF09\u3002` : `\u5DF2\u4FDD\u5B58\u4E3A\u5019\u9009\u8BB0\u5FC6\uFF08${entry?.id ?? "unknown"}\uFF09\u3002Host \u6CA1\u6709\u5728\u5F53\u524D\u7528\u6237\u6D88\u606F\u4E2D\u786E\u8BA4\u201C\u8BB0\u4F4F\u201D\u7684\u4F9D\u636E\uFF0C\u9700\u8981\u7528\u6237\u5728\u8BB0\u5FC6\u9875\u786E\u8BA4\u540E\u624D\u4F1A\u8FDB\u5165\u53EC\u56DE\uFF1B\u8BF7\u5982\u5B9E\u544A\u8BC9\u7528\u6237\u3002`;
+      }
+    }),
+    actionTool({
+      name: MEMORY_SEARCH_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u6309\u5173\u952E\u8BCD\u3001\u4F5C\u7528\u57DF\u548C\u4F5C\u7528\u57DF\u5BF9\u8C61\u641C\u7D22\u53EF\u53EC\u56DE\u7684 active \u4E14\u5DF2\u542F\u7528\u7684\u8BB0\u5FC6\u3002\u5019\u9009\u3001\u6682\u505C\u3001\u5DF2\u88AB\u66FF\u4EE3\u7684\u8BB0\u5FC6\u4E0D\u4F1A\u8FD4\u56DE\u3002",
+      properties: {
+        query: { type: "string", description: "\u641C\u7D22\u5173\u952E\u8BCD\uFF1B\u7701\u7565\u65F6\u6309\u4F5C\u7528\u57DF\u5217\u51FA\u3002" },
+        scope: { type: "string", enum: MEMORY_SCOPES, description: "\u9650\u5B9A\u4F5C\u7528\u57DF\u3002" },
+        scopeId: { type: "string", description: "\u9650\u5B9A\u4F5C\u7528\u57DF\u5BF9\u8C61\u3002" },
+        limit: { type: "integer", minimum: 1, maximum: 20, description: "\u8FD4\u56DE\u6761\u6570\uFF0C\u9ED8\u8BA4 8\uFF0C\u6700\u591A 20\u3002" }
+      },
+      action: "memory.search",
+      render: (_args, value) => JSON.stringify(value)
+    }),
+    actionTool({
+      name: MEMORY_SUGGEST_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u628A\u503C\u5F97\u4EE5\u540E\u8BB0\u4F4F\u7684\u4E8B\u5B9E\u3001\u504F\u597D\u6216\u51B3\u7B56\u4FDD\u5B58\u4E3A\u5019\u9009\u8BB0\u5FC6\u3002\u5019\u9009\u4E0D\u4F1A\u53C2\u4E0E\u53EC\u56DE\uFF0C\u76F4\u5230\u7528\u6237\u5728\u8BB0\u5FC6\u9875\u786E\u8BA4\uFF1B\u91CD\u590D\u5019\u9009\u4F1A\u5408\u5E76\u3002\u4E0D\u8981\u4FDD\u5B58\u505A\u4E8B\u65B9\u6CD5\uFF08\u5C5E\u4E8E Skill\uFF09\u6216\u4E34\u65F6\u8FDB\u5EA6\u3002",
+      properties: {
+        kind: { type: "string", enum: MEMORY_KINDS, description: "\u8BB0\u5FC6\u7C7B\u578B\u3002" },
+        scope: { type: "string", enum: MEMORY_SCOPES, description: "\u4F5C\u7528\u57DF\u3002" },
+        scopeId: { type: "string", description: "\u975E global \u5FC5\u586B\uFF1ABot id\u3001Skill id \u6216\u9879\u76EE\u540D\u3002" },
+        text: { type: "string", description: "\u5019\u9009\u8BB0\u5FC6\u5185\u5BB9\u3002" }
+      },
+      required: ["kind", "scope", "text"],
+      action: "memory.suggest",
+      render: (_args, value) => value?.created === false ? `\u5DF2\u6709\u76F8\u540C\u7684\u8BB0\u5FC6\u6216\u5019\u9009\uFF08${value?.entry?.id ?? "unknown"}\uFF09\uFF0C\u6CA1\u6709\u91CD\u590D\u521B\u5EFA\u3002` : `\u5DF2\u4FDD\u5B58\u5019\u9009\u8BB0\u5FC6\uFF08${value?.entry?.id ?? "unknown"}\uFF09\uFF0C\u7B49\u5F85\u7528\u6237\u5728\u8BB0\u5FC6\u9875\u786E\u8BA4 / \u5FFD\u7565\u3002`
+    }),
+    actionTool({
+      name: MEMORY_FORGET_TOOL_NAME,
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u4EC5\u5728\u7528\u6237\u660E\u786E\u8981\u6C42\u5FD8\u6389\u6216\u5220\u9664\u67D0\u6761\u8BB0\u5FC6\u65F6\u8C03\u7528\u3002\u9700\u8981 memoryId\uFF1B\u53EF\u5148\u7528 snapshot \u6216\u641C\u7D22\u627E\u5230\u5B83\u3002\u5220\u9664\u540E\u4E0D\u4F1A\u53C2\u4E0E\u53EC\u56DE\u3002",
+      properties: {
+        memoryId: { type: "string", description: "\u8981\u5220\u9664\u7684\u8BB0\u5FC6 id\u3002" }
+      },
+      required: ["memoryId"],
+      action: "memory.remove",
+      render: (_args, value) => `\u5DF2\u5220\u9664\u8BB0\u5FC6 ${value?.deletedId ?? ""}\u3002`
+    })
+  ];
+  const snapshotTool = {
+    name: MAIN_SNAPSHOT_TOOL_NAME,
+    description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u8BFB\u53D6\u6700\u65B0\u7684 Bot\u3001\u5E73\u53F0\u3001Skill \u76EE\u5F55\u3001\u4EFB\u52A1\u3001\u5F85\u786E\u8BA4\u5361\u3001\u6838\u5FC3\u8BB0\u5FC6\u4E0E\u5F85\u6574\u7406\u5019\u9009\u6570\u91CF\u3002\u5F00\u59CB\u65B0\u8BDD\u9898\u6216\u5904\u7406\u4EFB\u52A1\u524D\u5148\u8C03\u7528\uFF1B\u4EFB\u52A1\u548C\u786E\u8BA4\u72B6\u6001\u4EE5\u8FD9\u91CC\u8FD4\u56DE\u4E3A\u51C6\u3002",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+    output: {
+      schema: { type: "object", additionalProperties: true },
+      render: (_args, value) => [{
+        type: "text",
+        text: JSON.stringify(value)
+      }]
+    },
+    host: "independent",
+    timeoutMs: 3e4,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      if (args === null || typeof args !== "object" || Array.isArray(args)) {
+        throw new Error(`${MAIN_SNAPSHOT_TOOL_NAME} \u9700\u8981\u4E00\u4E2A\u5BF9\u8C61\u53C2\u6570\u3002`);
+      }
+      const sessionId = callingSessionId(exec);
+      if (!sessionId) throw new Error("\u65E0\u6CD5\u8BC6\u522B\u5F53\u524D DSH \u4F1A\u8BDD\uFF0C\u65E0\u6CD5\u8BFB\u53D6\u4E3B Bot \u72B6\u6001\u3002");
+      const response = await engine.dispatch({ type: "main.job.status", payload: { mainSessionId: sessionId } });
+      const snapshot = response.snapshot;
+      const allMemories = snapshot.memories ?? [];
+      return {
+        main: snapshot.mainBot ? { sessionId: snapshot.mainBot.sessionId, model: snapshot.mainBot.model, agentPreset: snapshot.mainBot.agentPreset } : null,
+        roles: snapshot.roles.map((role) => ({ id: role.id, name: role.name, description: role.description })),
+        channels: snapshot.channels.map((channel) => ({ id: channel.id, name: channel.name, platform: channel.platform, format: channel.format })),
+        skills: snapshot.skills.map((skill) => {
+          const stable = skill.versions.find((version) => version.version === skill.stableVersion);
+          return {
+            id: skill.id,
+            name: skill.name,
+            slug: skill.slug,
+            description: skill.description,
+            stableVersion: skill.stableVersion,
+            draftChanged: Boolean(stable && !skillFilesUnchanged(skill.draftFiles, stable.files))
+          };
+        }),
+        jobs: snapshot.jobs,
+        approvals: snapshot.approvals,
+        memories: allMemories.filter((entry) => entry.status === "active" && entry.enabled && !entry.supersededBy),
+        candidateMemoryCount: allMemories.filter((entry) => entry.status === "candidate" && !entry.supersededBy).length
+      };
+    }
+  };
+  return [snapshotTool, ...actionTools];
+}
+function skillFilesUnchanged(a, b) {
+  if (a.length !== b.length) return false;
+  const map = new Map(b.map((file) => [file.path, file.content]));
+  return a.every((file) => map.get(file.path) === file.content);
+}
+
 // src/index.ts
 var name = "creator-studio";
 var inject = ["webServer", "tools"];
 function defaultStudioRoot() {
   const profileDir = process.env.DSH_PROFILE_DIR;
-  return profileDir ? path5.join(profileDir, "data", "creator-studio") : path5.join(os.homedir(), ".dsh", "creator-studio");
+  return profileDir ? path6.join(profileDir, "data", "creator-studio") : path6.join(os.homedir(), ".dsh", "creator-studio");
 }
 function configuredRoot(config) {
-  return typeof config.studioRoot === "string" && config.studioRoot.trim() ? path5.resolve(config.studioRoot.trim()) : defaultStudioRoot();
+  return typeof config.studioRoot === "string" && config.studioRoot.trim() ? path6.resolve(config.studioRoot.trim()) : defaultStudioRoot();
 }
 function configuredPath(config) {
   const value = typeof config.apiPath === "string" ? config.apiPath.trim() : "";
@@ -3622,6 +5319,7 @@ function apply(ctx, rawConfig = {}) {
     tools.register(createSkillSaveTool(engine));
     tools.register(createBriefSaveTool(engine));
     tools.register(createExecutionCompleteTool(engine));
+    for (const tool of createMainTools(engine)) tools.register(tool);
     for (const tool of createMediaTools({
       runtime: {
         credentials: get("credentials"),

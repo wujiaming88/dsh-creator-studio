@@ -9,6 +9,7 @@ import { createSkillSaveTool } from './host/skill-tool';
 import { createBriefSaveTool } from './host/brief-tool';
 import { createExecutionCompleteTool } from './host/execution-tool';
 import { createMediaTools } from './host/media-tools';
+import { createMainTools } from './host/main-tools';
 import { STUDIO_API_PREFIX } from './shared/constants';
 import { StudioEngine } from './host/studio';
 
@@ -68,6 +69,7 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
     tools.register(createSkillSaveTool(engine));
     tools.register(createBriefSaveTool(engine));
     tools.register(createExecutionCompleteTool(engine));
+    for (const tool of createMainTools(engine)) tools.register(tool);
     for (const tool of createMediaTools({
       runtime: {
         credentials: get('credentials'),

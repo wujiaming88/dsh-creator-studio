@@ -68,7 +68,7 @@ describe('StudioEngine v6 seed and persistence', () => {
   it('seeds four domain roles, ten Skills (six editorial + four generation) and three channels with no legacy collections', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
-    expect(snapshot.version).toBe(8);
+    expect(snapshot.version).toBe(9);
     expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
     expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
     expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic')).toBe(true);
@@ -80,7 +80,7 @@ describe('StudioEngine v6 seed and persistence', () => {
     expect(snapshot.executionCatalog?.environments[0].agents.length).toBeGreaterThan(0);
 
     const saved = JSON.parse(await readFile(path.join(f.dir, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(8);
+    expect(saved.version).toBe(9);
     expect(saved).not.toHaveProperty('settings');
     expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
@@ -137,7 +137,7 @@ describe('StudioEngine v6 seed and persistence', () => {
     const root2 = await freshRoot();
     const defaultEngine = new StudioEngine({ rootDir: root2 });
     const snapshot = await defaultEngine.snapshot();
-    expect(snapshot.version).toBe(8);
+    expect(snapshot.version).toBe(9);
     expect(snapshot.roles.every(role => role.model === null)).toBe(true);
     expect(snapshot).not.toHaveProperty('settings');
   });
@@ -230,35 +230,43 @@ describe('StudioEngine v6 seed and persistence', () => {
     expect(snapshot.roles[0].model).toBeNull();
   });
 
-  it('upgrades v7 data once by moving the old global model into every Bot', async () => {
+  it('upgrades v8 data once by adding the empty main Bot collections while preserving old data', async () => {
     const now = '2026-03-03T08:00:00.000Z';
     const seed: any = createSeedData(now);
     const legacy = {
-      version: 7,
-      roles: seed.roles.map(({ model: _model, ...role }: any) => role),
+      version: 8,
+      roles: seed.roles,
       skills: seed.skills,
       channels: seed.channels,
-      settings: { textModel: { ...TEST_TEXT_MODEL } },
-      creations: [],
+      creations: [{
+        id: 'legacy-creation', idea: '旧任务', roleId: seed.roles[0].id, roleName: seed.roles[0].name,
+        channelIds: [], channelNames: [], attachments: [], briefSessionId: 'legacy-session',
+        briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now,
+      }],
       creationDraft: null,
     };
     const root = await freshRoot();
     await writeFile(path.join(root, 'studio.json'), JSON.stringify(legacy), 'utf8');
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
-    expect(snapshot.version).toBe(8);
-    expect(snapshot).not.toHaveProperty('settings');
+    expect(snapshot.version).toBe(9);
     expect(snapshot.roles).toHaveLength(4);
-    expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic' && role.model.label === '测试模型')).toBe(true);
+    expect(snapshot.roles.every(role => role.model === null)).toBe(true);
     expect(snapshot.roles.every(role => role.skillIds.length === 6 && !('model' in role.execution))).toBe(true);
+    expect(snapshot.mainBot).toBeNull();
+    expect(snapshot.jobs).toEqual([]);
+    expect(snapshot.approvals).toEqual([]);
+    expect(snapshot.creations[0].id).toBe('legacy-creation');
     const saved = JSON.parse(await readFile(path.join(root, 'studio.json'), 'utf8'));
-    expect(saved.version).toBe(8);
-    expect(saved.settings).toBeUndefined();
-    expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
+    expect(saved.version).toBe(9);
+    expect(saved.roles.every((role: any) => role.model === null)).toBe(true);
+    expect(saved.mainBot).toBeNull();
+    expect(saved.jobs).toEqual([]);
+    expect(saved.approvals).toEqual([]);
     const reloaded = await new StudioEngine({ rootDir: root }).snapshot();
     expect(reloaded.roles.map(role => role.model)).toEqual(snapshot.roles.map(role => role.model));
   });
 
-  it('upgrades v7 with no global model to Bot models null and rejects malformed v7 data', async () => {
+  it('rejects v7 and malformed v8 data without writing over the original file', async () => {
     const now = '2026-03-03T08:00:00.000Z';
     const seed: any = createSeedData(now);
     const legacy = {
@@ -272,16 +280,15 @@ describe('StudioEngine v6 seed and persistence', () => {
     };
     const root = await freshRoot();
     await writeFile(path.join(root, 'studio.json'), JSON.stringify(legacy), 'utf8');
-    const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
-    expect(snapshot.version).toBe(8);
-    expect(snapshot.roles.every(role => role.model === null)).toBe(true);
+    await expect(new StudioEngine({ rootDir: root }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
 
     const malformedRoot = await freshRoot();
     await writeFile(path.join(malformedRoot, 'studio.json'), JSON.stringify({ ...legacy, settings: { textModel: { provider: 'only' } } }), 'utf8');
     await expect(new StudioEngine({ rootDir: malformedRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-    const noSettingsRoot = await freshRoot();
-    await writeFile(path.join(noSettingsRoot, 'studio.json'), JSON.stringify({ ...legacy, settings: null }), 'utf8');
-    await expect(new StudioEngine({ rootDir: noSettingsRoot }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
+    const badV8Root = await freshRoot();
+    const badV8 = { ...legacy, version: 8, roles: [{ ...legacy.roles[0], model: { provider: 'only' } }] };
+    await writeFile(path.join(badV8Root, 'studio.json'), JSON.stringify(badV8), 'utf8');
+    await expect(new StudioEngine({ rootDir: badV8Root }).snapshot()).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
   });
 
   it('reports corrupt Skill stable pointers without mutating state', async () => {

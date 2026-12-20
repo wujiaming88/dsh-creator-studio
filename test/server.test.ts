@@ -58,12 +58,12 @@ describe('local Creator Studio HTTP handler', () => {
       expect(prefixed.headers.get('cache-control')).toBe('no-store');
       expect(prefixed.headers.get('x-content-type-options')).toBe('nosniff');
       const snapshot = await prefixed.json() as any;
-      expect(snapshot.version).toBe(8);
+      expect(snapshot.version).toBe(9);
       expect(snapshot.roles).toHaveLength(4);
 
       const suffix = await fetch(`${base}/snapshot`);
       expect(suffix.status).toBe(200);
-      expect((await suffix.json() as any).version).toBe(8);
+      expect((await suffix.json() as any).version).toBe(9);
 
       const root = await fetch(`${base}${STUDIO_API_PREFIX}`);
       expect(root.status).toBe(404);

@@ -1,0 +1,67 @@
+{
+  "version": "0.10.0",
+  "capturedOn": "2026-12-20 21:43–21:56 Asia/Shanghai（v0.10.0 候选包真实 DSH 窗口）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 1512×874 窗口 / 浅色 / 简体中文 / 桌面宽度",
+  "crop": "原始 CUA 截图 2693×1557；裁掉 DSH 外部侧栏 (486,0,2693,1557)，仅保留雕龙阁区域后为 2207×1557 PNG",
+  "candidateTarball": ".releases/_tmp/v010-candidate/wujiaming88-dsh-creator-studio-0.10.0.tgz",
+  "candidateSha256": "109bbafa12a068f099dace0c79116bf7698177d5e5edae82eb6e6a60527922f1",
+  "reviewedBy": "lead agent 用 read_image 人工核对了已保存的裁剪截图内容归属；画面不含 DSH 外部侧栏",
+  "evidenceNote": "v0.10.0 新增主 Bot 默认页、确认卡、任务、记忆管理与模型弹窗，故从真实 DSH Desktop 候选包重新拍摄 5 张主 Bot 页面状态。v0.6 / v0.8 / v0.9 截图与 manifest 保留为历史视觉基线；其旧截图中的导航不是 v0.10 当前界面。真实模型验证后恢复迁移前真实数据，不保留测试记忆。",
+  "screenshots": [
+    {
+      "file": "v010-main-empty.png",
+      "page": "主 Bot",
+      "state": "空态（无会话、无确认卡、无任务、无记忆）",
+      "fixture": "真实 v8 用户数据一次性升级为 v9 后的首次打开；真实 DSH Desktop 窗口",
+      "contentReview": "真实 DSH 窗口中雕龙阁主 Bot 页：左侧暖炭五项导航主 Bot / 创作 / Bot / Skill / 平台；页头「主 Bot」与说明；总控卡显示「还没有主 Bot 会话。点击『开始对话』…」、跟随 DSH 默认模型、0 项待确认、0 项进行中；待确认为空态，任务为空态；暖纸卡片、墨绿主按钮与全局 token 一致；裁掉 DSH 外部侧栏。",
+      "sha256": "4a4670cb1cc91dfa5052e66d42c34a7ab8f1b86de0d00b687e34bcfdad4acd47",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v010-main-approval.png",
+      "page": "主 Bot",
+      "state": "任务书保存后的待确认执行卡与进行中任务",
+      "fixture": "真实模型任务书（大模型研究 / 小红书图文）；真实 DSH Desktop 窗口",
+      "contentReview": "真实 DSH 窗口中雕龙阁主 Bot 页：待确认区有一张「开始创作《上下文工程：窗口是工作台，不是仓库》」纸卡，显示 Bot 大模型研究、平台小红书图文、拒绝与墨绿确认执行；任务区一条任务书任务「待确认」并显示已保存等待用户确认；总控卡显示 1 项待确认 / 1 项进行中；记忆为空态。",
+      "sha256": "7a61482478998590d0c2fe3e2b71fa803aa594fc9a0a1730fda52dea71b6fb7e",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v010-main-executing.png",
+      "page": "主 Bot",
+      "state": "用户批准后执行已启动、确认卡清空",
+      "fixture": "真实批准动作后的 Host 状态；真实 DSH Desktop 窗口",
+      "contentReview": "真实 DSH 窗口中雕龙阁主 Bot 页：顶部提示条「已确认，Host 已按确认内容触发下一步。」；待确认区没有旧卡；任务区第一张为执行任务「进行中」并显示执行会话已启动，第二张任务书任务显示「已完成」；总控卡为 0 项待确认 / 1 项进行中；五项导航与暖纸层级保持。",
+      "sha256": "1230c166adb76cc1a6b8979e2ff6a4fdcf4e21a5f96bdd75b9d5cb5adaaa2d49",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v010-main-memory.png",
+      "page": "主 Bot · 记忆",
+      "state": "已确认记忆列表（用户手动添加偏好 + Host 自动决策记忆）",
+      "fixture": "真实窗口手动添加的记忆与批准执行后 Host 自动形成的决策；真实 DSH Desktop 窗口",
+      "contentReview": "真实 DSH 窗口中雕龙阁主 Bot 页的任务区显示执行进行中；记忆区「2 条已确认 · 0 条候选」，两张已确认纸卡分别为偏好/全局/用户添加「我偏好技术文章先给结论，再解释依据。」与决策/Bot role-llm-research/已确认决策「已确认任务《上下文工程：窗口是工作台，不是仓库》（Bot：大模型研究；平台：小红书图文）。」；每张卡有置顶、暂停、编辑、删除；导入、导出、添加记忆与搜索框可见。",
+      "sha256": "c0339360f41e40636b155bfb1de774874be3b3cc937e51c6caf486723378da97",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v010-main-skill-complete.png",
+      "page": "主 Bot",
+      "state": "主 Bot 派发的新建 Skill 草稿已完成（刷新后）",
+      "fixture": "真实主 Bot 会话派发新建 Skill 并由作者会话保存草稿「结论先行」；真实 DSH Desktop 窗口",
+      "contentReview": "真实 DSH 窗口中雕龙阁主 Bot 页：待确认区为空态；任务区 3 项，第一张「新建 Skill · 结论先行」显示已完成并提示已保存 Skill 草稿「结论先行」（新建），stable v1，带「打开工作会话」入口；下方执行任务仍为进行中；总控卡为 0 项待确认 / 1 项进行中；仍是五项导航与暖纸卡片。",
+      "sha256": "290a46bdb32c0b482b8d0453a6e7aa855cdbb42d25863c35e1ccc5dd67262605",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

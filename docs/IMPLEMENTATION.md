@@ -1,17 +1,20 @@
-# 实现说明（v0.9.2）
+# 实现说明（v0.10.0）
 
-> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、平台规则与 Skill 上传，数据升级为 **v7**。v0.6.0 做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 把控件固化到 `src/client/ui-kit.tsx`；v0.6.2 只重写任务书 generation prompt；v0.7.0 新增 DSH 原生 Skill 挂载；v0.7.1 只补全验证记录。v0.8.0 新增任务书 Markdown 落盘、短执行首条消息、`creator_studio_execution_complete`、四个内置生成 Skill 与四个 DSH 原生媒体工具，数据仍为 v7。**v0.9.0 数据升级为 v8，四入口导航（创作 / Bot / Skill / 平台）**：① 删除全局「配置」页、全局 `settings.textModel`、`model.text.save` 与 `MODEL_NOT_CONFIGURED`；② 每个 Bot 带 `model: TextModelSelection | null`（`provider / model / label / reasoningEffort? / reasoningLabel?`，null = 跟随 DSH 默认），Bot 编辑弹窗从 `model.catalog` 选「模型服务 / 模型 / 推理等级」，卡片显示模型摘要；③ 任务书与执行会话传当前 Bot 的路由；Skill 创作 / 迭代 / A/B 走 DSH 默认；④ `load()` 只对真实 v7 做一次性升级：校验旧结构，把旧全局模型复制到每个 Bot 的 `model`，移除 `settings` 并写回 v8；v6 及更早仍拒绝。**v0.9.1 只修复默认模型解析**：DSH `agents.create` 需要显式 provider / model；没有 Bot 显式 route 的会话（Bot `model:null` 与 Skill 创作 / 迭代 / A/B）现在在每次启动前读取 Host 的 `agentDefaultModel.currentSelection()`，并把 provider / model / 可选 reasoningEffort 写入 `agentOptions`，不再依赖省略 `agentOptions`；数据仍为 v8，界面不变。**v0.9.2 只修复插件详情页元数据**：`locale/en.json` 的 `meta.detail` 为 `docs/DETAIL.md`，`locale/zh.json` 的 `meta.detail` 为 `docs/DETAIL.zh.md`，两份文档各是一行本地化图片 Markdown，共同引用 `docs/preview.svg`（640×300、无文字、自包含 SVG）。`package.json` 的 `files` 已包含 `docs`，无需副本；`test/plugin-detail.test.ts` 校验 locale 声明、文档存在、图片存在 / 体积 / SVG 规范与包内声明，防止再次出现「插件声明的详细介绍文件无效」。不改变界面、数据 v8、动作或模型路由。不恢复旧项目 / 工作流 / 内容库 / 导出实现，也不新增独立媒体库或旧 `media` 集合。
+> v0.5.0 在 v0.3 / v0.4 的会话式架构上新增创作全生命周期、DSH 原生附件、平台规则与 Skill 上传，数据升级为 **v7**。v0.6.0 做 UX/UI 全局改版：暖纸与墨绿设计系统、待确认 / 新创作互斥视图、可见的 composer 字段标签、浅纸弹窗、两列 Bot / 平台纸卡、重分层 Skill 与记录区，并把截图证据升级为 `v06-*` + SHA-256 manifest + 人工内容复核。v0.6.1 把控件固化到 `src/client/ui-kit.tsx`；v0.6.2 只重写任务书 generation prompt；v0.7.0 新增 DSH 原生 Skill 挂载；v0.7.1 只补全验证记录。v0.8.0 新增任务书 Markdown 落盘、短执行首条消息、`creator_studio_execution_complete`、四个内置生成 Skill 与四个 DSH 原生媒体工具，数据仍为 v7。**v0.9.0 数据升级为 v8，四入口导航（创作 / Bot / Skill / 平台）**：① 删除全局「配置」页、全局 `settings.textModel`、`model.text.save` 与 `MODEL_NOT_CONFIGURED`；② 每个 Bot 带 `model: TextModelSelection | null`（`provider / model / label / reasoningEffort? / reasoningLabel?`，null = 跟随 DSH 默认），Bot 编辑弹窗从 `model.catalog` 选「模型服务 / 模型 / 推理等级」，卡片显示模型摘要；③ 任务书与执行会话传当前 Bot 的路由；Skill 创作 / 迭代 / A/B 走 DSH 默认；④ `load()` 只对真实 v7 做一次性升级：校验旧结构，把旧全局模型复制到每个 Bot 的 `model`，移除 `settings` 并写回 v8；v6 及更早仍拒绝。**v0.9.1 只修复默认模型解析**：DSH `agents.create` 需要显式 provider / model；没有 Bot 显式 route 的会话（Bot `model:null` 与 Skill 创作 / 迭代 / A/B）现在在每次启动前读取 Host 的 `agentDefaultModel.currentSelection()`，并把 provider / model / 可选 reasoningEffort 写入 `agentOptions`，不再依赖省略 `agentOptions`；数据仍为 v8，界面不变。**v0.9.2 只修复插件详情页元数据**：`locale/en.json` 的 `meta.detail` 为 `docs/DETAIL.md`，`locale/zh.json` 的 `meta.detail` 为 `docs/DETAIL.zh.md`，两份文档各是一行本地化图片 Markdown，共同引用 `docs/preview.svg`（640×300、无文字、自包含 SVG）。`package.json` 的 `files` 已包含 `docs`，无需副本；`test/plugin-detail.test.ts` 校验 locale 声明、文档存在、图片存在 / 体积 / SVG 规范与包内声明，防止再次出现「插件声明的详细介绍文件无效」。不改变界面、数据 v8、动作或模型路由。不恢复旧项目 / 工作流 / 内容库 / 导出实现，也不新增独立媒体库或旧 `media` 集合。不改变界面、数据 v8、动作或模型路由。**v0.10.0 新增主 Bot 总控，数据升级为 v9**：`StudioData` 增加 `mainBot: MainBotState | null`、`jobs: MainJob[]`、`approvals: MainApproval[]`；独立 `memory.json` 保存 `{ version: 1, entries: MemoryEntry[] }`，包含候选 / 确认 / 暂停 / 替代链 / 来源会话与任务 id。`load()` 只自动升级 **v8→v9**：保留原 Bot / Skill / 平台 / 记录并补空运行字段后写回，v7 及更早或损坏数据拒绝。12 个全局主控 / 记忆工具（`creator_studio_main_snapshot`、main_*、memory_*）只接受当前主 Bot 会话调用；`main.approval.decide` 仅由页面 / HTTP 用户触发，批准前按任务书 / Skill 草稿内容摘要重新校验，旧卡失效。主 Bot 动作、任务状态机、确认卡与记忆语义见 [MAIN-BOT.md](MAIN-BOT.md)。
 
 ## 1. 数据模型（`src/shared/types.ts`）
 
 ```ts
 StudioData {
-  version: 8
+  version: 9
   roles: RoleProfile[]
   skills: Skill[]
   channels: ChannelPack[]              // 用户界面称「平台」，内部字段保持兼容
   creations: CreationRecord[]
   creationDraft: CreationDraft | null
+  mainBot: MainBotState | null       // { sessionId, agentPreset, model, createdAt, updatedAt }
+  jobs: MainJob[]                     // brief / execution / skill_authoring / skill_iteration / skill_compare
+  approvals: MainApproval[]           // execute / publish，含 kind / status / contentDigest / creationId / skillId
   executionCatalog?: ExecutionCatalog  // 运行时目录，不写盘
 }
 
@@ -46,7 +49,7 @@ CreationRecord {
 - **ExecutionCatalog**（仅 snapshot）：由 Host 的 Agent Preset / 执行桥运行时生成。
 - `CreationRecord.completedAt / archivedAt` 是本地生命周期时间戳；没有 `status` 字段或稿件字段。`attachments` 从 v7 起必填；旧记录不迁移。
 
-`isStudioData` 严格校验 v8 的每个集合、草稿、附件引用与 Bot `model` 结构；非 v7/v8 的版本、缺字段、类型不符、损坏 JSON 抛 `CORRUPT_STATE`。`load()` 遇到 v7 时先用 `isLegacyV7Data` 校验旧结构（含旧 `settings.textModel` 为 `null` 或合法模型对象）：通过则 `upgradeLegacyV7` 把旧全局模型 clone 到每个 Bot 的 `model`（旧全局为 `null` 时 bot `model` 为 `null`），移除 `settings`，写入 v8 后再按 v8 读取；旧 v7 格式不合法则报错且不覆盖文件。v8 加载时 `ensureGenerationSkills` 只补齐缺少的四个内置生成 Skill（按 id，slug 冲突时保留用户已有 Skill），并在有新增时原子写回 `studio.json`，不碰已有 Bot / Skill / 平台 / 记录 / 草稿。首次打开空目录写入 seed v8（4 个领域 Bot 且 `model: null`、**6 个写作 / 核实 Skill + 4 个内置生成 Skill**、3 个平台、空 `creations` / `creationDraft: null`）；初始 `来源核查` 与 `小红书语感` 的 `draftFiles` 与 stable 不同。任务书 Markdown 在 `<root>/briefs/`，不属于 `StudioData`。v6 及更早不迁移。
+`isStudioData` 严格校验 v9 的每个集合、草稿、附件引用、Bot `model`、主 Bot 运行字段与确认 / 任务结构；非 v8/v9 的版本、缺字段、类型不符、损坏 JSON 抛 `CORRUPT_STATE`。`load()` 遇到 v8 时校验后一次性补齐 `mainBot: null`、`jobs: []`、`approvals: []` 并写回 v9，原 Bot / Skill / 平台 / 记录 / 草稿保持不变；v7 及更早不迁移。加载 v9 时 `ensureGenerationSkills` 只补齐缺少的四个内置生成 Skill（按 id，slug 冲突时保留用户已有 Skill）；主任务与新审批数量按保留策略裁剪。首次打开空目录写入 seed v9（4 个领域 Bot 且 `model: null`、**6 个写作 / 核实 Skill + 4 个内置生成 Skill**、3 个平台、空 `creations` / `creationDraft: null`、`mainBot: null`、空 `jobs` / `approvals`）；初始 `来源核查` 与 `小红书语感` 的 `draftFiles` 与 stable 不同。任务书 Markdown 在 `<root>/briefs/`，记忆账本在 `<root>/memory.json`，不属于 `StudioData`。
 
 ## 2. `StudioEngine` 与动作表（`src/host/studio.ts`）
 

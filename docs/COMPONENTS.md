@@ -112,8 +112,10 @@ export function createExamplePages(React: any, core: any) {
 
 | 组件 | 关键 props | 用途 / 约定 |
 | --- | --- | --- |
-| `Modal` | `title`、`subtitle?`、`onClose`、`children`、`footer?`、`onSubmit?`、`wide?` | 唯一对话框基元。v0.10.0 起基于 `radix-ui/dialog`（Radix Dialog / Portal）；`role="dialog"`、`aria-modal`、标题关联、Esc / 遮罩关闭、焦点圈定与归还由 Radix 提供。通过 `.cs-modalHost` portal 留在 `.cs-shell` 内；`wide` 用于复杂编辑（Bot 编辑、A/B 等，840px），body 是唯一滚动区。带 `onSubmit` 时自动用 form 包裹，footer 内主按钮用 `type="submit"`。 |
-| `ConfirmDialog` | `title`、`message`、`confirmLabel?`（默认「确认删除」）、`onCancel`、`onConfirm` | 删除 / 不可恢复动作的确认。v0.10.0 起基于 `radix-ui/alert-dialog`（Radix AlertDialog）；保留 `role="dialog"` / `aria-modal="true"`、纸底取消 + `danger` 主按钮。确认后由调用方决定关闭与结果；写失败时弹窗留在原地并给错误反馈。 |
+| `Modal` | `title`、`subtitle?`、`onClose`、`children`、`footer?`、`onSubmit?`、`wide?`、`busy?` | 唯一对话框基元。v0.10.0 起基于 `radix-ui/dialog`（Radix Dialog / Portal）；`role="dialog"`、`aria-modal`、标题关联、Esc / 遮罩关闭、焦点圈定与归还由 Radix 提供。通过 `.cs-modalHost` portal 留在 `.cs-shell` 内；`wide` 用于复杂编辑（Bot 编辑、A/B 等，840px），body 是唯一滚动区。带 `onSubmit` 时自动用 form 包裹，footer 内主按钮用 `type="submit"`。**v0.10.1**：`busy` 请求中时 Esc / 遮罩 / 关闭按钮都不能关闭弹窗，调用方同时禁用字段与按钮。 |
+| `ConfirmDialog` | `title`、`message`、`confirmLabel?`（默认「确认删除」）、`busy?`、`busyLabel?`（默认「处理中…」）、`onCancel`、`onConfirm` | 删除 / 不可恢复动作的确认。v0.10.0 起基于 `radix-ui/alert-dialog`（Radix AlertDialog）；保留 `role="dialog"` / `aria-modal="true"`、纸底取消 + `danger` 主按钮。确认后由调用方决定关闭与结果；写失败时弹窗留在原地并给错误反馈。**v0.10.1**：`busy` 时取消与确认都禁用，确认按钮显示 loading / `busyLabel`，并阻断 Esc / 遮罩 / 关闭。 |
+
+**v0.10.1 新增 `ErrorBoundary`（从 `core` 导出）：** `ErrorBoundary({ children, fallback, resetKey? })`；`fallback` 接收 `(error, reset)`。页面区和应用壳层各有一层，fallback 必须给用户可操作的「重试显示 / 重新加载页面」入口，不能返回空白。错误信息只在 UI 显示安全的 message，不记录敏感数据。
 
 ## 4. 领域组合：仍然是页面自己的部分
 

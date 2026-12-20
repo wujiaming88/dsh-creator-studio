@@ -65,11 +65,15 @@ const v09Screenshots = [
   'v09-skill-compare.png',
 ] as const;
 
-/** v0.10.0 real-window screenshots for the new main Bot page states. */
+/** v0.10.0 baseline plus v0.10.1 interaction-reliability evidence. */
 const currentScreenshots = [
   'v010-main-empty.png',
   'v010-main-approval.png',
   'v010-main-executing.png',
+  'v0101-main-model.png',
+  'v0101-bot-editor.png',
+  'v0101-skill-compare.png',
+  'v0101-create-saved.png',
 ] as const;
 
 const requiredSections = [
@@ -186,7 +190,7 @@ describe('DESIGN.md contract · v0.10.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.10.0"');
+    expect(pkg).toContain('"version": "0.10.1"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -316,10 +320,10 @@ describe('DESIGN.md contract · v0.10.0', () => {
       const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
-    // v0.10.0 adds the main Bot page; its changed states are captured in the current manifest.
+    // v0.10.1 keeps the v0.10.0 main Bot baseline and adds the fixed modal/feedback evidence.
     const current = JSON.parse(await read('docs/screenshots/v010-manifest.json'));
-    expect(current.version).toBe('0.10.0');
-    expect(current.candidateSha256).toBe('4d3da3945c406c2e50fe8398193154d264135833bc400253a3a9d7971f5c534c');
+    expect(current.version).toBe('0.10.1');
+    expect(current.candidateSha256).toBe('895a49525b4ba847c9c26629c1d221e7c33069517db8e5041f374c8b2318c995');
     expect(current.screenshots.map((item: any) => item.file)).toEqual([...currentScreenshots]);
     for (const item of current.screenshots) {
       expect(item.reviewed).toBe(true);

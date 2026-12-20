@@ -1,8 +1,36 @@
-# 雕龙阁 · 页面验收记录（v0.10.0）
+# 雕龙阁 · 页面验收记录（v0.10.1）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文 / 1512×874 点窗口；原始 CUA 截图 2693×1557，裁掉左侧 DSH 外部侧栏 `(486,0,2693,1557)` 后保存为 2207×1557 PNG；真实 DSH 窗口候选包安装于 2026-12-20 22:43（tarball SHA-256 `4d3da3945c406c2e50fe8398193154d264135833bc400253a3a9d7971f5c534c`）。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文 / 1512×874 点窗口；原始 CUA 截图 2693×1557，裁掉左侧 DSH 外部侧栏 `(486,0,2693,1557)` 后保存为 2207×1557 PNG；页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。
 
-## 总体结论
+## 总体结论（v0.10.1 交互闭环修复）
+
+**结论：通过。** 2026-12-20 23:40–23:50 在真实 DSH Desktop 窗口用临时构建候选包 `.releases/_tmp/v0101-interaction2/wujiaming88-dsh-creator-studio-0.10.0.tgz`（SHA-256 `895a49525b4ba847c9c26629c1d221e7c33069517db8e5041f374c8b2318c995`）复核；逐页点击、打开弹窗、切换控件、保存 / 编辑 / 删除、成功反馈与确认框均在真实窗口看到响应。
+
+**已定位并修复的白屏根因：** `scripts/build.mjs` 的客户端 esbuild 把 `radix-ui` 与它依赖的 `react@19.3.1` / `react-dom` 打包进 `dist/client.js`，但 DSH 宿主通过 `__ModuleLoader__.load` 的 `factory(require)` 传入的是另一份 React。两份 React 导致 Radix Dialog / AlertDialog / Switch 首次调用 hooks 即抛错，整个插件区域白屏。主 Bot 的「模型」按钮（`MainModelModal`）只是最先被用户点到的 Radix 组件；新建 Bot、编辑 Bot、平台编辑、Skill 上传 / 对比也会触发同一根因。**修复：** 客户端构建 external `react` / `react-dom` / `react/jsx-runtime`，把 CJS 产物包进 `__ModuleLoader__.load` 的 `factory(require)`，由宿主 React 创建插件；`test/client-bootstrap.test.ts` 直接执行 `dist/client.js` 并用宿主模块解析，实际打开 New Bot Dialog 断言渲染成功。`grep -c "node_modules/.pnpm/react@" dist/client.js` 为 0。
+
+**本轮真实窗口逐页结果：**
+
+- **主 Bot**：**通过。** 真实窗口 5 项导航逐页切换无白屏；在含主 Bot 的归档验收状态复放中点击「模型」，`MainModelModal` 正常打开，含模型服务下拉、取消、保存模型与关闭图标，关闭后主页面仍在；点击「继续对话」进入既有主 Bot 会话，再点固定侧栏「雕龙阁」返回插件仍正常。空态下「模型」按钮正确禁用并有 title 提示。
+- **创作**：**通过。** 输入想法、选平台、保存草稿后按钮立即反馈、底部出现「草稿已保存。」toast、顶部显示草稿标记；清空草稿后输入框清空、清空入口消失；成功/失败均由 jsdom 失败夹具覆盖。附件上传 / 记录归档 / 删除在自动化中覆盖；真实窗口归档记录后删除确认框可打开、可取消、确认后 toast 并消失。
+- **Bot**：**通过。** 新建临时 Bot（字段必填校验、保存）、编辑简介并保存、删除 Bot 均成功并有 toast；新建/编辑 Radix Dialog 能开能关，`新建 Bot` 弹窗截图见下。
+- **Skill**：**通过。** 上传 Skill 弹窗打开并关闭、A/B 弹窗打开、DSH 评审 Radix Switch 可切换（`aria-checked` 1→0）、关闭恢复页面；发布 stable 后按钮消失并出现「回滚上一版」；回滚成功并反馈；发布/回滚状态刷新后无 busy 残留。真实模型 A/B 未在本轮再次付费调用（自动化与确定性契约覆盖），这是能力范围限制。
+- **平台**：**通过。** 新建临时平台（创建按钮）、编辑保存、删除均有 toast 与列表刷新；Radix Dialog 打开/关闭正常。
+- **错误 / 繁忙 / 重复点击**：由 `test/client-resilience.test.tsx`（8 tests）+ API / bootstrap 新测试覆盖——请求超时与 abort、坏 snapshot 可重试、单页与壳层 ErrorBoundary、Modal busy 时 Esc/遮罩/X 均不能关、ConfirmDialog 请求态、上传运行中字段锁定、删除失败确认框不关闭、开始对话在打开原生会话完成前保持 loading 且防重入。真实窗口的失败注入不在此轮范围。
+
+**v0.10.1 新真实窗口截图：**
+
+| 文件 | 页面 / 状态 | 人工复核 |
+|---|---|---|
+| [screenshots/v0101-main-model.png](screenshots/v0101-main-model.png) | 主 Bot · 点击「模型」后正常打开 | 居中「主 Bot 模型」纸底弹窗；「模型服务」下拉「跟随 DSH 默认模型」、说明、取消 / 保存模型 / 关闭图标均存在；背景主 Bot 页未白屏。 |
+| [screenshots/v0101-bot-editor.png](screenshots/v0101-bot-editor.png) | Bot · 新建 Bot | 名称、简介、设定、Agent、模型服务 / 模型 / 推理等级字段完整；初始保存按钮禁用；Radix Dialog 正常显示。 |
+| [screenshots/v0101-skill-compare.png](screenshots/v0101-skill-compare.png) | Skill · A/B 调试弹窗 | A v1 stable / B 草稿；任务为空时开始对比禁用；DSH 评审 Switch 与评审标准可见；共享 React 修复后的 Radix Switch 正常显示。 |
+| [screenshots/v0101-create-saved.png](screenshots/v0101-create-saved.png) | 创作 · 保存草稿反馈 | 草稿标记、写好的想法、Bot 与平台已选、底部「草稿已保存。」toast；页面无卡死。 |
+
+以上新图均裁掉 DSH 外部侧栏，已用 `read_image` 人工核对；manifest / SHA-256 见 [v010-manifest.json](screenshots/v010-manifest.json)。**未在真实窗口验证：** 失败注入 / 超时重试 / ErrorBoundary 的实际屏幕、真实模型 A/B 再次付费运行、系统级锁屏恢复场景（锁屏期间会话暂停，解锁后重新验收通过）。这些由自动化或前轮记录覆盖，不冒充真实窗口新证据。
+
+> 以下为 v0.10.0 架构迁移时的历史验收记录，其中「弹窗 / Switch 尚未真实重验」的限制已由上面的 v0.10.1 章节关闭；原记录保留以便追溯。
+
+## v0.10.0 架构迁移结论（历史）
 
 **主 Bot 页 v0.10.0 架构迁移：通过（有条件）。** 候选包真实窗口的三种主 Bot 页面状态（空态、待确认卡、确认后执行中）均已重新拍摄并人工核对；长期记忆区只显示 MemOS 官方插件说明与 Viewer 外链，旧的候选 / 置顶 / 暂停 / 编辑 / 导入导出 UI 已消失。真实任务书→确认卡→执行启动链路通过；执行启动后真实会话继续运行，完成工具结果与真实会话记录见「复验记录」及 [TESTING.md](TESTING.md) 2.3。
 

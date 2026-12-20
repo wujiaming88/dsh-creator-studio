@@ -24,15 +24,26 @@ const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
 export async function waitForNativeSession(
   sessions: any,
   sessionId: string,
-  options: { attempts?: number; intervalMs?: number } = {},
+  options: { attempts?: number; intervalMs?: number; refreshTimeoutMs?: number } = {},
 ): Promise<boolean> {
   const attempts = options.attempts ?? 30;
   const intervalMs = options.intervalMs ?? 100;
+  const refreshTimeoutMs = options.refreshTimeoutMs ?? 400;
   const has = () => Boolean(sessions?.list?.getSnapshot?.()?.byId?.[sessionId]);
   if (has()) return true;
   const pull = async () => {
     try {
-      if (typeof sessions?.refresh === 'function') await sessions.refresh();
+      if (typeof sessions?.refresh === 'function') {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            Promise.resolve(sessions.refresh()),
+            new Promise<void>(resolve => { timer = setTimeout(resolve, refreshTimeoutMs); }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
     } catch {
       // A failed pull is retried below while the push event may still arrive.
     }
@@ -45,6 +56,24 @@ export async function waitForNativeSession(
     if (attempt % 5 === 4) await pull();
   }
   return has();
+}
+
+export function assertStudioSnapshot(value: unknown): StudioData {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('工作区返回的数据为空，请重新加载。');
+  }
+  const data = value as Record<string, unknown>;
+  const arrays = ['roles', 'skills', 'channels', 'creations', 'jobs', 'approvals'];
+  if (arrays.some(key => !Array.isArray(data[key]))) {
+    throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
+  }
+  if (!('mainBot' in data) || (data.mainBot !== null && (typeof data.mainBot !== 'object' || Array.isArray(data.mainBot)))) {
+    throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
+  }
+  if (!('creationDraft' in data) || (data.creationDraft !== null && (typeof data.creationDraft !== 'object' || Array.isArray(data.creationDraft)))) {
+    throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
+  }
+  return data as unknown as StudioData;
 }
 
 export function createClientPlugin(React: any) {
@@ -64,17 +93,21 @@ export function createClientPlugin(React: any) {
     );
   }
 
-  function App(props: any = {}) {
+  function AppInner(props: any = {}) {
     const api = props.__api || defaultApi;
     const [snapshot, setSnapshot] = useState(null as StudioData | null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [busy, setBusy] = useState(false);
-    const busyRef = useRef(false);
+    const pendingCountRef = useRef(0);
+    const taskChainRef = useRef(Promise.resolve());
     const alive = useRef(true);
+    const loadSeq = useRef(0);
+    const openingSession = useRef(false);
     const toastSeq = useRef(0);
     const [toast, setToast] = useState(null as any);
-    const [view, setView] = useState((props.__view || 'main') as ViewKey);
+    const initialView = NAV_ITEMS.some(item => item.key === props.__view) ? props.__view as ViewKey : 'main';
+    const [view, setView] = useState(initialView);
     const scrollRef = useRef(null);
 
     function notify(message: string, kind = 'success') {
@@ -83,16 +116,18 @@ export function createClientPlugin(React: any) {
     }
 
     async function loadInitial() {
+      const sequence = loadSeq.current + 1;
+      loadSeq.current = sequence;
       setLoading(true);
       setLoadError('');
       try {
-        const data = await api.snapshot();
-        if (!alive.current) return;
+        const data = assertStudioSnapshot(await api.snapshot());
+        if (!alive.current || sequence !== loadSeq.current) return;
         setSnapshot(data);
         setLoading(false);
       } catch (error) {
-        if (!alive.current) return;
-        setLoadError(error instanceof Error ? error.message : '无法读取本地工作区。');
+        if (!alive.current || sequence !== loadSeq.current) return;
+        setLoadError(error instanceof Error && error.message ? error.message : '无法读取本地工作区。');
         setLoading(false);
       }
     }
@@ -115,54 +150,69 @@ export function createClientPlugin(React: any) {
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
     }, [view]);
 
-    async function refresh() {
-      if (busyRef.current) return;
-      busyRef.current = true;
-      setBusy(true);
+    async function enqueueTask<T>(task: () => Promise<T>): Promise<T> {
+      pendingCountRef.current += 1;
+      if (alive.current) setBusy(true);
+      const run = taskChainRef.current.then(task, task);
+      taskChainRef.current = run.then(() => undefined, () => undefined);
       try {
-        const data = await api.snapshot();
+        return await run;
+      } finally {
+        pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+        if (alive.current) setBusy(pendingCountRef.current > 0);
+      }
+    }
+
+    async function refresh() {
+      try {
+        const data = await enqueueTask(async () => assertStudioSnapshot(await api.snapshot()));
         if (!alive.current) return;
         setSnapshot(data);
         notify('已刷新本地工作区。', 'info');
       } catch (error) {
-        if (alive.current) notify(error instanceof Error ? error.message : '刷新失败，请稍后重试。', 'error');
-      } finally {
-        busyRef.current = false;
-        if (alive.current) setBusy(false);
+        if (alive.current) notify(error instanceof Error && error.message ? error.message : '刷新失败，请稍后重试。', 'error');
       }
     }
 
     async function runAction(type: string, payload: Record<string, unknown> = {}, successMessage?: string) {
-      if (busyRef.current) return null;
-      busyRef.current = true;
-      setBusy(true);
       try {
-        const response = await api.action(type, payload);
+        const response = await enqueueTask(async () => {
+          const raw = await api.action(type, payload);
+          if (!raw || typeof raw !== 'object' || !('snapshot' in raw)) {
+            throw new Error('本地工作台返回了无法识别的结果，请刷新工作区后重试。');
+          }
+          return { ...(raw as any), snapshot: assertStudioSnapshot((raw as any).snapshot) } as any;
+        });
         if (!alive.current) return response;
         setSnapshot(response.snapshot);
         if (successMessage) notify(successMessage, 'success');
         return response;
       } catch (error) {
-        if (alive.current) notify(error instanceof Error ? error.message : '操作失败，请稍后重试。', 'error');
+        if (alive.current) notify(error instanceof Error && error.message ? error.message : '操作失败，请稍后重试。', 'error');
         return null;
-      } finally {
-        busyRef.current = false;
-        if (alive.current) setBusy(false);
       }
     }
 
     async function openSession(sessionId: string) {
       const opener = props.__openSession || openSessionImpl;
       if (!opener) {
-        notify('当前环境无法打开 DSH 会话，请稍后从「创作记录」重试。', 'error');
+        notify('当前环境无法打开 DSH 会话，请稍后重试。', 'error');
         return false;
       }
+      if (openingSession.current) {
+        notify('正在打开 DSH 会话，请稍候。', 'info');
+        return false;
+      }
+      openingSession.current = true;
+      notify('正在打开 DSH 会话…', 'info');
       try {
         await opener(sessionId);
         return true;
       } catch (error) {
         notify(error instanceof Error ? error.message : '打开 DSH 会话失败，请稍后重试。', 'error');
         return false;
+      } finally {
+        openingSession.current = false;
       }
     }
 
@@ -187,26 +237,31 @@ export function createClientPlugin(React: any) {
             snapshot={snapshot}
             runAction={runAction}
             onOpenSession={openSession}
+            busy={busy}
           />
         );
       } else if (view === 'main') {
-        page = <main.MainPage snapshot={snapshot} runAction={runAction} onOpenSession={openSession} />;
+        page = <main.MainPage snapshot={snapshot} runAction={runAction} onOpenSession={openSession} busy={busy} />;
       } else if (view === 'roles') {
-        page = <studio.RolesPage snapshot={snapshot} runAction={runAction} />;
+        page = <studio.RolesPage snapshot={snapshot} runAction={runAction} busy={busy} />;
       } else if (view === 'skills') {
         page = (
           <studio.SkillsPage
             snapshot={snapshot}
             runAction={runAction}
             onOpenSession={openSession}
+            busy={busy}
           />
         );
       } else if (view === 'platforms') {
-        page = <studio.PlatformsPage snapshot={snapshot} runAction={runAction} />;
+        page = <studio.PlatformsPage snapshot={snapshot} runAction={runAction} busy={busy} />;
+      } else {
+        page = <main.MainPage snapshot={snapshot} runAction={runAction} onOpenSession={openSession} busy={busy} />;
       }
     }
 
     const toastIcon = toast?.kind === 'error' ? 'alert' : toast?.kind === 'success' ? 'check' : 'info';
+    const errorText = (error: unknown) => error instanceof Error && error.message ? error.message : '页面渲染时发生未知错误。';
 
     return (
       <div className="cs-shell">
@@ -248,13 +303,31 @@ export function createClientPlugin(React: any) {
             <div className="cs-main">
               <header className="cs-topbar">
                 <div className="cs-topMeta">
-                  {busy ? <span className="cs-metaText">处理中…</span> : null}
+                  {busy ? <span className="cs-metaText" role="status" aria-live="polite">处理中…</span> : null}
                   <button type="button" className="cs-refreshBtn" onClick={refresh} aria-label="刷新工作区" title="刷新工作区" disabled={busy}>
                     <Icon name="refresh" size={16} />
                   </button>
                 </div>
               </header>
-              <div className="cs-scroll" ref={scrollRef}>{page}</div>
+              <div className="cs-scroll" ref={scrollRef}>
+                <core.ErrorBoundary
+                  resetKey={view}
+                  fallback={(error: unknown, reset: () => void) => (
+                    <div className="cs-loadError" role="alert" style={{ margin: '72px auto', padding: '0 24px' }}>
+                      <div className="cs-emptyIcon" style={{ margin: '0 auto 13px' }}><Icon name="alert" size={21} /></div>
+                      <div className="cs-loadingTitle">当前页面暂时无法显示</div>
+                      <div className="cs-loadingText" style={{ marginTop: 7 }}>{errorText(error)}</div>
+                      <div className="cs-loadingText" style={{ marginTop: 7 }}>可以切换到其他页面继续操作，或重试当前页面。</div>
+                      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 16 }}>
+                        <Button icon="refresh" iconSize={15} onClick={reset}>重试当前页面</Button>
+                        <Button variant="primary" icon="refresh" iconSize={15} onClick={props.__reload}>重新加载页面</Button>
+                      </div>
+                    </div>
+                  )}
+                >
+                  {page}
+                </core.ErrorBoundary>
+              </div>
             </div>
           </>
         ) : (
@@ -283,6 +356,40 @@ export function createClientPlugin(React: any) {
           </div>
         ) : null}
       </div>
+    );
+  }
+
+  function App(props: any = {}) {
+    const reloadPage = () => {
+      if (typeof props.__reload === 'function') {
+        props.__reload();
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+        window.location.reload();
+      }
+    };
+    return (
+      <core.ErrorBoundary
+        fallback={(error: unknown, reset: () => void) => (
+          <div className="cs-shell">
+            <style>{STUDIO_CSS}</style>
+            <div className="cs-loadingScreen" role="alert">
+              <div className="cs-loadError">
+                <div className="cs-emptyIcon" style={{ margin: '0 auto 13px' }}><Icon name="alert" size={21} /></div>
+                <div className="cs-loadingTitle">雕龙阁页面暂时无法显示</div>
+                <div className="cs-loadingText" style={{ marginTop: 7 }}>{error instanceof Error && error.message ? error.message : '页面渲染时发生未知错误。'}</div>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 16 }}>
+                  <Button icon="refresh" iconSize={15} onClick={reset}>重试显示</Button>
+                  <Button variant="primary" icon="refresh" iconSize={15} onClick={reloadPage}>重新加载页面</Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      >
+        <AppInner {...props} __reload={reloadPage} />
+      </core.ErrorBoundary>
     );
   }
 

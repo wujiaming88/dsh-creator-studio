@@ -295,6 +295,38 @@ export function createUiKit(React: any) {
     return <div className={cx('cs-inlineLoading', className)} role="status"><Spinner size={22} /> {label}</div>;
   }
 
+  /**
+   * Render boundary for both the shell and the active page. A render error in
+   * one page must never leave the DSH plugin slot blank: the fallback stays in
+   * the warm-paper shell and offers retry / reload actions.
+   */
+  class RenderBoundary extends React.Component {
+    state: { error: unknown } = { error: null };
+
+    static getDerivedStateFromError(error: unknown) {
+      return { error };
+    }
+
+    componentDidUpdate(previous: any) {
+      if (previous.resetKey !== this.props.resetKey && this.state.error) {
+        this.setState({ error: null });
+      }
+    }
+
+    render() {
+      if (this.state.error) {
+        return typeof this.props.fallback === 'function'
+          ? this.props.fallback(this.state.error, () => this.setState({ error: null }))
+          : null;
+      }
+      return this.props.children;
+    }
+  }
+
+  function ErrorBoundary({ children, fallback, resetKey }: any) {
+    return React.createElement(RenderBoundary, { fallback, resetKey }, children);
+  }
+
   /** 空态：可给 icon + title + description；inline 用于弹窗内部，children 放附加说明。 */
   function EmptyState({ icon, title, description, inline = false, className, children }: any) {
     return (
@@ -333,6 +365,7 @@ export function createUiKit(React: any) {
     onSubmit,
     wide = false,
     initialFocusSelector,
+    busy = false,
   }: any) {
     const Part: any = kind === 'alert' ? RadixAlertDialog : RadixDialog;
     const hostRef = useRef(null);
@@ -341,6 +374,8 @@ export function createUiKit(React: any) {
     const [container, setContainer] = useState(null);
     const closeRef = useRef(onClose);
     closeRef.current = onClose;
+    const busyRef = useRef(Boolean(busy));
+    busyRef.current = Boolean(busy);
 
     useLayoutEffect(() => {
       setContainer(hostRef.current);
@@ -378,11 +413,11 @@ export function createUiKit(React: any) {
     return (
       <div ref={hostRef} className="cs-modalHost" style={{ display: 'contents' }}>
         {container ? (
-          <Part.Root open onOpenChange={(open: boolean) => { if (!open) closeRef.current?.(); }}>
+          <Part.Root open onOpenChange={(open: boolean) => { if (!open && !busyRef.current) closeRef.current?.(); }}>
             <Part.Portal container={container}>
               <Part.Overlay
                 className="cs-modalBackdrop"
-                onMouseDown={(event: any) => { if (event.target === event.currentTarget) closeRef.current?.(); }}
+                onMouseDown={(event: any) => { if (event.target === event.currentTarget && !busyRef.current) closeRef.current?.(); }}
               >
                 <Part.Content
                   ref={contentRef}
@@ -403,7 +438,7 @@ export function createUiKit(React: any) {
                         </Part.Description>
                       ) : null}
                     </div>
-                    <IconButton icon="close" label="关闭" iconSize={17} className="cs-modalClose" onClick={onClose} />
+                    <IconButton icon="close" label="关闭" iconSize={17} className="cs-modalClose" onClick={onClose} disabled={busy} />
                   </div>
                   {onSubmit ? (
                     <form
@@ -430,18 +465,19 @@ export function createUiKit(React: any) {
   }
 
   /** 删除 / 不可恢复动作的统一确认弹窗。点击确认不会自动关闭，由调用方的写结果决定。 */
-  function ConfirmDialog({ title, message, confirmLabel = '确认删除', onCancel, onConfirm }: any) {
+  function ConfirmDialog({ title, message, confirmLabel = '确认删除', onCancel, onConfirm, busy = false, busyLabel = '处理中…' }: any) {
     return (
       <ModalFrame
         kind="alert"
         title={title}
         description={<p className="cs-confirmText">{message}</p>}
         onClose={onCancel}
+        busy={busy}
         initialFocusSelector="[data-cs-confirm-cancel]"
         footer={(
           <>
-            <Button data-cs-confirm-cancel="" onClick={onCancel}>取消</Button>
-            <Button variant="danger" onClick={onConfirm}>{confirmLabel}</Button>
+            <Button data-cs-confirm-cancel="" onClick={onCancel} disabled={busy}>取消</Button>
+            <Button variant="danger" onClick={onConfirm} loading={busy} loadingLabel={busyLabel} disabled={busy}>{confirmLabel}</Button>
           </>
         )}
       />
@@ -471,6 +507,7 @@ export function createUiKit(React: any) {
     Notice,
     InlineError,
     InlineLoading,
+    ErrorBoundary,
     EmptyState,
     SectionHeader,
     Modal,

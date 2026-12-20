@@ -1,6 +1,15 @@
-# 测试与验证（v0.10.0）
+# 测试与验证（v0.10.1）
 
-> 本文记录 v0.10.0 架构迁移后的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0.10.0 manifest](screenshots/v010-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；旧原型（自研记忆 / `studio.json` v9）的验证记录不再作为当前证据。
+> 本文记录 v0.10.1 交互可靠性补丁及 v0.10.0 架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前 manifest](screenshots/v010-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；旧原型（自研记忆 / `studio.json` v9）的验证记录不再作为当前证据。
+
+## v0.10.1 交互可靠性补丁（2026-12-20，当前）
+
+- **白屏根因与修复：** 客户端 esbuild 曾将 `radix-ui` 及其依赖的 `react@19.3.1` 打包进 `dist/client.js`，与 DSH 宿主 `factory(require)` 传入的 React 成为两份实例；Radix Dialog / AlertDialog / Switch 首次渲染即抛错，插件区域白屏。修复为 external `react` / `react-dom` / `react/jsx-runtime`，由宿主 React 创建插件；`dist/client.js` 中不再包含打包的 React。`test/client-bootstrap.test.ts` 直接执行构建产物并通过宿主模块解析，真实渲染并打开 New Bot Dialog；`grep -c "node_modules/.pnpm/react@" dist/client.js` 为 0。
+- **交互加固：** `src/client/api.ts` 对 snapshot（10 秒）、普通动作（120 秒）与 `skill.compare`（600 秒）设置超时并 abort，超时覆盖响应体读取；`factory.tsx` 增加输入 snapshot 结构校验、动作串行队列、加载序列防迟到覆盖、页面与壳层 ErrorBoundary、会话打开防重入与 refresh 超时；页面动作在成功 / 失败 / 超时后都会复位 busy，Modal / ConfirmDialog / 表单在请求中锁定，失败不误关确认框，双击不会重复启动任务或打开会话。
+- **新增回归测试：** `test/client-resilience.test.tsx` 12 tests（页面与壳层错误边界、坏 snapshot、超时重试、Modal busy 禁止 Esc / 遮罩 / 关闭、ConfirmDialog 请求态、上传期间锁字段、删除失败确认框保留、会话打开期间 loading 与防重入、迟到响应忽略、空归档筛选）；`test/api-client.test.ts` 新增超时 / abort / 响应体挂起 / 默认 fetch 测试；`test/client-bootstrap.test.ts` 新增 refresh 永不返回时有限时间失败测试。旧断言按新的错误提示与 snapshot AbortSignal 更新。
+- **实测结果：** `pnpm verify` **exit 0**；**37 test files / 398 tests 全部通过**。覆盖率 Statements **97.09%** / Branches **90.05%** / Functions **97.64%** / Lines **98.69%**（门槛 95/90/95/98，未放宽阈值）；Promptfoo 15/15 cases、61 assertions passed；bench 见本轮 verify 输出。
+- **真实窗口：** 临时候选包 `.releases/_tmp/v0101-interaction2/wujiaming88-dsh-creator-studio-0.10.0.tgz`（SHA-256 `895a49525b4ba847c9c26629c1d221e7c33069517db8e5041f374c8b2318c995`）安装后，逐页点击主 Bot / 创作 / Bot / Skill / 平台；真实打开主 Bot「模型」、新建 Bot、上传 Skill、A/B（含 Switch 切换）、平台新建 / 编辑、保存草稿、归档记录删除确认框，并完成临时 Bot / 平台的新建、编辑、删除与 Skill 发布 / 回滚，均有 toast / loading / 状态反馈，无白屏。证据与逐页判定见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)，新增四张真实截图在 `v010-manifest.json`。
+- **范围限制：** 本轮真实窗口未注入网络失败，失败 / 超时 / 错误边界由 jsdom 回归覆盖；真实模型 A/B 对比与创建新主 Bot 会话会付费，未在本轮重新调用；使用归档的既有主 Bot 状态复核「模型」弹窗与「继续对话」后已恢复 fresh seed。锁屏期间 CUA 返回 `SESSION_LOCKED`，请用户解锁后重新读取状态继续，最终验收通过。
 
 ## 1. 一键验证
 
@@ -19,7 +28,7 @@ pnpm verify
 
 单独使用：`pnpm test`（不强制 coverage）、`pnpm design:check`、`pnpm eval:promptfoo`。**不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿**：lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%。
 
-### 2026-12-20 实测（本轮最终）
+### 2026-12-20 实测（v0.10.0 架构迁移基线）
 
 - `pnpm verify` **exit 0**。
 - **36 test files / 383 tests 全部通过**。

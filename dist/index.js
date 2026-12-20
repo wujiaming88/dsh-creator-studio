@@ -700,6 +700,25 @@ function createDshAgentSessionBridge(services, options) {
   if (!agents || typeof agents.create !== "function" || !agentPresets || typeof agentPresets.resolve !== "function" || typeof agentPresets.mount !== "function") return null;
   const clock = options.now ?? Date.now;
   const live = /* @__PURE__ */ new Map();
+  function defaultModelRoute() {
+    let selection;
+    try {
+      selection = typeof services.agentDefaultModel?.currentSelection === "function" ? services.agentDefaultModel.currentSelection() : void 0;
+    } catch (error) {
+      throw new AgentSessionError(`\u65E0\u6CD5\u8BFB\u53D6 DSH \u9ED8\u8BA4\u6A21\u578B\uFF1A${errorMessage(error)}`, "MODEL_UNAVAILABLE");
+    }
+    const provider = typeof selection?.provider === "string" ? selection.provider.trim() : "";
+    const model = typeof selection?.model === "string" ? selection.model.trim() : "";
+    if (!provider || !model) {
+      throw new AgentSessionError("DSH \u672A\u914D\u7F6E\u9ED8\u8BA4\u6A21\u578B\u3002\u8BF7\u5148\u5728 DSH \u8BBE\u7F6E\u4E2D\u9009\u62E9\u9ED8\u8BA4\u6A21\u578B\uFF0C\u6216\u4E3A\u8FD9\u4E2A Bot \u914D\u7F6E\u6A21\u578B\u3002", "MODEL_UNAVAILABLE");
+    }
+    const reasoningEffort = typeof selection?.reasoningEffort === "string" ? selection.reasoningEffort.trim() : "";
+    return { provider, model, ...reasoningEffort ? { reasoningEffort } : {} };
+  }
+  function resolvedAgentOptions(route, extras = {}) {
+    const selected = route.provider && route.model ? route : defaultModelRoute();
+    return agentOptionsFor(selected, extras);
+  }
   async function promptContent(userText, attachments) {
     const content = [{ type: "text", text: userText }];
     for (const attachment of attachments ?? []) {
@@ -745,6 +764,7 @@ function createDshAgentSessionBridge(services, options) {
   }
   async function launchNative(input) {
     const presetId = await resolvePreset(input.agentPreset);
+    const agentOptions = resolvedAgentOptions(input);
     const requestedId = `creator-studio-${randomUUID()}`;
     const cwd = await makeWorkingDirectory(requestedId);
     let userText = input.userText;
@@ -762,7 +782,6 @@ function createDshAgentSessionBridge(services, options) {
     const content = await promptContent(userText, input.attachments);
     let handle = null;
     try {
-      const agentOptions = agentOptionsFor(input);
       handle = await agents.create({
         sessionId: requestedId,
         meta: { cwd, agentPreset: presetId },
@@ -809,11 +828,11 @@ function createDshAgentSessionBridge(services, options) {
     async run(call) {
       const started = clock();
       const presetId = await resolvePreset(call.agentPreset);
+      const agentOptions = resolvedAgentOptions(call, { maxTokens: call.maxTokens });
       const requestedId = `creator-studio-${randomUUID()}`;
       const cwd = await makeWorkingDirectory(requestedId);
       let handle = null;
       try {
-        const agentOptions = agentOptionsFor(call, { maxTokens: call.maxTokens });
         handle = await agents.create({
           sessionId: requestedId,
           meta: { cwd, agentPreset: presetId },
@@ -3586,6 +3605,7 @@ function apply(ctx, rawConfig = {}) {
   const get = (service) => typeof ctx.get === "function" ? ctx.get(service) : void 0;
   const agents = get("agents");
   const agentPresets = get("agentPresets");
+  const agentDefaultModel = get("agentDefaultModel");
   const sessionTitle = get("sessionTitle");
   const attachments = createDshAttachmentBridge(get("attachments"));
   const rootDir = configuredRoot(config);
@@ -3593,7 +3613,7 @@ function apply(ctx, rawConfig = {}) {
   const engine = new StudioEngine({
     rootDir,
     llm,
-    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, sessionTitle, attachments }, { rootDir }),
+    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, agentDefaultModel, sessionTitle, attachments }, { rootDir }),
     execution: createDshExecutionBridge(agentPresets),
     attachments
   });

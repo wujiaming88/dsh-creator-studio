@@ -131,6 +131,7 @@ describe('host plugin entry', () => {
         agents: [{ id: 'writer', name: '写作 Agent', isDefault: true }],
       });
       expect(get).toHaveBeenCalledWith('agentPresets');
+      expect(get).toHaveBeenCalledWith('agentDefaultModel');
       expect(get).toHaveBeenCalledWith('llm');
       expect(get).toHaveBeenCalledWith('tools');
       expect(get).toHaveBeenCalledWith('sessionTitle');

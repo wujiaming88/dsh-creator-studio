@@ -1,8 +1,8 @@
 ---
-version: 0.9.0
+version: 0.9.1
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.9.0 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），v0.6.2 优化任务书生成 prompt，v0.7.0 接入 DSH 原生 Skill 挂载，v0.7.1 补全验证文档，v0.8.0 增加四个内置生成 Skill 与 DSH 原生媒体工具，v0.9.0 把模型与推理等级配置收进 Bot 编辑弹窗、卡片显示模型摘要、移除全局配置入口（视觉基线保持暖纸与墨绿）。规范以 src/client/styles.ts 的运行时 token 为准。"
-reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.7.1 validation records only; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings"
+description: "雕龙阁（Creator Studio）v0.9.1 的视觉规范：暖纸与墨绿。保留 220px 暖炭侧栏与骨白网格画布，以可读的衬线标题、浅纸卡片、10px 控件圆角、单一墨绿强调色与全浅色弹窗重建层级；v0.6.1 把控件固化为 src/client/ui-kit.tsx 的共享 UI kit（见 docs/COMPONENTS.md），v0.6.2 优化任务书生成 prompt，v0.7.0 接入 DSH 原生 Skill 挂载，v0.7.1 补全验证文档，v0.8.0 增加四个内置生成 Skill 与 DSH 原生媒体工具，v0.9.0 把模型与推理等级配置收进 Bot 编辑弹窗、卡片显示模型摘要、移除全局配置入口；v0.9.1 仅修复默认模型解析，视觉不变（视觉基线保持暖纸与墨绿）。规范以 src/client/styles.ts 的运行时 token 为准。"
+reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.7.1 validation records only; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.9.1 default-model resolution fix, visual baseline unchanged"
 
 colors:
   canvas: "#edece4"
@@ -118,9 +118,9 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.9.0（暖纸与墨绿）
+# 雕龙阁 Design System · v0.9.1（暖纸与墨绿）
 
-> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，随后 v0.6.1 固化 UI kit、v0.6.2 重写任务书生成 prompt、v0.7.0 接入 DSH 原生 Skill 挂载、v0.7.1 补全验证记录、v0.8.0 新增四个内置生成 Skill 与 DSH 原生媒体工具。v0.9.0 保持同一视觉系统，把模型与推理等级配置从全局「配置」页收进 Bot 编辑弹窗，Bot 卡显示模型摘要；数据升级为 v8（`StudioData.version = 8`），后端两段式授权语义保持。页面视觉证据以 `docs/UI-ACCEPTANCE.md` 的 v0.9 manifest 为准；v0.6 / v0.8 截图保留为历史基线。
+> 本版由用户对 v0.5 创作页「布局太乱、一点美感没有」的反馈驱动。完整审计、优先级与取舍见 [docs/UX-REVIEW.md](docs/UX-REVIEW.md)。v0.6 是界面与设计系统改版，随后 v0.6.1 固化 UI kit、v0.6.2 重写任务书生成 prompt、v0.7.0 接入 DSH 原生 Skill 挂载、v0.7.1 补全验证记录、v0.8.0 新增四个内置生成 Skill 与 DSH 原生媒体工具。v0.9.0 保持同一视觉系统，把模型与推理等级配置从全局「配置」页收进 Bot 编辑弹窗，Bot 卡显示模型摘要；数据升级为 v8（`StudioData.version = 8`），后端两段式授权语义保持。v0.9.1 只修复真实 DSH 会话的默认模型解析（`agentDefaultModel` 显式传入），不改界面、数据或视觉；页面视觉证据仍以 `docs/UI-ACCEPTANCE.md` 的 v0.9 manifest 为准，v0.6 / v0.8 截图保留为历史基线。
 
 ## 01 / Visual Theme & Atmosphere
 
@@ -277,7 +277,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 - 运行时 token 只在 `.cs-shell` 顶部；`--cs-font-display` 用于衬线标题，`--cs-font-ui` 用于正文；v0.6 全站覆盖层在 `styles.ts` 末尾 `/* v0.6 — warm paper & moss ink */`，带 `.cs-shell` 前缀确保覆盖历史规则，旧层暂留作回滚信息、不再新增。
 - 新 UI 必须同时有空态、加载态、错误态、禁用态、键盘 focus 与 `aria-label` / `title`；修改交互同步 jsdom 测试与真实 DSH 窗口截图。不要把「写了 CSS」当完成。
 - Agent 写回工具：`creator_studio_brief_save` / `creator_studio_skill_save` / `creator_studio_execution_complete`；媒体生成走四个 `creator_studio_*_generate` 工具（产物在会话 `outputs/`）；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；所有 Studio 状态只经 `StudioEngine.dispatch`。
-- 任何「页面完成」结论必须引用 UI-ACCEPTANCE 中的截图、manifest 哈希与逐页判定。v0.5.0 tag 的 `v05-create.png` 内容误拍已在 UX-REVIEW 记录；`v06-*` / `v08-*` 保留为历史基线，当前 v0.9.0 的 Bot / Skill / 创作 / 平台当前态由 `v09-manifest.json` 登记。
+- 任何「页面完成」结论必须引用 UI-ACCEPTANCE 中的截图、manifest 哈希与逐页判定。v0.5.0 tag 的 `v05-create.png` 内容误拍已在 UX-REVIEW 记录；`v06-*` / `v08-*` 保留为历史基线，v0.9.0 引入并在 v0.9.1 沿用的 Bot / Skill / 创作 / 平台当前态由 `v09-manifest.json` 登记。
 
 ### 快速令牌
 

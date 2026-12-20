@@ -51,6 +51,7 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const get = (service: string) => (typeof ctx.get === 'function' ? ctx.get(service) : undefined);
   const agents = get('agents');
   const agentPresets = get('agentPresets');
+  const agentDefaultModel = get('agentDefaultModel');
   const sessionTitle = get('sessionTitle');
   const attachments = createDshAttachmentBridge(get('attachments'));
   const rootDir = configuredRoot(config);
@@ -58,7 +59,7 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const engine = new StudioEngine({
     rootDir,
     llm,
-    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, sessionTitle, attachments }, { rootDir }),
+    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, agentDefaultModel, sessionTitle, attachments }, { rootDir }),
     execution: createDshExecutionBridge(agentPresets),
     attachments,
   });

@@ -2,13 +2,15 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2` · 数据结构 v8 · v0.9.0。
+适配 DSH `0.3.0-rc.2` · 数据结构 v8 · v0.9.1。
 
 v0.5.0 把「生成任务书」扩成覆盖创作全生命周期的入口：附件随任务书与执行会话复用，平台与配置拆开，Skill 支持上传，创作记录可保存草稿、标记完成、重新打开、归档、恢复、复用与删除。v0.6.0 不改功能与数据模型，而是响应用户对创作页「布局太乱、一点美感没有」的反馈做 **UX/UI 全局改版**：暖纸与墨绿设计系统、衬线标题、浅纸卡与浅色弹窗、统一控件几何；创作页把待确认任务书与新创作 composer 做成互斥视图，一屏只做一个主任务；`Bot` / `平台` 控件标签重新可见；Bot / 平台卡改为两列可读纸卡，Skill 详情与记录区重新分层。审计与取舍见 [UX / UI 全局审计](docs/UX-REVIEW.md)。v0.6.1 不改功能、数据或视觉基线，把 v0.6 的按钮、表单、分段切换、提示、空态、卡片与弹窗固化为共享 **UI kit**，供后续页面直接复用；组件 API 与扩展规范见 [组件与控件复用规范](docs/COMPONENTS.md)。v0.6.2 不改界面、数据或动作，只优化任务书生成的 Host prompt：围绕一个核心判断组织可执行的任务书，按任务复杂度合并章节、一般约 800–1600 个中文字；正文不重复标题、不照抄 Skill 或平台规则，修改时只改相关部分并重新保存。v0.7.0 仍不改界面、数据或动作，只把 Bot 绑定的 stable Skill 在任务书 / 执行会话启动时挂载为 DSH 原生 project Skills：stable 文件夹写入该会话 cwd 的 `.dsh/skills/<slug>/`，由 DSH 原生 catalog 与 `skill` 工具按需加载完整内容，首条消息只列绑定名称与加载要求；所选 preset 不带原生 Skill 插件或挂载失败时回退到原来的 stable 全文注入。不做使用回执或硬门禁。v0.7.1 仅补全真实执行、真实 DSH 进程重启恢复与 `minimal` preset 回退的验证记录，不改运行时行为、界面、数据或操作方式。
 
 v0.8.0 把任务书从「长 prompt」变成可读的 Markdown 文件：确认后的任务书写入数据目录 `briefs/<creationId>.md`，执行会话首条消息只给绝对路径、要求完整读完并直接执行；新增 `creator_studio_execution_complete` 让执行 Agent 在全部交付物完成并自检后标记完成。新增四个内置生成 Skill（`image-generation` / `video-generation` / `audio-generation` / `3d-generation`）作为基础能力始终进入任务书与执行会话：Skill 只负责方法、提示词与验收，真正调用模型由 DSH 原生 Host 工具 `creator_studio_image_generate` / `creator_studio_video_generate` / `creator_studio_audio_generate` / `creator_studio_3d_generate` 完成。工具从 **DSH 模型目录**解析已配置的 Ark 生成模型（Seedream 5.5、Seedance 2.5 flash、Seed-Audio 1.5、Seed3D 2.0），经 **DSH 凭据服务**取 `ARK_API_KEY`，把产物下载到当前会话工作目录；不搬运独立 Python CLI，也不让模型读取密钥。已有 v7 数据会在加载时补齐四个内置 Skill，不丢失原有 Bot / Skill / 平台 / 记录。界面与数据模型不变。
 
 v0.9.0 把模型与推理等级配置收进**每个 Bot**：Bot 编辑弹窗可选模型服务、模型与推理等级，该 Bot 的**任务书会话**和**执行会话**都使用这套配置；不配置模型时跟随 DSH 的默认模型与默认推理等级。全局「配置」页与 `settings.textModel` 移除；Skill 创作、迭代与 A/B 评审统一使用 DSH 默认模型。已有 v7 数据首次加载时一次性升级为 v8：旧的全局文本模型复制到每个 Bot 的 `model`，随后移除 `settings` 并写回；原始 Bot / Skill / 平台 / 记录保留，旧数据无模型时 Bot 跟随 DSH 默认。v8 结构、迁移与真实推理等级验证见 [实现说明](docs/IMPLEMENTATION.md) 与 [测试说明](docs/TESTING.md)。
+
+v0.9.1 修复 v0.9.0 在真实 DSH 会话中暴露的默认模型解析问题：DSH 创建 Agent 时必须收到显式的 provider / model。Bot 未配置模型以及 Skill 创作、迭代与 A/B 现在会在启动时读取 DSH 当前的 `agentDefaultModel` 选择（provider、model 与可选 reasoningEffort）并传入；Bot 显式配置仍按自己的 route 传入。界面、数据结构 v8 与 v7→v8 迁移不变；真实验证记录见 [测试说明](docs/TESTING.md) 与 [UI 验收记录](docs/UI-ACCEPTANCE.md)。
 
 ![雕龙阁：v0.9.0 创作页](docs/screenshots/v09-create.png)
 

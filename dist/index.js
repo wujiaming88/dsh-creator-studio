@@ -685,6 +685,16 @@ function titleForBrief(role, idea) {
 function titleForExecution(role, title) {
   return `${role.name} \xB7 \u6267\u884C \xB7 ${shorten(title.trim())}`;
 }
+function agentOptionsFor(route, extras = {}) {
+  const options = {};
+  if (route.provider && route.model) {
+    options.provider = route.provider;
+    options.model = route.model;
+    if (route.reasoningEffort) options.reasoningEffort = route.reasoningEffort;
+  }
+  if (extras.maxTokens) options.maxTokens = extras.maxTokens;
+  return Object.keys(options).length ? options : void 0;
+}
 function createDshAgentSessionBridge(services, options) {
   const { agents, agentPresets, sessionTitle } = services;
   if (!agents || typeof agents.create !== "function" || !agentPresets || typeof agentPresets.resolve !== "function" || typeof agentPresets.mount !== "function") return null;
@@ -752,10 +762,11 @@ function createDshAgentSessionBridge(services, options) {
     const content = await promptContent(userText, input.attachments);
     let handle = null;
     try {
+      const agentOptions = agentOptionsFor(input);
       handle = await agents.create({
         sessionId: requestedId,
         meta: { cwd, agentPreset: presetId },
-        agentOptions: { provider: input.provider, model: input.model },
+        ...agentOptions ? { agentOptions } : {},
         setup: async (agentCtx) => {
           await agentPresets.mount(agentCtx, presetId);
           const systemPrompt = agentCtx.get?.("systemPrompt") ?? agentCtx.systemPrompt;
@@ -802,10 +813,11 @@ function createDshAgentSessionBridge(services, options) {
       const cwd = await makeWorkingDirectory(requestedId);
       let handle = null;
       try {
+        const agentOptions = agentOptionsFor(call, { maxTokens: call.maxTokens });
         handle = await agents.create({
           sessionId: requestedId,
           meta: { cwd, agentPreset: presetId },
-          agentOptions: { provider: call.provider, model: call.model, ...call.maxTokens ? { maxTokens: call.maxTokens } : {} },
+          ...agentOptions ? { agentOptions } : {},
           setup: async (agentCtx) => {
             await agentPresets.mount(agentCtx, presetId);
             const systemPrompt = agentCtx.get?.("systemPrompt") ?? agentCtx.systemPrompt;
@@ -867,8 +879,9 @@ function createDshAgentSessionBridge(services, options) {
     async launchBrief(call) {
       return launchNative({
         agentPreset: call.agentPreset,
-        provider: call.provider,
-        model: call.model,
+        ...call.provider ? { provider: call.provider } : {},
+        ...call.model ? { model: call.model } : {},
+        ...call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {},
         systemText: buildBriefSystemPrompt(),
         userText: buildBriefPrompt(call),
         ...call.skills.length ? { nativeUserText: buildBriefPrompt(call, { nativeSkills: true }), nativeSkills: call.skills } : {},
@@ -885,8 +898,9 @@ function createDshAgentSessionBridge(services, options) {
       const promptInput = { briefFile: call.briefFile, ...call.attachments?.length ? { attachments: call.attachments } : {} };
       return launchNative({
         agentPreset: call.agentPreset,
-        provider: call.provider,
-        model: call.model,
+        ...call.provider ? { provider: call.provider } : {},
+        ...call.model ? { model: call.model } : {},
+        ...call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {},
         systemText,
         userText: buildExecutionFallbackPrompt(call),
         mountedUserText: buildExecutionPrompt(promptInput, { skillFilesAvailable: true }),
@@ -901,8 +915,6 @@ function createDshAgentSessionBridge(services, options) {
       const instructions = buildSkillAuthoringSystemPrompt(call.skill);
       return launchNative({
         agentPreset: call.agentPreset,
-        provider: call.provider,
-        model: call.model,
         systemText: instructions,
         userText: `${buildSkillAuthoringPrompt({ ...call.skill ? { skill: call.skill } : {} })}
 
@@ -1250,6 +1262,7 @@ function domainRole(id, name2, description, instructions, now) {
     skillIds: [...ALL_SKILLS],
     revision: 1,
     updatedAt: now,
+    model: null,
     execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
   };
 }
@@ -1303,11 +1316,10 @@ function builtinRoles(now) {
 }
 function createSeedData(now, _makeId) {
   return {
-    version: 7,
+    version: 8,
     roles: builtinRoles(now),
     skills: [...builtinSkills(now), ...builtinGenerationSkills(now)],
     channels: builtinChannels(now),
-    settings: { textModel: null },
     creations: [],
     creationDraft: null
   };
@@ -1362,11 +1374,16 @@ function validSkillFiles(value) {
     return Boolean(item) && typeof item.path === "string" && typeof item.content === "string";
   });
 }
-function validRole(value) {
+function validModelSelection(value) {
+  const item = recordShape(value);
+  if (!item) return false;
+  return typeof item.provider === "string" && item.provider.length > 0 && typeof item.model === "string" && item.model.length > 0 && typeof item.label === "string" && (item.reasoningEffort === void 0 || typeof item.reasoningEffort === "string") && (item.reasoningLabel === void 0 || typeof item.reasoningLabel === "string");
+}
+function validRole(value, requireModel = true) {
   const item = recordShape(value);
   if (!item) return false;
   const execution = recordShape(item.execution);
-  return typeof item.id === "string" && typeof item.name === "string" && typeof item.description === "string" && typeof item.instructions === "string" && Array.isArray(item.skillIds) && item.skillIds.every((id) => typeof id === "string") && typeof item.revision === "number" && typeof item.updatedAt === "string" && Boolean(execution) && typeof execution.environmentId === "string" && (execution.agentId === null || typeof execution.agentId === "string");
+  return typeof item.id === "string" && typeof item.name === "string" && typeof item.description === "string" && typeof item.instructions === "string" && Array.isArray(item.skillIds) && item.skillIds.every((id) => typeof id === "string") && typeof item.revision === "number" && typeof item.updatedAt === "string" && Boolean(execution) && typeof execution.environmentId === "string" && (execution.agentId === null || typeof execution.agentId === "string") && (!requireModel || item.model === null || validModelSelection(item.model));
 }
 function validChannel(value) {
   const item = recordShape(value);
@@ -1406,9 +1423,45 @@ function validCreation(value) {
 function isStudioData(value) {
   const item = recordShape(value);
   if (!item) return false;
+  return item.version === 8 && Array.isArray(item.roles) && item.roles.every((role) => validRole(role, true)) && Array.isArray(item.skills) && item.skills.every(validSkill) && Array.isArray(item.channels) && item.channels.every(validChannel) && Array.isArray(item.creations) && item.creations.every(validCreation) && (item.creationDraft === null || validCreationDraft(item.creationDraft));
+}
+function isLegacyV7Data(value) {
+  const item = recordShape(value);
+  if (!item) return false;
   const settings = recordShape(item.settings);
   const textModel = settings && settings.textModel !== null ? recordShape(settings.textModel) : null;
-  return item.version === 7 && Array.isArray(item.roles) && item.roles.every(validRole) && Array.isArray(item.skills) && item.skills.every(validSkill) && Array.isArray(item.channels) && item.channels.every(validChannel) && Array.isArray(item.creations) && item.creations.every(validCreation) && (item.creationDraft === null || validCreationDraft(item.creationDraft)) && Boolean(settings) && (settings.textModel === null || Boolean(textModel) && typeof textModel.provider === "string" && typeof textModel.model === "string" && typeof textModel.label === "string");
+  return item.version === 7 && Array.isArray(item.roles) && item.roles.every((role) => validRole(role, false)) && Array.isArray(item.skills) && item.skills.every(validSkill) && Array.isArray(item.channels) && item.channels.every(validChannel) && Array.isArray(item.creations) && item.creations.every(validCreation) && (item.creationDraft === null || validCreationDraft(item.creationDraft)) && Boolean(settings) && (settings.textModel === null || Boolean(textModel) && typeof textModel.provider === "string" && typeof textModel.model === "string" && typeof textModel.label === "string");
+}
+function upgradeLegacyV7(value) {
+  if (!isLegacyV7Data(value)) return null;
+  const legacy = value;
+  const legacyModel = legacy.settings.textModel;
+  const model = legacyModel ? { provider: legacyModel.provider, model: legacyModel.model, label: legacyModel.label } : null;
+  const upgraded = {
+    version: 8,
+    roles: legacy.roles.map((role) => ({ ...role, model: model ? { ...model } : null })),
+    skills: legacy.skills,
+    channels: legacy.channels,
+    creations: legacy.creations,
+    creationDraft: legacy.creationDraft
+  };
+  return isStudioData(upgraded) ? upgraded : null;
+}
+function parseRoleModel(value) {
+  if (value === null || value === void 0) return null;
+  const item = recordShape(value);
+  if (!item) throw new StudioError("Bot \u6A21\u578B\u914D\u7F6E\u683C\u5F0F\u4E0D\u6B63\u786E\u3002", "VALIDATION_ERROR");
+  const provider = clip(requiredText(item.provider, "\u6A21\u578B\u670D\u52A1"), 120);
+  const model = clip(requiredText(item.model, "\u6A21\u578B"), 200);
+  const label = clip(asText(item.label).trim() || model, 100);
+  if (item.reasoningEffort !== void 0 && item.reasoningEffort !== null && typeof item.reasoningEffort !== "string") {
+    throw new StudioError("\u63A8\u7406\u7B49\u7EA7\u683C\u5F0F\u4E0D\u6B63\u786E\u3002", "VALIDATION_ERROR");
+  }
+  const reasoningEffort = asText(item.reasoningEffort).trim();
+  if (reasoningEffort.length > 80) throw new StudioError("\u63A8\u7406\u7B49\u7EA7\u683C\u5F0F\u4E0D\u6B63\u786E\u3002", "VALIDATION_ERROR");
+  if (!reasoningEffort) return { provider, model, label };
+  const reasoningLabel = clip(asText(item.reasoningLabel).trim(), 100) || reasoningEffort;
+  return { provider, model, label, reasoningEffort, reasoningLabel };
 }
 function parseJsonObject(raw) {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
@@ -1475,10 +1528,12 @@ var StudioEngine = class {
       } catch {
         throw new StudioError("\u672C\u5730\u6570\u636E\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 JSON\u3002", "CORRUPT_STATE");
       }
-      if (!isStudioData(parsed)) throw new StudioError("\u672C\u5730\u6570\u636E\u6587\u4EF6\u7ED3\u6784\u4E0D\u53D7\u652F\u6301\uFF0C\u8BF7\u5907\u4EFD\u540E\u91CD\u7F6E\u6570\u636E\u3002", "CORRUPT_STATE");
-      const loaded = parsed;
-      if (this.ensureGenerationSkills(loaded)) await this.persist(loaded);
-      this.data = loaded;
+      const upgraded = isStudioData(parsed) ? parsed : upgradeLegacyV7(parsed);
+      if (!upgraded) throw new StudioError("\u672C\u5730\u6570\u636E\u6587\u4EF6\u7ED3\u6784\u4E0D\u53D7\u652F\u6301\uFF0C\u8BF7\u5907\u4EFD\u540E\u91CD\u7F6E\u6570\u636E\u3002", "CORRUPT_STATE");
+      const migrated = parsed?.version === 7;
+      const changed = this.ensureGenerationSkills(upgraded);
+      if (migrated || changed) await this.persist(upgraded);
+      this.data = upgraded;
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if (error.code !== "ENOENT") {
@@ -1559,8 +1614,6 @@ var StudioEngine = class {
         return this.deleteChannel(data, payload);
       case "model.catalog":
         return this.modelCatalog();
-      case "model.text.save":
-        return this.saveTextModel(data, payload);
       case "creation.start":
         return this.startBrief(data, payload);
       case "brief.submit":
@@ -1596,14 +1649,6 @@ var StudioEngine = class {
   async modelCatalog() {
     if (!this.llm) return { available: false, providers: [], default: null, failures: [] };
     return this.llm.catalog();
-  }
-  saveTextModel(data, payload) {
-    const provider = requiredText(payload.provider, "\u6A21\u578B\u670D\u52A1");
-    const model = requiredText(payload.model, "\u6A21\u578B");
-    const label = clip(asText(payload.label).trim() || model, 100);
-    const textModel = { provider, model, label };
-    data.settings.textModel = textModel;
-    return { textModel };
   }
   creationRecord(data, payload) {
     const id = requiredText(payload.creationId, "\u521B\u4F5C ID");
@@ -1793,7 +1838,8 @@ var StudioEngine = class {
       skillIds: [],
       revision: 0,
       updatedAt: now,
-      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null }
+      execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
+      model: null
     };
     if (payload.name !== void 0 || !existing) role.name = clip(requiredText(payload.name, "Bot \u540D\u79F0"), 60);
     if (payload.description !== void 0) role.description = clip(asText(payload.description).trim(), 160);
@@ -1813,6 +1859,7 @@ var StudioEngine = class {
       if (agentId && agentId.length > 120) throw new StudioError("Agent \u6807\u8BC6\u683C\u5F0F\u4E0D\u6B63\u786E\u3002", "VALIDATION_ERROR");
       role.execution = { environmentId, agentId };
     }
+    if (payload.model !== void 0 || !existing) role.model = parseRoleModel(payload.model);
     role.revision += 1;
     role.updatedAt = now;
     if (!existing) data.roles.push(role);
@@ -2018,16 +2065,12 @@ var StudioEngine = class {
     const candidateB = this.compareCandidate(skill, payload.b, "draft");
     if (!candidateA.files.length || !candidateB.files.length) throw new StudioError("\u53C2\u4E0E\u5BF9\u6BD4\u7684 Skill \u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
     if (skillFilesEqual(candidateA.files, candidateB.files)) throw new StudioError("\u4E24\u4E2A\u5019\u9009\u7248\u672C\u5185\u5BB9\u76F8\u540C\uFF0C\u8BF7\u4FEE\u6539\u8349\u7A3F\u6216\u9009\u62E9\u5176\u4ED6\u7248\u672C\u540E\u518D\u5BF9\u6BD4\u3002", "INVALID_STATE");
-    const selection = _data.settings.textModel;
-    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u914D\u7F6E\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
-    if (!this.agentSessions) throw new StudioError("DSH Agent Session \u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
+    const sessions = this.sessionBridge();
     const judgeEnabled = payload.judge !== false;
     const criteria = clip(asText(payload.criteria).trim() || "\u76EE\u6807\u8FBE\u6210\u3001\u6E05\u6670\u5EA6\u3001\u53EF\u6267\u884C\u6027\u3001\u4E0E Skill \u7EA6\u675F\u7684\u4E00\u81F4\u6027", 1500);
-    const call = (taskKind, system, user) => this.agentSessions.run({
+    const call = (taskKind, system, user) => sessions.run({
       task: taskKind,
       agentPreset: null,
-      provider: selection.provider,
-      model: selection.model,
       system,
       user
     });
@@ -2141,11 +2184,19 @@ ${content.trim()}
 `, "utf8");
     return file;
   }
-  sessionSetup(data) {
-    const selection = data.settings.textModel;
-    if (!selection) throw new StudioError("\u5C1A\u672A\u9009\u62E9\u6587\u672C\u6A21\u578B\u3002\u8BF7\u5148\u5728\u300C\u914D\u7F6E\u300D\u9009\u62E9 DSH \u6A21\u578B\u3002", "MODEL_NOT_CONFIGURED");
+  sessionBridge() {
     if (!this.agentSessions) throw new StudioError("DSH \u4F1A\u8BDD\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
-    return { selection, sessions: this.agentSessions };
+    return this.agentSessions;
+  }
+  /** The Bot's saved model + reasoning route; an empty object follows DSH defaults. */
+  roleRoute(role) {
+    const selection = role.model;
+    if (!selection) return {};
+    return {
+      provider: selection.provider,
+      model: selection.model,
+      ...selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}
+    };
   }
   /** Stage one: start a native DSH task-brief session from the user's idea. */
   async startBrief(data, payload) {
@@ -2168,7 +2219,7 @@ ${content.trim()}
       if (!attachment) throw new StudioError("\u9644\u4EF6\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u8349\u7A3F\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
       attachments.push(clone(attachment));
     }
-    const { selection, sessions } = this.sessionSetup(data);
+    const sessions = this.sessionBridge();
     let result;
     try {
       result = await sessions.launchBrief({
@@ -2177,8 +2228,7 @@ ${content.trim()}
         skills: this.sessionSkills(data, role),
         channels,
         attachments: clone(attachments),
-        provider: selection.provider,
-        model: selection.model,
+        ...this.roleRoute(role),
         agentPreset: role.execution.agentId
       });
     } catch (error) {
@@ -2237,7 +2287,7 @@ ${content.trim()}
       return channel;
     });
     const briefFile = await this.writeBriefFile(creation.id, title, content);
-    const { selection, sessions } = this.sessionSetup(data);
+    const sessions = this.sessionBridge();
     let result;
     try {
       result = await sessions.launchExecution({
@@ -2248,8 +2298,7 @@ ${content.trim()}
         skills: this.sessionSkills(data, role),
         channels,
         attachments: clone(creation.attachments ?? []),
-        provider: selection.provider,
-        model: selection.model,
+        ...this.roleRoute(role),
         agentPreset: role.execution.agentId
       });
     } catch (error) {
@@ -2267,12 +2316,10 @@ ${content.trim()}
   async startSkillAuthoring(data, payload) {
     const skillId = asText(payload.skillId ?? payload.id).trim();
     const skill = skillId ? this.skill(data, { skillId }) : void 0;
-    const { selection, sessions } = this.sessionSetup(data);
+    const sessions = this.sessionBridge();
     try {
       const result = await sessions.launchSkillAuthoring({
         ...skill ? { skill } : {},
-        provider: selection.provider,
-        model: selection.model,
         agentPreset: null
       });
       return { sessionId: result.sessionId, ...skill ? { skillId: skill.id } : {} };
@@ -2390,15 +2437,40 @@ function createStudioRoute(engine, path6 = STUDIO_API_PREFIX) {
 }
 
 // src/host/llm.ts
+function normalizeReasoning(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.efforts)) return void 0;
+  const efforts = raw.efforts.map((effort) => ({
+    id: typeof effort?.id === "string" ? effort.id : "",
+    name: typeof effort?.name === "string" ? effort.name : String(effort?.id ?? ""),
+    ...typeof effort?.description === "string" ? { description: effort.description } : {}
+  })).filter((effort) => effort.id);
+  if (!efforts.length) return void 0;
+  const defaultEffort = typeof raw.defaultEffort === "string" && efforts.some((effort) => effort.id === raw.defaultEffort) ? raw.defaultEffort : void 0;
+  return { efforts, ...defaultEffort === void 0 ? {} : { defaultEffort } };
+}
+function normalizeModel(model) {
+  const id = String(model?.id ?? "");
+  if (!id) return null;
+  const reasoning = normalizeReasoning(model?.reasoning);
+  return {
+    id,
+    name: String(model?.name ?? id),
+    ...reasoning ? { reasoning } : {}
+  };
+}
 function normalizeCatalog(raw) {
   const groups = Array.isArray(raw?.groups) ? raw.groups : [];
   const providers = groups.map((group) => ({
     id: String(group?.id ?? ""),
     name: String(group?.name ?? group?.id ?? "\u6A21\u578B\u670D\u52A1"),
-    models: Array.isArray(group?.models) ? group.models.map((model) => ({ id: String(model?.id ?? ""), name: String(model?.name ?? model?.id ?? "") })).filter((model) => model.id) : []
+    models: Array.isArray(group?.models) ? group.models.map(normalizeModel).filter((model) => Boolean(model)) : []
   })).filter((provider) => provider.id);
   const rawDefault = raw?.default;
-  const defaultValue = rawDefault && typeof rawDefault.provider === "string" && typeof rawDefault.model === "string" ? { provider: rawDefault.provider, model: rawDefault.model } : null;
+  const defaultValue = rawDefault && typeof rawDefault.provider === "string" && typeof rawDefault.model === "string" ? {
+    provider: rawDefault.provider,
+    model: rawDefault.model,
+    ...typeof rawDefault.reasoningEffort === "string" && rawDefault.reasoningEffort ? { reasoningEffort: rawDefault.reasoningEffort } : {}
+  } : null;
   const failures = Array.isArray(raw?.failures) ? raw.failures.map((failure) => ({
     id: String(failure?.id ?? ""),
     name: String(failure?.name ?? failure?.id ?? "\u6A21\u578B\u670D\u52A1"),
@@ -2434,10 +2506,7 @@ function createDshLlmBridge(services) {
             providers.push({
               id,
               name: String(raw?.name ?? id),
-              models: (Array.isArray(models) ? models : []).map((model) => ({
-                id: String(model?.id ?? ""),
-                name: String(model?.name ?? model?.id ?? "")
-              })).filter((model) => model.id)
+              models: (Array.isArray(models) ? models : []).map(normalizeModel).filter((model) => Boolean(model))
             });
           } catch (error) {
             failures.push({ id, name: String(raw?.name ?? id), message: errorMessage3(error) });

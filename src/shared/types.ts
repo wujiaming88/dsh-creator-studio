@@ -56,6 +56,11 @@ export interface RoleProfile {
   revision: number;
   updatedAt: string;
   execution: RoleExecution;
+  /**
+   * 这个 Bot 的模型与推理等级，用于它的任务书与执行会话。
+   * `null` 表示跟随 DSH 默认模型与默认推理等级。
+   */
+  model: TextModelSelection | null;
 }
 
 export interface ExecutionAgent {
@@ -143,16 +148,16 @@ export interface TextModelSelection {
   provider: string;
   model: string;
   label: string;
+  /** DSH 模型适配器支持的推理等级 id；省略表示使用该模型默认等级。 */
+  reasoningEffort?: string;
+  /** 推理等级显示名（取自 DSH 模型目录）；用于目录暂时不可用时仍能显示。 */
+  reasoningLabel?: string;
 }
 
 export interface TokenUsage {
   inputTokens: number;
   outputTokens: number;
   totalTokens?: number;
-}
-
-export interface StudioSettings {
-  textModel: TextModelSelection | null;
 }
 
 /** Agent 在任务书会话里提交、由用户确认或修改的结构化任务书。 */
@@ -193,12 +198,11 @@ export interface CreationRecord {
 }
 
 export interface StudioData {
-  /** 只接受最新结构；设计阶段不做旧数据迁移。 */
-  version: 7;
+  /** 最新结构；v7 在加载时升级一次后写回为 v8。 */
+  version: 8;
   roles: RoleProfile[];
   skills: Skill[];
   channels: ChannelPack[];
-  settings: StudioSettings;
   creations: CreationRecord[];
   /** Latest saved composer draft (idea, selection and attachments). */
   creationDraft: CreationDraft | null;

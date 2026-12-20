@@ -35,7 +35,7 @@ async function renderReady(api: ReturnType<typeof makeApi>, extraProps: Record<s
 }
 
 describe('App shell and navigation', () => {
-  it('shows a loading state, loads the snapshot and navigates between the five Studio sections', async () => {
+  it('shows a loading state, loads the snapshot and navigates between the four Studio sections', async () => {
     const snapshot = uiSnapshot();
     const api = makeApi(snapshot);
     const request = deferred<any>();
@@ -58,16 +58,15 @@ describe('App shell and navigation', () => {
     expect(screen.getByRole('heading', { name: 'Bot' })).toBeTruthy();
     expect(navButton('Bot').getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('.cs-crumb')).toBeNull();
+    expect(screen.getAllByText('测试模型 · test')).toHaveLength(4);
+    expect(within(screen.getByRole('navigation', { name: '工作区' })).queryByRole('button', { name: '配置' })).toBeNull();
 
     fireEvent.click(navButton(/^Skill/));
     expect(screen.getByRole('heading', { name: 'Skill' })).toBeTruthy();
     fireEvent.click(navButton('平台'));
     expect(screen.getByRole('heading', { name: '平台' })).toBeTruthy();
     expect(screen.queryByText('测试模型 · test')).toBeNull();
-    fireEvent.click(navButton('配置'));
-    expect(screen.getByRole('heading', { name: '配置' })).toBeTruthy();
-    expect(screen.getByText('测试模型 · test')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /新建平台/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '配置' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '返回创作入口' }));
     expect(screen.getByRole('heading', { name: '创作' })).toBeTruthy();
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');

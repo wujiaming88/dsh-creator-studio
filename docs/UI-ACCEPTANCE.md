@@ -7,6 +7,33 @@
 > **证据索引**：[v06-manifest.json](screenshots/v06-manifest.json)（`version: 0.6.1`）逐张登记页面 / 状态、数据来源、人工内容复核摘要、宽高与 SHA-256。17 张图均已逐张用 `read_image` 人工核对，确认画面是雕龙阁当前页面对应状态，不含 DSH 外部侧栏的私人会话或账号内容。哈希只用于防止复核后被替换；不能单独证明画面语义正确。
 >
 > **本轮范围**：v0.6.1 不改功能、数据模型或视觉基线，只把 v0.6 的控件固化为可复用 **UI kit**（`src/client/ui-kit.tsx`，经 `core` 展开给页面），迁移创作页 / 管理页与 shell 重试按钮，新增组件与静态契约测试，并把 API / 变体 / 扩展规则写进 [docs/COMPONENTS.md](COMPONENTS.md)。17 张 `v06-*` 均已从 **v0.6.1 候选包**重新拍摄（文件名保留是为了沿用证据链路），**没有复用 v0.6.0 的截图或哈希**。
+>
+> **v0.9.0 更新说明**：v0.9.0 修改了客户端（移除全局「配置」页与导航入口、Bot 卡片新增模型摘要、Bot 编辑弹窗新增 Bot 模型服务 / 模型 / 推理等级、Skill 页头与 A/B 弹窗改为 DSH 默认模型说明、取消全局模型门禁）。因此本页顶部新增 **v0.9.0 当前验收**，重新拍摄 12 月 20 日候选包上受影响页面 / 状态的真实 DSH 窗口截图（`v09-manifest.json`）。下面的 v0.6.1 与 v0.8.0 记录保留为历史基线；其中旧截图仍显示五项导航，不代表当前界面。
+
+## v0.9.0 验收（2026-12-20，候选包 / 真实 DSH 窗口 + 真实模型）
+
+> **范围**：每个 Bot 独立配置「模型服务 + 模型 + 推理等级」并用于该 Bot 的任务书与执行会话；不配置则跟随 DSH 默认；全局配置页移除；Skill 创作 / 迭代 / A/B 改用 DSH 默认模型；v7 用户数据一次性升级为 v8。真实模型验证在安装的 **v0.9.0 候选包** `.releases/_tmp/wujiaming88-dsh-creator-studio-0.9.0.tgz`（SHA-256 `e95c65b24ea99a1de3b53fa420bdfc9504a6e30e9ebaf415adec20cdcd49e1d0`）上完成；真实数据迁移、真实任务书 / 执行会话的模型与推理等级请求头均已回读。
+>
+> **证据索引**：[v09-manifest.json](screenshots/v09-manifest.json)（`version: 0.9.0`）登记 6 张由真实 DSH Desktop 窗口原始 2693×1557 CUA 截图裁掉 DSH 外部侧栏 `(486,0,2693,1557)` 后的 2207×1557 PNG；每张均用 `read_image` 人工核对并记录 `contentReview`、宽高与 SHA-256。v0.6.1（17 张）与 v0.8.0（1 张）的图片与哈希未改动，作为历史基线保留。
+
+| # | 判定 | 页面 / 状态 | 截图 | 观察与结论 |
+| --- | --- | --- | --- | --- |
+| 1 | 通过 | 创作 · 干净的新创作视图 | [v09-create.png](screenshots/v09-create.png) | 侧栏只有创作 / Bot / Skill / 平台四项，无「配置」；composer 的 Bot=大模型研究、三个平台胶囊与附件按钮正常；无全局模型提示或禁用门禁；测试创作已清理，记录区为空。 |
+| 2 | 通过 | Bot · 卡片与模型摘要 | [v09-roles.png](screenshots/v09-roles.png) | 四张 Bot 卡各自显示领域简介与模型摘要 `deepseek-v4-1-flash-261214 · ark`（由 v7 旧全局模型迁移而来）；页头说明已包含「模型与 Skill」；编辑入口可用。 |
+| 3 | 通过 | Bot 编辑弹窗 · 模型配置字段 | [v09-role-editor.png](screenshots/v09-role-editor.png) | 弹窗显示 Agent、模型服务=ark、模型=deepseek-v4-1-flash-261214、推理等级=模型默认；浅纸弹窗 / 固定 footer / 取消保存正常；模型摘要与字段值一致。 |
+| 4 | 通过 | 平台 · 列表 | [v09-platforms.png](screenshots/v09-platforms.png) | 四项导航，三张平台卡与自然语言上下文正常；全局模型设置不再混入平台页，无旧配置入口。 |
+| 5 | 通过 | Skill · 列表与只读详情 | [v09-skills.png](screenshots/v09-skills.png) | 页头说明为「只读查看可复用的方法文件夹；Agent 创作与 A/B 使用 DSH 默认模型。」；自定义 Skill 与内置生成 Skill 正常展示，只读文件树 / 正文未变；无全局模型禁用提示。 |
+| 6 | 通过 | Skill A/B 弹窗 | [v09-skill-compare.png](screenshots/v09-skill-compare.png) | 弹窗底部明确说明「A/B 与 DSH 评审使用 DSH 默认模型与默认推理等级。」；A=v1 stable、B=草稿、DSH 评审 Switch 与空任务禁用「开始对比」正常；未发起本轮 A/B 调用。 |
+
+**真实模型与数据验证（同一候选包 / 真实窗口）**：
+
+- **迁移与数据保护**：验收前把用户 v7 数据备份为 `/tmp/cs-v090-user-backup-1220-131521.json`（4 Bot / 11 Skill（6 写作核实 + 1 用户自定义 + 4 内置生成）/ 3 平台 / 0 creation / 0 draft，旧 `settings.textModel = ark/deepseek-v4-1-flash-261214`，SHA-256 `d9dd9ccd78d8d42aab7f2afdf96c6e6f0a0f37c3164e67f09b7d033f260944a5`）。候选包首次加载后自动写回 v8：无 `settings`，4 个 Bot 的 `model` 均从旧全局模型复制为 `{provider:'ark', model:'deepseek-v4-1-flash-261214', label:'deepseek-v4-1-flash-261214'}`（无显式推理等级，跟随模型默认），Bot / Skill / 平台 / 创作记录数量与内容不变。迁移后备份 `/tmp/cs-v090-migrated-user-backup-1220-132315.json`，SHA-256 `fadf483ec43a79f2fa76971a1b6acc2c3e2f4ea55f5c1e5730b0c03ad363eae5`。
+- **编辑 Bot 模型 / 推理等级**：在真实 Bot 编辑弹窗把「大模型研究」改为模型服务 `ark`、模型 `deepseek-v4-1-flash-261017`、推理等级 `Low` 并保存。回读 `studio.json`：仅该 Bot 的 `model` 变为 `{provider:'ark', model:'deepseek-v4-1-flash-261017', label:'deepseek-v4-1-flash-261017', reasoningEffort:'low', reasoningLabel:'Low'}`，其余 3 个 Bot 保持 261214 / ark；Bot 卡片摘要真实显示 `deepseek-v4-1-flash-261017 · ark · Low`。切换模型时推理等级重置为「模型默认 · Off」，再从原生 select 选到 Low；DSH 目录显示的默认 effort 与 effort 列表均来自真实目录。
+- **真实任务书会话**：在真实创作页用该 Bot 发起一个极简任务书想法（不生成媒体、不做平台稿）。自动化创建 `creator-studio-66d777e9-1532-4dcc-8a95-ddf421dd10e8`；DSH 会话输入框显示「选择模型，当前 deepseek-v4-1-flash-261017，推理等级 Low」。解压 DSH 原生 session log 查到首条 `request/header` 的 `config` 为 `{provider:'ark', model:'deepseek-v4-1-flash-261017', reasoningEffort:'low', maxTokens:128000}`，`request/context` 为 `ark / 261017`；Agent 成功保存《模型配置验证：仅输出一句成功确认》（`briefs/creation_5b839447f3bf.md`，1,391 B，正文 588 字符），`studio.json` 中 `briefSessionId` 与保存时间均回写，创作停在待确认。
+- **真实执行会话**：用户点击「开始创作」后执行会话 `creator-studio-4202bee5-6830-44a8-9e47-e5376936bd8a` 的输入框同样显示 `deepseek-v4-1-flash-261017 / Low`。其 DSH session log 的 `request/header.config` 同为 `{provider:'ark', model:'deepseek-v4-1-flash-261017', reasoningEffort:'low', maxTokens:128000}`；执行 Agent 实际 `read` 了任务书、回复唯一一句「模型配置验证成功」，并调用 `creator_studio_execution_complete`；`studio.json` 的 `executedAt = 2026-12-20T05:31:47.704Z`、`completedAt = 2026-12-20T05:31:53.470Z`（执行会话用时 8 秒），回到雕龙阁记录为「已完成」。
+- **清理 / 恢复**：真实测试创作经真实窗口归档后删除记录；`briefs/creation_5b839447f3bf.md` 与两个测试 session 工作目录已清理；`studio.json` 已从迁移后备份原样恢复（SHA-256 再次为 `fadf483ec…`，4 Bot / 11 Skill / 3 平台 / 0 creation / 0 draft，无 `settings`，全部 Bot 回到迁移后的 ark / 261214 默认等级）。原始 v7 备份保留未改动；DSH 原会话日志按产品语义保留在会话历史中。证据日志解压为 `/tmp/cs-v090-brief-session.jsonl` 与 `/tmp/cs-v090-exec-session.jsonl`。
+
+**总体结论（v0.9.0 候选包）**：**通过（真实窗口 + 真实模型候选包；仍为单个模型 / 单个推理等级样本）**。每 Bot 模型与推理等级能独立保存并真实进入该 Bot 的任务书与执行会话；未配置模型不传路由，Skill 页面与 A/B 弹窗已切换为 DSH 默认说明，界面无全局配置入口。**尚未验证**：其他提供商 / 其他模型 / 其他 effort 的真实调用；Bot 未配置模型时真实会话请求是否完全等同 DSH 默认（仅有确定性桥不传 `agentOptions` 的测试）；本轮未重跑真实 Skill 创作 / A/B；官方 tag 安装后冒烟待 PR 记录；窄屏、深色、英文未复验。**条件**：旧 v0.6 / v0.8 截图中的五入口导航仅作历史视觉基线，当前以 v09 截图为准。
 
 ## v0.8.0 增补验收（2026-12-18，候选包 / 真实 DSH 窗口）
 

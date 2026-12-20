@@ -34,8 +34,9 @@ export async function makeStudioFixture(): Promise<StudioFixture> {
     attachments,
     now: () => Date.parse('2026-03-03T08:00:00.000Z') + tick++ * 1000,
   });
-  const base = await engine.snapshot();
-  await configureTestModel(engine);
+  let base = await engine.snapshot();
+  for (const role of base.roles) await configureTestModel(engine, role.id);
+  base = await engine.snapshot();
   return {
     engine,
     dir,

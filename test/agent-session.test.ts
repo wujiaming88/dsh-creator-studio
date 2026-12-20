@@ -192,6 +192,30 @@ describe('DSH Agent Session bridge', () => {
     expect(h.disposeCount()).toBe(1);
   });
 
+  it('passes an explicit reasoning effort and omits the route to follow the DSH default', async () => {
+    const dir = await tempDir();
+    const h = harness();
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    await bridge.run(call({ reasoningEffort: 'high' }));
+    expect(h.created[0].options.agentOptions).toEqual({ provider: 'provider-a', model: 'model-a', reasoningEffort: 'high', maxTokens: 1200 });
+    const defaults = harness();
+    await createDshAgentSessionBridge(defaults.services, { rootDir: dir })!.run(call({ provider: undefined, model: undefined, reasoningEffort: undefined, maxTokens: undefined }));
+    expect(defaults.created[0].options).not.toHaveProperty('agentOptions');
+    const withCap = harness();
+    await createDshAgentSessionBridge(withCap.services, { rootDir: dir })!.run(call({ provider: undefined, model: undefined, maxTokens: 42 }));
+    expect(withCap.created[0].options.agentOptions).toEqual({ maxTokens: 42 });
+  });
+
+  it('carries the Bot reasoning effort into a brief and omits the route for a default Bot', async () => {
+    const dir = await tempDir();
+    const withReasoning = harness({ neverIdle: true });
+    await createDshAgentSessionBridge(withReasoning.services, { rootDir: dir })!.launchBrief(briefCall({ reasoningEffort: 'max' }));
+    expect(withReasoning.created[0].options.agentOptions).toEqual({ provider: 'provider-a', model: 'model-a', reasoningEffort: 'max' });
+    const defaults = harness({ neverIdle: true });
+    await createDshAgentSessionBridge(defaults.services, { rootDir: dir })!.launchBrief(briefCall({ provider: undefined, model: undefined, reasoningEffort: undefined }));
+    expect(defaults.created[0].options).not.toHaveProperty('agentOptions');
+  });
+
   it('resolves the DSH default preset when no preset is passed and omits maxTokens', async () => {
     const dir = await tempDir();
     const h = harness({ sessionId: 'actual-session-id' });
@@ -539,8 +563,9 @@ describe('DSH native session launches', () => {
     const h = harness({ neverIdle: true });
     const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
     const base = briefCall();
-    const created = await bridge.launchSkillAuthoring({ provider: 'p', model: 'm', agentPreset: null });
+    const created = await bridge.launchSkillAuthoring({ agentPreset: null });
     expect(created.sessionId).toBeTruthy();
+    expect(h.created[0].options).not.toHaveProperty('agentOptions');
     expect(h.titles[0].title).toBe('新建 Skill');
     expect(h.sections[0].text).toContain(SKILL_SAVE_TOOL_NAME);
     expect(h.sections[0].text).toContain('第一次保存不要传 skillId');
@@ -548,7 +573,7 @@ describe('DSH native session launches', () => {
     expect(h.followups[0].content[0].text).toContain(SKILL_SAVE_TOOL_NAME);
     expect(h.followups[0].content[0].text).toContain('第一次保存不要传 skillId');
 
-    const existing = await bridge.launchSkillAuthoring({ provider: 'p', model: 'm', skill: base.skills[0] });
+    const existing = await bridge.launchSkillAuthoring({ skill: base.skills[0] });
     expect(h.titles[1].title).toBe('Skill 迭代 · 来源核查');
     expect(h.sections[1].text).toContain('skill-source-check');
     expect(h.followups[1].content[0].text).toContain('我想继续迭代 Skill「来源核查」');

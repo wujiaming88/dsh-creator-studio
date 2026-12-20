@@ -277,6 +277,7 @@ function domainRole(
     skillIds: [...ALL_SKILLS],
     revision: 1,
     updatedAt: now,
+    model: null,
     execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
   };
 }
@@ -332,11 +333,10 @@ export function builtinRoles(now: string): RoleProfile[] {
 
 export function createSeedData(now: string, _makeId?: IdFactory): StudioData {
   return {
-    version: 7,
+    version: 8,
     roles: builtinRoles(now),
     skills: [...builtinSkills(now), ...builtinGenerationSkills(now)],
     channels: builtinChannels(now),
-    settings: { textModel: null },
     creations: [],
     creationDraft: null,
   };

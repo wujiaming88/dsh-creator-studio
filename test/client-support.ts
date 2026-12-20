@@ -6,7 +6,7 @@ export const UI_NOW = '2026-03-03T08:00:00.000Z';
 
 export function uiSnapshot(): StudioData {
   const data = createSeedData(UI_NOW);
-  data.settings.textModel = { ...TEST_TEXT_MODEL };
+  for (const role of data.roles) role.model = { ...TEST_TEXT_MODEL };
   data.executionCatalog = {
     defaultEnvironmentId: 'dsh',
     environments: [{

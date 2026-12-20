@@ -1218,6 +1218,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-skillLayout { grid-template-columns: minmax(0, 1fr); }
   .cs-skillItem { flex-basis: 190px; }
 }
+/* v0.9 — per-Bot model and reasoning summary */
+.cs-shell .cs-roleModel { margin-top: 4px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
@@ -2100,6 +2102,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-engineRow { align-items: flex-start; flex-wrap: wrap; padding: 18px; }
   .cs-shell .cs-engineRow > .cs-btn { flex: 1 1 100%; }
 }
+/* v0.9 — per-Bot model and reasoning summary */
+.cs-shell .cs-roleModel { margin-top: 4px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

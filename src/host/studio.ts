@@ -116,7 +116,19 @@ function validSkillFiles(value: unknown): value is SkillFile[] {
   });
 }
 
-function validRole(value: unknown): boolean {
+function validModelSelection(value: unknown): boolean {
+  const item = recordShape(value);
+  if (!item) return false;
+  return (
+    typeof item.provider === 'string' && item.provider.length > 0
+    && typeof item.model === 'string' && item.model.length > 0
+    && typeof item.label === 'string'
+    && (item.reasoningEffort === undefined || typeof item.reasoningEffort === 'string')
+    && (item.reasoningLabel === undefined || typeof item.reasoningLabel === 'string')
+  );
+}
+
+function validRole(value: unknown, requireModel = true): boolean {
   const item = recordShape(value);
   if (!item) return false;
   const execution = recordShape(item.execution);
@@ -127,6 +139,7 @@ function validRole(value: unknown): boolean {
     && typeof item.revision === 'number' && typeof item.updatedAt === 'string'
     && Boolean(execution) && typeof execution!.environmentId === 'string'
     && (execution!.agentId === null || typeof execution!.agentId === 'string')
+    && (!requireModel || item.model === null || validModelSelection(item.model))
   );
 }
 
@@ -209,11 +222,25 @@ function validCreation(value: unknown): boolean {
 function isStudioData(value: unknown): boolean {
   const item = recordShape(value);
   if (!item) return false;
+  return (
+    item.version === 8
+    && Array.isArray(item.roles) && item.roles.every((role: unknown) => validRole(role, true))
+    && Array.isArray(item.skills) && item.skills.every(validSkill)
+    && Array.isArray(item.channels) && item.channels.every(validChannel)
+    && Array.isArray(item.creations) && item.creations.every(validCreation)
+    && (item.creationDraft === null || validCreationDraft(item.creationDraft))
+  );
+}
+
+/** v7 stored one global textModel; v8 moves it into every Bot as its initial model. */
+function isLegacyV7Data(value: unknown): boolean {
+  const item = recordShape(value);
+  if (!item) return false;
   const settings = recordShape(item.settings);
   const textModel = settings && settings.textModel !== null ? recordShape(settings.textModel) : null;
   return (
     item.version === 7
-    && Array.isArray(item.roles) && item.roles.every(validRole)
+    && Array.isArray(item.roles) && item.roles.every((role: unknown) => validRole(role, false))
     && Array.isArray(item.skills) && item.skills.every(validSkill)
     && Array.isArray(item.channels) && item.channels.every(validChannel)
     && Array.isArray(item.creations) && item.creations.every(validCreation)
@@ -222,6 +249,41 @@ function isStudioData(value: unknown): boolean {
     && (settings!.textModel === null || Boolean(textModel)
       && typeof textModel!.provider === 'string' && typeof textModel!.model === 'string' && typeof textModel!.label === 'string')
   );
+}
+
+function upgradeLegacyV7(value: unknown): StudioData | null {
+  if (!isLegacyV7Data(value)) return null;
+  const legacy = value as Record<string, any>;
+  const legacyModel = legacy.settings.textModel;
+  const model = legacyModel
+    ? { provider: legacyModel.provider, model: legacyModel.model, label: legacyModel.label }
+    : null;
+  const upgraded = {
+    version: 8,
+    roles: legacy.roles.map((role: any) => ({ ...role, model: model ? { ...model } : null })),
+    skills: legacy.skills,
+    channels: legacy.channels,
+    creations: legacy.creations,
+    creationDraft: legacy.creationDraft,
+  };
+  return isStudioData(upgraded) ? upgraded as StudioData : null;
+}
+
+function parseRoleModel(value: unknown): TextModelSelection | null {
+  if (value === null || value === undefined) return null;
+  const item = recordShape(value);
+  if (!item) throw new StudioError('Bot 模型配置格式不正确。', 'VALIDATION_ERROR');
+  const provider = clip(requiredText(item.provider, '模型服务'), 120);
+  const model = clip(requiredText(item.model, '模型'), 200);
+  const label = clip(asText(item.label).trim() || model, 100);
+  if (item.reasoningEffort !== undefined && item.reasoningEffort !== null && typeof item.reasoningEffort !== 'string') {
+    throw new StudioError('推理等级格式不正确。', 'VALIDATION_ERROR');
+  }
+  const reasoningEffort = asText(item.reasoningEffort).trim();
+  if (reasoningEffort.length > 80) throw new StudioError('推理等级格式不正确。', 'VALIDATION_ERROR');
+  if (!reasoningEffort) return { provider, model, label };
+  const reasoningLabel = clip(asText(item.reasoningLabel).trim(), 100) || reasoningEffort;
+  return { provider, model, label, reasoningEffort, reasoningLabel };
 }
 
 function parseJsonObject(raw: string): unknown {
@@ -296,10 +358,12 @@ export class StudioEngine {
       } catch {
         throw new StudioError('本地数据文件不是有效的 JSON。', 'CORRUPT_STATE');
       }
-      if (!isStudioData(parsed)) throw new StudioError('本地数据文件结构不受支持，请备份后重置数据。', 'CORRUPT_STATE');
-      const loaded = parsed as StudioData;
-      if (this.ensureGenerationSkills(loaded)) await this.persist(loaded);
-      this.data = loaded;
+      const upgraded = isStudioData(parsed) ? parsed as StudioData : upgradeLegacyV7(parsed);
+      if (!upgraded) throw new StudioError('本地数据文件结构不受支持，请备份后重置数据。', 'CORRUPT_STATE');
+      const migrated = (parsed as { version?: unknown })?.version === 7;
+      const changed = this.ensureGenerationSkills(upgraded);
+      if (migrated || changed) await this.persist(upgraded);
+      this.data = upgraded;
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -387,8 +451,6 @@ export class StudioEngine {
         return this.deleteChannel(data, payload);
       case 'model.catalog':
         return this.modelCatalog();
-      case 'model.text.save':
-        return this.saveTextModel(data, payload);
       case 'creation.start':
         return this.startBrief(data, payload);
       case 'brief.submit':
@@ -425,15 +487,6 @@ export class StudioEngine {
   private async modelCatalog(): Promise<unknown> {
     if (!this.llm) return { available: false, providers: [], default: null, failures: [] };
     return this.llm.catalog();
-  }
-
-  private saveTextModel(data: StudioData, payload: Record<string, unknown>): unknown {
-    const provider = requiredText(payload.provider, '模型服务');
-    const model = requiredText(payload.model, '模型');
-    const label = clip(asText(payload.label).trim() || model, 100);
-    const textModel: TextModelSelection = { provider, model, label };
-    data.settings.textModel = textModel;
-    return { textModel };
   }
 
   private creationRecord(data: StudioData, payload: Record<string, unknown>): CreationRecord {
@@ -637,6 +690,7 @@ export class StudioEngine {
       revision: 0,
       updatedAt: now,
       execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
+      model: null,
     };
     if (payload.name !== undefined || !existing) role.name = clip(requiredText(payload.name, 'Bot 名称'), 60);
     if (payload.description !== undefined) role.description = clip(asText(payload.description).trim(), 160);
@@ -656,6 +710,7 @@ export class StudioEngine {
       if (agentId && agentId.length > 120) throw new StudioError('Agent 标识格式不正确。', 'VALIDATION_ERROR');
       role.execution = { environmentId, agentId };
     }
+    if (payload.model !== undefined || !existing) role.model = parseRoleModel(payload.model);
     role.revision += 1;
     role.updatedAt = now;
     if (!existing) data.roles.push(role);
@@ -871,16 +926,12 @@ export class StudioEngine {
     const candidateB = this.compareCandidate(skill, payload.b, 'draft');
     if (!candidateA.files.length || !candidateB.files.length) throw new StudioError('参与对比的 Skill 内容不能为空。', 'VALIDATION_ERROR');
     if (skillFilesEqual(candidateA.files, candidateB.files)) throw new StudioError('两个候选版本内容相同，请修改草稿或选择其他版本后再对比。', 'INVALID_STATE');
-    const selection = _data.settings.textModel;
-    if (!selection) throw new StudioError('尚未选择文本模型。请先在「配置」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
-    if (!this.agentSessions) throw new StudioError('DSH Agent Session 服务当前不可用，请检查 DSH 运行环境后重试。', 'MODEL_UNAVAILABLE');
+    const sessions = this.sessionBridge();
     const judgeEnabled = payload.judge !== false;
     const criteria = clip(asText(payload.criteria).trim() || '目标达成、清晰度、可执行性、与 Skill 约束的一致性', 1500);
-    const call = (taskKind: 'skill-a' | 'skill-b' | 'skill-judge', system: string, user: string) => this.agentSessions!.run({
+    const call = (taskKind: 'skill-a' | 'skill-b' | 'skill-judge', system: string, user: string) => sessions.run({
       task: taskKind,
       agentPreset: null,
-      provider: selection.provider,
-      model: selection.model,
       system,
       user,
     });
@@ -992,11 +1043,20 @@ export class StudioEngine {
     return file;
   }
 
-  private sessionSetup(data: StudioData): { selection: TextModelSelection; sessions: AgentSessionBridge } {
-    const selection = data.settings.textModel;
-    if (!selection) throw new StudioError('尚未选择文本模型。请先在「配置」选择 DSH 模型。', 'MODEL_NOT_CONFIGURED');
+  private sessionBridge(): AgentSessionBridge {
     if (!this.agentSessions) throw new StudioError('DSH 会话服务当前不可用，请检查 DSH 运行环境后重试。', 'MODEL_UNAVAILABLE');
-    return { selection, sessions: this.agentSessions };
+    return this.agentSessions;
+  }
+
+  /** The Bot's saved model + reasoning route; an empty object follows DSH defaults. */
+  private roleRoute(role: RoleProfile): { provider?: string; model?: string; reasoningEffort?: string } {
+    const selection = role.model;
+    if (!selection) return {};
+    return {
+      provider: selection.provider,
+      model: selection.model,
+      ...(selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
+    };
   }
 
   /** Stage one: start a native DSH task-brief session from the user's idea. */
@@ -1022,7 +1082,7 @@ export class StudioEngine {
       if (!attachment) throw new StudioError('附件已更新，请刷新草稿后重试。', 'VALIDATION_ERROR');
       attachments.push(clone(attachment));
     }
-    const { selection, sessions } = this.sessionSetup(data);
+    const sessions = this.sessionBridge();
     let result: { sessionId: string; agentPreset: string | null };
     try {
       result = await sessions.launchBrief({
@@ -1031,8 +1091,7 @@ export class StudioEngine {
         skills: this.sessionSkills(data, role),
         channels,
         attachments: clone(attachments),
-        provider: selection.provider,
-        model: selection.model,
+        ...this.roleRoute(role),
         agentPreset: role.execution.agentId,
       });
     } catch (error) {
@@ -1093,7 +1152,7 @@ export class StudioEngine {
       return channel;
     });
     const briefFile = await this.writeBriefFile(creation.id, title, content);
-    const { selection, sessions } = this.sessionSetup(data);
+    const sessions = this.sessionBridge();
     let result: { sessionId: string; agentPreset: string | null };
     try {
       result = await sessions.launchExecution({
@@ -1104,8 +1163,7 @@ export class StudioEngine {
         skills: this.sessionSkills(data, role),
         channels,
         attachments: clone(creation.attachments ?? []),
-        provider: selection.provider,
-        model: selection.model,
+        ...this.roleRoute(role),
         agentPreset: role.execution.agentId,
       });
     } catch (error) {
@@ -1124,12 +1182,10 @@ export class StudioEngine {
   private async startSkillAuthoring(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const skillId = asText(payload.skillId ?? payload.id).trim();
     const skill = skillId ? this.skill(data, { skillId }) : undefined;
-    const { selection, sessions } = this.sessionSetup(data);
+    const sessions = this.sessionBridge();
     try {
       const result = await sessions.launchSkillAuthoring({
         ...(skill ? { skill } : {}),
-        provider: selection.provider,
-        model: selection.model,
         agentPreset: null,
       });
       return { sessionId: result.sessionId, ...(skill ? { skillId: skill.id } : {}) };

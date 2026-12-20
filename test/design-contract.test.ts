@@ -31,7 +31,7 @@ const colorContracts = [
   ['clay', '#b36249', '--cs-accent: #b36249;'],
 ] as const;
 
-/** Current v0.6 real-window screenshots, cropped to the 雕龙阁 region only. */
+/** Historical v0.6.1 real-window visual baseline, cropped to the 雕龙阁 region only. */
 const pageScreenshots = [
   'v06-create.png',
   'v06-create-attachments.png',
@@ -54,6 +54,16 @@ const pageScreenshots = [
 
 /** v0.8.0 real-window additions; the v0.6.1 visual baseline above remains unchanged. */
 const supplementalScreenshots = ['v08-skills.png'] as const;
+
+/** Current v0.9.0 real-window screenshots for the pages and states changed with per-Bot model settings. */
+const currentScreenshots = [
+  'v09-create.png',
+  'v09-roles.png',
+  'v09-role-editor.png',
+  'v09-platforms.png',
+  'v09-skills.png',
+  'v09-skill-compare.png',
+] as const;
 
 const requiredSections = [
   'Visual Theme & Atmosphere',
@@ -85,15 +95,14 @@ const requiredRuntimeClasses = [
   '.cs-createModes',
   '.cs-composerLabel',
   '.cs-briefHint',
-  '.cs-configSection',
-  '.cs-engineHint',
+  '.cs-roleModel',
 ] as const;
 
-describe('DESIGN.md contract · v0.8.0', () => {
+describe('DESIGN.md contract · v0.9.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.8\.0/);
+    expect(design).toMatch(/version: 0\.9\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -112,6 +121,9 @@ describe('DESIGN.md contract · v0.8.0', () => {
     expect(design).toContain('上传 Skill');
     expect(design).toContain('创作记录');
     expect(design).toContain('已归档');
+    expect(design).toContain('跟随 DSH 默认模型');
+    expect(design).toContain('Bot 推理等级');
+    expect(design).toContain('推理等级');
     for (const cls of requiredRuntimeClasses) expect(design).toContain(cls);
     for (const cls of ['.cs-skillPicker', '.cs-uploadChoices', '.cs-attachmentChip', '.cs-briefFiles', '.cs-uploadError']) {
       expect(design).toContain(cls);
@@ -131,7 +143,7 @@ describe('DESIGN.md contract · v0.8.0', () => {
     }
     expect(design).toContain('220px');
     expect(styles).toContain('width: 220px;');
-    for (const width of ['1180px', '1000px', '1120px', '720px']) {
+    for (const width of ['1180px', '1000px', '1120px']) {
       expect(design).toContain(width);
       expect(styles).toContain(`max-width: ${width};`);
     }
@@ -167,7 +179,7 @@ describe('DESIGN.md contract · v0.8.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.8.0"');
+    expect(pkg).toContain('"version": "0.9.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -189,8 +201,11 @@ describe('DESIGN.md contract · v0.8.0', () => {
     expect(copy).toContain('新建 Bot');
     expect(copy).toContain('协作 Bot');
     expect(copy).toContain('草稿待发布');
-    expect(copy).toContain('选择文本模型后才能开始。');
-    expect(copy).toContain('选择文本模型后才能新建或迭代。');
+    expect(copy).toContain('跟随 DSH 默认模型');
+    expect(copy).toContain('这个 Bot 生成任务书和执行会话时都使用这里的模型与推理等级；修改从下次会话生效。');
+    expect(copy).toContain('A/B 与 DSH 评审使用 DSH 默认模型与默认推理等级。');
+    expect(copy).not.toContain('选择文本模型后才能开始。');
+    expect(copy).not.toContain('选择文本模型后才能新建或迭代。');
     // v0.4 removed the old explanatory paragraphs instead of keeping them as visually hidden hints.
     expect(copy).not.toContain('Bot 仍在使用 stable');
     expect(copy).not.toContain('先确认这次要做什么');
@@ -211,6 +226,7 @@ describe('DESIGN.md contract · v0.8.0', () => {
     expect(agents).toContain('`RoleProfile / roleId / roles`');
     expect(readme).toContain('**Bot 是协作助手**');
     expect(design).toContain('Bot 是协同创作的领域助手');
+    expect(design).toContain('模型与 Skill');
     expect(product).toContain('Bot（内部 `RoleProfile`）');
     expect(usage).toContain('选择一个 **Bot**');
   });
@@ -230,6 +246,15 @@ describe('DESIGN.md contract · v0.8.0', () => {
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
     for (const file of supplementalScreenshots) {
+      expect(acceptance).toContain(`screenshots/${file}`);
+      const screenshotPath = path.join(root, 'docs/screenshots', file);
+      const info = await stat(screenshotPath);
+      expect(info.isFile()).toBe(true);
+      expect(info.size).toBeGreaterThan(100_000);
+      const bytes = await readFile(screenshotPath);
+      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    }
+    for (const file of currentScreenshots) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -268,9 +293,25 @@ describe('DESIGN.md contract · v0.8.0', () => {
       const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
+    // v0.9.0 moves model settings into Bot and removes the global config page, so the changed pages and states
+    // are captured in a current manifest; earlier baselines stay immutable.
+    const current = JSON.parse(await read('docs/screenshots/v09-manifest.json'));
+    expect(current.version).toBe('0.9.0');
+    expect(current.candidateSha256).toBe('e95c65b24ea99a1de3b53fa420bdfc9504a6e30e9ebaf415adec20cdcd49e1d0');
+    expect(current.screenshots.map((item: any) => item.file)).toEqual([...currentScreenshots]);
+    for (const item of current.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect(item.width).toBe(2207);
+      expect(item.height).toBe(1557);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...currentScreenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

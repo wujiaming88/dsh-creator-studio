@@ -58,21 +58,21 @@ describe('local Creator Studio HTTP handler', () => {
       expect(prefixed.headers.get('cache-control')).toBe('no-store');
       expect(prefixed.headers.get('x-content-type-options')).toBe('nosniff');
       const snapshot = await prefixed.json() as any;
-      expect(snapshot.version).toBe(7);
+      expect(snapshot.version).toBe(8);
       expect(snapshot.roles).toHaveLength(4);
 
       const suffix = await fetch(`${base}/snapshot`);
       expect(suffix.status).toBe(200);
-      expect((await suffix.json() as any).version).toBe(7);
+      expect((await suffix.json() as any).version).toBe(8);
 
       const root = await fetch(`${base}${STUDIO_API_PREFIX}`);
       expect(root.status).toBe(404);
 
-      const response = await post(base, { type: 'model.text.save', payload: { provider: 'ark', model: 'model-x', label: 'X 模型' } });
+      const response = await post(base, { type: 'role.save', payload: { roleId: 'role-llm-research', model: { provider: 'ark', model: 'model-x', label: 'X 模型', reasoningEffort: 'high', reasoningLabel: 'High' } } });
       expect(response.status).toBe(200);
       const body = await response.json() as any;
-      expect(body.result.textModel).toEqual({ provider: 'ark', model: 'model-x', label: 'X 模型' });
-      expect(body.snapshot.settings.textModel.label).toBe('X 模型');
+      expect(body.result.roleId).toBe('role-llm-research');
+      expect(body.snapshot.roles.find((role: any) => role.id === 'role-llm-research').model).toEqual({ provider: 'ark', model: 'model-x', label: 'X 模型', reasoningEffort: 'high', reasoningLabel: 'High' });
 
       const suffixPost = await post(base, { type: 'model.catalog' }, '/action');
       expect(suffixPost.status).toBe(200);

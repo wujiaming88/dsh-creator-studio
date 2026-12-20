@@ -1,6 +1,6 @@
-# 测试与验证（v0.8.0）
+# 测试与验证（v0.9.0）
 
-> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[v0.6.1 视觉基线 manifest](screenshots/v06-manifest.json) 与 [v0.8.0 增补截图 manifest](screenshots/v08-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；v0.8.0 仍区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.6.2 只改 Host prompt，v0.7.0 新增 Host 原生 Skill 挂载，v0.7.1 只补全验证记录；v0.8.0 新增任务书 Markdown 落盘、短执行 prompt、执行完成工具、四个内置生成 Skill 与 DSH 原生媒体工具，**不改客户端与样式**，17 张 v0.6.1 视觉基线仍有效，新增 1 张 v0.8.0 Skill 列表截图记录内置 Skill 内容。
+> 本文件记录自动化门槛与真实窗口验收的分工。真实 DSH 窗口截图 / 逐页判定 / 未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、当前 [v0.9.0 manifest](screenshots/v09-manifest.json) 与历史 [v0.6.1 视觉基线](screenshots/v06-manifest.json) / [v0.8.0 增补截图](screenshots/v08-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；仍区分「候选包真实窗口验收」与「main tag 安装冒烟」。v0.9.0 改动客户端与 Host：移除全局配置页、Bot 模型 / 推理等级、数据 v8 与 v7→v8 迁移；6 张 `v09-*` 是当前受影响页面 / 状态的真实窗口证据，v06 / v08 只保留为历史视觉基线（旧图中五入口导航不代表当前界面）。v0.8.0–v0.6.1 的验证记录保留在下方。
 
 ## 1. 一键验证
 
@@ -18,7 +18,19 @@ pnpm verify
 
 单独使用：`pnpm test`（不强制 coverage）、`pnpm design:check`（只跑设计契约）、`pnpm test:coverage`。不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿。
 
-## 2. 本次实测（v0.8.0 真实任务书 / 执行 / 图像生成验证 + v0.7.1–v0.6.1 历史）
+## 2. 本次实测（v0.9.0 每 Bot 模型 / 推理等级验证 + v0.8.0–v0.6.1 历史）
+
+### v0.9.0 自动化与真实窗口 / 真实模型验证（2026-12-20 13:23–13:43 Asia/Shanghai，候选包）
+
+- **自动化**：`pnpm verify` exit 0；28 test files / **237 tests** 全过；覆盖率 Statements **98.30%** / Branches **91.08%** / Functions **98.74%** / Lines **99.40%**（未降阈值）；bench 9 项全部 PASS。构建 `dist/index.js` 314,487 B（SHA-256 `1566c54aa81f12fb04c917a09e918a101e26d9f2de4d3d75736824f718eae198`）、`dist/client.js` 408,133 B（SHA-256 `226ef445f17a91ee03001e993a473bc747467467226cf709dd170ea7f0e83d58`），与真实验证候选包 `.releases/_tmp/wujiaming88-dsh-creator-studio-0.9.0.tgz`（SHA-256 `e95c65b24ea99a1de3b53fa420bdfc9504a6e30e9ebaf415adec20cdcd49e1d0`）内 `package/dist/` 逐字节一致。候选包经 `plugin_manager install_bundle` 安装，profile 版本为 `0.9.0`、`application: applied`；真实 DSH 窗口立即只显示创作 / Bot / Skill / 平台四项。
+- **测试更新 / 新增范围**：v8 seed / 损坏结构、`role.save` 模型保存 / 清理 / 非法 reasoning、`model.catalog` 的 efforts / defaultEffort、v7→v8（有 / 无旧全局模型、损坏旧结构拒绝）、任务书与执行按当前 Bot route 且更新后重新读取、不同 Bot 模型互不影响、Bot `model:null` 时 `agentOptions` 省略、Skill 作者化 / A/B 不传模型 route、`MODEL_UNAVAILABLE` 仍保留；Bot 编辑弹窗的新建跟随默认 / 编辑模型与推理等级 / 切换模型重置 / 目录不可用保留当前配置 / 清空跟随默认；创作页移除全局模型门禁后仍可生成 / 执行；Skill 与 A/B 改为 DSH 默认文案；设计契约更新到 v0.9.0 并校验 `v09-manifest.json`。
+- **候选安装 / 真实迁移 / 数据保护**：验收前用户 v7 数据备份为 `/tmp/cs-v090-user-backup-1220-131521.json`（4 Bot / 11 Skill（6 写作核实 + 1 用户自定义 + 4 内置生成）/ 3 平台 / 0 creation / 0 draft；旧 `settings.textModel = ark/deepseek-v4-1-flash-261214`；SHA-256 `d9dd9ccd78d8d42aab7f2afdf96c6e6f0a0f37c3164e67f09b7d033f260944a5`）。候选包加载后把真实数据自动写回 v8：`version:8`、无 `settings`，4 个 Bot 的 `model` 均继承原全局模型 `{provider:'ark', model:'deepseek-v4-1-flash-261214', label:'deepseek-v4-1-flash-261214'}`（无显式 reasoning，跟随模型默认）；原 Bot 设定 / Skill 绑定 / 11 Skill / 3 平台 / 0 creation / 0 draft 保持不变。迁移后备份 `/tmp/cs-v090-migrated-user-backup-1220-132315.json`（SHA-256 `fadf483ec43a79f2fa76971a1b6acc2c3e2f4ea55f5c1e5730b0c03ad363eae5`）。
+- **真实窗口编辑 Bot 模型 / 推理等级**：在「编辑 Bot · 大模型研究」弹窗把模型服务=`ark`、模型=`deepseek-v4-1-flash-261017`、推理等级=`Low` 保存。`studio.json` 中仅该 Bot 的 `model` 变为 `{provider:'ark', model:'deepseek-v4-1-flash-261017', label:'deepseek-v4-1-flash-261017', reasoningEffort:'low', reasoningLabel:'Low'}`，另 3 个 Bot 仍为 261214 / ark；真实 Bot 卡片显示 `deepseek-v4-1-flash-261017 · ark · Low`。实测模型切到 261017 后推理等级重置为「模型默认 · Off」，DSH 真实目录给出的 efforts 顺序为模型默认 / Off（默认）/ Low / Medium / High / Xhigh / Max；另一模型 261214 的目录不显示 Off、显示模型默认 / Low / Medium / High / Xhigh / Max（真实 `defaultEffort` 正常呈现）。
+- **真实任务书会话**：在真实创作页用该 Bot 发起极简任务书想法（确认不做平台稿、不调用生成 Skill）。创建 `creator-studio-66d777e9-1532-4dcc-8a95-ddf421dd10e8`；真实窗口 composer 显示「选择模型，当前 deepseek-v4-1-flash-261017，推理等级 Low」。解压 DSH 原生 session log（`/tmp/cs-v090-brief-session.jsonl`）读到首条 `request/header.data.header.config = {provider:'ark', model:'deepseek-v4-1-flash-261017', reasoningEffort:'low', maxTokens:128000}`，`request/context` 为 `ark / deepseek-v4-1-flash-261017`；Agent 成功调用 `creator_studio_brief_save` 保存《模型配置验证：仅输出一句成功确认》（`briefs/creation_5b839447f3bf.md`，1,391 B，正文 588 字符），`studio.json` 的 `briefSessionId` 与保存时间回写，停在待确认、无 `executionSessionId`。
+- **真实执行会话**：真实窗口点「开始创作」后创建 `creator-studio-4202bee5-6830-44a8-9e47-e5376936bd8a`，composer 同样显示 `deepseek-v4-1-flash-261017 / Low`。执行 session log（`/tmp/cs-v090-exec-session.jsonl`）首条 `request/header.config` 同为 `{provider:'ark', model:'deepseek-v4-1-flash-261017', reasoningEffort:'low', maxTokens:128000}`；执行 Agent 真实读取任务书后唯一回复「模型配置验证成功」并调用 `creator_studio_execution_complete`，`studio.json` 写入 `executedAt=2026-12-20T05:31:47.704Z`、`completedAt=2026-12-20T05:31:53.470Z`（执行会话 8 秒），回雕龙阁显示「已完成」。这同时验证了执行完成工具在 v0.9.0 真实会话仍可用。
+- **真实窗口 / 证据截图**：[v09-manifest.json](screenshots/v09-manifest.json) 登记 6 张 `v09-*`（创作 / Bot 列表 / Bot 编辑弹窗 / 平台 / Skill 列表 / Skill A/B 弹窗），均由真实 DSH Desktop 窗口原始 2693×1557 截图按 `(486,0,2693,1557)` 裁成 2207×1557 PNG，并逐张 `read_image` 人工核对后登记内容复核与 SHA-256；详见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) v0.9.0 节。截图拍摄数据为迁移后真实用户数据，非本轮模型生成的任务书展示。真实模型验证临时改动的 Bot 模型、测试创作与测试 brief / session 目录在拍摄前已恢复 / 清理，因此截图展示的是迁移后的原模型 261214 与空创作记录。
+- **清理 / 最终数据**：真实测试创作经真实窗口归档后删除记录；`briefs/creation_5b839447f3bf.md`、测试 session 工作目录 `creator-studio-66d777e9…` / `creator-studio-4202bee5…` 已清理；`studio.json` 从迁移后备份原样恢复，SHA-256 仍为 `fadf483ec43a79f2fa76971a1b6acc2c3e2f4ea55f5c1e5730b0c03ad363eae5`（4 Bot / 11 Skill / 3 平台 / 0 creation / 0 draft、无 `settings`、全部 Bot 为 ark / 261214 且无显式 reasoning）；原始 v7 备份保留未改。DSH 原会话日志按产品语义保留在会话历史中（不是 Studio 创作记录）。
+- **未验证范围**：其他 provider / model / reasoning effort 的真实调用未逐一验证；Bot 未配置模型（`model:null`）时真实请求完全跟随当前 DSH 默认（含默认 reasoning）只有 unit/bridge 断言「不传 agentOptions」，本轮真实样本是显式配置 261017+Low；真实 Skill 创作 / 迭代 / A/B 未重跑，仅有「不传 provider/model/reasoning」的单元与桥接测试；v7 异常结构迁移只有单测，未对真实损坏备份做演练；main tag 安装后的最终官方包 / 窗口冒烟在本文件定稿后由 PR 记录；窄屏、深色、英文未复验。
 
 ### v0.8.0 自动化与真实窗口 / 真实模型验证（2026-12-18 23:23–23:49 Asia/Shanghai，候选包）
 
@@ -110,27 +122,27 @@ pnpm verify
 | `test/lifecycle.test.ts` | 草稿保存 / 清空 / 保留选择；附件 `add` / `remove`、数量与大小上限、读取 / 服务异常、真实 DSH refs 形状；`creation.start` 选择附件并清 draft；`creation.execute` 携带同一组附件；`complete` / `reopen` / `archive` / `restore` / `delete` / `reuse` 状态与错误；`skill.upload` 新 slug / 同名追加 stable / 幂等 / 顶层目录 / 根 frontmatter name / 校验失败不改状态 / corrupt stable 指针 |
 | `test/attachments.test.ts` | `createDshAttachmentBridge` 三个方法存在性检查、`isImageMediaType` 白名单、`saveImage` / `saveFile` / `admitPromptContent` 委托与错误传播 |
 | `test/skill-upload.test.ts` | 浏览器文件夹 / ZIP 读取、ZIP 体积 / 条目 / 单条 / 总解压限制、UTF-8 校验、系统垃圾过滤、根级 / 单顶层文件夹解析与错误 |
-| `test/studio.test.ts` | v7 seed、损坏 / 旧 v6 状态拒载、Bot / 平台 / 模型 / Skill 生命周期、`skill.agentSave`、`skill.upload`、两段式 creation、`brief.submit`、重新读取当前 Bot / 平台 / Skills、错误与持久化 |
-| `test/agent-session.test.ts` | 原生 bridge：preset resolve / mount / systemPrompt.section / followup / whenIdle；launchBrief / launchExecution / launchSkillAuthoring 长驻会话；`run` A/B + judge；附件准入成功 / 拒绝 / 服务缺失；错误映射、事件解析、usage；v0.7.0 原生挂载 prompt / cwd 文件（不写 draft）/ inspect 缺失或模块不全 / 挂载失败回退 |
+| `test/studio.test.ts` | v8 seed、损坏结构 / 旧 v6 状态拒载、v7→v8 迁移（旧全局模型复制到每个 Bot / 旧无模型为 null / 损坏旧格式拒绝）、`role.save` 的模型与推理等级校验 / 清理 / 保存、`model.catalog` reasoning、任务书 / 执行按当前 Bot route、不同 Bot 模型互不影响、Bot `model:null` 不传 route、Skill 作者化 / A/B 不传模型；原 Bot / 平台 / Skill 生命周期、两段式 creation、`brief.submit` 与持久化 |
+| `test/agent-session.test.ts` | 原生 bridge：preset resolve / mount / systemPrompt.section / followup / whenIdle；launchBrief / launchExecution / launchSkillAuthoring 长驻会话；`reasoningEffort`、缺省 route 省略 `agentOptions`、maxTokens 单独传、任务书 reasoning、Skill 作者化不传 route；`run` A/B + judge；附件准入成功 / 拒绝 / 服务缺失；错误映射、事件解析、usage；v0.7.0 原生挂载 prompt / cwd 文件（不写 draft）/ inspect 缺失或模块不全 / 挂载失败回退 |
 | `test/session-prompt.test.ts` | v0.8.0：任务书 prompt 的自包含 Markdown 说明 / 四个生成 Skill 只点名规则；执行短 prompt 只给 `briefFile`、完整阅读直接执行、Skill 加载提示与完成工具；挂载失败回退 `buildExecutionFallbackPrompt` 保留完整上下文。历史：附件、平台术语、Bot、stable、精炼任务书与原生 Skill 绑定断言 |
 | `test/skill-mount.test.ts`（v0.7.0 新增） | stable 全目录写入 `cwd/.dsh/skills/<slug>/` 且不写 draft；缺失 stable / 空列表 / 非法越界路径 / 目标不可创建时返回 null 并清理部分挂载；`.git` 祖先改变 project root 时不挂载；`projectRootIsSessionCwd` 的 cwd 自身无 git / 有 git / 祖先后三种判定 |
 | `test/agent-tools.test.ts` | v0.8.0：`creator_studio_execution_complete` 幂等标记完成 / 错误参数 / 非执行会话 / 归档拒绝；任务书 Markdown 保存与执行前重写；brief / execution 启动 Skills 含四个内置。历史：brief / skill 工具 schema、execute、错误与 render |
 | `test/generation-skills.test.ts`（v0.8.0 新增） | 四个内置生成 Skill 的 frontmatter / slug / API 引用 / DSH 工具名 / 模型前缀 / 无独立脚本与旧密钥名；seed 10 个 Skill；已有 v7 数据加载补齐并持久化、幂等；slug 冲突保留用户 Skill |
 | `test/media-tools.test.ts`（v0.8.0 新增） | 四个 DSH 原生媒体工具注册 / schema / render / 参数校验；图像、音频、视频、3D 的 mock 传输、模型目录、credentials、cwd、产物路径与 manifest、超时 / 失败 / 畸形响应 / 密钥脱敏；默认 sleeper、wait abort 等边界 |
-| `test/skill-compare.test.ts` | A/B 版本解析、默认 stable / draft、同版本拒绝、无 judge、judge winner / 分数 / 理由 / usage、非法 judge 输出、空结果 / 中断 / 失败 |
+| `test/skill-compare.test.ts` | A/B 不传 provider / model / reasoning 走 DSH 默认；版本解析、默认 stable / draft、同版本拒绝、无 judge、judge winner / 分数 / 理由 / usage、非法 judge 输出、空结果 / 中断 / 失败 |
 | `test/skill-folder.test.ts` | Agent Skills 文件夹校验：slug / 路径 / 文件数 / 字符上限、YAML frontmatter 白名单与字段约束、name=slug、metadata / allowed-tools、CRLF 与排序比较、`prepareUploadedSkillFolder` 上传规范化与错误、围栏渲染；6 个 seed 全部合规 |
 | `test/server.test.ts` / `host-plugin.test.ts` | GET snapshot、POST action、405 / 400 / 413 / 404 / 错误码映射、默认与注入 `maxBodyBytes`（30 MiB / 测试 4096 超限）、无旧路由；Host 注册、7 个全局工具注册、attachments 桥注入、`inject`、API path 配置、路由 |
-| `test/llm.test.ts` / `execution.test.ts` / `api-client.test.ts` | DSH 模型目录适配、provider / model 规范化、failures / default；Agent preset 目录 / broken / 不可用；Bot execution 默认值；真实 API 客户端 |
-| `test/client-*.test.tsx` / `client-bootstrap.test.ts` / `format.test.ts` | 五个入口渲染 / 状态 / 操作 / 弹窗 / 错误 toast；创作页的待确认 vs 新创作互斥切换（默认审阅、无 composer、切回保留输入、可见标签）与草稿 / 附件 / 生命周期 / 复用 / 删除确认；Skill 上传弹窗（ZIP、文件夹、拒绝、错误、空 / 非空库）；Bot Skill picker 信息；平台 / 配置拆分（含配置 hint）；A/B 迟到响应；可访问名称 / aria-pressed / Esc / focus；时间格式化；模块加载与注册 |
+| `test/llm.test.ts` / `execution.test.ts` / `api-client.test.ts` | DSH 模型目录适配、provider / model 规范化、reasoning efforts / defaultEffort / description、failures / default；Agent preset 目录 / broken / 不可用；Bot execution 默认值；真实 API 客户端 |
+| `test/client-*.test.tsx` / `client-bootstrap.test.ts` / `format.test.ts` | 四个入口渲染 / 状态 / 操作 / 弹窗 / 错误 toast；创作页的待确认 vs 新创作互斥切换（默认审阅、无 composer、切回保留输入、可见标签）与草稿 / 附件 / 生命周期 / 复用 / 删除确认、Bot 跟随默认仍可生成 / 执行；Skill 上传弹窗（ZIP、文件夹、拒绝、错误、空 / 非空库）与 DSH 默认模型文案；Bot 模型摘要、新建 / 编辑模型与推理等级、切换重置、目录不可用保留当前配置、清空跟随默认、Skill picker；平台页（配置页已移除）；A/B 迟到响应；可访问名称 / aria-pressed / Esc / focus；时间格式化；模块加载与注册 |
 | `test/client-ui-kit.test.tsx`（v0.6.1 新增） | UI kit 的 Button 变体 / 尺寸 / loading / 图标槽、IconButton 无障碍名与 danger、Card 语义与 Chip、Notice / InlineError / InlineLoading / EmptyState / SectionHeader、Field / FieldGroup / TextInput / TextArea / Select / FileInput、SegmentedControl 三种变体与 ConfirmDialog 回调 |
 | `test/ui-kit-contract.test.ts`（v0.6.1 新增） | 唯一 `createUiKit` 源与 `core` 展开；创作 / 管理页不出现手拼原子类与裸 `textarea` / `select`（仅允许 Skill 多选 checkbox），factory 不使用 `cs-btn` / `cs-spinner`；COMPONENTS / DESIGN / AGENTS / README 链接与检查清单存在 |
-| `test/design-contract.test.ts` | DESIGN 章节 / token 与 `styles.ts` 一致；AGENTS / README / DESIGN 页面完成门禁、v0.8.0 版本与生成能力边界文案；`v06-manifest.json` 的 17 张 v0.6.1 视觉基线完整性与哈希；新增 `v08-manifest.json` 登记 v0.8.0 的 Skill 列表真实截图并校验哈希；`docs/screenshots/` 不残留旧版本截图 |
+| `test/design-contract.test.ts` | DESIGN 章节 / token / `.cs-roleModel` 等运行时类与 `styles.ts` 一致；AGENTS / README / DESIGN 页面完成门禁、v0.9.0 版本与每 Bot 模型文案；`v06-manifest.json` 的 17 张 v0.6.1 视觉基线与 `v08-manifest.json` 的 1 张历史增补完整性与哈希；`v09-manifest.json` 的 6 张 v0.9.0 当前截图顺序、简单 PNG、人工复核与哈希校验；`docs/screenshots/` 的 PNG 集合等于三者并集、不残留未登记文件 |
 
-`test/deterministic-model.ts` 的 `DeterministicAgentSessions` 实现同一 `AgentSessionBridge`：记录 `runCalls / briefLaunches / executionLaunches / authoringLaunches`（含 attachments），返回确定性 sessionId；`deterministicAttachments()` 记录 `images / files / admitted`；**不启动真实进程或网络**。`scripts/benchmark.ts` 只用这一确定性桥与临时目录。
+`test/deterministic-model.ts` 的 `DeterministicAgentSessions` 实现同一 `AgentSessionBridge`：记录 `runCalls / briefLaunches / executionLaunches / authoringLaunches`（含可选 `provider / model / reasoningEffort` 与 attachments；缺省 route 不出现模型字段），返回确定性 sessionId；模型目录含 `TEST_REASONING_MODEL` 的 efforts / defaultEffort；`deterministicAttachments()` 记录 `images / files / admitted`；**不启动真实进程或网络**。`scripts/benchmark.ts` 只用这一确定性桥与临时目录。
 
 ## 4. 真实窗口验收摘要（v0.6.1 视觉基线，历史）
 
-> v0.6.2 / v0.7.0 / v0.7.1 / v0.8.0 的真实模型与原生 Skill 验证已在第 2 节记录；本节保留 v0.6.1 的 17 张真实窗口截图与安装证据。UI 与样式在这四版未改，因此仍为当前视觉基线；v0.8.0 另增补一张 Skill 列表截图见 `v08-manifest.json`。
+> v0.6.2 / v0.7.0 / v0.7.1 / v0.8.0 的真实模型与原生 Skill 验证已在第 2 节记录；本节保留 v0.6.1 的 17 张真实窗口截图与安装证据，仅作历史视觉基线。当前 v0.9.0 改了客户端并重拍 6 张 `v09-*`（见第 2 节与 `v09-manifest.json`）；下方 v0.6.1 记录中的五入口、数据 v7、配置 / TextModelModal 等均为当时状态，不是当前界面或当前数据模型。
 
 完整逐页判定、fixture 说明、限制与尚未验证项在 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；逐张内容复核与哈希在 [docs/screenshots/v06-manifest.json](screenshots/v06-manifest.json)。
 
@@ -148,7 +160,9 @@ pnpm verify
 
 - Node / pnpm 版本不满足先切到 Node 22+、pnpm 10+。
 - jsdom 测试里焦点 / Modal / CSS 不会重现 DSH 实际样式；视觉与原生会话问题必须在真实窗口复验。
-- 真实调用失败先看 toast 的错误码与 DSH 会话日志；`MODEL_NOT_CONFIGURED` 先去「配置」选择模型，`MODEL_UNAVAILABLE` 检查 Host 是否取得 DSH agents 服务，`ATTACHMENTS_UNAVAILABLE` 检查 DSH attachments 服务，`CORRUPT_STATE` 是旧 / 损坏的 v7 状态，不在原文件上修复而是备份后重置。
+- 真实调用失败先看 toast 的错误码与 DSH 会话日志；`MODEL_NOT_CONFIGURED` 已随 v0.9.0 全局模型设置一起移除。先检查 Bot 编辑弹窗里的模型服务 / 模型 / 推理等级是否仍有效（目录不可用时可清回「跟随 DSH 默认模型」）；`MODEL_UNAVAILABLE` 检查 Host 是否取得 DSH agents 服务，`ATTACHMENTS_UNAVAILABLE` 检查 DSH attachments 服务，`CORRUPT_STATE` 是 v6 及更早或损坏的 v8 状态，不在原文件上修复而是备份后重置。
+- v0.9.0：任务书 / 执行会话使用的模型可在 DSH composer 的模型 pill 看到（如「当前 deepseek-v4-1-flash-261017，推理等级 Low」）；核对真实请求可解压会话日志 `session.v4.jsonl.zstd`，查看 `request/header.config` 的 `provider / model / reasoningEffort`。Bot 未配置模型时 Host 不传 `agentOptions`，实际默认由 DSH `agent-default-model` 决定，不在雕龙阁另存。修改 Bot 配置后启动新会话验证；旧会话不会回溯。若 Bot 卡片摘要和会话不一致，先确认是否选错 Bot 或用了改动前创建的会话。
+- v0.9.0：真实安装 / 验收前先备份 v7 或 v8 `studio.json`；加载后应看到 `version:8`、无 `settings`、每个 Bot 有 `model`（旧全局有模型时继承同值；旧全局模型为空时 `null`）。不要直接覆盖原始备份；恢复时若写回备份文件，Host 内存不会重读，需重新启用插件或安装包后再看。v0.9.0 候选用 `remove_bundle` / `install_bundle` 或恢复备份后重新加载的真实步骤记录在 PR；不要把 `src/` 工作区当已安装插件版本。
 - 真实系统文件选择器可用 Cmd+Shift+G 前往绝对路径，再 Return 选中、Return 打开；上传完成后回读 `~/.dsh/creator-studio/studio.json` 验证落盘。v0.6.1 的 ZIP 上传截图保留了成功 toast；若重新拍摄，务必在 toast 消失前复制原始截图。
 - 真实任务书会话若只停在思考 / 草稿而没有调用 `creator_studio_brief_save`，`studio.json` 的 `creation.brief` 仍是 `null`；到同一条原生会话补一句“请现在用工具保存当前版本”即可继续，不要误以为插件没监听。v0.6.2 已放宽字数并加入“立刻保存”降低这种风险。
 - v0.8.0：任务书保存后检查 `<root>/briefs/<creationId>.md` 与 `studio.json` 中 `brief.title/content`；执行会话若没有读取任务书路径，先确认 DSH `read` 工具能访问 studioRoot 绝对路径。媒体工具返回 `MEDIA_MODEL_UNAVAILABLE` / `MEDIA_AUTH_MISSING` 时在 DSH 的模型设置中配置对应 Ark 模型与凭据，不要向模型发密钥。真实图像生成已经在 2026-12-18 验证一次；视频 / 音频 / 3D 的真实 Ark 调用仍未执行。若图片下载瞬时失败，工具会返回 `MEDIA_DOWNLOAD_FAILED`，不要自动重复提交同一付费请求。

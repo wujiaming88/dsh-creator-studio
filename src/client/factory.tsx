@@ -12,7 +12,6 @@ const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: 'roles', label: 'Bot', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
   { key: 'platforms', label: '平台', icon: 'platform' },
-  { key: 'config', label: '配置', icon: 'settings' },
 ];
 
 /**
@@ -184,7 +183,6 @@ export function createClientPlugin(React: any) {
             snapshot={snapshot}
             runAction={runAction}
             onOpenSession={openSession}
-            onNavigate={navigate}
           />
         );
       } else if (view === 'roles') {
@@ -195,13 +193,10 @@ export function createClientPlugin(React: any) {
             snapshot={snapshot}
             runAction={runAction}
             onOpenSession={openSession}
-            onNavigate={navigate}
           />
         );
       } else if (view === 'platforms') {
         page = <studio.PlatformsPage snapshot={snapshot} runAction={runAction} />;
-      } else if (view === 'config') {
-        page = <studio.ConfigPage snapshot={snapshot} runAction={runAction} />;
       }
     }
 

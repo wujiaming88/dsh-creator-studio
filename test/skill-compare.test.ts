@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { StudioEngine } from '../src/host/studio';
 import { AgentSessionError, type AgentSessionResult } from '../src/host/agent-session';
-import { configureTestModel, deterministicAgentSessions } from './deterministic-model';
+import { deterministicAgentSessions } from './deterministic-model';
 import { makeStudioFixture, type StudioFixture } from './support';
 import { makeSkillFolder } from '../src/host/skill-folder';
 
@@ -38,7 +38,7 @@ describe('Skill A/B comparison in real DSH sessions', () => {
     });
     expect(result.usage).toEqual({ inputTokens: 360, outputTokens: 240, totalTokens: 600 });
     expect(f.sessions.runCalls.map(call => call.task)).toEqual(['skill-a', 'skill-b', 'skill-judge']);
-    expect(f.sessions.runCalls.every(call => call.agentPreset === null && call.provider === 'test' && call.model === 'deterministic')).toBe(true);
+    expect(f.sessions.runCalls.every(call => call.agentPreset === null && !('provider' in call) && !('model' in call) && !('reasoningEffort' in call))).toBe(true);
     expect(f.sessions.runCalls[0].system).toContain('一条事实对应至少一个来源卡');
     expect(f.sessions.runCalls[0].system).not.toContain('链接要保留原始标题');
     expect(f.sessions.runCalls[1].system).toContain('链接要保留原始标题');
@@ -72,7 +72,7 @@ describe('Skill A/B comparison in real DSH sessions', () => {
     expect(explicitB.candidates.b).toMatchObject({ label: '稳定版 v2', version: 2 });
   });
 
-  it('maps comparison validation, missing model/bridge and session failures', async () => {
+  it('maps comparison validation, missing bridge and session failures', async () => {
     const f = await fixture();
     await expect(compare(f, { skillId: 'skill-source-check', input: '   ' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(compare(f, { skillId: 'missing', input: '任务' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -82,17 +82,9 @@ describe('Skill A/B comparison in real DSH sessions', () => {
     // Equal content through explicit same version.
     await expect(compare(f, { skillId: 'skill-source-check', input: '任务', a: 1, b: 1 })).rejects.toMatchObject({ code: 'INVALID_STATE' });
 
-    const noModel = await fixture();
-    const raw = JSON.parse(await (await import('node:fs/promises')).readFile(`${noModel.dir}/studio.json`, 'utf8'));
-    raw.settings.textModel = null;
-    await (await import('node:fs/promises')).writeFile(`${noModel.dir}/studio.json`, JSON.stringify(raw));
-    const noModelEngine = new StudioEngine({ rootDir: noModel.dir });
-    await expect(noModelEngine.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-source-check', input: '任务' } })).rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
-
     const root = await (await import('node:fs/promises')).mkdtemp(`${(await import('node:os')).tmpdir()}/creator-studio-nobridge-`);
     try {
       const noBridge = new StudioEngine({ rootDir: root });
-      await configureTestModel(noBridge);
       await expect(noBridge.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-source-check', input: '任务' } })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
     } finally {
       await (await import('node:fs/promises')).rm(root, { recursive: true, force: true });
@@ -159,7 +151,6 @@ describe('Skill A/B comparison in real DSH sessions', () => {
       raw.skills[0].stableVersion = 999;
       await writeFile(`${f.dir}/studio.json`, JSON.stringify(raw));
       const corrupt = new StudioEngine({ rootDir: f.dir, agentSessions: deterministicAgentSessions() });
-      await configureTestModel(corrupt);
       await expect(corrupt.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-source-check', input: '任务', b: 'stable' } })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
 
       const rawContent = JSON.parse(JSON.stringify(raw));
@@ -168,7 +159,6 @@ describe('Skill A/B comparison in real DSH sessions', () => {
       rawContent.skills[0].draftFiles = [];
       await writeFile(`${f.dir}/studio.json`, JSON.stringify(rawContent));
       const empty = new StudioEngine({ rootDir: f.dir, agentSessions: deterministicAgentSessions() });
-      await configureTestModel(empty);
       await expect(empty.dispatch({ type: 'skill.compare', payload: { skillId: 'skill-source-check', input: '任务', a: 'draft', b: 'stable' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     } finally {
       await rm(root, { recursive: true, force: true });

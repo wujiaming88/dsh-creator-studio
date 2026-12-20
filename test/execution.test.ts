@@ -99,11 +99,11 @@ describe('runtime execution catalog', () => {
     const snapshot = await engine.snapshot();
     expect(snapshot.executionCatalog?.environments[0].agents.map(agent => agent.id)).toEqual(['writer', 'researcher', 'broken']);
     expect(snapshot.executionCatalog?.environments[0].defaultAgentId).toBe('writer');
-    const response = await engine.dispatch({ type: 'model.text.save', payload: { provider: 'p', model: 'm' } });
+    const response = await engine.dispatch({ type: 'role.save', payload: { roleId: 'role-llm-research', model: { provider: 'p', model: 'm', label: 'm' } } });
     expect(response.snapshot.executionCatalog?.defaultEnvironmentId).toBe('dsh');
     const stored = JSON.parse(await readFile(path.join(dir, 'studio.json'), 'utf8'));
     expect(stored.executionCatalog).toBeUndefined();
-    expect(stored.version).toBe(7);
+    expect(stored.version).toBe(8);
   });
 
   it('uses an unavailable DSH catalog when no bridge is wired or the bridge throws', async () => {

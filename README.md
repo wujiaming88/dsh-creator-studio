@@ -4,11 +4,11 @@
 
 适配 DSH `0.3.0-rc.2+` · v0.13.4 · SQLite 终态数据（`user_version = 1`）。
 
-v0.13.0 按用户「会话 UX 需要大幅度优化、充分利用页面、简洁实用」的反馈重做创作页：**全宽全高的主 Bot 会话工作区**。右侧 292px 常驻「创作工作台」、页面说明句、顶部待确认提示、欢迎文案与可见字段标签都已删除；对话区填满剩余高度并独立滚动，助手消息直接排版为安全的语义 Markdown（标题 / 列表 / 表格 / 代码块 / 引用 / 任务列表等），用户消息靠右成轻气泡。待确认、任务、创作记录与长期记忆收进顶栏「工作台」按钮打开的右侧 Drawer（Radix Dialog，Esc / 遮罩 / 关闭按钮，焦点归还）；待确认计数只在按钮徽标显示。「在 DSH 中打开」仍在顶栏。空态不渲染 log 或欢迎句，唯一 composer 在剩余高度中居中；发送即对主 Bot 说话，附件随消息进入主 Bot 并默认由下一份任务书继承。v0.12.0 的唯一主 Bot 对话 composer 与 v0.10.1 的宿主 React 修复、API 超时与中止、错误边界、动作串行队列、忙碌锁约束保持不变。v0.13.1 进一步打磨 composer：**Enter 发送、Shift+Enter 换行**（输入法组合态不误发送）；支持在 composer **直接粘贴截图 / 图片 / 文件**，走同一附件上传与限制，纯文本粘贴保持浏览器原生行为。v0.13.2 把主 Bot 模型配置从顶栏移入 **composer 底部的模型位**（参考 DSH 原生）：触发器显示当前模型与推理等级 + chevron，点击在触发器上方打开就地菜单，根菜单可下钻「模型 / 推理等级」，模型按服务分组并显示当前勾选，支持加载失败重试、Esc 逐级返回、外部点击关闭与保存中锁定；首条消息前也可先保存模型，启动主 Bot 会话时沿用。创作页顶栏不再有「模型」按钮，旧 `MainModelModal` 仅保留给历史 MainPage。v0.13.3 回应主 Bot 对话反馈：**每条消息有可见角色标识，助手回复是独立浅纸消息卡，连续回复不再像一整块文本**；**composer 移除固定的 Bot / 平台选择器**，改由主 Bot 在意图需要时通过 DSH 原生 `ask_user_question` 弹出问题；雕龙阁在创作页内展示「主 Bot 想确认一下」的选择弹窗，并把结构化答案送回主会话。意图明确时直接派发，不是每条消息都问；多任务能力现状与建议另见 [多任务方案讨论稿](docs/MULTI-TASK.md)（本版不重构多任务工作台）。v0.13.4 回应主 Bot 最终回复的交付物不便查找：主 Bot 对话末尾直接展示「任务与交付」卡片，任务书可就地预览（待确认时从预览进入确认），已完成的交付文件按清单展示图片缩略图 / 文档行 / 预览 / 下载；旧任务无清单时从执行会话目录整理并明示来源；执行完成工具新增可选 `deliverables` 相对路径清单，文件仍保存在原生执行会话目录，不复制进 Studio DB。真实窗口复核、自动化回归与截图见 [测试说明](docs/TESTING.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md)。
+v0.13.0 按用户「会话 UX 需要大幅度优化、充分利用页面、简洁实用」的反馈重做创作页：**全宽全高的主 Bot 会话工作区**。右侧 292px 常驻「创作工作台」、页面说明句、顶部待确认提示、欢迎文案与可见字段标签都已删除；对话区填满剩余高度并独立滚动，助手消息直接排版为安全的语义 Markdown（标题 / 列表 / 表格 / 代码块 / 引用 / 任务列表等），用户消息靠右成轻气泡。待确认、任务、创作记录与长期记忆收进顶栏「工作台」按钮打开的右侧 Drawer（Radix Dialog，Esc / 遮罩 / 关闭按钮，焦点归还）；待确认计数只在按钮徽标显示。「在 DSH 中打开」仍在顶栏。空态不渲染 log 或欢迎句，唯一 composer 在剩余高度中居中；发送即对主 Bot 说话，附件随消息进入主 Bot 并默认由下一份任务书继承。v0.12.0 的唯一主 Bot 对话 composer 与 v0.10.1 的宿主 React 修复、API 超时与中止、错误边界、动作串行队列、忙碌锁约束保持不变。v0.13.1 进一步打磨 composer：**Enter 发送、Shift+Enter 换行**（输入法组合态不误发送）；支持在 composer **直接粘贴截图 / 图片 / 文件**，走同一附件上传与限制，纯文本粘贴保持浏览器原生行为。v0.13.2 把主 Bot 模型配置从顶栏移入 **composer 底部的模型位**（参考 DSH 原生）：触发器显示当前模型与推理等级 + chevron，点击在触发器上方打开就地菜单，根菜单可下钻「模型 / 推理等级」，模型按服务分组并显示当前勾选，支持加载失败重试、Esc 逐级返回、外部点击关闭与保存中锁定；首条消息前也可先保存模型，启动主 Bot 会话时沿用。创作页顶栏不再有「模型」按钮，旧 `MainModelModal` 仅保留给历史 MainPage。v0.13.3 回应主 Bot 对话反馈：**每条消息有可见角色标识，助手回复是独立浅纸消息卡，连续回复不再像一整块文本**；**composer 移除固定的 Bot / 平台选择器**，改由主 Bot 在意图需要时通过 DSH 原生 `ask_user_question` 弹出问题；雕龙阁在创作页内展示「主 Bot 想确认一下」的选择弹窗，并把结构化答案送回主会话。意图明确时直接派发，不是每条消息都问；多任务能力现状与建议另见 [多任务方案讨论稿](docs/MULTI-TASK.md)（本版不重构多任务工作台）。v0.13.4 回应主 Bot 最终回复的交付物不便查找：主 Bot 对话末尾直接展示「任务与交付」卡片，任务书可就地预览（待确认时从预览进入确认），已完成的交付文件按清单展示图片缩略图 / 文档行 / 预览 / 下载；旧任务无清单时从执行会话目录整理并明示来源；执行完成工具新增可选 `deliverables` 相对路径清单，文件仍保存在原生执行会话目录，不复制进 Studio DB。真实窗口复核、自动化回归与截图见 [测试说明](docs/TESTING.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md)。v0.13.5 修复插件污染原生 DSH 会话的问题：15 个 Host 工具只注册到雕龙阁自己的 Agent 会话（主 Bot / 任务书 / 执行 / Skill）；所有内部 followup 改用 `source.kind = creator-studio`，MemOS 不再把内部提示当 direct-user 自动召回或采集，需要记忆时主 Bot 通过官方只读 `memos_*` 工具按需检索。普通 DSH 新会话不再看到 `creator_studio_*` 工具或收到主 Bot 身份。
 
 v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工具派发内容任务与 Skill 工作；卡片只由用户点击批准，内容摘要绑定防止旧稿误执行。v0.11.0 起主 Bot 不再占全局导航或独立页面，v0.12.0 起它的对话就是创作页主区；待确认、任务、模型与长期记忆都收进创作页侧栏及主区聚焦视图。v0.10.0 的架构基线仍然有效：
 
-- **长期记忆交给 MemOS 官方本地插件**（`@memtensor/memos-local-plugin@2.0.22`）。DSH 在每个 direct-user turn 自动召回、在后台自动采集真实会话；Viewer 默认 `http://127.0.0.1:18801`。雕龙阁不再有自研记忆引擎、`memory.json`、候选审核、置顶 / 暂停 / 编辑或主 Bot 记忆管理 UI；工作台抽屉底部只保留 MemOS Viewer 外链。
+- **长期记忆交给 MemOS 官方本地插件**（`@memtensor/memos-local-plugin@2.0.22`）。DSH 只对原生直接用户回合（`source.kind = user`）自动召回、在后台自动采集；雕龙阁内部会话（主 Bot / 任务书 / 执行 / Skill）以 `source.kind = creator-studio` 发送，不会被自动召回或采集。Viewer 默认 `http://127.0.0.1:18801`。雕龙阁不再有自研记忆引擎、`memory.json`、候选审核、置顶 / 暂停 / 编辑或主 Bot 记忆管理 UI；工作台抽屉底部只保留 MemOS Viewer 外链。
 - **Studio 业务状态为 SQLite + Drizzle 终态**：`StudioDatabase` + `src/host/db/schema.ts` 直接建新库并 seed；`studio.json`（v8/v9 或更早）与 `memory.json` 不再读取、不迁移。旧格式校验与迁移代码已删除，旧数据可按用户授权归档 / 清理。
 - **边界用 Zod**：`src/shared/schemas.ts` 管领域 / 持久化结构，`src/shared/action-schemas.ts` 管动作 payload，`server.ts` 用 Zod 管 HTTP action envelope；领域规则与错误码仍由 `StudioEngine` 决定。
 - **UI 原语用 Radix**：Modal → Radix Dialog、Drawer → Radix Dialog 右侧 sheet、ConfirmDialog → Radix AlertDialog、Switch → Radix Switch；`Select` 因跨页面 `<option>` children / `onChange` 既有 API 暂保留原生 `<select>`（见 `docs/COMPONENTS.md`）。
@@ -24,7 +24,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 ## 主要能力
 
-- **主 Bot 对话**：创作页主区直接显示独立持久 DSH 原生会话（不占领域 Bot 列表）的真实历史与回复；每条消息有可见角色头（「主 Bot」/「你」），助手回复是独立浅纸消息卡；底部唯一 composer 发送 `main.chat`，不再有固定的 Bot / 平台选择器；主 Bot 按需通过 DSH 原生 `ask_user_question` 确认 Bot / 平台，并用 Host 工具派发任务书、执行、Skill 新建 / 迭代 / A-B 与发布申请。主 Bot 没有批准、执行或发布工具，所有确认都来自待确认队列（主 Bot 授权卡 + 待确认任务书）。composer 底部的模型位打开就地菜单，可下钻配置主 Bot 的模型与推理等级（首条消息前即可预选，发送第一条消息时生效）；「在 DSH 中打开」进入同一条原生会话。长期记忆由 MemOS 官方插件自动管理（6 个 `memos_*` 只读工具由官方提供，不是雕龙阁工具）。
+- **主 Bot 对话**：创作页主区直接显示独立持久 DSH 原生会话（不占领域 Bot 列表）的真实历史与回复；每条消息有可见角色头（「主 Bot」/「你」），助手回复是独立浅纸消息卡；底部唯一 composer 发送 `main.chat`，不再有固定的 Bot / 平台选择器；主 Bot 按需通过 DSH 原生 `ask_user_question` 确认 Bot / 平台，并用 Host 工具派发任务书、执行、Skill 新建 / 迭代 / A-B 与发布申请。主 Bot 没有批准、执行或发布工具，所有确认都来自待确认队列（主 Bot 授权卡 + 待确认任务书）。composer 底部的模型位打开就地菜单，可下钻配置主 Bot 的模型与推理等级（首条消息前即可预选，发送第一条消息时生效）；「在 DSH 中打开」进入同一条原生会话。长期记忆由 MemOS 官方插件管理：它只自动处理原生直接用户会话；主 Bot 需要历史信息时可使用官方提供的 6 个只读 `memos_*` 工具按需检索（不是雕龙阁工具），雕龙阁内部轮次不会被自动采集或召回。
 - **内容任务闭环**：主 Bot 建任务书工作会话 → 子会话保存任务书 → 页面出现确认卡 → 用户批准后启动现有执行会话 → 执行完成工具回写；拒绝只处理该卡并保留任务书可改，旧卡摘要失配自动 superseded。
 - **Skill 主对话入口**：新建 / 迭代在真实 DSH 作者会话完成并只写草稿；主 Bot 可发起 A-B 对比（不写回）；`main.request.publish` 只创建发布确认卡，用户批准后发布；任何 Skill 改动使旧发布卡失效。
 - **任务恢复**：插件重载把 running / waiting 任务标为 interrupted，不自动重试；awaiting_confirmation 与 completed 保留，确认卡摘要仍有效。
@@ -45,7 +45,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 - Node.js ≥ 22
 - pnpm 10
 - DSH Desktop `0.3.0-rc.2+`（`0.3.0-rc.4` 实测），并已启用可用的 DSH 模型与 `attachments` 服务
-- 长期记忆需要安装并启用官方 MemOS 本地插件 `@memtensor/memos-local-plugin@2.0.22`（首次安装可能要求允许其安装脚本）；未启用时主 Bot 仍可工作，只是没有自动召回 / 采集；工作台抽屉 footer 仍提供 Viewer 外链，打不开时请检查插件并重启 DSH
+- 长期记忆需要安装并启用官方 MemOS 本地插件 `@memtensor/memos-local-plugin@2.0.22`（首次安装可能要求允许其安装脚本）；未启用时主 Bot 仍可工作，只是没有按需检索已有记忆的能力；工作台抽屉 footer 仍提供 Viewer 外链，打不开时请检查插件并重启 DSH
 - 生成媒体还需要在 DSH 模型设置 / Ark 提供商中配置 `doubao-seedream-5-5-*`、`doubao-seedance-2-5-flash-*`、`doubao-seed-audio-1-5-*`、`doubao-seed3d-2-0-*`，并配置 `ARK_API_KEY` 凭据；缺少时媒体工具会明确报错
 
 ### 安装
@@ -77,7 +77,7 @@ pnpm verify
 - [使用指南](docs/USAGE.md) — 唯一主 Bot 对话 composer、按需 ask 弹窗与附件、创作全生命周期、Bot 模型与推理等级、Skill 上传 / Agent 迭代、平台
 - [主 Bot 方案](docs/MAIN-BOT.md) — 主 Bot 总控、确认卡摘要、三阶段闭环、MemOS 边界与恢复语义
 - [多任务方案讨论稿](docs/MULTI-TASK.md) — 主 Bot 多任务能力现状、限制、推荐产品 / UX 调整与分阶段路线（v0.13.4 未实施）
-- [实现说明](docs/IMPLEMENTATION.md) — SQLite + Drizzle 终态数据、Zod、动作表、全局工具、DSH 原生媒体工具、原生会话与 HTTP API
+- [实现说明](docs/IMPLEMENTATION.md) — SQLite + Drizzle 终态数据、Zod、动作表、会话级工具注册、DSH 原生媒体工具、原生会话与 HTTP API
 - [测试说明](docs/TESTING.md) — 自动化覆盖、Promptfoo 离线 golden、性能基准与真实窗口验收范围
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、变体、Radix 原语、可访问性约定与扩展检查清单
@@ -86,7 +86,7 @@ pnpm verify
 ## 已知边界
 
 - 真实任务书、执行与 Skill 作者化都需要 DSH 中至少有一个可用模型；任务书与执行使用当前 Bot 的模型与推理等级（或 DSH 默认），Skill 创作 / 迭代与 A/B 使用 DSH 默认模型。调用会产生模型费用，耗时 / 用量以当次会话为准。失败会显式报错，不静默回退到本地模板或一次性 LLM。
-- MemOS 的记忆抽取、自动召回与 Viewer 数据归官方插件所有；雕龙阁不维护第二套记忆、不提供记忆审核 / 编辑工具。需要查看或管理记忆时请打开 MemOS Viewer。自动召回内容可能过时，当前用户指令优先。
+- MemOS 的记忆抽取、自动召回与 Viewer 数据归官方插件所有；雕龙阁不维护第二套记忆、不提供记忆审核 / 编辑工具。需要查看或管理记忆时请打开 MemOS Viewer。自动召回内容可能过时，当前用户指令优先；雕龙阁内部轮次不会被自动召回或采集。
 - 附件必须由 DSH 原生 `attachments` 服务保存与准入；服务不可用时返回 `ATTACHMENTS_UNAVAILABLE`。图片是否被模型实际理解取决于当前文本模型的多模态能力；其他文件由模型按需使用工具读取只读路径。
 - 媒体生成会产生 Ark 模型费用，真实图片 / 视频 / 音频 / 3D 质量与耗时取决于账号已开通的模型与上游服务；四个工具都有 mock 传输层自动化验证，真实调用范围与耗时记录在 [测试说明](docs/TESTING.md)。生成的产物保存在对应 DSH 会话工作目录的 `outputs/` 下，雕龙阁不新建媒体库，也不替用户自动发布。
 - Skill 上传只接受 UTF-8 文本文件夹（最多 32 个文件、单文件 ≤64,000 字符、全目录 ≤256,000 字符）；ZIP 客户端限制 3 MB / 40 条目 / 单条 512 KB / 解压总量 2 MB；不执行 `scripts/`，不保存二进制资源。

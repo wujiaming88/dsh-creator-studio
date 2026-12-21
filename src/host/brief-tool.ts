@@ -8,9 +8,9 @@ function currentSessionId(exec: any): string {
 /**
  * Agent-facing save path for the task brief produced in a native DSH brief
  * session. The Host derives the creation record from the calling session id,
- * so the Agent never needs to handle internal record ids. It is intentionally
- * global (resumed sessions lose create-time scoped tools) and refuses calls
- * from any session that is not one of our brief sessions.
+ * so the Agent never needs to handle internal record ids. It is registered
+ * only on Creator Studio agent scopes, including DSH-side resumed agents, and
+ * refuses calls from any session that is not one of our brief sessions.
  */
 export function createBriefSaveTool(engine: Pick<StudioEngine, 'dispatch'>): any {
   return {

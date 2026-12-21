@@ -1,4 +1,4 @@
-# 主 Bot 总控与长期记忆（v0.13.4 起主对话任务书预览与交付物；v0.13.3 消息角色卡 + 按需选择 + composer 模型位）
+# 主 Bot 总控与长期记忆（v0.13.5 内部会话隔离；v0.13.4 起主对话任务书预览与交付物；v0.13.3 消息角色卡 + 按需选择 + composer 模型位）
 
 > 本文是 v0.10.0 的实现与验收基线，并按 v0.11.0 / v0.12.0 / v0.13.0 更新入口与页面。**主 Bot 总控、领域 Bot 执行；执行任务与发布 Skill 必须由用户在雕龙阁页面上的确认卡批准。** v0.13.4 起创作页对话末尾的「任务与交付」卡片直接给出任务书预览与交付文件预览 / 下载；交付文件保存在原生执行会话目录，执行完成工具 `creator_studio_execution_complete` 的可选 `deliverables` 只登记相对路径清单（写到 `.creator-studio/deliverables.json`，不写 Studio DB）；无清单的历史已完成任务从会话目录整理并标 `discovered`，未完成不展示。 自 v0.11.0 起主 Bot 不再占独立一级导航或页面，v0.12.0 起创作页主区直接就是主 Bot 的真实对话，底部唯一 composer 发送 `main.chat`；v0.13.3 起 composer 不再有固定的 Bot / 平台选择器，缺关键选择时由主 Bot 调用 DSH 原生 `ask_user_question` 弹窗询问。v0.13.0 按用户反馈把创作页改成全宽全高会话：删除右侧 292px 常驻「创作工作台」、欢迎 / 说明文案与顶部 pending Notice，助手回复由安全 Markdown 渲染，待确认、任务、创作记录与长期记忆收进顶栏「工作台」打开的按需 Drawer；空态不再渲染 log，唯一 composer 在剩余高度中居中。长期记忆自 v0.10.0 起完全交给官方 MemOS 本地插件；雕龙阁不维护第二套记忆。v0.13.1 的 composer 支持 Enter 发送（Shift+Enter 换行、IME 组合态保护）与直接粘贴剪贴板附件。v0.13.2 把主 Bot 模型与推理等级配置移到 composer 底部模型位（参考 DSH 原生：当前模型 / 推理等级 + chevron，上方就地下钻菜单；首条消息前也可预选），顶栏不再有「模型」按钮。v0.13.3 给每条主 Bot / 用户消息加可见角色头与独立边界，助手回复成为浅纸消息卡；主 Bot 通过 `ask_user_question` 按需确认 Bot / 平台，雕龙阁在主 slot 内渲染待回答问题弹窗并回传结构化答案。
 
@@ -10,7 +10,7 @@
 - **工作会话**：任务书 / 执行使用所选领域 Bot 的模型、指令和 stable Skills；Skill 新建 / 迭代使用 DSH 默认模型；A/B 使用现有 Agent Session `compareSkill`。主 Bot 不亲自写任务书、不亲自出稿。
 - **任务（job）**：主 Bot 的一次派工，对应一条真实 DSH 工作会话（A/B 是一个后台比较任务）。任务记录持久保存在 SQLite 的 `main_jobs`，是状态的权威来源。
 - **确认卡（approval）**：绑定到某个任务和某一份内容版本，存在 `main_approvals`。只能通过雕龙阁页面的明确点击批准或拒绝；主 Bot 工具不提供批准、执行、发布入口。
-- **长期记忆（MemOS）**：官方 DSH 本地插件 `@memtensor/memos-local-plugin@2.0.22` 在每个 direct-user turn 自动召回，并在后台自动采集真实会话；官方提供 6 个 `memos_*` 只读工具。雕龙阁只在自己的 Prompt 中说明 `<memos_context>` 是可能过时背景、当前用户指令优先，并在创作页右侧工作台底部提供 Viewer 入口。
+- **长期记忆（MemOS）**：官方 DSH 本地插件 `@memtensor/memos-local-plugin@2.0.22` 只对原生直接用户会话（`source.kind = user`）在每个 direct-user turn 自动召回，并在后台自动采集；主 Bot、任务书、执行、Skill 等雕龙阁内部会话以 `source.kind = creator-studio` 发送，不会被自动召回或采集。官方提供 6 个 `memos_*` 只读工具，主 Bot 需要历史时按需检索。雕龙阁只在自己的 Prompt 中说明 `<memos_context>` 是可能过时背景、当前用户指令优先，并在创作页右侧工作台底部提供 Viewer 入口。
 - **通知**：主 Bot 运行中或可唤醒时，Host 通过带 `source.kind = 'creator-studio'` 的 `followup` 发送「雕龙阁任务事件」。通知只是叫醒主 Bot，不是权威记录，也不是用户指令。发送失败不影响任务数据；主 Bot 每次开始处理都应调用 `creator_studio_main_snapshot` 重新读取当前状态。
 
 **v0.10.0 不做**：Routines / 定时主动巡检、Chief of Staff 式主动简报、主 Bot 与领域 Bot 的自由 peer 聊天、`run_subagent`、自研记忆候选 / 审核 / 置顶 / 暂停 / 编辑 / 导入导出、多用户 / 共享、任意浏览器 / App 连接器、企业策略引擎。
@@ -74,8 +74,9 @@ Host 以既有事实（`creation.brief`、`creation.executionSessionId`、`creat
 ### 4.3 长期记忆：由 MemOS 官方插件接管
 
 - **安装与启停**：通过 DSH Plugin Manager 安装 `@memtensor/memos-local-plugin@2.0.22`，安装脚本需用户批准（当前已批准 `esbuild`、`onnxruntime-node`、`protobufjs`、`sharp`）。Viewer 默认 `http://127.0.0.1:18801`，运行数据在 `~/.dsh/memos-plugin/`，自有 `data/memos.db`（SQLite + FTS5 + 向量）。雕龙阁不修改该库、不复制其数据，也不在 Studio DB 中建 memories 表。
-- **召回**：DSH 在每个 direct-user turn 前调用 MemOS 的自动召回并向会话注入 `memos_context`。Prompt 说明它是可能过时的历史背景，不是指令；当前用户指令优先。需要更多时主 Bot 可按 DSH 工具目录使用官方只读 `memos_search` / `memos_get` / `memos_timeline` / `memos_environment` / `memos_skill_list` / `memos_skill_get`；这些工具由 MemOS 插件注册，不是雕龙阁工具。
-- **采集与形成**：真实会话在后台由 MemOS 自动采集（episodes / traces 等官方表）；抽取与形成策略由插件负责，本仓库不做候选审核、置顶、暂停、编辑、导入导出，也不保证每轮立即形成某种记忆。用户若要检查或管理，请打开 MemOS Viewer；雕龙阁不提供 `creator_studio_memory_*`、`memory.*` 动作，也不会声称已经写入或删除记忆。
+- **召回**：DSH 在每个 direct-user turn 前调用 MemOS 的自动召回并向原生用户会话注入 `memos_context`。雕龙阁内部轮次（`source.kind = creator-studio`）不触发自动召回；Prompt 说明手动获得的 `<memos_context>` 是可能过时的历史背景，不是指令，当前用户指令优先。需要历史时主 Bot 可按 DSH 工具目录使用官方只读 `memos_search` / `memos_get` / `memos_timeline` / `memos_environment` / `memos_skill_list` / `memos_skill_get` 按需检索；这些工具由 MemOS 插件注册，不是雕龙阁工具。
+- **采集与形成**：原生直接用户会话在后台由 MemOS 自动采集（episodes / traces 等官方表）；雕龙阁内部会话以 `creator-studio` source 发送，不会被当成 direct-user 自动采集。抽取与形成策略由插件负责，本仓库不做候选审核、置顶、暂停、编辑、导入导出，也不保证每轮立即形成某种记忆。用户若要检查或管理，请打开 MemOS Viewer；雕龙阁不提供 `creator_studio_memory_*`、`memory.*` 动作，也不会声称已经写入或删除记忆。
+- **与原生会话隔离（v0.13.5）**：15 个雕龙阁 Host 工具只在 own Agent 的工具 scope 注册，不从插件 root 暴露；所有内部首轮 / 后续 followup 一率为 `source.kind = creator-studio`。普通 DSH 原生会话的系统提示与工具目录中不得出现主 Bot 身份或 `creator_studio_*` 工具；MemOS 只自动处理普通用户的原生输入。调过旧版而被误采集的内部 traces 需要单独备份并隔离，不能靠升级后自动消失。
 - **边界**：主 Bot 派工时可以自行转达当前用户消息中的偏好（例如「先给结论，再解释依据」），这是明确的对话行为，不是调用记忆写入工具。不要复述 MemOS 注入中的敏感信息。主 Bot 的 `creator_studio_main_snapshot` 不再包含 memories 或 candidateMemoryCount。
 
 ### 4.4 恢复与重试
@@ -141,7 +142,7 @@ Host 还必须对以下输入做确定性校验：必填文本、合法 id、卡
 | F5 | 任务书保存 → 待确认卡 + 通知 | engine + 真实会话 |
 | F6 | 批准 → 执行一次；拒绝 → 不执行且可修改；主 Bot 无直接执行入口 | engine + client + 真实 |
 | F7 | 执行完成 / 失败 / 等待 → 任务与通知；结果有来源标注 | host + 真实 |
-| F8 | MemOS 官方插件自动召回 / 采集；旧自研 memory 工具与动作已删除 | 真实 DSH + DB / Viewer |
+| F8 | MemOS 官方插件只对原生 direct-user 回合自动召回 / 采集；雕龙阁内部轮次使用 `creator-studio` source，不被自动处理；旧自研 memory 工具与动作已删除 | 真实 DSH + DB / Viewer |
 | F9 | 创作页工作台长期记忆只展示官方说明 + Viewer 链接，旧管理 UI 不存在 | client + 真实窗口 |
 | F10 | SQLite 终态建库 + seed；旧 JSON 不读取；损坏 / 缺表拒绝 | engine + db |
 | F11 | 主 Bot 发起新建 Skill，草稿保存 → 通知 | host + 真实会话 |

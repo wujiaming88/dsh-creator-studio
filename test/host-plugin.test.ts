@@ -5,7 +5,15 @@ import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { apply, defaultStudioRoot, inject, name } from '../src/index';
+import {
+  apply,
+  createCreatorStudioTools,
+  defaultStudioRoot,
+  inject,
+  isCreatorStudioAgent,
+  name,
+  registerCreatorStudioTools,
+} from '../src/index';
 import {
   AUDIO_GENERATE_TOOL_NAME,
   BRIEF_SAVE_TOOL_NAME,
@@ -34,6 +42,7 @@ function fakeContext(services: Record<string, any> = {}) {
   const routes: any[] = [];
   const cleanups: any[] = [];
   const tools: any[] = [];
+  const listeners = new Map<string, Function[]>();
   const ctx: any = {
     webServer: {
       register(route: any) {
@@ -46,12 +55,24 @@ function fakeContext(services: Record<string, any> = {}) {
       cleanups.push(dispose);
       return dispose;
     },
+    on(event: string, listener: Function) {
+      const list = listeners.get(event) ?? [];
+      list.push(listener);
+      listeners.set(event, list);
+      return () => {
+        const current = listeners.get(event) ?? [];
+        listeners.set(event, current.filter(entry => entry !== listener));
+      };
+    },
+    emit(event: string, payload: any) {
+      for (const listener of [...(listeners.get(event) ?? [])]) listener(payload);
+    },
     get(service: string) {
       if (service === 'tools') return { register: (tool: any) => { tools.push(tool); } };
       return services[service];
     },
   };
-  return { ctx, routes, cleanups, tools };
+  return { ctx, routes, cleanups, tools, listeners };
 }
 
 async function tempDir() {
@@ -66,15 +87,20 @@ describe('host plugin entry', () => {
     expect(name).toBe('creator-studio');
   });
 
-  it('registers the Agent tools, media tools, an authenticated prefix route and disposes the route with its effect', async () => {
+  it('registers 15 tools only on owned Agent scopes, never on the plugin root, and cleans them up', async () => {
     const dir = await tempDir();
-    const { ctx, routes, cleanups, tools } = fakeContext();
+    const { ctx, routes, cleanups, tools, listeners } = fakeContext();
     const returned = apply(ctx, { studioRoot: dir, apiPath: '/creator-studio/custom-api/' });
     expect(returned).toBeTypeOf('function');
     expect(routes).toHaveLength(1);
     expect(routes[0]).toMatchObject({ kind: 'prefix', path: '/creator-studio/custom-api', auth: 'required' });
     expect(typeof routes[0].handler).toBe('function');
-    const registered = tools.map(tool => tool.name);
+    expect(tools).toEqual([]);
+    expect(listeners.get('agent/created')).toHaveLength(1);
+    expect(listeners.get('agent/disposed')).toHaveLength(1);
+
+    const definitions = createCreatorStudioTools({} as any, {} as any);
+    const registered = definitions.map(tool => tool.name);
     expect(registered).toHaveLength(15);
     expect(registered).toEqual([
       SKILL_SAVE_TOOL_NAME, BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME,
@@ -89,9 +115,57 @@ describe('host plugin entry', () => {
       MAIN_SKILL_START_TOOL_NAME, MAIN_SKILL_FOLLOWUP_TOOL_NAME, MAIN_SKILL_COMPARE_TOOL_NAME, MAIN_REQUEST_PUBLISH_TOOL_NAME,
     ]);
     expect(registered.filter(name => /memory/i.test(name))).toEqual([]);
-    expect(tools.every(tool => tool.execute && tool.output && tool.parameters)).toBe(true);
-    (returned as any)();
-    expect(cleanups).toContain('disposed');
+    expect(definitions.every(tool => tool.execute && tool.output && tool.parameters)).toBe(true);
+
+    const normalRegister = vi.fn();
+    ctx.emit('agent/created', {
+      agent: {
+        session: { id: 'session-native', header: { cwd: path.join(dir, 'workspace') } },
+        ctx: { get: () => ({ register: normalRegister }) },
+      },
+    });
+    expect(normalRegister).not.toHaveBeenCalled();
+    expect(isCreatorStudioAgent({}, dir)).toBe(false);
+    expect(isCreatorStudioAgent({
+      session: { header: { id: 'creator-studio-header', cwd: path.join(dir, 'sessions', 'creator-studio-header') } },
+    }, dir)).toBe(true);
+    expect(isCreatorStudioAgent({
+      id: 'creator-studio-direct',
+      session: { header: { cwd: path.join(dir, 'sessions', 'creator-studio-direct') } },
+    }, dir)).toBe(true);
+    expect(() => ctx.emit('agent/created', {})).not.toThrow();
+
+    const sessionId = 'creator-studio-agent-test';
+    const scopedRegistered: string[] = [];
+    const disposed: string[] = [];
+    const agent = {
+      session: { id: sessionId, header: { cwd: path.join(dir, 'sessions', sessionId) } },
+      ctx: {
+        get: (service: string) => service === 'tools' ? {
+          register: (tool: any) => {
+            scopedRegistered.push(tool.name);
+            return () => {
+              disposed.push(tool.name);
+              if (tool.name === SKILL_SAVE_TOOL_NAME) throw new Error('agent scope already gone');
+            };
+          },
+        } : undefined,
+      },
+    };
+    expect(isCreatorStudioAgent(agent, dir)).toBe(true);
+    expect(isCreatorStudioAgent({ ...agent, session: { ...agent.session, header: { cwd: path.join(dir, 'other') } } }, dir)).toBe(false);
+    expect(() => registerCreatorStudioTools({ ...agent, ctx: {} }, definitions, dir)).toThrow(/会话级工具注册服务/);
+    expect(scopedRegistered).toEqual([]);
+    ctx.emit('agent/created', { agent });
+    expect(scopedRegistered).toEqual(registered);
+    ctx.emit('agent/created', { agent });
+    expect(scopedRegistered).toEqual(registered);
+    ctx.emit('agent/disposed', {});
+    for (const dispose of cleanups.slice()) {
+      if (typeof dispose === 'function') dispose();
+    }
+    expect(disposed).toEqual(registered);
+    expect(returned).toBeTypeOf('function');
   });
 
   it('uses the default route and normalizes a root path', async () => {
@@ -153,7 +227,8 @@ describe('host plugin entry', () => {
       expect(get).toHaveBeenCalledWith('agentPresets');
       expect(get).toHaveBeenCalledWith('agentDefaultModel');
       expect(get).toHaveBeenCalledWith('llm');
-      expect(get).toHaveBeenCalledWith('tools');
+      expect(get).toHaveBeenCalledWith('credentials');
+      expect(get).toHaveBeenCalledWith('workingDirectory');
       expect(get).toHaveBeenCalledWith('sessionTitle');
     } finally {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));

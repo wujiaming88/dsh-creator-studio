@@ -86,7 +86,8 @@ const text = { systemText: '主 Bot 系统提示', greeting: '你好，我是主
 describe('main session launch and resume', () => {
   it('creates a fresh persistent main session with its own route and greeting', async () => {
     const h = services();
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: await root() })!;
+    const onAgent = vi.fn();
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: await root(), onAgent })!;
     const result = await bridge.launchMain!({ ...text, provider: 'p', model: 'm', reasoningEffort: 'high' });
     expect(result).toEqual({ sessionId: 'creator-studio-main-1', agentPreset: 'main-preset', resumed: false });
     const input = h.create.mock.calls[0][0];
@@ -95,7 +96,8 @@ describe('main session launch and resume', () => {
     expect(input.meta.cwd).toContain('/sessions/creator-studio-');
     expect(h.sections[0].text).toBe(text.systemText);
     const handle = await h.create.mock.results[0].value;
-    expect(handle.followups[0]).toMatchObject({ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: text.greeting }] });
+    expect(onAgent).toHaveBeenCalledWith(handle.agent);
+    expect(handle.followups[0]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' }, content: [{ type: 'text', text: text.greeting }] });
 
     const again = await bridge.launchMain!({ ...text, sessionId: 'creator-studio-main-1', provider: 'p2', model: 'm2' });
     expect(again).toEqual({ sessionId: 'creator-studio-main-1', agentPreset: 'main-preset', resumed: true });
@@ -120,12 +122,15 @@ describe('main session launch and resume', () => {
   it('attaches an agent returned by the shared agents map and ignores model-select errors', async () => {
     const existing = makeAgent('creator-studio-main-map', { selectError: new Error('old host') });
     const h = services({ getAgent: existing.agent });
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: await root() })!;
+    const onAgent = vi.fn();
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: await root(), onAgent })!;
     const result = await bridge.launchMain!({ ...text, sessionId: 'creator-studio-main-map', provider: 'p', model: 'm' });
     expect(result).toMatchObject({ sessionId: 'creator-studio-main-map', resumed: true });
     expect(existing.selections).toEqual([]);
     expect(h.resume).not.toHaveBeenCalled();
+    expect(onAgent).toHaveBeenCalledWith(existing.agent);
     expect(await bridge.followup!('creator-studio-main-map', '继续')).toBe(true);
+    expect(onAgent).toHaveBeenCalledTimes(2);
     expect(existing.followups.at(-1).content[0].text).toBe('继续');
     expect(existing.followups.at(-1).source.kind).toBe('creator-studio');
   });
@@ -133,9 +138,11 @@ describe('main session launch and resume', () => {
   it('resumes an inactive session, mounts its prompt and applies the stored route', async () => {
     const resumed = makeAgent('creator-studio-main-resumed');
     const h = services({ resumeAgent: resumed, getAgent: undefined });
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: await root() })!;
+    const onAgent = vi.fn();
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: await root(), onAgent })!;
     const result = await bridge.launchMain!({ ...text, sessionId: 'creator-studio-main-resumed', provider: 'p', model: 'm', reasoningEffort: 'high' });
     expect(result).toEqual({ sessionId: 'creator-studio-main-resumed', agentPreset: 'main-preset', resumed: true });
+    expect(onAgent).toHaveBeenCalledWith(resumed.agent);
     expect(h.resume).toHaveBeenCalledWith(expect.objectContaining({ resumeSessionId: 'creator-studio-main-resumed', agentOptions: { provider: 'p', model: 'm', reasoningEffort: 'high' } }));
     expect(h.sections.at(-1)).toMatchObject({ name: 'creator-studio:main-context', order: 450, text: text.systemText });
     expect(resumed.selections[0]).toEqual({ provider: 'p', model: 'm', reasoningEffort: 'high' });

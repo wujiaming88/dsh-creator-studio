@@ -8,7 +8,8 @@ function currentSessionId(exec: any): string {
 /**
  * Agent-facing completion signal for a Studio execution session. The Host
  * derives the creation from the calling DSH session, so the Agent never passes
- * internal ids. Resumed execution sessions keep this global tool.
+ * internal ids. It is registered only on Creator Studio agent scopes,
+ * including resumed execution sessions.
  */
 export function createExecutionCompleteTool(engine: Pick<StudioEngine, 'dispatch'>): any {
   return {

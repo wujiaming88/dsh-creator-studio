@@ -8,7 +8,7 @@ import { createDshExecutionBridge } from './host/execution';
 import { createSkillSaveTool } from './host/skill-tool';
 import { createBriefSaveTool } from './host/brief-tool';
 import { createExecutionCompleteTool } from './host/execution-tool';
-import { createMediaTools } from './host/media-tools';
+import { createMediaTools, type MediaRuntime } from './host/media-tools';
 import { createMainTools } from './host/main-tools';
 import { STUDIO_API_PREFIX } from './shared/constants';
 import { StudioEngine } from './host/studio';
@@ -42,10 +42,45 @@ function configuredPath(config: ApplyConfig): string {
 }
 
 /**
- * DSH bundle entry. The Host owns the local v6 store, exposes an authenticated
+ * Build all Creator Studio Agent tools once. They are registered later on
+ * each owned DSH Agent scope, never on the plugin root: DSH inherits root
+ * tools into every session, including unrelated native conversations.
+ */
+export function createCreatorStudioTools(engine: StudioEngine, runtime: MediaRuntime): any[] {
+  return [
+    createSkillSaveTool(engine),
+    createBriefSaveTool(engine),
+    createExecutionCompleteTool(engine),
+    ...createMainTools(engine),
+    ...createMediaTools({ runtime }),
+  ];
+}
+
+/** True only for the native sessions whose cwd this plugin created. */
+export function isCreatorStudioAgent(agent: any, rootDir: string): boolean {
+  const sessionId = String(agent?.session?.id ?? agent?.session?.header?.id ?? agent?.id ?? '').trim();
+  const cwd = String(agent?.session?.header?.cwd ?? '').trim();
+  if (!sessionId.startsWith('creator-studio-') || !cwd) return false;
+  return path.resolve(cwd) === path.resolve(rootDir, 'sessions', sessionId);
+}
+
+/**
+ * Register the definitions on one exact DSH Agent scope. The `agent/created`
+ * event also covers sessions DSH resumes on its own; the root scope must stay
+ * untouched so ordinary DSH sessions never see Creator Studio's tools.
+ */
+export function registerCreatorStudioTools(agent: any, definitions: readonly any[], rootDir: string): Array<() => void> {
+  if (!isCreatorStudioAgent(agent, rootDir)) return [];
+  const tools = agent?.ctx?.get?.('tools') ?? agent?.ctx?.tools;
+  if (!tools || typeof tools.register !== 'function') throw new Error('DSH 未提供会话级工具注册服务');
+  return definitions.map(definition => tools.register(definition));
+}
+
+/**
+ * DSH bundle entry. The Host owns the local SQLite store, exposes an authenticated
  * same-origin JSON API for the launcher/management UI, and registers the Skill
- * authoring / brief / execution tools used by native DSH sessions, and the
- * DSH-native media tools backed by the configured Ark generation models.
+ * authoring / brief / execution tools scoped to their Creator Studio sessions,
+ * with DSH-native media tools backed by the configured Ark generation models.
  */
 export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const config = (rawConfig && typeof rawConfig === 'object' ? rawConfig : {}) as ApplyConfig;
@@ -57,28 +92,50 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
   const attachments = createDshAttachmentBridge(get('attachments'));
   const rootDir = configuredRoot(config);
   const llm = createDshLlmBridge({ llm: get('llm'), modelController: get('modelController') });
+  let studioTools: any[] = [];
+  const scopedRegistrations = new Map<any, Array<() => void>>();
+  const ensureScopedTools = (agent: any): void => {
+    if (!agent || scopedRegistrations.has(agent)) return;
+    const disposers = registerCreatorStudioTools(agent, studioTools, rootDir);
+    if (disposers.length) scopedRegistrations.set(agent, disposers);
+  };
+  const agentSessions = createDshAgentSessionBridge(
+    { agents, agentPresets, agentDefaultModel, sessionTitle, attachments },
+    { rootDir, onAgent: ensureScopedTools },
+  );
   const engine = new StudioEngine({
     rootDir,
     llm,
-    agentSessions: createDshAgentSessionBridge({ agents, agentPresets, agentDefaultModel, sessionTitle, attachments }, { rootDir }),
+    agentSessions,
     execution: createDshExecutionBridge(agentPresets),
     attachments,
   });
-  const tools = get('tools');
-  if (tools && typeof tools.register === 'function') {
-    tools.register(createSkillSaveTool(engine));
-    tools.register(createBriefSaveTool(engine));
-    tools.register(createExecutionCompleteTool(engine));
-    for (const tool of createMainTools(engine)) tools.register(tool);
-    for (const tool of createMediaTools({
-      runtime: {
-        credentials: get('credentials'),
-        llm,
-        workingDirectory: get('workingDirectory'),
-      },
-    })) {
-      tools.register(tool);
-    }
+  studioTools = createCreatorStudioTools(engine, {
+    credentials: get('credentials'),
+    llm,
+    workingDirectory: get('workingDirectory'),
+  });
+  if (typeof ctx.on === 'function') {
+    ctx.effect(() => {
+      const offCreated = ctx.on('agent/created', (payload: any) => {
+        ensureScopedTools(payload?.agent);
+      });
+      const offDisposed = ctx.on('agent/disposed', (payload: any) => {
+        // DSH unwinds the agent scope before announcing disposal; only forget
+        // the bookkeeping here so a later plugin unload does not touch it.
+        scopedRegistrations.delete(payload?.agent);
+      });
+      return () => {
+        offCreated?.();
+        offDisposed?.();
+        for (const disposers of scopedRegistrations.values()) {
+          for (const dispose of disposers) {
+            try { dispose?.(); } catch { /* the agent scope may already be gone */ }
+          }
+        }
+        scopedRegistrations.clear();
+      };
+    });
   }
   const route = createStudioRoute(engine, configuredPath(config));
   return ctx.effect(() => ctx.webServer.register(route));

@@ -1,4 +1,4 @@
-# 实现说明（v0.13.4 主对话任务与交付 / v0.13.3 消息分隔与按需选择弹窗 / v0.13.2 composer 模型位 / v0.13.1 composer 快捷输入 / v0.13.0 会话优先 UX / v0.10.0 架构终态）
+# 实现说明（v0.13.5 原生会话隔离 / v0.13.4 主对话任务与交付 / v0.13.3 消息分隔与按需选择弹窗 / v0.13.2 composer 模型位 / v0.13.1 composer 快捷输入 / v0.13.0 会话优先 UX / v0.10.0 架构终态）
 
 > 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）、 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗与 v0.13.4 主对话任务书预览、交付文件清单 / 预览 / 下载的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
 
@@ -51,7 +51,7 @@
 | 主 Bot 会话与任务 | `main.chat`、`main.start`、`main.model.save`、`main.task.start`、`main.task.revise`、`main.job.status`、`main.job.worker_event`、`main.skill.start`、`main.skill.followup`、`main.skill.compare`、`main.skill.compare_done`、`main.skill.compare_failed`、`main.request.publish`、`main.approval.decide` |
 | 目录 | `model.catalog`（只读） |
 
-**唯一对话入口**：`main.chat { text, attachmentIds? }` 先校验文本（8000 字符内）和附件 id；没有主会话时用本次文本作为首条 greeting 启动持久主会话（`source.kind = user`），已有会话走 `followup`（`source.kind = creator-studio`）；`resumed` 时的转发失败或没有 followup 桥映射为 `MODEL_UNAVAILABLE`，dispatch 回滚 clone。成功后清空 draft 的 idea / roleId / channelIds，保留 attachments 作为待用附件；`main.task.start` 省略 `attachmentIds` 即继承全部待用附件，`[]` 为不用，成功后 draft 整体清空。
+**唯一对话入口**：`main.chat { text, attachmentIds? }` 先校验文本（8000 字符内）和附件 id；没有主会话时用本次文本作为首条 greeting 启动持久主会话（`source.kind = creator-studio`），已有会话也走 `followup`（`source.kind = creator-studio`）；v0.13.5 起雕龙阁发起的全部首轮与后续消息都是插件来源，原生 DSH 直接用户输入仍是 `'user'`；`resumed` 时的转发失败或没有 followup 桥映射为 `MODEL_UNAVAILABLE`，dispatch 回滚 clone。成功后清空 draft 的 idea / roleId / channelIds，保留 attachments 作为待用附件；`main.task.start` 省略 `attachmentIds` 即继承全部待用附件，`[]` 为不用，成功后 draft 整体清空。
 
 **两段式授权**：`creation.start` 建创作记录并启动任务书会话；`brief.submit`（工具专用）保存草稿并写 `briefs/<id>.md`，可重复覆盖；用户点「开始创作」才触发 `creation.execute`，读取当前 Bot / 平台 / 模型与绑定 Skill，写 `executionSessionId` / `executionAgentPreset` / `executedAt` 并启动执行。此后 `brief.submit` 与同一 creation 的第二次 execute 被拒绝。执行 Agent 可经 `creator_studio_execution_complete` → `execution.complete` 幂等写 `completedAt`。
 
@@ -62,8 +62,9 @@
 ## 5. 会话、Prompt 与工具
 
 - `src/host/agent-session.ts`：真实 DSH `agents.create`、`agentPresets.resolve/mount`、`systemPrompt.section`、`followup`、`whenIdle`；任务书 / 执行 / Skill 作者化是持久可聊会话；A/B 使用 `compareSkill` 的一次性会话。
-- Prompt：`src/host/session-prompt.ts`。主 Bot prompt 包含 8 个工具的职责、确认卡闸门、来源标注规则、MemOS 自动召回与 `<memos_context>` 可能过时的说明；`creator_studio_main_snapshot` 不含 memories。任务书 / 执行 / Skill / 媒体 Prompt 仍由该文件生成，Promptfoo 断言其关键契约。
-- `src/host/main-tools.ts`：8 个主控工具只在 caller 为 `mainBot.sessionId` 时可用；工具面不含批准 / 执行 / 发布 / 记忆写入。工具清单与插件工具总数（3 写回 + 8 主控 + 4 媒体 = 15）由 `test/main-tools.test.ts`、`test/host-plugin.test.ts` 断言。
+- Prompt：`src/host/session-prompt.ts`。主 Bot prompt 包含 8 个工具的职责、确认卡闸门、来源标注规则、MemOS 插件边界与 `<memos_context>` 可能过时的说明；主 Bot 内部轮次不会被自动召回 / 采集，需要历史时通过官方只读 `memos_*` 工具按需检索。`creator_studio_main_snapshot` 不含 memories。任务书 / 执行 / Skill / 媒体 Prompt 仍由该文件生成，Promptfoo 断言其关键契约。
+- v0.13.5 会话隔离：`src/index.ts` 不在插件 root 注册工具。`agent/created` 时只对 own Agent（`creator-studio-` 前缀且 cwd 为 `<root>/sessions/<sessionId>`）通过 `agent.ctx.get('tools')` / `ctx.tools` 注册 15 个会话级工具；`main-session` 桥的 `onAgent` 在新建、DSH 自行恢复、插件重载后复用已有 Agent 时幂等补注册，`agent/disposed` 与插件卸载释放。内部首轮（brief / 执行 / Skill / 主 Bot）与 `run` 全部以 `source.kind = 'creator-studio'` 发送，只有普通用户原生输入用 `'user'`；MemOS 读取 `source.kind === 'user'` 决定自动召回 / 采集，因此内部轮次不会进入其记忆。`test/host-plugin.test.ts`、`test/agent-session.test.ts`、`test/main-session-bridge.test.ts` 覆盖。
+- `src/host/main-tools.ts`：8 个主控工具只在 caller 为 `mainBot.sessionId` 时可用；工具面不含批准 / 执行 / 发布 / 记忆写入。工具清单与插件工具总数（3 写回 + 8 主控 + 4 媒体 = 15）由 `test/main-tools.test.ts`、`test/host-plugin.test.ts` 断言；v0.13.5 起这 15 个工具同时只对雕龙阁 own Agent scope 可见，普通 DSH 会话的 prompt / 工具目录中不出现 `creator_studio_*`。
 - 写回工具：`src/host/brief-tool.ts`、`skill-tool.ts`、`execution-tool.ts`；媒体工具：`src/host/media-tools.ts`（模型与 key 从 DSH 模型目录 / DSH credentials 解析，产物写会话 cwd `outputs/`）。
 - 原生 Skill 挂载：`src/host/skill-mount.ts` 把 stable 文件夹写入会话 cwd 的 `.dsh/skills/<slug>/`；preset 支持原生 Skill 时走 `skill` 工具，挂载失败才回退全文注入。`generation-skill-files.generated.ts` 由 `pnpm sync:builtin-skills` 生成，不要手改。
 

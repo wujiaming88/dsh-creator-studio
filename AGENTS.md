@@ -2,11 +2,13 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 保留）。
 
-## 当前产品（v0.13.4）
+## 当前产品（v0.13.5）
 
 v0.12.0 按用户确认把「创作」变成 **唯一的主 Bot 对话 composer**；v0.13.0 按用户「会话 UX 需要大幅度优化、充分利用页面、简洁实用」的反馈改成 **全宽全高的会话工作区**。全局导航仍只保留 **创作 / Bot / Skill / 平台** 四项并默认打开创作；创作页不再有常驻右侧「创作工作台」、`.cs-createRail` / `.cs-createWorkspace` 两栏、`PageHeading` 说明句、顶部 `.cs-inlineNotice`、欢迎文案或可见字段标签。主区直接显示主 Bot 对话（复用 DSH 原生会话的 `SessionReference` / `eventSource` / `session` 订阅），占满剩余高度并独立滚动；底部唯一的 composer 发送即调用 `main.chat`，进入主 Bot 会话。**v0.13.3 起 composer 不再渲染「指定 Bot / 指定平台」固定控件；发送时不拼 `【本次指定】`，只传原始输入与待用附件。需要 Bot / 平台时由主 Bot 按意图用 DSH 原生 `ask_user_question` 弹窗询问（不是每条消息都问）；意图明确就直接派发。不要再加回第二个 composer、独立「主 Bot」一级导航或页面、主 Bot「开始 / 继续对话」总控卡；也不要恢复直接「生成任务书」第二提交路径或固定 Bot / 平台控件。** 待确认任务书审阅与「开始创作」是确认动作，不是输入框。待确认计数是主 Bot 授权卡 + 待确认任务书的并集，只在顶栏「工作台」按钮的 `.cs-topCount` 徽标与 `aria-label="工作台，N 项待确认"` 中出现；「工作台」「在 DSH 中打开」（有主会话时）在 `.cs-createTop`，主 Bot 模型配置在 composer 底部 `.cs-modelPicker`，不在顶栏。创作记录、任务与长期记忆（MemOS Viewer 外链，不再有说明段落）都在工作台 Drawer 中。从全局 nav 回创作默认回主 Bot 对话。`main.start` / `creation.start` 后端动作仍保留给旧 API 与历史 MainPage，但 UI 不再调用。实现集中在 `src/client/pages-create.tsx`、`src/client/main-chat.ts`、`src/client/markdown.ts` 与 `src/client/ui-kit.tsx` 的 `Markdown` / `Drawer`；`src/client/factory.tsx` 提供 `mainChatAccess.retainSession`（先等待会话列表、再 `sessions.retain`），并保留 `MainModelModal` 给历史 MainPage 的测试（创作页当前使用页面内的 `MainModelPicker`）、`MainApprovalList` / `MainJobList`。
 
 v0.13.4 回应「主 Bot 最终回复只列交付物，用户还要去创作页找」：创作页主 Bot 对话末尾新增「任务与交付」任务卡（`.cs-taskPanel` / `.cs-taskCard`，位于 `.cs-chatStream` 内、最后一条回复之后），与主 Bot 同会话展示；每个与当前主会话任务关联的创建都有「预览任务书」按钮，打开只读 `Modal` + `Markdown`（待确认任务可从 footer「去确认任务书」进入原确认闸门）；完成后的任务展示 `snapshot.artifacts[creationId]` 的交付文件索引：图片缩略图可点开宽预览 `Modal`，Markdown / 文本可预览，全部文件有下载链接，不可预览类型只提供下载。超过 3 张任务卡默认折叠，可在原位的「全部任务 / 收起任务」展开，不得把产物入口藏进工作台。快照不会随 DSH 会话事件自动更新：`factory.tsx` 提供静默 `refreshSnapshot`（不 toast），`CreatePage` 在对话 ready 且不 running、消息数变化后 350ms 防抖调用，成功后静默替换 snapshot；不得轮询，也不得在 snapshot 重渲染时循环触发。
+
+v0.13.5 修复插件侵入原生 DSH 会话：15 个 Host 工具不再在插件 root 注册，而是仅注册到 cwd 为本插件 `sessions/<sessionId>` 的 Creator Studio Agent 自己的工具 scope；`agent/created`（含 DSH 自行恢复）与桥内已存在 Agent 的复用 / 恢复都会幂等确保注册，`agent/disposed` / 插件卸载释放。所有内部首轮 / followup（主 Bot、brief、执行、Skill、A/B）一律 `source.kind = 'creator-studio'`，只有原生直接用户输入保留 `'user'`；因此 MemOS 的 direct-user 自动召回 / 采集不会命中内部提示，主 Bot 需要记忆时使用官方只读 `memos_*` 工具按需检索。普通 DSH 新会话不得注入主 Bot system prompt 或任何 `creator_studio_*` 工具。v0.13.5 无视觉变更，沿用 v0.13.4 的页面截图作为当前视觉证据。
 
 v0.13.1 的 composer 交互（其中平台固定选择部分已被 v0.13.3 移除）：`Enter` 发送（`Cmd/Ctrl+Enter` 同样发送）、`Shift+Enter` 换行；输入法组合态（`isComposing` / `nativeEvent.isComposing` / keyCode 229）不得发送，事件必须让浏览器处理组合输入。v0.13.1 曾用 `ui-kit.tsx` 的 `MultiSelect` 多选下拉列表（触发按钮 `aria-label="指定平台（可选）"`、`role="listbox"`、`role="option"` 等）；**v0.13.3 起创作 composer 不再渲染该控件，也不得恢复平台胶囊、固定 Bot / 平台选择器或第二输入框；`MultiSelect` kit 组件与其单元测试保留。** 在 composer 粘贴带文件 / 图片的剪贴板内容（`clipboardData.files` 或 file `items`）必须 `preventDefault` 后复用同一 `uploadFiles` 上传、8 个 / 20 MB 限制与错误提示；无文件名回退为「粘贴图片-1.png」/「粘贴附件-2」；无文件的纯文本粘贴不要拦截。
 
@@ -24,11 +26,13 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话只负责总控
 
 v0.13.3 的按需选择实现约束：`pages-create.tsx` 的 `MainQuestionDialog` 只读 `ctx.uiSession.pendingInteractions` 中主 Bot 会话的待回答 `PendingQuestion`（kind `question`），通过 `PendingQuestion.answer({ answers })` 回传结构化答案；**不要自行调用 `remote.userQuestions.answer` 或抢注第二个 waterfall，也不要新增第 9 个主控 Host 工具**。弹窗使用 `Modal`，问题列表 `.cs-askList` / `.cs-askItem`，选项按钮 `role="radio"` / `role="checkbox"` + `aria-checked`，并有单选 / 可多选提示与「其他回答」`TextInput`；单击 / 多选切换、自定义回答、跳过 / 关闭、连接中禁用、失败重试、长延迟与迟到请求都要覆盖。`factory.tsx` 的 `inject` 必须含 `uiSession`，但测试传给 `CreatePage` 的 `dshClient` 可为空。主 Bot prompt / `creator_studio_main_task_start` 描述都要求：意图明确直接派发，缺关键选择时才在一次 `ask_user_question` 里问缺的项；Bot 单选、平台 `multi_select: true`，options 用 snapshot 真实名称并推荐项第一；不是每条消息都问。不要把问句退回成普通长文字追问。
 
+v0.13.5 的工具隔离实现约束：`src/index.ts` 不再调用插件 root 的 `tools.register`；`agent/created` / `agent/disposed` 只管理自己 Agent 的会话级工具注册，且 `agent-session.ts` 的 `onAgent` 回调会在新建、恢复以及复用已有 Agent 时幂等补注册（插件热重载后仍活着的 Agent 也必须拿到工具）。判断 own scope 必须同时校验 `creator-studio-` 前缀与 `cwd === <root>/sessions/<sessionId>`。不要用全局 prompt 或 root 工具过滤来伪装隔离；不要把普通用户 `source.kind = 'user'` 改成别的 source。`test/host-plugin.test.ts`、`test/agent-session.test.ts`、`test/main-session-bridge.test.ts` 锁定这些约束。
+
 v0.13.4 的交付索引与预览实现约束：`src/host/artifacts.ts` 负责路径规范化、清单读写、旧任务扫描、分类与重新 realpath 边界；`StudioEngine.view()` 只为**未归档且 completedAt 存在**的创作添加运行时 `artifacts?: Record<creationId, CreationArtifact[]>`（无 session 目录则缺省），不写入 SQLite schema，不复制文件字节。`execution.complete` 的可选 `deliverables` 在 `completeCreation` 通过后校验并写 manifest；已登记的空数组是权威结果，不回退扫描；坏清单 / 删除的文件降级。`StudioEngine.artifactFileInfo` + `server.ts` 的 `/artifact` 才能读字节。弹窗 / 下载仍使用原生 `fetch` + `AbortController`（15s 超时）、错误重试和可关闭；`<img>` 只加载同源 `/artifact`。`scripts/eval-promptfoo.ts` 对主 prompt 的「任务书预览 / 直接展示已登记交付文件」「不要只说去创作页下载」与执行 prompt 的 `deliverables` 禁用过程文件有离线断言。主 Bot 工具仍恰好 8 个、总工具 15 个，不得为预览新增主控工具。
 
 v0.10.0 的架构终态（不能退回旧方案）：
 
-1. **长期记忆由官方 MemOS 本地插件接管**：`@memtensor/memos-local-plugin@2.0.22` 在每个 direct-user turn 自动召回、后台自动采集；官方 6 个 `memos_*` 只读工具，Viewer 默认 `http://127.0.0.1:18801`，数据在 `~/.dsh/memos-plugin/`。雕龙阁没有自研 MemoryStore、`memory.json`、`memory.*` 动作、`creator_studio_memory_*` 工具、候选审核 / 置顶 / 暂停 / 编辑 / 导入导出 UI。工作台抽屉底部只保留长期记忆标题与 MemOS Viewer 外链（不再放管理说明段落）。
+1. **长期记忆由官方 MemOS 本地插件接管**：`@memtensor/memos-local-plugin@2.0.22` 只对原生直接用户会话（`source.kind = user`）在每个 direct-user turn 自动召回、后台自动采集；雕龙阁内部会话以 `creator-studio` source 发送，不在其列。官方 6 个 `memos_*` 只读工具，Viewer 默认 `http://127.0.0.1:18801`，数据在 `~/.dsh/memos-plugin/`。雕龙阁没有自研 MemoryStore、`memory.json`、`memory.*` 动作、`creator_studio_memory_*` 工具、候选审核 / 置顶 / 暂停 / 编辑 / 导入导出 UI。工作台抽屉底部只保留长期记忆标题与 MemOS Viewer 外链（不再放管理说明段落）。
 2. **Studio 业务状态为 SQLite + Drizzle 终态**：`StudioDatabase`（`src/host/db/studio-db.ts`）与 `src/host/db/schema.ts`；`~/.dsh/creator-studio/studio.db`，8 张表（bots / skills / channels / creations / creation_drafts / main_bot / main_jobs / main_approvals），WAL、`PRAGMA user_version=1`、ordinal 排序。仅新库 + seed；**旧 studio.json（v8/v9 等）与 memory.json 不读取、不迁移**，旧校验 / 迁移代码已删除。`StudioData` 无 `version` / `memories`。
 3. **Zod 4.6.7 边界校验**：`src/shared/schemas.ts`（领域 / 持久化 schema，23 个；含运行时 artifacts 索引）与 `src/shared/action-schemas.ts`（每个 action 的 loose payload schema）；`server.ts` 用 Zod 校验 HTTP envelope；`StudioDatabase.read()` 用 `studioDataSchema.parse`。领域规则 / 错误码仍在 StudioEngine。
 4. **Radix 原语**：`radix-ui@1.9.1`；Modal → Radix Dialog、Drawer → Radix Dialog 右侧 sheet、ConfirmDialog → Radix AlertDialog、Switch → Radix Switch，portal 留在 `.cs-shell` 内。**Select 暂保留原生 `<select>`**（页面 / 测试直接用 `<option>` children + `onChange(event)`）；不要再写回自绘焦点 trap / 自定义 Switch。Radix 与页面必须共用宿主 React；`dist/client.js` 也由 `test/client-bootstrap.test.ts` 直接执行并用宿主模块解析来守护。
@@ -84,7 +88,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 
 | 路径 | 作用 |
 | --- | --- |
-| `src/index.ts` | Host 入口；注册 15 个全局工具（3 写回 + 8 主控 + 4 媒体）与 HTTP 路由 |
+| `src/index.ts` | Host 入口；只为雕龙阁自己的 Agent scope 注册 15 个会话级工具（3 写回 + 8 主控 + 4 媒体），并注册 HTTP 路由；插件 root 不注册工具 |
 | `src/shared/types.ts` | 领域类型：Bot、Skill、平台、CreationDraft、CreationAttachment、CreationRecord、MainBotState、MainJob、MainApproval；无 memories / version |
 | `src/shared/schemas.ts` / `action-schemas.ts` | Zod domain / 持久化 schema（23 个）与每个 action payload 的 loose shape schema |
 | `src/host/db/schema.ts` / `studio-db.ts` | SQLite + Drizzle 8 表终态 schema / StudioDatabase 单事务读写 |

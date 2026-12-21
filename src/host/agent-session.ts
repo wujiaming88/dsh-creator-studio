@@ -501,7 +501,7 @@ export function createDshAgentSessionBridge(
       const systemText = [
         `你是雕龙阁的领域 Bot「${call.role.name}」。`,
         '请完整阅读任务书文件并直接按任务书执行；任务书点名使用的 Skill 先加载再使用。',
-        `全部交付物完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记本次创作完成；未完成前不要调用。`,
+        `全部交付物完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记本次创作完成，并在 \`deliverables\` 中登记用户真正需要下载的实际交付文件相对路径（如 "笔记定稿.md"、"images/01-cover.png"）；不要包含 .work、.dsh、node_modules、过程脚本、依赖、临时文件或日志。未完成前不要调用。主 Bot 对话会直接展示这些文件的预览 / 下载入口。`,
       ].join('');
       const promptInput = { briefFile: call.briefFile, ...(call.attachments?.length ? { attachments: call.attachments } : {}) };
       return launchNative({

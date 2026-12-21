@@ -1,0 +1,79 @@
+{
+  "version": "0.13.4",
+  "evidenceStage": "candidate（v0.13.4 候选 tarball 真实窗口；尚非官方包最终证据）",
+  "capturedOn": "2026-12-21 16:35–16:37 Asia/Shanghai（真实 DSH 窗口，v0.13.4 候选包，本地合成验收库）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 2873×1459，裁剪后 2453×1459）",
+  "crop": "六张均来自同一个 1920×975 点真实窗口：原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 (420,0,2873,1459) 后为 2453×1459 PNG，不拉伸。",
+  "candidateTarball": ".releases/_tmp/v0134-candidate1/wujiaming88-dsh-creator-studio-0.13.4.tgz",
+  "candidateSha256": "3f56614951653629434fda7fedee0f4de112e048c7737bd536644280563684a0",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口逐张截取候选合成状态，并用 read_image 复核全部 6 张裁剪图；图内只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号。全部页面数据为合成验收文本与合成配图，不涉及用户真实 Pi Agent 内容。",
+  "evidenceNote": "候选包 .releases/_tmp/v0134-candidate1/wujiaming88-dsh-creator-studio-0.13.4.tgz（SHA-256 3f566149…84a0）安装后，在真实 DSH Desktop 0.3.0-rc.4 窗口核对：主 Bot 对话末尾「任务与交付」任务卡显示 1 个已完成合成任务（4 个已登记交付文件：2 张图 + 2 个文档）与 2 个待确认任务；「预览任务书」打开只读 Modal（待确认任务 footer 为关闭 + 去确认任务书，已完成任务仅关闭）；点 Markdown 文档预览读取正确并渲染，点图片缩略图打开大图预览；真实点击图片 Modal 的「下载文件」打开 macOS 原生保存 sheet，默认文件名「封面.png」，保存后 Downloads 中文件 SHA-256 4b67e3e3…fce5 与原执行会话文件逐字节一致，随后删除测试下载。此轮为候选阶段验证；正式证据待 v0.13.4 tag 的官方包安装后重跑并回填 official* 字段。",
+  "screenshots": [
+    {
+      "file": "v0134-create-task-deliverables.png",
+      "page": "创作 · 主对话「任务与交付」",
+      "state": "已完成任务卡：已完成 Badge、预览任务书、交付文件 4、两张图片缩略图及下载、交付说明.md / 验收记录.txt 文档行；下方可见待确认任务卡。",
+      "fixture": "临时合成验收库：以 v0.13.3 公开合成任务状态（/tmp/cs-v0133-verification/official-state/studio.db）扩展；目标 creation_d98754272fea 经 StudioEngine 的 creation.execute / execution.complete(deliverables=[交付说明.md, 验收记录.txt, images/封面.png, images/结构图.png]) 写入会话清单，执行会话目录含上述合成文件；另有两条待确认合成任务。不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 studio.db → enable 后在真实 DSH Desktop 窗口打开候选包。",
+      "contentReview": "对话正文与任务卡位于同一会话流；已完成任务卡显示交付文件计数、图片缩略图、文档行和预览 / 下载入口，没有把产物入口藏入工作台。",
+      "sha256": "ec343ece37a04213f5076b7db85c4efad72e51571b4b8638cc004d3e3c545b04",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0134-create-task-files.png",
+      "page": "创作 · 交付文件列表（下段）",
+      "state": "同一已完成任务的文件列表全貌：两张图片缩略图、两个文档行的预览 / 下载入口，以及两张待确认任务卡。",
+      "fixture": "临时合成验收库：以 v0.13.3 公开合成任务状态（/tmp/cs-v0133-verification/official-state/studio.db）扩展；目标 creation_d98754272fea 经 StudioEngine 的 creation.execute / execution.complete(deliverables=[交付说明.md, 验收记录.txt, images/封面.png, images/结构图.png]) 写入会话清单，执行会话目录含上述合成文件；另有两条待确认合成任务。不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 studio.db → enable 后在真实 DSH Desktop 窗口打开候选包。",
+      "contentReview": "交付文件行有文件名、相对路径、字节数、预览与下载；图片名和下载入口清楚，待确认任务卡只显示预览任务书。",
+      "sha256": "7c0a9709208423cdd57d11dec3e08b1a7f91e1797f66ef1fe724f4a363c54e48",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0134-create-brief-preview.png",
+      "page": "创作 · 已完成任务的任务书预览",
+      "state": "只读任务书 Modal：标题、Bot / 平台、保存时间与字数、安全 Markdown 正文、footer 关闭。",
+      "fixture": "临时合成验收库：以 v0.13.3 公开合成任务状态（/tmp/cs-v0133-verification/official-state/studio.db）扩展；目标 creation_d98754272fea 经 StudioEngine 的 creation.execute / execution.complete(deliverables=[交付说明.md, 验收记录.txt, images/封面.png, images/结构图.png]) 写入会话清单，执行会话目录含上述合成文件；另有两条待确认合成任务。不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 studio.db → enable 后在真实 DSH Desktop 窗口打开候选包。",
+      "contentReview": "任务书在对话内打开，浅纸 Modal、正文可滚动、footer 固定；不显示「去确认任务书」，已完成任务只读。",
+      "sha256": "aa4992eae5eb7bd28862bed032e36ffcd76d5ab874420195ba10b2f7f91aa1c6",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0134-create-pending-brief.png",
+      "page": "创作 · 待确认任务的任务书预览",
+      "state": "待确认任务的只读任务书 Modal，footer 为关闭 + 去确认任务书。",
+      "fixture": "临时合成验收库：以 v0.13.3 公开合成任务状态（/tmp/cs-v0133-verification/official-state/studio.db）扩展；目标 creation_d98754272fea 经 StudioEngine 的 creation.execute / execution.complete(deliverables=[交付说明.md, 验收记录.txt, images/封面.png, images/结构图.png]) 写入会话清单，执行会话目录含上述合成文件；另有两条待确认合成任务。不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 studio.db → enable 后在真实 DSH Desktop 窗口打开候选包。",
+      "contentReview": "待确认任务可先阅读完整任务书；主操作「去确认任务书」进入既有确认闸门，未在此处直接批准或启动执行。",
+      "sha256": "9364f49dbdd90d0582d6e9a5ae43b9b9036711b849cba613e4b1322d774757bd",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0134-create-markdown-preview.png",
+      "page": "创作 · Markdown 交付说明预览",
+      "state": "交付说明.md 预览 Modal：标题、任务 / 路径 / 大小、Markdown 正文与下载文件 / 关闭。",
+      "fixture": "临时合成验收库：以 v0.13.3 公开合成任务状态（/tmp/cs-v0133-verification/official-state/studio.db）扩展；目标 creation_d98754272fea 经 StudioEngine 的 creation.execute / execution.complete(deliverables=[交付说明.md, 验收记录.txt, images/封面.png, images/结构图.png]) 写入会话清单，执行会话目录含上述合成文件；另有两条待确认合成任务。不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 studio.db → enable 后在真实 DSH Desktop 窗口打开候选包。",
+      "contentReview": "文档预览由同源 /artifact 读取为纯文本后用安全 Markdown 渲染；显示相对路径与大小，footer 提供下载文件。",
+      "sha256": "47b84fd978bab44d4cf3d4e0cf5686d30fa8dba5cb89671d2be5f1b055bfd1d7",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0134-create-image-preview.png",
+      "page": "创作 · 图片交付封面大图预览",
+      "state": "封面.png 大图预览 Modal：合成验收封面清晰显示，footer 下载文件 / 关闭。",
+      "fixture": "临时合成验收库：以 v0.13.3 公开合成任务状态（/tmp/cs-v0133-verification/official-state/studio.db）扩展；目标 creation_d98754272fea 经 StudioEngine 的 creation.execute / execution.complete(deliverables=[交付说明.md, 验收记录.txt, images/封面.png, images/结构图.png]) 写入会话清单，执行会话目录含上述合成文件；另有两条待确认合成任务。不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 studio.db → enable 后在真实 DSH Desktop 窗口打开候选包。",
+      "contentReview": "图片缩略图点击后打开大图预览；标题旁显示任务名、images/封面.png 与 KB 大小，图像清晰无裁切。",
+      "sha256": "2fb8e0ec9361920914c27c2d8d2cb7965c9d7bb5d02a14265d8a6de301f711c4",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    }
+  ]
+}

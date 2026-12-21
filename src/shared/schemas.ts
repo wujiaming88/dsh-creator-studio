@@ -227,6 +227,16 @@ export const mainBotStateSchema = z.object({
   updatedAt: z.string(),
 });
 
+/** 运行时交付文件索引；文件本身在原生会话目录里，不进入 SQLite。 */
+export const creationArtifactSchema = z.object({
+  path: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.enum(['image', 'markdown', 'text', 'other']),
+  mediaType: z.string().min(1),
+  bytes: z.number().nonnegative(),
+  source: z.enum(['declared', 'discovered']),
+});
+
 export const studioDataSchema = z.object({
   roles: z.array(roleProfileSchema),
   skills: z.array(skillSchema),
@@ -238,6 +248,8 @@ export const studioDataSchema = z.object({
   creationDraft: creationDraftSchema.nullable(),
   /** 仅 snapshot 携带的运行时目录；持久化数据中不包含。 */
   executionCatalog: executionCatalogSchema.optional(),
+  /** 仅 snapshot 携带的运行时交付物索引；文件不写入数据库。 */
+  artifacts: z.record(z.string(), z.array(creationArtifactSchema)).optional(),
 });
 
 export const actionRequestSchema = z.object({

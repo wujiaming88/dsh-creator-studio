@@ -5,7 +5,7 @@ import { createExecutionCompleteTool } from '../src/host/execution-tool';
 import { BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
 import { makeStudioFixture, type StudioFixture } from './support';
 import { makeSkillFolder, skillMdOf } from '../src/host/skill-folder';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const fixtures: StudioFixture[] = [];
@@ -132,13 +132,18 @@ describe('execution completion tool', () => {
     return { creationId, sessionId: (executed.result as { sessionId: string }).sessionId };
   }
 
-  it('declares a strict no-argument tool and reports completion idempotently through the calling session', async () => {
+  it('declares a strict tool and reports completion idempotently through the calling session', async () => {
     const f = await fixture();
     const tool = createExecutionCompleteTool(f.engine);
     expect(tool.name).toBe(EXECUTION_COMPLETE_TOOL_NAME);
     expect(tool.description).toContain('全部交付物都已完成、自检通过时');
-    expect(tool.parameters).toEqual({ type: 'object', properties: {}, additionalProperties: false });
-    expect(tool.output.schema).toMatchObject({ required: ['creationId', 'title', 'completedAt', 'alreadyCompleted'], additionalProperties: false });
+    expect(tool.parameters).toMatchObject({ type: 'object', additionalProperties: false });
+    expect(tool.parameters.properties.deliverables).toMatchObject({ type: 'array', maxItems: 80 });
+    expect(tool.parameters.required).toBeUndefined();
+    expect(tool.output.schema).toMatchObject({
+      required: ['creationId', 'title', 'completedAt', 'alreadyCompleted', 'deliverableCount'],
+      additionalProperties: false,
+    });
     expect(tool).toMatchObject({ host: 'independent', timeoutMs: 30000 });
     expect(tool.isConcurrencySafe({})).toBe(false);
     const { creationId, sessionId } = await startExecution(f);
@@ -152,6 +157,48 @@ describe('execution completion tool', () => {
     const second = await tool.execute({}, { agent: { session: { header: { id: sessionId } } } });
     expect(second).toMatchObject({ creationId, title: '任务书标题', alreadyCompleted: true });
     expect(tool.output.render({}, second)[0].text).toContain('此前已标记完成');
+  });
+
+  it('records declared deliverables in session order and exposes them through the snapshot', async () => {
+    const f = await fixture();
+    const tool = createExecutionCompleteTool(f.engine);
+    const { creationId, sessionId } = await startExecution(f);
+    const sessionDir = path.join(f.dir, 'sessions', sessionId);
+    await mkdir(path.join(sessionDir, 'images'), { recursive: true });
+    await writeFile(path.join(sessionDir, '笔记定稿.md'), '# 定稿\n', 'utf8');
+    await writeFile(path.join(sessionDir, 'images', '01-cover.png'), 'fake-png', 'utf8');
+    // Files in a running session are not exposed as final deliverables yet.
+    expect((await f.engine.snapshot()).artifacts?.[creationId]).toBeUndefined();
+    const first = await tool.execute(
+      { deliverables: ['笔记定稿.md', 'images/01-cover.png', '笔记定稿.md'] },
+      { agent: { session: { id: sessionId } } },
+    );
+    expect(first).toMatchObject({ creationId, alreadyCompleted: false, deliverableCount: 2 });
+    let snapshot = await f.engine.snapshot();
+    expect(snapshot.artifacts?.[creationId].map(artifact => artifact.path)).toEqual(['笔记定稿.md', 'images/01-cover.png']);
+    expect(snapshot.artifacts?.[creationId].map(artifact => artifact.kind)).toEqual(['markdown', 'image']);
+    expect(snapshot.artifacts?.[creationId].every(artifact => artifact.source === 'declared')).toBe(true);
+
+    const second = await tool.execute({}, { agent: { session: { id: sessionId } } });
+    expect(second).toMatchObject({ alreadyCompleted: true, deliverableCount: 2 });
+    snapshot = await f.engine.snapshot();
+    expect(snapshot.artifacts?.[creationId]).toHaveLength(2);
+  });
+
+  it('rejects unsafe declared deliverables without completing the creation', async () => {
+    const f = await fixture();
+    const tool = createExecutionCompleteTool(f.engine);
+    const { creationId, sessionId } = await startExecution(f);
+    await expect(tool.execute(
+      { deliverables: ['../outside.md'] },
+      { agent: { session: { id: sessionId } } },
+    )).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(tool.execute(
+      { deliverables: ['missing.md'] },
+      { agent: { session: { id: sessionId } } },
+    )).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    const record = (await f.engine.snapshot()).creations.find(item => item.id === creationId)!;
+    expect(record.completedAt).toBeUndefined();
   });
 
   it('rejects malformed arguments, missing sessions, non-execution sessions and archived creations', async () => {

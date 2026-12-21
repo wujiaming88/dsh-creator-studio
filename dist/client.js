@@ -5094,8 +5094,19 @@
         return messages;
       }
 
+      // src/client/artifacts.ts
+      function artifactUrl(creationId, artifactPath, download = false) {
+        const query = [
+          `creationId=${encodeURIComponent(creationId)}`,
+          `path=${encodeURIComponent(artifactPath)}`
+        ];
+        if (download) query.push("download=1");
+        return `${STUDIO_API_PREFIX}/artifact?${query.join("&")}`;
+      }
+
       // src/client/pages-create.tsx
       var import_jsx_runtime10 = require("react/jsx-runtime");
+      var MAX_INLINE_TASKS = 3;
       var NOOP_SUBSCRIBE = () => () => {
       };
       var EMPTY_PENDING_INTERACTIONS = /* @__PURE__ */ new Map();
@@ -5835,7 +5846,305 @@
             }
           );
         }
-        function CreatePage({ snapshot, runAction, onOpenSession, mainChat, dshClient, busy = false }) {
+        function ArtifactImagePreview({ creationId, artifact }) {
+          const [attempt, setAttempt] = useState15(0);
+          const [loaded, setLoaded] = useState15(false);
+          const [error, setError] = useState15("");
+          useEffect14(() => {
+            setAttempt(0);
+            setLoaded(false);
+            setError("");
+          }, [creationId, artifact.path]);
+          return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-artifactPreviewBody", children: [
+            !loaded && !error ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-artifactPreviewLoading", role: "status", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 15 }),
+              " \u6B63\u5728\u52A0\u8F7D\u56FE\u7247\u2026"
+            ] }) : null,
+            error ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              Notice,
+              {
+                tone: "warning",
+                icon: "alert",
+                action: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", icon: "refresh", onClick: () => {
+                  setError("");
+                  setLoaded(false);
+                  setAttempt((value) => value + 1);
+                }, children: "\u91CD\u8BD5" }),
+                children: error
+              }
+            ) : null,
+            !error ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              "img",
+              {
+                className: "cs-artifactPreviewImage",
+                src: artifactUrl(creationId, artifact.path),
+                alt: artifact.name,
+                onLoad: () => setLoaded(true),
+                onError: () => {
+                  setLoaded(false);
+                  setError("\u56FE\u7247\u9884\u89C8\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u4E0B\u8F7D\u540E\u67E5\u770B\u3002");
+                }
+              },
+              `${artifact.path}-${attempt}`
+            ) : null
+          ] });
+        }
+        function ArtifactTextPreview({ creationId, artifact }) {
+          const [attempt, setAttempt] = useState15(0);
+          const [state, setState] = useState15({ loading: true, error: "", text: "" });
+          useEffect14(() => {
+            let active = true;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15e3);
+            setState({ loading: true, error: "", text: "" });
+            fetch(artifactUrl(creationId, artifact.path), {
+              method: "GET",
+              signal: controller.signal,
+              headers: { Accept: "text/plain" }
+            }).then(async (response) => {
+              const text = await response.text();
+              if (!response.ok) {
+                let message = "\u8BFB\u53D6\u6587\u4EF6\u9884\u89C8\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002";
+                try {
+                  const body = JSON.parse(text);
+                  if (body?.error?.message) message = body.error.message;
+                } catch {
+                }
+                throw new Error(message);
+              }
+              if (active) setState({ loading: false, error: "", text });
+            }).catch((failure) => {
+              if (!active) return;
+              setState({
+                loading: false,
+                error: failure?.name === "AbortError" ? "\u8BFB\u53D6\u9884\u89C8\u8D85\u65F6\uFF0C\u8BF7\u91CD\u8BD5\u3002" : failure?.message || "\u8BFB\u53D6\u6587\u4EF6\u9884\u89C8\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+                text: ""
+              });
+            }).finally(() => clearTimeout(timer));
+            return () => {
+              active = false;
+              clearTimeout(timer);
+              controller.abort();
+            };
+          }, [creationId, artifact.path, attempt]);
+          if (state.loading) {
+            return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-artifactPreviewLoading", role: "status", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 15 }),
+              " \u6B63\u5728\u8BFB\u53D6\u5185\u5BB9\u2026"
+            ] });
+          }
+          if (state.error) {
+            return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              Notice,
+              {
+                tone: "warning",
+                icon: "alert",
+                action: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", icon: "refresh", onClick: () => setAttempt((value) => value + 1), children: "\u91CD\u8BD5" }),
+                children: state.error
+              }
+            );
+          }
+          if (!state.text) return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactPreviewEmpty", children: "\u8FD9\u4E2A\u6587\u4EF6\u5185\u5BB9\u4E3A\u7A7A\u3002" });
+          if (artifact.kind === "markdown") {
+            return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactMarkdown", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Markdown, { text: state.text }) });
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("pre", { className: "cs-artifactText", children: state.text });
+        }
+        function ArtifactPreviewModal({ creation, artifact, onClose }) {
+          const isImage = artifact.kind === "image";
+          return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            Modal,
+            {
+              title: artifact.name,
+              subtitle: `${creation.brief?.title || creation.roleName} \xB7 ${artifact.path} \xB7 ${sizeLabel(artifact.bytes)}`,
+              wide: true,
+              onClose,
+              footer: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                  "a",
+                  {
+                    className: "cs-linkBtn cs-artifactDownload",
+                    href: artifactUrl(creation.id, artifact.path, true),
+                    download: artifact.name,
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "download", size: 14 }),
+                      "\u4E0B\u8F7D\u6587\u4EF6"
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "primary", onClick: onClose, children: "\u5173\u95ED" })
+              ] }),
+              children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactPreview", "aria-label": `${artifact.name} \u9884\u89C8`, children: isImage ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ArtifactImagePreview, { creationId: creation.id, artifact }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ArtifactTextPreview, { creationId: creation.id, artifact }) })
+            }
+          );
+        }
+        function TaskBriefPreviewModal({ creation, onClose, onReview }) {
+          const brief = creation.brief;
+          if (!brief) return null;
+          const pending = !creation.executionSessionId;
+          const platforms = (creation.channelNames ?? []).join("\u3001") || "\u672A\u6307\u5B9A\u5E73\u53F0";
+          return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            Modal,
+            {
+              title: brief.title || "\u4EFB\u52A1\u4E66",
+              subtitle: `\u4EFB\u52A1\u4E66 \xB7 ${creation.roleName} \xB7 ${platforms}`,
+              wide: true,
+              onClose,
+              footer: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "quiet", onClick: onClose, children: "\u5173\u95ED" }),
+                pending ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "primary", icon: "check", onClick: onReview, children: "\u53BB\u786E\u8BA4\u4EFB\u52A1\u4E66" }) : null
+              ] }),
+              children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-briefPreview", "aria-label": "\u4EFB\u52A1\u4E66\u6B63\u6587", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-briefPreviewMeta", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+                    "\u4FDD\u5B58\u4E8E ",
+                    relativeTime(brief.submittedAt)
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+                    brief.content.length,
+                    " \u5B57"
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Markdown, { text: brief.content })
+              ] })
+            }
+          );
+        }
+        function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onPreviewArtifact }) {
+          const title = creation.brief?.title?.trim() || excerpt(creation.idea, 48) || "\u672A\u547D\u540D\u4EFB\u52A1";
+          const stage = stageOf(creation);
+          const images = (artifacts ?? []).filter((artifact) => artifact.kind === "image");
+          const files = (artifacts ?? []).filter((artifact) => artifact.kind !== "image");
+          const platforms = (creation.channelNames ?? []).join("\u3001");
+          const listed = artifacts !== void 0;
+          const discovered = listed && artifacts.some((artifact) => artifact.source === "discovered");
+          return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Card, { as: "article", className: "cs-taskCard", "aria-label": `\u4EFB\u52A1\uFF1A${title}`, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskTop", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskIdentity", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(RoleAvatar, { role: { name: creation.roleName } }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskTitleBlock", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-taskTitle", children: title }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskMeta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: creation.roleName }),
+                    platforms ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskDot", "aria-hidden": "true", children: "\xB7" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: platforms })
+                    ] }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskDot", "aria-hidden": "true", children: "\xB7" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: relativeTime(creation.updatedAt) })
+                  ] })
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Badge, { tone: stage.tone, children: stage.label })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-taskActions", children: creation.brief ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              Button,
+              {
+                size: "sm",
+                icon: "book",
+                onClick: () => onPreviewBrief(creation.id),
+                "aria-label": `\u9884\u89C8\u4EFB\u52A1\u4E66\uFF1A${title}`,
+                children: "\u9884\u89C8\u4EFB\u52A1\u4E66"
+              }
+            ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskWaitingText", children: "\u4EFB\u52A1\u4E66\u751F\u6210\u4E2D" }) }),
+            listed ? artifacts.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-deliverables", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-deliverablesHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-deliverablesTitle", children: "\u4EA4\u4ED8\u6587\u4EF6" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-deliverablesCount", children: artifacts.length })
+              ] }),
+              images.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactImages", "aria-label": "\u56FE\u7247\u4EA4\u4ED8\u6587\u4EF6", children: images.map((artifact) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("figure", { className: "cs-artifactImage", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-artifactThumb",
+                    onClick: () => onPreviewArtifact(creation.id, artifact.path),
+                    "aria-label": `\u9884\u89C8\u56FE\u7247 ${artifact.name}`,
+                    title: artifact.path,
+                    children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("img", { src: artifactUrl(creation.id, artifact.path), alt: "", loading: "lazy" })
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("figcaption", { className: "cs-artifactImageMeta", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-artifactImageName", title: artifact.path, children: artifact.name }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                    "a",
+                    {
+                      className: "cs-linkBtn cs-artifactDownload",
+                      href: artifactUrl(creation.id, artifact.path, true),
+                      download: artifact.name,
+                      "aria-label": `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "download", size: 13 }),
+                        "\u4E0B\u8F7D"
+                      ]
+                    }
+                  )
+                ] })
+              ] }, artifact.path)) }) : null,
+              files.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("ul", { className: "cs-artifactFiles", "aria-label": "\u6587\u6863\u4EA4\u4ED8\u6587\u4EF6", children: files.map((artifact) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("li", { className: "cs-artifactFile", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-artifactFileIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: artifact.kind === "markdown" ? "book" : "file", size: 17 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-artifactFileText", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-artifactFileName", title: artifact.path, children: artifact.name }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-artifactFileMeta", children: [
+                    artifact.path,
+                    " \xB7 ",
+                    sizeLabel(artifact.bytes)
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-artifactFileActions", children: [
+                  artifact.kind !== "other" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    Button,
+                    {
+                      size: "sm",
+                      variant: "quiet",
+                      onClick: () => onPreviewArtifact(creation.id, artifact.path),
+                      "aria-label": `\u9884\u89C8 ${artifact.name}`,
+                      children: "\u9884\u89C8"
+                    }
+                  ) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                    "a",
+                    {
+                      className: "cs-linkBtn cs-artifactDownload",
+                      href: artifactUrl(creation.id, artifact.path, true),
+                      download: artifact.name,
+                      "aria-label": `\u4E0B\u8F7D ${artifact.name}`,
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "download", size: 13 }),
+                        "\u4E0B\u8F7D"
+                      ]
+                    }
+                  )
+                ] })
+              ] }, artifact.path)) }) : null,
+              discovered ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactSource", children: "\u4ECE\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6" }) : null
+            ] }) : creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactEmpty", children: "\u8FD9\u6B21\u4EFB\u52A1\u6CA1\u6709\u767B\u8BB0\u53EF\u9884\u89C8\u6216\u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\u3002" }) : null : creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactEmpty", children: "\u4EA4\u4ED8\u6587\u4EF6\u6E05\u5355\u6682\u65F6\u4E0D\u53EF\u7528\uFF1B\u53EF\u6253\u5F00\u539F\u59CB\u6267\u884C\u4F1A\u8BDD\u67E5\u770B\u3002" }) : null
+          ] });
+        }
+        function ConversationTaskPanel({ tasks, artifacts, total, showingAll, onPreviewBrief, onPreviewArtifact, onToggleAll }) {
+          if (!tasks.length) return null;
+          return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "cs-taskPanel", "aria-label": "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskPanelHead", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskPanelHeading", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskPanelIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "flow", size: 15 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskPanelTitle", children: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskPanelHint", children: "\u5728\u672C\u5BF9\u8BDD\u4E2D\u76F4\u63A5\u67E5\u770B" })
+              ] }),
+              total > MAX_INLINE_TASKS ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", variant: "quiet", onClick: onToggleAll, "aria-expanded": showingAll, children: showingAll ? "\u6536\u8D77\u4EFB\u52A1" : "\u5168\u90E8\u4EFB\u52A1" }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-taskList", children: tasks.map((creation) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              ConversationTaskCard,
+              {
+                creation,
+                artifacts: artifacts?.[creation.id],
+                onPreviewBrief,
+                onPreviewArtifact
+              },
+              creation.id
+            )) })
+          ] });
+        }
+        function CreatePage({ snapshot, runAction, onOpenSession, mainChat, dshClient, busy = false, refreshSnapshot }) {
           const roles = snapshot.roles;
           const channels = snapshot.channels;
           const creations = snapshot.creations;
@@ -5851,17 +6160,14 @@
           const [workbench, setWorkbench] = useState15(null);
           const [decidingId, setDecidingId] = useState15("");
           const [decisionNote, setDecisionNote] = useState15("");
+          const [briefPreviewId, setBriefPreviewId] = useState15(null);
+          const [artifactPreview, setArtifactPreview] = useState15(null);
+          const [showAllTasks, setShowAllTasks] = useState15(false);
           const fileInputRef = useRef15(null);
           const chatLogRef = useRef15(null);
           const mainBot = snapshot.mainBot;
           const chat = useMainConversation(mainChat, mainBot?.sessionId);
           const pendingQuestion = useMainPendingQuestion(dshClient, mainBot?.sessionId);
-          useEffect14(() => {
-            const element = chatLogRef.current;
-            if (element) element.scrollTop = element.scrollHeight;
-          }, [chat.messages.length, chat.phase, chat.running]);
-          const chatIsEmpty = !chat.messages.length && (chat.phase === "idle" || chat.phase === "ready" || chat.phase === "unavailable") && !chat.running && !chat.sessionError;
-          const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running || Boolean(chat.sessionError) || chat.phase === "loading" || chat.phase === "error" || chat.phase === "unavailable";
           const jobs = snapshot.jobs ?? [];
           const approvals = snapshot.approvals ?? [];
           const pendingApprovals = approvals.filter((approval) => approval.status === "pending");
@@ -5870,6 +6176,31 @@
           const selectedPending = pending.find((item) => item.id === selectedBriefId) ?? pending[0] ?? null;
           const waiting = activeCreations.find((item) => !item.brief && !item.executionSessionId) ?? null;
           const pendingTotal = pendingApprovals.length + pending.length;
+          const artifactIndex = snapshot.artifacts ?? {};
+          const mainSessionId = mainBot?.sessionId;
+          const mainTaskIds = new Set(jobs.filter((job) => Boolean(job.creationId) && (!mainSessionId || job.mainSessionId === mainSessionId)).map((job) => job.creationId));
+          const conversationTasksAll = activeCreations.filter((item) => mainTaskIds.has(item.id)).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+          const conversationTasks = showAllTasks ? conversationTasksAll : conversationTasksAll.slice(0, MAX_INLINE_TASKS);
+          const conversationTaskKey = conversationTasks.map((item) => `${item.id}:${item.updatedAt}:${item.completedAt ?? ""}:${(artifactIndex[item.id] ?? []).length}`).join("|");
+          const briefPreviewCreation = briefPreviewId ? creations.find((item) => item.id === briefPreviewId) ?? null : null;
+          const artifactPreviewCreation = artifactPreview ? creations.find((item) => item.id === artifactPreview.creationId) ?? null : null;
+          const artifactPreviewItem = artifactPreview && artifactPreviewCreation ? (artifactIndex[artifactPreview.creationId] ?? []).find((item) => item.path === artifactPreview.path) ?? null : null;
+          const chatIsEmpty = !chat.messages.length && !conversationTasks.length && (chat.phase === "idle" || chat.phase === "ready" || chat.phase === "unavailable") && !chat.running && !chat.sessionError;
+          const showChatLog = chat.messages.length > 0 || conversationTasks.length > 0 || chat.hasMore || chat.running || Boolean(chat.sessionError) || chat.phase === "loading" || chat.phase === "error" || chat.phase === "unavailable";
+          useEffect14(() => {
+            const element = chatLogRef.current;
+            if (element) element.scrollTop = element.scrollHeight;
+          }, [chat.messages.length, chat.phase, chat.running, conversationTaskKey]);
+          const refreshSnapshotRef = useRef15(refreshSnapshot);
+          refreshSnapshotRef.current = refreshSnapshot;
+          useEffect14(() => {
+            if (typeof refreshSnapshotRef.current !== "function" || !mainBot?.sessionId) return;
+            if (chat.phase !== "ready" || chat.running) return;
+            const timer = setTimeout(() => {
+              void refreshSnapshotRef.current();
+            }, 350);
+            return () => clearTimeout(timer);
+          }, [chat.phase, chat.messages.length, chat.running, mainBot?.sessionId]);
           const [createView, setCreateView] = useState15("chat");
           const pendingKey = pending.map((item) => item.id).join("|");
           const hadNoPending = useRef15(pending.length === 0);
@@ -6101,12 +6432,12 @@
                 },
                 selectedPending.id
               )
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: `cs-mainChat${chat.messages.length ? "" : " cs-mainChat--empty"}`, "aria-label": "\u4E3B Bot \u5BF9\u8BDD", children: [
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: `cs-mainChat${chatIsEmpty ? " cs-mainChat--empty" : ""}`, "aria-label": "\u4E3B Bot \u5BF9\u8BDD", children: [
               showChatLog ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                 "div",
                 {
                   ref: chatLogRef,
-                  className: `cs-mainChatLog${chat.messages.length ? "" : " cs-mainChatLog--status"}`,
+                  className: `cs-mainChatLog${chat.messages.length || conversationTasks.length ? "" : " cs-mainChatLog--status"}`,
                   role: "log",
                   "aria-live": "polite",
                   "aria-label": "\u4E3B Bot \u6D88\u606F",
@@ -6151,7 +6482,19 @@
                       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 14 }),
                       " \u4E3B Bot \u6B63\u5728\u5904\u7406\u2026"
                     ] }) : null,
-                    chat.sessionError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Notice, { tone: "warning", icon: "alert", children: chat.sessionError }) : null
+                    chat.sessionError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Notice, { tone: "warning", icon: "alert", children: chat.sessionError }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      ConversationTaskPanel,
+                      {
+                        tasks: conversationTasks,
+                        artifacts: artifactIndex,
+                        total: conversationTasksAll.length,
+                        showingAll: showAllTasks,
+                        onPreviewBrief: setBriefPreviewId,
+                        onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath }),
+                        onToggleAll: () => setShowAllTasks((value) => !value)
+                      }
+                    )
                   ] })
                 }
               ) : null,
@@ -6489,6 +6832,25 @@
                     }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-recordEmpty", children: recordFilter === "archived" ? "\u6CA1\u6709\u5DF2\u5F52\u6863\u7684\u521B\u4F5C\u3002" : filterCount === 0 && archivedCount > 0 ? "\u5F53\u524D\u6CA1\u6709\u521B\u4F5C\uFF0C\u5DF2\u5F52\u6863\u7684\u8BB0\u5F55\u4ECD\u53EF\u6062\u590D\u3002" : "\u8FD8\u6CA1\u6709\u521B\u4F5C\u8BB0\u5F55\u3002" })
                   ] }) : null
                 ]
+              }
+            ) : null,
+            briefPreviewCreation?.brief ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              TaskBriefPreviewModal,
+              {
+                creation: briefPreviewCreation,
+                onClose: () => setBriefPreviewId(null),
+                onReview: () => {
+                  setBriefPreviewId(null);
+                  reviewBrief(briefPreviewCreation.id);
+                }
+              }
+            ) : null,
+            artifactPreviewCreation && artifactPreviewItem ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              ArtifactPreviewModal,
+              {
+                creation: artifactPreviewCreation,
+                artifact: artifactPreviewItem,
+                onClose: () => setArtifactPreview(null)
               }
             ) : null,
             pendingQuestion ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MainQuestionDialog, { pending: pendingQuestion }, pendingQuestion.key) : null,
@@ -10751,6 +11113,53 @@
       .cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 17px 20px 19px; border: 1px solid var(--cs-border); border-radius: 4px 16px 16px 16px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
       .cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
       .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .cs-shell .cs-taskPanel { display: flex; flex-direction: column; align-self: flex-start; gap: 10px; width: 100%; max-width: 960px; min-width: 0; }
+      .cs-shell .cs-taskPanelHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px; }
+      .cs-shell .cs-taskPanelHeading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+      .cs-shell .cs-taskPanelIcon { display: inline-grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--cs-brand-soft); color: var(--cs-brand); }
+      .cs-shell .cs-taskPanelTitle { color: var(--cs-text); font-family: var(--cs-font-display); font-size: 18px; font-weight: 500; line-height: 1.3; }
+      .cs-shell .cs-taskPanelHint { color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+      .cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
+      .cs-shell .cs-taskTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+      .cs-shell .cs-taskIdentity { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+      .cs-shell .cs-taskTitleBlock { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .cs-shell .cs-taskTitle { color: var(--cs-text); font-size: 14px; font-weight: 600; line-height: 1.55; }
+      .cs-shell .cs-taskMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+      .cs-shell .cs-taskDot { opacity: .55; }
+      .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .cs-shell .cs-taskWaitingText { color: var(--cs-muted); font-size: 12px; }
+      .cs-shell .cs-deliverables { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--cs-border); }
+      .cs-shell .cs-deliverablesHead { display: flex; align-items: center; gap: 7px; }
+      .cs-shell .cs-deliverablesTitle { color: var(--cs-text); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+      .cs-shell .cs-deliverablesCount { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--cs-brand-soft-strong); color: var(--cs-brand); font-size: 11px; font-weight: 600; }
+      .cs-shell .cs-artifactImages { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; min-width: 0; }
+      .cs-shell .cs-artifactImage { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
+      .cs-shell .cs-artifactThumb { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-bg); cursor: zoom-in; }
+      .cs-shell .cs-artifactThumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
+      .cs-shell .cs-artifactThumb:hover img { transform: scale(1.025); }
+      .cs-shell .cs-artifactImageMeta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+      .cs-shell .cs-artifactImageName { min-width: 0; overflow: hidden; color: var(--cs-muted); font-size: 11px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-artifactFiles { display: flex; flex-direction: column; gap: 0; min-width: 0; margin: 0; padding: 0; list-style: none; }
+      .cs-shell .cs-artifactFile { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 2px; border-top: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent); }
+      .cs-shell .cs-artifactFile:first-child { border-top: 0; }
+      .cs-shell .cs-artifactFileIcon { display: inline-grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--cs-brand-soft); color: var(--cs-brand); }
+      .cs-shell .cs-artifactFileText { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+      .cs-shell .cs-artifactFileName { overflow: hidden; color: var(--cs-text); font-size: 12.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-artifactFileMeta { overflow: hidden; color: var(--cs-muted); font-size: 11px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-artifactFileActions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+      .cs-shell .cs-artifactDownload { flex: 0 0 auto; font-size: 12px; font-weight: 500; white-space: nowrap; }
+      .cs-shell .cs-artifactEmpty, .cs-shell .cs-artifactSource { color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+      .cs-shell .cs-artifactSource { padding-top: 2px; }
+      .cs-shell .cs-briefPreview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .cs-shell .cs-briefPreviewMeta { display: flex; flex-wrap: wrap; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+      .cs-shell .cs-artifactPreview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .cs-shell .cs-artifactPreviewBody { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 160px; }
+      .cs-shell .cs-artifactPreviewLoading { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 120px; color: var(--cs-muted); font-size: 12.5px; }
+      .cs-shell .cs-artifactPreviewImage { display: block; width: auto; max-width: 100%; height: auto; max-height: 60vh; object-fit: contain; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-bg); }
+      .cs-shell .cs-artifactMarkdown { width: 100%; max-height: 60vh; overflow-y: auto; padding: 2px; font-size: 14px; line-height: 1.8; color: var(--cs-text); }
+      .cs-shell .cs-artifactText { width: 100%; max-height: 60vh; margin: 0; padding: 14px 16px; overflow: auto; border: 1px solid var(--cs-border); border-radius: 10px; background: color-mix(in srgb, var(--cs-bg) 45%, var(--cs-surface)); color: var(--cs-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+      .cs-shell .cs-artifactPreviewEmpty { padding: 28px 0; color: var(--cs-muted); font-size: 12.5px; text-align: center; }
       .cs-shell .cs-askList { display: flex; flex-direction: column; gap: 18px; }
       .cs-shell .cs-askItem { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
       .cs-shell .cs-askMeta { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 18px; }
@@ -10866,6 +11275,11 @@
         .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-bottom: 0; }
         .cs-shell .cs-waitingStrip { width: calc(100% - 32px); }
         .cs-shell .cs-chatMsg--user { max-width: 88%; }
+        .cs-shell .cs-taskCard { padding: 14px; }
+        .cs-shell .cs-taskTop { gap: 8px; }
+        .cs-shell .cs-artifactImages { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+        .cs-shell .cs-artifactFile { flex-wrap: wrap; }
+        .cs-shell .cs-artifactFileActions { width: 100%; margin-left: 39px; }
         .cs-shell .cs-createStage--review { padding: 4px 16px 24px; }
         .cs-shell .cs-drawer { width: min(440px, 100%); }
       }
@@ -11047,6 +11461,13 @@
               return null;
             }
           }
+          async function refreshSnapshot() {
+            try {
+              const data = await enqueueTask(async () => assertStudioSnapshot(await api.snapshot()));
+              if (alive.current) setSnapshot(data);
+            } catch {
+            }
+          }
           async function openSession(sessionId) {
             const opener = props.__openSession || openSessionImpl;
             if (!opener) {
@@ -11090,7 +11511,8 @@
                   onOpenSession: openSession,
                   mainChat: mainChatAccess,
                   dshClient: clientCtx,
-                  busy
+                  busy,
+                  refreshSnapshot
                 }
               );
             } else if (view === "roles") {
@@ -11116,7 +11538,8 @@
                   onOpenSession: openSession,
                   mainChat: mainChatAccess,
                   dshClient: clientCtx,
-                  busy
+                  busy,
+                  refreshSnapshot
                 }
               );
             }

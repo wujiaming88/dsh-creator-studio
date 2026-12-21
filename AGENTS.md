@@ -2,15 +2,17 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 保留）。
 
-## 当前产品（v0.13.3）
+## 当前产品（v0.13.4）
 
 v0.12.0 按用户确认把「创作」变成 **唯一的主 Bot 对话 composer**；v0.13.0 按用户「会话 UX 需要大幅度优化、充分利用页面、简洁实用」的反馈改成 **全宽全高的会话工作区**。全局导航仍只保留 **创作 / Bot / Skill / 平台** 四项并默认打开创作；创作页不再有常驻右侧「创作工作台」、`.cs-createRail` / `.cs-createWorkspace` 两栏、`PageHeading` 说明句、顶部 `.cs-inlineNotice`、欢迎文案或可见字段标签。主区直接显示主 Bot 对话（复用 DSH 原生会话的 `SessionReference` / `eventSource` / `session` 订阅），占满剩余高度并独立滚动；底部唯一的 composer 发送即调用 `main.chat`，进入主 Bot 会话。**v0.13.3 起 composer 不再渲染「指定 Bot / 指定平台」固定控件；发送时不拼 `【本次指定】`，只传原始输入与待用附件。需要 Bot / 平台时由主 Bot 按意图用 DSH 原生 `ask_user_question` 弹窗询问（不是每条消息都问）；意图明确就直接派发。不要再加回第二个 composer、独立「主 Bot」一级导航或页面、主 Bot「开始 / 继续对话」总控卡；也不要恢复直接「生成任务书」第二提交路径或固定 Bot / 平台控件。** 待确认任务书审阅与「开始创作」是确认动作，不是输入框。待确认计数是主 Bot 授权卡 + 待确认任务书的并集，只在顶栏「工作台」按钮的 `.cs-topCount` 徽标与 `aria-label="工作台，N 项待确认"` 中出现；「工作台」「在 DSH 中打开」（有主会话时）在 `.cs-createTop`，主 Bot 模型配置在 composer 底部 `.cs-modelPicker`，不在顶栏。创作记录、任务与长期记忆（MemOS Viewer 外链，不再有说明段落）都在工作台 Drawer 中。从全局 nav 回创作默认回主 Bot 对话。`main.start` / `creation.start` 后端动作仍保留给旧 API 与历史 MainPage，但 UI 不再调用。实现集中在 `src/client/pages-create.tsx`、`src/client/main-chat.ts`、`src/client/markdown.ts` 与 `src/client/ui-kit.tsx` 的 `Markdown` / `Drawer`；`src/client/factory.tsx` 提供 `mainChatAccess.retainSession`（先等待会话列表、再 `sessions.retain`），并保留 `MainModelModal` 给历史 MainPage 的测试（创作页当前使用页面内的 `MainModelPicker`）、`MainApprovalList` / `MainJobList`。
+
+v0.13.4 回应「主 Bot 最终回复只列交付物，用户还要去创作页找」：创作页主 Bot 对话末尾新增「任务与交付」任务卡（`.cs-taskPanel` / `.cs-taskCard`，位于 `.cs-chatStream` 内、最后一条回复之后），与主 Bot 同会话展示；每个与当前主会话任务关联的创建都有「预览任务书」按钮，打开只读 `Modal` + `Markdown`（待确认任务可从 footer「去确认任务书」进入原确认闸门）；完成后的任务展示 `snapshot.artifacts[creationId]` 的交付文件索引：图片缩略图可点开宽预览 `Modal`，Markdown / 文本可预览，全部文件有下载链接，不可预览类型只提供下载。超过 3 张任务卡默认折叠，可在原位的「全部任务 / 收起任务」展开，不得把产物入口藏进工作台。快照不会随 DSH 会话事件自动更新：`factory.tsx` 提供静默 `refreshSnapshot`（不 toast），`CreatePage` 在对话 ready 且不 running、消息数变化后 350ms 防抖调用，成功后静默替换 snapshot；不得轮询，也不得在 snapshot 重渲染时循环触发。
 
 v0.13.1 的 composer 交互（其中平台固定选择部分已被 v0.13.3 移除）：`Enter` 发送（`Cmd/Ctrl+Enter` 同样发送）、`Shift+Enter` 换行；输入法组合态（`isComposing` / `nativeEvent.isComposing` / keyCode 229）不得发送，事件必须让浏览器处理组合输入。v0.13.1 曾用 `ui-kit.tsx` 的 `MultiSelect` 多选下拉列表（触发按钮 `aria-label="指定平台（可选）"`、`role="listbox"`、`role="option"` 等）；**v0.13.3 起创作 composer 不再渲染该控件，也不得恢复平台胶囊、固定 Bot / 平台选择器或第二输入框；`MultiSelect` kit 组件与其单元测试保留。** 在 composer 粘贴带文件 / 图片的剪贴板内容（`clipboardData.files` 或 file `items`）必须 `preventDefault` 后复用同一 `uploadFiles` 上传、8 个 / 20 MB 限制与错误提示；无文件名回退为「粘贴图片-1.png」/「粘贴附件-2」；无文件的纯文本粘贴不要拦截。
 
 v0.13.2 的主 Bot 模型位（参考 DSH 原生 composer，不得退回顶栏按钮 + `MainModelModal`）：`pages-create.tsx` 的 `MainModelPicker` 放在 `.cs-composerActions` 内，触发器 `.cs-modelTrigger` 是安静的文字按钮（图标 + 当前模型 + 推理等级 + chevron），`aria-label="主 Bot 模型：<当前模型与推理等级>"`、`aria-haspopup="menu"`、`aria-expanded`、`aria-controls`；菜单 `.cs-modelMenu` 锚定在触发器上方（`.cs-modelPicker` 为 relative），`role="menu" aria-label="主 Bot 模型设置"`，根菜单有「模型」与（有 efforts 时）「推理等级」两个下钻行；模型 pane 按 provider 分组、选项是 `role="menuitemradio"` + `aria-checked`，提供「跟随 DSH 默认模型」并保留目录外的当前模型分组；推理等级 pane 提供「模型默认推理等级」与各级选项；选择即 `main.model.save`（无额外保存按钮），成功后关闭菜单，失败保持打开并解锁重试，保存中 `Spinner` 与禁用；`Escape` 在子 pane 只回根、根处关闭并把焦点还给触发器；外部 `mousedown` / `touchstart` 关闭；`ArrowUp/Down` 在可用菜单项间循环；打开后读取 `model.catalog`，加载失败/不可用/空目录有可读提示与「重试」。**首条消息前即可配置**：`mainBot.sessionId` 允许空字符串占位（仅当保存了模型时 `mainBot` 行才存在），`main.model.save` 创建 / 更新模型占位且 `applied:false`，`main.start` / `main.chat` 首次启动会话沿用该模型；`在 DSH 中打开` 只在 `mainBot.sessionId` 非空时显示；首条消息前保存模型不得因此调用 `selectModel` 或创建 DSH 会话。`MainModelModal` 仅保留给历史 MainPage；不要删除它或旧 MainPage 的测试。
 
-v0.13.0 的会话与工作台约束：**没有可显示消息时不渲染 `.cs-mainChatLog`，也不再有 `.cs-mainChatWelcome` 或任何欢迎 / 解释文案**；`.cs-mainChat--empty` 在剩余高度中垂直居中唯一 composer，空态 composer 加 `.cs-chatComposer--start`（textarea rows=5 / min-height 132px / 17px）作为首屏主体；有历史时 rows=2 / min-height 58px，`.cs-mainChatLog` 填满剩余高度并独立滚动（`.cs-chatStream` 最大 1100px）。**v0.13.3 更新消息可读性**：`.cs-chatStream` 间距 28px；每条消息先渲染 `.cs-chatMeta` 角色头（助手 `.cs-chatAvatar` 浅品牌圆底 sparkle +「主 Bot」，用户右对齐「你」）；助手 `.cs-chatBubble` 为独立浅纸卡（padding 17px 20px 19px、发丝边、4px 16px 16px 16px 圆角、`--cs-shadow-soft`），用户消息靠右、浅品牌底圆角气泡；不再是无角色、无边界的一整块纯文本。`article aria-label` 保留语义，但不得再把可见角色头和卡片分隔当作可删除装饰。loading / error / 无桥接等无消息提示用透明 `.cs-mainChatLog--status`。**主 Bot 回复必须用 `src/client/markdown.ts` + `ui-kit.tsx` 的 `<Markdown>` 渲染**：支持标题、段落、粗体 / 斜体 / 删除线、行内代码、链接、无序 / 有序 / 任务列表、引用、GFM 对齐表格、围栏代码块、分隔线；文本用 React 元素渲染，不 `dangerouslySetInnerHTML`，原始 HTML / SVG 不注入，图片 `![alt](url)` 仅转为链接，不自动请求远程资源，链接仅允许显式 `http(s):` / `mailto:`（其他协议渲染为 `.cs-mdLinkText` 不可点击文本）。不要把 Markdown 回复退回成裸 `message.text` 文本。
+v0.13.0 的会话与工作台约束：**没有可显示消息且没有任务卡时不渲染 `.cs-mainChatLog`，也不再有 `.cs-mainChatWelcome` 或任何欢迎 / 解释文案**（v0.13.4 起有任务卡时即使消息为空也渲染 log 与任务卡）；`.cs-mainChat--empty` 在剩余高度中垂直居中唯一 composer，空态 composer 加 `.cs-chatComposer--start`（textarea rows=5 / min-height 132px / 17px）作为首屏主体；有历史时 rows=2 / min-height 58px，`.cs-mainChatLog` 填满剩余高度并独立滚动（`.cs-chatStream` 最大 1100px）。**v0.13.3 更新消息可读性**：`.cs-chatStream` 间距 28px；每条消息先渲染 `.cs-chatMeta` 角色头（助手 `.cs-chatAvatar` 浅品牌圆底 sparkle +「主 Bot」，用户右对齐「你」）；助手 `.cs-chatBubble` 为独立浅纸卡（padding 17px 20px 19px、发丝边、4px 16px 16px 16px 圆角、`--cs-shadow-soft`），用户消息靠右、浅品牌底圆角气泡；不再是无角色、无边界的一整块纯文本。`article aria-label` 保留语义，但不得再把可见角色头和卡片分隔当作可删除装饰。loading / error / 无桥接等无消息提示用透明 `.cs-mainChatLog--status`。**主 Bot 回复必须用 `src/client/markdown.ts` + `ui-kit.tsx` 的 `<Markdown>` 渲染**：支持标题、段落、粗体 / 斜体 / 删除线、行内代码、链接、无序 / 有序 / 任务列表、引用、GFM 对齐表格、围栏代码块、分隔线；文本用 React 元素渲染，不 `dangerouslySetInnerHTML`，原始 HTML / SVG 不注入，图片 `![alt](url)` 仅转为链接，不自动请求远程资源，链接仅允许显式 `http(s):` / `mailto:`（其他协议渲染为 `.cs-mdLinkText` 不可点击文本）。不要把 Markdown 回复退回成裸 `message.text` 文本。
 
 v0.13.0 的按需工作台：顶栏「工作台」按钮（aria-label 有 pending 时「工作台，N 项待确认」，否则「工作台」）打开 `Drawer`，它是基于 Radix Dialog 的右侧 sheet（`.cs-drawerBackdrop` + `.cs-drawer`，宽 `min(460px, 100%)`、全高、focus trap、Esc / 遮罩 / 关闭按钮关闭并把焦点归还原元素）。内部 tabs（`ariaLabel="工作台分区"`，`待确认 / 任务 / 创作记录`，有内容才附数量）默认选待确认 > 任务 > 创作记录中首个非空分区。待确认分区为 `decisionNote` + `MainApprovalList` + 待确认任务书队列；任务分区复用 `MainJobList`；记录分区复用筛选（当前 / 已归档 / 全部）与 `.cs-sessionList`（无 SectionHeader 重复标题）。点「审阅任务书」或「复用为对话输入」先关闭抽屉再回主区；footer 只保留「长期记忆」+ MemOS Viewer 外链。不要在抽屉里嵌套第二套 composer / 确认动作，也不要恢复常驻 rail。
 
@@ -18,23 +20,25 @@ v0.13.0 的按需工作台：顶栏「工作台」按钮（aria-label 有 pendin
 
 v0.10.1 的交互可靠性约束不可回退：`scripts/build.mjs` 的客户端 bundle 必须 external 宿主共享的 `react` / `react-dom` / `react/jsx-runtime`，并在 `__ModuleLoader__.load` 的 `factory(require)` 中由宿主 React 创建插件；**绝不能把第二份 React 打进 `dist/client.js`**，否则 Radix Dialog / AlertDialog / Drawer / Switch 首次渲染会白屏。客户端所有异步动作都要有超时 / 错误反馈 / 忙碌锁与重复点击防护，页面与壳层都要有可重试的渲染错误边界。新增交互必须补 `test/client-resilience.test.tsx` 风格的失败 / 迟到 / 拒绝对话框关闭 / 双击回归。
 
-v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话只负责总控对话与派发，所有执行在领域 Bot 会话。v0.11.0 把入口并入创作；v0.12.0 进一步让创作页主区直接就是这条主 Bot 对话；v0.13.0 把待确认、任务、创作记录与长期记忆收进顶栏「工作台」按需打开的右侧 Drawer，审阅时主区切成全宽 `BriefReview`。v0.13.2 起主 Bot 模型位在 composer 底部，顶栏不再有「模型」按钮。v0.13.3 起缺 Bot / 平台时主 Bot 用 `ask_user_question` 按需询问；确认只能由用户点击，批准执行 / 发布前按内容摘要校验，旧稿使旧卡 superseded。主对话可派发内容任务（任务书→确认→执行）与 Skill 新建 / 迭代 / A-B / 发布申请。完整方案与动作表见 [docs/MAIN-BOT.md](docs/MAIN-BOT.md)；**多任务能力与 UX 方案见 [docs/MULTI-TASK.md](docs/MULTI-TASK.md)（目前是讨论稿，本版未重构多任务工作台）。**
+v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话只负责总控对话与派发，所有执行在领域 Bot 会话。v0.11.0 把入口并入创作；v0.12.0 进一步让创作页主区直接就是这条主 Bot 对话；v0.13.0 把待确认、任务、创作记录与长期记忆收进顶栏「工作台」按需打开的右侧 Drawer，审阅时主区切成全宽 `BriefReview`。v0.13.2 起主 Bot 模型位在 composer 底部，顶栏不再有「模型」按钮。v0.13.3 起缺 Bot / 平台时主 Bot 用 `ask_user_question` 按需询问；确认只能由用户点击，批准执行 / 发布前按内容摘要校验，旧稿使旧卡 superseded。v0.13.4 起执行完成工具支持可选 `deliverables`（相对执行会话工作目录的路径数组，最多 80 个），Host 校验它们是会话目录内的常规文件后，把清单元数据写到 `<执行会话目录>/.creator-studio/deliverables.json`（不写 Studio DB）；无清单的已完成旧任务从根目录与 `images/` / `outputs/` / `exports/` / `deliverables/` 自动整理并标 `source: "discovered"`。文件字节只通过同源 `GET /creator-studio/api/artifact?creationId&path[&download=1]` 访问：必须先在该 creation 的已索引清单内、重新 realpath 校验不越出会话目录；图片 inline，文本强制 `text/plain; charset=utf-8` + CSP，其他类型与 `download=1` 用 attachment + nosniff + no-store；不得提供通用文件浏览器。主对话可派发内容任务（任务书→确认→执行）与 Skill 新建 / 迭代 / A-B / 发布申请。完整方案与动作表见 [docs/MAIN-BOT.md](docs/MAIN-BOT.md)；**多任务能力与 UX 方案见 [docs/MULTI-TASK.md](docs/MULTI-TASK.md)（目前是讨论稿，本版未重构多任务工作台）。**
 
 v0.13.3 的按需选择实现约束：`pages-create.tsx` 的 `MainQuestionDialog` 只读 `ctx.uiSession.pendingInteractions` 中主 Bot 会话的待回答 `PendingQuestion`（kind `question`），通过 `PendingQuestion.answer({ answers })` 回传结构化答案；**不要自行调用 `remote.userQuestions.answer` 或抢注第二个 waterfall，也不要新增第 9 个主控 Host 工具**。弹窗使用 `Modal`，问题列表 `.cs-askList` / `.cs-askItem`，选项按钮 `role="radio"` / `role="checkbox"` + `aria-checked`，并有单选 / 可多选提示与「其他回答」`TextInput`；单击 / 多选切换、自定义回答、跳过 / 关闭、连接中禁用、失败重试、长延迟与迟到请求都要覆盖。`factory.tsx` 的 `inject` 必须含 `uiSession`，但测试传给 `CreatePage` 的 `dshClient` 可为空。主 Bot prompt / `creator_studio_main_task_start` 描述都要求：意图明确直接派发，缺关键选择时才在一次 `ask_user_question` 里问缺的项；Bot 单选、平台 `multi_select: true`，options 用 snapshot 真实名称并推荐项第一；不是每条消息都问。不要把问句退回成普通长文字追问。
+
+v0.13.4 的交付索引与预览实现约束：`src/host/artifacts.ts` 负责路径规范化、清单读写、旧任务扫描、分类与重新 realpath 边界；`StudioEngine.view()` 只为**未归档且 completedAt 存在**的创作添加运行时 `artifacts?: Record<creationId, CreationArtifact[]>`（无 session 目录则缺省），不写入 SQLite schema，不复制文件字节。`execution.complete` 的可选 `deliverables` 在 `completeCreation` 通过后校验并写 manifest；已登记的空数组是权威结果，不回退扫描；坏清单 / 删除的文件降级。`StudioEngine.artifactFileInfo` + `server.ts` 的 `/artifact` 才能读字节。弹窗 / 下载仍使用原生 `fetch` + `AbortController`（15s 超时）、错误重试和可关闭；`<img>` 只加载同源 `/artifact`。`scripts/eval-promptfoo.ts` 对主 prompt 的「任务书预览 / 直接展示已登记交付文件」「不要只说去创作页下载」与执行 prompt 的 `deliverables` 禁用过程文件有离线断言。主 Bot 工具仍恰好 8 个、总工具 15 个，不得为预览新增主控工具。
 
 v0.10.0 的架构终态（不能退回旧方案）：
 
 1. **长期记忆由官方 MemOS 本地插件接管**：`@memtensor/memos-local-plugin@2.0.22` 在每个 direct-user turn 自动召回、后台自动采集；官方 6 个 `memos_*` 只读工具，Viewer 默认 `http://127.0.0.1:18801`，数据在 `~/.dsh/memos-plugin/`。雕龙阁没有自研 MemoryStore、`memory.json`、`memory.*` 动作、`creator_studio_memory_*` 工具、候选审核 / 置顶 / 暂停 / 编辑 / 导入导出 UI。工作台抽屉底部只保留长期记忆标题与 MemOS Viewer 外链（不再放管理说明段落）。
 2. **Studio 业务状态为 SQLite + Drizzle 终态**：`StudioDatabase`（`src/host/db/studio-db.ts`）与 `src/host/db/schema.ts`；`~/.dsh/creator-studio/studio.db`，8 张表（bots / skills / channels / creations / creation_drafts / main_bot / main_jobs / main_approvals），WAL、`PRAGMA user_version=1`、ordinal 排序。仅新库 + seed；**旧 studio.json（v8/v9 等）与 memory.json 不读取、不迁移**，旧校验 / 迁移代码已删除。`StudioData` 无 `version` / `memories`。
-3. **Zod 4.6.7 边界校验**：`src/shared/schemas.ts`（领域 / 持久化 schema，22 个）与 `src/shared/action-schemas.ts`（每个 action 的 loose payload schema）；`server.ts` 用 Zod 校验 HTTP envelope；`StudioDatabase.read()` 用 `studioDataSchema.parse`。领域规则 / 错误码仍在 StudioEngine。
+3. **Zod 4.6.7 边界校验**：`src/shared/schemas.ts`（领域 / 持久化 schema，23 个；含运行时 artifacts 索引）与 `src/shared/action-schemas.ts`（每个 action 的 loose payload schema）；`server.ts` 用 Zod 校验 HTTP envelope；`StudioDatabase.read()` 用 `studioDataSchema.parse`。领域规则 / 错误码仍在 StudioEngine。
 4. **Radix 原语**：`radix-ui@1.9.1`；Modal → Radix Dialog、Drawer → Radix Dialog 右侧 sheet、ConfirmDialog → Radix AlertDialog、Switch → Radix Switch，portal 留在 `.cs-shell` 内。**Select 暂保留原生 `<select>`**（页面 / 测试直接用 `<option>` children + `onChange(event)`）；不要再写回自绘焦点 trap / 自定义 Switch。Radix 与页面必须共用宿主 React；`dist/client.js` 也由 `test/client-bootstrap.test.ts` 直接执行并用宿主模块解析来守护。
-5. **Promptfoo 离线评测**：`promptfoo@0.120.0`，`pnpm eval:promptfoo` 用程序化 `evaluate()` + 确定性 provider，15 golden / 64 assertions，无付费模型调用；已纳入 `pnpm verify` 和 `.github/workflows/ci.yml`。不要求 Promptfoo CLI 的本地 SQLite dashboard。
+5. **Promptfoo 离线评测**：`promptfoo@0.120.0`，`pnpm eval:promptfoo` 用程序化 `evaluate()` + 确定性 provider，15 golden / 69 assertions，无付费模型调用；已纳入 `pnpm verify` 和 `.github/workflows/ci.yml`。不要求 Promptfoo CLI 的本地 SQLite dashboard。
 
 ## 产品能力与数据不变量
 
 - **Bot**：`id / name / description / instructions / skillIds / model / revision / updatedAt / execution`。`execution = { environmentId: 'dsh', agentId: string | null }`。Bot 模型未配置时跟随 DSH 默认；Skill 创作 / 迭代 / A/B 使用 DSH 默认。至少保留一个 Bot。模型目录 / 凭据来自 DSH，不在 Studio 存密钥。
 - **Skill**：符合 [Agent Skills 开放标准](https://agentskills.io/specification)。根 `SKILL.md`（YAML frontmatter 的 `name` / `description` + 非空 Markdown），可带 UTF-8 文本 `references/`、`scripts/`、`assets/`；Host 校验 32 文件 / 单文件 64,000 字符 / 全目录 256,000 字符、slug 1-64 小写规则与 `name` 一致。UI 只读展示整个文件夹。双通道：作者会话经 `creator_studio_skill_save` 写草稿；上传 ZIP / 文件夹校验后直接 stable。发布 / 回滚仍由用户点击；A/B 不写回。四个内置生成 Skill（image / video / audio / 3d）来自 `src/builtin-skills/`，由 `pnpm sync:builtin-skills` 生成 `src/host/generation-skill-files.generated.ts`，不要手改 generated 文件。
-- **创作两段式**：`creation.start` 启动任务书会话；`brief.submit` 只保存任务书并写 `<root>/briefs/<creationId>.md`；用户确认后才由 `creation.execute` 启动执行会话。执行首条消息只给任务书路径、完成工具和附件 / Skill 提示。`creator_studio_execution_complete` → `execution.complete` 仅由执行会话幂等标记完成。归档后可删除本地记录；雕龙阁不删除 DSH 会话 / 附件，不保存最终成稿。
+- **创作两段式**：`creation.start` 启动任务书会话；`brief.submit` 只保存任务书并写 `<root>/briefs/<creationId>.md`；用户确认后才由 `creation.execute` 启动执行会话。执行首条消息只给任务书路径、完成工具和附件 / Skill 提示。`creator_studio_execution_complete` → `execution.complete` 仅由执行会话幂等标记完成；v0.13.4 起可带 `deliverables` 相对路径数组登记交付文件（80 个上限、只允许当前会话目录内的常规文件，清单写在会话目录的 `.creator-studio/deliverables.json`，不进入 Studio DB）。归档后可删除本地记录；雕龙阁不删除 DSH 会话 / 附件，不保存最终成稿。
 - **主 Bot 三阶段**：`main.chat` 是创作页唯一输入动作（文本 + 可选 `attachmentIds`）；`main.task.start` → 任务书工作会话 → `creator_studio_brief_save` → 待确认卡；用户点击 `main.approval.decide` 后 Host 重验卡状态 / `contentDigest` / 是否已有执行会话，再启动执行；旧稿或重复点击不会二次启动。主 Bot 的 8 个工具只在 caller 为 `mainBot.sessionId` 时可用。**主 Bot 工具恰好 8 个**（插件共 15 个：8 主控 + 3 写回 + 4 媒体），不含批准 / 执行 / 发布 / 记忆写入工具。`main.approval.decide` 只能由页面 / HTTP 用户动作触发。
 - **恢复**：插件加载把 `running` / `waiting` 任务标为 `interrupted`，不自动重试；`awaiting_confirmation` / `completed` 保留。摘要不匹配的 pending 卡自动 superseded。主 Bot 与 worker 的通知失败不改变数据。
 - **持久化唯一写路径**：所有 Studio 状态只通过 `StudioEngine.dispatch`；内存副本 → 校验 / 应用 → SQLite 单事务写入 → 成功才替换快照；snapshot 返回独立副本。不得绕开 engine 直接写 `studio.db`。不要读 / 写旧 JSON 数据文件。
@@ -56,7 +60,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 - **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `.cs-btn`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-iconButton`、`.cs-inlineNotice`、`.cs-empty` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。
-- 当前截图契约：`docs/screenshots/v0133-manifest.json` 是 v0.13.3 当前证据（消息角色头与独立卡片、无固定选择器的 composer、主 Bot 按需 `ask_user_question` 弹窗与官方包真实发送）；`v0132-manifest.json`、`v0131-manifest.json`、`v013-manifest.json`、`v0121-manifest.json`、`v012-manifest.json`、`v011-manifest.json`、`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
+- 当前截图契约：`docs/screenshots/v0134-manifest.json` 是 v0.13.4 当前证据（主 Bot 对话内任务卡、任务书预览、Markdown / 图片预览与文档下载）；`v0133-manifest.json`（消息角色头与独立卡片、无固定选择器的 composer、主 Bot 按需 `ask_user_question` 弹窗与官方包真实发送）、`v0132-manifest.json`、`v0131-manifest.json`、`v013-manifest.json`、`v0121-manifest.json`、`v012-manifest.json`、`v011-manifest.json`、`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
 - 插件详情元数据 `locale/*.json` 的 `meta.detail` 必须指向真实存在、随包发布的本地化文档（当前 `docs/DETAIL.md` / `docs/DETAIL.zh.md` + `docs/preview.svg`），由 `test/plugin-detail.test.ts` 守护。
 
 ## 常用命令
@@ -67,7 +71,7 @@ pnpm typecheck          # tsc --noEmit
 pnpm test               # 功能 / UI / 集成测试
 pnpm test:coverage      # 覆盖率门槛 + coverage/ 报告（含 design-contract）
 pnpm design:check
-pnpm eval:promptfoo     # 15 离线 golden / 64 assertions
+pnpm eval:promptfoo     # 15 离线 golden / 69 assertions
 pnpm bench              # 本地性能基准与 p95 预算
 pnpm build              # esbuild -> dist/index.js, dist/client.js（dist 提交进仓库）
 pnpm verify             # typecheck + build + test:coverage + eval:promptfoo + bench，提交前必须全过
@@ -82,21 +86,22 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | --- | --- |
 | `src/index.ts` | Host 入口；注册 15 个全局工具（3 写回 + 8 主控 + 4 媒体）与 HTTP 路由 |
 | `src/shared/types.ts` | 领域类型：Bot、Skill、平台、CreationDraft、CreationAttachment、CreationRecord、MainBotState、MainJob、MainApproval；无 memories / version |
-| `src/shared/schemas.ts` / `action-schemas.ts` | Zod domain / 持久化 schema（22 个）与每个 action payload 的 loose shape schema |
+| `src/shared/schemas.ts` / `action-schemas.ts` | Zod domain / 持久化 schema（23 个）与每个 action payload 的 loose shape schema |
 | `src/host/db/schema.ts` / `studio-db.ts` | SQLite + Drizzle 8 表终态 schema / StudioDatabase 单事务读写 |
-| `src/host/studio.ts` | StudioEngine：seed、校验、业务动作、主 Bot 任务与审批、恢复 |
+| `src/host/studio.ts` | StudioEngine：seed、校验、业务动作、主 Bot 任务与审批、恢复；运行时 artifacts 索引与 artifactFileInfo |
 | `src/host/main-tools.ts` | 8 个主控 Host 工具（无 memory / 批准 / 执行 / 发布） |
-| `src/host/session-prompt.ts` | 主 Bot / 任务书 / 执行 / Skill prompt；MemOS 边界与确认规则 |
+| `src/host/session-prompt.ts` | 主 Bot / 任务书 / 执行 / Skill prompt；MemOS 边界、确认规则与 v0.13.4 主对话交付引导 |
 | `src/host/agent-session.ts` / `skill-mount.ts` | DSH 原生会话桥 / stable Skill 挂载 |
-| `src/host/brief-tool.ts` / `skill-tool.ts` / `execution-tool.ts` / `media-tools.ts` | 写回工具 + 4 个 DSH 原生媒体工具 |
-| `src/host/server.ts` | `/creator-studio/api` 的 `/snapshot`、`/action`；Zod envelope 校验 |
+| `src/host/brief-tool.ts` / `skill-tool.ts` / `execution-tool.ts` / `media-tools.ts` | 写回工具 + 4 个 DSH 原生媒体工具；`execution-tool.ts` 的 `deliverables` 可选路径清单 |
+| `src/host/artifacts.ts` / `src/client/artifacts.ts` | 交付文件索引 / 会话清单 / 路径与媒体类型 / 同源 artifact URL 构造 |
+| `src/host/server.ts` | `/creator-studio/api` 的 `/snapshot`、`/action`、`/artifact`（已索引交付文件的同源预览 / 下载）；Zod envelope 校验 |
 | `src/client/pages-main.tsx` | 主 Bot 可复用片段（历史 MainModelModal、审批 / 任务列表）与历史 MainPage 测试组件；当前入口与 composer 模型位在 pages-create |
 | `src/client/pages-create.tsx` / `pages-studio.tsx` | 创作（消息角色卡、`MainModelPicker`、`MainQuestionDialog`）、Bot / Skill / 平台管理 |
 | `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog/AlertDialog/Switch 与 v0.13.0 Drawer；Select 原生；v0.13.1 MultiSelect 下拉；Markdown 安全渲染）/ 暖纸墨绿 token 与 CSS |
 | `src/client/markdown.ts` | v0.13.0 无依赖安全 Markdown parser：typed AST + `safeMarkdownUrl`；只允许显式 http(s) / mailto |
-| `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 15 golden / 64 assertions 离线 Promptfoo 评测 |
-| `test/` | Vitest：SQLite、Zod、action schema、主 Bot、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 43 files / 452 tests |
-| `docs/screenshots/` | v0133 当前证据 + v0132/v0131/v013/v012/v0121/v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
+| `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 15 golden / 69 assertions 离线 Promptfoo 评测 |
+| `test/` | Vitest：SQLite、Zod、action schema、主 Bot、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 45 files / 476 tests |
+| `docs/screenshots/` | v0134 当前证据 + v0133/v0132/v0131/v013/v012/v0121/v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
 | `docs/MULTI-TASK.md` | v0.13.3 讨论稿：主 Bot 多任务现状、限制、产品 / UX 建议与分阶段范围（未实施） |
 
 ## 架构不变量与修改指引

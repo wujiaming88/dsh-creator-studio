@@ -5,6 +5,7 @@ import type {
   ActionRequest,
   ActionResponse,
   ChannelPack,
+  CreationArtifact,
   CreationAttachment,
   CreationDraft,
   CreationRecord,
@@ -41,6 +42,12 @@ import {
   buildMainBotSystemPrompt,
   buildMainGreeting,
 } from './session-prompt';
+import {
+  collectCreationArtifacts,
+  resolveDeclaredArtifacts,
+  resolveListedArtifact,
+  writeArtifactManifest,
+} from './artifacts';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -264,16 +271,46 @@ export class StudioEngine {
   }
 
   private async view(data: StudioData): Promise<StudioData> {
-    return {
+    const artifacts: Record<string, CreationArtifact[]> = {};
+    for (const creation of data.creations) {
+      if (!creation.executionSessionId || creation.archivedAt || !creation.completedAt) continue;
+      const listed = await collectCreationArtifacts(this.executionSessionDirectory(creation.executionSessionId));
+      if (listed !== undefined) artifacts[creation.id] = listed;
+    }
+    const view: StudioData = {
       ...clone(data),
       executionCatalog: await this.executionCatalog(),
     };
+    if (Object.keys(artifacts).length) view.artifacts = artifacts;
+    return view;
   }
 
   async snapshot(): Promise<StudioData> {
     await this.init();
     await this.pending;
     return this.view(this.data as StudioData);
+  }
+
+  private executionSessionDirectory(sessionId: string): string {
+    return path.join(this.rootDir, 'sessions', sessionId);
+  }
+
+  /**
+   * Resolve one allow-listed delivery file from an execution session workspace.
+   * The HTTP layer streams the returned absolute path after re-validating it.
+   */
+  async artifactFileInfo(creationId: string, relativePath: string): Promise<{ artifact: CreationArtifact; absolutePath: string }> {
+    await this.init();
+    await this.pending;
+    const creation = this.data?.creations.find(item => item.id === creationId);
+    if (!creation) throw new StudioError('找不到这次创作，请刷新后重试。', 'NOT_FOUND');
+    if (!creation.executionSessionId) throw new StudioError('这次创作还没有开始执行，没有可读取的交付文件。', 'INVALID_STATE');
+    try {
+      return await resolveListedArtifact(this.executionSessionDirectory(creation.executionSessionId), relativePath);
+    } catch (error) {
+      const message = errorMessage(error);
+      throw new StudioError(message, /不存在|找不到/.test(message) ? 'NOT_FOUND' : 'VALIDATION_ERROR');
+    }
   }
 
   async dispatch(action: ActionRequest): Promise<ActionResponse> {
@@ -553,14 +590,27 @@ export class StudioEngine {
   }
 
   /** DSH execution-completion tool path: derive the creation from the calling execution session. */
-  private completeExecution(data: StudioData, payload: Record<string, unknown>): unknown {
+  private async completeExecution(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const sessionId = requiredText(payload.sessionId, '执行会话');
     const creation = data.creations.find(item => item.executionSessionId === sessionId);
     if (!creation) throw new StudioError('当前会话不是雕龙阁的执行会话，不能标记创作完成。', 'NOT_FOUND');
     const alreadyCompleted = Boolean(creation.completedAt);
     const result = this.completeCreation(data, { creationId: creation.id }) as { creationId: string; completedAt: string };
+    const sessionDir = this.executionSessionDirectory(sessionId);
+    if (payload.deliverables !== undefined) {
+      if (!Array.isArray(payload.deliverables) || payload.deliverables.some(item => typeof item !== 'string')) {
+        throw new StudioError('交付文件路径必须是字符串数组。', 'VALIDATION_ERROR');
+      }
+      try {
+        const paths = await resolveDeclaredArtifacts(sessionDir, payload.deliverables as string[]);
+        await writeArtifactManifest(sessionDir, paths, this.now());
+      } catch (error) {
+        throw new StudioError(errorMessage(error), 'VALIDATION_ERROR');
+      }
+    }
+    const artifacts = await collectCreationArtifacts(sessionDir);
     this.syncExecutionCompleted(data, creation, result.completedAt, alreadyCompleted);
-    return { ...result, title: creation.brief?.title ?? '', alreadyCompleted };
+    return { ...result, title: creation.brief?.title ?? '', alreadyCompleted, deliverableCount: artifacts?.length ?? 0 };
   }
 
   private reopenCreation(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -1737,7 +1787,7 @@ export class StudioEngine {
     job.summary = `任务《${clip(title, 80)}》已标记完成。`;
     delete job.error;
     if (!alreadyCompleted) {
-      this.notifyMain(`执行任务《${title}》已由工作会话标记完成。请向用户汇报实际交付物和未解决项；稿件与产物仍在原生会话里。`);
+      this.notifyMain(`执行任务《${title}》已由工作会话标记完成，并已在主 Bot 对话的任务卡片登记可预览 / 下载的交付文件（如有）。请向用户简短汇报实际交付物和未解决项，并告诉用户可直接在本次主对话里预览或下载；不要只让用户去创作页找产物。`);
     }
   }
 

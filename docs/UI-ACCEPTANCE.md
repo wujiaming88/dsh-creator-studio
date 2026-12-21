@@ -1,8 +1,36 @@
-# 雕龙阁 · 页面验收记录（v0.13.3）
+# 雕龙阁 · 页面验收记录（v0.13.4）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.3 的 5 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.3 为当前真实窗口证据；v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.4 的 6 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.4 为当前真实窗口证据（候选包阶段，官方包复核后回填）；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## 总体结论（v0.13.3 消息分隔与按需选择，官方包当前）
+## 总体结论（v0.13.4 主对话任务与交付，候选包阶段）
+
+**结论：通过（候选 tarball 真实窗口 + 自动化；官方包复核待回填）。** 2026-12-21 16:35–16:37 使用 `.releases/_tmp/v0134-candidate1/wujiaming88-dsh-creator-studio-0.13.4.tgz`（SHA-256 `3f56614951653629434fda7fedee0f4de112e048c7737bd536644280563684a0`，`plugin_manager install_bundle` 返回 `applied` / version `0.13.4`）在真实 DSH Desktop 0.3.0-rc.4 窗口核对。数据为**临时合成验收库**：由 v0.13.3 公开合成任务状态扩展，目标 `creation_d98754272fea` 经真实 `creation.execute` / `execution.complete({ deliverables })` 写入 4 个相对路径（`交付说明.md`、`验收记录.txt`、`images/封面.png`、`images/结构图.png`），另有两个待确认合成任务；不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 `studio.db` → enable 后打开；截图后已恢复用户原始 Pi Agent 数据库（1 creation / 2 jobs / 1 approval / 1 main_bot，SHA-256 `ed313ff0…82ef7`），合成会话目录从 live 删除，合成状态只备份在 `/tmp/cs-v0134-verification`（不进仓库）。
+
+**真实窗口逐项结果：**
+
+- **主对话内任务与交付卡**：**通过。** 已完成的合成任务卡出现在主 Bot 对话流末尾「任务与交付」面板中，与助手消息同宽；卡内可见 Bot 头像 / 名称、平台、相对时间和「已完成」Badge；「预览任务书」按钮可用；「交付文件 4」显示两张图片缩略图（各有「下载」链接）与 `交付说明.md`（304 B）、`验收记录.txt`（189 B）两行（各有预览 / 下载）。下方两张待确认合成任务卡同时可见，状态 Badge 为「待确认」，没有交付文件区域——未完成任务不展示半成品。AX 树实测按钮名为「预览任务书：<任务标题>」「预览图片 封面.png」「预览 交付说明.md」「下载 交付说明.md」等。
+- **任务书预览（已完成 / 待确认）**：**通过（真实窗口）。** 点已完成任务的「预览任务书」打开宽 Modal，浅纸、标题、Bot / 平台副标题、保存时间与字数、`Markdown` 正文与唯一滚动 body 正常；footer 仅「关闭」。另点待确认任务的「预览任务书」，完整正文可读，footer 为「关闭」+「去确认任务书」，说明可从预览进入既有确认闸门；本次未点击「去确认任务书」以免改动合成确认状态，确认动作与 `reviewBrief` 接线由 `test/client-conversation-artifacts.test.tsx` 覆盖。
+- **交付文档预览**：**通过（真实窗口）。** 点「预览 交付说明.md」后 Modal 标题 / 副标题（任务名 · `交付说明.md` · 304 B）与正文正确，Markdown 标题/列表排版正常，footer 有「下载文件」「关闭」；AX 树没有额外错误。`验收记录.txt`（纯文本）同路径只读预览由自动化测试覆盖，本轮正式图未单独重拍。
+- **图片预览**：**通过（真实窗口）。** 点「预览图片 封面.png」后打开大图 Modal，`images/封面.png` 的 1080×1440 合成封面在 840px 宽弹窗中清晰等比显示，副标题显示任务名、路径与大小，footer 有「下载文件」「关闭」；未出现破图或溢出。
+- **真实下载**：**通过（真实窗口）。** 在图片预览 Modal 真实点「下载文件」，DSH 打开 macOS 原生保存 sheet，默认文件名 `封面.png`、位置 Downloads；点「保存」后 `~/Downloads/封面.png` 实际落盘（93628 bytes，SHA-256 `4b67e3e3…fce5`），与执行会话目录的原文件 `cmp` 逐字节一致；随后删除测试下载。文本文件下载 header 与 `download=1` attachment 由 `test/server.test.ts` 断言，本轮未在真实窗口点文档下载。
+- **无 DSH 侧栏泄露**：**通过。** 六张裁剪图均为 2453×1459，只含雕龙阁区域；真实 DSH 外层侧栏的私人会话名与账号被裁掉。截图为合成数据，不含用户真实 Pi Agent 内容。逐张已用 `read_image` 复核。
+- **历史任务自动整理（候选包实测，非正式截图）**：**通过。** 在恢复的用户原始 Pi Agent 数据上（无 `deliverables` 清单的历史已完成任务），候选包真实窗口显示 16 个交付文件、图片缩略图 / 文档行与「从执行会话目录整理的交付文件」来源说明；这些截图仅留在 `/tmp/cs-v0134-verification/candidate-raw`，因包含用户内容不进入仓库。
+- **静默刷新 / 边界**：**自动化覆盖。** 对话 ready 且不 running 后 350ms 静默调用 `refreshSnapshot`，消息数变化触发且 snapshot 重渲染不循环；`running` 时不刷新，停下后刷新一次。超过 3 张任务卡折叠与原位展开、无清单空态、artifact 不可用提示、加载 / 错误 / 超时 / 重试、非图片的文本预览、未知类型只下载等由 `test/client-conversation-artifacts.test.tsx` 与 `test/server.test.ts` / `test/artifacts.test.ts` 覆盖。本轮真实窗口只有 3 张任务卡，未手测折叠按钮；未做窄屏 / 深色 / 英文 / 真实读屏全流程。
+
+**v0.13.4 候选包真实窗口截图（6 张，全部 2453×1459）：**
+
+| 文件 | 页面 / 状态 | 人工复核 |
+|---|---|---|
+| [screenshots/v0134-create-task-deliverables.png](screenshots/v0134-create-task-deliverables.png) | 创作 · 主对话「任务与交付」 | 已完成任务卡（4 个交付文件：2 缩略图 + 2 文档行）与两张待确认任务卡；「预览任务书」、预览 / 下载入口可见，未完成不显示交付物。 |
+| [screenshots/v0134-create-task-files.png](screenshots/v0134-create-task-files.png) | 创作 · 交付文件列表（下段） | 同一任务卡下段：两张图片缩略图、两个文档行（文件名、路径 / 大小、预览 / 下载）与待确认任务卡；无工作台侧栏。 |
+| [screenshots/v0134-create-brief-preview.png](screenshots/v0134-create-brief-preview.png) | 创作 · 已完成任务书预览 | 只读任务书 Modal：标题、Bot / 平台、保存时间 / 字数、Markdown 正文、关闭；不出现去确认按钮。 |
+| [screenshots/v0134-create-pending-brief.png](screenshots/v0134-create-pending-brief.png) | 创作 · 待确认任务书预览 | 待确认任务书完整可读，footer「关闭」+「去确认任务书」，未在此直接批准或执行。 |
+| [screenshots/v0134-create-markdown-preview.png](screenshots/v0134-create-markdown-preview.png) | 创作 · Markdown 交付说明预览 | `交付说明.md` 预览 Modal：标题、任务 / 路径 / 大小、正文与下载文件 / 关闭，Markdown 排版正常。 |
+| [screenshots/v0134-create-image-preview.png](screenshots/v0134-create-image-preview.png) | 创作 · 图片交付封面预览 | `封面.png` 大图 Modal：合成封面清晰等比显示，副标题含路径 / 大小、footer 下载文件 / 关闭。 |
+
+六张图的逐图 fixture、SHA-256、尺寸与人工复核见 [v0134-manifest.json](screenshots/v0134-manifest.json)。**官方包证据待回填：** 本节当前为候选包阶段证据；合并并推送 v0.13.4 tag、用官方 tarball 重装后，将重拍同一流程并更新本节 `official*` 字段（`docs/DEVELOPMENT.md` 的两段式 PR 流程）。截图前 live DB 为合成状态，截图后恢复用户原始 Pi Agent 数据；不将 synthetic / 用户数据提交仓库。
+
+## 总体结论（v0.13.3 消息分隔与按需选择，历史）
 
 **结论：通过（官方包真实窗口 + 自动化）。** PR #27 合入 main 合并提交 `4ac6bbcb57b6f443a05f33b379df22682e33604f` 后，annotated tag `v0.13.3` 指向该提交；官方包 `.releases/v0.13.3/wujiaming88-dsh-creator-studio-0.13.3.tgz`（SHA-256 `5b9327566a38118a5fe205e4bfd573c24a2481c425f96febd9f7d13946254d86`）经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.3`，desktop profile 依赖指向官方 file: tarball。**2026-12-21 15:51–15:54 恢复 fresh seed 后在真实 DSH Desktop 0.3.0-rc.4 窗口完整重跑并通过；下方 5 张正式截图全部重拍自官方 v0.13.3 包。** 同一流程此前在候选包 `.releases/_tmp/v0133-candidate1/wujiaming88-dsh-creator-studio-0.13.3.tgz`（SHA-256 `26106780a5321acfd8a2f8d35d5ad58d7c4b186920df502bc840af853e030fce`）也通过；本轮三个诉求是主 Bot 对话消息明显分隔、composer 去掉固定 Bot / 平台选择器并改为按需 `ask_user_question` 弹窗、多任务能力与方案讨论稿 [MULTI-TASK.md](MULTI-TASK.md)（未实施多任务重构）。
 

@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createReadStream } from 'node:fs';
 import { STUDIO_API_PREFIX } from '../shared/constants';
 import { actionRequestSchema } from '../shared/schemas';
 import { StudioError, errorMessage, type StudioEngine } from './studio';
@@ -90,11 +91,44 @@ function methodNotAllowed(res: ServerResponse, allow: string): void {
   sendJson(res, 405, { error: { code: 'METHOD_NOT_ALLOWED', message: '这个接口不支持当前请求方法。' } }, { Allow: allow });
 }
 
+export function artifactContentDisposition(mode: 'inline' | 'attachment', name: string): string {
+  const ascii = name.replace(/[\\"]/g, '_').replace(/[^\x20-\x7E]/g, '_') || 'artifact';
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${mode}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+function sendArtifact(
+  res: ServerResponse,
+  info: { artifact: { name: string; kind: string; mediaType: string; bytes: number }; absolutePath: string },
+  download: boolean,
+): void {
+  const attachment = download || info.artifact.kind === 'other';
+  const contentType = attachment
+    ? 'application/octet-stream'
+    : info.artifact.kind === 'image'
+      ? info.artifact.mediaType
+      : 'text/plain; charset=utf-8';
+  res.statusCode = 200;
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Content-Length', String(info.artifact.bytes));
+  res.setHeader('Content-Disposition', artifactContentDisposition(attachment ? 'attachment' : 'inline', info.artifact.name));
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+  const stream = createReadStream(info.absolutePath);
+  stream.once('error', error => {
+    if (!res.headersSent) sendError(res, error);
+    else res.destroy(error);
+  });
+  stream.pipe(res);
+}
+
 /**
- * Local same-origin JSON API: snapshot + action only. Session creation and
- * Skill authoring live session writes go through actions; the Agent tools call
- * StudioEngine directly and never use this HTTP surface. There is no export,
- * media, review or content-library endpoint anymore.
+ * Local same-origin API: snapshot + action + a narrow artifact preview/download
+ * route. Artifact bytes come only from allow-listed files in an execution
+ * session workspace. Session creation and Skill authoring live session writes
+ * go through actions; Agent tools call StudioEngine directly and never use
+ * this HTTP surface. There is no general file browser.
  */
 export function createStudioHandler(engine: StudioEngine, options: StudioHandlerOptions = {}): StudioHandler {
   const maxBodyBytes = options.maxBodyBytes ?? MAX_BODY_BYTES;
@@ -123,6 +157,17 @@ export function createStudioHandler(engine: StudioEngine, options: StudioHandler
         }
         const { type, payload } = parsed.data;
         return sendJson(res, 200, await engine.dispatch({ type, payload: payload ?? {} }));
+      }
+
+      if (pathname === '/artifact') {
+        if (method !== 'GET') return methodNotAllowed(res, 'GET');
+        const creationId = (url.searchParams.get('creationId') ?? '').trim();
+        const relativePath = url.searchParams.get('path') ?? '';
+        if (!creationId || !relativePath) {
+          throw new HttpError(400, 'INVALID_REQUEST', '请求缺少创作 ID 或文件路径。');
+        }
+        const info = await engine.artifactFileInfo(creationId, relativePath);
+        return sendArtifact(res, info, url.searchParams.get('download') === '1');
       }
 
       sendJson(res, 404, { error: { code: 'NOT_FOUND', message: '接口不存在。' } });

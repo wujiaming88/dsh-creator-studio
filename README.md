@@ -16,11 +16,11 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.13.2 创作页空态：全宽全高、没有常驻侧栏，唯一 composer 居中，底部是主 Bot 模型位与平台下拉列表](docs/screenshots/v0132-create-start.png)
+![雕龙阁 v0.13.3 创作页空态：全宽全高、没有常驻侧栏，唯一 composer 居中，工具栏只有附件、模型位、清空与发送，不再有固定 Bot / 平台选择器](docs/screenshots/v0133-create-start.png)
 
-![雕龙阁 v0.13.2 composer 模型菜单：在模型位上方展开，可下钻选择模型与推理等级](docs/screenshots/v0132-create-model-root.png)
+![雕龙阁 v0.13.3 主 Bot 按需弹窗：单选领域 Bot、可多选平台，附推荐与取舍说明](docs/screenshots/v0133-create-ask.png)
 
-![雕龙阁 v0.13.2 粘贴附件后按 Enter 发送：真实主 Bot 对话与 Markdown 排版](docs/screenshots/v0132-create-chat.png)
+![雕龙阁 v0.13.3 真实主 Bot 对话：可见「你」与「主 Bot」角色头，助手回复是独立浅纸消息卡](docs/screenshots/v0133-create-chat.png)
 
 ## 主要能力
 
@@ -74,8 +74,9 @@ pnpm verify
 ## 文档
 
 - [产品定位与边界](docs/PRODUCT.md) — 用户、核心对象、工作方式、明确不做
-- [使用指南](docs/USAGE.md) — 唯一主 Bot 对话 composer、可选 Bot / 平台与附件、创作全生命周期、Bot 模型与推理等级、Skill 上传 / Agent 迭代、平台
+- [使用指南](docs/USAGE.md) — 唯一主 Bot 对话 composer、按需 ask 弹窗与附件、创作全生命周期、Bot 模型与推理等级、Skill 上传 / Agent 迭代、平台
 - [主 Bot 方案](docs/MAIN-BOT.md) — 主 Bot 总控、确认卡摘要、三阶段闭环、MemOS 边界与恢复语义
+- [多任务方案讨论稿](docs/MULTI-TASK.md) — 主 Bot 多任务能力现状、限制、推荐产品 / UX 调整与分阶段路线（v0.13.3 未实施）
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite + Drizzle 终态数据、Zod、动作表、全局工具、DSH 原生媒体工具、原生会话与 HTTP API
 - [测试说明](docs/TESTING.md) — 自动化覆盖、Promptfoo 离线 golden、性能基准与真实窗口验收范围
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装

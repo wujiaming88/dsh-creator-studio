@@ -137,6 +137,15 @@ const v0132Screenshots = [
   'v0132-create-chat.png',
 ] as const;
 
+/** v0.13.3 message role cards and on-demand ask_user_question dialog in real DSH windows. */
+const v0133Screenshots = [
+  'v0133-create-start.png',
+  'v0133-create-ask.png',
+  'v0133-create-chat.png',
+  'v0133-create-ask-missing.png',
+  'v0133-create-after-skip.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -387,7 +396,7 @@ describe('DESIGN.md contract · v0.13.3', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -564,9 +573,25 @@ describe('DESIGN.md contract · v0.13.3', () => {
       const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
+    // v0.13.3 lives in the 1920×975 pt real window: raw CUA capture 2873×1459,
+    // external DSH sidebar cropped at x=420, leaving 2453×1459 雕龙阁-only PNGs.
+    const v0133 = JSON.parse(await read('docs/screenshots/v0133-manifest.json'));
+    expect(v0133.version).toBe('0.13.3');
+    expect(typeof v0133.candidateSha256).toBe('string');
+    expect(v0133.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v0133.screenshots.map((item: any) => item.file)).toEqual([...v0133Screenshots]);
+    for (const item of v0133.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual([2453, 1459]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：v0.13.0（基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：v0.13.1（基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 1. 为什么固化、固化在哪里
 
@@ -104,9 +104,10 @@ export function createExamplePages(React: any, core: any) {
 | `TextInput` | 原生 input 属性；`className?` | 单行输入。默认 class `.cs-input`；在具体场景可追加 `.cs-briefTitleInput` 等排版修饰类；`aria-label` 用于与可见 label 不同的精确可访问名。 |
 | `TextArea` | 原生 textarea 属性；`className?` | 多行输入（任务书正文 / 平台说明 / 领域设定 / A/B 任务），默认 `.cs-textarea`；高度用 `style.minHeight` 或场景类，不另造边框。 |
 | `Select` | 原生 select 属性；`children` options；`className?` | **v0.10.0 暂保留原生 `<select>`**：现有页面与测试直接传 `<option>` children 并读 `onChange(event)` / `fireEvent.change`，迁移 Radix Select 会破坏该 API；`aria-label` 给精确名称。其它 Dialog / AlertDialog / Drawer / Switch 已迁 Radix。 |
+| `MultiSelect` | `ariaLabel`、`value: string[]`、`onChange(next)`、`options: { value, label, color? }[]`、`placeholder?`、`disabled?`、`className?` | v0.13.1 的多选下拉：trigger 显示 `placeholder`（平台用「不限平台」）或已选标签拼接（超长省略 + title），点击展开 `role="listbox"`（`aria-multiselectable="true"`）的 `role="option"` 复选行，选后保持展开；Esc 关闭并归还 trigger 焦点、外部 pointerdown 关闭、禁用时不可展开。用于 composer 平台选择（保留多选能力，不再铺一排胶囊）。 |
 | `FileInput` | `label`（必填，作为 aria-label）、`inputRef`、其余原生 file 属性 | 隐藏的原生文件选择器（`.cs-fileInput`）。点击触发由调用方的可见 `Button` / 上传选择卡负责；`inputRef` 兼容现有 ref 用法。 |
 
-所有输入都保留 focus 环与可读对比度；`disabled` 状态必须明显降权；错误用 `InlineError` 就近呈现。新增表单时优先 `Field` + `TextInput / TextArea / Select`，不要直接写 `<input className="cs-input">`。v0.10.0 的 Radix 迁移范围是 Dialog / AlertDialog / Switch，v0.13.0 新增同源的 `Drawer`；Select 保持原生是明确取舍，不新建第二套 dropdown。
+所有输入都保留 focus 环与可读对比度；`disabled` 状态必须明显降权；错误用 `InlineError` 就近呈现。新增表单时优先 `Field` + `TextInput / TextArea / Select / MultiSelect`，不要直接写 `<input className="cs-input">`。v0.10.0 的 Radix 迁移范围是 Dialog / AlertDialog / Switch，v0.13.0 新增同源的 `Drawer`；Select 保持原生；v0.13.1 新增的 `MultiSelect` 仅承担需要多选的下拉（如平台约束），不是 Radix Select 的替代。
 
 ### 3.5 弹窗与确认
 
@@ -128,7 +129,7 @@ export function createExamplePages(React: any, core: any) {
 - **上传选择卡**：`.cs-uploadChoice` 两张卡片（ZIP / 文件夹）带图标 + 标题 + 辅助说明；用 `Button` 会破坏卡片的双行布局。
 - **A/B 输出 / 评审面板**：`.cs-compareCard`、`.cs-judgePanel` 展示模型输出与评分，不是卡面基元 `Card` 的 shadow 规格。
 - **应用外壳导航 / 品牌 / toast**：侧栏 `cs-brand`、`cs-navItem` 与 toast 是 shell 级专属元素；只保留现有样式，不升级为通用 Button。加载错误里的重试按钮使用 kit `Button`。
-- **创作会话主区与按需工作台**：`.cs-createPage`、`.cs-createTop`、`.cs-createStage`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer`、`.cs-md*`、`.cs-drawer*`、`.cs-workbenchPane`、`.cs-briefQueue` 是创作页专属组合布局（v0.13.0 起全宽全高会话 + 按需右侧 Drawer；旧版 `.cs-createWorkspace` / `.cs-createRail` / `.cs-railNavItem` 已删除，不得恢复成常驻侧栏）。空态只渲染起始 composer（`.cs-chatComposer--start`），不渲染 log 或欢迎文案；`.cs-mainChatLog--status` 只是无消息状态提示。卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
+- **创作会话主区与按需工作台**：`.cs-createPage`、`.cs-createTop`、`.cs-createStage`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer`、`.cs-multiSelect*`、`.cs-md*`、`.cs-drawer*`、`.cs-workbenchPane`、`.cs-briefQueue` 是创作页专属组合布局（v0.13.0 起全宽全高会话 + 按需右侧 Drawer；旧版 `.cs-createWorkspace` / `.cs-createRail` / `.cs-railNavItem` 已删除，不得恢复成常驻侧栏）。空态只渲染起始 composer（`.cs-chatComposer--start`），不渲染 log 或欢迎文案；`.cs-mainChatLog--status` 只是无消息状态提示。卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
 
 当某段页面 JSX 同时满足「跨页面使用 + 有独立交互语义 + 可以只靠现有 token 表达」时，就把它从页面提升进 UI kit，并同步本文与测试。
 
@@ -163,6 +164,7 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
+- **v0.13.1**：新增 `MultiSelect`（可多选 listbox 下拉，保留平台多选，替换 composer 平台胶囊）与 `chevronDown` 图标；composer 支持 Enter 发送 / Shift+Enter 换行 / IME 组合态保护、粘贴剪贴板附件（files 或 items，公用上传 / 限制 / 错误链路；纯文本粘贴不拦截）。更新 `test/client-ui-kit.test.tsx`、`test/ui-kit-contract.test.ts`、`test/client-create.test.tsx`、`test/client-app.test.tsx`、`test/client-resilience.test.tsx`、DESIGN.md 与真实窗口证据 `v0131-manifest.json`。
 - **v0.13.0**：新增 `Markdown`（安全语义渲染主 Bot 回复）与 `Drawer`（Radix Dialog 右侧按需工作台，460px、Esc / 遮罩 / 焦点归还）；删除常驻 rail 布局相关依赖与空态欢迎文案；更新 `test/ui-kit-contract.test.ts`、`test/client-ui-kit.test.tsx`、`test/markdown.test.tsx`、DESIGN.md 与真实窗口证据 `v013-manifest.json`。
 
 - **v0.6.1**：建立 `ui-kit.tsx`，新增 `Button` / `IconButton` / `Card` / `Chip` / `FieldGroup` / `FormGrid` / `TextInput` / `TextArea` / `Select` / `FileInput` / `SegmentedControl` / `Notice` / `InlineError` / `InlineLoading` / `EmptyState` / `SectionHeader` / `Spinner` / `ConfirmDialog`；把原 `core.tsx` 的 `Icon` / `Badge` / `RoleAvatar` / `ChannelChip` / `Switch` / `PageHeading` / `Field` / `Modal` 一并迁入；创作页、管理页与 shell 重试按钮迁移；加入页面不得绕过 kit 的静态契约。无视觉重设计。

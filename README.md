@@ -2,9 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.13.0 · SQLite 终态数据（`user_version = 1`）。
+适配 DSH `0.3.0-rc.2+` · v0.13.1 · SQLite 终态数据（`user_version = 1`）。
 
-v0.13.0 按用户「会话 UX 需要大幅度优化、充分利用页面、简洁实用」的反馈重做创作页：**全宽全高的主 Bot 会话工作区**。右侧 292px 常驻「创作工作台」、页面说明句、顶部待确认提示、欢迎文案与可见字段标签都已删除；对话区填满剩余高度并独立滚动，助手消息直接排版为安全的语义 Markdown（标题 / 列表 / 表格 / 代码块 / 引用 / 任务列表等），用户消息靠右成轻气泡。待确认、任务、创作记录与长期记忆收进顶栏「工作台」按钮打开的右侧 Drawer（Radix Dialog，Esc / 遮罩 / 关闭按钮，焦点归还）；待确认计数只在按钮徽标显示。「模型」「在 DSH 中打开」仍在顶栏。空态不渲染 log 或欢迎句，唯一 composer 在剩余高度中居中；发送即对主 Bot 说话，可选指定 Bot / 平台默认不选且不阻断发送，附件随消息进入主 Bot 并默认由下一份任务书继承。v0.12.0 的唯一主 Bot 对话 composer 与 v0.10.1 的宿主 React 修复、API 超时与中止、错误边界、动作串行队列、忙碌锁约束保持不变。真实窗口复核、自动化回归与截图见 [测试说明](docs/TESTING.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md)。
+v0.13.0 按用户「会话 UX 需要大幅度优化、充分利用页面、简洁实用」的反馈重做创作页：**全宽全高的主 Bot 会话工作区**。右侧 292px 常驻「创作工作台」、页面说明句、顶部待确认提示、欢迎文案与可见字段标签都已删除；对话区填满剩余高度并独立滚动，助手消息直接排版为安全的语义 Markdown（标题 / 列表 / 表格 / 代码块 / 引用 / 任务列表等），用户消息靠右成轻气泡。待确认、任务、创作记录与长期记忆收进顶栏「工作台」按钮打开的右侧 Drawer（Radix Dialog，Esc / 遮罩 / 关闭按钮，焦点归还）；待确认计数只在按钮徽标显示。「模型」「在 DSH 中打开」仍在顶栏。空态不渲染 log 或欢迎句，唯一 composer 在剩余高度中居中；发送即对主 Bot 说话，可选指定 Bot / 平台默认不选且不阻断发送，附件随消息进入主 Bot 并默认由下一份任务书继承。v0.12.0 的唯一主 Bot 对话 composer 与 v0.10.1 的宿主 React 修复、API 超时与中止、错误边界、动作串行队列、忙碌锁约束保持不变。v0.13.1 进一步打磨 composer：**Enter 发送、Shift+Enter 换行**（输入法组合态不误发送）；平台可选条件改由**多选下拉列表**选择（保留多选，不再占一排胶囊）；支持在 composer **直接粘贴截图 / 图片 / 文件**，走同一附件上传与限制，纯文本粘贴保持浏览器原生行为。真实窗口复核、自动化回归与截图见 [测试说明](docs/TESTING.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md)。
 
 v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工具派发内容任务与 Skill 工作；卡片只由用户点击批准，内容摘要绑定防止旧稿误执行。v0.11.0 起主 Bot 不再占全局导航或独立页面，v0.12.0 起它的对话就是创作页主区；待确认、任务、模型与长期记忆都收进创作页侧栏及主区聚焦视图。v0.10.0 的架构基线仍然有效：
 
@@ -16,11 +16,11 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.13.0 创作页空态：全宽全高、没有常驻侧栏，唯一 composer 居中](docs/screenshots/v013-create-start.png)
+![雕龙阁 v0.13.1 创作页空态：全宽全高、没有常驻侧栏，唯一 composer 居中，平台为下拉列表](docs/screenshots/v0131-create-start.png)
 
-![雕龙阁 v0.13.0 创作页：主 Bot 对话以 Markdown 排版填满主区](docs/screenshots/v013-create-chat.png)
+![雕龙阁 v0.13.1 平台多选下拉：保留多选，不再铺一排平台胶囊](docs/screenshots/v0131-create-platforms.png)
 
-![雕龙阁 v0.13.0 创作页：按需打开的工作台 Drawer](docs/screenshots/v013-create-workbench.png)
+![雕龙阁 v0.13.1 粘贴附件后按 Enter 发送：真实主 Bot 对话与 Markdown 排版](docs/screenshots/v0131-create-chat.png)
 
 ## 主要能力
 
@@ -31,7 +31,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 - **全生命周期创作**：和主 Bot 说说想法，按需指定 Bot / 平台、添加附件；主 Bot 生成的任务书进入待确认，用户可以直接改标题 / 正文或点「让 Agent 修改」；只有点「开始创作」才启动执行会话。执行会话启动后记录进入「进行中」，可从「工作台 → 创作记录」查看并标记「已完成」、重新打开继续，或归档 / 恢复 / 复用为新的对话输入。归档后的记录可删除入口，但雕龙阁不删除 DSH 原会话。
 - **任务书落盘与完成工具**：确认后的任务书是 `<数据目录>/briefs/<creationId>.md` 的完整 Markdown；执行 prompt 只给路径并简要要求读完即执行。执行 Agent 在全部交付物完成并自检后调用 `creator_studio_execution_complete`，Host 按调用会话找到创作并幂等写入 `completedAt`。
 - **四个内置生成 Skill**：图像、视频、音频（语音）与 3D 生成随数据种子提供；任务书 prompt 只点名 Skill，不展开模型 ID / API 字段 / 长提示词模板。四个 DSH 原生媒体工具从 DSH 模型目录解析模型、从 DSH 凭据服务取 Ark Key；图片 / 音频同步调用，视频 / 3D 通过官方异步任务 `create → wait / get` 并自动下载产物到 `outputs/`。
-- **附件随唯一 composer 进入主 Bot 并复用**：每次创作最多 8 个附件、单文件上限 20 MB。PNG / JPEG / WebP / GIF 使用 DSH 原生图片附件块，其他文件使用 DSH 文件附件块；附件先随 `main.chat` 消息进入主 Bot，作为待用附件保留，主 Bot 的下一份任务书默认继承全部（显式 `attachmentIds: []` 才不用），同一组引用再进入任务书 / 执行会话。Studio 只保存元数据与 DSH 引用，不保存二进制。
+- **附件随唯一 composer 进入主 Bot 并复用**：点「附件」选择或在 composer 直接粘贴剪贴板图片 / 文件；每次创作最多 8 个附件、单文件上限 20 MB；Enter 发送（Shift+Enter 换行），平台由多选下拉选择，纯文本粘贴不拦截。PNG / JPEG / WebP / GIF 使用 DSH 原生图片附件块，其他文件使用 DSH 文件附件块；附件先随 `main.chat` 消息进入主 Bot，作为待用附件保留，主 Bot 的下一份任务书默认继承全部（显式 `attachmentIds: []` 才不用），同一组引用再进入任务书 / 执行会话。Studio 只保存元数据与 DSH 引用，不保存二进制。
 - **Bot 是协作助手**：每个 Bot 有领域简介、领域设定、要用的 Skill、DSH Agent preset、模型服务、模型与推理等级。模型未配置时跟随 DSH 默认；Bot 卡片显示模型摘要。Bot 可增删改。
 - **Agent Skills 标准文件夹**：根 `SKILL.md`（YAML frontmatter 的 `name` / `description` + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源；Host 校验 slug 与 frontmatter `name` 一致、必填字段、标准外字段、路径安全与大小限制。
 - **Skill 双通道**：原生作者会话经 `creator_studio_skill_save` 写草稿；也可在 Skill 页上传 ZIP 或文件夹，校验通过即成为 stable v1 或追加新的 stable 版本。UI 只读展示整个 Skill 文件夹，不提供名称 / 正文字段编辑表单。

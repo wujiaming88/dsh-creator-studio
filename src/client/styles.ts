@@ -1494,10 +1494,6 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-composerLabel { display: inline-flex; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 12px; white-space: nowrap; }
 .cs-composerSelect { min-height: 32px; max-width: 190px; padding: 4px 26px 4px 8px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-size: 12.5px; }
 .cs-composerSend { min-height: 38px; white-space: nowrap; }
-.cs-channelPicker { display: flex; flex-wrap: wrap; gap: 6px; }
-.cs-channelPick { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); font-size: 12px; line-height: 1.2; }
-.cs-channelPick:hover { border-color: var(--cs-border-strong); color: var(--cs-text); }
-.cs-channelPick--active { border-color: var(--cs-ink); background: var(--cs-ink); color: var(--cs-ink-bone); }
 .cs-channelDot { width: 6px; height: 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
 .cs-roleHint { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 0 2px; }
 .cs-roleHintMain { flex: 1; min-width: 0; }
@@ -1833,12 +1829,20 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-composerSelect { width: auto; height: 36px; min-height: 36px; min-width: 174px; max-width: 240px; padding: 0 30px 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background-color: var(--cs-surface); color: var(--cs-text); font-size: 13px; font-weight: 500; box-shadow: none; }
 .cs-shell .cs-composerSelect:hover { border-color: var(--cs-border-strong); }
 .cs-shell .cs-composerSelect:focus { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
-.cs-shell .cs-channelPicker { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.cs-shell .cs-channelPick { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px; border: 1px solid var(--cs-border); border-radius: 999px; background: color-mix(in srgb, var(--cs-surface) 55%, var(--cs-bg)); color: var(--cs-muted); font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; transition: background .16s, border-color .16s, color .16s; }
-.cs-shell .cs-channelPick:hover { border-color: var(--cs-border-strong); background: var(--cs-surface); color: var(--cs-text); }
-.cs-shell .cs-channelPick--active, .cs-shell .cs-channelPick--active:hover { border-color: var(--cs-brand); background: var(--cs-brand); color: var(--cs-on-brand); }
 .cs-shell .cs-channelDot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); opacity: .95; }
-.cs-shell .cs-channelPick--active .cs-channelDot { background: currentColor; opacity: .75; }
+.cs-shell .cs-multiSelect { position: relative; display: inline-flex; min-width: 0; }
+.cs-shell .cs-multiSelectButton { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: 36px; min-width: 174px; max-width: 240px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface); color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1; text-align: left; cursor: pointer; }
+.cs-shell .cs-multiSelectButton:hover { border-color: var(--cs-border-strong); }
+.cs-shell .cs-multiSelectButton:focus-visible { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+.cs-shell .cs-multiSelectButton:disabled { opacity: .55; cursor: default; }
+.cs-shell .cs-multiSelectValue { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-multiSelectArrow { display: inline-flex; flex: 0 0 auto; color: var(--cs-muted); }
+.cs-shell .cs-multiSelectMenu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; gap: 1px; min-width: 100%; max-width: 280px; padding: 5px; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-overlay); box-shadow: var(--cs-shadow-soft); }
+.cs-shell .cs-multiSelectOption { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 13px; line-height: 1.3; text-align: left; white-space: nowrap; cursor: pointer; }
+.cs-shell .cs-multiSelectOption:hover, .cs-shell .cs-multiSelectOption:focus-visible { background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); outline: none; }
+.cs-shell .cs-multiSelectCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; border: 1px solid var(--cs-border-strong); border-radius: 5px; color: var(--cs-on-brand); background: transparent; }
+.cs-shell .cs-multiSelectOption--active .cs-multiSelectCheck { border-color: var(--cs-brand); background: var(--cs-brand); }
+.cs-shell .cs-multiSelectLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cs-shell .cs-attachBtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-end; gap: 6px; height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .cs-shell .cs-attachBtn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 28%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 7%, var(--cs-surface)); color: var(--cs-brand); }
 .cs-shell .cs-attachBtn:disabled { opacity: .42; cursor: not-allowed; }
@@ -2109,7 +2113,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-composerActions { justify-content: flex-end; width: 100%; }
   .cs-shell .cs-composerBar .cs-composerField { flex: 1 1 200px; }
   .cs-shell .cs-composerSelect { width: 100%; max-width: none; min-width: 0; }
-  .cs-shell .cs-channelPicker { width: 100%; }
+  .cs-shell .cs-multiSelect { width: 100%; max-width: none; }
+  .cs-shell .cs-multiSelectButton { width: 100%; max-width: none; }
   .cs-shell .cs-briefReview { padding: 20px 18px 18px; }
   .cs-shell .cs-briefFoot { align-items: stretch; flex-direction: column; }
   .cs-shell .cs-briefActions { width: 100%; }

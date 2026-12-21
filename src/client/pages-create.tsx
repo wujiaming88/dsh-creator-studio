@@ -45,11 +45,36 @@ function attachmentIcon(attachment: CreationAttachment): string {
   return attachment.kind === 'image' ? 'image' : 'file';
 }
 
+/** Clipboard payloads vary by browser: prefer files and fall back to file items. */
+function clipboardFiles(data: any): File[] {
+  if (!data) return [];
+  const direct = data.files ? Array.from(data.files as ArrayLike<File>).filter(Boolean) as File[] : [];
+  if (direct.length) return direct;
+  const picked: File[] = [];
+  for (const item of Array.from(data.items ?? []) as any[]) {
+    if (item?.kind === 'file' && typeof item.getAsFile === 'function') {
+      const file = item.getAsFile();
+      if (file) picked.push(file);
+    }
+  }
+  return picked;
+}
+
+function uploadFileName(file: File, index: number): string {
+  const name = (file.name ?? '').trim();
+  if (name) return name;
+  if ((file.type || '').startsWith('image/')) {
+    const subtype = (file.type.split('/')[1] || 'png').split('+')[0].replace(/[^a-z0-9]/gi, '') || 'png';
+    return `粘贴图片-${index + 1}.${subtype === 'jpeg' ? 'jpg' : subtype}`;
+  }
+  return `粘贴附件-${index + 1}`;
+}
+
 export function createCreatePages(React: any, core: any, main: any) {
   const { useState, useEffect, useRef } = React;
   const {
     Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, Markdown, Drawer,
-    Button, IconButton, Card, Field, TextInput, TextArea, Select, FileInput,
+    Button, IconButton, Card, Field, TextInput, TextArea, Select, MultiSelect, FileInput,
     SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
   } = core;
   const { MainModelModal, MainApprovalList, MainJobList } = main;
@@ -337,10 +362,6 @@ export function createCreatePages(React: any, core: any, main: any) {
     const canSend = Boolean(idea.trim()) && !composerLocked;
     const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
 
-    function toggleChannel(id: string) {
-      setChannelIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
-    }
-
     function openWorkbench(next?: 'approvals' | 'tasks' | 'records') {
       setWorkbench(next ?? (pendingTotal ? 'approvals' : jobs.length ? 'tasks' : 'records'));
     }
@@ -403,19 +424,21 @@ export function createCreatePages(React: any, core: any, main: any) {
       setAttachmentError('');
       setUploading(true);
       let count = draftAttachments.length;
-      for (const file of selected) {
+      for (let index = 0; index < selected.length; index++) {
+        const file = selected[index];
+        const fileName = uploadFileName(file, index);
         if (count >= MAX_CREATION_ATTACHMENTS) {
           setAttachmentError(`每次创作最多添加 ${MAX_CREATION_ATTACHMENTS} 个附件。`);
           break;
         }
         if (file.size > MAX_ATTACHMENT_BYTES) {
-          setAttachmentError(`附件「${file.name}」超过单个 ${sizeLabel(MAX_ATTACHMENT_BYTES)} 上限。`);
+          setAttachmentError(`附件「${fileName}」超过单个 ${sizeLabel(MAX_ATTACHMENT_BYTES)} 上限。`);
           break;
         }
         try {
           const data = await fileToBase64(file);
           const response = await runAction('creation.attachment.add', {
-            name: file.name,
+            name: fileName,
             mediaType: file.type || 'application/octet-stream',
             data,
           });
@@ -431,6 +454,14 @@ export function createCreatePages(React: any, core: any, main: any) {
       }
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+
+    function handleComposerPaste(event: any) {
+      const data = event.clipboardData ?? event.nativeEvent?.clipboardData;
+      const files = clipboardFiles(data);
+      if (!files.length || composerLocked) return;
+      event.preventDefault();
+      void uploadFiles(files);
     }
 
     async function removeAttachment(attachment: CreationAttachment) {
@@ -654,6 +685,7 @@ export function createCreatePages(React: any, core: any, main: any) {
               <form
                 className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
                 onSubmit={sendMainMessage}
+                onPaste={handleComposerPaste}
                 aria-label="主 Bot 消息输入"
               >
                 <label className="cs-srOnly" htmlFor="cs-creation-idea">给主 Bot 的消息</label>
@@ -664,10 +696,10 @@ export function createCreatePages(React: any, core: any, main: any) {
                   disabled={composerLocked}
                   onChange={(event: any) => setIdea(event.target.value)}
                   onKeyDown={(event: any) => {
-                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                      event.preventDefault();
-                      void sendMainMessage();
-                    }
+                    if (event.key !== 'Enter' || event.shiftKey) return;
+                    if (event.isComposing || event.nativeEvent?.isComposing || event.keyCode === 229 || event.nativeEvent?.keyCode === 229) return;
+                    event.preventDefault();
+                    void sendMainMessage();
                   }}
                   placeholder="给主 Bot 发消息…"
                   aria-label="给主 Bot 发消息"
@@ -716,24 +748,14 @@ export function createCreatePages(React: any, core: any, main: any) {
                       <option value="">由主 Bot 选择</option>
                       {roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </Select>
-                    <div className="cs-channelPicker" role="group" aria-label="指定平台（可选）">
-                      {channels.map(channel => {
-                        const active = selectedChannelIds.includes(channel.id);
-                        return (
-                          <button
-                            type="button"
-                            key={channel.id}
-                            className={`cs-channelPick${active ? ' cs-channelPick--active' : ''}`}
-                            style={{ '--cs-tone': channel.color } as any}
-                            aria-pressed={active}
-                            onClick={() => toggleChannel(channel.id)}
-                            disabled={composerLocked}
-                          >
-                            <span className="cs-channelDot" /> {channel.name}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <MultiSelect
+                      ariaLabel="指定平台（可选）"
+                      value={selectedChannelIds}
+                      onChange={(next: string[]) => setChannelIds(next)}
+                      options={channels.map(channel => ({ value: channel.id, label: channel.name, color: channel.color }))}
+                      placeholder="不限平台"
+                      disabled={composerLocked}
+                    />
                     <Button
                       className="cs-attachBtn"
                       icon="paperclip"

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import { addCreation, uiBrief, uiSnapshot, UI_NOW } from './client-support';
 
@@ -35,6 +35,15 @@ function openRecords() {
 function openPendingReview() {
   const dialog = openWorkbench('待确认');
   fireEvent.click(within(dialog).getAllByRole('button', { name: '审阅任务书' })[0]);
+}
+
+function platformTrigger() {
+  return screen.getByRole('button', { name: '指定平台（可选）' }) as HTMLButtonElement;
+}
+
+function openPlatforms() {
+  fireEvent.click(platformTrigger());
+  return screen.getByRole('listbox', { name: '指定平台（可选）' });
 }
 
 describe('CreatePage main Bot composer', () => {
@@ -80,8 +89,12 @@ describe('CreatePage main Bot composer', () => {
 
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '  我想写一篇关于上下文工程的文章，背景是团队上下文越来越长，希望讲清楚取舍。  ' } });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: /X thread/ }));
-    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('true');
+    openPlatforms();
+    fireEvent.click(screen.getByRole('option', { name: 'X thread' }));
+    expect(screen.getByRole('option', { name: 'X thread' }).getAttribute('aria-selected')).toBe('true');
+    expect(platformTrigger().textContent).toContain('X thread');
+    fireEvent.keyDown(screen.getByRole('option', { name: 'X thread' }), { key: 'Escape' });
+    expect(screen.queryByRole('listbox', { name: '指定平台（可选）' })).toBeNull();
     expect((submit as HTMLButtonElement).disabled).toBe(false);
 
     runAction.mockResolvedValue({ snapshot, result: { sessionId: 'main-session-1', resumed: false, attachmentCount: 0 } });
@@ -92,24 +105,30 @@ describe('CreatePage main Bot composer', () => {
     }));
     expect(onOpenSession).not.toHaveBeenCalled();
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('');
-    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(platformTrigger().textContent).toContain('不限平台');
   });
 
-  it('supports Meta/Ctrl+Enter, switching roles and toggling multiple channels', async () => {
+  it('sends on Enter, keeps Shift+Enter as newline, switches roles and selects multiple platforms from the dropdown', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
     fireEvent.change(screen.getByLabelText('指定 Bot（可选）'), { target: { value: 'role-cloud-native' } });
     expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('role-cloud-native');
     expect(screen.queryByText(/围绕容器、Kubernetes、平台工程/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
-    fireEvent.click(screen.getByRole('button', { name: /B 站视频策划/ }));
-    expect(screen.getByRole('button', { name: /小红书图文/ }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: /B 站视频策划/ }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: /B 站视频策划/ }));
-    expect(screen.getByRole('button', { name: /B 站视频策划/ }).getAttribute('aria-pressed')).toBe('false');
+    openPlatforms();
+    expect(screen.queryByRole('button', { name: /小红书图文/ })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: '小红书图文' }));
+    fireEvent.click(screen.getByRole('option', { name: 'B 站视频策划' }));
+    expect(screen.getByRole('option', { name: '小红书图文' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('option', { name: 'B 站视频策划' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('option', { name: 'B 站视频策划' }));
+    expect(screen.getByRole('option', { name: 'B 站视频策划' }).getAttribute('aria-selected')).toBe('false');
+    expect(platformTrigger().textContent).toContain('小红书图文');
+    fireEvent.keyDown(screen.getByRole('option', { name: '小红书图文' }), { key: 'Escape' });
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '写一篇云原生稳定性文章' } });
     runAction.mockResolvedValue({ snapshot, result: { sessionId: 'main-session-1', resumed: false } });
-    fireEvent.keyDown(screen.getByLabelText('给主 Bot 发消息'), { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(screen.getByLabelText('给主 Bot 发消息'), { key: 'Enter', shiftKey: true });
+    expect(runAction).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByLabelText('给主 Bot 发消息'), { key: 'Enter' });
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(runAction.mock.calls[0][1]).toEqual({
       text: '【本次指定】Bot：云原生技术；平台：小红书图文\n\n写一篇云原生稳定性文章',
@@ -124,7 +143,8 @@ describe('CreatePage main Bot composer', () => {
     const { runAction, onOpenSession } = setup(snapshot);
     expect(screen.queryByText('选择文本模型后才能开始。')).toBeNull();
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '想法' } });
-    fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
+    openPlatforms();
+    fireEvent.click(screen.getByRole('option', { name: '小红书图文' }));
     expect((screen.getByRole('button', { name: '发送' }) as HTMLButtonElement).disabled).toBe(false);
     runAction.mockResolvedValue({ snapshot, result: { sessionId: 'main-default-1', resumed: false } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
@@ -147,21 +167,88 @@ describe('CreatePage main Bot composer', () => {
     expect(second.onOpenSession).toHaveBeenCalledWith('exec-default-1');
   });
 
-  it('keeps the message when main.chat fails and subs only on Ctrl/Meta+Enter when complete', async () => {
+  it('keeps the message when main.chat fails and sends on Enter only when complete', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
     // Submitting an incomplete form is a no-op (covers the early return).
     fireEvent.submit(screen.getByLabelText('给主 Bot 发消息').closest('form')!);
     expect(runAction).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '保留的想法' } });
-    fireEvent.keyDown(screen.getByLabelText('给主 Bot 发消息'), { key: 'Enter' });
-    expect(runAction).not.toHaveBeenCalled();
     runAction.mockResolvedValueOnce(null);
-    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    fireEvent.keyDown(screen.getByLabelText('给主 Bot 发消息'), { key: 'Enter' });
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     await waitFor(() => expect((screen.getByRole('button', { name: '发送' }) as HTMLButtonElement).disabled).toBe(false));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('保留的想法');
     expect(onOpenSession).not.toHaveBeenCalled();
+  });
+
+  it('does not send during IME composition and leaves Shift+Enter to the textarea', async () => {
+    const snapshot = uiSnapshot();
+    const { runAction } = setup(snapshot);
+    const input = screen.getByLabelText('给主 Bot 发消息');
+    fireEvent.change(input, { target: { value: '正在输入中文' } });
+    fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+    expect(runAction).not.toHaveBeenCalled();
+    runAction.mockResolvedValue({ snapshot, result: { sessionId: 'main-ime-ok', resumed: false } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
+  });
+
+  it('uploads files pasted into the composer while leaving plain text paste to the browser', async () => {
+    const snapshot = uiSnapshot();
+    snapshot.creationDraft = {
+      idea: '', roleId: '', channelIds: [], attachments: [], createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const { runAction } = setup(snapshot);
+    const input = screen.getByLabelText('给主 Bot 发消息');
+    runAction.mockResolvedValueOnce({ snapshot, result: { attachmentId: 'att_paste' } });
+    const pasted = new File([new Uint8Array([137, 80, 78, 71])], '剪贴板.png', { type: 'image/png' });
+    const filePaste = createEvent.paste(input, { clipboardData: { files: [pasted], items: [] } });
+    fireEvent(input, filePaste);
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.attachment.add', {
+      name: '剪贴板.png', mediaType: 'image/png', data: 'iVBORw==',
+    }));
+    expect(filePaste.defaultPrevented).toBe(true);
+    await waitFor(() => expect((screen.getByLabelText('上传图片或文件') as HTMLInputElement).disabled).toBe(false));
+
+    const textPaste = createEvent.paste(input, { clipboardData: { files: [], items: [{ kind: 'string' }] } });
+    fireEvent(input, textPaste);
+    expect(textPaste.defaultPrevented).toBe(false);
+    expect(runAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to clipboard items and gives unnamed pasted files readable names', async () => {
+    const snapshot = uiSnapshot();
+    snapshot.creationDraft = {
+      idea: '', roleId: '', channelIds: [], attachments: [], createdAt: UI_NOW, updatedAt: UI_NOW,
+    };
+    const { runAction } = setup(snapshot);
+    runAction.mockResolvedValue({ snapshot, result: { attachmentId: 'att_item' } });
+    const input = screen.getByLabelText('给主 Bot 发消息');
+    const image = new File([new Uint8Array([137, 80, 78, 71])], '', { type: 'image/png' });
+    const other = new File(['abc'], '', { type: '' });
+    const paste = createEvent.paste(input, {
+      clipboardData: {
+        files: [],
+        items: [
+          { kind: 'string' },
+          { kind: 'file', getAsFile: () => null },
+          { kind: 'file', getAsFile: () => image },
+          { kind: 'file', getAsFile: () => other },
+        ],
+      },
+    });
+    fireEvent(input, paste);
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.attachment.add', {
+      name: '粘贴图片-1.png', mediaType: 'image/png', data: 'iVBORw==',
+    }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.attachment.add', {
+      name: '粘贴附件-2', mediaType: 'application/octet-stream', data: 'YWJj',
+    }));
+    expect(runAction).toHaveBeenCalledTimes(2);
+    expect(paste.defaultPrevented).toBe(true);
   });
 
   it('shows a waiting strip for a brief in progress and opens its native session', () => {
@@ -287,14 +374,16 @@ describe('CreatePage main Bot composer', () => {
     expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('');
     fireEvent.change(screen.getByLabelText('指定 Bot（可选）'), { target: { value: 'role-cloud-native' } });
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '  先输入的消息  ' } });
-    fireEvent.click(screen.getByRole('button', { name: /X thread/ }));
+    openPlatforms();
+    fireEvent.click(screen.getByRole('option', { name: 'X thread' }));
+    fireEvent.keyDown(screen.getByRole('option', { name: 'X thread' }), { key: 'Escape' });
     expect(clear.disabled).toBe(false);
     runAction.mockResolvedValueOnce({ snapshot, result: { cleared: true } });
     fireEvent.click(clear);
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.clear'));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('');
     expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('');
-    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(platformTrigger().textContent).toContain('不限平台');
 
     cleanup();
     const withDraft = uiSnapshot();
@@ -305,13 +394,13 @@ describe('CreatePage main Bot composer', () => {
     const second = setup(withDraft);
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('恢复的草稿想法');
     expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('role-cloud-native');
-    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(platformTrigger().textContent).toContain('X thread');
     second.runAction.mockResolvedValueOnce({ snapshot: withDraft, result: { cleared: true } });
     fireEvent.click(screen.getByRole('button', { name: '清空输入' }));
     await waitFor(() => expect(second.runAction).toHaveBeenCalledWith('creation.draft.clear'));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('');
     expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('');
-    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(platformTrigger().textContent).toContain('不限平台');
   });
 
   it('keeps the composer when clearing fails', async () => {
@@ -325,7 +414,7 @@ describe('CreatePage main Bot composer', () => {
     fireEvent.click(screen.getByRole('button', { name: '清空输入' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.clear'));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('无法清空的草稿');
-    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(platformTrigger().textContent).toContain('X thread');
   });
 
   it('uploads and removes draft attachments and surfaces report names on the brief review', async () => {
@@ -518,7 +607,7 @@ describe('CreatePage main Bot composer', () => {
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.reuse', { creationId: 'creation_reuse' }, '已载入到对话输入框。'));
     await waitFor(() => expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('复用的旧想法'));
     expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('role-cloud-native');
-    expect(screen.getByRole('button', { name: /X thread/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(platformTrigger().textContent).toContain('X thread');
   });
 
   it('leaves the composer untouched when reuse fails or returns no draft', async () => {

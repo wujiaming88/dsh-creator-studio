@@ -172,6 +172,7 @@
         info: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 11v6", "M12 7.5v.2"],
         sparkle: ["M12 2.5l2.5 6.5 6.5 2.6-6.5 2.8L12 21l-2.5-6.6L3 11.6 9.5 9 12 2.5z"],
         chevronRight: ["M9 5l7 7-7 7"],
+        chevronDown: ["M6 9l6 6 6-6"],
         lock: ["M7 11V8a5 5 0 0 1 10 0v3", "M5 11h14v9H5z"],
         trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v6", "M14 11v6"],
         copy: ["M8 8h11v12H8z", "M5 16H4V4h11v1"],
@@ -4432,7 +4433,7 @@
         tabs: { group: "cs-briefTabs", item: "cs-briefTab", active: "cs-briefTab--active" }
       };
       function createUiKit(React31) {
-        const { useLayoutEffect: useLayoutEffect4, useRef: useRef15, useState: useState15 } = React31;
+        const { useEffect: useEffect14, useId: useId2, useLayoutEffect: useLayoutEffect4, useRef: useRef15, useState: useState15 } = React31;
         function Icon({ name, size = 18 }) {
           const paths = ICON_PATHS[name] ?? ICON_PATHS.info;
           return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
@@ -4597,6 +4598,81 @@
         }
         function Select({ className, children, ...rest }) {
           return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("select", { className: cx("cs-select", className), ...rest, children });
+        }
+        function MultiSelect({ ariaLabel, value = [], onChange, options: options2 = [], placeholder = "\u7531\u4E3B Bot \u9009\u62E9", disabled = false, className }) {
+          const [open, setOpen] = useState15(false);
+          const rootRef = useRef15(null);
+          const triggerRef = useRef15(null);
+          const listId = useId2();
+          const selected = value ?? [];
+          const chosen = options2.filter((option) => selected.includes(option.value));
+          const summary = chosen.length ? chosen.map((option) => option.label).join("\u3001") : placeholder;
+          useEffect14(() => {
+            if (!open) return;
+            function handleOutside(event) {
+              if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+            }
+            document.addEventListener("mousedown", handleOutside);
+            document.addEventListener("touchstart", handleOutside);
+            return () => {
+              document.removeEventListener("mousedown", handleOutside);
+              document.removeEventListener("touchstart", handleOutside);
+            };
+          }, [open]);
+          useEffect14(() => {
+            if (disabled) setOpen(false);
+          }, [disabled]);
+          function onKeyDown(event) {
+            if (event.key === "Escape" && open) {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+              if (triggerRef.current) triggerRef.current.focus();
+            }
+          }
+          function toggle(id) {
+            onChange(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]);
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { ref: rootRef, className: cx("cs-multiSelect", className), onKeyDown, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+              "button",
+              {
+                type: "button",
+                ref: triggerRef,
+                className: "cs-multiSelectButton",
+                "aria-label": ariaLabel,
+                "aria-haspopup": "listbox",
+                "aria-expanded": open,
+                "aria-controls": listId,
+                title: summary,
+                disabled,
+                onClick: () => setOpen((current) => !current),
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-multiSelectValue", children: summary }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-multiSelectArrow", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: "chevronDown", size: 14 }) })
+                ]
+              }
+            ),
+            open ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-multiSelectMenu", id: listId, role: "listbox", "aria-label": ariaLabel, "aria-multiselectable": "true", children: options2.map((option) => {
+              const active = selected.includes(option.value);
+              return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: cx("cs-multiSelectOption", active && "cs-multiSelectOption--active"),
+                  role: "option",
+                  "aria-selected": active,
+                  onClick: () => toggle(option.value),
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-multiSelectCheck", "aria-hidden": "true", children: active ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: "check", size: 13 }) : null }),
+                    option.color ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-channelDot", style: { "--cs-tone": option.color }, "aria-hidden": "true" }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-multiSelectLabel", children: option.label })
+                  ]
+                },
+                option.value
+              );
+            }) }) : null
+          ] });
         }
         function FileInput({ label, inputRef, className, ...rest }) {
           return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("input", { ref: inputRef, className: cx("cs-fileInput", className), "aria-label": label, ...rest });
@@ -4905,6 +4981,7 @@
           TextInput,
           TextArea,
           Select,
+          MultiSelect,
           FileInput,
           SegmentedControl,
           Notice,
@@ -5064,6 +5141,28 @@
       function attachmentIcon(attachment) {
         return attachment.kind === "image" ? "image" : "file";
       }
+      function clipboardFiles(data) {
+        if (!data) return [];
+        const direct = data.files ? Array.from(data.files).filter(Boolean) : [];
+        if (direct.length) return direct;
+        const picked = [];
+        for (const item of Array.from(data.items ?? [])) {
+          if (item?.kind === "file" && typeof item.getAsFile === "function") {
+            const file = item.getAsFile();
+            if (file) picked.push(file);
+          }
+        }
+        return picked;
+      }
+      function uploadFileName(file, index) {
+        const name = (file.name ?? "").trim();
+        if (name) return name;
+        if ((file.type || "").startsWith("image/")) {
+          const subtype = (file.type.split("/")[1] || "png").split("+")[0].replace(/[^a-z0-9]/gi, "") || "png";
+          return `\u7C98\u8D34\u56FE\u7247-${index + 1}.${subtype === "jpeg" ? "jpg" : subtype}`;
+        }
+        return `\u7C98\u8D34\u9644\u4EF6-${index + 1}`;
+      }
       function createCreatePages(React31, core, main) {
         const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
         const {
@@ -5082,6 +5181,7 @@
           TextInput,
           TextArea,
           Select,
+          MultiSelect,
           FileInput,
           SegmentedControl,
           InlineError,
@@ -5350,9 +5450,6 @@
           const composerLocked = busy || working || uploading;
           const canSend = Boolean(idea.trim()) && !composerLocked;
           const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
-          function toggleChannel(id) {
-            setChannelIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-          }
           function openWorkbench(next) {
             setWorkbench(next ?? (pendingTotal ? "approvals" : jobs.length ? "tasks" : "records"));
           }
@@ -5410,19 +5507,21 @@
             setAttachmentError("");
             setUploading(true);
             let count3 = draftAttachments.length;
-            for (const file of selected) {
+            for (let index = 0; index < selected.length; index++) {
+              const file = selected[index];
+              const fileName = uploadFileName(file, index);
               if (count3 >= MAX_CREATION_ATTACHMENTS) {
                 setAttachmentError(`\u6BCF\u6B21\u521B\u4F5C\u6700\u591A\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6\u3002`);
                 break;
               }
               if (file.size > MAX_ATTACHMENT_BYTES) {
-                setAttachmentError(`\u9644\u4EF6\u300C${file.name}\u300D\u8D85\u8FC7\u5355\u4E2A ${sizeLabel(MAX_ATTACHMENT_BYTES)} \u4E0A\u9650\u3002`);
+                setAttachmentError(`\u9644\u4EF6\u300C${fileName}\u300D\u8D85\u8FC7\u5355\u4E2A ${sizeLabel(MAX_ATTACHMENT_BYTES)} \u4E0A\u9650\u3002`);
                 break;
               }
               try {
                 const data = await fileToBase64(file);
                 const response = await runAction("creation.attachment.add", {
-                  name: file.name,
+                  name: fileName,
                   mediaType: file.type || "application/octet-stream",
                   data
                 });
@@ -5438,6 +5537,13 @@
             }
             setUploading(false);
             if (fileInputRef.current) fileInputRef.current.value = "";
+          }
+          function handleComposerPaste(event) {
+            const data = event.clipboardData ?? event.nativeEvent?.clipboardData;
+            const files = clipboardFiles(data);
+            if (!files.length || composerLocked) return;
+            event.preventDefault();
+            void uploadFiles(files);
           }
           async function removeAttachment(attachment) {
             if (composerLocked) return;
@@ -5644,6 +5750,7 @@
                 {
                   className: `cs-composer cs-chatComposer${chatIsEmpty ? " cs-chatComposer--start" : ""}`,
                   onSubmit: sendMainMessage,
+                  onPaste: handleComposerPaste,
                   "aria-label": "\u4E3B Bot \u6D88\u606F\u8F93\u5165",
                   children: [
                     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("label", { className: "cs-srOnly", htmlFor: "cs-creation-idea", children: "\u7ED9\u4E3B Bot \u7684\u6D88\u606F" }),
@@ -5656,10 +5763,10 @@
                         disabled: composerLocked,
                         onChange: (event) => setIdea(event.target.value),
                         onKeyDown: (event) => {
-                          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                            event.preventDefault();
-                            void sendMainMessage();
-                          }
+                          if (event.key !== "Enter" || event.shiftKey) return;
+                          if (event.isComposing || event.nativeEvent?.isComposing || event.keyCode === 229 || event.nativeEvent?.keyCode === 229) return;
+                          event.preventDefault();
+                          void sendMainMessage();
                         },
                         placeholder: "\u7ED9\u4E3B Bot \u53D1\u6D88\u606F\u2026",
                         "aria-label": "\u7ED9\u4E3B Bot \u53D1\u6D88\u606F",
@@ -5711,26 +5818,17 @@
                             ]
                           }
                         ),
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-channelPicker", role: "group", "aria-label": "\u6307\u5B9A\u5E73\u53F0\uFF08\u53EF\u9009\uFF09", children: channels.map((channel) => {
-                          const active = selectedChannelIds.includes(channel.id);
-                          return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
-                            "button",
-                            {
-                              type: "button",
-                              className: `cs-channelPick${active ? " cs-channelPick--active" : ""}`,
-                              style: { "--cs-tone": channel.color },
-                              "aria-pressed": active,
-                              onClick: () => toggleChannel(channel.id),
-                              disabled: composerLocked,
-                              children: [
-                                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-channelDot" }),
-                                " ",
-                                channel.name
-                              ]
-                            },
-                            channel.id
-                          );
-                        }) }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          MultiSelect,
+                          {
+                            ariaLabel: "\u6307\u5B9A\u5E73\u53F0\uFF08\u53EF\u9009\uFF09",
+                            value: selectedChannelIds,
+                            onChange: (next) => setChannelIds(next),
+                            options: channels.map((channel) => ({ value: channel.id, label: channel.name, color: channel.color })),
+                            placeholder: "\u4E0D\u9650\u5E73\u53F0",
+                            disabled: composerLocked
+                          }
+                        ),
                         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                           Button,
                           {
@@ -9539,10 +9637,6 @@
       .cs-composerLabel { display: inline-flex; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 12px; white-space: nowrap; }
       .cs-composerSelect { min-height: 32px; max-width: 190px; padding: 4px 26px 4px 8px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-size: 12.5px; }
       .cs-composerSend { min-height: 38px; white-space: nowrap; }
-      .cs-channelPicker { display: flex; flex-wrap: wrap; gap: 6px; }
-      .cs-channelPick { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); font-size: 12px; line-height: 1.2; }
-      .cs-channelPick:hover { border-color: var(--cs-border-strong); color: var(--cs-text); }
-      .cs-channelPick--active { border-color: var(--cs-ink); background: var(--cs-ink); color: var(--cs-ink-bone); }
       .cs-channelDot { width: 6px; height: 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
       .cs-roleHint { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 0 2px; }
       .cs-roleHintMain { flex: 1; min-width: 0; }
@@ -9878,12 +9972,20 @@
       .cs-shell .cs-composerSelect { width: auto; height: 36px; min-height: 36px; min-width: 174px; max-width: 240px; padding: 0 30px 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background-color: var(--cs-surface); color: var(--cs-text); font-size: 13px; font-weight: 500; box-shadow: none; }
       .cs-shell .cs-composerSelect:hover { border-color: var(--cs-border-strong); }
       .cs-shell .cs-composerSelect:focus { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
-      .cs-shell .cs-channelPicker { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-      .cs-shell .cs-channelPick { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px; border: 1px solid var(--cs-border); border-radius: 999px; background: color-mix(in srgb, var(--cs-surface) 55%, var(--cs-bg)); color: var(--cs-muted); font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; transition: background .16s, border-color .16s, color .16s; }
-      .cs-shell .cs-channelPick:hover { border-color: var(--cs-border-strong); background: var(--cs-surface); color: var(--cs-text); }
-      .cs-shell .cs-channelPick--active, .cs-shell .cs-channelPick--active:hover { border-color: var(--cs-brand); background: var(--cs-brand); color: var(--cs-on-brand); }
       .cs-shell .cs-channelDot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); opacity: .95; }
-      .cs-shell .cs-channelPick--active .cs-channelDot { background: currentColor; opacity: .75; }
+      .cs-shell .cs-multiSelect { position: relative; display: inline-flex; min-width: 0; }
+      .cs-shell .cs-multiSelectButton { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: 36px; min-width: 174px; max-width: 240px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface); color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1; text-align: left; cursor: pointer; }
+      .cs-shell .cs-multiSelectButton:hover { border-color: var(--cs-border-strong); }
+      .cs-shell .cs-multiSelectButton:focus-visible { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+      .cs-shell .cs-multiSelectButton:disabled { opacity: .55; cursor: default; }
+      .cs-shell .cs-multiSelectValue { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-multiSelectArrow { display: inline-flex; flex: 0 0 auto; color: var(--cs-muted); }
+      .cs-shell .cs-multiSelectMenu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; gap: 1px; min-width: 100%; max-width: 280px; padding: 5px; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-overlay); box-shadow: var(--cs-shadow-soft); }
+      .cs-shell .cs-multiSelectOption { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 13px; line-height: 1.3; text-align: left; white-space: nowrap; cursor: pointer; }
+      .cs-shell .cs-multiSelectOption:hover, .cs-shell .cs-multiSelectOption:focus-visible { background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); outline: none; }
+      .cs-shell .cs-multiSelectCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; border: 1px solid var(--cs-border-strong); border-radius: 5px; color: var(--cs-on-brand); background: transparent; }
+      .cs-shell .cs-multiSelectOption--active .cs-multiSelectCheck { border-color: var(--cs-brand); background: var(--cs-brand); }
+      .cs-shell .cs-multiSelectLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       .cs-shell .cs-attachBtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-end; gap: 6px; height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
       .cs-shell .cs-attachBtn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 28%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 7%, var(--cs-surface)); color: var(--cs-brand); }
       .cs-shell .cs-attachBtn:disabled { opacity: .42; cursor: not-allowed; }
@@ -10154,7 +10256,8 @@
         .cs-shell .cs-composerActions { justify-content: flex-end; width: 100%; }
         .cs-shell .cs-composerBar .cs-composerField { flex: 1 1 200px; }
         .cs-shell .cs-composerSelect { width: 100%; max-width: none; min-width: 0; }
-        .cs-shell .cs-channelPicker { width: 100%; }
+        .cs-shell .cs-multiSelect { width: 100%; max-width: none; }
+        .cs-shell .cs-multiSelectButton { width: 100%; max-width: none; }
         .cs-shell .cs-briefReview { padding: 20px 18px 18px; }
         .cs-shell .cs-briefFoot { align-items: stretch; flex-direction: column; }
         .cs-shell .cs-briefActions { width: 100%; }

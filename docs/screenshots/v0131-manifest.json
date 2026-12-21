@@ -1,0 +1,56 @@
+{
+  "version": "0.13.1",
+  "capturedOn": "2026-12-21 13:00–13:03 Asia/Shanghai（真实 DSH 窗口）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 前 3 张 1920×975 点窗口（裁剪 2453×1459）；chat 为 1512×948 点窗口（裁剪 2105×1621）",
+  "crop": "前 3 张（start / platforms / pasted）来自 1920×975 点真实窗口：原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 (420,0,2873,1459) 后为 2453×1459 PNG。chat 来自窗口恢复为 1512×948 点后的同一条真实会话：原始 2585×1621，按 v0.13.0 同法裁掉 (480,0,2585,1621) 后为 2105×1621 PNG。两轮窗口尺寸不同，均保留真实裁剪，不拉伸。",
+  "candidateTarball": ".releases/_tmp/v0131-candidate1/wujiaming88-dsh-creator-studio-0.13.1.tgz",
+  "candidateSha256": "35a41cd3ae1d3104de93e7040dd2beb01f47be1dd710a7ffab2b6b76f61d2591",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口逐张核对并保存截图，随后用 read_image 复核全部 4 张裁剪图；图内只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号。前 3 张只使用自制测试内容；chat 使用测试短消息。",
+  "evidenceNote": "v0.13.1 composer 交互真实窗口证据。candidate1 通过 plugin_manager install_bundle 返回 applied / version 0.13.1。真实窗口确认：fresh seed 空态只有两个下拉（Bot 原生 select + 平台 MultiSelect）而无平台胶囊；平台下拉展开、可多选、摘要更新，Esc 关闭并保留选择；真实 macOS Cmd+V 把剪贴板 PNG 粘贴进 composer 并生成带尺寸/大小的附件 chip；在文本域按一次无修饰 Enter 后消息成功进入主 Bot 会话（用户气泡带【本次指定】平台、文本、image.png），DSH 默认模型返回「收到」，输入与平台选择清空、待用附件保留。自动化另外覆盖 Shift+Enter 换行、IME 组合态、多选取消、无文件名回退、超限与错误路径。本次真实窗口调用 1 次 DSH 默认模型短回复（未记录精确 token/费用）；未调用媒体模型。真实窗口未覆盖：Esc 与遮罩仅下拉已测 Esc，拖拽上传、纯文本粘贴的真实 OS 交互、多文件连续粘贴、超限粘贴错误、触摸设备、窄屏 / 深色 / 读屏 / 英文 UI。截图使用 fresh seed fixture；验收前 live 中已有的「你好」会话已备份到 /tmp/cs-v0131-verification/live-before，验收后 live 恢复 fresh seed（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot）。",
+  "screenshots": [
+    {
+      "file": "v0131-create-start.png",
+      "page": "创作",
+      "state": "fresh seed 空态：平台选择已改为下拉列表（未展开，显示「不限平台」）",
+      "fixture": "从 /tmp/cs-v0121-verification/live-fresh-after-start/studio.db 复制的 fresh seed（4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot），经插件 disable → 替换 DB → enable 后打开；v0.13.1 candidate1 已安装。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域（裁掉外部侧栏）：全宽全高会话空态，无欢迎文案、无空 log、无右侧 rail；顶栏左侧「创作 · 主 Bot」，右侧「工作台」「模型」（尚无主 Bot 会话时禁用）。唯一 composer 在剩余高度居中，5 行起始文本域，占位符「给主 Bot 发消息…」；工具栏只保留 Bot 原生下拉「由主 Bot 选择」、平台 MultiSelect 触发按钮「不限平台」+ chevron、附件、清空、禁用发送。原三个平台胶囊已完全消失，无可见字段 label、无欢迎 / 提示段落。",
+      "sha256": "f5dba206fdc8b4ba13caf17d9448a2dfd9a65b3e42d8814d46ec7c26df05178e",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0131-create-platforms.png",
+      "page": "创作 · 平台多选下拉",
+      "state": "点击「指定平台（可选）」展开多选列表，已勾选小红书图文与 X thread，B 站视频策划未选",
+      "fixture": "从 /tmp/cs-v0121-verification/live-fresh-after-start/studio.db 复制的 fresh seed（4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot），经插件 disable → 替换 DB → enable 后打开；v0.13.1 candidate1 已安装。 同一窗口真实点击平台触发按钮，展开 listbox 并依次点击「小红书图文」「X thread」；之后用 Esc 关闭下拉，未发送消息。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：平台下拉在 composer 上方展开，三个选项带各自色点与 16px 复选框，选中项为墨绿实底 + 勾；触发按钮摘要变为「小红书图文、X thread」并带 chevron。下拉 175px 宽、3 行完整可见，不裁剪、不溢出 composer；仍是多选（2 项同时选中），不是单选。顶部和底部无错误提示，发送按钮仍禁用（文本为空）。",
+      "sha256": "0f11ed504c4b8a5d2ebc49f430a70bc01ddb5b519d3c64b8c20c4e9d7824de5b",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0131-create-pasted.png",
+      "page": "创作 · composer 粘贴附件",
+      "state": "把剪贴板里的 PNG 直接 Cmd+V 粘贴进 composer：出现 image.png 附件 chip（520×300 · 9.1 KB）",
+      "fixture": "从 /tmp/cs-v0121-verification/live-fresh-after-start/studio.db 复制的 fresh seed（4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot），经插件 disable → 替换 DB → enable 后打开；v0.13.1 candidate1 已安装。 同一 fresh seed；在 macOS 剪贴板放入 520×300 自制测试 PNG（不涉及用户内容），真实点击 composer 后按 Cmd+V；随后在已聚焦的文本域输入一条中文短消息。平台仍为上一张选中的小红书图文 + X thread。未点击发送。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：composer 中显示中文消息「请看附件。只回复「收到」，不要调用工具，不要创建任务书。」；textarea 下方出现图片附件 chip：图片图标、image.png、520×300 · 9.1 KB、× 移除按钮。说明粘贴的是真实剪贴板图片文件并进入同一附件区（非插入文件名文本）；平台摘要「小红书图文、X thread」保留；无上传错误，发送按钮已启用。截图后按 Esc 关闭下拉 / 粘贴前已关闭。",
+      "sha256": "ec2dcf8a5c4b26b26d8338d05a1b36693c6595a5e25e5fba01842b353df1f83a",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0131-create-chat.png",
+      "page": "创作 · Enter 发送后的主 Bot 对话",
+      "state": "粘贴附件并输入文本后按真实键盘 Enter 发送：主 Bot 收到带附件消息并回复「收到」",
+      "fixture": "从 /tmp/cs-v0121-verification/live-fresh-after-start/studio.db 复制的 fresh seed（4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot），经插件 disable → 替换 DB → enable 后打开；v0.13.1 candidate1 已安装。 同一会话；在 composer 已聚焦状态按一次真实 Enter（未点击「发送」按钮）。主 Bot 用 DSH 默认模型回复「收到」（1 次真实短回复；页面观察无工具调用、无创建任务书），随后重新打开插件查看同一条会话。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域（1512×948 点窗口）：用户气泡含「【本次指定】平台：小红书图文、X thread」、请求文本和 image.png 附件名；助手无气泡直接回复「收到」。证明纯 Enter 已发送当前文本与附件、平台多选进入【本次指定】；发送后文本域清空、平台摘要回到「不限平台」，但待用附件 image.png 仍保留在 composer 中（符合原有附件规则）。顶栏「模型」「在 DSH 中打开」已启用，无可见错误或溢出。",
+      "sha256": "8b10624de0042c67824817a88fc1285f5a03ac5bb49d059ae1aa4a2a4e9ae552",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    }
+  ]
+}

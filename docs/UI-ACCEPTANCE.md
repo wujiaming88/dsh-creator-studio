@@ -1,8 +1,33 @@
-# 雕龙阁 · 页面验收记录（v0.13.0）
+# 雕龙阁 · 页面验收记录（v0.13.1）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文 / 当前真实窗口 1512×948 点；本轮原始 CUA 截图 2585×1621，裁掉左侧 DSH 外部侧栏 `(480,0,2585,1621)` 后保存为 **2105×1621** PNG。历史 v0.10.x 记录使用 1512×874 点窗口 / 原始 2693×1557 / 裁剪 2207×1557；两轮窗口高度不同，因此保留各自真实裁剪尺寸，不拉伸当前截图。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.0 为会话优先 UX 大改版的当前真实窗口证据；v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.1 前 3 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；chat 来自窗口恢复为 1512×948 点后的同一会话（原始 2585×1621，裁掉 `(480,0,2585,1621)` 后为 **2105×1621**）。历史 v0.13.0 记录使用 1512×948 点窗口 / 2105×1621；不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.1 为当前真实窗口证据；v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## 总体结论（v0.13.0 会话优先 UX，当前）
+## 总体结论（v0.13.1 composer 交互优化，当前）
+
+**结论：通过（真实窗口 + 自动化；范围见下）。** 2026-12-21 13:00–13:03 使用临时构建候选包 `.releases/_tmp/v0131-candidate1/wujiaming88-dsh-creator-studio-0.13.1.tgz`（SHA-256 `35a41cd3ae1d3104de93e7040dd2beb01f47be1dd710a7ffab2b6b76f61d2591`，`plugin_manager install_bundle` 返回 `applied` / version `0.13.1`）在真实 DSH Desktop 窗口复核。本轮按用户三项要求：composer 回车发送；平台选择从一排胶囊改为多选下拉列表；composer 支持直接粘贴附件。
+
+**真实窗口逐项结果：**
+
+- **回车发送**：**通过。** fresh seed 的 composer 中粘贴一张自制 520×300 PNG、输入中文短消息并选择两个平台后，按真实键盘无修饰 `Enter`（未点击「发送」）即把消息送入主 Bot 会话：用户气泡显示 `【本次指定】平台：小红书图文、X thread`、请求文本和 `image.png` 附件名，DSH 默认模型随后回复「收到」。发送后文本域清空、平台摘要回到「不限平台」，待用附件 `image.png` 仍保留。`Shift+Enter` 换行、IME 组合态与发送失败路径由 jsdom 测试覆盖，未在真实输入法重测。
+- **平台多选下拉**：**通过。** fresh seed 首屏工具栏只剩 Bot 原生 select「由主 Bot 选择」与平台 MultiSelect「不限平台」（带 chevron），旧的三枚 `.cs-channelPicker` 胶囊不再渲染。真实打开下拉后，listbox 在 composer 上方显示三行（小红书图文 / X thread / B 站视频策划），各有色点和 16px 复选框；依次选中前两项后下拉保持展开、触发按钮摘要变为「小红书图文、X thread」，第三项未选；按 `Esc` 关闭并保留选择，后续发送气泡中真实出现两个平台的【本次指定】。
+- **直接粘贴**：**通过。** 把自制 520×300 测试 PNG 放入 macOS 剪贴板，真实聚焦 composer 后按 `Cmd+V`，出现 `image.png` 附件 chip（520×300 · 9.1 KB，带移除 ×）；中文文本可正常输入、平台摘要保留，随后该附件随 Enter 发送成功并在主会话附件名中可见。粘贴的是图片文件而非插入文件名文本。未使用用户内容；原剪贴板 PNG 已先备份到 `/tmp/cs-v0131-verification/clipboard-original.png`，验收后已恢复。纯文本粘贴不拦截的真实 OS 交互未重测，由单测覆盖。
+- **布局与可访问性**：**通过（真实窗口 + 自动化）。** 1920×975 点宽屏窗口中前 3 张裁剪 2453×1459 无横向溢出，下拉 175px 宽三行完整显示、不被 composer 裁剪；窗口恢复 1512×948 后 chat 裁剪 2105×1621 同样完整。trigger 有 `aria-haspopup`/`aria-expanded` 与可读 `aria-label`，listbox 有 `aria-multiselectable="true"`，option 有 `aria-selected`；Esc 归还 trigger 焦点、外部 pointerdown 关闭与禁用态由 ui-kit 单测覆盖。未做窄屏 / 深色 / 英文 UI / 真实读屏 / 全量 console 审计。
+- **自动化回归**：新增 `MultiSelect` 受控 / 多选 / Esc / 外部点击 / disabled 测试，composer 覆盖 Enter / Shift+Enter / IME / 粘贴 files / items 回退 / 无文件名回退 / 纯文本不拦截 / 发送失败保留文本；完整 `pnpm verify` 结果见 [TESTING.md](TESTING.md)。
+
+**v0.13.1 当前真实窗口截图（4 张，前 3 张 2453×1459 / 第 4 张 2105×1621）：**
+
+| 文件 | 页面 / 状态 | 人工复核 |
+|---|---|---|
+| [screenshots/v0131-create-start.png](screenshots/v0131-create-start.png) | 创作 · fresh seed 空态 | 全宽全高会话空态，无欢迎文案 / 空 log / rail；顶栏「创作 · 主 Bot」；唯一 composer 居中；工具栏为 Bot 原生 select「由主 Bot 选择」+ 平台下拉「不限平台」+ 附件 / 清空 / 禁用发送，没有旧平台胶囊。 |
+| [screenshots/v0131-create-platforms.png](screenshots/v0131-create-platforms.png) | 创作 · 展开平台多选下拉 | 下拉在 composer 上方展开，3 项带色点与复选框；已勾选小红书图文与 X thread，B 站视频策划未选；触发按钮摘要「小红书图文、X thread」；不裁剪、不溢出。 |
+| [screenshots/v0131-create-pasted.png](screenshots/v0131-create-pasted.png) | 创作 · 直接粘贴剪贴板图片 | composer 中有中文文本「请看附件。只回复「收到」，不要调用工具，不要创建任务书。」、附件 chip `image.png`（520×300 · 9.1 KB，带 ×）与平台摘要；发送按钮已启用，无错误。 |
+| [screenshots/v0131-create-chat.png](screenshots/v0131-create-chat.png) | 创作 · Enter 发送后的真实主 Bot 对话 | 用户气泡含【本次指定】平台：小红书图文、X thread、文本与 `image.png`；助手回复「收到」；发送后文本域清空、平台摘要回到「不限平台」，待用附件仍保留。 |
+
+四张图均来自真实 DSH Desktop 窗口，已用 `read_image` 逐张复核裁剪图（只含雕龙阁区域，不含 DSH 外部侧栏的私人会话名或账号）。manifest / 尺寸 / SHA-256 / 逐图 fixture 与来源见 [v0131-manifest.json](screenshots/v0131-manifest.json)。**数据来源：** 四张均从 `/tmp/cs-v0121-verification/live-fresh-after-start/studio.db` 的 fresh seed 开始（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot）；chat 为同一 fresh seed 经一次真实 Enter 发送与 1 条 DSH 默认模型短回复后的主 Bot 会话（真实模型调用按其计费）。前 3 张 1920×975 点窗口的原始 2873×1459 截图裁 `(420,0,2873,1459)` 为 2453×1459；chat 在窗口恢复 1512×948 点后截图，裁 `(480,0,2585,1621)` 为 2105×1621；不拉伸。截图后按发布流程恢复 fresh seed；验收前 live 已有的「你好」会话已另存 `/tmp/cs-v0131-verification/live-before`（仅在临时目录，不进仓库）。
+
+**未在本次真实窗口重测：** `Shift+Enter` 换行 / 输入法组合态（IME）/ 纯文本粘贴不拦截 / 多文件连续粘贴 / 无文件名与超限错误 / 拖拽上传 / option 的鼠标指针点击与键盘方向键 / 窄屏 / 深色 / 英文 UI / 真实读屏 / token 或费用统计。以上除特别说明外由 `test/client-create.test.tsx`、`test/client-ui-kit.test.tsx`、`test/client-resilience.test.tsx` 的自动化覆盖；本次不冒充全量手测。
+
+## 总体结论（v0.13.0 会话优先 UX，历史）
 
 **结论：通过（真实窗口 + 自动化；范围见下）。** 2026-12-21 12:32–12:36 使用临时构建候选包 `.releases/_tmp/v013-candidate1/wujiaming88-dsh-creator-studio-0.13.0.tgz`（SHA-256 `92eb2e6a190544c9405071f675f24287503ab94afcde6f9d38ceb0ba4a615a79`，`plugin_manager install_bundle` 返回 `applied` / version `0.13.0`）在真实 DSH Desktop 窗口复核。用户要求会话 UX 大幅优化、充分利用页面、简洁实用：v0.13.0 删除常驻右侧 292px「创作工作台」、说明性 PageHeading、顶部待确认 Notice、欢迎文案与可见字段标签；主区变成全宽全高、独立滚动的会话，助手回复用安全语义 Markdown 渲染，待确认 / 任务 / 创作记录 / 长期记忆收进顶栏「工作台」按需打开的右侧 Drawer。
 
@@ -16,7 +41,7 @@
 - **布局与可访问性**：**通过（真实窗口 + 自动化）。** 1512×948 桌面窗口下无横向溢出；顶栏按钮有可读 a11y 名称 / help，抽屉为 `role=dialog` / `aria-modal`；自动化覆盖 Radix focus trap、Esc、遮罩关闭与焦点归还。未做窄屏 / 深色 / 真实读屏 / 全量 console 审计。
 - **自动化回归**：`test/markdown.test.tsx`（parser / 安全 URL / 语义渲染 7 项）、`test/client-ui-kit.test.tsx`（Drawer focus / backdrop / Esc / 焦点归还）、更新后的 `client-create*` / `client-main-chat` / `client-resilience` / design & UI-kit contracts 覆盖新结构。完整 `pnpm verify` 数字见 [TESTING.md](TESTING.md)。
 
-**v0.13.0 当前真实窗口截图（6 张，2105×1621）：**
+**v0.13.0 历史真实窗口截图（6 张，2105×1621）：**
 
 | 文件 | 页面 / 状态 | 人工复核 |
 |---|---|---|

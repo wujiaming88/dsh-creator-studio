@@ -11,7 +11,7 @@ import {
   executionCatalogSchema,
   executionEnvironmentSchema,
   mainApprovalSchema,
-  mainBotStateSchema,
+  mainConversationSchema,
   mainJobSchema,
   parseStudioData,
   roleExecutionSchema,
@@ -139,20 +139,26 @@ const mainApproval = {
   detail: '确认后将启动执行会话。',
   contentDigest: DIGEST,
   createdAt: NOW,
+  mainSessionId: 'session-main',
 };
-const mainBotState = {
+const mainConversation = {
+  id: 'conversation-1',
+  title: '之前的创作对话',
+  titleEdited: false,
   sessionId: 'session-main',
   agentPreset: null,
   model: null,
   createdAt: NOW,
   updatedAt: NOW,
+  lastActiveAt: NOW,
 };
 const minimalStudioData = {
   roles: [],
   skills: [],
   channels: [],
   creations: [],
-  mainBot: null,
+  mainConversations: [],
+  activeMainConversationId: null,
   jobs: [],
   approvals: [],
   creationDraft: null,
@@ -162,7 +168,8 @@ const fullStudioData = {
   skills: [skill],
   channels: [channelPack],
   creations: [creationRecord],
-  mainBot: mainBotState,
+  mainConversations: [mainConversation],
+  activeMainConversationId: 'conversation-1',
   jobs: [mainJob],
   approvals: [mainApproval],
   creationDraft,
@@ -191,7 +198,7 @@ const minimalCases: Array<[string, LooseSchema, unknown]> = [
   ['creationRecordSchema', creationRecordSchema, creationRecord],
   ['mainJobSchema', mainJobSchema, mainJob],
   ['mainApprovalSchema', mainApprovalSchema, mainApproval],
-  ['mainBotStateSchema', mainBotStateSchema, mainBotState],
+  ['mainConversationSchema', mainConversationSchema, mainConversation],
   ['studioDataSchema（最小）', studioDataSchema, minimalStudioData],
   ['studioDataSchema（完整）', studioDataSchema, fullStudioData],
   ['actionRequestSchema', actionRequestSchema, { type: 'main.start' }],
@@ -465,7 +472,7 @@ describe('主 Bot schema', () => {
   });
 
   it('mainApprovalSchema 要求必填字段并校验可选字段', () => {
-    for (const key of ['id', 'kind', 'status', 'title', 'detail', 'contentDigest', 'createdAt']) {
+    for (const key of ['id', 'kind', 'status', 'title', 'detail', 'contentDigest', 'createdAt', 'mainSessionId']) {
       const rest: Record<string, unknown> = { ...mainApproval };
       delete rest[key];
       expect(mainApprovalSchema.safeParse(rest).success, `缺少 ${key}`).toBe(false);
@@ -478,16 +485,16 @@ describe('主 Bot schema', () => {
     }
   });
 
-  it('mainBotStateSchema 允许启动会话前的空 sessionId 且 agentPreset / model 可为 null', () => {
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, sessionId: '' }).success).toBe(true);
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, sessionId: 1 }).success).toBe(false);
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, agentPreset: 'main' }).success).toBe(true);
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, model: textModelSelection }).success).toBe(true);
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, model: { provider: '', model: 'm', label: 'M' } }).success).toBe(false);
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, agentPreset: undefined }).success).toBe(false);
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, model: undefined }).success).toBe(false);
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, agentPreset: 1 }).success).toBe(false);
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, createdAt: undefined }).success).toBe(false);
+  it('mainConversationSchema 允许启动会话前的空 sessionId 且 agentPreset / model 可为 null', () => {
+    expect(mainConversationSchema.safeParse({ ...mainConversation, sessionId: '' }).success).toBe(true);
+    expect(mainConversationSchema.safeParse({ ...mainConversation, sessionId: 1 }).success).toBe(false);
+    expect(mainConversationSchema.safeParse({ ...mainConversation, agentPreset: 'main' }).success).toBe(true);
+    expect(mainConversationSchema.safeParse({ ...mainConversation, model: textModelSelection }).success).toBe(true);
+    expect(mainConversationSchema.safeParse({ ...mainConversation, model: { provider: '', model: 'm', label: 'M' } }).success).toBe(false);
+    expect(mainConversationSchema.safeParse({ ...mainConversation, agentPreset: undefined }).success).toBe(false);
+    expect(mainConversationSchema.safeParse({ ...mainConversation, model: undefined }).success).toBe(false);
+    expect(mainConversationSchema.safeParse({ ...mainConversation, agentPreset: 1 }).success).toBe(false);
+    expect(mainConversationSchema.safeParse({ ...mainConversation, createdAt: undefined }).success).toBe(false);
   });
 });
 
@@ -495,19 +502,22 @@ describe('StudioData 与动作边界', () => {
   it('studioDataSchema 接受填充后的完整数据与运行时执行目录', () => {
     const parsed = studioDataSchema.parse(fullStudioData);
     expect(parsed.executionCatalog).toEqual(executionCatalog);
-    expect(parsed.mainBot).toEqual(mainBotState);
+    expect(parsed.mainConversations[0]).toEqual(mainConversation);
+    expect(parsed.activeMainConversationId).toBe('conversation-1');
     expect(parsed.creationDraft).toEqual(creationDraft);
     expect(parsed.roles[0]?.model).toBeNull();
     expect(parsed.creations[0]?.brief).toBeNull();
   });
 
-  it('studioDataSchema 缺少 mainBot 失败', () => {
-    const { mainBot: _mainBot, ...missingMainBot } = minimalStudioData;
-    expect(studioDataSchema.safeParse(missingMainBot).success).toBe(false);
+  it('studioDataSchema 缺少 mainConversations 或 activeMainConversationId 失败', () => {
+    const { mainConversations: _mainConversations, ...missingMainConversations } = minimalStudioData;
+    expect(studioDataSchema.safeParse(missingMainConversations).success).toBe(false);
+    const { activeMainConversationId: _active, ...missingActive } = minimalStudioData;
+    expect(studioDataSchema.safeParse(missingActive).success).toBe(false);
   });
 
   it('studioDataSchema 要求全部终态字段', () => {
-    for (const key of ['roles', 'skills', 'channels', 'creations', 'mainBot', 'jobs', 'approvals', 'creationDraft']) {
+    for (const key of ['roles', 'skills', 'channels', 'creations', 'mainConversations', 'activeMainConversationId', 'jobs', 'approvals', 'creationDraft']) {
       const rest: Record<string, unknown> = { ...minimalStudioData };
       delete rest[key];
       expect(studioDataSchema.safeParse(rest).success, `缺少 ${key}`).toBe(false);
@@ -518,10 +528,28 @@ describe('StudioData 与动作边界', () => {
     expect(studioDataSchema.safeParse({ ...minimalStudioData, jobs: [{ ...mainJob, kind: 'deploy' }] }).success).toBe(false);
     expect(studioDataSchema.safeParse({ ...minimalStudioData, jobs: [{ ...mainJob, status: 'pending' }] }).success).toBe(false);
     expect(studioDataSchema.safeParse({ ...minimalStudioData, approvals: [{ ...mainApproval, contentDigest: 'short' }] }).success).toBe(false);
-    expect(studioDataSchema.safeParse({ ...minimalStudioData, mainBot: { ...mainBotState, sessionId: '' } }).success).toBe(true);
-    expect(studioDataSchema.safeParse({ ...minimalStudioData, mainBot: { ...mainBotState, agentPreset: 1 } }).success).toBe(false);
+    expect(studioDataSchema.safeParse({ ...minimalStudioData, mainConversations: [{ ...mainConversation, sessionId: '' }] }).success).toBe(true);
+    expect(studioDataSchema.safeParse({ ...minimalStudioData, mainConversations: [{ ...mainConversation, agentPreset: 1 }] }).success).toBe(false);
+    expect(studioDataSchema.safeParse({ ...minimalStudioData, mainConversations: [{ ...mainConversation, archivedAt: NOW }], activeMainConversationId: 'conversation-1' }).success).toBe(false);
     expect(studioDataSchema.safeParse({ ...minimalStudioData, roles: [{ ...roleProfile, model: { provider: '', model: 'm', label: 'M' } }] }).success).toBe(false);
     expect(studioDataSchema.safeParse({ ...minimalStudioData, executionCatalog: 'nope' }).success).toBe(false);
+  });
+
+  it('studioDataSchema 拒绝重复的对话 id / sessionId 与指向不存在对话的 active', () => {
+    const withConversation = { ...minimalStudioData, mainConversations: [mainConversation], activeMainConversationId: 'conversation-1' };
+    expect(studioDataSchema.safeParse(withConversation).success).toBe(true);
+    expect(studioDataSchema.safeParse({
+      ...withConversation,
+      mainConversations: [mainConversation, { ...mainConversation, sessionId: '' }],
+    }).success).toBe(false);
+    expect(studioDataSchema.safeParse({
+      ...withConversation,
+      mainConversations: [mainConversation, { ...mainConversation, id: 'conversation-2' }],
+    }).success).toBe(false);
+    expect(studioDataSchema.safeParse({
+      ...withConversation,
+      activeMainConversationId: 'conversation-missing',
+    }).success).toBe(false);
   });
 
   it('studioDataSchema 丢弃未知字段且不保留 version / memories', () => {
@@ -534,7 +562,7 @@ describe('StudioData 与动作边界', () => {
       skills: [{ ...skill, unknownSkill: 'drop' }],
       channels: [{ ...channelPack, unknownChannel: 'drop' }],
       creations: [{ ...creationRecord, unknownCreation: 'drop' }],
-      mainBot: { ...mainBotState, unknownMainBot: 'drop' },
+      mainConversations: [{ ...mainConversation, unknownMainBot: 'drop' }],
       jobs: [{ ...mainJob, compare: { winner: 'A' }, unknownJob: 'drop' }],
       approvals: [{ ...mainApproval, unknownApproval: 'drop' }],
       creationDraft: { ...creationDraft, unknownDraft: 'drop' },
@@ -551,7 +579,7 @@ describe('StudioData 与动作边界', () => {
     expect(parsed.skills[0]).not.toHaveProperty('unknownSkill');
     expect(parsed.channels[0]).not.toHaveProperty('unknownChannel');
     expect(parsed.creations[0]).not.toHaveProperty('unknownCreation');
-    expect(parsed.mainBot).not.toHaveProperty('unknownMainBot');
+    expect(parsed.mainConversations[0]).not.toHaveProperty('unknownMainBot');
     expect(parsed.jobs[0]).not.toHaveProperty('unknownJob');
     expect(parsed.jobs[0].compare).toEqual({ winner: 'A' });
     expect(parsed.approvals[0]).not.toHaveProperty('unknownApproval');
@@ -559,13 +587,13 @@ describe('StudioData 与动作边界', () => {
     expect(parsed.executionCatalog).not.toHaveProperty('unknownCatalog');
   });
 
-  it('带旧字段的对象：version / memories 被 strip，但缺 mainBot 仍失败', () => {
+  it('带旧字段的对象：version / memories 被 strip，但缺 mainConversations 仍失败', () => {
     const legacy = { ...minimalStudioData, version: 9, memories: [] };
     const parsed = studioDataSchema.parse(legacy) as Record<string, unknown>;
     expect(parsed).not.toHaveProperty('version');
     expect(parsed).not.toHaveProperty('memories');
-    const { mainBot: _mainBot, ...missingMainBot } = legacy;
-    expect(studioDataSchema.safeParse(missingMainBot).success).toBe(false);
+    const { mainConversations: _mainConversations, ...missingMainConversations } = legacy;
+    expect(studioDataSchema.safeParse(missingMainConversations).success).toBe(false);
   });
 
   it('actionRequestSchema 拒绝空 type 并裁剪首尾空白', () => {
@@ -606,7 +634,7 @@ describe('parseStudioData / safeParseStudioData', () => {
   });
 
   it('parseStudioData 对非法输入抛出异常', () => {
-    expect(() => parseStudioData({ ...minimalStudioData, mainBot: { ...mainBotState, agentPreset: 1 } })).toThrow();
+    expect(() => parseStudioData({ ...minimalStudioData, mainConversations: [{ ...mainConversation, agentPreset: 1 }] })).toThrow();
     expect(() => parseStudioData({})).toThrow();
   });
 

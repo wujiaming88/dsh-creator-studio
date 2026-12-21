@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import type { StudioData } from '../src/shared/types';
-import { UI_NOW, uiSnapshot } from './client-support';
+import { UI_NOW, uiSnapshot, setUiMainConversation } from './client-support';
 import { TEST_REASONING_MODEL, TEST_TEXT_MODEL } from './deterministic-model';
 
 const ui = createClientPlugin(React);
@@ -28,10 +28,10 @@ const CATALOG = {
 
 function modelSnapshot(model: any = { ...TEST_REASONING_MODEL }): StudioData {
   const snapshot = uiSnapshot();
-  snapshot.mainBot = {
+  setUiMainConversation(snapshot, {
     sessionId: 'main-session', agentPreset: 'main', model,
     createdAt: UI_NOW, updatedAt: UI_NOW,
-  };
+  });
   snapshot.jobs = [];
   snapshot.approvals = [];
   return snapshot;
@@ -115,7 +115,8 @@ describe('CreatePage composer · main Bot model picker', () => {
 
   it('allows choosing a model on a fresh seed before the first message creates a session', async () => {
     const snapshot = uiSnapshot();
-    snapshot.mainBot = null;
+    snapshot.mainConversations = [];
+    snapshot.activeMainConversationId = null;
     snapshot.jobs = [];
     snapshot.approvals = [];
     const runAction = vi.fn(async (type: string) => {

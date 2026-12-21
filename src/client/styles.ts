@@ -2185,9 +2185,25 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-createHeading { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .cs-shell .cs-createTitle { margin: 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 24px; font-weight: 400; line-height: 1.15; letter-spacing: -.01em; }
 .cs-shell .cs-createScope { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .07em; white-space: nowrap; }
+.cs-shell .cs-conversationCurrentTitle { min-width: 0; overflow: hidden; color: var(--cs-muted); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .cs-shell .cs-createTopActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
 .cs-shell .cs-createTopActions .cs-iconButton { width: 32px; height: 32px; border-radius: 9px; }
 .cs-shell .cs-topCount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--cs-warn) 15%, transparent); color: var(--cs-warn); font-size: 10.5px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+/* v0.14 — multiple main Bot conversations: switcher and lifecycle panel */
+.cs-shell .cs-conversationPanelHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.cs-shell .cs-conversationHint { margin: 12px 0 14px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.65; }
+.cs-shell .cs-conversationList { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cs-shell .cs-conversationRow { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px; border: 1px solid var(--cs-border); border-radius: 12px; background: color-mix(in srgb, var(--cs-surface) 90%, transparent); }
+.cs-shell .cs-conversationRow--current { border-color: color-mix(in srgb, var(--cs-brand) 30%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 5%, var(--cs-surface)); }
+.cs-shell .cs-conversationOpen { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 9px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cs-shell .cs-conversationOpen:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-brand) 6%, transparent); }
+.cs-shell .cs-conversationOpen:disabled { cursor: default; opacity: .6; }
+.cs-shell .cs-conversationName { max-width: 100%; overflow: hidden; color: var(--cs-text); font-size: 13.5px; font-weight: 600; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-conversationMeta { max-width: 100%; overflow: hidden; color: var(--cs-muted); font-size: 11px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-conversationRowActions { display: flex; flex: 0 0 auto; align-items: center; gap: 1px; }
+.cs-shell .cs-conversationRowActions .cs-iconButton { width: 28px; height: 28px; border-radius: 8px; }
+.cs-shell .cs-conversationRename { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 4px; }
+.cs-shell .cs-conversationRenameInput { flex: 1 1 150px; min-width: 0; height: 32px; }
 .cs-shell .cs-createStage { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .cs-shell .cs-createStage--review { overflow-y: auto; padding: 4px 32px 32px; }
 .cs-shell .cs-briefArea--full { width: 100%; max-width: 1100px; margin: 0 auto; }
@@ -2374,6 +2390,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 @media (max-width: 760px) {
   .cs-shell .cs-createTop { flex-wrap: wrap; padding: 12px 16px 8px; }
   .cs-shell .cs-createTitle { font-size: 21px; }
+  .cs-shell .cs-conversationCurrentTitle { max-width: 160px; }
   .cs-shell .cs-mainChat { min-height: 0; }
   .cs-shell .cs-mainChatLog { padding: 16px 16px 8px; }
   .cs-shell .cs-mainChatLog--status { padding: 0 calc(16px + var(--cs-chat-scrollbar)); }

@@ -42,6 +42,10 @@ function currentState(engine: StudioEngine): StudioData {
   return (engine as any).data as StudioData;
 }
 
+function activeMain(snap: StudioData) {
+  return snap.mainConversations.find(item => item.id === snap.activeMainConversationId);
+}
+
 function job(snap: StudioData, id: string): MainJob {
   return snap.jobs.find(item => item.id === id)!;
 }
@@ -92,7 +96,7 @@ describe('main Bot lifecycle', () => {
     expect(f.sessions.mainLaunches[0].greeting).toContain('雕龙阁');
 
     const snap = await snapshot(f.engine);
-    expect(snap.mainBot).toMatchObject({ sessionId: 'creator-studio-main-1', model: null });
+    expect(activeMain(snap)).toMatchObject({ sessionId: 'creator-studio-main-1', model: null });
     const resumed = await resultOf(f.engine, 'main.start', {});
     expect(resumed).toMatchObject({ sessionId: 'creator-studio-main-1', resumed: true, replaced: false });
     expect(f.sessions.mainLaunches).toHaveLength(2);
@@ -110,12 +114,12 @@ describe('main Bot lifecycle', () => {
     const replaced = await resultOf(f.engine, 'main.start', {});
     expect(replaced).toMatchObject({ sessionId: 'creator-studio-main-2', resumed: false, replaced: true });
     const after = await snapshot(f.engine);
-    expect(after.mainBot?.sessionId).toBe('creator-studio-main-2');
-    expect(after.mainBot?.model).toBeNull();
+    expect(activeMain(after)?.sessionId).toBe('creator-studio-main-2');
+    expect(activeMain(after)?.model).toBeNull();
     expect(f.sessions.mainLaunches.at(-1)?.sessionId).toBeUndefined();
 
-    expect(await f.sessions.followup!(after.mainBot!.sessionId, '[测试]')).toBe(true);
-    expect(await f.sessions.selectModel!(after.mainBot!.sessionId, { provider: 'test', model: 'deterministic' })).toBe(true);
+    expect(await f.sessions.followup!(activeMain(after)!.sessionId, '[测试]')).toBe(true);
+    expect(await f.sessions.selectModel!(activeMain(after)!.sessionId, { provider: 'test', model: 'deterministic' })).toBe(true);
   });
 
   it('reports model errors and missing bridges without swallowing the cause', async () => {
@@ -133,7 +137,7 @@ describe('main Bot lifecycle', () => {
     const saved = await resultOf(f.engine, 'main.model.save', { model: TEST_ROUTE });
     expect(saved).toEqual({ model: TEST_ROUTE, applied: false });
     const before = await snapshot(f.engine);
-    expect(before.mainBot).toMatchObject({ sessionId: '', agentPreset: null, model: TEST_ROUTE });
+    expect(activeMain(before)).toMatchObject({ sessionId: '', agentPreset: null, model: TEST_ROUTE });
     expect(f.sessions.mainLaunches).toHaveLength(0);
 
     const started = await resultOf(f.engine, 'main.start', {});
@@ -141,12 +145,12 @@ describe('main Bot lifecycle', () => {
     expect(f.sessions.mainLaunches).toHaveLength(1);
     expect(f.sessions.mainLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic' });
     const after = await snapshot(f.engine);
-    expect(after.mainBot).toMatchObject({ sessionId: 'creator-studio-main-1', model: TEST_ROUTE });
+    expect(activeMain(after)).toMatchObject({ sessionId: 'creator-studio-main-1', model: TEST_ROUTE });
 
     const g = await fixture();
     await resultOf(g.engine, 'main.model.save', { model: TEST_ROUTE });
     await expect(resultOf(g.engine, 'main.model.save', { model: null })).resolves.toEqual({ model: null, applied: false });
-    expect((await snapshot(g.engine)).mainBot).toMatchObject({ sessionId: '', model: null });
+    expect(activeMain(await snapshot(g.engine))).toMatchObject({ sessionId: '', model: null });
   });
 
   it('rejects calls from any session other than the current main Bot', async () => {
@@ -157,7 +161,7 @@ describe('main Bot lifecycle', () => {
     await expect(resultOf(f.engine, 'main.skill.start', { mainSessionId: 'not-main', request: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(resultOf(f.engine, 'main.request.publish', { mainSessionId: 'not-main', skillId: 's' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(resultOf(f.engine, 'main.job.status', { mainSessionId: 'not-main' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect((await snapshot(f.engine)).mainBot?.sessionId).toBe(mainSessionId);
+    expect(activeMain(await snapshot(f.engine))?.sessionId).toBe(mainSessionId);
   });
 });
 

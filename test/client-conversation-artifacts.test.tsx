@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createClientPlugin } from '../src/client/factory';
 import { artifactUrl } from '../src/client/artifacts';
 import type { CreationArtifact, MainJob, StudioData } from '../src/shared/types';
-import { addCreation, uiBrief, uiSnapshot, UI_NOW } from './client-support';
+import { addCreation, uiBrief, uiSnapshot, UI_NOW, setUiMainConversation } from './client-support';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -18,10 +18,10 @@ afterEach(() => {
 
 function mainSnapshot(): StudioData {
   const snapshot = uiSnapshot();
-  snapshot.mainBot = {
+  setUiMainConversation(snapshot, {
     sessionId: 'main-session', agentPreset: 'main', model: null,
     createdAt: UI_NOW, updatedAt: UI_NOW,
-  };
+  });
   snapshot.jobs = [];
   snapshot.approvals = [];
   snapshot.artifacts = {};

@@ -6171,9 +6171,20 @@
           const [briefPreviewId, setBriefPreviewId] = useState15(null);
           const [artifactPreview, setArtifactPreview] = useState15(null);
           const [showAllTasks, setShowAllTasks] = useState15(false);
+          const [conversationDrawer, setConversationDrawer] = useState15(false);
+          const [conversationFilter, setConversationFilter] = useState15("active");
+          const [renamingConversationId, setRenamingConversationId] = useState15("");
+          const [renameValue, setRenameValue] = useState15("");
+          const [deleteConversationTarget, setDeleteConversationTarget] = useState15(null);
+          const [conversationBusyId, setConversationBusyId] = useState15("");
           const fileInputRef = useRef15(null);
           const chatLogRef = useRef15(null);
-          const mainBot = snapshot.mainBot;
+          const mainConversations = snapshot.mainConversations ?? [];
+          const mainBot = mainConversations.find((item) => item.id === snapshot.activeMainConversationId && !item.archivedAt) ?? null;
+          const activeConversations = mainConversations.filter((item) => !item.archivedAt);
+          const archivedConversations = mainConversations.filter((item) => Boolean(item.archivedAt));
+          const listedConversations = conversationFilter === "archived" ? archivedConversations : activeConversations;
+          const activeConversationId = mainBot?.id ?? null;
           const chat = useMainConversation(mainChat, mainBot?.sessionId);
           const pendingQuestion = useMainPendingQuestion(dshClient, mainBot?.sessionId);
           const jobs = snapshot.jobs ?? [];
@@ -6185,8 +6196,8 @@
           const waiting = activeCreations.find((item) => !item.brief && !item.executionSessionId) ?? null;
           const pendingTotal = pendingApprovals.length + pending.length;
           const artifactIndex = snapshot.artifacts ?? {};
-          const mainSessionId = mainBot?.sessionId;
-          const mainTaskIds = new Set(jobs.filter((job) => Boolean(job.creationId) && (!mainSessionId || job.mainSessionId === mainSessionId)).map((job) => job.creationId));
+          const mainSessionId = mainBot?.sessionId ?? "";
+          const mainTaskIds = new Set(jobs.filter((job) => Boolean(job.creationId) && Boolean(mainSessionId) && job.mainSessionId === mainSessionId).map((job) => job.creationId));
           const conversationTasksAll = activeCreations.filter((item) => mainTaskIds.has(item.id)).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
           const conversationTasks = showAllTasks ? conversationTasksAll : conversationTasksAll.slice(0, MAX_INLINE_TASKS);
           const conversationTaskKey = conversationTasks.map((item) => `${item.id}:${item.updatedAt}:${item.completedAt ?? ""}:${(artifactIndex[item.id] ?? []).length}`).join("|");
@@ -6199,6 +6210,16 @@
             const element = chatLogRef.current;
             if (element) element.scrollTop = element.scrollHeight;
           }, [chat.messages.length, chat.phase, chat.running, conversationTaskKey]);
+          const previousConversationIdRef = useRef15(activeConversationId);
+          useEffect14(() => {
+            if (previousConversationIdRef.current === activeConversationId) return;
+            previousConversationIdRef.current = activeConversationId;
+            setIdea("");
+            setAttachmentError("");
+            setShowAllTasks(false);
+            setSelectedBriefId(null);
+            setCreateView("chat");
+          }, [activeConversationId]);
           const refreshSnapshotRef = useRef15(refreshSnapshot);
           refreshSnapshotRef.current = refreshSnapshot;
           useEffect14(() => {
@@ -6229,10 +6250,129 @@
           const canSend = Boolean(idea.trim()) && !composerLocked;
           const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
           function openWorkbench(next) {
+            setConversationDrawer(false);
             setWorkbench(next ?? (pendingTotal ? "approvals" : jobs.length ? "tasks" : "records"));
           }
           function closeWorkbench() {
             setWorkbench(null);
+          }
+          function openConversationPanel() {
+            setWorkbench(null);
+            setConversationFilter("active");
+            setConversationDrawer(true);
+            setRenamingConversationId("");
+            setRenameValue("");
+          }
+          function closeConversationPanel() {
+            setConversationDrawer(false);
+            setRenamingConversationId("");
+            setRenameValue("");
+          }
+          function conversationJobs(conversation) {
+            return conversation.sessionId ? jobs.filter((job) => job.mainSessionId === conversation.sessionId) : [];
+          }
+          function conversationActiveWork(conversation) {
+            if (!conversation.sessionId) return false;
+            return conversationJobs(conversation).some(
+              (job) => job.status === "running"
+            ) || pendingApprovals.some(
+              (approval) => approval.mainSessionId === conversation.sessionId
+            );
+          }
+          function conversationHasHistory(conversation) {
+            if (!conversation.sessionId) return false;
+            return conversationJobs(conversation).length > 0 || approvals.some((approval) => approval.mainSessionId === conversation.sessionId);
+          }
+          async function createConversation() {
+            if (composerLocked || conversationBusyId) return;
+            setConversationBusyId("new");
+            try {
+              const response = await runAction("main.conversation.create", {}, "\u5DF2\u5F00\u542F\u65B0\u5BF9\u8BDD\u3002");
+              if (!response) return;
+              setIdea("");
+              setAttachmentError("");
+              setShowAllTasks(false);
+              setSelectedBriefId(null);
+              closeConversationPanel();
+            } finally {
+              setConversationBusyId("");
+            }
+          }
+          async function selectConversation(conversation) {
+            if (composerLocked || conversationBusyId) return;
+            if (conversation.id === activeConversationId) {
+              closeConversationPanel();
+              return;
+            }
+            setConversationBusyId(conversation.id);
+            try {
+              const response = await runAction("main.conversation.select", { conversationId: conversation.id });
+              if (!response) return;
+              closeConversationPanel();
+            } finally {
+              setConversationBusyId("");
+            }
+          }
+          function beginRenameConversation(conversation) {
+            setRenamingConversationId(conversation.id);
+            setRenameValue(conversation.title);
+          }
+          async function saveConversationName(conversation, event) {
+            event?.preventDefault?.();
+            const nextTitle = renameValue.replace(/\s+/g, " ").trim();
+            if (!nextTitle || conversationBusyId) return;
+            setConversationBusyId(conversation.id);
+            try {
+              const response = await runAction("main.conversation.rename", {
+                conversationId: conversation.id,
+                title: nextTitle
+              }, "\u5DF2\u91CD\u547D\u540D\u5BF9\u8BDD\u3002");
+              if (!response) return;
+              setRenamingConversationId("");
+              setRenameValue("");
+            } finally {
+              setConversationBusyId("");
+            }
+          }
+          async function archiveConversation(conversation) {
+            if (conversationBusyId) return;
+            setConversationBusyId(conversation.id);
+            try {
+              const response = await runAction("main.conversation.archive", {
+                conversationId: conversation.id
+              }, "\u5DF2\u5F52\u6863\uFF1B\u53EF\u5728\u300C\u5DF2\u5F52\u6863\u300D\u91CC\u6062\u590D\u3002");
+              if (!response) return;
+              if (renamingConversationId === conversation.id) setRenamingConversationId("");
+            } finally {
+              setConversationBusyId("");
+            }
+          }
+          async function restoreConversation(conversation) {
+            if (conversationBusyId) return;
+            setConversationBusyId(conversation.id);
+            try {
+              const response = await runAction("main.conversation.restore", {
+                conversationId: conversation.id
+              }, "\u5DF2\u6062\u590D\u5230\u8FDB\u884C\u4E2D\u7684\u5BF9\u8BDD\u3002");
+              if (!response) return;
+              setConversationFilter("active");
+            } finally {
+              setConversationBusyId("");
+            }
+          }
+          async function deleteConversation() {
+            const target = deleteConversationTarget;
+            if (!target || conversationBusyId) return;
+            setConversationBusyId(target.id);
+            try {
+              const response = await runAction("main.conversation.delete", {
+                conversationId: target.id
+              }, "\u5DF2\u5220\u9664\u7A7A\u5BF9\u8BDD\u8BB0\u5F55\u3002");
+              if (!response) return;
+              setDeleteConversationTarget(null);
+            } finally {
+              setConversationBusyId("");
+            }
           }
           async function decide(approval, approved) {
             if (decidingId || busy) return;
@@ -6379,9 +6519,40 @@
             /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("header", { className: "cs-createTop", children: [
               /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-createHeading", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h1", { className: "cs-createTitle", children: "\u521B\u4F5C" }),
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-createScope", children: "\u4E3B Bot" })
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-createScope", children: "\u4E3B Bot" }),
+                mainBot ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-conversationCurrentTitle", title: `\u5F53\u524D\u5BF9\u8BDD\uFF1A${mainBot.title}`, children: mainBot.title }) : null
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-createTopActions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                  Button,
+                  {
+                    size: "sm",
+                    variant: "quiet",
+                    icon: "plus",
+                    iconSize: 15,
+                    onClick: () => {
+                      void createConversation();
+                    },
+                    loading: conversationBusyId === "new",
+                    loadingLabel: "\u6B63\u5728\u5F00\u542F\u2026",
+                    disabled: composerLocked || Boolean(conversationBusyId),
+                    title: "\u5728\u5E72\u51C0\u7684\u4E0A\u4E0B\u6587\u4E2D\u5F00\u59CB\u65B0\u7684\u521B\u4F5C\u4EFB\u52A1",
+                    children: "\u65B0\u5BF9\u8BDD"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                  Button,
+                  {
+                    size: "sm",
+                    variant: "quiet",
+                    icon: "folder",
+                    iconSize: 15,
+                    onClick: openConversationPanel,
+                    "aria-label": "\u4E3B Bot \u5BF9\u8BDD\u5217\u8868",
+                    title: "\u5207\u6362\u3001\u91CD\u547D\u540D\u3001\u5F52\u6863\u6216\u6062\u590D\u4E3B Bot \u5BF9\u8BDD",
+                    children: "\u5BF9\u8BDD"
+                  }
+                ),
                 /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
                   Button,
                   {
@@ -6838,6 +7009,184 @@
                     }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-recordEmpty", children: recordFilter === "archived" ? "\u6CA1\u6709\u5DF2\u5F52\u6863\u7684\u521B\u4F5C\u3002" : filterCount === 0 && archivedCount > 0 ? "\u5F53\u524D\u6CA1\u6709\u521B\u4F5C\uFF0C\u5DF2\u5F52\u6863\u7684\u8BB0\u5F55\u4ECD\u53EF\u6062\u590D\u3002" : "\u8FD8\u6CA1\u6709\u521B\u4F5C\u8BB0\u5F55\u3002" })
                   ] }) : null
                 ]
+              }
+            ) : null,
+            conversationDrawer ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Drawer, { title: "\u4E3B Bot \u5BF9\u8BDD", onClose: closeConversationPanel, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-conversationPanelHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                  SegmentedControl,
+                  {
+                    ariaLabel: "\u4E3B Bot \u5BF9\u8BDD\u72B6\u6001",
+                    variant: "tabs",
+                    value: conversationFilter,
+                    onChange: (next) => {
+                      setConversationFilter(next);
+                      setRenamingConversationId("");
+                    },
+                    items: [
+                      { value: "active", label: activeConversations.length ? `\u8FDB\u884C\u4E2D ${activeConversations.length}` : "\u8FDB\u884C\u4E2D" },
+                      { value: "archived", label: archivedConversations.length ? `\u5DF2\u5F52\u6863 ${archivedConversations.length}` : "\u5DF2\u5F52\u6863" }
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                  Button,
+                  {
+                    size: "sm",
+                    variant: "secondary",
+                    icon: "plus",
+                    iconSize: 14,
+                    onClick: () => {
+                      void createConversation();
+                    },
+                    loading: conversationBusyId === "new",
+                    disabled: composerLocked || Boolean(conversationBusyId),
+                    children: "\u65B0\u5BF9\u8BDD"
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { className: "cs-conversationHint", children: "\u65B0\u5BF9\u8BDD\u4ECE\u5E72\u51C0\u7684\u4E0A\u4E0B\u6587\u5F00\u59CB\uFF1B\u539F\u5BF9\u8BDD\u7684\u6D88\u606F\u3001\u4EFB\u52A1\u548C\u9644\u4EF6\u5404\u81EA\u4FDD\u7559\uFF0C\u53EF\u968F\u65F6\u5207\u56DE\u3002" }),
+              listedConversations.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("ul", { className: "cs-conversationList", "aria-label": conversationFilter === "archived" ? "\u5DF2\u5F52\u6863\u7684\u4E3B Bot \u5BF9\u8BDD" : "\u8FDB\u884C\u4E2D\u7684\u4E3B Bot \u5BF9\u8BDD", children: listedConversations.map((conversation) => {
+                const isCurrent = conversation.id === activeConversationId;
+                const activeWork = conversationActiveWork(conversation);
+                const hasHistory = conversationHasHistory(conversation);
+                const busyConversation = Boolean(conversationBusyId);
+                const archiveTitle = activeWork ? "\u8FD9\u6BB5\u5BF9\u8BDD\u8FD8\u6709\u8FDB\u884C\u4E2D\u7684\u4EFB\u52A1\u6216\u5F85\u786E\u8BA4\u4E8B\u9879\uFF0C\u5904\u7406\u540E\u518D\u5F52\u6863\u3002" : isCurrent && chat.running ? "\u5F53\u524D\u5BF9\u8BDD\u4ECD\u5728\u56DE\u590D\uFF0C\u8BF7\u7A0D\u540E\u5F52\u6863\u3002" : "\u5F52\u6863\u540E\u53EF\u5728\u300C\u5DF2\u5F52\u6863\u300D\u4E2D\u6062\u590D\u3002";
+                const deleteTitle = hasHistory ? "\u8FD9\u6BB5\u5BF9\u8BDD\u5DF2\u6709\u4EFB\u52A1\u8BB0\u5F55\uFF0C\u53EA\u80FD\u5F52\u6863\uFF0C\u4E0D\u80FD\u5220\u9664\u3002" : "\u5220\u9664\u8FD9\u6761\u7A7A\u5BF9\u8BDD\u8BB0\u5F55";
+                return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("li", { className: `cs-conversationRow${isCurrent ? " cs-conversationRow--current" : ""}`, children: renamingConversationId === conversation.id ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                  "form",
+                  {
+                    className: "cs-conversationRename",
+                    onSubmit: (event) => {
+                      void saveConversationName(conversation, event);
+                    },
+                    "aria-label": "\u91CD\u547D\u540D\u5BF9\u8BDD",
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                        TextInput,
+                        {
+                          className: "cs-conversationRenameInput",
+                          value: renameValue,
+                          onChange: (event) => setRenameValue(event.target.value),
+                          maxLength: 60,
+                          "aria-label": "\u5BF9\u8BDD\u6807\u9898",
+                          disabled: busyConversation,
+                          autoFocus: true
+                        }
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { type: "submit", size: "sm", variant: "primary", loading: conversationBusyId === conversation.id, disabled: busyConversation || !renameValue.trim(), children: "\u4FDD\u5B58" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                        Button,
+                        {
+                          size: "sm",
+                          variant: "quiet",
+                          onClick: () => {
+                            setRenamingConversationId("");
+                            setRenameValue("");
+                          },
+                          disabled: busyConversation,
+                          children: "\u53D6\u6D88"
+                        }
+                      )
+                    ]
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "cs-conversationOpen",
+                      onClick: () => {
+                        void selectConversation(conversation);
+                      },
+                      disabled: busyConversation,
+                      "aria-current": isCurrent ? "true" : void 0,
+                      title: isCurrent ? "\u5F53\u524D\u5BF9\u8BDD" : `\u5207\u6362\u5230\u300C${conversation.title}\u300D`,
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-conversationName", children: conversation.title }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-conversationMeta", children: [
+                          isCurrent ? "\u5F53\u524D\u5BF9\u8BDD" : conversation.sessionId ? "\u5DF2\u5F00\u59CB" : "\u5C1A\u672A\u53D1\u9001",
+                          activeWork ? " \xB7 \u6709\u5F85\u5904\u7406\u4EFB\u52A1" : "",
+                          " \xB7 ",
+                          relativeTime(conversation.lastActiveAt)
+                        ] })
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-conversationRowActions", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      IconButton,
+                      {
+                        icon: "edit",
+                        iconSize: 14,
+                        label: `\u91CD\u547D\u540D\u5BF9\u8BDD\uFF1A${conversation.title}`,
+                        title: "\u91CD\u547D\u540D",
+                        onClick: () => beginRenameConversation(conversation),
+                        disabled: busyConversation
+                      }
+                    ),
+                    conversationFilter === "archived" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                        IconButton,
+                        {
+                          icon: "refresh",
+                          iconSize: 14,
+                          label: `\u6062\u590D\u5BF9\u8BDD\uFF1A${conversation.title}`,
+                          title: "\u6062\u590D\u5230\u8FDB\u884C\u4E2D",
+                          onClick: () => {
+                            void restoreConversation(conversation);
+                          },
+                          disabled: busyConversation
+                        }
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                        IconButton,
+                        {
+                          icon: "trash",
+                          tone: "danger",
+                          iconSize: 14,
+                          label: `\u5220\u9664\u5BF9\u8BDD\uFF1A${conversation.title}`,
+                          title: deleteTitle,
+                          onClick: () => setDeleteConversationTarget(conversation),
+                          disabled: busyConversation || hasHistory
+                        }
+                      )
+                    ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      IconButton,
+                      {
+                        icon: "archive",
+                        iconSize: 14,
+                        label: `\u5F52\u6863\u5BF9\u8BDD\uFF1A${conversation.title}`,
+                        title: archiveTitle,
+                        onClick: () => {
+                          void archiveConversation(conversation);
+                        },
+                        disabled: busyConversation || activeWork || isCurrent && chat.running
+                      }
+                    )
+                  ] })
+                ] }) }, conversation.id);
+              }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                EmptyState,
+                {
+                  inline: true,
+                  icon: conversationFilter === "archived" ? "archive" : "sparkle",
+                  title: conversationFilter === "archived" ? "\u6CA1\u6709\u5DF2\u5F52\u6863\u7684\u5BF9\u8BDD" : "\u8FD8\u6CA1\u6709\u4E3B Bot \u5BF9\u8BDD",
+                  description: conversationFilter === "archived" ? "\u5F52\u6863\u7684\u5BF9\u8BDD\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\uFF0C\u53EF\u6062\u590D\u6216\u6E05\u7406\u7A7A\u8349\u7A3F\u3002" : "\u70B9\u300C\u65B0\u5BF9\u8BDD\u300D\uFF0C\u6216\u5728\u8F93\u5165\u6846\u53D1\u9001\u7B2C\u4E00\u6761\u6D88\u606F\u5F00\u59CB\u3002"
+                }
+              )
+            ] }) : null,
+            deleteConversationTarget ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              ConfirmDialog,
+              {
+                title: "\u5220\u9664\u8FD9\u6BB5\u5BF9\u8BDD\uFF1F",
+                message: `\u5C06\u5220\u9664\u300C${deleteConversationTarget.title}\u300D\u7684\u96D5\u9F99\u9601\u5BF9\u8BDD\u8BB0\u5F55\uFF1BDSH \u539F\u751F\u4F1A\u8BDD\u4E0D\u4F1A\u88AB\u5220\u9664\u3002\u5DF2\u6709\u4EFB\u52A1\u8BB0\u5F55\u7684\u5BF9\u8BDD\u53EA\u80FD\u5F52\u6863\uFF0C\u4E0D\u80FD\u5220\u9664\u3002`,
+                confirmLabel: "\u5220\u9664\u5BF9\u8BDD",
+                busy: conversationBusyId === deleteConversationTarget.id,
+                onCancel: () => setDeleteConversationTarget(null),
+                onConfirm: () => {
+                  void deleteConversation();
+                }
               }
             ) : null,
             briefPreviewCreation?.brief ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
@@ -8764,7 +9113,7 @@
           ] }, job.id)) });
         }
         function MainPage({ snapshot, runAction, onOpenSession, busy = false }) {
-          const mainBot = snapshot.mainBot;
+          const mainBot = snapshot.mainConversations.find((item) => item.id === snapshot.activeMainConversationId) ?? null;
           const jobs = snapshot.jobs ?? [];
           const approvals = snapshot.approvals ?? [];
           const pendingApprovals = approvals.filter((approval) => approval.status === "pending");
@@ -8777,7 +9126,7 @@
             setStarting(true);
             try {
               const response = await runAction("main.start");
-              const sessionId = response?.result?.sessionId ?? response?.snapshot?.mainBot?.sessionId;
+              const sessionId = response?.result?.sessionId ?? response?.snapshot?.mainConversations?.find((item) => item.id === response?.snapshot?.activeMainConversationId)?.sessionId;
               if (typeof sessionId === "string") await onOpenSession(sessionId);
             } finally {
               setStarting(false);
@@ -11093,9 +11442,25 @@
       .cs-shell .cs-createHeading { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
       .cs-shell .cs-createTitle { margin: 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 24px; font-weight: 400; line-height: 1.15; letter-spacing: -.01em; }
       .cs-shell .cs-createScope { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .07em; white-space: nowrap; }
+      .cs-shell .cs-conversationCurrentTitle { min-width: 0; overflow: hidden; color: var(--cs-muted); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
       .cs-shell .cs-createTopActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
       .cs-shell .cs-createTopActions .cs-iconButton { width: 32px; height: 32px; border-radius: 9px; }
       .cs-shell .cs-topCount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--cs-warn) 15%, transparent); color: var(--cs-warn); font-size: 10.5px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+      /* v0.14 \u2014 multiple main Bot conversations: switcher and lifecycle panel */
+      .cs-shell .cs-conversationPanelHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+      .cs-shell .cs-conversationHint { margin: 12px 0 14px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.65; }
+      .cs-shell .cs-conversationList { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+      .cs-shell .cs-conversationRow { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px; border: 1px solid var(--cs-border); border-radius: 12px; background: color-mix(in srgb, var(--cs-surface) 90%, transparent); }
+      .cs-shell .cs-conversationRow--current { border-color: color-mix(in srgb, var(--cs-brand) 30%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 5%, var(--cs-surface)); }
+      .cs-shell .cs-conversationOpen { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 9px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      .cs-shell .cs-conversationOpen:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-brand) 6%, transparent); }
+      .cs-shell .cs-conversationOpen:disabled { cursor: default; opacity: .6; }
+      .cs-shell .cs-conversationName { max-width: 100%; overflow: hidden; color: var(--cs-text); font-size: 13.5px; font-weight: 600; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-conversationMeta { max-width: 100%; overflow: hidden; color: var(--cs-muted); font-size: 11px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-conversationRowActions { display: flex; flex: 0 0 auto; align-items: center; gap: 1px; }
+      .cs-shell .cs-conversationRowActions .cs-iconButton { width: 28px; height: 28px; border-radius: 8px; }
+      .cs-shell .cs-conversationRename { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 4px; }
+      .cs-shell .cs-conversationRenameInput { flex: 1 1 150px; min-width: 0; height: 32px; }
       .cs-shell .cs-createStage { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
       .cs-shell .cs-createStage--review { overflow-y: auto; padding: 4px 32px 32px; }
       .cs-shell .cs-briefArea--full { width: 100%; max-width: 1100px; margin: 0 auto; }
@@ -11282,6 +11647,7 @@
       @media (max-width: 760px) {
         .cs-shell .cs-createTop { flex-wrap: wrap; padding: 12px 16px 8px; }
         .cs-shell .cs-createTitle { font-size: 21px; }
+        .cs-shell .cs-conversationCurrentTitle { max-width: 160px; }
         .cs-shell .cs-mainChat { min-height: 0; }
         .cs-shell .cs-mainChatLog { padding: 16px 16px 8px; }
         .cs-shell .cs-mainChatLog--status { padding: 0 calc(16px + var(--cs-chat-scrollbar)); }
@@ -11348,11 +11714,11 @@
           throw new Error("\u5DE5\u4F5C\u533A\u8FD4\u56DE\u7684\u6570\u636E\u4E3A\u7A7A\uFF0C\u8BF7\u91CD\u65B0\u52A0\u8F7D\u3002");
         }
         const data = value;
-        const arrays = ["roles", "skills", "channels", "creations", "jobs", "approvals"];
+        const arrays = ["roles", "skills", "channels", "creations", "mainConversations", "jobs", "approvals"];
         if (arrays.some((key) => !Array.isArray(data[key]))) {
           throw new Error("\u5DE5\u4F5C\u533A\u6570\u636E\u683C\u5F0F\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u91CD\u65B0\u52A0\u8F7D\uFF1B\u5982\u679C\u4ECD\u5931\u8D25\uFF0C\u8BF7\u91CD\u8F7D\u9875\u9762\u6216\u66F4\u65B0\u96D5\u9F99\u9601\u3002");
         }
-        if (!("mainBot" in data) || data.mainBot !== null && (typeof data.mainBot !== "object" || Array.isArray(data.mainBot))) {
+        if (!("activeMainConversationId" in data) || data.activeMainConversationId !== null && typeof data.activeMainConversationId !== "string") {
           throw new Error("\u5DE5\u4F5C\u533A\u6570\u636E\u683C\u5F0F\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u91CD\u65B0\u52A0\u8F7D\uFF1B\u5982\u679C\u4ECD\u5931\u8D25\uFF0C\u8BF7\u91CD\u8F7D\u9875\u9762\u6216\u66F4\u65B0\u96D5\u9F99\u9601\u3002");
         }
         if (!("creationDraft" in data) || data.creationDraft !== null && (typeof data.creationDraft !== "object" || Array.isArray(data.creationDraft))) {

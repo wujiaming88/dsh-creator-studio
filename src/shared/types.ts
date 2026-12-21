@@ -130,6 +130,8 @@ export interface CreationAttachment {
   mediaType: string;
   uploadBytes: number;
   createdAt: string;
+  /** Pending composer attachments stay with the main conversation they were added to. */
+  conversationId?: string;
   image?: CreationImageRef;
   file?: CreationFileRef;
 }
@@ -258,18 +260,29 @@ export interface MainApproval {
   contentDigest: string;
   createdAt: string;
   decidedAt?: string;
+  /** The main conversation whose task produced this approval card. */
+  mainSessionId: string;
   creationId?: string;
   skillId?: string;
   jobId?: string;
 }
 
-export interface MainBotState {
+/**
+ * One persistent main-Bot conversation. `sessionId` stays empty while the
+ * conversation is only a local draft and gets its DSH session on first send.
+ */
+export interface MainConversation {
+  id: string;
+  title: string;
+  titleEdited: boolean;
   sessionId: string;
   agentPreset: string | null;
   /** null follows DSH's current default model; a route only affects the main Bot. */
   model: TextModelSelection | null;
   createdAt: string;
   updatedAt: string;
+  lastActiveAt: string;
+  archivedAt?: string;
 }
 
 export interface StudioData {
@@ -277,7 +290,8 @@ export interface StudioData {
   skills: Skill[];
   channels: ChannelPack[];
   creations: CreationRecord[];
-  mainBot: MainBotState | null;
+  mainConversations: MainConversation[];
+  activeMainConversationId: string | null;
   jobs: MainJob[];
   approvals: MainApproval[];
   /** Latest saved composer draft (idea, selection and attachments). */

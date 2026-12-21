@@ -1,0 +1,46 @@
+{
+  "version": "0.14.0",
+  "evidenceStage": "candidate（v0.14.0 候选包 1 真实窗口；尚非官方包最终证据）",
+  "capturedOn": "2026-12-21 20:19–20:23 Asia/Shanghai（真实 DSH 窗口，v0.14.0 候选包 1，全新合成验收库）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1512×874 点窗口（CUA 2693×1557，裁剪后 2193×1557）",
+  "crop": "三张均来自同一个 1512×874 点真实窗口：原始 CUA 2693×1557，裁掉左侧 DSH 外部侧栏 (500,0,2693,1557) 后为 2193×1557 PNG，不拉伸。",
+  "candidateTarball": ".releases/_tmp/v0140-candidate1/wujiaming88-dsh-creator-studio-0.14.0.tgz",
+  "candidateSha256": "63afa2c1b433bc4acd682f25c816082cbc842b8104a7d197809df577f0f0bf60",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取 v0.14.0 候选包 1 的三个合成状态，并用 read_image 复核裁剪图；图内只含雕龙阁区域与公开合成验收文本，不含 DSH 外部侧栏私人会话名、账号或真实用户内容。",
+  "evidenceNote": "按用户决定不做 v1→v2 历史数据迁移：安装 v0.14.0 候选包 1 前，将旧 Studio 数据目录备份到 /tmp/cs-v0140-verification/live-before 与 live-before.db，然后清空 ~/.dsh/creator-studio；重新打开插件后自动 seed 新的 SQLite user_version=2 数据库（8 张表、4 Bot / 10 Skill / 3 平台、0 个旧创作、0 条主对话）。在真实 1512×874 点 DSH Desktop 窗口内点「新对话」创建首条对话，真实发送「请只回复：收到。这是第一段合成验收上下文。」并收到「收到。」；再点「新对话」创建第二条、真实发送「请只回复：收到。这是第二段独立验收上下文。」并收到「收到。」；两条均通过 Drawer 的 inline 重命名改为合成标题，再创建第三条空草稿并改名。Drawer 进行中列表、切换第二条对话后显示其独立标题与第二段消息、归档两条并插入一条合成 completed job 后的已归档列表（有历史者删除按钮禁用、空草稿可恢复/删除）均以真实窗口复核；随后实际点恢复、切回第一条对话看到第一段消息，并在 ConfirmDialog 点「删除对话」清理空草稿，列表回到「没有已归档的对话」。已归档截图中「合成验收 · 选题会」的禁用删除按钮来自临时合成 job 行（job_v014_synthetic_history，仅用于验证只能归档不能删除）；未使用真实用户内容。此轮为候选阶段验证；正式证据待 v0.14.0 tag 的官方包安装后重拍并回填 official* 字段。",
+  "screenshots": [
+    {
+      "file": "v014-create-conversations.png",
+      "page": "创作 · 主 Bot 对话 Drawer（进行中）",
+      "state": "v0.14.0 候选包 1，1512×874 点窗口：「进行中 3」Tab 选中；当前对话为「合成验收 · 新选题草稿」（尚未发送，顶部标题同步）；另有两条已开始的对话「合成验收 · 脚本改写」「合成验收 · 选题会」。每行有行主体切换按钮、重命名（edit）、归档（archive）图标；顶部语境为「创作 · 主 Bot 合成验收 · 新选题草稿」与共享「新对话 / 对话 / 工作台」入口。",
+      "fixture": "v0.14.0 候选包 1 + 全新 v2 seed 库；两条真实发送的合成对话（各自独立 DSH session 与消息）+ 一条空草稿；三条均由真实窗口「新对话」与 inline 重命名产生，未用 SQLite 改标题。",
+      "contentReview": "Drawer 460px、浅纸底、墨绿当前 Tab 与当前行浅品牌边；三条对话标题完整可读且当前对话有文字「当前对话」与浅品牌底，非只靠颜色；每行右侧重命名 / 归档为可达的图标按钮并保留含标题的 aria-label 与 title；「新对话」保留 plus 图标 + 文字；背景中的顶栏标题、新对话与对话文字入口清晰；不含 DSH 外部侧栏或真实内容。",
+      "sha256": "030354099c29917fee506a9c2446e87de2a130d1ed3ae596b302fc22edb31de6",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v014-create-conversation-archive.png",
+      "page": "创作 · 主 Bot 对话 Drawer（已归档）",
+      "state": "v0.14.0 候选包 1，1512×874 点窗口：「已归档 2」Tab 选中，两行「合成验收 · 新选题草稿」（尚未发送）与「合成验收 · 选题会」（已开始 · 2 分钟前）。两行均有重命名、恢复、删除图标；空草稿的删除为可用的 danger 色，已有合成任务记录的那一行删除按钮禁用并更淡；顶部「进行中 1」与背景当前对话「合成验收 · 脚本改写」」。",
+      "fixture": "v0.14.0 候选包 1 + 全新 v2 seed 库；两条真实合成对话经 UI 归档，其中「合成验收 · 选题会」在插件停用后由 SQLite DML 插入一条 completed 合成 job（job_v014_synthetic_history，main_session_id 指向该对话）再启用插件；只用于复核已有任务记录的对话只能归档不能删除。",
+      "contentReview": "已归档 Tab 的墨绿选中态与计数清楚；两行均显示恢复与删除图标，已有任务记录的第二行删除图标为明显 disabled 灰阶（对应 title「这段对话已有任务记录，只能归档，不能删除。」），空草稿第一行删除仍为可点击的 danger 陶土色；背景展示当前进行中对话的标题与「主 Bot 收到。」消息，说明归档不会切换 / 删除其他对话的上下文。",
+      "sha256": "1d6013f57b0735005059b8a78ec2f11d5c83acc6fe8c850f718e419c0476345c",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v014-create-conversation-switch.png",
+      "page": "创作 · 切换后的独立主 Bot 上下文",
+      "state": "v0.14.0 候选包 1，1512×874 点窗口：从对话 Drawer 选择「合成验收 · 脚本改写」后 Drawer 关闭；顶栏当前标题为「合成验收 · 脚本改写」，消息区仅显示第二段合成用户消息「请只回复：收到。这是第二段独立验收上下文。」及主 Bot 回复「收到。」，而非另一条对话的第一段消息；composer 为空并可继续发送。",
+      "fixture": "v0.14.0 候选包 1 + 全新 v2 seed 库；两条真实发送的合成对话各自有独立 DSH session；本图是在 Drawer 中点选第二条后截取，未通过 SQL 改消息或标题。",
+      "contentReview": "切换后顶栏标题与唯一 composer 对齐正常；当前消息内容只属于该对话，和第一张当前空草稿、归档截图背景的「脚本改写」一致，证明切换会重绑消息流而非复用同一上下文；新对话 / 对话 / 工作台 / 在 DSH 中打开入口均可用，封面不含 DSH 外部侧栏或真实用户内容。消息内容为合成验收文本。",
+      "sha256": "13783b0463dab4618a6e9428eb2534fc8c3beeeda04aff17f8218dd18bc79b6e",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

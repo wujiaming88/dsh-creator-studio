@@ -19849,6 +19849,7 @@ var creationAttachmentSchema = external_exports.object({
   mediaType: external_exports.string(),
   uploadBytes: external_exports.number().nonnegative("\u4E0D\u80FD\u4E3A\u8D1F\u6570"),
   createdAt: external_exports.string(),
+  conversationId: external_exports.string().optional(),
   image: creationImageRefSchema.optional(),
   file: creationFileRefSchema.optional()
 }).superRefine((attachment, ctx) => {
@@ -19932,18 +19933,24 @@ var mainApprovalSchema = external_exports.object({
   contentDigest: external_exports.string().regex(/^[a-f0-9]{64}$/, "contentDigest \u5FC5\u987B\u662F 64 \u4F4D\u5C0F\u5199\u5341\u516D\u8FDB\u5236"),
   createdAt: external_exports.string(),
   decidedAt: external_exports.string().optional(),
+  mainSessionId: external_exports.string().min(1, "\u4E0D\u80FD\u4E3A\u7A7A"),
   creationId: external_exports.string().optional(),
   skillId: external_exports.string().optional(),
   jobId: external_exports.string().optional()
 });
-var mainBotStateSchema = external_exports.object({
+var mainConversationSchema = external_exports.object({
+  id: external_exports.string().min(1, "\u4E0D\u80FD\u4E3A\u7A7A"),
+  title: external_exports.string().trim().min(1, "\u5BF9\u8BDD\u6807\u9898\u4E0D\u80FD\u4E3A\u7A7A").max(60, "\u5BF9\u8BDD\u6807\u9898\u6700\u591A 60 \u4E2A\u5B57\u7B26"),
+  titleEdited: external_exports.boolean(),
   // Empty only before the first main-session launch: the model can be picked
   // in the composer first, like DSH's native composer, without creating a session.
   sessionId: external_exports.string(),
   agentPreset: external_exports.string().nullable(),
   model: textModelSelectionSchema.nullable(),
   createdAt: external_exports.string(),
-  updatedAt: external_exports.string()
+  updatedAt: external_exports.string(),
+  lastActiveAt: external_exports.string(),
+  archivedAt: external_exports.string().optional()
 });
 var creationArtifactSchema = external_exports.object({
   path: external_exports.string().min(1),
@@ -19958,7 +19965,8 @@ var studioDataSchema = external_exports.object({
   skills: external_exports.array(skillSchema),
   channels: external_exports.array(channelPackSchema),
   creations: external_exports.array(creationRecordSchema),
-  mainBot: mainBotStateSchema.nullable(),
+  mainConversations: external_exports.array(mainConversationSchema),
+  activeMainConversationId: external_exports.string().nullable(),
   jobs: external_exports.array(mainJobSchema),
   approvals: external_exports.array(mainApprovalSchema),
   creationDraft: creationDraftSchema.nullable(),
@@ -19966,6 +19974,29 @@ var studioDataSchema = external_exports.object({
   executionCatalog: executionCatalogSchema.optional(),
   /** 仅 snapshot 携带的运行时交付物索引；文件不写入数据库。 */
   artifacts: external_exports.record(external_exports.string(), external_exports.array(creationArtifactSchema)).optional()
+}).superRefine((data, ctx) => {
+  const ids = /* @__PURE__ */ new Set();
+  const sessions = /* @__PURE__ */ new Set();
+  for (const [index, conversation] of data.mainConversations.entries()) {
+    if (ids.has(conversation.id)) {
+      ctx.addIssue({ code: "custom", path: ["mainConversations", index, "id"], message: "\u4E3B Bot \u5BF9\u8BDD id \u91CD\u590D" });
+    }
+    ids.add(conversation.id);
+    if (conversation.sessionId) {
+      if (sessions.has(conversation.sessionId)) {
+        ctx.addIssue({ code: "custom", path: ["mainConversations", index, "sessionId"], message: "\u4E3B Bot \u4F1A\u8BDD\u91CD\u590D\u5F52\u5C5E\u591A\u4E2A\u5BF9\u8BDD" });
+      }
+      sessions.add(conversation.sessionId);
+    }
+  }
+  if (data.activeMainConversationId !== null) {
+    const active = data.mainConversations.find((conversation) => conversation.id === data.activeMainConversationId);
+    if (!active) {
+      ctx.addIssue({ code: "custom", path: ["activeMainConversationId"], message: "\u5F53\u524D\u4E3B Bot \u5BF9\u8BDD\u4E0D\u5B58\u5728" });
+    } else if (active.archivedAt) {
+      ctx.addIssue({ code: "custom", path: ["activeMainConversationId"], message: "\u5DF2\u5F52\u6863\u7684\u5BF9\u8BDD\u4E0D\u80FD\u4F5C\u4E3A\u5F53\u524D\u5BF9\u8BDD" });
+    }
+  }
 });
 var actionRequestSchema = external_exports.object({
   type: external_exports.string().trim().min(1, "\u4E0D\u80FD\u4E3A\u7A7A"),
@@ -21506,7 +21537,8 @@ function createSeedData(now, _makeId) {
     skills: [...builtinSkills(now), ...builtinGenerationSkills(now)],
     channels: builtinChannels(now),
     creations: [],
-    mainBot: null,
+    mainConversations: [],
+    activeMainConversationId: null,
     jobs: [],
     approvals: [],
     creationDraft: null
@@ -27000,13 +27032,19 @@ var creationDrafts = sqliteTable("creation_drafts", {
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull()
 });
-var mainBot = sqliteTable("main_bot", {
-  id: integer2("id").primaryKey(),
+var mainConversations = sqliteTable("main_conversations", {
+  id: text("id").primaryKey(),
+  ordinal: integer2("ordinal").notNull(),
+  title: text("title").notNull(),
+  titleEdited: integer2("title_edited", { mode: "boolean" }).notNull(),
+  active: integer2("active", { mode: "boolean" }).notNull(),
   sessionId: text("session_id").notNull(),
   agentPreset: text("agent_preset"),
   model: text("model", { mode: "json" }).$type(),
+  archivedAt: text("archived_at"),
   createdAt: text("created_at").notNull(),
-  updatedAt: text("updated_at").notNull()
+  updatedAt: text("updated_at").notNull(),
+  lastActiveAt: text("last_active_at").notNull()
 });
 var mainJobs = sqliteTable("main_jobs", {
   id: text("id").primaryKey(),
@@ -27039,15 +27077,31 @@ var mainApprovals = sqliteTable("main_approvals", {
   contentDigest: text("content_digest").notNull(),
   createdAt: text("created_at").notNull(),
   decidedAt: text("decided_at"),
+  mainSessionId: text("main_session_id").notNull(),
   creationId: text("creation_id"),
   skillId: text("skill_id"),
   jobId: text("job_id")
 });
-var studioSchema = { bots, skills, channels, creations, creationDrafts, mainBot, mainJobs, mainApprovals };
+var studioSchema = { bots, skills, channels, creations, creationDrafts, mainConversations, mainJobs, mainApprovals };
 
 // src/host/db/studio-db.ts
-var STUDIO_SCHEMA_VERSION = 1;
+var STUDIO_SCHEMA_VERSION = 2;
 var STUDIO_DB_FILENAME = "studio.db";
+var MAIN_CONVERSATIONS_DDL = `
+CREATE TABLE IF NOT EXISTS main_conversations (
+  id TEXT PRIMARY KEY,
+  ordinal INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  title_edited INTEGER NOT NULL,
+  active INTEGER NOT NULL,
+  session_id TEXT NOT NULL,
+  agent_preset TEXT,
+  model TEXT,
+  archived_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  last_active_at TEXT NOT NULL
+);`;
 var INITIAL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS bots (
   id TEXT PRIMARY KEY,
@@ -27116,14 +27170,7 @@ CREATE TABLE IF NOT EXISTS creation_drafts (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS main_bot (
-  id INTEGER PRIMARY KEY,
-  session_id TEXT NOT NULL,
-  agent_preset TEXT,
-  model TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
+${MAIN_CONVERSATIONS_DDL}
 CREATE TABLE IF NOT EXISTS main_jobs (
   id TEXT PRIMARY KEY,
   ordinal INTEGER NOT NULL,
@@ -27155,6 +27202,7 @@ CREATE TABLE IF NOT EXISTS main_approvals (
   content_digest TEXT NOT NULL,
   created_at TEXT NOT NULL,
   decided_at TEXT,
+  main_session_id TEXT NOT NULL,
   creation_id TEXT,
   skill_id TEXT,
   job_id TEXT
@@ -27195,7 +27243,7 @@ var StudioDatabase = class {
     const tables = new Set(
       this.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((row) => row.name)
     );
-    for (const name2 of ["bots", "skills", "channels", "creations", "main_jobs", "main_approvals"]) {
+    for (const name2 of ["bots", "skills", "channels", "creations", "main_conversations", "main_jobs", "main_approvals"]) {
       if (!tables.has(name2)) throw new Error(`\u672C\u5730\u6570\u636E\u5E93\u7F3A\u5C11\u6570\u636E\u8868\uFF1A${name2}`);
     }
   }
@@ -27205,7 +27253,9 @@ var StudioDatabase = class {
     const channelRows = this.db.select().from(channels).orderBy(asc(channels.ordinal)).all();
     const creationRows = this.db.select().from(creations).orderBy(asc(creations.ordinal)).all();
     const draftRow = this.db.select().from(creationDrafts).all()[0];
-    const mainBotRow = this.db.select().from(mainBot).all()[0];
+    const conversationRows = this.db.select().from(mainConversations).orderBy(asc(mainConversations.ordinal)).all();
+    const activeConversationRows = conversationRows.filter((row) => row.active);
+    if (activeConversationRows.length > 1) throw new Error("\u672C\u5730\u6570\u636E\u5E93\u5B58\u5728\u591A\u4E2A\u5F53\u524D\u4E3B Bot \u5BF9\u8BDD");
     const jobRows = this.db.select().from(mainJobs).orderBy(asc(mainJobs.ordinal)).all();
     const approvalRows = this.db.select().from(mainApprovals).orderBy(asc(mainApprovals.ordinal)).all();
     const roles = roleRows.map((row) => ({
@@ -27270,13 +27320,19 @@ var StudioDatabase = class {
       createdAt: draftRow.createdAt,
       updatedAt: draftRow.updatedAt
     } : null;
-    const state = mainBotRow ? {
-      sessionId: mainBotRow.sessionId,
-      agentPreset: mainBotRow.agentPreset,
-      model: mainBotRow.model ?? null,
-      createdAt: mainBotRow.createdAt,
-      updatedAt: mainBotRow.updatedAt
-    } : null;
+    const conversationList = conversationRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      titleEdited: row.titleEdited,
+      sessionId: row.sessionId,
+      agentPreset: row.agentPreset,
+      model: row.model ?? null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      lastActiveAt: row.lastActiveAt,
+      ...row.archivedAt !== null ? { archivedAt: row.archivedAt } : {}
+    }));
+    const activeMainConversationId = activeConversationRows[0]?.id ?? null;
     const jobList = jobRows.map((row) => ({
       id: row.id,
       kind: row.kind,
@@ -27306,6 +27362,7 @@ var StudioDatabase = class {
       contentDigest: row.contentDigest,
       createdAt: row.createdAt,
       ...row.decidedAt !== null ? { decidedAt: row.decidedAt } : {},
+      mainSessionId: row.mainSessionId,
       ...row.creationId !== null ? { creationId: row.creationId } : {},
       ...row.skillId !== null ? { skillId: row.skillId } : {},
       ...row.jobId !== null ? { jobId: row.jobId } : {}
@@ -27315,7 +27372,8 @@ var StudioDatabase = class {
       skills: skillList,
       channels: channelList,
       creations: creationList,
-      mainBot: state,
+      mainConversations: conversationList,
+      activeMainConversationId,
       jobs: jobList,
       approvals: approvalList,
       creationDraft: draft
@@ -27329,7 +27387,7 @@ var StudioDatabase = class {
       tx.delete(channels).run();
       tx.delete(creations).run();
       tx.delete(creationDrafts).run();
-      tx.delete(mainBot).run();
+      tx.delete(mainConversations).run();
       tx.delete(mainJobs).run();
       tx.delete(mainApprovals).run();
       if (data.roles.length) {
@@ -27409,15 +27467,21 @@ var StudioDatabase = class {
           updatedAt: data.creationDraft.updatedAt
         }).run();
       }
-      if (data.mainBot) {
-        tx.insert(mainBot).values({
-          id: 1,
-          sessionId: data.mainBot.sessionId,
-          agentPreset: data.mainBot.agentPreset,
-          model: data.mainBot.model,
-          createdAt: data.mainBot.createdAt,
-          updatedAt: data.mainBot.updatedAt
-        }).run();
+      if (data.mainConversations.length) {
+        tx.insert(mainConversations).values(data.mainConversations.map((conversation, ordinal) => ({
+          id: conversation.id,
+          ordinal,
+          title: conversation.title,
+          titleEdited: conversation.titleEdited,
+          active: conversation.id === data.activeMainConversationId,
+          sessionId: conversation.sessionId,
+          agentPreset: conversation.agentPreset,
+          model: conversation.model,
+          archivedAt: conversation.archivedAt ?? null,
+          createdAt: conversation.createdAt,
+          updatedAt: conversation.updatedAt,
+          lastActiveAt: conversation.lastActiveAt
+        }))).run();
       }
       if (data.jobs.length) {
         tx.insert(mainJobs).values(data.jobs.map((job, ordinal) => ({
@@ -27453,6 +27517,7 @@ var StudioDatabase = class {
           contentDigest: approval.contentDigest,
           createdAt: approval.createdAt,
           decidedAt: approval.decidedAt ?? null,
+          mainSessionId: approval.mainSessionId,
           creationId: approval.creationId ?? null,
           skillId: approval.skillId ?? null,
           jobId: approval.jobId ?? null
@@ -27519,6 +27584,12 @@ var actionPayloadSchemas = {
   "creation.delete": external_exports.looseObject({ creationId: text2 }),
   "creation.reuse": external_exports.looseObject({ creationId: text2 }),
   "model.catalog": external_exports.looseObject({}),
+  "main.conversation.create": external_exports.looseObject({}),
+  "main.conversation.select": external_exports.looseObject({ conversationId: text2 }),
+  "main.conversation.rename": external_exports.looseObject({ conversationId: text2, title: text2 }),
+  "main.conversation.archive": external_exports.looseObject({ conversationId: text2 }),
+  "main.conversation.restore": external_exports.looseObject({ conversationId: text2 }),
+  "main.conversation.delete": external_exports.looseObject({ conversationId: text2 }),
   "main.start": external_exports.looseObject({}),
   "main.chat": external_exports.looseObject({ text: external_exports.string(), attachmentIds: textList }),
   "main.model.save": external_exports.looseObject({ model: external_exports.unknown().optional() }),
@@ -27970,6 +28041,14 @@ var StudioEngine = class {
       ...clone2(data),
       executionCatalog: await this.executionCatalog()
     };
+    if (view.creationDraft) {
+      const visible = view.creationDraft.attachments.filter(
+        (attachment) => (attachment.conversationId ?? null) === (view.activeMainConversationId ?? null)
+      );
+      if (visible.length !== view.creationDraft.attachments.length) {
+        view.creationDraft = { ...view.creationDraft, attachments: visible };
+      }
+    }
     if (Object.keys(artifacts).length) view.artifacts = artifacts;
     return view;
   }
@@ -28025,19 +28104,23 @@ var StudioEngine = class {
       const notices = this.notices;
       this.notices = [];
       const snapshot = await this.view(next);
-      for (const text4 of notices) await this.deliverMainNotice(text4);
+      for (const notice of notices) await this.deliverMainNotice(next, notice);
       return { snapshot, result: result === void 0 ? null : result };
     });
   }
-  notifyMain(text4) {
-    if (!this.data?.mainBot) return;
-    this.notices.push(text4);
+  /**
+   * Queue a main-Bot event for the conversation that owns the task. Notices
+   * never drift to whichever conversation happens to be active in the UI.
+   */
+  notifyMain(text4, mainSessionId) {
+    this.notices.push({ text: text4, mainSessionId });
   }
-  async deliverMainNotice(text4) {
-    const sessionId = this.data?.mainBot?.sessionId;
-    if (!sessionId || typeof this.agentSessions?.followup !== "function") return;
+  async deliverMainNotice(data, notice) {
+    const conversation = data.mainConversations.find((item) => item.sessionId === notice.mainSessionId);
+    if (!conversation || conversation.archivedAt) return;
+    if (typeof this.agentSessions?.followup !== "function") return;
     try {
-      await this.agentSessions.followup(sessionId, `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6] ${text4}`);
+      await this.agentSessions.followup(conversation.sessionId, `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6] ${notice.text}`);
     } catch {
     }
   }
@@ -28115,6 +28198,18 @@ var StudioEngine = class {
         return this.mainChat(data, payload);
       case "main.model.save":
         return this.saveMainModel(data, payload);
+      case "main.conversation.create":
+        return this.createMainConversationAction(data);
+      case "main.conversation.select":
+        return this.selectMainConversation(data, payload);
+      case "main.conversation.rename":
+        return this.renameMainConversation(data, payload);
+      case "main.conversation.archive":
+        return this.archiveMainConversation(data, payload);
+      case "main.conversation.restore":
+        return this.restoreMainConversation(data, payload);
+      case "main.conversation.delete":
+        return this.deleteMainConversation(data, payload);
       case "main.task.start":
         return this.mainTaskStart(data, payload);
       case "main.task.revise":
@@ -28172,7 +28267,13 @@ var StudioEngine = class {
     return { draft: clone2(draft) };
   }
   clearDraft(data) {
-    data.creationDraft = null;
+    const draft = data.creationDraft;
+    if (!draft) return { cleared: true };
+    const activeId = data.activeMainConversationId;
+    const attachments = draft.attachments.filter(
+      (attachment) => Boolean(attachment.conversationId) && attachment.conversationId !== activeId
+    );
+    data.creationDraft = attachments.length ? { ...draft, idea: "", roleId: null, channelIds: [], attachments } : null;
     return { cleared: true };
   }
   /**
@@ -28194,7 +28295,10 @@ var StudioEngine = class {
     if (bytes.length > MAX_ATTACHMENT_BYTES) {
       throw new StudioError(`\u9644\u4EF6\u300C${name2}\u300D\u8D85\u8FC7\u5355\u4E2A ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
     }
-    const existingCount = data.creationDraft?.attachments.length ?? 0;
+    const conversationId = data.activeMainConversationId ?? void 0;
+    const existingCount = data.creationDraft?.attachments.filter(
+      (attachment2) => (attachment2.conversationId ?? null) === (conversationId ?? null)
+    ).length ?? 0;
     if (existingCount >= MAX_CREATION_ATTACHMENTS) {
       throw new StudioError(`\u6BCF\u6B21\u521B\u4F5C\u6700\u591A\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6\u3002`, "VALIDATION_ERROR");
     }
@@ -28210,6 +28314,7 @@ var StudioEngine = class {
           mediaType: ref.mediaType,
           uploadBytes: bytes.length,
           createdAt: now,
+          ...conversationId ? { conversationId } : {},
           image: clone2(ref)
         };
       } else {
@@ -28221,6 +28326,7 @@ var StudioEngine = class {
           mediaType,
           uploadBytes: bytes.length,
           createdAt: now,
+          ...conversationId ? { conversationId } : {},
           file: clone2(ref)
         };
       }
@@ -28245,6 +28351,9 @@ var StudioEngine = class {
     const draft = data.creationDraft;
     const attachment = draft?.attachments.find((item) => item.id === id);
     if (!draft || !attachment) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u9644\u4EF6\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if ((attachment.conversationId ?? null) !== (data.activeMainConversationId ?? null)) {
+      throw new StudioError("\u8FD9\u4E2A\u9644\u4EF6\u5C5E\u4E8E\u5176\u4ED6\u5BF9\u8BDD\uFF0C\u8BF7\u5207\u6362\u56DE\u539F\u5BF9\u8BDD\u540E\u79FB\u9664\u3002", "NOT_FOUND");
+    }
     draft.attachments = draft.attachments.filter((item) => item.id !== id);
     draft.updatedAt = this.now();
     if (!draft.idea.trim() && !draft.attachments.length) data.creationDraft = null;
@@ -28317,17 +28426,25 @@ var StudioEngine = class {
   reuseCreation(data, payload) {
     const creation = this.creationRecord(data, payload);
     const current = data.creationDraft;
-    if (current && (current.idea.trim() || current.attachments.length)) {
+    const activeId = data.activeMainConversationId;
+    const ownAttachments = (current?.attachments ?? []).filter(
+      (attachment) => (attachment.conversationId ?? null) === (activeId ?? null)
+    );
+    if (current && (current.idea.trim() || ownAttachments.length)) {
       throw new StudioError("\u5DF2\u6709\u8349\u7A3F\uFF0C\u8BF7\u5148\u6E05\u7A7A\u6216\u5F00\u59CB\u521B\u4F5C\uFF0C\u518D\u590D\u7528\u8FD9\u6761\u8BB0\u5F55\u3002", "INVALID_STATE");
     }
     const now = this.now();
     const roleId = data.roles.some((role) => role.id === creation.roleId) ? creation.roleId : null;
     const channelIds = creation.channelIds.filter((id) => data.channels.some((channel) => channel.id === id));
+    const otherAttachments = (current?.attachments ?? []).filter(
+      (attachment) => Boolean(attachment.conversationId) && attachment.conversationId !== activeId
+    );
+    const reusedAttachments = clone2(creation.attachments ?? []).map((attachment) => activeId ? { ...attachment, conversationId: activeId } : attachment);
     const draft = {
       idea: creation.idea,
       roleId,
       channelIds,
-      attachments: clone2(creation.attachments ?? []),
+      attachments: [...otherAttachments, ...reusedAttachments],
       createdAt: now,
       updatedAt: now
     };
@@ -28434,7 +28551,7 @@ var StudioEngine = class {
     this.supersedePendingPublish(data, skill.id, now);
     if (!fromMainApproval) {
       const job = data.jobs.find((item) => item.skillId === skill.id && (item.kind === "skill_authoring" || item.kind === "skill_iteration"));
-      if (job) this.notifyMain(`\u7528\u6237\u5DF2\u5728 Skill \u9875\u9762\u76F4\u63A5\u53D1\u5E03 Skill\u300C${skill.name}\u300D\u4E3A\u7A33\u5B9A v${nextVersion}\u3002\u8BF7\u77E5\u6089\uFF0C\u4E0D\u9700\u8981\u518D\u8BF7\u6C42\u786E\u8BA4\u3002`);
+      if (job) this.notifyMain(`\u7528\u6237\u5DF2\u5728 Skill \u9875\u9762\u76F4\u63A5\u53D1\u5E03 Skill\u300C${skill.name}\u300D\u4E3A\u7A33\u5B9A v${nextVersion}\u3002\u8BF7\u77E5\u6089\uFF0C\u4E0D\u9700\u8981\u518D\u8BF7\u6C42\u786E\u8BA4\u3002`, job.mainSessionId);
     }
     return { skillId: skill.id, version: nextVersion };
   }
@@ -28719,9 +28836,10 @@ ${content.trim()}
       ...selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}
     };
   }
-  /** Resolve the composer attachment pool; omitted ids inherit every pending attachment. */
-  draftAttachments(data, value) {
-    const pool = data.creationDraft?.attachments ?? [];
+  /** Resolve the attachment pool; main-Bot calls only see their own conversation's tray. */
+  draftAttachments(data, value, conversationId) {
+    const all = data.creationDraft?.attachments ?? [];
+    const pool = conversationId ? all.filter((attachment) => attachment.conversationId === conversationId) : all;
     const ids = value === void 0 ? pool.map((attachment) => attachment.id) : [...new Set(asStringArray(value))];
     return ids.map((id) => {
       const attachment = pool.find((item) => item.id === id);
@@ -28730,7 +28848,7 @@ ${content.trim()}
     });
   }
   /** Stage one: start a native DSH task-brief session from the user's idea. */
-  async startBrief(data, payload) {
+  async startBrief(data, payload, ownerConversationId) {
     const idea = clip(requiredText(payload.idea, "\u521B\u4F5C\u60F3\u6CD5"), 8e3);
     const roleId = requiredText(payload.roleId, "Bot");
     const role = data.roles.find((item) => item.id === roleId);
@@ -28742,7 +28860,7 @@ ${content.trim()}
       if (!channel) throw new StudioError("\u9009\u62E9\u7684\u5E73\u53F0\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
       return channel;
     });
-    const attachments = this.draftAttachments(data, payload.attachmentIds);
+    const attachments = this.draftAttachments(data, payload.attachmentIds, ownerConversationId);
     const sessions = this.sessionBridge();
     let result;
     try {
@@ -28776,7 +28894,8 @@ ${content.trim()}
     };
     data.creations.unshift(creation);
     data.creations = data.creations.slice(0, MAX_CREATIONS);
-    data.creationDraft = null;
+    if (ownerConversationId) this.consumeConversationDraft(data, ownerConversationId);
+    else data.creationDraft = null;
     return { creationId: creation.id, sessionId: creation.briefSessionId };
   }
   /** Tool-only write path: the task-brief Agent submits or updates its draft. */
@@ -28855,12 +28974,182 @@ ${content.trim()}
       throw new StudioError(`\u542F\u52A8 Skill \u521B\u4F5C\u4F1A\u8BDD\u5931\u8D25\uFF1A${error62.message}`, "MODEL_ERROR");
     }
   }
+  activeMainConversation(data) {
+    if (!data.activeMainConversationId) return void 0;
+    return data.mainConversations.find((item) => item.id === data.activeMainConversationId && !item.archivedAt);
+  }
+  mainConversation(data, id) {
+    const value = requiredText(id, "\u5BF9\u8BDD ID");
+    const conversation = data.mainConversations.find((item) => item.id === value);
+    if (!conversation) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u6BB5\u4E3B Bot \u5BF9\u8BDD\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    return conversation;
+  }
+  conversationByMainSession(data, sessionId) {
+    return data.mainConversations.find((item) => item.sessionId === sessionId);
+  }
+  conversationForAttachments(data, conversationId) {
+    return (data.creationDraft?.attachments ?? []).filter(
+      (attachment) => (attachment.conversationId ?? null) === conversationId
+    );
+  }
+  adoptUnownedAttachments(data, conversationId) {
+    const draft = data.creationDraft;
+    if (!draft) return;
+    let changed = false;
+    for (const attachment of draft.attachments) {
+      if (!attachment.conversationId) {
+        attachment.conversationId = conversationId;
+        changed = true;
+      }
+    }
+    if (changed) draft.updatedAt = this.now();
+  }
+  /** Remove only this conversation's pending attachments and legacy draft text. */
+  consumeConversationDraft(data, conversationId) {
+    const draft = data.creationDraft;
+    if (!draft) return;
+    const remaining = draft.attachments.filter(
+      (attachment) => (attachment.conversationId ?? null) !== conversationId
+    );
+    if (!draft.idea.trim() && !remaining.length) {
+      data.creationDraft = null;
+      return;
+    }
+    data.creationDraft = { ...draft, idea: "", roleId: null, channelIds: [], attachments: remaining };
+  }
+  nextConversationTitle(text4) {
+    return clip(text4.replace(/\s+/g, " ").trim() || "\u65B0\u5BF9\u8BDD", 32);
+  }
+  createMainConversation(data, options = {}) {
+    const now = this.now();
+    const hasExplicitModel = Object.prototype.hasOwnProperty.call(options, "model");
+    const conversation = {
+      id: this.makeId("conversation"),
+      title: options.title ?? "\u65B0\u5BF9\u8BDD",
+      titleEdited: false,
+      sessionId: options.sessionId ?? "",
+      agentPreset: options.agentPreset ?? null,
+      model: hasExplicitModel ? options.model ?? null : options.inheritModelFrom?.model ?? null,
+      createdAt: now,
+      updatedAt: now,
+      lastActiveAt: now
+    };
+    data.mainConversations.unshift(conversation);
+    data.activeMainConversationId = conversation.id;
+    return conversation;
+  }
+  ensureActiveConversation(data) {
+    const active = this.activeMainConversation(data);
+    if (active) return active;
+    return this.createMainConversation(data);
+  }
+  conversationHasJobs(data, conversation) {
+    return Boolean(conversation.sessionId) && data.jobs.some((job) => job.mainSessionId === conversation.sessionId);
+  }
+  approvalBelongsToConversation(data, approval, conversation) {
+    return Boolean(conversation.sessionId) && approval.mainSessionId === conversation.sessionId;
+  }
+  conversationHasActiveWork(data, conversation) {
+    if (conversation.sessionId && data.jobs.some(
+      (job) => job.mainSessionId === conversation.sessionId && job.status === "running"
+    )) return true;
+    return data.approvals.some(
+      (approval) => approval.status === "pending" && this.approvalBelongsToConversation(data, approval, conversation)
+    );
+  }
+  fallbackActiveConversation(data) {
+    const candidates = data.mainConversations.filter((item) => !item.archivedAt).sort((left, right) => right.lastActiveAt.localeCompare(left.lastActiveAt) || right.updatedAt.localeCompare(left.updatedAt));
+    return candidates[0]?.id ?? null;
+  }
+  requireConversation(data, payload) {
+    return this.mainConversation(data, payload.conversationId);
+  }
   assertMainCaller(data, value) {
     const sessionId = requiredText(value, "\u4E3B Bot \u4F1A\u8BDD");
-    if (!data.mainBot || data.mainBot.sessionId !== sessionId) {
+    const conversation = this.conversationByMainSession(data, sessionId);
+    if (!conversation || conversation.archivedAt) {
       throw new StudioError("\u53EA\u6709\u5F53\u524D\u96D5\u9F99\u9601\u4E3B Bot \u4F1A\u8BDD\u53EF\u4EE5\u6267\u884C\u8FD9\u4E2A\u64CD\u4F5C\u3002", "FORBIDDEN");
     }
     return sessionId;
+  }
+  createMainConversationAction(data) {
+    const active = this.activeMainConversation(data);
+    if (active && !active.sessionId && !this.conversationHasJobs(data, active)) {
+      return { conversationId: active.id, created: false };
+    }
+    const created = this.createMainConversation(data, { inheritModelFrom: active ?? null });
+    return { conversationId: created.id, created: true };
+  }
+  selectMainConversation(data, payload) {
+    const conversation = this.requireConversation(data, payload);
+    if (conversation.archivedAt) {
+      throw new StudioError("\u8FD9\u6BB5\u4E3B Bot \u5BF9\u8BDD\u5DF2\u5F52\u6863\uFF0C\u8BF7\u5148\u6062\u590D\u540E\u518D\u6253\u5F00\u3002", "INVALID_STATE");
+    }
+    data.activeMainConversationId = conversation.id;
+    this.adoptUnownedAttachments(data, conversation.id);
+    conversation.lastActiveAt = this.now();
+    return { conversationId: conversation.id };
+  }
+  renameMainConversation(data, payload) {
+    const conversation = this.requireConversation(data, payload);
+    const title = clip(requiredText(payload.title, "\u5BF9\u8BDD\u6807\u9898").replace(/\s+/g, " "), 60);
+    const now = this.now();
+    conversation.title = title;
+    conversation.titleEdited = true;
+    conversation.updatedAt = now;
+    conversation.lastActiveAt = now;
+    return { conversationId: conversation.id, title };
+  }
+  archiveMainConversation(data, payload) {
+    const conversation = this.requireConversation(data, payload);
+    if (conversation.archivedAt) {
+      return { conversationId: conversation.id, archivedAt: conversation.archivedAt };
+    }
+    if (this.conversationHasActiveWork(data, conversation)) {
+      throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u8FD8\u6709\u8FDB\u884C\u4E2D\u7684\u4EFB\u52A1\u6216\u5F85\u786E\u8BA4\u4E8B\u9879\uFF0C\u5904\u7406\u540E\u518D\u5F52\u6863\u3002", "INVALID_STATE");
+    }
+    const now = this.now();
+    conversation.archivedAt = now;
+    conversation.updatedAt = now;
+    if (data.activeMainConversationId === conversation.id) {
+      data.activeMainConversationId = this.fallbackActiveConversation(data);
+    }
+    return {
+      conversationId: conversation.id,
+      archivedAt: now,
+      activeConversationId: data.activeMainConversationId
+    };
+  }
+  restoreMainConversation(data, payload) {
+    const conversation = this.requireConversation(data, payload);
+    if (conversation.archivedAt) {
+      delete conversation.archivedAt;
+      conversation.updatedAt = this.now();
+    }
+    return { conversationId: conversation.id };
+  }
+  deleteMainConversation(data, payload) {
+    const conversation = this.requireConversation(data, payload);
+    if (conversation.sessionId && !conversation.archivedAt) {
+      throw new StudioError("\u8BF7\u5148\u5F52\u6863\u8FD9\u6BB5\u5BF9\u8BDD\uFF0C\u518D\u5220\u9664\u3002", "INVALID_STATE");
+    }
+    if (this.conversationHasJobs(data, conversation) || data.approvals.some((approval) => this.approvalBelongsToConversation(data, approval, conversation))) {
+      throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u5DF2\u6709\u4EFB\u52A1\u8BB0\u5F55\uFF0C\u53EA\u80FD\u5F52\u6863\uFF0C\u4E0D\u80FD\u5220\u9664\u3002", "INVALID_STATE");
+    }
+    const wasActive = data.activeMainConversationId === conversation.id;
+    data.mainConversations = data.mainConversations.filter((item) => item.id !== conversation.id);
+    if (data.creationDraft) {
+      const attachments = data.creationDraft.attachments.filter(
+        (attachment) => (attachment.conversationId ?? null) !== conversation.id
+      );
+      if (attachments.length || data.creationDraft.idea.trim()) {
+        data.creationDraft = { ...data.creationDraft, attachments };
+      } else {
+        data.creationDraft = null;
+      }
+    }
+    if (wasActive) data.activeMainConversationId = this.fallbackActiveConversation(data);
+    return { conversationId: conversation.id, deleted: true };
   }
   trimMainRecords(data) {
     if (data.jobs.length > 100) data.jobs = data.jobs.slice(0, 100);
@@ -28885,7 +29174,8 @@ ${content.trim()}
     if (typeof sessions.launchMain !== "function") {
       throw new StudioError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u4E3B Bot \u4F1A\u8BDD\u3002", "MODEL_UNAVAILABLE");
     }
-    const selected = data.mainBot?.model ?? null;
+    const conversation = this.ensureActiveConversation(data);
+    const selected = conversation.model ?? null;
     const route = selected ? {
       provider: selected.provider,
       model: selected.model,
@@ -28895,14 +29185,15 @@ ${content.trim()}
     const greeting = initial?.text ?? buildMainGreeting();
     const attachments = initial?.attachments?.length ? initial.attachments : void 0;
     let result;
-    const hadSession = Boolean(data.mainBot?.sessionId);
+    const hadSession = Boolean(conversation.sessionId);
+    const previousSessionId = conversation.sessionId;
     let replacement = false;
     try {
-      if (hadSession && data.mainBot) {
+      if (hadSession) {
         try {
           result = await sessions.launchMain({
             ...route,
-            sessionId: data.mainBot.sessionId,
+            sessionId: conversation.sessionId,
             systemText,
             greeting,
             ...attachments ? { attachments } : {}
@@ -28923,25 +29214,29 @@ ${content.trim()}
       throw new StudioError(`\u542F\u52A8\u4E3B Bot \u5931\u8D25\uFF1A${error62.message}`, "MODEL_ERROR");
     }
     const now = this.now();
-    if (hadSession && data.mainBot && !replacement) {
-      data.mainBot.sessionId = result.sessionId;
-      data.mainBot.agentPreset = result.agentPreset;
-      data.mainBot.updatedAt = now;
-    } else {
-      data.mainBot = {
-        sessionId: result.sessionId,
-        agentPreset: result.agentPreset,
-        model: data.mainBot?.model ?? null,
-        createdAt: now,
-        updatedAt: now
-      };
+    conversation.sessionId = result.sessionId;
+    conversation.agentPreset = result.agentPreset;
+    conversation.updatedAt = now;
+    conversation.lastActiveAt = now;
+    if (previousSessionId && previousSessionId !== result.sessionId) {
+      for (const job of data.jobs) {
+        if (job.mainSessionId === previousSessionId) {
+          job.mainSessionId = result.sessionId;
+          job.updatedAt = now;
+        }
+      }
+      for (const approval of data.approvals) {
+        if (approval.mainSessionId === previousSessionId) approval.mainSessionId = result.sessionId;
+      }
     }
-    return { sessionId: data.mainBot.sessionId, resumed: hadSession && !replacement, replaced: hadSession && replacement };
+    return { sessionId: conversation.sessionId, resumed: hadSession && !replacement, replaced: hadSession && replacement };
   }
-  /** Send the user's composer message to the one persistent main Bot session. */
+  /** Send the user's composer message to the active persistent main Bot session. */
   async mainChat(data, payload) {
     const text4 = clip(requiredText(payload.text, "\u6D88\u606F"), 8e3);
-    const attachments = this.draftAttachments(data, payload.attachmentIds);
+    const conversation = this.ensureActiveConversation(data);
+    this.adoptUnownedAttachments(data, conversation.id);
+    const attachments = this.draftAttachments(data, payload.attachmentIds, conversation.id);
     const sessions = this.sessionBridge();
     if (typeof sessions.followup !== "function") {
       throw new StudioError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u5411\u4E3B Bot \u53D1\u9001\u6D88\u606F\u3002", "MODEL_UNAVAILABLE");
@@ -28958,6 +29253,12 @@ ${content.trim()}
         throw new StudioError("\u4E3B Bot \u4F1A\u8BDD\u6682\u65F6\u65E0\u6CD5\u63A5\u6536\u6D88\u606F\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
       }
     }
+    if (!conversation.titleEdited && conversation.title === "\u65B0\u5BF9\u8BDD") {
+      conversation.title = this.nextConversationTitle(text4);
+    }
+    const now = this.now();
+    conversation.updatedAt = now;
+    conversation.lastActiveAt = now;
     if (data.creationDraft) {
       data.creationDraft = data.creationDraft.attachments.length ? { ...data.creationDraft, idea: "", roleId: null, channelIds: [] } : null;
     }
@@ -28967,23 +29268,17 @@ ${content.trim()}
     if (!Object.prototype.hasOwnProperty.call(payload, "model")) throw new StudioError("\u7F3A\u5C11\u4E3B Bot \u6A21\u578B\u914D\u7F6E\u3002", "VALIDATION_ERROR");
     const model = parseRoleModel(payload.model);
     const now = this.now();
-    if (!data.mainBot) {
+    let conversation = this.activeMainConversation(data);
+    if (!conversation) {
       if (!model) return { model: null, applied: false };
-      data.mainBot = {
-        sessionId: "",
-        agentPreset: null,
-        model,
-        createdAt: now,
-        updatedAt: now
-      };
-      return { model: clone2(model), applied: false };
+      conversation = this.createMainConversation(data, { model });
     }
-    data.mainBot.model = model;
-    data.mainBot.updatedAt = now;
+    conversation.model = model;
+    conversation.updatedAt = now;
     let applied = false;
-    if (model && data.mainBot.sessionId && typeof this.agentSessions?.selectModel === "function") {
+    if (model && conversation.sessionId && typeof this.agentSessions?.selectModel === "function") {
       try {
-        applied = await this.agentSessions.selectModel(data.mainBot.sessionId, {
+        applied = await this.agentSessions.selectModel(conversation.sessionId, {
           provider: model.provider,
           model: model.model,
           ...model.reasoningEffort ? { reasoningEffort: model.reasoningEffort } : {}
@@ -28996,12 +29291,13 @@ ${content.trim()}
   }
   async mainTaskStart(data, payload) {
     const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
+    const callerConversation = this.conversationByMainSession(data, mainSessionId);
     const result = await this.startBrief(data, {
       idea: payload.idea,
       roleId: payload.roleId,
       channelIds: payload.channelIds,
       attachmentIds: payload.attachmentIds
-    });
+    }, callerConversation?.id);
     const creation = data.creations.find((item) => item.id === result.creationId);
     if (!creation) throw new StudioError("\u627E\u4E0D\u5230\u521A\u521B\u5EFA\u7684\u4EFB\u52A1\u3002", "CORRUPT_STATE");
     const now = this.now();
@@ -29026,13 +29322,13 @@ ${content.trim()}
     return { creationId: creation.id, jobId: job.id, sessionId: creation.briefSessionId };
   }
   async mainTaskRevise(data, payload) {
-    this.assertMainCaller(data, payload.mainSessionId);
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
     const creationId = requiredText(payload.creationId, "\u521B\u4F5C ID");
     const creation = data.creations.find((item) => item.id === creationId);
     if (!creation) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u6B21\u521B\u4F5C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
     if (creation.executionSessionId) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u5DF2\u7ECF\u542F\u52A8\u6267\u884C\uFF0C\u4E0D\u80FD\u518D\u4FEE\u6539\u4EFB\u52A1\u4E66\u3002", "INVALID_STATE");
     const job = data.jobs.find((item) => item.kind === "brief" && item.creationId === creation.id);
-    if (!job) throw new StudioError("\u8FD9\u4E2A\u521B\u4F5C\u4E0D\u662F\u4E3B Bot \u53D1\u8D77\u7684\u4EFB\u52A1\u3002", "NOT_FOUND");
+    if (!job || job.mainSessionId !== mainSessionId) throw new StudioError("\u8FD9\u4E2A\u521B\u4F5C\u4E0D\u662F\u4E3B Bot \u53D1\u8D77\u7684\u4EFB\u52A1\u3002", "NOT_FOUND");
     const message = clip(requiredText(payload.message, "\u4FEE\u6539\u610F\u89C1"), 8e3);
     if (typeof this.agentSessions?.followup !== "function") {
       throw new StudioError("\u5F53\u524D DSH \u4F1A\u8BDD\u6865\u4E0D\u652F\u6301\u53D1\u9001\u6D88\u606F\u3002", "MODEL_UNAVAILABLE");
@@ -29065,14 +29361,25 @@ ${message}
     return { jobId: job.id, creationId: creation.id, sent: true };
   }
   mainJobStatus(data, payload) {
-    if (payload.mainSessionId !== void 0) this.assertMainCaller(data, payload.mainSessionId);
+    const callerSessionId = payload.mainSessionId !== void 0 ? this.assertMainCaller(data, payload.mainSessionId) : void 0;
+    const callerConversation = callerSessionId ? this.conversationByMainSession(data, callerSessionId) : void 0;
     const jobId = asText(payload.jobId).trim();
     if (jobId) {
       const job = data.jobs.find((item) => item.id === jobId);
-      if (!job) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u4E3B Bot \u4EFB\u52A1\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+      if (!job || callerSessionId && job.mainSessionId !== callerSessionId) {
+        throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A\u4E3B Bot \u4EFB\u52A1\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+      }
       return { job: clone2(job) };
     }
-    return { jobs: clone2(data.jobs), approvals: clone2(data.approvals) };
+    const jobs = callerSessionId ? data.jobs.filter((job) => job.mainSessionId === callerSessionId) : data.jobs;
+    const approvals = callerSessionId ? data.approvals.filter((approval) => approval.mainSessionId === callerSessionId) : data.approvals;
+    return {
+      jobs: clone2(jobs),
+      approvals: clone2(approvals),
+      ...callerConversation ? {
+        pendingAttachments: clone2(this.conversationForAttachments(data, callerConversation.id))
+      } : {}
+    };
   }
   async mainWorkerEvent(data, payload) {
     const jobId = asText(payload.jobId).trim();
@@ -29088,7 +29395,7 @@ ${message}
       job.error = message;
       job.lastEvent = message;
       job.updatedAt = now;
-      this.notifyMain(`\u4EFB\u52A1\u300C${job.title}\u300D\u7684\u5DE5\u4F5C\u4F1A\u8BDD\u5931\u8D25\uFF1A${message} \u8BF7\u5411\u7528\u6237\u8BF4\u660E\uFF0C\u5E76\u8BE2\u95EE\u662F\u5426\u91CD\u8BD5\u6216\u8C03\u6574\u3002`);
+      this.notifyMain(`\u4EFB\u52A1\u300C${job.title}\u300D\u7684\u5DE5\u4F5C\u4F1A\u8BDD\u5931\u8D25\uFF1A${message} \u8BF7\u5411\u7528\u6237\u8BF4\u660E\uFF0C\u5E76\u8BE2\u95EE\u662F\u5426\u91CD\u8BD5\u6216\u8C03\u6574\u3002`, job.mainSessionId);
       return { jobId: job.id, status: job.status };
     }
     const text4 = clip(asText(event.text).trim(), 800);
@@ -29096,7 +29403,7 @@ ${message}
     job.updatedAt = now;
     job.lastEvent = text4 || "\u5DE5\u4F5C\u4F1A\u8BDD\u672C\u8F6E\u5DF2\u505C\u4E0B\uFF0C\u7B49\u5F85\u4F60\u7684\u56DE\u590D\u3002";
     job.summary = text4 || "\u5DE5\u4F5C\u4F1A\u8BDD\u672C\u8F6E\u5DF2\u505C\u4E0B\uFF0C\u7B49\u5F85\u4F60\u7684\u56DE\u590D\u3002";
-    this.notifyMain(`\u4EFB\u52A1\u300C${job.title}\u300D\u7684\u5DE5\u4F5C\u4F1A\u8BDD\u672C\u8F6E\u5DF2\u505C\u4E0B${text4 ? `\uFF1A${text4}` : "\uFF0C\u6B63\u5728\u7B49\u5F85\u4F60\u7684\u56DE\u590D"}\u3002\u82E5\u5B83\u5728\u5411\u7528\u6237\u786E\u8BA4\u6216\u63D0\u95EE\uFF0C\u8BF7\u8F6C\u8FBE\u7528\u6237\uFF1B\u6536\u5230\u7528\u6237\u56DE\u7B54\u540E\uFF0C\u7528\u5BF9\u5E94\u7684\u4E3B Bot \u5DE5\u5177\u7EE7\u7EED\u53D1\u9001\u3002`);
+    this.notifyMain(`\u4EFB\u52A1\u300C${job.title}\u300D\u7684\u5DE5\u4F5C\u4F1A\u8BDD\u672C\u8F6E\u5DF2\u505C\u4E0B${text4 ? `\uFF1A${text4}` : "\uFF0C\u6B63\u5728\u7B49\u5F85\u4F60\u7684\u56DE\u590D"}\u3002\u82E5\u5B83\u5728\u5411\u7528\u6237\u786E\u8BA4\u6216\u63D0\u95EE\uFF0C\u8BF7\u8F6C\u8FBE\u7528\u6237\uFF1B\u6536\u5230\u7528\u6237\u56DE\u7B54\u540E\uFF0C\u7528\u5BF9\u5E94\u7684\u4E3B Bot \u5DE5\u5177\u7EE7\u7EED\u53D1\u9001\u3002`, job.mainSessionId);
     return { jobId: job.id, status: job.status };
   }
   async mainSkillStart(data, payload) {
@@ -29131,13 +29438,13 @@ ${message}
     return { jobId: job.id, sessionId: result.sessionId, ...skill ? { skillId: skill.id } : {} };
   }
   async mainSkillFollowup(data, payload) {
-    this.assertMainCaller(data, payload.mainSessionId);
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
     const jobId = asText(payload.jobId).trim();
     const skillId = asText(payload.skillId).trim();
     let job;
     if (jobId) job = data.jobs.find((item) => item.id === jobId);
     else if (skillId) job = data.jobs.find((item) => item.skillId === skillId && (item.kind === "skill_authoring" || item.kind === "skill_iteration"));
-    if (!job) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Skill \u5DE5\u4F5C\u4F1A\u8BDD\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if (!job || job.mainSessionId !== mainSessionId) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Skill \u5DE5\u4F5C\u4F1A\u8BDD\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
     if (job.kind !== "skill_authoring" && job.kind !== "skill_iteration") throw new StudioError("\u8FD9\u4E2A\u4EFB\u52A1\u4E0D\u662F Skill \u5DE5\u4F5C\u4F1A\u8BDD\u3002", "INVALID_STATE");
     if (!job.workerSessionId) throw new StudioError("\u8FD9\u4E2A Skill \u4EFB\u52A1\u6CA1\u6709\u53EF\u7528\u7684\u5DE5\u4F5C\u4F1A\u8BDD\u3002", "INVALID_STATE");
     const message = clip(requiredText(payload.message, "\u4FEE\u6539\u610F\u89C1"), 8e3);
@@ -29224,7 +29531,7 @@ ${message}
     job.completedAt = now;
     job.updatedAt = now;
     delete job.error;
-    this.notifyMain(`Skill\u300C${job.skillName ?? ""}\u300D\u7684 A/B \u5DF2\u5B8C\u6210\uFF1A${conclusion || "\u5DF2\u751F\u6210\u5BF9\u6BD4\u7ED3\u679C"}\u3002\u7ED3\u679C\u5DF2\u4FDD\u5B58\u5728\u4EFB\u52A1\u91CC\uFF0C\u6CA1\u6709\u5199\u56DE Skill\u3002\u8BF7\u5411\u7528\u6237\u6C47\u62A5\u7ED3\u8BBA\uFF0C\u5E76\u8BE2\u95EE\u662F\u5426\u7EE7\u7EED\u4FEE\u6539\u8349\u7A3F\u6216\u53D1\u5E03\u3002`);
+    this.notifyMain(`Skill\u300C${job.skillName ?? ""}\u300D\u7684 A/B \u5DF2\u5B8C\u6210\uFF1A${conclusion || "\u5DF2\u751F\u6210\u5BF9\u6BD4\u7ED3\u679C"}\u3002\u7ED3\u679C\u5DF2\u4FDD\u5B58\u5728\u4EFB\u52A1\u91CC\uFF0C\u6CA1\u6709\u5199\u56DE Skill\u3002\u8BF7\u5411\u7528\u6237\u6C47\u62A5\u7ED3\u8BBA\uFF0C\u5E76\u8BE2\u95EE\u662F\u5426\u7EE7\u7EED\u4FEE\u6539\u8349\u7A3F\u6216\u53D1\u5E03\u3002`, job.mainSessionId);
     return { jobId: job.id, status: job.status };
   }
   mainCompareFailed(data, payload) {
@@ -29236,11 +29543,11 @@ ${message}
     job.status = "failed";
     job.error = message;
     job.updatedAt = now;
-    this.notifyMain(`Skill\u300C${job.skillName ?? ""}\u300D\u7684 A/B \u5931\u8D25\uFF1A${message} \u6CA1\u6709\u5199\u56DE Skill\uFF1B\u8BF7\u5411\u7528\u6237\u8BF4\u660E\u5E76\u8BE2\u95EE\u662F\u5426\u91CD\u8BD5\u3002`);
+    this.notifyMain(`Skill\u300C${job.skillName ?? ""}\u300D\u7684 A/B \u5931\u8D25\uFF1A${message} \u6CA1\u6709\u5199\u56DE Skill\uFF1B\u8BF7\u5411\u7528\u6237\u8BF4\u660E\u5E76\u8BE2\u95EE\u662F\u5426\u91CD\u8BD5\u3002`, job.mainSessionId);
     return { jobId: job.id, status: job.status };
   }
   mainRequestPublish(data, payload) {
-    this.assertMainCaller(data, payload.mainSessionId);
+    const callerMainSessionId = this.assertMainCaller(data, payload.mainSessionId);
     const skill = this.skill(data, payload);
     const stable = skill.versions.find((version3) => version3.version === skill.stableVersion);
     if (!stable) throw new StudioError("Skill \u7684\u7A33\u5B9A\u7248\u672C\u8BB0\u5F55\u7F3A\u5931\uFF0C\u65E0\u6CD5\u53D1\u5E03\u3002", "CORRUPT_STATE");
@@ -29256,7 +29563,7 @@ ${message}
       }
     }
     const requestedJobId = asText(payload.jobId).trim();
-    const related = (requestedJobId ? data.jobs.find((job) => job.id === requestedJobId) : void 0) ?? data.jobs.find((job) => job.skillId === skill.id && (job.kind === "skill_authoring" || job.kind === "skill_iteration"));
+    const related = (requestedJobId ? data.jobs.find((job) => job.id === requestedJobId && job.mainSessionId === callerMainSessionId) : void 0) ?? data.jobs.find((job) => job.mainSessionId === callerMainSessionId && job.skillId === skill.id && (job.kind === "skill_authoring" || job.kind === "skill_iteration"));
     const approval = {
       id: this.makeId("approval"),
       kind: "publish",
@@ -29265,6 +29572,7 @@ ${message}
       detail: `\u5C06\u8349\u7A3F\u53D1\u5E03\u4E3A\u7A33\u5B9A\u7248\u672C\uFF08\u5F53\u524D stable v${skill.stableVersion}\uFF09\u3002`,
       contentDigest: skillDraftDigest(skill),
       createdAt: now,
+      mainSessionId: callerMainSessionId,
       skillId: skill.id,
       ...related ? { jobId: related.id } : {}
     };
@@ -29279,6 +29587,7 @@ ${message}
     if (approval.status !== "pending") throw new StudioError("\u8FD9\u5F20\u786E\u8BA4\u5361\u5DF2\u7ECF\u5904\u7406\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u3002", "INVALID_STATE");
     if (typeof payload.approved !== "boolean") throw new StudioError("\u8BF7\u660E\u786E\u6279\u51C6\u6216\u62D2\u7EDD\u8FD9\u5F20\u786E\u8BA4\u5361\u3002", "VALIDATION_ERROR");
     const now = this.now();
+    const approvalTarget = approval.mainSessionId;
     if (!payload.approved) {
       approval.status = "rejected";
       approval.decidedAt = now;
@@ -29290,7 +29599,7 @@ ${message}
           job.summary = "\u7528\u6237\u6682\u672A\u786E\u8BA4\u6267\u884C\uFF1B\u4EFB\u52A1\u4E66\u4ECD\u53EF\u7EE7\u7EED\u4FEE\u6539\u3002";
         }
       }
-      this.notifyMain(`\u7528\u6237\u62D2\u7EDD\u4E86\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u3002\u6CA1\u6709\u6267\u884C\u4E0B\u4E00\u6B65\uFF1B\u4EFB\u52A1\u4E66\u6216\u8349\u7A3F\u4ECD\u7136\u4FDD\u7559\uFF0C\u53EF\u4EE5\u6839\u636E\u7528\u6237\u540E\u7EED\u610F\u89C1\u7EE7\u7EED\u8C03\u6574\u3002`);
+      this.notifyMain(`\u7528\u6237\u62D2\u7EDD\u4E86\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u3002\u6CA1\u6709\u6267\u884C\u4E0B\u4E00\u6B65\uFF1B\u4EFB\u52A1\u4E66\u6216\u8349\u7A3F\u4ECD\u7136\u4FDD\u7559\uFF0C\u53EF\u4EE5\u6839\u636E\u7528\u6237\u540E\u7EED\u610F\u89C1\u7EE7\u7EED\u8C03\u6574\u3002`, approvalTarget);
       return { approvalId: approval.id, status: approval.status };
     }
     if (approval.kind === "execute") {
@@ -29300,7 +29609,7 @@ ${message}
       if (briefDigest(creation) !== approval.contentDigest) {
         approval.status = "superseded";
         approval.decidedAt = now;
-        this.notifyMain(`\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u5BF9\u5E94\u7684\u4EFB\u52A1\u4E66\u5DF2\u7ECF\u53D8\u5316\uFF0C\u65E7\u5361\u5DF2\u5931\u6548\uFF0C\u672A\u542F\u52A8\u6267\u884C\u3002\u8BF7\u8BA9\u7528\u6237\u67E5\u770B\u6700\u65B0\u4EFB\u52A1\u4E66\u5E76\u91CD\u65B0\u786E\u8BA4\u3002`);
+        this.notifyMain(`\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u5BF9\u5E94\u7684\u4EFB\u52A1\u4E66\u5DF2\u7ECF\u53D8\u5316\uFF0C\u65E7\u5361\u5DF2\u5931\u6548\uFF0C\u672A\u542F\u52A8\u6267\u884C\u3002\u8BF7\u8BA9\u7528\u6237\u67E5\u770B\u6700\u65B0\u4EFB\u52A1\u4E66\u5E76\u91CD\u65B0\u786E\u8BA4\u3002`, approvalTarget);
         return { approvalId: approval.id, status: approval.status, stale: true };
       }
       approval.status = "approved";
@@ -29316,13 +29625,13 @@ ${message}
     if (skillDraftDigest(skill) !== approval.contentDigest) {
       approval.status = "superseded";
       approval.decidedAt = now;
-      this.notifyMain(`\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u5BF9\u5E94\u7684 Skill \u8349\u7A3F\u5DF2\u7ECF\u53D8\u5316\uFF0C\u65E7\u5361\u5DF2\u5931\u6548\uFF0C\u672A\u53D1\u5E03\u3002\u8BF7\u8BA9\u7528\u6237\u67E5\u770B\u6700\u65B0\u8349\u7A3F\u5E76\u91CD\u65B0\u786E\u8BA4\u3002`);
+      this.notifyMain(`\u786E\u8BA4\u5361\u300C${approval.title}\u300D\u5BF9\u5E94\u7684 Skill \u8349\u7A3F\u5DF2\u7ECF\u53D8\u5316\uFF0C\u65E7\u5361\u5DF2\u5931\u6548\uFF0C\u672A\u53D1\u5E03\u3002\u8BF7\u8BA9\u7528\u6237\u67E5\u770B\u6700\u65B0\u8349\u7A3F\u5E76\u91CD\u65B0\u786E\u8BA4\u3002`, approvalTarget);
       return { approvalId: approval.id, status: approval.status, stale: true };
     }
     approval.status = "approved";
     approval.decidedAt = now;
     const published = this.publishSkill(data, { skillId: skill.id }, true);
-    this.notifyMain(`\u7528\u6237\u5DF2\u786E\u8BA4\u53D1\u5E03 Skill\u300C${skill.name}\u300D\uFF0C\u73B0\u5DF2\u662F\u7A33\u5B9A\u7248 v${published.version}\u3002\u8BF7\u544A\u8BC9\u7528\u6237\uFF1B\u5982\u9700\u8981\uFF0C\u53EF\u4EE5\u56DE\u987E\u8FD9\u6B21\u6539\u52A8\u3002`);
+    this.notifyMain(`\u7528\u6237\u5DF2\u786E\u8BA4\u53D1\u5E03 Skill\u300C${skill.name}\u300D\uFF0C\u73B0\u5DF2\u662F\u7A33\u5B9A\u7248 v${published.version}\u3002\u8BF7\u544A\u8BC9\u7528\u6237\uFF1B\u5982\u9700\u8981\uFF0C\u53EF\u4EE5\u56DE\u987E\u8FD9\u6B21\u6539\u52A8\u3002`, approvalTarget);
     return { approvalId: approval.id, status: approval.status, skillId: skill.id, version: published.version };
   }
   syncBriefReady(data, creation, now) {
@@ -29347,12 +29656,13 @@ ${message}
       detail: `Bot\uFF1A${creation.roleName} \xB7 \u5E73\u53F0\uFF1A${creation.channelNames.join("\u3001")}`,
       contentDigest: briefDigest(creation),
       createdAt: now,
+      mainSessionId: job.mainSessionId,
       creationId: creation.id,
       jobId: job.id
     };
     data.approvals.unshift(approval);
     this.trimMainRecords(data);
-    this.notifyMain(`\u4EFB\u52A1\u4E66\u300A${title}\u300B\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u7528\u6237\u5728\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u786E\u8BA4\u5F00\u59CB\u521B\u4F5C\u3002\u8BF7\u63D0\u9192\u7528\u6237\u786E\u8BA4\uFF1B\u7528\u6237\u70B9\u51FB\u524D\u4E0D\u8981\u542F\u52A8\u6267\u884C\u3002`);
+    this.notifyMain(`\u4EFB\u52A1\u4E66\u300A${title}\u300B\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u7528\u6237\u5728\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u786E\u8BA4\u5F00\u59CB\u521B\u4F5C\u3002\u8BF7\u63D0\u9192\u7528\u6237\u786E\u8BA4\uFF1B\u7528\u6237\u70B9\u51FB\u524D\u4E0D\u8981\u542F\u52A8\u6267\u884C\u3002`, job.mainSessionId);
   }
   syncExecutionStarted(data, creation, sessionId, now) {
     const briefJob = data.jobs.find((item) => item.kind === "brief" && item.creationId === creation.id);
@@ -29396,7 +29706,7 @@ ${message}
     }
     this.trimMainRecords(data);
     this.armWorkerWatch(job.id, sessionId);
-    this.notifyMain(`\u7528\u6237\u5DF2\u786E\u8BA4\u300A${title}\u300B\uFF0C\u5DF2\u542F\u52A8 Bot\u300C${creation.roleName}\u300D\u7684\u6267\u884C\u4F1A\u8BDD\u3002\u6267\u884C\u5B8C\u6210\u540E\u4F60\u4F1A\u6536\u5230\u901A\u77E5\u3002`);
+    this.notifyMain(`\u7528\u6237\u5DF2\u786E\u8BA4\u300A${title}\u300B\uFF0C\u5DF2\u542F\u52A8 Bot\u300C${creation.roleName}\u300D\u7684\u6267\u884C\u4F1A\u8BDD\u3002\u6267\u884C\u5B8C\u6210\u540E\u4F60\u4F1A\u6536\u5230\u901A\u77E5\u3002`, briefJob.mainSessionId);
   }
   syncExecutionCompleted(data, creation, completedAt, alreadyCompleted) {
     const job = data.jobs.find((item) => item.kind === "execution" && item.creationId === creation.id);
@@ -29408,7 +29718,7 @@ ${message}
     job.summary = `\u4EFB\u52A1\u300A${clip(title, 80)}\u300B\u5DF2\u6807\u8BB0\u5B8C\u6210\u3002`;
     delete job.error;
     if (!alreadyCompleted) {
-      this.notifyMain(`\u6267\u884C\u4EFB\u52A1\u300A${title}\u300B\u5DF2\u7531\u5DE5\u4F5C\u4F1A\u8BDD\u6807\u8BB0\u5B8C\u6210\uFF0C\u5E76\u5DF2\u5728\u4E3B Bot \u5BF9\u8BDD\u7684\u4EFB\u52A1\u5361\u7247\u767B\u8BB0\u53EF\u9884\u89C8 / \u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\uFF08\u5982\u6709\uFF09\u3002\u8BF7\u5411\u7528\u6237\u7B80\u77ED\u6C47\u62A5\u5B9E\u9645\u4EA4\u4ED8\u7269\u548C\u672A\u89E3\u51B3\u9879\uFF0C\u5E76\u544A\u8BC9\u7528\u6237\u53EF\u76F4\u63A5\u5728\u672C\u6B21\u4E3B\u5BF9\u8BDD\u91CC\u9884\u89C8\u6216\u4E0B\u8F7D\uFF1B\u4E0D\u8981\u53EA\u8BA9\u7528\u6237\u53BB\u521B\u4F5C\u9875\u627E\u4EA7\u7269\u3002`);
+      this.notifyMain(`\u6267\u884C\u4EFB\u52A1\u300A${title}\u300B\u5DF2\u7531\u5DE5\u4F5C\u4F1A\u8BDD\u6807\u8BB0\u5B8C\u6210\uFF0C\u5E76\u5DF2\u5728\u4E3B Bot \u5BF9\u8BDD\u7684\u4EFB\u52A1\u5361\u7247\u767B\u8BB0\u53EF\u9884\u89C8 / \u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\uFF08\u5982\u6709\uFF09\u3002\u8BF7\u5411\u7528\u6237\u7B80\u77ED\u6C47\u62A5\u5B9E\u9645\u4EA4\u4ED8\u7269\u548C\u672A\u89E3\u51B3\u9879\uFF0C\u5E76\u544A\u8BC9\u7528\u6237\u53EF\u76F4\u63A5\u5728\u672C\u6B21\u4E3B\u5BF9\u8BDD\u91CC\u9884\u89C8\u6216\u4E0B\u8F7D\uFF1B\u4E0D\u8981\u53EA\u8BA9\u7528\u6237\u53BB\u521B\u4F5C\u9875\u627E\u4EA7\u7269\u3002`, job.mainSessionId);
     }
   }
   syncSkillSaved(data, payload, skill, created, now) {
@@ -29423,7 +29733,7 @@ ${message}
     job.updatedAt = now;
     delete job.error;
     job.summary = `\u5DF2\u4FDD\u5B58 Skill \u8349\u7A3F\u300C${skill.name}\u300D${created ? "\uFF08\u65B0\u5EFA\uFF09" : "\uFF08\u66F4\u65B0\uFF09"}\uFF0Cstable v${skill.stableVersion}\u3002`;
-    this.notifyMain(`Skill \u8349\u7A3F\u300C${skill.name}\u300D\u5DF2\u4FDD\u5B58${created ? "\uFF08\u65B0\u5EFA\uFF09" : "\uFF08\u66F4\u65B0\uFF09"}\u3002\u5982\u7528\u6237\u8981\u53D1\u5E03\uFF0C\u8C03\u7528 creator_studio_main_request_publish \u521B\u5EFA\u786E\u8BA4\u5361\uFF1B\u7528\u6237\u8981\u4FEE\u6539\u5C31\u7EE7\u7EED\u5411\u540C\u4E00\u5DE5\u4F5C\u4F1A\u8BDD\u8F6C\u8FBE\u53CD\u9988\u3002`);
+    this.notifyMain(`Skill \u8349\u7A3F\u300C${skill.name}\u300D\u5DF2\u4FDD\u5B58${created ? "\uFF08\u65B0\u5EFA\uFF09" : "\uFF08\u66F4\u65B0\uFF09"}\u3002\u5982\u7528\u6237\u8981\u53D1\u5E03\uFF0C\u8C03\u7528 creator_studio_main_request_publish \u521B\u5EFA\u786E\u8BA4\u5361\uFF1B\u7528\u6237\u8981\u4FEE\u6539\u5C31\u7EE7\u7EED\u5411\u540C\u4E00\u5DE5\u4F5C\u4F1A\u8BDD\u8F6C\u8FBE\u53CD\u9988\u3002`, job.mainSessionId);
   }
   /** Wait for Host-scheduled A/B jobs; used by tests and shutdown coordinators. */
   async waitForBackground() {
@@ -30863,8 +31173,18 @@ function createMainTools(engine) {
       if (!sessionId) throw new Error("\u65E0\u6CD5\u8BC6\u522B\u5F53\u524D DSH \u4F1A\u8BDD\uFF0C\u65E0\u6CD5\u8BFB\u53D6\u4E3B Bot \u72B6\u6001\u3002");
       const response = await engine.dispatch({ type: "main.job.status", payload: { mainSessionId: sessionId } });
       const snapshot = response.snapshot;
+      const scoped = response.result ?? {};
+      const conversation = snapshot.mainConversations.find(
+        (item) => item.sessionId === sessionId && !item.archivedAt
+      ) ?? null;
       return {
-        main: snapshot.mainBot ? { sessionId: snapshot.mainBot.sessionId, model: snapshot.mainBot.model, agentPreset: snapshot.mainBot.agentPreset } : null,
+        main: conversation ? {
+          conversationId: conversation.id,
+          title: conversation.title,
+          sessionId: conversation.sessionId,
+          model: conversation.model,
+          agentPreset: conversation.agentPreset
+        } : null,
         roles: snapshot.roles.map((role) => ({ id: role.id, name: role.name, description: role.description })),
         channels: snapshot.channels.map((channel) => ({ id: channel.id, name: channel.name, platform: channel.platform, format: channel.format })),
         skills: snapshot.skills.map((skill) => {
@@ -30878,13 +31198,13 @@ function createMainTools(engine) {
             draftChanged: Boolean(stable && !skillFilesUnchanged(skill.draftFiles, stable.files))
           };
         }),
-        pendingAttachments: (snapshot.creationDraft?.attachments ?? []).map((attachment) => ({
+        pendingAttachments: (scoped.pendingAttachments ?? []).map((attachment) => ({
           id: attachment.id,
           name: attachment.name,
           kind: attachment.kind
         })),
-        jobs: snapshot.jobs,
-        approvals: snapshot.approvals
+        jobs: scoped.jobs ?? [],
+        approvals: scoped.approvals ?? []
       };
     }
   };

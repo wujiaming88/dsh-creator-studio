@@ -31,13 +31,18 @@ function fullState(): StudioData {
     createdAt: NOW,
     updatedAt: NOW,
   };
-  data.mainBot = {
+  data.mainConversations = [{
+    id: 'conversation-1',
+    title: '之前的创作对话',
+    titleEdited: false,
     sessionId: 'main-s1',
     agentPreset: 'researcher',
     model: { provider: 'test', model: 'deterministic', label: '测试模型', reasoningEffort: 'high', reasoningLabel: 'High' },
     createdAt: NOW,
     updatedAt: NOW,
-  };
+    lastActiveAt: NOW,
+  }];
+  data.activeMainConversationId = 'conversation-1';
   data.creations = [
     {
       id: 'creation_full', idea: '完整字段', roleId: 'role-llm-research', roleName: '大模型研究',
@@ -65,9 +70,9 @@ function fullState(): StudioData {
   data.approvals = [
     {
       id: 'approval_full', kind: 'publish', status: 'approved', title: '完整确认', detail: '发布说明', contentDigest: DIGEST,
-      createdAt: NOW, decidedAt: NOW, creationId: 'creation_full', skillId: 'skill-source-check', jobId: 'job_full',
+      createdAt: NOW, decidedAt: NOW, mainSessionId: 'main-s1', creationId: 'creation_full', skillId: 'skill-source-check', jobId: 'job_full',
     },
-    { id: 'approval_min', kind: 'execute', status: 'pending', title: '最小确认', detail: '确认说明', contentDigest: DIGEST, createdAt: NOW },
+    { id: 'approval_min', kind: 'execute', status: 'pending', title: '最小确认', detail: '确认说明', contentDigest: DIGEST, createdAt: NOW, mainSessionId: 'main-s1' },
   ];
   return data;
 }
@@ -84,7 +89,8 @@ describe('StudioDatabase terminal Drizzle storage', () => {
       expect(read.creations[0]).toMatchObject({ executionAgentPreset: 'researcher', executedAt: NOW, completedAt: NOW, archivedAt: NOW });
       expect(read.jobs[0]).toMatchObject({ summary: '已比较', error: '无错误路径', compare: { judge: { winner: 'A' } }, lastEvent: 'job event', completedAt: NOW });
       expect(read.approvals[0]).toMatchObject({ decidedAt: NOW, creationId: 'creation_full', skillId: 'skill-source-check', jobId: 'job_full' });
-      expect(read.mainBot).toMatchObject({ agentPreset: 'researcher', model: { reasoningEffort: 'high' } });
+      expect(read.mainConversations[0]).toMatchObject({ agentPreset: 'researcher', model: { reasoningEffort: 'high' } });
+      expect(read.activeMainConversationId).toBe('conversation-1');
     } finally {
       db.close();
     }
@@ -95,7 +101,7 @@ describe('StudioDatabase terminal Drizzle storage', () => {
     const db = new StudioDatabase(dir);
     try {
       const empty: StudioData = {
-        roles: [], skills: [], channels: [], creations: [], mainBot: null, jobs: [], approvals: [], creationDraft: null,
+        roles: [], skills: [], channels: [], creations: [], mainConversations: [], activeMainConversationId: null, jobs: [], approvals: [], creationDraft: null,
       };
       db.write(empty);
       expect(db.read()).toEqual(empty);
@@ -104,7 +110,7 @@ describe('StudioDatabase terminal Drizzle storage', () => {
     }
   });
 
-  it('rejects an unknown SQLite schema version', async () => {
+  it('rejects old and unknown SQLite schema versions without migrating them', async () => {
     const dir = await tempDir();
     const db = new StudioDatabase(dir);
     db.close();
@@ -112,6 +118,10 @@ describe('StudioDatabase terminal Drizzle storage', () => {
     raw.pragma('user_version = 99');
     raw.close();
     expect(() => new StudioDatabase(dir)).toThrow('不支持的本地数据库版本：99');
+    const rawAgain = new Database(path.join(dir, 'studio.db'));
+    rawAgain.pragma('user_version = 1');
+    rawAgain.close();
+    expect(() => new StudioDatabase(dir)).toThrow('不支持的本地数据库版本：1');
   });
 
   it('rejects a versioned database whose Drizzle-owned table is missing', async () => {

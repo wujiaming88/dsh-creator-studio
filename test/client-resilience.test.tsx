@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { assertStudioSnapshot, createClientPlugin } from '../src/client/factory';
 import { createPlugin } from '../src/client/bootstrap';
-import { addCreation, UI_NOW, uiBrief, uiSnapshot } from './client-support';
+import { addCreation, UI_NOW, uiBrief, uiSnapshot, setUiMainConversation } from './client-support';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -31,15 +31,18 @@ describe('client resilience · render boundaries', () => {
     expect(() => assertStudioSnapshot([])).toThrow('工作区返回的数据为空，请重新加载。');
     expect(() => assertStudioSnapshot('bad')).toThrow('工作区返回的数据为空，请重新加载。');
     const base = uiSnapshot();
-    for (const key of ['roles', 'skills', 'channels', 'creations', 'jobs', 'approvals']) {
+    for (const key of ['roles', 'skills', 'channels', 'creations', 'mainConversations', 'jobs', 'approvals']) {
       const broken: any = structuredClone(base);
       delete broken[key];
       expect(() => assertStudioSnapshot(broken)).toThrow('工作区数据格式不完整');
     }
     const missingMain = structuredClone(base) as any;
-    delete missingMain.mainBot;
+    delete missingMain.mainConversations;
     expect(() => assertStudioSnapshot(missingMain)).toThrow('工作区数据格式不完整');
-    expect(() => assertStudioSnapshot({ ...structuredClone(base), mainBot: [] })).toThrow('工作区数据格式不完整');
+    const missingActive = structuredClone(base) as any;
+    delete missingActive.activeMainConversationId;
+    expect(() => assertStudioSnapshot(missingActive)).toThrow('工作区数据格式不完整');
+    expect(() => assertStudioSnapshot({ ...structuredClone(base), activeMainConversationId: [] })).toThrow('工作区数据格式不完整');
     const missingDraft = structuredClone(base) as any;
     delete missingDraft.creationDraft;
     expect(() => assertStudioSnapshot(missingDraft)).toThrow('工作区数据格式不完整');
@@ -231,9 +234,9 @@ describe('client resilience · session opener lifecycle', () => {
     const catalog = deferred<any>();
     const runAction = vi.fn().mockReturnValue(catalog.promise);
     const snapshot = uiSnapshot();
-    snapshot.mainBot = {
+    setUiMainConversation(snapshot, {
       sessionId: 'main-session', agentPreset: null, model: null, createdAt: UI_NOW, updatedAt: UI_NOW,
-    };
+    });
     const view = render(<C.MainPage snapshot={snapshot} runAction={runAction} onOpenSession={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: '模型' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('model.catalog'));

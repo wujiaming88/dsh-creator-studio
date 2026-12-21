@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.13.8 · SQLite 终态数据（`user_version = 1`）。
+适配 DSH `0.3.0-rc.2+` · v0.14.0 · SQLite 终态数据（`user_version = 2`）。
+
+v0.14.0 给主 Bot 加入 **多对话与完整生命周期**。创作页顶栏的「新对话」在干净上下文中开启新任务（未发送的空草稿会复用，不堆积空行），「对话」打开主 Bot 对话 Drawer，可切换、inline 重命名、归档、查看已归档、恢复或清理空草稿；有运行中任务 / 待确认时禁止归档，已有任务记录的对话只能归档、不能删除，删除只移除雕龙阁的对话记录和该对话的待用附件，绝不删除 DSH 原生会话。每条对话拥有独立的 DSH session、模型、标题、消息上下文、待用附件与任务列表；任务事件和确认通知只回到所属主会话，不会漂移到当前打开的另一条对话。主 Bot 工具按调用者 session 校验归属，跨对话的任务修改 / Skill 跟进返回 NOT_FOUND。旧单例 `main_bot` / `mainBot` 已彻底删除；数据模型为 `mainConversations` + `activeMainConversationId`（SQLite `user_version = 2`）。按用户决定不写历史数据迁移：v0.13 及更早的本地 Studio 数据库不再读取，请清理旧 `studio.db*` 后以新库种子启动。
 
 v0.13.8 回应「习惯用文字按钮或者控件，有些入口或说明用图标即可」：把通用次级操作收成图标——附件（回形针）、清空未发送草稿（橡皮）、在 DSH 中打开（外链）、预览任务书（书）、文件预览（眼睛）、文件 / 图片下载（下载）；删除「任务与交付」的冗余说明副标题，自动整理来源只保留 info 图标（tooltip 与 `aria-label`）；发送、确认、状态词与工作台入口仍保留文字。所有图标入口保留 `aria-label` / `title`，不改变动作、权限与数据逻辑。
 
@@ -22,22 +24,24 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.13.8 主 Bot 对话任务与交付：通用次级操作使用图标，任务副标题说明已收掉，任务卡与 composer 保持对齐](docs/screenshots/v0138-create-task-icons.png)
+![雕龙阁 v0.14.0 主 Bot 对话 Drawer：当前对话与多条任务上下文并存，顶部「新对话」「对话」入口与独立的当前对话标题](docs/screenshots/v014-create-conversations.png)
 
-![雕龙阁 v0.13.8 主对话任务卡底部与 composer：文件预览 / 下载为图标，附件与清空为图标，发送主操作保留文字](docs/screenshots/v0138-create-composer-icons.png)
+![雕龙阁 v0.14.0 主 Bot 已归档对话：可恢复，已有任务记录的对话只可归档不能删除，空草稿可清理](docs/screenshots/v014-create-conversation-archive.png)
 
-> 上面两张为官方 v0.13.8 包在 1920×975 点真实窗口的合成验收截图；图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v0138-manifest.json](docs/screenshots/v0138-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+![雕龙阁 v0.14.0 切换后的独立主 Bot 上下文：当前对话标题、历史消息与 composer 跟随所选对话](docs/screenshots/v014-create-conversation-switch.png)
+
+> 上面三张为 v0.14.0 候选包 1 在 1512×874 点真实窗口的合成验收截图（官方 v0.14.0 包验收后回填正式证据）；图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v014-manifest.json](docs/screenshots/v014-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 
-- **主 Bot 对话**：创作页主区直接显示独立持久 DSH 原生会话（不占领域 Bot 列表）的真实历史与回复；每条消息有可见角色头（「主 Bot」/「你」），助手回复是独立浅纸消息卡；底部唯一 composer 发送 `main.chat`，不再有固定的 Bot / 平台选择器；主 Bot 按需通过 DSH 原生 `ask_user_question` 确认 Bot / 平台，并用 Host 工具派发任务书、执行、Skill 新建 / 迭代 / A-B 与发布申请。主 Bot 没有批准、执行或发布工具，所有确认都来自待确认队列（主 Bot 授权卡 + 待确认任务书）。composer 底部的模型位打开就地菜单，可下钻配置主 Bot 的模型与推理等级（首条消息前即可预选，发送第一条消息时生效）；「在 DSH 中打开」进入同一条原生会话。长期记忆由 MemOS 官方插件管理：它只自动处理原生直接用户会话；主 Bot 需要历史信息时可使用官方提供的 6 个只读 `memos_*` 工具按需检索（不是雕龙阁工具），雕龙阁内部轮次不会被自动采集或召回。
+- **主 Bot 多对话**：创作页主区显示当前主对话的 DSH 原生会话（不占领域 Bot 列表）真实历史与回复；每条消息有可见角色头（「主 Bot」/「你」），助手回复是独立浅纸消息卡；底部唯一 composer 发送 `main.chat`，不再有固定的 Bot / 平台选择器；主 Bot 按需通过 DSH 原生 `ask_user_question` 确认 Bot / 平台，并用 Host 工具派发任务书、执行、Skill 新建 / 迭代 / A-B 与发布申请。主 Bot 没有批准、执行或发布工具，所有确认都来自待确认队列（主 Bot 授权卡 + 待确认任务书）。「新对话」创建或复用空草稿；「对话」管理切换 / 重命名 / 归档 / 恢复 / 删除；每条对话独立 session、标题、模型、消息与待用附件，通知与任务归属只跟随创建它的对话。composer 底部的模型位打开就地菜单，可下钻配置当前对话的主 Bot 模型与推理等级（首条消息前即可预选，发送第一条消息时生效）；「在 DSH 中打开」进入当前对话的原生会话。长期记忆由 MemOS 官方插件管理：它只自动处理原生直接用户会话；主 Bot 需要历史信息时可使用官方提供的 6 个只读 `memos_*` 工具按需检索（不是雕龙阁工具），雕龙阁内部轮次不会被自动采集或召回。
 - **内容任务闭环**：主 Bot 建任务书工作会话 → 子会话保存任务书 → 页面出现确认卡 → 用户批准后启动现有执行会话 → 执行完成工具回写；拒绝只处理该卡并保留任务书可改，旧卡摘要失配自动 superseded。
 - **Skill 主对话入口**：新建 / 迭代在真实 DSH 作者会话完成并只写草稿；主 Bot 可发起 A-B 对比（不写回）；`main.request.publish` 只创建发布确认卡，用户批准后发布；任何 Skill 改动使旧发布卡失效。
 - **任务恢复**：插件重载把 running / waiting 任务标为 interrupted，不自动重试；awaiting_confirmation 与 completed 保留，确认卡摘要仍有效。
 - **全生命周期创作**：和主 Bot 说说想法、添加附件；需要时主 Bot 用 ask question 弹窗确认 Bot / 平台；主 Bot 生成的任务书进入待确认，用户可以直接改标题 / 正文或点「让 Agent 修改」；只有点「开始创作」才启动执行会话。执行会话启动后记录进入「进行中」，可从「工作台 → 创作记录」查看并标记「已完成」、重新打开继续，或归档 / 恢复 / 复用为新的对话输入。归档后的记录可删除入口，但雕龙阁不删除 DSH 原会话。
 - **任务书落盘与完成工具**：确认后的任务书是 `<数据目录>/briefs/<creationId>.md` 的完整 Markdown；执行 prompt 只给路径并简要要求读完即执行。执行 Agent 在全部交付物完成并自检后调用 `creator_studio_execution_complete`，Host 按调用会话找到创作并幂等写入 `completedAt`。
 - **四个内置生成 Skill**：图像、视频、音频（语音）与 3D 生成随数据种子提供；任务书 prompt 只点名 Skill，不展开模型 ID / API 字段 / 长提示词模板。四个 DSH 原生媒体工具从 DSH 模型目录解析模型、从 DSH 凭据服务取 Ark Key；图片 / 音频同步调用，视频 / 3D 通过官方异步任务 `create → wait / get` 并自动下载产物到 `outputs/`。
-- **附件随唯一 composer 进入主 Bot 并复用**：点「附件」选择或在 composer 直接粘贴剪贴板图片 / 文件；每次创作最多 8 个附件、单文件上限 20 MB；Enter 发送（Shift+Enter 换行），纯文本粘贴不拦截；需要 Bot / 平台选择时由主 Bot 通过 `ask_user_question` 弹窗按需询问。PNG / JPEG / WebP / GIF 使用 DSH 原生图片附件块，其他文件使用 DSH 文件附件块；附件先随 `main.chat` 消息进入主 Bot，作为待用附件保留，主 Bot 的下一份任务书默认继承全部（显式 `attachmentIds: []` 才不用），同一组引用再进入任务书 / 执行会话。Studio 只保存元数据与 DSH 引用，不保存二进制。
+- **附件随当前主对话进入主 Bot 并隔离**：点「附件」选择或在 composer 直接粘贴剪贴板图片 / 文件；每次创作最多 8 个附件、单文件上限 20 MB；Enter 发送（Shift+Enter 换行），纯文本粘贴不拦截；需要 Bot / 平台选择时由主 Bot 通过 `ask_user_question` 弹窗按需询问。PNG / JPEG / WebP / GIF 使用 DSH 原生图片附件块，其他文件使用 DSH 文件附件块；待用附件标记所属对话，切换对话时只显示该对话的待用附件，清空 / 开始任务书只消费所属对话的草稿；附件先随 `main.chat` 消息进入主 Bot，作为待用附件保留，主 Bot 的下一份任务书默认继承全部（显式 `attachmentIds: []` 才不用），同一组引用再进入任务书 / 执行会话。Studio 只保存元数据与 DSH 引用，不保存二进制。
 - **Bot 是协作助手**：每个 Bot 有领域简介、领域设定、要用的 Skill、DSH Agent preset、模型服务、模型与推理等级。模型未配置时跟随 DSH 默认；Bot 卡片显示模型摘要。Bot 可增删改。
 - **Agent Skills 标准文件夹**：根 `SKILL.md`（YAML frontmatter 的 `name` / `description` + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源；Host 校验 slug 与 frontmatter `name` 一致、必填字段、标准外字段、路径安全与大小限制。
 - **Skill 双通道**：原生作者会话经 `creator_studio_skill_save` 写草稿；也可在 Skill 页上传 ZIP 或文件夹，校验通过即成为 stable v1 或追加新的 stable 版本。UI 只读展示整个 Skill 文件夹，不提供名称 / 正文字段编辑表单。

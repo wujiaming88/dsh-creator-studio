@@ -80,7 +80,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(snapshot.channels.map(channel => channel.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
     expect(snapshot).not.toHaveProperty('settings');
     expect(snapshot.creations).toEqual([]);
-    expect(snapshot.mainBot).toBeNull();
+    expect(snapshot.mainConversations).toEqual([]);
+    expect(snapshot.activeMainConversationId).toBeNull();
     expect(snapshot.jobs).toEqual([]);
     expect(snapshot.approvals).toEqual([]);
     expect(snapshot.executionCatalog?.environments[0].agents.length).toBeGreaterThan(0);
@@ -94,7 +95,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(saved.channels).toHaveLength(3);
     expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
-    expect(saved.mainBot).toBeNull();
+    expect(saved.mainConversations).toEqual([]);
+    expect(saved.activeMainConversationId).toBeNull();
     expect(saved.jobs).toEqual([]);
     expect(saved.approvals).toEqual([]);
     expect(saved.executionCatalog).toBeUndefined();
@@ -173,7 +175,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
         briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now,
       }],
       creationDraft: null,
-      mainBot: null,
+      mainConversations: [],
+      activeMainConversationId: null,
       jobs: [],
       approvals: [],
       memories: [{ id: 'legacy-memory' }],
@@ -223,7 +226,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     }];
     data.approvals = [{
       id: 'approval-corrupt', kind: 'publish', status: 'pending', title: '损坏确认卡',
-      detail: '内容', contentDigest: 'a'.repeat(64), createdAt: now,
+      detail: '内容', contentDigest: 'a'.repeat(64), createdAt: now, mainSessionId: 'main-session',
     }];
     const variants: Array<{ name: string; corrupt: (root: string) => void }> = [
       {

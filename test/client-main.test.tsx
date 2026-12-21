@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createClientPlugin } from '../src/client/factory';
 import type { MainApproval, MainJob, StudioData } from '../src/shared/types';
 import { MEMOS_VIEWER_URL } from '../src/shared/constants';
-import { UI_NOW, uiSnapshot } from './client-support';
+import { UI_NOW, uiSnapshot, setUiMainConversation } from './client-support';
 import { TEST_TEXT_MODEL } from './deterministic-model';
 
 const ui = createClientPlugin(React);
@@ -17,7 +17,7 @@ const digest = 'a'.repeat(64);
 function approval(over: Partial<MainApproval> = {}): MainApproval {
   return {
     id: 'approval_1', kind: 'execute', status: 'pending', title: '开始创作《上下文工程》',
-    detail: 'Bot：大模型研究 · 平台：小红书图文', contentDigest: digest, createdAt: UI_NOW, jobId: 'job_brief', creationId: 'creation_1', ...over,
+    detail: 'Bot：大模型研究 · 平台：小红书图文', contentDigest: digest, createdAt: UI_NOW, jobId: 'job_brief', creationId: 'creation_1', mainSessionId: 'main-session', ...over,
   };
 }
 
@@ -30,7 +30,7 @@ function job(over: Partial<MainJob> = {}): MainJob {
 
 function mainSnapshot(over: Partial<StudioData> = {}): StudioData {
   const snap = uiSnapshot();
-  snap.mainBot = { sessionId: 'main-session', agentPreset: 'main', model: { ...TEST_TEXT_MODEL }, createdAt: UI_NOW, updatedAt: UI_NOW };
+  setUiMainConversation(snap, { sessionId: 'main-session', agentPreset: 'main', model: { ...TEST_TEXT_MODEL } });
   snap.jobs = [];
   snap.approvals = [];
   return { ...snap, ...over };
@@ -66,7 +66,7 @@ function renderPage(snapshot: StudioData, action = makeAction({}, snapshot), ope
 
 describe('main Bot page basics', () => {
   it('shows the first-run empty states, MemOS long-term memory info and starts a session', async () => {
-    const snapshot = mainSnapshot({ mainBot: null });
+    const snapshot = mainSnapshot({ mainConversations: [], activeMainConversationId: null });
     const action = makeAction({}, snapshot);
     const opener = vi.fn(async () => true);
     renderPage(snapshot, action, opener);
@@ -131,7 +131,7 @@ describe('main Bot page basics', () => {
 
   it('renders fallback job labels and timestamps', async () => {
     const snapshot = mainSnapshot({
-      mainBot: { ...mainSnapshot().mainBot!, model: { ...TEST_TEXT_MODEL, reasoningEffort: 'high', reasoningLabel: 'High' } },
+      mainConversations: [{ ...mainSnapshot().mainConversations[0], model: { ...TEST_TEXT_MODEL, reasoningEffort: 'high', reasoningLabel: 'High' } }],
       jobs: [
         job({ id: 'job_unknown', kind: 'custom' as any, status: 'paused' as any, title: '自定义任务', updatedAt: '', workerSessionId: undefined }),
       ],
@@ -169,7 +169,7 @@ describe('main Bot model settings', () => {
   });
 
   it('reports an unavailable catalog while still allowing the DSH default', async () => {
-    const snapshot = mainSnapshot({ mainBot: { ...mainSnapshot().mainBot!, model: null } });
+    const snapshot = mainSnapshot({ mainConversations: [{ ...mainSnapshot().mainConversations[0], model: null }] });
     const action = makeAction({}, snapshot);
     action.mockImplementationOnce(async () => ({
       snapshot,
@@ -184,7 +184,7 @@ describe('main Bot model settings', () => {
   });
 
   it('handles legacy selected models, empty provider groups and a falsy save response', async () => {
-    const snapshot = mainSnapshot({ mainBot: { ...mainSnapshot().mainBot!, model: { provider: 'test', model: 'legacy', label: '旧模型', reasoningEffort: 'med', reasoningLabel: '中' } } });
+    const snapshot = mainSnapshot({ mainConversations: [{ ...mainSnapshot().mainConversations[0], model: { provider: 'test', model: 'legacy', label: '旧模型', reasoningEffort: 'med', reasoningLabel: '中' } }] });
     const action = makeAction({}, snapshot);
     action.mockImplementationOnce(async () => ({
       snapshot,

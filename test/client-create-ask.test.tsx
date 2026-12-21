@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
-import { uiSnapshot, UI_NOW } from './client-support';
+import { uiSnapshot, UI_NOW, setUiMainConversation } from './client-support';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -58,10 +58,10 @@ function makeStore(pending: any = null) {
 
 function askSnapshot() {
   const snapshot = uiSnapshot();
-  snapshot.mainBot = {
+  setUiMainConversation(snapshot, {
     sessionId: 'main-session', agentPreset: 'main', model: null,
     createdAt: UI_NOW, updatedAt: UI_NOW,
-  };
+  });
   return snapshot;
 }
 
@@ -223,7 +223,8 @@ describe('CreatePage ask_user_question dialog', () => {
 
     cleanup();
     const snapshot = askSnapshot();
-    snapshot.mainBot = null;
+    snapshot.mainConversations = [];
+    snapshot.activeMainConversationId = null;
     renderAsk(pending, makeStore(pending), snapshot);
     expect(screen.queryByRole('dialog', { name: '主 Bot 想确认一下' })).toBeNull();
   });

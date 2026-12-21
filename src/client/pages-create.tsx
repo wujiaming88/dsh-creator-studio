@@ -1,4 +1,4 @@
-import type { ChannelPack, CreationArtifact, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainJob, RoleProfile } from '../shared/types';
+import type { ChannelPack, CreationArtifact, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainConversation, MainJob, RoleProfile } from '../shared/types';
 import { MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS, MEMOS_VIEWER_URL } from '../shared/constants';
 import { relativeTime } from './format';
 import { mainChatMessages } from './main-chat';
@@ -1133,9 +1133,20 @@ export function createCreatePages(React: any, core: any, main: any) {
     const [briefPreviewId, setBriefPreviewId] = useState(null as string | null);
     const [artifactPreview, setArtifactPreview] = useState(null as null | { creationId: string; path: string });
     const [showAllTasks, setShowAllTasks] = useState(false);
+    const [conversationDrawer, setConversationDrawer] = useState(false);
+    const [conversationFilter, setConversationFilter] = useState('active' as 'active' | 'archived');
+    const [renamingConversationId, setRenamingConversationId] = useState('');
+    const [renameValue, setRenameValue] = useState('');
+    const [deleteConversationTarget, setDeleteConversationTarget] = useState(null as MainConversation | null);
+    const [conversationBusyId, setConversationBusyId] = useState('');
     const fileInputRef = useRef(null);
     const chatLogRef = useRef(null);
-    const mainBot = snapshot.mainBot;
+    const mainConversations = (snapshot.mainConversations ?? []) as MainConversation[];
+    const mainBot = mainConversations.find(item => item.id === snapshot.activeMainConversationId && !item.archivedAt) ?? null;
+    const activeConversations = mainConversations.filter(item => !item.archivedAt);
+    const archivedConversations = mainConversations.filter(item => Boolean(item.archivedAt));
+    const listedConversations = conversationFilter === 'archived' ? archivedConversations : activeConversations;
+    const activeConversationId = mainBot?.id ?? null;
     const chat = useMainConversation(mainChat, mainBot?.sessionId);
     const pendingQuestion = useMainPendingQuestion(dshClient, mainBot?.sessionId);
     const jobs = (snapshot.jobs ?? []) as MainJob[];
@@ -1147,9 +1158,9 @@ export function createCreatePages(React: any, core: any, main: any) {
     const waiting = activeCreations.find(item => !item.brief && !item.executionSessionId) ?? null;
     const pendingTotal = pendingApprovals.length + pending.length;
     const artifactIndex = (snapshot.artifacts ?? {}) as Record<string, CreationArtifact[]>;
-    const mainSessionId = mainBot?.sessionId;
+    const mainSessionId = mainBot?.sessionId ?? '';
     const mainTaskIds = new Set(jobs
-      .filter(job => Boolean(job.creationId) && (!mainSessionId || job.mainSessionId === mainSessionId))
+      .filter(job => Boolean(job.creationId) && Boolean(mainSessionId) && job.mainSessionId === mainSessionId)
       .map(job => job.creationId as string));
     const conversationTasksAll = activeCreations
       .filter(item => mainTaskIds.has(item.id))
@@ -1179,6 +1190,16 @@ export function createCreatePages(React: any, core: any, main: any) {
       const element = chatLogRef.current;
       if (element) element.scrollTop = element.scrollHeight;
     }, [chat.messages.length, chat.phase, chat.running, conversationTaskKey]);
+    const previousConversationIdRef = useRef(activeConversationId);
+    useEffect(() => {
+      if (previousConversationIdRef.current === activeConversationId) return;
+      previousConversationIdRef.current = activeConversationId;
+      setIdea('');
+      setAttachmentError('');
+      setShowAllTasks(false);
+      setSelectedBriefId(null);
+      setCreateView('chat');
+    }, [activeConversationId]);
     const refreshSnapshotRef = useRef(refreshSnapshot);
     refreshSnapshotRef.current = refreshSnapshot;
     useEffect(() => {
@@ -1208,11 +1229,145 @@ export function createCreatePages(React: any, core: any, main: any) {
     const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
 
     function openWorkbench(next?: 'approvals' | 'tasks' | 'records') {
+      setConversationDrawer(false);
       setWorkbench(next ?? (pendingTotal ? 'approvals' : jobs.length ? 'tasks' : 'records'));
     }
 
     function closeWorkbench() {
       setWorkbench(null);
+    }
+
+    function openConversationPanel() {
+      setWorkbench(null);
+      setConversationFilter('active');
+      setConversationDrawer(true);
+      setRenamingConversationId('');
+      setRenameValue('');
+    }
+
+    function closeConversationPanel() {
+      setConversationDrawer(false);
+      setRenamingConversationId('');
+      setRenameValue('');
+    }
+
+    function conversationJobs(conversation: MainConversation): MainJob[] {
+      return conversation.sessionId
+        ? jobs.filter(job => job.mainSessionId === conversation.sessionId)
+        : [];
+    }
+
+    function conversationActiveWork(conversation: MainConversation): boolean {
+      if (!conversation.sessionId) return false;
+      return conversationJobs(conversation).some(
+        job => job.status === 'running',
+      ) || pendingApprovals.some(
+        approval => approval.mainSessionId === conversation.sessionId,
+      );
+    }
+
+    function conversationHasHistory(conversation: MainConversation): boolean {
+      if (!conversation.sessionId) return false;
+      return conversationJobs(conversation).length > 0
+        || approvals.some(approval => approval.mainSessionId === conversation.sessionId);
+    }
+
+    async function createConversation() {
+      if (composerLocked || conversationBusyId) return;
+      setConversationBusyId('new');
+      try {
+        const response = await runAction('main.conversation.create', {}, '已开启新对话。');
+        if (!response) return;
+        setIdea('');
+        setAttachmentError('');
+        setShowAllTasks(false);
+        setSelectedBriefId(null);
+        closeConversationPanel();
+      } finally {
+        setConversationBusyId('');
+      }
+    }
+
+    async function selectConversation(conversation: MainConversation) {
+      if (composerLocked || conversationBusyId) return;
+      if (conversation.id === activeConversationId) {
+        closeConversationPanel();
+        return;
+      }
+      setConversationBusyId(conversation.id);
+      try {
+        const response = await runAction('main.conversation.select', { conversationId: conversation.id });
+        if (!response) return;
+        closeConversationPanel();
+      } finally {
+        setConversationBusyId('');
+      }
+    }
+
+    function beginRenameConversation(conversation: MainConversation) {
+      setRenamingConversationId(conversation.id);
+      setRenameValue(conversation.title);
+    }
+
+    async function saveConversationName(conversation: MainConversation, event?: any) {
+      event?.preventDefault?.();
+      const nextTitle = renameValue.replace(/\s+/g, ' ').trim();
+      if (!nextTitle || conversationBusyId) return;
+      setConversationBusyId(conversation.id);
+      try {
+        const response = await runAction('main.conversation.rename', {
+          conversationId: conversation.id,
+          title: nextTitle,
+        }, '已重命名对话。');
+        if (!response) return;
+        setRenamingConversationId('');
+        setRenameValue('');
+      } finally {
+        setConversationBusyId('');
+      }
+    }
+
+    async function archiveConversation(conversation: MainConversation) {
+      if (conversationBusyId) return;
+      setConversationBusyId(conversation.id);
+      try {
+        const response = await runAction('main.conversation.archive', {
+          conversationId: conversation.id,
+        }, '已归档；可在「已归档」里恢复。');
+        if (!response) return;
+        if (renamingConversationId === conversation.id) setRenamingConversationId('');
+      } finally {
+        setConversationBusyId('');
+      }
+    }
+
+    async function restoreConversation(conversation: MainConversation) {
+      if (conversationBusyId) return;
+      setConversationBusyId(conversation.id);
+      try {
+        const response = await runAction('main.conversation.restore', {
+          conversationId: conversation.id,
+        }, '已恢复到进行中的对话。');
+        if (!response) return;
+        setConversationFilter('active');
+      } finally {
+        setConversationBusyId('');
+      }
+    }
+
+    async function deleteConversation() {
+      const target = deleteConversationTarget;
+      if (!target || conversationBusyId) return;
+      setConversationBusyId(target.id);
+      try {
+        const response = await runAction('main.conversation.delete', {
+          conversationId: target.id,
+        }, '已删除空对话记录。');
+        if (!response) return;
+        setDeleteConversationTarget(null);
+      } finally {
+        setConversationBusyId('');
+      }
     }
 
     async function decide(approval: MainApproval, approved: boolean) {
@@ -1376,8 +1531,35 @@ export function createCreatePages(React: any, core: any, main: any) {
           <div className="cs-createHeading">
             <h1 className="cs-createTitle">创作</h1>
             <span className="cs-createScope">主 Bot</span>
+            {mainBot ? (
+              <span className="cs-conversationCurrentTitle" title={`当前对话：${mainBot.title}`}>{mainBot.title}</span>
+            ) : null}
           </div>
           <div className="cs-createTopActions">
+            <Button
+              size="sm"
+              variant="quiet"
+              icon="plus"
+              iconSize={15}
+              onClick={() => { void createConversation(); }}
+              loading={conversationBusyId === 'new'}
+              loadingLabel="正在开启…"
+              disabled={composerLocked || Boolean(conversationBusyId)}
+              title="在干净的上下文中开始新的创作任务"
+            >
+              新对话
+            </Button>
+            <Button
+              size="sm"
+              variant="quiet"
+              icon="folder"
+              iconSize={15}
+              onClick={openConversationPanel}
+              aria-label="主 Bot 对话列表"
+              title="切换、重命名、归档或恢复主 Bot 对话"
+            >
+              对话
+            </Button>
             <Button
               size="sm"
               variant="quiet"
@@ -1842,6 +2024,164 @@ export function createCreatePages(React: any, core: any, main: any) {
               </div>
             ) : null}
           </Drawer>
+        ) : null}
+
+        {conversationDrawer ? (
+          <Drawer title="主 Bot 对话" onClose={closeConversationPanel}>
+            <div className="cs-conversationPanelHead">
+              <SegmentedControl
+                ariaLabel="主 Bot 对话状态"
+                variant="tabs"
+                value={conversationFilter}
+                onChange={(next: 'active' | 'archived') => {
+                  setConversationFilter(next);
+                  setRenamingConversationId('');
+                }}
+                items={[
+                  { value: 'active', label: activeConversations.length ? `进行中 ${activeConversations.length}` : '进行中' },
+                  { value: 'archived', label: archivedConversations.length ? `已归档 ${archivedConversations.length}` : '已归档' },
+                ]}
+              />
+              <Button
+                size="sm"
+                variant="secondary"
+                icon="plus"
+                iconSize={14}
+                onClick={() => { void createConversation(); }}
+                loading={conversationBusyId === 'new'}
+                disabled={composerLocked || Boolean(conversationBusyId)}
+              >
+                新对话
+              </Button>
+            </div>
+            <p className="cs-conversationHint">新对话从干净的上下文开始；原对话的消息、任务和附件各自保留，可随时切回。</p>
+            {listedConversations.length ? (
+              <ul className="cs-conversationList" aria-label={conversationFilter === 'archived' ? '已归档的主 Bot 对话' : '进行中的主 Bot 对话'}>
+                {listedConversations.map(conversation => {
+                  const isCurrent = conversation.id === activeConversationId;
+                  const activeWork = conversationActiveWork(conversation);
+                  const hasHistory = conversationHasHistory(conversation);
+                  const busyConversation = Boolean(conversationBusyId);
+                  const archiveTitle = activeWork
+                    ? '这段对话还有进行中的任务或待确认事项，处理后再归档。'
+                    : isCurrent && chat.running
+                      ? '当前对话仍在回复，请稍后归档。'
+                      : '归档后可在「已归档」中恢复。';
+                  const deleteTitle = hasHistory ? '这段对话已有任务记录，只能归档，不能删除。' : '删除这条空对话记录';
+                  return (
+                    <li className={`cs-conversationRow${isCurrent ? ' cs-conversationRow--current' : ''}`} key={conversation.id}>
+                      {renamingConversationId === conversation.id ? (
+                        <form
+                          className="cs-conversationRename"
+                          onSubmit={(event: any) => { void saveConversationName(conversation, event); }}
+                          aria-label="重命名对话"
+                        >
+                          <TextInput
+                            className="cs-conversationRenameInput"
+                            value={renameValue}
+                            onChange={(event: any) => setRenameValue(event.target.value)}
+                            maxLength={60}
+                            aria-label="对话标题"
+                            disabled={busyConversation}
+                            autoFocus
+                          />
+                          <Button type="submit" size="sm" variant="primary" loading={conversationBusyId === conversation.id} disabled={busyConversation || !renameValue.trim()}>
+                            保存
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            onClick={() => { setRenamingConversationId(''); setRenameValue(''); }}
+                            disabled={busyConversation}
+                          >
+                            取消
+                          </Button>
+                        </form>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="cs-conversationOpen"
+                            onClick={() => { void selectConversation(conversation); }}
+                            disabled={busyConversation}
+                            aria-current={isCurrent ? 'true' : undefined}
+                            title={isCurrent ? '当前对话' : `切换到「${conversation.title}」`}
+                          >
+                            <span className="cs-conversationName">{conversation.title}</span>
+                            <span className="cs-conversationMeta">
+                              {isCurrent ? '当前对话' : conversation.sessionId ? '已开始' : '尚未发送'}
+                              {activeWork ? ' · 有待处理任务' : ''}
+                              {' · '}{relativeTime(conversation.lastActiveAt)}
+                            </span>
+                          </button>
+                          <div className="cs-conversationRowActions">
+                            <IconButton
+                              icon="edit"
+                              iconSize={14}
+                              label={`重命名对话：${conversation.title}`}
+                              title="重命名"
+                              onClick={() => beginRenameConversation(conversation)}
+                              disabled={busyConversation}
+                            />
+                            {conversationFilter === 'archived' ? (
+                              <>
+                                <IconButton
+                                  icon="refresh"
+                                  iconSize={14}
+                                  label={`恢复对话：${conversation.title}`}
+                                  title="恢复到进行中"
+                                  onClick={() => { void restoreConversation(conversation); }}
+                                  disabled={busyConversation}
+                                />
+                                <IconButton
+                                  icon="trash"
+                                  tone="danger"
+                                  iconSize={14}
+                                  label={`删除对话：${conversation.title}`}
+                                  title={deleteTitle}
+                                  onClick={() => setDeleteConversationTarget(conversation)}
+                                  disabled={busyConversation || hasHistory}
+                                />
+                              </>
+                            ) : (
+                              <IconButton
+                                icon="archive"
+                                iconSize={14}
+                                label={`归档对话：${conversation.title}`}
+                                title={archiveTitle}
+                                onClick={() => { void archiveConversation(conversation); }}
+                                disabled={busyConversation || activeWork || (isCurrent && chat.running)}
+                              />
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState
+                inline
+                icon={conversationFilter === 'archived' ? 'archive' : 'sparkle'}
+                title={conversationFilter === 'archived' ? '没有已归档的对话' : '还没有主 Bot 对话'}
+                description={conversationFilter === 'archived'
+                  ? '归档的对话会出现在这里，可恢复或清理空草稿。'
+                  : '点「新对话」，或在输入框发送第一条消息开始。'}
+              />
+            )}
+          </Drawer>
+        ) : null}
+
+        {deleteConversationTarget ? (
+          <ConfirmDialog
+            title="删除这段对话？"
+            message={`将删除「${deleteConversationTarget.title}」的雕龙阁对话记录；DSH 原生会话不会被删除。已有任务记录的对话只能归档，不能删除。`}
+            confirmLabel="删除对话"
+            busy={conversationBusyId === deleteConversationTarget.id}
+            onCancel={() => setDeleteConversationTarget(null)}
+            onConfirm={() => { void deleteConversation(); }}
+          />
         ) : null}
 
         {briefPreviewCreation?.brief ? (

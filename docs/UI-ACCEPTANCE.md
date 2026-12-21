@@ -4,7 +4,7 @@
 
 ## 总体结论（v0.13.2 composer 主 Bot 模型位，当前）
 
-**结论：通过（真实窗口 + 自动化；范围见下）。** 2026-12-21 14:00–14:04 使用候选包 `.releases/_tmp/v0132-candidate1/wujiaming88-dsh-creator-studio-0.13.2.tgz`（SHA-256 `1317daf0032096443b02a46c989b14afd0ef10e2d6e442e1cd0f2a3a263f8455`，经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.2`）在真实 DSH Desktop 窗口逐项复核；官方 v0.13.2 包安装后的真实窗口复核见本章末尾。本轮按用户要求把主 Bot 模型配置（模型服务 / 模型 / 推理等级 / 跟随 DSH 默认）从顶栏移入 composer 底部模型位，参考 DSH 原生 composer 的当前模型 + 推理等级 + 就地菜单；同时回归 Enter 发送、平台多选与粘贴附件。
+**结论：通过（真实窗口 + 自动化；范围见下）。** 2026-12-21 14:00–14:04 使用候选包 `.releases/_tmp/v0132-candidate1/wujiaming88-dsh-creator-studio-0.13.2.tgz`（SHA-256 `1317daf0032096443b02a46c989b14afd0ef10e2d6e442e1cd0f2a3a263f8455`，经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.2`）在真实 DSH Desktop 窗口逐项复核；PR #25 合并到 main `59efb13` 后，annotated tag `v0.13.2` 的官方包 `.releases/v0.13.2/wujiaming88-dsh-creator-studio-0.13.2.tgz`（SHA-256 `036a7eee564d993486fd6619ce20f851c9f3a5a3e7250901d67c2af8b7fae70d`）再经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.2`，desktop profile 依赖已改为该官方路径；**2026-12-21 14:09–14:12 恢复 fresh seed 后在同一真实 DSH Desktop 窗口完整重跑同一流程并通过，下方 7 张正式截图全部重拍自官方 v0.13.2 包**。本轮按用户要求把主 Bot 模型配置（模型服务 / 模型 / 推理等级 / 跟随 DSH 默认）从顶栏移入 composer 底部模型位，参考 DSH 原生 composer 的当前模型 + 推理等级 + 就地菜单；同时回归 Enter 发送、平台多选与粘贴附件。
 
 **真实窗口逐项结果：**
 
@@ -15,19 +15,19 @@
 - **返回 / 失败 / 键盘 / 可访问性**：**自动化覆盖。** 保存失败保持菜单打开并解锁可重试、无当前模型时选默认只关闭不发请求、与当前模型 / effort 相同只关闭、目录加载中 / 加载失败 / 重试 / 空目录 / 当前模型不在目录、Esc 子 pane 回根与根级关闭归还 trigger 焦点、外部 mousedown / touchstart 关闭、Arrow 上下循环、busy / saving 禁用与 Spinner 均有 jsdom 断言；本次真实窗口未重测这些边界或真实读屏。trigger 有 `aria-label="主 Bot 模型：…"`、`aria-haspopup="menu"`、`aria-expanded`、`aria-controls`、`aria-busy`，菜单 `role="menu"`、选项 `role="menuitemradio"` + `aria-checked`。
 - **自动化回归**：**通过。** 新增 `test/client-create-model-picker.test.tsx` 覆盖模型位全部交互与目录错误 / 失败路径；`test/client-create-workspace.test.tsx` 更新为空态模型位可用、顶栏无「模型」；`test/main-bot.test.ts` 与 `test/schemas.test.ts` 覆盖首条消息前保存模型并沿用、空 sessionId 占位；完整 `pnpm verify` 结果见 [TESTING.md](TESTING.md)。
 
-**v0.13.2 真实窗口截图（7 张，全部 2207×1557）：**
+**v0.13.2 官方包真实窗口截图（7 张，全部 2207×1557）：**
 
 | 文件 | 页面 / 状态 | 人工复核 |
 |---|---|---|
 | [screenshots/v0132-create-start.png](screenshots/v0132-create-start.png) | 创作 · fresh seed 空态 | 全宽全高会话空态，无 rail / 欢迎文案 / 空 log；顶栏只有「工作台」，无「模型」；唯一 composer 居中，左侧 Bot 下拉 / 平台「不限平台」/ 附件，右侧带 sparkle 的「跟随 DSH 默认模型」+ chevron / 清空 / 禁用发送。 |
 | [screenshots/v0132-create-model-pane.png](screenshots/v0132-create-model-pane.png) | 创作 · 模型 pane（首条消息前） | 模型位上方展开就地菜单；标题「模型」带返回箭头，首项「跟随 DSH 默认模型」勾选，按 DeepSeek API / DeepSeek Account / ark 分组列出模型，可滚动、不溢出；触发器仍显示跟随默认。 |
-| [screenshots/v0132-create-model-root.png](screenshots/v0132-create-model-root.png) | 创作 · 模型位根菜单 | 首条消息前选好 DeepSeek-V4.1-Flash 后，根菜单两行「模型 → DeepSeek-V4.1-Flash」「推理等级 → 模型默认」与右侧 chevron 完整显示；无顶栏「模型」/「在 DSH 中打开」/旧弹窗。 |
+| [screenshots/v0132-create-model-root.png](screenshots/v0132-create-model-root.png) | 创作 · 模型位根菜单 | 首条消息前选好 DeepSeek-V4.1-Flash 后，根菜单两行「模型 → DeepSeek-V4.1-Flash」「推理等级 → 模型默认」与右侧 chevron 完整显示；无顶栏「模型」/「在 DSH 中打开」/旧弹窗；底部可见保存成功 toast。 |
 | [screenshots/v0132-create-model-effort.png](screenshots/v0132-create-model-effort.png) | 创作 · 推理等级 pane | 上方为返回箭头 +「推理等级」；「模型默认推理等级」勾选，Off / Low / High / Max 四行齐全；触发器在下不变，不遮挡、不裁剪。随后真实点 High 保存。 |
 | [screenshots/v0132-create-platforms.png](screenshots/v0132-create-platforms.png) | 创作 · 模型 + 平台多选 | 平台下拉展开，小红书图文与 X thread 已勾选、B 站视频策划未选；摘要为「小红书图文、X thread」；右侧模型位仍为 DeepSeek-V4.1-Flash High + chevron；文本为空时发送禁用。 |
 | [screenshots/v0132-create-pasted.png](screenshots/v0132-create-pasted.png) | 创作 · 粘贴附件后 | composer 中有中文请求，附件 chip `image.png`（520×300 · 9.1 KB，带 ×）；平台摘要保留、模型位 High 保留，发送按钮已启用。 |
 | [screenshots/v0132-create-chat.png](screenshots/v0132-create-chat.png) | 创作 · Enter 发送后的真实主 Bot 对话 | 用户气泡含【本次指定】平台：小红书图文、X thread、中文文本与 image.png；主 Bot 回复「收到」；顶栏出现「工作台」「在 DSH 中打开」；输入与平台选择清空、待用附件保留，模型位仍为 DeepSeek-V4.1-Flash High。 |
 
-七张图均来自真实 DSH Desktop 窗口，已用 `read_image` 逐张复核裁剪图（只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号）。manifest / 尺寸 / SHA-256 / 逐图 fixture 与来源见 [v0132-manifest.json](screenshots/v0132-manifest.json)。**数据来源：** 七张均从 `/tmp/cs-v0121-verification/live-fresh-after-start/studio.db` 的 fresh seed 开始（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot）；前五张只配置模型 / 平台与输入，尚未发送；chat 为同一 fresh seed 经一次真实 Enter 发送与 1 条 DeepSeek-V4.1-Flash（High）短回复后的主 Bot 会话（真实模型调用按其计费）。截图后恢复 fresh seed；验收前 live 已备份到 `/tmp/cs-v0132-verification/live-before`（仅在临时目录，不进仓库）。自制剪贴板 PNG 在测试前已把原剪贴板备份于 `/tmp/cs-v0131-verification/clipboard-original.png`，测试后恢复。
+七张图均来自官方 v0.13.2 包的真实 DSH Desktop 窗口重拍（candidate1 也按同一流程真实窗口验证，但候选截图不保留为正式证据），已用 `read_image` 逐张复核裁剪图（只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号）。manifest / 尺寸 / SHA-256 / 逐图 fixture 与来源见 [v0132-manifest.json](screenshots/v0132-manifest.json)。**数据来源：** 七张均从 `/tmp/cs-v0121-verification/live-fresh-after-start/studio.db` 的 fresh seed 开始（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot）；前五张只配置模型 / 平台与输入，尚未发送；chat 为同一 fresh seed 经一次真实 Enter 发送与 1 条 DeepSeek-V4.1-Flash（High）短回复后的主 Bot 会话（真实模型调用按其计费）。官方包重跑后 live DB 的 `main_bot.session_id` 为 `creator-studio-ad8d96d2-6c57-4527-9a84-5b3e3ae58b4a`、`agent_preset=ptc`、model 保持 provider `deepseek-official` / model `deepseek-flash` / label `DeepSeek-V4.1-Flash` / reasoningEffort `high` / reasoningLabel `High`，0 job / 0 approval / 0 creation。截图后恢复 fresh seed；验收前 live 已备份到 `/tmp/cs-v0132-verification/live-before`（仅在临时目录，不进仓库）。自制剪贴板 PNG 在测试前已把原剪贴板备份于 `/tmp/cs-v0131-verification/clipboard-original.png`，测试后恢复。
 
 **未在本次真实窗口重测：** 保存失败 / 目录读取失败 / 重试按钮 / 空目录 / 当前配置不在目录 / Esc 逐级返回 / Arrow 键盘循环 / 外部点击关闭 / 保存中 spinner / busy 禁用 / Shift+Enter / 真实输入法组合态 / 纯文本粘贴不拦截 / 多文件连续粘贴 / 无文件名与超限错误 / 拖拽上传 / 窄屏 / 深色 / 英文 UI / 真实读屏 / token 或费用统计。以上除特别说明外由 `test/client-create-model-picker.test.tsx`、`test/client-create.test.tsx`、`test/client-ui-kit.test.tsx`、`test/client-resilience.test.tsx` 自动化覆盖；本次不冒充全量手测。
 

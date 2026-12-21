@@ -133,7 +133,9 @@ describe('CreatePage composer-centric workspace', () => {
     expect(screen.queryByRole('navigation', { name: '创作工作台' })).toBeNull();
     expect(screen.queryByRole('button', { name: '模型' })).toBeNull();
     expect(screen.getByRole('button', { name: '主 Bot 模型：测试模型' }).getAttribute('title')).toContain('测试模型');
-    expect(screen.getByRole('button', { name: '在 DSH 中打开' })).toBeTruthy();
+    const openSession = screen.getByRole('button', { name: '在 DSH 中打开' });
+    expect(openSession.textContent).toBe('');
+    expect(openSession.getAttribute('title')).toBe('在 DSH 中打开主 Bot 会话（DSH 原生视图）');
 
     openWorkbench();
     expect(workbenchButton('待确认 2').getAttribute('aria-pressed')).toBe('true');

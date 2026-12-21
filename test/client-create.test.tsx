@@ -344,6 +344,7 @@ describe('CreatePage main Bot composer', () => {
     const { runAction } = setup(snapshot);
     const clear = screen.getByRole('button', { name: '清空输入' }) as HTMLButtonElement;
     expect(clear.disabled).toBe(true);
+    expect(clear.textContent).toBe('');
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '  先输入的消息  ' } });
     expect(clear.disabled).toBe(false);
     runAction.mockResolvedValueOnce({ snapshot, result: { cleared: true } });
@@ -393,7 +394,9 @@ describe('CreatePage main Bot composer', () => {
     };
     const { runAction } = setup(snapshot);
     const input = screen.getByLabelText('上传图片或文件');
-    fireEvent.click(screen.getByRole('button', { name: '添加附件' }));
+    const attach = screen.getByRole('button', { name: '添加附件' });
+    expect(attach.textContent).toBe('');
+    fireEvent.click(attach);
     const image = new File([new Uint8Array([137, 80, 78, 71])], '图.png', { type: 'image/png' });
     runAction.mockResolvedValue({ snapshot, result: { attachmentId: 'att_1' } });
     fireEvent.change(input, { target: { files: [image] } });

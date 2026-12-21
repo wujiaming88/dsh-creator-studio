@@ -1876,6 +1876,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-attachBtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-end; gap: 6px; height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .cs-shell .cs-attachBtn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 28%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 7%, var(--cs-surface)); color: var(--cs-brand); }
 .cs-shell .cs-attachBtn:disabled { opacity: .42; cursor: not-allowed; }
+.cs-shell .cs-attachBtn.cs-iconAction { width: 36px; padding: 0; }
 .cs-shell .cs-composerActions { display: flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
 .cs-shell .cs-draftSave { min-height: 40px; border-color: transparent; background: transparent; color: var(--cs-muted); box-shadow: none; font-weight: 500; }
 .cs-shell .cs-draftSave:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 58%, transparent); color: var(--cs-text); }
@@ -2185,6 +2186,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-createTitle { margin: 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 24px; font-weight: 400; line-height: 1.15; letter-spacing: -.01em; }
 .cs-shell .cs-createScope { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .07em; white-space: nowrap; }
 .cs-shell .cs-createTopActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
+.cs-shell .cs-createTopActions .cs-iconButton { width: 32px; height: 32px; border-radius: 9px; }
 .cs-shell .cs-topCount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--cs-warn) 15%, transparent); color: var(--cs-warn); font-size: 10.5px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
 .cs-shell .cs-createStage { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .cs-shell .cs-createStage--review { overflow-y: auto; padding: 4px 32px 32px; }
@@ -2218,7 +2220,6 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-taskPanelHeading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .cs-shell .cs-taskPanelIcon { display: inline-grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--cs-brand-soft); color: var(--cs-brand); }
 .cs-shell .cs-taskPanelTitle { color: var(--cs-text); font-family: var(--cs-font-display); font-size: 18px; font-weight: 500; line-height: 1.3; }
-.cs-shell .cs-taskPanelHint { color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
 .cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
 .cs-shell .cs-taskTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
@@ -2228,6 +2229,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-taskMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
 .cs-shell .cs-taskDot { opacity: .55; }
 .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cs-shell .cs-taskPreviewAction { width: 32px; height: 32px; border: 1px solid var(--cs-border); border-radius: 9px; color: var(--cs-text); }
 .cs-shell .cs-taskWaitingText { color: var(--cs-muted); font-size: 12px; }
 .cs-shell .cs-deliverables { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--cs-border); }
 .cs-shell .cs-deliverablesHead { display: flex; align-items: center; gap: 7px; }
@@ -2248,9 +2250,12 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-artifactFileName { overflow: hidden; color: var(--cs-text); font-size: 12.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .cs-shell .cs-artifactFileMeta { overflow: hidden; color: var(--cs-muted); font-size: 11px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .cs-shell .cs-artifactFileActions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
-.cs-shell .cs-artifactDownload { flex: 0 0 auto; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.cs-shell .cs-artifactAction { width: 30px; height: 30px; border-radius: 8px; color: var(--cs-muted); }
+.cs-shell .cs-artifactDownload { display: inline-grid; flex: 0 0 auto; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--cs-muted); white-space: nowrap; }
+.cs-shell .cs-artifactDownload:hover { background: var(--cs-brand-soft); color: var(--cs-brand); text-decoration: none; }
 .cs-shell .cs-artifactEmpty, .cs-shell .cs-artifactSource { color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
-.cs-shell .cs-artifactSource { padding-top: 2px; }
+.cs-shell .cs-artifactSource { display: inline-grid; place-items: center; width: 24px; height: 24px; }
+.cs-shell .cs-artifactSource:hover { color: var(--cs-brand); }
 .cs-shell .cs-briefPreview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .cs-shell .cs-briefPreviewMeta { display: flex; flex-wrap: wrap; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
 .cs-shell .cs-artifactPreview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -2287,6 +2292,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-chatComposer .cs-composerControls { flex: 1 1 420px; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .cs-shell .cs-chatComposer .cs-composerActions { gap: 4px; }
 .cs-shell .cs-chatComposer .cs-draftSave { min-height: 36px; padding: 0 10px; }
+.cs-shell .cs-chatComposer .cs-draftSave.cs-iconAction { width: 36px; padding: 0; }
 .cs-shell .cs-chatComposer .cs-composerSend { min-height: 40px; padding: 0 18px; }
 .cs-shell .cs-waitingStrip { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 10px; }
 

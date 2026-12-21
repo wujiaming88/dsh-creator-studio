@@ -161,6 +161,9 @@
         edit: ["M4 20h4L19 9l-4-4L4 16v4z", "M13.5 6.5l4 4"],
         pen: ["M4 20h4L19 9l-4-4L4 16v4z", "M13.5 6.5l4 4"],
         download: ["M12 3v12", "M7 10l5 5 5-5", "M4 20h16"],
+        eye: ["M2.5 12c2.2-4 5.3-6 9.5-6s7.3 2 9.5 6c-2.2 4-5.3 6-9.5 6s-7.3-2-9.5-6z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
+        external: ["M14 4h6v6", "M20 4 10 14", "M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"],
+        eraser: ["M4 15 14 5l5 5L9 20H4z", "M8 11l5 5", "M10 20h10"],
         close: ["M6 6l12 12", "M18 6 6 18"],
         play: ["M8 5l11 7-11 7z"],
         shield: ["M12 3l8 3v6c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6l8-3z", "M8.5 12l2.3 2.3 4.7-4.7"],
@@ -6038,13 +6041,14 @@
               /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Badge, { tone: stage.tone, children: stage.label })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-taskActions", children: creation.brief ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-              Button,
+              IconButton,
               {
-                size: "sm",
                 icon: "book",
+                iconSize: 15,
                 onClick: () => onPreviewBrief(creation.id),
-                "aria-label": `\u9884\u89C8\u4EFB\u52A1\u4E66\uFF1A${title}`,
-                children: "\u9884\u89C8\u4EFB\u52A1\u4E66"
+                label: `\u9884\u89C8\u4EFB\u52A1\u4E66\uFF1A${title}`,
+                title: "\u9884\u89C8\u4EFB\u52A1\u4E66",
+                className: "cs-taskPreviewAction"
               }
             ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskWaitingText", children: "\u4EFB\u52A1\u4E66\u751F\u6210\u4E2D" }) }),
             listed ? artifacts.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-deliverables", children: [
@@ -6066,17 +6070,15 @@
                 ),
                 /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("figcaption", { className: "cs-artifactImageMeta", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-artifactImageName", title: artifact.path, children: artifact.name }),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                     "a",
                     {
                       className: "cs-linkBtn cs-artifactDownload",
                       href: artifactUrl(creation.id, artifact.path, true),
                       download: artifact.name,
                       "aria-label": `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
-                      children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "download", size: 13 }),
-                        "\u4E0B\u8F7D"
-                      ]
+                      title: `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
+                      children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "download", size: 15 })
                     }
                   )
                 ] })
@@ -6093,31 +6095,38 @@
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-artifactFileActions", children: [
                   artifact.kind !== "other" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                    Button,
+                    IconButton,
                     {
-                      size: "sm",
-                      variant: "quiet",
+                      icon: "eye",
+                      iconSize: 16,
                       onClick: () => onPreviewArtifact(creation.id, artifact.path),
-                      "aria-label": `\u9884\u89C8 ${artifact.name}`,
-                      children: "\u9884\u89C8"
+                      label: `\u9884\u89C8 ${artifact.name}`,
+                      className: "cs-artifactAction"
                     }
                   ) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                     "a",
                     {
                       className: "cs-linkBtn cs-artifactDownload",
                       href: artifactUrl(creation.id, artifact.path, true),
                       download: artifact.name,
                       "aria-label": `\u4E0B\u8F7D ${artifact.name}`,
-                      children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "download", size: 13 }),
-                        "\u4E0B\u8F7D"
-                      ]
+                      title: `\u4E0B\u8F7D ${artifact.name}`,
+                      children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "download", size: 15 })
                     }
                   )
                 ] })
               ] }, artifact.path)) }) : null,
-              discovered ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactSource", children: "\u4ECE\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6" }) : null
+              discovered ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                "div",
+                {
+                  className: "cs-artifactSource",
+                  role: "img",
+                  "aria-label": "\u4ECE\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6",
+                  title: "\u4ECE\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6",
+                  children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "info", size: 13 })
+                }
+              ) : null
             ] }) : creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactEmpty", children: "\u8FD9\u6B21\u4EFB\u52A1\u6CA1\u6709\u767B\u8BB0\u53EF\u9884\u89C8\u6216\u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\u3002" }) : null : creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-artifactEmpty", children: "\u4EA4\u4ED8\u6587\u4EF6\u6E05\u5355\u6682\u65F6\u4E0D\u53EF\u7528\uFF1B\u53EF\u6253\u5F00\u539F\u59CB\u6267\u884C\u4F1A\u8BDD\u67E5\u770B\u3002" }) : null
           ] });
         }
@@ -6127,8 +6136,7 @@
             /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskPanelHead", children: [
               /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskPanelHeading", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskPanelIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "flow", size: 15 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskPanelTitle", children: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8" }),
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskPanelHint", children: "\u5728\u672C\u5BF9\u8BDD\u4E2D\u76F4\u63A5\u67E5\u770B" })
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskPanelTitle", children: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8" })
               ] }),
               total > MAX_INLINE_TASKS ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", variant: "quiet", onClick: onToggleAll, "aria-expanded": showingAll, children: showingAll ? "\u6536\u8D77\u4EFB\u52A1" : "\u5168\u90E8\u4EFB\u52A1" }) : null
             ] }),
@@ -6391,18 +6399,16 @@
                   }
                 ),
                 mainBot?.sessionId ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                  Button,
+                  IconButton,
                   {
-                    size: "sm",
-                    variant: "quiet",
-                    icon: "arrowRight",
-                    iconSize: 14,
+                    icon: "external",
+                    iconSize: 15,
                     onClick: () => {
                       void onOpenSession(mainBot.sessionId);
                     },
                     disabled: busy,
-                    title: "\u6253\u5F00\u8FD9\u6761\u4E3B Bot \u4F1A\u8BDD\u7684 DSH \u539F\u751F\u89C6\u56FE",
-                    children: "\u5728 DSH \u4E2D\u6253\u5F00"
+                    label: "\u5728 DSH \u4E2D\u6253\u5F00",
+                    title: "\u5728 DSH \u4E2D\u6253\u5F00\u4E3B Bot \u4F1A\u8BDD\uFF08DSH \u539F\u751F\u89C6\u56FE\uFF09"
                   }
                 ) : null
               ] })
@@ -6571,15 +6577,14 @@
                         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                           Button,
                           {
-                            className: "cs-attachBtn",
+                            className: "cs-attachBtn cs-iconAction",
                             icon: "paperclip",
-                            iconSize: 14,
+                            iconSize: 16,
                             loading: uploading,
                             onClick: () => fileInputRef.current?.click(),
                             disabled: attachDisabled,
                             "aria-label": "\u6DFB\u52A0\u9644\u4EF6",
-                            title: draftAttachments.length >= MAX_CREATION_ATTACHMENTS ? `\u6700\u591A\u5DF2\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6` : `\u6DFB\u52A0\u56FE\u7247\u6216\u6587\u4EF6\uFF08\u5355\u4E2A\u4E0D\u8D85\u8FC7 ${sizeLabel(MAX_ATTACHMENT_BYTES)}\uFF09`,
-                            children: "\u9644\u4EF6"
+                            title: draftAttachments.length >= MAX_CREATION_ATTACHMENTS ? `\u6700\u591A\u5DF2\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6` : `\u6DFB\u52A0\u56FE\u7247\u6216\u6587\u4EF6\uFF08\u5355\u4E2A\u4E0D\u8D85\u8FC7 ${sizeLabel(MAX_ATTACHMENT_BYTES)}\uFF09`
                           }
                         ),
                         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
@@ -6603,14 +6608,15 @@
                           Button,
                           {
                             variant: "quiet",
-                            className: "cs-draftSave",
+                            className: "cs-draftSave cs-iconAction",
+                            icon: "eraser",
+                            iconSize: 16,
                             onClick: () => {
                               void clearDraft();
                             },
                             disabled: composerLocked || !idea.trim() && !draftAttachments.length,
                             "aria-label": "\u6E05\u7A7A\u8F93\u5165",
-                            title: "\u6E05\u7A7A\u6D88\u606F\u548C\u9644\u4EF6",
-                            children: "\u6E05\u7A7A"
+                            title: "\u6E05\u7A7A\u6D88\u606F\u548C\u9644\u4EF6"
                           }
                         ),
                         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
@@ -10778,6 +10784,7 @@
       .cs-shell .cs-attachBtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-end; gap: 6px; height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
       .cs-shell .cs-attachBtn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 28%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 7%, var(--cs-surface)); color: var(--cs-brand); }
       .cs-shell .cs-attachBtn:disabled { opacity: .42; cursor: not-allowed; }
+      .cs-shell .cs-attachBtn.cs-iconAction { width: 36px; padding: 0; }
       .cs-shell .cs-composerActions { display: flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
       .cs-shell .cs-draftSave { min-height: 40px; border-color: transparent; background: transparent; color: var(--cs-muted); box-shadow: none; font-weight: 500; }
       .cs-shell .cs-draftSave:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 58%, transparent); color: var(--cs-text); }
@@ -11087,6 +11094,7 @@
       .cs-shell .cs-createTitle { margin: 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 24px; font-weight: 400; line-height: 1.15; letter-spacing: -.01em; }
       .cs-shell .cs-createScope { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .07em; white-space: nowrap; }
       .cs-shell .cs-createTopActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
+      .cs-shell .cs-createTopActions .cs-iconButton { width: 32px; height: 32px; border-radius: 9px; }
       .cs-shell .cs-topCount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--cs-warn) 15%, transparent); color: var(--cs-warn); font-size: 10.5px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
       .cs-shell .cs-createStage { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
       .cs-shell .cs-createStage--review { overflow-y: auto; padding: 4px 32px 32px; }
@@ -11120,7 +11128,6 @@
       .cs-shell .cs-taskPanelHeading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
       .cs-shell .cs-taskPanelIcon { display: inline-grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--cs-brand-soft); color: var(--cs-brand); }
       .cs-shell .cs-taskPanelTitle { color: var(--cs-text); font-family: var(--cs-font-display); font-size: 18px; font-weight: 500; line-height: 1.3; }
-      .cs-shell .cs-taskPanelHint { color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
       .cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
       .cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
       .cs-shell .cs-taskTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
@@ -11130,6 +11137,7 @@
       .cs-shell .cs-taskMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
       .cs-shell .cs-taskDot { opacity: .55; }
       .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .cs-shell .cs-taskPreviewAction { width: 32px; height: 32px; border: 1px solid var(--cs-border); border-radius: 9px; color: var(--cs-text); }
       .cs-shell .cs-taskWaitingText { color: var(--cs-muted); font-size: 12px; }
       .cs-shell .cs-deliverables { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--cs-border); }
       .cs-shell .cs-deliverablesHead { display: flex; align-items: center; gap: 7px; }
@@ -11150,9 +11158,12 @@
       .cs-shell .cs-artifactFileName { overflow: hidden; color: var(--cs-text); font-size: 12.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
       .cs-shell .cs-artifactFileMeta { overflow: hidden; color: var(--cs-muted); font-size: 11px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
       .cs-shell .cs-artifactFileActions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
-      .cs-shell .cs-artifactDownload { flex: 0 0 auto; font-size: 12px; font-weight: 500; white-space: nowrap; }
+      .cs-shell .cs-artifactAction { width: 30px; height: 30px; border-radius: 8px; color: var(--cs-muted); }
+      .cs-shell .cs-artifactDownload { display: inline-grid; flex: 0 0 auto; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--cs-muted); white-space: nowrap; }
+      .cs-shell .cs-artifactDownload:hover { background: var(--cs-brand-soft); color: var(--cs-brand); text-decoration: none; }
       .cs-shell .cs-artifactEmpty, .cs-shell .cs-artifactSource { color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
-      .cs-shell .cs-artifactSource { padding-top: 2px; }
+      .cs-shell .cs-artifactSource { display: inline-grid; place-items: center; width: 24px; height: 24px; }
+      .cs-shell .cs-artifactSource:hover { color: var(--cs-brand); }
       .cs-shell .cs-briefPreview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
       .cs-shell .cs-briefPreviewMeta { display: flex; flex-wrap: wrap; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
       .cs-shell .cs-artifactPreview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -11189,6 +11200,7 @@
       .cs-shell .cs-chatComposer .cs-composerControls { flex: 1 1 420px; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
       .cs-shell .cs-chatComposer .cs-composerActions { gap: 4px; }
       .cs-shell .cs-chatComposer .cs-draftSave { min-height: 36px; padding: 0 10px; }
+      .cs-shell .cs-chatComposer .cs-draftSave.cs-iconAction { width: 36px; padding: 0; }
       .cs-shell .cs-chatComposer .cs-composerSend { min-height: 40px; padding: 0 18px; }
       .cs-shell .cs-waitingStrip { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 10px; }
 

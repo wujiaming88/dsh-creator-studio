@@ -43,6 +43,9 @@ function assertionsFor(c: GoldenCase) {
         js(`JSON.parse(output).tools.every(name => !/memory|approval[._]decide/i.test(name))`),
         js(`JSON.parse(output).prompt.includes('MemOS')`),
         js(`JSON.parse(output).prompt.includes('memos_context')`),
+        js(`JSON.parse(output).prompt.includes('ask_user_question')`),
+        js(`JSON.parse(output).prompt.includes('不是每条消息都需要提问')`),
+        js(`JSON.parse(output).prompt.includes('multi_select: true')`),
         js(`!JSON.parse(output).prompt.includes('creator_studio_memory_')`),
         js(`!JSON.parse(output).context.includes('核心记忆')`),
       ];

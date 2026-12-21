@@ -68,7 +68,7 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
   const actionTools: any[] = [
     actionTool({
       name: MAIN_TASK_START_TOOL_NAME,
-      description: '由雕龙阁主 Bot 调用：为用户的创作想法选择一个领域 Bot 与一个或多个平台，启动真实的 DSH 任务书工作会话并创建主 Bot 任务。只创建任务书会话，不提交任务书、不启动执行；调用前先读 snapshot，缺 Bot / 平台时先问用户。用户随对话附了文件时，默认自动继承当前待用附件；明确不用时传 attachmentIds: []。',
+      description: '由雕龙阁主 Bot 调用：为用户的创作想法选择一个领域 Bot 与一个或多个平台，启动真实的 DSH 任务书工作会话并创建主 Bot 任务。只创建任务书会话，不提交任务书、不启动执行；调用前先读 snapshot。缺 Bot / 平台时先用 DSH 原生 ask_user_question 弹窗让用户选择；意图已经明确时直接派发，不要每条消息都问。用户随对话附了文件时，默认自动继承当前待用附件；明确不用时传 attachmentIds: []。',
       properties: {
         idea: { type: 'string', description: '用户的完整创作想法或需求。' },
         roleId: { type: 'string', description: '执行这个任务的领域 Bot id（来自 snapshot 的 roles）。' },

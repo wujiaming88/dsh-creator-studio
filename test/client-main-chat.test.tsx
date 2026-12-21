@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import { buildMainComposerMessage, mainChatMessages } from '../src/client/main-chat';
 import type { StudioData } from '../src/shared/types';
@@ -37,11 +37,11 @@ function userEvent(text: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-function assistantEvent(text: string, content: unknown[] = [{ type: 'text', text }]) {
+function assistantEvent(text: string, content: unknown[] = [{ type: 'text', text }], seq = 2) {
   return {
     type: 'event',
     event: {
-      type: 'assistant/message', seq: 2, time: 2,
+      type: 'assistant/message', seq, time: seq,
       data: { turn: 1, step: 1, message: { role: 'assistant', content } },
     },
   };
@@ -240,6 +240,30 @@ describe('CreatePage retained main Bot conversation', () => {
     expect(screen.getByRole('log', { name: '主 Bot 消息' })).toBeTruthy();
     expect(input.getAttribute('rows')).toBe('2');
     expect(screen.getByRole('form', { name: '主 Bot 消息输入' }).className).not.toContain('cs-chatComposer--start');
+  });
+
+  it('labels roles and keeps consecutive Bot replies in separate message cards', async () => {
+    const chat = chatBinding();
+    renderChat({ retainSession: () => ({ ready: Promise.resolve(chat.binding), release: vi.fn() }) });
+    await waitFor(() => expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy());
+    chat.pushEntry(userEvent('先写一篇上下文工程文章'));
+    chat.pushEntry(assistantEvent('第一条回复：先确认方向。', undefined, 2));
+    chat.pushEntry(assistantEvent('第二条回复：任务书已经准备好。', undefined, 3));
+
+    const user = await screen.findByRole('article', { name: '你的消息' });
+    expect(within(user).getByText('你')).toBeTruthy();
+    expect(within(user).queryByText('主 Bot')).toBeNull();
+    const replies = screen.getAllByRole('article', { name: '主 Bot 的回复' });
+    expect(replies).toHaveLength(2);
+    for (const reply of replies) {
+      expect(reply.className).toContain('cs-chatMsg--assistant');
+      expect(within(reply).getByText('主 Bot')).toBeTruthy();
+      expect(reply.querySelector('.cs-chatAvatar')).toBeTruthy();
+      expect(reply.querySelector('.cs-chatBubble')).toBeTruthy();
+    }
+    expect(within(replies[0]).getByText('第一条回复：先确认方向。')).toBeTruthy();
+    expect(within(replies[1]).getByText('第二条回复：任务书已经准备好。')).toBeTruthy();
+    expect(within(replies[1]).queryByText('第一条回复：先确认方向。')).toBeNull();
   });
 
   it('shows an unavailable-session notice only when a main session exists and no client bridge is present', async () => {

@@ -183,8 +183,24 @@ const requiredRuntimeClasses = [
   '.cs-chatStream',
   '.cs-chatComposer--start',
   '.cs-chatMsg',
+  '.cs-chatMeta',
+  '.cs-chatAvatar',
+  '.cs-chatAuthor',
   '.cs-chatBubble',
   '.cs-chatFiles',
+  '.cs-askList',
+  '.cs-askItem',
+  '.cs-askMeta',
+  '.cs-askHeader',
+  '.cs-askMode',
+  '.cs-askQuestion',
+  '.cs-askOptions',
+  '.cs-askOption',
+  '.cs-askCheck',
+  '.cs-askOptionText',
+  '.cs-askOptionLabel',
+  '.cs-askOptionDesc',
+  '.cs-askCustomLabel',
   '.cs-chatComposer',
   '.cs-drawerBackdrop',
   '.cs-drawer',
@@ -203,11 +219,11 @@ const requiredRuntimeClasses = [
   '.cs-roleModel',
 ] as const;
 
-describe('DESIGN.md contract · v0.13.2', () => {
+describe('DESIGN.md contract · v0.13.3', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.13\.2/);
+    expect(design).toMatch(/version: 0\.13\.3/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -294,7 +310,7 @@ describe('DESIGN.md contract · v0.13.2', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.13.2"');
+    expect(pkg).toContain('"version": "0.13.3"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -312,7 +328,9 @@ describe('DESIGN.md contract · v0.13.2', () => {
     ];
     const copy = (await Promise.all(files.map(read))).join('\n');
     expect(copy).not.toMatch(/岗位|领域主理人/);
-    expect(copy).toContain('指定 Bot（可选）');
+    expect(copy).toContain('主 Bot 想确认一下');
+    expect(copy).toContain('提交选择');
+    expect(copy).not.toContain('指定 Bot（可选）');
     expect(copy).toContain('新建 Bot');
     expect(copy).toContain('协作 Bot');
     expect(copy).toContain('草稿待发布');
@@ -343,7 +361,7 @@ describe('DESIGN.md contract · v0.13.2', () => {
     expect(design).toContain('Bot 是协同创作的领域助手');
     expect(design).toContain('模型与 Skill');
     expect(product).toContain('Bot（内部 `RoleProfile`）');
-    expect(usage).toContain('「指定 Bot（可选）」');
+    expect(usage).toContain('ask_user_question');
   });
 
   it('has committed, readable current page screenshots and a matching page-by-page verdict', async () => {

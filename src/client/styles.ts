@@ -2195,18 +2195,41 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-mainChat { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0; min-width: 0; min-height: 0; }
 .cs-shell .cs-mainChat--empty { justify-content: center; padding: 12px 0 44px; }
 .cs-shell .cs-mainChatLog { display: block; flex: 1 1 auto; min-height: 0; max-height: none; padding: 24px 32px 16px; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: stable; }
-.cs-shell .cs-chatStream { display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 1100px; margin: 0 auto; }
+.cs-shell .cs-chatStream { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 1100px; margin: 0 auto; }
 .cs-shell .cs-mainChatLog--status { flex: 0 0 auto; max-width: none; min-height: 0; padding: 0 32px; overflow: visible; scrollbar-gutter: auto; }
 .cs-shell .cs-mainChatLog--status .cs-chatStream { gap: 12px; }
 .cs-shell .cs-mainChatState { display: flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.5; }
 .cs-shell .cs-mainChatOlder { display: flex; justify-content: center; }
-.cs-shell .cs-chatMsg { display: flex; flex-direction: column; gap: 0; min-width: 0; max-width: 100%; }
+.cs-shell .cs-chatMsg { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; }
 .cs-shell .cs-chatMsg--assistant { align-self: flex-start; align-items: flex-start; width: 100%; max-width: 960px; }
 .cs-shell .cs-chatMsg--user { align-self: flex-end; align-items: flex-end; max-width: min(76%, 760px); }
+.cs-shell .cs-chatMeta { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 2px; }
+.cs-shell .cs-chatMsg--user .cs-chatMeta { justify-content: flex-end; }
+.cs-shell .cs-chatAvatar { display: inline-grid; flex: 0 0 26px; place-items: center; width: 26px; height: 26px; border: 1px solid color-mix(in srgb, var(--cs-brand) 18%, transparent); border-radius: 50%; background: var(--cs-brand-soft-strong); color: var(--cs-brand); }
+.cs-shell .cs-chatAuthor { color: var(--cs-muted); font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em; }
 .cs-shell .cs-chatBubble { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.78; }
-.cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 0; border: 0; background: transparent; }
+.cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 17px 20px 19px; border: 1px solid var(--cs-border); border-radius: 4px 16px 16px 16px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
 .cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
 .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cs-shell .cs-askList { display: flex; flex-direction: column; gap: 18px; }
+.cs-shell .cs-askItem { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cs-shell .cs-askMeta { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 18px; }
+.cs-shell .cs-askHeader { color: var(--cs-brand); font-size: 11.5px; font-weight: 600; line-height: 1.4; letter-spacing: .04em; }
+.cs-shell .cs-askMode { color: var(--cs-muted); font-size: 11px; line-height: 1.4; }
+.cs-shell .cs-askQuestion { color: var(--cs-text); font-size: 15px; font-weight: 560; line-height: 1.55; }
+.cs-shell .cs-askOptions { display: flex; flex-direction: column; gap: 8px; }
+.cs-shell .cs-askOption { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 11px 12px; border: 1px solid var(--cs-border); border-radius: 11px; background: var(--cs-surface); color: var(--cs-text); text-align: left; transition: border-color .15s, background .15s, box-shadow .15s; }
+.cs-shell .cs-askOption:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 35%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 4%, var(--cs-surface)); }
+.cs-shell .cs-askOption--selected { border-color: color-mix(in srgb, var(--cs-brand) 55%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 8%, var(--cs-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-brand) 20%, transparent); }
+.cs-shell .cs-askOption:disabled { cursor: not-allowed; opacity: .55; }
+.cs-shell .cs-askCheck { display: inline-grid; flex: 0 0 18px; place-items: center; width: 18px; height: 18px; margin-top: 1px; border: 1px solid var(--cs-border-strong); border-radius: 50%; color: var(--cs-on-brand); }
+.cs-shell .cs-askOption[role="checkbox"] .cs-askCheck { border-radius: 5px; }
+.cs-shell .cs-askOption--selected .cs-askCheck { border-color: var(--cs-brand); background: var(--cs-brand); }
+.cs-shell .cs-askOptionText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cs-shell .cs-askOptionLabel { font-size: 13.5px; font-weight: 560; line-height: 1.5; }
+.cs-shell .cs-askOptionDesc { color: var(--cs-muted); font-size: 12px; line-height: 1.55; }
+.cs-shell .cs-askCustomLabel { margin-top: 2px; color: var(--cs-muted); font-size: 11.5px; font-weight: 500; line-height: 1.4; }
+.cs-shell .cs-askItem .cs-input { width: 100%; }
 .cs-shell .cs-chatComposer { flex: 0 0 auto; width: calc(100% - 64px); max-width: 1100px; margin: 0 auto 20px; padding: 16px 20px 14px; }
 .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-top: 0; margin-bottom: 0; }
 .cs-shell .cs-chatComposer .cs-composerInput { min-height: 58px; }

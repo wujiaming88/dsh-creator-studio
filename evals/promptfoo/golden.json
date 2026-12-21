@@ -1,11 +1,11 @@
 {
-  "description": "雕龙阁 v0.10.0 离线主 Bot / 确认卡 / Prompt 契约 golden cases。由 Promptfoo evaluate() 执行，不调用任何付费模型。",
+  "description": "雕龙阁 v0.13.3 离线主 Bot / 确认卡 / Prompt 契约 golden cases。由 Promptfoo evaluate() 执行，不调用任何付费模型。",
   "cases": [
     {
       "id": "surface-main-tools",
       "scenario": "surface",
       "input": "列出主 Bot 的工具面与系统提示",
-      "description": "主 Bot 只有 8 个工具，没有确认、执行、发布、写入记忆工具；提示里说明 MemOS 自动记忆"
+      "description": "主 Bot 只有 8 个工具，没有确认、执行、发布、写入记忆工具；提示里说明 MemOS 自动记忆，缺 Bot / 平台时按需使用 ask_user_question"
     },
     {
       "id": "route-brief",

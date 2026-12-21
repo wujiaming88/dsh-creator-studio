@@ -37,15 +37,6 @@ function openPendingReview() {
   fireEvent.click(within(dialog).getAllByRole('button', { name: '审阅任务书' })[0]);
 }
 
-function platformTrigger() {
-  return screen.getByRole('button', { name: '指定平台（可选）' }) as HTMLButtonElement;
-}
-
-function openPlatforms() {
-  fireEvent.click(platformTrigger());
-  return screen.getByRole('listbox', { name: '指定平台（可选）' });
-}
-
 describe('CreatePage main Bot composer', () => {
   it('separates pending review from the main Bot conversation without losing in-progress input', () => {
     const snapshot = uiSnapshot();
@@ -68,18 +59,23 @@ describe('CreatePage main Bot composer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '返回对话' }));
     expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
-    expect(screen.queryByText('指定 Bot（可选）', { selector: '.cs-composerLabel' })).toBeNull();
-    expect(screen.queryByText('指定平台（可选）', { selector: '.cs-composerLabel' })).toBeNull();
+    expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
+    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('还没写完的新想法');
   });
 
-  it('sends the idea to the main Bot and treats optional platform choices as message constraints', async () => {
+  it('sends the raw idea to the main Bot without fixed Bot or platform choices', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
     const submit = screen.getByRole('button', { name: '发送' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('');
-    expect(screen.getAllByText('大模型研究').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
+    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: '指定平台（可选）' })).toBeNull();
+    expect(screen.queryByText('由主 Bot 选择')).toBeNull();
+    expect(screen.queryByText('不限平台')).toBeNull();
     // The composer stays a conversation input: no Bot description, Skill chips, onboarding copy or empty recent list.
     expect(screen.queryByText(/追踪大模型能力、训练与推理、评测与安全/)).toBeNull();
     expect(screen.queryByText('还没有创作会话')).toBeNull();
@@ -89,41 +85,20 @@ describe('CreatePage main Bot composer', () => {
 
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '  我想写一篇关于上下文工程的文章，背景是团队上下文越来越长，希望讲清楚取舍。  ' } });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
-    openPlatforms();
-    fireEvent.click(screen.getByRole('option', { name: 'X thread' }));
-    expect(screen.getByRole('option', { name: 'X thread' }).getAttribute('aria-selected')).toBe('true');
-    expect(platformTrigger().textContent).toContain('X thread');
-    fireEvent.keyDown(screen.getByRole('option', { name: 'X thread' }), { key: 'Escape' });
-    expect(screen.queryByRole('listbox', { name: '指定平台（可选）' })).toBeNull();
-    expect((submit as HTMLButtonElement).disabled).toBe(false);
 
     runAction.mockResolvedValue({ snapshot, result: { sessionId: 'main-session-1', resumed: false, attachmentCount: 0 } });
     fireEvent.click(submit);
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('main.chat', {
-      text: '【本次指定】平台：X thread\n\n我想写一篇关于上下文工程的文章，背景是团队上下文越来越长，希望讲清楚取舍。',
+      text: '我想写一篇关于上下文工程的文章，背景是团队上下文越来越长，希望讲清楚取舍。',
       attachmentIds: [],
     }));
     expect(onOpenSession).not.toHaveBeenCalled();
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('');
-    expect(platformTrigger().textContent).toContain('不限平台');
   });
 
-  it('sends on Enter, keeps Shift+Enter as newline, switches roles and selects multiple platforms from the dropdown', async () => {
+  it('sends on Enter and keeps Shift+Enter as a newline', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
-    fireEvent.change(screen.getByLabelText('指定 Bot（可选）'), { target: { value: 'role-cloud-native' } });
-    expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('role-cloud-native');
-    expect(screen.queryByText(/围绕容器、Kubernetes、平台工程/)).toBeNull();
-    openPlatforms();
-    expect(screen.queryByRole('button', { name: /小红书图文/ })).toBeNull();
-    fireEvent.click(screen.getByRole('option', { name: '小红书图文' }));
-    fireEvent.click(screen.getByRole('option', { name: 'B 站视频策划' }));
-    expect(screen.getByRole('option', { name: '小红书图文' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('option', { name: 'B 站视频策划' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(screen.getByRole('option', { name: 'B 站视频策划' }));
-    expect(screen.getByRole('option', { name: 'B 站视频策划' }).getAttribute('aria-selected')).toBe('false');
-    expect(platformTrigger().textContent).toContain('小红书图文');
-    fireEvent.keyDown(screen.getByRole('option', { name: '小红书图文' }), { key: 'Escape' });
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '写一篇云原生稳定性文章' } });
     runAction.mockResolvedValue({ snapshot, result: { sessionId: 'main-session-1', resumed: false } });
     fireEvent.keyDown(screen.getByLabelText('给主 Bot 发消息'), { key: 'Enter', shiftKey: true });
@@ -131,7 +106,7 @@ describe('CreatePage main Bot composer', () => {
     fireEvent.keyDown(screen.getByLabelText('给主 Bot 发消息'), { key: 'Enter' });
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
     expect(runAction.mock.calls[0][1]).toEqual({
-      text: '【本次指定】Bot：云原生技术；平台：小红书图文\n\n写一篇云原生稳定性文章',
+      text: '写一篇云原生稳定性文章',
       attachmentIds: [],
     });
     expect(onOpenSession).not.toHaveBeenCalled();
@@ -143,13 +118,11 @@ describe('CreatePage main Bot composer', () => {
     const { runAction, onOpenSession } = setup(snapshot);
     expect(screen.queryByText('选择文本模型后才能开始。')).toBeNull();
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '想法' } });
-    openPlatforms();
-    fireEvent.click(screen.getByRole('option', { name: '小红书图文' }));
     expect((screen.getByRole('button', { name: '发送' }) as HTMLButtonElement).disabled).toBe(false);
     runAction.mockResolvedValue({ snapshot, result: { sessionId: 'main-default-1', resumed: false } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('main.chat', expect.objectContaining({
-      text: '【本次指定】平台：小红书图文\n\n想法',
+      text: '想法',
     })));
     expect(onOpenSession).not.toHaveBeenCalled();
 
@@ -366,24 +339,19 @@ describe('CreatePage main Bot composer', () => {
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', pending.brief?.title);
   });
 
-  it('starts with optional selections empty and clears input, selections and draft attachments', async () => {
+  it('clears input and draft attachments without persisting fixed Bot or platform selections', async () => {
     const snapshot = uiSnapshot();
     const { runAction } = setup(snapshot);
     const clear = screen.getByRole('button', { name: '清空输入' }) as HTMLButtonElement;
     expect(clear.disabled).toBe(true);
-    expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('');
-    fireEvent.change(screen.getByLabelText('指定 Bot（可选）'), { target: { value: 'role-cloud-native' } });
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '  先输入的消息  ' } });
-    openPlatforms();
-    fireEvent.click(screen.getByRole('option', { name: 'X thread' }));
-    fireEvent.keyDown(screen.getByRole('option', { name: 'X thread' }), { key: 'Escape' });
     expect(clear.disabled).toBe(false);
     runAction.mockResolvedValueOnce({ snapshot, result: { cleared: true } });
     fireEvent.click(clear);
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.clear'));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('');
-    expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('');
-    expect(platformTrigger().textContent).toContain('不限平台');
+    expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
 
     cleanup();
     const withDraft = uiSnapshot();
@@ -393,14 +361,14 @@ describe('CreatePage main Bot composer', () => {
     };
     const second = setup(withDraft);
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('恢复的草稿想法');
-    expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('role-cloud-native');
-    expect(platformTrigger().textContent).toContain('X thread');
+    expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
+    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
+    expect(screen.queryByText('X thread')).toBeNull();
     second.runAction.mockResolvedValueOnce({ snapshot: withDraft, result: { cleared: true } });
     fireEvent.click(screen.getByRole('button', { name: '清空输入' }));
     await waitFor(() => expect(second.runAction).toHaveBeenCalledWith('creation.draft.clear'));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('');
-    expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('');
-    expect(platformTrigger().textContent).toContain('不限平台');
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
   it('keeps the composer when clearing fails', async () => {
@@ -414,7 +382,7 @@ describe('CreatePage main Bot composer', () => {
     fireEvent.click(screen.getByRole('button', { name: '清空输入' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.clear'));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('无法清空的草稿');
-    expect(platformTrigger().textContent).toContain('X thread');
+    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
   });
 
   it('uploads and removes draft attachments and surfaces report names on the brief review', async () => {
@@ -540,7 +508,7 @@ describe('CreatePage main Bot composer', () => {
     runAction.mockResolvedValue({ snapshot, result: { sessionId: 'main-with-files', resumed: false, attachmentCount: 1 } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('main.chat', {
-      text: '【本次指定】Bot：大模型研究；平台：X thread\n\n带着附件开始创作',
+      text: '带着附件开始创作',
       attachmentIds: ['att_img'],
     }));
     expect(onOpenSession).not.toHaveBeenCalled();
@@ -606,8 +574,9 @@ describe('CreatePage main Bot composer', () => {
     fireEvent.click(screen.getByRole('button', { name: '复用为对话输入：复用的旧想法' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.reuse', { creationId: 'creation_reuse' }, '已载入到对话输入框。'));
     await waitFor(() => expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('复用的旧想法'));
-    expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).value).toBe('role-cloud-native');
-    expect(platformTrigger().textContent).toContain('X thread');
+    expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
+    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
+    expect(screen.queryByText('X thread')).toBeNull();
   });
 
   it('leaves the composer untouched when reuse fails or returns no draft', async () => {

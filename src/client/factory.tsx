@@ -84,6 +84,7 @@ export function createClientPlugin(React: any) {
   const { Icon, Button, Spinner } = core;
   let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
   let retainSessionImpl: ((sessionId: string) => any) | null = null;
+  let clientCtx: any = null;
   const mainChatAccess = {
     retainSession(sessionId: string) {
       if (!retainSessionImpl) {
@@ -247,6 +248,7 @@ export function createClientPlugin(React: any) {
             runAction={runAction}
             onOpenSession={openSession}
             mainChat={mainChatAccess}
+            dshClient={clientCtx}
             busy={busy}
           />
         );
@@ -270,6 +272,7 @@ export function createClientPlugin(React: any) {
             runAction={runAction}
             onOpenSession={openSession}
             mainChat={mainChatAccess}
+            dshClient={clientCtx}
             busy={busy}
           />
         );
@@ -410,6 +413,7 @@ export function createClientPlugin(React: any) {
   }
 
   function apply(ctx: any) {
+    clientCtx = ctx;
     openSessionImpl = async (sessionId: string) => {
       const ready = await waitForNativeSession(ctx.sessions, sessionId);
       if (!ready) {
@@ -439,7 +443,7 @@ export function createClientPlugin(React: any) {
   }
 
   return {
-    inject: ['slots', 'uiWorkspace', 'sessions'],
+    inject: ['slots', 'uiWorkspace', 'sessions', 'uiSession'],
     apply,
     App,
     Icon,

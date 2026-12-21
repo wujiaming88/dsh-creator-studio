@@ -1,9 +1,12 @@
 import type { ChannelPack, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainJob, RoleProfile } from '../shared/types';
 import { MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS, MEMOS_VIEWER_URL } from '../shared/constants';
 import { relativeTime } from './format';
-import { buildMainComposerMessage, mainChatMessages } from './main-chat';
+import { mainChatMessages } from './main-chat';
 
 type RecordFilter = 'current' | 'archived' | 'all';
+const NOOP_SUBSCRIBE = () => () => {};
+const EMPTY_PENDING_INTERACTIONS = new Map();
+const NO_PENDING_CARD = () => null;
 
 function stageOf(creation: CreationRecord): { label: string; tone: string } {
   if (creation.archivedAt) return { label: '已归档', tone: 'neutral' };
@@ -71,10 +74,10 @@ function uploadFileName(file: File, index: number): string {
 }
 
 export function createCreatePages(React: any, core: any, main: any) {
-  const { useState, useEffect, useRef, useId } = React;
+  const { useState, useEffect, useRef, useId, useSyncExternalStore } = React;
   const {
-    Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, Markdown, Drawer,
-    Button, IconButton, Card, Field, TextInput, TextArea, Select, MultiSelect, FileInput,
+    Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, Markdown, Drawer, Modal,
+    Button, IconButton, Card, Field, TextInput, TextArea, FileInput,
     SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
   } = core;
   const { MainApprovalList, MainJobList } = main;
@@ -597,17 +600,209 @@ export function createCreatePages(React: any, core: any, main: any) {
     );
   }
 
-  function CreatePage({ snapshot, runAction, onOpenSession, mainChat, busy = false }: any) {
+  function useMainPendingQuestion(dshClient: any, sessionId: any) {
+    const store = sessionId && dshClient?.uiSession?.pendingInteractions;
+    const subscribe = store?.subscribe
+      ? (listener: any) => store.subscribe(listener)
+      : NOOP_SUBSCRIBE;
+    const getSnapshot = () => {
+      if (!store?.getSnapshot) return EMPTY_PENDING_INTERACTIONS;
+      return store.getSnapshot() ?? EMPTY_PENDING_INTERACTIONS;
+    };
+    const bySession = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+    const pending = bySession && typeof bySession.get === 'function' ? bySession.get(sessionId) : null;
+    return pending && pending.kind === 'question' ? pending : null;
+  }
+
+  /**
+   * Render a DSH ask_user_question request inside the Studio main slot. The
+   * native user-questions plugin owns request delivery and the pending-card
+   * registry; we only present the pending card and answer it through the same
+   * documented PendingQuestion API.
+   */
+  function MainQuestionDialog({ pending }: any) {
+    const questions = (pending.questions ?? []) as any[];
+    const idPrefix = useId();
+    const [answers, setAnswers] = useState({} as Record<string, { selected: string[]; custom: string }>);
+    const [busy, setBusy] = useState(false);
+    const [sent, setSent] = useState(false);
+    const [error, setError] = useState('');
+    const subscribe = pending.subscribe ?? NOOP_SUBSCRIBE;
+    const readCard = pending.snapshot ? () => pending.snapshot() : NO_PENDING_CARD;
+    const card = useSyncExternalStore(subscribe, readCard, readCard);
+
+    useEffect(() => {
+      setAnswers({});
+      setBusy(false);
+      setSent(false);
+      setError('');
+    }, [pending.key]);
+
+    function answerFor(id: string) {
+      return answers[id] ?? { selected: [] as string[], custom: '' };
+    }
+
+    function updateAnswer(id: string, patch: { selected?: string[]; custom?: string }) {
+      setAnswers(previous => ({
+        ...previous,
+        [id]: { ...(previous[id] ?? { selected: [], custom: '' }), ...patch },
+      }));
+    }
+
+    function chooseOption(question: any, label: string) {
+      const current = answerFor(question.id);
+      if (question.multiSelect) {
+        const selected = current.selected.includes(label)
+          ? current.selected.filter((item: string) => item !== label)
+          : [...current.selected, label];
+        updateAnswer(question.id, { selected });
+        return;
+      }
+      updateAnswer(question.id, { selected: [label], custom: '' });
+    }
+
+    function changeCustom(question: any, value: string) {
+      if (question.multiSelect) {
+        updateAnswer(question.id, { custom: value });
+        return;
+      }
+      // For a single-select question custom overrides the selected choice.
+      updateAnswer(question.id, { selected: [], custom: value });
+    }
+
+    if (!questions.length || sent || card?.closed) return null;
+
+    const missing = questions.some((question: any) => {
+      const answer = answerFor(question.id);
+      return !answer.selected.length && !answer.custom.trim();
+    });
+    const connected = !card || card.channel === 'waterfall' || card.channel === 'rpc';
+    const canSubmit = !busy && !missing && connected;
+
+    function answerBatch(skipMissing: boolean) {
+      return questions.map((question: any) => {
+        const answer = answerFor(question.id);
+        const custom = answer.custom.trim();
+        const singleSelect = !question.multiSelect;
+        const selected = singleSelect && custom ? [] : [...answer.selected];
+        const item: any = { id: question.id, selected };
+        if (custom) item.custom = custom;
+        if (skipMissing && !selected.length && !custom) {
+          return { id: question.id, selected: [] };
+        }
+        return item;
+      });
+    }
+
+    async function submit(skipMissing: boolean) {
+      if (busy) return;
+      if (!skipMissing && missing) return;
+      if (!connected) {
+        setError('主 Bot 的提问正在连接，请稍后再试。');
+        return;
+      }
+      setBusy(true);
+      setError('');
+      try {
+        await pending.answer({ answers: answerBatch(skipMissing) });
+        setSent(true);
+      } catch (failure) {
+        setError(failure instanceof Error && failure.message ? failure.message : '回答没有送达，请重试。');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    return (
+      <Modal
+        title="主 Bot 想确认一下"
+        subtitle={questions.length > 1 ? '选好后交给主 Bot 继续。' : '点选后交给主 Bot 继续。'}
+        onClose={() => { void submit(true); }}
+        onSubmit={() => { void submit(false); }}
+        busy={busy}
+        footer={(
+          <>
+            <Button variant="quiet" onClick={() => { void submit(true); }} disabled={busy}>跳过</Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={busy}
+              loadingLabel="正在提交…"
+              disabled={!canSubmit}
+            >
+              提交选择
+            </Button>
+          </>
+        )}
+      >
+        <div className="cs-askList">
+          {questions.map((question: any, index: number) => {
+            const answer = answerFor(question.id);
+            const options = (question.options ?? []) as any[];
+            const multi = Boolean(question.multiSelect);
+            const fieldId = `${idPrefix}-${index}`;
+            return (
+              <div className="cs-askItem" key={question.id}>
+                <div className="cs-askMeta">
+                  {question.header ? <span className="cs-askHeader">{question.header}</span> : null}
+                  <span className="cs-askMode">{multi ? '可多选' : '单选'}</span>
+                </div>
+                <div className="cs-askQuestion">{question.question}</div>
+                {options.length ? (
+                  <div className="cs-askOptions" role={multi ? 'group' : 'radiogroup'} aria-label={question.question}>
+                    {options.map((option: any) => {
+                      const selected = answer.selected.includes(option.label);
+                      return (
+                        <button
+                          key={option.label}
+                          type="button"
+                          role={multi ? 'checkbox' : 'radio'}
+                          aria-checked={selected}
+                          aria-label={option.label}
+                          className={`cs-askOption${selected ? ' cs-askOption--selected' : ''}`}
+                          onClick={() => chooseOption(question, option.label)}
+                          disabled={busy || !connected}
+                        >
+                          <span className="cs-askCheck" aria-hidden="true">
+                            {selected ? <Icon name="check" size={12} /> : null}
+                          </span>
+                          <span className="cs-askOptionText">
+                            <span className="cs-askOptionLabel">{option.label}</span>
+                            {option.description ? <span className="cs-askOptionDesc">{option.description}</span> : null}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                <label className="cs-askCustomLabel" htmlFor={fieldId}>
+                  {options.length ? '其他回答（可选）' : '你的回答'}
+                </label>
+                <TextInput
+                  id={fieldId}
+                  value={answer.custom}
+                  onChange={(event: any) => changeCustom(question, event.target.value)}
+                  placeholder={options.length ? '没有合适的选项？直接写下来' : '输入你的回答'}
+                  disabled={busy || !connected}
+                  aria-label={`${question.question} 的其他回答`}
+                  autoComplete="off"
+                />
+              </div>
+            );
+          })}
+        </div>
+        {!connected ? <Notice tone="info" icon="info">主 Bot 的提问正在连接，请稍候…</Notice> : null}
+        {error ? <InlineError>{error}</InlineError> : null}
+      </Modal>
+    );
+  }
+
+  function CreatePage({ snapshot, runAction, onOpenSession, mainChat, dshClient, busy = false }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const channels = snapshot.channels as ChannelPack[];
     const creations = snapshot.creations as CreationRecord[];
     const savedDraft = (snapshot.creationDraft ?? null) as CreationDraft | null;
     const draftAttachments = (savedDraft?.attachments ?? []) as CreationAttachment[];
-    const initialRole = savedDraft?.roleId && roles.some(item => item.id === savedDraft.roleId)
-      ? savedDraft.roleId
-      : '';
-    const [roleId, setRoleId] = useState(initialRole);
-    const [channelIds, setChannelIds] = useState((savedDraft?.channelIds ?? []).filter(id => channels.some(channel => channel.id === id)) as string[]);
     const [idea, setIdea] = useState(savedDraft?.idea ?? '');
     const [working, setWorking] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -622,6 +817,7 @@ export function createCreatePages(React: any, core: any, main: any) {
     const chatLogRef = useRef(null);
     const mainBot = snapshot.mainBot;
     const chat = useMainConversation(mainChat, mainBot?.sessionId);
+    const pendingQuestion = useMainPendingQuestion(dshClient, mainBot?.sessionId);
     useEffect(() => {
       const element = chatLogRef.current;
       if (element) element.scrollTop = element.scrollHeight;
@@ -637,8 +833,6 @@ export function createCreatePages(React: any, core: any, main: any) {
     const jobs = (snapshot.jobs ?? []) as MainJob[];
     const approvals = (snapshot.approvals ?? []) as MainApproval[];
     const pendingApprovals = approvals.filter(approval => approval.status === 'pending');
-    const role = roles.find(item => item.id === roleId) ?? null;
-    const selectedChannelIds = channelIds.filter(id => channels.some(channel => channel.id === id));
     const activeCreations = creations.filter(item => !item.archivedAt);
     const pending = activeCreations.filter(item => Boolean(item.brief) && !item.executionSessionId);
     const selectedPending = pending.find(item => item.id === selectedBriefId) ?? pending[0] ?? null;
@@ -690,21 +884,14 @@ export function createCreatePages(React: any, core: any, main: any) {
     async function sendMainMessage(event?: any) {
       event?.preventDefault?.();
       if (!canSend) return;
-      const chosenChannels = channels.filter(channel => selectedChannelIds.includes(channel.id));
-      const text = buildMainComposerMessage(idea, {
-        roleName: role?.name,
-        channelNames: chosenChannels.map(channel => channel.name),
-      });
       setWorking(true);
       try {
         const response = await runAction('main.chat', {
-          text,
+          text: idea.trim(),
           attachmentIds: draftAttachments.map(attachment => attachment.id),
         });
         if (!response) return;
         setIdea('');
-        setRoleId('');
-        setChannelIds([]);
         setAttachmentError('');
       } finally {
         setWorking(false);
@@ -716,8 +903,6 @@ export function createCreatePages(React: any, core: any, main: any) {
       const response = await runAction('creation.draft.clear');
       if (!response) return;
       setIdea('');
-      setChannelIds([]);
-      setRoleId('');
       setAttachmentError('');
     }
 
@@ -779,8 +964,6 @@ export function createCreatePages(React: any, core: any, main: any) {
       const draft = response.snapshot?.creationDraft as CreationDraft | null | undefined;
       if (draft) {
         setIdea(draft.idea ?? '');
-        setRoleId(draft.roleId && roles.some(item => item.id === draft.roleId) ? draft.roleId : '');
-        setChannelIds((draft.channelIds ?? []).filter(id => channels.some(channel => channel.id === id)));
         setWorkbench(null);
         setCreateView('chat');
         setSelectedBriefId(null);
@@ -938,6 +1121,12 @@ export function createCreatePages(React: any, core: any, main: any) {
                         className={`cs-chatMsg cs-chatMsg--${message.role}`}
                         aria-label={message.role === 'user' ? '你的消息' : '主 Bot 的回复'}
                       >
+                        <div className="cs-chatMeta">
+                          {message.role === 'assistant' ? (
+                            <span className="cs-chatAvatar" aria-hidden="true"><Icon name="sparkle" size={13} /></span>
+                          ) : null}
+                          <span className="cs-chatAuthor">{message.role === 'assistant' ? '主 Bot' : '你'}</span>
+                        </div>
                         <div className="cs-chatBubble">
                           <Markdown text={message.text} className="cs-chatText" />
                           {message.attachments.length ? (
@@ -1029,24 +1218,6 @@ export function createCreatePages(React: any, core: any, main: any) {
 
                 <div className="cs-composerBar">
                   <div className="cs-composerControls">
-                    <Select
-                      className="cs-composerSelect"
-                      aria-label="指定 Bot（可选）"
-                      value={roleId}
-                      onChange={(event: any) => setRoleId(event.target.value)}
-                      disabled={composerLocked || !roles.length}
-                    >
-                      <option value="">由主 Bot 选择</option>
-                      {roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </Select>
-                    <MultiSelect
-                      ariaLabel="指定平台（可选）"
-                      value={selectedChannelIds}
-                      onChange={(next: string[]) => setChannelIds(next)}
-                      options={channels.map(channel => ({ value: channel.id, label: channel.name, color: channel.color }))}
-                      placeholder="不限平台"
-                      disabled={composerLocked}
-                    />
                     <Button
                       className="cs-attachBtn"
                       icon="paperclip"
@@ -1079,9 +1250,9 @@ export function createCreatePages(React: any, core: any, main: any) {
                       variant="quiet"
                       className="cs-draftSave"
                       onClick={() => { void clearDraft(); }}
-                      disabled={composerLocked || (!idea.trim() && !draftAttachments.length && !roleId && !selectedChannelIds.length)}
+                      disabled={composerLocked || (!idea.trim() && !draftAttachments.length)}
                       aria-label="清空输入"
-                      title="清空消息、已选条件和附件"
+                      title="清空消息和附件"
                     >
                       清空
                     </Button>
@@ -1319,6 +1490,8 @@ export function createCreatePages(React: any, core: any, main: any) {
             ) : null}
           </Drawer>
         ) : null}
+
+        {pendingQuestion ? <MainQuestionDialog key={pendingQuestion.key} pending={pendingQuestion} /> : null}
 
         {deleteTarget ? (
           <ConfirmDialog

@@ -27,7 +27,7 @@ describe('client bundle wiring', () => {
       },
     };
     const plugin = createClientPlugin(React);
-    expect(plugin.inject).toEqual(['slots', 'uiWorkspace', 'sessions']);
+    expect(plugin.inject).toEqual(['slots', 'uiWorkspace', 'sessions', 'uiSession']);
     plugin.apply(ctx);
     expect(injected).toEqual(['main', 'sidebar.panellist']);
     expect(registrations[0].options).toMatchObject({ name: 'main', key: 'creator-studio' });
@@ -58,7 +58,7 @@ describe('client bundle wiring', () => {
       if (id in hostModules) return hostModules[id];
       throw new Error(`bundle requested non-baseline module: ${id}`);
     });
-    expect(plugin.inject).toEqual(['slots', 'uiWorkspace', 'sessions']);
+    expect(plugin.inject).toEqual(['slots', 'uiWorkspace', 'sessions', 'uiSession']);
     expect(plugin.App).toBeTypeOf('function');
 
     const snapshot = uiSnapshot();

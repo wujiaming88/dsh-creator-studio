@@ -1,0 +1,68 @@
+{
+  "version": "0.13.3",
+  "evidenceStage": "candidate1（待官方 v0.13.3 复验替换）",
+  "capturedOn": "2026-12-21 15:40–15:47 Asia/Shanghai（真实 DSH 窗口，候选 v0.13.3 包）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 2873×1459，裁剪后 2453×1459）",
+  "crop": "五张均来自同一个 1920×975 点真实窗口：原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 (420,0,2873,1459) 后为 2453×1459 PNG，不拉伸。",
+  "candidateTarball": ".releases/_tmp/v0133-candidate1/wujiaming88-dsh-creator-studio-0.13.3.tgz",
+  "candidateSha256": "26106780a5321acfd8a2f8d35d5ad58d7c4b186920df502bc840af853e030fce",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口逐张核对并保存截图，随后用 read_image 复核全部 5 张裁剪图；图内只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号。截图使用自制测试文本，不涉及用户内容。",
+  "evidenceNote": "v0.13.3 候选1（提交 4b837e8，tarball SHA-256 2610678…fce）经 plugin_manager install_bundle 返回 application: applied / version 0.13.3，desktop profile 依赖指向该 file: tarball。先以插件 disable → 替换 DB → enable 的方式从 fresh seed（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot；SHA-256 24522190…a08d）开始，在真实 DSH Desktop 0.3.0-rc.4 窗口确认：1) 空态 composer 工具栏只有「附件」、模型位、置淡「清空」与禁用「发送」，没有固定 Bot / 平台下拉或「指定」文字；2) 发送「我想写一篇关于上下文工程的文章，给准备搭团队知识库的读者看。」后，真实主 Bot 调用 DSH 原生 ask_user_question，雕龙阁在创作页内显示「主 Bot 想确认一下」Modal；a11y 树上领域 Bot 是 AXRadioButton 单选、平台是 AXCheckBox 多选；3) 选择「软件工程与架构（推荐）」「小红书图文（推荐）」「X thread」并点「提交选择」后，弹窗关闭，主 Bot 续接并回复已派发任务书，DB main_bot=1（session_id=creator-studio-d08c3e99-1dd8-49e3-8ffb-d546c75f54d3，agent_preset=ptc、model=null 跟随 DSH 默认），main_jobs=1（kind=brief、role_id=role-software-architecture、role_name=软件工程与架构），creations 的 channel_names=[\"小红书图文\",\"X thread\"]，证明结构化答案真实送达并已被用于派发；4) 再发「另起一个选题：给刚开始接触 RAG 的工程师写一份入门指南。」后主 Bot 只追问缺少的平台（问题文案说明领域 Bot 按「软件工程与架构」来派），显示为单选/多选之外的单组多选问题，未选择时提交禁用；5) 真实点「跳过」后工具调用未挂起，主 Bot 说明「你跳过了平台选择，因此我沿用了上一个选题的平台：小红书图文、X thread（如需调整告诉我即可）」并另起独立任务书；截图时 DB main_jobs=2、creations=2、main_bot=1、approvals=0（workers 尚未保存初稿）。真实模型：DSH 默认模型 / ptc preset；发生 2 轮主 Bot 对话与 2 个任务书 worker 启动（未记录 token / 费用，未调用媒体模型）。未在本轮真实窗口手测：不选选项直接按关闭 X、Esc / 遮罩关闭、自定义文本回答、answer reject 后重试、channel none 连接中、保存失败；这些由 jsdom 自动化覆盖。模型位展开、附件上传 / 粘贴、任务书审阅 / 执行等既有流程未在本次真实窗口重复点击；由既有自动化与上一版证据覆盖。候选窗口证据之后 live DB 已恢复为 fresh seed；候选状态备份于 /tmp/cs-v0133-verification/candidate-state，候选前现场备份于 /tmp/cs-v0133-verification/live-before（均不进仓库）。",
+  "screenshots": [
+    {
+      "file": "v0133-create-start.png",
+      "page": "创作",
+      "state": "fresh seed 空态：唯一 composer 居中，工具栏无固定 Bot / 平台选择器",
+      "fixture": "从 /tmp/cs-v0121-verification/live-fresh-after-start/studio.db 复制的 fresh seed（4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot），经插件 disable → 替换 DB → enable 后打开；候选 v0.13.3 包已安装（application: applied / version 0.13.3）。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域（裁掉 DSH 外部侧栏）：全宽全高会话空态，无欢迎文案、无空 log、无右侧 rail；顶栏左侧「创作 · 主 Bot」，右侧只有「工作台」，尚无主会话所以没有「在 DSH 中打开」。唯一 composer 在剩余高度居中，5 行起始文本域、占位符「给主 Bot 发消息…」；工具栏左侧只有「附件」回形针，右侧依次是 sparkle 模型位「跟随 DSH 默认模型」+ chevron、置淡的「清空」与禁用「发送」。没有 Bot / 平台固定下拉、胶囊或「指定」文字。",
+      "sha256": "843320b49c58c37f91163c54ecfc2dba4a79e324a139f728814f904365b4d690",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0133-create-ask.png",
+      "page": "创作 · 主 Bot 按需选择弹窗",
+      "state": "第一次发消息后主 Bot 调用 ask_user_question：单选领域 Bot、可多选平台；已选推荐 Bot + 小红书图文 + X thread，提交按钮启用",
+      "fixture": "同一 fresh seed 的 composer 输入「我想写一篇关于上下文工程的文章，给准备搭团队知识库的读者看。」并点击「发送」（真实 main.chat）；真实主 Bot 读 snapshot 后调用 DSH 原生 ask_user_question。弹窗出现后在模态内点选「软件工程与架构（推荐）」「小红书图文（推荐）」「X thread」；尚未提交。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：浅纸 Modal「主 Bot 想确认一下」，副标题「选好后交给主 Bot 继续。」；两组问题「选领域 Bot / 单选」与「选发布平台 / 可多选」，使用 snapshot 真实名称并附推荐 / 取舍说明；已选项有墨绿勾（单选互斥、多选两项选中、B 站视频策划未选），每组都有「其他回答（可选）」输入；页脚固定「跳过」与墨绿「提交选择」，右上有关闭；问题区可滚动（右侧滚动条），footer 不被遮挡、不溢出；背景是主对话与唯一 composer。",
+      "sha256": "fc6d13b34cba064cfc8920e5b7481fcb590cf65780252cac6ce4fef3fde82c0d",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0133-create-chat.png",
+      "page": "创作 · 提交选择后的真实主 Bot 对话",
+      "state": "提交后弹窗关闭，主 Bot 读取结构化答案并派发任务书；用户 / 主 Bot 角色头与独立助手浅纸卡清晰分隔消息",
+      "fixture": "同一 fresh seed；在 ask 弹窗点「提交选择」。PendingQuestion.answer 将单选 Bot 与两个多选平台回传主会话，主 Bot 续接并调用 creator_studio_main_task_start。真实 DB：main_jobs 1 条 kind=brief，role_id=role-software-architecture / role_name=软件工程与架构，creation channel_names=[\"小红书图文\",\"X thread\"]；main_bot session_id=creator-studio-d08c3e99-1dd8-49e3-8ffb-d546c75f54d3、agent_preset=ptc；approvals 0（任务书 worker 尚未保存初稿）。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：上方右对齐用户浅品牌气泡，头顶小字「你」；下方左侧 26px 浅品牌圆底 sparkle 头像 +「主 Bot」角色头，助手回复落在独立浅纸卡（内边距、发丝边、不对称圆角、柔阴影）内，Markdown 列表显示「已派发任务书工作会话」/领域 Bot「软件工程与架构」/平台「小红书图文、X thread」/主题及等待说明。用户气泡与助手纸卡之间有明确留白与边界，不再是一整块文本。composer 已清空文本，仅保留「附件」、模型位、「清空」与「发送」；没有选择器或【本次指定】；顶栏出现「在 DSH 中打开」「工作台」。",
+      "sha256": "a10862c894a1ef562f9babf03097896c91ed57da51100b17b172912ef7a0f1dd",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0133-create-ask-missing.png",
+      "page": "创作 · 只追问缺少的平台",
+      "state": "追问第二个选题时主 Bot 只询问缺失的平台；问题文案说明领域 Bot 按「软件工程与架构」来派；未选择时提交禁用",
+      "fixture": "同一主会话再发送「另起一个选题：给刚开始接触 RAG 的工程师写一份入门指南。」；主 Bot 依据上下文把领域 Bot 定为软件工程与架构，只调用一个「选发布平台 / 可多选」问题；截图时尚未选择，页脚「跳过」可用、「提交选择」禁用。随后真实点击「跳过」。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：Modal 只含一组问题「这个 RAG 入门指南选题想发到哪些平台？（领域 Bot 按『软件工程与架构』来派；可多选）」，标题区域显示「选发布平台 / 可多选」；3 个真实平台选项附说明，均未选；有「其他回答（可选）」；页脚「跳过」可用、「提交选择」禁用，确认未答完不可提交。证明不是每条消息都弹窗、也不是把已确定项再问一遍，而是只补缺少的选择。",
+      "sha256": "162b5c09c25c006a7de8dff353b987050e71c786a98bea53b617211f509cd1c7",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0133-create-after-skip.png",
+      "page": "创作 · 跳过后的主 Bot 续接",
+      "state": "真实点「跳过」后空 answers 回传，主 Bot 不挂起，说明假设并另起独立任务书；两条回复各有角色头与独立卡片",
+      "fixture": "同一 fresh seed / 主会话；在只问平台的弹窗点「跳过」，PendingQuestion.answer 提交空选择。真实主 Bot 继续派发第二个独立 brief job。DB：main_jobs 2 条（第二条 creation_ced8817efad6，role_name 软件工程与架构、channel_names=[\"小红书图文\",\"X thread\"]），main_bot 1、approvals 0（仍在等待 worker）。截图后为正式官方证据恢复 fresh seed。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：同一主对话中两条用户消息（右对齐 +「你」）与两条主 Bot 回复（sparkle +「主 Bot」角色头 + 独立浅纸卡），清楚分开而不是一整块；第二条助手说明「你跳过了平台选择，因此我沿用了上一个选题的平台：小红书图文、X thread（如需调整告诉我即可）」并说已另起独立任务书会话、不会影响之前的上下文工程选题。底部出现「软件工程与架构」正在生成任务书等待条与「查看会话」、唯一 composer；既证明跳过不会让工具调用悬挂或丢上下文，也呈现当前「单主对话 + 多任务等待条」的多任务 UX 现状。",
+      "sha256": "0266928886aec60292750e99979e6bf454b3875261bd7cb18352772037832043",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    }
+  ]
+}

@@ -143,11 +143,11 @@ describe('App shell and navigation', () => {
     const opener = vi.fn().mockResolvedValue(undefined);
     await renderReady(api, { __openSession: opener });
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '新的创作想法，用来确认创建流程。' } });
-    fireEvent.click(screen.getByRole('button', { name: '指定平台（可选）' }));
-    fireEvent.click(screen.getByRole('option', { name: '小红书图文' }));
+    expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
+    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(api.action).toHaveBeenCalledWith('main.chat', {
-      text: '【本次指定】平台：小红书图文\n\n新的创作想法，用来确认创建流程。',
+      text: '新的创作想法，用来确认创建流程。',
       attachmentIds: [],
     }));
     expect(screen.getByText('处理中…')).toBeTruthy();

@@ -2,14 +2,15 @@
 
 环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.4 的 6 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.4 为当前真实窗口证据（官方包）；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## v0.13.5 原生 DSH 会话隔离（无界面变更，候选包真实窗口回归）
+## v0.13.5 原生 DSH 会话隔离（无界面变更，官方 v0.13.5 包当前证据）
 
 **结论：通过（非视觉修复；候选 2 + 自动化）。** v0.13.5 不改样式、文案布局或交互，只改 Host 工具注册 scope、内部消息 `source.kind` 与主 Bot 记忆 prompt；当前页面视觉证据继续沿用下方 v0.13.4 的 6 张官方截图 / `v0134-manifest.json`，不重复造图，也不改动历史 manifest。真实窗口回归在 DSH Desktop 0.3.0-rc.4 / `Workspace` / `deepseek-v4-1-flash-261214` 完成：
 
 - **原生新会话不再像主 Bot（候选 1，17:09–17:13）：通过。** 从 DSH 侧栏「新会话」进入空白原生会话，发送「你好」「你有什么技能」。原生会话 `session-05f858b3-03df-4e42-a57b-c564b4f1c579` 的 system prompt 103,757 字符中 `creator_studio` / `creator-studio` / 「主 Bot」各 0 次；助手回复为普通 DSH 能力介绍，没有自称雕龙阁主 Bot，也没有尝试 `creator_studio_*` 工具。第二轮的 `<memos_context>` 1,727 字符中也没有主 Bot 身份。
 - **主 Bot 会话级工具在插件重载后可恢复（候选 2，17:13）：通过。** 同一主 Bot 会话 `creator-studio-8fead3a6-3b3d-4914-9f03-e27e7f015799` 在重装候选包后复用仍存活的旧 Agent；经 `run_code` 调用 `tools.creator_studio_main_snapshot({})`，工具结果 `isError: false` 并返回完整 snapshot，助手回复「snapshot 正常」。候选 1 首次尝试曾因缺少补注册报 `TypeError`，这正是候选 2 加入 `onAgent` 幂等补注册的回归证据。
 - **旧记忆隔离：通过（本机数据修复）。** 旧 MemOS 中 18 个 `creator-studio-*` 内部会话与被污染事故会话的 traces 已先备份、再置为 `creator-studio-isolated`；新原生会话第二轮召回不再含主 Bot 身份。该步骤不是视觉验证，也不随升级自动执行；详细计数与备份哈希见 [TESTING.md](TESTING.md) 的 v0.13.5 节。
-- **未重拍 / 未手测：** 无视觉改动，未新增页面截图；真实窗口未重新走完整创作任务（任务书 → 确认 → 执行 → 交付），该回归范围由原有 45 files / 476 tests 与主 Bot 真实 snapshot 调用共同覆盖；正式 tag 官方包装回后的最终窗口复核在合并后补录。
+- **官方 v0.13.5 包最终回归（2026-12-21 17:20–17:22）：通过。** PR #31 合并提交 `778d09b8ed96bc81706d1e7567ced70066b43953`；annotated tag `v0.13.5`；官方包 `.releases/v0.13.5/wujiaming88-dsh-creator-studio-0.13.5.tgz`（SHA-256 `441be5ea2bb67c300b54554d37f85ec22e9f4444fff10d347381fbb3401ed55f`）安装 `applied` / 0.13.5。真实窗口新建原生会话 `session-73f7f2f6-c2b9-4d72-a3b7-76e52de18f2f`：system prompt 103,757 字符中 `creator_studio` / `creator-studio` / 「主 Bot」各 0 次；助手回复「你好！有什么我可以帮你的吗？」；首轮 `<memos_context>` 1,701 字符中不含「雕龙阁主 Bot」「主 Bot」「雕龙阁」。雕龙阁创作页正常加载用户原有数据（无 `deliverables` 的历史完成任务的 16 个交付文件仍可显示）；主 Bot turn 8 调 `creator_studio_main_snapshot` 返回 `isError: false` 并回复「snapshot 正常」。最终本机安装为官方 tag 包。
+- **未重拍 / 未手测：** 无视觉改动，未新增页面截图；真实窗口未重新走完整创作任务（任务书 → 确认 → 执行 → 交付），该回归范围由原有 45 files / 476 tests 与主 Bot 真实 snapshot 调用共同覆盖。
 
 ## 总体结论（v0.13.4 主对话任务与交付，官方包当前视觉证据）
 

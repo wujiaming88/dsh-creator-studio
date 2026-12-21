@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：v0.13.1（基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：v0.13.2（基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 1. 为什么固化、固化在哪里
 
@@ -129,7 +129,8 @@ export function createExamplePages(React: any, core: any) {
 - **上传选择卡**：`.cs-uploadChoice` 两张卡片（ZIP / 文件夹）带图标 + 标题 + 辅助说明；用 `Button` 会破坏卡片的双行布局。
 - **A/B 输出 / 评审面板**：`.cs-compareCard`、`.cs-judgePanel` 展示模型输出与评分，不是卡面基元 `Card` 的 shadow 规格。
 - **应用外壳导航 / 品牌 / toast**：侧栏 `cs-brand`、`cs-navItem` 与 toast 是 shell 级专属元素；只保留现有样式，不升级为通用 Button。加载错误里的重试按钮使用 kit `Button`。
-- **创作会话主区与按需工作台**：`.cs-createPage`、`.cs-createTop`、`.cs-createStage`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer`、`.cs-multiSelect*`、`.cs-md*`、`.cs-drawer*`、`.cs-workbenchPane`、`.cs-briefQueue` 是创作页专属组合布局（v0.13.0 起全宽全高会话 + 按需右侧 Drawer；旧版 `.cs-createWorkspace` / `.cs-createRail` / `.cs-railNavItem` 已删除，不得恢复成常驻侧栏）。空态只渲染起始 composer（`.cs-chatComposer--start`），不渲染 log 或欢迎文案；`.cs-mainChatLog--status` 只是无消息状态提示。卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
+- **创作会话主区与按需工作台**：`.cs-createPage`、`.cs-createTop`、`.cs-createStage`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer`、`.cs-multiSelect*`、`.cs-model*`、`.cs-md*`、`.cs-drawer*`、`.cs-workbenchPane`、`.cs-briefQueue` 是创作页专属组合布局（v0.13.0 起全宽全高会话 + 按需右侧 Drawer；旧版 `.cs-createWorkspace` / `.cs-createRail` / `.cs-railNavItem` 已删除，不得恢复成常驻侧栏）。空态只渲染起始 composer（`.cs-chatComposer--start`），不渲染 log 或欢迎文案；`.cs-mainChatLog--status` 只是无消息状态提示。卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
+- **主 Bot 模型位（v0.13.2，`MainModelPicker`，页面内组合）**：`pages-create.tsx` 的专属交互，位于 composer `.cs-composerActions`，不提升为全局 Select（它是参考 DSH 原生 composer 的锚定下钻菜单，不是通用表单控件）。`.cs-modelPicker`（relative 锚点）内 `.cs-modelTrigger`（安静按钮：图标 + 当前模型 + 推理等级 + `.cs-modelChevron`，`aria-haspopup="menu"` / `aria-expanded` / `aria-controls` / `aria-busy`）与 `.cs-modelMenu`（`role="menu"`，向上展开、纸底柔阴影）。根 pane 的两行「模型 / 推理等级」是 `role="menuitem"`，子 pane 的返回按钮 `aria-label="返回模型设置"`；服务分组是 `role="group"` + `.cs-modelGroupLabel`；可选项是原生 button + `role="menuitemradio"` + `aria-checked`（check 用 `.cs-modelOptionCheck`），不引入 Radix Menu 依赖。trigger 的 `aria-label="主 Bot 模型：…"`；Esc 在子 pane 回根、根处关闭并把焦点还给 trigger；外部 `mousedown` / `touchstart` 关闭；Arrow 上下循环。加载 / 失败 / 空目录用 `.cs-modelMenuHint` / `.cs-modelMenuError`（role=status）与 `Button` 重试；保存中用 `Spinner`，失败保持打开；首条消息前也允许保存模型（`mainBot.sessionId: ''` 占位，不创建会话）。旧 `MainModelModal` 留在 `pages-main.tsx` 供历史 MainPage 使用，不得重新接回创作页；顶栏不得恢复「模型」按钮。
 
 当某段页面 JSX 同时满足「跨页面使用 + 有独立交互语义 + 可以只靠现有 token 表达」时，就把它从页面提升进 UI kit，并同步本文与测试。
 
@@ -164,6 +165,7 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
+- **v0.13.2**：创作页新增页面级 `MainModelPicker`（composer 底部安静触发器 + 向上就地菜单；模型服务分组 / 模型 / 推理等级的 `menuitemradio` 下钻、跟随 DSH 默认、加载失败重试、保存即生效、Esc 逐级返回、Arrow 循环、外部点击关闭、保存中锁定）。顶栏「模型」按钮与 `MainModelModal` 入口移出创作页（后者仅留历史 MainPage）。`mainBot.sessionId` 允许空占位以支持首条消息前预选模型，`main.model.save` 在尚无会话时只保存偏好、`main.start` / `main.chat` 首次启动沿用。更新 `src/host/studio.ts`、`src/shared/schemas.ts`、`styles.ts`、`test/client-create-model-picker.test.tsx`、`test/client-create-workspace.test.tsx`、`test/main-bot.test.ts`、`test/schemas.test.ts`、DESIGN.md 与真实窗口证据 `v0132-manifest.json`。
 - **v0.13.1**：新增 `MultiSelect`（可多选 listbox 下拉，保留平台多选，替换 composer 平台胶囊）与 `chevronDown` 图标；composer 支持 Enter 发送 / Shift+Enter 换行 / IME 组合态保护、粘贴剪贴板附件（files 或 items，公用上传 / 限制 / 错误链路；纯文本粘贴不拦截）。更新 `test/client-ui-kit.test.tsx`、`test/ui-kit-contract.test.ts`、`test/client-create.test.tsx`、`test/client-app.test.tsx`、`test/client-resilience.test.tsx`、DESIGN.md 与真实窗口证据 `v0131-manifest.json`。
 - **v0.13.0**：新增 `Markdown`（安全语义渲染主 Bot 回复）与 `Drawer`（Radix Dialog 右侧按需工作台，460px、Esc / 遮罩 / 焦点归还）；删除常驻 rail 布局相关依赖与空态欢迎文案；更新 `test/ui-kit-contract.test.ts`、`test/client-ui-kit.test.tsx`、`test/markdown.test.tsx`、DESIGN.md 与真实窗口证据 `v013-manifest.json`。
 

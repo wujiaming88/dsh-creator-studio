@@ -120,12 +120,33 @@ describe('main Bot lifecycle', () => {
 
   it('reports model errors and missing bridges without swallowing the cause', async () => {
     const f = await fixture();
-    await expect(resultOf(f.engine, 'main.model.save', { model: null })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(resultOf(f.engine, 'main.model.save', { model: null })).resolves.toEqual({ model: null, applied: false });
     await startMain(f.engine);
     await expect(resultOf(f.engine, 'main.model.save', {})).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(resultOf(f.engine, 'main.model.save', { model: { provider: '', model: 'm' } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     const noBridge = new StudioEngine({ rootDir: await tempDir() });
     await expect(resultOf(noBridge, 'main.start', {})).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+  });
+
+  it('saves a main Bot model before the first session and launches that session with it', async () => {
+    const f = await fixture();
+    const saved = await resultOf(f.engine, 'main.model.save', { model: TEST_ROUTE });
+    expect(saved).toEqual({ model: TEST_ROUTE, applied: false });
+    const before = await snapshot(f.engine);
+    expect(before.mainBot).toMatchObject({ sessionId: '', agentPreset: null, model: TEST_ROUTE });
+    expect(f.sessions.mainLaunches).toHaveLength(0);
+
+    const started = await resultOf(f.engine, 'main.start', {});
+    expect(started).toMatchObject({ sessionId: 'creator-studio-main-1', resumed: false, replaced: false });
+    expect(f.sessions.mainLaunches).toHaveLength(1);
+    expect(f.sessions.mainLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic' });
+    const after = await snapshot(f.engine);
+    expect(after.mainBot).toMatchObject({ sessionId: 'creator-studio-main-1', model: TEST_ROUTE });
+
+    const g = await fixture();
+    await resultOf(g.engine, 'main.model.save', { model: TEST_ROUTE });
+    await expect(resultOf(g.engine, 'main.model.save', { model: null })).resolves.toEqual({ model: null, applied: false });
+    expect((await snapshot(g.engine)).mainBot).toMatchObject({ sessionId: '', model: null });
   });
 
   it('rejects calls from any session other than the current main Bot', async () => {

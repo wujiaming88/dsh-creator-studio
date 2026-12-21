@@ -1,0 +1,89 @@
+{
+  "version": "0.13.2",
+  "capturedOn": "2026-12-21 14:00–14:04 Asia/Shanghai（真实 DSH 窗口，candidate1）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1512×874 点窗口（CUA 2693×1557，裁剪后 2207×1557）",
+  "crop": "七张均来自同一个 1512×874 点真实窗口：原始 CUA 截图 2693×1557，裁掉左侧 DSH 外部侧栏 (486,0,2693,1557) 后为 2207×1557 PNG，不拉伸。",
+  "candidateTarball": ".releases/_tmp/v0132-candidate1/wujiaming88-dsh-creator-studio-0.13.2.tgz",
+  "candidateSha256": "1317daf0032096443b02a46c989b14afd0ef10e2d6e442e1cd0f2a3a263f8455",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口逐张核对并保存截图，随后用 read_image 复核全部 7 张裁剪图；图内只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号。截图均使用自制测试文本与自制 520×300 PNG，不涉及用户内容。",
+  "evidenceNote": "v0.13.2 composer 主 Bot 模型位真实窗口证据（candidate1；官方 v0.13.2 包的真实窗口复核另行记录在 UI-ACCEPTANCE / TESTING）。candidate1 经 plugin_manager install_bundle 返回 applied / version 0.13.2。真实窗口确认：fresh seed 无主 Bot 会话时 composer 底部的「跟随 DSH 默认模型」模型位可点击；点开后在触发器上方就地弹出根菜单，再下钻「模型」pane，读取到 DeepSeek API / DeepSeek Account / ark 服务分组与模型列表，当前选「跟随 DSH 默认模型」；选择 DeepSeek-V4.1-Flash 后菜单关闭、toast 显示保存成功、触发器和主 Bot 占位记录立即更新（session_id 为空，尚未创建 DSH 会话，0 jobs / 0 approvals / 0 creations）。重新打开根菜单出现「模型 / 推理等级」两行；进入推理等级 pane 见模型默认 / Off / Low / High / Max，选择 High 后触发器变为「DeepSeek-V4.1-Flash · High」。随后平台 MultiSelect 勾选小红书图文 + X thread，按 Esc 关闭并保留选择；把自制 520×300 PNG 放入 macOS 剪贴板并在已聚焦 composer 中按真实 Cmd+V，出现 image.png 附件 chip（520×300 · 9.1 KB）；输入中文短消息后点击文本域聚焦并按无修饰 Enter，用户气泡包含【本次指定】平台、文本和 image.png，主 Bot 用选定的 DeepSeek-V4.1-Flash（High）回复「收到」，发送后文本与平台选择清空、待用附件保留，顶栏出现「在 DSH 中打开」。真实窗口共 1 次短回复（未记录精确 token / 费用，未调用媒体模型，无工具调用、无创建任务书）；未手测的真实窗口范围：保存失败 / 目录失败重试 / 空目录 / Esc 逐级返回 / Arrow 循环 / 触摸、窄屏 / 深色 / 英文 UI、读屏全流程；由自动化覆盖或记为未验证。验收前 live fresh-seed 与旧 state 备份于 /tmp/cs-v0132-verification/live-before；截图后恢复 fresh seed。原剪贴板 PNG 已备份于 /tmp/cs-v0131-verification/clipboard-original.png，验收后恢复。",
+  "screenshots": [
+    {
+      "file": "v0132-create-start.png",
+      "page": "创作",
+      "state": "fresh seed 空态：主 Bot 模型位已在 composer 底部并可点，顶栏不再有「模型」",
+      "fixture": "从 /tmp/cs-v0121-verification/live-fresh-after-start/studio.db 复制的 fresh seed（4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot），经插件 disable → 替换 DB → enable 后打开；v0.13.2 candidate1 已安装。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域（裁掉 DSH 外部侧栏）：全宽全高会话空态，无欢迎文案、无空 log、无右侧 rail；顶栏左侧「创作 · 主 Bot」，右侧只有「工作台」，不再有顶栏「模型」按钮，也没有「在 DSH 中打开」（尚无主会话）。唯一 composer 在剩余高度居中，5 行起始文本域、占位符「给主 Bot 发消息…」；左侧工具栏是 Bot 原生下拉「由主 Bot 选择」、平台 MultiSelect「不限平台」、附件；右侧操作区从左到右是带 sparkle 图标的模型位「跟随 DSH 默认模型」+ chevron、置淡的「清空」与禁用「发送」。模型位在空态即可交互，不等待首条消息。",
+      "sha256": "4513b93fe46b90cb308b113bdb2153b77d78e701fa52f7c8533e916e41e70378",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0132-create-model-pane.png",
+      "page": "创作 · composer 模型位 → 模型 pane",
+      "state": "fresh seed 第 1 次打开模型位（尚未发送消息）：下钻模型列表，当前为「跟随 DSH 默认模型」",
+      "fixture": "同一 fresh seed、同一 candidate1 窗口；点击 composer 底部的「主 Bot 模型：跟随 DSH 默认模型」触发按钮，再点根菜单「模型」行。未发送消息，未选择模型。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：在模型位上方（相距 8px、右边缘对齐）弹出浅纸就地菜单（圆角、发丝边、柔阴影）；顶部是返回箭头 + 「模型」标题，首行「跟随 DSH 默认模型」带墨绿勾；下面按「DeepSeek API」「DeepSeek Account」「ark」分组列出服务模型（DeepSeek-V4.1-Flash / DeepSeek-V4-Pro / kimi-k3-1-pro / deepseek-v4-1-flash-261017 / doubao-seed-evolving 等），右侧有滚动条，底部未被裁切、不溢出视口。没有大号 Modal、没有顶栏模型按钮；触发器在底部仍显示「跟随 DSH 默认模型」+ 向上 chevron。",
+      "sha256": "b4181478077acf8bda307e873b2b3c52d99424aaf81810fbd806b58d46c22812",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0132-create-model-root.png",
+      "page": "创作 · composer 模型位根菜单",
+      "state": "首条消息前选择 DeepSeek-V4.1-Flash 已即时保存：根菜单出现「模型 / 推理等级」两行",
+      "fixture": "同一 fresh seed；在模型 pane 点 DeepSeek API 组的 DeepSeek-V4.1-Flash，菜单关闭且 toast「主 Bot 模型配置已保存，下次主 Bot 轮次生效。」出现；此时只写入 main_bot 占位（session_id 为空），0 creation / 0 job / 0 approval。随后再次打开模型位。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：模型菜单上方 close 后再次打开根 pane，两行下钻项为「模型 → DeepSeek-V4.1-Flash」与「推理等级 → 模型默认」（当前无显式 effort），均有右侧 chevron；下方靠右的触发器同步为「DeepSeek-V4.1-Flash」；顶栏仍只有「工作台」，无「在 DSH 中打开」，因为尚未启动主会话。菜单紧凑、只展开两行、没有遮挡 or 溢出；没有旧 MainModelModal 或独立保存按钮。",
+      "sha256": "0e05dff6a2d399557c5400f14fe0ce19a7cd820005503258cbf7a2331721b0f0",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0132-create-model-effort.png",
+      "page": "创作 · composer 模型位 → 推理等级 pane",
+      "state": "点根菜单「推理等级」下钻：当前「模型默认推理等级」勾选，可选 Off / Low / High / Max",
+      "fixture": "同一 fresh seed；在选中 DeepSeek-V4.1-Flash 后的根菜单点「推理等级」行。截图时尚未选择 High；随后点 High 保存，触发器最终变为「DeepSeek-V4.1-Flash · High」。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：上方显示返回箭头 + 「推理等级」标题；首项「模型默认推理等级」墨绿勾选，随后是 Off、Low、High、Max 四行；弹出位置与样式同模型菜单一致，不裁剪、不溢出。底部触发器仍为「DeepSeek-V4.1-Flash」+ 向上 chevron；无错误、无旧弹窗、无顶栏模型入口。之后真实点 High 的保存结果在 platforms / pasted / chat 截图与 UI-ACCEPTANCE 中记录。",
+      "sha256": "fd71f0f9181631ed600e40ecae1b1e70f2b0556ce087f5fa4beed83fc01ec55c",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0132-create-platforms.png",
+      "page": "创作 · 已选模型/推理等级 + 平台 MultiSelect",
+      "state": "选择 High 后，平台下拉勾选小红书图文与 X thread，B 站视频策划未选",
+      "fixture": "同一 fresh seed；模型/推理等级保存成功后，点「指定平台（可选）」打开下拉并依次点「小红书图文」「X thread」；文本域仍为空、尚未上传附件、尚未发送。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：平台 listbox 在 composer 上方展开，三行带各自色点与复选框，前两项墨绿勾选，第三项未选；平台触发按钮摘要为「小红书图文、X thread」+ chevron。右侧模型位仍是「DeepSeek-V4.1-Flash High」+ chevron，证明模型/推理等级与平台控件可同时存在且互不遮挡；文本为空时发送按钮禁用。无顶栏「模型」、无错误提示。",
+      "sha256": "450a6323b62a1e027616f1addfb4233fa5e209a9d8b86fbe472531f658d499ff",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0132-create-pasted.png",
+      "page": "创作 · composer 粘贴附件",
+      "state": "Esc 关闭平台下拉后输入中文文本并 Cmd+V 粘贴自制 PNG：出现 image.png chip（520×300 · 9.1 KB）",
+      "fixture": "同一 fresh seed；剪贴板先放入 520×300 自制测试 PNG；已选模型 DeepSeek-V4.1-Flash · High、平台小红书图文 + X thread；在已聚焦的文本域中输入「请看附件。只回复「收到」，不要调用工具，不要创建任务书。」后按真实 Cmd+V。未发送。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：composer 文本为中文请求；下方附件 chip 显示图片图标、image.png、520×300 · 9.1 KB、× 移除按钮；平台摘要保留「小红书图文、X thread」，模型位保留「DeepSeek-V4.1-Flash High」，发送按钮已启用、清空可用。无上传错误、无遮挡；说明粘贴的是真实剪贴板图片而不是文件名文本。",
+      "sha256": "3cb90dddc63cf457d4f32c12fc3f43b9a166a36cb9b00b820f94f8c7eb559bae",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0132-create-chat.png",
+      "page": "创作 · Enter 发送后的真实主 Bot 对话",
+      "state": "真实 Enter 发送：主 Bot 以选定的 DeepSeek-V4.1-Flash（High）回复「收到」；主会话创建并沿用模型",
+      "fixture": "同一 fresh seed；文本域已聚焦、输入一条中文短消息并带 image.png、平台小红书图文 + X thread、模型 DeepSeek-V4.1-Flash · High；按一次无修饰 Enter（未点击「发送」按钮）。真实模型 1 次短回复（页面观察无工具调用、无创建任务书）；随后重新打开插件核对同一条会话。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：用户气泡含「【本次指定】平台：小红书图文、X thread」、请求文本与 image.png 附件名；助手无气泡直接回复「收到」；顶栏出现「工作台」+「在 DSH 中打开」（真实 session_id 已写入）；composer 清空文本与平台选择，但保留待用附件 image.png；模型位仍为「DeepSeek-V4.1-Flash High」。证明选定模型时的首条消息可真实启动主 Bot 会话、带附件与平台发送成功、Enter 有效且配置不丢；live DB 中 session_id 为真实 creator-studio-…、model 保持 provider deepseek-official / model deepseek-flash / reasoningEffort high，0 job / 0 approval / 0 creation。",
+      "sha256": "19cb71ead7fb09a2358a1456c8453c4f946a1a729db6a958d3f50476e9933f01",
+      "width": 2207,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

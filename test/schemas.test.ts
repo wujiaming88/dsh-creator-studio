@@ -478,8 +478,9 @@ describe('主 Bot schema', () => {
     }
   });
 
-  it('mainBotStateSchema 要求 sessionId 非空且 agentPreset / model 可为 null', () => {
-    expect(mainBotStateSchema.safeParse({ ...mainBotState, sessionId: '' }).success).toBe(false);
+  it('mainBotStateSchema 允许启动会话前的空 sessionId 且 agentPreset / model 可为 null', () => {
+    expect(mainBotStateSchema.safeParse({ ...mainBotState, sessionId: '' }).success).toBe(true);
+    expect(mainBotStateSchema.safeParse({ ...mainBotState, sessionId: 1 }).success).toBe(false);
     expect(mainBotStateSchema.safeParse({ ...mainBotState, agentPreset: 'main' }).success).toBe(true);
     expect(mainBotStateSchema.safeParse({ ...mainBotState, model: textModelSelection }).success).toBe(true);
     expect(mainBotStateSchema.safeParse({ ...mainBotState, model: { provider: '', model: 'm', label: 'M' } }).success).toBe(false);
@@ -517,7 +518,8 @@ describe('StudioData 与动作边界', () => {
     expect(studioDataSchema.safeParse({ ...minimalStudioData, jobs: [{ ...mainJob, kind: 'deploy' }] }).success).toBe(false);
     expect(studioDataSchema.safeParse({ ...minimalStudioData, jobs: [{ ...mainJob, status: 'pending' }] }).success).toBe(false);
     expect(studioDataSchema.safeParse({ ...minimalStudioData, approvals: [{ ...mainApproval, contentDigest: 'short' }] }).success).toBe(false);
-    expect(studioDataSchema.safeParse({ ...minimalStudioData, mainBot: { ...mainBotState, sessionId: '' } }).success).toBe(false);
+    expect(studioDataSchema.safeParse({ ...minimalStudioData, mainBot: { ...mainBotState, sessionId: '' } }).success).toBe(true);
+    expect(studioDataSchema.safeParse({ ...minimalStudioData, mainBot: { ...mainBotState, agentPreset: 1 } }).success).toBe(false);
     expect(studioDataSchema.safeParse({ ...minimalStudioData, roles: [{ ...roleProfile, model: { provider: '', model: 'm', label: 'M' } }] }).success).toBe(false);
     expect(studioDataSchema.safeParse({ ...minimalStudioData, executionCatalog: 'nope' }).success).toBe(false);
   });
@@ -604,7 +606,7 @@ describe('parseStudioData / safeParseStudioData', () => {
   });
 
   it('parseStudioData 对非法输入抛出异常', () => {
-    expect(() => parseStudioData({ ...minimalStudioData, mainBot: { ...mainBotState, sessionId: '' } })).toThrow();
+    expect(() => parseStudioData({ ...minimalStudioData, mainBot: { ...mainBotState, agentPreset: 1 } })).toThrow();
     expect(() => parseStudioData({})).toThrow();
   });
 

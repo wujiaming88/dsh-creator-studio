@@ -218,7 +218,9 @@ export const mainApprovalSchema = z.object({
 });
 
 export const mainBotStateSchema = z.object({
-  sessionId: z.string().min(1, '不能为空'),
+  // Empty only before the first main-session launch: the model can be picked
+  // in the composer first, like DSH's native composer, without creating a session.
+  sessionId: z.string(),
   agentPreset: z.string().nullable(),
   model: textModelSelectionSchema.nullable(),
   createdAt: z.string(),

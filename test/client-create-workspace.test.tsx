@@ -131,7 +131,8 @@ describe('CreatePage composer-centric workspace', () => {
     expect(screen.queryByText('有 2 项等待你确认。')).toBeNull();
     expect(screen.queryByText('待定的任务书')).toBeNull();
     expect(screen.queryByRole('navigation', { name: '创作工作台' })).toBeNull();
-    expect(screen.getByRole('button', { name: '模型' }).getAttribute('title')).toContain('测试模型 · test');
+    expect(screen.queryByRole('button', { name: '模型' })).toBeNull();
+    expect(screen.getByRole('button', { name: '主 Bot 模型：测试模型' }).getAttribute('title')).toContain('测试模型');
     expect(screen.getByRole('button', { name: '在 DSH 中打开' })).toBeTruthy();
 
     openWorkbench();
@@ -162,11 +163,13 @@ describe('CreatePage composer-centric workspace', () => {
     const snapshot = mainSnapshot({ mainBot: null, jobs: [], approvals: [], creations: [] });
     setup(snapshot);
 
-    expect((screen.getByRole('button', { name: '模型' }) as HTMLButtonElement).disabled).toBe(true);
+    const modelTrigger = screen.getByRole('button', { name: '主 Bot 模型：跟随 DSH 默认模型' }) as HTMLButtonElement;
+    expect(modelTrigger.disabled).toBe(false);
+    expect(modelTrigger.getAttribute('title')).toBe('跟随 DSH 默认模型');
     expect(screen.queryByRole('button', { name: '开始对话' })).toBeNull();
     expect(screen.queryByRole('button', { name: '继续对话' })).toBeNull();
     expect(screen.queryByRole('button', { name: '在 DSH 中打开' })).toBeNull();
-    expect(screen.queryByText('跟随 DSH 默认模型')).toBeNull();
+    expect(screen.getByText('跟随 DSH 默认模型')).toBeTruthy();
     expect(screen.queryByText('说说你想创作什么')).toBeNull();
     expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
 
@@ -203,15 +206,15 @@ describe('CreatePage composer-centric workspace', () => {
     expect(await screen.findByText('帮我写一篇上下文工程文章')).toBeTruthy();
     expect(screen.getByText('已经安排大模型研究起草任务书。')).toBeTruthy();
     expect(chat.retainSession).toHaveBeenCalledWith('main-session');
-    expect(screen.getByRole('button', { name: '模型' }).getAttribute('title')).toContain('测试模型 · test · High');
-
-    const modelButton = screen.getByRole('button', { name: '模型' }) as HTMLButtonElement;
+    const modelButton = screen.getByRole('button', { name: '主 Bot 模型：测试模型 · High' }) as HTMLButtonElement;
+    expect(modelButton.getAttribute('title')).toContain('High');
     expect(modelButton.disabled).toBe(false);
     fireEvent.click(modelButton);
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('主 Bot 模型')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '取消' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    const menu = screen.getByRole('menu', { name: '主 Bot 模型设置' });
+    expect(within(menu).getByRole('menuitem', { name: /^模型/ })).toBeTruthy();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '主 Bot 模型设置' })).toBeNull();
+    expect(document.activeElement).toBe(modelButton);
 
     fireEvent.click(screen.getByRole('button', { name: '在 DSH 中打开' }));
     await waitFor(() => expect(onOpenSession).toHaveBeenCalledWith('main-session'));

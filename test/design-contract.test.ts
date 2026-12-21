@@ -627,9 +627,13 @@ describe('DESIGN.md contract · v0.13.4', () => {
     const v0134 = JSON.parse(await read('docs/screenshots/v0134-manifest.json'));
     expect(v0134.version).toBe('0.13.4');
     expect(v0134.screenshots.map((item: any) => item.file)).toEqual([...v0134Screenshots]);
-    expect(v0134.evidenceStage).toContain('candidate');
+    expect(v0134.evidenceStage).toContain('official');
     expect(v0134.candidateTarball).toContain('.releases/_tmp/');
     expect(v0134.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v0134.officialTag).toBe('v0.13.4');
+    expect(v0134.officialCommit).toMatch(/^[0-9a-f]{40}$/);
+    expect(v0134.officialSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v0134.installedProfileDependency).toContain('/.releases/v0.13.4/');
     for (const item of v0134.screenshots) {
       expect(item.reviewed).toBe(true);
       expect([item.width, item.height]).toEqual([2453, 1459]);

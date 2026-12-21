@@ -1,8 +1,29 @@
-# 雕龙阁 · 页面验收记录（v0.13.6）
+# 雕龙阁 · 页面验收记录（v0.13.7）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.6 与 v0.13.4 的共 8 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.6 为当前真实窗口证据（官方 v0.13.6 包）；v0.13.4 是上一组官方包历史视觉证据；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.7 的 2 张来自 1512×874 点真实窗口（原始 CUA 截图 2693×1557，裁掉左侧 DSH 外部侧栏 `(500,0,2693,1557)` 后为 **2193×1557**）；v0.13.6 与 v0.13.4 的共 8 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.7 是当前真实窗口证据（候选阶段；官方包待补）；v0.13.6 的 2 张是 1920×975 宽窗口历史证据；v0.13.4 是上一组官方包历史视觉证据；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## v0.13.6 主对话任务面板与 composer 对齐（官方 v0.13.6 包当前证据）
+## v0.13.7 窄窗口任务面板与 composer 对齐（候选包真实窗口 + 自动化；官方待补）
+
+**结论：通过（候选包 2）；待 PR 合入、官方 tag 与官方 tarball 重跑后回填最终证据。** v0.13.6 在 1920×975 点窗口解决了 1100/960px 宽度差，但把窗口收窄到 1512×874 点后，会话流不再触及 960px 上限，`.cs-mainChatLog` 的 `scrollbar-gutter: stable both-edges` 仍让任务卡比 composer 每侧窄约 15px。v0.13.7 在保持 960px 统一轨道的同时补偿对称滚动槽宽度。
+
+- **根因（已复现）：** 在 1512×874 点窗口、公开合成验收库下，任务卡白色区域宽 1630 px（原始 CUA 2693×1557），composer 白色区域宽 1677 px；任务卡左右各短约 15px。原因是 `.cs-mainChatLog` 的左右对称滚动槽各占 15px，而 `.cs-chatComposer` 只减左右留白、未减滚动槽。
+- **修复（已落地）：** `.cs-shell` 新增 `--cs-chat-scrollbar: 15px`；`.cs-chatComposer` / `.cs-waitingStrip` 在基础与 `<=1040px` / `<=760px` 断点的宽度分别改为 `calc(100% - 64px / 48px / 32px - 2 * var(--cs-chat-scrollbar))`，与 `.cs-mainChatLog` 减去 padding + 两侧滚动槽后的实际内容区同宽；`.cs-mainChatLog--status` 的左右 padding 同步加 15px 补偿。`.cs-chatStream` / `.cs-taskPanel` / `.cs-chatMsg--assistant` 仍共用 `--cs-chat-rail: 960px`，不改 React、任务或交互逻辑。
+- **自动化（已补）：** `test/design-contract.test.ts` 的统一轨道测试新增断言：`--cs-chat-scrollbar: 15px`、`createScrollbarWidth: 15px`、三个断点的 `calc(... - 2 * var(--cs-chat-scrollbar))` 宽度公式；并新增 v0.13.7 两张截图 / manifest 的尺寸、哈希与人工复核校验。完整 `pnpm verify` 结果见 [TESTING.md](TESTING.md) v0.13.7 节。
+- **候选 1 → 候选 2：** 候选 1 `.releases/_tmp/v0137-candidate1/wujiaming88-dsh-creator-studio-0.13.7.tgz`（SHA-256 `140cab295dbc144f23fc420b0cdb07f96295beabeb2897b1e5d1dc63d8120270`）按 12px 补偿时仍有 11px 原始像素残留（任务卡 1630px vs composer 1641px），未通过视觉门禁；候选 2 `.releases/_tmp/v0137-candidate2/wujiaming88-dsh-creator-studio-0.13.7.tgz`（SHA-256 `1e62adb9bbb8e01247bf1cd6b199bfa692737f6b160faa78da18bad481fbdb4a`）改为 15px 后，在真实 DSH Desktop 0.3.0-rc.4 / 1512×874 点窗口，用户真实 16 个历史交付任务与合成验收库任务卡、composer 的白色区域均为 x=977..2606（原始 CUA 2693×1557），左右边缘完全对齐；两张合成状态正式截图见下。
+- **未验证 / 边界：** 官方 v0.13.7 包待合并与 tag 后安装重跑并回填 official* 字段；仅在本机 macOS Chromium/DSH 的 15px 滚动槽实测，经典滚动条宽度不同的其他平台 / 窄至 620px 以下的窗口、深色、英文 UI 未手测。滚动到长篇任务列表底部时列表会在日志视口上缘被正常裁切，不属于横向错位。
+
+**v0.13.7 候选真实窗口截图（2 张，全部 2193×1557）：**
+
+| 文件 | 页面 / 状态 | 人工复核 |
+|---|---|---|
+| [screenshots/v0137-create-task-rail.png](screenshots/v0137-create-task-rail.png) | 创作 · 1512×874 点窗口任务面板与 composer 对齐（上段） | 窄窗口中「任务与交付」标题、任务卡与 composer 左右边缘对齐；4 个合成交付文件、待确认任务卡可见。 |
+| [screenshots/v0137-create-task-composer.png](screenshots/v0137-create-task-composer.png) | 创作 · 1512×874 点窗口任务卡底部与 composer 对齐（下段） | 滚动到任务列表底部：已完成 / 待确认任务卡与 composer 两侧边缘仍对齐，v0.13.6 的每侧 15px 滚动槽差值消失。 |
+
+两张均来自 v0.13.7 候选包 2 在真实 DSH Desktop 0.3.0-rc.4 窗口的合成验收库，已用 `read_image` 复核裁剪图；逐图 fixture、SHA-256、尺寸见 [v0137-manifest.json](screenshots/v0137-manifest.json)。**数据来源：** 临时将 live Studio 数据库 DML 切换为公开合成验收状态（3 个合成 creation：1 个已完成 + 4 个合成交付文件，2 个待确认），并临时复制 synthetic 执行会话目录；不使用用户真实 Pi Agent 内容。验收后已恢复用户原始 Studio DB（1 creation / 2 jobs / 1 approval / 1 main_bot，逻辑 dump SHA-256 `2544aa1a…039f`）并删除临时 synthetic 会话目录。
+
+## v0.13.6 主对话任务面板与 composer 对齐（官方 v0.13.6 包历史证据：1920×975 宽窗口）
+
+> 后续复验：在 1512×874 点窗口中，本版任务卡仍比 composer 每侧窄约 15px；v0.13.7 用 `--cs-chat-scrollbar: 15px` 补偿滚动槽宽度解决。此处保留 v0.13.6 的原始官方证据。
 
 **结论：通过（官方 v0.13.6 包真实窗口 + 自动化）。** PR #33 合入 main 的合并提交为 `59a324b2da05e86b02c76556d9f6f452a0f48a93`，annotated tag `v0.13.6` 指向该提交；官方包 `.releases/v0.13.6/wujiaming88-dsh-creator-studio-0.13.6.tgz`（SHA-256 `4ad1efbaf245b926d722e8fdc31ab4a65cdc27b160f349b73292a6de29bcfe48`）经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.6`，desktop profile 依赖指向官方 `file:` tarball。用户截图指出创作页主 Bot 对话底部「任务与交付」面板与 composer 未对齐；v0.13.6 只修正主对话内容轨道的 CSS 与设计契约，不改文案、任务书 / 交付物逻辑或 composer 交互。
 

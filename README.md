@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.13.6 · SQLite 终态数据（`user_version = 1`）。
+适配 DSH `0.3.0-rc.2+` · v0.13.7 · SQLite 终态数据（`user_version = 1`）。
+
+v0.13.7 补齐 1512×874 点等较窄桌面窗口的对齐：会话流未触及 960px 上限时，`.cs-mainChatLog` 左右对称滚动槽仍会让任务卡比 composer 每侧窄约 15px；现以 `--cs-chat-scrollbar: 15px` 让 composer / 等待条宽度同步扣除 2 倍滚动槽，状态日志 padding 同步补偿，窄窗口也保持任务卡、助手消息与 composer 同一左右边缘。
 
 v0.13.6 修复创作页主对话底部任务面板与 composer 的横向错位：助手消息、任务与交付面板、等待条与唯一 composer 统一到 `--cs-chat-rail: 960px` 居中内容轨道，会话日志滚动槽改为左右对称的 `scrollbar-gutter: stable both-edges`，两者的左右边缘不再相差 140px / 约 7.5px。该版不改任务逻辑、文案或交互。
 
@@ -18,9 +20,9 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.13.6 主 Bot 对话任务与交付：助手消息、任务卡与 composer 对齐到同一条 960px 居中内容轨道](docs/screenshots/v0136-create-task-rail.png)
+![雕龙阁 v0.13.7 主 Bot 对话任务与交付（1512×874 点窗口）：助手消息、任务卡与 composer 的左右边缘对齐](docs/screenshots/v0137-create-task-rail.png)
 
-![雕龙阁 v0.13.6 主对话任务卡底部与 composer 对齐：左右边缘同轨，滚动到任务列表底部仍保持对齐](docs/screenshots/v0136-create-task-composer.png)
+![雕龙阁 v0.13.7 主对话任务卡底部与 composer 对齐（1512×874 点窗口）：滚动到任务列表底部仍保持左右同宽](docs/screenshots/v0137-create-task-composer.png)
 
 ## 主要能力
 

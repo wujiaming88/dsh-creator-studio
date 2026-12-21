@@ -76,6 +76,17 @@ const currentScreenshots = [
   'v0101-create-saved.png',
 ] as const;
 
+/** v0.11.0 merged 创作 workspace: composer first plus the right-side 创作工作台 rail. */
+const v011Screenshots = [
+  'v011-create-composer.png',
+  'v011-create-pending.png',
+  'v011-create-approvals.png',
+  'v011-create-brief-review.png',
+  'v011-create-tasks.png',
+  'v011-create-records.png',
+  'v011-create-model.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -103,17 +114,20 @@ const requiredRuntimeClasses = [
   '.cs-skillTree',
   '.cs-skillFileButton',
   '.cs-skillFilePane',
-  '.cs-createModes',
+  '.cs-createWorkspace',
+  '.cs-createRail',
+  '.cs-railMain',
+  '.cs-railNavItem',
   '.cs-composerLabel',
   '.cs-briefHint',
   '.cs-roleModel',
 ] as const;
 
-describe('DESIGN.md contract · v0.10.0', () => {
+describe('DESIGN.md contract · v0.11.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.10\.0/);
+    expect(design).toMatch(/version: 0\.11\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -148,16 +162,18 @@ describe('DESIGN.md contract · v0.10.0', () => {
       expect(design).toContain(`${name}: "${value}"`);
       expect(styles).toContain(cssDeclaration);
     }
-    for (const breakpoint of ['1120px', '860px', '620px']) {
+    for (const breakpoint of ['1120px', '1040px', '860px', '620px']) {
       expect(design).toContain(breakpoint);
       expect(styles).toContain(`@media (max-width: ${breakpoint})`);
     }
     expect(design).toContain('220px');
     expect(styles).toContain('width: 220px;');
-    for (const width of ['1180px', '1000px', '1120px']) {
+    for (const width of ['1180px', '1120px']) {
       expect(design).toContain(width);
       expect(styles).toContain(`max-width: ${width};`);
     }
+    expect(design).toContain('292px');
+    expect(styles).toContain('292px');
     expect(design).toContain('fontWeight: 400');
     expect(design).toContain('clamp(30px, 3vw, 38px)');
     expect(styles).toContain('font-size: clamp(30px, 3vw, 38px);');
@@ -190,7 +206,7 @@ describe('DESIGN.md contract · v0.10.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.10.1"');
+    expect(pkg).toContain('"version": "0.11.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -265,7 +281,7 @@ describe('DESIGN.md contract · v0.10.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -335,9 +351,25 @@ describe('DESIGN.md contract · v0.10.0', () => {
       const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
+    // v0.11.0 merges main Bot into 创作; the real window is 1512×948 pt in this pass, so the cropped
+    // 雕龙阁-only screenshots are 2105×1621 and recorded as such rather than stretched to old dimensions.
+    const merged = JSON.parse(await read('docs/screenshots/v011-manifest.json'));
+    expect(merged.version).toBe('0.11.0');
+    expect(merged.candidateSha256).toBe('7a7cbb6a4554c8a79f7276a4b3c9896eeddac35e1d42d21ff48d254eca664d64');
+    expect(merged.screenshots.map((item: any) => item.file)).toEqual([...v011Screenshots]);
+    for (const item of merged.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect(item.width).toBe(2105);
+      expect(item.height).toBe(1621);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

@@ -62,8 +62,8 @@ describe('client resilience · render boundaries', () => {
     spy.mockRestore();
 
     const nav = screen.getByRole('navigation', { name: '工作区' });
-    fireEvent.click(within(nav).getByRole('button', { name: '主 Bot' }));
-    expect(await screen.findByRole('heading', { name: '主 Bot' })).toBeTruthy();
+    fireEvent.click(within(nav).getByRole('button', { name: '创作' }));
+    expect(await screen.findByRole('heading', { name: '创作' })).toBeTruthy();
     expect(screen.queryByText('当前页面暂时无法显示')).toBeNull();
   });
 
@@ -91,7 +91,7 @@ describe('client resilience · render boundaries', () => {
 
     expect(await screen.findByText('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /重新加载/ }));
-    expect(await screen.findByRole('heading', { name: '主 Bot' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '创作' })).toBeTruthy();
     expect(api.snapshot).toHaveBeenCalledTimes(2);
   });
 
@@ -197,6 +197,7 @@ describe('client resilience · create races and failures', () => {
     const runAction = vi.fn().mockReturnValueOnce(failure.promise);
     render(<C.CreatePage snapshot={snapshot} runAction={runAction} onOpenSession={vi.fn()} />);
 
+    fireEvent.click(screen.getByRole('button', { name: /^创作记录/ }));
     fireEvent.click(screen.getByRole('button', { name: /已归档/ }));
     fireEvent.click(screen.getByRole('button', { name: '删除记录：已归档创作' }));
     const dialog = screen.getByRole('dialog', { name: '删除创作记录' });
@@ -212,6 +213,7 @@ describe('client resilience · create races and failures', () => {
     const snapshot = uiSnapshot();
     addCreation(snapshot, { brief: uiBrief({ title: '当前创作' }), executionSessionId: 'exec-1' });
     render(<C.CreatePage snapshot={snapshot} runAction={vi.fn()} onOpenSession={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /^创作记录/ }));
     fireEvent.click(screen.getByRole('button', { name: /已归档/ }));
     expect(screen.getByText('没有已归档的创作。')).toBeTruthy();
   });

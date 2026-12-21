@@ -1,6 +1,6 @@
-# 实现说明（v0.10.1 交互可靠性补丁 / v0.10.0 架构终态）
+# 实现说明（v0.11.0 合并创作入口 / v0.10.1 交互可靠性 / v0.10.0 架构终态）
 
-> 本文记录 v0.10.0 架构终态与 v0.10.1 交互可靠性补丁的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
+> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁与 v0.11.0 composer-centric 统一创作页的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
 
 ## 1. 技术栈与边界
 
@@ -65,14 +65,20 @@
 - 写回工具：`src/host/brief-tool.ts`、`skill-tool.ts`、`execution-tool.ts`；媒体工具：`src/host/media-tools.ts`（模型与 key 从 DSH 模型目录 / DSH credentials 解析，产物写会话 cwd `outputs/`）。
 - 原生 Skill 挂载：`src/host/skill-mount.ts` 把 stable 文件夹写入会话 cwd 的 `.dsh/skills/<slug>/`；preset 支持原生 Skill 时走 `skill` 工具，挂载失败才回退全文注入。`generation-skill-files.generated.ts` 由 `pnpm sync:builtin-skills` 生成，不要手改。
 
-## 6. 主 Bot 页面、Radix 与长期记忆 UI
+## 6. 统一创作工作台、Radix 与长期记忆 UI
 
-- `src/client/pages-main.tsx`：主 Bot 一级导航默认页；模型弹窗、开始 / 继续对话、待确认卡、任务、长期记忆说明与 `MEMOS_VIEWER_URL` 外链。
+- `src/client/factory.tsx`：全局导航只保留创作 / Bot / Skill / 平台四项并默认创作（`__view='main'` 仅作为兼容别名落到创作）；没有主 Bot 页面分支。`创作` 的全局徽标统一聚合 `pending approvals + pending briefs`。品牌按钮回创作 composer。
+- `src/client/pages-create.tsx` 是合并后的创作工作台：页头下 `.cs-createWorkspace` 为 `minmax(0,1fr) + 292px` 双栏（`grid-template-areas: "main rail"`；<=1040px 切单列，rail 先变横向入口条）。
+  - **主区**：默认 composer（未变的字段、校验、附件、草稿、生成任务书逻辑）；`workspaceView` 可取 `compose / approvals / tasks / records`。`compose` 在有 pending 时只加 `Notice`，不自动抢 composer；新任务书保存并从未待确认变待确认时才自动切 `BriefReview`，并给「返回新创作」。`approvals` 先复用 `MainApprovalList`，再列 `.cs-briefQueue` 的待确认任务书（审阅任务书回 `BriefReview`）。`tasks` 复用 `MainJobList`；`records` 复用原记录筛选与生命周期动作（含 `ConfirmDialog` 删除归档记录）。无数据时分别用 `EmptyState`。
+  - **右侧 `cs-createRail`（`aside aria-label="创作侧栏"`，内部 nav `aria-label="创作工作台"`）**：`.cs-railHeading` → `.cs-railMain` 主 Bot 总控卡（`main.start` 开始 / 继续对话、`MainModelModal`、模型摘要、待确认 / 进行中数量）→ `.cs-railNav` 的「新创作 / 待确认 / 任务 / 创作记录」（`button`、`aria-current=page`、数字徽标；点新创作同时清 `BriefReview` 回 composer）→ `.cs-railMemory` 的 MemOS 说明与 `MEMOS_VIEWER_URL` 外链。`main.approval.decide` 仍由 `decide` 处理，`decisionNote` 只在待确认视图显示；busy / deciding 锁保持。
+  - **状态与滚动**：`workspaceView` 变化时滚回 `#cs-create-workspace-top`；从记录行或待确认队列进入 `BriefReview` 会切回 `compose` 并滚到 `#cs-brief-review`；复用草稿成功后回 composer 并聚焦输入框。
+- `src/client/pages-main.tsx`：不再作为一级页面；保留并导出 `MainModelModal`、`MainApprovalList`、`MainJobList` 给创作页复用，`MainPage` 只保留为历史组件与 `test/client-main.test.tsx` 的组件级测试对象（它不在导航中渲染）。`createMainPages` 在 `factory.tsx` 中先于 `createCreatePages` 创建并传入。
+- `src/client/styles.ts`：v0.11 仅在 `.cs-shell` 下追加创作工作台类（`.cs-createWorkspace` / `.cs-createRail` / `.cs-railMain` / `.cs-railNavItem` / `.cs-briefQueue` 等），沿用既有暖纸与墨绿色 token；1040px 响应式规则藏在同一层；没有新的全局 token，`.cs-page.cs-createPage` 放宽到 1180px 以容纳主区 + 侧栏。
 - `src/client/ui-kit.tsx`：
   - Modal 由 Radix Dialog 提供，ConfirmDialog 由 Radix AlertDialog 提供，Switch 由 Radix Switch 提供；通过 `.cs-modalHost` portal 留在 `.cs-shell` 内，暖纸 token 与 CSS 类保持。
   - `title` / `subtitle` / `children` / `footer` / `onSubmit` / `onClose` 等 kit API 保持；焦点圈定、Esc、焦点归还、ARIA 交给 Radix；`ModalHost` 用于 portal。
   - `Select` 暂保留原生 `<select>`：页面与测试直接传 `<option>` children，并用 `onChange(event)` / `fireEvent.change` 读取值；本版未迁移到 Radix Select，文档与契约测试明确记录。
-- 长期记忆区只展示 MemOS 说明、Viewer 地址与链接；旧记忆卡片、候选审核、启停、编辑、导入 / 导出等 UI 与 CSS 已删除。`test/client-main.test.tsx` 断言旧记忆按钮不存在、Viewer 链接 `href/target/rel` 正确。
+- 长期记忆区（创作工作台底部）只展示 MemOS 说明、Viewer 链接；旧记忆卡片、候选审核、启停、编辑、导入 / 导出等 UI 与 CSS 已删除。`test/client-main.test.tsx` 仍断言 MainPage 旧记忆按钮不存在、Viewer 链接 `href/target/rel` 正确；`test/client-create-workspace.test.tsx` 断言新工作台 rail 的入口 / 计数 / 主 Bot 行为。
 - 页面通过 snapshot / action HTTP 读取 / 写入；打开原生会话用 `uiWorkspace.openSession`；`src/client/factory.tsx` 提供 App shell / runAction / 恢复入口。
 
 ## 7. Promptfoo 离线 golden 与 CI

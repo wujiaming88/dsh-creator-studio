@@ -4591,7 +4591,7 @@
       function attachmentIcon(attachment) {
         return attachment.kind === "image" ? "image" : "file";
       }
-      function createCreatePages(React31, core) {
+      function createCreatePages(React31, core, main) {
         const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
         const {
           Icon,
@@ -4612,8 +4612,11 @@
           SegmentedControl,
           InlineError,
           SectionHeader,
-          ConfirmDialog
+          ConfirmDialog,
+          EmptyState,
+          Notice
         } = core;
+        const { MainModelModal, MainApprovalList, MainJobList } = main;
         function BriefReview({ creation, channels, runAction, onOpenSession, busy = false }) {
           const brief = creation.brief;
           const [title, setTitle] = useState15(brief?.title ?? "");
@@ -4731,21 +4734,40 @@
           const [selectedBriefId, setSelectedBriefId] = useState15(null);
           const [recordFilter, setRecordFilter] = useState15("current");
           const [deleteTarget, setDeleteTarget] = useState15(null);
+          const [workspaceView, setWorkspaceView] = useState15("compose");
+          const [starting, setStarting] = useState15(false);
+          const [modelOpen, setModelOpen] = useState15(false);
+          const [decidingId, setDecidingId] = useState15("");
+          const [decisionNote, setDecisionNote] = useState15("");
           const fileInputRef = useRef15(null);
+          const workspaceTopRef = useRef15(null);
+          const mainBot = snapshot.mainBot;
+          const jobs = snapshot.jobs ?? [];
+          const approvals = snapshot.approvals ?? [];
+          const pendingApprovals = approvals.filter((approval) => approval.status === "pending");
           const role = roles.find((item) => item.id === roleId) ?? roles[0] ?? null;
           const selectedChannelIds = channelIds.filter((id) => channels.some((channel) => channel.id === id));
           const activeCreations = creations.filter((item) => !item.archivedAt);
           const pending = activeCreations.filter((item) => Boolean(item.brief) && !item.executionSessionId);
           const selectedPending = pending.find((item) => item.id === selectedBriefId) ?? pending[0] ?? null;
           const waiting = activeCreations.find((item) => !item.brief && !item.executionSessionId) ?? null;
-          const [createView, setCreateView] = useState15(pending.length ? "review" : "compose");
+          const pendingTotal = pendingApprovals.length + pending.length;
+          const activeJobs = jobs.filter((job) => job.status === "running" || job.status === "waiting" || job.status === "awaiting_confirmation").length;
+          const [createView, setCreateView] = useState15("compose");
           const pendingKey = pending.map((item) => item.id).join("|");
           const hadNoPending = useRef15(pending.length === 0);
           useEffect14(() => {
             if (pending.length && hadNoPending.current) setCreateView("review");
             hadNoPending.current = pending.length === 0;
           }, [pendingKey]);
+          useEffect14(() => {
+            const element = workspaceTopRef.current;
+            if (element && typeof element.scrollIntoView === "function") {
+              element.scrollIntoView({ block: "start" });
+            }
+          }, [workspaceView]);
           const showingReview = createView === "review" && Boolean(selectedPending);
+          const modelLabel = mainBot?.model ? `${mainBot.model.label} \xB7 ${mainBot.model.provider}${mainBot.model.reasoningLabel ? ` \xB7 ${mainBot.model.reasoningLabel}` : ""}` : "\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B";
           const archivedCount = creations.length - activeCreations.length;
           const currentCount = activeCreations.length;
           const filterCount = recordFilter === "archived" ? archivedCount : recordFilter === "all" ? creations.length : currentCount;
@@ -4760,6 +4782,35 @@
           const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
           function toggleChannel(id) {
             setChannelIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+          }
+          function showWorkspace(next) {
+            setWorkspaceView(next);
+            if (next === "compose") setCreateView("compose");
+          }
+          async function startMain() {
+            if (starting || busy) return;
+            setStarting(true);
+            try {
+              const response = await runAction("main.start");
+              const sessionId = response?.result?.sessionId ?? response?.snapshot?.mainBot?.sessionId;
+              if (typeof sessionId === "string") await onOpenSession(sessionId);
+            } finally {
+              setStarting(false);
+            }
+          }
+          async function decide(approval, approved) {
+            if (decidingId || busy) return;
+            setDecidingId(approval.id);
+            setDecisionNote("");
+            try {
+              const response = await runAction("main.approval.decide", { approvalId: approval.id, approved });
+              if (!response) return;
+              const result = response.result;
+              if (result?.stale) setDecisionNote("\u8FD9\u5F20\u5361\u5BF9\u5E94\u7684\u5185\u5BB9\u5DF2\u7ECF\u53D8\u5316\uFF0C\u65E7\u5361\u5DF2\u5931\u6548\uFF0C\u6CA1\u6709\u6267\u884C\u3002\u8BF7\u67E5\u770B\u6700\u65B0\u4EFB\u52A1\u6216\u8349\u7A3F\u540E\u91CD\u65B0\u786E\u8BA4\u3002");
+              else setDecisionNote(approved ? "\u5DF2\u786E\u8BA4\uFF0CHost \u5DF2\u6309\u786E\u8BA4\u5185\u5BB9\u89E6\u53D1\u4E0B\u4E00\u6B65\u3002" : "\u5DF2\u62D2\u7EDD\uFF1B\u4EFB\u52A1\u4E66\u6216\u8349\u7A3F\u4ECD\u7136\u4FDD\u7559\uFF0C\u53EF\u4EE5\u7EE7\u7EED\u4FEE\u6539\u3002");
+            } finally {
+              setDecidingId("");
+            }
           }
           async function start(event) {
             event?.preventDefault?.();
@@ -4860,12 +4911,15 @@
               setIdea(draft.idea ?? "");
               setRoleId(draft.roleId && roles.some((item) => item.id === draft.roleId) ? draft.roleId : roles[0]?.id ?? "");
               setChannelIds((draft.channelIds ?? []).filter((id) => channels.some((channel) => channel.id === id)));
+              setWorkspaceView("compose");
               setCreateView("compose");
+              setSelectedBriefId(null);
               setAttachmentError("");
-              if (typeof document !== "undefined") {
+              setTimeout(() => {
+                if (typeof document === "undefined") return;
                 const element = document.getElementById("cs-creation-idea");
                 if (element && typeof element.focus === "function") element.focus();
-              }
+              }, 0);
             }
           }
           async function complete(creation) {
@@ -4891,381 +4945,511 @@
           }
           function reviewBrief(id) {
             setSelectedBriefId(id);
+            setWorkspaceView("compose");
             setCreateView("review");
-            if (typeof document !== "undefined") {
+            setTimeout(() => {
+              if (typeof document === "undefined") return;
               const element = document.getElementById("cs-brief-review");
               if (element && typeof element.scrollIntoView === "function") {
                 element.scrollIntoView({ behavior: "smooth", block: "start" });
               }
-            }
+            }, 0);
           }
+          const railItems = [
+            { key: "compose", label: "\u65B0\u521B\u4F5C", icon: "plus" },
+            { key: "approvals", label: "\u5F85\u786E\u8BA4", icon: "check", count: pendingTotal, unit: "\u5F85\u786E\u8BA4" },
+            { key: "tasks", label: "\u4EFB\u52A1", icon: "flow", count: jobs.length, unit: "\u4EFB\u52A1" },
+            { key: "records", label: "\u521B\u4F5C\u8BB0\u5F55", icon: "folder", count: creations.length, unit: "\u521B\u4F5C\u8BB0\u5F55" }
+          ];
+          const heroActions = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { icon: "settings", onClick: () => setModelOpen(true), disabled: !mainBot || busy, title: !mainBot ? "\u5148\u5F00\u59CB\u4E3B Bot \u5BF9\u8BDD" : "\u8BBE\u7F6E\u4E3B Bot \u6A21\u578B", children: "\u6A21\u578B" }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "primary", icon: "sparkle", loading: starting, loadingLabel: "\u6B63\u5728\u8FDB\u5165\u2026", onClick: () => {
+              void startMain();
+            }, disabled: busy, children: mainBot ? "\u7EE7\u7EED\u5BF9\u8BDD" : "\u5F00\u59CB\u5BF9\u8BDD" })
+          ] });
           return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-page cs-createPage", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(PageHeading, { title: "\u521B\u4F5C", description: "\u5199\u4E0B\u60F3\u6CD5\uFF0C\u786E\u8BA4\u4EFB\u52A1\u4E66\u540E\u518D\u5F00\u59CB\u521B\u4F5C\u3002" }),
-            pending.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-              SegmentedControl,
-              {
-                ariaLabel: "\u521B\u4F5C\u89C6\u56FE",
-                variant: "pill",
-                value: showingReview ? "review" : "compose",
-                onChange: (next) => setCreateView(next),
-                items: [
-                  { value: "review", label: "\u5F85\u786E\u8BA4", count: pending.length },
-                  { value: "compose", label: "\u65B0\u521B\u4F5C" }
-                ]
-              }
-            ) : null,
-            showingReview ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-briefArea", children: [
-              pending.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                SegmentedControl,
-                {
-                  ariaLabel: "\u5F85\u786E\u8BA4\u4EFB\u52A1\u4E66\u5217\u8868",
-                  variant: "tabs",
-                  value: selectedPending?.id ?? "",
-                  onChange: (id) => setSelectedBriefId(id),
-                  items: pending.map((item) => ({ value: item.id, label: excerpt(item.brief?.title ?? "", 26) }))
-                }
-              ) : null,
-              selectedPending ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                BriefReview,
-                {
-                  creation: selectedPending,
-                  channels,
-                  runAction,
-                  onOpenSession,
-                  busy
-                },
-                selectedPending.id
-              ) : null
-            ] }) : null,
-            waiting ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-waitingStrip", role: "status", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-waitingIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "flow", size: 16 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-waitingText", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-waitingTitle", children: [
-                "\u300C",
-                waiting.roleName,
-                "\u300D\u6B63\u5728\u751F\u6210\u4EFB\u52A1\u4E66"
-              ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", onClick: () => {
-                void onOpenSession(waiting.briefSessionId);
-              }, disabled: busy, children: "\u67E5\u770B\u4F1A\u8BDD" })
-            ] }) : null,
-            !showingReview ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("form", { className: "cs-composer", onSubmit: start, children: [
-              savedDraft ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerTop", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Badge, { tone: "neutral", children: "\u8349\u7A3F" }),
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                  Button,
-                  {
-                    variant: "quiet",
-                    size: "sm",
-                    className: "cs-quietBtn",
-                    onClick: () => {
-                      void clearDraft();
-                    },
-                    disabled: composerLocked,
-                    "aria-label": "\u6E05\u7A7A\u521B\u4F5C\u8349\u7A3F",
-                    title: "\u6E05\u7A7A\u5F53\u524D\u8349\u7A3F",
-                    children: "\u6E05\u7A7A"
-                  }
-                )
-              ] }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("label", { className: "cs-srOnly", htmlFor: "cs-creation-idea", children: "\u521B\u4F5C\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u4E0E\u65B9\u5411" }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                TextArea,
-                {
-                  id: "cs-creation-idea",
-                  className: "cs-composerInput",
-                  value: idea,
-                  disabled: composerLocked,
-                  onChange: (event) => setIdea(event.target.value),
-                  onKeyDown: (event) => {
-                    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                      event.preventDefault();
-                      void start();
-                    }
-                  },
-                  placeholder: "\u5199\u4E0B\u4F60\u7684\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u548C\u65B9\u5411\u2026",
-                  "aria-label": "\u521B\u4F5C\u60F3\u6CD5",
-                  maxLength: 8e3,
-                  rows: 6
-                }
-              ),
-              draftAttachments.length || uploading || attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerAttachments", children: [
-                draftAttachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-attachmentList", "aria-label": "\u5DF2\u6DFB\u52A0\u9644\u4EF6", children: draftAttachments.map((attachment) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentChip", title: `${attachment.name} \xB7 ${attachmentMeta(attachment)}`, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: attachmentIcon(attachment), size: 14 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentText", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentName", children: attachment.name }),
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentMeta", children: attachmentMeta(attachment) })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                    IconButton,
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { ref: workspaceTopRef, id: "cs-create-workspace-top", "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(PageHeading, { title: "\u521B\u4F5C", description: "\u5199\u4E0B\u60F3\u6CD5\u5E76\u786E\u8BA4\u4EFB\u52A1\u4E66\uFF1B\u9700\u8981\u65F6\u8BA9\u4E3B Bot \u5E2E\u4F60\u8C03\u5EA6\u3002" }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-createWorkspace", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-createMain", children: [
+                workspaceView === "compose" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                  pendingTotal > 0 && !showingReview ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                    Notice,
                     {
-                      icon: "close",
-                      iconSize: 12,
-                      label: `\u79FB\u9664\u9644\u4EF6 ${attachment.name}`,
-                      title: "\u79FB\u9664\u9644\u4EF6",
-                      className: "cs-attachmentRemove",
-                      onClick: () => {
-                        void removeAttachment(attachment);
-                      },
-                      disabled: composerLocked
-                    }
-                  )
-                ] }, attachment.id)) }) : null,
-                uploading ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentUploading", role: "status", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 13 }),
-                  " \u6B63\u5728\u6DFB\u52A0\u9644\u4EF6\u2026"
-                ] }) : null,
-                attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(InlineError, { children: attachmentError }) : null
-              ] }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerBar", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerControls", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("label", { className: "cs-composerField", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-composerLabel", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "role", size: 13 }),
-                      " Bot"
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                      Select,
-                      {
-                        className: "cs-composerSelect",
-                        "aria-label": "\u9009\u62E9 Bot",
-                        value: role?.id ?? "",
-                        onChange: (event) => setRoleId(event.target.value),
-                        disabled: composerLocked || !roles.length,
-                        children: roles.length ? roles.map((item) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: item.id, children: item.name }, item.id)) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: "", children: "\u8FD8\u6CA1\u6709 Bot" })
-                      }
-                    )
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerField", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-composerLabel", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "platform", size: 13 }),
-                      " \u5E73\u53F0"
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-channelPicker", role: "group", "aria-label": "\u9009\u62E9\u4EA4\u4ED8\u5E73\u53F0", children: channels.map((channel) => {
-                      const active = selectedChannelIds.includes(channel.id);
-                      return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
-                        "button",
-                        {
-                          type: "button",
-                          className: `cs-channelPick${active ? " cs-channelPick--active" : ""}`,
-                          style: { "--cs-tone": channel.color },
-                          "aria-pressed": active,
-                          onClick: () => toggleChannel(channel.id),
-                          disabled: composerLocked,
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-channelDot" }),
-                            " ",
-                            channel.name
-                          ]
-                        },
-                        channel.id
-                      );
-                    }) })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                    Button,
-                    {
-                      className: "cs-attachBtn",
-                      icon: "paperclip",
-                      iconSize: 14,
-                      loading: uploading,
-                      onClick: () => fileInputRef.current?.click(),
-                      disabled: attachDisabled,
-                      "aria-label": "\u6DFB\u52A0\u9644\u4EF6",
-                      title: draftAttachments.length >= MAX_CREATION_ATTACHMENTS ? `\u6700\u591A\u5DF2\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6` : `\u6DFB\u52A0\u56FE\u7247\u6216\u6587\u4EF6\uFF08\u5355\u4E2A\u4E0D\u8D85\u8FC7 ${sizeLabel(MAX_ATTACHMENT_BYTES)}\uFF09`,
-                      children: "\u9644\u4EF6"
-                    }
-                  ),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                    FileInput,
-                    {
-                      inputRef: fileInputRef,
-                      type: "file",
-                      multiple: true,
-                      label: "\u4E0A\u4F20\u56FE\u7247\u6216\u6587\u4EF6",
-                      disabled: composerLocked,
-                      onChange: (event) => {
-                        const files = Array.from(event.target.files ?? []);
-                        void uploadFiles(files);
-                      }
-                    }
-                  )
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerActions", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                    Button,
-                    {
-                      variant: "quiet",
-                      className: "cs-draftSave",
-                      onClick: () => {
-                        void saveDraft();
-                      },
-                      loading: savingDraft,
-                      loadingLabel: "\u4FDD\u5B58\u4E2D\u2026",
-                      disabled: !canSaveDraft,
-                      title: "\u4FDD\u5B58\u5F53\u524D\u60F3\u6CD5\u3001\u9009\u62E9\u4E0E\u9644\u4EF6\u4E3A\u8349\u7A3F",
-                      children: "\u4FDD\u5B58\u8349\u7A3F"
-                    }
-                  ),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                    Button,
-                    {
-                      type: "submit",
-                      variant: "primary",
-                      icon: "play",
-                      iconAfter: "arrowRight",
-                      className: "cs-composerSend",
-                      loading: working,
-                      loadingLabel: "\u6B63\u5728\u542F\u52A8\u2026",
-                      disabled: !canStart,
-                      children: "\u751F\u6210\u4EFB\u52A1\u4E66"
-                    }
-                  )
-                ] })
-              ] })
-            ] }) : null,
-            creations.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "cs-recent", "aria-label": "\u521B\u4F5C\u8BB0\u5F55", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                SectionHeader,
-                {
-                  title: "\u521B\u4F5C\u8BB0\u5F55",
-                  className: "cs-recordHead",
-                  actions: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                    SegmentedControl,
-                    {
-                      ariaLabel: "\u7B5B\u9009\u521B\u4F5C\u8BB0\u5F55",
-                      variant: "compact",
-                      value: recordFilter,
-                      onChange: (next) => setRecordFilter(next),
-                      items: [
-                        { value: "current", label: "\u5F53\u524D", count: currentCount },
-                        { value: "archived", label: "\u5DF2\u5F52\u6863", count: archivedCount },
-                        { value: "all", label: "\u5168\u90E8", count: creations.length }
+                      tone: "info",
+                      icon: "info",
+                      action: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", variant: "quiet", onClick: () => showWorkspace("approvals"), children: "\u67E5\u770B\u5F85\u786E\u8BA4" }),
+                      children: [
+                        "\u6709 ",
+                        pendingTotal,
+                        " \u9879\u7B49\u5F85\u4F60\u786E\u8BA4\u3002"
                       ]
                     }
-                  )
-                }
-              ),
-              visibleCreations.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Card, { as: "div", className: "cs-sessionList", children: visibleCreations.map((creation) => {
-                const stage = stageOf(creation);
-                const title = creation.brief?.title || excerpt(creation.idea, 30);
-                const archived = Boolean(creation.archivedAt);
-                const attachments = creation.attachments ?? [];
-                return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("article", { className: "cs-sessionRow", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(RoleAvatar, { role: { name: creation.roleName } }),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionMain", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionTitleRow", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-sessionTitle", children: title }),
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Badge, { tone: stage.tone, children: stage.label })
+                  ) : null,
+                  showingReview ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-briefArea", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-briefAreaTop", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "quiet", size: "sm", icon: "arrowLeft", iconSize: 14, onClick: () => setCreateView("compose"), children: "\u8FD4\u56DE\u65B0\u521B\u4F5C" }),
+                      pending.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                        SegmentedControl,
+                        {
+                          ariaLabel: "\u5F85\u786E\u8BA4\u4EFB\u52A1\u4E66\u5217\u8868",
+                          variant: "tabs",
+                          value: selectedPending?.id ?? "",
+                          onChange: (id) => setSelectedBriefId(id),
+                          items: pending.map((item) => ({ value: item.id, label: excerpt(item.brief?.title ?? "", 26) }))
+                        }
+                      ) : null
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionMeta", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: creation.roleName }),
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: creation.channelNames.join(" \xB7 ") }),
-                      attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-sessionAttachmentCount", title: `${attachments.length} \u4E2A\u9644\u4EF6\uFF1A${attachments.map((item) => item.name).join("\u3001")}`, children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "paperclip", size: 12 }),
-                        attachments.length
-                      ] }) : null,
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: relativeTime(creation.createdAt) })
-                    ] })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionActions", children: [
-                    !archived && creation.brief && !creation.executionSessionId ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "primary", size: "sm", onClick: () => reviewBrief(creation.id), disabled: busy, children: "\u5BA1\u9605\u4EFB\u52A1\u4E66" }) : null,
-                    creation.executionSessionId ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                      Button,
-                      {
-                        variant: archived ? "quiet" : "primary",
-                        size: "sm",
-                        onClick: () => {
-                          void onOpenSession(creation.executionSessionId);
-                        },
-                        disabled: busy,
-                        children: "\u6253\u5F00\u6267\u884C\u4F1A\u8BDD"
-                      }
-                    ) : null,
-                    !archived && !creation.brief ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "quiet", size: "sm", onClick: () => {
-                      void onOpenSession(creation.briefSessionId);
-                    }, disabled: busy, children: "\u67E5\u770B\u4F1A\u8BDD" }) : null,
-                    creation.executionSessionId ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "quiet", size: "sm", onClick: () => {
-                      void onOpenSession(creation.briefSessionId);
-                    }, disabled: busy, children: "\u4EFB\u52A1\u4E66\u4F1A\u8BDD" }) : null,
-                    archived ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                      Button,
-                      {
-                        variant: "quiet",
-                        size: "sm",
-                        onClick: () => {
-                          void restore(creation);
-                        },
-                        "aria-label": `\u6062\u590D\uFF1A${title}`,
-                        title: "\u6062\u590D\u5230\u5F53\u524D\u521B\u4F5C",
-                        disabled: busy,
-                        children: "\u6062\u590D"
-                      }
-                    ) : creation.executionSessionId && (creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                      IconButton,
-                      {
-                        icon: "refresh",
-                        label: `\u91CD\u65B0\u6253\u5F00\uFF1A${title}`,
-                        title: "\u91CD\u65B0\u6253\u5F00",
-                        className: "cs-sessionIconBtn",
-                        onClick: () => {
-                          void reopen(creation);
-                        },
-                        disabled: busy
-                      }
-                    ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                      IconButton,
-                      {
-                        icon: "check",
-                        label: `\u6807\u8BB0\u5B8C\u6210\uFF1A${title}`,
-                        title: "\u6807\u8BB0\u5B8C\u6210",
-                        className: "cs-sessionIconBtn",
-                        onClick: () => {
-                          void complete(creation);
-                        },
-                        disabled: busy
-                      }
-                    )),
                     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                      IconButton,
+                      BriefReview,
                       {
-                        icon: "copy",
-                        label: `\u590D\u7528\u4E3A\u65B0\u521B\u4F5C\uFF1A${title}`,
-                        title: "\u590D\u7528\u4E3A\u65B0\u521B\u4F5C",
-                        className: "cs-sessionIconBtn",
-                        onClick: () => {
-                          void reuse(creation);
+                        creation: selectedPending,
+                        channels,
+                        runAction,
+                        onOpenSession,
+                        busy
+                      },
+                      selectedPending.id
+                    )
+                  ] }) : null,
+                  waiting ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-waitingStrip", role: "status", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-waitingIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "flow", size: 16 }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-waitingText", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-waitingTitle", children: [
+                      "\u300C",
+                      waiting.roleName,
+                      "\u300D\u6B63\u5728\u751F\u6210\u4EFB\u52A1\u4E66"
+                    ] }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", onClick: () => {
+                      void onOpenSession(waiting.briefSessionId);
+                    }, disabled: busy, children: "\u67E5\u770B\u4F1A\u8BDD" })
+                  ] }) : null,
+                  !showingReview ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("form", { className: "cs-composer", onSubmit: start, children: [
+                    savedDraft ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerTop", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Badge, { tone: "neutral", children: "\u8349\u7A3F" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                        Button,
+                        {
+                          variant: "quiet",
+                          size: "sm",
+                          className: "cs-quietBtn",
+                          onClick: () => {
+                            void clearDraft();
+                          },
+                          disabled: composerLocked,
+                          "aria-label": "\u6E05\u7A7A\u521B\u4F5C\u8349\u7A3F",
+                          title: "\u6E05\u7A7A\u5F53\u524D\u8349\u7A3F",
+                          children: "\u6E05\u7A7A"
+                        }
+                      )
+                    ] }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("label", { className: "cs-srOnly", htmlFor: "cs-creation-idea", children: "\u521B\u4F5C\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u4E0E\u65B9\u5411" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      TextArea,
+                      {
+                        id: "cs-creation-idea",
+                        className: "cs-composerInput",
+                        value: idea,
+                        disabled: composerLocked,
+                        onChange: (event) => setIdea(event.target.value),
+                        onKeyDown: (event) => {
+                          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                            event.preventDefault();
+                            void start();
+                          }
                         },
-                        disabled: busy
+                        placeholder: "\u5199\u4E0B\u4F60\u7684\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u548C\u65B9\u5411\u2026",
+                        "aria-label": "\u521B\u4F5C\u60F3\u6CD5",
+                        maxLength: 8e3,
+                        rows: 6
                       }
                     ),
-                    archived ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                      IconButton,
-                      {
-                        icon: "trash",
-                        tone: "danger",
-                        label: `\u5220\u9664\u8BB0\u5F55\uFF1A${title}`,
-                        title: "\u5220\u9664\u8BB0\u5F55",
-                        className: "cs-sessionIconBtn",
-                        onClick: () => setDeleteTarget(creation),
-                        disabled: busy
+                    draftAttachments.length || uploading || attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerAttachments", children: [
+                      draftAttachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-attachmentList", "aria-label": "\u5DF2\u6DFB\u52A0\u9644\u4EF6", children: draftAttachments.map((attachment) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentChip", title: `${attachment.name} \xB7 ${attachmentMeta(attachment)}`, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: attachmentIcon(attachment), size: 14 }) }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentText", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentName", children: attachment.name }),
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentMeta", children: attachmentMeta(attachment) })
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          IconButton,
+                          {
+                            icon: "close",
+                            iconSize: 12,
+                            label: `\u79FB\u9664\u9644\u4EF6 ${attachment.name}`,
+                            title: "\u79FB\u9664\u9644\u4EF6",
+                            className: "cs-attachmentRemove",
+                            onClick: () => {
+                              void removeAttachment(attachment);
+                            },
+                            disabled: composerLocked
+                          }
+                        )
+                      ] }, attachment.id)) }) : null,
+                      uploading ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentUploading", role: "status", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 13 }),
+                        " \u6B63\u5728\u6DFB\u52A0\u9644\u4EF6\u2026"
+                      ] }) : null,
+                      attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(InlineError, { children: attachmentError }) : null
+                    ] }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerBar", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerControls", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("label", { className: "cs-composerField", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-composerLabel", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "role", size: 13 }),
+                            " Bot"
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                            Select,
+                            {
+                              className: "cs-composerSelect",
+                              "aria-label": "\u9009\u62E9 Bot",
+                              value: role?.id ?? "",
+                              onChange: (event) => setRoleId(event.target.value),
+                              disabled: composerLocked || !roles.length,
+                              children: roles.length ? roles.map((item) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: item.id, children: item.name }, item.id)) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: "", children: "\u8FD8\u6CA1\u6709 Bot" })
+                            }
+                          )
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerField", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-composerLabel", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "platform", size: 13 }),
+                            " \u5E73\u53F0"
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-channelPicker", role: "group", "aria-label": "\u9009\u62E9\u4EA4\u4ED8\u5E73\u53F0", children: channels.map((channel) => {
+                            const active = selectedChannelIds.includes(channel.id);
+                            return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                              "button",
+                              {
+                                type: "button",
+                                className: `cs-channelPick${active ? " cs-channelPick--active" : ""}`,
+                                style: { "--cs-tone": channel.color },
+                                "aria-pressed": active,
+                                onClick: () => toggleChannel(channel.id),
+                                disabled: composerLocked,
+                                children: [
+                                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-channelDot" }),
+                                  " ",
+                                  channel.name
+                                ]
+                              },
+                              channel.id
+                            );
+                          }) })
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          Button,
+                          {
+                            className: "cs-attachBtn",
+                            icon: "paperclip",
+                            iconSize: 14,
+                            loading: uploading,
+                            onClick: () => fileInputRef.current?.click(),
+                            disabled: attachDisabled,
+                            "aria-label": "\u6DFB\u52A0\u9644\u4EF6",
+                            title: draftAttachments.length >= MAX_CREATION_ATTACHMENTS ? `\u6700\u591A\u5DF2\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6` : `\u6DFB\u52A0\u56FE\u7247\u6216\u6587\u4EF6\uFF08\u5355\u4E2A\u4E0D\u8D85\u8FC7 ${sizeLabel(MAX_ATTACHMENT_BYTES)}\uFF09`,
+                            children: "\u9644\u4EF6"
+                          }
+                        ),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          FileInput,
+                          {
+                            inputRef: fileInputRef,
+                            type: "file",
+                            multiple: true,
+                            label: "\u4E0A\u4F20\u56FE\u7247\u6216\u6587\u4EF6",
+                            disabled: composerLocked,
+                            onChange: (event) => {
+                              const files = Array.from(event.target.files ?? []);
+                              void uploadFiles(files);
+                            }
+                          }
+                        )
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerActions", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          Button,
+                          {
+                            variant: "quiet",
+                            className: "cs-draftSave",
+                            onClick: () => {
+                              void saveDraft();
+                            },
+                            loading: savingDraft,
+                            loadingLabel: "\u4FDD\u5B58\u4E2D\u2026",
+                            disabled: !canSaveDraft,
+                            title: "\u4FDD\u5B58\u5F53\u524D\u60F3\u6CD5\u3001\u9009\u62E9\u4E0E\u9644\u4EF6\u4E3A\u8349\u7A3F",
+                            children: "\u4FDD\u5B58\u8349\u7A3F"
+                          }
+                        ),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          Button,
+                          {
+                            type: "submit",
+                            variant: "primary",
+                            icon: "play",
+                            iconAfter: "arrowRight",
+                            className: "cs-composerSend",
+                            loading: working,
+                            loadingLabel: "\u6B63\u5728\u542F\u52A8\u2026",
+                            disabled: !canStart,
+                            children: "\u751F\u6210\u4EFB\u52A1\u4E66"
+                          }
+                        )
+                      ] })
+                    ] })
+                  ] }) : null
+                ] }) : null,
+                workspaceView === "approvals" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "cs-workspaceView", "aria-label": "\u5F85\u786E\u8BA4", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    SectionHeader,
+                    {
+                      title: "\u5F85\u786E\u8BA4",
+                      actions: pendingTotal ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Badge, { tone: "warning", children: [
+                        pendingTotal,
+                        " \u9879"
+                      ] }) : null
+                    }
+                  ),
+                  decisionNote ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Notice, { tone: "info", children: decisionNote }) : null,
+                  pendingApprovals.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    MainApprovalList,
+                    {
+                      approvals: pendingApprovals,
+                      decidingId,
+                      busy,
+                      onDecide: (approval, approved) => {
+                        void decide(approval, approved);
                       }
-                    ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                      IconButton,
-                      {
-                        icon: "archive",
-                        label: `\u5F52\u6863\uFF1A${title}`,
-                        title: "\u5F52\u6863",
-                        className: "cs-sessionIconBtn",
-                        onClick: () => {
-                          void archive(creation);
-                        },
-                        disabled: busy
-                      }
-                    )
+                    }
+                  ) : null,
+                  pending.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-briefQueue", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-briefQueueHead", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainItemTitle", children: "\u5F85\u786E\u8BA4\u4EFB\u52A1\u4E66" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-mainCount", children: [
+                        pending.length,
+                        " \u9879"
+                      ] })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainCards", children: pending.map((item) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Card, { className: "cs-mainApproval", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainApprovalHead", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainItemTitle", children: item.brief?.title?.trim() || excerpt(item.idea, 48) }),
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainItemSub", children: [
+                            item.roleName,
+                            item.channelNames.length ? ` \xB7 ${item.channelNames.join(" \xB7 ")}` : "",
+                            " \xB7 ",
+                            relativeTime(item.createdAt)
+                          ] })
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Badge, { tone: "warning", children: "\u4EFB\u52A1\u4E66" })
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainButtons", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", variant: "primary", onClick: () => reviewBrief(item.id), disabled: busy, children: "\u5BA1\u9605\u4EFB\u52A1\u4E66" }) })
+                    ] }, item.id)) })
+                  ] }) : null,
+                  !pendingTotal ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(EmptyState, { inline: true, icon: "check", title: "\u6CA1\u6709\u7B49\u5F85\u4F60\u786E\u8BA4\u7684\u5361\u7247", description: "\u4EFB\u52A1\u4E66\u4FDD\u5B58\u6216\u8BF7\u6C42\u53D1\u5E03\u540E\uFF0C\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\u3002" }) : null
+                ] }) : null,
+                workspaceView === "tasks" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "cs-workspaceView", "aria-label": "\u4EFB\u52A1", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(SectionHeader, { title: "\u4EFB\u52A1", actions: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-mainCount", children: [
+                    jobs.length,
+                    " \u9879"
+                  ] }) }),
+                  jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MainJobList, { jobs, onOpenSession }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(EmptyState, { inline: true, icon: "flow", title: "\u8FD8\u6CA1\u6709\u4EFB\u52A1", description: "\u5728\u4E3B Bot \u5BF9\u8BDD\u91CC\u8BF4\u51FA\u76EE\u6807\uFF0C\u5B83\u4F1A\u9009\u62E9\u5408\u9002\u7684\u9886\u57DF Bot \u5F00\u59CB\u4EFB\u52A1\u4E66\u3002" })
+                ] }) : null,
+                workspaceView === "records" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "cs-recent cs-workspaceView", "aria-label": "\u521B\u4F5C\u8BB0\u5F55", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    SectionHeader,
+                    {
+                      title: "\u521B\u4F5C\u8BB0\u5F55",
+                      className: "cs-recordHead",
+                      actions: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                        SegmentedControl,
+                        {
+                          ariaLabel: "\u7B5B\u9009\u521B\u4F5C\u8BB0\u5F55",
+                          variant: "compact",
+                          value: recordFilter,
+                          onChange: (next) => setRecordFilter(next),
+                          items: [
+                            { value: "current", label: "\u5F53\u524D", count: currentCount },
+                            { value: "archived", label: "\u5DF2\u5F52\u6863", count: archivedCount },
+                            { value: "all", label: "\u5168\u90E8", count: creations.length }
+                          ]
+                        }
+                      )
+                    }
+                  ),
+                  visibleCreations.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Card, { as: "div", className: "cs-sessionList", children: visibleCreations.map((creation) => {
+                    const stage = stageOf(creation);
+                    const title = creation.brief?.title || excerpt(creation.idea, 30);
+                    const archived = Boolean(creation.archivedAt);
+                    const attachments = creation.attachments ?? [];
+                    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("article", { className: "cs-sessionRow", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(RoleAvatar, { role: { name: creation.roleName } }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionMain", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionTitleRow", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-sessionTitle", children: title }),
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Badge, { tone: stage.tone, children: stage.label })
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionMeta", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: creation.roleName }),
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: creation.channelNames.join(" \xB7 ") }),
+                          attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-sessionAttachmentCount", title: `${attachments.length} \u4E2A\u9644\u4EF6\uFF1A${attachments.map((item) => item.name).join("\u3001")}`, children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "paperclip", size: 12 }),
+                            attachments.length
+                          ] }) : null,
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: relativeTime(creation.createdAt) })
+                        ] })
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionActions", children: [
+                        !archived && creation.brief && !creation.executionSessionId ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "primary", size: "sm", onClick: () => reviewBrief(creation.id), disabled: busy, children: "\u5BA1\u9605\u4EFB\u52A1\u4E66" }) : null,
+                        creation.executionSessionId ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          Button,
+                          {
+                            variant: archived ? "quiet" : "primary",
+                            size: "sm",
+                            onClick: () => {
+                              void onOpenSession(creation.executionSessionId);
+                            },
+                            disabled: busy,
+                            children: "\u6253\u5F00\u6267\u884C\u4F1A\u8BDD"
+                          }
+                        ) : null,
+                        !archived && !creation.brief ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "quiet", size: "sm", onClick: () => {
+                          void onOpenSession(creation.briefSessionId);
+                        }, disabled: busy, children: "\u67E5\u770B\u4F1A\u8BDD" }) : null,
+                        creation.executionSessionId ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "quiet", size: "sm", onClick: () => {
+                          void onOpenSession(creation.briefSessionId);
+                        }, disabled: busy, children: "\u4EFB\u52A1\u4E66\u4F1A\u8BDD" }) : null,
+                        archived ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          Button,
+                          {
+                            variant: "quiet",
+                            size: "sm",
+                            onClick: () => {
+                              void restore(creation);
+                            },
+                            "aria-label": `\u6062\u590D\uFF1A${title}`,
+                            title: "\u6062\u590D\u5230\u5F53\u524D\u521B\u4F5C",
+                            disabled: busy,
+                            children: "\u6062\u590D"
+                          }
+                        ) : creation.executionSessionId && (creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          IconButton,
+                          {
+                            icon: "refresh",
+                            label: `\u91CD\u65B0\u6253\u5F00\uFF1A${title}`,
+                            title: "\u91CD\u65B0\u6253\u5F00",
+                            className: "cs-sessionIconBtn",
+                            onClick: () => {
+                              void reopen(creation);
+                            },
+                            disabled: busy
+                          }
+                        ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          IconButton,
+                          {
+                            icon: "check",
+                            label: `\u6807\u8BB0\u5B8C\u6210\uFF1A${title}`,
+                            title: "\u6807\u8BB0\u5B8C\u6210",
+                            className: "cs-sessionIconBtn",
+                            onClick: () => {
+                              void complete(creation);
+                            },
+                            disabled: busy
+                          }
+                        )),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          IconButton,
+                          {
+                            icon: "copy",
+                            label: `\u590D\u7528\u4E3A\u65B0\u521B\u4F5C\uFF1A${title}`,
+                            title: "\u590D\u7528\u4E3A\u65B0\u521B\u4F5C",
+                            className: "cs-sessionIconBtn",
+                            onClick: () => {
+                              void reuse(creation);
+                            },
+                            disabled: busy
+                          }
+                        ),
+                        archived ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          IconButton,
+                          {
+                            icon: "trash",
+                            tone: "danger",
+                            label: `\u5220\u9664\u8BB0\u5F55\uFF1A${title}`,
+                            title: "\u5220\u9664\u8BB0\u5F55",
+                            className: "cs-sessionIconBtn",
+                            onClick: () => setDeleteTarget(creation),
+                            disabled: busy
+                          }
+                        ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                          IconButton,
+                          {
+                            icon: "archive",
+                            label: `\u5F52\u6863\uFF1A${title}`,
+                            title: "\u5F52\u6863",
+                            className: "cs-sessionIconBtn",
+                            onClick: () => {
+                              void archive(creation);
+                            },
+                            disabled: busy
+                          }
+                        )
+                      ] })
+                    ] }, creation.id);
+                  }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-recordEmpty", children: recordFilter === "archived" ? "\u6CA1\u6709\u5DF2\u5F52\u6863\u7684\u521B\u4F5C\u3002" : filterCount === 0 && archivedCount > 0 ? "\u5F53\u524D\u6CA1\u6709\u521B\u4F5C\uFF0C\u5DF2\u5F52\u6863\u7684\u8BB0\u5F55\u4ECD\u53EF\u6062\u590D\u3002" : "\u8FD8\u6CA1\u6709\u521B\u4F5C\u8BB0\u5F55\u3002" })
+                ] }) : null
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("aside", { className: "cs-createRail", "aria-label": "\u521B\u4F5C\u4FA7\u680F", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-railHeading", children: "\u521B\u4F5C\u5DE5\u4F5C\u53F0" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-railMain", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-railMainHead", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainHeroIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "sparkle", size: 18 }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-railMainTitle", children: "\u4E3B Bot \u603B\u63A7" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-railMainDesc", children: mainBot ? "\u7EE7\u7EED\u5BF9\u8BDD\uFF0C\u63A8\u8FDB\u5185\u5BB9\u4EFB\u52A1\u4E0E\u786E\u8BA4\u3002" : "\u8FD8\u6CA1\u6709\u4F1A\u8BDD\uFF1B\u5F00\u59CB\u5BF9\u8BDD\uFF0C\u8BA9\u4E3B Bot \u5E2E\u4F60\u8C03\u5EA6\u3002" })
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-railMeta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: modelLabel }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+                      pendingApprovals.length,
+                      " \u9879\u5F85\u786E\u8BA4 \xB7 ",
+                      activeJobs,
+                      " \u9879\u8FDB\u884C\u4E2D"
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainButtons cs-railActions", children: heroActions })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("nav", { className: "cs-railNav", "aria-label": "\u521B\u4F5C\u5DE5\u4F5C\u53F0", children: railItems.map((item) => {
+                  const active = workspaceView === item.key;
+                  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: `cs-railNavItem${active ? " cs-railNavItem--active" : ""}`,
+                      "aria-current": active ? "page" : void 0,
+                      "aria-label": item.count ? `${item.label} ${item.count}` : item.label,
+                      title: item.count !== void 0 ? `${item.count} \u9879${item.unit ?? item.label}` : item.label,
+                      onClick: () => showWorkspace(item.key),
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-railNavIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: item.icon, size: 15 }) }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: item.label }),
+                        item.count ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-railNavCount", children: item.count }) : null
+                      ]
+                    },
+                    item.key
+                  );
+                }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-railMemory", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-railMemoryTitle", children: "\u957F\u671F\u8BB0\u5FC6" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { children: "\u7531 MemOS \u5B98\u65B9\u63D2\u4EF6\u81EA\u52A8\u7BA1\u7406\u3002" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("a", { className: "cs-linkBtn", href: MEMOS_VIEWER_URL, target: "_blank", rel: "noopener noreferrer", children: [
+                    "\u6253\u5F00 MemOS Viewer",
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "arrowRight", size: 13 })
                   ] })
-                ] }, creation.id);
-              }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-recordEmpty", children: recordFilter === "archived" ? "\u6CA1\u6709\u5DF2\u5F52\u6863\u7684\u521B\u4F5C\u3002" : filterCount === 0 && archivedCount > 0 ? "\u5F53\u524D\u6CA1\u6709\u521B\u4F5C\uFF0C\u5DF2\u5F52\u6863\u7684\u8BB0\u5F55\u4ECD\u53EF\u6062\u590D\u3002" : "\u8FD8\u6CA1\u6709\u521B\u4F5C\u8BB0\u5F55\u3002" })
-            ] }) : null,
+                ] })
+              ] })
+            ] }),
             deleteTarget ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
               ConfirmDialog,
               {
@@ -5278,7 +5462,8 @@
                 },
                 busy
               }
-            ) : null
+            ) : null,
+            modelOpen ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MainModelModal, { mainBot, onClose: () => setModelOpen(false), runAction }) : null
           ] });
         }
         return { CreatePage, BriefReview };
@@ -7089,6 +7274,86 @@
             }
           );
         }
+        function MainApprovalList({ approvals, decidingId, busy, onDecide }) {
+          return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainCards", children: approvals.map((approval) => {
+            const deciding = decidingId === approval.id;
+            return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Card, { className: "cs-mainApproval", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainApprovalHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainItemTitle", children: approval.title }),
+                  /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainItemSub", children: [
+                    approval.detail,
+                    " \xB7 ",
+                    formatTime(approval.createdAt)
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Badge, { tone: "warning", children: approval.kind === "execute" ? "\u5F00\u59CB\u521B\u4F5C" : "\u53D1\u5E03 Skill" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainButtons", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+                  Button,
+                  {
+                    size: "sm",
+                    onClick: () => onDecide(approval, false),
+                    disabled: Boolean(decidingId) || busy,
+                    loading: deciding,
+                    loadingLabel: "\u5904\u7406\u4E2D\u2026",
+                    children: "\u62D2\u7EDD"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+                  Button,
+                  {
+                    size: "sm",
+                    variant: "primary",
+                    icon: "check",
+                    onClick: () => onDecide(approval, true),
+                    disabled: Boolean(decidingId) || busy,
+                    loading: deciding,
+                    loadingLabel: "\u5904\u7406\u4E2D\u2026",
+                    "aria-label": `\u786E\u8BA4 ${approval.title}`,
+                    children: approval.kind === "execute" ? "\u786E\u8BA4\u6267\u884C" : "\u786E\u8BA4\u53D1\u5E03"
+                  }
+                )
+              ] })
+            ] }, approval.id);
+          }) });
+        }
+        function MainJobList({ jobs, onOpenSession }) {
+          return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainCards", children: jobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Card, { className: "cs-mainJob", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainJobHead", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainJobHeading", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainItemTitle", children: job.title }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainItemSub", children: [
+                  JOB_KIND[job.kind] ?? job.kind,
+                  job.roleName ? ` \xB7 ${job.roleName}` : "",
+                  job.skillName ? ` \xB7 ${job.skillName}` : "",
+                  ` \xB7 ${formatTime(job.updatedAt)}`
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Badge, { tone: statusTone(job.status), children: JOB_STATUS[job.status] ?? job.status })
+            ] }),
+            job.error ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainJobError", children: job.error }) : null,
+            job.summary && !job.error ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { className: "cs-mainJobSummary", children: job.summary }) : null,
+            job.compare ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("details", { className: "cs-mainCompare", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("summary", { children: "\u67E5\u770B A/B \u5BF9\u6BD4\u7ED3\u679C" }),
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("pre", { children: JSON.stringify(job.compare, null, 2) })
+            ] }) : null,
+            job.workerSessionId ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainButtons", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+              Button,
+              {
+                size: "sm",
+                variant: "quiet",
+                icon: "arrowRight",
+                onClick: () => {
+                  void onOpenSession(job.workerSessionId);
+                },
+                "aria-label": `\u6253\u5F00\u300C${job.title}\u300D\u7684\u5DE5\u4F5C\u4F1A\u8BDD`,
+                children: "\u6253\u5F00\u5DE5\u4F5C\u4F1A\u8BDD"
+              }
+            ) }) : null
+          ] }, job.id)) });
+        }
         function MainPage({ snapshot, runAction, onOpenSession, busy = false }) {
           const mainBot = snapshot.mainBot;
           const jobs = snapshot.jobs ?? [];
@@ -7171,53 +7436,17 @@
                     ] }) : null
                   }
                 ),
-                pendingApprovals.length ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainCards", children: pendingApprovals.map((approval) => {
-                  const deciding = decidingId === approval.id;
-                  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Card, { className: "cs-mainApproval", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainApprovalHead", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainItemTitle", children: approval.title }),
-                        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainItemSub", children: [
-                          approval.detail,
-                          " \xB7 ",
-                          formatTime(approval.createdAt)
-                        ] })
-                      ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Badge, { tone: "warning", children: approval.kind === "execute" ? "\u5F00\u59CB\u521B\u4F5C" : "\u53D1\u5E03 Skill" })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainButtons", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
-                        Button,
-                        {
-                          size: "sm",
-                          onClick: () => {
-                            void decide(approval, false);
-                          },
-                          disabled: Boolean(decidingId) || busy,
-                          loading: deciding,
-                          loadingLabel: "\u5904\u7406\u4E2D\u2026",
-                          children: "\u62D2\u7EDD"
-                        }
-                      ),
-                      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
-                        Button,
-                        {
-                          size: "sm",
-                          variant: "primary",
-                          icon: "check",
-                          onClick: () => {
-                            void decide(approval, true);
-                          },
-                          disabled: Boolean(decidingId) || busy,
-                          loading: deciding,
-                          loadingLabel: "\u5904\u7406\u4E2D\u2026",
-                          "aria-label": `\u786E\u8BA4 ${approval.title}`,
-                          children: approval.kind === "execute" ? "\u786E\u8BA4\u6267\u884C" : "\u786E\u8BA4\u53D1\u5E03"
-                        }
-                      )
-                    ] })
-                  ] }, approval.id);
-                }) }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(EmptyState, { inline: true, icon: "check", title: "\u6CA1\u6709\u7B49\u5F85\u4F60\u786E\u8BA4\u7684\u5361\u7247", description: "\u4EFB\u52A1\u4E66\u4FDD\u5B58\u6216\u8BF7\u6C42\u53D1\u5E03\u540E\uFF0C\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\u3002" })
+                pendingApprovals.length ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+                  MainApprovalList,
+                  {
+                    approvals: pendingApprovals,
+                    decidingId,
+                    busy,
+                    onDecide: (approval, approved) => {
+                      void decide(approval, approved);
+                    }
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(EmptyState, { inline: true, icon: "check", title: "\u6CA1\u6709\u7B49\u5F85\u4F60\u786E\u8BA4\u7684\u5361\u7247", description: "\u4EFB\u52A1\u4E66\u4FDD\u5B58\u6216\u8BF7\u6C42\u53D1\u5E03\u540E\uFF0C\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\u3002" })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { "aria-label": "\u4EFB\u52A1", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
@@ -7230,39 +7459,7 @@
                     ] })
                   }
                 ),
-                jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainCards", children: jobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Card, { className: "cs-mainJob", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainJobHead", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainJobHeading", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainItemTitle", children: job.title }),
-                      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "cs-mainItemSub", children: [
-                        JOB_KIND[job.kind] ?? job.kind,
-                        job.roleName ? ` \xB7 ${job.roleName}` : "",
-                        job.skillName ? ` \xB7 ${job.skillName}` : "",
-                        ` \xB7 ${formatTime(job.updatedAt)}`
-                      ] })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Badge, { tone: statusTone(job.status), children: JOB_STATUS[job.status] ?? job.status })
-                  ] }),
-                  job.error ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainJobError", children: job.error }) : null,
-                  job.summary && !job.error ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { className: "cs-mainJobSummary", children: job.summary }) : null,
-                  job.compare ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("details", { className: "cs-mainCompare", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("summary", { children: "\u67E5\u770B A/B \u5BF9\u6BD4\u7ED3\u679C" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("pre", { children: JSON.stringify(job.compare, null, 2) })
-                  ] }) : null,
-                  job.workerSessionId ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "cs-mainButtons", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
-                    Button,
-                    {
-                      size: "sm",
-                      variant: "quiet",
-                      icon: "arrowRight",
-                      onClick: () => {
-                        void onOpenSession(job.workerSessionId);
-                      },
-                      "aria-label": `\u6253\u5F00\u300C${job.title}\u300D\u7684\u5DE5\u4F5C\u4F1A\u8BDD`,
-                      children: "\u6253\u5F00\u5DE5\u4F5C\u4F1A\u8BDD"
-                    }
-                  ) }) : null
-                ] }, job.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(EmptyState, { inline: true, icon: "flow", title: "\u8FD8\u6CA1\u6709\u4EFB\u52A1", description: "\u5728\u4E3B Bot \u5BF9\u8BDD\u91CC\u8BF4\u51FA\u76EE\u6807\uFF0C\u5B83\u4F1A\u9009\u62E9\u5408\u9002\u7684\u9886\u57DF Bot \u5F00\u59CB\u4EFB\u52A1\u4E66\u3002" })
+                jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(MainJobList, { jobs, onOpenSession }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(EmptyState, { inline: true, icon: "flow", title: "\u8FD8\u6CA1\u6709\u4EFB\u52A1", description: "\u5728\u4E3B Bot \u5BF9\u8BDD\u91CC\u8BF4\u51FA\u76EE\u6807\uFF0C\u5B83\u4F1A\u9009\u62E9\u5408\u9002\u7684\u9886\u57DF Bot \u5F00\u59CB\u4EFB\u52A1\u4E66\u3002" })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { "aria-label": "\u957F\u671F\u8BB0\u5FC6", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
@@ -7296,7 +7493,7 @@
             modelOpen ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(MainModelModal, { mainBot, onClose: () => setModelOpen(false), runAction }) : null
           ] });
         }
-        return { MainPage };
+        return { MainPage, MainModelModal, MainApprovalList, MainJobList };
       }
 
       // src/client/styles.ts
@@ -9055,7 +9252,7 @@
       .cs-shell .cs-refreshBtn:hover { border-color: var(--cs-border-strong); background: var(--cs-surface); color: var(--cs-text); }
       .cs-shell .cs-scroll { padding: 2px 40px 72px; scrollbar-color: color-mix(in srgb, var(--cs-text) 22%, transparent) transparent; }
       .cs-shell .cs-page { max-width: 1180px; padding-bottom: 24px; }
-      .cs-shell .cs-page.cs-createPage { max-width: 1000px; }
+      .cs-shell .cs-page.cs-createPage { max-width: 1180px; }
       .cs-shell .cs-page.cs-configPage { max-width: 1040px; }
 
       .cs-shell .cs-viewHead { align-items: flex-end; gap: 24px; margin-bottom: 28px; }
@@ -9443,6 +9640,52 @@
       }
       /* v0.9 \u2014 per-Bot model and reasoning summary */
       .cs-shell .cs-roleModel { margin-top: 4px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+
+      /* v0.11 \u2014 composer-centric \u521B\u4F5C workspace */
+      .cs-shell .cs-createPage .cs-viewHead { margin-bottom: 22px; }
+      .cs-shell .cs-createWorkspace { display: grid; grid-template-columns: minmax(0, 1fr) 292px; grid-template-areas: "main rail"; gap: 24px; align-items: start; }
+      .cs-shell .cs-createMain { grid-area: main; min-width: 0; }
+      .cs-shell .cs-createRail { grid-area: rail; position: sticky; top: 2px; display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px solid var(--cs-border); border-radius: 16px; background: color-mix(in srgb, var(--cs-surface) 54%, transparent); box-shadow: var(--cs-shadow-soft); }
+      .cs-shell .cs-railHeading { padding: 2px 2px 0; color: var(--cs-muted); font-size: 10.5px; font-weight: 600; letter-spacing: .12em; line-height: 1.4; }
+      .cs-shell .cs-railMain { display: flex; flex-direction: column; gap: 11px; padding: 14px; border: 1px solid color-mix(in srgb, var(--cs-brand) 18%, var(--cs-border)); border-radius: 14px; background: linear-gradient(120deg, var(--cs-surface), color-mix(in srgb, var(--cs-brand) 5%, var(--cs-surface))); }
+      .cs-shell .cs-railMainHead { display: flex; align-items: center; gap: 10px; }
+      .cs-shell .cs-railMainHead .cs-mainHeroIcon { width: 34px; height: 34px; flex: 0 0 34px; margin: 0; border-radius: 10px; }
+      .cs-shell .cs-railMainTitle { font-family: var(--cs-font-display); font-size: 17px; line-height: 1.2; letter-spacing: -.005em; }
+      .cs-shell .cs-railMainDesc { margin-top: 3px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.55; }
+      .cs-shell .cs-railMeta { display: flex; flex-direction: column; gap: 2px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+      .cs-shell .cs-railActions { justify-content: flex-start; margin-top: 2px; }
+      .cs-shell .cs-railActions .cs-btn { min-height: 34px; padding: 0 11px; border-radius: 9px; font-size: 12px; }
+      .cs-shell .cs-railNav { display: flex; flex-direction: column; gap: 3px; }
+      .cs-shell .cs-railNavItem { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--cs-text); font-family: var(--cs-font-ui); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; transition: background .16s, color .16s, border-color .16s; }
+      .cs-shell .cs-railNavItem:hover { border-color: color-mix(in srgb, var(--cs-brand) 10%, transparent); background: color-mix(in srgb, var(--cs-brand) 6%, transparent); }
+      .cs-shell .cs-railNavItem--active, .cs-shell .cs-railNavItem--active:hover { border-color: color-mix(in srgb, var(--cs-brand) 20%, transparent); background: var(--cs-brand-soft-strong); color: var(--cs-brand); font-weight: 600; }
+      .cs-shell .cs-railNavIcon { display: inline-flex; align-items: center; justify-content: center; color: var(--cs-muted); }
+      .cs-shell .cs-railNavItem--active .cs-railNavIcon { color: var(--cs-brand); }
+      .cs-shell .cs-railNavCount { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--cs-text) 7%, transparent); color: var(--cs-muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+      .cs-shell .cs-railNavItem--active .cs-railNavCount { background: color-mix(in srgb, var(--cs-brand) 14%, transparent); color: var(--cs-brand); }
+      .cs-shell .cs-railMemory { padding-top: 12px; border-top: 1px solid var(--cs-border); }
+      .cs-shell .cs-railMemoryTitle { color: var(--cs-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+      .cs-shell .cs-railMemory p { margin: 5px 0 8px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+      .cs-shell .cs-railMemory .cs-linkBtn { font-size: 12px; }
+      .cs-shell .cs-createMain .cs-recent { margin-top: 0; }
+      .cs-shell .cs-briefQueue { margin-top: 20px; }
+      .cs-shell .cs-briefQueueHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+      .cs-shell .cs-briefQueueHead .cs-mainItemTitle { color: var(--cs-muted); font-size: 13px; font-weight: 600; }
+      .cs-shell .cs-briefAreaTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+      .cs-shell .cs-workspaceView > .cs-inlineNotice { margin-top: 0; }
+      @media (max-width: 1040px) {
+        .cs-shell .cs-createWorkspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rail" "main"; gap: 16px; }
+        .cs-shell .cs-createRail { position: static; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; }
+        .cs-shell .cs-railHeading { display: none; }
+        .cs-shell .cs-railMain { flex: 1 1 280px; padding: 12px; }
+        .cs-shell .cs-railMainDesc, .cs-shell .cs-railMeta { display: none; }
+        .cs-shell .cs-railNav { flex: 1 1 280px; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+        .cs-shell .cs-railNavItem { flex: 1 1 auto; justify-content: center; width: auto; min-height: 34px; padding: 6px 10px; }
+        .cs-shell .cs-railNavItem .cs-railNavCount { margin-left: 0; }
+        .cs-shell .cs-railMemory { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 9px; }
+        .cs-shell .cs-railMemory p { display: none; }
+        .cs-shell .cs-railMemoryTitle { flex: 0 0 auto; }
+      }
       @media (prefers-reduced-motion: reduce) {
         .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
       }
@@ -9451,7 +9694,6 @@
       // src/client/factory.tsx
       var import_jsx_runtime13 = require("react/jsx-runtime");
       var NAV_ITEMS = [
-        { key: "main", label: "\u4E3B Bot", icon: "home" },
         { key: "create", label: "\u521B\u4F5C", icon: "sparkle" },
         { key: "roles", label: "Bot", icon: "role" },
         { key: "skills", label: "Skill", icon: "skill" },
@@ -9510,9 +9752,9 @@
       function createClientPlugin(React31) {
         const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
         const core = createCore(React31);
-        const create = createCreatePages(React31, core);
         const studio = createStudioPages(React31, core);
         const main = createMainPages(React31, core);
+        const create = createCreatePages(React31, core, main);
         const { Icon, Button, Spinner } = core;
         let openSessionImpl = null;
         function StudioIcon({ size = 20 }) {
@@ -9531,7 +9773,8 @@
           const openingSession = useRef15(false);
           const toastSeq = useRef15(0);
           const [toast, setToast] = useState15(null);
-          const initialView = NAV_ITEMS.some((item) => item.key === props.__view) ? props.__view : "main";
+          const requestedView = props.__view === "main" ? "create" : props.__view;
+          const initialView = NAV_ITEMS.some((item) => item.key === requestedView) ? requestedView : "create";
           const [view, setView] = useState15(initialView);
           const scrollRef = useRef15(null);
           function notify(message, kind = "success") {
@@ -9638,9 +9881,9 @@
           }
           const pendingBriefs = snapshot ? snapshot.creations.filter((item) => Boolean(item.brief) && !item.executionSessionId).length : 0;
           const pendingSkills = snapshot ? snapshot.skills.filter(isSkillDraftChanged).length : 0;
+          const pendingApprovals = snapshot ? (snapshot.approvals ?? []).filter((approval) => approval.status === "pending").length : 0;
           const navBadges = {
-            main: { count: snapshot ? (snapshot.approvals ?? []).filter((approval) => approval.status === "pending").length : 0, unit: "\u5F85\u786E\u8BA4" },
-            create: { count: pendingBriefs, unit: "\u5F85\u786E\u8BA4" },
+            create: { count: pendingApprovals + pendingBriefs, unit: "\u5F85\u786E\u8BA4" },
             skills: { count: pendingSkills, unit: "\u5F85\u53D1\u5E03" }
           };
           let page = null;
@@ -9655,8 +9898,6 @@
                   busy
                 }
               );
-            } else if (view === "main") {
-              page = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(main.MainPage, { snapshot, runAction, onOpenSession: openSession, busy });
             } else if (view === "roles") {
               page = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(studio.RolesPage, { snapshot, runAction, busy });
             } else if (view === "skills") {
@@ -9672,7 +9913,15 @@
             } else if (view === "platforms") {
               page = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(studio.PlatformsPage, { snapshot, runAction, busy });
             } else {
-              page = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(main.MainPage, { snapshot, runAction, onOpenSession: openSession, busy });
+              page = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                create.CreatePage,
+                {
+                  snapshot,
+                  runAction,
+                  onOpenSession: openSession,
+                  busy
+                }
+              );
             }
           }
           const toastIcon = toast?.kind === "error" ? "alert" : toast?.kind === "success" ? "check" : "info";
@@ -9681,7 +9930,7 @@
             /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("style", { children: STUDIO_CSS }),
             snapshot ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
               /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("aside", { className: "cs-sidebar", "aria-label": `${PRODUCT_NAME} \u5BFC\u822A`, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("button", { type: "button", className: "cs-brand", onClick: () => navigate("main"), "aria-label": "\u8FD4\u56DE\u4E3B Bot \u5165\u53E3", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("button", { type: "button", className: "cs-brand", onClick: () => navigate("create"), "aria-label": "\u8FD4\u56DE\u521B\u4F5C\u5165\u53E3", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-brandMark", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Icon, { name: "sparkle", size: 20 }) }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-brandText", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-brandTitle", children: PRODUCT_NAME }) })
                 ] }),

@@ -1753,7 +1753,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-refreshBtn:hover { border-color: var(--cs-border-strong); background: var(--cs-surface); color: var(--cs-text); }
 .cs-shell .cs-scroll { padding: 2px 40px 72px; scrollbar-color: color-mix(in srgb, var(--cs-text) 22%, transparent) transparent; }
 .cs-shell .cs-page { max-width: 1180px; padding-bottom: 24px; }
-.cs-shell .cs-page.cs-createPage { max-width: 1000px; }
+.cs-shell .cs-page.cs-createPage { max-width: 1180px; }
 .cs-shell .cs-page.cs-configPage { max-width: 1040px; }
 
 .cs-shell .cs-viewHead { align-items: flex-end; gap: 24px; margin-bottom: 28px; }
@@ -2141,6 +2141,52 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 }
 /* v0.9 — per-Bot model and reasoning summary */
 .cs-shell .cs-roleModel { margin-top: 4px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v0.11 — composer-centric 创作 workspace */
+.cs-shell .cs-createPage .cs-viewHead { margin-bottom: 22px; }
+.cs-shell .cs-createWorkspace { display: grid; grid-template-columns: minmax(0, 1fr) 292px; grid-template-areas: "main rail"; gap: 24px; align-items: start; }
+.cs-shell .cs-createMain { grid-area: main; min-width: 0; }
+.cs-shell .cs-createRail { grid-area: rail; position: sticky; top: 2px; display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px solid var(--cs-border); border-radius: 16px; background: color-mix(in srgb, var(--cs-surface) 54%, transparent); box-shadow: var(--cs-shadow-soft); }
+.cs-shell .cs-railHeading { padding: 2px 2px 0; color: var(--cs-muted); font-size: 10.5px; font-weight: 600; letter-spacing: .12em; line-height: 1.4; }
+.cs-shell .cs-railMain { display: flex; flex-direction: column; gap: 11px; padding: 14px; border: 1px solid color-mix(in srgb, var(--cs-brand) 18%, var(--cs-border)); border-radius: 14px; background: linear-gradient(120deg, var(--cs-surface), color-mix(in srgb, var(--cs-brand) 5%, var(--cs-surface))); }
+.cs-shell .cs-railMainHead { display: flex; align-items: center; gap: 10px; }
+.cs-shell .cs-railMainHead .cs-mainHeroIcon { width: 34px; height: 34px; flex: 0 0 34px; margin: 0; border-radius: 10px; }
+.cs-shell .cs-railMainTitle { font-family: var(--cs-font-display); font-size: 17px; line-height: 1.2; letter-spacing: -.005em; }
+.cs-shell .cs-railMainDesc { margin-top: 3px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.55; }
+.cs-shell .cs-railMeta { display: flex; flex-direction: column; gap: 2px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+.cs-shell .cs-railActions { justify-content: flex-start; margin-top: 2px; }
+.cs-shell .cs-railActions .cs-btn { min-height: 34px; padding: 0 11px; border-radius: 9px; font-size: 12px; }
+.cs-shell .cs-railNav { display: flex; flex-direction: column; gap: 3px; }
+.cs-shell .cs-railNavItem { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--cs-text); font-family: var(--cs-font-ui); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; transition: background .16s, color .16s, border-color .16s; }
+.cs-shell .cs-railNavItem:hover { border-color: color-mix(in srgb, var(--cs-brand) 10%, transparent); background: color-mix(in srgb, var(--cs-brand) 6%, transparent); }
+.cs-shell .cs-railNavItem--active, .cs-shell .cs-railNavItem--active:hover { border-color: color-mix(in srgb, var(--cs-brand) 20%, transparent); background: var(--cs-brand-soft-strong); color: var(--cs-brand); font-weight: 600; }
+.cs-shell .cs-railNavIcon { display: inline-flex; align-items: center; justify-content: center; color: var(--cs-muted); }
+.cs-shell .cs-railNavItem--active .cs-railNavIcon { color: var(--cs-brand); }
+.cs-shell .cs-railNavCount { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--cs-text) 7%, transparent); color: var(--cs-muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.cs-shell .cs-railNavItem--active .cs-railNavCount { background: color-mix(in srgb, var(--cs-brand) 14%, transparent); color: var(--cs-brand); }
+.cs-shell .cs-railMemory { padding-top: 12px; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-railMemoryTitle { color: var(--cs-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+.cs-shell .cs-railMemory p { margin: 5px 0 8px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+.cs-shell .cs-railMemory .cs-linkBtn { font-size: 12px; }
+.cs-shell .cs-createMain .cs-recent { margin-top: 0; }
+.cs-shell .cs-briefQueue { margin-top: 20px; }
+.cs-shell .cs-briefQueueHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+.cs-shell .cs-briefQueueHead .cs-mainItemTitle { color: var(--cs-muted); font-size: 13px; font-weight: 600; }
+.cs-shell .cs-briefAreaTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.cs-shell .cs-workspaceView > .cs-inlineNotice { margin-top: 0; }
+@media (max-width: 1040px) {
+  .cs-shell .cs-createWorkspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rail" "main"; gap: 16px; }
+  .cs-shell .cs-createRail { position: static; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; }
+  .cs-shell .cs-railHeading { display: none; }
+  .cs-shell .cs-railMain { flex: 1 1 280px; padding: 12px; }
+  .cs-shell .cs-railMainDesc, .cs-shell .cs-railMeta { display: none; }
+  .cs-shell .cs-railNav { flex: 1 1 280px; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .cs-shell .cs-railNavItem { flex: 1 1 auto; justify-content: center; width: auto; min-height: 34px; padding: 6px 10px; }
+  .cs-shell .cs-railNavItem .cs-railNavCount { margin-left: 0; }
+  .cs-shell .cs-railMemory { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 9px; }
+  .cs-shell .cs-railMemory p { display: none; }
+  .cs-shell .cs-railMemoryTitle { flex: 0 0 auto; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

@@ -9,7 +9,6 @@ import { STUDIO_CSS } from './styles';
 import type { ViewKey } from './types';
 
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
-  { key: 'main', label: '主 Bot', icon: 'home' },
   { key: 'create', label: '创作', icon: 'sparkle' },
   { key: 'roles', label: 'Bot', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
@@ -79,9 +78,9 @@ export function assertStudioSnapshot(value: unknown): StudioData {
 export function createClientPlugin(React: any) {
   const { useState, useEffect, useRef } = React;
   const core = createCore(React);
-  const create = createCreatePages(React, core);
   const studio = createStudioPages(React, core);
   const main = createMainPages(React, core);
+  const create = createCreatePages(React, core, main);
   const { Icon, Button, Spinner } = core;
   let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
 
@@ -106,7 +105,8 @@ export function createClientPlugin(React: any) {
     const openingSession = useRef(false);
     const toastSeq = useRef(0);
     const [toast, setToast] = useState(null as any);
-    const initialView = NAV_ITEMS.some(item => item.key === props.__view) ? props.__view as ViewKey : 'main';
+    const requestedView = props.__view === 'main' ? 'create' : props.__view;
+    const initialView = NAV_ITEMS.some(item => item.key === requestedView) ? requestedView as ViewKey : 'create';
     const [view, setView] = useState(initialView);
     const scrollRef = useRef(null);
 
@@ -224,9 +224,9 @@ export function createClientPlugin(React: any) {
       ? snapshot.creations.filter(item => Boolean(item.brief) && !item.executionSessionId).length
       : 0;
     const pendingSkills = snapshot ? snapshot.skills.filter(isSkillDraftChanged).length : 0;
+    const pendingApprovals = snapshot ? (snapshot.approvals ?? []).filter(approval => approval.status === 'pending').length : 0;
     const navBadges: Record<string, { count: number; unit: string }> = {
-      main: { count: snapshot ? (snapshot.approvals ?? []).filter(approval => approval.status === 'pending').length : 0, unit: '待确认' },
-      create: { count: pendingBriefs, unit: '待确认' },
+      create: { count: pendingApprovals + pendingBriefs, unit: '待确认' },
       skills: { count: pendingSkills, unit: '待发布' },
     };
     let page: any = null;
@@ -240,8 +240,6 @@ export function createClientPlugin(React: any) {
             busy={busy}
           />
         );
-      } else if (view === 'main') {
-        page = <main.MainPage snapshot={snapshot} runAction={runAction} onOpenSession={openSession} busy={busy} />;
       } else if (view === 'roles') {
         page = <studio.RolesPage snapshot={snapshot} runAction={runAction} busy={busy} />;
       } else if (view === 'skills') {
@@ -256,7 +254,14 @@ export function createClientPlugin(React: any) {
       } else if (view === 'platforms') {
         page = <studio.PlatformsPage snapshot={snapshot} runAction={runAction} busy={busy} />;
       } else {
-        page = <main.MainPage snapshot={snapshot} runAction={runAction} onOpenSession={openSession} busy={busy} />;
+        page = (
+          <create.CreatePage
+            snapshot={snapshot}
+            runAction={runAction}
+            onOpenSession={openSession}
+            busy={busy}
+          />
+        );
       }
     }
 
@@ -269,7 +274,7 @@ export function createClientPlugin(React: any) {
         {snapshot ? (
           <>
             <aside className="cs-sidebar" aria-label={`${PRODUCT_NAME} 导航`}>
-              <button type="button" className="cs-brand" onClick={() => navigate('main')} aria-label="返回主 Bot 入口">
+              <button type="button" className="cs-brand" onClick={() => navigate('create')} aria-label="返回创作入口">
                 <span className="cs-brandMark"><Icon name="sparkle" size={20} /></span>
                 <span className="cs-brandText">
                   <span className="cs-brandTitle">{PRODUCT_NAME}</span>

@@ -180,7 +180,7 @@ describe('client resilience · create races and failures', () => {
 
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(true);
     expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: /小红书图文/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '指定平台（可选）' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: '发送' }) as HTMLButtonElement).disabled).toBe(true);
 
     pending.resolve({ snapshot: next, result: { attachmentId: 'att_1' } });

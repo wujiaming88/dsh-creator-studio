@@ -204,6 +204,55 @@ describe('UI kit · form controls', () => {
     expect(input.getAttribute('accept')).toBe('.zip');
     expect(input.disabled).toBe(true);
   });
+
+  it('offers a multi-select listbox with toggle, Escape and outside-click close, and disabled state', () => {
+    const onChange = vi.fn();
+    function Harness() {
+      const [value, setValue] = React.useState<string[]>([]);
+      return (
+        <C.MultiSelect
+          ariaLabel="指定平台（可选）"
+          value={value}
+          placeholder="不限平台"
+          options={[
+            { value: 'a', label: '平台 A', color: '#F25F7A' },
+            { value: 'b', label: '平台 B' },
+          ]}
+          onChange={(next: string[]) => { onChange(next); setValue(next); }}
+        />
+      );
+    }
+    render(<Harness />);
+    const trigger = screen.getByRole('button', { name: '指定平台（可选）' });
+    expect(trigger.textContent).toContain('不限平台');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const listbox = screen.getByRole('listbox', { name: '指定平台（可选）' });
+    expect(listbox.getAttribute('aria-multiselectable')).toBe('true');
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('option', { name: '平台 A' }));
+    expect(onChange).toHaveBeenLastCalledWith(['a']);
+    expect(screen.getByRole('option', { name: '平台 A' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('option', { name: '平台 B' }));
+    expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
+    expect(trigger.textContent).toContain('平台 A、平台 B');
+    fireEvent.click(screen.getByRole('option', { name: '平台 A' }));
+    expect(onChange).toHaveBeenLastCalledWith(['b']);
+    fireEvent.keyDown(screen.getByRole('option', { name: '平台 B' }), { key: 'Escape' });
+    expect(screen.queryByRole('listbox', { name: '指定平台（可选）' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('listbox', { name: '指定平台（可选）' })).toBeNull();
+
+    cleanup();
+    render(<C.MultiSelect ariaLabel="禁用平台" value={['a']} options={[]} disabled onChange={vi.fn()} />);
+    const disabled = screen.getByRole('button', { name: '禁用平台' }) as HTMLButtonElement;
+    expect(disabled.disabled).toBe(true);
+    fireEvent.click(disabled);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
 });
 
 describe('UI kit · segmented control and confirm dialog', () => {

@@ -8,11 +8,11 @@ const read = (file: string) => readFile(path.join(root, file), 'utf8');
 const kitExports = [
   'Icon', 'Spinner', 'Button', 'IconButton', 'Card', 'Badge', 'Chip', 'ChannelChip',
   'RoleAvatar', 'Switch', 'PageHeading', 'Field', 'FieldGroup', 'FormGrid', 'TextInput',
-  'TextArea', 'Select', 'FileInput', 'SegmentedControl', 'Notice', 'InlineError',
+  'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Notice', 'InlineError',
   'InlineLoading', 'EmptyState', 'SectionHeader', 'Modal', 'ConfirmDialog', 'Drawer', 'Markdown',
 ];
 
-describe('UI kit contracts · v0.13.0', () => {
+describe('UI kit contracts · v0.13.1', () => {
   it('keeps one UI kit source and exposes it through createCore', async () => {
     const [kit, core] = await Promise.all([read('src/client/ui-kit.tsx'), read('src/client/core.tsx')]);
     expect(kit).toContain('export function createUiKit(React: any)');
@@ -60,7 +60,7 @@ describe('UI kit contracts · v0.13.0', () => {
     expect(components).toContain('组件目录');
     expect(components).toContain('上下文修饰类');
     expect(components).toContain('扩展组件检查清单');
-    for (const name of ['Button', 'IconButton', 'Card', 'Field', 'TextInput', 'TextArea', 'Select', 'FileInput', 'SegmentedControl', 'Notice', 'EmptyState', 'ConfirmDialog', 'Modal', 'Drawer', 'Markdown']) {
+    for (const name of ['Button', 'IconButton', 'Card', 'Field', 'TextInput', 'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Notice', 'EmptyState', 'ConfirmDialog', 'Modal', 'Drawer', 'Markdown']) {
       expect(components).toContain(name);
       expect(kit).toContain(`function ${name}(`);
     }
@@ -83,6 +83,9 @@ describe('UI kit contracts · v0.13.0', () => {
     expect(kit).toContain('cs-drawerBackdrop');
     expect(kit).toContain('function Markdown');
     expect(kit).toContain("from './markdown'");
+    expect(kit).toContain('function MultiSelect');
+    expect(kit).toContain('role="listbox"');
+    expect(kit).toContain('aria-multiselectable="true"');
     const markdown = await read('src/client/markdown.ts');
     expect(markdown).not.toContain('dangerouslySetInnerHTML');
     expect(kit).not.toContain('dangerouslySetInnerHTML');

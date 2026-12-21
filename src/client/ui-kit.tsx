@@ -36,7 +36,7 @@ const SEGMENTED_CLASSES: Record<string, { group: string; item: string; active: s
  * React 由调用方注入，保持单份运行时。
  */
 export function createUiKit(React: any) {
-  const { useLayoutEffect, useRef, useState } = React;
+  const { useEffect, useId, useLayoutEffect, useRef, useState } = React;
 
   function Icon({ name, size = 18 }: any) {
     const paths = ICON_PATHS[name] ?? ICON_PATHS.info;
@@ -243,6 +243,87 @@ export function createUiKit(React: any) {
    */
   function Select({ className, children, ...rest }: any) {
     return <select className={cx('cs-select', className)} {...rest}>{children}</select>;
+  }
+
+  /**
+   * 多选下拉：一个 trigger + role=listbox 的选项列表。保留多选能力但不再
+   * 在 composer 上占用一排胶囊；Esc 关闭并把焦点还给 trigger，外部 pointerdown
+   * 关闭。平台选择等可选项使用；单选仍用原生 Select。
+   */
+  function MultiSelect({ ariaLabel, value = [], onChange, options = [], placeholder = '由主 Bot 选择', disabled = false, className }: any) {
+    const [open, setOpen] = useState(false);
+    const rootRef = useRef(null);
+    const triggerRef = useRef(null);
+    const listId = useId();
+    const selected = value ?? [];
+    const chosen = options.filter((option: any) => selected.includes(option.value));
+    const summary = chosen.length ? chosen.map((option: any) => option.label).join('、') : placeholder;
+    useEffect(() => {
+      if (!open) return;
+      function handleOutside(event: any) {
+        if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+      }
+      document.addEventListener('mousedown', handleOutside);
+      document.addEventListener('touchstart', handleOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleOutside);
+        document.removeEventListener('touchstart', handleOutside);
+      };
+    }, [open]);
+    useEffect(() => {
+      if (disabled) setOpen(false);
+    }, [disabled]);
+    function onKeyDown(event: any) {
+      if (event.key === 'Escape' && open) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        if (triggerRef.current) (triggerRef.current as any).focus();
+      }
+    }
+    function toggle(id: string) {
+      onChange(selected.includes(id) ? selected.filter((item: string) => item !== id) : [...selected, id]);
+    }
+    return (
+      <div ref={rootRef} className={cx('cs-multiSelect', className)} onKeyDown={onKeyDown}>
+        <button
+          type="button"
+          ref={triggerRef}
+          className="cs-multiSelectButton"
+          aria-label={ariaLabel}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          title={summary}
+          disabled={disabled}
+          onClick={() => setOpen(current => !current)}
+        >
+          <span className="cs-multiSelectValue">{summary}</span>
+          <span className="cs-multiSelectArrow"><Icon name="chevronDown" size={14} /></span>
+        </button>
+        {open ? (
+          <div className="cs-multiSelectMenu" id={listId} role="listbox" aria-label={ariaLabel} aria-multiselectable="true">
+            {options.map((option: any) => {
+              const active = selected.includes(option.value);
+              return (
+                <button
+                  type="button"
+                  key={option.value}
+                  className={cx('cs-multiSelectOption', active && 'cs-multiSelectOption--active')}
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => toggle(option.value)}
+                >
+                  <span className="cs-multiSelectCheck" aria-hidden="true">{active ? <Icon name="check" size={13} /> : null}</span>
+                  {option.color ? <span className="cs-channelDot" style={{ '--cs-tone': option.color } as any} aria-hidden="true" /> : null}
+                  <span className="cs-multiSelectLabel">{option.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    );
   }
 
   /** 隐藏的文件 input；通过 label 暴露可访问名，ref 用 inputRef 传入。 */
@@ -645,6 +726,7 @@ export function createUiKit(React: any) {
     TextInput,
     TextArea,
     Select,
+    MultiSelect,
     FileInput,
     SegmentedControl,
     Notice,

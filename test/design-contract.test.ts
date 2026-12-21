@@ -118,6 +118,14 @@ const v013Screenshots = [
   'v013-create-model.png',
 ] as const;
 
+/** v0.13.1 composer input polish: Enter send, platform MultiSelect, clipboard attachments. */
+const v0131Screenshots = [
+  'v0131-create-start.png',
+  'v0131-create-platforms.png',
+  'v0131-create-pasted.png',
+  'v0131-create-chat.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -139,6 +147,10 @@ const requiredRuntimeClasses = [
   '.cs-channelGrid',
   '.cs-roleGrid',
   '.cs-composerBar',
+  '.cs-multiSelect',
+  '.cs-multiSelectButton',
+  '.cs-multiSelectMenu',
+  '.cs-multiSelectOption',
   '.cs-inlineNotice',
   '.cs-sessionRow',
   '.cs-skillFolder',
@@ -176,11 +188,11 @@ const requiredRuntimeClasses = [
   '.cs-roleModel',
 ] as const;
 
-describe('DESIGN.md contract · v0.13.0', () => {
+describe('DESIGN.md contract · v0.13.1', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.13\.0/);
+    expect(design).toMatch(/version: 0\.13\.1/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -244,6 +256,8 @@ describe('DESIGN.md contract · v0.13.0', () => {
     expect(design).toContain('墨绿');
     expect(design).toContain('--cs-font-display');
     for (const cls of requiredRuntimeClasses) expect(styles).toContain(cls);
+    expect(styles).not.toContain('.cs-channelPicker');
+    expect(styles).not.toContain('.cs-channelPick');
     expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
   });
 
@@ -265,7 +279,7 @@ describe('DESIGN.md contract · v0.13.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.13.0"');
+    expect(pkg).toContain('"version": "0.13.1"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -340,7 +354,7 @@ describe('DESIGN.md contract · v0.13.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -477,9 +491,32 @@ describe('DESIGN.md contract · v0.13.0', () => {
       const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
+    // v0.13.1 composer input polish. The first three captures were taken in a 1920×975 pt
+    // real window and cropped to 2453×1459; the final chat capture was taken after the same
+    // window was restored to 1512×948 pt and cropped to 2105×1621. Keep each real size.
+    const v0131 = JSON.parse(await read('docs/screenshots/v0131-manifest.json'));
+    expect(v0131.version).toBe('0.13.1');
+    expect(typeof v0131.candidateSha256).toBe('string');
+    expect(v0131.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v0131.screenshots.map((item: any) => item.file)).toEqual([...v0131Screenshots]);
+    const v0131Sizes: Record<string, [number, number]> = {
+      'v0131-create-start.png': [2453, 1459],
+      'v0131-create-platforms.png': [2453, 1459],
+      'v0131-create-pasted.png': [2453, 1459],
+      'v0131-create-chat.png': [2105, 1621],
+    };
+    for (const item of v0131.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual(v0131Sizes[item.file]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

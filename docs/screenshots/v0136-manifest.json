@@ -1,13 +1,13 @@
 {
   "version": "0.13.6",
-  "evidenceStage": "candidate（v0.13.6 候选 tarball 真实窗口；尚非官方包最终证据）",
-  "capturedOn": "2026-12-21 17:31–17:32 Asia/Shanghai（真实 DSH 窗口，v0.13.6 候选包，本地合成验收库）",
+  "evidenceStage": "official（官方 v0.13.6 tarball 真实窗口重跑）",
+  "capturedOn": "2026-12-21 17:38–17:39 Asia/Shanghai（真实 DSH 窗口，官方 v0.13.6 包，本地合成验收库）",
   "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 2873×1459，裁剪后 2453×1459）",
   "crop": "两张均来自同一个 1920×975 点真实窗口：原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 (420,0,2873,1459) 后为 2453×1459 PNG，不拉伸。",
   "candidateTarball": ".releases/_tmp/v0136-candidate1/wujiaming88-dsh-creator-studio-0.13.6.tgz",
   "candidateSha256": "21d574bc0fe24a0f5cd304864d620ff38d4640730dd692c9b2c4f1a973c350fc",
-  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取 v0.13.6 候选包的合成状态，并用 read_image 复核两张裁剪图；图内只含雕龙阁区域与合成验收文本 / 合成配图，不含 DSH 外部侧栏私人会话名、账号或用户真实 Pi Agent 内容。",
-  "evidenceNote": "候选包 .releases/_tmp/v0136-candidate1/wujiaming88-dsh-creator-studio-0.13.6.tgz（SHA-256 21d574bc…50fc）安装后，临时把 live Studio 数据库切换为公开合成验收状态（3 个合成 creation：1 个已完成 + 4 个已登记交付文件，2 个待确认；对应的 synthetic 执行会话目录复制到 live root），在真实 DSH Desktop 0.3.0-rc.4 窗口滚动查看任务与交付面板 + composer：原先任务面板 960px 左对齐、composer 1100px 居中、scrollbar-gutter 只占右侧造成的左右边缘错位已消失，两者对齐到同一条 960px 居中内容轨道。此轮为候选阶段验证；正式证据待 v0.13.6 tag 的官方包安装后重跑并回填 official* 字段。",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取官方 v0.13.6 包的合成状态，并用 read_image 复核两张裁剪图；图内只含雕龙阁区域与合成验收文本 / 合成配图，不含 DSH 外部侧栏私人会话名、账号或用户真实 Pi Agent 内容。",
+  "evidenceNote": "官方 v0.13.6 包由 tagged commit 59a324b2da05e86b02c76556d9f6f452a0f48a93 经 pnpm release:pack v0.13.6 产出，SHA-256 4ad1efbaf245b926d722e8fdc31ab4a65cdc27b160f349b73292a6de29bcfe48；plugin_manager install_bundle 返回 applied / version 0.13.6，desktop profile 依赖指向 file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.13.6/wujiaming88-dsh-creator-studio-0.13.6.tgz（非 link: / 源码目录）。2026-12-21 17:38–17:39 用官方包与公开合成验收库（3 个合成 creation：1 个已完成 + 4 个已登记交付文件，2 个待确认）在真实 DSH Desktop 0.3.0-rc.4 窗口重拍：任务与交付标题、任务卡与 composer 的左右边缘都对齐到同一条 960px 居中内容轨道。此前候选包 .releases/_tmp/v0136-candidate1/wujiaming88-dsh-creator-studio-0.13.6.tgz（SHA-256 21d574bc…50fc）通过同一流程；旧 live Studio DB 逻辑 dump 备份在 /tmp/cs-v0136-verification/live-before.db，截图后已恢复（1 creation / 2 jobs / 1 approval / 1 main_bot，dump SHA-256 2544aa1a…039f，integrity ok），临时合成会话目录已移除。另在恢复后的用户真实 16 个历史交付任务窗口上复核官方包左右边缘已对齐；该截图含用户内容，只留 /tmp，不提交。",
   "screenshots": [
     {
       "file": "v0136-create-task-rail.png",
@@ -15,7 +15,7 @@
       "state": "滚动到任务与交付标题：助手消息、任务与交付标题、任务卡与 composer 的左右边缘在同一条 960px 居中内容轨道；第一条任务显示 4 个交付文件，下面两张待确认任务卡。",
       "fixture": "临时合成验收库：从 /tmp/cs-v0134-verification 的公开合成状态（synthetic-live.db → synthetic.db；3 个合成 creation、4 个合成交付文件、2 个待确认任务）通过 StudioEngine 既有产物生成；目标执行会话目录复制到 live root 后，disable → enable 插件刷新快照。不使用用户真实 Pi Agent 内容。",
       "contentReview": "任务与交付标题、任务卡和 composer 左右边缘对齐；任务卡与 composer 等宽（--cs-chat-rail: 960px）；滚动槽左右对称，内容流不再相对 composer 左偏；样式、Badge、缩略图、文本与预览入口未退化。",
-      "sha256": "36d4af3f3c870021045a07589a43856aca06aed250d25a9cf6c0c6f8afa9b770",
+      "sha256": "b3f0ce0ea9b33afe0850a3bcf033ba3b1319fea640607e32811113725864011d",
       "width": 2453,
       "height": 1459,
       "reviewed": true
@@ -26,10 +26,14 @@
       "state": "滚动到任务列表底部：第一张已完成任务卡底边、两张待确认任务卡与 composer 保持同一条左右边缘；composer 不再比任务面板宽 140px。",
       "fixture": "临时合成验收库：从 /tmp/cs-v0134-verification 的公开合成状态（synthetic-live.db → synthetic.db；3 个合成 creation、4 个合成交付文件、2 个待确认任务）通过 StudioEngine 既有产物生成；目标执行会话目录复制到 live root 后，disable → enable 插件刷新快照。不使用用户真实 Pi Agent 内容。",
       "contentReview": "任务卡与 composer 的左右两侧边缘对齐，任务卡底部、待确认卡片与 composer 之间无横向错位；原先 960px 任务面板与 1100px composer 的 140px 右缘差、以及 scrollbar-gutter 只占右侧造成的左偏均已修复；未改变任务书 / 交付物内容与交互。",
-      "sha256": "8bcc702cd75a3d60834acc3346869140b15282846ba8cfe7cf0f7ea7a7e08c84",
+      "sha256": "9d6749abec4a6abc5b5e658093a81707dd8c8938b57d035bcd86bda446799dd0",
       "width": 2453,
       "height": 1459,
       "reviewed": true
     }
-  ]
+  ],
+  "officialTag": "v0.13.6",
+  "officialCommit": "59a324b2da05e86b02c76556d9f6f452a0f48a93",
+  "officialSha256": "4ad1efbaf245b926d722e8fdc31ab4a65cdc27b160f349b73292a6de29bcfe48",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.13.6/wujiaming88-dsh-creator-studio-0.13.6.tgz"
 }

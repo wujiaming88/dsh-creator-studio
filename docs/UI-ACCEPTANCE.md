@@ -1,8 +1,37 @@
-# 雕龙阁 · 页面验收记录（v0.12.0）
+# 雕龙阁 · 页面验收记录（v0.12.1）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文 / 当前真实窗口 1512×948 点；本轮原始 CUA 截图 2585×1621，裁掉左侧 DSH 外部侧栏 `(480,0,2585,1621)` 后保存为 **2105×1621** PNG。历史 v0.10.x 记录使用 1512×874 点窗口 / 原始 2693×1557 / 裁剪 2207×1557；两轮窗口高度不同，因此保留各自真实裁剪尺寸，不拉伸当前截图。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文 / 当前真实窗口 1512×948 点；本轮原始 CUA 截图 2585×1621，裁掉左侧 DSH 外部侧栏 `(480,0,2585,1621)` 后保存为 **2105×1621** PNG。历史 v0.10.x 记录使用 1512×874 点窗口 / 原始 2693×1557 / 裁剪 2207×1557；两轮窗口高度不同，因此保留各自真实裁剪尺寸，不拉伸当前截图。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.12.1 为针对空态 UX 的局部复验；v0.12.0 的完整 9 张截图与逐页结论保留在下方历史章节。
 
-## 总体结论（v0.12.0 唯一主 Bot 对话 composer，当前）
+## 总体结论（v0.12.1 空态 UX 修复，当前）
+
+**结论：通过（局部复验）。** 用户指出 v0.12.0 空态中，主区先放了一张没有可读消息、不能输入的大卡片，反而让唯一 composer 显得很小。v0.12.1 按此修正：**空态不渲染 `.cs-mainChatLog`，只保留一行左对齐的紧凑欢迎提示**；唯一 composer 立即出现在 header 下方，成为主区最大卡片，textarea 由 rows=3（76px 最小高）提高为 rows=5（132px 最小高、17px 字号）。有历史消息时才渲染自适应高度的对话 log（`max-height: min(34vh, 340px)`，不再固定最小高 220px）；loading / error / 无桥接且无消息时用透明无边框的 `.cs-mainChatLog--status`，不再出现装饰性大空白。
+
+**真实窗口逐项结果：**
+
+- **空态首屏**：**通过。** 安装 0.12.1 候选包并按 fresh seed 打开后，主区「主 Bot」下只有一行「说说你想创作什么」+ 说明，没有 log / 大卡片 / 图标徽章 / 居中留白；composer 紧接其下。AX bounds 显示 composer 为 615×384 点、textarea 158 点高；右侧仍只有创作工作台四项与 MemOS 外链，无旧总控卡或第二输入框；可选 Bot「由主 Bot 选择」、三个平台未选、发送禁用。
+- **历史态**：**通过（归档 DB 复放）。** 从 v0.12 验证归档的真实既有主会话 DB 恢复后，只有存在历史气泡时才出现 `role="log"`，显示 greeting、用户气泡与主 Bot「收到」；log 在 34vh 上限内可滚动并位于最新消息，composer 恢复 rows=3（95px）但仍完整可见。本次只查看历史，未发送新消息；可选字段保持默认不选，模型 / 在 DSH 中打开可用。
+- **待确认状态**：**通过（归档 DB 复放）。** 归档 pending DB 打开创作对话，Notice「有 2 项等待你确认。」与查看待确认在对话上方；历史 log 自适应，composer 完整在首屏底部；侧栏「对话」active、待确认 2 / 任务 2 / 创作记录 1。未点击确认 / 拒绝 / 开始创作。
+- **模型弹窗**：**通过。** 在历史态点击「模型」打开原 Radix 主 Bot 模型弹窗，背景为 v0.12.1 对话布局，弹窗含取消 / 保存模型；打开后点击取消，未修改模型。真实窗口未测试保存模型。
+- **布局与可访问性**：**通过（真实窗口 + 自动化）。** 1512×948 桌面窗口下空态、历史态与待确认态无横向溢出；空态没有空 log 角色，历史态保留 `role=log`；输入有明确 aria-label；未做窄屏 / 深色 / 真实读屏 / console 审计。
+- **自动化回归**：空态不出现 log、起始 composer rows=5 / `cs-chatComposer--start`、首条消息到达后 log 出现且 composer 回到 rows=3 有新增回归测试；完整 `pnpm verify` 结果见 [TESTING.md](TESTING.md)。
+
+**v0.12.1 当前真实窗口截图（4 张）：**
+
+| 文件 | 页面 / 状态 | 人工复核 |
+|---|---|---|
+| [screenshots/v0121-create-start.png](screenshots/v0121-create-start.png) | 创作 · fresh seed 空态 | 无大面积空对话卡；欢迎文案是一行紧凑左对齐；唯一 composer 是首屏最大卡片，文本域 5 行，Bot 默认不选、平台全未选、发送禁用。 |
+| [screenshots/v0121-create-chat.png](screenshots/v0121-create-chat.png) | 创作 · 既有主会话历史态 | 有消息后才出现自适应 log；greeting、用户气泡与「收到」可见并滚动到最新；composer 为常规 3 行高度且完整可见，无总控卡。 |
+| [screenshots/v0121-create-pending.png](screenshots/v0121-create-pending.png) | 创作 · 有待确认时的对话视图 | Notice「有 2 项等待你确认。」+ 查看待确认，历史 log 与唯一 composer 并存；侧栏待确认 2 / 任务 2 / 创作记录 1，对话 active。 |
+| [screenshots/v0121-create-model.png](screenshots/v0121-create-model.png) | 创作 · 主 Bot 模型弹窗 | 背景为 v0.12.1 历史态；原模型弹窗打开后取消，未保存设置。 |
+
+四张当前图均来自真实 DSH Desktop 窗口并已用 `read_image` 逐张复核裁剪图（仅雕龙阁区域，2105×1621）。manifest / 尺寸 / SHA-256 / 来源见 [v0121-manifest.json](screenshots/v0121-manifest.json)。**候选来源说明：** `v0121-create-start.png` 来自 `.releases/_tmp/v0121-candidate2/wujiaming88-dsh-creator-studio-0.12.1.tgz`（SHA-256 `8e73b1cc26c90241ff3c870c3539aba5fcf41ce60b5a30be4491f29e1ac847e7`）；其余三张来自同源 `candidate1`（包内版本号仍为 0.12.0，SHA-256 `2882e332c6f51f0703a90d7f491d376298481d0e40377fb32dff8bc79b5a9fd7`），它的渲染代码与 candidate2 完全相同，candidate2 仅额外改动版本号与文档。数据来源：start 为 fresh seed（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot）；chat / model 为既有主会话归档 DB；pending 为 `/tmp/cs-v011-verification/pending` 归档 DB 复放。截图后已恢复 fresh seed。
+
+**未在本次真实窗口重测：** 新发送消息、附件上传 / 继承、可选指定 Bot / 平台的选择态与完整 `【本次指定】` 前缀、确认 / 拒绝 / 开始创作、模型保存、窄屏 / 深色 / 英文 UI、真实读屏与 token / 费用统计。发送与可选指定选择态由 v0.12.0 真实窗口覆盖；附件继承、确认 / 拒绝 / 开始创作与模型保存等由自动化覆盖；本次只证明空态与自适应历史布局的 UX 修复，不冒充全量重验。
+
+> 以下 v0.12.0 / v0.11.0 / v0.10.x 章节为历史验收记录，保留以便追溯。v0.12.0 的「空主 Bot 对话 + 唯一 composer」入口结论仍成立；其空态截图中的大空白对话卡已被 v0.12.1 的紧凑欢迎 + 起始 composer 取代。
+
+## 总体结论（v0.12.0 唯一主 Bot 对话 composer，历史）
+
 
 **结论：通过。** 2026-12-21 11:12–11:15 在真实 DSH Desktop 窗口用临时构建候选包 `.releases/_tmp/v012-candidate3/wujiaming88-dsh-creator-studio-0.12.0.tgz`（SHA-256 `8a303260c9ea58f8777f41bb27e6c70700cbe7706207caa1983383affdfc401f`）复核。本轮按用户确认，把创作页主区直接收成主 Bot 的真实对话与底部唯一 composer：发送即 `main.chat`；可选「指定 Bot（可选）」「指定平台（可选）」默认不选、只在主动选择时加「本次指定」约束；旧的主 Bot 总控卡、开始 / 继续对话按钮和直接「生成任务书」第二提交路径已移除。右侧「创作工作台」只保留「对话 / 待确认 / 任务 / 创作记录」与 MemOS 外链；模型按钮在对话标题旁，「在 DSH 中打开」显式打开同一条原生会话。
 

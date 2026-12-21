@@ -1,6 +1,6 @@
 # 使用指南
 
-雕龙阁 v0.12.0 有四个入口：**创作 / Bot / Skill / 平台**，默认打开创作。创作页主区直接显示主 Bot 的真实对话，底部是唯一 composer；右侧「创作工作台」侧栏只有「对话 / 待确认 / 任务 / 创作记录」与 MemOS 长期记忆外链；不再有独立「主 Bot」导航或页面，也没有主 Bot 总控卡或第二个输入框。这份说明按真实界面动作写，详细解释留在这里，不铺到界面上。暖纸与墨绿设计系统、共享 UI kit、DSH 原生 Skill 挂载、任务书 Markdown 落盘、四个内置生成 Skill 与 DSH 原生媒体工具、每 Bot 模型与推理等级继续保留；主 Bot 总控仍通过 8 个主控 Host 工具派发任务与 Skill 工作，官方 MemOS 自动记忆与任务恢复不变。业务状态为 SQLite + Drizzle 终态（不再迁移旧 studio.json），页面边界用 Zod，Dialog / AlertDialog / Switch 由 Radix 支撑。详见 [主 Bot 方案](MAIN-BOT.md)。
+雕龙阁 v0.12.1 有四个入口：**创作 / Bot / Skill / 平台**，默认打开创作。创作页主区直接显示主 Bot 的真实对话，底部是唯一 composer；空态只显示一行紧凑欢迎提示，起始 composer 更大、是首屏主体；有历史消息后对话区才出现并滚动；右侧「创作工作台」侧栏只有「对话 / 待确认 / 任务 / 创作记录」与 MemOS 长期记忆外链；不再有独立「主 Bot」导航或页面，也没有主 Bot 总控卡或第二个输入框。这份说明按真实界面动作写，详细解释留在这里，不铺到界面上。暖纸与墨绿设计系统、共享 UI kit、DSH 原生 Skill 挂载、任务书 Markdown 落盘、四个内置生成 Skill 与 DSH 原生媒体工具、每 Bot 模型与推理等级继续保留；主 Bot 总控仍通过 8 个主控 Host 工具派发任务与 Skill 工作，官方 MemOS 自动记忆与任务恢复不变。业务状态为 SQLite + Drizzle 终态（不再迁移旧 studio.json），页面边界用 Zod，Dialog / AlertDialog / Switch 由 Radix 支撑。详见 [主 Bot 方案](MAIN-BOT.md)。
 
 ## 1. 第一次打开
 

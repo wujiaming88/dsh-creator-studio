@@ -126,7 +126,7 @@ export function createExamplePages(React: any, core: any) {
 - **上传选择卡**：`.cs-uploadChoice` 两张卡片（ZIP / 文件夹）带图标 + 标题 + 辅助说明；用 `Button` 会破坏卡片的双行布局。
 - **A/B 输出 / 评审面板**：`.cs-compareCard`、`.cs-judgePanel` 展示模型输出与评分，不是卡面基元 `Card` 的 shadow 规格。
 - **应用外壳导航 / 品牌 / toast**：侧栏 `cs-brand`、`cs-navItem` 与 toast 是 shell 级专属元素；只保留现有样式，不升级为通用 Button。加载错误里的重试按钮使用 kit `Button`。
-- **创作工作台侧栏与主对话**：`.cs-createWorkspace`、`.cs-createRail`、`.cs-railNavItem`、`.cs-briefQueue`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer` 是创作页专属组合布局（v0.11.0，v0.12.0 起主区是主 Bot 对话与唯一 composer）。侧栏导航项是 `aria-current` 的导航按钮（类似 shell nav 的领域语义），卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
+- **创作工作台侧栏与主对话**：`.cs-createWorkspace`、`.cs-createRail`、`.cs-railNavItem`、`.cs-briefQueue`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer` 是创作页专属组合布局（v0.11.0，v0.12.0 起主区是主 Bot 对话与唯一 composer；v0.12.1 增加空态 `.cs-mainChatWelcome`、起始 composer `.cs-chatComposer--start` 与无边框 `.cs-mainChatLog--status`，空态不渲染 log）。侧栏导航项是 `aria-current` 的导航按钮（类似 shell nav 的领域语义），卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
 
 当某段页面 JSX 同时满足「跨页面使用 + 有独立交互语义 + 可以只靠现有 token 表达」时，就把它从页面提升进 UI kit，并同步本文与测试。
 

@@ -4914,6 +4914,9 @@
             const element = chatLogRef.current;
             if (element) element.scrollTop = element.scrollHeight;
           }, [chat.messages.length, chat.phase, chat.running]);
+          const chatWelcome = !chat.messages.length && (chat.phase === "idle" || chat.phase === "ready" || chat.phase === "unavailable");
+          const chatIsEmpty = chatWelcome && !chat.running && !chat.sessionError;
+          const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running || Boolean(chat.sessionError) || chat.phase === "loading" || chat.phase === "error" || chat.phase === "unavailable";
           const jobs = snapshot.jobs ?? [];
           const approvals = snapshot.approvals ?? [];
           const pendingApprovals = approvals.filter((approval) => approval.status === "pending");
@@ -5186,51 +5189,60 @@
                         ) : null
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { ref: chatLogRef, className: "cs-mainChatLog", role: "log", "aria-live": "polite", "aria-label": "\u4E3B Bot \u6D88\u606F", children: [
-                      chat.phase === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainChatState", role: "status", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 16 }),
-                        " \u6B63\u5728\u8BFB\u53D6\u4E3B Bot \u5BF9\u8BDD\u2026"
-                      ] }) : null,
-                      chat.phase === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Notice, { tone: "info", icon: "info", children: "\u5F53\u524D\u73AF\u5883\u6682\u65F6\u65E0\u6CD5\u5728\u9875\u9762\u91CC\u8BFB\u53D6\u4E3B Bot \u5BF9\u8BDD\uFF1B\u53D1\u9001\u4ECD\u4F1A\u8FDB\u5165\u540C\u4E00\u4E2A\u4E3B Bot \u4F1A\u8BDD\u3002" }) : null,
-                      chat.phase === "error" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                        Notice,
-                        {
-                          tone: "warning",
-                          icon: "alert",
-                          action: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", icon: "refresh", onClick: chat.retry, children: "\u91CD\u65B0\u8BFB\u53D6" }),
-                          children: chat.error || "\u8BFB\u53D6\u4E3B Bot \u5BF9\u8BDD\u5931\u8D25\u3002"
-                        }
-                      ) : null,
-                      chat.phase === "ready" && chat.hasMore ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainChatOlder", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "quiet", size: "sm", loading: chat.loadingOlder, loadingLabel: "\u52A0\u8F7D\u4E2D\u2026", onClick: chat.loadOlder, children: "\u52A0\u8F7D\u66F4\u65E9\u6D88\u606F" }) }) : null,
-                      !chat.messages.length && (chat.phase === "idle" || chat.phase === "ready" || chat.phase === "unavailable") ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainChatWelcome", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainHeroIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "sparkle", size: 20 }) }),
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainChatWelcomeTitle", children: "\u8BF4\u8BF4\u4F60\u60F3\u521B\u4F5C\u4EC0\u4E48" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { children: "\u4E3B Bot \u4F1A\u5E2E\u4F60\u9009\u62E9\u5408\u9002\u7684 Bot \u548C\u5E73\u53F0\u3001\u8D77\u8349\u4EFB\u52A1\u4E66\uFF1B\u9700\u8981\u65F6\u4F60\u4E5F\u53EF\u4EE5\u5728\u4E0B\u65B9\u4EB2\u81EA\u6307\u5B9A\u3002" })
-                      ] }) : null,
-                      chat.messages.map((message) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
-                        "article",
-                        {
-                          className: `cs-chatMsg cs-chatMsg--${message.role}`,
-                          "aria-label": message.role === "user" ? "\u4F60\u7684\u6D88\u606F" : "\u4E3B Bot \u7684\u56DE\u590D",
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-chatRole", children: message.role === "user" ? "\u4F60" : "\u4E3B Bot" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-chatBubble", children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-chatText", children: message.text }),
-                              message.attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-chatFiles", "aria-label": "\u6D88\u606F\u4E2D\u7684\u9644\u4EF6", children: message.attachments.map((attachment, index) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-briefFile", children: [
-                                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: attachment.kind === "image" ? "image" : "file", size: 13 }),
-                                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: attachment.name })
-                              ] }, `${message.key}-${index}`)) }) : null
-                            ] })
-                          ]
-                        },
-                        message.key
-                      )),
-                      chat.running ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainChatState", role: "status", "aria-live": "polite", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 14 }),
-                        " \u4E3B Bot \u6B63\u5728\u5904\u7406\u2026"
-                      ] }) : null,
-                      chat.sessionError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Notice, { tone: "warning", icon: "alert", children: chat.sessionError }) : null
-                    ] }),
+                    showChatLog ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                      "div",
+                      {
+                        ref: chatLogRef,
+                        className: `cs-mainChatLog${chat.messages.length ? "" : " cs-mainChatLog--status"}`,
+                        role: "log",
+                        "aria-live": "polite",
+                        "aria-label": "\u4E3B Bot \u6D88\u606F",
+                        children: [
+                          chat.phase === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainChatState", role: "status", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 16 }),
+                            " \u6B63\u5728\u8BFB\u53D6\u4E3B Bot \u5BF9\u8BDD\u2026"
+                          ] }) : null,
+                          chat.phase === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Notice, { tone: "info", icon: "info", children: "\u5F53\u524D\u73AF\u5883\u6682\u65F6\u65E0\u6CD5\u5728\u9875\u9762\u91CC\u8BFB\u53D6\u4E3B Bot \u5BF9\u8BDD\uFF1B\u53D1\u9001\u4ECD\u4F1A\u8FDB\u5165\u540C\u4E00\u4E2A\u4E3B Bot \u4F1A\u8BDD\u3002" }) : null,
+                          chat.phase === "error" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                            Notice,
+                            {
+                              tone: "warning",
+                              icon: "alert",
+                              action: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", icon: "refresh", onClick: chat.retry, children: "\u91CD\u65B0\u8BFB\u53D6" }),
+                              children: chat.error || "\u8BFB\u53D6\u4E3B Bot \u5BF9\u8BDD\u5931\u8D25\u3002"
+                            }
+                          ) : null,
+                          chat.phase === "ready" && chat.hasMore ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainChatOlder", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "quiet", size: "sm", loading: chat.loadingOlder, loadingLabel: "\u52A0\u8F7D\u4E2D\u2026", onClick: chat.loadOlder, children: "\u52A0\u8F7D\u66F4\u65E9\u6D88\u606F" }) }) : null,
+                          chat.messages.map((message) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                            "article",
+                            {
+                              className: `cs-chatMsg cs-chatMsg--${message.role}`,
+                              "aria-label": message.role === "user" ? "\u4F60\u7684\u6D88\u606F" : "\u4E3B Bot \u7684\u56DE\u590D",
+                              children: [
+                                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-chatRole", children: message.role === "user" ? "\u4F60" : "\u4E3B Bot" }),
+                                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-chatBubble", children: [
+                                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-chatText", children: message.text }),
+                                  message.attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-chatFiles", "aria-label": "\u6D88\u606F\u4E2D\u7684\u9644\u4EF6", children: message.attachments.map((attachment, index) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-briefFile", children: [
+                                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: attachment.kind === "image" ? "image" : "file", size: 13 }),
+                                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: attachment.name })
+                                  ] }, `${message.key}-${index}`)) }) : null
+                                ] })
+                              ]
+                            },
+                            message.key
+                          )),
+                          chat.running ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainChatState", role: "status", "aria-live": "polite", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 14 }),
+                            " \u4E3B Bot \u6B63\u5728\u5904\u7406\u2026"
+                          ] }) : null,
+                          chat.sessionError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Notice, { tone: "warning", icon: "alert", children: chat.sessionError }) : null
+                        ]
+                      }
+                    ) : null,
+                    chatWelcome ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainChatWelcome", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainChatWelcomeTitle", children: "\u8BF4\u8BF4\u4F60\u60F3\u521B\u4F5C\u4EC0\u4E48" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { children: "\u76F4\u63A5\u544A\u8BC9\u4E3B Bot \u5C31\u597D\uFF1BBot \u548C\u5E73\u53F0\u4E0D\u7528\u5148\u9009\uFF0C\u4E3B Bot \u4F1A\u5224\u65AD\u6216\u5148\u95EE\u4F60\u3002" })
+                    ] }) : null,
                     waiting ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-waitingStrip", role: "status", children: [
                       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-waitingIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "flow", size: 16 }) }),
                       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-waitingText", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-waitingTitle", children: [
@@ -5242,165 +5254,173 @@
                         void onOpenSession(waiting.briefSessionId);
                       }, disabled: busy, children: "\u67E5\u770B\u4F1A\u8BDD" })
                     ] }) : null,
-                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("form", { className: "cs-composer cs-chatComposer", onSubmit: sendMainMessage, "aria-label": "\u4E3B Bot \u6D88\u606F\u8F93\u5165", children: [
-                      draftAttachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-composerTop", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerNote", children: "\u9644\u4EF6\u4F1A\u968F\u672C\u6BB5\u5BF9\u8BDD\u4EA4\u7ED9\u4E3B Bot\uFF0C\u5E76\u5728\u4E0B\u4E00\u4EFD\u4EFB\u52A1\u4E66\u4E2D\u4F7F\u7528\u3002" }) }) : null,
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("label", { className: "cs-srOnly", htmlFor: "cs-creation-idea", children: "\u7ED9\u4E3B Bot \u7684\u6D88\u606F" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                        TextArea,
-                        {
-                          id: "cs-creation-idea",
-                          className: "cs-composerInput",
-                          value: idea,
-                          disabled: composerLocked,
-                          onChange: (event) => setIdea(event.target.value),
-                          onKeyDown: (event) => {
-                            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                              event.preventDefault();
-                              void sendMainMessage();
-                            }
-                          },
-                          placeholder: "\u7ED9\u4E3B Bot \u53D1\u6D88\u606F\uFF0C\u804A\u804A\u4F60\u60F3\u521B\u4F5C\u4EC0\u4E48\u2026",
-                          "aria-label": "\u7ED9\u4E3B Bot \u53D1\u6D88\u606F",
-                          maxLength: 8e3,
-                          rows: 3
-                        }
-                      ),
-                      draftAttachments.length || uploading || attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerAttachments", children: [
-                        draftAttachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-attachmentList", "aria-label": "\u5DF2\u6DFB\u52A0\u9644\u4EF6", children: draftAttachments.map((attachment) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentChip", title: `${attachment.name} \xB7 ${attachmentMeta(attachment)}`, children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: attachmentIcon(attachment), size: 14 }) }),
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentText", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentName", children: attachment.name }),
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentMeta", children: attachmentMeta(attachment) })
-                          ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                      "form",
+                      {
+                        className: `cs-composer cs-chatComposer${chatIsEmpty ? " cs-chatComposer--start" : ""}`,
+                        onSubmit: sendMainMessage,
+                        "aria-label": "\u4E3B Bot \u6D88\u606F\u8F93\u5165",
+                        children: [
+                          draftAttachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-composerTop", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerNote", children: "\u9644\u4EF6\u4F1A\u968F\u672C\u6BB5\u5BF9\u8BDD\u4EA4\u7ED9\u4E3B Bot\uFF0C\u5E76\u5728\u4E0B\u4E00\u4EFD\u4EFB\u52A1\u4E66\u4E2D\u4F7F\u7528\u3002" }) }) : null,
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("label", { className: "cs-srOnly", htmlFor: "cs-creation-idea", children: "\u7ED9\u4E3B Bot \u7684\u6D88\u606F" }),
                           /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                            IconButton,
+                            TextArea,
                             {
-                              icon: "close",
-                              iconSize: 12,
-                              label: `\u79FB\u9664\u9644\u4EF6 ${attachment.name}`,
-                              title: "\u79FB\u9664\u9644\u4EF6",
-                              className: "cs-attachmentRemove",
-                              onClick: () => {
-                                void removeAttachment(attachment);
-                              },
-                              disabled: composerLocked
-                            }
-                          )
-                        ] }, attachment.id)) }) : null,
-                        uploading ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentUploading", role: "status", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 13 }),
-                          " \u6B63\u5728\u6DFB\u52A0\u9644\u4EF6\u2026"
-                        ] }) : null,
-                        attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(InlineError, { children: attachmentError }) : null
-                      ] }) : null,
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerBar", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerControls", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("label", { className: "cs-composerField", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-composerLabel", children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "role", size: 13 }),
-                              " \u6307\u5B9A Bot\uFF08\u53EF\u9009\uFF09"
-                            ] }),
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
-                              Select,
-                              {
-                                className: "cs-composerSelect",
-                                "aria-label": "\u6307\u5B9A Bot\uFF08\u53EF\u9009\uFF09",
-                                value: roleId,
-                                onChange: (event) => setRoleId(event.target.value),
-                                disabled: composerLocked || !roles.length,
-                                children: [
-                                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: "", children: "\u7531\u4E3B Bot \u9009\u62E9" }),
-                                  roles.map((item) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: item.id, children: item.name }, item.id))
-                                ]
-                              }
-                            )
-                          ] }),
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerField", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-composerLabel", children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "platform", size: 13 }),
-                              " \u6307\u5B9A\u5E73\u53F0\uFF08\u53EF\u9009\uFF09"
-                            ] }),
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-channelPicker", role: "group", "aria-label": "\u6307\u5B9A\u5E73\u53F0\uFF08\u53EF\u9009\uFF09", children: channels.map((channel) => {
-                              const active = selectedChannelIds.includes(channel.id);
-                              return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
-                                "button",
-                                {
-                                  type: "button",
-                                  className: `cs-channelPick${active ? " cs-channelPick--active" : ""}`,
-                                  style: { "--cs-tone": channel.color },
-                                  "aria-pressed": active,
-                                  onClick: () => toggleChannel(channel.id),
-                                  disabled: composerLocked,
-                                  children: [
-                                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-channelDot" }),
-                                    " ",
-                                    channel.name
-                                  ]
-                                },
-                                channel.id
-                              );
-                            }) })
-                          ] }),
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                            Button,
-                            {
-                              className: "cs-attachBtn",
-                              icon: "paperclip",
-                              iconSize: 14,
-                              loading: uploading,
-                              onClick: () => fileInputRef.current?.click(),
-                              disabled: attachDisabled,
-                              "aria-label": "\u6DFB\u52A0\u9644\u4EF6",
-                              title: draftAttachments.length >= MAX_CREATION_ATTACHMENTS ? `\u6700\u591A\u5DF2\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6` : `\u6DFB\u52A0\u56FE\u7247\u6216\u6587\u4EF6\uFF08\u5355\u4E2A\u4E0D\u8D85\u8FC7 ${sizeLabel(MAX_ATTACHMENT_BYTES)}\uFF09`,
-                              children: "\u9644\u4EF6"
-                            }
-                          ),
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                            FileInput,
-                            {
-                              inputRef: fileInputRef,
-                              type: "file",
-                              multiple: true,
-                              label: "\u4E0A\u4F20\u56FE\u7247\u6216\u6587\u4EF6",
+                              id: "cs-creation-idea",
+                              className: "cs-composerInput",
+                              value: idea,
                               disabled: composerLocked,
-                              onChange: (event) => {
-                                const files = Array.from(event.target.files ?? []);
-                                void uploadFiles(files);
-                              }
-                            }
-                          )
-                        ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerActions", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                            Button,
-                            {
-                              variant: "quiet",
-                              className: "cs-draftSave",
-                              onClick: () => {
-                                void clearDraft();
+                              onChange: (event) => setIdea(event.target.value),
+                              onKeyDown: (event) => {
+                                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                                  event.preventDefault();
+                                  void sendMainMessage();
+                                }
                               },
-                              disabled: composerLocked || !idea.trim() && !draftAttachments.length && !roleId && !selectedChannelIds.length,
-                              "aria-label": "\u6E05\u7A7A\u8F93\u5165",
-                              title: "\u6E05\u7A7A\u6D88\u606F\u3001\u5DF2\u9009\u6761\u4EF6\u548C\u9644\u4EF6",
-                              children: "\u6E05\u7A7A"
+                              placeholder: "\u7ED9\u4E3B Bot \u53D1\u6D88\u606F\uFF0C\u804A\u804A\u4F60\u60F3\u521B\u4F5C\u4EC0\u4E48\u2026",
+                              "aria-label": "\u7ED9\u4E3B Bot \u53D1\u6D88\u606F",
+                              maxLength: 8e3,
+                              rows: chatIsEmpty ? 5 : 3
                             }
                           ),
-                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                            Button,
-                            {
-                              type: "submit",
-                              variant: "primary",
-                              icon: "arrowRight",
-                              className: "cs-composerSend",
-                              loading: working,
-                              loadingLabel: "\u53D1\u9001\u4E2D\u2026",
-                              disabled: !canSend,
-                              children: "\u53D1\u9001"
-                            }
-                          )
-                        ] })
-                      ] })
-                    ] })
+                          draftAttachments.length || uploading || attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerAttachments", children: [
+                            draftAttachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-attachmentList", "aria-label": "\u5DF2\u6DFB\u52A0\u9644\u4EF6", children: draftAttachments.map((attachment) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentChip", title: `${attachment.name} \xB7 ${attachmentMeta(attachment)}`, children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: attachmentIcon(attachment), size: 14 }) }),
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentText", children: [
+                                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentName", children: attachment.name }),
+                                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-attachmentMeta", children: attachmentMeta(attachment) })
+                              ] }),
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                                IconButton,
+                                {
+                                  icon: "close",
+                                  iconSize: 12,
+                                  label: `\u79FB\u9664\u9644\u4EF6 ${attachment.name}`,
+                                  title: "\u79FB\u9664\u9644\u4EF6",
+                                  className: "cs-attachmentRemove",
+                                  onClick: () => {
+                                    void removeAttachment(attachment);
+                                  },
+                                  disabled: composerLocked
+                                }
+                              )
+                            ] }, attachment.id)) }) : null,
+                            uploading ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-attachmentUploading", role: "status", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 13 }),
+                              " \u6B63\u5728\u6DFB\u52A0\u9644\u4EF6\u2026"
+                            ] }) : null,
+                            attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(InlineError, { children: attachmentError }) : null
+                          ] }) : null,
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerBar", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerControls", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("label", { className: "cs-composerField", children: [
+                                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-composerLabel", children: [
+                                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "role", size: 13 }),
+                                  " \u6307\u5B9A Bot\uFF08\u53EF\u9009\uFF09"
+                                ] }),
+                                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                                  Select,
+                                  {
+                                    className: "cs-composerSelect",
+                                    "aria-label": "\u6307\u5B9A Bot\uFF08\u53EF\u9009\uFF09",
+                                    value: roleId,
+                                    onChange: (event) => setRoleId(event.target.value),
+                                    disabled: composerLocked || !roles.length,
+                                    children: [
+                                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: "", children: "\u7531\u4E3B Bot \u9009\u62E9" }),
+                                      roles.map((item) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: item.id, children: item.name }, item.id))
+                                    ]
+                                  }
+                                )
+                              ] }),
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerField", children: [
+                                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-composerLabel", children: [
+                                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "platform", size: 13 }),
+                                  " \u6307\u5B9A\u5E73\u53F0\uFF08\u53EF\u9009\uFF09"
+                                ] }),
+                                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-channelPicker", role: "group", "aria-label": "\u6307\u5B9A\u5E73\u53F0\uFF08\u53EF\u9009\uFF09", children: channels.map((channel) => {
+                                  const active = selectedChannelIds.includes(channel.id);
+                                  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                                    "button",
+                                    {
+                                      type: "button",
+                                      className: `cs-channelPick${active ? " cs-channelPick--active" : ""}`,
+                                      style: { "--cs-tone": channel.color },
+                                      "aria-pressed": active,
+                                      onClick: () => toggleChannel(channel.id),
+                                      disabled: composerLocked,
+                                      children: [
+                                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-channelDot" }),
+                                        " ",
+                                        channel.name
+                                      ]
+                                    },
+                                    channel.id
+                                  );
+                                }) })
+                              ] }),
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                                Button,
+                                {
+                                  className: "cs-attachBtn",
+                                  icon: "paperclip",
+                                  iconSize: 14,
+                                  loading: uploading,
+                                  onClick: () => fileInputRef.current?.click(),
+                                  disabled: attachDisabled,
+                                  "aria-label": "\u6DFB\u52A0\u9644\u4EF6",
+                                  title: draftAttachments.length >= MAX_CREATION_ATTACHMENTS ? `\u6700\u591A\u5DF2\u6DFB\u52A0 ${MAX_CREATION_ATTACHMENTS} \u4E2A\u9644\u4EF6` : `\u6DFB\u52A0\u56FE\u7247\u6216\u6587\u4EF6\uFF08\u5355\u4E2A\u4E0D\u8D85\u8FC7 ${sizeLabel(MAX_ATTACHMENT_BYTES)}\uFF09`,
+                                  children: "\u9644\u4EF6"
+                                }
+                              ),
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                                FileInput,
+                                {
+                                  inputRef: fileInputRef,
+                                  type: "file",
+                                  multiple: true,
+                                  label: "\u4E0A\u4F20\u56FE\u7247\u6216\u6587\u4EF6",
+                                  disabled: composerLocked,
+                                  onChange: (event) => {
+                                    const files = Array.from(event.target.files ?? []);
+                                    void uploadFiles(files);
+                                  }
+                                }
+                              )
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerActions", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                                Button,
+                                {
+                                  variant: "quiet",
+                                  className: "cs-draftSave",
+                                  onClick: () => {
+                                    void clearDraft();
+                                  },
+                                  disabled: composerLocked || !idea.trim() && !draftAttachments.length && !roleId && !selectedChannelIds.length,
+                                  "aria-label": "\u6E05\u7A7A\u8F93\u5165",
+                                  title: "\u6E05\u7A7A\u6D88\u606F\u3001\u5DF2\u9009\u6761\u4EF6\u548C\u9644\u4EF6",
+                                  children: "\u6E05\u7A7A"
+                                }
+                              ),
+                              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                                Button,
+                                {
+                                  type: "submit",
+                                  variant: "primary",
+                                  icon: "arrowRight",
+                                  className: "cs-composerSend",
+                                  loading: working,
+                                  loadingLabel: "\u53D1\u9001\u4E2D\u2026",
+                                  disabled: !canSend,
+                                  children: "\u53D1\u9001"
+                                }
+                              )
+                            ] })
+                          ] })
+                        ]
+                      }
+                    )
                   ] })
                 ] }) : null,
                 workspaceView === "approvals" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "cs-workspaceView", "aria-label": "\u5F85\u786E\u8BA4", children: [
@@ -9860,11 +9880,10 @@
       .cs-shell .cs-mainChatSub { margin-top: 2px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
       .cs-shell .cs-mainChatHeadActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
       .cs-shell .cs-mainChatModel { max-width: 270px; margin-right: 6px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-      .cs-shell .cs-mainChatLog { display: flex; flex-direction: column; gap: 16px; height: min(34vh, 340px); min-height: 220px; padding: 20px 22px; overflow-y: auto; border: 1px solid var(--cs-border); border-radius: 16px; background: color-mix(in srgb, var(--cs-surface) 46%, transparent); box-shadow: var(--cs-shadow-soft); scrollbar-gutter: stable; }
-      .cs-shell .cs-mainChatWelcome { display: flex; flex-direction: column; align-items: center; max-width: 430px; margin: auto; padding: 14px 0; text-align: center; }
-      .cs-shell .cs-mainChatWelcome .cs-mainHeroIcon { width: 44px; height: 44px; margin-bottom: 12px; border-radius: 13px; }
-      .cs-shell .cs-mainChatWelcomeTitle { font-family: var(--cs-font-display); font-size: 22px; line-height: 1.35; letter-spacing: -.005em; }
-      .cs-shell .cs-mainChatWelcome p { margin: 7px 0 0; color: var(--cs-muted); font-size: 12.5px; line-height: 1.7; }
+      .cs-shell .cs-mainChatLog { display: flex; flex-direction: column; gap: 16px; max-height: min(34vh, 340px); min-height: 0; padding: 18px 22px; overflow-y: auto; border: 1px solid var(--cs-border); border-radius: 16px; background: color-mix(in srgb, var(--cs-surface) 46%, transparent); box-shadow: var(--cs-shadow-soft); scrollbar-gutter: stable; }
+      .cs-shell .cs-mainChatWelcome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 2px 2px 0; text-align: left; }
+      .cs-shell .cs-mainChatWelcomeTitle { font-family: var(--cs-font-display); font-size: 18px; line-height: 1.4; letter-spacing: -.005em; }
+      .cs-shell .cs-mainChatWelcome p { margin: 0; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
       .cs-shell .cs-mainChatState { display: flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
       .cs-shell .cs-mainChatOlder { display: flex; justify-content: center; }
       .cs-shell .cs-chatMsg { display: flex; flex-direction: column; gap: 5px; max-width: min(88%, 720px); }
@@ -9878,6 +9897,7 @@
       .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
       .cs-shell .cs-chatComposer { margin-top: 0; }
       .cs-shell .cs-chatComposer .cs-composerInput { min-height: 76px; }
+      .cs-shell .cs-chatComposer--start .cs-composerInput { min-height: 132px; font-size: 17px; }
       .cs-shell .cs-chatComposer .cs-composerTop { margin-bottom: 8px; }
       .cs-shell .cs-chatComposer .cs-composerNote { margin-top: 0; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
 
@@ -9895,9 +9915,10 @@
       @media (max-width: 760px) {
         .cs-shell .cs-mainChatHeadActions { justify-content: flex-start; width: 100%; }
         .cs-shell .cs-mainChatModel { flex: 1 1 100%; margin-right: 0; }
-        .cs-shell .cs-mainChatLog { height: auto; max-height: 42vh; min-height: 220px; padding: 16px; }
+        .cs-shell .cs-mainChatLog { max-height: 42vh; padding: 16px; }
         .cs-shell .cs-chatMsg { max-width: 94%; }
       }
+      .cs-shell .cs-mainChatLog--status { max-height: none; min-height: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: auto; }
       @media (prefers-reduced-motion: reduce) {
         .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
       }

@@ -223,6 +223,24 @@ describe('CreatePage retained main Bot conversation', () => {
     expect(releaseRejected).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the empty conversation compact and the start composer prominent until messages arrive', async () => {
+    const chat = chatBinding();
+    renderChat({ retainSession: () => ({ ready: Promise.resolve(chat.binding), release: vi.fn() }) });
+    expect(await screen.findByText('说说你想创作什么')).toBeTruthy();
+    // No inert, full-height log card before there is anything to read.
+    expect(screen.queryByRole('log')).toBeNull();
+    const input = screen.getByRole('textbox', { name: '给主 Bot 发消息' });
+    expect(input.getAttribute('rows')).toBe('5');
+    expect(screen.getByRole('form', { name: '主 Bot 消息输入' }).className).toContain('cs-chatComposer--start');
+
+    chat.pushEntry(userEvent('做一篇小红书图文'));
+    expect(await screen.findByText('做一篇小红书图文')).toBeTruthy();
+    expect(screen.getByRole('log', { name: '主 Bot 消息' })).toBeTruthy();
+    expect(screen.queryByText('说说你想创作什么')).toBeNull();
+    expect(input.getAttribute('rows')).toBe('3');
+    expect(screen.getByRole('form', { name: '主 Bot 消息输入' }).className).not.toContain('cs-chatComposer--start');
+  });
+
   it('shows an unavailable-session notice only when a main session exists and no client bridge is present', async () => {
     const snapshot = mainSnapshot();
     const runAction = vi.fn(async () => ({ snapshot, result: {} }));

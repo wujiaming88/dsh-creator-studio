@@ -200,9 +200,11 @@ describe('client resilience · create races and failures', () => {
     const runAction = vi.fn().mockReturnValueOnce(failure.promise);
     render(<C.CreatePage snapshot={snapshot} runAction={runAction} onOpenSession={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /^创作记录/ }));
-    fireEvent.click(screen.getByRole('button', { name: /已归档/ }));
-    fireEvent.click(screen.getByRole('button', { name: '删除记录：已归档创作' }));
+    fireEvent.click(screen.getByRole('button', { name: /^工作台/ }));
+    const workbench = screen.getByRole('dialog', { name: '工作台' });
+    fireEvent.click(within(workbench).getByRole('button', { name: /^创作记录/ }));
+    fireEvent.click(within(workbench).getByRole('button', { name: /已归档/ }));
+    fireEvent.click(within(workbench).getByRole('button', { name: '删除记录：已归档创作' }));
     const dialog = screen.getByRole('dialog', { name: '删除创作记录' });
     fireEvent.click(within(dialog).getByRole('button', { name: '删除记录' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.delete', { creationId: 'creation_1' }, '创作记录已删除。'));
@@ -216,8 +218,10 @@ describe('client resilience · create races and failures', () => {
     const snapshot = uiSnapshot();
     addCreation(snapshot, { brief: uiBrief({ title: '当前创作' }), executionSessionId: 'exec-1' });
     render(<C.CreatePage snapshot={snapshot} runAction={vi.fn()} onOpenSession={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /^创作记录/ }));
-    fireEvent.click(screen.getByRole('button', { name: /已归档/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^工作台/ }));
+    const workbench = screen.getByRole('dialog', { name: '工作台' });
+    fireEvent.click(within(workbench).getByRole('button', { name: /^创作记录/ }));
+    fireEvent.click(within(workbench).getByRole('button', { name: /已归档/ }));
     expect(screen.getByText('没有已归档的创作。')).toBeTruthy();
   });
 });

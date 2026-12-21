@@ -1,6 +1,6 @@
-# 主 Bot 总控与长期记忆（v0.12.0 起主区即主对话）
+# 主 Bot 总控与长期记忆（v0.13.0 起全高会话 + 按需工作台）
 
-> 本文是 v0.10.0 的实现与验收基线，并按 v0.11.0 / v0.12.0 更新入口与页面。**主 Bot 总控、领域 Bot 执行；执行任务与发布 Skill 必须由用户在雕龙阁页面上的确认卡批准。** 自 v0.11.0 起主 Bot 不再占独立一级导航或页面，v0.12.0 起创作页主区直接就是主 Bot 的真实对话，底部唯一 composer 发送 `main.chat`；可选指定 Bot / 平台默认不选。v0.12.1 起空态不再显示无消息的大对话卡片，只保留紧凑欢迎提示和更大的起始 composer；有历史消息时 log 才自适应出现。待确认、任务和长期记忆入口都在创作页右侧「创作工作台」侧栏与主区聚焦视图中，模型入口在对话标题旁。长期记忆自 v0.10.0 起完全交给官方 MemOS 本地插件；雕龙阁不维护第二套记忆。
+> 本文是 v0.10.0 的实现与验收基线，并按 v0.11.0 / v0.12.0 / v0.13.0 更新入口与页面。**主 Bot 总控、领域 Bot 执行；执行任务与发布 Skill 必须由用户在雕龙阁页面上的确认卡批准。** 自 v0.11.0 起主 Bot 不再占独立一级导航或页面，v0.12.0 起创作页主区直接就是主 Bot 的真实对话，底部唯一 composer 发送 `main.chat`；可选指定 Bot / 平台默认不选。v0.13.0 按用户反馈把创作页改成全宽全高会话：删除右侧 292px 常驻「创作工作台」、欢迎 / 说明文案与顶部 pending Notice，助手回复由安全 Markdown 渲染，待确认、任务、创作记录与长期记忆收进顶栏「工作台」打开的按需 Drawer；空态不再渲染 log，唯一 composer 在剩余高度中居中。模型入口在顶栏。长期记忆自 v0.10.0 起完全交给官方 MemOS 本地插件；雕龙阁不维护第二套记忆。
 
 ## 1. 闭环与边界
 
@@ -107,15 +107,15 @@ Host 还必须对以下输入做确定性校验：必填文本、合法 id、卡
 ## 6. 页面
 
 - 一级导航只保留「创作 / Bot / Skill / 平台」四项，默认进入「创作」；不再有独立「主 Bot」导航或页面。旧页面的能力与两段式创作不变。
-- 创作页主区直接是主 Bot 对话 + 唯一 composer；右侧是 292px「创作工作台」侧栏（界面在 <=1040px 收成页头下横向入口条）：
-  1. **主 Bot 对话**：读取 `mainBot.sessionId` 对应的 DSH 原生会话；客户端通过 `mainChatAccess.retainSession`（`waitForNativeSession` 后 `sessions.retain`）订阅 `eventSource` 与 `session`，以 `phase / messages / hasMore / running / error / sessionError` 呈现。首条加载 / 无可读权限 / 列表未就绪 / 会话错误都有独立状态与「重新读取」；只渲染 user / assistant 的可见文本，隐藏内部 greeting 前缀与纯 reasoning / tool-call。发送调用 `main.chat`，成功后清空输入与 Bot / 平台选择并保留待用附件；不自动 `openSession`。标题旁是「模型」（`MainModelModal`）与「在 DSH 中打开」（`uiWorkspace.openSession`）。
-  2. **唯一 composer**：textarea 是唯一文本输入；「指定 Bot（可选）」「指定平台（可选）」默认不选、可随时取消，只有主动选择时在文本前加 `【本次指定】`。附件通过 composer 上传并随 `main.chat` 发送；`清空输入` 清文本 / 选择 / 附件。不再有「开始 / 继续对话」总控卡、第二个「生成任务书」提交按钮或保存文字草稿。
-  3. **待确认**：主区聚焦队列，先展示主 Bot 授权卡的标题 / 对象 / 来源 / 时间 / 摘要与确认 / 拒绝按钮，再展示直接创作产生的待确认任务书及「审阅任务书」；无 pending 时短空态；旧卡不可操作。全局「创作」徽标与侧栏「待确认」计数都取两者之和。审阅任务书时顶部是「返回对话」，不是第二个 composer。
-  4. **任务**：主区聚焦视图，复用 `MainJobList`：任务类型、领域 Bot / Skill、状态、最近摘要 / 错误、时间、打开工作会话入口；A/B 成功可查看结果。
-  5. **创作记录**：主区聚焦视图，保留当前 / 已归档 / 全部筛选与审阅、复用、归档、恢复、删除等生命周期动作；不再常驻 composer 下方。
-  6. **长期记忆**：侧栏底部只显示官方自动管理说明 + 「打开 MemOS Viewer」链接（`http://127.0.0.1:18801`）；没有候选审核、启停、编辑、导入导出、搜索框。
+- 创作页主区直接是全宽全高的主 Bot 对话 + 唯一 composer；没有常驻工作台（`.cs-createRail` / `.cs-createWorkspace` 已删除）。顶栏左侧是「创作 · 主 Bot」，右侧是「工作台」（有 pending 时 `.cs-topCount` + `aria-label="工作台，N 项待确认"`）、「模型」与「在 DSH 中打开」：
+  1. **主 Bot 对话**：读取 `mainBot.sessionId` 对应的 DSH 原生会话；客户端通过 `mainChatAccess.retainSession`（`waitForNativeSession` 后 `sessions.retain`）订阅 `eventSource` 与 `session`，以 `phase / messages / hasMore / running / error / sessionError` 呈现。`.cs-mainChatLog` 填满剩余高度并独立滚动（`.cs-chatStream` 最大 1100px），`.cs-mainChat--empty` 在无消息且非状态提示时不渲染 log 或欢迎句，只把起始 composer 垂直居中。首条加载 / 无可读权限 / 列表未就绪 / 会话错误都有独立状态与「重新读取」；只渲染 user / assistant 的可见文本，隐藏内部 greeting 前缀与纯 reasoning / tool-call。助手消息无气泡、最大 960px，用 `Markdown`（`src/client/markdown.ts` typed AST → React 元素）安全呈现标题 / 列表 / 表格 / 代码 / 链接等；用户消息靠右轻气泡。发送调用 `main.chat`，成功后清空输入与 Bot / 平台选择并保留待用附件；不自动 `openSession`。顶栏「模型」打开 `MainModelModal`，「在 DSH 中打开」调 `uiWorkspace.openSession`。
+  2. **唯一 composer**：textarea 是唯一文本输入；「指定 Bot（可选）」「指定平台（可选）」只作为控件的 a11y 名称、没有可见字段标签，默认不选、可随时取消，只有主动选择时在文本前加 `【本次指定】`。附件通过 composer 上传并随 `main.chat` 发送；`清空输入` 清文本 / 选择 / 附件。空态 rows=5 / `.cs-chatComposer--start`，历史态 rows=2；没有欢迎说明、附件说明、开始 / 继续对话总控卡、第二个「生成任务书」提交按钮或保存文字草稿。
+  3. **工作台 · 待确认**：顶栏「工作台」打开 Radix Dialog 的右侧 `Drawer`（460px sheet，Esc / 遮罩 / 关闭按钮关闭并把焦点归还），默认打开首个非空分区；待确认分区先展示 `decisionNote` 与主 Bot 授权卡的标题 / 对象 / 来源 / 时间 / 摘要及确认 / 拒绝，再展示直接创作产生的待确认任务书及「审阅任务书」；无 pending 时短空态；旧卡不可操作。关闭抽屉后由「审阅任务书」进入全宽 `BriefReview`（顶部「返回对话」，不是第二个 composer）。全局「创作」徽标与「工作台」计数都取主 Bot 授权卡 + 待确认任务书之和。
+  4. **工作台 · 任务**：复用 `MainJobList`：任务类型、领域 Bot / Skill、状态、最近摘要 / 错误、时间、打开工作会话入口；A/B 成功可查看结果；无任务时短空态。
+  5. **工作台 · 创作记录**：复用当前 / 已归档 / 全部筛选与审阅、复用为对话输入、归档、恢复、删除等生命周期动作；复用会关闭抽屉并载入 / 聚焦 composer；不再常驻 composer 下方。
+  6. **长期记忆**：抽屉 footer 只显示「长期记忆」+ 「MemOS Viewer」链接（`http://127.0.0.1:18801`）；不再显示管理说明段落，也没有候选审核、启停、编辑、导入导出、搜索框。
 - 页面通过 snapshot / action 获取 Studio 状态，并复用现有 DSH 原生会话订阅显示主 Bot 消息（没有自建第二套 Agent 循环 / 轮询）。打开工作会话仍用 `uiWorkspace.openSession`。原 `MainPage` 仅保留为主 Bot 可复用片段与历史单元测试，不作为独立导航页面渲染。
-- 真实截图只裁雕龙阁区域，v0.12.1 当前证据登记 `docs/screenshots/v0121-manifest.json` 与 `docs/UI-ACCEPTANCE.md`；v0.12.0 的 `v012-manifest.json` 与 v011 / v010 / v09 / v08 / v06 为历史基线；不提交真实用户侧栏 / 私聊内容。
+- 真实截图只裁雕龙阁区域，v0.13.0 当前证据登记 `docs/screenshots/v013-manifest.json` 与 `docs/UI-ACCEPTANCE.md`；v0.12.1 的 `v0121-manifest.json`、v0.12.0 的 `v012-manifest.json` 与 v011 / v010 / v09 / v08 / v06 为历史基线；不提交真实用户侧栏 / 私聊内容。
 
 ## 7. 实现与验证顺序
 

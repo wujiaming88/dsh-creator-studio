@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import { addCreation, uiBrief, uiSnapshot, UI_NOW } from './client-support';
 
@@ -16,13 +16,25 @@ function setup(snapshot = uiSnapshot()) {
   return { snapshot, runAction, onOpenSession, view };
 }
 
+function workbench() {
+  return screen.getByRole('dialog', { name: '工作台' });
+}
+
+function openWorkbench(tab?: '待确认' | '任务' | '创作记录') {
+  fireEvent.click(screen.getByRole('button', { name: /^工作台/ }));
+  if (tab) {
+    fireEvent.click(within(workbench()).getByRole('button', { name: new RegExp(`^${tab}(?: \\d+)?$`) }));
+  }
+  return workbench();
+}
+
 function openRecords() {
-  fireEvent.click(screen.getByRole('button', { name: /^创作记录(?: \d+)?$/ }));
+  openWorkbench('创作记录');
 }
 
 function openPendingReview() {
-  fireEvent.click(screen.getByRole('button', { name: /^待确认(?: \d+)?$/ }));
-  fireEvent.click(screen.getAllByRole('button', { name: '审阅任务书' })[0]);
+  const dialog = openWorkbench('待确认');
+  fireEvent.click(within(dialog).getAllByRole('button', { name: '审阅任务书' })[0]);
 }
 
 describe('CreatePage main Bot composer', () => {
@@ -31,22 +43,24 @@ describe('CreatePage main Bot composer', () => {
     addCreation(snapshot, { brief: uiBrief({ title: '待确认的版式测试任务书' }) });
     setup(snapshot);
 
-    // The composer owns the first screen even when a brief is waiting; the rail surfaces the pending work.
+    // The conversation owns the first screen even when a brief is waiting; the
+    // workbench stays closed and surfaces pending work via its top-bar count.
     expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
     expect(screen.queryByLabelText('任务书标题')).toBeNull();
-    expect(screen.getByRole('button', { name: '对话' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('button', { name: '待确认 1' })).toBeTruthy();
-    expect(screen.getByText('有 1 项等待你确认。')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: '工作台' })).toBeNull();
+    expect(screen.getByRole('button', { name: '工作台，1 项待确认' })).toBeTruthy();
+    expect(screen.queryByText('有 1 项等待你确认。')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '还没写完的新想法' } });
     openPendingReview();
     expect((screen.getByLabelText('任务书标题') as HTMLInputElement).value).toBe('待确认的版式测试任务书');
     expect(screen.queryByLabelText('给主 Bot 发消息')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '工作台' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '对话' }));
+    fireEvent.click(screen.getByRole('button', { name: '返回对话' }));
     expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
-    expect(screen.getByText('指定 Bot（可选）', { selector: '.cs-composerLabel' })).toBeTruthy();
-    expect(screen.getByText('指定平台（可选）', { selector: '.cs-composerLabel' })).toBeTruthy();
+    expect(screen.queryByText('指定 Bot（可选）', { selector: '.cs-composerLabel' })).toBeNull();
+    expect(screen.queryByText('指定平台（可选）', { selector: '.cs-composerLabel' })).toBeNull();
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('还没写完的新想法');
   });
 
@@ -62,7 +76,7 @@ describe('CreatePage main Bot composer', () => {
     expect(screen.queryByText('还没有创作会话')).toBeNull();
     expect(screen.queryByRole('heading', { name: '创作记录' })).toBeNull();
     expect(screen.queryByText('先出任务书')).toBeNull();
-    expect(screen.getByLabelText('给主 Bot 发消息').getAttribute('placeholder')).toBe('给主 Bot 发消息，聊聊你想创作什么…');
+    expect(screen.getByLabelText('给主 Bot 发消息').getAttribute('placeholder')).toBe('给主 Bot 发消息…');
 
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '  我想写一篇关于上下文工程的文章，背景是团队上下文越来越长，希望讲清楚取舍。  ' } });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
@@ -208,16 +222,16 @@ describe('CreatePage main Bot composer', () => {
     expect(creation.brief?.title).toBe('上下文工程不是塞更多材料');
   });
 
-  it('switches between multiple pending briefs from the rail, tabs and the recent list', async () => {
+  it('switches between multiple pending briefs from the workbench tabs and the recent list', async () => {
     const snapshot = uiSnapshot();
     const first = addCreation(snapshot, { index: 1, roleName: '大模型研究', brief: uiBrief({ title: '第一份任务书' }) });
     const second = addCreation(snapshot, { index: 2, roleName: '云原生技术', brief: uiBrief({ title: '第二份任务书' }), channelNames: ['小红书图文'] });
     const scrollIntoView = vi.fn();
     Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
     setup(snapshot);
-    fireEvent.click(screen.getByRole('button', { name: '待确认 2' }));
-    expect(screen.getAllByRole('button', { name: '审阅任务书' })).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole('button', { name: '审阅任务书' })[0]);
+    const dialog = openWorkbench('待确认');
+    expect(within(dialog).getAllByRole('button', { name: '审阅任务书' })).toHaveLength(2);
+    fireEvent.click(within(dialog).getAllByRole('button', { name: '审阅任务书' })[0]);
     expect(screen.getAllByRole('button', { name: '第二份任务书' }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第二份任务书');
     fireEvent.click(screen.getByRole('button', { name: '第一份任务书' }));
@@ -227,7 +241,7 @@ describe('CreatePage main Bot composer', () => {
 
     // Recent rows are newest-first: second, first. Reviewing from the list opens the selected brief.
     openRecords();
-    const reviewButtons = screen.getAllByRole('button', { name: '审阅任务书' });
+    const reviewButtons = within(workbench()).getAllByRole('button', { name: '审阅任务书' });
     fireEvent.click(reviewButtons[1]);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第一份任务书');
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }));
@@ -474,17 +488,16 @@ describe('CreatePage main Bot composer', () => {
     fireEvent.click(screen.getByRole('button', { name: '恢复：旧创作' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.restore', { creationId: 'creation_archived' }, '已恢复。'));
     fireEvent.click(screen.getByRole('button', { name: '删除记录：旧创作' }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('删除创作记录')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: '删除创作记录' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '删除创作记录' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '删除记录：旧创作' }));
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '删除创作记录' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '删除记录：旧创作' }));
     fireEvent.click(screen.getByRole('button', { name: '删除记录' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.delete', { creationId: 'creation_archived' }, '创作记录已删除。'));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '删除创作记录' })).toBeNull());
   });
 
   it('reuses a record into the composer as a new draft', async () => {
@@ -516,13 +529,13 @@ describe('CreatePage main Bot composer', () => {
     runAction.mockResolvedValueOnce(null);
     fireEvent.click(screen.getByRole('button', { name: '复用为对话输入：不能复用的旧想法' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole('button', { name: '对话' }));
+    fireEvent.click(within(workbench()).getByRole('button', { name: '关闭' }));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('');
     runAction.mockResolvedValueOnce({ snapshot, result: {} });
     openRecords();
     fireEvent.click(screen.getByRole('button', { name: '复用为对话输入：不能复用的旧想法' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(2));
-    fireEvent.click(screen.getByRole('button', { name: '对话' }));
+    fireEvent.click(within(workbench()).getByRole('button', { name: '关闭' }));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('');
   });
 });

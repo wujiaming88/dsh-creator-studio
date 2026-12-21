@@ -2142,79 +2142,137 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 /* v0.9 — per-Bot model and reasoning summary */
 .cs-shell .cs-roleModel { margin-top: 4px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 
-/* v0.11 — composer-centric 创作 workspace */
-.cs-shell .cs-createPage .cs-viewHead { margin-bottom: 22px; }
-.cs-shell .cs-createWorkspace { display: grid; grid-template-columns: minmax(0, 1fr) 292px; grid-template-areas: "main rail"; gap: 24px; align-items: start; }
-.cs-shell .cs-createMain { grid-area: main; min-width: 0; }
-.cs-shell .cs-createRail { grid-area: rail; position: sticky; top: 2px; display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px solid var(--cs-border); border-radius: 16px; background: color-mix(in srgb, var(--cs-surface) 54%, transparent); box-shadow: var(--cs-shadow-soft); }
-.cs-shell .cs-railHeading { padding: 2px 2px 0; color: var(--cs-muted); font-size: 10.5px; font-weight: 600; letter-spacing: .12em; line-height: 1.4; }
-.cs-shell .cs-railNav { display: flex; flex-direction: column; gap: 3px; }
-.cs-shell .cs-railNavItem { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--cs-text); font-family: var(--cs-font-ui); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; transition: background .16s, color .16s, border-color .16s; }
-.cs-shell .cs-railNavItem:hover { border-color: color-mix(in srgb, var(--cs-brand) 10%, transparent); background: color-mix(in srgb, var(--cs-brand) 6%, transparent); }
-.cs-shell .cs-railNavItem--active, .cs-shell .cs-railNavItem--active:hover { border-color: color-mix(in srgb, var(--cs-brand) 20%, transparent); background: var(--cs-brand-soft-strong); color: var(--cs-brand); font-weight: 600; }
-.cs-shell .cs-railNavIcon { display: inline-flex; align-items: center; justify-content: center; color: var(--cs-muted); }
-.cs-shell .cs-railNavItem--active .cs-railNavIcon { color: var(--cs-brand); }
-.cs-shell .cs-railNavCount { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--cs-text) 7%, transparent); color: var(--cs-muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.cs-shell .cs-railNavItem--active .cs-railNavCount { background: color-mix(in srgb, var(--cs-brand) 14%, transparent); color: var(--cs-brand); }
-.cs-shell .cs-railMemory { padding-top: 12px; border-top: 1px solid var(--cs-border); }
-.cs-shell .cs-railMemoryTitle { color: var(--cs-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
-.cs-shell .cs-railMemory p { margin: 5px 0 8px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
-.cs-shell .cs-railMemory .cs-linkBtn { font-size: 12px; }
-.cs-shell .cs-createMain .cs-recent { margin-top: 0; }
-.cs-shell .cs-briefQueue { margin-top: 20px; }
+/* v0.13 — conversation-first 创作 workspace: full-height stream, on-demand workbench, typed replies */
+.cs-shell.cs-shell--create .cs-scroll { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.cs-shell .cs-page.cs-createPage { display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; height: auto; max-width: none; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
+.cs-shell .cs-createTop { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 16px 32px 10px; }
+.cs-shell .cs-createHeading { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.cs-shell .cs-createTitle { margin: 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 24px; font-weight: 400; line-height: 1.15; letter-spacing: -.01em; }
+.cs-shell .cs-createScope { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .07em; white-space: nowrap; }
+.cs-shell .cs-createTopActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
+.cs-shell .cs-topCount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--cs-warn) 15%, transparent); color: var(--cs-warn); font-size: 10.5px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+.cs-shell .cs-createStage { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.cs-shell .cs-createStage--review { overflow-y: auto; padding: 4px 32px 32px; }
+.cs-shell .cs-briefArea--full { width: 100%; max-width: 1100px; margin: 0 auto; }
+.cs-shell .cs-briefAreaTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.cs-shell .cs-briefQueue { margin-top: 16px; }
 .cs-shell .cs-briefQueueHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
 .cs-shell .cs-briefQueueHead .cs-mainItemTitle { color: var(--cs-muted); font-size: 13px; font-weight: 600; }
-.cs-shell .cs-briefAreaTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.cs-shell .cs-workspaceView > .cs-inlineNotice { margin-top: 0; }
 
-/* v0.12 — 创作页主区就是主 Bot 对话；唯一 composer 可与可选 Bot / 平台一起发送 */
-.cs-shell .cs-mainChat { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.cs-shell .cs-mainChatHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
-.cs-shell .cs-mainChatIdentity { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.cs-shell .cs-mainChatIdentity .cs-mainHeroIcon { width: 38px; height: 38px; flex: 0 0 38px; margin: 0; border-radius: 11px; }
-.cs-shell .cs-mainChatTitle { font-family: var(--cs-font-display); font-size: 20px; line-height: 1.25; letter-spacing: -.005em; }
-.cs-shell .cs-mainChatSub { margin-top: 2px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
-.cs-shell .cs-mainChatHeadActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
-.cs-shell .cs-mainChatModel { max-width: 270px; margin-right: 6px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.cs-shell .cs-mainChatLog { display: flex; flex-direction: column; gap: 16px; max-height: min(34vh, 340px); min-height: 0; padding: 18px 22px; overflow-y: auto; border: 1px solid var(--cs-border); border-radius: 16px; background: color-mix(in srgb, var(--cs-surface) 46%, transparent); box-shadow: var(--cs-shadow-soft); scrollbar-gutter: stable; }
-.cs-shell .cs-mainChatWelcome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 2px 2px 0; text-align: left; }
-.cs-shell .cs-mainChatWelcomeTitle { font-family: var(--cs-font-display); font-size: 18px; line-height: 1.4; letter-spacing: -.005em; }
-.cs-shell .cs-mainChatWelcome p { margin: 0; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
-.cs-shell .cs-mainChatState { display: flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
+.cs-shell .cs-mainChat { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0; min-width: 0; min-height: 0; }
+.cs-shell .cs-mainChat--empty { justify-content: center; padding: 12px 0 44px; }
+.cs-shell .cs-mainChatLog { display: block; flex: 1 1 auto; min-height: 0; max-height: none; padding: 24px 32px 16px; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: stable; }
+.cs-shell .cs-chatStream { display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 1100px; margin: 0 auto; }
+.cs-shell .cs-mainChatLog--status { flex: 0 0 auto; max-width: none; min-height: 0; padding: 0 32px; overflow: visible; scrollbar-gutter: auto; }
+.cs-shell .cs-mainChatLog--status .cs-chatStream { gap: 12px; }
+.cs-shell .cs-mainChatState { display: flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.5; }
 .cs-shell .cs-mainChatOlder { display: flex; justify-content: center; }
-.cs-shell .cs-chatMsg { display: flex; flex-direction: column; gap: 5px; max-width: min(88%, 720px); }
-.cs-shell .cs-chatMsg--user { align-self: flex-end; align-items: flex-end; }
-.cs-shell .cs-chatMsg--assistant { align-self: flex-start; align-items: flex-start; }
-.cs-shell .cs-chatRole { padding: 0 3px; color: var(--cs-muted); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; line-height: 1.4; }
-.cs-shell .cs-chatBubble { padding: 11px 14px; border: 1px solid var(--cs-border); border-radius: 14px; font-size: 14px; line-height: 1.72; overflow-wrap: anywhere; }
-.cs-shell .cs-chatMsg--assistant .cs-chatBubble { border-top-left-radius: 4px; background: var(--cs-surface); box-shadow: var(--cs-shadow-soft); }
-.cs-shell .cs-chatMsg--user .cs-chatBubble { border-color: color-mix(in srgb, var(--cs-brand) 18%, transparent); border-top-right-radius: 4px; background: var(--cs-brand-soft-strong); }
-.cs-shell .cs-chatText { white-space: pre-wrap; }
+.cs-shell .cs-chatMsg { display: flex; flex-direction: column; gap: 0; min-width: 0; max-width: 100%; }
+.cs-shell .cs-chatMsg--assistant { align-self: flex-start; align-items: flex-start; width: 100%; max-width: 960px; }
+.cs-shell .cs-chatMsg--user { align-self: flex-end; align-items: flex-end; max-width: min(76%, 760px); }
+.cs-shell .cs-chatBubble { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.78; }
+.cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 0; border: 0; background: transparent; }
+.cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
 .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.cs-shell .cs-chatComposer { margin-top: 0; }
-.cs-shell .cs-chatComposer .cs-composerInput { min-height: 76px; }
+.cs-shell .cs-chatComposer { flex: 0 0 auto; width: calc(100% - 64px); max-width: 1100px; margin: 0 auto 20px; padding: 16px 20px 14px; }
+.cs-shell .cs-mainChat--empty .cs-chatComposer { margin-top: 0; margin-bottom: 0; }
+.cs-shell .cs-chatComposer .cs-composerInput { min-height: 58px; }
 .cs-shell .cs-chatComposer--start .cs-composerInput { min-height: 132px; font-size: 17px; }
-.cs-shell .cs-chatComposer .cs-composerTop { margin-bottom: 8px; }
-.cs-shell .cs-chatComposer .cs-composerNote { margin-top: 0; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+.cs-shell .cs-chatComposer .cs-composerBar { align-items: center; gap: 10px 14px; margin-top: 8px; padding-top: 12px; }
+.cs-shell .cs-chatComposer .cs-composerControls { flex: 1 1 420px; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.cs-shell .cs-chatComposer .cs-composerActions { gap: 4px; }
+.cs-shell .cs-chatComposer .cs-draftSave { min-height: 36px; padding: 0 10px; }
+.cs-shell .cs-chatComposer .cs-composerSend { min-height: 40px; padding: 0 18px; }
+.cs-shell .cs-waitingStrip { flex: 0 0 auto; width: calc(100% - 64px); max-width: 1100px; margin: 0 auto 10px; }
+
+/* Workbench sheet — hidden until asked for; never shrinks the conversation column */
+.cs-shell .cs-drawerBackdrop { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: flex-end; background: color-mix(in srgb, var(--cs-text) 26%, transparent); animation: cs-fade .16s ease-out; }
+.cs-shell .cs-drawer { display: flex; flex-direction: column; width: min(460px, 100%); height: 100%; max-height: 100%; overflow: hidden; border-left: 1px solid var(--cs-border); background: var(--cs-overlay); color: var(--cs-text); box-shadow: -24px 0 64px -32px color-mix(in srgb, var(--cs-text) 34%, transparent); outline: none; animation: cs-drawerIn .2s ease-out; }
+.cs-shell .cs-drawerHead { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 20px 12px; }
+.cs-shell .cs-drawerTitle { font-family: var(--cs-font-display); font-size: 22px; font-weight: 400; line-height: 1.25; letter-spacing: -.01em; }
+.cs-shell .cs-drawerBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 14px; min-height: 0; padding: 4px 20px 18px; overflow-y: auto; }
+.cs-shell .cs-drawerBody .cs-briefTabs { margin-bottom: 0; }
+.cs-shell .cs-drawerBody .cs-briefTab { padding: 5px 11px; font-size: 12px; }
+.cs-shell .cs-drawerFoot { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 16px; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-workbenchPane { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.cs-shell .cs-workbenchPane .cs-briefQueue { margin-top: 0; }
+.cs-shell .cs-workbenchPane .cs-briefQueueHead { margin-bottom: 0; }
+.cs-shell .cs-workbenchPane .cs-sessionList { margin-top: 0; }
+.cs-shell .cs-workbenchPane .cs-sessionRow { flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 12px 14px; }
+.cs-shell .cs-workbenchPane .cs-sessionMain { flex: 1 1 180px; min-width: 0; }
+.cs-shell .cs-workbenchPane .cs-sessionActions { width: 100%; max-width: none; justify-content: flex-start; gap: 3px; }
+.cs-shell .cs-workbenchPane .cs-recordEmpty { margin-top: 0; }
+.cs-shell .cs-workbenchPane .cs-recordFilters { align-self: flex-start; }
+.cs-shell .cs-workbenchPane .cs-mainApproval { padding: 14px; }
+.cs-shell .cs-workbenchMemory { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.cs-shell .cs-workbenchMemoryTitle { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
+.cs-shell .cs-workbenchMemory .cs-linkBtn { font-size: 12px; }
+
+/* Markdown replies: headings, paragraphs, lists, quotes, tables, code and links (React elements, no HTML injection) */
+.cs-shell .cs-md { color: var(--cs-text); overflow-wrap: anywhere; }
+.cs-shell .cs-md > :first-child { margin-top: 0; }
+.cs-shell .cs-md > :last-child { margin-bottom: 0; }
+.cs-shell .cs-md p { margin: 0 0 10px; white-space: pre-wrap; line-height: 1.78; }
+.cs-shell .cs-md h2, .cs-shell .cs-md h3, .cs-shell .cs-md h4, .cs-shell .cs-md h5, .cs-shell .cs-md h6 { margin: 16px 0 8px; font-family: var(--cs-font-display); font-weight: 500; line-height: 1.35; letter-spacing: -.01em; color: var(--cs-text); }
+.cs-shell .cs-md h2 { font-size: 22px; }
+.cs-shell .cs-md h3 { font-size: 19px; }
+.cs-shell .cs-md h4 { font-size: 16.5px; }
+.cs-shell .cs-md h5, .cs-shell .cs-md h6 { font-size: 14.5px; }
+.cs-shell .cs-md strong { font-weight: 650; }
+.cs-shell .cs-md em { font-style: italic; }
+.cs-shell .cs-md del { color: var(--cs-muted); }
+.cs-shell .cs-md a { color: var(--cs-brand); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.cs-shell .cs-mdLinkText { color: var(--cs-muted); }
+.cs-shell .cs-md ul, .cs-shell .cs-md ol { margin: 8px 0; padding-left: 1.4em; }
+.cs-shell .cs-md li { margin: 3px 0; white-space: pre-wrap; line-height: 1.72; }
+.cs-shell .cs-md li::marker { color: var(--cs-muted); }
+.cs-shell .cs-md li.cs-mdTask { display: flex; align-items: flex-start; gap: 8px; margin-left: -1.15em; list-style: none; }
+.cs-shell .cs-mdCheck { display: inline-block; flex: 0 0 14px; width: 14px; height: 14px; margin-top: .38em; border: 1px solid var(--cs-border-strong); border-radius: 4px; background: var(--cs-surface); }
+.cs-shell .cs-mdTask[data-checked="true"] .cs-mdCheck { border-color: var(--cs-brand); background: var(--cs-brand); }
+.cs-shell .cs-mdCheck::after { display: block; width: 100%; height: 100%; color: var(--cs-on-brand); font-size: 10px; line-height: 12px; text-align: center; content: ""; }
+.cs-shell .cs-mdTask[data-checked="true"] .cs-mdCheck::after { content: "✓"; }
+.cs-shell .cs-md code { padding: .14em .38em; border: 1px solid var(--cs-border); border-radius: 6px; background: color-mix(in srgb, var(--cs-bg) 44%, var(--cs-surface)); font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; }
+.cs-shell .cs-md .cs-mdCode { margin: 10px 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 10px; background: color-mix(in srgb, var(--cs-text) 4%, var(--cs-surface)); }
+.cs-shell .cs-mdCodeLang { padding: 6px 12px; border-bottom: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.cs-shell .cs-mdCode pre { margin: 0; padding: 12px 14px; overflow-x: auto; background: transparent; }
+.cs-shell .cs-mdCode pre code { padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 12.5px; line-height: 1.65; white-space: pre; }
+.cs-shell .cs-md blockquote { margin: 10px 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--cs-brand); color: var(--cs-muted); }
+.cs-shell .cs-md hr { margin: 16px 0; border: 0; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-mdTableWrap { max-width: 100%; margin: 10px 0; overflow-x: auto; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface); }
+.cs-shell .cs-md table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.6; }
+.cs-shell .cs-md th, .cs-shell .cs-md td { padding: 8px 12px; border-bottom: 1px solid var(--cs-border); text-align: left; vertical-align: top; }
+.cs-shell .cs-md th { background: color-mix(in srgb, var(--cs-bg) 38%, var(--cs-surface)); font-weight: 600; white-space: nowrap; }
+.cs-shell .cs-md tr:last-child td { border-bottom: 0; }
+.cs-shell .cs-chatMsg--user .cs-md p { margin-bottom: 8px; line-height: 1.72; }
+.cs-shell .cs-chatMsg--user .cs-md > :last-child { margin-bottom: 0; }
+
+@keyframes cs-drawerIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
 
 @media (max-width: 1040px) {
-  .cs-shell .cs-createWorkspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rail" "main"; gap: 16px; }
-  .cs-shell .cs-createRail { position: static; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; }
-  .cs-shell .cs-railHeading { display: none; }
-  .cs-shell .cs-railNav { flex: 1 1 280px; flex-direction: row; flex-wrap: wrap; gap: 4px; }
-  .cs-shell .cs-railNavItem { flex: 1 1 auto; justify-content: center; width: auto; min-height: 34px; padding: 6px 10px; }
-  .cs-shell .cs-railNavItem .cs-railNavCount { margin-left: 0; }
-  .cs-shell .cs-railMemory { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 9px; }
-  .cs-shell .cs-railMemory p { display: none; }
-  .cs-shell .cs-railMemoryTitle { flex: 0 0 auto; }
+  .cs-shell .cs-createTop { padding: 14px 24px 8px; }
+  .cs-shell .cs-mainChatLog { padding: 20px 24px 12px; }
+  .cs-shell .cs-mainChatLog--status { padding: 0 24px; }
+  .cs-shell .cs-chatComposer { width: calc(100% - 48px); }
+  .cs-shell .cs-waitingStrip { width: calc(100% - 48px); }
+  .cs-shell .cs-createStage--review { padding: 4px 24px 28px; }
+}
+@media (max-width: 860px) {
+  .cs-shell.cs-shell--create { height: 100%; min-height: 0; overflow: hidden; }
+  .cs-shell.cs-shell--create .cs-main { flex: 1 1 auto; height: auto; min-height: 0; }
 }
 @media (max-width: 760px) {
-  .cs-shell .cs-mainChatHeadActions { justify-content: flex-start; width: 100%; }
-  .cs-shell .cs-mainChatModel { flex: 1 1 100%; margin-right: 0; }
-  .cs-shell .cs-mainChatLog { max-height: 42vh; padding: 16px; }
-  .cs-shell .cs-chatMsg { max-width: 94%; }
+  .cs-shell .cs-createTop { flex-wrap: wrap; padding: 12px 16px 8px; }
+  .cs-shell .cs-createTitle { font-size: 21px; }
+  .cs-shell .cs-mainChat { min-height: 0; }
+  .cs-shell .cs-mainChatLog { padding: 16px 16px 8px; }
+  .cs-shell .cs-mainChatLog--status { padding: 0 16px; }
+  .cs-shell .cs-chatComposer, .cs-shell .cs-mainChat--empty .cs-chatComposer { width: calc(100% - 32px); margin-bottom: 12px; padding: 14px 14px 12px; }
+  .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-bottom: 0; }
+  .cs-shell .cs-waitingStrip { width: calc(100% - 32px); }
+  .cs-shell .cs-chatMsg--user { max-width: 88%; }
+  .cs-shell .cs-createStage--review { padding: 4px 16px 24px; }
+  .cs-shell .cs-drawer { width: min(440px, 100%); }
 }
-.cs-shell .cs-mainChatLog--status { max-height: none; min-height: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: auto; }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

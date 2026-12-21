@@ -48,9 +48,9 @@ function attachmentIcon(attachment: CreationAttachment): string {
 export function createCreatePages(React: any, core: any, main: any) {
   const { useState, useEffect, useRef } = React;
   const {
-    Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, PageHeading,
+    Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, Markdown, Drawer,
     Button, IconButton, Card, Field, TextInput, TextArea, Select, FileInput,
-    SegmentedControl, InlineError, SectionHeader, ConfirmDialog, EmptyState, Notice,
+    SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
   } = core;
   const { MainModelModal, MainApprovalList, MainJobList } = main;
 
@@ -284,24 +284,23 @@ export function createCreatePages(React: any, core: any, main: any) {
     const [selectedBriefId, setSelectedBriefId] = useState(null as string | null);
     const [recordFilter, setRecordFilter] = useState('current' as RecordFilter);
     const [deleteTarget, setDeleteTarget] = useState(null as CreationRecord | null);
-    const [workspaceView, setWorkspaceView] = useState('chat' as 'chat' | 'approvals' | 'tasks' | 'records');
+    const [workbench, setWorkbench] = useState(null as null | 'approvals' | 'tasks' | 'records');
     const [modelOpen, setModelOpen] = useState(false);
     const [decidingId, setDecidingId] = useState('');
     const [decisionNote, setDecisionNote] = useState('');
     const fileInputRef = useRef(null);
     const chatLogRef = useRef(null);
-    const workspaceTopRef = useRef(null);
     const mainBot = snapshot.mainBot;
     const chat = useMainConversation(mainChat, mainBot?.sessionId);
     useEffect(() => {
       const element = chatLogRef.current;
       if (element) element.scrollTop = element.scrollHeight;
     }, [chat.messages.length, chat.phase, chat.running]);
-    // An empty conversation has nothing to show yet: let the composer be the
-    // first-screen anchor instead of reserving a large inert log box for it.
-    const chatWelcome = !chat.messages.length
-      && (chat.phase === 'idle' || chat.phase === 'ready' || chat.phase === 'unavailable');
-    const chatIsEmpty = chatWelcome && !chat.running && !chat.sessionError;
+    // A conversation with nothing to read yet centres the composer in the
+    // stage; once messages exist the stream takes the available height.
+    const chatIsEmpty = !chat.messages.length
+      && (chat.phase === 'idle' || chat.phase === 'ready' || chat.phase === 'unavailable')
+      && !chat.running && !chat.sessionError;
     const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running
       || Boolean(chat.sessionError)
       || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable';
@@ -322,12 +321,6 @@ export function createCreatePages(React: any, core: any, main: any) {
       if (pending.length && hadNoPending.current) setCreateView('review');
       hadNoPending.current = pending.length === 0;
     }, [pendingKey]);
-    useEffect(() => {
-      const element = workspaceTopRef.current;
-      if (element && typeof (element as any).scrollIntoView === 'function') {
-        (element as any).scrollIntoView({ block: 'start' });
-      }
-    }, [workspaceView]);
     const showingReview = createView === 'review' && Boolean(selectedPending);
     const modelLabel = mainBot?.model
       ? `${mainBot.model.label} · ${mainBot.model.provider}${mainBot.model.reasoningLabel ? ` · ${mainBot.model.reasoningLabel}` : ''}`
@@ -348,9 +341,12 @@ export function createCreatePages(React: any, core: any, main: any) {
       setChannelIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
     }
 
-    function showWorkspace(next: 'chat' | 'approvals' | 'tasks' | 'records') {
-      setWorkspaceView(next);
-      if (next === 'chat') setCreateView('chat');
+    function openWorkbench(next?: 'approvals' | 'tasks' | 'records') {
+      setWorkbench(next ?? (pendingTotal ? 'approvals' : jobs.length ? 'tasks' : 'records'));
+    }
+
+    function closeWorkbench() {
+      setWorkbench(null);
     }
 
     async function decide(approval: MainApproval, approved: boolean) {
@@ -452,7 +448,7 @@ export function createCreatePages(React: any, core: any, main: any) {
         setIdea(draft.idea ?? '');
         setRoleId(draft.roleId && roles.some(item => item.id === draft.roleId) ? draft.roleId : '');
         setChannelIds((draft.channelIds ?? []).filter(id => channels.some(channel => channel.id === id)));
-        setWorkspaceView('chat');
+        setWorkbench(null);
         setCreateView('chat');
         setSelectedBriefId(null);
         setAttachmentError('');
@@ -492,7 +488,7 @@ export function createCreatePages(React: any, core: any, main: any) {
 
     function reviewBrief(id: string) {
       setSelectedBriefId(id);
-      setWorkspaceView('chat');
+      setWorkbench(null);
       setCreateView('review');
       setTimeout(() => {
         if (typeof document === 'undefined') return;
@@ -503,334 +499,320 @@ export function createCreatePages(React: any, core: any, main: any) {
       }, 0);
     }
 
-    const railItems: Array<{
-      key: 'chat' | 'approvals' | 'tasks' | 'records';
-      label: string;
-      icon: string;
-      count?: number;
-      unit?: string;
-    }> = [
-      { key: 'chat', label: '对话', icon: 'sparkle' },
-      { key: 'approvals', label: '待确认', icon: 'check', count: pendingTotal, unit: '待确认' },
-      { key: 'tasks', label: '任务', icon: 'flow', count: jobs.length, unit: '任务' },
-      { key: 'records', label: '创作记录', icon: 'folder', count: creations.length, unit: '创作记录' },
+    const workbenchTabs = [
+      { value: 'approvals', label: pendingTotal ? `待确认 ${pendingTotal}` : '待确认' },
+      { value: 'tasks', label: jobs.length ? `任务 ${jobs.length}` : '任务' },
+      { value: 'records', label: creations.length ? `创作记录 ${creations.length}` : '创作记录' },
     ];
 
     return (
       <div className="cs-page cs-createPage">
-        <span ref={workspaceTopRef} id="cs-create-workspace-top" aria-hidden="true" />
-        <PageHeading title="创作" description="和主 Bot 说说想法；任务书确认后再开始创作。" />
-        <div className="cs-createWorkspace">
-          <div className="cs-createMain">
-            {workspaceView === 'chat' ? (
-              <>
-                {pendingTotal > 0 && !showingReview ? (
-                  <Notice
-                    tone="info"
-                    icon="info"
-                    action={<Button size="sm" variant="quiet" onClick={() => showWorkspace('approvals')}>查看待确认</Button>}
-                  >
-                    有 {pendingTotal} 项等待你确认。
-                  </Notice>
+        <header className="cs-createTop">
+          <div className="cs-createHeading">
+            <h1 className="cs-createTitle">创作</h1>
+            <span className="cs-createScope">主 Bot</span>
+          </div>
+          <div className="cs-createTopActions">
+            <Button
+              size="sm"
+              variant="quiet"
+              icon="panel"
+              iconSize={15}
+              onClick={() => openWorkbench()}
+              aria-label={pendingTotal ? `工作台，${pendingTotal} 项待确认` : '工作台'}
+              title="待确认、任务与创作记录"
+            >
+              工作台{pendingTotal ? <span className="cs-topCount" aria-hidden="true">{pendingTotal}</span> : null}
+            </Button>
+            <Button
+              size="sm"
+              variant="quiet"
+              icon="settings"
+              iconSize={14}
+              onClick={() => setModelOpen(true)}
+              disabled={!mainBot || busy}
+              title={!mainBot ? '发送第一条消息后可设置主 Bot 模型' : `模型：${modelLabel}`}
+            >
+              模型
+            </Button>
+            {mainBot ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                icon="arrowRight"
+                iconSize={14}
+                onClick={() => { void onOpenSession(mainBot.sessionId); }}
+                disabled={busy}
+                title="打开这条主 Bot 会话的 DSH 原生视图"
+              >
+                在 DSH 中打开
+              </Button>
+            ) : null}
+          </div>
+        </header>
+
+        <div className={`cs-createStage${showingReview ? ' cs-createStage--review' : ''}`}>
+          {showingReview ? (
+            <div className="cs-briefArea cs-briefArea--full">
+              <div className="cs-briefAreaTop">
+                <Button variant="quiet" size="sm" icon="arrowLeft" iconSize={14} onClick={() => setCreateView('chat')}>
+                  返回对话
+                </Button>
+                {pending.length > 1 ? (
+                  <SegmentedControl
+                    ariaLabel="待确认任务书列表"
+                    variant="tabs"
+                    value={selectedPending?.id ?? ''}
+                    onChange={(id: string) => setSelectedBriefId(id)}
+                    items={pending.map(item => ({ value: item.id, label: excerpt(item.brief?.title ?? '', 26) }))}
+                  />
                 ) : null}
-
-                {showingReview ? (
-                  <div className="cs-briefArea">
-                    <div className="cs-briefAreaTop">
-                      <Button variant="quiet" size="sm" icon="arrowLeft" iconSize={14} onClick={() => setCreateView('chat')}>
-                        返回对话
-                      </Button>
-                      {pending.length > 1 ? (
-                        <SegmentedControl
-                          ariaLabel="待确认任务书列表"
-                          variant="tabs"
-                          value={selectedPending?.id ?? ''}
-                          onChange={(id: string) => setSelectedBriefId(id)}
-                          items={pending.map(item => ({ value: item.id, label: excerpt(item.brief?.title ?? '', 26) }))}
-                        />
-                      ) : null}
-                    </div>
-                    <BriefReview
-                      key={selectedPending!.id}
-                      creation={selectedPending!}
-                      channels={channels}
-                      runAction={runAction}
-                      onOpenSession={onOpenSession}
-                      busy={busy}
-                    />
-                  </div>
-                ) : (
-                  <section className="cs-mainChat" aria-label="主 Bot 对话">
-                    <header className="cs-mainChatHead">
-                      <div className="cs-mainChatIdentity">
-                        <span className="cs-mainHeroIcon"><Icon name="sparkle" size={18} /></span>
-                        <div>
-                          <div className="cs-mainChatTitle">主 Bot</div>
-                          <div className="cs-mainChatSub">和主 Bot 一起推进你的创作</div>
-                        </div>
-                      </div>
-                      <div className="cs-mainChatHeadActions">
-                        <span className="cs-mainChatModel" title="主 Bot 当前使用的模型">{modelLabel}</span>
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          icon="settings"
-                          iconSize={14}
-                          onClick={() => setModelOpen(true)}
-                          disabled={!mainBot || busy}
-                          title={!mainBot ? '发送第一条消息后可设置主 Bot 模型' : '设置主 Bot 模型'}
-                        >
-                          模型
-                        </Button>
-                        {mainBot ? (
-                          <Button
-                            size="sm"
-                            variant="quiet"
-                            icon="arrowRight"
-                            iconSize={14}
-                            onClick={() => { void onOpenSession(mainBot.sessionId); }}
-                            disabled={busy}
-                            title="打开这条主 Bot 会话的 DSH 原生视图"
-                          >
-                            在 DSH 中打开
-                          </Button>
-                        ) : null}
-                      </div>
-                    </header>
-
-                    {showChatLog ? (
-                      <div
-                        ref={chatLogRef}
-                        className={`cs-mainChatLog${chat.messages.length ? '' : ' cs-mainChatLog--status'}`}
-                        role="log"
-                        aria-live="polite"
-                        aria-label="主 Bot 消息"
+              </div>
+              <BriefReview
+                key={selectedPending!.id}
+                creation={selectedPending!}
+                channels={channels}
+                runAction={runAction}
+                onOpenSession={onOpenSession}
+                busy={busy}
+              />
+            </div>
+          ) : (
+            <section className={`cs-mainChat${chat.messages.length ? '' : ' cs-mainChat--empty'}`} aria-label="主 Bot 对话">
+              {showChatLog ? (
+                <div
+                  ref={chatLogRef}
+                  className={`cs-mainChatLog${chat.messages.length ? '' : ' cs-mainChatLog--status'}`}
+                  role="log"
+                  aria-live="polite"
+                  aria-label="主 Bot 消息"
+                >
+                  <div className="cs-chatStream">
+                    {chat.phase === 'loading' ? (
+                      <div className="cs-mainChatState" role="status"><Spinner size={16} /> 正在读取对话…</div>
+                    ) : null}
+                    {chat.phase === 'unavailable' ? (
+                      <Notice tone="info" icon="info">暂时无法读取对话；发送仍会进入同一个主 Bot 会话。</Notice>
+                    ) : null}
+                    {chat.phase === 'error' ? (
+                      <Notice
+                        tone="warning"
+                        icon="alert"
+                        action={<Button size="sm" icon="refresh" onClick={chat.retry}>重新读取</Button>}
                       >
-                        {chat.phase === 'loading' ? (
-                          <div className="cs-mainChatState" role="status"><Spinner size={16} /> 正在读取主 Bot 对话…</div>
-                        ) : null}
-                        {chat.phase === 'unavailable' ? (
-                          <Notice tone="info" icon="info">当前环境暂时无法在页面里读取主 Bot 对话；发送仍会进入同一个主 Bot 会话。</Notice>
-                        ) : null}
-                        {chat.phase === 'error' ? (
-                          <Notice
-                            tone="warning"
-                            icon="alert"
-                            action={<Button size="sm" icon="refresh" onClick={chat.retry}>重新读取</Button>}
-                          >
-                            {chat.error || '读取主 Bot 对话失败。'}
-                          </Notice>
-                        ) : null}
-                        {chat.phase === 'ready' && chat.hasMore ? (
-                          <div className="cs-mainChatOlder">
-                            <Button variant="quiet" size="sm" loading={chat.loadingOlder} loadingLabel="加载中…" onClick={chat.loadOlder}>
-                              加载更早消息
-                            </Button>
-                          </div>
-                        ) : null}
-                        {chat.messages.map((message: any) => (
-                          <article
-                            key={message.key}
-                            className={`cs-chatMsg cs-chatMsg--${message.role}`}
-                            aria-label={message.role === 'user' ? '你的消息' : '主 Bot 的回复'}
-                          >
-                            <div className="cs-chatRole">{message.role === 'user' ? '你' : '主 Bot'}</div>
-                            <div className="cs-chatBubble">
-                              <div className="cs-chatText">{message.text}</div>
-                              {message.attachments.length ? (
-                                <div className="cs-chatFiles" aria-label="消息中的附件">
-                                  {message.attachments.map((attachment: any, index: number) => (
-                                    <span className="cs-briefFile" key={`${message.key}-${index}`}>
-                                      <Icon name={attachment.kind === 'image' ? 'image' : 'file'} size={13} />
-                                      <span>{attachment.name}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : null}
-                            </div>
-                          </article>
-                        ))}
-                        {chat.running ? (
-                          <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 主 Bot 正在处理…</div>
-                        ) : null}
-                        {chat.sessionError ? <Notice tone="warning" icon="alert">{chat.sessionError}</Notice> : null}
-                      </div>
+                        {chat.error || '读取对话失败。'}
+                      </Notice>
                     ) : null}
-                    {chatWelcome ? (
-                      <div className="cs-mainChatWelcome">
-                        <div className="cs-mainChatWelcomeTitle">说说你想创作什么</div>
-                        <p>直接告诉主 Bot 就好；Bot 和平台不用先选，主 Bot 会判断或先问你。</p>
-                      </div>
-                    ) : null}
-
-                    {waiting ? (
-                      <div className="cs-waitingStrip" role="status">
-                        <span className="cs-waitingIcon"><Icon name="flow" size={16} /></span>
-                        <div className="cs-waitingText">
-                          <div className="cs-waitingTitle">「{waiting.roleName}」正在生成任务书</div>
-                        </div>
-                        <Button size="sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }} disabled={busy}>
-                          查看会话
+                    {chat.phase === 'ready' && chat.hasMore ? (
+                      <div className="cs-mainChatOlder">
+                        <Button variant="quiet" size="sm" loading={chat.loadingOlder} loadingLabel="加载中…" onClick={chat.loadOlder}>
+                          加载更早消息
                         </Button>
                       </div>
                     ) : null}
-
-                    <form
-                      className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
-                      onSubmit={sendMainMessage}
-                      aria-label="主 Bot 消息输入"
-                    >
-                      {draftAttachments.length ? (
-                        <div className="cs-composerTop">
-                          <span className="cs-composerNote">附件会随本段对话交给主 Bot，并在下一份任务书中使用。</span>
-                        </div>
-                      ) : null}
-                      <label className="cs-srOnly" htmlFor="cs-creation-idea">给主 Bot 的消息</label>
-                      <TextArea
-                        id="cs-creation-idea"
-                        className="cs-composerInput"
-                        value={idea}
-                        disabled={composerLocked}
-                        onChange={(event: any) => setIdea(event.target.value)}
-                        onKeyDown={(event: any) => {
-                          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                            event.preventDefault();
-                            void sendMainMessage();
-                          }
-                        }}
-                        placeholder="给主 Bot 发消息，聊聊你想创作什么…"
-                        aria-label="给主 Bot 发消息"
-                        maxLength={8000}
-                        rows={chatIsEmpty ? 5 : 3}
-                      />
-
-                      {draftAttachments.length || uploading || attachmentError ? (
-                        <div className="cs-composerAttachments">
-                          {draftAttachments.length ? (
-                            <div className="cs-attachmentList" aria-label="已添加附件">
-                              {draftAttachments.map(attachment => (
-                                <span className="cs-attachmentChip" key={attachment.id} title={`${attachment.name} · ${attachmentMeta(attachment)}`}>
-                                  <span className="cs-attachmentIcon"><Icon name={attachmentIcon(attachment)} size={14} /></span>
-                                  <span className="cs-attachmentText">
-                                    <span className="cs-attachmentName">{attachment.name}</span>
-                                    <span className="cs-attachmentMeta">{attachmentMeta(attachment)}</span>
-                                  </span>
-                                  <IconButton
-                                    icon="close"
-                                    iconSize={12}
-                                    label={`移除附件 ${attachment.name}`}
-                                    title="移除附件"
-                                    className="cs-attachmentRemove"
-                                    onClick={() => { void removeAttachment(attachment); }}
-                                    disabled={composerLocked}
-                                  />
+                    {chat.messages.map((message: any) => (
+                      <article
+                        key={message.key}
+                        className={`cs-chatMsg cs-chatMsg--${message.role}`}
+                        aria-label={message.role === 'user' ? '你的消息' : '主 Bot 的回复'}
+                      >
+                        <div className="cs-chatBubble">
+                          <Markdown text={message.text} className="cs-chatText" />
+                          {message.attachments.length ? (
+                            <div className="cs-chatFiles" aria-label="消息中的附件">
+                              {message.attachments.map((attachment: any, index: number) => (
+                                <span className="cs-briefFile" key={`${message.key}-${index}`}>
+                                  <Icon name={attachment.kind === 'image' ? 'image' : 'file'} size={13} />
+                                  <span>{attachment.name}</span>
                                 </span>
                               ))}
                             </div>
                           ) : null}
-                          {uploading ? <span className="cs-attachmentUploading" role="status"><Spinner size={13} /> 正在添加附件…</span> : null}
-                          {attachmentError ? <InlineError>{attachmentError}</InlineError> : null}
                         </div>
-                      ) : null}
+                      </article>
+                    ))}
+                    {chat.running ? (
+                      <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 主 Bot 正在处理…</div>
+                    ) : null}
+                    {chat.sessionError ? <Notice tone="warning" icon="alert">{chat.sessionError}</Notice> : null}
+                  </div>
+                </div>
+              ) : null}
 
-                      <div className="cs-composerBar">
-                        <div className="cs-composerControls">
-                          <label className="cs-composerField">
-                            <span className="cs-composerLabel"><Icon name="role" size={13} /> 指定 Bot（可选）</span>
-                            <Select
-                              className="cs-composerSelect"
-                              aria-label="指定 Bot（可选）"
-                              value={roleId}
-                              onChange={(event: any) => setRoleId(event.target.value)}
-                              disabled={composerLocked || !roles.length}
-                            >
-                              <option value="">由主 Bot 选择</option>
-                              {roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                            </Select>
-                          </label>
-                          <div className="cs-composerField">
-                            <span className="cs-composerLabel"><Icon name="platform" size={13} /> 指定平台（可选）</span>
-                            <div className="cs-channelPicker" role="group" aria-label="指定平台（可选）">
-                              {channels.map(channel => {
-                                const active = selectedChannelIds.includes(channel.id);
-                                return (
-                                  <button
-                                    type="button"
-                                    key={channel.id}
-                                    className={`cs-channelPick${active ? ' cs-channelPick--active' : ''}`}
-                                    style={{ '--cs-tone': channel.color } as any}
-                                    aria-pressed={active}
-                                    onClick={() => toggleChannel(channel.id)}
-                                    disabled={composerLocked}
-                                  >
-                                    <span className="cs-channelDot" /> {channel.name}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                          <Button
-                            className="cs-attachBtn"
-                            icon="paperclip"
-                            iconSize={14}
-                            loading={uploading}
-                            onClick={() => (fileInputRef.current as any)?.click()}
-                            disabled={attachDisabled}
-                            aria-label="添加附件"
-                            title={draftAttachments.length >= MAX_CREATION_ATTACHMENTS
-                              ? `最多已添加 ${MAX_CREATION_ATTACHMENTS} 个附件`
-                              : `添加图片或文件（单个不超过 ${sizeLabel(MAX_ATTACHMENT_BYTES)}）`}
-                          >
-                            附件
-                          </Button>
-                          <FileInput
-                            inputRef={fileInputRef}
-                            type="file"
-                            multiple
-                            label="上传图片或文件"
-                            disabled={composerLocked}
-                            onChange={(event: any) => {
-                              const files = Array.from(event.target.files ?? []) as File[];
-                              void uploadFiles(files);
-                            }}
-                          />
-                        </div>
-                        <div className="cs-composerActions">
-                          <Button
-                            variant="quiet"
-                            className="cs-draftSave"
-                            onClick={() => { void clearDraft(); }}
-                            disabled={composerLocked || (!idea.trim() && !draftAttachments.length && !roleId && !selectedChannelIds.length)}
-                            aria-label="清空输入"
-                            title="清空消息、已选条件和附件"
-                          >
-                            清空
-                          </Button>
-                          <Button
-                            type="submit"
-                            variant="primary"
-                            icon="arrowRight"
-                            className="cs-composerSend"
-                            loading={working}
-                            loadingLabel="发送中…"
-                            disabled={!canSend}
-                          >
-                            发送
-                          </Button>
-                        </div>
-                      </div>
-                    </form>
-                  </section>
-                )}
-              </>
-            ) : null}
+              {waiting ? (
+                <div className="cs-waitingStrip" role="status">
+                  <span className="cs-waitingIcon"><Icon name="flow" size={16} /></span>
+                  <div className="cs-waitingText">
+                    <div className="cs-waitingTitle">「{waiting.roleName}」正在生成任务书</div>
+                  </div>
+                  <Button size="sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }} disabled={busy}>
+                    查看会话
+                  </Button>
+                </div>
+              ) : null}
 
-            {workspaceView === 'approvals' ? (
-              <section className="cs-workspaceView" aria-label="待确认">
-                <SectionHeader
-                  title="待确认"
-                  actions={pendingTotal ? <Badge tone="warning">{pendingTotal} 项</Badge> : null}
+              <form
+                className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
+                onSubmit={sendMainMessage}
+                aria-label="主 Bot 消息输入"
+              >
+                <label className="cs-srOnly" htmlFor="cs-creation-idea">给主 Bot 的消息</label>
+                <TextArea
+                  id="cs-creation-idea"
+                  className="cs-composerInput"
+                  value={idea}
+                  disabled={composerLocked}
+                  onChange={(event: any) => setIdea(event.target.value)}
+                  onKeyDown={(event: any) => {
+                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                      event.preventDefault();
+                      void sendMainMessage();
+                    }
+                  }}
+                  placeholder="给主 Bot 发消息…"
+                  aria-label="给主 Bot 发消息"
+                  maxLength={8000}
+                  rows={chatIsEmpty ? 5 : 2}
                 />
+
+                {draftAttachments.length || uploading || attachmentError ? (
+                  <div className="cs-composerAttachments">
+                    {draftAttachments.length ? (
+                      <div className="cs-attachmentList" aria-label="已添加附件">
+                        {draftAttachments.map(attachment => (
+                          <span className="cs-attachmentChip" key={attachment.id} title={`${attachment.name} · ${attachmentMeta(attachment)}`}>
+                            <span className="cs-attachmentIcon"><Icon name={attachmentIcon(attachment)} size={14} /></span>
+                            <span className="cs-attachmentText">
+                              <span className="cs-attachmentName">{attachment.name}</span>
+                              <span className="cs-attachmentMeta">{attachmentMeta(attachment)}</span>
+                            </span>
+                            <IconButton
+                              icon="close"
+                              iconSize={12}
+                              label={`移除附件 ${attachment.name}`}
+                              title="移除附件"
+                              className="cs-attachmentRemove"
+                              onClick={() => { void removeAttachment(attachment); }}
+                              disabled={composerLocked}
+                            />
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {uploading ? <span className="cs-attachmentUploading" role="status"><Spinner size={13} /> 正在添加附件…</span> : null}
+                    {attachmentError ? <InlineError>{attachmentError}</InlineError> : null}
+                  </div>
+                ) : null}
+
+                <div className="cs-composerBar">
+                  <div className="cs-composerControls">
+                    <Select
+                      className="cs-composerSelect"
+                      aria-label="指定 Bot（可选）"
+                      value={roleId}
+                      onChange={(event: any) => setRoleId(event.target.value)}
+                      disabled={composerLocked || !roles.length}
+                    >
+                      <option value="">由主 Bot 选择</option>
+                      {roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </Select>
+                    <div className="cs-channelPicker" role="group" aria-label="指定平台（可选）">
+                      {channels.map(channel => {
+                        const active = selectedChannelIds.includes(channel.id);
+                        return (
+                          <button
+                            type="button"
+                            key={channel.id}
+                            className={`cs-channelPick${active ? ' cs-channelPick--active' : ''}`}
+                            style={{ '--cs-tone': channel.color } as any}
+                            aria-pressed={active}
+                            onClick={() => toggleChannel(channel.id)}
+                            disabled={composerLocked}
+                          >
+                            <span className="cs-channelDot" /> {channel.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <Button
+                      className="cs-attachBtn"
+                      icon="paperclip"
+                      iconSize={14}
+                      loading={uploading}
+                      onClick={() => (fileInputRef.current as any)?.click()}
+                      disabled={attachDisabled}
+                      aria-label="添加附件"
+                      title={draftAttachments.length >= MAX_CREATION_ATTACHMENTS
+                        ? `最多已添加 ${MAX_CREATION_ATTACHMENTS} 个附件`
+                        : `添加图片或文件（单个不超过 ${sizeLabel(MAX_ATTACHMENT_BYTES)}）`}
+                    >
+                      附件
+                    </Button>
+                    <FileInput
+                      inputRef={fileInputRef}
+                      type="file"
+                      multiple
+                      label="上传图片或文件"
+                      disabled={composerLocked}
+                      onChange={(event: any) => {
+                        const files = Array.from(event.target.files ?? []) as File[];
+                        void uploadFiles(files);
+                      }}
+                    />
+                  </div>
+                  <div className="cs-composerActions">
+                    <Button
+                      variant="quiet"
+                      className="cs-draftSave"
+                      onClick={() => { void clearDraft(); }}
+                      disabled={composerLocked || (!idea.trim() && !draftAttachments.length && !roleId && !selectedChannelIds.length)}
+                      aria-label="清空输入"
+                      title="清空消息、已选条件和附件"
+                    >
+                      清空
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      icon="arrowRight"
+                      className="cs-composerSend"
+                      loading={working}
+                      loadingLabel="发送中…"
+                      disabled={!canSend}
+                    >
+                      发送
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </section>
+          )}
+        </div>
+
+        {workbench ? (
+          <Drawer
+            title="工作台"
+            onClose={closeWorkbench}
+            footer={(
+              <div className="cs-workbenchMemory">
+                <span className="cs-workbenchMemoryTitle">长期记忆</span>
+                <a className="cs-linkBtn" href={MEMOS_VIEWER_URL} target="_blank" rel="noopener noreferrer">
+                  MemOS Viewer
+                  <Icon name="arrowRight" size={13} />
+                </a>
+              </div>
+            )}
+          >
+            <SegmentedControl
+              ariaLabel="工作台分区"
+              variant="tabs"
+              value={workbench}
+              onChange={(next: any) => setWorkbench(next)}
+              items={workbenchTabs}
+            />
+
+            {workbench === 'approvals' ? (
+              <div className="cs-workbenchPane" aria-label="待确认">
                 {decisionNote ? <Notice tone="info">{decisionNote}</Notice> : null}
                 {pendingApprovals.length ? (
                   <MainApprovalList
@@ -869,28 +851,23 @@ export function createCreatePages(React: any, core: any, main: any) {
                   </div>
                 ) : null}
                 {!pendingTotal ? (
-                  <EmptyState inline icon="check" title="没有等待你确认的卡片" description="任务书保存或请求发布后，会出现在这里。" />
+                  <EmptyState inline icon="check" title="没有等待你确认的卡片" />
                 ) : null}
-              </section>
+              </div>
             ) : null}
 
-            {workspaceView === 'tasks' ? (
-              <section className="cs-workspaceView" aria-label="任务">
-                <SectionHeader title="任务" actions={<span className="cs-mainCount">{jobs.length} 项</span>} />
+            {workbench === 'tasks' ? (
+              <div className="cs-workbenchPane" aria-label="任务">
                 {jobs.length ? (
                   <MainJobList jobs={jobs} onOpenSession={onOpenSession} />
                 ) : (
-                  <EmptyState inline icon="flow" title="还没有任务" description="在主 Bot 对话里说出目标，它会选择合适的领域 Bot 开始任务书。" />
+                  <EmptyState inline icon="flow" title="还没有任务" />
                 )}
-              </section>
+              </div>
             ) : null}
 
-            {workspaceView === 'records' ? (
-          <section className="cs-recent cs-workspaceView" aria-label="创作记录">
-            <SectionHeader
-              title="创作记录"
-              className="cs-recordHead"
-              actions={(
+            {workbench === 'records' ? (
+              <div className="cs-workbenchPane" aria-label="创作记录">
                 <SegmentedControl
                   ariaLabel="筛选创作记录"
                   variant="compact"
@@ -902,168 +879,132 @@ export function createCreatePages(React: any, core: any, main: any) {
                     { value: 'all', label: '全部', count: creations.length },
                   ]}
                 />
-              )}
-            />
-            {visibleCreations.length ? (
-              <Card as="div" className="cs-sessionList">
-                {visibleCreations.map(creation => {
-                  const stage = stageOf(creation);
-                  const title = creation.brief?.title || excerpt(creation.idea, 30);
-                  const archived = Boolean(creation.archivedAt);
-                  const attachments = creation.attachments ?? [];
-                  return (
-                    <article className="cs-sessionRow" key={creation.id}>
-                      <RoleAvatar role={{ name: creation.roleName }} />
-                      <div className="cs-sessionMain">
-                        <div className="cs-sessionTitleRow">
-                          <span className="cs-sessionTitle">{title}</span>
-                          <Badge tone={stage.tone}>{stage.label}</Badge>
-                        </div>
-                        <div className="cs-sessionMeta">
-                          <span>{creation.roleName}</span>
-                          <span>{creation.channelNames.join(' · ')}</span>
-                          {attachments.length ? (
-                            <span className="cs-sessionAttachmentCount" title={`${attachments.length} 个附件：${attachments.map(item => item.name).join('、')}`}>
-                              <Icon name="paperclip" size={12} />{attachments.length}
-                            </span>
-                          ) : null}
-                          <span>{relativeTime(creation.createdAt)}</span>
-                        </div>
-                      </div>
-                      <div className="cs-sessionActions">
-                        {!archived && creation.brief && !creation.executionSessionId ? (
-                          <Button variant="primary" size="sm" onClick={() => reviewBrief(creation.id)} disabled={busy}>审阅任务书</Button>
-                        ) : null}
-                        {creation.executionSessionId ? (
-                          <Button
-                            variant={archived ? 'quiet' : 'primary'}
-                            size="sm"
-                            onClick={() => { void onOpenSession(creation.executionSessionId!); }}
-                            disabled={busy}
-                          >
-                            打开执行会话
-                          </Button>
-                        ) : null}
-                        {!archived && !creation.brief ? (
-                          <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }} disabled={busy}>
-                            查看会话
-                          </Button>
-                        ) : null}
-                        {creation.executionSessionId ? (
-                          <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }} disabled={busy}>
-                            任务书会话
-                          </Button>
-                        ) : null}
-                        {archived ? (
-                          <Button
-                            variant="quiet"
-                            size="sm"
-                            onClick={() => { void restore(creation); }}
-                            aria-label={`恢复：${title}`}
-                            title="恢复到当前创作"
-                            disabled={busy}
-                          >
-                            恢复
-                          </Button>
-                        ) : creation.executionSessionId && (creation.completedAt ? (
-                          <IconButton
-                            icon="refresh"
-                            label={`重新打开：${title}`}
-                            title="重新打开"
-                            className="cs-sessionIconBtn"
-                            onClick={() => { void reopen(creation); }}
-                            disabled={busy}
-                          />
-                        ) : (
-                          <IconButton
-                            icon="check"
-                            label={`标记完成：${title}`}
-                            title="标记完成"
-                            className="cs-sessionIconBtn"
-                            onClick={() => { void complete(creation); }}
-                            disabled={busy}
-                          />
-                        ))}
-                        <IconButton
-                          icon="copy"
-                          label={`复用为对话输入：${title}`}
-                          title="复用为对话输入"
-                          className="cs-sessionIconBtn"
-                          onClick={() => { void reuse(creation); }}
-                          disabled={busy}
-                        />
-                        {archived ? (
-                          <IconButton
-                            icon="trash"
-                            tone="danger"
-                            label={`删除记录：${title}`}
-                            title="删除记录"
-                            className="cs-sessionIconBtn"
-                            onClick={() => setDeleteTarget(creation)}
-                            disabled={busy}
-                          />
-                        ) : (
-                          <IconButton
-                            icon="archive"
-                            label={`归档：${title}`}
-                            title="归档"
-                            className="cs-sessionIconBtn"
-                            onClick={() => { void archive(creation); }}
-                            disabled={busy}
-                          />
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </Card>
-            ) : (
-              <div className="cs-recordEmpty">
-                {recordFilter === 'archived'
-                  ? '没有已归档的创作。'
-                  : filterCount === 0 && archivedCount > 0
-                    ? '当前没有创作，已归档的记录仍可恢复。'
-                    : '还没有创作记录。'}
+                {visibleCreations.length ? (
+                  <Card as="div" className="cs-sessionList">
+                    {visibleCreations.map(creation => {
+                      const stage = stageOf(creation);
+                      const title = creation.brief?.title || excerpt(creation.idea, 30);
+                      const archived = Boolean(creation.archivedAt);
+                      const attachments = creation.attachments ?? [];
+                      return (
+                        <article className="cs-sessionRow" key={creation.id}>
+                          <RoleAvatar role={{ name: creation.roleName }} />
+                          <div className="cs-sessionMain">
+                            <div className="cs-sessionTitleRow">
+                              <span className="cs-sessionTitle">{title}</span>
+                              <Badge tone={stage.tone}>{stage.label}</Badge>
+                            </div>
+                            <div className="cs-sessionMeta">
+                              <span>{creation.roleName}</span>
+                              <span>{creation.channelNames.join(' · ')}</span>
+                              {attachments.length ? (
+                                <span className="cs-sessionAttachmentCount" title={`${attachments.length} 个附件：${attachments.map(item => item.name).join('、')}`}>
+                                  <Icon name="paperclip" size={12} />{attachments.length}
+                                </span>
+                              ) : null}
+                              <span>{relativeTime(creation.createdAt)}</span>
+                            </div>
+                          </div>
+                          <div className="cs-sessionActions">
+                            {!archived && creation.brief && !creation.executionSessionId ? (
+                              <Button variant="primary" size="sm" onClick={() => reviewBrief(creation.id)} disabled={busy}>审阅任务书</Button>
+                            ) : null}
+                            {creation.executionSessionId ? (
+                              <Button
+                                variant={archived ? 'quiet' : 'primary'}
+                                size="sm"
+                                onClick={() => { void onOpenSession(creation.executionSessionId!); }}
+                                disabled={busy}
+                              >
+                                打开执行会话
+                              </Button>
+                            ) : null}
+                            {!archived && !creation.brief ? (
+                              <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }} disabled={busy}>
+                                查看会话
+                              </Button>
+                            ) : null}
+                            {creation.executionSessionId ? (
+                              <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }} disabled={busy}>
+                                任务书会话
+                              </Button>
+                            ) : null}
+                            {archived ? (
+                              <Button
+                                variant="quiet"
+                                size="sm"
+                                onClick={() => { void restore(creation); }}
+                                aria-label={`恢复：${title}`}
+                                title="恢复到当前创作"
+                                disabled={busy}
+                              >
+                                恢复
+                              </Button>
+                            ) : creation.executionSessionId && (creation.completedAt ? (
+                              <IconButton
+                                icon="refresh"
+                                label={`重新打开：${title}`}
+                                title="重新打开"
+                                className="cs-sessionIconBtn"
+                                onClick={() => { void reopen(creation); }}
+                                disabled={busy}
+                              />
+                            ) : (
+                              <IconButton
+                                icon="check"
+                                label={`标记完成：${title}`}
+                                title="标记完成"
+                                className="cs-sessionIconBtn"
+                                onClick={() => { void complete(creation); }}
+                                disabled={busy}
+                              />
+                            ))}
+                            <IconButton
+                              icon="copy"
+                              label={`复用为对话输入：${title}`}
+                              title="复用为对话输入"
+                              className="cs-sessionIconBtn"
+                              onClick={() => { void reuse(creation); }}
+                              disabled={busy}
+                            />
+                            {archived ? (
+                              <IconButton
+                                icon="trash"
+                                tone="danger"
+                                label={`删除记录：${title}`}
+                                title="删除记录"
+                                className="cs-sessionIconBtn"
+                                onClick={() => setDeleteTarget(creation)}
+                                disabled={busy}
+                              />
+                            ) : (
+                              <IconButton
+                                icon="archive"
+                                label={`归档：${title}`}
+                                title="归档"
+                                className="cs-sessionIconBtn"
+                                onClick={() => { void archive(creation); }}
+                                disabled={busy}
+                              />
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </Card>
+                ) : (
+                  <div className="cs-recordEmpty">
+                    {recordFilter === 'archived'
+                      ? '没有已归档的创作。'
+                      : filterCount === 0 && archivedCount > 0
+                        ? '当前没有创作，已归档的记录仍可恢复。'
+                        : '还没有创作记录。'}
+                  </div>
+                )}
               </div>
-            )}
-          </section>
             ) : null}
-          </div>
-
-          <aside className="cs-createRail" aria-label="创作侧栏">
-            <div className="cs-railHeading">创作工作台</div>
-
-            <nav className="cs-railNav" aria-label="创作工作台">
-              {railItems.map(item => {
-                const active = workspaceView === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={`cs-railNavItem${active ? ' cs-railNavItem--active' : ''}`}
-                    aria-current={active ? 'page' : undefined}
-                    aria-label={item.count ? `${item.label} ${item.count}` : item.label}
-                    title={item.count !== undefined ? `${item.count} 项${item.unit ?? item.label}` : item.label}
-                    onClick={() => showWorkspace(item.key)}
-                  >
-                    <span className="cs-railNavIcon"><Icon name={item.icon} size={15} /></span>
-                    <span>{item.label}</span>
-                    {item.count ? <span className="cs-railNavCount">{item.count}</span> : null}
-                  </button>
-                );
-              })}
-            </nav>
-
-            <div className="cs-railMemory">
-              <div className="cs-railMemoryTitle">长期记忆</div>
-              <p>由 MemOS 官方插件自动管理。</p>
-              <a className="cs-linkBtn" href={MEMOS_VIEWER_URL} target="_blank" rel="noopener noreferrer">
-                打开 MemOS Viewer
-                <Icon name="arrowRight" size={13} />
-              </a>
-            </div>
-          </aside>
-        </div>
+          </Drawer>
+        ) : null}
 
         {deleteTarget ? (
           <ConfirmDialog

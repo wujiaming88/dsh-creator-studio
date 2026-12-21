@@ -9,10 +9,10 @@ const kitExports = [
   'Icon', 'Spinner', 'Button', 'IconButton', 'Card', 'Badge', 'Chip', 'ChannelChip',
   'RoleAvatar', 'Switch', 'PageHeading', 'Field', 'FieldGroup', 'FormGrid', 'TextInput',
   'TextArea', 'Select', 'FileInput', 'SegmentedControl', 'Notice', 'InlineError',
-  'InlineLoading', 'EmptyState', 'SectionHeader', 'Modal', 'ConfirmDialog',
+  'InlineLoading', 'EmptyState', 'SectionHeader', 'Modal', 'ConfirmDialog', 'Drawer', 'Markdown',
 ];
 
-describe('UI kit contracts · v0.6.1', () => {
+describe('UI kit contracts · v0.13.0', () => {
   it('keeps one UI kit source and exposes it through createCore', async () => {
     const [kit, core] = await Promise.all([read('src/client/ui-kit.tsx'), read('src/client/core.tsx')]);
     expect(kit).toContain('export function createUiKit(React: any)');
@@ -60,7 +60,7 @@ describe('UI kit contracts · v0.6.1', () => {
     expect(components).toContain('组件目录');
     expect(components).toContain('上下文修饰类');
     expect(components).toContain('扩展组件检查清单');
-    for (const name of ['Button', 'IconButton', 'Card', 'Field', 'TextInput', 'TextArea', 'Select', 'FileInput', 'SegmentedControl', 'Notice', 'EmptyState', 'ConfirmDialog', 'Modal']) {
+    for (const name of ['Button', 'IconButton', 'Card', 'Field', 'TextInput', 'TextArea', 'Select', 'FileInput', 'SegmentedControl', 'Notice', 'EmptyState', 'ConfirmDialog', 'Modal', 'Drawer', 'Markdown']) {
       expect(components).toContain(name);
       expect(kit).toContain(`function ${name}(`);
     }
@@ -78,6 +78,14 @@ describe('UI kit contracts · v0.6.1', () => {
     expect(kit).toContain('<Part.Root open');
     expect(kit).toContain('<Part.Portal container={container}>');
     expect(kit).toContain('<ModalFrame kind="dialog" {...props} />');
+    expect(kit).toContain('function Drawer');
+    expect(kit).toContain('<RadixDialog.Overlay');
+    expect(kit).toContain('cs-drawerBackdrop');
+    expect(kit).toContain('function Markdown');
+    expect(kit).toContain("from './markdown'");
+    const markdown = await read('src/client/markdown.ts');
+    expect(markdown).not.toContain('dangerouslySetInnerHTML');
+    expect(kit).not.toContain('dangerouslySetInnerHTML');
     expect(kit).toContain('kind="alert"');
     // Select stays a native <select>: pages pass <option> children and rely on
     // the native change event / always-present option semantics.

@@ -280,7 +280,7 @@ export function createClientPlugin(React: any) {
     const errorText = (error: unknown) => error instanceof Error && error.message ? error.message : '页面渲染时发生未知错误。';
 
     return (
-      <div className="cs-shell">
+      <div className={`cs-shell cs-shell--${view}`}>
         <style>{STUDIO_CSS}</style>
         {snapshot ? (
           <>

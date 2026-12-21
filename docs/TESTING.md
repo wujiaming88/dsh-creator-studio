@@ -1,8 +1,18 @@
-# 测试与验证（v0.12.0）
+# 测试与验证（v0.12.1）
 
-> 本文记录 v0.12.0 唯一主 Bot 对话 composer、v0.11.0 合并创作入口、v0.10.1 交互可靠性补丁及 v0.10.0 架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前 manifest](screenshots/v012-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；旧原型（自研记忆 / `studio.json` v9）的验证记录不再作为当前证据。
+> 本文记录 v0.12.1 空态 UX 修复、v0.12.0 唯一主 Bot 对话 composer、v0.11.0 合并创作入口、v0.10.1 交互可靠性补丁及 v0.10.0 架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前 manifest](screenshots/v0121-manifest.json)；v0.12.0 的九张完整历史证据保留在 `v012-manifest.json`。**自动化或 jsdom 通过不等于页面完成**；旧原型（自研记忆 / `studio.json` v9）的验证记录不再作为当前证据。
 
-## v0.12.0 唯一主 Bot 对话 composer（2026-12-21，当前）
+## v0.12.1 空态 UX 修复（2026-12-21，当前）
+
+- **问题与修复：** 用户指出 v0.12.0 空态把无功能的对话日志区固定成约 323 点高的大卡片（加边框 / 阴影），反而让唯一 composer 显得很小。`pages-create.tsx` 现在只在有历史消息、`hasMore`、running 或 loading / error / unavailable / sessionError 时渲染 `.cs-mainChatLog`；空态只保留一行紧凑 `.cs-mainChatWelcome`，composer 仍是唯一输入并加 `.cs-chatComposer--start`（textarea rows=5、min-height 132px、17px）。有消息时 log 高度改为内容自适应、`max-height: min(34vh, 340px)`（不再强制 220px 最小高）；无消息的状态提示用透明无边框的 `.cs-mainChatLog--status`。没有新增第二个输入、action 或任务入口。
+- **新增回归：** `test/client-main-chat.test.tsx` 由 7 → 8 tests。新增用例断言：fresh session ready 后 `queryByRole('log')` 为空、起始 composer rows=5 且带 `cs-chatComposer--start`；首条消息到达后 `role=log` 出现、欢迎语消失、输入回到 rows=3 且移除 start 类。现有 loading / error / hasMore / unavailable 状态测试继续通过，并覆盖紧凑状态容器。
+- **设计契约：** `test/design-contract.test.ts` 更新到 v0.12.1（package / DESIGN version 0.12.1；新增必需运行时类 `.cs-mainChatLog--status` / `.cs-mainChatWelcome` / `.cs-chatComposer--start`；`v0121-manifest.json` 四张当前截图 2105×1621 的 SHA-256 校验；`v012-manifest.json` 保留为 v0.12.0 历史证据）。`pnpm vitest run test/design-contract.test.ts` 5/5 通过。
+- **实测结果：** `pnpm verify` **exit 0**；**40 test files / 417 tests 全部通过**。覆盖率 Statements **96.93%** / Branches **90.41%** / Functions **97.66%** / Lines **98.58%**（门槛 95/90/95/98，未放宽阈值）；Promptfoo 15/15 cases、61 assertions passed（无网络）；bench 本地 p95 全部通过。
+- **真实窗口：** candidate2 `.releases/_tmp/v0121-candidate2/wujiaming88-dsh-creator-studio-0.12.1.tgz`（SHA-256 `8e73b1cc26c90241ff3c870c3539aba5fcf41ce60b5a30be4491f29e1ac847e7`）经 `plugin_manager install_bundle` 返回 `applied`。fresh seed 首屏确认：空态没有 log 角色与大卡片，紧凑欢迎一行，composer 为 615×384 点、textarea 158 点高；既有主会话归档复放显示历史 log 自适应滚动、composer 完整可见；pending 归档 DB 复放保留 Notice / 历史 / composer；模型弹窗打开后取消。四张截图与逐张判定见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0121-manifest.json](screenshots/v0121-manifest.json)。其中 start 来自 candidate2；chat / pending / model 来自渲染代码与 candidate2 相同的 candidate1（SHA-256 `2882e332c6f51f0703a90d7f491d376298481d0e40377fb32dff8bc79b5a9fd7`，仅包内版本号 / 文档未更新），manifest 已如实记录。
+- **范围限制：** 本轮为 UX 局部复验，未重测新发送消息、附件上传 / 继承、可选指定选择态与完整前缀、确认 / 拒绝 / 开始创作、模型保存、窄屏 / 深色 / 英文 UI、真实读屏与 token / 费用；发送与可选指定选择由 v0.12.0 真实窗口覆盖，其余由自动化覆盖或在 UI-ACCEPTANCE 中列为未验证。空态与历史态的 jsdom 测试、真实窗口截图分别证明“没有空 log”与“有消息才出现 log / composer 回常规尺寸”。
+
+## v0.12.0 唯一主 Bot 对话 composer（2026-12-21，历史）
+
 
 - **新增 action 与 schema：** `main.chat { text, attachmentIds? }` 已在 `action-schemas.ts` 注册（`test/action-schemas.test.ts` 覆盖）；`main.task.start` 增加可选 `attachmentIds`。`test/main-chat.test.ts` 4 tests 覆盖：首条 `main.chat` 启动新会话并使用本次文本为 greeting（不二次 followup）、草稿保留 attachments 并清空 idea / Bot / 平台、`main.snapshot` 工具返回 `pendingAttachments`、任务开始省略 id 继承附件 / `[]` 不用 / 缺 id 报 `VALIDATION_ERROR`；已有会话 followup 的文本与附件、失败回滚、无 followup 桥报 `MODEL_UNAVAILABLE`、resume 失败替换为新会话、空文本 / 非法 id 不启动会话。
 - **客户端投影与 hook：** 新 `src/client/main-chat.ts`（100% 覆盖）纯函数隐藏内部 greeting 前缀 / 任务通知前缀 / 非 user-or-creator-studio source / 纯 reasoning / tool-call，只显示可见文本与附件名；`buildMainComposerMessage` 只在主动选择时添加 `【本次指定】`。`test/client-main-chat.test.tsx` 7 tests 覆盖 retained session 初始 loading、消息 / hasMore / loadOlder、running / lastAgentError、同步 / 异步 retain 失败与重试、迟到 reference 卸载释放、无 client bridge、晚到事件不更新、原生会话打开；`test/client-create*.test.tsx` / `test/client-app.test.tsx` / `test/client-resilience.test.tsx` 已改为唯一 composer：可选字段默认空、发送 / 忙碌 / 上传锁、失败保留输入、附件与 `main.chat` payload、复用回对话、rail 入口「对话 / 待确认 / 任务 / 创作记录」、模型 / 在 DSH 中打开、待确认审阅「返回对话」。

@@ -1,0 +1,56 @@
+{
+  "version": "0.12.1",
+  "capturedOn": "2026-12-21 11:30–11:36 Asia/Shanghai（真实 DSH 窗口）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 1512×948 点窗口 / 浅色 / 简体中文 / 桌面宽度",
+  "crop": "原始 CUA 截图 2585×1621；裁掉左侧 DSH 外部侧栏 (480,0,2585,1621)，仅保留雕龙阁区域后为 2105×1621 PNG。",
+  "candidateTarball": ".releases/_tmp/v0121-candidate2/wujiaming88-dsh-creator-studio-0.12.1.tgz",
+  "candidateSha256": "8e73b1cc26c90241ff3c870c3539aba5fcf41ce60b5a30be4491f29e1ac847e7",
+  "reviewedBy": "lead agent 在真实 CUA 窗口逐张核对并用 read_image 复核裁剪截图；四张图均只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号",
+  "evidenceNote": "v0.12.1 空态 UX 修复真实窗口证据。start 来自 candidate2（0.12.1，SHA 8e73…）安装后重新 seed 的空态首屏：无任何消息时 DOM 不渲染对话 log，五行的起始 composer 成为主区最大卡片；chat / pending / model 来自 candidate1（0.12.0 包号，SHA 2882e332c6f51f0703a90d7f491d376298481d0e40377fb32dff8bc79b5a9fd7）安装时的同源候选界面。candidate1 与 candidate2 的渲染代码与样式完全相同，candidate2 仅多出版本号 0.12.1 与文档更新。真实窗口确认：fresh seed 空态、既有短对话历史态（log 自适应，上限滚动）、pending 复放（Notice / 计数 / 历史与 composer 完整）、模型弹窗打开与取消。未在本次真实窗口重测发送新消息、附件上传 / 继承、确认 / 拒绝 / 开始创作、保存模型、窄屏 / 深色 / 读屏；这些由自动化与 v0.12.0 真实窗口证据覆盖。截图后已恢复 fresh seed：4 Bot / 10 Skill / 3 平台 / 0 creation / 0 job / 0 approval / 空 main_bot / 0 draft。",
+  "screenshots": [
+    {
+      "file": "v0121-create-start.png",
+      "page": "创作",
+      "state": "fresh seed 默认首屏：无消息空态，紧凑欢迎提示 + 更大起始 composer",
+      "fixture": "删除测试 DB 后经插件 disable→enable / 安装 v0.12.1 候选包重新 seed 的 studio.db；4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：顶部四项导航与创作 active；页头「创作」。主区「主 Bot」标题下不再出现 v0.12.0 红框中的大面积空对话卡（无边框、无空白 log 区）；只有一行左对齐的紧凑欢迎「说说你想创作什么」和说明。其后是首屏最大卡片——唯一 composer：textarea 为 5 行 / 158px 高，占位符「给主 Bot 发消息，聊聊你想创作什么…」，指定 Bot 为默认「由主 Bot 选择」，三个平台均未选，附件、清空与禁用发送；右侧只有创作工作台四项与 MemOS 外链，无旧总控卡或第二输入。",
+      "sha256": "ead8ba773c0fe2eecbe9fbb9eb5f9dd56ced673fe6ca786494888a8cf07979b9",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    },
+    {
+      "file": "v0121-create-chat.png",
+      "page": "创作",
+      "state": "既有主会话的真实历史：log 自适应出现，composer 恢复常规高度",
+      "fixture": "从 v0.12 验证归档的真实会话 studio.db 复放（1 条主会话；历史为已完成的短对话，未产生新的消息）；不含待确认 / 任务 / 草稿",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：主 Bot 头（身份 / 跟随 DSH 默认模型 / 模型 / 在 DSH 中打开）；对话 log 只在有消息后出现，显示 greeting、用户气泡与主 Bot「收到」回复，气泡区滚动到最新；log 高度受 min(34vh,340px) 上限约束，不再固定留白。底部唯一 composer 为常规 rows=3（95px 文本域），可选字段未选；右侧四项入口与长期记忆外链。",
+      "sha256": "2dfd3920a3f3f89293109a500787ae3ec7d36074a85d1f697c6dcccb5b806acc",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    },
+    {
+      "file": "v0121-create-pending.png",
+      "page": "创作",
+      "state": "有待确认时的默认主 Bot 对话：Notice + 统一计数，历史与唯一 composer 并存",
+      "fixture": "从 /tmp/cs-v011-verification/pending 复放的真实归档 pending DB（1 条 pending 主 Bot 授权卡 + 1 条待确认任务书 / 2 条已完成后台任务 / 1 条创作记录）；只打开对话视图，未点击确认 / 拒绝或开始创作",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：顶部创作徽标 2，Notice「有 2 项等待你确认。」与查看待确认；主 Bot 历史气泡在自适应 log 中滚动，composer 紧跟其下且底部完整可见；可选指定与三个平台胶囊保持未选，侧栏「对话」active、待确认 2 / 任务 2 / 创作记录 1；未把待确认长列表堆进输入首屏。",
+      "sha256": "eb19e43fc55c90b86e72da321d472205a7898a391117ff13b4736e16b0ba1ddd",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    },
+    {
+      "file": "v0121-create-model.png",
+      "page": "创作 · 主 Bot 模型弹窗",
+      "state": "在历史态点击「模型」打开弹窗：背景为新的对话布局，未保存",
+      "fixture": "同一历史会话 DB；真实点击主 Bot 头旁的「模型」打开弹窗后点击「取消」，未修改或保存模型配置",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：背景为 v0.12.1 历史态（自适应对话 log + composer），其上居中「主 Bot 模型」弹窗；模型服务为跟随 DSH 默认模型，含取消与保存模型按钮；不改变主 Bot 窗口的核心层级。",
+      "sha256": "639c8a9f5d319e7eddc50ca62d2bf5f313192fb8d526a6a468df85695af534e8",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    }
+  ]
+}

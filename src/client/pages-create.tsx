@@ -297,6 +297,14 @@ export function createCreatePages(React: any, core: any, main: any) {
       const element = chatLogRef.current;
       if (element) element.scrollTop = element.scrollHeight;
     }, [chat.messages.length, chat.phase, chat.running]);
+    // An empty conversation has nothing to show yet: let the composer be the
+    // first-screen anchor instead of reserving a large inert log box for it.
+    const chatWelcome = !chat.messages.length
+      && (chat.phase === 'idle' || chat.phase === 'ready' || chat.phase === 'unavailable');
+    const chatIsEmpty = chatWelcome && !chat.running && !chat.sessionError;
+    const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running
+      || Boolean(chat.sessionError)
+      || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable';
     const jobs = (snapshot.jobs ?? []) as MainJob[];
     const approvals = (snapshot.approvals ?? []) as MainApproval[];
     const pendingApprovals = approvals.filter(approval => approval.status === 'pending');
@@ -590,63 +598,70 @@ export function createCreatePages(React: any, core: any, main: any) {
                       </div>
                     </header>
 
-                    <div ref={chatLogRef} className="cs-mainChatLog" role="log" aria-live="polite" aria-label="主 Bot 消息">
-                      {chat.phase === 'loading' ? (
-                        <div className="cs-mainChatState" role="status"><Spinner size={16} /> 正在读取主 Bot 对话…</div>
-                      ) : null}
-                      {chat.phase === 'unavailable' ? (
-                        <Notice tone="info" icon="info">当前环境暂时无法在页面里读取主 Bot 对话；发送仍会进入同一个主 Bot 会话。</Notice>
-                      ) : null}
-                      {chat.phase === 'error' ? (
-                        <Notice
-                          tone="warning"
-                          icon="alert"
-                          action={<Button size="sm" icon="refresh" onClick={chat.retry}>重新读取</Button>}
-                        >
-                          {chat.error || '读取主 Bot 对话失败。'}
-                        </Notice>
-                      ) : null}
-                      {chat.phase === 'ready' && chat.hasMore ? (
-                        <div className="cs-mainChatOlder">
-                          <Button variant="quiet" size="sm" loading={chat.loadingOlder} loadingLabel="加载中…" onClick={chat.loadOlder}>
-                            加载更早消息
-                          </Button>
-                        </div>
-                      ) : null}
-                      {!chat.messages.length && (chat.phase === 'idle' || chat.phase === 'ready' || chat.phase === 'unavailable') ? (
-                        <div className="cs-mainChatWelcome">
-                          <div className="cs-mainHeroIcon"><Icon name="sparkle" size={20} /></div>
-                          <div className="cs-mainChatWelcomeTitle">说说你想创作什么</div>
-                          <p>主 Bot 会帮你选择合适的 Bot 和平台、起草任务书；需要时你也可以在下方亲自指定。</p>
-                        </div>
-                      ) : null}
-                      {chat.messages.map((message: any) => (
-                        <article
-                          key={message.key}
-                          className={`cs-chatMsg cs-chatMsg--${message.role}`}
-                          aria-label={message.role === 'user' ? '你的消息' : '主 Bot 的回复'}
-                        >
-                          <div className="cs-chatRole">{message.role === 'user' ? '你' : '主 Bot'}</div>
-                          <div className="cs-chatBubble">
-                            <div className="cs-chatText">{message.text}</div>
-                            {message.attachments.length ? (
-                              <div className="cs-chatFiles" aria-label="消息中的附件">
-                                {message.attachments.map((attachment: any, index: number) => (
-                                  <span className="cs-briefFile" key={`${message.key}-${index}`}>
-                                    <Icon name={attachment.kind === 'image' ? 'image' : 'file'} size={13} />
-                                    <span>{attachment.name}</span>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
+                    {showChatLog ? (
+                      <div
+                        ref={chatLogRef}
+                        className={`cs-mainChatLog${chat.messages.length ? '' : ' cs-mainChatLog--status'}`}
+                        role="log"
+                        aria-live="polite"
+                        aria-label="主 Bot 消息"
+                      >
+                        {chat.phase === 'loading' ? (
+                          <div className="cs-mainChatState" role="status"><Spinner size={16} /> 正在读取主 Bot 对话…</div>
+                        ) : null}
+                        {chat.phase === 'unavailable' ? (
+                          <Notice tone="info" icon="info">当前环境暂时无法在页面里读取主 Bot 对话；发送仍会进入同一个主 Bot 会话。</Notice>
+                        ) : null}
+                        {chat.phase === 'error' ? (
+                          <Notice
+                            tone="warning"
+                            icon="alert"
+                            action={<Button size="sm" icon="refresh" onClick={chat.retry}>重新读取</Button>}
+                          >
+                            {chat.error || '读取主 Bot 对话失败。'}
+                          </Notice>
+                        ) : null}
+                        {chat.phase === 'ready' && chat.hasMore ? (
+                          <div className="cs-mainChatOlder">
+                            <Button variant="quiet" size="sm" loading={chat.loadingOlder} loadingLabel="加载中…" onClick={chat.loadOlder}>
+                              加载更早消息
+                            </Button>
                           </div>
-                        </article>
-                      ))}
-                      {chat.running ? (
-                        <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 主 Bot 正在处理…</div>
-                      ) : null}
-                      {chat.sessionError ? <Notice tone="warning" icon="alert">{chat.sessionError}</Notice> : null}
-                    </div>
+                        ) : null}
+                        {chat.messages.map((message: any) => (
+                          <article
+                            key={message.key}
+                            className={`cs-chatMsg cs-chatMsg--${message.role}`}
+                            aria-label={message.role === 'user' ? '你的消息' : '主 Bot 的回复'}
+                          >
+                            <div className="cs-chatRole">{message.role === 'user' ? '你' : '主 Bot'}</div>
+                            <div className="cs-chatBubble">
+                              <div className="cs-chatText">{message.text}</div>
+                              {message.attachments.length ? (
+                                <div className="cs-chatFiles" aria-label="消息中的附件">
+                                  {message.attachments.map((attachment: any, index: number) => (
+                                    <span className="cs-briefFile" key={`${message.key}-${index}`}>
+                                      <Icon name={attachment.kind === 'image' ? 'image' : 'file'} size={13} />
+                                      <span>{attachment.name}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+                          </article>
+                        ))}
+                        {chat.running ? (
+                          <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 主 Bot 正在处理…</div>
+                        ) : null}
+                        {chat.sessionError ? <Notice tone="warning" icon="alert">{chat.sessionError}</Notice> : null}
+                      </div>
+                    ) : null}
+                    {chatWelcome ? (
+                      <div className="cs-mainChatWelcome">
+                        <div className="cs-mainChatWelcomeTitle">说说你想创作什么</div>
+                        <p>直接告诉主 Bot 就好；Bot 和平台不用先选，主 Bot 会判断或先问你。</p>
+                      </div>
+                    ) : null}
 
                     {waiting ? (
                       <div className="cs-waitingStrip" role="status">
@@ -660,7 +675,11 @@ export function createCreatePages(React: any, core: any, main: any) {
                       </div>
                     ) : null}
 
-                    <form className="cs-composer cs-chatComposer" onSubmit={sendMainMessage} aria-label="主 Bot 消息输入">
+                    <form
+                      className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
+                      onSubmit={sendMainMessage}
+                      aria-label="主 Bot 消息输入"
+                    >
                       {draftAttachments.length ? (
                         <div className="cs-composerTop">
                           <span className="cs-composerNote">附件会随本段对话交给主 Bot，并在下一份任务书中使用。</span>
@@ -682,7 +701,7 @@ export function createCreatePages(React: any, core: any, main: any) {
                         placeholder="给主 Bot 发消息，聊聊你想创作什么…"
                         aria-label="给主 Bot 发消息"
                         maxLength={8000}
-                        rows={3}
+                        rows={chatIsEmpty ? 5 : 3}
                       />
 
                       {draftAttachments.length || uploading || attachmentError ? (

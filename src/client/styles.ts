@@ -2176,11 +2176,10 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-mainChatSub { margin-top: 2px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
 .cs-shell .cs-mainChatHeadActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
 .cs-shell .cs-mainChatModel { max-width: 270px; margin-right: 6px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.cs-shell .cs-mainChatLog { display: flex; flex-direction: column; gap: 16px; height: min(34vh, 340px); min-height: 220px; padding: 20px 22px; overflow-y: auto; border: 1px solid var(--cs-border); border-radius: 16px; background: color-mix(in srgb, var(--cs-surface) 46%, transparent); box-shadow: var(--cs-shadow-soft); scrollbar-gutter: stable; }
-.cs-shell .cs-mainChatWelcome { display: flex; flex-direction: column; align-items: center; max-width: 430px; margin: auto; padding: 14px 0; text-align: center; }
-.cs-shell .cs-mainChatWelcome .cs-mainHeroIcon { width: 44px; height: 44px; margin-bottom: 12px; border-radius: 13px; }
-.cs-shell .cs-mainChatWelcomeTitle { font-family: var(--cs-font-display); font-size: 22px; line-height: 1.35; letter-spacing: -.005em; }
-.cs-shell .cs-mainChatWelcome p { margin: 7px 0 0; color: var(--cs-muted); font-size: 12.5px; line-height: 1.7; }
+.cs-shell .cs-mainChatLog { display: flex; flex-direction: column; gap: 16px; max-height: min(34vh, 340px); min-height: 0; padding: 18px 22px; overflow-y: auto; border: 1px solid var(--cs-border); border-radius: 16px; background: color-mix(in srgb, var(--cs-surface) 46%, transparent); box-shadow: var(--cs-shadow-soft); scrollbar-gutter: stable; }
+.cs-shell .cs-mainChatWelcome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 2px 2px 0; text-align: left; }
+.cs-shell .cs-mainChatWelcomeTitle { font-family: var(--cs-font-display); font-size: 18px; line-height: 1.4; letter-spacing: -.005em; }
+.cs-shell .cs-mainChatWelcome p { margin: 0; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
 .cs-shell .cs-mainChatState { display: flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
 .cs-shell .cs-mainChatOlder { display: flex; justify-content: center; }
 .cs-shell .cs-chatMsg { display: flex; flex-direction: column; gap: 5px; max-width: min(88%, 720px); }
@@ -2194,6 +2193,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .cs-shell .cs-chatComposer { margin-top: 0; }
 .cs-shell .cs-chatComposer .cs-composerInput { min-height: 76px; }
+.cs-shell .cs-chatComposer--start .cs-composerInput { min-height: 132px; font-size: 17px; }
 .cs-shell .cs-chatComposer .cs-composerTop { margin-bottom: 8px; }
 .cs-shell .cs-chatComposer .cs-composerNote { margin-top: 0; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
 
@@ -2211,9 +2211,10 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 @media (max-width: 760px) {
   .cs-shell .cs-mainChatHeadActions { justify-content: flex-start; width: 100%; }
   .cs-shell .cs-mainChatModel { flex: 1 1 100%; margin-right: 0; }
-  .cs-shell .cs-mainChatLog { height: auto; max-height: 42vh; min-height: 220px; padding: 16px; }
+  .cs-shell .cs-mainChatLog { max-height: 42vh; padding: 16px; }
   .cs-shell .cs-chatMsg { max-width: 94%; }
 }
+.cs-shell .cs-mainChatLog--status { max-height: none; min-height: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: auto; }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

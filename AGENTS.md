@@ -2,9 +2,11 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 保留）。
 
-## 当前产品（v0.12.0）
+## 当前产品（v0.12.1）
 
 v0.12.0 按用户确认把「创作」变成 **唯一的主 Bot 对话 composer**：全局导航仍只保留 **创作 / Bot / Skill / 平台** 四项并默认打开创作；创作页主区直接显示主 Bot 对话（复用 DSH 原生会话的 `SessionReference` / `eventSource` / `session` 订阅），底部唯一的 composer 发送即调用 `main.chat`，进入主 Bot 会话。可选「指定 Bot（可选）」「指定平台（可选）」默认不选，只在用户主动选择时以 `【本次指定】` 约束当前消息，不阻断发送。**不要再加回第二个 composer、独立「主 Bot」一级导航或页面、主 Bot「开始 / 继续对话」总控卡；也不要恢复直接「生成任务书」第二提交路径。** 待确认任务书审阅与「开始创作」是确认动作，不是输入框。待确认计数是主 Bot 授权卡 + 待确认任务书的并集；侧栏入口为「对话 / 待确认 / 任务 / 创作记录」，点击在主区切换聚焦视图，从全局 nav 回创作默认回主 Bot 对话。模型入口是对话标题旁的「模型」，长期记忆仍在侧栏底部；「在 DSH 中打开」显式打开同一条原生主 Bot 会话。`main.start` / `creation.start` 后端动作仍保留给旧 API 与历史 MainPage，但 UI 不再调用。实现集中在 `src/client/pages-create.tsx` 与 `src/client/main-chat.ts`；`src/client/factory.tsx` 提供 `mainChatAccess.retainSession`（先等待会话列表、再 `sessions.retain`），并保留可复用的 `MainModelModal` / `MainApprovalList` / `MainJobList` / 历史 MainPage 单元测试。
+
+v0.12.1 修正 v0.12.0 的空态问题：**没有可显示消息时不要渲染大面积空 `.cs-mainChatLog` 卡片**；只显示左对齐一行紧凑 `.cs-mainChatWelcome`，空态 composer 加 `.cs-chatComposer--start`（textarea rows=5 / min-height 132px）作为首屏主体。消息出现后才渲染高度自适应的对话 log（max-height min(34vh,340px)）；loading / error / 无桥接等无消息提示用 `.cs-mainChatLog--status`（无边框无背景）。不要再以装饰性空白卡片压缩唯一 composer。
 
 附件挂在这个唯一 composer 上：DSH image / file blocks 随 `main.chat` 消息进入主 Bot，并作为待用附件保留，主 Bot 的下一份任务书默认继承全部（显式 `attachmentIds: []` 才不用）；任务书成功后清空待用附件。发送消息只清空输入与 Bot / 平台选择，不再保存文字草稿。
 
@@ -46,7 +48,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 - **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `.cs-btn`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-iconButton`、`.cs-inlineNotice`、`.cs-empty` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。
-- 当前截图契约：`docs/screenshots/v012-manifest.json` 是 v0.12.0 当前证据（唯一主 Bot 对话 composer 的真实窗口截图）；`v011-manifest.json` 保留 v0.11.0 历史证据（合并创作页 + 主 Bot 总控卡），`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
+- 当前截图契约：`docs/screenshots/v0121-manifest.json` 是 v0.12.1 当前证据（空态大卡修正后的唯一主 Bot 对话 composer 真实窗口截图）；`v012-manifest.json` 保留 v0.12.0 历史证据（初版主 Bot 对话 composer），`v011-manifest.json` 保留 v0.11.0 历史证据（合并创作页 + 主 Bot 总控卡），`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
 - 插件详情元数据 `locale/*.json` 的 `meta.detail` 必须指向真实存在、随包发布的本地化文档（当前 `docs/DETAIL.md` / `docs/DETAIL.zh.md` + `docs/preview.svg`），由 `test/plugin-detail.test.ts` 守护。
 
 ## 常用命令
@@ -84,7 +86,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/pages-create.tsx` / `pages-studio.tsx` | 创作、Bot / Skill / 平台管理 |
 | `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog/AlertDialog/Switch；Select 原生）/ 暖纸墨绿 token 与 CSS |
 | `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 15 golden / 61 assertions 离线 Promptfoo 评测 |
-| `test/` | Vitest：SQLite、Zod、action schema、主 Bot、唯一主 Bot composer、Radix 契约、设计契约、交互可靠性等 40 files / 415 tests |
+| `test/` | Vitest：SQLite、Zod、action schema、主 Bot、唯一主 Bot composer、Radix 契约、设计契约、交互可靠性等 40 files / 417 tests |
 | `docs/screenshots/` | v012 当前证据 + v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
 
 ## 架构不变量与修改指引

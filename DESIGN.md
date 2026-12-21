@@ -275,7 +275,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 - `<=1120px`：Skill 布局 232px + 详情，间距 16px；其余内容宽随窗口收窄（普通页 `.cs-scroll` 仍留 40px 内边距）；`<=1040px` 创作页会话流 / composer / 审阅区水平内边距收至 24px，顶栏同时收窄。
 - `<=860px`：`.cs-shell` 纵向堆叠；侧栏变横向暖炭顶栏（品牌文字隐藏，导航横滑，数字徽标隐藏但 `aria-label` 保留）；顶栏刷新按钮仍在右；普通页 `.cs-scroll` 内边距 0 17px 44px；创作页 `.cs-shell--create` 保持 100% 高度、主区 `flex:1; min-height:0`，顶栏换行、标题 32px；Bot / 平台 / Skill 网格单列；Skill 列表变横向可滑行；composer 工具栏折行（操作可右对齐）；记录行与动作组左对齐换行；弹窗 `wide` 100%，Skill 选择器 / 上传选择 / 表单单列。
 - `<=620px`：弹窗 backdrop 12px、modal 圆角 14px、body / footer 内边距 16–18px；任务书 footer 列排、任务书按钮伸展；清空输入 / 发送保持主次并可伸展；Bot / 平台卡内边距收窄；记录元数据分隔点隐藏。`<=760px` 创作页顶栏换行、log / composer 左右 16px、用户气泡最大宽 88%、审阅区 16px、抽屉 `min(440px,100%)`。
-- 当前真实窗口环境（v0.13.4）：**DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 桌面宽度**；官方 v0.13.4 tarball 安装后的真实窗口证据见 `v0134-manifest.json`（裁剪尺寸以 manifest 为准）；窄屏、深色、英文 UI 未手测时写入「尚未验证」。
+- 当前真实窗口环境（v0.13.6）：**DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 桌面宽度**；官方 v0.13.6 tarball 安装后的真实窗口证据见 `v0136-manifest.json`（裁剪尺寸以 manifest 为准）；v0.13.4 的 6 张官方证据保留为历史基线。窄屏、深色、英文 UI 未手测时写入「尚未验证」。
 
 ## 09 / Agent Prompt Guide
 

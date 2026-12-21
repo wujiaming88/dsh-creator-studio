@@ -1,25 +1,26 @@
 # 雕龙阁 · 页面验收记录（v0.13.6）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.6 与 v0.13.4 的共 8 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.6 为当前真实窗口证据（候选包；官方包验证待补）；v0.13.4 是上一组官方包历史视觉证据；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.6 与 v0.13.4 的共 8 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.6 为当前真实窗口证据（官方 v0.13.6 包）；v0.13.4 是上一组官方包历史视觉证据；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## v0.13.6 主对话任务面板与 composer 对齐（候选包真实窗口 + 自动化；官方待补）
+## v0.13.6 主对话任务面板与 composer 对齐（官方 v0.13.6 包当前证据）
 
-**结论：通过（候选包）；待 PR 合入、官方 tag 与官方 tarball 重跑后回填最终证据。** 用户截图指出创作页主 Bot 对话底部「任务与交付」面板与 composer 未对齐。v0.13.6 只修正主对话内容轨道的 CSS 与设计契约，不改文案、任务书 / 交付物逻辑或 composer 交互。
+**结论：通过（官方 v0.13.6 包真实窗口 + 自动化）。** PR #33 合入 main 的合并提交为 `59a324b2da05e86b02c76556d9f6f452a0f48a93`，annotated tag `v0.13.6` 指向该提交；官方包 `.releases/v0.13.6/wujiaming88-dsh-creator-studio-0.13.6.tgz`（SHA-256 `4ad1efbaf245b926d722e8fdc31ab4a65cdc27b160f349b73292a6de29bcfe48`）经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.6`，desktop profile 依赖指向官方 `file:` tarball。用户截图指出创作页主 Bot 对话底部「任务与交付」面板与 composer 未对齐；v0.13.6 只修正主对话内容轨道的 CSS 与设计契约，不改文案、任务书 / 交付物逻辑或 composer 交互。
 
 - **根因（已定位）：** `.cs-chatStream` 最大 1100px 居中，`.cs-taskPanel` / `.cs-chatMsg--assistant` 最大 960px 左对齐，`.cs-chatComposer` 最大 1100px 居中；任务卡右缘因此比 composer 短 140px。同时 `.cs-mainChatLog` 的 `scrollbar-gutter: stable` 只在右侧预留滚动槽，居中内容区相对 composer 又左偏约 7.5px；用户截图中的左、右边缘同时错位。
 - **修复（已落地）：** 在 `.cs-shell` token 区新增 `--cs-chat-rail: 960px`，`.cs-chatStream`、`.cs-chatMsg--assistant`、`.cs-taskPanel`、`.cs-waitingStrip`、`.cs-chatComposer` 共用该单列轨道；`.cs-mainChatLog` 改为 `scrollbar-gutter: stable both-edges`。任务面板、助手消息与 composer 的左右边缘在同一条 960px 居中轨道上对齐；`.cs-briefArea--full` 审阅区仍是独立的 1100px 上限，未被改动。
 - **自动化（已补）：** `test/design-contract.test.ts` 新增「keeps the conversation stream, task panel and composer on one centered rail」：断言 `--cs-chat-rail: 960px`、五个同类共用该 max-width、滚动槽为 `stable both-edges`，并断言 DESIGN.md 的 `createStreamMaxWidth: 960px` 与统一轨道文案；另锁定 v0.13.6 两张截图 / manifest 的尺寸、哈希与人工复核。完整 `pnpm verify` 结果回填在 [TESTING.md](TESTING.md) v0.13.6 节。
-- **真实窗口（候选 1，2026-12-21 17:31–17:32）：** `.releases/_tmp/v0136-candidate1/wujiaming88-dsh-creator-studio-0.13.6.tgz`（SHA-256 `21d574bc0fe24a0f5cd304864d620ff38d4640730dd692c9b2c4f1a973c350fc`）经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.6`；在真实 DSH Desktop 0.3.0-rc.4 窗口，用公开合成验收库（3 个合成 creation；已完成任务 4 个合成交付文件；2 个待确认）滚动到任务与交付上段与底部查看：任务与交付标题、任务卡、composer 的左右边缘均已对齐；composer 不再比任务面板宽 140px。截图只含雕龙阁区域，不含用户真实 Pi Agent 内容；验收后恢复用户原始 Studio DB 并移除临时合成文件。
-- **未验证 / 边界：** 官方 v0.13.6 包待合并与 tag 后安装重跑；窄屏（含经典滚动条宽度变化的跨平台环境）、深色、英文 UI 未手测。滚动到长篇任务列表底部时，列表内容会在日志视口的 composer 上缘被正常滚动裁切，这是独立滚动视口行为，不是任务卡与 composer 的横向错位。
+- **候选真实窗口（2026-12-21 17:31–17:32）：** `.releases/_tmp/v0136-candidate1/wujiaming88-dsh-creator-studio-0.13.6.tgz`（SHA-256 `21d574bc0fe24a0f5cd304864d620ff38d4640730dd692c9b2c4f1a973c350fc`）经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.6`；在真实 DSH Desktop 0.3.0-rc.4 窗口，用公开合成验收库（3 个合成 creation；已完成任务 4 个合成交付文件；2 个待确认）滚动到任务与交付上段与底部查看：任务与交付标题、任务卡、composer 的左右边缘均已对齐；composer 不再比任务面板宽 140px。候选阶段证据通过后进入 PR #33。
+- **官方包最终验证（2026-12-21 17:38–17:39）：通过。** PR #33 合并提交 `59a324b2da05e86b02c76556d9f6f452a0f48a93`，annotated tag `v0.13.6`；官方包 SHA-256 `4ad1efba…fe48`，安装返回 `applied` / 0.13.6，desktop profile 依赖为官方 `file:` tarball。官方包在真实 DSH Desktop 0.3.0-rc.4 窗口用同一合成验收库重拍两张正式截图：任务与交付标题、任务卡与 composer 左右边缘对齐；**下方两张截图全部来自官方 v0.13.6 包**。恢复用户原始 Studio DB 后，同窗口在用户真实 16 个历史交付任务的列表底部复核：任务卡与 composer 左右边缘已对齐（用户内容截图只留 `/tmp/cs-v0136-verification`，不提交）；未发送模型消息、未触发 MemOS 召回 / 采集；恢复后的 live Studio DB 逻辑 dump 与调用前备份一致（SHA-256 `2544aa1a…039f`，`integrity_check` ok），临时合成会话目录已移除。
+- **未验证 / 边界：** 窄屏（含经典滚动条宽度变化的跨平台环境）、深色、英文 UI 未手测。滚动到长篇任务列表底部时，列表内容会在日志视口的 composer 上缘被正常滚动裁切，这是独立滚动视口行为，不是任务卡与 composer 的横向错位。
 
-**v0.13.6 候选真实窗口截图（2 张，全部 2453×1459）：**
+**v0.13.6 官方真实窗口截图（2 张，全部 2453×1459）：**
 
 | 文件 | 页面 / 状态 | 人工复核 |
 |---|---|---|
 | [screenshots/v0136-create-task-rail.png](screenshots/v0136-create-task-rail.png) | 创作 · 主对话任务面板与 composer 对齐（上段） | 「任务与交付」标题、助手消息、已完成 / 待确认任务卡与 composer 左右边缘同轨；4 个合成交付文件可见。 |
 | [screenshots/v0136-create-task-composer.png](screenshots/v0136-create-task-composer.png) | 创作 · 任务卡底部与 composer 对齐（下段） | 滚动到任务列表底部：第一张任务卡底边、两张待确认任务卡与 composer 两侧边缘仍对齐，原 140px 宽度差与滚动槽左偏均已消失。 |
 
-两张均来自 v0.13.6 候选包在真实 DSH Desktop 0.3.0-rc.4 窗口的合成验收库，已用 `read_image` 复核裁剪图；逐图 fixture、SHA-256、尺寸见 [v0136-manifest.json](screenshots/v0136-manifest.json)。**数据来源：** 临时将 live Studio 数据库 DML 切换为公开合成验收状态（`/tmp/cs-v0134-verification/synthetic-live.db` → `/tmp/cs-v0136-verification/synthetic.db`；1 个已完成合成任务 + 4 个合成交付文件 + 2 个待确认任务），并临时复制 synthetic 执行会话目录；不使用用户真实 Pi Agent 内容。验收后已恢复用户原始 Studio DB（1 creation / 2 jobs / 1 approval / 1 main_bot）并删除临时 synthetic 会话目录。
+两张均来自官方 v0.13.6 包在真实 DSH Desktop 0.3.0-rc.4 窗口的合成验收库，已用 `read_image` 复核裁剪图；逐图 fixture、SHA-256、尺寸见 [v0136-manifest.json](screenshots/v0136-manifest.json)。**数据来源：** 临时将 live Studio 数据库 DML 切换为公开合成验收状态（`/tmp/cs-v0134-verification/synthetic-live.db` → `/tmp/cs-v0136-verification/synthetic.db`；1 个已完成合成任务 + 4 个合成交付文件 + 2 个待确认任务），并临时复制 synthetic 执行会话目录；不使用用户真实 Pi Agent 内容。验收后已恢复用户原始 Studio DB（1 creation / 2 jobs / 1 approval / 1 main_bot）并删除临时 synthetic 会话目录。
 
 ## v0.13.5 原生 DSH 会话隔离（无界面变更，官方 v0.13.5 包历史证据）
 

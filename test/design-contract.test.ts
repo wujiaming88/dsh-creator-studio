@@ -162,6 +162,12 @@ const v0136Screenshots = [
   'v0136-create-task-composer.png',
 ] as const;
 
+/** v0.13.7 scrollbar-compensated rail in a 1512×874 pt window. */
+const v0137Screenshots = [
+  'v0137-create-task-rail.png',
+  'v0137-create-task-composer.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -264,11 +270,11 @@ const requiredRuntimeClasses = [
   '.cs-artifactText',
 ] as const;
 
-describe('DESIGN.md contract · v0.13.6', () => {
+describe('DESIGN.md contract · v0.13.7', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.13\.6/);
+    expect(design).toMatch(/version: 0\.13\.7/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -340,11 +346,16 @@ describe('DESIGN.md contract · v0.13.6', () => {
   it('keeps the conversation stream, task panel and composer on one centered rail', async () => {
     const [design, styles] = await Promise.all([read('DESIGN.md'), read('src/client/styles.ts')]);
     expect(styles).toContain('--cs-chat-rail: 960px;');
+    expect(styles).toContain('--cs-chat-scrollbar: 15px;');
     expect(styles).toMatch(/\.cs-shell \.cs-mainChatLog \{[^\n]*scrollbar-gutter: stable both-edges;/);
     for (const selector of ['cs-chatStream', 'cs-chatComposer', 'cs-waitingStrip', 'cs-taskPanel', 'cs-chatMsg--assistant']) {
       expect(styles).toMatch(new RegExp(`\\.cs-shell \\.${selector} \\{[^\\n]*max-width: var\\(--cs-chat-rail\\);`));
     }
+    for (const inset of [64, 48, 32]) {
+      expect(styles).toContain(`width: calc(100% - ${inset}px - 2 * var(--cs-chat-scrollbar));`);
+    }
     expect(design).toContain('createStreamMaxWidth: 960px');
+    expect(design).toContain('createScrollbarWidth: 15px');
     expect(design).toContain('任务面板、助手消息与 composer 同一 960px 居中内容轨道');
   });
 
@@ -366,7 +377,7 @@ describe('DESIGN.md contract · v0.13.6', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.13.6"');
+    expect(pkg).toContain('"version": "0.13.7"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -443,7 +454,7 @@ describe('DESIGN.md contract · v0.13.6', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -682,9 +693,26 @@ describe('DESIGN.md contract · v0.13.6', () => {
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
 
+    // v0.13.7 checks the same rail at a 1512×874 pt window (2193×1557 crop).
+    const v0137 = JSON.parse(await read('docs/screenshots/v0137-manifest.json'));
+    expect(v0137.version).toBe('0.13.7');
+    expect(v0137.screenshots.map((item: any) => item.file)).toEqual([...v0137Screenshots]);
+    expect(v0137.evidenceStage).toContain('candidate');
+    expect(v0137.candidateTarball).toContain('.releases/_tmp/');
+    expect(v0137.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    for (const item of v0137.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual([2193, 1557]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
+
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

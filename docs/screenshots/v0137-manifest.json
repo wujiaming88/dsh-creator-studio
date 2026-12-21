@@ -1,0 +1,35 @@
+{
+  "version": "0.13.7",
+  "evidenceStage": "candidate（v0.13.7 候选 tarball 真实窗口；尚非官方包最终证据）",
+  "capturedOn": "2026-12-21 17:46–17:47 Asia/Shanghai（真实 DSH 窗口，v0.13.7 候选包 2，本地合成验收库）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1512×874 点窗口（CUA 2693×1557，裁剪后 2193×1557）",
+  "crop": "两张均来自同一个 1512×874 点真实窗口：原始 CUA 截图 2693×1557，裁掉左侧 DSH 外部侧栏 (500,0,2693,1557) 后为 2193×1557 PNG，不拉伸。",
+  "candidateTarball": ".releases/_tmp/v0137-candidate2/wujiaming88-dsh-creator-studio-0.13.7.tgz",
+  "candidateSha256": "1e62adb9bbb8e01247bf1cd6b199bfa692737f6b160faa78da18bad481fbdb4a",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取 v0.13.7 候选包 2 的合成状态，并用 read_image 复核两张裁剪图；图内只含雕龙阁区域与合成验收文本 / 合成配图，不含 DSH 外部侧栏私人会话名、账号或用户真实 Pi Agent 内容。",
+  "evidenceNote": "v0.13.7 候选包 2 .releases/_tmp/v0137-candidate2/wujiaming88-dsh-creator-studio-0.13.7.tgz（SHA-256 1e62adb9…db4a）安装后，在 1512×874 点真实 DSH Desktop 0.3.0-rc.4 窗口、用公开合成验收库（3 个合成 creation：1 个已完成 + 4 个已登记交付文件，2 个待确认）验证。此处会话流宽度未触及 960px 上限，v0.13.6 的 both-edges 滚动槽仍会让任务卡比 composer 每侧窄约 15px；v0.13.7 新增 --cs-chat-scrollbar: 15px，composer / waitingStrip 的宽度减去 2 倍滚动槽，状态日志 padding 同步补偿，使窄窗口下两者使用同一实际内容宽度。截图中任务卡与 composer 的白色区域在 2693×1557 原始 CUA 截图上均为 x=977..2606，左右边缘完全对齐。候选 1 .releases/_tmp/v0137-candidate1/…tgz（SHA-256 140cab29…0270）按 12px 补偿时有 11px 残余，候选 2 修正为 15px 后通过。此轮为候选阶段验证；正式证据待 v0.13.7 tag 的官方包安装后重拍并回填 official* 字段。",
+  "screenshots": [
+    {
+      "file": "v0137-create-task-rail.png",
+      "page": "创作 · 窄窗口主对话任务面板与 composer 对齐（上段）",
+      "state": "1512×874 点窗口下滚动到任务与交付：任务与交付标题、任务卡与 composer 左右边缘对齐；第一条任务显示 4 个合成交付文件，下面两张待确认任务卡。",
+      "fixture": "临时合成验收库：公开合成状态 synthetic.db（3 个合成 creation、4 个合成交付文件、2 个待确认任务）通过 SQLite DML 切换，执行会话目录复制到 live root 后 disable → enable 插件刷新快照；截图后已恢复用户原始 Studio DB 并移除临时合成目录。不使用用户真实 Pi Agent 内容。",
+      "contentReview": "在 1512×874 窗口中任务卡与 composer 等宽并对齐；composer 左右边缘不再比任务卡各宽约 15px；任务与交付标题、任务卡、缩略图、预览 / 下载入口与待确认卡片未退化。",
+      "sha256": "c95a8e89b8690c324fafcdc8111d314bcd3e42c463bcffae6b74bb73d1aae48a",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0137-create-task-composer.png",
+      "page": "创作 · 窄窗口任务卡底部与 composer 对齐（下段）",
+      "state": "同一 1512×874 点窗口滚动到任务列表底部：已完成任务卡底部、两张待确认任务卡与 composer 保持同一条左右边缘。",
+      "fixture": "临时合成验收库：公开合成状态 synthetic.db（3 个合成 creation、4 个合成交付文件、2 个待确认任务）通过 SQLite DML 切换，执行会话目录复制到 live root 后 disable → enable 插件刷新快照；截图后已恢复用户原始 Studio DB 并移除临时合成目录。不使用用户真实 Pi Agent 内容。",
+      "contentReview": "任务卡与 composer 的左右两侧边缘在 1512×874 窄窗口下仍精确对齐（原始 CUA 像素两者白色区域均 x=977..2606）；v0.13.6 在未触及 960px 上限时的 2×15px 滚动槽残余已消失；未改变任务书 / 交付物内容与交互。",
+      "sha256": "d9b9b39edd38715291be18a0f83b5d3649c5bd1f3b1ab04232507886d9807fb8",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

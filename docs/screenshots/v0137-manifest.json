@@ -1,13 +1,13 @@
 {
   "version": "0.13.7",
-  "evidenceStage": "candidate（v0.13.7 候选 tarball 真实窗口；尚非官方包最终证据）",
-  "capturedOn": "2026-12-21 17:46–17:47 Asia/Shanghai（真实 DSH 窗口，v0.13.7 候选包 2，本地合成验收库）",
-  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1512×874 点窗口（CUA 2693×1557，裁剪后 2193×1557）",
-  "crop": "两张均来自同一个 1512×874 点真实窗口：原始 CUA 截图 2693×1557，裁掉左侧 DSH 外部侧栏 (500,0,2693,1557) 后为 2193×1557 PNG，不拉伸。",
+  "evidenceStage": "official-wide + candidate-narrow（官方 v0.13.7 tarball 宽窗口 + 候选包 2 窄窗口；官方包未在 1512×874 窗口重拍）",
+  "capturedOn": "2026-12-21 17:46–17:55 Asia/Shanghai（窄窗口候选包 2：17:46–17:47；官方 v0.13.7 宽窗口：17:55）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文。窄窗口：1512×874 点（候选包 2，CUA 2693×1557，裁剪后 2193×1557）；宽窗口：1920×975 点（官方 v0.13.7，CUA 2873×1459，裁剪后 2453×1459）。",
+  "crop": "窄窗口两张：原始 CUA 2693×1557，裁掉左侧 DSH 外部侧栏 (500,0,2693,1557) 后为 2193×1557 PNG；宽窗口两张：原始 CUA 2873×1459，裁掉左侧 DSH 外部侧栏 (420,0,2873,1459) 后为 2453×1459 PNG；不拉伸。",
   "candidateTarball": ".releases/_tmp/v0137-candidate2/wujiaming88-dsh-creator-studio-0.13.7.tgz",
   "candidateSha256": "1e62adb9bbb8e01247bf1cd6b199bfa692737f6b160faa78da18bad481fbdb4a",
   "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取 v0.13.7 候选包 2 的合成状态，并用 read_image 复核两张裁剪图；图内只含雕龙阁区域与合成验收文本 / 合成配图，不含 DSH 外部侧栏私人会话名、账号或用户真实 Pi Agent 内容。",
-  "evidenceNote": "v0.13.7 候选包 2 .releases/_tmp/v0137-candidate2/wujiaming88-dsh-creator-studio-0.13.7.tgz（SHA-256 1e62adb9…db4a）安装后，在 1512×874 点真实 DSH Desktop 0.3.0-rc.4 窗口、用公开合成验收库（3 个合成 creation：1 个已完成 + 4 个已登记交付文件，2 个待确认）验证。此处会话流宽度未触及 960px 上限，v0.13.6 的 both-edges 滚动槽仍会让任务卡比 composer 每侧窄约 15px；v0.13.7 新增 --cs-chat-scrollbar: 15px，composer / waitingStrip 的宽度减去 2 倍滚动槽，状态日志 padding 同步补偿，使窄窗口下两者使用同一实际内容宽度。截图中任务卡与 composer 的白色区域在 2693×1557 原始 CUA 截图上均为 x=977..2606，左右边缘完全对齐。候选 1 .releases/_tmp/v0137-candidate1/…tgz（SHA-256 140cab29…0270）按 12px 补偿时有 11px 残余，候选 2 修正为 15px 后通过。此轮为候选阶段验证；正式证据待 v0.13.7 tag 的官方包安装后重拍并回填 official* 字段。",
+  "evidenceNote": "窄窗口两张来自 v0.13.7 候选包 2（SHA-256 1e62adb9…db4a），在 1512×874 点真实 DSH Desktop 0.3.0-rc.4 窗口、公开合成验收库下实测：任务卡与 composer 白色区域在 2693×1557 原始 CUA 截图上均为 x=977..2606，完全对齐。官方 v0.13.7 包由 tagged commit cbbd8296cd6c7260e771d1d79672118c58bc1d64 经 pnpm release:pack v0.13.7 产出，SHA-256 5be664a0334671be7de9bab3f6cea161574bdce72dd7fce6c9c5228bbecd3776，plugin_manager install_bundle 返回 applied / version 0.13.7，desktop profile 依赖指向 file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.13.7/wujiaming88-dsh-creator-studio-0.13.7.tgz。安装官方包后系统屏幕解锁将窗口恢复为 1920×975 点；因此在同一合成验收库上补拍宽窗口官方包两张（17:55，2453×1459），并在恢复后的用户真实 16 个历史交付任务窗口复核：任务卡与 composer 左右边缘对齐。窄窗口官方包未再次重拍（候选 2 与官方包来自同一提交的构建）；这是本 manifest 保留候选窄窗口截图的原因。截图后已恢复用户原始 Studio DB（1 creation / 2 jobs / 1 approval / 1 main_bot，逻辑 dump SHA-256 2544aa1a…039f，integrity ok）并移除临时合成会话目录；用户真实内容截图只留 /tmp，不提交。",
   "screenshots": [
     {
       "file": "v0137-create-task-rail.png",
@@ -30,6 +30,32 @@
       "width": 2193,
       "height": 1557,
       "reviewed": true
+    },
+    {
+      "file": "v0137-create-task-rail-wide.png",
+      "page": "创作 · 1920×975 点宽窗口任务面板与 composer 对齐（官方 v0.13.7 包）",
+      "state": "官方 v0.13.7 包在 1920×975 点真实窗口、公开合成验收库：滚动到任务与交付标题，任务卡与 composer 左右边缘对齐；4 个合成交付文件与待确认卡片可见。",
+      "fixture": "临时合成验收库：公开合成状态 synthetic.db（3 个合成 creation、4 个合成交付文件、2 个待确认任务）通过 SQLite DML 切换，执行会话目录复制到 live root 后 disable → enable 插件刷新快照；截图后已恢复用户原始 Studio DB 并移除临时合成目录。不使用用户真实 Pi Agent 内容。",
+      "contentReview": "官方 v0.13.7 包在 1920×975 点窗口确认宽窗口轨道仍对齐；任务与交付标题、任务卡、缩略图、预览 / 下载入口与待确认卡片未退化。",
+      "sha256": "f4965a69bc68d677ee5bf68bece6ac24fcb218c1f74de4e73925f26ea5d5f949",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    },
+    {
+      "file": "v0137-create-task-composer-wide.png",
+      "page": "创作 · 1920×975 点宽窗口任务卡底部与 composer 对齐（官方 v0.13.7 包）",
+      "state": "官方 v0.13.7 包在 1920×975 点真实窗口滚动至任务列表底部：已完成 / 待确认任务卡与 composer 的左右边缘对齐。",
+      "fixture": "临时合成验收库：公开合成状态 synthetic.db（3 个合成 creation、4 个合成交付文件、2 个待确认任务）通过 SQLite DML 切换，执行会话目录复制到 live root 后 disable → enable 插件刷新快照；截图后已恢复用户原始 Studio DB 并移除临时合成目录。不使用用户真实 Pi Agent 内容。",
+      "contentReview": "官方 v0.13.7 包宽窗口底部：任务卡与 composer 等宽对齐；v0.13.6 已修复的 140px 宽度差没有回归，v0.13.7 的滚动槽补偿在宽窗口 max-width 上限下仍保持 960px。",
+      "sha256": "bb01e99066c70e258134089dd8697cfd26b3d85a693136050013d073d768c700",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
     }
-  ]
+  ],
+  "officialTag": "v0.13.7",
+  "officialCommit": "cbbd8296cd6c7260e771d1d79672118c58bc1d64",
+  "officialSha256": "5be664a0334671be7de9bab3f6cea161574bdce72dd7fce6c9c5228bbecd3776",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.13.7/wujiaming88-dsh-creator-studio-0.13.7.tgz"
 }

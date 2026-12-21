@@ -166,6 +166,8 @@ const v0136Screenshots = [
 const v0137Screenshots = [
   'v0137-create-task-rail.png',
   'v0137-create-task-composer.png',
+  'v0137-create-task-rail-wide.png',
+  'v0137-create-task-composer-wide.png',
 ] as const;
 
 const requiredSections = [
@@ -693,16 +695,23 @@ describe('DESIGN.md contract · v0.13.7', () => {
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
 
-    // v0.13.7 checks the same rail at a 1512×874 pt window (2193×1557 crop).
+    // v0.13.7 checks the rail at 1512×874 pt (candidate narrow crop) and
+    // 1920×975 pt (official package wide crop).
     const v0137 = JSON.parse(await read('docs/screenshots/v0137-manifest.json'));
     expect(v0137.version).toBe('0.13.7');
     expect(v0137.screenshots.map((item: any) => item.file)).toEqual([...v0137Screenshots]);
+    expect(v0137.evidenceStage).toContain('official');
     expect(v0137.evidenceStage).toContain('candidate');
     expect(v0137.candidateTarball).toContain('.releases/_tmp/');
     expect(v0137.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
-    for (const item of v0137.screenshots) {
+    expect(v0137.officialTag).toBe('v0.13.7');
+    expect(v0137.officialCommit).toMatch(/^[0-9a-f]{40}$/);
+    expect(v0137.officialSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v0137.installedProfileDependency).toContain('/.releases/v0.13.7/');
+    const expectedDimensions = [[2193, 1557], [2193, 1557], [2453, 1459], [2453, 1459]];
+    for (const [index, item] of v0137.screenshots.entries()) {
       expect(item.reviewed).toBe(true);
-      expect([item.width, item.height]).toEqual([2193, 1557]);
+      expect([item.width, item.height]).toEqual(expectedDimensions[index]);
       expect(typeof item.page).toBe('string');
       expect(typeof item.contentReview).toBe('string');
       expect(item.contentReview.length).toBeGreaterThan(8);

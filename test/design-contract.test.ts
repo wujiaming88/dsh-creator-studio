@@ -142,7 +142,7 @@ const v0133Screenshots = [
   'v0133-create-start.png',
   'v0133-create-ask.png',
   'v0133-create-chat.png',
-  'v0133-create-ask-missing.png',
+  'v0133-create-ask-followup.png',
   'v0133-create-after-skip.png',
 ] as const;
 
@@ -579,6 +579,10 @@ describe('DESIGN.md contract · v0.13.3', () => {
     expect(v0133.version).toBe('0.13.3');
     expect(typeof v0133.candidateSha256).toBe('string');
     expect(v0133.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v0133.officialTag).toBe('v0.13.3');
+    expect(v0133.officialCommit).toMatch(/^[0-9a-f]{40}$/);
+    expect(v0133.officialSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v0133.installedProfileDependency).toContain('/.releases/v0.13.3/');
     expect(v0133.screenshots.map((item: any) => item.file)).toEqual([...v0133Screenshots]);
     for (const item of v0133.screenshots) {
       expect(item.reviewed).toBe(true);

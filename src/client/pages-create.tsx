@@ -1,5 +1,5 @@
-import type { ChannelPack, CreationAttachment, CreationDraft, CreationRecord, RoleProfile } from '../shared/types';
-import { MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS } from '../shared/constants';
+import type { ChannelPack, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainJob, RoleProfile } from '../shared/types';
+import { MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS, MEMOS_VIEWER_URL } from '../shared/constants';
 import { relativeTime } from './format';
 
 type RecordFilter = 'current' | 'archived' | 'all';
@@ -44,13 +44,14 @@ function attachmentIcon(attachment: CreationAttachment): string {
   return attachment.kind === 'image' ? 'image' : 'file';
 }
 
-export function createCreatePages(React: any, core: any) {
+export function createCreatePages(React: any, core: any, main: any) {
   const { useState, useEffect, useRef } = React;
   const {
     Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, PageHeading,
     Button, IconButton, Card, Field, TextInput, TextArea, Select, FileInput,
-    SegmentedControl, InlineError, SectionHeader, ConfirmDialog,
+    SegmentedControl, InlineError, SectionHeader, ConfirmDialog, EmptyState, Notice,
   } = core;
+  const { MainModelModal, MainApprovalList, MainJobList } = main;
 
   function BriefReview({ creation, channels, runAction, onOpenSession, busy = false }: any) {
     const brief = creation.brief;
@@ -185,21 +186,42 @@ export function createCreatePages(React: any, core: any) {
     const [selectedBriefId, setSelectedBriefId] = useState(null as string | null);
     const [recordFilter, setRecordFilter] = useState('current' as RecordFilter);
     const [deleteTarget, setDeleteTarget] = useState(null as CreationRecord | null);
+    const [workspaceView, setWorkspaceView] = useState('compose' as 'compose' | 'approvals' | 'tasks' | 'records');
+    const [starting, setStarting] = useState(false);
+    const [modelOpen, setModelOpen] = useState(false);
+    const [decidingId, setDecidingId] = useState('');
+    const [decisionNote, setDecisionNote] = useState('');
     const fileInputRef = useRef(null);
+    const workspaceTopRef = useRef(null);
+    const mainBot = snapshot.mainBot;
+    const jobs = (snapshot.jobs ?? []) as MainJob[];
+    const approvals = (snapshot.approvals ?? []) as MainApproval[];
+    const pendingApprovals = approvals.filter(approval => approval.status === 'pending');
     const role = roles.find(item => item.id === roleId) ?? roles[0] ?? null;
     const selectedChannelIds = channelIds.filter(id => channels.some(channel => channel.id === id));
     const activeCreations = creations.filter(item => !item.archivedAt);
     const pending = activeCreations.filter(item => Boolean(item.brief) && !item.executionSessionId);
     const selectedPending = pending.find(item => item.id === selectedBriefId) ?? pending[0] ?? null;
     const waiting = activeCreations.find(item => !item.brief && !item.executionSessionId) ?? null;
-    const [createView, setCreateView] = useState((pending.length ? 'review' : 'compose') as 'review' | 'compose');
+    const pendingTotal = pendingApprovals.length + pending.length;
+    const activeJobs = jobs.filter(job => job.status === 'running' || job.status === 'waiting' || job.status === 'awaiting_confirmation').length;
+    const [createView, setCreateView] = useState('compose' as 'review' | 'compose');
     const pendingKey = pending.map(item => item.id).join('|');
     const hadNoPending = useRef(pending.length === 0);
     useEffect(() => {
       if (pending.length && hadNoPending.current) setCreateView('review');
       hadNoPending.current = pending.length === 0;
     }, [pendingKey]);
+    useEffect(() => {
+      const element = workspaceTopRef.current;
+      if (element && typeof (element as any).scrollIntoView === 'function') {
+        (element as any).scrollIntoView({ block: 'start' });
+      }
+    }, [workspaceView]);
     const showingReview = createView === 'review' && Boolean(selectedPending);
+    const modelLabel = mainBot?.model
+      ? `${mainBot.model.label} · ${mainBot.model.provider}${mainBot.model.reasoningLabel ? ` · ${mainBot.model.reasoningLabel}` : ''}`
+      : '跟随 DSH 默认模型';
     const archivedCount = creations.length - activeCreations.length;
     const currentCount = activeCreations.length;
     const filterCount = recordFilter === 'archived' ? archivedCount : recordFilter === 'all' ? creations.length : currentCount;
@@ -215,6 +237,38 @@ export function createCreatePages(React: any, core: any) {
 
     function toggleChannel(id: string) {
       setChannelIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+    }
+
+    function showWorkspace(next: 'compose' | 'approvals' | 'tasks' | 'records') {
+      setWorkspaceView(next);
+      if (next === 'compose') setCreateView('compose');
+    }
+
+    async function startMain() {
+      if (starting || busy) return;
+      setStarting(true);
+      try {
+        const response = await runAction('main.start');
+        const sessionId = response?.result?.sessionId ?? response?.snapshot?.mainBot?.sessionId;
+        if (typeof sessionId === 'string') await onOpenSession(sessionId);
+      } finally {
+        setStarting(false);
+      }
+    }
+
+    async function decide(approval: MainApproval, approved: boolean) {
+      if (decidingId || busy) return;
+      setDecidingId(approval.id);
+      setDecisionNote('');
+      try {
+        const response = await runAction('main.approval.decide', { approvalId: approval.id, approved });
+        if (!response) return;
+        const result: any = response.result;
+        if (result?.stale) setDecisionNote('这张卡对应的内容已经变化，旧卡已失效，没有执行。请查看最新任务或草稿后重新确认。');
+        else setDecisionNote(approved ? '已确认，Host 已按确认内容触发下一步。' : '已拒绝；任务书或草稿仍然保留，可以继续修改。');
+      } finally {
+        setDecidingId('');
+      }
     }
 
     async function start(event?: any) {
@@ -321,12 +375,15 @@ export function createCreatePages(React: any, core: any) {
         setIdea(draft.idea ?? '');
         setRoleId(draft.roleId && roles.some(item => item.id === draft.roleId) ? draft.roleId : roles[0]?.id ?? '');
         setChannelIds((draft.channelIds ?? []).filter(id => channels.some(channel => channel.id === id)));
+        setWorkspaceView('compose');
         setCreateView('compose');
+        setSelectedBriefId(null);
         setAttachmentError('');
-        if (typeof document !== 'undefined') {
+        setTimeout(() => {
+          if (typeof document === 'undefined') return;
           const element = document.getElementById('cs-creation-idea');
           if (element && typeof (element as any).focus === 'function') (element as any).focus();
-        }
+        }, 0);
       }
     }
 
@@ -358,69 +415,96 @@ export function createCreatePages(React: any, core: any) {
 
     function reviewBrief(id: string) {
       setSelectedBriefId(id);
+      setWorkspaceView('compose');
       setCreateView('review');
-      if (typeof document !== 'undefined') {
+      setTimeout(() => {
+        if (typeof document === 'undefined') return;
         const element = document.getElementById('cs-brief-review');
         if (element && typeof (element as any).scrollIntoView === 'function') {
           (element as any).scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
-      }
+      }, 0);
     }
+
+    const railItems: Array<{
+      key: 'compose' | 'approvals' | 'tasks' | 'records';
+      label: string;
+      icon: string;
+      count?: number;
+      unit?: string;
+    }> = [
+      { key: 'compose', label: '新创作', icon: 'plus' },
+      { key: 'approvals', label: '待确认', icon: 'check', count: pendingTotal, unit: '待确认' },
+      { key: 'tasks', label: '任务', icon: 'flow', count: jobs.length, unit: '任务' },
+      { key: 'records', label: '创作记录', icon: 'folder', count: creations.length, unit: '创作记录' },
+    ];
+    const heroActions = (
+      <>
+        <Button icon="settings" onClick={() => setModelOpen(true)} disabled={!mainBot || busy} title={!mainBot ? '先开始主 Bot 对话' : '设置主 Bot 模型'}>模型</Button>
+        <Button variant="primary" icon="sparkle" loading={starting} loadingLabel="正在进入…" onClick={() => { void startMain(); }} disabled={busy}>
+          {mainBot ? '继续对话' : '开始对话'}
+        </Button>
+      </>
+    );
 
     return (
       <div className="cs-page cs-createPage">
-        <PageHeading title="创作" description="写下想法，确认任务书后再开始创作。" />
+        <span ref={workspaceTopRef} id="cs-create-workspace-top" aria-hidden="true" />
+        <PageHeading title="创作" description="写下想法并确认任务书；需要时让主 Bot 帮你调度。" />
+        <div className="cs-createWorkspace">
+          <div className="cs-createMain">
+            {workspaceView === 'compose' ? (
+              <>
+                {pendingTotal > 0 && !showingReview ? (
+                  <Notice
+                    tone="info"
+                    icon="info"
+                    action={<Button size="sm" variant="quiet" onClick={() => showWorkspace('approvals')}>查看待确认</Button>}
+                  >
+                    有 {pendingTotal} 项等待你确认。
+                  </Notice>
+                ) : null}
 
-        {pending.length ? (
-          <SegmentedControl
-            ariaLabel="创作视图"
-            variant="pill"
-            value={showingReview ? 'review' : 'compose'}
-            onChange={(next: 'review' | 'compose') => setCreateView(next)}
-            items={[
-              { value: 'review', label: '待确认', count: pending.length },
-              { value: 'compose', label: '新创作' },
-            ]}
-          />
-        ) : null}
+                {showingReview ? (
+                  <div className="cs-briefArea">
+                    <div className="cs-briefAreaTop">
+                      <Button variant="quiet" size="sm" icon="arrowLeft" iconSize={14} onClick={() => setCreateView('compose')}>
+                        返回新创作
+                      </Button>
+                      {pending.length > 1 ? (
+                        <SegmentedControl
+                          ariaLabel="待确认任务书列表"
+                          variant="tabs"
+                          value={selectedPending?.id ?? ''}
+                          onChange={(id: string) => setSelectedBriefId(id)}
+                          items={pending.map(item => ({ value: item.id, label: excerpt(item.brief?.title ?? '', 26) }))}
+                        />
+                      ) : null}
+                    </div>
+                    <BriefReview
+                      key={selectedPending!.id}
+                      creation={selectedPending!}
+                      channels={channels}
+                      runAction={runAction}
+                      onOpenSession={onOpenSession}
+                      busy={busy}
+                    />
+                  </div>
+                ) : null}
 
-        {showingReview ? (
-          <div className="cs-briefArea">
-            {pending.length > 1 ? (
-              <SegmentedControl
-                ariaLabel="待确认任务书列表"
-                variant="tabs"
-                value={selectedPending?.id ?? ''}
-                onChange={(id: string) => setSelectedBriefId(id)}
-                items={pending.map(item => ({ value: item.id, label: excerpt(item.brief?.title ?? '', 26) }))}
-              />
-            ) : null}
-            {selectedPending ? (
-              <BriefReview
-                key={selectedPending.id}
-                creation={selectedPending}
-                channels={channels}
-                runAction={runAction}
-                onOpenSession={onOpenSession}
-                busy={busy}
-              />
-            ) : null}
-          </div>
-        ) : null}
+                {waiting ? (
+                  <div className="cs-waitingStrip" role="status">
+                    <span className="cs-waitingIcon"><Icon name="flow" size={16} /></span>
+                    <div className="cs-waitingText">
+                      <div className="cs-waitingTitle">「{waiting.roleName}」正在生成任务书</div>
+                    </div>
+                    <Button size="sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }} disabled={busy}>
+                      查看会话
+                    </Button>
+                  </div>
+                ) : null}
 
-        {waiting ? (
-          <div className="cs-waitingStrip" role="status">
-            <span className="cs-waitingIcon"><Icon name="flow" size={16} /></span>
-            <div className="cs-waitingText">
-              <div className="cs-waitingTitle">「{waiting.roleName}」正在生成任务书</div>
-            </div>
-            <Button size="sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }} disabled={busy}>
-              查看会话
-            </Button>
-          </div>
-        ) : null}
-
-        {!showingReview ? (
+                {!showingReview ? (
         <form className="cs-composer" onSubmit={start}>
           {savedDraft ? (
             <div className="cs-composerTop">
@@ -574,10 +658,72 @@ export function createCreatePages(React: any, core: any) {
             </div>
           </div>
         </form>
-        ) : null}
+                ) : null}
+              </>
+            ) : null}
 
-        {creations.length ? (
-          <section className="cs-recent" aria-label="创作记录">
+            {workspaceView === 'approvals' ? (
+              <section className="cs-workspaceView" aria-label="待确认">
+                <SectionHeader
+                  title="待确认"
+                  actions={pendingTotal ? <Badge tone="warning">{pendingTotal} 项</Badge> : null}
+                />
+                {decisionNote ? <Notice tone="info">{decisionNote}</Notice> : null}
+                {pendingApprovals.length ? (
+                  <MainApprovalList
+                    approvals={pendingApprovals}
+                    decidingId={decidingId}
+                    busy={busy}
+                    onDecide={(approval: MainApproval, approved: boolean) => { void decide(approval, approved); }}
+                  />
+                ) : null}
+                {pending.length ? (
+                  <div className="cs-briefQueue">
+                    <div className="cs-briefQueueHead">
+                      <div className="cs-mainItemTitle">待确认任务书</div>
+                      <span className="cs-mainCount">{pending.length} 项</span>
+                    </div>
+                    <div className="cs-mainCards">
+                      {pending.map(item => (
+                        <Card key={item.id} className="cs-mainApproval">
+                          <div className="cs-mainApprovalHead">
+                            <div>
+                              <div className="cs-mainItemTitle">{item.brief?.title?.trim() || excerpt(item.idea, 48)}</div>
+                              <div className="cs-mainItemSub">
+                                {item.roleName}{item.channelNames.length ? ` · ${item.channelNames.join(' · ')}` : ''} · {relativeTime(item.createdAt)}
+                              </div>
+                            </div>
+                            <Badge tone="warning">任务书</Badge>
+                          </div>
+                          <div className="cs-mainButtons">
+                            <Button size="sm" variant="primary" onClick={() => reviewBrief(item.id)} disabled={busy}>
+                              审阅任务书
+                            </Button>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {!pendingTotal ? (
+                  <EmptyState inline icon="check" title="没有等待你确认的卡片" description="任务书保存或请求发布后，会出现在这里。" />
+                ) : null}
+              </section>
+            ) : null}
+
+            {workspaceView === 'tasks' ? (
+              <section className="cs-workspaceView" aria-label="任务">
+                <SectionHeader title="任务" actions={<span className="cs-mainCount">{jobs.length} 项</span>} />
+                {jobs.length ? (
+                  <MainJobList jobs={jobs} onOpenSession={onOpenSession} />
+                ) : (
+                  <EmptyState inline icon="flow" title="还没有任务" description="在主 Bot 对话里说出目标，它会选择合适的领域 Bot 开始任务书。" />
+                )}
+              </section>
+            ) : null}
+
+            {workspaceView === 'records' ? (
+          <section className="cs-recent cs-workspaceView" aria-label="创作记录">
             <SectionHeader
               title="创作记录"
               className="cs-recordHead"
@@ -718,7 +864,59 @@ export function createCreatePages(React: any, core: any) {
               </div>
             )}
           </section>
-        ) : null}
+            ) : null}
+          </div>
+
+          <aside className="cs-createRail" aria-label="创作侧栏">
+            <div className="cs-railHeading">创作工作台</div>
+            <div className="cs-railMain">
+              <div className="cs-railMainHead">
+                <div className="cs-mainHeroIcon"><Icon name="sparkle" size={18} /></div>
+                <div>
+                  <div className="cs-railMainTitle">主 Bot 总控</div>
+                  <div className="cs-railMainDesc">
+                    {mainBot ? '继续对话，推进内容任务与确认。' : '还没有会话；开始对话，让主 Bot 帮你调度。'}
+                  </div>
+                </div>
+              </div>
+              <div className="cs-railMeta">
+                <span>{modelLabel}</span>
+                <span>{pendingApprovals.length} 项待确认 · {activeJobs} 项进行中</span>
+              </div>
+              <div className="cs-mainButtons cs-railActions">{heroActions}</div>
+            </div>
+
+            <nav className="cs-railNav" aria-label="创作工作台">
+              {railItems.map(item => {
+                const active = workspaceView === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`cs-railNavItem${active ? ' cs-railNavItem--active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    aria-label={item.count ? `${item.label} ${item.count}` : item.label}
+                    title={item.count !== undefined ? `${item.count} 项${item.unit ?? item.label}` : item.label}
+                    onClick={() => showWorkspace(item.key)}
+                  >
+                    <span className="cs-railNavIcon"><Icon name={item.icon} size={15} /></span>
+                    <span>{item.label}</span>
+                    {item.count ? <span className="cs-railNavCount">{item.count}</span> : null}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="cs-railMemory">
+              <div className="cs-railMemoryTitle">长期记忆</div>
+              <p>由 MemOS 官方插件自动管理。</p>
+              <a className="cs-linkBtn" href={MEMOS_VIEWER_URL} target="_blank" rel="noopener noreferrer">
+                打开 MemOS Viewer
+                <Icon name="arrowRight" size={13} />
+              </a>
+            </div>
+          </aside>
+        </div>
 
         {deleteTarget ? (
           <ConfirmDialog
@@ -730,6 +928,7 @@ export function createCreatePages(React: any, core: any) {
             busy={busy}
           />
         ) : null}
+        {modelOpen ? <MainModelModal mainBot={mainBot} onClose={() => setModelOpen(false)} runAction={runAction} /> : null}
       </div>
     );
   }

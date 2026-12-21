@@ -16,29 +16,37 @@ function setup(snapshot = uiSnapshot()) {
   return { snapshot, runAction, onOpenSession, view };
 }
 
+function openRecords() {
+  fireEvent.click(screen.getByRole('button', { name: /^创作记录(?: \d+)?$/ }));
+}
+
+function openPendingReview() {
+  fireEvent.click(screen.getByRole('button', { name: /^待确认(?: \d+)?$/ }));
+  fireEvent.click(screen.getAllByRole('button', { name: '审阅任务书' })[0]);
+}
+
 describe('CreatePage composer', () => {
   it('separates pending review from a new composition without losing in-progress input', () => {
     const snapshot = uiSnapshot();
     addCreation(snapshot, { brief: uiBrief({ title: '待确认的版式测试任务书' }) });
     setup(snapshot);
 
-    // A pending brief owns the first screen; the composer is not stacked underneath it.
+    // The composer owns the first screen even when a brief is waiting; the rail surfaces the pending work.
+    expect(screen.getByLabelText('创作想法')).toBeTruthy();
+    expect(screen.queryByLabelText('任务书标题')).toBeNull();
+    expect(screen.getByRole('button', { name: '新创作' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: '待确认 1' })).toBeTruthy();
+    expect(screen.getByText('有 1 项等待你确认。')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '还没写完的新想法' } });
+    openPendingReview();
     expect((screen.getByLabelText('任务书标题') as HTMLInputElement).value).toBe('待确认的版式测试任务书');
     expect(screen.queryByLabelText('创作想法')).toBeNull();
-    expect(screen.getByRole('button', { name: '待确认1' }).getAttribute('aria-pressed')).toBe('true');
 
     fireEvent.click(screen.getByRole('button', { name: '新创作' }));
     expect(screen.getByLabelText('创作想法')).toBeTruthy();
-    expect(screen.queryByLabelText('任务书标题')).toBeNull();
     expect(screen.getByText('Bot', { selector: '.cs-composerLabel' })).toBeTruthy();
     expect(screen.getByText('平台', { selector: '.cs-composerLabel' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '还没写完的新想法' } });
-
-    fireEvent.click(screen.getByRole('button', { name: '待确认1' }));
-    expect(screen.getByLabelText('任务书标题')).toBeTruthy();
-    expect(screen.queryByLabelText('创作想法')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: '新创作' }));
     expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('还没写完的新想法');
   });
 
@@ -112,6 +120,7 @@ describe('CreatePage composer', () => {
     review.roles[0].model = null;
     addCreation(review, { brief: uiBrief() });
     const second = setup(review);
+    openPendingReview();
     const confirm = screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(false);
     second.runAction.mockResolvedValue({ snapshot: review, result: { creationId: 'creation_1', sessionId: 'exec-default-1' } });
@@ -144,10 +153,11 @@ describe('CreatePage composer', () => {
     const creation = addCreation(snapshot, { idea: '这是一段很长很长的想法，用来测试省略号是否出现在正在生成的任务书提示里，再多写一些字。' });
     const { onOpenSession } = setup(snapshot);
     expect(screen.getByText('「大模型研究」正在生成任务书')).toBeTruthy();
-    // The waiting strip no longer repeats the idea; it only remains as the recent row's title.
-    expect(screen.getAllByText(/这是一段很长很长的想法/)).toHaveLength(1);
     fireEvent.click(screen.getAllByRole('button', { name: '查看会话' })[0]);
     expect(onOpenSession).toHaveBeenCalledWith(creation.briefSessionId);
+    openRecords();
+    // The waiting strip no longer repeats the idea; it only remains as the recent row's title.
+    expect(screen.getAllByText(/这是一段很长很长的想法/)).toHaveLength(1);
     expect(screen.getByText('生成中')).toBeTruthy();
   });
 
@@ -155,6 +165,7 @@ describe('CreatePage composer', () => {
     const snapshot = uiSnapshot();
     const creation = addCreation(snapshot, { brief: uiBrief() });
     const { runAction, onOpenSession } = setup(snapshot);
+    openPendingReview();
     expect(screen.queryByRole('heading', { name: '先确认这次要做什么' })).toBeNull();
     expect(screen.queryByText(/这是任务书会话的产出/)).toBeNull();
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '上下文工程不是塞更多材料');
@@ -182,6 +193,7 @@ describe('CreatePage composer', () => {
     const snapshot = uiSnapshot();
     const creation = addCreation(snapshot, { brief: uiBrief() });
     const { runAction, onOpenSession } = setup(snapshot);
+    openPendingReview();
     fireEvent.change(screen.getByLabelText('任务书标题'), { target: { value: '   ' } });
     expect((screen.getByRole('button', { name: '开始创作' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByText('标题和任务书正文不能为空。')).toBeNull();
@@ -194,24 +206,29 @@ describe('CreatePage composer', () => {
     expect(creation.brief?.title).toBe('上下文工程不是塞更多材料');
   });
 
-  it('switches between multiple pending briefs from tabs and the recent list', () => {
+  it('switches between multiple pending briefs from the rail, tabs and the recent list', async () => {
     const snapshot = uiSnapshot();
     const first = addCreation(snapshot, { index: 1, roleName: '大模型研究', brief: uiBrief({ title: '第一份任务书' }) });
     const second = addCreation(snapshot, { index: 2, roleName: '云原生技术', brief: uiBrief({ title: '第二份任务书' }), channelNames: ['小红书图文'] });
     const scrollIntoView = vi.fn();
     Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
     setup(snapshot);
+    fireEvent.click(screen.getByRole('button', { name: '待确认 2' }));
+    expect(screen.getAllByRole('button', { name: '审阅任务书' })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: '审阅任务书' })[0]);
     expect(screen.getAllByRole('button', { name: '第二份任务书' }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第二份任务书');
     fireEvent.click(screen.getByRole('button', { name: '第一份任务书' }));
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第一份任务书');
-    // Recent rows are newest-first: second, first. Clicking review selects that brief above.
-    const reviewButtons = screen.getAllByRole('button', { name: '审阅任务书' });
-    fireEvent.click(reviewButtons[0]);
+    fireEvent.click(screen.getByRole('button', { name: '第二份任务书' }));
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第二份任务书');
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+
+    // Recent rows are newest-first: second, first. Reviewing from the list opens the selected brief.
+    openRecords();
+    const reviewButtons = screen.getAllByRole('button', { name: '审阅任务书' });
     fireEvent.click(reviewButtons[1]);
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '第一份任务书');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }));
     // Pending rows only expose the next action; the brief card already offers the Agent conversation.
     expect(screen.queryAllByRole('button', { name: '任务书会话' })).toHaveLength(0);
   });
@@ -225,6 +242,7 @@ describe('CreatePage composer', () => {
     const pending = addCreation(snapshot, { index: 2, id: 'creation_pending', roleName: '云原生技术', brief: uiBrief({ title: '待确认的任务书' }), channelNames: ['X thread'] });
     const generating = addCreation(snapshot, { index: 3, id: 'creation_waiting', roleName: 'AI 产品与创业', channelNames: ['B 站视频策划'] });
     const { onOpenSession } = setup(snapshot);
+    openRecords();
     expect(screen.getAllByText('进行中').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('待确认').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('生成中').length).toBeGreaterThanOrEqual(1);
@@ -342,6 +360,7 @@ describe('CreatePage composer', () => {
     const briefSnapshot = uiSnapshot();
     addCreation(briefSnapshot, { attachments: [imageAttachment, fileAttachment], brief: uiBrief({ title: '带附件的任务书' }) });
     setup(briefSnapshot);
+    openPendingReview();
     const reviewFiles = screen.getByLabelText('本次附件');
     expect(reviewFiles.textContent).toContain('参考图.png');
     expect(reviewFiles.textContent).toContain('资料.txt');
@@ -437,6 +456,7 @@ describe('CreatePage composer', () => {
       index: 3, id: 'creation_archived', brief: uiBrief({ title: '旧创作' }), executionSessionId: 'exec-3', executedAt: UI_NOW, archivedAt: UI_NOW,
     });
     const { runAction } = setup(snapshot);
+    openRecords();
     runAction.mockResolvedValue({ snapshot, result: {} });
     expect(screen.getAllByText('进行中').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('已完成').length).toBeGreaterThanOrEqual(1);
@@ -477,6 +497,7 @@ describe('CreatePage composer', () => {
       createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const { runAction } = setup(snapshot);
+    openRecords();
     runAction.mockImplementation(async (type: string) => type === 'creation.reuse'
       ? { snapshot: reusedSnapshot, result: { creationId: creation.id, draft: reusedSnapshot.creationDraft } }
       : { snapshot, result: {} });
@@ -491,13 +512,17 @@ describe('CreatePage composer', () => {
     const snapshot = uiSnapshot();
     addCreation(snapshot, { index: 1, id: 'creation_reuse', idea: '不能复用的旧想法' });
     const { runAction } = setup(snapshot);
+    openRecords();
     runAction.mockResolvedValueOnce(null);
     fireEvent.click(screen.getByRole('button', { name: '复用为新创作：不能复用的旧想法' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: '新创作' }));
     expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('');
     runAction.mockResolvedValueOnce({ snapshot, result: {} });
+    openRecords();
     fireEvent.click(screen.getByRole('button', { name: '复用为新创作：不能复用的旧想法' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('button', { name: '新创作' }));
     expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).value).toBe('');
   });
 });

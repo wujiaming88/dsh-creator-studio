@@ -1,8 +1,16 @@
-# 测试与验证（v0.10.1）
+# 测试与验证（v0.11.0）
 
-> 本文记录 v0.10.1 交互可靠性补丁及 v0.10.0 架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前 manifest](screenshots/v010-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；旧原型（自研记忆 / `studio.json` v9）的验证记录不再作为当前证据。
+> 本文记录 v0.11.0 合并创作入口、v0.10.1 交互可靠性补丁及 v0.10.0 架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前 manifest](screenshots/v011-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；旧原型（自研记忆 / `studio.json` v9）的验证记录不再作为当前证据。
 
-## v0.10.1 交互可靠性补丁（2026-12-20，当前）
+## v0.11.0 合并创作入口（2026-12-21，当前）
+
+- **信息架构回归：** `test/client-create-workspace.test.tsx` 7 tests 覆盖创作页默认 composer + 右侧 `创作工作台` rail 切换新创作 / 待确认 / 任务 / 创作记录；空态与计数；主 Bot 开始 / 继续对话与模型弹窗；授权卡批准 / 拒绝 / stale / 无响应；多条待确认任务书的队列 / 审阅 / 返回 composer；空白标题 / 无平台 fallback；App 默认创作与单一聚合徽标 + `__view=main` 兼容。`test/client-create.test.tsx`（19 tests）、`test/client-app.test.tsx`、`test/client-resilience.test.tsx` 按侧栏入口 / composer 首屏更新并通过。
+- **设计契约：** `test/design-contract.test.ts` 更新到 v0.11.0：1180 / 1120 主区宽度 + 292px 侧栏、1040px 响应式入口条、`.cs-createWorkspace` / `.cs-createRail` / `.cs-railMain` / `.cs-railNavItem` 运行时类、四项导航、`v011-manifest.json` 的七张当前截图（2105×1621，SHA-256 校验）及 docs 关键词。`pnpm design:check` 5/5 通过。
+- **实测结果：** `pnpm verify` **exit 0**；**38 test files / 405 tests 全部通过**。覆盖率 Statements **97.06%** / Branches **90.14%** / Functions **97.82%** / Lines **98.75%**（门槛 95/90/95/98，未放宽阈值）；Promptfoo 15/15 cases、61 assertions passed（无网络）；bench 所有 latency budget 通过。
+- **真实窗口：** 临时候选包 `.releases/_tmp/v011-candidate2/wujiaming88-dsh-creator-studio-0.11.0.tgz`（SHA-256 `7a7cbb6a4554c8a79f7276a4b3c9896eeddac35e1d42d21ff48d254eca664d64`）经 `plugin_manager install_bundle` 返回 `applied`。真实 DSH 窗口验证默认 composer、pending 轻提示、待确认统一队列（主 Bot 授权卡 + 待确认任务书）、从队列进入 BriefReview 并返回、任务视图、记录视图、主 Bot 模型弹窗打开 / 取消、继续对话打开原生主 Bot 会话、四项全局导航逐项切换。七张当前截图在 `docs/screenshots/v011-manifest.json`（1512×948 点窗口，CUA 原始 2585×1621，裁掉 DSH 外部侧栏后 2105×1621）；逐张说明与限制见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+- **范围限制：** 待确认 / 任务 / 记录 / 模型弹窗来自真实归档 DB 复放为 pending 的状态（1 授权卡 + 1 待确认任务书；2 条已完成任务归档），不是本轮新跑模型后的生成结果。本轮未发起新的付费模型调用、未在真实窗口点击开始创作 / 确认执行 / 拒绝 / 保存模型、未手测窄屏横向入口条、深色模式或读屏全链路；这些由 jsdom 或设计契约覆盖。
+
+## v0.10.1 交互可靠性补丁（2026-12-20，历史）
 
 - **白屏根因与修复：** 客户端 esbuild 曾将 `radix-ui` 及其依赖的 `react@19.3.1` 打包进 `dist/client.js`，与 DSH 宿主 `factory(require)` 传入的 React 成为两份实例；Radix Dialog / AlertDialog / Switch 首次渲染即抛错，插件区域白屏。修复为 external `react` / `react-dom` / `react/jsx-runtime`，由宿主 React 创建插件；`dist/client.js` 中不再包含打包的 React。`test/client-bootstrap.test.ts` 直接执行构建产物并通过宿主模块解析，真实渲染并打开 New Bot Dialog；`grep -c "node_modules/.pnpm/react@" dist/client.js` 为 0。
 - **交互加固：** `src/client/api.ts` 对 snapshot（10 秒）、普通动作（120 秒）与 `skill.compare`（600 秒）设置超时并 abort，超时覆盖响应体读取；`factory.tsx` 增加输入 snapshot 结构校验、动作串行队列、加载序列防迟到覆盖、页面与壳层 ErrorBoundary、会话打开防重入与 refresh 超时；页面动作在成功 / 失败 / 超时后都会复位 busy，Modal / ConfirmDialog / 表单在请求中锁定，失败不误关确认框，双击不会重复启动任务或打开会话。

@@ -45,7 +45,7 @@ describe('App shell and navigation', () => {
     expect(screen.queryByText('读取 Bot、Skill 与会话…')).toBeNull();
     request.resolve(snapshot);
     await screen.findByRole('heading', { name: '创作' });
-    expect(screen.getByRole('button', { name: '返回主 Bot 入口' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '返回创作入口' })).toBeTruthy();
     expect(screen.queryByText('仅本机')).toBeNull();
     expect(screen.queryByText('本地已保存')).toBeNull();
     expect(screen.queryByText('Creator Studio')).toBeNull();
@@ -53,6 +53,7 @@ describe('App shell and navigation', () => {
     expect(screen.queryByText('雕龙阁', { selector: '.cs-crumb' })).toBeNull();
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');
     expect(navButton('Bot').getAttribute('aria-current')).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: '工作区' })).queryByRole('button', { name: '主 Bot' })).toBeNull();
 
     fireEvent.click(navButton('Bot'));
     expect(screen.getByRole('heading', { name: 'Bot' })).toBeTruthy();
@@ -67,9 +68,9 @@ describe('App shell and navigation', () => {
     expect(screen.getByRole('heading', { name: '平台' })).toBeTruthy();
     expect(screen.queryByText('测试模型 · test')).toBeNull();
     expect(screen.queryByRole('heading', { name: '配置' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '返回主 Bot 入口' }));
-    expect(screen.getByRole('heading', { name: '主 Bot' })).toBeTruthy();
-    expect(navButton('主 Bot').getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('button', { name: '返回创作入口' }));
+    expect(screen.getByRole('heading', { name: '创作' })).toBeTruthy();
+    expect(navButton('创作').getAttribute('aria-current')).toBe('page');
   });
 
   it('shows pending nav badges and can start on an injected view', async () => {
@@ -100,7 +101,7 @@ describe('App shell and navigation', () => {
     expect(await screen.findByText('读取失败：磁盘不可读')).toBeTruthy();
     api.snapshot.mockResolvedValueOnce(uiSnapshot());
     fireEvent.click(screen.getByRole('button', { name: /重新加载/ }));
-    await screen.findByRole('heading', { name: '主 Bot' });
+    await screen.findByRole('heading', { name: '创作' });
     expect(api.snapshot).toHaveBeenCalledTimes(3);
   });
 

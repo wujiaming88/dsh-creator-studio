@@ -184,6 +184,102 @@ export function createMainPages(React: any, core: any) {
     );
   }
 
+  function MainApprovalList({ approvals, decidingId, busy, onDecide }: {
+    approvals: MainApproval[];
+    decidingId: string;
+    busy: boolean;
+    onDecide: (approval: MainApproval, approved: boolean) => void;
+  }) {
+    return (
+      <div className="cs-mainCards">
+        {approvals.map(approval => {
+          const deciding = decidingId === approval.id;
+          return (
+            <Card key={approval.id} className="cs-mainApproval">
+              <div className="cs-mainApprovalHead">
+                <div>
+                  <div className="cs-mainItemTitle">{approval.title}</div>
+                  <div className="cs-mainItemSub">{approval.detail} · {formatTime(approval.createdAt)}</div>
+                </div>
+                <Badge tone="warning">{approval.kind === 'execute' ? '开始创作' : '发布 Skill'}</Badge>
+              </div>
+              <div className="cs-mainButtons">
+                <Button
+                  size="sm"
+                  onClick={() => onDecide(approval, false)}
+                  disabled={Boolean(decidingId) || busy}
+                  loading={deciding}
+                  loadingLabel="处理中…"
+                >
+                  拒绝
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon="check"
+                  onClick={() => onDecide(approval, true)}
+                  disabled={Boolean(decidingId) || busy}
+                  loading={deciding}
+                  loadingLabel="处理中…"
+                  aria-label={`确认 ${approval.title}`}
+                >
+                  {approval.kind === 'execute' ? '确认执行' : '确认发布'}
+                </Button>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function MainJobList({ jobs, onOpenSession }: {
+    jobs: MainJob[];
+    onOpenSession: (sessionId: string) => Promise<boolean>;
+  }) {
+    return (
+      <div className="cs-mainCards">
+        {jobs.map(job => (
+          <Card key={job.id} className="cs-mainJob">
+            <div className="cs-mainJobHead">
+              <div className="cs-mainJobHeading">
+                <div className="cs-mainItemTitle">{job.title}</div>
+                <div className="cs-mainItemSub">
+                  {JOB_KIND[job.kind] ?? job.kind}
+                  {job.roleName ? ` · ${job.roleName}` : ''}
+                  {job.skillName ? ` · ${job.skillName}` : ''}
+                  {` · ${formatTime(job.updatedAt)}`}
+                </div>
+              </div>
+              <Badge tone={statusTone(job.status)}>{JOB_STATUS[job.status] ?? job.status}</Badge>
+            </div>
+            {job.error ? <div className="cs-mainJobError">{job.error}</div> : null}
+            {job.summary && !job.error ? <p className="cs-mainJobSummary">{job.summary}</p> : null}
+            {job.compare ? (
+              <details className="cs-mainCompare">
+                <summary>查看 A/B 对比结果</summary>
+                <pre>{JSON.stringify(job.compare, null, 2)}</pre>
+              </details>
+            ) : null}
+            {job.workerSessionId ? (
+              <div className="cs-mainButtons">
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  icon="arrowRight"
+                  onClick={() => { void onOpenSession(job.workerSessionId as string); }}
+                  aria-label={`打开「${job.title}」的工作会话`}
+                >
+                  打开工作会话
+                </Button>
+              </div>
+            ) : null}
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
   function MainPage({ snapshot, runAction, onOpenSession, busy = false }: { snapshot: StudioData; runAction: any; onOpenSession: (sessionId: string) => Promise<boolean>; busy?: boolean }) {
     const mainBot = snapshot.mainBot;
     const jobs: MainJob[] = snapshot.jobs ?? [];
@@ -266,45 +362,12 @@ export function createMainPages(React: any, core: any) {
               actions={pendingApprovals.length ? <Badge tone="warning">{pendingApprovals.length} 项</Badge> : null}
             />
             {pendingApprovals.length ? (
-              <div className="cs-mainCards">
-                {pendingApprovals.map(approval => {
-                  const deciding = decidingId === approval.id;
-                  return (
-                    <Card key={approval.id} className="cs-mainApproval">
-                      <div className="cs-mainApprovalHead">
-                        <div>
-                          <div className="cs-mainItemTitle">{approval.title}</div>
-                          <div className="cs-mainItemSub">{approval.detail} · {formatTime(approval.createdAt)}</div>
-                        </div>
-                        <Badge tone="warning">{approval.kind === 'execute' ? '开始创作' : '发布 Skill'}</Badge>
-                      </div>
-                      <div className="cs-mainButtons">
-                        <Button
-                          size="sm"
-                          onClick={() => { void decide(approval, false); }}
-                          disabled={Boolean(decidingId) || busy}
-                          loading={deciding}
-                          loadingLabel="处理中…"
-                        >
-                          拒绝
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          icon="check"
-                          onClick={() => { void decide(approval, true); }}
-                          disabled={Boolean(decidingId) || busy}
-                          loading={deciding}
-                          loadingLabel="处理中…"
-                          aria-label={`确认 ${approval.title}`}
-                        >
-                          {approval.kind === 'execute' ? '确认执行' : '确认发布'}
-                        </Button>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
+              <MainApprovalList
+                approvals={pendingApprovals}
+                decidingId={decidingId}
+                busy={busy}
+                onDecide={(approval, approved) => { void decide(approval, approved); }}
+              />
             ) : (
               <EmptyState inline icon="check" title="没有等待你确认的卡片" description="任务书保存或请求发布后，会出现在这里。" />
             )}
@@ -316,45 +379,7 @@ export function createMainPages(React: any, core: any) {
               actions={<span className="cs-mainCount">{jobs.length} 项</span>}
             />
             {jobs.length ? (
-              <div className="cs-mainCards">
-                {jobs.map(job => (
-                  <Card key={job.id} className="cs-mainJob">
-                    <div className="cs-mainJobHead">
-                      <div className="cs-mainJobHeading">
-                        <div className="cs-mainItemTitle">{job.title}</div>
-                        <div className="cs-mainItemSub">
-                          {JOB_KIND[job.kind] ?? job.kind}
-                          {job.roleName ? ` · ${job.roleName}` : ''}
-                          {job.skillName ? ` · ${job.skillName}` : ''}
-                          {` · ${formatTime(job.updatedAt)}`}
-                        </div>
-                      </div>
-                      <Badge tone={statusTone(job.status)}>{JOB_STATUS[job.status] ?? job.status}</Badge>
-                    </div>
-                    {job.error ? <div className="cs-mainJobError">{job.error}</div> : null}
-                    {job.summary && !job.error ? <p className="cs-mainJobSummary">{job.summary}</p> : null}
-                    {job.compare ? (
-                      <details className="cs-mainCompare">
-                        <summary>查看 A/B 对比结果</summary>
-                        <pre>{JSON.stringify(job.compare, null, 2)}</pre>
-                      </details>
-                    ) : null}
-                    {job.workerSessionId ? (
-                      <div className="cs-mainButtons">
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          icon="arrowRight"
-                          onClick={() => { void onOpenSession(job.workerSessionId as string); }}
-                          aria-label={`打开「${job.title}」的工作会话`}
-                        >
-                          打开工作会话
-                        </Button>
-                      </div>
-                    ) : null}
-                  </Card>
-                ))}
-              </div>
+              <MainJobList jobs={jobs} onOpenSession={onOpenSession} />
             ) : (
               <EmptyState inline icon="flow" title="还没有任务" description="在主 Bot 对话里说出目标，它会选择合适的领域 Bot 开始任务书。" />
             )}
@@ -394,5 +419,5 @@ export function createMainPages(React: any, core: any) {
     );
   }
 
-  return { MainPage };
+  return { MainPage, MainModelModal, MainApprovalList, MainJobList };
 }

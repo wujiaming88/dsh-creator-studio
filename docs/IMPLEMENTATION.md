@@ -113,4 +113,4 @@ pnpm bench               # 本地性能预算
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：45 test files / 476 tests，statements 96.75% / branches 90.05% / functions 97.47% / lines 98.62%，Promptfoo 15/15（69 assertions）。**不降低 `vitest.config.ts` 阈值。**
+当前实测见 [docs/TESTING.md](TESTING.md)：45 test files / 476 tests，statements 96.77% / branches 90.08% / functions 97.47% / lines 98.62%，Promptfoo 15/15（69 assertions）。**不降低 `vitest.config.ts` 阈值。**

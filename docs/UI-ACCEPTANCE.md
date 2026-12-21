@@ -1,10 +1,10 @@
 # 雕龙阁 · 页面验收记录（v0.13.4）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.4 的 6 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.4 为当前真实窗口证据（候选包阶段，官方包复核后回填）；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.4 的 6 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.4 为当前真实窗口证据（官方包）；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## 总体结论（v0.13.4 主对话任务与交付，候选包阶段）
+## 总体结论（v0.13.4 主对话任务与交付，官方包当前）
 
-**结论：通过（候选 tarball 真实窗口 + 自动化；官方包复核待回填）。** 2026-12-21 16:35–16:37 使用 `.releases/_tmp/v0134-candidate1/wujiaming88-dsh-creator-studio-0.13.4.tgz`（SHA-256 `3f56614951653629434fda7fedee0f4de112e048c7737bd536644280563684a0`，`plugin_manager install_bundle` 返回 `applied` / version `0.13.4`）在真实 DSH Desktop 0.3.0-rc.4 窗口核对。数据为**临时合成验收库**：由 v0.13.3 公开合成任务状态扩展，目标 `creation_d98754272fea` 经真实 `creation.execute` / `execution.complete({ deliverables })` 写入 4 个相对路径（`交付说明.md`、`验收记录.txt`、`images/封面.png`、`images/结构图.png`），另有两个待确认合成任务；不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 `studio.db` → enable 后打开；截图后已恢复用户原始 Pi Agent 数据库（1 creation / 2 jobs / 1 approval / 1 main_bot，SHA-256 `ed313ff0…82ef7`），合成会话目录从 live 删除，合成状态只备份在 `/tmp/cs-v0134-verification`（不进仓库）。
+**结论：通过（官方 v0.13.4 包真实窗口 + 自动化；候选包同一流程也通过）。** PR #29 合入 main 的合并提交为 `7c3c05e8940e351b9344ba584c0f11685e027c14`，annotated tag `v0.13.4` 指向该提交；官方包 `.releases/v0.13.4/wujiaming88-dsh-creator-studio-0.13.4.tgz`（SHA-256 `0423ed7226a25e0ede58b8e46d20af31713a9edf954da3aa6a907f651cf0d594`）经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.4`，desktop profile 依赖指向官方 `file:` tarball（安装目录无 `src`，`dist/client.js` SHA-256 与仓库构建一致）。**2026-12-21 16:44–16:47 在真实 DSH Desktop 0.3.0-rc.4 窗口用官方包重跑并通过；下方 6 张正式截图全部重拍自官方 v0.13.4 包。** 候选包 `.releases/_tmp/v0134-candidate1/wujiaming88-dsh-creator-studio-0.13.4.tgz`（SHA-256 `3f56614951653629434fda7fedee0f4de112e048c7737bd536644280563684a0`）此前 16:35–16:37 也按同一流程通过。数据为**临时合成验收库**：由 v0.13.3 公开合成任务状态扩展，目标 `creation_d98754272fea` 经真实 `creation.execute` / `execution.complete({ deliverables })` 写入 4 个相对路径（`交付说明.md`、`验收记录.txt`、`images/封面.png`、`images/结构图.png`），另有两个待确认合成任务；不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 `studio.db` → enable 后打开；截图后已恢复用户原始 Pi Agent 数据库（1 creation / 2 jobs / 1 approval / 1 main_bot，SHA-256 `ed313ff0…82ef7`），合成会话目录从 live 删除，合成状态只备份在 `/tmp/cs-v0134-verification`（不进仓库）。
 
 **真实窗口逐项结果：**
 
@@ -14,10 +14,10 @@
 - **图片预览**：**通过（真实窗口）。** 点「预览图片 封面.png」后打开大图 Modal，`images/封面.png` 的 1080×1440 合成封面在 840px 宽弹窗中清晰等比显示，副标题显示任务名、路径与大小，footer 有「下载文件」「关闭」；未出现破图或溢出。
 - **真实下载**：**通过（真实窗口）。** 在图片预览 Modal 真实点「下载文件」，DSH 打开 macOS 原生保存 sheet，默认文件名 `封面.png`、位置 Downloads；点「保存」后 `~/Downloads/封面.png` 实际落盘（93628 bytes，SHA-256 `4b67e3e3…fce5`），与执行会话目录的原文件 `cmp` 逐字节一致；随后删除测试下载。文本文件下载 header 与 `download=1` attachment 由 `test/server.test.ts` 断言，本轮未在真实窗口点文档下载。
 - **无 DSH 侧栏泄露**：**通过。** 六张裁剪图均为 2453×1459，只含雕龙阁区域；真实 DSH 外层侧栏的私人会话名与账号被裁掉。截图为合成数据，不含用户真实 Pi Agent 内容。逐张已用 `read_image` 复核。
-- **历史任务自动整理（候选包实测，非正式截图）**：**通过。** 在恢复的用户原始 Pi Agent 数据上（无 `deliverables` 清单的历史已完成任务），候选包真实窗口显示 16 个交付文件、图片缩略图 / 文档行与「从执行会话目录整理的交付文件」来源说明；这些截图仅留在 `/tmp/cs-v0134-verification/candidate-raw`，因包含用户内容不进入仓库。
+- **历史任务自动整理（候选 / 官方包实测，非正式截图）**：**通过。** 在恢复的用户原始 Pi Agent 数据上（无 `deliverables` 清单的历史已完成任务），候选包与官方包最终恢复后的真实窗口均显示 16 个交付文件、图片缩略图 / 文档行与「从执行会话目录整理的交付文件」来源说明（官方包最终 live 画面状态）；这些截图仅留在 `/tmp/cs-v0134-verification`，因包含用户内容不进入仓库。
 - **静默刷新 / 边界**：**自动化覆盖。** 对话 ready 且不 running 后 350ms 静默调用 `refreshSnapshot`，消息数变化触发且 snapshot 重渲染不循环；`running` 时不刷新，停下后刷新一次。超过 3 张任务卡折叠与原位展开、无清单空态、artifact 不可用提示、加载 / 错误 / 超时 / 重试、非图片的文本预览、未知类型只下载等由 `test/client-conversation-artifacts.test.tsx` 与 `test/server.test.ts` / `test/artifacts.test.ts` 覆盖。本轮真实窗口只有 3 张任务卡，未手测折叠按钮；未做窄屏 / 深色 / 英文 / 真实读屏全流程。
 
-**v0.13.4 候选包真实窗口截图（6 张，全部 2453×1459）：**
+**v0.13.4 官方包真实窗口截图（6 张，全部 2453×1459）：**
 
 | 文件 | 页面 / 状态 | 人工复核 |
 |---|---|---|
@@ -28,7 +28,7 @@
 | [screenshots/v0134-create-markdown-preview.png](screenshots/v0134-create-markdown-preview.png) | 创作 · Markdown 交付说明预览 | `交付说明.md` 预览 Modal：标题、任务 / 路径 / 大小、正文与下载文件 / 关闭，Markdown 排版正常。 |
 | [screenshots/v0134-create-image-preview.png](screenshots/v0134-create-image-preview.png) | 创作 · 图片交付封面预览 | `封面.png` 大图 Modal：合成封面清晰等比显示，副标题含路径 / 大小、footer 下载文件 / 关闭。 |
 
-六张图的逐图 fixture、SHA-256、尺寸与人工复核见 [v0134-manifest.json](screenshots/v0134-manifest.json)。**官方包证据待回填：** 本节当前为候选包阶段证据；合并并推送 v0.13.4 tag、用官方 tarball 重装后，将重拍同一流程并更新本节 `official*` 字段（`docs/DEVELOPMENT.md` 的两段式 PR 流程）。截图前 live DB 为合成状态，截图后恢复用户原始 Pi Agent 数据；不将 synthetic / 用户数据提交仓库。
+六张均来自官方 v0.13.4 包真实 DSH Desktop 窗口（候选包也通过同一流程，但正式截图全部重拍自官方包），已用 `read_image` 逐张复核裁剪图（只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号）；逐图 fixture、SHA-256、尺寸与人工复核见 [v0134-manifest.json](screenshots/v0134-manifest.json)。**数据来源：** 临时合成验收库（v0.13.3 公开合成任务状态扩展，目标已完成合成任务有 4 个经真实 `execution.complete({deliverables})` 登记的文件——`交付说明.md` / `验收记录.txt` / `images/封面.png` / `images/结构图.png`——另两条待确认合成任务；不使用用户真实 Pi Agent 内容），经插件 disable → 替换 `studio.db` → enable 后用官方包打开重跑。截图前 live DB 为合成状态；截图后恢复用户原始 Pi Agent 数据（1 creation / 2 jobs / 1 approval / 1 main_bot，SHA-256 `ed313ff0…82ef7`），合成会话目录从 live 删除。官方包最终真实窗口确认用户历史任务仍显示 16 个交付文件与自动整理来源说明；不将 synthetic / 用户数据提交仓库。
 
 ## 总体结论（v0.13.3 消息分隔与按需选择，历史）
 

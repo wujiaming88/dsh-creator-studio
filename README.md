@@ -30,7 +30,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 ![雕龙阁 v0.14.0 切换后的独立主 Bot 上下文：当前对话标题、历史消息与 composer 跟随所选对话](docs/screenshots/v014-create-conversation-switch.png)
 
-> 上面三张为 v0.14.0 候选包 1 在 1512×874 点真实窗口的合成验收截图（官方 v0.14.0 包验收后回填正式证据）；图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v014-manifest.json](docs/screenshots/v014-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> 上面三张为官方 v0.14.0 包在 1512×874 点真实窗口的合成验收截图；图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v014-manifest.json](docs/screenshots/v014-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 

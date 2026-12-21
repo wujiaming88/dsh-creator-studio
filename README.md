@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.13.4 · SQLite 终态数据（`user_version = 1`）。
+适配 DSH `0.3.0-rc.2+` · v0.13.6 · SQLite 终态数据（`user_version = 1`）。
+
+v0.13.6 修复创作页主对话底部任务面板与 composer 的横向错位：助手消息、任务与交付面板、等待条与唯一 composer 统一到 `--cs-chat-rail: 960px` 居中内容轨道，会话日志滚动槽改为左右对称的 `scrollbar-gutter: stable both-edges`，两者的左右边缘不再相差 140px / 约 7.5px。该版不改任务逻辑、文案或交互。
 
 v0.13.0 按用户「会话 UX 需要大幅度优化、充分利用页面、简洁实用」的反馈重做创作页：**全宽全高的主 Bot 会话工作区**。右侧 292px 常驻「创作工作台」、页面说明句、顶部待确认提示、欢迎文案与可见字段标签都已删除；对话区填满剩余高度并独立滚动，助手消息直接排版为安全的语义 Markdown（标题 / 列表 / 表格 / 代码块 / 引用 / 任务列表等），用户消息靠右成轻气泡。待确认、任务、创作记录与长期记忆收进顶栏「工作台」按钮打开的右侧 Drawer（Radix Dialog，Esc / 遮罩 / 关闭按钮，焦点归还）；待确认计数只在按钮徽标显示。「在 DSH 中打开」仍在顶栏。空态不渲染 log 或欢迎句，唯一 composer 在剩余高度中居中；发送即对主 Bot 说话，附件随消息进入主 Bot 并默认由下一份任务书继承。v0.12.0 的唯一主 Bot 对话 composer 与 v0.10.1 的宿主 React 修复、API 超时与中止、错误边界、动作串行队列、忙碌锁约束保持不变。v0.13.1 进一步打磨 composer：**Enter 发送、Shift+Enter 换行**（输入法组合态不误发送）；支持在 composer **直接粘贴截图 / 图片 / 文件**，走同一附件上传与限制，纯文本粘贴保持浏览器原生行为。v0.13.2 把主 Bot 模型配置从顶栏移入 **composer 底部的模型位**（参考 DSH 原生）：触发器显示当前模型与推理等级 + chevron，点击在触发器上方打开就地菜单，根菜单可下钻「模型 / 推理等级」，模型按服务分组并显示当前勾选，支持加载失败重试、Esc 逐级返回、外部点击关闭与保存中锁定；首条消息前也可先保存模型，启动主 Bot 会话时沿用。创作页顶栏不再有「模型」按钮，旧 `MainModelModal` 仅保留给历史 MainPage。v0.13.3 回应主 Bot 对话反馈：**每条消息有可见角色标识，助手回复是独立浅纸消息卡，连续回复不再像一整块文本**；**composer 移除固定的 Bot / 平台选择器**，改由主 Bot 在意图需要时通过 DSH 原生 `ask_user_question` 弹出问题；雕龙阁在创作页内展示「主 Bot 想确认一下」的选择弹窗，并把结构化答案送回主会话。意图明确时直接派发，不是每条消息都问；多任务能力现状与建议另见 [多任务方案讨论稿](docs/MULTI-TASK.md)（本版不重构多任务工作台）。v0.13.4 回应主 Bot 最终回复的交付物不便查找：主 Bot 对话末尾直接展示「任务与交付」卡片，任务书可就地预览（待确认时从预览进入确认），已完成的交付文件按清单展示图片缩略图 / 文档行 / 预览 / 下载；旧任务无清单时从执行会话目录整理并明示来源；执行完成工具新增可选 `deliverables` 相对路径清单，文件仍保存在原生执行会话目录，不复制进 Studio DB。真实窗口复核、自动化回归与截图见 [测试说明](docs/TESTING.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md)。v0.13.5 修复插件污染原生 DSH 会话的问题：15 个 Host 工具只注册到雕龙阁自己的 Agent 会话（主 Bot / 任务书 / 执行 / Skill）；所有内部 followup 改用 `source.kind = creator-studio`，MemOS 不再把内部提示当 direct-user 自动召回或采集，需要记忆时主 Bot 通过官方只读 `memos_*` 工具按需检索。普通 DSH 新会话不再看到 `creator_studio_*` 工具或收到主 Bot 身份。
 
@@ -16,11 +18,9 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.13.4 主 Bot 对话末尾的任务与交付：任务书预览按钮、交付文件计数、图片缩略图、文档行与下载入口](docs/screenshots/v0134-create-task-deliverables.png)
+![雕龙阁 v0.13.6 主 Bot 对话任务与交付：助手消息、任务卡与 composer 对齐到同一条 960px 居中内容轨道](docs/screenshots/v0136-create-task-rail.png)
 
-![雕龙阁 v0.13.4 主对话任务书预览：只读 Modal 用安全 Markdown 显示完整任务书](docs/screenshots/v0134-create-brief-preview.png)
-
-![雕龙阁 v0.13.4 交付文档预览：Markdown 交付说明直接在对话内打开，底部提供下载与关闭](docs/screenshots/v0134-create-markdown-preview.png)
+![雕龙阁 v0.13.6 主对话任务卡底部与 composer 对齐：左右边缘同轨，滚动到任务列表底部仍保持对齐](docs/screenshots/v0136-create-task-composer.png)
 
 ## 主要能力
 

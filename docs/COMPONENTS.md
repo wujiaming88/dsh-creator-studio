@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：v0.13.5（无界面组件改动，沿用 v0.13.4 的组件与证据；基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：v0.13.6（无组件 API 改动；主对话改用 `--cs-chat-rail: 960px` 统一内容轨道，组件证据更新到 v0.13.6；基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 1. 为什么固化、固化在哪里
 

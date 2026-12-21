@@ -20,9 +20,11 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.13.7 主 Bot 对话任务与交付（1512×874 点窗口）：助手消息、任务卡与 composer 的左右边缘对齐](docs/screenshots/v0137-create-task-rail.png)
+![雕龙阁 v0.13.7 主 Bot 对话任务与交付（1512×874 点窗口，候选包 2）：助手消息、任务卡与 composer 的左右边缘对齐](docs/screenshots/v0137-create-task-rail.png)
 
-![雕龙阁 v0.13.7 主对话任务卡底部与 composer 对齐（1512×874 点窗口）：滚动到任务列表底部仍保持左右同宽](docs/screenshots/v0137-create-task-composer.png)
+![雕龙阁 v0.13.7 主对话任务卡底部与 composer 对齐（1512×874 点窗口，候选包 2）：滚动到任务列表底部仍保持左右同宽](docs/screenshots/v0137-create-task-composer.png)
+
+> 上面两张为 v0.13.7 候选包 2 的 1512×874 点窄窗口证据（官方包同提交构建）；官方 v0.13.7 包在 1920×975 点宽窗口 / 用户真实交付列表上的截图与复核见 [v0137-manifest.json](docs/screenshots/v0137-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 

@@ -1,6 +1,6 @@
-# 实现说明（v0.11.0 合并创作入口 / v0.10.1 交互可靠性 / v0.10.0 架构终态）
+# 实现说明（v0.12.0 唯一主 Bot 对话 composer / v0.11.0 合并创作入口 / v0.10.0 架构终态）
 
-> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁与 v0.11.0 composer-centric 统一创作页的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
+> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 composer-centric 统一创作页与 v0.12.0 唯一主 Bot 对话 composer 的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
 
 ## 1. 技术栈与边界
 
@@ -42,14 +42,16 @@
 
 ## 4. StudioEngine 动作表
 
-所有状态变更只经 `StudioEngine.dispatch`；`snapshot` 返回独立副本，dispatch 串行。`model.catalog` 只读。动作按当前 case 列出（共 36 个）：
+所有状态变更只经 `StudioEngine.dispatch`；`snapshot` 返回独立副本，dispatch 串行。`model.catalog` 只读。动作按当前 case 列出（共 40 个）：
 
 | 组 | 动作 |
 |---|---|
 | 创作 | `creation.start`、`creation.execute`、`creation.draft.save`、`creation.draft.clear`、`creation.attachment.add`、`creation.attachment.remove`、`creation.complete`、`creation.reopen`、`creation.archive`、`creation.restore`、`creation.reuse`、`creation.delete`、`brief.submit`、`execution.complete` |
 | Bot / 平台 / Skill | `role.save`、`role.delete`、`channel.save`、`channel.delete`、`skill.agentSave`、`skill.upload`、`skill.publish`、`skill.rollback`、`skill.delete`、`skill.authoring.start`、`skill.compare` |
-| 主 Bot 会话与任务 | `main.start`、`main.model.save`、`main.task.start`、`main.task.revise`、`main.job.status`、`main.job.worker_event`、`main.skill.start`、`main.skill.followup`、`main.skill.compare`、`main.skill.compare_done`、`main.skill.compare_failed`、`main.request.publish`、`main.approval.decide` |
+| 主 Bot 会话与任务 | `main.chat`、`main.start`、`main.model.save`、`main.task.start`、`main.task.revise`、`main.job.status`、`main.job.worker_event`、`main.skill.start`、`main.skill.followup`、`main.skill.compare`、`main.skill.compare_done`、`main.skill.compare_failed`、`main.request.publish`、`main.approval.decide` |
 | 目录 | `model.catalog`（只读） |
+
+**唯一对话入口**：`main.chat { text, attachmentIds? }` 先校验文本（8000 字符内）和附件 id；没有主会话时用本次文本作为首条 greeting 启动持久主会话（`source.kind = user`），已有会话走 `followup`（`source.kind = creator-studio`）；`resumed` 时的转发失败或没有 followup 桥映射为 `MODEL_UNAVAILABLE`，dispatch 回滚 clone。成功后清空 draft 的 idea / roleId / channelIds，保留 attachments 作为待用附件；`main.task.start` 省略 `attachmentIds` 即继承全部待用附件，`[]` 为不用，成功后 draft 整体清空。
 
 **两段式授权**：`creation.start` 建创作记录并启动任务书会话；`brief.submit`（工具专用）保存草稿并写 `briefs/<id>.md`，可重复覆盖；用户点「开始创作」才触发 `creation.execute`，读取当前 Bot / 平台 / 模型与绑定 Skill，写 `executionSessionId` / `executionAgentPreset` / `executedAt` 并启动执行。此后 `brief.submit` 与同一 creation 的第二次 execute 被拒绝。执行 Agent 可经 `creator_studio_execution_complete` → `execution.complete` 幂等写 `completedAt`。
 
@@ -67,19 +69,21 @@
 
 ## 6. 统一创作工作台、Radix 与长期记忆 UI
 
-- `src/client/factory.tsx`：全局导航只保留创作 / Bot / Skill / 平台四项并默认创作（`__view='main'` 仅作为兼容别名落到创作）；没有主 Bot 页面分支。`创作` 的全局徽标统一聚合 `pending approvals + pending briefs`。品牌按钮回创作 composer。
-- `src/client/pages-create.tsx` 是合并后的创作工作台：页头下 `.cs-createWorkspace` 为 `minmax(0,1fr) + 292px` 双栏（`grid-template-areas: "main rail"`；<=1040px 切单列，rail 先变横向入口条）。
-  - **主区**：默认 composer（未变的字段、校验、附件、草稿、生成任务书逻辑）；`workspaceView` 可取 `compose / approvals / tasks / records`。`compose` 在有 pending 时只加 `Notice`，不自动抢 composer；新任务书保存并从未待确认变待确认时才自动切 `BriefReview`，并给「返回新创作」。`approvals` 先复用 `MainApprovalList`，再列 `.cs-briefQueue` 的待确认任务书（审阅任务书回 `BriefReview`）。`tasks` 复用 `MainJobList`；`records` 复用原记录筛选与生命周期动作（含 `ConfirmDialog` 删除归档记录）。无数据时分别用 `EmptyState`。
-  - **右侧 `cs-createRail`（`aside aria-label="创作侧栏"`，内部 nav `aria-label="创作工作台"`）**：`.cs-railHeading` → `.cs-railMain` 主 Bot 总控卡（`main.start` 开始 / 继续对话、`MainModelModal`、模型摘要、待确认 / 进行中数量）→ `.cs-railNav` 的「新创作 / 待确认 / 任务 / 创作记录」（`button`、`aria-current=page`、数字徽标；点新创作同时清 `BriefReview` 回 composer）→ `.cs-railMemory` 的 MemOS 说明与 `MEMOS_VIEWER_URL` 外链。`main.approval.decide` 仍由 `decide` 处理，`decisionNote` 只在待确认视图显示；busy / deciding 锁保持。
-  - **状态与滚动**：`workspaceView` 变化时滚回 `#cs-create-workspace-top`；从记录行或待确认队列进入 `BriefReview` 会切回 `compose` 并滚到 `#cs-brief-review`；复用草稿成功后回 composer 并聚焦输入框。
+- `src/client/factory.tsx`：全局导航只保留创作 / Bot / Skill / 平台四项并默认创作（`__view='main'` 仅作为兼容别名落到创作）；没有主 Bot 页面分支。`创作` 的全局徽标统一聚合 `pending approvals + pending briefs`。品牌按钮回创作对话。`mainChatAccess.retainSession` 由 factory 注入：先 `waitForNativeSession`（刷新并等待会话进入 DSH 列表），再 `sessions.retain(sessionId, { source:'gateway', facets:{ conversation:true } })`；不可用时报明确错误。
+- `src/client/pages-create.tsx` 是唯一创作工作台：页头下 `.cs-createWorkspace` 为 `minmax(0,1fr) + 292px` 双栏（`grid-template-areas: "main rail"`；<=1040px 切单列，rail 先变横向入口条）。
+  - **主区**：默认显示主 Bot 对话（`useMainConversation(mainChat, mainBot?.sessionId)` 读取 retained session 的 `eventSource` / `session`，发布 messages / hasMore / running / sessionError，提供 retry 与 loadOlder）；`.cs-mainChatLog` 渲染过滤后的 user / assistant 气泡并自动滚到底部。`createView` 可取 `chat / review`；`showingReview` 时显示 `BriefReview`（顶部「返回对话」），否则显示唯一 composer。`workspaceView` 可取 `chat / approvals / tasks / records`。有 pending 时对话上方只加 `Notice`；新任务书保存并从未待确认变待确认时自动切 `review`。`approvals` 先复用 `MainApprovalList`，再列 `.cs-briefQueue` 的待确认任务书。`tasks` 复用 `MainJobList`；`records` 复用原记录筛选与生命周期动作。无数据时分别用 `EmptyState`。发送 `main.chat` 成功清空输入 / Bot / 平台选择并保留待用附件；失败保留；不再调用 `creation.start` / `creation.draft.save` / `main.start`。
+  - **唯一 composer**：`TextArea` aria-label「给主 Bot 发消息」，可选 `Select`「指定 Bot（可选）」（默认「由主 Bot 选择」，初始 `roleId` 只取 savedDraft 中有效的 roleId，无 fallback）与平台 chips「指定平台（可选）」（默认全不选），附件上传到 `creationDraft.attachments`；`buildMainComposerMessage` 只给主动选择的字段加 `【本次指定】` 前缀。按钮是「清空输入」与「发送」/「发送中…」；`Cmd/Ctrl+Enter` 发送；忙碌 / 上传 / 空文本禁用。没有「开始 / 继续对话」总控卡、保存草稿或生成任务书按钮。
+  - **右侧 `cs-createRail`（`aside aria-label="创作侧栏"`，内部 nav `aria-label="创作工作台"`）**：`.cs-railHeading` → `.cs-railNav` 的「对话 / 待确认 / 任务 / 创作记录」（`button`、`aria-current=page`、数字徽标）→ `.cs-railMemory` 的 MemOS 说明与 `MEMOS_VIEWER_URL` 外链。模型按钮在对话标题旁（`MainModelModal`），`在 DSH 中打开` 调 `uiWorkspace.openSession(mainBot.sessionId)`。`main.approval.decide` 仍由 `decide` 处理，`decisionNote` 只在待确认视图显示；busy / deciding 锁保持。
+  - **状态与滚动**：`workspaceView` 变化时滚回 `#cs-create-workspace-top`；进入 `BriefReview` 滚到 `#cs-brief-review`；复用草稿成功后回对话输入并聚焦 `#cs-creation-idea`。
+- `src/client/main-chat.ts`：纯函数投影 `mainChatMessages(entries)`（只处理 event；user/message 仅接受 source.kind `user` / `creator-studio`，硬跳过 `[雕龙阁主 Bot 启动]` / `[雕龙阁任务事件]` 前缀；assistant 只取 text block；附件只显示 image / file block 的 name）与 `buildMainComposerMessage(raw, { roleName?, channelNames? })`。
 - `src/client/pages-main.tsx`：不再作为一级页面；保留并导出 `MainModelModal`、`MainApprovalList`、`MainJobList` 给创作页复用，`MainPage` 只保留为历史组件与 `test/client-main.test.tsx` 的组件级测试对象（它不在导航中渲染）。`createMainPages` 在 `factory.tsx` 中先于 `createCreatePages` 创建并传入。
-- `src/client/styles.ts`：v0.11 仅在 `.cs-shell` 下追加创作工作台类（`.cs-createWorkspace` / `.cs-createRail` / `.cs-railMain` / `.cs-railNavItem` / `.cs-briefQueue` 等），沿用既有暖纸与墨绿色 token；1040px 响应式规则藏在同一层；没有新的全局 token，`.cs-page.cs-createPage` 放宽到 1180px 以容纳主区 + 侧栏。
+- `src/client/styles.ts`：v0.11 在 `.cs-shell` 下追加创作工作台类（`.cs-createWorkspace` / `.cs-createRail` / `.cs-railNavItem` / `.cs-briefQueue` 等）；v0.12 删除 `.cs-railMain*` 总控卡样式，新增 `.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles` / `.cs-chatComposer` 等对话气泡与唯一 composer 样式；沿用既有暖纸与墨绿色 token；1040px / 760px 响应式规则藏在同一层；没有新的全局 token，`.cs-page.cs-createPage` 放宽到 1180px 以容纳主区 + 侧栏。`.cs-mainChatLog` 高度 `min(34vh, 340px)`、最小 220px，保证 1512×948 窗口里唯一 composer 完整可见。
 - `src/client/ui-kit.tsx`：
   - Modal 由 Radix Dialog 提供，ConfirmDialog 由 Radix AlertDialog 提供，Switch 由 Radix Switch 提供；通过 `.cs-modalHost` portal 留在 `.cs-shell` 内，暖纸 token 与 CSS 类保持。
   - `title` / `subtitle` / `children` / `footer` / `onSubmit` / `onClose` 等 kit API 保持；焦点圈定、Esc、焦点归还、ARIA 交给 Radix；`ModalHost` 用于 portal。
   - `Select` 暂保留原生 `<select>`：页面与测试直接传 `<option>` children，并用 `onChange(event)` / `fireEvent.change` 读取值；本版未迁移到 Radix Select，文档与契约测试明确记录。
-- 长期记忆区（创作工作台底部）只展示 MemOS 说明、Viewer 链接；旧记忆卡片、候选审核、启停、编辑、导入 / 导出等 UI 与 CSS 已删除。`test/client-main.test.tsx` 仍断言 MainPage 旧记忆按钮不存在、Viewer 链接 `href/target/rel` 正确；`test/client-create-workspace.test.tsx` 断言新工作台 rail 的入口 / 计数 / 主 Bot 行为。
-- 页面通过 snapshot / action HTTP 读取 / 写入；打开原生会话用 `uiWorkspace.openSession`；`src/client/factory.tsx` 提供 App shell / runAction / 恢复入口。
+- 长期记忆区（创作工作台底部）只展示 MemOS 说明、Viewer 链接；旧记忆卡片、候选审核、启停、编辑、导入 / 导出等 UI 与 CSS 已删除。`test/client-main.test.tsx` 仍断言 MainPage 旧记忆按钮不存在、Viewer 链接 `href/target/rel` 正确；`test/client-create-workspace.test.tsx` 断言新工作台 rail 的入口 / 计数 / 主 Bot 对话行为；`test/client-main-chat.test.tsx` 断言 retained session 投影、错误 / 重试 / loadOlder / 卸载释放与附件气泡。
+- 页面通过 snapshot / action HTTP 读取 / 写入；主 Bot 消息复用 DSH retained session 的 `eventSource` / `session`（`mainChatAccess.retainSession`）；打开工作会话与「在 DSH 中打开」用 `uiWorkspace.openSession`；`src/client/factory.tsx` 提供 App shell / runAction / 恢复入口。
 
 ## 7. Promptfoo 离线 golden 与 CI
 

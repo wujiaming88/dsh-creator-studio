@@ -13,6 +13,7 @@ import type { LlmBridge } from '../src/host/llm';
 import type { ExecutionBridge } from '../src/host/execution';
 import type { StudioEngine } from '../src/host/studio';
 import type { AttachmentBridge } from '../src/host/attachments';
+import type { CreationAttachment } from '../src/shared/types';
 
 export const TEST_TEXT_MODEL = { provider: 'test', model: 'deterministic', label: '测试模型' } as const;
 export const TEST_REASONING_MODEL = { ...TEST_TEXT_MODEL, reasoningEffort: 'high', reasoningLabel: 'High' } as const;
@@ -66,7 +67,7 @@ export interface DeterministicAgentSessions extends AgentSessionBridge {
   executionLaunches: ExecutionLaunchCall[];
   authoringLaunches: SkillAuthoringLaunchCall[];
   mainLaunches: MainSessionCall[];
-  followups: Array<{ sessionId: string; text: string }>;
+  followups: Array<{ sessionId: string; text: string; attachments?: CreationAttachment[] }>;
   selectedModels: Array<{ sessionId: string; route: Record<string, unknown> }>;
   failNextResume: boolean;
   followupSucceeds: boolean;
@@ -87,7 +88,7 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
   const executionLaunches: ExecutionLaunchCall[] = [];
   const authoringLaunches: SkillAuthoringLaunchCall[] = [];
   const mainLaunches: MainSessionCall[] = [];
-  const followups: Array<{ sessionId: string; text: string }> = [];
+  const followups: Array<{ sessionId: string; text: string; attachments?: CreationAttachment[] }> = [];
   const selectedModels: Array<{ sessionId: string; route: Record<string, unknown> }> = [];
   const watchers = new Map<string, Set<(event: SessionIdleEvent) => void>>();
   const respond = (call: AgentSessionCall, text: string): AgentSessionResult => ({
@@ -150,8 +151,8 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
       mainSequence += 1;
       return { sessionId: `creator-studio-main-${mainSequence}`, agentPreset: 'main-test', resumed: false };
     },
-    async followup(sessionId: string, text: string) {
-      followups.push({ sessionId, text });
+    async followup(sessionId: string, text: string, attachments?: CreationAttachment[]) {
+      followups.push({ sessionId, text, ...(attachments ? { attachments } : {}) });
       return this.followupSucceeds;
     },
     async selectModel(sessionId: string, route: Record<string, unknown>) {

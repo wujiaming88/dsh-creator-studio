@@ -1,8 +1,42 @@
-# 雕龙阁 · 页面验收记录（v0.11.0）
+# 雕龙阁 · 页面验收记录（v0.12.0）
 
 环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文 / 当前真实窗口 1512×948 点；本轮原始 CUA 截图 2585×1621，裁掉左侧 DSH 外部侧栏 `(480,0,2585,1621)` 后保存为 **2105×1621** PNG。历史 v0.10.x 记录使用 1512×874 点窗口 / 原始 2693×1557 / 裁剪 2207×1557；两轮窗口高度不同，因此保留各自真实裁剪尺寸，不拉伸当前截图。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。
 
-## 总体结论（v0.11.0 合并创作入口）
+## 总体结论（v0.12.0 唯一主 Bot 对话 composer，当前）
+
+**结论：通过。** 2026-12-21 11:12–11:15 在真实 DSH Desktop 窗口用临时构建候选包 `.releases/_tmp/v012-candidate3/wujiaming88-dsh-creator-studio-0.12.0.tgz`（SHA-256 `8a303260c9ea58f8777f41bb27e6c70700cbe7706207caa1983383affdfc401f`）复核。本轮按用户确认，把创作页主区直接收成主 Bot 的真实对话与底部唯一 composer：发送即 `main.chat`；可选「指定 Bot（可选）」「指定平台（可选）」默认不选、只在主动选择时加「本次指定」约束；旧的主 Bot 总控卡、开始 / 继续对话按钮和直接「生成任务书」第二提交路径已移除。右侧「创作工作台」只保留「对话 / 待确认 / 任务 / 创作记录」与 MemOS 外链；模型按钮在对话标题旁，「在 DSH 中打开」显式打开同一条原生会话。
+
+**真实窗口逐项结果：**
+
+- **默认首屏**：**通过。** fresh seed 打开即创作主区的主 Bot 欢迎态「说说你想创作什么」+ 唯一 composer；没有总控卡、没有第二个文本输入 / 生成任务书按钮；可选 Bot 显示「由主 Bot 选择」，三个平台胶囊全部未选；没有主会话时模型按钮禁用、不显示「在 DSH 中打开」。
+- **主 Bot 历史与发送续接**：**通过。** 既有主会话恢复后显示 greeting、用户气泡与主 Bot 回复；真实窗口从唯一 composer 发送一条短消息（未指定 Bot / 平台），`main.chat` 成功续接同一会话，气泡显示用户文本与主 Bot「收到」，日志自动滚到底部，输入清空，未自动跳转 DSH。验证期间没有新增第二个会话，也没有 Ctrl/Cmd 外的隐藏提交路径。
+- **可选指定**：**通过。** 真实窗口在 composer 内选择指定 Bot「大模型研究」与平台「小红书图文」成功（点击后状态反映在受控控件与截图上），默认不选时不阻断发送；`【本次指定】…` 前缀组合由 unit 测试覆盖，本轮未为验证前缀再发第二条真实模型消息。
+- **待确认提示与统一队列**：**通过（归档 DB 复放）。** 从 `/tmp/cs-v011-verification/pending` 的真实归档 DB 复放（1 pending 主 Bot 授权卡 + 1 待确认任务书 / 2 条已完成后台任务 / 1 条创作记录）：主 Bot 对话上方出现「有 2 项等待你确认。」+ 查看待确认，唯一 composer 仍完整可用；侧栏与全局创作徽标均计数 2，任务 2 / 记录 1。侧栏「待确认」进入同一队列，含授权卡拒绝 / 确认执行与待确认任务书审阅任务书。
+- **BriefReview 与返回**：**通过。** 从待确认队列点「审阅任务书」进入 BriefReview；顶部是「返回对话」（不是「返回新创作」），底部为「开始创作 / 让 Agent 修改」确认动作，没有第二个 composer；点击「返回对话」后恢复主 Bot 对话与输入。真实窗口未点击「开始创作」，未启动新的执行会话。
+- **任务与创作记录**：**通过（归档 DB 复放）。** 侧栏「任务」切到包含 2 条已完成任务的聚焦视图，复用 MainJob 卡并显示打开工作会话；侧栏「创作记录」切到当前 1 / 已归档 0 / 全部 1 的聚焦视图，记录行含待确认 Badge、审阅任务书、复用为对话输入与归档 icon。真实点击「复用为对话输入」成功把旧记录的想法与 Bot / 平台载入唯一 composer、聚焦输入并显示 toast「已载入到对话输入框。」。
+- **模型弹窗**：**通过。** 对话标题旁「模型」在真实窗口打开原 Radix「主 Bot 模型」弹窗，显示「跟随 DSH 默认模型」与取消 / 保存模型；只打开后取消，未在真实窗口保存模型配置。背景无白屏或样式逃逸。
+- **布局与可访问性**：**通过（真实窗口 + DOM）。** 1512×948 窗口里主 Bot 对话、唯一 composer、可选字段与侧栏完整可见，无第二个输入框；对话 log 为 `role=log` / 键盘可聚焦控件 / 文本输入有明确 aria-label；无 console 审计或屏幕阅读器实测。
+- **自动化回归**：`pnpm verify` 覆盖主 Bot 聊天动作、附件继承、会话 retain 等待 / 失败 / 重试 / 晚到 / 卸载释放、消息投影与气泡、可选指定前缀、待确认 / 审阅返回、任务 / 记录视图、复用输入、忙碌 / 上传锁与原有主 Bot 授权流程；详见 [TESTING.md](TESTING.md)。
+
+**v0.12.0 新真实窗口截图：**
+
+| 文件 | 页面 / 状态 | 人工复核 |
+|---|---|---|
+| [screenshots/v012-create-start.png](screenshots/v012-create-start.png) | 创作 · fresh seed 默认首屏 | 主区是主 Bot 欢迎态与唯一 composer；可选 Bot「由主 Bot 选择」、平台胶囊全部未选；没有总控卡 / 第二个输入；右侧四入口与 MemOS 外链；模型按钮禁用且无「在 DSH 中打开」。 |
+| [screenshots/v012-create-chat.png](screenshots/v012-create-chat.png) | 创作 · 既有主会话发送一条短消息并收到回复 | 真实历史气泡、用户消息、主 Bot「收到」；自动滚动到底部；唯一 composer 已清空并禁用发送，可选字段仍默认不选；没有任何总控卡或第二输入框。 |
+| [screenshots/v012-create-choice.png](screenshots/v012-create-choice.png) | 创作 · composer 内可选指定 | 指定 Bot 显示「大模型研究」；小红书图文胶囊墨绿选中，其余未选；输入为空时发送禁用。只作可选快捷指定。 |
+| [screenshots/v012-create-pending.png](screenshots/v012-create-pending.png) | 创作 · 有待确认时主对话仍是默认首屏 | Notice「有 2 项等待你确认。」+ 查看待确认；对话气泡、唯一 composer 与可选字段完整可用；侧栏待确认 2 / 任务 2 / 创作记录 1，对话 active。 |
+| [screenshots/v012-create-approvals.png](screenshots/v012-create-approvals.png) | 创作 · 待确认统一队列 | 主 Bot 授权卡（拒绝 / 确认执行）+ 待确认任务书（审阅任务书）同页；侧栏待确认 active；没有总控卡或 composer。 |
+| [screenshots/v012-create-brief-review.png](screenshots/v012-create-brief-review.png) | 创作 · 审阅任务书 | 顶部「← 返回对话」；可编辑标题 / 正文、原始想法、开始创作 / 让 Agent 修改；无第二个 composer；侧栏对话 active。 |
+| [screenshots/v012-create-tasks.png](screenshots/v012-create-tasks.png) | 创作 · 任务聚焦视图 | 2 条已完成任务（执行 / 任务书）、摘要、打开工作会话；侧栏任务 active，入口计数保留。 |
+| [screenshots/v012-create-records.png](screenshots/v012-create-records.png) | 创作 · 创作记录聚焦视图 | 当前 1 / 已归档 0 / 全部 1；待确认 Badge、审阅任务书、复用为对话输入与归档 icon；侧栏创作记录 active。 |
+| [screenshots/v012-create-model.png](screenshots/v012-create-model.png) | 创作 · 对话标题旁打开主 Bot 模型弹窗 | 遮罩留在 .cs-shell 内；主 Bot 模型弹窗显示跟随 DSH 默认模型、说明、取消 / 保存模型与关闭图标；打开后取消。 |
+
+九张当前图均来自真实 DSH Desktop 窗口与 v0.12.0 候选包，已用 `read_image` 逐张核对已保存的裁剪图（只保留雕龙阁区域、不含 DSH 外部侧栏）；manifest / 尺寸 / SHA-256 见 [v012-manifest.json](screenshots/v012-manifest.json)。截图数据来源：`v012-create-start.png` 为 fresh seed（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot）；`chat / choice / model` 为既有主会话的真实 studio.db（真实发送一条短消息得到「收到」）；`pending / approvals / brief-review / tasks / records` 为 `/tmp/cs-v011-verification/pending` 的归档 pending DB 复放。**未在真实窗口验证：** 附件上传 / 随消息与任务书继承、真实模型发起新主会话（新建会话这条路径只由 host / jsdom 测试覆盖，已发送的是既有会话 followup）、完整 `【本次指定】` 消息前缀、确认执行 / 拒绝的实际写操作、模型保存、窄屏 / 深色 / 英文 UI、真实读屏与 token / 费用统计；这些由自动化 / jsdom 覆盖或留待后续，不冒充真实窗口新证据。
+
+> 以下 v0.11.0 / v0.10.x 章节为历史验收记录，保留以便追溯；其中 v0.11.0 的主 Bot 总控卡、五项创作工作台入口与「继续对话」已被 v0.12.0 的主 Bot 对话 composer 取代。
+
+## 总体结论（v0.11.0 合并创作入口，历史）
 
 **结论：通过。** 2026-12-21 10:12–10:18 在真实 DSH Desktop 窗口用临时构建候选包 `.releases/_tmp/v011-candidate2/wujiaming88-dsh-creator-studio-0.11.0.tgz`（SHA-256 `7a7cbb6a4554c8a79f7276a4b3c9896eeddac35e1d42d21ff48d254eca664d64`）复核。本轮按用户确认的方案，把主 Bot 总控与「创作」合并为唯一「创作」入口：全局导航只保留 **创作 / Bot / Skill / 平台** 四项，默认进入创作；创作页默认是 composer 主区，右侧是 292px「创作工作台」侧栏，包含主 Bot 总控卡（开始 / 继续对话、模型）、新创作、待确认（主 Bot 授权卡 + 待确认任务书统一队列）、任务、创作记录与 MemOS 长期记忆外链。
 
@@ -92,7 +126,7 @@
 - v0.10.0 当时的 manifest：`docs/screenshots/v010-manifest.json`（v0.11.0 当前截图证据见本页顶部 `v011-manifest.json`）；历史视觉基线保留：v0.6.1 17 张、v0.8 1 张、v0.9 6 张，分别由 `v06-manifest.json` / `v08-manifest.json` / `v09-manifest.json` 记录。旧截图中的「配置」页、旧导航或自研记忆管理不代表当前界面。
 - 本轮真实模型调用与 MemOS 记录见 [TESTING.md](TESTING.md)。DSH 会话 / 附件 / 媒体产物不在本仓库或 Studio DB 中。
 
-## 历史视觉基线（仅用于未改动页面参考，不代表 v0.11 当前截图）
+## 历史视觉基线（仅用于未改动页面参考，不代表 v0.12 当前截图）
 
 - v0.6.1：`screenshots/v06-create.png`、`screenshots/v06-create-attachments.png`、`screenshots/v06-create-records.png`、`screenshots/v06-archived-records.png`、`screenshots/v06-brief-review.png`、`screenshots/v06-execution-started.png`、`screenshots/v06-roles.png`、`screenshots/v06-role-editor.png`、`screenshots/v06-skills.png`、`screenshots/v06-skill-reference.png`、`screenshots/v06-skill-upload.png`、`screenshots/v06-skill-uploaded.png`、`screenshots/v06-skill-compare.png`、`screenshots/v06-platforms.png`、`screenshots/v06-config.png`、`screenshots/v06-model-modal.png`、`screenshots/v06-platform-editor.png`
 - v0.8：`screenshots/v08-skills.png`
@@ -100,6 +134,8 @@
 
 ## 待改进
 
+- **v0.12.0**：真实窗口的待确认 / 任务 / 记录 / 模型弹窗四态仍使用归档 DB 复放（沿用 v0.11 的 pending 复放：1 授权卡 + 1 待确认任务书）；它们验证的是当前 UI 读取与渲染，不是本轮重新跑出的新任务。`v012-create-pending.png` 中主 Bot 对话显示的是归档主会话的历史消息，因此从中间开始滚动，属真实恢复行为。
+- **v0.12.0**：本次只对既有主会话发了一条短消息（真实模型返回「收到」），未在真实窗口验证新主会话建档（首条消息即 greeting）、附件上传、完整指定消息或批准 / 拒绝写操作；这些由 `test/main-chat.test.ts` / `test/client-create*.test.tsx` / `test/client-main-chat.test.tsx` 覆盖。
 - **v0.11.0**：待确认 / 任务 / 记录 / 模型弹窗四态使用真实归档 DB 复放（为展示统一队列把已批准授权恢复为 pending，并清除创作执行字段使其回到任务书待确认）；任务仍为归档已完成记录。这些是真实窗口渲染证据，不是本轮重新跑模型后的新生成状态。`v011-create-pending.png` 的待确认总数 2 = 1 主 Bot 授权 + 1 任务书，主 Bot 卡统计只算授权卡所以显示 1 项待确认；语义一致但可在后续考虑在总控卡区分两类。
 - **v0.11.0**：窄屏（<=1040px）时右侧工作台收成页头下横向入口条，仅由 CSS 规则与 jsdom 主题测试覆盖，未在真实窄窗口截图手测。
 - 真实窗口尚未重拍 v0.9 的四个管理页面与各类 Radix 弹窗 / Switch 状态；下一轮全页面验收需补拍并更新 manifest（当前只在自动化 / jsdom 覆盖）。这是证据范围限制，不是已知功能缺陷。
@@ -108,6 +144,7 @@
 
 ## 尚未验证
 
+- **v0.12.0**：未在真实窗口上传附件并观察消息附件 chip / 待用附件 / 任务书继承；未在真实窗口保存主 Bot 模型、批准 / 拒绝或执行；未验证新主会话首次 greeting 与完整 `【本次指定】` 前缀（仅自动化）。窄屏入口条、深色 / 英文 UI、真实屏幕阅读器与 console 审计未手测。
 - **v0.11.0**：本轮没有发起新的付费模型调用、没有在真实窗口写模型配置或点击开始创作 / 确认执行 / 拒绝；这些路径由归档 DB 复放与 jsdom 覆盖。`继续对话` 只验证打开既有主 Bot 会话并返回，未发送新消息。
 - **v0.11.0**：创作页窄屏横向入口条、深色模式、英文 UI、真实读屏与键盘全链路未手测；可见文本、按钮 focus-visible 与 aria 结构由 DOM 测试与代码契约覆盖。
 - 新架构下真实窗口：Skill 新建 / 迭代 / A/B / 发布与发布确认卡、Skill 回滚、附件上传、模型弹窗、真实 Rollback / 拒绝路径、插件重载后的 interrupted 恢复。这些由自动化 / deterministic bridge 覆盖，旧原型真实证据不作数。
@@ -118,6 +155,10 @@
 
 ## 复验记录
 
+- 2026-12-21 11:03–11:11：在 `feat/v012-main-chat-composer` 分支构建 v0.12.0 候选包并两次安装自测：先发现既有主会话 `sessions.retain` 在 DSH 会话列表刷新前报 unknown session，改为 `waitForNativeSession` 后重试恢复；再修正对话 log 高度与自动滚到底部，使 1512×948 窗口的唯一 composer 完整可见。最终证据来自 `.releases/_tmp/v012-candidate3/…`（SHA-256 `8a303260…`），`plugin_manager install_bundle` 返回 applied。
+- 2026-12-21 11:12–11:14：既有主会话 DB 真实发送「你好，请只回复“收到”，不要调用任何工具。」收到「收到」；真实选择「大模型研究」和「小红书图文」；打开模型弹窗后取消；分别拍 `v012-create-chat.png` / `v012-create-choice.png` / `v012-create-model.png`。
+- 2026-12-21 11:14–11:15：换上 `/tmp/cs-v011-verification/pending` 的归档 pending DB（插件 disable→enable），真实窗口验证 Notice、统一待确认队列、审阅任务书 →「返回对话」、任务视图、创作记录与「复用为对话输入」成功；拍 `pending / approvals / brief-review / tasks / records` 五张。
+- 2026-12-21 11:15 之后：移走 fixture、删除测试 DB 并经插件 disable→enable 重建 fresh seed，拍 `v012-create-start.png`；核对 4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot。验收证据在 `/tmp/cs-v012-verification/`，截图与 manifest 在仓库；待正式 tag 后重新安装正式 tarball 并保持 fresh seed。
 - 2026-12-21 10:07–10:11：在 `feat/v011-create-workspace` 分支构建 v0.11.0 候选包；`plugin_manager install_bundle` 安装 `.releases/_tmp/v011-candidate2/wujiaming88-dsh-creator-studio-0.11.0.tgz`（SHA-256 `7a7cbb6a…`）返回 applied，在真实 DSH 窗口重新打开雕龙阁，看到 composer 主区 + 右侧创作工作台侧栏，五项旧导航中已无独立主 Bot。
 - 2026-12-21 10:12–10:18：先以 fresh seed 拍 `v011-create-composer.png`；再以 `/tmp/cs-v010-verification-evidence` 归档 DB 的 pending 复放状态拍 pending / approvals / brief-review / tasks / records / model 六张。真实窗口点击验证：查看待确认 → 审阅任务书 → 返回新创作；模型弹窗打开后取消；继续对话进入既有主 Bot 原生会话再返回；全局导航 Bot / Skill / 平台 / 创作逐项切换并回到 composer。
 - 2026-12-21 10:17–10:18：验收后再次删除测试 DB 并经 disable→enable 重建 fresh seed；核对 4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot。候选包与验证证据保存在 /tmp，截图与 manifest 保存在仓库；待发布正式 tag 后重新安装正式 tarball 并保持 fresh seed。

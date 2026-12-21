@@ -129,25 +129,30 @@ describe('App shell and navigation', () => {
     await waitFor(() => expect(screen.getByText('刷新失败，请稍后重试。')).toBeTruthy());
   });
 
-  it('starts creation from the composer, updates the snapshot and opens the native brief session', async () => {
+  it('sends the composer message to the main Bot, updates the snapshot and never opens a separate composer flow', async () => {
     const snapshot = uiSnapshot();
     const next = structuredClone(snapshot);
+    next.mainBot = {
+      sessionId: 'main-session-1', agentPreset: 'main', model: null,
+      createdAt: '2026-03-03T08:00:00.000Z', updatedAt: '2026-03-03T08:00:00.000Z',
+    };
     addCreation(next, { index: 1, idea: '新的创作想法，用来确认创建流程。' });
     const api = makeApi(snapshot);
     const request = deferred<any>();
     api.action.mockReturnValueOnce(request.promise);
     const opener = vi.fn().mockResolvedValue(undefined);
     await renderReady(api, { __openSession: opener });
-    fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '新的创作想法，用来确认创建流程。' } });
+    fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '新的创作想法，用来确认创建流程。' } });
     fireEvent.click(screen.getByRole('button', { name: /小红书图文/ }));
-    fireEvent.click(screen.getByRole('button', { name: /生成任务书/ }));
-    await waitFor(() => expect(api.action).toHaveBeenCalledWith('creation.start', {
-      idea: '新的创作想法，用来确认创建流程。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'], attachmentIds: [],
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    await waitFor(() => expect(api.action).toHaveBeenCalledWith('main.chat', {
+      text: '【本次指定】平台：小红书图文\n\n新的创作想法，用来确认创建流程。',
+      attachmentIds: [],
     }));
     expect(screen.getByText('处理中…')).toBeTruthy();
-    request.resolve({ snapshot: next, result: { creationId: 'creation_1', sessionId: 'brief-session-1' } });
-    await waitFor(() => expect(opener).toHaveBeenCalledWith('brief-session-1'));
+    request.resolve({ snapshot: next, result: { sessionId: 'main-session-1', resumed: false, attachmentCount: 0 } });
     await waitFor(() => expect(screen.getByText('「大模型研究」正在生成任务书')).toBeTruthy());
+    expect(opener).not.toHaveBeenCalled();
     expect(screen.queryByText('处理中…')).toBeNull();
   });
 

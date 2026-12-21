@@ -68,11 +68,12 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
   const actionTools: any[] = [
     actionTool({
       name: MAIN_TASK_START_TOOL_NAME,
-      description: '由雕龙阁主 Bot 调用：为用户的创作想法选择一个领域 Bot 与一个或多个平台，启动真实的 DSH 任务书工作会话并创建主 Bot 任务。只创建任务书会话，不提交任务书、不启动执行；调用前先读 snapshot，缺 Bot / 平台时先问用户。',
+      description: '由雕龙阁主 Bot 调用：为用户的创作想法选择一个领域 Bot 与一个或多个平台，启动真实的 DSH 任务书工作会话并创建主 Bot 任务。只创建任务书会话，不提交任务书、不启动执行；调用前先读 snapshot，缺 Bot / 平台时先问用户。用户随对话附了文件时，默认自动继承当前待用附件；明确不用时传 attachmentIds: []。',
       properties: {
         idea: { type: 'string', description: '用户的完整创作想法或需求。' },
         roleId: { type: 'string', description: '执行这个任务的领域 Bot id（来自 snapshot 的 roles）。' },
         channelIds: { type: 'array', items: { type: 'string' }, minItems: 1, description: '目标平台 id 列表（来自 snapshot 的 channels）。' },
+        attachmentIds: { type: 'array', items: { type: 'string' }, description: '可选的附件 id 列表，来自 snapshot.pendingAttachments。省略时继承全部待用附件；不需要附件时传 []。' },
       },
       required: ['idea', 'roleId', 'channelIds'],
       action: 'main.task.start',
@@ -146,13 +147,13 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
       },
       required: ['skillId'],
       action: 'main.request.publish',
-      render: (_args, value) => `已创建发布确认卡「${value?.title ?? '发布 Skill'}」（${value?.approvalId}）。请提醒用户到雕龙阁主 Bot 页面点击确认；用户点击前不会发布。`,
+      render: (_args, value) => `已创建发布确认卡「${value?.title ?? '发布 Skill'}」（${value?.approvalId}）。请提醒用户到雕龙阁创作页的「待确认」里点击确认；用户点击前不会发布。`,
     }),
   ];
 
   const snapshotTool: any = {
     name: MAIN_SNAPSHOT_TOOL_NAME,
-    description: '由雕龙阁主 Bot 调用：读取最新的 Bot、平台、Skill 目录、任务与待确认卡。开始新话题或处理任务前先调用；任务和确认状态以这里返回为准。',
+    description: '由雕龙阁主 Bot 调用：读取最新的 Bot、平台、Skill 目录、任务、待确认卡与当前待用附件。开始新话题或处理任务前先调用；任务和确认状态以这里返回为准。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       schema: { type: 'object', additionalProperties: true },
@@ -189,6 +190,11 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
             draftChanged: Boolean(stable && !skillFilesUnchanged(skill.draftFiles, stable.files)),
           };
         }),
+        pendingAttachments: (snapshot.creationDraft?.attachments ?? []).map(attachment => ({
+          id: attachment.id,
+          name: attachment.name,
+          kind: attachment.kind,
+        })),
         jobs: snapshot.jobs,
         approvals: snapshot.approvals,
       };

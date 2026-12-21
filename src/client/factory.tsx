@@ -83,6 +83,15 @@ export function createClientPlugin(React: any) {
   const create = createCreatePages(React, core, main);
   const { Icon, Button, Spinner } = core;
   let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
+  let retainSessionImpl: ((sessionId: string) => any) | null = null;
+  const mainChatAccess = {
+    retainSession(sessionId: string) {
+      if (!retainSessionImpl) {
+        throw new Error('当前环境暂时无法读取主 Bot 对话，请在 DSH 中打开该会话。');
+      }
+      return retainSessionImpl(sessionId);
+    },
+  };
 
   function StudioIcon({ size = 20 }: any) {
     return (
@@ -237,6 +246,7 @@ export function createClientPlugin(React: any) {
             snapshot={snapshot}
             runAction={runAction}
             onOpenSession={openSession}
+            mainChat={mainChatAccess}
             busy={busy}
           />
         );
@@ -259,6 +269,7 @@ export function createClientPlugin(React: any) {
             snapshot={snapshot}
             runAction={runAction}
             onOpenSession={openSession}
+            mainChat={mainChatAccess}
             busy={busy}
           />
         );
@@ -406,6 +417,18 @@ export function createClientPlugin(React: any) {
       }
       ctx.uiWorkspace.openSession(sessionId);
     };
+    if (typeof ctx.sessions?.retain === 'function') {
+      retainSessionImpl = async (sessionId: string) => {
+        const ready = await waitForNativeSession(ctx.sessions, sessionId);
+        if (!ready) {
+          throw new Error('主 Bot 会话还没有出现在 DSH 会话列表中。请稍后重试；发送新消息仍会进入同一条主 Bot 会话。');
+        }
+        return ctx.sessions.retain(sessionId, {
+          source: 'gateway',
+          facets: { conversation: true },
+        });
+      };
+    }
     ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'creator-studio' }, App));
     ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
       name: 'sidebar.panellist',

@@ -53,6 +53,9 @@ function actionFor(snapshot: StudioData): any {
       };
     }
     if (type === 'main.start') return { snapshot, result: { sessionId: 'main-session' } };
+    if (type === 'main.chat') {
+      return { snapshot, result: { sessionId: snapshot.mainBot?.sessionId ?? 'main-session', resumed: Boolean(snapshot.mainBot), attachmentCount: 0 } };
+    }
     if (type === 'main.approval.decide') {
       return { snapshot, result: { status: payload.approved ? 'approved' : 'rejected', approvalId: payload.approvalId } };
     }
@@ -60,11 +63,28 @@ function actionFor(snapshot: StudioData): any {
   });
 }
 
-function setup(snapshot = mainSnapshot()) {
+function chatAccess(entries: any[] = []) {
+  const binding = {
+    eventSource: {
+      getSnapshot: () => ({ entries, hasMore: false }),
+      subscribe: () => () => {},
+    },
+    session: {
+      getSnapshot: () => ({ running: false, loadingOlder: false, openState: 'ready', lastAgentError: null }),
+      subscribe: () => () => {},
+      loadOlder: vi.fn().mockResolvedValue(undefined),
+    },
+  };
+  return {
+    retainSession: vi.fn(() => ({ ready: Promise.resolve(binding), release: vi.fn() })),
+  };
+}
+
+function setup(snapshot = mainSnapshot(), chat = chatAccess()) {
   const runAction = actionFor(snapshot);
   const onOpenSession = vi.fn().mockResolvedValue(true);
-  render(<C.CreatePage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} />);
-  return { snapshot, runAction, onOpenSession };
+  render(<C.CreatePage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} mainChat={chat} />);
+  return { snapshot, runAction, onOpenSession, chat };
 }
 
 function railNav() {
@@ -96,15 +116,16 @@ describe('CreatePage composer-centric workspace', () => {
     const { onOpenSession } = setup(snapshot);
 
     expect(screen.getByRole('heading', { name: '创作' })).toBeTruthy();
-    expect(screen.getByLabelText('创作想法')).toBeTruthy();
+    expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: '待确认' })).toBeNull();
     expect(screen.getByText('有 2 项等待你确认。')).toBeTruthy();
     expect(screen.queryByText('待定的任务书')).toBeNull();
-    expect(railButton('新创作').getAttribute('aria-current')).toBe('page');
+    expect(railButton('对话').getAttribute('aria-current')).toBe('page');
     expect(railButton('待确认 2')).toBeTruthy();
     expect(railButton('任务 3')).toBeTruthy();
     expect(railButton('创作记录 2')).toBeTruthy();
-    expect(screen.getByText('1 项待确认 · 2 项进行中')).toBeTruthy();
+    expect(screen.getByText('测试模型 · test')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '在 DSH 中打开' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '查看待确认' }));
     expect(screen.getByRole('heading', { name: '待确认' })).toBeTruthy();
@@ -127,21 +148,23 @@ describe('CreatePage composer-centric workspace', () => {
     expect(screen.getByTitle('1 个附件：资料.txt')).toBeTruthy();
     expect(railButton('创作记录 2').getAttribute('aria-current')).toBe('page');
 
-    fireEvent.click(railButton('新创作'));
-    expect(screen.getByLabelText('创作想法')).toBeTruthy();
+    fireEvent.click(railButton('对话'));
+    expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: '创作记录' })).toBeNull();
-    expect(railButton('新创作').getAttribute('aria-current')).toBe('page');
+    expect(railButton('对话').getAttribute('aria-current')).toBe('page');
   });
 
-  it('shows quiet empty states for every secondary view when there is no work', () => {
+  it('shows quiet empty states and keeps the one composer available without a main Bot session', () => {
     const snapshot = mainSnapshot({ mainBot: null, jobs: [], approvals: [], creations: [] });
     setup(snapshot);
 
     expect((screen.getByRole('button', { name: '模型' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: '开始对话' }) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByText('还没有会话；开始对话，让主 Bot 帮你调度。')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '开始对话' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '继续对话' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '在 DSH 中打开' })).toBeNull();
     expect(screen.getByText('跟随 DSH 默认模型')).toBeTruthy();
-    expect(screen.getByText('0 项待确认 · 0 项进行中')).toBeTruthy();
+    expect(screen.getByText('说说你想创作什么')).toBeTruthy();
+    expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
 
     fireEvent.click(railButton('待确认'));
     expect(screen.getByText('没有等待你确认的卡片')).toBeTruthy();
@@ -151,31 +174,41 @@ describe('CreatePage composer-centric workspace', () => {
     expect(screen.getByText('还没有创作记录。')).toBeTruthy();
   });
 
-  it('starts or continues a main Bot conversation and opens the model modal from the rail', async () => {
-    const empty = mainSnapshot({ mainBot: null });
-    const first = setup(empty);
-    let finishStart: (value: any) => void = () => {};
-    first.runAction.mockImplementationOnce(() => new Promise(resolve => { finishStart = resolve; })) as any;
-    fireEvent.click(screen.getByRole('button', { name: '开始对话' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: '正在进入…' })).toBeTruthy());
-    expect(first.runAction).toHaveBeenCalledWith('main.start');
-    finishStart({ snapshot: empty, result: { sessionId: 'main-new' } });
-    await waitFor(() => expect(first.onOpenSession).toHaveBeenCalledWith('main-new'));
-    await waitFor(() => expect(screen.getByRole('button', { name: '开始对话' })).toBeTruthy());
-
-    cleanup();
+  it('renders the retained main Bot conversation and opens the model modal from the chat header', async () => {
     const snapshot = mainSnapshot();
     snapshot.mainBot!.model = { ...TEST_REASONING_MODEL };
-    setup(snapshot);
+    const entries = [
+      {
+        type: 'event',
+        event: {
+          type: 'user/message', seq: 2, time: 1,
+          data: { role: 'user', source: { kind: 'creator-studio' }, content: [{ type: 'text', text: '帮我写一篇上下文工程文章' }] },
+        },
+      },
+      {
+        type: 'event',
+        event: {
+          type: 'assistant/message', seq: 3, time: 2,
+          data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: '已经安排大模型研究起草任务书。' }] } },
+        },
+      },
+    ];
+    const { chat, onOpenSession } = setup(snapshot, chatAccess(entries));
+    expect(await screen.findByText('帮我写一篇上下文工程文章')).toBeTruthy();
+    expect(screen.getByText('已经安排大模型研究起草任务书。')).toBeTruthy();
+    expect(chat.retainSession).toHaveBeenCalledWith('main-session');
     expect(screen.getByText('测试模型 · test · High')).toBeTruthy();
+
     const modelButton = screen.getByRole('button', { name: '模型' }) as HTMLButtonElement;
     expect(modelButton.disabled).toBe(false);
-    expect(screen.getByRole('button', { name: '继续对话' })).toBeTruthy();
     fireEvent.click(modelButton);
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(screen.getByText('主 Bot 模型')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '在 DSH 中打开' }));
+    await waitFor(() => expect(onOpenSession).toHaveBeenCalledWith('main-session'));
   });
 
   it('resolves main Bot approvals in the pending view and reports rejection, stale cards and failed replies', async () => {
@@ -203,7 +236,7 @@ describe('CreatePage composer-centric workspace', () => {
     expect(screen.queryByText(/旧卡已失效/)).toBeNull();
   });
 
-  it('moves from the pending queue into the focused brief review with a return to new composition', () => {
+  it('moves from the pending queue into the focused brief review with a return to the conversation', () => {
     const snapshot = mainSnapshot();
     addCreation(snapshot, { index: 1, id: 'creation_first', roleName: '大模型研究', brief: uiBrief({ title: '第一份待确认任务书' }) });
     addCreation(snapshot, { index: 2, id: 'creation_second', roleName: '云原生技术', brief: uiBrief({ title: '第二份待确认任务书' }) });
@@ -213,12 +246,12 @@ describe('CreatePage composer-centric workspace', () => {
     expect(screen.getAllByRole('button', { name: '审阅任务书' })).toHaveLength(2);
     fireEvent.click(screen.getAllByRole('button', { name: '审阅任务书' })[0]);
     expect((screen.getByLabelText('任务书标题') as HTMLInputElement).value).toBe('第二份待确认任务书');
-    expect(railButton('新创作').getAttribute('aria-current')).toBe('page');
+    expect(railButton('对话').getAttribute('aria-current')).toBe('page');
 
     fireEvent.click(screen.getByRole('button', { name: '第一份待确认任务书' }));
     expect((screen.getByLabelText('任务书标题') as HTMLInputElement).value).toBe('第一份待确认任务书');
-    fireEvent.click(screen.getByRole('button', { name: '返回新创作' }));
-    expect(screen.getByLabelText('创作想法')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '返回对话' }));
+    expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
   });
 
   it('falls back to the idea and omits channel separators when a pending brief is blank', () => {
@@ -249,7 +282,7 @@ describe('merged 创作 entry in App shell', () => {
     const nav = screen.getByRole('navigation', { name: '工作区' });
     expect(within(nav).queryByRole('button', { name: '主 Bot' })).toBeNull();
     expect(within(nav).getByRole('button', { name: '创作 2' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByLabelText('创作想法')).toBeTruthy();
+    expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
     expect(screen.getByRole('button', { name: '待确认 2' })).toBeTruthy();
     expect(screen.getByText('有 2 项等待你确认。')).toBeTruthy();
     view.unmount();

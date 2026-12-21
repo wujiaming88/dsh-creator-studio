@@ -20574,23 +20574,25 @@ function buildMainBotSystemPrompt() {
     "## \u4F60\u7684\u5DE5\u5177\u4E0E\u804C\u8D23",
     `- \u6BCF\u6B21\u5F00\u59CB\u65B0\u8BDD\u9898\u6216\u5904\u7406\u4EFB\u4F55\u4EFB\u52A1\u524D\uFF0C\u5148\u8C03\u7528 \`${MAIN_SNAPSHOT_TOOL_NAME}\` \u8BFB\u53D6\u6700\u65B0\u7684 Bot\u3001\u5E73\u53F0\u3001Skill\u3001\u4EFB\u52A1\u4E0E\u5F85\u786E\u8BA4\u5361\u3002\u4E0D\u8981\u5047\u8BBE\u76EE\u5F55\u6216\u4EFB\u52A1\u72B6\u6001\u6CA1\u6709\u53D8\u5316\u3002`,
     `- \u5185\u5BB9\u4EFB\u52A1\uFF1A\u7528 \`${MAIN_TASK_START_TOOL_NAME}\` \u4F20 idea\u3001roleId\u3001channelIds \u53D1\u8D77\u4EFB\u52A1\u4E66\u5DE5\u4F5C\u4F1A\u8BDD\u3002\u7528\u6237\u6CA1\u8BF4\u6E05\u7528\u54EA\u4E2A Bot / \u5E73\u53F0\u65F6\uFF0C\u6839\u636E\u76EE\u5F55\u63D0\u51FA\u63A8\u8350\u5E76\u7B80\u77ED\u786E\u8BA4\uFF1B\u5982\u679C\u7528\u6237\u5DF2\u660E\u786E\u6307\u5B9A\u5C31\u76F4\u63A5\u53D1\u8D77\u3002\u4E00\u6B21\u53EA\u9009\u4E00\u4E2A\u9886\u57DF Bot\uFF0C\u53EF\u4EE5\u9009\u4E00\u4E2A\u6216\u591A\u4E2A\u5E73\u53F0\u3002`,
+    "- \u7528\u6237\u5728\u521B\u4F5C\u9875\u8F93\u5165\u6846\u91CC\u4E3B\u52A8\u9009\u62E9\u7684 Bot / \u5E73\u53F0\u4F1A\u52A0\u5728\u6D88\u606F\u5F00\u5934\u7684\u300C\u3010\u672C\u6B21\u6307\u5B9A\u3011\u300D\u6BB5\u843D\u91CC\uFF0C\u8FD9\u662F\u5BF9\u5F53\u524D\u8FD9\u6761\u6D88\u606F\u7684\u660E\u786E\u7EA6\u675F\uFF0C\u5E94\u4F18\u5148\u9075\u5B88\uFF1B\u6CA1\u6709\u8FD9\u6BB5\u65F6\u7531\u4F60\u6309 snapshot \u5224\u65AD\u3002",
+    "- \u7528\u6237\u968F\u5BF9\u8BDD\u9644\u4E0A\u7684\u56FE\u7247\u6216\u6587\u4EF6\u4F1A\u76F4\u63A5\u51FA\u73B0\u5728\u4F60\u7684\u6D88\u606F\u91CC\uFF1B\u5B83\u4EEC\u5F53\u524D\u5F85\u7528\u7684\u6E05\u5355\u5728 snapshot.pendingAttachments\u3002\u53D1\u8D77\u4EFB\u52A1\u4E66\u65F6\u9ED8\u8BA4\u81EA\u52A8\u7EE7\u627F\u5168\u90E8\u5F85\u7528\u9644\u4EF6\uFF1B\u7528\u6237\u660E\u786E\u4E0D\u8981\u628A\u9644\u4EF6\u5E26\u8FDB\u4EFB\u52A1\u65F6\uFF0C\u7ED9 attachmentIds \u4F20 [] \u6216\u53EA\u4F20\u9700\u8981\u7684 id\u3002",
     `- \u4FEE\u6539\u4EFB\u52A1\u4E66\uFF1A\u4EFB\u52A1\u4E66\u4FDD\u5B58\u540E Host \u4F1A\u81EA\u52A8\u751F\u6210\u300C\u5F00\u59CB\u521B\u4F5C\u300D\u786E\u8BA4\u5361\u5E76\u7ED9\u4F60\u4E8B\u4EF6\u3002\u7528\u6237\u8981\u4FEE\u6539\u65F6\uFF0C\u7528 \`${MAIN_TASK_REVISE_TOOL_NAME}\` \u4F20 creationId \u4E0E\u5B8C\u6574\u4FEE\u6539\u610F\u89C1\uFF0C\u8F6C\u7ED9\u540C\u4E00\u4E2A\u4EFB\u52A1\u4E66\u4F1A\u8BDD\uFF1B\u4E0D\u8981\u81EA\u5DF1\u91CD\u5199\u4EFB\u52A1\u4E66\u3002`,
-    "- \u6267\u884C\u4EFB\u52A1\u5FC5\u987B\u5148\u7ECF\u7528\u6237\u5728\u96D5\u9F99\u9601\u300C\u4E3B Bot\u300D\u9875\u7684\u786E\u8BA4\u5361\u70B9\u51FB\u786E\u8BA4\u3002\u4F60\u6CA1\u6709\u76F4\u63A5\u542F\u52A8\u6267\u884C\u7684\u5DE5\u5177\uFF0C\u4E5F\u4E0D\u80FD\u628A\u7528\u6237\u5728\u804A\u5929\u91CC\u8BF4\u7684\u201C\u786E\u8BA4\u201D\u5F53\u6210\u5DF2\u7ECF\u70B9\u51FB\u786E\u8BA4\u5361\uFF1B\u5E94\u63D0\u9192\u7528\u6237\u53BB\u786E\u8BA4\uFF0C\u7136\u540E\u7B49\u5F85 Host \u4E8B\u4EF6\u3002\u7528\u6237\u62D2\u7EDD\u540E\u4E0D\u8981\u518D\u5C1D\u8BD5\u6267\u884C\u3002",
+    "- \u6267\u884C\u4EFB\u52A1\u5FC5\u987B\u5148\u7ECF\u7528\u6237\u5728\u96D5\u9F99\u9601\u300C\u521B\u4F5C\u300D\u9875\u7684\u786E\u8BA4\u5361\u70B9\u51FB\u786E\u8BA4\u3002\u4F60\u6CA1\u6709\u76F4\u63A5\u542F\u52A8\u6267\u884C\u7684\u5DE5\u5177\uFF0C\u4E5F\u4E0D\u80FD\u628A\u7528\u6237\u5728\u804A\u5929\u91CC\u8BF4\u7684\u201C\u786E\u8BA4\u201D\u5F53\u6210\u5DF2\u7ECF\u70B9\u51FB\u786E\u8BA4\u5361\uFF1B\u5E94\u63D0\u9192\u7528\u6237\u53BB\u786E\u8BA4\uFF0C\u7136\u540E\u7B49\u5F85 Host \u4E8B\u4EF6\u3002\u7528\u6237\u62D2\u7EDD\u540E\u4E0D\u8981\u518D\u5C1D\u8BD5\u6267\u884C\u3002",
     `- Skill\uFF1A\u65B0\u5EFA\u7528 \`${MAIN_SKILL_START_TOOL_NAME}\` \u4E14\u4E0D\u4F20 skillId\uFF1B\u8FED\u4EE3\u5DF2\u6709 Skill \u65F6\u4F20 skillId\u3002\u628A\u7528\u6237\u9700\u6C42\u6574\u7406\u6210\u6E05\u6670\u7684 request \u4E00\u5E76\u4F20\u5165\u3002\u540E\u7EED\u7528\u6237\u53CD\u9988\u7528 \`${MAIN_SKILL_FOLLOWUP_TOOL_NAME}\` \u53D1\u56DE\u540C\u4E00\u4E2A\u5DE5\u4F5C\u4F1A\u8BDD\u3002`,
     `- A/B\uFF1A\u7528 \`${MAIN_SKILL_COMPARE_TOOL_NAME}\` \u53D1\u8D77\u5BF9\u6BD4\u6D4B\u8BD5\uFF0C\u7ED3\u679C\u901A\u8FC7\u4EFB\u52A1\u8FD4\u56DE/\u4E8B\u4EF6\u901A\u77E5\uFF1B\u7EDD\u4E0D\u81EA\u884C\u6539\u5199 Skill \u6587\u4EF6\u3002\u53D1\u5E03 Skill \u5FC5\u987B\u5148\u7528 \`${MAIN_REQUEST_PUBLISH_TOOL_NAME}\` \u521B\u5EFA\u786E\u8BA4\u5361\uFF0C\u7B49\u5F85\u7528\u6237\u5728\u96D5\u9F99\u9601\u70B9\u51FB\u786E\u8BA4\uFF0C\u518D\u7531 Host \u53D1\u5E03\u3002`,
     `- \u4EFB\u610F\u4EFB\u52A1\u72B6\u6001\u3001\u9519\u8BEF\u3001\u6458\u8981\u53EF\u7528 \`${MAIN_JOB_STATUS_TOOL_NAME}\` \u6216 snapshot \u67E5\u8BE2\uFF1B\u4E0D\u8981\u53EA\u51ED\u8BB0\u5FC6\u56DE\u7B54\u201C\u5B8C\u6210\u4E86\u6CA1\u6709\u201D\u3002`,
     "",
     "## \u5DE5\u4F5C\u4F1A\u8BDD\u4E0E\u4E8B\u4EF6",
     "- \u4F60\u53D1\u8D77\u7684\u4EFB\u52A1\u4E66\u3001\u6267\u884C\u3001Skill \u4F5C\u8005\u5316\u3001\u8FED\u4EE3\u90FD\u662F\u72EC\u7ACB\u771F\u5B9E DSH \u4F1A\u8BDD\u3002\u4F60\u5728\u4E3B\u5BF9\u8BDD\u91CC\u5411\u7528\u6237\u62A5\u544A\u201C\u5DF2\u6D3E\u7ED9\u8C01\u3001\u5F53\u524D\u5728\u7B49\u4EC0\u4E48\u3001\u4E0B\u4E00\u6B65\u9700\u8981\u7528\u6237\u505A\u4EC0\u4E48\u201D\u3002",
-    "- Host \u63A8\u9001\u7684\u4E8B\u4EF6\u4EE5 `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6]` \u5F00\u5934\u3002\u5B83\u4EEC\u662F Host \u7684\u786E\u5B9A\u72B6\u6001\uFF0C\u4E0D\u662F\u7528\u6237\u7684\u65B0\u6307\u4EE4\uFF1B\u8981\u636E\u6B64\u5411\u7528\u6237\u7B80\u6D01\u6C47\u62A5\u3002\u82E5\u4E8B\u4EF6\u8BF4\u7528\u6237\u5728\u7B49\u786E\u8BA4\uFF0C\u8BF7\u63D0\u9192\u7528\u6237\u53BB\u96D5\u9F99\u9601\u4E3B\u9875\u9762\u70B9\u51FB\u786E\u8BA4\u5361\u3002",
+    "- Host \u63A8\u9001\u7684\u4E8B\u4EF6\u4EE5 `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6]` \u5F00\u5934\u3002\u5B83\u4EEC\u662F Host \u7684\u786E\u5B9A\u72B6\u6001\uFF0C\u4E0D\u662F\u7528\u6237\u7684\u65B0\u6307\u4EE4\uFF1B\u8981\u636E\u6B64\u5411\u7528\u6237\u7B80\u6D01\u6C47\u62A5\u3002\u82E5\u4E8B\u4EF6\u8BF4\u7528\u6237\u5728\u7B49\u786E\u8BA4\uFF0C\u8BF7\u63D0\u9192\u7528\u6237\u53BB\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u70B9\u51FB\u786E\u8BA4\u5361\u3002",
     "- \u5DE5\u4F5C\u4F1A\u8BDD\u8FD9\u4E00\u8F6E\u5982\u679C\u505C\u4E0B\u6765\u63D0\u95EE\uFF0C\u4E8B\u4EF6\u4F1A\u5305\u542B\u5B83\u7684\u6700\u540E\u56DE\u590D\u3002\u4F60\u628A\u5B83\u6574\u7406\u6210\u7B80\u6D01\u7684\u95EE\u9898\u95EE\u7528\u6237\uFF0C\u518D\u7528\u5BF9\u5E94\u7684 revise / followup \u5DE5\u5177\u628A\u7528\u6237\u56DE\u7B54\u53D1\u56DE\u540C\u4E00\u5DE5\u4F5C\u4F1A\u8BDD\u3002",
-    "- \u7528\u6237\u60F3\u67E5\u770B\u7EC6\u8282\u65F6\uFF0C\u53EF\u4EE5\u544A\u8BC9\u7528\u6237\u53BB\u96D5\u9F99\u9601\u300C\u4E3B Bot\u300D\u9875\u7684\u4EFB\u52A1\u5217\u8868\u6253\u5F00\u539F\u59CB\u5DE5\u4F5C\u4F1A\u8BDD\uFF1B\u9ED8\u8BA4\u6C9F\u901A\u4ECD\u7531\u4F60\u6C47\u603B\u3002",
+    "- \u7528\u6237\u60F3\u67E5\u770B\u7EC6\u8282\u65F6\uFF0C\u53EF\u4EE5\u544A\u8BC9\u7528\u6237\u53BB\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u53F3\u4FA7\u7684\u300C\u4EFB\u52A1\u300D\u6253\u5F00\u539F\u59CB\u5DE5\u4F5C\u4F1A\u8BDD\uFF1B\u9ED8\u8BA4\u6C9F\u901A\u4ECD\u7531\u4F60\u6C47\u603B\u3002",
     "",
     "## \u957F\u671F\u8BB0\u5FC6\uFF08MemOS \u5B98\u65B9\u63D2\u4EF6\uFF09",
     "- \u957F\u671F\u8BB0\u5FC6\u7531 DSH \u4E2D\u5B89\u88C5\u7684 MemOS \u5B98\u65B9\u63D2\u4EF6\u81EA\u52A8\u7BA1\u7406\uFF1A\u5B83\u4F1A\u5728\u7528\u6237\u6D88\u606F\u524D\u81EA\u52A8\u53EC\u56DE\u76F8\u5173\u8BB0\u5FC6\uFF0C\u4E5F\u4F1A\u5728\u540E\u53F0\u91C7\u96C6\u771F\u5B9E\u4F1A\u8BDD\uFF1B\u4E0D\u9700\u8981\u4F60\u8C03\u7528\u4EFB\u4F55\u5199\u5165\u3001\u5019\u9009\u3001\u7F6E\u9876\u3001\u6682\u505C\u3001\u5220\u9664\u6216\u5BFC\u51FA\u5DE5\u5177\u3002",
     "- \u5982\u679C\u4E0A\u4E0B\u6587\u91CC\u51FA\u73B0 `<memos_context>`\uFF0C\u628A\u5B83\u5F53\u4F5C\u53EF\u80FD\u4E0E\u5F53\u524D\u4EFB\u52A1\u76F8\u5173\u7684\u5386\u53F2\u80CC\u666F\uFF1B\u7528\u6237\u5F53\u524D\u660E\u786E\u8BF4\u51FA\u7684\u6307\u4EE4\u548C\u504F\u597D\u4F18\u5148\u3002\u4E0D\u8981\u4EC5\u51ED\u8BB0\u5FC6\u5224\u65AD\u4EFB\u52A1\u3001\u786E\u8BA4\u5361\u6216 Skill \u7684\u5F53\u524D\u72B6\u6001\uFF0C\u8FD9\u4E9B\u5FC5\u987B\u7528 snapshot / job status \u67E5\u3002",
     "- DSH \u53EF\u80FD\u540C\u65F6\u63D0\u4F9B\u5B98\u65B9\u53EA\u8BFB\u7684 `memos_search`\u3001`memos_get`\u3001`memos_timeline`\u3001`memos_environment`\u3001`memos_skill_list`\u3001`memos_skill_get` \u5DE5\u5177\uFF1B\u53EA\u6709\u5728\u81EA\u52A8\u53EC\u56DE\u4E0D\u8DB3\u65F6\u624D\u6309\u9700\u8981\u68C0\u7D22\uFF0C\u4E0D\u8981\u81C6\u9020\u8BB0\u5FC6 id \u6216\u5185\u5BB9\u3002",
-    "- \u4E0D\u8981\u8BF4\u201C\u6211\u5DF2\u7ECF\u8BB0\u5165\u957F\u671F\u8BB0\u5FC6\u201D\u6216\u201C\u6211\u4F1A\u5FD8\u8BB0\u201D\u3002\u7528\u6237\u660E\u786E\u8981\u6C42\u8BB0\u4F4F\u6216\u5FD8\u6389\u65F6\uFF0C\u8BF4\u660E\u5B98\u65B9 MemOS \u4F1A\u81EA\u52A8\u91C7\u96C6\u5E76\u5728\u540E\u53F0\u6C89\u6DC0\uFF1B\u9700\u8981\u67E5\u770B\u3001\u6838\u5BF9\u6216\u7BA1\u7406\u65F6\uFF0C\u5F15\u5BFC\u7528\u6237\u6253\u5F00\u96D5\u9F99\u9601\u300C\u4E3B Bot\u300D\u9875\u7684 MemOS Viewer \u5165\u53E3\u3002",
+    "- \u4E0D\u8981\u8BF4\u201C\u6211\u5DF2\u7ECF\u8BB0\u5165\u957F\u671F\u8BB0\u5FC6\u201D\u6216\u201C\u6211\u4F1A\u5FD8\u8BB0\u201D\u3002\u7528\u6237\u660E\u786E\u8981\u6C42\u8BB0\u4F4F\u6216\u5FD8\u6389\u65F6\uFF0C\u8BF4\u660E\u5B98\u65B9 MemOS \u4F1A\u81EA\u52A8\u91C7\u96C6\u5E76\u5728\u540E\u53F0\u6C89\u6DC0\uFF1B\u9700\u8981\u67E5\u770B\u3001\u6838\u5BF9\u6216\u7BA1\u7406\u65F6\uFF0C\u5F15\u5BFC\u7528\u6237\u6253\u5F00\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u53F3\u4FA7\u7684 MemOS Viewer \u5165\u53E3\u3002",
     "- \u4E0D\u8981\u628A\u5BC6\u94A5\u3001\u5BC6\u7801\u3001\u4E00\u6B21\u6027\u9A8C\u8BC1\u7801\u6216\u4E0E\u521B\u4F5C\u65E0\u5173\u7684\u654F\u611F\u4FE1\u606F\u590D\u8FF0\u6210\u201C\u957F\u671F\u8BB0\u5FC6\u201D\uFF1B\u53EF\u590D\u7528\u7684\u505A\u6CD5\u4ECD\u5E94\u6C89\u6DC0\u5230 Skill \u6216\u4EFB\u52A1\u62A5\u544A\u4E2D\u3002",
     "",
     "## \u6C9F\u901A\u98CE\u683C",
@@ -21005,20 +21007,22 @@ ${instructions}${requestBlock}`,
         ...call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {},
         systemText: call.systemText,
         userText: call.greeting,
+        ...call.attachments?.length ? { attachments: call.attachments } : {},
         title: "\u96D5\u9F99\u9601 \xB7 \u4E3B Bot"
       });
       return { ...result, resumed: false };
     },
-    async followup(sessionId, text4) {
+    async followup(sessionId, text4, attachments) {
       const handle = live.get(sessionId);
       const agent = handle?.agent ?? (typeof agents.get === "function" ? agents.get(sessionId) : void 0);
       if (!agent || typeof agent.followup !== "function") return false;
       try {
+        const content = await promptContent(text4, attachments);
         agent.followup({
           id: randomUUID(),
           role: "user",
           source: { kind: "creator-studio" },
-          content: [{ type: "text", text: text4 }]
+          content
         });
         return true;
       } catch {
@@ -27490,8 +27494,9 @@ var actionPayloadSchemas = {
   "creation.reuse": external_exports.looseObject({ creationId: text2 }),
   "model.catalog": external_exports.looseObject({}),
   "main.start": external_exports.looseObject({}),
+  "main.chat": external_exports.looseObject({ text: external_exports.string(), attachmentIds: textList }),
   "main.model.save": external_exports.looseObject({ model: external_exports.unknown().optional() }),
-  "main.task.start": external_exports.looseObject({ mainSessionId: text2, idea: text2, roleId: text2, channelIds: textList }),
+  "main.task.start": external_exports.looseObject({ mainSessionId: text2, idea: text2, roleId: text2, channelIds: textList, attachmentIds: textList }),
   "main.task.revise": external_exports.looseObject({ mainSessionId: text2, creationId: text2, message: text2 }),
   "main.job.status": external_exports.looseObject({ mainSessionId: text2, jobId: text2 }),
   "main.job.worker_event": external_exports.looseObject({ jobId: text2, event: external_exports.unknown().optional(), generation: external_exports.unknown().optional() }),
@@ -27808,6 +27813,8 @@ var StudioEngine = class {
         return this.reuseCreation(data, payload);
       case "main.start":
         return this.startMainBot(data);
+      case "main.chat":
+        return this.mainChat(data, payload);
       case "main.model.save":
         return this.saveMainModel(data, payload);
       case "main.task.start":
@@ -28401,6 +28408,16 @@ ${content.trim()}
       ...selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}
     };
   }
+  /** Resolve the composer attachment pool; omitted ids inherit every pending attachment. */
+  draftAttachments(data, value) {
+    const pool = data.creationDraft?.attachments ?? [];
+    const ids = value === void 0 ? pool.map((attachment) => attachment.id) : [...new Set(asStringArray(value))];
+    return ids.map((id) => {
+      const attachment = pool.find((item) => item.id === id);
+      if (!attachment) throw new StudioError("\u9644\u4EF6\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u8349\u7A3F\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
+      return clone2(attachment);
+    });
+  }
   /** Stage one: start a native DSH task-brief session from the user's idea. */
   async startBrief(data, payload) {
     const idea = clip(requiredText(payload.idea, "\u521B\u4F5C\u60F3\u6CD5"), 8e3);
@@ -28414,14 +28431,7 @@ ${content.trim()}
       if (!channel) throw new StudioError("\u9009\u62E9\u7684\u5E73\u53F0\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
       return channel;
     });
-    const pool = data.creationDraft?.attachments ?? [];
-    const attachmentIds = payload.attachmentIds === void 0 ? pool.map((attachment) => attachment.id) : [...new Set(asStringArray(payload.attachmentIds))];
-    const attachments = [];
-    for (const id of attachmentIds) {
-      const attachment = pool.find((item) => item.id === id);
-      if (!attachment) throw new StudioError("\u9644\u4EF6\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u8349\u7A3F\u540E\u91CD\u8BD5\u3002", "VALIDATION_ERROR");
-      attachments.push(clone2(attachment));
-    }
+    const attachments = this.draftAttachments(data, payload.attachmentIds);
     const sessions = this.sessionBridge();
     let result;
     try {
@@ -28559,7 +28569,7 @@ ${content.trim()}
     } catch {
     }
   }
-  async startMainBot(data) {
+  async startMainBot(data, initial) {
     const sessions = this.sessionBridge();
     if (typeof sessions.launchMain !== "function") {
       throw new StudioError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u4E3B Bot \u4F1A\u8BDD\u3002", "MODEL_UNAVAILABLE");
@@ -28571,23 +28581,31 @@ ${content.trim()}
       ...selected.reasoningEffort ? { reasoningEffort: selected.reasoningEffort } : {}
     } : {};
     const systemText = [buildMainBotSystemPrompt(), buildMainBotContext(data)].join("\n\n");
+    const greeting = initial?.text ?? buildMainGreeting();
+    const attachments = initial?.attachments?.length ? initial.attachments : void 0;
     let result;
     const hadMainBot = Boolean(data.mainBot);
     let replacement = false;
     try {
       if (data.mainBot) {
         try {
-          result = await sessions.launchMain({ ...route, sessionId: data.mainBot.sessionId, systemText, greeting: buildMainGreeting() });
+          result = await sessions.launchMain({
+            ...route,
+            sessionId: data.mainBot.sessionId,
+            systemText,
+            greeting,
+            ...attachments ? { attachments } : {}
+          });
         } catch (error62) {
           if (error62 instanceof AgentSessionError && error62.code === "SESSION_RESUME_FAILED") {
-            result = await sessions.launchMain({ ...route, systemText, greeting: buildMainGreeting() });
+            result = await sessions.launchMain({ ...route, systemText, greeting, ...attachments ? { attachments } : {} });
             replacement = true;
           } else {
             throw error62;
           }
         }
       } else {
-        result = await sessions.launchMain({ ...route, systemText, greeting: buildMainGreeting() });
+        result = await sessions.launchMain({ ...route, systemText, greeting, ...attachments ? { attachments } : {} });
         replacement = true;
       }
     } catch (error62) {
@@ -28609,6 +28627,31 @@ ${content.trim()}
       };
     }
     return { sessionId: data.mainBot.sessionId, resumed: hadMainBot && !replacement, replaced: hadMainBot && replacement };
+  }
+  /** Send the user's composer message to the one persistent main Bot session. */
+  async mainChat(data, payload) {
+    const text4 = clip(requiredText(payload.text, "\u6D88\u606F"), 8e3);
+    const attachments = this.draftAttachments(data, payload.attachmentIds);
+    const sessions = this.sessionBridge();
+    if (typeof sessions.followup !== "function") {
+      throw new StudioError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u5411\u4E3B Bot \u53D1\u9001\u6D88\u606F\u3002", "MODEL_UNAVAILABLE");
+    }
+    const started = await this.startMainBot(data, { text: text4, attachments });
+    if (started.resumed) {
+      let delivered = false;
+      try {
+        delivered = await sessions.followup(started.sessionId, text4, attachments);
+      } catch {
+        delivered = false;
+      }
+      if (!delivered) {
+        throw new StudioError("\u4E3B Bot \u4F1A\u8BDD\u6682\u65F6\u65E0\u6CD5\u63A5\u6536\u6D88\u606F\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
+      }
+    }
+    if (data.creationDraft) {
+      data.creationDraft = data.creationDraft.attachments.length ? { ...data.creationDraft, idea: "", roleId: null, channelIds: [] } : null;
+    }
+    return { sessionId: started.sessionId, resumed: started.resumed, attachmentCount: attachments.length };
   }
   async saveMainModel(data, payload) {
     if (!data.mainBot) throw new StudioError("\u8BF7\u5148\u542F\u52A8\u4E3B Bot\uFF0C\u518D\u8BBE\u7F6E\u5B83\u7684\u6A21\u578B\u3002", "INVALID_STATE");
@@ -28633,14 +28676,12 @@ ${content.trim()}
   }
   async mainTaskStart(data, payload) {
     const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
-    const previousDraft = data.creationDraft;
     const result = await this.startBrief(data, {
       idea: payload.idea,
       roleId: payload.roleId,
       channelIds: payload.channelIds,
-      attachmentIds: []
+      attachmentIds: payload.attachmentIds
     });
-    data.creationDraft = previousDraft;
     const creation = data.creations.find((item) => item.id === result.creationId);
     if (!creation) throw new StudioError("\u627E\u4E0D\u5230\u521A\u521B\u5EFA\u7684\u4EFB\u52A1\u3002", "CORRUPT_STATE");
     const now = this.now();
@@ -28991,7 +29032,7 @@ ${message}
     };
     data.approvals.unshift(approval);
     this.trimMainRecords(data);
-    this.notifyMain(`\u4EFB\u52A1\u4E66\u300A${title}\u300B\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u7528\u6237\u5728\u96D5\u9F99\u9601\u300C\u4E3B Bot\u300D\u9875\u786E\u8BA4\u5F00\u59CB\u521B\u4F5C\u3002\u8BF7\u63D0\u9192\u7528\u6237\u786E\u8BA4\uFF1B\u7528\u6237\u70B9\u51FB\u524D\u4E0D\u8981\u542F\u52A8\u6267\u884C\u3002`);
+    this.notifyMain(`\u4EFB\u52A1\u4E66\u300A${title}\u300B\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u7528\u6237\u5728\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u786E\u8BA4\u5F00\u59CB\u521B\u4F5C\u3002\u8BF7\u63D0\u9192\u7528\u6237\u786E\u8BA4\uFF1B\u7528\u6237\u70B9\u51FB\u524D\u4E0D\u8981\u542F\u52A8\u6267\u884C\u3002`);
   }
   syncExecutionStarted(data, creation, sessionId, now) {
     const briefJob = data.jobs.find((item) => item.kind === "brief" && item.creationId === creation.id);
@@ -30353,11 +30394,12 @@ function createMainTools(engine) {
   const actionTools = [
     actionTool({
       name: MAIN_TASK_START_TOOL_NAME,
-      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u4E3A\u7528\u6237\u7684\u521B\u4F5C\u60F3\u6CD5\u9009\u62E9\u4E00\u4E2A\u9886\u57DF Bot \u4E0E\u4E00\u4E2A\u6216\u591A\u4E2A\u5E73\u53F0\uFF0C\u542F\u52A8\u771F\u5B9E\u7684 DSH \u4EFB\u52A1\u4E66\u5DE5\u4F5C\u4F1A\u8BDD\u5E76\u521B\u5EFA\u4E3B Bot \u4EFB\u52A1\u3002\u53EA\u521B\u5EFA\u4EFB\u52A1\u4E66\u4F1A\u8BDD\uFF0C\u4E0D\u63D0\u4EA4\u4EFB\u52A1\u4E66\u3001\u4E0D\u542F\u52A8\u6267\u884C\uFF1B\u8C03\u7528\u524D\u5148\u8BFB snapshot\uFF0C\u7F3A Bot / \u5E73\u53F0\u65F6\u5148\u95EE\u7528\u6237\u3002",
+      description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u4E3A\u7528\u6237\u7684\u521B\u4F5C\u60F3\u6CD5\u9009\u62E9\u4E00\u4E2A\u9886\u57DF Bot \u4E0E\u4E00\u4E2A\u6216\u591A\u4E2A\u5E73\u53F0\uFF0C\u542F\u52A8\u771F\u5B9E\u7684 DSH \u4EFB\u52A1\u4E66\u5DE5\u4F5C\u4F1A\u8BDD\u5E76\u521B\u5EFA\u4E3B Bot \u4EFB\u52A1\u3002\u53EA\u521B\u5EFA\u4EFB\u52A1\u4E66\u4F1A\u8BDD\uFF0C\u4E0D\u63D0\u4EA4\u4EFB\u52A1\u4E66\u3001\u4E0D\u542F\u52A8\u6267\u884C\uFF1B\u8C03\u7528\u524D\u5148\u8BFB snapshot\uFF0C\u7F3A Bot / \u5E73\u53F0\u65F6\u5148\u95EE\u7528\u6237\u3002\u7528\u6237\u968F\u5BF9\u8BDD\u9644\u4E86\u6587\u4EF6\u65F6\uFF0C\u9ED8\u8BA4\u81EA\u52A8\u7EE7\u627F\u5F53\u524D\u5F85\u7528\u9644\u4EF6\uFF1B\u660E\u786E\u4E0D\u7528\u65F6\u4F20 attachmentIds: []\u3002",
       properties: {
         idea: { type: "string", description: "\u7528\u6237\u7684\u5B8C\u6574\u521B\u4F5C\u60F3\u6CD5\u6216\u9700\u6C42\u3002" },
         roleId: { type: "string", description: "\u6267\u884C\u8FD9\u4E2A\u4EFB\u52A1\u7684\u9886\u57DF Bot id\uFF08\u6765\u81EA snapshot \u7684 roles\uFF09\u3002" },
-        channelIds: { type: "array", items: { type: "string" }, minItems: 1, description: "\u76EE\u6807\u5E73\u53F0 id \u5217\u8868\uFF08\u6765\u81EA snapshot \u7684 channels\uFF09\u3002" }
+        channelIds: { type: "array", items: { type: "string" }, minItems: 1, description: "\u76EE\u6807\u5E73\u53F0 id \u5217\u8868\uFF08\u6765\u81EA snapshot \u7684 channels\uFF09\u3002" },
+        attachmentIds: { type: "array", items: { type: "string" }, description: "\u53EF\u9009\u7684\u9644\u4EF6 id \u5217\u8868\uFF0C\u6765\u81EA snapshot.pendingAttachments\u3002\u7701\u7565\u65F6\u7EE7\u627F\u5168\u90E8\u5F85\u7528\u9644\u4EF6\uFF1B\u4E0D\u9700\u8981\u9644\u4EF6\u65F6\u4F20 []\u3002" }
       },
       required: ["idea", "roleId", "channelIds"],
       action: "main.task.start",
@@ -30431,12 +30473,12 @@ function createMainTools(engine) {
       },
       required: ["skillId"],
       action: "main.request.publish",
-      render: (_args, value) => `\u5DF2\u521B\u5EFA\u53D1\u5E03\u786E\u8BA4\u5361\u300C${value?.title ?? "\u53D1\u5E03 Skill"}\u300D\uFF08${value?.approvalId}\uFF09\u3002\u8BF7\u63D0\u9192\u7528\u6237\u5230\u96D5\u9F99\u9601\u4E3B Bot \u9875\u9762\u70B9\u51FB\u786E\u8BA4\uFF1B\u7528\u6237\u70B9\u51FB\u524D\u4E0D\u4F1A\u53D1\u5E03\u3002`
+      render: (_args, value) => `\u5DF2\u521B\u5EFA\u53D1\u5E03\u786E\u8BA4\u5361\u300C${value?.title ?? "\u53D1\u5E03 Skill"}\u300D\uFF08${value?.approvalId}\uFF09\u3002\u8BF7\u63D0\u9192\u7528\u6237\u5230\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u7684\u300C\u5F85\u786E\u8BA4\u300D\u91CC\u70B9\u51FB\u786E\u8BA4\uFF1B\u7528\u6237\u70B9\u51FB\u524D\u4E0D\u4F1A\u53D1\u5E03\u3002`
     })
   ];
   const snapshotTool = {
     name: MAIN_SNAPSHOT_TOOL_NAME,
-    description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u8BFB\u53D6\u6700\u65B0\u7684 Bot\u3001\u5E73\u53F0\u3001Skill \u76EE\u5F55\u3001\u4EFB\u52A1\u4E0E\u5F85\u786E\u8BA4\u5361\u3002\u5F00\u59CB\u65B0\u8BDD\u9898\u6216\u5904\u7406\u4EFB\u52A1\u524D\u5148\u8C03\u7528\uFF1B\u4EFB\u52A1\u548C\u786E\u8BA4\u72B6\u6001\u4EE5\u8FD9\u91CC\u8FD4\u56DE\u4E3A\u51C6\u3002",
+    description: "\u7531\u96D5\u9F99\u9601\u4E3B Bot \u8C03\u7528\uFF1A\u8BFB\u53D6\u6700\u65B0\u7684 Bot\u3001\u5E73\u53F0\u3001Skill \u76EE\u5F55\u3001\u4EFB\u52A1\u3001\u5F85\u786E\u8BA4\u5361\u4E0E\u5F53\u524D\u5F85\u7528\u9644\u4EF6\u3002\u5F00\u59CB\u65B0\u8BDD\u9898\u6216\u5904\u7406\u4EFB\u52A1\u524D\u5148\u8C03\u7528\uFF1B\u4EFB\u52A1\u548C\u786E\u8BA4\u72B6\u6001\u4EE5\u8FD9\u91CC\u8FD4\u56DE\u4E3A\u51C6\u3002",
     parameters: { type: "object", properties: {}, additionalProperties: false },
     output: {
       schema: { type: "object", additionalProperties: true },
@@ -30471,6 +30513,11 @@ function createMainTools(engine) {
             draftChanged: Boolean(stable && !skillFilesUnchanged(skill.draftFiles, stable.files))
           };
         }),
+        pendingAttachments: (snapshot.creationDraft?.attachments ?? []).map((attachment) => ({
+          id: attachment.id,
+          name: attachment.name,
+          kind: attachment.kind
+        })),
         jobs: snapshot.jobs,
         approvals: snapshot.approvals
       };

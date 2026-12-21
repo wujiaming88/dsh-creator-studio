@@ -164,7 +164,7 @@ describe('client resilience · modal and confirm locks', () => {
 });
 
 describe('client resilience · create races and failures', () => {
-  it('locks composer fields while an attachment upload is pending and saves the same idea afterwards', async () => {
+  it('locks the one composer while an attachment upload is pending and keeps the message for the main Bot afterwards', async () => {
     const snapshot = uiSnapshot();
     const next = structuredClone(snapshot);
     const pending = deferred<any>();
@@ -173,21 +173,24 @@ describe('client resilience · create races and failures', () => {
       .mockResolvedValueOnce({ snapshot: next, result: {} });
     render(<C.CreatePage snapshot={snapshot} runAction={runAction} onOpenSession={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText('创作想法'), { target: { value: '上传时的想法' } });
+    fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '上传时的想法' } });
     const file = new File(['hello'], 'note.txt', { type: 'text/plain' });
     fireEvent.change(screen.getByLabelText('上传图片或文件'), { target: { files: [file] } });
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.attachment.add', expect.objectContaining({ name: 'note.txt' })));
 
-    expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).disabled).toBe(true);
-    expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(true);
+    expect((screen.getByLabelText('指定 Bot（可选）') as HTMLSelectElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: /小红书图文/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: /保存草稿/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '发送' }) as HTMLButtonElement).disabled).toBe(true);
 
     pending.resolve({ snapshot: next, result: { attachmentId: 'att_1' } });
-    await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.save', expect.objectContaining({
-      idea: '上传时的想法',
+    await waitFor(() => expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(false));
+    expect(runAction).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('main.chat', expect.objectContaining({
+      text: '上传时的想法',
+      attachmentIds: [],
     })));
-    await waitFor(() => expect((screen.getByLabelText('创作想法') as HTMLTextAreaElement).disabled).toBe(false));
   });
 
   it('keeps the delete confirmation open when deleting the record fails and closes only after success', async () => {

@@ -84,6 +84,8 @@ export interface MainSessionCall {
   reasoningEffort?: string;
   systemText: string;
   greeting: string;
+  /** Composer attachments carried by the first message of a fresh main session. */
+  attachments?: CreationAttachment[];
 }
 
 export interface MainSessionLaunch extends NativeSessionLaunch {
@@ -108,7 +110,7 @@ export interface AgentSessionBridge {
   /** Create or resume the one persistent main-Bot session. */
   launchMain?(call: MainSessionCall): Promise<MainSessionLaunch>;
   /** Send a Host-originated message to a live native session; false when no live agent exists. */
-  followup?(sessionId: string, text: string): Promise<boolean>;
+  followup?(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean>;
   /** Observe one worker turn ending; used for questions, failures and quiet stops. */
   watch?(sessionId: string, listener: (event: SessionIdleEvent) => void): () => void;
   /** Apply a main-Bot model route to an already live session when DSH supports it. */
@@ -583,21 +585,23 @@ export function createDshAgentSessionBridge(
         ...(call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}),
         systemText: call.systemText,
         userText: call.greeting,
+        ...(call.attachments?.length ? { attachments: call.attachments } : {}),
         title: '雕龙阁 · 主 Bot',
       });
       return { ...result, resumed: false };
     },
 
-    async followup(sessionId: string, text: string): Promise<boolean> {
+    async followup(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean> {
       const handle = live.get(sessionId);
       const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
       if (!agent || typeof agent.followup !== 'function') return false;
       try {
+        const content = await promptContent(text, attachments);
         agent.followup({
           id: randomUUID(),
           role: 'user',
           source: { kind: 'creator-studio' },
-          content: [{ type: 'text', text }],
+          content,
         });
         return true;
       } catch {

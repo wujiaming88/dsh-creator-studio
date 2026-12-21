@@ -1,8 +1,18 @@
-# 测试与验证（v0.11.0）
+# 测试与验证（v0.12.0）
 
-> 本文记录 v0.11.0 合并创作入口、v0.10.1 交互可靠性补丁及 v0.10.0 架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前 manifest](screenshots/v011-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；旧原型（自研记忆 / `studio.json` v9）的验证记录不再作为当前证据。
+> 本文记录 v0.12.0 唯一主 Bot 对话 composer、v0.11.0 合并创作入口、v0.10.1 交互可靠性补丁及 v0.10.0 架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前 manifest](screenshots/v012-manifest.json)。**自动化或 jsdom 通过不等于页面完成**；旧原型（自研记忆 / `studio.json` v9）的验证记录不再作为当前证据。
 
-## v0.11.0 合并创作入口（2026-12-21，当前）
+## v0.12.0 唯一主 Bot 对话 composer（2026-12-21，当前）
+
+- **新增 action 与 schema：** `main.chat { text, attachmentIds? }` 已在 `action-schemas.ts` 注册（`test/action-schemas.test.ts` 覆盖）；`main.task.start` 增加可选 `attachmentIds`。`test/main-chat.test.ts` 4 tests 覆盖：首条 `main.chat` 启动新会话并使用本次文本为 greeting（不二次 followup）、草稿保留 attachments 并清空 idea / Bot / 平台、`main.snapshot` 工具返回 `pendingAttachments`、任务开始省略 id 继承附件 / `[]` 不用 / 缺 id 报 `VALIDATION_ERROR`；已有会话 followup 的文本与附件、失败回滚、无 followup 桥报 `MODEL_UNAVAILABLE`、resume 失败替换为新会话、空文本 / 非法 id 不启动会话。
+- **客户端投影与 hook：** 新 `src/client/main-chat.ts`（100% 覆盖）纯函数隐藏内部 greeting 前缀 / 任务通知前缀 / 非 user-or-creator-studio source / 纯 reasoning / tool-call，只显示可见文本与附件名；`buildMainComposerMessage` 只在主动选择时添加 `【本次指定】`。`test/client-main-chat.test.tsx` 7 tests 覆盖 retained session 初始 loading、消息 / hasMore / loadOlder、running / lastAgentError、同步 / 异步 retain 失败与重试、迟到 reference 卸载释放、无 client bridge、晚到事件不更新、原生会话打开；`test/client-create*.test.tsx` / `test/client-app.test.tsx` / `test/client-resilience.test.tsx` 已改为唯一 composer：可选字段默认空、发送 / 忙碌 / 上传锁、失败保留输入、附件与 `main.chat` payload、复用回对话、rail 入口「对话 / 待确认 / 任务 / 创作记录」、模型 / 在 DSH 中打开、待确认审阅「返回对话」。
+- **设计契约：** `test/design-contract.test.ts` 更新到 v0.12.0：版本 / package `"version": "0.12.0"`、DESIGN 版本 0.12.0、运行时类 `.cs-mainChat` / `.cs-mainChatHead` / `.cs-mainChatLog` / `.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles` / `.cs-chatComposer` / `.cs-composerNote`（删除旧 `.cs-railMain`）、用户可见文案使用「指定 Bot（可选）」、`v012-manifest.json` 九张当前截图（2105×1621，SHA-256 校验）及 UI-ACCEPTANCE 的逐页判定。`pnpm design:check` 5/5 通过。
+- **实测结果：** `pnpm verify` **exit 0**；**40 test files / 416 tests 全部通过**。覆盖率 Statements **96.95%** / Branches **90.39%** / Functions **97.66%** / Lines **98.58%**（门槛 95/90/95/98，未放宽阈值）；Promptfoo 15/15 cases、61 assertions passed（无网络）；bench 本地 p95 全部通过。
+- **真实窗口：** 候选包 `.releases/_tmp/v012-candidate3/wujiaming88-dsh-creator-studio-0.12.0.tgz`（SHA-256 `8a303260c9ea58f8777f41bb27e6c70700cbe7706207caa1983383affdfc401f`）经 `plugin_manager install_bundle` 返回 `applied`。真实 DSH 窗口验证：fresh seed 默认主 Bot 欢迎 + 唯一 composer；既有主会话恢复、真实发送一条短消息得到「收到」且不自动跳转 DSH；可选指定 Bot「大模型研究」与平台「小红书图文」可主动选择；从归档 pending DB 验证 Notice + 侧栏计数、统一待确认队列、审阅任务书 → 返回对话、2 条任务视图、记录视图与复用为对话输入；对话标题旁模型弹窗打开后取消。九张当前截图与逐张判定见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v012-manifest.json](screenshots/v012-manifest.json)。
+- **范围限制：** 真实窗口只对既有主会话发送一条短消息（未记录 token / 费用），未真实上传附件、保存主 Bot 模型、点击确认执行 / 拒绝、启动执行或重新发起新主会话（新主会话路径由 unit / host 测试覆盖）；待确认 / 任务 / 记录 / 模型弹窗来自真实归档 DB 复放；完整 `【本次指定】` 消息前缀、窄屏横向入口条、深色 / 英文 UI、真实屏幕阅读器与 console 审计未手测；这些由 jsdom / 设计契约覆盖或明确列为未验证。
+- **修复的验收中发现项：** 首轮真实窗口 `sessions.retain: unknown session` 发生在 DSH 会话列表刷新前；client factory 改为 `waitForNativeSession` 后再 retain。随后真实窗口发现固定高度 440px 时唯一 composer 被视口裁切、且新消息不滚动到最新；将 `.cs-mainChatLog` 调到 `min(34vh,340px)` / rows=3 并增加自动滚动，复测 1512×948 完整可见且「收到」回复可见。复测通过后截图为最终证据。
+
+## v0.11.0 合并创作入口（2026-12-21，历史）
 
 - **信息架构回归：** `test/client-create-workspace.test.tsx` 7 tests 覆盖创作页默认 composer + 右侧 `创作工作台` rail 切换新创作 / 待确认 / 任务 / 创作记录；空态与计数；主 Bot 开始 / 继续对话与模型弹窗；授权卡批准 / 拒绝 / stale / 无响应；多条待确认任务书的队列 / 审阅 / 返回 composer；空白标题 / 无平台 fallback；App 默认创作与单一聚合徽标 + `__view=main` 兼容。`test/client-create.test.tsx`（19 tests）、`test/client-app.test.tsx`、`test/client-resilience.test.tsx` 按侧栏入口 / composer 首屏更新并通过。
 - **设计契约：** `test/design-contract.test.ts` 更新到 v0.11.0：1180 / 1120 主区宽度 + 292px 侧栏、1040px 响应式入口条、`.cs-createWorkspace` / `.cs-createRail` / `.cs-railMain` / `.cs-railNavItem` 运行时类、四项导航、`v011-manifest.json` 的七张当前截图（2105×1621，SHA-256 校验）及 docs 关键词。`pnpm design:check` 5/5 通过。

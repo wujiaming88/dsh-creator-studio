@@ -395,6 +395,8 @@ export class StudioEngine {
         return this.reuseCreation(data, payload);
       case 'main.start':
         return this.startMainBot(data);
+      case 'main.chat':
+        return this.mainChat(data, payload);
       case 'main.model.save':
         return this.saveMainModel(data, payload);
       case 'main.task.start':
@@ -1012,6 +1014,19 @@ export class StudioEngine {
     };
   }
 
+  /** Resolve the composer attachment pool; omitted ids inherit every pending attachment. */
+  private draftAttachments(data: StudioData, value: unknown): CreationAttachment[] {
+    const pool = data.creationDraft?.attachments ?? [];
+    const ids = value === undefined
+      ? pool.map(attachment => attachment.id)
+      : [...new Set(asStringArray(value))];
+    return ids.map(id => {
+      const attachment = pool.find(item => item.id === id);
+      if (!attachment) throw new StudioError('附件已更新，请刷新草稿后重试。', 'VALIDATION_ERROR');
+      return clone(attachment);
+    });
+  }
+
   /** Stage one: start a native DSH task-brief session from the user's idea. */
   private async startBrief(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const idea = clip(requiredText(payload.idea, '创作想法'), 8000);
@@ -1025,16 +1040,7 @@ export class StudioEngine {
       if (!channel) throw new StudioError('选择的平台不存在，请刷新后重试。', 'VALIDATION_ERROR');
       return channel;
     });
-    const pool = data.creationDraft?.attachments ?? [];
-    const attachmentIds = payload.attachmentIds === undefined
-      ? pool.map(attachment => attachment.id)
-      : [...new Set(asStringArray(payload.attachmentIds))];
-    const attachments: CreationAttachment[] = [];
-    for (const id of attachmentIds) {
-      const attachment = pool.find(item => item.id === id);
-      if (!attachment) throw new StudioError('附件已更新，请刷新草稿后重试。', 'VALIDATION_ERROR');
-      attachments.push(clone(attachment));
-    }
+    const attachments = this.draftAttachments(data, payload.attachmentIds);
     const sessions = this.sessionBridge();
     let result: { sessionId: string; agentPreset: string | null };
     try {
@@ -1179,7 +1185,10 @@ export class StudioEngine {
     }
   }
 
-  private async startMainBot(data: StudioData): Promise<unknown> {
+  private async startMainBot(
+    data: StudioData,
+    initial?: { text: string; attachments?: CreationAttachment[] },
+  ): Promise<unknown> {
     const sessions = this.sessionBridge();
     if (typeof sessions.launchMain !== 'function') {
       throw new StudioError('当前 DSH 不支持主 Bot 会话。', 'MODEL_UNAVAILABLE');
@@ -1191,23 +1200,31 @@ export class StudioEngine {
       ...(selected.reasoningEffort ? { reasoningEffort: selected.reasoningEffort } : {}),
     } : {};
     const systemText = [buildMainBotSystemPrompt(), buildMainBotContext(data)].join('\n\n');
+    const greeting = initial?.text ?? buildMainGreeting();
+    const attachments = initial?.attachments?.length ? initial.attachments : undefined;
     let result: { sessionId: string; agentPreset: string | null; resumed: boolean };
     const hadMainBot = Boolean(data.mainBot);
     let replacement = false;
     try {
       if (data.mainBot) {
         try {
-          result = await sessions.launchMain({ ...route, sessionId: data.mainBot.sessionId, systemText, greeting: buildMainGreeting() });
+          result = await sessions.launchMain({
+            ...route,
+            sessionId: data.mainBot.sessionId,
+            systemText,
+            greeting,
+            ...(attachments ? { attachments } : {}),
+          });
         } catch (error) {
           if (error instanceof AgentSessionError && error.code === 'SESSION_RESUME_FAILED') {
-            result = await sessions.launchMain({ ...route, systemText, greeting: buildMainGreeting() });
+            result = await sessions.launchMain({ ...route, systemText, greeting, ...(attachments ? { attachments } : {}) });
             replacement = true;
           } else {
             throw error;
           }
         }
       } else {
-        result = await sessions.launchMain({ ...route, systemText, greeting: buildMainGreeting() });
+        result = await sessions.launchMain({ ...route, systemText, greeting, ...(attachments ? { attachments } : {}) });
         replacement = true;
       }
     } catch (error) {
@@ -1229,6 +1246,40 @@ export class StudioEngine {
       };
     }
     return { sessionId: data.mainBot.sessionId, resumed: hadMainBot && !replacement, replaced: hadMainBot && replacement };
+  }
+
+  /** Send the user's composer message to the one persistent main Bot session. */
+  private async mainChat(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const text = clip(requiredText(payload.text, '消息'), 8000);
+    const attachments = this.draftAttachments(data, payload.attachmentIds);
+    const sessions = this.sessionBridge();
+    if (typeof sessions.followup !== 'function') {
+      throw new StudioError('当前 DSH 不支持向主 Bot 发送消息。', 'MODEL_UNAVAILABLE');
+    }
+    const started = await this.startMainBot(data, { text, attachments }) as {
+      sessionId: string;
+      resumed: boolean;
+      replaced: boolean;
+    };
+    if (started.resumed) {
+      let delivered = false;
+      try {
+        delivered = await sessions.followup(started.sessionId, text, attachments);
+      } catch {
+        delivered = false;
+      }
+      if (!delivered) {
+        throw new StudioError('主 Bot 会话暂时无法接收消息，请稍后重试。', 'MODEL_UNAVAILABLE');
+      }
+    }
+    // The draft is now only the pending-attachment tray. Text and fields belong
+    // to the sent chat message; attachments stay available to the next brief.
+    if (data.creationDraft) {
+      data.creationDraft = data.creationDraft.attachments.length
+        ? { ...data.creationDraft, idea: '', roleId: null, channelIds: [] }
+        : null;
+    }
+    return { sessionId: started.sessionId, resumed: started.resumed, attachmentCount: attachments.length };
   }
 
   private async saveMainModel(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
@@ -1255,14 +1306,12 @@ export class StudioEngine {
 
   private async mainTaskStart(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
-    const previousDraft = data.creationDraft;
     const result = await this.startBrief(data, {
       idea: payload.idea,
       roleId: payload.roleId,
       channelIds: payload.channelIds,
-      attachmentIds: [],
+      attachmentIds: payload.attachmentIds,
     }) as { creationId: string; sessionId: string };
-    data.creationDraft = previousDraft;
     const creation = data.creations.find(item => item.id === result.creationId);
     if (!creation) throw new StudioError('找不到刚创建的任务。', 'CORRUPT_STATE');
     const now = this.now();
@@ -1619,7 +1668,7 @@ export class StudioEngine {
     };
     data.approvals.unshift(approval);
     this.trimMainRecords(data);
-    this.notifyMain(`任务书《${title}》已保存，等待用户在雕龙阁「主 Bot」页确认开始创作。请提醒用户确认；用户点击前不要启动执行。`);
+    this.notifyMain(`任务书《${title}》已保存，等待用户在雕龙阁创作页确认开始创作。请提醒用户确认；用户点击前不要启动执行。`);
   }
 
   private syncExecutionStarted(data: StudioData, creation: CreationRecord, sessionId: string, now: string): void {

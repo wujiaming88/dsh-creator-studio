@@ -77,7 +77,7 @@ export function createExamplePages(React: any, core: any) {
 | --- | --- | --- |
 | `Button` | `variant`: `'primary' \| 'secondary' \| 'quiet' \| 'danger'`（默认 `secondary`）；`size`: `'md' \| 'sm'`；`icon?` / `iconAfter?`（Icon 名）；`iconSize?`；`loading?`；`loadingLabel?`；`disabled?`；`type`（默认 `button`）；`className?`；其余原生 button 属性透传 | **primary** 墨绿实心，一屏一个主行动；**secondary** 纸底描边（取消 / 普通动作）；**quiet** 透明，仅低权重动作（清空、保存草稿、任务书会话、记录里的次操作）；**danger** 错误色描边，用于已确认的删除。`loading` 会禁用按钮、前导 icon 换成 spinner、并用 `loadingLabel` 替换文字；`iconAfter` 在 loading 时隐藏。`type="submit"` 用于弹窗表单提交。 |
 | `IconButton` | `icon`（必填）、`label`（必填，作为 `aria-label`）、`title?`（默认同 label）、`tone`: `'default' \| 'danger'`、`iconSize?`（默认 14）、`className?`、原生 button 属性 | 仅图标按钮。语义是「删除」时用 `tone="danger"`；`label` 要带对象名（如 `编辑 大模型研究` / `归档：任务标题`）；`title` 可更短（悬停提示如「归档」）。`disabled` + `title` 解释为何不可用。上下文紧凑尺寸用 `.cs-sessionIconBtn`、`.cs-roleEdit` 等修饰类。 |
-| `SegmentedControl` | `ariaLabel`（必填）、`value`、`onChange(value)`、`items: [{ value, label, count? }]`、`variant`: `'pill' \| 'compact' \| 'tabs'`（默认 `pill`）、`className?` | 原生 `<button aria-pressed>` 分段切换。`pill`：视图切换（如待确认 / 新创作），可带计数；`compact`：带计数的筛选（当前 / 已归档 / 全部）；`tabs`：多个待确认任务书之间的胶囊切换。`value` 必须唯一；切换不会重置页面其他输入状态，调用方自己保证。 |
+| `SegmentedControl` | `ariaLabel`（必填）、`value`、`onChange(value)`、`items: [{ value, label, count? }]`、`variant`: `'pill' \| 'compact' \| 'tabs'`（默认 `pill`）、`className?` | 原生 `<button aria-pressed>` 分段切换。`pill`：视图切换（如待确认 / 对话），可带计数；`compact`：带计数的筛选（当前 / 已归档 / 全部）；`tabs`：多个待确认任务书之间的胶囊切换。`value` 必须唯一；切换不会重置页面其他输入状态，调用方自己保证。 |
 
 按钮禁用与 loading：`Button` 在 `loading` 时自动 `disabled` 与 `aria-busy`，调用方仍可传自己的 `disabled` 条件（例如表单未填）。不要手写 spinner 在按钮里；需要不同加载文案时传 `loadingLabel`。
 
@@ -126,7 +126,7 @@ export function createExamplePages(React: any, core: any) {
 - **上传选择卡**：`.cs-uploadChoice` 两张卡片（ZIP / 文件夹）带图标 + 标题 + 辅助说明；用 `Button` 会破坏卡片的双行布局。
 - **A/B 输出 / 评审面板**：`.cs-compareCard`、`.cs-judgePanel` 展示模型输出与评分，不是卡面基元 `Card` 的 shadow 规格。
 - **应用外壳导航 / 品牌 / toast**：侧栏 `cs-brand`、`cs-navItem` 与 toast 是 shell 级专属元素；只保留现有样式，不升级为通用 Button。加载错误里的重试按钮使用 kit `Button`。
-- **创作工作台侧栏**：`.cs-createWorkspace`、`.cs-createRail`、`.cs-railMain`、`.cs-railNavItem`、`.cs-briefQueue` 是创作页专属组合布局（v0.11.0）；主区默认 composer，其他入口切换为聚焦视图。侧栏导航项是 `aria-current` 的导航按钮（类似 shell nav 的领域语义），卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
+- **创作工作台侧栏与主对话**：`.cs-createWorkspace`、`.cs-createRail`、`.cs-railNavItem`、`.cs-briefQueue`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer` 是创作页专属组合布局（v0.11.0，v0.12.0 起主区是主 Bot 对话与唯一 composer）。侧栏导航项是 `aria-current` 的导航按钮（类似 shell nav 的领域语义），卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
 
 当某段页面 JSX 同时满足「跨页面使用 + 有独立交互语义 + 可以只靠现有 token 表达」时，就把它从页面提升进 UI kit，并同步本文与测试。
 
@@ -140,9 +140,8 @@ export function createExamplePages(React: any, core: any) {
 | 记录行动作 icon | `cs-sessionIconBtn` | 30px 紧凑方形，悬停才提亮 |
 | 平台卡动作 icon | 由 `.cs-channelActions .cs-iconButton` 上下文控制 | 32px；无需额外 className |
 | 弹窗关闭 | `cs-modalClose`（由 Modal 内部使用） | 34px，浅纸 hover |
-| composer 保存草稿 | `cs-draftSave` | 透明静默，高度对齐主按钮 |
-| composer 清空 | `cs-quietBtn` | 28px 文字按钮 |
-| composer 生成任务书 | `cs-composerSend` | 40px 墨绿主按钮，窄屏可伸展 |
+| composer 清空输入 | `cs-quietBtn` | 28px 文字按钮 |
+| composer 发送 | `cs-composerSend` | 40px 墨绿主按钮，窄屏可伸展 |
 | composer 附件 | `cs-attachBtn` | 36px 描边按钮 |
 | composer 附件移除 | `cs-attachmentRemove` | 24px 圆形紧凑 icon |
 | 页面堆叠 / 文案宽度 | 页面 `.cs-*Page` / `.cs-briefEditor` 等 | 只调布局或字号，不改 token 与颜色 |

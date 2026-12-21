@@ -87,6 +87,19 @@ const v011Screenshots = [
   'v011-create-model.png',
 ] as const;
 
+/** v0.12.0 唯一主 Bot 对话 composer：主区真实气泡、可选指定字段与待确认聚焦视图。 */
+const v012Screenshots = [
+  'v012-create-start.png',
+  'v012-create-chat.png',
+  'v012-create-choice.png',
+  'v012-create-pending.png',
+  'v012-create-approvals.png',
+  'v012-create-brief-review.png',
+  'v012-create-tasks.png',
+  'v012-create-records.png',
+  'v012-create-model.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -116,18 +129,25 @@ const requiredRuntimeClasses = [
   '.cs-skillFilePane',
   '.cs-createWorkspace',
   '.cs-createRail',
-  '.cs-railMain',
   '.cs-railNavItem',
+  '.cs-mainChat',
+  '.cs-mainChatHead',
+  '.cs-mainChatLog',
+  '.cs-chatMsg',
+  '.cs-chatBubble',
+  '.cs-chatFiles',
+  '.cs-chatComposer',
+  '.cs-composerNote',
   '.cs-composerLabel',
   '.cs-briefHint',
   '.cs-roleModel',
 ] as const;
 
-describe('DESIGN.md contract · v0.11.0', () => {
+describe('DESIGN.md contract · v0.12.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.11\.0/);
+    expect(design).toMatch(/version: 0\.12\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -206,7 +226,7 @@ describe('DESIGN.md contract · v0.11.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.11.0"');
+    expect(pkg).toContain('"version": "0.12.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -224,7 +244,7 @@ describe('DESIGN.md contract · v0.11.0', () => {
     ];
     const copy = (await Promise.all(files.map(read))).join('\n');
     expect(copy).not.toMatch(/岗位|领域主理人/);
-    expect(copy).toContain('选择 Bot');
+    expect(copy).toContain('指定 Bot（可选）');
     expect(copy).toContain('新建 Bot');
     expect(copy).toContain('协作 Bot');
     expect(copy).toContain('草稿待发布');
@@ -255,7 +275,7 @@ describe('DESIGN.md contract · v0.11.0', () => {
     expect(design).toContain('Bot 是协同创作的领域助手');
     expect(design).toContain('模型与 Skill');
     expect(product).toContain('Bot（内部 `RoleProfile`）');
-    expect(usage).toContain('选择一个 **Bot**');
+    expect(usage).toContain('「指定 Bot（可选）」');
   });
 
   it('has committed, readable current page screenshots and a matching page-by-page verdict', async () => {
@@ -281,7 +301,7 @@ describe('DESIGN.md contract · v0.11.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -367,9 +387,26 @@ describe('DESIGN.md contract · v0.11.0', () => {
       const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
+    // v0.12.0 turns 创作 into the single main Bot conversation composer; current UI evidence is captured
+    // in the same 1512×948 pt real window and cropped to 2105×1621 without stretching.
+    const v012 = JSON.parse(await read('docs/screenshots/v012-manifest.json'));
+    expect(v012.version).toBe('0.12.0');
+    expect(typeof v012.candidateSha256).toBe('string');
+    expect(v012.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v012.screenshots.map((item: any) => item.file)).toEqual([...v012Screenshots]);
+    for (const item of v012.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect(item.width).toBe(2105);
+      expect(item.height).toBe(1621);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

@@ -1,4 +1,4 @@
-import type { CreationRecord, StudioData, TaskBrief } from '../src/shared/types';
+import type { CreationRecord, MainConversation, StudioData, TaskBrief } from '../src/shared/types';
 import { createSeedData } from '../src/host/seed';
 import { TEST_TEXT_MODEL } from './deterministic-model';
 
@@ -32,6 +32,29 @@ export function uiSnapshot(): StudioData {
     }],
   };
   return data;
+}
+
+export function uiMainConversation(overrides: Partial<MainConversation> = {}): MainConversation {
+  return {
+    id: 'conversation-1',
+    title: '之前的创作对话',
+    titleEdited: false,
+    sessionId: 'main-session',
+    agentPreset: null,
+    model: null,
+    createdAt: UI_NOW,
+    updatedAt: UI_NOW,
+    lastActiveAt: UI_NOW,
+    ...overrides,
+  };
+}
+
+/** Install one active main conversation into a client snapshot for tests. */
+export function setUiMainConversation(data: StudioData, overrides: Partial<MainConversation> = {}): MainConversation {
+  const conversation = uiMainConversation(overrides);
+  data.mainConversations = [conversation];
+  data.activeMainConversationId = conversation.id;
+  return conversation;
 }
 
 export function uiBrief(overrides: Partial<TaskBrief> = {}): TaskBrief {

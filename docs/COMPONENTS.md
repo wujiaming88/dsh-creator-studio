@@ -1,6 +1,14 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：v0.13.8（无组件 API 改动；主对话使用 `--cs-chat-rail: 960px` 统一内容轨道，并用 `--cs-chat-scrollbar: 15px` 补偿左右滚动槽；v0.13.8 将通用次级操作改用 `Button` / `IconButton` / 图标链接，并新增 `eye` / `external` / `eraser` 图标路径；图标按钮必须有 `aria-label` 与 `title`，主操作仍保留文字；组件证据更新到 v0.13.8；基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：v0.14.0（无组件 API 改动；v0.14.0 主对话多对话管理复用 `Drawer`、`SegmentedControl`、`TextInput`、`Button`、`IconButton`、`EmptyState`、`ConfirmDialog`，仅新增 `.cs-conversation*` 样式类与行内 `<button>` + 表单组合；「新对话」「对话」使用 `Button` + 图标 + 文字，行内重命名 / 归档 / 恢复 / 删除使用 `IconButton` 带含标题的 `aria-label` 与 `title`；v0.13.8 主对话使用 `--cs-chat-rail: 960px` 统一内容轨道，并用 `--cs-chat-scrollbar: 15px` 补偿左右滚动槽；v0.13.8 将通用次级操作改用 `Button` / `IconButton` / 图标链接，并新增 `eye` / `external` / `eraser` 图标路径；图标按钮必须有 `aria-label` 与 `title`，主操作仍保留文字；组件证据更新到 v0.13.8；基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+
+## 0. v0.14.0 主 Bot 多对话组件组合
+
+- **入口**：`pages-create.tsx` 顶栏使用共享 `Button`（`size="sm" variant="quiet"`）承载「新对话」（`icon="plus"`）与「对话」（`icon="folder"`，`aria-label="主 Bot 对话列表"`）；新对话与外部 / 工作台按钮同排，`title` 解释用途。不要在页面写 `.cs-btn` 原子类或恢复纯图标入口。
+- **Drawer**：`Drawer title="主 Bot 对话"` 内 `SegmentedControl`（`ariaLabel="主 Bot 对话状态"`、`variant="tabs"`）切换进行中 / 已归档；列表行 `.cs-conversationRow` 使用一个原生行主体 `<button className="cs-conversationOpen">` 与 `IconButton` 动作组（重命名、归档、恢复、删除）。原生按钮只承担整行切换这一组合交互，不手写通用按钮外观；`IconButton` 继续负责 `aria-label` + `title` + `aria-hidden` 图标。
+- **重命名**：同一行原地换成 `<form className="cs-conversationRename">`，`TextInput`（`aria-label="对话标题"`、`maxLength=60`、autoFocus）加 `Button` 的「保存」「取消」；不使用第二个 Modal 或浏览器 `prompt`。
+- **风险动作**：归档 / 删除的禁用与原因放在 `IconButton` 的 `disabled` 与 `title`；删除在 `ConfirmDialog` 内确认，`busy` 绑定 `conversationBusyId`，确认按钮文字为「删除对话」；不直接执行删除。
+- **空态 / 反馈**：空列表使用 `EmptyState inline`；成功 / 失败反馈走既有 `runAction` toast（动作串行锁）。切换对话时复用同一个 composer，不在 Drawer 内嵌输入框或任务卡。
 
 ## 1. 为什么固化、固化在哪里
 

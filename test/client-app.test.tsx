@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import { isSkillDraftChanged } from '../src/client/core';
-import { addCreation, uiBrief, uiSnapshot } from './client-support';
+import { addCreation, uiBrief, uiSnapshot, setUiMainConversation } from './client-support';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -132,10 +132,10 @@ describe('App shell and navigation', () => {
   it('sends the composer message to the main Bot, updates the snapshot and never opens a separate composer flow', async () => {
     const snapshot = uiSnapshot();
     const next = structuredClone(snapshot);
-    next.mainBot = {
+    setUiMainConversation(next, {
       sessionId: 'main-session-1', agentPreset: 'main', model: null,
       createdAt: '2026-03-03T08:00:00.000Z', updatedAt: '2026-03-03T08:00:00.000Z',
-    };
+    });
     addCreation(next, { index: 1, idea: '新的创作想法，用来确认创建流程。' });
     const api = makeApi(snapshot);
     const request = deferred<any>();

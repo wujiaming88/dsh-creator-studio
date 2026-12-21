@@ -10,7 +10,7 @@ import type {
   CreationDraft,
   CreationRecord,
   MainApproval,
-  MainBotState,
+  MainConversation,
   MainJob,
   RoleProfile,
   Skill,
@@ -23,14 +23,30 @@ import {
   creationDrafts,
   creations,
   mainApprovals,
-  mainBot,
+  mainConversations,
   mainJobs,
   skills,
   studioSchema,
 } from './schema';
 
-export const STUDIO_SCHEMA_VERSION = 1;
+export const STUDIO_SCHEMA_VERSION = 2;
 export const STUDIO_DB_FILENAME = 'studio.db';
+
+const MAIN_CONVERSATIONS_DDL = `
+CREATE TABLE IF NOT EXISTS main_conversations (
+  id TEXT PRIMARY KEY,
+  ordinal INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  title_edited INTEGER NOT NULL,
+  active INTEGER NOT NULL,
+  session_id TEXT NOT NULL,
+  agent_preset TEXT,
+  model TEXT,
+  archived_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  last_active_at TEXT NOT NULL
+);`;
 
 const INITIAL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS bots (
@@ -100,14 +116,7 @@ CREATE TABLE IF NOT EXISTS creation_drafts (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS main_bot (
-  id INTEGER PRIMARY KEY,
-  session_id TEXT NOT NULL,
-  agent_preset TEXT,
-  model TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
+${MAIN_CONVERSATIONS_DDL}
 CREATE TABLE IF NOT EXISTS main_jobs (
   id TEXT PRIMARY KEY,
   ordinal INTEGER NOT NULL,
@@ -139,6 +148,7 @@ CREATE TABLE IF NOT EXISTS main_approvals (
   content_digest TEXT NOT NULL,
   created_at TEXT NOT NULL,
   decided_at TEXT,
+  main_session_id TEXT NOT NULL,
   creation_id TEXT,
   skill_id TEXT,
   job_id TEXT
@@ -152,7 +162,7 @@ type BetterDb = BetterSQLite3Database<typeof studioSchema>;
 /**
  * Drizzle-owned SQLite database for Studio business state.
  *
- * This is the terminal v0.10 format: a fresh database is seeded directly.
+ * This is the terminal v0.14 format: a fresh database is seeded directly.
  * Legacy studio.json / memory.json are never read or migrated. Long-term
  * memory is owned by MemOS and lives in its own runtime database.
  */
@@ -194,7 +204,7 @@ export class StudioDatabase {
     const tables = new Set(
       (this.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map(row => row.name),
     );
-    for (const name of ['bots', 'skills', 'channels', 'creations', 'main_jobs', 'main_approvals']) {
+    for (const name of ['bots', 'skills', 'channels', 'creations', 'main_conversations', 'main_jobs', 'main_approvals']) {
       if (!tables.has(name)) throw new Error(`本地数据库缺少数据表：${name}`);
     }
   }
@@ -205,7 +215,9 @@ export class StudioDatabase {
     const channelRows = this.db.select().from(channels).orderBy(asc(channels.ordinal)).all();
     const creationRows = this.db.select().from(creations).orderBy(asc(creations.ordinal)).all();
     const draftRow = this.db.select().from(creationDrafts).all()[0];
-    const mainBotRow = this.db.select().from(mainBot).all()[0];
+    const conversationRows = this.db.select().from(mainConversations).orderBy(asc(mainConversations.ordinal)).all();
+    const activeConversationRows = conversationRows.filter(row => row.active);
+    if (activeConversationRows.length > 1) throw new Error('本地数据库存在多个当前主 Bot 对话');
     const jobRows = this.db.select().from(mainJobs).orderBy(asc(mainJobs.ordinal)).all();
     const approvalRows = this.db.select().from(mainApprovals).orderBy(asc(mainApprovals.ordinal)).all();
 
@@ -271,13 +283,19 @@ export class StudioDatabase {
       createdAt: draftRow.createdAt,
       updatedAt: draftRow.updatedAt,
     } : null;
-    const state: MainBotState | null = mainBotRow ? {
-      sessionId: mainBotRow.sessionId,
-      agentPreset: mainBotRow.agentPreset,
-      model: mainBotRow.model ?? null,
-      createdAt: mainBotRow.createdAt,
-      updatedAt: mainBotRow.updatedAt,
-    } : null;
+    const conversationList: MainConversation[] = conversationRows.map(row => ({
+      id: row.id,
+      title: row.title,
+      titleEdited: row.titleEdited,
+      sessionId: row.sessionId,
+      agentPreset: row.agentPreset,
+      model: row.model ?? null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      lastActiveAt: row.lastActiveAt,
+      ...(row.archivedAt !== null ? { archivedAt: row.archivedAt } : {}),
+    }));
+    const activeMainConversationId = activeConversationRows[0]?.id ?? null;
     const jobList: MainJob[] = jobRows.map(row => ({
       id: row.id,
       kind: row.kind as MainJob['kind'],
@@ -307,6 +325,7 @@ export class StudioDatabase {
       contentDigest: row.contentDigest,
       createdAt: row.createdAt,
       ...(row.decidedAt !== null ? { decidedAt: row.decidedAt } : {}),
+      mainSessionId: row.mainSessionId,
       ...(row.creationId !== null ? { creationId: row.creationId } : {}),
       ...(row.skillId !== null ? { skillId: row.skillId } : {}),
       ...(row.jobId !== null ? { jobId: row.jobId } : {}),
@@ -317,7 +336,8 @@ export class StudioDatabase {
       skills: skillList,
       channels: channelList,
       creations: creationList,
-      mainBot: state,
+      mainConversations: conversationList,
+      activeMainConversationId,
       jobs: jobList,
       approvals: approvalList,
       creationDraft: draft,
@@ -332,7 +352,7 @@ export class StudioDatabase {
       tx.delete(channels).run();
       tx.delete(creations).run();
       tx.delete(creationDrafts).run();
-      tx.delete(mainBot).run();
+      tx.delete(mainConversations).run();
       tx.delete(mainJobs).run();
       tx.delete(mainApprovals).run();
 
@@ -413,15 +433,21 @@ export class StudioDatabase {
           updatedAt: data.creationDraft.updatedAt,
         }).run();
       }
-      if (data.mainBot) {
-        tx.insert(mainBot).values({
-          id: 1,
-          sessionId: data.mainBot.sessionId,
-          agentPreset: data.mainBot.agentPreset,
-          model: data.mainBot.model,
-          createdAt: data.mainBot.createdAt,
-          updatedAt: data.mainBot.updatedAt,
-        }).run();
+      if (data.mainConversations.length) {
+        tx.insert(mainConversations).values(data.mainConversations.map((conversation, ordinal) => ({
+          id: conversation.id,
+          ordinal,
+          title: conversation.title,
+          titleEdited: conversation.titleEdited,
+          active: conversation.id === data.activeMainConversationId,
+          sessionId: conversation.sessionId,
+          agentPreset: conversation.agentPreset,
+          model: conversation.model,
+          archivedAt: conversation.archivedAt ?? null,
+          createdAt: conversation.createdAt,
+          updatedAt: conversation.updatedAt,
+          lastActiveAt: conversation.lastActiveAt,
+        }))).run();
       }
       if (data.jobs.length) {
         tx.insert(mainJobs).values(data.jobs.map((job, ordinal) => ({
@@ -457,6 +483,7 @@ export class StudioDatabase {
           contentDigest: approval.contentDigest,
           createdAt: approval.createdAt,
           decidedAt: approval.decidedAt ?? null,
+          mainSessionId: approval.mainSessionId,
           creationId: approval.creationId ?? null,
           skillId: approval.skillId ?? null,
           jobId: approval.jobId ?? null,

@@ -176,6 +176,13 @@ const v0138Screenshots = [
   'v0138-create-composer-icons.png',
 ] as const;
 
+/** v0.14.0 multiple main Bot conversations: drawer, archived lifecycle, and switched context. */
+const v014Screenshots = [
+  'v014-create-conversations.png',
+  'v014-create-conversation-archive.png',
+  'v014-create-conversation-switch.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -276,13 +283,25 @@ const requiredRuntimeClasses = [
   '.cs-artifactPreviewImage',
   '.cs-artifactMarkdown',
   '.cs-artifactText',
+  '.cs-conversationCurrentTitle',
+  '.cs-conversationPanelHead',
+  '.cs-conversationHint',
+  '.cs-conversationList',
+  '.cs-conversationRow',
+  '.cs-conversationRow--current',
+  '.cs-conversationOpen',
+  '.cs-conversationName',
+  '.cs-conversationMeta',
+  '.cs-conversationRowActions',
+  '.cs-conversationRename',
+  '.cs-conversationRenameInput',
 ] as const;
 
-describe('DESIGN.md contract · v0.13.8', () => {
+describe('DESIGN.md contract · v0.14.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.13\.8/);
+    expect(design).toMatch(/version: 0\.14\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -385,7 +404,7 @@ describe('DESIGN.md contract · v0.13.8', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.13.8"');
+    expect(pkg).toContain('"version": "0.14.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -462,7 +481,7 @@ describe('DESIGN.md contract · v0.13.8', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -745,9 +764,25 @@ describe('DESIGN.md contract · v0.13.8', () => {
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
 
+    const v014 = JSON.parse(await read('docs/screenshots/v014-manifest.json'));
+    expect(v014.version).toBe('0.14.0');
+    expect(v014.screenshots.map((item: any) => item.file)).toEqual([...v014Screenshots]);
+    expect(v014.evidenceStage).toContain('candidate');
+    expect(v014.candidateTarball).toContain('.releases/_tmp/');
+    expect(v014.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    for (const item of v014.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual([2193, 1557]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
+
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }
@@ -784,5 +819,44 @@ describe('DESIGN.md contract · v0.13.8', () => {
     expect(styles).toContain('.cs-artifactAction');
     expect(styles).toContain('.cs-attachBtn.cs-iconAction');
     expect(styles).toContain('.cs-draftSave.cs-iconAction');
+  });
+
+  it('v0.14.0 exposes multi-conversation controls with accessible lifecycle names', async () => {
+    const [design, pages, styles, types] = await Promise.all([
+      read('DESIGN.md'),
+      read('src/client/pages-create.tsx'),
+      read('src/client/styles.ts'),
+      read('src/shared/types.ts'),
+    ]);
+    expect(design).toContain('主 Bot 多对话与生命周期（v0.14.0）');
+    expect(design).toContain('新对话');
+    expect(design).toContain('对话管理 Drawer');
+    expect(design).toContain('DSH 原生会话');
+    for (const snippet of [
+      'className="cs-conversationCurrentTitle"',
+      'aria-label="主 Bot 对话列表"',
+      'ariaLabel="主 Bot 对话状态"',
+      'Drawer title="主 Bot 对话"',
+      'aria-label="对话标题"',
+      '删除这段对话？',
+      '这段对话还有进行中的任务或待确认事项，处理后再归档。',
+      'DSH 原生会话不会被删除',
+      'className="cs-conversationOpen"',
+      'name="new"',
+    ]) {
+      if (snippet === 'name="new"') {
+        expect(pages).toContain("setConversationBusyId('new')");
+      } else {
+        expect(pages).toContain(snippet);
+      }
+    }
+    for (const cls of ['.cs-conversationList', '.cs-conversationRow', '.cs-conversationRowActions', '.cs-conversationRename']) {
+      expect(styles).toContain(cls);
+      expect(design).toContain(cls);
+    }
+    expect(types).not.toContain('interface MainBotState');
+    expect(types).not.toContain('mainBot:');
+    expect(types).toContain('mainConversations: MainConversation[]');
+    expect(types).toContain('activeMainConversationId: string | null');
   });
 });

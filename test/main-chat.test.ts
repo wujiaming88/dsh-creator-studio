@@ -6,6 +6,10 @@ import {
   MAIN_TASK_START_TOOL_NAME,
 } from '../src/shared/constants';
 
+function activeMain(snap: any) {
+  return snap.mainConversations.find((item: any) => item.id === snap.activeMainConversationId);
+}
+
 const fixtures: StudioFixture[] = [];
 afterEach(async () => {
   await Promise.all(fixtures.splice(0).map(item => item.cleanup()));
@@ -50,12 +54,12 @@ describe('main.chat — the creative page composer and main Bot session', () => 
     expect(f.sessions.followups).toHaveLength(0);
 
     const snap = await f.engine.snapshot();
-    expect(snap.mainBot?.sessionId).toBe('creator-studio-main-1');
+    expect(activeMain(snap)?.sessionId).toBe('creator-studio-main-1');
     expect(snap.creationDraft).toMatchObject({ idea: '', roleId: null, channelIds: [] });
     expect(snap.creationDraft?.attachments.map(item => item.id)).toEqual([added.attachmentId]);
 
     const tools = createMainTools(f.engine);
-    const exec = { agent: { session: { id: snap.mainBot!.sessionId } } };
+    const exec = { agent: { session: { id: activeMain(snap)!.sessionId } } };
     const snapshotTool = tools.find(tool => tool.name === MAIN_SNAPSHOT_TOOL_NAME);
     const snapshotValue = await snapshotTool.execute({}, exec);
     expect(snapshotValue.pendingAttachments).toEqual([
@@ -110,7 +114,7 @@ describe('main.chat — the creative page composer and main Bot session', () => 
     f.sessions.followupSucceeds = true;
     snap = await f.engine.snapshot();
     expect(snap.creationDraft).toEqual(beforeFailure.creationDraft);
-    expect(snap.mainBot).toEqual(beforeFailure.mainBot);
+    expect(activeMain(snap)).toEqual(activeMain(beforeFailure));
 
     const originalFollowup = f.sessions.followup;
     (f.sessions as any).followup = undefined;

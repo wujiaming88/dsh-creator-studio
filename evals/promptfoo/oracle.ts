@@ -126,7 +126,7 @@ export async function runOracle(c: GoldenCase): Promise<string> {
       return JSON.stringify({
         tools,
         prompt: buildMainBotSystemPrompt(),
-        context: buildMainBotContext({ roles: [], skills: [], channels: [], creations: [], mainBot: null, jobs: [], approvals: [], creationDraft: null } as StudioData),
+        context: buildMainBotContext({ roles: [], skills: [], channels: [], creations: [], mainConversations: [], activeMainConversationId: null, jobs: [], approvals: [], creationDraft: null } as StudioData),
       });
     case 'routing': {
       const route = routeFor(input);

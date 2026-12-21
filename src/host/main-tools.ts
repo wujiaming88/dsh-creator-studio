@@ -173,9 +173,23 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
       if (!sessionId) throw new Error('无法识别当前 DSH 会话，无法读取主 Bot 状态。');
       const response = await engine.dispatch({ type: 'main.job.status', payload: { mainSessionId: sessionId } });
       const snapshot = response.snapshot;
+      const scoped = (response.result ?? {}) as {
+        jobs?: unknown[];
+        approvals?: unknown[];
+        pendingAttachments?: Array<{ id: string; name: string; kind: string }>;
+      };
+      const conversation = snapshot.mainConversations.find(
+        item => item.sessionId === sessionId && !item.archivedAt,
+      ) ?? null;
       return {
-        main: snapshot.mainBot
-          ? { sessionId: snapshot.mainBot.sessionId, model: snapshot.mainBot.model, agentPreset: snapshot.mainBot.agentPreset }
+        main: conversation
+          ? {
+              conversationId: conversation.id,
+              title: conversation.title,
+              sessionId: conversation.sessionId,
+              model: conversation.model,
+              agentPreset: conversation.agentPreset,
+            }
           : null,
         roles: snapshot.roles.map(role => ({ id: role.id, name: role.name, description: role.description })),
         channels: snapshot.channels.map(channel => ({ id: channel.id, name: channel.name, platform: channel.platform, format: channel.format })),
@@ -190,13 +204,13 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
             draftChanged: Boolean(stable && !skillFilesUnchanged(skill.draftFiles, stable.files)),
           };
         }),
-        pendingAttachments: (snapshot.creationDraft?.attachments ?? []).map(attachment => ({
+        pendingAttachments: (scoped.pendingAttachments ?? []).map(attachment => ({
           id: attachment.id,
           name: attachment.name,
           kind: attachment.kind,
         })),
-        jobs: snapshot.jobs,
-        approvals: snapshot.approvals,
+        jobs: scoped.jobs ?? [],
+        approvals: scoped.approvals ?? [],
       };
     },
   };

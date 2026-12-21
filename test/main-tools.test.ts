@@ -92,7 +92,8 @@ describe('main snapshot and content task tools', () => {
     expect(f.sessions.followups.at(-1)?.text).toContain('改得更具体。');
     expect((await f.engine.snapshot()).jobs.find(job => job.id === started.jobId)?.status).toBe('running');
     expect((await f.engine.snapshot()).approvals.find(approval => approval.creationId === started.creationId)?.status).toBe('superseded');
-    expect(sessionId).toBe((await f.engine.snapshot()).mainBot?.sessionId);
+    const active = (await f.engine.snapshot());
+    expect(sessionId).toBe(active.mainConversations.find(item => item.id === active.activeMainConversationId)?.sessionId);
   });
 
   it('recovers a pending approval and publishes through tool request then UI decision', async () => {

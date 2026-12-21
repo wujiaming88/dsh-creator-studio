@@ -62,11 +62,12 @@ export function assertStudioSnapshot(value: unknown): StudioData {
     throw new Error('工作区返回的数据为空，请重新加载。');
   }
   const data = value as Record<string, unknown>;
-  const arrays = ['roles', 'skills', 'channels', 'creations', 'jobs', 'approvals'];
+  const arrays = ['roles', 'skills', 'channels', 'creations', 'mainConversations', 'jobs', 'approvals'];
   if (arrays.some(key => !Array.isArray(data[key]))) {
     throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
   }
-  if (!('mainBot' in data) || (data.mainBot !== null && (typeof data.mainBot !== 'object' || Array.isArray(data.mainBot)))) {
+  if (!('activeMainConversationId' in data)
+    || (data.activeMainConversationId !== null && typeof data.activeMainConversationId !== 'string')) {
     throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
   }
   if (!('creationDraft' in data) || (data.creationDraft !== null && (typeof data.creationDraft !== 'object' || Array.isArray(data.creationDraft)))) {

@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createClientPlugin } from '../src/client/factory';
 import { buildMainComposerMessage, mainChatMessages } from '../src/client/main-chat';
 import type { StudioData } from '../src/shared/types';
-import { uiSnapshot, UI_NOW } from './client-support';
+import { uiSnapshot, UI_NOW, setUiMainConversation } from './client-support';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -13,10 +13,10 @@ afterEach(cleanup);
 
 function mainSnapshot(): StudioData {
   const snapshot = uiSnapshot();
-  snapshot.mainBot = {
+  setUiMainConversation(snapshot, {
     sessionId: 'main-session', agentPreset: 'main', model: null,
     createdAt: UI_NOW, updatedAt: UI_NOW,
-  };
+  });
   return snapshot;
 }
 

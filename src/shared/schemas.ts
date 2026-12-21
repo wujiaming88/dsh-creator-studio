@@ -3,7 +3,7 @@
  *
  * 终态 `StudioData` 不包含 `version` 与 `memories`（长期记忆由 MemOS 管理）。
  * `z.object` 默认丢弃未知字段：旧 JSON 携带的 `version` / `memories` 会被 strip，
- * 但缺少 `mainBot` 等必需字段仍会解析失败。
+ * 但缺少 `mainConversations` 等必需字段仍会解析失败。
  *
  * 这里的类型别名统一以 `FromSchema` 结尾，避免与 `types.ts` 中的接口同名。
  */
@@ -122,6 +122,7 @@ export const creationAttachmentSchema = z
     mediaType: z.string(),
     uploadBytes: z.number().nonnegative('不能为负数'),
     createdAt: z.string(),
+    conversationId: z.string().optional(),
     image: creationImageRefSchema.optional(),
     file: creationFileRefSchema.optional(),
   })
@@ -212,12 +213,16 @@ export const mainApprovalSchema = z.object({
   contentDigest: z.string().regex(/^[a-f0-9]{64}$/, 'contentDigest 必须是 64 位小写十六进制'),
   createdAt: z.string(),
   decidedAt: z.string().optional(),
+  mainSessionId: z.string().min(1, '不能为空'),
   creationId: z.string().optional(),
   skillId: z.string().optional(),
   jobId: z.string().optional(),
 });
 
-export const mainBotStateSchema = z.object({
+export const mainConversationSchema = z.object({
+  id: z.string().min(1, '不能为空'),
+  title: z.string().trim().min(1, '对话标题不能为空').max(60, '对话标题最多 60 个字符'),
+  titleEdited: z.boolean(),
   // Empty only before the first main-session launch: the model can be picked
   // in the composer first, like DSH's native composer, without creating a session.
   sessionId: z.string(),
@@ -225,6 +230,8 @@ export const mainBotStateSchema = z.object({
   model: textModelSelectionSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  lastActiveAt: z.string(),
+  archivedAt: z.string().optional(),
 });
 
 /** 运行时交付文件索引；文件本身在原生会话目录里，不进入 SQLite。 */
@@ -242,7 +249,8 @@ export const studioDataSchema = z.object({
   skills: z.array(skillSchema),
   channels: z.array(channelPackSchema),
   creations: z.array(creationRecordSchema),
-  mainBot: mainBotStateSchema.nullable(),
+  mainConversations: z.array(mainConversationSchema),
+  activeMainConversationId: z.string().nullable(),
   jobs: z.array(mainJobSchema),
   approvals: z.array(mainApprovalSchema),
   creationDraft: creationDraftSchema.nullable(),
@@ -250,6 +258,29 @@ export const studioDataSchema = z.object({
   executionCatalog: executionCatalogSchema.optional(),
   /** 仅 snapshot 携带的运行时交付物索引；文件不写入数据库。 */
   artifacts: z.record(z.string(), z.array(creationArtifactSchema)).optional(),
+}).superRefine((data, ctx) => {
+  const ids = new Set<string>();
+  const sessions = new Set<string>();
+  for (const [index, conversation] of data.mainConversations.entries()) {
+    if (ids.has(conversation.id)) {
+      ctx.addIssue({ code: 'custom', path: ['mainConversations', index, 'id'], message: '主 Bot 对话 id 重复' });
+    }
+    ids.add(conversation.id);
+    if (conversation.sessionId) {
+      if (sessions.has(conversation.sessionId)) {
+        ctx.addIssue({ code: 'custom', path: ['mainConversations', index, 'sessionId'], message: '主 Bot 会话重复归属多个对话' });
+      }
+      sessions.add(conversation.sessionId);
+    }
+  }
+  if (data.activeMainConversationId !== null) {
+    const active = data.mainConversations.find(conversation => conversation.id === data.activeMainConversationId);
+    if (!active) {
+      ctx.addIssue({ code: 'custom', path: ['activeMainConversationId'], message: '当前主 Bot 对话不存在' });
+    } else if (active.archivedAt) {
+      ctx.addIssue({ code: 'custom', path: ['activeMainConversationId'], message: '已归档的对话不能作为当前对话' });
+    }
+  }
 });
 
 export const actionRequestSchema = z.object({
@@ -276,7 +307,7 @@ export type TaskBriefFromSchema = z.infer<typeof taskBriefSchema>;
 export type CreationRecordFromSchema = z.infer<typeof creationRecordSchema>;
 export type MainJobFromSchema = z.infer<typeof mainJobSchema>;
 export type MainApprovalFromSchema = z.infer<typeof mainApprovalSchema>;
-export type MainBotStateFromSchema = z.infer<typeof mainBotStateSchema>;
+export type MainConversationFromSchema = z.infer<typeof mainConversationSchema>;
 export type StudioDataFromSchema = z.infer<typeof studioDataSchema>;
 export type ActionRequestFromSchema = z.infer<typeof actionRequestSchema>;
 

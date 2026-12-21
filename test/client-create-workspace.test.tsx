@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import type { MainApproval, MainJob, StudioData } from '../src/shared/types';
-import { addCreation, uiBrief, uiSnapshot } from './client-support';
+import { addCreation, uiBrief, uiSnapshot, setUiMainConversation } from './client-support';
 import { TEST_REASONING_MODEL, TEST_TEXT_MODEL } from './deterministic-model';
 
 const ui = createClientPlugin(React);
@@ -17,7 +17,7 @@ function approval(over: Partial<MainApproval> = {}): MainApproval {
   return {
     id: 'approval_1', kind: 'execute', status: 'pending', title: '开始创作《上下文工程》',
     detail: 'Bot：大模型研究 · 平台：小红书图文', contentDigest: digest, createdAt: '2026-03-03T08:00:00.000Z',
-    jobId: 'job_brief', creationId: 'creation_1', ...over,
+    jobId: 'job_brief', creationId: 'creation_1', mainSessionId: 'main-session', ...over,
   };
 }
 
@@ -30,10 +30,9 @@ function job(over: Partial<MainJob> = {}): MainJob {
 
 function mainSnapshot(over: Partial<StudioData> = {}): StudioData {
   const snap = uiSnapshot();
-  snap.mainBot = {
+  setUiMainConversation(snap, {
     sessionId: 'main-session', agentPreset: 'main', model: { ...TEST_TEXT_MODEL },
-    createdAt: '2026-03-03T08:00:00.000Z', updatedAt: '2026-03-03T08:00:00.000Z',
-  };
+  });
   snap.jobs = [];
   snap.approvals = [];
   return { ...snap, ...over };
@@ -54,7 +53,8 @@ function actionFor(snapshot: StudioData): any {
     }
     if (type === 'main.start') return { snapshot, result: { sessionId: 'main-session' } };
     if (type === 'main.chat') {
-      return { snapshot, result: { sessionId: snapshot.mainBot?.sessionId ?? 'main-session', resumed: Boolean(snapshot.mainBot), attachmentCount: 0 } };
+      const active = snapshot.mainConversations.find(item => item.id === snapshot.activeMainConversationId);
+      return { snapshot, result: { sessionId: active?.sessionId ?? 'main-session', resumed: Boolean(active?.sessionId), attachmentCount: 0 } };
     }
     if (type === 'main.approval.decide') {
       return { snapshot, result: { status: payload.approved ? 'approved' : 'rejected', approvalId: payload.approvalId } };
@@ -162,7 +162,7 @@ describe('CreatePage composer-centric workspace', () => {
   });
 
   it('shows quiet empty states and keeps the one composer available without a main Bot session', () => {
-    const snapshot = mainSnapshot({ mainBot: null, jobs: [], approvals: [], creations: [] });
+    const snapshot = mainSnapshot({ mainConversations: [], activeMainConversationId: null, jobs: [], approvals: [], creations: [] });
     setup(snapshot);
 
     const modelTrigger = screen.getByRole('button', { name: '主 Bot 模型：跟随 DSH 默认模型' }) as HTMLButtonElement;
@@ -187,7 +187,7 @@ describe('CreatePage composer-centric workspace', () => {
 
   it('renders the retained main Bot conversation and opens the model modal from the chat header', async () => {
     const snapshot = mainSnapshot();
-    snapshot.mainBot!.model = { ...TEST_REASONING_MODEL };
+    snapshot.mainConversations[0].model = { ...TEST_REASONING_MODEL };
     const entries = [
       {
         type: 'event',

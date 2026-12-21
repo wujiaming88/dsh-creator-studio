@@ -84,13 +84,19 @@ export const creationDrafts = sqliteTable('creation_drafts', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const mainBot = sqliteTable('main_bot', {
-  id: integer('id').primaryKey(),
+export const mainConversations = sqliteTable('main_conversations', {
+  id: text('id').primaryKey(),
+  ordinal: integer('ordinal').notNull(),
+  title: text('title').notNull(),
+  titleEdited: integer('title_edited', { mode: 'boolean' }).notNull(),
+  active: integer('active', { mode: 'boolean' }).notNull(),
   sessionId: text('session_id').notNull(),
   agentPreset: text('agent_preset'),
   model: text('model', { mode: 'json' }).$type<TextModelSelection | null>(),
+  archivedAt: text('archived_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+  lastActiveAt: text('last_active_at').notNull(),
 });
 
 export const mainJobs = sqliteTable('main_jobs', {
@@ -125,10 +131,11 @@ export const mainApprovals = sqliteTable('main_approvals', {
   contentDigest: text('content_digest').notNull(),
   createdAt: text('created_at').notNull(),
   decidedAt: text('decided_at'),
+  mainSessionId: text('main_session_id').notNull(),
   creationId: text('creation_id'),
   skillId: text('skill_id'),
   jobId: text('job_id'),
 });
 
 /** Only Drizzle-owned Studio state lives here. MemOS owns its own database. */
-export const studioSchema = { bots, skills, channels, creations, creationDrafts, mainBot, mainJobs, mainApprovals };
+export const studioSchema = { bots, skills, channels, creations, creationDrafts, mainConversations, mainJobs, mainApprovals };

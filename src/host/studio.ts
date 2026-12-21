@@ -11,7 +11,7 @@ import type {
   CreationRecord,
   ExecutionCatalog,
   MainApproval,
-  MainBotState,
+  MainConversation,
   MainJob,
   RoleProfile,
   Skill,
@@ -176,7 +176,7 @@ export class StudioEngine {
   private readonly execution: ExecutionBridge | null;
   private readonly attachmentStore: AttachmentBridge | null;
   private database: StudioDatabase | null = null;
-  private notices: string[] = [];
+  private notices: Array<{ text: string; mainSessionId: string }> = [];
   private readonly watchGeneration = new Map<string, number>();
   private readonly background = new Set<Promise<void>>();
   private data: StudioData | null = null;
@@ -281,6 +281,16 @@ export class StudioEngine {
       ...clone(data),
       executionCatalog: await this.executionCatalog(),
     };
+    // The persisted draft tray can hold pending attachments from several
+    // conversations; each snapshot exposes only the active conversation's tray.
+    if (view.creationDraft) {
+      const visible = view.creationDraft.attachments.filter(
+        attachment => (attachment.conversationId ?? null) === (view.activeMainConversationId ?? null),
+      );
+      if (visible.length !== view.creationDraft.attachments.length) {
+        view.creationDraft = { ...view.creationDraft, attachments: visible };
+      }
+    }
     if (Object.keys(artifacts).length) view.artifacts = artifacts;
     return view;
   }
@@ -340,21 +350,25 @@ export class StudioEngine {
       const notices = this.notices;
       this.notices = [];
       const snapshot = await this.view(next);
-      for (const text of notices) await this.deliverMainNotice(text);
+      for (const notice of notices) await this.deliverMainNotice(next, notice);
       return { snapshot, result: result === undefined ? null : result };
     });
   }
 
-  private notifyMain(text: string): void {
-    if (!this.data?.mainBot) return;
-    this.notices.push(text);
+  /**
+   * Queue a main-Bot event for the conversation that owns the task. Notices
+   * never drift to whichever conversation happens to be active in the UI.
+   */
+  private notifyMain(text: string, mainSessionId: string): void {
+    this.notices.push({ text, mainSessionId });
   }
 
-  private async deliverMainNotice(text: string): Promise<void> {
-    const sessionId = this.data?.mainBot?.sessionId;
-    if (!sessionId || typeof this.agentSessions?.followup !== 'function') return;
+  private async deliverMainNotice(data: StudioData, notice: { text: string; mainSessionId: string }): Promise<void> {
+    const conversation = data.mainConversations.find(item => item.sessionId === notice.mainSessionId);
+    if (!conversation || conversation.archivedAt) return;
+    if (typeof this.agentSessions?.followup !== 'function') return;
     try {
-      await this.agentSessions.followup(sessionId, `[雕龙阁任务事件] ${text}`);
+      await this.agentSessions.followup(conversation.sessionId, `[雕龙阁任务事件] ${notice.text}`);
     } catch {
       // The job record is authoritative; a missed live notice is visible in snapshot.
     }
@@ -436,6 +450,18 @@ export class StudioEngine {
         return this.mainChat(data, payload);
       case 'main.model.save':
         return this.saveMainModel(data, payload);
+      case 'main.conversation.create':
+        return this.createMainConversationAction(data);
+      case 'main.conversation.select':
+        return this.selectMainConversation(data, payload);
+      case 'main.conversation.rename':
+        return this.renameMainConversation(data, payload);
+      case 'main.conversation.archive':
+        return this.archiveMainConversation(data, payload);
+      case 'main.conversation.restore':
+        return this.restoreMainConversation(data, payload);
+      case 'main.conversation.delete':
+        return this.deleteMainConversation(data, payload);
       case 'main.task.start':
         return this.mainTaskStart(data, payload);
       case 'main.task.revise':
@@ -497,7 +523,15 @@ export class StudioEngine {
   }
 
   private clearDraft(data: StudioData): unknown {
-    data.creationDraft = null;
+    const draft = data.creationDraft;
+    if (!draft) return { cleared: true };
+    const activeId = data.activeMainConversationId;
+    const attachments = draft.attachments.filter(
+      attachment => Boolean(attachment.conversationId) && attachment.conversationId !== activeId,
+    );
+    data.creationDraft = attachments.length
+      ? { ...draft, idea: '', roleId: null, channelIds: [], attachments }
+      : null;
     return { cleared: true };
   }
 
@@ -520,7 +554,10 @@ export class StudioEngine {
     if (bytes.length > MAX_ATTACHMENT_BYTES) {
       throw new StudioError(`附件「${name}」超过单个 ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB 上限。`, 'VALIDATION_ERROR');
     }
-    const existingCount = data.creationDraft?.attachments.length ?? 0;
+    const conversationId = data.activeMainConversationId ?? undefined;
+    const existingCount = data.creationDraft?.attachments.filter(
+      attachment => (attachment.conversationId ?? null) === (conversationId ?? null),
+    ).length ?? 0;
     if (existingCount >= MAX_CREATION_ATTACHMENTS) {
       throw new StudioError(`每次创作最多添加 ${MAX_CREATION_ATTACHMENTS} 个附件。`, 'VALIDATION_ERROR');
     }
@@ -536,6 +573,7 @@ export class StudioEngine {
           mediaType: ref.mediaType,
           uploadBytes: bytes.length,
           createdAt: now,
+          ...(conversationId ? { conversationId } : {}),
           image: clone(ref),
         };
       } else {
@@ -547,6 +585,7 @@ export class StudioEngine {
           mediaType,
           uploadBytes: bytes.length,
           createdAt: now,
+          ...(conversationId ? { conversationId } : {}),
           file: clone(ref),
         };
       }
@@ -572,6 +611,9 @@ export class StudioEngine {
     const draft = data.creationDraft;
     const attachment = draft?.attachments.find(item => item.id === id);
     if (!draft || !attachment) throw new StudioError('找不到这个附件，请刷新后重试。', 'NOT_FOUND');
+    if ((attachment.conversationId ?? null) !== (data.activeMainConversationId ?? null)) {
+      throw new StudioError('这个附件属于其他对话，请切换回原对话后移除。', 'NOT_FOUND');
+    }
     draft.attachments = draft.attachments.filter(item => item.id !== id);
     draft.updatedAt = this.now();
     if (!draft.idea.trim() && !draft.attachments.length) data.creationDraft = null;
@@ -651,17 +693,27 @@ export class StudioEngine {
   private reuseCreation(data: StudioData, payload: Record<string, unknown>): unknown {
     const creation = this.creationRecord(data, payload);
     const current = data.creationDraft;
-    if (current && (current.idea.trim() || current.attachments.length)) {
+    const activeId = data.activeMainConversationId;
+    const ownAttachments = (current?.attachments ?? []).filter(
+      attachment => (attachment.conversationId ?? null) === (activeId ?? null),
+    );
+    if (current && (current.idea.trim() || ownAttachments.length)) {
       throw new StudioError('已有草稿，请先清空或开始创作，再复用这条记录。', 'INVALID_STATE');
     }
     const now = this.now();
     const roleId = data.roles.some(role => role.id === creation.roleId) ? creation.roleId : null;
     const channelIds = creation.channelIds.filter(id => data.channels.some(channel => channel.id === id));
+    const otherAttachments = (current?.attachments ?? []).filter(
+      attachment => Boolean(attachment.conversationId) && attachment.conversationId !== activeId,
+    );
+    const reusedAttachments = clone(creation.attachments ?? []).map(attachment => (
+      activeId ? { ...attachment, conversationId: activeId } : attachment
+    ));
     const draft: CreationDraft = {
       idea: creation.idea,
       roleId,
       channelIds,
-      attachments: clone(creation.attachments ?? []),
+      attachments: [...otherAttachments, ...reusedAttachments],
       createdAt: now,
       updatedAt: now,
     };
@@ -773,7 +825,7 @@ export class StudioEngine {
     this.supersedePendingPublish(data, skill.id, now);
     if (!fromMainApproval) {
       const job = data.jobs.find(item => item.skillId === skill.id && (item.kind === 'skill_authoring' || item.kind === 'skill_iteration'));
-      if (job) this.notifyMain(`用户已在 Skill 页面直接发布 Skill「${skill.name}」为稳定 v${nextVersion}。请知悉，不需要再请求确认。`);
+      if (job) this.notifyMain(`用户已在 Skill 页面直接发布 Skill「${skill.name}」为稳定 v${nextVersion}。请知悉，不需要再请求确认。`, job.mainSessionId);
     }
     return { skillId: skill.id, version: nextVersion };
   }
@@ -1064,9 +1116,12 @@ export class StudioEngine {
     };
   }
 
-  /** Resolve the composer attachment pool; omitted ids inherit every pending attachment. */
-  private draftAttachments(data: StudioData, value: unknown): CreationAttachment[] {
-    const pool = data.creationDraft?.attachments ?? [];
+  /** Resolve the attachment pool; main-Bot calls only see their own conversation's tray. */
+  private draftAttachments(data: StudioData, value: unknown, conversationId?: string): CreationAttachment[] {
+    const all = data.creationDraft?.attachments ?? [];
+    const pool = conversationId
+      ? all.filter(attachment => attachment.conversationId === conversationId)
+      : all;
     const ids = value === undefined
       ? pool.map(attachment => attachment.id)
       : [...new Set(asStringArray(value))];
@@ -1078,7 +1133,7 @@ export class StudioEngine {
   }
 
   /** Stage one: start a native DSH task-brief session from the user's idea. */
-  private async startBrief(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+  private async startBrief(data: StudioData, payload: Record<string, unknown>, ownerConversationId?: string): Promise<unknown> {
     const idea = clip(requiredText(payload.idea, '创作想法'), 8000);
     const roleId = requiredText(payload.roleId, 'Bot');
     const role = data.roles.find(item => item.id === roleId);
@@ -1090,7 +1145,7 @@ export class StudioEngine {
       if (!channel) throw new StudioError('选择的平台不存在，请刷新后重试。', 'VALIDATION_ERROR');
       return channel;
     });
-    const attachments = this.draftAttachments(data, payload.attachmentIds);
+    const attachments = this.draftAttachments(data, payload.attachmentIds, ownerConversationId);
     const sessions = this.sessionBridge();
     let result: { sessionId: string; agentPreset: string | null };
     try {
@@ -1124,7 +1179,8 @@ export class StudioEngine {
     };
     data.creations.unshift(creation);
     data.creations = data.creations.slice(0, MAX_CREATIONS);
-    data.creationDraft = null;
+    if (ownerConversationId) this.consumeConversationDraft(data, ownerConversationId);
+    else data.creationDraft = null;
     return { creationId: creation.id, sessionId: creation.briefSessionId };
   }
 
@@ -1207,12 +1263,209 @@ export class StudioEngine {
     }
   }
 
+  private activeMainConversation(data: StudioData): MainConversation | undefined {
+    if (!data.activeMainConversationId) return undefined;
+    return data.mainConversations.find(item => item.id === data.activeMainConversationId && !item.archivedAt);
+  }
+
+  private mainConversation(data: StudioData, id: unknown): MainConversation {
+    const value = requiredText(id, '对话 ID');
+    const conversation = data.mainConversations.find(item => item.id === value);
+    if (!conversation) throw new StudioError('找不到这段主 Bot 对话，请刷新后重试。', 'NOT_FOUND');
+    return conversation;
+  }
+
+  private conversationByMainSession(data: StudioData, sessionId: string): MainConversation | undefined {
+    return data.mainConversations.find(item => item.sessionId === sessionId);
+  }
+
+  private conversationForAttachments(data: StudioData, conversationId: string): CreationAttachment[] {
+    return (data.creationDraft?.attachments ?? []).filter(
+      attachment => (attachment.conversationId ?? null) === conversationId,
+    );
+  }
+
+  private adoptUnownedAttachments(data: StudioData, conversationId: string): void {
+    const draft = data.creationDraft;
+    if (!draft) return;
+    let changed = false;
+    for (const attachment of draft.attachments) {
+      if (!attachment.conversationId) {
+        attachment.conversationId = conversationId;
+        changed = true;
+      }
+    }
+    if (changed) draft.updatedAt = this.now();
+  }
+
+  /** Remove only this conversation's pending attachments and legacy draft text. */
+  private consumeConversationDraft(data: StudioData, conversationId: string): void {
+    const draft = data.creationDraft;
+    if (!draft) return;
+    const remaining = draft.attachments.filter(
+      attachment => (attachment.conversationId ?? null) !== conversationId,
+    );
+    if (!draft.idea.trim() && !remaining.length) {
+      data.creationDraft = null;
+      return;
+    }
+    data.creationDraft = { ...draft, idea: '', roleId: null, channelIds: [], attachments: remaining };
+  }
+
+  private nextConversationTitle(text: string): string {
+    return clip(text.replace(/\s+/g, ' ').trim() || '新对话', 32);
+  }
+
+  private createMainConversation(
+    data: StudioData,
+    options: { title?: string; inheritModelFrom?: MainConversation | null; sessionId?: string; agentPreset?: string | null; model?: TextModelSelection | null } = {},
+  ): MainConversation {
+    const now = this.now();
+    const hasExplicitModel = Object.prototype.hasOwnProperty.call(options, 'model');
+    const conversation: MainConversation = {
+      id: this.makeId('conversation'),
+      title: options.title ?? '新对话',
+      titleEdited: false,
+      sessionId: options.sessionId ?? '',
+      agentPreset: options.agentPreset ?? null,
+      model: hasExplicitModel ? (options.model ?? null) : (options.inheritModelFrom?.model ?? null),
+      createdAt: now,
+      updatedAt: now,
+      lastActiveAt: now,
+    };
+    data.mainConversations.unshift(conversation);
+    data.activeMainConversationId = conversation.id;
+    return conversation;
+  }
+
+  private ensureActiveConversation(data: StudioData): MainConversation {
+    const active = this.activeMainConversation(data);
+    if (active) return active;
+    return this.createMainConversation(data);
+  }
+
+  private conversationHasJobs(data: StudioData, conversation: MainConversation): boolean {
+    return Boolean(conversation.sessionId) && data.jobs.some(job => job.mainSessionId === conversation.sessionId);
+  }
+
+  private approvalBelongsToConversation(data: StudioData, approval: MainApproval, conversation: MainConversation): boolean {
+    return Boolean(conversation.sessionId) && approval.mainSessionId === conversation.sessionId;
+  }
+
+  private conversationHasActiveWork(data: StudioData, conversation: MainConversation): boolean {
+    if (conversation.sessionId && data.jobs.some(
+      job => job.mainSessionId === conversation.sessionId
+        && job.status === 'running',
+    )) return true;
+    return data.approvals.some(
+      approval => approval.status === 'pending' && this.approvalBelongsToConversation(data, approval, conversation),
+    );
+  }
+
+  private fallbackActiveConversation(data: StudioData): string | null {
+    const candidates = data.mainConversations
+      .filter(item => !item.archivedAt)
+      .sort((left, right) => right.lastActiveAt.localeCompare(left.lastActiveAt) || right.updatedAt.localeCompare(left.updatedAt));
+    return candidates[0]?.id ?? null;
+  }
+
+  private requireConversation(data: StudioData, payload: Record<string, unknown>): MainConversation {
+    return this.mainConversation(data, payload.conversationId);
+  }
+
   private assertMainCaller(data: StudioData, value: unknown): string {
     const sessionId = requiredText(value, '主 Bot 会话');
-    if (!data.mainBot || data.mainBot.sessionId !== sessionId) {
+    const conversation = this.conversationByMainSession(data, sessionId);
+    if (!conversation || conversation.archivedAt) {
       throw new StudioError('只有当前雕龙阁主 Bot 会话可以执行这个操作。', 'FORBIDDEN');
     }
     return sessionId;
+  }
+
+  private createMainConversationAction(data: StudioData): unknown {
+    const active = this.activeMainConversation(data);
+    if (active && !active.sessionId && !this.conversationHasJobs(data, active)) {
+      return { conversationId: active.id, created: false };
+    }
+    const created = this.createMainConversation(data, { inheritModelFrom: active ?? null });
+    return { conversationId: created.id, created: true };
+  }
+
+  private selectMainConversation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const conversation = this.requireConversation(data, payload);
+    if (conversation.archivedAt) {
+      throw new StudioError('这段主 Bot 对话已归档，请先恢复后再打开。', 'INVALID_STATE');
+    }
+    data.activeMainConversationId = conversation.id;
+    this.adoptUnownedAttachments(data, conversation.id);
+    conversation.lastActiveAt = this.now();
+    return { conversationId: conversation.id };
+  }
+
+  private renameMainConversation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const conversation = this.requireConversation(data, payload);
+    const title = clip(requiredText(payload.title, '对话标题').replace(/\s+/g, ' '), 60);
+    const now = this.now();
+    conversation.title = title;
+    conversation.titleEdited = true;
+    conversation.updatedAt = now;
+    conversation.lastActiveAt = now;
+    return { conversationId: conversation.id, title };
+  }
+
+  private archiveMainConversation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const conversation = this.requireConversation(data, payload);
+    if (conversation.archivedAt) {
+      return { conversationId: conversation.id, archivedAt: conversation.archivedAt };
+    }
+    if (this.conversationHasActiveWork(data, conversation)) {
+      throw new StudioError('这段对话还有进行中的任务或待确认事项，处理后再归档。', 'INVALID_STATE');
+    }
+    const now = this.now();
+    conversation.archivedAt = now;
+    conversation.updatedAt = now;
+    if (data.activeMainConversationId === conversation.id) {
+      data.activeMainConversationId = this.fallbackActiveConversation(data);
+    }
+    return {
+      conversationId: conversation.id,
+      archivedAt: now,
+      activeConversationId: data.activeMainConversationId,
+    };
+  }
+
+  private restoreMainConversation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const conversation = this.requireConversation(data, payload);
+    if (conversation.archivedAt) {
+      delete conversation.archivedAt;
+      conversation.updatedAt = this.now();
+    }
+    return { conversationId: conversation.id };
+  }
+
+  private deleteMainConversation(data: StudioData, payload: Record<string, unknown>): unknown {
+    const conversation = this.requireConversation(data, payload);
+    if (conversation.sessionId && !conversation.archivedAt) {
+      throw new StudioError('请先归档这段对话，再删除。', 'INVALID_STATE');
+    }
+    if (this.conversationHasJobs(data, conversation)
+      || data.approvals.some(approval => this.approvalBelongsToConversation(data, approval, conversation))) {
+      throw new StudioError('这段对话已有任务记录，只能归档，不能删除。', 'INVALID_STATE');
+    }
+    const wasActive = data.activeMainConversationId === conversation.id;
+    data.mainConversations = data.mainConversations.filter(item => item.id !== conversation.id);
+    if (data.creationDraft) {
+      const attachments = data.creationDraft.attachments.filter(
+        attachment => (attachment.conversationId ?? null) !== conversation.id,
+      );
+      if (attachments.length || data.creationDraft.idea.trim()) {
+        data.creationDraft = { ...data.creationDraft, attachments };
+      } else {
+        data.creationDraft = null;
+      }
+    }
+    if (wasActive) data.activeMainConversationId = this.fallbackActiveConversation(data);
+    return { conversationId: conversation.id, deleted: true };
   }
 
   private trimMainRecords(data: StudioData): void {
@@ -1243,7 +1496,8 @@ export class StudioEngine {
     if (typeof sessions.launchMain !== 'function') {
       throw new StudioError('当前 DSH 不支持主 Bot 会话。', 'MODEL_UNAVAILABLE');
     }
-    const selected = data.mainBot?.model ?? null;
+    const conversation = this.ensureActiveConversation(data);
+    const selected = conversation.model ?? null;
     const route = selected ? {
       provider: selected.provider,
       model: selected.model,
@@ -1253,16 +1507,17 @@ export class StudioEngine {
     const greeting = initial?.text ?? buildMainGreeting();
     const attachments = initial?.attachments?.length ? initial.attachments : undefined;
     let result: { sessionId: string; agentPreset: string | null; resumed: boolean };
-    // A mainBot row may exist before any DSH session: it only carries the
-    // model preference chosen in the composer before the first message.
-    const hadSession = Boolean(data.mainBot?.sessionId);
+    // A conversation may exist before any DSH session: it only carries the
+    // title and model preference chosen before the first message.
+    const hadSession = Boolean(conversation.sessionId);
+    const previousSessionId = conversation.sessionId;
     let replacement = false;
     try {
-      if (hadSession && data.mainBot) {
+      if (hadSession) {
         try {
           result = await sessions.launchMain({
             ...route,
-            sessionId: data.mainBot.sessionId,
+            sessionId: conversation.sessionId,
             systemText,
             greeting,
             ...(attachments ? { attachments } : {}),
@@ -1283,26 +1538,32 @@ export class StudioEngine {
       throw new StudioError(`启动主 Bot 失败：${(error as Error).message}`, 'MODEL_ERROR');
     }
     const now = this.now();
-    if (hadSession && data.mainBot && !replacement) {
-      data.mainBot.sessionId = result.sessionId;
-      data.mainBot.agentPreset = result.agentPreset;
-      data.mainBot.updatedAt = now;
-    } else {
-      data.mainBot = {
-        sessionId: result.sessionId,
-        agentPreset: result.agentPreset,
-        model: data.mainBot?.model ?? null,
-        createdAt: now,
-        updatedAt: now,
-      };
+    conversation.sessionId = result.sessionId;
+    conversation.agentPreset = result.agentPreset;
+    conversation.updatedAt = now;
+    conversation.lastActiveAt = now;
+    // Replacing a failed resume gives the same Studio conversation a fresh
+    // DSH session. Tasks keep belonging to this conversation, not the dead id.
+    if (previousSessionId && previousSessionId !== result.sessionId) {
+      for (const job of data.jobs) {
+        if (job.mainSessionId === previousSessionId) {
+          job.mainSessionId = result.sessionId;
+          job.updatedAt = now;
+        }
+      }
+      for (const approval of data.approvals) {
+        if (approval.mainSessionId === previousSessionId) approval.mainSessionId = result.sessionId;
+      }
     }
-    return { sessionId: data.mainBot.sessionId, resumed: hadSession && !replacement, replaced: hadSession && replacement };
+    return { sessionId: conversation.sessionId, resumed: hadSession && !replacement, replaced: hadSession && replacement };
   }
 
-  /** Send the user's composer message to the one persistent main Bot session. */
+  /** Send the user's composer message to the active persistent main Bot session. */
   private async mainChat(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const text = clip(requiredText(payload.text, '消息'), 8000);
-    const attachments = this.draftAttachments(data, payload.attachmentIds);
+    const conversation = this.ensureActiveConversation(data);
+    this.adoptUnownedAttachments(data, conversation.id);
+    const attachments = this.draftAttachments(data, payload.attachmentIds, conversation.id);
     const sessions = this.sessionBridge();
     if (typeof sessions.followup !== 'function') {
       throw new StudioError('当前 DSH 不支持向主 Bot 发送消息。', 'MODEL_UNAVAILABLE');
@@ -1323,6 +1584,14 @@ export class StudioEngine {
         throw new StudioError('主 Bot 会话暂时无法接收消息，请稍后重试。', 'MODEL_UNAVAILABLE');
       }
     }
+    // Only the first user message names an untitled conversation. A manual
+    // rename is never overwritten; later messages keep the first title.
+    if (!conversation.titleEdited && conversation.title === '新对话') {
+      conversation.title = this.nextConversationTitle(text);
+    }
+    const now = this.now();
+    conversation.updatedAt = now;
+    conversation.lastActiveAt = now;
     // The draft is now only the pending-attachment tray. Text and fields belong
     // to the sent chat message; attachments stay available to the next brief.
     if (data.creationDraft) {
@@ -1337,23 +1606,17 @@ export class StudioEngine {
     if (!Object.prototype.hasOwnProperty.call(payload, 'model')) throw new StudioError('缺少主 Bot 模型配置。', 'VALIDATION_ERROR');
     const model = parseRoleModel(payload.model);
     const now = this.now();
-    if (!data.mainBot) {
+    let conversation = this.activeMainConversation(data);
+    if (!conversation) {
       if (!model) return { model: null, applied: false };
-      data.mainBot = {
-        sessionId: '',
-        agentPreset: null,
-        model,
-        createdAt: now,
-        updatedAt: now,
-      };
-      return { model: clone(model), applied: false };
+      conversation = this.createMainConversation(data, { model });
     }
-    data.mainBot.model = model;
-    data.mainBot.updatedAt = now;
+    conversation.model = model;
+    conversation.updatedAt = now;
     let applied = false;
-    if (model && data.mainBot.sessionId && typeof this.agentSessions?.selectModel === 'function') {
+    if (model && conversation.sessionId && typeof this.agentSessions?.selectModel === 'function') {
       try {
-        applied = await this.agentSessions.selectModel(data.mainBot.sessionId, {
+        applied = await this.agentSessions.selectModel(conversation.sessionId, {
           provider: model.provider,
           model: model.model,
           ...(model.reasoningEffort ? { reasoningEffort: model.reasoningEffort } : {}),
@@ -1367,12 +1630,13 @@ export class StudioEngine {
 
   private async mainTaskStart(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
+    const callerConversation = this.conversationByMainSession(data, mainSessionId);
     const result = await this.startBrief(data, {
       idea: payload.idea,
       roleId: payload.roleId,
       channelIds: payload.channelIds,
       attachmentIds: payload.attachmentIds,
-    }) as { creationId: string; sessionId: string };
+    }, callerConversation?.id) as { creationId: string; sessionId: string };
     const creation = data.creations.find(item => item.id === result.creationId);
     if (!creation) throw new StudioError('找不到刚创建的任务。', 'CORRUPT_STATE');
     const now = this.now();
@@ -1398,13 +1662,13 @@ export class StudioEngine {
   }
 
   private async mainTaskRevise(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
-    this.assertMainCaller(data, payload.mainSessionId);
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
     const creationId = requiredText(payload.creationId, '创作 ID');
     const creation = data.creations.find(item => item.id === creationId);
     if (!creation) throw new StudioError('找不到这次创作，请刷新后重试。', 'NOT_FOUND');
     if (creation.executionSessionId) throw new StudioError('这次创作已经启动执行，不能再修改任务书。', 'INVALID_STATE');
     const job = data.jobs.find(item => item.kind === 'brief' && item.creationId === creation.id);
-    if (!job) throw new StudioError('这个创作不是主 Bot 发起的任务。', 'NOT_FOUND');
+    if (!job || job.mainSessionId !== mainSessionId) throw new StudioError('这个创作不是主 Bot 发起的任务。', 'NOT_FOUND');
     const message = clip(requiredText(payload.message, '修改意见'), 8000);
     if (typeof this.agentSessions?.followup !== 'function') {
       throw new StudioError('当前 DSH 会话桥不支持发送消息。', 'MODEL_UNAVAILABLE');
@@ -1435,14 +1699,27 @@ export class StudioEngine {
   }
 
   private mainJobStatus(data: StudioData, payload: Record<string, unknown>): unknown {
-    if (payload.mainSessionId !== undefined) this.assertMainCaller(data, payload.mainSessionId);
+    const callerSessionId = payload.mainSessionId !== undefined ? this.assertMainCaller(data, payload.mainSessionId) : undefined;
+    const callerConversation = callerSessionId ? this.conversationByMainSession(data, callerSessionId) : undefined;
     const jobId = asText(payload.jobId).trim();
     if (jobId) {
       const job = data.jobs.find(item => item.id === jobId);
-      if (!job) throw new StudioError('找不到这个主 Bot 任务，请刷新后重试。', 'NOT_FOUND');
+      if (!job || (callerSessionId && job.mainSessionId !== callerSessionId)) {
+        throw new StudioError('找不到这个主 Bot 任务，请刷新后重试。', 'NOT_FOUND');
+      }
       return { job: clone(job) };
     }
-    return { jobs: clone(data.jobs), approvals: clone(data.approvals) };
+    const jobs = callerSessionId ? data.jobs.filter(job => job.mainSessionId === callerSessionId) : data.jobs;
+    const approvals = callerSessionId
+      ? data.approvals.filter(approval => approval.mainSessionId === callerSessionId)
+      : data.approvals;
+    return {
+      jobs: clone(jobs),
+      approvals: clone(approvals),
+      ...(callerConversation ? {
+        pendingAttachments: clone(this.conversationForAttachments(data, callerConversation.id)),
+      } : {}),
+    };
   }
 
   private async mainWorkerEvent(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
@@ -1459,7 +1736,7 @@ export class StudioEngine {
       job.error = message;
       job.lastEvent = message;
       job.updatedAt = now;
-      this.notifyMain(`任务「${job.title}」的工作会话失败：${message} 请向用户说明，并询问是否重试或调整。`);
+      this.notifyMain(`任务「${job.title}」的工作会话失败：${message} 请向用户说明，并询问是否重试或调整。`, job.mainSessionId);
       return { jobId: job.id, status: job.status };
     }
     const text = clip(asText(event.text).trim(), 800);
@@ -1467,7 +1744,7 @@ export class StudioEngine {
     job.updatedAt = now;
     job.lastEvent = text || '工作会话本轮已停下，等待你的回复。';
     job.summary = text || '工作会话本轮已停下，等待你的回复。';
-    this.notifyMain(`任务「${job.title}」的工作会话本轮已停下${text ? `：${text}` : '，正在等待你的回复'}。若它在向用户确认或提问，请转达用户；收到用户回答后，用对应的主 Bot 工具继续发送。`);
+    this.notifyMain(`任务「${job.title}」的工作会话本轮已停下${text ? `：${text}` : '，正在等待你的回复'}。若它在向用户确认或提问，请转达用户；收到用户回答后，用对应的主 Bot 工具继续发送。`, job.mainSessionId);
     return { jobId: job.id, status: job.status };
   }
 
@@ -1504,13 +1781,13 @@ export class StudioEngine {
   }
 
   private async mainSkillFollowup(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
-    this.assertMainCaller(data, payload.mainSessionId);
+    const mainSessionId = this.assertMainCaller(data, payload.mainSessionId);
     const jobId = asText(payload.jobId).trim();
     const skillId = asText(payload.skillId).trim();
     let job: MainJob | undefined;
     if (jobId) job = data.jobs.find(item => item.id === jobId);
     else if (skillId) job = data.jobs.find(item => item.skillId === skillId && (item.kind === 'skill_authoring' || item.kind === 'skill_iteration'));
-    if (!job) throw new StudioError('找不到这个 Skill 工作会话，请刷新后重试。', 'NOT_FOUND');
+    if (!job || job.mainSessionId !== mainSessionId) throw new StudioError('找不到这个 Skill 工作会话，请刷新后重试。', 'NOT_FOUND');
     if (job.kind !== 'skill_authoring' && job.kind !== 'skill_iteration') throw new StudioError('这个任务不是 Skill 工作会话。', 'INVALID_STATE');
     if (!job.workerSessionId) throw new StudioError('这个 Skill 任务没有可用的工作会话。', 'INVALID_STATE');
     const message = clip(requiredText(payload.message, '修改意见'), 8000);
@@ -1596,7 +1873,7 @@ export class StudioEngine {
     job.completedAt = now;
     job.updatedAt = now;
     delete job.error;
-    this.notifyMain(`Skill「${job.skillName ?? ''}」的 A/B 已完成：${conclusion || '已生成对比结果'}。结果已保存在任务里，没有写回 Skill。请向用户汇报结论，并询问是否继续修改草稿或发布。`);
+    this.notifyMain(`Skill「${job.skillName ?? ''}」的 A/B 已完成：${conclusion || '已生成对比结果'}。结果已保存在任务里，没有写回 Skill。请向用户汇报结论，并询问是否继续修改草稿或发布。`, job.mainSessionId);
     return { jobId: job.id, status: job.status };
   }
 
@@ -1609,12 +1886,12 @@ export class StudioEngine {
     job.status = 'failed';
     job.error = message;
     job.updatedAt = now;
-    this.notifyMain(`Skill「${job.skillName ?? ''}」的 A/B 失败：${message} 没有写回 Skill；请向用户说明并询问是否重试。`);
+    this.notifyMain(`Skill「${job.skillName ?? ''}」的 A/B 失败：${message} 没有写回 Skill；请向用户说明并询问是否重试。`, job.mainSessionId);
     return { jobId: job.id, status: job.status };
   }
 
   private mainRequestPublish(data: StudioData, payload: Record<string, unknown>): unknown {
-    this.assertMainCaller(data, payload.mainSessionId);
+    const callerMainSessionId = this.assertMainCaller(data, payload.mainSessionId);
     const skill = this.skill(data, payload);
     const stable = skill.versions.find(version => version.version === skill.stableVersion);
     if (!stable) throw new StudioError('Skill 的稳定版本记录缺失，无法发布。', 'CORRUPT_STATE');
@@ -1630,8 +1907,9 @@ export class StudioEngine {
       }
     }
     const requestedJobId = asText(payload.jobId).trim();
-    const related = (requestedJobId ? data.jobs.find(job => job.id === requestedJobId) : undefined)
-      ?? data.jobs.find(job => job.skillId === skill.id && (job.kind === 'skill_authoring' || job.kind === 'skill_iteration'));
+    const related = (requestedJobId ? data.jobs.find(job => job.id === requestedJobId && job.mainSessionId === callerMainSessionId) : undefined)
+      ?? data.jobs.find(job => job.mainSessionId === callerMainSessionId && job.skillId === skill.id
+        && (job.kind === 'skill_authoring' || job.kind === 'skill_iteration'));
     const approval: MainApproval = {
       id: this.makeId('approval'),
       kind: 'publish',
@@ -1640,6 +1918,7 @@ export class StudioEngine {
       detail: `将草稿发布为稳定版本（当前 stable v${skill.stableVersion}）。`,
       contentDigest: skillDraftDigest(skill),
       createdAt: now,
+      mainSessionId: callerMainSessionId,
       skillId: skill.id,
       ...(related ? { jobId: related.id } : {}),
     };
@@ -1655,6 +1934,7 @@ export class StudioEngine {
     if (approval.status !== 'pending') throw new StudioError('这张确认卡已经处理，请刷新页面。', 'INVALID_STATE');
     if (typeof payload.approved !== 'boolean') throw new StudioError('请明确批准或拒绝这张确认卡。', 'VALIDATION_ERROR');
     const now = this.now();
+    const approvalTarget = approval.mainSessionId;
     if (!payload.approved) {
       approval.status = 'rejected';
       approval.decidedAt = now;
@@ -1666,7 +1946,7 @@ export class StudioEngine {
           job.summary = '用户暂未确认执行；任务书仍可继续修改。';
         }
       }
-      this.notifyMain(`用户拒绝了确认卡「${approval.title}」。没有执行下一步；任务书或草稿仍然保留，可以根据用户后续意见继续调整。`);
+      this.notifyMain(`用户拒绝了确认卡「${approval.title}」。没有执行下一步；任务书或草稿仍然保留，可以根据用户后续意见继续调整。`, approvalTarget);
       return { approvalId: approval.id, status: approval.status };
     }
     if (approval.kind === 'execute') {
@@ -1676,7 +1956,7 @@ export class StudioEngine {
       if (briefDigest(creation) !== approval.contentDigest) {
         approval.status = 'superseded';
         approval.decidedAt = now;
-        this.notifyMain(`确认卡「${approval.title}」对应的任务书已经变化，旧卡已失效，未启动执行。请让用户查看最新任务书并重新确认。`);
+        this.notifyMain(`确认卡「${approval.title}」对应的任务书已经变化，旧卡已失效，未启动执行。请让用户查看最新任务书并重新确认。`, approvalTarget);
         return { approvalId: approval.id, status: approval.status, stale: true };
       }
       approval.status = 'approved';
@@ -1692,13 +1972,13 @@ export class StudioEngine {
     if (skillDraftDigest(skill) !== approval.contentDigest) {
       approval.status = 'superseded';
       approval.decidedAt = now;
-      this.notifyMain(`确认卡「${approval.title}」对应的 Skill 草稿已经变化，旧卡已失效，未发布。请让用户查看最新草稿并重新确认。`);
+      this.notifyMain(`确认卡「${approval.title}」对应的 Skill 草稿已经变化，旧卡已失效，未发布。请让用户查看最新草稿并重新确认。`, approvalTarget);
       return { approvalId: approval.id, status: approval.status, stale: true };
     }
     approval.status = 'approved';
     approval.decidedAt = now;
     const published = this.publishSkill(data, { skillId: skill.id }, true) as { version: number };
-    this.notifyMain(`用户已确认发布 Skill「${skill.name}」，现已是稳定版 v${published.version}。请告诉用户；如需要，可以回顾这次改动。`);
+    this.notifyMain(`用户已确认发布 Skill「${skill.name}」，现已是稳定版 v${published.version}。请告诉用户；如需要，可以回顾这次改动。`, approvalTarget);
     return { approvalId: approval.id, status: approval.status, skillId: skill.id, version: published.version };
   }
 
@@ -1724,12 +2004,13 @@ export class StudioEngine {
       detail: `Bot：${creation.roleName} · 平台：${creation.channelNames.join('、')}`,
       contentDigest: briefDigest(creation),
       createdAt: now,
+      mainSessionId: job.mainSessionId,
       creationId: creation.id,
       jobId: job.id,
     };
     data.approvals.unshift(approval);
     this.trimMainRecords(data);
-    this.notifyMain(`任务书《${title}》已保存，等待用户在雕龙阁创作页确认开始创作。请提醒用户确认；用户点击前不要启动执行。`);
+    this.notifyMain(`任务书《${title}》已保存，等待用户在雕龙阁创作页确认开始创作。请提醒用户确认；用户点击前不要启动执行。`, job.mainSessionId);
   }
 
   private syncExecutionStarted(data: StudioData, creation: CreationRecord, sessionId: string, now: string): void {
@@ -1774,7 +2055,7 @@ export class StudioEngine {
     }
     this.trimMainRecords(data);
     this.armWorkerWatch(job.id, sessionId);
-    this.notifyMain(`用户已确认《${title}》，已启动 Bot「${creation.roleName}」的执行会话。执行完成后你会收到通知。`);
+    this.notifyMain(`用户已确认《${title}》，已启动 Bot「${creation.roleName}」的执行会话。执行完成后你会收到通知。`, briefJob.mainSessionId);
   }
 
   private syncExecutionCompleted(data: StudioData, creation: CreationRecord, completedAt: string | undefined, alreadyCompleted: boolean): void {
@@ -1787,7 +2068,7 @@ export class StudioEngine {
     job.summary = `任务《${clip(title, 80)}》已标记完成。`;
     delete job.error;
     if (!alreadyCompleted) {
-      this.notifyMain(`执行任务《${title}》已由工作会话标记完成，并已在主 Bot 对话的任务卡片登记可预览 / 下载的交付文件（如有）。请向用户简短汇报实际交付物和未解决项，并告诉用户可直接在本次主对话里预览或下载；不要只让用户去创作页找产物。`);
+      this.notifyMain(`执行任务《${title}》已由工作会话标记完成，并已在主 Bot 对话的任务卡片登记可预览 / 下载的交付文件（如有）。请向用户简短汇报实际交付物和未解决项，并告诉用户可直接在本次主对话里预览或下载；不要只让用户去创作页找产物。`, job.mainSessionId);
     }
   }
 
@@ -1803,7 +2084,7 @@ export class StudioEngine {
     job.updatedAt = now;
     delete job.error;
     job.summary = `已保存 Skill 草稿「${skill.name}」${created ? '（新建）' : '（更新）'}，stable v${skill.stableVersion}。`;
-    this.notifyMain(`Skill 草稿「${skill.name}」已保存${created ? '（新建）' : '（更新）'}。如用户要发布，调用 creator_studio_main_request_publish 创建确认卡；用户要修改就继续向同一工作会话转达反馈。`);
+    this.notifyMain(`Skill 草稿「${skill.name}」已保存${created ? '（新建）' : '（更新）'}。如用户要发布，调用 creator_studio_main_request_publish 创建确认卡；用户要修改就继续向同一工作会话转达反馈。`, job.mainSessionId);
   }
 
   /** Wait for Host-scheduled A/B jobs; used by tests and shutdown coordinators. */

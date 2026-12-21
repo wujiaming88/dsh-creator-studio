@@ -281,7 +281,7 @@ export function createMainPages(React: any, core: any) {
   }
 
   function MainPage({ snapshot, runAction, onOpenSession, busy = false }: { snapshot: StudioData; runAction: any; onOpenSession: (sessionId: string) => Promise<boolean>; busy?: boolean }) {
-    const mainBot = snapshot.mainBot;
+    const mainBot = snapshot.mainConversations.find(item => item.id === snapshot.activeMainConversationId) ?? null;
     const jobs: MainJob[] = snapshot.jobs ?? [];
     const approvals: MainApproval[] = snapshot.approvals ?? [];
     const pendingApprovals = approvals.filter(approval => approval.status === 'pending');
@@ -295,7 +295,8 @@ export function createMainPages(React: any, core: any) {
       setStarting(true);
       try {
         const response = await runAction('main.start');
-        const sessionId = response?.result?.sessionId ?? response?.snapshot?.mainBot?.sessionId;
+        const sessionId = response?.result?.sessionId
+          ?? response?.snapshot?.mainConversations?.find((item: any) => item.id === response?.snapshot?.activeMainConversationId)?.sessionId;
         if (typeof sessionId === 'string') await onOpenSession(sessionId);
       } finally {
         setStarting(false);

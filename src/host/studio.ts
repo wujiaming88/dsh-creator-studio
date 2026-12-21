@@ -1203,10 +1203,12 @@ export class StudioEngine {
     const greeting = initial?.text ?? buildMainGreeting();
     const attachments = initial?.attachments?.length ? initial.attachments : undefined;
     let result: { sessionId: string; agentPreset: string | null; resumed: boolean };
-    const hadMainBot = Boolean(data.mainBot);
+    // A mainBot row may exist before any DSH session: it only carries the
+    // model preference chosen in the composer before the first message.
+    const hadSession = Boolean(data.mainBot?.sessionId);
     let replacement = false;
     try {
-      if (data.mainBot) {
+      if (hadSession && data.mainBot) {
         try {
           result = await sessions.launchMain({
             ...route,
@@ -1225,14 +1227,13 @@ export class StudioEngine {
         }
       } else {
         result = await sessions.launchMain({ ...route, systemText, greeting, ...(attachments ? { attachments } : {}) });
-        replacement = true;
       }
     } catch (error) {
       if (error instanceof AgentSessionError) throw new StudioError(error.message, error.code);
       throw new StudioError(`启动主 Bot 失败：${(error as Error).message}`, 'MODEL_ERROR');
     }
     const now = this.now();
-    if (data.mainBot && !replacement) {
+    if (hadSession && data.mainBot && !replacement) {
       data.mainBot.sessionId = result.sessionId;
       data.mainBot.agentPreset = result.agentPreset;
       data.mainBot.updatedAt = now;
@@ -1245,7 +1246,7 @@ export class StudioEngine {
         updatedAt: now,
       };
     }
-    return { sessionId: data.mainBot.sessionId, resumed: hadMainBot && !replacement, replaced: hadMainBot && replacement };
+    return { sessionId: data.mainBot.sessionId, resumed: hadSession && !replacement, replaced: hadSession && replacement };
   }
 
   /** Send the user's composer message to the one persistent main Bot session. */
@@ -1283,14 +1284,24 @@ export class StudioEngine {
   }
 
   private async saveMainModel(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
-    if (!data.mainBot) throw new StudioError('请先启动主 Bot，再设置它的模型。', 'INVALID_STATE');
     if (!Object.prototype.hasOwnProperty.call(payload, 'model')) throw new StudioError('缺少主 Bot 模型配置。', 'VALIDATION_ERROR');
     const model = parseRoleModel(payload.model);
     const now = this.now();
+    if (!data.mainBot) {
+      if (!model) return { model: null, applied: false };
+      data.mainBot = {
+        sessionId: '',
+        agentPreset: null,
+        model,
+        createdAt: now,
+        updatedAt: now,
+      };
+      return { model: clone(model), applied: false };
+    }
     data.mainBot.model = model;
     data.mainBot.updatedAt = now;
     let applied = false;
-    if (model && typeof this.agentSessions?.selectModel === 'function') {
+    if (model && data.mainBot.sessionId && typeof this.agentSessions?.selectModel === 'function') {
       try {
         applied = await this.agentSessions.selectModel(data.mainBot.sessionId, {
           provider: model.provider,

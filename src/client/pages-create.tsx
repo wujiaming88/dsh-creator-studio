@@ -71,13 +71,13 @@ function uploadFileName(file: File, index: number): string {
 }
 
 export function createCreatePages(React: any, core: any, main: any) {
-  const { useState, useEffect, useRef } = React;
+  const { useState, useEffect, useRef, useId } = React;
   const {
     Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, Markdown, Drawer,
     Button, IconButton, Card, Field, TextInput, TextArea, Select, MultiSelect, FileInput,
     SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
   } = core;
-  const { MainModelModal, MainApprovalList, MainJobList } = main;
+  const { MainApprovalList, MainJobList } = main;
 
   function BriefReview({ creation, channels, runAction, onOpenSession, busy = false }: any) {
     const brief = creation.brief;
@@ -291,6 +291,312 @@ export function createCreatePages(React: any, core: any, main: any) {
     };
   }
 
+  /**
+   * Main Bot model slot inside the one composer, modelled after DSH's own
+   * composer model control: a quiet current-model trigger, a root menu with
+   * the current route and reasoning effort, and drill-down panes for providers,
+   * models and efforts. Every choice is saved immediately through main.model.save.
+   */
+  function MainModelPicker({ mainBot, runAction, busy = false }: any) {
+    const [open, setOpen] = useState(false);
+    const [pane, setPane] = useState('root' as 'root' | 'model' | 'effort');
+    const [catalog, setCatalog] = useState(null as any);
+    const [loading, setLoading] = useState(false);
+    const [reload, setReload] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const rootRef = useRef(null);
+    const triggerRef = useRef(null);
+    const menuId = useId();
+    const current = mainBot?.model ?? null;
+    const groups: any[] = Array.isArray(catalog?.providers) ? catalog.providers : [];
+    const activeGroup = current ? groups.find((group: any) => group?.id === current.provider) : undefined;
+    const activeModels = !current ? [] : (activeGroup?.models?.length
+      ? activeGroup.models
+      : [{ id: current.model, name: current.label || current.model }]);
+    const activeModel = current ? activeModels.find((item: any) => item?.id === current.model) : undefined;
+    const efforts: any[] = Array.isArray(activeModel?.reasoning?.efforts) ? activeModel.reasoning.efforts : [];
+    const baseLabel = current ? (current.label || current.model) : '跟随 DSH 默认模型';
+    const effortLabel = current ? (current.reasoningLabel || current.reasoningEffort || '') : '';
+    const displayLabel = effortLabel ? `${baseLabel} · ${effortLabel}` : baseLabel;
+    const locked = Boolean(busy) || saving;
+    const modelGroups: any[] = groups
+      .filter((group: any) => group?.id)
+      .map((group: any) => ({
+        id: group.id,
+        name: group.name ?? group.id,
+        models: (Array.isArray(group.models) && group.models.length
+          ? group.models
+          : (current?.provider === group.id ? [{ id: current.model, name: current.label || current.model }] : []))
+          .filter((item: any) => item?.id),
+      }))
+      .filter((group: any) => group.models.length > 0);
+    const currentInCatalog = Boolean(current && modelGroups.some((group: any) =>
+      group.id === current.provider && group.models.some((item: any) => item.id === current.model)));
+    if (current && !currentInCatalog) {
+      modelGroups.push({
+        id: current.provider,
+        name: '当前配置',
+        models: [{ id: current.model, name: current.label || current.model }],
+      });
+    }
+    const hasCatalogModels = groups.some((group: any) => Array.isArray(group?.models) && group.models.length > 0);
+
+    useEffect(() => {
+      if (!open) return;
+      let alive = true;
+      setLoading(true);
+      (async () => {
+        let next: any;
+        try {
+          const response = await runAction('model.catalog');
+          const raw = response?.result;
+          next = raw && typeof raw.available === 'boolean' && Array.isArray(raw.providers)
+            ? raw
+            : { available: false, providers: [], default: null, failures: [] };
+        } catch {
+          next = { available: false, providers: [], default: null, failures: [] };
+        }
+        if (!alive) return;
+        setCatalog(next);
+        setLoading(false);
+      })();
+      return () => { alive = false; };
+    }, [open, reload]);
+
+    useEffect(() => {
+      if (!open) return;
+      function handleOutside(event: any) {
+        if (rootRef.current && !rootRef.current.contains(event.target)) {
+          setOpen(false);
+          setPane('root');
+        }
+      }
+      document.addEventListener('mousedown', handleOutside);
+      document.addEventListener('touchstart', handleOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleOutside);
+        document.removeEventListener('touchstart', handleOutside);
+      };
+    }, [open]);
+
+    function closeMenu(returnFocus = false) {
+      setOpen(false);
+      setPane('root');
+      if (returnFocus && triggerRef.current) (triggerRef.current as any).focus();
+    }
+
+    async function saveModel(model: any) {
+      if (saving) return;
+      setSaving(true);
+      try {
+        const response = await runAction('main.model.save', { model }, '主 Bot 模型配置已保存，下次主 Bot 轮次生效。');
+        if (response) closeMenu();
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    function chooseModel(group: any, item: any) {
+      if (saving) return;
+      if (current?.provider === group.id && current?.model === item.id) {
+        closeMenu();
+        return;
+      }
+      void saveModel({ provider: group.id, model: item.id, label: item.name || item.id });
+    }
+
+    function chooseDefault() {
+      if (saving) return;
+      if (!current) closeMenu();
+      else void saveModel(null);
+    }
+
+    function chooseEffort(effort: string) {
+      if (saving || !current) return;
+      if ((current.reasoningEffort ?? '') === effort) {
+        closeMenu();
+        return;
+      }
+      const level = efforts.find((item: any) => item.id === effort);
+      void saveModel({
+        provider: current.provider,
+        model: current.model,
+        label: current.label || current.model,
+        ...(effort ? { reasoningEffort: effort, reasoningLabel: level?.name || effort } : {}),
+      });
+    }
+
+    function onKeyDown(event: any) {
+      if (!open) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (pane === 'root') closeMenu(true);
+        else {
+          setPane('root');
+          if (triggerRef.current) (triggerRef.current as any).focus();
+        }
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      const items = (Array.from(rootRef.current?.querySelectorAll('[role="menuitem"], [role="menuitemradio"]') ?? []) as HTMLElement[])
+        .filter(item => !(item as HTMLButtonElement).disabled);
+      if (!items.length) return;
+      event.preventDefault();
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next = at < 0
+        ? (event.key === 'ArrowDown' ? 0 : items.length - 1)
+        : (at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
+    }
+
+    const groupList = modelGroups.map((group: any, groupIndex: number) => (
+      <div key={`${group.id}:${groupIndex}`} className="cs-modelGroup" role="group" aria-label={group.name}>
+        <div className="cs-modelGroupLabel">{group.name}</div>
+        {group.models.map((item: any) => {
+          const selected = current?.provider === group.id && current?.model === item.id;
+          return (
+            <button
+              type="button"
+              key={item.id}
+              className={`cs-modelOption${selected ? ' cs-modelOption--active' : ''}`}
+              role="menuitemradio"
+              aria-checked={selected}
+              onClick={() => chooseModel(group, item)}
+              disabled={locked}
+            >
+              <span className="cs-modelOptionCheck" aria-hidden="true">{selected ? <Icon name="check" size={13} /> : null}</span>
+              <span className="cs-modelOptionName">{item.name ?? item.id}</span>
+            </button>
+          );
+        })}
+      </div>
+    ));
+
+    return (
+      <div ref={rootRef} className="cs-modelPicker" onKeyDown={onKeyDown}>
+        <button
+          type="button"
+          ref={triggerRef}
+          className="cs-modelTrigger"
+          aria-label={`主 Bot 模型：${displayLabel}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          aria-busy={saving}
+          title={displayLabel}
+          disabled={locked}
+          onClick={() => {
+            if (open) closeMenu();
+            else {
+              setPane('root');
+              setOpen(true);
+            }
+          }}
+        >
+          <span className="cs-modelTriggerIcon">{saving ? <Spinner size={13} /> : <Icon name="sparkle" size={14} />}</span>
+          <span className="cs-modelTriggerName">{baseLabel}</span>
+          {effortLabel ? <span className="cs-modelTriggerEffort">{effortLabel}</span> : null}
+          <span className={`cs-modelChevron${open ? ' cs-modelChevron--open' : ''}`}><Icon name="chevronDown" size={12} /></span>
+        </button>
+        {open ? (
+          <div className="cs-modelMenu" id={menuId} role="menu" aria-label="主 Bot 模型设置">
+            {pane === 'root' ? (
+              <>
+                <button type="button" role="menuitem" className="cs-modelMenuRow" onClick={() => setPane('model')} disabled={locked}>
+                  <span className="cs-modelMenuLabel">模型</span>
+                  <span className="cs-modelMenuValue">{baseLabel}</span>
+                  <span className="cs-modelChevronRight"><Icon name="chevronRight" size={13} /></span>
+                </button>
+                {efforts.length ? (
+                  <button type="button" role="menuitem" className="cs-modelMenuRow" onClick={() => setPane('effort')} disabled={locked}>
+                    <span className="cs-modelMenuLabel">推理等级</span>
+                    <span className="cs-modelMenuValue">{effortLabel || '模型默认'}</span>
+                    <span className="cs-modelChevronRight"><Icon name="chevronRight" size={13} /></span>
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <div className="cs-modelMenuHead">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="cs-modelMenuBack"
+                    aria-label="返回模型设置"
+                    onClick={() => setPane('root')}
+                  >
+                    <Icon name="arrowLeft" size={13} />
+                  </button>
+                  <span className="cs-modelMenuTitle">{pane === 'model' ? '模型' : '推理等级'}</span>
+                </div>
+                {pane === 'model' ? (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={!current}
+                      className={`cs-modelOption${!current ? ' cs-modelOption--active' : ''}`}
+                      onClick={chooseDefault}
+                      disabled={locked}
+                    >
+                      <span className="cs-modelOptionCheck" aria-hidden="true">{!current ? <Icon name="check" size={13} /> : null}</span>
+                      <span className="cs-modelOptionName">跟随 DSH 默认模型</span>
+                    </button>
+                    {groupList}
+                    {loading ? <div className="cs-modelMenuHint" role="status"><Spinner size={12} /> 读取模型目录…</div> : null}
+                    {!loading && catalog && !catalog.available ? (
+                      <div className="cs-modelMenuError" role="status">
+                        <span>
+                          无法读取 DSH 模型目录。{catalog.failures?.[0] ? ` ${catalog.failures[0].name}：${catalog.failures[0].message}` : ''}仍可选择跟随 DSH 默认模型。
+                        </span>
+                        <Button size="sm" variant="quiet" onClick={() => setReload(value => value + 1)} disabled={locked}>重试</Button>
+                      </div>
+                    ) : null}
+                    {!loading && catalog?.available && !hasCatalogModels ? (
+                      <div className="cs-modelMenuHint" role="status">DSH 当前没有可用模型。仍可选择跟随 DSH 默认模型。</div>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={!current?.reasoningEffort}
+                      className={`cs-modelOption${!current?.reasoningEffort ? ' cs-modelOption--active' : ''}`}
+                      onClick={() => chooseEffort('')}
+                      disabled={locked}
+                    >
+                      <span className="cs-modelOptionCheck" aria-hidden="true">{!current?.reasoningEffort ? <Icon name="check" size={13} /> : null}</span>
+                      <span className="cs-modelOptionName">模型默认推理等级</span>
+                    </button>
+                    {efforts.map((level: any) => {
+                      const selected = current?.reasoningEffort === level.id;
+                      return (
+                        <button
+                          type="button"
+                          key={level.id}
+                          className={`cs-modelOption${selected ? ' cs-modelOption--active' : ''}`}
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          onClick={() => chooseEffort(level.id)}
+                          disabled={locked}
+                        >
+                          <span className="cs-modelOptionCheck" aria-hidden="true">{selected ? <Icon name="check" size={13} /> : null}</span>
+                          <span className="cs-modelOptionName">{level.name ?? level.id}</span>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   function CreatePage({ snapshot, runAction, onOpenSession, mainChat, busy = false }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const channels = snapshot.channels as ChannelPack[];
@@ -310,7 +616,6 @@ export function createCreatePages(React: any, core: any, main: any) {
     const [recordFilter, setRecordFilter] = useState('current' as RecordFilter);
     const [deleteTarget, setDeleteTarget] = useState(null as CreationRecord | null);
     const [workbench, setWorkbench] = useState(null as null | 'approvals' | 'tasks' | 'records');
-    const [modelOpen, setModelOpen] = useState(false);
     const [decidingId, setDecidingId] = useState('');
     const [decisionNote, setDecisionNote] = useState('');
     const fileInputRef = useRef(null);
@@ -347,9 +652,6 @@ export function createCreatePages(React: any, core: any, main: any) {
       hadNoPending.current = pending.length === 0;
     }, [pendingKey]);
     const showingReview = createView === 'review' && Boolean(selectedPending);
-    const modelLabel = mainBot?.model
-      ? `${mainBot.model.label} · ${mainBot.model.provider}${mainBot.model.reasoningLabel ? ` · ${mainBot.model.reasoningLabel}` : ''}`
-      : '跟随 DSH 默认模型';
     const archivedCount = creations.length - activeCreations.length;
     const currentCount = activeCreations.length;
     const filterCount = recordFilter === 'archived' ? archivedCount : recordFilter === 'all' ? creations.length : currentCount;
@@ -555,18 +857,7 @@ export function createCreatePages(React: any, core: any, main: any) {
             >
               工作台{pendingTotal ? <span className="cs-topCount" aria-hidden="true">{pendingTotal}</span> : null}
             </Button>
-            <Button
-              size="sm"
-              variant="quiet"
-              icon="settings"
-              iconSize={14}
-              onClick={() => setModelOpen(true)}
-              disabled={!mainBot || busy}
-              title={!mainBot ? '发送第一条消息后可设置主 Bot 模型' : `模型：${modelLabel}`}
-            >
-              模型
-            </Button>
-            {mainBot ? (
+            {mainBot?.sessionId ? (
               <Button
                 size="sm"
                 variant="quiet"
@@ -783,6 +1074,7 @@ export function createCreatePages(React: any, core: any, main: any) {
                     />
                   </div>
                   <div className="cs-composerActions">
+                    <MainModelPicker mainBot={mainBot} runAction={runAction} busy={busy || working || uploading} />
                     <Button
                       variant="quiet"
                       className="cs-draftSave"
@@ -1038,7 +1330,6 @@ export function createCreatePages(React: any, core: any, main: any) {
             busy={busy}
           />
         ) : null}
-        {modelOpen ? <MainModelModal mainBot={mainBot} onClose={() => setModelOpen(false)} runAction={runAction} /> : null}
       </div>
     );
   }

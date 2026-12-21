@@ -12,7 +12,7 @@ const kitExports = [
   'InlineLoading', 'EmptyState', 'SectionHeader', 'Modal', 'ConfirmDialog', 'Drawer', 'Markdown',
 ];
 
-describe('UI kit contracts · v0.13.1', () => {
+describe('UI kit contracts · v0.13.2', () => {
   it('keeps one UI kit source and exposes it through createCore', async () => {
     const [kit, core] = await Promise.all([read('src/client/ui-kit.tsx'), read('src/client/core.tsx')]);
     expect(kit).toContain('export function createUiKit(React: any)');

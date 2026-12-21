@@ -5164,7 +5164,7 @@
         return `\u7C98\u8D34\u9644\u4EF6-${index + 1}`;
       }
       function createCreatePages(React31, core, main) {
-        const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
+        const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useId: useId2 } = React31;
         const {
           Icon,
           Spinner,
@@ -5189,7 +5189,7 @@
           EmptyState,
           Notice
         } = core;
-        const { MainModelModal, MainApprovalList, MainJobList } = main;
+        const { MainApprovalList, MainJobList } = main;
         function BriefReview({ creation, channels, runAction, onOpenSession, busy = false }) {
           const brief = creation.brief;
           const [title, setTitle] = useState15(brief?.title ?? "");
@@ -5390,6 +5390,284 @@
             }
           };
         }
+        function MainModelPicker({ mainBot, runAction, busy = false }) {
+          const [open, setOpen] = useState15(false);
+          const [pane, setPane] = useState15("root");
+          const [catalog, setCatalog] = useState15(null);
+          const [loading, setLoading] = useState15(false);
+          const [reload, setReload] = useState15(0);
+          const [saving, setSaving] = useState15(false);
+          const rootRef = useRef15(null);
+          const triggerRef = useRef15(null);
+          const menuId = useId2();
+          const current = mainBot?.model ?? null;
+          const groups = Array.isArray(catalog?.providers) ? catalog.providers : [];
+          const activeGroup = current ? groups.find((group) => group?.id === current.provider) : void 0;
+          const activeModels = !current ? [] : activeGroup?.models?.length ? activeGroup.models : [{ id: current.model, name: current.label || current.model }];
+          const activeModel = current ? activeModels.find((item) => item?.id === current.model) : void 0;
+          const efforts = Array.isArray(activeModel?.reasoning?.efforts) ? activeModel.reasoning.efforts : [];
+          const baseLabel = current ? current.label || current.model : "\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B";
+          const effortLabel = current ? current.reasoningLabel || current.reasoningEffort || "" : "";
+          const displayLabel = effortLabel ? `${baseLabel} \xB7 ${effortLabel}` : baseLabel;
+          const locked = Boolean(busy) || saving;
+          const modelGroups = groups.filter((group) => group?.id).map((group) => ({
+            id: group.id,
+            name: group.name ?? group.id,
+            models: (Array.isArray(group.models) && group.models.length ? group.models : current?.provider === group.id ? [{ id: current.model, name: current.label || current.model }] : []).filter((item) => item?.id)
+          })).filter((group) => group.models.length > 0);
+          const currentInCatalog = Boolean(current && modelGroups.some((group) => group.id === current.provider && group.models.some((item) => item.id === current.model)));
+          if (current && !currentInCatalog) {
+            modelGroups.push({
+              id: current.provider,
+              name: "\u5F53\u524D\u914D\u7F6E",
+              models: [{ id: current.model, name: current.label || current.model }]
+            });
+          }
+          const hasCatalogModels = groups.some((group) => Array.isArray(group?.models) && group.models.length > 0);
+          useEffect14(() => {
+            if (!open) return;
+            let alive = true;
+            setLoading(true);
+            (async () => {
+              let next;
+              try {
+                const response = await runAction("model.catalog");
+                const raw = response?.result;
+                next = raw && typeof raw.available === "boolean" && Array.isArray(raw.providers) ? raw : { available: false, providers: [], default: null, failures: [] };
+              } catch {
+                next = { available: false, providers: [], default: null, failures: [] };
+              }
+              if (!alive) return;
+              setCatalog(next);
+              setLoading(false);
+            })();
+            return () => {
+              alive = false;
+            };
+          }, [open, reload]);
+          useEffect14(() => {
+            if (!open) return;
+            function handleOutside(event) {
+              if (rootRef.current && !rootRef.current.contains(event.target)) {
+                setOpen(false);
+                setPane("root");
+              }
+            }
+            document.addEventListener("mousedown", handleOutside);
+            document.addEventListener("touchstart", handleOutside);
+            return () => {
+              document.removeEventListener("mousedown", handleOutside);
+              document.removeEventListener("touchstart", handleOutside);
+            };
+          }, [open]);
+          function closeMenu(returnFocus = false) {
+            setOpen(false);
+            setPane("root");
+            if (returnFocus && triggerRef.current) triggerRef.current.focus();
+          }
+          async function saveModel(model) {
+            if (saving) return;
+            setSaving(true);
+            try {
+              const response = await runAction("main.model.save", { model }, "\u4E3B Bot \u6A21\u578B\u914D\u7F6E\u5DF2\u4FDD\u5B58\uFF0C\u4E0B\u6B21\u4E3B Bot \u8F6E\u6B21\u751F\u6548\u3002");
+              if (response) closeMenu();
+            } finally {
+              setSaving(false);
+            }
+          }
+          function chooseModel(group, item) {
+            if (saving) return;
+            if (current?.provider === group.id && current?.model === item.id) {
+              closeMenu();
+              return;
+            }
+            void saveModel({ provider: group.id, model: item.id, label: item.name || item.id });
+          }
+          function chooseDefault() {
+            if (saving) return;
+            if (!current) closeMenu();
+            else void saveModel(null);
+          }
+          function chooseEffort(effort) {
+            if (saving || !current) return;
+            if ((current.reasoningEffort ?? "") === effort) {
+              closeMenu();
+              return;
+            }
+            const level = efforts.find((item) => item.id === effort);
+            void saveModel({
+              provider: current.provider,
+              model: current.model,
+              label: current.label || current.model,
+              ...effort ? { reasoningEffort: effort, reasoningLabel: level?.name || effort } : {}
+            });
+          }
+          function onKeyDown(event) {
+            if (!open) return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              if (pane === "root") closeMenu(true);
+              else {
+                setPane("root");
+                if (triggerRef.current) triggerRef.current.focus();
+              }
+              return;
+            }
+            if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+            const items = Array.from(rootRef.current?.querySelectorAll('[role="menuitem"], [role="menuitemradio"]') ?? []).filter((item) => !item.disabled);
+            if (!items.length) return;
+            event.preventDefault();
+            const at = items.indexOf(document.activeElement);
+            const next = at < 0 ? event.key === "ArrowDown" ? 0 : items.length - 1 : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+            items[next]?.focus();
+          }
+          const groupList = modelGroups.map((group, groupIndex) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-modelGroup", role: "group", "aria-label": group.name, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-modelGroupLabel", children: group.name }),
+            group.models.map((item) => {
+              const selected = current?.provider === group.id && current?.model === item.id;
+              return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: `cs-modelOption${selected ? " cs-modelOption--active" : ""}`,
+                  role: "menuitemradio",
+                  "aria-checked": selected,
+                  onClick: () => chooseModel(group, item),
+                  disabled: locked,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelOptionCheck", "aria-hidden": "true", children: selected ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "check", size: 13 }) : null }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelOptionName", children: item.name ?? item.id })
+                  ]
+                },
+                item.id
+              );
+            })
+          ] }, `${group.id}:${groupIndex}`));
+          return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { ref: rootRef, className: "cs-modelPicker", onKeyDown, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+              "button",
+              {
+                type: "button",
+                ref: triggerRef,
+                className: "cs-modelTrigger",
+                "aria-label": `\u4E3B Bot \u6A21\u578B\uFF1A${displayLabel}`,
+                "aria-haspopup": "menu",
+                "aria-expanded": open,
+                "aria-controls": open ? menuId : void 0,
+                "aria-busy": saving,
+                title: displayLabel,
+                disabled: locked,
+                onClick: () => {
+                  if (open) closeMenu();
+                  else {
+                    setPane("root");
+                    setOpen(true);
+                  }
+                },
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelTriggerIcon", children: saving ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 13 }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "sparkle", size: 14 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelTriggerName", children: baseLabel }),
+                  effortLabel ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelTriggerEffort", children: effortLabel }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: `cs-modelChevron${open ? " cs-modelChevron--open" : ""}`, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "chevronDown", size: 12 }) })
+                ]
+              }
+            ),
+            open ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-modelMenu", id: menuId, role: "menu", "aria-label": "\u4E3B Bot \u6A21\u578B\u8BBE\u7F6E", children: pane === "root" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", role: "menuitem", className: "cs-modelMenuRow", onClick: () => setPane("model"), disabled: locked, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelMenuLabel", children: "\u6A21\u578B" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelMenuValue", children: baseLabel }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelChevronRight", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "chevronRight", size: 13 }) })
+              ] }),
+              efforts.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", role: "menuitem", className: "cs-modelMenuRow", onClick: () => setPane("effort"), disabled: locked, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelMenuLabel", children: "\u63A8\u7406\u7B49\u7EA7" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelMenuValue", children: effortLabel || "\u6A21\u578B\u9ED8\u8BA4" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelChevronRight", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "chevronRight", size: 13 }) })
+              ] }) : null
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-modelMenuHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    role: "menuitem",
+                    className: "cs-modelMenuBack",
+                    "aria-label": "\u8FD4\u56DE\u6A21\u578B\u8BBE\u7F6E",
+                    onClick: () => setPane("root"),
+                    children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "arrowLeft", size: 13 })
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelMenuTitle", children: pane === "model" ? "\u6A21\u578B" : "\u63A8\u7406\u7B49\u7EA7" })
+              ] }),
+              pane === "model" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    role: "menuitemradio",
+                    "aria-checked": !current,
+                    className: `cs-modelOption${!current ? " cs-modelOption--active" : ""}`,
+                    onClick: chooseDefault,
+                    disabled: locked,
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelOptionCheck", "aria-hidden": "true", children: !current ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "check", size: 13 }) : null }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelOptionName", children: "\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B" })
+                    ]
+                  }
+                ),
+                groupList,
+                loading ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-modelMenuHint", role: "status", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 12 }),
+                  " \u8BFB\u53D6\u6A21\u578B\u76EE\u5F55\u2026"
+                ] }) : null,
+                !loading && catalog && !catalog.available ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-modelMenuError", role: "status", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+                    "\u65E0\u6CD5\u8BFB\u53D6 DSH \u6A21\u578B\u76EE\u5F55\u3002",
+                    catalog.failures?.[0] ? ` ${catalog.failures[0].name}\uFF1A${catalog.failures[0].message}` : "",
+                    "\u4ECD\u53EF\u9009\u62E9\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B\u3002"
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { size: "sm", variant: "quiet", onClick: () => setReload((value) => value + 1), disabled: locked, children: "\u91CD\u8BD5" })
+                ] }) : null,
+                !loading && catalog?.available && !hasCatalogModels ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-modelMenuHint", role: "status", children: "DSH \u5F53\u524D\u6CA1\u6709\u53EF\u7528\u6A21\u578B\u3002\u4ECD\u53EF\u9009\u62E9\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B\u3002" }) : null
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    role: "menuitemradio",
+                    "aria-checked": !current?.reasoningEffort,
+                    className: `cs-modelOption${!current?.reasoningEffort ? " cs-modelOption--active" : ""}`,
+                    onClick: () => chooseEffort(""),
+                    disabled: locked,
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelOptionCheck", "aria-hidden": "true", children: !current?.reasoningEffort ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "check", size: 13 }) : null }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelOptionName", children: "\u6A21\u578B\u9ED8\u8BA4\u63A8\u7406\u7B49\u7EA7" })
+                    ]
+                  }
+                ),
+                efforts.map((level) => {
+                  const selected = current?.reasoningEffort === level.id;
+                  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: `cs-modelOption${selected ? " cs-modelOption--active" : ""}`,
+                      role: "menuitemradio",
+                      "aria-checked": selected,
+                      onClick: () => chooseEffort(level.id),
+                      disabled: locked,
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelOptionCheck", "aria-hidden": "true", children: selected ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "check", size: 13 }) : null }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-modelOptionName", children: level.name ?? level.id })
+                      ]
+                    },
+                    level.id
+                  );
+                })
+              ] })
+            ] }) }) : null
+          ] });
+        }
         function CreatePage({ snapshot, runAction, onOpenSession, mainChat, busy = false }) {
           const roles = snapshot.roles;
           const channels = snapshot.channels;
@@ -5407,7 +5685,6 @@
           const [recordFilter, setRecordFilter] = useState15("current");
           const [deleteTarget, setDeleteTarget] = useState15(null);
           const [workbench, setWorkbench] = useState15(null);
-          const [modelOpen, setModelOpen] = useState15(false);
           const [decidingId, setDecidingId] = useState15("");
           const [decisionNote, setDecisionNote] = useState15("");
           const fileInputRef = useRef15(null);
@@ -5438,7 +5715,6 @@
             hadNoPending.current = pending.length === 0;
           }, [pendingKey]);
           const showingReview = createView === "review" && Boolean(selectedPending);
-          const modelLabel = mainBot?.model ? `${mainBot.model.label} \xB7 ${mainBot.model.provider}${mainBot.model.reasoningLabel ? ` \xB7 ${mainBot.model.reasoningLabel}` : ""}` : "\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B";
           const archivedCount = creations.length - activeCreations.length;
           const currentCount = activeCreations.length;
           const filterCount = recordFilter === "archived" ? archivedCount : recordFilter === "all" ? creations.length : currentCount;
@@ -5631,20 +5907,7 @@
                     ]
                   }
                 ),
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                  Button,
-                  {
-                    size: "sm",
-                    variant: "quiet",
-                    icon: "settings",
-                    iconSize: 14,
-                    onClick: () => setModelOpen(true),
-                    disabled: !mainBot || busy,
-                    title: !mainBot ? "\u53D1\u9001\u7B2C\u4E00\u6761\u6D88\u606F\u540E\u53EF\u8BBE\u7F6E\u4E3B Bot \u6A21\u578B" : `\u6A21\u578B\uFF1A${modelLabel}`,
-                    children: "\u6A21\u578B"
-                  }
-                ),
-                mainBot ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                mainBot?.sessionId ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                   Button,
                   {
                     size: "sm",
@@ -5859,6 +6122,7 @@
                         )
                       ] }),
                       /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerActions", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MainModelPicker, { mainBot, runAction, busy: busy || working || uploading }),
                         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                           Button,
                           {
@@ -6106,8 +6370,7 @@
                 },
                 busy
               }
-            ) : null,
-            modelOpen ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MainModelModal, { mainBot, onClose: () => setModelOpen(false), runAction }) : null
+            ) : null
           ] });
         }
         return { CreatePage, BriefReview };
@@ -9986,6 +10249,34 @@
       .cs-shell .cs-multiSelectCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; border: 1px solid var(--cs-border-strong); border-radius: 5px; color: var(--cs-on-brand); background: transparent; }
       .cs-shell .cs-multiSelectOption--active .cs-multiSelectCheck { border-color: var(--cs-brand); background: var(--cs-brand); }
       .cs-shell .cs-multiSelectLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      /* Main Bot model slot in the composer \u2014 quiet trigger + anchored drill menu (DSH-native pattern). */
+      .cs-shell .cs-modelPicker { position: relative; display: inline-flex; min-width: 0; max-width: min(320px, calc(100vw - 48px)); }
+      .cs-shell .cs-modelTrigger { display: inline-flex; align-items: center; gap: 5px; height: 36px; min-width: 0; max-width: 100%; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1; cursor: pointer; }
+      .cs-shell .cs-modelTrigger:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
+      .cs-shell .cs-modelTrigger:focus-visible { box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+      .cs-shell .cs-modelTrigger:disabled { opacity: .55; cursor: default; }
+      .cs-shell .cs-modelTriggerIcon, .cs-shell .cs-modelChevron, .cs-shell .cs-modelChevronRight { display: inline-flex; align-items: center; flex: 0 0 auto; color: var(--cs-muted); }
+      .cs-shell .cs-modelTriggerName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-modelTriggerEffort { flex-shrink: 1000; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cs-muted); }
+      .cs-shell .cs-modelChevron { transition: transform .12s ease; }
+      .cs-shell .cs-modelChevron--open { transform: rotate(180deg); }
+      .cs-shell .cs-modelMenu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 45; display: flex; flex-direction: column; gap: 1px; width: min(320px, calc(100vw - 48px)); max-height: min(420px, calc(100vh - 132px)); overflow-y: auto; padding: 5px; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-overlay); box-shadow: var(--cs-shadow-soft); }
+      .cs-shell .cs-modelMenuHead { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; margin-bottom: 2px; padding: 4px 4px 6px; border-bottom: 1px solid var(--cs-border); }
+      .cs-shell .cs-modelMenuBack { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-muted); cursor: pointer; }
+      .cs-shell .cs-modelMenuBack:hover, .cs-shell .cs-modelMenuBack:focus-visible { background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); color: var(--cs-text); outline: none; }
+      .cs-shell .cs-modelMenuTitle { color: var(--cs-text); font-size: 12px; font-weight: 600; }
+      .cs-shell .cs-modelMenuRow, .cs-shell .cs-modelOption { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1.3; text-align: left; cursor: pointer; }
+      .cs-shell .cs-modelMenuRow:hover:not(:disabled), .cs-shell .cs-modelMenuRow:focus-visible, .cs-shell .cs-modelOption:hover:not(:disabled), .cs-shell .cs-modelOption:focus-visible { background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); outline: none; }
+      .cs-shell .cs-modelMenuRow:disabled, .cs-shell .cs-modelOption:disabled { opacity: .55; cursor: default; }
+      .cs-shell .cs-modelMenuLabel { flex: 0 0 auto; color: var(--cs-muted); font-size: 12px; }
+      .cs-shell .cs-modelMenuValue { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+      .cs-shell .cs-modelGroup { display: flex; flex-direction: column; gap: 1px; }
+      .cs-shell .cs-modelGroup + .cs-modelGroup { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--cs-border); }
+      .cs-shell .cs-modelGroupLabel { padding: 6px 9px 3px; color: var(--cs-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+      .cs-shell .cs-modelOptionCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; color: var(--cs-brand); }
+      .cs-shell .cs-modelOptionName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-modelMenuHint { display: flex; align-items: center; gap: 6px; padding: 8px 9px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+      .cs-shell .cs-modelMenuError { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 7px 8px; border-radius: 8px; background: color-mix(in srgb, var(--cs-warn) 8%, var(--cs-surface)); color: var(--cs-warn); font-size: 11.5px; line-height: 1.5; }
       .cs-shell .cs-attachBtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-end; gap: 6px; height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
       .cs-shell .cs-attachBtn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 28%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 7%, var(--cs-surface)); color: var(--cs-brand); }
       .cs-shell .cs-attachBtn:disabled { opacity: .42; cursor: not-allowed; }

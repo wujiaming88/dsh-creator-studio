@@ -1,8 +1,37 @@
-# 雕龙阁 · 页面验收记录（v0.13.1）
+# 雕龙阁 · 页面验收记录（v0.13.2）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.1 前 3 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；chat 来自窗口恢复为 1512×948 点后的同一会话（原始 2585×1621，裁掉 `(480,0,2585,1621)` 后为 **2105×1621**）。历史 v0.13.0 记录使用 1512×948 点窗口 / 2105×1621；不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.1 为当前真实窗口证据；v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 CUA 截图 2693×1557，裁掉左侧 DSH 外部侧栏 `(486,0,2693,1557)` 后为 **2207×1557**）。历史 v0.13.1 前 3 张来自 1920×975 点真实窗口（2453×1459），chat 来自窗口恢复为 1512×948 点后的同一会话（2105×1621）；v0.13.0 记录使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.2 为当前真实窗口证据；v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## 总体结论（v0.13.1 composer 交互优化，当前）
+## 总体结论（v0.13.2 composer 主 Bot 模型位，当前）
+
+**结论：通过（真实窗口 + 自动化；范围见下）。** 2026-12-21 14:00–14:04 使用候选包 `.releases/_tmp/v0132-candidate1/wujiaming88-dsh-creator-studio-0.13.2.tgz`（SHA-256 `1317daf0032096443b02a46c989b14afd0ef10e2d6e442e1cd0f2a3a263f8455`，经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.2`）在真实 DSH Desktop 窗口逐项复核；官方 v0.13.2 包安装后的真实窗口复核见本章末尾。本轮按用户要求把主 Bot 模型配置（模型服务 / 模型 / 推理等级 / 跟随 DSH 默认）从顶栏移入 composer 底部模型位，参考 DSH 原生 composer 的当前模型 + 推理等级 + 就地菜单；同时回归 Enter 发送、平台多选与粘贴附件。
+
+**真实窗口逐项结果：**
+
+- **模型位位置与触发器**：**通过。** fresh seed 没有任何主 Bot 会话时，composer 底部右侧（清空 / 发送左侧）已经有一个可点的安静触发器：sparkle 图标 + 「跟随 DSH 默认模型」+ chevron，不是大号 Button、不是顶栏按钮；顶栏右侧只剩「工作台」，没有「模型」，也没有「在 DSH 中打开」。选定的模型会实时显示为触发器主文案，推理等级显示为同行的次级文案，保存中显示 spinner（自动化覆盖）。
+- **根菜单与下钻**：**通过。** 点击触发器后在**触发器上方**弹出浅纸菜单（右边缘对齐、8px 间距、发丝边、圆角、柔阴影；没有遮罩或大 Modal）。选好模型后重新打开，根菜单出现「模型 → DeepSeek-V4.1-Flash」「推理等级 → 模型默认」两行并可分别下钻；模型 pane 按 DeepSeek API / DeepSeek Account / ark 分组列出服务与模型，当前项带墨绿勾，首行保留「跟随 DSH 默认模型」，右侧滚动条与底部边界正常；推理等级 pane 显示「模型默认推理等级」（勾选）与 Off / Low / High / Max。菜单不裁剪、不溢出视口、不遮挡触发器。
+- **即时保存与首条消息前配置**：**通过。** 模型 pane 点选 DeepSeek-V4.1-Flash 后菜单关闭并出现 toast「主 Bot 模型配置已保存，下次主 Bot 轮次生效。」，触发器立即变为 DeepSeek-V4.1-Flash；此时 live SQLite 的 `main_bot` 只有模型占位（`session_id=''`、`agent_preset=null`），`main_jobs=0 / main_approvals=0 / creations=0`，说明没有为预选创建 DSH 会话。推理等级 pane 选 High 后任务同样即时保存，触发器变为「DeepSeek-V4.1-Flash · High」（模型与 effort 一并写入 main_bot.model）。首次发送后才生成真实 `creator-studio-…` session_id 并沿用所选 DeepSeek-V4.1-Flash / High；无需等首条消息才能配置。
+- **发送 / 平台 / 粘贴回归**：**通过。** High 保存后平台 MultiSelect 仍可展开并同时勾选小红书图文与 X thread，按 Esc 关闭保留选择；把自制 520×300 PNG 放入 macOS 剪贴板后按真实 Cmd+V 出现 image.png chip（520×300 · 9.1 KB，带移除 ×）；输入中文短消息后在已聚焦文本域按一次无修饰 Enter，真实主 Bot 以选定模型回复「收到」，用户气泡含【本次指定】平台、文本与 image.png。发送后文本与平台选择清空、待用附件保留，顶栏出现「在 DSH 中打开」，模型触发器仍为 DeepSeek-V4.1-Flash High。无工具调用、无创建任务书。
+- **返回 / 失败 / 键盘 / 可访问性**：**自动化覆盖。** 保存失败保持菜单打开并解锁可重试、无当前模型时选默认只关闭不发请求、与当前模型 / effort 相同只关闭、目录加载中 / 加载失败 / 重试 / 空目录 / 当前模型不在目录、Esc 子 pane 回根与根级关闭归还 trigger 焦点、外部 mousedown / touchstart 关闭、Arrow 上下循环、busy / saving 禁用与 Spinner 均有 jsdom 断言；本次真实窗口未重测这些边界或真实读屏。trigger 有 `aria-label="主 Bot 模型：…"`、`aria-haspopup="menu"`、`aria-expanded`、`aria-controls`、`aria-busy`，菜单 `role="menu"`、选项 `role="menuitemradio"` + `aria-checked`。
+- **自动化回归**：**通过。** 新增 `test/client-create-model-picker.test.tsx` 覆盖模型位全部交互与目录错误 / 失败路径；`test/client-create-workspace.test.tsx` 更新为空态模型位可用、顶栏无「模型」；`test/main-bot.test.ts` 与 `test/schemas.test.ts` 覆盖首条消息前保存模型并沿用、空 sessionId 占位；完整 `pnpm verify` 结果见 [TESTING.md](TESTING.md)。
+
+**v0.13.2 真实窗口截图（7 张，全部 2207×1557）：**
+
+| 文件 | 页面 / 状态 | 人工复核 |
+|---|---|---|
+| [screenshots/v0132-create-start.png](screenshots/v0132-create-start.png) | 创作 · fresh seed 空态 | 全宽全高会话空态，无 rail / 欢迎文案 / 空 log；顶栏只有「工作台」，无「模型」；唯一 composer 居中，左侧 Bot 下拉 / 平台「不限平台」/ 附件，右侧带 sparkle 的「跟随 DSH 默认模型」+ chevron / 清空 / 禁用发送。 |
+| [screenshots/v0132-create-model-pane.png](screenshots/v0132-create-model-pane.png) | 创作 · 模型 pane（首条消息前） | 模型位上方展开就地菜单；标题「模型」带返回箭头，首项「跟随 DSH 默认模型」勾选，按 DeepSeek API / DeepSeek Account / ark 分组列出模型，可滚动、不溢出；触发器仍显示跟随默认。 |
+| [screenshots/v0132-create-model-root.png](screenshots/v0132-create-model-root.png) | 创作 · 模型位根菜单 | 首条消息前选好 DeepSeek-V4.1-Flash 后，根菜单两行「模型 → DeepSeek-V4.1-Flash」「推理等级 → 模型默认」与右侧 chevron 完整显示；无顶栏「模型」/「在 DSH 中打开」/旧弹窗。 |
+| [screenshots/v0132-create-model-effort.png](screenshots/v0132-create-model-effort.png) | 创作 · 推理等级 pane | 上方为返回箭头 +「推理等级」；「模型默认推理等级」勾选，Off / Low / High / Max 四行齐全；触发器在下不变，不遮挡、不裁剪。随后真实点 High 保存。 |
+| [screenshots/v0132-create-platforms.png](screenshots/v0132-create-platforms.png) | 创作 · 模型 + 平台多选 | 平台下拉展开，小红书图文与 X thread 已勾选、B 站视频策划未选；摘要为「小红书图文、X thread」；右侧模型位仍为 DeepSeek-V4.1-Flash High + chevron；文本为空时发送禁用。 |
+| [screenshots/v0132-create-pasted.png](screenshots/v0132-create-pasted.png) | 创作 · 粘贴附件后 | composer 中有中文请求，附件 chip `image.png`（520×300 · 9.1 KB，带 ×）；平台摘要保留、模型位 High 保留，发送按钮已启用。 |
+| [screenshots/v0132-create-chat.png](screenshots/v0132-create-chat.png) | 创作 · Enter 发送后的真实主 Bot 对话 | 用户气泡含【本次指定】平台：小红书图文、X thread、中文文本与 image.png；主 Bot 回复「收到」；顶栏出现「工作台」「在 DSH 中打开」；输入与平台选择清空、待用附件保留，模型位仍为 DeepSeek-V4.1-Flash High。 |
+
+七张图均来自真实 DSH Desktop 窗口，已用 `read_image` 逐张复核裁剪图（只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号）。manifest / 尺寸 / SHA-256 / 逐图 fixture 与来源见 [v0132-manifest.json](screenshots/v0132-manifest.json)。**数据来源：** 七张均从 `/tmp/cs-v0121-verification/live-fresh-after-start/studio.db` 的 fresh seed 开始（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot）；前五张只配置模型 / 平台与输入，尚未发送；chat 为同一 fresh seed 经一次真实 Enter 发送与 1 条 DeepSeek-V4.1-Flash（High）短回复后的主 Bot 会话（真实模型调用按其计费）。截图后恢复 fresh seed；验收前 live 已备份到 `/tmp/cs-v0132-verification/live-before`（仅在临时目录，不进仓库）。自制剪贴板 PNG 在测试前已把原剪贴板备份于 `/tmp/cs-v0131-verification/clipboard-original.png`，测试后恢复。
+
+**未在本次真实窗口重测：** 保存失败 / 目录读取失败 / 重试按钮 / 空目录 / 当前配置不在目录 / Esc 逐级返回 / Arrow 键盘循环 / 外部点击关闭 / 保存中 spinner / busy 禁用 / Shift+Enter / 真实输入法组合态 / 纯文本粘贴不拦截 / 多文件连续粘贴 / 无文件名与超限错误 / 拖拽上传 / 窄屏 / 深色 / 英文 UI / 真实读屏 / token 或费用统计。以上除特别说明外由 `test/client-create-model-picker.test.tsx`、`test/client-create.test.tsx`、`test/client-ui-kit.test.tsx`、`test/client-resilience.test.tsx` 自动化覆盖；本次不冒充全量手测。
+
+## 总体结论（v0.13.1 composer 交互优化，历史）
 
 **结论：通过（真实窗口 + 自动化；范围见下）。** 2026-12-21 13:00–13:03 使用临时构建候选包 `.releases/_tmp/v0131-candidate1/wujiaming88-dsh-creator-studio-0.13.1.tgz`（SHA-256 `35a41cd3ae1d3104de93e7040dd2beb01f47be1dd710a7ffab2b6b76f61d2591`，`plugin_manager install_bundle` 返回 `applied` / version `0.13.1`）在真实 DSH Desktop 窗口复核。本轮按用户三项要求：composer 回车发送；平台选择从一排胶囊改为多选下拉列表；composer 支持直接粘贴附件。
 

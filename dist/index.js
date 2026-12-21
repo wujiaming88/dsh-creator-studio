@@ -19934,7 +19934,9 @@ var mainApprovalSchema = external_exports.object({
   jobId: external_exports.string().optional()
 });
 var mainBotStateSchema = external_exports.object({
-  sessionId: external_exports.string().min(1, "\u4E0D\u80FD\u4E3A\u7A7A"),
+  // Empty only before the first main-session launch: the model can be picked
+  // in the composer first, like DSH's native composer, without creating a session.
+  sessionId: external_exports.string(),
   agentPreset: external_exports.string().nullable(),
   model: textModelSelectionSchema.nullable(),
   createdAt: external_exports.string(),
@@ -28584,10 +28586,10 @@ ${content.trim()}
     const greeting = initial?.text ?? buildMainGreeting();
     const attachments = initial?.attachments?.length ? initial.attachments : void 0;
     let result;
-    const hadMainBot = Boolean(data.mainBot);
+    const hadSession = Boolean(data.mainBot?.sessionId);
     let replacement = false;
     try {
-      if (data.mainBot) {
+      if (hadSession && data.mainBot) {
         try {
           result = await sessions.launchMain({
             ...route,
@@ -28606,14 +28608,13 @@ ${content.trim()}
         }
       } else {
         result = await sessions.launchMain({ ...route, systemText, greeting, ...attachments ? { attachments } : {} });
-        replacement = true;
       }
     } catch (error62) {
       if (error62 instanceof AgentSessionError) throw new StudioError(error62.message, error62.code);
       throw new StudioError(`\u542F\u52A8\u4E3B Bot \u5931\u8D25\uFF1A${error62.message}`, "MODEL_ERROR");
     }
     const now = this.now();
-    if (data.mainBot && !replacement) {
+    if (hadSession && data.mainBot && !replacement) {
       data.mainBot.sessionId = result.sessionId;
       data.mainBot.agentPreset = result.agentPreset;
       data.mainBot.updatedAt = now;
@@ -28626,7 +28627,7 @@ ${content.trim()}
         updatedAt: now
       };
     }
-    return { sessionId: data.mainBot.sessionId, resumed: hadMainBot && !replacement, replaced: hadMainBot && replacement };
+    return { sessionId: data.mainBot.sessionId, resumed: hadSession && !replacement, replaced: hadSession && replacement };
   }
   /** Send the user's composer message to the one persistent main Bot session. */
   async mainChat(data, payload) {
@@ -28654,14 +28655,24 @@ ${content.trim()}
     return { sessionId: started.sessionId, resumed: started.resumed, attachmentCount: attachments.length };
   }
   async saveMainModel(data, payload) {
-    if (!data.mainBot) throw new StudioError("\u8BF7\u5148\u542F\u52A8\u4E3B Bot\uFF0C\u518D\u8BBE\u7F6E\u5B83\u7684\u6A21\u578B\u3002", "INVALID_STATE");
     if (!Object.prototype.hasOwnProperty.call(payload, "model")) throw new StudioError("\u7F3A\u5C11\u4E3B Bot \u6A21\u578B\u914D\u7F6E\u3002", "VALIDATION_ERROR");
     const model = parseRoleModel(payload.model);
     const now = this.now();
+    if (!data.mainBot) {
+      if (!model) return { model: null, applied: false };
+      data.mainBot = {
+        sessionId: "",
+        agentPreset: null,
+        model,
+        createdAt: now,
+        updatedAt: now
+      };
+      return { model: clone2(model), applied: false };
+    }
     data.mainBot.model = model;
     data.mainBot.updatedAt = now;
     let applied = false;
-    if (model && typeof this.agentSessions?.selectModel === "function") {
+    if (model && data.mainBot.sessionId && typeof this.agentSessions?.selectModel === "function") {
       try {
         applied = await this.agentSessions.selectModel(data.mainBot.sessionId, {
           provider: model.provider,

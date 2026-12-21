@@ -984,14 +984,14 @@ export function createCreatePages(React: any, core: any, main: any) {
         </div>
         <div className="cs-taskActions">
           {creation.brief ? (
-            <Button
-              size="sm"
+            <IconButton
               icon="book"
+              iconSize={15}
               onClick={() => onPreviewBrief(creation.id)}
-              aria-label={`预览任务书：${title}`}
-            >
-              预览任务书
-            </Button>
+              label={`预览任务书：${title}`}
+              title="预览任务书"
+              className="cs-taskPreviewAction"
+            />
           ) : <span className="cs-taskWaitingText">任务书生成中</span>}
         </div>
         {listed ? (
@@ -1021,9 +1021,9 @@ export function createCreatePages(React: any, core: any, main: any) {
                           href={artifactUrl(creation.id, artifact.path, true)}
                           download={artifact.name}
                           aria-label={`下载图片 ${artifact.name}`}
+                          title={`下载图片 ${artifact.name}`}
                         >
-                          <Icon name="download" size={13} />
-                          下载
+                          <Icon name="download" size={15} />
                         </a>
                       </figcaption>
                     </figure>
@@ -1043,30 +1043,38 @@ export function createCreatePages(React: any, core: any, main: any) {
                       </span>
                       <span className="cs-artifactFileActions">
                         {artifact.kind !== 'other' ? (
-                          <Button
-                            size="sm"
-                            variant="quiet"
+                          <IconButton
+                            icon="eye"
+                            iconSize={16}
                             onClick={() => onPreviewArtifact(creation.id, artifact.path)}
-                            aria-label={`预览 ${artifact.name}`}
-                          >
-                            预览
-                          </Button>
+                            label={`预览 ${artifact.name}`}
+                            className="cs-artifactAction"
+                          />
                         ) : null}
                         <a
                           className="cs-linkBtn cs-artifactDownload"
                           href={artifactUrl(creation.id, artifact.path, true)}
                           download={artifact.name}
                           aria-label={`下载 ${artifact.name}`}
+                          title={`下载 ${artifact.name}`}
                         >
-                          <Icon name="download" size={13} />
-                          下载
+                          <Icon name="download" size={15} />
                         </a>
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : null}
-              {discovered ? <div className="cs-artifactSource">从执行会话目录整理的交付文件</div> : null}
+              {discovered ? (
+                <div
+                  className="cs-artifactSource"
+                  role="img"
+                  aria-label="从执行会话目录整理的交付文件"
+                  title="从执行会话目录整理的交付文件"
+                >
+                  <Icon name="info" size={13} />
+                </div>
+              ) : null}
             </div>
           ) : creation.completedAt ? (
             <div className="cs-artifactEmpty">这次任务没有登记可预览或下载的交付文件。</div>
@@ -1086,7 +1094,6 @@ export function createCreatePages(React: any, core: any, main: any) {
           <div className="cs-taskPanelHeading">
             <span className="cs-taskPanelIcon" aria-hidden="true"><Icon name="flow" size={15} /></span>
             <span className="cs-taskPanelTitle">任务与交付</span>
-            <span className="cs-taskPanelHint">在本对话中直接查看</span>
           </div>
           {total > MAX_INLINE_TASKS ? (
             <Button size="sm" variant="quiet" onClick={onToggleAll} aria-expanded={showingAll}>{showingAll ? '收起任务' : '全部任务'}</Button>
@@ -1383,17 +1390,14 @@ export function createCreatePages(React: any, core: any, main: any) {
               工作台{pendingTotal ? <span className="cs-topCount" aria-hidden="true">{pendingTotal}</span> : null}
             </Button>
             {mainBot?.sessionId ? (
-              <Button
-                size="sm"
-                variant="quiet"
-                icon="arrowRight"
-                iconSize={14}
+              <IconButton
+                icon="external"
+                iconSize={15}
                 onClick={() => { void onOpenSession(mainBot.sessionId); }}
                 disabled={busy}
-                title="打开这条主 Bot 会话的 DSH 原生视图"
-              >
-                在 DSH 中打开
-              </Button>
+                label="在 DSH 中打开"
+                title="在 DSH 中打开主 Bot 会话（DSH 原生视图）"
+              />
             ) : null}
           </div>
         </header>
@@ -1570,9 +1574,9 @@ export function createCreatePages(React: any, core: any, main: any) {
                 <div className="cs-composerBar">
                   <div className="cs-composerControls">
                     <Button
-                      className="cs-attachBtn"
+                      className="cs-attachBtn cs-iconAction"
                       icon="paperclip"
-                      iconSize={14}
+                      iconSize={16}
                       loading={uploading}
                       onClick={() => (fileInputRef.current as any)?.click()}
                       disabled={attachDisabled}
@@ -1580,9 +1584,7 @@ export function createCreatePages(React: any, core: any, main: any) {
                       title={draftAttachments.length >= MAX_CREATION_ATTACHMENTS
                         ? `最多已添加 ${MAX_CREATION_ATTACHMENTS} 个附件`
                         : `添加图片或文件（单个不超过 ${sizeLabel(MAX_ATTACHMENT_BYTES)}）`}
-                    >
-                      附件
-                    </Button>
+                    />
                     <FileInput
                       inputRef={fileInputRef}
                       type="file"
@@ -1599,14 +1601,14 @@ export function createCreatePages(React: any, core: any, main: any) {
                     <MainModelPicker mainBot={mainBot} runAction={runAction} busy={busy || working || uploading} />
                     <Button
                       variant="quiet"
-                      className="cs-draftSave"
+                      className="cs-draftSave cs-iconAction"
+                      icon="eraser"
+                      iconSize={16}
                       onClick={() => { void clearDraft(); }}
                       disabled={composerLocked || (!idea.trim() && !draftAttachments.length)}
                       aria-label="清空输入"
                       title="清空消息和附件"
-                    >
-                      清空
-                    </Button>
+                    />
                     <Button
                       type="submit"
                       variant="primary"

@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.13.7 · SQLite 终态数据（`user_version = 1`）。
+适配 DSH `0.3.0-rc.2+` · v0.13.8 · SQLite 终态数据（`user_version = 1`）。
+
+v0.13.8 回应「习惯用文字按钮或者控件，有些入口或说明用图标即可」：把通用次级操作收成图标——附件（回形针）、清空未发送草稿（橡皮）、在 DSH 中打开（外链）、预览任务书（书）、文件预览（眼睛）、文件 / 图片下载（下载）；删除「任务与交付」的冗余说明副标题，自动整理来源只保留 info 图标（tooltip 与 `aria-label`）；发送、确认、状态词与工作台入口仍保留文字。所有图标入口保留 `aria-label` / `title`，不改变动作、权限与数据逻辑。
 
 v0.13.7 补齐 1512×874 点等较窄桌面窗口的对齐：会话流未触及 960px 上限时，`.cs-mainChatLog` 左右对称滚动槽仍会让任务卡比 composer 每侧窄约 15px；现以 `--cs-chat-scrollbar: 15px` 让 composer / 等待条宽度同步扣除 2 倍滚动槽，状态日志 padding 同步补偿，窄窗口也保持任务卡、助手消息与 composer 同一左右边缘。
 
@@ -20,11 +22,11 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.13.7 主 Bot 对话任务与交付（1512×874 点窗口，候选包 2）：助手消息、任务卡与 composer 的左右边缘对齐](docs/screenshots/v0137-create-task-rail.png)
+![雕龙阁 v0.13.8 主 Bot 对话任务与交付：通用次级操作使用图标，任务副标题说明已收掉，任务卡与 composer 保持对齐](docs/screenshots/v0138-create-task-icons.png)
 
-![雕龙阁 v0.13.7 主对话任务卡底部与 composer 对齐（1512×874 点窗口，候选包 2）：滚动到任务列表底部仍保持左右同宽](docs/screenshots/v0137-create-task-composer.png)
+![雕龙阁 v0.13.8 主对话任务卡底部与 composer：文件预览 / 下载为图标，附件与清空为图标，发送主操作保留文字](docs/screenshots/v0138-create-composer-icons.png)
 
-> 上面两张为 v0.13.7 候选包 2 的 1512×874 点窄窗口证据（官方包同提交构建）；官方 v0.13.7 包在 1920×975 点宽窗口 / 用户真实交付列表上的截图与复核见 [v0137-manifest.json](docs/screenshots/v0137-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> 上面两张为 v0.13.8 候选包在 1920×975 点真实窗口的合成验收截图（官方包证据在合并安装后回填）；图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v0138-manifest.json](docs/screenshots/v0138-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 

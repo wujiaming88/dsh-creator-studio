@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：v0.13.7（无组件 API 改动；主对话使用 `--cs-chat-rail: 960px` 统一内容轨道，并用 `--cs-chat-scrollbar: 15px` 补偿左右滚动槽；组件证据更新到 v0.13.7；基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：v0.13.8（无组件 API 改动；主对话使用 `--cs-chat-rail: 960px` 统一内容轨道，并用 `--cs-chat-scrollbar: 15px` 补偿左右滚动槽；v0.13.8 将通用次级操作改用 `Button` / `IconButton` / 图标链接，并新增 `eye` / `external` / `eraser` 图标路径；图标按钮必须有 `aria-label` 与 `title`，主操作仍保留文字；组件证据更新到 v0.13.8；基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 1. 为什么固化、固化在哪里
 

@@ -146,23 +146,27 @@ describe('main conversation task and deliverable cards', () => {
     renderPage(snapshot);
 
     const panel = screen.getByRole('region', { name: '任务与交付' });
-    expect(within(panel).getByText('在本对话中直接查看')).toBeTruthy();
+    expect(within(panel).queryByText('在本对话中直接查看')).toBeNull();
     const card = within(panel).getByRole('article', { name: '任务：Pi Agent 架构：小内核、大边界' });
     expect(within(card).getByText('已完成')).toBeTruthy();
-    expect(within(card).getByRole('button', { name: '预览任务书：Pi Agent 架构：小内核、大边界' })).toBeTruthy();
+    const previewBrief = within(card).getByRole('button', { name: '预览任务书：Pi Agent 架构：小内核、大边界' });
+    expect(previewBrief.textContent).toBe('');
+    expect(previewBrief.getAttribute('title')).toBe('预览任务书');
     expect(within(card).getByText('交付文件')).toBeTruthy();
     expect(within(card).getByText('4')).toBeTruthy();
     expect(within(card).queryByText('从执行会话目录整理的交付文件')).toBeNull();
     const image = card.querySelector('img')!;
     expect(image.getAttribute('src')).toBe(artifactUrl(creation.id, 'images/01-cover.png'));
     expect(within(card).getByRole('button', { name: '预览图片 01-cover.png' })).toBeTruthy();
-    expect(within(card).getByRole('button', { name: '预览 笔记定稿.md' })).toBeTruthy();
+    const previewNote = within(card).getByRole('button', { name: '预览 笔记定稿.md' });
+    expect(previewNote.textContent).toBe('');
     expect(within(card).getByRole('button', { name: '预览 交付说明.txt' })).toBeTruthy();
     expect(within(card).queryByRole('button', { name: '预览 附件.zip' })).toBeNull();
     for (const name of ['01-cover.png', '笔记定稿.md', '交付说明.txt', '附件.zip']) {
       const link = within(card).getByRole('link', { name: new RegExp(`下载.*${name.replace('.', '\\.')}`) });
       expect(link.getAttribute('href')).toContain('download=1');
       expect(link.getAttribute('download')).toBe(name);
+      expect(link.textContent).toBe('');
     }
     expect(screen.getByLabelText('主 Bot 对话')).toBeTruthy();
   });
@@ -186,7 +190,8 @@ describe('main conversation task and deliverable cards', () => {
     renderPage(snapshot);
 
     const discoveredCard = screen.getByRole('article', { name: '任务：旧任务' });
-    expect(within(discoveredCard).getByText('从执行会话目录整理的交付文件')).toBeTruthy();
+    expect(within(discoveredCard).getByRole('img', { name: '从执行会话目录整理的交付文件' })).toBeTruthy();
+    expect(within(discoveredCard).queryByText('从执行会话目录整理的交付文件')).toBeNull();
     expect(within(screen.getByRole('article', { name: '任务：无产物' })).getByText('这次任务没有登记可预览或下载的交付文件。')).toBeTruthy();
     expect(within(screen.getByRole('article', { name: '任务：未找到清单' })).getByText('交付文件清单暂时不可用；可打开原始执行会话查看。')).toBeTruthy();
   });

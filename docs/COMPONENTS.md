@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：v0.6.1（基于 v0.6.0 的暖纸与墨绿风格固化）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：v0.13.0（基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 1. 为什么固化、固化在哪里
 
@@ -103,10 +103,10 @@ export function createExamplePages(React: any, core: any) {
 | `FieldGroup` | `label?`、`children`、`className?` | 多个控件的字段组（例如 Skill 多选卡）；用 `<div class="cs-field">`，不把一组 checkbox 包进 `<label>`。 |
 | `TextInput` | 原生 input 属性；`className?` | 单行输入。默认 class `.cs-input`；在具体场景可追加 `.cs-briefTitleInput` 等排版修饰类；`aria-label` 用于与可见 label 不同的精确可访问名。 |
 | `TextArea` | 原生 textarea 属性；`className?` | 多行输入（任务书正文 / 平台说明 / 领域设定 / A/B 任务），默认 `.cs-textarea`；高度用 `style.minHeight` 或场景类，不另造边框。 |
-| `Select` | 原生 select 属性；`children` options；`className?` | **v0.10.0 暂保留原生 `<select>`**：现有页面与测试直接传 `<option>` children 并读 `onChange(event)` / `fireEvent.change`，迁移 Radix Select 会破坏该 API；`aria-label` 给精确名称。其它 Dialog / AlertDialog / Switch 已迁 Radix。 |
+| `Select` | 原生 select 属性；`children` options；`className?` | **v0.10.0 暂保留原生 `<select>`**：现有页面与测试直接传 `<option>` children 并读 `onChange(event)` / `fireEvent.change`，迁移 Radix Select 会破坏该 API；`aria-label` 给精确名称。其它 Dialog / AlertDialog / Drawer / Switch 已迁 Radix。 |
 | `FileInput` | `label`（必填，作为 aria-label）、`inputRef`、其余原生 file 属性 | 隐藏的原生文件选择器（`.cs-fileInput`）。点击触发由调用方的可见 `Button` / 上传选择卡负责；`inputRef` 兼容现有 ref 用法。 |
 
-所有输入都保留 focus 环与可读对比度；`disabled` 状态必须明显降权；错误用 `InlineError` 就近呈现。新增表单时优先 `Field` + `TextInput / TextArea / Select`，不要直接写 `<input className="cs-input">`。v0.10.0 的 Radix 迁移范围是 Dialog / AlertDialog / Switch；Select 保持原生是明确取舍，不新建第二套 dropdown。
+所有输入都保留 focus 环与可读对比度；`disabled` 状态必须明显降权；错误用 `InlineError` 就近呈现。新增表单时优先 `Field` + `TextInput / TextArea / Select`，不要直接写 `<input className="cs-input">`。v0.10.0 的 Radix 迁移范围是 Dialog / AlertDialog / Switch，v0.13.0 新增同源的 `Drawer`；Select 保持原生是明确取舍，不新建第二套 dropdown。
 
 ### 3.5 弹窗与确认
 
@@ -114,6 +114,8 @@ export function createExamplePages(React: any, core: any) {
 | --- | --- | --- |
 | `Modal` | `title`、`subtitle?`、`onClose`、`children`、`footer?`、`onSubmit?`、`wide?`、`busy?` | 唯一对话框基元。v0.10.0 起基于 `radix-ui/dialog`（Radix Dialog / Portal）；`role="dialog"`、`aria-modal`、标题关联、Esc / 遮罩关闭、焦点圈定与归还由 Radix 提供。通过 `.cs-modalHost` portal 留在 `.cs-shell` 内；`wide` 用于复杂编辑（Bot 编辑、A/B 等，840px），body 是唯一滚动区。带 `onSubmit` 时自动用 form 包裹，footer 内主按钮用 `type="submit"`。**v0.10.1**：`busy` 请求中时 Esc / 遮罩 / 关闭按钮都不能关闭弹窗，调用方同时禁用字段与按钮。 |
 | `ConfirmDialog` | `title`、`message`、`confirmLabel?`（默认「确认删除」）、`busy?`、`busyLabel?`（默认「处理中…」）、`onCancel`、`onConfirm` | 删除 / 不可恢复动作的确认。v0.10.0 起基于 `radix-ui/alert-dialog`（Radix AlertDialog）；保留 `role="dialog"` / `aria-modal="true"`、纸底取消 + `danger` 主按钮。确认后由调用方决定关闭与结果；写失败时弹窗留在原地并给错误反馈。**v0.10.1**：`busy` 时取消与确认都禁用，确认按钮显示 loading / `busyLabel`，并阻断 Esc / 遮罩 / 关闭。 |
+| `Drawer` | `title`、`onClose`、`children`、`footer?` | v0.13.0 的右侧按需工作台抽屉。基于 `radix-ui/dialog`（与 `Modal` 同一 portal 留在 `.cs-shell`）；`role="dialog"`、`aria-modal="true"`、Radix 标题关联 / focus trap、Esc / 遮罩 / 标题栏关闭按钮、关闭后焦点归还原元素。`width: min(460px, 100%)`、全高，`.cs-drawerHead` / `.cs-drawerBody`（唯一滚动区）/ `.cs-drawerFoot`；不要用它做页内常驻侧栏，也不要嵌套第二套确认。 |
+| `Markdown` | `text: string`、`className?` | v0.13.0 的安全 Markdown 渲染器（配套 `src/client/markdown.ts` 的 typed AST）。输出 React 语义元素：h2–h6 / p / strong / em / del / a / code / pre / ul / ol / task list / blockquote / table / hr；不 `dangerouslySetInnerHTML`，原始 HTML 转义为文本，图片只渲染为链接，链接仅允许显式 http(s) / mailto。样式由 `.cs-md*` 承担；主 Bot 回复用它，不要退回纯文本或直接写 `dangerouslySetInnerHTML`。 |
 
 **v0.10.1 新增 `ErrorBoundary`（从 `core` 导出）：** `ErrorBoundary({ children, fallback, resetKey? })`；`fallback` 接收 `(error, reset)`。页面区和应用壳层各有一层，fallback 必须给用户可操作的「重试显示 / 重新加载页面」入口，不能返回空白。错误信息只在 UI 显示安全的 message，不记录敏感数据。
 
@@ -126,7 +128,7 @@ export function createExamplePages(React: any, core: any) {
 - **上传选择卡**：`.cs-uploadChoice` 两张卡片（ZIP / 文件夹）带图标 + 标题 + 辅助说明；用 `Button` 会破坏卡片的双行布局。
 - **A/B 输出 / 评审面板**：`.cs-compareCard`、`.cs-judgePanel` 展示模型输出与评分，不是卡面基元 `Card` 的 shadow 规格。
 - **应用外壳导航 / 品牌 / toast**：侧栏 `cs-brand`、`cs-navItem` 与 toast 是 shell 级专属元素；只保留现有样式，不升级为通用 Button。加载错误里的重试按钮使用 kit `Button`。
-- **创作工作台侧栏与主对话**：`.cs-createWorkspace`、`.cs-createRail`、`.cs-railNavItem`、`.cs-briefQueue`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer` 是创作页专属组合布局（v0.11.0，v0.12.0 起主区是主 Bot 对话与唯一 composer；v0.12.1 增加空态 `.cs-mainChatWelcome`、起始 composer `.cs-chatComposer--start` 与无边框 `.cs-mainChatLog--status`，空态不渲染 log）。侧栏导航项是 `aria-current` 的导航按钮（类似 shell nav 的领域语义），卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
+- **创作会话主区与按需工作台**：`.cs-createPage`、`.cs-createTop`、`.cs-createStage`、`.cs-mainChat*`、`.cs-chatMsg` / `.cs-chatBubble` / `.cs-chatFiles`、`.cs-chatComposer`、`.cs-md*`、`.cs-drawer*`、`.cs-workbenchPane`、`.cs-briefQueue` 是创作页专属组合布局（v0.13.0 起全宽全高会话 + 按需右侧 Drawer；旧版 `.cs-createWorkspace` / `.cs-createRail` / `.cs-railNavItem` 已删除，不得恢复成常驻侧栏）。空态只渲染起始 composer（`.cs-chatComposer--start`），不渲染 log 或欢迎文案；`.cs-mainChatLog--status` 只是无消息状态提示。卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
 
 当某段页面 JSX 同时满足「跨页面使用 + 有独立交互语义 + 可以只靠现有 token 表达」时，就把它从页面提升进 UI kit，并同步本文与测试。
 
@@ -160,6 +162,8 @@ export function createExamplePages(React: any, core: any) {
 - [ ] `pnpm verify` 全绿后才算完成。
 
 ## 7. 版本记录
+
+- **v0.13.0**：新增 `Markdown`（安全语义渲染主 Bot 回复）与 `Drawer`（Radix Dialog 右侧按需工作台，460px、Esc / 遮罩 / 焦点归还）；删除常驻 rail 布局相关依赖与空态欢迎文案；更新 `test/ui-kit-contract.test.ts`、`test/client-ui-kit.test.tsx`、`test/markdown.test.tsx`、DESIGN.md 与真实窗口证据 `v013-manifest.json`。
 
 - **v0.6.1**：建立 `ui-kit.tsx`，新增 `Button` / `IconButton` / `Card` / `Chip` / `FieldGroup` / `FormGrid` / `TextInput` / `TextArea` / `Select` / `FileInput` / `SegmentedControl` / `Notice` / `InlineError` / `InlineLoading` / `EmptyState` / `SectionHeader` / `Spinner` / `ConfirmDialog`；把原 `core.tsx` 的 `Icon` / `Badge` / `RoleAvatar` / `ChannelChip` / `Switch` / `PageHeading` / `Field` / `Modal` 一并迁入；创作页、管理页与 shell 重试按钮迁移；加入页面不得绕过 kit 的静态契约。无视觉重设计。
 - **v0.6.0**：暖纸与墨绿设计系统、互斥创作视图、浅纸弹窗与管理页重做；本 kit 冻结其视觉 / 交互基线。

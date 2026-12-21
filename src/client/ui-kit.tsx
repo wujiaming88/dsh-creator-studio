@@ -1,4 +1,5 @@
 import { ICON_PATHS } from './icons';
+import { parseMarkdown } from './markdown';
 import * as RadixAlertDialog from 'radix-ui/alert-dialog';
 import * as RadixDialog from 'radix-ui/dialog';
 import * as RadixSwitch from 'radix-ui/switch';
@@ -348,6 +349,95 @@ export function createUiKit(React: any) {
     );
   }
 
+  /** Safe Markdown subset for model replies: semantic elements only, never HTML. */
+  function Markdown({ text, className }: any) {
+    const renderInline = (nodes: any[], prefix: string): any[] => nodes.map((node, index) => {
+      const key = `${prefix}-${index}`;
+      if (node.type === 'text') return <React.Fragment key={key}>{node.text}</React.Fragment>;
+      if (node.type === 'code') return <code key={key}>{node.text}</code>;
+      if (node.type === 'strong') return <strong key={key}>{renderInline(node.children, key)}</strong>;
+      if (node.type === 'em') return <em key={key}>{renderInline(node.children, key)}</em>;
+      if (node.type === 'del') return <del key={key}>{renderInline(node.children, key)}</del>;
+      if (node.type === 'link') {
+        return node.href
+          ? <a key={key} href={node.href} target="_blank" rel="noopener noreferrer">{renderInline(node.children, key)}</a>
+          : <span key={key} className="cs-mdLinkText">{renderInline(node.children, key)}</span>;
+      }
+      return null;
+    });
+
+    const renderBlocks = (blocks: any[], prefix: string): any[] => blocks.map((block, index) => {
+      const key = `${prefix}-${index}`;
+      if (block.type === 'heading') {
+        const Heading = `h${Math.min(block.level + 1, 6)}` as any;
+        return <Heading key={key}>{renderInline(block.inlines, key)}</Heading>;
+      }
+      if (block.type === 'code') {
+        return (
+          <div className="cs-mdCode" key={key}>
+            {block.lang ? <div className="cs-mdCodeLang">{block.lang}</div> : null}
+            <pre tabIndex={0} aria-label={block.lang ? `${block.lang} 代码块` : '代码块'}>
+              <code>{block.code}</code>
+            </pre>
+          </div>
+        );
+      }
+      if (block.type === 'list') {
+        const items = block.items.map((item: any, itemIndex: number) => {
+          const itemKey = `${key}-${itemIndex}`;
+          if (item.checked !== null) {
+            return (
+              <li key={itemKey} className="cs-mdTask" data-checked={item.checked ? 'true' : 'false'}>
+                <span className="cs-mdCheck" aria-hidden="true" />
+                <span>{renderInline(item.inlines, itemKey)}</span>
+              </li>
+            );
+          }
+          return <li key={itemKey}>{renderInline(item.inlines, itemKey)}</li>;
+        });
+        return block.ordered
+          ? <ol key={key} start={block.start}>{items}</ol>
+          : <ul key={key}>{items}</ul>;
+      }
+      if (block.type === 'blockquote') {
+        return <blockquote key={key}>{renderBlocks(block.children, key)}</blockquote>;
+      }
+      if (block.type === 'table') {
+        return (
+          <div className="cs-mdTableWrap" key={key}>
+            <table>
+              <thead>
+                <tr>
+                  {block.head.map((cell: any[], cellIndex: number) => (
+                    <th key={cellIndex} scope="col" style={{ textAlign: block.align[cellIndex] ?? 'left' }}>
+                      {renderInline(cell, `${key}-h-${cellIndex}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row: any[][], rowIndex: number) => (
+                  <tr key={rowIndex}>
+                    {row.map((cell: any[], cellIndex: number) => (
+                      <td key={cellIndex} style={{ textAlign: block.align[cellIndex] ?? 'left' }}>
+                        {renderInline(cell, `${key}-r-${rowIndex}-${cellIndex}`)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+      if (block.type === 'rule') return <hr key={key} />;
+      return <p key={key}>{renderInline(block.inlines ?? [], key)}</p>;
+    });
+
+    const blocks = parseMarkdown(String(text ?? ''));
+    return <div className={cx('cs-md', className)}>{renderBlocks(blocks, 'md')}</div>;
+  }
+
   /**
    * Radix Dialog / AlertDialog 的共同外壳：portal 挂到 Modal 原位置的宿主节点，
    * 让内容仍处于页面 `.cs-shell` 子树内，继承暖纸 token 与 `.cs-modal*` 样式。
@@ -464,6 +554,59 @@ export function createUiKit(React: any) {
     return <ModalFrame kind="dialog" {...props} />;
   }
 
+  /** Right-side workbench sheet: on-demand, focus-trapped, Esc/backdrop close. */
+  function Drawer({ title, onClose, children, footer }: any) {
+    const hostRef = useRef(null);
+    const [container, setContainer] = useState(null);
+    const closeRef = useRef(onClose);
+    const previousFocusRef = useRef(null);
+    closeRef.current = onClose;
+    useLayoutEffect(() => {
+      setContainer(hostRef.current);
+    }, []);
+    function onOpenAutoFocus() {
+      if (previousFocusRef.current == null) {
+        previousFocusRef.current = typeof document !== 'undefined' ? document.activeElement : null;
+      }
+    }
+    function onCloseAutoFocus(event: any) {
+      event.preventDefault();
+      const previous: any = previousFocusRef.current;
+      if (previous && typeof previous.focus === 'function' && previous.isConnected !== false) previous.focus();
+    }
+    return (
+      <div ref={hostRef} className="cs-modalHost" style={{ display: 'contents' }}>
+        {container ? (
+          <RadixDialog.Root open onOpenChange={(open: boolean) => { if (!open) closeRef.current?.(); }}>
+            <RadixDialog.Portal container={container}>
+              <RadixDialog.Overlay
+                className="cs-drawerBackdrop"
+                onMouseDown={(event: any) => { if (event.target === event.currentTarget) closeRef.current?.(); }}
+              >
+                <RadixDialog.Content
+                  className="cs-drawer"
+                  role="dialog"
+                  aria-modal="true"
+                  onOpenAutoFocus={onOpenAutoFocus}
+                  onCloseAutoFocus={onCloseAutoFocus}
+                >
+                  <div className="cs-drawerHead">
+                    <RadixDialog.Title asChild>
+                      <div className="cs-drawerTitle">{title}</div>
+                    </RadixDialog.Title>
+                    <IconButton icon="close" label="关闭" iconSize={17} className="cs-modalClose" onClick={onClose} />
+                  </div>
+                  <div className="cs-drawerBody">{children}</div>
+                  {footer ? <div className="cs-drawerFoot">{footer}</div> : null}
+                </RadixDialog.Content>
+              </RadixDialog.Overlay>
+            </RadixDialog.Portal>
+          </RadixDialog.Root>
+        ) : null}
+      </div>
+    );
+  }
+
   /** 删除 / 不可恢复动作的统一确认弹窗。点击确认不会自动关闭，由调用方的写结果决定。 */
   function ConfirmDialog({ title, message, confirmLabel = '确认删除', onCancel, onConfirm, busy = false, busyLabel = '处理中…' }: any) {
     return (
@@ -511,6 +654,8 @@ export function createUiKit(React: any) {
     EmptyState,
     SectionHeader,
     Modal,
+    Drawer,
+    Markdown,
     ConfirmDialog,
   };
 }

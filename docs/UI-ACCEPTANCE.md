@@ -1,8 +1,37 @@
-# 雕龙阁 · 页面验收记录（v0.12.1）
+# 雕龙阁 · 页面验收记录（v0.13.0）
 
-环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文 / 当前真实窗口 1512×948 点；本轮原始 CUA 截图 2585×1621，裁掉左侧 DSH 外部侧栏 `(480,0,2585,1621)` 后保存为 **2105×1621** PNG。历史 v0.10.x 记录使用 1512×874 点窗口 / 原始 2693×1557 / 裁剪 2207×1557；两轮窗口高度不同，因此保留各自真实裁剪尺寸，不拉伸当前截图。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.12.1 为针对空态 UX 的局部复验；v0.12.0 的完整 9 张截图与逐页结论保留在下方历史章节。
+环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文 / 当前真实窗口 1512×948 点；本轮原始 CUA 截图 2585×1621，裁掉左侧 DSH 外部侧栏 `(480,0,2585,1621)` 后保存为 **2105×1621** PNG。历史 v0.10.x 记录使用 1512×874 点窗口 / 原始 2693×1557 / 裁剪 2207×1557；两轮窗口高度不同，因此保留各自真实裁剪尺寸，不拉伸当前截图。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.0 为会话优先 UX 大改版的当前真实窗口证据；v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## 总体结论（v0.12.1 空态 UX 修复，当前）
+## 总体结论（v0.13.0 会话优先 UX，当前）
+
+**结论：通过（真实窗口 + 自动化；范围见下）。** 2026-12-21 12:32–12:36 使用临时构建候选包 `.releases/_tmp/v013-candidate1/wujiaming88-dsh-creator-studio-0.13.0.tgz`（SHA-256 `92eb2e6a190544c9405071f675f24287503ab94afcde6f9d38ceb0ba4a615a79`，`plugin_manager install_bundle` 返回 `applied` / version `0.13.0`）在真实 DSH Desktop 窗口复核。用户要求会话 UX 大幅优化、充分利用页面、简洁实用：v0.13.0 删除常驻右侧 292px「创作工作台」、说明性 PageHeading、顶部待确认 Notice、欢迎文案与可见字段标签；主区变成全宽全高、独立滚动的会话，助手回复用安全语义 Markdown 渲染，待确认 / 任务 / 创作记录 / 长期记忆收进顶栏「工作台」按需打开的右侧 Drawer。
+
+**真实窗口逐项结果：**
+
+- **全高会话与空态**：**通过。** fresh seed 首屏内没有欢迎句、没有空 log、没有右侧常驻 rail；「创作 · 主 Bot」在左，顶栏右侧是「工作台」「模型」（无主 Bot 时禁用）；5 行起始 composer 在剩余高度中居中，占位符只有「给主 Bot 发消息…」，无可见「指定 Bot / 指定平台」label 或附件说明。点击发送后主区出现真实对话，用户消息靠右成轻气泡。
+- **安全 Markdown**：**通过（真实模型回复 + 自动化）。** 通过真实 composer 请求一条版式示例，DSH 默认模型返回后可见衬线二级标题、正文、三列表格（2 行数据）、带已勾选任务项的列表、带「TS」语言标签的代码块、引用与下划线链接；内容直接排在页面上，无气泡 / 卡片包裹，纵向可滚动且底部 composer 完整。该次提示仅请求 Markdown 示例，未观察到工具调用或文件写入。对原始 HTML、SVG、图片语法、危险协议与未闭合标记的安全断言由 `test/markdown.test.tsx` / `test/client-main-chat.test.tsx` 覆盖。
+- **按需工作台**：**通过。** pending 归档 DB 下顶栏显示「工作台，2 项待确认」；点击后右侧 460px 全高 Drawer 打开，tabs「待确认 2 / 任务 2 / 创作记录 1」，待确认分区含主 Bot 授权卡与待确认任务书卡，底部只保留「长期记忆」+「MemOS Viewer →」；背景为 dim 的会话，无第二 composer。切到「创作记录 1」后筛选「当前 1 / 已归档 0 / 全部 1」、记录行和操作在 460px 内正常换行。
+- **审阅与抽屉关闭**：**通过（自动关闭路径）。** 从 Drawer 点「审阅任务书」进入全宽浅纸 BriefReview，Drawer 自动关闭且主区不再为右栏让位；顶部「返回对话」、任务书标题 / 编辑区 / 原始想法折叠 / 让 Agent 修改 / 开始创作完整。未点击确认、拒绝、开始创作或编辑任务书。
+- **模型弹窗**：**通过（打开与取消）。** 审阅视图顶栏「模型」打开居中浅纸 MainModelModal，背景 dim；点击取消后回到审阅视图，未修改或保存模型。
+- **布局与可访问性**：**通过（真实窗口 + 自动化）。** 1512×948 桌面窗口下无横向溢出；顶栏按钮有可读 a11y 名称 / help，抽屉为 `role=dialog` / `aria-modal`；自动化覆盖 Radix focus trap、Esc、遮罩关闭与焦点归还。未做窄屏 / 深色 / 真实读屏 / 全量 console 审计。
+- **自动化回归**：`test/markdown.test.tsx`（parser / 安全 URL / 语义渲染 7 项）、`test/client-ui-kit.test.tsx`（Drawer focus / backdrop / Esc / 焦点归还）、更新后的 `client-create*` / `client-main-chat` / `client-resilience` / design & UI-kit contracts 覆盖新结构。完整 `pnpm verify` 数字见 [TESTING.md](TESTING.md)。
+
+**v0.13.0 当前真实窗口截图（6 张，2105×1621）：**
+
+| 文件 | 页面 / 状态 | 人工复核 |
+|---|---|---|
+| [screenshots/v013-create-start.png](screenshots/v013-create-start.png) | 创作 · fresh seed 空态 | 全宽全高，无 rail / 无欢迎文案 / 无空 log；仅居中起始 composer；顶栏「工作台」「模型」；无可见字段标签。 |
+| [screenshots/v013-create-chat.png](screenshots/v013-create-chat.png) | 创作 · 真实主 Bot Markdown 回复 | 用户请求右侧气泡；助手直接排版：二级标题、三列表格（2 行）、已勾选任务项、TS 代码块、引用、链接；无 rail，底部 composer 为 2 行。 |
+| [screenshots/v013-create-workbench.png](screenshots/v013-create-workbench.png) | 创作 · 按需工作台 Drawer | 顶栏「工作台，2 项待确认」打开右侧 460px Drawer；tabs 计数、授权卡 + 待确认任务书、footer 仅长期记忆 + MemOS Viewer；背景会话被 dim。 |
+| [screenshots/v013-create-records.png](screenshots/v013-create-records.png) | 工作台 · 创作记录分区 | tabs 切到创作记录；当前 1 / 已归档 0 / 全部 1；记录行在 460px 内换行，动作可达，无重复 SectionHeader。 |
+| [screenshots/v013-create-review.png](screenshots/v013-create-review.png) | 创作 · 全宽任务书审阅 | 点审阅任务书后 Drawer 关闭；主区最大 1100px 审阅卡，顶部返回对话，标题 / 正文 / 原始想法 / 两个底部动作可见；未确认或开始创作。 |
+| [screenshots/v013-create-model.png](screenshots/v013-create-model.png) | 创作 · 主 Bot 模型弹窗 | 在审阅视图打开「主 Bot 模型」并取消，背景 dim；未保存模型。 |
+
+六张图均来自真实 DSH Desktop 窗口，已用 `read_image` 逐张复核裁剪图（只含雕龙阁区域，2105×1621）。manifest / 尺寸 / SHA-256 / 逐图 fixture 与来源见 [v013-manifest.json](screenshots/v013-manifest.json)。**数据来源：** start 为 fresh seed（4 Bot / 10 Skill / 3 平台 / 0 creation / 0 draft / 0 job / 0 approval / 空 main_bot）；chat 为同一 fresh seed 经真实 composer 发送 1 条 Markdown 版式示例请求后的主 Bot 会话（DSH 默认模型、1 条短回复；真实模型调用会按其计费）；workbench / records / review / model 来自 `/tmp/cs-v0121-verification/pending-after-screens/studio.db` 归档 DB（1 pending 授权卡 + 1 待确认任务书 + 2 已完成任务 + 1 当前创作记录），仅浏览 / 切 tab / 打开与取消。截图后已恢复 fresh seed。
+
+**未在本次真实窗口重测：** 抽屉 Esc / 遮罩关闭与焦点归还、复用为对话输入、任务 tab、确认 / 拒绝 / 开始创作、任务书编辑、附件上传 / 继承、保存模型、抽屉内删除确认、窄屏 / 深色 / 英文 UI / 真实读屏 / 费用统计。这些由 `test/client-ui-kit.test.tsx`、`test/client-create*.test.tsx`、`test/client-resilience.test.tsx`、`test/markdown.test.tsx` 的自动化回归或历史真实窗口证据覆盖；本次不冒充全量重验。
+
+## 总体结论（v0.12.1 空态 UX 修复，历史）
 
 **结论：通过（局部复验）。** 用户指出 v0.12.0 空态中，主区先放了一张没有可读消息、不能输入的大卡片，反而让唯一 composer 显得很小。v0.12.1 按此修正：**空态不渲染 `.cs-mainChatLog`，只保留一行左对齐的紧凑欢迎提示**；唯一 composer 立即出现在 header 下方，成为主区最大卡片，textarea 由 rows=3（76px 最小高）提高为 rows=5（132px 最小高、17px 字号）。有历史消息时才渲染自适应高度的对话 log（`max-height: min(34vh, 340px)`，不再固定最小高 220px）；loading / error / 无桥接且无消息时用透明无边框的 `.cs-mainChatLog--status`，不再出现装饰性大空白。
 

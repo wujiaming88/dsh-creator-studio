@@ -1,0 +1,78 @@
+{
+  "version": "0.13.0",
+  "capturedOn": "2026-12-21 12:32–12:36 Asia/Shanghai（真实 DSH 窗口）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 1512×948 点窗口 / 浅色 / 简体中文 / 桌面宽度",
+  "crop": "原始 CUA 截图 2585×1621；裁掉左侧 DSH 外部侧栏 (480,0,2585,1621)，仅保留雕龙阁区域后为 2105×1621 PNG。",
+  "candidateTarball": ".releases/_tmp/v013-candidate1/wujiaming88-dsh-creator-studio-0.13.0.tgz",
+  "candidateSha256": "92eb2e6a190544c9405071f675f24287503ab94afcde6f9d38ceb0ba4a615a79",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口逐张核对并保存截图，随后用 read_image 复核全部 6 张裁剪图；图内只含雕龙阁区域，不含 DSH 外部侧栏私人会话名或账号。",
+  "evidenceNote": "v0.13.0 会话优先 UX 真实窗口证据。candidate1 通过 plugin_manager install_bundle 返回 applied / version 0.13.0。start 来自 fresh seed；chat 是在同一 fresh seed 上通过真实 composer 发送一条要求输出 Markdown 版式示例的短消息后，等待 DSH 默认模型返回的结果（1 次真实模型调用，单条短回复；无附件；费用按 DSH 默认模型计）。workbench / records / review / model 来自真实归档 pending DB（1 授权卡 + 1 待确认任务书 + 2 任务 + 1 创作记录），只浏览、打开与取消，没有点击确认 / 拒绝 / 开始创作或保存模型。真实窗口确认：空态无 rail / 无欢迎文案且 composer 居中；真实 Markdown 回复的标题 / 表格 / 任务列表 / 代码块 / 引用 / 链接渲染；工作台 drawer 打开、tab 切换至创作记录、审阅后自动关闭；全宽审阅；模型弹窗打开并取消。未在本次真实窗口重测：Esc / 遮罩关闭抽屉、复用为对话输入、任务 tab、确认 / 拒绝 / 开始创作、附件上传 / 继承、保存模型、窄屏 / 深色 / 读屏；这些由自动化测试或历史证据覆盖。截图后恢复 fresh seed：4 Bot / 10 Skill / 3 平台 / 0 creation / 0 job / 0 approval / 空 main_bot / 0 draft。",
+  "screenshots": [
+    {
+      "file": "v013-create-start.png",
+      "page": "创作",
+      "state": "fresh seed 空态：全宽全高会话工作区，无欢迎文案、无空 log、无右侧 rail",
+      "fixture": "从 /tmp/cs-v0121-verification/live-fresh-after-start/studio.db 复制的 fresh seed（4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot），经插件 disable → 替换 DB → enable 后打开；v0.13.0 candidate1 已安装。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域（裁掉外部侧栏）：内部全局导航创作 active、徽标无待确认；页头左侧「创作 · 主 Bot」，右侧「工作台」「模型」（无主 Bot 时禁用，无「在 DSH 中打开」）；页面无 PageHeading 说明句、无右侧 292px 常驻侧栏。剩余高度中只有居中的浅纸 composer（5 行文本域，占位符「给主 Bot 发消息…」），无欢迎标题 / 空 log / 任何提示段落。指定 Bot（由主 Bot 选择）、三个平台胶囊、附件、清空与禁用发送位于同一工具栏，无可见字段 labels。",
+      "sha256": "5a648bba6e5284e9740e548754726f69c300685eac7c44ddf0461e47d792f45b",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    },
+    {
+      "file": "v013-create-chat.png",
+      "page": "创作",
+      "state": "真实主 Bot 历史：一条 Markdown 回复按语义排版，主区填满高度并可滚动",
+      "fixture": "从 /tmp/cs-v0121-verification/live-fresh-after-start/studio.db 复制的 fresh seed（4 Bot / 10 Skill / 3 平台；0 creation / 0 draft / 0 job / 0 approval / 空 main_bot），经插件 disable → 替换 DB → enable 后打开；v0.13.0 candidate1 已安装。 在同一 DB 通过真实 composer 发送 1 条中文 Markdown 版式示例请求；DSH 默认模型返回 1 条文本回复（该次未观察到工具调用 / 文件写入）；新增 1 条主 Bot 会话。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：顶栏有「工作台」「模型」「在 DSH 中打开」，无 rail、无顶部 Notice；用户请求靠右呈浅品牌色圆角气泡。助手回复直接排在页面上、无卡片 / 气泡：二级衬线标题「渲染示例」、正文、三列表格（两行数据，分别显示项目 / 状态 / 说明）、带已勾选项的三项无序列表、带语言标签「TS」的围栏代码块、左侧墨绿竖线的引用和「示例链接」下划线链接。代码 / 表格不溢出；底部唯一 composer 仍完整可见，行数收为 2 行。未观察到原始 HTML 或不安全协议自动执行。",
+      "sha256": "307824f9b4d015e57682ee1d3438079ae3386c61442cfe79f361d4bdc0bd7c4b",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    },
+    {
+      "file": "v013-create-workbench.png",
+      "page": "创作 · 工作台 Drawer",
+      "state": "点顶栏「工作台，2 项待确认」打开按需右侧抽屉（默认待确认分区）",
+      "fixture": "从 /tmp/cs-v0121-verification/pending-after-screens/studio.db 复制的真实归档待确认 DB（1 条 pending 主 Bot 授权卡 + 1 条待确认任务书 + 2 条已完成主 Bot 任务 + 1 条当前创作记录；主 Bot 历史会话来自原归档），只浏览未确认 / 拒绝 / 开始创作。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：右侧 460px 全高浅纸 Drawer 覆盖会话，带半透明 dim 背景；头部「工作台」+ 关闭按钮，tabs「待确认 2 / 任务 2 / 创作记录 1」。待确认分区依次是主 Bot 授权卡「开始创作《上下文工程：常驻少而硬，按需多而准》」（完整显示拒绝 / 确认执行）与「待确认任务书」队列卡（审阅任务书）；没有常驻 rail 或第二输入。底部 footer 只保留「长期记忆」与「MemOS Viewer →」。",
+      "sha256": "a97345c6e7728c2746ae32fa66a46ac66a71a74d873d0c6f58a2c2a0a2192185",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    },
+    {
+      "file": "v013-create-records.png",
+      "page": "创作 · 工作台 Drawer（创作记录）",
+      "state": "在 Drawer 内切到「创作记录 1」：过滤与记录行适配 460px 抽屉",
+      "fixture": "从 /tmp/cs-v0121-verification/pending-after-screens/studio.db 复制的真实归档待确认 DB（1 条 pending 主 Bot 授权卡 + 1 条待确认任务书 + 2 条已完成主 Bot 任务 + 1 条当前创作记录；主 Bot 历史会话来自原归档），只浏览未确认 / 拒绝 / 开始创作。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：抽屉 tabs 仍可切换，创作记录 active；筛选「当前 1 / 已归档 0 / 全部 1」；一条待确认记录显示头像、标题、待确认 Badge、Bot / 平台 / 相对时间元数据与动作（审阅任务书 + 复用 / 归档 icon）。行在窄抽屉内换行，没有横向溢出，也没有重复 SectionHeader「创作记录」；背景仍是全高会话与 dim backdrop，footer 保留长期记忆外链。",
+      "sha256": "987ef2d45947f322e6efcf8ac308e46be5f2ed875786fb562860c9bfbee68f40",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    },
+    {
+      "file": "v013-create-review.png",
+      "page": "创作 · 任务书审阅",
+      "state": "从 Drawer 点「审阅任务书」：抽屉关闭，主区进入全宽 BriefReview",
+      "fixture": "从 /tmp/cs-v0121-verification/pending-after-screens/studio.db 复制的真实归档待确认 DB（1 条 pending 主 Bot 授权卡 + 1 条待确认任务书 + 2 条已完成主 Bot 任务 + 1 条当前创作记录；主 Bot 历史会话来自原归档），只浏览未确认 / 拒绝 / 开始创作。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：Drawer 已关闭，右侧不再预留栏位，主区为最大宽 1100px 的浅纸任务书审阅卡；顶部有「返回对话」，卡内有待确认 Badge / Bot / 平台、衬线标题、可滚动任务书正文编辑区、原始想法折叠与底部「让 Agent 修改」「开始创作」。顶栏仍保留「工作台 2」「模型」「在 DSH 中打开」。未编辑、未确认、未开始创作。",
+      "sha256": "37731d429a0e6b979d42766d25f5616310d2df8aec41b046681ae85f389b45cc",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    },
+    {
+      "file": "v013-create-model.png",
+      "page": "创作 · 主 Bot 模型弹窗",
+      "state": "审阅视图顶栏点「模型」：居中浅纸弹窗打开后取消",
+      "fixture": "从 /tmp/cs-v0121-verification/pending-after-screens/studio.db 复制的真实归档待确认 DB（1 条 pending 主 Bot 授权卡 + 1 条待确认任务书 + 2 条已完成主 Bot 任务 + 1 条当前创作记录；主 Bot 历史会话来自原归档），只浏览未确认 / 拒绝 / 开始创作。 在审阅视图点击「模型」打开 MainModelModal，随后点击「取消」；未修改或保存模型。",
+      "contentReview": "真实 DSH 窗口雕龙阁区域：背景为全宽 BriefReview + dim 遮罩，中央「主 Bot 模型」弹窗显示模型服务下拉（跟随 DSH 默认模型）、说明、取消与保存模型按钮，关闭按钮与焦点可见；弹窗关闭后回到审阅视图。",
+      "sha256": "3d54d8934f6f2ecd05b1b38a2322d69dcde9db871d9ccab18f2668268fb9040b",
+      "width": 2105,
+      "height": 1621,
+      "reviewed": true
+    }
+  ]
+}

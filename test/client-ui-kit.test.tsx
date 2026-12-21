@@ -373,4 +373,36 @@ describe('UI kit · Radix interaction primitives', () => {
     fireEvent.click(cancel);
     expect(onCancel).toHaveBeenCalledTimes(3);
   });
+
+  it('renders Drawer as a right-side focus-trapped dialog with close, backdrop and Esc handling', async () => {
+    const onClose = vi.fn();
+    const opener = document.createElement('button');
+    opener.textContent = '打开工作台';
+    document.body.appendChild(opener);
+    opener.focus();
+    const { unmount } = render(
+      <div className="cs-shell">
+        <C.Drawer title="工作台" onClose={onClose} footer={<a href="https://example.com">长期记忆</a>}>
+          <button type="button">待确认 2</button>
+        </C.Drawer>
+      </div>,
+    );
+    const dialog = screen.getByRole('dialog', { name: '工作台' });
+    expect(dialog.className).toBe('cs-drawer');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.closest('.cs-shell')).toBeTruthy();
+    const close = screen.getByRole('button', { name: '关闭' });
+    await waitFor(() => expect(document.activeElement).toBe(close));
+    fireEvent.click(screen.getByRole('button', { name: '待确认 2' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: '待确认 2' }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.mouseDown(document.querySelector('.cs-drawerBackdrop')!);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    fireEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(3);
+    expect(screen.getByText('长期记忆')).toBeTruthy();
+    unmount();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    opener.remove();
+  });
 });

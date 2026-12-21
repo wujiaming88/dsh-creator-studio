@@ -37,4 +37,5 @@ export const ICON_PATHS: Record<string, string[]> = {
   archive: ['M3 7h18v4H3z', 'M5 11v9h14v-9', 'M9 15h6'],
   platform: ['M12 3l9 4.5-9 4.5-9-4.5z', 'M3 12l9 4.5 9-4.5', 'M3 16.5L12 21l9-4.5'],
   settings: ['M4 7h8', 'M16 7h4', 'M4 17h4', 'M12 17h8', 'M14 4v6', 'M10 14v6'],
+  panel: ['M4 4h16v16H4z', 'M14 4v16', 'M8 9h2', 'M8 13h2', 'M8 17h2'],
 };

@@ -162,12 +162,12 @@ describe('CreatePage retained main Bot conversation', () => {
     const reference = { ready: ready.promise, release: vi.fn() };
     const retainSession = vi.fn(() => reference);
     const { view } = renderChat({ retainSession });
-    expect(screen.getByText('正在读取主 Bot 对话…')).toBeTruthy();
+    expect(screen.getByText('正在读取对话…')).toBeTruthy();
     await waitFor(() => expect(retainSession).toHaveBeenCalledWith('main-session'));
 
     ready.resolve(chat.binding);
-    expect(await screen.findByText('说说你想创作什么')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '加载更早消息' })).toBeTruthy();
+    expect(screen.queryByText('说说你想创作什么')).toBeNull();
+    expect(await screen.findByRole('button', { name: '加载更早消息' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '加载更早消息' }));
     expect(chat.loadOlder).toHaveBeenCalledTimes(1);
 
@@ -210,7 +210,8 @@ describe('CreatePage retained main Bot conversation', () => {
     expect(await screen.findByText('同步读取失败')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '重新读取' }));
     await waitFor(() => expect(retainSession).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText('说说你想创作什么')).toBeTruthy();
+    expect(await screen.findByRole('textbox', { name: '给主 Bot 发消息' })).toBeTruthy();
+    expect(screen.queryByRole('log')).toBeNull();
     expect(release).not.toHaveBeenCalled();
 
     cleanup();
@@ -226,9 +227,10 @@ describe('CreatePage retained main Bot conversation', () => {
   it('keeps the empty conversation compact and the start composer prominent until messages arrive', async () => {
     const chat = chatBinding();
     renderChat({ retainSession: () => ({ ready: Promise.resolve(chat.binding), release: vi.fn() }) });
-    expect(await screen.findByText('说说你想创作什么')).toBeTruthy();
-    // No inert, full-height log card before there is anything to read.
+    await waitFor(() => expect((screen.getByRole('textbox', { name: '给主 Bot 发消息' }) as HTMLTextAreaElement).disabled).toBe(false));
+    // A blank conversation has no log or decorative copy: the composer is the only stage content.
     expect(screen.queryByRole('log')).toBeNull();
+    expect(screen.queryByText('说说你想创作什么')).toBeNull();
     const input = screen.getByRole('textbox', { name: '给主 Bot 发消息' });
     expect(input.getAttribute('rows')).toBe('5');
     expect(screen.getByRole('form', { name: '主 Bot 消息输入' }).className).toContain('cs-chatComposer--start');
@@ -236,8 +238,7 @@ describe('CreatePage retained main Bot conversation', () => {
     chat.pushEntry(userEvent('做一篇小红书图文'));
     expect(await screen.findByText('做一篇小红书图文')).toBeTruthy();
     expect(screen.getByRole('log', { name: '主 Bot 消息' })).toBeTruthy();
-    expect(screen.queryByText('说说你想创作什么')).toBeNull();
-    expect(input.getAttribute('rows')).toBe('3');
+    expect(input.getAttribute('rows')).toBe('2');
     expect(screen.getByRole('form', { name: '主 Bot 消息输入' }).className).not.toContain('cs-chatComposer--start');
   });
 
@@ -245,15 +246,43 @@ describe('CreatePage retained main Bot conversation', () => {
     const snapshot = mainSnapshot();
     const runAction = vi.fn(async () => ({ snapshot, result: {} }));
     render(<C.CreatePage snapshot={snapshot} runAction={runAction} onOpenSession={vi.fn()} />);
-    expect(await screen.findByText('当前环境暂时无法在页面里读取主 Bot 对话；发送仍会进入同一个主 Bot 会话。')).toBeTruthy();
-    expect(screen.getByText('说说你想创作什么')).toBeTruthy();
+    expect(await screen.findByText('暂时无法读取对话；发送仍会进入同一个主 Bot 会话。')).toBeTruthy();
+    expect(screen.queryByText('说说你想创作什么')).toBeNull();
 
     cleanup();
     const noSession = uiSnapshot();
     const retainSession = vi.fn();
     renderChat({ retainSession }, noSession);
-    expect(screen.getByText('说说你想创作什么')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: '给主 Bot 发消息' })).toBeTruthy();
     expect(retainSession).not.toHaveBeenCalled();
+  });
+
+  it('renders rich assistant Markdown safely instead of exposing raw markup', async () => {
+    const chat = chatBinding();
+    renderChat({ retainSession: () => ({ ready: Promise.resolve(chat.binding), release: vi.fn() }) });
+    await waitFor(() => expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy());
+    chat.pushEntry(assistantEvent([
+      '## 方案',
+      '',
+      '**重点** 和 [文档](https://example.com/docs)',
+      '',
+      '| 指标 | 数值 |',
+      '| :--- | ---: |',
+      '| 速度 | 快 |',
+      '',
+      '```ts',
+      'const n = 1;',
+      '```',
+      '',
+      '[坏链接](javascript:alert(1))',
+    ].join('\n')));
+    expect(await screen.findByRole('heading', { level: 3, name: '方案' })).toBeTruthy();
+    expect(screen.getByText('重点')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '文档' }).getAttribute('href')).toBe('https://example.com/docs');
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getByLabelText('ts 代码块').textContent).toContain('const n = 1;');
+    expect(screen.queryByText('**重点**')).toBeNull();
+    expect(screen.queryByRole('link', { name: '坏链接' })).toBeNull();
   });
 
   it('lets the user open the native session and dismiss a late session update after unmount', async () => {

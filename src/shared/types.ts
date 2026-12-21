@@ -168,6 +168,26 @@ export interface TaskBrief {
   submittedAt: string;
 }
 
+export type CreationArtifactKind = 'image' | 'markdown' | 'text' | 'other';
+export type CreationArtifactSource = 'declared' | 'discovered';
+
+/**
+ * One file from an execution session workspace that the main conversation can
+ * preview or download. These files stay in the native session directory; the
+ * Studio DB stores no copy.
+ */
+export interface CreationArtifact {
+  /** POSIX path relative to the execution session cwd, e.g. `images/cover.png`. */
+  path: string;
+  /** Basename shown to the user. */
+  name: string;
+  kind: CreationArtifactKind;
+  mediaType: string;
+  bytes: number;
+  /** `declared` came from completion-tool deliverables; `discovered` is the legacy fallback. */
+  source: CreationArtifactSource;
+}
+
 /**
  * 一次创作的会话链路：先由任务书会话生成任务书，用户确认/修改后，
  * 再启动携带 Bot 设定与 stable Skill 的执行会话。这里只记录会话与任务书，
@@ -264,6 +284,8 @@ export interface StudioData {
   creationDraft: CreationDraft | null;
   /** 仅随 snapshot 返回的运行时目录；持久化数据中不包含。 */
   executionCatalog?: ExecutionCatalog;
+  /** 仅随 snapshot 返回的交付文件索引；文件仍留在原生执行会话目录，不写入数据库。 */
+  artifacts?: Record<string, CreationArtifact[]>;
 }
 
 export interface ActionRequest {

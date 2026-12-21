@@ -6,7 +6,10 @@ var __export = (target, all) => {
 
 // src/index.ts
 import os from "node:os";
-import path6 from "node:path";
+import path7 from "node:path";
+
+// src/host/server.ts
+import { createReadStream } from "node:fs";
 
 // src/shared/constants.ts
 var STUDIO_API_PREFIX = "/creator-studio/api";
@@ -846,10 +849,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path7) {
-  if (!path7)
+function getElementAtPath(obj, path8) {
+  if (!path8)
     return obj;
-  return path7.reduce((acc, key) => acc?.[key], obj);
+  return path8.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -1189,11 +1192,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path7, issues) {
+function prefixIssues(path8, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path7);
+    iss.path.unshift(path8);
     return iss;
   });
 }
@@ -1655,16 +1658,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path7 = []) => {
+  const processError = (error63, path8 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path7, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path8, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path7, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path7, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
       } else {
-        const fullpath = [...path7, ...issue2.path];
+        const fullpath = [...path8, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -1703,17 +1706,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path7 = []) => {
+  const processError = (error63, path8 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path7, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path8, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path7, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path7, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
       } else {
-        const fullpath = [...path7, ...issue2.path];
+        const fullpath = [...path8, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -1752,8 +1755,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path7 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path7) {
+  const path8 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path8) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -18891,13 +18894,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path7 = ref.slice(1).split("/").filter(Boolean);
-  if (path7.length === 0) {
+  const path8 = ref.slice(1).split("/").filter(Boolean);
+  if (path8.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path7[0] === defsKey) {
-    const key = path7[1] === void 0 ? void 0 : decodeJSONPointerSegment(path7[1]);
+  if (path8[0] === defsKey) {
+    const key = path8[1] === void 0 ? void 0 : decodeJSONPointerSegment(path8[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -19942,6 +19945,14 @@ var mainBotStateSchema = external_exports.object({
   createdAt: external_exports.string(),
   updatedAt: external_exports.string()
 });
+var creationArtifactSchema = external_exports.object({
+  path: external_exports.string().min(1),
+  name: external_exports.string().min(1),
+  kind: external_exports.enum(["image", "markdown", "text", "other"]),
+  mediaType: external_exports.string().min(1),
+  bytes: external_exports.number().nonnegative(),
+  source: external_exports.enum(["declared", "discovered"])
+});
 var studioDataSchema = external_exports.object({
   roles: external_exports.array(roleProfileSchema),
   skills: external_exports.array(skillSchema),
@@ -19952,7 +19963,9 @@ var studioDataSchema = external_exports.object({
   approvals: external_exports.array(mainApprovalSchema),
   creationDraft: creationDraftSchema.nullable(),
   /** 仅 snapshot 携带的运行时目录；持久化数据中不包含。 */
-  executionCatalog: executionCatalogSchema.optional()
+  executionCatalog: executionCatalogSchema.optional(),
+  /** 仅 snapshot 携带的运行时交付物索引；文件不写入数据库。 */
+  artifacts: external_exports.record(external_exports.string(), external_exports.array(creationArtifactSchema)).optional()
 });
 var actionRequestSchema = external_exports.object({
   type: external_exports.string().trim().min(1, "\u4E0D\u80FD\u4E3A\u7A7A"),
@@ -19961,8 +19974,8 @@ var actionRequestSchema = external_exports.object({
 
 // src/host/studio.ts
 import { createHash, randomUUID as randomUUID2 } from "node:crypto";
-import { mkdir as mkdir3, writeFile as writeFile2 } from "node:fs/promises";
-import path4 from "node:path";
+import { mkdir as mkdir4, writeFile as writeFile3 } from "node:fs/promises";
+import path5 from "node:path";
 
 // src/host/agent-session.ts
 import { randomUUID } from "node:crypto";
@@ -20423,7 +20436,7 @@ var EXECUTION_WORKSTYLE = [
   "- \u4E8B\u5B9E\u3001\u89C2\u70B9\u548C\u63A8\u6D4B\u5206\u5F00\u3002\u4E0D\u80FD\u8BC1\u5B9E\u7684\u5185\u5BB9\u660E\u786E\u5199\u6210\u5047\u8BBE\u6216\u5F85\u6838\u5B9E\u9879\uFF0C\u4E0D\u7F16\u9020\u6765\u6E90\u3001\u6570\u636E\u6216\u5F15\u6587\uFF1B\u5982\u9700\u67E5\u8BC1\uFF0C\u53EF\u4F7F\u7528\u5F53\u524D\u53EF\u7528\u7684\u5DE5\u5177\u3002",
   "- \u4E3A\u6BCF\u4E2A\u6240\u9009\u5E73\u53F0\u5206\u522B\u5199\u51FA\u53EF\u7528\u7684\u6210\u7A3F\uFF0C\u5E76\u9075\u5B88\u5BF9\u5E94\u5E73\u53F0\u7684\u4E0A\u4E0B\u6587\uFF1B\u53EF\u4EE5\u5171\u7528\u6838\u5FC3\u5224\u65AD\uFF0C\u4F46\u4E0D\u80FD\u53EA\u505A\u5220\u51CF\u6216\u7C98\u8D34\u3002",
   "- \u4EA4\u4ED8\u524D\u81EA\u5DF1\u5B8C\u6210\u4E00\u6B21\u5BA1\u6838\uFF1A\u68C0\u67E5\u6838\u5FC3\u5224\u65AD\u3001\u4E8B\u5B9E\u4E0E\u6765\u6E90\u3001\u903B\u8F91\u3001\u6E20\u9053\u9002\u914D\u3001\u6807\u9898\u4E0E\u5185\u5BB9\u662F\u5426\u4E00\u81F4\u3002\u53D1\u73B0\u95EE\u9898\u5148\u4FEE\u8BA2\u518D\u7ED9\u51FA\u6700\u7EC8\u7A3F\uFF1B\u7528\u7B80\u77ED\u51E0\u884C\u8BF4\u660E\u4F60\u5DF2\u6838\u5BF9\u7684\u4E8B\u9879\u548C\u4ECD\u9700\u6211\u786E\u8BA4\u7684\u53D6\u820D\u3002",
-  "- \u6211\u4F1A\u7EE7\u7EED\u5728\u8FD9\u4E2A\u4F1A\u8BDD\u91CC\u53D1\u6D88\u606F\u8C03\u6574\u3002\u8BF7\u57FA\u4E8E\u524D\u6587\u548C\u5DF2\u6709\u7A3F\u4EF6\u7EE7\u7EED\u4FEE\u6539\uFF0C\u4FDD\u7559\u4ECD\u7136\u6709\u6548\u7684\u5185\u5BB9\uFF0C\u4E0D\u8981\u4ECE\u5934\u91CD\u505A\uFF1B\u6BCF\u8F6E\u8BF4\u660E\u6539\u4E86\u4EC0\u4E48\u3002\u5168\u90E8\u4EA4\u4ED8\u7269\u5B8C\u6210\u5E76\u901A\u8FC7\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 `creator_studio_execution_complete` \u6807\u8BB0\u5B8C\u6210\uFF1B\u672A\u5B8C\u6210\u65F6\u4E0D\u8981\u8C03\u7528\u3002",
+  '- \u6211\u4F1A\u7EE7\u7EED\u5728\u8FD9\u4E2A\u4F1A\u8BDD\u91CC\u53D1\u6D88\u606F\u8C03\u6574\u3002\u8BF7\u57FA\u4E8E\u524D\u6587\u548C\u5DF2\u6709\u7A3F\u4EF6\u7EE7\u7EED\u4FEE\u6539\uFF0C\u4FDD\u7559\u4ECD\u7136\u6709\u6548\u7684\u5185\u5BB9\uFF0C\u4E0D\u8981\u4ECE\u5934\u91CD\u505A\uFF1B\u6BCF\u8F6E\u8BF4\u660E\u6539\u4E86\u4EC0\u4E48\u3002\u5168\u90E8\u4EA4\u4ED8\u7269\u5B8C\u6210\u5E76\u901A\u8FC7\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 `creator_studio_execution_complete` \u6807\u8BB0\u5B8C\u6210\uFF0C\u5E76\u5728 `deliverables` \u91CC\u6309\u7528\u6237\u6700\u9700\u8981\u5148\u770B\u7684\u987A\u5E8F\u767B\u8BB0\u5B9E\u9645\u4EA4\u4ED8\u6587\u4EF6\uFF08\u76F8\u5BF9\u5F53\u524D\u5DE5\u4F5C\u76EE\u5F55\u7684\u8DEF\u5F84\uFF0C\u5982 "\u7B14\u8BB0\u5B9A\u7A3F.md"\u3001"images/01-cover.png"\uFF09\uFF1B\u4E0D\u8981\u767B\u8BB0\u8FC7\u7A0B\u811A\u672C\u3001\u4F9D\u8D56\u3001\u4E34\u65F6\u6587\u4EF6\u6216\u65E5\u5FD7\uFF0C\u672A\u5B8C\u6210\u65F6\u4E0D\u8981\u8C03\u7528\u3002\u4E3B Bot \u5BF9\u8BDD\u4F1A\u76F4\u63A5\u5C55\u793A\u8FD9\u4E9B\u6587\u4EF6\u7684\u9884\u89C8\u548C\u4E0B\u8F7D\u5165\u53E3\u3002',
   "- \u56DE\u590D\u7528\u7B80\u4F53\u4E2D\u6587\uFF0C\u76F4\u63A5\u7ED9\u5224\u65AD\u548C\u53EF\u7528\u7A3F\u4EF6\uFF1B\u4E0D\u8981\u8F93\u51FA\u4E0E\u4EFB\u52A1\u65E0\u5173\u7684\u5DE5\u4F5C\u65E5\u5FD7\u6216\u5957\u8BDD\u3002\u4E0D\u8981\u8BFB\u53D6\u6216\u4FEE\u6539\u4E0E\u672C\u6B21\u521B\u4F5C\u65E0\u5173\u7684\u672C\u5730\u6587\u4EF6\u6216\u5E94\u7528\u6570\u636E\u3002"
 ].join("\n");
 function buildBriefPrompt(input2, options = {}) {
@@ -20491,7 +20504,7 @@ function buildExecutionPrompt(input2, options = {}) {
     lines.push("\u4EFB\u52A1\u4E66\u70B9\u540D\u4F7F\u7528\u7684 Skill \u4F4D\u4E8E\u5F53\u524D\u5DE5\u4F5C\u76EE\u5F55\u7684 `.dsh/skills/<slug>/SKILL.md`\uFF1B\u8BF7\u5148\u8BFB\u53D6\u5BF9\u5E94\u6587\u4EF6\u5E76\u6309\u5176\u4E2D\u7684\u65B9\u6CD5\u6267\u884C\u3002");
   }
   if (input2.attachments?.length) lines.push(executionAttachmentsBlock(input2.attachments));
-  lines.push(`\u5168\u90E8\u4EA4\u4ED8\u7269\u5B8C\u6210\u5E76\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 \`${EXECUTION_COMPLETE_TOOL_NAME}\` \u6807\u8BB0\u672C\u6B21\u521B\u4F5C\u5B8C\u6210\uFF1B\u672A\u771F\u6B63\u5B8C\u6210\u524D\u4E0D\u8981\u8C03\u7528\u3002`);
+  lines.push(`\u5168\u90E8\u4EA4\u4ED8\u7269\u5B8C\u6210\u5E76\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 \`${EXECUTION_COMPLETE_TOOL_NAME}\` \u6807\u8BB0\u672C\u6B21\u521B\u4F5C\u5B8C\u6210\uFF0C\u5E76\u5728 \`deliverables\` \u4E2D\u767B\u8BB0\u7528\u6237\u771F\u6B63\u9700\u8981\u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\uFF08\u76F8\u5BF9\u5F53\u524D\u5DE5\u4F5C\u76EE\u5F55\u7684\u8DEF\u5F84\u6570\u7EC4\uFF0C\u5982 ["\u7B14\u8BB0\u5B9A\u7A3F.md", "images/01-cover.png"]\uFF09\u3002\u53EA\u767B\u8BB0\u5B9E\u9645\u5B58\u5728\u3001\u5DF2\u6838\u5BF9\u7684\u6210\u7A3F\u4E0E\u6210\u54C1\uFF1B\u4E0D\u8981\u5305\u542B .work\u3001.dsh\u3001node_modules\u3001\u8FC7\u7A0B\u811A\u672C\u3001\u4F9D\u8D56\u3001\u4E34\u65F6\u6587\u4EF6\u6216\u65E5\u5FD7\u3002\u672A\u771F\u6B63\u5B8C\u6210\u524D\u4E0D\u8981\u8C03\u7528\u3002\u4E3B Bot \u5BF9\u8BDD\u4F1A\u76F4\u63A5\u5C55\u793A\u8FD9\u4E9B\u4EA4\u4ED8\u6587\u4EF6\u7684\u9884\u89C8 / \u4E0B\u8F7D\u5165\u53E3\u3002`);
   return lines.join("\n\n");
 }
 function buildExecutionFallbackPrompt(input2, options = {}) {
@@ -20499,7 +20512,7 @@ function buildExecutionFallbackPrompt(input2, options = {}) {
   return [
     `# \u5F00\u59CB\u6267\u884C
 
-\u672C\u6B21\u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u5982\u4E0B\uFF08\u5305\u542B\u5168\u90E8\u4E0A\u4E0B\u6587\uFF09\u3002\u8BF7\u76F4\u63A5\u6309\u7167\u4EFB\u52A1\u4E66\u5F00\u59CB\u521B\u4F5C\uFF0C\u4E0D\u8981\u518D\u91CD\u65B0\u4EA7\u51FA\u4EFB\u52A1\u4E66\uFF0C\u4E5F\u4E0D\u8981\u53EA\u7ED9\u63D0\u7EB2\u6216\u8BA1\u5212\u3002\u6574\u9879\u4EFB\u52A1\u5168\u90E8\u5B8C\u6210\u5E76\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 \`${EXECUTION_COMPLETE_TOOL_NAME}\` \u6807\u8BB0\u5B8C\u6210\u3002`,
+\u672C\u6B21\u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u5982\u4E0B\uFF08\u5305\u542B\u5168\u90E8\u4E0A\u4E0B\u6587\uFF09\u3002\u8BF7\u76F4\u63A5\u6309\u7167\u4EFB\u52A1\u4E66\u5F00\u59CB\u521B\u4F5C\uFF0C\u4E0D\u8981\u518D\u91CD\u65B0\u4EA7\u51FA\u4EFB\u52A1\u4E66\uFF0C\u4E5F\u4E0D\u8981\u53EA\u7ED9\u63D0\u7EB2\u6216\u8BA1\u5212\u3002\u6574\u9879\u4EFB\u52A1\u5168\u90E8\u5B8C\u6210\u5E76\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 \`${EXECUTION_COMPLETE_TOOL_NAME}\` \u6807\u8BB0\u5B8C\u6210\uFF0C\u5E76\u7528 \`deliverables\` \u767B\u8BB0\u7528\u6237\u771F\u6B63\u9700\u8981\u4E0B\u8F7D\u7684\u5B9E\u9645\u4EA4\u4ED8\u6587\u4EF6\u76F8\u5BF9\u8DEF\u5F84\uFF08\u4E0D\u8981\u5305\u542B\u8FC7\u7A0B\u811A\u672C\u3001\u4F9D\u8D56\u3001\u4E34\u65F6\u6587\u4EF6\u6216\u65E5\u5FD7\uFF09\uFF1B\u4E3B Bot \u5BF9\u8BDD\u4F1A\u76F4\u63A5\u5C55\u793A\u8FD9\u4E9B\u6587\u4EF6\u7684\u9884\u89C8 / \u4E0B\u8F7D\u5165\u53E3\u3002`,
     `## \u5DF2\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66
 ### ${input2.brief.title.trim()}
 ${input2.brief.content.trim()}`,
@@ -20587,9 +20600,9 @@ function buildMainBotSystemPrompt() {
     "",
     "## \u5DE5\u4F5C\u4F1A\u8BDD\u4E0E\u4E8B\u4EF6",
     "- \u4F60\u53D1\u8D77\u7684\u4EFB\u52A1\u4E66\u3001\u6267\u884C\u3001Skill \u4F5C\u8005\u5316\u3001\u8FED\u4EE3\u90FD\u662F\u72EC\u7ACB\u771F\u5B9E DSH \u4F1A\u8BDD\u3002\u4F60\u5728\u4E3B\u5BF9\u8BDD\u91CC\u5411\u7528\u6237\u62A5\u544A\u201C\u5DF2\u6D3E\u7ED9\u8C01\u3001\u5F53\u524D\u5728\u7B49\u4EC0\u4E48\u3001\u4E0B\u4E00\u6B65\u9700\u8981\u7528\u6237\u505A\u4EC0\u4E48\u201D\u3002",
-    "- Host \u63A8\u9001\u7684\u4E8B\u4EF6\u4EE5 `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6]` \u5F00\u5934\u3002\u5B83\u4EEC\u662F Host \u7684\u786E\u5B9A\u72B6\u6001\uFF0C\u4E0D\u662F\u7528\u6237\u7684\u65B0\u6307\u4EE4\uFF1B\u8981\u636E\u6B64\u5411\u7528\u6237\u7B80\u6D01\u6C47\u62A5\u3002\u82E5\u4E8B\u4EF6\u8BF4\u7528\u6237\u5728\u7B49\u786E\u8BA4\uFF0C\u8BF7\u63D0\u9192\u7528\u6237\u53BB\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u70B9\u51FB\u786E\u8BA4\u5361\u3002",
+    "- Host \u63A8\u9001\u7684\u4E8B\u4EF6\u4EE5 `[\u96D5\u9F99\u9601\u4EFB\u52A1\u4E8B\u4EF6]` \u5F00\u5934\u3002\u5B83\u4EEC\u662F Host \u7684\u786E\u5B9A\u72B6\u6001\uFF0C\u4E0D\u662F\u7528\u6237\u7684\u65B0\u6307\u4EE4\uFF1B\u8981\u636E\u6B64\u5411\u7528\u6237\u7B80\u6D01\u6C47\u62A5\u3002\u82E5\u4E8B\u4EF6\u8BF4\u7528\u6237\u5728\u7B49\u786E\u8BA4\uFF0C\u8BF7\u63D0\u9192\u7528\u6237\u53BB\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u70B9\u51FB\u786E\u8BA4\u5361\u3002\u4E3B Bot \u5BF9\u8BDD\u7684\u4EFB\u52A1\u5361\u7247\u4F1A\u76F4\u63A5\u5C55\u793A\u4EFB\u52A1\u4E66\u9884\u89C8\uFF1B\u4EFB\u52A1\u5B8C\u6210\u540E\u4F1A\u76F4\u63A5\u5C55\u793A\u5DF2\u767B\u8BB0\u4EA4\u4ED8\u6587\u4EF6\u7684\u9884\u89C8\u4E0E\u4E0B\u8F7D\u5165\u53E3\u3002\u8981\u5F15\u5BFC\u7528\u6237\u5728\u672C\u6761\u4E3B\u5BF9\u8BDD\u91CC\u67E5\u770B\uFF0C\u4E0D\u8981\u53EA\u8BF4\u201C\u53BB\u521B\u4F5C\u9875\u4E0B\u8F7D\u201D\u6216\u8BA9\u7528\u6237\u81EA\u5DF1\u627E\u4EA7\u7269\u3002",
     "- \u5DE5\u4F5C\u4F1A\u8BDD\u8FD9\u4E00\u8F6E\u5982\u679C\u505C\u4E0B\u6765\u63D0\u95EE\uFF0C\u4E8B\u4EF6\u4F1A\u5305\u542B\u5B83\u7684\u6700\u540E\u56DE\u590D\u3002\u4F60\u628A\u5B83\u6574\u7406\u6210\u7B80\u6D01\u7684\u95EE\u9898\u95EE\u7528\u6237\uFF0C\u518D\u7528\u5BF9\u5E94\u7684 revise / followup \u5DE5\u5177\u628A\u7528\u6237\u56DE\u7B54\u53D1\u56DE\u540C\u4E00\u5DE5\u4F5C\u4F1A\u8BDD\u3002",
-    "- \u7528\u6237\u60F3\u67E5\u770B\u7EC6\u8282\u65F6\uFF0C\u53EF\u4EE5\u544A\u8BC9\u7528\u6237\u53BB\u96D5\u9F99\u9601\u521B\u4F5C\u9875\u53F3\u4FA7\u7684\u300C\u4EFB\u52A1\u300D\u6253\u5F00\u539F\u59CB\u5DE5\u4F5C\u4F1A\u8BDD\uFF1B\u9ED8\u8BA4\u6C9F\u901A\u4ECD\u7531\u4F60\u6C47\u603B\u3002",
+    "- \u7528\u6237\u60F3\u9884\u89C8\u4EFB\u52A1\u4E66\u6216\u67E5\u770B\u4EA4\u4ED8\u6587\u4EF6\u65F6\uFF0C\u76F4\u63A5\u5728\u4E3B Bot \u5BF9\u8BDD\u4E2D\u4F7F\u7528\u4EFB\u52A1\u5361\u7247\u7684\u300C\u9884\u89C8\u4EFB\u52A1\u4E66\u300D/ \u6587\u4EF6\u9884\u89C8 / \u4E0B\u8F7D\uFF1B\u9700\u8981\u67E5\u770B\u539F\u59CB\u6267\u884C\u8FC7\u7A0B\u65F6\uFF0C\u518D\u6253\u5F00\u5BF9\u5E94\u5DE5\u4F5C\u4F1A\u8BDD\uFF08\u521B\u4F5C\u9875\u53F3\u4FA7\u300C\u4EFB\u52A1\u300D\u6216\u300C\u5728 DSH \u4E2D\u6253\u5F00\u300D\uFF09\u3002\u9ED8\u8BA4\u6C9F\u901A\u4ECD\u7531\u4F60\u6C47\u603B\u3002",
     "",
     "## \u957F\u671F\u8BB0\u5FC6\uFF08MemOS \u5B98\u65B9\u63D2\u4EF6\uFF09",
     "- \u957F\u671F\u8BB0\u5FC6\u7531 DSH \u4E2D\u5B89\u88C5\u7684 MemOS \u5B98\u65B9\u63D2\u4EF6\u81EA\u52A8\u7BA1\u7406\uFF1A\u5B83\u4F1A\u5728\u7528\u6237\u6D88\u606F\u524D\u81EA\u52A8\u53EC\u56DE\u76F8\u5173\u8BB0\u5FC6\uFF0C\u4E5F\u4F1A\u5728\u540E\u53F0\u91C7\u96C6\u771F\u5B9E\u4F1A\u8BDD\uFF1B\u4E0D\u9700\u8981\u4F60\u8C03\u7528\u4EFB\u4F55\u5199\u5165\u3001\u5019\u9009\u3001\u7F6E\u9876\u3001\u6682\u505C\u3001\u5220\u9664\u6216\u5BFC\u51FA\u5DE5\u5177\u3002",
@@ -20919,7 +20932,7 @@ function createDshAgentSessionBridge(services, options) {
       const systemText = [
         `\u4F60\u662F\u96D5\u9F99\u9601\u7684\u9886\u57DF Bot\u300C${call.role.name}\u300D\u3002`,
         "\u8BF7\u5B8C\u6574\u9605\u8BFB\u4EFB\u52A1\u4E66\u6587\u4EF6\u5E76\u76F4\u63A5\u6309\u4EFB\u52A1\u4E66\u6267\u884C\uFF1B\u4EFB\u52A1\u4E66\u70B9\u540D\u4F7F\u7528\u7684 Skill \u5148\u52A0\u8F7D\u518D\u4F7F\u7528\u3002",
-        `\u5168\u90E8\u4EA4\u4ED8\u7269\u5B8C\u6210\u5E76\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 \`${EXECUTION_COMPLETE_TOOL_NAME}\` \u6807\u8BB0\u672C\u6B21\u521B\u4F5C\u5B8C\u6210\uFF1B\u672A\u5B8C\u6210\u524D\u4E0D\u8981\u8C03\u7528\u3002`
+        `\u5168\u90E8\u4EA4\u4ED8\u7269\u5B8C\u6210\u5E76\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 \`${EXECUTION_COMPLETE_TOOL_NAME}\` \u6807\u8BB0\u672C\u6B21\u521B\u4F5C\u5B8C\u6210\uFF0C\u5E76\u5728 \`deliverables\` \u4E2D\u767B\u8BB0\u7528\u6237\u771F\u6B63\u9700\u8981\u4E0B\u8F7D\u7684\u5B9E\u9645\u4EA4\u4ED8\u6587\u4EF6\u76F8\u5BF9\u8DEF\u5F84\uFF08\u5982 "\u7B14\u8BB0\u5B9A\u7A3F.md"\u3001"images/01-cover.png"\uFF09\uFF1B\u4E0D\u8981\u5305\u542B .work\u3001.dsh\u3001node_modules\u3001\u8FC7\u7A0B\u811A\u672C\u3001\u4F9D\u8D56\u3001\u4E34\u65F6\u6587\u4EF6\u6216\u65E5\u5FD7\u3002\u672A\u5B8C\u6210\u524D\u4E0D\u8981\u8C03\u7528\u3002\u4E3B Bot \u5BF9\u8BDD\u4F1A\u76F4\u63A5\u5C55\u793A\u8FD9\u4E9B\u6587\u4EF6\u7684\u9884\u89C8 / \u4E0B\u8F7D\u5165\u53E3\u3002`
       ].join("");
       const promptInput = { briefFile: call.briefFile, ...call.attachments?.length ? { attachments: call.attachments } : {} };
       return launchNative({
@@ -22665,7 +22678,7 @@ Subquery.prototype.getSQL = function() {
 function mapResultRow(columns, row, joinsNotNullableMap) {
   const nullifyMap = {};
   const result = columns.reduce(
-    (result2, { path: path7, field }, columnIndex) => {
+    (result2, { path: path8, field }, columnIndex) => {
       let decoder;
       if (is(field, Column)) {
         decoder = field;
@@ -22677,8 +22690,8 @@ function mapResultRow(columns, row, joinsNotNullableMap) {
         decoder = field.sql.decoder;
       }
       let node2 = result2;
-      for (const [pathChunkIndex, pathChunk] of path7.entries()) {
-        if (pathChunkIndex < path7.length - 1) {
+      for (const [pathChunkIndex, pathChunk] of path8.entries()) {
+        if (pathChunkIndex < path8.length - 1) {
           if (!(pathChunk in node2)) {
             node2[pathChunk] = {};
           }
@@ -22686,8 +22699,8 @@ function mapResultRow(columns, row, joinsNotNullableMap) {
         } else {
           const rawValue = row[columnIndex];
           const value = node2[pathChunk] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
-          if (joinsNotNullableMap && is(field, Column) && path7.length === 2) {
-            const objectName = path7[0];
+          if (joinsNotNullableMap && is(field, Column) && path8.length === 2) {
+            const objectName = path8[0];
             if (!(objectName in nullifyMap)) {
               nullifyMap[objectName] = value === null ? getTableName(field.table) : false;
             } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== getTableName(field.table)) {
@@ -27489,7 +27502,10 @@ var actionPayloadSchemas = {
   "creation.attachment.add": external_exports.looseObject({ data: text2, mediaType: text2, name: text2 }),
   "creation.attachment.remove": external_exports.looseObject({ attachmentId: text2 }),
   "creation.complete": external_exports.looseObject({ creationId: text2 }),
-  "execution.complete": external_exports.looseObject({ sessionId: text2 }),
+  "execution.complete": external_exports.looseObject({
+    sessionId: text2,
+    deliverables: external_exports.array(external_exports.string().max(500)).max(80).optional()
+  }),
   "creation.reopen": external_exports.looseObject({ creationId: text2 }),
   "creation.archive": external_exports.looseObject({ creationId: text2 }),
   "creation.restore": external_exports.looseObject({ creationId: text2 }),
@@ -27511,6 +27527,250 @@ var actionPayloadSchemas = {
   "main.request.publish": external_exports.looseObject({ mainSessionId: text2, skillId: text2, jobId: text2 }),
   "main.approval.decide": external_exports.looseObject({ approvalId: text2, approved: external_exports.boolean().optional() })
 };
+
+// src/host/artifacts.ts
+import { mkdir as mkdir3, readFile, readdir, realpath, stat, writeFile as writeFile2 } from "node:fs/promises";
+import path4 from "node:path";
+var ARTIFACT_MANIFEST_DIR = ".creator-studio";
+var ARTIFACT_MANIFEST_NAME = "deliverables.json";
+var MAX_ARTIFACT_COUNT = 80;
+var MAX_ARTIFACT_PATH_LENGTH = 500;
+var MAX_TEXT_PREVIEW_BYTES = 512 * 1024;
+var IMAGE_TYPES = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".avif": "image/avif",
+  ".bmp": "image/bmp"
+};
+var MARKDOWN_TYPES = {
+  ".md": "text/markdown",
+  ".markdown": "text/markdown"
+};
+var TEXT_TYPES = {
+  ".txt": "text/plain",
+  ".log": "text/plain",
+  ".json": "application/json",
+  ".csv": "text/csv",
+  ".tsv": "text/tab-separated-values",
+  ".yml": "text/yaml",
+  ".yaml": "text/yaml",
+  ".xml": "application/xml",
+  ".html": "text/html",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".cjs": "text/javascript",
+  ".ts": "text/plain",
+  ".tsx": "text/plain",
+  ".jsx": "text/plain",
+  ".py": "text/plain",
+  ".rb": "text/plain",
+  ".go": "text/plain",
+  ".rs": "text/plain",
+  ".java": "text/plain",
+  ".sh": "text/plain",
+  ".sql": "text/plain",
+  ".toml": "text/plain",
+  ".ini": "text/plain",
+  ".srt": "text/plain",
+  ".vtt": "text/plain"
+};
+var DISCOVERED_OUTPUT_DIRS = /* @__PURE__ */ new Set(["images", "outputs", "exports", "deliverables"]);
+var MAX_DISCOVERY_DEPTH = 3;
+function pathInside(root, target) {
+  const relative = path4.relative(root, target);
+  return Boolean(relative) && relative !== ".." && !relative.startsWith(`..${path4.sep}`) && !path4.isAbsolute(relative);
+}
+function manifestPath(root) {
+  return path4.join(root, ARTIFACT_MANIFEST_DIR, ARTIFACT_MANIFEST_NAME);
+}
+function normalizeArtifactPath(raw) {
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value) throw new Error("\u4EA4\u4ED8\u6587\u4EF6\u8DEF\u5F84\u4E0D\u80FD\u4E3A\u7A7A\u3002");
+  if (value.length > MAX_ARTIFACT_PATH_LENGTH) throw new Error("\u4EA4\u4ED8\u6587\u4EF6\u8DEF\u5F84\u8FC7\u957F\u3002");
+  if (value.includes("\0") || value.includes("\\")) throw new Error(`\u4EA4\u4ED8\u6587\u4EF6\u8DEF\u5F84\u683C\u5F0F\u4E0D\u6B63\u786E\uFF1A${value.slice(0, 80)}`);
+  const withoutDotPrefix = value.replace(/^\.\/+/, "");
+  const normalized = path4.posix.normalize(withoutDotPrefix);
+  if (!withoutDotPrefix || normalized === "." || normalized === ".." || normalized.startsWith("../") || normalized.startsWith("/") || normalized.endsWith("/") || normalized !== withoutDotPrefix) {
+    throw new Error(`\u4EA4\u4ED8\u6587\u4EF6\u5FC5\u987B\u662F\u5F53\u524D\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u5185\u7684\u76F8\u5BF9\u8DEF\u5F84\uFF1A${value.slice(0, 80)}`);
+  }
+  return normalized;
+}
+function classifyArtifact(relativePath) {
+  const extension = path4.posix.extname(relativePath).toLowerCase();
+  if (IMAGE_TYPES[extension]) return { kind: "image", mediaType: IMAGE_TYPES[extension] };
+  if (MARKDOWN_TYPES[extension]) return { kind: "markdown", mediaType: MARKDOWN_TYPES[extension] };
+  if (TEXT_TYPES[extension]) return { kind: "text", mediaType: TEXT_TYPES[extension] };
+  return { kind: "other", mediaType: "application/octet-stream" };
+}
+function artifactDisplayName(relativePath) {
+  return path4.posix.basename(relativePath) || relativePath;
+}
+async function sessionRoot(sessionDir) {
+  try {
+    return await realpath(sessionDir);
+  } catch {
+    return null;
+  }
+}
+async function resolveFile(root, relativePath) {
+  const candidate = path4.resolve(root, ...relativePath.split("/"));
+  let resolved;
+  try {
+    resolved = await realpath(candidate);
+  } catch {
+    throw new Error(`\u4EA4\u4ED8\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${relativePath}`);
+  }
+  if (!pathInside(root, resolved)) throw new Error(`\u4EA4\u4ED8\u6587\u4EF6\u4E0D\u5728\u5F53\u524D\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u5185\uFF1A${relativePath}`);
+  let info;
+  try {
+    info = await stat(resolved);
+  } catch {
+    throw new Error(`\u4EA4\u4ED8\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${relativePath}`);
+  }
+  if (!info.isFile()) throw new Error(`\u4EA4\u4ED8\u8DEF\u5F84\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF1A${relativePath}`);
+  return { absolutePath: resolved, bytes: info.size };
+}
+async function validateRoot(sessionDir) {
+  const root = await sessionRoot(sessionDir);
+  if (!root) throw new Error("\u6267\u884C\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55\u4E0D\u5B58\u5728\uFF0C\u65E0\u6CD5\u767B\u8BB0\u4EA4\u4ED8\u6587\u4EF6\u3002");
+  return root;
+}
+async function resolveDeclaredArtifacts(sessionDir, rawPaths) {
+  if (rawPaths.length > MAX_ARTIFACT_COUNT) throw new Error(`\u4E00\u6B21\u6700\u591A\u767B\u8BB0 ${MAX_ARTIFACT_COUNT} \u4E2A\u4EA4\u4ED8\u6587\u4EF6\u3002`);
+  const root = await validateRoot(sessionDir);
+  const paths = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const raw of rawPaths) {
+    try {
+      const relativePath = normalizeArtifactPath(raw);
+      if (seen.has(relativePath)) continue;
+      seen.add(relativePath);
+      await resolveFile(root, relativePath);
+      paths.push(relativePath);
+    } catch (error62) {
+      throw new Error(`\u65E0\u6CD5\u767B\u8BB0\u4EA4\u4ED8\u6587\u4EF6\uFF1A${error62.message}`);
+    }
+  }
+  return paths;
+}
+async function writeArtifactManifest(sessionDir, paths, recordedAt) {
+  const root = await validateRoot(sessionDir);
+  const directory = path4.join(root, ARTIFACT_MANIFEST_DIR);
+  await mkdir3(directory, { recursive: true });
+  const directoryReal = await realpath(directory);
+  if (!pathInside(root, directoryReal)) throw new Error("\u4EA4\u4ED8\u6E05\u5355\u76EE\u5F55\u4E0D\u5728\u5F53\u524D\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u5185\u3002");
+  const manifest = { version: 1, recordedAt, paths: [...paths] };
+  await writeFile2(path4.join(directoryReal, ARTIFACT_MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}
+`, "utf8");
+}
+async function readArtifactManifest(root) {
+  let text4;
+  try {
+    text4 = await readFile(manifestPath(root), "utf8");
+  } catch {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(text4);
+    if (parsed.version !== 1 || !Array.isArray(parsed.paths)) return null;
+    const paths = [];
+    for (const raw of parsed.paths) {
+      if (typeof raw !== "string") continue;
+      try {
+        paths.push(normalizeArtifactPath(raw));
+      } catch {
+      }
+    }
+    return paths.slice(0, MAX_ARTIFACT_COUNT);
+  } catch {
+    return null;
+  }
+}
+async function walkOutputDirectory(directory, relativePrefix, depth, output2) {
+  let entries;
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  const sorted = entries.filter((entry) => !entry.name.startsWith(".") && entry.name !== "node_modules" && !entry.isSymbolicLink()).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of sorted) {
+    if (output2.length >= MAX_ARTIFACT_COUNT) return;
+    const relativePath = `${relativePrefix}/${entry.name}`;
+    if (entry.isFile()) {
+      output2.push(relativePath);
+    } else if (entry.isDirectory() && depth < MAX_DISCOVERY_DEPTH) {
+      await walkOutputDirectory(path4.join(directory, entry.name), relativePath, depth + 1, output2);
+    }
+  }
+}
+async function discoverLegacyArtifacts(root) {
+  let entries;
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const rootFiles = [];
+  const directories = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+    if (entry.isFile()) rootFiles.push(entry.name);
+    else if (entry.isDirectory() && DISCOVERED_OUTPUT_DIRS.has(entry.name)) directories.push(entry.name);
+  }
+  rootFiles.sort((a, b) => a.localeCompare(b));
+  directories.sort((a, b) => a.localeCompare(b));
+  const output2 = rootFiles.slice(0, MAX_ARTIFACT_COUNT);
+  for (const directory of directories) {
+    await walkOutputDirectory(path4.join(root, directory), directory, 1, output2);
+    if (output2.length >= MAX_ARTIFACT_COUNT) break;
+  }
+  return output2.slice(0, MAX_ARTIFACT_COUNT);
+}
+async function artifactMetadata(root, relativePath, source) {
+  try {
+    const normalized = normalizeArtifactPath(relativePath);
+    const { bytes } = await resolveFile(root, normalized);
+    const { kind, mediaType } = classifyArtifact(normalized);
+    return {
+      path: normalized,
+      name: artifactDisplayName(normalized),
+      kind,
+      mediaType,
+      bytes,
+      source
+    };
+  } catch {
+    return null;
+  }
+}
+async function collectCreationArtifacts(sessionDir) {
+  const root = await sessionRoot(sessionDir);
+  if (!root) return void 0;
+  const declared = await readArtifactManifest(root);
+  const source = declared === null ? "discovered" : "declared";
+  const paths = declared === null ? await discoverLegacyArtifacts(root) : declared;
+  const artifacts = [];
+  for (const relativePath of paths) {
+    if (artifacts.length >= MAX_ARTIFACT_COUNT) break;
+    const artifact = await artifactMetadata(root, relativePath, source);
+    if (artifact) artifacts.push(artifact);
+  }
+  return artifacts;
+}
+async function resolveListedArtifact(sessionDir, rawPath) {
+  const relativePath = normalizeArtifactPath(rawPath);
+  const root = await validateRoot(sessionDir);
+  const artifacts = await collectCreationArtifacts(sessionDir);
+  const artifact = artifacts?.find((item) => item.path === relativePath);
+  if (!artifact) throw new Error("\u627E\u4E0D\u5230\u8FD9\u4E2A\u4EA4\u4ED8\u6587\u4EF6\u3002");
+  const { absolutePath } = await resolveFile(root, relativePath);
+  return { artifact, absolutePath };
+}
 
 // src/host/studio.ts
 var StudioError = class extends Error {
@@ -27693,15 +27953,43 @@ var StudioEngine = class {
     }
   }
   async view(data) {
-    return {
+    const artifacts = {};
+    for (const creation of data.creations) {
+      if (!creation.executionSessionId || creation.archivedAt || !creation.completedAt) continue;
+      const listed = await collectCreationArtifacts(this.executionSessionDirectory(creation.executionSessionId));
+      if (listed !== void 0) artifacts[creation.id] = listed;
+    }
+    const view = {
       ...clone2(data),
       executionCatalog: await this.executionCatalog()
     };
+    if (Object.keys(artifacts).length) view.artifacts = artifacts;
+    return view;
   }
   async snapshot() {
     await this.init();
     await this.pending;
     return this.view(this.data);
+  }
+  executionSessionDirectory(sessionId) {
+    return path5.join(this.rootDir, "sessions", sessionId);
+  }
+  /**
+   * Resolve one allow-listed delivery file from an execution session workspace.
+   * The HTTP layer streams the returned absolute path after re-validating it.
+   */
+  async artifactFileInfo(creationId, relativePath) {
+    await this.init();
+    await this.pending;
+    const creation = this.data?.creations.find((item) => item.id === creationId);
+    if (!creation) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u6B21\u521B\u4F5C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+    if (!creation.executionSessionId) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u8FD8\u6CA1\u6709\u5F00\u59CB\u6267\u884C\uFF0C\u6CA1\u6709\u53EF\u8BFB\u53D6\u7684\u4EA4\u4ED8\u6587\u4EF6\u3002", "INVALID_STATE");
+    try {
+      return await resolveListedArtifact(this.executionSessionDirectory(creation.executionSessionId), relativePath);
+    } catch (error62) {
+      const message = errorMessage2(error62);
+      throw new StudioError(message, /不存在|找不到/.test(message) ? "NOT_FOUND" : "VALIDATION_ERROR");
+    }
   }
   async dispatch(action) {
     return this.enqueue(async () => {
@@ -27966,14 +28254,27 @@ var StudioEngine = class {
     return { creationId: creation.id, completedAt: creation.completedAt };
   }
   /** DSH execution-completion tool path: derive the creation from the calling execution session. */
-  completeExecution(data, payload) {
+  async completeExecution(data, payload) {
     const sessionId = requiredText(payload.sessionId, "\u6267\u884C\u4F1A\u8BDD");
     const creation = data.creations.find((item) => item.executionSessionId === sessionId);
     if (!creation) throw new StudioError("\u5F53\u524D\u4F1A\u8BDD\u4E0D\u662F\u96D5\u9F99\u9601\u7684\u6267\u884C\u4F1A\u8BDD\uFF0C\u4E0D\u80FD\u6807\u8BB0\u521B\u4F5C\u5B8C\u6210\u3002", "NOT_FOUND");
     const alreadyCompleted = Boolean(creation.completedAt);
     const result = this.completeCreation(data, { creationId: creation.id });
+    const sessionDir = this.executionSessionDirectory(sessionId);
+    if (payload.deliverables !== void 0) {
+      if (!Array.isArray(payload.deliverables) || payload.deliverables.some((item) => typeof item !== "string")) {
+        throw new StudioError("\u4EA4\u4ED8\u6587\u4EF6\u8DEF\u5F84\u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u6570\u7EC4\u3002", "VALIDATION_ERROR");
+      }
+      try {
+        const paths = await resolveDeclaredArtifacts(sessionDir, payload.deliverables);
+        await writeArtifactManifest(sessionDir, paths, this.now());
+      } catch (error62) {
+        throw new StudioError(errorMessage2(error62), "VALIDATION_ERROR");
+      }
+    }
+    const artifacts = await collectCreationArtifacts(sessionDir);
     this.syncExecutionCompleted(data, creation, result.completedAt, alreadyCompleted);
-    return { ...result, title: creation.brief?.title ?? "", alreadyCompleted };
+    return { ...result, title: creation.brief?.title ?? "", alreadyCompleted, deliverableCount: artifacts?.length ?? 0 };
   }
   reopenCreation(data, payload) {
     const creation = this.creationRecord(data, payload);
@@ -28386,12 +28687,12 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
     return changed;
   }
   briefFilePath(creationId) {
-    return path4.join(this.rootDir, "briefs", `${creationId}.md`);
+    return path5.join(this.rootDir, "briefs", `${creationId}.md`);
   }
   async writeBriefFile(creationId, title, content) {
     const file2 = this.briefFilePath(creationId);
-    await mkdir3(path4.dirname(file2), { recursive: true });
-    await writeFile2(file2, `# ${title.trim()}
+    await mkdir4(path5.dirname(file2), { recursive: true });
+    await writeFile3(file2, `# ${title.trim()}
 
 ${content.trim()}
 `, "utf8");
@@ -29100,7 +29401,7 @@ ${message}
     job.summary = `\u4EFB\u52A1\u300A${clip(title, 80)}\u300B\u5DF2\u6807\u8BB0\u5B8C\u6210\u3002`;
     delete job.error;
     if (!alreadyCompleted) {
-      this.notifyMain(`\u6267\u884C\u4EFB\u52A1\u300A${title}\u300B\u5DF2\u7531\u5DE5\u4F5C\u4F1A\u8BDD\u6807\u8BB0\u5B8C\u6210\u3002\u8BF7\u5411\u7528\u6237\u6C47\u62A5\u5B9E\u9645\u4EA4\u4ED8\u7269\u548C\u672A\u89E3\u51B3\u9879\uFF1B\u7A3F\u4EF6\u4E0E\u4EA7\u7269\u4ECD\u5728\u539F\u751F\u4F1A\u8BDD\u91CC\u3002`);
+      this.notifyMain(`\u6267\u884C\u4EFB\u52A1\u300A${title}\u300B\u5DF2\u7531\u5DE5\u4F5C\u4F1A\u8BDD\u6807\u8BB0\u5B8C\u6210\uFF0C\u5E76\u5DF2\u5728\u4E3B Bot \u5BF9\u8BDD\u7684\u4EFB\u52A1\u5361\u7247\u767B\u8BB0\u53EF\u9884\u89C8 / \u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\uFF08\u5982\u6709\uFF09\u3002\u8BF7\u5411\u7528\u6237\u7B80\u77ED\u6C47\u62A5\u5B9E\u9645\u4EA4\u4ED8\u7269\u548C\u672A\u89E3\u51B3\u9879\uFF0C\u5E76\u544A\u8BC9\u7528\u6237\u53EF\u76F4\u63A5\u5728\u672C\u6B21\u4E3B\u5BF9\u8BDD\u91CC\u9884\u89C8\u6216\u4E0B\u8F7D\uFF1B\u4E0D\u8981\u53EA\u8BA9\u7528\u6237\u53BB\u521B\u4F5C\u9875\u627E\u4EA7\u7269\u3002`);
     }
   }
   syncSkillSaved(data, payload, skill, created, now) {
@@ -29195,6 +29496,28 @@ function subpath(pathname) {
 function methodNotAllowed(res, allow) {
   sendJson(res, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "\u8FD9\u4E2A\u63A5\u53E3\u4E0D\u652F\u6301\u5F53\u524D\u8BF7\u6C42\u65B9\u6CD5\u3002" } }, { Allow: allow });
 }
+function artifactContentDisposition(mode, name2) {
+  const ascii = name2.replace(/[\\"]/g, "_").replace(/[^\x20-\x7E]/g, "_") || "artifact";
+  const encoded = encodeURIComponent(name2).replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${mode}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+function sendArtifact(res, info, download2) {
+  const attachment = download2 || info.artifact.kind === "other";
+  const contentType = attachment ? "application/octet-stream" : info.artifact.kind === "image" ? info.artifact.mediaType : "text/plain; charset=utf-8";
+  res.statusCode = 200;
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Content-Length", String(info.artifact.bytes));
+  res.setHeader("Content-Disposition", artifactContentDisposition(attachment ? "attachment" : "inline", info.artifact.name));
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
+  const stream = createReadStream(info.absolutePath);
+  stream.once("error", (error62) => {
+    if (!res.headersSent) sendError(res, error62);
+    else res.destroy(error62);
+  });
+  stream.pipe(res);
+}
 function createStudioHandler(engine, options = {}) {
   const maxBodyBytes = options.maxBodyBytes ?? MAX_BODY_BYTES;
   return async (req, res) => {
@@ -29221,14 +29544,24 @@ function createStudioHandler(engine, options = {}) {
         const { type, payload } = parsed.data;
         return sendJson(res, 200, await engine.dispatch({ type, payload: payload ?? {} }));
       }
+      if (pathname === "/artifact") {
+        if (method !== "GET") return methodNotAllowed(res, "GET");
+        const creationId = (url2.searchParams.get("creationId") ?? "").trim();
+        const relativePath = url2.searchParams.get("path") ?? "";
+        if (!creationId || !relativePath) {
+          throw new HttpError(400, "INVALID_REQUEST", "\u8BF7\u6C42\u7F3A\u5C11\u521B\u4F5C ID \u6216\u6587\u4EF6\u8DEF\u5F84\u3002");
+        }
+        const info = await engine.artifactFileInfo(creationId, relativePath);
+        return sendArtifact(res, info, url2.searchParams.get("download") === "1");
+      }
       sendJson(res, 404, { error: { code: "NOT_FOUND", message: "\u63A5\u53E3\u4E0D\u5B58\u5728\u3002" } });
     } catch (error62) {
       sendError(res, error62);
     }
   };
 }
-function createStudioRoute(engine, path7 = STUDIO_API_PREFIX) {
-  return { kind: "prefix", path: path7, auth: "required", handler: createStudioHandler(engine) };
+function createStudioRoute(engine, path8 = STUDIO_API_PREFIX) {
+  return { kind: "prefix", path: path8, auth: "required", handler: createStudioHandler(engine) };
 }
 
 // src/host/llm.ts
@@ -29449,11 +29782,19 @@ function createExecutionCompleteTool(engine) {
     description: [
       "\u628A\u5F53\u524D\u96D5\u9F99\u9601\u6267\u884C\u4F1A\u8BDD\u6807\u8BB0\u4E3A\u300C\u5DF2\u5B8C\u6210\u300D\u3002",
       "\u53EA\u6709\u5F53\u5F53\u524D\u4F1A\u8BDD\u662F\u96D5\u9F99\u9601\u542F\u52A8\u7684\u6267\u884C\u4F1A\u8BDD\uFF0C\u5E76\u4E14\u4EFB\u52A1\u4E66\u8981\u6C42\u7684\u5168\u90E8\u4EA4\u4ED8\u7269\u90FD\u5DF2\u5B8C\u6210\u3001\u81EA\u68C0\u901A\u8FC7\u65F6\u624D\u8C03\u7528\uFF1B\u8FD8\u5728\u751F\u6210\u3001\u53EA\u5B8C\u6210\u4E00\u90E8\u5206\u3001\u6216\u4ECD\u7B49\u5F85\u7528\u6237\u786E\u8BA4\u65F6\u4E0D\u8981\u8C03\u7528\u3002",
-      "\u8C03\u7528\u4E0D\u4EE3\u8868\u4EA4\u4ED8\u7269\u81EA\u52A8\u5408\u683C\uFF1A\u8C03\u7528\u524D\u786E\u8BA4\u4EA4\u4ED8\u7269\u53EF\u8BBF\u95EE\u3001\u5173\u952E\u5185\u5BB9\u5DF2\u6838\u5BF9\u3002\u91CD\u590D\u8C03\u7528\u662F\u5E42\u7B49\u7684\u3002"
+      '\u8C03\u7528\u65F6\u7528 deliverables \u767B\u8BB0\u7528\u6237\u771F\u6B63\u9700\u8981\u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\uFF1A\u4F20\u76F8\u5BF9\u5F53\u524D\u6267\u884C\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55\u7684\u8DEF\u5F84\u6570\u7EC4\uFF08\u5982 "\u7B14\u8BB0\u5B9A\u7A3F.md"\u3001"images/01-cover.png"\uFF09\uFF0C\u6309\u7528\u6237\u6700\u9700\u8981\u5148\u770B\u7684\u987A\u5E8F\u6392\u5217\u3002\u4E0D\u8981\u767B\u8BB0 .work\u3001.dsh\u3001node_modules\u3001\u4F9D\u8D56\u3001\u811A\u672C\u3001\u4E34\u65F6\u6587\u4EF6\u6216\u8FC7\u7A0B\u65E5\u5FD7\uFF1B\u53EA\u767B\u8BB0\u5B9E\u9645\u5B58\u5728\u3001\u5DF2\u6838\u5BF9\u3001\u53EF\u7528\u4E8E\u4EA4\u4ED8\u7684\u6587\u4EF6\u3002',
+      "\u767B\u8BB0\u540E\u4E3B Bot \u5BF9\u8BDD\u4F1A\u76F4\u63A5\u5C55\u793A\u9884\u89C8 / \u4E0B\u8F7D\u5165\u53E3\u3002\u8C03\u7528\u4E0D\u4EE3\u8868\u4EA4\u4ED8\u7269\u81EA\u52A8\u5408\u683C\uFF1A\u8C03\u7528\u524D\u786E\u8BA4\u4EA4\u4ED8\u7269\u53EF\u8BBF\u95EE\u3001\u5173\u952E\u5185\u5BB9\u5DF2\u6838\u5BF9\u3002\u91CD\u590D\u8C03\u7528\u662F\u5E42\u7B49\u7684\uFF0C\u91CD\u590D\u4F20\u5165\u6E05\u5355\u4F1A\u66F4\u65B0\u767B\u8BB0\u3002"
     ].join(""),
     parameters: {
       type: "object",
-      properties: {},
+      properties: {
+        deliverables: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 80,
+          description: '\u7528\u6237\u9700\u8981\u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\u76F8\u5BF9\u8DEF\u5F84\uFF1B\u4F8B\u5982 ["\u7B14\u8BB0\u5B9A\u7A3F.md", "\u7B14\u8BB0\u5B9A\u7A3F.txt", "images/01-cover.png"]\u3002\u4E0D\u8981\u5305\u542B\u4F9D\u8D56\u3001\u811A\u672C\u3001\u4E34\u65F6\u6587\u4EF6\u6216\u8FC7\u7A0B\u65E5\u5FD7\u3002'
+        }
+      },
       additionalProperties: false
     },
     output: {
@@ -29463,14 +29804,15 @@ function createExecutionCompleteTool(engine) {
           creationId: { type: "string" },
           title: { type: "string" },
           completedAt: { type: "string" },
-          alreadyCompleted: { type: "boolean" }
+          alreadyCompleted: { type: "boolean" },
+          deliverableCount: { type: "number" }
         },
-        required: ["creationId", "title", "completedAt", "alreadyCompleted"],
+        required: ["creationId", "title", "completedAt", "alreadyCompleted", "deliverableCount"],
         additionalProperties: false
       },
       render: (_args, value) => [{
         type: "text",
-        text: value.alreadyCompleted ? `\u521B\u4F5C\u300A${value.title}\u300B\u6B64\u524D\u5DF2\u6807\u8BB0\u5B8C\u6210\uFF08${value.completedAt}\uFF09\u3002\u8BF7\u5411\u7528\u6237\u7B80\u8981\u8BF4\u660E\u5F53\u524D\u4EA4\u4ED8\u7269\u72B6\u6001\u3002` : `\u5DF2\u5C06\u521B\u4F5C\u300A${value.title}\u300B\u6807\u8BB0\u4E3A\u5B8C\u6210\u3002\u8BF7\u5411\u7528\u6237\u7B80\u8981\u6C47\u62A5\u5B9E\u9645\u4EA4\u4ED8\u7269\u4E0E\u4ECD\u672A\u89E3\u51B3\u7684\u95EE\u9898\u3002`
+        text: value.alreadyCompleted ? `\u521B\u4F5C\u300A${value.title}\u300B\u6B64\u524D\u5DF2\u6807\u8BB0\u5B8C\u6210\uFF08${value.completedAt}\uFF09\u3002\u5F53\u524D\u767B\u8BB0 ${value.deliverableCount ?? 0} \u4E2A\u4EA4\u4ED8\u6587\u4EF6\uFF1B\u8BF7\u5411\u7528\u6237\u7B80\u8981\u8BF4\u660E\u5F53\u524D\u4EA4\u4ED8\u7269\u72B6\u6001\u3002` : `\u5DF2\u5C06\u521B\u4F5C\u300A${value.title}\u300B\u6807\u8BB0\u4E3A\u5B8C\u6210\uFF0C\u5E76\u767B\u8BB0 ${value.deliverableCount ?? 0} \u4E2A\u4EA4\u4ED8\u6587\u4EF6\u3002\u4E3B Bot \u5BF9\u8BDD\u4F1A\u76F4\u63A5\u5C55\u793A\u53EF\u9884\u89C8 / \u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\uFF1B\u8BF7\u5411\u7528\u6237\u7B80\u8981\u6C47\u62A5\u5B9E\u9645\u4EA4\u4ED8\u7269\u4E0E\u4ECD\u672A\u89E3\u51B3\u7684\u95EE\u9898\u3002`
       }]
     },
     host: "independent",
@@ -29482,9 +29824,13 @@ function createExecutionCompleteTool(engine) {
       }
       const sessionId = currentSessionId2(exec);
       if (!sessionId) throw new Error("\u65E0\u6CD5\u8BC6\u522B\u5F53\u524D DSH \u4F1A\u8BDD\uFF0C\u521B\u4F5C\u5C1A\u672A\u6807\u8BB0\u5B8C\u6210\u3002");
+      const extra = args;
       const response = await engine.dispatch({
         type: "execution.complete",
-        payload: { sessionId }
+        payload: {
+          sessionId,
+          ...extra.deliverables !== void 0 ? { deliverables: extra.deliverables } : {}
+        }
       });
       return response.result;
     }
@@ -29493,8 +29839,8 @@ function createExecutionCompleteTool(engine) {
 
 // src/host/media-tools.ts
 import { createHash as createHash2, randomUUID as randomUUID3 } from "node:crypto";
-import { mkdir as mkdir4, readFile, stat, writeFile as writeFile3 } from "node:fs/promises";
-import path5 from "node:path";
+import { mkdir as mkdir5, readFile as readFile2, stat as stat2, writeFile as writeFile4 } from "node:fs/promises";
+import path6 from "node:path";
 var MediaToolError = class extends Error {
   code;
   constructor(message, code = "MEDIA_ERROR") {
@@ -29673,25 +30019,25 @@ async function download(runtime, url2, destination, signal) {
   if (!response.ok) throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1AHTTP ${response.status}`, "MEDIA_DOWNLOAD_FAILED");
   const buffer = Buffer.from(await response.arrayBuffer());
   if (!buffer.length) throw new MediaToolError("\u751F\u6210\u4EA7\u7269\u7684\u4E0B\u8F7D\u5185\u5BB9\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
-  await writeFile3(destination, buffer);
+  await writeFile4(destination, buffer);
   return { bytes: buffer.length };
 }
 async function localMediaUrl(filePath, cwd, kind) {
-  const resolved = path5.resolve(cwd, filePath);
+  const resolved = path6.resolve(cwd, filePath);
   let info;
   try {
-    info = await stat(resolved);
+    info = await stat2(resolved);
   } catch {
     throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u4E0D\u5B58\u5728\uFF1A${filePath}`, "VALIDATION_ERROR");
   }
   if (!info.isFile()) throw new MediaToolError(`\u672C\u5730\u7D20\u6750\u4E0D\u662F\u6587\u4EF6\uFF1A${filePath}`, "VALIDATION_ERROR");
-  const ext = path5.extname(resolved).slice(1).toLowerCase();
+  const ext = path6.extname(resolved).slice(1).toLowerCase();
   const mimes = kind === "image" ? IMAGE_MIME : AUDIO_MIME;
   const mime = mimes[ext];
   if (!mime) throw new MediaToolError(`\u4E0D\u652F\u6301\u7684\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u683C\u5F0F\uFF1A${ext || "\uFF08\u65E0\u6269\u5C55\u540D\uFF09"}`, "VALIDATION_ERROR");
   const limit = kind === "image" ? 30 * 1024 * 1024 : 15 * 1024 * 1024;
   if (info.size > limit) throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u8D85\u8FC7 ${limit / 1024 / 1024} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
-  const bytes = await readFile(resolved);
+  const bytes = await readFile2(resolved);
   return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 async function normaliseMediaUrl(value, cwd, kind) {
@@ -29742,8 +30088,8 @@ async function saveImageResponse(runtime, response, outDir, signal) {
     }
     if (!bytes.length) throw new MediaToolError("\u751F\u6210\u56FE\u7247\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
     const ext = imageExtension(item, contentType);
-    const file2 = path5.join(outDir, `image-${String(index + 1).padStart(2, "0")}.${ext}`);
-    await writeFile3(file2, bytes);
+    const file2 = path6.join(outDir, `image-${String(index + 1).padStart(2, "0")}.${ext}`);
+    await writeFile4(file2, bytes);
     files.push(file2);
     const { b64_json: _b64, ...metadata } = item;
     items.push({ index: index + 1, file: file2, bytes: bytes.length, ...metadata });
@@ -29751,7 +30097,7 @@ async function saveImageResponse(runtime, response, outDir, signal) {
   return { files, items };
 }
 function baseFromCwd(cwd, ...parts) {
-  return path5.join(cwd, "outputs", ...parts);
+  return path6.join(cwd, "outputs", ...parts);
 }
 async function runImage(runtime, args, exec) {
   const cwd = await resolveCwd(runtime, exec);
@@ -29796,7 +30142,7 @@ async function runImage(runtime, args, exec) {
   const key = await resolveKey(runtime);
   const response = await apiRequest(runtime, key, "POST", "/images/generations", body, exec?.signal);
   const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID3().slice(0, 8)}`);
-  await mkdir4(outDir, { recursive: true });
+  await mkdir5(outDir, { recursive: true });
   const { files, items } = await saveImageResponse(runtime, response, outDir, exec?.signal);
   const manifest = {
     kind: "image",
@@ -29807,7 +30153,7 @@ async function runImage(runtime, args, exec) {
     items,
     request: { ...request, ...images.length ? { image: images.map((item) => item.startsWith("data:") ? item.split(",", 1)[0] + ",[BASE64 OMITTED]" : item) } : {} }
   };
-  await writeFile3(path5.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
   return {
     kind: "image",
     model: body.model,
@@ -29857,7 +30203,7 @@ async function runAudio(runtime, args, exec) {
   const body = { model, ...request, content };
   const response = await apiRequest(runtime, key, "POST", "/contents/generations", body, exec?.signal);
   const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID3().slice(0, 8)}`);
-  await mkdir4(outDir, { recursive: true });
+  await mkdir5(outDir, { recursive: true });
   const payload = response?.content ?? {};
   const files = [];
   const outputs = [];
@@ -29866,7 +30212,7 @@ async function runAudio(runtime, args, exec) {
   for (let index = 0; index < (Array.isArray(payload.audios) ? payload.audios.length : 0); index += 1) {
     const item = payload.audios[index];
     if (!item?.url) continue;
-    const file2 = path5.join(outDir, `audio-${String(index + 1).padStart(2, "0")}.${audioExt}`);
+    const file2 = path6.join(outDir, `audio-${String(index + 1).padStart(2, "0")}.${audioExt}`);
     const { bytes } = await download(runtime, item.url, file2, exec?.signal);
     files.push(file2);
     outputs.push({ kind: "audio", index: index + 1, file: file2, bytes, ...item.type ? { type: item.type } : {}, ...item.description ? { description: item.description } : {} });
@@ -29877,14 +30223,14 @@ async function runAudio(runtime, args, exec) {
       const item = items[index];
       if (!item?.url) continue;
       const format = text3(item.format) === "jsonl" ? "jsonl" : "srt";
-      const file2 = path5.join(outDir, `${prefix}-${String(index + 1).padStart(2, "0")}.${format}`);
+      const file2 = path6.join(outDir, `${prefix}-${String(index + 1).padStart(2, "0")}.${format}`);
       const { bytes } = await download(runtime, item.url, file2, exec?.signal);
       files.push(file2);
       outputs.push({ kind: "subtitle", index: index + 1, file: file2, bytes, format });
     }
   }
   if (typeof payload.video_url === "string" && payload.video_url) {
-    const file2 = path5.join(outDir, "video.mp4");
+    const file2 = path6.join(outDir, "video.mp4");
     const { bytes } = await download(runtime, payload.video_url, file2, exec?.signal);
     files.push(file2);
     outputs.push({ kind: "video", file: file2, bytes });
@@ -29900,8 +30246,8 @@ async function runAudio(runtime, args, exec) {
     outputFormat: audioFormat,
     meta: { id: response?.id, usage: response?.usage, request: { ...request, content: request.content } }
   };
-  await writeFile3(path5.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile3(path5.join(outDir, "response.json"), JSON.stringify(response, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "response.json"), JSON.stringify(response, null, 2) + "\n", "utf8");
   return {
     kind: "audio",
     model,
@@ -30028,7 +30374,7 @@ async function waitForTask(runtime, key, suffix, exec, waitSeconds) {
 }
 async function loadTaskReceipt(outDir) {
   try {
-    return JSON.parse(await readFile(path5.join(outDir, "task.json"), "utf8"));
+    return JSON.parse(await readFile2(path6.join(outDir, "task.json"), "utf8"));
   } catch {
     return null;
   }
@@ -30059,9 +30405,9 @@ async function runVideoTask(runtime, args, exec) {
     const taskId2 = text3(response?.id).trim();
     if (!taskId2) throw new MediaToolError("\u89C6\u9891\u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\uFF1B\u53EF\u67E5\u8BE2\u4EFB\u52A1\u5217\u8868\u3002", "MEDIA_API_ERROR");
     const outDir2 = baseFromCwd(cwd, "video", taskSegment(taskId2));
-    await mkdir4(outDir2, { recursive: true });
+    await mkdir5(outDir2, { recursive: true });
     const outputFormat2 = request.output_format === "mov" ? "mov" : "mp4";
-    await writeFile3(path5.join(outDir2, "task.json"), JSON.stringify({
+    await writeFile4(path6.join(outDir2, "task.json"), JSON.stringify({
       kind: "video",
       taskId: taskId2,
       model: model2,
@@ -30089,7 +30435,7 @@ async function runVideoTask(runtime, args, exec) {
   const status = text3(task?.status);
   if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`\u89C6\u9891\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
   const outDir = baseFromCwd(cwd, "video", taskSegment(taskId));
-  await mkdir4(outDir, { recursive: true });
+  await mkdir5(outDir, { recursive: true });
   const previous = await loadTaskReceipt(outDir);
   const outputFormat = previous?.outputFormat === "mov" ? "mov" : "mp4";
   const model = text3(task?.model) || text3(previous?.model);
@@ -30107,13 +30453,13 @@ async function runVideoTask(runtime, args, exec) {
   const files = [];
   const videoUrl = text3(task?.content?.video_url);
   if (!videoUrl) throw new MediaToolError("\u89C6\u9891\u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.video_url\u3002", "MEDIA_API_ERROR");
-  const videoFile = path5.join(outDir, `video.${outputFormat}`);
+  const videoFile = path6.join(outDir, `video.${outputFormat}`);
   const videoInfo = await download(runtime, videoUrl, videoFile, exec?.signal);
   files.push(videoFile);
   const outputs = [{ kind: "video", file: videoFile, bytes: videoInfo.bytes, format: outputFormat }];
   const lastFrameUrl = text3(task?.content?.last_frame_url);
   if (lastFrameUrl) {
-    const file2 = path5.join(outDir, "last-frame.jpg");
+    const file2 = path6.join(outDir, "last-frame.jpg");
     const info = await download(runtime, lastFrameUrl, file2, exec?.signal);
     files.push(file2);
     outputs.push({ kind: "last_frame", file: file2, bytes: info.bytes });
@@ -30128,8 +30474,8 @@ async function runVideoTask(runtime, args, exec) {
     outputs,
     meta: { status, usage: task?.usage, resolution: task?.resolution, ratio: task?.ratio, duration: task?.duration, generateAudio: task?.generate_audio }
   };
-  await writeFile3(path5.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile3(path5.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
   return {
     kind: "video",
     ...model ? { model } : {},
@@ -30180,8 +30526,8 @@ async function runThreeDTask(runtime, args, exec) {
     const taskId2 = text3(response?.id).trim();
     if (!taskId2) throw new MediaToolError("3D \u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\u3002", "MEDIA_API_ERROR");
     const outDir2 = baseFromCwd(cwd, "3d", taskSegment(taskId2));
-    await mkdir4(outDir2, { recursive: true });
-    await writeFile3(path5.join(outDir2, "task.json"), JSON.stringify({
+    await mkdir5(outDir2, { recursive: true });
+    await writeFile4(path6.join(outDir2, "task.json"), JSON.stringify({
       kind: "3d",
       taskId: taskId2,
       model: model2,
@@ -30208,7 +30554,7 @@ async function runThreeDTask(runtime, args, exec) {
   const status = text3(task?.status);
   if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`3D \u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
   const outDir = baseFromCwd(cwd, "3d", taskSegment(taskId));
-  await mkdir4(outDir, { recursive: true });
+  await mkdir5(outDir, { recursive: true });
   const previous = await loadTaskReceipt(outDir);
   const model = text3(task?.model) || text3(previous?.model);
   if (status !== "succeeded") {
@@ -30224,7 +30570,7 @@ async function runThreeDTask(runtime, args, exec) {
   }
   const fileUrl = text3(task?.content?.file_url);
   if (!fileUrl) throw new MediaToolError("3D \u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.file_url\u3002", "MEDIA_API_ERROR");
-  const file2 = path5.join(outDir, "model.zip");
+  const file2 = path6.join(outDir, "model.zip");
   const info = await download(runtime, fileUrl, file2, exec?.signal);
   const files = [file2];
   const manifest = {
@@ -30237,8 +30583,8 @@ async function runThreeDTask(runtime, args, exec) {
     outputs: [{ kind: "model_archive", file: file2, bytes: info.bytes, fileFormat: task?.fileformat ?? previous?.request?.file_format ?? "glb", subdivisionLevel: task?.subdivisionlevel ?? previous?.request?.subdivision_level ?? "medium" }],
     meta: { status, usage: task?.usage, fileformat: task?.fileformat, subdivisionlevel: task?.subdivisionlevel }
   };
-  await writeFile3(path5.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile3(path5.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
   return {
     kind: "3d",
     ...model ? { model } : {},
@@ -30548,10 +30894,10 @@ var name = "creator-studio";
 var inject = ["webServer", "tools"];
 function defaultStudioRoot() {
   const profileDir = process.env.DSH_PROFILE_DIR;
-  return profileDir ? path6.join(profileDir, "data", "creator-studio") : path6.join(os.homedir(), ".dsh", "creator-studio");
+  return profileDir ? path7.join(profileDir, "data", "creator-studio") : path7.join(os.homedir(), ".dsh", "creator-studio");
 }
 function configuredRoot(config2) {
-  return typeof config2.studioRoot === "string" && config2.studioRoot.trim() ? path6.resolve(config2.studioRoot.trim()) : defaultStudioRoot();
+  return typeof config2.studioRoot === "string" && config2.studioRoot.trim() ? path7.resolve(config2.studioRoot.trim()) : defaultStudioRoot();
 }
 function configuredPath(config2) {
   const value = typeof config2.apiPath === "string" ? config2.apiPath.trim() : "";

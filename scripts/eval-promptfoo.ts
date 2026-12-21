@@ -46,6 +46,9 @@ function assertionsFor(c: GoldenCase) {
         js(`JSON.parse(output).prompt.includes('ask_user_question')`),
         js(`JSON.parse(output).prompt.includes('不是每条消息都需要提问')`),
         js(`JSON.parse(output).prompt.includes('multi_select: true')`),
+        js(`JSON.parse(output).prompt.includes('任务书预览')`),
+        js(`JSON.parse(output).prompt.includes('直接展示已登记交付文件的预览与下载入口')`),
+        js(`JSON.parse(output).prompt.includes('不要只说“去创作页下载”')`),
         js(`!JSON.parse(output).prompt.includes('creator_studio_memory_')`),
         js(`!JSON.parse(output).context.includes('核心记忆')`),
       ];
@@ -90,7 +93,7 @@ function assertionsFor(c: GoldenCase) {
     case 'prompt-skill':
       return assertFieldIncludes('system', ['Agent Skills', 'SKILL.md', '1-64', '完整数组', 'creator_studio_skill_save', 'slug']);
     case 'prompt-execution':
-      return assertFieldIncludes('prompt', ['# 开始执行', 'example-confirmed-brief.md', '不要重新写任务书', 'creator_studio_execution_complete', '未真正完成前不要调用']);
+      return assertFieldIncludes('prompt', ['# 开始执行', 'example-confirmed-brief.md', '不要重新写任务书', 'creator_studio_execution_complete', '未真正完成前不要调用', 'deliverables', '不要包含 .work、.dsh、node_modules、过程脚本、依赖、临时文件或日志']);
     default:
       throw new Error(`no assertions for scenario ${c.scenario}`);
   }

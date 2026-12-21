@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：v0.13.3（基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：v0.13.4（基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 1. 为什么固化、固化在哪里
 
@@ -166,6 +166,7 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
+- **v0.13.4**：创作页新增页面专属「任务与交付」卡片与预览：`ConversationTaskPanel` / `ConversationTaskCard` / `TaskBriefPreviewModal` / `ArtifactPreviewModal` 复用 `Card`、`Badge`、`RoleAvatar`、`Button`、`InlineLoading`、`InlineError`、`TextButton` 语义与 `Modal` + `Markdown`（wide 840px，唯一滚动 body、footer 下载 / 关闭）。样式仅在 `styles.ts` 新增 `.cs-task*` / `.cs-deliverables*` / `.cs-artifact*` / `.cs-briefPreview*` 布局类，无新全局 token；新增 `src/client/artifacts.ts` 的 `artifactUrl` 同源 URL 构造，新增 `test/client-conversation-artifacts.test.tsx`。DESIGN.md 的 v0.13.4 必需运行时类同步更新，真实窗口证据 `v0134-manifest.json`。客户端通过 `factory.tsx` 的静默 `refreshSnapshot` 刷新任务卡；未新增 modal 原语或第二套弹窗。
 - **v0.13.3**：创作页消息流新增 `.cs-chatMeta` 角色头（`.cs-chatAvatar` / `.cs-chatAuthor`）与助手浅纸卡边界；新增页面专属 `MainQuestionDialog`（`Modal` + `.cs-ask*`，`role="radio"` / `"checkbox"` + `aria-checked`、自定义回答、跳过 / 关闭、连接中禁用、失败重试），读取 `ctx.uiSession.pendingInteractions` 中主 Bot 的 `PendingQuestion` 并通过 `PendingQuestion.answer` 回传。**创作 composer 删除固定 Bot / 平台选择器**（`Select` / `MultiSelect` 不再渲染），`MultiSelect` kit 组件仍保留；`factory.tsx` 注入 `uiSession`。新增 `test/client-create-ask.test.tsx`，更新 `test/client-main-chat.test.tsx`、`test/client-create.test.tsx`、`test/client-app.test.tsx`、`test/client-resilience.test.tsx`、`test/client-bootstrap.test.ts`、DESIGN.md 与真实窗口证据 `v0133-manifest.json`。
 - **v0.13.2**：创作页新增页面级 `MainModelPicker`（composer 底部安静触发器 + 向上就地菜单；模型服务分组 / 模型 / 推理等级的 `menuitemradio` 下钻、跟随 DSH 默认、加载失败重试、保存即生效、Esc 逐级返回、Arrow 循环、外部点击关闭、保存中锁定）。顶栏「模型」按钮与 `MainModelModal` 入口移出创作页（后者仅留历史 MainPage）。`mainBot.sessionId` 允许空占位以支持首条消息前预选模型，`main.model.save` 在尚无会话时只保存偏好、`main.start` / `main.chat` 首次启动沿用。更新 `src/host/studio.ts`、`src/shared/schemas.ts`、`styles.ts`、`test/client-create-model-picker.test.tsx`、`test/client-create-workspace.test.tsx`、`test/main-bot.test.ts`、`test/schemas.test.ts`、DESIGN.md 与真实窗口证据 `v0132-manifest.json`。
 - **v0.13.1**：新增 `MultiSelect`（可多选 listbox 下拉，保留平台多选，替换 composer 平台胶囊）与 `chevronDown` 图标；composer 支持 Enter 发送 / Shift+Enter 换行 / IME 组合态保护、粘贴剪贴板附件（files 或 items，公用上传 / 限制 / 错误链路；纯文本粘贴不拦截）。更新 `test/client-ui-kit.test.tsx`、`test/ui-kit-contract.test.ts`、`test/client-create.test.tsx`、`test/client-app.test.tsx`、`test/client-resilience.test.tsx`、DESIGN.md 与真实窗口证据 `v0131-manifest.json`。

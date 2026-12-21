@@ -48,7 +48,10 @@ export const actionPayloadSchemas: Record<string, z.ZodType<Record<string, unkno
   'creation.attachment.add': z.looseObject({ data: text, mediaType: text, name: text }),
   'creation.attachment.remove': z.looseObject({ attachmentId: text }),
   'creation.complete': z.looseObject({ creationId: text }),
-  'execution.complete': z.looseObject({ sessionId: text }),
+  'execution.complete': z.looseObject({
+    sessionId: text,
+    deliverables: z.array(z.string().max(500)).max(80).optional(),
+  }),
   'creation.reopen': z.looseObject({ creationId: text }),
   'creation.archive': z.looseObject({ creationId: text }),
   'creation.restore': z.looseObject({ creationId: text }),

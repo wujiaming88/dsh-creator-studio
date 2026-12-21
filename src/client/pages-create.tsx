@@ -1,9 +1,11 @@
-import type { ChannelPack, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainJob, RoleProfile } from '../shared/types';
+import type { ChannelPack, CreationArtifact, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainJob, RoleProfile } from '../shared/types';
 import { MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS, MEMOS_VIEWER_URL } from '../shared/constants';
 import { relativeTime } from './format';
 import { mainChatMessages } from './main-chat';
+import { artifactUrl } from './artifacts';
 
 type RecordFilter = 'current' | 'archived' | 'all';
+const MAX_INLINE_TASKS = 3;
 const NOOP_SUBSCRIBE = () => () => {};
 const EMPTY_PENDING_INTERACTIONS = new Map();
 const NO_PENDING_CARD = () => null;
@@ -797,7 +799,315 @@ export function createCreatePages(React: any, core: any, main: any) {
     );
   }
 
-  function CreatePage({ snapshot, runAction, onOpenSession, mainChat, dshClient, busy = false }: any) {
+  function ArtifactImagePreview({ creationId, artifact }: any) {
+    const [attempt, setAttempt] = useState(0);
+    const [loaded, setLoaded] = useState(false);
+    const [error, setError] = useState('');
+    useEffect(() => {
+      setAttempt(0);
+      setLoaded(false);
+      setError('');
+    }, [creationId, artifact.path]);
+    return (
+      <div className="cs-artifactPreviewBody">
+        {!loaded && !error ? (
+          <div className="cs-artifactPreviewLoading" role="status"><Spinner size={15} /> 正在加载图片…</div>
+        ) : null}
+        {error ? (
+          <Notice
+            tone="warning"
+            icon="alert"
+            action={<Button size="sm" icon="refresh" onClick={() => { setError(''); setLoaded(false); setAttempt(value => value + 1); }}>重试</Button>}
+          >
+            {error}
+          </Notice>
+        ) : null}
+        {!error ? (
+          <img
+            key={`${artifact.path}-${attempt}`}
+            className="cs-artifactPreviewImage"
+            src={artifactUrl(creationId, artifact.path)}
+            alt={artifact.name}
+            onLoad={() => setLoaded(true)}
+            onError={() => { setLoaded(false); setError('图片预览加载失败，请下载后查看。'); }}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  function ArtifactTextPreview({ creationId, artifact }: any) {
+    const [attempt, setAttempt] = useState(0);
+    const [state, setState] = useState({ loading: true, error: '', text: '' });
+    useEffect(() => {
+      let active = true;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      setState({ loading: true, error: '', text: '' });
+      fetch(artifactUrl(creationId, artifact.path), {
+        method: 'GET',
+        signal: controller.signal,
+        headers: { Accept: 'text/plain' },
+      }).then(async (response: any) => {
+        const text = await response.text();
+        if (!response.ok) {
+          let message = '读取文件预览失败，请重试。';
+          try {
+            const body = JSON.parse(text);
+            if (body?.error?.message) message = body.error.message;
+          } catch {
+            // Keep the generic message when a proxy returned a non-JSON error.
+          }
+          throw new Error(message);
+        }
+        if (active) setState({ loading: false, error: '', text });
+      }).catch((failure: any) => {
+        if (!active) return;
+        setState({
+          loading: false,
+          error: failure?.name === 'AbortError' ? '读取预览超时，请重试。' : (failure?.message || '读取文件预览失败，请重试。'),
+          text: '',
+        });
+      }).finally(() => clearTimeout(timer));
+      return () => {
+        active = false;
+        clearTimeout(timer);
+        controller.abort();
+      };
+    }, [creationId, artifact.path, attempt]);
+
+    if (state.loading) {
+      return <div className="cs-artifactPreviewLoading" role="status"><Spinner size={15} /> 正在读取内容…</div>;
+    }
+    if (state.error) {
+      return (
+        <Notice
+          tone="warning"
+          icon="alert"
+          action={<Button size="sm" icon="refresh" onClick={() => setAttempt(value => value + 1)}>重试</Button>}
+        >
+          {state.error}
+        </Notice>
+      );
+    }
+    if (!state.text) return <div className="cs-artifactPreviewEmpty">这个文件内容为空。</div>;
+    if (artifact.kind === 'markdown') {
+      return <div className="cs-artifactMarkdown"><Markdown text={state.text} /></div>;
+    }
+    return <pre className="cs-artifactText">{state.text}</pre>;
+  }
+
+  function ArtifactPreviewModal({ creation, artifact, onClose }: any) {
+    const isImage = artifact.kind === 'image';
+    return (
+      <Modal
+        title={artifact.name}
+        subtitle={`${creation.brief?.title || creation.roleName} · ${artifact.path} · ${sizeLabel(artifact.bytes)}`}
+        wide
+        onClose={onClose}
+        footer={(
+          <>
+            <a
+              className="cs-linkBtn cs-artifactDownload"
+              href={artifactUrl(creation.id, artifact.path, true)}
+              download={artifact.name}
+            >
+              <Icon name="download" size={14} />
+              下载文件
+            </a>
+            <Button variant="primary" onClick={onClose}>关闭</Button>
+          </>
+        )}
+      >
+        <div className="cs-artifactPreview" aria-label={`${artifact.name} 预览`}>
+          {isImage
+            ? <ArtifactImagePreview creationId={creation.id} artifact={artifact} />
+            : <ArtifactTextPreview creationId={creation.id} artifact={artifact} />}
+        </div>
+      </Modal>
+    );
+  }
+
+  function TaskBriefPreviewModal({ creation, onClose, onReview }: any) {
+    const brief = creation.brief;
+    if (!brief) return null;
+    const pending = !creation.executionSessionId;
+    const platforms = (creation.channelNames ?? []).join('、') || '未指定平台';
+    return (
+      <Modal
+        title={brief.title || '任务书'}
+        subtitle={`任务书 · ${creation.roleName} · ${platforms}`}
+        wide
+        onClose={onClose}
+        footer={(
+          <>
+            <Button variant="quiet" onClick={onClose}>关闭</Button>
+            {pending ? <Button variant="primary" icon="check" onClick={onReview}>去确认任务书</Button> : null}
+          </>
+        )}
+      >
+        <div className="cs-briefPreview" aria-label="任务书正文">
+          <div className="cs-briefPreviewMeta">
+            <span>保存于 {relativeTime(brief.submittedAt)}</span>
+            <span>{brief.content.length} 字</span>
+          </div>
+          <Markdown text={brief.content} />
+        </div>
+      </Modal>
+    );
+  }
+
+  function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onPreviewArtifact }: any) {
+    const title = creation.brief?.title?.trim() || excerpt(creation.idea, 48) || '未命名任务';
+    const stage = stageOf(creation);
+    const images = ((artifacts ?? []) as CreationArtifact[]).filter(artifact => artifact.kind === 'image');
+    const files = ((artifacts ?? []) as CreationArtifact[]).filter(artifact => artifact.kind !== 'image');
+    const platforms = (creation.channelNames ?? []).join('、');
+    const listed = artifacts !== undefined;
+    const discovered = listed && artifacts.some((artifact: CreationArtifact) => artifact.source === 'discovered');
+    return (
+      <Card as="article" className="cs-taskCard" aria-label={`任务：${title}`}>
+        <div className="cs-taskTop">
+          <div className="cs-taskIdentity">
+            <RoleAvatar role={{ name: creation.roleName }} />
+            <div className="cs-taskTitleBlock">
+              <div className="cs-taskTitle">{title}</div>
+              <div className="cs-taskMeta">
+                <span>{creation.roleName}</span>
+                {platforms ? <><span className="cs-taskDot" aria-hidden="true">·</span><span>{platforms}</span></> : null}
+                <span className="cs-taskDot" aria-hidden="true">·</span>
+                <span>{relativeTime(creation.updatedAt)}</span>
+              </div>
+            </div>
+          </div>
+          <Badge tone={stage.tone}>{stage.label}</Badge>
+        </div>
+        <div className="cs-taskActions">
+          {creation.brief ? (
+            <Button
+              size="sm"
+              icon="book"
+              onClick={() => onPreviewBrief(creation.id)}
+              aria-label={`预览任务书：${title}`}
+            >
+              预览任务书
+            </Button>
+          ) : <span className="cs-taskWaitingText">任务书生成中</span>}
+        </div>
+        {listed ? (
+          artifacts.length ? (
+            <div className="cs-deliverables">
+              <div className="cs-deliverablesHead">
+                <span className="cs-deliverablesTitle">交付文件</span>
+                <span className="cs-deliverablesCount">{artifacts.length}</span>
+              </div>
+              {images.length ? (
+                <div className="cs-artifactImages" aria-label="图片交付文件">
+                  {images.map((artifact: CreationArtifact) => (
+                    <figure className="cs-artifactImage" key={artifact.path}>
+                      <button
+                        type="button"
+                        className="cs-artifactThumb"
+                        onClick={() => onPreviewArtifact(creation.id, artifact.path)}
+                        aria-label={`预览图片 ${artifact.name}`}
+                        title={artifact.path}
+                      >
+                        <img src={artifactUrl(creation.id, artifact.path)} alt="" loading="lazy" />
+                      </button>
+                      <figcaption className="cs-artifactImageMeta">
+                        <span className="cs-artifactImageName" title={artifact.path}>{artifact.name}</span>
+                        <a
+                          className="cs-linkBtn cs-artifactDownload"
+                          href={artifactUrl(creation.id, artifact.path, true)}
+                          download={artifact.name}
+                          aria-label={`下载图片 ${artifact.name}`}
+                        >
+                          <Icon name="download" size={13} />
+                          下载
+                        </a>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              ) : null}
+              {files.length ? (
+                <ul className="cs-artifactFiles" aria-label="文档交付文件">
+                  {files.map((artifact: CreationArtifact) => (
+                    <li className="cs-artifactFile" key={artifact.path}>
+                      <span className="cs-artifactFileIcon" aria-hidden="true">
+                        <Icon name={artifact.kind === 'markdown' ? 'book' : 'file'} size={17} />
+                      </span>
+                      <span className="cs-artifactFileText">
+                        <span className="cs-artifactFileName" title={artifact.path}>{artifact.name}</span>
+                        <span className="cs-artifactFileMeta">{artifact.path} · {sizeLabel(artifact.bytes)}</span>
+                      </span>
+                      <span className="cs-artifactFileActions">
+                        {artifact.kind !== 'other' ? (
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            onClick={() => onPreviewArtifact(creation.id, artifact.path)}
+                            aria-label={`预览 ${artifact.name}`}
+                          >
+                            预览
+                          </Button>
+                        ) : null}
+                        <a
+                          className="cs-linkBtn cs-artifactDownload"
+                          href={artifactUrl(creation.id, artifact.path, true)}
+                          download={artifact.name}
+                          aria-label={`下载 ${artifact.name}`}
+                        >
+                          <Icon name="download" size={13} />
+                          下载
+                        </a>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {discovered ? <div className="cs-artifactSource">从执行会话目录整理的交付文件</div> : null}
+            </div>
+          ) : creation.completedAt ? (
+            <div className="cs-artifactEmpty">这次任务没有登记可预览或下载的交付文件。</div>
+          ) : null
+        ) : creation.completedAt ? (
+          <div className="cs-artifactEmpty">交付文件清单暂时不可用；可打开原始执行会话查看。</div>
+        ) : null}
+      </Card>
+    );
+  }
+
+  function ConversationTaskPanel({ tasks, artifacts, total, showingAll, onPreviewBrief, onPreviewArtifact, onToggleAll }: any) {
+    if (!tasks.length) return null;
+    return (
+      <section className="cs-taskPanel" aria-label="任务与交付">
+        <div className="cs-taskPanelHead">
+          <div className="cs-taskPanelHeading">
+            <span className="cs-taskPanelIcon" aria-hidden="true"><Icon name="flow" size={15} /></span>
+            <span className="cs-taskPanelTitle">任务与交付</span>
+            <span className="cs-taskPanelHint">在本对话中直接查看</span>
+          </div>
+          {total > MAX_INLINE_TASKS ? (
+            <Button size="sm" variant="quiet" onClick={onToggleAll} aria-expanded={showingAll}>{showingAll ? '收起任务' : '全部任务'}</Button>
+          ) : null}
+        </div>
+        <div className="cs-taskList">
+          {tasks.map((creation: CreationRecord) => (
+            <ConversationTaskCard
+              key={creation.id}
+              creation={creation}
+              artifacts={artifacts?.[creation.id]}
+              onPreviewBrief={onPreviewBrief}
+              onPreviewArtifact={onPreviewArtifact}
+            />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  function CreatePage({ snapshot, runAction, onOpenSession, mainChat, dshClient, busy = false, refreshSnapshot }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const channels = snapshot.channels as ChannelPack[];
     const creations = snapshot.creations as CreationRecord[];
@@ -813,23 +1123,14 @@ export function createCreatePages(React: any, core: any, main: any) {
     const [workbench, setWorkbench] = useState(null as null | 'approvals' | 'tasks' | 'records');
     const [decidingId, setDecidingId] = useState('');
     const [decisionNote, setDecisionNote] = useState('');
+    const [briefPreviewId, setBriefPreviewId] = useState(null as string | null);
+    const [artifactPreview, setArtifactPreview] = useState(null as null | { creationId: string; path: string });
+    const [showAllTasks, setShowAllTasks] = useState(false);
     const fileInputRef = useRef(null);
     const chatLogRef = useRef(null);
     const mainBot = snapshot.mainBot;
     const chat = useMainConversation(mainChat, mainBot?.sessionId);
     const pendingQuestion = useMainPendingQuestion(dshClient, mainBot?.sessionId);
-    useEffect(() => {
-      const element = chatLogRef.current;
-      if (element) element.scrollTop = element.scrollHeight;
-    }, [chat.messages.length, chat.phase, chat.running]);
-    // A conversation with nothing to read yet centres the composer in the
-    // stage; once messages exist the stream takes the available height.
-    const chatIsEmpty = !chat.messages.length
-      && (chat.phase === 'idle' || chat.phase === 'ready' || chat.phase === 'unavailable')
-      && !chat.running && !chat.sessionError;
-    const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running
-      || Boolean(chat.sessionError)
-      || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable';
     const jobs = (snapshot.jobs ?? []) as MainJob[];
     const approvals = (snapshot.approvals ?? []) as MainApproval[];
     const pendingApprovals = approvals.filter(approval => approval.status === 'pending');
@@ -838,6 +1139,47 @@ export function createCreatePages(React: any, core: any, main: any) {
     const selectedPending = pending.find(item => item.id === selectedBriefId) ?? pending[0] ?? null;
     const waiting = activeCreations.find(item => !item.brief && !item.executionSessionId) ?? null;
     const pendingTotal = pendingApprovals.length + pending.length;
+    const artifactIndex = (snapshot.artifacts ?? {}) as Record<string, CreationArtifact[]>;
+    const mainSessionId = mainBot?.sessionId;
+    const mainTaskIds = new Set(jobs
+      .filter(job => Boolean(job.creationId) && (!mainSessionId || job.mainSessionId === mainSessionId))
+      .map(job => job.creationId as string));
+    const conversationTasksAll = activeCreations
+      .filter(item => mainTaskIds.has(item.id))
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+    const conversationTasks = showAllTasks ? conversationTasksAll : conversationTasksAll.slice(0, MAX_INLINE_TASKS);
+    const conversationTaskKey = conversationTasks
+      .map(item => `${item.id}:${item.updatedAt}:${item.completedAt ?? ''}:${(artifactIndex[item.id] ?? []).length}`)
+      .join('|');
+    const briefPreviewCreation = briefPreviewId
+      ? creations.find(item => item.id === briefPreviewId) ?? null
+      : null;
+    const artifactPreviewCreation = artifactPreview
+      ? creations.find(item => item.id === artifactPreview.creationId) ?? null
+      : null;
+    const artifactPreviewItem = artifactPreview && artifactPreviewCreation
+      ? (artifactIndex[artifactPreview.creationId] ?? []).find(item => item.path === artifactPreview.path) ?? null
+      : null;
+    // A conversation with nothing to read yet centres the composer in the
+    // stage; once messages or task cards exist the stream takes the available height.
+    const chatIsEmpty = !chat.messages.length && !conversationTasks.length
+      && (chat.phase === 'idle' || chat.phase === 'ready' || chat.phase === 'unavailable')
+      && !chat.running && !chat.sessionError;
+    const showChatLog = chat.messages.length > 0 || conversationTasks.length > 0 || chat.hasMore || chat.running
+      || Boolean(chat.sessionError)
+      || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable';
+    useEffect(() => {
+      const element = chatLogRef.current;
+      if (element) element.scrollTop = element.scrollHeight;
+    }, [chat.messages.length, chat.phase, chat.running, conversationTaskKey]);
+    const refreshSnapshotRef = useRef(refreshSnapshot);
+    refreshSnapshotRef.current = refreshSnapshot;
+    useEffect(() => {
+      if (typeof refreshSnapshotRef.current !== 'function' || !mainBot?.sessionId) return;
+      if (chat.phase !== 'ready' || chat.running) return;
+      const timer = setTimeout(() => { void refreshSnapshotRef.current(); }, 350);
+      return () => clearTimeout(timer);
+    }, [chat.phase, chat.messages.length, chat.running, mainBot?.sessionId]);
     const [createView, setCreateView] = useState('chat' as 'review' | 'chat');
     const pendingKey = pending.map(item => item.id).join('|');
     const hadNoPending = useRef(pending.length === 0);
@@ -1083,11 +1425,11 @@ export function createCreatePages(React: any, core: any, main: any) {
               />
             </div>
           ) : (
-            <section className={`cs-mainChat${chat.messages.length ? '' : ' cs-mainChat--empty'}`} aria-label="主 Bot 对话">
+            <section className={`cs-mainChat${chatIsEmpty ? ' cs-mainChat--empty' : ''}`} aria-label="主 Bot 对话">
               {showChatLog ? (
                 <div
                   ref={chatLogRef}
-                  className={`cs-mainChatLog${chat.messages.length ? '' : ' cs-mainChatLog--status'}`}
+                  className={`cs-mainChatLog${(chat.messages.length || conversationTasks.length) ? '' : ' cs-mainChatLog--status'}`}
                   role="log"
                   aria-live="polite"
                   aria-label="主 Bot 消息"
@@ -1146,6 +1488,15 @@ export function createCreatePages(React: any, core: any, main: any) {
                       <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 主 Bot 正在处理…</div>
                     ) : null}
                     {chat.sessionError ? <Notice tone="warning" icon="alert">{chat.sessionError}</Notice> : null}
+                    <ConversationTaskPanel
+                      tasks={conversationTasks}
+                      artifacts={artifactIndex}
+                      total={conversationTasksAll.length}
+                      showingAll={showAllTasks}
+                      onPreviewBrief={setBriefPreviewId}
+                      onPreviewArtifact={(creationId: string, artifactPath: string) => setArtifactPreview({ creationId, path: artifactPath })}
+                      onToggleAll={() => setShowAllTasks(value => !value)}
+                    />
                   </div>
                 </div>
               ) : null}
@@ -1489,6 +1840,25 @@ export function createCreatePages(React: any, core: any, main: any) {
               </div>
             ) : null}
           </Drawer>
+        ) : null}
+
+        {briefPreviewCreation?.brief ? (
+          <TaskBriefPreviewModal
+            creation={briefPreviewCreation}
+            onClose={() => setBriefPreviewId(null)}
+            onReview={() => {
+              setBriefPreviewId(null);
+              reviewBrief(briefPreviewCreation.id);
+            }}
+          />
+        ) : null}
+
+        {artifactPreviewCreation && artifactPreviewItem ? (
+          <ArtifactPreviewModal
+            creation={artifactPreviewCreation}
+            artifact={artifactPreviewItem}
+            onClose={() => setArtifactPreview(null)}
+          />
         ) : null}
 
         {pendingQuestion ? <MainQuestionDialog key={pendingQuestion.key} pending={pendingQuestion} /> : null}

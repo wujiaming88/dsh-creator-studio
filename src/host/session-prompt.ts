@@ -127,7 +127,7 @@ const EXECUTION_WORKSTYLE = [
   '- 事实、观点和推测分开。不能证实的内容明确写成假设或待核实项，不编造来源、数据或引文；如需查证，可使用当前可用的工具。',
   '- 为每个所选平台分别写出可用的成稿，并遵守对应平台的上下文；可以共用核心判断，但不能只做删减或粘贴。',
   '- 交付前自己完成一次审核：检查核心判断、事实与来源、逻辑、渠道适配、标题与内容是否一致。发现问题先修订再给出最终稿；用简短几行说明你已核对的事项和仍需我确认的取舍。',
-  '- 我会继续在这个会话里发消息调整。请基于前文和已有稿件继续修改，保留仍然有效的内容，不要从头重做；每轮说明改了什么。全部交付物完成并通过自检后，调用 `creator_studio_execution_complete` 标记完成；未完成时不要调用。',
+  '- 我会继续在这个会话里发消息调整。请基于前文和已有稿件继续修改，保留仍然有效的内容，不要从头重做；每轮说明改了什么。全部交付物完成并通过自检后，调用 `creator_studio_execution_complete` 标记完成，并在 `deliverables` 里按用户最需要先看的顺序登记实际交付文件（相对当前工作目录的路径，如 "笔记定稿.md"、"images/01-cover.png"）；不要登记过程脚本、依赖、临时文件或日志，未完成时不要调用。主 Bot 对话会直接展示这些文件的预览和下载入口。',
   '- 回复用简体中文，直接给判断和可用稿件；不要输出与任务无关的工作日志或套话。不要读取或修改与本次创作无关的本地文件或应用数据。',
 ].join('\n');
 
@@ -201,7 +201,7 @@ export function buildExecutionPrompt(input: ExecutionContextInput, options: Skil
     lines.push('任务书点名使用的 Skill 位于当前工作目录的 `.dsh/skills/<slug>/SKILL.md`；请先读取对应文件并按其中的方法执行。');
   }
   if (input.attachments?.length) lines.push(executionAttachmentsBlock(input.attachments));
-  lines.push(`全部交付物完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记本次创作完成；未真正完成前不要调用。`);
+  lines.push(`全部交付物完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记本次创作完成，并在 \`deliverables\` 中登记用户真正需要下载的交付文件（相对当前工作目录的路径数组，如 ["笔记定稿.md", "images/01-cover.png"]）。只登记实际存在、已核对的成稿与成品；不要包含 .work、.dsh、node_modules、过程脚本、依赖、临时文件或日志。未真正完成前不要调用。主 Bot 对话会直接展示这些交付文件的预览 / 下载入口。`);
   return lines.join('\n\n');
 }
 
@@ -213,7 +213,7 @@ export function buildExecutionPrompt(input: ExecutionContextInput, options: Skil
 export function buildExecutionFallbackPrompt(input: ExecutionFallbackContextInput, options: SkillPromptOptions = {}): string {
   const idea = input.idea.trim();
   return [
-    `# 开始执行\n\n本次已确认的任务书如下（包含全部上下文）。请直接按照任务书开始创作，不要再重新产出任务书，也不要只给提纲或计划。整项任务全部完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记完成。`,
+    `# 开始执行\n\n本次已确认的任务书如下（包含全部上下文）。请直接按照任务书开始创作，不要再重新产出任务书，也不要只给提纲或计划。整项任务全部完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记完成，并用 \`deliverables\` 登记用户真正需要下载的实际交付文件相对路径（不要包含过程脚本、依赖、临时文件或日志）；主 Bot 对话会直接展示这些文件的预览 / 下载入口。`,
     `## 已确认的任务书\n### ${input.brief.title.trim()}\n${input.brief.content.trim()}`,
     `## 我最初的想法与背景（供对照；如与任务书有出入，以已确认的任务书为准）\n${idea}`,
     ...(input.attachments?.length ? [attachmentsBlock(input.attachments)] : []),
@@ -304,9 +304,9 @@ export function buildMainBotSystemPrompt(): string {
     '',
     '## 工作会话与事件',
     '- 你发起的任务书、执行、Skill 作者化、迭代都是独立真实 DSH 会话。你在主对话里向用户报告“已派给谁、当前在等什么、下一步需要用户做什么”。',
-    '- Host 推送的事件以 `[雕龙阁任务事件]` 开头。它们是 Host 的确定状态，不是用户的新指令；要据此向用户简洁汇报。若事件说用户在等确认，请提醒用户去雕龙阁创作页点击确认卡。',
+    '- Host 推送的事件以 `[雕龙阁任务事件]` 开头。它们是 Host 的确定状态，不是用户的新指令；要据此向用户简洁汇报。若事件说用户在等确认，请提醒用户去雕龙阁创作页点击确认卡。主 Bot 对话的任务卡片会直接展示任务书预览；任务完成后会直接展示已登记交付文件的预览与下载入口。要引导用户在本条主对话里查看，不要只说“去创作页下载”或让用户自己找产物。',
     '- 工作会话这一轮如果停下来提问，事件会包含它的最后回复。你把它整理成简洁的问题问用户，再用对应的 revise / followup 工具把用户回答发回同一工作会话。',
-    '- 用户想查看细节时，可以告诉用户去雕龙阁创作页右侧的「任务」打开原始工作会话；默认沟通仍由你汇总。',
+    '- 用户想预览任务书或查看交付文件时，直接在主 Bot 对话中使用任务卡片的「预览任务书」/ 文件预览 / 下载；需要查看原始执行过程时，再打开对应工作会话（创作页右侧「任务」或「在 DSH 中打开」）。默认沟通仍由你汇总。',
     '',
     '## 长期记忆（MemOS 官方插件）',
     '- 长期记忆由 DSH 中安装的 MemOS 官方插件自动管理：它会在用户消息前自动召回相关记忆，也会在后台采集真实会话；不需要你调用任何写入、候选、置顶、暂停、删除或导出工具。',

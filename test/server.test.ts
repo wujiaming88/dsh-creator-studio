@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import http from 'node:http';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createStudioHandler, createStudioRoute, STUDIO_API_PREFIX } from '../src/host/server';
 import { StudioEngine, StudioError } from '../src/host/studio';
@@ -133,6 +135,67 @@ describe('local Creator Studio HTTP handler', () => {
       expect(huge.status).toBe(413);
       expect(await huge.json()).toMatchObject({ error: { code: 'PAYLOAD_TOO_LARGE' } });
     }, { maxBodyBytes: 4096 });
+  });
+
+  it('previews and downloads only indexed execution deliverables with safe headers', async () => {
+    const f = await fixture();
+    const started = await f.engine.dispatch({
+      type: 'creation.start',
+      payload: { idea: '给主对话添加交付预览。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'] },
+    });
+    const creationId = (started.result as { creationId: string }).creationId;
+    const briefSessionId = (started.result as { sessionId: string }).sessionId;
+    await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: briefSessionId, title: '交付预览', content: '# 任务书正文' } });
+    const executed = await f.engine.dispatch({ type: 'creation.execute', payload: { creationId, title: '交付预览', content: '# 任务书正文' } });
+    const sessionId = (executed.result as { sessionId: string }).sessionId;
+    const sessionDir = path.join(f.dir, 'sessions', sessionId);
+    await mkdir(path.join(sessionDir, 'images'), { recursive: true });
+    await writeFile(path.join(sessionDir, '笔记定稿.md'), '# 标题\n\n正文\n', 'utf8');
+    await writeFile(path.join(sessionDir, 'images', '封面 01.png'), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    await writeFile(path.join(sessionDir, '未登记.md'), 'secret', 'utf8');
+    await f.engine.dispatch({
+      type: 'execution.complete',
+      payload: { sessionId, deliverables: ['笔记定稿.md', 'images/封面 01.png'] },
+    });
+
+    await withServer(f.engine, async base => {
+      const endpoint = `${base}${STUDIO_API_PREFIX}/artifact`;
+      const markdown = await fetch(`${endpoint}?creationId=${encodeURIComponent(creationId)}&path=${encodeURIComponent('笔记定稿.md')}`);
+      expect(markdown.status).toBe(200);
+      expect(markdown.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      expect(markdown.headers.get('content-disposition')).toBe(`inline; filename="____.md"; filename*=UTF-8''${encodeURIComponent('笔记定稿.md')}`);
+      expect(markdown.headers.get('cache-control')).toBe('no-store');
+      expect(markdown.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(markdown.headers.get('content-security-policy')).toContain("default-src 'none'");
+      expect(await markdown.text()).toBe('# 标题\n\n正文\n');
+
+      const download = await fetch(`${endpoint}?creationId=${encodeURIComponent(creationId)}&path=${encodeURIComponent('笔记定稿.md')}&download=1`);
+      expect(download.status).toBe(200);
+      expect(download.headers.get('content-type')).toBe('application/octet-stream');
+      expect(download.headers.get('content-disposition')).toMatch(/^attachment; filename="____.md"; filename\*=UTF-8''/);
+      expect(await download.text()).toBe('# 标题\n\n正文\n');
+
+      const image = await fetch(`${endpoint}?creationId=${encodeURIComponent(creationId)}&path=${encodeURIComponent('images/封面 01.png')}`);
+      expect(image.status).toBe(200);
+      expect(image.headers.get('content-type')).toBe('image/png');
+      expect(image.headers.get('content-disposition')).toMatch(/^inline; /);
+      expect((await image.arrayBuffer()).byteLength).toBe(8);
+
+      const unlisted = await fetch(`${endpoint}?creationId=${encodeURIComponent(creationId)}&path=${encodeURIComponent('未登记.md')}`);
+      expect(unlisted.status).toBe(404);
+      expect(await unlisted.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+      const traversal = await fetch(`${endpoint}?creationId=${encodeURIComponent(creationId)}&path=${encodeURIComponent('../outside.md')}`);
+      expect(traversal.status).toBe(400);
+      expect(await traversal.json()).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+      const missing = await fetch(`${endpoint}?creationId=${encodeURIComponent(creationId)}`);
+      expect(missing.status).toBe(400);
+      expect(await missing.json()).toMatchObject({ error: { code: 'INVALID_REQUEST' } });
+      const unknown = await fetch(`${endpoint}?creationId=missing&path=note.md`);
+      expect(unknown.status).toBe(404);
+      const wrongMethod = await post(base, {}, `${STUDIO_API_PREFIX}/artifact`);
+      expect(wrongMethod.status).toBe(405);
+      expect(wrongMethod.headers.get('allow')).toBe('GET');
+    });
   });
 
   it('maps Studio errors and unknown failures to safe HTTP envelopes', async () => {

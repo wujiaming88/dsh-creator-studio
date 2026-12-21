@@ -203,6 +203,16 @@ export function createClientPlugin(React: any) {
       }
     }
 
+    async function refreshSnapshot() {
+      try {
+        const data = await enqueueTask(async () => assertStudioSnapshot(await api.snapshot()));
+        if (alive.current) setSnapshot(data);
+      } catch {
+        // The retained conversation remains readable; the next user action or
+        // page load will surface any snapshot error with normal feedback.
+      }
+    }
+
     async function openSession(sessionId: string) {
       const opener = props.__openSession || openSessionImpl;
       if (!opener) {
@@ -250,6 +260,7 @@ export function createClientPlugin(React: any) {
             mainChat={mainChatAccess}
             dshClient={clientCtx}
             busy={busy}
+            refreshSnapshot={refreshSnapshot}
           />
         );
       } else if (view === 'roles') {
@@ -274,6 +285,7 @@ export function createClientPlugin(React: any) {
             mainChat={mainChatAccess}
             dshClient={clientCtx}
             busy={busy}
+            refreshSnapshot={refreshSnapshot}
           />
         );
       }

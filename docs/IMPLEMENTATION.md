@@ -1,16 +1,16 @@
-# 实现说明（v0.13.3 消息分隔与按需选择弹窗 / v0.13.2 composer 模型位 / v0.13.1 composer 快捷输入 / v0.13.0 会话优先 UX / v0.10.0 架构终态）
+# 实现说明（v0.13.4 主对话任务与交付 / v0.13.3 消息分隔与按需选择弹窗 / v0.13.2 composer 模型位 / v0.13.1 composer 快捷输入 / v0.13.0 会话优先 UX / v0.10.0 架构终态）
 
-> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）与 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
+> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）、 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗与 v0.13.4 主对话任务书预览、交付文件清单 / 预览 / 下载的实际实现。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
 
 ## 1. 技术栈与边界
 
 | 层 | 当前实现 |
 |---|---|
 | 业务持久化 | SQLite（`better-sqlite3@13.0.3`）+ Drizzle ORM（`drizzle-orm@0.45.4`），`StudioDatabase` 单事务整库写；新库直接 seed；**不读取旧 JSON、不迁移** |
-| 领域 / 边界校验 | Zod `4.6.7`：`src/shared/schemas.ts`（22 个 schema + `studioDataSchema`）、`src/shared/action-schemas.ts`（每个 Studio action 的 payload 形状）、`server.ts` 的 `actionRequestSchema`；领域状态规则仍在 `StudioEngine` |
+| 领域 / 边界校验 | Zod `4.6.7`：`src/shared/schemas.ts`（23 个 schema + `studioDataSchema`）、`src/shared/action-schemas.ts`（每个 Studio action 的 payload 形状）、`server.ts` 的 `actionRequestSchema`；领域状态规则仍在 `StudioEngine` |
 | UI 交互原语 | `radix-ui@1.9.1`：Modal→Dialog、ConfirmDialog→AlertDialog、Switch→Switch；Select 暂保留原生 `<select>`（既有 `<option>` children API） |
 | 长期记忆 | 官方 MemOS DSH 本地插件 `@memtensor/memos-local-plugin@2.0.22`；雕龙阁无自研记忆 store / action / tool / UI |
-| 离线评测 | `promptfoo@0.120.0` 程序化 `evaluate()`；15 golden cases / 64 assertions；不依赖 CLI dashboard，不调用模型 API |
+| 离线评测 | `promptfoo@0.120.0` 程序化 `evaluate()`；15 golden cases / 69 assertions；不依赖 CLI dashboard，不调用模型 API |
 | 其他 | TypeScript、React、esbuild（`dist/index.js` / `dist/client.js` 提交）、fflate、yaml、Vitest v5 |
 
 `src/shared/types.ts` 保留领域 TypeScript 接口；`src/shared/schemas.ts` 的 Zod 推断类型与接口有一致性测试。`StudioData` 无 `version` 与 `memories` 字段。旧 `MemoryEntry` / 记忆作用域等类型已删除。
@@ -88,7 +88,7 @@
 
 - `evals/promptfoo/golden.json`：15 个 case（主 Bot 工具面、8 类 golden 路由、聊天确认≠点击确认卡、MemOS 不写记忆、确认卡摘要失效、任务书 / Skill / 执行 Prompt 契约）。
 - `evals/promptfoo/oracle.ts`：确定性 oracle，直接调用真实 `createMainTools`、真实 prompt builder、真实 `StudioEngine` / fixture 验证摘要失效；不调用模型、不联网。
-- `scripts/eval-promptfoo.ts`：读取 golden，调用 Promptfoo `evaluate()`，用函数型 provider 与 javascript assertions；打印 `Promptfoo offline golden: 15/15 passed`（64 assertions，含 v0.13.3 的 `ask_user_question`、`不是每条消息都需要提问`、`multi_select: true`）；失败设置 exitCode。
+- `scripts/eval-promptfoo.ts`：读取 golden，调用 Promptfoo `evaluate()`，用函数型 provider 与 javascript assertions；打印 `Promptfoo offline golden: 15/15 passed`（69 assertions，含 v0.13.3 的 `ask_user_question`、`不是每条消息都需要提问`、`multi_select: true` 与 v0.13.4 的主对话直接展示任务书 / 交付文件、执行完成 `deliverables` 清单与禁登记过程文件）；失败设置 exitCode。
 - 命令：`pnpm eval:promptfoo`；`pnpm verify` 顺序为 `typecheck → build → test:coverage → eval:promptfoo → bench`。
 - `.github/workflows/ci.yml`：Node 24 + pnpm 10.32.1，`pnpm install --frozen-lockfile` 后 `pnpm verify`。不把付费模型评测放进普通 CI。
 - Promptfoo CLI 的本地 SQLite dashboard 依赖嵌套 `better-sqlite3@12.11.1` 原生绑定；当前用程序化 API 避开该 CLI 依赖，不要求额外批准构建脚本。相关背景见 `docs/TESTING.md`。
@@ -108,9 +108,9 @@ pnpm verify              # typecheck + build + coverage + promptfoo + bench
 pnpm test                # vitest
 pnpm test:coverage       # 门槛 lines≥98 / functions≥95 / statements≥95 / branches≥90
 pnpm design:check        # 设计契约 + 截图证据
-pnpm eval:promptfoo      # 15 离线 golden / 64 assertions
+pnpm eval:promptfoo      # 15 离线 golden / 69 assertions
 pnpm bench               # 本地性能预算
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：36 test files / 383 tests，statements 97.5% / branches 90.0% / functions 97.56% / lines 98.95%，Promptfoo 15/15。**不降低 `vitest.config.ts` 阈值。**
+当前实测见 [docs/TESTING.md](TESTING.md)：45 test files / 476 tests，statements 96.75% / branches 90.05% / functions 97.47% / lines 98.62%，Promptfoo 15/15（69 assertions）。**不降低 `vitest.config.ts` 阈值。**

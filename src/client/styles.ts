@@ -2211,6 +2211,53 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 17px 20px 19px; border: 1px solid var(--cs-border); border-radius: 4px 16px 16px 16px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
 .cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
 .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cs-shell .cs-taskPanel { display: flex; flex-direction: column; align-self: flex-start; gap: 10px; width: 100%; max-width: 960px; min-width: 0; }
+.cs-shell .cs-taskPanelHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px; }
+.cs-shell .cs-taskPanelHeading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.cs-shell .cs-taskPanelIcon { display: inline-grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--cs-brand-soft); color: var(--cs-brand); }
+.cs-shell .cs-taskPanelTitle { color: var(--cs-text); font-family: var(--cs-font-display); font-size: 18px; font-weight: 500; line-height: 1.3; }
+.cs-shell .cs-taskPanelHint { color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+.cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
+.cs-shell .cs-taskTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.cs-shell .cs-taskIdentity { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.cs-shell .cs-taskTitleBlock { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cs-shell .cs-taskTitle { color: var(--cs-text); font-size: 14px; font-weight: 600; line-height: 1.55; }
+.cs-shell .cs-taskMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+.cs-shell .cs-taskDot { opacity: .55; }
+.cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cs-shell .cs-taskWaitingText { color: var(--cs-muted); font-size: 12px; }
+.cs-shell .cs-deliverables { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-deliverablesHead { display: flex; align-items: center; gap: 7px; }
+.cs-shell .cs-deliverablesTitle { color: var(--cs-text); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.cs-shell .cs-deliverablesCount { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--cs-brand-soft-strong); color: var(--cs-brand); font-size: 11px; font-weight: 600; }
+.cs-shell .cs-artifactImages { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; min-width: 0; }
+.cs-shell .cs-artifactImage { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
+.cs-shell .cs-artifactThumb { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-bg); cursor: zoom-in; }
+.cs-shell .cs-artifactThumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
+.cs-shell .cs-artifactThumb:hover img { transform: scale(1.025); }
+.cs-shell .cs-artifactImageMeta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.cs-shell .cs-artifactImageName { min-width: 0; overflow: hidden; color: var(--cs-muted); font-size: 11px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-artifactFiles { display: flex; flex-direction: column; gap: 0; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.cs-shell .cs-artifactFile { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 2px; border-top: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent); }
+.cs-shell .cs-artifactFile:first-child { border-top: 0; }
+.cs-shell .cs-artifactFileIcon { display: inline-grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--cs-brand-soft); color: var(--cs-brand); }
+.cs-shell .cs-artifactFileText { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.cs-shell .cs-artifactFileName { overflow: hidden; color: var(--cs-text); font-size: 12.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-artifactFileMeta { overflow: hidden; color: var(--cs-muted); font-size: 11px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-artifactFileActions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.cs-shell .cs-artifactDownload { flex: 0 0 auto; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.cs-shell .cs-artifactEmpty, .cs-shell .cs-artifactSource { color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
+.cs-shell .cs-artifactSource { padding-top: 2px; }
+.cs-shell .cs-briefPreview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cs-shell .cs-briefPreviewMeta { display: flex; flex-wrap: wrap; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+.cs-shell .cs-artifactPreview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cs-shell .cs-artifactPreviewBody { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 160px; }
+.cs-shell .cs-artifactPreviewLoading { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 120px; color: var(--cs-muted); font-size: 12.5px; }
+.cs-shell .cs-artifactPreviewImage { display: block; width: auto; max-width: 100%; height: auto; max-height: 60vh; object-fit: contain; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-bg); }
+.cs-shell .cs-artifactMarkdown { width: 100%; max-height: 60vh; overflow-y: auto; padding: 2px; font-size: 14px; line-height: 1.8; color: var(--cs-text); }
+.cs-shell .cs-artifactText { width: 100%; max-height: 60vh; margin: 0; padding: 14px 16px; overflow: auto; border: 1px solid var(--cs-border); border-radius: 10px; background: color-mix(in srgb, var(--cs-bg) 45%, var(--cs-surface)); color: var(--cs-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.cs-shell .cs-artifactPreviewEmpty { padding: 28px 0; color: var(--cs-muted); font-size: 12.5px; text-align: center; }
 .cs-shell .cs-askList { display: flex; flex-direction: column; gap: 18px; }
 .cs-shell .cs-askItem { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cs-shell .cs-askMeta { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 18px; }
@@ -2326,6 +2373,11 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-bottom: 0; }
   .cs-shell .cs-waitingStrip { width: calc(100% - 32px); }
   .cs-shell .cs-chatMsg--user { max-width: 88%; }
+  .cs-shell .cs-taskCard { padding: 14px; }
+  .cs-shell .cs-taskTop { gap: 8px; }
+  .cs-shell .cs-artifactImages { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .cs-shell .cs-artifactFile { flex-wrap: wrap; }
+  .cs-shell .cs-artifactFileActions { width: 100%; margin-left: 39px; }
   .cs-shell .cs-createStage--review { padding: 4px 16px 24px; }
   .cs-shell .cs-drawer { width: min(440px, 100%); }
 }

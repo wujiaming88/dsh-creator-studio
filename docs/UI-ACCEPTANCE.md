@@ -1,8 +1,17 @@
-# 雕龙阁 · 页面验收记录（v0.13.4）
+# 雕龙阁 · 页面验收记录（v0.13.5）
 
 环境：DSH Desktop `0.3.0-rc.4` / macOS / 浅色 / 简体中文。v0.13.4 的 6 张来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）；历史 v0.13.3 的 5 张也来自 1920×975 点真实窗口（原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 `(420,0,2873,1459)` 后为 **2453×1459**）。历史 v0.13.2 的 7 张来自 1512×874 点真实窗口（原始 2693×1557，裁掉 `(486,0,2693,1557)` 后为 2207×1557）；v0.13.1 前 3 张为 2453×1459、chat 为 2105×1621；v0.13.0 使用 2105×1621。不同窗口尺寸均保留真实裁剪，不拉伸。页面验收入口、截图契约与设计规范见 [DESIGN.md](../DESIGN.md)；自动化与真实会话细节见 [TESTING.md](TESTING.md)。v0.13.4 为当前真实窗口证据（官方包）；v0.13.3 / v0.13.2 / v0.13.1 / v0.13.0 / v0.12.1 / v0.12.0 / v0.11.0 / v0.10.x 章节保留为历史验收记录。
 
-## 总体结论（v0.13.4 主对话任务与交付，官方包当前）
+## v0.13.5 原生 DSH 会话隔离（无界面变更，候选包真实窗口回归）
+
+**结论：通过（非视觉修复；候选 2 + 自动化）。** v0.13.5 不改样式、文案布局或交互，只改 Host 工具注册 scope、内部消息 `source.kind` 与主 Bot 记忆 prompt；当前页面视觉证据继续沿用下方 v0.13.4 的 6 张官方截图 / `v0134-manifest.json`，不重复造图，也不改动历史 manifest。真实窗口回归在 DSH Desktop 0.3.0-rc.4 / `Workspace` / `deepseek-v4-1-flash-261214` 完成：
+
+- **原生新会话不再像主 Bot（候选 1，17:09–17:13）：通过。** 从 DSH 侧栏「新会话」进入空白原生会话，发送「你好」「你有什么技能」。原生会话 `session-05f858b3-03df-4e42-a57b-c564b4f1c579` 的 system prompt 103,757 字符中 `creator_studio` / `creator-studio` / 「主 Bot」各 0 次；助手回复为普通 DSH 能力介绍，没有自称雕龙阁主 Bot，也没有尝试 `creator_studio_*` 工具。第二轮的 `<memos_context>` 1,727 字符中也没有主 Bot 身份。
+- **主 Bot 会话级工具在插件重载后可恢复（候选 2，17:13）：通过。** 同一主 Bot 会话 `creator-studio-8fead3a6-3b3d-4914-9f03-e27e7f015799` 在重装候选包后复用仍存活的旧 Agent；经 `run_code` 调用 `tools.creator_studio_main_snapshot({})`，工具结果 `isError: false` 并返回完整 snapshot，助手回复「snapshot 正常」。候选 1 首次尝试曾因缺少补注册报 `TypeError`，这正是候选 2 加入 `onAgent` 幂等补注册的回归证据。
+- **旧记忆隔离：通过（本机数据修复）。** 旧 MemOS 中 18 个 `creator-studio-*` 内部会话与被污染事故会话的 traces 已先备份、再置为 `creator-studio-isolated`；新原生会话第二轮召回不再含主 Bot 身份。该步骤不是视觉验证，也不随升级自动执行；详细计数与备份哈希见 [TESTING.md](TESTING.md) 的 v0.13.5 节。
+- **未重拍 / 未手测：** 无视觉改动，未新增页面截图；真实窗口未重新走完整创作任务（任务书 → 确认 → 执行 → 交付），该回归范围由原有 45 files / 476 tests 与主 Bot 真实 snapshot 调用共同覆盖；正式 tag 官方包装回后的最终窗口复核在合并后补录。
+
+## 总体结论（v0.13.4 主对话任务与交付，官方包当前视觉证据）
 
 **结论：通过（官方 v0.13.4 包真实窗口 + 自动化；候选包同一流程也通过）。** PR #29 合入 main 的合并提交为 `7c3c05e8940e351b9344ba584c0f11685e027c14`，annotated tag `v0.13.4` 指向该提交；官方包 `.releases/v0.13.4/wujiaming88-dsh-creator-studio-0.13.4.tgz`（SHA-256 `0423ed7226a25e0ede58b8e46d20af31713a9edf954da3aa6a907f651cf0d594`）经 `plugin_manager install_bundle` 返回 `applied` / version `0.13.4`，desktop profile 依赖指向官方 `file:` tarball（安装目录无 `src`，`dist/client.js` SHA-256 与仓库构建一致）。**2026-12-21 16:44–16:47 在真实 DSH Desktop 0.3.0-rc.4 窗口用官方包重跑并通过；下方 6 张正式截图全部重拍自官方 v0.13.4 包。** 候选包 `.releases/_tmp/v0134-candidate1/wujiaming88-dsh-creator-studio-0.13.4.tgz`（SHA-256 `3f56614951653629434fda7fedee0f4de112e048c7737bd536644280563684a0`）此前 16:35–16:37 也按同一流程通过。数据为**临时合成验收库**：由 v0.13.3 公开合成任务状态扩展，目标 `creation_d98754272fea` 经真实 `creation.execute` / `execution.complete({ deliverables })` 写入 4 个相对路径（`交付说明.md`、`验收记录.txt`、`images/封面.png`、`images/结构图.png`），另有两个待确认合成任务；不使用用户真实 Pi Agent 内容。通过插件 disable → 替换 `studio.db` → enable 后打开；截图后已恢复用户原始 Pi Agent 数据库（1 creation / 2 jobs / 1 approval / 1 main_bot，SHA-256 `ed313ff0…82ef7`），合成会话目录从 live 删除，合成状态只备份在 `/tmp/cs-v0134-verification`（不进仓库）。
 

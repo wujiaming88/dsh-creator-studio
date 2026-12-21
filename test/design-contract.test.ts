@@ -258,11 +258,11 @@ const requiredRuntimeClasses = [
   '.cs-artifactText',
 ] as const;
 
-describe('DESIGN.md contract · v0.13.4', () => {
+describe('DESIGN.md contract · v0.13.5', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.13\.4/);
+    expect(design).toMatch(/version: 0\.13\.5/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -349,7 +349,7 @@ describe('DESIGN.md contract · v0.13.4', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.13.4"');
+    expect(pkg).toContain('"version": "0.13.5"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {

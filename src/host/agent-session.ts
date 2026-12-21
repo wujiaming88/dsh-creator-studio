@@ -236,7 +236,7 @@ function agentOptionsFor(
  */
 export function createDshAgentSessionBridge(
   services: DshAgentServices,
-  options: { rootDir: string; now?: () => number },
+  options: { rootDir: string; now?: () => number; onAgent?: (agent: any) => void },
 ): AgentSessionBridge | null {
   const { agents, agentPresets, sessionTitle } = services;
   if (
@@ -245,6 +245,10 @@ export function createDshAgentSessionBridge(
   ) return null;
   const clock = options.now ?? Date.now;
   const live = new Map<string, any>();
+
+  function notifyAgent(agent: any): void {
+    options.onAgent?.(agent);
+  }
 
   /** Read the live DSH default model selection. Never write it back to Studio data. */
   function defaultModelRoute(): { provider: string; model: string; reasoningEffort?: string } {
@@ -374,6 +378,7 @@ export function createDshAgentSessionBridge(
     } catch (error) {
       throw new AgentSessionError(`无法创建 DSH Agent Session：${errorMessage(error)}`, 'SESSION_CREATE_FAILED');
     }
+    notifyAgent(handle?.agent);
 
     let sessionId = requestedId;
     try {
@@ -382,7 +387,7 @@ export function createDshAgentSessionBridge(
       handle.agent.followup({
         id: randomUUID(),
         role: 'user',
-        source: { kind: 'user' },
+        source: { kind: 'creator-studio' },
         content,
       });
     } catch (error) {
@@ -431,6 +436,7 @@ export function createDshAgentSessionBridge(
       } catch (error) {
         throw new AgentSessionError(`无法创建 DSH Agent Session：${errorMessage(error)}`, 'SESSION_CREATE_FAILED');
       }
+      notifyAgent(handle?.agent);
 
       try {
         const baseSeq = Number(handle.agent?.session?.seq ?? 0);
@@ -438,7 +444,7 @@ export function createDshAgentSessionBridge(
           id: randomUUID(),
           role: 'user',
           content: [{ type: 'text', text: call.user }],
-          source: { kind: 'user' },
+          source: { kind: 'creator-studio' },
         });
         await handle.agent.whenIdle();
 
@@ -561,6 +567,7 @@ export function createDshAgentSessionBridge(
           }
           live.set(sessionId, handle);
         }
+        notifyAgent(handle?.agent);
         try {
           if (call.provider && call.model && typeof handle.agent?.model?.select === 'function') {
             handle.agent.model.select({
@@ -595,6 +602,7 @@ export function createDshAgentSessionBridge(
       const handle = live.get(sessionId);
       const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
       if (!agent || typeof agent.followup !== 'function') return false;
+      notifyAgent(agent);
       try {
         const content = await promptContent(text, attachments);
         agent.followup({

@@ -177,19 +177,21 @@ describe('DSH Agent Session bridge', () => {
     const dir = await tempDir();
     const h = harness();
     const ticks = [100, 142];
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir, now: () => ticks.shift()! })!;
+    const onAgent = vi.fn();
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir, now: () => ticks.shift()!, onAgent })!;
     const result = await bridge.run(call());
 
     expect(h.resolve).toHaveBeenCalledWith('researcher');
     expect(h.mount).toHaveBeenCalledWith(expect.anything(), 'researcher');
     expect(h.sections).toEqual([{ name: 'creator-studio:session-context', order: 450, text: 'Bot 职责与渠道上下文' }]);
     const creation = h.created[0].options;
+    expect(onAgent).toHaveBeenCalledWith(h.created[0].handle.agent);
     expect(creation.sessionId).toMatch(/^creator-studio-/);
     expect(creation.meta).toEqual({ cwd: path.join(dir, 'sessions', creation.sessionId), agentPreset: 'researcher' });
     expect(creation.agentOptions).toEqual({ provider: 'provider-a', model: 'model-a', maxTokens: 1200 });
     expect((await stat(creation.meta.cwd)).isDirectory()).toBe(true);
     expect(h.followups[0]).toMatchObject({
-      role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '请完成这次对比。' }],
+      role: 'user', source: { kind: 'creator-studio' }, content: [{ type: 'text', text: '请完成这次对比。' }],
     });
     expect(h.followups[0].id).toEqual(expect.any(String));
     expect(h.eventReadFrom()).toBe(7);
@@ -482,8 +484,10 @@ describe('DSH native session launches', () => {
   it('launches a brief session immediately, keeps the handle live and pins a task-brief title', async () => {
     const dir = await tempDir();
     const h = harness({ neverIdle: true });
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const onAgent = vi.fn();
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir, onAgent })!;
     const launched = await bridge.launchBrief(briefCall({ role: builtinRoles('')[1], idea: '我想写云原生稳定性。\n第二行', agentPreset: 'researcher' }));
+    expect(onAgent).toHaveBeenCalledWith(h.created[0].handle.agent);
     expect(launched.agentPreset).toBe('researcher');
     expect(launched.sessionId).toBe(h.created[0].options.sessionId);
     expect(h.created[0].handle.agent.whenIdle).not.toHaveBeenCalled();
@@ -496,7 +500,7 @@ describe('DSH native session launches', () => {
     expect(h.sections[0].text).toContain('任务书会话');
     expect(h.sections[0].text).toContain(BRIEF_SAVE_TOOL_NAME);
     expect(h.followups).toHaveLength(1);
-    expect(h.followups[0]).toMatchObject({ role: 'user', source: { kind: 'user' } });
+    expect(h.followups[0]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' } });
     const text = h.followups[0].content[0].text;
     expect(text).toContain('我想写云原生稳定性');
     expect(text).toContain('## 领域 Bot：云原生技术');
@@ -552,6 +556,7 @@ describe('DSH native session launches', () => {
     });
     expect(launched.sessionId).toBeTruthy();
     expect(h.disposeCount()).toBe(0);
+    expect(h.followups[0]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' } });
     const text = h.followups[0].content[0].text;
     expect(text).toContain('# 开始执行');
     expect(text).toContain('/tmp/creator-studio/briefs/c2.md');
@@ -612,6 +617,7 @@ describe('DSH native session launches', () => {
     expect(h.followups[0].content[0].text).toContain('我想创建一个新的 Skill');
     expect(h.followups[0].content[0].text).toContain(SKILL_SAVE_TOOL_NAME);
     expect(h.followups[0].content[0].text).toContain('第一次保存不要传 skillId');
+    expect(h.followups[0]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' } });
 
     const existing = await bridge.launchSkillAuthoring({ skill: base.skills[0] });
     expect(h.currentSelection).toHaveBeenCalledTimes(2);
@@ -622,6 +628,7 @@ describe('DSH native session launches', () => {
     expect(h.followups[1].content[0].text).toContain('当前 stable：');
     expect(h.followups[1].content[0].text).toContain('链接要保留原始标题');
     expect(h.followups[1].content[0].text).toContain(SKILL_SAVE_TOOL_NAME);
+    expect(h.followups[1]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' } });
     expect(h.disposeCount()).toBe(0);
   });
 

@@ -4,10 +4,9 @@ import { SKILL_SAVE_TOOL_NAME } from '../shared/constants';
 /**
  * The single Agent-facing write path for Skill authoring. It shares
  * `StudioEngine.dispatch` with every UI action, so Agent Skills folder
- * validation and persistence are identical. The tool is registered globally
- * because a resumed native DSH session no longer runs the original
- * `agents.create` setup scope; its description tells the Agent to use it only
- * inside a 雕龙阁 Skill conversation.
+ * validation and persistence are identical. The tool is registered on Creator
+ * Studio agent scopes, including resumed native DSH sessions; its description
+ * tells the Agent to use it only inside a 雕龙阁 Skill conversation.
  */
 export function createSkillSaveTool(engine: Pick<StudioEngine, 'dispatch'>): any {
   return {

@@ -26,7 +26,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 ![雕龙阁 v0.13.8 主对话任务卡底部与 composer：文件预览 / 下载为图标，附件与清空为图标，发送主操作保留文字](docs/screenshots/v0138-create-composer-icons.png)
 
-> 上面两张为 v0.13.8 候选包在 1920×975 点真实窗口的合成验收截图（官方包证据在合并安装后回填）；图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v0138-manifest.json](docs/screenshots/v0138-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> 上面两张为官方 v0.13.8 包在 1920×975 点真实窗口的合成验收截图；图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v0138-manifest.json](docs/screenshots/v0138-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 

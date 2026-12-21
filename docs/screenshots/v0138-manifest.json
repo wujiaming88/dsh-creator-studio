@@ -1,21 +1,21 @@
 {
   "version": "0.13.8",
-  "evidenceStage": "candidate（v0.13.8 候选包 1 真实窗口；尚非官方包最终证据）",
-  "capturedOn": "2026-12-21 19:29 Asia/Shanghai（真实 DSH 窗口，v0.13.8 候选包 1，本地合成验收库）",
+  "evidenceStage": "official（官方 v0.13.8 包真实窗口 + 自动化）",
+  "capturedOn": "2026-12-21 19:29–19:38 Asia/Shanghai（候选包 1 19:29；官方 v0.13.8 包 19:38，真实 DSH 窗口，本地合成验收库）",
   "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 2873×1459，裁剪后 2453×1459）",
   "crop": "两张均来自同一个 1920×975 点真实窗口：原始 CUA 截图 2873×1459，裁掉左侧 DSH 外部侧栏 (420,0,2873,1459) 后为 2453×1459 PNG，不拉伸。",
   "candidateTarball": ".releases/_tmp/v0138-candidate1/wujiaming88-dsh-creator-studio-0.13.8.tgz",
   "candidateSha256": "029ffc155fbeb38a1cbdd2b28c6da87ac4aff6625085c23dde0f63a8c2514ebf",
   "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取 v0.13.8 候选包 1 的合成状态，并用 read_image 复核两张裁剪图；图内只含雕龙阁区域与合成验收文本 / 合成配图，不含 DSH 外部侧栏私人会话名、账号或用户真实 Pi Agent 内容。",
-  "evidenceNote": "v0.13.8 候选包 1 .releases/_tmp/v0138-candidate1/wujiaming88-dsh-creator-studio-0.13.8.tgz（SHA-256 029ffc15…4ebf）安装后，在 1920×975 点真实 DSH Desktop 0.3.0-rc.4 窗口、用公开合成验收库（3 个合成 creation：1 个已完成 + 4 个合成交付文件，2 个待确认）验证图标减法：在 DSH 中打开的箭头文字按钮改为 external 图标按钮；任务卡「预览任务书」文字按钮改为 book 图标按钮；图片 / 文档下载改为 download 图标链接；文档预览改为 eye 图标按钮；composer 附件与清空改为 paperclip / eraser 图标按钮；「任务与交付」旁「在本对话中直接查看」副标题删除；自动整理来源说明改为 info 图标（title / aria-label），真实用户数据的 discovered 状态已复核可见。所有图标入口保留 aria-label 与 title；发送、工作台、状态词、确认与返回 / 查看会话仍保留文字，未改动作、权限或数据逻辑。此轮为候选阶段验证；正式证据待 v0.13.8 tag 的官方包安装后重拍并回填 official* 字段。",
+  "evidenceNote": "v0.13.8 候选包 1 .releases/_tmp/v0138-candidate1/wujiaming88-dsh-creator-studio-0.13.8.tgz（SHA-256 029ffc15…4ebf）先用于真实窗口回归；PR #37 合并提交 3c8ece2b14aadd6b33c9002694650b839ec39ac0，annotated tag v0.13.8 指向该提交；官方包 .releases/v0.13.8/wujiaming88-dsh-creator-studio-0.13.8.tgz（SHA-256 7878dd1f8aeb68e89e7a11d503dfd146253d8f3d14b345925d48b5b6d8ea7582）经 plugin_manager install_bundle 返回 applied / version 0.13.8，desktop profile 依赖指向官方 file: tarball。官方包在 1920×975 点真实 DSH Desktop 0.3.0-rc.4 窗口中用公开合成验收库（3 个合成 creation：1 个已完成 + 4 个合成交付文件，2 个待确认）重拍两张正式截图，确认 external 在 DSH 中打开、book 预览任务书、eye / download 文档预览与下载、图片 download、paperclip 附件、eraser 清空均为图标；任务与交付副标题删除；发送 / 工作台 / 状态词 / 文件名 / 模型位保留文字；960px 同轨对齐未回归。恢复用户原始 Studio DB（1 creation / 2 jobs / 1 approval，逻辑 dump SHA-256 2544aa1a…039f，integrity ok）后，官方包在用户真实 16 个历史交付文件（discovered 状态）复核 info 图标与 tooltip 正常、文件交付列表与 composer 对齐；用户真实内容截图只留 /tmp，不提交。截图后已移除临时合成会话目录。",
   "screenshots": [
     {
       "file": "v0138-create-task-icons.png",
       "page": "创作 · 任务与交付 / composer 图标化次级操作（上段）",
-      "state": "1920×975 点窗口滚动到「任务与交付」：标题旁不再有「在本对话中直接查看」；任务卡预览任务书为 book 图标按钮，图片下载为图标，文档预览 / 下载为 eye / download 图标；composer 附件为回形针图标、清空为橡皮图标，「发送」主按钮保留文字。",
+      "state": "官方 v0.13.8 包在 1920×975 点窗口与公开合成验收库：滚动到「任务与交付」，标题旁「在本对话中直接查看」已删除；任务卡预览任务书为 book 图标按钮，图片下载为图标，文档预览 / 下载为 eye / download 图标；composer 附件为回形针图标、清空为橡皮图标，「发送」主按钮保留文字。",
       "fixture": "临时合成验收库：公开合成状态 synthetic.db（3 个合成 creation、4 个合成交付文件、2 个待确认任务）通过 SQLite DML 切换，执行会话目录复制到 live root 后 disable → enable 插件刷新快照；截图后已恢复用户原始 Studio DB 并移除临时合成目录。不使用用户真实 Pi Agent 内容。",
       "contentReview": "任务与交付标题、任务卡、4 个合成交付文件、待确认任务卡与 composer 保持 v0.13.7 的左右对齐；通用次级操作只显示图标，视觉密度下降且仍有可发现性；图标按钮与链接保留原可访问名称与 tooltip；主操作发送、工作台入口、状态词仍为文字。",
-      "sha256": "bb76a472d41ccdb62cf8ce05f40199bf5f0e11de53fb2262c35ea07bd5de6e44",
+      "sha256": "d41bb6316c1eb2dda40db92b91447f3bfbf8f257fe57471834fb936451c020b6",
       "width": 2453,
       "height": 1459,
       "reviewed": true
@@ -23,13 +23,17 @@
     {
       "file": "v0138-create-composer-icons.png",
       "page": "创作 · 任务卡底部 / composer 图标化次级操作（下段）",
-      "state": "同一 1920×975 点窗口滚动到任务列表底部：图片与文档行的下载 / 预览均为图标；文档预览为 eye，下载为 download；composer 回形针附件与橡皮清空为图标，模型位与发送文字保留。",
+      "state": "官方 v0.13.8 包在 1920×975 点窗口与公开合成验收库，滚动到任务列表底部：图片与文档行的下载 / 预览均为图标；文档预览为 eye，下载为 download；composer 回形针附件与橡皮清空为图标，模型位与发送文字保留。",
       "fixture": "临时合成验收库：公开合成状态 synthetic.db（3 个合成 creation、4 个合成交付文件、2 个待确认任务）通过 SQLite DML 切换，执行会话目录复制到 live root 后 disable → enable 插件刷新快照；截图后已恢复用户原始 Studio DB 并移除临时合成目录。不使用用户真实 Pi Agent 内容。",
       "contentReview": "任务卡底部与 composer 仍保持 960px 同轨对齐；文件预览 / 下载、附件 / 清空为图标入口且没有文字残留；待确认 / 已完成状态、文件名、大小、模型位与发送仍有可读文字；真实用户 16 个历史交付文件的 discovered 来源以 info 图标显示并带 title / aria-label（真实用户内容截图只留 /tmp，不提交）。",
-      "sha256": "997141092f1c6555e00c01724f8d9c2bfc9376c803eb3c557ebc3653bb1e3c65",
+      "sha256": "b70d3cf0f7e846ca6e0d60225e7492bbe8b05b140e8ee44c315b51e56706dff2",
       "width": 2453,
       "height": 1459,
       "reviewed": true
     }
-  ]
+  ],
+  "officialTag": "v0.13.8",
+  "officialCommit": "3c8ece2b14aadd6b33c9002694650b839ec39ac0",
+  "officialSha256": "7878dd1f8aeb68e89e7a11d503dfd146253d8f3d14b345925d48b5b6d8ea7582",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.13.8/wujiaming88-dsh-creator-studio-0.13.8.tgz"
 }

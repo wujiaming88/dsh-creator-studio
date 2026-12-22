@@ -1,21 +1,21 @@
 {
   "version": "0.16.0",
-  "evidenceStage": "candidate（feature 分支候选包真实窗口 + 自动化）",
-  "capturedOn": "2026-12-22 13:23 Asia/Shanghai（候选包 1，真实 DSH 窗口；公开合成验收库）",
+  "evidenceStage": "official（官方 v0.16.0 包真实窗口 + 自动化）",
+  "capturedOn": "2026-12-22 13:23（候选包 1）与 14:10（官方 v0.16.0 包）Asia/Shanghai（真实 DSH 窗口；公开合成验收库）",
   "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 2873×1459；三张主窗口截图裁后 2453×1459）",
   "crop": "三张主窗口截图均来自同一个 1920×975 点真实窗口：原始 CUA 2873×1459，裁掉左侧 DSH 外部侧栏 (420,0,2873,1459) 后为 2453×1459 PNG，不拉伸。",
   "candidateTarball": ".releases/_tmp/v0160-candidate1/wujiaming88-dsh-creator-studio-0.16.0.tgz",
   "candidateSha256": "ff182da25c177abf19c861e0657577d785ef70ab9076e82a03de7b782d8db420",
-  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取 v0.16.0 候选包 1 的合成状态，并用 read_image 逐张复核裁剪图；图内只含雕龙阁区域、公开内置验收内容与合成验收文本，不含 DSH 外部侧栏私人会话名、账号或真实用户内容。",
-  "evidenceNote": "候选包 1 由 feature 分支 feat/v0160-skill-file-diff 的代码（package.json 0.16.0）在 pnpm build 后以 pnpm pack 打包（SHA-256 ff182da25c177abf19c861e0657577d785ef70ab9076e82a03de7b782d8db420），经 plugin_manager remove_bundle + install_bundle 临时安装为 0.16.0。真实窗口打开「Skill → 来源核查 → A/B 调试」：默认显示「文件差异」视图，A = v2 stable、B = 草稿，文件列表给出修改 / 新增 / 删除 / 相同状态与汇总，选中 SKILL.md 显示双行号与增删行；点选 references/checklist.md（新增）显示 6 条 + 行；切到「运行对比」显示原有任务输入、DSH 评审、评审标准与禁用的开始对比按钮。未填写任务、未调用真实模型。公开截图 fixture 为 fresh v2 seed（4 Bot / 10 个内置 Skill / 3 平台，0 对话），插件停用期间用 SQLite 在「来源核查」加入合成文件：v2 stable 增加 references/deprecated-checklist.md 与 references/unchanged-guide.md，草稿修改 SKILL.md 与 references/source-card-template.md、新增 references/checklist.md、删除 references/deprecated-checklist.md；未使用真实用户 Skill。验收前 live 用户数据（4 Bot / 11 Skill，0 main_conversations / 0 main_jobs / 0 main_approvals / 0 creations，user_version=2，integrity ok）完整备份在 /tmp/cs-v0160-live-preserve-20261222-131903（不提交）；候选验证后恢复 live 数据并核对。自动化与实装细节见 docs/TESTING.md / docs/UI-ACCEPTANCE.md。",
+  "reviewedBy": "lead agent 分别在真实 DSH CUA 窗口截取 v0.16.0 候选包 1 与官方 v0.16.0 包的合成状态，并用 read_image 逐张复核官方包裁剪图；图内只含雕龙阁区域、公开内置验收内容与合成验收文本，不含 DSH 外部侧栏私人会话名、账号或真实用户内容。",
+  "evidenceNote": "候选包 1 由 feature 分支 feat/v0160-skill-file-diff 的代码（package.json 0.16.0）在 pnpm build 后以 pnpm pack 打包（SHA-256 ff182da25c177abf19c861e0657577d785ef70ab9076e82a03de7b782d8db420），经 plugin_manager remove_bundle + install_bundle 临时安装为 0.16.0；真实窗口完成默认文件差异、新增文件选择与运行视图的候选复核（候选截图旧哈希保留在 git 历史 bd79696）。随后 PR #43 合入 main 的合并提交 c59f1fb81976fe4e99a8b3a60aa036b66f956f1e；annotated tag v0.16.0 指向该提交；pnpm release:pack v0.16.0 生成官方包 .releases/v0.16.0/wujiaming88-dsh-creator-studio-0.16.0.tgz（SHA-256 9fc9064d96df45fce25dc4fdae89ad31b4358e13607988b97dce955dbe2a1ae2），经 plugin_manager remove_bundle + install_bundle 返回 applied / version 0.16.0，desktop profile 依赖指向官方 file: tarball（node_modules 为真实目录且无 src/）。在官方 v0.16.0 包的同一真实 DSH Desktop 0.3.0-rc.4 / 1920×975 点窗口重新进入「Skill → 来源核查 → A/B 调试」：默认显示「文件差异」，A = v2 stable、B = 草稿，摘要「4 个文件有变化 +15 −6」与 5 个文件状态；默认选中 SKILL.md，表格显示 A/B 双行号、修改的描述行、检查顺序第 1 条 del / add 与 1 个隐藏 1 行的折叠段；点选 references/checklist.md（新增）后徽标 +6 −0 并显示 6 条 + 行，顶部汇总不变；切到「运行对比」显示原任务 textarea、DSH 评审 Switch（开）、评审标准与禁用的开始对比按钮，未填任务、未点开始对比、未调用真实模型。三张官方包主窗口截图（v016-skill-ab-files.png / v016-skill-ab-added-file.png / v016-skill-ab-run.png）重新截取并覆盖候选文件，哈希见 screenshots。公开截图 fixture 为 fresh v2 seed（4 Bot / 10 个内置 Skill / 3 平台，0 对话），插件停用期间用 SQLite 在「来源核查」加入合成文件：v2 stable 增加 references/deprecated-checklist.md 与 references/unchanged-guide.md，草稿修改 SKILL.md 与 references/source-card-template.md、新增 references/checklist.md、删除 references/deprecated-checklist.md；未使用真实用户 Skill。验收前 live 用户数据（4 Bot / 11 Skill，0 main_conversations / 0 main_jobs / 0 main_approvals / 0 creations，user_version=2，integrity ok）完整备份在 /tmp/cs-v0160-live-preserve-20261222-131903（不提交）；官方验证后停用插件，用备份恢复 studio.db / studio.db-shm / studio.db-wal（sessions 与备份一致，未替换）并重新启用，核对 ~/.dsh/creator-studio/studio.db 为 4 Bot / 11 Skill / 0 main_conversations / 0 main_jobs / 0 main_approvals / 0 creations、user_version=2、integrity ok；Bot 页显示 4 个内置 Bot，Skill 页显示 11 / 11 且恢复用户自建 Skill「小红书发布合规与限流应对」与其余 10 条；临时合成 fixture 保存在 /tmp/cs-v0160-synthetic-fixture-20261222.json 与恢复前 DB 副本 /tmp/cs-v0160-synthetic-before-restore.db（不提交）。",
   "screenshots": [
     {
       "file": "v016-skill-ab-files.png",
       "page": "Skill · A/B 文件差异（默认视图）",
-      "state": "候选 v0.16.0 包，1920×975 点窗口：A/B · 来源核查 弹窗，A = v2 stable、B = 草稿，默认「文件差异」；摘要「4 个文件有变化 +15 −6」；文件列表显示 SKILL.md（修改）、references/checklist.md（新增）、references/deprecated-checklist.md（删除）、references/source-card-template.md（修改）、references/unchanged-guide.md（相同）；默认选中 SKILL.md，右侧 A 行 / B 行 / 变化 / 内容表格显示 A → B 的行级 diff，包含新增、删除与 1 行折叠。",
-      "fixture": "候选 v0.16.0 包 + fresh v2 seed（4 Bot / 10 个内置 Skill / 3 平台，0 对话）+ 插件停用期间 SQLite 合成的「来源核查」v2 stable / 草稿文件；不含真实用户 Skill。",
+      "state": "官方 v0.16.0 包，1920×975 点窗口：A/B · 来源核查 弹窗，A = v2 stable、B = 草稿，默认「文件差异」；摘要「4 个文件有变化 +15 −6」；文件列表显示 SKILL.md（修改）、references/checklist.md（新增）、references/deprecated-checklist.md（删除）、references/source-card-template.md（修改）、references/unchanged-guide.md（相同）；默认选中 SKILL.md，右侧 A 行 / B 行 / 变化 / 内容表格显示 A → B 的行级 diff，包含新增、删除与 1 行折叠。",
+      "fixture": "官方 v0.16.0 包 + fresh v2 seed（4 Bot / 10 个内置 Skill / 3 平台，0 对话）+ 插件停用期间 SQLite 合成的「来源核查」v2 stable / 草稿文件；不含真实用户 Skill。",
       "contentReview": "Modal 与 footer 完整落在窗口内；A/B 选择、双视图、文件状态列表、+15 −6 汇总、双行号与 +/− 行、1 个折叠段可读；长行有横向滚动；文件状态以符号与文字并用，不只靠颜色；无 DSH 外部侧栏或真实用户内容。",
-      "sha256": "76a00dd580e914a0cbd2f20361516e3cb210fa310a5fb004bfd7cd0bef1a5ba8",
+      "sha256": "f6668036084aa10e6453756db0e1f60e33393b2735e966b166b072b00cf23ef7",
       "width": 2453,
       "height": 1459,
       "reviewed": true
@@ -23,10 +23,10 @@
     {
       "file": "v016-skill-ab-added-file.png",
       "page": "Skill · A/B 文件差异（选择新增文件）",
-      "state": "候选 v0.16.0 包：在文件列表点选 references/checklist.md（新增）后，右侧路径与徽标显示新增 +6 −0，表格显示 6 条 + 行（A 行留空、B 行号 1–6）；顶部汇总仍为 4 个文件有变化 +15 −6；文件列表中该文件 aria-pressed 选中。",
-      "fixture": "同一候选 v0.16.0 包与同一合成「来源核查」文件夹；从 v016-skill-ab-files.png 的文件列表点击新增文件后截取，未改数据库。",
+      "state": "官方 v0.16.0 包：在文件列表点选 references/checklist.md（新增）后，右侧路径与徽标显示新增 +6 −0，表格显示 6 条 + 行（A 行留空、B 行号 1–6）；顶部汇总仍为 4 个文件有变化 +15 −6；文件列表中该文件 aria-pressed 选中。",
+      "fixture": "同一官方 v0.16.0 包与同一合成「来源核查」文件夹；从 v016-skill-ab-files.png 的文件列表点击新增文件后截取，未改数据库。",
       "contentReview": "文件切换即时生效且未调用模型；新增文件内容完整可见；新增行有 + 符号与浅色底，文字状态与颜色并用；其余文件状态和顶部汇总保持一致；无 DSH 外部侧栏或真实用户内容。",
-      "sha256": "78f993ca130a8c9f3c135a718cd2c13ebe0e2155b853330fc657ce3331d5236f",
+      "sha256": "48fa1094a6fdac2e755ffc34e88e1f33dacdacd03071bee091a27c8f18f53483",
       "width": 2453,
       "height": 1459,
       "reviewed": true
@@ -34,13 +34,17 @@
     {
       "file": "v016-skill-ab-run.png",
       "page": "Skill · A/B 运行对比（既有流程保留）",
-      "state": "候选 v0.16.0 包：点击「运行对比」tab 后显示原有任务 textarea（placeholder「描述一个具体任务」）、DSH 评审 Switch（开）、评审标准输入、「开始对比」按钮（任务为空故禁用）与 DSH 默认模型 / 推理等级提示；A/B 选择仍为 v2 stable / 草稿；未填写任务、未调用真实模型或运行 A/B。",
-      "fixture": "同一候选 v0.16.0 包与同一合成「来源核查」文件夹；从 v016-skill-ab-files.png 的弹窗切到「运行对比」后截取；未保存或运行。",
+      "state": "官方 v0.16.0 包：点击「运行对比」tab 后显示原有任务 textarea（placeholder「描述一个具体任务」）、DSH 评审 Switch（开）、评审标准输入、「开始对比」按钮（任务为空故禁用）与 DSH 默认模型 / 推理等级提示；A/B 选择仍为 v2 stable / 草稿；未填写任务、未调用真实模型或运行 A/B。",
+      "fixture": "同一官方 v0.16.0 包与同一合成「来源核查」文件夹；从 v016-skill-ab-files.png 的弹窗切到「运行对比」后截取；未保存或运行。",
       "contentReview": "运行表单完整恢复且不再挂载 diff 表格；同屏可见 A/B 选择、DSH 评审与评审标准；开始对比的禁用态清晰；保留原 DSH 默认模型提示；无 DSH 外部侧栏或真实用户内容。",
-      "sha256": "b14fa74c8f1d3d81fe28d62135c7a5935839e991079ef43f35858b2182e0d768",
+      "sha256": "7df11df35283ed231e7e23f786844354d79d395658a7a5dbb1bfacfadbd3b692",
       "width": 2453,
       "height": 1459,
       "reviewed": true
     }
-  ]
+  ],
+  "officialTag": "v0.16.0",
+  "officialCommit": "c59f1fb81976fe4e99a8b3a60aa036b66f956f1e",
+  "officialSha256": "9fc9064d96df45fce25dc4fdae89ad31b4358e13607988b97dce955dbe2a1ae2",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.16.0/wujiaming88-dsh-creator-studio-0.16.0.tgz"
 }

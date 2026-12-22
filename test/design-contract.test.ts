@@ -852,15 +852,13 @@ describe('DESIGN.md contract · v0.16.0', () => {
     const v016 = JSON.parse(await read('docs/screenshots/v016-manifest.json'));
     expect(v016.version).toBe('0.16.0');
     expect(v016.screenshots.map((item: any) => item.file)).toEqual([...v016Screenshots]);
-    expect(v016.evidenceStage).toMatch(/candidate|official/);
+    expect(v016.evidenceStage).toContain('official');
     expect(v016.candidateTarball).toContain('.releases/_tmp/');
     expect(v016.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
-    if (String(v016.evidenceStage).includes('official')) {
-      expect(v016.officialTag).toBe('v0.16.0');
-      expect(v016.officialCommit).toMatch(/^[0-9a-f]{40}$/);
-      expect(v016.officialSha256).toMatch(/^[0-9a-f]{64}$/);
-      expect(v016.installedProfileDependency).toContain('/.releases/v0.16.0/');
-    }
+    expect(v016.officialTag).toBe('v0.16.0');
+    expect(v016.officialCommit).toBe('c59f1fb81976fe4e99a8b3a60aa036b66f956f1e');
+    expect(v016.officialSha256).toBe('9fc9064d96df45fce25dc4fdae89ad31b4358e13607988b97dce955dbe2a1ae2');
+    expect(v016.installedProfileDependency).toBe('file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.16.0/wujiaming88-dsh-creator-studio-0.16.0.tgz');
     for (const item of v016.screenshots) {
       expect(item.reviewed).toBe(true);
       expect([item.width, item.height]).toEqual([2453, 1459]);

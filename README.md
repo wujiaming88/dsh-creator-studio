@@ -34,7 +34,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 ![雕龙阁 v0.16.0 Skill A/B 运行对比：保留任务、DSH 评审、评审标准与开始对比](docs/screenshots/v016-skill-ab-run.png)
 
-> 上面为候选 v0.16.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v016-manifest.json](docs/screenshots/v016-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.15.0 的 Bot 表单 / Skill 库截图与更早记录保留在该验收记录和各自 manifest 中。
+> 上面为官方 v0.16.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v016-manifest.json](docs/screenshots/v016-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.15.0 的 Bot 表单 / Skill 库截图与更早记录保留在该验收记录和各自 manifest 中。
 
 ## 主要能力
 

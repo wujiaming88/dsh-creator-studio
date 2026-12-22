@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createDshExecutionBridge } from '../src/host/execution';
+import { BUILT_IN_AGENT_PRESET_COPY, createDshExecutionBridge } from '../src/host/execution';
 import { StudioEngine } from '../src/host/studio';
 import { deterministicExecutionBridge, deterministicLlm } from './deterministic-model';
 import { readStudioDb } from './sqlite-helpers';
@@ -69,6 +69,39 @@ describe('DSH Agent Preset catalog bridge', () => {
 
     const empty = (await createDshExecutionBridge({ list: async () => 'bad' })!.catalog()).environments[0];
     expect(empty).toMatchObject({ available: true, agents: [], defaultAgentId: null, message: 'DSH 当前没有可用的 Agent Preset。' });
+  });
+
+  it('localizes built-in Agent presets with DSH Chinese copy while preserving custom metadata', async () => {
+    const builtIns = createDshExecutionBridge({
+      list: async () => [
+        { id: 'standard', order: 1 },
+        { id: 'chat', order: 2 },
+        { id: 'ptc', order: 3 },
+        { id: 'minimal', order: 4 },
+        { id: 'cordis', order: 5 },
+      ],
+      resolve: async () => ({ id: 'ptc' }),
+    })!;
+    const agents = (await builtIns.catalog()).environments[0].agents;
+    expect(agents.map(agent => agent.name)).toEqual(['标准模式', '聊天模式', 'PTC 模式', '极简模式', '创造模式']);
+    expect(agents.find(agent => agent.id === 'ptc')).toMatchObject({
+      name: 'PTC 模式', description: BUILT_IN_AGENT_PRESET_COPY.ptc.description, isDefault: true,
+    });
+    expect(agents.find(agent => agent.id === 'standard')?.description).toContain('适合大多数任务');
+    expect(agents.find(agent => agent.id === 'chat')?.description).toContain('不读写文件');
+
+    const custom = createDshExecutionBridge({
+      list: async () => [
+        { id: 'standard', name: '团队标准', description: '自有说明', order: 1 },
+        { id: 'custom', name: '自定义 Agent', order: 2 },
+        { id: 'named-by-id', order: 3 },
+      ],
+    })!;
+    expect((await custom.catalog()).environments[0].agents).toEqual([
+      { id: 'standard', name: '团队标准', description: '自有说明', isDefault: false },
+      { id: 'custom', name: '自定义 Agent', isDefault: false },
+      { id: 'named-by-id', name: 'named-by-id', isDefault: false },
+    ]);
   });
 
   it('reports a list failure as an unavailable DSH environment', async () => {

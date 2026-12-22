@@ -7898,6 +7898,8 @@
           const environment = environments.find((item) => item.id === environmentId) ?? environments[0];
           const agents = environment?.agents ?? [];
           const defaultAgent = agents.find((item) => item.id === environment?.defaultAgentId);
+          const currentAgent = agents.find((item) => item.id === agentId) ?? (agentId ? void 0 : defaultAgent);
+          const currentAgentDescription = currentAgent?.description ?? "";
           useEffect14(() => {
             let alive = true;
             (async () => {
@@ -7987,7 +7989,7 @@
               setWorking(false);
             }
           }
-          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+          return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
             Modal,
             {
               title: role ? `\u7F16\u8F91 Bot \xB7 ${role.name}` : "\u65B0\u5EFA Bot",
@@ -8023,7 +8025,7 @@
                   }
                 )
               ] }),
-              children: [
+              children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-roleForm", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(FormGrid, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u540D\u79F0", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(TextInput, { value: name, disabled: working, onChange: (event) => setName(event.target.value), placeholder: "\u4F8B\u5982\uFF1A\u5927\u6A21\u578B\u7814\u7A76", "aria-label": "Bot \u540D\u79F0" }) }),
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u7B80\u4ECB", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(TextInput, { value: description, disabled: working, onChange: (event) => setDescription(event.target.value), placeholder: "\u4E00\u53E5\u8BDD\u7B80\u4ECB", "aria-label": "\u9886\u57DF\u7B80\u4ECB" }) })
@@ -8031,27 +8033,26 @@
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u8BBE\u5B9A", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                   TextArea,
                   {
+                    className: "cs-roleInstructions",
                     value: instructions,
                     disabled: working,
                     onChange: (event) => setInstructions(event.target.value),
                     placeholder: "\u8FD9\u4E2A Bot \u7684\u4E13\u957F\u3001\u5224\u65AD\u65B9\u5F0F\u4E0E\u8FB9\u754C",
-                    "aria-label": "\u9886\u57DF\u8BBE\u5B9A",
-                    style: { minHeight: 170 }
+                    "aria-label": "\u9886\u57DF\u8BBE\u5B9A"
                   }
                 ) }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "Agent", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Select, { value: agentId, disabled: working, "aria-label": "Bot Agent", onChange: (event) => setAgentId(event.target.value), children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "", children: defaultAgent ? `\u9ED8\u8BA4 Agent \xB7 ${defaultAgent.name}` : "\u9ED8\u8BA4 Agent" }),
-                  agents.map((item) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("option", { value: item.id, disabled: Boolean(item.broken), children: [
-                    item.name,
-                    item.broken ? " \xB7 \u4E0D\u53EF\u7528" : ""
-                  ] }, item.id)),
-                  agentId && !agents.some((item) => item.id === agentId) ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("option", { value: agentId, children: [
-                    agentId,
-                    "\uFF08\u5F53\u524D\u914D\u7F6E\uFF09"
-                  ] }) : null
-                ] }) }),
-                !environment?.available || environment?.message ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: environment?.message ?? "\u5F53\u524D DSH Agent \u76EE\u5F55\u4E0D\u53EF\u7528\u3002" }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(FormGrid, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(FormGrid, { className: "cs-roleFormGrid", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "Agent", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Select, { value: agentId, disabled: working, "aria-label": "Bot Agent", onChange: (event) => setAgentId(event.target.value), children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "", children: defaultAgent ? `\u9ED8\u8BA4 Agent \xB7 ${defaultAgent.name}` : "\u9ED8\u8BA4 Agent" }),
+                    agents.map((item) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("option", { value: item.id, disabled: Boolean(item.broken), children: [
+                      item.name,
+                      item.broken ? " \xB7 \u4E0D\u53EF\u7528" : ""
+                    ] }, item.id)),
+                    agentId && !agents.some((item) => item.id === agentId) ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("option", { value: agentId, children: [
+                      agentId,
+                      "\uFF08\u5F53\u524D\u914D\u7F6E\uFF09"
+                    ] }) : null
+                  ] }) }),
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u6A21\u578B\u670D\u52A1", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
                     Select,
                     {
@@ -8068,7 +8069,13 @@
                         ] }) : null
                       ]
                     }
-                  ) }),
+                  ) })
+                ] }),
+                currentAgentDescription || !environment?.available || environment?.message ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-roleAgentHint", "aria-live": "polite", children: [
+                  !environment?.available || environment?.message ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: environment?.message ?? "\u5F53\u524D DSH Agent \u76EE\u5F55\u4E0D\u53EF\u7528\u3002" }) : null,
+                  currentAgentDescription ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: currentAgentDescription }) : null
+                ] }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(FormGrid, { className: "cs-roleFormGrid", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u6A21\u578B", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
                     Select,
                     {
@@ -8082,74 +8089,90 @@
                         modelOptions.map((item) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: item.id, children: item.name }, item.id))
                       ]
                     }
+                  ) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u63A8\u7406\u7B49\u7EA7", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                    Select,
+                    {
+                      value: reasoningEffort,
+                      "aria-label": "Bot \u63A8\u7406\u7B49\u7EA7",
+                      onChange: (event) => {
+                        const next = event.target.value;
+                        setReasoningEffort(next);
+                        setReasoningLabel(efforts.find((item) => item.id === next)?.name ?? next);
+                      },
+                      disabled: working || !provider || !model || !efforts.length && !reasoningEffort,
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "", children: defaultEffortName ? `\u6A21\u578B\u9ED8\u8BA4 \xB7 ${defaultEffortName}` : "\u6A21\u578B\u9ED8\u8BA4" }),
+                        efforts.map((item) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("option", { value: item.id, children: [
+                          item.name,
+                          item.id === defaultEffort ? "\uFF08\u9ED8\u8BA4\uFF09" : ""
+                        ] }, item.id)),
+                        reasoningEffort && !efforts.some((item) => item.id === reasoningEffort) ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("option", { value: reasoningEffort, children: [
+                          reasoningLabel || reasoningEffort,
+                          "\uFF08\u5F53\u524D\u914D\u7F6E\uFF09"
+                        ] }) : null
+                      ]
+                    }
                   ) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u63A8\u7406\u7B49\u7EA7", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
-                  Select,
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-roleFormNotes", children: [
+                  catalogLoading ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(InlineLoading, { label: "\u8BFB\u53D6\u6A21\u578B\u76EE\u5F55\u2026" }) : null,
+                  noCatalog ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-flowScope", children: [
+                    catalog?.available ? "DSH \u5F53\u524D\u6CA1\u6709\u53EF\u7528\u6A21\u578B\u3002" : "\u65E0\u6CD5\u8BFB\u53D6 DSH \u6A21\u578B\u76EE\u5F55\u3002",
+                    catalog?.failures?.[0] ? ` ${catalog.failures[0].name}\uFF1A${catalog.failures[0].message}` : "",
+                    "\u53EF\u4FDD\u5B58\u5F53\u524D\u914D\u7F6E\u6216\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B\u3002"
+                  ] }) : null,
+                  !catalogLoading && provider && model && !efforts.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: "\u5F53\u524D\u6A21\u578B\u672A\u63D0\u4F9B\u53EF\u9009\u63A8\u7406\u7B49\u7EA7\uFF0C\u4F7F\u7528\u6A21\u578B\u9ED8\u8BA4\u7B49\u7EA7\u3002" }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: provider ? "\u8FD9\u4E2A Bot \u751F\u6210\u4EFB\u52A1\u4E66\u548C\u6267\u884C\u4F1A\u8BDD\u65F6\u90FD\u4F7F\u7528\u8FD9\u91CC\u7684\u6A21\u578B\u4E0E\u63A8\u7406\u7B49\u7EA7\uFF1B\u4FEE\u6539\u4ECE\u4E0B\u6B21\u4F1A\u8BDD\u751F\u6548\u3002" : "\u8FD9\u4E2A Bot \u7684\u4EFB\u52A1\u4E66\u548C\u6267\u884C\u4F1A\u8BDD\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B\u4E0E\u9ED8\u8BA4\u63A8\u7406\u7B49\u7EA7\uFF1B\u53EF\u5728\u4E0A\u9762\u9009\u62E9\u81EA\u5DF1\u7684\u6A21\u578B\u4E0E\u63A8\u7406\u7B49\u7EA7\u3002" })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                  FieldGroup,
                   {
-                    value: reasoningEffort,
-                    "aria-label": "Bot \u63A8\u7406\u7B49\u7EA7",
-                    onChange: (event) => {
-                      const next = event.target.value;
-                      setReasoningEffort(next);
-                      setReasoningLabel(efforts.find((item) => item.id === next)?.name ?? next);
-                    },
-                    disabled: working || !provider || !model || !efforts.length && !reasoningEffort,
-                    children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "", children: defaultEffortName ? `\u6A21\u578B\u9ED8\u8BA4 \xB7 ${defaultEffortName}` : "\u6A21\u578B\u9ED8\u8BA4" }),
-                      efforts.map((item) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("option", { value: item.id, children: [
-                        item.name,
-                        item.id === defaultEffort ? "\uFF08\u9ED8\u8BA4\uFF09" : ""
-                      ] }, item.id)),
-                      reasoningEffort && !efforts.some((item) => item.id === reasoningEffort) ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("option", { value: reasoningEffort, children: [
-                        reasoningLabel || reasoningEffort,
-                        "\uFF08\u5F53\u524D\u914D\u7F6E\uFF09"
-                      ] }) : null
-                    ]
+                    label: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-roleSkillLabel", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "Skill" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-roleSkillCount", children: [
+                        "\u5DF2\u9009 ",
+                        selectedSkills.length,
+                        " / ",
+                        skills.length
+                      ] })
+                    ] }),
+                    children: skills.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-skillPicker", children: skills.map((skill) => {
+                      const active = selectedSkills.includes(skill.id);
+                      const draftChanged = isSkillDraftChanged(skill);
+                      return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                        "label",
+                        {
+                          className: `cs-skillPick${active ? " cs-skillPick--active" : ""}`,
+                          style: { "--cs-tone": skill.color },
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { type: "checkbox", checked: active, disabled: working, onChange: () => toggleSkill(skill.id) }),
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillPickBody", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillPickHead", children: [
+                                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillPickName", children: skill.name }),
+                                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillPickVersion", children: [
+                                  "v",
+                                  skill.stableVersion,
+                                  " stable"
+                                ] }),
+                                draftChanged ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillPickDraft", children: "\u8349\u7A3F\u5F85\u53D1\u5E03" }) : null
+                              ] }),
+                              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillPickDesc", children: skill.description }),
+                              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillPickMeta", children: [
+                                skill.category,
+                                " \xB7 ",
+                                stableFilesOf(skill).length,
+                                " \u4E2A\u6587\u4EF6"
+                              ] })
+                            ] })
+                          ]
+                        },
+                        skill.id
+                      );
+                    }) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: "\u8FD8\u6CA1\u6709 Skill" })
                   }
-                ) }),
-                catalogLoading ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(InlineLoading, { label: "\u8BFB\u53D6\u6A21\u578B\u76EE\u5F55\u2026" }) : null,
-                noCatalog ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-flowScope", children: [
-                  catalog?.available ? "DSH \u5F53\u524D\u6CA1\u6709\u53EF\u7528\u6A21\u578B\u3002" : "\u65E0\u6CD5\u8BFB\u53D6 DSH \u6A21\u578B\u76EE\u5F55\u3002",
-                  catalog?.failures?.[0] ? ` ${catalog.failures[0].name}\uFF1A${catalog.failures[0].message}` : "",
-                  "\u53EF\u4FDD\u5B58\u5F53\u524D\u914D\u7F6E\u6216\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B\u3002"
-                ] }) : null,
-                !catalogLoading && provider && model && !efforts.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: "\u5F53\u524D\u6A21\u578B\u672A\u63D0\u4F9B\u53EF\u9009\u63A8\u7406\u7B49\u7EA7\uFF0C\u4F7F\u7528\u6A21\u578B\u9ED8\u8BA4\u7B49\u7EA7\u3002" }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: provider ? "\u8FD9\u4E2A Bot \u751F\u6210\u4EFB\u52A1\u4E66\u548C\u6267\u884C\u4F1A\u8BDD\u65F6\u90FD\u4F7F\u7528\u8FD9\u91CC\u7684\u6A21\u578B\u4E0E\u63A8\u7406\u7B49\u7EA7\uFF1B\u4FEE\u6539\u4ECE\u4E0B\u6B21\u4F1A\u8BDD\u751F\u6548\u3002" : "\u8FD9\u4E2A Bot \u7684\u4EFB\u52A1\u4E66\u548C\u6267\u884C\u4F1A\u8BDD\u8DDF\u968F DSH \u9ED8\u8BA4\u6A21\u578B\u4E0E\u9ED8\u8BA4\u63A8\u7406\u7B49\u7EA7\uFF1B\u53EF\u5728\u4E0A\u9762\u9009\u62E9\u81EA\u5DF1\u7684\u6A21\u578B\u4E0E\u63A8\u7406\u7B49\u7EA7\u3002" }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(FieldGroup, { label: "Skill", children: skills.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-skillPicker", children: skills.map((skill) => {
-                  const active = selectedSkills.includes(skill.id);
-                  const draftChanged = isSkillDraftChanged(skill);
-                  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
-                    "label",
-                    {
-                      className: `cs-skillPick${active ? " cs-skillPick--active" : ""}`,
-                      style: { "--cs-tone": skill.color },
-                      children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { type: "checkbox", checked: active, disabled: working, onChange: () => toggleSkill(skill.id) }),
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillPickBody", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillPickHead", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillPickName", children: skill.name }),
-                            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillPickVersion", children: [
-                              "v",
-                              skill.stableVersion,
-                              " stable"
-                            ] }),
-                            draftChanged ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillPickDraft", children: "\u8349\u7A3F\u5F85\u53D1\u5E03" }) : null
-                          ] }),
-                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillPickDesc", children: skill.description }),
-                          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillPickMeta", children: [
-                            skill.category,
-                            " \xB7 ",
-                            stableFilesOf(skill).length,
-                            " \u4E2A\u6587\u4EF6"
-                          ] })
-                        ] })
-                      ]
-                    },
-                    skill.id
-                  );
-                }) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-flowScope", children: "\u8FD8\u6CA1\u6709 Skill" }) })
-              ]
+                )
+              ] })
             }
           );
         }
@@ -8267,7 +8290,19 @@
           const [authoring, setAuthoring] = useState15(false);
           const [uploadOpen, setUploadOpen] = useState15(false);
           const [previewPath, setPreviewPath] = useState15("SKILL.md");
-          const selected = skills.find((skill) => skill.id === selectedId) ?? skills[0] ?? null;
+          const [skillQuery, setSkillQuery] = useState15("");
+          const [skillCategory, setSkillCategory] = useState15("all");
+          const skillCategories = [...new Set(skills.map((skill) => skill.category).filter(Boolean))];
+          const normalizedSkillQuery = skillQuery.trim().toLowerCase();
+          const visibleSkills = skills.filter((skill) => {
+            if (skillCategory !== "all" && skill.category !== skillCategory) return false;
+            if (!normalizedSkillQuery) return true;
+            return [skill.name, skill.description, skill.category, skill.slug].some((value) => String(value ?? "").toLowerCase().includes(normalizedSkillQuery));
+          });
+          const selected = visibleSkills.find((skill) => skill.id === selectedId) ?? visibleSkills[0] ?? null;
+          useEffect14(() => {
+            if (skillCategory !== "all" && !skills.some((skill) => skill.category === skillCategory)) setSkillCategory("all");
+          }, [skills, skillCategory]);
           async function startAuthoring(skill) {
             if (authoring || busy) return;
             setAuthoring(true);
@@ -8295,6 +8330,10 @@
               setDeleteTarget(null);
               setSelectedId(null);
             }
+          }
+          function clearSkillFilters() {
+            setSkillQuery("");
+            setSkillCategory("all");
           }
           const pageActions = /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
@@ -8326,7 +8365,7 @@
               }
             )
           ] });
-          if (!selected) {
+          if (!skills.length) {
             return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-page cs-skillPage", children: [
               /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(PageHeading, { title: "Skill", description: "\u53EA\u8BFB\u67E5\u770B\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u6587\u4EF6\u5939\uFF1BAgent \u521B\u4F5C\u4E0E A/B \u4F7F\u7528 DSH \u9ED8\u8BA4\u6A21\u578B\u3002", actions: pageActions }),
               /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(EmptyState, { icon: "skill", title: "\u8FD8\u6CA1\u6709 Skill" }),
@@ -8345,39 +8384,87 @@
               ) : null
             ] });
           }
-          const draftChanged = isSkillDraftChanged(selected);
-          const bound = roles.find((role) => role.skillIds.includes(selected.id));
-          const canCompare = selected.versions.length > 1 || draftChanged;
-          const draftFiles = selected.draftFiles ?? [];
+          const draftChanged = selected ? isSkillDraftChanged(selected) : false;
+          const bound = selected ? roles.find((role) => role.skillIds.includes(selected.id)) : void 0;
+          const canCompare = selected ? selected.versions.length > 1 || draftChanged : false;
+          const draftFiles = selected?.draftFiles ?? [];
           const activePath = draftFiles.some((file) => file.path === previewPath) ? previewPath : "SKILL.md";
           const activeFile = draftFiles.find((file) => file.path === activePath);
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-page cs-skillPage", children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(PageHeading, { title: "Skill", description: "\u53EA\u8BFB\u67E5\u770B\u53EF\u590D\u7528\u7684\u65B9\u6CD5\u6587\u4EF6\u5939\uFF1BAgent \u521B\u4F5C\u4E0E A/B \u4F7F\u7528 DSH \u9ED8\u8BA4\u6A21\u578B\u3002", actions: pageActions }),
             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-skillLayout", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("aside", { className: "cs-skillList", "aria-label": "Skill \u5217\u8868", children: skills.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
-                "button",
-                {
-                  type: "button",
-                  className: `cs-skillItem${selected.id === skill.id ? " cs-skillItem--active" : ""}`,
-                  onClick: () => {
-                    setSelectedId(skill.id);
-                    setPreviewPath("SKILL.md");
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("aside", { className: "cs-skillSidebar", "aria-label": "Skill \u5E93", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-skillLibraryHead", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillLibraryTitle", children: "Skill \u5E93" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillLibraryCount", "aria-live": "polite", children: [
+                    visibleSkills.length,
+                    " / ",
+                    skills.length
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-skillSearchBox", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillSearchIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "search", size: 14 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                    TextInput,
+                    {
+                      type: "search",
+                      className: "cs-skillSearchInput",
+                      value: skillQuery,
+                      onChange: (event) => setSkillQuery(event.target.value),
+                      placeholder: "\u641C\u7D22\u540D\u79F0\u3001\u8BF4\u660E\u6216\u5206\u7C7B",
+                      "aria-label": "\u641C\u7D22 Skill"
+                    }
+                  ),
+                  skillQuery ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                    IconButton,
+                    {
+                      icon: "close",
+                      label: "\u6E05\u7A7A Skill \u641C\u7D22",
+                      title: "\u6E05\u7A7A\u641C\u7D22",
+                      className: "cs-skillSearchClear",
+                      onClick: () => setSkillQuery("")
+                    }
+                  ) : null
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                  Select,
+                  {
+                    className: "cs-skillCategoryFilter",
+                    value: skillCategory,
+                    "aria-label": "\u6309\u5206\u7C7B\u7B5B\u9009 Skill",
+                    onChange: (event) => setSkillCategory(event.target.value),
+                    disabled: !skillCategories.length,
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "all", children: "\u5168\u90E8\u5206\u7C7B" }),
+                      skillCategories.map((category) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: category, children: category }, category))
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-skillList", "aria-label": "Skill \u5217\u8868", children: visibleSkills.length ? visibleSkills.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    className: `cs-skillItem${selected?.id === skill.id ? " cs-skillItem--active" : ""}`,
+                    onClick: () => {
+                      setSelectedId(skill.id);
+                      setPreviewPath("SKILL.md");
+                    },
+                    "aria-pressed": selected?.id === skill.id,
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillIcon", style: { "--cs-tone": skill.color }, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: skill.icon, size: 16 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillInfo", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillName", children: [
+                        skill.name,
+                        isSkillDraftChanged(skill) ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillDirty", title: "\u6709\u672A\u53D1\u5E03\u7684\u8349\u7A3F\u6539\u52A8" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-srOnly", children: "\u6709\u672A\u53D1\u5E03\u7684\u8349\u7A3F\u6539\u52A8" })
+                        ] }) : null
+                      ] }) })
+                    ]
                   },
-                  "aria-pressed": selected.id === skill.id,
-                  children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillIcon", style: { "--cs-tone": skill.color }, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: skill.icon, size: 16 }) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillInfo", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-skillName", children: [
-                      skill.name,
-                      isSkillDraftChanged(skill) ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillDirty", title: "\u6709\u672A\u53D1\u5E03\u7684\u8349\u7A3F\u6539\u52A8" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-srOnly", children: "\u6709\u672A\u53D1\u5E03\u7684\u8349\u7A3F\u6539\u52A8" })
-                      ] }) : null
-                    ] }) })
-                  ]
-                },
-                skill.id
-              )) }),
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Card, { as: "section", className: "cs-card", "aria-label": "Skill \u8BE6\u60C5", children: [
+                  skill.id
+                )) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-skillListEmpty", children: "\u6CA1\u6709\u5339\u914D\u7684 Skill" }) })
+              ] }),
+              selected ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Card, { as: "section", className: "cs-card", "aria-label": "Skill \u8BE6\u60C5", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-editorHeader", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-editorTitle", children: selected.name }),
@@ -8514,7 +8601,7 @@
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("pre", { className: "cs-skillReadonly", "aria-label": `Skill \u6587\u4EF6 ${activePath}`, children: activeFile?.content ?? "\uFF08\u7A7A\uFF09" })
                   ] })
                 ] })
-              ] })
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Card, { as: "section", className: "cs-card cs-skillEmptyPane", "aria-label": "Skill \u8BE6\u60C5", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(EmptyState, { icon: "search", title: "\u6CA1\u6709\u5339\u914D\u7684 Skill", description: "\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u6E05\u9664\u641C\u7D22\u4E0E\u5206\u7C7B\u7B5B\u9009\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { size: "sm", onClick: clearSkillFilters, children: "\u6E05\u9664\u7B5B\u9009" }) }) })
             ] }),
             compareTarget ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               SkillCompareModal,
@@ -11665,6 +11752,62 @@
       }
       @media (prefers-reduced-motion: reduce) {
         .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+      }
+
+      /* v0.15 \u2014 compact Bot editor and a scalable Skill library workbench */
+      .cs-shell .cs-roleForm { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+      .cs-shell .cs-roleForm .cs-field { gap: 4px; }
+      .cs-shell .cs-roleForm .cs-formGrid { gap: 10px; align-items: start; }
+      .cs-shell .cs-roleFormGrid { align-items: start; }
+      .cs-shell .cs-roleInstructions { min-height: 100px; }
+      .cs-shell .cs-roleAgentHint { display: flex; flex-direction: column; gap: 3px; margin-top: -3px; }
+      .cs-shell .cs-roleAgentHint .cs-flowScope { display: block; margin: 0; font-size: 11.5px; line-height: 1.55; }
+      .cs-shell .cs-roleFormNotes { display: flex; flex-direction: column; gap: 3px; margin-top: -2px; }
+      .cs-shell .cs-roleFormNotes .cs-flowScope { display: block; margin: 0; font-size: 11.5px; line-height: 1.55; }
+      .cs-shell .cs-roleSkillLabel { display: flex; align-items: baseline; gap: 8px; width: 100%; }
+      .cs-shell .cs-roleSkillCount { margin-left: auto; color: var(--cs-muted); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+      .cs-shell .cs-roleForm .cs-skillPicker { gap: 6px; max-height: 164px; overflow-y: auto; padding: 2px 6px 2px 2px; scrollbar-gutter: stable; }
+      .cs-shell .cs-roleForm .cs-skillPick { gap: 8px; padding: 8px 10px; border-radius: 9px; }
+      .cs-shell .cs-roleForm .cs-skillPick input { margin-top: 2px; }
+      .cs-shell .cs-roleForm .cs-skillPickBody { gap: 2px; }
+      .cs-shell .cs-roleForm .cs-skillPickHead { gap: 2px 6px; }
+      .cs-shell .cs-roleForm .cs-skillPickDesc { font-size: 11.5px; line-height: 1.45; -webkit-line-clamp: 1; }
+      .cs-shell .cs-roleForm .cs-skillPickVersion, .cs-shell .cs-roleForm .cs-skillPickDraft, .cs-shell .cs-roleForm .cs-skillPickMeta { font-size: 10.5px; line-height: 1.4; }
+
+      .cs-shell .cs-skillSidebar {
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        min-width: 0;
+        max-height: min(760px, calc(100vh - 190px));
+        padding: 10px;
+        border: 1px solid var(--cs-border);
+        border-radius: 16px;
+        background: var(--cs-surface);
+        box-shadow: var(--cs-shadow-soft);
+      }
+      .cs-shell .cs-skillLibraryHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 2px 0; }
+      .cs-shell .cs-skillLibraryTitle { color: var(--cs-text); font-size: 13px; font-weight: 600; line-height: 1.4; }
+      .cs-shell .cs-skillLibraryCount { color: var(--cs-muted); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 1.4; white-space: nowrap; }
+      .cs-shell .cs-skillSearchBox { position: relative; display: flex; align-items: center; min-width: 0; }
+      .cs-shell .cs-skillSearchIcon { position: absolute; left: 10px; display: inline-flex; color: var(--cs-muted); pointer-events: none; }
+      .cs-shell .cs-skillSearchInput { width: 100%; height: 34px; padding: 5px 34px 5px 30px; font-size: 12.5px; }
+      .cs-shell .cs-skillSearchInput::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+      .cs-shell .cs-skillSearchClear { position: absolute; right: 3px; width: 28px; height: 28px; border-radius: 8px; }
+      .cs-shell .cs-skillCategoryFilter { width: 100%; height: 34px; padding: 4px 10px; font-size: 12px; }
+      .cs-shell .cs-skillSidebar .cs-skillList { display: flex; flex: 1 1 auto; flex-direction: column; align-items: stretch; gap: 3px; min-height: 0; margin: 0; padding: 2px 4px 2px 0; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: stable; overscroll-behavior: contain; }
+      .cs-shell .cs-skillSidebar .cs-skillItem { flex: 0 0 auto; max-width: none; }
+      .cs-shell .cs-skillListEmpty { padding: 22px 8px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; text-align: center; }
+      .cs-shell .cs-skillEmptyPane { display: flex; align-items: center; justify-content: center; min-height: 360px; }
+      .cs-shell .cs-skillEmptyPane .cs-empty { width: 100%; min-height: 280px; justify-content: center; margin: 0; }
+
+      @media (max-width: 860px) {
+        .cs-shell .cs-skillSidebar { position: static; max-height: none; }
+        .cs-shell .cs-skillSidebar .cs-skillList { flex: 0 0 auto; flex-direction: row; padding: 4px 2px 6px; overflow-x: auto; overflow-y: hidden; }
+        .cs-shell .cs-skillSidebar .cs-skillItem { flex: 0 0 auto; max-width: 220px; }
+        .cs-shell .cs-roleForm .cs-skillPicker { grid-template-columns: minmax(0, 1fr); }
       }
       `;
 

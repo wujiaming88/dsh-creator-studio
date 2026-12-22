@@ -3,6 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
+import { BUILT_IN_AGENT_PRESET_COPY } from '../src/host/execution';
 import { uiSnapshot } from './client-support';
 import { TEST_REASONING_MODEL } from './deterministic-model';
 
@@ -106,6 +107,52 @@ describe('RolesPage and RoleEditorModal', () => {
     expect(screen.getByRole('button', { name: /正在保存/ }).hasAttribute('disabled')).toBe(true);
     request.resolve({ snapshot, result: { roleId: 'new-role' } });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows DSH Chinese Agent names and the selected preset description in a compact execution form', async () => {
+    const snapshot = uiSnapshot();
+    snapshot.executionCatalog = {
+      defaultEnvironmentId: 'dsh',
+      environments: [{
+        id: 'dsh', name: 'DSH', kind: 'dsh', available: true, defaultAgentId: 'ptc',
+        agents: (['standard', 'chat', 'ptc', 'minimal', 'cordis'] as const).map(id => ({
+          id, name: BUILT_IN_AGENT_PRESET_COPY[id].name, description: BUILT_IN_AGENT_PRESET_COPY[id].description, isDefault: id === 'ptc',
+        })),
+      }],
+    };
+    const runAction = actionMock((action) => action === 'role.save' ? { snapshot, result: {} } : null);
+    render(<C.RolesPage snapshot={snapshot} runAction={runAction} />);
+    fireEvent.click(screen.getByRole('button', { name: '新建 Bot' }));
+    await waitFor(() => expect(screen.getByRole('option', { name: '测试服务' })).toBeTruthy());
+
+    const agentSelect = screen.getByLabelText('Bot Agent') as HTMLSelectElement;
+    expect(agentSelect.value).toBe('');
+    expect(screen.getByRole('option', { name: '默认 Agent · PTC 模式' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: '标准模式' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: '聊天模式' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: '极简模式' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: '创造模式' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /^(standard|chat|ptc|minimal|cordis)$/ })).toBeNull();
+    expect(screen.getByText(BUILT_IN_AGENT_PRESET_COPY.ptc.description)).toBeTruthy();
+    expect(screen.getByText(`已选 0 / ${snapshot.skills.length}`)).toBeTruthy();
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.querySelector('.cs-roleForm')).toBeTruthy();
+    expect(dialog.querySelectorAll('.cs-roleFormGrid')).toHaveLength(2);
+    expect(dialog.querySelector('.cs-roleInstructions')).toBeTruthy();
+
+    fireEvent.change(agentSelect, { target: { value: 'chat' } });
+    expect(screen.getByText(BUILT_IN_AGENT_PRESET_COPY.chat.description)).toBeTruthy();
+    expect(screen.queryByText(BUILT_IN_AGENT_PRESET_COPY.ptc.description)).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: /来源核查/ }));
+    expect(screen.getByText(`已选 1 / ${snapshot.skills.length}`)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Bot 名称'), { target: { value: '聊天助手' } });
+    fireEvent.change(screen.getByLabelText('领域设定'), { target: { value: '陪用户聊清楚问题。' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('role.save', expect.objectContaining({
+      execution: { environmentId: 'dsh', agentId: 'chat' },
+      skillIds: ['skill-source-check'],
+    }), 'Bot 已创建。'));
   });
 
   it('edits an existing role, saves its model and reasoning, handles failed saves and lets the user cancel', async () => {

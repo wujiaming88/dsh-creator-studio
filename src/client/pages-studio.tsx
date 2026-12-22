@@ -124,6 +124,8 @@ export function createStudioPages(React: any, core: any) {
     const environment = environments.find(item => item.id === environmentId) ?? environments[0];
     const agents = environment?.agents ?? [];
     const defaultAgent = agents.find(item => item.id === environment?.defaultAgentId);
+    const currentAgent = agents.find(item => item.id === agentId) ?? (agentId ? undefined : defaultAgent);
+    const currentAgentDescription = currentAgent?.description ?? '';
 
     useEffect(() => {
       let alive = true;
@@ -262,132 +264,150 @@ export function createStudioPages(React: any, core: any) {
           </>
         )}
       >
-        <FormGrid>
-          <Field label="名称">
-            <TextInput value={name} disabled={working} onChange={(event: any) => setName(event.target.value)} placeholder="例如：大模型研究" aria-label="Bot 名称" />
-          </Field>
-          <Field label="简介">
-            <TextInput value={description} disabled={working} onChange={(event: any) => setDescription(event.target.value)} placeholder="一句话简介" aria-label="领域简介" />
-          </Field>
-        </FormGrid>
-        <Field label="设定">
-          <TextArea
-            value={instructions}
-            disabled={working}
-            onChange={(event: any) => setInstructions(event.target.value)}
-            placeholder="这个 Bot 的专长、判断方式与边界"
-            aria-label="领域设定"
-            style={{ minHeight: 170 }}
-          />
-        </Field>
-        <Field label="Agent">
-          <Select value={agentId} disabled={working} aria-label="Bot Agent" onChange={(event: any) => setAgentId(event.target.value)}>
-            <option value="">{defaultAgent ? `默认 Agent · ${defaultAgent.name}` : '默认 Agent'}</option>
-            {agents.map(item => (
-              <option key={item.id} value={item.id} disabled={Boolean(item.broken)}>
-                {item.name}{item.broken ? ' · 不可用' : ''}
-              </option>
-            ))}
-            {agentId && !agents.some(item => item.id === agentId) ? <option value={agentId}>{agentId}（当前配置）</option> : null}
-          </Select>
-        </Field>
-        {!environment?.available || environment?.message ? (
-          <div className="cs-flowScope">{environment?.message ?? '当前 DSH Agent 目录不可用。'}</div>
-        ) : null}
-        <FormGrid>
-          <Field label="模型服务">
-            <Select
-              value={provider}
-              aria-label="Bot 模型服务"
-              onChange={(event: any) => changeProvider(event.target.value)}
+        <div className="cs-roleForm">
+          <FormGrid>
+            <Field label="名称">
+              <TextInput value={name} disabled={working} onChange={(event: any) => setName(event.target.value)} placeholder="例如：大模型研究" aria-label="Bot 名称" />
+            </Field>
+            <Field label="简介">
+              <TextInput value={description} disabled={working} onChange={(event: any) => setDescription(event.target.value)} placeholder="一句话简介" aria-label="领域简介" />
+            </Field>
+          </FormGrid>
+          <Field label="设定">
+            <TextArea
+              className="cs-roleInstructions"
+              value={instructions}
               disabled={working}
-            >
-              <option value="">跟随 DSH 默认模型</option>
-              {groups.map((group: any) => <option key={group.id} value={group.id}>{group.name}</option>)}
-              {provider && !groups.some((group: any) => group.id === provider)
-                ? <option value={provider}>{provider}（当前配置）</option>
-                : null}
-            </Select>
+              onChange={(event: any) => setInstructions(event.target.value)}
+              placeholder="这个 Bot 的专长、判断方式与边界"
+              aria-label="领域设定"
+            />
           </Field>
-          <Field label="模型">
-            <Select
-              value={model}
-              aria-label="Bot 模型"
-              onChange={(event: any) => changeModel(event.target.value)}
-              disabled={working || !provider}
-            >
-              {!provider ? <option value="">跟随 DSH 默认</option> : null}
-              {provider && !modelOptions.length ? <option value="">没有可用模型</option> : null}
-              {modelOptions.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </Select>
-          </Field>
-        </FormGrid>
-        <Field label="推理等级">
-          <Select
-            value={reasoningEffort}
-            aria-label="Bot 推理等级"
-            onChange={(event: any) => {
-              const next = event.target.value;
-              setReasoningEffort(next);
-              setReasoningLabel(efforts.find((item: any) => item.id === next)?.name ?? next);
-            }}
-            disabled={working || !provider || !model || (!efforts.length && !reasoningEffort)}
-          >
-            <option value="">{defaultEffortName ? `模型默认 · ${defaultEffortName}` : '模型默认'}</option>
-            {efforts.map((item: any) => (
-              <option key={item.id} value={item.id}>{item.name}{item.id === defaultEffort ? '（默认）' : ''}</option>
-            ))}
-            {reasoningEffort && !efforts.some((item: any) => item.id === reasoningEffort)
-              ? <option value={reasoningEffort}>{reasoningLabel || reasoningEffort}（当前配置）</option>
-              : null}
-          </Select>
-        </Field>
-        {catalogLoading ? <InlineLoading label="读取模型目录…" /> : null}
-        {noCatalog ? (
-          <div className="cs-flowScope">
-            {catalog?.available ? 'DSH 当前没有可用模型。' : '无法读取 DSH 模型目录。'}
-            {catalog?.failures?.[0] ? ` ${catalog.failures[0].name}：${catalog.failures[0].message}` : ''}
-            可保存当前配置或跟随 DSH 默认模型。
-          </div>
-        ) : null}
-        {!catalogLoading && provider && model && !efforts.length ? (
-          <div className="cs-flowScope">当前模型未提供可选推理等级，使用模型默认等级。</div>
-        ) : null}
-        <div className="cs-flowScope">
-          {provider
-            ? '这个 Bot 生成任务书和执行会话时都使用这里的模型与推理等级；修改从下次会话生效。'
-            : '这个 Bot 的任务书和执行会话跟随 DSH 默认模型与默认推理等级；可在上面选择自己的模型与推理等级。'}
-        </div>
-        <FieldGroup label="Skill">
-          {skills.length ? (
-            <div className="cs-skillPicker">
-              {skills.map((skill: Skill) => {
-                const active = selectedSkills.includes(skill.id);
-                const draftChanged = isSkillDraftChanged(skill);
-                return (
-                  <label
-                    key={skill.id}
-                    className={`cs-skillPick${active ? ' cs-skillPick--active' : ''}`}
-                    style={{ '--cs-tone': skill.color } as any}
-                  >
-                    <input type="checkbox" checked={active} disabled={working} onChange={() => toggleSkill(skill.id)} />
-                    <span className="cs-skillPickBody">
-                      <span className="cs-skillPickHead">
-                        <span className="cs-skillPickName">{skill.name}</span>
-                        <span className="cs-skillPickVersion">v{skill.stableVersion} stable</span>
-                        {draftChanged ? <span className="cs-skillPickDraft">草稿待发布</span> : null}
-                      </span>
-                      <span className="cs-skillPickDesc">{skill.description}</span>
-                      <span className="cs-skillPickMeta">{skill.category} · {stableFilesOf(skill).length} 个文件</span>
-                    </span>
-                  </label>
-                );
-              })}
+          <FormGrid className="cs-roleFormGrid">
+            <Field label="Agent">
+              <Select value={agentId} disabled={working} aria-label="Bot Agent" onChange={(event: any) => setAgentId(event.target.value)}>
+                <option value="">{defaultAgent ? `默认 Agent · ${defaultAgent.name}` : '默认 Agent'}</option>
+                {agents.map(item => (
+                  <option key={item.id} value={item.id} disabled={Boolean(item.broken)}>
+                    {item.name}{item.broken ? ' · 不可用' : ''}
+                  </option>
+                ))}
+                {agentId && !agents.some(item => item.id === agentId) ? <option value={agentId}>{agentId}（当前配置）</option> : null}
+              </Select>
+            </Field>
+            <Field label="模型服务">
+              <Select
+                value={provider}
+                aria-label="Bot 模型服务"
+                onChange={(event: any) => changeProvider(event.target.value)}
+                disabled={working}
+              >
+                <option value="">跟随 DSH 默认模型</option>
+                {groups.map((group: any) => <option key={group.id} value={group.id}>{group.name}</option>)}
+                {provider && !groups.some((group: any) => group.id === provider)
+                  ? <option value={provider}>{provider}（当前配置）</option>
+                  : null}
+              </Select>
+            </Field>
+          </FormGrid>
+          {currentAgentDescription || !environment?.available || environment?.message ? (
+            <div className="cs-roleAgentHint" aria-live="polite">
+              {!environment?.available || environment?.message ? (
+                <div className="cs-flowScope">{environment?.message ?? '当前 DSH Agent 目录不可用。'}</div>
+              ) : null}
+              {currentAgentDescription ? <div className="cs-flowScope">{currentAgentDescription}</div> : null}
             </div>
-          ) : (
-            <div className="cs-flowScope">还没有 Skill</div>
-          )}
-        </FieldGroup>
+          ) : null}
+          <FormGrid className="cs-roleFormGrid">
+            <Field label="模型">
+              <Select
+                value={model}
+                aria-label="Bot 模型"
+                onChange={(event: any) => changeModel(event.target.value)}
+                disabled={working || !provider}
+              >
+                {!provider ? <option value="">跟随 DSH 默认</option> : null}
+                {provider && !modelOptions.length ? <option value="">没有可用模型</option> : null}
+                {modelOptions.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="推理等级">
+              <Select
+                value={reasoningEffort}
+                aria-label="Bot 推理等级"
+                onChange={(event: any) => {
+                  const next = event.target.value;
+                  setReasoningEffort(next);
+                  setReasoningLabel(efforts.find((item: any) => item.id === next)?.name ?? next);
+                }}
+                disabled={working || !provider || !model || (!efforts.length && !reasoningEffort)}
+              >
+                <option value="">{defaultEffortName ? `模型默认 · ${defaultEffortName}` : '模型默认'}</option>
+                {efforts.map((item: any) => (
+                  <option key={item.id} value={item.id}>{item.name}{item.id === defaultEffort ? '（默认）' : ''}</option>
+                ))}
+                {reasoningEffort && !efforts.some((item: any) => item.id === reasoningEffort)
+                  ? <option value={reasoningEffort}>{reasoningLabel || reasoningEffort}（当前配置）</option>
+                  : null}
+              </Select>
+            </Field>
+          </FormGrid>
+          <div className="cs-roleFormNotes">
+            {catalogLoading ? <InlineLoading label="读取模型目录…" /> : null}
+            {noCatalog ? (
+              <div className="cs-flowScope">
+                {catalog?.available ? 'DSH 当前没有可用模型。' : '无法读取 DSH 模型目录。'}
+                {catalog?.failures?.[0] ? ` ${catalog.failures[0].name}：${catalog.failures[0].message}` : ''}
+                可保存当前配置或跟随 DSH 默认模型。
+              </div>
+            ) : null}
+            {!catalogLoading && provider && model && !efforts.length ? (
+              <div className="cs-flowScope">当前模型未提供可选推理等级，使用模型默认等级。</div>
+            ) : null}
+            <div className="cs-flowScope">
+              {provider
+                ? '这个 Bot 生成任务书和执行会话时都使用这里的模型与推理等级；修改从下次会话生效。'
+                : '这个 Bot 的任务书和执行会话跟随 DSH 默认模型与默认推理等级；可在上面选择自己的模型与推理等级。'}
+            </div>
+          </div>
+          <FieldGroup
+            label={(
+              <span className="cs-roleSkillLabel">
+                <span>Skill</span>
+                <span className="cs-roleSkillCount">已选 {selectedSkills.length} / {skills.length}</span>
+              </span>
+            )}
+          >
+            {skills.length ? (
+              <div className="cs-skillPicker">
+                {skills.map((skill: Skill) => {
+                  const active = selectedSkills.includes(skill.id);
+                  const draftChanged = isSkillDraftChanged(skill);
+                  return (
+                    <label
+                      key={skill.id}
+                      className={`cs-skillPick${active ? ' cs-skillPick--active' : ''}`}
+                      style={{ '--cs-tone': skill.color } as any}
+                    >
+                      <input type="checkbox" checked={active} disabled={working} onChange={() => toggleSkill(skill.id)} />
+                      <span className="cs-skillPickBody">
+                        <span className="cs-skillPickHead">
+                          <span className="cs-skillPickName">{skill.name}</span>
+                          <span className="cs-skillPickVersion">v{skill.stableVersion} stable</span>
+                          {draftChanged ? <span className="cs-skillPickDraft">草稿待发布</span> : null}
+                        </span>
+                        <span className="cs-skillPickDesc">{skill.description}</span>
+                        <span className="cs-skillPickMeta">{skill.category} · {stableFilesOf(skill).length} 个文件</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="cs-flowScope">还没有 Skill</div>
+            )}
+          </FieldGroup>
+        </div>
       </Modal>
     );
   }
@@ -497,7 +517,21 @@ export function createStudioPages(React: any, core: any) {
     const [authoring, setAuthoring] = useState(false);
     const [uploadOpen, setUploadOpen] = useState(false);
     const [previewPath, setPreviewPath] = useState('SKILL.md');
-    const selected = skills.find(skill => skill.id === selectedId) ?? skills[0] ?? null;
+    const [skillQuery, setSkillQuery] = useState('');
+    const [skillCategory, setSkillCategory] = useState('all');
+    const skillCategories = [...new Set(skills.map(skill => skill.category).filter(Boolean))];
+    const normalizedSkillQuery = skillQuery.trim().toLowerCase();
+    const visibleSkills = skills.filter(skill => {
+      if (skillCategory !== 'all' && skill.category !== skillCategory) return false;
+      if (!normalizedSkillQuery) return true;
+      return [skill.name, skill.description, skill.category, skill.slug]
+        .some(value => String(value ?? '').toLowerCase().includes(normalizedSkillQuery));
+    });
+    const selected = visibleSkills.find(skill => skill.id === selectedId) ?? visibleSkills[0] ?? null;
+
+    useEffect(() => {
+      if (skillCategory !== 'all' && !skills.some(skill => skill.category === skillCategory)) setSkillCategory('all');
+    }, [skills, skillCategory]);
 
     async function startAuthoring(skill?: Skill) {
       if (authoring || busy) return;
@@ -531,6 +565,11 @@ export function createStudioPages(React: any, core: any) {
       }
     }
 
+    function clearSkillFilters() {
+      setSkillQuery('');
+      setSkillCategory('all');
+    }
+
     const pageActions = (
       <>
         <Button
@@ -558,7 +597,7 @@ export function createStudioPages(React: any, core: any) {
       </>
     );
 
-    if (!selected) {
+    if (!skills.length) {
       return (
         <div className="cs-page cs-skillPage">
           <PageHeading title="Skill" description="只读查看可复用的方法文件夹；Agent 创作与 A/B 使用 DSH 默认模型。" actions={pageActions} />
@@ -574,10 +613,10 @@ export function createStudioPages(React: any, core: any) {
       );
     }
 
-    const draftChanged = isSkillDraftChanged(selected);
-    const bound = roles.find(role => role.skillIds.includes(selected.id));
-    const canCompare = selected.versions.length > 1 || draftChanged;
-    const draftFiles = selected.draftFiles ?? [];
+    const draftChanged = selected ? isSkillDraftChanged(selected) : false;
+    const bound = selected ? roles.find(role => role.skillIds.includes(selected.id)) : undefined;
+    const canCompare = selected ? selected.versions.length > 1 || draftChanged : false;
+    const draftFiles = selected?.draftFiles ?? [];
     const activePath = draftFiles.some(file => file.path === previewPath) ? previewPath : 'SKILL.md';
     const activeFile = draftFiles.find(file => file.path === activePath);
 
@@ -586,33 +625,72 @@ export function createStudioPages(React: any, core: any) {
         <PageHeading title="Skill" description="只读查看可复用的方法文件夹；Agent 创作与 A/B 使用 DSH 默认模型。" actions={pageActions} />
 
         <div className="cs-skillLayout">
-          <aside className="cs-skillList" aria-label="Skill 列表">
-            {skills.map(skill => (
-              <button
-                type="button"
-                key={skill.id}
-                className={`cs-skillItem${selected.id === skill.id ? ' cs-skillItem--active' : ''}`}
-                onClick={() => { setSelectedId(skill.id); setPreviewPath('SKILL.md'); }}
-                aria-pressed={selected.id === skill.id}
-              >
-                <span className="cs-skillIcon" style={{ '--cs-tone': skill.color } as any}>
-                  <Icon name={skill.icon} size={16} />
-                </span>
-                <span className="cs-skillInfo">
-                  <span className="cs-skillName">
-                    {skill.name}
-                    {isSkillDraftChanged(skill) ? (
-                      <>
-                        <span className="cs-skillDirty" title="有未发布的草稿改动" />
-                        <span className="cs-srOnly">有未发布的草稿改动</span>
-                      </>
-                    ) : null}
+          <aside className="cs-skillSidebar" aria-label="Skill 库">
+            <div className="cs-skillLibraryHead">
+              <span className="cs-skillLibraryTitle">Skill 库</span>
+              <span className="cs-skillLibraryCount" aria-live="polite">{visibleSkills.length} / {skills.length}</span>
+            </div>
+            <div className="cs-skillSearchBox">
+              <span className="cs-skillSearchIcon" aria-hidden="true"><Icon name="search" size={14} /></span>
+              <TextInput
+                type="search"
+                className="cs-skillSearchInput"
+                value={skillQuery}
+                onChange={(event: any) => setSkillQuery(event.target.value)}
+                placeholder="搜索名称、说明或分类"
+                aria-label="搜索 Skill"
+              />
+              {skillQuery ? (
+                <IconButton
+                  icon="close"
+                  label="清空 Skill 搜索"
+                  title="清空搜索"
+                  className="cs-skillSearchClear"
+                  onClick={() => setSkillQuery('')}
+                />
+              ) : null}
+            </div>
+            <Select
+              className="cs-skillCategoryFilter"
+              value={skillCategory}
+              aria-label="按分类筛选 Skill"
+              onChange={(event: any) => setSkillCategory(event.target.value)}
+              disabled={!skillCategories.length}
+            >
+              <option value="all">全部分类</option>
+              {skillCategories.map(category => <option key={category} value={category}>{category}</option>)}
+            </Select>
+            <div className="cs-skillList" aria-label="Skill 列表">
+              {visibleSkills.length ? visibleSkills.map(skill => (
+                <button
+                  type="button"
+                  key={skill.id}
+                  className={`cs-skillItem${selected?.id === skill.id ? ' cs-skillItem--active' : ''}`}
+                  onClick={() => { setSelectedId(skill.id); setPreviewPath('SKILL.md'); }}
+                  aria-pressed={selected?.id === skill.id}
+                >
+                  <span className="cs-skillIcon" style={{ '--cs-tone': skill.color } as any}>
+                    <Icon name={skill.icon} size={16} />
                   </span>
-                </span>
-              </button>
-            ))}
+                  <span className="cs-skillInfo">
+                    <span className="cs-skillName">
+                      {skill.name}
+                      {isSkillDraftChanged(skill) ? (
+                        <>
+                          <span className="cs-skillDirty" title="有未发布的草稿改动" />
+                          <span className="cs-srOnly">有未发布的草稿改动</span>
+                        </>
+                      ) : null}
+                    </span>
+                  </span>
+                </button>
+              )) : (
+                <div className="cs-skillListEmpty">没有匹配的 Skill</div>
+              )}
+            </div>
           </aside>
 
+          {selected ? (
           <Card as="section" className="cs-card" aria-label="Skill 详情">
             <div className="cs-editorHeader">
               <div>
@@ -728,6 +806,13 @@ export function createStudioPages(React: any, core: any) {
             </div>
 
           </Card>
+          ) : (
+            <Card as="section" className="cs-card cs-skillEmptyPane" aria-label="Skill 详情">
+              <EmptyState icon="search" title="没有匹配的 Skill" description="换个关键词，或清除搜索与分类筛选。">
+                <Button size="sm" onClick={clearSkillFilters}>清除筛选</Button>
+              </EmptyState>
+            </Card>
+          )}
         </div>
 
         {compareTarget ? (

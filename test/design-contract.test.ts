@@ -183,6 +183,13 @@ const v014Screenshots = [
   'v014-create-conversation-switch.png',
 ] as const;
 
+/** v0.15.0 compact Bot editor / localized Agent selector / scalable searchable Skill library. */
+const v015Screenshots = [
+  'v015-bot-form.png',
+  'v015-skill-library.png',
+  'v015-skill-search.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -295,13 +302,27 @@ const requiredRuntimeClasses = [
   '.cs-conversationRowActions',
   '.cs-conversationRename',
   '.cs-conversationRenameInput',
+  '.cs-roleForm',
+  '.cs-roleFormGrid',
+  '.cs-roleAgentHint',
+  '.cs-roleFormNotes',
+  '.cs-roleInstructions',
+  '.cs-roleSkillCount',
+  '.cs-skillSidebar',
+  '.cs-skillLibraryHead',
+  '.cs-skillLibraryCount',
+  '.cs-skillSearchInput',
+  '.cs-skillSearchClear',
+  '.cs-skillCategoryFilter',
+  '.cs-skillListEmpty',
+  '.cs-skillEmptyPane',
 ] as const;
 
-describe('DESIGN.md contract · v0.14.0', () => {
+describe('DESIGN.md contract · v0.15.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.14\.0/);
+    expect(design).toMatch(/version: 0\.15\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -404,7 +425,7 @@ describe('DESIGN.md contract · v0.14.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.14.0"');
+    expect(pkg).toContain('"version": "0.15.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -481,7 +502,7 @@ describe('DESIGN.md contract · v0.14.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -784,9 +805,31 @@ describe('DESIGN.md contract · v0.14.0', () => {
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
 
+    const v015 = JSON.parse(await read('docs/screenshots/v015-manifest.json'));
+    expect(v015.version).toBe('0.15.0');
+    expect(v015.screenshots.map((item: any) => item.file)).toEqual([...v015Screenshots]);
+    expect(v015.evidenceStage).toContain('candidate');
+    expect(v015.candidateTarball).toContain('.releases/_tmp/');
+    expect(v015.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    for (const item of v015.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual([2453, 1459]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
+    expect(v015.supportingImages.map((item: any) => item.file)).toEqual(['v015-bot-agent-options.webp']);
+    const agentOptions = v015.supportingImages[0];
+    expect(agentOptions.reviewed).toBe(true);
+    expect([agentOptions.width, agentOptions.height]).toEqual([790, 332]);
+    expect(agentOptions.contentReview.length).toBeGreaterThan(8);
+    expect(createHash('sha256').update(await readFile(path.join(root, 'docs/screenshots', agentOptions.file))).digest('hex')).toBe(agentOptions.sha256);
+
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }
@@ -862,5 +905,71 @@ describe('DESIGN.md contract · v0.14.0', () => {
     expect(types).not.toContain('mainBot:');
     expect(types).toContain('mainConversations: MainConversation[]');
     expect(types).toContain('activeMainConversationId: string | null');
+  });
+
+  it('v0.15.0 localizes built-in Agent names and turns Skills into a compact searchable library', async () => {
+    const [design, pages, styles, execution] = await Promise.all([
+      read('DESIGN.md'),
+      read('src/client/pages-studio.tsx'),
+      read('src/client/styles.ts'),
+      read('src/host/execution.ts'),
+    ]);
+    expect(design).toContain('Bot 表单与 Skill 库布局（v0.15.0）');
+    expect(design).toContain('标准模式、聊天模式、PTC 模式、极简模式、创造模式');
+    expect(design).toContain('max-height: 164px');
+    expect(design).toContain('max-height: min(760px, calc(100vh - 190px))');
+    expect(design).toContain('aria-label="搜索 Skill"');
+    expect(design).toContain('按分类筛选 Skill');
+    expect(design).toContain('清除筛选');
+    expect(design).toContain('自定义 preset 保留原文');
+
+    for (const snippet of [
+      'className="cs-roleForm"',
+      'cs-roleFormGrid',
+      'cs-roleAgentHint',
+      'cs-roleFormNotes',
+      'cs-roleInstructions',
+      'cs-roleSkillCount',
+      'className="cs-skillSidebar"',
+      'cs-skillSearchBox',
+      'cs-skillSearchInput',
+      'cs-skillSearchClear',
+      'cs-skillCategoryFilter',
+      'cs-skillLibraryHead',
+      'cs-skillLibraryCount',
+      'cs-skillListEmpty',
+      'cs-skillEmptyPane',
+      'type="search"',
+      'aria-label="搜索 Skill"',
+      'aria-label="按分类筛选 Skill"',
+      'label="清空 Skill 搜索"',
+      '清空 Skill 搜索',
+      '清除筛选',
+      '没有匹配的 Skill',
+    ]) {
+      expect(pages).toContain(snippet);
+    }
+    expect(pages).not.toContain('<input type="search"');
+    expect(pages).toContain('<TextInput');
+    expect(pages).toContain('onChange={(event: any) => setSkillQuery(event.target.value)}');
+    expect(pages).toContain('const visibleSkills = skills.filter(skill => {');
+    expect(pages).toContain('if (skillCategory !== \'all\' && !skills.some(skill => skill.category === skillCategory)) setSkillCategory(\'all\');');
+    expect(execution).toContain('BUILT_IN_AGENT_PRESET_COPY');
+    expect(execution).toContain('name: publishedName ?? builtIn?.name ?? id');
+    for (const copy of ['标准模式', '聊天模式', 'PTC 模式', '极简模式', '创造模式']) {
+      expect(execution).toContain(`name: '${copy}'`);
+      expect(design).toContain(copy);
+    }
+    for (const css of [
+      '.cs-shell .cs-roleForm { display: flex; flex-direction: column; gap: 8px;',
+      '.cs-shell .cs-roleInstructions { min-height: 100px; }',
+      'max-height: 164px;',
+      'max-height: min(760px, calc(100vh - 190px));',
+      'position: sticky;',
+      'scrollbar-gutter: stable;',
+      '.cs-shell .cs-skillEmptyPane { display: flex; align-items: center; justify-content: center; min-height: 360px; }',
+    ]) {
+      expect(styles).toContain(css);
+    }
   });
 });

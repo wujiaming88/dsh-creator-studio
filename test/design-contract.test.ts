@@ -190,6 +190,13 @@ const v015Screenshots = [
   'v015-skill-search.png',
 ] as const;
 
+/** v0.16.0 Skill A/B folder diff: modified file, added file selection, preserved run view. */
+const v016Screenshots = [
+  'v016-skill-ab-files.png',
+  'v016-skill-ab-added-file.png',
+  'v016-skill-ab-run.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -316,13 +323,24 @@ const requiredRuntimeClasses = [
   '.cs-skillCategoryFilter',
   '.cs-skillListEmpty',
   '.cs-skillEmptyPane',
+  '.cs-abViewTabs',
+  '.cs-skillDiff',
+  '.cs-skillDiffHead',
+  '.cs-skillDiffLayout',
+  '.cs-skillDiffFiles',
+  '.cs-skillDiffFile',
+  '.cs-skillDiffPane',
+  '.cs-skillDiffScroll',
+  '.cs-skillDiffTable',
+  '.cs-skillDiffRow--add',
+  '.cs-skillDiffRow--del',
 ] as const;
 
-describe('DESIGN.md contract · v0.15.0', () => {
+describe('DESIGN.md contract · v0.16.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.15\.0/);
+    expect(design).toMatch(/version: 0\.16\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -425,7 +443,7 @@ describe('DESIGN.md contract · v0.15.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.15.0"');
+    expect(pkg).toContain('"version": "0.16.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -502,7 +520,7 @@ describe('DESIGN.md contract · v0.15.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots, ...v016Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -831,9 +849,31 @@ describe('DESIGN.md contract · v0.15.0', () => {
     expect(agentOptions.contentReview.length).toBeGreaterThan(8);
     expect(createHash('sha256').update(await readFile(path.join(root, 'docs/screenshots', agentOptions.file))).digest('hex')).toBe(agentOptions.sha256);
 
+    const v016 = JSON.parse(await read('docs/screenshots/v016-manifest.json'));
+    expect(v016.version).toBe('0.16.0');
+    expect(v016.screenshots.map((item: any) => item.file)).toEqual([...v016Screenshots]);
+    expect(v016.evidenceStage).toMatch(/candidate|official/);
+    expect(v016.candidateTarball).toContain('.releases/_tmp/');
+    expect(v016.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    if (String(v016.evidenceStage).includes('official')) {
+      expect(v016.officialTag).toBe('v0.16.0');
+      expect(v016.officialCommit).toMatch(/^[0-9a-f]{40}$/);
+      expect(v016.officialSha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(v016.installedProfileDependency).toContain('/.releases/v0.16.0/');
+    }
+    for (const item of v016.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual([2453, 1459]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
+
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots, ...v016Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }
@@ -975,5 +1015,78 @@ describe('DESIGN.md contract · v0.15.0', () => {
     ]) {
       expect(styles).toContain(css);
     }
+  });
+
+  it('v0.16.0 adds a local A/B folder diff without changing the run flow', async () => {
+    const [design, pages, styles, diff, skillTests, diffTests] = await Promise.all([
+      read('DESIGN.md'),
+      read('src/client/pages-studio.tsx'),
+      read('src/client/styles.ts'),
+      read('src/client/skill-diff.ts'),
+      read('test/client-skills.test.tsx'),
+      read('test/skill-diff.test.ts'),
+    ]);
+    expect(design).toContain('Skill A/B 文件差异（v0.16.0）');
+    expect(design).toContain('A → B');
+    expect(design).toContain('A 行 / B 行');
+    expect(design).toContain('查看差异 <path>（<状态>）');
+    expect(design).toContain('⋯ 隐藏 N 行未变更内容');
+    expect(design).toContain('这个文件没有可展示的文本行。');
+    expect(design).toContain('196px 文件列表');
+    expect(design).toContain('<=680px');
+    for (const copy of [
+      'A → B', '文件差异', '运行对比', '去运行对比', '查看差异', '文件内容完全相同',
+      '两个版本都没有可展示的文件。', '这个文件没有可展示的文本行。',
+    ]) {
+      expect(pages).toContain(copy);
+    }
+    for (const snippet of [
+      "import { diffSkillFiles } from './skill-diff';",
+      'diffSkillFiles(filesFor(versionA), filesFor(versionB))',
+      'ariaLabel="A/B 视图"',
+      'aria-label="A/B 差异文件列表"',
+      'aria-label={`${activeDiff.path} 文件差异`}',
+      'aria-label={`查看差异 ${file.path}（${meta.label}）`}',
+      'aria-label={`${activeDiff.path} 文件差异内容`}',
+      'role="region"',
+      'cs-skillDiffRow--${line.kind}',
+      'cs-skillDiffBadge--${activeDiff.status}',
+      'cs-skillDiffGlyph--${file.status}',
+      'scope="col"',
+      'aria-live="polite"',
+      'setDiffPath(null)',
+      '去运行对比',
+      'if (view !== \'run\'',
+    ]) {
+      expect(pages).toContain(snippet);
+    }
+    expect(pages).toContain('<SegmentedControl');
+    expect(pages).toContain('<table className="cs-skillDiffTable"');
+    expect(pages).toContain('<nav className="cs-skillDiffFiles"');
+    expect(pages).not.toContain('dangerouslySetInnerHTML');
+    expect(diff).toContain('export function diffSkillFiles');
+    expect(diff).toContain('SKILL_DIFF_CONTEXT = 3');
+    expect(diff).toContain('SKILL_DIFF_LCS_LIMIT = 1_500_000');
+    expect(diff).toContain("kind: 'gap'");
+    expect(diff).toContain("kind: 'note'");
+    expect(diff).toContain('文件末尾换行不同');
+    for (const css of [
+      '.cs-shell .cs-abViewTabs { margin-bottom: 0; }',
+      '.cs-shell .cs-skillDiff { display: flex; flex-direction: column;',
+      '.cs-shell .cs-skillDiffLayout { display: grid; grid-template-columns: 196px minmax(0, 1fr); height: 336px; min-height: 0; }',
+      '.cs-shell .cs-skillDiffFiles { display: flex; flex-direction: column;',
+      '.cs-shell .cs-skillDiffTable { width: max-content; min-width: 100%; border-collapse: collapse;',
+      '.cs-shell .cs-skillDiffRow--add { background: color-mix(in srgb, var(--cs-success) 10%, transparent); }',
+      '.cs-shell .cs-skillDiffRow--del { background: color-mix(in srgb, var(--cs-error) 8%, transparent); }',
+      '.cs-shell .cs-skillDiffGap {',
+      'grid-template-columns: 168px minmax(0, 1fr); height: 300px;',
+      'grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 430px;',
+    ]) {
+      expect(styles).toContain(css);
+    }
+    expect(skillTests).toContain('opens on the A → B file diff');
+    expect(skillTests).toContain('查看差异 SKILL.md（修改）');
+    expect(diffTests).toContain('Skill folder file diff');
+    expect(diffTests).toContain('falls back to a whole-block replacement');
   });
 });

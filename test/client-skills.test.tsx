@@ -271,6 +271,7 @@ describe('SkillCompareModal', () => {
     expect(screen.queryByText('真实 DSH Agent Session')).toBeNull();
     expect((screen.getByLabelText('A 版本') as HTMLSelectElement).value).toBe('1');
     expect((screen.getByLabelText('B 版本') as HTMLSelectElement).value).toBe('draft');
+    fireEvent.click(screen.getByRole('button', { name: '运行对比' }));
     expect((screen.getByRole('button', { name: '开始对比' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByLabelText('评审标准')).toBeTruthy();
     fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
@@ -301,6 +302,11 @@ describe('SkillCompareModal', () => {
     expect(screen.getByText('50 tokens')).toBeTruthy();
     expect(screen.queryByText(/DSH Session/)).toBeNull();
     expect(screen.getByRole('button', { name: '重新对比' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '文件差异' }));
+    expect(screen.getByText('1 个文件有变化')).toBeTruthy();
+    expect(screen.queryByLabelText('A 输出')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '运行对比' }));
+    expect(screen.getByLabelText('A 输出')).toBeTruthy();
 
     // Changing a version clears the previous result; same candidates are blocked.
     fireEvent.change(screen.getByLabelText('A 版本'), { target: { value: 'draft' } });
@@ -338,6 +344,7 @@ describe('SkillCompareModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
     expect((screen.getByLabelText('A 版本') as HTMLSelectElement).value).toBe('2');
     expect((screen.getByLabelText('B 版本') as HTMLSelectElement).value).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: '运行对比' }));
     fireEvent.change(screen.getByLabelText('A/B 测试任务'), { target: { value: '任务' } });
     runAction.mockResolvedValueOnce({
       snapshot,
@@ -357,6 +364,95 @@ describe('SkillCompareModal', () => {
     expect(screen.queryByText('理由 A')).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: '关闭' }).at(-1)!);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens on the A → B file diff, updates with versions, and keeps the run form available', () => {
+    const snapshot = uiSnapshot();
+    const { runAction } = setup(snapshot);
+    fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
+
+    expect(screen.getByRole('button', { name: '文件差异' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: '运行对比' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: '去运行对比' })).toBeTruthy();
+    expect(screen.queryByLabelText('A/B 测试任务')).toBeNull();
+    expect(screen.getByText('1 个文件有变化')).toBeTruthy();
+    expect(screen.getAllByLabelText('新增 1 行，删除 0 行')).toHaveLength(2);
+
+    const files = screen.getByRole('navigation', { name: 'A/B 差异文件列表' });
+    expect(within(files).getByRole('button', { name: '查看差异 SKILL.md（修改）' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(files).getByRole('button', { name: '查看差异 references/source-card-template.md（相同）' }).getAttribute('aria-pressed')).toBe('false');
+    const changedTable = screen.getByRole('table', { name: 'SKILL.md 文件差异' });
+    expect(within(changedTable).getByRole('columnheader', { name: 'A 行' })).toBeTruthy();
+    expect(within(changedTable).getByRole('columnheader', { name: 'B 行' })).toBeTruthy();
+    expect(within(changedTable).getByText('4. 链接要保留原始标题。').closest('tr')?.className).toContain('cs-skillDiffRow--add');
+    expect(changedTable.querySelector('.cs-skillDiffRow--del')).toBeNull();
+
+    fireEvent.click(within(files).getByRole('button', { name: '查看差异 references/source-card-template.md（相同）' }));
+    expect(within(files).getByRole('button', { name: '查看差异 references/source-card-template.md（相同）' }).getAttribute('aria-pressed')).toBe('true');
+    const unchangedTable = screen.getByRole('table', { name: 'references/source-card-template.md 文件差异' });
+    expect(unchangedTable.querySelector('.cs-skillDiffRow--add')).toBeNull();
+    expect(screen.getByText('相同', { selector: '.cs-skillDiffBadge' })).toBeTruthy();
+
+    // A and B equal: the diff is empty and the run action stays blocked.
+    fireEvent.change(screen.getByLabelText('A 版本'), { target: { value: 'draft' } });
+    expect(screen.getByText('文件内容完全相同')).toBeTruthy();
+    expect(screen.getByText('A、B 不能相同。')).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'SKILL.md 文件差异' })).toBeTruthy();
+
+    // Flipping A/B direction removes the extra line from A's side instead of adding it to B.
+    fireEvent.change(screen.getByLabelText('B 版本'), { target: { value: '1' } });
+    expect(screen.getByText('1 个文件有变化')).toBeTruthy();
+    expect(screen.getAllByLabelText('新增 0 行，删除 1 行')).toHaveLength(2);
+    const reversedTable = screen.getByRole('table', { name: 'SKILL.md 文件差异' });
+    expect(within(reversedTable).getByText('4. 链接要保留原始标题。').closest('tr')?.className).toContain('cs-skillDiffRow--del');
+    expect(screen.queryByText('A、B 不能相同。')).toBeNull();
+    expect(screen.getByRole('button', { name: '查看差异 SKILL.md（修改）' }).getAttribute('aria-pressed')).toBe('true');
+
+    // The task input is only on the run tab, but its local state survives tab switches.
+    fireEvent.click(screen.getByRole('button', { name: '去运行对比' }));
+    expect(screen.getByLabelText('A/B 测试任务')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: /文件差异/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText('A/B 测试任务'), { target: { value: '验证差异后运行' } });
+    fireEvent.click(screen.getByRole('button', { name: '文件差异' }));
+    expect(screen.queryByLabelText('A/B 测试任务')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '去运行对比' }));
+    expect((screen.getByLabelText('A/B 测试任务') as HTMLTextAreaElement).value).toBe('验证差异后运行');
+    expect(screen.getByRole('button', { name: '开始对比' })).toBeTruthy();
+    expect(runAction).not.toHaveBeenCalled();
+  });
+
+  it('handles empty file snapshots and empty file content in the diff view', () => {
+    const empty = uiSnapshot();
+    const emptySkill = empty.skills[0];
+    emptySkill.draftFiles = [];
+    emptySkill.versions = [
+      { ...emptySkill.versions[0], version: 1, files: [] },
+      { ...emptySkill.versions[0], version: 2, files: [] },
+    ];
+    emptySkill.stableVersion = 2;
+    emptySkill.stableHistory = [1, 2];
+    setup(empty);
+    fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
+    expect(screen.getByText('没有可比较的文件')).toBeTruthy();
+    expect(screen.getByText('两个版本都没有可展示的文件。')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'A/B 差异文件列表' })).toBeNull();
+
+    cleanup();
+    const blank = uiSnapshot();
+    const blankSkill = blank.skills[0];
+    blankSkill.draftFiles = [{ path: 'SKILL.md', content: '' }];
+    blankSkill.versions = [
+      { ...blankSkill.versions[0], version: 1, files: [{ path: 'SKILL.md', content: '' }] },
+      { ...blankSkill.versions[0], version: 2, files: [{ path: 'SKILL.md', content: '' }] },
+    ];
+    blankSkill.stableVersion = 2;
+    blankSkill.stableHistory = [1, 2];
+    setup(blank);
+    fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
+    expect(screen.getByText('文件内容完全相同')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '查看差异 SKILL.md（相同）' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('这个文件没有可展示的文本行。')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('opens the Skill upload modal from the library header with ZIP and folder choices', () => {

@@ -2465,4 +2465,66 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-skillSidebar .cs-skillItem { flex: 0 0 auto; max-width: 220px; }
   .cs-shell .cs-roleForm .cs-skillPicker { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* v0.16 — Skill A/B folder diff: A is the base, B is the candidate (A → B). */
+.cs-shell .cs-abViewTabs { margin-bottom: 0; }
+.cs-shell .cs-skillDiff { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-bg) 24%, var(--cs-surface)); }
+.cs-shell .cs-skillDiffHead { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; padding: 10px 13px; border-bottom: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface2) 36%, var(--cs-bg)); }
+.cs-shell .cs-skillDiffTitleGroup { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cs-shell .cs-skillDiffTitle { color: var(--cs-text); font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+.cs-shell .cs-skillDiffDirection { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--cs-border); border-radius: 999px; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; line-height: 1.4; white-space: nowrap; }
+.cs-shell .cs-skillDiffSummary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+.cs-shell .cs-skillDiffSummary .cs-diffStat { gap: 6px; font-size: 11.5px; }
+.cs-shell .cs-skillDiffLayout { display: grid; grid-template-columns: 196px minmax(0, 1fr); height: 336px; min-height: 0; }
+.cs-shell .cs-skillDiffFiles { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 0; padding: 7px 6px; overflow-y: auto; border-right: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-bg) 20%, var(--cs-surface)); scrollbar-gutter: stable; overscroll-behavior: contain; }
+.cs-shell .cs-skillDiffFile { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 29px; padding: 5px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-muted); font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; }
+.cs-shell .cs-skillDiffFile:hover { background: var(--cs-surface); color: var(--cs-text); }
+.cs-shell .cs-skillDiffFile:focus-visible { outline: 2px solid var(--cs-brand); outline-offset: 1px; }
+.cs-shell .cs-skillDiffFile--active, .cs-shell .cs-skillDiffFile--active:hover { background: color-mix(in srgb, var(--cs-brand) 9%, var(--cs-surface)); color: var(--cs-text); box-shadow: inset 2px 0 0 var(--cs-brand); }
+.cs-shell .cs-skillDiffGlyph { flex: 0 0 auto; width: 12px; padding-top: 1px; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; font-weight: 600; line-height: 1.4; text-align: center; }
+.cs-shell .cs-skillDiffGlyph--added { color: var(--cs-success); }
+.cs-shell .cs-skillDiffGlyph--removed { color: var(--cs-error); }
+.cs-shell .cs-skillDiffGlyph--modified { color: var(--cs-warn); }
+.cs-shell .cs-skillDiffPath { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cs-shell .cs-skillDiffFile--active .cs-skillDiffPath { color: var(--cs-text); font-weight: 550; }
+.cs-shell .cs-skillDiffState { flex: 0 0 auto; padding-top: 1px; color: var(--cs-muted); font-size: 10px; line-height: 1.4; white-space: nowrap; opacity: .85; }
+.cs-shell .cs-skillDiffFile--active .cs-skillDiffState { color: var(--cs-brand); opacity: 1; }
+.cs-shell .cs-skillDiffPane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.cs-shell .cs-skillDiffFileHead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 38px; padding: 7px 12px; border-bottom: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface2) 28%, var(--cs-bg)); }
+.cs-shell .cs-skillDiffFilePath { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; line-height: 1.5; }
+.cs-shell .cs-skillDiffBadge { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; line-height: 1.5; }
+.cs-shell .cs-skillDiffBadge--added { background: color-mix(in srgb, var(--cs-success) 13%, transparent); color: var(--cs-success); }
+.cs-shell .cs-skillDiffBadge--removed { background: color-mix(in srgb, var(--cs-error) 11%, transparent); color: var(--cs-error); }
+.cs-shell .cs-skillDiffBadge--modified { background: color-mix(in srgb, var(--cs-warn) 13%, transparent); color: var(--cs-warn); }
+.cs-shell .cs-skillDiffBadge--unchanged { background: color-mix(in srgb, var(--cs-idle) 12%, transparent); color: var(--cs-muted); }
+.cs-shell .cs-skillDiffScroll { flex: 1 1 auto; min-height: 0; overflow: auto; background: color-mix(in srgb, var(--cs-bg) 24%, var(--cs-surface)); overscroll-behavior: contain; }
+.cs-shell .cs-skillDiffScroll:focus-visible { outline: 2px solid var(--cs-brand); outline-offset: -2px; }
+.cs-shell .cs-skillDiffTable { width: max-content; min-width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; line-height: 1.7; }
+.cs-shell .cs-skillDiffTable th { position: sticky; top: 0; z-index: 1; padding: 5px 8px; border-bottom: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface2) 88%, var(--cs-bg)); color: var(--cs-muted); font-family: inherit; font-size: 10px; font-weight: 500; line-height: 1.5; text-align: left; white-space: nowrap; }
+.cs-shell .cs-skillDiffNoHead { width: 40px; min-width: 40px; text-align: right !important; }
+.cs-shell .cs-skillDiffSignHead { width: 24px; min-width: 24px; text-align: center !important; }
+.cs-shell .cs-skillDiffRow--add { background: color-mix(in srgb, var(--cs-success) 10%, transparent); }
+.cs-shell .cs-skillDiffRow--del { background: color-mix(in srgb, var(--cs-error) 8%, transparent); }
+.cs-shell .cs-skillDiffRow--gap, .cs-shell .cs-skillDiffRow--note { background: color-mix(in srgb, var(--cs-surface2) 58%, transparent); }
+.cs-shell .cs-skillDiffNo { width: 40px; min-width: 40px; padding: 0 8px; color: var(--cs-muted); font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1.7; text-align: right; user-select: none; white-space: nowrap; }
+.cs-shell .cs-skillDiffSign { width: 24px; min-width: 24px; padding: 0 4px; color: var(--cs-muted); font-weight: 650; text-align: center; user-select: none; white-space: nowrap; }
+.cs-shell .cs-skillDiffRow--add .cs-skillDiffSign { color: var(--cs-success); }
+.cs-shell .cs-skillDiffRow--del .cs-skillDiffSign { color: var(--cs-error); }
+.cs-shell .cs-skillDiffText { padding: 0 12px 0 6px; color: var(--cs-text); line-height: 1.7; white-space: pre; tab-size: 2; }
+.cs-shell .cs-skillDiffGap { padding: 5px 12px; border-top: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent); color: var(--cs-muted); font-size: 10.5px; line-height: 1.6; text-align: center; white-space: nowrap; }
+.cs-shell .cs-skillDiffRow--note .cs-skillDiffGap { color: var(--cs-warn); }
+.cs-shell .cs-skillDiffEmpty { display: flex; align-items: center; justify-content: center; min-height: 132px; padding: 18px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; text-align: center; }
+.cs-shell .cs-skillDiffPane > .cs-skillDiffEmpty { flex: 1 1 auto; min-height: 0; }
+
+@media (max-width: 860px) {
+  .cs-shell .cs-skillDiffLayout { grid-template-columns: 168px minmax(0, 1fr); height: 300px; }
+  .cs-shell .cs-skillDiffFiles { padding: 6px 4px; }
+  .cs-shell .cs-skillDiffState { display: none; }
+}
+@media (max-width: 680px) {
+  .cs-shell .cs-skillDiffLayout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 430px; }
+  .cs-shell .cs-skillDiffFiles { flex-direction: row; max-height: 70px; padding: 6px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--cs-border); scrollbar-gutter: auto; }
+  .cs-shell .cs-skillDiffFile { flex: 0 0 auto; width: auto; max-width: 210px; }
+  .cs-shell .cs-skillDiffState { display: inline; }
+}
 `;

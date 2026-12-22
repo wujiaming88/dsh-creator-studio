@@ -7227,6 +7227,180 @@
         return { CreatePage, BriefReview };
       }
 
+      // src/client/skill-diff.ts
+      var SKILL_DIFF_CONTEXT = 3;
+      var SKILL_DIFF_LCS_LIMIT = 15e5;
+      function normalizeContent(content) {
+        return content.replace(/\r\n?/g, "\n");
+      }
+      function displayLines(content) {
+        if (content === "") return [];
+        const lines = content.split("\n");
+        if (lines[lines.length - 1] === "") lines.pop();
+        return lines;
+      }
+      function rawLineOperations(oldLines, newLines) {
+        let prefix = 0;
+        while (prefix < oldLines.length && prefix < newLines.length && oldLines[prefix] === newLines[prefix]) prefix += 1;
+        let suffix = 0;
+        while (suffix < oldLines.length - prefix && suffix < newLines.length - prefix && oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]) suffix += 1;
+        const oldMiddle = oldLines.slice(prefix, oldLines.length - suffix);
+        const newMiddle = newLines.slice(prefix, newLines.length - suffix);
+        const n = oldMiddle.length;
+        const m = newMiddle.length;
+        const ops = [];
+        for (let i2 = 0; i2 < prefix; i2 += 1) ops.push({ kind: "equal", text: oldLines[i2] });
+        if (n === 0 || m === 0) {
+          for (const text of oldMiddle) ops.push({ kind: "del", text });
+          for (const text of newMiddle) ops.push({ kind: "add", text });
+        } else if (n * m > SKILL_DIFF_LCS_LIMIT) {
+          for (const text of oldMiddle) ops.push({ kind: "del", text });
+          for (const text of newMiddle) ops.push({ kind: "add", text });
+        } else {
+          const stride = m + 1;
+          const lcs = new Uint16Array((n + 1) * stride);
+          for (let i3 = n - 1; i3 >= 0; i3 -= 1) {
+            for (let j2 = m - 1; j2 >= 0; j2 -= 1) {
+              lcs[i3 * stride + j2] = oldMiddle[i3] === newMiddle[j2] ? lcs[(i3 + 1) * stride + j2 + 1] + 1 : Math.max(lcs[(i3 + 1) * stride + j2], lcs[i3 * stride + j2 + 1]);
+            }
+          }
+          let i2 = 0;
+          let j = 0;
+          while (i2 < n && j < m) {
+            if (oldMiddle[i2] === newMiddle[j]) {
+              ops.push({ kind: "equal", text: oldMiddle[i2] });
+              i2 += 1;
+              j += 1;
+            } else if (lcs[(i2 + 1) * stride + j] >= lcs[i2 * stride + j + 1]) {
+              ops.push({ kind: "del", text: oldMiddle[i2] });
+              i2 += 1;
+            } else {
+              ops.push({ kind: "add", text: newMiddle[j] });
+              j += 1;
+            }
+          }
+          while (i2 < n) ops.push({ kind: "del", text: oldMiddle[i2++] });
+          while (j < m) ops.push({ kind: "add", text: newMiddle[j++] });
+        }
+        for (let i2 = oldLines.length - suffix; i2 < oldLines.length; i2 += 1) ops.push({ kind: "equal", text: oldLines[i2] });
+        return ops;
+      }
+      function annotate(ops) {
+        let oldLine = 1;
+        let newLine = 1;
+        return ops.map((op) => {
+          if (op.kind === "equal") {
+            const line2 = { kind: "equal", oldLine, newLine, text: op.text };
+            oldLine += 1;
+            newLine += 1;
+            return line2;
+          }
+          if (op.kind === "del") {
+            const line2 = { kind: "del", oldLine, newLine: null, text: op.text };
+            oldLine += 1;
+            return line2;
+          }
+          const line = { kind: "add", oldLine: null, newLine, text: op.text };
+          newLine += 1;
+          return line;
+        });
+      }
+      function foldUnchanged(annotated) {
+        if (!annotated.some((line) => line.kind === "add" || line.kind === "del")) return annotated;
+        const keep = new Uint8Array(annotated.length);
+        annotated.forEach((line, index2) => {
+          if (line.kind !== "add" && line.kind !== "del") return;
+          const start = Math.max(0, index2 - SKILL_DIFF_CONTEXT);
+          const end = Math.min(annotated.length - 1, index2 + SKILL_DIFF_CONTEXT);
+          for (let cursor = start; cursor <= end; cursor += 1) keep[cursor] = 1;
+        });
+        const folded = [];
+        let index = 0;
+        while (index < annotated.length) {
+          if (keep[index]) {
+            folded.push(annotated[index]);
+            index += 1;
+            continue;
+          }
+          let end = index;
+          while (end < annotated.length && !keep[end]) end += 1;
+          const hiddenLines = end - index;
+          folded.push({
+            kind: "gap",
+            oldLine: null,
+            newLine: null,
+            text: `\u22EF \u9690\u85CF ${hiddenLines} \u884C\u672A\u53D8\u66F4\u5185\u5BB9`,
+            hiddenLines
+          });
+          index = end;
+        }
+        return folded;
+      }
+      function equalLines(lines) {
+        return lines.map((text, index) => ({ kind: "equal", oldLine: index + 1, newLine: index + 1, text }));
+      }
+      function pathOrder(a, b) {
+        if (a === b) return 0;
+        if (a === "SKILL.md") return -1;
+        if (b === "SKILL.md") return 1;
+        return a < b ? -1 : 1;
+      }
+      function diffSkillFiles(a, b) {
+        const oldByPath = new Map(a.map((file) => [file.path, file]));
+        const newByPath = new Map(b.map((file) => [file.path, file]));
+        const paths = [.../* @__PURE__ */ new Set([...oldByPath.keys(), ...newByPath.keys()])].sort(pathOrder);
+        const files = [];
+        const summary = { addedFiles: 0, removedFiles: 0, modifiedFiles: 0, unchangedFiles: 0, addedLines: 0, removedLines: 0 };
+        for (const path of paths) {
+          const oldFile = oldByPath.get(path);
+          const newFile = newByPath.get(path);
+          let status;
+          let addedLines = 0;
+          let removedLines = 0;
+          let lines;
+          if (!oldFile) {
+            status = "added";
+            const newLines = displayLines(normalizeContent(newFile.content));
+            addedLines = newLines.length;
+            lines = newLines.map((text, index) => ({ kind: "add", oldLine: null, newLine: index + 1, text }));
+          } else if (!newFile) {
+            status = "removed";
+            const oldLines = displayLines(normalizeContent(oldFile.content));
+            removedLines = oldLines.length;
+            lines = oldLines.map((text, index) => ({ kind: "del", oldLine: index + 1, newLine: null, text }));
+          } else {
+            const oldText = normalizeContent(oldFile.content);
+            const newText = normalizeContent(newFile.content);
+            if (oldText === newText) {
+              status = "unchanged";
+              lines = equalLines(displayLines(oldText));
+            } else {
+              status = "modified";
+              const annotated = annotate(rawLineOperations(displayLines(oldText), displayLines(newText)));
+              addedLines = annotated.filter((line) => line.kind === "add").length;
+              removedLines = annotated.filter((line) => line.kind === "del").length;
+              lines = foldUnchanged(annotated);
+              if (oldText.endsWith("\n") !== newText.endsWith("\n")) {
+                lines.push({
+                  kind: "note",
+                  oldLine: null,
+                  newLine: null,
+                  text: `\u6587\u4EF6\u672B\u5C3E\u6362\u884C\u4E0D\u540C\uFF08A ${oldText.endsWith("\n") ? "\u6709" : "\u65E0"}\uFF0CB ${newText.endsWith("\n") ? "\u6709" : "\u65E0"}\uFF09`
+                });
+              }
+            }
+          }
+          if (status === "added") summary.addedFiles += 1;
+          else if (status === "removed") summary.removedFiles += 1;
+          else if (status === "modified") summary.modifiedFiles += 1;
+          else summary.unchangedFiles += 1;
+          summary.addedLines += addedLines;
+          summary.removedLines += removedLines;
+          files.push({ path, status, addedLines, removedLines, lines });
+        }
+        return { files, ...summary };
+      }
+
       // node_modules/.pnpm/fflate@0.8.4/node_modules/fflate/esm/browser.js
       var u8 = Uint8Array;
       var u16 = Uint16Array;
@@ -7782,7 +7956,7 @@
       // src/client/pages-studio.tsx
       var import_jsx_runtime11 = require("react/jsx-runtime");
       function createStudioPages(React31, core) {
-        const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
+        const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useMemo: useMemo8 } = React31;
         const {
           Icon,
           Badge,
@@ -7800,11 +7974,18 @@
           TextArea,
           Select,
           FileInput,
+          SegmentedControl,
           InlineError,
           InlineLoading,
           EmptyState,
           ConfirmDialog
         } = core;
+        const SKILL_DIFF_STATUS = {
+          added: { label: "\u65B0\u589E", sign: "+" },
+          removed: { label: "\u5220\u9664", sign: "\u2212" },
+          modified: { label: "\u4FEE\u6539", sign: "~" },
+          unchanged: { label: "\u76F8\u540C", sign: "=" }
+        };
         function skillFileGroups(files) {
           const groups = /* @__PURE__ */ new Map();
           for (const file of files) {
@@ -8643,6 +8824,8 @@
           const versions = [...skill.versions].sort((a, b) => b.version - a.version);
           const draftDiffers = isSkillDraftChanged(skill);
           const fallbackB = draftDiffers ? "draft" : versions.find((version) => version.version !== skill.stableVersion)?.version ?? "draft";
+          const [view, setView] = useState15("files");
+          const [diffPath, setDiffPath] = useState15(null);
           const [testInput, setTestInput] = useState15("");
           const [versionA, setVersionA] = useState15(String(skill.stableVersion));
           const [versionB, setVersionB] = useState15(String(fallbackB));
@@ -8652,8 +8835,18 @@
           const [working, setWorking] = useState15(false);
           const sameCandidate = versionA === versionB;
           const optionLabel = (version) => `v${version.version}${version.version === skill.stableVersion ? " stable" : ""}`;
+          const filesFor = (value) => {
+            if (value === "draft") return skill.draftFiles;
+            return skill.versions.find((version) => String(version.version) === value)?.files ?? [];
+          };
+          const filesDiff = useMemo8(
+            () => diffSkillFiles(filesFor(versionA), filesFor(versionB)),
+            [skill, versionA, versionB]
+          );
+          const changedFiles = filesDiff.addedFiles + filesDiff.removedFiles + filesDiff.modifiedFiles;
+          const activeDiff = filesDiff.files.find((file) => file.path === diffPath) ?? filesDiff.files.find((file) => file.status !== "unchanged") ?? filesDiff.files[0] ?? null;
           async function runCompare() {
-            if (working || !testInput.trim() || sameCandidate) return;
+            if (view !== "run" || working || !testInput.trim() || sameCandidate) return;
             setWorking(true);
             const payload = {
               skillId: skill.id,
@@ -8695,7 +8888,7 @@
               wide: true,
               footer: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { onClick: onClose, disabled: working, children: "\u5173\u95ED" }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                view === "run" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                   Button,
                   {
                     type: "submit",
@@ -8707,13 +8900,14 @@
                     disabled: working || !testInput.trim() || sameCandidate,
                     children: result ? "\u91CD\u65B0\u5BF9\u6BD4" : "\u5F00\u59CB\u5BF9\u6BD4"
                   }
-                )
+                ) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { type: "button", variant: "primary", icon: "play", iconSize: 14, onClick: () => setView("run"), children: "\u53BB\u8FD0\u884C\u5BF9\u6BD4" })
               ] }),
               children: [
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(FormGrid, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "A", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Select, { value: versionA, disabled: working, "aria-label": "A \u7248\u672C", onChange: (event) => {
                     setVersionA(event.target.value);
                     setResult(null);
+                    setDiffPath(null);
                   }, children: [
                     versions.map((version) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: String(version.version), children: optionLabel(version) }, version.version)),
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "draft", children: "\u8349\u7A3F" })
@@ -8721,77 +8915,176 @@
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "B", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Select, { value: versionB, disabled: working, "aria-label": "B \u7248\u672C", onChange: (event) => {
                     setVersionB(event.target.value);
                     setResult(null);
+                    setDiffPath(null);
                   }, children: [
                     versions.map((version) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: String(version.version), children: optionLabel(version) }, version.version)),
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "draft", children: "\u8349\u7A3F" })
                   ] }) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u4EFB\u52A1", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                  TextArea,
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                  SegmentedControl,
                   {
-                    value: testInput,
-                    disabled: working,
-                    onChange: (event) => {
-                      setTestInput(event.target.value);
-                      setResult(null);
-                    },
-                    "aria-label": "A/B \u6D4B\u8BD5\u4EFB\u52A1",
-                    placeholder: "\u63CF\u8FF0\u4E00\u4E2A\u5177\u4F53\u4EFB\u52A1",
-                    style: { minHeight: 96 }
+                    ariaLabel: "A/B \u89C6\u56FE",
+                    value: view,
+                    onChange: (next) => setView(next),
+                    items: [
+                      { value: "files", label: "\u6587\u4EF6\u5DEE\u5F02" },
+                      { value: "run", label: "\u8FD0\u884C\u5BF9\u6BD4" }
+                    ],
+                    variant: "tabs",
+                    className: "cs-abViewTabs"
                   }
-                ) }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-compareControls", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Switch3, { checked: judge, disabled: working, onChange: (next) => {
-                    setJudge(next);
-                    setResult(null);
-                  }, label: "DSH \u8BC4\u5BA1" }),
-                  judge ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                    TextInput,
-                    {
-                      className: "cs-compareCriteria",
-                      value: criteria,
-                      disabled: working,
-                      onChange: (event) => {
-                        setCriteria(event.target.value);
-                        setResult(null);
-                      },
-                      "aria-label": "\u8BC4\u5BA1\u6807\u51C6",
-                      placeholder: "\u8BC4\u5BA1\u6807\u51C6\uFF08\u53EF\u9009\uFF09"
-                    }
-                  ) : null
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-compareHint", children: "A/B \u4E0E DSH \u8BC4\u5BA1\u4F7F\u7528 DSH \u9ED8\u8BA4\u6A21\u578B\u4E0E\u9ED8\u8BA4\u63A8\u7406\u7B49\u7EA7\u3002" }),
+                ),
                 sameCandidate ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-compareHint", children: "A\u3001B \u4E0D\u80FD\u76F8\u540C\u3002" }) : null,
-                result ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-compareGrid", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CandidateCard, { side: "A", candidate: result.candidates.a }),
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CandidateCard, { side: "B", candidate: result.candidates.b })
-                  ] }),
-                  result.judge ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: "cs-judgePanel", "aria-label": "DSH \u8BC4\u5BA1\u7ED3\u679C", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-judgeHead", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-judgeTitle", children: "\u8BC4\u5BA1\u7ED3\u8BBA" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Badge, { tone: result.judge.winner === "tie" ? "neutral" : "success", children: result.judge.winner === "tie" ? "\u6301\u5E73" : `${result.judge.winner} \u66F4\u4F18` }),
-                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-judgeScore", children: [
-                        "A ",
-                        result.judge.scores.A,
-                        " \xB7 B ",
-                        result.judge.scores.B
-                      ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-compareMeta", children: tokenText(result.judge.usage) })
+                view === "files" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: "cs-skillDiff", "aria-label": "Skill \u6587\u4EF6\u5DEE\u5F02", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-skillDiffHead", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-skillDiffTitleGroup", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillDiffTitle", children: "\u6587\u4EF6\u5DEE\u5F02" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillDiffDirection", "aria-label": "\u4ECE A \u5230 B", children: "A \u2192 B" })
                     ] }),
-                    result.judge.summary ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "cs-judgeSummary", children: result.judge.summary }) : null,
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-judgeReasons", children: [
-                      result.judge.reasonsA?.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-fieldLabel", children: "A" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { children: result.judge.reasonsA.map((reason, index) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("li", { children: reason }, index)) })
-                      ] }) : null,
-                      result.judge.reasonsB?.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-fieldLabel", children: "B" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { children: result.judge.reasonsB.map((reason, index) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("li", { children: reason }, index)) })
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-skillDiffSummary", "aria-live": "polite", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: !filesDiff.files.length ? "\u6CA1\u6709\u53EF\u6BD4\u8F83\u7684\u6587\u4EF6" : changedFiles ? `${changedFiles} \u4E2A\u6587\u4EF6\u6709\u53D8\u5316` : "\u6587\u4EF6\u5185\u5BB9\u5B8C\u5168\u76F8\u540C" }),
+                      changedFiles ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-diffStat", "aria-label": `\u65B0\u589E ${filesDiff.addedLines} \u884C\uFF0C\u5220\u9664 ${filesDiff.removedLines} \u884C`, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-diffAdd", children: [
+                          "+",
+                          filesDiff.addedLines
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-diffRemove", children: [
+                          "\u2212",
+                          filesDiff.removedLines
+                        ] })
                       ] }) : null
                     ] })
+                  ] }),
+                  !filesDiff.files.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-skillDiffEmpty", children: "\u4E24\u4E2A\u7248\u672C\u90FD\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u6587\u4EF6\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-skillDiffLayout", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("nav", { className: "cs-skillDiffFiles", "aria-label": "A/B \u5DEE\u5F02\u6587\u4EF6\u5217\u8868", children: filesDiff.files.map((file) => {
+                      const meta = SKILL_DIFF_STATUS[file.status];
+                      const active = activeDiff?.path === file.path;
+                      return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                        "button",
+                        {
+                          type: "button",
+                          className: `cs-skillDiffFile${active ? " cs-skillDiffFile--active" : ""}`,
+                          "aria-pressed": active,
+                          "aria-label": `\u67E5\u770B\u5DEE\u5F02 ${file.path}\uFF08${meta.label}\uFF09`,
+                          onClick: () => setDiffPath(file.path),
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: `cs-skillDiffGlyph cs-skillDiffGlyph--${file.status}`, "aria-hidden": "true", children: meta.sign }),
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillDiffPath", children: file.path }),
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-skillDiffState", children: meta.label })
+                          ]
+                        },
+                        file.path
+                      );
+                    }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-skillDiffPane", children: activeDiff ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-skillDiffFileHead", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("code", { className: "cs-skillDiffFilePath", children: activeDiff.path }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: `cs-skillDiffBadge cs-skillDiffBadge--${activeDiff.status}`, children: SKILL_DIFF_STATUS[activeDiff.status].label }),
+                        activeDiff.status !== "unchanged" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-diffStat", "aria-label": `\u65B0\u589E ${activeDiff.addedLines} \u884C\uFF0C\u5220\u9664 ${activeDiff.removedLines} \u884C`, children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-diffAdd", children: [
+                            "+",
+                            activeDiff.addedLines
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-diffRemove", children: [
+                            "\u2212",
+                            activeDiff.removedLines
+                          ] })
+                        ] }) : null
+                      ] }),
+                      activeDiff.lines.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-skillDiffScroll", tabIndex: 0, role: "region", "aria-label": `${activeDiff.path} \u6587\u4EF6\u5DEE\u5F02\u5185\u5BB9`, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("table", { className: "cs-skillDiffTable", "aria-label": `${activeDiff.path} \u6587\u4EF6\u5DEE\u5F02`, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("tr", { children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("th", { scope: "col", className: "cs-skillDiffNoHead", children: "A \u884C" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("th", { scope: "col", className: "cs-skillDiffNoHead", children: "B \u884C" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("th", { scope: "col", className: "cs-skillDiffSignHead", children: "\u53D8\u5316" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("th", { scope: "col", children: "\u5185\u5BB9" })
+                        ] }) }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("tbody", { children: activeDiff.lines.map((line, index) => {
+                          if (line.kind === "gap" || line.kind === "note") {
+                            return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("tr", { className: `cs-skillDiffRow cs-skillDiffRow--${line.kind}`, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("td", { colSpan: 4, className: "cs-skillDiffGap", children: line.text }) }, index);
+                          }
+                          const mark = line.kind === "add" ? "+" : line.kind === "del" ? "\u2212" : "";
+                          const sr = line.kind === "add" ? "\u65B0\u589E" : line.kind === "del" ? "\u5220\u9664" : "\u672A\u53D8\u66F4";
+                          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("tr", { className: `cs-skillDiffRow cs-skillDiffRow--${line.kind}`, children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("td", { className: "cs-skillDiffNo", children: line.oldLine ?? "" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("td", { className: "cs-skillDiffNo", children: line.newLine ?? "" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("td", { className: "cs-skillDiffSign", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { "aria-hidden": "true", children: mark }),
+                              mark ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-srOnly", children: sr }) : null
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("td", { className: "cs-skillDiffText", children: line.text || "\xA0" })
+                          ] }, index);
+                        }) })
+                      ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-skillDiffEmpty", children: "\u8FD9\u4E2A\u6587\u4EF6\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u6587\u672C\u884C\u3002" })
+                    ] }) : null })
+                  ] })
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u4EFB\u52A1", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                    TextArea,
+                    {
+                      value: testInput,
+                      disabled: working,
+                      onChange: (event) => {
+                        setTestInput(event.target.value);
+                        setResult(null);
+                      },
+                      "aria-label": "A/B \u6D4B\u8BD5\u4EFB\u52A1",
+                      placeholder: "\u63CF\u8FF0\u4E00\u4E2A\u5177\u4F53\u4EFB\u52A1",
+                      style: { minHeight: 96 }
+                    }
+                  ) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-compareControls", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Switch3, { checked: judge, disabled: working, onChange: (next) => {
+                      setJudge(next);
+                      setResult(null);
+                    }, label: "DSH \u8BC4\u5BA1" }),
+                    judge ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                      TextInput,
+                      {
+                        className: "cs-compareCriteria",
+                        value: criteria,
+                        disabled: working,
+                        onChange: (event) => {
+                          setCriteria(event.target.value);
+                          setResult(null);
+                        },
+                        "aria-label": "\u8BC4\u5BA1\u6807\u51C6",
+                        placeholder: "\u8BC4\u5BA1\u6807\u51C6\uFF08\u53EF\u9009\uFF09"
+                      }
+                    ) : null
+                  ] }),
+                  result ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-compareGrid", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CandidateCard, { side: "A", candidate: result.candidates.a }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CandidateCard, { side: "B", candidate: result.candidates.b })
+                    ] }),
+                    result.judge ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: "cs-judgePanel", "aria-label": "DSH \u8BC4\u5BA1\u7ED3\u679C", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-judgeHead", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-judgeTitle", children: "\u8BC4\u5BA1\u7ED3\u8BBA" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Badge, { tone: result.judge.winner === "tie" ? "neutral" : "success", children: result.judge.winner === "tie" ? "\u6301\u5E73" : `${result.judge.winner} \u66F4\u4F18` }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-judgeScore", children: [
+                          "A ",
+                          result.judge.scores.A,
+                          " \xB7 B ",
+                          result.judge.scores.B
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-compareMeta", children: tokenText(result.judge.usage) })
+                      ] }),
+                      result.judge.summary ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "cs-judgeSummary", children: result.judge.summary }) : null,
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-judgeReasons", children: [
+                        result.judge.reasonsA?.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-fieldLabel", children: "A" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { children: result.judge.reasonsA.map((reason, index) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("li", { children: reason }, index)) })
+                        ] }) : null,
+                        result.judge.reasonsB?.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-fieldLabel", children: "B" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { children: result.judge.reasonsB.map((reason, index) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("li", { children: reason }, index)) })
+                        ] }) : null
+                      ] })
+                    ] }) : null
                   ] }) : null
-                ] }) : null
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-compareHint", children: "A/B \u4E0E DSH \u8BC4\u5BA1\u4F7F\u7528 DSH \u9ED8\u8BA4\u6A21\u578B\u4E0E\u9ED8\u8BA4\u63A8\u7406\u7B49\u7EA7\u3002" })
               ]
             }
           );
@@ -11808,6 +12101,68 @@
         .cs-shell .cs-skillSidebar .cs-skillList { flex: 0 0 auto; flex-direction: row; padding: 4px 2px 6px; overflow-x: auto; overflow-y: hidden; }
         .cs-shell .cs-skillSidebar .cs-skillItem { flex: 0 0 auto; max-width: 220px; }
         .cs-shell .cs-roleForm .cs-skillPicker { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      /* v0.16 \u2014 Skill A/B folder diff: A is the base, B is the candidate (A \u2192 B). */
+      .cs-shell .cs-abViewTabs { margin-bottom: 0; }
+      .cs-shell .cs-skillDiff { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-bg) 24%, var(--cs-surface)); }
+      .cs-shell .cs-skillDiffHead { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; padding: 10px 13px; border-bottom: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface2) 36%, var(--cs-bg)); }
+      .cs-shell .cs-skillDiffTitleGroup { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .cs-shell .cs-skillDiffTitle { color: var(--cs-text); font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+      .cs-shell .cs-skillDiffDirection { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--cs-border); border-radius: 999px; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; line-height: 1.4; white-space: nowrap; }
+      .cs-shell .cs-skillDiffSummary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+      .cs-shell .cs-skillDiffSummary .cs-diffStat { gap: 6px; font-size: 11.5px; }
+      .cs-shell .cs-skillDiffLayout { display: grid; grid-template-columns: 196px minmax(0, 1fr); height: 336px; min-height: 0; }
+      .cs-shell .cs-skillDiffFiles { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 0; padding: 7px 6px; overflow-y: auto; border-right: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-bg) 20%, var(--cs-surface)); scrollbar-gutter: stable; overscroll-behavior: contain; }
+      .cs-shell .cs-skillDiffFile { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 29px; padding: 5px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-muted); font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; }
+      .cs-shell .cs-skillDiffFile:hover { background: var(--cs-surface); color: var(--cs-text); }
+      .cs-shell .cs-skillDiffFile:focus-visible { outline: 2px solid var(--cs-brand); outline-offset: 1px; }
+      .cs-shell .cs-skillDiffFile--active, .cs-shell .cs-skillDiffFile--active:hover { background: color-mix(in srgb, var(--cs-brand) 9%, var(--cs-surface)); color: var(--cs-text); box-shadow: inset 2px 0 0 var(--cs-brand); }
+      .cs-shell .cs-skillDiffGlyph { flex: 0 0 auto; width: 12px; padding-top: 1px; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; font-weight: 600; line-height: 1.4; text-align: center; }
+      .cs-shell .cs-skillDiffGlyph--added { color: var(--cs-success); }
+      .cs-shell .cs-skillDiffGlyph--removed { color: var(--cs-error); }
+      .cs-shell .cs-skillDiffGlyph--modified { color: var(--cs-warn); }
+      .cs-shell .cs-skillDiffPath { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .cs-shell .cs-skillDiffFile--active .cs-skillDiffPath { color: var(--cs-text); font-weight: 550; }
+      .cs-shell .cs-skillDiffState { flex: 0 0 auto; padding-top: 1px; color: var(--cs-muted); font-size: 10px; line-height: 1.4; white-space: nowrap; opacity: .85; }
+      .cs-shell .cs-skillDiffFile--active .cs-skillDiffState { color: var(--cs-brand); opacity: 1; }
+      .cs-shell .cs-skillDiffPane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+      .cs-shell .cs-skillDiffFileHead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 38px; padding: 7px 12px; border-bottom: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface2) 28%, var(--cs-bg)); }
+      .cs-shell .cs-skillDiffFilePath { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; line-height: 1.5; }
+      .cs-shell .cs-skillDiffBadge { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; line-height: 1.5; }
+      .cs-shell .cs-skillDiffBadge--added { background: color-mix(in srgb, var(--cs-success) 13%, transparent); color: var(--cs-success); }
+      .cs-shell .cs-skillDiffBadge--removed { background: color-mix(in srgb, var(--cs-error) 11%, transparent); color: var(--cs-error); }
+      .cs-shell .cs-skillDiffBadge--modified { background: color-mix(in srgb, var(--cs-warn) 13%, transparent); color: var(--cs-warn); }
+      .cs-shell .cs-skillDiffBadge--unchanged { background: color-mix(in srgb, var(--cs-idle) 12%, transparent); color: var(--cs-muted); }
+      .cs-shell .cs-skillDiffScroll { flex: 1 1 auto; min-height: 0; overflow: auto; background: color-mix(in srgb, var(--cs-bg) 24%, var(--cs-surface)); overscroll-behavior: contain; }
+      .cs-shell .cs-skillDiffScroll:focus-visible { outline: 2px solid var(--cs-brand); outline-offset: -2px; }
+      .cs-shell .cs-skillDiffTable { width: max-content; min-width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; line-height: 1.7; }
+      .cs-shell .cs-skillDiffTable th { position: sticky; top: 0; z-index: 1; padding: 5px 8px; border-bottom: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface2) 88%, var(--cs-bg)); color: var(--cs-muted); font-family: inherit; font-size: 10px; font-weight: 500; line-height: 1.5; text-align: left; white-space: nowrap; }
+      .cs-shell .cs-skillDiffNoHead { width: 40px; min-width: 40px; text-align: right !important; }
+      .cs-shell .cs-skillDiffSignHead { width: 24px; min-width: 24px; text-align: center !important; }
+      .cs-shell .cs-skillDiffRow--add { background: color-mix(in srgb, var(--cs-success) 10%, transparent); }
+      .cs-shell .cs-skillDiffRow--del { background: color-mix(in srgb, var(--cs-error) 8%, transparent); }
+      .cs-shell .cs-skillDiffRow--gap, .cs-shell .cs-skillDiffRow--note { background: color-mix(in srgb, var(--cs-surface2) 58%, transparent); }
+      .cs-shell .cs-skillDiffNo { width: 40px; min-width: 40px; padding: 0 8px; color: var(--cs-muted); font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1.7; text-align: right; user-select: none; white-space: nowrap; }
+      .cs-shell .cs-skillDiffSign { width: 24px; min-width: 24px; padding: 0 4px; color: var(--cs-muted); font-weight: 650; text-align: center; user-select: none; white-space: nowrap; }
+      .cs-shell .cs-skillDiffRow--add .cs-skillDiffSign { color: var(--cs-success); }
+      .cs-shell .cs-skillDiffRow--del .cs-skillDiffSign { color: var(--cs-error); }
+      .cs-shell .cs-skillDiffText { padding: 0 12px 0 6px; color: var(--cs-text); line-height: 1.7; white-space: pre; tab-size: 2; }
+      .cs-shell .cs-skillDiffGap { padding: 5px 12px; border-top: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent); color: var(--cs-muted); font-size: 10.5px; line-height: 1.6; text-align: center; white-space: nowrap; }
+      .cs-shell .cs-skillDiffRow--note .cs-skillDiffGap { color: var(--cs-warn); }
+      .cs-shell .cs-skillDiffEmpty { display: flex; align-items: center; justify-content: center; min-height: 132px; padding: 18px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; text-align: center; }
+      .cs-shell .cs-skillDiffPane > .cs-skillDiffEmpty { flex: 1 1 auto; min-height: 0; }
+
+      @media (max-width: 860px) {
+        .cs-shell .cs-skillDiffLayout { grid-template-columns: 168px minmax(0, 1fr); height: 300px; }
+        .cs-shell .cs-skillDiffFiles { padding: 6px 4px; }
+        .cs-shell .cs-skillDiffState { display: none; }
+      }
+      @media (max-width: 680px) {
+        .cs-shell .cs-skillDiffLayout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 430px; }
+        .cs-shell .cs-skillDiffFiles { flex-direction: row; max-height: 70px; padding: 6px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--cs-border); scrollbar-gutter: auto; }
+        .cs-shell .cs-skillDiffFile { flex: 0 0 auto; width: auto; max-width: 210px; }
+        .cs-shell .cs-skillDiffState { display: inline; }
       }
       `;
 

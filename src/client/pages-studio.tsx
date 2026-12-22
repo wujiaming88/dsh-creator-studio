@@ -4,18 +4,27 @@ import type {
   ExecutionEnvironment,
   RoleProfile,
   Skill,
+  SkillFile,
 } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 import { isSkillDraftChanged, stableFilesOf } from './core';
+import { diffSkillFiles } from './skill-diff';
 import { skillFilesFromFolder, skillFilesFromZip } from './skill-upload';
 
 export function createStudioPages(React: any, core: any) {
-  const { useState, useEffect, useRef } = React;
+  const { useState, useEffect, useRef, useMemo } = React;
   const {
     Icon, Badge, RoleAvatar, Switch, PageHeading, Modal,
-    Button, IconButton, Card, Field, FieldGroup, FormGrid, TextInput, TextArea, Select, FileInput,
+    Button, IconButton, Card, Field, FieldGroup, FormGrid, TextInput, TextArea, Select, FileInput, SegmentedControl,
     InlineError, InlineLoading, EmptyState, ConfirmDialog,
   } = core;
+
+  const SKILL_DIFF_STATUS: Record<string, { label: string; sign: string }> = {
+    added: { label: '新增', sign: '+' },
+    removed: { label: '删除', sign: '−' },
+    modified: { label: '修改', sign: '~' },
+    unchanged: { label: '相同', sign: '=' },
+  };
 
   function skillFileGroups(files: any[]): Array<{ name: string; files: any[] }> {
     const groups = new Map<string, any[]>();
@@ -847,6 +856,8 @@ export function createStudioPages(React: any, core: any) {
     const versions = [...skill.versions].sort((a: any, b: any) => b.version - a.version);
     const draftDiffers = isSkillDraftChanged(skill);
     const fallbackB = draftDiffers ? 'draft' : (versions.find((version: any) => version.version !== skill.stableVersion)?.version ?? 'draft');
+    const [view, setView] = useState('files');
+    const [diffPath, setDiffPath] = useState(null as string | null);
     const [testInput, setTestInput] = useState('');
     const [versionA, setVersionA] = useState(String(skill.stableVersion));
     const [versionB, setVersionB] = useState(String(fallbackB));
@@ -856,9 +867,22 @@ export function createStudioPages(React: any, core: any) {
     const [working, setWorking] = useState(false);
     const sameCandidate = versionA === versionB;
     const optionLabel = (version: any) => `v${version.version}${version.version === skill.stableVersion ? ' stable' : ''}`;
+    const filesFor = (value: string): SkillFile[] => {
+      if (value === 'draft') return skill.draftFiles;
+      return skill.versions.find((version: any) => String(version.version) === value)?.files ?? [];
+    };
+    const filesDiff = useMemo(
+      () => diffSkillFiles(filesFor(versionA), filesFor(versionB)),
+      [skill, versionA, versionB],
+    );
+    const changedFiles = filesDiff.addedFiles + filesDiff.removedFiles + filesDiff.modifiedFiles;
+    const activeDiff = filesDiff.files.find((file: any) => file.path === diffPath)
+      ?? filesDiff.files.find((file: any) => file.status !== 'unchanged')
+      ?? filesDiff.files[0]
+      ?? null;
 
     async function runCompare() {
-      if (working || !testInput.trim() || sameCandidate) return;
+      if (view !== 'run' || working || !testInput.trim() || sameCandidate) return;
       setWorking(true);
       const payload: Record<string, unknown> = {
         skillId: skill.id,
@@ -905,84 +929,203 @@ export function createStudioPages(React: any, core: any) {
         footer={(
           <>
             <Button onClick={onClose} disabled={working}>关闭</Button>
-            <Button
-              type="submit"
-              variant="primary"
-              icon="play"
-              iconSize={14}
-              loading={working}
-              loadingLabel={judge ? '正在运行 A/B 与评审…' : '正在运行 A/B…'}
-              disabled={working || !testInput.trim() || sameCandidate}
-            >
-              {result ? '重新对比' : '开始对比'}
-            </Button>
+            {view === 'run' ? (
+              <Button
+                type="submit"
+                variant="primary"
+                icon="play"
+                iconSize={14}
+                loading={working}
+                loadingLabel={judge ? '正在运行 A/B 与评审…' : '正在运行 A/B…'}
+                disabled={working || !testInput.trim() || sameCandidate}
+              >
+                {result ? '重新对比' : '开始对比'}
+              </Button>
+            ) : (
+              <Button type="button" variant="primary" icon="play" iconSize={14} onClick={() => setView('run')}>去运行对比</Button>
+            )}
           </>
         )}
       >
         <FormGrid>
           <Field label="A">
-            <Select value={versionA} disabled={working} aria-label="A 版本" onChange={(event: any) => { setVersionA(event.target.value); setResult(null); }}>
+            <Select value={versionA} disabled={working} aria-label="A 版本" onChange={(event: any) => { setVersionA(event.target.value); setResult(null); setDiffPath(null); }}>
               {versions.map((version: any) => <option key={version.version} value={String(version.version)}>{optionLabel(version)}</option>)}
               <option value="draft">草稿</option>
             </Select>
           </Field>
           <Field label="B">
-            <Select value={versionB} disabled={working} aria-label="B 版本" onChange={(event: any) => { setVersionB(event.target.value); setResult(null); }}>
+            <Select value={versionB} disabled={working} aria-label="B 版本" onChange={(event: any) => { setVersionB(event.target.value); setResult(null); setDiffPath(null); }}>
               {versions.map((version: any) => <option key={version.version} value={String(version.version)}>{optionLabel(version)}</option>)}
               <option value="draft">草稿</option>
             </Select>
           </Field>
         </FormGrid>
-        <Field label="任务">
-          <TextArea
-            value={testInput}
-            disabled={working}
-            onChange={(event: any) => { setTestInput(event.target.value); setResult(null); }}
-            aria-label="A/B 测试任务"
-            placeholder="描述一个具体任务"
-            style={{ minHeight: 96 }}
-          />
-        </Field>
-        <div className="cs-compareControls">
-          <Switch checked={judge} disabled={working} onChange={(next: boolean) => { setJudge(next); setResult(null); }} label="DSH 评审" />
-          {judge ? (
-            <TextInput
-              className="cs-compareCriteria"
-              value={criteria}
-              disabled={working}
-              onChange={(event: any) => { setCriteria(event.target.value); setResult(null); }}
-              aria-label="评审标准"
-              placeholder="评审标准（可选）"
-            />
-          ) : null}
-        </div>
-        <div className="cs-compareHint">A/B 与 DSH 评审使用 DSH 默认模型与默认推理等级。</div>
+        <SegmentedControl
+          ariaLabel="A/B 视图"
+          value={view}
+          onChange={(next: string) => setView(next)}
+          items={[
+            { value: 'files', label: '文件差异' },
+            { value: 'run', label: '运行对比' },
+          ]}
+          variant="tabs"
+          className="cs-abViewTabs"
+        />
         {sameCandidate ? <div className="cs-compareHint">A、B 不能相同。</div> : null}
-        {result ? (
-          <>
-            <div className="cs-compareGrid">
-              <CandidateCard side="A" candidate={result.candidates.a} />
-              <CandidateCard side="B" candidate={result.candidates.b} />
+        {view === 'files' ? (
+          <section className="cs-skillDiff" aria-label="Skill 文件差异">
+            <div className="cs-skillDiffHead">
+              <div className="cs-skillDiffTitleGroup">
+                <span className="cs-skillDiffTitle">文件差异</span>
+                <span className="cs-skillDiffDirection" aria-label="从 A 到 B">A → B</span>
+              </div>
+              <div className="cs-skillDiffSummary" aria-live="polite">
+                <span>{!filesDiff.files.length ? '没有可比较的文件' : changedFiles ? `${changedFiles} 个文件有变化` : '文件内容完全相同'}</span>
+                {changedFiles ? (
+                  <span className="cs-diffStat" aria-label={`新增 ${filesDiff.addedLines} 行，删除 ${filesDiff.removedLines} 行`}>
+                    <span className="cs-diffAdd">+{filesDiff.addedLines}</span>
+                    <span className="cs-diffRemove">−{filesDiff.removedLines}</span>
+                  </span>
+                ) : null}
+              </div>
             </div>
-            {result.judge ? (
-              <section className="cs-judgePanel" aria-label="DSH 评审结果">
-                <div className="cs-judgeHead">
-                  <span className="cs-judgeTitle">评审结论</span>
-                  <Badge tone={result.judge.winner === 'tie' ? 'neutral' : 'success'}>
-                    {result.judge.winner === 'tie' ? '持平' : `${result.judge.winner} 更优`}
-                  </Badge>
-                  <span className="cs-judgeScore">A {result.judge.scores.A} · B {result.judge.scores.B}</span>
-                  <span className="cs-compareMeta">{tokenText(result.judge.usage)}</span>
+            {!filesDiff.files.length ? (
+              <div className="cs-skillDiffEmpty">两个版本都没有可展示的文件。</div>
+            ) : (
+              <div className="cs-skillDiffLayout">
+                <nav className="cs-skillDiffFiles" aria-label="A/B 差异文件列表">
+                  {filesDiff.files.map((file: any) => {
+                    const meta = SKILL_DIFF_STATUS[file.status];
+                    const active = activeDiff?.path === file.path;
+                    return (
+                      <button
+                        type="button"
+                        key={file.path}
+                        className={`cs-skillDiffFile${active ? ' cs-skillDiffFile--active' : ''}`}
+                        aria-pressed={active}
+                        aria-label={`查看差异 ${file.path}（${meta.label}）`}
+                        onClick={() => setDiffPath(file.path)}
+                      >
+                        <span className={`cs-skillDiffGlyph cs-skillDiffGlyph--${file.status}`} aria-hidden="true">{meta.sign}</span>
+                        <span className="cs-skillDiffPath">{file.path}</span>
+                        <span className="cs-skillDiffState">{meta.label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+                <div className="cs-skillDiffPane">
+                  {activeDiff ? (
+                    <>
+                      <div className="cs-skillDiffFileHead">
+                        <code className="cs-skillDiffFilePath">{activeDiff.path}</code>
+                        <span className={`cs-skillDiffBadge cs-skillDiffBadge--${activeDiff.status}`}>{SKILL_DIFF_STATUS[activeDiff.status].label}</span>
+                        {activeDiff.status !== 'unchanged' ? (
+                          <span className="cs-diffStat" aria-label={`新增 ${activeDiff.addedLines} 行，删除 ${activeDiff.removedLines} 行`}>
+                            <span className="cs-diffAdd">+{activeDiff.addedLines}</span>
+                            <span className="cs-diffRemove">−{activeDiff.removedLines}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                      {activeDiff.lines.length ? (
+                        <div className="cs-skillDiffScroll" tabIndex={0} role="region" aria-label={`${activeDiff.path} 文件差异内容`}>
+                          <table className="cs-skillDiffTable" aria-label={`${activeDiff.path} 文件差异`}>
+                            <thead>
+                              <tr>
+                                <th scope="col" className="cs-skillDiffNoHead">A 行</th>
+                                <th scope="col" className="cs-skillDiffNoHead">B 行</th>
+                                <th scope="col" className="cs-skillDiffSignHead">变化</th>
+                                <th scope="col">内容</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {activeDiff.lines.map((line: any, index: number) => {
+                                if (line.kind === 'gap' || line.kind === 'note') {
+                                  return (
+                                    <tr key={index} className={`cs-skillDiffRow cs-skillDiffRow--${line.kind}`}>
+                                      <td colSpan={4} className="cs-skillDiffGap">{line.text}</td>
+                                    </tr>
+                                  );
+                                }
+                                const mark = line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : '';
+                                const sr = line.kind === 'add' ? '新增' : line.kind === 'del' ? '删除' : '未变更';
+                                return (
+                                  <tr key={index} className={`cs-skillDiffRow cs-skillDiffRow--${line.kind}`}>
+                                    <td className="cs-skillDiffNo">{line.oldLine ?? ''}</td>
+                                    <td className="cs-skillDiffNo">{line.newLine ?? ''}</td>
+                                    <td className="cs-skillDiffSign">
+                                      <span aria-hidden="true">{mark}</span>
+                                      {mark ? <span className="cs-srOnly">{sr}</span> : null}
+                                    </td>
+                                    <td className="cs-skillDiffText">{line.text || '\u00a0'}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="cs-skillDiffEmpty">这个文件没有可展示的文本行。</div>
+                      )}
+                    </>
+                  ) : null}
                 </div>
-                {result.judge.summary ? <p className="cs-judgeSummary">{result.judge.summary}</p> : null}
-                <div className="cs-judgeReasons">
-                  {result.judge.reasonsA?.length ? <div><span className="cs-fieldLabel">A</span><ul>{result.judge.reasonsA.map((reason: string, index: number) => <li key={index}>{reason}</li>)}</ul></div> : null}
-                  {result.judge.reasonsB?.length ? <div><span className="cs-fieldLabel">B</span><ul>{result.judge.reasonsB.map((reason: string, index: number) => <li key={index}>{reason}</li>)}</ul></div> : null}
+              </div>
+            )}
+          </section>
+        ) : (
+          <>
+            <Field label="任务">
+              <TextArea
+                value={testInput}
+                disabled={working}
+                onChange={(event: any) => { setTestInput(event.target.value); setResult(null); }}
+                aria-label="A/B 测试任务"
+                placeholder="描述一个具体任务"
+                style={{ minHeight: 96 }}
+              />
+            </Field>
+            <div className="cs-compareControls">
+              <Switch checked={judge} disabled={working} onChange={(next: boolean) => { setJudge(next); setResult(null); }} label="DSH 评审" />
+              {judge ? (
+                <TextInput
+                  className="cs-compareCriteria"
+                  value={criteria}
+                  disabled={working}
+                  onChange={(event: any) => { setCriteria(event.target.value); setResult(null); }}
+                  aria-label="评审标准"
+                  placeholder="评审标准（可选）"
+                />
+              ) : null}
+            </div>
+            {result ? (
+              <>
+                <div className="cs-compareGrid">
+                  <CandidateCard side="A" candidate={result.candidates.a} />
+                  <CandidateCard side="B" candidate={result.candidates.b} />
                 </div>
-              </section>
+                {result.judge ? (
+                  <section className="cs-judgePanel" aria-label="DSH 评审结果">
+                    <div className="cs-judgeHead">
+                      <span className="cs-judgeTitle">评审结论</span>
+                      <Badge tone={result.judge.winner === 'tie' ? 'neutral' : 'success'}>
+                        {result.judge.winner === 'tie' ? '持平' : `${result.judge.winner} 更优`}
+                      </Badge>
+                      <span className="cs-judgeScore">A {result.judge.scores.A} · B {result.judge.scores.B}</span>
+                      <span className="cs-compareMeta">{tokenText(result.judge.usage)}</span>
+                    </div>
+                    {result.judge.summary ? <p className="cs-judgeSummary">{result.judge.summary}</p> : null}
+                    <div className="cs-judgeReasons">
+                      {result.judge.reasonsA?.length ? <div><span className="cs-fieldLabel">A</span><ul>{result.judge.reasonsA.map((reason: string, index: number) => <li key={index}>{reason}</li>)}</ul></div> : null}
+                      {result.judge.reasonsB?.length ? <div><span className="cs-fieldLabel">B</span><ul>{result.judge.reasonsB.map((reason: string, index: number) => <li key={index}>{reason}</li>)}</ul></div> : null}
+                    </div>
+                  </section>
+                ) : null}
+              </>
             ) : null}
           </>
-        ) : null}
+        )}
+        <div className="cs-compareHint">A/B 与 DSH 评审使用 DSH 默认模型与默认推理等级。</div>
       </Modal>
     );
   }

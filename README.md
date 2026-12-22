@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.15.0 · SQLite 终态数据（`user_version = 2`）。
+适配 DSH `0.3.0-rc.2+` · v0.16.0 · SQLite 终态数据（`user_version = 2`）。
+
+v0.16.0 给 Skill A/B 增加 **文件对比**。A/B 弹窗默认打开「文件差异」：A 是基准、B 是候选，按文件列出修改 / 新增 / 删除 / 相同与 `+新增行 / −删除行` 汇总；选中文件后用 A/B 双行号、增 / 删行与折叠的未变上下文查看逐行 diff。切换版本或方向会即时重算，不调用模型、不写回 Skill；空文件夹、空文件与没有差异都有明确文案。仍可切到「运行对比」继续填任务、选择 DSH 评审与评审标准、查看双候选输出和评审结论；切换视图保留本地输入与结果，A、B 相同仍禁止运行。Host 动作、SQLite 数据结构与模型调用链未改变，全部差异在客户端用纯函数计算。
 
 v0.15.0 优化 Bot 编辑和 Skill 库布局。新建 / 编辑 Bot 的 Agent 选项使用 DSH 内置中文名称：标准模式、聊天模式、PTC 模式、极简模式、创造模式（仅在 DSH 未发布自定义名称时跟随中文副本；自定义或已改名 preset 保留原文），并在「Agent / 模型服务」下方显示所选模式的说明；表单压缩为更紧凑的设定输入、Agent / 模型服务与模型 / 推理等级双列、聚合提示，以及限高独立滚动的 Skill 多选区（显示已选数量、单行说明）。Skill 页左侧改为独立滚动的 Skill 库：可搜索名称 / 说明 / 分类 / slug、按分类筛选、显示「可见 / 总数」，无匹配时给出清除筛选的出口；当前选中与只读详情 / 文件预览保持，Skill 变多时仅库内滚动而不把详情推走。数据、动作与保存 payload 未改变。
 
@@ -26,15 +28,13 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.15.0 新建 Bot 表单：默认 Agent 中文模式与说明、紧凑双列执行设置、限高独立滚动的 Skill 多选](docs/screenshots/v015-bot-form.png)
+![雕龙阁 v0.16.0 Skill A/B 文件差异：A → B 文件列表、修改状态与逐行增删对比](docs/screenshots/v016-skill-ab-files.png)
 
-![雕龙阁 v0.15.0 Agent 下拉：默认 Agent · PTC 模式与五个中文模式](docs/screenshots/v015-bot-agent-options.webp)
+![雕龙阁 v0.16.0 Skill A/B 选择新增文件：查看 references/checklist.md 的完整新增内容](docs/screenshots/v016-skill-ab-added-file.png)
 
-![雕龙阁 v0.15.0 Skill 库：24 / 24 匹配计数、搜索与分类筛选、库内滚动与右侧详情](docs/screenshots/v015-skill-library.png)
+![雕龙阁 v0.16.0 Skill A/B 运行对比：保留任务、DSH 评审、评审标准与开始对比](docs/screenshots/v016-skill-ab-run.png)
 
-![雕龙阁 v0.15.0 Skill 搜索：输入「生成」后 4 / 24，当前项自动切到图像生成](docs/screenshots/v015-skill-search.png)
-
-> 上面为官方 v0.15.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG + 一张 macOS 原生 Agent 菜单 WebP 辅助图）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v015-manifest.json](docs/screenshots/v015-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.14.0 的上一组官方截图与说明保留在该验收记录中。
+> 上面为候选 v0.16.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v016-manifest.json](docs/screenshots/v016-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.15.0 的 Bot 表单 / Skill 库截图与更早记录保留在该验收记录和各自 manifest 中。
 
 ## 主要能力
 

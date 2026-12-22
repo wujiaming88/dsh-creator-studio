@@ -1,21 +1,21 @@
 {
   "version": "0.15.0",
-  "evidenceStage": "candidate（v0.15.0 候选包 1 真实窗口；尚非官方包最终证据）",
-  "capturedOn": "2026-12-22 11:07–11:14 Asia/Shanghai（真实 DSH 窗口，v0.15.0 候选包 1；合成验收库）",
+  "evidenceStage": "official（官方 v0.15.0 包真实窗口 + 自动化）",
+  "capturedOn": "2026-12-22 11:07–11:14（候选包 1）与 11:19–11:22（官方 v0.15.0 包）Asia/Shanghai（真实 DSH 窗口；公开合成验收库）",
   "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 2873×1459；三张主窗口截图裁后 2453×1459；Agent 原生下拉为独立窗口辅助图 790×332 WebP）",
   "crop": "三张主窗口截图均来自同一个 1920×975 点真实窗口：原始 CUA 2873×1459，裁掉左侧 DSH 外部侧栏 (420,0,2873,1459) 后为 2453×1459 PNG，不拉伸。Agent 下拉是 macOS 原生菜单的独立窗口（CUA 1076×608），裁去透明留白 (140,134,930,466) 得 790×332 WebP 辅助图（因是独立窗口未并入主窗口 PNG，也不属于主窗口截图列表）。",
   "candidateTarball": ".releases/_tmp/v0150-candidate1/wujiaming88-dsh-creator-studio-0.15.0.tgz",
   "candidateSha256": "0a098c11a0676dab3e886106ddb6afaec249a49d13cc48ee9335ca8e339cde38",
-  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取 v0.15.0 候选包 1 的四个状态，并逐张用 read_image 复核裁剪图；图内只含雕龙阁区域、公开内置验收内容与合成验收文本，不含 DSH 外部侧栏私人会话名、账号或真实用户内容。",
-  "evidenceNote": "候选包由 feature 分支 feat/v0150-bot-skill-ui 的提交 f0fcd402caf2ee0541647e7ed3ce08b571f6b9fd（工作树 clean；打包前重新 pnpm build）构建，SHA-256 0a098c11a0676dab3e886106ddb6afaec249a49d13cc48ee9335ca8e339cde38，经 plugin_manager remove_bundle + install_bundle 临时安装为 0.15.0。真实窗口操作：① 打开「新建 Bot」，确认默认 Agent 显示「默认 Agent · PTC 模式」且下方展示对应中文说明；② 点开 Agent 原生下拉，AX 树列出 6 项（默认项 + 标准模式 / 聊天模式 / PTC 模式 / 极简模式 / 创造模式），无裸 ptc / chat 等 id；③ 用键盘选「标准模式」后，主窗口 AX 值变为「标准模式」，下方说明变为「处理代码、文件和资料，适合大多数任务。Agent 会按需使用检索、编辑和终端等工具。」，随后「取消」未保存；④ 现有 11 条库内输入无匹配词「zzzz-no-skill」显示列表与详情双空态、计数 0 / 11 与「清除筛选」，点击后恢复；⑤ 为公开截图，停用插件后将 live Studio 数据换成 fresh v2 seed（4 Bot / 10 个内置 Skill / 3 平台，0 main_conversations / 0 jobs / 0 creations），再停用插件用 SQLite 插入 14 条合成 Skill（id skill_v015_synthetic_01…14，分类「合成」，描述「仅用于 v0.15.0 真实窗口验收的合成 Skill 条目…」）并重新启用；Skill 页默认 24 / 24，可见库内滚动条与「合成 Skill 01」「合成 Skill 02」；在搜索框输入「生成」后计数 4 / 24，只剩 图像生成 / 视频生成 / 音频生成 / 3D 生成，选中自动切到首个匹配「图像生成」且右侧详情同步；⑥ Bot 表单在 24 条合成库下重拍，已选 0 / 24。未使用真实用户内容，未实际保存新 Bot。验收前用户的 Studio 数据另存于 /tmp/cs-v0150-live-preserve-20261222-111026（4 Bot / 11 Skill，0 main_conversations，integrity ok，不提交），官方验证完成后恢复。此轮为候选阶段；官方 v0.15.0 包安装后需重拍 / 复核并回填 official* 字段。",
+  "reviewedBy": "lead agent 分别在真实 DSH CUA 窗口截取 v0.15.0 候选包 1 与官方 v0.15.0 包的合成状态，并用 read_image 逐张复核官方包裁剪图；图内只含雕龙阁区域、公开内置验收内容与合成验收文本，不含 DSH 外部侧栏私人会话名、账号或真实用户内容。",
+  "evidenceNote": "候选包 1 由 feature 分支 feat/v0150-bot-skill-ui 的提交 f0fcd402caf2ee0541647e7ed3ce08b571f6b9fd（工作树 clean；打包前重新 pnpm build）构建，SHA-256 0a098c11a0676dab3e886106ddb6afaec249a49d13cc48ee9335ca8e339cde38，经 plugin_manager remove_bundle + install_bundle 临时安装为 0.15.0；真实窗口完成 Bot 表单 / Agent 原生下拉 / Skill 库 / 搜索 / 空结果清除的候选复核（当时 live 11 条库以无匹配词「zzzz-no-skill」验证列表与详情双空态、0 / 11 计数与「清除筛选」，点击恢复）。随后 PR #41 合入 main 的合并提交 77190eeca026f7232ce5d265464c47e3764f047c；annotated tag v0.15.0 指向该提交；pnpm release:pack v0.15.0 生成官方包 .releases/v0.15.0/wujiaming88-dsh-creator-studio-0.15.0.tgz（SHA-256 c23da110a780fbd5954bd3ca431ea088822df79aa6c7c9374dc5290d55624c80），经 plugin_manager remove_bundle + install_bundle 返回 applied / version 0.15.0，desktop profile 依赖指向官方 file: tarball，node_modules 为真实目录且无 src/。在官方 v0.15.0 包的同一真实 DSH Desktop 0.3.0-rc.4 / 1920×975 点窗口重新进入：Skill 页 24 条合成库显示「24 / 24」、库内滚动条与右侧「来源核查」详情；在搜索框输入「生成」后计数「4 / 24」，只剩图像生成 / 视频生成 / 音频生成 / 3D 生成，自动选中「图像生成」且右侧标题、文件树与预览同步，并出现「清空 Skill 搜索」；Bot 页点「新建 Bot」显示默认 Agent「默认 Agent · PTC 模式」及 PTC 中文说明，表单主要字段、限高滚动的 Skill 多选（已选 0 / 24）与取消 / 保存同屏；打开原生下拉，AX 树列出默认项 + 标准模式 / 聊天模式 / PTC 模式 / 极简模式 / 创造模式，无裸 id；点击「标准模式」菜单行后主窗口值切为「标准模式」、说明切为「处理代码、文件和资料，适合大多数任务。Agent 会按需使用检索、编辑和终端等工具。」，随后「取消」未保存新 Bot。三张主窗口官方截图（v015-bot-form.png / v015-skill-library.png / v015-skill-search.png）重新截取并覆盖候选文件，哈希见 screenshots；Agent 原生菜单辅助图从官方包重拍，原始窗口哈希与候选包一致（51486f7a…），裁剪后的 WebP 哈希见 supportingImages；候选截图文件与旧哈希保留在 git 历史 98540cd。公开截图 fixture 为 fresh v2 seed（4 Bot / 10 个内置 Skill / 3 平台，0 main_conversations / 0 jobs / 0 creations）加插件停用期间 SQLite 插入的 14 条合成 Skill（skill_v015_synthetic_01…14，分类「合成」，描述明确为验收文案），未使用真实用户 Skill。验收前 live 用户数据（4 Bot / 11 Skill，0 main_conversations / 0 main_jobs / 0 main_approvals / 0 creations，user_version=2，integrity ok）完整备份在 /tmp/cs-v0150-live-preserve-20261222-111026（不提交）；官方验证后停用插件并恢复备份的 studio.db 与 sessions，再启用官方包，核对 ~/.dsh/creator-studio/studio.db 为 4 Bot / 11 Skill / 0 main_conversations / 0 main_jobs / 0 main_approvals / 0 creations、user_version=2、integrity ok，Bot 页显示 4 个内置 Bot，Skill 页恢复用户自建 Skill「小红书发布合规与限流应对」与其余 10 条；临时 24 条合成 fixture 保留在 /tmp/cs-v0150-synthetic-fixture-20261222-1122（不提交）。未执行真实付费模型调用，未使用真实用户内容；官方包与 live 数据现状均已核对。",
   "screenshots": [
     {
       "file": "v015-bot-form.png",
       "page": "Bot · 新建 Bot 表单（紧凑布局与中文 Agent）",
-      "state": "v0.15.0 候选包 1，1920×975 点窗口：点「新建 Bot」打开 840px Modal；「设定」textarea 高 100px，第一行「Agent / 模型服务」与第二行「模型 / 推理等级」分别双列，Agent 显示「默认 Agent · PTC 模式」，其下展示「包含标准模式的所有能力，更适合批量调用工具，并对结果进行筛选、整理、去重、统计或汇总的任务。」；模型提示合并为一行；Skill 多选限高独立滚动，标题行右侧显示「已选 0 / 24」；底部「取消 / 保存」完整可见；未保存内容，未新建 Bot。",
-      "fixture": "候选包 + fresh v2 seed（4 Bot / 10 个内置 Skill / 3 平台，0 对话）+ 插件停用后 SQLite 插入的 14 条合成 Skill（skill_v015_synthetic_01…14，分类「合成」；仅为验收文本）。",
+      "state": "官方 v0.15.0 包，1920×975 点窗口：点「新建 Bot」打开 840px Modal；「设定」textarea 高 100px，第一行「Agent / 模型服务」与第二行「模型 / 推理等级」分别双列，Agent 显示「默认 Agent · PTC 模式」，其下展示「包含标准模式的所有能力，更适合批量调用工具，并对结果进行筛选、整理、去重、统计或汇总的任务。」；模型提示合并为一行；Skill 多选限高独立滚动，标题行右侧显示「已选 0 / 24」；底部「取消 / 保存」完整可见；未保存内容，未新建 Bot。",
+      "fixture": "官方 v0.15.0 包 + fresh v2 seed（4 Bot / 10 个内置 Skill / 3 平台，0 对话）+ 插件停用后 SQLite 插入的 14 条合成 Skill（skill_v015_synthetic_01…14，分类「合成」；仅为验收文本）。",
       "contentReview": "表单完整落在 1920×975 窗口内，无横向溢出，主要字段与 footer 同屏；Agent 值 / 说明中文可读，无裸 ptc / chat；Skill 列表限高、滚动条可见、说明单行截断并显示已选计数；没有真实用户内容或 DSH 外部侧栏。",
-      "sha256": "b7223880d0e64e2380e5b08c0815ce6ff417701721dd6f7ec9a71ba5c1d2c68e",
+      "sha256": "becef5b63f2af53517ef08807c7c2db02809007d1d890fc1a41bafc846b6e15f",
       "width": 2453,
       "height": 1459,
       "reviewed": true
@@ -23,10 +23,10 @@
     {
       "file": "v015-skill-library.png",
       "page": "Skill · Skill 库（24 条与独立滚动）",
-      "state": "v0.15.0 候选包 1，1920×975 点窗口：左侧 `.cs-skillSidebar` 显示「Skill 库」、计数「24 / 24」、搜索框、分类「全部分类」与内层滚动的 Skill 列表（首屏可见到「合成 Skill 02」，滚动条可见）；选中「来源核查」，右侧只读详情与文件树保持显示，列表变长没有把详情推走。",
-      "fixture": "候选包 + fresh v2 seed（4 Bot / 10 内置 Skill / 3 平台，0 对话 / 0 creations）+ 14 条 SQLite 合成 Skill；不使用真实用户 Skill。",
+      "state": "官方 v0.15.0 包，1920×975 点窗口：左侧 `.cs-skillSidebar` 显示「Skill 库」、计数「24 / 24」、搜索框、分类「全部分类」与内层滚动的 Skill 列表（首屏可见到「合成 Skill 02」，滚动条可见）；选中「来源核查」，右侧只读详情与文件树保持显示，列表变长没有把详情推走。",
+      "fixture": "官方 v0.15.0 包 + fresh v2 seed（4 Bot / 10 内置 Skill / 3 平台，0 对话 / 0 creations）+ 14 条 SQLite 合成 Skill；不使用真实用户 Skill。",
       "contentReview": "Skill 库为独立纸面卡片，标题 / 计数 / 搜索 / 分类控件对齐；列表内滚动条可见且高度受限；右侧详情标题「来源核查」、文件树与选中行一致；暖纸 / 墨绿 token 与字体层级保持；无真实用户内容或 DSH 外部侧栏。",
-      "sha256": "fcde9a5d7f7318d702c515005f6bec2ffc5b29ed0dee6c56c76cdb6b6ab7dd34",
+      "sha256": "e7372a1420989017f1c857508e8dd77ebbd76d9c9ee032de9e489b7c8d0470cd",
       "width": 2453,
       "height": 1459,
       "reviewed": true
@@ -34,10 +34,10 @@
     {
       "file": "v015-skill-search.png",
       "page": "Skill · 搜索后缩小结果与自动选中匹配项",
-      "state": "v0.15.0 候选包 1：在「搜索 Skill」输入「生成」后，计数变「4 / 24」，列表只剩「图像生成 / 视频生成 / 音频生成 / 3D 生成」；当前选中「来源核查」被筛掉后自动切到首个匹配「图像生成」，右侧标题、描述、文件树与代码预览同步，搜索框右侧出现「清空 Skill 搜索」icon button。",
-      "fixture": "同一条候选包与同一合成库；在真实窗口的「搜索 Skill」输入框输入「生成」后截取，未改数据库。",
+      "state": "官方 v0.15.0 包：在「搜索 Skill」输入「生成」后，计数变「4 / 24」，列表只剩「图像生成 / 视频生成 / 音频生成 / 3D 生成」；当前选中「来源核查」被筛掉后自动切到首个匹配「图像生成」，右侧标题、描述、文件树与代码预览同步，搜索框右侧出现「清空 Skill 搜索」icon button。",
+      "fixture": "同一个官方 v0.15.0 包与同一合成库；在真实窗口的「搜索 Skill」输入框输入「生成」后截取，未改数据库。",
       "contentReview": "搜索词「生成」与 `4 / 24` 可读，4 个匹配项排布整齐；右侧详情同步为「图像生成」，未保留旧详情；列表限高未见横向溢出；只有公开内置 Skill 内容与合成分类，没有真实用户内容或 DSH 外部侧栏。",
-      "sha256": "2d88e454aa12c5704a4d7ba9eaf136d7aafc214a1f861236ad2b40cf2a38a039",
+      "sha256": "dc8e168fbe52b34c78c63778b26a109a26a68ce9209ed3a2f687d7067e9157b7",
       "width": 2453,
       "height": 1459,
       "reviewed": true
@@ -47,8 +47,8 @@
     {
       "file": "v015-bot-agent-options.webp",
       "page": "Bot · Agent 原生下拉选项（macOS 弹窗窗口）",
-      "state": "v0.15.0 候选包 1：点开「Bot Agent」后的 macOS 原生 Select 菜单；列出当前选中的「默认 Agent · PTC 模式」（带勾）以及 5 个中文模式：标准模式、聊天模式、PTC 模式、极简模式、创造模式；没有任何裸 id。",
-      "fixture": "同一候选包与同一合成库；从「新建 Bot」表单点开 Agent 选择器后，由 CUA 捕获 macOS 原生菜单的独立窗口并裁去透明留白。",
+      "state": "官方 v0.15.0 包：点开「Bot Agent」后的 macOS 原生 Select 菜单；列出当前选中的「默认 Agent · PTC 模式」（带勾）以及 5 个中文模式：标准模式、聊天模式、PTC 模式、极简模式、创造模式；没有任何裸 id。",
+      "fixture": "同一官方 v0.15.0 包与同一合成库；从「新建 Bot」表单点开 Agent 选择器后，由 CUA 捕获 macOS 原生菜单的独立窗口并裁去透明留白。",
       "contentReview": "选项只含 DSH 中文名称与默认项，顺序可读；无 DSH 外部侧栏或私人内容。与 v015-bot-form.png 为同次打开；另用键盘选择「标准模式」后主窗口 AX 值变为「标准模式」、说明变为标准模式中文说明。原生菜单不在主窗口截图内，因此单列此图。",
       "sha256": "fdaa0b2413b4b9703bd92a4267d44707248a99e624231a212cc4479480a75243",
       "width": 790,
@@ -56,5 +56,9 @@
       "reviewed": true,
       "mimeType": "image/webp"
     }
-  ]
+  ],
+  "officialTag": "v0.15.0",
+  "officialCommit": "77190eeca026f7232ce5d265464c47e3764f047c",
+  "officialSha256": "c23da110a780fbd5954bd3ca431ea088822df79aa6c7c9374dc5290d55624c80",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.15.0/wujiaming88-dsh-creator-studio-0.15.0.tgz"
 }

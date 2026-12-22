@@ -34,7 +34,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 ![雕龙阁 v0.15.0 Skill 搜索：输入「生成」后 4 / 24，当前项自动切到图像生成](docs/screenshots/v015-skill-search.png)
 
-> 上面为 v0.15.0 候选包 1 在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG + 一张 macOS 原生 Agent 菜单 WebP 辅助图；官方 v0.15.0 包验收后回填 official manifest）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v015-manifest.json](docs/screenshots/v015-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.14.0 的上一组官方截图与说明保留在该验收记录中。
+> 上面为官方 v0.15.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG + 一张 macOS 原生 Agent 菜单 WebP 辅助图）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v015-manifest.json](docs/screenshots/v015-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.14.0 的上一组官方截图与说明保留在该验收记录中。
 
 ## 主要能力
 

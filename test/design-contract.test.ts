@@ -808,9 +808,13 @@ describe('DESIGN.md contract · v0.15.0', () => {
     const v015 = JSON.parse(await read('docs/screenshots/v015-manifest.json'));
     expect(v015.version).toBe('0.15.0');
     expect(v015.screenshots.map((item: any) => item.file)).toEqual([...v015Screenshots]);
-    expect(v015.evidenceStage).toContain('candidate');
+    expect(v015.evidenceStage).toContain('official');
     expect(v015.candidateTarball).toContain('.releases/_tmp/');
     expect(v015.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(v015.officialTag).toBe('v0.15.0');
+    expect(v015.officialCommit).toBe('77190eeca026f7232ce5d265464c47e3764f047c');
+    expect(v015.officialSha256).toBe('c23da110a780fbd5954bd3ca431ea088822df79aa6c7c9374dc5290d55624c80');
+    expect(v015.installedProfileDependency).toBe('file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.15.0/wujiaming88-dsh-creator-studio-0.15.0.tgz');
     for (const item of v015.screenshots) {
       expect(item.reviewed).toBe(true);
       expect([item.width, item.height]).toEqual([2453, 1459]);

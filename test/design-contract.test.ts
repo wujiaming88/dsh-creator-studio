@@ -295,13 +295,27 @@ const requiredRuntimeClasses = [
   '.cs-conversationRowActions',
   '.cs-conversationRename',
   '.cs-conversationRenameInput',
+  '.cs-roleForm',
+  '.cs-roleFormGrid',
+  '.cs-roleAgentHint',
+  '.cs-roleFormNotes',
+  '.cs-roleInstructions',
+  '.cs-roleSkillCount',
+  '.cs-skillSidebar',
+  '.cs-skillLibraryHead',
+  '.cs-skillLibraryCount',
+  '.cs-skillSearchInput',
+  '.cs-skillSearchClear',
+  '.cs-skillCategoryFilter',
+  '.cs-skillListEmpty',
+  '.cs-skillEmptyPane',
 ] as const;
 
-describe('DESIGN.md contract · v0.14.0', () => {
+describe('DESIGN.md contract · v0.15.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.14\.0/);
+    expect(design).toMatch(/version: 0\.15\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -404,7 +418,7 @@ describe('DESIGN.md contract · v0.14.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.14.0"');
+    expect(pkg).toContain('"version": "0.15.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -862,5 +876,71 @@ describe('DESIGN.md contract · v0.14.0', () => {
     expect(types).not.toContain('mainBot:');
     expect(types).toContain('mainConversations: MainConversation[]');
     expect(types).toContain('activeMainConversationId: string | null');
+  });
+
+  it('v0.15.0 localizes built-in Agent names and turns Skills into a compact searchable library', async () => {
+    const [design, pages, styles, execution] = await Promise.all([
+      read('DESIGN.md'),
+      read('src/client/pages-studio.tsx'),
+      read('src/client/styles.ts'),
+      read('src/host/execution.ts'),
+    ]);
+    expect(design).toContain('Bot 表单与 Skill 库布局（v0.15.0）');
+    expect(design).toContain('标准模式、聊天模式、PTC 模式、极简模式、创造模式');
+    expect(design).toContain('max-height: 164px');
+    expect(design).toContain('max-height: min(760px, calc(100vh - 190px))');
+    expect(design).toContain('aria-label="搜索 Skill"');
+    expect(design).toContain('按分类筛选 Skill');
+    expect(design).toContain('清除筛选');
+    expect(design).toContain('自定义 preset 保留原文');
+
+    for (const snippet of [
+      'className="cs-roleForm"',
+      'cs-roleFormGrid',
+      'cs-roleAgentHint',
+      'cs-roleFormNotes',
+      'cs-roleInstructions',
+      'cs-roleSkillCount',
+      'className="cs-skillSidebar"',
+      'cs-skillSearchBox',
+      'cs-skillSearchInput',
+      'cs-skillSearchClear',
+      'cs-skillCategoryFilter',
+      'cs-skillLibraryHead',
+      'cs-skillLibraryCount',
+      'cs-skillListEmpty',
+      'cs-skillEmptyPane',
+      'type="search"',
+      'aria-label="搜索 Skill"',
+      'aria-label="按分类筛选 Skill"',
+      'label="清空 Skill 搜索"',
+      '清空 Skill 搜索',
+      '清除筛选',
+      '没有匹配的 Skill',
+    ]) {
+      expect(pages).toContain(snippet);
+    }
+    expect(pages).not.toContain('<input type="search"');
+    expect(pages).toContain('<TextInput');
+    expect(pages).toContain('onChange={(event: any) => setSkillQuery(event.target.value)}');
+    expect(pages).toContain('const visibleSkills = skills.filter(skill => {');
+    expect(pages).toContain('if (skillCategory !== \'all\' && !skills.some(skill => skill.category === skillCategory)) setSkillCategory(\'all\');');
+    expect(execution).toContain('BUILT_IN_AGENT_PRESET_COPY');
+    expect(execution).toContain('name: publishedName ?? builtIn?.name ?? id');
+    for (const copy of ['标准模式', '聊天模式', 'PTC 模式', '极简模式', '创造模式']) {
+      expect(execution).toContain(`name: '${copy}'`);
+      expect(design).toContain(copy);
+    }
+    for (const css of [
+      '.cs-shell .cs-roleForm { display: flex; flex-direction: column; gap: 8px;',
+      '.cs-shell .cs-roleInstructions { min-height: 100px; }',
+      'max-height: 164px;',
+      'max-height: min(760px, calc(100vh - 190px));',
+      'position: sticky;',
+      'scrollbar-gutter: stable;',
+      '.cs-shell .cs-skillEmptyPane { display: flex; align-items: center; justify-content: center; min-height: 360px; }',
+    ]) {
+      expect(styles).toContain(css);
+    }
   });
 });

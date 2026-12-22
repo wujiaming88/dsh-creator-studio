@@ -21160,6 +21160,33 @@ function createDshAttachmentBridge(attachments) {
 }
 
 // src/host/execution.ts
+var BUILT_IN_AGENT_PRESET_COPY = {
+  standard: {
+    name: "\u6807\u51C6\u6A21\u5F0F",
+    description: "\u5904\u7406\u4EE3\u7801\u3001\u6587\u4EF6\u548C\u8D44\u6599\uFF0C\u9002\u5408\u5927\u591A\u6570\u4EFB\u52A1\u3002Agent \u4F1A\u6309\u9700\u4F7F\u7528\u68C0\u7D22\u3001\u7F16\u8F91\u548C\u7EC8\u7AEF\u7B49\u5DE5\u5177\u3002"
+  },
+  chat: {
+    name: "\u804A\u5929\u6A21\u5F0F",
+    description: "\u63A5\u8FD1 DeepSeek \u7F51\u9875\u7AEF\u7684\u5BF9\u8BDD\u4F53\u9A8C\uFF1A\u6309\u9700\u8054\u7F51\u641C\u7D22\u3001\u9605\u8BFB\u94FE\u63A5\u540E\u4F5C\u7B54\u3002\u4E0D\u8BFB\u5199\u6587\u4EF6\uFF0C\u4E5F\u4E0D\u8FD0\u884C\u547D\u4EE4\u3002"
+  },
+  ptc: {
+    name: "PTC \u6A21\u5F0F",
+    description: "\u5305\u542B\u6807\u51C6\u6A21\u5F0F\u7684\u6240\u6709\u80FD\u529B\uFF0C\u66F4\u9002\u5408\u6279\u91CF\u8C03\u7528\u5DE5\u5177\uFF0C\u5E76\u5BF9\u7ED3\u679C\u8FDB\u884C\u7B5B\u9009\u3001\u6574\u7406\u3001\u53BB\u91CD\u3001\u7EDF\u8BA1\u6216\u6C47\u603B\u7684\u4EFB\u52A1\u3002"
+  },
+  minimal: {
+    name: "\u6781\u7B80\u6A21\u5F0F",
+    description: "Agent \u4F7F\u7528\u7EC8\u7AEF\u548C\u56FE\u7247\u8BFB\u53D6\u5DE5\u5177\uFF0C\u5E76\u652F\u6301\u4E0A\u4E0B\u6587\u538B\u7F29\uFF0C\u9002\u5408\u6D4B\u8BD5\u548C\u5BF9\u6BD4\u5176\u57FA\u7840\u8868\u73B0\u3002"
+  },
+  cordis: {
+    name: "\u521B\u9020\u6A21\u5F0F",
+    description: "\u7528\u5BF9\u8BDD\u5B9A\u5236 DSH\uFF1A\u8BA9 Agent \u7F16\u5199\u63D2\u4EF6\uFF0C\u6DFB\u52A0\u65B0\u529F\u80FD\u6216\u754C\u9762\uFF1B\u4E5F\u80FD\u7EC4\u5408\u5DE5\u5177\u548C\u63D0\u793A\u8BCD\uFF0C\u521B\u5EFA\u81EA\u5DF1\u7684\u6A21\u5F0F\u3002"
+  }
+};
+function publishedAgentText(raw) {
+  if (typeof raw !== "string") return void 0;
+  const value = raw.trim();
+  return value ? value : void 0;
+}
 function unavailableExecutionCatalog(message = "\u672A\u8FDE\u63A5 DSH Agent \u76EE\u5F55\u3002") {
   return {
     defaultEnvironmentId: DSH_ENVIRONMENT_ID,
@@ -21188,13 +21215,19 @@ function createDshExecutionBridge(service) {
         return unavailableExecutionCatalog(`DSH Agent \u76EE\u5F55\u8BFB\u53D6\u5931\u8D25\uFF1A${errorText(error62)}`);
       }
       const rows = Array.isArray(raw) ? raw : [];
-      const sorted = rows.map((item) => ({
-        id: String(item?.id ?? "").trim(),
-        name: String(item?.name ?? item?.id ?? "").trim(),
-        description: typeof item?.description === "string" && item.description.trim() ? item.description.trim() : void 0,
-        broken: typeof item?.broken === "string" && item.broken.trim() ? item.broken.trim() : void 0,
-        order: Number.isFinite(Number(item?.order)) ? Number(item.order) : Number.MAX_SAFE_INTEGER
-      })).filter((item) => item.id).sort((left, right) => left.order - right.order || left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+      const sorted = rows.map((item) => {
+        const id = String(item?.id ?? "").trim();
+        const publishedName = publishedAgentText(item?.name);
+        const publishedDescription = publishedAgentText(item?.description);
+        const builtIn = publishedName === void 0 ? BUILT_IN_AGENT_PRESET_COPY[id] : void 0;
+        return {
+          id,
+          name: publishedName ?? builtIn?.name ?? id,
+          description: publishedDescription ?? builtIn?.description,
+          broken: typeof item?.broken === "string" && item.broken.trim() ? item.broken.trim() : void 0,
+          order: Number.isFinite(Number(item?.order)) ? Number(item.order) : Number.MAX_SAFE_INTEGER
+        };
+      }).filter((item) => item.id).sort((left, right) => left.order - right.order || left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
       let defaultAgentId = null;
       if (typeof service.resolve === "function") {
         try {

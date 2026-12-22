@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.14.0 · SQLite 终态数据（`user_version = 2`）。
+适配 DSH `0.3.0-rc.2+` · v0.15.0 · SQLite 终态数据（`user_version = 2`）。
+
+v0.15.0 优化 Bot 编辑和 Skill 库布局。新建 / 编辑 Bot 的 Agent 选项使用 DSH 内置中文名称：标准模式、聊天模式、PTC 模式、极简模式、创造模式（仅在 DSH 未发布自定义名称时跟随中文副本；自定义或已改名 preset 保留原文），并在「Agent / 模型服务」下方显示所选模式的说明；表单压缩为更紧凑的设定输入、Agent / 模型服务与模型 / 推理等级双列、聚合提示，以及限高独立滚动的 Skill 多选区（显示已选数量、单行说明）。Skill 页左侧改为独立滚动的 Skill 库：可搜索名称 / 说明 / 分类 / slug、按分类筛选、显示「可见 / 总数」，无匹配时给出清除筛选的出口；当前选中与只读详情 / 文件预览保持，Skill 变多时仅库内滚动而不把详情推走。数据、动作与保存 payload 未改变。
 
 v0.14.0 给主 Bot 加入 **多对话与完整生命周期**。创作页顶栏的「新对话」在干净上下文中开启新任务（未发送的空草稿会复用，不堆积空行），「对话」打开主 Bot 对话 Drawer，可切换、inline 重命名、归档、查看已归档、恢复或清理空草稿；有运行中任务 / 待确认时禁止归档，已有任务记录的对话只能归档、不能删除，删除只移除雕龙阁的对话记录和该对话的待用附件，绝不删除 DSH 原生会话。每条对话拥有独立的 DSH session、模型、标题、消息上下文、待用附件与任务列表；任务事件和确认通知只回到所属主会话，不会漂移到当前打开的另一条对话。主 Bot 工具按调用者 session 校验归属，跨对话的任务修改 / Skill 跟进返回 NOT_FOUND。旧单例 `main_bot` / `mainBot` 已彻底删除；数据模型为 `mainConversations` + `activeMainConversationId`（SQLite `user_version = 2`）。按用户决定不写历史数据迁移：v0.13 及更早的本地 Studio 数据库不再读取，请清理旧 `studio.db*` 后以新库种子启动。
 
@@ -42,9 +44,9 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 - **任务书落盘与完成工具**：确认后的任务书是 `<数据目录>/briefs/<creationId>.md` 的完整 Markdown；执行 prompt 只给路径并简要要求读完即执行。执行 Agent 在全部交付物完成并自检后调用 `creator_studio_execution_complete`，Host 按调用会话找到创作并幂等写入 `completedAt`。
 - **四个内置生成 Skill**：图像、视频、音频（语音）与 3D 生成随数据种子提供；任务书 prompt 只点名 Skill，不展开模型 ID / API 字段 / 长提示词模板。四个 DSH 原生媒体工具从 DSH 模型目录解析模型、从 DSH 凭据服务取 Ark Key；图片 / 音频同步调用，视频 / 3D 通过官方异步任务 `create → wait / get` 并自动下载产物到 `outputs/`。
 - **附件随当前主对话进入主 Bot 并隔离**：点「附件」选择或在 composer 直接粘贴剪贴板图片 / 文件；每次创作最多 8 个附件、单文件上限 20 MB；Enter 发送（Shift+Enter 换行），纯文本粘贴不拦截；需要 Bot / 平台选择时由主 Bot 通过 `ask_user_question` 弹窗按需询问。PNG / JPEG / WebP / GIF 使用 DSH 原生图片附件块，其他文件使用 DSH 文件附件块；待用附件标记所属对话，切换对话时只显示该对话的待用附件，清空 / 开始任务书只消费所属对话的草稿；附件先随 `main.chat` 消息进入主 Bot，作为待用附件保留，主 Bot 的下一份任务书默认继承全部（显式 `attachmentIds: []` 才不用），同一组引用再进入任务书 / 执行会话。Studio 只保存元数据与 DSH 引用，不保存二进制。
-- **Bot 是协作助手**：每个 Bot 有领域简介、领域设定、要用的 Skill、DSH Agent preset、模型服务、模型与推理等级。模型未配置时跟随 DSH 默认；Bot 卡片显示模型摘要。Bot 可增删改。
+- **Bot 是协作助手**：每个 Bot 有领域简介、领域设定、要用的 Skill、DSH Agent preset、模型服务、模型与推理等级。Agent 选项按 DSH 内置中文名称显示并在选中后给出说明；模型未配置时跟随 DSH 默认；Bot 卡片显示模型摘要。Bot 可增删改。
 - **Agent Skills 标准文件夹**：根 `SKILL.md`（YAML frontmatter 的 `name` / `description` + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源；Host 校验 slug 与 frontmatter `name` 一致、必填字段、标准外字段、路径安全与大小限制。
-- **Skill 双通道**：原生作者会话经 `creator_studio_skill_save` 写草稿；也可在 Skill 页上传 ZIP 或文件夹，校验通过即成为 stable v1 或追加新的 stable 版本。UI 只读展示整个 Skill 文件夹，不提供名称 / 正文字段编辑表单。
+- **Skill 双通道**：原生作者会话经 `creator_studio_skill_save` 写草稿；也可在 Skill 页上传 ZIP 或文件夹，校验通过即成为 stable v1 或追加新的 stable 版本。UI 只读展示整个 Skill 文件夹，不提供名称 / 正文字段编辑表单；Skill 库提供按名称 / 说明 / 分类 / slug 搜索、分类筛选与匹配计数。
 - **平台**：**平台**页维护小红书图文 / X thread / B 站视频策划等平台规则的自然语言上下文。平台与 Agent Preset 目录随运行时读取；凭据由 DSH 管理，不在雕龙阁保存。
 - **本地优先**：业务状态在 `~/.dsh/creator-studio/studio.db`；长期记忆在 MemOS 自己的 `~/.dsh/memos-plugin/data/memos.db`（Studio 不复制、不修改 MemOS 数据）。任务书 Markdown 在 `<数据目录>/briefs/`，原生会话工作目录在 `<数据目录>/sessions/`。
 

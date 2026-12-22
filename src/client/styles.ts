@@ -2409,4 +2409,60 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* v0.15 — compact Bot editor and a scalable Skill library workbench */
+.cs-shell .cs-roleForm { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cs-shell .cs-roleForm .cs-field { gap: 4px; }
+.cs-shell .cs-roleForm .cs-formGrid { gap: 10px; align-items: start; }
+.cs-shell .cs-roleFormGrid { align-items: start; }
+.cs-shell .cs-roleInstructions { min-height: 100px; }
+.cs-shell .cs-roleAgentHint { display: flex; flex-direction: column; gap: 3px; margin-top: -3px; }
+.cs-shell .cs-roleAgentHint .cs-flowScope { display: block; margin: 0; font-size: 11.5px; line-height: 1.55; }
+.cs-shell .cs-roleFormNotes { display: flex; flex-direction: column; gap: 3px; margin-top: -2px; }
+.cs-shell .cs-roleFormNotes .cs-flowScope { display: block; margin: 0; font-size: 11.5px; line-height: 1.55; }
+.cs-shell .cs-roleSkillLabel { display: flex; align-items: baseline; gap: 8px; width: 100%; }
+.cs-shell .cs-roleSkillCount { margin-left: auto; color: var(--cs-muted); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+.cs-shell .cs-roleForm .cs-skillPicker { gap: 6px; max-height: 164px; overflow-y: auto; padding: 2px 6px 2px 2px; scrollbar-gutter: stable; }
+.cs-shell .cs-roleForm .cs-skillPick { gap: 8px; padding: 8px 10px; border-radius: 9px; }
+.cs-shell .cs-roleForm .cs-skillPick input { margin-top: 2px; }
+.cs-shell .cs-roleForm .cs-skillPickBody { gap: 2px; }
+.cs-shell .cs-roleForm .cs-skillPickHead { gap: 2px 6px; }
+.cs-shell .cs-roleForm .cs-skillPickDesc { font-size: 11.5px; line-height: 1.45; -webkit-line-clamp: 1; }
+.cs-shell .cs-roleForm .cs-skillPickVersion, .cs-shell .cs-roleForm .cs-skillPickDraft, .cs-shell .cs-roleForm .cs-skillPickMeta { font-size: 10.5px; line-height: 1.4; }
+
+.cs-shell .cs-skillSidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  max-height: min(760px, calc(100vh - 190px));
+  padding: 10px;
+  border: 1px solid var(--cs-border);
+  border-radius: 16px;
+  background: var(--cs-surface);
+  box-shadow: var(--cs-shadow-soft);
+}
+.cs-shell .cs-skillLibraryHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 2px 0; }
+.cs-shell .cs-skillLibraryTitle { color: var(--cs-text); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.cs-shell .cs-skillLibraryCount { color: var(--cs-muted); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 1.4; white-space: nowrap; }
+.cs-shell .cs-skillSearchBox { position: relative; display: flex; align-items: center; min-width: 0; }
+.cs-shell .cs-skillSearchIcon { position: absolute; left: 10px; display: inline-flex; color: var(--cs-muted); pointer-events: none; }
+.cs-shell .cs-skillSearchInput { width: 100%; height: 34px; padding: 5px 34px 5px 30px; font-size: 12.5px; }
+.cs-shell .cs-skillSearchInput::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.cs-shell .cs-skillSearchClear { position: absolute; right: 3px; width: 28px; height: 28px; border-radius: 8px; }
+.cs-shell .cs-skillCategoryFilter { width: 100%; height: 34px; padding: 4px 10px; font-size: 12px; }
+.cs-shell .cs-skillSidebar .cs-skillList { display: flex; flex: 1 1 auto; flex-direction: column; align-items: stretch; gap: 3px; min-height: 0; margin: 0; padding: 2px 4px 2px 0; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.cs-shell .cs-skillSidebar .cs-skillItem { flex: 0 0 auto; max-width: none; }
+.cs-shell .cs-skillListEmpty { padding: 22px 8px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; text-align: center; }
+.cs-shell .cs-skillEmptyPane { display: flex; align-items: center; justify-content: center; min-height: 360px; }
+.cs-shell .cs-skillEmptyPane .cs-empty { width: 100%; min-height: 280px; justify-content: center; margin: 0; }
+
+@media (max-width: 860px) {
+  .cs-shell .cs-skillSidebar { position: static; max-height: none; }
+  .cs-shell .cs-skillSidebar .cs-skillList { flex: 0 0 auto; flex-direction: row; padding: 4px 2px 6px; overflow-x: auto; overflow-y: hidden; }
+  .cs-shell .cs-skillSidebar .cs-skillItem { flex: 0 0 auto; max-width: 220px; }
+  .cs-shell .cs-roleForm .cs-skillPicker { grid-template-columns: minmax(0, 1fr); }
+}
 `;

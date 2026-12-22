@@ -90,6 +90,68 @@ describe('SkillsPage read-only library', () => {
     expect(screen.getByRole('button', { name: /来源核查/ }).getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('searches and filters the Skill library with counts and an empty-result escape hatch', () => {
+    const snapshot = uiSnapshot();
+    setup(snapshot);
+    const total = snapshot.skills.length;
+    const search = screen.getByRole('searchbox', { name: '搜索 Skill' }) as HTMLInputElement;
+    const category = screen.getByLabelText('按分类筛选 Skill') as HTMLSelectElement;
+    expect(search.value).toBe('');
+    expect(category.value).toBe('all');
+    expect(screen.getByText(`${total} / ${total}`)).toBeTruthy();
+    expect(screen.getByText('Skill 库')).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: '母稿' } });
+    expect(search.value).toBe('母稿');
+    expect(screen.getByText(`1 / ${total}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /来源核查/ })).toBeNull();
+    const editorial = screen.getByRole('button', { name: /母稿结构/ });
+    expect(editorial.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('.cs-editorTitle')?.textContent).toBe('母稿结构');
+    fireEvent.click(editorial);
+
+    fireEvent.change(search, { target: { value: 'source-check' } });
+    expect(screen.getByRole('button', { name: /来源核查/ })).toBeTruthy();
+    expect(document.querySelector('.cs-editorTitle')?.textContent).toBe('来源核查');
+    fireEvent.change(search, { target: { value: '可追溯' } });
+    expect(screen.getByRole('button', { name: /来源核查/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '清空 Skill 搜索' }));
+    expect(search.value).toBe('');
+    expect(screen.getByText(`${total} / ${total}`)).toBeTruthy();
+    expect(document.querySelector('.cs-editorTitle')?.textContent).toBe('母稿结构');
+
+    const categoryName = snapshot.skills.find(skill => skill.name === '来源核查')!.category;
+    fireEvent.change(category, { target: { value: categoryName } });
+    expect(document.querySelector('.cs-editorTitle')?.textContent).toBe('来源核查');
+    expect(screen.queryByRole('button', { name: /母稿结构/ })).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'zzzz-no-skill' } });
+    expect(screen.getByText(`0 / ${total}`)).toBeTruthy();
+    expect(document.querySelector('.cs-skillListEmpty')?.textContent).toBe('没有匹配的 Skill');
+    expect(document.querySelector('.cs-skillEmptyPane')).toBeTruthy();
+    expect(screen.getByText('换个关键词，或清除搜索与分类筛选。')).toBeTruthy();
+    expect(document.querySelector('.cs-editorTitle')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+    expect(search.value).toBe('');
+    expect(category.value).toBe('all');
+    expect(screen.getByText(`${total} / ${total}`)).toBeTruthy();
+    expect(document.querySelector('.cs-editorTitle')?.textContent).toBe('母稿结构');
+  });
+
+  it('drops a category filter after its last Skill disappears', () => {
+    const snapshot = uiSnapshot();
+    const runAction = vi.fn();
+    const onOpenSession = vi.fn().mockResolvedValue(true);
+    const { rerender } = render(<C.SkillsPage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} />);
+    const category = snapshot.skills.find(skill => skill.name === '来源核查')!.category;
+    fireEvent.change(screen.getByLabelText('按分类筛选 Skill'), { target: { value: category } });
+    const next = { ...snapshot, skills: snapshot.skills.filter(skill => skill.category !== category) };
+    rerender(<C.SkillsPage snapshot={next} runAction={runAction} onOpenSession={onOpenSession} />);
+    expect((screen.getByLabelText('按分类筛选 Skill') as HTMLSelectElement).value).toBe('all');
+    expect(screen.getByText(`${next.skills.length} / ${next.skills.length}`)).toBeTruthy();
+  });
+
   it('starts a new Skill or an iteration session through the Agent and shows loading state', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);

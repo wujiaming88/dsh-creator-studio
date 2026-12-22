@@ -183,6 +183,13 @@ const v014Screenshots = [
   'v014-create-conversation-switch.png',
 ] as const;
 
+/** v0.15.0 compact Bot editor / localized Agent selector / scalable searchable Skill library. */
+const v015Screenshots = [
+  'v015-bot-form.png',
+  'v015-skill-library.png',
+  'v015-skill-search.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -495,7 +502,7 @@ describe('DESIGN.md contract · v0.15.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -798,9 +805,31 @@ describe('DESIGN.md contract · v0.15.0', () => {
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
 
+    const v015 = JSON.parse(await read('docs/screenshots/v015-manifest.json'));
+    expect(v015.version).toBe('0.15.0');
+    expect(v015.screenshots.map((item: any) => item.file)).toEqual([...v015Screenshots]);
+    expect(v015.evidenceStage).toContain('candidate');
+    expect(v015.candidateTarball).toContain('.releases/_tmp/');
+    expect(v015.candidateSha256).toMatch(/^[0-9a-f]{64}$/);
+    for (const item of v015.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual([2453, 1459]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
+    expect(v015.supportingImages.map((item: any) => item.file)).toEqual(['v015-bot-agent-options.webp']);
+    const agentOptions = v015.supportingImages[0];
+    expect(agentOptions.reviewed).toBe(true);
+    expect([agentOptions.width, agentOptions.height]).toEqual([790, 332]);
+    expect(agentOptions.contentReview.length).toBeGreaterThan(8);
+    expect(createHash('sha256').update(await readFile(path.join(root, 'docs/screenshots', agentOptions.file))).digest('hex')).toBe(agentOptions.sha256);
+
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

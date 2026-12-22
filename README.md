@@ -26,13 +26,15 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
-![雕龙阁 v0.14.0 主 Bot 对话 Drawer：当前对话与多条任务上下文并存，顶部「新对话」「对话」入口与独立的当前对话标题](docs/screenshots/v014-create-conversations.png)
+![雕龙阁 v0.15.0 新建 Bot 表单：默认 Agent 中文模式与说明、紧凑双列执行设置、限高独立滚动的 Skill 多选](docs/screenshots/v015-bot-form.png)
 
-![雕龙阁 v0.14.0 主 Bot 已归档对话：可恢复，已有任务记录的对话只可归档不能删除，空草稿可清理](docs/screenshots/v014-create-conversation-archive.png)
+![雕龙阁 v0.15.0 Agent 下拉：默认 Agent · PTC 模式与五个中文模式](docs/screenshots/v015-bot-agent-options.webp)
 
-![雕龙阁 v0.14.0 切换后的独立主 Bot 上下文：当前对话标题、历史消息与 composer 跟随所选对话](docs/screenshots/v014-create-conversation-switch.png)
+![雕龙阁 v0.15.0 Skill 库：24 / 24 匹配计数、搜索与分类筛选、库内滚动与右侧详情](docs/screenshots/v015-skill-library.png)
 
-> 上面三张为官方 v0.14.0 包在 1512×874 点真实窗口的合成验收截图；图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v014-manifest.json](docs/screenshots/v014-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+![雕龙阁 v0.15.0 Skill 搜索：输入「生成」后 4 / 24，当前项自动切到图像生成](docs/screenshots/v015-skill-search.png)
+
+> 上面为 v0.15.0 候选包 1 在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG + 一张 macOS 原生 Agent 菜单 WebP 辅助图；官方 v0.15.0 包验收后回填 official manifest）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v015-manifest.json](docs/screenshots/v015-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.14.0 的上一组官方截图与说明保留在该验收记录中。
 
 ## 主要能力
 

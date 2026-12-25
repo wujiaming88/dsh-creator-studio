@@ -1,0 +1,26 @@
+{
+  "version": "0.17.3",
+  "evidenceStage": "official + real-window UI evidence（官方 v0.17.3 包真实窗口 + 自动化）",
+  "capturedOn": "2026-12-25 17:10 Asia/Shanghai（真实 DSH 窗口；原有 Bunny 任务图片预览，不新建模型任务 / 不写 live 数据）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 原始截图 2873×1459；裁后 2453×1459）",
+  "crop": "从 2873×1459 原始截图裁掉左侧 DSH 外部侧栏（x<420）：保留 (420,0,2873,1459) → 2453×1459，不拉伸。图内只含雕龙阁页面及其弹窗遮罩。",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取官方 v0.17.3 包打开 01-cover.png 图片预览弹窗后的状态，并用 read_image 复核裁剪图；图内只含雕龙阁区域与公开合成 Bunny 任务内容，不含 DSH 外部侧栏私人会话名、账号或真实用户内容。",
+  "evidenceNote": "v0.17.3 官方包通过 plugin_manager install_bundle 安装到 desktop profile（application applied / version 0.17.3，无需重启）；profile 依赖指向 .releases/v0.17.3 官方 file tarball，node_modules 为真实目录、版本 0.17.3、无 src/ 且 dist/client.js 含 ButtonLink。之后在真实 DSH 窗口点击侧栏「雕龙阁」，创作页正常显示原有 Bunny 任务（不要让 AI 把你变成审批台｜Bunny 拆解，Agent Harness研究员 / 小红书图文）与 9 个交付文件；点击 01-cover.png 缩略图打开图片预览弹窗。弹窗底部「下载文件」为带边框次级按钮，图标与文字完整、未与右侧主按钮「关闭」重叠或裁切，两按钮同高并排、8px 间距、右边缘与弹窗内边距对齐。live Studio 数据保持 5 bots / 11 skills / 3 channels / 1 main_conversation / 4 completed jobs / 2 approvals / 2 creations，integrity ok、journal_mode wal；lsof 看到当前 studio.db 1 个 fd（78u），旧 v0.17.0 遗留的 4 个 unlinked fd 仍等下次 DSH 重启回收。本轮只读打开既有预览，未创建真实模型任务、未编辑或删除 live 数据。",
+  "screenshots": [
+    {
+      "file": "v0173-artifact-preview-actions.png",
+      "page": "创作 · 交付文件图片预览弹窗",
+      "state": "官方 v0.17.3 包真实窗口：打开原有 Bunny 任务的 01-cover.png 图片预览弹窗；标题 01-cover.png、副标题（任务标题 · 路径 · 1.6 MB）与 7 页封面图完整可见；底部「下载文件」为带文字次级按钮（图标与文字完整可读），与主按钮「关闭」同高并排右对齐，间距 8px，互不重叠。",
+      "fixture": "真实 DSH Desktop 0.3.0-rc.4 / 1920×975 点窗口、官方 v0.17.3 包、用户原有已完成 Bunny 任务（只读打开预览，不新建任务、不写 live Studio 数据）。",
+      "contentReview": "「下载文件」图标与文字完整，未与「关闭」重叠或裁切；「关闭」仍为墨绿主按钮；footer 与弹窗内边距对齐，弹窗内容、遮罩与既有设计一致；裁剪已去除 DSH 外部侧栏，不含账号与私人会话。",
+      "sha256": "7ad5b4087ec4f790a9bc61695fe08dfd6f0c3796cf13410812a85bdfea331594",
+      "width": 2453,
+      "height": 1459,
+      "reviewed": true
+    }
+  ],
+  "officialTag": "v0.17.3",
+  "officialCommit": "3e1752b41acc27ff8ec19c576a6c3f3d86753f2c",
+  "officialSha256": "a947167b825263053a4a2478c32c6874578eadf2e8b61a54629594259cdebb0f",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.17.3/wujiaming88-dsh-creator-studio-0.17.3.tgz"
+}

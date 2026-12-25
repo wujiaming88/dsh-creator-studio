@@ -204,8 +204,8 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 
 ### 文件预览弹窗动作对齐（v0.17.3）
 
-- **底部动作是带文字按钮，不是图标按钮。** 图片 / Markdown / 文本预览弹窗 footer 的「下载文件」链接为 `.cs-btn.cs-artifactPreviewDownload`（次级按钮、`flex: 0 0 auto`），图标 15px、文字与图标间距 7px，与主按钮「关闭」同高（40px）、同圆角（10px），同排在 footer 右侧，间距沿用 `.cs-modalFoot` 的 8px。文字不再压在「关闭」上，窄窗口需要换行时整颗按钮换行而不是裁切。
-- **只服务列表的小图标样式保持原样。** `.cs-artifactDownload` 仍是 30×30 的图标下载链接，只用于交付清单里的图片 / 文件行；带文字的预览 footer 禁止复用它。`v0173` 真实窗口截图记录修复后的图片预览弹窗。
+- **底部动作是带文字按钮，不是图标按钮。** 图片 / Markdown / 文本预览弹窗 footer 的「下载文件」链接由共享 `ButtonLink` 渲染为 `.cs-btn.cs-artifactPreviewDownload`（次级按钮、`flex: 0 0 auto`），图标 15px、文字与图标间距 7px，与主按钮「关闭」同高（40px）、同圆角（10px），同排在 footer 右侧，间距沿用 `.cs-modalFoot` 的 8px。文字不再压在「关闭」上，窄窗口需要换行时整颗按钮换行而不是裁切。
+- **只服务列表的小图标样式保持原样。** `.cs-artifactDownload` 仍是 30×30 的图标下载链接，只用于交付清单里的图片 / 文件行；带文字的预览 footer 禁止复用它。`v0173` 真实窗口截图 [v0173-artifact-preview-actions.png](docs/screenshots/v0173-artifact-preview-actions.png)（manifest [v0173-manifest.json](docs/screenshots/v0173-manifest.json)）记录修复后的图片预览弹窗。
 
 ### 绑定-only Skill 装配（v0.17.2，无新增视觉层）
 

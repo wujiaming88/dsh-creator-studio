@@ -44,7 +44,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 > 上面为官方 v0.16.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v016-manifest.json](docs/screenshots/v016-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.15.0 的 Bot 表单 / Skill 库截图与更早记录保留在该验收记录和各自 manifest 中。
 >
-> v0.17.3 只修复文件预览弹窗底部动作，主页面仍沿用以上 v0.16.0 视觉基线；v0.17.2 / v0.17.1 无界面变化；v0.17.0 不新增页面、组件或样式。官方 v0.17.0 包真实窗口的执行中追加 / 完成态证据见 [docs/screenshots/v017-manifest.json](docs/screenshots/v017-manifest.json)（2 张对话截图）；v0.17.3 的预览弹窗真实窗口证据与运行时回归见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> v0.17.3 只修复文件预览弹窗底部动作，主页面仍沿用以上 v0.16.0 视觉基线；v0.17.2 / v0.17.1 无界面变化；v0.17.0 不新增页面、组件或样式。官方 v0.17.0 包真实窗口的执行中追加 / 完成态证据见 [docs/screenshots/v017-manifest.json](docs/screenshots/v017-manifest.json)（2 张对话截图）；v0.17.3 的预览弹窗真实窗口证据见 [docs/screenshots/v0173-manifest.json](docs/screenshots/v0173-manifest.json)（1 张图），运行时回归见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 

@@ -1,4 +1,4 @@
-import type { ChannelPack, CreationArtifact, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainConversation, MainJob, RoleProfile } from '../shared/types';
+import type { CreationArtifact, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainConversation, MainJob, RoleProfile } from '../shared/types';
 import { MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS, MEMOS_VIEWER_URL } from '../shared/constants';
 import { relativeTime } from './format';
 import { mainChatMessages } from './main-chat';
@@ -78,13 +78,13 @@ function uploadFileName(file: File, index: number): string {
 export function createCreatePages(React: any, core: any, main: any) {
   const { useState, useEffect, useRef, useId, useSyncExternalStore } = React;
   const {
-    Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, Markdown, Drawer, Modal,
+    Icon, Spinner, Badge, Chip, RoleAvatar, Markdown, Drawer, Modal,
     Button, ButtonLink, IconButton, Card, Field, TextInput, TextArea, FileInput,
     SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
   } = core;
   const { MainApprovalList, MainJobList } = main;
 
-  function BriefReview({ creation, channels, runAction, onOpenSession, busy = false }: any) {
+  function BriefReview({ creation, runAction, onOpenSession, busy = false }: any) {
     const brief = creation.brief;
     const [title, setTitle] = useState(brief?.title ?? '');
     const [content, setContent] = useState(brief?.content ?? '');
@@ -120,14 +120,6 @@ export function createCreatePages(React: any, core: any, main: any) {
             <Badge tone="warning">待确认</Badge>
             <RoleAvatar role={{ name: creation.roleName }} />
             <span className="cs-briefRoleName">{creation.roleName}</span>
-            <div className="cs-briefChannels">
-              {creation.channelIds.map((id: string, index: number) => {
-                const channel = channels.find((item: ChannelPack) => item.id === id);
-                return channel
-                  ? <ChannelChip key={id} channel={channel} small />
-                  : <Chip key={id} small>{creation.channelNames[index] ?? '平台'}</Chip>;
-              })}
-            </div>
           </div>
         </div>
 
@@ -932,11 +924,10 @@ export function createCreatePages(React: any, core: any, main: any) {
     const brief = creation.brief;
     if (!brief) return null;
     const pending = !creation.executionSessionId;
-    const platforms = (creation.channelNames ?? []).join('、') || '未指定平台';
     return (
       <Modal
         title={brief.title || '任务书'}
-        subtitle={`任务书 · ${creation.roleName} · ${platforms}`}
+        subtitle={`任务书 · ${creation.roleName}`}
         wide
         onClose={onClose}
         footer={(
@@ -962,7 +953,6 @@ export function createCreatePages(React: any, core: any, main: any) {
     const stage = stageOf(creation);
     const images = ((artifacts ?? []) as CreationArtifact[]).filter(artifact => artifact.kind === 'image');
     const files = ((artifacts ?? []) as CreationArtifact[]).filter(artifact => artifact.kind !== 'image');
-    const platforms = (creation.channelNames ?? []).join('、');
     const listed = artifacts !== undefined;
     const discovered = listed && artifacts.some((artifact: CreationArtifact) => artifact.source === 'discovered');
     return (
@@ -974,7 +964,6 @@ export function createCreatePages(React: any, core: any, main: any) {
               <div className="cs-taskTitle">{title}</div>
               <div className="cs-taskMeta">
                 <span>{creation.roleName}</span>
-                {platforms ? <><span className="cs-taskDot" aria-hidden="true">·</span><span>{platforms}</span></> : null}
                 <span className="cs-taskDot" aria-hidden="true">·</span>
                 <span>{relativeTime(creation.updatedAt)}</span>
               </div>
@@ -1116,7 +1105,6 @@ export function createCreatePages(React: any, core: any, main: any) {
 
   function CreatePage({ snapshot, runAction, onOpenSession, mainChat, dshClient, busy = false, refreshSnapshot }: any) {
     const roles = snapshot.roles as RoleProfile[];
-    const channels = snapshot.channels as ChannelPack[];
     const creations = snapshot.creations as CreationRecord[];
     const savedDraft = (snapshot.creationDraft ?? null) as CreationDraft | null;
     const draftAttachments = (savedDraft?.attachments ?? []) as CreationAttachment[];
@@ -1604,7 +1592,6 @@ export function createCreatePages(React: any, core: any, main: any) {
               <BriefReview
                 key={selectedPending!.id}
                 creation={selectedPending!}
-                channels={channels}
                 runAction={runAction}
                 onOpenSession={onOpenSession}
                 busy={busy}
@@ -1855,7 +1842,7 @@ export function createCreatePages(React: any, core: any, main: any) {
                             <div>
                               <div className="cs-mainItemTitle">{item.brief?.title?.trim() || excerpt(item.idea, 48)}</div>
                               <div className="cs-mainItemSub">
-                                {item.roleName}{item.channelNames.length ? ` · ${item.channelNames.join(' · ')}` : ''} · {relativeTime(item.createdAt)}
+                                {item.roleName} · {relativeTime(item.createdAt)}
                               </div>
                             </div>
                             <Badge tone="warning">任务书</Badge>
@@ -1916,7 +1903,6 @@ export function createCreatePages(React: any, core: any, main: any) {
                             </div>
                             <div className="cs-sessionMeta">
                               <span>{creation.roleName}</span>
-                              <span>{creation.channelNames.join(' · ')}</span>
                               {attachments.length ? (
                                 <span className="cs-sessionAttachmentCount" title={`${attachments.length} 个附件：${attachments.map(item => item.name).join('、')}`}>
                                   <Icon name="paperclip" size={12} />{attachments.length}

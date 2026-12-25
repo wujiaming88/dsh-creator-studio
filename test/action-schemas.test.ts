@@ -26,6 +26,8 @@ describe('Zod action payload boundary', () => {
     expect(cases.length).toBeGreaterThan(35);
     expect(new Set(Object.keys(actionPayloadSchemas))).toEqual(new Set(cases));
     expect(Object.keys(actionPayloadSchemas).some(type => type.startsWith('memory.'))).toBe(false);
+    expect(actionPayloadSchemas).not.toHaveProperty('channel.save');
+    expect(actionPayloadSchemas).not.toHaveProperty('channel.delete');
   });
 
   it('rejects wrong field types with VALIDATION_ERROR before mutating state', async () => {
@@ -51,8 +53,8 @@ describe('Zod action payload boundary', () => {
     expect(saved.result).toMatchObject({ roleId: 'role-ai-product' });
     const cleared = await dispatch(f.engine, 'role.save', { roleId: 'role-ai-product', model: null });
     expect(cleared.snapshot.roles.find(role => role.id === 'role-ai-product')?.model).toBeNull();
-    const draft = await dispatch(f.engine, 'creation.draft.save', { idea: '新想法', roleId: null, channelIds: [] });
-    expect(draft.snapshot.creationDraft).toMatchObject({ idea: '新想法', roleId: null, channelIds: [] });
+    const draft = await dispatch(f.engine, 'creation.draft.save', { idea: '新想法', roleId: null });
+    expect(draft.snapshot.creationDraft).toMatchObject({ idea: '新想法', roleId: null });
   });
 
   it('retains domain validation messages after the shape layer accepts a payload', async () => {

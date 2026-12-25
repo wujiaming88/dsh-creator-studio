@@ -226,7 +226,6 @@ const requiredRuntimeClasses = [
   '.cs-briefReview',
   '.cs-briefTop',
   '.cs-skillLayout',
-  '.cs-channelGrid',
   '.cs-roleGrid',
   '.cs-composerBar',
   '.cs-modelPicker',
@@ -348,11 +347,11 @@ const requiredRuntimeClasses = [
   '.cs-skillDiffRow--del',
 ] as const;
 
-describe('DESIGN.md contract · v0.17.3', () => {
+describe('DESIGN.md contract · v0.18.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.17\.3/);
+    expect(design).toMatch(/version: 0\.18\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -455,7 +454,7 @@ describe('DESIGN.md contract · v0.17.3', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.17.3"');
+    expect(pkg).toContain('"version": "0.18.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -1152,6 +1151,51 @@ describe('DESIGN.md contract · v0.17.3', () => {
     expect(tools).toContain('execution 任务为 running/waiting 时，Host 会把补充要求作为 steer');
     expect(studio).toContain('job.status !== \'running\' && job.status !== \'waiting\'');
     expect(mainBotTests).toContain('steers post-execution requirements into the same execution session');
+  });
+
+  it('v0.18.0 removes Platform as a first-class concept and keeps format presets as optional Skills', async () => {
+    const [types, schemas, actionSchemas, dbSchema, db, studio, seed, prompt, factory, clientTypes, pagesCreate, pagesStudio, kit, styles, readme, agents, design] = await Promise.all([
+      read('src/shared/types.ts'),
+      read('src/shared/schemas.ts'),
+      read('src/shared/action-schemas.ts'),
+      read('src/host/db/schema.ts'),
+      read('src/host/db/studio-db.ts'),
+      read('src/host/studio.ts'),
+      read('src/host/seed.ts'),
+      read('src/host/session-prompt.ts'),
+      read('src/client/factory.tsx'),
+      read('src/client/types.ts'),
+      read('src/client/pages-create.tsx'),
+      read('src/client/pages-studio.tsx'),
+      read('src/client/ui-kit.tsx'),
+      read('src/client/styles.ts'),
+      read('README.md'),
+      read('AGENTS.md'),
+      read('DESIGN.md'),
+    ]);
+    for (const [name, source] of Object.entries({ types, schemas, actionSchemas, dbSchema, db, studio, seed, prompt, factory, clientTypes, pagesCreate, pagesStudio, kit, styles })) {
+      expect(source, `${name} should not retain Platform domain identifiers`).not.toMatch(/ChannelPack|channelIds|channelNames|channel\.save|channel\.delete|PlatformsPage|ChannelChip/);
+    }
+    expect(styles).not.toMatch(/\.cs-channel|\.cs-platformsPage/);
+    expect(factory).toContain("const NAV_ITEMS");
+    expect(factory).toContain("{ key: 'create', label: '创作'");
+    expect(factory).toContain("{ key: 'roles', label: 'Bot'");
+    expect(factory).toContain("{ key: 'skills', label: 'Skill'");
+    expect(factory).not.toContain("key: 'platforms'");
+    expect(clientTypes).not.toContain("'platforms'");
+    expect(db).toContain('export const STUDIO_SCHEMA_VERSION = 3;');
+    expect(dbSchema).not.toContain('channels');
+    expect(studio).not.toMatch(/channel\.save|channel\.delete/);
+    expect(seed).toContain("'xiaohongshu-note-format'");
+    expect(seed).toContain("'x-thread-format'");
+    expect(seed).toContain("'bilibili-video-plan'");
+    expect(seed).not.toContain('builtinChannels');
+    expect(prompt).not.toMatch(/平台|渠道/);
+    expect(readme).toContain('v0.18.0');
+    expect(agents).toContain('## 当前产品（v0.18.0）');
+    expect(design).toContain('v0.18.0');
+    expect(design).toContain('格式 Skill（v0.18.0 取代平台）');
+    expect(design).toContain('全局三个入口：创作、Bot、Skill');
   });
 
   it('v0.17.3 keeps the artifact preview download on a full labeled button footprint', async () => {

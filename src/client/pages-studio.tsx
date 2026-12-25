@@ -1,5 +1,4 @@
 import type {
-  ChannelPack,
   ExecutionCatalog,
   ExecutionEnvironment,
   RoleProfile,
@@ -1130,154 +1129,12 @@ export function createStudioPages(React: any, core: any) {
     );
   }
 
-  function ChannelEditorModal({ channel, onClose, runAction }: any) {
-    const [name, setName] = useState(channel?.name ?? '');
-    const [platform, setPlatform] = useState(channel?.platform ?? '');
-    const [format, setFormat] = useState(channel?.format ?? '');
-    const [context, setContext] = useState(channel?.context ?? '');
-    const [working, setWorking] = useState(false);
-    const editing = Boolean(channel);
-
-    async function submit() {
-      if (working || !name.trim() || !platform.trim() || !format.trim() || !context.trim()) return;
-      setWorking(true);
-      const payload: Record<string, unknown> = { name, platform, format, context };
-      if (editing) payload.id = channel.id;
-      const response = await runAction('channel.save', payload, editing ? '平台规则上下文已更新。' : '平台已创建。');
-      if (response) onClose();
-      else setWorking(false);
-    }
-
-    return (
-      <Modal
-        title={editing ? `编辑平台 · ${channel.name}` : '新建平台'}
-        onClose={onClose}
-        busy={working}
-        onSubmit={submit}
-        wide
-        footer={(
-          <>
-            <Button onClick={onClose} disabled={working}>取消</Button>
-            <Button
-              type="submit"
-              variant="primary"
-              icon="check"
-              iconSize={15}
-              loading={working}
-              loadingLabel="正在保存…"
-              disabled={working || !name.trim() || !platform.trim() || !format.trim() || !context.trim()}
-            >
-              {editing ? '保存' : '创建'}
-            </Button>
-          </>
-        )}
-      >
-        <FormGrid>
-          <Field label="名称">
-            <TextInput value={name} disabled={working} onChange={(event: any) => setName(event.target.value)} aria-label="平台名称" placeholder="例如：小红书图文" />
-          </Field>
-          <Field label="所属平台">
-            <TextInput value={platform} disabled={working} onChange={(event: any) => setPlatform(event.target.value)} aria-label="所属平台" placeholder="例如：小红书" />
-          </Field>
-        </FormGrid>
-        <Field label="形式">
-            <TextInput value={format} disabled={working} onChange={(event: any) => setFormat(event.target.value)} aria-label="产物形态" placeholder="例如：图文笔记、短帖串、视频脚本" />
-        </Field>
-        <Field label="说明">
-          <TextArea
-            className="cs-channelContextInput"
-            value={context}
-            disabled={working}
-            onChange={(event: any) => setContext(event.target.value)}
-            aria-label="平台规则上下文"
-            placeholder="描述读者、表达方式与交付要求"
-            style={{ minHeight: 190 }}
-          />
-        </Field>
-      </Modal>
-    );
-  }
-
-  function PlatformsPage({ snapshot, runAction, busy = false }: any) {
-    const channels = (snapshot.channels ?? []) as ChannelPack[];
-    const [editingChannel, setEditingChannel] = useState(undefined as ChannelPack | null | undefined);
-
-    return (
-      <div className="cs-page cs-platformsPage">
-        <PageHeading
-          title="平台"
-          description="记下每个平台的读者、语气与交付习惯。"
-          actions={(
-            <Button
-              variant="primary"
-              icon="plus"
-              iconSize={16}
-              onClick={() => setEditingChannel(null)}
-              disabled={!runAction || busy}
-              aria-label="新建平台"
-            >
-              新建平台
-            </Button>
-          )}
-        />
-        <section className="cs-capSection" aria-label="平台列表">
-          {channels.length ? (
-            <div className="cs-channelGrid">
-              {channels.map(channel => {
-                const canDelete = channels.length > 1 && Boolean(runAction) && !busy;
-                return (
-                  <Card className="cs-channelCard" key={channel.id} style={{ '--cs-tone': channel.color } as any}>
-                    <div className="cs-channelTop cs-channelTop--compact">
-                      <span className="cs-channelRuleDot" />
-                      <h3 className="cs-channelName">{channel.name}</h3>
-                      <span className="cs-channelFormat">{channel.platform} · {channel.format}</span>
-                      <div className="cs-channelActions">
-                        <IconButton
-                          icon="edit"
-                          label={`编辑平台 ${channel.name}`}
-                          title="编辑平台"
-                          onClick={() => setEditingChannel(channel)}
-                          disabled={!runAction || busy}
-                        />
-                        <IconButton
-                          icon="trash"
-                          label={`删除平台 ${channel.name}`}
-                          title={channels.length <= 1 ? '至少保留一个平台' : '删除平台'}
-                          tone="danger"
-                          onClick={async () => { await runAction('channel.delete', { channelId: channel.id }, '平台已删除。'); }}
-                          disabled={!canDelete}
-                        />
-                      </div>
-                    </div>
-                    <p className="cs-channelContext" title={channel.context}>{channel.context}</p>
-                  </Card>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState title="还没有平台" />
-          )}
-        </section>
-        {editingChannel !== undefined ? (
-          <ChannelEditorModal
-            key={editingChannel?.id ?? 'new-channel'}
-            channel={editingChannel}
-            onClose={() => setEditingChannel(undefined)}
-            runAction={runAction}
-          />
-        ) : null}
-      </div>
-    );
-  }
-
   return {
     RolesPage,
     SkillsPage,
-    PlatformsPage,
     RoleEditorModal,
     SkillUploadModal,
     SkillCompareModal,
-    ChannelEditorModal,
     ConfirmDialog,
   };
 }

@@ -16,7 +16,7 @@ const digest = 'a'.repeat(64);
 function approval(over: Partial<MainApproval> = {}): MainApproval {
   return {
     id: 'approval_1', kind: 'execute', status: 'pending', title: '开始创作《上下文工程》',
-    detail: 'Bot：大模型研究 · 平台：小红书图文', contentDigest: digest, createdAt: '2026-03-03T08:00:00.000Z',
+    detail: 'Bot：大模型研究', contentDigest: digest, createdAt: '2026-03-03T08:00:00.000Z',
     jobId: 'job_brief', creationId: 'creation_1', mainSessionId: 'main-session', ...over,
   };
 }
@@ -265,11 +265,10 @@ describe('CreatePage composer-centric workspace', () => {
     expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
   });
 
-  it('falls back to the idea and omits channel separators when a pending brief is blank', () => {
+  it('falls back to the idea when a pending brief title is blank', () => {
     const snapshot = mainSnapshot();
     addCreation(snapshot, {
       id: 'creation_blank', idea: '只有灵感还空着', brief: uiBrief({ title: '   ', content: '正文' }),
-      channelIds: [], channelNames: [],
     });
     setup(snapshot);
     openWorkbench('待确认');

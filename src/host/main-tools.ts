@@ -68,14 +68,13 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
   const actionTools: any[] = [
     actionTool({
       name: MAIN_TASK_START_TOOL_NAME,
-      description: '由雕龙阁主 Bot 调用：为用户的创作想法选择一个领域 Bot 与一个或多个平台，启动真实的 DSH 任务书工作会话并创建主 Bot 任务。只创建任务书会话，不提交任务书、不启动执行；调用前先读 snapshot。缺 Bot / 平台时先用 DSH 原生 ask_user_question 弹窗让用户选择；意图已经明确时直接派发，不要每条消息都问。用户随对话附了文件时，默认自动继承当前待用附件；明确不用时传 attachmentIds: []。',
+      description: '由雕龙阁主 Bot 调用：为用户的创作想法选择一个领域 Bot，启动真实的 DSH 任务书工作会话并创建主 Bot 任务。只创建任务书会话，不提交任务书、不启动执行；调用前先读 snapshot。缺 Bot 时先用 DSH 原生 ask_user_question 弹窗让用户选择；意图已经明确时直接派发，不要每条消息都问。用户随对话附了文件时，默认自动继承当前待用附件；明确不用时传 attachmentIds: []。',
       properties: {
         idea: { type: 'string', description: '用户的完整创作想法或需求。' },
         roleId: { type: 'string', description: '执行这个任务的领域 Bot id（来自 snapshot 的 roles）。' },
-        channelIds: { type: 'array', items: { type: 'string' }, minItems: 1, description: '目标平台 id 列表（来自 snapshot 的 channels）。' },
         attachmentIds: { type: 'array', items: { type: 'string' }, description: '可选的附件 id 列表，来自 snapshot.pendingAttachments。省略时继承全部待用附件；不需要附件时传 []。' },
       },
-      required: ['idea', 'roleId', 'channelIds'],
+      required: ['idea', 'roleId'],
       action: 'main.task.start',
       render: (_args, value) => `已派发任务书工作会话：作业 jobId=${value?.jobId}，creationId=${value?.creationId}，workerSessionId=${value?.sessionId}。请向用户说明已交给对应领域 Bot 起草任务书；保存后还需要用户在页面确认才会执行。`,
     }),
@@ -155,7 +154,7 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
 
   const snapshotTool: any = {
     name: MAIN_SNAPSHOT_TOOL_NAME,
-    description: '由雕龙阁主 Bot 调用：读取最新的 Bot、平台、Skill 目录、任务、待确认卡与当前待用附件。开始新话题或处理任务前先调用；任务和确认状态以这里返回为准。',
+    description: '由雕龙阁主 Bot 调用：读取最新的 Bot、Skill 目录、任务、待确认卡与当前待用附件。开始新话题或处理任务前先调用；任务和确认状态以这里返回为准。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       schema: { type: 'object', additionalProperties: true },
@@ -194,7 +193,6 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
             }
           : null,
         roles: snapshot.roles.map(role => ({ id: role.id, name: role.name, description: role.description })),
-        channels: snapshot.channels.map(channel => ({ id: channel.id, name: channel.name, platform: channel.platform, format: channel.format })),
         skills: snapshot.skills.map(skill => {
           const stable = skill.versions.find(version => version.version === skill.stableVersion);
           return {

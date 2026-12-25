@@ -24,7 +24,7 @@ export function createSkillSaveTool(engine: Pick<StudioEngine, 'dispatch'>): any
         skillId: { type: 'string', description: '正在迭代的已有 Skill id；新建时不要传。' },
         slug: { type: 'string', description: '新建必填：Skill 文件夹名，也是 SKILL.md frontmatter 的 name。仅小写 a-z、0-9 与单个连字符，1-64 字符；创建后不可修改。' },
         name: { type: 'string', description: '新建必填：Studio 里显示的人类可读名称（简短、可用中文）；它不是标准 frontmatter 的 name。迭代时可选。' },
-        category: { type: 'string', description: '分类，例如：核实、写作、渠道、审稿、自定义。新建缺省为自定义。' },
+        category: { type: 'string', description: '分类，例如：核实、写作、格式、审稿、自定义。新建缺省为自定义。' },
         files: {
           type: 'array',
           description: '完整 Skill 文件夹的 UTF-8 文本快照。必须包含根 SKILL.md（YAML frontmatter + Markdown 正文）以及所有要保留的可选文件；每次保存都要传完整数组。',

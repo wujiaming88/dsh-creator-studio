@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { builtinChannels, builtinRoles, builtinSkills } from '../src/host/seed';
+import { builtinRoles, builtinSkills } from '../src/host/seed';
 import { builtinGenerationSkills } from '../src/host/generation-skills';
 import { makeSkillFolder } from '../src/host/skill-folder';
 import {
@@ -11,55 +11,57 @@ import { BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME, SKILL_SAVE_TOOL_NAM
 const now = '2026-03-03T08:00:00.000Z';
 
 describe('session prompt context builders', () => {
-  it('includes the idea, role description/setting, stable Skills and chosen channels in the brief prompt', () => {
+  it('includes the idea, role description/setting and stable Skills in the brief prompt', () => {
     const role = builtinRoles(now)[0];
     const skills = builtinSkills(now);
-    const channels = builtinChannels(now);
-    const prompt = buildBriefPrompt({ idea: '  一个研究问题  ', role, skills, channels: [channels[0]] });
+    const prompt = buildBriefPrompt({ idea: '  一个研究问题  ', role, skills });
     expect(prompt.startsWith('我的创作想法、背景、诉求与方向如下：\n一个研究问题')).toBe(true);
     expect(prompt).toContain('## 领域 Bot：大模型研究');
     expect(prompt).toContain(role.description);
     expect(prompt).toContain(role.instructions);
     expect(prompt).toContain('### 来源核查');
     expect(prompt).toContain('### 小红书语感');
-    expect(prompt).toContain('小红书图文');
+    expect(prompt).toContain('### 小红书图文格式');
+    expect(prompt).toContain('### X thread 格式');
+    expect(prompt).not.toContain('## 本次指定的交付平台');
+    expect(prompt).not.toContain('平台规则');
     expect(prompt).toContain(BRIEF_SAVE_TOOL_NAME);
     expect(prompt).toContain('不要自行启动执行会话');
     expect(buildBriefSystemPrompt()).toContain(BRIEF_SAVE_TOOL_NAME);
     expect(buildBriefSystemPrompt()).toContain('任务书需要回到雕龙阁确认');
   });
 
-  it('degrades gracefully when descriptions are empty, no Skills/channels are bound, or stable content is missing', () => {
+  it('degrades gracefully when descriptions are empty, no Skills are bound, or stable content is missing', () => {
     const role = { ...builtinRoles(now)[0], description: '   ', instructions: '  ' };
     const skill = {
       ...builtinSkills(now)[0],
       stableVersion: 999,
       draftFiles: makeSkillFolder('source-check', '用于测试；在测试场景使用。', '# 草稿正文\n\n草稿正文。'),
     };
-    const note = builtinChannels(now)[0];
-    const brief = buildBriefPrompt({ idea: '想法', role, skills: [skill], channels: [] });
+    const brief = buildBriefPrompt({ idea: '想法', role, skills: [skill] });
     expect(brief).toContain('## 领域 Bot：大模型研究\n\n## 已绑定的 Skill（stable）');
     expect(brief).toContain('### 来源核查\n（这个 Skill 当前没有正文。）');
-    expect(brief).toMatch(/## 本次指定的交付平台\s+## 你的任务/);
-    const emptySkills = buildBriefPrompt({ idea: '想法', role, skills: [], channels: [note] });
+    expect(brief).toContain('## 你的任务：写一份精炼、可执行的任务书');
+    expect(brief).not.toContain('交付平台');
+    const emptySkills = buildBriefPrompt({ idea: '想法', role, skills: [] });
     expect(emptySkills).toContain('（本次没有绑定 Skill。）');
-    const noDescription = buildBriefPrompt({ idea: 'x', role: { ...role, description: '', instructions: '你是协作 Bot。' }, skills: [], channels: [note] });
+    const noDescription = buildBriefPrompt({ idea: 'x', role: { ...role, description: '', instructions: '你是协作 Bot。' }, skills: [] });
     expect(noDescription).toContain('## 领域 Bot：大模型研究\n\n你是协作 Bot。');
-    const execution = buildExecutionFallbackPrompt({ idea: '原始想法', role, skills: [skill], channels: [note], brief: { title: ' 任务书标题 ', content: ' 任务书正文 ' } });
+    const execution = buildExecutionFallbackPrompt({ idea: '原始想法', role, skills: [skill], brief: { title: ' 任务书标题 ', content: ' 任务书正文 ' } });
     expect(execution).toContain('### 任务书标题\n任务书正文');
     expect(execution).toContain('## 我最初的想法与背景');
-    expect(execution).toContain('## 本次要交付的平台');
+    expect(execution).not.toContain('## 本次要交付的平台');
     expect(execution).toContain('这个 Skill 当前没有正文');
     expect(execution).toContain('## 领域 Bot：大模型研究');
     expect(execution).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-    const executionEmpty = buildExecutionFallbackPrompt({ idea: '  ', role, skills: [], channels: [], brief: { title: 't', content: 'c' } });
+    const executionEmpty = buildExecutionFallbackPrompt({ idea: '  ', role, skills: [], brief: { title: 't', content: 'c' } });
     expect(executionEmpty).toContain('（本次没有绑定 Skill。）');
     expect(executionEmpty).toContain('### t\nc');
   });
 
   it('asks for a sharp, compact brief instead of a nine-section fill-in template', () => {
     const role = builtinRoles(now)[0];
-    const prompt = buildBriefPrompt({ idea: '  一个值得写清的观点  ', role, skills: [], channels: [builtinChannels(now)[0]] });
+    const prompt = buildBriefPrompt({ idea: '  一个值得写清的观点  ', role, skills: [] });
     const system = buildBriefSystemPrompt();
     // 旧版“任务书至少写清楚”的 9 项固定目录会让真实输出机械展开九节；新提示要求按任务组织、先立核心判断。
     expect(prompt).not.toContain('任务书至少写清楚');
@@ -87,7 +89,6 @@ describe('session prompt context builders', () => {
       idea: '一个值得写清的观点',
       role,
       skills,
-      channels: [builtinChannels(now)[0]],
     };
     const brief = buildBriefPrompt(context, { nativeSkills: true });
     expect(brief).toContain('## 已绑定的 Skill（DSH 原生）');
@@ -137,7 +138,7 @@ describe('session prompt context builders', () => {
   it('names only the bound generation Skills in the brief prompt and keeps API details out of the brief', () => {
     const image = builtinGenerationSkills(now).find(skill => skill.slug === 'image-generation')!;
     const prompt = buildBriefPrompt({
-      idea: '做一张带产品截图的封面', role: builtinRoles(now)[0], skills: [image], channels: [builtinChannels(now)[0]],
+      idea: '做一张带产品截图的封面', role: builtinRoles(now)[0], skills: [image],
     }, { nativeSkills: true });
     expect(prompt).toContain('### 生成类 Skill 的使用方式');
     expect(prompt).toContain('本次已绑定的生成 Skill：`image-generation`（图像生成）。');
@@ -151,7 +152,7 @@ describe('session prompt context builders', () => {
     expect(buildBriefSystemPrompt()).toContain('只点名本次实际绑定的对应 Skill');
 
     const withoutGeneration = buildBriefPrompt({
-      idea: '只写一篇文字稿', role: builtinRoles(now)[0], skills: builtinSkills(now), channels: [builtinChannels(now)[0]],
+      idea: '只写一篇文字稿', role: builtinRoles(now)[0], skills: builtinSkills(now),
     });
     expect(withoutGeneration).not.toContain('生成类 Skill 的使用方式');
     expect(withoutGeneration).not.toContain('image-generation');

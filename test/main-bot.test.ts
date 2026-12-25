@@ -59,7 +59,6 @@ async function startTask(engine: StudioEngine, mainSessionId: string) {
     mainSessionId,
     idea: '写一篇关于上下文工程的文章，面向工程团队。',
     roleId: 'role-llm-research',
-    channelIds: ['xiaohongshu'],
   });
 }
 
@@ -156,7 +155,7 @@ describe('main Bot lifecycle', () => {
   it('rejects calls from any session other than the current main Bot', async () => {
     const f = await fixture();
     const mainSessionId = await startMain(f.engine);
-    const forbidden = { mainSessionId: 'some-worker-session', idea: 'x', roleId: 'role-llm-research', channelIds: ['xiaohongshu'] };
+    const forbidden = { mainSessionId: 'some-worker-session', idea: 'x', roleId: 'role-llm-research' };
     await expect(resultOf(f.engine, 'main.task.start', forbidden)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(resultOf(f.engine, 'main.skill.start', { mainSessionId: 'not-main', request: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(resultOf(f.engine, 'main.request.publish', { mainSessionId: 'not-main', skillId: 's' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -319,10 +318,8 @@ describe('content task closed loop', () => {
   it('rejects malformed task requests without creating a job', async () => {
     const f = await fixture();
     const mainSessionId = await startMain(f.engine);
-    await expect(resultOf(f.engine, 'main.task.start', { mainSessionId, idea: '', roleId: 'role-llm-research', channelIds: ['xiaohongshu'] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'main.task.start', { mainSessionId, idea: 'x', roleId: 'missing', channelIds: ['xiaohongshu'] })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(resultOf(f.engine, 'main.task.start', { mainSessionId, idea: 'x', roleId: 'role-llm-research', channelIds: [] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'main.task.start', { mainSessionId, idea: 'x', roleId: 'role-llm-research', channelIds: ['missing'] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'main.task.start', { mainSessionId, idea: '', roleId: 'role-llm-research' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'main.task.start', { mainSessionId, idea: 'x', roleId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(resultOf(f.engine, 'main.task.revise', { mainSessionId, creationId: 'missing', message: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect((await snapshot(f.engine)).jobs).toHaveLength(0);
     expect((await snapshot(f.engine)).creations).toHaveLength(0);
@@ -487,7 +484,7 @@ describe('main Bot error paths and maintenance', () => {
     const f = await fixture();
     const mainSessionId = await startMain(f.engine);
     const manual = await resultOf(f.engine, 'creation.start', {
-      idea: '手动画的想法', roleId: 'role-llm-research', channelIds: ['xiaohongshu'],
+      idea: '手动画的想法', roleId: 'role-llm-research',
     });
     await expect(resultOf(f.engine, 'main.task.revise', { mainSessionId, creationId: manual.creationId, message: '改' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 

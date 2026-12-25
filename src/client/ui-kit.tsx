@@ -170,7 +170,7 @@ export function createUiKit(React: any) {
     return <span className={`cs-badge cs-badge--${tone}`}>{children}</span>;
   }
 
-  /** 静态胶囊标签；带平台色点时用 tone + dot，区别于可点击的 toggle。 */
+  /** 静态胶囊标签；带色点时用 tone + dot，区别于可点击的 toggle。 */
   function Chip({ tone, small = false, dot = false, className, children, ...rest }: any) {
     return (
       <span
@@ -182,10 +182,6 @@ export function createUiKit(React: any) {
         {children}
       </span>
     );
-  }
-
-  function ChannelChip({ channel, small = false }: any) {
-    return <Chip small={small} tone={channel.color} dot>{channel.name}</Chip>;
   }
 
   function RoleAvatar({ role, size = 'sm' }: any) {
@@ -276,7 +272,7 @@ export function createUiKit(React: any) {
   /**
    * 多选下拉：一个 trigger + role=listbox 的选项列表。保留多选能力但不再
    * 在 composer 上占用一排胶囊；Esc 关闭并把焦点还给 trigger，外部 pointerdown
-   * 关闭。平台选择等可选项使用；单选仍用原生 Select。
+   * 关闭。多选可选项使用；单选仍用原生 Select。
    */
   function MultiSelect({ ariaLabel, value = [], onChange, options = [], placeholder = '由主 Bot 选择', disabled = false, className }: any) {
     const [open, setOpen] = useState(false);
@@ -343,7 +339,7 @@ export function createUiKit(React: any) {
                   onClick={() => toggle(option.value)}
                 >
                   <span className="cs-multiSelectCheck" aria-hidden="true">{active ? <Icon name="check" size={13} /> : null}</span>
-                  {option.color ? <span className="cs-channelDot" style={{ '--cs-tone': option.color } as any} aria-hidden="true" /> : null}
+                  {option.color ? <span className="cs-optionDot" style={{ '--cs-tone': option.color } as any} aria-hidden="true" /> : null}
                   <span className="cs-multiSelectLabel">{option.label}</span>
                 </button>
               );
@@ -745,7 +741,6 @@ export function createUiKit(React: any) {
     Card,
     Badge,
     Chip,
-    ChannelChip,
     RoleAvatar,
     Switch,
     PageHeading,

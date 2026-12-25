@@ -1,4 +1,4 @@
-import type { ChannelPack, RoleProfile, Skill, SkillFile, StudioData } from '../shared/types';
+import type { RoleProfile, Skill, SkillFile, StudioData } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 import { makeSkillFolder } from './skill-folder';
 import { builtinGenerationSkills } from './generation-skills';
@@ -15,55 +15,56 @@ const ALL_SKILLS = [
   'skill-video-outline',
 ];
 
-export function builtinChannels(now = ''): ChannelPack[] {
-  return [
-    {
-      id: 'xiaohongshu',
-      name: '小红书图文',
-      platform: '小红书',
-      format: '图文笔记',
-      color: '#F25F7A',
-      context: [
-        '平台小红书，产物是一篇图文笔记。',
-        '读者通常在刷信息流时快速判断一篇笔记是否值得收藏，所以标题要具体、有画面感，第一段就让读者知道读完能带走什么。',
-        '正文保留一个清晰判断，用场景、方法、例子推进，每两三行给一次呼吸位；结尾用一个可以回答的问题收住。',
-        '语气像一次真诚分享，不要写成把长文切碎的摘要。使用自然的话题标签帮助兴趣分发，不要堆砌无关热词。',
-      ].join(ENTER),
-      revision: 1,
-      updatedAt: now,
-    },
-    {
-      id: 'x',
-      name: 'X thread',
-      platform: 'X',
-      format: '短帖串',
-      color: '#4F6BED',
-      context: [
-        '平台 X，产物是一串可以连续阅读的短帖。',
-        '观点先行，每条只承担一个判断，让读者只读前两条也能抓到核心；语气直接、短句有节奏，保留个人视角。',
-        '需要展开时用串帖，不要把长文整段粘过来，也不要把其他平台的互动话术照搬。',
-        '可以把最值得传播的那句判断放在开头，并根据内容决定是否带一个相关话题标签。',
-      ].join(ENTER),
-      revision: 1,
-      updatedAt: now,
-    },
-    {
-      id: 'bilibili',
-      name: 'B 站视频策划',
-      platform: '哔哩哔哩',
-      format: '视频脚本',
-      color: '#0EA5A4',
-      context: [
-        '平台哔哩哔哩，产物是一份视频策划或口播脚本。',
-        '开头先抛出反常识判断或明确承诺，中段按问题分节推进，每节都让观众获得新信息，结尾落到一个可以马上尝试的行动。',
-        '语言要口语化、有镜头感，适合念出来；B 站观众能接受更完整的背景和论证，但不要平铺直叙或堆砌形容词。',
-        '标题和封面文案要让人一眼知道这期解决什么问题，话题标签按内容需要添加。',
-      ].join(ENTER),
-      revision: 1,
-      updatedAt: now,
-    },
-  ];
-}
+const XIAOHONGSHU_NOTE_FORMAT_BODY = [
+  '# 小红书图文格式',
+  '',
+  '目标：把内容做成一篇值得收藏的小红书图文笔记。',
+  '',
+  '## 读者与标题',
+  '- 读者通常在刷信息流时快速判断一篇笔记是否值得收藏。',
+  '- 标题要具体、有画面感；第一段就让读者知道读完能带走什么。',
+  '',
+  '## 正文结构',
+  '- 保留一个清晰判断，用场景、方法、例子推进。',
+  '- 每两三行给一次呼吸位；结尾用一个可以回答的问题收住。',
+  '',
+  '## 语气与标签',
+  '- 语气像一次真诚分享，不要写成把长文切碎的摘要。',
+  '- 使用自然的话题标签帮助兴趣分发，不要堆砌无关热词。',
+].join(ENTER);
+
+const X_THREAD_FORMAT_BODY = [
+  '# X thread 格式',
+  '',
+  '目标：把观点写成可以连续阅读的 X 短帖串。',
+  '',
+  '## 结构',
+  '- 观点先行，每条只承担一个判断，让读者只读前两条也能抓到核心。',
+  '- 需要展开时用串帖，不要把长文整段粘过来，也不要把其他平台的互动话术照搬。',
+  '- 把最值得传播的那句判断放在开头，并根据内容决定是否带一个相关话题标签。',
+  '',
+  '## 表达',
+  '- 语气直接、短句有节奏，保留个人视角。',
+  '- 每条都让读者有理由滑到下一条，不在单条里挤进多个结论。',
+].join(ENTER);
+
+const BILIBILI_VIDEO_PLAN_BODY = [
+  '# B 站视频策划',
+  '',
+  '目标：把选题写成一份可执行的视频策划或口播脚本。',
+  '',
+  '## 开头与中段',
+  '- 开头先抛出反常识判断或明确承诺。',
+  '- 中段按问题分节推进，每节都让观众获得新信息。',
+  '',
+  '## 口播与收尾',
+  '- 语言口语化、有镜头感，适合念出来；可以补充更完整的背景和论证，但不要平铺直叙或堆砌形容词。',
+  '- 结尾落到一个可以马上尝试的行动。',
+  '',
+  '## 包装',
+  '- 标题和封面文案要让人一眼知道这期解决什么问题。',
+  '- 话题标签按内容需要添加。',
+].join(ENTER);
 
 function versionedSkill(
   id: string,
@@ -168,7 +169,7 @@ export function builtinSkills(now: string): Skill[] {
       'xiaohongshu-voice',
       '小红书语感',
       '让图文笔记像一次真诚分享，而不是把长文切碎；在把观点改写成小红书图文语气时使用。',
-      '渠道',
+      '写作',
       'book',
       '#F25F7A',
       ['# 小红书语感', '', '- 标题写具体收获，不写空泛口号。', '- 第一段告诉读者「读完能带走什么」。', '- 每 2–3 行留一个呼吸位，结尾给一个可回答的问题。'].join(ENTER),
@@ -180,6 +181,42 @@ export function builtinSkills(now: string): Skill[] {
         '- 先用一句真实观察开场，再进入方法。',
         '- 每 2–3 行留一个呼吸位，结尾给一个可回答的问题。',
       ].join(ENTER),
+      now,
+    ),
+    versionedSkill(
+      'skill-xhs-format',
+      'xiaohongshu-note-format',
+      '小红书图文格式',
+      '把内容写成小红书图文笔记：标题具体有画面感，正文保留一个清晰判断并用场景与例子推进，结尾留一个可回答的问题；在适配小红书图文时使用。',
+      '格式',
+      'book',
+      '#F25F7A',
+      XIAOHONGSHU_NOTE_FORMAT_BODY,
+      XIAOHONGSHU_NOTE_FORMAT_BODY,
+      now,
+    ),
+    versionedSkill(
+      'skill-x-format',
+      'x-thread-format',
+      'X thread 格式',
+      '把观点写成可连续阅读的 X 短帖串：观点先行、每条一个判断、短句有节奏；在适配 X thread 时使用。',
+      '格式',
+      'pen',
+      '#4F6BED',
+      X_THREAD_FORMAT_BODY,
+      X_THREAD_FORMAT_BODY,
+      now,
+    ),
+    versionedSkill(
+      'skill-bilibili-plan',
+      'bilibili-video-plan',
+      'B 站视频策划',
+      '把选题写成 B 站视频策划或口播脚本：开头抛出明确判断或承诺，中段分节给新信息，语言口语化、有镜头感；在适配 B 站视频时使用。',
+      '格式',
+      'video',
+      '#0EA5A4',
+      BILIBILI_VIDEO_PLAN_BODY,
+      BILIBILI_VIDEO_PLAN_BODY,
       now,
     ),
     versionedSkill(
@@ -196,7 +233,7 @@ export function builtinSkills(now: string): Skill[] {
         '## 硬问题',
         '- 核心判断缺失，或通篇只有信息堆叠。',
         '- 关键事实没有来源，推论被写成事实。',
-        '- 渠道稿没有按渠道上下文重写，只做删减或复制。',
+        '- 成稿没有按目标读者与绑定 Skill 的交付规范重写，只做删减或复制。',
         '- 标题承诺与正文内容不一致。',
         '',
         '## 建议',
@@ -212,7 +249,7 @@ export function builtinSkills(now: string): Skill[] {
         '## 硬问题',
         '- 核心判断缺失，或通篇只有信息堆叠。',
         '- 关键事实没有来源，推论被写成事实。',
-        '- 渠道稿没有按渠道上下文重写，只做删减或复制。',
+        '- 成稿没有按目标读者与绑定 Skill 的交付规范重写，只做删减或复制。',
         '- 标题承诺与正文内容不一致。',
         '',
         '## 建议',
@@ -230,7 +267,7 @@ export function builtinSkills(now: string): Skill[] {
           '',
           '- 核心判断是否可复述？',
           '- 关键事实是否有来源？',
-          '- 渠道稿是否真的按该渠道重写？',
+          '- 成稿是否真的按目标读者与绑定 Skill 的交付规范重写？',
           '- 标题承诺是否被正文兑现？',
         ].join(ENTER),
       }],
@@ -335,7 +372,6 @@ export function createSeedData(now: string, _makeId?: IdFactory): StudioData {
   return {
     roles: builtinRoles(now),
     skills: [...builtinSkills(now), ...builtinGenerationSkills(now)],
-    channels: builtinChannels(now),
     creations: [],
     mainConversations: [],
     activeMainConversationId: null,

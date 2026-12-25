@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionRequestSchema,
-  channelPackSchema,
   creationAttachmentSchema,
   creationDraftSchema,
   creationFileRefSchema,
@@ -68,16 +67,6 @@ const executionEnvironment = {
   defaultAgentId: null,
 };
 const executionCatalog = { defaultEnvironmentId: 'dsh', environments: [executionEnvironment] };
-const channelPack = {
-  id: 'xiaohongshu',
-  name: '小红书图文',
-  platform: '小红书',
-  format: '图文笔记',
-  color: '#F25F7A',
-  context: '平台上下文',
-  revision: 1,
-  updatedAt: NOW,
-};
 const imageRef = { attachmentId: 'att-image', mediaType: 'image/png', bytes: 1234, width: 800, height: 600 };
 const fileRef = { attachmentId: 'att-file', name: 'notes.pdf', bytes: 4321 };
 const imageAttachment = {
@@ -101,7 +90,6 @@ const fileAttachment = {
 const creationDraft = {
   idea: '写一篇关于冬日阅读的笔记',
   roleId: null,
-  channelIds: [],
   attachments: [],
   createdAt: NOW,
   updatedAt: NOW,
@@ -113,8 +101,6 @@ const creationRecord = {
   idea: '写一篇关于冬日阅读的笔记',
   roleId: 'role-1',
   roleName: '测试 Bot',
-  channelIds: ['xiaohongshu'],
-  channelNames: ['小红书图文'],
   attachments: [],
   briefSessionId: 'session-brief',
   briefAgentPreset: null,
@@ -155,7 +141,6 @@ const mainConversation = {
 const minimalStudioData = {
   roles: [],
   skills: [],
-  channels: [],
   creations: [],
   mainConversations: [],
   activeMainConversationId: null,
@@ -166,7 +151,6 @@ const minimalStudioData = {
 const fullStudioData = {
   roles: [roleProfile],
   skills: [skill],
-  channels: [channelPack],
   creations: [creationRecord],
   mainConversations: [mainConversation],
   activeMainConversationId: 'conversation-1',
@@ -187,7 +171,6 @@ const minimalCases: Array<[string, LooseSchema, unknown]> = [
   ['executionAgentSchema', executionAgentSchema, executionAgent],
   ['executionEnvironmentSchema', executionEnvironmentSchema, executionEnvironment],
   ['executionCatalogSchema', executionCatalogSchema, executionCatalog],
-  ['channelPackSchema', channelPackSchema, channelPack],
   ['creationImageRefSchema', creationImageRefSchema, imageRef],
   ['creationFileRefSchema', creationFileRefSchema, fileRef],
   ['creationAttachmentSchema', creationAttachmentSchema, imageAttachment],
@@ -276,13 +259,7 @@ describe('Bot / 执行环境 schema', () => {
   });
 });
 
-describe('平台 / 创作 schema', () => {
-  it('channelPackSchema 要求可选的平台字段类型正确', () => {
-    expect(channelPackSchema.safeParse({ ...channelPack, revision: '1' }).success).toBe(false);
-    expect(channelPackSchema.safeParse({ ...channelPack, context: null }).success).toBe(false);
-    expect(channelPackSchema.safeParse({ ...channelPack, id: undefined }).success).toBe(false);
-  });
-
+describe('创作 schema', () => {
   it('creationImageRefSchema 仅允许四种图片媒体类型', () => {
     for (const mediaType of ['image/png', 'image/jpeg', 'image/webp', 'image/gif']) {
       expect(creationImageRefSchema.safeParse({ ...imageRef, mediaType }).success, mediaType).toBe(true);
@@ -322,13 +299,11 @@ describe('平台 / 创作 schema', () => {
     const withAttachments = {
       ...creationDraft,
       roleId: 'role-1',
-      channelIds: ['xiaohongshu'],
       attachments: [imageAttachment, fileAttachment],
     };
     expect(creationDraftSchema.safeParse(withAttachments).success).toBe(true);
     expect(creationDraftSchema.safeParse({ ...creationDraft, roleId: undefined }).success).toBe(false);
     expect(creationDraftSchema.safeParse({ ...creationDraft, roleId: 1 }).success).toBe(false);
-    expect(creationDraftSchema.safeParse({ ...creationDraft, channelIds: [1] }).success).toBe(false);
     expect(creationDraftSchema.safeParse({ ...creationDraft, attachments: [{ ...fileAttachment, file: undefined }] }).success).toBe(false);
   });
 
@@ -517,7 +492,7 @@ describe('StudioData 与动作边界', () => {
   });
 
   it('studioDataSchema 要求全部终态字段', () => {
-    for (const key of ['roles', 'skills', 'channels', 'creations', 'mainConversations', 'activeMainConversationId', 'jobs', 'approvals', 'creationDraft']) {
+    for (const key of ['roles', 'skills', 'creations', 'mainConversations', 'activeMainConversationId', 'jobs', 'approvals', 'creationDraft']) {
       const rest: Record<string, unknown> = { ...minimalStudioData };
       delete rest[key];
       expect(studioDataSchema.safeParse(rest).success, `缺少 ${key}`).toBe(false);
@@ -560,7 +535,7 @@ describe('StudioData 与动作边界', () => {
       unknownTop: 'drop',
       roles: [{ ...roleProfile, unknownRole: 'drop' }],
       skills: [{ ...skill, unknownSkill: 'drop' }],
-      channels: [{ ...channelPack, unknownChannel: 'drop' }],
+      channels: [{ id: 'legacy-channel', name: '旧平台' }],
       creations: [{ ...creationRecord, unknownCreation: 'drop' }],
       mainConversations: [{ ...mainConversation, unknownMainBot: 'drop' }],
       jobs: [{ ...mainJob, compare: { winner: 'A' }, unknownJob: 'drop' }],
@@ -577,7 +552,7 @@ describe('StudioData 与动作边界', () => {
     expect(parsed).not.toHaveProperty('unknownTop');
     expect(parsed.roles[0]).not.toHaveProperty('unknownRole');
     expect(parsed.skills[0]).not.toHaveProperty('unknownSkill');
-    expect(parsed.channels[0]).not.toHaveProperty('unknownChannel');
+    expect(parsed).not.toHaveProperty('channels');
     expect(parsed.creations[0]).not.toHaveProperty('unknownCreation');
     expect(parsed.mainConversations[0]).not.toHaveProperty('unknownMainBot');
     expect(parsed.jobs[0]).not.toHaveProperty('unknownJob');

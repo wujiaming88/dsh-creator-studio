@@ -49,18 +49,17 @@ describe('core UI components and helpers', () => {
     expect(roleInitial({ name: '   ' })).toBe('B');
   });
 
-  it('renders badges, role avatars and channel chips in their variants', () => {
+  it('renders badges, role avatars and tinted chips in their variants', () => {
     const data = seed();
     const role = data.roles[0];
-    const channel = data.channels[0];
     const { container } = render(
       <div>
         <C.Badge tone="success">完成</C.Badge>
         <C.RoleAvatar role={role} />
         <C.RoleAvatar role={role} size="big" />
         <C.RoleAvatar role={role} size="role" />
-        <C.ChannelChip channel={channel} />
-        <C.ChannelChip channel={channel} small />
+        <C.Chip tone="#F25F7A" dot>默认标签</C.Chip>
+        <C.Chip small tone="#4F6BED" dot>小标签</C.Chip>
       </div>,
     );
     expect(screen.getByText('完成')).toBeTruthy();

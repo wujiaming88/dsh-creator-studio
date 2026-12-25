@@ -40,7 +40,6 @@ describe('main.chat — the creative page composer and main Bot session', () => 
     await act(f.engine, 'creation.draft.save', {
       idea: '旧输入不会进入新会话',
       roleId: 'role-llm-research',
-      channelIds: ['x'],
     });
 
     const sent = await act(f.engine, 'main.chat', {
@@ -55,7 +54,7 @@ describe('main.chat — the creative page composer and main Bot session', () => 
 
     const snap = await f.engine.snapshot();
     expect(activeMain(snap)?.sessionId).toBe('creator-studio-main-1');
-    expect(snap.creationDraft).toMatchObject({ idea: '', roleId: null, channelIds: [] });
+    expect(snap.creationDraft).toMatchObject({ idea: '', roleId: null });
     expect(snap.creationDraft?.attachments.map(item => item.id)).toEqual([added.attachmentId]);
 
     const tools = createMainTools(f.engine);
@@ -71,7 +70,6 @@ describe('main.chat — the creative page composer and main Bot session', () => 
     const started = await startTool.execute({
       idea: '写一篇上下文工程文章',
       roleId: 'role-llm-research',
-      channelIds: ['xiaohongshu'],
     }, exec);
     expect(f.sessions.briefLaunches.at(-1)?.attachments?.map(item => item.id)).toEqual([added.attachmentId]);
     expect((await f.engine.snapshot()).creationDraft).toBeNull();
@@ -85,7 +83,6 @@ describe('main.chat — the creative page composer and main Bot session', () => 
     await act(f.engine, 'creation.draft.save', {
       idea: '保留的草稿文字',
       roleId: 'role-cloud-native',
-      channelIds: ['x'],
     });
 
     const first = await act(f.engine, 'main.chat', { text: '只聊文字，不用附件', attachmentIds: [] });
@@ -95,7 +92,7 @@ describe('main.chat — the creative page composer and main Bot session', () => 
     expect(f.sessions.followups.at(-1)).toMatchObject({ sessionId: started.sessionId, text: '只聊文字，不用附件' });
     expect(f.sessions.followups.at(-1)?.attachments).toEqual([]);
     let snap = await f.engine.snapshot();
-    expect(snap.creationDraft).toMatchObject({ idea: '', roleId: null, channelIds: [] });
+    expect(snap.creationDraft).toMatchObject({ idea: '', roleId: null });
     expect(snap.creationDraft?.attachments.map(item => item.id)).toEqual([added.attachmentId]);
 
     const second = await act(f.engine, 'main.chat', { text: '这次把附件一起带上' });
@@ -105,7 +102,6 @@ describe('main.chat — the creative page composer and main Bot session', () => 
     await act(f.engine, 'creation.draft.save', {
       idea: '如果发送失败必须保留',
       roleId: 'role-llm-research',
-      channelIds: ['xiaohongshu'],
     });
     const beforeFailure = await f.engine.snapshot();
     f.sessions.followupSucceeds = false;

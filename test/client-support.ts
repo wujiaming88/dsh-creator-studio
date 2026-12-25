@@ -77,8 +77,6 @@ export function addCreation(
     idea: '想写一篇关于上下文工程的文章，面向工程团队。',
     roleId: 'role-llm-research',
     roleName: '大模型研究',
-    channelIds: ['xiaohongshu', 'x'],
-    channelNames: ['小红书图文', 'X thread'],
     attachments: [],
     briefSessionId: `brief-session-${index}`,
     briefAgentPreset: 'writer',

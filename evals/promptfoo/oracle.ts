@@ -62,12 +62,10 @@ async function fixtureOrBriefContract() {
   try {
     const data = await fixture.engine.snapshot();
     const role = data.roles.find((item: any) => item.id === 'role-llm-research') ?? data.roles[0];
-    const channels = data.channels.filter((item: any) => item.id === 'xiaohongshu' || item.id === 'x').slice(0, 2);
-    const skills = data.skills.filter((item: any) => !item.id.includes('generation'));
+    const skills = data.skills.filter((item: any) => role.skillIds.includes(item.id));
     return buildBriefPrompt({
       idea: '想写一篇关于上下文工程的文章，面向工程团队，核心是把上下文当作设计问题。',
       role,
-      channels,
       skills,
     });
   } finally {
@@ -93,7 +91,6 @@ async function fixtureOrStaleConfirmation() {
       mainSessionId: main.sessionId,
       idea: '写一篇关于上下文工程的文章，面向工程团队。',
       roleId: 'role-llm-research',
-      channelIds: ['xiaohongshu'],
     });
     await resultOf(engine, 'brief.submit', { sessionId: started.sessionId, title: '第一版任务书', content: '# 第一版\n\n核心判断。' });
     let snap = await engine.snapshot();
@@ -128,7 +125,6 @@ async function fixtureOrExecutionSupplement() {
       mainSessionId: main.sessionId,
       idea: '写一篇关于上下文工程的文章，面向工程团队。',
       roleId: 'role-llm-research',
-      channelIds: ['xiaohongshu'],
     });
     await resultOf(engine, 'brief.submit', { sessionId: started.sessionId, title: '上下文工程', content: '# 任务书\n\n核心判断。' });
     let snap = await engine.snapshot();
@@ -176,7 +172,7 @@ export async function runOracle(c: GoldenCase): Promise<string> {
       return JSON.stringify({
         tools,
         prompt: buildMainBotSystemPrompt(),
-        context: buildMainBotContext({ roles: [], skills: [], channels: [], creations: [], mainConversations: [], activeMainConversationId: null, jobs: [], approvals: [], creationDraft: null } as StudioData),
+        context: buildMainBotContext({ roles: [], skills: [], creations: [], mainConversations: [], activeMainConversationId: null, jobs: [], approvals: [], creationDraft: null } as StudioData),
       });
     case 'routing': {
       const route = routeFor(input);

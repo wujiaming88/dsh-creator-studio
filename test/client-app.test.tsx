@@ -35,7 +35,7 @@ async function renderReady(api: ReturnType<typeof makeApi>, extraProps: Record<s
 }
 
 describe('App shell and navigation', () => {
-  it('shows a loading state, loads the snapshot and navigates between the four Studio sections', async () => {
+  it('shows a loading state, loads the snapshot and navigates between the three Studio sections', async () => {
     const snapshot = uiSnapshot();
     const api = makeApi(snapshot);
     const request = deferred<any>();
@@ -54,6 +54,7 @@ describe('App shell and navigation', () => {
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');
     expect(navButton('Bot').getAttribute('aria-current')).toBeNull();
     expect(within(screen.getByRole('navigation', { name: '工作区' })).queryByRole('button', { name: '主 Bot' })).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: '工作区' })).queryByRole('button', { name: '平台' })).toBeNull();
 
     fireEvent.click(navButton('Bot'));
     expect(screen.getByRole('heading', { name: 'Bot' })).toBeTruthy();
@@ -64,9 +65,9 @@ describe('App shell and navigation', () => {
 
     fireEvent.click(navButton(/^Skill/));
     expect(screen.getByRole('heading', { name: 'Skill' })).toBeTruthy();
-    fireEvent.click(navButton('平台'));
-    expect(screen.getByRole('heading', { name: '平台' })).toBeTruthy();
-    expect(screen.queryByText('测试模型 · test')).toBeNull();
+    const workspaceNav = screen.getByRole('navigation', { name: '工作区' });
+    expect(workspaceNav.querySelectorAll('.cs-navItem')).toHaveLength(3);
+    expect(within(workspaceNav).queryByRole('button', { name: '平台' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '配置' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '返回创作入口' }));
     expect(screen.getByRole('heading', { name: '创作' })).toBeTruthy();
@@ -144,7 +145,6 @@ describe('App shell and navigation', () => {
     await renderReady(api, { __openSession: opener });
     fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '新的创作想法，用来确认创建流程。' } });
     expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
-    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(api.action).toHaveBeenCalledWith('main.chat', {
       text: '新的创作想法，用来确认创建流程。',

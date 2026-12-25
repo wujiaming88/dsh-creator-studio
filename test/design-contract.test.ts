@@ -208,6 +208,14 @@ const v0173Screenshots = [
   'v0173-artifact-preview-actions.png',
 ] as const;
 
+/** v0.18.1 real-window evidence for Platform removal: three nav entries and three optional format Skills. */
+const v0181Screenshots = [
+  'v0181-create.png',
+  'v0181-skill-formats.png',
+  'v0181-bots.png',
+  'v0181-bot-format-skill.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -531,7 +539,7 @@ describe('DESIGN.md contract · v0.18.0', () => {
       const bytes = await readFile(screenshotPath);
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots, ...v016Screenshots]) {
+    for (const file of [...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots, ...v016Screenshots, ...v0181Screenshots]) {
       expect(acceptance).toContain(`screenshots/${file}`);
       const screenshotPath = path.join(root, 'docs/screenshots', file);
       const info = await stat(screenshotPath);
@@ -917,9 +925,29 @@ describe('DESIGN.md contract · v0.18.0', () => {
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
 
+    const v0181 = JSON.parse(await read('docs/screenshots/v0181-manifest.json'));
+    expect(v0181.version).toBe('0.18.1');
+    expect(v0181.evidenceStage).toContain('官方 v0.18.1 包真实窗口');
+    expect(v0181.officialTag).toBe('v0.18.1');
+    expect(v0181.officialCommit).toBe('83a5f354de55438ba2ff996a06c0dc3a4b6ca571');
+    expect(v0181.officialSha256).toBe('6a6c26519b9440cee12d72a3f22746f7f8232412e357ceb84111ba38435c9955');
+    expect(v0181.installedProfileDependency).toBe('file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.18.1/wujiaming88-dsh-creator-studio-0.18.1.tgz');
+    expect(v0181.screenshots.map((item: any) => item.file)).toEqual([...v0181Screenshots]);
+    for (const item of v0181.screenshots) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual([2193, 1557]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
+    expect(v0181.screenshots.find((item: any) => item.file === 'v0181-bot-format-skill.png').state).toContain('已选 6 / 13');
+    expect(v0181.screenshots.find((item: any) => item.file === 'v0181-skill-formats.png').state).toContain('B 站视频策划');
+
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots, ...v016Screenshots, ...v017Screenshots, ...v0173Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots, ...v016Screenshots, ...v017Screenshots, ...v0173Screenshots, ...v0181Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

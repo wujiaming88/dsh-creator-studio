@@ -36,7 +36,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 - **Studio 业务状态为 SQLite + Drizzle 终态**：`StudioDatabase` + `src/host/db/schema.ts` 直接建新库并 seed；`studio.json`（v8/v9 或更早）与 `memory.json` 不再读取、不迁移。旧格式校验与迁移代码已删除，旧数据可按用户授权归档 / 清理。
 - **边界用 Zod**：`src/shared/schemas.ts` 管领域 / 持久化结构，`src/shared/action-schemas.ts` 管动作 payload，`server.ts` 用 Zod 管 HTTP action envelope；领域规则与错误码仍由 `StudioEngine` 决定。
 - **UI 原语用 Radix**：Modal → Radix Dialog、Drawer → Radix Dialog 右侧 sheet、ConfirmDialog → Radix AlertDialog、Switch → Radix Switch；`Select` 因跨页面 `<option>` children / `onChange` 既有 API 暂保留原生 `<select>`（见 `docs/COMPONENTS.md`）。
-- **CI 评测接 Promptfoo**：`promptfoo@0.120.0` 以程序化 `evaluate()` 跑 17 个离线 golden / 76 assertions，无 API key、无付费模型调用；`pnpm eval:promptfoo` 已纳入 `pnpm verify` 与 GitHub Actions。
+- **CI 评测接 Promptfoo**：`promptfoo@0.120.0` 以程序化 `evaluate()` 跑 17 个离线 golden / 80 assertions，无 API key、无付费模型调用；`pnpm eval:promptfoo` 已纳入 `pnpm verify` 与 GitHub Actions。
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
@@ -49,6 +49,13 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 > 上面为官方 v0.16.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v016-manifest.json](docs/screenshots/v016-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.15.0 的 Bot 表单 / Skill 库截图与更早记录保留在该验收记录和各自 manifest 中。
 >
 > v0.17.3 只修复文件预览弹窗底部动作，主页面仍沿用以上 v0.16.0 视觉基线；v0.17.2 / v0.17.1 无界面变化；v0.17.0 不新增页面、组件或样式。官方 v0.17.0 包真实窗口的执行中追加 / 完成态证据见 [docs/screenshots/v017-manifest.json](docs/screenshots/v017-manifest.json)（2 张对话截图）；v0.17.3 的预览弹窗真实窗口证据见 [docs/screenshots/v0173-manifest.json](docs/screenshots/v0173-manifest.json)（1 张图），运行时回归见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+
+**v0.18.1 当前页面证据（官方包真实窗口）**：v0.18.0 删除了全局「平台」导航与平台页，主页面视觉基线由 [v0181-manifest.json](docs/screenshots/v0181-manifest.json) 的 4 张 2193×1557 PNG 接管（1512×874 点真实窗口，CUA 原始 2693×1557 裁掉 DSH 外部侧栏）。创作空态只有「创作 / Bot / Skill」三项导航；Skill 库 13 / 13 并列出「小红书图文格式」「X thread 格式」「B 站视频策划」三个格式 Skill；「大模型研究」Bot 编辑显示已选 6 / 13，三个格式 Skill 均未绑定。
+
+- [创作空态 · 三项导航](docs/screenshots/v0181-create.png) — 无平台入口，空态 composer。
+- [Skill 库 · 三个格式 Skill](docs/screenshots/v0181-skill-formats.png) — 13 / 13，含原平台预设转成的 3 个可选 Skill。
+- [Bot 列表](docs/screenshots/v0181-bots.png) — 4 个领域 Bot。
+- [Bot 编辑 · 格式 Skill 未勾选](docs/screenshots/v0181-bot-format-skill.png) — 已选 6 / 13；需要格式规范时显式勾选绑定。
 
 ## 主要能力
 

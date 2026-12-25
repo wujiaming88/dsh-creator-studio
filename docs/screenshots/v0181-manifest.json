@@ -1,0 +1,59 @@
+{
+  "version": "0.18.1",
+  "evidenceStage": "official + real-window UI evidence（官方 v0.18.1 包真实窗口 + 自动化）",
+  "capturedOn": "2026-12-25 23:37–23:40 Asia/Shanghai（真实 DSH 窗口；数据重建后的 fresh seed）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1512×874 点窗口（CUA 原始截图 2693×1557；裁后 2193×1557）",
+  "crop": "从 2693×1557 原始截图裁掉左侧 DSH 外部侧栏（x<500）：保留 (500,0,2693,1557) → 2193×1557，不拉伸。图内只含雕龙阁页面与（Bot 编辑时的）弹窗遮罩。",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取官方 v0.18.1 包打开后的页面，并逐张 read_image 复核裁剪图；图内只含雕龙阁 fresh seed 的公开合成内容，不含 DSH 外部侧栏私人会话名、账号或真实用户内容。",
+  "evidenceNote": "官方 v0.18.1 包（PR #55 合并提交 83a5f354de55438ba2ff996a06c0dc3a4b6ca571 / annotated tag v0.18.1）通过 plugin_manager install_bundle 安装到 desktop profile：application applied，version 0.18.1，无需重启。v0.18.0 的 PR #54 合并提交为 7aa7337e0494d4c50fd5ee6ca355ce7d5549bd05；因插件详情与 locale 仍残留平台措辞，按仓库规则不移动已推送 tag，改用 v0.18.1 修复元数据后安装。安装后侧栏「雕龙阁」可打开；无障碍树平台按钮不存在，导航按钮为 创作 / Bot / Skill；Skill 页 13 / 13，三个格式 Skill 可见；Bot 编辑已选 6 / 13，三个格式 Skill 均未勾选；创作页为空态 composer（fresh seed，无创作 / 对话）。所有截图只读查看 fresh seed，未创建真实模型任务、未修改业务数据。",
+  "screenshots": [
+    {
+      "file": "v0181-create.png",
+      "page": "创作 · 主 Bot 对话空态",
+      "state": "官方 v0.18.1 包真实窗口：数据重建后首次打开创作页；左侧只有「创作 / Bot / Skill」三项，无「平台」入口；主区为空态主 Bot 对话与唯一 composer（无登录 / 无示例任务），「新对话 / 对话 / 工作台」与模型位正常。",
+      "fixture": "真实 DSH Desktop 0.3.0-rc.4 / 1512×874 点窗口、官方 v0.18.1 包、新 user_version=3 数据库 seed（4 Bot / 13 Skill / 0 创作 / 0 对话）。",
+      "contentReview": "三项导航（创作 / Bot / Skill）完整可见，没有平台导航、平台选择器或平台占位；空态主 Bot composer 居中、可输入，页面无报错 / 无加载阻塞。裁剪去除 DSH 外部侧栏。",
+      "sha256": "1dae76fdc9e025ccfc75c62e7e33aa97f13104dfddbdf791c6a995e6a571cb96",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0181-skill-formats.png",
+      "page": "Skill 库 · 13 / 13（小红书图文格式、X thread 格式、B 站视频策划）",
+      "state": "官方 v0.18.1 包真实窗口：Skill 库显示 13 / 13；列表中原有方法与生成 Skill 之外，新增「小红书图文格式」「X thread 格式」「B 站视频策划」三个格式 Skill，分类筛选项为「全部分类」。",
+      "fixture": "真实 DSH 0.3.0-rc.4 / 1512×874 点、官方 v0.18.1 包、fresh v3 seed（4 Bot / 13 Skill，0 平台 / 0 创作 / 0 对话）。",
+      "contentReview": "13 / 13 与三个格式 Skill 名称正常列出，风格与现有 Skill 列表一致；无平台页 / 平台卡片，导航只剩三项。裁剪去除 DSH 外部侧栏。",
+      "sha256": "ea9400416566a563ae0647d37710ca15b035e4c316381694a1758c400ba9db70",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0181-bots.png",
+      "page": "Bot 管理 · 4 个默认 Bot",
+      "state": "官方 v0.18.1 包真实窗口：Bot 页显示 seed 的 4 个领域 Bot（大模型研究 / 云原生技术 / AI 产品与创业 / 软件工程与架构），左侧导航只有创作 / Bot / Skill。",
+      "fixture": "真实 DSH 0.3.0-rc.4 / 1512×874 点、官方 v0.18.1 包、fresh v3 seed（4 Bot / 13 Skill，0 平台 / 0 创作 / 0 对话）。",
+      "contentReview": "4 张 Bot 卡完整显示，描述 / 模型摘要 / 编辑按钮正常；没有平台入口或平台列表；裁剪去除 DSH 外部侧栏。",
+      "sha256": "f5a0420302c97b88e667164eedcb74adea0bc1107c6a83857efd50fb88216cdd",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0181-bot-format-skill.png",
+      "page": "Bot 编辑 · Skill 多选（已选 6 / 13；格式 Skill 默认未绑定）",
+      "state": "官方 v0.18.1 包真实窗口：编辑「大模型研究」；Skill 区显示「已选 6 / 13」，可见三个格式 Skill（小红书图文格式、X thread 格式、B 站视频策划）的复选框均为未选；保存 / 取消 / 删除 Bot 入口正常。",
+      "fixture": "真实 DSH 0.3.0-rc.4 / 1512×874 点、官方 v0.18.1 包、fresh v3 seed；只打开编辑弹窗查看，未改数据、未保存。",
+      "contentReview": "Skill 多选区 6/13、可见「小红书图文格式」未勾选（无障碍树确认三套格式 Skill 的复选框 value 都是 0）；模态与遮罩正常；无平台字段；裁剪去除 DSH 外部侧栏。",
+      "sha256": "a5bdc9abbdced53843b26d0af64506e62c072a8b35c97474e178eafe5c7ea625",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    }
+  ],
+  "officialTag": "v0.18.1",
+  "officialCommit": "83a5f354de55438ba2ff996a06c0dc3a4b6ca571",
+  "officialSha256": "6a6c26519b9440cee12d72a3f22746f7f8232412e357ceb84111ba38435c9955",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.18.1/wujiaming88-dsh-creator-studio-0.18.1.tgz"
+}

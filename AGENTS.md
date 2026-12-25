@@ -2,7 +2,8 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。**v0.18.0 起不再有「平台」这一等概念**：内部 `ChannelPack / channels / channelIds / channelNames / PlatformsPage / ChannelChip` 和 `channel.save` / `channel.delete` 动作全部删除；平台规范用 Skill 表达（三个可选的「格式」分类 Skill）。不要恢复平台导航、页面、选择器、字段或动作。
 
-## 当前产品（v0.18.0）
+## 当前产品（v0.18.1）
+v0.18.1 只清理 `package.json` / `locale` / `docs/DETAIL*.md` 中残留的平台元数据措辞；功能、数据与界面同 v0.18.0。
 v0.18.0 删除 `ChannelPack / channels` 及其全部引用：全局导航只有 **创作 / Bot / Skill**；主 Bot 只按需询问领域 Bot，`main.task.start` / `creation.start` / `creation.draft.save` 不再接受 `channelIds`，快照不含 `channels`，任务书 / 执行 prompt 不再出现「交付平台」段。原三个平台预设（小红书图文 / X thread / B 站视频策划）改为 Skill 库「格式」分类的 3 个可选 Skill：`skill-xhs-format / xiaohongshu-note-format`、`skill-x-format / x-thread-format`、`skill-bilibili-plan / bilibili-video-plan`；不加入 `ALL_SKILLS`，默认不绑定任何 Bot，只在显式绑定后进入任务书 / 执行会话。`StudioDatabase` 为 7 张表、`PRAGMA user_version=3`，删除 channels 表以及 creations / creation_drafts 的 channel 字段；v2 及更早 DB 不迁移，备份后重建。
 
 v0.17.3 修复文件预览弹窗底部「下载文件」与「关闭」的布局：预览 footer 的下载链接不再复用交付列表的 30px 图标按钮 `.cs-artifactDownload`，改用共享 `ButtonLink`（`.cs-btn` + `.cs-artifactPreviewDownload`、`flex: 0 0 auto`）作为带文字的次级按钮，与主按钮「关闭」同高、同圆角、8px 间距并排右对齐；列表内图标下载保持原样。新增 `ButtonLink` 共享 kit 组件（原生 `<a>` 语义，与 `Button` 共用变体 / 尺寸）；无数据或工具变化，主页面视觉基线仍为 `v016-manifest.json`，新增 `v0173-manifest.json` 记录图片预览弹窗真实窗口证据。

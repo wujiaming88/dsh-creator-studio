@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.18.0 · SQLite 终态数据（`user_version = 3`）。
+适配 DSH `0.3.0-rc.2+` · v0.18.1 · SQLite 终态数据（`user_version = 3`）。
+
+v0.18.1 只清理插件发布元数据：`package.json` 描述、中英文 `locale` 插件详情与详情图替代文本中残留的「平台 / platform」措辞全部移除；功能、数据与界面与 v0.18.0 相同。
 
 v0.18.0 去掉「平台」这个一等概念：全局导航只剩 **创作 / Bot / Skill**，平台页、平台 CRUD、创作字段与主 Bot 的工具参数 / 快照 / 提示词都不再有平台上下文。原来三套平台预设（小红书图文 / X thread / B 站视频策划）转为 Skill 库「格式」分类下的 3 个可选 Skill（`xiaohongshu-note-format` / `x-thread-format` / `bilibili-video-plan`），默认不绑给任何 Bot；需要时在 Bot 编辑中显式绑定，和这版 Skill 版本化 / 挂载链路一致。SQLite 升级为 `user_version = 3` 的 7 表结构（移除 channels 表与 creation / draft 的平台字段）；按不做兼容迁移的既定规则，旧库需要备份后重建，新版首次打开会 seed 4 Bot / 13 Skill。
 

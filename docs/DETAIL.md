@@ -1,1 +1,1 @@
-![Creator Studio: choose a Bot and platform, review the generated brief, then continue in a real DSH execution session](preview.svg)
+![Creator Studio: choose a Bot, review the generated brief, then continue in a real DSH execution session](preview.svg)

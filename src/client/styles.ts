@@ -2269,6 +2269,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-artifactAction { width: 30px; height: 30px; border-radius: 8px; color: var(--cs-muted); }
 .cs-shell .cs-artifactDownload { display: inline-grid; flex: 0 0 auto; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--cs-muted); white-space: nowrap; }
 .cs-shell .cs-artifactDownload:hover { background: var(--cs-brand-soft); color: var(--cs-brand); text-decoration: none; }
+.cs-shell .cs-artifactPreviewDownload { flex: 0 0 auto; }
 .cs-shell .cs-artifactEmpty, .cs-shell .cs-artifactSource { color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
 .cs-shell .cs-artifactSource { display: inline-grid; place-items: center; width: 24px; height: 24px; }
 .cs-shell .cs-artifactSource:hover { color: var(--cs-brand); }

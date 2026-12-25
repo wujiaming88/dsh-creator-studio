@@ -4460,6 +4460,9 @@
         function Spinner({ size = 14 }) {
           return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-spinner", style: { width: size, height: size } });
         }
+        function buttonVariantClass(variant) {
+          return variant === "primary" ? "cs-btn--primary" : variant === "quiet" ? "cs-btn--subtle" : variant === "danger" ? "cs-btn--danger" : "";
+        }
         function Button({
           variant = "secondary",
           size = "md",
@@ -4474,7 +4477,7 @@
           children,
           ...rest
         }) {
-          const variantClass = variant === "primary" ? "cs-btn--primary" : variant === "quiet" ? "cs-btn--subtle" : variant === "danger" ? "cs-btn--danger" : "";
+          const variantClass = buttonVariantClass(variant);
           const resolvedIconSize = iconSize ?? (size === "sm" ? 13 : 15);
           return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
             "button",
@@ -4491,6 +4494,23 @@
               ]
             }
           );
+        }
+        function ButtonLink({
+          variant = "secondary",
+          size = "md",
+          icon,
+          iconAfter,
+          iconSize,
+          className,
+          children,
+          ...rest
+        }) {
+          const resolvedIconSize = iconSize ?? (size === "sm" ? 13 : 15);
+          return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("a", { className: cx("cs-btn", buttonVariantClass(variant), size === "sm" && "cs-btn--sm", className), ...rest, children: [
+            icon ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: icon, size: resolvedIconSize }) : null,
+            children,
+            iconAfter ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: iconAfter, size: resolvedIconSize }) : null
+          ] });
         }
         function IconButton({
           icon,
@@ -4970,6 +4990,7 @@
           Icon,
           Spinner,
           Button,
+          ButtonLink,
           IconButton,
           Card,
           Badge,
@@ -5183,6 +5204,7 @@
           Drawer,
           Modal,
           Button,
+          ButtonLink,
           IconButton,
           Card,
           Field,
@@ -5963,16 +5985,14 @@
               wide: true,
               onClose,
               footer: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
-                  "a",
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                  ButtonLink,
                   {
-                    className: "cs-linkBtn cs-artifactDownload",
+                    className: "cs-artifactPreviewDownload",
+                    icon: "download",
                     href: artifactUrl(creation.id, artifact.path, true),
                     download: artifact.name,
-                    children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "download", size: 14 }),
-                      "\u4E0B\u8F7D\u6587\u4EF6"
-                    ]
+                    children: "\u4E0B\u8F7D\u6587\u4EF6"
                   }
                 ),
                 /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { variant: "primary", onClick: onClose, children: "\u5173\u95ED" })
@@ -11906,6 +11926,7 @@
       .cs-shell .cs-artifactAction { width: 30px; height: 30px; border-radius: 8px; color: var(--cs-muted); }
       .cs-shell .cs-artifactDownload { display: inline-grid; flex: 0 0 auto; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--cs-muted); white-space: nowrap; }
       .cs-shell .cs-artifactDownload:hover { background: var(--cs-brand-soft); color: var(--cs-brand); text-decoration: none; }
+      .cs-shell .cs-artifactPreviewDownload { flex: 0 0 auto; }
       .cs-shell .cs-artifactEmpty, .cs-shell .cs-artifactSource { color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
       .cs-shell .cs-artifactSource { display: inline-grid; place-items: center; width: 24px; height: 24px; }
       .cs-shell .cs-artifactSource:hover { color: var(--cs-brand); }

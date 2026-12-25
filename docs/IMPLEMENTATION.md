@@ -1,4 +1,4 @@
-# 实现说明（v0.17.2 绑定-only Skill 装配 / v0.17.1 卸载关闭数据库 / v0.17.0 执行中补充要求 / v0.14.0 主 Bot 多对话生命周期）
+# 实现说明（v0.17.3 预览弹窗动作布局 / v0.17.2 绑定-only Skill 装配 / v0.17.1 卸载关闭数据库 / v0.17.0 执行中补充要求 / v0.14.0 主 Bot 多对话生命周期）
 
 > 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）、 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗、v0.13.4 主对话任务书预览与交付文件、v0.13.8 次级动作图标化的实际实现。v0.14.0 将单例 `mainBot` 改为 `mainConversations` + `activeMainConversationId`：新增 `main.conversation.create / select / rename / archive / restore / delete`，任务 / 确认 / 通知 / 附件按对话归属隔离，终态 SQLite `user_version=2`；按用户决定不写历史数据迁移。v0.17.0 给 `main.task.revise` 增加执行中分流：`execution` job 为 `running` / `waiting` 时通过 `AgentSessionBridge.steer` 发往同一执行会话，不改任务书、不新建任务或确认卡；工具面仍为 8 个主控工具。v0.17.1 是插件停用 / 热重载生命周期修复：`src/index.ts` 为 `StudioEngine` 注册 `ctx.effect` 清理并调用 `close()`；`StudioEngine.close()` 幂等关闭 SQLite、清空内存快照并拒绝关闭后的公开操作；`StudioDatabase` 构造失败与 `StudioEngine.load` 失败时关闭半开连接。无界面或数据结构变化。
 旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
@@ -59,6 +59,8 @@
 主 Bot 的确认卡只能由 `main.approval.decide` 改变；批准执行会重新检查卡状态、`contentDigest` 与是否已有执行会话，再调用 `startExecution` 并创建 execution job；旧卡或重复点击不二次启动。Skill 发布卡同样绑定草稿摘要，Skill 任意变化使其 pending 发布卡 superseded。
 
 **卸载关闭数据库（v0.17.1）**：`StudioEngine.close()` 同步关闭当前 SQLite 连接、清空 `database` / `data` / `initPromise` 并置 `closed=true`，之后 `init` / `snapshot` / `artifactFileInfo` / `dispatch` 以 `StudioError('本地工作区已关闭，请重新启用雕龙阁。', 'INVALID_STATE')` 拒绝；重复 `close()` 无副作用，构造后未打开数据库也可安全关闭。`apply()` 在创建 engine 后立即 `ctx.effect(() => () => engine.close())`，插件卸载时先有路由 / 监听清理再释放数据库；`StudioDatabase` 的构造在 PRAGMA、schema 校验或 `initialize()` 失败时关闭刚打开的连接；`StudioEngine.load()` 在读取 / 持久化失败时关闭连接，避免初始化失败后残留锁。
+
+**文件预览弹窗底部动作布局（v0.17.3）**：`ArtifactPreviewModal` 的「下载文件」由复用交付列表的 `cs-linkBtn cs-artifactDownload` 改为共享 `ButtonLink`（实现 `.cs-btn` + `cs-artifactPreviewDownload`，`icon="download"`，保留原生 `href` / `download`），与 `Modal` 的「关闭」主按钮同高、同圆角并排右对齐。新增 `ButtonLink` 到 `src/client/ui-kit.tsx`，与 `Button` 共用 variant / size / 图标尺寸映射（`buttonVariantClass`），供必须保留 `<a>` 语义的受控动作使用，页面不手写 `.cs-btn`。`.cs-artifactPreviewDownload` 只加 `flex: 0 0 auto` 防止带文字按钮收缩；`.cs-modalFoot` 继续用 flex、右对齐、8px gap 与 `flex-wrap: wrap`。`.cs-artifactDownload` 仍是 30×30 图标下载，只用于交付列表。无 Host / 数据结构变化。
 
 **绑定-only Skill 装配（v0.17.2）**：`StudioEngine` 移除无条件合并 `builtinGenerationSkills` 的 `sessionSkills`；`startBrief` / `startExecution` 直接把当前 `roleSkills(data, role)` 传给 `launchBrief` / `launchExecution`。`buildBriefPrompt` 的生成类说明改为按实际绑定 slug 过滤的 `generationSkillsBlock(skills)`，没有绑定生成 Skill 时整段省略；`buildBriefSystemPrompt` 只提示点名本次实际绑定的 Skill。`buildExecutionPrompt` 只在 `call.skills.length > 0` 时附加 Skill 加载提示，执行无绑定 Skill 时 prompt 不出现 `skill` 工具或 `.dsh/skills` 指引。未绑定的生成 Skill 不进入原生挂载、已绑定列表或生成提示；四个内置生成 Skill 仍由 seed / 补齐留在 Skill 库中，可由 Bot 显式绑定，执行会话仍按启动当时当前 Bot 的绑定取集合。
 
@@ -122,4 +124,4 @@ pnpm bench               # 本地性能预算
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：48 test files / 522 tests，statements 96.91% / branches 90.37% / functions 97.60% / lines 98.68%，Promptfoo 17/17（76 assertions）。**不降低 `vitest.config.ts` 阈值。**
+当前实测见 [docs/TESTING.md](TESTING.md)：48 test files / 523 tests，statements 96.91% / branches 90.32% / functions 97.60% / lines 98.68%，Promptfoo 17/17（76 assertions）。**不降低 `vitest.config.ts` 阈值。**

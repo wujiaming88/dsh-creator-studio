@@ -2,7 +2,9 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 保留）。
 
-## 当前产品（v0.17.2）
+## 当前产品（v0.17.3）
+
+v0.17.3 修复文件预览弹窗底部「下载文件」与「关闭」的布局：预览 footer 的下载链接不再复用交付列表的 30px 图标按钮 `.cs-artifactDownload`，改用共享 `ButtonLink`（`.cs-btn` + `.cs-artifactPreviewDownload`、`flex: 0 0 auto`）作为带文字的次级按钮，与主按钮「关闭」同高、同圆角、8px 间距并排右对齐；列表内图标下载保持原样。新增 `ButtonLink` 共享 kit 组件（原生 `<a>` 语义，与 `Button` 共用变体 / 尺寸）；无数据或工具变化，主页面视觉基线仍为 `v016-manifest.json`，新增 `v0173-manifest.json` 记录图片预览弹窗真实窗口证据。
 
 v0.17.2 修复任务书 / 执行会话的 Skill 装配：只使用 Bot 实际绑定的 Skill（`role.skillIds`），`StudioEngine.sessionSkills()` 的无条件内置生成 Skill 注入已移除；brief / execution 会话只挂载实际绑定的 stable Skill，未绑定的生成 Skill 不挂载、不出现在已绑定列表或生成 Skill 提示中。生成 Skill 仍在 Skill 库中，可由用户在 Bot 编辑中显式绑定；prompt 的生成 Skill 提示仅列绑定项。无界面、工具面或数据结构变化；`v016-manifest.json` 仍是视觉基线，`v017-manifest.json` 证据继续有效。
 
@@ -90,7 +92,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 - **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `.cs-btn`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-iconButton`、`.cs-inlineNotice`、`.cs-empty` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。
-- 当前截图契约：`docs/screenshots/v016-manifest.json` 是 v0.16.0 的官方窗口证据，也是 v0.17.2 当前沿用的视觉基线（v0.17.2 / v0.17.1 均为后端 / prompt 修复，无界面或样式变更，不伪称重拍；v0.17.0 只改主 Bot 执行中追加要求的 Host / prompt 行为）；`v017-manifest.json` 是 v0.17.0 官方包真实窗口的执行中追加 / 完成态行为证据（2 张对话区域截图，裁剪去掉 DSH 外部侧栏 / 顶栏 / 浮层，不替换视觉基线）。`v015-manifest.json` 是 v0.15.0 的 Bot Agent 中文表达、紧凑表单与 Skill 库搜索 / 滚动历史证据；`v014-manifest.json` 是 v0.14.0 多对话 Drawer / 已归档管理 / 切换后的独立上下文证据；`v0138-manifest.json` 是 v0.13.8 图标减法证据；`v0137-manifest.json`（v0.13.7 窄窗口候选 + 宽窗口官方证据）、`v0136-manifest.json`（v0.13.6 在 1920×975 点宽窗口的轨道证据）、`v0134-manifest.json`（主对话内任务卡、任务书预览、Markdown / 图片预览与文档下载）、`v0133-manifest.json`（消息角色头与独立卡片、无固定选择器的 composer、主 Bot 按需 `ask_user_question` 弹窗与官方包真实发送）、`v0132-manifest.json`、`v0131-manifest.json`、`v013-manifest.json`、`v0121-manifest.json`、`v012-manifest.json`、`v011-manifest.json`、`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
+- 当前截图契约：`docs/screenshots/v016-manifest.json` 是 v0.16.0 的官方窗口证据，仍是主页面视觉基线（v0.17.2 / v0.17.1 为后端 / prompt 修复无界面变化；v0.17.3 只修复文件预览弹窗底部动作）；`v0173-manifest.json` 是 v0.17.3 官方包真实窗口的图片预览弹窗动作证据（1 张，裁剪去掉 DSH 外部侧栏 / 顶栏 / 浮层，不替换主页面基线）；`v017-manifest.json` 是 v0.17.0 官方包真实窗口的执行中追加 / 完成态行为证据（2 张对话区域截图，裁剪去掉 DSH 外部侧栏 / 顶栏 / 浮层）。`v015-manifest.json` 是 v0.15.0 的 Bot Agent 中文表达、紧凑表单与 Skill 库搜索 / 滚动历史证据；`v014-manifest.json` 是 v0.14.0 多对话 Drawer / 已归档管理 / 切换后的独立上下文证据；`v0138-manifest.json` 是 v0.13.8 图标减法证据；`v0137-manifest.json`（v0.13.7 窄窗口候选 + 宽窗口官方证据）、`v0136-manifest.json`（v0.13.6 在 1920×975 点宽窗口的轨道证据）、`v0134-manifest.json`（主对话内任务卡、任务书预览、Markdown / 图片预览与文档下载）、`v0133-manifest.json`（消息角色头与独立卡片、无固定选择器的 composer、主 Bot 按需 `ask_user_question` 弹窗与官方包真实发送）、`v0132-manifest.json`、`v0131-manifest.json`、`v013-manifest.json`、`v0121-manifest.json`、`v012-manifest.json`、`v011-manifest.json`、`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
 - 插件详情元数据 `locale/*.json` 的 `meta.detail` 必须指向真实存在、随包发布的本地化文档（当前 `docs/DETAIL.md` / `docs/DETAIL.zh.md` + `docs/preview.svg`），由 `test/plugin-detail.test.ts` 守护。
 
 ## 常用命令
@@ -130,8 +132,8 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog/AlertDialog/Switch 与 v0.13.0 Drawer；Select 原生；v0.13.1 MultiSelect 下拉；Markdown 安全渲染）/ 暖纸墨绿 token 与 CSS |
 | `src/client/markdown.ts` | v0.13.0 无依赖安全 Markdown parser：typed AST + `safeMarkdownUrl`；只允许显式 http(s) / mailto |
 | `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 17 golden / 76 assertions 离线 Promptfoo 评测 |
-| `test/` | Vitest：SQLite、Zod、action schema、主 Bot 多对话生命周期、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 48 files / 522 tests |
-| `docs/screenshots/` | v016 当前视觉基线（v0.17.0 无视觉变更沿用）+ v017 官方真实窗口行为证据（2 张对话图，不替换基线）+ v015/v014/v0138/v0137/v0136/v0134/v0133/v0132/v0131/v013/v012/v0121/v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
+| `test/` | Vitest：SQLite、Zod、action schema、主 Bot 多对话生命周期、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 48 files / 523 tests |
+| `docs/screenshots/` | v016 主页面视觉基线 + v017 官方真实窗口行为证据（2 张对话图）+ v0173 图片预览弹窗动作证据（1 张，不替换主页面基线）+ v015/v014/v0138/v0137/v0136/v0134/v0133/v0132/v0131/v013/v012/v0121/v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
 | `docs/MULTI-TASK.md` | v0.13.3 讨论稿：主 Bot 多任务现状、限制、产品 / UX 建议与分阶段范围（未实施） |
 
 ## 架构不变量与修改指引
@@ -148,6 +150,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 10. 提交前检查 `git status`：`dist/` 必须最新构建；不要提交 `coverage/`、`.releases/` 或真实用户数据 / 密钥。
 11. 插件生命周期（v0.17.1）：`src/index.ts` 必须通过 `ctx.effect` 为 `StudioEngine` 注册 `close()` 清理；`StudioEngine.close()` 必须幂等、同步关闭 SQLite 并拒绝关闭后的公开调用；`StudioDatabase` 构造失败与 `StudioEngine.load` 失败必须关闭连接。不得把数据库连接留给 finalizer 或依赖 DSH 重启回收。
 12. Skill 装配（v0.17.2）：任务书 / 执行会话只能使用 Bot 实际绑定的 stable Skill（`role.skillIds`）。不得用任何“始终可用”的隐含集合注入内置生成 Skill；未绑定的生成 Skill 不挂载、不写进 prompt，生成 Skill 提示只列绑定项。生成 Skill 仍保留在 Skill 库中供显式绑定。
+13. 文件预览弹窗底部动作（v0.17.3）：带文字的「下载文件」必须使用共享 `ButtonLink` + `.cs-artifactPreviewDownload`（标准 `.cs-btn` 外观、`flex: 0 0 auto`），不得复用 30px 图标按钮 `.cs-artifactDownload`；后者只服务交付清单的图标下载。`cs-modalFoot` 的 flex、右对齐、8px gap 与 `flex-wrap: wrap` 不得改成绝对定位或固定宽度。
 
 ## 何时必须说“未实现”
 

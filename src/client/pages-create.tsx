@@ -79,7 +79,7 @@ export function createCreatePages(React: any, core: any, main: any) {
   const { useState, useEffect, useRef, useId, useSyncExternalStore } = React;
   const {
     Icon, Spinner, Badge, Chip, RoleAvatar, ChannelChip, Markdown, Drawer, Modal,
-    Button, IconButton, Card, Field, TextInput, TextArea, FileInput,
+    Button, ButtonLink, IconButton, Card, Field, TextInput, TextArea, FileInput,
     SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
   } = core;
   const { MainApprovalList, MainJobList } = main;
@@ -907,14 +907,14 @@ export function createCreatePages(React: any, core: any, main: any) {
         onClose={onClose}
         footer={(
           <>
-            <a
-              className="cs-linkBtn cs-artifactDownload"
+            <ButtonLink
+              className="cs-artifactPreviewDownload"
+              icon="download"
               href={artifactUrl(creation.id, artifact.path, true)}
               download={artifact.name}
             >
-              <Icon name="download" size={14} />
               下载文件
-            </a>
+            </ButtonLink>
             <Button variant="primary" onClick={onClose}>关闭</Button>
           </>
         )}

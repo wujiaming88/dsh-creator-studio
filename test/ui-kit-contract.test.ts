@@ -6,7 +6,7 @@ const root = process.cwd();
 const read = (file: string) => readFile(path.join(root, file), 'utf8');
 
 const kitExports = [
-  'Icon', 'Spinner', 'Button', 'IconButton', 'Card', 'Badge', 'Chip', 'ChannelChip',
+  'Icon', 'Spinner', 'Button', 'ButtonLink', 'IconButton', 'Card', 'Badge', 'Chip', 'ChannelChip',
   'RoleAvatar', 'Switch', 'PageHeading', 'Field', 'FieldGroup', 'FormGrid', 'TextInput',
   'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Notice', 'InlineError',
   'InlineLoading', 'EmptyState', 'SectionHeader', 'Modal', 'ConfirmDialog', 'Drawer', 'Markdown',
@@ -60,7 +60,7 @@ describe('UI kit contracts · v0.13.2', () => {
     expect(components).toContain('组件目录');
     expect(components).toContain('上下文修饰类');
     expect(components).toContain('扩展组件检查清单');
-    for (const name of ['Button', 'IconButton', 'Card', 'Field', 'TextInput', 'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Notice', 'EmptyState', 'ConfirmDialog', 'Modal', 'Drawer', 'Markdown']) {
+    for (const name of ['Button', 'ButtonLink', 'IconButton', 'Card', 'Field', 'TextInput', 'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Notice', 'EmptyState', 'ConfirmDialog', 'Modal', 'Drawer', 'Markdown']) {
       expect(components).toContain(name);
       expect(kit).toContain(`function ${name}(`);
     }

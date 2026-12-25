@@ -63,6 +63,16 @@ export function createUiKit(React: any) {
     return <span className="cs-spinner" style={{ width: size, height: size }} />;
   }
 
+  function buttonVariantClass(variant: string): string {
+    return variant === 'primary'
+      ? 'cs-btn--primary'
+      : variant === 'quiet'
+        ? 'cs-btn--subtle'
+        : variant === 'danger'
+          ? 'cs-btn--danger'
+          : '';
+  }
+
   /**
    * 标准按钮。variant 映射到 `.cs-btn` 的四级：primary / secondary / quiet / danger；
    * size=sm 映射 `.cs-btn--sm`。loading 时自动禁用并用 spinner 替换前导 icon。
@@ -81,13 +91,7 @@ export function createUiKit(React: any) {
     children,
     ...rest
   }: any) {
-    const variantClass = variant === 'primary'
-      ? 'cs-btn--primary'
-      : variant === 'quiet'
-        ? 'cs-btn--subtle'
-        : variant === 'danger'
-          ? 'cs-btn--danger'
-          : '';
+    const variantClass = buttonVariantClass(variant);
     const resolvedIconSize = iconSize ?? (size === 'sm' ? 13 : 15);
     return (
       <button
@@ -101,6 +105,30 @@ export function createUiKit(React: any) {
         {loading && loadingLabel ? loadingLabel : children}
         {!loading && iconAfter ? <Icon name={iconAfter} size={resolvedIconSize} /> : null}
       </button>
+    );
+  }
+
+  /**
+   * 链接版按钮。用于下载等必须保留原生 <a> 语义（href / download）的受控动作，
+   * 与 Button 共用二级变体与尺寸；不提供 loading / disabled。
+   */
+  function ButtonLink({
+    variant = 'secondary',
+    size = 'md',
+    icon,
+    iconAfter,
+    iconSize,
+    className,
+    children,
+    ...rest
+  }: any) {
+    const resolvedIconSize = iconSize ?? (size === 'sm' ? 13 : 15);
+    return (
+      <a className={cx('cs-btn', buttonVariantClass(variant), size === 'sm' && 'cs-btn--sm', className)} {...rest}>
+        {icon ? <Icon name={icon} size={resolvedIconSize} /> : null}
+        {children}
+        {iconAfter ? <Icon name={iconAfter} size={resolvedIconSize} /> : null}
+      </a>
     );
   }
 
@@ -712,6 +740,7 @@ export function createUiKit(React: any) {
     Icon,
     Spinner,
     Button,
+    ButtonLink,
     IconButton,
     Card,
     Badge,

@@ -17,10 +17,11 @@ async function root() {
 
 function makeAgent(id: string, options: {
   events?: any[]; noHeader?: boolean; noSeq?: boolean; readError?: Error; idleError?: Error;
-  whenIdle?: Promise<void>; followupError?: Error; selectError?: Error; noModel?: boolean; noFollowup?: boolean;
-  noRead?: boolean; idOnly?: boolean;
+  whenIdle?: Promise<void>; followupError?: Error; steerError?: Error; selectError?: Error; noModel?: boolean; noFollowup?: boolean;
+  noSteer?: boolean; noRead?: boolean; idOnly?: boolean;
 } = {}) {
   const followups: any[] = [];
+  const steers: any[] = [];
   const selections: any[] = [];
   const agent: any = {
     id,
@@ -38,11 +39,14 @@ function makeAgent(id: string, options: {
     ...(options.noFollowup ? {} : {
       followup: vi.fn((message: any) => { if (options.followupError) throw options.followupError; followups.push(message); }),
     }),
+    ...(options.noSteer ? {} : {
+      steer: vi.fn((message: any) => { if (options.steerError) throw options.steerError; steers.push(message); }),
+    }),
     ...(options.noModel ? {} : {
       model: { select: vi.fn((route: any) => { if (options.selectError) throw options.selectError; selections.push(route); }) },
     }),
   };
-  return { agent, followups, selections };
+  return { agent, followups, steers, selections };
 }
 
 function services(options: {
@@ -133,6 +137,10 @@ describe('main session launch and resume', () => {
     expect(onAgent).toHaveBeenCalledTimes(2);
     expect(existing.followups.at(-1).content[0].text).toBe('继续');
     expect(existing.followups.at(-1).source.kind).toBe('creator-studio');
+    expect(await bridge.steer!('creator-studio-main-map', '先核对年份')).toBe(true);
+    expect(onAgent).toHaveBeenCalledTimes(3);
+    expect(existing.steers.at(-1).content[0].text).toBe('先核对年份');
+    expect(existing.steers.at(-1).source.kind).toBe('creator-studio');
   });
 
   it('resumes an inactive session, mounts its prompt and applies the stored route', async () => {
@@ -181,6 +189,18 @@ describe('main session follow-up, watching and model selection', () => {
     expect(await b3.followup!('m3', 'x')).toBe(false);
     expect(await b3.followup!('m3', 'x')).toBe(false);
     expect(await b3.selectModel!('missing', { provider: 'p', model: 'm' })).toBe(false);
+  });
+
+  it('returns false for steering when the session is not live, unsupported or throws', async () => {
+    const h = services({ getAgent: makeAgent('m1', { steerError: new Error('closed') }).agent });
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: await root() })!;
+    expect(await bridge.steer!('m1', 'x')).toBe(false);
+    const noSteer = services({ getAgent: makeAgent('m2', { noSteer: true }).agent });
+    const b2 = createDshAgentSessionBridge(noSteer.services, { rootDir: await root() })!;
+    expect(await b2.steer!('m2', 'x')).toBe(false);
+    const absent = services({ getAgent: undefined });
+    const b3 = createDshAgentSessionBridge(absent.services, { rootDir: await root() })!;
+    expect(await b3.steer!('missing', 'x')).toBe(false);
   });
 
   it('selects models only for valid live agents and routes', async () => {

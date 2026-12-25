@@ -233,6 +233,68 @@ describe('content task closed loop', () => {
     expect(job(await snapshot(f.engine), execJob.id).status).toBe('completed');
   });
 
+  it('steers post-execution requirements into the same execution session without rewriting the brief or adding jobs / approvals', async () => {
+    const f = await fixture();
+    const mainSessionId = await startMain(f.engine);
+    const started = await startTask(f.engine, mainSessionId);
+    await saveBrief(f.engine, started.sessionId, '上下文工程');
+    const approval = (await snapshot(f.engine)).approvals.find(item => item.kind === 'execute' && item.creationId === started.creationId)!;
+    await resultOf(f.engine, 'main.approval.decide', { approvalId: approval.id, approved: true });
+
+    let snap = await snapshot(f.engine);
+    const execution = snap.jobs.find(item => item.kind === 'execution' && item.creationId === started.creationId)!;
+    const beforeBrief = structuredClone(snap.creations.find(item => item.id === started.creationId)?.brief);
+    const beforeJobCount = snap.jobs.length;
+    const beforeApprovalCount = snap.approvals.length;
+    const beforeFollowupCount = f.sessions.followups.length;
+
+    const appended = await resultOf(f.engine, 'main.task.revise', {
+      mainSessionId,
+      creationId: started.creationId,
+      message: '补充：加入 2026 年的案例，并保留来源。',
+    });
+    expect(appended).toMatchObject({ jobId: execution.id, creationId: started.creationId, sent: true, target: 'execution' });
+    expect(f.sessions.steers).toHaveLength(1);
+    expect(f.sessions.steers[0]).toMatchObject({ sessionId: execution.workerSessionId });
+    expect(f.sessions.steers[0].text).toContain('[主 Bot 转达用户补充要求]');
+    expect(f.sessions.steers[0].text).toContain('补充：加入 2026 年的案例，并保留来源。');
+    expect(f.sessions.steers[0].text).toContain('原任务书仍然有效');
+    expect(f.sessions.steers[0].text).toContain('不要重写任务书，也不要新建任务');
+    expect(f.sessions.steers[0].text).toContain('creator_studio_execution_complete');
+    expect(f.sessions.followups).toHaveLength(beforeFollowupCount);
+
+    snap = await snapshot(f.engine);
+    expect(snap.creations.find(item => item.id === started.creationId)?.brief).toEqual(beforeBrief);
+    expect(snap.creations.find(item => item.id === started.creationId)?.executionSessionId).toBe(execution.workerSessionId);
+    expect(snap.creations.find(item => item.id === started.creationId)?.completedAt).toBeUndefined();
+    expect(snap.jobs).toHaveLength(beforeJobCount);
+    expect(snap.approvals).toHaveLength(beforeApprovalCount);
+    expect(snap.approvals.find(item => item.id === approval.id)?.status).toBe('approved');
+    expect(job(snap, execution.id)).toMatchObject({
+      status: 'running',
+      summary: '已追加用户补充要求，正在按原任务书继续执行。',
+      lastEvent: '已追加用户补充要求，正在按原任务书继续。',
+    });
+
+    f.sessions.emitWorker(execution.workerSessionId!, { kind: 'idle', text: '补充要求我还想问一个细节。' });
+    await snapshot(f.engine);
+    expect(job(await snapshot(f.engine), execution.id).status).toBe('waiting');
+    expect(f.sessions.followups.at(-1)?.text).toContain('creator_studio_main_task_revise');
+    expect(f.sessions.followups.at(-1)?.text).toContain('不会重写任务书或新建确认卡');
+    const whileWaiting = await resultOf(f.engine, 'main.task.revise', {
+      mainSessionId,
+      creationId: started.creationId,
+      message: '继续按最新要求核对年份。',
+    });
+    expect(whileWaiting).toMatchObject({ target: 'execution', sent: true });
+    expect(f.sessions.steers).toHaveLength(2);
+    expect(job(await snapshot(f.engine), execution.id).status).toBe('running');
+
+    f.sessions.emitWorker(execution.workerSessionId!, { kind: 'idle', text: '已按补充要求更新交付。' });
+    await snapshot(f.engine);
+    expect(job(await snapshot(f.engine), execution.id)).toMatchObject({ status: 'waiting', lastEvent: '已按补充要求更新交付。' });
+  });
+
   it('records worker failures and ignores stale watcher generations and bogus events', async () => {
     const f = await fixture();
     const mainSessionId = await startMain(f.engine);
@@ -421,7 +483,7 @@ describe('approval integrity and recovery', () => {
 });
 
 describe('main Bot error paths and maintenance', () => {
-  it('validates revision and follow-up bridges and refuses revise after execution', async () => {
+  it('validates revision and follow-up bridges and rejects steer on finished or unavailable execution sessions', async () => {
     const f = await fixture();
     const mainSessionId = await startMain(f.engine);
     const manual = await resultOf(f.engine, 'creation.start', {
@@ -442,7 +504,21 @@ describe('main Bot error paths and maintenance', () => {
     await saveBrief(f.engine, task.sessionId);
     const approval = (await snapshot(f.engine)).approvals.find(item => item.creationId === task.creationId && item.status === 'pending')!;
     await resultOf(f.engine, 'main.approval.decide', { approvalId: approval.id, approved: true });
+    const execution = (await snapshot(f.engine)).jobs.find(item => item.kind === 'execution' && item.creationId === task.creationId)!;
+    const originalSteer = f.sessions.steer!;
+    f.sessions.steer = async () => false;
+    await expect(resultOf(f.engine, 'main.task.revise', { mainSessionId, creationId: task.creationId, message: '补充要求' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    f.sessions.steer = async () => { throw new Error('连接断开'); };
+    await expect(resultOf(f.engine, 'main.task.revise', { mainSessionId, creationId: task.creationId, message: '补充要求' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    f.sessions.steer = undefined;
+    await expect(resultOf(f.engine, 'main.task.revise', { mainSessionId, creationId: task.creationId, message: '补充要求' })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    f.sessions.steer = originalSteer;
+    await resultOf(f.engine, 'main.task.revise', { mainSessionId, creationId: task.creationId, message: '补充要求' });
+    expect(f.sessions.steers).toHaveLength(1);
+    await resultOf(f.engine, 'execution.complete', { sessionId: execution.workerSessionId });
+    const afterComplete = f.sessions.steers.length;
     await expect(resultOf(f.engine, 'main.task.revise', { mainSessionId, creationId: task.creationId, message: '太晚了' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect(f.sessions.steers).toHaveLength(afterComplete);
 
     f.sessions.followup = undefined;
     await expect(resultOf(f.engine, 'main.skill.followup', { mainSessionId, jobId: 'missing', message: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' });

@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.16.0 · SQLite 终态数据（`user_version = 2`）。
+适配 DSH `0.3.0-rc.2+` · v0.17.0 · SQLite 终态数据（`user_version = 2`）。
+
+v0.17.0 修复任务已进入执行后，用户补充的新要求被当成重做任务书的问题。主 Bot 继续调用 `creator_studio_main_task_revise`，Host 按任务状态分流：任务尚未执行时仍修改任务书并让旧执行卡失效；执行任务为 `running` / `waiting` 时，通过 DSH `steer` 把补充要求追加到同一个执行会话的下一步边界，不重写任务书、不新建任务、不新建确认卡，并把任务恢复为 `running`、重新挂上 worker 监听后继续原来的完成通知。已完成、失败或中断的执行任务明确拒绝追加；工具面仍是 8 个主控工具，数据结构与页面结构未改变。
 
 v0.16.0 给 Skill A/B 增加 **文件对比**。A/B 弹窗默认打开「文件差异」：A 是基准、B 是候选，按文件列出修改 / 新增 / 删除 / 相同与 `+新增行 / −删除行` 汇总；选中文件后用 A/B 双行号、增 / 删行与折叠的未变上下文查看逐行 diff。切换版本或方向会即时重算，不调用模型、不写回 Skill；空文件夹、空文件与没有差异都有明确文案。仍可切到「运行对比」继续填任务、选择 DSH 评审与评审标准、查看双候选输出和评审结论；切换视图保留本地输入与结果，A、B 相同仍禁止运行。Host 动作、SQLite 数据结构与模型调用链未改变，全部差异在客户端用纯函数计算。
 
@@ -24,7 +26,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 - **Studio 业务状态为 SQLite + Drizzle 终态**：`StudioDatabase` + `src/host/db/schema.ts` 直接建新库并 seed；`studio.json`（v8/v9 或更早）与 `memory.json` 不再读取、不迁移。旧格式校验与迁移代码已删除，旧数据可按用户授权归档 / 清理。
 - **边界用 Zod**：`src/shared/schemas.ts` 管领域 / 持久化结构，`src/shared/action-schemas.ts` 管动作 payload，`server.ts` 用 Zod 管 HTTP action envelope；领域规则与错误码仍由 `StudioEngine` 决定。
 - **UI 原语用 Radix**：Modal → Radix Dialog、Drawer → Radix Dialog 右侧 sheet、ConfirmDialog → Radix AlertDialog、Switch → Radix Switch；`Select` 因跨页面 `<option>` children / `onChange` 既有 API 暂保留原生 `<select>`（见 `docs/COMPONENTS.md`）。
-- **CI 评测接 Promptfoo**：`promptfoo@0.120.0` 以程序化 `evaluate()` 跑 15 个离线 golden / 69 assertions，无 API key、无付费模型调用；`pnpm eval:promptfoo` 已纳入 `pnpm verify` 与 GitHub Actions。
+- **CI 评测接 Promptfoo**：`promptfoo@0.120.0` 以程序化 `evaluate()` 跑 17 个离线 golden / 76 assertions，无 API key、无付费模型调用；`pnpm eval:promptfoo` 已纳入 `pnpm verify` 与 GitHub Actions。
 
 完整设计、状态机、动作表、工具与边界见 [主 Bot 方案](docs/MAIN-BOT.md)、[实现说明](docs/IMPLEMENTATION.md) 和 [测试说明](docs/TESTING.md)。
 
@@ -35,11 +37,13 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 ![雕龙阁 v0.16.0 Skill A/B 运行对比：保留任务、DSH 评审、评审标准与开始对比](docs/screenshots/v016-skill-ab-run.png)
 
 > 上面为官方 v0.16.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v016-manifest.json](docs/screenshots/v016-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.15.0 的 Bot 表单 / Skill 库截图与更早记录保留在该验收记录和各自 manifest 中。
+>
+> v0.17.0 不新增页面、组件或样式，以上仍是当前视觉证据；执行中补充要求的运行时回归见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 
 - **主 Bot 多对话**：创作页主区显示当前主对话的 DSH 原生会话（不占领域 Bot 列表）真实历史与回复；每条消息有可见角色头（「主 Bot」/「你」），助手回复是独立浅纸消息卡；底部唯一 composer 发送 `main.chat`，不再有固定的 Bot / 平台选择器；主 Bot 按需通过 DSH 原生 `ask_user_question` 确认 Bot / 平台，并用 Host 工具派发任务书、执行、Skill 新建 / 迭代 / A-B 与发布申请。主 Bot 没有批准、执行或发布工具，所有确认都来自待确认队列（主 Bot 授权卡 + 待确认任务书）。「新对话」创建或复用空草稿；「对话」管理切换 / 重命名 / 归档 / 恢复 / 删除；每条对话独立 session、标题、模型、消息与待用附件，通知与任务归属只跟随创建它的对话。composer 底部的模型位打开就地菜单，可下钻配置当前对话的主 Bot 模型与推理等级（首条消息前即可预选，发送第一条消息时生效）；「在 DSH 中打开」进入当前对话的原生会话。长期记忆由 MemOS 官方插件管理：它只自动处理原生直接用户会话；主 Bot 需要历史信息时可使用官方提供的 6 个只读 `memos_*` 工具按需检索（不是雕龙阁工具），雕龙阁内部轮次不会被自动采集或召回。
-- **内容任务闭环**：主 Bot 建任务书工作会话 → 子会话保存任务书 → 页面出现确认卡 → 用户批准后启动现有执行会话 → 执行完成工具回写；拒绝只处理该卡并保留任务书可改，旧卡摘要失配自动 superseded。
+- **内容任务闭环**：主 Bot 建任务书工作会话 → 子会话保存任务书 → 页面出现确认卡 → 用户批准后启动现有执行会话 → 执行完成工具回写；执行中用户补充要求会作为 `steer` 追加到同一执行会话，不重写任务书或新建确认卡；拒绝只处理该卡并保留任务书可改，旧卡摘要失配自动 superseded。
 - **Skill 主对话入口**：新建 / 迭代在真实 DSH 作者会话完成并只写草稿；主 Bot 可发起 A-B 对比（不写回）；`main.request.publish` 只创建发布确认卡，用户批准后发布；任何 Skill 改动使旧发布卡失效。
 - **任务恢复**：插件重载把 running / waiting 任务标为 interrupted，不自动重试；awaiting_confirmation 与 completed 保留，确认卡摘要仍有效。
 - **全生命周期创作**：和主 Bot 说说想法、添加附件；需要时主 Bot 用 ask question 弹窗确认 Bot / 平台；主 Bot 生成的任务书进入待确认，用户可以直接改标题 / 正文或点「让 Agent 修改」；只有点「开始创作」才启动执行会话。执行会话启动后记录进入「进行中」，可从「工作台 → 创作记录」查看并标记「已完成」、重新打开继续，或归档 / 恢复 / 复用为新的对话输入。归档后的记录可删除入口，但雕龙阁不删除 DSH 原会话。

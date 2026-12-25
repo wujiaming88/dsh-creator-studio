@@ -111,6 +111,8 @@ export interface AgentSessionBridge {
   launchMain?(call: MainSessionCall): Promise<MainSessionLaunch>;
   /** Send a Host-originated message to a live native session; false when no live agent exists. */
   followup?(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean>;
+  /** Submit Host-originated steering for the nearest step boundary of a live native session. */
+  steer?(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean>;
   /** Observe one worker turn ending; used for questions, failures and quiet stops. */
   watch?(sessionId: string, listener: (event: SessionIdleEvent) => void): () => void;
   /** Apply a main-Bot model route to an already live session when DSH supports it. */
@@ -606,6 +608,25 @@ export function createDshAgentSessionBridge(
       try {
         const content = await promptContent(text, attachments);
         agent.followup({
+          id: randomUUID(),
+          role: 'user',
+          source: { kind: 'creator-studio' },
+          content,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    async steer(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean> {
+      const handle = live.get(sessionId);
+      const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
+      if (!agent || typeof agent.steer !== 'function') return false;
+      notifyAgent(agent);
+      try {
+        const content = await promptContent(text, attachments);
+        agent.steer({
           id: randomUUID(),
           role: 'user',
           source: { kind: 'creator-studio' },

@@ -48,19 +48,19 @@
 
 ### 2.2 主 Bot 派发任务书 → 待确认
 
-- 点「发送」触发的是 `main.chat`，不是直接生成任务书。主 Bot 先读 `creator_studio_main_snapshot`；信息足够（或你已在 `ask_user_question` 弹窗选定 Bot / 平台）后用 `creator_studio_main_task_start` 选择领域 Bot / 平台并派发一条真实的 DSH 原生**任务书工作会话**。它使用当前所选 Bot 的模型服务 / 模型 / 推理等级；Bot 未配置时跟随 DSH 默认模型与默认推理等级。会话首条消息带上原始想法、Bot 设定、平台上下文、完整工作方式与本次附件；Bot 绑定的 stable Skill 与四个内置生成 Skill 会先挂载为该会话的 DSH 原生 Skill，首条消息列出名称并要求模型开始前用 `skill` 工具加载。所选 preset 不带原生 Skill 插件时，首条消息改为直接带上 stable Skill 文件夹全文。主区仍是主 Bot 对话；需要时可点「在 DSH 中打开」或任务里的工作会话入口查看原生会话。
+- 点「发送」触发的是 `main.chat`，不是直接生成任务书。主 Bot 先读 `creator_studio_main_snapshot`；信息足够（或你已在 `ask_user_question` 弹窗选定 Bot / 平台）后用 `creator_studio_main_task_start` 选择领域 Bot / 平台并派发一条真实的 DSH 原生**任务书工作会话**。它使用当前所选 Bot 的模型服务 / 模型 / 推理等级；Bot 未配置时跟随 DSH 默认模型与默认推理等级。会话首条消息带上原始想法、Bot 设定、平台上下文、完整工作方式与本次附件；Bot 实际绑定的 stable Skill（包括已绑定的内置生成 Skill）会先挂载为该会话的 DSH 原生 Skill，首条消息只列这些已绑定项并要求模型开始前用 `skill` 工具加载；未绑定的生成 Skill 不挂载、不提示。所选 preset 不带原生 Skill 插件时，首条消息改为直接带上当前实际绑定的 stable Skill 文件夹全文。主区仍是主 Bot 对话；需要时可点「在 DSH 中打开」或任务里的工作会话入口查看原生会话。
 - 任务书工作会话的生成提示以「一份精炼、可执行的任务书」为目标：先立核心判断，再按任务本身组织读者与目标、角度与结构、每个所选平台的交付、核查点与边界，不再强制九段目录；正文一般约 800–1600 个中文字，不重复标题、不照抄 Skill 或平台规则。
 - 任务书会话里，Agent 应基于现有信息直接给出一份完整任务书，并调用 `creator_studio_brief_save` 保存回雕龙阁；信息不足时最多先问 2–3 个关键问题。**它不会自行启动执行会话。**
-- 任务书需要图像 / 视频 / 音频 / 3D 时，提示词要求只写用途、数量、规格 / 风格与流程位置，并用一句「使用 `image-generation` Skill」这类方式点名对应 Skill；不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板。执行 Agent 会先完整读对应 Skill 再调用媒体工具。
+- 当 Bot 绑定了对应生成 Skill 且任务需要图像 / 视频 / 音频 / 3D 时，提示词只针对已绑定的生成 Skill，要求写清用途、数量、规格 / 风格与流程位置，并用一句「使用 `image-generation` Skill」这类方式点名（示例，以当前实际绑定 slug 为准）；不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板。未绑定的生成 Skill 不进入提示；执行 Agent 会先完整读已绑定的对应 Skill 再调用媒体工具。
 - 工作会话保存成功后，回到雕龙阁的主 Bot 对话（会重新读取快照），会看到带「待确认」Badge 的任务书卡与「创作」导航数字徽标。若从未有待确认变为待确认，主区自动切到全宽任务书审阅（顶部「返回对话」）；已有待确认时不会打断主 Bot 对话，可用顶栏「工作台」计数徽标打开待确认分区。卡片顶部显示 Bot / 平台身份，卡内直接改任务书标题与 Markdown 正文；「原始想法」可折叠核对。若本次创作有附件，卡片上会只读列出附件名称，说明它们会在执行会话继续被引用。
 - 想继续和 Agent 改稿，点「让 Agent 修改」回到同一条任务书会话；Agent 再次保存会更新卡片。多个待确认任务书用顶部标题标签切换。
 - 记录行状态为 **生成中 / 待确认 / 进行中 / 已完成 / 已归档**（归档记录默认不在当前列表显示）。
 
 ### 2.3 确认并进入执行
 
-- 只有点「开始创作」才启动第二条 DSH 原生**执行会话**。它会重新读取**当前** Bot、平台、stable Skill、四个内置生成 Skill 与**当前 Bot 的模型与推理等级**（未配置则跟随 DSH 默认），并把本次创作保存的同一组附件引用再次放进首条 user message。
+- 只有点「开始创作」才启动第二条 DSH 原生**执行会话**。它会重新读取**当前** Bot、平台、**当前 Bot 实际绑定的 stable Skill（包括已绑定的内置生成 Skill）**与**当前 Bot 的模型与推理等级**（未配置则跟随 DSH 默认），并把本次创作保存的同一组附件引用再次放进首条 user message；未绑定的生成 Skill 不挂载、不提示。
 - 确认后的任务书（包括你在卡上改过的标题与正文）会写入 `<数据目录>/briefs/<creationId>.md`，内容为 `# 标题` + 完整正文。**执行首条消息很短**：给出任务书文件的绝对路径，要求先完整阅读、读完直接按任务书执行；任务书点名的 Skill 先加载；全部交付物完成并自检后调用 `creator_studio_execution_complete`；有附件时附上本次附件名称说明。不再把任务书全文、Bot 设定、平台上下文与工作方式复述进首条消息。
-- 所有绑定 Skill 与四个内置生成 Skill 的 stable 文件夹都挂载到会话目录 `.dsh/skills/<slug>/`：首条消息用 DSH 原生 `skill` 工具加载；所选 preset 不带原生 Skill 插件但文件可挂载时，改为读取当前工作目录的 `.dsh/skills/<slug>/SKILL.md`；只有文件挂载失败时才回退为把 stable 全文放进首条消息。
+- 只有 Bot 实际绑定的 Skill（含已绑定的内置生成 Skill）的 stable 文件夹才挂载到会话目录 `.dsh/skills/<slug>/`：首条消息用 DSH 原生 `skill` 工具加载；所选 preset 不带原生 Skill 插件但文件可挂载时，改为读取当前工作目录的 `.dsh/skills/<slug>/SKILL.md`；只有文件挂载失败时才回退为把 stable 全文放进首条消息。未绑定的生成 Skill 不创建目录、不进入 prompt。
 - 生成媒体时按内置 Skill 的说明调用对应的 DSH 原生工具：`creator_studio_image_generate`、`creator_studio_video_generate`、`creator_studio_audio_generate`、`creator_studio_3d_generate`。工具自行从 DSH 模型目录解析模型、从 DSH 凭据服务取 Ark Key，不需要、也不允许把密钥写进对话；图片 / 音频同步返回，视频 / 3D 用 `action: "create"` 拿到 `taskId` 后用 `"wait"` / `"get"` 查询并自动下载。产物保存在会话工作目录下的 `outputs/image/`、`outputs/video/`、`outputs/audio/`、`outputs/3d/`，并带 `manifest.json`。
 - 执行、自审、修订都在这一条会话里继续；**雕龙阁不保存稿件**。之后稿件要求直接在执行会话里发消息。
 - 执行会话启动后，这次创作不再允许改任务书或再次启动执行。记录进入「进行中」，行内提供「打开执行会话」「任务书会话」与生命周期图标动作。
@@ -147,7 +147,7 @@
 - **视频生成**：`video-generation` → `creator_studio_video_generate`；Seedance 2.5 flash（`doubao-seedance-2-5-flash-*`）。支持文生视频、首帧 / 首尾帧、参考图 / 视频 / 音频、编辑与延长；仅 480p / 720p，时长 -1 或 4–30 秒，有声默认开启，mp4 / mov。使用 `action: "create" | "wait" | "get"` 与同一 `taskId`。
 - **音频生成**：`audio-generation` → `creator_studio_audio_generate`；Seed-Audio 1.5（`doubao-seed-audio-1-5-*`）。支持文生音频、参考音频 / 图片 / 视频、音频分轨、视频翻配；默认 wav，可选 mp3 / pcm / ogg_opus，字幕 / 视频按 `include` 返回。
 - **3D 生成**：`3d-generation` → `creator_studio_3d_generate`；Seed3D 2.0（`doubao-seed3d-2-0-*`）。只支持单张图片生成 3D，不支持纯文字；`file_format` 为 glb（默认）/ obj / usd / usdz，`subdivision_level` 为 high / medium / low；异步 create → wait / get，成功后下载 `model.zip`。
-- 四个 Skill 随种子与已有 v7 数据补齐，作为基础能力始终进入任务书 / 执行会话，即使 Bot 没有勾选它们；如果用户编辑 / 发布了某个内置 Skill，当前数据中的版本优先。它们全部是 Agent Skills 标准文件夹，不含 `.py` 独立脚本，也不需要 `SEEDREAM_API_KEY` 之类的独立环境变量。
+- 四个 Skill 随种子与已有 v7 数据补齐，作为 Skill 库中的可选 Skill；只有 Bot 在编辑页实际勾选绑定后，才进入任务书 / 执行会话，未绑定的生成 Skill 不挂载、不进入 prompt。如果用户编辑 / 发布了某个内置 Skill，当前数据中的版本优先。它们全部是 Agent Skills 标准文件夹，不含 `.py` 独立脚本，也不需要 `SEEDREAM_API_KEY` 之类的独立环境变量。
 - 工具从 **DSH 模型目录**匹配对应前缀并优先 Ark 提供商；从 **DSH credentials** 读取 `ARK_API_KEY`（没有凭据服务时才读进程环境作为离线兜底）。不要把密钥发到对话、写进任务书或保存到 Skill。若模型目录中没有对应模型，先在 DSH 的模型设置 / Ark 提供商中配置对应模型 ID 与凭据。
 - 图片 / 音频返回 `files`（绝对路径）与 `outDir`；视频 / 3D 创建返回 `taskId` 与 `status`，`wait` 最多等待 20 秒（可设 1–25 秒），超时只返回当前状态，不取消远端任务；成功后下载文件并写 `manifest.json` / `response.json`。成功状态不等于内容质量通过，必须按 Skill 的验收步骤检查实际产物。
 

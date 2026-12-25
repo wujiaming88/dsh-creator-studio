@@ -1084,25 +1084,6 @@ export class StudioEngine {
     return role.skillIds.map(id => data.skills.find(skill => skill.id === id)).filter((skill): skill is Skill => Boolean(skill));
   }
 
-  /**
-   * The four generation Skills are built-in base capabilities: they are always
-   * available to brief and execution sessions in addition to the Bot-bound
-   * Skills. If a user edited/published one in Studio, that current copy wins.
-   */
-  private sessionSkills(data: StudioData, role: RoleProfile): Skill[] {
-    const result: Skill[] = [];
-    const add = (skill: Skill | undefined) => {
-      if (!skill) return;
-      if (result.some(item => item.id === skill.id || item.slug === skill.slug)) return;
-      result.push(skill);
-    };
-    for (const builtin of builtinGenerationSkills(this.now())) {
-      add(data.skills.find(skill => skill.id === builtin.id) ?? data.skills.find(skill => skill.slug === builtin.slug) ?? builtin);
-    }
-    for (const bound of this.roleSkills(data, role)) add(bound);
-    return result;
-  }
-
   private ensureGenerationSkills(data: StudioData): boolean {
     let changed = false;
     for (const builtin of builtinGenerationSkills(this.now())) {
@@ -1177,7 +1158,7 @@ export class StudioEngine {
       result = await sessions.launchBrief({
         idea,
         role,
-        skills: this.sessionSkills(data, role),
+        skills: this.roleSkills(data, role),
         channels,
         attachments: clone(attachments),
         ...this.roleRoute(role),
@@ -1251,7 +1232,7 @@ export class StudioEngine {
         brief: { title, content },
         briefFile,
         role,
-        skills: this.sessionSkills(data, role),
+        skills: this.roleSkills(data, role),
         channels,
         attachments: clone(creation.attachments ?? []),
         ...this.roleRoute(role),

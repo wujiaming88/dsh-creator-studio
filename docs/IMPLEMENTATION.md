@@ -1,4 +1,4 @@
-# 实现说明（v0.17.1 卸载关闭数据库 / v0.17.0 执行中补充要求 / v0.14.0 主 Bot 多对话生命周期）
+# 实现说明（v0.17.2 绑定-only Skill 装配 / v0.17.1 卸载关闭数据库 / v0.17.0 执行中补充要求 / v0.14.0 主 Bot 多对话生命周期）
 
 > 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）、 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗、v0.13.4 主对话任务书预览与交付文件、v0.13.8 次级动作图标化的实际实现。v0.14.0 将单例 `mainBot` 改为 `mainConversations` + `activeMainConversationId`：新增 `main.conversation.create / select / rename / archive / restore / delete`，任务 / 确认 / 通知 / 附件按对话归属隔离，终态 SQLite `user_version=2`；按用户决定不写历史数据迁移。v0.17.0 给 `main.task.revise` 增加执行中分流：`execution` job 为 `running` / `waiting` 时通过 `AgentSessionBridge.steer` 发往同一执行会话，不改任务书、不新建任务或确认卡；工具面仍为 8 个主控工具。v0.17.1 是插件停用 / 热重载生命周期修复：`src/index.ts` 为 `StudioEngine` 注册 `ctx.effect` 清理并调用 `close()`；`StudioEngine.close()` 幂等关闭 SQLite、清空内存快照并拒绝关闭后的公开操作；`StudioDatabase` 构造失败与 `StudioEngine.load` 失败时关闭半开连接。无界面或数据结构变化。
 旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
@@ -60,6 +60,8 @@
 
 **卸载关闭数据库（v0.17.1）**：`StudioEngine.close()` 同步关闭当前 SQLite 连接、清空 `database` / `data` / `initPromise` 并置 `closed=true`，之后 `init` / `snapshot` / `artifactFileInfo` / `dispatch` 以 `StudioError('本地工作区已关闭，请重新启用雕龙阁。', 'INVALID_STATE')` 拒绝；重复 `close()` 无副作用，构造后未打开数据库也可安全关闭。`apply()` 在创建 engine 后立即 `ctx.effect(() => () => engine.close())`，插件卸载时先有路由 / 监听清理再释放数据库；`StudioDatabase` 的构造在 PRAGMA、schema 校验或 `initialize()` 失败时关闭刚打开的连接；`StudioEngine.load()` 在读取 / 持久化失败时关闭连接，避免初始化失败后残留锁。
 
+**绑定-only Skill 装配（v0.17.2）**：`StudioEngine` 移除无条件合并 `builtinGenerationSkills` 的 `sessionSkills`；`startBrief` / `startExecution` 直接把当前 `roleSkills(data, role)` 传给 `launchBrief` / `launchExecution`。`buildBriefPrompt` 的生成类说明改为按实际绑定 slug 过滤的 `generationSkillsBlock(skills)`，没有绑定生成 Skill 时整段省略；`buildBriefSystemPrompt` 只提示点名本次实际绑定的 Skill。`buildExecutionPrompt` 只在 `call.skills.length > 0` 时附加 Skill 加载提示，执行无绑定 Skill 时 prompt 不出现 `skill` 工具或 `.dsh/skills` 指引。未绑定的生成 Skill 不进入原生挂载、已绑定列表或生成提示；四个内置生成 Skill 仍由 seed / 补齐留在 Skill 库中，可由 Bot 显式绑定，执行会话仍按启动当时当前 Bot 的绑定取集合。
+
 **执行中补充要求（v0.17.0）**：`main.task.revise { mainSessionId, creationId, message }` 先按 caller 归属取创作。`creation.executionSessionId` 不存在时沿用任务书修订（`agentSessions.followup` 到 `briefSessionId`，旧 pending 执行卡 `superseded`，返回 `target: 'brief'`）。存在执行会话时查 `kind: 'execution'` 的 job：仅当 job 属于 caller 且状态为 `running` / `waiting` 才通过 `agentSessions.steer(job.workerSessionId ?? creation.executionSessionId, "[主 Bot 转达用户补充要求]\\n" + message + ...)` 发送；消息正文写明原任务书仍有效、冲突以最新要求为准、不要重写任务书、完成后仍调用 `creator_studio_execution_complete`。成功后仅修改 job 的 `status = 'running'` / `updatedAt` / `summary` / `lastEvent` 并清除 error，重新 `armWorkerWatch`；`creation.brief`、`executionSessionId`、jobs 与 approvals 集合均不变，返回 `{ sent: true, target: 'execution', jobId, creationId }`。`completed` / `failed` / `interrupted`、无执行 job、非归属 caller 或 `steer` 不可用 / 返回 false / 抛错时拒绝，不发消息。`AgentSessionBridge.steer` 是可选方法，真实桥通过 DSH `agent.steer` 发送 `source.kind = 'creator-studio'` 的 user message；DSH 会在下一步边界消费，idle 时开启下一轮。整个能力不新增 action / 主控工具、不新增 SQLite 字段或 UI 组件。
 
 草稿 / 附件规则、归档 / 恢复 / 复用 / 删除保护、Skill 草稿与稳定版本不变量的完整逻辑仍在 `src/host/studio.ts`；`test/studio.test.ts`、`test/main-bot.test.ts`、`test/lifecycle.test.ts`、`test/generation-skills.test.ts` 覆盖。
@@ -120,4 +122,4 @@ pnpm bench               # 本地性能预算
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：48 test files / 520 tests，statements 96.86% / branches 90.29% / functions 97.52% / lines 98.68%，Promptfoo 17/17（76 assertions）。**不降低 `vitest.config.ts` 阈值。**
+当前实测见 [docs/TESTING.md](TESTING.md)：48 test files / 522 tests，statements 96.91% / branches 90.37% / functions 97.60% / lines 98.68%，Promptfoo 17/17（76 assertions）。**不降低 `vitest.config.ts` 阈值。**

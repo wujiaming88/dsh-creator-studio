@@ -2,7 +2,9 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 保留）。
 
-## 当前产品（v0.17.1）
+## 当前产品（v0.17.2）
+
+v0.17.2 修复任务书 / 执行会话的 Skill 装配：只使用 Bot 实际绑定的 Skill（`role.skillIds`），`StudioEngine.sessionSkills()` 的无条件内置生成 Skill 注入已移除；brief / execution 会话只挂载实际绑定的 stable Skill，未绑定的生成 Skill 不挂载、不出现在已绑定列表或生成 Skill 提示中。生成 Skill 仍在 Skill 库中，可由用户在 Bot 编辑中显式绑定；prompt 的生成 Skill 提示仅列绑定项。无界面、工具面或数据结构变化；`v016-manifest.json` 仍是视觉基线，`v017-manifest.json` 证据继续有效。
 
 v0.17.1 修复插件停用 / 热重载时 Studio SQLite 连接未关闭的生命周期泄漏。`StudioEngine.close()` 幂等关闭当前本地数据库、清空内存快照并拒绝关闭后的 `init` / `snapshot` / `artifactFileInfo` / `dispatch`；`apply` 在创建 engine 后通过 `ctx.effect` 注册 `engine.close()` 清理。`StudioDatabase` 构造失败（版本不支持、表缺失、PRAGMA 失败等）必须关闭半开连接；`StudioEngine.load` 失败也关闭连接。`close()` 同步执行，使 remove / disable → enable 之间旧连接先释放，DELETE journal-mode 的恢复库可重新打开为 WAL。无界面、工具、数据结构变化；`v016-manifest.json` 仍是视觉基线，`v017-manifest.json` 行为证据继续有效。回归在 `test/studio.test.ts` / `test/host-plugin.test.ts`。
 
@@ -65,7 +67,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 ## 产品能力与数据不变量
 
 - **Bot**：`id / name / description / instructions / skillIds / model / revision / updatedAt / execution`。`execution = { environmentId: 'dsh', agentId: string | null }`。Bot 模型未配置时跟随 DSH 默认；Skill 创作 / 迭代 / A/B 使用 DSH 默认。至少保留一个 Bot。模型目录 / 凭据来自 DSH，不在 Studio 存密钥。
-- **Skill**：符合 [Agent Skills 开放标准](https://agentskills.io/specification)。根 `SKILL.md`（YAML frontmatter 的 `name` / `description` + 非空 Markdown），可带 UTF-8 文本 `references/`、`scripts/`、`assets/`；Host 校验 32 文件 / 单文件 64,000 字符 / 全目录 256,000 字符、slug 1-64 小写规则与 `name` 一致。UI 只读展示整个文件夹。双通道：作者会话经 `creator_studio_skill_save` 写草稿；上传 ZIP / 文件夹校验后直接 stable。发布 / 回滚仍由用户点击；A/B 不写回。四个内置生成 Skill（image / video / audio / 3d）来自 `src/builtin-skills/`，由 `pnpm sync:builtin-skills` 生成 `src/host/generation-skill-files.generated.ts`，不要手改 generated 文件。
+- **Skill**：符合 [Agent Skills 开放标准](https://agentskills.io/specification)。根 `SKILL.md`（YAML frontmatter 的 `name` / `description` + 非空 Markdown），可带 UTF-8 文本 `references/`、`scripts/`、`assets/`；Host 校验 32 文件 / 单文件 64,000 字符 / 全目录 256,000 字符、slug 1-64 小写规则与 `name` 一致。UI 只读展示整个文件夹。双通道：作者会话经 `creator_studio_skill_save` 写草稿；上传 ZIP / 文件夹校验后直接 stable。发布 / 回滚仍由用户点击；A/B 不写回。四个内置生成 Skill（image / video / audio / 3d）来自 `src/builtin-skills/`，由 `pnpm sync:builtin-skills` 生成 `src/host/generation-skill-files.generated.ts`，不要手改 generated 文件。它们是可选 Skill，只有 `role.skillIds` 实际绑定时才进入任务书 / 执行会话；不得无条件注入或挂载。
 - **创作两段式**：`creation.start` 启动任务书会话；`brief.submit` 只保存任务书并写 `<root>/briefs/<creationId>.md`；用户确认后才由 `creation.execute` 启动执行会话。执行首条消息只给任务书路径、完成工具和附件 / Skill 提示。`creator_studio_execution_complete` → `execution.complete` 仅由执行会话幂等标记完成；v0.13.4 起可带 `deliverables` 相对路径数组登记交付文件（80 个上限、只允许当前会话目录内的常规文件，清单写在会话目录的 `.creator-studio/deliverables.json`，不进入 Studio DB）。归档后可删除本地记录；雕龙阁不删除 DSH 会话 / 附件，不保存最终成稿。
 - **主 Bot 三阶段**：`main.chat` 是创作页唯一输入动作（文本 + 可选 `attachmentIds`）；`main.task.start` → 任务书工作会话 → `creator_studio_brief_save` → 待确认卡；用户点击 `main.approval.decide` 后 Host 重验卡状态 / `contentDigest` / 是否已有执行会话，再启动执行；旧稿或重复点击不会二次启动。主 Bot 的 8 个工具只在 caller 为任一未归档 `mainConversations` 的 `sessionId` 时可用（归属见上）。**主 Bot 工具恰好 8 个**（插件共 15 个：8 主控 + 3 写回 + 4 媒体），不含批准 / 执行 / 发布 / 记忆写入工具。`main.approval.decide` 只能由页面 / HTTP 用户动作触发。
 - **恢复**：插件加载把 `running` / `waiting` 任务标为 `interrupted`，不自动重试；`awaiting_confirmation` / `completed` 保留。摘要不匹配的 pending 卡自动 superseded。主 Bot 与 worker 的通知失败不改变数据。
@@ -88,7 +90,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 - **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `.cs-btn`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-iconButton`、`.cs-inlineNotice`、`.cs-empty` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。
-- 当前截图契约：`docs/screenshots/v016-manifest.json` 是 v0.16.0 的官方窗口证据，也是 v0.17.0 当前沿用的视觉基线（v0.17.0 只改主 Bot 执行中追加要求的 Host / prompt 行为，无界面或样式变更，不伪称重拍）；`v017-manifest.json` 是 v0.17.0 官方包真实窗口的执行中追加 / 完成态行为证据（2 张对话区域截图，裁剪去掉 DSH 外部侧栏 / 顶栏 / 浮层，不替换视觉基线）。`v015-manifest.json` 是 v0.15.0 的 Bot Agent 中文表达、紧凑表单与 Skill 库搜索 / 滚动历史证据；`v014-manifest.json` 是 v0.14.0 多对话 Drawer / 已归档管理 / 切换后的独立上下文证据；`v0138-manifest.json` 是 v0.13.8 图标减法证据；`v0137-manifest.json`（v0.13.7 窄窗口候选 + 宽窗口官方证据）、`v0136-manifest.json`（v0.13.6 在 1920×975 点宽窗口的轨道证据）、`v0134-manifest.json`（主对话内任务卡、任务书预览、Markdown / 图片预览与文档下载）、`v0133-manifest.json`（消息角色头与独立卡片、无固定选择器的 composer、主 Bot 按需 `ask_user_question` 弹窗与官方包真实发送）、`v0132-manifest.json`、`v0131-manifest.json`、`v013-manifest.json`、`v0121-manifest.json`、`v012-manifest.json`、`v011-manifest.json`、`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
+- 当前截图契约：`docs/screenshots/v016-manifest.json` 是 v0.16.0 的官方窗口证据，也是 v0.17.2 当前沿用的视觉基线（v0.17.2 / v0.17.1 均为后端 / prompt 修复，无界面或样式变更，不伪称重拍；v0.17.0 只改主 Bot 执行中追加要求的 Host / prompt 行为）；`v017-manifest.json` 是 v0.17.0 官方包真实窗口的执行中追加 / 完成态行为证据（2 张对话区域截图，裁剪去掉 DSH 外部侧栏 / 顶栏 / 浮层，不替换视觉基线）。`v015-manifest.json` 是 v0.15.0 的 Bot Agent 中文表达、紧凑表单与 Skill 库搜索 / 滚动历史证据；`v014-manifest.json` 是 v0.14.0 多对话 Drawer / 已归档管理 / 切换后的独立上下文证据；`v0138-manifest.json` 是 v0.13.8 图标减法证据；`v0137-manifest.json`（v0.13.7 窄窗口候选 + 宽窗口官方证据）、`v0136-manifest.json`（v0.13.6 在 1920×975 点宽窗口的轨道证据）、`v0134-manifest.json`（主对话内任务卡、任务书预览、Markdown / 图片预览与文档下载）、`v0133-manifest.json`（消息角色头与独立卡片、无固定选择器的 composer、主 Bot 按需 `ask_user_question` 弹窗与官方包真实发送）、`v0132-manifest.json`、`v0131-manifest.json`、`v013-manifest.json`、`v0121-manifest.json`、`v012-manifest.json`、`v011-manifest.json`、`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
 - 插件详情元数据 `locale/*.json` 的 `meta.detail` 必须指向真实存在、随包发布的本地化文档（当前 `docs/DETAIL.md` / `docs/DETAIL.zh.md` + `docs/preview.svg`），由 `test/plugin-detail.test.ts` 守护。
 
 ## 常用命令
@@ -128,7 +130,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog/AlertDialog/Switch 与 v0.13.0 Drawer；Select 原生；v0.13.1 MultiSelect 下拉；Markdown 安全渲染）/ 暖纸墨绿 token 与 CSS |
 | `src/client/markdown.ts` | v0.13.0 无依赖安全 Markdown parser：typed AST + `safeMarkdownUrl`；只允许显式 http(s) / mailto |
 | `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 17 golden / 76 assertions 离线 Promptfoo 评测 |
-| `test/` | Vitest：SQLite、Zod、action schema、主 Bot 多对话生命周期、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 48 files / 520 tests |
+| `test/` | Vitest：SQLite、Zod、action schema、主 Bot 多对话生命周期、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 48 files / 522 tests |
 | `docs/screenshots/` | v016 当前视觉基线（v0.17.0 无视觉变更沿用）+ v017 官方真实窗口行为证据（2 张对话图，不替换基线）+ v015/v014/v0138/v0137/v0136/v0134/v0133/v0132/v0131/v013/v012/v0121/v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
 | `docs/MULTI-TASK.md` | v0.13.3 讨论稿：主 Bot 多任务现状、限制、产品 / UX 建议与分阶段范围（未实施） |
 
@@ -145,6 +147,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 9. 视觉 / 广播：token 集中在 `styles.ts .cs-shell`；标题衬线，正文 UI 字体；Switch 用 Radix 的 switch 语义，Dialog / AlertDialog 交给 Radix 焦点管理；Select 原生是明确现状。focus 环与 `prefers-reduced-motion` 不可移除。
 10. 提交前检查 `git status`：`dist/` 必须最新构建；不要提交 `coverage/`、`.releases/` 或真实用户数据 / 密钥。
 11. 插件生命周期（v0.17.1）：`src/index.ts` 必须通过 `ctx.effect` 为 `StudioEngine` 注册 `close()` 清理；`StudioEngine.close()` 必须幂等、同步关闭 SQLite 并拒绝关闭后的公开调用；`StudioDatabase` 构造失败与 `StudioEngine.load` 失败必须关闭连接。不得把数据库连接留给 finalizer 或依赖 DSH 重启回收。
+12. Skill 装配（v0.17.2）：任务书 / 执行会话只能使用 Bot 实际绑定的 stable Skill（`role.skillIds`）。不得用任何“始终可用”的隐含集合注入内置生成 Skill；未绑定的生成 Skill 不挂载、不写进 prompt，生成 Skill 提示只列绑定项。生成 Skill 仍保留在 Skill 库中供显式绑定。
 
 ## 何时必须说“未实现”
 

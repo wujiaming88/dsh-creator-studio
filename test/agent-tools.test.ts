@@ -228,14 +228,16 @@ describe('execution completion tool', () => {
     expect(await readFile(file, 'utf8')).toBe('# 任务书标题\n\n任务书正文\n');
     const launch = f.sessions.executionLaunches[0];
     expect(launch.briefFile).toBe(file);
-    expect(launch.skills.map(skill => skill.id)).toEqual(expect.arrayContaining([
-      'skill-image-generation', 'skill-video-generation', 'skill-audio-generation', 'skill-3d-generation',
-    ]));
+    const boundSkillIds = [
+      'skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice',
+      'skill-review-gate', 'skill-cover-brief', 'skill-video-outline',
+    ];
+    expect(launch.skills.map(skill => skill.id)).toEqual(boundSkillIds);
     expect(sessionId).toBeTruthy();
     const briefLaunch = f.sessions.briefLaunches[0];
-    expect(briefLaunch.skills.map(skill => skill.id)).toEqual(expect.arrayContaining([
-      'skill-image-generation', 'skill-video-generation', 'skill-audio-generation', 'skill-3d-generation',
-    ]));
+    expect(briefLaunch.skills.map(skill => skill.id)).toEqual(boundSkillIds);
+    expect(launch.skills.some(skill => skill.id.includes('generation'))).toBe(false);
+    expect(briefLaunch.skills.some(skill => skill.id.includes('generation'))).toBe(false);
 
     // A24 context already preserved; now edit & re-save on a fresh creation: execution reads edited title/content.
     const second = await f.engine.dispatch({

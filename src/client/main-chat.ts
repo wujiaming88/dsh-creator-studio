@@ -85,18 +85,16 @@ export function mainChatMessages(entries: readonly unknown[]): MainChatMessage[]
 }
 
 /**
- * Make the composer's optional Bot / platform choices explicit in the durable
+ * Make the composer's optional Bot choice explicit in the durable
  * user message so the main Bot can obey them without another UI state store.
  */
 export function buildMainComposerMessage(
   rawText: string,
-  options: { roleName?: string | null; channelNames?: readonly string[] } = {},
+  options: { roleName?: string | null } = {},
 ): string {
   const text = rawText.trim();
   const parts: string[] = [];
   if (options.roleName?.trim()) parts.push(`Bot：${options.roleName.trim()}`);
-  const channels = (options.channelNames ?? []).map(name => name.trim()).filter(Boolean);
-  if (channels.length) parts.push(`平台：${channels.join('、')}`);
   if (!parts.length) return text;
   return `【本次指定】${parts.join('；')}\n\n${text}`;
 }

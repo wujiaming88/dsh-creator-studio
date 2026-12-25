@@ -67,7 +67,7 @@ describe('main snapshot and content task tools', () => {
       main: { sessionId, model: null },
     });
     expect(result.roles[0]).toHaveProperty('id');
-    expect(result.channels[0]).toHaveProperty('platform');
+    expect(result).not.toHaveProperty('channels');
     expect(result.skills[0]).toHaveProperty('draftChanged');
     expect(Array.isArray(result.jobs)).toBe(true);
     expect(Array.isArray(result.approvals)).toBe(true);
@@ -81,7 +81,7 @@ describe('main snapshot and content task tools', () => {
   it('runs task start, status and revise through the tool wrappers', async () => {
     const { f, sessionId, byName, exec } = await mainAndTools();
     const started = await byName(MAIN_TASK_START_TOOL_NAME).execute({
-      idea: '写一篇关于上下文工程的文章。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'],
+      idea: '写一篇关于上下文工程的文章。', roleId: 'role-llm-research',
     }, exec);
     expect(started).toMatchObject({ jobId: expect.any(String), creationId: expect.any(String), sessionId: expect.any(String) });
     const status = await byName(MAIN_JOB_STATUS_TOOL_NAME).execute({ jobId: started.jobId }, exec);
@@ -99,7 +99,7 @@ describe('main snapshot and content task tools', () => {
   it('routes tool revise to execution steer and renders the no-reconfirmation message', async () => {
     const { f, byName, exec } = await mainAndTools();
     const started = await byName(MAIN_TASK_START_TOOL_NAME).execute({
-      idea: '写一篇关于上下文工程的文章。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'],
+      idea: '写一篇关于上下文工程的文章。', roleId: 'role-llm-research',
     }, exec);
     await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: started.sessionId, title: '任务书', content: '# 正文' } });
     const approval = (await f.engine.snapshot()).approvals.find(item => item.kind === 'execute' && item.creationId === started.creationId)!;
@@ -120,7 +120,7 @@ describe('main snapshot and content task tools', () => {
   it('recovers a pending approval and publishes through tool request then UI decision', async () => {
     const { f, sessionId, byName, exec } = await mainAndTools();
     const started = await byName(MAIN_TASK_START_TOOL_NAME).execute({
-      idea: '写一篇关于上下文工程的文章。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'],
+      idea: '写一篇关于上下文工程的文章。', roleId: 'role-llm-research',
     }, exec);
     await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: started.sessionId, title: '任务书', content: '# 正文' } });
     const snap = await f.engine.snapshot();

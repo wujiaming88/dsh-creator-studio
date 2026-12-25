@@ -4556,9 +4556,6 @@
             }
           );
         }
-        function ChannelChip({ channel, small = false }) {
-          return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Chip, { small, tone: channel.color, dot: true, children: channel.name });
-        }
         function RoleAvatar({ role, size = "sm" }) {
           const modifier = size === "big" ? " cs-avatar--big" : size === "role" ? " cs-avatar--role" : "";
           return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
@@ -4688,7 +4685,7 @@
                   onClick: () => toggle(option.value),
                   children: [
                     /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-multiSelectCheck", "aria-hidden": "true", children: active ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: "check", size: 13 }) : null }),
-                    option.color ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-channelDot", style: { "--cs-tone": option.color }, "aria-hidden": "true" }) : null,
+                    option.color ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-optionDot", style: { "--cs-tone": option.color }, "aria-hidden": "true" }) : null,
                     /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-multiSelectLabel", children: option.label })
                   ]
                 },
@@ -4995,7 +4992,6 @@
           Card,
           Badge,
           Chip,
-          ChannelChip,
           RoleAvatar,
           Switch: Switch3,
           PageHeading,
@@ -5199,7 +5195,6 @@
           Badge,
           Chip,
           RoleAvatar,
-          ChannelChip,
           Markdown,
           Drawer,
           Modal,
@@ -5218,7 +5213,7 @@
           Notice
         } = core;
         const { MainApprovalList, MainJobList } = main;
-        function BriefReview({ creation, channels, runAction, onOpenSession, busy = false }) {
+        function BriefReview({ creation, runAction, onOpenSession, busy = false }) {
           const brief = creation.brief;
           const [title, setTitle] = useState15(brief?.title ?? "");
           const [content, setContent] = useState15(brief?.content ?? "");
@@ -5247,11 +5242,7 @@
             /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-briefTop", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-briefWho", children: [
               /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Badge, { tone: "warning", children: "\u5F85\u786E\u8BA4" }),
               /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(RoleAvatar, { role: { name: creation.roleName } }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-briefRoleName", children: creation.roleName }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-briefChannels", children: creation.channelIds.map((id, index) => {
-                const channel = channels.find((item) => item.id === id);
-                return channel ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ChannelChip, { channel, small: true }, id) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Chip, { small: true, children: creation.channelNames[index] ?? "\u5E73\u53F0" }, id);
-              }) })
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-briefRoleName", children: creation.roleName })
             ] }) }),
             /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Field, { children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
               TextInput,
@@ -6005,12 +5996,11 @@
           const brief = creation.brief;
           if (!brief) return null;
           const pending = !creation.executionSessionId;
-          const platforms = (creation.channelNames ?? []).join("\u3001") || "\u672A\u6307\u5B9A\u5E73\u53F0";
           return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
             Modal,
             {
               title: brief.title || "\u4EFB\u52A1\u4E66",
-              subtitle: `\u4EFB\u52A1\u4E66 \xB7 ${creation.roleName} \xB7 ${platforms}`,
+              subtitle: `\u4EFB\u52A1\u4E66 \xB7 ${creation.roleName}`,
               wide: true,
               onClose,
               footer: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
@@ -6038,7 +6028,6 @@
           const stage = stageOf(creation);
           const images = (artifacts ?? []).filter((artifact) => artifact.kind === "image");
           const files = (artifacts ?? []).filter((artifact) => artifact.kind !== "image");
-          const platforms = (creation.channelNames ?? []).join("\u3001");
           const listed = artifacts !== void 0;
           const discovered = listed && artifacts.some((artifact) => artifact.source === "discovered");
           return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Card, { as: "article", className: "cs-taskCard", "aria-label": `\u4EFB\u52A1\uFF1A${title}`, children: [
@@ -6049,10 +6038,6 @@
                   /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-taskTitle", children: title }),
                   /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-taskMeta", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: creation.roleName }),
-                    platforms ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskDot", "aria-hidden": "true", children: "\xB7" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: platforms })
-                    ] }) : null,
                     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-taskDot", "aria-hidden": "true", children: "\xB7" }),
                     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: relativeTime(creation.updatedAt) })
                   ] })
@@ -6174,7 +6159,6 @@
         }
         function CreatePage({ snapshot, runAction, onOpenSession, mainChat, dshClient, busy = false, refreshSnapshot }) {
           const roles = snapshot.roles;
-          const channels = snapshot.channels;
           const creations = snapshot.creations;
           const savedDraft = snapshot.creationDraft ?? null;
           const draftAttachments = savedDraft?.attachments ?? [];
@@ -6622,7 +6606,6 @@
                 BriefReview,
                 {
                   creation: selectedPending,
-                  channels,
                   runAction,
                   onOpenSession,
                   busy
@@ -6879,7 +6862,6 @@
                             /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-mainItemTitle", children: item.brief?.title?.trim() || excerpt(item.idea, 48) }),
                             /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-mainItemSub", children: [
                               item.roleName,
-                              item.channelNames.length ? ` \xB7 ${item.channelNames.join(" \xB7 ")}` : "",
                               " \xB7 ",
                               relativeTime(item.createdAt)
                             ] })
@@ -6921,7 +6903,6 @@
                           ] }),
                           /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-sessionMeta", children: [
                             /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: creation.roleName }),
-                            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: creation.channelNames.join(" \xB7 ") }),
                             attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-sessionAttachmentCount", title: `${attachments.length} \u4E2A\u9644\u4EF6\uFF1A${attachments.map((item) => item.name).join("\u3001")}`, children: [
                               /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "paperclip", size: 12 }),
                               attachments.length
@@ -9109,150 +9090,12 @@
             }
           );
         }
-        function ChannelEditorModal({ channel, onClose, runAction }) {
-          const [name, setName] = useState15(channel?.name ?? "");
-          const [platform, setPlatform] = useState15(channel?.platform ?? "");
-          const [format, setFormat] = useState15(channel?.format ?? "");
-          const [context, setContext] = useState15(channel?.context ?? "");
-          const [working, setWorking] = useState15(false);
-          const editing = Boolean(channel);
-          async function submit() {
-            if (working || !name.trim() || !platform.trim() || !format.trim() || !context.trim()) return;
-            setWorking(true);
-            const payload = { name, platform, format, context };
-            if (editing) payload.id = channel.id;
-            const response = await runAction("channel.save", payload, editing ? "\u5E73\u53F0\u89C4\u5219\u4E0A\u4E0B\u6587\u5DF2\u66F4\u65B0\u3002" : "\u5E73\u53F0\u5DF2\u521B\u5EFA\u3002");
-            if (response) onClose();
-            else setWorking(false);
-          }
-          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
-            Modal,
-            {
-              title: editing ? `\u7F16\u8F91\u5E73\u53F0 \xB7 ${channel.name}` : "\u65B0\u5EFA\u5E73\u53F0",
-              onClose,
-              busy: working,
-              onSubmit: submit,
-              wide: true,
-              footer: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { onClick: onClose, disabled: working, children: "\u53D6\u6D88" }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                  Button,
-                  {
-                    type: "submit",
-                    variant: "primary",
-                    icon: "check",
-                    iconSize: 15,
-                    loading: working,
-                    loadingLabel: "\u6B63\u5728\u4FDD\u5B58\u2026",
-                    disabled: working || !name.trim() || !platform.trim() || !format.trim() || !context.trim(),
-                    children: editing ? "\u4FDD\u5B58" : "\u521B\u5EFA"
-                  }
-                )
-              ] }),
-              children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(FormGrid, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u540D\u79F0", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(TextInput, { value: name, disabled: working, onChange: (event) => setName(event.target.value), "aria-label": "\u5E73\u53F0\u540D\u79F0", placeholder: "\u4F8B\u5982\uFF1A\u5C0F\u7EA2\u4E66\u56FE\u6587" }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u6240\u5C5E\u5E73\u53F0", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(TextInput, { value: platform, disabled: working, onChange: (event) => setPlatform(event.target.value), "aria-label": "\u6240\u5C5E\u5E73\u53F0", placeholder: "\u4F8B\u5982\uFF1A\u5C0F\u7EA2\u4E66" }) })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u5F62\u5F0F", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(TextInput, { value: format, disabled: working, onChange: (event) => setFormat(event.target.value), "aria-label": "\u4EA7\u7269\u5F62\u6001", placeholder: "\u4F8B\u5982\uFF1A\u56FE\u6587\u7B14\u8BB0\u3001\u77ED\u5E16\u4E32\u3001\u89C6\u9891\u811A\u672C" }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Field, { label: "\u8BF4\u660E", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                  TextArea,
-                  {
-                    className: "cs-channelContextInput",
-                    value: context,
-                    disabled: working,
-                    onChange: (event) => setContext(event.target.value),
-                    "aria-label": "\u5E73\u53F0\u89C4\u5219\u4E0A\u4E0B\u6587",
-                    placeholder: "\u63CF\u8FF0\u8BFB\u8005\u3001\u8868\u8FBE\u65B9\u5F0F\u4E0E\u4EA4\u4ED8\u8981\u6C42",
-                    style: { minHeight: 190 }
-                  }
-                ) })
-              ]
-            }
-          );
-        }
-        function PlatformsPage({ snapshot, runAction, busy = false }) {
-          const channels = snapshot.channels ?? [];
-          const [editingChannel, setEditingChannel] = useState15(void 0);
-          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-page cs-platformsPage", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-              PageHeading,
-              {
-                title: "\u5E73\u53F0",
-                description: "\u8BB0\u4E0B\u6BCF\u4E2A\u5E73\u53F0\u7684\u8BFB\u8005\u3001\u8BED\u6C14\u4E0E\u4EA4\u4ED8\u4E60\u60EF\u3002",
-                actions: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                  Button,
-                  {
-                    variant: "primary",
-                    icon: "plus",
-                    iconSize: 16,
-                    onClick: () => setEditingChannel(null),
-                    disabled: !runAction || busy,
-                    "aria-label": "\u65B0\u5EFA\u5E73\u53F0",
-                    children: "\u65B0\u5EFA\u5E73\u53F0"
-                  }
-                )
-              }
-            ),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("section", { className: "cs-capSection", "aria-label": "\u5E73\u53F0\u5217\u8868", children: channels.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-channelGrid", children: channels.map((channel) => {
-              const canDelete = channels.length > 1 && Boolean(runAction) && !busy;
-              return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Card, { className: "cs-channelCard", style: { "--cs-tone": channel.color }, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-channelTop cs-channelTop--compact", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-channelRuleDot" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h3", { className: "cs-channelName", children: channel.name }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-channelFormat", children: [
-                    channel.platform,
-                    " \xB7 ",
-                    channel.format
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-channelActions", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                      IconButton,
-                      {
-                        icon: "edit",
-                        label: `\u7F16\u8F91\u5E73\u53F0 ${channel.name}`,
-                        title: "\u7F16\u8F91\u5E73\u53F0",
-                        onClick: () => setEditingChannel(channel),
-                        disabled: !runAction || busy
-                      }
-                    ),
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                      IconButton,
-                      {
-                        icon: "trash",
-                        label: `\u5220\u9664\u5E73\u53F0 ${channel.name}`,
-                        title: channels.length <= 1 ? "\u81F3\u5C11\u4FDD\u7559\u4E00\u4E2A\u5E73\u53F0" : "\u5220\u9664\u5E73\u53F0",
-                        tone: "danger",
-                        onClick: async () => {
-                          await runAction("channel.delete", { channelId: channel.id }, "\u5E73\u53F0\u5DF2\u5220\u9664\u3002");
-                        },
-                        disabled: !canDelete
-                      }
-                    )
-                  ] })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "cs-channelContext", title: channel.context, children: channel.context })
-              ] }, channel.id);
-            }) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(EmptyState, { title: "\u8FD8\u6CA1\u6709\u5E73\u53F0" }) }),
-            editingChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-              ChannelEditorModal,
-              {
-                channel: editingChannel,
-                onClose: () => setEditingChannel(void 0),
-                runAction
-              },
-              editingChannel?.id ?? "new-channel"
-            ) : null
-          ] });
-        }
         return {
           RolesPage,
           SkillsPage,
-          PlatformsPage,
           RoleEditorModal,
           SkillUploadModal,
           SkillCompareModal,
-          ChannelEditorModal,
           ConfirmDialog
         };
       }
@@ -10118,11 +9961,7 @@
       .cs-sourceNote { margin-top: 2px; color: var(--cs-muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
       .cs-sourceUrl { color: var(--cs-brand); text-decoration: underline; text-underline-offset: 2px; }
 
-      .cs-channelTabs { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--cs-border); }
-      .cs-channelTab { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--cs-muted); font-size: 12px; font-weight: 600; }
-      .cs-channelTab:hover { background: var(--cs-surface2); color: var(--cs-text); }
-      .cs-channelTab--active { border-color: color-mix(in srgb, var(--cs-tone, var(--cs-brand)) 22%, var(--cs-border)); background: color-mix(in srgb, var(--cs-tone, var(--cs-brand)) 9%, var(--cs-surface)); color: var(--cs-tone, var(--cs-brand)); }
-      .cs-channelDot { width: 8px; height: 8px; border-radius: 50%; background: var(--cs-tone, var(--cs-brand)); }
+      .cs-optionDot { width: 8px; height: 8px; border-radius: 50%; background: var(--cs-tone, var(--cs-brand)); }
       .cs-variantTitle { margin-top: 17px; font-size: 19px; font-weight: 740; letter-spacing: -.015em; line-height: 1.45; overflow-wrap: anywhere; }
       .cs-variantBody { margin-top: 11px; color: var(--cs-text); font-size: 13.5px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
       .cs-hashtags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
@@ -10240,12 +10079,6 @@
       .cs-modelProvider { margin-top: 3px; color: var(--cs-muted); font-size: 11.5px; }
       .cs-modelDesc { margin-top: 10px; color: var(--cs-text); font-size: 12px; line-height: 1.65; }
       .cs-modelNote { margin-top: 6px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.6; }
-      .cs-channelGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
-      .cs-channelCard { min-width: 0; padding: 17px; border: 1px solid var(--cs-border); border-radius: 17px; background: var(--cs-surface); box-shadow: var(--cs-shadow-soft); }
-      .cs-channelHead { display: flex; align-items: flex-start; gap: 10px; }
-      .cs-channelName { font-size: 14px; font-weight: 700; }
-      .cs-channelFormat { margin-top: 2px; color: var(--cs-muted); font-size: 11.5px; }
-      .cs-channelDesc { margin-top: 10px; color: var(--cs-text); font-size: 12px; line-height: 1.65; }
       .cs-ruleList { display: flex; flex-direction: column; gap: 4px; margin: 11px 0 0; padding: 0; list-style: none; }
       .cs-ruleItem { display: flex; align-items: flex-start; gap: 6px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.55; }
       .cs-ruleItem::before { width: 4px; height: 4px; flex: 0 0 4px; margin-top: 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-brand)); content: ""; }
@@ -10330,7 +10163,7 @@
         line-height: 1.5;
       }
       .cs-shell button { transition: background .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease; }
-      .cs-shell .cs-cardSub, .cs-sectionSub, .cs-editorDesc, .cs-roleTagline, .cs-roleDesc, .cs-channelDesc, .cs-modelDesc, .cs-modelNote { display: none !important; }
+      .cs-shell .cs-cardSub, .cs-sectionSub, .cs-editorDesc, .cs-roleTagline, .cs-roleDesc, .cs-modelDesc, .cs-modelNote { display: none !important; }
       .cs-shell .cs-smallNote { color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
 
       /* Sidebar: warm charcoal, bone interactions */
@@ -10388,7 +10221,7 @@
       /* Hairline surfaces, no rounded card language */
       .cs-card { padding: 26px; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 48%, transparent); box-shadow: none; }
       .cs-card--tinted { border-color: var(--cs-border); background: color-mix(in srgb, var(--cs-surface) 72%, transparent); }
-      .cs-roleCard, .cs-modelCard, .cs-channelCard, .cs-runCard { border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 42%, transparent); box-shadow: none; }
+      .cs-roleCard, .cs-modelCard, .cs-runCard { border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 42%, transparent); box-shadow: none; }
 
       /* Buttons */
       .cs-btn { min-height: 38px; padding: 9px 16px; border: 1px solid var(--cs-border-strong); border-radius: 999px; background: transparent; color: var(--cs-text); font-size: 13px; font-weight: 500; box-shadow: none; }
@@ -10548,7 +10381,7 @@
       .cs-choiceDesc { margin-top: 3px; color: var(--cs-muted); font-size: 12px; }
       .cs-choice input { accent-color: var(--cs-text); }
 
-      /* Detail: stages, master, channels, right rail */
+      /* Detail: stages, master, skill content, right rail */
       .cs-backBtn { width: 36px; height: 36px; border: 1px solid var(--cs-border); border-radius: 50%; background: transparent; color: var(--cs-text); }
       .cs-backBtn:hover { border-color: var(--cs-text); background: transparent; }
       .cs-detailHead { align-items: flex-start; gap: 20px; margin-bottom: 18px; }
@@ -10568,11 +10401,7 @@
       .cs-masterThesisText { color: var(--cs-text); font-size: 16px; font-weight: 500; line-height: 1.65; }
       .cs-quoteBar { display: none; }
       .cs-masterBody { max-width: 68ch; margin-top: 22px; color: var(--cs-text); font-size: 15px; line-height: 1.95; }
-      .cs-channelTabs { gap: 24px; margin-top: 4px; border-bottom: 1px solid var(--cs-border); }
-      .cs-channelTab { gap: 7px; padding: 0 0 11px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 13px; }
-      .cs-channelTab:hover { background: transparent; color: var(--cs-text); }
-      .cs-channelTab--active, .cs-channelTab--active:hover { border-bottom-color: var(--cs-text); background: transparent; color: var(--cs-text); font-weight: 550; }
-      .cs-channelDot { width: 6px; height: 6px; background: var(--cs-tone, var(--cs-muted)); }
+      .cs-optionDot { width: 6px; height: 6px; background: var(--cs-tone, var(--cs-muted)); }
       .cs-staleTag { margin-left: 2px; padding: 1px 7px; border-radius: 999px; background: var(--cs-sky); color: #26465c; font-size: 10.5px; font-weight: 500; }
       .cs-variantHead { align-items: flex-start; gap: 16px; margin-top: 20px; }
       .cs-variantTitle { font-size: 21px; font-weight: 480; line-height: 1.4; letter-spacing: -.015em; }
@@ -10680,7 +10509,7 @@
       .cs-runDetail { margin-top: 12px; padding: 0; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 12px; }
       .cs-runFoot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cs-border); }
 
-      /* Models & channels */
+      /* Models */
       .cs-sectionLabel { padding-bottom: 12px; margin-bottom: 0; border-bottom: 1px solid var(--cs-text); color: var(--cs-text); font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
       .cs-engineGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
       .cs-engineGrid--single { grid-template-columns: minmax(0, 680px); }
@@ -10715,19 +10544,12 @@
       .cs-mediaFacts dt { flex: 0 0 32px; color: var(--cs-muted); font-size: 12px; }
       .cs-mediaFacts dd { min-width: 0; margin: 0; overflow: hidden; color: var(--cs-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
       .cs-mediaFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; color: var(--cs-muted); font-size: 11.5px; }
-      .cs-channelGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; }
-      .cs-channelCard { display: flex; flex-direction: column; min-width: 0; padding: 20px 0 18px; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; }
-      .cs-channelTop { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-      .cs-channelRuleDot { width: 7px; height: 7px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
-      .cs-channelName { margin: 0; color: var(--cs-text); font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
-      .cs-channelFormat { margin-left: auto; color: var(--cs-muted); font-size: 12px; }
-      .cs-channelLimits { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 13px; color: var(--cs-text); font-size: 12px; }
       .cs-ruleList { gap: 6px; margin-top: 13px; }
       .cs-ruleItem { color: var(--cs-muted); font-size: 12px; line-height: 1.55; }
       .cs-inlineLoading { display: flex; align-items: center; gap: 10px; padding: 24px 0; color: var(--cs-muted); font-size: 13px; }
       .cs-capSection { margin-top: 34px; }
       .cs-capSection .cs-listHead { padding-bottom: 12px; }
-      .cs-mediaGrid, .cs-channelGrid { margin-top: 2px; }
+      .cs-mediaGrid { margin-top: 2px; }
 
       /* Modal: an ink sheet with bone controls */
       .cs-modalBackdrop { background: rgba(12, 12, 11, .52); backdrop-filter: blur(5px); }
@@ -10786,7 +10608,7 @@
       @media (max-width: 1120px) {
         .cs-dashboardGrid, .cs-detailGrid, .cs-gridTwo { grid-template-columns: minmax(0, 1fr); }
         .cs-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .cs-capGrid, .cs-channelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .cs-capGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .cs-skillLayout { grid-template-columns: 242px minmax(0, 1fr); }
       }
       @media (max-width: 860px) {
@@ -10812,7 +10634,7 @@
         .cs-skillItem { flex: 0 0 200px; }
       }
       @media (max-width: 620px) {
-        .cs-metrics, .cs-capGrid, .cs-channelGrid, .cs-formGrid { grid-template-columns: minmax(0, 1fr); }
+        .cs-metrics, .cs-capGrid, .cs-formGrid { grid-template-columns: minmax(0, 1fr); }
         .cs-metrics { gap: 9px; }
         .cs-hero { border-radius: 20px; padding: 21px; min-height: 0; }
         .cs-heroTitle { font-size: 30px; }
@@ -10834,7 +10656,7 @@
         .cs-commandRow, .cs-overviewColumns, .cs-flowGrid { grid-template-columns: minmax(0, 1fr); }
         .cs-focusCard { min-height: 0; }
         .cs-flowInspector { position: static; }
-        .cs-mediaGrid, .cs-channelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .cs-mediaGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .cs-roleGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (max-width: 860px) {
@@ -10844,7 +10666,7 @@
         .cs-topbar { padding: 14px 18px 0; }
         .cs-viewTitle { font-size: 30px; }
         .cs-engineGrid { grid-template-columns: minmax(0, 1fr); }
-        .cs-mediaGrid, .cs-channelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .cs-mediaGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .cs-roleGrid { grid-template-columns: minmax(0, 1fr); }
         .cs-focusCard { padding: 24px 24px 0; }
         .cs-focusStats { margin-right: -24px; margin-left: -24px; }
@@ -10862,7 +10684,7 @@
         .cs-focusStat:nth-child(odd) { border-left: 0; }
         .cs-focusStat:nth-child(even) { border-left: 1px solid var(--cs-ink-border); }
         .cs-focusStat:nth-child(n+3) { border-top: 1px solid var(--cs-ink-border); }
-        .cs-mediaGrid, .cs-channelGrid { grid-template-columns: minmax(0, 1fr); }
+        .cs-mediaGrid { grid-template-columns: minmax(0, 1fr); }
         .cs-card { padding: 18px; border-radius: 2px; }
         .cs-projectRow { align-items: flex-start; gap: 13px; padding: 17px 0; }
         .cs-cover--big { width: 64px; height: 64px; flex-basis: 64px; font-size: 24px; }
@@ -10993,8 +10815,6 @@
       .cs-boardCard { display: flex; flex-direction: column; gap: 7px; width: 100%; min-width: 0; padding: 11px 11px 10px; border: 1px solid var(--cs-border); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 75%, transparent); color: var(--cs-text); text-align: left; font-family: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
       .cs-boardCard:hover { border-color: var(--cs-border-strong); background: var(--cs-surface); }
       .cs-boardCard:focus-visible { outline: 2px solid var(--cs-text); outline-offset: 2px; }
-      .cs-boardCardChannels { display: flex; flex-wrap: wrap; gap: 5px; }
-      .cs-boardCardChannels .cs-chip { max-width: 100%; font-size: 10.5px; }
       .cs-boardCardTitle { display: -webkit-box; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
       .cs-boardCardFoot { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--cs-muted); font-size: 10.5px; }
       .cs-boardCardStat { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
@@ -11018,10 +10838,9 @@
       .cs-overviewActivityTime { flex: 0 0 auto; color: var(--cs-muted); font-size: 11px; white-space: nowrap; }
 
       .cs-contentControls { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-      .cs-channelFilter { width: 126px; min-height: 34px; padding-top: 6px; padding-bottom: 6px; font-size: 12px; }
       .cs-filterBar--pills { margin-top: -10px; justify-content: flex-start; }
 
-      /* Asset library + channel attachment tray + publish package */
+      /* Asset library + attachment tray + publish package */
       .cs-assetToolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin: 4px 0 18px; }
       .cs-assetCount { margin-left: auto; color: var(--cs-muted); font-size: 12px; white-space: nowrap; }
       .cs-assetGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -11054,9 +10873,6 @@
       .cs-generatorState { flex: 0 0 auto; color: var(--cs-muted); font-size: 11px; }
       .cs-formNote { padding: 8px 10px; border-left: 2px solid var(--cs-warn); background: color-mix(in srgb, var(--cs-warn) 8%, transparent); color: var(--cs-warn); font-size: 12px; line-height: 1.5; }
 
-      .cs-channelAssets { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--cs-border); }
-      .cs-channelAssetsHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-      .cs-channelAssetsTitle { display: inline-flex; align-items: center; gap: 7px; color: var(--cs-text); font-size: 12.5px; font-weight: 500; }
       .cs-attachmentCount { display: inline-flex; justify-content: center; min-width: 18px; padding: 1px 6px; border-radius: 999px; background: var(--cs-surface2); color: var(--cs-muted); font-size: 10.5px; font-weight: 400; }
       .cs-attachmentGrid { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
       .cs-attachment { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px; border: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface) 64%, transparent); }
@@ -11091,13 +10907,6 @@
       /* v0.2 \u2014 context-first CRUD and real A/B Skill evaluation */
       .cs-roleTitle { min-width: 0; }
       .cs-roleBrief { margin-top: 3px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-      .cs-channelHeadActions { display: flex; align-items: center; gap: 8px; }
-      .cs-channelHeadActions .cs-iconButton, .cs-channelActions .cs-iconButton { width: 28px; height: 28px; border-radius: 8px; }
-      .cs-channelActions { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
-      .cs-channelTop--compact { flex-wrap: nowrap; }
-      .cs-channelTop--compact .cs-channelFormat { flex: 1; min-width: 0; margin-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .cs-channelContext { margin: 11px 0 0; color: var(--cs-text); font-size: 12px; line-height: 1.65; white-space: pre-line; }
-      .cs-channelFoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; color: var(--cs-muted); font-size: 11px; }
       .cs-compareGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
       .cs-compareCard { min-width: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-surface2); }
       .cs-compareHead { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--cs-border); }
@@ -11153,7 +10962,7 @@
       .cs-composerLabel { display: inline-flex; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 12px; white-space: nowrap; }
       .cs-composerSelect { min-height: 32px; max-width: 190px; padding: 4px 26px 4px 8px; border: 1px solid var(--cs-border); border-radius: 2px; background: var(--cs-surface); color: var(--cs-text); font-size: 12.5px; }
       .cs-composerSend { min-height: 38px; white-space: nowrap; }
-      .cs-channelDot { width: 6px; height: 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
+      .cs-optionDot { width: 6px; height: 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
       .cs-roleHint { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 0 2px; }
       .cs-roleHintMain { flex: 1; min-width: 0; }
       .cs-roleHintName { color: var(--cs-text); font-size: 12.5px; font-weight: 500; }
@@ -11179,7 +10988,6 @@
       .cs-briefSub { max-width: 640px; margin-top: 8px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.65; }
       .cs-briefWho { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; max-width: 280px; }
       .cs-briefRoleName { color: var(--cs-text); font-size: 12.5px; font-weight: 500; }
-      .cs-briefChannels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
       .cs-briefReview .cs-field { margin-top: 12px; }
       .cs-briefTitleInput { font-size: 15px; font-weight: 500; }
       .cs-briefEditor { min-height: 380px; resize: vertical; font-size: 13.5px; line-height: 1.75; }
@@ -11204,7 +11012,6 @@
         .cs-board { grid-template-columns: repeat(5, minmax(210px, 1fr)); overflow-x: auto; padding-bottom: 6px; }
         .cs-assetGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .cs-skillLayout { grid-template-columns: 230px minmax(0, 1fr); gap: 20px; }
-        .cs-channelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (max-width: 860px) {
         .cs-kpiRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -11213,7 +11020,6 @@
         .cs-overviewFooter { grid-template-columns: minmax(0, 1fr); gap: 24px; }
         .cs-assetGrid { grid-template-columns: minmax(0, 1fr); }
         .cs-contentControls { width: 100%; margin-left: 0; }
-        .cs-channelFilter { flex: 1; }
         .cs-compareGrid, .cs-judgeReasons { grid-template-columns: minmax(0, 1fr); }
         .cs-compareControls { align-items: stretch; flex-direction: column; }
         .cs-roleGrid { grid-template-columns: minmax(0, 1fr); }
@@ -11222,7 +11028,6 @@
         .cs-skillFolder { grid-template-columns: minmax(0, 1fr); }
         .cs-skillTree { min-height: 0; }
         .cs-skillFolder .cs-skillReadonly { min-height: 260px; }
-        .cs-channelGrid { grid-template-columns: minmax(0, 1fr); }
         .cs-briefTop { flex-direction: column; }
         .cs-briefWho { max-width: none; }
         .cs-sessionRow { align-items: flex-start; flex-direction: column; }
@@ -11260,7 +11065,6 @@
 
       .cs-briefTop { margin-bottom: 10px; }
       .cs-briefWho { flex: 0 1 auto; flex-wrap: wrap; max-width: none; gap: 8px; }
-      .cs-briefChannels { margin-top: 0; }
       .cs-briefEditor { min-height: 320px; }
       .cs-briefFoot { justify-content: flex-end; }
       .cs-recent { margin-top: 28px; }
@@ -11279,8 +11083,6 @@
       .cs-engineRow .cs-engineMeta { margin-top: 4px; font-size: 12px; }
       .cs-engineRow > .cs-btn { flex: 0 0 auto; }
       .cs-capSection { margin-top: 28px; }
-      .cs-channelCard { padding-bottom: 20px; }
-      .cs-channelContext { display: -webkit-box; margin-top: 10px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-height: 1.65; }
 
       @media (max-width: 860px) {
         .cs-viewHead { align-items: flex-start; }
@@ -11432,8 +11234,6 @@
       .cs-shell .cs-btn .cs-spinner { border-color: color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; }
       .cs-shell .cs-iconBtn, .cs-shell .cs-iconButton { display: inline-grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--cs-muted); transition: background .16s, border-color .16s, color .16s; }
       .cs-shell .cs-iconBtn:hover, .cs-shell .cs-iconButton:hover { border-color: color-mix(in srgb, var(--cs-brand) 16%, transparent); background: var(--cs-brand-soft); color: var(--cs-brand); }
-      .cs-shell .cs-channelHeadActions .cs-iconButton, .cs-shell .cs-channelActions .cs-iconButton { width: 32px; height: 32px; border-radius: 9px; }
-      .cs-shell .cs-channelActions .cs-iconButton[aria-label^="\u5220\u9664"]:hover { border-color: color-mix(in srgb, var(--cs-error) 18%, transparent); background: color-mix(in srgb, var(--cs-error) 8%, transparent); color: var(--cs-error); }
       .cs-shell .cs-iconBtn:disabled, .cs-shell .cs-iconButton:disabled { opacity: .32; cursor: not-allowed; }
 
       .cs-shell .cs-input, .cs-shell .cs-textarea, .cs-shell .cs-select { border: 1px solid var(--cs-border); border-radius: 10px; background: color-mix(in srgb, var(--cs-surface) 78%, var(--cs-bg)); color: var(--cs-text); font-family: var(--cs-font-ui); font-size: 13.5px; line-height: 1.65; transition: border-color .16s, box-shadow .16s, background .16s; }
@@ -11488,7 +11288,6 @@
       .cs-shell .cs-composerSelect { width: auto; height: 36px; min-height: 36px; min-width: 174px; max-width: 240px; padding: 0 30px 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background-color: var(--cs-surface); color: var(--cs-text); font-size: 13px; font-weight: 500; box-shadow: none; }
       .cs-shell .cs-composerSelect:hover { border-color: var(--cs-border-strong); }
       .cs-shell .cs-composerSelect:focus { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
-      .cs-shell .cs-channelDot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); opacity: .95; }
       .cs-shell .cs-multiSelect { position: relative; display: inline-flex; min-width: 0; }
       .cs-shell .cs-multiSelectButton { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: 36px; min-width: 174px; max-width: 240px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface); color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1; text-align: left; cursor: pointer; }
       .cs-shell .cs-multiSelectButton:hover { border-color: var(--cs-border-strong); }
@@ -11553,7 +11352,6 @@
       .cs-shell .cs-briefTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 12px; }
       .cs-shell .cs-briefWho { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; max-width: none; }
       .cs-shell .cs-briefRoleName { color: var(--cs-text); font-size: 12.5px; font-weight: 600; }
-      .cs-shell .cs-briefChannels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0; }
       .cs-shell .cs-briefReview .cs-field { gap: 0; margin: 0; }
       .cs-shell .cs-briefTitleInput { width: 100%; height: auto; margin-bottom: 14px; padding: 4px 2px 12px; border: 0; border-bottom: 1px solid var(--cs-border); border-radius: 0; background: transparent; color: var(--cs-text); font-family: var(--cs-font-display); font-size: clamp(24px, 2.4vw, 30px); font-weight: 400; line-height: 1.3; letter-spacing: -.015em; box-shadow: none; }
       .cs-shell .cs-briefTitleInput:hover { border-bottom-color: var(--cs-border-strong); background: transparent; }
@@ -11595,7 +11393,7 @@
       .cs-shell .cs-recordEmpty { margin-top: 0; padding: 22px 16px; border: 1px dashed var(--cs-border); border-radius: 12px; background: color-mix(in srgb, var(--cs-surface) 40%, transparent); color: var(--cs-muted); font-size: 12.5px; line-height: 1.6; text-align: center; }
 
       /* Bot cards */
-      .cs-shell .cs-page.cs-rolesPage, .cs-shell .cs-page.cs-platformsPage { max-width: 1120px; }
+      .cs-shell .cs-page.cs-rolesPage { max-width: 1120px; }
       .cs-shell .cs-roleGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
       .cs-shell .cs-roleCard { display: flex; flex-direction: column; min-width: 0; padding: 20px 22px; border: 1px solid var(--cs-border); border-radius: 14px; background: var(--cs-surface); box-shadow: var(--cs-shadow-soft); transition: border-color .16s, box-shadow .16s, transform .16s; }
       .cs-shell .cs-roleCard:hover { border-color: var(--cs-border-strong); box-shadow: 0 2px 3px rgba(23, 30, 24, .04), 0 22px 42px -30px rgba(23, 30, 24, .34); transform: translateY(-1px); }
@@ -11640,19 +11438,6 @@
       .cs-shell .cs-skillFilePane { min-width: 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 12px; background: color-mix(in srgb, var(--cs-bg) 25%, var(--cs-surface)); }
       .cs-shell .cs-skillFilePath { display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 8px 13px; overflow-x: auto; border-bottom: 1px solid var(--cs-border); background: color-mix(in srgb, var(--cs-surface2) 38%, var(--cs-bg)); color: var(--cs-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; line-height: 1.5; white-space: nowrap; }
       .cs-shell .cs-skillFolder .cs-skillReadonly { min-height: 380px; max-height: 460px; margin: 0; padding: 16px 18px; overflow: auto; border: 0; border-radius: 0; background: transparent; color: #2c332c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
-
-      /* Platform cards */
-      .cs-shell .cs-channelGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 0; }
-      .cs-shell .cs-channelCard { display: flex; flex-direction: column; min-width: 0; min-height: 164px; padding: 20px 22px 22px; border: 1px solid var(--cs-border); border-radius: 14px; background: var(--cs-surface); box-shadow: var(--cs-shadow-soft); transition: border-color .16s, box-shadow .16s; }
-      .cs-shell .cs-channelCard:hover { border-color: var(--cs-border-strong); box-shadow: 0 2px 3px rgba(23, 30, 24, .04), 0 22px 42px -30px rgba(23, 30, 24, .34); }
-      .cs-shell .cs-channelTop { display: flex; align-items: center; flex-wrap: nowrap; gap: 9px; }
-      .cs-shell .cs-channelTop--compact { flex-wrap: nowrap; }
-      .cs-shell .cs-channelRuleDot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--cs-tone, var(--cs-muted)); }
-      .cs-shell .cs-channelName { margin: 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 22px; font-weight: 400; line-height: 1.25; letter-spacing: -.01em; white-space: nowrap; }
-      .cs-shell .cs-channelFormat { flex: 1; min-width: 0; margin-left: 3px; overflow: hidden; color: var(--cs-muted); font-size: 11.5px; line-height: 1.4; letter-spacing: .01em; text-overflow: ellipsis; white-space: nowrap; }
-      .cs-shell .cs-channelActions { display: flex; align-items: center; flex: 0 0 auto; gap: 2px; margin-left: 4px; }
-      .cs-shell .cs-channelActions .cs-iconButton { width: 32px; height: 32px; border-radius: 9px; }
-      .cs-shell .cs-channelContext { display: block; margin: 14px 0 0; overflow: visible; color: var(--cs-text); font-size: 12.5px; line-height: 1.75; white-space: pre-line; -webkit-line-clamp: unset; }
 
       /* Config: one considered settings card instead of an empty rule */
       .cs-shell .cs-configSection { display: block; min-width: 0; }
@@ -11788,7 +11573,6 @@
         .cs-shell .cs-viewHead { align-items: flex-start; flex-direction: column; gap: 14px; margin-bottom: 22px; }
         .cs-shell .cs-viewTitle { font-size: 32px; }
         .cs-shell .cs-roleGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-        .cs-shell .cs-channelGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
         .cs-shell .cs-skillLayout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
         .cs-shell .cs-skillList { flex-direction: row; max-height: none; padding: 6px; overflow-x: auto; }
         .cs-shell .cs-skillItem { flex: 0 0 auto; max-width: 220px; }
@@ -12192,8 +11976,7 @@
       var NAV_ITEMS = [
         { key: "create", label: "\u521B\u4F5C", icon: "sparkle" },
         { key: "roles", label: "Bot", icon: "role" },
-        { key: "skills", label: "Skill", icon: "skill" },
-        { key: "platforms", label: "\u5E73\u53F0", icon: "platform" }
+        { key: "skills", label: "Skill", icon: "skill" }
       ];
       async function waitForNativeSession(sessions, sessionId, options2 = {}) {
         const attempts = options2.attempts ?? 30;
@@ -12233,7 +12016,7 @@
           throw new Error("\u5DE5\u4F5C\u533A\u8FD4\u56DE\u7684\u6570\u636E\u4E3A\u7A7A\uFF0C\u8BF7\u91CD\u65B0\u52A0\u8F7D\u3002");
         }
         const data = value;
-        const arrays = ["roles", "skills", "channels", "creations", "mainConversations", "jobs", "approvals"];
+        const arrays = ["roles", "skills", "creations", "mainConversations", "jobs", "approvals"];
         if (arrays.some((key) => !Array.isArray(data[key]))) {
           throw new Error("\u5DE5\u4F5C\u533A\u6570\u636E\u683C\u5F0F\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u91CD\u65B0\u52A0\u8F7D\uFF1B\u5982\u679C\u4ECD\u5931\u8D25\uFF0C\u8BF7\u91CD\u8F7D\u9875\u9762\u6216\u66F4\u65B0\u96D5\u9F99\u9601\u3002");
         }
@@ -12426,8 +12209,6 @@
                   busy
                 }
               );
-            } else if (view === "platforms") {
-              page = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(studio.PlatformsPage, { snapshot, runAction, busy });
             } else {
               page = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                 create.CreatePage,

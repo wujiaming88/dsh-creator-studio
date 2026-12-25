@@ -63,13 +63,12 @@ async function startBrief(f: StudioFixture, overrides: Record<string, unknown> =
   return resultOf<{ creationId: string; sessionId: string }>(f.engine, 'creation.start', {
     idea: '想写一篇关于上下文工程的文章，面向工程团队，核心是把上下文当作设计问题。',
     roleId: 'role-llm-research',
-    channelIds: ['xiaohongshu', 'x'],
     ...overrides,
   });
 }
 
 describe('StudioEngine terminal SQLite seed and persistence', () => {
-  it('seeds four domain roles, ten Skills (six editorial + four generation) and three channels into SQLite with no legacy fields', async () => {
+  it('seeds four domain roles and thirteen Skills (six methods, three optional format Skills and four generation Skills) without Platform data', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
     expect(snapshot).not.toHaveProperty('version');
@@ -77,9 +76,10 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
     expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
     expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic')).toBe(true);
-    expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '审稿红线', '封面简报', '视频分镜', '图像生成', '视频生成', '音频生成', '3D 生成']);
-    expect(snapshot.skills.slice(0, 6).every(skill => !skill.id.includes('generation'))).toBe(true);
-    expect(snapshot.channels.map(channel => channel.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
+    expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '小红书图文格式', 'X thread 格式', 'B 站视频策划', '审稿红线', '封面简报', '视频分镜', '图像生成', '视频生成', '音频生成', '3D 生成']);
+    expect(snapshot.skills.filter(skill => skill.category === '格式').map(skill => skill.slug)).toEqual(['xiaohongshu-note-format', 'x-thread-format', 'bilibili-video-plan']);
+    expect(snapshot.roles.every(role => role.skillIds.length === 6 && role.skillIds.every(id => !['skill-xhs-format', 'skill-x-format', 'skill-bilibili-plan'].includes(id)))).toBe(true);
+    expect(snapshot).not.toHaveProperty('channels');
     expect(snapshot).not.toHaveProperty('settings');
     expect(snapshot.creations).toEqual([]);
     expect(snapshot.mainConversations).toEqual([]);
@@ -93,8 +93,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(saved).not.toHaveProperty('memories');
     expect(saved).not.toHaveProperty('settings');
     expect(saved.roles).toHaveLength(4);
-    expect(saved.skills).toHaveLength(10);
-    expect(saved.channels).toHaveLength(3);
+    expect(saved.skills).toHaveLength(13);
+    expect(saved).not.toHaveProperty('channels');
     expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
     expect(saved.mainConversations).toEqual([]);
@@ -114,12 +114,10 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     const first = await f.engine.snapshot();
     first.roles[0].name = '被调用方改动';
     first.skills[0].draftFiles = [{ ...first.skills[0].draftFiles[0], content: '被改动' }];
-    first.channels[0].name = '改掉';
     const second = await f.engine.snapshot();
     expect(second.roles[0].name).toBe('大模型研究');
     expect(skillMdOf(second.skills[0].draftFiles)).toContain('链接要保留原始标题');
     expect(second.skills[0].draftFiles.some(file => file.path === 'references/source-card-template.md')).toBe(true);
-    expect(second.channels[0].name).toBe('小红书图文');
 
     await f.engine.dispatch({ type: 'role.save', payload: { roleId: 'role-ai-product', description: '更新后的领域简介' } });
     const reloaded = new StudioEngine({ rootDir: f.dir });
@@ -131,18 +129,18 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
   it('serializes concurrent dispatches and snapshot waits for queued writes', async () => {
     const f = await fixture();
     await f.engine.snapshot();
-    const pending = f.engine.dispatch({ type: 'channel.save', payload: { name: '并发渠道', platform: '测试', format: '帖子', context: '读者喜欢短句。' } });
+    const pending = f.engine.dispatch({ type: 'role.save', payload: { name: '并发 Bot', description: '测试并发', instructions: '先给判断。' } });
     const snapshot = await f.engine.snapshot();
-    expect(snapshot.channels.some(channel => channel.name === '并发渠道')).toBe(true);
+    expect(snapshot.roles.some(role => role.name === '并发 Bot')).toBe(true);
     await pending;
     const [a, b] = await Promise.all([
-      f.engine.dispatch({ type: 'channel.save', payload: { name: '并发 B', platform: 'X', format: '短帖', context: '直接。' } }),
-      f.engine.dispatch({ type: 'channel.save', payload: { name: '并发 C', platform: 'X', format: '短帖', context: '具体。' } }),
+      f.engine.dispatch({ type: 'role.save', payload: { name: '并发 B', description: '直接。', instructions: '先给判断。' } }),
+      f.engine.dispatch({ type: 'role.save', payload: { name: '并发 C', description: '具体。', instructions: '先给判断。' } }),
     ]);
     const after = await f.engine.snapshot();
-    expect(after.channels.some(channel => channel.name === '并发 B')).toBe(true);
-    expect(after.channels.some(channel => channel.name === '并发 C')).toBe(true);
-    expect(a.snapshot.channels).not.toBe(b.snapshot.channels);
+    expect(after.roles.some(role => role.name === '并发 B')).toBe(true);
+    expect(after.roles.some(role => role.name === '并发 C')).toBe(true);
+    expect(a.snapshot.roles).not.toBe(b.snapshot.roles);
   });
 
   it('uses an injected makeId and default makeId when saving new records', async () => {
@@ -151,8 +149,11 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     const engine = new StudioEngine({ rootDir, makeId: prefix => `${prefix}_${++seq}` });
     const role = await resultOf<{ roleId: string }>(engine, 'role.save', { name: '新领域', description: '', instructions: '你是这个领域的协作 Bot。' });
     expect(role.roleId).toBe('role_1');
-    const channel = await resultOf<{ channelId: string }>(engine, 'channel.save', { name: '新渠道', platform: '平台', format: '文章', context: '写长文。' });
-    expect(channel.channelId).toBe('channel_2');
+    const skill = await resultOf<{ skillId: string }>(engine, 'skill.agentSave', {
+      slug: 'new-method', name: '新方法', category: '核实',
+      files: makeSkillFolder('new-method', '用于 makeId 测试的新方法；在核对结果时使用。', '# 新方法\n\n- 先核实，再下判断。'),
+    });
+    expect(skill.skillId).toBe('skill_2');
     const root2 = await freshRoot();
     const defaultEngine = new StudioEngine({ rootDir: root2 });
     const snapshot = await defaultEngine.snapshot();
@@ -170,10 +171,9 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
       version: 9,
       roles: [],
       skills: [],
-      channels: [],
       creations: [{
         id: 'legacy-creation', idea: '旧任务', roleId: 'role-llm-research', roleName: '大模型研究',
-        channelIds: [], channelNames: [], attachments: [], briefSessionId: 'legacy-session',
+        attachments: [], briefSessionId: 'legacy-session',
         briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now,
       }],
       creationDraft: null,
@@ -187,8 +187,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
 
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
     expect(snapshot.roles.map(role => role.id)).toEqual(['role-llm-research', 'role-cloud-native', 'role-ai-product', 'role-software-architecture']);
-    expect(snapshot.skills).toHaveLength(10);
-    expect(snapshot.channels.map(channel => channel.id)).toEqual(['xiaohongshu', 'x', 'bilibili']);
+    expect(snapshot.skills).toHaveLength(13);
+    expect(snapshot).not.toHaveProperty('channels');
     expect(snapshot.creations).toEqual([]);
     expect(snapshot).not.toHaveProperty('version');
     expect(snapshot).not.toHaveProperty('memories');
@@ -264,8 +264,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     data.roles[0].model = null;
     data.roles[1].model = { provider: 'test', model: 'deterministic', label: '确定性模型' };
     data.creations = [
-      { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
-      { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', channelIds: [], channelNames: [], attachments: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: 'researcher', executedAt: now },
+      { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', attachments: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
+      { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', attachments: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: 'researcher', executedAt: now },
     ];
     const root = await freshRoot();
     writeStudioDb(root, data);
@@ -365,7 +365,7 @@ describe('StudioEngine database shutdown lifecycle', () => {
   });
 });
 
-describe('StudioEngine model, role and channel operations', () => {
+describe('StudioEngine model and role operations', () => {
   it('reads the DSH model catalog and saves a Bot model with reasoning metadata', async () => {
     const { engine } = await manualEngine();
     expect(await resultOf(engine, 'model.catalog', {})).toMatchObject({ available: false, providers: [] });
@@ -445,30 +445,6 @@ describe('StudioEngine model, role and channel operations', () => {
     const initial = (await f.engine.snapshot()).roles;
     for (const role of initial.slice(1)) await resultOf(f.engine, 'role.delete', { roleId: role.id });
     await expect(resultOf(f.engine, 'role.delete', { roleId: initial[0].id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-  });
-
-  it('creates, updates and deletes channels while keeping the last channel', async () => {
-    const f = await fixture();
-    const created = await resultOf<{ channelId: string; revision: number }>(f.engine, 'channel.save', {
-      name: '  公众号深度  ', platform: '微信公众号', format: '长文', context: '读者愿意读完整论证。', color: '#123456',
-    });
-    expect(created.revision).toBe(1);
-    const saved = (await f.engine.snapshot()).channels.find(channel => channel.id === created.channelId)!;
-    expect(saved).toMatchObject({ name: '公众号深度', platform: '微信公众号', format: '长文', context: '读者愿意读完整论证。', color: '#123456' });
-    const updated = await resultOf<{ revision: number }>(f.engine, 'channel.save', { channelId: created.channelId, name: '新名字', color: '   ' });
-    expect(updated.revision).toBe(2);
-    const afterUpdate = (await f.engine.snapshot()).channels.find(channel => channel.id === created.channelId)!;
-    expect(afterUpdate).toMatchObject({ name: '新名字', platform: '微信公众号', color: '#123456' });
-
-    await expect(resultOf(f.engine, 'channel.save', { platform: 'x', format: 'x', context: 'x' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'channel.save', { name: 'x', platform: 'x', format: 'x', context: 'x', id: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(resultOf(f.engine, 'channel.save', { name: ' ', platform: 'x', format: 'x', context: 'x' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await resultOf(f.engine, 'channel.delete', { channelId: created.channelId });
-    await expect(resultOf(f.engine, 'channel.delete', { channelId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(resultOf(f.engine, 'channel.delete', {})).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    const rest = (await f.engine.snapshot()).channels;
-    for (const channel of rest.slice(1)) await resultOf(f.engine, 'channel.delete', { channelId: channel.id });
-    await expect(resultOf(f.engine, 'channel.delete', { channelId: rest[0].id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
   it('rejects unknown actions and preserves state on failed dispatch', async () => {
@@ -593,21 +569,19 @@ describe('StudioEngine Skill lifecycle and Agent save path', () => {
 });
 
 describe('StudioEngine two-stage creation: brief then confirmed execution', () => {
-  it('starts a real-session brief launch, records context and passes role/skills/channels', async () => {
+  it('starts a real-session brief launch, records context and passes only role and bound Skills', async () => {
     const f = await fixture();
     const idea = '  想写一篇关于上下文工程的文章。\n背景：团队上下文越来越长。\n方向：讲清楚取舍。  ';
-    const result = await startBrief(f, { idea, roleId: 'role-cloud-native', channelIds: ['x', 'x', 'bilibili', 'missing-throw'] }).catch((error: any) => error);
-    // Unknown channel is rejected before launching.
-    expect(result).toMatchObject({ code: 'VALIDATION_ERROR' });
-    const ok = await startBrief(f, { idea, roleId: 'role-cloud-native', channelIds: ['x', 'x', 'bilibili'] });
+    const ok = await startBrief(f, { idea, roleId: 'role-cloud-native' });
     expect(ok.sessionId).toBeTruthy();
     const snapshot = await f.engine.snapshot();
     const record = snapshot.creations.find(item => item.id === ok.creationId)!;
     expect(record).toMatchObject({
       idea: idea.trim(), roleId: 'role-cloud-native', roleName: '云原生技术',
-      channelIds: ['x', 'bilibili'], channelNames: ['X thread', 'B 站视频策划'],
       briefSessionId: ok.sessionId, briefAgentPreset: 'writer', brief: null,
     });
+    expect(record).not.toHaveProperty('channelIds');
+    expect(record).not.toHaveProperty('channelNames');
     expect(record.executionSessionId).toBeUndefined();
     expect(record.updatedAt).toBe(record.createdAt);
     expect(f.sessions.briefLaunches).toHaveLength(1);
@@ -617,7 +591,9 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     expect(call.skills.map(skill => skill.id)).toEqual([
       'skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice', 'skill-review-gate', 'skill-cover-brief', 'skill-video-outline',
     ]);
-    expect(call.channels.map(channel => channel.id)).toEqual(['x', 'bilibili']);
+    expect(call).not.toHaveProperty('channels');
+    expect(call.skills.map(skill => skill.id)).not.toContain('skill-xhs-format');
+    expect(call.skills.map(skill => skill.id)).not.toContain('skill-x-format');
     expect(call).toMatchObject({ provider: 'test', model: 'deterministic', agentPreset: null });
   });
 
@@ -651,23 +627,35 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     expect(launchedIds).not.toContain('skill-3d-generation');
   });
 
+  it('passes optional format Skills only after they are explicitly bound to a Bot', async () => {
+    const f = await fixture();
+    await resultOf(f.engine, 'role.save', {
+      roleId: 'role-llm-research',
+      skillIds: ['skill-source-check', 'skill-xhs-format'],
+    });
+    const started = await startBrief(f);
+    expect(f.sessions.briefLaunches[0].skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-xhs-format']);
+    expect(f.sessions.briefLaunches[0].skills[1]).toMatchObject({ slug: 'xiaohongshu-note-format', stableVersion: 1, category: '格式' });
+    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '带格式 Skill 的任务书', content: '用小红书图文格式写一篇笔记。' });
+    await resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '带格式 Skill 的任务书', content: '用小红书图文格式写一篇笔记。' });
+    expect(f.sessions.executionLaunches[0].skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-xhs-format']);
+  });
+
   it('validates brief launch inputs before calling the session bridge', async () => {
     const f = await fixture();
     await expect(startBrief(f, { idea: '   ' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(startBrief(f, { roleId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(startBrief(f, { channelIds: [] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(startBrief(f, { channelIds: ['missing'] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     expect(f.sessions.briefLaunches).toHaveLength(0);
 
     const defaults = deterministicAgentSessions();
     const defaultEngine = new StudioEngine({ rootDir: await freshRoot(), agentSessions: defaults });
-    await resultOf(defaultEngine, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] });
+    await resultOf(defaultEngine, 'creation.start', { idea: 'x', roleId: 'role-llm-research' });
     const defaultCall = defaults.briefLaunches[0];
     expect(defaultCall).not.toHaveProperty('provider');
     expect(defaultCall).not.toHaveProperty('model');
     expect(defaultCall).not.toHaveProperty('reasoningEffort');
     const noBridge = new StudioEngine({ rootDir: await freshRoot() });
-    await expect(resultOf(noBridge, 'creation.start', { idea: 'x', roleId: 'role-llm-research', channelIds: ['x'] })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    await expect(resultOf(noBridge, 'creation.start', { idea: 'x', roleId: 'role-llm-research' })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
   });
 
   it('uses the current Bot model and reasoning for its brief, and can clear back to DSH defaults', async () => {
@@ -759,7 +747,7 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     await expect(resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '再改', content: '再改' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
-  it('validates execution inputs and handles missing role/channel/bridge', async () => {
+  it('validates execution inputs and handles missing role and bridge', async () => {
     const f = await fixture();
     const started = await startBrief(f);
     await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '任务书', content: '任务书正文' });
@@ -772,11 +760,6 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     const second = await startBrief(f, { roleId: 'role-software-architecture' });
     await resultOf(f.engine, 'role.delete', { roleId: 'role-software-architecture' });
     await expect(resultOf(f.engine, 'creation.execute', { creationId: second.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-
-    // Delete a channel selected by a third creation after starting it.
-    const third = await startBrief(f, { roleId: 'role-ai-product', channelIds: ['bilibili'] });
-    await resultOf(f.engine, 'channel.delete', { channelId: 'bilibili' });
-    await expect(resultOf(f.engine, 'creation.execute', { creationId: third.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
     // Bridge missing at confirm time.
     const withoutBridge = new StudioEngine({ rootDir: f.dir });

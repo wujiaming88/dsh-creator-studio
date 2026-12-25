@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：v0.17.3（新增 `ButtonLink` 链接版按钮：下载等必须保留原生 `<a>` 语义的受控动作与 `Button` 共用变体 / 尺寸，不在页面手写 `.cs-btn`；v0.17.3 文件预览弹窗的「下载文件」使用 `ButtonLink` + `.cs-artifactPreviewDownload`。以下沿革沿用 v0.14.0 起的说明：无组件 API 改动；v0.14.0 主对话多对话管理复用 `Drawer`、`SegmentedControl`、`TextInput`、`Button`、`IconButton`、`EmptyState`、`ConfirmDialog`，仅新增 `.cs-conversation*` 样式类与行内 `<button>` + 表单组合；「新对话」「对话」使用 `Button` + 图标 + 文字，行内重命名 / 归档 / 恢复 / 删除使用 `IconButton` 带含标题的 `aria-label` 与 `title`；v0.13.8 主对话使用 `--cs-chat-rail: 960px` 统一内容轨道，并用 `--cs-chat-scrollbar: 15px` 补偿左右滚动槽；v0.13.8 将通用次级操作改用 `Button` / `IconButton` / 图标链接，并新增 `eye` / `external` / `eraser` 图标路径；图标按钮必须有 `aria-label` 与 `title`，主操作仍保留文字；组件证据更新到 v0.13.8；基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：v0.18.0（移除平台页、`ChannelChip` 与平台编辑 UI；平台规范改由可选格式 Skill 承载。沿用 v0.17.3 的 `ButtonLink` 链接版按钮：下载等必须保留原生 `<a>` 语义的受控动作与 `Button` 共用变体 / 尺寸，不在页面手写 `.cs-btn`；v0.17.3 文件预览弹窗的「下载文件」使用 `ButtonLink` + `.cs-artifactPreviewDownload`。以下沿革沿用 v0.14.0 起的说明：无组件 API 改动；v0.14.0 主对话多对话管理复用 `Drawer`、`SegmentedControl`、`TextInput`、`Button`、`IconButton`、`EmptyState`、`ConfirmDialog`，仅新增 `.cs-conversation*` 样式类与行内 `<button>` + 表单组合；「新对话」「对话」使用 `Button` + 图标 + 文字，行内重命名 / 归档 / 恢复 / 删除使用 `IconButton` 带含标题的 `aria-label` 与 `title`；v0.13.8 主对话使用 `--cs-chat-rail: 960px` 统一内容轨道，并用 `--cs-chat-scrollbar: 15px` 补偿左右滚动槽；v0.13.8 将通用次级操作改用 `Button` / `IconButton` / 图标链接，并新增 `eye` / `external` / `eraser` 图标路径；图标按钮必须有 `aria-label` 与 `title`，主操作仍保留文字；组件证据更新到 v0.13.8；基于 v0.6.0 的暖纸与墨绿风格，沿用 v0.6.1 的 kit 边界）。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.14.0 主 Bot 多对话组件组合
 
@@ -75,7 +75,7 @@ export function createExamplePages(React: any, core: any) {
 | --- | --- | --- | --- |
 | `PageHeading` | `title`（必填）、`description?`、`actions?` | 每个页面唯一主标题。`description` 只写一行短说明，不写教程；`actions` 放页面级动作（通常一个主按钮 + 一个次按钮）。 | `.cs-viewHead` / `.cs-viewTitle` / `.cs-viewSub` / `.cs-headActions` |
 | `SectionHeader` | `title`、`actions?`、`className?` | 页内分区标题（如「创作记录」）；`actions` 放筛选器或小型次操作，不放主 CTA。 | `.cs-sectionHead` / `.cs-sectionTitle` |
-| `Card` | `as?`（默认 `article`）、`className?`、其原生属性 | 纸张卡面基元；默认带暖纸底、发丝边、14px 圆角与 low shadow。用 `className` 接具体卡片的排版类（如 `.cs-roleCard`、`.cs-channelCard`、`.cs-briefReview`、`.cs-sessionList`、`.cs-card`）。弹窗里的密集内嵌块（如 A/B 结果卡）继续用页面类，不必强行套 Card。 | `.cs-surface` + 页面类 |
+| `Card` | `as?`（默认 `article`）、`className?`、其原生属性 | 纸张卡面基元；默认带暖纸底、发丝边、14px 圆角与 low shadow。用 `className` 接具体卡片的排版类（如 `.cs-roleCard`、`.cs-skillCard`、`.cs-briefReview`、`.cs-sessionList`、`.cs-card`）。弹窗里的密集内嵌块（如 A/B 结果卡）继续用页面类，不必强行套 Card。 | `.cs-surface` + 页面类 |
 | `EmptyState` | `icon?`、`title?`、`description?`、`inline?`、`children?` | 真正没有对象时使用。`inline` 用于弹窗内部；`children` 放失败原因等附加说明。页内一行短空文案仍可用页面 `.cs-recordEmpty`。 | `.cs-empty` / `.cs-empty--inline` / `.cs-emptyIcon` / `.cs-emptyTitle` / `.cs-emptyText` |
 | `FormGrid` | `children`、`className?` | 两列表单行（<=860px 单列）；放两个 `Field`。 | `.cs-formGrid` |
 
@@ -95,8 +95,7 @@ export function createExamplePages(React: any, core: any) {
 | 组件 | 关键 props | 用途 / 约定 |
 | --- | --- | --- |
 | `Badge` | `tone`: `neutral` / `success` / `warning` / `danger` / `info` 等；`children` | 状态、阶段、草稿标记。始终「色 + 文字」双编码；不给普通装饰使用。 |
-| `Chip` | `small?`、`dot?`、`tone?`（平台色）、`className?`、原生 span 属性 | 静态胶囊标签。`dot` 与 `tone` 同时用于平台点；最多一处用平台原始色。不可点击的标签不要伪装成按钮。 |
-| `ChannelChip` | `channel`（name / color）、`small?` | 平台静态标签的领域封装，等价于 `<Chip small={small} tone={channel.color} dot>{channel.name}</Chip>`。 |
+| `Chip` | `small?`、`dot?`、`tone?`（色调）、`className?`、原生 span 属性 | 静态胶囊标签。`dot` 与 `tone` 同时用于色点；不可点击的标签不要伪装成按钮。 |
 | `RoleAvatar` | `role`（至少 name）、`size`: `'sm' \| 'big' \| 'role'` | 首字圆形头像，颜色由名称派生；`aria-label` = role.name。 |
 | `Switch` | `checked`、`onChange(next)`、`label`、`disabled?` | 二元设置（如 DSH 评审）。v0.10.0 起由 Radix Switch 提供（`radix-ui`），保留 `role="switch"` / `aria-checked` / label 可见；表单内自动用隐藏 input 支持提交。 |
 | `Spinner` | `size?`（默认 14） | 纯视觉 spinner，无文字时可放在已带 `role="status"` 的容器内。不要单独作为加载反馈而不给文字。 |
@@ -111,9 +110,9 @@ export function createExamplePages(React: any, core: any) {
 | `Field` | `label?`、`hint?`、`children`、`className?` | 单个控件的 `<label>` 外壳。可见 `label` + 控件 + 可选 `hint`。短标题（如任务书标题）可只给控件 `aria-label` 而 `label` 留空，但必须保留可访问名。 |
 | `FieldGroup` | `label?`、`children`、`className?` | 多个控件的字段组（例如 Skill 多选卡）；用 `<div class="cs-field">`，不把一组 checkbox 包进 `<label>`。 |
 | `TextInput` | 原生 input 属性；`className?` | 单行输入。默认 class `.cs-input`；在具体场景可追加 `.cs-briefTitleInput` 等排版修饰类；`aria-label` 用于与可见 label 不同的精确可访问名。 |
-| `TextArea` | 原生 textarea 属性；`className?` | 多行输入（任务书正文 / 平台说明 / 领域设定 / A/B 任务），默认 `.cs-textarea`；高度用 `style.minHeight` 或场景类，不另造边框。 |
+| `TextArea` | 原生 textarea 属性；`className?` | 多行输入（任务书正文 / 格式 Skill 内容 / 领域设定 / A/B 任务），默认 `.cs-textarea`；高度用 `style.minHeight` 或场景类，不另造边框。 |
 | `Select` | 原生 select 属性；`children` options；`className?` | **v0.10.0 暂保留原生 `<select>`**：现有页面与测试直接传 `<option>` children 并读 `onChange(event)` / `fireEvent.change`，迁移 Radix Select 会破坏该 API；`aria-label` 给精确名称。其它 Dialog / AlertDialog / Drawer / Switch 已迁 Radix。 |
-| `MultiSelect` | `ariaLabel`、`value: string[]`、`onChange(next)`、`options: { value, label, color? }[]`、`placeholder?`、`disabled?`、`className?` | v0.13.1 引入的多选下拉：trigger 显示 `placeholder`（曾用于「不限平台」）或已选标签拼接（超长省略 + title），点击展开 `role="listbox"`（`aria-multiselectable="true"`）的 `role="option"` 复选行，选后保持展开；Esc 关闭并归还 trigger 焦点、外部 pointerdown 关闭、禁用时不可展开。**v0.13.3 起创作 composer 不再使用该控件**（Bot / 平台改由主 Bot 的 `ask_user_question` 弹窗按需选择）；组件与单元测试保留，可在其他确实需要多选的场景复用。 |
+| `MultiSelect` | `ariaLabel`、`value: string[]`、`onChange(next)`、`options: { value, label, color? }[]`、`placeholder?`、`disabled?`、`className?` | v0.13.1 引入的通用多选下拉（v0.18.0 起不再用于平台或 composer，仅保留为 kit 基础组件）：trigger 显示 `placeholder` 或已选标签拼接（超长省略 + title），点击展开 `role="listbox"`（`aria-multiselectable="true"`）的 `role="option"` 复选行，选后保持展开；Esc 关闭并归还 trigger 焦点、外部 pointerdown 关闭、禁用时不可展开。**v0.13.3 起创作 composer 不再使用该控件**（Bot / 平台改由主 Bot 的 `ask_user_question` 弹窗按需选择）；组件与单元测试保留，可在其他确实需要多选的场景复用。 |
 | `FileInput` | `label`（必填，作为 aria-label）、`inputRef`、其余原生 file 属性 | 隐藏的原生文件选择器（`.cs-fileInput`）。点击触发由调用方的可见 `Button` / 上传选择卡负责；`inputRef` 兼容现有 ref 用法。 |
 
 所有输入都保留 focus 环与可读对比度；`disabled` 状态必须明显降权；错误用 `InlineError` 就近呈现。新增表单时优先 `Field` + `TextInput / TextArea / Select`（确需多选下拉时再用 `MultiSelect`），不要直接写 `<input className="cs-input">`。v0.10.0 的 Radix 迁移范围是 Dialog / AlertDialog / Switch，v0.13.0 新增同源的 `Drawer`；Select 保持原生；v0.13.1 新增的 `MultiSelect` 是通用多选下拉，v0.13.3 起不由创作 composer 使用，也不是 Radix Select 的替代。
@@ -152,7 +151,6 @@ export function createExamplePages(React: any, core: any) {
 | --- | --- | --- |
 | Bot 卡编辑 icon | `cs-roleEdit` | 推到卡片右上，微调负边距 |
 | 记录行动作 icon | `cs-sessionIconBtn` | 30px 紧凑方形，悬停才提亮 |
-| 平台卡动作 icon | 由 `.cs-channelActions .cs-iconButton` 上下文控制 | 32px；无需额外 className |
 | 弹窗关闭 | `cs-modalClose`（由 Modal 内部使用） | 34px，浅纸 hover |
 | composer 清空输入 | `cs-quietBtn` | 28px 文字按钮 |
 | composer 发送 | `cs-composerSend` | 40px 墨绿主按钮，窄屏可伸展 |
@@ -175,6 +173,7 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
+- **v0.18.0**：移除平台页与平台编辑 UI（`PlatformsPage`、`ChannelEditorModal`、`ChannelChip`、`.cs-channel*` / `.cs-platformsPage` 视觉类）；平台规范改由 3 个可选格式 Skill 承载。`MultiSelect` 与 `.cs-optionDot` 保留为通用基础组件。新增 `test/design-contract.test.ts` v0.18.0 契约。
 - **v0.17.3**：新增 `ButtonLink`（原生 `<a>` 的按钮外观，与 `Button` 共用 variant / size / 图标，用于下载等必须保留链接语义的受控动作）。文件预览弹窗的「下载文件」改用 `ButtonLink` + `.cs-artifactPreviewDownload`；`.cs-artifactDownload` 仍只服务列表内 30px 图标下载。补 `test/ui-kit-contract.test.ts`、`test/client-conversation-artifacts.test.tsx`、`test/design-contract.test.ts`，真实窗口证据 `v0173-manifest.json`。
 - **v0.13.4**：创作页新增页面专属「任务与交付」卡片与预览：`ConversationTaskPanel` / `ConversationTaskCard` / `TaskBriefPreviewModal` / `ArtifactPreviewModal` 复用 `Card`、`Badge`、`RoleAvatar`、`Button`、`InlineLoading`、`InlineError`、`TextButton` 语义与 `Modal` + `Markdown`（wide 840px，唯一滚动 body、footer 下载 / 关闭）。样式仅在 `styles.ts` 新增 `.cs-task*` / `.cs-deliverables*` / `.cs-artifact*` / `.cs-briefPreview*` 布局类，无新全局 token；新增 `src/client/artifacts.ts` 的 `artifactUrl` 同源 URL 构造，新增 `test/client-conversation-artifacts.test.tsx`。DESIGN.md 的 v0.13.4 必需运行时类同步更新，真实窗口证据 `v0134-manifest.json`。客户端通过 `factory.tsx` 的静默 `refreshSnapshot` 刷新任务卡；未新增 modal 原语或第二套弹窗。
 - **v0.13.3**：创作页消息流新增 `.cs-chatMeta` 角色头（`.cs-chatAvatar` / `.cs-chatAuthor`）与助手浅纸卡边界；新增页面专属 `MainQuestionDialog`（`Modal` + `.cs-ask*`，`role="radio"` / `"checkbox"` + `aria-checked`、自定义回答、跳过 / 关闭、连接中禁用、失败重试），读取 `ctx.uiSession.pendingInteractions` 中主 Bot 的 `PendingQuestion` 并通过 `PendingQuestion.answer` 回传。**创作 composer 删除固定 Bot / 平台选择器**（`Select` / `MultiSelect` 不再渲染），`MultiSelect` kit 组件仍保留；`factory.tsx` 注入 `uiSession`。新增 `test/client-create-ask.test.tsx`，更新 `test/client-main-chat.test.tsx`、`test/client-create.test.tsx`、`test/client-app.test.tsx`、`test/client-resilience.test.tsx`、`test/client-bootstrap.test.ts`、DESIGN.md 与真实窗口证据 `v0133-manifest.json`。

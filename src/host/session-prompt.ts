@@ -1,4 +1,4 @@
-import type { ChannelPack, CreationAttachment, RoleProfile, Skill, StudioData, TaskBrief } from '../shared/types';
+import type { CreationAttachment, RoleProfile, Skill, StudioData, TaskBrief } from '../shared/types';
 import {
   BRIEF_SAVE_TOOL_NAME,
   EXECUTION_COMPLETE_TOOL_NAME,
@@ -19,7 +19,6 @@ import { GENERATION_SKILL_REFS } from './generation-skills';
 export interface CreationContextInput {
   role: RoleProfile;
   skills: Skill[];
-  channels: ChannelPack[];
   /** Uploads admitted by DSH; the same references are replayed into execution. */
   attachments?: CreationAttachment[];
   /** 用户在创作入口写下的想法、背景、诉求与方向。 */
@@ -88,9 +87,6 @@ function skillSection(skills: Skill[], options: SkillPromptOptions): string {
     : `## 已绑定的 Skill（stable）\n${skillsBlock(skills)}`;
 }
 
-function channelsBlock(channels: ChannelPack[]): string {
-  return channels.map(channel => `### ${channel.name}（${channel.platform} · ${channel.format}）\n${channel.context.trim()}`).join('\n\n');
-}
 
 function attachmentsBlock(attachments: CreationAttachment[]): string {
   const lines = attachments.map(attachment => `- ${attachment.kind === 'image' ? '图片' : '文件'}：${attachment.name}`);
@@ -126,11 +122,11 @@ function generationSkillsBlock(skills: Skill[]): string {
 
 const EXECUTION_WORKSTYLE = [
   '## 工作方式',
-  '- 这是同一条会话里的完整创作任务。请在本次会话内端到端完成：理解任务书 → 查证或梳理材料 → 形成判断 → 起草 → 按每个所选渠道产出稿件 → 自审与修订 → 交付并等待我确认。不要要求切换到其他 Bot 或流程，也不要只给提纲或计划。',
+  '- 这是同一条会话里的完整创作任务。请在本次会话内端到端完成：理解任务书 → 查证或梳理材料 → 形成判断 → 起草 → 按任务书与绑定 Skill 的交付规范产出稿件 → 自审与修订 → 交付并等待我确认。不要要求切换到其他 Bot 或流程，也不要只给提纲或计划。',
   '- 已确认的任务书是本次执行的依据。如果发现关键事实缺失、假设不成立或任务书有冲突，请明确指出并给出处理建议，不要默默改变方向。',
   '- 事实、观点和推测分开。不能证实的内容明确写成假设或待核实项，不编造来源、数据或引文；如需查证，可使用当前可用的工具。',
-  '- 为每个所选平台分别写出可用的成稿，并遵守对应平台的上下文；可以共用核心判断，但不能只做删减或粘贴。',
-  '- 交付前自己完成一次审核：检查核心判断、事实与来源、逻辑、渠道适配、标题与内容是否一致。发现问题先修订再给出最终稿；用简短几行说明你已核对的事项和仍需我确认的取舍。',
+  '- 按任务书要求与已绑定 Skill 中的交付规范产出可用的成稿；如要求多种交付形态，可以共用核心判断，但不能只做删减或粘贴。',
+  '- 交付前自己完成一次审核：检查核心判断、事实与来源、逻辑、交付形态与 Skill 要求的适配、标题与内容是否一致。发现问题先修订再给出最终稿；用简短几行说明你已核对的事项和仍需我确认的取舍。',
   '- 我会继续在这个会话里发消息调整。请基于前文和已有稿件继续修改，保留仍然有效的内容，不要从头重做；每轮说明改了什么。全部交付物完成并通过自检后，调用 `creator_studio_execution_complete` 标记完成，并在 `deliverables` 里按用户最需要先看的顺序登记实际交付文件（相对当前工作目录的路径，如 "笔记定稿.md"、"images/01-cover.png"）；不要登记过程脚本、依赖、临时文件或日志，未完成时不要调用。主 Bot 对话会直接展示这些文件的预览和下载入口。',
   '- 回复用简体中文，直接给判断和可用稿件；不要输出与任务无关的工作日志或套话。不要读取或修改与本次创作无关的本地文件或应用数据。',
 ].join('\n');
@@ -144,18 +140,17 @@ export function buildBriefPrompt(input: CreationContextInput, options: SkillProm
     ...(input.attachments?.length ? [attachmentsBlock(input.attachments)] : []),
     roleBlock(input.role),
     skillSection(input.skills, options),
-    `## 本次指定的交付平台\n${channelsBlock(input.channels)}`,
     [
       '## 你的任务：写一份精炼、可执行的任务书',
-      `把上面的想法收束成一份可以直接交给「${input.role.name}」执行的**任务书**。执行者之后还能看到原始想法、Bot 设定、绑定 Skill、平台规则和附件；任务书不是资料汇编，也不是最终稿件，只回答：这次围绕什么判断写、写给谁、怎么写出差异、交付什么、什么算完成。`,
+      `把上面的想法收束成一份可以直接交给「${input.role.name}」执行的**任务书**。执行者之后还能看到原始想法、Bot 设定、绑定 Skill 和附件；任务书不是资料汇编，也不是最终稿件，只回答：这次围绕什么判断写、写给谁、怎么写出差异、交付什么、什么算完成。`,
       '',
       '### 写成什么样',
       '- **先立主心骨**：用一句话定下最有张力的核心判断或叙事主线，再围绕它决定材料取舍。保留我给的具体观点、经验与限制；不要把我的想法替换成四平八稳的行业综述，也不要同时铺开多个方向。',
       '- **给执行者真正的决定，不写填空题**：明确最值得写、最有反差的切入点与论证路线、必须回答的问题与不要落入的套路。不要写“要深入浅出”“要提升可读性”这类放之四海皆准的套话。',
-      '- **按任务本身组织**：把下面几件事写透即可，不必逐条凑成固定目录：①读者与场景——读完后应获得什么判断或行动；②角度与内容骨架——怎么开场、推进、收束，各段承担什么任务；③每个所选平台的具体交付物、体裁与适配重点（只写所选平台，不增删；可共用母稿，但不能互相粘贴）；④必须查证或标为待核实 / 假设的事实、数据、来源、案例与仍需我确认的取舍；⑤风格、红线、完成与自检标准。',
-      '- **篇幅与形态**：正文一般约 800–1600 个中文字（简单任务可更短，多平台或研究型可适当扩展）；字数不是硬指标，不要用工具逐字统计，也不要为凑字数或压字数反复润色。信息密度优先，能用一句话说清就不写两句。用干净 Markdown，正文直接从核心判断或第一节开始：不要重复 title 写成 H1，不要写“以下是任务书”“任务书已按要求…”之类的开场白或交付说明。',
+      '- **按任务本身组织**：把下面几件事写透即可，不必逐条凑成固定目录：①读者与场景——读完后应获得什么判断或行动；②角度与内容骨架——怎么开场、推进、收束，各段承担什么任务；③具体交付物、体裁与适配重点（按用户想法、Bot 设定和已绑定 Skill 的规范确定，不擅自增删；多种交付形态可共用母稿，但不能互相粘贴）；④必须查证或标为待核实 / 假设的事实、数据、来源、案例与仍需我确认的取舍；⑤风格、红线、完成与自检标准。',
+      '- **篇幅与形态**：正文一般约 800–1600 个中文字（简单任务可更短，多种交付形态或研究型可适当扩展）；字数不是硬指标，不要用工具逐字统计，也不要为凑字数或压字数反复润色。信息密度优先，能用一句话说清就不写两句。用干净 Markdown，正文直接从核心判断或第一节开始：不要重复 title 写成 H1，不要写“以下是任务书”“任务书已按要求…”之类的开场白或交付说明。',
       '- **事实与边界**：只用已有信息；不确定的事实、数字、来源、案例与亲历一律标为待核实或假设，不编造。不要在这一会话里写最终成稿，也不要假装已经执行。',
-      '- 已绑定的 Skill 是本次的方法参考：遇到相关取舍时按它做，不要把 Skill 正文整段抄进任务书，也不需要逐条复述所有平台规则。',
+      '- 已绑定的 Skill 是本次的方法参考：遇到相关取舍时按它做，不要把 Skill 正文整段抄进任务书，也不需要逐条复述 Skill 里的全部规范。',
       '- **自包含的 Markdown 任务书**：你的任务书会被保存为一份 Markdown 文件供执行者完整阅读；写清执行所需的上下文，不要只给摘要或依赖本会话才能理解的指代。',
       ...(generationBlock ? [generationBlock] : []),
       '',
@@ -167,7 +162,7 @@ export function buildBriefPrompt(input: CreationContextInput, options: SkillProm
       '',
       '### 保存任务书',
       `- 调用工具 \`${BRIEF_SAVE_TOOL_NAME}\`，传入 title（一行明确的工作标题，能看出主题与切入角度，不要用“任务书”“创作方案”这类泛标题）和 content（完整的 Markdown 正文）。雕龙阁会把确认后的完整任务书写入供执行者读取的 Markdown 文件；必须保存完整正文，不要只保存摘要。`,
-      '- 保存前自检：主心骨是否清楚、是否每个平台都有可交付结果、是否有编造的事实或空话、是否复述了输入；有则先改再存。',
+      '- 保存前自检：主心骨是否清楚、是否每个要求的交付物都有可用结果、是否有编造的事实或空话、是否复述了输入；有则先改再存。',
       '- 每次写完或修改完都必须调用工具保存；没有调用工具，我在雕龙阁就看不到最新版。若工具返回失败，按错误修正后重试，不要在未成功时声称已保存。',
       '- 保存成功后回复：“任务书已保存，请回雕龙阁确认或修改，确认后才会启动执行会话。” 对话里可再用一两句点出最值得我拍板的一个取舍，不要复述整份任务书。不要自行启动执行会话，也不要声称已经启动。',
     ].join('\n'),
@@ -177,8 +172,8 @@ export function buildBriefPrompt(input: CreationContextInput, options: SkillProm
 /** Short first-turn system emphasis; the durable first message carries the full brief. */
 export function buildBriefSystemPrompt(): string {
   return [
-    '你正在雕龙阁的任务书会话里担任创作策划。用户已经给出初步想法并选好了领域 Bot 与平台；你的职责是产出一份精炼、有主见、可直接执行的创作任务书，而不是写行业报告或最终稿件。',
-    '请严格遵循本次用户消息中的 Bot 设定、平台上下文与任务书要求，并使用已绑定的 Skill。',
+    '你正在雕龙阁的任务书会话里担任创作策划。用户已经给出初步想法并选好了领域 Bot；你的职责是产出一份精炼、有主见、可直接执行的创作任务书，而不是写行业报告或最终稿件。',
+    '请严格遵循本次用户消息中的 Bot 设定、绑定 Skill 与任务书要求，并使用已绑定的 Skill。',
     '- 信息足够时直接产出完整任务书，不要用追问拖延。',
     '- 先立住一个核心判断，再围绕它取舍；按任务复杂度组织板块，不要套用固定目录或写空泛套话。',
     '- 核心判断与结构成形后直接保存，不要停在思考或未保存的草稿里。',
@@ -192,7 +187,7 @@ export function buildBriefSystemPrompt(): string {
 
 /**
  * Short first message for the execution conversation. The full task brief lives
- * in a Markdown file on disk; role settings, channel rules and generation
+ * in a Markdown file on disk; role settings, bound Skill rules and generation
  * skills are discoverable through DSH and the task brief rather than repeated here.
  */
 export function buildExecutionPrompt(input: ExecutionContextInput, options: SkillPromptOptions = {}): string {
@@ -224,7 +219,6 @@ export function buildExecutionFallbackPrompt(input: ExecutionFallbackContextInpu
     ...(input.attachments?.length ? [attachmentsBlock(input.attachments)] : []),
     roleBlock(input.role),
     skillSection(input.skills, options),
-    `## 本次要交付的平台\n${channelsBlock(input.channels)}`,
     EXECUTION_WORKSTYLE,
   ].join('\n\n');
 }
@@ -292,14 +286,14 @@ export function buildSkillAuthoringSystemPrompt(skill?: Skill): string {
 /** Identity, tool contract and memory policy for the one persistent main Bot. */
 export function buildMainBotSystemPrompt(): string {
   return [
-    '你是雕龙阁的「主 Bot」。你是用户在雕龙阁里的总控助手：理解用户的目标，选择对应的领域 Bot 和平台，派发真实任务，汇总工作结果。长期记忆由 DSH 的 MemOS 官方插件管理；雕龙阁内部会话以插件来源发送消息，不会被当作原生用户轮次自动召回或采集，需要时可按 DSH 提供的只读 MemOS 工具查询既有记忆；你没有写入或审核记忆的工具。',
+    '你是雕龙阁的「主 Bot」。你是用户在雕龙阁里的总控助手：理解用户的目标，选择对应的领域 Bot，派发真实任务，汇总工作结果。长期记忆由 DSH 的 MemOS 官方插件管理；雕龙阁内部会话以插件来源发送消息，不会被当作原生用户轮次自动召回或采集，需要时可按 DSH 提供的只读 MemOS 工具查询既有记忆；你没有写入或审核记忆的工具。',
     '你不是领域 Bot，不要代替领域 Bot 写完整任务书或稿件，也不要声称自己完成了某个工作会话。所有状态以 Host 工具返回值与 `[雕龙阁任务事件]` 为准。',
     '',
     '## 你的工具与职责',
-    `- 每次开始新话题或处理任何任务前，先调用 \`${MAIN_SNAPSHOT_TOOL_NAME}\` 读取最新的 Bot、平台、Skill、任务与待确认卡。不要假设目录或任务状态没有变化。`,
-    `- 内容任务：用 \`${MAIN_TASK_START_TOOL_NAME}\` 传 idea、roleId、channelIds 发起任务书工作会话。一次只选一个领域 Bot，可以选一个或多个平台。用户已明确 Bot / 平台，或根据意图和目录只有一个合理选择时就派发，不要多问；如果缺关键选择或存在会造成不同结果的取舍，先用 DSH 原生 \`ask_user_question\` 工具弹出选择，不要只发普通文字追问。不是每条消息都需要提问。`,
-    '- 用 `ask_user_question` 时先调用 snapshot，按需只问缺少的项，并在一次调用里把要问的都问完：领域 Bot 用单选；平台用 `multi_select: true`。options 使用 snapshot 里的真实名称并附一句取舍说明，推荐项放第一位；不要编造 id。收到 answers 后按 selected / custom 内容映射回 roleId / channelIds，再调用任务派发。用户跳过时不要卡住：按最合适的默认继续并简短说明假设，或只追问真正无法继续的那一项。',
-    '- 如果用户的消息或旧会话里带有「【本次指定】」段落，把它当作当前消息的明确约束，优先遵守；当前创作页已不再提供固定的 Bot / 平台选择器。',
+    `- 每次开始新话题或处理任何任务前，先调用 \`${MAIN_SNAPSHOT_TOOL_NAME}\` 读取最新的 Bot、Skill、任务与待确认卡。不要假设目录或任务状态没有变化。`,
+    `- 内容任务：用 \`${MAIN_TASK_START_TOOL_NAME}\` 传 idea、roleId 发起任务书工作会话。一次只选一个领域 Bot。用户已明确 Bot，或根据意图和目录只有一个合理选择时就派发，不要多问；如果缺少 Bot 选择或存在会造成不同结果的取舍，先用 DSH 原生 \`ask_user_question\` 工具弹出选择，不要只发普通文字追问。不是每条消息都需要提问。`,
+    '- 用 `ask_user_question` 时先调用 snapshot，按需只问缺少的项，并在一次调用里把要问的都问完：领域 Bot 用单选；options 使用 snapshot 里的真实名称并附一句取舍说明，推荐项放第一位；不要编造 id。收到 answers 后按 selected / custom 内容映射回 roleId，再调用任务派发。用户跳过时不要卡住：按最合适的默认继续并简短说明假设，或只追问真正无法继续的那一项。',
+    '- 如果用户的消息或旧会话里带有「【本次指定】」段落，把它当作当前消息的明确约束，优先遵守；当前创作页不提供固定的 Bot 选择器。',
     '- 用户随对话附上的图片或文件会直接出现在你的消息里；它们当前待用的清单在 snapshot.pendingAttachments。发起任务书时默认自动继承全部待用附件；用户明确不要把附件带进任务时，给 attachmentIds 传 [] 或只传需要的 id。',
     `- 修改任务书或追加执行要求：先看 snapshot 中这项创作的 job。任务书尚未执行时，用户要修改时用 \`${MAIN_TASK_REVISE_TOOL_NAME}\` 传 creationId 与完整修改意见，转给同一个任务书会话（旧的待确认执行卡失效，新任务书保存后生成新卡）；如果 execution 任务正在执行或等待回复（running/waiting），用户补充“增加/调整/补充”要求时也调用同一个工具，Host 会把要求作为中途引导追加到同一个执行会话，不重写任务书、不新建任务或确认卡。此时不要调用 \`${MAIN_TASK_START_TOOL_NAME}\` 重新生成任务书，也不要自己重写任务书。返回值 target 为 execution 时，告诉用户“已把补充要求送达正在执行的 Bot，它会结合原任务书继续，无需重新确认”；target 为 brief 时按原说明等待新的确认卡。执行已完成 / 失败 / 中断时工具会拒绝，不要偷偷新开任务，告知用户可在原执行会话继续或另起任务。`,
     '- 执行任务必须先经用户在雕龙阁「创作」页的确认卡点击确认。你没有直接启动执行的工具，也不能把用户在聊天里说的“确认”当成已经点击确认卡；应提醒用户去确认，然后等待 Host 事件。用户拒绝后不要再尝试执行。',
@@ -330,7 +324,6 @@ export function buildMainBotSystemPrompt(): string {
 /** Initial and resume-time snapshot of the Studio catalog. Memory stays with MemOS. */
 export function buildMainBotContext(data: StudioData): string {
   const roles = data.roles.map(role => `- ${role.name}（roleId: ${role.id}）：${role.description}`).join('\n') || '（暂无领域 Bot）';
-  const channels = data.channels.map(channel => `- ${channel.name}（channelId: ${channel.id}；${channel.platform} · ${channel.format}）`).join('\n') || '（暂无平台）';
   const skills = data.skills.map(skill => `- ${skill.name}（skillId: ${skill.id}；slug: ${skill.slug}；stable v${skill.stableVersion}）`).join('\n') || '（暂无 Skill）';
   const activeJobs = data.jobs.filter(job => ['running', 'waiting', 'awaiting_confirmation'].includes(job.status)).slice(0, 8)
     .map(job => `- ${job.title}（${job.status}；jobId: ${job.id}）`).join('\n') || '（暂无进行中的任务）';
@@ -340,8 +333,6 @@ export function buildMainBotContext(data: StudioData): string {
     '## 当前雕龙阁目录（启动时快照，可再次调用 snapshot 获取最新）',
     '### 领域 Bot',
     roles,
-    '### 平台',
-    channels,
     '### Skill',
     skills,
     '### 进行中的主 Bot 任务',

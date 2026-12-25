@@ -1,5 +1,7 @@
-# 主 Bot 总控与长期记忆（v0.17.0 执行中追加要求；v0.14.0 多对话生命周期；v0.13.5 内部会话隔离）
+# 主 Bot 总控与长期记忆（v0.18.0 移除平台；v0.17.0 执行中追加要求；v0.14.0 多对话生命周期；v0.13.5 内部会话隔离）
 
+> v0.18.0 起平台整体移除：主 Bot 不再询问、选择或传递平台；`main.task.start` / snapshot 没有 channels，任务书与执行 prompt 不再有平台上下文。三个平台预设转为默认不绑定的格式 Skill。
+>
 > 本文是 v0.10.0 的实现与验收基线，并按 v0.11.0 / v0.12.0 / v0.13.0 / v0.17.0 更新入口与行为。**主 Bot 总控、领域 Bot 执行；执行任务与发布 Skill 必须由用户在雕龙阁页面上的确认卡批准。** v0.17.0 起任务进入执行后（execution job 为 `running` / `waiting`），用户的补充要求由主 Bot 仍用 `creator_studio_main_task_revise` 发起，Host 用 DSH `steer` 追加到同一个执行会话的下一步边界，不重写任务书、不新建任务或确认卡；已完成 / 失败 / 中断的创作拒绝追加。v0.13.4 起创作页对话末尾的「任务与交付」卡片直接给出任务书预览与交付文件预览 / 下载；交付文件保存在原生执行会话目录，执行完成工具 `creator_studio_execution_complete` 的可选 `deliverables` 只登记相对路径清单（写到 `.creator-studio/deliverables.json`，不写 Studio DB）；无清单的历史已完成任务从会话目录整理并标 `discovered`，未完成不展示。 自 v0.11.0 起主 Bot 不再占独立一级导航或页面，v0.12.0 起创作页主区直接就是主 Bot 的真实对话，底部唯一 composer 发送 `main.chat`；v0.13.3 起 composer 不再有固定的 Bot / 平台选择器，缺关键选择时由主 Bot 调用 DSH 原生 `ask_user_question` 弹窗询问。v0.13.0 按用户反馈把创作页改成全宽全高会话：删除右侧 292px 常驻「创作工作台」、欢迎 / 说明文案与顶部 pending Notice，助手回复由安全 Markdown 渲染，待确认、任务、创作记录与长期记忆收进顶栏「工作台」打开的按需 Drawer；空态不再渲染 log，唯一 composer 在剩余高度中居中。长期记忆自 v0.10.0 起完全交给官方 MemOS 本地插件；雕龙阁不维护第二套记忆。v0.13.1 的 composer 支持 Enter 发送（Shift+Enter 换行、IME 组合态保护）与直接粘贴剪贴板附件。v0.13.2 把主 Bot 模型与推理等级配置移到 composer 底部模型位（参考 DSH 原生：当前模型 / 推理等级 + chevron，上方就地下钻菜单；首条消息前也可预选），顶栏不再有「模型」按钮。v0.13.3 给每条主 Bot / 用户消息加可见角色头与独立边界，助手回复成为浅纸消息卡；主 Bot 通过 `ask_user_question` 按需确认 Bot / 平台，雕龙阁在主 slot 内渲染待回答问题弹窗并回传结构化答案。
 
 ## 1. 闭环与边界
@@ -20,8 +22,8 @@
 
 业务状态为 `<studioRoot>/studio.db`，由 `StudioDatabase`（`src/host/db/studio-db.ts`）使用 `better-sqlite3@13.0.3` + `drizzle-orm@0.45.4` 管理，schema 在 `src/host/db/schema.ts`：
 
-- 表：`bots`、`skills`、`channels`、`creations`、`creation_drafts`、`main_conversations`、`main_jobs`、`main_approvals`；每个集合用 `ordinal` 保持原数组顺序（`main_conversations.active` 保存当前指针）。
-- 打开时 `PRAGMA journal_mode=WAL`、`foreign_keys=ON`、`busy_timeout`；`PRAGMA user_version=2`。新库直接建当前终态表并 seed；旧 `studio.json` / `memory.json` 与 v0.13 及更早的 `studio.db`（`user_version=1` / `main_bot`）不读取、不迁移；按用户决定不写历史数据兼容，清空旧 Studio DB 后重新 seed。
+- 表：`bots`、`skills`、`creations`、`creation_drafts`、`main_conversations`、`main_jobs`、`main_approvals`；每个集合用 `ordinal` 保持原数组顺序（`main_conversations.active` 保存当前指针）。
+- 打开时 `PRAGMA journal_mode=WAL`、`foreign_keys=ON`、`busy_timeout`；`PRAGMA user_version=3`、7 张表。新库直接建当前终态表并 seed；旧 `studio.json` / `memory.json` 与 v2 及更早的 `studio.db` 不读取、不迁移；按用户决定不写历史数据兼容，清空旧 Studio DB 后重新 seed。
 - `dispatch` 在内存副本应用动作后整库单事务写入，写盘成功才替换内存快照；`snapshot` 读取独立副本。
 
 主 Bot 相关字段：
@@ -51,8 +53,8 @@ Host 以既有事实（`creation.brief`、`creation.executionSessionId`、`creat
 
 ### 4.1 内容任务：任务书 → 确认 → 执行 → 完成
 
-1. 用户在主 Bot 会话里说要做什么。主 Bot 先读 `creator_studio_main_snapshot`；意图与目录已经能确定 Bot / 平台时直接派发；缺关键选择或确有会改变结果的取舍时，调用 DSH 原生 `ask_user_question`，在一次调用里只问缺的项（Bot 单选、平台 `multi_select: true`），不要只发普通文字追问，也不要在每条消息都提问。用户已明确指定就不要再要求确认。用户跳过的问题按最合适的默认继续并说明假设，或只追问真正无法继续的项。雕龙阁通过 `ctx.uiSession.pendingInteractions` 读取主会话的 `PendingQuestion`，在「主 Bot 想确认一下」弹窗内展示真实 Bot / 平台名称、说明与自定义回答，并把结构化答案通过 `PendingQuestion.answer` 回传主会话。
-2. 用户唯一 composer 发送触发 `main.chat`（文本 + 可选 `attachmentIds`）：首条消息启动 / 替换持久主会话，已有会话走 followup；`source.kind` 为 `user`（首条 greeting）或 `creator-studio`（followup），界面只显示可见的 user / assistant 气泡。随后主 Bot 调 `creator_studio_main_task_start(idea, roleId, channelIds, attachmentIds?)`。Host 创建 `brief` job、记录 `mainSessionId`，用真实 `startBrief` 创建任务书工作会话；附件 id 省略即继承当前 `creationDraft.attachments` 全部，`[]` 为不用，缺 id 报 `VALIDATION_ERROR`；任务书成功后草稿清空。返回 `jobId / creationId / workerSessionId`。
+1. 用户在主 Bot 会话里说要做什么。主 Bot 先读 `creator_studio_main_snapshot`；意图与目录已经能确定领域 Bot 时直接派发；缺关键选择或确有会改变结果的取舍时，调用 DSH 原生 `ask_user_question`，在一次调用里只问缺的项（领域 Bot 单选），不要只发普通文字追问，也不要在每条消息都提问。用户已明确指定就不要再要求确认。用户跳过的问题按最合适的默认继续并说明假设，或只追问真正无法继续的项。雕龙阁通过 `ctx.uiSession.pendingInteractions` 读取主会话的 `PendingQuestion`，在「主 Bot 想确认一下」弹窗内展示真实 Bot 名称、说明与自定义回答，并把结构化答案通过 `PendingQuestion.answer` 回传主会话。
+2. 用户唯一 composer 发送触发 `main.chat`（文本 + 可选 `attachmentIds`）：首条消息启动 / 替换持久主会话，已有会话走 followup；`source.kind` 为 `user`（首条 greeting）或 `creator-studio`（followup），界面只显示可见的 user / assistant 气泡。随后主 Bot 调 `creator_studio_main_task_start(idea, roleId, attachmentIds?)`。Host 创建 `brief` job、记录 `mainSessionId`，用真实 `startBrief` 创建任务书工作会话；附件 id 省略即继承当前 `creationDraft.attachments` 全部，`[]` 为不用，缺 id 报 `VALIDATION_ERROR`；任务书成功后草稿清空。返回 `jobId / creationId / workerSessionId`。
 3. 主 Bot 把任务派给工作会话；工作会话通过既有 `creator_studio_brief_save` 保存任务书。Host 把 job 推到 `awaiting_confirmation`，写入「开始创作《标题》」确认卡，并通知主 Bot。旧 pending 执行卡立即 `superseded`。
 4. 用户在创作页「待确认」队列点击**确认**：`main.approval.decide { approvalId, approved: true }`。Host 在同一个串行写路径里再次检查卡仍为 pending、内容摘要仍匹配、没有执行会话，再调用既有 `startExecution`（仍由领域 Bot 的真实模型运行），创建 `execution` job。重复点击或旧卡返回明确错误，不会二次启动。
 5. 用户点击**拒绝**：只把该卡改成 `rejected`，不删任务、不取消工作会话；任务变为 `waiting`，用户可以继续通过主 Bot 给同一任务书会话提修改意见，或以后重新发起。主 Bot 无直接执行工具。
@@ -97,8 +99,8 @@ Host 以既有事实（`creation.brief`、`creation.executionSessionId`、`creat
 
 | 工具 | 作用 |
 |---|---|
-| `creator_studio_main_snapshot` | 读取 Bot / 平台 / Skill 目录、**caller 对话自己的**任务、待处理卡、当前主 Bot（`conversationId / title / sessionId / model / agentPreset`）与 `pendingAttachments`（id / name / kind）；每次开始先读；**不含 memories** |
-| `creator_studio_main_task_start` | 选择领域 Bot 与平台，按 `attachmentIds?` 继承 / 指定 / 排除待用附件，启动任务书工作会话并建任务 |
+| `creator_studio_main_snapshot` | 读取 Bot / Skill 目录、**caller 对话自己的**任务、待处理卡、当前主 Bot（`conversationId / title / sessionId / model / agentPreset`）与 `pendingAttachments`（id / name / kind）；每次开始先读；**不含 memories** |
+| `creator_studio_main_task_start` | 选择领域 Bot，按 `attachmentIds?` 继承 / 指定 / 排除待用附件，启动任务书工作会话并建任务 |
 | `creator_studio_main_task_revise` | 未执行时把修改意见发回同一任务书工作会话、旧确认卡失效；执行任务为 `running` / `waiting` 时通过 `steer` 把补充要求追加到同一执行会话，不重写任务书、不新建任务或确认卡 |
 | `creator_studio_main_job_status` | 读单个任务状态 / 摘要 / 错误 / 关联会话 |
 | `creator_studio_main_skill_start` | 发起新建或迭代 Skill 工作会话 |
@@ -112,15 +114,15 @@ Host 还必须对以下输入做确定性校验：必填文本、合法 id、卡
 
 ## 6. 页面
 
-- 一级导航只保留「创作 / Bot / Skill / 平台」四项，默认进入「创作」；不再有独立「主 Bot」导航或页面。旧页面的能力与两段式创作不变。
+- 一级导航只保留「创作 / Bot / Skill」三项，默认进入「创作」；不再有独立「主 Bot」导航或页面。旧页面的能力与两段式创作不变。
 - 创作页主区直接是全宽全高的主 Bot 对话 + 唯一 composer；没有常驻工作台（`.cs-createRail` / `.cs-createWorkspace` 已删除）。顶栏左侧是「创作 · 主 Bot」与当前对话标题，右侧是「新对话」「对话」（打开 460px 的「主 Bot 对话」Drawer：进行中 / 已归档、切换、inline 重命名、归档 / 恢复、清理空草稿）、「工作台」（有 pending 时 `.cs-topCount` + `aria-label="工作台，N 项待确认"`）与「在 DSH 中打开」（当前对话有真实主会话时）；模型配置在 composer 底部模型位：
   1. **主 Bot 对话**：读取 active `MainConversation.sessionId` 对应的 DSH 原生会话；客户端通过 `mainChatAccess.retainSession`（`waitForNativeSession` 后 `sessions.retain`）订阅 `eventSource` 与 `session`，以 `phase / messages / hasMore / running / error / sessionError` 呈现。`.cs-mainChatLog` 填满剩余高度并独立滚动（`.cs-chatStream` 最大 1100px），`.cs-mainChat--empty` 在无消息且非状态提示时不渲染 log 或欢迎句，只把起始 composer 垂直居中。首条加载 / 无可读权限 / 列表未就绪 / 会话错误都有独立状态与「重新读取」；只渲染 user / assistant 的可见文本，隐藏内部 greeting 前缀与纯 reasoning / tool-call。v0.13.3 每条消息有 `.cs-chatMeta` 角色头（助手 sparkle 头像 +「主 Bot」，用户右对齐「你」）；助手 `.cs-chatBubble` 是独立浅纸卡（padding 17px 20px 19px、发丝边、4/16px 圆角、柔阴影），用户消息靠右轻气泡；连续多条助手回复各有角色头和卡片。正文用 `Markdown`（`src/client/markdown.ts` typed AST → React 元素）安全呈现标题 / 列表 / 表格 / 代码 / 链接等。发送调用 `main.chat`，成功只清空输入并保留待用附件；不自动 `openSession`。「在 DSH 中打开」调 `uiWorkspace.openSession`。v0.13.4 在消息流末尾、最后一条回复之后渲染「任务与交付」任务卡（`ConversationTaskPanel`，任务来源为当前 active 对话 `sessionId` 的任务）；每张卡有「预览任务书」只读 `Modal`（`Markdown` 渲染 `creation.brief`，待确认任务 footer 额外给「去确认任务书」调用既有 `reviewBrief` 确认闸门）；完成任务的 `snapshot.artifacts[creationId]` 用 `.cs-deliverables` 展示图片缩略图（点开大预览 `Modal`）、文档行（预览 `Modal` / 下载链接）与只可下载的其他文件；未完成不显示交付物，完成但清单为空显示空态，snapshot 缺 artifacts 字段时显示清单暂不可用；`discovered` 标注「从执行会话目录整理的交付文件」。默认显示前 3 张任务卡，团队可点「全部任务 / 收起任务」原位展开。快照不随 DSH 会话事件自动更新：对话 ready 且不 running 时经 `factory.tsx` 的静默 `refreshSnapshot` 拉取，消息数变化 / 完成后展示最新产物，不轮询、不提示错误。`<img>` 与预览 fetch 都走同源 `/creator-studio/api/artifact`；文本强制 `text/plain; charset=utf-8`，下载用 attachment，未知类型只给下载。
-  2. **唯一 composer**：textarea 是唯一文本输入；**不再渲染「指定 Bot（可选）」/「指定平台（可选）」固定控件，也不拼 `【本次指定】`**。工具栏保留回形针 `.cs-attachBtn`、`.cs-modelPicker`、低权重「清空输入」与墨绿「发送」。`Enter` 发送（`Shift+Enter` 换行；`isComposing` / keyCode 229 的输入法组合态不发送）；粘贴剪贴板 files / file items 直接进入同一附件上传、上限与错误反馈链路，没有文件的纯文本粘贴保持原生。附件随 `main.chat` 发送；`清空输入` 清文本与附件。空态 rows=5 / `.cs-chatComposer--start`，历史态 rows=2；没有欢迎说明、附件说明、开始 / 继续对话总控卡、第二个「生成任务书」提交按钮或保存文字草稿。
+  2. **唯一 composer**：textarea 是唯一文本输入；**不再渲染「指定 Bot（可选）」或「指定平台（可选）」固定控件（平台概念已在 v0.18.0 移除），也不拼 `【本次指定】`**。工具栏保留回形针 `.cs-attachBtn`、`.cs-modelPicker`、低权重「清空输入」与墨绿「发送」。`Enter` 发送（`Shift+Enter` 换行；`isComposing` / keyCode 229 的输入法组合态不发送）；粘贴剪贴板 files / file items 直接进入同一附件上传、上限与错误反馈链路，没有文件的纯文本粘贴保持原生。附件随 `main.chat` 发送；`清空输入` 清文本与附件。空态 rows=5 / `.cs-chatComposer--start`，历史态 rows=2；没有欢迎说明、附件说明、开始 / 继续对话总控卡、第二个「生成任务书」提交按钮或保存文字草稿。
   3. **按需选择弹窗（v0.13.3）**：`MainQuestionDialog` 读取主 Bot 会话的 `PendingQuestion`，用 `Modal` 显示「主 Bot 想确认一下」。问题列表包含单选 / 可多选提示、选项及说明、自定义回答；选项是 `role="radio"` / `role="checkbox"` 的按钮 + `aria-checked`。提交调用 `PendingQuestion.answer({ answers })`；关闭 / 跳过提交空答案，连接中禁用，失败显示原因并可重试。只有主会话的 kind `question` interaction 会进入此弹窗；原生主视图的 `conversation.composer` 不需要挂载。实现入口是 `pages-create.tsx` 的 `useMainPendingQuestion` / `MainQuestionDialog`，`factory.tsx` 的插件 `inject` 含 `uiSession`。
   4. **主 Bot 模型位（composer 底部）**：`MainModelPicker` 在 `.cs-composerActions`，触发器显示当前模型 + 推理等级 + chevron；打开即读 `model.catalog`，向上弹出 `.cs-modelMenu`（`role="menu"`），根菜单下钻「模型 / 推理等级」，模型按服务分组、当前勾选，含「跟随 DSH 默认模型」；选择即 `main.model.save`，无额外保存按钮，成功后关闭，失败保持打开可重试；加载失败 / 空目录 / 重试、Esc 与外部点击、键盘循环见 DESIGN.md 与 AGENTS.md。首条消息前也能点开并保存模型（此时仅占位，不创建会话）；第一条消息启动主 Bot 后沿用该模型。旧 `MainModelModal` 只在历史 MainPage，不接回创作页。
   5. **工作台 · 待确认**：顶栏「工作台」打开 Radix Dialog 的右侧 `Drawer`（460px sheet，Esc / 遮罩 / 关闭按钮关闭并把焦点归还），默认打开首个非空分区；待确认分区先展示 `decisionNote` 与主 Bot 授权卡的标题 / 对象 / 来源 / 时间 / 摘要及确认 / 拒绝，再展示直接创作产生的待确认任务书及「审阅任务书」；无 pending 时短空态；旧卡不可操作。关闭抽屉后由「审阅任务书」进入全宽 `BriefReview`（顶部「返回对话」，不是第二个 composer）。全局「创作」徽标与「工作台」计数都取主 Bot 授权卡 + 待确认任务书之和。
   6. **工作台 · 任务**：复用 `MainJobList`：任务类型、领域 Bot / Skill、状态、最近摘要 / 错误、时间、打开工作会话入口；A/B 成功可查看结果；无任务时短空态。
-  7. **工作台 · 创作记录**：复用当前 / 已归档 / 全部筛选与审阅、复用为对话输入、归档、恢复、删除等生命周期动作；复用会关闭抽屉并载入 / 聚焦 composer（只恢复想法与附件引用，不恢复固定 Bot / 平台选择）；不再常驻 composer 下方。
+  7. **工作台 · 创作记录**：复用当前 / 已归档 / 全部筛选与审阅、复用为对话输入、归档、恢复、删除等生命周期动作；复用会关闭抽屉并载入 / 聚焦 composer（只恢复想法与附件引用，不恢复固定 Bot 选择）；不再常驻 composer 下方。
   8. **长期记忆**：抽屉 footer 只显示「长期记忆」+ 「MemOS Viewer」链接（`http://127.0.0.1:18801`）；不再显示管理说明段落，也没有候选审核、启停、编辑、导入导出、搜索框。
 - 页面通过 snapshot / action 获取 Studio 状态，并复用现有 DSH 原生会话订阅显示主 Bot 消息（没有自建第二套 Agent 循环 / 轮询）。打开工作会话仍用 `uiWorkspace.openSession`。原 `MainPage` 仅保留为主 Bot 可复用片段与历史单元测试，不作为独立导航页面渲染。
 - 真实截图只裁雕龙阁区域，v0.13.4 当前证据登记 `docs/screenshots/v0134-manifest.json` 与 `docs/UI-ACCEPTANCE.md`；v0.13.3 的 `v0133-manifest.json`、v0.13.2 的 `v0132-manifest.json`、v0.13.1 的 `v0131-manifest.json`、v0.13.0 的 `v013-manifest.json`、v0.12.1 的 `v0121-manifest.json`、v0.12.0 的 `v012-manifest.json` 与 v011 / v010 / v09 / v08 / v06 为历史基线；不提交真实用户侧栏 / 私聊内容。
@@ -139,8 +141,8 @@ Host 还必须对以下输入做确定性校验：必填文本、合法 id、卡
 | ID | 功能 | 验收 |
 |---|---|---|
 | F1 | 主 Bot 持久会话、独立模型配置，入口是创作主区对话与唯一 composer | host + client + 真实窗口 |
-| F2 | snapshot：Bot / 平台 / Skill / 任务 / 确认卡 | host + tool；**无 memories** |
-| F3 | 主 Bot 发起内容任务，使用对应领域 Bot / 平台，不改用户草稿 | engine + 真实会话 |
+| F2 | snapshot：Bot / Skill / 任务 / 确认卡；无 channels | host + tool；**无 memories** |
+| F3 | 主 Bot 发起内容任务，使用对应领域 Bot，不改用户草稿 | engine + 真实会话 |
 | F4 | 修改意见回同一任务书工作会话，旧卡失效 | host + 真实会话 |
 | F5 | 任务书保存 → 待确认卡 + 通知 | engine + 真实会话 |
 | F6 | 批准 → 执行一次；拒绝 → 不执行且可修改；主 Bot 无直接执行入口 | engine + client + 真实 |

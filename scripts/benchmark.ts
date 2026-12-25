@@ -71,16 +71,6 @@ async function main(): Promise<void> {
       },
     }));
 
-    await measure('channel.save', 40, 150, index => engine.dispatch({
-      type: 'channel.save',
-      payload: {
-        name: `性能渠道 ${index + 1}`,
-        platform: '本地基准',
-        format: '短帖',
-        context: '读者希望一次读到一个清晰判断。先给结论，再给依据。',
-      },
-    }));
-
     await measure('skill.agentSave', 40, 150, index => engine.dispatch({
       type: 'skill.agentSave',
       payload: {
@@ -103,7 +93,6 @@ async function main(): Promise<void> {
         payload: {
           idea: `性能基准想法 ${index + 1}：从真实工程约束出发，写清楚一次技术取舍。`,
           roleId: 'role-llm-research',
-          channelIds: ['xiaohongshu', 'x'],
         },
       });
       const result = response.result as { creationId: string };
@@ -124,7 +113,7 @@ async function main(): Promise<void> {
       payload: {
         creationId: creationIds[index],
         title: `已确认任务书 ${index + 1}`,
-        content: '## 目标\n在每个所选渠道产出一份可用成稿，并完成自审。',
+        content: '## 目标\n按绑定 Skill 的交付规范产出一份可用成稿，并完成自审。',
       },
     }));
 
@@ -140,7 +129,7 @@ async function main(): Promise<void> {
 
     console.log('creator-studio local benchmark');
     console.log(`Node ${process.version} · ${process.platform}/${process.arch}`);
-    console.log(`dataset: ${snapshot.roles.length} roles · ${snapshot.skills.length} Skills · ${snapshot.channels.length} channels · ${snapshot.creations.length} creations · studio.db ${(stateSize / 1024).toFixed(1)} KiB`);
+    console.log(`dataset: ${snapshot.roles.length} roles · ${snapshot.skills.length} Skills · ${snapshot.creations.length} creations · studio.db ${(stateSize / 1024).toFixed(1)} KiB`);
     console.log('operation              n     mean(ms)   p95(ms)   max(ms)  budget(ms)');
     for (const row of rows) {
       const pass = row.p95 <= row.budget;

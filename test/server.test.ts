@@ -141,7 +141,7 @@ describe('local Creator Studio HTTP handler', () => {
     const f = await fixture();
     const started = await f.engine.dispatch({
       type: 'creation.start',
-      payload: { idea: '给主对话添加交付预览。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'] },
+      payload: { idea: '给主对话添加交付预览。', roleId: 'role-llm-research' },
     });
     const creationId = (started.result as { creationId: string }).creationId;
     const briefSessionId = (started.result as { sessionId: string }).sessionId;

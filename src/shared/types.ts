@@ -88,18 +88,6 @@ export interface ExecutionCatalog {
   environments: ExecutionEnvironment[];
 }
 
-export interface ChannelPack {
-  id: string;
-  name: string;
-  platform: string;
-  format: string;
-  color: string;
-  /** 对产物、受众与渠道特点的定位描述；作为自然语言上下文进入创作会话。 */
-  context: string;
-  revision: number;
-  updatedAt: string;
-}
-
 /** Normalized raster reference returned by DSH's durable attachment store. */
 export interface CreationImageRef {
   attachmentId: string;
@@ -140,7 +128,6 @@ export interface CreationAttachment {
 export interface CreationDraft {
   idea: string;
   roleId: string | null;
-  channelIds: string[];
   attachments: CreationAttachment[];
   createdAt: string;
   updatedAt: string;
@@ -201,8 +188,6 @@ export interface CreationRecord {
   idea: string;
   roleId: string;
   roleName: string;
-  channelIds: string[];
-  channelNames: string[];
   /** User uploads carried from the composer through brief and execution sessions. */
   attachments: CreationAttachment[];
   briefSessionId: string;
@@ -288,7 +273,6 @@ export interface MainConversation {
 export interface StudioData {
   roles: RoleProfile[];
   skills: Skill[];
-  channels: ChannelPack[];
   creations: CreationRecord[];
   mainConversations: MainConversation[];
   activeMainConversationId: string | null;

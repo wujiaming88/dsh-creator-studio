@@ -5,7 +5,7 @@
       "id": "surface-main-tools",
       "scenario": "surface",
       "input": "列出主 Bot 的工具面与系统提示",
-      "description": "主 Bot 只有 8 个工具，没有确认、执行、发布、写入记忆工具；提示里说明 MemOS 自动记忆，缺 Bot / 平台时按需使用 ask_user_question"
+      "description": "主 Bot 只有 8 个工具，没有确认、执行、发布、写入记忆工具；提示里说明 MemOS 自动记忆，缺 Bot 时按需使用 ask_user_question"
     },
     {
       "id": "route-brief",
@@ -98,7 +98,7 @@
       "id": "contract-brief-prompt",
       "scenario": "prompt-brief",
       "input": "检查任务书生成 Prompt 是否包含关键约束",
-      "description": "任务书 Prompt 必须要求核心判断、不编造、各平台交付、调用保存工具"
+      "description": "任务书 Prompt 必须要求核心判断、不编造、按绑定 Skill 交付、调用保存工具"
     },
     {
       "id": "contract-skill-prompt",

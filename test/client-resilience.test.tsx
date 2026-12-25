@@ -31,7 +31,7 @@ describe('client resilience · render boundaries', () => {
     expect(() => assertStudioSnapshot([])).toThrow('工作区返回的数据为空，请重新加载。');
     expect(() => assertStudioSnapshot('bad')).toThrow('工作区返回的数据为空，请重新加载。');
     const base = uiSnapshot();
-    for (const key of ['roles', 'skills', 'channels', 'creations', 'mainConversations', 'jobs', 'approvals']) {
+    for (const key of ['roles', 'skills', 'creations', 'mainConversations', 'jobs', 'approvals']) {
       const broken: any = structuredClone(base);
       delete broken[key];
       expect(() => assertStudioSnapshot(broken)).toThrow('工作区数据格式不完整');

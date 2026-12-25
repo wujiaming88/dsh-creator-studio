@@ -5,7 +5,6 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { studioDataSchema } from '../../shared/schemas';
 import type {
-  ChannelPack,
   CreationAttachment,
   CreationDraft,
   CreationRecord,
@@ -19,7 +18,6 @@ import type {
 } from '../../shared/types';
 import {
   bots,
-  channels,
   creationDrafts,
   creations,
   mainApprovals,
@@ -29,7 +27,7 @@ import {
   studioSchema,
 } from './schema';
 
-export const STUDIO_SCHEMA_VERSION = 2;
+export const STUDIO_SCHEMA_VERSION = 3;
 export const STUDIO_DB_FILENAME = 'studio.db';
 
 const MAIN_CONVERSATIONS_DDL = `
@@ -76,25 +74,12 @@ CREATE TABLE IF NOT EXISTS skills (
   versions TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS channels (
-  id TEXT PRIMARY KEY,
-  ordinal INTEGER NOT NULL,
-  name TEXT NOT NULL,
-  platform TEXT NOT NULL,
-  format TEXT NOT NULL,
-  color TEXT NOT NULL,
-  context TEXT NOT NULL,
-  revision INTEGER NOT NULL,
-  updated_at TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS creations (
   id TEXT PRIMARY KEY,
   ordinal INTEGER NOT NULL,
   idea TEXT NOT NULL,
   role_id TEXT NOT NULL,
   role_name TEXT NOT NULL,
-  channel_ids TEXT NOT NULL,
-  channel_names TEXT NOT NULL,
   attachments TEXT NOT NULL,
   brief_session_id TEXT NOT NULL,
   brief_agent_preset TEXT,
@@ -111,7 +96,6 @@ CREATE TABLE IF NOT EXISTS creation_drafts (
   id INTEGER PRIMARY KEY,
   idea TEXT NOT NULL,
   role_id TEXT,
-  channel_ids TEXT NOT NULL,
   attachments TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -211,7 +195,7 @@ export class StudioDatabase {
     const tables = new Set(
       (this.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map(row => row.name),
     );
-    for (const name of ['bots', 'skills', 'channels', 'creations', 'main_conversations', 'main_jobs', 'main_approvals']) {
+    for (const name of ['bots', 'skills', 'creations', 'main_conversations', 'main_jobs', 'main_approvals']) {
       if (!tables.has(name)) throw new Error(`本地数据库缺少数据表：${name}`);
     }
   }
@@ -219,7 +203,6 @@ export class StudioDatabase {
   read(): StudioData {
     const roleRows = this.db.select().from(bots).orderBy(asc(bots.ordinal)).all();
     const skillRows = this.db.select().from(skills).orderBy(asc(skills.ordinal)).all();
-    const channelRows = this.db.select().from(channels).orderBy(asc(channels.ordinal)).all();
     const creationRows = this.db.select().from(creations).orderBy(asc(creations.ordinal)).all();
     const draftRow = this.db.select().from(creationDrafts).all()[0];
     const conversationRows = this.db.select().from(mainConversations).orderBy(asc(mainConversations.ordinal)).all();
@@ -253,23 +236,11 @@ export class StudioDatabase {
       versions: row.versions,
       updatedAt: row.updatedAt,
     }));
-    const channelList: ChannelPack[] = channelRows.map(row => ({
-      id: row.id,
-      name: row.name,
-      platform: row.platform,
-      format: row.format,
-      color: row.color,
-      context: row.context,
-      revision: row.revision,
-      updatedAt: row.updatedAt,
-    }));
     const creationList: CreationRecord[] = creationRows.map(row => ({
       id: row.id,
       idea: row.idea,
       roleId: row.roleId,
       roleName: row.roleName,
-      channelIds: row.channelIds,
-      channelNames: row.channelNames,
       attachments: row.attachments,
       briefSessionId: row.briefSessionId,
       briefAgentPreset: row.briefAgentPreset,
@@ -285,7 +256,6 @@ export class StudioDatabase {
     const draft: CreationDraft | null = draftRow ? {
       idea: draftRow.idea,
       roleId: draftRow.roleId,
-      channelIds: draftRow.channelIds,
       attachments: draftRow.attachments,
       createdAt: draftRow.createdAt,
       updatedAt: draftRow.updatedAt,
@@ -341,7 +311,6 @@ export class StudioDatabase {
     return studioDataSchema.parse({
       roles,
       skills: skillList,
-      channels: channelList,
       creations: creationList,
       mainConversations: conversationList,
       activeMainConversationId,
@@ -356,7 +325,6 @@ export class StudioDatabase {
     this.db.transaction(tx => {
       tx.delete(bots).run();
       tx.delete(skills).run();
-      tx.delete(channels).run();
       tx.delete(creations).run();
       tx.delete(creationDrafts).run();
       tx.delete(mainConversations).run();
@@ -394,19 +362,6 @@ export class StudioDatabase {
           updatedAt: skill.updatedAt,
         }))).run();
       }
-      if (data.channels.length) {
-        tx.insert(channels).values(data.channels.map((channel, ordinal) => ({
-          id: channel.id,
-          ordinal,
-          name: channel.name,
-          platform: channel.platform,
-          format: channel.format,
-          color: channel.color,
-          context: channel.context,
-          revision: channel.revision,
-          updatedAt: channel.updatedAt,
-        }))).run();
-      }
       if (data.creations.length) {
         tx.insert(creations).values(data.creations.map((creation, ordinal) => ({
           id: creation.id,
@@ -414,8 +369,6 @@ export class StudioDatabase {
           idea: creation.idea,
           roleId: creation.roleId,
           roleName: creation.roleName,
-          channelIds: creation.channelIds,
-          channelNames: creation.channelNames,
           attachments: creation.attachments as CreationAttachment[],
           briefSessionId: creation.briefSessionId,
           briefAgentPreset: creation.briefAgentPreset,
@@ -434,7 +387,6 @@ export class StudioDatabase {
           id: 1,
           idea: data.creationDraft.idea,
           roleId: data.creationDraft.roleId,
-          channelIds: data.creationDraft.channelIds,
           attachments: data.creationDraft.attachments,
           createdAt: data.creationDraft.createdAt,
           updatedAt: data.creationDraft.updatedAt,

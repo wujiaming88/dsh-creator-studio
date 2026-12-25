@@ -144,14 +144,10 @@ describe('main-chat projection', () => {
     ]);
   });
 
-  it('adds optional Bot and platform choices only when the user made them', () => {
+  it('adds an optional Bot choice only when the user made one', () => {
     expect(buildMainComposerMessage('  原始消息  ')).toBe('原始消息');
     expect(buildMainComposerMessage('原始消息', { roleName: '  大模型研究  ' })).toBe('【本次指定】Bot：大模型研究\n\n原始消息');
-    expect(buildMainComposerMessage('原始消息', { channelNames: ['小红书图文', 'X thread'] }))
-      .toBe('【本次指定】平台：小红书图文、X thread\n\n原始消息');
-    expect(buildMainComposerMessage('原始消息', { roleName: '云原生技术', channelNames: ['   ', 'X thread'] }))
-      .toBe('【本次指定】Bot：云原生技术；平台：X thread\n\n原始消息');
-    expect(buildMainComposerMessage('原始消息', { roleName: '  ', channelNames: [] })).toBe('原始消息');
+    expect(buildMainComposerMessage('原始消息', { roleName: '  ' })).toBe('原始消息');
   });
 });
 

@@ -1,6 +1,5 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type {
-  ChannelPack,
   CreationAttachment,
   CreationDraft,
   MainApproval,
@@ -41,26 +40,12 @@ export const skills = sqliteTable('skills', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const channels = sqliteTable('channels', {
-  id: text('id').primaryKey(),
-  ordinal: integer('ordinal').notNull(),
-  name: text('name').notNull(),
-  platform: text('platform').notNull(),
-  format: text('format').notNull(),
-  color: text('color').notNull(),
-  context: text('context').notNull(),
-  revision: integer('revision').notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
-
 export const creations = sqliteTable('creations', {
   id: text('id').primaryKey(),
   ordinal: integer('ordinal').notNull(),
   idea: text('idea').notNull(),
   roleId: text('role_id').notNull(),
   roleName: text('role_name').notNull(),
-  channelIds: text('channel_ids', { mode: 'json' }).$type<string[]>().notNull(),
-  channelNames: text('channel_names', { mode: 'json' }).$type<string[]>().notNull(),
   attachments: text('attachments', { mode: 'json' }).$type<CreationAttachment[]>().notNull(),
   briefSessionId: text('brief_session_id').notNull(),
   briefAgentPreset: text('brief_agent_preset'),
@@ -78,7 +63,6 @@ export const creationDrafts = sqliteTable('creation_drafts', {
   id: integer('id').primaryKey(),
   idea: text('idea').notNull(),
   roleId: text('role_id'),
-  channelIds: text('channel_ids', { mode: 'json' }).$type<string[]>().notNull(),
   attachments: text('attachments', { mode: 'json' }).$type<CreationAttachment[]>().notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
@@ -138,4 +122,4 @@ export const mainApprovals = sqliteTable('main_approvals', {
 });
 
 /** Only Drizzle-owned Studio state lives here. MemOS owns its own database. */
-export const studioSchema = { bots, skills, channels, creations, creationDrafts, mainConversations, mainJobs, mainApprovals };
+export const studioSchema = { bots, skills, creations, creationDrafts, mainConversations, mainJobs, mainApprovals };

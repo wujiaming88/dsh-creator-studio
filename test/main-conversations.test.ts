@@ -45,7 +45,6 @@ async function startTask(engine: StudioFixture['engine'], mainSessionId: string)
     mainSessionId,
     idea: '写一篇关于上下文工程的文章，面向工程团队。',
     roleId: 'role-llm-research',
-    channelIds: ['xiaohongshu'],
   }) as Promise<{ jobId: string; creationId: string; sessionId: string }>;
 }
 
@@ -490,7 +489,7 @@ describe('main Bot conversation lifecycle', () => {
     expect(snap.activeMainConversationId).toBe(createdA.conversationId);
     expect(snap.creationDraft?.attachments.map(item => item.name)).toEqual(['A.txt']);
 
-    await act(f.engine, 'creation.draft.save', { idea: 'A 的草稿文字', roleId: null, channelIds: [] });
+    await act(f.engine, 'creation.draft.save', { idea: 'A 的草稿文字', roleId: null });
     await act(f.engine, 'main.conversation.archive', { conversationId: createdA.conversationId });
     await act(f.engine, 'main.conversation.delete', { conversationId: createdA.conversationId });
     snap = await snapshot(f);

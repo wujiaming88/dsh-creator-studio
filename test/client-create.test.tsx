@@ -60,22 +60,18 @@ describe('CreatePage main Bot composer', () => {
     fireEvent.click(screen.getByRole('button', { name: '返回对话' }));
     expect(screen.getByLabelText('给主 Bot 发消息')).toBeTruthy();
     expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
-    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('还没写完的新想法');
   });
 
-  it('sends the raw idea to the main Bot without fixed Bot or platform choices', async () => {
+  it('sends the raw idea directly to the main Bot', async () => {
     const snapshot = uiSnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
     const submit = screen.getByRole('button', { name: '发送' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
-    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.queryByRole('button', { name: '指定平台（可选）' })).toBeNull();
     expect(screen.queryByText('由主 Bot 选择')).toBeNull();
-    expect(screen.queryByText('不限平台')).toBeNull();
     // The composer stays a conversation input: no Bot description, Skill chips, onboarding copy or empty recent list.
     expect(screen.queryByText(/追踪大模型能力、训练与推理、评测与安全/)).toBeNull();
     expect(screen.queryByText('还没有创作会话')).toBeNull();
@@ -172,7 +168,7 @@ describe('CreatePage main Bot composer', () => {
   it('uploads files pasted into the composer while leaving plain text paste to the browser', async () => {
     const snapshot = uiSnapshot();
     snapshot.creationDraft = {
-      idea: '', roleId: '', channelIds: [], attachments: [], createdAt: UI_NOW, updatedAt: UI_NOW,
+      idea: '', roleId: '', attachments: [], createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const { runAction } = setup(snapshot);
     const input = screen.getByLabelText('给主 Bot 发消息');
@@ -195,7 +191,7 @@ describe('CreatePage main Bot composer', () => {
   it('falls back to clipboard items and gives unnamed pasted files readable names', async () => {
     const snapshot = uiSnapshot();
     snapshot.creationDraft = {
-      idea: '', roleId: '', channelIds: [], attachments: [], createdAt: UI_NOW, updatedAt: UI_NOW,
+      idea: '', roleId: '', attachments: [], createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const { runAction } = setup(snapshot);
     runAction.mockResolvedValue({ snapshot, result: { attachmentId: 'att_item' } });
@@ -247,7 +243,6 @@ describe('CreatePage main Bot composer', () => {
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', '上下文工程不是塞更多材料');
     expect(screen.getByLabelText('任务书正文')).toHaveProperty('value', expect.stringContaining('团队里的上下文越来越长'));
     expect(screen.getAllByText('大模型研究').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('小红书图文').length).toBeGreaterThan(0);
     expect(screen.getByText('原始想法')).toBeTruthy();
     // The waiting strip is absent while the brief is awaiting confirmation.
     expect(screen.queryByText(/正在生成任务书/)).toBeNull();
@@ -285,7 +280,7 @@ describe('CreatePage main Bot composer', () => {
   it('switches between multiple pending briefs from the workbench tabs and the recent list', async () => {
     const snapshot = uiSnapshot();
     const first = addCreation(snapshot, { index: 1, roleName: '大模型研究', brief: uiBrief({ title: '第一份任务书' }) });
-    const second = addCreation(snapshot, { index: 2, roleName: '云原生技术', brief: uiBrief({ title: '第二份任务书' }), channelNames: ['小红书图文'] });
+    const second = addCreation(snapshot, { index: 2, roleName: '云原生技术', brief: uiBrief({ title: '第二份任务书' }) });
     const scrollIntoView = vi.fn();
     Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
     setup(snapshot);
@@ -315,8 +310,8 @@ describe('CreatePage main Bot composer', () => {
       index: 1, id: 'creation_exec', roleName: '大模型研究',
       brief: uiBrief({ title: '已确认任务书' }), executionSessionId: 'exec-session-1', executedAt: '2026-03-03T08:01:00.000Z',
     });
-    const pending = addCreation(snapshot, { index: 2, id: 'creation_pending', roleName: '云原生技术', brief: uiBrief({ title: '待确认的任务书' }), channelNames: ['X thread'] });
-    const generating = addCreation(snapshot, { index: 3, id: 'creation_waiting', roleName: 'AI 产品与创业', channelNames: ['B 站视频策划'] });
+    const pending = addCreation(snapshot, { index: 2, id: 'creation_pending', roleName: '云原生技术', brief: uiBrief({ title: '待确认的任务书' }) });
+    const generating = addCreation(snapshot, { index: 3, id: 'creation_waiting', roleName: 'AI 产品与创业' });
     const { onOpenSession } = setup(snapshot);
     openRecords();
     expect(screen.getAllByText('进行中').length).toBeGreaterThanOrEqual(1);
@@ -339,7 +334,7 @@ describe('CreatePage main Bot composer', () => {
     expect(screen.getByLabelText('任务书标题')).toHaveProperty('value', pending.brief?.title);
   });
 
-  it('clears input and draft attachments without persisting fixed Bot or platform selections', async () => {
+  it('clears input and keeps restored draft attachments without a fixed Bot selection', async () => {
     const snapshot = uiSnapshot();
     const { runAction } = setup(snapshot);
     const clear = screen.getByRole('button', { name: '清空输入' }) as HTMLButtonElement;
@@ -357,14 +352,12 @@ describe('CreatePage main Bot composer', () => {
     cleanup();
     const withDraft = uiSnapshot();
     withDraft.creationDraft = {
-      idea: '恢复的草稿想法', roleId: 'role-cloud-native', channelIds: ['x'], attachments: [],
+      idea: '恢复的草稿想法', roleId: 'role-cloud-native', attachments: [],
       createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const second = setup(withDraft);
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('恢复的草稿想法');
     expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
-    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
-    expect(screen.queryByText('X thread')).toBeNull();
     second.runAction.mockResolvedValueOnce({ snapshot: withDraft, result: { cleared: true } });
     fireEvent.click(screen.getByRole('button', { name: '清空输入' }));
     await waitFor(() => expect(second.runAction).toHaveBeenCalledWith('creation.draft.clear'));
@@ -375,7 +368,7 @@ describe('CreatePage main Bot composer', () => {
   it('keeps the composer when clearing fails', async () => {
     const withDraft = uiSnapshot();
     withDraft.creationDraft = {
-      idea: '无法清空的草稿', roleId: 'role-llm-research', channelIds: ['x'], attachments: [],
+      idea: '无法清空的草稿', roleId: 'role-llm-research', attachments: [],
       createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const { runAction } = setup(withDraft);
@@ -383,13 +376,12 @@ describe('CreatePage main Bot composer', () => {
     fireEvent.click(screen.getByRole('button', { name: '清空输入' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.draft.clear'));
     expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('无法清空的草稿');
-    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
   });
 
   it('uploads and removes draft attachments and surfaces report names on the brief review', async () => {
     const snapshot = uiSnapshot();
     snapshot.creationDraft = {
-      idea: '参考这些材料', roleId: 'role-llm-research', channelIds: ['x'], attachments: [],
+      idea: '参考这些材料', roleId: 'role-llm-research', attachments: [],
       createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const { runAction } = setup(snapshot);
@@ -417,7 +409,7 @@ describe('CreatePage main Bot composer', () => {
       file: { attachmentId: 'sha256:file', name: '资料.txt', bytes: 42 },
     };
     withAttachments.creationDraft = {
-      idea: '参考这些材料', roleId: 'role-llm-research', channelIds: ['x'], attachments: [imageAttachment, fileAttachment],
+      idea: '参考这些材料', roleId: 'role-llm-research', attachments: [imageAttachment, fileAttachment],
       createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const second = setup(withAttachments);
@@ -442,7 +434,7 @@ describe('CreatePage main Bot composer', () => {
   it('rejects an oversized local attachment before calling the host', async () => {
     const snapshot = uiSnapshot();
     snapshot.creationDraft = {
-      idea: '参考这些材料', roleId: 'role-llm-research', channelIds: ['x'], attachments: [],
+      idea: '参考这些材料', roleId: 'role-llm-research', attachments: [],
       createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const { runAction } = setup(snapshot);
@@ -459,7 +451,7 @@ describe('CreatePage main Bot composer', () => {
   it('stops on rejected or unreadable attachments, and enforces the eight-file client limit', async () => {
     const base = uiSnapshot();
     base.creationDraft = {
-      idea: '附件错误路径', roleId: 'role-llm-research', channelIds: ['x'], attachments: [],
+      idea: '附件错误路径', roleId: 'role-llm-research', attachments: [],
       createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const rejected = setup(base);
@@ -480,7 +472,7 @@ describe('CreatePage main Bot composer', () => {
     cleanup();
     const nearlyFull = uiSnapshot();
     nearlyFull.creationDraft = {
-      idea: '附件数量限制', roleId: 'role-llm-research', channelIds: ['x'],
+      idea: '附件数量限制', roleId: 'role-llm-research',
       attachments: Array.from({ length: 7 }, (_, index) => ({
         id: `att_${index}`, kind: 'file' as const, name: `a${index}.txt`, mediaType: 'text/plain', uploadBytes: 3, createdAt: UI_NOW,
         file: { attachmentId: `sha256:${index}`, name: `a${index}.txt`, bytes: 3 },
@@ -501,7 +493,7 @@ describe('CreatePage main Bot composer', () => {
   it('sends pending composer attachments with the main Bot message and clears the text', async () => {
     const snapshot = uiSnapshot();
     snapshot.creationDraft = {
-      idea: '带着附件开始创作', roleId: 'role-llm-research', channelIds: ['x'], attachments: [{
+      idea: '带着附件开始创作', roleId: 'role-llm-research', attachments: [{
         id: 'att_img', kind: 'image', name: '参考图.png', mediaType: 'image/png', uploadBytes: 2048, createdAt: UI_NOW,
         image: { attachmentId: 'sha256:img', mediaType: 'image/png', bytes: 2048, width: 800, height: 600 },
       }],
@@ -566,7 +558,7 @@ describe('CreatePage main Bot composer', () => {
     snapshot.creations.find(item => item.id === creation.id)!.roleName = '大模型研究';
     const reusedSnapshot = uiSnapshot();
     reusedSnapshot.creationDraft = {
-      idea: '复用的旧想法', roleId: 'role-cloud-native', channelIds: ['x'], attachments: [],
+      idea: '复用的旧想法', roleId: 'role-cloud-native', attachments: [],
       createdAt: UI_NOW, updatedAt: UI_NOW,
     };
     const { runAction } = setup(snapshot);
@@ -578,8 +570,6 @@ describe('CreatePage main Bot composer', () => {
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.reuse', { creationId: 'creation_reuse' }, '已载入到对话输入框。'));
     await waitFor(() => expect((screen.getByLabelText('给主 Bot 发消息') as HTMLTextAreaElement).value).toBe('复用的旧想法'));
     expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
-    expect(screen.queryByLabelText('指定平台（可选）')).toBeNull();
-    expect(screen.queryByText('X thread')).toBeNull();
   });
 
   it('leaves the composer untouched when reuse fails or returns no draft', async () => {

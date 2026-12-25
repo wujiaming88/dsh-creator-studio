@@ -9,7 +9,7 @@ import {
   type BriefLaunchCall,
 } from '../src/host/agent-session';
 import { BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
-import { builtinRoles, builtinSkills, builtinChannels } from '../src/host/seed';
+import { builtinRoles, builtinSkills } from '../src/host/seed';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -132,7 +132,7 @@ const call = (overrides: Partial<AgentSessionCall> = {}): AgentSessionCall => ({
   agentPreset: 'researcher',
   provider: 'provider-a',
   model: 'model-a',
-  system: 'Bot 职责与渠道上下文',
+  system: 'Bot 职责与绑定 Skill 上下文',
   user: '请完成这次对比。',
   maxTokens: 1200,
   ...overrides,
@@ -144,7 +144,6 @@ function briefCall(overrides: Partial<BriefLaunchCall> = {}): BriefLaunchCall {
     idea: '我想写一篇关于上下文工程的文章。\n背景：团队里的上下文越来越长。',
     role,
     skills: builtinSkills('2026-03-03T08:00:00.000Z'),
-    channels: builtinChannels('2026-03-03T08:00:00.000Z').slice(0, 2),
     provider: 'provider-a',
     model: 'model-a',
     agentPreset: null,
@@ -183,7 +182,7 @@ describe('DSH Agent Session bridge', () => {
 
     expect(h.resolve).toHaveBeenCalledWith('researcher');
     expect(h.mount).toHaveBeenCalledWith(expect.anything(), 'researcher');
-    expect(h.sections).toEqual([{ name: 'creator-studio:session-context', order: 450, text: 'Bot 职责与渠道上下文' }]);
+    expect(h.sections).toEqual([{ name: 'creator-studio:session-context', order: 450, text: 'Bot 职责与绑定 Skill 上下文' }]);
     const creation = h.created[0].options;
     expect(onAgent).toHaveBeenCalledWith(h.created[0].handle.agent);
     expect(creation.sessionId).toMatch(/^creator-studio-/);
@@ -525,7 +524,8 @@ describe('DSH native session launches', () => {
     expect(text).toContain('我想写云原生稳定性');
     expect(text).toContain('## 领域 Bot：云原生技术');
     expect(text).toContain('## 已绑定的 Skill（stable）');
-    expect(text).toContain('## 本次指定的交付平台');
+    expect(text).not.toContain('## 本次指定的交付平台');
+    expect(text).toContain('### 小红书图文格式');
     expect(text).toContain('X thread');
     expect(text).toContain(BRIEF_SAVE_TOOL_NAME);
     expect(text).toContain('不要自行启动执行会话');
@@ -616,8 +616,8 @@ describe('DSH native session launches', () => {
     expect(text).toContain('回退时仍需可独立执行的任务书正文');
     expect(text).toContain('## 已绑定的 Skill（stable）');
     expect(text).toContain('（这个 Skill 当前没有正文。）');
-    expect(text).toContain('## 本次要交付的平台');
-    expect(text).toContain('小红书图文');
+    expect(text).not.toContain('## 本次要交付的平台');
+    expect(text).toContain('### 来源核查');
     expect(text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
     expect(text).not.toContain('当前工作目录的 `.dsh/skills/<slug>/SKILL.md`');
     await expect(access(path.join(dir, 'sessions', launched.sessionId, '.dsh', 'skills'))).rejects.toThrow();

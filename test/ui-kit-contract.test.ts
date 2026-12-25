@@ -6,7 +6,7 @@ const root = process.cwd();
 const read = (file: string) => readFile(path.join(root, file), 'utf8');
 
 const kitExports = [
-  'Icon', 'Spinner', 'Button', 'ButtonLink', 'IconButton', 'Card', 'Badge', 'Chip', 'ChannelChip',
+  'Icon', 'Spinner', 'Button', 'ButtonLink', 'IconButton', 'Card', 'Badge', 'Chip',
   'RoleAvatar', 'Switch', 'PageHeading', 'Field', 'FieldGroup', 'FormGrid', 'TextInput',
   'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Notice', 'InlineError',
   'InlineLoading', 'EmptyState', 'SectionHeader', 'Modal', 'ConfirmDialog', 'Drawer', 'Markdown',
@@ -40,7 +40,7 @@ describe('UI kit contracts · v0.13.2', () => {
       const rawInputs = source.match(/<input\b[\s\S]*?\/>/g) ?? [];
       // The Skill picker's native checkbox is intentionally a bespoke multi-select card; all other inputs go through kit.
       expect(rawInputs.every(tag => tag.includes('type="checkbox"')), `${file} has a raw non-checkbox input`).toBe(true);
-      // Buttons that remain are field-specific list items / file tree / upload cards / channel toggles; they must not reuse generic button classes.
+      // Buttons that remain are field-specific list items / file tree / upload cards; they must not reuse generic button classes.
       expect(source).not.toMatch(/<button[^>]*className="[^"]*cs-btn/);
     }
     const factory = await read('src/client/factory.tsx');

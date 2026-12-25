@@ -4,7 +4,6 @@ import path from 'node:path';
 import type {
   ActionRequest,
   ActionResponse,
-  ChannelPack,
   CreationArtifact,
   CreationAttachment,
   CreationDraft,
@@ -81,7 +80,6 @@ export class StudioError extends Error {
 
 const clone = <T>(value: T): T => structuredClone(value);
 const defaultMakeId: IdFactory = prefix => `${prefix}_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
-const CHANNEL_COLORS = ['#F25F7A', '#4F6BED', '#0EA5A4', '#D97706', '#7C5CFF', '#8B5CF6'];
 const SKILL_COLORS = ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6'];
 const MAX_CREATIONS = 100;
 
@@ -435,10 +433,6 @@ export class StudioEngine {
         return this.compareSkill(data, payload);
       case 'skill.authoring.start':
         return this.startSkillAuthoring(data, payload);
-      case 'channel.save':
-        return this.saveChannel(data, payload);
-      case 'channel.delete':
-        return this.deleteChannel(data, payload);
       case 'model.catalog':
         return this.modelCatalog();
       case 'creation.start':
@@ -532,13 +526,11 @@ export class StudioEngine {
     const idea = clip(asText(payload.idea).trim(), 8000);
     const roleValue = asText(payload.roleId).trim();
     const roleId = roleValue && data.roles.some(role => role.id === roleValue) ? roleValue : null;
-    const channelIds = [...new Set(asStringArray(payload.channelIds))].filter(id => data.channels.some(channel => channel.id === id));
     const attachments = data.creationDraft?.attachments ?? [];
     if (!idea && !attachments.length) throw new StudioError('草稿需要先写下想法或添加附件。', 'VALIDATION_ERROR');
     const draft: CreationDraft = {
       idea,
       roleId,
-      channelIds,
       attachments,
       createdAt: data.creationDraft?.createdAt ?? now,
       updatedAt: now,
@@ -555,7 +547,7 @@ export class StudioEngine {
       attachment => Boolean(attachment.conversationId) && attachment.conversationId !== activeId,
     );
     data.creationDraft = attachments.length
-      ? { ...draft, idea: '', roleId: null, channelIds: [], attachments }
+      ? { ...draft, idea: '', roleId: null, attachments }
       : null;
     return { cleared: true };
   }
@@ -620,7 +612,6 @@ export class StudioEngine {
     const draft: CreationDraft = data.creationDraft ?? {
       idea: '',
       roleId: null,
-      channelIds: [],
       attachments: [],
       createdAt: now,
       updatedAt: now,
@@ -714,7 +705,7 @@ export class StudioEngine {
     return { creationId: creation.id, deleted: true };
   }
 
-  /** Load an existing record's idea, Bot, platforms and attachments into a fresh draft. */
+  /** Load an existing record's idea, Bot and attachments into a fresh draft. */
   private reuseCreation(data: StudioData, payload: Record<string, unknown>): unknown {
     const creation = this.creationRecord(data, payload);
     const current = data.creationDraft;
@@ -727,7 +718,6 @@ export class StudioEngine {
     }
     const now = this.now();
     const roleId = data.roles.some(role => role.id === creation.roleId) ? creation.roleId : null;
-    const channelIds = creation.channelIds.filter(id => data.channels.some(channel => channel.id === id));
     const otherAttachments = (current?.attachments ?? []).filter(
       attachment => Boolean(attachment.conversationId) && attachment.conversationId !== activeId,
     );
@@ -737,7 +727,6 @@ export class StudioEngine {
     const draft: CreationDraft = {
       idea: creation.idea,
       roleId,
-      channelIds,
       attachments: [...otherAttachments, ...reusedAttachments],
       createdAt: now,
       updatedAt: now,
@@ -795,42 +784,6 @@ export class StudioEngine {
     data.roles = data.roles.filter(item => item.id !== role.id);
     if (data.creationDraft?.roleId === role.id) data.creationDraft.roleId = null;
     return { roleId: role.id };
-  }
-
-  private saveChannel(data: StudioData, payload: Record<string, unknown>): unknown {
-    const id = asText(payload.id ?? payload.channelId).trim();
-    const existing = id ? data.channels.find(channel => channel.id === id) : undefined;
-    if (id && !existing) throw new StudioError('找不到这个平台，请刷新后重试。', 'NOT_FOUND');
-    const now = this.now();
-    const channel: ChannelPack = existing ?? {
-      id: this.makeId('channel'),
-      name: '',
-      platform: '',
-      format: '',
-      color: CHANNEL_COLORS[data.channels.length % CHANNEL_COLORS.length],
-      context: '',
-      revision: 0,
-      updatedAt: now,
-    };
-    if (payload.name !== undefined || !existing) channel.name = clip(requiredText(payload.name, '平台名称'), 60);
-    if (payload.platform !== undefined || !existing) channel.platform = clip(requiredText(payload.platform, '平台'), 60);
-    if (payload.format !== undefined || !existing) channel.format = clip(requiredText(payload.format, '产物形态'), 60);
-    if (payload.context !== undefined || !existing) channel.context = clip(requiredText(payload.context, '平台规则上下文'), 4000);
-    if (payload.color !== undefined) channel.color = clip(asText(payload.color).trim() || channel.color, 30);
-    channel.revision += 1;
-    channel.updatedAt = now;
-    if (!existing) data.channels.push(channel);
-    return { channelId: channel.id, revision: channel.revision };
-  }
-
-  private deleteChannel(data: StudioData, payload: Record<string, unknown>): unknown {
-    const id = requiredText(payload.channelId ?? payload.id, '平台 ID');
-    const channel = data.channels.find(item => item.id === id);
-    if (!channel) throw new StudioError('找不到这个平台，请刷新后重试。', 'NOT_FOUND');
-    if (data.channels.length <= 1) throw new StudioError('至少保留一个平台，不能删除最后一个。', 'INVALID_STATE');
-    data.channels = data.channels.filter(item => item.id !== channel.id);
-    if (data.creationDraft) data.creationDraft.channelIds = data.creationDraft.channelIds.filter(id => id !== channel.id);
-    return { channelId: channel.id };
   }
 
   private publishSkill(data: StudioData, payload: Record<string, unknown>, fromMainApproval = false): unknown {
@@ -1144,13 +1097,6 @@ export class StudioEngine {
     const roleId = requiredText(payload.roleId, 'Bot');
     const role = data.roles.find(item => item.id === roleId);
     if (!role) throw new StudioError('找不到这个 Bot，请刷新后重试。', 'NOT_FOUND');
-    const channelIds = [...new Set(asStringArray(payload.channelIds))];
-    if (!channelIds.length) throw new StudioError('请至少选择一个平台。', 'VALIDATION_ERROR');
-    const channels: ChannelPack[] = channelIds.map(id => {
-      const channel = data.channels.find(item => item.id === id);
-      if (!channel) throw new StudioError('选择的平台不存在，请刷新后重试。', 'VALIDATION_ERROR');
-      return channel;
-    });
     const attachments = this.draftAttachments(data, payload.attachmentIds, ownerConversationId);
     const sessions = this.sessionBridge();
     let result: { sessionId: string; agentPreset: string | null };
@@ -1159,7 +1105,6 @@ export class StudioEngine {
         idea,
         role,
         skills: this.roleSkills(data, role),
-        channels,
         attachments: clone(attachments),
         ...this.roleRoute(role),
         agentPreset: role.execution.agentId,
@@ -1174,8 +1119,6 @@ export class StudioEngine {
       idea,
       roleId: role.id,
       roleName: role.name,
-      channelIds: channels.map(channel => channel.id),
-      channelNames: channels.map(channel => channel.name),
       attachments: clone(attachments),
       briefSessionId: result.sessionId,
       briefAgentPreset: result.agentPreset ?? role.execution.agentId ?? null,
@@ -1218,11 +1161,6 @@ export class StudioEngine {
     const content = clip(requiredText(payload.content, '任务书正文'), 16000);
     const role = data.roles.find(item => item.id === creation.roleId);
     if (!role) throw new StudioError('这次创作使用的 Bot 已被删除，请重新发起创作。', 'NOT_FOUND');
-    const channels: ChannelPack[] = creation.channelIds.map(id => {
-      const channel = data.channels.find(item => item.id === id);
-      if (!channel) throw new StudioError('这次创作选择的平台已被删除，请重新发起创作。', 'NOT_FOUND');
-      return channel;
-    });
     const briefFile = await this.writeBriefFile(creation.id, title, content);
     const sessions = this.sessionBridge();
     let result: { sessionId: string; agentPreset: string | null };
@@ -1233,7 +1171,6 @@ export class StudioEngine {
         briefFile,
         role,
         skills: this.roleSkills(data, role),
-        channels,
         attachments: clone(creation.attachments ?? []),
         ...this.roleRoute(role),
         agentPreset: role.execution.agentId,
@@ -1315,7 +1252,7 @@ export class StudioEngine {
       data.creationDraft = null;
       return;
     }
-    data.creationDraft = { ...draft, idea: '', roleId: null, channelIds: [], attachments: remaining };
+    data.creationDraft = { ...draft, idea: '', roleId: null, attachments: remaining };
   }
 
   private nextConversationTitle(text: string): string {
@@ -1602,7 +1539,7 @@ export class StudioEngine {
     // to the sent chat message; attachments stay available to the next brief.
     if (data.creationDraft) {
       data.creationDraft = data.creationDraft.attachments.length
-        ? { ...data.creationDraft, idea: '', roleId: null, channelIds: [] }
+        ? { ...data.creationDraft, idea: '', roleId: null }
         : null;
     }
     return { sessionId: started.sessionId, resumed: started.resumed, attachmentCount: attachments.length };
@@ -1640,7 +1577,6 @@ export class StudioEngine {
     const result = await this.startBrief(data, {
       idea: payload.idea,
       roleId: payload.roleId,
-      channelIds: payload.channelIds,
       attachmentIds: payload.attachmentIds,
     }, callerConversation?.id) as { creationId: string; sessionId: string };
     const creation = data.creations.find(item => item.id === result.creationId);
@@ -2042,7 +1978,7 @@ export class StudioEngine {
       kind: 'execute',
       status: 'pending',
       title: `开始创作《${clip(title, 80)}》`,
-      detail: `Bot：${creation.roleName} · 平台：${creation.channelNames.join('、')}`,
+      detail: `Bot：${creation.roleName}`,
       contentDigest: briefDigest(creation),
       createdAt: now,
       mainSessionId: job.mainSessionId,
@@ -2148,5 +2084,3 @@ export class StudioEngine {
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
-
-export type { ChannelPack };

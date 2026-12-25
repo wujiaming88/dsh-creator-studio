@@ -12,7 +12,6 @@ const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: 'create', label: '创作', icon: 'sparkle' },
   { key: 'roles', label: 'Bot', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
-  { key: 'platforms', label: '平台', icon: 'platform' },
 ];
 
 /**
@@ -62,7 +61,7 @@ export function assertStudioSnapshot(value: unknown): StudioData {
     throw new Error('工作区返回的数据为空，请重新加载。');
   }
   const data = value as Record<string, unknown>;
-  const arrays = ['roles', 'skills', 'channels', 'creations', 'mainConversations', 'jobs', 'approvals'];
+  const arrays = ['roles', 'skills', 'creations', 'mainConversations', 'jobs', 'approvals'];
   if (arrays.some(key => !Array.isArray(data[key]))) {
     throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
   }
@@ -275,8 +274,6 @@ export function createClientPlugin(React: any) {
             busy={busy}
           />
         );
-      } else if (view === 'platforms') {
-        page = <studio.PlatformsPage snapshot={snapshot} runAction={runAction} busy={busy} />;
       } else {
         page = (
           <create.CreatePage

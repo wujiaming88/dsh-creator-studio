@@ -26,7 +26,6 @@ function fullState(): StudioData {
   data.creationDraft = {
     idea: '正在构思的草稿',
     roleId: 'role-llm-research',
-    channelIds: ['xiaohongshu'],
     attachments: [],
     createdAt: NOW,
     updatedAt: NOW,
@@ -46,7 +45,7 @@ function fullState(): StudioData {
   data.creations = [
     {
       id: 'creation_full', idea: '完整字段', roleId: 'role-llm-research', roleName: '大模型研究',
-      channelIds: ['xiaohongshu'], channelNames: ['小红书图文'], attachments: [],
+      attachments: [],
       briefSessionId: 'brief-s1', briefAgentPreset: 'writer',
       brief: { title: '任务书标题', content: '# 正文', submittedAt: NOW },
       executionSessionId: 'exec-s1', executionAgentPreset: 'researcher', executedAt: NOW, completedAt: NOW, archivedAt: NOW,
@@ -54,7 +53,7 @@ function fullState(): StudioData {
     },
     {
       id: 'creation_min', idea: '最小字段', roleId: 'role-llm-research', roleName: '大模型研究',
-      channelIds: [], channelNames: [], attachments: [], briefSessionId: 'brief-s2', briefAgentPreset: null,
+      attachments: [], briefSessionId: 'brief-s2', briefAgentPreset: null,
       brief: null, createdAt: NOW, updatedAt: NOW,
     },
   ];
@@ -101,7 +100,7 @@ describe('StudioDatabase terminal Drizzle storage', () => {
     const db = new StudioDatabase(dir);
     try {
       const empty: StudioData = {
-        roles: [], skills: [], channels: [], creations: [], mainConversations: [], activeMainConversationId: null, jobs: [], approvals: [], creationDraft: null,
+        roles: [], skills: [], creations: [], mainConversations: [], activeMainConversationId: null, jobs: [], approvals: [], creationDraft: null,
       };
       db.write(empty);
       expect(db.read()).toEqual(empty);
@@ -118,10 +117,12 @@ describe('StudioDatabase terminal Drizzle storage', () => {
     raw.pragma('user_version = 99');
     raw.close();
     expect(() => new StudioDatabase(dir)).toThrow('不支持的本地数据库版本：99');
-    const rawAgain = new Database(path.join(dir, 'studio.db'));
-    rawAgain.pragma('user_version = 1');
-    rawAgain.close();
-    expect(() => new StudioDatabase(dir)).toThrow('不支持的本地数据库版本：1');
+    for (const oldVersion of [1, 2]) {
+      const rawAgain = new Database(path.join(dir, 'studio.db'));
+      rawAgain.pragma(`user_version = ${oldVersion}`);
+      rawAgain.close();
+      expect(() => new StudioDatabase(dir)).toThrow(`不支持的本地数据库版本：${oldVersion}`);
+    }
   });
 
   it('rejects a versioned database whose Drizzle-owned table is missing', async () => {

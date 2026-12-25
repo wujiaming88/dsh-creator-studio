@@ -81,7 +81,7 @@ describe('task-brief save tool', () => {
   async function start(f: StudioFixture) {
     const response = await f.engine.dispatch({
       type: 'creation.start',
-      payload: { idea: '想写一篇上下文工程的文章。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'] },
+      payload: { idea: '想写一篇上下文工程的文章。', roleId: 'role-llm-research' },
     });
     return response.result as { creationId: string; sessionId: string };
   }
@@ -120,7 +120,7 @@ describe('execution completion tool', () => {
   async function startExecution(f: StudioFixture) {
     const started = await f.engine.dispatch({
       type: 'creation.start',
-      payload: { idea: '想写一篇上下文工程的文章。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'] },
+      payload: { idea: '想写一篇上下文工程的文章。', roleId: 'role-llm-research' },
     });
     const briefSessionId = (started.result as { sessionId: string; creationId: string }).sessionId;
     const creationId = (started.result as { creationId: string }).creationId;
@@ -212,7 +212,7 @@ describe('execution completion tool', () => {
     // A brief session is not an execution session.
     const started = await f.engine.dispatch({
       type: 'creation.start',
-      payload: { idea: '另一个创作', roleId: 'role-llm-research', channelIds: ['x'] },
+      payload: { idea: '另一个创作', roleId: 'role-llm-research' },
     });
     const briefSessionId = (started.result as { sessionId: string }).sessionId;
     await expect(tool.execute({}, { agent: { session: { id: briefSessionId } } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -242,7 +242,7 @@ describe('execution completion tool', () => {
     // A24 context already preserved; now edit & re-save on a fresh creation: execution reads edited title/content.
     const second = await f.engine.dispatch({
       type: 'creation.start',
-      payload: { idea: '第二个创作', roleId: 'role-llm-research', channelIds: ['x'] },
+      payload: { idea: '第二个创作', roleId: 'role-llm-research' },
     });
     const secondId = (second.result as { creationId: string }).creationId;
     const secondSession = (second.result as { sessionId: string }).sessionId;

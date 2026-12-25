@@ -85,17 +85,6 @@ export const executionCatalogSchema = z.object({
   environments: z.array(executionEnvironmentSchema),
 });
 
-export const channelPackSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  platform: z.string(),
-  format: z.string(),
-  color: z.string(),
-  context: z.string(),
-  revision: z.number(),
-  updatedAt: z.string(),
-});
-
 export const creationImageRefSchema = z.object({
   attachmentId: z.string(),
   mediaType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif'], {
@@ -138,7 +127,6 @@ export const creationAttachmentSchema = z
 export const creationDraftSchema = z.object({
   idea: z.string(),
   roleId: z.string().nullable(),
-  channelIds: z.array(z.string()),
   attachments: z.array(creationAttachmentSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -161,8 +149,6 @@ export const creationRecordSchema = z.object({
   idea: z.string(),
   roleId: z.string(),
   roleName: z.string(),
-  channelIds: z.array(z.string()),
-  channelNames: z.array(z.string()),
   attachments: z.array(creationAttachmentSchema),
   briefSessionId: z.string(),
   briefAgentPreset: z.string().nullable(),
@@ -247,7 +233,6 @@ export const creationArtifactSchema = z.object({
 export const studioDataSchema = z.object({
   roles: z.array(roleProfileSchema),
   skills: z.array(skillSchema),
-  channels: z.array(channelPackSchema),
   creations: z.array(creationRecordSchema),
   mainConversations: z.array(mainConversationSchema),
   activeMainConversationId: z.string().nullable(),
@@ -297,7 +282,6 @@ export type RoleProfileFromSchema = z.infer<typeof roleProfileSchema>;
 export type ExecutionAgentFromSchema = z.infer<typeof executionAgentSchema>;
 export type ExecutionEnvironmentFromSchema = z.infer<typeof executionEnvironmentSchema>;
 export type ExecutionCatalogFromSchema = z.infer<typeof executionCatalogSchema>;
-export type ChannelPackFromSchema = z.infer<typeof channelPackSchema>;
 export type CreationImageRefFromSchema = z.infer<typeof creationImageRefSchema>;
 export type CreationFileRefFromSchema = z.infer<typeof creationFileRefSchema>;
 export type CreationAttachmentFromSchema = z.infer<typeof creationAttachmentSchema>;

@@ -1,6 +1,14 @@
-# 测试与验证（v0.17.3）
+# 测试与验证（v0.18.0）
 
 > 本文记录 v0.17.3 文件预览弹窗底部动作布局、v0.17.2 任务书 / 执行会话只使用 Bot 实际绑定的 Skill、v0.17.1 插件卸载 / 热重载关闭 Studio SQLite 连接、v0.17.0 主 Bot 执行中补充要求追加到同一执行会话、v0.16.0 Skill A/B 文件差异、v0.15.0 Bot Agent 中文表达 / 紧凑表单与 Skill 库布局、v0.14.0 主 Bot 多对话与生命周期、v0.13.8 图标减法（次级入口图标化与说明收敛）、v0.13.7 窄窗口滚动槽补偿对齐、v0.13.6 主对话任务面板 / composer 统一轨道、v0.13.5 原生 DSH 会话隔离、v0.13.4 主对话任务书预览与交付文件预览 / 下载、v0.13.3 消息分隔与按需 ask_user_question 弹窗、v0.13.2 composer 主 Bot 模型位、v0.13.1 composer 交互优化、v0.13.0 会话优先 UX 重设计、v0.12.1 空态 UX 修复、v0.12.0 唯一主 Bot 对话 composer、v0.11.0 合并创作入口与更早架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前视觉基线 manifest](screenshots/v016-manifest.json)（v0.16.0 官方包；v0.17.0 无界面变更沿用）及 [v017 真实窗口行为证据](screenshots/v017-manifest.json)（2 张执行中追加 / 完成态截图）与 [v0173 图片预览弹窗证据](screenshots/v0173-manifest.json)（1 张，官方 v0.17.3）；v0.15.0 / v0.14.0 / v0.13.8 的证据保留在 `v015-manifest.json` / `v014-manifest.json` / `v0138-manifest.json`，更早证据保留在各自 `v013*-manifest.json` / `v012*-manifest.json`。**自动化或 jsdom 通过不等于页面完成**；旧原型的验证记录不再作为当前证据。
+
+## v0.18.0 移除平台概念，平台预设改为可选格式 Skill（2026-12-25）
+
+- **变更范围：** 全局导航从四项改为 **创作 / Bot / Skill**；删除平台页、平台编辑弹窗、`ChannelChip`、`channel.save` / `channel.delete`、平台 `channels` 表与 creation / draft 的渠道字段，以及 `main.task.start` / `creation.start` / `creation.draft.save` 的 `channelIds`。任务书 / 执行 / 主 Bot prompt 不再有交付平台段；主 Bot 只按需确认领域 Bot。原三个平台预设（小红书图文 / X thread / B 站视频策划）转为 Skill 库「格式」分类的 3 个可选 Skill（`xiaohongshu-note-format` / `x-thread-format` / `bilibili-video-plan`）；它们随 seed 提供但不加入 `ALL_SKILLS`，默认不绑定任何 Bot，只有显式绑定才进入任务书 / 执行会话。
+- **数据：** `STUDIO_SCHEMA_VERSION = 3`，7 张表（bots / skills / creations / creation_drafts / main_conversations / main_jobs / main_approvals）；新库 seed 4 Bot / 13 Skill（3 个可选格式 Skill），v1 / v2 DB 统一被拒、不迁移；测试覆盖拒绝旧版本与 snapshot 无 `channels`。升级前备份旧 live DB，随后重建。
+- **自动化（47 files / 518 tests）：** 更新所有平台 fixture / 断言；删除 `test/client-capabilities.test.tsx`（整文件为 PlatformsPage 测试），`test/client-app.test.tsx` 锁定三项导航且没有平台按钮；`test/client-resilience.test.tsx` / `test/schemas.test.ts` 确认 snapshot 必需字段不再含 channels；`test/studio.test.ts` 断言 13 个 Skills（原 6 个方法 Skill + 3 个可选格式 Skill + 4 个生成 Skill）、三位格式 Skill 的 slug / 分类、每个 Bot 的 `skillIds` 不含它们，并新增「格式 Skill 只有显式绑定后才进入 brief / execution launch」回归；`test/action-schemas.test.ts` 断言没有 `channel.save` / `channel.delete` schema；`test/studio-db.test.ts` 确认 v1 / v2 DB 被拒绝。`test/design-contract.test.ts` 新增 v0.18.0 契约（无旧平台标识、导航三项、seed 三个格式 Skill、prompt 无平台 / 渠道文本、DESIGN 版本 0.18.0）。Promptfoo 离线 golden **17/17（80 assertions）**；bench 删除 `channel.save` 后 **8 个操作**全部通过。
+- **验证门槛（`pnpm verify`，2026-12-25 23:22）：通过。** `pnpm typecheck` 与 `pnpm build` 通过并更新 `dist/`；Vitest **47 files / 518 tests** 全通过；覆盖率 statements **96.84%** / branches **90.28%** / functions **97.52%** / lines **98.65%**（门槛 95 / 90 / 95 / 98，未放宽）；Promptfoo 离线 golden **17/17（80 assertions，无网络、无付费模型）**；`pnpm bench` 8 个操作 p95 全部在预算内（Node v25.7.0 darwin/arm64，44 roles / 53 Skills / 40 creations）。
+- **真实窗口 / 发布：** 官方 v0.18.0 包安装、live 数据备份与重建、真实截图和逐页结论见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.18.0 节（后续补记）。
 
 ## v0.17.3 文件预览弹窗底部动作布局（2026-12-25）
 

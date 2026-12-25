@@ -45,7 +45,9 @@ function assertionsFor(c: GoldenCase) {
         js(`JSON.parse(output).prompt.includes('memos_context')`),
         js(`JSON.parse(output).prompt.includes('ask_user_question')`),
         js(`JSON.parse(output).prompt.includes('不是每条消息都需要提问')`),
-        js(`JSON.parse(output).prompt.includes('multi_select: true')`),
+        js(`!JSON.parse(output).prompt.includes('channelIds')`),
+        js(`!JSON.parse(output).prompt.includes('平台规则')`),
+        js(`!JSON.parse(output).context.includes('### 平台')`),
         js(`JSON.parse(output).prompt.includes('任务书预览')`),
         js(`JSON.parse(output).prompt.includes('直接展示已登记交付文件的预览与下载入口')`),
         js(`JSON.parse(output).prompt.includes('不要只说“去创作页下载”')`),
@@ -96,7 +98,7 @@ function assertionsFor(c: GoldenCase) {
         js(`(() => { const o = JSON.parse(output); return o.executionStatus === 'running' && o.existingApprovalStatus === 'approved' && o.promptHasSteeringGuidance === true; })()`),
       ];
     case 'prompt-brief':
-      return assertFieldIncludes('prompt', ['任务书', '核心判断', '800–1600', '小红书图文', 'creator_studio_brief_save', '不要在这一会话里写最终成稿', '不编造']);
+      return assertFieldIncludes('prompt', ['任务书', '核心判断', '800–1600', '小红书语感', 'creator_studio_brief_save', '不要在这一会话里写最终成稿', '不编造'], ['本次指定的交付平台', 'channelIds']);
     case 'prompt-skill':
       return assertFieldIncludes('system', ['Agent Skills', 'SKILL.md', '1-64', '完整数组', 'creator_studio_skill_save', 'slug']);
     case 'prompt-execution':

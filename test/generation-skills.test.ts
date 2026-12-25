@@ -67,17 +67,17 @@ describe('built-in generation Skills', () => {
 
   it('re-adds missing generation Skills on load and persists them without losing user content', async () => {
     const seeded = createSeedData(now);
-    expect(seeded.skills).toHaveLength(10);
-    expect(seeded.skills.slice(6).map(skill => skill.id)).toEqual(GENERATION_SKILL_IDS);
+    expect(seeded.skills).toHaveLength(13);
+    expect(seeded.skills.filter(skill => skill.id.includes('generation')).map(skill => skill.id)).toEqual(GENERATION_SKILL_IDS);
+    expect(seeded.skills.slice(0, 9).some(skill => skill.id.includes('generation'))).toBe(false);
 
     const f = await fixture();
     const raw = readStudioDb(f.dir);
     raw.skills = raw.skills.filter((skill: any) => !skill.id.includes('generation'));
     raw.skills[0].name = '我改过的来源核查';
     raw.roles[0].name = '我改过的 Bot';
-    raw.channels[0].name = '我改过的平台';
     writeStudioDb(f.dir, raw);
-    expect(raw.skills).toHaveLength(6);
+    expect(raw.skills).toHaveLength(9);
 
     const reloaded = new StudioEngine({ rootDir: f.dir });
     const snapshot = await reloaded.snapshot();
@@ -86,7 +86,6 @@ describe('built-in generation Skills', () => {
     ]);
     expect(snapshot.skills[0].name).toBe('我改过的来源核查');
     expect(snapshot.roles[0].name).toBe('我改过的 Bot');
-    expect(snapshot.channels[0].name).toBe('我改过的平台');
     const saved = readStudioDb(f.dir);
     expect(saved.skills.filter((skill: any) => skill.id.includes('generation'))).toHaveLength(4);
     expect(saved).not.toHaveProperty('version');

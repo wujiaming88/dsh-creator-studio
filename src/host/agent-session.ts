@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { ChannelPack, CreationAttachment, RoleProfile, Skill, TaskBrief, TokenUsage } from '../shared/types';
+import type { CreationAttachment, RoleProfile, Skill, TaskBrief, TokenUsage } from '../shared/types';
 import type { AttachmentBridge } from './attachments';
 import {
   buildBriefPrompt,
@@ -46,7 +46,6 @@ export interface BriefLaunchCall {
   idea: string;
   role: RoleProfile;
   skills: Skill[];
-  channels: ChannelPack[];
   /** User uploads admitted by DSH, replayed as image / file content blocks. */
   attachments?: CreationAttachment[];
   /** Omitted with `model`; the bridge resolves DSH's current default model at launch time. */
@@ -233,7 +232,7 @@ function agentOptionsFor(
  * used by Skill A/B; `launchCreation` / `launchSkillAuthoring` create durable
  * native sessions, enqueue one first turn and return immediately. Live handles
  * stay attached to the plugin scope so the user can keep chatting in the
- * native DSH UI; the full role / Skill / channel context is in the first
+ * native DSH UI; the full role / Skill context is in the first
  * durable user message, so it also survives a later resume or DSH restart.
  */
 export function createDshAgentSessionBridge(

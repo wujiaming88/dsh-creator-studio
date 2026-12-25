@@ -237,7 +237,7 @@ describe('task brief preview', () => {
     fireEvent.click(screen.getByRole('button', { name: '预览任务书：待确认任务书' }));
     const dialog = screen.getByRole('dialog', { name: '待确认任务书' });
     expect(within(dialog).getByRole('heading', { name: '任务书标题' })).toBeTruthy();
-    expect(within(dialog).getByText('任务书 · 大模型研究 · 小红书图文、X thread')).toBeTruthy();
+    expect(within(dialog).getByText('任务书 · 大模型研究')).toBeTruthy();
     expect(within(dialog).getByText(/正文里的关键取舍/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: '去确认任务书' }));
     expect(screen.queryByRole('dialog', { name: '待确认任务书' })).toBeNull();

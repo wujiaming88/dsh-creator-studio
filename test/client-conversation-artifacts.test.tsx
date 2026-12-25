@@ -289,6 +289,12 @@ describe('artifact preview modal', () => {
     );
     const link = within(dialog).getByRole('link', { name: '下载文件' });
     expect(link.getAttribute('href')).toBe(artifactUrl(creation.id, '笔记定稿.md', true));
+    // The preview footer needs the normal labeled button footprint, not the 30px icon-only
+    // download control used in artifact lists (otherwise its text spills into 关闭).
+    expect(link.classList.contains('cs-btn')).toBe(true);
+    expect(link.classList.contains('cs-artifactPreviewDownload')).toBe(true);
+    expect(link.classList.contains('cs-artifactDownload')).toBe(false);
+    expect(within(dialog).getAllByRole('button', { name: '关闭' })).toHaveLength(2);
     fireEvent.click(within(dialog).getAllByRole('button', { name: '关闭' }).at(-1)!);
     expect(screen.queryByRole('dialog', { name: '笔记定稿.md' })).toBeNull();
 

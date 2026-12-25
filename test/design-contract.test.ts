@@ -295,6 +295,7 @@ const requiredRuntimeClasses = [
   '.cs-artifactFiles',
   '.cs-artifactFile',
   '.cs-artifactDownload',
+  '.cs-artifactPreviewDownload',
   '.cs-artifactEmpty',
   '.cs-artifactSource',
   '.cs-briefPreview',
@@ -342,11 +343,11 @@ const requiredRuntimeClasses = [
   '.cs-skillDiffRow--del',
 ] as const;
 
-describe('DESIGN.md contract · v0.17.2', () => {
+describe('DESIGN.md contract · v0.17.3', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.17\.2/);
+    expect(design).toMatch(/version: 0\.17\.3/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -449,7 +450,7 @@ describe('DESIGN.md contract · v0.17.2', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.17.2"');
+    expect(pkg).toContain('"version": "0.17.3"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -1127,5 +1128,30 @@ describe('DESIGN.md contract · v0.17.2', () => {
     expect(tools).toContain('execution 任务为 running/waiting 时，Host 会把补充要求作为 steer');
     expect(studio).toContain('job.status !== \'running\' && job.status !== \'waiting\'');
     expect(mainBotTests).toContain('steers post-execution requirements into the same execution session');
+  });
+
+  it('v0.17.3 keeps the artifact preview download on a full labeled button footprint', async () => {
+    const [design, pages, styles, artifactsTests] = await Promise.all([
+      read('DESIGN.md'),
+      read('src/client/pages-create.tsx'),
+      read('src/client/styles.ts'),
+      read('test/client-conversation-artifacts.test.tsx'),
+    ]);
+    expect(design).toContain('文件预览弹窗动作对齐（v0.17.3）');
+    expect(design).toContain('.cs-artifactPreviewDownload');
+    expect(pages).toContain('<ButtonLink');
+    expect(pages).toContain('className="cs-artifactPreviewDownload"');
+    expect(pages).toContain('icon="download"');
+    expect(pages).toContain('下载文件');
+    expect(pages).not.toContain('cs-btn cs-artifactPreviewDownload');
+    for (const css of [
+      '.cs-shell .cs-artifactPreviewDownload { flex: 0 0 auto; }',
+      '.cs-shell .cs-artifactDownload { display: inline-grid; flex: 0 0 auto; place-items: center; width: 30px; height: 30px;',
+    ]) {
+      expect(styles).toContain(css);
+    }
+    expect(artifactsTests).toContain("expect(link.classList.contains('cs-btn')).toBe(true);");
+    expect(artifactsTests).toContain("expect(link.classList.contains('cs-artifactPreviewDownload')).toBe(true);");
+    expect(artifactsTests).toContain("expect(link.classList.contains('cs-artifactDownload')).toBe(false);");
   });
 });

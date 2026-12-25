@@ -81,14 +81,16 @@ export function createMainTools(engine: Pick<StudioEngine, 'dispatch' | 'snapsho
     }),
     actionTool({
       name: MAIN_TASK_REVISE_TOOL_NAME,
-      description: '由雕龙阁主 Bot 调用：把用户对任务书的修改意见发回同一个任务书工作会话。只能在任务尚未执行时调用；旧的待确认执行卡会失效，新任务书保存后 Host 会创建新卡。',
+      description: '由雕龙阁主 Bot 调用：把用户对任务书的修改意见或执行中的补充要求发回同一个工作会话。先读 snapshot：任务尚未执行时用于修改任务书，旧的待确认执行卡会失效，新任务书保存后 Host 创建新卡；execution 任务为 running/waiting 时，Host 会把补充要求作为 steer 追加到正在执行的同一个执行会话，不重写任务书、不新建任务或确认卡。执行已结束 / 失败 / 中断时拒绝。',
       properties: {
         creationId: { type: 'string', description: '主 Bot 任务或 snapshot 中的 creationId。' },
-        message: { type: 'string', description: '完整、忠于用户本意的修改意见。' },
+        message: { type: 'string', description: '完整、忠于用户本意的修改意见或补充要求。' },
       },
       required: ['creationId', 'message'],
       action: 'main.task.revise',
-      render: (_args, value) => `修改意见已发回任务书工作会话（creationId=${value?.creationId}，jobId=${value?.jobId}）。请告诉用户等待工作 Bot 更新；完成后会生成新的确认卡。`,
+      render: (_args, value) => value?.target === 'execution'
+        ? `补充要求已追加到正在执行的 Bot（creationId=${value?.creationId}，jobId=${value?.jobId}）。它会在同一执行会话中结合原任务书继续；没有重写任务书、没有新建任务或确认卡。请告诉用户无需重新确认。`
+        : `修改意见已发回任务书工作会话（creationId=${value?.creationId}，jobId=${value?.jobId}）。请告诉用户等待工作 Bot 更新；完成后会生成新的确认卡。`,
     }),
     actionTool({
       name: MAIN_JOB_STATUS_TOOL_NAME,

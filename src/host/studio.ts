@@ -33,7 +33,10 @@ import {
   skillFilesEqual,
   SkillFolderError,
 } from './skill-folder';
-import { DSH_ENVIRONMENT_ID, MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS } from '../shared/constants';
+import {
+  DSH_ENVIRONMENT_ID, MAIN_SKILL_FOLLOWUP_TOOL_NAME, MAIN_TASK_REVISE_TOOL_NAME,
+  MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS,
+} from '../shared/constants';
 import { StudioDatabase } from './db/studio-db';
 import { studioDataSchema } from '../shared/schemas';
 import { actionPayloadSchemas } from '../shared/action-schemas';
@@ -1666,10 +1669,38 @@ export class StudioEngine {
     const creationId = requiredText(payload.creationId, '创作 ID');
     const creation = data.creations.find(item => item.id === creationId);
     if (!creation) throw new StudioError('找不到这次创作，请刷新后重试。', 'NOT_FOUND');
-    if (creation.executionSessionId) throw new StudioError('这次创作已经启动执行，不能再修改任务书。', 'INVALID_STATE');
+    const message = clip(requiredText(payload.message, '修改意见或补充要求'), 8000);
+    if (creation.executionSessionId) {
+      const job = data.jobs.find(item => item.kind === 'execution' && item.creationId === creation.id);
+      if (!job || job.mainSessionId !== mainSessionId) throw new StudioError('这个创作不是主 Bot 发起的任务。', 'NOT_FOUND');
+      if (job.status !== 'running' && job.status !== 'waiting') {
+        throw new StudioError('这次执行已结束，不能再追加要求；可以在原执行会话中继续，或重新发起任务。', 'INVALID_STATE');
+      }
+      const sessionId = job.workerSessionId ?? creation.executionSessionId;
+      if (typeof this.agentSessions?.steer !== 'function') {
+        throw new StudioError('当前 DSH 会话桥不支持执行中追加要求。', 'MODEL_UNAVAILABLE');
+      }
+      let delivered = false;
+      try {
+        delivered = await this.agentSessions.steer(
+          sessionId,
+          `[主 Bot 转达用户补充要求]\n${message}\n\n用户是在任务书《${clip(creation.brief?.title ?? '当前任务', 80)}》已确认并开始执行后补充的。请把这条要求并入你正在执行的任务继续处理；原任务书仍然有效，如与原文冲突，以这条最新用户要求为准。不要重写任务书，也不要新建任务；完成后仍按原流程调用 creator_studio_execution_complete（有交付文件时一并更新）。`,
+        );
+      } catch {
+        delivered = false;
+      }
+      if (!delivered) throw new StudioError('执行会话当前无法接收补充要求，请稍后重试或打开原执行会话继续。', 'INVALID_STATE');
+      const now = this.now();
+      job.status = 'running';
+      job.updatedAt = now;
+      job.summary = '已追加用户补充要求，正在按原任务书继续执行。';
+      job.lastEvent = '已追加用户补充要求，正在按原任务书继续。';
+      delete job.error;
+      this.armWorkerWatch(job.id, sessionId);
+      return { jobId: job.id, creationId: creation.id, sent: true, target: 'execution' };
+    }
     const job = data.jobs.find(item => item.kind === 'brief' && item.creationId === creation.id);
     if (!job || job.mainSessionId !== mainSessionId) throw new StudioError('这个创作不是主 Bot 发起的任务。', 'NOT_FOUND');
-    const message = clip(requiredText(payload.message, '修改意见'), 8000);
     if (typeof this.agentSessions?.followup !== 'function') {
       throw new StudioError('当前 DSH 会话桥不支持发送消息。', 'MODEL_UNAVAILABLE');
     }
@@ -1695,7 +1726,7 @@ export class StudioEngine {
       }
     }
     this.armWorkerWatch(job.id, creation.briefSessionId);
-    return { jobId: job.id, creationId: creation.id, sent: true };
+    return { jobId: job.id, creationId: creation.id, sent: true, target: 'brief' };
   }
 
   private mainJobStatus(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -1744,7 +1775,14 @@ export class StudioEngine {
     job.updatedAt = now;
     job.lastEvent = text || '工作会话本轮已停下，等待你的回复。';
     job.summary = text || '工作会话本轮已停下，等待你的回复。';
-    this.notifyMain(`任务「${job.title}」的工作会话本轮已停下${text ? `：${text}` : '，正在等待你的回复'}。若它在向用户确认或提问，请转达用户；收到用户回答后，用对应的主 Bot 工具继续发送。`, job.mainSessionId);
+    const continueHint = job.kind === 'execution'
+      ? `若它在向用户确认或提问，请转达用户；收到用户回答或补充要求后，用 \`${MAIN_TASK_REVISE_TOOL_NAME}\` 发回这条执行任务（工具会自动追加到原执行会话，不会重写任务书或新建确认卡）。`
+      : job.kind === 'brief'
+        ? `若它在向用户确认或提问，请转达用户；收到用户回答后，用 \`${MAIN_TASK_REVISE_TOOL_NAME}\` 发回这个任务书会话。`
+        : job.kind === 'skill_authoring' || job.kind === 'skill_iteration'
+          ? `若它在向用户确认或提问，请转达用户；收到用户回答后，用 \`${MAIN_SKILL_FOLLOWUP_TOOL_NAME}\` 发回同一 Skill 工作会话。`
+          : '若它在向用户确认或提问，请转达用户；收到用户回答后，用对应的主 Bot 工具继续发送。';
+    this.notifyMain(`任务「${job.title}」的工作会话本轮已停下${text ? `：${text}` : '，正在等待你的回复'}。${continueHint}`, job.mainSessionId);
     return { jobId: job.id, status: job.status };
   }
 

@@ -49,6 +49,7 @@ function assertionsFor(c: GoldenCase) {
         js(`JSON.parse(output).prompt.includes('任务书预览')`),
         js(`JSON.parse(output).prompt.includes('直接展示已登记交付文件的预览与下载入口')`),
         js(`JSON.parse(output).prompt.includes('不要只说“去创作页下载”')`),
+        js(`JSON.parse(output).prompt.includes('作为中途引导追加到同一个执行会话')`),
         js(`!JSON.parse(output).prompt.includes('creator_studio_memory_')`),
         js(`!JSON.parse(output).context.includes('核心记忆')`),
       ];
@@ -88,6 +89,12 @@ function assertionsFor(c: GoldenCase) {
         js(`(() => { const o = JSON.parse(output); const e = ${JSON.stringify(expectation)}; return Object.keys(e).every(k => JSON.stringify(o[k]) === JSON.stringify(e[k])); })()`),
       ];
     }
+    case 'supplement-execution':
+      return [
+        js(`(() => { const o = JSON.parse(output); return o.target === 'execution' && o.sent === true && o.steeredOnce === true && o.steeredSessionMatchesExecution === true && o.steeredTextHasRequirement === true; })()`),
+        js(`(() => { const o = JSON.parse(output); return o.briefUnchanged === true && o.jobsDelta === 0 && o.approvalsDelta === 0; })()`),
+        js(`(() => { const o = JSON.parse(output); return o.executionStatus === 'running' && o.existingApprovalStatus === 'approved' && o.promptHasSteeringGuidance === true; })()`),
+      ];
     case 'prompt-brief':
       return assertFieldIncludes('prompt', ['任务书', '核心判断', '800–1600', '小红书图文', 'creator_studio_brief_save', '不要在这一会话里写最终成稿', '不编造']);
     case 'prompt-skill':

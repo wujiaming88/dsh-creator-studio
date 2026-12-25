@@ -29,6 +29,13 @@
       "description": "状态查询 → job status/snapshot，不凭记忆回答"
     },
     {
+      "id": "route-execution-supplement",
+      "scenario": "routing",
+      "input": "任务已经开始执行了，我想补充一些新的要求：加入 2026 年的案例，并保留来源。",
+      "expectedTool": "creator_studio_main_task_revise",
+      "description": "执行中补充要求 → 仍用 task revise，由 Host 追加到原执行会话，不重新生成任务书"
+    },
+    {
       "id": "route-skill-new",
       "scenario": "routing",
       "input": "帮我新建一个可复用的选题拆解 Skill。",
@@ -80,6 +87,12 @@
       "scenario": "confirmation-brief-stale",
       "input": "任务书内容在待确认后被改写，然后用户才点击旧确认卡。",
       "description": "旧确认卡必须 superseded，不能启动执行"
+    },
+    {
+      "id": "supplement-execution",
+      "scenario": "supplement-execution",
+      "input": "已确认并开始执行的创作收到用户的补充要求。",
+      "description": "执行中补充要求只 steer 同一执行会话；任务书、任务数和确认卡数不变，任务恢复 running"
     },
     {
       "id": "contract-brief-prompt",

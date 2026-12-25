@@ -206,6 +206,33 @@ describe('main Bot conversation lifecycle', () => {
     expect(f.sessions.followups.at(-1)).toMatchObject({ sessionId: task.sessionId });
   });
 
+  it('refuses execution-time supplements from a different main conversation', async () => {
+    const f = await fixture();
+    const aSession = (await act(f.engine, 'main.start')).sessionId as string;
+    const task = await startTask(f.engine, aSession);
+    await saveBrief(f.engine, task.sessionId, 'A 的执行中任务');
+    const approval = (await snapshot(f)).approvals.find(item => item.creationId === task.creationId && item.status === 'pending')!;
+    await act(f.engine, 'main.approval.decide', { approvalId: approval.id, approved: true });
+
+    await act(f.engine, 'main.conversation.create');
+    const bSession = (await act(f.engine, 'main.start')).sessionId as string;
+    await expect(act(f.engine, 'main.task.revise', {
+      mainSessionId: bSession,
+      creationId: task.creationId,
+      message: '从另一个对话追加要求',
+    })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(f.sessions.steers).toHaveLength(0);
+
+    await expect(act(f.engine, 'main.task.revise', {
+      mainSessionId: aSession,
+      creationId: task.creationId,
+      message: '在所属对话追加要求',
+    })).resolves.toMatchObject({ creationId: task.creationId, sent: true, target: 'execution' });
+    expect(f.sessions.steers).toHaveLength(1);
+    expect(f.sessions.steers[0].sessionId).toBe((await snapshot(f)).jobs.find(item => item.kind === 'execution' && item.creationId === task.creationId)?.workerSessionId);
+    expect(f.sessions.followups.at(-1)).toMatchObject({ sessionId: aSession });
+  });
+
   it('routes job events and approval decisions to the owning conversation even when another is active', async () => {
     const f = await fixture();
     const aSession = (await act(f.engine, 'main.start')).sessionId as string;

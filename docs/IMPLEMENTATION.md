@@ -1,6 +1,6 @@
-# 实现说明（v0.14.0 主 Bot 多对话生命周期 / v0.13.5 原生会话隔离）
+# 实现说明（v0.17.0 执行中补充要求 / v0.14.0 主 Bot 多对话生命周期）
 
-> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）、 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗、v0.13.4 主对话任务书预览与交付文件、v0.13.8 次级动作图标化的实际实现。v0.14.0 将单例 `mainBot` 改为 `mainConversations` + `activeMainConversationId`：新增 `main.conversation.create / select / rename / archive / restore / delete`，任务 / 确认 / 通知 / 附件按对话归属隔离，终态 SQLite `user_version=2`；按用户决定不写历史数据迁移。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
+> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）、 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗、v0.13.4 主对话任务书预览与交付文件、v0.13.8 次级动作图标化的实际实现。v0.14.0 将单例 `mainBot` 改为 `mainConversations` + `activeMainConversationId`：新增 `main.conversation.create / select / rename / archive / restore / delete`，任务 / 确认 / 通知 / 附件按对话归属隔离，终态 SQLite `user_version=2`；按用户决定不写历史数据迁移。v0.17.0 给 `main.task.revise` 增加执行中分流：`execution` job 为 `running` / `waiting` 时通过 `AgentSessionBridge.steer` 发往同一执行会话，不改任务书、不新建任务或确认卡；工具面仍为 8 个主控工具。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
 
 ## 1. 技术栈与边界
 
@@ -10,7 +10,7 @@
 | 领域 / 边界校验 | Zod `4.6.7`：`src/shared/schemas.ts`（23 个 schema + `studioDataSchema`）、`src/shared/action-schemas.ts`（每个 Studio action 的 payload 形状）、`server.ts` 的 `actionRequestSchema`；领域状态规则仍在 `StudioEngine` |
 | UI 交互原语 | `radix-ui@1.9.1`：Modal→Dialog、ConfirmDialog→AlertDialog、Switch→Switch；Select 暂保留原生 `<select>`（既有 `<option>` children API） |
 | 长期记忆 | 官方 MemOS DSH 本地插件 `@memtensor/memos-local-plugin@2.0.22`；雕龙阁无自研记忆 store / action / tool / UI |
-| 离线评测 | `promptfoo@0.120.0` 程序化 `evaluate()`；15 golden cases / 69 assertions；不依赖 CLI dashboard，不调用模型 API |
+| 离线评测 | `promptfoo@0.120.0` 程序化 `evaluate()`；17 golden cases / 76 assertions；不依赖 CLI dashboard，不调用模型 API |
 | 其他 | TypeScript、React、esbuild（`dist/index.js` / `dist/client.js` 提交）、fflate、yaml、Vitest v5 |
 
 `src/shared/types.ts` 保留领域 TypeScript 接口；`src/shared/schemas.ts` 的 Zod 推断类型与接口有一致性测试。`StudioData` 无 `version` 与 `memories` 字段。旧 `MemoryEntry` / 记忆作用域等类型已删除。
@@ -57,14 +57,16 @@
 
 主 Bot 的确认卡只能由 `main.approval.decide` 改变；批准执行会重新检查卡状态、`contentDigest` 与是否已有执行会话，再调用 `startExecution` 并创建 execution job；旧卡或重复点击不二次启动。Skill 发布卡同样绑定草稿摘要，Skill 任意变化使其 pending 发布卡 superseded。
 
+**执行中补充要求（v0.17.0）**：`main.task.revise { mainSessionId, creationId, message }` 先按 caller 归属取创作。`creation.executionSessionId` 不存在时沿用任务书修订（`agentSessions.followup` 到 `briefSessionId`，旧 pending 执行卡 `superseded`，返回 `target: 'brief'`）。存在执行会话时查 `kind: 'execution'` 的 job：仅当 job 属于 caller 且状态为 `running` / `waiting` 才通过 `agentSessions.steer(job.workerSessionId ?? creation.executionSessionId, "[主 Bot 转达用户补充要求]\\n" + message + ...)` 发送；消息正文写明原任务书仍有效、冲突以最新要求为准、不要重写任务书、完成后仍调用 `creator_studio_execution_complete`。成功后仅修改 job 的 `status = 'running'` / `updatedAt` / `summary` / `lastEvent` 并清除 error，重新 `armWorkerWatch`；`creation.brief`、`executionSessionId`、jobs 与 approvals 集合均不变，返回 `{ sent: true, target: 'execution', jobId, creationId }`。`completed` / `failed` / `interrupted`、无执行 job、非归属 caller 或 `steer` 不可用 / 返回 false / 抛错时拒绝，不发消息。`AgentSessionBridge.steer` 是可选方法，真实桥通过 DSH `agent.steer` 发送 `source.kind = 'creator-studio'` 的 user message；DSH 会在下一步边界消费，idle 时开启下一轮。整个能力不新增 action / 主控工具、不新增 SQLite 字段或 UI 组件。
+
 草稿 / 附件规则、归档 / 恢复 / 复用 / 删除保护、Skill 草稿与稳定版本不变量的完整逻辑仍在 `src/host/studio.ts`；`test/studio.test.ts`、`test/main-bot.test.ts`、`test/lifecycle.test.ts`、`test/generation-skills.test.ts` 覆盖。
 
 ## 5. 会话、Prompt 与工具
 
-- `src/host/agent-session.ts`：真实 DSH `agents.create`、`agentPresets.resolve/mount`、`systemPrompt.section`、`followup`、`whenIdle`；任务书 / 执行 / Skill 作者化是持久可聊会话；A/B 使用 `compareSkill` 的一次性会话。
+- `src/host/agent-session.ts`：真实 DSH `agents.create`、`agentPresets.resolve/mount`、`systemPrompt.section`、`followup`、`steer`、`whenIdle`；任务书 / 执行 / Skill 作者化是持久可聊会话；A/B 使用 `compareSkill` 的一次性会话。`steer` 与 `followup` 同样仅对 live / agents map 中的 Agent 调用，调用前 `notifyAgent` 补注册，失败返回 false 而不抛出。
 - Prompt：`src/host/session-prompt.ts`。主 Bot prompt 包含 8 个工具的职责、确认卡闸门、来源标注规则、MemOS 插件边界与 `<memos_context>` 可能过时的说明；主 Bot 内部轮次不会被自动召回 / 采集，需要历史时通过官方只读 `memos_*` 工具按需检索。`creator_studio_main_snapshot` 不含 memories。任务书 / 执行 / Skill / 媒体 Prompt 仍由该文件生成，Promptfoo 断言其关键契约。
 - v0.13.5 会话隔离：`src/index.ts` 不在插件 root 注册工具。`agent/created` 时只对 own Agent（`creator-studio-` 前缀且 cwd 为 `<root>/sessions/<sessionId>`）通过 `agent.ctx.get('tools')` / `ctx.tools` 注册 15 个会话级工具；`main-session` 桥的 `onAgent` 在新建、DSH 自行恢复、插件重载后复用已有 Agent 时幂等补注册，`agent/disposed` 与插件卸载释放。内部首轮（brief / 执行 / Skill / 主 Bot）与 `run` 全部以 `source.kind = 'creator-studio'` 发送，只有普通用户原生输入用 `'user'`；MemOS 读取 `source.kind === 'user'` 决定自动召回 / 采集，因此内部轮次不会进入其记忆。`test/host-plugin.test.ts`、`test/agent-session.test.ts`、`test/main-session-bridge.test.ts` 覆盖。
-- `src/host/main-tools.ts`：8 个主控工具只在 caller 为任一未归档 `mainConversations` 的 `sessionId` 时可用；snapshot / `main.job.status` 按 caller session 过滤 jobs / approvals / pendingAttachments，任务修改、Skill 跟进与发布关联也校验归属；工具面不含批准 / 执行 / 发布 / 记忆写入。工具清单与插件工具总数（3 写回 + 8 主控 + 4 媒体 = 15）由 `test/main-tools.test.ts`、`test/host-plugin.test.ts` 断言；v0.13.5 起这 15 个工具同时只对雕龙阁 own Agent scope 可见，普通 DSH 会话的 prompt / 工具目录中不出现 `creator_studio_*`。
+- `src/host/main-tools.ts`：8 个主控工具只在 caller 为任一未归档 `mainConversations` 的 `sessionId` 时可用；snapshot / `main.job.status` 按 caller session 过滤 jobs / approvals / pendingAttachments，任务修改、Skill 跟进与发布关联也校验归属；工具面不含批准 / 执行 / 发布 / 记忆写入。v0.17.0 的 `creator_studio_main_task_revise` 描述、render 与主 Bot prompt 明确按 snapshot 的 execution job 状态分流，render 在 `target: 'execution'` 时告知无需重新确认；worker 停下提问的通知也按 job.kind 提示对应 revise / followup 工具。工具清单与插件工具总数（3 写回 + 8 主控 + 4 媒体 = 15）由 `test/main-tools.test.ts`、`test/host-plugin.test.ts` 断言；v0.13.5 起这 15 个工具同时只对雕龙阁 own Agent scope 可见，普通 DSH 会话的 prompt / 工具目录中不出现 `creator_studio_*`。
 - 写回工具：`src/host/brief-tool.ts`、`skill-tool.ts`、`execution-tool.ts`；媒体工具：`src/host/media-tools.ts`（模型与 key 从 DSH 模型目录 / DSH credentials 解析，产物写会话 cwd `outputs/`）。
 - 原生 Skill 挂载：`src/host/skill-mount.ts` 把 stable 文件夹写入会话 cwd 的 `.dsh/skills/<slug>/`；preset 支持原生 Skill 时走 `skill` 工具，挂载失败才回退全文注入。`generation-skill-files.generated.ts` 由 `pnpm sync:builtin-skills` 生成，不要手改。
 
@@ -88,9 +90,9 @@
 - 页面通过 snapshot / action HTTP 读取 / 写入；主 Bot 消息复用 DSH retained session 的 `eventSource` / `session`（`mainChatAccess.retainSession`）；打开工作会话与「在 DSH 中打开」用 `uiWorkspace.openSession`；`src/client/factory.tsx` 提供 App shell / runAction / 恢复入口。
 ## 7. Promptfoo 离线 golden 与 CI
 
-- `evals/promptfoo/golden.json`：15 个 case（主 Bot 工具面、8 类 golden 路由、聊天确认≠点击确认卡、MemOS 不写记忆、确认卡摘要失效、任务书 / Skill / 执行 Prompt 契约）。
-- `evals/promptfoo/oracle.ts`：确定性 oracle，直接调用真实 `createMainTools`、真实 prompt builder、真实 `StudioEngine` / fixture 验证摘要失效；不调用模型、不联网。
-- `scripts/eval-promptfoo.ts`：读取 golden，调用 Promptfoo `evaluate()`，用函数型 provider 与 javascript assertions；打印 `Promptfoo offline golden: 15/15 passed`（69 assertions，含 v0.13.3 的 `ask_user_question`、`不是每条消息都需要提问`、`multi_select: true` 与 v0.13.4 的主对话直接展示任务书 / 交付文件、执行完成 `deliverables` 清单与禁登记过程文件）；失败设置 exitCode。
+- `evals/promptfoo/golden.json`：17 个 case（主 Bot 工具面、9 类 golden 路由、聊天确认≠点击确认卡、MemOS 不写记忆、确认卡摘要失效、执行中补充要求、任务书 / Skill / 执行 Prompt 契约）。
+- `evals/promptfoo/oracle.ts`：确定性 oracle，直接调用真实 `createMainTools`、真实 prompt builder、真实 `StudioEngine` / fixture 验证摘要失效与执行中 `steer` 路由；不调用模型、不联网。
+- `scripts/eval-promptfoo.ts`：读取 golden，调用 Promptfoo `evaluate()`，用函数型 provider 与 javascript assertions；打印 `Promptfoo offline golden: 17/17 passed`（76 assertions，含 v0.13.3 的 `ask_user_question`、`不是每条消息都需要提问`、`multi_select: true`、v0.13.4 的主对话直接展示任务书 / 交付文件、执行完成 `deliverables` 清单与禁登记过程文件，以及 v0.17.0 的执行中补充不重写 brief / 不增 job 或 approval / 恢复 running / prompt 引导）；失败设置 exitCode。
 - 命令：`pnpm eval:promptfoo`；`pnpm verify` 顺序为 `typecheck → build → test:coverage → eval:promptfoo → bench`。
 - `.github/workflows/ci.yml`：Node 24 + pnpm 10.32.1，`pnpm install --frozen-lockfile` 后 `pnpm verify`。不把付费模型评测放进普通 CI。
 - Promptfoo CLI 的本地 SQLite dashboard 依赖嵌套 `better-sqlite3@12.11.1` 原生绑定；当前用程序化 API 避开该 CLI 依赖，不要求额外批准构建脚本。相关背景见 `docs/TESTING.md`。
@@ -110,9 +112,9 @@ pnpm verify              # typecheck + build + coverage + promptfoo + bench
 pnpm test                # vitest
 pnpm test:coverage       # 门槛 lines≥98 / functions≥95 / statements≥95 / branches≥90
 pnpm design:check        # 设计契约 + 截图证据
-pnpm eval:promptfoo      # 15 离线 golden / 69 assertions
+pnpm eval:promptfoo      # 17 离线 golden / 76 assertions
 pnpm bench               # 本地性能预算
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：45 test files / 476 tests，statements 96.77% / branches 90.08% / functions 97.47% / lines 98.62%，Promptfoo 15/15（69 assertions）。**不降低 `vitest.config.ts` 阈值。**
+当前实测见 [docs/TESTING.md](TESTING.md)：48 test files / 517 tests，statements 96.86% / branches 90.31% / functions 97.51% / lines 98.67%，Promptfoo 17/17（76 assertions）。**不降低 `vitest.config.ts` 阈值。**

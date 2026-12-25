@@ -88,12 +88,33 @@ describe('main snapshot and content task tools', () => {
     expect(status.job.status).toBe('running');
     await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: started.sessionId, title: '任务书', content: '# 正文' } });
     const revised = await byName(MAIN_TASK_REVISE_TOOL_NAME).execute({ creationId: started.creationId, message: '改得更具体。' }, exec);
-    expect(revised).toMatchObject({ creationId: started.creationId, sent: true });
+    expect(revised).toMatchObject({ creationId: started.creationId, sent: true, target: 'brief' });
     expect(f.sessions.followups.at(-1)?.text).toContain('改得更具体。');
     expect((await f.engine.snapshot()).jobs.find(job => job.id === started.jobId)?.status).toBe('running');
     expect((await f.engine.snapshot()).approvals.find(approval => approval.creationId === started.creationId)?.status).toBe('superseded');
     const active = (await f.engine.snapshot());
     expect(sessionId).toBe(active.mainConversations.find(item => item.id === active.activeMainConversationId)?.sessionId);
+  });
+
+  it('routes tool revise to execution steer and renders the no-reconfirmation message', async () => {
+    const { f, byName, exec } = await mainAndTools();
+    const started = await byName(MAIN_TASK_START_TOOL_NAME).execute({
+      idea: '写一篇关于上下文工程的文章。', roleId: 'role-llm-research', channelIds: ['xiaohongshu'],
+    }, exec);
+    await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: started.sessionId, title: '任务书', content: '# 正文' } });
+    const approval = (await f.engine.snapshot()).approvals.find(item => item.kind === 'execute' && item.creationId === started.creationId)!;
+    const approved = (await f.engine.dispatch({ type: 'main.approval.decide', payload: { approvalId: approval.id, approved: true } })).result as any;
+    const execution = (await f.engine.snapshot()).jobs.find(item => item.kind === 'execution' && item.creationId === started.creationId)!;
+    expect(execution.workerSessionId).toBe(approved.executionSessionId);
+
+    const appended = await byName(MAIN_TASK_REVISE_TOOL_NAME).execute({ creationId: started.creationId, message: '补充来源年份。' }, exec);
+    expect(appended).toMatchObject({ creationId: started.creationId, sent: true, target: 'execution' });
+    expect(f.sessions.steers.at(-1)).toMatchObject({ sessionId: approved.executionSessionId });
+    expect(f.sessions.steers.at(-1)?.text).toContain('补充来源年份。');
+    const rendered = byName(MAIN_TASK_REVISE_TOOL_NAME).output.render({}, appended)[0].text;
+    expect(rendered).toContain('补充要求已追加到正在执行的 Bot');
+    expect(rendered).toContain('没有重写任务书、没有新建任务或确认卡');
+    expect(rendered).toContain('无需重新确认');
   });
 
   it('recovers a pending approval and publishes through tool request then UI decision', async () => {

@@ -1,6 +1,6 @@
-# 主 Bot 总控与长期记忆（v0.14.0 多对话生命周期；v0.13.5 内部会话隔离）
+# 主 Bot 总控与长期记忆（v0.17.0 执行中追加要求；v0.14.0 多对话生命周期；v0.13.5 内部会话隔离）
 
-> 本文是 v0.10.0 的实现与验收基线，并按 v0.11.0 / v0.12.0 / v0.13.0 更新入口与页面。**主 Bot 总控、领域 Bot 执行；执行任务与发布 Skill 必须由用户在雕龙阁页面上的确认卡批准。** v0.13.4 起创作页对话末尾的「任务与交付」卡片直接给出任务书预览与交付文件预览 / 下载；交付文件保存在原生执行会话目录，执行完成工具 `creator_studio_execution_complete` 的可选 `deliverables` 只登记相对路径清单（写到 `.creator-studio/deliverables.json`，不写 Studio DB）；无清单的历史已完成任务从会话目录整理并标 `discovered`，未完成不展示。 自 v0.11.0 起主 Bot 不再占独立一级导航或页面，v0.12.0 起创作页主区直接就是主 Bot 的真实对话，底部唯一 composer 发送 `main.chat`；v0.13.3 起 composer 不再有固定的 Bot / 平台选择器，缺关键选择时由主 Bot 调用 DSH 原生 `ask_user_question` 弹窗询问。v0.13.0 按用户反馈把创作页改成全宽全高会话：删除右侧 292px 常驻「创作工作台」、欢迎 / 说明文案与顶部 pending Notice，助手回复由安全 Markdown 渲染，待确认、任务、创作记录与长期记忆收进顶栏「工作台」打开的按需 Drawer；空态不再渲染 log，唯一 composer 在剩余高度中居中。长期记忆自 v0.10.0 起完全交给官方 MemOS 本地插件；雕龙阁不维护第二套记忆。v0.13.1 的 composer 支持 Enter 发送（Shift+Enter 换行、IME 组合态保护）与直接粘贴剪贴板附件。v0.13.2 把主 Bot 模型与推理等级配置移到 composer 底部模型位（参考 DSH 原生：当前模型 / 推理等级 + chevron，上方就地下钻菜单；首条消息前也可预选），顶栏不再有「模型」按钮。v0.13.3 给每条主 Bot / 用户消息加可见角色头与独立边界，助手回复成为浅纸消息卡；主 Bot 通过 `ask_user_question` 按需确认 Bot / 平台，雕龙阁在主 slot 内渲染待回答问题弹窗并回传结构化答案。
+> 本文是 v0.10.0 的实现与验收基线，并按 v0.11.0 / v0.12.0 / v0.13.0 / v0.17.0 更新入口与行为。**主 Bot 总控、领域 Bot 执行；执行任务与发布 Skill 必须由用户在雕龙阁页面上的确认卡批准。** v0.17.0 起任务进入执行后（execution job 为 `running` / `waiting`），用户的补充要求由主 Bot 仍用 `creator_studio_main_task_revise` 发起，Host 用 DSH `steer` 追加到同一个执行会话的下一步边界，不重写任务书、不新建任务或确认卡；已完成 / 失败 / 中断的创作拒绝追加。v0.13.4 起创作页对话末尾的「任务与交付」卡片直接给出任务书预览与交付文件预览 / 下载；交付文件保存在原生执行会话目录，执行完成工具 `creator_studio_execution_complete` 的可选 `deliverables` 只登记相对路径清单（写到 `.creator-studio/deliverables.json`，不写 Studio DB）；无清单的历史已完成任务从会话目录整理并标 `discovered`，未完成不展示。 自 v0.11.0 起主 Bot 不再占独立一级导航或页面，v0.12.0 起创作页主区直接就是主 Bot 的真实对话，底部唯一 composer 发送 `main.chat`；v0.13.3 起 composer 不再有固定的 Bot / 平台选择器，缺关键选择时由主 Bot 调用 DSH 原生 `ask_user_question` 弹窗询问。v0.13.0 按用户反馈把创作页改成全宽全高会话：删除右侧 292px 常驻「创作工作台」、欢迎 / 说明文案与顶部 pending Notice，助手回复由安全 Markdown 渲染，待确认、任务、创作记录与长期记忆收进顶栏「工作台」打开的按需 Drawer；空态不再渲染 log，唯一 composer 在剩余高度中居中。长期记忆自 v0.10.0 起完全交给官方 MemOS 本地插件；雕龙阁不维护第二套记忆。v0.13.1 的 composer 支持 Enter 发送（Shift+Enter 换行、IME 组合态保护）与直接粘贴剪贴板附件。v0.13.2 把主 Bot 模型与推理等级配置移到 composer 底部模型位（参考 DSH 原生：当前模型 / 推理等级 + chevron，上方就地下钻菜单；首条消息前也可预选），顶栏不再有「模型」按钮。v0.13.3 给每条主 Bot / 用户消息加可见角色头与独立边界，助手回复成为浅纸消息卡；主 Bot 通过 `ask_user_question` 按需确认 Bot / 平台，雕龙阁在主 slot 内渲染待回答问题弹窗并回传结构化答案。
 
 ## 1. 闭环与边界
 
@@ -40,7 +40,7 @@
 Host 以既有事实（`creation.brief`、`creation.executionSessionId`、`creation.completedAt`、Skill 的草稿与稳定版本）加上任务自身的事件（`lastEvent`、`error`、`compare`）为准。Job 的展示状态由一个统一的 reducer 计算，禁止在多个动作里各自手改状态：
 
 - **任务书 `brief`**：工作会话运行中为 `running`；任务书已保存、有待处理的执行卡为 `awaiting_confirmation`；执行已启动后为 `completed`；用户拒绝执行卡、任务书仍可修改时为 `waiting`；工作会话报错 / 中止为 `failed`。
-- **执行 `execution`**：只在执行卡被批准后创建；运行中为 `running`；`creation.completedAt` 出现时为 `completed`；工作会话报错 / 中止为 `failed`。
+- **执行 `execution`**：只在执行卡被批准后创建；运行中为 `running`；工作会话本轮停下提问时为 `waiting`（用户补充要求后恢复 `running`）；`creation.completedAt` 出现时为 `completed`；工作会话报错 / 中止为 `failed`。
 - **Skill `skill_authoring / skill_iteration`**：工作会话运行中为 `running`；该会话的 `creator_studio_skill_save` 保存草稿后为 `completed`；工作会话报错 / 中止为 `failed`；等待用户回答时为 `waiting`。
 - **A/B `skill_compare`**：后台运行中为 `running`；比较成功为 `completed`（`compare` 落结果）；比较失败为 `failed`，绝不写回 Skill。
 - **`interrupted`**：插件加载时发现上次未结束的 `running` / `waiting` 任务。保留 worker 会话 id、任务和摘要；**不自动重试、不重复启动**。`awaiting_confirmation` 和 `completed` 不动。
@@ -57,10 +57,11 @@ Host 以既有事实（`creation.brief`、`creation.executionSessionId`、`creat
 4. 用户在创作页「待确认」队列点击**确认**：`main.approval.decide { approvalId, approved: true }`。Host 在同一个串行写路径里再次检查卡仍为 pending、内容摘要仍匹配、没有执行会话，再调用既有 `startExecution`（仍由领域 Bot 的真实模型运行），创建 `execution` job。重复点击或旧卡返回明确错误，不会二次启动。
 5. 用户点击**拒绝**：只把该卡改成 `rejected`，不删任务、不取消工作会话；任务变为 `waiting`，用户可以继续通过主 Bot 给同一任务书会话提修改意见，或以后重新发起。主 Bot 无直接执行工具。
 6. 用户说「改一下任务书」：主 Bot 调 `creator_studio_main_task_revise(creationId, message)`，把反馈转发给**同一** task brief 会话；转发时旧执行卡失效；新的 `creator_studio_brief_save` 保存后生成新卡。
-7. 执行工作会话通过既有 `creator_studio_execution_complete` 标记完成，Host 将 execution job 推到 `completed` 并通知主 Bot。主 Bot 向用户汇报时说明**来自哪个领域 Bot**，并提供工作会话 / 产物入口；不得把工作 Bot 的结果冒充成自己写的。
-8. 任务书工作会话报错、被中止或停下来提问时，watcher 写入事件；主 Bot 收到摘要，再查 snapshot / job_status。无主会话或通知发送失败时数据仍在 snapshot 里。
+7. **执行中补充要求（v0.17.0）**：若 snapshot 显示该创作已有 `execution` job 且为 `running` / `waiting`，用户在主 Bot 对话里说「补充 / 增加 / 调整要求」时仍调用 `creator_studio_main_task_revise(creationId, message)`。Host 通过 DSH `steer` 将「[主 Bot 转达用户补充要求]」送入同一个 `executionSessionId` 的下一步边界；不修改 `creation.brief`，不新建任务、审批或确认卡，把 job 恢复为 `running` 并重新 arm watcher；结果返回 `target: 'execution'`。完成后主 Bot 告诉用户已追加到原执行会话、无需重新确认。执行已完成 / 失败 / 中断或没有可追加的 execution job 时 Host 拒绝且不发消息；主 Bot 不调用 `creator_studio_main_task_start` 重新生成任务书，也不自行重写任务书。
+8. 执行工作会话通过既有 `creator_studio_execution_complete` 标记完成，Host 将 execution job 推到 `completed` 并通知主 Bot。主 Bot 向用户汇报时说明**来自哪个领域 Bot**，并提供工作会话 / 产物入口；不得把工作 Bot 的结果冒充成自己写的。
+9. 任务书 / 执行工作会话报错、被中止或停下来提问时，watcher 写入事件；主 Bot 收到摘要，再查 snapshot / job_status。执行中收到用户回答或补充要求时用 `creator_studio_main_task_revise` 发回同一执行会话；任务书用同一工具发回任务书会话。无主会话或通知发送失败时数据仍在 snapshot 里。
 
-**不变量**：`creator_studio_main_task_start` 与 `task_revise` 只创建 / 转发工作，不执行创作；`execution` job 只能由 `execute` 确认卡被用户批准后创建；`startExecution` 的既有幂等保护保留。
+**不变量**：`creator_studio_main_task_start` 与 `task_revise` 只创建 / 转发工作，不执行创作；`task_revise` 按状态分流（未执行 → 任务书会话；`execution` 为 `running` / `waiting` → 同一执行会话 `steer`），从不新建任务、确认卡或执行会话；`execution` job 只能由 `execute` 确认卡被用户批准后创建；`startExecution` 的既有幂等保护保留。
 
 **多任务现状**：引擎已允许 `main_jobs` / `main_approvals` 多行并存，并可为多个 Creation 启动各自的 worker，没有「有活跃任务就拒绝新任务」的检查；所有 worker 通知仍回到同一持久主 Bot 会话。当前 UX 仍是单主对话 + 一条 `.cs-waitingStrip` + 工作台任务 / 记录列表，没有任务级线程、并发上限、排队或取消。v0.13.3 只给出方案，不改多任务工作台；完整分析见 [MULTI-TASK.md](MULTI-TASK.md)。
 
@@ -98,7 +99,7 @@ Host 以既有事实（`creation.brief`、`creation.executionSessionId`、`creat
 |---|---|
 | `creator_studio_main_snapshot` | 读取 Bot / 平台 / Skill 目录、**caller 对话自己的**任务、待处理卡、当前主 Bot（`conversationId / title / sessionId / model / agentPreset`）与 `pendingAttachments`（id / name / kind）；每次开始先读；**不含 memories** |
 | `creator_studio_main_task_start` | 选择领域 Bot 与平台，按 `attachmentIds?` 继承 / 指定 / 排除待用附件，启动任务书工作会话并建任务 |
-| `creator_studio_main_task_revise` | 把修改意见发回同一任务书工作会话；旧确认卡失效 |
+| `creator_studio_main_task_revise` | 未执行时把修改意见发回同一任务书工作会话、旧确认卡失效；执行任务为 `running` / `waiting` 时通过 `steer` 把补充要求追加到同一执行会话，不重写任务书、不新建任务或确认卡 |
 | `creator_studio_main_job_status` | 读单个任务状态 / 摘要 / 错误 / 关联会话 |
 | `creator_studio_main_skill_start` | 发起新建或迭代 Skill 工作会话 |
 | `creator_studio_main_skill_followup` | 把反馈发回同一 Skill 工作会话 |

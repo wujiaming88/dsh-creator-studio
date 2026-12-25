@@ -2,7 +2,9 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 保留）。
 
-## 当前产品（v0.16.0）
+## 当前产品（v0.17.0）
+
+v0.17.0 修复主 Bot 在任务已开始执行后把用户补充要求误处理成重新生成任务书的问题。不新增第 9 个主控工具：`main.task.revise`（`creator_studio_main_task_revise`）按状态分流。`creation.executionSessionId` 不存在时保持任务书修订：意见发回同一 task brief 会话，旧 pending 执行卡 `superseded`，新任务书保存后生成新卡。已有 `execution` job 且状态为 `running` / `waiting` 时，Host 通过 `AgentSessionBridge.steer` 调用真实 DSH `agent.steer`，把 `[主 Bot 转达用户补充要求]` 发到同一个执行会话的下一步边界；不修改 `creation.brief`、不新建 job / approval / execution session、不新开确认卡，设置 job 为 `running`、更新 summary / lastEvent、清 error 并重新 `armWorkerWatch`；返回 `{ sent: true, target: 'execution', jobId, creationId }`，工具 render 与主 Bot prompt 要求告诉用户“无需重新确认”。`completed` / `failed` / `interrupted` 及无 execution job / 非归属 caller 的请求拒绝且不发送。`waiting` 时同样走 `steer`（DSH idle driver 会开新 turn）；不要用 `followup` 做执行中追加，以免先被 `execution_complete` 标成 completed 后错过追加轮次。主 Bot prompt、`main.task.revise` 描述与 worker 事件通知都明确：判断 snapshot 中 execution job 状态，直接用 task revise 追加，不调用 `main.task.start` 重新生成任务书。`v016-manifest.json` 仍是当前视觉证据（v0.17.0 无界面 / 样式变更）。离线 Promptfoo 增加执行中补充的 golden / oracle / 断言。
 
 v0.16.0 在 Skill A/B Modal 增加文件对比。A/B 弹窗在版本选择下用 `SegmentedControl`（`ariaLabel="A/B 视图"`）切「文件差异 / 运行对比」，默认「文件差异」；`A → B` 固定为 A 基准、B 候选。差异在客户端纯函数 `src/client/skill-diff.ts` 的 `diffSkillFiles` 计算，不调用模型、不写回、不改 Host 动作或数据：文件状态 added / removed / modified / unchanged，`SKILL.md` 优先按路径并集排序；行级 LCS 对齐、A/B 双行号、前后 3 行上下文、gap 折叠与大文件回退；CRLF 归一化、末尾换行差异用 note 行表达。UI 类以 `.cs-skillDiff*` 为前缀：文件列表按钮 `aria-label="查看差异 <path>（<状态>）"` + `aria-pressed` 并显示文字状态与 `+ − ~ =`；行级表格 `aria-label="<path> 文件差异"`，外层可聚焦 region；新增 / 删除行有符号、浅色底与 `.cs-srOnly` 文案，不能只靠颜色。默认选首个非 unchanged 文件；切换版本清空旧运行结果并重置文件选中。运行视图完整保留任务输入、DSH 评审、评审标准、开始 / 重新对比与结果；切页保留本地输入，文件视图 footer 的「去运行对比」只切页不提交，A、B 相同仍禁用运行。`v016-manifest.json` 是当前证据。
 
@@ -56,7 +58,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 2. **Studio 业务状态为 SQLite + Drizzle 终态**：`StudioDatabase`（`src/host/db/studio-db.ts`）与 `src/host/db/schema.ts`；`~/.dsh/creator-studio/studio.db`，8 张表（bots / skills / channels / creations / creation_drafts / main_conversations / main_jobs / main_approvals），WAL、`PRAGMA user_version=2`、ordinal 排序。仅新库 + seed；**旧 studio.json（v8/v9 等）与 memory.json 不读取、不迁移**；v0.13 及更早的 `studio.db`（`user_version=1` / `main_bot`）也不迁移、不读取，清除旧 Studio DB 后重新 seed。`StudioData` 无 `version` / `memories`。
 3. **Zod 4.6.7 边界校验**：`src/shared/schemas.ts`（领域 / 持久化 schema，23 个；含运行时 artifacts 索引）与 `src/shared/action-schemas.ts`（每个 action 的 loose payload schema）；`server.ts` 用 Zod 校验 HTTP envelope；`StudioDatabase.read()` 用 `studioDataSchema.parse`。领域规则 / 错误码仍在 StudioEngine。
 4. **Radix 原语**：`radix-ui@1.9.1`；Modal → Radix Dialog、Drawer → Radix Dialog 右侧 sheet、ConfirmDialog → Radix AlertDialog、Switch → Radix Switch，portal 留在 `.cs-shell` 内。**Select 暂保留原生 `<select>`**（页面 / 测试直接用 `<option>` children + `onChange(event)`）；不要再写回自绘焦点 trap / 自定义 Switch。Radix 与页面必须共用宿主 React；`dist/client.js` 也由 `test/client-bootstrap.test.ts` 直接执行并用宿主模块解析来守护。
-5. **Promptfoo 离线评测**：`promptfoo@0.120.0`，`pnpm eval:promptfoo` 用程序化 `evaluate()` + 确定性 provider，15 golden / 69 assertions，无付费模型调用；已纳入 `pnpm verify` 和 `.github/workflows/ci.yml`。不要求 Promptfoo CLI 的本地 SQLite dashboard。
+5. **Promptfoo 离线评测**：`promptfoo@0.120.0`，`pnpm eval:promptfoo` 用程序化 `evaluate()` + 确定性 provider，17 golden / 76 assertions，无付费模型调用；已纳入 `pnpm verify` 和 `.github/workflows/ci.yml`。不要求 Promptfoo CLI 的本地 SQLite dashboard。
 
 ## 产品能力与数据不变量
 
@@ -66,7 +68,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 - **主 Bot 三阶段**：`main.chat` 是创作页唯一输入动作（文本 + 可选 `attachmentIds`）；`main.task.start` → 任务书工作会话 → `creator_studio_brief_save` → 待确认卡；用户点击 `main.approval.decide` 后 Host 重验卡状态 / `contentDigest` / 是否已有执行会话，再启动执行；旧稿或重复点击不会二次启动。主 Bot 的 8 个工具只在 caller 为任一未归档 `mainConversations` 的 `sessionId` 时可用（归属见上）。**主 Bot 工具恰好 8 个**（插件共 15 个：8 主控 + 3 写回 + 4 媒体），不含批准 / 执行 / 发布 / 记忆写入工具。`main.approval.decide` 只能由页面 / HTTP 用户动作触发。
 - **恢复**：插件加载把 `running` / `waiting` 任务标为 `interrupted`，不自动重试；`awaiting_confirmation` / `completed` 保留。摘要不匹配的 pending 卡自动 superseded。主 Bot 与 worker 的通知失败不改变数据。
 - **持久化唯一写路径**：所有 Studio 状态只通过 `StudioEngine.dispatch`；内存副本 → 校验 / 应用 → SQLite 单事务写入 → 成功才替换快照；snapshot 返回独立副本。不得绕开 engine 直接写 `studio.db`。不要读 / 写旧 JSON 数据文件。
-- **原生会话**：`src/host/agent-session.ts` 用真实 DSH `agents.create`、`agentPresets.resolve/mount`、`systemPrompt.section`、`followup`；不建第二套 Agent loop。Skill 挂载到 `<cwd>/.dsh/skills/<slug>/`；媒体产物只在会话 `outputs/`，都在 Studio 数据之外。
+- **原生会话**：`src/host/agent-session.ts` 用真实 DSH `agents.create`、`agentPresets.resolve/mount`、`systemPrompt.section`、`followup` 与 `steer`；主 Bot 任务书修改 / 执行中追加均走同一个原生会话，不建第二套 Agent loop。Skill 挂载到 `<cwd>/.dsh/skills/<slug>/`；媒体产物只在会话 `outputs/`，都在 Studio 数据之外。
 - **附件**：DSH `attachments` 服务保存与准入；PNG/JPEG/WebP/GIF 用 image block，其余文件用 file attachment block；Studio 只保存元数据与 DSH 引用。服务缺失报 `ATTACHMENTS_UNAVAILABLE`，不绕过。
 - **不含旧主线**：不恢复旧 project / workflow / run / review / approve / export / media / assets / template / 全局配置页 / 自研记忆模型或接口；不新建独立媒体库。四个媒体工具从 DSH 模型目录与 DSH credentials 解析，视频 / 3D 走官方异步任务。不要声称未真实验证的能力已通过。
 
@@ -84,7 +86,7 @@ v0.10.0 的架构终态（不能退回旧方案）：
 - **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `.cs-btn`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-iconButton`、`.cs-inlineNotice`、`.cs-empty` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。
-- 当前截图契约：`docs/screenshots/v016-manifest.json` 是 v0.16.0 当前证据（Skill A/B 文件差异视图、文件选择与运行视图回归）；`v015-manifest.json` 是 v0.15.0 的 Bot Agent 中文表达、紧凑表单与 Skill 库搜索 / 滚动历史证据；`v014-manifest.json` 是 v0.14.0 多对话 Drawer / 已归档管理 / 切换后的独立上下文证据；`v0138-manifest.json` 是 v0.13.8 图标减法证据；`v0137-manifest.json`（v0.13.7 窄窗口候选 + 宽窗口官方证据）、`v0136-manifest.json`（v0.13.6 在 1920×975 点宽窗口的轨道证据）、`v0134-manifest.json`（主对话内任务卡、任务书预览、Markdown / 图片预览与文档下载）、`v0133-manifest.json`（消息角色头与独立卡片、无固定选择器的 composer、主 Bot 按需 `ask_user_question` 弹窗与官方包真实发送）、`v0132-manifest.json`、`v0131-manifest.json`、`v013-manifest.json`、`v0121-manifest.json`、`v012-manifest.json`、`v011-manifest.json`、`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
+- 当前截图契约：`docs/screenshots/v016-manifest.json` 是 v0.16.0 的官方窗口证据，也是 v0.17.0 当前沿用的视觉证据（v0.17.0 只改主 Bot 执行中追加要求的 Host / prompt 行为，无界面或样式变更，不伪称重拍）；`v015-manifest.json` 是 v0.15.0 的 Bot Agent 中文表达、紧凑表单与 Skill 库搜索 / 滚动历史证据；`v014-manifest.json` 是 v0.14.0 多对话 Drawer / 已归档管理 / 切换后的独立上下文证据；`v0138-manifest.json` 是 v0.13.8 图标减法证据；`v0137-manifest.json`（v0.13.7 窄窗口候选 + 宽窗口官方证据）、`v0136-manifest.json`（v0.13.6 在 1920×975 点宽窗口的轨道证据）、`v0134-manifest.json`（主对话内任务卡、任务书预览、Markdown / 图片预览与文档下载）、`v0133-manifest.json`（消息角色头与独立卡片、无固定选择器的 composer、主 Bot 按需 `ask_user_question` 弹窗与官方包真实发送）、`v0132-manifest.json`、`v0131-manifest.json`、`v013-manifest.json`、`v0121-manifest.json`、`v012-manifest.json`、`v011-manifest.json`、`v010-manifest.json` 及更早 manifest 是历史视觉基线（不代表当前界面）。每个 manifest 记录页面 / 状态 / 人工复核说明 / SHA-256；哈希只防替换，不替代人工看图。
 - 插件详情元数据 `locale/*.json` 的 `meta.detail` 必须指向真实存在、随包发布的本地化文档（当前 `docs/DETAIL.md` / `docs/DETAIL.zh.md` + `docs/preview.svg`），由 `test/plugin-detail.test.ts` 守护。
 
 ## 常用命令
@@ -95,7 +97,7 @@ pnpm typecheck          # tsc --noEmit
 pnpm test               # 功能 / UI / 集成测试
 pnpm test:coverage      # 覆盖率门槛 + coverage/ 报告（含 design-contract）
 pnpm design:check
-pnpm eval:promptfoo     # 15 离线 golden / 69 assertions
+pnpm eval:promptfoo     # 17 离线 golden / 76 assertions
 pnpm bench              # 本地性能基准与 p95 预算
 pnpm build              # esbuild -> dist/index.js, dist/client.js（dist 提交进仓库）
 pnpm verify             # typecheck + build + test:coverage + eval:promptfoo + bench，提交前必须全过
@@ -123,9 +125,9 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/pages-create.tsx` / `pages-studio.tsx` | 创作（消息角色卡、`MainModelPicker`、`MainQuestionDialog`）、Bot / Skill / 平台管理 |
 | `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog/AlertDialog/Switch 与 v0.13.0 Drawer；Select 原生；v0.13.1 MultiSelect 下拉；Markdown 安全渲染）/ 暖纸墨绿 token 与 CSS |
 | `src/client/markdown.ts` | v0.13.0 无依赖安全 Markdown parser：typed AST + `safeMarkdownUrl`；只允许显式 http(s) / mailto |
-| `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 15 golden / 69 assertions 离线 Promptfoo 评测 |
-| `test/` | Vitest：SQLite、Zod、action schema、主 Bot 多对话生命周期、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 48 files / 512 tests |
-| `docs/screenshots/` | v016 当前证据 + v015/v014/v0138/v0137/v0136/v0134/v0133/v0132/v0131/v013/v012/v0121/v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
+| `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 17 golden / 76 assertions 离线 Promptfoo 评测 |
+| `test/` | Vitest：SQLite、Zod、action schema、主 Bot 多对话生命周期、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 48 files / 517 tests |
+| `docs/screenshots/` | v016 当前证据（v0.17.0 无视觉变更沿用）+ v015/v014/v0138/v0137/v0136/v0134/v0133/v0132/v0131/v013/v012/v0121/v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
 | `docs/MULTI-TASK.md` | v0.13.3 讨论稿：主 Bot 多任务现状、限制、产品 / UX 建议与分阶段范围（未实施） |
 
 ## 架构不变量与修改指引
@@ -133,7 +135,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 1. 状态只通过 `StudioEngine.dispatch` 改变；snapshot 返回独立副本；dispatch 串行，clone 后应用，事务成功才提交，失败不污染状态。`model.catalog` 等只读动作不写入 DB。不要直接写 `studio.db`。
 2. Host 是校验最终关口；Zod 先管形状，`applyAction` 管领域规则与错误码。HTTP 非法 envelope → 400 `INVALID_ACTION`；动作 payload 形状错 → `VALIDATION_ERROR`；领域状态错保持 `NOT_FOUND / INVALID_STATE / FORBIDDEN / CORRUPT_STATE / IO_ERROR`。
 3. 两段式生命周期：`creation.start` → `brief.submit`（写 Markdown）→ 用户确认 `creation.execute`（写 executionSessionId / preset / executedAt）→ `execution.complete` 幂等写 `completedAt`。`brief.submit` 在已有执行会话后拒绝；同一 creation 的第二次 execute 被拒。
-4. 主 Bot：`main.task.start` / `revise` 只创建工作或转发，不执行；`main.approval.decide` 只能页面 / HTTP；批准时重验 pending + digest + 无执行会话，再启动一次；所有旧卡 / 旧发布卡 superseded。worker 事件携带 generation，过期忽略；恢复把 running/waiting 标 interrupted，不重试。
+4. 主 Bot：`main.task.start` / `revise` 只创建工作或转发，不执行；v0.17.0 的 `revise` 在未执行时修改任务书，在 `execution` job 为 `running` / `waiting` 时通过 `steer` 追加到同一执行会话（不改 brief、不建 job / approval；完成后拒绝）；`main.approval.decide` 只能页面 / HTTP，批准时重验 pending + digest + 无执行会话，再启动一次；所有旧卡 / 旧发布卡 superseded。worker 事件携带 generation，过期忽略；恢复把 running/waiting 标 interrupted，不重试。
 5. 修改工具面同步 `test/main-tools.test.ts`（恰好 8 主控 / 无 memory）与 `test/host-plugin.test.ts`（15 工具）。不要让主 Bot prompt 暗示可以写入 / 删除 MemOS 记忆，也不要恢复自研 memory UI。
 6. 修改数据结构：同步 `types.ts`、`schemas.ts`、`db/schema.ts`、`studio-db.ts`、seed、fixtures、文档、设计契约与测试；不写旧 JSON 迁移或兼容分支。新 action 必须在 `action-schemas.ts` 有 schema，并补 `test/action-schemas.test.ts` + Host 生命周期 / UI 失败路径。
 7. 原生会话：`session-prompt.ts` 与 `agent-session.ts` 的 durable user message 是完整上下文；不在 Studio 进程内建 Agent loop。执行首条只给任务书路径与完成工具。

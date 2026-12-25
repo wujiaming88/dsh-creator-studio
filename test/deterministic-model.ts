@@ -68,9 +68,11 @@ export interface DeterministicAgentSessions extends AgentSessionBridge {
   authoringLaunches: SkillAuthoringLaunchCall[];
   mainLaunches: MainSessionCall[];
   followups: Array<{ sessionId: string; text: string; attachments?: CreationAttachment[] }>;
+  steers: Array<{ sessionId: string; text: string; attachments?: CreationAttachment[] }>;
   selectedModels: Array<{ sessionId: string; route: Record<string, unknown> }>;
   failNextResume: boolean;
   followupSucceeds: boolean;
+  steerSucceeds: boolean;
   emitWorker(sessionId: string, event: SessionIdleEvent): void;
 }
 
@@ -89,6 +91,7 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
   const authoringLaunches: SkillAuthoringLaunchCall[] = [];
   const mainLaunches: MainSessionCall[] = [];
   const followups: Array<{ sessionId: string; text: string; attachments?: CreationAttachment[] }> = [];
+  const steers: Array<{ sessionId: string; text: string; attachments?: CreationAttachment[] }> = [];
   const selectedModels: Array<{ sessionId: string; route: Record<string, unknown> }> = [];
   const watchers = new Map<string, Set<(event: SessionIdleEvent) => void>>();
   const respond = (call: AgentSessionCall, text: string): AgentSessionResult => ({
@@ -106,9 +109,11 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
     authoringLaunches,
     mainLaunches,
     followups,
+    steers,
     selectedModels,
     failNextResume: false,
     followupSucceeds: true,
+    steerSucceeds: true,
     async run(call: AgentSessionCall): Promise<AgentSessionResult> {
       runCalls.push(call);
       const task = call.task;
@@ -154,6 +159,10 @@ export function deterministicAgentSessions(): DeterministicAgentSessions {
     async followup(sessionId: string, text: string, attachments?: CreationAttachment[]) {
       followups.push({ sessionId, text, ...(attachments ? { attachments } : {}) });
       return this.followupSucceeds;
+    },
+    async steer(sessionId: string, text: string, attachments?: CreationAttachment[]) {
+      steers.push({ sessionId, text, ...(attachments ? { attachments } : {}) });
+      return this.steerSucceeds;
     },
     async selectModel(sessionId: string, route: Record<string, unknown>) {
       selectedModels.push({ sessionId, route });

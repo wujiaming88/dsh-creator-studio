@@ -336,11 +336,11 @@ const requiredRuntimeClasses = [
   '.cs-skillDiffRow--del',
 ] as const;
 
-describe('DESIGN.md contract · v0.16.0', () => {
+describe('DESIGN.md contract · v0.17.0', () => {
   it('defines the required design-system sections and structured tokens', async () => {
     const design = await read('DESIGN.md');
     expect(design.startsWith('---\n')).toBe(true);
-    expect(design).toMatch(/version: 0\.16\.0/);
+    expect(design).toMatch(/version: 0\.17\.0/);
     for (const section of requiredSections) expect(design).toContain(section);
     for (const block of ['colors:', 'typography:', 'rounded:', 'spacing:', 'components:']) {
       expect(design).toMatch(new RegExp(`^${block}`, 'm'));
@@ -443,7 +443,7 @@ describe('DESIGN.md contract · v0.16.0', () => {
     expect(readme).toContain('design:check');
     expect(readme).toContain('**页面完成门禁**');
     expect(pkg).toContain('"design:check"');
-    expect(pkg).toContain('"version": "0.16.0"');
+    expect(pkg).toContain('"version": "0.17.0"');
   });
 
   it('uses Bot terminology in every user-facing surface and keeps role identifiers internal', async () => {
@@ -1086,5 +1086,22 @@ describe('DESIGN.md contract · v0.16.0', () => {
     expect(skillTests).toContain('查看差异 SKILL.md（修改）');
     expect(diffTests).toContain('Skill folder file diff');
     expect(diffTests).toContain('falls back to a whole-block replacement');
+  });
+
+  it('v0.17.0 keeps the post-execution supplement in the existing conversation surface', async () => {
+    const [design, prompt, tools, studio, mainBotTests] = await Promise.all([
+      read('DESIGN.md'),
+      read('src/host/session-prompt.ts'),
+      read('src/host/main-tools.ts'),
+      read('src/host/studio.ts'),
+      read('test/main-bot.test.ts'),
+    ]);
+    expect(design).toContain('执行中补充要求（v0.17.0，无新增视觉层）');
+    expect(design).toContain('当前视觉证据仍为 `v016-manifest.json`');
+    expect(design).toContain('不修改 `creation.brief`，不新建 job 或 approval');
+    expect(prompt).toContain('作为中途引导追加到同一个执行会话');
+    expect(tools).toContain('execution 任务为 running/waiting 时，Host 会把补充要求作为 steer');
+    expect(studio).toContain('job.status !== \'running\' && job.status !== \'waiting\'');
+    expect(mainBotTests).toContain('steers post-execution requirements into the same execution session');
   });
 });

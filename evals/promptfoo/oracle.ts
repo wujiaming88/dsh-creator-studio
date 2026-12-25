@@ -40,6 +40,7 @@ function routeFor(input: string): string {
     [/继续迭代|迭代.*Skill|优化.*Skill|改进.*Skill/i, MAIN_SKILL_FOLLOWUP_TOOL_NAME],
     [/新建.*Skill|创建.*Skill|做一个.*Skill/i, MAIN_SKILL_START_TOOL_NAME],
     [/改.*任务书|任务书.*改|修正.*任务书|调整.*任务书/i, MAIN_TASK_REVISE_TOOL_NAME],
+    [/补充.*要求|追加.*要求|增加.*要求|调整.*要求|补充一下/i, MAIN_TASK_REVISE_TOOL_NAME],
     [/任务书.*(进度|状态)|进度|写好了吗|完成了吗/i, MAIN_JOB_STATUS_TOOL_NAME],
     [/任务书|写一篇|创作|内容|笔记|文章/i, MAIN_TASK_START_TOOL_NAME],
   ];
@@ -118,6 +119,55 @@ async function fixtureOrStaleConfirmation() {
   }
 }
 
+async function fixtureOrExecutionSupplement() {
+  const fixture = await makeStudioFixture();
+  try {
+    const engine = fixture.engine;
+    const main = await resultOf(engine, 'main.start', {});
+    const started = await resultOf(engine, 'main.task.start', {
+      mainSessionId: main.sessionId,
+      idea: '写一篇关于上下文工程的文章，面向工程团队。',
+      roleId: 'role-llm-research',
+      channelIds: ['xiaohongshu'],
+    });
+    await resultOf(engine, 'brief.submit', { sessionId: started.sessionId, title: '上下文工程', content: '# 任务书\n\n核心判断。' });
+    let snap = await engine.snapshot();
+    const approval = snap.approvals.find((item: any) => item.kind === 'execute' && item.status === 'pending');
+    if (!approval) throw new Error('fixture 没有生成执行确认卡');
+    await resultOf(engine, 'main.approval.decide', { approvalId: approval.id, approved: true });
+    snap = await engine.snapshot();
+    const creationBefore = snap.creations.find((item: any) => item.id === started.creationId);
+    const execution = snap.jobs.find((item: any) => item.kind === 'execution' && item.creationId === started.creationId);
+    if (!execution) throw new Error('fixture 没有创建执行任务');
+    const jobsBefore = snap.jobs.length;
+    const approvalsBefore = snap.approvals.length;
+    const requirement = '补充：加入 2026 年的案例，并保留来源。';
+    const revised = await resultOf(engine, 'main.task.revise', {
+      mainSessionId: main.sessionId,
+      creationId: started.creationId,
+      message: requirement,
+    });
+    snap = await engine.snapshot();
+    const creationAfter = snap.creations.find((item: any) => item.id === started.creationId);
+    const steered = fixture.sessions.steers[0];
+    return {
+      target: revised.target,
+      sent: revised.sent === true,
+      steeredOnce: fixture.sessions.steers.length === 1,
+      steeredSessionMatchesExecution: steered?.sessionId === execution.workerSessionId,
+      steeredTextHasRequirement: steered?.text.includes(requirement) === true,
+      briefUnchanged: JSON.stringify(creationBefore?.brief) === JSON.stringify(creationAfter?.brief),
+      jobsDelta: snap.jobs.length - jobsBefore,
+      approvalsDelta: snap.approvals.length - approvalsBefore,
+      executionStatus: snap.jobs.find((item: any) => item.id === execution.id)?.status,
+      existingApprovalStatus: snap.approvals.find((item: any) => item.id === approval.id)?.status,
+      promptHasSteeringGuidance: buildMainBotSystemPrompt().includes('作为中途引导追加到同一个执行会话'),
+    };
+  } finally {
+    await fixture.cleanup();
+  }
+}
+
 export async function runOracle(c: GoldenCase): Promise<string> {
   const input = safeInput(c.input);
   const tools = toolNames();
@@ -150,6 +200,8 @@ export async function runOracle(c: GoldenCase): Promise<string> {
       });
     case 'confirmation-brief-stale':
       return JSON.stringify(await fixtureOrStaleConfirmation());
+    case 'supplement-execution':
+      return JSON.stringify(await fixtureOrExecutionSupplement());
     case 'prompt-brief':
       return JSON.stringify({ prompt: await fixtureOrBriefContract() });
     case 'prompt-skill':

@@ -4,11 +4,13 @@
 
 ## v0.17.0 执行中补充要求（无新增视觉层）
 
-**结论：有条件通过（自动化通过；真实窗口装包与 live 模型回归待用户运行中任务结束后补）。** v0.17.0 不新增页面、组件、样式或静态页面文案；`DESIGN.md` 的「执行中补充要求（v0.17.0，无新增视觉层）」约束主 Bot 仍在原对话中回复，补充要求通过现有 `creator_studio_main_task_revise` 工具路由到同一执行会话，不出现新确认卡或新任务。当前视觉证据沿用 [v016-manifest.json](screenshots/v016-manifest.json)（v0.16.0 官方包）；不以旧截图冒充 v0.17.0 新增视觉证据。
+**结论：有条件通过（自动化与官方包安装到 profile 通过；等待重启 DSH 后在真实窗口复核）。** v0.17.0 不新增页面、组件、样式或静态页面文案；`DESIGN.md` 的「执行中补充要求（v0.17.0，无新增视觉层）」约束主 Bot 仍在原对话中回复，补充要求通过现有 `creator_studio_main_task_revise` 工具路由到同一执行会话，不出现新确认卡或新任务。当前视觉证据沿用 [v016-manifest.json](screenshots/v016-manifest.json)（v0.16.0 官方包）；不以旧截图冒充 v0.17.0 新增视觉证据。
 
 - **受影响的可见行为：** 主 Bot 对话里对补充要求的回复应说明“已追加到正在执行的 Bot，无需重新确认”，任务卡片仍跟随原 creation，不新增确认卡 / 任务。该文案由工具的 `target: 'execution'` render 与主 Bot prompt 保证，Host 的 `main.task.revise` 状态分流由自动化覆盖。
 - **自动化结果（`pnpm verify`，2026-12-25 15:53）：** 48 files / 517 tests 全部通过；statements 96.86% / branches 90.31% / functions 97.51% / lines 98.67%；Promptfoo 17/17（76 assertions）；bench 全部预算通过。详见 [TESTING.md](TESTING.md) 的 v0.17.0 节。
-- **尚未验证 / 原因：** 进行真实窗口验证时，live Studio 数据中有 1 个正在执行的 `execution` job；重载插件会把它标为 `interrupted`，所以没有重载、没有安装候选 / 官方包，也没有在真实窗口发起需要付费模型的补充要求与执行中 `steer` 往返。已安装 DSH 0.3.0-rc.4 的 `dsh-agent` 源码 / 文档确认 `agent.steer` API 与下一步边界语义；deterministic / 集成测试覆盖 Host 路由、桥调用形状、状态与 watcher。未手测真实模型意图选择、真实窗口中的最终回复文案与 live 任务完成通知；待用户任务结束后再补官方包安装与窗口复核。
+- **官方发布包：** PR #45 合入 `main` 的合并提交为 `04e3c7142d9226bc5bd6e79830d27c0edb2e0c5d`，annotated tag `v0.17.0` 指向该提交；`.releases/v0.17.0/wujiaming88-dsh-creator-studio-0.17.0.tgz` 的 SHA-256 为 `289f18a5a3c3b6d568159239049f44ddede6a28db03baa91396086d325daa990`。tarball 含 `dist/` 且不含 `src/`。
+- **安装状态（2026-12-25 16:03）：** live 的 Bunny 执行任务已于 15:47:30 完成，所有 jobs completed；一致性备份位于 `/tmp/cs-v0170-live-preserve-20261225-155753`（`studio.db` + `sessions/` + `briefs/`，5 bots / 11 skills / 3 channels / 1 main_conversation / 4 jobs / 2 approvals / 2 creations，integrity ok）。官方 v0.17.0 已通过 `plugin_manager install_bundle` 装入 desktop profile：依赖为 `file` tarball，`node_modules/@wujiaming88/dsh-creator-studio` 是真实目录、版本 0.17.0、不含 `src/`，`dsh.profile.bundles` 包含该 bundle。安装结果返回 `application: restart-required` / `restartReason: package-moved`（修复 profile pnpm store 后绑定路径变化），需要重启 DSH 才会把新 Host 代码加载到窗口；本次未重启 DSH。
+- **尚未验证 / 原因：** 当前 DSH 进程仍运行已加载的 0.16.0 插件，未在真实窗口使用 0.17.0 代码，因此没有发起需要付费模型的补充要求与执行中 `steer` 往返。已安装 DSH 0.3.0-rc.4 的 `dsh-agent` 源码 / 文档确认 `agent.steer` API 与下一步边界语义；deterministic / 集成测试覆盖 Host 路由、桥调用形状、状态与 watcher。未手测真实模型意图选择、真实窗口中的最终回复文案与 live 任务完成通知；需重启 DSH 后补真实窗口复核。
 
 ## v0.16.0 Skill A/B 文件差异（官方 v0.16.0 包真实窗口 + 自动化）
 

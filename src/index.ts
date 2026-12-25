@@ -110,6 +110,7 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
     execution: createDshExecutionBridge(agentPresets),
     attachments,
   });
+  ctx.effect(() => () => engine.close());
   studioTools = createCreatorStudioTools(engine, {
     credentials: get('credentials'),
     llm,

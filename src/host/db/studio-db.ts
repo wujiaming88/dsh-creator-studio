@@ -177,13 +177,20 @@ export class StudioDatabase {
     mkdirSync(rootDir, { recursive: true });
     this.file = path.join(rootDir, STUDIO_DB_FILENAME);
     this.sqlite = new Database(this.file);
-    this.sqlite.pragma('journal_mode = WAL');
-    this.sqlite.pragma('foreign_keys = ON');
-    this.sqlite.pragma('busy_timeout = 5000');
-    this.db = drizzle(this.sqlite, { schema: studioSchema });
-    const version = Number(this.sqlite.pragma('user_version', { simple: true }));
-    this.fresh = version === 0;
-    this.initialize();
+    try {
+      this.sqlite.pragma('journal_mode = WAL');
+      this.sqlite.pragma('foreign_keys = ON');
+      this.sqlite.pragma('busy_timeout = 5000');
+      this.db = drizzle(this.sqlite, { schema: studioSchema });
+      const version = Number(this.sqlite.pragma('user_version', { simple: true }));
+      this.fresh = version === 0;
+      this.initialize();
+    } catch (error) {
+      // A rejected open (wrong schema version, corrupt tables, locked WAL switch)
+      // must not leave the half-open SQLite handle behind.
+      this.sqlite.close();
+      throw error;
+    }
   }
 
   private initialize(): void {

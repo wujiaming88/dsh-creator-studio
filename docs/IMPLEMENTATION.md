@@ -1,6 +1,7 @@
-# 实现说明（v0.17.0 执行中补充要求 / v0.14.0 主 Bot 多对话生命周期）
+# 实现说明（v0.17.1 卸载关闭数据库 / v0.17.0 执行中补充要求 / v0.14.0 主 Bot 多对话生命周期）
 
-> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）、 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗、v0.13.4 主对话任务书预览与交付文件、v0.13.8 次级动作图标化的实际实现。v0.14.0 将单例 `mainBot` 改为 `mainConversations` + `activeMainConversationId`：新增 `main.conversation.create / select / rename / archive / restore / delete`，任务 / 确认 / 通知 / 附件按对话归属隔离，终态 SQLite `user_version=2`；按用户决定不写历史数据迁移。v0.17.0 给 `main.task.revise` 增加执行中分流：`execution` job 为 `running` / `waiting` 时通过 `AgentSessionBridge.steer` 发往同一执行会话，不改任务书、不新建任务或确认卡；工具面仍为 8 个主控工具。旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
+> 本文记录 v0.10.0 架构终态、v0.10.1 交互可靠性补丁、v0.11.0 合并创作入口、v0.12.x 唯一主 Bot 对话 composer、v0.13.0 会话优先 UX（全高会话、安全 Markdown、按需工作台 Drawer）、v0.13.1 composer 交互（Enter 发送、粘贴附件）、v0.13.2 composer 模型位（锚定模型 / 推理等级下钻菜单、首条消息前预选）、 v0.13.3 消息角色卡 + 按需 `ask_user_question` 弹窗、v0.13.4 主对话任务书预览与交付文件、v0.13.8 次级动作图标化的实际实现。v0.14.0 将单例 `mainBot` 改为 `mainConversations` + `activeMainConversationId`：新增 `main.conversation.create / select / rename / archive / restore / delete`，任务 / 确认 / 通知 / 附件按对话归属隔离，终态 SQLite `user_version=2`；按用户决定不写历史数据迁移。v0.17.0 给 `main.task.revise` 增加执行中分流：`execution` job 为 `running` / `waiting` 时通过 `AgentSessionBridge.steer` 发往同一执行会话，不改任务书、不新建任务或确认卡；工具面仍为 8 个主控工具。v0.17.1 是插件停用 / 热重载生命周期修复：`src/index.ts` 为 `StudioEngine` 注册 `ctx.effect` 清理并调用 `close()`；`StudioEngine.close()` 幂等关闭 SQLite、清空内存快照并拒绝关闭后的公开操作；`StudioDatabase` 构造失败与 `StudioEngine.load` 失败时关闭半开连接。无界面或数据结构变化。
+旧版本的 `studio.json` v9 / v8→v9 迁移与自研记忆引擎已在架构迁移中删除；历史说明不再作为当前行为依据。
 
 ## 1. 技术栈与边界
 
@@ -56,6 +57,8 @@
 **两段式授权**：`creation.start` 建创作记录并启动任务书会话；`brief.submit`（工具专用）保存草稿并写 `briefs/<id>.md`，可重复覆盖；用户点「开始创作」才触发 `creation.execute`，读取当前 Bot / 平台 / 模型与绑定 Skill，写 `executionSessionId` / `executionAgentPreset` / `executedAt` 并启动执行。此后 `brief.submit` 与同一 creation 的第二次 execute 被拒绝。执行 Agent 可经 `creator_studio_execution_complete` → `execution.complete` 幂等写 `completedAt`。
 
 主 Bot 的确认卡只能由 `main.approval.decide` 改变；批准执行会重新检查卡状态、`contentDigest` 与是否已有执行会话，再调用 `startExecution` 并创建 execution job；旧卡或重复点击不二次启动。Skill 发布卡同样绑定草稿摘要，Skill 任意变化使其 pending 发布卡 superseded。
+
+**卸载关闭数据库（v0.17.1）**：`StudioEngine.close()` 同步关闭当前 SQLite 连接、清空 `database` / `data` / `initPromise` 并置 `closed=true`，之后 `init` / `snapshot` / `artifactFileInfo` / `dispatch` 以 `StudioError('本地工作区已关闭，请重新启用雕龙阁。', 'INVALID_STATE')` 拒绝；重复 `close()` 无副作用，构造后未打开数据库也可安全关闭。`apply()` 在创建 engine 后立即 `ctx.effect(() => () => engine.close())`，插件卸载时先有路由 / 监听清理再释放数据库；`StudioDatabase` 的构造在 PRAGMA、schema 校验或 `initialize()` 失败时关闭刚打开的连接；`StudioEngine.load()` 在读取 / 持久化失败时关闭连接，避免初始化失败后残留锁。
 
 **执行中补充要求（v0.17.0）**：`main.task.revise { mainSessionId, creationId, message }` 先按 caller 归属取创作。`creation.executionSessionId` 不存在时沿用任务书修订（`agentSessions.followup` 到 `briefSessionId`，旧 pending 执行卡 `superseded`，返回 `target: 'brief'`）。存在执行会话时查 `kind: 'execution'` 的 job：仅当 job 属于 caller 且状态为 `running` / `waiting` 才通过 `agentSessions.steer(job.workerSessionId ?? creation.executionSessionId, "[主 Bot 转达用户补充要求]\\n" + message + ...)` 发送；消息正文写明原任务书仍有效、冲突以最新要求为准、不要重写任务书、完成后仍调用 `creator_studio_execution_complete`。成功后仅修改 job 的 `status = 'running'` / `updatedAt` / `summary` / `lastEvent` 并清除 error，重新 `armWorkerWatch`；`creation.brief`、`executionSessionId`、jobs 与 approvals 集合均不变，返回 `{ sent: true, target: 'execution', jobId, creationId }`。`completed` / `failed` / `interrupted`、无执行 job、非归属 caller 或 `steer` 不可用 / 返回 false / 抛错时拒绝，不发消息。`AgentSessionBridge.steer` 是可选方法，真实桥通过 DSH `agent.steer` 发送 `source.kind = 'creator-studio'` 的 user message；DSH 会在下一步边界消费，idle 时开启下一轮。整个能力不新增 action / 主控工具、不新增 SQLite 字段或 UI 组件。
 
@@ -117,4 +120,4 @@ pnpm bench               # 本地性能预算
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：48 test files / 517 tests，statements 96.84% / branches 90.29% / functions 97.51% / lines 98.67%，Promptfoo 17/17（76 assertions）。**不降低 `vitest.config.ts` 阈值。**
+当前实测见 [docs/TESTING.md](TESTING.md)：48 test files / 520 tests，statements 96.86% / branches 90.29% / functions 97.52% / lines 98.68%，Promptfoo 17/17（76 assertions）。**不降低 `vitest.config.ts` 阈值。**

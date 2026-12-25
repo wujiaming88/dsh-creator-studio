@@ -198,7 +198,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 
 ### 执行中补充要求（v0.17.0，无新增视觉层）
 
-- **无新增视觉组件。** 沿用 v0.16.0 的官方截图与全部 token / UI kit；不改客户端布局、样式或静态页面文案。当前视觉证据仍为 `v016-manifest.json`。
+- **无新增视觉组件。** 沿用 v0.16.0 的官方截图与全部 token / UI kit；不改客户端布局、样式或静态页面文案。当前视觉证据仍为 `v016-manifest.json`；真实窗口行为证据见 `v017-manifest.json`（官方 v0.17.0 包：执行中追加 / 完成态 2 张对话证据图，2453×850 / 2453×950；不改变视觉基线）。
 - **同会话追加。** 任务书确认并已创建 `execution` job 后，用户在主 Bot 对话中补充要求，主 Bot 仍调用 `creator_studio_main_task_revise`。Host 在 `running` / `waiting` 时通过 DSH `steer` 把「[主 Bot 转达用户补充要求]」发入同一个 `executionSessionId` 的下一步边界：不修改 `creation.brief`，不新建 job 或 approval，不新开确认卡；返回 `target: 'execution'` 使工具回执 / 主 Bot 告诉用户无需重新确认。任务恢复 `running` 并重新 arm watcher。
 - **边界。** 尚未执行仍按原逻辑修改任务书并令旧执行卡失效；`completed` / `failed` / `interrupted` 和无执行 job 的创作拒绝追加，不偷偷重开任务。主 Bot 只有原有 8 个主控工具，不增加「执行中修改」入口；主 Bot prompt 与 worker 事件文案明确引导用 task revise 追加，不调用 `creator_studio_main_task_start` 重新生成任务书。
 
@@ -315,7 +315,7 @@ v0.6 的四个气质关键词：**安静、清晰、有编辑感、有准备**�
 - `<=1120px`：Skill 布局 232px + 详情，间距 16px；其余内容宽随窗口收窄（普通页 `.cs-scroll` 仍留 40px 内边距）；`<=1040px` 创作页会话流 / composer / 审阅区水平内边距收至 24px，顶栏同时收窄。
 - `<=860px`：`.cs-shell` 纵向堆叠；侧栏变横向暖炭顶栏（品牌文字隐藏，导航横滑，数字徽标隐藏但 `aria-label` 保留）；顶栏刷新按钮仍在右；普通页 `.cs-scroll` 内边距 0 17px 44px；创作页 `.cs-shell--create` 保持 100% 高度、主区 `flex:1; min-height:0`，顶栏换行、标题 32px；Bot / 平台 / Skill 网格单列；Skill 库变单列且工具栏保留、列表横向滚动；Bot 表单双列改单列且 Skill 多选区限高滚动；composer 工具栏折行（操作可右对齐）；记录行与动作组左对齐换行；弹窗 `wide` 100%，Skill 选择器 / 上传选择 / 表单单列。
 - `<=620px`：弹窗 backdrop 12px、modal 圆角 14px、body / footer 内边距 16–18px；任务书 footer 列排、任务书按钮伸展；清空输入 / 发送保持主次并可伸展；Bot / 平台卡内边距收窄；记录元数据分隔点隐藏。`<=760px` 创作页顶栏换行、log / composer 左右 16px、用户气泡最大宽 88%、审阅区 16px、抽屉 `min(440px,100%)`。
-- 当前真实窗口环境（v0.16.0 官方包）：**DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 2873×1459；三张主窗口截图裁剪左侧 DSH 外部侧栏后 2453×1459）**；当前真实窗口证据见 `v016-manifest.json`（官方 v0.16.0 包，official 字段与截图哈希已回填）。v0.15.0 的 `v015-manifest.json`（Bot 表单 / Skill 库与 790×332 原生菜单辅助图）、v0.14.0 的 `v014-manifest.json`（1512×874 点窗口 2193×1557）与 v0.13.8 的 `v0138-manifest.json`（图标减法）、v0.13.7 / v0.13.6 / v0.13.4 的官方或候选证据保留为历史基线。深色、英文 UI 未手测时写入「尚未验证」。
+- 当前真实窗口环境（v0.16.0 官方包）：**DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 2873×1459；三张主窗口截图裁剪左侧 DSH 外部侧栏后 2453×1459）**；当前真实窗口证据见 `v016-manifest.json`（官方 v0.16.0 包，official 字段与截图哈希已回填）。v0.17.0 另在 `v017-manifest.json` 记录官方 v0.17.0 包真实窗口的执行中追加 / 完成态行为证据（2 张对话截图，2453×850 / 2453×950；不替换视觉基线）。v0.15.0 的 `v015-manifest.json`（Bot 表单 / Skill 库与 790×332 原生菜单辅助图）、v0.14.0 的 `v014-manifest.json`（1512×874 点窗口 2193×1557）与 v0.13.8 的 `v0138-manifest.json`（图标减法）、v0.13.7 / v0.13.6 / v0.13.4 的官方或候选证据保留为历史基线。深色、英文 UI 未手测时写入「尚未验证」。
 
 ## 09 / Agent Prompt Guide
 

@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.17.0 · SQLite 终态数据（`user_version = 2`）。
+适配 DSH `0.3.0-rc.2+` · v0.17.1 · SQLite 终态数据（`user_version = 2`）。
+
+v0.17.1 修复插件停用 / 热重载时 Studio SQLite 连接未关闭的问题：插件卸载时关闭数据库，数据库构造或加载失败时也释放半开连接；无界面、工具或数据结构变化。
 
 v0.17.0 修复任务已进入执行后，用户补充的新要求被当成重做任务书的问题。主 Bot 继续调用 `creator_studio_main_task_revise`，Host 按任务状态分流：任务尚未执行时仍修改任务书并让旧执行卡失效；执行任务为 `running` / `waiting` 时，通过 DSH `steer` 把补充要求追加到同一个执行会话的下一步边界，不重写任务书、不新建任务、不新建确认卡，并把任务恢复为 `running`、重新挂上 worker 监听后继续原来的完成通知。已完成、失败或中断的执行任务明确拒绝追加；工具面仍是 8 个主控工具，数据结构与页面结构未改变。
 
@@ -38,7 +40,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 > 上面为官方 v0.16.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v016-manifest.json](docs/screenshots/v016-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.15.0 的 Bot 表单 / Skill 库截图与更早记录保留在该验收记录和各自 manifest 中。
 >
-> v0.17.0 不新增页面、组件或样式，以上仍是当前视觉基线；官方 v0.17.0 包真实窗口的执行中追加 / 完成态证据见 [docs/screenshots/v017-manifest.json](docs/screenshots/v017-manifest.json)（2 张对话截图），运行时回归见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> v0.17.1 无界面变化；v0.17.0 不新增页面、组件或样式，以上仍是当前视觉基线；官方 v0.17.0 包真实窗口的执行中追加 / 完成态证据见 [docs/screenshots/v017-manifest.json](docs/screenshots/v017-manifest.json)（2 张对话截图），运行时回归见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 

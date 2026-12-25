@@ -185,6 +185,7 @@ export class StudioEngine {
   private data: StudioData | null = null;
   private initPromise: Promise<void> | null = null;
   private pending: Promise<unknown> = Promise.resolve();
+  private closed = false;
 
   constructor(options: StudioEngineOptions) {
     this.rootDir = options.rootDir;
@@ -200,7 +201,12 @@ export class StudioEngine {
     return new Date(this.clock()).toISOString();
   }
 
+  private assertOpen(): void {
+    if (this.closed) throw new StudioError('本地工作区已关闭，请重新启用雕龙阁。', 'INVALID_STATE');
+  }
+
   async init(): Promise<void> {
+    this.assertOpen();
     if (this.data) return;
     if (!this.initPromise) this.initPromise = this.load();
     await this.initPromise;
@@ -214,26 +220,32 @@ export class StudioEngine {
       throw new StudioError(`无法打开本地数据库：${(error as Error).message}`, 'CORRUPT_STATE');
     }
     this.database = database;
-    if (database.fresh) {
-      const seeded = createSeedData(this.now(), this.makeId);
-      database.write(seeded);
-      this.data = seeded;
-      return;
-    }
-    let stored: StudioData;
     try {
-      stored = database.read();
+      if (database.fresh) {
+        const seeded = createSeedData(this.now(), this.makeId);
+        database.write(seeded);
+        this.data = seeded;
+        return;
+      }
+      let stored: StudioData;
+      try {
+        stored = database.read();
+      } catch (error) {
+        throw new StudioError(`本地数据库结构无效：${(error as Error).message}`, 'CORRUPT_STATE');
+      }
+      try {
+        const changed = this.ensureGenerationSkills(stored);
+        const recovered = this.markInterruptedJobs(stored);
+        if (changed || recovered) await this.persist(stored);
+      } catch (error) {
+        throw new StudioError(`本地数据库无法保存：${(error as Error).message}`, 'IO_ERROR');
+      }
+      this.data = stored;
     } catch (error) {
-      throw new StudioError(`本地数据库结构无效：${(error as Error).message}`, 'CORRUPT_STATE');
+      this.database = null;
+      database.close();
+      throw error;
     }
-    try {
-      const changed = this.ensureGenerationSkills(stored);
-      const recovered = this.markInterruptedJobs(stored);
-      if (changed || recovered) await this.persist(stored);
-    } catch (error) {
-      throw new StudioError(`本地数据库无法保存：${(error as Error).message}`, 'IO_ERROR');
-    }
-    this.data = stored;
   }
 
   /**
@@ -299,8 +311,11 @@ export class StudioEngine {
   }
 
   async snapshot(): Promise<StudioData> {
+    this.assertOpen();
     await this.init();
+    this.assertOpen();
     await this.pending;
+    this.assertOpen();
     return this.view(this.data as StudioData);
   }
 
@@ -313,8 +328,11 @@ export class StudioEngine {
    * The HTTP layer streams the returned absolute path after re-validating it.
    */
   async artifactFileInfo(creationId: string, relativePath: string): Promise<{ artifact: CreationArtifact; absolutePath: string }> {
+    this.assertOpen();
     await this.init();
+    this.assertOpen();
     await this.pending;
+    this.assertOpen();
     const creation = this.data?.creations.find(item => item.id === creationId);
     if (!creation) throw new StudioError('找不到这次创作，请刷新后重试。', 'NOT_FOUND');
     if (!creation.executionSessionId) throw new StudioError('这次创作还没有开始执行，没有可读取的交付文件。', 'INVALID_STATE');
@@ -327,8 +345,11 @@ export class StudioEngine {
   }
 
   async dispatch(action: ActionRequest): Promise<ActionResponse> {
+    this.assertOpen();
     return this.enqueue(async () => {
+      this.assertOpen();
       await this.init();
+      this.assertOpen();
       const next = clone(this.data as StudioData);
       this.notices = [];
       let result: unknown;
@@ -344,6 +365,7 @@ export class StudioEngine {
           payload = parsed.data;
         }
         result = await this.applyAction(next, action.type, payload);
+        this.assertOpen();
         await this.persist(next);
         this.data = next;
       } catch (error) {
@@ -2128,6 +2150,17 @@ export class StudioEngine {
   /** Wait for Host-scheduled A/B jobs; used by tests and shutdown coordinators. */
   async waitForBackground(): Promise<void> {
     while (this.background.size) await Promise.allSettled([...this.background]);
+  }
+
+  /** Release the local database when the Host unloads this plugin. */
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    const database = this.database;
+    this.database = null;
+    this.data = null;
+    this.initPromise = null;
+    database?.close();
   }
 }
 

@@ -2,7 +2,9 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。涉及产品概念时，统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或把人设化的「主理人」当作用户可见概念。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名是 **雕龙阁**，英文名仍为 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。用户可见的频道概念称 **平台**（内部 `ChannelPack / channels` 保留）。
 
-## 当前产品（v0.17.0）
+## 当前产品（v0.17.1）
+
+v0.17.1 修复插件停用 / 热重载时 Studio SQLite 连接未关闭的生命周期泄漏。`StudioEngine.close()` 幂等关闭当前本地数据库、清空内存快照并拒绝关闭后的 `init` / `snapshot` / `artifactFileInfo` / `dispatch`；`apply` 在创建 engine 后通过 `ctx.effect` 注册 `engine.close()` 清理。`StudioDatabase` 构造失败（版本不支持、表缺失、PRAGMA 失败等）必须关闭半开连接；`StudioEngine.load` 失败也关闭连接。`close()` 同步执行，使 remove / disable → enable 之间旧连接先释放，DELETE journal-mode 的恢复库可重新打开为 WAL。无界面、工具、数据结构变化；`v016-manifest.json` 仍是视觉基线，`v017-manifest.json` 行为证据继续有效。回归在 `test/studio.test.ts` / `test/host-plugin.test.ts`。
 
 v0.17.0 修复主 Bot 在任务已开始执行后把用户补充要求误处理成重新生成任务书的问题。不新增第 9 个主控工具：`main.task.revise`（`creator_studio_main_task_revise`）按状态分流。`creation.executionSessionId` 不存在时保持任务书修订：意见发回同一 task brief 会话，旧 pending 执行卡 `superseded`，新任务书保存后生成新卡。已有 `execution` job 且状态为 `running` / `waiting` 时，Host 通过 `AgentSessionBridge.steer` 调用真实 DSH `agent.steer`，把 `[主 Bot 转达用户补充要求]` 发到同一个执行会话的下一步边界；不修改 `creation.brief`、不新建 job / approval / execution session、不新开确认卡，设置 job 为 `running`、更新 summary / lastEvent、清 error 并重新 `armWorkerWatch`；返回 `{ sent: true, target: 'execution', jobId, creationId }`，工具 render 与主 Bot prompt 要求告诉用户“无需重新确认”。`completed` / `failed` / `interrupted` 及无 execution job / 非归属 caller 的请求拒绝且不发送。`waiting` 时同样走 `steer`（DSH idle driver 会开新 turn）；不要用 `followup` 做执行中追加，以免先被 `execution_complete` 标成 completed 后错过追加轮次。主 Bot prompt、`main.task.revise` 描述与 worker 事件通知都明确：判断 snapshot 中 execution job 状态，直接用 task revise 追加，不调用 `main.task.start` 重新生成任务书。`v016-manifest.json` 仍是当前视觉基线（v0.17.0 无界面 / 样式变更）；`v017-manifest.json` 记录两张官方 v0.17.0 包真实窗口行为证据（执行中追加 / 完成态）。离线 Promptfoo 增加执行中补充的 golden / oracle / 断言。
 
@@ -126,7 +128,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog/AlertDialog/Switch 与 v0.13.0 Drawer；Select 原生；v0.13.1 MultiSelect 下拉；Markdown 安全渲染）/ 暖纸墨绿 token 与 CSS |
 | `src/client/markdown.ts` | v0.13.0 无依赖安全 Markdown parser：typed AST + `safeMarkdownUrl`；只允许显式 http(s) / mailto |
 | `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 17 golden / 76 assertions 离线 Promptfoo 评测 |
-| `test/` | Vitest：SQLite、Zod、action schema、主 Bot 多对话生命周期、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 48 files / 517 tests |
+| `test/` | Vitest：SQLite、Zod、action schema、主 Bot 多对话生命周期、唯一主 Bot composer、composer 模型位、ask_user_question 弹窗、Radix 契约、设计契约、交互可靠性等 48 files / 520 tests |
 | `docs/screenshots/` | v016 当前视觉基线（v0.17.0 无视觉变更沿用）+ v017 官方真实窗口行为证据（2 张对话图，不替换基线）+ v015/v014/v0138/v0137/v0136/v0134/v0133/v0132/v0131/v013/v012/v0121/v011/v010/v09/v08/v06 历史基线，各 manifest 记录哈希 |
 | `docs/MULTI-TASK.md` | v0.13.3 讨论稿：主 Bot 多任务现状、限制、产品 / UX 建议与分阶段范围（未实施） |
 
@@ -142,6 +144,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 8. Promptfoo 评测是离线确定性 golden：改主 Bot prompt / 工具面 / 确认卡 / 摘要逻辑时同步 `evals/promptfoo/golden.json`、oracle 与断言，`pnpm eval:promptfoo` 必须全过。普通 CI 不调付费模型。
 9. 视觉 / 广播：token 集中在 `styles.ts .cs-shell`；标题衬线，正文 UI 字体；Switch 用 Radix 的 switch 语义，Dialog / AlertDialog 交给 Radix 焦点管理；Select 原生是明确现状。focus 环与 `prefers-reduced-motion` 不可移除。
 10. 提交前检查 `git status`：`dist/` 必须最新构建；不要提交 `coverage/`、`.releases/` 或真实用户数据 / 密钥。
+11. 插件生命周期（v0.17.1）：`src/index.ts` 必须通过 `ctx.effect` 为 `StudioEngine` 注册 `close()` 清理；`StudioEngine.close()` 必须幂等、同步关闭 SQLite 并拒绝关闭后的公开调用；`StudioDatabase` 构造失败与 `StudioEngine.load` 失败必须关闭连接。不得把数据库连接留给 finalizer 或依赖 DSH 重启回收。
 
 ## 何时必须说“未实现”
 

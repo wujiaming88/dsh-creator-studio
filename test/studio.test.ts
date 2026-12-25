@@ -3,8 +3,10 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { StudioEngine, errorMessage } from '../src/host/studio';
 import { AgentSessionError } from '../src/host/agent-session';
+import { StudioDatabase } from '../src/host/db/studio-db';
 import { createSeedData } from '../src/host/seed';
 import { makeSkillFolder, skillMdOf } from '../src/host/skill-folder';
 import {
@@ -318,6 +320,48 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     const { engine } = await manualEngine({ execution: deterministicExecutionBridge() });
     const snapshot = await engine.snapshot();
     expect(snapshot.executionCatalog?.environments[0].available).toBe(true);
+  });
+});
+
+describe('StudioEngine database shutdown lifecycle', () => {
+  it('closes its SQLite handle so the database can be reopened in DELETE journal mode', async () => {
+    const rootDir = await freshRoot();
+    const engine = new StudioEngine({ rootDir });
+    const opened = await engine.snapshot();
+    expect(opened.roles.length).toBeGreaterThan(0);
+
+    engine.close();
+    engine.close();
+    await expect(engine.snapshot()).rejects.toMatchObject({ code: 'INVALID_STATE' });
+
+    const raw = new Database(path.join(rootDir, 'studio.db'));
+    try {
+      expect(raw.pragma('journal_mode = DELETE', { simple: true })).toBe('delete');
+    } finally {
+      raw.close();
+    }
+
+    const reopened = new StudioEngine({ rootDir });
+    const snapshot = await reopened.snapshot();
+    expect(snapshot.roles.length).toBe(opened.roles.length);
+    reopened.close();
+  });
+
+  it('closes the half-open connection when StudioDatabase initialization fails', async () => {
+    const rootDir = await freshRoot();
+    const file = path.join(rootDir, 'studio.db');
+    const seed = new Database(file);
+    seed.pragma('user_version = 1');
+    seed.close();
+
+    expect(() => new StudioDatabase(rootDir)).toThrow(/不支持的本地数据库版本/);
+
+    const probe = new Database(file);
+    try {
+      expect(probe.pragma('journal_mode = DELETE', { simple: true })).toBe('delete');
+    } finally {
+      probe.close();
+    }
   });
 });
 

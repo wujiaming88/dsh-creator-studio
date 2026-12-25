@@ -27271,13 +27271,18 @@ var StudioDatabase = class {
     mkdirSync(rootDir, { recursive: true });
     this.file = path3.join(rootDir, STUDIO_DB_FILENAME);
     this.sqlite = new Database(this.file);
-    this.sqlite.pragma("journal_mode = WAL");
-    this.sqlite.pragma("foreign_keys = ON");
-    this.sqlite.pragma("busy_timeout = 5000");
-    this.db = drizzle(this.sqlite, { schema: studioSchema });
-    const version3 = Number(this.sqlite.pragma("user_version", { simple: true }));
-    this.fresh = version3 === 0;
-    this.initialize();
+    try {
+      this.sqlite.pragma("journal_mode = WAL");
+      this.sqlite.pragma("foreign_keys = ON");
+      this.sqlite.pragma("busy_timeout = 5000");
+      this.db = drizzle(this.sqlite, { schema: studioSchema });
+      const version3 = Number(this.sqlite.pragma("user_version", { simple: true }));
+      this.fresh = version3 === 0;
+      this.initialize();
+    } catch (error62) {
+      this.sqlite.close();
+      throw error62;
+    }
   }
   initialize() {
     const version3 = Number(this.sqlite.pragma("user_version", { simple: true }));
@@ -28002,6 +28007,7 @@ var StudioEngine = class {
   data = null;
   initPromise = null;
   pending = Promise.resolve();
+  closed = false;
   constructor(options) {
     this.rootDir = options.rootDir;
     this.clock = options.now ?? Date.now;
@@ -28014,7 +28020,11 @@ var StudioEngine = class {
   now() {
     return new Date(this.clock()).toISOString();
   }
+  assertOpen() {
+    if (this.closed) throw new StudioError("\u672C\u5730\u5DE5\u4F5C\u533A\u5DF2\u5173\u95ED\uFF0C\u8BF7\u91CD\u65B0\u542F\u7528\u96D5\u9F99\u9601\u3002", "INVALID_STATE");
+  }
   async init() {
+    this.assertOpen();
     if (this.data) return;
     if (!this.initPromise) this.initPromise = this.load();
     await this.initPromise;
@@ -28027,26 +28037,32 @@ var StudioEngine = class {
       throw new StudioError(`\u65E0\u6CD5\u6253\u5F00\u672C\u5730\u6570\u636E\u5E93\uFF1A${error62.message}`, "CORRUPT_STATE");
     }
     this.database = database;
-    if (database.fresh) {
-      const seeded = createSeedData(this.now(), this.makeId);
-      database.write(seeded);
-      this.data = seeded;
-      return;
-    }
-    let stored;
     try {
-      stored = database.read();
+      if (database.fresh) {
+        const seeded = createSeedData(this.now(), this.makeId);
+        database.write(seeded);
+        this.data = seeded;
+        return;
+      }
+      let stored;
+      try {
+        stored = database.read();
+      } catch (error62) {
+        throw new StudioError(`\u672C\u5730\u6570\u636E\u5E93\u7ED3\u6784\u65E0\u6548\uFF1A${error62.message}`, "CORRUPT_STATE");
+      }
+      try {
+        const changed = this.ensureGenerationSkills(stored);
+        const recovered = this.markInterruptedJobs(stored);
+        if (changed || recovered) await this.persist(stored);
+      } catch (error62) {
+        throw new StudioError(`\u672C\u5730\u6570\u636E\u5E93\u65E0\u6CD5\u4FDD\u5B58\uFF1A${error62.message}`, "IO_ERROR");
+      }
+      this.data = stored;
     } catch (error62) {
-      throw new StudioError(`\u672C\u5730\u6570\u636E\u5E93\u7ED3\u6784\u65E0\u6548\uFF1A${error62.message}`, "CORRUPT_STATE");
+      this.database = null;
+      database.close();
+      throw error62;
     }
-    try {
-      const changed = this.ensureGenerationSkills(stored);
-      const recovered = this.markInterruptedJobs(stored);
-      if (changed || recovered) await this.persist(stored);
-    } catch (error62) {
-      throw new StudioError(`\u672C\u5730\u6570\u636E\u5E93\u65E0\u6CD5\u4FDD\u5B58\uFF1A${error62.message}`, "IO_ERROR");
-    }
-    this.data = stored;
   }
   /**
    * In-process watchers do not survive a Host reload. Keep the task and its
@@ -28104,8 +28120,11 @@ var StudioEngine = class {
     return view;
   }
   async snapshot() {
+    this.assertOpen();
     await this.init();
+    this.assertOpen();
     await this.pending;
+    this.assertOpen();
     return this.view(this.data);
   }
   executionSessionDirectory(sessionId) {
@@ -28116,8 +28135,11 @@ var StudioEngine = class {
    * The HTTP layer streams the returned absolute path after re-validating it.
    */
   async artifactFileInfo(creationId, relativePath) {
+    this.assertOpen();
     await this.init();
+    this.assertOpen();
     await this.pending;
+    this.assertOpen();
     const creation = this.data?.creations.find((item) => item.id === creationId);
     if (!creation) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u6B21\u521B\u4F5C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
     if (!creation.executionSessionId) throw new StudioError("\u8FD9\u6B21\u521B\u4F5C\u8FD8\u6CA1\u6709\u5F00\u59CB\u6267\u884C\uFF0C\u6CA1\u6709\u53EF\u8BFB\u53D6\u7684\u4EA4\u4ED8\u6587\u4EF6\u3002", "INVALID_STATE");
@@ -28129,8 +28151,11 @@ var StudioEngine = class {
     }
   }
   async dispatch(action) {
+    this.assertOpen();
     return this.enqueue(async () => {
+      this.assertOpen();
       await this.init();
+      this.assertOpen();
       const next = clone2(this.data);
       this.notices = [];
       let result;
@@ -28146,6 +28171,7 @@ var StudioEngine = class {
           payload = parsed.data;
         }
         result = await this.applyAction(next, action.type, payload);
+        this.assertOpen();
         await this.persist(next);
         this.data = next;
       } catch (error62) {
@@ -29822,6 +29848,16 @@ ${message}
   async waitForBackground() {
     while (this.background.size) await Promise.allSettled([...this.background]);
   }
+  /** Release the local database when the Host unloads this plugin. */
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    const database = this.database;
+    this.database = null;
+    this.data = null;
+    this.initPromise = null;
+    database?.close();
+  }
 };
 function errorMessage2(error62) {
   return error62 instanceof Error ? error62.message : String(error62);
@@ -31364,6 +31400,7 @@ function apply(ctx, rawConfig = {}) {
     execution: createDshExecutionBridge(agentPresets),
     attachments
   });
+  ctx.effect(() => () => engine.close());
   studioTools = createCreatorStudioTools(engine, {
     credentials: get("credentials"),
     llm,

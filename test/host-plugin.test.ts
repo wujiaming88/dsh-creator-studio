@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import Database from 'better-sqlite3';
 import {
   apply,
   createCreatorStudioTools,
@@ -232,6 +233,45 @@ describe('host plugin entry', () => {
       expect(get).toHaveBeenCalledWith('sessionTitle');
     } finally {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
+  });
+
+  it('closes the Studio database when the plugin is disposed, so a DELETE-mode reload is not locked', async () => {
+    const dir = await tempDir();
+    const openSnapshot = async (context: ReturnType<typeof fakeContext>) => {
+      apply(context.ctx, { studioRoot: dir });
+      const server = http.createServer(context.routes[0].handler);
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', () => resolve());
+      });
+      try {
+        const address = server.address() as AddressInfo;
+        const response = await fetch(`http://127.0.0.1:${address.port}${STUDIO_API_PREFIX}/snapshot`);
+        expect(response.status).toBe(200);
+        await response.json();
+      } finally {
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
+    };
+
+    const first = fakeContext();
+    await openSnapshot(first);
+    for (const dispose of first.cleanups.slice()) {
+      if (typeof dispose === 'function') dispose();
+    }
+
+    const raw = new Database(path.join(dir, 'studio.db'));
+    try {
+      expect(raw.pragma('journal_mode = DELETE', { simple: true })).toBe('delete');
+    } finally {
+      raw.close();
+    }
+
+    const second = fakeContext();
+    await openSnapshot(second);
+    for (const dispose of second.cleanups.slice()) {
+      if (typeof dispose === 'function') dispose();
     }
   });
 

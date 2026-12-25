@@ -615,11 +615,40 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
     expect(call.idea).toBe(idea.trim());
     expect(call.role.id).toBe('role-cloud-native');
     expect(call.skills.map(skill => skill.id)).toEqual([
-      'skill-image-generation', 'skill-video-generation', 'skill-audio-generation', 'skill-3d-generation',
       'skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice', 'skill-review-gate', 'skill-cover-brief', 'skill-video-outline',
     ]);
     expect(call.channels.map(channel => channel.id)).toEqual(['x', 'bilibili']);
     expect(call).toMatchObject({ provider: 'test', model: 'deterministic', agentPreset: null });
+  });
+
+  it('passes only the skills actually bound to the selected Bot to brief and execution launches', async () => {
+    const f = await fixture();
+    await resultOf(f.engine, 'role.save', {
+      roleId: 'role-llm-research',
+      skillIds: ['skill-source-check', 'skill-image-generation'],
+    });
+
+    const started = await startBrief(f);
+    expect(f.sessions.briefLaunches[0].skills.map(skill => skill.id)).toEqual([
+      'skill-source-check', 'skill-image-generation',
+    ]);
+
+    await resultOf(f.engine, 'brief.submit', {
+      sessionId: started.sessionId, title: '绑定 Skill 的任务书', content: '只使用 Bot 绑定的 Skill。',
+    });
+    await resultOf(f.engine, 'creation.execute', {
+      creationId: started.creationId, title: '绑定 Skill 的任务书', content: '只使用 Bot 绑定的 Skill。',
+    });
+    expect(f.sessions.executionLaunches[0].skills.map(skill => skill.id)).toEqual([
+      'skill-source-check', 'skill-image-generation',
+    ]);
+    const launchedIds = [
+      ...f.sessions.briefLaunches[0].skills.map(skill => skill.id),
+      ...f.sessions.executionLaunches[0].skills.map(skill => skill.id),
+    ];
+    expect(launchedIds).not.toContain('skill-video-generation');
+    expect(launchedIds).not.toContain('skill-audio-generation');
+    expect(launchedIds).not.toContain('skill-3d-generation');
   });
 
   it('validates brief launch inputs before calling the session bridge', async () => {

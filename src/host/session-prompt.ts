@@ -110,12 +110,16 @@ function executionAttachmentsBlock(attachments: CreationAttachment[]): string {
   ].join('\n');
 }
 
-function generationSkillsBlock(): string {
-  const names = GENERATION_SKILL_REFS.map(item => `\`${item.slug}\`（${item.name}）`).join('、');
+function generationSkillsBlock(skills: Skill[]): string {
+  const boundSlugs = new Set(skills.map(skill => skill.slug));
+  const bound = GENERATION_SKILL_REFS.filter(item => boundSlugs.has(item.slug));
+  if (!bound.length) return '';
+  const names = bound.map(item => `\`${item.slug}\`（${item.name}）`).join('、');
+  const labels = bound.map(item => item.name).join('、');
   return [
-    '### 生成类基础 Skill（始终可用）',
-    `- 本次始终可用的生成 Skill：${names}。`,
-    '- 如果任务需要生成图像、视频、音频（语音）或 3D，只需写清用途、数量、规格 / 风格与在流程中的位置，并用一句「使用 `image-generation` Skill」这样的方式点名对应 Skill。不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板——执行者会自行完整阅读该 Skill 再调用。',
+    '### 生成类 Skill 的使用方式',
+    `- 本次已绑定的生成 Skill：${names}。`,
+    `- 本次只可使用以上已绑定的生成 Skill；未绑定的生成类型不要安排。如果任务需要${labels}，只需写清用途、数量、规格 / 风格与在流程中的位置，并用一句「使用 \`${bound[0].slug}\` Skill」这样的方式点名对应 Skill。不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板——执行者会自行完整阅读该 Skill 再调用。`,
     '- 不需要生成时，不要为了凑内容强行安排生成。',
   ].join('\n');
 }
@@ -134,6 +138,7 @@ const EXECUTION_WORKSTYLE = [
 /** Durable first message for the task-brief conversation (stage one). */
 export function buildBriefPrompt(input: CreationContextInput, options: SkillPromptOptions = {}): string {
   const idea = input.idea.trim();
+  const generationBlock = generationSkillsBlock(input.skills);
   return [
     `我的创作想法、背景、诉求与方向如下：\n${idea}`,
     ...(input.attachments?.length ? [attachmentsBlock(input.attachments)] : []),
@@ -152,7 +157,7 @@ export function buildBriefPrompt(input: CreationContextInput, options: SkillProm
       '- **事实与边界**：只用已有信息；不确定的事实、数字、来源、案例与亲历一律标为待核实或假设，不编造。不要在这一会话里写最终成稿，也不要假装已经执行。',
       '- 已绑定的 Skill 是本次的方法参考：遇到相关取舍时按它做，不要把 Skill 正文整段抄进任务书，也不需要逐条复述所有平台规则。',
       '- **自包含的 Markdown 任务书**：你的任务书会被保存为一份 Markdown 文件供执行者完整阅读；写清执行所需的上下文，不要只给摘要或依赖本会话才能理解的指代。',
-      generationSkillsBlock(),
+      ...(generationBlock ? [generationBlock] : []),
       '',
       '### 工作方式',
       '- 信息够就直接给完整任务书，不要用提问拖延；只有会明显改变方向的缺口才先问最多 2–3 个关键问题。能用标注假设继续的，就先给出可执行版本，并在任务书里点出待确认项。',
@@ -178,7 +183,7 @@ export function buildBriefSystemPrompt(): string {
     '- 先立住一个核心判断，再围绕它取舍；按任务复杂度组织板块，不要套用固定目录或写空泛套话。',
     '- 核心判断与结构成形后直接保存，不要停在思考或未保存的草稿里。',
     '- 用户提出修改时，只改相关部分并保留仍然成立的内容；改完必须再次调用工具保存最新版。',
-    '- 任务书要自包含，执行者会从 Markdown 文件完整阅读；涉及图像 / 视频 / 音频 / 3D 生成时只点名对应生成 Skill，不展开接口细节。',
+    '- 任务书要自包含，执行者会从 Markdown 文件完整阅读；涉及生成类 Skill 时只点名本次实际绑定的对应 Skill，不展开接口细节。',
     `- 使用 \`${BRIEF_SAVE_TOOL_NAME}\` 保存或更新任务书；这是把任务书交回雕龙阁的唯一方式。`,
     '- 工具返回失败时按错误修正并重试，不要在未成功时声称已保存。',
     '- 无论是否已保存，都明确告诉用户：任务书需要回到雕龙阁确认或修改，确认后才会启动执行会话；不要声称已开始执行，也不要输出最终成稿。',

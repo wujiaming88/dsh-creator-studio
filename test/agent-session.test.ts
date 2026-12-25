@@ -444,6 +444,26 @@ describe('DSH native session launches', () => {
     expect(h.sections[0].text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
   });
 
+  it('does not mention a Skill tool or mount files for execution with no bound Skills', async () => {
+    const dir = await tempDir();
+    const h = enableNativeSkills(harness({ neverIdle: true }), 'researcher');
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const base = briefCall({ role: builtinRoles('')[0], agentPreset: 'researcher' });
+    const launched = await bridge.launchExecution({
+      ...base,
+      skills: [],
+      brief: { title: '无绑定 Skill', content: '本次不应使用未绑定的生成 Skill。' },
+      briefFile: '/tmp/creator-studio/briefs/no-skills.md',
+    });
+    const text = h.followups[0].content[0].text;
+    expect(text).toContain('# 开始执行');
+    expect(text).toContain('/tmp/creator-studio/briefs/no-skills.md');
+    expect(text).not.toContain('`skill` 工具');
+    expect(text).not.toContain('.dsh/skills');
+    expect(text).not.toContain('image-generation');
+    await expect(access(path.join(dir, 'sessions', launched.sessionId, '.dsh', 'skills'))).rejects.toThrow();
+  });
+
   it('falls back to inline stable Skill folders when the preset lacks native skill plugins or inspection fails', async () => {
     const dir = await tempDir();
     const missingProvider = enableNativeSkills(harness({ neverIdle: true }), 'default-preset', ['@deepseek-ai/dsh-tool-skill']);

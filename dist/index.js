@@ -20451,12 +20451,16 @@ function executionAttachmentsBlock(attachments) {
     ...lines
   ].join("\n");
 }
-function generationSkillsBlock() {
-  const names = GENERATION_SKILL_REFS.map((item) => `\`${item.slug}\`\uFF08${item.name}\uFF09`).join("\u3001");
+function generationSkillsBlock(skills2) {
+  const boundSlugs = new Set(skills2.map((skill) => skill.slug));
+  const bound = GENERATION_SKILL_REFS.filter((item) => boundSlugs.has(item.slug));
+  if (!bound.length) return "";
+  const names = bound.map((item) => `\`${item.slug}\`\uFF08${item.name}\uFF09`).join("\u3001");
+  const labels = bound.map((item) => item.name).join("\u3001");
   return [
-    "### \u751F\u6210\u7C7B\u57FA\u7840 Skill\uFF08\u59CB\u7EC8\u53EF\u7528\uFF09",
-    `- \u672C\u6B21\u59CB\u7EC8\u53EF\u7528\u7684\u751F\u6210 Skill\uFF1A${names}\u3002`,
-    "- \u5982\u679C\u4EFB\u52A1\u9700\u8981\u751F\u6210\u56FE\u50CF\u3001\u89C6\u9891\u3001\u97F3\u9891\uFF08\u8BED\u97F3\uFF09\u6216 3D\uFF0C\u53EA\u9700\u5199\u6E05\u7528\u9014\u3001\u6570\u91CF\u3001\u89C4\u683C / \u98CE\u683C\u4E0E\u5728\u6D41\u7A0B\u4E2D\u7684\u4F4D\u7F6E\uFF0C\u5E76\u7528\u4E00\u53E5\u300C\u4F7F\u7528 `image-generation` Skill\u300D\u8FD9\u6837\u7684\u65B9\u5F0F\u70B9\u540D\u5BF9\u5E94 Skill\u3002\u4E0D\u8981\u5728\u4EFB\u52A1\u4E66\u91CC\u5C55\u5F00\u6A21\u578B ID\u3001API \u5B57\u6BB5\u3001\u8C03\u7528\u6B65\u9AA4\u6216\u957F\u63D0\u793A\u8BCD\u6A21\u677F\u2014\u2014\u6267\u884C\u8005\u4F1A\u81EA\u884C\u5B8C\u6574\u9605\u8BFB\u8BE5 Skill \u518D\u8C03\u7528\u3002",
+    "### \u751F\u6210\u7C7B Skill \u7684\u4F7F\u7528\u65B9\u5F0F",
+    `- \u672C\u6B21\u5DF2\u7ED1\u5B9A\u7684\u751F\u6210 Skill\uFF1A${names}\u3002`,
+    `- \u672C\u6B21\u53EA\u53EF\u4F7F\u7528\u4EE5\u4E0A\u5DF2\u7ED1\u5B9A\u7684\u751F\u6210 Skill\uFF1B\u672A\u7ED1\u5B9A\u7684\u751F\u6210\u7C7B\u578B\u4E0D\u8981\u5B89\u6392\u3002\u5982\u679C\u4EFB\u52A1\u9700\u8981${labels}\uFF0C\u53EA\u9700\u5199\u6E05\u7528\u9014\u3001\u6570\u91CF\u3001\u89C4\u683C / \u98CE\u683C\u4E0E\u5728\u6D41\u7A0B\u4E2D\u7684\u4F4D\u7F6E\uFF0C\u5E76\u7528\u4E00\u53E5\u300C\u4F7F\u7528 \`${bound[0].slug}\` Skill\u300D\u8FD9\u6837\u7684\u65B9\u5F0F\u70B9\u540D\u5BF9\u5E94 Skill\u3002\u4E0D\u8981\u5728\u4EFB\u52A1\u4E66\u91CC\u5C55\u5F00\u6A21\u578B ID\u3001API \u5B57\u6BB5\u3001\u8C03\u7528\u6B65\u9AA4\u6216\u957F\u63D0\u793A\u8BCD\u6A21\u677F\u2014\u2014\u6267\u884C\u8005\u4F1A\u81EA\u884C\u5B8C\u6574\u9605\u8BFB\u8BE5 Skill \u518D\u8C03\u7528\u3002`,
     "- \u4E0D\u9700\u8981\u751F\u6210\u65F6\uFF0C\u4E0D\u8981\u4E3A\u4E86\u51D1\u5185\u5BB9\u5F3A\u884C\u5B89\u6392\u751F\u6210\u3002"
   ].join("\n");
 }
@@ -20472,6 +20476,7 @@ var EXECUTION_WORKSTYLE = [
 ].join("\n");
 function buildBriefPrompt(input2, options = {}) {
   const idea = input2.idea.trim();
+  const generationBlock = generationSkillsBlock(input2.skills);
   return [
     `\u6211\u7684\u521B\u4F5C\u60F3\u6CD5\u3001\u80CC\u666F\u3001\u8BC9\u6C42\u4E0E\u65B9\u5411\u5982\u4E0B\uFF1A
 ${idea}`,
@@ -20492,7 +20497,7 @@ ${channelsBlock(input2.channels)}`,
       "- **\u4E8B\u5B9E\u4E0E\u8FB9\u754C**\uFF1A\u53EA\u7528\u5DF2\u6709\u4FE1\u606F\uFF1B\u4E0D\u786E\u5B9A\u7684\u4E8B\u5B9E\u3001\u6570\u5B57\u3001\u6765\u6E90\u3001\u6848\u4F8B\u4E0E\u4EB2\u5386\u4E00\u5F8B\u6807\u4E3A\u5F85\u6838\u5B9E\u6216\u5047\u8BBE\uFF0C\u4E0D\u7F16\u9020\u3002\u4E0D\u8981\u5728\u8FD9\u4E00\u4F1A\u8BDD\u91CC\u5199\u6700\u7EC8\u6210\u7A3F\uFF0C\u4E5F\u4E0D\u8981\u5047\u88C5\u5DF2\u7ECF\u6267\u884C\u3002",
       "- \u5DF2\u7ED1\u5B9A\u7684 Skill \u662F\u672C\u6B21\u7684\u65B9\u6CD5\u53C2\u8003\uFF1A\u9047\u5230\u76F8\u5173\u53D6\u820D\u65F6\u6309\u5B83\u505A\uFF0C\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u6284\u8FDB\u4EFB\u52A1\u4E66\uFF0C\u4E5F\u4E0D\u9700\u8981\u9010\u6761\u590D\u8FF0\u6240\u6709\u5E73\u53F0\u89C4\u5219\u3002",
       "- **\u81EA\u5305\u542B\u7684 Markdown \u4EFB\u52A1\u4E66**\uFF1A\u4F60\u7684\u4EFB\u52A1\u4E66\u4F1A\u88AB\u4FDD\u5B58\u4E3A\u4E00\u4EFD Markdown \u6587\u4EF6\u4F9B\u6267\u884C\u8005\u5B8C\u6574\u9605\u8BFB\uFF1B\u5199\u6E05\u6267\u884C\u6240\u9700\u7684\u4E0A\u4E0B\u6587\uFF0C\u4E0D\u8981\u53EA\u7ED9\u6458\u8981\u6216\u4F9D\u8D56\u672C\u4F1A\u8BDD\u624D\u80FD\u7406\u89E3\u7684\u6307\u4EE3\u3002",
-      generationSkillsBlock(),
+      ...generationBlock ? [generationBlock] : [],
       "",
       "### \u5DE5\u4F5C\u65B9\u5F0F",
       "- \u4FE1\u606F\u591F\u5C31\u76F4\u63A5\u7ED9\u5B8C\u6574\u4EFB\u52A1\u4E66\uFF0C\u4E0D\u8981\u7528\u63D0\u95EE\u62D6\u5EF6\uFF1B\u53EA\u6709\u4F1A\u660E\u663E\u6539\u53D8\u65B9\u5411\u7684\u7F3A\u53E3\u624D\u5148\u95EE\u6700\u591A 2\u20133 \u4E2A\u5173\u952E\u95EE\u9898\u3002\u80FD\u7528\u6807\u6CE8\u5047\u8BBE\u7EE7\u7EED\u7684\uFF0C\u5C31\u5148\u7ED9\u51FA\u53EF\u6267\u884C\u7248\u672C\uFF0C\u5E76\u5728\u4EFB\u52A1\u4E66\u91CC\u70B9\u51FA\u5F85\u786E\u8BA4\u9879\u3002",
@@ -20516,7 +20521,7 @@ function buildBriefSystemPrompt() {
     "- \u5148\u7ACB\u4F4F\u4E00\u4E2A\u6838\u5FC3\u5224\u65AD\uFF0C\u518D\u56F4\u7ED5\u5B83\u53D6\u820D\uFF1B\u6309\u4EFB\u52A1\u590D\u6742\u5EA6\u7EC4\u7EC7\u677F\u5757\uFF0C\u4E0D\u8981\u5957\u7528\u56FA\u5B9A\u76EE\u5F55\u6216\u5199\u7A7A\u6CDB\u5957\u8BDD\u3002",
     "- \u6838\u5FC3\u5224\u65AD\u4E0E\u7ED3\u6784\u6210\u5F62\u540E\u76F4\u63A5\u4FDD\u5B58\uFF0C\u4E0D\u8981\u505C\u5728\u601D\u8003\u6216\u672A\u4FDD\u5B58\u7684\u8349\u7A3F\u91CC\u3002",
     "- \u7528\u6237\u63D0\u51FA\u4FEE\u6539\u65F6\uFF0C\u53EA\u6539\u76F8\u5173\u90E8\u5206\u5E76\u4FDD\u7559\u4ECD\u7136\u6210\u7ACB\u7684\u5185\u5BB9\uFF1B\u6539\u5B8C\u5FC5\u987B\u518D\u6B21\u8C03\u7528\u5DE5\u5177\u4FDD\u5B58\u6700\u65B0\u7248\u3002",
-    "- \u4EFB\u52A1\u4E66\u8981\u81EA\u5305\u542B\uFF0C\u6267\u884C\u8005\u4F1A\u4ECE Markdown \u6587\u4EF6\u5B8C\u6574\u9605\u8BFB\uFF1B\u6D89\u53CA\u56FE\u50CF / \u89C6\u9891 / \u97F3\u9891 / 3D \u751F\u6210\u65F6\u53EA\u70B9\u540D\u5BF9\u5E94\u751F\u6210 Skill\uFF0C\u4E0D\u5C55\u5F00\u63A5\u53E3\u7EC6\u8282\u3002",
+    "- \u4EFB\u52A1\u4E66\u8981\u81EA\u5305\u542B\uFF0C\u6267\u884C\u8005\u4F1A\u4ECE Markdown \u6587\u4EF6\u5B8C\u6574\u9605\u8BFB\uFF1B\u6D89\u53CA\u751F\u6210\u7C7B Skill \u65F6\u53EA\u70B9\u540D\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94 Skill\uFF0C\u4E0D\u5C55\u5F00\u63A5\u53E3\u7EC6\u8282\u3002",
     `- \u4F7F\u7528 \`${BRIEF_SAVE_TOOL_NAME}\` \u4FDD\u5B58\u6216\u66F4\u65B0\u4EFB\u52A1\u4E66\uFF1B\u8FD9\u662F\u628A\u4EFB\u52A1\u4E66\u4EA4\u56DE\u96D5\u9F99\u9601\u7684\u552F\u4E00\u65B9\u5F0F\u3002`,
     "- \u5DE5\u5177\u8FD4\u56DE\u5931\u8D25\u65F6\u6309\u9519\u8BEF\u4FEE\u6B63\u5E76\u91CD\u8BD5\uFF0C\u4E0D\u8981\u5728\u672A\u6210\u529F\u65F6\u58F0\u79F0\u5DF2\u4FDD\u5B58\u3002",
     "- \u65E0\u8BBA\u662F\u5426\u5DF2\u4FDD\u5B58\uFF0C\u90FD\u660E\u786E\u544A\u8BC9\u7528\u6237\uFF1A\u4EFB\u52A1\u4E66\u9700\u8981\u56DE\u5230\u96D5\u9F99\u9601\u786E\u8BA4\u6216\u4FEE\u6539\uFF0C\u786E\u8BA4\u540E\u624D\u4F1A\u542F\u52A8\u6267\u884C\u4F1A\u8BDD\uFF1B\u4E0D\u8981\u58F0\u79F0\u5DF2\u5F00\u59CB\u6267\u884C\uFF0C\u4E5F\u4E0D\u8981\u8F93\u51FA\u6700\u7EC8\u6210\u7A3F\u3002"
@@ -20971,6 +20976,7 @@ function createDshAgentSessionBridge(services, options) {
         `\u5168\u90E8\u4EA4\u4ED8\u7269\u5B8C\u6210\u5E76\u81EA\u68C0\u540E\uFF0C\u8C03\u7528 \`${EXECUTION_COMPLETE_TOOL_NAME}\` \u6807\u8BB0\u672C\u6B21\u521B\u4F5C\u5B8C\u6210\uFF0C\u5E76\u5728 \`deliverables\` \u4E2D\u767B\u8BB0\u7528\u6237\u771F\u6B63\u9700\u8981\u4E0B\u8F7D\u7684\u5B9E\u9645\u4EA4\u4ED8\u6587\u4EF6\u76F8\u5BF9\u8DEF\u5F84\uFF08\u5982 "\u7B14\u8BB0\u5B9A\u7A3F.md"\u3001"images/01-cover.png"\uFF09\uFF1B\u4E0D\u8981\u5305\u542B .work\u3001.dsh\u3001node_modules\u3001\u8FC7\u7A0B\u811A\u672C\u3001\u4F9D\u8D56\u3001\u4E34\u65F6\u6587\u4EF6\u6216\u65E5\u5FD7\u3002\u672A\u5B8C\u6210\u524D\u4E0D\u8981\u8C03\u7528\u3002\u4E3B Bot \u5BF9\u8BDD\u4F1A\u76F4\u63A5\u5C55\u793A\u8FD9\u4E9B\u6587\u4EF6\u7684\u9884\u89C8 / \u4E0B\u8F7D\u5165\u53E3\u3002`
       ].join("");
       const promptInput = { briefFile: call.briefFile, ...call.attachments?.length ? { attachments: call.attachments } : {} };
+      const hasBoundSkills = call.skills.length > 0;
       return launchNative({
         agentPreset: call.agentPreset,
         ...call.provider ? { provider: call.provider } : {},
@@ -20978,8 +20984,8 @@ function createDshAgentSessionBridge(services, options) {
         ...call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {},
         systemText,
         userText: buildExecutionFallbackPrompt(call),
-        mountedUserText: buildExecutionPrompt(promptInput, { skillFilesAvailable: true }),
-        nativeUserText: buildExecutionPrompt(promptInput, { nativeSkills: true }),
+        mountedUserText: buildExecutionPrompt(promptInput, hasBoundSkills ? { skillFilesAvailable: true } : {}),
+        nativeUserText: buildExecutionPrompt(promptInput, hasBoundSkills ? { nativeSkills: true } : {}),
         nativeSkills: call.skills,
         mountPolicy: "always",
         title: titleForExecution(call.role, call.brief.title),
@@ -28859,24 +28865,6 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
   roleSkills(data, role) {
     return role.skillIds.map((id) => data.skills.find((skill) => skill.id === id)).filter((skill) => Boolean(skill));
   }
-  /**
-   * The four generation Skills are built-in base capabilities: they are always
-   * available to brief and execution sessions in addition to the Bot-bound
-   * Skills. If a user edited/published one in Studio, that current copy wins.
-   */
-  sessionSkills(data, role) {
-    const result = [];
-    const add = (skill) => {
-      if (!skill) return;
-      if (result.some((item) => item.id === skill.id || item.slug === skill.slug)) return;
-      result.push(skill);
-    };
-    for (const builtin of builtinGenerationSkills(this.now())) {
-      add(data.skills.find((skill) => skill.id === builtin.id) ?? data.skills.find((skill) => skill.slug === builtin.slug) ?? builtin);
-    }
-    for (const bound of this.roleSkills(data, role)) add(bound);
-    return result;
-  }
   ensureGenerationSkills(data) {
     let changed = false;
     for (const builtin of builtinGenerationSkills(this.now())) {
@@ -28944,7 +28932,7 @@ ${content.trim()}
       result = await sessions.launchBrief({
         idea,
         role,
-        skills: this.sessionSkills(data, role),
+        skills: this.roleSkills(data, role),
         channels: channels2,
         attachments: clone2(attachments),
         ...this.roleRoute(role),
@@ -29016,7 +29004,7 @@ ${content.trim()}
         brief: { title, content },
         briefFile,
         role,
-        skills: this.sessionSkills(data, role),
+        skills: this.roleSkills(data, role),
         channels: channels2,
         attachments: clone2(creation.attachments ?? []),
         ...this.roleRoute(role),
@@ -31080,12 +31068,12 @@ function createMediaTools(options) {
   return [
     makeTool({
       name: IMAGE_GENERATE_TOOL_NAME,
-      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seedream 5.5 \u56FE\u50CF\u751F\u6210\u6A21\u578B\uFF08doubao-seedream-5-5\uFF09\u751F\u6210\u6216\u7F16\u8F91\u56FE\u7247\uFF0C\u5E76\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u5148\u52A0\u8F7D\u5185\u7F6E `image-generation` Skill\uFF0C\u6309\u5B83\u6784\u9020 request\uFF1Bmodel \u7531\u5BBF\u4E3B\u4ECE DSH \u6A21\u578B\u76EE\u5F55\u89E3\u6790\uFF0C\u4E0D\u8981\u4F20\u3002",
+      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seedream 5.5 \u56FE\u50CF\u751F\u6210\u6A21\u578B\uFF08doubao-seedream-5-5\uFF09\u751F\u6210\u6216\u7F16\u8F91\u56FE\u7247\uFF0C\u5E76\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u6784\u9020 request\uFF1Bmodel \u7531\u5BBF\u4E3B\u4ECE DSH \u6A21\u578B\u76EE\u5F55\u89E3\u6790\uFF0C\u4E0D\u8981\u4F20\u3002",
       timeoutMs: 6e5,
       parameters: {
         type: "object",
         properties: {
-          request: { type: "object", description: "Seedream 5.5 \u8BF7\u6C42\u5BF9\u8C61\uFF08\u4E0D\u542B model\uFF09\uFF1B\u5B57\u6BB5\u4E0E\u7EA6\u675F\u89C1 image-generation Skill \u7684 references/api.md\u3002", additionalProperties: true }
+          request: { type: "object", description: "Seedream 5.5 \u8BF7\u6C42\u5BF9\u8C61\uFF08\u4E0D\u542B model\uFF09\uFF1B\u5B57\u6BB5\u4E0E\u7EA6\u675F\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill \u7684 references/api.md\u3002", additionalProperties: true }
         },
         required: ["request"],
         additionalProperties: false
@@ -31094,12 +31082,12 @@ function createMediaTools(options) {
     }),
     makeTool({
       name: AUDIO_GENERATE_TOOL_NAME,
-      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seed-Audio 1.5 \u6A21\u578B\uFF08doubao-seed-audio-1-5\uFF09\u751F\u6210\u97F3\u9891\u3001\u97F3\u9891\u5206\u8F68\u6216\u89C6\u9891\u7FFB\u914D\uFF0C\u5E76\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u5148\u52A0\u8F7D\u5185\u7F6E `audio-generation` Skill\uFF0C\u6309\u5B83\u6784\u9020 request\uFF1Bmodel \u7531\u5BBF\u4E3B\u89E3\u6790\uFF0C\u4E0D\u8981\u4F20\u3002",
+      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seed-Audio 1.5 \u6A21\u578B\uFF08doubao-seed-audio-1-5\uFF09\u751F\u6210\u97F3\u9891\u3001\u97F3\u9891\u5206\u8F68\u6216\u89C6\u9891\u7FFB\u914D\uFF0C\u5E76\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u6784\u9020 request\uFF1Bmodel \u7531\u5BBF\u4E3B\u89E3\u6790\uFF0C\u4E0D\u8981\u4F20\u3002",
       timeoutMs: 18e5,
       parameters: {
         type: "object",
         properties: {
-          request: { type: "object", description: "Seed-Audio 1.5 \u8BF7\u6C42\u5BF9\u8C61\uFF08\u4E0D\u542B model\uFF09\uFF1B\u5B57\u6BB5\u4E0E\u7EA6\u675F\u89C1 audio-generation Skill \u7684 references/api.md\u3002", additionalProperties: true }
+          request: { type: "object", description: "Seed-Audio 1.5 \u8BF7\u6C42\u5BF9\u8C61\uFF08\u4E0D\u542B model\uFF09\uFF1B\u5B57\u6BB5\u4E0E\u7EA6\u675F\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill \u7684 references/api.md\u3002", additionalProperties: true }
         },
         required: ["request"],
         additionalProperties: false
@@ -31108,13 +31096,13 @@ function createMediaTools(options) {
     }),
     makeTool({
       name: VIDEO_GENERATE_TOOL_NAME,
-      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seedance 2.5 flash \u6A21\u578B\uFF08doubao-seedance-2-5-flash\uFF09\u521B\u5EFA\u6216\u67E5\u8BE2\u89C6\u9891\u751F\u6210\u4EFB\u52A1\uFF0C\u5E76\u4E0B\u8F7D\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u5148\u52A0\u8F7D\u5185\u7F6E `video-generation` Skill\uFF1Baction \u4E3A create \u65F6\u4F20 request\uFF08\u4E0D\u542B model\uFF09\uFF0C\u67E5\u8BE2\u65F6\u4F20\u540C\u4E00 taskId\u3002",
+      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seedance 2.5 flash \u6A21\u578B\uFF08doubao-seedance-2-5-flash\uFF09\u521B\u5EFA\u6216\u67E5\u8BE2\u89C6\u9891\u751F\u6210\u4EFB\u52A1\uFF0C\u5E76\u4E0B\u8F7D\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u7684\u8BF4\u660E\u64CD\u4F5C\uFF1Baction \u4E3A create \u65F6\u4F20 request\uFF08\u4E0D\u542B model\uFF09\uFF0C\u67E5\u8BE2\u65F6\u4F20\u540C\u4E00 taskId\u3002",
       timeoutMs: 12e4,
       parameters: {
         type: "object",
         properties: {
           action: { type: "string", enum: ["create", "wait", "get"], description: "create \u521B\u5EFA\u4EFB\u52A1\uFF1Bwait \u7B49\u5F85\u6700\u591A waitSeconds \u79D2\u5E76\u5728\u6210\u529F\u65F6\u4E0B\u8F7D\uFF1Bget \u67E5\u8BE2\u4E00\u6B21\u72B6\u6001\uFF0C\u6210\u529F\u65F6\u4E0B\u8F7D\u3002" },
-          request: { type: "object", description: "create \u5FC5\u586B\uFF1ASeedance 2.5 flash \u8BF7\u6C42\u4F53\uFF08\u4E0D\u542B model\uFF09\uFF0Ccontent \u4E0E\u53C2\u6570\u89C1 video-generation Skill\u3002", additionalProperties: true },
+          request: { type: "object", description: "create \u5FC5\u586B\uFF1ASeedance 2.5 flash \u8BF7\u6C42\u4F53\uFF08\u4E0D\u542B model\uFF09\uFF0Ccontent \u4E0E\u53C2\u6570\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\u3002", additionalProperties: true },
           taskId: { type: "string", description: "wait / get \u5FC5\u586B\uFF1A\u521B\u5EFA\u4EFB\u52A1\u8FD4\u56DE\u7684 taskId\u3002" },
           waitSeconds: { type: "integer", minimum: 1, maximum: 25, description: "wait \u7684\u672C\u5730\u7B49\u5F85\u4E0A\u9650\uFF0C\u9ED8\u8BA4 20 \u79D2\uFF1B\u8D85\u65F6\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002" }
         },
@@ -31125,13 +31113,13 @@ function createMediaTools(options) {
     }),
     makeTool({
       name: THREE_D_GENERATE_TOOL_NAME,
-      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seed3D 2.0 \u6A21\u578B\uFF08doubao-seed3d-2-0\uFF09\u7531\u4E00\u5F20\u56FE\u7247\u751F\u6210 3D \u6A21\u578B zip\uFF0C\u5E76\u4E0B\u8F7D\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u5148\u52A0\u8F7D\u5185\u7F6E `3d-generation` Skill\uFF1Baction \u4E3A create \u65F6\u4F20 request\uFF08\u4E0D\u542B model\uFF09\uFF0C\u67E5\u8BE2\u65F6\u4F20\u540C\u4E00 taskId\u3002",
+      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seed3D 2.0 \u6A21\u578B\uFF08doubao-seed3d-2-0\uFF09\u7531\u4E00\u5F20\u56FE\u7247\u751F\u6210 3D \u6A21\u578B zip\uFF0C\u5E76\u4E0B\u8F7D\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u7684\u8BF4\u660E\u64CD\u4F5C\uFF1Baction \u4E3A create \u65F6\u4F20 request\uFF08\u4E0D\u542B model\uFF09\uFF0C\u67E5\u8BE2\u65F6\u4F20\u540C\u4E00 taskId\u3002",
       timeoutMs: 12e4,
       parameters: {
         type: "object",
         properties: {
           action: { type: "string", enum: ["create", "wait", "get"], description: "create \u521B\u5EFA\u4EFB\u52A1\uFF1Bwait \u7B49\u5F85\u6700\u591A waitSeconds \u79D2\u5E76\u5728\u6210\u529F\u65F6\u4E0B\u8F7D\uFF1Bget \u67E5\u8BE2\u4E00\u6B21\u72B6\u6001\uFF0C\u6210\u529F\u65F6\u4E0B\u8F7D\u3002" },
-          request: { type: "object", description: "create \u5FC5\u586B\uFF1ASeed3D 2.0 \u8BF7\u6C42\u4F53\uFF08\u4E0D\u542B model\uFF09\uFF0Ccontent \u4E2D\u987B\u6709 1 \u5F20 image_url\uFF1B\u5B57\u6BB5\u89C1 3d-generation Skill\u3002", additionalProperties: true },
+          request: { type: "object", description: "create \u5FC5\u586B\uFF1ASeed3D 2.0 \u8BF7\u6C42\u4F53\uFF08\u4E0D\u542B model\uFF09\uFF0Ccontent \u4E2D\u987B\u6709 1 \u5F20 image_url\uFF1B\u5B57\u6BB5\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\u3002", additionalProperties: true },
           taskId: { type: "string", description: "wait / get \u5FC5\u586B\uFF1A\u521B\u5EFA\u4EFB\u52A1\u8FD4\u56DE\u7684 taskId\u3002" },
           waitSeconds: { type: "integer", minimum: 1, maximum: 25, description: "wait \u7684\u672C\u5730\u7B49\u5F85\u4E0A\u9650\uFF0C\u9ED8\u8BA4 20 \u79D2\uFF1B\u8D85\u65F6\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002" }
         },

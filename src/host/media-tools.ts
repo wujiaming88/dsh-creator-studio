@@ -841,12 +841,12 @@ export function createMediaTools(options: CreateMediaToolsOptions): any[] {
   return [
     makeTool({
       name: IMAGE_GENERATE_TOOL_NAME,
-      description: '使用 DSH 中配置的 Seedream 5.5 图像生成模型（doubao-seedream-5-5）生成或编辑图片，并保存到当前会话。先加载内置 `image-generation` Skill，按它构造 request；model 由宿主从 DSH 模型目录解析，不要传。',
+      description: '使用 DSH 中配置的 Seedream 5.5 图像生成模型（doubao-seedream-5-5）生成或编辑图片，并保存到当前会话。按本次实际绑定的对应生成 Skill（若已绑定）构造 request；model 由宿主从 DSH 模型目录解析，不要传。',
       timeoutMs: 600000,
       parameters: {
         type: 'object',
         properties: {
-          request: { type: 'object', description: 'Seedream 5.5 请求对象（不含 model）；字段与约束见 image-generation Skill 的 references/api.md。', additionalProperties: true },
+          request: { type: 'object', description: 'Seedream 5.5 请求对象（不含 model）；字段与约束见本次实际绑定的对应生成 Skill 的 references/api.md。', additionalProperties: true },
         },
         required: ['request'],
         additionalProperties: false,
@@ -855,12 +855,12 @@ export function createMediaTools(options: CreateMediaToolsOptions): any[] {
     }),
     makeTool({
       name: AUDIO_GENERATE_TOOL_NAME,
-      description: '使用 DSH 中配置的 Seed-Audio 1.5 模型（doubao-seed-audio-1-5）生成音频、音频分轨或视频翻配，并保存到当前会话。先加载内置 `audio-generation` Skill，按它构造 request；model 由宿主解析，不要传。',
+      description: '使用 DSH 中配置的 Seed-Audio 1.5 模型（doubao-seed-audio-1-5）生成音频、音频分轨或视频翻配，并保存到当前会话。按本次实际绑定的对应生成 Skill（若已绑定）构造 request；model 由宿主解析，不要传。',
       timeoutMs: 1800000,
       parameters: {
         type: 'object',
         properties: {
-          request: { type: 'object', description: 'Seed-Audio 1.5 请求对象（不含 model）；字段与约束见 audio-generation Skill 的 references/api.md。', additionalProperties: true },
+          request: { type: 'object', description: 'Seed-Audio 1.5 请求对象（不含 model）；字段与约束见本次实际绑定的对应生成 Skill 的 references/api.md。', additionalProperties: true },
         },
         required: ['request'],
         additionalProperties: false,
@@ -869,13 +869,13 @@ export function createMediaTools(options: CreateMediaToolsOptions): any[] {
     }),
     makeTool({
       name: VIDEO_GENERATE_TOOL_NAME,
-      description: '使用 DSH 中配置的 Seedance 2.5 flash 模型（doubao-seedance-2-5-flash）创建或查询视频生成任务，并下载到当前会话。先加载内置 `video-generation` Skill；action 为 create 时传 request（不含 model），查询时传同一 taskId。',
+      description: '使用 DSH 中配置的 Seedance 2.5 flash 模型（doubao-seedance-2-5-flash）创建或查询视频生成任务，并下载到当前会话。按本次实际绑定的对应生成 Skill（若已绑定）的说明操作；action 为 create 时传 request（不含 model），查询时传同一 taskId。',
       timeoutMs: 120000,
       parameters: {
         type: 'object',
         properties: {
           action: { type: 'string', enum: ['create', 'wait', 'get'], description: 'create 创建任务；wait 等待最多 waitSeconds 秒并在成功时下载；get 查询一次状态，成功时下载。' },
-          request: { type: 'object', description: 'create 必填：Seedance 2.5 flash 请求体（不含 model），content 与参数见 video-generation Skill。', additionalProperties: true },
+          request: { type: 'object', description: 'create 必填：Seedance 2.5 flash 请求体（不含 model），content 与参数见本次实际绑定的对应生成 Skill。', additionalProperties: true },
           taskId: { type: 'string', description: 'wait / get 必填：创建任务返回的 taskId。' },
           waitSeconds: { type: 'integer', minimum: 1, maximum: 25, description: 'wait 的本地等待上限，默认 20 秒；超时不取消远端任务。' },
         },
@@ -886,13 +886,13 @@ export function createMediaTools(options: CreateMediaToolsOptions): any[] {
     }),
     makeTool({
       name: THREE_D_GENERATE_TOOL_NAME,
-      description: '使用 DSH 中配置的 Seed3D 2.0 模型（doubao-seed3d-2-0）由一张图片生成 3D 模型 zip，并下载到当前会话。先加载内置 `3d-generation` Skill；action 为 create 时传 request（不含 model），查询时传同一 taskId。',
+      description: '使用 DSH 中配置的 Seed3D 2.0 模型（doubao-seed3d-2-0）由一张图片生成 3D 模型 zip，并下载到当前会话。按本次实际绑定的对应生成 Skill（若已绑定）的说明操作；action 为 create 时传 request（不含 model），查询时传同一 taskId。',
       timeoutMs: 120000,
       parameters: {
         type: 'object',
         properties: {
           action: { type: 'string', enum: ['create', 'wait', 'get'], description: 'create 创建任务；wait 等待最多 waitSeconds 秒并在成功时下载；get 查询一次状态，成功时下载。' },
-          request: { type: 'object', description: 'create 必填：Seed3D 2.0 请求体（不含 model），content 中须有 1 张 image_url；字段见 3d-generation Skill。', additionalProperties: true },
+          request: { type: 'object', description: 'create 必填：Seed3D 2.0 请求体（不含 model），content 中须有 1 张 image_url；字段见本次实际绑定的对应生成 Skill。', additionalProperties: true },
           taskId: { type: 'string', description: 'wait / get 必填：创建任务返回的 taskId。' },
           waitSeconds: { type: 'integer', minimum: 1, maximum: 25, description: 'wait 的本地等待上限，默认 20 秒；超时不取消远端任务。' },
         },

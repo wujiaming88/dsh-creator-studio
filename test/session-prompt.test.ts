@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtinChannels, builtinRoles, builtinSkills } from '../src/host/seed';
+import { builtinGenerationSkills } from '../src/host/generation-skills';
 import { makeSkillFolder } from '../src/host/skill-folder';
 import {
   buildBriefPrompt, buildBriefSystemPrompt, buildExecutionFallbackPrompt, buildExecutionPrompt,
@@ -133,17 +134,28 @@ describe('session prompt context builders', () => {
     expect(bare).not.toContain('本次附件');
   });
 
-  it('names the four generation Skills in the brief prompt and keeps API details out of the brief', () => {
-    const prompt = buildBriefPrompt({ idea: '做一条带配音的产品短片', role: builtinRoles(now)[0], skills: [], channels: [builtinChannels(now)[0]] });
-    for (const [slug, label] of [['image-generation', '图像生成'], ['video-generation', '视频生成'], ['audio-generation', '音频生成'], ['3d-generation', '3D 生成']] as const) {
-      expect(prompt).toContain(`\`${slug}\`（${label}）`);
-    }
-    expect(prompt).toContain('始终可用');
+  it('names only the bound generation Skills in the brief prompt and keeps API details out of the brief', () => {
+    const image = builtinGenerationSkills(now).find(skill => skill.slug === 'image-generation')!;
+    const prompt = buildBriefPrompt({
+      idea: '做一张带产品截图的封面', role: builtinRoles(now)[0], skills: [image], channels: [builtinChannels(now)[0]],
+    }, { nativeSkills: true });
+    expect(prompt).toContain('### 生成类 Skill 的使用方式');
+    expect(prompt).toContain('本次已绑定的生成 Skill：`image-generation`（图像生成）。');
+    expect(prompt).toContain('使用 `image-generation` Skill');
+    for (const slug of ['video-generation', 'audio-generation', '3d-generation']) expect(prompt).not.toContain(slug);
+    expect(prompt).not.toContain('始终可用');
     expect(prompt).toContain('不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板');
     expect(prompt).toContain('只需写清用途、数量、规格 / 风格与在流程中的位置');
     expect(prompt).not.toContain('doubao-seedream-5-5-261028');
     expect(prompt).toContain('Markdown 文件');
-    expect(buildBriefSystemPrompt()).toContain('只点名对应生成 Skill');
+    expect(buildBriefSystemPrompt()).toContain('只点名本次实际绑定的对应 Skill');
+
+    const withoutGeneration = buildBriefPrompt({
+      idea: '只写一篇文字稿', role: builtinRoles(now)[0], skills: builtinSkills(now), channels: [builtinChannels(now)[0]],
+    });
+    expect(withoutGeneration).not.toContain('生成类 Skill 的使用方式');
+    expect(withoutGeneration).not.toContain('image-generation');
+    expect(withoutGeneration).not.toContain('video-generation');
   });
 
   it('builds authoring prompts for a new Skill and for an existing draft with or without stable content', () => {

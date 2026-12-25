@@ -2,7 +2,9 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**：把领域 Bot、可复用 Skill、**平台**规则、任务书确认、执行会话与创作生命周期放在同一个轻量工作台里。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · v0.17.1 · SQLite 终态数据（`user_version = 2`）。
+适配 DSH `0.3.0-rc.2+` · v0.17.2 · SQLite 终态数据（`user_version = 2`）。
+
+v0.17.2 修复任务书 / 执行会话的 Skill 装配：只使用 Bot 实际绑定的 Skill，未绑定的内置生成 Skill 不再注入、不挂载、不写入 prompt。生成 Skill 仍在 Skill 库中，可显式绑定到 Bot；无界面、工具面或数据结构变化。
 
 v0.17.1 修复插件停用 / 热重载时 Studio SQLite 连接未关闭的问题：插件卸载时关闭数据库，数据库构造或加载失败时也释放半开连接；无界面、工具或数据结构变化。
 
@@ -40,7 +42,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 
 > 上面为官方 v0.16.0 包在 1920×975 点真实窗口的公开合成验收截图（三张主窗口 PNG）。图内只含雕龙阁区域，详细 manifest / 人工复核 / 未验证范围见 [docs/screenshots/v016-manifest.json](docs/screenshots/v016-manifest.json) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.15.0 的 Bot 表单 / Skill 库截图与更早记录保留在该验收记录和各自 manifest 中。
 >
-> v0.17.1 无界面变化；v0.17.0 不新增页面、组件或样式，以上仍是当前视觉基线；官方 v0.17.0 包真实窗口的执行中追加 / 完成态证据见 [docs/screenshots/v017-manifest.json](docs/screenshots/v017-manifest.json)（2 张对话截图），运行时回归见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> v0.17.2 / v0.17.1 无界面变化；v0.17.0 不新增页面、组件或样式，以上仍是当前视觉基线；官方 v0.17.0 包真实窗口的执行中追加 / 完成态证据见 [docs/screenshots/v017-manifest.json](docs/screenshots/v017-manifest.json)（2 张对话截图），运行时回归见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 主要能力
 
@@ -50,7 +52,7 @@ v0.10.0 引入 **主 Bot 总控**：独立持久 DSH 原生会话通过 Host 工
 - **任务恢复**：插件重载把 running / waiting 任务标为 interrupted，不自动重试；awaiting_confirmation 与 completed 保留，确认卡摘要仍有效。
 - **全生命周期创作**：和主 Bot 说说想法、添加附件；需要时主 Bot 用 ask question 弹窗确认 Bot / 平台；主 Bot 生成的任务书进入待确认，用户可以直接改标题 / 正文或点「让 Agent 修改」；只有点「开始创作」才启动执行会话。执行会话启动后记录进入「进行中」，可从「工作台 → 创作记录」查看并标记「已完成」、重新打开继续，或归档 / 恢复 / 复用为新的对话输入。归档后的记录可删除入口，但雕龙阁不删除 DSH 原会话。
 - **任务书落盘与完成工具**：确认后的任务书是 `<数据目录>/briefs/<creationId>.md` 的完整 Markdown；执行 prompt 只给路径并简要要求读完即执行。执行 Agent 在全部交付物完成并自检后调用 `creator_studio_execution_complete`，Host 按调用会话找到创作并幂等写入 `completedAt`。
-- **四个内置生成 Skill**：图像、视频、音频（语音）与 3D 生成随数据种子提供；任务书 prompt 只点名 Skill，不展开模型 ID / API 字段 / 长提示词模板。四个 DSH 原生媒体工具从 DSH 模型目录解析模型、从 DSH 凭据服务取 Ark Key；图片 / 音频同步调用，视频 / 3D 通过官方异步任务 `create → wait / get` 并自动下载产物到 `outputs/`。
+- **四个内置生成 Skill**：图像、视频、音频（语音）与 3D 生成随数据种子提供，作为可绑定 Skill 使用；只有 Bot 实际勾选绑定的生成 Skill 才进入任务书 / 执行会话，任务书 prompt 只点名已绑定 Skill，不展开模型 ID / API 字段 / 长提示词模板。四个 DSH 原生媒体工具从 DSH 模型目录解析模型、从 DSH 凭据服务取 Ark Key；图片 / 音频同步调用，视频 / 3D 通过官方异步任务 `create → wait / get` 并自动下载产物到 `outputs/`。
 - **附件随当前主对话进入主 Bot 并隔离**：点「附件」选择或在 composer 直接粘贴剪贴板图片 / 文件；每次创作最多 8 个附件、单文件上限 20 MB；Enter 发送（Shift+Enter 换行），纯文本粘贴不拦截；需要 Bot / 平台选择时由主 Bot 通过 `ask_user_question` 弹窗按需询问。PNG / JPEG / WebP / GIF 使用 DSH 原生图片附件块，其他文件使用 DSH 文件附件块；待用附件标记所属对话，切换对话时只显示该对话的待用附件，清空 / 开始任务书只消费所属对话的草稿；附件先随 `main.chat` 消息进入主 Bot，作为待用附件保留，主 Bot 的下一份任务书默认继承全部（显式 `attachmentIds: []` 才不用），同一组引用再进入任务书 / 执行会话。Studio 只保存元数据与 DSH 引用，不保存二进制。
 - **Bot 是协作助手**：每个 Bot 有领域简介、领域设定、要用的 Skill、DSH Agent preset、模型服务、模型与推理等级。Agent 选项按 DSH 内置中文名称显示并在选中后给出说明；模型未配置时跟随 DSH 默认；Bot 卡片显示模型摘要。Bot 可增删改。
 - **Agent Skills 标准文件夹**：根 `SKILL.md`（YAML frontmatter 的 `name` / `description` + Markdown 正文），可带 `references/`、`scripts/`、`assets/` 等 UTF-8 文本资源；Host 校验 slug 与 frontmatter `name` 一致、必填字段、标准外字段、路径安全与大小限制。

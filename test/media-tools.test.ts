@@ -110,6 +110,11 @@ describe('DSH-native media tool registration', () => {
       expect(tool.parameters.type).toBe('object');
       expect(tool.description.length).toBeGreaterThan(20);
       expect(tool.description).toContain('DSH');
+      const promptText = `${tool.description}\n${JSON.stringify(tool.parameters)}`;
+      expect(promptText).not.toContain('先加载内置');
+      for (const slug of ['image-generation', 'audio-generation', 'video-generation', '3d-generation']) {
+        expect(promptText).not.toContain(slug);
+      }
     }
     const image = h[0];
     const video = h[2];

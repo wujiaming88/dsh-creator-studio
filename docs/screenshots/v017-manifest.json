@@ -1,0 +1,37 @@
+{
+  "version": "0.17.0",
+  "evidenceStage": "official + real-window behavior evidence（官方 v0.17.0 包真实窗口 + 自动化）",
+  "capturedOn": "2026-12-25 16:09–16:12 Asia/Shanghai（真实 DSH 窗口；真实模型验收测试任务，测试后恢复 live 用户数据）",
+  "environment": "DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1920×975 点窗口（CUA 原始截图 2873×1459；两张对话证据图裁后 2453×850 / 2453×950）",
+  "crop": "两张图均来自同一个 2873×1459 原始截图，先裁掉左侧 DSH 外部侧栏（x<420），再保留对话行为证据区域：补充态取 (420,450,2873,1300) → 2453×850；完成态取 (420,300,2873,1250) → 2453×950。裁剪同时去掉 DSH 顶栏与右上角“已继续 1 个会话”浮层，只保留雕龙阁创作页，不拉伸。",
+  "reviewedBy": "lead agent 在真实 DSH CUA 窗口截取官方 v0.17.0 包的执行中追加与完成态，并用 read_image 逐张复核裁剪图；图内只含雕龙阁区域、测试任务内容与公开模型输出，不含 DSH 外部侧栏私人会话名、账号或真实用户内容。",
+  "evidenceNote": "用户于 16:05:54 重启 DSH 后，desktop profile 从官方 v0.17.0 包（file: tarball，SHA-256 289f18a5a3c3b6d568159239049f44ddede6a28db03baa91396086d325daa990）加载，`dsh.profile.bundles` 包含该 bundle，node_modules 为真实目录且无 src/。16:08 在真实窗口新开主对话并请求 Bot「Agent Harness研究员」/ 平台「小红书」创建一个独立验收任务《v0.17.0 执行中追加验收》；brief 会话保存任务书，要求执行前先在本地 shell 实际执行 `sleep 120`，随后写约 300 字报告 `report.md` 并登记。16:08:36 确认卡生成；16:09:13 点击「开始创作」进入执行，execution job `job_e1463cce05f8` 为 running，brief 的 SHA-256 为 `1ada07c6720757e8345c116976f8f6e373a60729bb7b8ff9b03501157e429f50`。16:08:36 的确认卡 `approval_c74a3b2eb2e0` 为 pending；16:09:13 点击真实窗口的「开始创作」走既有 `creation.execute` 路径启动，`syncExecutionStarted` 把该 pending 卡置为 superseded（decided_at 16:09:13.968），随后主 Bot 回复 execution 已启动。16:09:38 在窗口发送补充要求：“请在 report.md 的末尾另起一行，原样加上「执行中补充已收到」。直接追加给正在执行的任务，不要重写任务书，也不要新建任务或确认卡。” 主 Bot 在同一对话回复：“已把补充要求直接追加给正在执行的「Agent Harness研究员」：在 report.md 末尾另起一行，原样加上「执行中补充已收到」。没有重写任务书，也没有新建任务或确认卡，无需重新确认；Bot 会在原执行会话中结合原任务书继续。” Host 的 execution job 仍为 running，summary / lastEvent 更新为“已追加用户补充要求，正在按原任务书继续执行。”/“已追加用户补充要求，正在按原任务书继续。”；brief 哈希不变，main_approvals 仍为 3 条、本任务只有启动时创建的 `approval_c74a3b2eb2e0`（补充前后均 superseded，不再改 approval，也没有新建 approval / job）。执行会话的 DSH 原生 transcript 中 `agent/inbox/spliced` 事件（target `next-step`，source `creator-studio`）在 16:09:38 记录“主 Bot 转达用户补充要求”全文。16:11:23 本地 shell 的 sleep 120 结束（120.080 秒，退出码 0）；16:11:42 execution 完成并登记唯一交付 `report.md`（794 字节，SHA-256 `808e176d33fa612196e31db1dc8f3a91422485fa9e8861e9056fae0cc6d13f6c`），其末行是“执行中补充已收到”；主 Bot 随后在窗口报告完成并展示唯一交付物 `report.md` 与已完成任务卡。真实模型为 DSH 默认 `ark / deepseek-v4-1-flash-261214 / max`（主 Bot / brief / execution 三份 transcript 的 request/header 均为该 provider / model / reasoningEffort）。验收后停用插件，用验收前一致性备份 `/tmp/cs-v0170-verification/live-before` 恢复 Studio DB（删除测试新增的 3 个 Studio 会话目录与 1 个 brief 文件；复制回备份 DB），为解决重载时旧连接占用已恢复文件造成的锁，改为在 WAL 模式的新 inode 上放置恢复后的 DB，再重新启用插件（applied）；live DB 恢复为 5 bots / 11 skills / 3 channels / 1 main_conversation / 4 completed jobs / 2 approvals / 2 creations，integrity ok、user_version 2、journal_mode wal，界面恢复用户原来的 Bunny 任务（原始工作室数据未保留测试任务）。测试对话与测试任务的原始证据保存在 `/tmp/cs-v0170-verification/`（`v017-main-bot-after-steer.png` / `v017-final-completed.png` 完整窗口，`report.md`、`execution-session.jsonl`、`after-complete-studio.db` 等；不提交）。DSH 原生测试会话日志仍在 `~/.dsh/sessions`（~/.dsh/creator-studio 下测试新建的 Studio 会话目录已删除），未删除任何原有用户会话或任务。",
+  "screenshots": [
+    {
+      "file": "v017-execution-supplement.png",
+      "page": "创作 · 主 Bot 对话（执行中追加）",
+      "state": "官方 v0.17.0 包真实窗口：在任务执行中发送补充要求后，主 Bot 在同一对话回复已把补充要求直接追加给正在执行的「Agent Harness研究员」，没有重写任务书，也没有新建任务或确认卡，无需重新确认；任务卡仍为同一《v0.17.0 执行中追加验收》且状态为「进行中」。",
+      "fixture": "真实 DSH Desktop 0.3.0-rc.4 / 1920×975 点窗口、官方 v0.17.0 包、DSH 默认真实模型 ark / deepseek-v4-1-flash-261214（Max）；公开验收测试任务，测试后已恢复 live 用户数据。",
+      "contentReview": "补充要求与主 Bot 回复在同一对话流内可读；回复明确包含“无需重新确认”“没有重写任务书”“没有新建任务或确认卡”；任务卡保持进行中且未出现新确认卡；裁剪已去除 DSH 外部侧栏、顶栏与右上角继续会话浮层，不含真实用户内容。",
+      "sha256": "8a3d883e693226f270cff5f26a02a3d9a9b7b9effe0595e604cd801743cfad59",
+      "width": 2453,
+      "height": 850,
+      "reviewed": true
+    },
+    {
+      "file": "v017-execution-completed.png",
+      "page": "创作 · 主 Bot 对话（执行中追加完成态）",
+      "state": "官方 v0.17.0 包真实窗口：执行任务完成通知显示《v0.17.0 执行中追加验收》已完成，唯一交付物 report.md；主 Bot 核对报告末尾已另起一行原样加上「执行中补充已收到」；任务卡状态为「已完成」，交付文件 1（report.md，约 1.1 KB）带预览 / 下载入口。",
+      "fixture": "同一官方包、同一个真实测试任务；brief 要求先 sleep 120 再写约 300 字报告；在主对话完成通知后截取。",
+      "contentReview": "完成通知包含 sleep 120 真实耗时 120.080 秒、退出码 0、约 300 字报告与末行补充答复；任务卡为已完成且只有 report.md 一个交付物；裁剪已去除 DSH 外部侧栏、顶栏与右上角继续会话浮层，不含真实用户内容。",
+      "sha256": "b694bbbd6896d5c66b7999db43afb90ce15e60e228f74d0709124b43549230a6",
+      "width": 2453,
+      "height": 950,
+      "reviewed": true
+    }
+  ],
+  "officialTag": "v0.17.0",
+  "officialCommit": "04e3c7142d9226bc5bd6e79830d27c0edb2e0c5d",
+  "officialSha256": "289f18a5a3c3b6d568159239049f44ddede6a28db03baa91396086d325daa990",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.17.0/wujiaming88-dsh-creator-studio-0.17.0.tgz"
+}

@@ -197,6 +197,12 @@ const v016Screenshots = [
   'v016-skill-ab-run.png',
 ] as const;
 
+/** v0.17.0 real-window behavior evidence for steering a supplement into a running execution. */
+const v017Screenshots = [
+  'v017-execution-supplement.png',
+  'v017-execution-completed.png',
+] as const;
+
 const requiredSections = [
   'Visual Theme & Atmosphere',
   'Color Palette & Roles',
@@ -869,9 +875,27 @@ describe('DESIGN.md contract · v0.17.0', () => {
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
     }
 
+    const v017 = JSON.parse(await read('docs/screenshots/v017-manifest.json'));
+    expect(v017.version).toBe('0.17.0');
+    expect(v017.evidenceStage).toContain('official');
+    expect(v017.officialTag).toBe('v0.17.0');
+    expect(v017.officialCommit).toBe('04e3c7142d9226bc5bd6e79830d27c0edb2e0c5d');
+    expect(v017.officialSha256).toBe('289f18a5a3c3b6d568159239049f44ddede6a28db03baa91396086d325daa990');
+    expect(v017.installedProfileDependency).toBe('file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.17.0/wujiaming88-dsh-creator-studio-0.17.0.tgz');
+    expect(v017.screenshots.map((item: any) => item.file)).toEqual([...v017Screenshots]);
+    for (const [index, item] of v017.screenshots.entries()) {
+      expect(item.reviewed).toBe(true);
+      expect([item.width, item.height]).toEqual([2453, 850 + index * 100]);
+      expect(typeof item.page).toBe('string');
+      expect(typeof item.contentReview).toBe('string');
+      expect(item.contentReview.length).toBeGreaterThan(8);
+      const bytes = await readFile(path.join(root, 'docs/screenshots', item.file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(item.sha256);
+    }
+
     // No stale screenshots from earlier versions may remain in the screenshot folder.
     const files = (await readdir(path.join(root, 'docs/screenshots'))).filter(name => name.endsWith('.png'));
-    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots, ...v016Screenshots].sort());
+    expect(files.sort()).toEqual([...pageScreenshots, ...supplementalScreenshots, ...v09Screenshots, ...currentScreenshots, ...v011Screenshots, ...v012Screenshots, ...v0121Screenshots, ...v013Screenshots, ...v0131Screenshots, ...v0132Screenshots, ...v0133Screenshots, ...v0134Screenshots, ...v0136Screenshots, ...v0137Screenshots, ...v0138Screenshots, ...v014Screenshots, ...v015Screenshots, ...v016Screenshots, ...v017Screenshots].sort());
     for (const file of files.filter(name => name.startsWith('v06-'))) {
       expect(acceptance).not.toContain(`screenshots/${file.replace('v06-', 'v05-')}`);
     }

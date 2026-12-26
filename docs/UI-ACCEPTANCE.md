@@ -1,26 +1,27 @@
 # 雕龙阁 · 页面验收记录（v0.19.0）
 
-> **当前（v0.19.0 · Bot 直聊）：真实窗口验收与截图待做。** v0.19.0 重做了产品模型与创作页：一个对话固定一个 Bot，composer 必选 Bot 并在首条消息后锁定，聊天 / 任务书 / 确认后执行 / 完成 / 继续修改在同一会话，对话 Drawer 管理生命周期，任务卡与 artifact 预览在对话流内。**本版本没有真实窗口验收、没有 v0.19 截图、没有 v0.19 manifest、也没有官方包 / 哈希证据。** 下面 v0.18.1 及更早的所有截图与 manifest 只是 **历史记录**，不能作为当前版本的验收依据。
+> **当前（v0.19.0 · Bot 直聊）：真实窗口验收已通过（2026-12-26；官方 v0.19.0 包 + 同提交候选包全链路）。** v0.19.0 重做了产品模型与创作页：一个对话固定一个 Bot，composer 必选 Bot 并在首条消息后锁定，聊天 / 任务书 / 确认后执行 / 完成 / 继续修改在同一会话，对话 Drawer 管理生命周期，任务卡与 artifact 预览在对话流内。9 张真实截图与逐图 SHA-256 见 [v0190-manifest.json](screenshots/v0190-manifest.json)：标注 `official-v0.19.0` 的 5 张来自安装后的官方 v0.19.0 包，标注 `candidate-v0.19.0-same-commit` 的 4 张来自同一提交 7d0def2 的候选 tarball。下面 v0.18.1 及更早的所有截图与 manifest 只是 **历史记录**，不能作为当前版本的验收依据。
 
-## v0.19.0 Bot 直聊 · 真实窗口验收待做（2026-12-26）
+## v0.19.0 Bot 直聊 · 真实窗口验收（2026-12-26）
 
-**结论：待做（未验收）。** 目前只有自动化与静态验证，不能写成页面通过。
+**结论：通过（真实 DSH 窗口 + 自动化）。** 完整真实模型链路先在由 commit `7d0def258fca18cd05b1c63ac858e58a3fec8a5c` 构建的候选 tarball 上验收（真实模型保存任务书 → 预览 / 审阅编辑 → 确认后同会话执行 → 完成并登记交付 → 预览 → 同会话继续修改）；PR #57 合入后，官方 v0.19.0 tarball 经 `plugin_manager install_bundle` 安装返回 `application: applied`，在官方包重开同一真实会话并继续真实模型 follow-up，完成态、交付文件与修改后的重新登记均正常；另在官方包复核空态未选 Bot、Drawer 与已归档空白对话删除。
 
 - **已通过（自动化 / 静态，详见 [TESTING.md](TESTING.md) 的 v0.19.0 段）**：`pnpm verify` **exit 0**（2026-12-26 19:11）——**38 test files / 346 tests 全部通过**（含 `test/design-contract.test.ts` 6/6），coverage 为 **statements 96.88% / branches 90.05% / functions 98.20% / lines 98.69%**；`pnpm typecheck`、`pnpm build`；Promptfoo 6/6（44 assertions）；bench 8 个操作通过；`test/design-contract.test.ts` 6 个 v0.19 静态契约用例（version 0.19.0、DESIGN frontmatter、README / DESIGN / AGENTS / USAGE 的「Bot 直聊」、fresh-only v4 五表、7 工具 / 24 动作、composer 必选 Bot 与锁定、任务书审阅 / 归档 / 删除确认 / 对话 Drawer / UI 约束、`docs/MAIN-BOT.md` 与 `docs/MULTI-TASK.md` 不存在）。
-- **待验收且尚未做（不能算通过）**：
-  1. 空态与未选 Bot 的发送提示；选中 Bot 后首条发送、会话建立与 Bot 锁定。
-  2. 新对话 / 切换 / inline 重命名 / 归档 / 恢复 / 删除确认；归档的待确认 / 执行中保护；删除只删 Studio 记录、不删 DSH 原生会话与附件的确认文案。
-  3. 待回答 `BotQuestionDialog`（当前 Bot 名、单选 / 多选 / 自定义 / 跳过）。
-  4. 任务书保存 → 任务卡「待确认」→ 预览 / 审阅 →「开始创作」→「执行中」→ 完成工具 →「已完成」→ 同会话继续修改。
-  5. 交付文件（图片缩略图 / Markdown / 文本预览与下载 / 归档后隐藏）：归档状态与未完成态。
-  6. 顶栏与壳层：创作 / Bot / Skill 三项导航、全宽全高会话、没有旧工作台 / 主 Bot 模型位，Drawer footer 的 MemOS Viewer 外链。
-  7. 真实模型 / 附件 / 媒体 / Skill 同步的端到端窗口验证；窄屏与键盘 / 读屏手测。
-- **不存在**：v0.19.0 真实窗口截图、`v019*.json` manifest、v0.19.0 官方 tarball / SHA-256 / tag 证据。不得在 PR、文档或总结中引用旧图声称「v0.19 已验收」。
-- 本轮数据为 fresh-only `user_version = 4`（5 表）；没有在旧 v3 live 库上执行迁移，也不声称做过备份 / 重建验收。
+- **真实窗口通过项**（环境：DSH Desktop 0.3.0-rc.4 / macOS / 浅色 / 简体中文 / 1512×874 点窗口，CUA 原始 2693×1557）：
+  1. **必选 Bot 与锁定**：空态 composer 只有一处输入；未选 Bot 时「发送」禁用，提示「请先在下方选择 Bot，再开始对话。」；选择「大模型研究」发送合成请求后建立真实 DSH 原生会话，Bot 选择器禁用并解释锁定；之后所有消息、任务书、执行、完成与继续修改都在同一会话（`conversation_54a6aef7facc` / session `creator-studio-7e457b95-43ea-490c-a04d-630684cf4e59` / `creation_d79950f24a98`）。
+  2. **任务书与同会话执行**：真实模型保存《上下文工程简介》→ 任务卡「任务与交付 / 待确认」，有「预览任务书」「审阅并开始」；打开任务书预览 Modal 与「审阅任务书」Modal；编辑标题为「上下文工程简介（已确认）」后点击「开始创作」，同会话进入「执行中」；真实模型完成并登记 `上下文工程简介.md`，任务卡「已完成」，显示 1 个交付文件（4.5 KB）。
+  3. **交付预览与继续修改**：打开 `上下文工程简介.md` 预览 Modal，Markdown 标题与正文正常渲染，有「下载文件」「关闭」；同会话发送继续修改，Bot 在原文件末尾追加 3 条「一分钟上手清单」（4.7 KB）并重新登记同一文件，任务卡保持已完成、同一 creation。
+  4. **对话生命周期**：在 Drawer 中对验收对话 inline 重命名为「上下文工程 · 真实窗口验收」并看到「对话已重命名。」；归档后当前会话回到空态、「进行中 0 / 已归档 1」；「已归档」分段有恢复 / 删除按钮；恢复后不自动选中，切回进行中并选择后原完成状态、文件与交付仍在；新建空白 placeholder 显示「尚未选择 Bot」且发送禁用；归档并删除该空白对话时 ConfirmDialog 文案为「将删除「新对话」的雕龙阁对话记录及其任务记录；DSH 原生会话和附件不会被删除。」，确认后提示「对话已删除。」，正式验收对话未被删除。候选阶段还验证了预览 / 审阅编辑前状态与执行中状态（见 manifest 的 `packageStage`）。
+  5. **官方包复核**：安装官方 tarball 后重开同一会话，已完成卡片 / 4.7 KB 交付文件仍在；官方包上发送真实模型 follow-up（只把清单第 3 条「标清来源和日期」改为「标清来源」，其余不变、重新登记同一文件），Bot 回复「已按要求只改一处…现已更新并重新登记同一文件」，任务卡仍「已完成」且同一文件为 4.7 KB；官方包中再次打开交付预览与对话 Drawer，并验证空态未选 Bot、空白对话归档 / 删除。
+- **官方包与安装**：PR [#57](https://github.com/wujiaming88/dsh-creator-studio/pull/57) 合入 `main` 的合并提交为 `667b2bc3bf6df0c8722470195fefd49cc9c3d76f`，annotated tag `v0.19.0` 指向该提交；`pnpm release:pack v0.19.0` 生成 `.releases/v0.19.0/wujiaming88-dsh-creator-studio-0.19.0.tgz`，SHA-256 `2361387401b9384b3c842855653a836acab6126c3c9a9afe0c6166fd53ceb487`。`plugin_manager install_bundle` 返回 `application: applied` / version `0.19.0`；desktop profile 依赖为官方 `file:` tarball，安装目录是真实目录、版本 `0.19.0`、无 `src/`；`dist/index.js` SHA-256 `bd68824a3d679357a466e05bb41df275e75591a3c4bda066b7944318d2c9da7c` 与 `dist/client.js` SHA-256 `400ce08b0caafd302ac029f016042fd8d7399b9ddc3c0e596021311193aa7cff` 均与工作树构建一致。
+- **数据与备份**：按用户授权清理旧数据并 fresh-only。升级前用 SQLite `.backup` 备份旧 v3 live 库到 `/tmp/cs-v0190-verification/live-before/studio.db`（SHA-256 `66d9b99fe25d10db19e1fd2888a46801521239ed9cd0abe42cadce50911724aa`，integrity ok，`user_version = 3`，4 Bots / 13 Skills / 0 conversations / 0 creations），原活动库移入 `/tmp/cs-v0190-verification/live-v3-active`；新版首次打开自动创建 fresh v4 seed（5 张表，4 Bots / 13 Skills / 0 初始对话）。验收后在 live 保留 1 条真实模型验收会话及其 1 个 creation / 1 个交付文件（公开合成内容）；没有在旧 v3 库上执行迁移，也不声称 v3 备份可被 v0.19 读取。
+- **截图与复核（9 张，最终 2193×1557 PNG，SHA-256 见 manifest）**：`v0190-create-empty.png`（官方）、`v0190-brief-pending.png`（候选）、`v0190-brief-review.png`（候选）、`v0190-executing.png`（候选）、`v0190-completed.png`（官方）、`v0190-artifact-preview.png`（官方）、`v0190-conversation-drawer.png`（官方）、`v0190-archived-drawer.png`（候选）、`v0190-delete-confirm.png`（候选）；逐图状态 / 数据来源 / hash / reviewed 见 [v0190-manifest.json](screenshots/v0190-manifest.json)。裁剪统一为 CUA 原始 2693×1557 裁掉左侧 DSH 外部侧栏 `(500,0,2693,1557)` → 2193×1557，不拉伸；只含雕龙阁区域与公开合成验收内容，不含 DSH 外部侧栏私人会话、账号或手机号。
+- **未验证 / 边界（不能算通过）**：真实窗口未触发 `BotQuestionDialog`（当前 Bot 名、单选 / 多选 / 自定义 / 跳过，由 `test/client-create-chat.test.tsx` 覆盖）；未实测「待确认 / 执行中」的归档保护与「正在回复中」按钮禁用（由 `test/conversations.test.ts` / `test/client-create-chat.test.tsx` 覆盖）；未点击下载保存文件（仅确认预览 Modal 有正确的同源下载链接，保存行为由既有自动化覆盖）；未实测图片 / 文本预览、归档后 artifact 隐藏、附件 / 媒体 / Skill 同步、多模型 / 推理等级路由、MemOS 联动、错误态重试、窄屏 / 深色 / 英文 / 键盘与读屏全流程；未记录精确 token / 费用。完整链路仅在候选包上走完，官方包重开同一会话做 follow-up 与界面复核；两者构建自同一 commit / 相同 dist 哈希。
+- 本轮数据为 fresh-only `user_version = 4`（5 表）；没有在旧 v3 live 库上执行迁移。
 
 ## 历史验收记录（≤v0.18，仅存档，不代表当前版本）
 
-> 以下 v0.18.1 及更早章节、截图与 manifest 保留当时的事实；其中主 Bot / 平台 / 工作台、旧版本号与旧哈希都不代表 v0.19.0。旧 manifest 与哈希事实不改写。v0.19.0 的新验收记录应在完成真实窗口截图后再新增到本文件顶部。
+> 以下 v0.18.1 及更早章节、截图与 manifest 保留当时的事实；其中主 Bot / 平台 / 工作台、旧版本号与旧哈希都不代表 v0.19.0。旧 manifest 与哈希事实不改写。v0.19.0 的验收记录见本文件顶部。
 
 
 

@@ -4,7 +4,7 @@
 
 适配 DSH `0.3.0-rc.2+` · **v0.19.0** · SQLite 终态数据（`user_version = 4`，5 张表：bots / skills / conversations / creations / pending_attachments）· fresh-only（旧 v3 库不读取、不迁移）。
 
-> **当前版本是 v0.19.0「Bot 直聊」。** 它替换了旧版「主 Bot / 子 Bot + 独立任务书会话 / 执行会话」的模型。v0.19.0 的真实窗口验收与截图**尚未进行**；`docs/screenshots/` 中 v0.18.1 及更早的截图与 manifest（例如 [v0181-manifest.json](docs/screenshots/v0181-manifest.json)）只是历史记录，不能作为本版的当前页面证据，也不存在 v0.19.0 的截图 / 发布包 / 哈希。
+> **当前版本是 v0.19.0「Bot 直聊」。** 它替换了旧版「主 Bot / 子 Bot + 独立任务书会话 / 执行会话」的模型。v0.19.0 已于 2026-12-26 完成真实窗口验收并发布（官方 tarball、安装证据与 9 张截图见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 与 [v0190-manifest.json](docs/screenshots/v0190-manifest.json)）；`docs/screenshots/` 中 v0.18.1 及更早的截图与 manifest（例如 [v0181-manifest.json](docs/screenshots/v0181-manifest.json)）只是历史记录，不能作为本版的当前页面证据。
 
 ## v0.19.0 Bot 直聊：核心变化
 
@@ -43,7 +43,7 @@
 ### 环境
 
 - Node.js ≥ 22；pnpm 10
-- DSH Desktop `0.3.0-rc.2+`，并已启用可用的 DSH 模型与 `attachments` 服务（此前版本在 `0.3.0-rc.4` 上验证；**v0.19.0 的真实窗口验收尚未进行**）
+- DSH Desktop `0.3.0-rc.2+`，并已启用可用的 DSH 模型与 `attachments` 服务（v0.19.0 官方包在 `0.3.0-rc.4` 真实窗口验收；见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)）
 - 可选：官方 MemOS 本地插件 `@memtensor/memos-local-plugin@2.0.22`（`http://127.0.0.1:18801` 提供 Viewer）。未启用时对话 Drawer 的 MemOS Viewer 链接打不开，但 Studio 的 Bot 直聊仍可用，图标只是外链，不依赖它运行。
 - 生成媒体还需在 DSH 模型设置 / Ark 提供商中配置对应生成模型（`doubao-seedream-5-5-*`、`doubao-seedance-2-5-flash-*`、`doubao-seed-audio-1-5-*`、`doubao-seed3d-2-0-*`）与 `ARK_API_KEY` 凭据（通过 DSH credentials 读取）；缺少时媒体工具明确报错。
 
@@ -68,9 +68,9 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.19.0 当前分支已完成的自动化记录见 [docs/TESTING.md](docs/TESTING.md)（**v0.19 真实窗口验收待做**；旧截图与旧 manifest 仅是历史记录）。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.19.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收、官方包与截图证据见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0190-manifest.json](docs/screenshots/v0190-manifest.json)（旧截图与旧 manifest 仅是历史记录）。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.19.0 目前只有自动化与静态验证，真实窗口验收与截图尚未进行。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.19.0 已于 2026-12-26 在真实 DSH 窗口验收并归档 9 张截图（官方包 5 张 + 同提交候选包 4 张），逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
@@ -80,7 +80,7 @@ pnpm verify
 - [测试说明](docs/TESTING.md) — 当前自动化结果、v0.19 测试范围、覆盖率；历史验证记录（≤v0.18）
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、v0.19 组件组合、Radix 原语、可访问性约定
-- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明保持 v0.19.0；**v0.19 真实窗口验收待做**，旧证据索引均为历史
+- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明保持 v0.19.0；真实窗口验收已通过（9 张 v0.19.0 截图与 manifest），旧证据索引均为历史
 - [v0.6 设计复盘](docs/UX-REVIEW.md) — 仅历史（≤v0.18）设计背景，不代表当前界面
 
 ## 已知边界
@@ -100,7 +100,7 @@ pnpm verify
 
 ### v0.19.0 — Bot 直聊（当前）
 
-把雕龙阁从「主 Bot / 子 Bot + 独立任务书 / 执行会话」改为 **Bot 直聊**：一个对话固定一个 Bot；创作页 composer 的 Bot 选择器必选，首条消息后锁定；聊天、任务书、用户确认后的执行与继续修改都在同一条 DSH 原生会话完成。新增完整对话生命周期（新建 / 切换 / 重命名 / 归档 / 恢复 / 删除）；归档拒绝待确认或执行中的对话，删除前须归档且只删 Studio 记录与待用附件；仍被引用的 Bot 禁止删除；一个对话最多一个 creation。数据换成 fresh-only 的 SQLite `user_version = 4`、5 张表（bots / skills / conversations / creations / pending_attachments），旧 v3 库不读取、不迁移。Host 工具收敛为 7 个（任务书保存 / 执行完成 / Skill 保存 + 4 个媒体工具），旧 `main.*`、主 Bot 工具、draft / attachment alias 等全部删除。共享快照字段为 `roles, skills, creations, conversations, pendingAttachments, executionCatalog, activeConversationId`（以及运行时 `artifacts`）。UI 全宽全高：顶栏「创作 · Bot」+「新对话 / 对话 / 在 DSH 中打开」，composer 内原生 Bot 选择器，对话 Drawer（进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认、MemOS Viewer 链接），任务书预览 / 审阅与「任务与交付」卡（图片 / Markdown / 文本预览与下载）。Skill 同步改为每次新建或恢复持久 Bot 会话时用 `.creator-studio/skills.json` manifest signature 对 Bot 绑定的 stable Skill 做增删对账。本版自动化与静态验证结果见 [docs/TESTING.md](docs/TESTING.md)；**真实窗口 v0.19.0 验收与截图尚未进行**，不引用旧图当本版证据。
+把雕龙阁从「主 Bot / 子 Bot + 独立任务书 / 执行会话」改为 **Bot 直聊**：一个对话固定一个 Bot；创作页 composer 的 Bot 选择器必选，首条消息后锁定；聊天、任务书、用户确认后的执行与继续修改都在同一条 DSH 原生会话完成。新增完整对话生命周期（新建 / 切换 / 重命名 / 归档 / 恢复 / 删除）；归档拒绝待确认或执行中的对话，删除前须归档且只删 Studio 记录与待用附件；仍被引用的 Bot 禁止删除；一个对话最多一个 creation。数据换成 fresh-only 的 SQLite `user_version = 4`、5 张表（bots / skills / conversations / creations / pending_attachments），旧 v3 库不读取、不迁移。Host 工具收敛为 7 个（任务书保存 / 执行完成 / Skill 保存 + 4 个媒体工具），旧 `main.*`、主 Bot 工具、draft / attachment alias 等全部删除。共享快照字段为 `roles, skills, creations, conversations, pendingAttachments, executionCatalog, activeConversationId`（以及运行时 `artifacts`）。UI 全宽全高：顶栏「创作 · Bot」+「新对话 / 对话 / 在 DSH 中打开」，composer 内原生 Bot 选择器，对话 Drawer（进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认、MemOS Viewer 链接），任务书预览 / 审阅与「任务与交付」卡（图片 / Markdown / 文本预览与下载）。Skill 同步改为每次新建或恢复持久 Bot 会话时用 `.creator-studio/skills.json` manifest signature 对 Bot 绑定的 stable Skill 做增删对账。本版自动化与静态验证结果见 [docs/TESTING.md](docs/TESTING.md)；真实窗口验收、官方 v0.19.0 包 / tag / SHA-256 与 9 张截图见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0190-manifest.json](docs/screenshots/v0190-manifest.json)。
 
 ### 历史记录（≤v0.18，仅存档，不代表当前实现）
 

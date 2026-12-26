@@ -1,0 +1,141 @@
+{
+  "version": "0.19.0",
+  "evidenceStage": "official v0.19.0 + real-window UI evidence",
+  "capturedOn": "2026-12-26 19:12–19:33 Asia/Shanghai",
+  "environment": {
+    "app": "DSH Desktop 0.3.0-rc.4",
+    "os": "macOS",
+    "theme": "light",
+    "language": "zh-CN",
+    "windowPoints": [
+      1512,
+      874
+    ],
+    "cuaRawPixels": [
+      2693,
+      1557
+    ],
+    "finalPixels": [
+      2193,
+      1557
+    ],
+    "crop": "CUA 原始 2693×1557 裁掉左侧 DSH 外部侧栏 x<500：crop((500,0,2693,1557)) → 2193×1557，PNG，不拉伸。"
+  },
+  "reviewedBy": "lead agent：在真实 DSH CUA 窗口逐张查看并截取原始截图；裁剪按 (500,0,2693,1557) 确定性执行，最终 2193×1557 PNG 的 SHA-256 写入逐图记录。",
+  "evidenceNote": "完整真实窗口链路先在候选包（由 commit 7d0def258fca18cd05b1c63ac858e58a3fec8a5c 的工作树构建，sha256 222748bc65e940cb8161f14613d0c03b3463b5b8c97163050729eec87da82dd3）验证：未选 Bot 不可发送 → 选「大模型研究」建会话并锁定 Bot → 真实模型保存《上下文工程简介》任务书 → 预览 / 审阅并改标题 → 开始创作 → 同会话执行中 → 完成并登记 上下文工程简介.md → 预览 → 同会话继续修改（追加 3 条清单，4.7 KB）→ rename / archive / restore / select → 新建空白对话未选 Bot 提示 → 归档并删除空白对话（ConfirmDialog 说明不删 DSH 原生会话与附件）。候选阶段 screenshot 标注 candidate-v0.19.0-same-commit。随后 PR #57 合入 main（merge commit 667b2bc3bf6df0c8722470195fefd49cc9c3d76f），annotated tag v0.19.0 指向该提交；pnpm release:pack v0.19.0 生成官方 tarball（sha256 2361387401b9384b3c842855653a836acab6126c3c9a9afe0c6166fd53ceb487），plugin_manager install_bundle 返回 application: applied / version 0.19.0；desktop profile 依赖指向官方 file: tarball；安装的 dist/index.js 与 dist/client.js SHA-256 分别为 bd68824a3d679357a466e05bb41df275e75591a3c4bda066b7944318d2c9da7c / 400ce08b0caafd302ac029f016042fd8d7399b9ddc3c0e596021311193aa7cff，与工作树构建一致。官方包重开同一真实会话，已完成卡片 / 4.7 KB 交付文件仍在；在官方包上发送真实模型 follow-up（只改清单第 3 条一处并重新登记），成功完成并更新同一文件（标注 official-v0.19.0 的截图）；另在官方包验证空态未选 Bot、已归档空白对话删除与 Drawer。数据：安装前旧 v3 live DB 已用 SQLite .backup 备份到 /tmp/cs-v0190-verification/live-before/studio.db（sha256 66d9b99fe25d10db19e1fd2888a46801521239ed9cd0abe42cadce50911724aa，integrity ok，user_version 3，4 Bots / 13 Skills / 0 conversations / 0 creations），原活动库移入 /tmp/cs-v0190-verification/live-v3-active；新版 fresh v4 seed（4 Bots / 13 Skills / 0 初始对话）。验收后 live 保留 1 条真实模型验收会话及其 1 个 creation / 1 个交付文件；未提交任何真实数据。",
+  "officialTag": "v0.19.0",
+  "officialCommit": "667b2bc3bf6df0c8722470195fefd49cc9c3d76f",
+  "officialSha256": "2361387401b9384b3c842855653a836acab6126c3c9a9afe0c6166fd53ceb487",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.19.0/wujiaming88-dsh-creator-studio-0.19.0.tgz",
+  "pr": "https://github.com/wujiaming88/dsh-creator-studio/pull/57",
+  "screenshots": [
+    {
+      "file": "v0190-create-empty.png",
+      "page": "创作",
+      "state": "空态 composer：未选 Bot，底部提示「请先在下方选择 Bot，再开始对话。」，「发送」禁用。",
+      "fixture": "fresh v4 seed 后的 1 条验收对话数据库；新建未发送的 placeholder 对话（无 session）。",
+      "packageStage": "official-v0.19.0",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "f5ebbdbc8be1634cdbaa094a5944189ca26c07357fd5b72c5aa95eee55795ca0",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0190-brief-pending.png",
+      "page": "创作",
+      "state": "Bot 保存任务书后的任务卡：任务与交付 → 任务：上下文工程简介 → 待确认；有「预览任务书」「审阅并开始」。",
+      "fixture": "真实模型「大模型研究」按合成请求保存任务书《上下文工程简介》，尚未确认。",
+      "packageStage": "candidate-v0.19.0-same-commit",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "34f58cfd655a3ffe1d20cc3ab1bf5a3884463342fe39955b47e3299aaf91d168",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0190-brief-review.png",
+      "page": "创作",
+      "state": "审阅任务书 Modal：标题已改为「上下文工程简介（已确认）」，正文可编辑，「开始创作」可用。",
+      "fixture": "同一条真实会话；用户在审阅 Modal 内编辑标题后、确认前。",
+      "packageStage": "candidate-v0.19.0-same-commit",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "79f52fb104014831ea35dc2af9a06bbd7e489c395d90c52d4b48fcb39aaa7802",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0190-executing.png",
+      "page": "创作",
+      "state": "「开始创作」后同会话执行中：任务卡状态「执行中」。",
+      "fixture": "同一条真实会话与同一 creation；确认动作发送执行 prompt，真实模型正在写正文。",
+      "packageStage": "candidate-v0.19.0-same-commit",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "3c7e97f79b217d6528f0a96be27523718a2a06d4fa5ca6e3ed7b2b56e840d4b1",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0190-completed.png",
+      "page": "创作",
+      "state": "已完成任务卡 + 交付文件：上下文工程简介.md（4.7 KB）；Bot 回复已在原文件追加「一分钟上手清单」并重新登记。",
+      "fixture": "同一真实会话（conversation_54a6aef7facc / creation_d79950f24a98）；官方包安装后再次发送真实模型继续修改，官方包验证成功。",
+      "packageStage": "official-v0.19.0",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "9dfb1a8773b6989e9027060243b789fd8bcc9723f107aee61a9197dcb97cae7f",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0190-artifact-preview.png",
+      "page": "创作",
+      "state": "交付 Markdown 预览弹窗：上下文工程简介.md / 4.7 KB / 标题 / 正文 / 下载文件 / 关闭。",
+      "fixture": "同一真实会话的已登记交付文件；由官方包打开预览。",
+      "packageStage": "official-v0.19.0",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "b3f4e8631bbc26b4c32546bc136e6627360427f2b1c1d3ebe060d4e53d1bae19",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0190-conversation-drawer.png",
+      "page": "创作",
+      "state": "对话 Drawer：进行中 1、当前对话行、inline 重命名 / 归档 / 新对话、footer MemOS Viewer 外链。",
+      "fixture": "同一真实会话；官方包打开对话列表。",
+      "packageStage": "official-v0.19.0",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "2cd46a04270740c6f43f4178cb6c5b6c2dcf214b2341ff76339a58372aa246ca",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0190-archived-drawer.png",
+      "page": "创作",
+      "state": "对话 Drawer 的「已归档」分段：恢复、删除图标按钮；进行中列表为空。",
+      "fixture": "验收会话空闲时归档（未删除）；随后恢复回进行中，原完成状态与交付仍在。",
+      "packageStage": "candidate-v0.19.0-same-commit",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "5b5aaedc79c8e021ca3c3bf411cc6ee732178f58b09a152b669f37aaade38967",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0190-delete-confirm.png",
+      "page": "创作",
+      "state": "删除已归档对话 ConfirmDialog：提示删除雕龙阁对话与任务记录，DSH 原生会话和附件不会被删除；有「取消」「删除对话」。",
+      "fixture": "临时新建的无 Bot 空对话（「新对话」placeholder）；确认后删除成功，正式验收会话未删除。",
+      "packageStage": "candidate-v0.19.0-same-commit",
+      "contentReview": "已复核：仅雕龙阁区域与公开合成验收内容（文章 / 清单 / 对话 / 临时空对话标题）；不含 DSH 外部侧栏、私人会话、账号、手机号、凭据。",
+      "sha256": "b0eca5fa09bdb60d7f65346697d0090c4b1d14a2e8de4d4a569422bf3854b125",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

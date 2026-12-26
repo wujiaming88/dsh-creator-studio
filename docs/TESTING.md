@@ -1,10 +1,45 @@
-# 测试与验证（v0.19.0 · Bot 直聊）
+# 测试与验证（v0.19.1 · Bot 直聊 + 14 个内置 Skill）
 
-> **当前（v0.19.0）**：本版完整替换为 Bot 直聊，并收敛为 fresh-only 的 SQLite `user_version = 4`（5 张表）与 7 个 Host 工具。**自动化与静态验证已通过；v0.19.0 的真实窗口验收、官方包与 9 张截图也已完成（2026-12-26）**，见下文「真实窗口验收与官方发布」及 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0190-manifest.json](screenshots/v0190-manifest.json)。`docs/screenshots/` 中的旧证据全部是历史。
+> **当前（v0.19.1）**：本版只在 Bot 直聊（v0.19.0）基础上新增内置审稿 Skill「小红书发布合规与限流应对」并补齐现有 v4 库，不改变数据版本、动作、工具或界面。**自动化 / 静态验证已通过；官方 v0.19.1 包的真实窗口影响页复验已完成（2026-12-26）**，见下文 v0.19.1 段及 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0191-manifest.json](screenshots/v0191-manifest.json)。`docs/screenshots/` 中的 v0.19.0 及更早证据是历史。
 >
-> **下面的 v0.18.1 及更早章节是「历史验证记录（≤v0.18）」**，其中 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台、旧哈希 / 截图 / 发布日期等均是当时事实，不代表 v0.19.0，也不再作为当前验证依据。历史事实与哈希不改写。
+> **下面的 v0.19.0 及更早章节是「历史验证记录」**，其中 v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.19.1，也不再作为当前验证依据。历史事实与哈希不改写。
 
-## v0.19.0 Bot 直聊（2026-12-26）
+## v0.19.1 内置「小红书发布合规与限流应对」（2026-12-26）
+
+### 变更范围
+
+- **内置 Skill**：新增 `src/host/xhs-publish-guard.ts`，把原自定义审稿 Skill「小红书发布合规与限流应对」（ID `skill_3a0a08e6cb26`、slug `xhs-publish-guard`、分类「审稿」、4 个文件 / 7896 字符）的元数据与文件内容逐字节内置为 stable v1；测试以 4 个文件的 SHA-256 锁定原内容。
+- **种子与旧库补齐**：`builtinSkills` 现在为 10 项（6 默认方法 + 1 内置审稿 + 3 格式），加 4 个内置生成 Skill 共 **14 个**；新库 seed 4 Bot / 14 Skill / 0 conversation / 0 creation。现有 v4 库加载时由 `ensureXhsPublishGuardSkill` 幂等补齐；已有同 ID 或同 slug 的 Skill 保留用户版本、不覆盖。内置审稿 Skill 默认不绑定 4 个内置领域 Bot。
+- **不变量**：SQLite 仍是 fresh-only `user_version = 4`、5 张表；24 个 action / 7 个 Host 工具 / `StudioData` 字段与全部 UI 行为不变。现有 v0.19.0 v4 库不会被重建或迁移，只有缺失的内置审稿 Skill 会被追加。
+- **测试结构**：新增 `test/xhs-publish-guard-skill.test.ts`（5 个用例）：4 文件 SHA-256 与 7896 字符完整性、fresh seed 默认不绑定、旧 v4 库幂等补齐且不覆盖用户改动、已有同 slug 的用户 Skill 优先、已有同 ID 的自定义版本优先；并更新 `test/studio.test.ts`、`test/generation-skills.test.ts` 的 14 Skill / 10 非生成 Skill 计数断言与 `test/design-contract.test.ts` 的版本 0.19.1 断言。`test/skill-folder.test.ts` 遍历全部 `builtinSkills` 验证新 Skill 符合 Agent Skills 格式。
+
+### 自动化与静态验证（已通过）
+
+以下为 2026-12-26 20:42 的 `pnpm verify` 完整实测（exit 0，含 `test/design-contract.test.ts` 与最终 feature 源码）：
+
+- `pnpm test:coverage`：**39 test files / 351 tests 全部通过**（含新增 `xhs-publish-guard-skill.test.ts` 5 个用例），覆盖率 **statements 96.89% / branches 90.06% / functions 98.21% / lines 98.69%**；门槛未放宽（lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%）。
+- `pnpm typecheck` / `pnpm build`：通过（`dist/index.js` + `dist/client.js` 已重建）。
+- `pnpm eval:promptfoo`：**6/6 passed，44 assertions**；离线确定性 oracle，无网络 / 无付费模型。
+- `pnpm bench`：**8 个操作全部 latency budget 通过**（本地测量，不是跨机器 SLA）。
+- `pnpm design:check` / `test/design-contract.test.ts`：**6/6**；版本断言更新为 0.19.1，DESIGN frontmatter 与 Bot 直聊 / v4 / 工具面 / UI 静态契约保持通过。
+- GitHub Actions `verify`：PR #60 的两个 verify job 均 pass（49s）。
+
+### 真实窗口验收与官方发布（2026-12-26）
+
+- **官方发布**：PR [#60](https://github.com/wujiaming88/dsh-creator-studio/pull/60) 合入 `main` 的 merge commit `ff6db239dc951d4a671cb13e1f0a60822c8d6c19`；annotated tag `v0.19.1` 指向该提交；`pnpm release:pack v0.19.1` 生成官方 `.releases/v0.19.1/wujiaming88-dsh-creator-studio-0.19.1.tgz`，SHA-256 `1554ff0cbb33df3accd0401f6c447191698a1fda35bd4ecf0c82fb97193893f7`。`plugin_manager install_bundle` 返回 `application: applied` / version `0.19.1`；profile 依赖为上述 `file:` tarball，安装目录为真实目录、无 `src/`；安装的 `dist/index.js` SHA-256 `30c2dba92075932c0499912911a6ddc9de550e7bbbc69a351dedb54590c6ea0b` 与 `dist/client.js` SHA-256 `400ce08b0caafd302ac029f016042fd8d7399b9ddc3c0e596021311193aa7cff` 与工作树构建一致。
+- **fresh seed 真实窗口（官方 v0.19.1 包）**：用官方包打开一份临时 fresh v4 seed（4 Bot / 14 Skill / 0 conversation / 0 creation；由合并提交源码的 `StudioEngine` 创建，SHA-256 `9aff024134b4347b7181917c11f1529f2e1c212dbe8915c502417407a139af01`，随后已从 live 路径移走）。Skill 页显示 **14 / 14**；选中「小红书发布合规与限流应对」后显示 **v1 stable**、描述与 **4 个文件**（`SKILL.md` + `references/banned-entities.md`、`review-checklist.md`、`rewrite-examples.md`），图标 / 青色沿用原 Skill。Bot 页显示 4 个内置 Bot；打开「大模型研究」编辑显示 **已选 6 / 14**，新内置审稿 Skill 的复选框为未选（无障碍树 value `0`），确认默认不绑定。截图 `docs/screenshots/v0191-skill-library.png`（2193×1557，SHA-256 `2d04a6abf9e0f3af316b335d55d3768ef82a5cf1f1ecb7f652a68e163359e2b1`）与 manifest 见 [v0191-manifest.json](screenshots/v0191-manifest.json)。
+- **existing v4 live 真实窗口**：在切换到 fresh seed 之前，官方包在 live 库（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments，integrity ok）上确认 Skill 页 **14 / 14**、可选中内置审稿 Skill 并展示 4 个文件；Bot 页列出恢复的 **Agent Harness研究员**（原模型 `deepseek-v4-1-flash-261214 · ark · Max`），编辑显示 **已选 3 / 14**，勾选为「小红书发布合规与限流应对」「小红书语感」「图像生成」（与原 v0.18.0 备份完全一致）。全部为只读查看，取消编辑、未保存、未发送模型消息。
+- **数据恢复与保护**：在 fresh seed 临时切换前，用 SQLite `.backup` 备份当时的 live 库到 `/tmp/cs-v0191-verification/live-before-fresh-ui/studio.db`（SHA-256 `f7b43b2fdbb518217a1942d252fc28a785a3dede91c299665981035a41c8670d`，integrity ok，`user_version = 4`，5 Bots / 14 Skills / 2 conversations / 1 creation）。截图后停用插件、移走 fresh 库、从该备份恢复 live 并重新启用插件；最终只读核对为 **5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pending_attachments、integrity ok、user_version 4**，恢复的 Bot 与原 3 个绑定仍在。
+- **此前两次恢复的备份**：恢复自定义 Skill 前 live 备份 `/tmp/cs-v0190-verification/live-before-skill-restore-20261226.db`（SHA-256 `0f08888f74269c4c9a443338b85d47cf390b4ba4b01cc82550a0a0d1f7743e38`，13 Skills）；恢复自定义 Bot 前 `/tmp/cs-v0190-verification/live-before-bot-restore-20261226.db`（SHA-256 `1b69c7e87786eee7f22e618bd77a97dbaec51ba79d4af9bf3d7d56563f14f4c6`，4 Bots / 14 Skills / 2 conversations / 1 creation）。
+- **v0.19.0 历史证据**：v0.19.0 全链路真实模型验收、9 张截图与官方包哈希保留在下文及 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) v0.19.0 节 / [v0190-manifest.json](screenshots/v0190-manifest.json)；v0.19.1 不再重跑模型 / 媒体 / 附件 / MemOS 链路。
+
+### 本轮未验证 / 边界
+
+- 真实窗口只覆盖 **Skill 库**（fresh seed 与 live）和 **Bot 列表 / Bot 编辑器**（fresh seed 与 live）的只读查看；未发送模型消息、未执行任务书 / 创作 / 媒体生成、未上传附件、未触发 MemOS、未运行 Skill A/B / 作者化 / 上传 / 同步。
+- 未手测窄屏 / 深色 / 英文 / 键盘与读屏全流程、错误态重试、下载保存、`BotQuestionDialog`、归档保护与回复中禁用；这些仍按 v0.19.0 的未验证边界保留，不能回溯称为已通过。
+- 本轮真实窗口证据在 PR #60 合并后由官方 v0.19.1 包完成（未另建候选包）；自动化和 CI 在合并前已通过。v0.19.1 截图仅保留 fresh seed 的 Skill 页；live 的自定义 Bot / 会话内容不纳入仓库截图。
+
+## v0.19.0 Bot 直聊（2026-12-26，历史全链路验收）
 
 ### 变更范围
 

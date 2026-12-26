@@ -127,7 +127,7 @@ components:
 >
 > **没有**旧主 Bot 模型位 / 主 Bot 对话、没有「工作台」Drawer、没有主 Bot 授权卡 / 审批卡 / 任务 job、没有平台页或平台选择器。旧版设计段落只在本文末尾的「历史记录（≤v0.18）」里作为存档，已不再指导实现。
 >
-> **v0.19.0 已于 2026-12-26 完成真实窗口验收并发布。** 当前视觉证据是 [v0190-manifest.json](docs/screenshots/v0190-manifest.json) 的 9 张 2193×1557 PNG（官方包 4 张 + 同提交候选包 5 张）；逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。旧 v0.18.1 及更早截图与 manifest 是历史记录，不能当作 v0.19.0 的验收证据。
+> **v0.19.1 官方包已于 2026-12-26 完成真实窗口影响页复验并发布。** 当前影响页证据是 [v0191-manifest.json](docs/screenshots/v0191-manifest.json)（Skill 库 14 / 14 与新内置审稿 Skill 的 4 文件详情；Bot 列表 / 编辑的 Skill 绑定通过无障碍树复核）；逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。[v0190-manifest.json](docs/screenshots/v0190-manifest.json) 的 9 张 2193×1557 PNG（官方包 4 张 + 同提交候选包 5 张）保留为 v0.19.0 全链路历史证据；旧 v0.18.1 及更早截图与 manifest 同为历史记录。
 
 ## 01 / Visual Theme & Atmosphere
 
@@ -261,7 +261,7 @@ components:
 - 用短中文、具体动词、真实对象名。说明只出现在帮助决策的位置：页头一行、字段标签、占位符、tooltip、`aria-label`、错误与确认 hint。内容（Bot 设定、任务书、Skill 原文、交付文件）优先于装饰。
 - 通用次级动作优先图标（附件、清空、在 DSH 中打开、预览任务书、预览 / 下载交付文件），保留 `aria-label` 与 `title`；发送、审阅并开始、开始创作、取消、删除、对话 / 新对话、保存等主操作 / 有歧义动作保留文字。
 - 统一复用 token 与 kit；新增样式先改本文件、COMPONENTS 与 design-contract，再改代码。
-- 每次页面 / 样式 / 文案改动后：`pnpm design:check`、`pnpm verify`，然后在真实 DSH Desktop 窗口重拍、逐张人工复核、写入当前 manifest 与 UI-ACCEPTANCE。v0.19.0 的 9 张真实窗口证据已归档；后续可见改动必须同步替换受影响截图并更新 [v0190-manifest.json](docs/screenshots/v0190-manifest.json)。
+- 每次页面 / 样式 / 文案改动后：`pnpm design:check`、`pnpm verify`，然后在真实 DSH Desktop 窗口重拍、逐张人工复核、写入当前 manifest 与 UI-ACCEPTANCE。v0.19.1 的 Skill / Bot 影响页证据已归档到 [v0191-manifest.json](docs/screenshots/v0191-manifest.json)，v0.19.0 的 9 张全链路证据保留为历史；后续可见改动必须同步替换受影响截图并更新当前 manifest。
 
 ### Don't
 
@@ -280,7 +280,7 @@ components:
 - `<=860px`：全局侧栏变横向暖炭顶栏（品牌文字隐藏，徽标隐藏但 `aria-label` 保留）；创作页保持 100% 高度、顶栏折行、标题 21px；Bot / Skill 网格单列；Skill 库单列且工具栏保留、列表横向滚动；Bot 表单单列且 Skill 多选区限高滚动；composer 工具栏折行；弹窗 wide 100%。
 - `<=760px`：创作页顶栏折行、log / composer 左右 16px、用户气泡最大宽 88%、当前对话标题 max-width 160px、Drawer `min(440px, 100%)`、审阅 footer 可列排。
 - `<=620px`：弹窗内边距 16–18px；任务书 / 预览 footer 列排、按钮可伸展；Bot 卡内边距收窄；记录元数据分隔点隐藏。
-- v0.19.0 当前真实窗口基线为 1512×874 点（CUA 原始 2693×1557，裁后 2193×1557），见 [v0190-manifest.json](docs/screenshots/v0190-manifest.json)；本轮只验收桌面宽度，窄窗 / 移动响应式仍由 CSS 媒体查询与 jsdom 回归覆盖，不能据此宣称已手测。
+- v0.19.1 当前影响页真实窗口基线为 1512×874 点（CUA 原始 2693×1557，裁后 2193×1557），见 [v0191-manifest.json](docs/screenshots/v0191-manifest.json)；v0.19.0 的 9 张见 [v0190-manifest.json](docs/screenshots/v0190-manifest.json)。本轮只验收桌面宽度，窄窗 / 移动响应式仍由 CSS 媒体查询与 jsdom 回归覆盖，不能据此宣称已手测。
 
 ## 09 / Agent Prompt Guide
 
@@ -289,13 +289,13 @@ components:
 - 新 UI 必须同时有空态、加载态、错误态、禁用态、键盘 focus 与 `aria-label` / `title`；修改交互同步 jsdom 测试与真实 DSH 窗口截图。不要把「写了 CSS」当完成。
 - Agent 写回工具：`creator_studio_brief_save` / `creator_studio_skill_save` / `creator_studio_execution_complete`；媒体生成走四个 `creator_studio_*_generate`；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；所有 Studio 状态只经 `StudioEngine.dispatch`。
 - 当前 UI 主要类：`.cs-createPage` / `.cs-createTop` / `.cs-createHeading` / `.cs-createTitle` / `.cs-createScope` / `.cs-conversationCurrentTitle` / `.cs-createStage` / `.cs-mainChat*` / `.cs-chatStream` / `.cs-chatMsg` / `.cs-chatMeta` / `.cs-chatAvatar` / `.cs-chatAuthor` / `.cs-chatBubble` / `.cs-chatFiles` / `.cs-chatComposer` / `.cs-chatComposer--start` / `.cs-composerInput` / `.cs-composerBar` / `.cs-composerControls` / `.cs-composerActions` / `.cs-botPicker` / `.cs-botSelect` / `.cs-botSelect--missing` / `.cs-botPrompt` / `.cs-attachBtn` / `.cs-draftSave` / `.cs-composerSend` / `.cs-taskPanel` / `.cs-taskList` / `.cs-taskCard` / `.cs-taskTop` / `.cs-taskActions` / `.cs-taskPreviewAction` / `.cs-deliverables*` / `.cs-artifact*` / `.cs-briefPreview*` / `.cs-briefReview` / `.cs-briefTitleInput` / `.cs-briefEditor` / `.cs-briefIdea` / `.cs-briefFiles` / `.cs-briefFoot` / `.cs-briefHint` / `.cs-ask*` / `.cs-conversation*` / `.cs-drawer*` / `.cs-workbenchMemory` / `.cs-md*`。`.cs-modelPicker` / `.cs-modelMenu` / `.cs-mainChatWelcome` / `.cs-createWorkspace` / `.cs-createRail` / `.cs-briefArea--full`（当前不再渲染）等只作历史遗留，不得作为当前依赖恢复。
-- **任何「页面完成」结论必须引用 UI-ACCEPTANCE 中当前版本的截图、manifest 哈希与逐页判定。** v0.19.0 的当前证据是 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 顶部 v0.19.0 节与 [v0190-manifest.json](docs/screenshots/v0190-manifest.json)；不能引用 v0.18.1 或更早截图作为当前证据。未在该节列出的边界（待回答弹窗、归档保护、窄屏 / 深色 / 英文 / 读屏等）仍不算已手测。
+- **任何「页面完成」结论必须引用 UI-ACCEPTANCE 中当前版本的截图、manifest 哈希与逐页判定。** v0.19.1 的当前证据是 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 顶部 v0.19.1 节与 [v0191-manifest.json](docs/screenshots/v0191-manifest.json)；v0.19.0 及更早证据只作历史。未在该节列出的边界（待回答弹窗、归档保护、窄屏 / 深色 / 英文 / 读屏等）仍不算已手测。
 
 ## 10 / 页面完成门禁
 
 **页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。** 只跑过 vitest 或 jsdom、只看过代码、只有旧截图，都不算完成。每次页面 / 样式 / 文案或交互改动，必须在 build 后重新进入真实 DSH 窗口，截图保存到 `docs/screenshots/`，并在 `docs/UI-ACCEPTANCE.md` 写明通过 / 有条件通过 / 不通过、剩余问题与尚未验证范围。没有真实截图和判定记录的页面不算完成。
 
-截图只保留雕龙阁区域（从真实 DSH Desktop 窗口裁掉 DSH 外部侧栏，不包含私人会话名、账号或其他产品内容）；当前验收环境记录为 DSH Desktop 浅色 / 简体中文 / 桌面宽度。每个 manifest 记录截图尺寸、内容复核标签与 SHA-256。**哈希与尺寸只能防止「复核后被掉包」，不替代逐张看图与人工复核。v0.19.0 的 9 张截图 / manifest / 官方包哈希见 [v0190-manifest.json](docs/screenshots/v0190-manifest.json)；新增或替换截图时必须更新 manifest 与 UI-ACCEPTANCE。**
+截图只保留雕龙阁区域（从真实 DSH Desktop 窗口裁掉 DSH 外部侧栏，不包含私人会话名、账号或其他产品内容）；当前验收环境记录为 DSH Desktop 浅色 / 简体中文 / 桌面宽度。每个 manifest 记录截图尺寸、内容复核标签与 SHA-256。**哈希与尺寸只能防止「复核后被掉包」，不替代逐张看图与人工复核。v0.19.1 的当前截图 / manifest / 官方包哈希见 [v0191-manifest.json](docs/screenshots/v0191-manifest.json)，v0.19.0 的 9 张见 [v0190-manifest.json](docs/screenshots/v0190-manifest.json)；新增或替换截图时必须更新 manifest 与 UI-ACCEPTANCE。**
 
 ## 11 / Known Gaps（不是通过项）
 

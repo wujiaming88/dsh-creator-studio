@@ -1,10 +1,30 @@
-# 雕龙阁 · 页面验收记录（v0.21.0）
+# 雕龙阁 · 页面验收记录（v0.22.1）
 
-> **当前（v0.21.0 · 精简旧内置并补入 xhs-deep-read 与 Agent Harness研究员）：官方包真实窗口验收已通过（2026-12-26）。** v0.21.0 从 fresh seed 移除 7 个旧方法 / 格式 Skill，并把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置；live 清理为 5 Bots / 8 Skills / 2 conversations / 1 creation。当前 5 张 2193×1557 截图与逐图哈希见 [v0210-manifest.json](screenshots/v0210-manifest.json)，自动化 / 静态见 [TESTING.md](TESTING.md) 的 v0.21.0 段。v0.20.0 的 composer 会话模型 / Skill 影响页（[v0200-manifest.json](screenshots/v0200-manifest.json)）以及 v0.19.1、v0.19.0 与更早证据均为 **历史记录**，不能直接当作 v0.21.0 的影响页证据。
+> **当前（v0.22.1 · 创作页 UX/UI 优化）：官方 v0.22.1 包真实窗口验收已通过（2026-12-27）。** 当前三张 2193×1557 合成对话截图与逐图哈希见 [v0221-manifest.json](screenshots/v0221-manifest.json)；自动化 / 静态见 [TESTING.md](TESTING.md) 的 v0.22.1 / v0.22.0 段。v0.22.1 是 v0.22.0 创作页重排的防溢出加固补丁；v0.21.0 及更早（含 [v0210-manifest.json](screenshots/v0210-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json)）是 **历史记录**，不能直接当作 v0.22.1 的当前证据。
 
-## v0.21.0 内置 Skill / Bot 精简与补入 · 官方包真实窗口验收（2026-12-26）
+## v0.22.1 创作页 UX/UI 优化 · 官方包真实窗口验收（2026-12-27）
 
-**当前结论：通过（官方 v0.21.0 包 + 真实窗口 + 自动化）；窗口操作只读，未发送模型消息。** 自动化 / 静态：`pnpm verify` exit 0（2026-12-26；41 files / 375 tests；statements 96.93% / branches 90.26% / functions 98.32% / lines 98.73%；Promptfoo 6/6 / 44 assertions；bench 8 个操作全部通过）；PR CI `verify` 通过。完整记录见 [TESTING.md](TESTING.md) 的 v0.21.0 段。
+**当前结论：通过（官方 v0.22.1 包 + 真实窗口 + 自动化）；窗口只读，未发送模型消息。** 自动化 / 静态：`pnpm verify` exit 0（2026-12-27；41 files / 378 tests；statements 96.94% / branches 90.27% / functions 98.33% / lines 98.73%；design contract 7/7；Promptfoo 6/6 / 44 assertions；bench 8 个操作全部通过）；PR [#67](https://github.com/wujiaming88/dsh-creator-studio/pull/67) 的 CI `verify` 通过。完整分项见 [TESTING.md](TESTING.md) 的 v0.22.1 / v0.22.0 段。
+
+- **官方包与安装**：PR #67 合入 `main` 的合并提交为 `3d52434ed7dcc450af9f4bec2b8b5d14c0f751db`，annotated tag `v0.22.1`；`pnpm release:pack v0.22.1` 生成官方 tarball `.releases/v0.22.1/wujiaming88-dsh-creator-studio-0.22.1.tgz`，SHA-256 `ef9b47fdfd7d3910b5312326ccc4256b960a7b90636546020c45a0da90e09e2f`。`plugin_manager install_bundle` 返回 `application: applied` / version `0.22.1`；desktop profile 依赖指向该官方 `file:` tarball，安装目录为真实目录、版本 `0.22.1`、无 `src/`；installed `dist/client.js` 与仓库 / 安装包 SHA-256 一致（`50878a708f7a50714efaa561513363c9e2ba39fd8aec93ea027b429713d67240`）。
+- **v0.22.1 的改动与 v0.22.0 tag**：v0.22.1 在 `.cs-mainChatLog` 上增加 `overflow-x: hidden`，并加 design-contract 回归断言；不改数据库、动作、工具、Prompt 或模型路由。v0.22.0 的官方 tag / tarball 保留且不移动；v0.22.0 功能已包含在 v0.22.1 中，v0.22.1 为当前证据。
+- **真实窗口通过项（浅色 / 简体中文 / 1512×874 点窗口，CUA 原始 2693×1557；裁掉 DSH 外部侧栏后 2193×1557）**：
+  1. **创作页标题与上下文条**：官方 v0.22.1 打开合成验收对话「上下文工程 · 真实窗口验收」（`conversation_54a6aef7facc`），H1 显示手动对话标题，上下文条显示 Bot 大模型研究 / 模型 跟随 DSH 默认模型 / Skill 1 个；「新对话 / 对话 / 在 DSH 中打开」保留。
+  2. **Skill 摘要**：点击「查看已绑定 Skill：1 个」展开浮层，列出「审稿红线」与简短说明；折叠后关闭。
+  3. **任务条与交付**：「当前任务」条常驻 composer 上方，显示「上下文工程简介（已确认）」「已完成」「任务书」「交付文件 1」；交付文件默认收起；展开后显示 `上下文工程简介.md`（4.7 KB）及预览 / 下载图标，composer 仍完整可见。
+  4. **消息与 composer**：助手正文直接排在纸面、无白色边框卡；连续助手身份只显示一次，用户气泡无「你」；composer 只保留 textarea、附件、按需清空与发送。
+  5. **标题下的灰色细边（非缺陷）**：长对话自动滚到底部时，上一条用户消息气泡的上半部滚出视口，只露出底部数像素的圆角边缘，外观像一条横条。DOM 实测 `.cs-mainChatLog` 为 `overflow-x: hidden`、`overflow-y: auto`、`scrollWidth = clientWidth = 1012`、`scrollLeft = 0`，未发现可水平滚动的插件元素；滚动到非底部位置灰色细边消失。因此这是消息气泡的正常裁切，不是横向滚动条；v0.22.1 的 `overflow-x: hidden` 保留为防溢出加固。
+- **live 数据**：验收前备份 `.releases/_tmp/v0220-official/live-before-official.db`（SHA-256 `2f319212c3fd0b397811038c981f46fc41a79665139f07d958b4540a66c743f5`，5 Bots / 8 Skills / 2 conversations / 2 creations / 0 pendingAttachments，`user_version = 5`，integrity ok）。截图通过 UI 切到合成对话，验收后经 Drawer 切回用户原对话 `conversation_9691ae8eee03`；最终 live 仍为 5 Bots / 8 Skills / 2 conversations / 2 creations / 0 pendingAttachments，`user_version = 5`、`integrity_check = ok`。只发生 `conversations.active` / `last_active_at` 的切换更新，没有新增 / 删除 / 重命名对话或创作，没有发送模型消息或改写任务书 / 交付。
+- **截图与复核（3 张，最终 2193×1557 PNG，SHA-256 见 manifest）**：`v0221-conversation.png`、`v0221-skill-summary.png`、`v0221-deliverables.png`；逐图状态、fixture、SHA-256 与复核标记见 [v0221-manifest.json](screenshots/v0221-manifest.json)，均为 `official-v0.22.1` 阶段。截图使用合成对话，不含用户真实对话内容；裁剪只去掉 DSH 外部侧栏 `x < 500`，保留雕龙阁侧栏与主区。
+- **未验证 / 边界**：官方窗口未发送付费模型消息，未实际走任务书确认 / 执行 / 归档 / 删除 / 继续修改；未手测空对话可选态、待确认 / 执行中任务条、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程、错误态；这些由 jsdom / 引擎测试与静态契约覆盖，不能称为真实窗口手测。
+
+## v0.22.0 创作页 UX/UI 优化（2026-12-27，v0.22.1 的前序版本）
+
+**v0.22.0 功能已并入 v0.22.1 官方包验收；该 tag 不再作为当前证据。** v0.22.0 重排创作页标题层级、上下文条、去卡片化消息、常驻任务条、限高交付列表与精简 composer；其官方 tag / tarball 保留（PR #66，合并 `48a4f568353a2a94529bda29696384d53474ac90`，tarball SHA-256 `5cae1e36e05ea26161e3ad10d0a6ca54c101b6b009ec9aef20afbc27196b3f98`）。官方 v0.22.0 包验收中发现标题下灰色边缘的假阳性滚动条疑点，后续在 v0.22.1 中复核为上一用户气泡底部裁切并加 `overflow-x: hidden` 加固；自动化 / 静态与真窗最终记录以 v0.22.1 段为准。
+
+## v0.21.0 内置 Skill / Bot 精简与补入 · 官方包真实窗口验收（2026-12-26，历史记录）
+
+**当时结论：通过（官方 v0.21.0 包 + 真实窗口 + 自动化）；窗口操作只读，未发送模型消息。** 自动化 / 静态：`pnpm verify` exit 0（2026-12-26；41 files / 375 tests；statements 96.93% / branches 90.26% / functions 98.32% / lines 98.73%；Promptfoo 6/6 / 44 assertions；bench 8 个操作全部通过）；PR CI `verify` 通过。完整记录见 [TESTING.md](TESTING.md) 的 v0.21.0 段。
 
 - **官方包与安装**：PR [#64](https://github.com/wujiaming88/dsh-creator-studio/pull/64) 合入 `main` 的合并提交为 `c760bbd731da31606c41b25f1e19765235e783d7`，annotated tag `v0.21.0`；`pnpm release:pack v0.21.0` 生成官方 tarball `.releases/v0.21.0/wujiaming88-dsh-creator-studio-0.21.0.tgz`（SHA-256 `7225f88ac0afa5992bd1840c9eff1f758bf063e80319565f7d3ba5895dd3ab07`）。`plugin_manager install_bundle` 返回 `application: applied` / version `0.21.0`；desktop profile 依赖指向该官方 `file:` tarball，安装目录为真实目录、版本 `0.21.0`、无 `src/`。安装后重新启用插件，侧栏出现「雕龙阁」入口。
 - **候选阶段（仅背景，不是最终证据）**：正式发布前用 `5ccff4a` 的候选 tarball（SHA-256 同为 `7225f88a…3ab07`）验证 fresh seed 为 5 Bots / 8 Skills，真实窗口显示 Skill 8 / 8、选中「链接深读 · 小红书图文」为 v1 stable / 4 个文件，Agent Harness研究员编辑为 已选 3 / 8。候选截图只留在 `/tmp/cs-v0210-verification/candidate2/`，**未纳入仓库，也不是 v0.21.0 官方证据**；之后从清理前备份恢复 live，再执行正式清理与官方验收。

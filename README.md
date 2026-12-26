@@ -2,11 +2,17 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**。v0.19.0 起采用 **Bot 直聊**：在创作页标题下的上下文条里选一个 Bot，直接和它说话；**一个对话固定一个 Bot**，聊天、任务书确认、执行与继续修改都在**同一条 DSH 原生会话**里完成。v0.20.0 起，选中 Bot 后上下文条会展示它的默认模型、推理等级和绑定的 Skill，并允许在首条消息前为本次会话覆盖模型 / 推理等级。v0.21.0 起精简内置 Skill：7 个旧方法 / 格式 Skill 不再内置，同时把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 把标题层级、上下文条、消息、任务条与输入区重排为安静的创作页——当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 上移动到标题下的上下文条，任务条常驻输入框上方，composer 只保留输入、附件、清空与发送。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · **v0.22.0** · SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
+适配 DSH `0.3.0-rc.2+` · **v0.22.1** · SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
-> **当前版本是 v0.22.0「创作页 UX/UI 优化」。** 本版不改数据库、动作、工具、seed 或模型注入，只重排创作页：当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 移到标题下的上下文条，任务条常驻输入框上方，composer 只保留输入、附件、清空与发送。新库仍 seed 5 个 Bot / 8 个 Skill：B 站视频策划、审稿红线、小红书发布合规与限流应对、链接深读 · 小红书图文，以及图像 / 视频 / 音频 / 3D 四个生成 Skill。4 个领域 Bot 默认只绑定「审稿红线」；内置 Agent Harness研究员 Bot 默认绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。不再内置的 7 个 Skill 是：来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜。它们只从新库种子移除，已有库里的历史副本不会被自动删除，可在 Skill 库查看或手动删除。v0.20.0 的会话模型 / Skill 展示、v0.19.1 内置审稿和 v0.19.0 Bot 直聊模型继续保留；v0.21.0 及更早的官方包验收属于历史记录，v0.22.0 的验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> **当前版本是 v0.22.1「创作页 UX/UI 优化」。** v0.22.1 是 v0.22.0 的防溢出加固补丁（给消息日志加 `overflow-x: hidden`），官方包真窗验收与三张截图见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0221-manifest.json](docs/screenshots/v0221-manifest.json)。v0.22.0 的创作页重排不改数据库、动作、工具、seed 或模型注入，只重排创作页：当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 移到标题下的上下文条，任务条常驻输入框上方，composer 只保留输入、附件、清空与发送。新库仍 seed 5 个 Bot / 8 个 Skill：B 站视频策划、审稿红线、小红书发布合规与限流应对、链接深读 · 小红书图文，以及图像 / 视频 / 音频 / 3D 四个生成 Skill。4 个领域 Bot 默认只绑定「审稿红线」；内置 Agent Harness研究员 Bot 默认绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。不再内置的 7 个 Skill 是：来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜。它们只从新库种子移除，已有库里的历史副本不会被自动删除，可在 Skill 库查看或手动删除。v0.20.0 的会话模型 / Skill 展示、v0.19.1 内置审稿和 v0.19.0 Bot 直聊模型继续保留；v0.21.0 及更早的官方包验收属于历史记录，v0.22.0 的验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
-## v0.22.0：创作页 UX/UI 优化（安静的 Bot 直聊）
+## v0.22.1：官方验收与消息日志防溢出加固
+
+- v0.22.0 的创作页重排已由官方 v0.22.1 包完成真实窗口验收；三张 2193×1557 合成对话截图与逐图 SHA-256 见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 与 [v0221-manifest.json](docs/screenshots/v0221-manifest.json)。
+- v0.22.1 仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 并增加 design contract 回归断言；不改数据库、动作、工具、Prompt 或模型路由。v0.22.0 tag 保留不动。
+- 验收时标题下灰色细边已复核为上一用户气泡底部裁切（非横向滚动条、非缺陷）；`overflow-x` 约束作为防溢出加固保留。
+
+## v0.22.0：创作页 UX/UI 优化（安静的 Bot 直聊，v0.22.1 的功能版本）
 
 - **标题层级**：现有对话时，顶部保留小号「创作」眉题，把当前任务书标题或对话标题升为衬线 H1；有任务书时优先显示任务书标题，手动重命名后的对话标题优先。未编辑的首条 URL 标题退化为「链接 · 域名」，不再把一整条网址当主标题。顶栏右侧仍是「新对话」「对话」「在 DSH 中打开」，保持主次。
 - **上下文条上提**：必选 Bot 选择器、会话模型 / 推理等级与 Skill 摘要移到标题下的 `.cs-createContext`。选中 Bot 后显示 `Skill N 个` 摘要，展开只列名称 + 简短说明；未绑定显示「未绑定 Skill」。首条消息后 Bot 与模型呈只读样式并保持锁定。模型选择仍在首条消息前可用、提示与 `conversation.model.set` 行为不变。
@@ -92,18 +98,18 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.22.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.21.0 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.22.1 / v0.22.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.21.0 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.22.0 的标题层级、标题下 Bot / 模型 / Skill 上下文条、去卡片化消息、常驻任务条与限高交付列表已在真实 DSH 窗口验证；v0.21.0 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.22.1 的标题层级、标题下 Bot / 模型 / Skill 上下文条、去卡片化消息、常驻任务条与限高交付列表已在真实 DSH 窗口验证；v0.21.0 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.22.0 的 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.22.0 Bot 直聊完整指南：入口、标题与上下文条选 Bot / 模型 / Skill、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.22.1 的 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.22.1 Bot 直聊完整指南：入口、标题与上下文条选 Bot / 模型 / Skill、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
 - [测试说明](docs/TESTING.md) — 当前自动化结果、v0.22 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
-- [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、v0.22.0 创作页组件组合、Radix 原语、可访问性约定
+- [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、v0.22.1 创作页组件组合、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.21.0 及更早官方包验收保留为历史
 - [v0.6 设计复盘](docs/UX-REVIEW.md) — 仅历史（≤v0.18）设计背景，不代表当前界面
 
@@ -122,7 +128,11 @@ pnpm verify
 
 ## 发展记录
 
-### v0.22.0 — 创作页 UX/UI 优化（当前）
+### v0.22.1 — 防溢出加固与官方验收（当前）
+
+官方 v0.22.1 包（tag `v0.22.1`，merge `3d52434`）在真实 DSH 窗口通过创作页验收，三张官方截图见 [v0221-manifest.json](docs/screenshots/v0221-manifest.json)。本补丁仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 并补 design contract 断言，不改数据 / 动作 / 工具 / Prompt；v0.22.0 tag 不移动。验收时标题下灰色细边经 DOM / 滚动复核为上一用户气泡底部裁切，非横向滚动条。
+
+### v0.22.0 — 创作页 UX/UI 优化（v0.22.1 的功能版本）
 
 只重排创作页的信息层级与视觉：当前对话 / 任务书标题升为 H1；Bot / 模型 / Skill 移到标题下的上下文条；助手回复去卡片化，连续回复只显示一次身份，用户消息去掉「你」；任务从消息流移到 composer 上方的「当前任务」条，交付文件默认收起并可展开；composer 只保留输入、附件、清空与发送。保留一段对话一个 Bot、一条 DSH 原生会话、一个 creation 与所有既有动作 / 数据 / 模型注入。发布与验收事实见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 

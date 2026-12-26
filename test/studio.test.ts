@@ -68,7 +68,7 @@ async function startBrief(f: StudioFixture, overrides: Record<string, unknown> =
 }
 
 describe('StudioEngine terminal SQLite seed and persistence', () => {
-  it('seeds four domain roles and thirteen Skills (six methods, three optional format Skills and four generation Skills) without Platform data', async () => {
+  it('seeds four domain roles and fourteen Skills (six methods, one built-in compliance Skill, three optional format Skills and four generation Skills) without Platform data', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
     expect(snapshot).not.toHaveProperty('version');
@@ -76,7 +76,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
     expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
     expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic')).toBe(true);
-    expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '小红书图文格式', 'X thread 格式', 'B 站视频策划', '审稿红线', '封面简报', '视频分镜', '图像生成', '视频生成', '音频生成', '3D 生成']);
+    expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '小红书图文格式', 'X thread 格式', 'B 站视频策划', '审稿红线', '小红书发布合规与限流应对', '封面简报', '视频分镜', '图像生成', '视频生成', '音频生成', '3D 生成']);
     expect(snapshot.skills.filter(skill => skill.category === '格式').map(skill => skill.slug)).toEqual(['xiaohongshu-note-format', 'x-thread-format', 'bilibili-video-plan']);
     expect(snapshot.roles.every(role => role.skillIds.length === 6 && role.skillIds.every(id => !['skill-xhs-format', 'skill-x-format', 'skill-bilibili-plan'].includes(id)))).toBe(true);
     expect(snapshot).not.toHaveProperty('channels');
@@ -92,7 +92,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(saved).not.toHaveProperty('memories');
     expect(saved).not.toHaveProperty('settings');
     expect(saved.roles).toHaveLength(4);
-    expect(saved.skills).toHaveLength(13);
+    expect(saved.skills).toHaveLength(14);
     expect(saved).not.toHaveProperty('channels');
     expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
@@ -185,7 +185,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
 
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
     expect(snapshot.roles.map(role => role.id)).toEqual(['role-llm-research', 'role-cloud-native', 'role-ai-product', 'role-software-architecture']);
-    expect(snapshot.skills).toHaveLength(13);
+    expect(snapshot.skills).toHaveLength(14);
     expect(snapshot).not.toHaveProperty('channels');
     expect(snapshot.creations).toEqual([]);
     expect(snapshot).not.toHaveProperty('version');

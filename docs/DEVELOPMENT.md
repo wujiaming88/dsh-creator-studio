@@ -67,7 +67,7 @@ git push origin vX.Y.Z
 | 旧内容库 / 导出 / 旧媒体库 / 全局配置 | 不属于当前产品；改动中若出现旧 project / workflow / 素材库模型、配置 tab 或 UI 应删除 / 拒绝，不补兼容；生成能力走 DSH 原生媒体工具，产物在会话 `outputs/` | 真实窗口确认四个入口没有旧功能或全局模型设置暗示；不要恢复已移除的主线 |
 
 - **真实窗口回归**指在真实 DSH Desktop 窗口操作真实安装的插件：进入「雕龙阁」，打开受影响页面，执行受影响操作；有持久化时刷新 / 重开确认；有 UI 变化时保留新截图与逐页判定（[docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)）。jsdom、单测、只看代码或旧截图都不算完成。
-- **v0.20.0 的当前验证状态**：自动化 / 静态与分项日志见 [TESTING.md](TESTING.md) v0.20.0 段；真实窗口与官方发布证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 v0.20.0 manifest。v0.19.1 / v0.19.0 的验证保留为历史；后续改动仍须按改动范围重跑验证并重拍受影响页面；未手测的边界不得回溯称为已通过。
+- **v0.21.0 的当前验证状态**：自动化 / 静态与分项日志见 [TESTING.md](TESTING.md) v0.21.0 段；真实窗口与官方发布证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.21.0 段与 [v0210-manifest.json](screenshots/v0210-manifest.json)。v0.20.0 及更早的验证保留为历史；后续改动仍须按改动范围重跑验证并重拍受影响页面；未手测的边界不得回溯称为已通过。
 - **允许临时验证安装。** feature 开发 / 验证期间，可以把临时或分支构建（打包 tarball，不能是工作区 `link:`）安装到本机 DSH 做真实回归；它只用于验证，不是发布版本。PR 里要写明是分支 / 临时构建的验证结果。
 - **最终安装必须恢复为 main tag。** 完成 feature 验证或合并后，按第 4 节安装最新 main tag；交付前核对本机安装来源 / 版本不是 feature 分支、临时 tarball 或工作区源码。未恢复就不算完成。
 - 没有执行的付费调用、设备 / 屏幕 / 状态不能写成已通过；在 PR 与验收记录中列出「尚未验证」。
@@ -112,8 +112,10 @@ plugin_manager action="install_bundle" target="file:/绝对路径/.releases/vX.Y
 - [ ] 用 `pnpm release:pack <tag>` 从 tag 打包并通过 `plugin_manager` 安装；本机安装 `source` 为 `file:` tarball、版本等于 tag，不是源码 link。
 - [ ] 在安装的 main tag 上完成真实窗口冒烟；最终交付的安装状态为最新 main tag。
 
-> **v0.19.1 发布状态（2026-12-26）**：PR #60 已合入，main merge commit `ff6db239dc951d4a671cb13e1f0a60822c8d6c19`，annotated tag `v0.19.1`，官方 tarball SHA-256 `1554ff0cbb33df3accd0401f6c447191698a1fda35bd4ecf0c82fb97193893f7`；真实窗口影响页复验与截图见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0191-manifest.json](screenshots/v0191-manifest.json)。
+> **v0.21.0 发布状态（2026-12-26）**：PR [#64](https://github.com/wujiaming88/dsh-creator-studio/pull/64) 已合入，main merge commit `c760bbd731da31606c41b25f1e19765235e783d7`，annotated tag `v0.21.0`；官方 tarball `.releases/v0.21.0/wujiaming88-dsh-creator-studio-0.21.0.tgz`，SHA-256 `7225f88ac0afa5992bd1840c9eff1f758bf063e80319565f7d3ba5895dd3ab07`。已通过 `plugin_manager install_bundle` 安装（`application: applied` / version `0.21.0`），desktop profile 的依赖为官方 `file:` tarball、真实目录、无 `src/`。真实窗口只读验收、live 清理证据、5 张官方截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0210-manifest.json](screenshots/v0210-manifest.json) / [TESTING.md](TESTING.md) 的 v0.21.0 段。后续文档证据 PR 只更新文档 / 截图，不改 tag、不重打官方包。
+>
+> **v0.19.1 发布状态（2026-12-26，历史）**：PR #60 已合入，main merge commit `ff6db239dc951d4a671cb13e1f0a60822c8d6c19`，annotated tag `v0.19.1`，官方 tarball SHA-256 `1554ff0cbb33df3accd0401f6c447191698a1fda35bd4ecf0c82fb97193893f7`；真实窗口影响页复验与截图见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0191-manifest.json](screenshots/v0191-manifest.json)。
 >
 > **v0.19.0 发布状态（2026-12-26，历史）**：PR #57 已合入，main merge commit `667b2bc3bf6df0c8722470195fefd49cc9c3d76f`，annotated tag `v0.19.0`，官方 tarball SHA-256 `2361387401b9384b3c842855653a836acab6126c3c9a9afe0c6166fd53ceb487`；真实窗口验收与 9 张截图见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0190-manifest.json](screenshots/v0190-manifest.json)。后续发布必须使用新的版本号与新 tag；不要移动已推送 tag，也不要编造未实测的哈希或覆盖项。
 
-> **v0.20.0 发布状态（2026-12-26）**：PR [#62](https://github.com/wujiaming88/dsh-creator-studio/pull/62) 已合入，main merge commit `85467e63ced3896cc1f1aaa27577d0bcc46e6567`，annotated tag `v0.20.0`；官方 tarball `.releases/v0.20.0/wujiaming88-dsh-creator-studio-0.20.0.tgz`，SHA-256 `954f5978416a0451ffdf67cde0b9cd26a39242a68663625c188a49cd2e191d01`。已通过 `plugin_manager install_bundle` 安装（`application: applied` / version `0.20.0`）；真实窗口影响页复验、8 张官方截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0200-manifest.json](screenshots/v0200-manifest.json)。后续文档证据 PR 只更新文档 / 截图，不改 tag、不重打官方包。后续发布必须使用新的版本号与新 tag；不要移动已推送 tag，也不要编造未实测的哈希或覆盖项。
+> **v0.20.0 发布状态（2026-12-26，历史）**：PR [#62](https://github.com/wujiaming88/dsh-creator-studio/pull/62) 已合入，main merge commit `85467e63ced3896cc1f1aaa27577d0bcc46e6567`，annotated tag `v0.20.0`；官方 tarball `.releases/v0.20.0/wujiaming88-dsh-creator-studio-0.20.0.tgz`，SHA-256 `954f5978416a0451ffdf67cde0b9cd26a39242a68663625c188a49cd2e191d01`。已通过 `plugin_manager install_bundle` 安装（`application: applied` / version `0.20.0`）；真实窗口影响页复验、8 张官方截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0200-manifest.json](screenshots/v0200-manifest.json)。后续文档证据 PR 只更新文档 / 截图，不改 tag、不重打官方包。后续发布必须使用新的版本号与新 tag；不要移动已推送 tag，也不要编造未实测的哈希或覆盖项。

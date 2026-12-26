@@ -1,0 +1,182 @@
+{
+  "version": "0.21.0",
+  "evidenceStage": "official v0.21.0 + real-window UI evidence",
+  "capturedOn": "2026-12-26 23:27–23:30 Asia/Shanghai",
+  "environment": {
+    "app": "DSH Desktop 0.3.0-rc.4",
+    "os": "macOS",
+    "theme": "light",
+    "language": "zh-CN",
+    "windowPoints": [
+      1512,
+      874
+    ],
+    "cuaRawPixels": [
+      2693,
+      1557
+    ],
+    "finalPixels": [
+      2193,
+      1557
+    ],
+    "crop": "CUA 原始 2693×1557 裁掉左侧 DSH 外部侧栏 x<500：crop((500,0,2693,1557)) → 2193×1557，PNG，不拉伸。"
+  },
+  "reviewedBy": "lead agent：在官方 v0.21.0 包安装后的真实 DSH CUA 窗口打开雕龙阁，逐张查看并截取原始截图；裁剪按 (500,0,2693,1557) 确定性执行，最终 2193×1557 PNG 的 SHA-256 写入逐图记录。",
+  "evidenceNote": "官方 v0.21.0 包（PR #64 合入 main 的合并提交 c760bbd731da31606c41b25f1e19765235e783d7，annotated tag v0.21.0，tarball SHA-256 7225f88ac0afa5992bd1840c9eff1f758bf063e80319565f7d3ba5895dd3ab07）安装后，在真实 DSH Desktop 窗口打开雕龙阁只读核对内置数据。截图前已按用户授权，用 StudioEngine 动作清理 live 的 7 个退役 Skill、对齐全部 Bot 绑定，并通过 SQLite .backup 留证；未直接改写 live 业务行。截图时 live 为 5 Bots / 8 Skills / 2 conversations / 1 creation / 0 pendingAttachments，user_version 5，integrity_check ok。未发送模型消息、未保存 Bot 编辑、未修改或删除对话与创作。",
+  "officialTag": "v0.21.0",
+  "officialCommit": "c760bbd731da31606c41b25f1e19765235e783d7",
+  "officialSha256": "7225f88ac0afa5992bd1840c9eff1f758bf063e80319565f7d3ba5895dd3ab07",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.21.0/wujiaming88-dsh-creator-studio-0.21.0.tgz",
+  "installedVersion": "0.21.0",
+  "installResult": "applied",
+  "pr": "https://github.com/wujiaming88/dsh-creator-studio/pull/64",
+  "liveCleanupCheck": {
+    "beforeBackup": "/tmp/cs-v0210-verification/live-before-cleanup/studio.db",
+    "beforeSha256": "6f4b666cf978093813977514bb0f356981b633d877a27aca6c301c2ddaf59521",
+    "beforeCounts": {
+      "bots": 5,
+      "skills": 15,
+      "conversations": 2,
+      "creations": 1,
+      "pendingAttachments": 0,
+      "userVersion": 5,
+      "integrity": "ok"
+    },
+    "removedSkills": [
+      "source-check",
+      "editorial-structure",
+      "xiaohongshu-voice",
+      "xiaohongshu-note-format",
+      "x-thread-format",
+      "cover-brief",
+      "video-storyboard"
+    ],
+    "afterSha256": "5ca91fd99bb17c485d745a5aa23d2f309f1693d52549c054abfbd3c0828cd3d2",
+    "afterCounts": {
+      "bots": 5,
+      "skills": 8,
+      "conversations": 2,
+      "creations": 1,
+      "pendingAttachments": 0,
+      "userVersion": 5,
+      "integrity": "ok"
+    },
+    "afterSkills": [
+      "xhs-deep-read",
+      "xhs-publish-guard",
+      "bilibili-video-plan",
+      "review-redlines",
+      "image-generation",
+      "video-generation",
+      "audio-generation",
+      "3d-generation"
+    ],
+    "afterBotBindings": {
+      "role-llm-research": [
+        "skill-review-gate"
+      ],
+      "role-cloud-native": [
+        "skill-review-gate"
+      ],
+      "role-ai-product": [
+        "skill-review-gate"
+      ],
+      "role-software-architecture": [
+        "skill-review-gate"
+      ],
+      "role_116735304fb1": [
+        "skill_3a0a08e6cb26",
+        "skill_2cd28bd76430",
+        "skill-image-generation"
+      ]
+    },
+    "danglingSkillBindings": 0,
+    "retiredSkillsRemaining": 0,
+    "preserved": {
+      "activeConversationId": "conversation_9691ae8eee03",
+      "conversationIds": [
+        "conversation_9691ae8eee03",
+        "conversation_54a6aef7facc"
+      ],
+      "creationId": "creation_d79950f24a98",
+      "briefTitle": "上下文工程简介（已确认）",
+      "modelOverrides": 0
+    },
+    "note": "在插件停用、确认无 DB 句柄后先做 SQLite 在线备份，再用当前 main 源码的 StudioEngine.dispatch 依次执行 role.save（只改 skillIds，保留其余 Bot 字段）和 skill.delete（7 项）；之后安装官方包。清理前后数据 counts 与上述记录一致，清理后 DB 未再被业务写入。"
+  },
+  "officialWindowCheck": [
+    "Skill 页显示 8 / 8，列表只有链接深读 · 小红书图文、小红书发布合规与限流应对、B 站视频策划、审稿红线、图像生成、视频生成、音频生成、3D 生成；退役的 7 个 Skill 不可见。",
+    "选中「链接深读 · 小红书图文」显示 v1 stable、写作分类和 4 个文件：SKILL.md、references/deep-reading-workbench.md、references/image-and-copy-spec.md、scripts/check_package.py。",
+    "Bot 页显示 5 个内置 Bot：4 个领域 Bot 与 Agent Harness研究员；Agent Harness研究员卡片显示 deepseek-v4-1-flash-261214 · ark · Max。",
+    "打开「大模型研究」编辑显示 已选 1 / 8；AX 树确认审稿红线=1、链接深读=0、小红书发布合规与限流应对=0、B 站视频策划=0，随后取消未保存。",
+    "打开「Agent Harness研究员」编辑显示 已选 3 / 8；AX 树确认链接深读 · 小红书图文=1、小红书发布合规与限流应对=1、图像生成=1，审稿红线=0、B 站视频策划=0；截图可见前两枚勾选与 3 / 8 计数，第三枚图像生成由同一窗口 AX 树确认。随后取消未保存。",
+    "完成窗口核对后 live 仍为 5 Bots / 8 Skills / 2 conversations / 1 creation / 0 pendingAttachments，user_version 5，integrity_check ok；DB SHA-256 与清理后一致（5ca91fd9…cd3d2），未保存任何 UI 编辑。"
+  ],
+  "unverified": [
+    "官方包真实窗口只读覆盖 Skill 库、Bot 列表与 Bot 编辑弹窗；未发送模型消息、未运行任务书 / 执行 / 媒体 / 附件 / MemOS / Skill A-B / Skill 同步。",
+    "live 原本已有 xhs-deep-read 与 Agent Harness研究员，因此窗口未构造「缺少它们」的库；ensureXhsDeepReadSkill / ensureAgentHarnessRole 的旧库补齐、slug / 名称冲突时保留用户版本由自动化测试覆盖。",
+    "未在真实窗口手测窄屏 / 深色 / 英文 / 键盘与读屏全流程、错误态、归档 / 删除 / 恢复 / 下载保存。"
+  ],
+  "screenshots": [
+    {
+      "file": "v0210-skill-library.png",
+      "page": "Skill（内置 Skill 库）",
+      "state": "live 清理后 Skill 页显示 8 / 8；选中「链接深读 · 小红书图文」，详情为 v1 stable，文件树显示 xhs-deep-read / 4 个文件及两个 references 与 scripts/check_package.py。",
+      "fixture": "官方 v0.21.0 包 + 已清理的 live 数据（5 Bots / 8 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；只读查看，不含会话消息。",
+      "packageStage": "official-v0.21.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或聊天消息；截图内为 Skill 名称、说明与文件树。",
+      "sha256": "cfa1c8ce217aabc5015b6a41214bbf9f25eb434d32632d8c138b76f9f7be87d9",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0210-bots.png",
+      "page": "Bot（内置 Bot 列表）",
+      "state": "live 清理后 Bot 页 5 张卡：大模型研究、云原生技术、AI 产品与创业、软件工程与架构、Agent Harness研究员；Agent Harness研究员卡片显示 deepseek-v4-1-flash-261214 · ark · Max。",
+      "fixture": "官方 v0.21.0 包 + 已清理的 live 数据（5 Bots / 8 Skills / 2 conversations / 1 creation / 0 pendingAttachments）。",
+      "packageStage": "official-v0.21.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或聊天消息；截图内为 Bot 名称、简介与模型摘要。",
+      "sha256": "49d74044e69392821f8113be133c4fef4de52b9d188ccd327e7e4dff3303164b",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0210-domain-bot-editor.png",
+      "page": "Bot 编辑（大模型研究）",
+      "state": "领域 Bot「大模型研究」的编辑弹窗显示 已选 1 / 8；审稿红线已勾选，链接深读 / 小红书发布合规 / B 站视频策划未勾选；随后取消未保存。",
+      "fixture": "官方 v0.21.0 包 + 已清理的 live 数据（5 Bots / 8 Skills / 2 conversations / 1 creation / 0 pendingAttachments）。",
+      "packageStage": "official-v0.21.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500（弹窗背后区域为模糊的雕龙阁页面），不含 DSH 私人会话列表、账号、凭据或聊天消息。",
+      "sha256": "07e3222e80dadcf332386eb534e4f2a6dd097dccd466dcf5fd05cfd56997c849",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0210-agent-harness-editor.png",
+      "page": "Bot 编辑（Agent Harness研究员，顶部）",
+      "state": "Agent Harness研究员编辑弹窗顶部显示标准模式、ark、deepseek-v4-1-flash-261214、Max 与 已选 3 / 8；链接深读和小红书发布合规已勾选。AX 树同时确认图像生成=1、审稿红线=0、B 站视频策划=0。随后取消未保存。",
+      "fixture": "官方 v0.21.0 包 + 已清理的 live 数据（5 Bots / 8 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；该 Bot 是用户已有配置，本轮收录为内置种子。",
+      "packageStage": "official-v0.21.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500（弹窗背后区域为模糊的雕龙阁页面），不含 DSH 私人会话列表、账号、凭据或聊天消息；截图内为 Bot 设定、模型摘要与 Skill 名称。",
+      "sha256": "1793fd165e6ddb38f41c6b563e11eb7f22785ef31ffa3964fe05ee4e2009dcdc",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0210-agent-harness-editor-skills.png",
+      "page": "Bot 编辑（Agent Harness研究员，滚动到 Skill 区）",
+      "state": "同一编辑弹窗滚动后仍显示 已选 3 / 8；链接深读和小红书发布合规勾选，B 站视频策划、审稿红线未勾选；滚动后取消未保存。",
+      "fixture": "官方 v0.21.0 包 + 已清理的 live 数据（5 Bots / 8 Skills / 2 conversations / 1 creation / 0 pendingAttachments）。",
+      "packageStage": "official-v0.21.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500（弹窗背后区域为模糊的雕龙阁页面），不含 DSH 私人会话列表、账号、凭据或聊天消息；截图内为 Bot 设定与 Skill 名称。",
+      "sha256": "0c13d44318b1f89ede6dea90ce38f0fbe2520b920204917cf11e5b22b2b8df20",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

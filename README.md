@@ -4,7 +4,7 @@
 
 适配 DSH `0.3.0-rc.2+` · **v0.20.0** · SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
-> **当前版本是 v0.20.0「Bot 直聊 + 会话级模型与 Skill 可见性」。** composer 在选中 Bot 后显示当前有效模型 / 推理等级和绑定 Skill，模型菜单可在首条消息前选择 provider / model / 推理等级。修改只属于当前对话，不改变 Bot 默认，也不影响其他对话；发起后模型锁定。v0.19.1 的内置审稿 Skill 与 v0.19.0 的 Bot 直聊模型继续保留。v0.19.1 及更早的截图与 manifest 是历史记录；v0.20.0 的真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> **当前版本是 v0.20.0「Bot 直聊 + 会话级模型与 Skill 可见性」。** composer 在选中 Bot 后显示当前有效模型 / 推理等级和绑定 Skill，模型菜单可在首条消息前选择 provider / model / 推理等级。修改只属于当前对话，不改变 Bot 默认，也不影响其他对话；发起后模型锁定。v0.19.1 的内置审稿 Skill 与 v0.19.0 的 Bot 直聊模型继续保留。v0.19.1 及更早的截图与 manifest 是历史记录；v0.20.0 的官方包真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 与 [v0200-manifest.json](docs/screenshots/v0200-manifest.json)。
 
 ## v0.20.0：composer 的会话模型与 Skill 展示
 
@@ -75,7 +75,7 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.20.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收与官方包证据见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)（v0.19.1 及更早的截图与 manifest 仅是历史记录）。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.20.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收与官方包证据见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0200-manifest.json](docs/screenshots/v0200-manifest.json)（v0.19.1 及更早的截图与 manifest 仅是历史记录）。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
 **页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.20.0 的 composer 模型 / Skill 上下文条与模型菜单在真实 DSH 窗口验证；v0.19.1 / v0.19.0 的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
@@ -107,7 +107,7 @@ pnpm verify
 
 ### v0.20.0 — composer 展示 Bot 默认模型 / Skill，支持会话级模型与推理等级（当前）
 
-选中 Bot 后 composer 展示当前有效模型、推理等级与绑定 Skill；首条消息前可通过模型菜单选择 provider / model / 推理等级，支持显式跟随 DSH 默认与恢复 Bot 默认。模型覆盖属于当前 `Conversation`（`modelOverride`），不修改 Bot 默认；聊天启动、恢复与 `creation.execute` 统一使用有效 route；首条消息后锁定，切换未开始对话的 Bot 会清空覆盖。新增 `conversation.model.set` 动作，动作总数为 25；SQLite schema 升级为 v5，`conversations` 增加可空 `model_override` 列，启动时无损迁移 v4 数据。自动化与真实窗口证据见 [docs/TESTING.md](docs/TESTING.md) / [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+选中 Bot 后 composer 展示当前有效模型、推理等级与绑定 Skill；首条消息前可通过模型菜单选择 provider / model / 推理等级，支持显式跟随 DSH 默认与恢复 Bot 默认。模型覆盖属于当前 `Conversation`（`modelOverride`），不修改 Bot 默认；聊天启动、恢复与 `creation.execute` 统一使用有效 route；首条消息后锁定，切换未开始对话的 Bot 会清空覆盖。新增 `conversation.model.set` 动作，动作总数为 25；SQLite schema 升级为 v5，`conversations` 增加可空 `model_override` 列，启动时无损迁移 v4 数据。自动化与真实窗口证据见 [docs/TESTING.md](docs/TESTING.md) / [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。PR #62 合入 main 的合并提交 `85467e63ced3896cc1f1aaa27577d0bcc46e6567`，annotated tag `v0.20.0`；官方 tarball `.releases/v0.20.0/wujiaming88-dsh-creator-studio-0.20.0.tgz`（SHA-256 `954f5978416a0451ffdf67cde0b9cd26a39242a68663625c188a49cd2e191d01`）已安装并完成官方包真实窗口验收；截图 / 哈希见 [v0200-manifest.json](docs/screenshots/v0200-manifest.json)。
 
 ### v0.19.1 — 内置「小红书发布合规与限流应对」（历史）
 

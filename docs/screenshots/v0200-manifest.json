@@ -1,0 +1,161 @@
+{
+  "version": "0.20.0",
+  "evidenceStage": "official v0.20.0 + real-window UI evidence",
+  "capturedOn": "2026-12-26 22:00–22:04 Asia/Shanghai",
+  "environment": {
+    "app": "DSH Desktop 0.3.0-rc.4",
+    "os": "macOS",
+    "theme": "light",
+    "language": "zh-CN",
+    "windowPoints": [
+      1512,
+      874
+    ],
+    "cuaRawPixels": [
+      2693,
+      1557
+    ],
+    "finalPixels": [
+      2193,
+      1557
+    ],
+    "crop": "CUA 原始 2693×1557 裁掉左侧 DSH 外部侧栏 x<500：crop((500,0,2693,1557)) → 2193×1557，PNG，不拉伸。"
+  },
+  "reviewedBy": "lead agent：在真实 DSH CUA 窗口打开官方 v0.20.0 包后的雕龙阁逐张查看并截取原始截图；裁剪按 (500,0,2693,1557) 确定性执行，最终 2193×1557 PNG 的 SHA-256 写入逐图记录。",
+  "evidenceNote": "官方 v0.20.0 包（PR #62 合入 main 的合并提交 85467e63ced3896cc1f1aaa27577d0bcc46e6567，annotated tag v0.20.0，tarball SHA-256 954f5978416a0451ffdf67cde0b9cd26a39242a68663625c188a49cd2e191d01）安装后，在真实 DSH Desktop 窗口打开雕龙阁：live v4 库自动迁移为 v5（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments；integrity ok）。在空的新对话草稿中核对选中 Bot 的默认模型 / 推理等级与绑定 Skill、模型与推理等级菜单、选择 High 的会话覆盖、刷新后持久化与「使用 Bot 默认」恢复；未发送模型消息、未调用媒体、未触发 MemOS 或 Skill 同步。核验完成后已把覆盖重置并切回原来的「云原生技术」，live 最终 model_override 为空、数据计数不变。截图使用 live 数据，包含已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称；不含私人会话或账号。",
+  "officialTag": "v0.20.0",
+  "officialCommit": "85467e63ced3896cc1f1aaa27577d0bcc46e6567",
+  "officialSha256": "954f5978416a0451ffdf67cde0b9cd26a39242a68663625c188a49cd2e191d01",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.20.0/wujiaming88-dsh-creator-studio-0.20.0.tgz",
+  "installedVersion": "0.20.0",
+  "installResult": "applied",
+  "pr": "https://github.com/wujiaming88/dsh-creator-studio/pull/62",
+  "liveMigrationCheck": {
+    "beforeBackup": "/tmp/cs-v0200-verification/live-before/studio.db",
+    "beforeSha256": "d1f2a073c659538fa89574566104bf9b33b35f2e897d02bfc48942d5f3a55977",
+    "beforeUserVersion": 4,
+    "afterUserVersion": 5,
+    "integrity": "ok",
+    "bots": 5,
+    "skills": 14,
+    "conversations": 2,
+    "creations": 1,
+    "pendingAttachments": 0,
+    "activeConversationId": "conversation_9691ae8eee03",
+    "originalActiveBotId": "role-cloud-native",
+    "modelOverridesAfterCleanup": 0,
+    "afterMigrationBackup": "/tmp/cs-v0200-verification/live-after-official/studio.db",
+    "afterMigrationBackupSha256": "74a39aaf5023594fab7d06691480228b9d63bd5e87d74db7ff843c5bc47ec541",
+    "note": "官方包打开时由 v4 无损迁移到 v5；截图期间仅对当前空草稿设置过 modelOverride（High，并持久化验证），之后点击「使用 Bot 默认」清为空，并把 Bot 选择切回原来的「云原生技术」。"
+  },
+  "officialWindowCheck": [
+    "选中 Bot 后 composer 显示模型 / 推理等级和绑定 Skill；未选 Bot 时该条不出现。",
+    "云原生技术（model:null）显示「跟随 DSH 默认模型」与 6 个 Skill；切到 Agent Harness研究员显示 deepseek-v4-1-flash-261214 · Max 与 3 个 Skill。",
+    "模型菜单根面板显示模型 / 推理等级 / Bot 默认；模型面板显示跟随 DSH 默认与真实 provider 分组；推理等级面板显示模型默认、Low、Medium、High、Xhigh、Max。",
+    "选择 High 后触发按钮为 deepseek-v4-1-flash-261214 · High，toast 提示更新；SQLite conversations.model_override 已持久化为 {\"mode\":\"custom\",\"model\":{\"provider\":\"ark\",\"model\":\"deepseek-v4-1-flash-261214\",\"label\":\"deepseek-v4-1-flash-261214\",\"reasoningEffort\":\"high\",\"reasoningLabel\":\"High\"}}。",
+    "刷新工作区后仍显示 High；随后菜单显示 Bot 默认 Max 与「使用 Bot 默认」，点击恢复 Max，SQLite model_override 为 NULL。",
+    "切回 Bot 为「云原生技术」后显示模型「跟随 DSH 默认模型」；最终 live 计数保持 5 / 14 / 2 / 1 / 0，user_version 5，integrity ok，model_override 全部为空。"
+  ],
+  "unverified": [
+    "未发送付费模型消息；未实测 High / custom / explicit default route 的真实模型输出、恢复会话或恢复失败重建 / creation.execute 的真实模型调用。",
+    "未在官方包真实窗口手测加载中 / 目录失败重试 / 空目录 / 当前配置不在目录、首条消息后锁定、键盘 / 读屏 / 窄屏 / 深色 / 英文全流程，以及归档 / 删除 / 附件 / 媒体 / MemOS / Skill A-B 联动。"
+  ],
+  "screenshots": [
+    {
+      "file": "v0200-composer-context.png",
+      "page": "创作（Bot 直聊）",
+      "state": "live 的空 draft 选择「云原生技术」：上下文条显示模型「跟随 DSH 默认模型」与 6 个绑定 Skill 名称（来源核查 / 母稿结构 / 小红书语感 / 审稿红线 / 封面简报 / 视频分镜）。",
+      "fixture": "官方 v0.20.0 包 + live v4→v5 已迁移数据（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；截图为空的新对话草稿，不含真实会话消息。截图中出现用户已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称。",
+      "packageStage": "official-v0.20.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、手机号或凭据；截图内为 Bot 名称、模型目录与 Skill 名称。",
+      "sha256": "1c89ff92da2e7d75339358629a8246a1479f9ef6b0aec08659c1f19078eb98e0",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0200-configured-bot.png",
+      "page": "创作（Bot 直聊）",
+      "state": "live 空 draft 切换到「Agent Harness研究员」：展示其默认模型 deepseek-v4-1-flash-261214 · Max 与 3 个绑定 Skill（小红书发布合规与限流应对 / 小红书语感 / 图像生成）。",
+      "fixture": "官方 v0.20.0 包 + live v4→v5 已迁移数据（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；截图为空的新对话草稿，不含真实会话消息。截图中出现用户已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称。",
+      "packageStage": "official-v0.20.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、手机号或凭据；截图内为 Bot 名称、模型目录与 Skill 名称。",
+      "sha256": "fb63d7cb5af81fab881cd68393c0c354a60532ba4b45b99a31cde5f48f3c8c80",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0200-model-menu.png",
+      "page": "创作（Bot 直聊）",
+      "state": "打开「本次会话模型设置」根菜单：当前模型 deepseek-v4-1-flash-261214、推理等级 Max、Bot 默认同为 deepseek-v4-1-flash-261214 · Max（无覆盖，不显示重置按钮）。",
+      "fixture": "官方 v0.20.0 包 + live v4→v5 已迁移数据（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；截图为空的新对话草稿，不含真实会话消息。截图中出现用户已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称。",
+      "packageStage": "official-v0.20.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、手机号或凭据；截图内为 Bot 名称、模型目录与 Skill 名称。",
+      "sha256": "f6e5e0903bcf15348457677f9e0c0c6f63f81112960bbe03d9c8c847e15ad2c2",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0200-model-options.png",
+      "page": "创作（Bot 直聊）",
+      "state": "「模型」子面板：首项「跟随 DSH 默认模型」与真实 DSH provider 分组的模型（DeepSeek API / DeepSeek Account / ark）；列表可滚动。",
+      "fixture": "官方 v0.20.0 包 + live v4→v5 已迁移数据（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；截图为空的新对话草稿，不含真实会话消息。截图中出现用户已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称。",
+      "packageStage": "official-v0.20.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、手机号或凭据；截图内为 Bot 名称、模型目录与 Skill 名称。",
+      "sha256": "5d4d12f9b275e4e0fc151d9bc742e90b4bc40f00db3e74e5133501dd5bc361cc",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0200-reasoning-options.png",
+      "page": "创作（Bot 直聊）",
+      "state": "「推理等级」子面板：模型默认推理等级、Low / Medium / High / Xhigh / Max；当前勾选 Max。",
+      "fixture": "官方 v0.20.0 包 + live v4→v5 已迁移数据（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；截图为空的新对话草稿，不含真实会话消息。截图中出现用户已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称。",
+      "packageStage": "official-v0.20.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、手机号或凭据；截图内为 Bot 名称、模型目录与 Skill 名称。",
+      "sha256": "45e1bada4b4c420ff20b65939d49971db0aa410a05aa6562cf92aa42735316ba",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0200-model-override.png",
+      "page": "创作（Bot 直聊）",
+      "state": "选择 High 后的会话覆盖状态：触发按钮显示 deepseek-v4-1-flash-261214 · High，toast「本次会话模型已更新。」；Bot 默认仍为 Max。",
+      "fixture": "官方 v0.20.0 包 + live v4→v5 已迁移数据（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；截图为空的新对话草稿，不含真实会话消息。截图中出现用户已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称。",
+      "packageStage": "official-v0.20.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、手机号或凭据；截图内为 Bot 名称、模型目录与 Skill 名称。",
+      "sha256": "1f2dc83a5a776a5d8b62034a0c9c8721456a01b06b6184c0502728d8488a8b6b",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0200-model-override-refreshed.png",
+      "page": "创作（Bot 直聊）",
+      "state": "点击顶部「刷新工作区」后 High 覆盖仍显示，toast「已刷新本地工作区。」；期间 SQLite conversations.model_override 已保存 custom（ark / deepseek-v4-1-flash-261214 / high / High）。",
+      "fixture": "官方 v0.20.0 包 + live v4→v5 已迁移数据（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；截图为空的新对话草稿，不含真实会话消息。截图中出现用户已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称。",
+      "packageStage": "official-v0.20.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、手机号或凭据；截图内为 Bot 名称、模型目录与 Skill 名称。",
+      "sha256": "c18db6949b7cb8cf87149fe1077f5232f9aed64c84fcb942e5bb835d5a2e3195",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0200-model-reset.png",
+      "page": "创作（Bot 直聊）",
+      "state": "覆盖时再次打开根菜单：显示当前 High、Bot 默认 Max 与「使用 Bot 默认」；随后点击重置，触发按钮回到 Max，SQLite model_override 清空为 NULL。",
+      "fixture": "官方 v0.20.0 包 + live v4→v5 已迁移数据（5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments）；截图为空的新对话草稿，不含真实会话消息。截图中出现用户已有 Bot 名「Agent Harness研究员」及其 3 个 Skill 名称。",
+      "packageStage": "official-v0.20.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、手机号或凭据；截图内为 Bot 名称、模型目录与 Skill 名称。",
+      "sha256": "1fe6d07af7022fbcad6aee7b125f30fe4f6f2026b113ef78e099e778b8bf81f2",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

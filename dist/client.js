@@ -11035,7 +11035,7 @@
 
       .cs-shell .cs-mainChat { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0; min-width: 0; min-height: 0; }
       .cs-shell .cs-mainChat--empty { justify-content: center; padding: 12px 0 44px; }
-      .cs-shell .cs-mainChatLog { display: block; flex: 1 1 auto; min-height: 0; max-height: none; padding: 24px 32px 16px; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: stable both-edges; }
+      .cs-shell .cs-mainChatLog { display: block; flex: 1 1 auto; min-height: 0; max-height: none; padding: 24px 32px 16px; overflow-x: hidden; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: stable both-edges; }
       .cs-shell .cs-chatStream { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: var(--cs-chat-rail); margin: 0 auto; }
       .cs-shell .cs-mainChatLog--status { flex: 0 0 auto; max-width: none; min-height: 0; padding: 0 calc(32px + var(--cs-chat-scrollbar)); overflow: visible; scrollbar-gutter: auto; }
       .cs-shell .cs-mainChatLog--status .cs-chatStream { gap: 12px; }

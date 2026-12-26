@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative: string) => readFileSync(path.join(root, relative), 'utf8');
 
-describe('v0.20 Bot 直聊 design contract', () => {
-  it('ships v0.20.0 metadata and documents the direct-chat model as current behavior', () => {
+describe('v0.21 Bot 直聊 design contract', () => {
+  it('ships v0.21.0 metadata and documents the direct-chat model as current behavior', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('0.20.0');
+    expect(pkg.version).toBe('0.21.0');
     expect(pkg.description).toContain('Bot');
     expect(pkg.description).not.toMatch(/主 Bot|子 Bot/);
-    expect(read('DESIGN.md')).toMatch(/^version: 0\.20\.0$/m);
+    expect(read('DESIGN.md')).toMatch(/^version: 0\.21\.0$/m);
     for (const file of ['README.md', 'DESIGN.md', 'AGENTS.md', 'docs/USAGE.md']) {
       expect(read(file), `${file} should name the current model`).toContain('Bot 直聊');
     }

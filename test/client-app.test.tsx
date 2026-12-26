@@ -77,6 +77,8 @@ describe('App shell and navigation', () => {
   it('shows pending nav badges and can start on an injected view', async () => {
     const snapshot = uiSnapshot();
     addCreation(snapshot, { brief: uiBrief() });
+    const first = snapshot.skills[0];
+    first.draftFiles = [{ ...first.draftFiles[0], content: `${first.draftFiles[0].content}\n- 草稿改动。` }];
     const fresh = createClientPlugin(React);
     render(<fresh.App __api={makeApi(snapshot)} __view="roles" />);
     expect(await screen.findByRole('heading', { name: 'Bot' })).toBeTruthy();
@@ -160,13 +162,15 @@ describe('App shell and navigation', () => {
 
   it('saves a Skill through an action, shows a success toast and reports action errors', async () => {
     const snapshot = uiSnapshot();
+    const first = snapshot.skills[0];
+    first.draftFiles = [{ ...first.draftFiles[0], content: `${first.draftFiles[0].content}\n- 草稿改动。` }];
     const api = makeApi(snapshot);
     await renderReady(api);
     fireEvent.click(navButton(/^Skill/));
     const publish = screen.getByRole('button', { name: /发布 stable/ });
     api.action.mockResolvedValueOnce({ snapshot, result: { version: 2 } });
     fireEvent.click(publish);
-    await waitFor(() => expect(api.action).toHaveBeenCalledWith('skill.publish', { skillId: 'skill-source-check', note: '从雕龙阁发布' }));
+    await waitFor(() => expect(api.action).toHaveBeenCalledWith('skill.publish', { skillId: 'skill-bilibili-plan', note: '从雕龙阁发布' }));
     await waitFor(() => expect(screen.getByText('已发布为新的 stable 版本。')).toBeTruthy());
     api.action.mockRejectedValueOnce(new Error('发布失败：网络断开'));
     fireEvent.click(publish);

@@ -1,6 +1,6 @@
-# 实现说明 · v0.20.0 Bot 直聊 + 会话级模型
+# 实现说明 · v0.21.0 Bot 直聊 + 会话级模型
 
-> 本文描述 v0.20.0 的当前实现：**一个对话固定一个 Bot**，聊天 / 任务书 / 确认后的执行 / 完成 / 继续修改都在同一条 DSH 原生会话里；数据为 SQLite `user_version = 5`（5 张表，`conversations.model_override` 为新增可空 JSON 列，支持 v4→v5 无损迁移）；Host 工具恰好 7 个；动作 25 个；`StudioData` 只含 `roles / skills / creations / conversations / pendingAttachments / activeConversationId` 及运行时 `executionCatalog / artifacts`。v0.20.0 在 composer 增加会话模型 / 推理等级选择与 Bot 默认模型 / 绑定 Skill 展示；模型覆盖只写入当前 `Conversation.modelOverride`，不改 Bot 默认。
+> 本文描述 v0.21.0 的当前实现：**一个对话固定一个 Bot**，聊天 / 任务书 / 确认后的执行 / 完成 / 继续修改都在同一条 DSH 原生会话里；数据为 SQLite `user_version = 5`（5 张表，`conversations.model_override` 为新增可空 JSON 列，支持 v4→v5 无损迁移）；Host 工具恰好 7 个；动作 25 个；`StudioData` 只含 `roles / skills / creations / conversations / pendingAttachments / activeConversationId` 及运行时 `executionCatalog / artifacts`。v0.20.0 在 composer 增加会话模型 / 推理等级选择与 Bot 默认模型 / 绑定 Skill 展示；模型覆盖只写入当前 `Conversation.modelOverride`，不改 Bot 默认。v0.21.0 精简新库内置 Skill 种子：不再 seed 来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，默认 Bot 绑定 `review-redlines`。
 >
 > v0.18.0 及更早的主 Bot 总控、工作台 Drawer、主 Bot 模型位、任务书 / 执行双会话、job / approval、平台 / draft 等实现均已删除。旧验证事实只保留在 [TESTING.md](TESTING.md)「历史验证记录（≤v0.18）」与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 旧章节，不再作为当前依据。
 
@@ -38,7 +38,7 @@
 - SQLite 设置：WAL、`foreign_keys=ON`、`busy_timeout=5000`；新库在事务内建 5 张表并写 `PRAGMA user_version = 5`。打开 v4 库时先执行 `migrateV4ToV5`：在事务中给 `conversations` 增加 `model_override` 可空 JSON 列，再把 `user_version` 设为 5；旧行全部保留且 `modelOverride` 缺省。读到 v1–v3、未知版本或缺表直接报错（「不支持的本地数据库版本」/「本地数据库缺少数据表」），不覆盖旧数据；`StudioDatabase` 构造失败或 `StudioEngine.load()` 失败会关闭半开连接。
 - `read()` 逐表读出按 ordinal 组装 `StudioData`；可选字段保持 `undefined`（如 `archivedAt`、`executedAt`、`completedAt`、`brief`、`modelOverride`），JSON 中的 null 语义保持；`model_override` 非法 JSON 或缺列等错误走现有 `CORRUPT_STATE` / 数据库错误路径；随后 `studioDataSchema.parse()` 校验（见 §3）。
 - `write(data)` 在一个 `db.transaction` 内清空全部 5 表并按 ordinal 插入当前集合；成功才提交。`StudioEngine.dispatch` 只在事务成功后替换内存快照，失败保持旧状态。
-- `load()`：打开 DB（v4→v5）→ 读 / 校验 → 幂等补齐内置生成 Skill（`ensureGenerationSkills`）与 v0.19.1 内置审稿 Skill（`ensureXhsPublishGuardSkill`）→ 内存快照就绪。**没有旧 JSON 读取；没有 v3 及更早的迁移分支。** `ensureXhsPublishGuardSkill` 在已有同 ID 或同 slug 的 Skill 时跳过，不覆盖用户修改；它是 `builtinXhsPublishGuardSkill`（`src/host/xhs-publish-guard.ts`）的 4 文件固定内容。seed 为 4 Bot / 14 Skill / 0 creation / 0 conversation / `activeConversationId=null` / 0 pendingAttachments。
+- `load()`：打开 DB（v4→v5）→ 读 / 校验 → 幂等补齐内置生成 Skill（`ensureGenerationSkills`）与 v0.19.1 内置审稿 Skill（`ensureXhsPublishGuardSkill`）→ 内存快照就绪。**没有旧 JSON 读取；没有 v3 及更早的迁移分支。** `ensureXhsPublishGuardSkill` 在已有同 ID 或同 slug 的 Skill 时跳过，不覆盖用户修改；它是 `builtinXhsPublishGuardSkill`（`src/host/xhs-publish-guard.ts`）的 4 文件固定内容。seed 为 4 Bot / 7 Skill / 0 creation / 0 conversation / `activeConversationId=null` / 0 pendingAttachments；`builtinSkills` 只返回 B 站视频策划、审稿红线、小红书发布合规与限流应对，`builtinGenerationSkills` 追加 4 个生成 Skill。v0.21.0 的旧库加载不会自动删除历史 Skill 副本。
 - `StudioEngine.close()`（v0.17.1 保留）：同步、幂等关闭 SQLite，清空内存快照并拒绝关闭后的 `init` / `snapshot` / `artifactFileInfo` / `dispatch`；`src/index.ts` 通过 `ctx.effect(() => () => engine.close())` 注册。
 
 ## 3. Zod 边界

@@ -1,10 +1,10 @@
-# 雕龙阁（Creator Studio）产品模型 · v0.20.0 Bot 直聊 + 会话级模型
+# 雕龙阁（Creator Studio）产品模型 · v0.21.0 Bot 直聊 + 会话级模型
 
 > 面向一人内容工作室的 **DSH 原生会话创作入口**。
 >
 > 不是 AI 写手，也不是自动发布器；不保存最终稿件，不做内容库。
 >
-> v0.19.0 起是 **Bot 直聊**：**一个对话固定一个 Bot**；聊天、任务书、确认后的执行与继续修改都在**同一条 DSH 原生会话**里完成。旧的主 Bot / 子 Bot、主 Bot 总控、工作台、主 Bot 模型位、审批卡与平台对象已经整体移除。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子并给现有 v4 库幂等补齐。v0.20.0 在 composer 增加会话上下文条：选中 Bot 后展示当前有效模型 / 推理等级与绑定 Skill，并允许在首条消息前按会话覆盖模型 / 推理等级；不修改 Bot 默认，不改变其他对话。本文只描述当前模型；v0.18 及更早的产品说明作为历史记录保留在 git 与 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的旧章节，不再指导实现。
+> v0.19.0 起是 **Bot 直聊**：**一个对话固定一个 Bot**；聊天、任务书、确认后的执行与继续修改都在**同一条 DSH 原生会话**里完成。旧的主 Bot / 子 Bot、主 Bot 总控、工作台、主 Bot 模型位、审批卡与平台对象已经整体移除。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子并给现有 v4 库幂等补齐。v0.20.0 在 composer 增加会话上下文条：选中 Bot 后展示当前有效模型 / 推理等级与绑定 Skill，并允许在首条消息前按会话覆盖模型 / 推理等级；不修改 Bot 默认，不改变其他对话。v0.21.0 精简内置 Skill：不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill。本文只描述当前模型；v0.18 及更早的产品说明作为历史记录保留在 git 与 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的旧章节，不再指导实现。
 
 ## 1. 为谁解决什么问题
 
@@ -41,7 +41,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 - **一个对话最多一个 Creation**：`creations.conversation_id` 在 SQLite 唯一，Zod 也拒绝重复；`creation.execute` 与 `brief.submit` 在 `executedAt` 之后都被拒绝。
 - **状态没有单独字段**：对话 / 任务阶段由 `sessionId`、`brief`、`executedAt`、`completedAt`、`archivedAt` 以及 DSH 运行态 (`chat.running`) 推导。UI 任务卡阶段：待确认 / 执行中 / 已完成。
 - **模型 route**：`Conversation.modelOverride` 缺省时跟随 `role.model`（Bot 模型为 null 即跟随 DSH 默认）；`{mode:'default'}` 显式跟随 DSH 默认（不受 Bot 默认影响）；`{mode:'custom', model}` 固定为自定义 provider / model / reasoningEffort。composer 显示、聊天启动 / 恢复与 `creation.execute` 都使用同一个有效 route。覆盖只属于当前未开始对话，不修改 Bot 的默认；首条消息后锁定，切换 Bot 清空覆盖。
-- **数据**：SQLite `user_version = 5`，5 张表 `bots / skills / conversations / creations / pending_attachments`，`conversations` 增加可空 JSON 列 `model_override`。v0.19.1 的 v4 库加载时在事务中无损迁移到 v5（保留全部业务数据），并幂等补齐内置审稿 Skill；旧 v1–v3（含 7 表 v3）及更早库、旧 `studio.json` / `memory.json` 不读取、不迁移。新库 seed 4 Bot / 14 Skill（6 默认方法 + 1 内置审稿「小红书发布合规与限流应对」+ 3 格式 + 4 生成），0 conversation / 0 creation；同 ID / 同 slug 的现有用户版本优先、不覆盖；该内置审稿 Skill 默认不绑定 4 个内置领域 Bot。
+- **数据**：SQLite `user_version = 5`，5 张表 `bots / skills / conversations / creations / pending_attachments`，`conversations` 增加可空 JSON 列 `model_override`。v0.19.1 的 v4 库加载时在事务中无损迁移到 v5（保留全部业务数据），并幂等补齐内置审稿 Skill；旧 v1–v3（含 7 表 v3）及更早库、旧 `studio.json` / `memory.json` 不读取、不迁移。新库 seed 4 Bot / 7 Skill（B 站视频策划 + 审稿红线 + 内置审稿「小红书发布合规与限流应对」+ 4 生成），0 conversation / 0 creation；4 个默认领域 Bot 只绑 `review-redlines`，其余内置 Skill 默认不绑定。已有库里的历史 Skill 副本不自动删除；同 ID / 同 slug 的现有用户版本优先、不覆盖。
 
 ## 3. 用户流程
 

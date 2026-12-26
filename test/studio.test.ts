@@ -68,17 +68,17 @@ async function startBrief(f: StudioFixture, overrides: Record<string, unknown> =
 }
 
 describe('StudioEngine terminal SQLite seed and persistence', () => {
-  it('seeds four domain roles and fourteen Skills (six methods, one built-in compliance Skill, three optional format Skills and four generation Skills) without Platform data', async () => {
+  it('seeds four domain roles and seven Skills (one default review Skill, one optional format Skill, one built-in compliance Skill and four generation Skills) without Platform data', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
     expect(snapshot).not.toHaveProperty('version');
     expect(snapshot).not.toHaveProperty('memories');
     expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
-    expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 6)).toBe(true);
+    expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 1 && role.skillIds[0] === 'skill-review-gate')).toBe(true);
     expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic')).toBe(true);
-    expect(snapshot.skills.map(skill => skill.name)).toEqual(['来源核查', '母稿结构', '小红书语感', '小红书图文格式', 'X thread 格式', 'B 站视频策划', '审稿红线', '小红书发布合规与限流应对', '封面简报', '视频分镜', '图像生成', '视频生成', '音频生成', '3D 生成']);
-    expect(snapshot.skills.filter(skill => skill.category === '格式').map(skill => skill.slug)).toEqual(['xiaohongshu-note-format', 'x-thread-format', 'bilibili-video-plan']);
-    expect(snapshot.roles.every(role => role.skillIds.length === 6 && role.skillIds.every(id => !['skill-xhs-format', 'skill-x-format', 'skill-bilibili-plan'].includes(id)))).toBe(true);
+    expect(snapshot.skills.map(skill => skill.name)).toEqual(['B 站视频策划', '审稿红线', '小红书发布合规与限流应对', '图像生成', '视频生成', '音频生成', '3D 生成']);
+    expect(snapshot.skills.filter(skill => skill.category === '格式').map(skill => skill.slug)).toEqual(['bilibili-video-plan']);
+    expect(snapshot.roles.every(role => role.skillIds.length === 1 && role.skillIds.every(id => id === 'skill-review-gate'))).toBe(true);
     expect(snapshot).not.toHaveProperty('channels');
     expect(snapshot).not.toHaveProperty('settings');
     expect(snapshot.creations).toEqual([]);
@@ -92,7 +92,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(saved).not.toHaveProperty('memories');
     expect(saved).not.toHaveProperty('settings');
     expect(saved.roles).toHaveLength(4);
-    expect(saved.skills).toHaveLength(14);
+    expect(saved.skills).toHaveLength(7);
     expect(saved).not.toHaveProperty('channels');
     expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
@@ -111,11 +111,13 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     const f = await fixture();
     const first = await f.engine.snapshot();
     first.roles[0].name = '被调用方改动';
-    first.skills[0].draftFiles = [{ ...first.skills[0].draftFiles[0], content: '被改动' }];
+    const review = first.skills.find(skill => skill.id === 'skill-review-gate')!;
+    review.draftFiles = [{ ...review.draftFiles[0], content: '被改动' }];
     const second = await f.engine.snapshot();
     expect(second.roles[0].name).toBe('大模型研究');
-    expect(skillMdOf(second.skills[0].draftFiles)).toContain('链接要保留原始标题');
-    expect(second.skills[0].draftFiles.some(file => file.path === 'references/source-card-template.md')).toBe(true);
+    const secondReview = second.skills.find(skill => skill.id === 'skill-review-gate')!;
+    expect(skillMdOf(secondReview.draftFiles)).toContain('核心判断缺失');
+    expect(secondReview.draftFiles.some(file => file.path === 'references/red-lines.md')).toBe(true);
 
     await f.engine.dispatch({ type: 'role.save', payload: { roleId: 'role-ai-product', description: '更新后的领域简介' } });
     const reloaded = new StudioEngine({ rootDir: f.dir });
@@ -185,7 +187,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
 
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
     expect(snapshot.roles.map(role => role.id)).toEqual(['role-llm-research', 'role-cloud-native', 'role-ai-product', 'role-software-architecture']);
-    expect(snapshot.skills).toHaveLength(14);
+    expect(snapshot.skills).toHaveLength(7);
     expect(snapshot).not.toHaveProperty('channels');
     expect(snapshot.creations).toEqual([]);
     expect(snapshot).not.toHaveProperty('version');
@@ -236,7 +238,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
       {
         name: 'skills.versions',
         corrupt: root => mutateStudioDb(root, database => {
-          database.sqlite.prepare('UPDATE skills SET versions = ? WHERE id = ?').run('{not json', 'skill-source-check');
+          database.sqlite.prepare('UPDATE skills SET versions = ? WHERE id = ?').run('{not json', 'skill-review-gate');
         }),
       },
     ];
@@ -295,7 +297,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     const engine = new StudioEngine({ rootDir: root });
     await expect(resultOf(engine, 'skill.publish', { skillId: data.skills[0].id })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
     await expect(resultOf(engine, 'skill.rollback', { skillId: data.skills[0].id })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
-    const folder = makeSkillFolder('source-check', '更新', '# 更新\n\n- 内容。');
+    const folder = makeSkillFolder('bilibili-video-plan', '更新', '# 更新\n\n- 内容。');
     await expect(resultOf(engine, 'skill.upload', { files: folder })).rejects.toMatchObject({ code: 'CORRUPT_STATE' });
     expect((await engine.snapshot()).skills[0].versions).toEqual([]);
     expect(readStudioDb(root).skills[0].versions).toEqual([]);
@@ -404,14 +406,14 @@ describe('StudioEngine model and role operations', () => {
       name: '  数据工程  ',
       description: '把数据平台的工程实践写清楚。',
       instructions: '你是数据工程领域的协作 Bot。',
-      skillIds: ['skill-source-check', 'skill-source-check', 'skill-review-gate'],
+      skillIds: ['skill-review-gate', 'skill-review-gate', 'skill-bilibili-plan'],
       execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
     expect(created).toMatchObject({ revision: 1 });
     const createdRole = (await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!;
     expect(createdRole).toMatchObject({
       name: '数据工程', description: '把数据平台的工程实践写清楚。', instructions: '你是数据工程领域的协作 Bot。',
-      skillIds: ['skill-source-check', 'skill-review-gate'], execution: { environmentId: 'dsh', agentId: 'researcher' },
+      skillIds: ['skill-review-gate', 'skill-bilibili-plan'], execution: { environmentId: 'dsh', agentId: 'researcher' },
     });
 
     const updated = await resultOf<{ revision: number }>(f.engine, 'role.save', {
@@ -424,7 +426,7 @@ describe('StudioEngine model and role operations', () => {
     await resultOf(f.engine, 'role.save', { roleId: created.roleId, description: longDescription });
     expect((await f.engine.snapshot()).roles.find(role => role.id === created.roleId)!.description).toHaveLength(160);
 
-    await expect(resultOf(f.engine, 'role.save', { name: '坏 Skill 类型', instructions: 'x', skillIds: ['skill-source-check', 42] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(resultOf(f.engine, 'role.save', { name: '坏 Skill 类型', instructions: 'x', skillIds: ['skill-review-gate', 42] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(resultOf(f.engine, 'role.save', { description: '缺名称' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(resultOf(f.engine, 'role.save', { name: '缺设定' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(resultOf(f.engine, 'role.save', { name: '坏 Skill', instructions: 'x', skillIds: ['missing'] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
@@ -456,7 +458,14 @@ describe('StudioEngine model and role operations', () => {
 describe('StudioEngine Skill lifecycle and Agent save path', () => {
   it('publishes a draft, tracks history and rolls back to the previous stable version', async () => {
     const f = await fixture();
-    const before = (await f.engine.snapshot()).skills.find(skill => skill.id === 'skill-source-check')!;
+    const before = (await f.engine.snapshot()).skills.find(skill => skill.id === 'skill-review-gate')!;
+    const secondFiles = makeSkillFolder(
+      'review-redlines',
+      before.description,
+      '# 审稿红线\n\n第二版审稿方法。\n\n- 逐项核对来源与边界。',
+    );
+    const savedDraft = await resultOf<{ skillId: string; created: boolean; slug: string }>(f.engine, 'skill.agentSave', { skillId: before.id, files: secondFiles });
+    expect(savedDraft).toEqual({ skillId: before.id, created: false, slug: 'review-redlines' });
     const published = await resultOf<{ version: number }>(f.engine, 'skill.publish', { skillId: before.id });
     expect(published.version).toBe(2);
     let saved = (await f.engine.snapshot()).skills.find(skill => skill.id === before.id)!;
@@ -466,13 +475,13 @@ describe('StudioEngine Skill lifecycle and Agent save path', () => {
     expect(saved.versions[1].files).toEqual(saved.draftFiles);
     await expect(resultOf(f.engine, 'skill.publish', { skillId: before.id })).rejects.toMatchObject({ code: 'INVALID_STATE' });
     const nextFiles = makeSkillFolder(
-      'source-check',
-      '更新后的核查方法；在发布前核对事实时使用。',
-      '# 来源核查\n\n新的稳定核查方法。\n\n- 增加可核对的时间。',
-      [{ path: 'references/dates.md', content: '# 日期记录\n\n- 记录每一条来源的时间。' }],
+      'review-redlines',
+      before.description,
+      '# 审稿红线\n\n新的稳定审稿方法。\n\n- 增加可核对的时间。',
+      [{ path: 'references/dates.md', content: '# 日期记录\n\n- 记录每一条审稿项的时间。' }],
     );
     const notePublished = await resultOf<{ version: number }>(f.engine, 'skill.agentSave', { skillId: before.id, files: nextFiles });
-    expect(notePublished).toEqual({ skillId: before.id, created: false, slug: 'source-check' });
+    expect(notePublished).toEqual({ skillId: before.id, created: false, slug: 'review-redlines' });
     await resultOf(f.engine, 'skill.publish', { skillId: before.id, note: ' 加入时间线 ' });
     saved = (await f.engine.snapshot()).skills.find(skill => skill.id === before.id)!;
     expect(saved.versions[2].note).toBe('加入时间线');
@@ -491,7 +500,7 @@ describe('StudioEngine Skill lifecycle and Agent save path', () => {
 
   it('refuses to delete a Skill bound to a role and allows deleting an unbound Skill', async () => {
     const f = await fixture();
-    await expect(resultOf(f.engine, 'skill.delete', { skillId: 'skill-source-check' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(resultOf(f.engine, 'skill.delete', { skillId: 'skill-review-gate' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', skillIds: [] });
     await resultOf(f.engine, 'role.save', { roleId: 'role-cloud-native', skillIds: [] });
     await resultOf(f.engine, 'role.save', { roleId: 'role-ai-product', skillIds: [] });
@@ -575,7 +584,7 @@ describe('StudioEngine direct Bot conversation launch', () => {
     const f = await fixture();
     await resultOf(f.engine, 'role.save', {
       roleId: 'role-llm-research',
-      skillIds: ['skill-source-check', 'skill-image-generation'],
+      skillIds: ['skill-review-gate', 'skill-image-generation'],
       model: { ...TEST_REASONING_MODEL },
     });
     const started = await chat(f, 'role-llm-research', '  讲清楚上下文取舍。\n第二行  ');
@@ -585,9 +594,9 @@ describe('StudioEngine direct Bot conversation launch', () => {
     expect(call).toMatchObject({
       greeting: '讲清楚上下文取舍。\n第二行', provider: 'test', model: 'deterministic', reasoningEffort: 'high',
     });
-    expect(call.skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-image-generation']);
+    expect(call.skills.map(skill => skill.id)).toEqual(['skill-review-gate', 'skill-image-generation']);
     expect(call.skills.map(skill => skill.id)).not.toContain('skill-video-generation');
-    expect(call.skills.map(skill => skill.id)).not.toContain('skill-xhs-format');
+    expect(call.skills.map(skill => skill.id)).not.toContain('skill-bilibili-plan');
     const snapshot = await f.engine.snapshot();
     expect(snapshot.creations[0]).toMatchObject({
       idea: '讲清楚上下文取舍。\n第二行', roleId: 'role-llm-research', roleName: '大模型研究',
@@ -600,13 +609,13 @@ describe('StudioEngine direct Bot conversation launch', () => {
     });
   });
 
-  it('passes optional format Skills only after they are explicitly bound to a Bot', async () => {
+  it('passes an optional format Skill only after it is explicitly bound to a Bot', async () => {
     const f = await fixture();
-    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', skillIds: ['skill-source-check', 'skill-xhs-format'] });
+    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', skillIds: ['skill-review-gate', 'skill-bilibili-plan'] });
     await chat(f, 'role-llm-research');
-    expect(f.sessions.conversationLaunches[0].skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-xhs-format']);
+    expect(f.sessions.conversationLaunches[0].skills.map(skill => skill.id)).toEqual(['skill-review-gate', 'skill-bilibili-plan']);
     expect(f.sessions.conversationLaunches[0].skills[1]).toMatchObject({
-      slug: 'xiaohongshu-note-format', stableVersion: 1, category: '格式',
+      slug: 'bilibili-video-plan', stableVersion: 1, category: '格式',
     });
   });
 
@@ -677,9 +686,9 @@ describe('StudioEngine direct Bot conversation launch', () => {
     expect(f.sessions.authoringLaunches[0]).not.toHaveProperty('provider');
     expect(f.sessions.authoringLaunches[0]).not.toHaveProperty('model');
 
-    const existing = await resultOf<any>(f.engine, 'skill.authoring.start', { skillId: 'skill-xhs-voice' });
-    expect(existing.skillId).toBe('skill-xhs-voice');
-    expect(f.sessions.authoringLaunches[1].skill?.name).toBe('小红书语感');
+    const existing = await resultOf<any>(f.engine, 'skill.authoring.start', { skillId: 'skill-review-gate' });
+    expect(existing.skillId).toBe('skill-review-gate');
+    expect(f.sessions.authoringLaunches[1].skill?.name).toBe('审稿红线');
     await expect(resultOf(f.engine, 'skill.authoring.start', { id: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
     f.sessions.launchSkillAuthoring = async () => { throw new AgentSessionError('暂无模型', 'MODEL_UNAVAILABLE'); };

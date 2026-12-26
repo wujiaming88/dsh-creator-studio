@@ -88,19 +88,19 @@ describe('RolesPage and RoleEditorModal', () => {
     expect((save() as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('领域简介'), { target: { value: '讲清楚数据平台的工程实践。' } });
     fireEvent.change(screen.getByLabelText('领域设定'), { target: { value: '你是数据工程领域的协作 Bot。' } });
-    const source = screen.getByRole('checkbox', { name: /来源核查/ }) as HTMLInputElement;
+    const bilibili = screen.getByRole('checkbox', { name: /B 站视频策划/ }) as HTMLInputElement;
     const review = screen.getByRole('checkbox', { name: /审稿红线/ }) as HTMLInputElement;
-    expect(source.checked).toBe(false);
-    fireEvent.click(source);
+    expect(bilibili.checked).toBe(false);
+    fireEvent.click(bilibili);
     fireEvent.click(review);
-    fireEvent.click(source);
-    fireEvent.click(source);
-    expect(source.checked).toBe(true);
+    fireEvent.click(bilibili);
+    fireEvent.click(bilibili);
+    expect(bilibili.checked).toBe(true);
     expect(review.checked).toBe(true);
     fireEvent.click(save());
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('role.save', {
       name: '数据工程', description: '讲清楚数据平台的工程实践。', instructions: '你是数据工程领域的协作 Bot。',
-      skillIds: ['skill-review-gate', 'skill-source-check'],
+      skillIds: ['skill-review-gate', 'skill-bilibili-plan'],
       execution: { environmentId: 'dsh', agentId: null },
       model: null,
     }, 'Bot 已创建。'));
@@ -144,14 +144,14 @@ describe('RolesPage and RoleEditorModal', () => {
     fireEvent.change(agentSelect, { target: { value: 'chat' } });
     expect(screen.getByText(BUILT_IN_AGENT_PRESET_COPY.chat.description)).toBeTruthy();
     expect(screen.queryByText(BUILT_IN_AGENT_PRESET_COPY.ptc.description)).toBeNull();
-    fireEvent.click(screen.getByRole('checkbox', { name: /来源核查/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /B 站视频策划/ }));
     expect(screen.getByText(`已选 1 / ${snapshot.skills.length}`)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Bot 名称'), { target: { value: '聊天助手' } });
     fireEvent.change(screen.getByLabelText('领域设定'), { target: { value: '陪用户聊清楚问题。' } });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('role.save', expect.objectContaining({
       execution: { environmentId: 'dsh', agentId: 'chat' },
-      skillIds: ['skill-source-check'],
+      skillIds: ['skill-bilibili-plan'],
     }), 'Bot 已创建。'));
   });
 
@@ -181,8 +181,8 @@ describe('RolesPage and RoleEditorModal', () => {
     expect(screen.getByRole('option', { name: '模型默认 · Low' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Bot 推理等级'), { target: { value: 'low' } });
     expect((screen.getByLabelText('Bot 推理等级') as HTMLSelectElement).value).toBe('low');
-    expect((screen.getByRole('checkbox', { name: /来源核查/ }) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('checkbox', { name: /来源核查/ }));
+    expect((screen.getByRole('checkbox', { name: /审稿红线/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /审稿红线/ }));
     fireEvent.change(screen.getByLabelText('Bot 名称'), { target: { value: '大模型研究组' } });
     fireEvent.change(screen.getByLabelText('领域简介'), { target: { value: '更聚焦模型评测。' } });
     fireEvent.change(screen.getByLabelText('领域设定'), { target: { value: '更新后的领域设定。' } });
@@ -195,7 +195,7 @@ describe('RolesPage and RoleEditorModal', () => {
       instructions: '更新后的领域设定。', execution: { environmentId: 'dsh', agentId: 'researcher' },
       model: { provider: 'test', model: 'other', label: '另一模型', reasoningEffort: 'low', reasoningLabel: 'Low' },
     });
-    expect(saveCalls()[0][1].skillIds).not.toContain('skill-source-check');
+    expect(saveCalls()[0][1].skillIds).not.toContain('skill-review-gate');
     expect(saveCalls()[0][2]).toBe('Bot 设定已更新。');
     await waitFor(() => expect((screen.getByRole('button', { name: '保存' }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBe(dialog);
@@ -332,17 +332,20 @@ describe('RolesPage and RoleEditorModal', () => {
   });
 
   it('shows Skill descriptions, category, file count, stable version and draft status in the Bot editor', () => {
-    render(<C.RolesPage snapshot={uiSnapshot()} runAction={vi.fn()} />);
+    const snapshot = uiSnapshot();
+    const guard = snapshot.skills.find(skill => skill.slug === 'xhs-publish-guard')!;
+    guard.draftFiles = [{ ...guard.draftFiles[0], content: `${guard.draftFiles[0].content}\n- 草稿改动。` }];
+    render(<C.RolesPage snapshot={snapshot} runAction={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: '新建 Bot' }));
-    const sourceCard = screen.getByRole('checkbox', { name: /来源核查/ }).closest('label')!;
-    expect(sourceCard.textContent).toContain('v1 stable');
-    expect(sourceCard.textContent).toContain('草稿待发布');
-    expect(sourceCard.textContent).toContain('把材料拆成可追溯的来源卡');
-    expect(sourceCard.textContent).toContain('核实 · 2 个文件');
-    const structureCard = screen.getByRole('checkbox', { name: /母稿结构/ }).closest('label')!;
-    expect(structureCard.textContent).toContain('用一个核心判断搭出可编辑、可验证的母稿结构');
-    expect(structureCard.textContent).toContain('写作 · 1 个文件');
-    expect(structureCard.textContent).not.toContain('草稿待发布');
+    const guardCard = screen.getByRole('checkbox', { name: /小红书发布合规与限流应对/ }).closest('label')!;
+    expect(guardCard.textContent).toContain('v1 stable');
+    expect(guardCard.textContent).toContain('草稿待发布');
+    expect(guardCard.textContent).toContain('小红书笔记发布前合规审查与限流应对指南');
+    expect(guardCard.textContent).toContain('审稿 · 4 个文件');
+    const reviewCard = screen.getByRole('checkbox', { name: /审稿红线/ }).closest('label')!;
+    expect(reviewCard.textContent).toContain('在交付前做一次严格自审');
+    expect(reviewCard.textContent).toContain('审稿 · 2 个文件');
+    expect(reviewCard.textContent).not.toContain('草稿待发布');
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(1);
   });
 });

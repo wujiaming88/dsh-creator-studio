@@ -31,16 +31,18 @@ describe('core UI components and helpers', () => {
 
   it('derives stable Skill content, draft state, role tones and initials', () => {
     const data = seed();
-    const skill = data.skills[0];
+    const skill = data.skills.find(candidate => candidate.slug === 'review-redlines')!;
     const stableFiles = stableFilesOf(skill);
-    expect(skillMdText(stableFiles)).toContain('一条事实对应至少一个来源卡');
-    expect(stableFiles.map(file => file.path)).toEqual(['SKILL.md', 'references/source-card-template.md']);
+    expect(skillMdText(stableFiles)).toContain('核心判断缺失');
+    expect(stableFiles.map(file => file.path)).toEqual(['SKILL.md', 'references/red-lines.md']);
     expect(skillMdText(stableFilesOf({ ...skill, versions: [], stableVersion: 99 }))).toBe('');
     expect(stableFilesOf({ ...skill, versions: [], stableVersion: 99 })).toEqual([]);
     expect(skillFilesKey(stableFiles)).toBe(skillFilesKey([...stableFiles].reverse()));
     expect(skillFilesKey([{ path: 'SKILL.md', content: 'a\r\nb' }])).toBe(skillFilesKey([{ path: 'SKILL.md', content: 'a\nb' }]));
-    expect(skillFilesKey(stableFiles)).not.toBe(skillFilesKey(skill.draftFiles));
-    expect(isSkillDraftChanged(skill)).toBe(true);
+    expect(isSkillDraftChanged(skill)).toBe(false);
+    const changedDraft = { ...skill, draftFiles: [{ ...skill.draftFiles[0], content: `${skill.draftFiles[0].content}\n- 草稿改动。` }] };
+    expect(skillFilesKey(stableFiles)).not.toBe(skillFilesKey(changedDraft.draftFiles));
+    expect(isSkillDraftChanged(changedDraft)).toBe(true);
     expect(isSkillDraftChanged(data.skills[1])).toBe(false);
     expect(roleTone({ name: '大模型研究' })).toMatch(/^#/);
     expect(roleTone({ name: '' })).toMatch(/^#/);

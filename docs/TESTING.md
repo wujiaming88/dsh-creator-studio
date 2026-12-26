@@ -1,6 +1,6 @@
 # 测试与验证（v0.19.0 · Bot 直聊）
 
-> **当前（v0.19.0）**：本版完整替换为 Bot 直聊，并收敛为 fresh-only 的 SQLite `user_version = 4`（5 张表）与 7 个 Host 工具。**自动化与静态验证已通过；v0.19.0 的真实窗口验收和截图尚未进行**（没有 v0.19 截图 / manifest / 官方包哈希；`docs/screenshots/` 中的旧证据全部是历史）。
+> **当前（v0.19.0）**：本版完整替换为 Bot 直聊，并收敛为 fresh-only 的 SQLite `user_version = 4`（5 张表）与 7 个 Host 工具。**自动化与静态验证已通过；v0.19.0 的真实窗口验收、官方包与 9 张截图也已完成（2026-12-26）**，见下文「真实窗口验收与官方发布」及 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0190-manifest.json](screenshots/v0190-manifest.json)。`docs/screenshots/` 中的旧证据全部是历史。
 >
 > **下面的 v0.18.1 及更早章节是「历史验证记录（≤v0.18）」**，其中 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台、旧哈希 / 截图 / 发布日期等均是当时事实，不代表 v0.19.0，也不再作为当前验证依据。历史事实与哈希不改写。
 
@@ -37,10 +37,19 @@
 - **`test/host-plugin.test.ts` / `test/agent-tools.test.ts` / `test/agent-session.test.ts` / `test/session-prompt.test.ts` / `test/media-tools.test.ts`**：7 工具面、只在 own scope 注册；Bot 直聊 prompt / 执行 prompt 不出现主控 / 派发 / 审批；`source.kind='creator-studio'`；恢复会话的技能同步与模型路由；4 媒体工具 20 用例。
 - **`test/client-app.test.tsx` / `test/client-roles.test.tsx` / `test/client-skills.test.tsx` / `test/client-ui-kit.test.tsx` / `test/ui-kit-contract.test.ts`**：三项导航、Bot 编辑模型 / Skill、Skill 库搜索 / 分类 / A/B、UI kit 变体与页面不绕过 kit。
 
-### 本轮未完成 / 未验证
+### 真实窗口验收与官方发布（2026-12-26）
 
-- **v0.19.0 真实窗口验收、真实截图、manifest、官方包证据、真实模型端到端对话 / 执行 / 媒体调用都没有做**；不要宣称真实窗口通过。下一次真实窗口验收至少覆盖：空态 + 未选 Bot 提示、选 Bot 首条发送与锁定、切对话 / 新对话 / 重命名 / 归档 / 恢复 / 删除确认、待回答问题弹窗、任务书预览 / 审阅 / 开始创作、执行中 / 完成 / 交付预览下载、归档保护与错误态。
-- 未重跑真实多模型 / 推理等级路由、真实附件多模态、媒体上游生成、MemOS 联动；`pnpm verify` 的分项（typecheck / build / coverage / design contract / Promptfoo / bench）均有通过记录，但未作为单条 `pnpm verify` 命令在同一时刻记录。真实窗口验收仍待做。
+- **候选包全链路（真实 DSH 窗口，1512×874 点）**：由 commit `7d0def258fca18cd05b1c63ac858e58a3fec8a5c` 构建的候选 tarball（`/tmp/cs-v0190-verification/candidate/wujiaming88-dsh-creator-studio-0.19.0.tgz`，SHA-256 `222748bc65e940cb8161f14613d0c03b3463b5b8c97163050729eec87da82dd3`）经 `plugin_manager install_bundle` 安装；fresh v4 seed（4 Bots / 13 Skills / 0 初始对话）。真实窗口确认：空态 composer 未选 Bot 时「发送」禁用并提示「请先在下方选择 Bot，再开始对话。」→ 选「大模型研究」发送真实模型请求，建立原生 session `creator-studio-7e457b95-43ea-490c-a04d-630684cf4e59` / conversation `conversation_54a6aef7facc` / creation `creation_d79950f24a98`，Bot 选择器锁定 → 真实模型保存任务书《上下文工程简介》（待确认卡片，有「预览任务书」「审阅并开始」）→ 打开任务书预览、审阅 Modal，改标题为「上下文工程简介（已确认）」后「开始创作」→ 同会话「执行中」→ 真实模型完成并登记 `上下文工程简介.md`（4.5 KB）→ 预览 Modal 正常渲染 Markdown、有「下载文件」与「关闭」→ 同会话继续修改，追加 3 条「一分钟上手清单」，同一文件更新为 4.7 KB 并重新登记，任务卡仍已完成。随后 Drawer inline 重命名成功（「对话已重命名。」），归档后当前为空态且「进行中 0 / 已归档 1」，归档分段出现恢复 / 删除；恢复后不自动选中，再选择时原完成态和文件仍在；新建空白 placeholder「尚未选择 Bot」且发送禁用；归档并删除该空白对话弹出 ConfirmDialog（「将删除「新对话」的雕龙阁对话记录及其任务记录；DSH 原生会话和附件不会被删除。」），确认后显示「对话已删除。」，验收会话未删除。Bot `model: null`（跟随 DSH 默认）、`execution: { environmentId: 'dsh', agentId: null }`；真实模型调用有费用，未记录精确 provider / model、token / 费用。
+- **官方发布与安装**：PR [#57](https://github.com/wujiaming88/dsh-creator-studio/pull/57) 合入 `main` 的 merge commit `667b2bc3bf6df0c8722470195fefd49cc9c3d76f`；annotated tag `v0.19.0` 指向该提交；`pnpm release:pack v0.19.0` 生成官方 `.releases/v0.19.0/wujiaming88-dsh-creator-studio-0.19.0.tgz`，SHA-256 `2361387401b9384b3c842855653a836acab6126c3c9a9afe0c6166fd53ceb487`。`plugin_manager install_bundle` 返回 `application: applied` / version `0.19.0`；desktop profile 依赖为官方 `file:` tarball（`~/.dsh/profiles/desktop/node_modules/@wujiaming88/dsh-creator-studio` 为真实目录、版本 0.19.0、无 `src/`）。安装的 `dist/index.js` SHA-256 `bd68824a3d679357a466e05bb41df275e75591a3c4bda066b7944318d2c9da7c` 与 `dist/client.js` SHA-256 `400ce08b0caafd302ac029f016042fd8d7399b9ddc3c0e596021311193aa7cff` 与工作树构建一致。
+- **官方包真实窗口复核**：安装后重开同一真实会话，已完成任务卡与 4.7 KB `上下文工程简介.md` 仍在；在官方包发送真实模型 follow-up「只把清单第 3 条「标清来源和日期」改为「标清来源」，其他不变并重新登记同一文件」，Bot 回复已只改一处并重新登记，任务卡仍已完成、同一文件 4.7 KB。官方包中再次打开交付 Markdown 预览与对话 Drawer；另验证官方包空态未选 Bot、新建空白对话归档 / 删除确认与「对话已删除。」。正式验收会话保留在 live DB（1 conversation / 1 creation / 1 交付文件；v4、integrity ok、WAL），未提交任何真实数据到仓库。
+- **数据备份**：升级前旧 v3 live 库用 SQLite `.backup` 保存到 `/tmp/cs-v0190-verification/live-before/studio.db`（SHA-256 `66d9b99fe25d10db19e1fd2888a46801521239ed9cd0abe42cadce50911724aa`，integrity ok，`user_version = 3`，4 Bots / 13 Skills / 0 conversations / 0 creations）；原活动库移入 `/tmp/cs-v0190-verification/live-v3-active`。新版 fresh v4 seed（5 表）；没有迁移旧库。
+- **截图 / manifest**：9 张最终 PNG（2193×1557）由 CUA 原始 2693×1557 裁掉 x<500 的 DSH 外部侧栏；逐图状态、`packageStage`（5 张 `official-v0.19.0` + 4 张 `candidate-v0.19.0-same-commit`）、SHA-256 与 reviewed 字段见 [v0190-manifest.json](screenshots/v0190-manifest.json) 与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+
+### 本轮未验证 / 边界
+
+- **真实窗口未覆盖**：真实模型 `BotQuestionDialog`（当前 Bot 名、单选 / 多选 / 自定义 / 跳过）；待确认 / 执行中的归档保护与「当前对话正在回复」时归档禁用；下载保存文件（仅确认预览内同源下载链接，未实际点击保存；链接生成由既有自动化覆盖）；图片 / 文本预览、归档后隐藏交付、附件 / 媒体 / Skill 同步、多模型 / 推理等级路由、MemOS 联动、错误态重试、窄屏 / 深色 / 英文 / 键盘与读屏全流程。以上不当作已手测，部分由 `test/conversations.test.ts`、`test/client-create-chat.test.tsx` 等自动化覆盖。
+- 真实模型只验证一条「大模型研究」（`model: null` 跟随 DSH 默认）会话的任务书 / 执行 / 完成后继续修改及官方包 follow-up；未记录精确 provider / model、token / 费用；未调用媒体上游生成、未上传附件、未做真实 MemOS 联动。
+- `pnpm verify` 已在 2026-12-26 19:11 作为单条命令 exit 0（38 files / 346 tests；96.88% / 90.05% / 98.20% / 98.69%；Promptfoo 6/6；bench 8 个操作）；未重跑多模型 / 附件多模态 / 媒体 / MemOS。
 - 继续沿用既有边界：窄屏 / 深色 / 英文 / 读屏全流程未手测；没有成本账本 / 跨机器 SLA；不修改 `vitest.config.ts` 门槛。
 
 ## 历史验证记录（≤v0.18，仅存档，不再作为当前依据）

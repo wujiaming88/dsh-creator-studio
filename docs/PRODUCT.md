@@ -73,5 +73,6 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 
 ## 6. 当前验证状态
 
-- **已通过**：自动化与静态验证（见 [TESTING.md](TESTING.md)）——当前测试集、覆盖率门槛、typecheck、v0.19 设计契约 `test/design-contract.test.ts`、Promptfoo 离线 golden 6/6（44 assertions）。具体数字以 TESTING 的 v0.19.0 段为准。
-- **未进行**：**v0.19.0 真实窗口验收与截图**。`docs/screenshots/` 中 v0.18.1 及更早的截图 / manifest 只是历史记录，不能当作 v0.19.0 的证据；没有 v0.19.0 的 manifest、哈希或官方发布包。
+- **已通过（自动化 / 静态）**：当前 38 test files / 346 tests、覆盖率门槛（statements 96.88% / branches 90.05% / functions 98.20% / lines 98.69%）、typecheck、build、v0.19 设计契约 `test/design-contract.test.ts` 6/6、Promptfoo 离线 golden 6/6（44 assertions）与 bench 8 个操作。具体数字以 [TESTING.md](TESTING.md) 的 v0.19.0 段为准。
+- **已通过（真实窗口与发布）**：2026-12-26 在真实 DSH Desktop 0.3.0-rc.4 窗口验收：空态必选 Bot、选择后首条发送与锁定、真实模型保存任务书、预览 / 审阅编辑、确认后同会话执行、完成并登记 `上下文工程简介.md`、Markdown 预览、同会话继续修改、重命名 / 归档 / 恢复、空白对话归档 / 删除确认；官方 v0.19.0 包（PR #57 合入 `667b2bc3bf6df0c8722470195fefd49cc9c3d76f`，tag `v0.19.0`，tarball SHA-256 `2361387401b9384b3c842855653a836acab6126c3c9a9afe0c6166fd53ceb487`）安装后重开同一会话并完成官方包真实模型 follow-up。9 张截图 / 逐图哈希 / 官方包证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0190-manifest.json](screenshots/v0190-manifest.json)。
+- **未在真实窗口覆盖**：`BotQuestionDialog`、待确认 / 执行中归档保护与回复中禁用、下载保存、图片 / 文本预览、归档后隐藏交付、附件 / 媒体 / Skill 同步、多模型 / 推理等级路由、MemOS 联动、错误态、窄屏 / 深色 / 英文 / 键盘与读屏全流程；由自动化 / 静态约束部分覆盖，详见 UI-ACCEPTANCE 的「未验证 / 边界」。`docs/screenshots/` 中 v0.18.1 及更早的截图 / manifest 只是历史记录，不能当作 v0.19.0 的证据。

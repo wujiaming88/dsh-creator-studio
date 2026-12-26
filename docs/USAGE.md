@@ -4,7 +4,7 @@
 
 全局导航只有 **创作 / Bot / Skill** 三个入口，默认打开创作。创作页全宽全高，沿用暖纸与墨绿视觉系统、共享 UI kit 与 Radix 弹窗。**没有**旧版的主 Bot / 子 Bot、主 Bot 总控、工作台 Drawer、主 Bot 模型位、审批卡或平台页。
 
-> **验收状态**：v0.19.0 已完成自动化与静态验证；**真实窗口验收与截图尚未进行**。本文按当前界面代码与契约描述操作，不代表真实窗口已验收。`docs/screenshots/` 里的旧截图只是历史记录，不是 v0.19 的页面证据。
+> **验收状态**：v0.19.0 已完成自动化与静态验证，并于 2026-12-26 完成真实窗口验收与官方发布（9 张截图与官方 tarball 证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0190-manifest.json](screenshots/v0190-manifest.json)）。本文描述的是已验收的真实界面；未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。`docs/screenshots/` 里 v0.18.1 及更早的旧截图只是历史记录。
 
 ## 0. 入口与当前界面
 
@@ -194,4 +194,4 @@
 - [实现说明](IMPLEMENTATION.md) — SQLite v4、24 个动作、7 个工具、同会话会话桥与 Skill 同步
 - [测试说明](TESTING.md) — 当前自动化结果、v0.19 测试范围、覆盖率与历史验证记录
 - [开发、验证与发布流程](DEVELOPMENT.md)
-- [设计规范](../DESIGN.md)、[组件与控件复用规范](COMPONENTS.md) 与 [页面验收记录](UI-ACCEPTANCE.md)（**v0.19 真实窗口验收待做**；旧证据为历史）
+- [设计规范](../DESIGN.md)、[组件与控件复用规范](COMPONENTS.md) 与 [页面验收记录](UI-ACCEPTANCE.md)（v0.19.0 真实窗口验收已通过；旧证据为历史）

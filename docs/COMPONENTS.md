@@ -71,7 +71,7 @@ export function createExamplePages(React: any, core: any) {
 5. **一屏一个主任务、一个主按钮。** 同屏只留一个 `variant="primary"` 作为用户下一步；其他动作按层级降为 `secondary` / `quiet`；破坏性操作才用 `danger`。
 6. **可访问性是组件 API 的一部分。** 仅图标按钮必须给 `label`；表单控件用 `Field` 包住（或已有 `aria-label`）；切换用 `aria-pressed`、开关用 `role="switch"`；错误用 `role="alert"`、加载与提示用 `role="status"`；不能删掉 focus 环。
 7. **v0.6 的审美是基线。** 暖纸与墨绿、衬线标题 400、220px 暖炭侧栏、浅纸卡 + 淡阴影、10px 控件圆角、40px 主控件、浅纸弹窗与 fixed footer。新组件默认继承这些，不另开视觉风格。
-8. **真实窗口证据是门禁。** v0.19.0 的真实窗口验收与截图**尚未进行**；旧 screenshot / manifest 只作历史，不能当当前版本验收。数据属性 / 角色 / 焦点 / `aria-*`、原有 open / close / busy 行为不得为了新样式删除。
+8. **真实窗口证据是门禁。** v0.19.0 已于 2026-12-26 完成真实窗口验收（官方包 + 同提交候选包，9 张截图见 [v0190-manifest.json](screenshots/v0190-manifest.json) 与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)）；旧 screenshot / manifest 只作历史，不能当当前版本验收；未手测的边界以 UI-ACCEPTANCE 为准。数据属性 / 角色 / 焦点 / `aria-*`、原有 open / close / busy 行为不得为了新样式删除。
 
 ## 3. 组件目录
 
@@ -175,12 +175,12 @@ export function createExamplePages(React: any, core: any) {
 - [ ] 可访问：原生 button / input / select；仅图标有 `aria-label` + `title`；toggle 用 `aria-pressed`；Radix Switch 的 `role="switch"` / `aria-checked`；Radix Dialog / AlertDialog 的焦点圈定、Esc 与焦点归还；错误 `role="alert"`；状态 `role="status"`。
 - [ ] 迁移现有页面中重复的同类写法；页面里不得留原子类手拼。
 - [ ] 加 `test/client-ui-kit.test.tsx` 分支测试；确保 `test/ui-kit-contract.test.ts` 仍然通过；必要时更新 `test/design-contract.test.ts`。
-- [ ] 更新本文 + DESIGN.md 的组件章节；在真实 DSH 窗口重拍受影响页面并更新 UI-ACCEPTANCE / manifest。**v0.19.0 的真实窗口证据尚未进行；在补齐之前不要宣称页面已完成。**
+- [ ] 更新本文 + DESIGN.md 的组件章节；在真实 DSH 窗口重拍受影响页面并更新 UI-ACCEPTANCE / manifest。**v0.19.0 已有 [v0190-manifest.json](screenshots/v0190-manifest.json) 的 9 张证据；后续任何可见改动都要重新截图、复核并更新 manifest，未覆盖的状态不要声称已完成。**
 - [ ] `pnpm verify` 全绿后才算完成。
 
 ## 7. 版本记录
 
-- **v0.19.0（当前）**：`BotQuestionDialog` 取代旧 `MainQuestionDialog`；任务卡 / 任务书预览 / 审阅 / 交付文件预览与对话 Drawer 沿用 kit `Modal` / `Drawer` / `ConfirmDialog` / `ButtonLink` / `Markdown` / `SegmentedControl` / `TextInput` / `Button` / `IconButton`。composer 新增原生 Bot 选择器（`Select` + `.cs-botPicker` / `.cs-botSelect` / `.cs-botSelect--missing` / `.cs-botPrompt`）；删除 `MainModelPicker`、`MainQuestionDialog`、旧工作台 Drawer 分区、`MainApprovalList` / `MainJobList` 与平台 UI。没有新增 kit 通用组件 API；设计契约固定 `--cs-chat-rail: 960px`、composer 宽度补偿与 Bot 选择器类。**v0.19.0 真实窗口验收 / 截图待做。**
+- **v0.19.0（当前）**：`BotQuestionDialog` 取代旧 `MainQuestionDialog`；任务卡 / 任务书预览 / 审阅 / 交付文件预览与对话 Drawer 沿用 kit `Modal` / `Drawer` / `ConfirmDialog` / `ButtonLink` / `Markdown` / `SegmentedControl` / `TextInput` / `Button` / `IconButton`。composer 新增原生 Bot 选择器（`Select` + `.cs-botPicker` / `.cs-botSelect` / `.cs-botSelect--missing` / `.cs-botPrompt`）；删除 `MainModelPicker`、`MainQuestionDialog`、旧工作台 Drawer 分区、`MainApprovalList` / `MainJobList` 与平台 UI。没有新增 kit 通用组件 API；设计契约固定 `--cs-chat-rail: 960px`、composer 宽度补偿与 Bot 选择器类。**v0.19.0 真实窗口验收 / 9 张截图已归档（2026-12-26；[v0190-manifest.json](screenshots/v0190-manifest.json)）；真实窗口未覆盖边界见 UI-ACCEPTANCE。**
 - **v0.18.0**：移除平台页与平台编辑 UI（`PlatformsPage`、`ChannelEditorModal`、`ChannelChip`、`.cs-channel*` / `.cs-platformsPage` 视觉类）；平台规范改由 3 个可选格式 Skill 承载。`MultiSelect` 与 `.cs-optionDot` 保留为通用基础组件。
 - **v0.17.3**：新增 `ButtonLink`（原生 `<a>` 的按钮外观，与 `Button` 共用 variant / size / 图标，用于下载等必须保留链接语义的受控动作）。文件预览弹窗的「下载文件」改用 `ButtonLink` + `.cs-artifactPreviewDownload`；`.cs-artifactDownload` 仍只服务列表内 30px 图标下载。
 - **v0.13.4**：新增页面专属「任务与交付」卡片与预览：`ConversationTaskPanel` / `ConversationTaskCard` / `TaskBriefPreviewModal` / `ArtifactPreviewModal`，复用 `Card`、`Badge`、`RoleAvatar`、`Button`、`InlineLoading`、`InlineError`、`Modal` + `Markdown`；新增 `.cs-task*` / `.cs-deliverables*` / `.cs-artifact*` / `.cs-briefPreview*` 布局类与 `src/client/artifacts.ts` 的 `artifactUrl`；`factory.tsx` 静默 `refreshSnapshot` 刷新任务卡。

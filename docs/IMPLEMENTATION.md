@@ -150,4 +150,4 @@ pnpm bench               # 本地性能预算（8 个操作）
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：**38 test files / 346 tests 全部通过**（19:10 全量，含 `test/design-contract.test.ts` 6/6；18:58 的 coverage 日志为 37 files / 340 tests）；statements 96.88% / branches 90.05% / functions 98.20% / lines 98.69%；Promptfoo 6/6（44 assertions）；bench 8 个操作通过；typecheck / build 通过。**v0.19.0 真实窗口验收与截图待做**。不降低 `vitest.config.ts` 阈值。
+当前实测见 [docs/TESTING.md](TESTING.md)：**38 test files / 346 tests 全部通过**（19:11 全量，含 `test/design-contract.test.ts` 6/6）；statements 96.88% / branches 90.05% / functions 98.20% / lines 98.69%；Promptfoo 6/6（44 assertions）；bench 8 个操作通过；typecheck / build 通过。**v0.19.0 已完成真实窗口验收、官方发布与 9 张截图（2026-12-26）**；证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0190-manifest.json](screenshots/v0190-manifest.json)。不降低 `vitest.config.ts` 阈值。

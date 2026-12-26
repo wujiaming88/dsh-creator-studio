@@ -152,4 +152,4 @@ pnpm bench               # 本地性能预算（8 个操作）
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：**40 test files / 371 tests 全部通过**（2026-12-26 21:50 全量，含 `test/design-contract.test.ts` 6/6；新增 `test/client-composer-model.test.tsx` 15 用例、`conversations.test.ts` 覆盖用例与 `studio-db.test.ts` v4→v5 迁移用例）；statements 96.93% / branches 90.26% / functions 98.30% / lines 98.72%；Promptfoo 6/6（44 assertions）；bench 8 个操作通过；typecheck / build 通过。v0.20.0 的真实窗口与官方包证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；v0.19.1 及更早证据为历史；不降低 `vitest.config.ts` 阈值。
+当前实测见 [docs/TESTING.md](TESTING.md)：**40 test files / 371 tests 全部通过**（2026-12-26 21:52 发布前最终全量，含 `test/design-contract.test.ts` 6/6；新增 `test/client-composer-model.test.tsx` 15 用例、`conversations.test.ts` 覆盖用例与 `studio-db.test.ts` v4→v5 迁移用例）；statements 96.93% / branches 90.26% / functions 98.30% / lines 98.72%；Promptfoo 6/6（44 assertions）；bench 8 个操作通过；typecheck / build 通过。v0.20.0 的真实窗口与官方包证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0200-manifest.json](screenshots/v0200-manifest.json)；v0.19.1 及更早证据为历史；不降低 `vitest.config.ts` 阈值。

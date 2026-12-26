@@ -18,7 +18,7 @@
 - **Host 工具恰好 7 个**：`creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_skill_save`，以及 4 个媒体工具 `creator_studio_image_generate`、`creator_studio_video_generate`、`creator_studio_audio_generate`、`creator_studio_3d_generate`。它们只注册到雕龙阁自己的 Agent scope（`creator-studio-` sessionId 且 cwd = `<studioRoot>/sessions/<sessionId>`），插件 root 不注册；普通 DSH 会话不可见。没有主控 / 批准 / 执行 / 发布 / 记忆写入工具。
 - **Skill 同步**：持久 Bot 会话每次新建或恢复时，`agent-session.ts` 在 preset 支持 DSH 原生 Skill 的前提下调用 `syncBotSkills(cwd, skills)`。`skill-mount.ts` 用 `.creator-studio/skills.json` 的 `{ version:1, signature, slugs }` 对 Bot 绑定的 stable Skill（slug + 文件路径 + 内容排序哈希）对账：signature 相同为 no-op；变化时删除新旧 slug 目录并重建绑定目录 `<cwd>/.dsh/skills/<slug>/`，再写 manifest；无绑定时清掉旧目录。非原生 preset 时 `buildBotConversationSystemPrompt` 内联 stable 全文。任何情况下都只使用 `role.skillIds` 的 stable 版本，未绑定生成 Skill 不挂载、不进 prompt。
 - **UI 当前状态**：全局导航 **创作 / Bot / Skill**（默认创作）。创作页全宽全高：顶栏「创作 · Bot」——`.cs-createTop` 左 `h1 创作` + `.cs-createScope`（Bot 名或「选择 Bot」）+ 当前对话标题，右「新对话」「对话」「在 DSH 中打开」；唯一 composer（`.cs-chatComposer`）内有必选原生 `Select`（`.cs-botSelect`，`aria-label="选择 Bot"`）、v0.20.0 `.cs-composerContext`（`模型` + `.cs-composerModelPicker` 触发器 / `.cs-composerModelMenu`、`Skill` + `.cs-composerSkill` 名称）、附件、清空、发送；会话流末尾「任务与交付」任务卡含任务书预览 /「审阅并开始」；`Modal title="审阅任务书"` 内可编辑标题 / 正文并「开始创作」；`ArtifactPreviewModal` 预览图片 / Markdown / 文本并下载；`Drawer title="对话"` 有「进行中 / 已归档」`SegmentedControl`（`ariaLabel="对话状态"`）、inline 重命名、归档 / 恢复 / 删除 `IconButton`、删除 `ConfirmDialog`、footer MemOS Viewer 外链；若有 DSH 原生 `ask_user_question`，`BotQuestionDialog` 用当前 Bot 名标题的 `Modal` 呈现。**没有**「工作台」Drawer、旧主 Bot 模型位 / `MainModelPicker`、`MainQuestionDialog`、`MainApprovalList`、`MainJobList`、平台页，也没有 `creationDraft` UI。任务卡只在 `brief || executedAt` 后出现；任务书「审阅并开始」与「开始创作」是确认动作，不是第二个 composer。
-- **自动化与验收状态**：见 [docs/TESTING.md](docs/TESTING.md) 的 v0.20.0 段（自动化 / 静态验证；具体计数以该文档为准）；v0.20.0 的 composer 模型 / Skill 影响页与 live v4→v5 数据迁移已完成真实窗口候选包验证，官方包、截图与最终发布 evidence 见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。v0.19.1、v0.19.0 及更早的截图 / manifest 为历史基线；未在真实窗口覆盖的边界（发送后真实模型路由、待回答弹窗、归档保护、附件 / 媒体 / MemOS 等）不得说成已手测。
+- **自动化与验收状态**：见 [docs/TESTING.md](docs/TESTING.md) 的 v0.20.0 段（自动化 / 静态验证；具体计数以该文档为准）；v0.20.0 的 composer 模型 / Skill 影响页与 live v4→v5 数据迁移已完成官方包真实窗口验收（8 张截图），见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0200-manifest.json](docs/screenshots/v0200-manifest.json)。v0.19.1、v0.19.0 及更早的截图 / manifest 为历史基线；未在真实窗口覆盖的边界（发送后真实模型路由、待回答弹窗、归档保护、附件 / 媒体 / MemOS 等）不得说成已手测。
 
 ## 产品能力与数据不变量
 
@@ -46,7 +46,7 @@
 - **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `.cs-btn`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-iconButton`、`.cs-inlineNotice`、`.cs-empty` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`；composer 的 Bot 选择器用 kit 的 `Select`，底层仍是原生 `<select>`）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。
-- **当前截图契约（v0.20.0）**：当前影响页真实窗口视觉证据与 v0.20.0 manifest / 哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)（官方包安装后补齐）；[v0191-manifest.json](docs/screenshots/v0191-manifest.json) 与 [v0190-manifest.json](docs/screenshots/v0190-manifest.json) 及其截图保留为历史证据；旧 manifest 与截图只作为历史保留，不得称为当前页面视觉基线；旧 manifest 的哈希事实不要改。`test/design-contract.test.ts` 的静态契约（版本、Bot 直聊文案、v5 五表、工具 / 动作、UI 结构、旧专页删除）仍必须通过。后续可见改动要更新截图、manifest 与 UI-ACCEPTANCE。
+- **当前截图契约（v0.20.0）**：当前影响页真实窗口视觉证据与 v0.20.0 manifest / 哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0200-manifest.json](docs/screenshots/v0200-manifest.json)（8 张官方包截图）；[v0191-manifest.json](docs/screenshots/v0191-manifest.json) 与 [v0190-manifest.json](docs/screenshots/v0190-manifest.json) 及其截图保留为历史证据；旧 manifest 与截图只作为历史保留，不得称为当前页面视觉基线；旧 manifest 的哈希事实不要改。`test/design-contract.test.ts` 的静态契约（版本、Bot 直聊文案、v5 五表、工具 / 动作、UI 结构、旧专页删除）仍必须通过。后续可见改动要更新截图、manifest 与 UI-ACCEPTANCE。
 - 插件详情元数据 `locale/*.json` 的 `meta.detail` 必须指向真实存在、随包发布的本地化文档（当前 `docs/DETAIL.md` / `docs/DETAIL.zh.md` + `docs/preview.svg`），由 `test/plugin-detail.test.ts` 守护；DETAIL 是单行 `![alt](preview.svg)` 图片文档，alt ≥ 8 字符。`docs/MAIN-BOT.md` 与 `docs/MULTI-TASK.md` 已删除，不要重新添加或恢复指向它们的当前链接。
 
 ## 常用命令
@@ -64,7 +64,7 @@ pnpm verify             # typecheck + build + test:coverage + eval:promptfoo + b
 pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktree 打 tarball
 ```
 
-不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿。门槛仍是 lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%。最新实测见 [docs/TESTING.md](docs/TESTING.md)（v0.20.0 自动化通过；真实窗口候选包验收通过，官方包与未覆盖边界见 UI-ACCEPTANCE）。
+不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿。门槛仍是 lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%。最新实测见 [docs/TESTING.md](docs/TESTING.md)（v0.20.0 自动化与官方包真实窗口验收通过，未覆盖边界见 UI-ACCEPTANCE）。
 
 ## 目录（当前）
 
@@ -93,7 +93,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | v0.19 离线 golden：6 cases / 44 assertions（工具面、Prompt 核心约束、同会话确认执行完成、未选 Bot 拒绝、Skill 校验）；无网络 / 无付费模型 |
 | `test/` | Vitest：v0.20.0 当前 **40 files / 371 tests 全通过**（以 [docs/TESTING.md](docs/TESTING.md) 最新实测为准），含新增 `client-composer-model.test.tsx`（15 用例）、`conversations.test.ts` 模型覆盖用例、`studio-db.test.ts` v4→v5 迁移用例，以及 `client-create-chat.test.tsx`、`client-chat-messages.test.ts`、`client-artifacts-entry.test.ts`、`skill-mount.test.ts` / `agent-session.test.ts` / `studio.test.ts` / `schemas.test.ts` 等 |
 | `docs/` | 当前：USAGE / PRODUCT / IMPLEMENTATION / DEVELOPMENT / COMPONENTS / TESTING / UI-ACCEPTANCE / DETAIL*.md；历史：UX-REVIEW.md（v0.6 复盘）；`docs/MAIN-BOT.md` 与 `docs/MULTI-TASK.md` **已删除** |
-| `docs/screenshots/` | v0.20.0 影响页截图 / manifest 发布后写入当前证据；v0.19.1：[v0191-manifest.json](docs/screenshots/v0191-manifest.json)；v0.19.0：[v0190-manifest.json](docs/screenshots/v0190-manifest.json)；更早 manifest 与截图仅历史，不得把旧图当当前证据 |
+| `docs/screenshots/` | 当前 v0.20.0：8 张 `v0200-*.png` + [v0200-manifest.json](docs/screenshots/v0200-manifest.json)；v0.19.1：[v0191-manifest.json](docs/screenshots/v0191-manifest.json)；v0.19.0：[v0190-manifest.json](docs/screenshots/v0190-manifest.json)；更早 manifest 与截图仅历史，不得把旧图当当前证据 |
 | `locale/*.json` / `docs/DETAIL*.md` | 插件详情元数据：名称 / 描述 / tagline / 本地化详情；v0.19 描述必须写 Bot 直聊，不含主 Bot / 子 Bot / 平台 / 0.18.1 |
 
 ## 架构不变量与修改指引
@@ -115,7 +115,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 
 ## 何时必须说“未实现”
 
-跨执行环境派发（Claude Code / Codex）、任意工具白名单、社交平台自动发布、定时任务、后台上传 / 大素材库、导入 Markdown / DOCX 为稿件、模板市场、多用户 / 权限、成本账本、审计导出、内容历史版本、多人审批流仍未实现。长期记忆的抽取 / 召回质量、真实费用与时长以 MemOS 插件和当次原生会话为准；v0.20.0 已完成真实窗口候选包的 composer 模型 / Skill 与 live v4→v5 迁移验证，官方包、截图与最终发布 evidence 见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.19.1 / v0.19.0 的验证保留为历史。`BotQuestionDialog`、归档保护 / 回复中禁用、发送后真实模型路由、附件 / 媒体 / MemOS 联动等仍未在真实窗口手测（边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)），不要把自动化通过说成这些项已手测，也不要把未验证的模型 / 平台 / 设备说成已通过。
+跨执行环境派发（Claude Code / Codex）、任意工具白名单、社交平台自动发布、定时任务、后台上传 / 大素材库、导入 Markdown / DOCX 为稿件、模板市场、多用户 / 权限、成本账本、审计导出、内容历史版本、多人审批流仍未实现。长期记忆的抽取 / 召回质量、真实费用与时长以 MemOS 插件和当次原生会话为准；v0.20.0 已完成官方包的 composer 模型 / Skill 与 live v4→v5 迁移真实验收，见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0200-manifest.json](docs/screenshots/v0200-manifest.json)；v0.19.1 / v0.19.0 的验证保留为历史。`BotQuestionDialog`、归档保护 / 回复中禁用、发送后真实模型路由、附件 / 媒体 / MemOS 联动等仍未在真实窗口手测（边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)），不要把自动化通过说成这些项已手测，也不要把未验证的模型 / 平台 / 设备说成已通过。
 
 ## 历史记录（≤v0.18，仅存档，不再指导当前实现）
 

@@ -4,7 +4,7 @@
 
 全局导航只有 **创作 / Bot / Skill** 三个入口，默认打开创作。创作页全宽全高，沿用暖纸与墨绿视觉系统、共享 UI kit 与 Radix 弹窗。**没有**旧版的主 Bot / 子 Bot、主 Bot 总控、工作台 Drawer、主 Bot 模型位、审批卡或平台页。
 
-> **验收状态**：v0.20.0 的 composer 会话模型 / Skill 上下文条、模型与推理等级菜单、Bot 切换与模型覆盖持久化已完成真实窗口候选包验证；官方包、截图与证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。v0.19.1 的 Skill / Bot 影响页与 v0.19.0 的全链路验收保留为历史（[v0191-manifest.json](screenshots/v0191-manifest.json) / [v0190-manifest.json](screenshots/v0190-manifest.json)）。未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。
+> **验收状态**：v0.20.0 的 composer 会话模型 / Skill 上下文条、模型与推理等级菜单、Bot 切换与模型覆盖持久化已完成官方包真实窗口验收；8 张截图、哈希与 live v4→v5 迁移 / 清理证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0200-manifest.json](screenshots/v0200-manifest.json)。v0.19.1 的 Skill / Bot 影响页与 v0.19.0 的全链路验收保留为历史（[v0191-manifest.json](screenshots/v0191-manifest.json) / [v0190-manifest.json](screenshots/v0190-manifest.json)）。未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。
 
 ## 0. 入口与当前界面
 

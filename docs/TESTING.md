@@ -1,8 +1,26 @@
-# 测试与验证（v0.19.1 · Bot 直聊 + 14 个内置 Skill）
+# 测试与验证（v0.20.0 · Bot 直聊 + 会话级模型）
 
-> **当前（v0.19.1）**：本版只在 Bot 直聊（v0.19.0）基础上新增内置审稿 Skill「小红书发布合规与限流应对」并补齐现有 v4 库，不改变数据版本、动作、工具或界面。**自动化 / 静态验证已通过；官方 v0.19.1 包的真实窗口影响页复验已完成（2026-12-26）**，见下文 v0.19.1 段及 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0191-manifest.json](screenshots/v0191-manifest.json)。`docs/screenshots/` 中的 v0.19.0 及更早证据是历史。
+> **当前（v0.20.0）**：本版在 Bot 直聊基础上增加 composer 的会话模型 / Skill 上下文条、模型与推理等级菜单和 `conversation.model.set`；`Conversation` 增加 `modelOverride`，SQLite 升级为 v5 并支持 v4→v5 自动无损迁移。**自动化 / 静态验证已通过；真实窗口候选包影响页与 live v4→v5 迁移已通过（2026-12-26）**，见下文 v0.20.0 段；官方包与最终发布证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.20.0 段。`docs/screenshots/` 中的 v0.19.1 及更早证据是历史。
 >
-> **下面的 v0.19.0 及更早章节是「历史验证记录」**，其中 v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.19.1，也不再作为当前验证依据。历史事实与哈希不改写。
+> **下面的 v0.19.1、v0.19.0 及更早章节是「历史验证记录」**，其中 v0.19.1 的 39 files / 351 tests，v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.20.0，也不再作为当前验证依据。历史事实与哈希不改写。
+
+## v0.20.0 composer 会话模型 / Skill（2026-12-26）
+
+**结论：自动化 / 静态通过；真实窗口候选包影响页与 live v4→v5 无损迁移通过；未发送付费模型消息。**
+
+- **`pnpm verify` exit 0（2026-12-26 21:50 全量）**：typecheck / build 通过；**40 test files / 371 tests 全部通过**；覆盖率 **statements 96.93% / branches 90.26% / functions 98.30% / lines 98.72%**（阈值未放宽：lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%）；`test/design-contract.test.ts` **6/6**；Promptfoo 离线 golden **6/6（44 assertions）**；bench 8 个操作全部预算通过（`snapshot.read` p95 0.08ms，`conversation.chat.start` p95 12.18ms，其余见验证日志）。
+- **v0.20.0 新增 / 更新的自动化用例**：
+  - `test/client-composer-model.test.tsx`（15 个用例）：选中 Bot 后展示缺省 / 显式 DSH 默认 / 自定义模型与推理等级；打开模型 / 推理等级菜单；「跟随 DSH 默认模型」「使用 Bot 默认」；选择模型 / 推理等级后发送 `conversation.model.set` 并显示成功 toast；catalog 加载中 / 失败并重试 / 空目录 / 当前配置不在目录；首条消息后锁定，started / busy / saving 禁用；未选 Bot 与 Skill chips（含未绑定提示）。
+  - `test/conversations.test.ts`（19 个用例，新增 4 个）：`conversation.model.set` 的缺省跟随 Bot / 显式 default / custom 三态与持久化；已开始 / 已归档拒绝；`conversation.bot.set` 切换 Bot 清空 override、同 Bot 保留；首条 `conversation.chat` 的 Bot 变化清空；`conversation.chat` 首次 / 恢复 / 恢复失败重建与 `creation.execute` 使用同一有效 route（含回退 Bot 默认与 explicit default）。
+  - `test/studio-db.test.ts`（5 个用例）：v4 库打开时自动迁移为 v5，新增 `model_override` 列并保留全部 5 张表业务数据；v4 可重新打开；v1–v3 / 未知版本仍拒绝；fresh 库为 v5。`test/schemas.test.ts`（27）与 `test/action-schemas.test.ts`（4）锁定 `modelOverride` 三态和 25 个 action；`test/design-contract.test.ts` 6/6 同步 0.20.0、v5 五表、25 动作、composer 模型 / Skill 结构。
+- **候选包（真实 DSH 窗口）**：由本分支构建 `.releases/_tmp/v0200-candidate1/wujiaming88-dsh-creator-studio-0.20.0.tgz`（SHA-256 `9d2df6d945ec71330aedfc311a14ece71af1168dd05af24e05e84423d805d588`），`plugin_manager install_bundle` 返回 `applied` / version `0.20.0`。首次打开雕龙阁时 live v4 库自动迁移为 v5：`PRAGMA user_version = 5`、`integrity_check = ok`，数据保持 **5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments**；迁移前备份 `/tmp/cs-v0200-verification/live-before/studio.db`（SHA-256 `d1f2a073c659538fa89574566104bf9b33b35f2e897d02bfc48942d5f3a55977`，user_version 4）。
+- **候选包真实窗口通过项**：
+  1. 空 draft（Bot「云原生技术」）显示 composer 上下文条：模型「跟随 DSH 默认模型」与 6 个 Skill chips（来源核查 / 母稿结构 / 小红书语感 / 审稿红线 / 封面简报 / 视频分镜）；未选 Bot 时不显示。
+  2. 模型根菜单显示 `模型` / `推理等级` / `Bot 默认：…`；模型面板按 DSH provider 分组并列出真实模型（DeepSeek API、DeepSeek Account、ark 等）；选择 `deepseek-v4-1-flash-261214` 后 toast「本次会话模型已更新。」，触发按钮更新；推理等级面板显示 `模型默认推理等级`、Low / Medium / High / Xhigh / Max。
+  3. 选择 High 后触发按钮为 `deepseek-v4-1-flash-261214 · High`；「刷新工作区」后仍显示，SQLite `conversations.model_override` 持久化为 `{"mode":"custom","model":{"provider":"ark","model":"deepseek-v4-1-flash-261214","label":"deepseek-v4-1-flash-261214","reasoningEffort":"high","reasoningLabel":"High"}}`。
+  4. 切换 Bot 为 live 的「Agent Harness研究员」后，显示其默认 `deepseek-v4-1-flash-261214 · Max` 与 3 个 Skill（小红书发布合规与限流应对 / 小红书语感 / 图像生成）；界面与 SQLite 都确认原会话 override 被清空，新 Bot 默认模型未被修改。
+  5. 候选验证完成后停用插件，将 candidate v5 库移至 `/tmp/cs-v0200-verification/live-after-candidate-v5/`，从迁移前 v4 备份恢复 live（user_version 4、5/14/2/1/0、integrity ok），以便官方包完成最终迁移与交付。
+- **未验证 / 边界**：候选窗口未发送付费模型消息，故未实测实际模型 / 推理等级路由输出、恢复会话 / 恢复失败重建 / `creation.execute` 的真实模型调用；这些路径以引擎与桥的自动化回归覆盖。未手测错误 / 目录失败 / 键盘 / 读屏 / 窄屏 / 深色 / 英文全流程、首条消息后禁用态真实窗口、归档 / 删除 / 媒体 / MemOS 联动。官方包安装后的真实窗口验收与截图见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.20.0 段（发布后补齐）。
 
 ## v0.19.1 内置「小红书发布合规与限流应对」（2026-12-26）
 

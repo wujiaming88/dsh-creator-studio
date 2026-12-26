@@ -46,6 +46,11 @@ export const textModelSelectionSchema = z.object({
   reasoningLabel: z.string().optional(),
 });
 
+export const conversationModelOverrideSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('default') }),
+  z.object({ mode: z.literal('custom'), model: textModelSelectionSchema }),
+]);
+
 export const roleProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -155,6 +160,7 @@ export const conversationSchema = z.object({
   // Empty only before the first message launches the Bot session.
   sessionId: z.string(),
   agentPreset: z.string().nullable(),
+  modelOverride: conversationModelOverrideSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   lastActiveAt: z.string(),

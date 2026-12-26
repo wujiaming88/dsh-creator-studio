@@ -3,6 +3,7 @@ import { MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS, MEMOS_VIEWER_URL } from
 import { relativeTime } from './format';
 import { chatMessages } from './chat-messages';
 import { artifactUrl } from './artifacts';
+import { createConversationModelPicker } from './composer-model-picker';
 
 const NOOP_SUBSCRIBE = () => () => {};
 const EMPTY_PENDING_INTERACTIONS = new Map();
@@ -78,6 +79,7 @@ export function createCreatePages(React: any, core: any) {
     Button, ButtonLink, IconButton, Card, Field, TextInput, TextArea, FileInput,
     Select, SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
   } = core;
+  const ConversationModelPicker = createConversationModelPicker(React, core);
 
   /** Read the retained DSH Bot conversation window and its lifecycle snapshot. */
   function useConversation(chatAccess: any, sessionId: string | null | undefined) {
@@ -784,6 +786,7 @@ export function createCreatePages(React: any, core: any) {
 
   function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot }: any) {
     const roles = snapshot.roles as RoleProfile[];
+    const skills = (snapshot.skills ?? []) as any[];
     const creations = snapshot.creations as CreationRecord[];
     const conversations = (snapshot.conversations ?? []) as Conversation[];
     const draftAttachments = (snapshot.pendingAttachments ?? []) as CreationAttachment[];
@@ -796,6 +799,11 @@ export function createCreatePages(React: any, core: any) {
     const activeRole = activeConversation?.botId
       ? roles.find(role => role.id === activeConversation.botId) ?? null
       : null;
+    const activeSkills = activeRole
+      ? activeRole.skillIds
+        .map(skillId => skills.find(skill => skill.id === skillId))
+        .filter(Boolean)
+      : [];
     const activeConversations = conversations.filter(item => !item.archivedAt);
     const archivedConversations = conversations.filter(item => Boolean(item.archivedAt));
     const chat = useConversation(chatAccess, activeConversation?.sessionId ?? '');
@@ -1247,6 +1255,32 @@ export function createCreatePages(React: any, core: any) {
               {!activeRole || botError ? (
                 <div className="cs-botPrompt">
                   {botError ? <InlineError>{botError}</InlineError> : <span role="status">请先在下方选择 Bot，再开始对话。</span>}
+                </div>
+              ) : null}
+
+              {activeRole && activeConversation ? (
+                <div className="cs-composerContext" aria-label="当前 Bot 上下文">
+                  <div className="cs-composerContextGroup">
+                    <span className="cs-composerContextLabel">模型</span>
+                    <ConversationModelPicker
+                      conversation={activeConversation}
+                      role={activeRole}
+                      runAction={runAction}
+                      busy={composerLocked}
+                    />
+                  </div>
+                  <div className="cs-composerContextGroup cs-composerContextSkills" aria-label="Bot 绑定的 Skill">
+                    <span className="cs-composerContextLabel">Skill</span>
+                    {activeSkills.length ? (
+                      <span className="cs-composerSkillList">
+                        {activeSkills.map((skill: any) => (
+                          <span key={skill.id} className="cs-composerSkill" title={skill.description}>{skill.name}</span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="cs-composerSkillEmpty">未绑定 Skill</span>
+                    )}
+                  </div>
                 </div>
               ) : null}
 

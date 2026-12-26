@@ -30,10 +30,14 @@ function fullState(): StudioData {
     {
       id: 'conversation-1', botId: 'role-llm-research', title: '之前的创作对话', titleEdited: false,
       sessionId: 'main-s1', agentPreset: 'researcher', createdAt: NOW, updatedAt: NOW, lastActiveAt: NOW,
+      modelOverride: {
+        mode: 'custom',
+        model: { provider: 'test', model: 'deterministic', label: '测试模型', reasoningEffort: 'high', reasoningLabel: 'High' },
+      },
     },
     {
       id: 'conversation-2', botId: null, title: '新对话', titleEdited: true, sessionId: '', agentPreset: null,
-      archivedAt: NOW, createdAt: NOW, updatedAt: NOW, lastActiveAt: NOW,
+      archivedAt: NOW, createdAt: NOW, updatedAt: NOW, lastActiveAt: NOW, modelOverride: { mode: 'default' },
     },
   ];
   data.activeConversationId = 'conversation-1';
@@ -62,7 +66,9 @@ describe('StudioDatabase terminal Drizzle storage', () => {
       expect(read).toEqual(state);
       expect(read.creations[0]).toMatchObject({ conversationId: 'conversation-1', executedAt: NOW, completedAt: NOW });
       expect(read.conversations[0]).toMatchObject({ botId: 'role-llm-research', agentPreset: 'researcher' });
+      expect(read.conversations[0].modelOverride).toMatchObject({ mode: 'custom', model: { model: 'deterministic' } });
       expect(read.conversations[1]).toMatchObject({ botId: null, archivedAt: NOW });
+      expect(read.conversations[1].modelOverride).toEqual({ mode: 'default' });
       expect(read.activeConversationId).toBe('conversation-1');
       expect(read.pendingAttachments[0]).toMatchObject({ conversationId: 'conversation-1', name: '草稿资料.txt' });
     } finally {
@@ -84,10 +90,39 @@ describe('StudioDatabase terminal Drizzle storage', () => {
     }
   });
 
+  it('migrates a v0.19.1 v4 database in place without losing Studio data', async () => {
+    const dir = await tempDir();
+    const original = fullState();
+    const db = new StudioDatabase(dir);
+    db.write(original);
+    db.close();
+    const raw = new Database(path.join(dir, 'studio.db'));
+    raw.exec('ALTER TABLE conversations DROP COLUMN model_override');
+    raw.pragma('user_version = 4');
+    raw.close();
+
+    const migrated = new StudioDatabase(dir);
+    try {
+      expect(STUDIO_SCHEMA_VERSION).toBe(5);
+      expect(Number(migrated.sqlite.pragma('user_version', { simple: true }))).toBe(5);
+      const columns = migrated.sqlite.prepare("PRAGMA table_info('conversations')").all() as Array<{ name: string }>;
+      expect(columns.some(column => column.name === 'model_override')).toBe(true);
+      const read = migrated.read();
+      expect(read.roles).toEqual(original.roles);
+      expect(read.skills).toEqual(original.skills);
+      expect(read.creations).toEqual(original.creations);
+      expect(read.pendingAttachments).toEqual(original.pendingAttachments);
+      expect(read.conversations).toEqual(original.conversations.map(({ modelOverride: _override, ...conversation }) => conversation));
+      expect(read.activeConversationId).toBe(original.activeConversationId);
+    } finally {
+      migrated.close();
+    }
+  });
+
   it('rejects old and unknown SQLite schema versions without migrating them', async () => {
     const dir = await tempDir();
     const db = new StudioDatabase(dir);
-    expect(STUDIO_SCHEMA_VERSION).toBe(4);
+    expect(STUDIO_SCHEMA_VERSION).toBe(5);
     db.close();
     const raw = new Database(path.join(dir, 'studio.db'));
     raw.pragma('user_version = 99');

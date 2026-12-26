@@ -1,6 +1,18 @@
-# 雕龙阁 · 页面验收记录（v0.19.1）
+# 雕龙阁 · 页面验收记录（v0.20.0）
 
-> **当前（v0.19.1 · Bot 直聊 + 14 个内置 Skill）：真实窗口影响页复验已通过（2026-12-26；官方 v0.19.1 包）。** v0.19.1 只把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子，并在现有 v4 库加载时幂等补齐；不改界面、样式、动作或数据结构。当前真实截图与哈希见 [v0191-manifest.json](screenshots/v0191-manifest.json)；v0.19.0 的完整 Bot 直聊全链路验收与 9 张截图（[v0190-manifest.json](screenshots/v0190-manifest.json)）以及 v0.18.1 及更早证据均为 **历史记录**，不能直接当作 v0.19.1 的影响页证据。
+> **当前（v0.20.0 · Bot 直聊 + 会话模型 / Skill）：真实窗口候选包影响页与 live v4→v5 迁移已通过（2026-12-26）；官方包影响页验收与截图待发布后补齐。** v0.20.0 在 composer 增加会话上下文条（模型 / 推理等级 + 绑定 Skill 名称）、模型 / 推理等级菜单和 `conversation.model.set`；自动化 / 静态见 [TESTING.md](TESTING.md)。v0.19.1、v0.19.0 的完整验收与截图（[v0191-manifest.json](screenshots/v0191-manifest.json)、[v0190-manifest.json](screenshots/v0190-manifest.json)）以及 v0.18.1 及更早证据均为 **历史记录**，不能直接当作 v0.20.0 的影响页证据。
+
+## v0.20.0 composer 会话模型 / Skill · 真实窗口验收（2026-12-26）
+
+**当前结论：候选包通过（真实窗口 + 自动化）；未发送模型消息；官方包验收与截图待补。** 自动化 / 静态：`pnpm verify` exit 0（2026-12-26 21:50；40 files / 371 tests；statements 96.93% / branches 90.26% / functions 98.30% / lines 98.72%；Promptfoo 6/6 / 44 assertions；bench 8 个操作；design contract 6/6）。完整记录见 [TESTING.md](TESTING.md) 的 v0.20.0 段。
+
+- **候选包与安装**：本分支构建 `.releases/_tmp/v0200-candidate1/wujiaming88-dsh-creator-studio-0.20.0.tgz`（SHA-256 `9d2df6d945ec71330aedfc311a14ece71af1168dd05af24e05e84423d805d588`）；`plugin_manager install_bundle` 返回 `applied` / version `0.20.0`。打开雕龙阁后 live v4 库自动迁移 v5：`user_version = 5`、`integrity_check = ok`、5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments 保持。迁移前备份 `/tmp/cs-v0200-verification/live-before/studio.db`（SHA-256 `d1f2a073c659538fa89574566104bf9b33b35f2e897d02bfc48942d5f3a55977`，user_version 4）。候选验证后已停用插件并从备份恢复 live v4，供官方包最终迁移。
+- **真实窗口通过项（浅色 / 简体中文 / 1512×874 点窗口，CUA 原始 2693×1557）**：
+  1. 空 draft「新对话」选择「云原生技术」后，composer 显示模型「跟随 DSH 默认模型」与 6 个 Skill chips（来源核查 / 母稿结构 / 小红书语感 / 审稿红线 / 封面简报 / 视频分镜）；未选 Bot 时上下文条不显示。
+  2. 打开模型菜单：根菜单显示 `模型` / `推理等级` / `Bot 默认：…`；模型面板按真实 DSH provider 分组（DeepSeek API / DeepSeek Account / ark 等）；选择 `deepseek-v4-1-flash-261214` 后 toast「本次会话模型已更新。」且触发器更新；推理等级菜单显示 `模型默认推理等级`、Low / Medium / High / Xhigh / Max。
+  3. 选择 High 后触发按钮为 `deepseek-v4-1-flash-261214 · High`；点顶部「刷新工作区」后仍显示，SQLite `conversations.model_override` 已持久化该 custom 对象。
+  4. 切换 Bot 为「Agent Harness研究员」后显示其默认 `deepseek-v4-1-flash-261214 · Max` 与 3 个 Skill（小红书发布合规与限流应对 / 小红书语感 / 图像生成）；界面与 SQLite 确认 override 已清空，新 Bot 默认模型未被修改。
+- **未验证 / 边界**：候选窗口未发送付费模型消息，未实际验证所选 route 的模型输出、恢复会话 / 恢复失败重建 / `creation.execute` 的真实模型调用；这些路径由引擎 / 桥的自动化回归覆盖。未手测模型目录加载中 / 失败 / 重试 / 空目录 / 当前配置不在目录的真实窗口、首条消息后禁用态、键盘 / 读屏 / 窄屏 / 深色 / 英文、归档 / 删除 / 附件 / 媒体 / MemOS / Skill A-B 联动。候选验证截图未纳入仓库；官方包验收后补充正式截图与 manifest。
 
 ## v0.19.1 内置审稿 Skill · 真实窗口验收（2026-12-26）
 

@@ -37,6 +37,7 @@ describe('Zod action payload boundary', () => {
     await expect(dispatch(f.engine, 'role.save', { roleId: 'role-ai-product', model: { provider: 'p', model: 'm', label: 'M', reasoningEffort: 9 } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(dispatch(f.engine, 'role.save', { roleId: 'role-ai-product', skillIds: 'not-an-array' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(dispatch(f.engine, 'conversation.chat', { text: 42 })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(dispatch(f.engine, 'conversation.model.set', { conversationId: 'missing', model: { provider: 42 } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(dispatch(f.engine, 'attachment.add', { data: 42 })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     const after = await f.engine.snapshot();
     expect(after.roles).toEqual(before.roles);

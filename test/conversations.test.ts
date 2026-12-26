@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeStudioFixture, type StudioFixture } from './support';
+import { TEST_TEXT_MODEL } from './deterministic-model';
 
 const fixtures: StudioFixture[] = [];
 afterEach(async () => {
@@ -177,6 +178,122 @@ describe('Bot conversations — start, select and continue', () => {
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     expect(f.sessions.conversationLaunches).toHaveLength(0);
     expect((await f.engine.snapshot()).conversations).toHaveLength(0);
+  });
+});
+
+describe('conversation-level model override', () => {
+  const CUSTOM_MODEL = {
+    provider: 'test', model: 'alternate', label: '备选模型',
+    reasoningEffort: 'low', reasoningLabel: 'Low',
+  };
+
+  it('overrides the model for one conversation, keeps the Bot default, and uses it for chat and execution', async () => {
+    const f = await fixture();
+    const chosen = await act(f.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    const saved = await act(f.engine, 'conversation.model.set', {
+      conversationId: chosen.conversationId, model: CUSTOM_MODEL,
+    });
+    expect(saved).toEqual({
+      conversationId: chosen.conversationId,
+      modelOverride: { mode: 'custom', model: CUSTOM_MODEL },
+    });
+    let snap = await f.engine.snapshot();
+    expect(snap.conversations[0].modelOverride).toEqual({ mode: 'custom', model: CUSTOM_MODEL });
+    expect(snap.roles.find(role => role.id === 'role-llm-research')?.model).toEqual(TEST_TEXT_MODEL);
+
+    const sent = await start(f);
+    expect(f.sessions.conversationLaunches[0]).toMatchObject({
+      provider: 'test', model: 'alternate', reasoningEffort: 'low',
+    });
+    await expect(act(f.engine, 'conversation.model.set', {
+      conversationId: chosen.conversationId, model: null,
+    })).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+      message: expect.stringContaining('不能再修改模型'),
+    });
+
+    await submitBrief(f.engine, sent.sessionId);
+    await act(f.engine, 'creation.execute', { creationId: sent.creationId, title: '任务', content: '正文' });
+    expect(f.sessions.conversationLaunches.at(-1)).toMatchObject({
+      sessionId: sent.sessionId, provider: 'test', model: 'alternate', reasoningEffort: 'low',
+    });
+    snap = await f.engine.snapshot();
+    expect(snap.roles.find(role => role.id === 'role-llm-research')?.model).toEqual(TEST_TEXT_MODEL);
+  });
+
+  it('supports an explicit DSH default, resetting to the Bot default, and switching Bot clears the override', async () => {
+    const f = await fixture();
+    const chosen = await act(f.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    const saved = await act(f.engine, 'conversation.model.set', {
+      conversationId: chosen.conversationId, model: null,
+    });
+    expect(saved).toEqual({
+      conversationId: chosen.conversationId,
+      modelOverride: { mode: 'default' },
+    });
+    let snap = await f.engine.snapshot();
+    expect(snap.conversations[0].modelOverride).toEqual({ mode: 'default' });
+
+    const reset = await act(f.engine, 'conversation.model.set', { conversationId: chosen.conversationId });
+    expect(reset).toEqual({ conversationId: chosen.conversationId, modelOverride: null });
+    snap = await f.engine.snapshot();
+    expect(snap.conversations[0].modelOverride).toBeUndefined();
+
+    await act(f.engine, 'conversation.model.set', { conversationId: chosen.conversationId, model: CUSTOM_MODEL });
+    await act(f.engine, 'conversation.bot.set', { botId: 'role-cloud-native' });
+    snap = await f.engine.snapshot();
+    expect(snap.conversations[0]).toMatchObject({ botId: 'role-cloud-native' });
+    expect(snap.conversations[0].modelOverride).toBeUndefined();
+
+    await act(f.engine, 'conversation.model.set', { conversationId: chosen.conversationId, model: CUSTOM_MODEL });
+    await act(f.engine, 'conversation.bot.set', { botId: 'role-cloud-native' });
+    snap = await f.engine.snapshot();
+    expect(snap.conversations[0].modelOverride).toEqual({ mode: 'custom', model: CUSTOM_MODEL });
+  });
+
+  it('uses an explicit DSH default route when starting the conversation and supports the active placeholder without an id', async () => {
+    const f = await fixture();
+    const chosen = await act(f.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    await act(f.engine, 'conversation.model.set', { conversationId: chosen.conversationId, model: null });
+    await start(f);
+    const launch = f.sessions.conversationLaunches[0];
+    expect(launch).not.toHaveProperty('provider');
+    expect(launch).not.toHaveProperty('model');
+    expect(launch).not.toHaveProperty('reasoningEffort');
+
+    const g = await fixture();
+    const active = await act(g.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    const saved = await act(g.engine, 'conversation.model.set', { model: CUSTOM_MODEL });
+    expect(saved).toEqual({
+      conversationId: active.conversationId,
+      modelOverride: { mode: 'custom', model: CUSTOM_MODEL },
+    });
+  });
+
+  it('rejects model changes without a Bot, on archived conversations and for missing conversations; chat can switch Bot and clear the override', async () => {
+    const f = await fixture();
+    const placeholder = await act(f.engine, 'conversation.create');
+    await expect(act(f.engine, 'conversation.model.set', {
+      conversationId: placeholder.conversationId, model: null,
+    })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: '请先选择 Bot 再选择模型。' });
+
+    await act(f.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    await act(f.engine, 'conversation.model.set', { model: CUSTOM_MODEL });
+    const sent = await act(f.engine, 'conversation.chat', { text: '首条消息', botId: 'role-cloud-native' });
+    expect(f.sessions.conversationLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic' });
+    expect(f.sessions.conversationLaunches[0]).not.toHaveProperty('reasoningEffort');
+    let snap = await f.engine.snapshot();
+    expect(snap.conversations.find(item => item.id === sent.conversationId)).toMatchObject({ botId: 'role-cloud-native' });
+    expect(snap.conversations.find(item => item.id === sent.conversationId)?.modelOverride).toBeUndefined();
+
+    const archived = await act(f.engine, 'conversation.create');
+    await act(f.engine, 'conversation.archive', { conversationId: archived.conversationId });
+    await expect(act(f.engine, 'conversation.model.set', {
+      conversationId: archived.conversationId, model: null,
+    })).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('已归档') });
+    await expect(act(f.engine, 'conversation.model.set', {
+      conversationId: 'missing-conversation', model: null,
+    })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
 

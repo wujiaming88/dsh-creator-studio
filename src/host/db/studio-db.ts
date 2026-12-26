@@ -22,7 +22,7 @@ import {
   studioSchema,
 } from './schema';
 
-export const STUDIO_SCHEMA_VERSION = 4;
+export const STUDIO_SCHEMA_VERSION = 5;
 export const STUDIO_DB_FILENAME = 'studio.db';
 
 const INITIAL_SCHEMA = `
@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   active INTEGER NOT NULL,
   session_id TEXT NOT NULL,
   agent_preset TEXT,
+  model_override TEXT,
   archived_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -92,9 +93,11 @@ type BetterDb = BetterSQLite3Database<typeof studioSchema>;
 /**
  * Drizzle-owned SQLite database for Studio business state.
  *
- * This is the terminal v0.19 format: a fresh database is seeded directly.
- * Legacy studio.json / memory.json and older Studio databases are never read
- * or migrated. Long-term memory is owned by MemOS and lives elsewhere.
+ * This is the v0.20 format: fresh databases are seeded directly. A v0.19.1
+ * (user_version 4) database is migrated in place by adding the nullable
+ * conversations.model_override column; business data is kept. Legacy
+ * studio.json / memory.json and v1–v3 databases are still never read.
+ * Long-term memory is owned by MemOS and lives elsewhere.
  */
 export class StudioDatabase {
   readonly file: string;
@@ -131,15 +134,39 @@ export class StudioDatabase {
       })();
       return;
     }
+    if (version === 4) {
+      this.migrateV4ToV5();
+      return;
+    }
     if (version !== STUDIO_SCHEMA_VERSION) {
       throw new Error(`不支持的本地数据库版本：${version}`);
     }
+    this.assertTables();
+  }
+
+  private assertTables(): void {
     const tables = new Set(
       (this.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map(row => row.name),
     );
     for (const name of ['bots', 'skills', 'conversations', 'creations', 'pending_attachments']) {
       if (!tables.has(name)) throw new Error(`本地数据库缺少数据表：${name}`);
     }
+  }
+
+  /**
+   * v0.19.x stored no per-conversation model choice. Adding a nullable JSON
+   * column keeps every existing Bot, Skill, conversation and creation intact;
+   * absence of an override continues to follow the Bot's saved model.
+   */
+  private migrateV4ToV5(): void {
+    this.sqlite.transaction(() => {
+      this.assertTables();
+      const columns = this.sqlite.prepare("PRAGMA table_info('conversations')").all() as Array<{ name: string }>;
+      if (!columns.some(column => column.name === 'model_override')) {
+        this.sqlite.exec('ALTER TABLE conversations ADD COLUMN model_override TEXT');
+      }
+      this.sqlite.pragma(`user_version = ${STUDIO_SCHEMA_VERSION}`);
+    })();
   }
 
   read(): StudioData {
@@ -196,6 +223,7 @@ export class StudioDatabase {
       titleEdited: row.titleEdited,
       sessionId: row.sessionId,
       agentPreset: row.agentPreset,
+      ...(row.modelOverride !== null ? { modelOverride: row.modelOverride } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       lastActiveAt: row.lastActiveAt,
@@ -284,6 +312,7 @@ export class StudioDatabase {
           active: conversation.id === data.activeConversationId,
           sessionId: conversation.sessionId,
           agentPreset: conversation.agentPreset,
+          modelOverride: conversation.modelOverride ?? null,
           archivedAt: conversation.archivedAt ?? null,
           createdAt: conversation.createdAt,
           updatedAt: conversation.updatedAt,

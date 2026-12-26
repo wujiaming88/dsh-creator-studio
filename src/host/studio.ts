@@ -380,6 +380,8 @@ export class StudioEngine {
         return this.selectConversation(data, payload);
       case 'conversation.bot.set':
         return this.setConversationBot(data, payload);
+      case 'conversation.model.set':
+        return this.setConversationModel(data, payload);
       case 'conversation.chat':
         return this.chat(data, payload);
       case 'conversation.rename':
@@ -861,15 +863,25 @@ export class StudioEngine {
     return this.agentSessions;
   }
 
-  /** The Bot's saved model + reasoning route; an empty object follows DSH defaults. */
-  private roleRoute(role: RoleProfile): { provider?: string; model?: string; reasoningEffort?: string } {
-    const selection = role.model;
+  /** Turn a saved model selection into a DSH launch route; null follows DSH defaults. */
+  private modelRoute(selection: TextModelSelection | null): { provider?: string; model?: string; reasoningEffort?: string } {
     if (!selection) return {};
     return {
       provider: selection.provider,
       model: selection.model,
       ...(selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
     };
+  }
+
+  /** The model a conversation actually uses: explicit override first, otherwise the Bot's saved default. */
+  private conversationModel(conversation: Conversation, role: RoleProfile): TextModelSelection | null {
+    const override = conversation.modelOverride;
+    if (!override) return role.model;
+    return override.mode === 'default' ? null : override.model;
+  }
+
+  private conversationRoute(conversation: Conversation, role: RoleProfile): { provider?: string; model?: string; reasoningEffort?: string } {
+    return this.modelRoute(this.conversationModel(conversation, role));
   }
 
   private conversationAttachments(data: StudioData, conversationId: string | null): CreationAttachment[] {
@@ -992,6 +1004,7 @@ export class StudioEngine {
       : this.ensureActiveConversation(data);
     if (conversation.archivedAt) throw new StudioError('已归档的对话不能切换 Bot，请先恢复对话。', 'INVALID_STATE');
     if (conversation.sessionId) throw new StudioError('这段对话已经开始，不能再切换 Bot；如需更换 Bot，请新建对话。', 'INVALID_STATE');
+    const previousBotId = conversation.botId;
     const raw = asText(payload.botId).trim();
     if (!raw) {
       conversation.botId = null;
@@ -1000,8 +1013,32 @@ export class StudioEngine {
       if (!role) throw new StudioError('找不到这个 Bot，请刷新后重试。', 'NOT_FOUND');
       conversation.botId = role.id;
     }
+    if (conversation.botId !== previousBotId) delete conversation.modelOverride;
     conversation.updatedAt = this.now();
     return { conversationId: conversation.id, botId: conversation.botId };
+  }
+
+  private setConversationModel(data: StudioData, payload: Record<string, unknown>): unknown {
+    const conversation = payload.conversationId !== undefined
+      ? this.requireConversation(data, payload.conversationId)
+      : this.ensureActiveConversation(data);
+    if (conversation.archivedAt) throw new StudioError('已归档的对话不能修改模型，请先恢复对话。', 'INVALID_STATE');
+    if (conversation.sessionId) throw new StudioError('这段对话已经开始，不能再修改模型；如需更换模型，请新建对话。', 'INVALID_STATE');
+    if (!conversation.botId) throw new StudioError('请先选择 Bot 再选择模型。', 'VALIDATION_ERROR');
+    if (!data.roles.some(role => role.id === conversation.botId)) {
+      throw new StudioError('这段对话使用的 Bot 已被删除，请新建对话重新选择 Bot。', 'NOT_FOUND');
+    }
+    if (payload.model === undefined) {
+      delete conversation.modelOverride;
+    } else if (payload.model === null) {
+      conversation.modelOverride = { mode: 'default' };
+    } else {
+      const selected = parseRoleModel(payload.model);
+      if (!selected) throw new StudioError('模型配置格式不正确。', 'VALIDATION_ERROR');
+      conversation.modelOverride = { mode: 'custom', model: selected };
+    }
+    conversation.updatedAt = this.now();
+    return { conversationId: conversation.id, modelOverride: conversation.modelOverride ?? null };
   }
 
   private async chat(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
@@ -1015,6 +1052,7 @@ export class StudioEngine {
       }
     } else if (requestedBot) {
       if (!data.roles.some(role => role.id === requestedBot)) throw new StudioError('找不到这个 Bot，请刷新后重试。', 'NOT_FOUND');
+      if (conversation.botId !== requestedBot) delete conversation.modelOverride;
       conversation.botId = requestedBot;
     }
     if (!conversation.botId) throw new StudioError('请先选择 Bot 再发送消息。', 'VALIDATION_ERROR');
@@ -1025,7 +1063,7 @@ export class StudioEngine {
       throw new StudioError('当前 DSH 不支持向 Bot 发送消息。', 'MODEL_UNAVAILABLE');
     }
     const chosen = this.chooseAttachments(data, payload.attachmentIds, conversation.id);
-    const route = this.roleRoute(role);
+    const route = this.conversationRoute(conversation, role);
     const skills = this.roleSkills(data, role);
     let result: { sessionId: string; agentPreset: string | null; resumed: boolean };
     let replaced = false;
@@ -1210,7 +1248,7 @@ export class StudioEngine {
     const briefFile = await this.writeBriefFile(creation.id, title, content);
     const sessions = this.sessionBridge();
     if (typeof sessions.followup !== 'function') throw new StudioError('当前 DSH 不支持继续 Bot 对话。', 'MODEL_UNAVAILABLE');
-    const route = this.roleRoute(role);
+    const route = this.conversationRoute(conversation, role);
     const skills = this.roleSkills(data, role);
     const prompt = buildBotExecutionPrompt({ briefFile });
     let result: { sessionId: string; agentPreset: string | null; resumed: boolean };

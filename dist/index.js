@@ -19777,6 +19777,10 @@ var textModelSelectionSchema = external_exports.object({
   reasoningEffort: external_exports.string().optional(),
   reasoningLabel: external_exports.string().optional()
 });
+var conversationModelOverrideSchema = external_exports.discriminatedUnion("mode", [
+  external_exports.object({ mode: external_exports.literal("default") }),
+  external_exports.object({ mode: external_exports.literal("custom"), model: textModelSelectionSchema })
+]);
 var roleProfileSchema = external_exports.object({
   id: external_exports.string(),
   name: external_exports.string(),
@@ -19873,6 +19877,7 @@ var conversationSchema = external_exports.object({
   // Empty only before the first message launches the Bot session.
   sessionId: external_exports.string(),
   agentPreset: external_exports.string().nullable(),
+  modelOverride: conversationModelOverrideSchema.optional(),
   createdAt: external_exports.string(),
   updatedAt: external_exports.string(),
   lastActiveAt: external_exports.string(),
@@ -26912,6 +26917,7 @@ var conversations = sqliteTable("conversations", {
   active: integer2("active", { mode: "boolean" }).notNull(),
   sessionId: text("session_id").notNull(),
   agentPreset: text("agent_preset"),
+  modelOverride: text("model_override", { mode: "json" }).$type(),
   archivedAt: text("archived_at"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
@@ -26920,7 +26926,7 @@ var conversations = sqliteTable("conversations", {
 var studioSchema = { bots, skills, creations, pendingAttachments, conversations };
 
 // src/host/db/studio-db.ts
-var STUDIO_SCHEMA_VERSION = 4;
+var STUDIO_SCHEMA_VERSION = 5;
 var STUDIO_DB_FILENAME = "studio.db";
 var INITIAL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS bots (
@@ -26959,6 +26965,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   active INTEGER NOT NULL,
   session_id TEXT NOT NULL,
   agent_preset TEXT,
+  model_override TEXT,
   archived_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -27015,15 +27022,37 @@ var StudioDatabase = class {
       })();
       return;
     }
+    if (version3 === 4) {
+      this.migrateV4ToV5();
+      return;
+    }
     if (version3 !== STUDIO_SCHEMA_VERSION) {
       throw new Error(`\u4E0D\u652F\u6301\u7684\u672C\u5730\u6570\u636E\u5E93\u7248\u672C\uFF1A${version3}`);
     }
+    this.assertTables();
+  }
+  assertTables() {
     const tables = new Set(
       this.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((row) => row.name)
     );
     for (const name2 of ["bots", "skills", "conversations", "creations", "pending_attachments"]) {
       if (!tables.has(name2)) throw new Error(`\u672C\u5730\u6570\u636E\u5E93\u7F3A\u5C11\u6570\u636E\u8868\uFF1A${name2}`);
     }
+  }
+  /**
+   * v0.19.x stored no per-conversation model choice. Adding a nullable JSON
+   * column keeps every existing Bot, Skill, conversation and creation intact;
+   * absence of an override continues to follow the Bot's saved model.
+   */
+  migrateV4ToV5() {
+    this.sqlite.transaction(() => {
+      this.assertTables();
+      const columns = this.sqlite.prepare("PRAGMA table_info('conversations')").all();
+      if (!columns.some((column) => column.name === "model_override")) {
+        this.sqlite.exec("ALTER TABLE conversations ADD COLUMN model_override TEXT");
+      }
+      this.sqlite.pragma(`user_version = ${STUDIO_SCHEMA_VERSION}`);
+    })();
   }
   read() {
     const roleRows = this.db.select().from(bots).orderBy(asc(bots.ordinal)).all();
@@ -27078,6 +27107,7 @@ var StudioDatabase = class {
       titleEdited: row.titleEdited,
       sessionId: row.sessionId,
       agentPreset: row.agentPreset,
+      ...row.modelOverride !== null ? { modelOverride: row.modelOverride } : {},
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       lastActiveAt: row.lastActiveAt,
@@ -27163,6 +27193,7 @@ var StudioDatabase = class {
           active: conversation.id === data.activeConversationId,
           sessionId: conversation.sessionId,
           agentPreset: conversation.agentPreset,
+          modelOverride: conversation.modelOverride ?? null,
           archivedAt: conversation.archivedAt ?? null,
           createdAt: conversation.createdAt,
           updatedAt: conversation.updatedAt,
@@ -27222,6 +27253,7 @@ var actionPayloadSchemas = {
   "conversation.create": external_exports.looseObject({}),
   "conversation.select": external_exports.looseObject({ conversationId: text2 }),
   "conversation.bot.set": external_exports.looseObject({ botId: external_exports.string().nullable().optional(), conversationId: text2 }),
+  "conversation.model.set": external_exports.looseObject({ conversationId: text2, model: external_exports.union([modelInput, external_exports.null()]).optional() }),
   "conversation.chat": external_exports.looseObject({ text: external_exports.string(), attachmentIds: textList, botId: text2 }),
   "conversation.rename": external_exports.looseObject({ conversationId: text2, title: text2 }),
   "conversation.archive": external_exports.looseObject({ conversationId: text2 }),
@@ -27760,6 +27792,8 @@ var StudioEngine = class {
         return this.selectConversation(data, payload);
       case "conversation.bot.set":
         return this.setConversationBot(data, payload);
+      case "conversation.model.set":
+        return this.setConversationModel(data, payload);
       case "conversation.chat":
         return this.chat(data, payload);
       case "conversation.rename":
@@ -28226,15 +28260,23 @@ ${content.trim()}
     if (!this.agentSessions) throw new StudioError("DSH \u4F1A\u8BDD\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 DSH \u8FD0\u884C\u73AF\u5883\u540E\u91CD\u8BD5\u3002", "MODEL_UNAVAILABLE");
     return this.agentSessions;
   }
-  /** The Bot's saved model + reasoning route; an empty object follows DSH defaults. */
-  roleRoute(role) {
-    const selection = role.model;
+  /** Turn a saved model selection into a DSH launch route; null follows DSH defaults. */
+  modelRoute(selection) {
     if (!selection) return {};
     return {
       provider: selection.provider,
       model: selection.model,
       ...selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}
     };
+  }
+  /** The model a conversation actually uses: explicit override first, otherwise the Bot's saved default. */
+  conversationModel(conversation, role) {
+    const override = conversation.modelOverride;
+    if (!override) return role.model;
+    return override.mode === "default" ? null : override.model;
+  }
+  conversationRoute(conversation, role) {
+    return this.modelRoute(this.conversationModel(conversation, role));
   }
   conversationAttachments(data, conversationId) {
     return data.pendingAttachments.filter(
@@ -28335,6 +28377,7 @@ ${content.trim()}
     const conversation = payload.conversationId !== void 0 ? this.requireConversation(data, payload.conversationId) : this.ensureActiveConversation(data);
     if (conversation.archivedAt) throw new StudioError("\u5DF2\u5F52\u6863\u7684\u5BF9\u8BDD\u4E0D\u80FD\u5207\u6362 Bot\uFF0C\u8BF7\u5148\u6062\u590D\u5BF9\u8BDD\u3002", "INVALID_STATE");
     if (conversation.sessionId) throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u5DF2\u7ECF\u5F00\u59CB\uFF0C\u4E0D\u80FD\u518D\u5207\u6362 Bot\uFF1B\u5982\u9700\u66F4\u6362 Bot\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD\u3002", "INVALID_STATE");
+    const previousBotId = conversation.botId;
     const raw = asText(payload.botId).trim();
     if (!raw) {
       conversation.botId = null;
@@ -28343,8 +28386,29 @@ ${content.trim()}
       if (!role) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Bot\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
       conversation.botId = role.id;
     }
+    if (conversation.botId !== previousBotId) delete conversation.modelOverride;
     conversation.updatedAt = this.now();
     return { conversationId: conversation.id, botId: conversation.botId };
+  }
+  setConversationModel(data, payload) {
+    const conversation = payload.conversationId !== void 0 ? this.requireConversation(data, payload.conversationId) : this.ensureActiveConversation(data);
+    if (conversation.archivedAt) throw new StudioError("\u5DF2\u5F52\u6863\u7684\u5BF9\u8BDD\u4E0D\u80FD\u4FEE\u6539\u6A21\u578B\uFF0C\u8BF7\u5148\u6062\u590D\u5BF9\u8BDD\u3002", "INVALID_STATE");
+    if (conversation.sessionId) throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u5DF2\u7ECF\u5F00\u59CB\uFF0C\u4E0D\u80FD\u518D\u4FEE\u6539\u6A21\u578B\uFF1B\u5982\u9700\u66F4\u6362\u6A21\u578B\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD\u3002", "INVALID_STATE");
+    if (!conversation.botId) throw new StudioError("\u8BF7\u5148\u9009\u62E9 Bot \u518D\u9009\u62E9\u6A21\u578B\u3002", "VALIDATION_ERROR");
+    if (!data.roles.some((role) => role.id === conversation.botId)) {
+      throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u4F7F\u7528\u7684 Bot \u5DF2\u88AB\u5220\u9664\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD\u91CD\u65B0\u9009\u62E9 Bot\u3002", "NOT_FOUND");
+    }
+    if (payload.model === void 0) {
+      delete conversation.modelOverride;
+    } else if (payload.model === null) {
+      conversation.modelOverride = { mode: "default" };
+    } else {
+      const selected = parseRoleModel(payload.model);
+      if (!selected) throw new StudioError("\u6A21\u578B\u914D\u7F6E\u683C\u5F0F\u4E0D\u6B63\u786E\u3002", "VALIDATION_ERROR");
+      conversation.modelOverride = { mode: "custom", model: selected };
+    }
+    conversation.updatedAt = this.now();
+    return { conversationId: conversation.id, modelOverride: conversation.modelOverride ?? null };
   }
   async chat(data, payload) {
     const text4 = clip(requiredText(payload.text, "\u6D88\u606F"), 8e3);
@@ -28357,6 +28421,7 @@ ${content.trim()}
       }
     } else if (requestedBot) {
       if (!data.roles.some((role2) => role2.id === requestedBot)) throw new StudioError("\u627E\u4E0D\u5230\u8FD9\u4E2A Bot\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "NOT_FOUND");
+      if (conversation.botId !== requestedBot) delete conversation.modelOverride;
       conversation.botId = requestedBot;
     }
     if (!conversation.botId) throw new StudioError("\u8BF7\u5148\u9009\u62E9 Bot \u518D\u53D1\u9001\u6D88\u606F\u3002", "VALIDATION_ERROR");
@@ -28367,7 +28432,7 @@ ${content.trim()}
       throw new StudioError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u5411 Bot \u53D1\u9001\u6D88\u606F\u3002", "MODEL_UNAVAILABLE");
     }
     const chosen = this.chooseAttachments(data, payload.attachmentIds, conversation.id);
-    const route = this.roleRoute(role);
+    const route = this.conversationRoute(conversation, role);
     const skills2 = this.roleSkills(data, role);
     let result;
     let replaced = false;
@@ -28546,7 +28611,7 @@ ${content.trim()}
     const briefFile = await this.writeBriefFile(creation.id, title, content);
     const sessions = this.sessionBridge();
     if (typeof sessions.followup !== "function") throw new StudioError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u7EE7\u7EED Bot \u5BF9\u8BDD\u3002", "MODEL_UNAVAILABLE");
-    const route = this.roleRoute(role);
+    const route = this.conversationRoute(conversation, role);
     const skills2 = this.roleSkills(data, role);
     const prompt = buildBotExecutionPrompt({ briefFile });
     let result;

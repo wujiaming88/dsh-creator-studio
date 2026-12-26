@@ -1801,6 +1801,45 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-multiSelectCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; border: 1px solid var(--cs-border-strong); border-radius: 5px; color: var(--cs-on-brand); background: transparent; }
 .cs-shell .cs-multiSelectOption--active .cs-multiSelectCheck { border-color: var(--cs-brand); background: var(--cs-brand); }
 .cs-shell .cs-multiSelectLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cs-shell .cs-composerContext { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 20px; margin: 0 0 10px; padding: 2px 0 0; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+.cs-shell .cs-composerContextGroup { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cs-shell .cs-composerContextLabel { flex: 0 0 auto; color: var(--cs-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.cs-shell .cs-composerContextSkills { flex: 1 1 300px; align-items: flex-start; padding-top: 6px; }
+.cs-shell .cs-composerSkillList { display: flex; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.cs-shell .cs-composerSkill { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--cs-border) 78%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--cs-surface2) 62%, transparent); color: var(--cs-text); font-size: 11px; line-height: 1.5; }
+.cs-shell .cs-composerSkillEmpty { padding-top: 1px; color: var(--cs-muted); font-size: 11px; }
+.cs-shell .cs-composerModelPicker { position: relative; display: inline-flex; min-width: 0; max-width: min(320px, calc(100vw - 48px)); }
+.cs-shell .cs-composerModelTrigger { display: inline-flex; align-items: center; gap: 5px; height: 36px; min-width: 0; max-width: 100%; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1; cursor: pointer; }
+.cs-shell .cs-composerModelTrigger:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
+.cs-shell .cs-composerModelTrigger:focus-visible { box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+.cs-shell .cs-composerModelTrigger:disabled { opacity: .55; cursor: default; }
+.cs-shell .cs-composerModelTriggerIcon, .cs-shell .cs-composerModelChevron, .cs-shell .cs-composerModelChevronRight { display: inline-flex; align-items: center; flex: 0 0 auto; color: var(--cs-muted); }
+.cs-shell .cs-composerModelTriggerName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-composerModelTriggerEffort { flex-shrink: 1000; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cs-muted); }
+.cs-shell .cs-composerModelChevron { transition: transform .12s ease; }
+.cs-shell .cs-composerModelChevron--open { transform: rotate(180deg); }
+.cs-shell .cs-composerModelMenu { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 45; display: flex; flex-direction: column; gap: 1px; width: min(320px, calc(100vw - 48px)); max-height: min(420px, calc(100vh - 132px)); overflow-y: auto; padding: 5px; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-overlay); box-shadow: var(--cs-shadow-soft); }
+.cs-shell .cs-composerModelMenuHead { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; margin-bottom: 2px; padding: 4px 4px 6px; border-bottom: 1px solid var(--cs-border); }
+.cs-shell .cs-composerModelMenuBack { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-muted); cursor: pointer; }
+.cs-shell .cs-composerModelMenuBack:hover, .cs-shell .cs-composerModelMenuBack:focus-visible { background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); color: var(--cs-text); outline: none; }
+.cs-shell .cs-composerModelMenuTitle { color: var(--cs-text); font-size: 12px; font-weight: 600; }
+.cs-shell .cs-composerModelMenuRow, .cs-shell .cs-composerModelOption { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1.3; text-align: left; cursor: pointer; }
+.cs-shell .cs-composerModelMenuRow:hover:not(:disabled), .cs-shell .cs-composerModelMenuRow:focus-visible, .cs-shell .cs-composerModelOption:hover:not(:disabled), .cs-shell .cs-composerModelOption:focus-visible { background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); outline: none; }
+.cs-shell .cs-composerModelMenuRow:disabled, .cs-shell .cs-composerModelOption:disabled { opacity: .55; cursor: default; }
+.cs-shell .cs-composerModelMenuLabel { flex: 0 0 auto; color: var(--cs-muted); font-size: 12px; }
+.cs-shell .cs-composerModelMenuValue { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.cs-shell .cs-composerModelGroup { display: flex; flex-direction: column; gap: 1px; }
+.cs-shell .cs-composerModelGroup + .cs-composerModelGroup { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-composerModelGroupLabel { padding: 6px 9px 3px; color: var(--cs-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.cs-shell .cs-composerModelOptionCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; color: var(--cs-brand); }
+.cs-shell .cs-composerModelOptionName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-composerModelMenuHint { display: flex; align-items: center; gap: 6px; padding: 8px 9px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
+.cs-shell .cs-composerModelMenuBotDefault { justify-content: space-between; flex-wrap: wrap; margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-composerModelMenuReset { padding: 2px 5px; border: 0; border-radius: 6px; background: transparent; color: var(--cs-brand); font-family: inherit; font-size: 11.5px; cursor: pointer; white-space: nowrap; }
+.cs-shell .cs-composerModelMenuReset:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-brand) 8%, transparent); }
+.cs-shell .cs-composerModelMenuReset:focus-visible { box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+.cs-shell .cs-composerModelMenuReset:disabled { opacity: .55; cursor: default; }
+.cs-shell .cs-composerModelMenuError { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 7px 8px; border-radius: 8px; background: color-mix(in srgb, var(--cs-warn) 8%, var(--cs-surface)); color: var(--cs-warn); font-size: 11.5px; line-height: 1.5; }
 .cs-shell .cs-attachBtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-end; gap: 6px; height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .cs-shell .cs-attachBtn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 28%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 7%, var(--cs-surface)); color: var(--cs-brand); }
 .cs-shell .cs-attachBtn:disabled { opacity: .42; cursor: not-allowed; }

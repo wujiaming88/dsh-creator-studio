@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative: string) => readFileSync(path.join(root, relative), 'utf8');
 
-describe('v0.19 Bot 直聊 design contract', () => {
-  it('ships v0.19.1 metadata and documents the direct-chat model as current behavior', () => {
+describe('v0.20 Bot 直聊 design contract', () => {
+  it('ships v0.20.0 metadata and documents the direct-chat model as current behavior', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('0.19.1');
+    expect(pkg.version).toBe('0.20.0');
     expect(pkg.description).toContain('Bot');
     expect(pkg.description).not.toMatch(/主 Bot|子 Bot/);
-    expect(read('DESIGN.md')).toMatch(/^version: 0\.19\.1$/m);
+    expect(read('DESIGN.md')).toMatch(/^version: 0\.20\.0$/m);
     for (const file of ['README.md', 'DESIGN.md', 'AGENTS.md', 'docs/USAGE.md']) {
       expect(read(file), `${file} should name the current model`).toContain('Bot 直聊');
     }
@@ -20,8 +20,10 @@ describe('v0.19 Bot 直聊 design contract', () => {
     expect(existsSync(path.join(root, 'docs/MULTI-TASK.md'))).toBe(false);
   });
 
-  it('uses fresh-only SQLite schema v4 with the five direct-chat tables', () => {
-    expect(read('src/host/db/studio-db.ts')).toContain('export const STUDIO_SCHEMA_VERSION = 4');
+  it('uses SQLite schema v5 with the five direct-chat tables and a v4 migration', () => {
+    const database = read('src/host/db/studio-db.ts');
+    expect(database).toContain('export const STUDIO_SCHEMA_VERSION = 5');
+    expect(database).toContain('migrateV4ToV5');
     const schema = read('src/host/db/schema.ts');
     for (const table of ['bots', 'skills', 'creations', 'conversations', 'pending_attachments']) {
       expect(schema).toContain(`sqliteTable('${table}'`);
@@ -43,7 +45,7 @@ describe('v0.19 Bot 直聊 design contract', () => {
     }
     const actions = read('src/shared/action-schemas.ts');
     for (const action of [
-      'conversation.create', 'conversation.select', 'conversation.bot.set', 'conversation.chat',
+      'conversation.create', 'conversation.select', 'conversation.bot.set', 'conversation.model.set', 'conversation.chat',
       'conversation.rename', 'conversation.archive', 'conversation.restore', 'conversation.delete',
       'brief.submit', 'creation.execute', 'execution.complete',
     ]) {
@@ -87,6 +89,12 @@ describe('v0.19 Bot 直聊 design contract', () => {
     expect(page).toMatch(/<Drawer[\s\S]*对话状态/);
     expect(page).not.toMatch(/MainModelPicker|MainQuestionDialog|主 Bot|子 Bot|工作台/);
     expect(page).not.toContain('creationDraft');
+    expect(page).toContain('ConversationModelPicker');
+    expect(page).toContain('Bot 绑定的 Skill');
+    const picker = read('src/client/composer-model-picker.tsx');
+    expect(picker).toContain("'conversation.model.set'");
+    expect(picker).toContain('本次会话模型');
+    expect(picker).toContain('使用 Bot 默认');
   });
 
   it('pins the warm-paper rail and the Bot picker to shared design tokens and kit primitives', () => {
@@ -94,6 +102,9 @@ describe('v0.19 Bot 直聊 design contract', () => {
     expect(css).toContain('--cs-chat-rail: 960px');
     expect(css).toMatch(/\.cs-shell \.cs-chatComposer \{[^}]*max-width: var\(--cs-chat-rail\)/);
     for (const selector of ['.cs-shell .cs-botPicker', '.cs-shell .cs-botSelect', '.cs-shell .cs-botSelect--missing', '.cs-shell .cs-botPrompt']) {
+      expect(css).toContain(selector);
+    }
+    for (const selector of ['.cs-shell .cs-composerContext', '.cs-shell .cs-composerModelPicker', '.cs-shell .cs-composerModelMenu']) {
       expect(css).toContain(selector);
     }
     const page = read('src/client/pages-create.tsx');

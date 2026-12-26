@@ -1,10 +1,10 @@
-# 雕龙阁 v0.19.1 使用指南 · Bot 直聊
+# 雕龙阁 v0.20.0 使用指南 · Bot 直聊 + 会话级模型
 
-雕龙阁是 DeepSeek Harness（DSH）里的本地创作入口。v0.19.0 起采用 **Bot 直聊**：**一个对话固定一个 Bot**；在创作页的 composer 里选择 Bot、直接和它说话，任务书、确认后的执行和继续修改都在**同一条 DSH 原生会话**里完成。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子，并自动补齐现有 v4 库。
+雕龙阁是 DeepSeek Harness（DSH）里的本地创作入口。v0.19.0 起采用 **Bot 直聊**：**一个对话固定一个 Bot**；在创作页的 composer 里选择 Bot、直接和它说话，任务书、确认后的执行和继续修改都在**同一条 DSH 原生会话**里完成。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子，并自动补齐现有 v4 库。v0.20.0 在 composer 中展示选中 Bot 的有效模型 / 推理等级与绑定 Skill，并允许在首条消息前按会话修改模型 / 推理等级。
 
 全局导航只有 **创作 / Bot / Skill** 三个入口，默认打开创作。创作页全宽全高，沿用暖纸与墨绿视觉系统、共享 UI kit 与 Radix 弹窗。**没有**旧版的主 Bot / 子 Bot、主 Bot 总控、工作台 Drawer、主 Bot 模型位、审批卡或平台页。
 
-> **验收状态**：v0.19.1 只新增内置审稿 Skill 并补齐现有 v4 库，不改界面；v0.19.0 的一整轮 Bot 直聊自动化与 9 张截图真实窗口验收保留为历史（见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0190-manifest.json](screenshots/v0190-manifest.json)）。v0.19.1 的 Skill / Bot 影响页证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0191-manifest.json](screenshots/v0191-manifest.json)。未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。
+> **验收状态**：v0.20.0 的 composer 会话模型 / Skill 上下文条、模型与推理等级菜单、Bot 切换与模型覆盖持久化已完成真实窗口候选包验证；官方包、截图与证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。v0.19.1 的 Skill / Bot 影响页与 v0.19.0 的全链路验收保留为历史（[v0191-manifest.json](screenshots/v0191-manifest.json) / [v0190-manifest.json](screenshots/v0190-manifest.json)）。未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。
 
 ## 0. 入口与当前界面
 
@@ -23,6 +23,18 @@
 - 选择器在首条消息前可以改。**首条消息成功发出后 DSH 会话即刻建立，Bot 被锁定**：选择器禁用，悬停提示「对话已开始，Bot 已锁定；如需更换 Bot，请新建对话」。之后想换 Bot 只能「新对话」。
 - 每次「新对话」都要重新选择 Bot（新对话是空白草稿，不继承上一段的 Bot）。Bot 的选择会决定这条对话的 Agent preset、模型与绑定 Skill。
 
+### 1.1.1 查看和修改本次会话的模型与 Skill（v0.20.0）
+
+- **看到什么**：选中 Bot 后，composer 输入区下方出现上下文条：`模型` + 模型触发器（显示当前有效模型，以及若有则显示推理等级，如 `deepseek-v4-1-flash-261214 · Max`）；`Skill` + 当前 Bot 绑定的 Skill 名称 chip。未绑定时显示「未绑定 Skill」。未选 Bot 时整条不显示。这里的 Skill 是 `role.skillIds` 的显示，不可在 composer 更改；去 Bot 编辑里改绑定。
+- **模型菜单**：点模型触发器打开根菜单，显示 `模型`、`推理等级`（当前模型支持 effort 时）、`Bot 默认：…`，以及覆盖时出现的「使用 Bot 默认」。点 `模型` 进入 provider 分组的模型目录，首项「跟随 DSH 默认模型」；点 `推理等级` 进入该模型的等级列表（`模型默认推理等级`、低 / 中 / 高 / 更高 / Max，在真实 DSH 目录中为 Low / Medium / High / Xhigh / Max）。选中某项立即保存到本次对话并关闭菜单。
+- **三种状态**：
+  1. **缺省（跟随 Bot 默认）**：未设置 `modelOverride`。显示 Bot 当前保存的默认模型 / 推理等级；Bot 默认是 `model: null` 时显示「跟随 DSH 默认模型」。这是「跟随」不是固定快照，之后修改 Bot 默认会影响这段未开始对话。
+  2. **显式跟随 DSH 默认**：选「跟随 DSH 默认模型」后保存 `{ mode: 'default' }`；即使 Bot 默认指向别的模型，本会话也走 DSH 默认。提示「使用 Bot 默认」可清掉这个覆盖。
+  3. **自定义**：选择具体 provider / model / 推理等级后保存 `{ mode: 'custom', model }`；切换到其他模型会把该模型推理等级重置为模型默认。
+- **只影响当前对话**：修改会话模型不会修改 Bot 编辑里的默认模型，也不影响其他对话。切换未开始对话的 Bot 会清空本会话覆盖并展示新 Bot 默认；重选同一个 Bot 保持原覆盖。
+- **什么时候锁定**：首条消息发送成功（`sessionId` 非空）后触发器禁用，title 说明「对话已开始，模型已锁定；如需更换模型，请新建对话」。已开始的对话不能再改；对话已有历史消息时想换模型，请新建对话。
+- **目录异常**：模型目录加载中显示「正在读取模型目录…」；读取失败显示错误和「重试」；空目录时仍保留「跟随 DSH 默认模型」与「使用 Bot 默认」选项。若当前配置不在目录中，菜单会保留并标记当前配置，不会静默替换。
+
 ### 1.2 新对话
 
 - 点顶栏「新对话」（或对话 Drawer 里的「新对话」）。如果当前对话还是**未发送过消息、没有任务、没有待用附件**的空草稿，会直接复用它（清空 Bot 选择、标题归一为「新对话」）；否则新建一条空对话并设为当前。
@@ -31,7 +43,7 @@
 
 ### 1.3 切换与续聊
 
-- 点「对话」打开 Drawer →「进行中」，点对话行主体切换。切到已有 `sessionId` 的对话会恢复原 DSH 原生会话并继续发消息（Host 会重新装配当前 Bot 的 preset / 模型 / 绑定 Skill）；不会重新生成一份会话或丢失上下文。
+- 点「对话」打开 Drawer →「进行中」，点对话行主体切换。切到已有 `sessionId` 的对话会恢复原 DSH 原生会话并继续发消息（Host 会重新装配当前 Bot 的 preset、该会话有效模型 route 与绑定 Skill）；不会重新生成一份会话或丢失上下文。
 - 仅当原 DSH 会话恢复失败时，Host 才以同一个 Bot 新建一条会话继续，并保留这条对话原有的 creation、标题与附件记录；界面会继续在同一个对话卡片上展示。「在 DSH 中打开」打开的是 `conversation.sessionId` 当前指向的原生会话。
 - 已归档的对话不能直接打开（Host 拒绝）；先到「已归档」点点恢复，再切回「进行中」切换。
 - 在 composer 里按 `Enter` 发送、`Shift+Enter` 换行；输入法组合态下 Enter 不会误发送。
@@ -122,11 +134,11 @@
 - 「Bot」页列出所有 Bot：头像、名称、两行简介、模型摘要与编辑按钮。默认 seed 4 个 Bot：**大模型研究、云原生技术、AI 产品与创业、软件工程与架构**。
 - 「新建 Bot」/ 编辑打开 840px 浅纸弹窗，字段：**名称、简介、设定**（长期身份与工作方式，最多 4000 字）、**Agent**、**模型服务**、**模型**、**推理等级**、**Skill**（多选 checkbox）。保存后生效。
 - Agent 使用 DSH 的中文内置名称（标准模式 / 聊天模式 / PTC 模式 / 极简模式 / 创造模式）；自定义或已重命名的 preset 保留原名。当前只支持 DSH 执行环境。
-- **模型**：模型服务、模型与推理等级都来自 DSH `model.catalog`。首项「跟随 DSH 默认模型」（`model: null`）表示不覆盖；选了模型服务与模型后还可选模型默认推理等级或具体 effort。目录不可用时保留已保存配置为「当前配置」，可清回默认；切换模型会把推理等级重置为模型默认。凭据与模型目录在 DSH 管理，雕龙阁不保存密钥。
-- 这个 Bot 的模型与推理等级用于它的**整条对话**（聊天、任务书、执行）；执行中追加继续沿用。修改从之后新建或恢复的会话生效。Skill 创作 / 迭代 / A/B 使用 DSH 默认模型，不用 Bot 模型。
+- **默认模型**：模型服务、模型与推理等级都来自 DSH `model.catalog`。首项「跟随 DSH 默认模型」（`model: null`）表示不覆盖；选了模型服务与模型后还可选模型默认推理等级或具体 effort。目录不可用时保留已保存配置为「当前配置」，可清回默认；切换模型会把推理等级重置为模型默认。凭据与模型目录在 DSH 管理，雕龙阁不保存密钥。这里是 Bot 的**默认**模型；单个对话可在 composer 首条消息前覆盖（见 1.1.1）。
+- 默认模型与推理等级用于该 Bot 的对话（聊天、任务书、执行）；没有会话覆盖的对话跟随 Bot 当前默认，显式覆盖的对话固定自己的 route。执行中追加继续沿用原 route。修改 Bot 默认对新建或恢复时仍缺省跟随的会话生效；显式自定义 / 显式 DSH 默认的覆盖不会被 Bot 默认修改覆盖。Skill 创作 / 迭代 / A/B 使用 DSH 默认模型，不用 Bot 模型。
 - **Skill 绑定**：Bot 只使用 `role.skillIds` 里实际勾选的 stable Skill。默认 4 个 Bot 各绑 6 个方法 Skill；v0.19.1 新增的内置审稿 Skill「小红书发布合规与限流应对」默认不绑定，3 个格式 Skill 与 4 个生成 Skill 也需要你在 Bot 编辑里显式勾选才会生效（未绑定不挂载、不进 prompt）。
 - **删除 Bot**：同时满足「至少保留另一个 Bot」且「没有任何对话（含已归档）的 `botId` 引用它」才允许。仍被引用时 Host 拒绝并提示先在对话列表归档并删除这些对话。不要手工改数据库绕过。
-- 修改 Bot 的设定 / Skill / 模型不会回写旧会话的消息；新建或恢复会话时才按当前 Bot 配置重新装配。
+- 修改 Bot 的设定 / Skill / 模型不会回写旧会话的消息；新建或恢复会话时才按当前 Bot 配置与该会话有效模型 route 重新装配。已开始对话不能修改模型覆盖。
 
 ## 8. Skill 管理
 
@@ -143,17 +155,18 @@
 
 ## 9. 模型与执行环境
 
-- 模型目录、推理等级、Agent preset、凭据都由 DSH 提供；雕龙阁不存密钥、没有全局「配置」页。模型设置在 Bot 编辑弹窗里（v0.13.2–v0.18 的主 Bot 模型位已删除）。
+- 模型目录、推理等级、Agent preset、凭据都由 DSH 提供；雕龙阁不存密钥、没有全局「配置」页。Bot 默认模型在 Bot 编辑弹窗里（v0.13.2–v0.18 的主 Bot 模型位已删除）；会话级模型在 composer 上下文条里（v0.20.0，首条消息前可改）。
 - Bot 未选模型服务 → 每次启动 / 恢复会话时跟随 DSH 当前默认模型与默认推理等级；选了模型服务与模型但没选 effort → 由 DSH 按模型默认；显式选了 effort 才传该 effort。若 DSH 没有可用默认模型，启动会报 `MODEL_UNAVAILABLE`。
 - 只支持 DSH 执行环境；`Claude Code` / `Codex` 等跨执行环境派发未实现，`role.save` 传其他 environment 会拒绝。
-- 同一对话切换 / 恢复会话时，Host 会按**当前** Bot 的模型 / preset / 绑定 Skill 重新装配后续轮次（不会改写已经发生的消息）。
+- 会话有效模型按「`Conversation.modelOverride` 显式覆盖 → 否则 Bot 的 `role.model` → 否则 DSH 默认」解析；客户端展示、`conversation.chat` 新建 / 恢复 / 恢复失败重建与 `creation.execute` 都用同一规则。恢复或切换会话时按该有效 route、当前 Bot preset 与 stable Skills 重新装配后续轮次（不会改写已经发生的消息）。模型目录项带 provider / model / reasoningEffort；具体 effort 在模型菜单选。`conversation.model.set` 仅未开始草稿可写，已开始返回 `INVALID_STATE`。
 - Skill 创作 / 迭代 / A/B 统一用 DSH 默认模型与默认推理等级。
 
 ## 10. 数据、备份与重置
 
-- 业务数据默认在 `<studioRoot>/studio.db`：profile 模式下 `$DSH_PROFILE_DIR/data/creator-studio`，否则 `~/.dsh/creator-studio`。SQLite + Drizzle，WAL；`PRAGMA user_version = 4`；5 张表 `bots / skills / conversations / creations / pending_attachments`。
-- SQLite 结构是 **fresh-only 终态**：v0.19.x 只接受新库。旧 `user_version = 3`（v0.18.x 的 7 表库）及更早库、旧 `studio.json` / `memory.json` 都**不读取、不迁移**。升级前先备份旧 `studio.db*`（建议连同 `briefs/`、`sessions/` 一起整体备份），再以新库启动。首次打开会 seed：4 Bot / 14 Skill / 0 conversation / 0 creation；现有 v4 库加载时会补齐缺失的内置审稿 Skill。
-- `StudioData` 由 `StudioDatabase` 读写并用 Zod 校验，snapshot 是独立副本；`user_version !== 4` 会报「不支持的本地数据库版本」；不能在其他进程写入时手改 SQLite 二进制。
+- 业务数据默认在 `<studioRoot>/studio.db`：profile 模式下 `$DSH_PROFILE_DIR/data/creator-studio`，否则 `~/.dsh/creator-studio`。SQLite + Drizzle，WAL；`PRAGMA user_version = 5`；5 张表 `bots / skills / conversations / creations / pending_attachments`，`conversations` 增加可空 JSON 列 `model_override`。
+- **v4→v5 无损迁移**：v0.20.0 打开 v0.19.1 的 `user_version = 4` 库时，在事务中执行 `ALTER TABLE conversations ADD COLUMN model_override text` 并升级为 v5；5 张表与全部 Bot / Skill / 对话 / 创作 / 待用附件保留，旧对话缺省跟随 Bot 默认。升级前仍建议备份 `studio.db*`（建议连同 `briefs/`、`sessions/` 一起整体备份）。首次打开新库会 seed：4 Bot / 14 Skill / 0 conversation / 0 creation；现有 v4 库迁移后也会补齐缺失的内置审稿 Skill。
+- 旧 `user_version = 3`（v0.18.x 的 7 表库）及更早库、旧 `studio.json` / `memory.json` 都**不读取、不迁移**；仅 v4 与 v5 是受支持版本。旧库请先备份；若从 v3 及更早升级需要先用 v0.19.0 / v0.19.1 fresh 重建，再升级到 v0.20.0。
+- `StudioData` 由 `StudioDatabase` 读写并用 Zod 校验，snapshot 是独立副本；`user_version` 不在 4 / 5 会报「不支持的本地数据库版本」；不能在其他进程写入时手改 SQLite 二进制。
 - 任务书 Markdown：`<studioRoot>/briefs/<creationId>.md`（`# 标题` + 正文；`brief.submit` 与「开始创作」会写 / 重写）。
 - 原生会话工作目录：`<studioRoot>/sessions/<sessionId>/`；Skill 挂载目录 `.dsh/skills/`、Skill manifest `.creator-studio/skills.json`、交付清单 `.creator-studio/deliverables.json`、媒体产物在 `outputs/`。这些都不在 SQLite 里。
 - 附件二进制由 DSH 的 `attachments` 存储管理；Studio 只存名称 / 大小 / 引用。删除对话、清空待用附件、移除附件都不会删除 DSH 附件存储。
@@ -183,7 +196,11 @@
 
 **为什么 Skill 没有编辑器？** 产品约束：Skill 来源只有原生作者会话（Agent 通过 `creator_studio_skill_save` 保存完整文件夹）或上传 ZIP / 文件夹。Skill 页只读展示文件树和全文，发布 / 回滚由你点击。
 
-**升级后为什么是空库？** v0.19.x 是 fresh-only 的 `user_version = 4`，旧 v3（7 表）及更早库不读取、不迁移。请先备份旧 `studio.db*`，让新版重建并 seed：4 Bot / 14 Skill / 0 对话 / 0 创建。旧 `briefs/` / `sessions/` / DSH 会话仍在磁盘上但新库不引用。`v0.19.1` 对现有 v4 库不重建，只在内置 Skill 缺失时补入「小红书发布合规与限流应对」。
+**升级后数据还在吗？** 从 v0.19.1（v4）升级到 v0.20.0 时会自动无损迁移到 v5，数据全部保留；旧对话没有 `modelOverride`，继续跟随各自 Bot 当前默认。若从 v3 及更早升级，旧库仍不读取、不迁移，需要先备份旧 `studio.db*`，以 fresh 的 v0.19.0 / v0.19.1 重建（4 Bot / 14 Skill / 0 对话 / 0 创建）再升级；旧 `briefs/` / `sessions/` / DSH 会话仍在磁盘上但新库不引用。
+
+**为什么修改 Bot 默认模型没有影响我这段对话？** 如果在本对话首条消息前明确选择了模型（自定义或「跟随 DSH 默认模型」），该选择会保存在本对话并优先于 Bot 默认。打开模型菜单点「使用 Bot 默认」，或新建对话，即可恢复跟随 Bot 默认。对话开始后模型已锁定。
+
+**为什么模型 / Skill 没显示？** 先选择 Bot。模型触发器会在首条消息后禁用；Skill 显示的是 Bot 当前绑定，改了 Bot 绑定后回到创作页或刷新即可看到。模型目录失败时菜单仍可打开并重试。
 
 **为什么生成的图片没出现在任务卡？** 交付文件只有在已执行且已完成、且任务未归档时才索引；并且需要在 `creator_studio_execution_complete` 的 `deliverables` 里登记（或让旧任务目录被自动整理）。未完成不显示半成品；归档后不展示。文件本身仍在会话 `outputs/` 等目录。
 
@@ -191,8 +208,8 @@
 
 ## 12. 相关文档
 
-- [产品定位与边界](PRODUCT.md) — v0.19.1 Bot 直聊的数据对象、流程与边界
-- [实现说明](IMPLEMENTATION.md) — SQLite v4、24 个动作、7 个工具、同会话会话桥与 Skill 同步
-- [测试说明](TESTING.md) — 当前自动化结果、v0.19 测试范围、覆盖率与历史验证记录
+- [产品定位与边界](PRODUCT.md) — v0.20.0 Bot 直聊与会话模型的数据对象、流程与边界
+- [实现说明](IMPLEMENTATION.md) — SQLite v5 / v4→v5 迁移、25 个动作、7 个工具、同会话会话桥与 Skill 同步
+- [测试说明](TESTING.md) — 当前自动化结果、v0.20.0 测试范围、覆盖率与历史验证记录
 - [开发、验证与发布流程](DEVELOPMENT.md)
-- [设计规范](../DESIGN.md)、[组件与控件复用规范](COMPONENTS.md) 与 [页面验收记录](UI-ACCEPTANCE.md)（v0.19.1 Skill / Bot 影响页与 v0.19.0 全链路证据；旧证据为历史）
+- [设计规范](../DESIGN.md)、[组件与控件复用规范](COMPONENTS.md) 与 [页面验收记录](UI-ACCEPTANCE.md)（v0.20.0 composer 影响页；v0.19.1 与 v0.19.0 证据为历史）

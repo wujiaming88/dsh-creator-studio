@@ -134,6 +134,15 @@ export interface TextModelSelection {
   reasoningLabel?: string;
 }
 
+/**
+ * Conversation-level model route chosen before its first message.
+ * Absent means follow the Bot's saved default; `default` explicitly follows
+ * DSH's current default; `custom` pins one provider/model/reasoning choice.
+ */
+export type ConversationModelOverride =
+  | { mode: 'default' }
+  | { mode: 'custom'; model: TextModelSelection };
+
 export interface TokenUsage {
   inputTokens: number;
   outputTokens: number;
@@ -203,6 +212,8 @@ export interface Conversation {
   titleEdited: boolean;
   sessionId: string;
   agentPreset: string | null;
+  /** Optional per-conversation model override; absent follows the Bot default. */
+  modelOverride?: ConversationModelOverride;
   createdAt: string;
   updatedAt: string;
   lastActiveAt: string;

@@ -122,6 +122,12 @@ describe('创作与会话 schemas', () => {
     expect(conversationSchema.safeParse({ ...conversation, botId: null, sessionId: '' }).success).toBe(true);
     expect(conversationSchema.safeParse({ ...conversation, botId: null, sessionId: 's' }).success).toBe(true);
     expect(conversationSchema.safeParse({ ...conversation, title: '  ' }).success).toBe(false);
+    expect(conversationSchema.safeParse({ ...conversation, modelOverride: { mode: 'default' } }).success).toBe(true);
+    expect(conversationSchema.safeParse({
+      ...conversation, modelOverride: { mode: 'custom', model: textModelSelection },
+    }).success).toBe(true);
+    expect(conversationSchema.safeParse({ ...conversation, modelOverride: { mode: 'custom', model: null } }).success).toBe(false);
+    expect(conversationSchema.safeParse({ ...conversation, modelOverride: { mode: 'other' } }).success).toBe(false);
   });
 });
 

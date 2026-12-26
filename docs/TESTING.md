@@ -1,6 +1,51 @@
-# 测试与验证（v0.18.1）
+# 测试与验证（v0.19.0 · Bot 直聊）
 
-> 本文记录 v0.17.3 文件预览弹窗底部动作布局、v0.17.2 任务书 / 执行会话只使用 Bot 实际绑定的 Skill、v0.17.1 插件卸载 / 热重载关闭 Studio SQLite 连接、v0.17.0 主 Bot 执行中补充要求追加到同一执行会话、v0.16.0 Skill A/B 文件差异、v0.15.0 Bot Agent 中文表达 / 紧凑表单与 Skill 库布局、v0.14.0 主 Bot 多对话与生命周期、v0.13.8 图标减法（次级入口图标化与说明收敛）、v0.13.7 窄窗口滚动槽补偿对齐、v0.13.6 主对话任务面板 / composer 统一轨道、v0.13.5 原生 DSH 会话隔离、v0.13.4 主对话任务书预览与交付文件预览 / 下载、v0.13.3 消息分隔与按需 ask_user_question 弹窗、v0.13.2 composer 主 Bot 模型位、v0.13.1 composer 交互优化、v0.13.0 会话优先 UX 重设计、v0.12.1 空态 UX 修复、v0.12.0 唯一主 Bot 对话 composer、v0.11.0 合并创作入口与更早架构迁移基线的自动化门槛与真实 DSH 验收。真实窗口截图、逐页判定与未验证范围见 [docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [当前视觉基线 manifest](screenshots/v016-manifest.json)（v0.16.0 官方包；v0.17.0 无界面变更沿用）及 [v017 真实窗口行为证据](screenshots/v017-manifest.json)（2 张执行中追加 / 完成态截图）与 [v0173 图片预览弹窗证据](screenshots/v0173-manifest.json)（1 张，官方 v0.17.3）；v0.15.0 / v0.14.0 / v0.13.8 的证据保留在 `v015-manifest.json` / `v014-manifest.json` / `v0138-manifest.json`，更早证据保留在各自 `v013*-manifest.json` / `v012*-manifest.json`。**自动化或 jsdom 通过不等于页面完成**；旧原型的验证记录不再作为当前证据。
+> **当前（v0.19.0）**：本版完整替换为 Bot 直聊，并收敛为 fresh-only 的 SQLite `user_version = 4`（5 张表）与 7 个 Host 工具。**自动化与静态验证已通过；v0.19.0 的真实窗口验收和截图尚未进行**（没有 v0.19 截图 / manifest / 官方包哈希；`docs/screenshots/` 中的旧证据全部是历史）。
+>
+> **下面的 v0.18.1 及更早章节是「历史验证记录（≤v0.18）」**，其中 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台、旧哈希 / 截图 / 发布日期等均是当时事实，不代表 v0.19.0，也不再作为当前验证依据。历史事实与哈希不改写。
+
+## v0.19.0 Bot 直聊（2026-12-26）
+
+### 变更范围
+
+- **产品模型**：一个对话固定一个 Bot；composer 必选原生 Bot 选择器，未选不能发送，首条消息建立 DSH session 后 Bot 锁定；聊天 / 任务书 / 确认后执行 / 完成 / 继续修改都在同一条 DSH 原生会话。删除主 Bot / 子 Bot、主 Bot 总控、工作台 Drawer、主 Bot 模型位、主 Bot 授权卡 / 审批卡 / 任务 job、平台与双重任务书 / 执行会话模型。
+- **数据**：`STUDIO_SCHEMA_VERSION = 4`，5 张表 `bots / skills / conversations / creations / pending_attachments`；`creations.conversation_id UNIQUE`；fresh-only（v3 / v2 及更早库不读取、不迁移）；`StudioData` 移除 `mainBot` / `mainConversations` / `activeMainConversationId` / `creationDraft` / jobs / approvals / channels；新增 `conversations` + `activeConversationId`；`pendingAttachments` 按 `conversationId` 隔离。
+- **动作 / 工具**：24 个 action，新增 `conversation.create / select / bot.set / chat / rename / archive / restore / delete`，删除 `main.*`、`creation.start`、`creation.draft.save`、`attachment.list` / `attachment.get` 等旧动作；Host 工具恰好 7 个：`creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_skill_save` + 4 个媒体工具；只在 own Agent scope 注册；`main-tools.ts`、`pages-main.tsx`、`main-chat.ts` 删除。
+- **UI**：创作页全宽全高；顶栏「创作 · Bot」+「新对话 / 对话 / 在 DSH 中打开」；composer 必选 Bot 选择器与锁定；`BotQuestionDialog`；任务书预览 / 审阅「开始创作」；任务与交付卡与 artifact 预览（图片 / 文本 / Markdown 下载）；对话 Drawer 的进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 链接。没有旧工作台 / 主 Bot 模型位 / 主 Bot 问句组件名。
+- **Skill 同步**：新建或恢复持久 Bot 会话时 `syncBotSkills` 用 `.creator-studio/skills.json` manifest signature 对账 Bot 的 stable Skill；无变化 no-op；绑定变更清理旧目录并重建；只使用 `role.skillIds` 的 stable 版本。
+- **测试结构**：删除旧主 Bot / 平台 / 草稿相关测试；新增 / 重写 `test/conversations.test.ts`（15）、`test/client-create-chat.test.tsx`（27）、`test/client-chat-messages.test.ts`（2）、`test/client-artifacts-entry.test.ts`（2）、`test/client-resilience.test.tsx`（9），并更新 `test/action-schemas.test.ts`、`test/agent-session.test.ts`、`test/agent-tools.test.ts`、`test/client-app.test.tsx`、`test/schemas.test.ts`、`test/server.test.ts`、`test/session-prompt.test.ts`、`test/skill-mount.test.ts`、`test/studio-db.test.ts`、`test/studio.test.ts`、`test/lifecycle.test.ts`、`test/host-plugin.test.ts`、`test/media-tools.test.ts`、`test/client-roles.test.tsx`、`test/client-skills.test.tsx`、`test/client-api*` 等。新增 `test/design-contract.test.ts` 锁定 v0.19 版本、Bot 直聊文案、v4 五表、工具 / 动作面、UI 结构与旧专页删除。
+
+### 自动化与静态验证（已通过）
+
+以下为 2026-12-26 19:11 的 `pnpm verify` 完整实测（exit 0，含设计契约测试与最终源码）：
+
+- `pnpm test:coverage`（`pnpm verify` 内跑）：**38 test files / 346 tests 全部通过**（含 `test/design-contract.test.ts` 6 用例），覆盖率 **statements 96.88% / branches 90.05% / functions 98.20% / lines 98.69%**。门槛未放宽：lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%（`vitest.config.ts`）。
+- `pnpm typecheck`：通过（`tsc --noEmit` 无输出）。
+- `pnpm build`：通过（dist/index.js + dist/client.js；构建产物以工作区当前 `dist/` 为准，本文件不记哈希）。
+- `pnpm eval:promptfoo`：**6/6 passed，44 assertions**；provider 为离线确定性 oracle，无网络 / 无付费模型。
+- `pnpm bench`：**8 个操作全部 latency budget 通过**（snapshot.read、role.save、skill.agentSave、conversation.chat.start、brief.submit、creation.execute、skill.compare、snapshot.read.large；本地测量，不是跨机器 SLA）。
+- `pnpm design:check` / `test/design-contract.test.ts`：**6 个用例通过（6/6）**（版本 / Bot 直聊 / v4 五表 / 7 工具与 24 动作 / UI 约束 / 旧专页删除），并包含在 38 files / 346 tests 的覆盖率全量运行中。
+
+### v0.19 新测试范围（行为）
+
+- **`test/conversations.test.ts`（15）**：未选 Bot 拒绝发送、空 placeholder 与 picker 同步；首条消息创建一个 session 与一个 creation、只清发送过的附件；续聊复用同一 session、未发送附件不进入 creation；恢复失败用新 session 继续并保留 creation / 标题；followup 失败不改对话；文本 / 附件 id 校验。任务书可重复保存，确认后 `creation.execute` 走同一 session，执行后 `brief.submit` 与再次 execute 拒绝；完成工具幂等，完成后仍可 followup 并归档；恢复失败时执行 prompt 作为新 session 首条消息。重命名、归档保护（待确认 / 执行中）、恢复不改 Bot、未归档已启动对话不可删除、已归档删除只清该对话 creation / 附件与 pendingAttachments 且不动 DSH。
+- **`test/client-create-chat.test.tsx`（27）**：空态与 Bot picker（不选不能发、首条后锁定、切 Bot 的拒绝）；保留 DSH 会话的消息渲染 / 运行状态 / 刷新不循环；任务书保存 → 待确认 → 预览 / 审阅 → 「开始创作」→ 执行中 / 已完成 → 交付文件预览 / 下载；待回答 `BotQuestionDialog`（当前 Bot 名、单选 / 多选 / 自定义 / 跳过 / 迟到与失败）；artifact 预览与瞬时状态 / 失败重试 / 无越权。
+- **`test/client-chat-messages.test.ts`（2）**：DSH 事件投影只保留可见 user / assistant 文本与附件，过滤 `creator-studio` 内部 source、系统 / 通知、畸形事件；附件名回退。
+- **`test/client-artifacts-entry.test.ts`（2）**：artifact URL 对中文 / 嵌套路径的编码；客户端 bundle 入口只用宿主 React 并暴露原 inject。
+- **`test/skill-mount.test.ts`（8）**：manifest signature no-op、绑定变更清理旧目录并重建、无绑定时清理、路径边界与回退。
+- **`test/studio-db.test.ts`（4） / `test/schemas.test.ts`（27） / `test/action-schemas.test.ts`（4）**：v4 fresh-only、拒绝 v3 及旧库、五表 / 唯一 conversationId、snapshot 无旧字段、`mainConversation` 等旧形态拒绝、24 个 action 形状、conversation / creation 归属与 active 未归档。
+- **`test/host-plugin.test.ts` / `test/agent-tools.test.ts` / `test/agent-session.test.ts` / `test/session-prompt.test.ts` / `test/media-tools.test.ts`**：7 工具面、只在 own scope 注册；Bot 直聊 prompt / 执行 prompt 不出现主控 / 派发 / 审批；`source.kind='creator-studio'`；恢复会话的技能同步与模型路由；4 媒体工具 20 用例。
+- **`test/client-app.test.tsx` / `test/client-roles.test.tsx` / `test/client-skills.test.tsx` / `test/client-ui-kit.test.tsx` / `test/ui-kit-contract.test.ts`**：三项导航、Bot 编辑模型 / Skill、Skill 库搜索 / 分类 / A/B、UI kit 变体与页面不绕过 kit。
+
+### 本轮未完成 / 未验证
+
+- **v0.19.0 真实窗口验收、真实截图、manifest、官方包证据、真实模型端到端对话 / 执行 / 媒体调用都没有做**；不要宣称真实窗口通过。下一次真实窗口验收至少覆盖：空态 + 未选 Bot 提示、选 Bot 首条发送与锁定、切对话 / 新对话 / 重命名 / 归档 / 恢复 / 删除确认、待回答问题弹窗、任务书预览 / 审阅 / 开始创作、执行中 / 完成 / 交付预览下载、归档保护与错误态。
+- 未重跑真实多模型 / 推理等级路由、真实附件多模态、媒体上游生成、MemOS 联动；`pnpm verify` 的分项（typecheck / build / coverage / design contract / Promptfoo / bench）均有通过记录，但未作为单条 `pnpm verify` 命令在同一时刻记录。真实窗口验收仍待做。
+- 继续沿用既有边界：窄屏 / 深色 / 英文 / 读屏全流程未手测；没有成本账本 / 跨机器 SLA；不修改 `vitest.config.ts` 门槛。
+
+## 历史验证记录（≤v0.18，仅存档，不再作为当前依据）
+
+> 以下 v0.18.1 及更早章节保留当时的事实（主 Bot / 平台 / 工作台 / `user_version = 3` / 47 files / 518 tests、旧截图 / 哈希 / 发布日期等）。它们**不代表 v0.19.0**；v0.19.0 已删除对应代码、动作、工具与表格，旧手动验证截图仅是历史记录。旧 manifest / 哈希 / 日期事实未改动。
 
 ## v0.18.1 清理插件元数据中残留的 Platform 描述（2026-12-25）
 
@@ -145,7 +190,7 @@
 
 ## v0.13.3 消息分隔与按需选择弹窗（2026-12-21，历史）
 
-- **改动范围：** ① 主 Bot 对话消息分隔：`.cs-chatStream` 间距 28px、`.cs-chatMsg` gap 8px；每条消息新增 `.cs-chatMeta` 角色头（助手 26px 浅品牌圆底 `sparkle` `.cs-chatAvatar` +「主 Bot」，用户右对齐「你」），助手 `.cs-chatBubble` 改为浅纸卡（padding 17px 20px 19px、1px 发丝边、4px 16px 16px 16px 圆角、`--cs-shadow-soft`、width 100%），用户气泡保持靠右浅品牌底；连续多条助手回复各自是独立 article / 角色头 / 卡片。② composer 去掉固定 Bot 原生 select 与平台 MultiSelect（含「不限平台」「由主 Bot 选择」）以及 `【本次指定】` 拼接；发送 `main.chat` 只传用户原始输入（trim）与待用附件，清空按钮只清文本 / 附件；旧草稿只驱动 idea，不再恢复 role / channel；reuse 同理。③ 新增 `useMainPendingQuestion` / `MainQuestionDialog`：读取 `ctx.uiSession.pendingInteractions` 中主 Bot 的 `PendingQuestion`（only kind `question`），用 Radix `Modal` 展示「主 Bot 想确认一下」，支持多问题、单选 radio、多选 checkbox、选项 label / description、自定义 TextInput；未答完提交禁用，footer「跳过」或关闭 X / Esc / 遮罩时提交空选择；`channel: 'none'` 时给连接提示并禁用；answer 失败显示 `InlineError` 可重试；成功后本地隐藏；store 更新替换 question 或 `closed:true` 时隐藏；其他 session / `plan-review` 不显示。`PendingQuestion.answer({answers})` 是唯一提交通道；未新增 Host 工具。④ `factory.tsx` 的 `inject` 加 `uiSession` 并向创作页传 `dshClient`；bootstrap 断言同步。⑤ `session-prompt.ts` / `main-tools.ts` 改为按意图直派，缺关键选择时才用 `ask_user_question`（Bot 单选、平台 `multi_select:true`、只问缺项、推荐第一、真实名称、跳过继续），不是每条消息都问。Promptfoo golden + assertions 同步。⑥ 新增 [MULTI-TASK.md](MULTI-TASK.md) 讨论稿（未实施多任务重构）。
+- **改动范围：** ① 主 Bot 对话消息分隔：`.cs-chatStream` 间距 28px、`.cs-chatMsg` gap 8px；每条消息新增 `.cs-chatMeta` 角色头（助手 26px 浅品牌圆底 `sparkle` `.cs-chatAvatar` +「主 Bot」，用户右对齐「你」），助手 `.cs-chatBubble` 改为浅纸卡（padding 17px 20px 19px、1px 发丝边、4px 16px 16px 16px 圆角、`--cs-shadow-soft`、width 100%），用户气泡保持靠右浅品牌底；连续多条助手回复各自是独立 article / 角色头 / 卡片。② composer 去掉固定 Bot 原生 select 与平台 MultiSelect（含「不限平台」「由主 Bot 选择」）以及 `【本次指定】` 拼接；发送 `main.chat` 只传用户原始输入（trim）与待用附件，清空按钮只清文本 / 附件；旧草稿只驱动 idea，不再恢复 role / channel；reuse 同理。③ 新增 `useMainPendingQuestion` / `MainQuestionDialog`：读取 `ctx.uiSession.pendingInteractions` 中主 Bot 的 `PendingQuestion`（only kind `question`），用 Radix `Modal` 展示「主 Bot 想确认一下」，支持多问题、单选 radio、多选 checkbox、选项 label / description、自定义 TextInput；未答完提交禁用，footer「跳过」或关闭 X / Esc / 遮罩时提交空选择；`channel: 'none'` 时给连接提示并禁用；answer 失败显示 `InlineError` 可重试；成功后本地隐藏；store 更新替换 question 或 `closed:true` 时隐藏；其他 session / `plan-review` 不显示。`PendingQuestion.answer({answers})` 是唯一提交通道；未新增 Host 工具。④ `factory.tsx` 的 `inject` 加 `uiSession` 并向创作页传 `dshClient`；bootstrap 断言同步。⑤ `session-prompt.ts` / `main-tools.ts` 改为按意图直派，缺关键选择时才用 `ask_user_question`（Bot 单选、平台 `multi_select:true`、只问缺项、推荐第一、真实名称、跳过继续），不是每条消息都问。Promptfoo golden + assertions 同步。⑥ 新增 `MULTI-TASK.md` 讨论稿（已随 v0.19.0 删除，未实施多任务重构）。
 - **新增 / 更新的自动化：** 新增 `test/client-create-ask.test.tsx` 7 tests：单选 Bot + 多选平台提交与隐藏；自定义回答覆盖 / 补充及无 options / 无 header 的问题；多选取消后提交禁用；跳过 / 关闭 X / `channel:'rpc'` 提交空选择；`channel:'none'` 连接提示与禁用、切回可提交、answer reject 显示错误可重试；忽略 plan-review、store 更新新 question、closed 隐藏；其他 session / 无 session id 不显示。`test/client-main-chat.test.tsx` 新增连续 Bot 回复各自独立 article、角色头与头像可见、用户「你」可见的断言；`test/client-create.test.tsx` / `client-app` / `client-resilience` 改为断言无 select / `指定 Bot（可选）` / `指定平台（可选）` / 由主 Bot 选择 / 不限平台，发送原始消息，清空与 reuse 只处理文本 / 附件；Enter / Shift+Enter 保留；`client-bootstrap` 两处 inject 期望加 `uiSession`；`design-contract` 升 v0.13.3、requiredRuntimeClasses 加 `.cs-chatMeta` / `.cs-chatAvatar` / `.cs-chatAuthor` 与 `.cs-ask*`，业务文案断言改为「主 Bot 想确认一下」「提交选择」且不再含「指定 Bot（可选）」。Promptfoo `scripts/eval-promptfoo.ts` 加 `ask_user_question`、`不是每条消息都需要提问`、`multi_select: true` 断言。
 - **实测结果（`pnpm verify`，exit 0，2026-12-21 15:58–15:59，已含 v0.13.3 设计契约与官方截图 manifest）：** **43 test files / 452 tests 全部通过**。覆盖率 Statements **96.96%** / Branches **90.22%** / Functions **97.79%** / Lines **98.73%**（门槛 95/90/95/98，未放宽；`pages-create.tsx` lines 100% / branches 87.13%）。Promptfoo 15/15 cases、**64 assertions** passed（确定性 oracle，无网络、无 API key）。bench 9 个操作 p95 全部在预算内：snapshot.read 0.07 / role.save 3.16 / channel.save 3.98 / skill.agentSave 6.09 / creation.start 6.71 / brief.submit 7.36 / creation.execute 7.25 / skill.compare 7.21 / snapshot.read.large 0.39 ms。
 - **设计契约：** `test/design-contract.test.ts` 更新到 v0.13.3：package / DESIGN version 0.13.3；requiredRuntimeClasses 新增 `.cs-chatMeta` / `.cs-chatAvatar` / `.cs-chatAuthor` / `.cs-askList` / `.cs-askItem` / `.cs-askMeta` / `.cs-askHeader` / `.cs-askMode` / `.cs-askQuestion` / `.cs-askOptions` / `.cs-askOption` / `.cs-askCheck` / `.cs-askOptionText` / `.cs-askOptionLabel` / `.cs-askOptionDesc` / `.cs-askCustomLabel`；`v0133-manifest.json` 5 张截图逐图校验 2453×1459 尺寸、SHA-256 与 reviewed；保留 `v0132` 等全部历史 manifest 与文件集合校验。`pnpm design:check` 5/5 通过。

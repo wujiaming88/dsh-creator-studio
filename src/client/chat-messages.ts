@@ -1,19 +1,19 @@
-/** Pure helpers that project DSH main-session events into the 雕龙阁 conversation view. */
+/** Pure helpers that project DSH conversation events into the 雕龙阁 view. */
 
-export interface MainChatAttachmentView {
+export interface ChatAttachmentView {
   name: string;
   kind: 'image' | 'file';
 }
 
-export interface MainChatMessage {
+export interface ChatMessage {
   key: string;
   role: 'user' | 'assistant';
   /** Plain text blocks only; reasoning and tool calls stay in the native DSH session. */
   text: string;
-  attachments: MainChatAttachmentView[];
+  attachments: ChatAttachmentView[];
 }
 
-const INTERNAL_PROMPT_PREFIXES = ['[雕龙阁主 Bot 启动]', '[雕龙阁任务事件]'];
+const INTERNAL_PROMPT_PREFIXES = ['[用户已确认任务书，开始执行]'];
 const VISIBLE_USER_SOURCES = new Set(['user', 'creator-studio']);
 
 function record(value: unknown): Record<string, any> {
@@ -32,8 +32,8 @@ function textFromBlocks(blocks: unknown): string {
     .trim();
 }
 
-function attachmentsFromBlocks(blocks: unknown): MainChatAttachmentView[] {
-  const attachments: MainChatAttachmentView[] = [];
+function attachmentsFromBlocks(blocks: unknown): ChatAttachmentView[] {
+  const attachments: ChatAttachmentView[] = [];
   for (const block of contentBlocks(blocks)) {
     const item = record(block);
     if (item.type !== 'image' && item.type !== 'file') continue;
@@ -50,8 +50,8 @@ function attachmentsFromBlocks(blocks: unknown): MainChatAttachmentView[] {
  * Keep only visible conversation messages. Host notices, the injected first
  * greeting and MemOS context are model-facing messages, not user bubbles.
  */
-export function mainChatMessages(entries: readonly unknown[]): MainChatMessage[] {
-  const messages: MainChatMessage[] = [];
+export function chatMessages(entries: readonly unknown[]): ChatMessage[] {
+  const messages: ChatMessage[] = [];
   for (const entry of entries) {
     const item = record(entry);
     if (item.type !== 'event') continue;
@@ -82,19 +82,4 @@ export function mainChatMessages(entries: readonly unknown[]): MainChatMessage[]
     }
   }
   return messages;
-}
-
-/**
- * Make the composer's optional Bot choice explicit in the durable
- * user message so the main Bot can obey them without another UI state store.
- */
-export function buildMainComposerMessage(
-  rawText: string,
-  options: { roleName?: string | null } = {},
-): string {
-  const text = rawText.trim();
-  const parts: string[] = [];
-  if (options.roleName?.trim()) parts.push(`Bot：${options.roleName.trim()}`);
-  if (!parts.length) return text;
-  return `【本次指定】${parts.join('；')}\n\n${text}`;
 }

@@ -15,10 +15,10 @@ export function createExecutionCompleteTool(engine: Pick<StudioEngine, 'dispatch
   return {
     name: EXECUTION_COMPLETE_TOOL_NAME,
     description: [
-      '把当前雕龙阁执行会话标记为「已完成」。',
-      '只有当当前会话是雕龙阁启动的执行会话，并且任务书要求的全部交付物都已完成、自检通过时才调用；还在生成、只完成一部分、或仍等待用户确认时不要调用。',
+      '把当前雕龙阁 Bot 对话里的创作任务标记为「已完成」。',
+      '只有当同一条对话已经由用户确认任务书并进入执行，任务书要求的全部交付物都已完成、自检通过时才调用；还在生成、只完成一部分、或仍等待用户确认时不要调用。',
       '调用时用 deliverables 登记用户真正需要下载的交付文件：传相对当前执行会话工作目录的路径数组（如 "笔记定稿.md"、"images/01-cover.png"），按用户最需要先看的顺序排列。不要登记 .work、.dsh、node_modules、依赖、脚本、临时文件或过程日志；只登记实际存在、已核对、可用于交付的文件。',
-      '登记后主 Bot 对话会直接展示预览 / 下载入口。调用不代表交付物自动合格：调用前确认交付物可访问、关键内容已核对。重复调用是幂等的，重复传入清单会更新登记。',
+      '登记后当前对话会直接展示预览 / 下载入口。调用不代表交付物自动合格：调用前确认交付物可访问、关键内容已核对。重复调用是幂等的，重复传入清单会更新登记。',
     ].join(''),
     parameters: {
       type: 'object',
@@ -49,7 +49,7 @@ export function createExecutionCompleteTool(engine: Pick<StudioEngine, 'dispatch
         type: 'text',
         text: value.alreadyCompleted
           ? `创作《${value.title}》此前已标记完成（${value.completedAt}）。当前登记 ${value.deliverableCount ?? 0} 个交付文件；请向用户简要说明当前交付物状态。`
-          : `已将创作《${value.title}》标记为完成，并登记 ${value.deliverableCount ?? 0} 个交付文件。主 Bot 对话会直接展示可预览 / 下载的交付文件；请向用户简要汇报实际交付物与仍未解决的问题。`,
+          : `已将创作《${value.title}》标记为完成，并登记 ${value.deliverableCount ?? 0} 个交付文件。当前对话会直接展示可预览 / 下载的交付文件；请向用户简要汇报实际交付物与仍未解决的问题。`,
       }],
     },
     host: 'independent',

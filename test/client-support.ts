@@ -1,4 +1,4 @@
-import type { CreationRecord, MainConversation, StudioData, TaskBrief } from '../src/shared/types';
+import type { Conversation, CreationRecord, StudioData, TaskBrief } from '../src/shared/types';
 import { createSeedData } from '../src/host/seed';
 import { TEST_TEXT_MODEL } from './deterministic-model';
 
@@ -34,14 +34,14 @@ export function uiSnapshot(): StudioData {
   return data;
 }
 
-export function uiMainConversation(overrides: Partial<MainConversation> = {}): MainConversation {
+export function uiConversation(overrides: Partial<Conversation> = {}): Conversation {
   return {
     id: 'conversation-1',
+    botId: 'role-llm-research',
     title: '之前的创作对话',
     titleEdited: false,
     sessionId: 'main-session',
     agentPreset: null,
-    model: null,
     createdAt: UI_NOW,
     updatedAt: UI_NOW,
     lastActiveAt: UI_NOW,
@@ -49,11 +49,11 @@ export function uiMainConversation(overrides: Partial<MainConversation> = {}): M
   };
 }
 
-/** Install one active main conversation into a client snapshot for tests. */
-export function setUiMainConversation(data: StudioData, overrides: Partial<MainConversation> = {}): MainConversation {
-  const conversation = uiMainConversation(overrides);
-  data.mainConversations = [conversation];
-  data.activeMainConversationId = conversation.id;
+/** Install one active Bot conversation into a client snapshot for tests. */
+export function setUiConversation(data: StudioData, overrides: Partial<Conversation> = {}): Conversation {
+  const conversation = uiConversation(overrides);
+  data.conversations = [conversation];
+  data.activeConversationId = conversation.id;
   return conversation;
 }
 
@@ -74,12 +74,11 @@ export function addCreation(
   const { index: _index, ...fields } = overrides;
   const creation: CreationRecord = {
     id: `creation_${index}`,
+    conversationId: data.conversations[0]?.id ?? 'conversation-1',
     idea: '想写一篇关于上下文工程的文章，面向工程团队。',
     roleId: 'role-llm-research',
     roleName: '大模型研究',
     attachments: [],
-    briefSessionId: `brief-session-${index}`,
-    briefAgentPreset: 'writer',
     brief: null,
     createdAt: UI_NOW,
     updatedAt: UI_NOW,

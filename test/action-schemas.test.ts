@@ -23,7 +23,7 @@ describe('Zod action payload boundary', () => {
   it('has a schema for every StudioEngine action and only removes memory actions', async () => {
     const source = await readFile(new URL('../src/host/studio.ts', import.meta.url), 'utf8');
     const cases = [...source.matchAll(/^      case '([^']+)':$/gm)].map(match => match[1]);
-    expect(cases.length).toBeGreaterThan(35);
+    expect(cases.length).toBeGreaterThanOrEqual(20);
     expect(new Set(Object.keys(actionPayloadSchemas))).toEqual(new Set(cases));
     expect(Object.keys(actionPayloadSchemas).some(type => type.startsWith('memory.'))).toBe(false);
     expect(actionPayloadSchemas).not.toHaveProperty('channel.save');
@@ -36,8 +36,8 @@ describe('Zod action payload boundary', () => {
     await expect(dispatch(f.engine, 'role.save', { roleId: 42 })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('操作参数格式不正确') });
     await expect(dispatch(f.engine, 'role.save', { roleId: 'role-ai-product', model: { provider: 'p', model: 'm', label: 'M', reasoningEffort: 9 } })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(dispatch(f.engine, 'role.save', { roleId: 'role-ai-product', skillIds: 'not-an-array' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(dispatch(f.engine, 'main.approval.decide', { approvalId: 123, approved: 'yes' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(dispatch(f.engine, 'creation.attachment.add', { data: 42 })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(dispatch(f.engine, 'conversation.chat', { text: 42 })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(dispatch(f.engine, 'attachment.add', { data: 42 })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     const after = await f.engine.snapshot();
     expect(after.roles).toEqual(before.roles);
     expect(after.creations).toEqual(before.creations);
@@ -53,8 +53,9 @@ describe('Zod action payload boundary', () => {
     expect(saved.result).toMatchObject({ roleId: 'role-ai-product' });
     const cleared = await dispatch(f.engine, 'role.save', { roleId: 'role-ai-product', model: null });
     expect(cleared.snapshot.roles.find(role => role.id === 'role-ai-product')?.model).toBeNull();
-    const draft = await dispatch(f.engine, 'creation.draft.save', { idea: '新想法', roleId: null });
-    expect(draft.snapshot.creationDraft).toMatchObject({ idea: '新想法', roleId: null });
+    await dispatch(f.engine, 'conversation.create', {});
+    const chosen = await dispatch(f.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    expect(chosen.snapshot.conversations[0]).toMatchObject({ botId: 'role-llm-research', sessionId: '' });
   });
 
   it('retains domain validation messages after the shape layer accepts a payload', async () => {

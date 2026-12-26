@@ -79,11 +79,12 @@ describe('Skill authoring save tool', () => {
 
 describe('task-brief save tool', () => {
   async function start(f: StudioFixture) {
+    await f.engine.dispatch({ type: 'conversation.create', payload: {} });
     const response = await f.engine.dispatch({
-      type: 'creation.start',
-      payload: { idea: '想写一篇上下文工程的文章。', roleId: 'role-llm-research' },
+      type: 'conversation.chat',
+      payload: { text: '想写一篇上下文工程的文章。', botId: 'role-llm-research' },
     });
-    return response.result as { creationId: string; sessionId: string };
+    return response.result as { creationId: string; sessionId: string; conversationId: string };
   }
 
   it('declares a strict schema and resolves the brief session from the calling agent', async () => {
@@ -93,7 +94,7 @@ describe('task-brief save tool', () => {
     expect(tool.description).toContain('任务书');
     expect(tool.parameters).toMatchObject({ type: 'object', required: ['title', 'content'], additionalProperties: false });
     expect(tool.output.schema).toMatchObject({ required: ['creationId', 'title'], additionalProperties: false });
-    expect(tool.output.render({}, { creationId: 'c', title: '标题' })[0].text).toContain('回雕龙阁确认或修改');
+    expect(tool.output.render({}, { creationId: 'c', title: '标题' })[0].text).toContain('在当前对话的任务卡里确认或修改');
     expect(tool.isConcurrencySafe({})).toBe(false);
     const started = await start(f);
     const saved = await tool.execute({ title: '上下文工程不是塞更多材料', content: '# 任务书\n\n## 目标\n写清楚取舍。' }, { agent: { session: { id: started.sessionId } } });
@@ -118,18 +119,19 @@ describe('task-brief save tool', () => {
 
 describe('execution completion tool', () => {
   async function startExecution(f: StudioFixture) {
+    await f.engine.dispatch({ type: 'conversation.create', payload: {} });
     const started = await f.engine.dispatch({
-      type: 'creation.start',
-      payload: { idea: '想写一篇上下文工程的文章。', roleId: 'role-llm-research' },
+      type: 'conversation.chat',
+      payload: { text: '想写一篇上下文工程的文章。', botId: 'role-llm-research' },
     });
-    const briefSessionId = (started.result as { sessionId: string; creationId: string }).sessionId;
+    const sessionId = (started.result as { sessionId: string }).sessionId;
     const creationId = (started.result as { creationId: string }).creationId;
-    await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: briefSessionId, title: '任务书标题', content: '任务书正文' } });
-    const executed = await f.engine.dispatch({
+    await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId, title: '任务书标题', content: '任务书正文' } });
+    await f.engine.dispatch({
       type: 'creation.execute',
       payload: { creationId, title: '任务书标题', content: '任务书正文' },
     });
-    return { creationId, sessionId: (executed.result as { sessionId: string }).sessionId };
+    return { creationId, sessionId };
   }
 
   it('declares a strict tool and reports completion idempotently through the calling session', async () => {
@@ -201,7 +203,7 @@ describe('execution completion tool', () => {
     expect(record.completedAt).toBeUndefined();
   });
 
-  it('rejects malformed arguments, missing sessions, non-execution sessions and archived creations', async () => {
+  it('rejects malformed arguments, missing sessions, unconfirmed sessions and archived conversations', async () => {
     const f = await fixture();
     const tool = createExecutionCompleteTool(f.engine);
     const { creationId, sessionId } = await startExecution(f);
@@ -209,16 +211,26 @@ describe('execution completion tool', () => {
     await expect(tool.execute([], { agent: { session: { id: sessionId } } })).rejects.toThrow('需要一个对象参数');
     await expect(tool.execute({}, {})).rejects.toThrow('无法识别当前 DSH 会话');
     await expect(tool.execute({}, { agent: { id: 'unknown' } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    // A brief session is not an execution session.
-    const started = await f.engine.dispatch({
-      type: 'creation.start',
-      payload: { idea: '另一个创作', roleId: 'role-llm-research' },
+    // A conversation whose brief has not been confirmed is not in execution.
+    const second = await f.engine.dispatch({ type: 'conversation.create', payload: {} });
+    const secondConversationId = (second.result as { conversationId: string }).conversationId;
+    const unconfirmed = await f.engine.dispatch({
+      type: 'conversation.chat',
+      payload: { text: '另一个创作', botId: 'role-llm-research' },
     });
-    const briefSessionId = (started.result as { sessionId: string }).sessionId;
-    await expect(tool.execute({}, { agent: { session: { id: briefSessionId } } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const unconfirmedSession = (unconfirmed.result as { sessionId: string }).sessionId;
+    await expect(tool.execute({}, { agent: { session: { id: unconfirmedSession } } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await f.engine.dispatch({
+      type: 'brief.submit',
+      payload: { sessionId: unconfirmedSession, title: '尚未确认的任务书', content: '尚未确认的正文' },
+    });
+    await expect(f.engine.dispatch({ type: 'conversation.archive', payload: { conversationId: secondConversationId } }))
+      .rejects.toMatchObject({ code: 'INVALID_STATE' });
 
-    await f.engine.dispatch({ type: 'creation.archive', payload: { creationId } });
-    await expect(tool.execute({}, { agent: { session: { id: sessionId } } })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await tool.execute({}, { agent: { session: { id: sessionId } } });
+    const firstConversation = (await f.engine.snapshot()).conversations.find(item => item.sessionId === sessionId)!;
+    await f.engine.dispatch({ type: 'conversation.archive', payload: { conversationId: firstConversation.id } });
+    await expect(tool.execute({}, { agent: { session: { id: sessionId } } })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('writes confirmed Markdown briefs on submit and execution and injects the current file path/skills', async () => {
@@ -226,23 +238,24 @@ describe('execution completion tool', () => {
     const { creationId, sessionId } = await startExecution(f);
     const file = path.join(f.dir, 'briefs', `${creationId}.md`);
     expect(await readFile(file, 'utf8')).toBe('# 任务书标题\n\n任务书正文\n');
-    const launch = f.sessions.executionLaunches[0];
-    expect(launch.briefFile).toBe(file);
     const boundSkillIds = [
       'skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice',
       'skill-review-gate', 'skill-cover-brief', 'skill-video-outline',
     ];
-    expect(launch.skills.map(skill => skill.id)).toEqual(boundSkillIds);
     expect(sessionId).toBeTruthy();
-    const briefLaunch = f.sessions.briefLaunches[0];
-    expect(briefLaunch.skills.map(skill => skill.id)).toEqual(boundSkillIds);
+    const launch = f.sessions.conversationLaunches[0];
+    expect(launch.skills.map(skill => skill.id)).toEqual(boundSkillIds);
     expect(launch.skills.some(skill => skill.id.includes('generation'))).toBe(false);
-    expect(briefLaunch.skills.some(skill => skill.id.includes('generation'))).toBe(false);
+    const executionFollowup = f.sessions.followups.at(-1)!;
+    expect(executionFollowup.sessionId).toBe(sessionId);
+    expect(executionFollowup.text).toContain(file);
+    expect(executionFollowup.text).toContain('[用户已确认任务书，开始执行]');
 
-    // A24 context already preserved; now edit & re-save on a fresh creation: execution reads edited title/content.
+    // A new conversation is a new creation; editing its brief before confirmation is reflected on execution.
+    await f.engine.dispatch({ type: 'conversation.create', payload: {} });
     const second = await f.engine.dispatch({
-      type: 'creation.start',
-      payload: { idea: '第二个创作', roleId: 'role-llm-research' },
+      type: 'conversation.chat',
+      payload: { text: '第二个创作', botId: 'role-llm-research' },
     });
     const secondId = (second.result as { creationId: string }).creationId;
     const secondSession = (second.result as { sessionId: string }).sessionId;
@@ -253,6 +266,6 @@ describe('execution completion tool', () => {
     expect(await readFile(secondFile, 'utf8')).toBe('# 定稿标题\n\n定稿正文\n');
     await f.engine.dispatch({ type: 'creation.execute', payload: { creationId: secondId, title: '执行时再改的标题', content: '执行时再改的正文' } });
     expect(await readFile(secondFile, 'utf8')).toBe('# 执行时再改的标题\n\n执行时再改的正文\n');
-    expect(f.sessions.executionLaunches[1].briefFile).toBe(secondFile);
+    expect(f.sessions.followups.at(-1)!.text).toContain(secondFile);
   });
 });

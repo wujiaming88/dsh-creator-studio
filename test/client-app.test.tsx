@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import { isSkillDraftChanged } from '../src/client/core';
-import { addCreation, uiBrief, uiSnapshot, setUiMainConversation } from './client-support';
+import { addCreation, uiBrief, uiSnapshot, setUiConversation } from './client-support';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -130,31 +130,32 @@ describe('App shell and navigation', () => {
     await waitFor(() => expect(screen.getByText('刷新失败，请稍后重试。')).toBeTruthy());
   });
 
-  it('sends the composer message to the main Bot, updates the snapshot and never opens a separate composer flow', async () => {
+  it('sends the composer message to the selected Bot and updates the snapshot', async () => {
     const snapshot = uiSnapshot();
-    const next = structuredClone(snapshot);
-    setUiMainConversation(next, {
-      sessionId: 'main-session-1', agentPreset: 'main', model: null,
+    setUiConversation(snapshot, {
+      botId: 'role-llm-research', sessionId: 'bot-session-1', agentPreset: 'writer',
       createdAt: '2026-03-03T08:00:00.000Z', updatedAt: '2026-03-03T08:00:00.000Z',
     });
+    const next = structuredClone(snapshot);
     addCreation(next, { index: 1, idea: '新的创作想法，用来确认创建流程。' });
     const api = makeApi(snapshot);
     const request = deferred<any>();
     api.action.mockReturnValueOnce(request.promise);
     const opener = vi.fn().mockResolvedValue(undefined);
     await renderReady(api, { __openSession: opener });
-    fireEvent.change(screen.getByLabelText('给主 Bot 发消息'), { target: { value: '新的创作想法，用来确认创建流程。' } });
-    expect(screen.queryByLabelText('指定 Bot（可选）')).toBeNull();
+    const input = screen.getByLabelText('给 Bot 发消息');
+    expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).value).toBe('role-llm-research');
+    fireEvent.change(input, { target: { value: '新的创作想法，用来确认创建流程。' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
-    await waitFor(() => expect(api.action).toHaveBeenCalledWith('main.chat', {
+    await waitFor(() => expect(api.action).toHaveBeenCalledWith('conversation.chat', {
       text: '新的创作想法，用来确认创建流程。',
       attachmentIds: [],
+      botId: 'role-llm-research',
     }));
     expect(screen.getByText('处理中…')).toBeTruthy();
-    request.resolve({ snapshot: next, result: { sessionId: 'main-session-1', resumed: false, attachmentCount: 0 } });
-    await waitFor(() => expect(screen.getByText('「大模型研究」正在生成任务书')).toBeTruthy());
+    request.resolve({ snapshot: next, result: { sessionId: 'bot-session-1', resumed: false, attachmentCount: 0 } });
+    await waitFor(() => expect(screen.queryByText('处理中…')).toBeNull());
     expect(opener).not.toHaveBeenCalled();
-    expect(screen.queryByText('处理中…')).toBeNull();
   });
 
   it('saves a Skill through an action, shows a success toast and reports action errors', async () => {

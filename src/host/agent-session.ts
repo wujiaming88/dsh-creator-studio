@@ -1,18 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { CreationAttachment, RoleProfile, Skill, TaskBrief, TokenUsage } from '../shared/types';
+import type { CreationAttachment, RoleProfile, Skill, TokenUsage } from '../shared/types';
 import type { AttachmentBridge } from './attachments';
 import {
-  buildBriefPrompt,
-  buildBriefSystemPrompt,
-  buildExecutionPrompt,
-  buildExecutionFallbackPrompt,
+  buildBotConversationSystemPrompt,
   buildSkillAuthoringPrompt,
   buildSkillAuthoringSystemPrompt,
 } from './session-prompt';
-import { mountBotSkills } from './skill-mount';
-import { EXECUTION_COMPLETE_TOOL_NAME } from '../shared/constants';
+import { syncBotSkills } from './skill-mount';
 
 /**
  * One complete DSH Agent Session turn used by Skill A/B comparison. The plugin
@@ -42,31 +38,25 @@ export interface AgentSessionResult {
   durationMs?: number;
 }
 
-export interface BriefLaunchCall {
-  idea: string;
+export interface ConversationLaunchCall {
+  /** Existing DSH session to resume; omit to create a fresh persistent Bot session. */
+  sessionId?: string;
   role: RoleProfile;
   skills: Skill[];
-  /** User uploads admitted by DSH, replayed as image / file content blocks. */
-  attachments?: CreationAttachment[];
-  /** Omitted with `model`; the bridge resolves DSH's current default model at launch time. */
+  agentPreset?: string | null;
   provider?: string;
   model?: string;
-  /** Adapter-owned reasoning effort configured on the Bot. */
   reasoningEffort?: string;
-  agentPreset?: string | null;
-}
-
-export interface ExecutionLaunchCall extends BriefLaunchCall {
-  brief: Pick<TaskBrief, 'title' | 'content'>;
-  /** Confirmed task brief Markdown file; the execution message points here. */
-  briefFile: string;
+  /** First user message for a fresh session. Ignored when resuming. */
+  greeting?: string;
+  attachments?: CreationAttachment[];
 }
 
 export interface SkillAuthoringLaunchCall {
   skill?: Skill;
   /** Skill authoring uses DSH's default model and reasoning effort. */
   agentPreset?: string | null;
-  /** Initial user demand relayed by the main Bot for an orchestrated authoring session. */
+  /** Optional initial user demand for an authoring session. */
   request?: string;
 }
 
@@ -75,47 +65,19 @@ export interface NativeSessionLaunch {
   agentPreset: string | null;
 }
 
-export interface MainSessionCall {
-  /** Existing main-Bot session to resume. Omit to create a fresh persistent main session. */
-  sessionId?: string;
-  provider?: string;
-  model?: string;
-  reasoningEffort?: string;
-  systemText: string;
-  greeting: string;
-  /** Composer attachments carried by the first message of a fresh main session. */
-  attachments?: CreationAttachment[];
-}
-
-export interface MainSessionLaunch extends NativeSessionLaunch {
+export interface ConversationLaunch extends NativeSessionLaunch {
   resumed: boolean;
-}
-
-export interface SessionIdleEvent {
-  kind: 'idle' | 'error' | 'aborted';
-  text?: string;
-  message?: string;
 }
 
 /** Injectable boundary used by host tests and the real DSH Agent Session adapter. */
 export interface AgentSessionBridge {
   run(call: AgentSessionCall): Promise<AgentSessionResult>;
-  /** Create the durable task-brief session, enqueue its first turn, and return immediately. */
-  launchBrief(call: BriefLaunchCall): Promise<NativeSessionLaunch>;
-  /** Create the execution session from the user-confirmed task brief. */
-  launchExecution(call: ExecutionLaunchCall): Promise<NativeSessionLaunch>;
+  /** Create or resume the Bot's persistent conversation session. */
+  launchConversation(call: ConversationLaunchCall): Promise<ConversationLaunch>;
   /** Create a native DSH session where the Agent authors a Skill through the save tool. */
   launchSkillAuthoring(call: SkillAuthoringLaunchCall): Promise<NativeSessionLaunch>;
-  /** Create or resume the one persistent main-Bot session. */
-  launchMain?(call: MainSessionCall): Promise<MainSessionLaunch>;
   /** Send a Host-originated message to a live native session; false when no live agent exists. */
   followup?(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean>;
-  /** Submit Host-originated steering for the nearest step boundary of a live native session. */
-  steer?(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean>;
-  /** Observe one worker turn ending; used for questions, failures and quiet stops. */
-  watch?(sessionId: string, listener: (event: SessionIdleEvent) => void): () => void;
-  /** Apply a main-Bot model route to an already live session when DSH supports it. */
-  selectModel?(sessionId: string, route: { provider?: string; model?: string; reasoningEffort?: string }): Promise<boolean>;
 }
 
 export class AgentSessionError extends Error {
@@ -199,13 +161,9 @@ function shorten(text: string, max = 24): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-function titleForBrief(role: RoleProfile, idea: string): string {
-  const firstLine = idea.split(/\r?\n/).map(line => line.trim()).find(Boolean) ?? '';
-  return firstLine ? `${role.name} · 任务书 · ${shorten(firstLine)}` : `${role.name} · 任务书`;
-}
-
-function titleForExecution(role: RoleProfile, title: string): string {
-  return `${role.name} · 执行 · ${shorten(title.trim())}`;
+function titleForConversation(role: RoleProfile, text: string): string {
+  const firstLine = text.split(/\r?\n/).map(line => line.trim()).find(Boolean) ?? '';
+  return firstLine ? `${role.name} · ${shorten(firstLine)}` : `${role.name} · 对话`;
 }
 
 /**
@@ -335,14 +293,8 @@ export function createDshAgentSessionBridge(
     reasoningEffort?: string;
     systemText: string;
     userText: string;
-    /** Native prompt (name/description list + load instruction) when native mounting succeeds. */
-    nativeUserText?: string;
-    /** Short prompt used when Skill files were mounted but this preset has no native skill tool. */
-    mountedUserText?: string;
     /** Bot-bound Skills to mount as project Skills in this fresh session cwd. */
     nativeSkills?: Skill[];
-    /** Execution always mounts Skill files; briefs keep the native-capability gate. */
-    mountPolicy?: 'native' | 'always';
     title: string;
     attachments?: CreationAttachment[];
   }): Promise<NativeSessionLaunch> {
@@ -350,19 +302,11 @@ export function createDshAgentSessionBridge(
     const agentOptions = resolvedAgentOptions(input);
     const requestedId = `creator-studio-${randomUUID()}`;
     const cwd = await makeWorkingDirectory(requestedId);
-    let userText = input.userText;
     const nativeSupported = presetSupportsNativeSkills(agentPresets, presetId);
-    let skillsMounted = true;
-    if (input.nativeSkills?.length) {
-      const shouldMount = input.mountPolicy === 'always' || nativeSupported;
-      skillsMounted = shouldMount ? Boolean(await mountBotSkills(cwd, input.nativeSkills)) : false;
+    if (input.nativeSkills?.length && nativeSupported) {
+      await syncBotSkills(cwd, input.nativeSkills);
     }
-    if (input.nativeUserText && nativeSupported && skillsMounted) {
-      userText = input.nativeUserText;
-    } else if (input.mountedUserText && skillsMounted) {
-      userText = input.mountedUserText;
-    }
-    const content = await promptContent(userText, input.attachments);
+    const content = await promptContent(input.userText, input.attachments);
     let handle: any = null;
     try {
       handle = await agents.create({
@@ -490,56 +434,19 @@ export function createDshAgentSessionBridge(
       }
     },
 
-    async launchBrief(call: BriefLaunchCall): Promise<NativeSessionLaunch> {
-      return launchNative({
-        agentPreset: call.agentPreset,
+    async launchConversation(call: ConversationLaunchCall): Promise<ConversationLaunch> {
+      const presetId = await resolvePreset(call.agentPreset ?? null);
+      const nativeSupported = presetSupportsNativeSkills(agentPresets, presetId);
+      const systemText = buildBotConversationSystemPrompt({
+        role: call.role,
+        skills: call.skills,
+        nativeSkills: nativeSupported,
+      });
+      const route = {
         ...(call.provider ? { provider: call.provider } : {}),
         ...(call.model ? { model: call.model } : {}),
         ...(call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}),
-        systemText: buildBriefSystemPrompt(),
-        userText: buildBriefPrompt(call),
-        ...(call.skills.length ? { nativeUserText: buildBriefPrompt(call, { nativeSkills: true }), nativeSkills: call.skills } : {}),
-        title: titleForBrief(call.role, call.idea),
-        attachments: call.attachments,
-      });
-    },
-
-    async launchExecution(call: ExecutionLaunchCall): Promise<NativeSessionLaunch> {
-      const systemText = [
-        `你是雕龙阁的领域 Bot「${call.role.name}」。`,
-        '请完整阅读任务书文件并直接按任务书执行；任务书点名使用的 Skill 先加载再使用。',
-        `全部交付物完成并自检后，调用 \`${EXECUTION_COMPLETE_TOOL_NAME}\` 标记本次创作完成，并在 \`deliverables\` 中登记用户真正需要下载的实际交付文件相对路径（如 "笔记定稿.md"、"images/01-cover.png"）；不要包含 .work、.dsh、node_modules、过程脚本、依赖、临时文件或日志。未完成前不要调用。主 Bot 对话会直接展示这些文件的预览 / 下载入口。`,
-      ].join('');
-      const promptInput = { briefFile: call.briefFile, ...(call.attachments?.length ? { attachments: call.attachments } : {}) };
-      const hasBoundSkills = call.skills.length > 0;
-      return launchNative({
-        agentPreset: call.agentPreset,
-        ...(call.provider ? { provider: call.provider } : {}),
-        ...(call.model ? { model: call.model } : {}),
-        ...(call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}),
-        systemText,
-        userText: buildExecutionFallbackPrompt(call),
-        mountedUserText: buildExecutionPrompt(promptInput, hasBoundSkills ? { skillFilesAvailable: true } : {}),
-        nativeUserText: buildExecutionPrompt(promptInput, hasBoundSkills ? { nativeSkills: true } : {}),
-        nativeSkills: call.skills,
-        mountPolicy: 'always',
-        title: titleForExecution(call.role, call.brief.title),
-        attachments: call.attachments,
-      });
-    },
-
-    async launchSkillAuthoring(call: SkillAuthoringLaunchCall): Promise<NativeSessionLaunch> {
-      const instructions = buildSkillAuthoringSystemPrompt(call.skill);
-      const requestBlock = call.request ? `\n\n---\n\n## 用户需求（由主 Bot 转达）\n${call.request}` : '';
-      return launchNative({
-        agentPreset: call.agentPreset,
-        systemText: instructions,
-        userText: `${buildSkillAuthoringPrompt({ ...(call.skill ? { skill: call.skill } : {}) })}\n\n---\n\n## Skill 创作协作说明\n${instructions}${requestBlock}`,
-        title: call.skill ? `Skill 迭代 · ${call.skill.name}` : '新建 Skill',
-      });
-    },
-
-    async launchMain(call: MainSessionCall): Promise<MainSessionLaunch> {
+      };
       if (call.sessionId) {
         const sessionId = call.sessionId;
         let handle: any = live.get(sessionId);
@@ -547,12 +454,15 @@ export function createDshAgentSessionBridge(
           const existingAgent = typeof agents.get === 'function' ? agents.get(sessionId) : undefined;
           if (existingAgent) handle = { agent: existingAgent };
         }
+        if (nativeSupported) {
+          const cwd = String(handle?.agent?.session?.header?.cwd ?? path.join(options.rootDir, 'sessions', sessionId));
+          await syncBotSkills(cwd, call.skills);
+        }
         if (!handle) {
           if (typeof agents.resume !== 'function') {
-            throw new AgentSessionError('当前 DSH 不支持恢复主 Bot 会话，请重新创建主 Bot。', 'SESSION_RESUME_FAILED');
+            throw new AgentSessionError('当前 DSH 不支持恢复 Bot 会话，请新建对话后重试。', 'SESSION_RESUME_FAILED');
           }
-          const presetId = await resolvePreset(null);
-          const agentOptions = resolvedAgentOptions(call);
+          const agentOptions = agentOptionsFor(route);
           try {
             handle = await agents.resume({
               resumeSessionId: sessionId,
@@ -561,43 +471,50 @@ export function createDshAgentSessionBridge(
                 await agentPresets.mount(agentCtx, presetId);
                 const systemPrompt = agentCtx.get?.('systemPrompt') ?? agentCtx.systemPrompt;
                 if (!systemPrompt || typeof systemPrompt.section !== 'function') throw new Error('DSH 未提供 systemPrompt 服务');
-                systemPrompt.section({ name: 'creator-studio:main-context', order: 450, text: call.systemText });
+                systemPrompt.section({ name: 'creator-studio:session-context', order: 450, text: systemText });
               },
             });
           } catch (error) {
-            throw new AgentSessionError(`无法恢复主 Bot 会话：${errorMessage(error)}`, 'SESSION_RESUME_FAILED');
+            throw new AgentSessionError(`无法恢复 Bot 会话：${errorMessage(error)}`, 'SESSION_RESUME_FAILED');
           }
           live.set(sessionId, handle);
         }
         notifyAgent(handle?.agent);
         try {
           if (call.provider && call.model && typeof handle.agent?.model?.select === 'function') {
-            handle.agent.model.select({
-              provider: call.provider,
-              model: call.model,
-              ...(call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}),
-            });
+            handle.agent.model.select(route);
           }
         } catch {
-          // The stored route still applies the next time a fresh main session is created.
+          // The current Bot route still applies the next time this conversation is recreated.
         }
         return {
           sessionId: String(handle.agent?.session?.header?.id ?? handle.agent?.id ?? sessionId),
-          agentPreset: handle.agent?.session?.header?.agentPreset ?? null,
+          agentPreset: handle.agent?.session?.header?.agentPreset ?? presetId,
           resumed: true,
         };
       }
+      const greeting = call.greeting?.trim() || '你好。';
       const result = await launchNative({
-        agentPreset: null,
-        ...(call.provider ? { provider: call.provider } : {}),
-        ...(call.model ? { model: call.model } : {}),
-        ...(call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}),
-        systemText: call.systemText,
-        userText: call.greeting,
+        agentPreset: call.agentPreset ?? null,
+        ...route,
+        systemText,
+        userText: greeting,
+        nativeSkills: call.skills,
+        title: titleForConversation(call.role, greeting),
         ...(call.attachments?.length ? { attachments: call.attachments } : {}),
-        title: '雕龙阁 · 主 Bot',
       });
       return { ...result, resumed: false };
+    },
+
+    async launchSkillAuthoring(call: SkillAuthoringLaunchCall): Promise<NativeSessionLaunch> {
+      const instructions = buildSkillAuthoringSystemPrompt(call.skill);
+      const requestBlock = call.request ? `\n\n---\n\n## 用户需求\n${call.request}` : '';
+      return launchNative({
+        agentPreset: call.agentPreset,
+        systemText: instructions,
+        userText: `${buildSkillAuthoringPrompt({ ...(call.skill ? { skill: call.skill } : {}) })}\n\n---\n\n## Skill 创作协作说明\n${instructions}${requestBlock}`,
+        title: call.skill ? `Skill 迭代 · ${call.skill.name}` : '新建 Skill',
+      });
     },
 
     async followup(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean> {
@@ -619,81 +536,5 @@ export function createDshAgentSessionBridge(
       }
     },
 
-    async steer(sessionId: string, text: string, attachments?: CreationAttachment[]): Promise<boolean> {
-      const handle = live.get(sessionId);
-      const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
-      if (!agent || typeof agent.steer !== 'function') return false;
-      notifyAgent(agent);
-      try {
-        const content = await promptContent(text, attachments);
-        agent.steer({
-          id: randomUUID(),
-          role: 'user',
-          source: { kind: 'creator-studio' },
-          content,
-        });
-        return true;
-      } catch {
-        return false;
-      }
-    },
-
-    watch(sessionId: string, listener: (event: SessionIdleEvent) => void): () => void {
-      const handle = live.get(sessionId);
-      const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
-      if (!agent) return () => {};
-      let active = true;
-      const currentSeq = Number(agent.session?.seq ?? 0);
-      const baseSeq = Math.max(0, Number.isFinite(currentSeq) ? currentSeq - 80 : 0);
-      void (async () => {
-        try {
-          await agent.whenIdle();
-          if (!active) return;
-          let events: any[] = [];
-          try {
-            events = typeof agent.session?.readEvents === 'function' ? await agent.session.readEvents(baseSeq) : [];
-          } catch {
-            events = [];
-          }
-          let text = '';
-          let failure = '';
-          let aborted = false;
-          for (const event of events) {
-            if (event?.type === 'assistant/message') {
-              const candidate = textOf(event.data?.message?.content);
-              if (candidate.trim()) text = candidate;
-            }
-            if (event?.type === 'turn/end') {
-              const reason = event.data?.reason;
-              if (reason?.kind === 'error') failure = failureMessage(reason);
-              else if (reason?.kind === 'aborted' || reason?.kind === 'interrupted') aborted = true;
-            }
-          }
-          if (!active) return;
-          if (failure) listener({ kind: 'error', message: failure });
-          else if (aborted) listener({ kind: 'aborted' });
-          else listener({ kind: 'idle', text });
-        } catch (error) {
-          if (active) listener({ kind: 'error', message: errorMessage(error) });
-        }
-      })();
-      return () => { active = false; };
-    },
-
-    async selectModel(sessionId: string, route: { provider?: string; model?: string; reasoningEffort?: string }): Promise<boolean> {
-      const handle = live.get(sessionId);
-      const agent = handle?.agent ?? (typeof agents.get === 'function' ? agents.get(sessionId) : undefined);
-      if (!agent || typeof agent.model?.select !== 'function' || !route.provider || !route.model) return false;
-      try {
-        agent.model.select({
-          provider: route.provider,
-          model: route.model,
-          ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}),
-        });
-        return true;
-      } catch {
-        return false;
-      }
-    },
   };
 }

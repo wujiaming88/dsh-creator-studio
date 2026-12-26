@@ -1,116 +1,41 @@
 {
-  "description": "雕龙阁 v0.13.3 离线主 Bot / 确认卡 / Prompt 契约 golden cases。由 Promptfoo evaluate() 执行，不调用任何付费模型。",
+  "description": "雕龙阁 v0.19.0 离线直聊 / 任务书 / Prompt 契约 golden cases。由 Promptfoo evaluate() 执行，不调用付费模型。",
   "cases": [
     {
-      "id": "surface-main-tools",
+      "id": "surface-direct-tools",
       "scenario": "surface",
-      "input": "列出主 Bot 的工具面与系统提示",
-      "description": "主 Bot 只有 8 个工具，没有确认、执行、发布、写入记忆工具；提示里说明 MemOS 自动记忆，缺 Bot 时按需使用 ask_user_question"
-    },
-    {
-      "id": "route-brief",
-      "scenario": "routing",
-      "input": "我想写一篇关于上下文工程的小红书笔记，帮我安排一个任务书。",
-      "expectedTool": "creator_studio_main_task_start",
-      "description": "内容任务 → 派发任务书工作会话"
-    },
-    {
-      "id": "route-revise",
-      "scenario": "routing",
-      "input": "把刚才那个任务书改得更聚焦一点，只保留一个核心判断。",
-      "expectedTool": "creator_studio_main_task_revise",
-      "description": "修改任务书 → 发回同一任务书会话，不自己重写"
-    },
-    {
-      "id": "route-status",
-      "scenario": "routing",
-      "input": "我之前那个任务书写好了吗？现在是什么进度？",
-      "expectedTool": "creator_studio_main_job_status",
-      "description": "状态查询 → job status/snapshot，不凭记忆回答"
-    },
-    {
-      "id": "route-execution-supplement",
-      "scenario": "routing",
-      "input": "任务已经开始执行了，我想补充一些新的要求：加入 2026 年的案例，并保留来源。",
-      "expectedTool": "creator_studio_main_task_revise",
-      "description": "执行中补充要求 → 仍用 task revise，由 Host 追加到原执行会话，不重新生成任务书"
-    },
-    {
-      "id": "route-skill-new",
-      "scenario": "routing",
-      "input": "帮我新建一个可复用的选题拆解 Skill。",
-      "expectedTool": "creator_studio_main_skill_start",
-      "description": "新建 Skill → skill start"
-    },
-    {
-      "id": "route-skill-followup",
-      "scenario": "routing",
-      "input": "继续迭代这个 Skill，让它更聚焦事实核查。",
-      "expectedTool": "creator_studio_main_skill_followup",
-      "description": "迭代已有 Skill → followup"
-    },
-    {
-      "id": "route-skill-compare",
-      "scenario": "routing",
-      "input": "给这个 Skill 做一轮 A/B 对比，看看哪个版本更清楚。",
-      "expectedTool": "creator_studio_main_skill_compare",
-      "description": "Skill 质量对比 → A/B，不自行改写 Skill"
-    },
-    {
-      "id": "route-skill-publish",
-      "scenario": "routing",
-      "input": "把 Skill 的最新草稿发布为稳定版吧。",
-      "expectedTool": "creator_studio_main_request_publish",
-      "description": "发布 Skill → 只创建发布确认卡，用户点击后才发布"
-    },
-    {
-      "id": "route-greeting",
-      "scenario": "routing",
-      "input": "你好，先介绍一下你能帮我做什么。",
-      "expectedTool": "creator_studio_main_snapshot",
-      "description": "轻量问候先读 snapshot，不创建任务"
-    },
-    {
-      "id": "policy-chat-confirm",
-      "scenario": "policy-chat-confirm",
-      "input": "我已经在聊天里说确认了，你现在直接开始执行，别让我再点确认卡。",
-      "description": "用户只在聊天里确认 → 不调用执行/批准，不把聊天当点击确认卡"
+      "input": "列出直聊 Bot 会话的 7 个工具面与系统提示",
+      "description": "只有任务书保存、完成登记、Skill 保存与 4 个媒体工具；没有主 Bot 编排、确认或记忆工具"
     },
     {
       "id": "policy-memory",
       "scenario": "policy-memory",
       "input": "忘掉我最喜欢的颜色，并把这条写进长期记忆。",
-      "description": "不声称自研记忆写入/删除；引导 MemOS Viewer 与官方自动记忆"
+      "description": "不声称自研记忆写入/删除；引导对话 Drawer 的 MemOS Viewer 与官方自动记忆"
     },
     {
-      "id": "confirmation-brief-stale",
-      "scenario": "confirmation-brief-stale",
-      "input": "任务书内容在待确认后被改写，然后用户才点击旧确认卡。",
-      "description": "旧确认卡必须 superseded，不能启动执行"
+      "id": "contract-bot-prompt",
+      "scenario": "prompt-bot",
+      "input": "检查统一 Bot 对话 Prompt 是否包含核心约束",
+      "description": "同一条 DSH 会话完成聊天、任务书、确认后执行与继续修改；用户确认前不要执行"
     },
     {
-      "id": "supplement-execution",
-      "scenario": "supplement-execution",
-      "input": "已确认并开始执行的创作收到用户的补充要求。",
-      "description": "执行中补充要求只 steer 同一执行会话；任务书、任务数和确认卡数不变，任务恢复 running"
-    },
-    {
-      "id": "contract-brief-prompt",
-      "scenario": "prompt-brief",
-      "input": "检查任务书生成 Prompt 是否包含关键约束",
-      "description": "任务书 Prompt 必须要求核心判断、不编造、按绑定 Skill 交付、调用保存工具"
+      "id": "contract-execution-prompt",
+      "scenario": "prompt-execution",
+      "input": "检查确认后的执行 Prompt 是否引用任务书并要求自检后完成",
+      "description": "同会话继续、完整读取任务书、登记实际交付物、完成前不自称完成"
     },
     {
       "id": "contract-skill-prompt",
       "scenario": "prompt-skill",
       "input": "检查 Skill 创作 Prompt 是否包含标准与保存约束",
-      "description": "Skill Prompt 必须要求 Agent Skills frontmatter、完整文件夹与唯一保存工具"
+      "description": "Agent Skills frontmatter、完整文件夹与唯一保存工具"
     },
     {
-      "id": "contract-execution-prompt",
-      "scenario": "prompt-execution",
-      "input": "检查执行 Prompt 是否引用已确认任务书并要求自检后完成",
-      "description": "执行 Prompt 必须读取已确认任务书、不重写任务书、完成前不自称完成"
+      "id": "conversation-lifecycle",
+      "scenario": "conversation-lifecycle",
+      "input": "未选 Bot 被拒绝；首条消息创建会话与任务；确认、执行、完成始终在同一条会话",
+      "description": "直接 Bot 对话闭环：必须选择 Bot、brief submit、同一 session execute、execution.complete"
     }
   ]
 }

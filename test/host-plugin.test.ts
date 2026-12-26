@@ -20,14 +20,6 @@ import {
   BRIEF_SAVE_TOOL_NAME,
   EXECUTION_COMPLETE_TOOL_NAME,
   IMAGE_GENERATE_TOOL_NAME,
-  MAIN_JOB_STATUS_TOOL_NAME,
-  MAIN_REQUEST_PUBLISH_TOOL_NAME,
-  MAIN_SKILL_COMPARE_TOOL_NAME,
-  MAIN_SKILL_FOLLOWUP_TOOL_NAME,
-  MAIN_SKILL_START_TOOL_NAME,
-  MAIN_SNAPSHOT_TOOL_NAME,
-  MAIN_TASK_REVISE_TOOL_NAME,
-  MAIN_TASK_START_TOOL_NAME,
   SKILL_SAVE_TOOL_NAME,
   STUDIO_API_PREFIX,
   THREE_D_GENERATE_TOOL_NAME,
@@ -88,7 +80,7 @@ describe('host plugin entry', () => {
     expect(name).toBe('creator-studio');
   });
 
-  it('registers 15 tools only on owned Agent scopes, never on the plugin root, and cleans them up', async () => {
+  it('registers 7 tools only on owned Agent scopes, never on the plugin root, and cleans them up', async () => {
     const dir = await tempDir();
     const { ctx, routes, cleanups, tools, listeners } = fakeContext();
     const returned = apply(ctx, { studioRoot: dir, apiPath: '/creator-studio/custom-api/' });
@@ -102,19 +94,12 @@ describe('host plugin entry', () => {
 
     const definitions = createCreatorStudioTools({} as any, {} as any);
     const registered = definitions.map(tool => tool.name);
-    expect(registered).toHaveLength(15);
+    expect(registered).toHaveLength(7);
     expect(registered).toEqual([
       SKILL_SAVE_TOOL_NAME, BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME,
-      MAIN_SNAPSHOT_TOOL_NAME, MAIN_TASK_START_TOOL_NAME, MAIN_TASK_REVISE_TOOL_NAME, MAIN_JOB_STATUS_TOOL_NAME,
-      MAIN_SKILL_START_TOOL_NAME, MAIN_SKILL_FOLLOWUP_TOOL_NAME, MAIN_SKILL_COMPARE_TOOL_NAME, MAIN_REQUEST_PUBLISH_TOOL_NAME,
       IMAGE_GENERATE_TOOL_NAME, AUDIO_GENERATE_TOOL_NAME, VIDEO_GENERATE_TOOL_NAME, THREE_D_GENERATE_TOOL_NAME,
     ]);
-    const mainTools = registered.filter(name => name.startsWith('creator_studio_main_'));
-    expect(mainTools).toHaveLength(8);
-    expect(mainTools).toEqual([
-      MAIN_SNAPSHOT_TOOL_NAME, MAIN_TASK_START_TOOL_NAME, MAIN_TASK_REVISE_TOOL_NAME, MAIN_JOB_STATUS_TOOL_NAME,
-      MAIN_SKILL_START_TOOL_NAME, MAIN_SKILL_FOLLOWUP_TOOL_NAME, MAIN_SKILL_COMPARE_TOOL_NAME, MAIN_REQUEST_PUBLISH_TOOL_NAME,
-    ]);
+    expect(registered.some(name => name.startsWith('creator_studio_main_'))).toBe(false);
     expect(registered.filter(name => /memory/i.test(name))).toEqual([]);
     expect(definitions.every(tool => tool.execute && tool.output && tool.parameters)).toBe(true);
 

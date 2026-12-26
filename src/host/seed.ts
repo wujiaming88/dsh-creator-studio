@@ -373,10 +373,8 @@ export function createSeedData(now: string, _makeId?: IdFactory): StudioData {
     roles: builtinRoles(now),
     skills: [...builtinSkills(now), ...builtinGenerationSkills(now)],
     creations: [],
-    mainConversations: [],
-    activeMainConversationId: null,
-    jobs: [],
-    approvals: [],
-    creationDraft: null,
+    conversations: [],
+    activeConversationId: null,
+    pendingAttachments: [],
   };
 }

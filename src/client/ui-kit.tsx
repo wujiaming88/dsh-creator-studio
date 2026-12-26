@@ -274,7 +274,7 @@ export function createUiKit(React: any) {
    * 在 composer 上占用一排胶囊；Esc 关闭并把焦点还给 trigger，外部 pointerdown
    * 关闭。多选可选项使用；单选仍用原生 Select。
    */
-  function MultiSelect({ ariaLabel, value = [], onChange, options = [], placeholder = '由主 Bot 选择', disabled = false, className }: any) {
+  function MultiSelect({ ariaLabel, value = [], onChange, options = [], placeholder = '由 Bot 选择', disabled = false, className }: any) {
     const [open, setOpen] = useState(false);
     const rootRef = useRef(null);
     const triggerRef = useRef(null);

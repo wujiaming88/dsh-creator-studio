@@ -1,1 +1,1 @@
-![雕龙阁：写下想法并选择 Bot，确认任务书后进入真实 DSH 执行会话](preview.svg)
+![雕龙阁：在 composer 选择 Bot，于同一 DSH 会话中直聊、确认任务书并执行](preview.svg)

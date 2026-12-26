@@ -1801,34 +1801,6 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-multiSelectCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; border: 1px solid var(--cs-border-strong); border-radius: 5px; color: var(--cs-on-brand); background: transparent; }
 .cs-shell .cs-multiSelectOption--active .cs-multiSelectCheck { border-color: var(--cs-brand); background: var(--cs-brand); }
 .cs-shell .cs-multiSelectLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Main Bot model slot in the composer — quiet trigger + anchored drill menu (DSH-native pattern). */
-.cs-shell .cs-modelPicker { position: relative; display: inline-flex; min-width: 0; max-width: min(320px, calc(100vw - 48px)); }
-.cs-shell .cs-modelTrigger { display: inline-flex; align-items: center; gap: 5px; height: 36px; min-width: 0; max-width: 100%; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1; cursor: pointer; }
-.cs-shell .cs-modelTrigger:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
-.cs-shell .cs-modelTrigger:focus-visible { box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
-.cs-shell .cs-modelTrigger:disabled { opacity: .55; cursor: default; }
-.cs-shell .cs-modelTriggerIcon, .cs-shell .cs-modelChevron, .cs-shell .cs-modelChevronRight { display: inline-flex; align-items: center; flex: 0 0 auto; color: var(--cs-muted); }
-.cs-shell .cs-modelTriggerName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs-shell .cs-modelTriggerEffort { flex-shrink: 1000; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cs-muted); }
-.cs-shell .cs-modelChevron { transition: transform .12s ease; }
-.cs-shell .cs-modelChevron--open { transform: rotate(180deg); }
-.cs-shell .cs-modelMenu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 45; display: flex; flex-direction: column; gap: 1px; width: min(320px, calc(100vw - 48px)); max-height: min(420px, calc(100vh - 132px)); overflow-y: auto; padding: 5px; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-overlay); box-shadow: var(--cs-shadow-soft); }
-.cs-shell .cs-modelMenuHead { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; margin-bottom: 2px; padding: 4px 4px 6px; border-bottom: 1px solid var(--cs-border); }
-.cs-shell .cs-modelMenuBack { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-muted); cursor: pointer; }
-.cs-shell .cs-modelMenuBack:hover, .cs-shell .cs-modelMenuBack:focus-visible { background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); color: var(--cs-text); outline: none; }
-.cs-shell .cs-modelMenuTitle { color: var(--cs-text); font-size: 12px; font-weight: 600; }
-.cs-shell .cs-modelMenuRow, .cs-shell .cs-modelOption { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-text); font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1.3; text-align: left; cursor: pointer; }
-.cs-shell .cs-modelMenuRow:hover:not(:disabled), .cs-shell .cs-modelMenuRow:focus-visible, .cs-shell .cs-modelOption:hover:not(:disabled), .cs-shell .cs-modelOption:focus-visible { background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); outline: none; }
-.cs-shell .cs-modelMenuRow:disabled, .cs-shell .cs-modelOption:disabled { opacity: .55; cursor: default; }
-.cs-shell .cs-modelMenuLabel { flex: 0 0 auto; color: var(--cs-muted); font-size: 12px; }
-.cs-shell .cs-modelMenuValue { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
-.cs-shell .cs-modelGroup { display: flex; flex-direction: column; gap: 1px; }
-.cs-shell .cs-modelGroup + .cs-modelGroup { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--cs-border); }
-.cs-shell .cs-modelGroupLabel { padding: 6px 9px 3px; color: var(--cs-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
-.cs-shell .cs-modelOptionCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; color: var(--cs-brand); }
-.cs-shell .cs-modelOptionName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs-shell .cs-modelMenuHint { display: flex; align-items: center; gap: 6px; padding: 8px 9px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
-.cs-shell .cs-modelMenuError { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 7px 8px; border-radius: 8px; background: color-mix(in srgb, var(--cs-warn) 8%, var(--cs-surface)); color: var(--cs-warn); font-size: 11.5px; line-height: 1.5; }
 .cs-shell .cs-attachBtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-end; gap: 6px; height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .cs-shell .cs-attachBtn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 28%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 7%, var(--cs-surface)); color: var(--cs-brand); }
 .cs-shell .cs-attachBtn:disabled { opacity: .42; cursor: not-allowed; }
@@ -2242,6 +2214,12 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-askOptionDesc { color: var(--cs-muted); font-size: 12px; line-height: 1.55; }
 .cs-shell .cs-askCustomLabel { margin-top: 2px; color: var(--cs-muted); font-size: 11.5px; font-weight: 500; line-height: 1.4; }
 .cs-shell .cs-askItem .cs-input { width: 100%; }
+.cs-shell .cs-botPicker { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.cs-shell .cs-botPickerLabel { color: var(--cs-muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.cs-shell .cs-botSelect { width: auto; min-width: 148px; max-width: 240px; height: 36px; padding: 5px 28px 5px 10px; border-radius: 10px; background: transparent; font-size: 13px; }
+.cs-shell .cs-botSelect--missing { border-color: color-mix(in srgb, var(--cs-warn) 62%, var(--cs-border)); }
+.cs-shell .cs-botPrompt { margin: 0 0 9px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-shell .cs-botPrompt .cs-inlineError { margin: 0; }
 .cs-shell .cs-chatComposer { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 20px; padding: 16px 20px 14px; }
 .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-top: 0; margin-bottom: 0; }
 .cs-shell .cs-chatComposer .cs-composerInput { min-height: 58px; }
@@ -2263,16 +2241,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-drawerBody .cs-briefTabs { margin-bottom: 0; }
 .cs-shell .cs-drawerBody .cs-briefTab { padding: 5px 11px; font-size: 12px; }
 .cs-shell .cs-drawerFoot { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 16px; border-top: 1px solid var(--cs-border); }
-.cs-shell .cs-workbenchPane { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
-.cs-shell .cs-workbenchPane .cs-briefQueue { margin-top: 0; }
-.cs-shell .cs-workbenchPane .cs-briefQueueHead { margin-bottom: 0; }
-.cs-shell .cs-workbenchPane .cs-sessionList { margin-top: 0; }
-.cs-shell .cs-workbenchPane .cs-sessionRow { flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 12px 14px; }
-.cs-shell .cs-workbenchPane .cs-sessionMain { flex: 1 1 180px; min-width: 0; }
-.cs-shell .cs-workbenchPane .cs-sessionActions { width: 100%; max-width: none; justify-content: flex-start; gap: 3px; }
-.cs-shell .cs-workbenchPane .cs-recordEmpty { margin-top: 0; }
-.cs-shell .cs-workbenchPane .cs-recordFilters { align-self: flex-start; }
-.cs-shell .cs-workbenchPane .cs-mainApproval { padding: 14px; }
+
 .cs-shell .cs-workbenchMemory { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .cs-shell .cs-workbenchMemoryTitle { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
 .cs-shell .cs-workbenchMemory .cs-linkBtn { font-size: 12px; }

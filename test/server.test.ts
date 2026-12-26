@@ -139,15 +139,16 @@ describe('local Creator Studio HTTP handler', () => {
 
   it('previews and downloads only indexed execution deliverables with safe headers', async () => {
     const f = await fixture();
+    await f.engine.dispatch({ type: 'conversation.create', payload: {} });
     const started = await f.engine.dispatch({
-      type: 'creation.start',
-      payload: { idea: '给主对话添加交付预览。', roleId: 'role-llm-research' },
+      type: 'conversation.chat',
+      payload: { text: '给当前对话添加交付预览。', botId: 'role-llm-research' },
     });
     const creationId = (started.result as { creationId: string }).creationId;
-    const briefSessionId = (started.result as { sessionId: string }).sessionId;
-    await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId: briefSessionId, title: '交付预览', content: '# 任务书正文' } });
+    const sessionId = (started.result as { sessionId: string }).sessionId;
+    await f.engine.dispatch({ type: 'brief.submit', payload: { sessionId, title: '交付预览', content: '# 任务书正文' } });
     const executed = await f.engine.dispatch({ type: 'creation.execute', payload: { creationId, title: '交付预览', content: '# 任务书正文' } });
-    const sessionId = (executed.result as { sessionId: string }).sessionId;
+    expect((executed.result as { sessionId: string }).sessionId).toBe(sessionId);
     const sessionDir = path.join(f.dir, 'sessions', sessionId);
     await mkdir(path.join(sessionDir, 'images'), { recursive: true });
     await writeFile(path.join(sessionDir, '笔记定稿.md'), '# 标题\n\n正文\n', 'utf8');

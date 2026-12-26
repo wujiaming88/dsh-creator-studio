@@ -82,10 +82,9 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(snapshot).not.toHaveProperty('channels');
     expect(snapshot).not.toHaveProperty('settings');
     expect(snapshot.creations).toEqual([]);
-    expect(snapshot.mainConversations).toEqual([]);
-    expect(snapshot.activeMainConversationId).toBeNull();
-    expect(snapshot.jobs).toEqual([]);
-    expect(snapshot.approvals).toEqual([]);
+    expect(snapshot.conversations).toEqual([]);
+    expect(snapshot.activeConversationId).toBeNull();
+    expect(snapshot.pendingAttachments).toEqual([]);
     expect(snapshot.executionCatalog?.environments[0].agents.length).toBeGreaterThan(0);
 
     const saved = readStudioDb(f.dir);
@@ -97,10 +96,9 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(saved).not.toHaveProperty('channels');
     expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
-    expect(saved.mainConversations).toEqual([]);
-    expect(saved.activeMainConversationId).toBeNull();
-    expect(saved.jobs).toEqual([]);
-    expect(saved.approvals).toEqual([]);
+    expect(saved.conversations).toEqual([]);
+    expect(saved.activeConversationId).toBeNull();
+    expect(saved.pendingAttachments).toEqual([]);
     expect(saved.executionCatalog).toBeUndefined();
     for (const retired of ['projects', 'workflows', 'runs', 'models', 'activities', 'exports', 'media', 'launches']) {
       expect(saved).not.toHaveProperty(retired);
@@ -192,8 +190,9 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(snapshot.creations).toEqual([]);
     expect(snapshot).not.toHaveProperty('version');
     expect(snapshot).not.toHaveProperty('memories');
-    expect(snapshot.jobs).toEqual([]);
-    expect(snapshot.approvals).toEqual([]);
+    expect(snapshot.conversations).toEqual([]);
+    expect(snapshot.activeConversationId).toBeNull();
+    expect(snapshot.pendingAttachments).toEqual([]);
 
     expect(existsSync(path.join(root, 'studio.db'))).toBe(true);
     const stored = readStudioDb(root);
@@ -222,25 +221,16 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
   it('rejects terminal SQLite rows that violate the StudioData schema', async () => {
     const now = '2026-03-03T08:00:00.000Z';
     const data = createSeedData(now);
-    data.jobs = [{
-      id: 'job-corrupt', kind: 'brief', status: 'completed', title: '损坏任务',
-      mainSessionId: 'main-session', createdAt: now, updatedAt: now,
+    data.conversations = [{
+      id: 'conversation-corrupt', botId: 'role-llm-research', title: '损坏对话', titleEdited: false,
+      sessionId: 'session-corrupt', agentPreset: null, createdAt: now, updatedAt: now, lastActiveAt: now,
     }];
-    data.approvals = [{
-      id: 'approval-corrupt', kind: 'publish', status: 'pending', title: '损坏确认卡',
-      detail: '内容', contentDigest: 'a'.repeat(64), createdAt: now, mainSessionId: 'main-session',
-    }];
+    data.activeConversationId = 'conversation-corrupt';
     const variants: Array<{ name: string; corrupt: (root: string) => void }> = [
       {
-        name: 'main_jobs.status',
+        name: 'conversations.bot_id',
         corrupt: root => mutateStudioDb(root, database => {
-          database.sqlite.prepare('UPDATE main_jobs SET status = ? WHERE id = ?').run('not-a-job-status', 'job-corrupt');
-        }),
-      },
-      {
-        name: 'main_approvals.content_digest',
-        corrupt: root => mutateStudioDb(root, database => {
-          database.sqlite.prepare('UPDATE main_approvals SET content_digest = ? WHERE id = ?').run('not-a-digest', 'approval-corrupt');
+          database.sqlite.prepare('UPDATE conversations SET bot_id = ? WHERE id = ?').run('missing-bot', 'conversation-corrupt');
         }),
       },
       {
@@ -263,9 +253,14 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     const data = createSeedData(now);
     data.roles[0].model = null;
     data.roles[1].model = { provider: 'test', model: 'deterministic', label: '确定性模型' };
+    data.conversations = [
+      { id: 'conv0', botId: 'role-llm-research', title: '对话 0', titleEdited: false, sessionId: '', agentPreset: null, createdAt: now, updatedAt: now, lastActiveAt: now },
+      { id: 'conv1', botId: 'role-llm-research', title: '对话 1', titleEdited: false, sessionId: 's1', agentPreset: 'writer', createdAt: now, updatedAt: now, lastActiveAt: now },
+    ];
+    data.activeConversationId = 'conv0';
     data.creations = [
-      { id: 'c0', idea: 'i', roleId: 'r', roleName: 'R', attachments: [], briefSessionId: 's', briefAgentPreset: null, brief: null, createdAt: now, updatedAt: now },
-      { id: 'c1', idea: 'i', roleId: 'r', roleName: 'R', attachments: [], briefSessionId: 's', briefAgentPreset: 'writer', brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executionSessionId: 'e', executionAgentPreset: 'researcher', executedAt: now },
+      { id: 'c0', conversationId: 'conv0', idea: 'i', roleId: 'role-llm-research', roleName: '大模型研究', attachments: [], brief: null, createdAt: now, updatedAt: now },
+      { id: 'c1', conversationId: 'conv1', idea: 'i', roleId: 'role-llm-research', roleName: '大模型研究', attachments: [], brief: { title: 't', content: 'x', submittedAt: now }, createdAt: now, updatedAt: now, executedAt: now, completedAt: now },
     ];
     const root = await freshRoot();
     writeStudioDb(root, data);
@@ -274,12 +269,12 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(stored.roles[0].model).toBeNull();
     expect(stored.roles[1].model).toEqual({ provider: 'test', model: 'deterministic', label: '确定性模型' });
     expect(stored.creations).toHaveLength(2);
-    expect(stored.creations[0]).not.toHaveProperty('executionSessionId');
     expect(stored.creations[0]).not.toHaveProperty('executedAt');
     expect(stored.creations[1]).toMatchObject({
       brief: { title: 't', content: 'x', submittedAt: now },
-      executionSessionId: 'e', executionAgentPreset: 'researcher', executedAt: now,
+      conversationId: 'conv1', executedAt: now, completedAt: now,
     });
+    expect(stored.conversations).toHaveLength(2);
 
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
     expect(snapshot.creations).toHaveLength(2);
@@ -287,7 +282,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(snapshot.roles[1].model).toEqual({ provider: 'test', model: 'deterministic', label: '确定性模型' });
     expect(snapshot.creations[1]).toMatchObject({
       brief: { title: 't', content: 'x', submittedAt: now },
-      executionSessionId: 'e', executionAgentPreset: 'researcher', executedAt: now,
+      conversationId: 'conv1', executedAt: now, completedAt: now,
     });
   });
 
@@ -568,104 +563,63 @@ describe('StudioEngine Skill lifecycle and Agent save path', () => {
   });
 });
 
-describe('StudioEngine two-stage creation: brief then confirmed execution', () => {
-  it('starts a real-session brief launch, records context and passes only role and bound Skills', async () => {
-    const f = await fixture();
-    const idea = '  想写一篇关于上下文工程的文章。\n背景：团队上下文越来越长。\n方向：讲清楚取舍。  ';
-    const ok = await startBrief(f, { idea, roleId: 'role-cloud-native' });
-    expect(ok.sessionId).toBeTruthy();
-    const snapshot = await f.engine.snapshot();
-    const record = snapshot.creations.find(item => item.id === ok.creationId)!;
-    expect(record).toMatchObject({
-      idea: idea.trim(), roleId: 'role-cloud-native', roleName: '云原生技术',
-      briefSessionId: ok.sessionId, briefAgentPreset: 'writer', brief: null,
+describe('StudioEngine direct Bot conversation launch', () => {
+  async function chat(f: StudioFixture, roleId: string, text = '想写一篇关于上下文工程的文章。') {
+    await resultOf(f.engine, 'conversation.create', {});
+    return resultOf<{ conversationId: string; sessionId: string; creationId: string }>(f.engine, 'conversation.chat', {
+      text, botId: roleId,
     });
-    expect(record).not.toHaveProperty('channelIds');
-    expect(record).not.toHaveProperty('channelNames');
-    expect(record.executionSessionId).toBeUndefined();
-    expect(record.updatedAt).toBe(record.createdAt);
-    expect(f.sessions.briefLaunches).toHaveLength(1);
-    const call = f.sessions.briefLaunches[0];
-    expect(call.idea).toBe(idea.trim());
-    expect(call.role.id).toBe('role-cloud-native');
-    expect(call.skills.map(skill => skill.id)).toEqual([
-      'skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice', 'skill-review-gate', 'skill-cover-brief', 'skill-video-outline',
-    ]);
-    expect(call).not.toHaveProperty('channels');
-    expect(call.skills.map(skill => skill.id)).not.toContain('skill-xhs-format');
-    expect(call.skills.map(skill => skill.id)).not.toContain('skill-x-format');
-    expect(call).toMatchObject({ provider: 'test', model: 'deterministic', agentPreset: null });
-  });
+  }
 
-  it('passes only the skills actually bound to the selected Bot to brief and execution launches', async () => {
+  it('passes only the Bot-bound Skills and the Bot route to the first conversation launch', async () => {
     const f = await fixture();
     await resultOf(f.engine, 'role.save', {
       roleId: 'role-llm-research',
       skillIds: ['skill-source-check', 'skill-image-generation'],
+      model: { ...TEST_REASONING_MODEL },
     });
-
-    const started = await startBrief(f);
-    expect(f.sessions.briefLaunches[0].skills.map(skill => skill.id)).toEqual([
-      'skill-source-check', 'skill-image-generation',
-    ]);
-
-    await resultOf(f.engine, 'brief.submit', {
-      sessionId: started.sessionId, title: '绑定 Skill 的任务书', content: '只使用 Bot 绑定的 Skill。',
+    const started = await chat(f, 'role-llm-research', '  讲清楚上下文取舍。\n第二行  ');
+    expect(started.sessionId).toBeTruthy();
+    expect(f.sessions.conversationLaunches).toHaveLength(1);
+    const call = f.sessions.conversationLaunches[0];
+    expect(call).toMatchObject({
+      greeting: '讲清楚上下文取舍。\n第二行', provider: 'test', model: 'deterministic', reasoningEffort: 'high',
     });
-    await resultOf(f.engine, 'creation.execute', {
-      creationId: started.creationId, title: '绑定 Skill 的任务书', content: '只使用 Bot 绑定的 Skill。',
+    expect(call.skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-image-generation']);
+    expect(call.skills.map(skill => skill.id)).not.toContain('skill-video-generation');
+    expect(call.skills.map(skill => skill.id)).not.toContain('skill-xhs-format');
+    const snapshot = await f.engine.snapshot();
+    expect(snapshot.creations[0]).toMatchObject({
+      idea: '讲清楚上下文取舍。\n第二行', roleId: 'role-llm-research', roleName: '大模型研究',
+      conversationId: started.conversationId,
     });
-    expect(f.sessions.executionLaunches[0].skills.map(skill => skill.id)).toEqual([
-      'skill-source-check', 'skill-image-generation',
-    ]);
-    const launchedIds = [
-      ...f.sessions.briefLaunches[0].skills.map(skill => skill.id),
-      ...f.sessions.executionLaunches[0].skills.map(skill => skill.id),
-    ];
-    expect(launchedIds).not.toContain('skill-video-generation');
-    expect(launchedIds).not.toContain('skill-audio-generation');
-    expect(launchedIds).not.toContain('skill-3d-generation');
+    expect(snapshot.creations[0]).not.toHaveProperty('briefSessionId');
+    expect(snapshot.creations[0]).not.toHaveProperty('executionSessionId');
+    expect(snapshot.conversations[0]).toMatchObject({
+      sessionId: started.sessionId, botId: 'role-llm-research', title: '讲清楚上下文取舍。 第二行',
+    });
   });
 
   it('passes optional format Skills only after they are explicitly bound to a Bot', async () => {
     const f = await fixture();
-    await resultOf(f.engine, 'role.save', {
-      roleId: 'role-llm-research',
-      skillIds: ['skill-source-check', 'skill-xhs-format'],
+    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', skillIds: ['skill-source-check', 'skill-xhs-format'] });
+    await chat(f, 'role-llm-research');
+    expect(f.sessions.conversationLaunches[0].skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-xhs-format']);
+    expect(f.sessions.conversationLaunches[0].skills[1]).toMatchObject({
+      slug: 'xiaohongshu-note-format', stableVersion: 1, category: '格式',
     });
-    const started = await startBrief(f);
-    expect(f.sessions.briefLaunches[0].skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-xhs-format']);
-    expect(f.sessions.briefLaunches[0].skills[1]).toMatchObject({ slug: 'xiaohongshu-note-format', stableVersion: 1, category: '格式' });
-    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '带格式 Skill 的任务书', content: '用小红书图文格式写一篇笔记。' });
-    await resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '带格式 Skill 的任务书', content: '用小红书图文格式写一篇笔记。' });
-    expect(f.sessions.executionLaunches[0].skills.map(skill => skill.id)).toEqual(['skill-source-check', 'skill-xhs-format']);
   });
 
-  it('validates brief launch inputs before calling the session bridge', async () => {
-    const f = await fixture();
-    await expect(startBrief(f, { idea: '   ' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(startBrief(f, { roleId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    expect(f.sessions.briefLaunches).toHaveLength(0);
-
-    const defaults = deterministicAgentSessions();
-    const defaultEngine = new StudioEngine({ rootDir: await freshRoot(), agentSessions: defaults });
-    await resultOf(defaultEngine, 'creation.start', { idea: 'x', roleId: 'role-llm-research' });
-    const defaultCall = defaults.briefLaunches[0];
-    expect(defaultCall).not.toHaveProperty('provider');
-    expect(defaultCall).not.toHaveProperty('model');
-    expect(defaultCall).not.toHaveProperty('reasoningEffort');
-    const noBridge = new StudioEngine({ rootDir: await freshRoot() });
-    await expect(resultOf(noBridge, 'creation.start', { idea: 'x', roleId: 'role-llm-research' })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
-  });
-
-  it('uses the current Bot model and reasoning for its brief, and can clear back to DSH defaults', async () => {
+  it('uses the Bot model and reasoning when starting a conversation, and clears back to DSH defaults', async () => {
     const f = await fixture();
     await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', model: { ...TEST_REASONING_MODEL } });
-    await startBrief(f);
-    expect(f.sessions.briefLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic', reasoningEffort: 'high', agentPreset: null });
+    await chat(f, 'role-llm-research');
+    expect(f.sessions.conversationLaunches[0]).toMatchObject({
+      provider: 'test', model: 'deterministic', reasoningEffort: 'high', agentPreset: null,
+    });
     await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', model: null });
-    await startBrief(f);
-    const defaultCall = f.sessions.briefLaunches[1];
+    await chat(f, 'role-llm-research');
+    const defaultCall = f.sessions.conversationLaunches[1];
     expect(defaultCall).not.toHaveProperty('provider');
     expect(defaultCall).not.toHaveProperty('model');
     expect(defaultCall).not.toHaveProperty('reasoningEffort');
@@ -673,110 +627,44 @@ describe('StudioEngine two-stage creation: brief then confirmed execution', () =
       roleId: 'role-cloud-native',
       model: { provider: 'other', model: 'deterministic', label: 'Other', reasoningEffort: 'low', reasoningLabel: 'Low' },
     });
-    await startBrief(f, { roleId: 'role-cloud-native' });
-    expect(f.sessions.briefLaunches[2]).toMatchObject({ provider: 'other', model: 'deterministic', reasoningEffort: 'low' });
-    expect(f.sessions.briefLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic', reasoningEffort: 'high' });
+    await chat(f, 'role-cloud-native');
+    expect(f.sessions.conversationLaunches[2]).toMatchObject({ provider: 'other', model: 'deterministic', reasoningEffort: 'low' });
+    expect(f.sessions.conversationLaunches[0]).toMatchObject({ provider: 'test', model: 'deterministic', reasoningEffort: 'high' });
   });
 
-  it('maps native brief launch errors to stable codes and writes no creation on failure', async () => {
+  it('maps native conversation launch errors to stable codes and writes no creation on failure', async () => {
     const f = await fixture();
     const before = await f.engine.snapshot();
-    f.sessions.launchBrief = async () => { throw new AgentSessionError('preset 不可用', 'AGENT_PRESET_UNAVAILABLE'); };
-    await expect(startBrief(f)).rejects.toMatchObject({ code: 'AGENT_PRESET_UNAVAILABLE', message: 'preset 不可用' });
-    f.sessions.launchBrief = async () => { throw new Error('崩溃'); };
-    await expect(startBrief(f)).rejects.toMatchObject({ code: 'MODEL_ERROR', message: expect.stringContaining('崩溃') });
-    expect((await f.engine.snapshot()).creations).toEqual(before.creations);
+    f.sessions.launchConversation = async () => { throw new AgentSessionError('preset 不可用', 'AGENT_PRESET_UNAVAILABLE'); };
+    await resultOf(f.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    await expect(resultOf(f.engine, 'conversation.chat', { text: '失败也要干净' }))
+      .rejects.toMatchObject({ code: 'AGENT_PRESET_UNAVAILABLE', message: 'preset 不可用' });
+    let snapshot = await f.engine.snapshot();
+    expect(snapshot.creations).toEqual(before.creations);
+    expect(snapshot.conversations[0]).toMatchObject({ sessionId: '', botId: 'role-llm-research' });
+
+    f.sessions.launchConversation = async () => { throw new Error('崩溃'); };
+    await expect(resultOf(f.engine, 'conversation.chat', { text: '失败也要干净' }))
+      .rejects.toMatchObject({ code: 'MODEL_ERROR', message: expect.stringContaining('崩溃') });
+    snapshot = await f.engine.snapshot();
+    expect(snapshot.creations).toEqual([]);
+
+    const noBridge = new StudioEngine({ rootDir: await freshRoot() });
+    await resultOf(noBridge, 'conversation.bot.set', { botId: 'role-llm-research' });
+    await expect(resultOf(noBridge, 'conversation.chat', { text: '没有桥' })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
   });
 
-  it('saves Agent-submitted task briefs through the session id and supports updates', async () => {
+  it('rejects missing Bot references and a conversation whose Bot was removed from the database', async () => {
     const f = await fixture();
-    const started = await startBrief(f);
-    const submitted = await resultOf<{ creationId: string; title: string }>(f.engine, 'brief.submit', {
-      sessionId: started.sessionId, title: '  上下文工程不是拼提示词  ', content: '  # 任务书\n\n背景与目标……  ',
-    });
-    expect(submitted).toEqual({ creationId: started.creationId, title: '上下文工程不是拼提示词' });
-    let record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
-    expect(record.brief).toMatchObject({ title: '上下文工程不是拼提示词', content: '# 任务书\n\n背景与目标……' });
-    expect(record.brief?.submittedAt).toBe(record.updatedAt);
-    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '更新后的标题', content: '更新后的内容' });
-    record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
-    expect(record.brief).toMatchObject({ title: '更新后的标题', content: '更新后的内容' });
-
-    await expect(resultOf(f.engine, 'brief.submit', { sessionId: 'not-our-session', title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: ' ', content: 'c' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: 't', content: ' ' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'brief.submit', { title: 't', content: 'c' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-  });
-
-  it('does not start execution until the user confirms, and uses the edited brief plus current role/skills', async () => {
-    const f = await fixture();
-    const started = await startBrief(f);
-    expect(f.sessions.executionLaunches).toHaveLength(0);
-    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '原任务书', content: '原任务书正文' });
-    expect(f.sessions.executionLaunches).toHaveLength(0);
-
-    // Changes after the brief was generated must be reflected in the execution context.
-    await resultOf(f.engine, 'role.save', { roleId: 'role-llm-research', instructions: '更新后的领域设定。', execution: { agentId: 'researcher' }, model: { ...TEST_REASONING_MODEL } });
-    await resultOf(f.engine, 'skill.agentSave', {
-      skillId: 'skill-source-check',
-      files: makeSkillFolder('source-check', '更新后的核查方法；在发布前使用。', '# 来源核查\n\n新的稳定核查方法。'),
-    });
-    await resultOf(f.engine, 'skill.publish', { skillId: 'skill-source-check', note: '确认后的版本' });
-
-    const executed = await resultOf<{ creationId: string; sessionId: string }>(f.engine, 'creation.execute', {
-      creationId: started.creationId, title: '我改过的任务书', content: '我确认并修改后的任务书正文。',
-    });
-    expect(executed.creationId).toBe(started.creationId);
-    expect(executed.sessionId).toMatch(/^creator-studio-test-/);
-    const record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
-    expect(record).toMatchObject({
-      brief: { title: '我改过的任务书', content: '我确认并修改后的任务书正文。' },
-      executionSessionId: executed.sessionId, executionAgentPreset: 'researcher',
-    });
-    expect(record.executedAt).toBeTruthy();
-    expect(f.sessions.executionLaunches).toHaveLength(1);
-    const call = f.sessions.executionLaunches[0];
-    expect(call.brief).toEqual({ title: '我改过的任务书', content: '我确认并修改后的任务书正文。' });
-    expect(call.idea).toContain('上下文工程');
-    expect(call.role.instructions).toBe('更新后的领域设定。');
-    expect(call.role.execution.agentId).toBe('researcher');
-    expect(call.skills.find(skill => skill.id === 'skill-source-check')?.stableVersion).toBe(2);
-    expect(call).toMatchObject({ provider: 'test', model: 'deterministic', reasoningEffort: 'high', agentPreset: 'researcher' });
-
-    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '再次', content: '再次' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await expect(resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '再改', content: '再改' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-  });
-
-  it('validates execution inputs and handles missing role and bridge', async () => {
-    const f = await fixture();
-    const started = await startBrief(f);
-    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '任务书', content: '任务书正文' });
-    await expect(resultOf(f.engine, 'creation.execute', { creationId: 'missing', title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: ' ', content: 'c' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: 't', content: '' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await expect(resultOf(f.engine, 'creation.execute', { title: 't', content: 'c' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-
-    // A separate creation whose role is deleted later cannot execute.
-    const second = await startBrief(f, { roleId: 'role-software-architecture' });
-    await resultOf(f.engine, 'role.delete', { roleId: 'role-software-architecture' });
-    await expect(resultOf(f.engine, 'creation.execute', { creationId: second.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-
-    // Bridge missing at confirm time.
-    const withoutBridge = new StudioEngine({ rootDir: f.dir });
-    await expect(resultOf(withoutBridge, 'creation.execute', { creationId: started.creationId, title: 't', content: 'c' })).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
-  });
-
-  it('maps execution launch errors and leaves the creation ready for retry', async () => {
-    const f = await fixture();
-    const started = await startBrief(f);
-    await resultOf(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '任务书', content: '正文' });
-    f.sessions.launchExecution = async () => { throw new AgentSessionError('首轮启动失败', 'SESSION_START_FAILED'); };
-    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '任务书', content: '正文' })).rejects.toMatchObject({ code: 'SESSION_START_FAILED' });
-    f.sessions.launchExecution = async () => { throw new Error('连接中断'); };
-    await expect(resultOf(f.engine, 'creation.execute', { creationId: started.creationId, title: '任务书', content: '正文' })).rejects.toMatchObject({ code: 'MODEL_ERROR' });
-    const record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
-    expect(record.executionSessionId).toBeUndefined();
-    expect(record.brief).toBeTruthy();
+    await expect(resultOf(f.engine, 'conversation.bot.set', { botId: 'missing-role' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const conversation = await resultOf<{ conversationId: string }>(f.engine, 'conversation.create', {});
+    await resultOf(f.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    await resultOf(f.engine, 'conversation.rename', { conversationId: conversation.conversationId, title: '改名' });
+    // A sessionless placeholder with only a title may still be reset by another create.
+    const reset = await resultOf<{ conversationId: string; created: boolean }>(f.engine, 'conversation.create', {});
+    expect(reset).toMatchObject({ conversationId: conversation.conversationId, created: false });
+    const snapshot = await f.engine.snapshot();
+    expect(snapshot.conversations[0]).toMatchObject({ title: '新对话', titleEdited: false, botId: null });
   });
 
   it('starts a Skill authoring session for new and existing Skills and maps errors', async () => {

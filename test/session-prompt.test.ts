@@ -3,162 +3,113 @@ import { builtinRoles, builtinSkills } from '../src/host/seed';
 import { builtinGenerationSkills } from '../src/host/generation-skills';
 import { makeSkillFolder } from '../src/host/skill-folder';
 import {
-  buildBriefPrompt, buildBriefSystemPrompt, buildExecutionFallbackPrompt, buildExecutionPrompt,
-  buildSkillAuthoringPrompt, buildSkillAuthoringSystemPrompt,
+  buildBotConversationSystemPrompt,
+  buildBotExecutionPrompt,
+  buildSkillAuthoringPrompt,
+  buildSkillAuthoringSystemPrompt,
 } from '../src/host/session-prompt';
 import { BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
 
 const now = '2026-03-03T08:00:00.000Z';
 
-describe('session prompt context builders', () => {
-  it('includes the idea, role description/setting and stable Skills in the brief prompt', () => {
+describe('unified Bot conversation prompt', () => {
+  it('includes the Bot identity, setting, brief/execute rules and both tool names', () => {
     const role = builtinRoles(now)[0];
-    const skills = builtinSkills(now);
-    const prompt = buildBriefPrompt({ idea: '  一个研究问题  ', role, skills });
-    expect(prompt.startsWith('我的创作想法、背景、诉求与方向如下：\n一个研究问题')).toBe(true);
-    expect(prompt).toContain('## 领域 Bot：大模型研究');
+    const prompt = buildBotConversationSystemPrompt({ role, skills: builtinSkills(now), nativeSkills: true });
+    expect(prompt).toContain(`你是雕龙阁的 Bot「${role.name}」`);
+    expect(prompt).toContain('## Bot：大模型研究');
     expect(prompt).toContain(role.description);
     expect(prompt).toContain(role.instructions);
-    expect(prompt).toContain('### 来源核查');
-    expect(prompt).toContain('### 小红书语感');
-    expect(prompt).toContain('### 小红书图文格式');
-    expect(prompt).toContain('### X thread 格式');
-    expect(prompt).not.toContain('## 本次指定的交付平台');
-    expect(prompt).not.toContain('平台规则');
+    expect(prompt).toContain('不要把任务派给其他 Bot');
+    expect(prompt).toContain('用户确认前不要执行');
+    expect(prompt).toContain('同一条 DSH 会话');
     expect(prompt).toContain(BRIEF_SAVE_TOOL_NAME);
-    expect(prompt).toContain('不要自行启动执行会话');
-    expect(buildBriefSystemPrompt()).toContain(BRIEF_SAVE_TOOL_NAME);
-    expect(buildBriefSystemPrompt()).toContain('任务书需要回到雕龙阁确认');
+    expect(prompt).toContain(EXECUTION_COMPLETE_TOOL_NAME);
+    expect(prompt).not.toContain('主 Bot');
+    expect(prompt).not.toContain('子 Bot');
+    expect(prompt).toContain('先立主心骨');
+    expect(prompt).toContain('800–1600 个中文字');
+    expect(prompt).not.toContain('任务书至少写清楚');
+    expect(prompt).toContain('只改相关部分并保留仍然成立的内容');
+    expect(prompt).toContain('不要把 Skill 正文整段照抄给用户');
   });
 
-  it('degrades gracefully when descriptions are empty, no Skills are bound, or stable content is missing', () => {
-    const role = { ...builtinRoles(now)[0], description: '   ', instructions: '  ' };
-    const skill = {
+  it('uses a native Skill catalog and loading instruction, not full Skill text', () => {
+    const role = builtinRoles(now)[0];
+    const all = builtinSkills(now);
+    const skills = [all[0], all.find(skill => skill.slug === 'xiaohongshu-note-format')!];
+    const prompt = buildBotConversationSystemPrompt({ role, skills, nativeSkills: true });
+    expect(prompt).toContain('## 已绑定的 Skill（DSH 原生）');
+    expect(prompt).toContain('`source-check`（来源核查）');
+    expect(prompt).toContain('调用 DSH 的 `skill` 工具');
+    expect(prompt).not.toContain('## 已绑定的 Skill（stable）');
+    expect(prompt).not.toContain('#### SKILL.md');
+    expect(prompt).not.toContain('一条事实对应至少一个来源卡');
+  });
+
+  it('inlines stable Skill folders for presets without the native skill tool', () => {
+    const role = builtinRoles(now)[0];
+    const all = builtinSkills(now);
+    const skills = [all[0], all.find(skill => skill.slug === 'xiaohongshu-voice')!];
+    const prompt = buildBotConversationSystemPrompt({ role, skills, nativeSkills: false });
+    expect(prompt).toContain('## 已绑定的 Skill（stable）');
+    expect(prompt).toContain('### 来源核查');
+    expect(prompt).toContain('### 小红书语感');
+    expect(prompt).toContain('先阅读上面已绑定 Skill 的内容');
+    expect(prompt).not.toContain('## 已绑定的 Skill（DSH 原生）');
+  });
+
+  it('degrades gracefully with empty descriptions, no Skills and missing stable content', () => {
+    const base = builtinRoles(now)[0];
+    const role = { ...base, description: '   ', instructions: '  ' };
+    const missing = {
       ...builtinSkills(now)[0],
       stableVersion: 999,
       draftFiles: makeSkillFolder('source-check', '用于测试；在测试场景使用。', '# 草稿正文\n\n草稿正文。'),
     };
-    const brief = buildBriefPrompt({ idea: '想法', role, skills: [skill] });
-    expect(brief).toContain('## 领域 Bot：大模型研究\n\n## 已绑定的 Skill（stable）');
-    expect(brief).toContain('### 来源核查\n（这个 Skill 当前没有正文。）');
-    expect(brief).toContain('## 你的任务：写一份精炼、可执行的任务书');
-    expect(brief).not.toContain('交付平台');
-    const emptySkills = buildBriefPrompt({ idea: '想法', role, skills: [] });
-    expect(emptySkills).toContain('（本次没有绑定 Skill。）');
-    const noDescription = buildBriefPrompt({ idea: 'x', role: { ...role, description: '', instructions: '你是协作 Bot。' }, skills: [] });
-    expect(noDescription).toContain('## 领域 Bot：大模型研究\n\n你是协作 Bot。');
-    const execution = buildExecutionFallbackPrompt({ idea: '原始想法', role, skills: [skill], brief: { title: ' 任务书标题 ', content: ' 任务书正文 ' } });
-    expect(execution).toContain('### 任务书标题\n任务书正文');
-    expect(execution).toContain('## 我最初的想法与背景');
-    expect(execution).not.toContain('## 本次要交付的平台');
-    expect(execution).toContain('这个 Skill 当前没有正文');
-    expect(execution).toContain('## 领域 Bot：大模型研究');
-    expect(execution).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-    const executionEmpty = buildExecutionFallbackPrompt({ idea: '  ', role, skills: [], brief: { title: 't', content: 'c' } });
-    expect(executionEmpty).toContain('（本次没有绑定 Skill。）');
-    expect(executionEmpty).toContain('### t\nc');
+    const prompt = buildBotConversationSystemPrompt({ role, skills: [missing], nativeSkills: false });
+    expect(prompt).toContain('## Bot：大模型研究');
+    expect(prompt).toContain('### 来源核查\n（这个 Skill 当前没有正文。）');
+    expect(buildBotConversationSystemPrompt({ role: base, skills: [], nativeSkills: true }))
+      .toContain('## 已绑定的 Skill（DSH 原生）\n（本次没有绑定 Skill。）');
+    const noDescription = buildBotConversationSystemPrompt({ role: { ...base, description: '', instructions: '你是协作 Bot。' }, skills: [] });
+    expect(noDescription).toContain('## Bot：大模型研究\n\n你是协作 Bot。');
+    expect(noDescription).toContain('（本次没有绑定 Skill。）');
   });
 
-  it('asks for a sharp, compact brief instead of a nine-section fill-in template', () => {
-    const role = builtinRoles(now)[0];
-    const prompt = buildBriefPrompt({ idea: '  一个值得写清的观点  ', role, skills: [] });
-    const system = buildBriefSystemPrompt();
-    // 旧版“任务书至少写清楚”的 9 项固定目录会让真实输出机械展开九节；新提示要求按任务组织、先立核心判断。
-    expect(prompt).not.toContain('任务书至少写清楚');
-    expect(prompt).toContain('先立主心骨');
-    expect(prompt).toContain('不必逐条凑成固定目录');
-    expect(prompt).toContain('800–1600 个中文字');
-    expect(prompt).toContain('不要用工具逐字统计');
-    expect(prompt).toContain('立刻调用工具保存一份完整版本');
-    expect(prompt).toContain('不要重复 title 写成 H1');
-    expect(prompt).toContain('不要把 Skill 正文整段抄进任务书');
-    expect(prompt).toContain('不要把我的想法替换成四平八稳的行业综述');
-    expect(prompt).toContain('只改相关部分并保留仍然成立的内容');
-    expect(prompt).toContain('不要在未成功时声称已保存');
-    expect(prompt).toContain('不要复述整份任务书');
-    expect(system).toContain('不要套用固定目录或写空泛套话');
-    expect(system).toContain('核心判断与结构成形后直接保存');
-    expect(system).toContain('只改相关部分并保留仍然成立的内容');
-    expect(system).toContain('工具返回失败时按错误修正并重试');
-  });
-
-  it('points to mounted native Skills and asks the model to load them through the skill tool', () => {
-    const role = builtinRoles(now)[0];
-    const skills = builtinSkills(now).slice(0, 2);
-    const context = {
-      idea: '一个值得写清的观点',
-      role,
-      skills,
-    };
-    const brief = buildBriefPrompt(context, { nativeSkills: true });
-    expect(brief).toContain('## 已绑定的 Skill（DSH 原生）');
-    expect(brief).toContain('`source-check`（来源核查）');
-    expect(brief).toContain('先调用 DSH 的 `skill` 工具加载本次绑定的全部 Skill');
-    expect(brief).not.toContain('## 已绑定的 Skill（stable）');
-    expect(brief).not.toContain('#### SKILL.md');
-    expect(brief).not.toContain('一条事实对应至少一个来源卡');
-    const execution = buildExecutionPrompt({ briefFile: '/tmp/creator-studio/briefs/c1.md' }, { nativeSkills: true });
-    expect(execution).toContain('/tmp/creator-studio/briefs/c1.md');
-    expect(execution).toContain('DSH 的 `skill` 工具');
-    expect(execution).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-    expect(execution).not.toContain('## 已绑定的 Skill（DSH 原生）');
-    expect(execution).not.toContain('#### SKILL.md');
-    const empty = buildBriefPrompt({ ...context, skills: [] }, { nativeSkills: true });
-    expect(empty).toContain('## 已绑定的 Skill（DSH 原生）\n（本次没有绑定 Skill。）');
-  });
-
-  it('builds a short execution message pointing at the Markdown brief and the completion tool', () => {
-    const attachments = [
-      { id: 'a1', kind: 'image', name: '参考图.png', mediaType: 'image/png', uploadBytes: 10, createdAt: now },
-      { id: 'a2', kind: 'file', name: '资料.pdf', mediaType: 'application/pdf', uploadBytes: 20, createdAt: now },
-    ] as any;
-    const native = buildExecutionPrompt({ briefFile: '/sessions/s1/briefs/c1.md', attachments }, { nativeSkills: true });
-    expect(native).toContain('# 开始执行');
-    expect(native).toContain('/sessions/s1/briefs/c1.md');
-    expect(native).toContain('请完整阅读任务书文件');
-    expect(native).toContain('直接按任务书执行');
-    expect(native).toContain('DSH 的 `skill` 工具');
-    expect(native).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-    expect(native).toContain('## 本次附件（2）');
-    expect(native).toContain('图片：参考图.png');
-    expect(native).toContain('文件：资料.pdf');
-    expect(native).not.toContain('## 本次要交付的平台');
-    expect(native).not.toContain('## 已绑定的 Skill（stable）');
-
-    const mounted = buildExecutionPrompt({ briefFile: '/cwd/brief.md' }, { skillFilesAvailable: true });
-    expect(mounted).toContain('`.dsh/skills/<slug>/SKILL.md`');
-    expect(mounted).toContain('当前工作目录');
-    expect(mounted).not.toContain(EXECUTION_COMPLETE_TOOL_NAME + ' 之后');
-
-    const bare = buildExecutionPrompt({ briefFile: '/cwd/brief.md' });
-    expect(bare).not.toContain('`skill` 工具');
-    expect(bare).not.toContain('本次附件');
-  });
-
-  it('names only the bound generation Skills in the brief prompt and keeps API details out of the brief', () => {
+  it('names only the bound generation Skills and keeps API details out of the brief guidance', () => {
     const image = builtinGenerationSkills(now).find(skill => skill.slug === 'image-generation')!;
-    const prompt = buildBriefPrompt({
-      idea: '做一张带产品截图的封面', role: builtinRoles(now)[0], skills: [image],
-    }, { nativeSkills: true });
+    const prompt = buildBotConversationSystemPrompt({ role: builtinRoles(now)[0], skills: [image], nativeSkills: true });
     expect(prompt).toContain('### 生成类 Skill 的使用方式');
     expect(prompt).toContain('本次已绑定的生成 Skill：`image-generation`（图像生成）。');
     expect(prompt).toContain('使用 `image-generation` Skill');
     for (const slug of ['video-generation', 'audio-generation', '3d-generation']) expect(prompt).not.toContain(slug);
-    expect(prompt).not.toContain('始终可用');
     expect(prompt).toContain('不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板');
-    expect(prompt).toContain('只需写清用途、数量、规格 / 风格与在流程中的位置');
     expect(prompt).not.toContain('doubao-seedream-5-5-261028');
-    expect(prompt).toContain('Markdown 文件');
-    expect(buildBriefSystemPrompt()).toContain('只点名本次实际绑定的对应 Skill');
-
-    const withoutGeneration = buildBriefPrompt({
-      idea: '只写一篇文字稿', role: builtinRoles(now)[0], skills: builtinSkills(now),
-    });
-    expect(withoutGeneration).not.toContain('生成类 Skill 的使用方式');
-    expect(withoutGeneration).not.toContain('image-generation');
-    expect(withoutGeneration).not.toContain('video-generation');
+    const plain = buildBotConversationSystemPrompt({ role: builtinRoles(now)[0], skills: builtinSkills(now), nativeSkills: true });
+    expect(plain).not.toContain('生成类 Skill 的使用方式');
+    expect(plain).not.toContain('image-generation');
   });
 
+  it('builds the Host confirmation message for the same session', () => {
+    const attachments = [
+      { id: 'a1', kind: 'image', name: '参考图.png', mediaType: 'image/png', uploadBytes: 10, createdAt: now },
+      { id: 'a2', kind: 'file', name: '资料.pdf', mediaType: 'application/pdf', uploadBytes: 20, createdAt: now },
+    ] as any;
+    const prompt = buildBotExecutionPrompt({ briefFile: '/sessions/s1/briefs/c1.md', attachments });
+    expect(prompt.startsWith('[用户已确认任务书，开始执行]')).toBe(true);
+    expect(prompt).toContain('/sessions/s1/briefs/c1.md');
+    expect(prompt).toContain('请完整阅读任务书文件');
+    expect(prompt).toContain('直接按任务书执行');
+    expect(prompt).toContain(EXECUTION_COMPLETE_TOOL_NAME);
+    expect(prompt).toContain('## 本次附件（2）');
+    expect(prompt).toContain('图片：参考图.png');
+    expect(prompt).toContain('文件：资料.pdf');
+    expect(prompt).toContain('沿用当前会话中的 Bot 设定与已绑定的 Skill');
+  });
+});
+
+describe('Skill authoring prompts', () => {
   it('builds authoring prompts for a new Skill and for an existing draft with or without stable content', () => {
     const newPrompt = buildSkillAuthoringPrompt({});
     expect(newPrompt).toContain('我想创建一个新的 Skill');
@@ -170,7 +121,6 @@ describe('session prompt context builders', () => {
     expect(newSystem).toContain('https://agentskills.io/specification');
     expect(newSystem).toContain('必须等于 Skill 文件夹名（slug）');
     expect(newSystem).toContain('description');
-    expect(newSystem).toContain('metadata');
     expect(newSystem).toContain('每次保存都要包含完整的文件夹');
     const skill = builtinSkills(now)[0];
     const existing = buildSkillAuthoringPrompt({ skill });

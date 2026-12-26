@@ -5,12 +5,9 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { studioDataSchema } from '../../shared/schemas';
 import type {
+  Conversation,
   CreationAttachment,
-  CreationDraft,
   CreationRecord,
-  MainApproval,
-  MainConversation,
-  MainJob,
   RoleProfile,
   Skill,
   StudioData,
@@ -18,33 +15,15 @@ import type {
 } from '../../shared/types';
 import {
   bots,
-  creationDrafts,
+  conversations,
   creations,
-  mainApprovals,
-  mainConversations,
-  mainJobs,
+  pendingAttachments,
   skills,
   studioSchema,
 } from './schema';
 
-export const STUDIO_SCHEMA_VERSION = 3;
+export const STUDIO_SCHEMA_VERSION = 4;
 export const STUDIO_DB_FILENAME = 'studio.db';
-
-const MAIN_CONVERSATIONS_DDL = `
-CREATE TABLE IF NOT EXISTS main_conversations (
-  id TEXT PRIMARY KEY,
-  ordinal INTEGER NOT NULL,
-  title TEXT NOT NULL,
-  title_edited INTEGER NOT NULL,
-  active INTEGER NOT NULL,
-  session_id TEXT NOT NULL,
-  agent_preset TEXT,
-  model TEXT,
-  archived_at TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  last_active_at TEXT NOT NULL
-);`;
 
 const INITIAL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS bots (
@@ -74,71 +53,38 @@ CREATE TABLE IF NOT EXISTS skills (
   versions TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS conversations (
+  id TEXT PRIMARY KEY,
+  ordinal INTEGER NOT NULL,
+  bot_id TEXT,
+  title TEXT NOT NULL,
+  title_edited INTEGER NOT NULL,
+  active INTEGER NOT NULL,
+  session_id TEXT NOT NULL,
+  agent_preset TEXT,
+  archived_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  last_active_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS creations (
   id TEXT PRIMARY KEY,
   ordinal INTEGER NOT NULL,
+  conversation_id TEXT NOT NULL UNIQUE,
   idea TEXT NOT NULL,
   role_id TEXT NOT NULL,
   role_name TEXT NOT NULL,
   attachments TEXT NOT NULL,
-  brief_session_id TEXT NOT NULL,
-  brief_agent_preset TEXT,
   brief TEXT,
-  execution_session_id TEXT,
-  execution_agent_preset TEXT,
   executed_at TEXT,
   completed_at TEXT,
-  archived_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS creation_drafts (
+CREATE TABLE IF NOT EXISTS pending_attachments (
   id INTEGER PRIMARY KEY,
-  idea TEXT NOT NULL,
-  role_id TEXT,
-  attachments TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  attachments TEXT NOT NULL
 );
-${MAIN_CONVERSATIONS_DDL}
-CREATE TABLE IF NOT EXISTS main_jobs (
-  id TEXT PRIMARY KEY,
-  ordinal INTEGER NOT NULL,
-  kind TEXT NOT NULL,
-  status TEXT NOT NULL,
-  title TEXT NOT NULL,
-  main_session_id TEXT NOT NULL,
-  worker_session_id TEXT,
-  creation_id TEXT,
-  role_id TEXT,
-  role_name TEXT,
-  skill_id TEXT,
-  skill_name TEXT,
-  summary TEXT,
-  error TEXT,
-  compare TEXT,
-  last_event TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  completed_at TEXT
-);
-CREATE TABLE IF NOT EXISTS main_approvals (
-  id TEXT PRIMARY KEY,
-  ordinal INTEGER NOT NULL,
-  kind TEXT NOT NULL,
-  status TEXT NOT NULL,
-  title TEXT NOT NULL,
-  detail TEXT NOT NULL,
-  content_digest TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  decided_at TEXT,
-  main_session_id TEXT NOT NULL,
-  creation_id TEXT,
-  skill_id TEXT,
-  job_id TEXT
-);
-CREATE INDEX IF NOT EXISTS main_jobs_status_idx ON main_jobs(status);
-CREATE INDEX IF NOT EXISTS main_approvals_status_idx ON main_approvals(status);
 `;
 
 type BetterDb = BetterSQLite3Database<typeof studioSchema>;
@@ -146,9 +92,9 @@ type BetterDb = BetterSQLite3Database<typeof studioSchema>;
 /**
  * Drizzle-owned SQLite database for Studio business state.
  *
- * This is the terminal v0.14 format: a fresh database is seeded directly.
- * Legacy studio.json / memory.json are never read or migrated. Long-term
- * memory is owned by MemOS and lives in its own runtime database.
+ * This is the terminal v0.19 format: a fresh database is seeded directly.
+ * Legacy studio.json / memory.json and older Studio databases are never read
+ * or migrated. Long-term memory is owned by MemOS and lives elsewhere.
  */
 export class StudioDatabase {
   readonly file: string;
@@ -170,8 +116,7 @@ export class StudioDatabase {
       this.fresh = version === 0;
       this.initialize();
     } catch (error) {
-      // A rejected open (wrong schema version, corrupt tables, locked WAL switch)
-      // must not leave the half-open SQLite handle behind.
+      // A rejected open must not leave the half-open SQLite handle behind.
       this.sqlite.close();
       throw error;
     }
@@ -180,8 +125,6 @@ export class StudioDatabase {
   private initialize(): void {
     const version = Number(this.sqlite.pragma('user_version', { simple: true }));
     if (version === 0) {
-      // Terminal format: only an empty/new database is initialized. Existing
-      // legacy JSON files are ignored; we never auto-upgrade their format.
       this.sqlite.transaction(() => {
         this.sqlite.exec(INITIAL_SCHEMA);
         this.sqlite.pragma(`user_version = ${STUDIO_SCHEMA_VERSION}`);
@@ -191,11 +134,10 @@ export class StudioDatabase {
     if (version !== STUDIO_SCHEMA_VERSION) {
       throw new Error(`不支持的本地数据库版本：${version}`);
     }
-    // Verify the Drizzle-owned tables exist when the version marker is set.
     const tables = new Set(
       (this.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map(row => row.name),
     );
-    for (const name of ['bots', 'skills', 'creations', 'main_conversations', 'main_jobs', 'main_approvals']) {
+    for (const name of ['bots', 'skills', 'conversations', 'creations', 'pending_attachments']) {
       if (!tables.has(name)) throw new Error(`本地数据库缺少数据表：${name}`);
     }
   }
@@ -204,12 +146,10 @@ export class StudioDatabase {
     const roleRows = this.db.select().from(bots).orderBy(asc(bots.ordinal)).all();
     const skillRows = this.db.select().from(skills).orderBy(asc(skills.ordinal)).all();
     const creationRows = this.db.select().from(creations).orderBy(asc(creations.ordinal)).all();
-    const draftRow = this.db.select().from(creationDrafts).all()[0];
-    const conversationRows = this.db.select().from(mainConversations).orderBy(asc(mainConversations.ordinal)).all();
+    const pendingRow = this.db.select().from(pendingAttachments).all()[0];
+    const conversationRows = this.db.select().from(conversations).orderBy(asc(conversations.ordinal)).all();
     const activeConversationRows = conversationRows.filter(row => row.active);
-    if (activeConversationRows.length > 1) throw new Error('本地数据库存在多个当前主 Bot 对话');
-    const jobRows = this.db.select().from(mainJobs).orderBy(asc(mainJobs.ordinal)).all();
-    const approvalRows = this.db.select().from(mainApprovals).orderBy(asc(mainApprovals.ordinal)).all();
+    if (activeConversationRows.length > 1) throw new Error('本地数据库存在多个当前对话');
 
     const roles: RoleProfile[] = roleRows.map(row => ({
       id: row.id,
@@ -238,85 +178,37 @@ export class StudioDatabase {
     }));
     const creationList: CreationRecord[] = creationRows.map(row => ({
       id: row.id,
+      conversationId: row.conversationId,
       idea: row.idea,
       roleId: row.roleId,
       roleName: row.roleName,
       attachments: row.attachments,
-      briefSessionId: row.briefSessionId,
-      briefAgentPreset: row.briefAgentPreset,
       brief: row.brief ?? null,
-      ...(row.executionSessionId !== null ? { executionSessionId: row.executionSessionId } : {}),
-      ...(row.executionAgentPreset !== null ? { executionAgentPreset: row.executionAgentPreset } : {}),
       ...(row.executedAt !== null ? { executedAt: row.executedAt } : {}),
       ...(row.completedAt !== null ? { completedAt: row.completedAt } : {}),
-      ...(row.archivedAt !== null ? { archivedAt: row.archivedAt } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     }));
-    const draft: CreationDraft | null = draftRow ? {
-      idea: draftRow.idea,
-      roleId: draftRow.roleId,
-      attachments: draftRow.attachments,
-      createdAt: draftRow.createdAt,
-      updatedAt: draftRow.updatedAt,
-    } : null;
-    const conversationList: MainConversation[] = conversationRows.map(row => ({
+    const conversationList: Conversation[] = conversationRows.map(row => ({
       id: row.id,
+      botId: row.botId,
       title: row.title,
       titleEdited: row.titleEdited,
       sessionId: row.sessionId,
       agentPreset: row.agentPreset,
-      model: row.model ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       lastActiveAt: row.lastActiveAt,
       ...(row.archivedAt !== null ? { archivedAt: row.archivedAt } : {}),
-    }));
-    const activeMainConversationId = activeConversationRows[0]?.id ?? null;
-    const jobList: MainJob[] = jobRows.map(row => ({
-      id: row.id,
-      kind: row.kind as MainJob['kind'],
-      status: row.status as MainJob['status'],
-      title: row.title,
-      mainSessionId: row.mainSessionId,
-      ...(row.workerSessionId !== null ? { workerSessionId: row.workerSessionId } : {}),
-      ...(row.creationId !== null ? { creationId: row.creationId } : {}),
-      ...(row.roleId !== null ? { roleId: row.roleId } : {}),
-      ...(row.roleName !== null ? { roleName: row.roleName } : {}),
-      ...(row.skillId !== null ? { skillId: row.skillId } : {}),
-      ...(row.skillName !== null ? { skillName: row.skillName } : {}),
-      ...(row.summary !== null ? { summary: row.summary } : {}),
-      ...(row.error !== null ? { error: row.error } : {}),
-      ...(row.compare !== null ? { compare: row.compare } : {}),
-      ...(row.lastEvent !== null ? { lastEvent: row.lastEvent } : {}),
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      ...(row.completedAt !== null ? { completedAt: row.completedAt } : {}),
-    }));
-    const approvalList: MainApproval[] = approvalRows.map(row => ({
-      id: row.id,
-      kind: row.kind as MainApproval['kind'],
-      status: row.status as MainApproval['status'],
-      title: row.title,
-      detail: row.detail,
-      contentDigest: row.contentDigest,
-      createdAt: row.createdAt,
-      ...(row.decidedAt !== null ? { decidedAt: row.decidedAt } : {}),
-      mainSessionId: row.mainSessionId,
-      ...(row.creationId !== null ? { creationId: row.creationId } : {}),
-      ...(row.skillId !== null ? { skillId: row.skillId } : {}),
-      ...(row.jobId !== null ? { jobId: row.jobId } : {}),
     }));
 
     return studioDataSchema.parse({
       roles,
       skills: skillList,
       creations: creationList,
-      mainConversations: conversationList,
-      activeMainConversationId,
-      jobs: jobList,
-      approvals: approvalList,
-      creationDraft: draft,
+      conversations: conversationList,
+      activeConversationId: activeConversationRows[0]?.id ?? null,
+      pendingAttachments: pendingRow?.attachments ?? [],
     }) as StudioData;
   }
 
@@ -326,10 +218,8 @@ export class StudioDatabase {
       tx.delete(bots).run();
       tx.delete(skills).run();
       tx.delete(creations).run();
-      tx.delete(creationDrafts).run();
-      tx.delete(mainConversations).run();
-      tx.delete(mainJobs).run();
-      tx.delete(mainApprovals).run();
+      tx.delete(pendingAttachments).run();
+      tx.delete(conversations).run();
 
       if (data.roles.length) {
         tx.insert(bots).values(data.roles.map((role, ordinal) => ({
@@ -366,86 +256,38 @@ export class StudioDatabase {
         tx.insert(creations).values(data.creations.map((creation, ordinal) => ({
           id: creation.id,
           ordinal,
+          conversationId: creation.conversationId,
           idea: creation.idea,
           roleId: creation.roleId,
           roleName: creation.roleName,
           attachments: creation.attachments as CreationAttachment[],
-          briefSessionId: creation.briefSessionId,
-          briefAgentPreset: creation.briefAgentPreset,
           brief: creation.brief as TaskBrief | null,
-          executionSessionId: creation.executionSessionId ?? null,
-          executionAgentPreset: creation.executionAgentPreset ?? null,
           executedAt: creation.executedAt ?? null,
           completedAt: creation.completedAt ?? null,
-          archivedAt: creation.archivedAt ?? null,
           createdAt: creation.createdAt,
           updatedAt: creation.updatedAt,
         }))).run();
       }
-      if (data.creationDraft) {
-        tx.insert(creationDrafts).values({
+      if (data.pendingAttachments.length) {
+        tx.insert(pendingAttachments).values({
           id: 1,
-          idea: data.creationDraft.idea,
-          roleId: data.creationDraft.roleId,
-          attachments: data.creationDraft.attachments,
-          createdAt: data.creationDraft.createdAt,
-          updatedAt: data.creationDraft.updatedAt,
+          attachments: data.pendingAttachments as CreationAttachment[],
         }).run();
       }
-      if (data.mainConversations.length) {
-        tx.insert(mainConversations).values(data.mainConversations.map((conversation, ordinal) => ({
+      if (data.conversations.length) {
+        tx.insert(conversations).values(data.conversations.map((conversation, ordinal) => ({
           id: conversation.id,
           ordinal,
+          botId: conversation.botId,
           title: conversation.title,
           titleEdited: conversation.titleEdited,
-          active: conversation.id === data.activeMainConversationId,
+          active: conversation.id === data.activeConversationId,
           sessionId: conversation.sessionId,
           agentPreset: conversation.agentPreset,
-          model: conversation.model,
           archivedAt: conversation.archivedAt ?? null,
           createdAt: conversation.createdAt,
           updatedAt: conversation.updatedAt,
           lastActiveAt: conversation.lastActiveAt,
-        }))).run();
-      }
-      if (data.jobs.length) {
-        tx.insert(mainJobs).values(data.jobs.map((job, ordinal) => ({
-          id: job.id,
-          ordinal,
-          kind: job.kind,
-          status: job.status,
-          title: job.title,
-          mainSessionId: job.mainSessionId,
-          workerSessionId: job.workerSessionId ?? null,
-          creationId: job.creationId ?? null,
-          roleId: job.roleId ?? null,
-          roleName: job.roleName ?? null,
-          skillId: job.skillId ?? null,
-          skillName: job.skillName ?? null,
-          summary: job.summary ?? null,
-          error: job.error ?? null,
-          compare: job.compare === undefined ? null : job.compare,
-          lastEvent: job.lastEvent ?? null,
-          createdAt: job.createdAt,
-          updatedAt: job.updatedAt,
-          completedAt: job.completedAt ?? null,
-        }))).run();
-      }
-      if (data.approvals.length) {
-        tx.insert(mainApprovals).values(data.approvals.map((approval, ordinal) => ({
-          id: approval.id,
-          ordinal,
-          kind: approval.kind,
-          status: approval.status,
-          title: approval.title,
-          detail: approval.detail,
-          contentDigest: approval.contentDigest,
-          createdAt: approval.createdAt,
-          decidedAt: approval.decidedAt ?? null,
-          mainSessionId: approval.mainSessionId,
-          creationId: approval.creationId ?? null,
-          skillId: approval.skillId ?? null,
-          jobId: approval.jobId ?? null,
         }))).run();
       }
     });

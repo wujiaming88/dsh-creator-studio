@@ -70,7 +70,7 @@ pnpm verify
 
 `pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.19.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收、官方包与截图证据见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0190-manifest.json](docs/screenshots/v0190-manifest.json)（旧截图与旧 manifest 仅是历史记录）。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.19.0 已于 2026-12-26 在真实 DSH 窗口验收并归档 9 张截图（官方包 5 张 + 同提交候选包 4 张），逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.19.0 已于 2026-12-26 在真实 DSH 窗口验收并归档 9 张截图（官方包 4 张 + 同提交候选包 5 张），逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 

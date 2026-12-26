@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.22.0（Bot 直聊 + 安静创作页）**。创作页当前组合：全宽全高的当前对话、顶部「创作」眉题 + 当前对话 / 任务书标题 H1 与「新对话 / 对话 / 在 DSH 中打开」、标题下的上下文条（必选原生 Bot 选择器、会话模型 / Skill 摘要与模型菜单）、常驻 composer 上方的「当前任务」条、唯一 composer（附件、清空、发送）、`BotQuestionDialog`、任务书预览 / 审阅、`ArtifactPreviewModal`、对话 `Drawer`（进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认、MemOS Viewer 链接）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留，v0.22.0 把它和 Skill 摘要一起移到标题下**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.22.1（Bot 直聊 + 安静创作页）**。创作页当前组合：全宽全高的当前对话、顶部「创作」眉题 + 当前对话 / 任务书标题 H1 与「新对话 / 对话 / 在 DSH 中打开」、标题下的上下文条（必选原生 Bot 选择器、会话模型 / Skill 摘要与模型菜单）、常驻 composer 上方的「当前任务」条、唯一 composer（附件、清空、发送）、`BotQuestionDialog`、任务书预览 / 审阅、`ArtifactPreviewModal`、对话 `Drawer`（进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认、MemOS Viewer 链接）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留，v0.22.0 把它和 Skill 摘要一起移到标题下**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.22.0 创作页 Bot 直聊组件组合
 
@@ -178,12 +178,13 @@ export function createExamplePages(React: any, core: any) {
 - [ ] 可访问：原生 button / input / select；仅图标有 `aria-label` + `title`；toggle 用 `aria-pressed`；Radix Switch 的 `role="switch"` / `aria-checked`；Radix Dialog / AlertDialog 的焦点圈定、Esc 与焦点归还；错误 `role="alert"`；状态 `role="status"`。
 - [ ] 迁移现有页面中重复的同类写法；页面里不得留原子类手拼。
 - [ ] 加 `test/client-ui-kit.test.tsx` 分支测试；确保 `test/ui-kit-contract.test.ts` 仍然通过；必要时更新 `test/design-contract.test.ts`。
-- [ ] 更新本文 + DESIGN.md 的组件章节；在真实 DSH 窗口重拍受影响页面并更新 UI-ACCEPTANCE / manifest。**v0.20.0 已有 [v0200-manifest.json](screenshots/v0200-manifest.json) 的 8 张官方包证据；后续任何可见改动都要重新截图、复核并更新 manifest，未覆盖的状态不要声称已完成。**
+- [ ] 更新本文 + DESIGN.md 的组件章节；在真实 DSH 窗口重拍受影响页面并更新 UI-ACCEPTANCE / manifest。**当前官方证据是 [v0221-manifest.json](screenshots/v0221-manifest.json) 的 3 张 v0.22.1 截图；v0.21.0 / v0.20.0 及更早证据仅作历史。后续任何可见改动都要重新截图、复核并更新 manifest，未覆盖的状态不要声称已完成。**
 - [ ] `pnpm verify` 全绿后才算完成。
 
 ## 7. 版本记录
 
-- **v0.22.0（当前）**：创作页信息层级重排（`.cs-createTitleRow` / `.cs-createEyebrow` / `.cs-createContext` / `.cs-contextSkill*` / `.cs-chatMsg--continued` / `.cs-taskHeading` / `.cs-taskControls` / `.cs-deliverablesToggle`）；新增页面专属 Skill 摘要 `<details>`（复用现有 `Icon`，不新增 kit 通用 API）；composer 去掉 Bot / 模型 / Skill 选择器与 resize 手柄，清空按钮只在有内容时渲染。回复连续分组只显示一次身份，交付文件展开区限高滚动。
+- **v0.22.1（当前）**：在 v0.22.0 创作页重排基础上，仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 作为防溢出加固，并增加 design-contract 回归断言；官方 v0.22.1 三张真窗截图见 [v0221-manifest.json](screenshots/v0221-manifest.json)。未新增 kit 通用 API。
+- **v0.22.0**：创作页信息层级重排（`.cs-createTitleRow` / `.cs-createEyebrow` / `.cs-createContext` / `.cs-contextSkill*` / `.cs-chatMsg--continued` / `.cs-taskHeading` / `.cs-taskControls` / `.cs-deliverablesToggle`）；新增页面专属 Skill 摘要 `<details>`（复用现有 `Icon`，不新增 kit 通用 API）；composer 去掉 Bot / 模型 / Skill 选择器与 resize 手柄，清空按钮只在有内容时渲染。回复连续分组只显示一次身份，交付文件展开区限高滚动。
 - **v0.20.0**：composer 新增页面专属 `ConversationModelPicker` 与 `.cs-composerContext*` / `.cs-composerModel*` / `.cs-composerSkill*`；无新增 kit 通用 API。模型 / 推理等级在首条消息前按会话修改，选中 Bot 后显示有效 route 与绑定 Skill；Bot 默认仍在 Bot 编辑弹窗。官方包真实窗口验收与 8 张截图见 [v0200-manifest.json](screenshots/v0200-manifest.json) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；未手测边界见 UI-ACCEPTANCE。
 - **v0.19.0（历史）**：`BotQuestionDialog` 取代旧 `MainQuestionDialog`；任务卡 / 任务书预览 / 审阅 / 交付文件预览与对话 Drawer 沿用 kit `Modal` / `Drawer` / `ConfirmDialog` / `ButtonLink` / `Markdown` / `SegmentedControl` / `TextInput` / `Button` / `IconButton`。composer 新增原生 Bot 选择器（`Select` + `.cs-botPicker` / `.cs-botSelect` / `.cs-botSelect--missing` / `.cs-botPrompt`）；删除 `MainModelPicker`、`MainQuestionDialog`、旧工作台 Drawer 分区、`MainApprovalList` / `MainJobList` 与平台 UI。没有新增 kit 通用组件 API；设计契约固定 `--cs-chat-rail: 960px`、composer 宽度补偿与 Bot 选择器类。**v0.19.0 真实窗口验收 / 9 张截图已归档（2026-12-26；[v0190-manifest.json](screenshots/v0190-manifest.json)）；真实窗口未覆盖边界见 UI-ACCEPTANCE。**
 - **v0.18.0**：移除平台页与平台编辑 UI（`PlatformsPage`、`ChannelEditorModal`、`ChannelChip`、`.cs-channel*` / `.cs-platformsPage` 视觉类）；平台规范改由 3 个可选格式 Skill 承载。`MultiSelect` 与 `.cs-optionDot` 保留为通用基础组件。

@@ -1,10 +1,10 @@
-# 雕龙阁（Creator Studio）产品模型 · v0.22.0 Bot 直聊 + 安静创作页
+# 雕龙阁（Creator Studio）产品模型 · v0.22.1 Bot 直聊 + 安静创作页
 
 > 面向一人内容工作室的 **DSH 原生会话创作入口**。
 >
 > 不是 AI 写手，也不是自动发布器；不保存最终稿件，不做内容库。
 >
-> v0.19.0 起是 **Bot 直聊**：**一个对话固定一个 Bot**；聊天、任务书、确认后的执行与继续修改都在**同一条 DSH 原生会话**里完成。旧的主 Bot / 子 Bot、主 Bot 总控、工作台、主 Bot 模型位、审批卡与平台对象已经整体移除。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子并给现有 v4 库幂等补齐。v0.20.0 增加会话上下文条：选中 Bot 后展示当前有效模型 / 推理等级与绑定 Skill，并允许在首条消息前按会话覆盖模型 / 推理等级；不修改 Bot 默认，不改变其他对话。v0.21.0 精简内置 Skill：不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 只重排创作页：当前对话 / 任务书标题成为 H1，Bot / 模型 / Skill 上移到标题下的上下文条，助手消息去卡片化，任务条常驻 composer 上方，composer 只保留输入、附件、清空与发送；后端、数据与模型注入不变。本文只描述当前模型；v0.18 及更早的产品说明作为历史记录保留在 git 与 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的旧章节，不再指导实现。
+> v0.19.0 起是 **Bot 直聊**：**一个对话固定一个 Bot**；聊天、任务书、确认后的执行与继续修改都在**同一条 DSH 原生会话**里完成。旧的主 Bot / 子 Bot、主 Bot 总控、工作台、主 Bot 模型位、审批卡与平台对象已经整体移除。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子并给现有 v4 库幂等补齐。v0.20.0 增加会话上下文条：选中 Bot 后展示当前有效模型 / 推理等级与绑定 Skill，并允许在首条消息前按会话覆盖模型 / 推理等级；不修改 Bot 默认，不改变其他对话。v0.21.0 精简内置 Skill：不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 只重排创作页：当前对话 / 任务书标题成为 H1，Bot / 模型 / Skill 上移到标题下的上下文条，助手消息去卡片化，任务条常驻 composer 上方，composer 只保留输入、附件、清空与发送；后端、数据与模型注入不变。v0.22.1 是防溢出加固补丁：仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 并补 design contract 断言，数据、动作与模型注入不变。本文只描述当前模型；v0.18 及更早的产品说明作为历史记录保留在 git 与 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的旧章节，不再指导实现。
 
 ## 1. 为谁解决什么问题
 
@@ -76,8 +76,8 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 
 ## 6. 当前验证状态
 
-- **已通过（自动化 / 静态）**：当前 **41 test files / 378 tests**、覆盖率（statements 96.94% / branches 90.27% / functions 98.33% / lines 98.73%）、typecheck、build、设计契约 `test/design-contract.test.ts` 7/7、Promptfoo 离线 golden 6/6（44 assertions）与 bench 8 个操作。具体数字以 [TESTING.md](TESTING.md) 的 v0.22.0 段为准。
-- **已通过（候选包真实窗口，官方包待发布后补充）**：在真实 DSH Desktop 窗口打开用户已有对话，H1 显示任务书标题「How to Build Agents That Scale：六章逐图小红书图文」，标题下上下文条显示 `Bot Agent Harness研究员`、`模型 glm-5-4 Max`、`Skill 3 个`；展开 Skill 摘要可看到 3 个名称 + 简短说明。消息正文不再有白色卡片或用户「你」；任务条常驻 composer 上方，写「当前任务 / 已完成 / 任务书 / 交付文件 12」；展开 12 个交付文件时限高内部滚动，composer 仍完整可见。未通过 UI 改写数据库、未发送付费消息。正式官方包安装后验收与截图见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+- **已通过（自动化 / 静态）**：当前 **41 test files / 378 tests**、覆盖率（statements 96.94% / branches 90.27% / functions 98.33% / lines 98.73%）、typecheck、build、设计契约 `test/design-contract.test.ts` 7/7、Promptfoo 离线 golden 6/6（44 assertions）与 bench 8 个操作。具体数字以 [TESTING.md](TESTING.md) 的 v0.22.1 / v0.22.0 段为准。
+- **已通过（官方 v0.22.1 包真实窗口）**：在真实 DSH Desktop 窗口打开合成验收对话，H1 显示「上下文工程 · 真实窗口验收」，上下文条显示 Bot 大模型研究 / 模型 跟随 DSH 默认模型 / Skill 1 个，展开 Skill 摘要可见「审稿红线」及说明；助手回复无白色描边卡、连续回复只显示一次身份，用户气泡无「你」；任务条常驻 composer 上方（当前任务 / 已完成 / 任务书 / 交付文件 1），展开交付文件可见 `上下文工程简介.md`（4.7 KB）且 composer 仍完整可见。未发送付费消息，未改写业务数据。三张官方截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0221-manifest.json](screenshots/v0221-manifest.json)。
 - **历史（v0.21.0）**：官方 v0.21.0 tarball（SHA-256 `7225f88a…3ab07`）在真实窗口验证了 8 个内置 Skill / 5 个内置 Bot 的清理与补入、Skill 文件与 Bot 绑定；5 张截图与逐图哈希见 [v0210-manifest.json](screenshots/v0210-manifest.json)。
 - **历史（v0.20.0）**：官方 v0.20.0 tarball（SHA-256 `954f5978…e191d01`）在真实窗口验证了 composer 上下文条、模型与推理等级菜单、High 覆盖持久化 / 恢复 Bot 默认和 live v4→v5 迁移；8 张截图与逐图哈希见 [v0200-manifest.json](screenshots/v0200-manifest.json)。
-- **未在真实窗口覆盖**：v0.22.0 未发送付费模型消息、未走任务书确认 / 执行 / 归档 / 删除，也未手测空对话可选态、待确认 / 执行中任务条、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程；这些边界由组件回归覆盖，不能称为真实窗口手测（详见 UI-ACCEPTANCE 的「未验证 / 边界」）。v0.21.0 及更早的自动化与窗口验证保留为历史，旧截图 / manifest 不能当作 v0.22.0 的当前证据。
+- **未在真实窗口覆盖**：v0.22.1 未发送付费模型消息、未走任务书确认 / 执行 / 归档 / 删除，也未手测空对话可选态、待确认 / 执行中任务条、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程；这些边界由组件回归覆盖，不能称为真实窗口手测（详见 UI-ACCEPTANCE 的「未验证 / 边界」）。v0.21.0 及更早的自动化与窗口验证保留为历史，旧截图 / manifest 不能当作 v0.22.1 的当前证据。

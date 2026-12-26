@@ -1,8 +1,10 @@
-# 实现说明 · v0.22.0 Bot 直聊 + 安静创作页
+# 实现说明 · v0.22.1 Bot 直聊 + 安静创作页
 
-> 本文描述 v0.22.0 的当前实现：**一个对话固定一个 Bot**，聊天 / 任务书 / 确认后的执行 / 完成 / 继续修改都在同一条 DSH 原生会话里；数据为 SQLite `user_version = 5`（5 张表，`conversations.model_override` 为新增可空 JSON 列，支持 v4→v5 无损迁移）；Host 工具恰好 7 个；动作 25 个；`StudioData` 只含 `roles / skills / creations / conversations / pendingAttachments / activeConversationId` 及运行时 `executionCatalog / artifacts`。v0.20.0 增加会话模型 / 推理等级选择与 Bot 默认模型 / 绑定 Skill 展示；模型覆盖只写入当前 `Conversation.modelOverride`，不改 Bot 默认。v0.21.0 精简新库内置 Skill 种子：不再 seed 来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把 `xhs-deep-read` 与 Agent Harness研究员 Bot 纳入内置。新库 5 Bot / 8 Skill：4 个领域 Bot 只绑 `review-redlines`；Agent Harness研究员默认绑 `xhs-publish-guard` / `xhs-deep-read` / `image-generation`，沿用 `standard` preset 与 `ark / deepseek-v4-1-flash-261214 / Max`。v0.22.0 只把创作页重排：H1 用当前任务书标题 / 手动对话标题，Bot / 模型 / Skill 上移到 `.cs-createContext`，助手消息去卡片化，任务条移出消息流、常驻 composer 上方，composer 只保留输入 / 附件 / 清空 / 发送；后端、SQLite、动作、工具、模型注入不变。
+> 本文描述 v0.22.1 的当前实现：**一个对话固定一个 Bot**，聊天 / 任务书 / 确认后的执行 / 完成 / 继续修改都在同一条 DSH 原生会话里；数据为 SQLite `user_version = 5`（5 张表，`conversations.model_override` 为新增可空 JSON 列，支持 v4→v5 无损迁移）；Host 工具恰好 7 个；动作 25 个；`StudioData` 只含 `roles / skills / creations / conversations / pendingAttachments / activeConversationId` 及运行时 `executionCatalog / artifacts`。v0.20.0 增加会话模型 / 推理等级选择与 Bot 默认模型 / 绑定 Skill 展示；模型覆盖只写入当前 `Conversation.modelOverride`，不改 Bot 默认。v0.21.0 精简新库内置 Skill 种子：不再 seed 来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把 `xhs-deep-read` 与 Agent Harness研究员 Bot 纳入内置。新库 5 Bot / 8 Skill：4 个领域 Bot 只绑 `review-redlines`；Agent Harness研究员默认绑 `xhs-publish-guard` / `xhs-deep-read` / `image-generation`，沿用 `standard` preset 与 `ark / deepseek-v4-1-flash-261214 / Max`。v0.22.0 只把创作页重排：H1 用当前任务书标题 / 手动对话标题，Bot / 模型 / Skill 上移到 `.cs-createContext`，助手消息去卡片化，任务条移出消息流、常驻 composer 上方，composer 只保留输入 / 附件 / 清空 / 发送；后端、SQLite、动作、工具、模型注入不变。
 >
 > v0.18.0 及更早的主 Bot 总控、工作台 Drawer、主 Bot 模型位、任务书 / 执行双会话、job / approval、平台 / draft 等实现均已删除。旧验证事实只保留在 [TESTING.md](TESTING.md)「历史验证记录（≤v0.18）」与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 旧章节，不再作为当前依据。
+
+> **v0.22.1 补丁**：只在 `.cs-mainChatLog` 上新增 `overflow-x: hidden` 与 design-contract 回归断言，数据 / 动作 / 工具 / Prompt 无变化。
 
 ## 1. 技术栈与边界
 

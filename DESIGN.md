@@ -1,7 +1,7 @@
 ---
 version: 0.22.1
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.22.1 的视觉规范：暖纸与墨绿。v0.19.0 起采用 Bot 直聊，v0.22.0 把它重排为安静的创作页——顶栏小号「创作」眉题 + 当前对话 / 任务书标题 H1 与「新对话 / 对话 / 在 DSH 中打开」，标题下的上下文条包含必选原生 Bot 选择器、会话模型 / Skill 摘要，附件、清空、发送收进精简 composer，首条消息后 Bot 与模型锁定；对话 Drawer 管理进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 外链；「当前任务」条常驻输入框上方，提供任务书预览 / 审阅并开始、执行中 / 已完成状态与可展开的交付文件；助手正文直接排在纸面，连续回复只显示一次身份。没有旧主 Bot 模型位、工作台 Drawer、审批卡或平台对象。视觉 token 与共享 UI kit 沿用暖纸 / 墨绿系统（220px 暖炭侧栏、衬线标题、10px 控件圆角、单一墨绿强调、Radix Dialog / AlertDialog / Switch / Drawer、原生 Select、可访问性与 reduced-motion）。v0.20.0 增加会话模型 / 推理等级菜单，v0.21.0 精简旧内置并补入 xhs-deep-read 与 Agent Harness研究员 Bot；v0.22.0 只重排创作页，不改数据库、动作、工具或模型注入；v0.22.1 给创作消息日志加上 `overflow-x: hidden`，裁掉内容水平溢出的滚动条。规范以 src/client/styles.ts 的运行时 token 为准；真实窗口验收证据见 docs/UI-ACCEPTANCE.md。"
+description: "雕龙阁（Creator Studio）v0.22.1 的视觉规范：暖纸与墨绿。v0.19.0 起采用 Bot 直聊，v0.22.0 把它重排为安静的创作页——顶栏小号「创作」眉题 + 当前对话 / 任务书标题 H1 与「新对话 / 对话 / 在 DSH 中打开」，标题下的上下文条包含必选原生 Bot 选择器、会话模型 / Skill 摘要，附件、清空、发送收进精简 composer，首条消息后 Bot 与模型锁定；对话 Drawer 管理进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 外链；「当前任务」条常驻输入框上方，提供任务书预览 / 审阅并开始、执行中 / 已完成状态与可展开的交付文件；助手正文直接排在纸面，连续回复只显示一次身份。没有旧主 Bot 模型位、工作台 Drawer、审批卡或平台对象。视觉 token 与共享 UI kit 沿用暖纸 / 墨绿系统（220px 暖炭侧栏、衬线标题、10px 控件圆角、单一墨绿强调、Radix Dialog / AlertDialog / Switch / Drawer、原生 Select、可访问性与 reduced-motion）。v0.20.0 增加会话模型 / 推理等级菜单，v0.21.0 精简旧内置并补入 xhs-deep-read 与 Agent Harness研究员 Bot；v0.22.0 只重排创作页，不改数据库、动作、工具或模型注入；v0.22.1 给创作消息日志加上 `overflow-x: hidden`，作为内容水平溢出的防溢出加固。规范以 src/client/styles.ts 的运行时 token 为准；真实窗口验收证据见 docs/UI-ACCEPTANCE.md。"
 reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md, historical only); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.10.0–v0.18.x main Bot / workbench / platform history (retired, not current); v0.19.0 Bot direct chat with one conversation ↔ one Bot, same-session brief and execution, full conversation lifecycle, fresh-only SQLite v4; v0.19.1 built-in Xiaohongshu publish-compliance Skill added to seed and existing v4 databases; v0.20.0 composer Bot model / Skill context strip with per-conversation model and reasoning override, SQLite v5 with v4→v5 additive migration; v0.21.0 retires seven built-in method/format Skills and seeds xhs-deep-read plus the Agent Harness researcher Bot; v0.22.0 quiet create page rewrite with a conversation-led H1, header context bar, unboxed assistant messages, docked task strip and compact composer; v0.22.1 clips horizontal overflow in the create chat log"
 
 colors:
@@ -123,7 +123,7 @@ components:
 
 # 雕龙阁 Design System · v0.22.1（Bot 直聊 / 安静创作页 / 暖纸与墨绿）
 
-> **当前版本 v0.22.1：Bot 直聊，安静创作页。** 一个对话固定一个 Bot，聊天、任务书确认、执行与继续修改仍都在同一条 DSH 原生会话。v0.22.0 只改创作页信息层级：顶部小号「创作」眉题 + 当前对话 / 任务书标题 H1；Bot 选择、会话模型、Skill 摘要上移到标题下的上下文条（开始后只读）；助手消息直接排在暖纸面，连续回复只显示一次身份；「当前任务」条常驻 composer 上方，交付文件按需展开并限高滚动；composer 只保留 textarea、附件、清空（有内容时）和发送。Bot 选择器仍在首条消息后锁定；模型首条消息前可改、之后锁定。v0.22.0 不改数据库、动作、工具或模型注入逻辑；v0.22.1 仅给 `.cs-mainChatLog` 加上 `overflow-x: hidden`，修复长对话内容横向溢出时消息区顶部出现横向滚动条的问题。
+> **当前版本 v0.22.1：Bot 直聊，安静创作页。** 一个对话固定一个 Bot，聊天、任务书确认、执行与继续修改仍都在同一条 DSH 原生会话。v0.22.0 只改创作页信息层级：顶部小号「创作」眉题 + 当前对话 / 任务书标题 H1；Bot 选择、会话模型、Skill 摘要上移到标题下的上下文条（开始后只读）；助手消息直接排在暖纸面，连续回复只显示一次身份；「当前任务」条常驻 composer 上方，交付文件按需展开并限高滚动；composer 只保留 textarea、附件、清空（有内容时）和发送。Bot 选择器仍在首条消息后锁定；模型首条消息前可改、之后锁定。v0.22.0 不改数据库、动作、工具或模型注入逻辑；v0.22.1 仅给 `.cs-mainChatLog` 加上 `overflow-x: hidden` 作为防溢出加固。验收中标题下的灰色细边已证实是上一条用户气泡底部滚出视口后的裁切，不是横向滚动条。
 
 > **v0.19.0–v0.21.0 的 Bot 直聊布局（历史）。** 一个对话固定一个 Bot；唯一 composer 在创作页里，Bot 选择器在 composer 内且首条消息后锁定；聊天、任务书、确认后的执行与继续修改都在同一条 DSH 原生会话里。v0.20.0 在 composer 增加上下文条：选中 Bot 后显示当前有效模型 / 推理等级与绑定 Skill；首条消息前可通过模型菜单选择模型与推理等级，首条消息后锁定。设计重心是：顶栏「创作 · Bot」+ 当前对话、composer（含模型 / Skill 上下文条）、任务卡 / 任务书审阅、交付文件预览，以及对话 Drawer 的完整生命周期。v0.21.0 的内置调整只改 Seed / 旧库补齐与默认绑定：Bot 页会出现第 5 个内置 Bot「Agent Harness研究员」，Skill 库会出现第 8 个内置 Skill「链接深读 · 小红书图文」，页面布局与视觉 token 不变。
 >
@@ -293,7 +293,7 @@ components:
 - `<=860px`：全局侧栏变横向暖炭顶栏（品牌文字隐藏，徽标隐藏但 `aria-label` 保留）；创作页保持 100% 高度、顶栏折行；Bot / Skill 网格单列；Skill 库单列且工具栏保留、列表横向滚动；Bot 表单单列且 Skill 多选区限高滚动；composer 工具栏折行；弹窗 wide 100%。
 - `<=760px`：创作页顶栏折行、H1 折两行、上下文条换行、log / 任务条 / composer 左右 16px、用户气泡最大宽 88%、Drawer `min(440px, 100%)`、审阅 footer 可列排。
 - `<=620px`：弹窗内边距 16–18px；任务书 / 预览 footer 列排、按钮可伸展；Bot 卡内边距收窄；记录元数据分隔点隐藏。
-- v0.22.0 当前影响页真实窗口基线为 1512×874 点（CUA 原始 2693×1557，裁后 2193×1557）；真窗截图与 manifest 在官方包验收后写入。v0.21.0 及更早的截图保留为历史。只验收桌面宽度，窄窗 / 移动响应式仍由 CSS 媒体查询与 jsdom 回归覆盖，不能据此宣称已手测。
+- v0.22.1 当前影响页真实窗口基线为 1512×874 点（CUA 原始 2693×1557，裁后 2193×1557）；官方 v0.22.1 包三张真窗截图与逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 与 [v0221-manifest.json](docs/screenshots/v0221-manifest.json)。v0.21.0 及更早的截图保留为历史。只验收桌面宽度，窄窗 / 移动响应式仍由 CSS 媒体查询与 jsdom 回归覆盖，不能据此宣称已手测。
 
 ## 09 / Agent Prompt Guide
 

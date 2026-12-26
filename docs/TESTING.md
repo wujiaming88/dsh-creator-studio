@@ -1,8 +1,26 @@
-# 测试与验证（v0.20.0 · Bot 直聊 + 会话级模型）
+# 测试与验证（v0.21.0 · Bot 直聊 + 会话级模型 + 内置精简）
 
-> **当前（v0.20.0）**：本版在 Bot 直聊基础上增加 composer 的会话模型 / Skill 上下文条、模型与推理等级菜单和 `conversation.model.set`；`Conversation` 增加 `modelOverride`，SQLite 升级为 v5 并支持 v4→v5 自动无损迁移。**自动化 / 静态验证与官方 v0.20.0 包真实窗口影响页验收均通过（2026-12-26）**，见下文 v0.20.0 段；官方包证据、8 张截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.20.0 段与 [v0200-manifest.json](screenshots/v0200-manifest.json)。`docs/screenshots/` 中的 v0.19.1 及更早证据是历史。
+> **当前（v0.21.0）**：本版从 fresh seed 移除 7 个旧方法 / 格式 Skill，并把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置；4 个领域 Bot 的默认绑定收为 `review-redlines`，Agent Harness研究员默认绑定 `xhs-publish-guard` / `xhs-deep-read` / `image-generation`。**自动化 / 静态验证、官方 v0.21.0 包真实窗口只读验收与 live 清理均通过（2026-12-26）**，见下文 v0.21.0 段；官方包证据、5 张截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.21.0 段与 [v0210-manifest.json](screenshots/v0210-manifest.json)。
 >
-> **下面的 v0.19.1、v0.19.0 及更早章节是「历史验证记录」**，其中 v0.19.1 的 39 files / 351 tests，v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.20.0，也不再作为当前验证依据。历史事实与哈希不改写。
+> **下面的 v0.20.0、v0.19.1、v0.19.0 及更早章节是「历史验证记录」**，其中 v0.20.0 的 40 files / 371 tests 与 v4→v5 迁移 / composer 证据、v0.19.1 的 39 files / 351 tests，v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.21.0，也不再作为当前验证依据。历史事实与哈希不改写。
+
+## v0.21.0 内置 Skill / Bot 精简与补入（2026-12-26）
+
+**结论：自动化 / 静态通过；官方 v0.21.0 包真实窗口只读验收与 live 清理通过；未发送付费模型消息。**
+
+- **`pnpm verify` exit 0（2026-12-26 23:10 发布前最终全量；23:40 写入文档 / 截图 / manifest 后复跑再次 exit 0，计数、覆盖率与阈值相同）**：typecheck / build 通过；**41 test files / 375 tests 全部通过**；覆盖率 **statements 96.93% / branches 90.26% / functions 98.32% / lines 98.73%**（阈值未放宽：lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%）；`test/design-contract.test.ts` **6/6**；Promptfoo 离线 golden **6/6（44 assertions）**；bench 8 个操作全部预算通过（数据集 45 roles / 48 Skills / 40 creations / studio.db 400.0 KiB；23:40 复跑 `snapshot.read` p95 0.08ms、`conversation.chat.start` p95 15.87ms，其余见验证日志）。
+- **v0.21.0 新增 / 更新的自动化用例**：
+  - `test/xhs-deep-read-skill.test.ts`（4 个用例）：内置 `xhs-deep-read` 的 ID / slug / 名称 / 分类 / 颜色与 4 个文件的 SHA-256、26077 字符和 stable v1；Agent Harness研究员内置角色（名称、`standard` preset、模型、3 个绑定）；已有 v5 库缺少两项时加载补齐且不覆盖用户修改；用户原标题 / 名称保留并不重复补齐。逐文件 SHA-256 为：`SKILL.md` `e1d479e7b51be5264a5819a1c38faf09560383e2aab9dfc9b8e26f8cca1dc551`、`references/deep-reading-workbench.md` `11e240e3ebb3328ca80969aaa59e3c10a242280a5eee99b3a1b021e388a7acd7`、`references/image-and-copy-spec.md` `268711f44d1149b52d21f4e32444cde4b858edb8e3b913f61979534203cbe701`、`scripts/check_package.py` `799fc6f648e729a8f58acc6c827514a2bcc7229dc6631fe52eaf40669c4ef998`。
+  - 既有 `studio.test.ts` / `generation-skills.test.ts` / `xhs-publish-guard-skill.test.ts` / `client-app.test.tsx` / `client-roles.test.tsx` / `server.test.ts` / `execution.test.ts` / `session-prompt.test.ts` 同步 5 个内置 Bot、8 个内置 Skill、Agent Harness 的 3 个默认绑定与内置审稿 Skill 的归属；`session-prompt.test.ts` 的非生成 Skill 断言排除 `xhs-deep-read`（其说明本身提到 `image-generation`），不改变非生成 Skill 不注入生成说明的断言。
+- **官方 v0.21.0 包**：PR [#64](https://github.com/wujiaming88/dsh-creator-studio/pull/64) 已合入，main 合并提交 `c760bbd731da31606c41b25f1e19765235e783d7`，annotated tag `v0.21.0`；`pnpm release:pack v0.21.0` 生成 `.releases/v0.21.0/wujiaming88-dsh-creator-studio-0.21.0.tgz`（SHA-256 `7225f88ac0afa5992bd1840c9eff1f758bf063e80319565f7d3ba5895dd3ab07`）。`plugin_manager install_bundle` 返回 `application: applied` / version `0.21.0`；desktop profile 依赖为官方 `file:` tarball，安装目录为真实目录、版本 `0.21.0`、无 `src/`。PR CI `verify` 通过。候选 tarball 为同一 commit 的 `5ccff4a` 打包结果，SHA-256 与官方同值；候选只用于 fresh seed 窗口检查，不是最终官方证据。
+- **live 清理（用户授权）**：停用插件并确认无句柄后 `.backup` 到 `/tmp/cs-v0210-verification/live-before-cleanup/studio.db`（SHA-256 `6f4b666cf978093813977514bb0f356981b633d877a27aca6c301c2ddaf59521`，`user_version = 5`、integrity ok、5 Bots / 15 Skills / 2 conversations / 1 creation / 0 pendingAttachments）。随后用当前 main 源码的 `StudioEngine.dispatch` 执行 `role.save`（只更新 `skillIds`，4 个领域 Bot → `review-redlines`，Agent Harness研究员 → `xhs-publish-guard` / `xhs-deep-read` / `image-generation`）与 7 次 `skill.delete`，没有直接修改业务行。清理后**5 Bots / 8 Skills / 2 conversations / 1 creation / 0 pendingAttachments，`user_version = 5`，`integrity_check = ok`**，0 个悬空绑定、0 个退役 Skill 残留；数据库 SHA-256 `5ca91fd99bb17c485d745a5aa23d2f309f1693d52549c054abfbd3c0828cd3d2`；两条对话（`conversation_9691ae8eee03`、`conversation_54a6aef7facc`）、一条创作（`creation_d79950f24a98`）与 `model_override` 全部保留。
+- **官方包真实窗口只读验收（2026-12-26，1512×874 点窗口，CUA 原始 2693×1557，裁后 2193×1557）**：
+  1. Skill 页显示 8 / 8，列表只有 8 个内置 Skill，7 个退役 Skill 不再出现；选中「链接深读 · 小红书图文」显示 v1 stable、分类「写作」、4 个文件（`SKILL.md`、2 个 references、`scripts/check_package.py`）。
+  2. Bot 页显示 5 个内置 Bot：4 个领域 Bot 与 Agent Harness研究员；Agent Harness 卡片显示 `deepseek-v4-1-flash-261214 · ark · Max`。
+  3. 「大模型研究」编辑显示 已选 1 / 8；AX 树确认审稿红线=1，链接深读、小红书发布合规、B 站视频策划=0；取消未保存。
+  4. 「Agent Harness研究员」编辑显示 已选 3 / 8；AX 树确认链接深读=1、小红书发布合规=1、图像生成=1，审稿红线=0、B 站视频策划=0；截图可见前两枚勾选与 3 / 8，第三枚由同窗口 AX 树确认（截图视区未显示）；取消未保存。
+  5. 验收后 live 仍为 5 / 8 / 2 / 1 / 0，`integrity_check = ok`，DB SHA-256 仍为 `5ca91f…cd3d2`；未发送模型消息、未保存 UI 编辑，未删除对话或创作。5 张官方截图 / 哈希 / 复核记录见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.21.0 段与 [v0210-manifest.json](screenshots/v0210-manifest.json)。
+- **未验证 / 边界**：未发送付费模型消息，未实际运行任务书 / 执行 / 媒体 / 附件 / MemOS / Skill A-B / Skill 同步；未在真实窗口手测窄屏 / 深色 / 英文 / 键盘与读屏全流程、错误态、归档 / 删除 / 恢复 / 下载保存；live 原本已有 `xhs-deep-read` 与 Agent Harness研究员，官方窗口没有构造缺少它们的库，`ensureXhsDeepReadSkill` / `ensureAgentHarnessRole` 的旧库补齐由自动化测试覆盖。官方包与 tag 不因本次文档 / 截图证据更新移动或重打。
 
 ## v0.20.0 composer 会话模型 / Skill（2026-12-26）
 

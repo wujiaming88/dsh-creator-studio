@@ -6,13 +6,13 @@
 
 > **当前版本是 v0.21.0「精简内置 Skill」。** 新库 seed 5 个 Bot / 8 个 Skill：B 站视频策划、审稿红线、小红书发布合规与限流应对、链接深读 · 小红书图文，以及图像 / 视频 / 音频 / 3D 四个生成 Skill。4 个领域 Bot 默认只绑定「审稿红线」；内置 Agent Harness研究员 Bot 默认绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。不再内置的 7 个 Skill 是：来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜。它们只从新库种子移除，已有库里的历史副本不会被自动删除，可在 Skill 库查看或手动删除。v0.20.0 的会话模型 / Skill 展示、v0.19.1 内置审稿和 v0.19.0 Bot 直聊模型继续保留；v0.20.0 及更早的官方包验收属于历史记录，v0.21.0 的验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
-## v0.21.0：精简内置 Skill
+## v0.21.0：精简内置 Skill，补入链接深读与 Agent Harness研究员 Bot
 
-- **新库内置 Skill 从 14 个收为 7 个**：保留 B 站视频策划（`bilibili-video-plan`）、审稿红线（`review-redlines`）、小红书发布合规与限流应对（`xhs-publish-guard`）与 4 个生成 Skill（`image-generation` / `video-generation` / `audio-generation` / `3d-generation`）。
+- **新库内置 Skill 从 14 个收为 8 个**：保留 B 站视频策划（`bilibili-video-plan`）、审稿红线（`review-redlines`）、小红书发布合规与限流应对（`xhs-publish-guard`）与 4 个生成 Skill（`image-generation` / `video-generation` / `audio-generation` / `3d-generation`）；把用户刚写的「链接深读 · 小红书图文」（`xhs-deep-read`，4 个文件）收录为内置。
 - **7 个旧 Skill 不再内置**：来源核查（`source-check`）、母稿结构（`editorial-structure`）、小红书语感（`xiaohongshu-voice`）、小红书图文格式（`xiaohongshu-note-format`）、X thread 格式（`x-thread-format`）、封面简报（`cover-brief`）、视频分镜（`video-storyboard`）。
-- **默认绑定同步收紧**：4 个新库领域 Bot 的初始 `skillIds` 只剩 `review-redlines`；其余内置 Skill 仍只有显式绑定才进入会话。
-- **只改 seed，不动数据结构**：SQLite 仍为 v5 / 5 张表，25 个动作与 7 个 Host 工具不变。已有库里的历史副本不会自动删除，避免升级时直接销毁用户可能已经修改过的 Skill；如需清理，可在 Skill 库不绑定后手动删除。
-- **不把生成 Skill 变成默认绑定**：`ensureGenerationSkills` / `ensureXhsPublishGuardSkill` 的旧库补齐逻辑保留；生成 Skill 与内置审稿 Skill 仍只有被绑定时才进入会话。
+- **默认绑定重整**：4 个新库领域 Bot 的初始 `skillIds` 只剩 `review-redlines`；新增第 5 个内置 Bot「Agent Harness研究员」（`role_116735304fb1`），沿用用户现有设定、`standard` preset 与 `ark / deepseek-v4-1-flash-261214 / Max`，默认绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。
+- **只改 seed 与旧库补齐，不动数据结构**：SQLite 仍为 v5 / 5 张表，25 个动作与 7 个 Host 工具不变。旧 v5 库加载时幂等补齐缺失的内置生成 / 审稿 / xhs-deep-read Skill 与 Agent Harness研究员 Bot；同 ID / slug / 名称的用户版本不被覆盖。已有库里的 7 个退役 Skill 副本不会自动删除，避免升级时直接销毁用户可能已经修改过的 Skill；如需清理，可在 Skill 库不绑定后手动删除。
+- **不无条件注入**：`ensureGenerationSkills` / `ensureXhsPublishGuardSkill` / `ensureXhsDeepReadSkill` / `ensureAgentHarnessRole` 仅补齐库数据；任何 Skill 仍只有被 Bot 实际绑定时才进入会话。
 
 ## v0.20.0：composer 的会话模型与 Skill 展示（历史）
 
@@ -92,10 +92,10 @@ pnpm verify
 - [产品定位与边界](docs/PRODUCT.md) — v0.20.0 的 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
 - [使用指南](docs/USAGE.md) — v0.20.0 Bot 直聊完整指南：入口、选 Bot、会话模型 / Skill、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.19 测试范围、覆盖率；历史验证记录（≤v0.18）
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.21 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、v0.19 组件组合、Radix 原语、可访问性约定
-- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明保持 v0.20.0；v0.19.1 及更早的证据保留为历史
+- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明与 v0.21.0 官方包验收；v0.20.0 及更早证据保留为历史
 - [v0.6 设计复盘](docs/UX-REVIEW.md) — 仅历史（≤v0.18）设计背景，不代表当前界面
 
 ## 已知边界
@@ -115,7 +115,7 @@ pnpm verify
 
 ### v0.21.0 — 精简内置 Skill（当前）
 
-新库不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜 7 个 Skill；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对及 4 个生成 Skill，并把链接深读 · 小红书图文（xhs-deep-read）与 Agent Harness研究员 Bot 收录为内置，共 8 个 Skill / 5 个 Bot。4 个领域 Bot 的初始绑定收为 `review-redlines` 一项；Agent Harness研究员默认绑定 `xhs-publish-guard`、`xhs-deep-read`、`image-generation`。旧 v5 库加载时幂等补齐缺失的内置 Skill 与 Bot（同 ID / slug / 名称优先保留用户版本）；已有库中旧 Skill 不自动删除。仅改变 seed / 旧库补齐与测试夹具，不改变 SQLite v5 结构、25 个动作与 7 个 Host 工具。官方包 × 真实窗口验收与文档证据见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 的 v0.21.0 段。
+新库不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜 7 个 Skill；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对及 4 个生成 Skill，并把链接深读 · 小红书图文（xhs-deep-read）与 Agent Harness研究员 Bot 收录为内置，共 8 个 Skill / 5 个 Bot。4 个领域 Bot 的初始绑定收为 `review-redlines` 一项；Agent Harness研究员默认绑定 `xhs-publish-guard`、`xhs-deep-read`、`image-generation`。旧 v5 库加载时幂等补齐缺失的内置 Skill 与 Bot（同 ID / slug / 名称优先保留用户版本）；已有库中旧 Skill 不自动删除。仅改变 seed / 旧库补齐与测试夹具，不改变 SQLite v5 结构、25 个动作与 7 个 Host 工具。PR #64 合入 main 的合并提交 `c760bbd731da31606c41b25f1e19765235e783d7`，annotated tag `v0.21.0`；官方 tarball SHA-256 `7225f88ac0afa5992bd1840c9eff1f758bf063e80319565f7d3ba5895dd3ab07` 已安装并完成真实窗口只读验收，5 张截图 / 哈希见 [v0210-manifest.json](docs/screenshots/v0210-manifest.json)，逐页判定见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 的 v0.21.0 段。
 
 ### v0.20.0 — composer 展示 Bot 默认模型 / Skill，支持会话级模型与推理等级（历史）
 

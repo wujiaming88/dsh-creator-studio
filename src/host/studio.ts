@@ -22,6 +22,7 @@ import { unavailableExecutionCatalog, type ExecutionBridge } from './execution';
 import type { LlmBridge } from './llm';
 import { createSeedData } from './seed';
 import { builtinGenerationSkills } from './generation-skills';
+import { builtinXhsPublishGuardSkill } from './xhs-publish-guard';
 import {
   prepareSkillFolder,
   prepareUploadedSkillFolder,
@@ -211,8 +212,9 @@ export class StudioEngine {
         throw new StudioError(`本地数据库结构无效：${(error as Error).message}`, 'CORRUPT_STATE');
       }
       try {
-        const changed = this.ensureGenerationSkills(stored);
-        if (changed) await this.persist(stored);
+        const changedGeneration = this.ensureGenerationSkills(stored);
+        const changedXhs = this.ensureXhsPublishGuardSkill(stored);
+        if (changedGeneration || changedXhs) await this.persist(stored);
       } catch (error) {
         throw new StudioError(`本地数据库无法保存：${(error as Error).message}`, 'IO_ERROR');
       }
@@ -829,6 +831,18 @@ export class StudioEngine {
       changed = true;
     }
     return changed;
+  }
+
+  /**
+   * v0.19.1 adds the built-in Xiaohongshu publish-compliance Skill to existing
+   * v4 databases without bumping the data version. A same-id or same-slug Skill
+   * is left untouched so user edits and uploads keep priority.
+   */
+  private ensureXhsPublishGuardSkill(data: StudioData): boolean {
+    const builtin = builtinXhsPublishGuardSkill(this.now());
+    if (data.skills.some(skill => skill.id === builtin.id || skill.slug === builtin.slug)) return false;
+    data.skills.push(builtin);
+    return true;
   }
 
   private briefFilePath(creationId: string): string {

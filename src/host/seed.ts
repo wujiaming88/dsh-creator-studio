@@ -2,6 +2,7 @@ import type { RoleProfile, Skill, SkillFile, StudioData } from '../shared/types'
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 import { makeSkillFolder } from './skill-folder';
 import { builtinGenerationSkills } from './generation-skills';
+import { builtinXhsPublishGuardSkill } from './xhs-publish-guard';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -272,6 +273,7 @@ export function builtinSkills(now: string): Skill[] {
         ].join(ENTER),
       }],
     ),
+    builtinXhsPublishGuardSkill(now),
     versionedSkill(
       'skill-cover-brief',
       'cover-brief',

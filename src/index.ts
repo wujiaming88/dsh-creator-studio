@@ -9,7 +9,6 @@ import { createSkillSaveTool } from './host/skill-tool';
 import { createBriefSaveTool } from './host/brief-tool';
 import { createExecutionCompleteTool } from './host/execution-tool';
 import { createMediaTools, type MediaRuntime } from './host/media-tools';
-import { createMainTools } from './host/main-tools';
 import { STUDIO_API_PREFIX } from './shared/constants';
 import { StudioEngine } from './host/studio';
 
@@ -51,7 +50,6 @@ export function createCreatorStudioTools(engine: StudioEngine, runtime: MediaRun
     createSkillSaveTool(engine),
     createBriefSaveTool(engine),
     createExecutionCompleteTool(engine),
-    ...createMainTools(engine),
     ...createMediaTools({ runtime }),
   ];
 }

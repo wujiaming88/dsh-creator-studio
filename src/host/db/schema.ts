@@ -1,9 +1,6 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type {
   CreationAttachment,
-  CreationDraft,
-  MainApproval,
-  MainJob,
   RoleProfile,
   Skill,
   TaskBrief,
@@ -43,83 +40,37 @@ export const skills = sqliteTable('skills', {
 export const creations = sqliteTable('creations', {
   id: text('id').primaryKey(),
   ordinal: integer('ordinal').notNull(),
+  conversationId: text('conversation_id').notNull(),
   idea: text('idea').notNull(),
   roleId: text('role_id').notNull(),
   roleName: text('role_name').notNull(),
   attachments: text('attachments', { mode: 'json' }).$type<CreationAttachment[]>().notNull(),
-  briefSessionId: text('brief_session_id').notNull(),
-  briefAgentPreset: text('brief_agent_preset'),
   brief: text('brief', { mode: 'json' }).$type<TaskBrief | null>(),
-  executionSessionId: text('execution_session_id'),
-  executionAgentPreset: text('execution_agent_preset'),
   executedAt: text('executed_at'),
   completedAt: text('completed_at'),
-  archivedAt: text('archived_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
 
-export const creationDrafts = sqliteTable('creation_drafts', {
+export const pendingAttachments = sqliteTable('pending_attachments', {
   id: integer('id').primaryKey(),
-  idea: text('idea').notNull(),
-  roleId: text('role_id'),
   attachments: text('attachments', { mode: 'json' }).$type<CreationAttachment[]>().notNull(),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
 });
 
-export const mainConversations = sqliteTable('main_conversations', {
+export const conversations = sqliteTable('conversations', {
   id: text('id').primaryKey(),
   ordinal: integer('ordinal').notNull(),
+  botId: text('bot_id'),
   title: text('title').notNull(),
   titleEdited: integer('title_edited', { mode: 'boolean' }).notNull(),
   active: integer('active', { mode: 'boolean' }).notNull(),
   sessionId: text('session_id').notNull(),
   agentPreset: text('agent_preset'),
-  model: text('model', { mode: 'json' }).$type<TextModelSelection | null>(),
   archivedAt: text('archived_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
   lastActiveAt: text('last_active_at').notNull(),
 });
 
-export const mainJobs = sqliteTable('main_jobs', {
-  id: text('id').primaryKey(),
-  ordinal: integer('ordinal').notNull(),
-  kind: text('kind').notNull(),
-  status: text('status').notNull(),
-  title: text('title').notNull(),
-  mainSessionId: text('main_session_id').notNull(),
-  workerSessionId: text('worker_session_id'),
-  creationId: text('creation_id'),
-  roleId: text('role_id'),
-  roleName: text('role_name'),
-  skillId: text('skill_id'),
-  skillName: text('skill_name'),
-  summary: text('summary'),
-  error: text('error'),
-  compare: text('compare', { mode: 'json' }).$type<unknown>(),
-  lastEvent: text('last_event'),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
-  completedAt: text('completed_at'),
-});
-
-export const mainApprovals = sqliteTable('main_approvals', {
-  id: text('id').primaryKey(),
-  ordinal: integer('ordinal').notNull(),
-  kind: text('kind').notNull(),
-  status: text('status').notNull(),
-  title: text('title').notNull(),
-  detail: text('detail').notNull(),
-  contentDigest: text('content_digest').notNull(),
-  createdAt: text('created_at').notNull(),
-  decidedAt: text('decided_at'),
-  mainSessionId: text('main_session_id').notNull(),
-  creationId: text('creation_id'),
-  skillId: text('skill_id'),
-  jobId: text('job_id'),
-});
-
 /** Only Drizzle-owned Studio state lives here. MemOS owns its own database. */
-export const studioSchema = { bots, skills, creations, creationDrafts, mainConversations, mainJobs, mainApprovals };
+export const studioSchema = { bots, skills, creations, pendingAttachments, conversations };

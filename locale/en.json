@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Creator Studio",
-    "description": "A local-first, session-first creation workspace for DSH: the 创作 page shows the main Bot conversation with one composer; optionally specify a domain Bot, let the main Bot dispatch a brief in a real DSH native session, confirm it and continue in an execution session. Supports Bot profiles, per-Bot model service, model and reasoning effort (follow the DSH default when unset), Agent Skills folder bindings, Skill authoring and A/B debugging with the DSH default model, publishing and rollback. Data stays in your local profile; nothing is published automatically. Open it from the sidebar entry “雕龙阁”. Built for DSH 0.3.0-rc.2.",
+    "description": "A local-first, conversation-first creation workspace for DSH with direct Bot chat: one conversation is bound to one Bot. Pick a Bot in the composer and chat directly; the same native DSH session covers the brief, your confirmation, execution and follow-up edits. Supports creating, switching, renaming, archiving, restoring and deleting conversations; Bot profiles with per-Bot model service, model and reasoning effort (follow the DSH default when unset); Agent Skills folder bindings and sync; and Skill authoring, A/B debugging, publishing and rollback. Data stays in your local profile; nothing is saved as a final draft or published automatically. Open it from the sidebar entry “雕龙阁”. Built for DSH 0.3.0-rc.2.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -86,27 +86,38 @@ async function main(): Promise<void> {
       },
     }));
 
+    const conversationIds: string[] = [];
+    const sessionIds: string[] = [];
     const creationIds: string[] = [];
-    await measure('creation.start', 40, 200, async index => {
+    await measure('conversation.chat.start', 40, 250, async index => {
+      const created = await engine.dispatch({ type: 'conversation.create', payload: {} });
+      conversationIds.push((created.result as { conversationId: string }).conversationId);
       const response = await engine.dispatch({
-        type: 'creation.start',
+        type: 'conversation.chat',
         payload: {
-          idea: `性能基准想法 ${index + 1}：从真实工程约束出发，写清楚一次技术取舍。`,
-          roleId: 'role-llm-research',
+          text: `性能基准想法 ${index + 1}：从真实工程约束出发，写清楚一次技术取舍。`,
+          botId: 'role-llm-research',
         },
       });
-      const result = response.result as { creationId: string };
+      const result = response.result as { creationId: string; sessionId: string };
       creationIds.push(result.creationId);
+      sessionIds.push(result.sessionId);
     });
 
-    await measure('brief.submit', 40, 150, index => engine.dispatch({
-      type: 'brief.submit',
-      payload: {
-        sessionId: `creator-studio-test-${index + 1}`,
-        title: `性能基准任务书 ${index + 1}`,
-        content: '## 目标\n给出一个可以验证的工程判断。\n\n## 约束\n区分事实、观点和推测。',
-      },
-    }));
+    await measure('brief.submit', 40, 150, async index => {
+      await engine.dispatch({
+        type: 'conversation.select',
+        payload: { conversationId: conversationIds[index] },
+      });
+      return engine.dispatch({
+        type: 'brief.submit',
+        payload: {
+          sessionId: sessionIds[index],
+          title: `性能基准任务书 ${index + 1}`,
+          content: '## 目标\n给出一个可以验证的工程判断。\n\n## 约束\n区分事实、观点和推测。',
+        },
+      });
+    });
 
     await measure('creation.execute', 30, 250, index => engine.dispatch({
       type: 'creation.execute',

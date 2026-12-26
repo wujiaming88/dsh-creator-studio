@@ -41,8 +41,8 @@ export interface RoleExecution {
 }
 
 /**
- * 领域 Bot：用户每次创作选择一个 Bot，与它在一条 DSH 会话里协作完成。
- * 内部类型 / JSON 字段沿用 RoleProfile / roleId / roles，保持对已发布 v0.3.x 数据的兼容；
+ * 领域 Bot：每个创作会话固定选择一个 Bot，与它在同一条 DSH 会话里直聊、
+ * 提交任务书并在确认后执行。内部类型 / JSON 字段沿用 RoleProfile / roleId / roles；
  * 对用户统一称 Bot。
  */
 export interface RoleProfile {
@@ -57,7 +57,7 @@ export interface RoleProfile {
   updatedAt: string;
   execution: RoleExecution;
   /**
-   * 这个 Bot 的模型与推理等级，用于它的任务书与执行会话。
+   * 这个 Bot 的模型与推理等级，用于它的全部对话与创作会话。
    * `null` 表示跟随 DSH 默认模型与默认推理等级。
    */
   model: TextModelSelection | null;
@@ -118,19 +118,10 @@ export interface CreationAttachment {
   mediaType: string;
   uploadBytes: number;
   createdAt: string;
-  /** Pending composer attachments stay with the main conversation they were added to. */
+  /** Pending composer attachments stay with the conversation they were added to. */
   conversationId?: string;
   image?: CreationImageRef;
   file?: CreationFileRef;
-}
-
-/** Saved composer state: one local draft that survives reloads and navigation. */
-export interface CreationDraft {
-  idea: string;
-  roleId: string | null;
-  attachments: CreationAttachment[];
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface TextModelSelection {
@@ -161,7 +152,7 @@ export type CreationArtifactKind = 'image' | 'markdown' | 'text' | 'other';
 export type CreationArtifactSource = 'declared' | 'discovered';
 
 /**
- * One file from an execution session workspace that the main conversation can
+ * One file from an execution session workspace that the conversation can
  * preview or download. These files stay in the native session directory; the
  * Studio DB stores no copy.
  */
@@ -178,92 +169,40 @@ export interface CreationArtifact {
 }
 
 /**
- * 一次创作的会话链路：先由任务书会话生成任务书，用户确认/修改后，
- * 再启动携带 Bot 设定与 stable Skill 的执行会话。这里只记录会话与任务书，
- * 不保存任何最终稿件。
+ * 一次对话中的创作任务。任务书与执行发生在同一条会话里；用户确认前只保存任务书，
+ * 确认后 Host 在同一 DSH 会话中发起执行轮次。这里只记录任务书与状态，不保存最终稿件。
  */
 export interface CreationRecord {
   id: string;
+  /** 这段创作归属的对话；一个对话同时至多有一条创作记录。 */
+  conversationId: string;
   /** 用户在创作入口写下的想法、背景、诉求与方向。 */
   idea: string;
   roleId: string;
   roleName: string;
-  /** User uploads carried from the composer through brief and execution sessions. */
+  /** User uploads carried from the composer into this conversation. */
   attachments: CreationAttachment[];
-  briefSessionId: string;
-  briefAgentPreset: string | null;
   brief: TaskBrief | null;
-  executionSessionId?: string;
-  executionAgentPreset?: string | null;
   executedAt?: string;
   /** User marked the execution work as finished; final copy remains in the native session. */
   completedAt?: string;
-  /** Archived records stay recoverable but leave the active lifecycle list. */
-  archivedAt?: string;
   createdAt: string;
   updatedAt: string;
-}
-
-export type MainJobKind = 'brief' | 'execution' | 'skill_authoring' | 'skill_iteration' | 'skill_compare';
-export type MainJobStatus = 'running' | 'waiting' | 'awaiting_confirmation' | 'completed' | 'failed' | 'interrupted';
-
-/** One delegation from the main Bot to a real worker session (or an A/B run). */
-export interface MainJob {
-  id: string;
-  kind: MainJobKind;
-  status: MainJobStatus;
-  title: string;
-  mainSessionId: string;
-  workerSessionId?: string;
-  creationId?: string;
-  roleId?: string;
-  roleName?: string;
-  skillId?: string;
-  skillName?: string;
-  summary?: string;
-  error?: string;
-  /** A/B result returned by the Host; never written back to the Skill. */
-  compare?: unknown;
-  /** Last worker event persisted for status projection (descriptive, not authoritative). */
-  lastEvent?: string;
-  createdAt: string;
-  updatedAt: string;
-  completedAt?: string;
-}
-
-export type MainApprovalKind = 'execute' | 'publish';
-export type MainApprovalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
-
-/** A deterministic user-confirmation card required before an irreversible step. */
-export interface MainApproval {
-  id: string;
-  kind: MainApprovalKind;
-  status: MainApprovalStatus;
-  title: string;
-  detail: string;
-  /** SHA-256 of the exact brief or Skill draft shown on the card. */
-  contentDigest: string;
-  createdAt: string;
-  decidedAt?: string;
-  /** The main conversation whose task produced this approval card. */
-  mainSessionId: string;
-  creationId?: string;
-  skillId?: string;
-  jobId?: string;
 }
 
 /**
- * One persistent main-Bot conversation. `sessionId` stays empty while the
- * conversation is only a local draft and gets its DSH session on first send.
+ * One persistent Bot conversation. The Bot is chosen in the composer before
+ * the first message and cannot change afterwards. `botId` starts null on an
+ * unsent draft; `sessionId` stays empty until the first message launches the
+ * DSH session. A non-empty `sessionId` always has a non-null `botId`.
  */
-export interface MainConversation {
+export interface Conversation {
   id: string;
+  botId: string | null;
   title: string;
   titleEdited: boolean;
   sessionId: string;
   agentPreset: string | null;
-  /** null follows DSH's current default model; a route only affects the main Bot. */
-  model: TextModelSelection | null;
   createdAt: string;
   updatedAt: string;
   lastActiveAt: string;
@@ -274,15 +213,13 @@ export interface StudioData {
   roles: RoleProfile[];
   skills: Skill[];
   creations: CreationRecord[];
-  mainConversations: MainConversation[];
-  activeMainConversationId: string | null;
-  jobs: MainJob[];
-  approvals: MainApproval[];
-  /** Latest saved composer draft (idea, selection and attachments). */
-  creationDraft: CreationDraft | null;
+  conversations: Conversation[];
+  activeConversationId: string | null;
+  /** Pending composer attachments, grouped by conversationId. Text is never persisted. */
+  pendingAttachments: CreationAttachment[];
   /** 仅随 snapshot 返回的运行时目录；持久化数据中不包含。 */
   executionCatalog?: ExecutionCatalog;
-  /** 仅随 snapshot 返回的交付文件索引；文件仍留在原生执行会话目录，不写入数据库。 */
+  /** 仅随 snapshot 返回的交付文件索引；文件仍留在原生会话目录，不写入数据库。 */
   artifacts?: Record<string, CreationArtifact[]>;
 }
 

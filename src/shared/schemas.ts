@@ -1,10 +1,7 @@
 /**
- * 雕龙阁 v0.10.0 边界 / 持久化对象的 Zod schema。
+ * 雕龙阁 v0.19 边界 / 持久化对象的 Zod schema。
  *
  * 终态 `StudioData` 不包含 `version` 与 `memories`（长期记忆由 MemOS 管理）。
- * `z.object` 默认丢弃未知字段：旧 JSON 携带的 `version` / `memories` 会被 strip，
- * 但缺少 `mainConversations` 等必需字段仍会解析失败。
- *
  * 这里的类型别名统一以 `FromSchema` 结尾，避免与 `types.ts` 中的接口同名。
  */
 import { z } from 'zod';
@@ -124,14 +121,6 @@ export const creationAttachmentSchema = z
     }
   });
 
-export const creationDraftSchema = z.object({
-  idea: z.string(),
-  roleId: z.string().nullable(),
-  attachments: z.array(creationAttachmentSchema),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-
 export const tokenUsageSchema = z.object({
   inputTokens: z.number(),
   outputTokens: z.number(),
@@ -146,74 +135,26 @@ export const taskBriefSchema = z.object({
 
 export const creationRecordSchema = z.object({
   id: z.string(),
+  conversationId: z.string().min(1, '不能为空'),
   idea: z.string(),
   roleId: z.string(),
   roleName: z.string(),
   attachments: z.array(creationAttachmentSchema),
-  briefSessionId: z.string(),
-  briefAgentPreset: z.string().nullable(),
   brief: taskBriefSchema.nullable(),
-  executionSessionId: z.string().optional(),
-  executionAgentPreset: z.string().nullable().optional(),
   executedAt: z.string().optional(),
   completedAt: z.string().optional(),
-  archivedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 
-export const mainJobSchema = z.object({
+export const conversationSchema = z.object({
   id: z.string().min(1, '不能为空'),
-  kind: z.enum(
-    ['brief', 'execution', 'skill_authoring', 'skill_iteration', 'skill_compare'],
-    { error: '不支持的 job kind' },
-  ),
-  status: z.enum(
-    ['running', 'waiting', 'awaiting_confirmation', 'completed', 'failed', 'interrupted'],
-    { error: '不支持的 job 状态' },
-  ),
-  title: z.string(),
-  mainSessionId: z.string(),
-  workerSessionId: z.string().optional(),
-  creationId: z.string().optional(),
-  roleId: z.string().optional(),
-  roleName: z.string().optional(),
-  skillId: z.string().optional(),
-  skillName: z.string().optional(),
-  summary: z.string().optional(),
-  error: z.string().optional(),
-  /** A/B 对比结果由 Host 写入，形状随能力演进；只要求是任意 JSON 值。 */
-  compare: z.unknown().optional(),
-  lastEvent: z.string().optional(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  completedAt: z.string().optional(),
-});
-
-export const mainApprovalSchema = z.object({
-  id: z.string().min(1, '不能为空'),
-  kind: z.enum(['execute', 'publish'], { error: '不支持的确认卡类型' }),
-  status: z.enum(['pending', 'approved', 'rejected', 'superseded'], { error: '不支持的确认卡状态' }),
-  title: z.string(),
-  detail: z.string(),
-  contentDigest: z.string().regex(/^[a-f0-9]{64}$/, 'contentDigest 必须是 64 位小写十六进制'),
-  createdAt: z.string(),
-  decidedAt: z.string().optional(),
-  mainSessionId: z.string().min(1, '不能为空'),
-  creationId: z.string().optional(),
-  skillId: z.string().optional(),
-  jobId: z.string().optional(),
-});
-
-export const mainConversationSchema = z.object({
-  id: z.string().min(1, '不能为空'),
+  botId: z.string().nullable(),
   title: z.string().trim().min(1, '对话标题不能为空').max(60, '对话标题最多 60 个字符'),
   titleEdited: z.boolean(),
-  // Empty only before the first main-session launch: the model can be picked
-  // in the composer first, like DSH's native composer, without creating a session.
+  // Empty only before the first message launches the Bot session.
   sessionId: z.string(),
   agentPreset: z.string().nullable(),
-  model: textModelSelectionSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   lastActiveAt: z.string(),
@@ -234,11 +175,9 @@ export const studioDataSchema = z.object({
   roles: z.array(roleProfileSchema),
   skills: z.array(skillSchema),
   creations: z.array(creationRecordSchema),
-  mainConversations: z.array(mainConversationSchema),
-  activeMainConversationId: z.string().nullable(),
-  jobs: z.array(mainJobSchema),
-  approvals: z.array(mainApprovalSchema),
-  creationDraft: creationDraftSchema.nullable(),
+  conversations: z.array(conversationSchema),
+  activeConversationId: z.string().nullable(),
+  pendingAttachments: z.array(creationAttachmentSchema),
   /** 仅 snapshot 携带的运行时目录；持久化数据中不包含。 */
   executionCatalog: executionCatalogSchema.optional(),
   /** 仅 snapshot 携带的运行时交付物索引；文件不写入数据库。 */
@@ -246,24 +185,45 @@ export const studioDataSchema = z.object({
 }).superRefine((data, ctx) => {
   const ids = new Set<string>();
   const sessions = new Set<string>();
-  for (const [index, conversation] of data.mainConversations.entries()) {
+  const conversationIds = new Set<string>();
+  const creationConversations = new Set<string>();
+  for (const [index, conversation] of data.conversations.entries()) {
     if (ids.has(conversation.id)) {
-      ctx.addIssue({ code: 'custom', path: ['mainConversations', index, 'id'], message: '主 Bot 对话 id 重复' });
+      ctx.addIssue({ code: 'custom', path: ['conversations', index, 'id'], message: '对话 id 重复' });
     }
     ids.add(conversation.id);
+    conversationIds.add(conversation.id);
     if (conversation.sessionId) {
       if (sessions.has(conversation.sessionId)) {
-        ctx.addIssue({ code: 'custom', path: ['mainConversations', index, 'sessionId'], message: '主 Bot 会话重复归属多个对话' });
+        ctx.addIssue({ code: 'custom', path: ['conversations', index, 'sessionId'], message: 'DSH 会话重复归属多个对话' });
       }
       sessions.add(conversation.sessionId);
+      if (!conversation.botId) {
+        ctx.addIssue({ code: 'custom', path: ['conversations', index, 'botId'], message: '已开始的对话必须绑定 Bot' });
+      }
+    }
+    if (conversation.botId && !data.roles.some(role => role.id === conversation.botId)) {
+      ctx.addIssue({ code: 'custom', path: ['conversations', index, 'botId'], message: '对话绑定的 Bot 不存在' });
     }
   }
-  if (data.activeMainConversationId !== null) {
-    const active = data.mainConversations.find(conversation => conversation.id === data.activeMainConversationId);
+  for (const [index, creation] of data.creations.entries()) {
+    if (!conversationIds.has(creation.conversationId)) {
+      ctx.addIssue({ code: 'custom', path: ['creations', index, 'conversationId'], message: '创作归属的对话不存在' });
+    }
+    if (creationConversations.has(creation.conversationId)) {
+      ctx.addIssue({ code: 'custom', path: ['creations', index, 'conversationId'], message: '一个对话同时只能有一条创作记录' });
+    }
+    creationConversations.add(creation.conversationId);
+    if (!data.roles.some(role => role.id === creation.roleId)) {
+      ctx.addIssue({ code: 'custom', path: ['creations', index, 'roleId'], message: '创作使用的 Bot 不存在' });
+    }
+  }
+  if (data.activeConversationId !== null) {
+    const active = data.conversations.find(conversation => conversation.id === data.activeConversationId);
     if (!active) {
-      ctx.addIssue({ code: 'custom', path: ['activeMainConversationId'], message: '当前主 Bot 对话不存在' });
+      ctx.addIssue({ code: 'custom', path: ['activeConversationId'], message: '当前对话不存在' });
     } else if (active.archivedAt) {
-      ctx.addIssue({ code: 'custom', path: ['activeMainConversationId'], message: '已归档的对话不能作为当前对话' });
+      ctx.addIssue({ code: 'custom', path: ['activeConversationId'], message: '已归档的对话不能作为当前对话' });
     }
   }
 });
@@ -285,13 +245,10 @@ export type ExecutionCatalogFromSchema = z.infer<typeof executionCatalogSchema>;
 export type CreationImageRefFromSchema = z.infer<typeof creationImageRefSchema>;
 export type CreationFileRefFromSchema = z.infer<typeof creationFileRefSchema>;
 export type CreationAttachmentFromSchema = z.infer<typeof creationAttachmentSchema>;
-export type CreationDraftFromSchema = z.infer<typeof creationDraftSchema>;
 export type TokenUsageFromSchema = z.infer<typeof tokenUsageSchema>;
 export type TaskBriefFromSchema = z.infer<typeof taskBriefSchema>;
 export type CreationRecordFromSchema = z.infer<typeof creationRecordSchema>;
-export type MainJobFromSchema = z.infer<typeof mainJobSchema>;
-export type MainApprovalFromSchema = z.infer<typeof mainApprovalSchema>;
-export type MainConversationFromSchema = z.infer<typeof mainConversationSchema>;
+export type ConversationFromSchema = z.infer<typeof conversationSchema>;
 export type StudioDataFromSchema = z.infer<typeof studioDataSchema>;
 export type ActionRequestFromSchema = z.infer<typeof actionRequestSchema>;
 

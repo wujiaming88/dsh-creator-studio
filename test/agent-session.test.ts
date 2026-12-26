@@ -6,7 +6,7 @@ import {
   AgentSessionError,
   createDshAgentSessionBridge,
   type AgentSessionCall,
-  type BriefLaunchCall,
+  type ConversationLaunchCall,
 } from '../src/host/agent-session';
 import { BRIEF_SAVE_TOOL_NAME, EXECUTION_COMPLETE_TOOL_NAME, SKILL_SAVE_TOOL_NAME } from '../src/shared/constants';
 import { builtinRoles, builtinSkills } from '../src/host/seed';
@@ -138,10 +138,10 @@ const call = (overrides: Partial<AgentSessionCall> = {}): AgentSessionCall => ({
   ...overrides,
 });
 
-function briefCall(overrides: Partial<BriefLaunchCall> = {}): BriefLaunchCall {
+function conversationCall(overrides: Partial<ConversationLaunchCall> = {}): ConversationLaunchCall {
   const role = builtinRoles('2026-03-03T08:00:00.000Z')[0];
   return {
-    idea: '我想写一篇关于上下文工程的文章。\n背景：团队里的上下文越来越长。',
+    greeting: '我想写一篇关于上下文工程的文章。\n背景：团队里的上下文越来越长。',
     role,
     skills: builtinSkills('2026-03-03T08:00:00.000Z'),
     provider: 'provider-a',
@@ -220,10 +220,10 @@ describe('DSH Agent Session bridge', () => {
   it('carries the Bot reasoning effort into a brief and resolves the DSH default for a model:null Bot', async () => {
     const dir = await tempDir();
     const withReasoning = harness({ neverIdle: true });
-    await createDshAgentSessionBridge(withReasoning.services, { rootDir: dir })!.launchBrief(briefCall({ reasoningEffort: 'max' }));
+    await createDshAgentSessionBridge(withReasoning.services, { rootDir: dir })!.launchConversation(conversationCall({ reasoningEffort: 'max' }));
     expect(withReasoning.created[0].options.agentOptions).toEqual({ provider: 'provider-a', model: 'model-a', reasoningEffort: 'max' });
     const defaults = harness({ neverIdle: true });
-    await createDshAgentSessionBridge(defaults.services, { rootDir: dir })!.launchBrief(briefCall({ provider: undefined, model: undefined, reasoningEffort: undefined }));
+    await createDshAgentSessionBridge(defaults.services, { rootDir: dir })!.launchConversation(conversationCall({ provider: undefined, model: undefined, reasoningEffort: undefined }));
     expect(defaults.created[0].options.agentOptions).toEqual({ provider: 'default-provider', model: 'default-model', reasoningEffort: 'max' });
   });
 
@@ -233,26 +233,26 @@ describe('DSH Agent Session bridge', () => {
     let selection: any = { provider: 'default-provider', model: 'model-one', reasoningEffort: 'low' };
     live.services.agentDefaultModel.currentSelection = vi.fn(() => selection);
     const bridge = createDshAgentSessionBridge(live.services, { rootDir: dir })!;
-    const defaultBrief = briefCall({ provider: undefined, model: undefined, reasoningEffort: undefined });
-    await bridge.launchBrief(defaultBrief);
+    const defaultBrief = conversationCall({ provider: undefined, model: undefined, reasoningEffort: undefined });
+    await bridge.launchConversation(defaultBrief);
     selection = { provider: 'default-provider', model: 'model-two' };
-    await bridge.launchBrief(defaultBrief);
+    await bridge.launchConversation(defaultBrief);
     expect(live.created[0].options.agentOptions).toEqual({ provider: 'default-provider', model: 'model-one', reasoningEffort: 'low' });
     expect(live.created[1].options.agentOptions).toEqual({ provider: 'default-provider', model: 'model-two' });
     expect(live.services.agentDefaultModel.currentSelection).toHaveBeenCalledTimes(2);
 
     const missing = harness({ neverIdle: true, noDefaultModel: true });
-    await expect(createDshAgentSessionBridge(missing.services, { rootDir: dir })!.launchBrief(defaultBrief))
+    await expect(createDshAgentSessionBridge(missing.services, { rootDir: dir })!.launchConversation(defaultBrief))
       .rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE', message: expect.stringContaining('DSH 未配置默认模型') });
     expect(missing.created).toHaveLength(0);
 
     const invalid = harness({ neverIdle: true, defaultModelSelection: { provider: ' ', model: 'model-a' } });
-    await expect(createDshAgentSessionBridge(invalid.services, { rootDir: dir })!.launchBrief(defaultBrief))
+    await expect(createDshAgentSessionBridge(invalid.services, { rootDir: dir })!.launchConversation(defaultBrief))
       .rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
     expect(invalid.created).toHaveLength(0);
 
     const throwing = harness({ neverIdle: true, defaultModelError: new Error('配置读取失败') });
-    await expect(createDshAgentSessionBridge(throwing.services, { rootDir: dir })!.launchBrief(defaultBrief))
+    await expect(createDshAgentSessionBridge(throwing.services, { rootDir: dir })!.launchConversation(defaultBrief))
       .rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE', message: expect.stringContaining('配置读取失败') });
     expect(throwing.created).toHaveLength(0);
   });
@@ -381,332 +381,209 @@ describe('DSH Agent Session bridge', () => {
   });
 });
 
-describe('DSH native session launches', () => {
-  it('mounts stable Bot Skills into the brief session cwd and switches the prompt to DSH native loading', async () => {
+
+describe('DSH direct Bot conversation launches', () => {
+  it('creates one persistent conversation session with the Bot, native Skill catalog and first message', async () => {
     const dir = await tempDir();
-    const h = enableNativeSkills(harness({ neverIdle: true }));
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const base = briefCall();
-    const source = base.skills.find(skill => skill.slug === 'source-check')!;
-    const draftMarker = 'DRAFT ONLY MUST NOT BE MOUNTED';
-    const skills = base.skills.map(skill => skill.slug === 'source-check'
-      ? { ...skill, draftFiles: skill.draftFiles.map(file => file.path === 'SKILL.md' ? { ...file, content: `${file.content}\n${draftMarker}` } : file) }
-      : skill);
-    const launched = await bridge.launchBrief({ ...base, skills });
-    const cwd = path.join(dir, 'sessions', launched.sessionId);
-    const stable = source.versions.find(version => version.version === source.stableVersion)!;
-    for (const file of stable.files) {
-      expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', file.path), 'utf8')).toBe(file.content);
-    }
-    expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', 'SKILL.md'), 'utf8')).not.toContain(draftMarker);
-
-    const text = h.followups[0].content[0].text;
-    expect(text).toContain('## 已绑定的 Skill（DSH 原生）');
-    expect(text).toContain('`source-check`（来源核查）');
-    expect(text).toContain('先调用 DSH 的 `skill` 工具加载本次绑定的全部 Skill');
-    expect(text).not.toContain('## 已绑定的 Skill（stable）');
-    expect(text).not.toContain('一条事实对应至少一个来源卡');
-    expect(h.services.agentPresets.inspectCompositions).toHaveBeenCalledTimes(1);
-  });
-
-  it('mounts native Skills for execution with the current stable folder and native prompt', async () => {
-    const dir = await tempDir();
-    const h = enableNativeSkills(harness({ neverIdle: true }), 'researcher');
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const base = briefCall({ role: builtinRoles('')[0], agentPreset: 'researcher' });
-    const source = base.skills.find(skill => skill.slug === 'source-check')!;
-    const draftMarker = 'PUBLIC DRAFT SHOULD NOT BE MOUNTED';
-    const skills = base.skills.map(skill => skill.slug === 'source-check'
-      ? { ...skill, draftFiles: [{ path: 'SKILL.md', content: `---\nname: source-check\ndescription: x\n---\n\n${draftMarker}\n` }] }
-      : skill);
-    const launched = await bridge.launchExecution({
-      ...base,
-      skills,
-      brief: { title: '上下文工程的三条边界', content: '只使用已确认的任务书内容。' },
-      briefFile: '/tmp/creator-studio/briefs/c1.md',
-    });
-    const cwd = path.join(dir, 'sessions', launched.sessionId);
-    for (const file of source.versions.find(version => version.version === source.stableVersion)!.files) {
-      expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', file.path), 'utf8')).toBe(file.content);
-    }
-    const text = h.followups[0].content[0].text;
-    expect(text).toContain('# 开始执行');
-    expect(text).toContain('/tmp/creator-studio/briefs/c1.md');
-    expect(text).toContain('请完整阅读任务书文件');
-    expect(text).toContain('DSH 的 `skill` 工具');
-    expect(text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-    expect(text).not.toContain('只使用已确认的任务书内容');
-    expect(text).not.toContain('## 已绑定的 Skill（DSH 原生）');
-    expect(text).not.toContain('## 已绑定的 Skill（stable）');
-    expect(text).not.toContain(draftMarker);
-    expect(h.sections[0].text).toContain('完整阅读任务书文件');
-    expect(h.sections[0].text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-  });
-
-  it('does not mention a Skill tool or mount files for execution with no bound Skills', async () => {
-    const dir = await tempDir();
-    const h = enableNativeSkills(harness({ neverIdle: true }), 'researcher');
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const base = briefCall({ role: builtinRoles('')[0], agentPreset: 'researcher' });
-    const launched = await bridge.launchExecution({
-      ...base,
-      skills: [],
-      brief: { title: '无绑定 Skill', content: '本次不应使用未绑定的生成 Skill。' },
-      briefFile: '/tmp/creator-studio/briefs/no-skills.md',
-    });
-    const text = h.followups[0].content[0].text;
-    expect(text).toContain('# 开始执行');
-    expect(text).toContain('/tmp/creator-studio/briefs/no-skills.md');
-    expect(text).not.toContain('`skill` 工具');
-    expect(text).not.toContain('.dsh/skills');
-    expect(text).not.toContain('image-generation');
-    await expect(access(path.join(dir, 'sessions', launched.sessionId, '.dsh', 'skills'))).rejects.toThrow();
-  });
-
-  it('falls back to inline stable Skill folders when the preset lacks native skill plugins or inspection fails', async () => {
-    const dir = await tempDir();
-    const missingProvider = enableNativeSkills(harness({ neverIdle: true }), 'default-preset', ['@deepseek-ai/dsh-tool-skill']);
-    const launchedMissingProvider = await createDshAgentSessionBridge(missingProvider.services, { rootDir: dir })!.launchBrief(briefCall());
-    expect(missingProvider.followups[0].content[0].text).toContain('## 已绑定的 Skill（stable）');
-    expect(missingProvider.followups[0].content[0].text).toContain('一条事实对应至少一个来源卡');
-    await expect(access(path.join(dir, 'sessions', launchedMissingProvider.sessionId, '.dsh', 'skills'))).rejects.toThrow();
-
-    const brokenInspection = harness({ neverIdle: true });
-    brokenInspection.services.agentPresets.inspectCompositions = vi.fn(() => { throw new Error('registry busy'); });
-    await createDshAgentSessionBridge(brokenInspection.services, { rootDir: dir })!.launchBrief(briefCall());
-    expect(brokenInspection.followups[0].content[0].text).toContain('## 已绑定的 Skill（stable）');
-    expect(brokenInspection.followups[0].content[0].text).toContain('一条事实对应至少一个来源卡');
-
-    const invalidInspection = harness({ neverIdle: true });
-    invalidInspection.services.agentPresets.inspectCompositions = vi.fn(() => 'not-an-array');
-    await createDshAgentSessionBridge(invalidInspection.services, { rootDir: dir })!.launchBrief(briefCall());
-    expect(invalidInspection.followups[0].content[0].text).toContain('## 已绑定的 Skill（stable）');
-    expect(invalidInspection.followups[0].content[0].text).toContain('一条事实对应至少一个来源卡');
-  });
-
-  it('falls back to inline Skills when a stable folder cannot be mounted or no Skill is bound', async () => {
-    const dir = await tempDir();
-    const h = enableNativeSkills(harness({ neverIdle: true }));
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const base = briefCall();
-    const missingStable = { ...base.skills[0], stableVersion: 999 };
-    const launched = await bridge.launchBrief({ ...base, skills: [missingStable] });
-    expect(h.followups[0].content[0].text).toContain('## 已绑定的 Skill（stable）');
-    expect(h.followups[0].content[0].text).toContain('（这个 Skill 当前没有正文。）');
-    await expect(access(path.join(dir, 'sessions', launched.sessionId, '.dsh', 'skills'))).rejects.toThrow();
-
-    await bridge.launchBrief({ ...base, skills: [] });
-    expect(h.followups[1].content[0].text).toContain('## 已绑定的 Skill（stable）\n（本次没有绑定 Skill。）');
-    expect(h.followups[1].content[0].text).not.toContain('## 已绑定的 Skill（DSH 原生）');
-  });
-
-  it('launches a brief session immediately, keeps the handle live and pins a task-brief title', async () => {
-    const dir = await tempDir();
-    const h = harness({ neverIdle: true });
-    const onAgent = vi.fn();
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir, onAgent })!;
-    const launched = await bridge.launchBrief(briefCall({ role: builtinRoles('')[1], idea: '我想写云原生稳定性。\n第二行', agentPreset: 'researcher' }));
-    expect(onAgent).toHaveBeenCalledWith(h.created[0].handle.agent);
+    const h = enableNativeSkills(harness(), 'researcher');
+    const role = builtinRoles('')[1];
+    const launched = await createDshAgentSessionBridge(h.services, { rootDir: dir })!.launchConversation(
+      conversationCall({ role, greeting: '我想写云原生稳定性。\n第二行', agentPreset: 'researcher' }),
+    );
+    expect(launched.resumed).toBe(false);
     expect(launched.agentPreset).toBe('researcher');
-    expect(launched.sessionId).toBe(h.created[0].options.sessionId);
-    expect(h.created[0].handle.agent.whenIdle).not.toHaveBeenCalled();
-    expect(h.disposeCount()).toBe(0);
-    const creation = h.created[0].options;
-    expect(creation.meta).toEqual({ cwd: path.join(dir, 'sessions', creation.sessionId), agentPreset: 'researcher' });
-    expect(creation.agentOptions).toEqual({ provider: 'provider-a', model: 'model-a' });
-    expect(h.sections).toHaveLength(1);
-    expect(h.sections[0].name).toBe('creator-studio:session-context');
-    expect(h.sections[0].text).toContain('任务书会话');
-    expect(h.sections[0].text).toContain(BRIEF_SAVE_TOOL_NAME);
-    expect(h.followups).toHaveLength(1);
-    expect(h.followups[0]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' } });
-    const text = h.followups[0].content[0].text;
-    expect(text).toContain('我想写云原生稳定性');
-    expect(text).toContain('## 领域 Bot：云原生技术');
-    expect(text).toContain('## 已绑定的 Skill（stable）');
-    expect(text).not.toContain('## 本次指定的交付平台');
-    expect(text).toContain('### 小红书图文格式');
-    expect(text).toContain('X thread');
-    expect(text).toContain(BRIEF_SAVE_TOOL_NAME);
-    expect(text).toContain('不要自行启动执行会话');
-    expect(h.titles[0].session).toBe(h.created[0].handle.agent.session);
-    expect(h.titles[0].title).toBe('云原生技术 · 任务书 · 我想写云原生稳定性。');
-  });
-
-  it('uses the default preset for briefs and tolerates a broken title service or missing header id', async () => {
-    const dir = await tempDir();
-    const h = harness({ renameError: new Error('rename unavailable'), noHeader: true, noTitleService: true });
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const launched = await bridge.launchBrief(briefCall({ idea: '', agentPreset: null }));
-    expect(launched.sessionId).toBe(h.created[0].options.sessionId);
-    expect(launched.agentPreset).toBe('default-preset');
-    expect(h.titles).toHaveLength(0);
-    expect(h.sections[0].text).toContain('任务书会话');
-
-    const withBrokenRename = harness({ renameError: new Error('rename unavailable') });
-    const launched2 = await createDshAgentSessionBridge(withBrokenRename.services, { rootDir: dir })!.launchBrief(briefCall({ idea: '   ' }));
-    expect(launched2.sessionId).toBeTruthy();
-    expect(withBrokenRename.titles[0].title).toBe('大模型研究 · 任务书');
-  });
-
-  it('maps brief launch setup/start failures and disposes only when the follow-up fails', async () => {
-    const dir = await tempDir();
-    await expect(createDshAgentSessionBridge(harness({ resolveError: new Error('no preset') }).services, { rootDir: dir })!.launchBrief(briefCall())).rejects.toMatchObject({ code: 'AGENT_PRESET_UNAVAILABLE' });
-    await expect(createDshAgentSessionBridge(harness({ createError: new Error('create failed') }).services, { rootDir: dir })!.launchBrief(briefCall())).rejects.toMatchObject({ code: 'SESSION_CREATE_FAILED' });
-    const failed = harness({ followupError: new Error('inbox closed') });
-    await expect(createDshAgentSessionBridge(failed.services, { rootDir: dir })!.launchBrief(briefCall())).rejects.toMatchObject({ code: 'SESSION_START_FAILED', message: expect.stringContaining('inbox closed') });
-    expect(failed.disposeCount()).toBe(1);
-
-    const failedWithBadDispose = harness({ followupError: new Error('inbox closed'), disposeError: new Error('dispose failed') });
-    await expect(createDshAgentSessionBridge(failedWithBadDispose.services, { rootDir: dir })!.launchBrief(briefCall())).rejects.toMatchObject({ code: 'SESSION_START_FAILED' });
-    expect(failedWithBadDispose.disposeCount()).toBe(1);
-  });
-
-  it('launches execution with the short mounted prompt even when the preset lacks native skill plugins', async () => {
-    const dir = await tempDir();
-    const h = harness({ neverIdle: true });
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const base = briefCall({ role: builtinRoles('')[0], agentPreset: 'researcher' });
-    const stable = base.skills.map(skill => skill.id === 'skill-source-check' ? { ...skill, draft: 'PUBLIC DRAFT SHOULD NOT BE USED' } : skill);
-    const launched = await bridge.launchExecution({
-      ...base,
-      skills: stable,
-      brief: { title: '上下文工程的三条边界', content: '## 背景\n只使用已确认的任务书内容。' },
-      briefFile: '/tmp/creator-studio/briefs/c2.md',
+    expect(h.created[0].options.meta.agentPreset).toBe('researcher');
+    expect(h.sections[0].text).toContain(`## Bot：${role.name}`);
+    expect(h.sections[0].text).toContain('## 已绑定的 Skill（DSH 原生）');
+    expect(h.sections[0].text).toContain('调用 DSH 的 `skill` 工具');
+    expect(h.sections[0].text).not.toContain('一条事实对应至少一个来源卡');
+    expect(h.followups[0].content).toEqual([{ type: 'text', text: '我想写云原生稳定性。\n第二行' }]);
+    expect(h.titles[0].title.startsWith(`${role.name} · `)).toBe(true);
+    const cwd = h.created[0].options.meta.cwd;
+    expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', 'SKILL.md'), 'utf8')).toContain('来源核查');
+    expect(JSON.parse(await readFile(path.join(cwd, '.creator-studio', 'skills.json'), 'utf8'))).toMatchObject({
+      version: 1, slugs: expect.arrayContaining(['source-check']),
     });
+  });
+
+  it('uses inline stable Skill content for presets without native skill plugins and does not mount files', async () => {
+    const dir = await tempDir();
+    const h = harness();
+    const launched = await createDshAgentSessionBridge(h.services, { rootDir: dir })!.launchConversation(conversationCall());
+    expect(launched.resumed).toBe(false);
+    expect(h.sections[0].text).toContain('## 已绑定的 Skill（stable）');
+    expect(h.sections[0].text).toContain('### 来源核查');
+    expect(h.sections[0].text).toContain('一条事实对应至少一个来源卡');
+    expect(h.sections[0].text).not.toContain('## 已绑定的 Skill（DSH 原生）');
+    const cwd = h.created[0].options.meta.cwd;
+    await expect(access(path.join(cwd, '.dsh', 'skills'))).rejects.toThrow();
+  });
+
+  it('starts a conversation with no Skills and falls back to a plain greeting when the user text is blank', async () => {
+    const dir = await tempDir();
+    const h = enableNativeSkills(harness({ noTitleService: true }));
+    const launched = await createDshAgentSessionBridge(h.services, { rootDir: dir })!.launchConversation(
+      conversationCall({ skills: [], greeting: '   ' }),
+    );
     expect(launched.sessionId).toBeTruthy();
-    expect(h.disposeCount()).toBe(0);
-    expect(h.followups[0]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' } });
-    const text = h.followups[0].content[0].text;
-    expect(text).toContain('# 开始执行');
-    expect(text).toContain('/tmp/creator-studio/briefs/c2.md');
-    expect(text).toContain('请完整阅读任务书文件');
-    expect(text).toContain('当前工作目录的 `.dsh/skills/<slug>/SKILL.md`');
-    expect(text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-    expect(text).not.toContain('只使用已确认的任务书内容');
-    expect(text).not.toContain('## 领域 Bot：大模型研究');
-    expect(text).not.toContain('## 已绑定的 Skill（stable）');
-    expect(text).not.toContain('一条事实对应至少一个来源卡');
-    expect(text).not.toContain('## 本次要交付的平台');
-    expect(text).not.toContain('PUBLIC DRAFT SHOULD NOT BE USED');
-    const cwd = path.join(dir, 'sessions', launched.sessionId);
-    const source = stable.find(skill => skill.id === 'skill-source-check')!;
-    expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', 'SKILL.md'), 'utf8'))
-      .toContain(source.versions.find(version => version.version === source.stableVersion)!.files.find(file => file.path === 'SKILL.md')!.content.split('\n')[0]);
-    expect(h.titles[0].title).toBe('大模型研究 · 执行 · 上下文工程的三条边界');
-    expect(h.sections[0].text).toContain('完整阅读任务书文件并直接按任务书执行');
-    expect(h.sections[0].text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-    expect(h.sections[0].text).toContain('大模型研究');
+    expect(h.sections[0].text).toContain('（本次没有绑定 Skill。）');
+    expect(h.followups[0].content).toEqual([{ type: 'text', text: '你好。' }]);
+    expect(h.titles).toEqual([]);
+    const cwd = h.created[0].options.meta.cwd;
+    await expect(access(path.join(cwd, '.dsh', 'skills'))).rejects.toThrow();
   });
 
-  it('falls back to the inline execution prompt only when the Skill folders cannot be mounted', async () => {
+  it('resumes an existing conversation with the current Bot context, then reuses a live agent without creating another session', async () => {
     const dir = await tempDir();
-    const h = enableNativeSkills(harness({ neverIdle: true }));
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const base = briefCall({ role: builtinRoles('')[0], agentPreset: 'researcher' });
-    const missingStable = { ...base.skills[0], stableVersion: 999 };
-    const launched = await bridge.launchExecution({
-      ...base,
-      skills: [missingStable],
-      brief: { title: '回退任务书', content: '回退时仍需可独立执行的任务书正文。' },
-      briefFile: '/tmp/fallback-not-used.md',
+    const h = harness();
+    const resume = vi.fn(async (resumeOptions: any) => {
+      const ctx = {
+        get: (service: string) => service === 'systemPrompt'
+          ? { section: (section: any) => { h.sections.push(section); } }
+          : undefined,
+      };
+      await resumeOptions.setup(ctx);
+      return {
+        agent: {
+          session: { header: { id: resumeOptions.resumeSessionId, agentPreset: 'resumed-preset' } },
+          followup: vi.fn(),
+        },
+      };
     });
-    const text = h.followups[0].content[0].text;
-    expect(text).toContain('### 回退任务书');
-    expect(text).toContain('回退时仍需可独立执行的任务书正文');
-    expect(text).toContain('## 已绑定的 Skill（stable）');
-    expect(text).toContain('（这个 Skill 当前没有正文。）');
-    expect(text).not.toContain('## 本次要交付的平台');
-    expect(text).toContain('### 来源核查');
-    expect(text).toContain(EXECUTION_COMPLETE_TOOL_NAME);
-    expect(text).not.toContain('当前工作目录的 `.dsh/skills/<slug>/SKILL.md`');
-    await expect(access(path.join(dir, 'sessions', launched.sessionId, '.dsh', 'skills'))).rejects.toThrow();
+    h.services.agents.resume = resume;
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const launched = await bridge.launchConversation(conversationCall({ sessionId: 'existing-session', agentPreset: 'researcher' }));
+    expect(launched).toEqual({ sessionId: 'existing-session', agentPreset: 'resumed-preset', resumed: true });
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(resume.mock.calls[0][0].resumeSessionId).toBe('existing-session');
+    expect(h.sections[0].name).toBe('creator-studio:session-context');
+    expect(h.sections[0].order).toBe(450);
+    expect(h.sections[0].text).toContain('## Bot：大模型研究');
+    expect(h.created).toHaveLength(0);
+
+    const agent = {
+      id: 'existing-session',
+      session: { header: { id: 'existing-session', agentPreset: 'researcher' } },
+      followup: vi.fn(),
+      model: { select: vi.fn() },
+    };
+    const h2 = harness();
+    h2.services.agents.get = vi.fn(() => agent);
+    const again = await createDshAgentSessionBridge(h2.services, { rootDir: dir })!.launchConversation(conversationCall({
+      sessionId: 'existing-session', provider: 'provider-a', model: 'model-a', reasoningEffort: 'high',
+    }));
+    expect(again.resumed).toBe(true);
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(agent.model.select).toHaveBeenCalledWith({ provider: 'provider-a', model: 'model-a', reasoningEffort: 'high' });
   });
 
-  it('launches Skill authoring sessions for a new Skill and an existing Skill with tool guidance', async () => {
+  it('maps an unavailable resume capability and a rejected resume to SESSION_RESUME_FAILED', async () => {
     const dir = await tempDir();
-    const h = harness({ neverIdle: true });
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const base = briefCall();
-    const created = await bridge.launchSkillAuthoring({ agentPreset: null });
-    expect(created.sessionId).toBeTruthy();
-    expect(h.created[0].options.agentOptions).toEqual({ provider: 'default-provider', model: 'default-model', reasoningEffort: 'max' });
-    expect(h.titles[0].title).toBe('新建 Skill');
-    expect(h.sections[0].text).toContain(SKILL_SAVE_TOOL_NAME);
-    expect(h.sections[0].text).toContain('第一次保存不要传 skillId');
-    expect(h.followups[0].content[0].text).toContain('我想创建一个新的 Skill');
-    expect(h.followups[0].content[0].text).toContain(SKILL_SAVE_TOOL_NAME);
-    expect(h.followups[0].content[0].text).toContain('第一次保存不要传 skillId');
-    expect(h.followups[0]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' } });
-
-    const existing = await bridge.launchSkillAuthoring({ skill: base.skills[0] });
-    expect(h.currentSelection).toHaveBeenCalledTimes(2);
-    expect(h.created[1].options.agentOptions).toEqual({ provider: 'default-provider', model: 'default-model', reasoningEffort: 'max' });
-    expect(h.titles[1].title).toBe('Skill 迭代 · 来源核查');
-    expect(h.sections[1].text).toContain('skill-source-check');
-    expect(h.followups[1].content[0].text).toContain('我想继续迭代 Skill「来源核查」');
-    expect(h.followups[1].content[0].text).toContain('当前 stable：');
-    expect(h.followups[1].content[0].text).toContain('链接要保留原始标题');
-    expect(h.followups[1].content[0].text).toContain(SKILL_SAVE_TOOL_NAME);
-    expect(h.followups[1]).toMatchObject({ role: 'user', source: { kind: 'creator-studio' } });
-    expect(h.disposeCount()).toBe(0);
+    const missing = harness();
+    await expect(createDshAgentSessionBridge(missing.services, { rootDir: dir })!.launchConversation(
+      conversationCall({ sessionId: 'legacy-session' }),
+    )).rejects.toMatchObject({ code: 'SESSION_RESUME_FAILED', message: expect.stringContaining('不支持恢复') });
+    const failed = harness();
+    failed.services.agents.resume = vi.fn(async () => { throw new Error('resume boom'); });
+    await expect(createDshAgentSessionBridge(failed.services, { rootDir: dir })!.launchConversation(
+      conversationCall({ sessionId: 'legacy-session' }),
+    )).rejects.toMatchObject({ code: 'SESSION_RESUME_FAILED', message: expect.stringContaining('resume boom') });
   });
 
-  it('admits image and file attachments into both brief and execution first messages', async () => {
+  it('maps conversation launch setup, create and first-turn failures without leaking a live handle', async () => {
     const dir = await tempDir();
-    const h = harness({ neverIdle: true });
-    const admitPromptContent = vi.fn(async (content: any[]) => content.map(part => part.type === 'image' ? { type: 'image', attachment: part.attachment } : part));
-    h.services.attachments = { admitPromptContent };
-    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
-    const attachments = [
-      {
-        id: 'att-img', kind: 'image', name: '参考图.png', mediaType: 'image/png', uploadBytes: 1234, createdAt: '2026-03-03T08:00:00.000Z',
-        image: { attachmentId: 'sha256:abc', mediaType: 'image/png', bytes: 900, width: 800, height: 600, name: '参考图.png' },
-      },
-      {
-        id: 'att-file', kind: 'file', name: '资料.txt', mediaType: 'text/plain', uploadBytes: 42, createdAt: '2026-03-03T08:00:00.000Z',
-        file: { attachmentId: 'sha256:def', name: '资料.txt', bytes: 42 },
-      },
-    ] as any;
-    await bridge.launchBrief(briefCall({ attachments }));
-    expect(admitPromptContent).toHaveBeenCalledTimes(1);
-    expect(admitPromptContent.mock.calls[0][0]).toEqual([
-      { type: 'text', text: expect.stringContaining('## 本次附件（2）') },
-      { type: 'image', attachment: attachments[0].image, encodedBytes: 1234 },
-      { type: 'file', attachment: attachments[1].file },
+    await expect(createDshAgentSessionBridge(harness({ resolveError: new Error('no preset') }).services, { rootDir: dir })!
+      .launchConversation(conversationCall({ agentPreset: null }))).rejects.toMatchObject({ code: 'AGENT_PRESET_UNAVAILABLE' });
+    await expect(createDshAgentSessionBridge(harness({ mountError: new Error('mount boom') }).services, { rootDir: dir })!
+      .launchConversation(conversationCall())).rejects.toMatchObject({ code: 'SESSION_CREATE_FAILED' });
+    await expect(createDshAgentSessionBridge(harness({ createError: new Error('create boom') }).services, { rootDir: dir })!
+      .launchConversation(conversationCall())).rejects.toMatchObject({ code: 'SESSION_CREATE_FAILED' });
+    const failed = harness({ followupError: new Error('inbox closed') });
+    await expect(createDshAgentSessionBridge(failed.services, { rootDir: dir })!.launchConversation(conversationCall()))
+      .rejects.toMatchObject({ code: 'SESSION_START_FAILED', message: expect.stringContaining('inbox closed') });
+    expect(failed.disposeCount()).toBe(1);
+    const failedWithBadDispose = harness({ followupError: new Error('inbox closed'), disposeError: new Error('dispose boom') });
+    await expect(createDshAgentSessionBridge(failedWithBadDispose.services, { rootDir: dir })!.launchConversation(conversationCall()))
+      .rejects.toMatchObject({ code: 'SESSION_START_FAILED' });
+  });
+
+  it('admits conversation attachments into the first user message and rejects missing admission', async () => {
+    const dir = await tempDir();
+    const image = {
+      id: 'a-image', kind: 'image', name: '参考图.png', mediaType: 'image/png', uploadBytes: 8, createdAt: '2026-03-03T08:00:00.000Z',
+      image: { attachmentId: 'sha256:image', mediaType: 'image/png', bytes: 8, width: 10, height: 10 },
+    };
+    const file = {
+      id: 'a-file', kind: 'file', name: '资料.pdf', mediaType: 'application/pdf', uploadBytes: 12, createdAt: '2026-03-03T08:00:00.000Z',
+      file: { attachmentId: 'sha256:file', name: '资料.pdf', bytes: 12 },
+    };
+    const admitted = vi.fn(async (content: any[]) => content);
+    const h = harness();
+    h.services.attachments = { admitPromptContent: admitted };
+    await createDshAgentSessionBridge(h.services, { rootDir: dir })!.launchConversation(
+      conversationCall({ attachments: [image as any, file as any] }),
+    );
+    expect(admitted).toHaveBeenCalledTimes(1);
+    expect(admitted.mock.calls[0][0]).toEqual([
+      { type: 'text', text: expect.any(String) },
+      { type: 'image', attachment: image.image, encodedBytes: 8 },
+      { type: 'file', attachment: file.file },
     ]);
-    expect(h.followups[0].content[0].text).toContain('参考图.png');
-    expect(h.followups[0].content[1]).toEqual({ type: 'image', attachment: attachments[0].image });
-    expect(h.followups[0].content[2]).toEqual({ type: 'file', attachment: attachments[1].file });
-
-    await bridge.launchExecution({
-      ...briefCall({ attachments }),
-      brief: { title: '上下文取舍', content: '结合参考图与资料。' },
-      briefFile: '/tmp/creator-studio/briefs/c3.md',
-    });
-    expect(admitPromptContent).toHaveBeenCalledTimes(2);
-    expect(admitPromptContent.mock.calls[1][0][1]).toMatchObject({ type: 'image', attachment: { attachmentId: 'sha256:abc' }, encodedBytes: 1234 });
-    expect(h.followups[1].content[0].text).toContain('## 本次附件（2）');
-    expect(h.followups[1].content[1]).toEqual({ type: 'image', attachment: attachments[0].image });
-    expect(h.followups[1].content[2]).toEqual({ type: 'file', attachment: attachments[1].file });
+    const missing = harness();
+    await expect(createDshAgentSessionBridge(missing.services, { rootDir: dir })!.launchConversation(
+      conversationCall({ attachments: [file as any] }),
+    )).rejects.toMatchObject({ code: 'ATTACHMENTS_UNAVAILABLE' });
+    const rejecting = harness();
+    rejecting.services.attachments = { admitPromptContent: vi.fn(async () => { throw new Error('admit boom'); }) };
+    await expect(createDshAgentSessionBridge(rejecting.services, { rootDir: dir })!.launchConversation(
+      conversationCall({ attachments: [file as any] }),
+    )).rejects.toMatchObject({ code: 'ATTACHMENTS_UNAVAILABLE', message: expect.stringContaining('admit boom') });
   });
 
-  it('refuses to launch with attachments when DSH attachment admission is missing or rejects', async () => {
+  it('creates Skill authoring sessions with the authoring prompt and optional request', async () => {
     const dir = await tempDir();
-    const attachment = [{
-      id: 'att', kind: 'file', name: 'a.txt', mediaType: 'text/plain', uploadBytes: 1, createdAt: '2026-03-03T08:00:00.000Z',
-      file: { attachmentId: 'sha256:aaa', name: 'a.txt', bytes: 1 },
-    }] as any;
-    const missing = harness({ neverIdle: true });
-    const missingBridge = createDshAgentSessionBridge(missing.services, { rootDir: dir })!;
-    await expect(missingBridge.launchBrief(briefCall({ attachments: attachment }))).rejects.toMatchObject({ code: 'ATTACHMENTS_UNAVAILABLE' });
-    expect(missing.created).toHaveLength(0);
+    const h = harness();
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const launched = await bridge.launchSkillAuthoring({ request: '帮我做一个资料卡 Skill' });
+    expect(launched.agentPreset).toBe('default-preset');
+    expect(h.sections[0].text).toContain('这是一次新建 Skill 的会话');
+    expect(h.sections[0].text).toContain(SKILL_SAVE_TOOL_NAME);
+    expect(h.titles[0].title).toBe('新建 Skill');
+    const userText = h.followups[0].content[0].text as string;
+    expect(userText.startsWith('我想创建一个新的 Skill')).toBe(true);
+    expect(userText).toContain('## 用户需求\n帮我做一个资料卡 Skill');
 
-    const rejecting = harness({ neverIdle: true });
-    rejecting.services.attachments = { admitPromptContent: vi.fn(async () => { throw new Error('too many images'); }) };
-    const rejectingBridge = createDshAgentSessionBridge(rejecting.services, { rootDir: dir })!;
-    await expect(rejectingBridge.launchExecution({ ...briefCall({ attachments: attachment }), brief: { title: 't', content: 'c' }, briefFile: '/tmp/c.md' }))
-      .rejects.toMatchObject({ code: 'ATTACHMENTS_UNAVAILABLE', message: expect.stringContaining('too many images') });
-    expect(rejecting.created).toHaveLength(0);
+    const skill = builtinSkills('2026-03-03T08:00:00.000Z')[0];
+    const h2 = harness({ noTitleService: true });
+    await createDshAgentSessionBridge(h2.services, { rootDir: dir })!.launchSkillAuthoring({ skill, request: '再精简一些' });
+    expect(h2.sections[0].text).toContain(`id: ${skill.id}`);
+    expect(h2.followups[0].content[0].text).toContain(`我想继续迭代 Skill「${skill.name}」`);
+    expect(h2.followups[0].content[0].text).toContain('## 用户需求\n再精简一些');
+  });
+
+  it('follows up a resumed conversation with Host text and attachments, using its live agent when present', async () => {
+    const dir = await tempDir();
+    const h = harness();
+    const agent = {
+      id: 'existing', session: { header: { id: 'existing', agentPreset: 'researcher' } },
+      followup: vi.fn(),
+    };
+    h.services.agents.get = vi.fn((id: string) => id === 'existing' ? agent : undefined);
+    const bridge = createDshAgentSessionBridge(h.services, { rootDir: dir })!;
+    const file = {
+      id: 'a-file', kind: 'file', name: '资料.pdf', mediaType: 'application/pdf', uploadBytes: 12,
+      createdAt: '2026-03-03T08:00:00.000Z', file: { attachmentId: 'sha256:file', name: '资料.pdf', bytes: 12 },
+    };
+    const admitted = vi.fn(async (content: any[]) => content);
+    h.services.attachments = { admitPromptContent: admitted };
+    expect(await bridge.followup!('existing', '[用户已确认任务书，开始执行]', [file as any])).toBe(true);
+    expect(agent.followup).toHaveBeenCalledTimes(1);
+    expect(agent.followup.mock.calls[0][0]).toMatchObject({
+      role: 'user', source: { kind: 'creator-studio' },
+      content: [{ type: 'text', text: '[用户已确认任务书，开始执行]' }, { type: 'file', attachment: file.file }],
+    });
+    expect(await bridge.followup!('missing', 'hello')).toBe(false);
+    agent.followup.mockImplementationOnce(() => { throw new Error('closed'); });
+    expect(await bridge.followup!('existing', 'hello')).toBe(false);
   });
 });

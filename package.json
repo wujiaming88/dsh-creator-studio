@@ -1,7 +1,7 @@
 {
   "name": "@wujiaming88/dsh-creator-studio",
-  "version": "0.18.1",
-  "description": "本地优先的 DSH 会话式创作入口「雕龙阁」：主 Bot 总控、Bot、Skill、任务书确认与原生 Agent 创作会话。",
+  "version": "0.19.0",
+  "description": "本地优先的 DSH 会话式创作入口「雕龙阁」：Bot 直聊，一个对话固定一个 Bot，在同一个 DSH 原生会话里完成任务书确认、执行与继续修改；支持 Bot 设定与模型、Agent Skills 绑定与同步、Skill 创作与 A/B 调试。数据保存在本机 profile，不保存稿件、不自动发布。",
   "private": true,
   "type": "module",
   "license": "MIT",

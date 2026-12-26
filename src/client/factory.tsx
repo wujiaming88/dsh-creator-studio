@@ -4,7 +4,6 @@ import { defaultApi } from './api';
 import { createCore, isSkillDraftChanged } from './core';
 import { createCreatePages } from './pages-create';
 import { createStudioPages } from './pages-studio';
-import { createMainPages } from './pages-main';
 import { STUDIO_CSS } from './styles';
 import type { ViewKey } from './types';
 
@@ -61,15 +60,12 @@ export function assertStudioSnapshot(value: unknown): StudioData {
     throw new Error('工作区返回的数据为空，请重新加载。');
   }
   const data = value as Record<string, unknown>;
-  const arrays = ['roles', 'skills', 'creations', 'mainConversations', 'jobs', 'approvals'];
+  const arrays = ['roles', 'skills', 'creations', 'conversations', 'pendingAttachments'];
   if (arrays.some(key => !Array.isArray(data[key]))) {
     throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
   }
-  if (!('activeMainConversationId' in data)
-    || (data.activeMainConversationId !== null && typeof data.activeMainConversationId !== 'string')) {
-    throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
-  }
-  if (!('creationDraft' in data) || (data.creationDraft !== null && (typeof data.creationDraft !== 'object' || Array.isArray(data.creationDraft)))) {
+  if (!('activeConversationId' in data)
+    || (data.activeConversationId !== null && typeof data.activeConversationId !== 'string')) {
     throw new Error('工作区数据格式不完整，请重新加载；如果仍失败，请重载页面或更新雕龙阁。');
   }
   return data as unknown as StudioData;
@@ -79,16 +75,15 @@ export function createClientPlugin(React: any) {
   const { useState, useEffect, useRef } = React;
   const core = createCore(React);
   const studio = createStudioPages(React, core);
-  const main = createMainPages(React, core);
-  const create = createCreatePages(React, core, main);
+  const create = createCreatePages(React, core);
   const { Icon, Button, Spinner } = core;
   let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
   let retainSessionImpl: ((sessionId: string) => any) | null = null;
   let clientCtx: any = null;
-  const mainChatAccess = {
+  const chatAccess = {
     retainSession(sessionId: string) {
       if (!retainSessionImpl) {
-        throw new Error('当前环境暂时无法读取主 Bot 对话，请在 DSH 中打开该会话。');
+        throw new Error('当前环境暂时无法读取 Bot 对话，请在 DSH 中打开该会话。');
       }
       return retainSessionImpl(sessionId);
     },
@@ -241,12 +236,11 @@ export function createClientPlugin(React: any) {
     }
 
     const pendingBriefs = snapshot
-      ? snapshot.creations.filter(item => Boolean(item.brief) && !item.executionSessionId).length
+      ? snapshot.creations.filter(item => Boolean(item.brief) && !item.executedAt).length
       : 0;
     const pendingSkills = snapshot ? snapshot.skills.filter(isSkillDraftChanged).length : 0;
-    const pendingApprovals = snapshot ? (snapshot.approvals ?? []).filter(approval => approval.status === 'pending').length : 0;
     const navBadges: Record<string, { count: number; unit: string }> = {
-      create: { count: pendingApprovals + pendingBriefs, unit: '待确认' },
+      create: { count: pendingBriefs, unit: '待确认' },
       skills: { count: pendingSkills, unit: '待发布' },
     };
     let page: any = null;
@@ -257,7 +251,7 @@ export function createClientPlugin(React: any) {
             snapshot={snapshot}
             runAction={runAction}
             onOpenSession={openSession}
-            mainChat={mainChatAccess}
+            chatAccess={chatAccess}
             dshClient={clientCtx}
             busy={busy}
             refreshSnapshot={refreshSnapshot}
@@ -280,7 +274,7 @@ export function createClientPlugin(React: any) {
             snapshot={snapshot}
             runAction={runAction}
             onOpenSession={openSession}
-            mainChat={mainChatAccess}
+            chatAccess={chatAccess}
             dshClient={clientCtx}
             busy={busy}
             refreshSnapshot={refreshSnapshot}
@@ -435,7 +429,7 @@ export function createClientPlugin(React: any) {
       retainSessionImpl = async (sessionId: string) => {
         const ready = await waitForNativeSession(ctx.sessions, sessionId);
         if (!ready) {
-          throw new Error('主 Bot 会话还没有出现在 DSH 会话列表中。请稍后重试；发送新消息仍会进入同一条主 Bot 会话。');
+          throw new Error('Bot 会话还没有出现在 DSH 会话列表中。请稍后重试；发送新消息仍会进入同一条对话。');
         }
         return ctx.sessions.retain(sessionId, {
           source: 'gateway',
@@ -460,7 +454,6 @@ export function createClientPlugin(React: any) {
     __components: {
       ...create,
       ...studio,
-      ...main,
       ...core,
     },
   };

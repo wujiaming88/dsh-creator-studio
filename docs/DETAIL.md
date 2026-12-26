@@ -1,1 +1,1 @@
-![Creator Studio: choose a Bot, review the generated brief, then continue in a real DSH execution session](preview.svg)
+![Creator Studio: pick a Bot in the composer, chat and save the brief in the same DSH session, then confirm to execute](preview.svg)

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { StudioEngine } from '../src/host/studio';
-import { buildBriefPrompt, buildExecutionPrompt } from '../src/host/session-prompt';
 import { makeSkillFolder, prepareUploadedSkillFolder, SkillFolderError } from '../src/host/skill-folder';
 import { makeStudioFixture, type StudioFixture } from './support';
 
@@ -23,11 +22,11 @@ const imageBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64');
 const fileBase64 = Buffer.from('参考资料：上下文需要取舍。\n', 'utf8').toString('base64');
 
 async function addImage(engine: StudioEngine, name = '参考图.png') {
-  return act<{ attachmentId: string; attachment: any }>(engine, 'creation.attachment.add', { name, mediaType: 'image/png', data: imageBase64 });
+  return act<{ attachmentId: string; attachment: any }>(engine, 'attachment.add', { name, mediaType: 'image/png', data: imageBase64 });
 }
 
 async function addFile(engine: StudioEngine, name = '资料.txt') {
-  return act<{ attachmentId: string; attachment: any }>(engine, 'creation.attachment.add', { name, mediaType: 'text/plain', data: fileBase64 });
+  return act<{ attachmentId: string; attachment: any }>(engine, 'attachment.add', { name, mediaType: 'text/plain', data: fileBase64 });
 }
 
 const uploadedFolder = makeSkillFolder(
@@ -37,20 +36,14 @@ const uploadedFolder = makeSkillFolder(
   [{ path: 'references/check.md', content: '检查清单：事实、边界、来源。\n' }],
 );
 
-describe('creation draft and native attachments', () => {
-  it('persists a draft, uploads image/file references and validates uploads', async () => {
+describe('pending attachments for the active Bot conversation', () => {
+  it('creates a placeholder conversation, uploads image/file references and validates uploads', async () => {
     const f = await fixture();
-    await expect(act(f.engine, 'creation.draft.save', { idea: '   ', roleId: 'missing' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    const saved = await act(f.engine, 'creation.draft.save', {
-      idea: '  我想写一篇关于上下文工程的文章。  ',
-      roleId: 'role-llm-research',
-    });
-    expect(saved.draft).toMatchObject({ idea: '我想写一篇关于上下文工程的文章。', roleId: 'role-llm-research', attachments: [] });
-
     const image = await addImage(f.engine);
     expect(image.attachment).toMatchObject({
       kind: 'image', name: '参考图.png', mediaType: 'image/png', uploadBytes: 4,
       image: { attachmentId: 'sha256:test-image-1', mediaType: 'image/png', bytes: 4, width: 800, height: 600 },
+      conversationId: expect.any(String),
     });
     const file = await addFile(f.engine);
     expect(file.attachment).toMatchObject({
@@ -58,161 +51,105 @@ describe('creation draft and native attachments', () => {
       file: { attachmentId: 'sha256:test-file-2', name: '资料.txt' },
     });
 
-    await expect(act(f.engine, 'creation.attachment.add', { name: '坏.txt', mediaType: 'text/plain', data: '不是 base64' }))
+    await expect(act(f.engine, 'attachment.add', { name: '坏.txt', mediaType: 'text/plain', data: '不是 base64' }))
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('有效的上传数据') });
-    await expect(act(f.engine, 'creation.attachment.add', { name: '空.txt', mediaType: 'text/plain', data: '' }))
+    await expect(act(f.engine, 'attachment.add', { name: '空.txt', mediaType: 'text/plain', data: '' }))
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('有效的上传数据') });
-    await expect(act(f.engine, 'creation.attachment.add', {
+    await expect(act(f.engine, 'attachment.add', {
       name: '过大.bin', mediaType: 'application/octet-stream', data: Buffer.alloc(20 * 1024 * 1024 + 1).toString('base64'),
     })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('上限') });
-    await expect(act(f.engine, 'creation.attachment.remove', { attachmentId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(act(f.engine, 'attachment.remove', { attachmentId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
     const reloaded = new StudioEngine({ rootDir: f.dir });
     const persisted = await reloaded.snapshot();
-    expect(persisted.creationDraft).toMatchObject({ idea: '我想写一篇关于上下文工程的文章。', roleId: 'role-llm-research' });
-    expect(persisted.creationDraft?.attachments.map(item => item.id)).toEqual([image.attachmentId, file.attachmentId]);
-    f.attachments.saveImage = async () => { throw new Error('附件存储不可用'); };
-    await expect(addImage(f.engine, '失败.png')).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('附件存储不可用') });
+    expect(persisted.conversations).toHaveLength(1);
+    expect(persisted.conversations[0]).toMatchObject({ botId: null, title: '新对话', sessionId: '' });
+    expect(persisted.pendingAttachments.map(item => item.id)).toEqual([image.attachmentId, file.attachmentId]);
+    expect(persisted.creations).toEqual([]);
 
-    await act(f.engine, 'creation.attachment.remove', { attachmentId: image.attachmentId });
-    expect((await f.engine.snapshot()).creationDraft?.attachments.map(item => item.id)).toEqual([file.attachmentId]);
-    expect(await act(f.engine, 'creation.draft.clear')).toEqual({ cleared: true });
-    expect((await f.engine.snapshot()).creationDraft).toBeNull();
+    f.attachments.saveImage = async () => { throw new Error('附件存储不可用'); };
+    await expect(addImage(f.engine, '失败.png')).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR', message: expect.stringContaining('附件存储不可用'),
+    });
+
+    await act(f.engine, 'attachment.remove', { attachmentId: image.attachmentId });
+    expect((await f.engine.snapshot()).pendingAttachments.map(item => item.id)).toEqual([file.attachmentId]);
+    expect(await act(f.engine, 'attachment.clear')).toEqual({ cleared: true });
+    expect((await f.engine.snapshot()).pendingAttachments).toEqual([]);
   });
 
-  it('allows uploads with an empty idea, caps count, clears on last remove and reports missing bridge', async () => {
+  it('caps the tray at eight files and reports a missing attachment bridge', async () => {
     const f = await fixture();
     const first = await addImage(f.engine);
-    let draft = await f.engine.snapshot();
-    expect(draft.creationDraft).toMatchObject({ idea: '', roleId: null });
-    expect(draft.creationDraft?.attachments).toHaveLength(1);
-    await act(f.engine, 'creation.attachment.remove', { attachmentId: first.attachmentId });
-    expect((await f.engine.snapshot()).creationDraft).toBeNull();
+    await act(f.engine, 'attachment.remove', { attachmentId: first.attachmentId });
+    expect((await f.engine.snapshot()).pendingAttachments).toEqual([]);
 
     for (let index = 0; index < 8; index += 1) await addFile(f.engine, `附件-${index}.txt`);
     await expect(addFile(f.engine, '第九个.txt')).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('最多添加 8 个') });
-    draft = await f.engine.snapshot();
-    expect(draft.creationDraft?.attachments).toHaveLength(8);
+    expect((await f.engine.snapshot()).pendingAttachments).toHaveLength(8);
 
     const root = await fixture();
     const noBridge = new StudioEngine({ rootDir: root.dir, now: () => Date.now() });
     await expect(addImage(noBridge)).rejects.toMatchObject({ code: 'ATTACHMENTS_UNAVAILABLE' });
   });
 
-  it('replays the same image and file blocks into brief and execution prompts, then clears the draft', async () => {
+  it('sends the tray attachments with the first message and reuses the same session for confirmation without re-sending them', async () => {
     const f = await fixture();
-    await act(f.engine, 'creation.draft.save', {
-      idea: ' 用参考图和资料写一篇上下文取舍文章。 ', roleId: 'role-llm-research',
-    });
     const image = await addImage(f.engine);
     const file = await addFile(f.engine);
-    await expect(act(f.engine, 'creation.start', {
-      idea: '用参考图和资料写一篇上下文取舍文章。', roleId: 'role-llm-research', attachmentIds: ['missing'],
+    await expect(act(f.engine, 'conversation.chat', {
+      text: '用参考图和资料写一篇上下文取舍文章。', botId: 'role-llm-research', attachmentIds: [image.attachmentId, 'missing'],
     })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
-    const started = await act<{ creationId: string; sessionId: string }>(f.engine, 'creation.start', {
-      idea: '用参考图和资料写一篇上下文取舍文章。', roleId: 'role-llm-research',
+    const started = await act<{ creationId: string; sessionId: string; conversationId: string }>(f.engine, 'conversation.chat', {
+      text: '用参考图和资料写一篇上下文取舍文章。', botId: 'role-llm-research',
       attachmentIds: [image.attachmentId, file.attachmentId],
     });
     const afterStart = await f.engine.snapshot();
-    expect(afterStart.creationDraft).toBeNull();
+    expect(afterStart.pendingAttachments).toEqual([]);
     const record = afterStart.creations.find(item => item.id === started.creationId)!;
     expect(record.attachments.map(item => item.id)).toEqual([image.attachmentId, file.attachmentId]);
-    const briefCall = f.sessions.briefLaunches[0];
-    expect(briefCall.attachments?.map(item => item.id)).toEqual([image.attachmentId, file.attachmentId]);
-    const briefPrompt = buildBriefPrompt(briefCall);
-    expect(briefPrompt).toContain('## 本次附件（2）');
-    expect(briefPrompt).toContain('- 图片：参考图.png');
-    expect(briefPrompt).toContain('- 文件：资料.txt');
-    expect(briefPrompt).toContain('请将附件作为任务背景的一部分');
+    const call = f.sessions.conversationLaunches[0];
+    expect(call.attachments?.map(item => item.id)).toEqual([image.attachmentId, file.attachmentId]);
+    expect(call.greeting).toBe('用参考图和资料写一篇上下文取舍文章。');
 
     await act(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '上下文取舍任务书', content: '# 任务书\n\n结合参考图和资料。' });
     const executed = await act<{ sessionId: string }>(f.engine, 'creation.execute', {
       creationId: started.creationId, title: '上下文取舍任务书', content: '# 任务书\n\n结合参考图和资料。',
     });
-    expect(executed.sessionId).toBeTruthy();
-    const executionCall = f.sessions.executionLaunches[0];
-    expect(executionCall.attachments?.map(item => item.id)).toEqual([image.attachmentId, file.attachmentId]);
-    const executionPrompt = buildExecutionPrompt(executionCall);
-    expect(executionPrompt).toContain('## 本次附件（2）');
-    expect(executionPrompt).toContain('参考图.png');
-    expect(executionPrompt).toContain('资料.txt');
+    expect(executed.sessionId).toBe(started.sessionId);
+    // The confirmed execution prompt only points at the brief file; attachments already live in the same session history.
+    expect(f.sessions.followups[0]).toMatchObject({ sessionId: started.sessionId });
+    expect(f.sessions.followups[0].attachments).toBeUndefined();
+    expect(f.sessions.followups[0].text).not.toContain('## 本次附件');
+    expect((await f.engine.snapshot()).creations[0].attachments).toHaveLength(2);
   });
 
-  it('uses all saved draft attachments when attachmentIds is omitted', async () => {
+  it('uses all pending attachments when attachmentIds is omitted and keeps other conversations isolated', async () => {
     const f = await fixture();
     const image = await addImage(f.engine, '默认选择的图.png');
-    const started = await act<{ creationId: string; sessionId: string }>(f.engine, 'creation.start', {
-      idea: '默认使用草稿里的全部附件', roleId: 'role-llm-research',
-    });
-    expect(f.sessions.briefLaunches[0].attachments?.map(item => item.id)).toEqual([image.attachmentId]);
+    await act(f.engine, 'conversation.bot.set', { botId: 'role-llm-research' });
+    const firstConversation = (await f.engine.snapshot()).activeConversationId;
+    const started = await act<{ creationId: string; sessionId: string }>(f.engine, 'conversation.chat', { text: '默认使用草稿里的全部附件' });
+    expect(f.sessions.conversationLaunches[0].attachments?.map(item => item.id)).toEqual([image.attachmentId]);
     const record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
     expect(record.attachments).toHaveLength(1);
-    expect((await f.engine.snapshot()).creationDraft).toBeNull();
+    expect((await f.engine.snapshot()).pendingAttachments).toEqual([]);
+
+    const other = await addFile(f.engine, '另一段对话的资料.txt');
+    const created = await act<{ conversationId: string }>(f.engine, 'conversation.create');
+    expect(created.conversationId).not.toBe(firstConversation);
+    // The new conversation starts with an empty visible tray, while the file still belongs to the previous one.
+    expect((await f.engine.snapshot()).pendingAttachments).toEqual([]);
+    await expect(act(f.engine, 'attachment.remove', { attachmentId: other.attachmentId })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const cleared = await act(f.engine, 'conversation.select', { conversationId: firstConversation });
+    expect(cleared.conversationId).toBe(firstConversation);
+    expect((await f.engine.snapshot()).pendingAttachments.map(item => item.id)).toEqual([other.attachmentId]);
+    await act(f.engine, 'attachment.clear');
+    expect((await f.engine.snapshot()).pendingAttachments).toEqual([]);
   });
 });
 
-describe('creation lifecycle', () => {
-  it('moves through execution, completion, archive, restore and deletion with guarded transitions', async () => {
-    const f = await fixture();
-    const started = await act<{ creationId: string; sessionId: string }>(f.engine, 'creation.start', {
-      idea: '生命周期测试', roleId: 'role-llm-research',
-    });
-    await expect(act(f.engine, 'creation.complete', { creationId: started.creationId })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await expect(act(f.engine, 'creation.reopen', { creationId: started.creationId })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await expect(act(f.engine, 'creation.delete', { creationId: started.creationId })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    const archived = await act(f.engine, 'creation.archive', { creationId: started.creationId });
-    expect(archived.archivedAt).toBeTruthy();
-    await expect(act(f.engine, 'creation.complete', { creationId: started.creationId })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await act(f.engine, 'creation.restore', { creationId: started.creationId });
-    let record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
-    expect(record.archivedAt).toBeUndefined();
-
-    await act(f.engine, 'brief.submit', { sessionId: started.sessionId, title: '任务书', content: '正文' });
-    await act(f.engine, 'creation.execute', { creationId: started.creationId, title: '任务书', content: '正文' });
-    const completed = await act(f.engine, 'creation.complete', { creationId: started.creationId });
-    expect(completed.completedAt).toBeTruthy();
-    const again = await act(f.engine, 'creation.complete', { creationId: started.creationId });
-    expect(again.completedAt).toBe(completed.completedAt);
-    await expect(act(f.engine, 'creation.archive', { creationId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await act(f.engine, 'creation.archive', { creationId: started.creationId });
-    await expect(act(f.engine, 'creation.reopen', { creationId: started.creationId })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await act(f.engine, 'creation.restore', { creationId: started.creationId });
-    const reopened = await act(f.engine, 'creation.reopen', { creationId: started.creationId });
-    expect(reopened.creationId).toBe(started.creationId);
-    record = (await f.engine.snapshot()).creations.find(item => item.id === started.creationId)!;
-    expect(record.completedAt).toBeUndefined();
-
-    await act(f.engine, 'creation.archive', { creationId: started.creationId });
-    expect(await act(f.engine, 'creation.delete', { creationId: started.creationId })).toEqual({ creationId: started.creationId, deleted: true });
-    expect((await f.engine.snapshot()).creations).toHaveLength(0);
-  });
-
-  it('reuses a record into a fresh draft with its idea, Bot fallback and attachments, but never overwrites a draft', async () => {
-    const f = await fixture();
-    const image = await addImage(f.engine);
-    const started = await act<{ creationId: string; sessionId: string }>(f.engine, 'creation.start', {
-      idea: '复用同一份资料再写一版', roleId: 'role-llm-research', attachmentIds: [image.attachmentId],
-    });
-    await act(f.engine, 'creation.draft.save', { idea: '当前草稿', roleId: 'role-cloud-native' });
-    await expect(act(f.engine, 'creation.reuse', { creationId: started.creationId })).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await act(f.engine, 'creation.draft.clear');
-    await act(f.engine, 'role.delete', { roleId: 'role-llm-research' });
-    const reused = await act(f.engine, 'creation.reuse', { creationId: started.creationId });
-    expect(reused.draft).toMatchObject({ idea: '复用同一份资料再写一版', roleId: null });
-    expect(reused.draft.attachments).toHaveLength(1);
-    expect(reused.draft.attachments[0].id).toBe(image.attachmentId);
-    await expect(act(f.engine, 'creation.reuse', { creationId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-  });
-
-  it('clears a deleted Bot selection from the saved draft', async () => {
-    const f = await fixture();
-    await act(f.engine, 'creation.draft.save', { idea: '选项清理', roleId: 'role-ai-product' });
-    await act(f.engine, 'role.delete', { roleId: 'role-ai-product' });
-    const draft = (await f.engine.snapshot()).creationDraft!;
-    expect(draft.roleId).toBeNull();
-  });
-});
 
 describe('manual Skill upload', () => {
   it('validates a folder and makes it immediately stable and bindable, then updates stable on re-upload', async () => {
@@ -227,9 +164,9 @@ describe('manual Skill upload', () => {
     expect(skill.draftFiles).toEqual(uploadedFolder);
 
     await act(f.engine, 'role.save', { roleId: 'role-llm-research', skillIds: ['skill-source-check', uploaded.skillId] });
-    const started = await act(f.engine, 'creation.start', { idea: '用上传 Skill 开始创作', roleId: 'role-llm-research' });
+    const started = await act(f.engine, 'conversation.chat', { text: '用上传 Skill 开始创作', botId: 'role-llm-research' });
     expect(started.sessionId).toBeTruthy();
-    expect(f.sessions.briefLaunches[0].skills.some(item => item.id === uploaded.skillId && item.stableVersion === 1)).toBe(true);
+    expect(f.sessions.conversationLaunches[0].skills.some(item => item.id === uploaded.skillId && item.stableVersion === 1)).toBe(true);
 
     const nextFolder = makeSkillFolder('uploaded-method', '更新后的上传说明。', '# 上传方法\n\n- 先核对来源。\n- 再给结论。');
     const updated = await act(f.engine, 'skill.upload', { files: nextFolder });

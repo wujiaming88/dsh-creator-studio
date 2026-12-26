@@ -1,21 +1,17 @@
-import type { CreationArtifact, CreationAttachment, CreationDraft, CreationRecord, MainApproval, MainConversation, MainJob, RoleProfile } from '../shared/types';
+import type { CreationArtifact, CreationAttachment, CreationRecord, Conversation, RoleProfile } from '../shared/types';
 import { MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS, MEMOS_VIEWER_URL } from '../shared/constants';
 import { relativeTime } from './format';
-import { mainChatMessages } from './main-chat';
+import { chatMessages } from './chat-messages';
 import { artifactUrl } from './artifacts';
 
-type RecordFilter = 'current' | 'archived' | 'all';
-const MAX_INLINE_TASKS = 3;
 const NOOP_SUBSCRIBE = () => () => {};
 const EMPTY_PENDING_INTERACTIONS = new Map();
 const NO_PENDING_CARD = () => null;
 
 function stageOf(creation: CreationRecord): { label: string; tone: string } {
-  if (creation.archivedAt) return { label: '已归档', tone: 'neutral' };
   if (creation.completedAt) return { label: '已完成', tone: 'success' };
-  if (creation.executionSessionId) return { label: '进行中', tone: 'success' };
-  if (creation.brief) return { label: '待确认', tone: 'warning' };
-  return { label: '生成中', tone: 'info' };
+  if (creation.executedAt) return { label: '执行中', tone: 'success' };
+  return { label: '待确认', tone: 'warning' };
 }
 
 function excerpt(text: string, max = 48): string {
@@ -75,129 +71,22 @@ function uploadFileName(file: File, index: number): string {
   return `粘贴附件-${index + 1}`;
 }
 
-export function createCreatePages(React: any, core: any, main: any) {
+export function createCreatePages(React: any, core: any) {
   const { useState, useEffect, useRef, useId, useSyncExternalStore } = React;
   const {
-    Icon, Spinner, Badge, Chip, RoleAvatar, Markdown, Drawer, Modal,
+    Icon, Spinner, Badge, RoleAvatar, Markdown, Drawer, Modal,
     Button, ButtonLink, IconButton, Card, Field, TextInput, TextArea, FileInput,
-    SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
+    Select, SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
   } = core;
-  const { MainApprovalList, MainJobList } = main;
 
-  function BriefReview({ creation, runAction, onOpenSession, busy = false }: any) {
-    const brief = creation.brief;
-    const [title, setTitle] = useState(brief?.title ?? '');
-    const [content, setContent] = useState(brief?.content ?? '');
-    const [executing, setExecuting] = useState(false);
-    const attachments = (creation.attachments ?? []) as CreationAttachment[];
-
-    useEffect(() => {
-      setTitle(brief?.title ?? '');
-      setContent(brief?.content ?? '');
-      setExecuting(false);
-    }, [creation.id, brief?.submittedAt]);
-
-    const canConfirm = Boolean(title.trim() && content.trim() && !executing && !busy);
-
-    async function confirm() {
-      if (executing || busy) return;
-      setExecuting(true);
-      try {
-        const response = await runAction('creation.execute', { creationId: creation.id, title, content });
-        const sessionId = response?.result?.sessionId;
-        if (typeof sessionId === 'string') {
-          await onOpenSession(sessionId);
-        }
-      } finally {
-        setExecuting(false);
-      }
-    }
-
-    return (
-      <Card as="section" className="cs-briefReview" id="cs-brief-review" aria-label="待确认任务书">
-        <div className="cs-briefTop">
-          <div className="cs-briefWho">
-            <Badge tone="warning">待确认</Badge>
-            <RoleAvatar role={{ name: creation.roleName }} />
-            <span className="cs-briefRoleName">{creation.roleName}</span>
-          </div>
-        </div>
-
-        <Field>
-          <TextInput
-            className="cs-briefTitleInput"
-            value={title}
-            disabled={executing || busy}
-            onChange={(event: any) => setTitle(event.target.value)}
-            aria-label="任务书标题"
-            maxLength={120}
-            placeholder="这次创作要解决的核心问题"
-          />
-        </Field>
-
-        <Field>
-          <TextArea
-            className="cs-briefEditor"
-            value={content}
-            disabled={executing || busy}
-            onChange={(event: any) => setContent(event.target.value)}
-            aria-label="任务书正文"
-            placeholder="任务书正文"
-          />
-        </Field>
-
-        <details className="cs-briefIdea">
-          <summary>原始想法</summary>
-          <p>{creation.idea}</p>
-        </details>
-
-        {attachments.length ? (
-          <div className="cs-briefFiles" aria-label="本次附件">
-            {attachments.map((attachment: CreationAttachment) => (
-              <span className="cs-briefFile" key={attachment.id} title={`${attachment.name} · ${attachmentMeta(attachment)}`}>
-                <Icon name={attachmentIcon(attachment)} size={13} />
-                <span>{attachment.name}</span>
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="cs-briefFoot">
-          <span className="cs-briefHint">只有点击「开始创作」才会启动执行会话。</span>
-          <div className="cs-briefActions">
-            <Button
-              icon="flow"
-              iconSize={14}
-              onClick={() => { void onOpenSession(creation.briefSessionId); }}
-              disabled={executing || busy}
-            >
-              让 Agent 修改
-            </Button>
-            <Button
-              variant="primary"
-              icon="play"
-              iconSize={14}
-              loading={executing}
-              loadingLabel="正在启动…"
-              onClick={() => { void confirm(); }}
-              disabled={!canConfirm}
-            >
-              开始创作
-            </Button>
-          </div>
-        </div>
-      </Card>
-    );
-  }
-
-  /** Read the retained DSH main-Bot session window and its lifecycle snapshot. */
-  function useMainConversation(mainChat: any, sessionId: string | null | undefined) {
-    const retain = mainChat && typeof mainChat.retainSession === 'function' ? mainChat.retainSession : null;
+  /** Read the retained DSH Bot conversation window and its lifecycle snapshot. */
+  function useConversation(chatAccess: any, sessionId: string | null | undefined) {
+    const retain = chatAccess && typeof chatAccess.retainSession === 'function' ? chatAccess.retainSession : null;
     const [attempt, setAttempt] = useState(0);
     const bindingRef = useRef(null);
     const [state, setState] = useState(() => ({
       phase: sessionId ? 'loading' : 'idle',
-      messages: [] as ReturnType<typeof mainChatMessages>,
+      messages: [] as ReturnType<typeof chatMessages>,
       hasMore: false,
       running: false,
       error: '',
@@ -226,7 +115,7 @@ export function createCreatePages(React: any, core: any, main: any) {
         const session = binding.session.getSnapshot();
         setState({
           phase: 'ready',
-          messages: mainChatMessages(window.entries),
+          messages: chatMessages(window.entries),
           hasMore: Boolean(window.hasMore),
           running: Boolean(session.running),
           error: '',
@@ -234,7 +123,7 @@ export function createCreatePages(React: any, core: any, main: any) {
           loadingOlder: Boolean(session.loadingOlder),
         });
       };
-      Promise.resolve().then(() => retain.call(mainChat, sessionId)).then((opened: any) => {
+      Promise.resolve().then(() => retain.call(chatAccess, sessionId)).then((opened: any) => {
         if (!active) {
           try { opened?.release?.(); } catch { /* late release is best-effort */ }
           return undefined;
@@ -256,7 +145,7 @@ export function createCreatePages(React: any, core: any, main: any) {
         if (!active) return;
         setState({
           phase: 'error', messages: [], hasMore: false, running: false,
-          error: error instanceof Error && error.message ? error.message : '读取主 Bot 对话失败。',
+          error: error instanceof Error && error.message ? error.message : '读取 Bot 对话失败。',
           sessionError: '', loadingOlder: false,
         });
       });
@@ -288,313 +177,7 @@ export function createCreatePages(React: any, core: any, main: any) {
     };
   }
 
-  /**
-   * Main Bot model slot inside the one composer, modelled after DSH's own
-   * composer model control: a quiet current-model trigger, a root menu with
-   * the current route and reasoning effort, and drill-down panes for providers,
-   * models and efforts. Every choice is saved immediately through main.model.save.
-   */
-  function MainModelPicker({ mainBot, runAction, busy = false }: any) {
-    const [open, setOpen] = useState(false);
-    const [pane, setPane] = useState('root' as 'root' | 'model' | 'effort');
-    const [catalog, setCatalog] = useState(null as any);
-    const [loading, setLoading] = useState(false);
-    const [reload, setReload] = useState(0);
-    const [saving, setSaving] = useState(false);
-    const rootRef = useRef(null);
-    const triggerRef = useRef(null);
-    const menuId = useId();
-    const current = mainBot?.model ?? null;
-    const groups: any[] = Array.isArray(catalog?.providers) ? catalog.providers : [];
-    const activeGroup = current ? groups.find((group: any) => group?.id === current.provider) : undefined;
-    const activeModels = !current ? [] : (activeGroup?.models?.length
-      ? activeGroup.models
-      : [{ id: current.model, name: current.label || current.model }]);
-    const activeModel = current ? activeModels.find((item: any) => item?.id === current.model) : undefined;
-    const efforts: any[] = Array.isArray(activeModel?.reasoning?.efforts) ? activeModel.reasoning.efforts : [];
-    const baseLabel = current ? (current.label || current.model) : '跟随 DSH 默认模型';
-    const effortLabel = current ? (current.reasoningLabel || current.reasoningEffort || '') : '';
-    const displayLabel = effortLabel ? `${baseLabel} · ${effortLabel}` : baseLabel;
-    const locked = Boolean(busy) || saving;
-    const modelGroups: any[] = groups
-      .filter((group: any) => group?.id)
-      .map((group: any) => ({
-        id: group.id,
-        name: group.name ?? group.id,
-        models: (Array.isArray(group.models) && group.models.length
-          ? group.models
-          : (current?.provider === group.id ? [{ id: current.model, name: current.label || current.model }] : []))
-          .filter((item: any) => item?.id),
-      }))
-      .filter((group: any) => group.models.length > 0);
-    const currentInCatalog = Boolean(current && modelGroups.some((group: any) =>
-      group.id === current.provider && group.models.some((item: any) => item.id === current.model)));
-    if (current && !currentInCatalog) {
-      modelGroups.push({
-        id: current.provider,
-        name: '当前配置',
-        models: [{ id: current.model, name: current.label || current.model }],
-      });
-    }
-    const hasCatalogModels = groups.some((group: any) => Array.isArray(group?.models) && group.models.length > 0);
-
-    useEffect(() => {
-      if (!open) return;
-      let alive = true;
-      setLoading(true);
-      (async () => {
-        let next: any;
-        try {
-          const response = await runAction('model.catalog');
-          const raw = response?.result;
-          next = raw && typeof raw.available === 'boolean' && Array.isArray(raw.providers)
-            ? raw
-            : { available: false, providers: [], default: null, failures: [] };
-        } catch {
-          next = { available: false, providers: [], default: null, failures: [] };
-        }
-        if (!alive) return;
-        setCatalog(next);
-        setLoading(false);
-      })();
-      return () => { alive = false; };
-    }, [open, reload]);
-
-    useEffect(() => {
-      if (!open) return;
-      function handleOutside(event: any) {
-        if (rootRef.current && !rootRef.current.contains(event.target)) {
-          setOpen(false);
-          setPane('root');
-        }
-      }
-      document.addEventListener('mousedown', handleOutside);
-      document.addEventListener('touchstart', handleOutside);
-      return () => {
-        document.removeEventListener('mousedown', handleOutside);
-        document.removeEventListener('touchstart', handleOutside);
-      };
-    }, [open]);
-
-    function closeMenu(returnFocus = false) {
-      setOpen(false);
-      setPane('root');
-      if (returnFocus && triggerRef.current) (triggerRef.current as any).focus();
-    }
-
-    async function saveModel(model: any) {
-      if (saving) return;
-      setSaving(true);
-      try {
-        const response = await runAction('main.model.save', { model }, '主 Bot 模型配置已保存，下次主 Bot 轮次生效。');
-        if (response) closeMenu();
-      } finally {
-        setSaving(false);
-      }
-    }
-
-    function chooseModel(group: any, item: any) {
-      if (saving) return;
-      if (current?.provider === group.id && current?.model === item.id) {
-        closeMenu();
-        return;
-      }
-      void saveModel({ provider: group.id, model: item.id, label: item.name || item.id });
-    }
-
-    function chooseDefault() {
-      if (saving) return;
-      if (!current) closeMenu();
-      else void saveModel(null);
-    }
-
-    function chooseEffort(effort: string) {
-      if (saving || !current) return;
-      if ((current.reasoningEffort ?? '') === effort) {
-        closeMenu();
-        return;
-      }
-      const level = efforts.find((item: any) => item.id === effort);
-      void saveModel({
-        provider: current.provider,
-        model: current.model,
-        label: current.label || current.model,
-        ...(effort ? { reasoningEffort: effort, reasoningLabel: level?.name || effort } : {}),
-      });
-    }
-
-    function onKeyDown(event: any) {
-      if (!open) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (pane === 'root') closeMenu(true);
-        else {
-          setPane('root');
-          if (triggerRef.current) (triggerRef.current as any).focus();
-        }
-        return;
-      }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      const items = (Array.from(rootRef.current?.querySelectorAll('[role="menuitem"], [role="menuitemradio"]') ?? []) as HTMLElement[])
-        .filter(item => !(item as HTMLButtonElement).disabled);
-      if (!items.length) return;
-      event.preventDefault();
-      const at = items.indexOf(document.activeElement as HTMLElement);
-      const next = at < 0
-        ? (event.key === 'ArrowDown' ? 0 : items.length - 1)
-        : (at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      items[next]?.focus();
-    }
-
-    const groupList = modelGroups.map((group: any, groupIndex: number) => (
-      <div key={`${group.id}:${groupIndex}`} className="cs-modelGroup" role="group" aria-label={group.name}>
-        <div className="cs-modelGroupLabel">{group.name}</div>
-        {group.models.map((item: any) => {
-          const selected = current?.provider === group.id && current?.model === item.id;
-          return (
-            <button
-              type="button"
-              key={item.id}
-              className={`cs-modelOption${selected ? ' cs-modelOption--active' : ''}`}
-              role="menuitemradio"
-              aria-checked={selected}
-              onClick={() => chooseModel(group, item)}
-              disabled={locked}
-            >
-              <span className="cs-modelOptionCheck" aria-hidden="true">{selected ? <Icon name="check" size={13} /> : null}</span>
-              <span className="cs-modelOptionName">{item.name ?? item.id}</span>
-            </button>
-          );
-        })}
-      </div>
-    ));
-
-    return (
-      <div ref={rootRef} className="cs-modelPicker" onKeyDown={onKeyDown}>
-        <button
-          type="button"
-          ref={triggerRef}
-          className="cs-modelTrigger"
-          aria-label={`主 Bot 模型：${displayLabel}`}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-controls={open ? menuId : undefined}
-          aria-busy={saving}
-          title={displayLabel}
-          disabled={locked}
-          onClick={() => {
-            if (open) closeMenu();
-            else {
-              setPane('root');
-              setOpen(true);
-            }
-          }}
-        >
-          <span className="cs-modelTriggerIcon">{saving ? <Spinner size={13} /> : <Icon name="sparkle" size={14} />}</span>
-          <span className="cs-modelTriggerName">{baseLabel}</span>
-          {effortLabel ? <span className="cs-modelTriggerEffort">{effortLabel}</span> : null}
-          <span className={`cs-modelChevron${open ? ' cs-modelChevron--open' : ''}`}><Icon name="chevronDown" size={12} /></span>
-        </button>
-        {open ? (
-          <div className="cs-modelMenu" id={menuId} role="menu" aria-label="主 Bot 模型设置">
-            {pane === 'root' ? (
-              <>
-                <button type="button" role="menuitem" className="cs-modelMenuRow" onClick={() => setPane('model')} disabled={locked}>
-                  <span className="cs-modelMenuLabel">模型</span>
-                  <span className="cs-modelMenuValue">{baseLabel}</span>
-                  <span className="cs-modelChevronRight"><Icon name="chevronRight" size={13} /></span>
-                </button>
-                {efforts.length ? (
-                  <button type="button" role="menuitem" className="cs-modelMenuRow" onClick={() => setPane('effort')} disabled={locked}>
-                    <span className="cs-modelMenuLabel">推理等级</span>
-                    <span className="cs-modelMenuValue">{effortLabel || '模型默认'}</span>
-                    <span className="cs-modelChevronRight"><Icon name="chevronRight" size={13} /></span>
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <div className="cs-modelMenuHead">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="cs-modelMenuBack"
-                    aria-label="返回模型设置"
-                    onClick={() => setPane('root')}
-                  >
-                    <Icon name="arrowLeft" size={13} />
-                  </button>
-                  <span className="cs-modelMenuTitle">{pane === 'model' ? '模型' : '推理等级'}</span>
-                </div>
-                {pane === 'model' ? (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={!current}
-                      className={`cs-modelOption${!current ? ' cs-modelOption--active' : ''}`}
-                      onClick={chooseDefault}
-                      disabled={locked}
-                    >
-                      <span className="cs-modelOptionCheck" aria-hidden="true">{!current ? <Icon name="check" size={13} /> : null}</span>
-                      <span className="cs-modelOptionName">跟随 DSH 默认模型</span>
-                    </button>
-                    {groupList}
-                    {loading ? <div className="cs-modelMenuHint" role="status"><Spinner size={12} /> 读取模型目录…</div> : null}
-                    {!loading && catalog && !catalog.available ? (
-                      <div className="cs-modelMenuError" role="status">
-                        <span>
-                          无法读取 DSH 模型目录。{catalog.failures?.[0] ? ` ${catalog.failures[0].name}：${catalog.failures[0].message}` : ''}仍可选择跟随 DSH 默认模型。
-                        </span>
-                        <Button size="sm" variant="quiet" onClick={() => setReload(value => value + 1)} disabled={locked}>重试</Button>
-                      </div>
-                    ) : null}
-                    {!loading && catalog?.available && !hasCatalogModels ? (
-                      <div className="cs-modelMenuHint" role="status">DSH 当前没有可用模型。仍可选择跟随 DSH 默认模型。</div>
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={!current?.reasoningEffort}
-                      className={`cs-modelOption${!current?.reasoningEffort ? ' cs-modelOption--active' : ''}`}
-                      onClick={() => chooseEffort('')}
-                      disabled={locked}
-                    >
-                      <span className="cs-modelOptionCheck" aria-hidden="true">{!current?.reasoningEffort ? <Icon name="check" size={13} /> : null}</span>
-                      <span className="cs-modelOptionName">模型默认推理等级</span>
-                    </button>
-                    {efforts.map((level: any) => {
-                      const selected = current?.reasoningEffort === level.id;
-                      return (
-                        <button
-                          type="button"
-                          key={level.id}
-                          className={`cs-modelOption${selected ? ' cs-modelOption--active' : ''}`}
-                          role="menuitemradio"
-                          aria-checked={selected}
-                          onClick={() => chooseEffort(level.id)}
-                          disabled={locked}
-                        >
-                          <span className="cs-modelOptionCheck" aria-hidden="true">{selected ? <Icon name="check" size={13} /> : null}</span>
-                          <span className="cs-modelOptionName">{level.name ?? level.id}</span>
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        ) : null}
-      </div>
-    );
-  }
-
-  function useMainPendingQuestion(dshClient: any, sessionId: any) {
+  function usePendingQuestion(dshClient: any, sessionId: any) {
     const store = sessionId && dshClient?.uiSession?.pendingInteractions;
     const subscribe = store?.subscribe
       ? (listener: any) => store.subscribe(listener)
@@ -609,12 +192,11 @@ export function createCreatePages(React: any, core: any, main: any) {
   }
 
   /**
-   * Render a DSH ask_user_question request inside the Studio main slot. The
-   * native user-questions plugin owns request delivery and the pending-card
-   * registry; we only present the pending card and answer it through the same
-   * documented PendingQuestion API.
+   * Render a DSH ask_user_question request inside the Studio slot. The native
+   * user-questions plugin owns request delivery and the pending-card registry;
+   * we only present the pending card and answer it through PendingQuestion.
    */
-  function MainQuestionDialog({ pending }: any) {
+  function BotQuestionDialog({ pending, botName }: any) {
     const questions = (pending.questions ?? []) as any[];
     const idPrefix = useId();
     const [answers, setAnswers] = useState({} as Record<string, { selected: string[]; custom: string }>);
@@ -660,7 +242,6 @@ export function createCreatePages(React: any, core: any, main: any) {
         updateAnswer(question.id, { custom: value });
         return;
       }
-      // For a single-select question custom overrides the selected choice.
       updateAnswer(question.id, { selected: [], custom: value });
     }
 
@@ -692,7 +273,7 @@ export function createCreatePages(React: any, core: any, main: any) {
       if (busy) return;
       if (!skipMissing && missing) return;
       if (!connected) {
-        setError('主 Bot 的提问正在连接，请稍后再试。');
+        setError(`${botName ?? 'Bot'} 的提问正在连接，请稍后再试。`);
         return;
       }
       setBusy(true);
@@ -709,8 +290,8 @@ export function createCreatePages(React: any, core: any, main: any) {
 
     return (
       <Modal
-        title="主 Bot 想确认一下"
-        subtitle={questions.length > 1 ? '选好后交给主 Bot 继续。' : '点选后交给主 Bot 继续。'}
+        title={`${botName ?? 'Bot'} 想确认一下`}
+        subtitle={questions.length > 1 ? '选好后交给 Bot 继续。' : '点选后交给 Bot 继续。'}
         onClose={() => { void submit(true); }}
         onSubmit={() => { void submit(false); }}
         busy={busy}
@@ -785,7 +366,7 @@ export function createCreatePages(React: any, core: any, main: any) {
             );
           })}
         </div>
-        {!connected ? <Notice tone="info" icon="info">主 Bot 的提问正在连接，请稍候…</Notice> : null}
+        {!connected ? <Notice tone="info" icon="info">Bot 的提问正在连接，请稍候…</Notice> : null}
         {error ? <InlineError>{error}</InlineError> : null}
       </Modal>
     );
@@ -920,10 +501,105 @@ export function createCreatePages(React: any, core: any, main: any) {
     );
   }
 
+  /** Editable task-brief confirmation, shown in the same conversation instead of a separate page. */
+  function BriefReview({ creation, runAction, busy = false, onClose }: any) {
+    const brief = creation.brief;
+    const [title, setTitle] = useState(brief?.title ?? '');
+    const [content, setContent] = useState(brief?.content ?? '');
+    const [executing, setExecuting] = useState(false);
+    const attachments = (creation.attachments ?? []) as CreationAttachment[];
+
+    useEffect(() => {
+      setTitle(brief?.title ?? '');
+      setContent(brief?.content ?? '');
+      setExecuting(false);
+    }, [creation.id, brief?.submittedAt]);
+
+    const canConfirm = Boolean(title.trim() && content.trim() && !executing && !busy);
+
+    async function confirm() {
+      setExecuting(true);
+      try {
+        const response = await runAction('creation.execute', { creationId: creation.id, title, content });
+        if (response) onClose?.();
+      } finally {
+        setExecuting(false);
+      }
+    }
+
+    return (
+      <Card as="section" className="cs-briefReview" id="cs-brief-review" aria-label="待确认任务书">
+        <div className="cs-briefTop">
+          <div className="cs-briefWho">
+            <Badge tone="warning">待确认</Badge>
+            <RoleAvatar role={{ name: creation.roleName }} />
+            <span className="cs-briefRoleName">{creation.roleName}</span>
+          </div>
+        </div>
+
+        <Field>
+          <TextInput
+            className="cs-briefTitleInput"
+            value={title}
+            disabled={executing || busy}
+            onChange={(event: any) => setTitle(event.target.value)}
+            aria-label="任务书标题"
+            maxLength={120}
+            placeholder="这次创作要解决的核心问题"
+          />
+        </Field>
+
+        <Field>
+          <TextArea
+            className="cs-briefEditor"
+            value={content}
+            disabled={executing || busy}
+            onChange={(event: any) => setContent(event.target.value)}
+            aria-label="任务书正文"
+            placeholder="任务书正文"
+          />
+        </Field>
+
+        <details className="cs-briefIdea">
+          <summary>原始想法</summary>
+          <p>{creation.idea}</p>
+        </details>
+
+        {attachments.length ? (
+          <div className="cs-briefFiles" aria-label="本次附件">
+            {attachments.map((attachment: CreationAttachment) => (
+              <span className="cs-briefFile" key={attachment.id} title={`${attachment.name} · ${attachmentMeta(attachment)}`}>
+                <Icon name={attachmentIcon(attachment)} size={13} />
+                <span>{attachment.name}</span>
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="cs-briefFoot">
+          <span className="cs-briefHint">只有点击「开始创作」才会在当前对话开始执行；想改内容也可以先关掉，直接继续和 Bot 说。</span>
+          <div className="cs-briefActions">
+            <Button variant="quiet" onClick={onClose} disabled={executing}>取消</Button>
+            <Button
+              variant="primary"
+              icon="play"
+              iconSize={14}
+              loading={executing}
+              loadingLabel="正在开始…"
+              onClick={() => { void confirm(); }}
+              disabled={!canConfirm}
+            >
+              开始创作
+            </Button>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
   function TaskBriefPreviewModal({ creation, onClose, onReview }: any) {
     const brief = creation.brief;
-    if (!brief) return null;
-    const pending = !creation.executionSessionId;
+    const pending = !creation.executedAt;
     return (
       <Modal
         title={brief.title || '任务书'}
@@ -948,7 +624,7 @@ export function createCreatePages(React: any, core: any, main: any) {
     );
   }
 
-  function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onPreviewArtifact }: any) {
+  function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact }: any) {
     const title = creation.brief?.title?.trim() || excerpt(creation.idea, 48) || '未命名任务';
     const stage = stageOf(creation);
     const images = ((artifacts ?? []) as CreationArtifact[]).filter(artifact => artifact.kind === 'image');
@@ -981,7 +657,12 @@ export function createCreatePages(React: any, core: any, main: any) {
               title="预览任务书"
               className="cs-taskPreviewAction"
             />
-          ) : <span className="cs-taskWaitingText">任务书生成中</span>}
+          ) : null}
+          {creation.brief && !creation.executedAt ? (
+            <Button variant="primary" size="sm" icon="check" iconSize={14} onClick={() => onReviewBrief(creation.id)}>
+              审阅并开始
+            </Button>
+          ) : null}
         </div>
         {listed ? (
           artifacts.length ? (
@@ -1058,8 +739,8 @@ export function createCreatePages(React: any, core: any, main: any) {
                 <div
                   className="cs-artifactSource"
                   role="img"
-                  aria-label="从执行会话目录整理的交付文件"
-                  title="从执行会话目录整理的交付文件"
+                  aria-label="从对话目录整理的交付文件"
+                  title="从对话目录整理的交付文件"
                 >
                   <Icon name="info" size={13} />
                 </div>
@@ -1069,13 +750,13 @@ export function createCreatePages(React: any, core: any, main: any) {
             <div className="cs-artifactEmpty">这次任务没有登记可预览或下载的交付文件。</div>
           ) : null
         ) : creation.completedAt ? (
-          <div className="cs-artifactEmpty">交付文件清单暂时不可用；可打开原始执行会话查看。</div>
+          <div className="cs-artifactEmpty">交付文件清单暂时不可用；可在 DSH 中打开原始会话查看。</div>
         ) : null}
       </Card>
     );
   }
 
-  function ConversationTaskPanel({ tasks, artifacts, total, showingAll, onPreviewBrief, onPreviewArtifact, onToggleAll }: any) {
+  function ConversationTaskPanel({ tasks, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact }: any) {
     if (!tasks.length) return null;
     return (
       <section className="cs-taskPanel" aria-label="任务与交付">
@@ -1084,9 +765,6 @@ export function createCreatePages(React: any, core: any, main: any) {
             <span className="cs-taskPanelIcon" aria-hidden="true"><Icon name="flow" size={15} /></span>
             <span className="cs-taskPanelTitle">任务与交付</span>
           </div>
-          {total > MAX_INLINE_TASKS ? (
-            <Button size="sm" variant="quiet" onClick={onToggleAll} aria-expanded={showingAll}>{showingAll ? '收起任务' : '全部任务'}</Button>
-          ) : null}
         </div>
         <div className="cs-taskList">
           {tasks.map((creation: CreationRecord) => (
@@ -1095,6 +773,7 @@ export function createCreatePages(React: any, core: any, main: any) {
               creation={creation}
               artifacts={artifacts?.[creation.id]}
               onPreviewBrief={onPreviewBrief}
+              onReviewBrief={onReviewBrief}
               onPreviewArtifact={onPreviewArtifact}
             />
           ))}
@@ -1103,134 +782,102 @@ export function createCreatePages(React: any, core: any, main: any) {
     );
   }
 
-  function CreatePage({ snapshot, runAction, onOpenSession, mainChat, dshClient, busy = false, refreshSnapshot }: any) {
+  function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const creations = snapshot.creations as CreationRecord[];
-    const savedDraft = (snapshot.creationDraft ?? null) as CreationDraft | null;
-    const draftAttachments = (savedDraft?.attachments ?? []) as CreationAttachment[];
-    const [idea, setIdea] = useState(savedDraft?.idea ?? '');
+    const conversations = (snapshot.conversations ?? []) as Conversation[];
+    const draftAttachments = (snapshot.pendingAttachments ?? []) as CreationAttachment[];
+    const artifactIndex = (snapshot.artifacts ?? {}) as Record<string, CreationArtifact[]>;
+    const activeConversation = conversations.find(item => item.id === snapshot.activeConversationId && !item.archivedAt) ?? null;
+    const activeConversationId = activeConversation?.id ?? null;
+    const activeCreation = activeConversation
+      ? creations.find(item => item.conversationId === activeConversation.id) ?? null
+      : null;
+    const activeRole = activeConversation?.botId
+      ? roles.find(role => role.id === activeConversation.botId) ?? null
+      : null;
+    const activeConversations = conversations.filter(item => !item.archivedAt);
+    const archivedConversations = conversations.filter(item => Boolean(item.archivedAt));
+    const chat = useConversation(chatAccess, activeConversation?.sessionId ?? '');
+    const pendingQuestion = usePendingQuestion(dshClient, activeConversation?.sessionId ?? '');
+    const [idea, setIdea] = useState('');
     const [working, setWorking] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [attachmentError, setAttachmentError] = useState('');
-    const [selectedBriefId, setSelectedBriefId] = useState(null as string | null);
-    const [recordFilter, setRecordFilter] = useState('current' as RecordFilter);
-    const [deleteTarget, setDeleteTarget] = useState(null as CreationRecord | null);
-    const [workbench, setWorkbench] = useState(null as null | 'approvals' | 'tasks' | 'records');
-    const [decidingId, setDecidingId] = useState('');
-    const [decisionNote, setDecisionNote] = useState('');
+    const [botError, setBotError] = useState('');
+    const [briefReviewId, setBriefReviewId] = useState(null as string | null);
     const [briefPreviewId, setBriefPreviewId] = useState(null as string | null);
     const [artifactPreview, setArtifactPreview] = useState(null as null | { creationId: string; path: string });
-    const [showAllTasks, setShowAllTasks] = useState(false);
     const [conversationDrawer, setConversationDrawer] = useState(false);
     const [conversationFilter, setConversationFilter] = useState('active' as 'active' | 'archived');
     const [renamingConversationId, setRenamingConversationId] = useState('');
     const [renameValue, setRenameValue] = useState('');
-    const [deleteConversationTarget, setDeleteConversationTarget] = useState(null as MainConversation | null);
+    const [deleteConversationTarget, setDeleteConversationTarget] = useState(null as Conversation | null);
     const [conversationBusyId, setConversationBusyId] = useState('');
     const fileInputRef = useRef(null);
     const chatLogRef = useRef(null);
-    const mainConversations = (snapshot.mainConversations ?? []) as MainConversation[];
-    const mainBot = mainConversations.find(item => item.id === snapshot.activeMainConversationId && !item.archivedAt) ?? null;
-    const activeConversations = mainConversations.filter(item => !item.archivedAt);
-    const archivedConversations = mainConversations.filter(item => Boolean(item.archivedAt));
+    const botSelectRef = useRef(null);
+
     const listedConversations = conversationFilter === 'archived' ? archivedConversations : activeConversations;
-    const activeConversationId = mainBot?.id ?? null;
-    const chat = useMainConversation(mainChat, mainBot?.sessionId);
-    const pendingQuestion = useMainPendingQuestion(dshClient, mainBot?.sessionId);
-    const jobs = (snapshot.jobs ?? []) as MainJob[];
-    const approvals = (snapshot.approvals ?? []) as MainApproval[];
-    const pendingApprovals = approvals.filter(approval => approval.status === 'pending');
-    const activeCreations = creations.filter(item => !item.archivedAt);
-    const pending = activeCreations.filter(item => Boolean(item.brief) && !item.executionSessionId);
-    const selectedPending = pending.find(item => item.id === selectedBriefId) ?? pending[0] ?? null;
-    const waiting = activeCreations.find(item => !item.brief && !item.executionSessionId) ?? null;
-    const pendingTotal = pendingApprovals.length + pending.length;
-    const artifactIndex = (snapshot.artifacts ?? {}) as Record<string, CreationArtifact[]>;
-    const mainSessionId = mainBot?.sessionId ?? '';
-    const mainTaskIds = new Set(jobs
-      .filter(job => Boolean(job.creationId) && Boolean(mainSessionId) && job.mainSessionId === mainSessionId)
-      .map(job => job.creationId as string));
-    const conversationTasksAll = activeCreations
-      .filter(item => mainTaskIds.has(item.id))
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-    const conversationTasks = showAllTasks ? conversationTasksAll : conversationTasksAll.slice(0, MAX_INLINE_TASKS);
-    const conversationTaskKey = conversationTasks
-      .map(item => `${item.id}:${item.updatedAt}:${item.completedAt ?? ''}:${(artifactIndex[item.id] ?? []).length}`)
-      .join('|');
-    const briefPreviewCreation = briefPreviewId
-      ? creations.find(item => item.id === briefPreviewId) ?? null
-      : null;
+    const taskList = activeCreation && (activeCreation.brief || activeCreation.executedAt) ? [activeCreation] : [];
+    const tasks = taskList;
+    const taskKey = taskList.map(item => `${item.id}:${item.updatedAt}:${item.completedAt ?? ''}:${(artifactIndex[item.id] ?? []).length}`).join('|');
+    const briefPreviewCreation = briefPreviewId ? creations.find(item => item.id === briefPreviewId) ?? null : null;
+    const briefReviewCreation = briefReviewId ? creations.find(item => item.id === briefReviewId) ?? null : null;
     const artifactPreviewCreation = artifactPreview
       ? creations.find(item => item.id === artifactPreview.creationId) ?? null
       : null;
     const artifactPreviewItem = artifactPreview && artifactPreviewCreation
       ? (artifactIndex[artifactPreview.creationId] ?? []).find(item => item.path === artifactPreview.path) ?? null
       : null;
-    // A conversation with nothing to read yet centres the composer in the
-    // stage; once messages or task cards exist the stream takes the available height.
-    const chatIsEmpty = !chat.messages.length && !conversationTasks.length
+    const chatIsEmpty = !chat.messages.length && !tasks.length
       && (chat.phase === 'idle' || chat.phase === 'ready' || chat.phase === 'unavailable')
       && !chat.running && !chat.sessionError;
-    const showChatLog = chat.messages.length > 0 || conversationTasks.length > 0 || chat.hasMore || chat.running
+    const showChatLog = chat.messages.length > 0 || tasks.length > 0 || chat.hasMore || chat.running
       || Boolean(chat.sessionError)
       || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable';
+
     useEffect(() => {
       const element = chatLogRef.current;
       if (element) element.scrollTop = element.scrollHeight;
-    }, [chat.messages.length, chat.phase, chat.running, conversationTaskKey]);
+    }, [chat.messages.length, chat.phase, chat.running, taskKey]);
+
     const previousConversationIdRef = useRef(activeConversationId);
     useEffect(() => {
       if (previousConversationIdRef.current === activeConversationId) return;
       previousConversationIdRef.current = activeConversationId;
       setIdea('');
       setAttachmentError('');
-      setShowAllTasks(false);
-      setSelectedBriefId(null);
-      setCreateView('chat');
+      setBotError('');
+      setBriefReviewId(null);
+      setBriefPreviewId(null);
+      setArtifactPreview(null);
     }, [activeConversationId]);
+
     const refreshSnapshotRef = useRef(refreshSnapshot);
     refreshSnapshotRef.current = refreshSnapshot;
     useEffect(() => {
-      if (typeof refreshSnapshotRef.current !== 'function' || !mainBot?.sessionId) return;
+      if (typeof refreshSnapshotRef.current !== 'function' || !activeConversation?.sessionId) return;
       if (chat.phase !== 'ready' || chat.running) return;
       const timer = setTimeout(() => { void refreshSnapshotRef.current(); }, 350);
       return () => clearTimeout(timer);
-    }, [chat.phase, chat.messages.length, chat.running, mainBot?.sessionId]);
-    const [createView, setCreateView] = useState('chat' as 'review' | 'chat');
-    const pendingKey = pending.map(item => item.id).join('|');
-    const hadNoPending = useRef(pending.length === 0);
-    useEffect(() => {
-      if (pending.length && hadNoPending.current) setCreateView('review');
-      hadNoPending.current = pending.length === 0;
-    }, [pendingKey]);
-    const showingReview = createView === 'review' && Boolean(selectedPending);
-    const archivedCount = creations.length - activeCreations.length;
-    const currentCount = activeCreations.length;
-    const filterCount = recordFilter === 'archived' ? archivedCount : recordFilter === 'all' ? creations.length : currentCount;
-    const visibleCreations = creations.filter(item => {
-      if (recordFilter === 'all') return true;
-      if (recordFilter === 'archived') return Boolean(item.archivedAt);
-      return !item.archivedAt;
-    });
+    }, [chat.phase, chat.messages.length, chat.running, activeConversation?.sessionId]);
+
     const composerLocked = busy || working || uploading;
     const canSend = Boolean(idea.trim()) && !composerLocked;
     const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
+    const conversationLocked = Boolean(activeConversation?.sessionId);
 
-    function openWorkbench(next?: 'approvals' | 'tasks' | 'records') {
-      setConversationDrawer(false);
-      setWorkbench(next ?? (pendingTotal ? 'approvals' : jobs.length ? 'tasks' : 'records'));
-    }
-
-    function closeWorkbench() {
-      setWorkbench(null);
+    function conversationActiveWork(conversation: Conversation): boolean {
+      const creation = creations.find(item => item.conversationId === conversation.id);
+      return Boolean(creation && (creation.brief || creation.executedAt) && !creation.completedAt);
     }
 
     function openConversationPanel() {
-      setWorkbench(null);
       setConversationFilter('active');
-      setConversationDrawer(true);
       setRenamingConversationId('');
       setRenameValue('');
+      setConversationDrawer(true);
     }
 
     function closeConversationPanel() {
@@ -1239,44 +886,22 @@ export function createCreatePages(React: any, core: any, main: any) {
       setRenameValue('');
     }
 
-    function conversationJobs(conversation: MainConversation): MainJob[] {
-      return conversation.sessionId
-        ? jobs.filter(job => job.mainSessionId === conversation.sessionId)
-        : [];
-    }
-
-    function conversationActiveWork(conversation: MainConversation): boolean {
-      if (!conversation.sessionId) return false;
-      return conversationJobs(conversation).some(
-        job => job.status === 'running',
-      ) || pendingApprovals.some(
-        approval => approval.mainSessionId === conversation.sessionId,
-      );
-    }
-
-    function conversationHasHistory(conversation: MainConversation): boolean {
-      if (!conversation.sessionId) return false;
-      return conversationJobs(conversation).length > 0
-        || approvals.some(approval => approval.mainSessionId === conversation.sessionId);
-    }
-
     async function createConversation() {
       if (composerLocked || conversationBusyId) return;
       setConversationBusyId('new');
       try {
-        const response = await runAction('main.conversation.create', {}, '已开启新对话。');
+        const response = await runAction('conversation.create', {});
         if (!response) return;
         setIdea('');
         setAttachmentError('');
-        setShowAllTasks(false);
-        setSelectedBriefId(null);
+        setBotError('');
         closeConversationPanel();
       } finally {
         setConversationBusyId('');
       }
     }
 
-    async function selectConversation(conversation: MainConversation) {
+    async function selectConversation(conversation: Conversation) {
       if (composerLocked || conversationBusyId) return;
       if (conversation.id === activeConversationId) {
         closeConversationPanel();
@@ -1284,7 +909,7 @@ export function createCreatePages(React: any, core: any, main: any) {
       }
       setConversationBusyId(conversation.id);
       try {
-        const response = await runAction('main.conversation.select', { conversationId: conversation.id });
+        const response = await runAction('conversation.select', { conversationId: conversation.id });
         if (!response) return;
         closeConversationPanel();
       } finally {
@@ -1292,52 +917,42 @@ export function createCreatePages(React: any, core: any, main: any) {
       }
     }
 
-    function beginRenameConversation(conversation: MainConversation) {
+    function beginRenameConversation(conversation: Conversation) {
       setRenamingConversationId(conversation.id);
       setRenameValue(conversation.title);
     }
 
-    async function saveConversationName(conversation: MainConversation, event?: any) {
+    async function saveConversationName(conversation: Conversation, event?: any) {
       event?.preventDefault?.();
-      const nextTitle = renameValue.replace(/\s+/g, ' ').trim();
-      if (!nextTitle || conversationBusyId) return;
+      const title = renameValue.trim();
+      if (!title || conversationBusyId) return;
       setConversationBusyId(conversation.id);
       try {
-        const response = await runAction('main.conversation.rename', {
-          conversationId: conversation.id,
-          title: nextTitle,
-        }, '已重命名对话。');
-        if (!response) return;
-        setRenamingConversationId('');
-        setRenameValue('');
+        const response = await runAction('conversation.rename', { conversationId: conversation.id, title }, '对话已重命名。');
+        if (response) {
+          setRenamingConversationId('');
+          setRenameValue('');
+        }
       } finally {
         setConversationBusyId('');
       }
     }
 
-    async function archiveConversation(conversation: MainConversation) {
+    async function archiveConversation(conversation: Conversation) {
       if (conversationBusyId) return;
       setConversationBusyId(conversation.id);
       try {
-        const response = await runAction('main.conversation.archive', {
-          conversationId: conversation.id,
-        }, '已归档；可在「已归档」里恢复。');
-        if (!response) return;
-        if (renamingConversationId === conversation.id) setRenamingConversationId('');
+        await runAction('conversation.archive', { conversationId: conversation.id }, '对话已归档。');
       } finally {
         setConversationBusyId('');
       }
     }
 
-    async function restoreConversation(conversation: MainConversation) {
+    async function restoreConversation(conversation: Conversation) {
       if (conversationBusyId) return;
       setConversationBusyId(conversation.id);
       try {
-        const response = await runAction('main.conversation.restore', {
-          conversationId: conversation.id,
-        }, '已恢复到进行中的对话。');
-        if (!response) return;
-        setConversationFilter('active');
+        await runAction('conversation.restore', { conversationId: conversation.id }, '对话已恢复。');
       } finally {
         setConversationBusyId('');
       }
@@ -1348,39 +963,35 @@ export function createCreatePages(React: any, core: any, main: any) {
       if (!target || conversationBusyId) return;
       setConversationBusyId(target.id);
       try {
-        const response = await runAction('main.conversation.delete', {
-          conversationId: target.id,
-        }, '已删除空对话记录。');
-        if (!response) return;
-        setDeleteConversationTarget(null);
+        const response = await runAction('conversation.delete', { conversationId: target.id }, '对话已删除。');
+        if (response) setDeleteConversationTarget(null);
       } finally {
         setConversationBusyId('');
       }
     }
 
-    async function decide(approval: MainApproval, approved: boolean) {
-      if (decidingId || busy) return;
-      setDecidingId(approval.id);
-      setDecisionNote('');
-      try {
-        const response = await runAction('main.approval.decide', { approvalId: approval.id, approved });
-        if (!response) return;
-        const result: any = response.result;
-        if (result?.stale) setDecisionNote('这张卡对应的内容已经变化，旧卡已失效，没有执行。请查看最新任务或草稿后重新确认。');
-        else setDecisionNote(approved ? '已确认，Host 已按确认内容触发下一步。' : '已拒绝；任务书或草稿仍然保留，可以继续修改。');
-      } finally {
-        setDecidingId('');
-      }
+    async function chooseBot(value: string) {
+      if (composerLocked || conversationLocked) return;
+      setBotError('');
+      const response = await runAction('conversation.bot.set', { botId: value || null });
+      if (!response) return;
     }
 
-    async function sendMainMessage(event?: any) {
+    async function sendMessage(event?: any) {
       event?.preventDefault?.();
-      if (!canSend) return;
+      if (!idea.trim() || composerLocked) return;
+      if (!activeRole) {
+        setBotError('请先选择 Bot 再发送消息。');
+        try { (botSelectRef.current as any)?.focus?.(); } catch { /* focus is a convenience */ }
+        return;
+      }
       setWorking(true);
+      setBotError('');
       try {
-        const response = await runAction('main.chat', {
+        const response = await runAction('conversation.chat', {
           text: idea.trim(),
           attachmentIds: draftAttachments.map(attachment => attachment.id),
+          botId: activeConversation?.botId ?? activeRole.id,
         });
         if (!response) return;
         setIdea('');
@@ -1390,12 +1001,13 @@ export function createCreatePages(React: any, core: any, main: any) {
       }
     }
 
-    async function clearDraft() {
+    async function clearComposer() {
       if (composerLocked) return;
-      const response = await runAction('creation.draft.clear');
+      const response = await runAction('attachment.clear', {});
       if (!response) return;
       setIdea('');
       setAttachmentError('');
+      setBotError('');
     }
 
     async function uploadFiles(selected: File[]) {
@@ -1403,124 +1015,63 @@ export function createCreatePages(React: any, core: any, main: any) {
       setAttachmentError('');
       setUploading(true);
       let count = draftAttachments.length;
-      for (let index = 0; index < selected.length; index++) {
-        const file = selected[index];
-        const fileName = uploadFileName(file, index);
-        if (count >= MAX_CREATION_ATTACHMENTS) {
-          setAttachmentError(`每次创作最多添加 ${MAX_CREATION_ATTACHMENTS} 个附件。`);
-          break;
-        }
-        if (file.size > MAX_ATTACHMENT_BYTES) {
-          setAttachmentError(`附件「${fileName}」超过单个 ${sizeLabel(MAX_ATTACHMENT_BYTES)} 上限。`);
-          break;
-        }
-        try {
+      try {
+        for (const [index, file] of selected.entries()) {
+          if (count >= MAX_CREATION_ATTACHMENTS) {
+            setAttachmentError(`每次对话最多添加 ${MAX_CREATION_ATTACHMENTS} 个附件。`);
+            break;
+          }
+          if (file.size > MAX_ATTACHMENT_BYTES) {
+            setAttachmentError(`附件「${uploadFileName(file, index)}」超过单个 ${sizeLabel(MAX_ATTACHMENT_BYTES)} 上限。`);
+            continue;
+          }
           const data = await fileToBase64(file);
-          const response = await runAction('creation.attachment.add', {
-            name: fileName,
+          const response = await runAction('attachment.add', {
+            name: uploadFileName(file, index),
             mediaType: file.type || 'application/octet-stream',
             data,
           });
-          if (!response) {
-            setAttachmentError('附件未添加，请查看上方提示后重试。');
-            break;
-          }
+          if (!response) break;
           count += 1;
-        } catch (error) {
-          setAttachmentError(error instanceof Error ? error.message : '读取附件失败，请重试。');
-          break;
         }
+      } catch (error) {
+        setAttachmentError(error instanceof Error && error.message ? error.message : '附件添加失败，请重试。');
+      } finally {
+        setUploading(false);
       }
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-
-    function handleComposerPaste(event: any) {
-      const data = event.clipboardData ?? event.nativeEvent?.clipboardData;
-      const files = clipboardFiles(data);
-      if (!files.length || composerLocked) return;
-      event.preventDefault();
-      void uploadFiles(files);
     }
 
     async function removeAttachment(attachment: CreationAttachment) {
       if (composerLocked) return;
-      setAttachmentError('');
-      await runAction('creation.attachment.remove', { attachmentId: attachment.id });
+      await runAction('attachment.remove', { attachmentId: attachment.id });
     }
 
-    async function reuse(creation: CreationRecord) {
-      if (busy) return;
-      const response = await runAction('creation.reuse', { creationId: creation.id }, '已载入到对话输入框。');
-      if (!response) return;
-      const draft = response.snapshot?.creationDraft as CreationDraft | null | undefined;
-      if (draft) {
-        setIdea(draft.idea ?? '');
-        setWorkbench(null);
-        setCreateView('chat');
-        setSelectedBriefId(null);
-        setAttachmentError('');
-        setTimeout(() => {
-          if (typeof document === 'undefined') return;
-          const element = document.getElementById('cs-creation-idea');
-          if (element && typeof (element as any).focus === 'function') (element as any).focus();
-        }, 0);
-      }
+    function handleComposerPaste(event: any) {
+      if (composerLocked) return;
+      const files = clipboardFiles(event?.clipboardData);
+      if (!files.length) return;
+      event.preventDefault();
+      void uploadFiles(files);
     }
 
-    async function complete(creation: CreationRecord) {
-      if (busy) return;
-      await runAction('creation.complete', { creationId: creation.id }, '已标记完成。');
+    function openBriefReview(id: string) {
+      setBriefPreviewId(null);
+      setBriefReviewId(id);
     }
 
-    async function reopen(creation: CreationRecord) {
-      if (busy) return;
-      await runAction('creation.reopen', { creationId: creation.id }, '已重新打开。');
-    }
-
-    async function archive(creation: CreationRecord) {
-      if (busy) return;
-      await runAction('creation.archive', { creationId: creation.id }, '已归档。');
-    }
-
-    async function restore(creation: CreationRecord) {
-      if (busy) return;
-      await runAction('creation.restore', { creationId: creation.id }, '已恢复。');
-    }
-
-    async function deleteRecord(target: CreationRecord) {
-      if (busy) return;
-      const response = await runAction('creation.delete', { creationId: target.id }, '创作记录已删除。');
-      if (response) setDeleteTarget(null);
-    }
-
-    function reviewBrief(id: string) {
-      setSelectedBriefId(id);
-      setWorkbench(null);
-      setCreateView('review');
-      setTimeout(() => {
-        if (typeof document === 'undefined') return;
-        const element = document.getElementById('cs-brief-review');
-        if (element && typeof (element as any).scrollIntoView === 'function') {
-          (element as any).scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 0);
-    }
-
-    const workbenchTabs = [
-      { value: 'approvals', label: pendingTotal ? `待确认 ${pendingTotal}` : '待确认' },
-      { value: 'tasks', label: jobs.length ? `任务 ${jobs.length}` : '任务' },
-      { value: 'records', label: creations.length ? `创作记录 ${creations.length}` : '创作记录' },
-    ];
+    const activeName = activeRole?.name ?? 'Bot';
+    const botSelectTitle = conversationLocked
+      ? '对话已开始，Bot 已锁定；如需更换 Bot，请新建对话'
+      : '每次新对话都要先选择 Bot';
 
     return (
       <div className="cs-page cs-createPage">
         <header className="cs-createTop">
           <div className="cs-createHeading">
             <h1 className="cs-createTitle">创作</h1>
-            <span className="cs-createScope">主 Bot</span>
-            {mainBot ? (
-              <span className="cs-conversationCurrentTitle" title={`当前对话：${mainBot.title}`}>{mainBot.title}</span>
+            <span className="cs-createScope">{activeRole?.name ?? '选择 Bot'}</span>
+            {activeConversation ? (
+              <span className="cs-conversationCurrentTitle" title={`当前对话：${activeConversation.title}`}>{activeConversation.title}</span>
             ) : null}
           </div>
           <div className="cs-createTopActions">
@@ -1533,7 +1084,7 @@ export function createCreatePages(React: any, core: any, main: any) {
               loading={conversationBusyId === 'new'}
               loadingLabel="正在开启…"
               disabled={composerLocked || Boolean(conversationBusyId)}
-              title="在干净的上下文中开始新的创作任务"
+              title="在干净的上下文中开始新的对话"
             >
               新对话
             </Button>
@@ -1543,104 +1094,70 @@ export function createCreatePages(React: any, core: any, main: any) {
               icon="folder"
               iconSize={15}
               onClick={openConversationPanel}
-              aria-label="主 Bot 对话列表"
-              title="切换、重命名、归档或恢复主 Bot 对话"
+              aria-label="对话列表"
+              title="切换、重命名、归档或恢复对话"
             >
               对话
             </Button>
-            <Button
-              size="sm"
-              variant="quiet"
-              icon="panel"
-              iconSize={15}
-              onClick={() => openWorkbench()}
-              aria-label={pendingTotal ? `工作台，${pendingTotal} 项待确认` : '工作台'}
-              title="待确认、任务与创作记录"
-            >
-              工作台{pendingTotal ? <span className="cs-topCount" aria-hidden="true">{pendingTotal}</span> : null}
-            </Button>
-            {mainBot?.sessionId ? (
+            {activeConversation?.sessionId ? (
               <IconButton
                 icon="external"
                 iconSize={15}
-                onClick={() => { void onOpenSession(mainBot.sessionId); }}
+                onClick={() => { void onOpenSession(activeConversation.sessionId); }}
                 disabled={busy}
                 label="在 DSH 中打开"
-                title="在 DSH 中打开主 Bot 会话（DSH 原生视图）"
+                title="在 DSH 中打开当前 Bot 会话（DSH 原生视图）"
               />
             ) : null}
           </div>
         </header>
 
-        <div className={`cs-createStage${showingReview ? ' cs-createStage--review' : ''}`}>
-          {showingReview ? (
-            <div className="cs-briefArea cs-briefArea--full">
-              <div className="cs-briefAreaTop">
-                <Button variant="quiet" size="sm" icon="arrowLeft" iconSize={14} onClick={() => setCreateView('chat')}>
-                  返回对话
-                </Button>
-                {pending.length > 1 ? (
-                  <SegmentedControl
-                    ariaLabel="待确认任务书列表"
-                    variant="tabs"
-                    value={selectedPending?.id ?? ''}
-                    onChange={(id: string) => setSelectedBriefId(id)}
-                    items={pending.map(item => ({ value: item.id, label: excerpt(item.brief?.title ?? '', 26) }))}
-                  />
-                ) : null}
-              </div>
-              <BriefReview
-                key={selectedPending!.id}
-                creation={selectedPending!}
-                runAction={runAction}
-                onOpenSession={onOpenSession}
-                busy={busy}
-              />
-            </div>
-          ) : (
-            <section className={`cs-mainChat${chatIsEmpty ? ' cs-mainChat--empty' : ''}`} aria-label="主 Bot 对话">
-              {showChatLog ? (
-                <div
-                  ref={chatLogRef}
-                  className={`cs-mainChatLog${(chat.messages.length || conversationTasks.length) ? '' : ' cs-mainChatLog--status'}`}
-                  role="log"
-                  aria-live="polite"
-                  aria-label="主 Bot 消息"
-                >
-                  <div className="cs-chatStream">
-                    {chat.phase === 'loading' ? (
-                      <div className="cs-mainChatState" role="status"><Spinner size={16} /> 正在读取对话…</div>
-                    ) : null}
-                    {chat.phase === 'unavailable' ? (
-                      <Notice tone="info" icon="info">暂时无法读取对话；发送仍会进入同一个主 Bot 会话。</Notice>
-                    ) : null}
-                    {chat.phase === 'error' ? (
-                      <Notice
-                        tone="warning"
-                        icon="alert"
-                        action={<Button size="sm" icon="refresh" onClick={chat.retry}>重新读取</Button>}
-                      >
-                        {chat.error || '读取对话失败。'}
-                      </Notice>
-                    ) : null}
-                    {chat.phase === 'ready' && chat.hasMore ? (
-                      <div className="cs-mainChatOlder">
-                        <Button variant="quiet" size="sm" loading={chat.loadingOlder} loadingLabel="加载中…" onClick={chat.loadOlder}>
-                          加载更早消息
-                        </Button>
-                      </div>
-                    ) : null}
-                    {chat.messages.map((message: any) => (
+        <div className="cs-createStage">
+          <section className={`cs-mainChat${chatIsEmpty ? ' cs-mainChat--empty' : ''}`} aria-label="Bot 对话">
+            {showChatLog ? (
+              <div
+                ref={chatLogRef}
+                className={`cs-mainChatLog${(chat.messages.length || tasks.length) ? '' : ' cs-mainChatLog--status'}`}
+                role="log"
+                aria-live="polite"
+                aria-label="Bot 消息"
+              >
+                <div className="cs-chatStream">
+                  {chat.phase === 'loading' ? (
+                    <div className="cs-mainChatState" role="status"><Spinner size={16} /> 正在读取对话…</div>
+                  ) : null}
+                  {chat.phase === 'unavailable' ? (
+                    <Notice tone="info" icon="info">暂时无法读取对话；发送仍会进入同一个 Bot 会话。</Notice>
+                  ) : null}
+                  {chat.phase === 'error' ? (
+                    <Notice
+                      tone="warning"
+                      icon="alert"
+                      action={<Button size="sm" icon="refresh" onClick={chat.retry}>重新读取</Button>}
+                    >
+                      {chat.error || '读取对话失败。'}
+                    </Notice>
+                  ) : null}
+                  {chat.phase === 'ready' && chat.hasMore ? (
+                    <div className="cs-mainChatOlder">
+                      <Button variant="quiet" size="sm" loading={chat.loadingOlder} loadingLabel="加载中…" onClick={chat.loadOlder}>
+                        加载更早消息
+                      </Button>
+                    </div>
+                  ) : null}
+                  {chat.messages.map((message: any) => {
+                    const author = message.role === 'assistant' ? activeName : '你';
+                    return (
                       <article
                         key={message.key}
                         className={`cs-chatMsg cs-chatMsg--${message.role}`}
-                        aria-label={message.role === 'user' ? '你的消息' : '主 Bot 的回复'}
+                        aria-label={message.role === 'user' ? '你的消息' : `${activeName} 的回复`}
                       >
                         <div className="cs-chatMeta">
                           {message.role === 'assistant' ? (
                             <span className="cs-chatAvatar" aria-hidden="true"><Icon name="sparkle" size={13} /></span>
                           ) : null}
-                          <span className="cs-chatAuthor">{message.role === 'assistant' ? '主 Bot' : '你'}</span>
+                          <span className="cs-chatAuthor">{author}</span>
                         </div>
                         <div className="cs-chatBubble">
                           <Markdown text={message.text} className="cs-chatText" />
@@ -1656,150 +1173,155 @@ export function createCreatePages(React: any, core: any, main: any) {
                           ) : null}
                         </div>
                       </article>
-                    ))}
-                    {chat.running ? (
-                      <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 主 Bot 正在处理…</div>
-                    ) : null}
-                    {chat.sessionError ? <Notice tone="warning" icon="alert">{chat.sessionError}</Notice> : null}
-                    <ConversationTaskPanel
-                      tasks={conversationTasks}
-                      artifacts={artifactIndex}
-                      total={conversationTasksAll.length}
-                      showingAll={showAllTasks}
-                      onPreviewBrief={setBriefPreviewId}
-                      onPreviewArtifact={(creationId: string, artifactPath: string) => setArtifactPreview({ creationId, path: artifactPath })}
-                      onToggleAll={() => setShowAllTasks(value => !value)}
-                    />
-                  </div>
+                    );
+                  })}
+                  {chat.running ? (
+                    <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 「{activeName}」正在处理…</div>
+                  ) : null}
+                  {chat.sessionError ? <Notice tone="warning" icon="alert">{chat.sessionError}</Notice> : null}
+                  <ConversationTaskPanel
+                    tasks={tasks}
+                    artifacts={artifactIndex}
+                    onPreviewBrief={setBriefPreviewId}
+                    onReviewBrief={openBriefReview}
+                    onPreviewArtifact={(creationId: string, artifactPath: string) => setArtifactPreview({ creationId, path: artifactPath })}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            <form
+              className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
+              onSubmit={sendMessage}
+              onPaste={handleComposerPaste}
+              aria-label="给 Bot 的消息输入"
+            >
+              <label className="cs-srOnly" htmlFor="cs-creation-idea">给 Bot 的消息</label>
+              <TextArea
+                id="cs-creation-idea"
+                className="cs-composerInput"
+                value={idea}
+                disabled={composerLocked}
+                onChange={(event: any) => { setIdea(event.target.value); if (botError) setBotError(''); }}
+                onKeyDown={(event: any) => {
+                  if (event.key !== 'Enter' || event.shiftKey) return;
+                  if (event.isComposing || event.nativeEvent?.isComposing || event.keyCode === 229 || event.nativeEvent?.keyCode === 229) return;
+                  event.preventDefault();
+                  void sendMessage();
+                }}
+                placeholder={activeRole ? `给 ${activeRole.name} 发消息…` : '请先选择 Bot，再描述你想创作的内容…'}
+                aria-label="给 Bot 发消息"
+                maxLength={8000}
+                rows={chatIsEmpty ? 5 : 2}
+              />
+
+              {draftAttachments.length || uploading || attachmentError ? (
+                <div className="cs-composerAttachments">
+                  {draftAttachments.length ? (
+                    <div className="cs-attachmentList" aria-label="已添加附件">
+                      {draftAttachments.map(attachment => (
+                        <span className="cs-attachmentChip" key={attachment.id} title={`${attachment.name} · ${attachmentMeta(attachment)}`}>
+                          <span className="cs-attachmentIcon"><Icon name={attachmentIcon(attachment)} size={14} /></span>
+                          <span className="cs-attachmentText">
+                            <span className="cs-attachmentName">{attachment.name}</span>
+                            <span className="cs-attachmentMeta">{attachmentMeta(attachment)}</span>
+                          </span>
+                          <IconButton
+                            icon="close"
+                            iconSize={12}
+                            label={`移除附件 ${attachment.name}`}
+                            title="移除附件"
+                            className="cs-attachmentRemove"
+                            onClick={() => { void removeAttachment(attachment); }}
+                            disabled={composerLocked}
+                          />
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {uploading ? <span className="cs-attachmentUploading" role="status"><Spinner size={13} /> 正在添加附件…</span> : null}
+                  {attachmentError ? <InlineError>{attachmentError}</InlineError> : null}
                 </div>
               ) : null}
 
-              {waiting ? (
-                <div className="cs-waitingStrip" role="status">
-                  <span className="cs-waitingIcon"><Icon name="flow" size={16} /></span>
-                  <div className="cs-waitingText">
-                    <div className="cs-waitingTitle">「{waiting.roleName}」正在生成任务书</div>
-                  </div>
-                  <Button size="sm" onClick={() => { void onOpenSession(waiting.briefSessionId); }} disabled={busy}>
-                    查看会话
+              {!activeRole || botError ? (
+                <div className="cs-botPrompt">
+                  {botError ? <InlineError>{botError}</InlineError> : <span role="status">请先在下方选择 Bot，再开始对话。</span>}
+                </div>
+              ) : null}
+
+              <div className="cs-composerBar">
+                <div className="cs-composerControls">
+                  <label className="cs-botPicker" title={botSelectTitle}>
+                    <span className="cs-botPickerLabel">Bot</span>
+                    <Select
+                      className={`cs-botSelect${activeRole ? '' : ' cs-botSelect--missing'}`}
+                      aria-label="选择 Bot"
+                      value={activeConversation?.botId ?? ''}
+                      onChange={(event: any) => { void chooseBot(event.target.value); }}
+                      disabled={composerLocked || conversationLocked}
+                      title={botSelectTitle}
+                    >
+                      <option value="">选择 Bot</option>
+                      {roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
+                    </Select>
+                  </label>
+                  <Button
+                    className="cs-attachBtn cs-iconAction"
+                    icon="paperclip"
+                    iconSize={16}
+                    loading={uploading}
+                    onClick={() => (fileInputRef.current as any)?.click()}
+                    disabled={attachDisabled}
+                    aria-label="添加附件"
+                    title={draftAttachments.length >= MAX_CREATION_ATTACHMENTS
+                      ? `最多已添加 ${MAX_CREATION_ATTACHMENTS} 个附件`
+                      : `添加图片或文件（单个不超过 ${sizeLabel(MAX_ATTACHMENT_BYTES)}）`}
+                  />
+                  <FileInput
+                    inputRef={fileInputRef}
+                    type="file"
+                    multiple
+                    label="上传图片或文件"
+                    disabled={composerLocked}
+                    onChange={(event: any) => {
+                      const files = Array.from(event.target.files ?? []) as File[];
+                      void uploadFiles(files);
+                    }}
+                  />
+                </div>
+                <div className="cs-composerActions">
+                  <Button
+                    variant="quiet"
+                    className="cs-draftSave cs-iconAction"
+                    icon="eraser"
+                    iconSize={16}
+                    onClick={() => { void clearComposer(); }}
+                    disabled={composerLocked || (!idea.trim() && !draftAttachments.length && !botError)}
+                    aria-label="清空输入"
+                    title="清空消息和附件"
+                  />
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    icon="arrowRight"
+                    className="cs-composerSend"
+                    loading={working}
+                    loadingLabel="发送中…"
+                    disabled={!canSend}
+                  >
+                    发送
                   </Button>
                 </div>
-              ) : null}
-
-              <form
-                className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
-                onSubmit={sendMainMessage}
-                onPaste={handleComposerPaste}
-                aria-label="主 Bot 消息输入"
-              >
-                <label className="cs-srOnly" htmlFor="cs-creation-idea">给主 Bot 的消息</label>
-                <TextArea
-                  id="cs-creation-idea"
-                  className="cs-composerInput"
-                  value={idea}
-                  disabled={composerLocked}
-                  onChange={(event: any) => setIdea(event.target.value)}
-                  onKeyDown={(event: any) => {
-                    if (event.key !== 'Enter' || event.shiftKey) return;
-                    if (event.isComposing || event.nativeEvent?.isComposing || event.keyCode === 229 || event.nativeEvent?.keyCode === 229) return;
-                    event.preventDefault();
-                    void sendMainMessage();
-                  }}
-                  placeholder="给主 Bot 发消息…"
-                  aria-label="给主 Bot 发消息"
-                  maxLength={8000}
-                  rows={chatIsEmpty ? 5 : 2}
-                />
-
-                {draftAttachments.length || uploading || attachmentError ? (
-                  <div className="cs-composerAttachments">
-                    {draftAttachments.length ? (
-                      <div className="cs-attachmentList" aria-label="已添加附件">
-                        {draftAttachments.map(attachment => (
-                          <span className="cs-attachmentChip" key={attachment.id} title={`${attachment.name} · ${attachmentMeta(attachment)}`}>
-                            <span className="cs-attachmentIcon"><Icon name={attachmentIcon(attachment)} size={14} /></span>
-                            <span className="cs-attachmentText">
-                              <span className="cs-attachmentName">{attachment.name}</span>
-                              <span className="cs-attachmentMeta">{attachmentMeta(attachment)}</span>
-                            </span>
-                            <IconButton
-                              icon="close"
-                              iconSize={12}
-                              label={`移除附件 ${attachment.name}`}
-                              title="移除附件"
-                              className="cs-attachmentRemove"
-                              onClick={() => { void removeAttachment(attachment); }}
-                              disabled={composerLocked}
-                            />
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    {uploading ? <span className="cs-attachmentUploading" role="status"><Spinner size={13} /> 正在添加附件…</span> : null}
-                    {attachmentError ? <InlineError>{attachmentError}</InlineError> : null}
-                  </div>
-                ) : null}
-
-                <div className="cs-composerBar">
-                  <div className="cs-composerControls">
-                    <Button
-                      className="cs-attachBtn cs-iconAction"
-                      icon="paperclip"
-                      iconSize={16}
-                      loading={uploading}
-                      onClick={() => (fileInputRef.current as any)?.click()}
-                      disabled={attachDisabled}
-                      aria-label="添加附件"
-                      title={draftAttachments.length >= MAX_CREATION_ATTACHMENTS
-                        ? `最多已添加 ${MAX_CREATION_ATTACHMENTS} 个附件`
-                        : `添加图片或文件（单个不超过 ${sizeLabel(MAX_ATTACHMENT_BYTES)}）`}
-                    />
-                    <FileInput
-                      inputRef={fileInputRef}
-                      type="file"
-                      multiple
-                      label="上传图片或文件"
-                      disabled={composerLocked}
-                      onChange={(event: any) => {
-                        const files = Array.from(event.target.files ?? []) as File[];
-                        void uploadFiles(files);
-                      }}
-                    />
-                  </div>
-                  <div className="cs-composerActions">
-                    <MainModelPicker mainBot={mainBot} runAction={runAction} busy={busy || working || uploading} />
-                    <Button
-                      variant="quiet"
-                      className="cs-draftSave cs-iconAction"
-                      icon="eraser"
-                      iconSize={16}
-                      onClick={() => { void clearDraft(); }}
-                      disabled={composerLocked || (!idea.trim() && !draftAttachments.length)}
-                      aria-label="清空输入"
-                      title="清空消息和附件"
-                    />
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      icon="arrowRight"
-                      className="cs-composerSend"
-                      loading={working}
-                      loadingLabel="发送中…"
-                      disabled={!canSend}
-                    >
-                      发送
-                    </Button>
-                  </div>
-                </div>
-              </form>
-            </section>
-          )}
+              </div>
+            </form>
+          </section>
         </div>
 
-        {workbench ? (
+        {conversationDrawer ? (
           <Drawer
-            title="工作台"
-            onClose={closeWorkbench}
+            title="对话"
+            onClose={closeConversationPanel}
             footer={(
               <div className="cs-workbenchMemory">
                 <span className="cs-workbenchMemoryTitle">长期记忆</span>
@@ -1810,213 +1332,9 @@ export function createCreatePages(React: any, core: any, main: any) {
               </div>
             )}
           >
-            <SegmentedControl
-              ariaLabel="工作台分区"
-              variant="tabs"
-              value={workbench}
-              onChange={(next: any) => setWorkbench(next)}
-              items={workbenchTabs}
-            />
-
-            {workbench === 'approvals' ? (
-              <div className="cs-workbenchPane" aria-label="待确认">
-                {decisionNote ? <Notice tone="info">{decisionNote}</Notice> : null}
-                {pendingApprovals.length ? (
-                  <MainApprovalList
-                    approvals={pendingApprovals}
-                    decidingId={decidingId}
-                    busy={busy}
-                    onDecide={(approval: MainApproval, approved: boolean) => { void decide(approval, approved); }}
-                  />
-                ) : null}
-                {pending.length ? (
-                  <div className="cs-briefQueue">
-                    <div className="cs-briefQueueHead">
-                      <div className="cs-mainItemTitle">待确认任务书</div>
-                      <span className="cs-mainCount">{pending.length} 项</span>
-                    </div>
-                    <div className="cs-mainCards">
-                      {pending.map(item => (
-                        <Card key={item.id} className="cs-mainApproval">
-                          <div className="cs-mainApprovalHead">
-                            <div>
-                              <div className="cs-mainItemTitle">{item.brief?.title?.trim() || excerpt(item.idea, 48)}</div>
-                              <div className="cs-mainItemSub">
-                                {item.roleName} · {relativeTime(item.createdAt)}
-                              </div>
-                            </div>
-                            <Badge tone="warning">任务书</Badge>
-                          </div>
-                          <div className="cs-mainButtons">
-                            <Button size="sm" variant="primary" onClick={() => reviewBrief(item.id)} disabled={busy}>
-                              审阅任务书
-                            </Button>
-                          </div>
-                        </Card>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-                {!pendingTotal ? (
-                  <EmptyState inline icon="check" title="没有等待你确认的卡片" />
-                ) : null}
-              </div>
-            ) : null}
-
-            {workbench === 'tasks' ? (
-              <div className="cs-workbenchPane" aria-label="任务">
-                {jobs.length ? (
-                  <MainJobList jobs={jobs} onOpenSession={onOpenSession} />
-                ) : (
-                  <EmptyState inline icon="flow" title="还没有任务" />
-                )}
-              </div>
-            ) : null}
-
-            {workbench === 'records' ? (
-              <div className="cs-workbenchPane" aria-label="创作记录">
-                <SegmentedControl
-                  ariaLabel="筛选创作记录"
-                  variant="compact"
-                  value={recordFilter}
-                  onChange={(next: RecordFilter) => setRecordFilter(next)}
-                  items={[
-                    { value: 'current', label: '当前', count: currentCount },
-                    { value: 'archived', label: '已归档', count: archivedCount },
-                    { value: 'all', label: '全部', count: creations.length },
-                  ]}
-                />
-                {visibleCreations.length ? (
-                  <Card as="div" className="cs-sessionList">
-                    {visibleCreations.map(creation => {
-                      const stage = stageOf(creation);
-                      const title = creation.brief?.title || excerpt(creation.idea, 30);
-                      const archived = Boolean(creation.archivedAt);
-                      const attachments = creation.attachments ?? [];
-                      return (
-                        <article className="cs-sessionRow" key={creation.id}>
-                          <RoleAvatar role={{ name: creation.roleName }} />
-                          <div className="cs-sessionMain">
-                            <div className="cs-sessionTitleRow">
-                              <span className="cs-sessionTitle">{title}</span>
-                              <Badge tone={stage.tone}>{stage.label}</Badge>
-                            </div>
-                            <div className="cs-sessionMeta">
-                              <span>{creation.roleName}</span>
-                              {attachments.length ? (
-                                <span className="cs-sessionAttachmentCount" title={`${attachments.length} 个附件：${attachments.map(item => item.name).join('、')}`}>
-                                  <Icon name="paperclip" size={12} />{attachments.length}
-                                </span>
-                              ) : null}
-                              <span>{relativeTime(creation.createdAt)}</span>
-                            </div>
-                          </div>
-                          <div className="cs-sessionActions">
-                            {!archived && creation.brief && !creation.executionSessionId ? (
-                              <Button variant="primary" size="sm" onClick={() => reviewBrief(creation.id)} disabled={busy}>审阅任务书</Button>
-                            ) : null}
-                            {creation.executionSessionId ? (
-                              <Button
-                                variant={archived ? 'quiet' : 'primary'}
-                                size="sm"
-                                onClick={() => { void onOpenSession(creation.executionSessionId!); }}
-                                disabled={busy}
-                              >
-                                打开执行会话
-                              </Button>
-                            ) : null}
-                            {!archived && !creation.brief ? (
-                              <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }} disabled={busy}>
-                                查看会话
-                              </Button>
-                            ) : null}
-                            {creation.executionSessionId ? (
-                              <Button variant="quiet" size="sm" onClick={() => { void onOpenSession(creation.briefSessionId); }} disabled={busy}>
-                                任务书会话
-                              </Button>
-                            ) : null}
-                            {archived ? (
-                              <Button
-                                variant="quiet"
-                                size="sm"
-                                onClick={() => { void restore(creation); }}
-                                aria-label={`恢复：${title}`}
-                                title="恢复到当前创作"
-                                disabled={busy}
-                              >
-                                恢复
-                              </Button>
-                            ) : creation.executionSessionId && (creation.completedAt ? (
-                              <IconButton
-                                icon="refresh"
-                                label={`重新打开：${title}`}
-                                title="重新打开"
-                                className="cs-sessionIconBtn"
-                                onClick={() => { void reopen(creation); }}
-                                disabled={busy}
-                              />
-                            ) : (
-                              <IconButton
-                                icon="check"
-                                label={`标记完成：${title}`}
-                                title="标记完成"
-                                className="cs-sessionIconBtn"
-                                onClick={() => { void complete(creation); }}
-                                disabled={busy}
-                              />
-                            ))}
-                            <IconButton
-                              icon="copy"
-                              label={`复用为对话输入：${title}`}
-                              title="复用为对话输入"
-                              className="cs-sessionIconBtn"
-                              onClick={() => { void reuse(creation); }}
-                              disabled={busy}
-                            />
-                            {archived ? (
-                              <IconButton
-                                icon="trash"
-                                tone="danger"
-                                label={`删除记录：${title}`}
-                                title="删除记录"
-                                className="cs-sessionIconBtn"
-                                onClick={() => setDeleteTarget(creation)}
-                                disabled={busy}
-                              />
-                            ) : (
-                              <IconButton
-                                icon="archive"
-                                label={`归档：${title}`}
-                                title="归档"
-                                className="cs-sessionIconBtn"
-                                onClick={() => { void archive(creation); }}
-                                disabled={busy}
-                              />
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </Card>
-                ) : (
-                  <div className="cs-recordEmpty">
-                    {recordFilter === 'archived'
-                      ? '没有已归档的创作。'
-                      : filterCount === 0 && archivedCount > 0
-                        ? '当前没有创作，已归档的记录仍可恢复。'
-                        : '还没有创作记录。'}
-                  </div>
-                )}
-              </div>
-            ) : null}
-          </Drawer>
-        ) : null}
-
-        {conversationDrawer ? (
-          <Drawer title="主 Bot 对话" onClose={closeConversationPanel}>
             <div className="cs-conversationPanelHead">
               <SegmentedControl
-                ariaLabel="主 Bot 对话状态"
+                ariaLabel="对话状态"
                 variant="tabs"
                 value={conversationFilter}
                 onChange={(next: 'active' | 'archived') => {
@@ -2040,20 +1358,19 @@ export function createCreatePages(React: any, core: any, main: any) {
                 新对话
               </Button>
             </div>
-            <p className="cs-conversationHint">新对话从干净的上下文开始；原对话的消息、任务和附件各自保留，可随时切回。</p>
+            <p className="cs-conversationHint">一段对话固定一个 Bot；新对话需要重新选择 Bot。每段对话的消息、任务和附件各自保留。</p>
             {listedConversations.length ? (
-              <ul className="cs-conversationList" aria-label={conversationFilter === 'archived' ? '已归档的主 Bot 对话' : '进行中的主 Bot 对话'}>
+              <ul className="cs-conversationList" aria-label={conversationFilter === 'archived' ? '已归档的对话' : '进行中的对话'}>
                 {listedConversations.map(conversation => {
                   const isCurrent = conversation.id === activeConversationId;
                   const activeWork = conversationActiveWork(conversation);
-                  const hasHistory = conversationHasHistory(conversation);
+                  const botName = conversation.botId ? roles.find(role => role.id === conversation.botId)?.name ?? '已删除的 Bot' : '尚未选择 Bot';
                   const busyConversation = Boolean(conversationBusyId);
                   const archiveTitle = activeWork
-                    ? '这段对话还有进行中的任务或待确认事项，处理后再归档。'
+                    ? '这段对话还有待确认的任务书或进行中的创作，处理后再归档。'
                     : isCurrent && chat.running
                       ? '当前对话仍在回复，请稍后归档。'
                       : '归档后可在「已归档」中恢复。';
-                  const deleteTitle = hasHistory ? '这段对话已有任务记录，只能归档，不能删除。' : '删除这条空对话记录';
                   return (
                     <li className={`cs-conversationRow${isCurrent ? ' cs-conversationRow--current' : ''}`} key={conversation.id}>
                       {renamingConversationId === conversation.id ? (
@@ -2095,7 +1412,8 @@ export function createCreatePages(React: any, core: any, main: any) {
                           >
                             <span className="cs-conversationName">{conversation.title}</span>
                             <span className="cs-conversationMeta">
-                              {isCurrent ? '当前对话' : conversation.sessionId ? '已开始' : '尚未发送'}
+                              {botName}
+                              {' · '}{isCurrent ? '当前对话' : conversation.sessionId ? '已开始' : '尚未发送'}
                               {activeWork ? ' · 有待处理任务' : ''}
                               {' · '}{relativeTime(conversation.lastActiveAt)}
                             </span>
@@ -2124,9 +1442,9 @@ export function createCreatePages(React: any, core: any, main: any) {
                                   tone="danger"
                                   iconSize={14}
                                   label={`删除对话：${conversation.title}`}
-                                  title={deleteTitle}
+                                  title="删除这段已归档的对话及其任务记录"
                                   onClick={() => setDeleteConversationTarget(conversation)}
-                                  disabled={busyConversation || hasHistory}
+                                  disabled={busyConversation}
                                 />
                               </>
                             ) : (
@@ -2150,10 +1468,10 @@ export function createCreatePages(React: any, core: any, main: any) {
               <EmptyState
                 inline
                 icon={conversationFilter === 'archived' ? 'archive' : 'sparkle'}
-                title={conversationFilter === 'archived' ? '没有已归档的对话' : '还没有主 Bot 对话'}
+                title={conversationFilter === 'archived' ? '没有已归档的对话' : '还没有对话'}
                 description={conversationFilter === 'archived'
-                  ? '归档的对话会出现在这里，可恢复或清理空草稿。'
-                  : '点「新对话」，或在输入框发送第一条消息开始。'}
+                  ? '归档的对话会出现在这里，可恢复或删除。'
+                  : '点「新对话」，在输入框选择 Bot 并发起第一条消息。'}
               />
             )}
           </Drawer>
@@ -2162,7 +1480,7 @@ export function createCreatePages(React: any, core: any, main: any) {
         {deleteConversationTarget ? (
           <ConfirmDialog
             title="删除这段对话？"
-            message={`将删除「${deleteConversationTarget.title}」的雕龙阁对话记录；DSH 原生会话不会被删除。已有任务记录的对话只能归档，不能删除。`}
+            message={`将删除「${deleteConversationTarget.title}」的雕龙阁对话记录及其任务记录；DSH 原生会话和附件不会被删除。`}
             confirmLabel="删除对话"
             busy={conversationBusyId === deleteConversationTarget.id}
             onCancel={() => setDeleteConversationTarget(null)}
@@ -2174,11 +1492,25 @@ export function createCreatePages(React: any, core: any, main: any) {
           <TaskBriefPreviewModal
             creation={briefPreviewCreation}
             onClose={() => setBriefPreviewId(null)}
-            onReview={() => {
-              setBriefPreviewId(null);
-              reviewBrief(briefPreviewCreation.id);
-            }}
+            onReview={() => openBriefReview(briefPreviewCreation.id)}
           />
+        ) : null}
+
+        {briefReviewCreation?.brief ? (
+          <Modal
+            title="审阅任务书"
+            subtitle={`${briefReviewCreation.roleName} · 确认后会在当前对话开始执行`}
+            wide
+            onClose={() => setBriefReviewId(null)}
+            busy={busy}
+          >
+            <BriefReview
+              creation={briefReviewCreation}
+              runAction={runAction}
+              busy={busy}
+              onClose={() => setBriefReviewId(null)}
+            />
+          </Modal>
         ) : null}
 
         {artifactPreviewCreation && artifactPreviewItem ? (
@@ -2189,21 +1521,10 @@ export function createCreatePages(React: any, core: any, main: any) {
           />
         ) : null}
 
-        {pendingQuestion ? <MainQuestionDialog key={pendingQuestion.key} pending={pendingQuestion} /> : null}
-
-        {deleteTarget ? (
-          <ConfirmDialog
-            title="删除创作记录"
-            message="只删除雕龙阁里的这条记录，DSH 原会话不会被删除。"
-            confirmLabel="删除记录"
-            onCancel={() => setDeleteTarget(null)}
-            onConfirm={() => { void deleteRecord(deleteTarget); }}
-            busy={busy}
-          />
-        ) : null}
+        {pendingQuestion ? <BotQuestionDialog key={pendingQuestion.key} pending={pendingQuestion} botName={activeName} /> : null}
       </div>
     );
   }
 
-  return { CreatePage, BriefReview };
+  return { CreatePage };
 }

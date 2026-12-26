@@ -20,6 +20,20 @@ function excerpt(text: string, max = 48): string {
   return oneLine.length > max ? `${oneLine.slice(0, max)}…` : oneLine;
 }
 
+/** Keep raw first-message URLs from becoming the page's visual title. */
+function conversationDisplayTitle(title: string): string {
+  const oneLine = title.replace(/\s+/g, ' ').trim();
+  if (!oneLine) return '新对话';
+  if (/^https?:\/\//i.test(oneLine)) {
+    try {
+      return `链接 · ${new URL(oneLine).hostname.replace(/^www\./i, '')}`;
+    } catch {
+      return '链接对话';
+    }
+  }
+  return oneLine;
+}
+
 function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
@@ -626,7 +640,8 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact }: any) {
+  function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact, showTitle = true }: any) {
+    const [deliverablesOpen, setDeliverablesOpen] = useState(false);
     const title = creation.brief?.title?.trim() || excerpt(creation.idea, 48) || '未命名任务';
     const stage = stageOf(creation);
     const images = ((artifacts ?? []) as CreationArtifact[]).filter(artifact => artifact.kind === 'image');
@@ -636,115 +651,127 @@ export function createCreatePages(React: any, core: any) {
     return (
       <Card as="article" className="cs-taskCard" aria-label={`任务：${title}`}>
         <div className="cs-taskTop">
-          <div className="cs-taskIdentity">
-            <RoleAvatar role={{ name: creation.roleName }} />
-            <div className="cs-taskTitleBlock">
-              <div className="cs-taskTitle">{title}</div>
-              <div className="cs-taskMeta">
-                <span>{creation.roleName}</span>
-                <span className="cs-taskDot" aria-hidden="true">·</span>
-                <span>{relativeTime(creation.updatedAt)}</span>
-              </div>
+          <div className="cs-taskHeading">
+            <span className="cs-taskPanelTitle">当前任务</span>
+            {showTitle ? <span className="cs-taskTitle" title={title}>{title}</span> : null}
+          </div>
+          <div className="cs-taskControls">
+            <Badge tone={stage.tone}>{stage.label}</Badge>
+            <div className="cs-taskActions">
+              {creation.brief ? (
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  icon="book"
+                  iconSize={15}
+                  onClick={() => onPreviewBrief(creation.id)}
+                  aria-label={`预览任务书：${title}`}
+                  title="预览任务书"
+                >
+                  任务书
+                </Button>
+              ) : null}
+              {creation.brief && !creation.executedAt ? (
+                <Button variant="primary" size="sm" icon="check" iconSize={14} onClick={() => onReviewBrief(creation.id)}>
+                  审阅并开始
+                </Button>
+              ) : null}
             </div>
           </div>
-          <Badge tone={stage.tone}>{stage.label}</Badge>
-        </div>
-        <div className="cs-taskActions">
-          {creation.brief ? (
-            <IconButton
-              icon="book"
-              iconSize={15}
-              onClick={() => onPreviewBrief(creation.id)}
-              label={`预览任务书：${title}`}
-              title="预览任务书"
-              className="cs-taskPreviewAction"
-            />
-          ) : null}
-          {creation.brief && !creation.executedAt ? (
-            <Button variant="primary" size="sm" icon="check" iconSize={14} onClick={() => onReviewBrief(creation.id)}>
-              审阅并开始
-            </Button>
-          ) : null}
         </div>
         {listed ? (
           artifacts.length ? (
             <div className="cs-deliverables">
-              <div className="cs-deliverablesHead">
-                <span className="cs-deliverablesTitle">交付文件</span>
-                <span className="cs-deliverablesCount">{artifacts.length}</span>
-              </div>
-              {images.length ? (
-                <div className="cs-artifactImages" aria-label="图片交付文件">
-                  {images.map((artifact: CreationArtifact) => (
-                    <figure className="cs-artifactImage" key={artifact.path}>
-                      <button
-                        type="button"
-                        className="cs-artifactThumb"
-                        onClick={() => onPreviewArtifact(creation.id, artifact.path)}
-                        aria-label={`预览图片 ${artifact.name}`}
-                        title={artifact.path}
-                      >
-                        <img src={artifactUrl(creation.id, artifact.path)} alt="" loading="lazy" />
-                      </button>
-                      <figcaption className="cs-artifactImageMeta">
-                        <span className="cs-artifactImageName" title={artifact.path}>{artifact.name}</span>
-                        <a
-                          className="cs-linkBtn cs-artifactDownload"
-                          href={artifactUrl(creation.id, artifact.path, true)}
-                          download={artifact.name}
-                          aria-label={`下载图片 ${artifact.name}`}
-                          title={`下载图片 ${artifact.name}`}
-                        >
-                          <Icon name="download" size={15} />
-                        </a>
-                      </figcaption>
-                    </figure>
-                  ))}
-                </div>
-              ) : null}
-              {files.length ? (
-                <ul className="cs-artifactFiles" aria-label="文档交付文件">
-                  {files.map((artifact: CreationArtifact) => (
-                    <li className="cs-artifactFile" key={artifact.path}>
-                      <span className="cs-artifactFileIcon" aria-hidden="true">
-                        <Icon name={artifact.kind === 'markdown' ? 'book' : 'file'} size={17} />
-                      </span>
-                      <span className="cs-artifactFileText">
-                        <span className="cs-artifactFileName" title={artifact.path}>{artifact.name}</span>
-                        <span className="cs-artifactFileMeta">{artifact.path} · {sizeLabel(artifact.bytes)}</span>
-                      </span>
-                      <span className="cs-artifactFileActions">
-                        {artifact.kind !== 'other' ? (
-                          <IconButton
-                            icon="eye"
-                            iconSize={16}
+              <button
+                type="button"
+                className="cs-deliverablesToggle"
+                aria-expanded={deliverablesOpen}
+                onClick={() => setDeliverablesOpen(open => !open)}
+              >
+                <span className="cs-deliverablesSummary">
+                  <span className="cs-deliverablesTitle">交付文件</span>
+                  <span className="cs-deliverablesCount">{artifacts.length}</span>
+                </span>
+                <span className={`cs-deliverablesChevron${deliverablesOpen ? ' cs-deliverablesChevron--open' : ''}`} aria-hidden="true">
+                  <Icon name="chevronDown" size={14} />
+                </span>
+              </button>
+              {deliverablesOpen ? (
+                <div className="cs-deliverablesBody">
+                  {images.length ? (
+                    <div className="cs-artifactImages" aria-label="图片交付文件">
+                      {images.map((artifact: CreationArtifact) => (
+                        <figure className="cs-artifactImage" key={artifact.path}>
+                          <button
+                            type="button"
+                            className="cs-artifactThumb"
                             onClick={() => onPreviewArtifact(creation.id, artifact.path)}
-                            label={`预览 ${artifact.name}`}
-                            className="cs-artifactAction"
-                          />
-                        ) : null}
-                        <a
-                          className="cs-linkBtn cs-artifactDownload"
-                          href={artifactUrl(creation.id, artifact.path, true)}
-                          download={artifact.name}
-                          aria-label={`下载 ${artifact.name}`}
-                          title={`下载 ${artifact.name}`}
-                        >
-                          <Icon name="download" size={15} />
-                        </a>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {discovered ? (
-                <div
-                  className="cs-artifactSource"
-                  role="img"
-                  aria-label="从对话目录整理的交付文件"
-                  title="从对话目录整理的交付文件"
-                >
-                  <Icon name="info" size={13} />
+                            aria-label={`预览图片 ${artifact.name}`}
+                            title={artifact.path}
+                          >
+                            <img src={artifactUrl(creation.id, artifact.path)} alt="" loading="lazy" />
+                          </button>
+                          <figcaption className="cs-artifactImageMeta">
+                            <span className="cs-artifactImageName" title={artifact.path}>{artifact.name}</span>
+                            <a
+                              className="cs-linkBtn cs-artifactDownload"
+                              href={artifactUrl(creation.id, artifact.path, true)}
+                              download={artifact.name}
+                              aria-label={`下载图片 ${artifact.name}`}
+                              title={`下载图片 ${artifact.name}`}
+                            >
+                              <Icon name="download" size={15} />
+                            </a>
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  ) : null}
+                  {files.length ? (
+                    <ul className="cs-artifactFiles" aria-label="文档交付文件">
+                      {files.map((artifact: CreationArtifact) => (
+                        <li className="cs-artifactFile" key={artifact.path}>
+                          <span className="cs-artifactFileIcon" aria-hidden="true">
+                            <Icon name={artifact.kind === 'markdown' ? 'book' : 'file'} size={17} />
+                          </span>
+                          <span className="cs-artifactFileText">
+                            <span className="cs-artifactFileName" title={artifact.path}>{artifact.name}</span>
+                            <span className="cs-artifactFileMeta">{artifact.path} · {sizeLabel(artifact.bytes)}</span>
+                          </span>
+                          <span className="cs-artifactFileActions">
+                            {artifact.kind !== 'other' ? (
+                              <IconButton
+                                icon="eye"
+                                iconSize={16}
+                                onClick={() => onPreviewArtifact(creation.id, artifact.path)}
+                                label={`预览 ${artifact.name}`}
+                                className="cs-artifactAction"
+                              />
+                            ) : null}
+                            <a
+                              className="cs-linkBtn cs-artifactDownload"
+                              href={artifactUrl(creation.id, artifact.path, true)}
+                              download={artifact.name}
+                              aria-label={`下载 ${artifact.name}`}
+                              title={`下载 ${artifact.name}`}
+                            >
+                              <Icon name="download" size={15} />
+                            </a>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {discovered ? (
+                    <div
+                      className="cs-artifactSource"
+                      role="img"
+                      aria-label="从对话目录整理的交付文件"
+                      title="从对话目录整理的交付文件"
+                    >
+                      <Icon name="info" size={13} />
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -758,16 +785,10 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function ConversationTaskPanel({ tasks, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact }: any) {
+  function ConversationTaskPanel({ tasks, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact, showTitle = true }: any) {
     if (!tasks.length) return null;
     return (
-      <section className="cs-taskPanel" aria-label="任务与交付">
-        <div className="cs-taskPanelHead">
-          <div className="cs-taskPanelHeading">
-            <span className="cs-taskPanelIcon" aria-hidden="true"><Icon name="flow" size={15} /></span>
-            <span className="cs-taskPanelTitle">任务与交付</span>
-          </div>
-        </div>
+      <section className="cs-taskPanel" aria-label="当前任务与交付">
         <div className="cs-taskList">
           {tasks.map((creation: CreationRecord) => (
             <ConversationTaskCard
@@ -777,6 +798,7 @@ export function createCreatePages(React: any, core: any) {
               onPreviewBrief={onPreviewBrief}
               onReviewBrief={onReviewBrief}
               onPreviewArtifact={onPreviewArtifact}
+              showTitle={showTitle}
             />
           ))}
         </div>
@@ -804,6 +826,13 @@ export function createCreatePages(React: any, core: any) {
         .map(skillId => skills.find(skill => skill.id === skillId))
         .filter(Boolean)
       : [];
+    const activeBriefTitle = activeCreation?.brief?.title?.trim() || '';
+    const pageTitle = activeConversation
+      ? (activeConversation.titleEdited
+        ? activeConversation.title.trim() || activeBriefTitle || '新对话'
+        : activeBriefTitle || conversationDisplayTitle(activeConversation.title))
+      : '创作';
+    const taskTitleInHeader = Boolean(activeBriefTitle && pageTitle === activeBriefTitle);
     const activeConversations = conversations.filter(item => !item.archivedAt);
     const archivedConversations = conversations.filter(item => Boolean(item.archivedAt));
     const chat = useConversation(chatAccess, activeConversation?.sessionId ?? '');
@@ -1076,11 +1105,66 @@ export function createCreatePages(React: any, core: any) {
       <div className="cs-page cs-createPage">
         <header className="cs-createTop">
           <div className="cs-createHeading">
-            <h1 className="cs-createTitle">创作</h1>
-            <span className="cs-createScope">{activeRole?.name ?? '选择 Bot'}</span>
-            {activeConversation ? (
-              <span className="cs-conversationCurrentTitle" title={`当前对话：${activeConversation.title}`}>{activeConversation.title}</span>
-            ) : null}
+            <div className="cs-createTitleRow">
+              {activeConversation ? <span className="cs-createEyebrow">创作</span> : null}
+              <h1 className="cs-createTitle" title={activeConversation ? `当前对话：${pageTitle}` : undefined}>
+                {pageTitle}
+              </h1>
+            </div>
+            <div className="cs-createContext" aria-label="当前 Bot 上下文">
+              <label className="cs-botPicker" title={botSelectTitle}>
+                <span className="cs-botPickerLabel">Bot</span>
+                <Select
+                  className={`cs-botSelect${activeRole ? '' : ' cs-botSelect--missing'}`}
+                  aria-label="选择 Bot"
+                  value={activeConversation?.botId ?? ''}
+                  onChange={(event: any) => { void chooseBot(event.target.value); }}
+                  disabled={composerLocked || conversationLocked}
+                  title={botSelectTitle}
+                >
+                  <option value="">选择 Bot</option>
+                  {roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
+                </Select>
+              </label>
+              {activeConversation && activeRole ? (
+                <>
+                  <div className="cs-contextGroup">
+                    <span className="cs-contextLabel">模型</span>
+                    <ConversationModelPicker
+                      conversation={activeConversation}
+                      role={activeRole}
+                      runAction={runAction}
+                      busy={composerLocked}
+                    />
+                  </div>
+                  <div className="cs-contextGroup cs-contextSkills" aria-label="Bot 绑定的 Skill">
+                    <span className="cs-contextLabel">Skill</span>
+                    <details className="cs-contextSkillDetails">
+                      <summary className="cs-contextSkillSummary" aria-label={`查看已绑定 Skill：${activeSkills.length} 个`}>
+                        <span className="cs-contextSkillCount">
+                          {activeSkills.length ? `${activeSkills.length} 个` : '未绑定'}
+                        </span>
+                        <span className="cs-contextSkillChevron" aria-hidden="true"><Icon name="chevronDown" size={12} /></span>
+                      </summary>
+                      <div className="cs-contextSkillPanel">
+                        {activeSkills.length ? (
+                          <ul className="cs-contextSkillList" aria-label="已绑定的 Skill 列表">
+                            {activeSkills.map((skill: any) => (
+                              <li className="cs-contextSkillItem" key={skill.id}>
+                                <span className="cs-composerSkill" title={skill.description}>{skill.name}</span>
+                                {skill.description ? <span className="cs-contextSkillDesc">{skill.description}</span> : null}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="cs-composerSkillEmpty">未绑定 Skill</span>
+                        )}
+                      </div>
+                    </details>
+                  </div>
+                </>
+              ) : null}
+            </div>
           </div>
           <div className="cs-createTopActions">
             <Button
@@ -1153,20 +1237,20 @@ export function createCreatePages(React: any, core: any) {
                       </Button>
                     </div>
                   ) : null}
-                  {chat.messages.map((message: any) => {
-                    const author = message.role === 'assistant' ? activeName : '你';
+                  {chat.messages.map((message: any, index: number) => {
+                    const continued = message.role === 'assistant' && index > 0 && chat.messages[index - 1]?.role === 'assistant';
                     return (
                       <article
                         key={message.key}
-                        className={`cs-chatMsg cs-chatMsg--${message.role}`}
+                        className={`cs-chatMsg cs-chatMsg--${message.role}${continued ? ' cs-chatMsg--continued' : ''}`}
                         aria-label={message.role === 'user' ? '你的消息' : `${activeName} 的回复`}
                       >
-                        <div className="cs-chatMeta">
-                          {message.role === 'assistant' ? (
+                        {message.role === 'assistant' && !continued ? (
+                          <div className="cs-chatMeta">
                             <span className="cs-chatAvatar" aria-hidden="true"><Icon name="sparkle" size={13} /></span>
-                          ) : null}
-                          <span className="cs-chatAuthor">{author}</span>
-                        </div>
+                            <span className="cs-chatAuthor">{activeName}</span>
+                          </div>
+                        ) : null}
                         <div className="cs-chatBubble">
                           <Markdown text={message.text} className="cs-chatText" />
                           {message.attachments.length ? (
@@ -1184,19 +1268,21 @@ export function createCreatePages(React: any, core: any) {
                     );
                   })}
                   {chat.running ? (
-                    <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 「{activeName}」正在处理…</div>
+                    <div className="cs-mainChatState" role="status" aria-live="polite"><Spinner size={14} /> 正在处理…</div>
                   ) : null}
                   {chat.sessionError ? <Notice tone="warning" icon="alert">{chat.sessionError}</Notice> : null}
-                  <ConversationTaskPanel
-                    tasks={tasks}
-                    artifacts={artifactIndex}
-                    onPreviewBrief={setBriefPreviewId}
-                    onReviewBrief={openBriefReview}
-                    onPreviewArtifact={(creationId: string, artifactPath: string) => setArtifactPreview({ creationId, path: artifactPath })}
-                  />
                 </div>
               </div>
             ) : null}
+
+            <ConversationTaskPanel
+              tasks={tasks}
+              artifacts={artifactIndex}
+              showTitle={!taskTitleInHeader}
+              onPreviewBrief={setBriefPreviewId}
+              onReviewBrief={openBriefReview}
+              onPreviewArtifact={(creationId: string, artifactPath: string) => setArtifactPreview({ creationId, path: artifactPath })}
+            />
 
             <form
               className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
@@ -1254,52 +1340,12 @@ export function createCreatePages(React: any, core: any) {
 
               {!activeRole || botError ? (
                 <div className="cs-botPrompt">
-                  {botError ? <InlineError>{botError}</InlineError> : <span role="status">请先在下方选择 Bot，再开始对话。</span>}
-                </div>
-              ) : null}
-
-              {activeRole && activeConversation ? (
-                <div className="cs-composerContext" aria-label="当前 Bot 上下文">
-                  <div className="cs-composerContextGroup">
-                    <span className="cs-composerContextLabel">模型</span>
-                    <ConversationModelPicker
-                      conversation={activeConversation}
-                      role={activeRole}
-                      runAction={runAction}
-                      busy={composerLocked}
-                    />
-                  </div>
-                  <div className="cs-composerContextGroup cs-composerContextSkills" aria-label="Bot 绑定的 Skill">
-                    <span className="cs-composerContextLabel">Skill</span>
-                    {activeSkills.length ? (
-                      <span className="cs-composerSkillList">
-                        {activeSkills.map((skill: any) => (
-                          <span key={skill.id} className="cs-composerSkill" title={skill.description}>{skill.name}</span>
-                        ))}
-                      </span>
-                    ) : (
-                      <span className="cs-composerSkillEmpty">未绑定 Skill</span>
-                    )}
-                  </div>
+                  {botError ? <InlineError>{botError}</InlineError> : <span role="status">请先选择 Bot，再开始对话。</span>}
                 </div>
               ) : null}
 
               <div className="cs-composerBar">
                 <div className="cs-composerControls">
-                  <label className="cs-botPicker" title={botSelectTitle}>
-                    <span className="cs-botPickerLabel">Bot</span>
-                    <Select
-                      className={`cs-botSelect${activeRole ? '' : ' cs-botSelect--missing'}`}
-                      aria-label="选择 Bot"
-                      value={activeConversation?.botId ?? ''}
-                      onChange={(event: any) => { void chooseBot(event.target.value); }}
-                      disabled={composerLocked || conversationLocked}
-                      title={botSelectTitle}
-                    >
-                      <option value="">选择 Bot</option>
-                      {roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
-                    </Select>
-                  </label>
                   <Button
                     className="cs-attachBtn cs-iconAction"
                     icon="paperclip"
@@ -1325,16 +1371,18 @@ export function createCreatePages(React: any, core: any) {
                   />
                 </div>
                 <div className="cs-composerActions">
-                  <Button
-                    variant="quiet"
-                    className="cs-draftSave cs-iconAction"
-                    icon="eraser"
-                    iconSize={16}
-                    onClick={() => { void clearComposer(); }}
-                    disabled={composerLocked || (!idea.trim() && !draftAttachments.length && !botError)}
-                    aria-label="清空输入"
-                    title="清空消息和附件"
-                  />
+                  {idea.trim() || draftAttachments.length || botError ? (
+                    <Button
+                      variant="quiet"
+                      className="cs-draftSave cs-iconAction"
+                      icon="eraser"
+                      iconSize={16}
+                      onClick={() => { void clearComposer(); }}
+                      disabled={composerLocked}
+                      aria-label="清空输入"
+                      title="清空消息和附件"
+                    />
+                  ) : null}
                   <Button
                     type="submit"
                     variant="primary"

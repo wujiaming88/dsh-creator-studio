@@ -73,8 +73,8 @@ async function openEffortPane() {
   return menu;
 }
 
-describe('CreatePage composer · conversation model picker and Skill summary', () => {
-  it('shows the selected Bot default model and bound Skills in the composer', () => {
+describe('CreatePage header context · conversation model picker and Skill summary', () => {
+  it('shows the selected Bot default model and a bound-Skills summary outside the composer', () => {
     const { view } = setup();
     expect(modelTrigger('本次会话模型：测试模型 · High').disabled).toBe(false);
     expect(screen.getByText('模型')).toBeTruthy();
@@ -82,6 +82,14 @@ describe('CreatePage composer · conversation model picker and Skill summary', (
     const skills = [...view.container.querySelectorAll('.cs-composerSkill')].map(node => node.textContent);
     expect(skills).toEqual(['审稿红线']);
     expect(screen.queryByText('未绑定 Skill')).toBeNull();
+    const summary = view.container.querySelector('.cs-contextSkillSummary') as HTMLElement;
+    expect(summary.getAttribute('aria-label')).toBe('查看已绑定 Skill：1 个');
+    const details = summary.closest('details') as HTMLDetailsElement;
+    expect(screen.getByLabelText('当前 Bot 上下文').contains(summary)).toBe(true);
+    expect(view.container.querySelector('form')?.contains(summary)).toBe(false);
+    expect(details.open).toBe(false);
+    fireEvent.click(summary);
+    expect(details.open).toBe(true);
   });
 
   it('shows the empty-Skill message and a custom conversation override', () => {

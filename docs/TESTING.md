@@ -1,8 +1,21 @@
-# 测试与验证（v0.21.0 · Bot 直聊 + 会话级模型 + 内置精简）
+# 测试与验证（v0.22.0 · Bot 直聊 + 安静创作页）
 
-> **当前（v0.21.0）**：本版从 fresh seed 移除 7 个旧方法 / 格式 Skill，并把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置；4 个领域 Bot 的默认绑定收为 `review-redlines`，Agent Harness研究员默认绑定 `xhs-publish-guard` / `xhs-deep-read` / `image-generation`。**自动化 / 静态验证、官方 v0.21.0 包真实窗口只读验收与 live 清理均通过（2026-12-26）**，见下文 v0.21.0 段；官方包证据、5 张截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.21.0 段与 [v0210-manifest.json](screenshots/v0210-manifest.json)。
+> **当前（v0.22.0）**：本版只重排创作页信息层级：当前任务书 / 手动对话标题成为 H1，Bot / 模型 / Skill 上移到标题下上下文条，助手消息去卡片化、连续回复只显示一次身份，任务条常驻 composer 上方，交付文件默认收起并限高滚动，composer 只保留 textarea / 附件 / 有内容时的清空 / 发送。**自动化 / 静态验证通过；候选包真实窗口通过，官方 v0.22.0 包验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)**，自动化记录见下文 v0.22.0 段。数据、动作、工具与模型注入不变。
 >
-> **下面的 v0.20.0、v0.19.1、v0.19.0 及更早章节是「历史验证记录」**，其中 v0.20.0 的 40 files / 371 tests 与 v4→v5 迁移 / composer 证据、v0.19.1 的 39 files / 351 tests，v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.21.0，也不再作为当前验证依据。历史事实与哈希不改写。
+> **下面的 v0.21.0、v0.20.0、v0.19.1、v0.19.0 及更早章节是「历史验证记录」**，其中 v0.21.0 的 41 files / 375 tests、8 个内置 Skill / 5 个内置 Bot 与 live 清理，v0.20.0 的 40 files / 371 tests 与 v4→v5 迁移 / composer 证据、v0.19.1 的 39 files / 351 tests，v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.22.0，也不再作为当前验证依据。历史事实与哈希不改写。
+
+## v0.22.0 创作页 UX/UI 优化（2026-12-27）
+
+**结论：自动化 / 静态通过；候选包真实窗口通过；官方 v0.22.0 包验收状态见 UI-ACCEPTANCE；未发送付费模型消息，未改写 live 数据库。**
+
+- **`pnpm verify` exit 0（2026-12-27）**：typecheck / build 通过；**41 test files / 378 tests 全部通过**；覆盖率 **statements 96.94% / branches 90.27% / functions 98.33% / lines 98.73%**（阈值未放宽：lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%）；`test/design-contract.test.ts` **7/7**；Promptfoo 离线 golden **6/6（44 assertions）**；bench 8 个操作全部预算通过（数据集 45 roles / 48 Skills / 40 creations；`snapshot.read` p95 0.08ms、`conversation.chat.start` p95 14.99ms，其余见验证日志）。
+- **新增 / 更新的自动化用例**：
+  - `test/client-create-chat.test.tsx`：新增标题来源用例（任务书标题优先、URL 退化的「链接 · 域名」、空标题「新对话」、无效 URL「链接对话」、手动 `titleEdited` 优先）；新增连续助手身份去重用例（每组第一条显示 avatar / Bot 名，其余 `.cs-chatMsg--continued` 不显示 `.cs-chatMeta`；用户消息不渲染「你」）。既有任务条 / 交付文件用例改从 composer 上方的 `.cs-taskPanel` 读取，并先展开交付文件再断言文件内容。
+  - `test/client-composer-model.test.tsx`：上下文条范围改为标题下 `.cs-createContext`；原生 `Select` 在 header 不在 form；Skill 摘要改为 `details.open` + `summary.cs-contextSkillSummary` / `.cs-contextSkillPanel` 检查（jsdom 不把 `<summary>` 映射为 button）；模型 / 推理等级 / 锁定 / 错误重试等 15 个用例保持通过。
+  - `test/design-contract.test.ts`（7/7）：版本与 DESIGN frontmatter 更新到 `0.22.0`；锁定 header 中 title / context / Bot / model / Skill、form 不再含 Bot / 模型 / Skill、task panel 在 log 后 / form 前、assistant 去边框、`.cs-chatMsg--continued` 负上边距、任务条 `flex:0 0 auto`、交付区 `max-height` + `overflow-y:auto`、composer `resize:none` 与新选择器。
+  - `test/client-app.test.tsx`：`renderReady()` 改等待「给 Bot 发消息」输入框而不是固定 H1「创作」，因为 H1 现在跟随当前对话 / 任务书标题。
+- **候选包真实窗口（非最终官方证据）**：`.releases/_tmp/v0220-ux2` 候选在真实 DSH Desktop 窗口发现 12 个交付文件全部展开会挤走 composer；加入 `.cs-deliverablesBody { max-height: min(300px, 34vh); overflow-y:auto; }` 后复验 composer 仍完整可见。随后按用户回看反馈调整标题比例：H1 `22px → 19px`（窄屏 18px）、眉题 `11.5px → 12.5px`、上下文基础字号 `11.5px → 13px`、上下文标签 `11px → 12px`，`.releases/_tmp/v0220-ux4` 候选在真实窗口复核头部比例；上述候选均已用官方同版代码构建，但最终官方证据仍以 tag 包重新截图为准。
+- **未验证 / 边界**：未发送付费模型消息，未走任务书确认 / 执行 / 归档 / 删除；未在真实窗口手测空对话可选态、待确认 / 执行中任务条、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程；这些由 jsdom / 引擎测试与静态契约覆盖，不能称为真实窗口手测。官方包与 tag 不因文档 / 截图证据更新移动或重打。
 
 ## v0.21.0 内置 Skill / Bot 精简与补入（2026-12-26）
 

@@ -1,8 +1,8 @@
 ---
-version: 0.21.0
+version: 0.22.0
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.21.0 的视觉规范：暖纸与墨绿。v0.19.0 起采用 Bot 直聊——创作页全宽全高，顶栏「创作 · Bot」+「新对话 / 对话 / 在 DSH 中打开」，唯一 composer 里是必选的原生 Bot 选择器、会话模型 / Skill 上下文条、附件、清空与发送，首条消息后 Bot 与模型锁定；对话 Drawer 管理进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 外链；任务卡「任务与交付」提供任务书预览 / 审阅并开始、执行中 / 已完成状态与交付文件预览下载；待回答问题用当前 Bot 名的 Modal。没有旧主 Bot 模型位、工作台 Drawer、审批卡或平台对象。视觉 token 与共享 UI kit 沿用暖纸 / 墨绿系统（220px 暖炭侧栏、衬线标题、浅纸卡、10px 控件圆角、单一墨绿强调、Radix Dialog / AlertDialog / Switch / Drawer、原生 Select、可访问性与 reduced-motion）。v0.20.0 在 composer 增加 Bot 默认模型 / 绑定 Skill 的会话上下文条与模型 / 推理等级菜单；v0.19.1 的内置审稿 Skill 继续保留；v0.21.0 精简旧内置并补入 xhs-deep-read 与 Agent Harness研究员 Bot，界面布局不变。规范以 src/client/styles.ts 的运行时 token 为准；真实窗口验收证据见 docs/UI-ACCEPTANCE.md。"
-reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md, historical only); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.10.0–v0.18.x main Bot / workbench / platform history (retired, not current); v0.19.0 Bot direct chat with one conversation ↔ one Bot, same-session brief and execution, full conversation lifecycle, fresh-only SQLite v4; v0.19.1 built-in Xiaohongshu publish-compliance Skill added to seed and existing v4 databases; v0.20.0 composer Bot model / Skill context strip with per-conversation model and reasoning override, SQLite v5 with v4→v5 additive migration; v0.21.0 retires seven built-in method/format Skills and seeds xhs-deep-read plus the Agent Harness researcher Bot"
+description: "雕龙阁（Creator Studio）v0.22.0 的视觉规范：暖纸与墨绿。v0.19.0 起采用 Bot 直聊，v0.22.0 把它重排为安静的创作页——顶栏小号「创作」眉题 + 当前对话 / 任务书标题 H1 与「新对话 / 对话 / 在 DSH 中打开」，标题下的上下文条包含必选原生 Bot 选择器、会话模型 / Skill 摘要，附件、清空、发送收进精简 composer，首条消息后 Bot 与模型锁定；对话 Drawer 管理进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 外链；「当前任务」条常驻输入框上方，提供任务书预览 / 审阅并开始、执行中 / 已完成状态与可展开的交付文件；助手正文直接排在纸面，连续回复只显示一次身份。没有旧主 Bot 模型位、工作台 Drawer、审批卡或平台对象。视觉 token 与共享 UI kit 沿用暖纸 / 墨绿系统（220px 暖炭侧栏、衬线标题、10px 控件圆角、单一墨绿强调、Radix Dialog / AlertDialog / Switch / Drawer、原生 Select、可访问性与 reduced-motion）。v0.20.0 增加会话模型 / 推理等级菜单，v0.21.0 精简旧内置并补入 xhs-deep-read 与 Agent Harness研究员 Bot；v0.22.0 只重排创作页，不改数据库、动作、工具或模型注入。规范以 src/client/styles.ts 的运行时 token 为准；真实窗口验收证据见 docs/UI-ACCEPTANCE.md。"
+reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md, historical only); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.10.0–v0.18.x main Bot / workbench / platform history (retired, not current); v0.19.0 Bot direct chat with one conversation ↔ one Bot, same-session brief and execution, full conversation lifecycle, fresh-only SQLite v4; v0.19.1 built-in Xiaohongshu publish-compliance Skill added to seed and existing v4 databases; v0.20.0 composer Bot model / Skill context strip with per-conversation model and reasoning override, SQLite v5 with v4→v5 additive migration; v0.21.0 retires seven built-in method/format Skills and seeds xhs-deep-read plus the Agent Harness researcher Bot; v0.22.0 quiet create page rewrite with a conversation-led H1, header context bar, unboxed assistant messages, docked task strip and compact composer"
 
 colors:
   canvas: "#edece4"
@@ -121,9 +121,11 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.21.0（Bot 直聊 / 会话模型 / 暖纸与墨绿）
+# 雕龙阁 Design System · v0.22.0（Bot 直聊 / 安静创作页 / 暖纸与墨绿）
 
-> **当前版本 v0.21.0 是 Bot 直聊。** 一个对话固定一个 Bot；唯一 composer 在创作页里，Bot 选择器在 composer 内且首条消息后锁定；聊天、任务书、确认后的执行与继续修改都在同一条 DSH 原生会话里。v0.20.0 在 composer 增加上下文条：选中 Bot 后显示当前有效模型 / 推理等级与绑定 Skill；首条消息前可通过模型菜单选择模型与推理等级，首条消息后锁定。设计重心是：顶栏「创作 · Bot」+ 当前对话、composer（含模型 / Skill 上下文条）、任务卡 / 任务书审阅、交付文件预览，以及对话 Drawer 的完整生命周期。v0.21.0 的内置调整只改 Seed / 旧库补齐与默认绑定：Bot 页会出现第 5 个内置 Bot「Agent Harness研究员」，Skill 库会出现第 8 个内置 Skill「链接深读 · 小红书图文」，页面布局与视觉 token 不变。
+> **当前版本 v0.22.0：Bot 直聊，安静创作页。** 一个对话固定一个 Bot，聊天、任务书确认、执行与继续修改仍都在同一条 DSH 原生会话。v0.22.0 只改创作页信息层级：顶部小号「创作」眉题 + 当前对话 / 任务书标题 H1；Bot 选择、会话模型、Skill 摘要上移到标题下的上下文条（开始后只读）；助手消息直接排在暖纸面，连续回复只显示一次身份；「当前任务」条常驻 composer 上方，交付文件按需展开并限高滚动；composer 只保留 textarea、附件、清空（有内容时）和发送。Bot 选择器仍在首条消息后锁定；模型首条消息前可改、之后锁定。v0.22.0 不改数据库、动作、工具或模型注入逻辑。
+
+> **v0.19.0–v0.21.0 的 Bot 直聊布局（历史）。** 一个对话固定一个 Bot；唯一 composer 在创作页里，Bot 选择器在 composer 内且首条消息后锁定；聊天、任务书、确认后的执行与继续修改都在同一条 DSH 原生会话里。v0.20.0 在 composer 增加上下文条：选中 Bot 后显示当前有效模型 / 推理等级与绑定 Skill；首条消息前可通过模型菜单选择模型与推理等级，首条消息后锁定。设计重心是：顶栏「创作 · Bot」+ 当前对话、composer（含模型 / Skill 上下文条）、任务卡 / 任务书审阅、交付文件预览，以及对话 Drawer 的完整生命周期。v0.21.0 的内置调整只改 Seed / 旧库补齐与默认绑定：Bot 页会出现第 5 个内置 Bot「Agent Harness研究员」，Skill 库会出现第 8 个内置 Skill「链接深读 · 小红书图文」，页面布局与视觉 token 不变。
 >
 > **没有**旧主 Bot 模型位 / 主 Bot 对话、没有「工作台」Drawer、没有主 Bot 授权卡 / 审批卡 / 任务 job、没有平台页或平台选择器。旧版设计段落只在本文末尾的「历史记录（≤v0.18）」里作为存档，已不再指导实现。
 >
@@ -135,7 +137,7 @@ components:
 
 四个气质关键词：**安静、清晰、有编辑感、有准备**。界面只承担三类工作：
 
-1. **创作（Bot 直聊）**：全宽全高的当前对话；底部的唯一 composer 说想法、选 Bot、加附件；Bot 回复是安全的语义 Markdown；任务书、审阅、任务与交付都在同一个对话流里。
+1. **创作（Bot 直聊）**：全宽全高的当前对话；顶部是当前对话 / 任务书标题和 Bot / 模型 / Skill 上下文条，中段是直接排在暖纸上的语义 Markdown 消息，底部常驻「当前任务」条和唯一 composer；任务书、审阅与交付都在同一个对话里。
 2. **管理 Bot**：Bot 是协同创作的领域助手（领域简介 / 设定 / 绑定 Skill / Agent preset / 可选模型与推理等级）。至少保留一个 Bot；仍被对话引用的 Bot 不能删除。
 3. **管理 Skill**：Skill 是可复用的 Agent Skills 标准文件夹；只读查看、对比、发布、回滚、删除与 A/B；写入只来自 Agent 对话或上传。
 
@@ -158,10 +160,10 @@ components:
 
 ## 03 / Typography Rules
 
-- **页面标题**：衬线展示字，`clamp(30px, 3vw, 38px)`、`font-weight: 400`、`line-height: 1.1`、`letter-spacing: -0.012em`。管理页只在页头出现一次（创作 / Bot / Skill）；创作页顶栏 `创作` 使用同一衬线家族但更紧凑（当前 `cs-createTitle` 21px 起，窄屏收束）。
+- **页面标题**：衬线展示字，`clamp(30px, 3vw, 38px)`、`font-weight: 400`、`line-height: 1.1`、`letter-spacing: -0.012em`。管理页只在页头出现一次（创作 / Bot / Skill）；创作页把「创作」收为 12.5px 眉题，当前对话 / 任务书标题是 19px 衬线 H1（`.cs-createTitle`，桌面单行省略、窄屏 18px 折两行）。用户回看后缩窄了 H1 与眉题 / 上下文的字号落差（22→19px，13px 基础上下文）。
 - **分区 / 卡片标题**：Bot 名、Skill 名 22px 衬线 400；Skill 详情标题 30px 衬线 400；弹窗标题 26px 衬线 400；任务书标题 24–30px 衬线 400。衬线只用于标题与对象名。
 - **正文 / 控件**：Inter / SF / PingFang 无衬线，14px 基准。空态 composer 输入 17px / min-height 132px；有历史时 58px；任务书正文 13.5px / 1.85；Skill 只读文件 12px 等宽 / 1.8。正文可读宽度约 60–78ch。
-- **标签**：composer 里的 Bot 选择器有可见小标签 `Bot`（`.cs-botPickerLabel`，11.5px muted）；这是当前唯一的固定选择字段。表单标签 12px / 600 用 muted 色；标签用中文或产品术语（Bot），不把内部字段名暴露给用户。
+- **标签**：标题下上下文条里的 Bot 选择器有可见小标签 `Bot`（`.cs-botPickerLabel`，12px muted）；这是当前唯一的固定选择字段。模型与 Skill 用同一排 12px muted 标签，上下文基础字号 13px。表单标签 12px / 600 用 muted 色；标签用中文或产品术语（Bot），不把内部字段名暴露给用户。
 - **元数据 / 附件**：11–12px muted；数字使用 tabular-nums；长文件名在 chip 内省略，完整名字与大小由 `title` / `aria-label` 提供。不要用 nowrap 截断任务书正文或 Skill 正文。
 - 字重停在 400（衬线标题）、500–550（正文强调 / 按钮）、600（小标签 / badge）；不回到 700 的沉重粗字。
 
@@ -173,7 +175,17 @@ components:
 - 顶栏不放大段说明或重复当前页面包屑；右侧保留带 `aria-label="刷新工作区"` 的浅纸方形刷新按钮；忙碌时显示「处理中…」。`.cs-scroll` 是唯一主滚动区。管理页内容居中：普通页 1180px、Bot 1120px；Bot 编辑 `wide` 840px。
 - 长期记忆不在 Studio 里做成页面；**对话 Drawer** 底部 `.cs-workbenchMemory` 只保留「长期记忆」+ MemOS Viewer 外链（`http://127.0.0.1:18801`）。这个旧类名只是历史遗留样式名，界面结构是对话 Drawer footer，不是旧工作台。
 
-### 创作页 · Bot 直聊（v0.19.0）
+### 创作页 · 安静创作页（v0.22.0）
+
+- **顶部是对话 / 任务标题**：`.cs-createTop` 左 `.cs-createHeading` → `.cs-createTitleRow` 内 `.cs-createEyebrow`「创作」+ H1 `.cs-createTitle`。对话有任务书且未手动改名时 H1 用任务书标题，手动 `titleEdited` 优先；未编辑的首条 URL 标题退为「链接 · 主机名」（无法解析为「链接对话」），空标题「新对话」。`title` 保留「当前对话：…」。右 `.cs-createTopActions` 仍是「新对话」「对话」「在 DSH 中打开」；窄屏 H1 可折两行。
+- **上下文条在标题下**：`.cs-createContext`（`aria-label="当前 Bot 上下文"`）一排：必选 `.cs-botPicker` / 原生 `Select`（开始后 disabled，去边框与箭头但保持可读）、`.cs-contextGroup`「模型」+ `ConversationModelPicker`、Skill 摘要 `<details class="cs-contextSkillDetails">` + `summary.cs-contextSkillSummary`（`Skill N 个` /「未绑定」）展开 `.cs-contextSkillPanel` 列 `.cs-contextSkillList` 的 `.cs-composerSkill` 名称 + `.cs-contextSkillDesc` 简短说明；未绑定文字「未绑定 Skill」仍在面板内。模型菜单仍用 `.cs-composerModelMenu`，在上下文条里改为向下展开；首条消息后触发器禁用、无 chevron。`aria-label="Bot 绑定的 Skill"` 仍在 Skill 组。窄屏上下文换行，Skill 面板宽 `min(360px, calc(100vw - 48px))`。
+- **消息**：`.cs-mainChatLog` 独立滚动，`.cs-chatStream` 24px 间距；助手 `.cs-chatBubble` 去边框 / 背景 / 阴影，只保留 `padding: 0 4px 0 34px` 的正文轨道；连续助手回复 `.cs-chatMsg--continued` 上移 12px 且不再渲染 `.cs-chatMeta`，每组第一条仍显示 24px sparkle 圆头像 + Bot 名；用户消息无角色头、无「你」，仍右对齐浅品牌气泡。运行态只写 `正在处理…`，不再重复 Bot 名；任务状态在任务条。消息高度、角色 `aria-label` 与 Markdown 规则不变。
+- **「当前任务」条**：`ConversationTaskPanel` 从 `.cs-mainChatLog` 移到 `.cs-mainChat` 的 composer 上方（`aria-label="当前任务与交付"`）；`.cs-taskPanel` `flex:0 0 auto`，与消息 / composer 共用 960px 轨和左右 64px 抵消滚动槽。`.cs-taskCard` 紧凑单行 `.cs-taskTop`：`.cs-taskPanelTitle`「当前任务」+ 可选 `.cs-taskTitle`（当标题已被 H1 采用时不再重复）+ `Badge` + `.cs-taskActions`；不再渲染 `RoleAvatar`、Bot 名或相对时间。有任务书时是带文字 `Button`「任务书」（`aria-label="预览任务书：{title}"`），待确认时还显示「审阅并开始」。
+- **交付文件**：`.cs-deliverables` 默认收起，`.cs-deliverablesToggle`（`aria-expanded`，交付文件 + `.cs-deliverablesCount`，chevron）展开 `.cs-deliverablesBody`（`max-height:min(300px,34vh)`、内部滚动、`overscroll-behavior:contain`）；其他 `.cs-artifact*` 缩略图 / 文件行 / 预览下载不变，未完成不显示。
+- **composer**：`.cs-chatComposer` 只放 textarea（`resize:none`，固定 2 行 / 空态 5 行）、`.cs-composerControls` 的附件 + 隐藏 `FileInput`、`.cs-composerActions` 的发送与「有文本 / 附件 / botError 才渲染」的清空图标；没有 Bot / 模型 / Skill 选择器。保留 `aria-label="给 Bot 的消息输入"`、textarea `aria-label="给 Bot 发消息"`、Enter / Shift+Enter / IME、粘贴附件与全部错误提示。未选 Bot 时提示「请先选择 Bot，再开始对话。」；发送校验仍「请先选择 Bot 再发送消息。」。
+- **响应式**：`<=1040px` 任务条随 composer 缩到 48px 边距；`<=760px` H1 两行、上下文条换行、任务条与 composer 32px 轨、任务条标题换行、Skill 面板收窄、Drawer 440px。不改变颜色、字体、圆角、阴影 token。
+
+### 创作页 · Bot 直聊（v0.19.0–v0.21.0，历史布局）
 
 - **全宽全高**：`.cs-page.cs-createPage` 填满 `.cs-shell.cs-shell--create .cs-scroll`（去内边距 / 无 max-width），是 flex 列；`.cs-createTop` 约 58px；`.cs-createStage` `flex:1; min-height:0`；`.cs-mainChat` flex 列，`.cs-mainChatLog` 占满剩余高度并独立滚动。没有 `.cs-createRail` / `.cs-createWorkspace` 常驻侧栏，没有 `PageHeading` 说明句或欢迎文案。
 - **顶栏**：`.cs-createHeading` 依序为衬线 `h1「创作」`、`.cs-createScope`（当前 Bot 名，未选时「选择 Bot」）、`.cs-conversationCurrentTitle`（12px muted、单行省略、`title="当前对话：{title}"`）。`.cs-createTopActions` 依次是「新对话」（`plus` 图标 + 文字，quiet）「对话」（`folder` 图标 + 文字，`aria-label="对话列表"`）与（`activeConversation.sessionId` 非空时）`IconButton`「在 DSH 中打开」（external 图标，`aria-label` / `title`）。新对话与对话入口不改成纯图标。
@@ -240,11 +252,11 @@ components:
 
 ## 05 / Layout Principles
 
-- 220px 侧栏 + 居中主区：普通管理页 max-width 1180px、Bot 1120px；创作页 `max-width: none`，`.cs-shell.cs-shell--create` 全高 flex 工作区占满。`.cs-createTop` 约 58px；`.cs-createStage` 承载对话 / 审阅；`.cs-scroll` 水平内边距 40px（创作页除外）。
-- 创作页单列全高：`.cs-shell--create .cs-scroll` → `.cs-createPage`（flex 列、`min-height:0`）→ `.cs-createTop` → `.cs-createStage` → `.cs-mainChat`（可滚动 `.cs-mainChatLog` + 底部 `.cs-chatComposer`）。任务与交付卡在 `.cs-chatStream` 末尾随消息滚动，不是新 composer 或常驻 rail。
+- 220px 侧栏 + 居中主区：普通管理页 max-width 1180px、Bot 1120px；创作页 `max-width: none`，`.cs-shell.cs-shell--create` 全高 flex 工作区占满。`.cs-createTop` 约 92px（小号眉题 + H1 + 上下文条，窄屏可换行）；`.cs-createStage` 承载对话 / 审阅；`.cs-scroll` 水平内边距 40px（创作页除外）。
+- 创作页单列全高：`.cs-shell--create .cs-scroll` → `.cs-createPage`（flex 列、`min-height:0`）→ `.cs-createTop` → `.cs-createStage` → `.cs-mainChat`（可滚动 `.cs-mainChatLog` + 常驻 `.cs-taskPanel` + 底部 `.cs-chatComposer`）。任务条不再随消息滚动，而和 composer 共用下方不滚动轨道；H1 / 上下文条在 `.cs-createTop`。
 - 会话轨：`--cs-chat-rail: 960px` 被 `.cs-chatStream`、助手消息、`.cs-taskPanel`、`.cs-waitingStrip`、`.cs-chatComposer` 共用；`.cs-mainChatLog` 用 `scrollbar-gutter: stable both-edges`；composer 宽度 `calc(100% - 64px - 2 * var(--cs-chat-scrollbar))`，`--cs-chat-scrollbar: 15px`。审阅走 `Modal`（`wide` 840px），不是把主区切成第二套全宽审阅页；旧 `.cs-createStage--review` / `.cs-briefArea--full` 不再由当前页面渲染，样式只作历史遗留。
 - 管理页：Bot 两列纸卡；Skill 256px 库 + 详情（<=1120px 232px），860px 以下单列，Skill 库链接横向滚动；留白为节奏服务（正文 / 表单 60–78ch；区块 14–36px；卡片内 16–28px）；一屏一个主 CTA。
-- 响应式断点：1120px（Skill 侧栏变窄）、1040px（创作页 24px 内边距）、860px（全局侧栏变横向顶栏；创作壳保持全高；页面与网格单列；composer 折行；弹窗 wide 100%）、760px 创作页 16px 内边距 / 当前对话标题 max-width 160px / Drawer 440px、620px（内边距与 footer 再收窄；任务书 footer 列排）。`@media (max-width: ...)` 规则随 `styles.ts` 维护。
+- 响应式断点：1120px（Skill 侧栏变窄）、1040px（创作页 24px 内边距、任务条同步）、860px（全局侧栏变横向顶栏；创作壳保持全高；页面与网格单列；composer 折行；弹窗 wide 100%）、760px 创作页 16px 内边距 / H1 折两行 / 上下文条换行 / 任务条换行 / Drawer 440px、620px（内边距与 footer 再收窄；任务书 footer 列排）。`@media (max-width: ...)` 规则随 `styles.ts` 维护。
 
 ## 06 / Depth & Elevation
 
@@ -256,11 +268,11 @@ components:
 
 ### Do
 
-- 先给用户明确的下一步：在 composer 选 Bot → 写想法 / 加附件 → 发送 → 和 Bot 直聊 → 任务书待确认 → 审阅并开始 → 同会话执行 → 完成 → 继续修改。一屏一个主任务。
+- 先给用户明确的下一步：在标题下的上下文条选 Bot → 写想法 / 加附件 → 发送 → 和 Bot 直聊 → 任务书待确认 → 审阅并开始 → 同会话执行 → 完成 → 继续修改。一屏一个主任务。
 - 把真实写入路径讲清楚：任务书由 Bot 在会话里调用 `creator_studio_brief_save` 保存，用户点击「开始创作」后才执行；Skill 只由 Agent `creator_studio_skill_save` 或上传写入；所有 Studio 状态只经 `StudioEngine.dispatch`。
 - 让不可用状态可理解：未选 Bot 不能发送；已开始的对话 Bot 锁定；有待确认 / 执行中任务不能归档；Bot 仍被对话引用 / 最后一个 Bot / Skill 仍被绑定 / 附件超限 / 上传校验失败等都有明确中文原因与出路。Bot 未配置模型不是错误，是「跟随 DSH 默认模型」。
 - 用短中文、具体动词、真实对象名。说明只出现在帮助决策的位置：页头一行、字段标签、占位符、tooltip、`aria-label`、错误与确认 hint。内容（Bot 设定、任务书、Skill 原文、交付文件）优先于装饰。
-- 通用次级动作优先图标（附件、清空、在 DSH 中打开、预览任务书、预览 / 下载交付文件），保留 `aria-label` 与 `title`；发送、审阅并开始、开始创作、取消、删除、对话 / 新对话、保存等主操作 / 有歧义动作保留文字。
+- 通用次级动作优先图标（附件、清空、在 DSH 中打开、预览 / 下载交付文件），保留 `aria-label` 与 `title`；任务书、发送、审阅并开始、开始创作、取消、删除、对话 / 新对话、保存等主操作 / 有歧义动作保留文字。
 - 统一复用 token 与 kit；新增样式先改本文件、COMPONENTS 与 design-contract，再改代码。
 - 每次页面 / 样式 / 文案改动后：`pnpm design:check`、`pnpm verify`，然后在真实 DSH Desktop 窗口重拍、逐张人工复核、写入当前 manifest 与 UI-ACCEPTANCE。v0.21.0 的内置 Skill / Bot 证据见 [v0210-manifest.json](docs/screenshots/v0210-manifest.json)；v0.20.0 的 composer 影响页证据、v0.19.1 的 Skill / Bot 影响页证据与 v0.19.0 的 9 张全链路证据保留为历史；后续可见改动必须同步替换受影响截图并更新当前 manifest。
 
@@ -278,10 +290,10 @@ components:
 
 - `>1120px`：220px 侧栏 + 主区；创作页全宽全高，会话轨 960px，内容左右留 32px；对话 Drawer 覆盖右侧 460px；Bot 两列；Skill 库 256px + 详情；A/B 文件差异 196px 列表 + 行级 diff。
 - `<=1120px`：Skill 232px + 详情；普通页内容随窗口收窄；`<=1040px` 创作页 24px 内边距、顶栏 24px。
-- `<=860px`：全局侧栏变横向暖炭顶栏（品牌文字隐藏，徽标隐藏但 `aria-label` 保留）；创作页保持 100% 高度、顶栏折行、标题 21px；Bot / Skill 网格单列；Skill 库单列且工具栏保留、列表横向滚动；Bot 表单单列且 Skill 多选区限高滚动；composer 工具栏折行；弹窗 wide 100%。
-- `<=760px`：创作页顶栏折行、log / composer 左右 16px、用户气泡最大宽 88%、当前对话标题 max-width 160px、Drawer `min(440px, 100%)`、审阅 footer 可列排。
+- `<=860px`：全局侧栏变横向暖炭顶栏（品牌文字隐藏，徽标隐藏但 `aria-label` 保留）；创作页保持 100% 高度、顶栏折行；Bot / Skill 网格单列；Skill 库单列且工具栏保留、列表横向滚动；Bot 表单单列且 Skill 多选区限高滚动；composer 工具栏折行；弹窗 wide 100%。
+- `<=760px`：创作页顶栏折行、H1 折两行、上下文条换行、log / 任务条 / composer 左右 16px、用户气泡最大宽 88%、Drawer `min(440px, 100%)`、审阅 footer 可列排。
 - `<=620px`：弹窗内边距 16–18px；任务书 / 预览 footer 列排、按钮可伸展；Bot 卡内边距收窄；记录元数据分隔点隐藏。
-- v0.21.0 当前影响页真实窗口基线为 1512×874 点（CUA 原始 2693×1557，裁后 2193×1557），见 [v0210-manifest.json](docs/screenshots/v0210-manifest.json) 的 5 张截图；v0.20.0、v0.19.1 与 v0.19.0 的截图保留为历史。只验收桌面宽度，窄窗 / 移动响应式仍由 CSS 媒体查询与 jsdom 回归覆盖，不能据此宣称已手测。
+- v0.22.0 当前影响页真实窗口基线为 1512×874 点（CUA 原始 2693×1557，裁后 2193×1557）；真窗截图与 manifest 在官方包验收后写入。v0.21.0 及更早的截图保留为历史。只验收桌面宽度，窄窗 / 移动响应式仍由 CSS 媒体查询与 jsdom 回归覆盖，不能据此宣称已手测。
 
 ## 09 / Agent Prompt Guide
 
@@ -289,7 +301,7 @@ components:
 - 运行时 token 只在 `.cs-shell` 顶部；`--cs-font-display` 用于衬线标题，`--cs-font-ui` 用于正文；v0.6 全站覆盖层在 `styles.ts` 末尾 `/* v0.6 — warm paper & moss ink */`，旧层暂留作回滚信息、不再新增。
 - 新 UI 必须同时有空态、加载态、错误态、禁用态、键盘 focus 与 `aria-label` / `title`；修改交互同步 jsdom 测试与真实 DSH 窗口截图。不要把「写了 CSS」当完成。
 - Agent 写回工具：`creator_studio_brief_save` / `creator_studio_skill_save` / `creator_studio_execution_complete`；媒体生成走四个 `creator_studio_*_generate`；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；所有 Studio 状态只经 `StudioEngine.dispatch`。
-- 当前 UI 主要类：`.cs-createPage` / `.cs-createTop` / `.cs-createHeading` / `.cs-createTitle` / `.cs-createScope` / `.cs-conversationCurrentTitle` / `.cs-createStage` / `.cs-mainChat*` / `.cs-chatStream` / `.cs-chatMsg` / `.cs-chatMeta` / `.cs-chatAvatar` / `.cs-chatAuthor` / `.cs-chatBubble` / `.cs-chatFiles` / `.cs-chatComposer` / `.cs-chatComposer--start` / `.cs-composerInput` / `.cs-composerBar` / `.cs-composerControls` / `.cs-composerActions` / `.cs-botPicker` / `.cs-botSelect` / `.cs-botSelect--missing` / `.cs-botPrompt` / `.cs-attachBtn` / `.cs-draftSave` / `.cs-composerSend` / `.cs-taskPanel` / `.cs-taskList` / `.cs-taskCard` / `.cs-taskTop` / `.cs-taskActions` / `.cs-taskPreviewAction` / `.cs-deliverables*` / `.cs-artifact*` / `.cs-briefPreview*` / `.cs-briefReview` / `.cs-briefTitleInput` / `.cs-briefEditor` / `.cs-briefIdea` / `.cs-briefFiles` / `.cs-briefFoot` / `.cs-briefHint` / `.cs-ask*` / `.cs-conversation*` / `.cs-drawer*` / `.cs-workbenchMemory` / `.cs-md*` / `.cs-composerContext*` / `.cs-composerModel*` / `.cs-composerSkill*`。旧 `.cs-sessionModelPicker` / `.cs-sessionModelMenu` / `.cs-mainChatWelcome` / `.cs-createWorkspace` / `.cs-createRail` / `.cs-briefArea--full`（当前不再渲染）等只作历史遗留，不得作为当前依赖恢复。
+- 当前 UI 主要类：`.cs-createPage` / `.cs-createTop` / `.cs-createHeading` / `.cs-createTitleRow` / `.cs-createEyebrow` / `.cs-createTitle` / `.cs-createContext` / `.cs-contextGroup` / `.cs-contextSkillDetails` / `.cs-contextSkillSummary` / `.cs-contextSkillPanel` / `.cs-createStage` / `.cs-mainChat*` / `.cs-chatStream` / `.cs-chatMsg` / `.cs-chatMsg--continued` / `.cs-chatMeta` / `.cs-chatAvatar` / `.cs-chatAuthor` / `.cs-chatBubble` / `.cs-chatFiles` / `.cs-chatComposer` / `.cs-chatComposer--start` / `.cs-composerInput` / `.cs-composerBar` / `.cs-composerControls` / `.cs-composerActions` / `.cs-botPicker` / `.cs-botSelect` / `.cs-botSelect--missing` / `.cs-botPrompt` / `.cs-attachBtn` / `.cs-draftSave` / `.cs-composerSend` / `.cs-taskPanel` / `.cs-taskList` / `.cs-taskCard` / `.cs-taskTop` / `.cs-taskHeading` / `.cs-taskControls` / `.cs-taskActions` / `.cs-deliverables*` / `.cs-artifact*` / `.cs-briefPreview*` / `.cs-briefReview` / `.cs-briefTitleInput` / `.cs-briefEditor` / `.cs-briefIdea` / `.cs-briefFiles` / `.cs-briefFoot` / `.cs-briefHint` / `.cs-ask*` / `.cs-conversation*` / `.cs-drawer*` / `.cs-workbenchMemory` / `.cs-md*` / `.cs-composerModel*` / `.cs-composerSkill*`。旧 `.cs-sessionModelPicker` / `.cs-sessionModelMenu` / `.cs-mainChatWelcome` / `.cs-createWorkspace` / `.cs-createRail` / `.cs-briefArea--full`（当前不再渲染）等只作历史遗留，不得作为当前依赖恢复。
 - **任何「页面完成」结论必须引用 UI-ACCEPTANCE 中当前版本的截图、manifest 哈希与逐页判定。** v0.21.0 的当前证据是 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 顶部 v0.21.0 节与 [v0210-manifest.json](docs/screenshots/v0210-manifest.json)；v0.20.0 及更早证据只作历史。未在该节列出的边界（待回答弹窗、归档保护、窄屏 / 深色 / 英文 / 读屏等）仍不算已手测。
 
 ## 10 / 页面完成门禁

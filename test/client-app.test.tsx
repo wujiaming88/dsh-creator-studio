@@ -30,7 +30,7 @@ function navButton(name: string | RegExp) {
 
 async function renderReady(api: ReturnType<typeof makeApi>, extraProps: Record<string, unknown> = {}) {
   const view = render(<ui.App __api={api} {...extraProps} __view={extraProps.__view ?? 'create'} />);
-  await screen.findByRole('heading', { name: '创作' });
+  await screen.findByLabelText('给 Bot 发消息');
   return view;
 }
 

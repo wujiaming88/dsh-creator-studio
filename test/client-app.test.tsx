@@ -60,7 +60,7 @@ describe('App shell and navigation', () => {
     expect(screen.getByRole('heading', { name: 'Bot' })).toBeTruthy();
     expect(navButton('Bot').getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('.cs-crumb')).toBeNull();
-    expect(screen.getAllByText('测试模型 · test')).toHaveLength(4);
+    expect(screen.getAllByText('测试模型 · test')).toHaveLength(5);
     expect(within(screen.getByRole('navigation', { name: '工作区' })).queryByRole('button', { name: '配置' })).toBeNull();
 
     fireEvent.click(navButton(/^Skill/));

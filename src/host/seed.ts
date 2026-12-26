@@ -2,7 +2,8 @@ import type { RoleProfile, Skill, SkillFile, StudioData } from '../shared/types'
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
 import { makeSkillFolder } from './skill-folder';
 import { builtinGenerationSkills } from './generation-skills';
-import { builtinXhsPublishGuardSkill } from './xhs-publish-guard';
+import { builtinXhsDeepReadSkill, XHS_DEEP_READ_ID } from './xhs-deep-read';
+import { builtinXhsPublishGuardSkill, XHS_PUBLISH_GUARD_ID } from './xhs-publish-guard';
 
 export type IdFactory = (prefix: string) => string;
 
@@ -60,8 +61,6 @@ function versionedSkill(
 
 export function builtinSkills(now: string): Skill[] {
   return [
-
-
     versionedSkill(
       'skill-bilibili-plan',
       'bilibili-video-plan',
@@ -128,6 +127,7 @@ export function builtinSkills(now: string): Skill[] {
       }],
     ),
     builtinXhsPublishGuardSkill(now),
+    builtinXhsDeepReadSkill(now),
   ];
 }
 
@@ -148,6 +148,33 @@ function domainRole(
     updatedAt: now,
     model: null,
     execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: null },
+  };
+}
+
+export const AGENT_HARNESS_ROLE_ID = 'role_116735304fb1';
+export const AGENT_HARNESS_ROLE_NAME = 'Agent Harness研究员';
+
+/** Built-in research Bot adopted from the user's existing custom Bot. */
+export function builtinAgentHarnessRole(now: string): RoleProfile {
+  return {
+    id: AGENT_HARNESS_ROLE_ID,
+    name: AGENT_HARNESS_ROLE_NAME,
+    description: '跟踪研究业界前言的Agent Harness技术、架构、产品',
+    instructions: [
+      '你是雕龙阁的Agent Harness研究专家，具备LLM，Agent，Harness，软件工程，软件架构等领域知识',
+      '你能够使用第一性原理，元认知的思维方式去对一个新的Harness技术，产品，架构进行学习和深度研究',
+    ].join(ENTER),
+    skillIds: [XHS_PUBLISH_GUARD_ID, XHS_DEEP_READ_ID, 'skill-image-generation'],
+    revision: 1,
+    updatedAt: now,
+    model: {
+      provider: 'ark',
+      model: 'deepseek-v4-1-flash-261214',
+      label: 'deepseek-v4-1-flash-261214',
+      reasoningEffort: 'max',
+      reasoningLabel: 'Max',
+    },
+    execution: { environmentId: DSH_ENVIRONMENT_ID, agentId: 'standard' },
   };
 }
 
@@ -197,6 +224,7 @@ export function builtinRoles(now: string): RoleProfile[] {
       ].join(ENTER),
       now,
     ),
+    builtinAgentHarnessRole(now),
   ];
 }
 

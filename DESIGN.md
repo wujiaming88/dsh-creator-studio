@@ -1,8 +1,8 @@
 ---
 version: 0.21.0
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.20.0 的视觉规范：暖纸与墨绿。v0.19.0 起采用 Bot 直聊——创作页全宽全高，顶栏「创作 · Bot」+「新对话 / 对话 / 在 DSH 中打开」，唯一 composer 里是必选的原生 Bot 选择器、会话模型 / Skill 上下文条、附件、清空与发送，首条消息后 Bot 与模型锁定；对话 Drawer 管理进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 外链；任务卡「任务与交付」提供任务书预览 / 审阅并开始、执行中 / 已完成状态与交付文件预览下载；待回答问题用当前 Bot 名的 Modal。没有旧主 Bot 模型位、工作台 Drawer、审批卡或平台对象。视觉 token 与共享 UI kit 沿用暖纸 / 墨绿系统（220px 暖炭侧栏、衬线标题、浅纸卡、10px 控件圆角、单一墨绿强调、Radix Dialog / AlertDialog / Switch / Drawer、原生 Select、可访问性与 reduced-motion）。v0.20.0 在 composer 增加 Bot 默认模型 / 绑定 Skill 的会话上下文条与模型 / 推理等级菜单；v0.19.1 的内置审稿 Skill 继续保留。规范以 src/client/styles.ts 的运行时 token 为准；真实窗口验收证据见 docs/UI-ACCEPTANCE.md。"
-reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md, historical only); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.10.0–v0.18.x main Bot / workbench / platform history (retired, not current); v0.19.0 Bot direct chat with one conversation ↔ one Bot, same-session brief and execution, full conversation lifecycle, fresh-only SQLite v4; v0.19.1 built-in Xiaohongshu publish-compliance Skill added to seed and existing v4 databases; v0.20.0 composer Bot model / Skill context strip with per-conversation model and reasoning override, SQLite v5 with v4→v5 additive migration"
+description: "雕龙阁（Creator Studio）v0.21.0 的视觉规范：暖纸与墨绿。v0.19.0 起采用 Bot 直聊——创作页全宽全高，顶栏「创作 · Bot」+「新对话 / 对话 / 在 DSH 中打开」，唯一 composer 里是必选的原生 Bot 选择器、会话模型 / Skill 上下文条、附件、清空与发送，首条消息后 Bot 与模型锁定；对话 Drawer 管理进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 外链；任务卡「任务与交付」提供任务书预览 / 审阅并开始、执行中 / 已完成状态与交付文件预览下载；待回答问题用当前 Bot 名的 Modal。没有旧主 Bot 模型位、工作台 Drawer、审批卡或平台对象。视觉 token 与共享 UI kit 沿用暖纸 / 墨绿系统（220px 暖炭侧栏、衬线标题、浅纸卡、10px 控件圆角、单一墨绿强调、Radix Dialog / AlertDialog / Switch / Drawer、原生 Select、可访问性与 reduced-motion）。v0.20.0 在 composer 增加 Bot 默认模型 / 绑定 Skill 的会话上下文条与模型 / 推理等级菜单；v0.19.1 的内置审稿 Skill 继续保留；v0.21.0 精简旧内置并补入 xhs-deep-read 与 Agent Harness研究员 Bot，界面布局不变。规范以 src/client/styles.ts 的运行时 token 为准；真实窗口验收证据见 docs/UI-ACCEPTANCE.md。"
+reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md, historical only); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.10.0–v0.18.x main Bot / workbench / platform history (retired, not current); v0.19.0 Bot direct chat with one conversation ↔ one Bot, same-session brief and execution, full conversation lifecycle, fresh-only SQLite v4; v0.19.1 built-in Xiaohongshu publish-compliance Skill added to seed and existing v4 databases; v0.20.0 composer Bot model / Skill context strip with per-conversation model and reasoning override, SQLite v5 with v4→v5 additive migration; v0.21.0 retires seven built-in method/format Skills and seeds xhs-deep-read plus the Agent Harness researcher Bot"
 
 colors:
   canvas: "#edece4"
@@ -121,9 +121,9 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.20.0（Bot 直聊 / 会话模型 / 暖纸与墨绿）
+# 雕龙阁 Design System · v0.21.0（Bot 直聊 / 会话模型 / 暖纸与墨绿）
 
-> **当前版本 v0.20.0 是 Bot 直聊。** 一个对话固定一个 Bot；唯一 composer 在创作页里，Bot 选择器在 composer 内且首条消息后锁定；聊天、任务书、确认后的执行与继续修改都在同一条 DSH 原生会话里。v0.20.0 在 composer 增加上下文条：选中 Bot 后显示当前有效模型 / 推理等级与绑定 Skill；首条消息前可通过模型菜单选择模型与推理等级，首条消息后锁定。设计重心是：顶栏「创作 · Bot」+ 当前对话、composer（含模型 / Skill 上下文条）、任务卡 / 任务书审阅、交付文件预览，以及对话 Drawer 的完整生命周期。
+> **当前版本 v0.21.0 是 Bot 直聊。** 一个对话固定一个 Bot；唯一 composer 在创作页里，Bot 选择器在 composer 内且首条消息后锁定；聊天、任务书、确认后的执行与继续修改都在同一条 DSH 原生会话里。v0.20.0 在 composer 增加上下文条：选中 Bot 后显示当前有效模型 / 推理等级与绑定 Skill；首条消息前可通过模型菜单选择模型与推理等级，首条消息后锁定。设计重心是：顶栏「创作 · Bot」+ 当前对话、composer（含模型 / Skill 上下文条）、任务卡 / 任务书审阅、交付文件预览，以及对话 Drawer 的完整生命周期。v0.21.0 的内置调整只改 Seed / 旧库补齐与默认绑定：Bot 页会出现第 5 个内置 Bot「Agent Harness研究员」，Skill 库会出现第 8 个内置 Skill「链接深读 · 小红书图文」，页面布局与视觉 token 不变。
 >
 > **没有**旧主 Bot 模型位 / 主 Bot 对话、没有「工作台」Drawer、没有主 Bot 授权卡 / 审批卡 / 任务 job、没有平台页或平台选择器。旧版设计段落只在本文末尾的「历史记录（≤v0.18）」里作为存档，已不再指导实现。
 >

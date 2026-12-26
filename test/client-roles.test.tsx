@@ -57,8 +57,9 @@ describe('RolesPage and RoleEditorModal', () => {
     expect(screen.getByText('大模型研究')).toBeTruthy();
     expect(screen.getByText('追踪大模型能力、训练与推理、评测与安全，把论文和发布讲成可读的判断。')).toBeTruthy();
     expect(screen.getByText('围绕容器、Kubernetes、平台工程、可观测性与稳定性，写有工程依据的技术判断。')).toBeTruthy();
-    expect(screen.getAllByText('测试模型 · test')).toHaveLength(4);
-    expect(screen.getAllByRole('button', { name: /^编辑 / })).toHaveLength(4);
+    expect(screen.getByText('Agent Harness研究员')).toBeTruthy();
+    expect(screen.getAllByText('测试模型 · test')).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /^编辑 / })).toHaveLength(5);
     // Agent, Skill and revision details live in the editor; the roster does not repeat them as chips.
     expect(screen.queryByText('调研 Agent')).toBeNull();
     expect(screen.queryByText('默认 · 写作 Agent')).toBeNull();

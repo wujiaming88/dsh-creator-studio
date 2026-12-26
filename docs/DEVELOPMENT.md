@@ -1,6 +1,6 @@
 # 开发、验证与发布流程
 
-> 适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。当前为 v0.20.0：SQLite `user_version = 5`（5 张表 + `conversations.model_override`），Host 工具 7 个，动作 25 个；v4→v5 自动无损迁移。v0.19.x 及更早的窗口验收保留为历史；v0.20.0 composer 影响页证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+> 适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。当前为 v0.21.0：SQLite `user_version = 5`（5 张表 + `conversations.model_override`），Host 工具 7 个，动作 25 个；v4→v5 自动无损迁移。v0.19.x 及更早的窗口验收保留为历史；v0.20.0 composer 影响页证据与 v0.21.0 的内置调整验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
 
 ## 1. Feature 分支与 PR
 
@@ -37,13 +37,13 @@ git push origin vX.Y.Z
 ```
 
 - 已推送的 tag 视为不可变，不移动、不删除、不重打。坏版本通过新版本号和新 tag 修复。
-- **版本历史（≤v0.18 仅作存档）**：v0.1–v0.18 的逐版明细原样保留在 [docs/TESTING.md](TESTING.md) 的「历史验证记录（≤v0.18）」与 git history 中，其中主 Bot、平台、工作台、`user_version = 3` / 7 表、双会话等描述都不代表当前 v0.20.0；不要从旧版本条目推断当前接口。当前版本为 **v0.20.0（Bot 直聊 + 会话级模型、SQLite v5 / 5 表、7 工具、25 动作、14 个内置 Skill）**。
+- **版本历史（≤v0.18 仅作存档）**：v0.1–v0.18 的逐版明细原样保留在 [docs/TESTING.md](TESTING.md) 的「历史验证记录（≤v0.18）」与 git history 中，其中主 Bot、平台、工作台、`user_version = 3` / 7 表、双会话等描述都不代表当前 v0.21.0；不要从旧版本条目推断当前接口。当前版本为 **v0.21.0（Bot 直聊 + 会话级模型、SQLite v5 / 5 表、7 工具、25 动作、5 个内置 Bot / 8 个内置 Skill）**。
 
 ## 2.1 数据结构（v5，v4→v5 迁移）
 
 - 业务状态使用 SQLite + Drizzle 的 `<studioRoot>/studio.db`，`PRAGMA user_version = 5`，5 张表 `bots / skills / conversations / creations / pending_attachments`；`conversations` 增加可空 JSON `model_override`（`Conversation.modelOverride?`，缺省跟随 Bot 默认）。`creations.conversation_id` 唯一；`pending_attachments` 按 `conversationId` 归属。
 - **迁移策略**：v0.19.1 的 v4 库允许由 `migrateV4ToV5` 在事务中无损加列 / 升级（不丢任何业务数据）；新库直接 seed。旧 `studio.json`、`memory.json`、v0.18.x 的 v3（7 表）库及更早库仍一律不读取、不迁移，一律报错。不要添加 v1–v3 迁移或降级分支；升级前仍应备份旧数据库。
-- 长期记忆由官方 MemOS 本地插件自有的 `~/.dsh/memos-plugin` 管理，不进 Studio DB。最终交付前清理真实验收产生的聊天 / 任务 / 任务书 / 会话与测试 `studio.db`，并恢复用户数据备份（或全新 seed 4 Bot / 14 Skill / 0 creation / 0 conversation）；不得试图恢复旧 JSON 或 v3 及更早旧库。`ensureXhsPublishGuardSkill` 只在现有 v4 / v5 库缺少内置审稿 Skill 时补入，同 ID / 同 slug 用户版本优先，不覆盖。
+- 长期记忆由官方 MemOS 本地插件自有的 `~/.dsh/memos-plugin` 管理，不进 Studio DB。最终交付前清理真实验收产生的聊天 / 任务 / 任务书 / 会话与测试 `studio.db`，并恢复用户数据备份（或全新 seed 5 Bot / 8 Skill / 0 creation / 0 conversation）；不得试图恢复旧 JSON 或 v3 及更早旧库。`ensureGenerationSkills` / `ensureXhsPublishGuardSkill` / `ensureXhsDeepReadSkill` / `ensureAgentHarnessRole` 只在现有库缺少对应内置时补入，同 ID / slug / 名称用户版本优先，不覆盖。
 - 测试 / benchmark 用 `mkdtemp`，不碰真实用户数据目录。
 
 ## 2.2 客户端 bundle 与交互边界（v0.10.1 起，不可回退）

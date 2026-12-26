@@ -67,9 +67,9 @@ describe('built-in generation Skills', () => {
 
   it('re-adds missing generation Skills on load and persists them without losing user content', async () => {
     const seeded = createSeedData(now);
-    expect(seeded.skills).toHaveLength(7);
+    expect(seeded.skills).toHaveLength(8);
     expect(seeded.skills.filter(skill => skill.id.includes('generation')).map(skill => skill.id)).toEqual(GENERATION_SKILL_IDS);
-    expect(seeded.skills.slice(0, 3).some(skill => skill.id.includes('generation'))).toBe(false);
+    expect(seeded.skills.slice(0, 4).some(skill => skill.id.includes('generation'))).toBe(false);
 
     const f = await fixture();
     const raw = readStudioDb(f.dir);
@@ -77,7 +77,7 @@ describe('built-in generation Skills', () => {
     raw.skills[0].name = '我改过的 B 站策划';
     raw.roles[0].name = '我改过的 Bot';
     writeStudioDb(f.dir, raw);
-    expect(raw.skills).toHaveLength(3);
+    expect(raw.skills).toHaveLength(4);
 
     const reloaded = new StudioEngine({ rootDir: f.dir });
     const snapshot = await reloaded.snapshot();

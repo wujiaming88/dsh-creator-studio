@@ -68,17 +68,18 @@ async function startBrief(f: StudioFixture, overrides: Record<string, unknown> =
 }
 
 describe('StudioEngine terminal SQLite seed and persistence', () => {
-  it('seeds four domain roles and seven Skills (one default review Skill, one optional format Skill, one built-in compliance Skill and four generation Skills) without Platform data', async () => {
+  it('seeds five built-in Bots and eight Skills without Platform data', async () => {
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
     expect(snapshot).not.toHaveProperty('version');
     expect(snapshot).not.toHaveProperty('memories');
-    expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构']);
-    expect(snapshot.roles.every(role => !('skills' in role) && role.skillIds.length === 1 && role.skillIds[0] === 'skill-review-gate')).toBe(true);
+    expect(snapshot.roles.map(role => role.name)).toEqual(['大模型研究', '云原生技术', 'AI 产品与创业', '软件工程与架构', 'Agent Harness研究员']);
+    expect(snapshot.roles.slice(0, 4).every(role => !('skills' in role) && role.skillIds.length === 1 && role.skillIds[0] === 'skill-review-gate')).toBe(true);
+    expect(snapshot.roles[4].skillIds).toEqual(['skill_3a0a08e6cb26', 'skill_2cd28bd76430', 'skill-image-generation']);
     expect(snapshot.roles.every(role => role.model?.provider === 'test' && role.model.model === 'deterministic')).toBe(true);
-    expect(snapshot.skills.map(skill => skill.name)).toEqual(['B 站视频策划', '审稿红线', '小红书发布合规与限流应对', '图像生成', '视频生成', '音频生成', '3D 生成']);
+    expect(snapshot.skills.map(skill => skill.name)).toEqual(['B 站视频策划', '审稿红线', '小红书发布合规与限流应对', '链接深读 · 小红书图文', '图像生成', '视频生成', '音频生成', '3D 生成']);
     expect(snapshot.skills.filter(skill => skill.category === '格式').map(skill => skill.slug)).toEqual(['bilibili-video-plan']);
-    expect(snapshot.roles.every(role => role.skillIds.length === 1 && role.skillIds.every(id => id === 'skill-review-gate'))).toBe(true);
+    expect(snapshot.roles.slice(0, 4).every(role => role.skillIds.length === 1 && role.skillIds.every(id => id === 'skill-review-gate'))).toBe(true);
     expect(snapshot).not.toHaveProperty('channels');
     expect(snapshot).not.toHaveProperty('settings');
     expect(snapshot.creations).toEqual([]);
@@ -91,8 +92,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(saved).not.toHaveProperty('version');
     expect(saved).not.toHaveProperty('memories');
     expect(saved).not.toHaveProperty('settings');
-    expect(saved.roles).toHaveLength(4);
-    expect(saved.skills).toHaveLength(7);
+    expect(saved.roles).toHaveLength(5);
+    expect(saved.skills).toHaveLength(8);
     expect(saved).not.toHaveProperty('channels');
     expect(saved.roles.every((role: any) => role.model?.provider === 'test')).toBe(true);
     expect(saved.creations).toEqual([]);
@@ -159,7 +160,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     const snapshot = await defaultEngine.snapshot();
     expect(snapshot).not.toHaveProperty('version');
     expect(snapshot).not.toHaveProperty('memories');
-    expect(snapshot.roles.every(role => role.model === null)).toBe(true);
+    expect(snapshot.roles.slice(0, 4).every(role => role.model === null)).toBe(true);
+    expect(snapshot.roles[4].model?.model).toBe('deepseek-v4-1-flash-261214');
     expect(snapshot).not.toHaveProperty('settings');
   });
 
@@ -186,8 +188,8 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     await writeFile(legacyFile, JSON.stringify(legacy), 'utf8');
 
     const snapshot = await new StudioEngine({ rootDir: root }).snapshot();
-    expect(snapshot.roles.map(role => role.id)).toEqual(['role-llm-research', 'role-cloud-native', 'role-ai-product', 'role-software-architecture']);
-    expect(snapshot.skills).toHaveLength(7);
+    expect(snapshot.roles.map(role => role.id)).toEqual(['role-llm-research', 'role-cloud-native', 'role-ai-product', 'role-software-architecture', 'role_116735304fb1']);
+    expect(snapshot.skills).toHaveLength(8);
     expect(snapshot).not.toHaveProperty('channels');
     expect(snapshot.creations).toEqual([]);
     expect(snapshot).not.toHaveProperty('version');
@@ -199,7 +201,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     expect(existsSync(path.join(root, 'studio.db'))).toBe(true);
     const stored = readStudioDb(root);
     expect(stored.creations).toEqual([]);
-    expect(stored.roles).toHaveLength(4);
+    expect(stored.roles).toHaveLength(5);
     const legacyAfter = JSON.parse(await readFile(legacyFile, 'utf8'));
     expect(legacyAfter.creations[0].id).toBe('legacy-creation');
 
@@ -207,7 +209,7 @@ describe('StudioEngine terminal SQLite seed and persistence', () => {
     await writeFile(path.join(malformedRoot, 'studio.json'), '{bad json', 'utf8');
     const malformed = await new StudioEngine({ rootDir: malformedRoot }).snapshot();
     expect(malformed.creations).toEqual([]);
-    expect(malformed.roles).toHaveLength(4);
+    expect(malformed.roles).toHaveLength(5);
   });
 
   it('reports corrupt database files and unopenable database paths with CORRUPT_STATE', async () => {

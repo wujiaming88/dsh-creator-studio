@@ -157,15 +157,20 @@ describe('runtime execution catalog', () => {
 });
 
 describe('role execution binding', () => {
-  it('seeds every role on the DSH environment with the environment default Agent', async () => {
+  it('seeds domain roles with the environment default Agent and the built-in Agent Harness role with standard', async () => {
     const engine = new StudioEngine({
       rootDir: await tempDir(),
       execution: deterministicExecutionBridge(),
       makeId,
     });
     const snapshot = await engine.snapshot();
-    expect(snapshot.roles).toHaveLength(4);
-    expect(snapshot.roles.every(role => role.execution.environmentId === 'dsh' && role.execution.agentId === null)).toBe(true);
+    expect(snapshot.roles).toHaveLength(5);
+    expect(snapshot.roles.slice(0, 4).every(role => role.execution.environmentId === 'dsh' && role.execution.agentId === null)).toBe(true);
+    expect(snapshot.roles[4]).toMatchObject({
+      id: 'role_116735304fb1',
+      name: 'Agent Harness研究员',
+      execution: { environmentId: 'dsh', agentId: 'standard' },
+    });
   });
 
   it('saves environment and Agent on roles, defaults new roles, and rejects invalid environments', async () => {

@@ -63,13 +63,13 @@ describe('local Creator Studio HTTP handler', () => {
       const snapshot = await prefixed.json() as any;
       expect(snapshot).not.toHaveProperty('version');
       expect(snapshot).not.toHaveProperty('memories');
-      expect(snapshot.roles).toHaveLength(4);
+      expect(snapshot.roles).toHaveLength(5);
 
       const suffix = await fetch(`${base}/snapshot`);
       expect(suffix.status).toBe(200);
       const suffixBody = await suffix.json() as any;
       expect(suffixBody).not.toHaveProperty('version');
-      expect(suffixBody.roles).toHaveLength(4);
+      expect(suffixBody.roles).toHaveLength(5);
 
       const root = await fetch(`${base}${STUDIO_API_PREFIX}`);
       expect(root.status).toBe(404);

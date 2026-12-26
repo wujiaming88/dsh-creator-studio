@@ -87,7 +87,9 @@ describe('unified Bot conversation prompt', () => {
     for (const slug of ['video-generation', 'audio-generation', '3d-generation']) expect(prompt).not.toContain(slug);
     expect(prompt).toContain('不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板');
     expect(prompt).not.toContain('doubao-seedream-5-5-261028');
-    const plain = buildBotConversationSystemPrompt({ role: builtinRoles(now)[0], skills: builtinSkills(now), nativeSkills: true });
+    // xhs-deep-read is a method Skill whose own description mentions the image-generation Skill by slug.
+    const nonGeneration = builtinSkills(now).filter(skill => skill.slug !== 'xhs-deep-read');
+    const plain = buildBotConversationSystemPrompt({ role: builtinRoles(now)[0], skills: nonGeneration, nativeSkills: true });
     expect(plain).not.toContain('生成类 Skill 的使用方式');
     expect(plain).not.toContain('image-generation');
   });

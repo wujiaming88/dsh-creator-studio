@@ -127,7 +127,7 @@ components:
 >
 > **没有**旧主 Bot 模型位 / 主 Bot 对话、没有「工作台」Drawer、没有主 Bot 授权卡 / 审批卡 / 任务 job、没有平台页或平台选择器。旧版设计段落只在本文末尾的「历史记录（≤v0.18）」里作为存档，已不再指导实现。
 >
-> **v0.19.0 已于 2026-12-26 完成真实窗口验收并发布。** 当前视觉证据是 [v0190-manifest.json](docs/screenshots/v0190-manifest.json) 的 9 张 2193×1557 PNG（官方包 5 张 + 同提交候选包 4 张）；逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。旧 v0.18.1 及更早截图与 manifest 是历史记录，不能当作 v0.19.0 的验收证据。
+> **v0.19.0 已于 2026-12-26 完成真实窗口验收并发布。** 当前视觉证据是 [v0190-manifest.json](docs/screenshots/v0190-manifest.json) 的 9 张 2193×1557 PNG（官方包 4 张 + 同提交候选包 5 张）；逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。旧 v0.18.1 及更早截图与 manifest 是历史记录，不能当作 v0.19.0 的验收证据。
 
 ## 01 / Visual Theme & Atmosphere
 

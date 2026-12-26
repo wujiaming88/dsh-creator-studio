@@ -44,13 +44,13 @@ describe('Agent Skills folder validation', () => {
       expect(prepared.description.length).toBeLessThanOrEqual(1024);
       expect(prepared.files).toEqual(normalizeSkillFiles(skill.draftFiles));
       const stable = skill.versions.find(version => version.version === skill.stableVersion)!;
-      expect(skillFilesEqual(stable.files, skill.draftFiles)).toBe(skill.id !== 'skill-source-check' && skill.id !== 'skill-xhs-voice');
+      expect(skillFilesEqual(stable.files, skill.draftFiles)).toBe(true);
     }
-    const source = builtinSkills('2026-01-01T00:00:00.000Z')[0];
-    expect(source.draftFiles.map(file => file.path)).toEqual(['SKILL.md', 'references/source-card-template.md']);
-    expect(skillMdOf(source.draftFiles)).toContain('[references/source-card-template.md](references/source-card-template.md)');
-    expect(skillMdOf(source.stableVersion === 1 ? source.versions[0].files : [])).not.toContain('链接要保留原始标题');
-    expect(skillFilesKey(source.draftFiles)).not.toBe(skillFilesKey(source.versions[0].files));
+    const first = builtinSkills('2026-01-01T00:00:00.000Z')[0];
+    expect(first.slug).toBe('bilibili-video-plan');
+    expect(first.draftFiles.map(file => file.path)).toEqual(['SKILL.md']);
+    expect(skillMdOf(first.draftFiles)).toContain('B 站视频策划');
+    expect(skillFilesKey(first.draftFiles)).toBe(skillFilesKey(first.versions[0].files));
     expect(skillFilesKey([])).toBe('[]');
     expect(skillMdOf([])).toBe('');
   });

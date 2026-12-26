@@ -20,8 +20,9 @@ import { AgentSessionError, type AgentSessionBridge } from './agent-session';
 import { isImageMediaType, type AttachmentBridge } from './attachments';
 import { unavailableExecutionCatalog, type ExecutionBridge } from './execution';
 import type { LlmBridge } from './llm';
-import { createSeedData } from './seed';
+import { builtinAgentHarnessRole, createSeedData } from './seed';
 import { builtinGenerationSkills } from './generation-skills';
+import { builtinXhsDeepReadSkill } from './xhs-deep-read';
 import { builtinXhsPublishGuardSkill } from './xhs-publish-guard';
 import {
   prepareSkillFolder,
@@ -214,7 +215,9 @@ export class StudioEngine {
       try {
         const changedGeneration = this.ensureGenerationSkills(stored);
         const changedXhs = this.ensureXhsPublishGuardSkill(stored);
-        if (changedGeneration || changedXhs) await this.persist(stored);
+        const changedDeepRead = this.ensureXhsDeepReadSkill(stored);
+        const changedHarness = this.ensureAgentHarnessRole(stored);
+        if (changedGeneration || changedXhs || changedDeepRead || changedHarness) await this.persist(stored);
       } catch (error) {
         throw new StudioError(`本地数据库无法保存：${(error as Error).message}`, 'IO_ERROR');
       }
@@ -844,6 +847,26 @@ export class StudioEngine {
     const builtin = builtinXhsPublishGuardSkill(this.now());
     if (data.skills.some(skill => skill.id === builtin.id || skill.slug === builtin.slug)) return false;
     data.skills.push(builtin);
+    return true;
+  }
+
+  /**
+   * v0.21.0 adds the xhs-deep-read writing Skill and the Agent Harness
+   * researcher Bot to existing v5 databases. Same-id / same-slug Skills and
+   * same-id / same-name Bots are left untouched, so user edits keep priority.
+   */
+  private ensureXhsDeepReadSkill(data: StudioData): boolean {
+    const builtin = builtinXhsDeepReadSkill(this.now());
+    if (data.skills.some(skill => skill.id === builtin.id || skill.slug === builtin.slug)) return false;
+    data.skills.push(builtin);
+    return true;
+  }
+
+  private ensureAgentHarnessRole(data: StudioData): boolean {
+    const builtin = builtinAgentHarnessRole(this.now());
+    if (data.roles.some(role => role.id === builtin.id || role.name.trim() === builtin.name)) return false;
+    if (!builtin.skillIds.every(id => data.skills.some(skill => skill.id === id))) return false;
+    data.roles.push(builtin);
     return true;
   }
 

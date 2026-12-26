@@ -37,24 +37,25 @@ describe('unified Bot conversation prompt', () => {
   it('uses a native Skill catalog and loading instruction, not full Skill text', () => {
     const role = builtinRoles(now)[0];
     const all = builtinSkills(now);
-    const skills = [all[0], all.find(skill => skill.slug === 'xiaohongshu-note-format')!];
+    const skills = [all[0], all[1]];
     const prompt = buildBotConversationSystemPrompt({ role, skills, nativeSkills: true });
     expect(prompt).toContain('## 已绑定的 Skill（DSH 原生）');
-    expect(prompt).toContain('`source-check`（来源核查）');
+    expect(prompt).toContain('`bilibili-video-plan`（B 站视频策划）');
+    expect(prompt).toContain('`review-redlines`（审稿红线）');
     expect(prompt).toContain('调用 DSH 的 `skill` 工具');
     expect(prompt).not.toContain('## 已绑定的 Skill（stable）');
     expect(prompt).not.toContain('#### SKILL.md');
-    expect(prompt).not.toContain('一条事实对应至少一个来源卡');
+    expect(prompt).not.toContain('核心判断缺失，或通篇只有信息堆叠');
   });
 
   it('inlines stable Skill folders for presets without the native skill tool', () => {
     const role = builtinRoles(now)[0];
     const all = builtinSkills(now);
-    const skills = [all[0], all.find(skill => skill.slug === 'xiaohongshu-voice')!];
+    const skills = [all[0], all[1]];
     const prompt = buildBotConversationSystemPrompt({ role, skills, nativeSkills: false });
     expect(prompt).toContain('## 已绑定的 Skill（stable）');
-    expect(prompt).toContain('### 来源核查');
-    expect(prompt).toContain('### 小红书语感');
+    expect(prompt).toContain('### B 站视频策划');
+    expect(prompt).toContain('### 审稿红线');
     expect(prompt).toContain('先阅读上面已绑定 Skill 的内容');
     expect(prompt).not.toContain('## 已绑定的 Skill（DSH 原生）');
   });
@@ -65,11 +66,11 @@ describe('unified Bot conversation prompt', () => {
     const missing = {
       ...builtinSkills(now)[0],
       stableVersion: 999,
-      draftFiles: makeSkillFolder('source-check', '用于测试；在测试场景使用。', '# 草稿正文\n\n草稿正文。'),
+      draftFiles: makeSkillFolder('bilibili-video-plan', '用于测试；在测试场景使用。', '# 草稿正文\n\n草稿正文。'),
     };
     const prompt = buildBotConversationSystemPrompt({ role, skills: [missing], nativeSkills: false });
     expect(prompt).toContain('## Bot：大模型研究');
-    expect(prompt).toContain('### 来源核查\n（这个 Skill 当前没有正文。）');
+    expect(prompt).toContain('### B 站视频策划\n（这个 Skill 当前没有正文。）');
     expect(buildBotConversationSystemPrompt({ role: base, skills: [], nativeSkills: true }))
       .toContain('## 已绑定的 Skill（DSH 原生）\n（本次没有绑定 Skill。）');
     const noDescription = buildBotConversationSystemPrompt({ role: { ...base, description: '', instructions: '你是协作 Bot。' }, skills: [] });
@@ -86,7 +87,9 @@ describe('unified Bot conversation prompt', () => {
     for (const slug of ['video-generation', 'audio-generation', '3d-generation']) expect(prompt).not.toContain(slug);
     expect(prompt).toContain('不要在任务书里展开模型 ID、API 字段、调用步骤或长提示词模板');
     expect(prompt).not.toContain('doubao-seedream-5-5-261028');
-    const plain = buildBotConversationSystemPrompt({ role: builtinRoles(now)[0], skills: builtinSkills(now), nativeSkills: true });
+    // xhs-deep-read is a method Skill whose own description mentions the image-generation Skill by slug.
+    const nonGeneration = builtinSkills(now).filter(skill => skill.slug !== 'xhs-deep-read');
+    const plain = buildBotConversationSystemPrompt({ role: builtinRoles(now)[0], skills: nonGeneration, nativeSkills: true });
     expect(plain).not.toContain('生成类 Skill 的使用方式');
     expect(plain).not.toContain('image-generation');
   });
@@ -122,24 +125,24 @@ describe('Skill authoring prompts', () => {
     expect(newSystem).toContain('必须等于 Skill 文件夹名（slug）');
     expect(newSystem).toContain('description');
     expect(newSystem).toContain('每次保存都要包含完整的文件夹');
-    const skill = builtinSkills(now)[0];
+    const skill = builtinSkills(now).find(candidate => candidate.slug === 'review-redlines')!;
     const existing = buildSkillAuthoringPrompt({ skill });
     expect(existing).toContain(`我想继续迭代 Skill「${skill.name}」`);
     expect(existing).toContain(`文件夹 ${skill.slug}/`);
     expect(existing).toContain(skill.description);
     expect(existing).toContain('当前 stable：');
-    expect(existing).toContain('references/source-card-template.md');
-    expect(existing).toContain('name: source-check');
+    expect(existing).toContain('references/red-lines.md');
+    expect(existing).toContain('name: review-redlines');
     expect(buildSkillAuthoringSystemPrompt(skill)).toContain(`id: ${skill.id}`);
     expect(buildSkillAuthoringSystemPrompt(skill)).toContain(`slug: ${skill.slug}`);
     const noStable = buildSkillAuthoringPrompt({
       skill: {
         ...skill,
         stableVersion: 999,
-        draftFiles: makeSkillFolder('source-check', '新说明；在测试时使用。', '# 新草稿\n\n新草稿内容。'),
+        draftFiles: makeSkillFolder('review-redlines', '新说明；在测试时使用。', '# 新草稿\n\n新草稿内容。'),
       },
     });
-    expect(noStable).toContain('当前草稿：\nSkill 文件夹 source-check/');
+    expect(noStable).toContain('当前草稿：\nSkill 文件夹 review-redlines/');
     expect(noStable).toContain('# 新草稿\n\n新草稿内容。');
     expect(noStable).toContain('（当前没有 stable 内容。）');
   });

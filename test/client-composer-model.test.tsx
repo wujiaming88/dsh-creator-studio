@@ -80,7 +80,7 @@ describe('CreatePage composer · conversation model picker and Skill summary', (
     expect(screen.getByText('模型')).toBeTruthy();
     expect(screen.getByText('Skill')).toBeTruthy();
     const skills = [...view.container.querySelectorAll('.cs-composerSkill')].map(node => node.textContent);
-    expect(skills).toEqual(['来源核查', '母稿结构', '小红书语感', '审稿红线', '封面简报', '视频分镜']);
+    expect(skills).toEqual(['审稿红线']);
     expect(screen.queryByText('未绑定 Skill')).toBeNull();
   });
 

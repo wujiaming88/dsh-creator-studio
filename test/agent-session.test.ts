@@ -396,13 +396,13 @@ describe('DSH direct Bot conversation launches', () => {
     expect(h.sections[0].text).toContain(`## Bot：${role.name}`);
     expect(h.sections[0].text).toContain('## 已绑定的 Skill（DSH 原生）');
     expect(h.sections[0].text).toContain('调用 DSH 的 `skill` 工具');
-    expect(h.sections[0].text).not.toContain('一条事实对应至少一个来源卡');
+    expect(h.sections[0].text).not.toContain('核心判断缺失，或通篇只有信息堆叠');
     expect(h.followups[0].content).toEqual([{ type: 'text', text: '我想写云原生稳定性。\n第二行' }]);
     expect(h.titles[0].title.startsWith(`${role.name} · `)).toBe(true);
     const cwd = h.created[0].options.meta.cwd;
-    expect(await readFile(path.join(cwd, '.dsh', 'skills', 'source-check', 'SKILL.md'), 'utf8')).toContain('来源核查');
+    expect(await readFile(path.join(cwd, '.dsh', 'skills', 'review-redlines', 'SKILL.md'), 'utf8')).toContain('审稿红线');
     expect(JSON.parse(await readFile(path.join(cwd, '.creator-studio', 'skills.json'), 'utf8'))).toMatchObject({
-      version: 1, slugs: expect.arrayContaining(['source-check']),
+      version: 1, slugs: expect.arrayContaining(['review-redlines']),
     });
   });
 
@@ -412,8 +412,8 @@ describe('DSH direct Bot conversation launches', () => {
     const launched = await createDshAgentSessionBridge(h.services, { rootDir: dir })!.launchConversation(conversationCall());
     expect(launched.resumed).toBe(false);
     expect(h.sections[0].text).toContain('## 已绑定的 Skill（stable）');
-    expect(h.sections[0].text).toContain('### 来源核查');
-    expect(h.sections[0].text).toContain('一条事实对应至少一个来源卡');
+    expect(h.sections[0].text).toContain('### 审稿红线');
+    expect(h.sections[0].text).toContain('核心判断缺失，或通篇只有信息堆叠');
     expect(h.sections[0].text).not.toContain('## 已绑定的 Skill（DSH 原生）');
     const cwd = h.created[0].options.meta.cwd;
     await expect(access(path.join(cwd, '.dsh', 'skills'))).rejects.toThrow();

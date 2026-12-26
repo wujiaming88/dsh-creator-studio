@@ -238,10 +238,7 @@ describe('execution completion tool', () => {
     const { creationId, sessionId } = await startExecution(f);
     const file = path.join(f.dir, 'briefs', `${creationId}.md`);
     expect(await readFile(file, 'utf8')).toBe('# 任务书标题\n\n任务书正文\n');
-    const boundSkillIds = [
-      'skill-source-check', 'skill-editorial-angle', 'skill-xhs-voice',
-      'skill-review-gate', 'skill-cover-brief', 'skill-video-outline',
-    ];
+    const boundSkillIds = ['skill-review-gate'];
     expect(sessionId).toBeTruthy();
     const launch = f.sessions.conversationLaunches[0];
     expect(launch.skills.map(skill => skill.id)).toEqual(boundSkillIds);

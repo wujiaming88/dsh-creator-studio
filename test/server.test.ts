@@ -7,6 +7,7 @@ import { createStudioHandler, createStudioRoute, STUDIO_API_PREFIX } from '../sr
 import { StudioEngine, StudioError } from '../src/host/studio';
 import { STUDIO_API_PREFIX as CONSTANT_PREFIX } from '../src/shared/constants';
 import { makeStudioFixture, type StudioFixture } from './support';
+import { makeSkillFolder } from '../src/host/skill-folder';
 
 const fixtures: StudioFixture[] = [];
 afterEach(async () => {
@@ -62,13 +63,13 @@ describe('local Creator Studio HTTP handler', () => {
       const snapshot = await prefixed.json() as any;
       expect(snapshot).not.toHaveProperty('version');
       expect(snapshot).not.toHaveProperty('memories');
-      expect(snapshot.roles).toHaveLength(4);
+      expect(snapshot.roles).toHaveLength(5);
 
       const suffix = await fetch(`${base}/snapshot`);
       expect(suffix.status).toBe(200);
       const suffixBody = await suffix.json() as any;
       expect(suffixBody).not.toHaveProperty('version');
-      expect(suffixBody.roles).toHaveLength(4);
+      expect(suffixBody.roles).toHaveLength(5);
 
       const root = await fetch(`${base}${STUDIO_API_PREFIX}`);
       expect(root.status).toBe(404);
@@ -206,8 +207,13 @@ describe('local Creator Studio HTTP handler', () => {
       expect(notFound.status).toBe(404);
       expect(await notFound.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
 
-      await post(base, { type: 'skill.publish', payload: { skillId: 'skill-source-check', note: '一次' } });
-      const conflict = await post(base, { type: 'skill.publish', payload: { skillId: 'skill-source-check' } });
+      const review = f.base.skills.find(skill => skill.id === 'skill-review-gate')!;
+      await f.engine.dispatch({
+        type: 'skill.agentSave',
+        payload: { skillId: review.id, files: makeSkillFolder('review-redlines', review.description, '# 审稿红线\n\n第二版。') },
+      });
+      await post(base, { type: 'skill.publish', payload: { skillId: 'skill-review-gate', note: '一次' } });
+      const conflict = await post(base, { type: 'skill.publish', payload: { skillId: 'skill-review-gate' } });
       expect(conflict.status).toBe(409);
       expect(await conflict.json()).toMatchObject({ error: { code: 'INVALID_STATE' } });
 

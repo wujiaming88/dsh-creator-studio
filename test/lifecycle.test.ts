@@ -163,7 +163,7 @@ describe('manual Skill upload', () => {
     expect(skill.versions[0].files).toEqual(uploadedFolder);
     expect(skill.draftFiles).toEqual(uploadedFolder);
 
-    await act(f.engine, 'role.save', { roleId: 'role-llm-research', skillIds: ['skill-source-check', uploaded.skillId] });
+    await act(f.engine, 'role.save', { roleId: 'role-llm-research', skillIds: ['skill-review-gate', uploaded.skillId] });
     const started = await act(f.engine, 'conversation.chat', { text: '用上传 Skill 开始创作', botId: 'role-llm-research' });
     expect(started.sessionId).toBeTruthy();
     expect(f.sessions.conversationLaunches[0].skills.some(item => item.id === uploaded.skillId && item.stableVersion === 1)).toBe(true);

@@ -11,7 +11,83 @@ const ui = createClientPlugin(React);
 const C = ui.__components;
 afterEach(cleanup);
 
-function setup(snapshot = uiSnapshot()) {
+/**
+ * The production seed no longer ships the old method Skills. These two local
+ * fixtures keep the component tests focused on pending drafts, reference files
+ * and read-only library states without depending on the current built-in set.
+ */
+function librarySnapshot() {
+  const snapshot = uiSnapshot();
+  const base = snapshot.skills[0];
+  const sourceDescription = '把材料拆成可追溯的来源卡，区分事实、观点与待核实项；在核查事实、整理来源或判断某条主张能否成立时使用。';
+  const sourceStable = [
+    '---',
+    'name: source-check',
+    `description: ${sourceDescription}`,
+    '---',
+    '',
+    '# 来源核查',
+    '',
+    '## 检查顺序',
+    '1. 区分事实、观点和推论。',
+    '2. 一条事实对应至少一个来源卡。',
+    '3. 找不到来源时，明确写「个人判断」。',
+    '',
+    '## 来源卡',
+    '字段模板见 [references/source-card-template.md](references/source-card-template.md)。',
+    '',
+  ].join('\n');
+  const sourceDraft = sourceStable.replace(
+    '3. 找不到来源时，明确写「个人判断」。\n',
+    '3. 找不到来源时，明确写「个人判断」。\n4. 链接要保留原始标题。\n',
+  );
+  const sourceFiles = (body: string) => [
+    { path: 'SKILL.md', content: body },
+    { path: 'references/source-card-template.md', content: '# 来源卡模板\n\n- 待支持的主张：\n- 作者 / 机构：\n- 原始链接或 DOI：\n' },
+  ];
+  const sourceCheck = {
+    ...base,
+    id: 'skill-source-check',
+    slug: 'source-check',
+    name: '来源核查',
+    description: sourceDescription,
+    category: '核实',
+    draftFiles: sourceFiles(sourceDraft),
+    stableVersion: 1,
+    stableHistory: [1],
+    versions: [{ ...base.versions[0], version: 1, files: sourceFiles(sourceStable), note: '初始版本' }],
+  };
+  const editorialBody = [
+    '---',
+    'name: editorial-structure',
+    'description: 用一个核心判断搭出可编辑、可验证的母稿结构；在从零起草结构、梳理论证层次时使用。',
+    '---',
+    '',
+    '# 母稿结构',
+    '',
+    '- 先写一句核心判断。',
+    '- 用三个层次展开：场景、方法、验证。',
+    '',
+  ].join('\n');
+  const editorialFiles = [{ path: 'SKILL.md', content: editorialBody }];
+  const editorial = {
+    ...base,
+    id: 'skill-editorial-angle',
+    slug: 'editorial-structure',
+    name: '母稿结构',
+    description: '用一个核心判断搭出可编辑、可验证的母稿结构；在从零起草结构、梳理论证层次时使用。',
+    category: '写作',
+    draftFiles: editorialFiles,
+    stableVersion: 1,
+    stableHistory: [1],
+    versions: [{ ...base.versions[0], version: 1, files: editorialFiles, note: '初始版本' }],
+  };
+  snapshot.skills = [sourceCheck, editorial, ...snapshot.skills];
+  snapshot.roles[0].skillIds = ['skill-source-check', ...snapshot.roles[0].skillIds];
+  return snapshot;
+}
+
+function setup(snapshot = librarySnapshot()) {
   const runAction = vi.fn();
   const onOpenSession = vi.fn().mockResolvedValue(true);
   render(<C.SkillsPage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} />);
@@ -41,7 +117,7 @@ function compareResult(overrides: any = {}) {
 
 describe('SkillsPage read-only library', () => {
   it('shows Skill details as read-only and switches selected Skill', () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     snapshot.skills[1].description = '';
     setup(snapshot);
     expect(screen.getByRole('heading', { name: 'Skill' })).toBeTruthy();
@@ -91,7 +167,7 @@ describe('SkillsPage read-only library', () => {
   });
 
   it('searches and filters the Skill library with counts and an empty-result escape hatch', () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     setup(snapshot);
     const total = snapshot.skills.length;
     const search = screen.getByRole('searchbox', { name: '搜索 Skill' }) as HTMLInputElement;
@@ -140,7 +216,7 @@ describe('SkillsPage read-only library', () => {
   });
 
   it('drops a category filter after its last Skill disappears', () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     const runAction = vi.fn();
     const onOpenSession = vi.fn().mockResolvedValue(true);
     const { rerender } = render(<C.SkillsPage snapshot={snapshot} runAction={runAction} onOpenSession={onOpenSession} />);
@@ -153,7 +229,7 @@ describe('SkillsPage read-only library', () => {
   });
 
   it('starts a new Skill or an iteration session through the Agent and shows loading state', async () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     const { runAction, onOpenSession } = setup(snapshot);
     const first = deferredAction();
     runAction.mockReturnValueOnce(first.promise);
@@ -180,7 +256,7 @@ describe('SkillsPage read-only library', () => {
   });
 
   it('allows authoring and A/B with DSH defaults, labels that rule and handles empty Skills', async () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     for (const role of snapshot.roles) role.model = null;
     const first = setup(snapshot);
     expect(screen.queryByText('选择文本模型后才能新建或迭代。')).toBeNull();
@@ -194,7 +270,7 @@ describe('SkillsPage read-only library', () => {
     expect(first.runAction).not.toHaveBeenCalled();
 
     cleanup();
-    const empty = uiSnapshot();
+    const empty = librarySnapshot();
     empty.skills = [];
     const second = setup(empty);
     expect(screen.getByText('还没有 Skill')).toBeTruthy();
@@ -204,7 +280,7 @@ describe('SkillsPage read-only library', () => {
   });
 
   it('shows the empty Skill page and allows creating a Skill without a global model', async () => {
-    const empty = uiSnapshot();
+    const empty = librarySnapshot();
     empty.skills = [];
     const { runAction, onOpenSession } = setup(empty);
     expect(screen.getByText('还没有 Skill')).toBeTruthy();
@@ -218,7 +294,7 @@ describe('SkillsPage read-only library', () => {
   });
 
   it('publishes and rolls back through engine actions', async () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     const skill = snapshot.skills[0];
     const v2Files = stableFilesOf(skill).map(file => file.path === 'SKILL.md'
       ? { ...file, content: `${file.content.trimEnd()}\n\n## 第二版\n\n第二版正文。\n` }
@@ -239,7 +315,7 @@ describe('SkillsPage read-only library', () => {
   });
 
   it('confirms deletion of an unbound Skill and handles cancel/failure/success', async () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     for (const role of snapshot.roles) role.skillIds = [];
     const { runAction } = setup(snapshot);
     const remove = screen.getByRole('button', { name: '删除 Skill' }) as HTMLButtonElement;
@@ -264,7 +340,7 @@ describe('SkillsPage read-only library', () => {
 
 describe('SkillCompareModal', () => {
   it('runs A/B with a judge, displays both outputs and the verdict, and re-opens after edits', async () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     const { runAction } = setup(snapshot);
     fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
     expect(screen.getByText('A/B · 来源核查')).toBeTruthy();
@@ -333,7 +409,7 @@ describe('SkillCompareModal', () => {
   });
 
   it('renders a tie verdict without optional summary/reasons and falls back when the draft equals stable', async () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     const baseFiles = stableFilesOf(snapshot.skills[0]);
     const v2Files = baseFiles.map(file => file.path === 'SKILL.md' ? { ...file, content: `${file.content.trimEnd()}\n\n第二版补充。\n` } : { ...file });
     snapshot.skills[0].versions.push({ version: 2, files: v2Files, note: '第二版', createdAt: UI_NOW });
@@ -367,7 +443,7 @@ describe('SkillCompareModal', () => {
   });
 
   it('opens on the A → B file diff, updates with versions, and keeps the run form available', () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     const { runAction } = setup(snapshot);
     fireEvent.click(screen.getByRole('button', { name: /A\/B 调试/ }));
 
@@ -422,7 +498,7 @@ describe('SkillCompareModal', () => {
   });
 
   it('handles empty file snapshots and empty file content in the diff view', () => {
-    const empty = uiSnapshot();
+    const empty = librarySnapshot();
     const emptySkill = empty.skills[0];
     emptySkill.draftFiles = [];
     emptySkill.versions = [
@@ -438,7 +514,7 @@ describe('SkillCompareModal', () => {
     expect(screen.queryByRole('navigation', { name: 'A/B 差异文件列表' })).toBeNull();
 
     cleanup();
-    const blank = uiSnapshot();
+    const blank = librarySnapshot();
     const blankSkill = blank.skills[0];
     blankSkill.draftFiles = [{ path: 'SKILL.md', content: '' }];
     blankSkill.versions = [
@@ -456,7 +532,7 @@ describe('SkillCompareModal', () => {
   });
 
   it('opens the Skill upload modal from the library header with ZIP and folder choices', () => {
-    setup(uiSnapshot());
+    setup(librarySnapshot());
     fireEvent.click(screen.getByRole('button', { name: '上传 Skill' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('ZIP 或文件夹，根目录包含 SKILL.md；校验通过后直接可用。')).toBeTruthy();
@@ -467,7 +543,7 @@ describe('SkillCompareModal', () => {
   });
 
   it('uploads a ZIP, reports inline failures for rejected server results, and shows local ZIP errors', async () => {
-    const snapshot = uiSnapshot();
+    const snapshot = librarySnapshot();
     const skillText = '---\nname: method-zip\ndescription: 从压缩包上传方法。\n---\n\n# 方法\n\n- 一步。\n';
     const runAction = vi.fn().mockResolvedValueOnce({ snapshot, result: { skillId: 'skill-uploaded' } });
     const onClose = vi.fn();
@@ -511,7 +587,7 @@ describe('SkillCompareModal', () => {
   });
 
   it('opens, cancels and completes uploads from both the empty and populated library states', async () => {
-    const empty = uiSnapshot();
+    const empty = librarySnapshot();
     empty.skills = [];
     const emptyView = setup(empty);
     fireEvent.click(screen.getByRole('button', { name: '上传 Skill' }));
@@ -526,7 +602,7 @@ describe('SkillCompareModal', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     cleanup();
-    const populated = setup(uiSnapshot());
+    const populated = setup(librarySnapshot());
     populated.runAction.mockResolvedValueOnce({ snapshot: populated.snapshot, result: { skillId: populated.snapshot.skills[0].id } });
     fireEvent.click(screen.getByRole('button', { name: '上传 Skill' }));
     fireEvent.click(screen.getAllByRole('button', { name: /选择文件夹/ })[0]);

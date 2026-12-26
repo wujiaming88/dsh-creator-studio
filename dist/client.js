@@ -5447,6 +5447,18 @@
         const oneLine = text.replace(/\s+/g, " ").trim();
         return oneLine.length > max2 ? `${oneLine.slice(0, max2)}\u2026` : oneLine;
       }
+      function conversationDisplayTitle(title) {
+        const oneLine = title.replace(/\s+/g, " ").trim();
+        if (!oneLine) return "\u65B0\u5BF9\u8BDD";
+        if (/^https?:\/\//i.test(oneLine)) {
+          try {
+            return `\u94FE\u63A5 \xB7 ${new URL(oneLine).hostname.replace(/^www\./i, "")}`;
+          } catch {
+            return "\u94FE\u63A5\u5BF9\u8BDD";
+          }
+        }
+        return oneLine;
+      }
       function sizeLabel(bytes) {
         if (bytes < 1024) return `${bytes} B`;
         if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
@@ -6034,7 +6046,8 @@
             }
           );
         }
-        function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact }) {
+        function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact, showTitle = true }) {
+          const [deliverablesOpen, setDeliverablesOpen] = useState15(false);
           const title = creation.brief?.title?.trim() || excerpt(creation.idea, 48) || "\u672A\u547D\u540D\u4EFB\u52A1";
           const stage = stageOf(creation);
           const images = (artifacts ?? []).filter((artifact) => artifact.kind === "image");
@@ -6043,131 +6056,137 @@
           const discovered = listed && artifacts.some((artifact) => artifact.source === "discovered");
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Card, { as: "article", className: "cs-taskCard", "aria-label": `\u4EFB\u52A1\uFF1A${title}`, children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskTop", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskIdentity", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(RoleAvatar, { role: { name: creation.roleName } }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskTitleBlock", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-taskTitle", children: title }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskMeta", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: creation.roleName }),
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskDot", "aria-hidden": "true", children: "\xB7" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: relativeTime(creation.updatedAt) })
-                  ] })
-                ] })
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskHeading", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskPanelTitle", children: "\u5F53\u524D\u4EFB\u52A1" }),
+                showTitle ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskTitle", title, children: title }) : null
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Badge, { tone: stage.tone, children: stage.label })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskActions", children: [
-              creation.brief ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                IconButton,
-                {
-                  icon: "book",
-                  iconSize: 15,
-                  onClick: () => onPreviewBrief(creation.id),
-                  label: `\u9884\u89C8\u4EFB\u52A1\u4E66\uFF1A${title}`,
-                  title: "\u9884\u89C8\u4EFB\u52A1\u4E66",
-                  className: "cs-taskPreviewAction"
-                }
-              ) : null,
-              creation.brief && !creation.executedAt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { variant: "primary", size: "sm", icon: "check", iconSize: 14, onClick: () => onReviewBrief(creation.id), children: "\u5BA1\u9605\u5E76\u5F00\u59CB" }) : null
-            ] }),
-            listed ? artifacts.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-deliverables", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-deliverablesHead", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-deliverablesTitle", children: "\u4EA4\u4ED8\u6587\u4EF6" }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-deliverablesCount", children: artifacts.length })
-              ] }),
-              images.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactImages", "aria-label": "\u56FE\u7247\u4EA4\u4ED8\u6587\u4EF6", children: images.map((artifact) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("figure", { className: "cs-artifactImage", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                  "button",
-                  {
-                    type: "button",
-                    className: "cs-artifactThumb",
-                    onClick: () => onPreviewArtifact(creation.id, artifact.path),
-                    "aria-label": `\u9884\u89C8\u56FE\u7247 ${artifact.name}`,
-                    title: artifact.path,
-                    children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("img", { src: artifactUrl(creation.id, artifact.path), alt: "", loading: "lazy" })
-                  }
-                ),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("figcaption", { className: "cs-artifactImageMeta", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactImageName", title: artifact.path, children: artifact.name }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                    "a",
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskControls", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Badge, { tone: stage.tone, children: stage.label }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskActions", children: [
+                  creation.brief ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                    Button,
                     {
-                      className: "cs-linkBtn cs-artifactDownload",
-                      href: artifactUrl(creation.id, artifact.path, true),
-                      download: artifact.name,
-                      "aria-label": `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
-                      title: `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
-                      children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "download", size: 15 })
-                    }
-                  )
-                ] })
-              ] }, artifact.path)) }) : null,
-              files.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { className: "cs-artifactFiles", "aria-label": "\u6587\u6863\u4EA4\u4ED8\u6587\u4EF6", children: files.map((artifact) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("li", { className: "cs-artifactFile", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactFileIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: artifact.kind === "markdown" ? "book" : "file", size: 17 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileText", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactFileName", title: artifact.path, children: artifact.name }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileMeta", children: [
-                    artifact.path,
-                    " \xB7 ",
-                    sizeLabel(artifact.bytes)
-                  ] })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileActions", children: [
-                  artifact.kind !== "other" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                    IconButton,
-                    {
-                      icon: "eye",
-                      iconSize: 16,
-                      onClick: () => onPreviewArtifact(creation.id, artifact.path),
-                      label: `\u9884\u89C8 ${artifact.name}`,
-                      className: "cs-artifactAction"
+                      size: "sm",
+                      variant: "quiet",
+                      icon: "book",
+                      iconSize: 15,
+                      onClick: () => onPreviewBrief(creation.id),
+                      "aria-label": `\u9884\u89C8\u4EFB\u52A1\u4E66\uFF1A${title}`,
+                      title: "\u9884\u89C8\u4EFB\u52A1\u4E66",
+                      children: "\u4EFB\u52A1\u4E66"
                     }
                   ) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                    "a",
-                    {
-                      className: "cs-linkBtn cs-artifactDownload",
-                      href: artifactUrl(creation.id, artifact.path, true),
-                      download: artifact.name,
-                      "aria-label": `\u4E0B\u8F7D ${artifact.name}`,
-                      title: `\u4E0B\u8F7D ${artifact.name}`,
-                      children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "download", size: 15 })
-                    }
-                  )
+                  creation.brief && !creation.executedAt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { variant: "primary", size: "sm", icon: "check", iconSize: 14, onClick: () => onReviewBrief(creation.id), children: "\u5BA1\u9605\u5E76\u5F00\u59CB" }) : null
                 ] })
-              ] }, artifact.path)) }) : null,
-              discovered ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                "div",
+              ] })
+            ] }),
+            listed ? artifacts.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-deliverables", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                "button",
                 {
-                  className: "cs-artifactSource",
-                  role: "img",
-                  "aria-label": "\u4ECE\u5BF9\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6",
-                  title: "\u4ECE\u5BF9\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6",
-                  children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "info", size: 13 })
+                  type: "button",
+                  className: "cs-deliverablesToggle",
+                  "aria-expanded": deliverablesOpen,
+                  onClick: () => setDeliverablesOpen((open) => !open),
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-deliverablesSummary", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-deliverablesTitle", children: "\u4EA4\u4ED8\u6587\u4EF6" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-deliverablesCount", children: artifacts.length })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: `cs-deliverablesChevron${deliverablesOpen ? " cs-deliverablesChevron--open" : ""}`, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "chevronDown", size: 14 }) })
+                  ]
                 }
-              ) : null
+              ),
+              deliverablesOpen ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-deliverablesBody", children: [
+                images.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactImages", "aria-label": "\u56FE\u7247\u4EA4\u4ED8\u6587\u4EF6", children: images.map((artifact) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("figure", { className: "cs-artifactImage", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "cs-artifactThumb",
+                      onClick: () => onPreviewArtifact(creation.id, artifact.path),
+                      "aria-label": `\u9884\u89C8\u56FE\u7247 ${artifact.name}`,
+                      title: artifact.path,
+                      children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("img", { src: artifactUrl(creation.id, artifact.path), alt: "", loading: "lazy" })
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("figcaption", { className: "cs-artifactImageMeta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactImageName", title: artifact.path, children: artifact.name }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                      "a",
+                      {
+                        className: "cs-linkBtn cs-artifactDownload",
+                        href: artifactUrl(creation.id, artifact.path, true),
+                        download: artifact.name,
+                        "aria-label": `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
+                        title: `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
+                        children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "download", size: 15 })
+                      }
+                    )
+                  ] })
+                ] }, artifact.path)) }) : null,
+                files.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { className: "cs-artifactFiles", "aria-label": "\u6587\u6863\u4EA4\u4ED8\u6587\u4EF6", children: files.map((artifact) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("li", { className: "cs-artifactFile", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactFileIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: artifact.kind === "markdown" ? "book" : "file", size: 17 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileText", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactFileName", title: artifact.path, children: artifact.name }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileMeta", children: [
+                      artifact.path,
+                      " \xB7 ",
+                      sizeLabel(artifact.bytes)
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileActions", children: [
+                    artifact.kind !== "other" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                      IconButton,
+                      {
+                        icon: "eye",
+                        iconSize: 16,
+                        onClick: () => onPreviewArtifact(creation.id, artifact.path),
+                        label: `\u9884\u89C8 ${artifact.name}`,
+                        className: "cs-artifactAction"
+                      }
+                    ) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                      "a",
+                      {
+                        className: "cs-linkBtn cs-artifactDownload",
+                        href: artifactUrl(creation.id, artifact.path, true),
+                        download: artifact.name,
+                        "aria-label": `\u4E0B\u8F7D ${artifact.name}`,
+                        title: `\u4E0B\u8F7D ${artifact.name}`,
+                        children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "download", size: 15 })
+                      }
+                    )
+                  ] })
+                ] }, artifact.path)) }) : null,
+                discovered ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                  "div",
+                  {
+                    className: "cs-artifactSource",
+                    role: "img",
+                    "aria-label": "\u4ECE\u5BF9\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6",
+                    title: "\u4ECE\u5BF9\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6",
+                    children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "info", size: 13 })
+                  }
+                ) : null
+              ] }) : null
             ] }) : creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactEmpty", children: "\u8FD9\u6B21\u4EFB\u52A1\u6CA1\u6709\u767B\u8BB0\u53EF\u9884\u89C8\u6216\u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\u3002" }) : null : creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactEmpty", children: "\u4EA4\u4ED8\u6587\u4EF6\u6E05\u5355\u6682\u65F6\u4E0D\u53EF\u7528\uFF1B\u53EF\u5728 DSH \u4E2D\u6253\u5F00\u539F\u59CB\u4F1A\u8BDD\u67E5\u770B\u3002" }) : null
           ] });
         }
-        function ConversationTaskPanel({ tasks, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact }) {
+        function ConversationTaskPanel({ tasks, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact, showTitle = true }) {
           if (!tasks.length) return null;
-          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: "cs-taskPanel", "aria-label": "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-taskPanelHead", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskPanelHeading", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskPanelIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "flow", size: 15 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskPanelTitle", children: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8" })
-            ] }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-taskList", children: tasks.map((creation) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-              ConversationTaskCard,
-              {
-                creation,
-                artifacts: artifacts?.[creation.id],
-                onPreviewBrief,
-                onReviewBrief,
-                onPreviewArtifact
-              },
-              creation.id
-            )) })
-          ] });
+          return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("section", { className: "cs-taskPanel", "aria-label": "\u5F53\u524D\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-taskList", children: tasks.map((creation) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            ConversationTaskCard,
+            {
+              creation,
+              artifacts: artifacts?.[creation.id],
+              onPreviewBrief,
+              onReviewBrief,
+              onPreviewArtifact,
+              showTitle
+            },
+            creation.id
+          )) }) });
         }
         function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot }) {
           const roles = snapshot.roles;
@@ -6181,6 +6200,9 @@
           const activeCreation = activeConversation ? creations.find((item) => item.conversationId === activeConversation.id) ?? null : null;
           const activeRole = activeConversation?.botId ? roles.find((role) => role.id === activeConversation.botId) ?? null : null;
           const activeSkills = activeRole ? activeRole.skillIds.map((skillId) => skills.find((skill) => skill.id === skillId)).filter(Boolean) : [];
+          const activeBriefTitle = activeCreation?.brief?.title?.trim() || "";
+          const pageTitle = activeConversation ? activeConversation.titleEdited ? activeConversation.title.trim() || activeBriefTitle || "\u65B0\u5BF9\u8BDD" : activeBriefTitle || conversationDisplayTitle(activeConversation.title) : "\u521B\u4F5C";
+          const taskTitleInHeader = Boolean(activeBriefTitle && pageTitle === activeBriefTitle);
           const activeConversations = conversations.filter((item) => !item.archivedAt);
           const archivedConversations = conversations.filter((item) => Boolean(item.archivedAt));
           const chat = useConversation(chatAccess, activeConversation?.sessionId ?? "");
@@ -6423,9 +6445,59 @@
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-page cs-createPage", children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("header", { className: "cs-createTop", children: [
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-createHeading", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h1", { className: "cs-createTitle", children: "\u521B\u4F5C" }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-createScope", children: activeRole?.name ?? "\u9009\u62E9 Bot" }),
-                activeConversation ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-conversationCurrentTitle", title: `\u5F53\u524D\u5BF9\u8BDD\uFF1A${activeConversation.title}`, children: activeConversation.title }) : null
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-createTitleRow", children: [
+                  activeConversation ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-createEyebrow", children: "\u521B\u4F5C" }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h1", { className: "cs-createTitle", title: activeConversation ? `\u5F53\u524D\u5BF9\u8BDD\uFF1A${pageTitle}` : void 0, children: pageTitle })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-createContext", "aria-label": "\u5F53\u524D Bot \u4E0A\u4E0B\u6587", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("label", { className: "cs-botPicker", title: botSelectTitle, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-botPickerLabel", children: "Bot" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                      Select,
+                      {
+                        className: `cs-botSelect${activeRole ? "" : " cs-botSelect--missing"}`,
+                        "aria-label": "\u9009\u62E9 Bot",
+                        value: activeConversation?.botId ?? "",
+                        onChange: (event) => {
+                          void chooseBot(event.target.value);
+                        },
+                        disabled: composerLocked || conversationLocked,
+                        title: botSelectTitle,
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "", children: "\u9009\u62E9 Bot" }),
+                          roles.map((role) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: role.id, children: role.name }, role.id))
+                        ]
+                      }
+                    )
+                  ] }),
+                  activeConversation && activeRole ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-contextGroup", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-contextLabel", children: "\u6A21\u578B" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        ConversationModelPicker,
+                        {
+                          conversation: activeConversation,
+                          role: activeRole,
+                          runAction,
+                          busy: composerLocked
+                        }
+                      )
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-contextGroup cs-contextSkills", "aria-label": "Bot \u7ED1\u5B9A\u7684 Skill", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-contextLabel", children: "Skill" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("details", { className: "cs-contextSkillDetails", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("summary", { className: "cs-contextSkillSummary", "aria-label": `\u67E5\u770B\u5DF2\u7ED1\u5B9A Skill\uFF1A${activeSkills.length} \u4E2A`, children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-contextSkillCount", children: activeSkills.length ? `${activeSkills.length} \u4E2A` : "\u672A\u7ED1\u5B9A" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-contextSkillChevron", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "chevronDown", size: 12 }) })
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-contextSkillPanel", children: activeSkills.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { className: "cs-contextSkillList", "aria-label": "\u5DF2\u7ED1\u5B9A\u7684 Skill \u5217\u8868", children: activeSkills.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("li", { className: "cs-contextSkillItem", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-composerSkill", title: skill.description, children: skill.name }),
+                          skill.description ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-contextSkillDesc", children: skill.description }) : null
+                        ] }, skill.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-composerSkillEmpty", children: "\u672A\u7ED1\u5B9A Skill" }) })
+                      ] })
+                    ] })
+                  ] }) : null
+                ] })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-createTopActions", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
@@ -6498,24 +6570,24 @@
                       }
                     ) : null,
                     chat.phase === "ready" && chat.hasMore ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-mainChatOlder", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { variant: "quiet", size: "sm", loading: chat.loadingOlder, loadingLabel: "\u52A0\u8F7D\u4E2D\u2026", onClick: chat.loadOlder, children: "\u52A0\u8F7D\u66F4\u65E9\u6D88\u606F" }) }) : null,
-                    chat.messages.map((message) => {
-                      const author = message.role === "assistant" ? activeName : "\u4F60";
+                    chat.messages.map((message, index) => {
+                      const continued = message.role === "assistant" && index > 0 && chat.messages[index - 1]?.role === "assistant";
                       return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
                         "article",
                         {
-                          className: `cs-chatMsg cs-chatMsg--${message.role}`,
+                          className: `cs-chatMsg cs-chatMsg--${message.role}${continued ? " cs-chatMsg--continued" : ""}`,
                           "aria-label": message.role === "user" ? "\u4F60\u7684\u6D88\u606F" : `${activeName} \u7684\u56DE\u590D`,
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-chatMeta", children: [
-                              message.role === "assistant" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-chatAvatar", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "sparkle", size: 13 }) }) : null,
-                              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-chatAuthor", children: author })
-                            ] }),
+                            message.role === "assistant" && !continued ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-chatMeta", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-chatAvatar", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "sparkle", size: 13 }) }),
+                              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-chatAuthor", children: activeName })
+                            ] }) : null,
                             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-chatBubble", children: [
                               /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Markdown, { text: message.text, className: "cs-chatText" }),
-                              message.attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-chatFiles", "aria-label": "\u6D88\u606F\u4E2D\u7684\u9644\u4EF6", children: message.attachments.map((attachment, index) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-briefFile", children: [
+                              message.attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-chatFiles", "aria-label": "\u6D88\u606F\u4E2D\u7684\u9644\u4EF6", children: message.attachments.map((attachment, index2) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-briefFile", children: [
                                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: attachment.kind === "image" ? "image" : "file", size: 13 }),
                                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: attachment.name })
-                              ] }, `${message.key}-${index}`)) }) : null
+                              ] }, `${message.key}-${index2}`)) }) : null
                             ] })
                           ]
                         },
@@ -6524,24 +6596,23 @@
                     }),
                     chat.running ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-mainChatState", role: "status", "aria-live": "polite", children: [
                       /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Spinner, { size: 14 }),
-                      " \u300C",
-                      activeName,
-                      "\u300D\u6B63\u5728\u5904\u7406\u2026"
+                      " \u6B63\u5728\u5904\u7406\u2026"
                     ] }) : null,
-                    chat.sessionError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Notice, { tone: "warning", icon: "alert", children: chat.sessionError }) : null,
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                      ConversationTaskPanel,
-                      {
-                        tasks,
-                        artifacts: artifactIndex,
-                        onPreviewBrief: setBriefPreviewId,
-                        onReviewBrief: openBriefReview,
-                        onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath })
-                      }
-                    )
+                    chat.sessionError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Notice, { tone: "warning", icon: "alert", children: chat.sessionError }) : null
                   ] })
                 }
               ) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                ConversationTaskPanel,
+                {
+                  tasks,
+                  artifacts: artifactIndex,
+                  showTitle: !taskTitleInHeader,
+                  onPreviewBrief: setBriefPreviewId,
+                  onReviewBrief: openBriefReview,
+                  onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath })
+                }
+              ),
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
                 "form",
                 {
@@ -6602,47 +6673,9 @@
                       ] }) : null,
                       attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(InlineError, { children: attachmentError }) : null
                     ] }) : null,
-                    !activeRole || botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-botPrompt", children: botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(InlineError, { children: botError }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { role: "status", children: "\u8BF7\u5148\u5728\u4E0B\u65B9\u9009\u62E9 Bot\uFF0C\u518D\u5F00\u59CB\u5BF9\u8BDD\u3002" }) }) : null,
-                    activeRole && activeConversation ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerContext", "aria-label": "\u5F53\u524D Bot \u4E0A\u4E0B\u6587", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerContextGroup", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-composerContextLabel", children: "\u6A21\u578B" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                          ConversationModelPicker,
-                          {
-                            conversation: activeConversation,
-                            role: activeRole,
-                            runAction,
-                            busy: composerLocked
-                          }
-                        )
-                      ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerContextGroup cs-composerContextSkills", "aria-label": "Bot \u7ED1\u5B9A\u7684 Skill", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-composerContextLabel", children: "Skill" }),
-                        activeSkills.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-composerSkillList", children: activeSkills.map((skill) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-composerSkill", title: skill.description, children: skill.name }, skill.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-composerSkillEmpty", children: "\u672A\u7ED1\u5B9A Skill" })
-                      ] })
-                    ] }) : null,
+                    !activeRole || botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-botPrompt", children: botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(InlineError, { children: botError }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { role: "status", children: "\u8BF7\u5148\u9009\u62E9 Bot\uFF0C\u518D\u5F00\u59CB\u5BF9\u8BDD\u3002" }) }) : null,
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerBar", children: [
                       /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerControls", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("label", { className: "cs-botPicker", title: botSelectTitle, children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-botPickerLabel", children: "Bot" }),
-                          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
-                            Select,
-                            {
-                              className: `cs-botSelect${activeRole ? "" : " cs-botSelect--missing"}`,
-                              "aria-label": "\u9009\u62E9 Bot",
-                              value: activeConversation?.botId ?? "",
-                              onChange: (event) => {
-                                void chooseBot(event.target.value);
-                              },
-                              disabled: composerLocked || conversationLocked,
-                              title: botSelectTitle,
-                              children: [
-                                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "", children: "\u9009\u62E9 Bot" }),
-                                roles.map((role) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: role.id, children: role.name }, role.id))
-                              ]
-                            }
-                          )
-                        ] }),
                         /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                           Button,
                           {
@@ -6672,7 +6705,7 @@
                         )
                       ] }),
                       /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerActions", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        idea.trim() || draftAttachments.length || botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                           Button,
                           {
                             variant: "quiet",
@@ -6682,11 +6715,11 @@
                             onClick: () => {
                               void clearComposer();
                             },
-                            disabled: composerLocked || !idea.trim() && !draftAttachments.length && !botError,
+                            disabled: composerLocked,
                             "aria-label": "\u6E05\u7A7A\u8F93\u5165",
                             title: "\u6E05\u7A7A\u6D88\u606F\u548C\u9644\u4EF6"
                           }
-                        ),
+                        ) : null,
                         /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                           Button,
                           {
@@ -10268,7 +10301,7 @@
 
       .cs-composer { margin-top: 24px; padding: 20px 20px 14px; border: 1px solid var(--cs-text); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 72%, transparent); }
       .cs-composer:focus-within { border-color: var(--cs-ink); }
-      .cs-composerInput { display: block; width: 100%; min-height: 132px; padding: 0; border: 0; outline: none; background: transparent; color: var(--cs-text); font-size: 16px; line-height: 1.75; resize: vertical; }
+      .cs-composerInput { display: block; width: 100%; min-height: 132px; padding: 0; border: 0; outline: none; background: transparent; color: var(--cs-text); font-size: 16px; line-height: 1.75; resize: none; }
       .cs-composerInput::placeholder { color: var(--cs-muted); opacity: .85; }
       .cs-composerInput:focus-visible { outline: none; }
       .cs-composerBar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-top: 14px; border-top: 1px solid var(--cs-border); }
@@ -10616,11 +10649,6 @@
       .cs-shell .cs-multiSelectCheck { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; border: 1px solid var(--cs-border-strong); border-radius: 5px; color: var(--cs-on-brand); background: transparent; }
       .cs-shell .cs-multiSelectOption--active .cs-multiSelectCheck { border-color: var(--cs-brand); background: var(--cs-brand); }
       .cs-shell .cs-multiSelectLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-      .cs-shell .cs-composerContext { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 20px; margin: 0 0 10px; padding: 2px 0 0; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
-      .cs-shell .cs-composerContextGroup { display: flex; align-items: center; gap: 6px; min-width: 0; }
-      .cs-shell .cs-composerContextLabel { flex: 0 0 auto; color: var(--cs-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
-      .cs-shell .cs-composerContextSkills { flex: 1 1 300px; align-items: flex-start; padding-top: 6px; }
-      .cs-shell .cs-composerSkillList { display: flex; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
       .cs-shell .cs-composerSkill { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--cs-border) 78%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--cs-surface2) 62%, transparent); color: var(--cs-text); font-size: 11px; line-height: 1.5; }
       .cs-shell .cs-composerSkillEmpty { padding-top: 1px; color: var(--cs-muted); font-size: 11px; }
       .cs-shell .cs-composerModelPicker { position: relative; display: inline-flex; min-width: 0; max-width: min(320px, calc(100vw - 48px)); }
@@ -10948,12 +10976,38 @@
       /* v0.13 \u2014 conversation-first \u521B\u4F5C workspace: full-height stream, on-demand workbench, typed replies */
       .cs-shell.cs-shell--create .cs-scroll { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
       .cs-shell .cs-page.cs-createPage { display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; height: auto; max-width: none; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
-      .cs-shell .cs-createTop { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 16px 32px 10px; }
-      .cs-shell .cs-createHeading { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-      .cs-shell .cs-createTitle { margin: 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 24px; font-weight: 400; line-height: 1.15; letter-spacing: -.01em; }
-      .cs-shell .cs-createScope { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .07em; white-space: nowrap; }
-      .cs-shell .cs-conversationCurrentTitle { min-width: 0; overflow: hidden; color: var(--cs-muted); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
-      .cs-shell .cs-createTopActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
+      .cs-shell .cs-createTop { position: relative; z-index: 4; display: flex; flex: 0 0 auto; align-items: flex-start; justify-content: space-between; gap: 12px 24px; padding: 14px 32px 10px; }
+      .cs-shell .cs-createHeading { display: flex; flex: 1 1 auto; flex-direction: column; gap: 7px; min-width: 0; }
+      .cs-shell .cs-createTitleRow { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+      .cs-shell .cs-createEyebrow { flex: 0 0 auto; color: var(--cs-muted); font-size: 12.5px; font-weight: 600; letter-spacing: .06em; white-space: nowrap; }
+      .cs-shell .cs-createTitle { min-width: 0; margin: 0; overflow: hidden; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 19px; font-weight: 400; line-height: 1.4; letter-spacing: -.006em; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-createContext { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; color: var(--cs-muted); font-size: 13px; line-height: 1.5; }
+      .cs-shell .cs-createContext .cs-botPicker { gap: 5px; }
+      .cs-shell .cs-createContext .cs-botPickerLabel { color: var(--cs-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+      .cs-shell .cs-createContext .cs-botSelect { width: auto; min-width: 0; max-width: 220px; height: 28px; min-height: 28px; padding: 3px 22px 3px 4px; border-color: transparent; border-radius: 7px; background-color: transparent; color: var(--cs-text); font-size: 13px; font-weight: 600; box-shadow: none; }
+      .cs-shell .cs-createContext .cs-botSelect:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
+      .cs-shell .cs-createContext .cs-botSelect:focus-visible { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+      .cs-shell .cs-createContext .cs-botSelect:disabled { -webkit-appearance: none; appearance: none; padding-right: 4px; border-color: transparent; background-color: transparent; color: var(--cs-text); opacity: 1; cursor: default; }
+      .cs-shell .cs-contextGroup { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .cs-shell .cs-contextLabel { flex: 0 0 auto; color: var(--cs-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+      .cs-shell .cs-contextSkills { align-items: center; }
+      .cs-shell .cs-contextSkillDetails { position: relative; }
+      .cs-shell .cs-contextSkillSummary { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 7px 2px 8px; border: 1px solid color-mix(in srgb, var(--cs-border) 78%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--cs-surface2) 62%, transparent); color: var(--cs-text); font-size: 12.5px; line-height: 1.4; cursor: pointer; list-style: none; }
+      .cs-shell .cs-contextSkillSummary::-webkit-details-marker { display: none; }
+      .cs-shell .cs-contextSkillSummary:hover { border-color: var(--cs-border-strong); background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
+      .cs-shell .cs-contextSkillSummary:focus-visible { box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+      .cs-shell .cs-contextSkillCount { white-space: nowrap; }
+      .cs-shell .cs-contextSkillChevron { display: inline-flex; align-items: center; color: var(--cs-muted); transition: transform .12s ease; }
+      .cs-shell .cs-contextSkillDetails[open] .cs-contextSkillChevron { transform: rotate(180deg); }
+      .cs-shell .cs-contextSkillPanel { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: min(360px, calc(100vw - 48px)); max-height: min(360px, calc(100vh - 140px)); overflow-y: auto; padding: 10px; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-overlay); box-shadow: var(--cs-shadow-soft); }
+      .cs-shell .cs-contextSkillList { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+      .cs-shell .cs-contextSkillItem { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+      .cs-shell .cs-contextSkillDesc { color: var(--cs-muted); font-size: 11.5px; line-height: 1.55; }
+      .cs-shell .cs-createContext .cs-composerModelTrigger { height: 28px; padding: 0 6px; border-radius: 7px; font-size: 13px; font-weight: 600; }
+      .cs-shell .cs-createContext .cs-composerModelTrigger:disabled { color: var(--cs-text); opacity: 1; cursor: default; }
+      .cs-shell .cs-createContext .cs-composerModelTrigger:disabled .cs-composerModelChevron { display: none; }
+      .cs-shell .cs-createContext .cs-composerModelMenu { top: calc(100% + 8px); bottom: auto; }
+      .cs-shell .cs-createTopActions { display: flex; flex: 0 0 auto; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
       .cs-shell .cs-createTopActions .cs-iconButton { width: 32px; height: 32px; border-radius: 9px; }
       .cs-shell .cs-topCount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--cs-warn) 15%, transparent); color: var(--cs-warn); font-size: 10.5px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
       /* v0.14 \u2014 multiple main Bot conversations: switcher and lifecycle panel */
@@ -10982,7 +11036,7 @@
       .cs-shell .cs-mainChat { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0; min-width: 0; min-height: 0; }
       .cs-shell .cs-mainChat--empty { justify-content: center; padding: 12px 0 44px; }
       .cs-shell .cs-mainChatLog { display: block; flex: 1 1 auto; min-height: 0; max-height: none; padding: 24px 32px 16px; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; scrollbar-gutter: stable both-edges; }
-      .cs-shell .cs-chatStream { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: var(--cs-chat-rail); margin: 0 auto; }
+      .cs-shell .cs-chatStream { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: var(--cs-chat-rail); margin: 0 auto; }
       .cs-shell .cs-mainChatLog--status { flex: 0 0 auto; max-width: none; min-height: 0; padding: 0 calc(32px + var(--cs-chat-scrollbar)); overflow: visible; scrollbar-gutter: auto; }
       .cs-shell .cs-mainChatLog--status .cs-chatStream { gap: 12px; }
       .cs-shell .cs-mainChatState { display: flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.5; }
@@ -10990,32 +11044,33 @@
       .cs-shell .cs-chatMsg { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; }
       .cs-shell .cs-chatMsg--assistant { align-self: flex-start; align-items: flex-start; width: 100%; max-width: var(--cs-chat-rail); }
       .cs-shell .cs-chatMsg--user { align-self: flex-end; align-items: flex-end; max-width: min(76%, 760px); }
-      .cs-shell .cs-chatMeta { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 2px; }
-      .cs-shell .cs-chatMsg--user .cs-chatMeta { justify-content: flex-end; }
-      .cs-shell .cs-chatAvatar { display: inline-grid; flex: 0 0 26px; place-items: center; width: 26px; height: 26px; border: 1px solid color-mix(in srgb, var(--cs-brand) 18%, transparent); border-radius: 50%; background: var(--cs-brand-soft-strong); color: var(--cs-brand); }
+      .cs-shell .cs-chatMeta { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 0 2px; }
+      .cs-shell .cs-chatAvatar { display: inline-grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border: 1px solid color-mix(in srgb, var(--cs-brand) 18%, transparent); border-radius: 50%; background: var(--cs-brand-soft-strong); color: var(--cs-brand); }
       .cs-shell .cs-chatAuthor { color: var(--cs-muted); font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em; }
       .cs-shell .cs-chatBubble { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.78; }
-      .cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 17px 20px 19px; border: 1px solid var(--cs-border); border-radius: 4px 16px 16px 16px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
+      .cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 0 4px 0 34px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+      .cs-shell .cs-chatMsg--assistant.cs-chatMsg--continued { margin-top: -12px; }
       .cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
       .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-      .cs-shell .cs-taskPanel { display: flex; flex-direction: column; align-self: flex-start; gap: 10px; width: 100%; max-width: var(--cs-chat-rail); min-width: 0; }
-      .cs-shell .cs-taskPanelHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px; }
-      .cs-shell .cs-taskPanelHeading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-      .cs-shell .cs-taskPanelIcon { display: inline-grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--cs-brand-soft); color: var(--cs-brand); }
-      .cs-shell .cs-taskPanelTitle { color: var(--cs-text); font-family: var(--cs-font-display); font-size: 18px; font-weight: 500; line-height: 1.3; }
-      .cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-      .cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
-      .cs-shell .cs-taskTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
-      .cs-shell .cs-taskIdentity { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-      .cs-shell .cs-taskTitleBlock { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-      .cs-shell .cs-taskTitle { color: var(--cs-text); font-size: 14px; font-weight: 600; line-height: 1.55; }
-      .cs-shell .cs-taskMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--cs-muted); font-size: 11.5px; line-height: 1.5; }
-      .cs-shell .cs-taskDot { opacity: .55; }
-      .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-      .cs-shell .cs-taskPreviewAction { width: 32px; height: 32px; border: 1px solid var(--cs-border); border-radius: 9px; color: var(--cs-text); }
+      .cs-shell .cs-taskPanel { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); min-width: 0; margin: 0 auto 10px; }
+      .cs-shell .cs-taskPanelTitle { color: var(--cs-muted); font-family: var(--cs-font-ui); font-size: 11.5px; font-weight: 600; line-height: 1.3; letter-spacing: .04em; white-space: nowrap; }
+      .cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+      .cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 11px 16px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
+      .cs-shell .cs-taskTop { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; min-width: 0; }
+      .cs-shell .cs-taskHeading { display: flex; flex: 1 1 300px; align-items: center; gap: 10px; min-width: 0; }
+      .cs-shell .cs-taskTitle { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--cs-text); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-taskControls { display: flex; flex: 0 0 auto; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+      .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+      .cs-shell .cs-taskActions .cs-btn { min-height: 32px; padding: 0 9px; font-size: 12px; }
       .cs-shell .cs-taskWaitingText { color: var(--cs-muted); font-size: 12px; }
       .cs-shell .cs-deliverables { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--cs-border); }
-      .cs-shell .cs-deliverablesHead { display: flex; align-items: center; gap: 7px; }
+      .cs-shell .cs-deliverablesToggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--cs-text); font: inherit; text-align: left; cursor: pointer; }
+      .cs-shell .cs-deliverablesToggle:hover { color: var(--cs-brand); }
+      .cs-shell .cs-deliverablesToggle:focus-visible { box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+      .cs-shell .cs-deliverablesSummary { display: flex; align-items: center; gap: 7px; min-width: 0; }
+      .cs-shell .cs-deliverablesChevron { display: inline-flex; align-items: center; color: var(--cs-muted); transition: transform .12s ease; }
+      .cs-shell .cs-deliverablesChevron--open { transform: rotate(180deg); }
+      .cs-shell .cs-deliverablesBody { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: min(300px, 34vh); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
       .cs-shell .cs-deliverablesTitle { color: var(--cs-text); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
       .cs-shell .cs-deliverablesCount { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--cs-brand-soft-strong); color: var(--cs-brand); font-size: 11px; font-weight: 600; }
       .cs-shell .cs-artifactImages { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; min-width: 0; }
@@ -11074,12 +11129,12 @@
       .cs-shell .cs-botSelect--missing { border-color: color-mix(in srgb, var(--cs-warn) 62%, var(--cs-border)); }
       .cs-shell .cs-botPrompt { margin: 0 0 9px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
       .cs-shell .cs-botPrompt .cs-inlineError { margin: 0; }
-      .cs-shell .cs-chatComposer { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 20px; padding: 16px 20px 14px; }
+      .cs-shell .cs-chatComposer { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 20px; padding: 14px 18px 12px; }
       .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-top: 0; margin-bottom: 0; }
-      .cs-shell .cs-chatComposer .cs-composerInput { min-height: 58px; }
+      .cs-shell .cs-chatComposer .cs-composerInput { min-height: 58px; max-height: 200px; overflow-y: auto; resize: none; }
       .cs-shell .cs-chatComposer--start .cs-composerInput { min-height: 132px; font-size: 17px; }
-      .cs-shell .cs-chatComposer .cs-composerBar { align-items: center; gap: 10px 14px; margin-top: 8px; padding-top: 12px; }
-      .cs-shell .cs-chatComposer .cs-composerControls { flex: 1 1 420px; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+      .cs-shell .cs-chatComposer .cs-composerBar { align-items: center; gap: 10px 14px; margin-top: 8px; padding-top: 10px; }
+      .cs-shell .cs-chatComposer .cs-composerControls { flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
       .cs-shell .cs-chatComposer .cs-composerActions { gap: 4px; }
       .cs-shell .cs-chatComposer .cs-draftSave { min-height: 36px; padding: 0 10px; }
       .cs-shell .cs-chatComposer .cs-draftSave.cs-iconAction { width: 36px; padding: 0; }
@@ -11145,6 +11200,7 @@
         .cs-shell .cs-mainChatLog { padding: 20px 24px 12px; }
         .cs-shell .cs-mainChatLog--status { padding: 0 calc(24px + var(--cs-chat-scrollbar)); }
         .cs-shell .cs-chatComposer { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
+        .cs-shell .cs-taskPanel { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
         .cs-shell .cs-waitingStrip { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
         .cs-shell .cs-createStage--review { padding: 4px 24px 28px; }
       }
@@ -11154,8 +11210,14 @@
       }
       @media (max-width: 760px) {
         .cs-shell .cs-createTop { flex-wrap: wrap; padding: 12px 16px 8px; }
-        .cs-shell .cs-createTitle { font-size: 21px; }
-        .cs-shell .cs-conversationCurrentTitle { max-width: 160px; }
+        .cs-shell .cs-createTitle { display: -webkit-box; font-size: 18px; overflow: hidden; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+        .cs-shell .cs-createContext { gap: 4px 10px; }
+        .cs-shell .cs-createContext .cs-botSelect { max-width: 170px; }
+        .cs-shell .cs-contextSkillPanel { width: min(320px, calc(100vw - 32px)); }
+        .cs-shell .cs-taskPanel { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); margin-bottom: 8px; }
+        .cs-shell .cs-taskCard { padding: 11px 12px; }
+        .cs-shell .cs-taskHeading { flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: 3px; }
+        .cs-shell .cs-taskTitle { width: 100%; overflow: visible; text-overflow: clip; white-space: normal; }
         .cs-shell .cs-mainChat { min-height: 0; }
         .cs-shell .cs-mainChatLog { padding: 16px 16px 8px; }
         .cs-shell .cs-mainChatLog--status { padding: 0 calc(16px + var(--cs-chat-scrollbar)); }
@@ -11163,8 +11225,7 @@
         .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-bottom: 0; }
         .cs-shell .cs-waitingStrip { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); }
         .cs-shell .cs-chatMsg--user { max-width: 88%; }
-        .cs-shell .cs-taskCard { padding: 14px; }
-        .cs-shell .cs-taskTop { gap: 8px; }
+        .cs-shell .cs-taskTop { gap: 6px 10px; }
         .cs-shell .cs-artifactImages { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
         .cs-shell .cs-artifactFile { flex-wrap: wrap; }
         .cs-shell .cs-artifactFileActions { width: 100%; margin-left: 39px; }

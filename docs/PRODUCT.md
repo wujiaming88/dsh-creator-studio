@@ -1,10 +1,10 @@
-# 雕龙阁（Creator Studio）产品模型 · v0.19.0 Bot 直聊
+# 雕龙阁（Creator Studio）产品模型 · v0.19.1 Bot 直聊
 
 > 面向一人内容工作室的 **DSH 原生会话创作入口**。
 >
 > 不是 AI 写手，也不是自动发布器；不保存最终稿件，不做内容库。
 >
-> v0.19.0 是 **Bot 直聊**：**一个对话固定一个 Bot**；聊天、任务书、确认后的执行与继续修改都在**同一条 DSH 原生会话**里完成。旧的主 Bot / 子 Bot、主 Bot 总控、工作台、主 Bot 模型位、审批卡与平台对象已经整体移除。本文只描述当前模型；v0.18 及更早的产品说明作为历史记录保留在 git 与 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的旧章节，不再指导实现。
+> v0.19.0 起是 **Bot 直聊**：**一个对话固定一个 Bot**；聊天、任务书、确认后的执行与继续修改都在**同一条 DSH 原生会话**里完成。旧的主 Bot / 子 Bot、主 Bot 总控、工作台、主 Bot 模型位、审批卡与平台对象已经整体移除。v0.19.1 只把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子并给现有 v4 库幂等补齐，不改变产品模型。本文只描述当前模型；v0.18 及更早的产品说明作为历史记录保留在 git 与 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的旧章节，不再指导实现。
 
 ## 1. 为谁解决什么问题
 
@@ -39,7 +39,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 
 - **一个对话最多一个 Creation**：`creations.conversation_id` 在 SQLite 唯一，Zod 也拒绝重复；`creation.execute` 与 `brief.submit` 在 `executedAt` 之后都被拒绝。
 - **状态没有单独字段**：对话 / 任务阶段由 `sessionId`、`brief`、`executedAt`、`completedAt`、`archivedAt` 以及 DSH 运行态 (`chat.running`) 推导。UI 任务卡阶段：待确认 / 执行中 / 已完成。
-- **数据终态**：SQLite `user_version = 4`，5 张表 `bots / skills / conversations / creations / pending_attachments`；fresh-only，旧 v3（7 表）及更早库、旧 `studio.json` / `memory.json` 不读取、不迁移。新库 seed 4 Bot / 13 Skill（6 方法 + 3 格式 + 4 生成），0 conversation / 0 creation。
+- **数据终态**：SQLite `user_version = 4`，5 张表 `bots / skills / conversations / creations / pending_attachments`；fresh-only，旧 v3（7 表）及更早库、旧 `studio.json` / `memory.json` 不读取、不迁移。新库 seed 4 Bot / 14 Skill（6 默认方法 + 1 内置审稿「小红书发布合规与限流应对」+ 3 格式 + 4 生成），0 conversation / 0 creation；现有 v4 库加载时幂等补齐该内置审稿 Skill，同 ID / 同 slug 的现有用户版本优先、不覆盖；它默认不绑定 4 个内置领域 Bot。
 
 ## 3. 用户流程
 
@@ -73,6 +73,6 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 
 ## 6. 当前验证状态
 
-- **已通过（自动化 / 静态）**：当前 38 test files / 346 tests、覆盖率门槛（statements 96.88% / branches 90.05% / functions 98.20% / lines 98.69%）、typecheck、build、v0.19 设计契约 `test/design-contract.test.ts` 6/6、Promptfoo 离线 golden 6/6（44 assertions）与 bench 8 个操作。具体数字以 [TESTING.md](TESTING.md) 的 v0.19.0 段为准。
-- **已通过（真实窗口与发布）**：2026-12-26 在真实 DSH Desktop 0.3.0-rc.4 窗口验收：空态必选 Bot、选择后首条发送与锁定、真实模型保存任务书、预览 / 审阅编辑、确认后同会话执行、完成并登记 `上下文工程简介.md`、Markdown 预览、同会话继续修改、重命名 / 归档 / 恢复、空白对话归档 / 删除确认；官方 v0.19.0 包（PR #57 合入 `667b2bc3bf6df0c8722470195fefd49cc9c3d76f`，tag `v0.19.0`，tarball SHA-256 `2361387401b9384b3c842855653a836acab6126c3c9a9afe0c6166fd53ceb487`）安装后重开同一会话并完成官方包真实模型 follow-up。9 张截图 / 逐图哈希 / 官方包证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0190-manifest.json](screenshots/v0190-manifest.json)。
-- **未在真实窗口覆盖**：`BotQuestionDialog`、待确认 / 执行中归档保护与回复中禁用、下载保存、图片 / 文本预览、归档后隐藏交付、附件 / 媒体 / Skill 同步、多模型 / 推理等级路由、MemOS 联动、错误态、窄屏 / 深色 / 英文 / 键盘与读屏全流程；由自动化 / 静态约束部分覆盖，详见 UI-ACCEPTANCE 的「未验证 / 边界」。`docs/screenshots/` 中 v0.18.1 及更早的截图 / manifest 只是历史记录，不能当作 v0.19.0 的证据。
+- **已通过（自动化 / 静态）**：当前 39 test files / 351 tests、覆盖率门槛（statements 96.89% / branches 90.06% / functions 98.21% / lines 98.69%）、typecheck、build、v0.19 设计契约 `test/design-contract.test.ts` 6/6、Promptfoo 离线 golden 6/6（44 assertions）与 bench 8 个操作。具体数字以 [TESTING.md](TESTING.md) 的 v0.19.1 段为准。
+- **已通过（真实窗口与发布）**：v0.19.1 官方包（PR #60 合入 `ff6db239dc951d4a671cb13e1f0a60822c8d6c19`，tag `v0.19.1`，tarball SHA-256 `1554ff0cbb33df3accd0401f6c447191698a1fda35bd4ecf0c82fb97193893f7`）安装后在真实 DSH Desktop 窗口确认：fresh seed 的 Skill 库 14 / 14、新内置审稿 Skill 选中并展示 4 个文件、默认 Bot 编辑 6 / 14 且新 Skill 未绑定；live 恢复的「Agent Harness研究员」出现在 Bot 列表并保留 3 个原 Skill 绑定。v0.19.0 的全链路真实窗口验收保留为历史（9 张截图 / [v0190-manifest.json](screenshots/v0190-manifest.json)）；v0.19.1 截图 / 逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0191-manifest.json](screenshots/v0191-manifest.json)。
+- **未在真实窗口覆盖**：v0.19.1 仅复核 Skill / Bot 影响页，未发送模型消息、未调用媒体、未做 MemOS / 附件 / 同步联动；`BotQuestionDialog`、待确认 / 执行中归档保护与回复中禁用、下载保存、图片 / 文本预览、归档后隐藏交付、多模型 / 推理等级路由、错误态、窄屏 / 深色 / 英文 / 键盘与读屏全流程沿用 v0.19.0 未手测边界；由自动化 / 静态约束部分覆盖，详见 UI-ACCEPTANCE 的「未验证 / 边界」。`docs/screenshots/` 中 v0.19.0 及更早的截图 / manifest 只是历史记录，不能当作 v0.19.1 的证据。

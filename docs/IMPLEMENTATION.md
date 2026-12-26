@@ -1,6 +1,6 @@
-# 实现说明 · v0.19.0 Bot 直聊
+# 实现说明 · v0.19.1 Bot 直聊
 
-> 本文描述 v0.19.0 的当前实现：**一个对话固定一个 Bot**，聊天 / 任务书 / 确认后的执行 / 完成 / 继续修改都在同一条 DSH 原生会话里；数据为 fresh-only SQLite `user_version = 4`（5 张表）；Host 工具恰好 7 个；动作 24 个；`StudioData` 只含 `roles / skills / creations / conversations / pendingAttachments / activeConversationId` 及运行时 `executionCatalog / artifacts`。
+> 本文描述 v0.19.1 的当前实现：**一个对话固定一个 Bot**，聊天 / 任务书 / 确认后的执行 / 完成 / 继续修改都在同一条 DSH 原生会话里；数据为 fresh-only SQLite `user_version = 4`（5 张表）；Host 工具恰好 7 个；动作 24 个；`StudioData` 只含 `roles / skills / creations / conversations / pendingAttachments / activeConversationId` 及运行时 `executionCatalog / artifacts`。v0.19.1 只在内置 Skill 种子加入「小红书发布合规与限流应对」，并在现有 v4 库加载时幂等补齐，不改变 wire / 动作 / 工具 / 数据版本。
 >
 > v0.18.0 及更早的主 Bot 总控、工作台 Drawer、主 Bot 模型位、任务书 / 执行双会话、job / approval、平台 / draft 等实现均已删除。旧验证事实只保留在 [TESTING.md](TESTING.md)「历史验证记录（≤v0.18）」与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 旧章节，不再作为当前依据。
 
@@ -38,7 +38,7 @@
 - SQLite 设置：WAL、`foreign_keys=ON`、`busy_timeout=5000`；新库在事务内建 5 张表并写 `PRAGMA user_version = 4`。读到其他版本（含 v3）或缺表直接报错（「不支持的本地数据库版本」/「本地数据库缺少数据表」），不覆盖旧数据；`StudioDatabase` 构造失败或 `StudioEngine.load()` 失败会关闭半开连接。
 - `read()` 逐表读出按 ordinal 组装 `StudioData`；可选字段保持 `undefined`（如 `archivedAt`、`executedAt`、`completedAt`、`brief`），JSON 中的 null 语义保持；随后 `studioDataSchema.parse()` 校验（见 §3）。
 - `write(data)` 在一个 `db.transaction` 内清空全部 5 表并按 ordinal 插入当前集合；成功才提交。`StudioEngine.dispatch` 只在事务成功后替换内存快照，失败保持旧状态。
-- `load()`：打开 DB → 读 / 校验 → 幂等补齐内置生成 Skill（`ensureGenerationSkills`）→ 内存快照就绪。**没有 JSON 读取、备份升级或迁移分支。** seed 为 4 Bot / 13 Skill / 0 creation / 0 conversation / `activeConversationId=null` / 0 pendingAttachments。
+- `load()`：打开 DB → 读 / 校验 → 幂等补齐内置生成 Skill（`ensureGenerationSkills`）与 v0.19.1 内置审稿 Skill（`ensureXhsPublishGuardSkill`）→ 内存快照就绪。**没有 JSON 读取、备份升级或迁移分支。** `ensureXhsPublishGuardSkill` 在已有同 ID 或同 slug 的 Skill 时跳过，不覆盖用户修改；它是 `builtinXhsPublishGuardSkill`（`src/host/xhs-publish-guard.ts`）的 4 文件固定内容。seed 为 4 Bot / 14 Skill / 0 creation / 0 conversation / `activeConversationId=null` / 0 pendingAttachments。
 - `StudioEngine.close()`（v0.17.1 保留）：同步、幂等关闭 SQLite，清空内存快照并拒绝关闭后的 `init` / `snapshot` / `artifactFileInfo` / `dispatch`；`src/index.ts` 通过 `ctx.effect(() => () => engine.close())` 注册。
 
 ## 3. Zod 边界
@@ -150,4 +150,4 @@ pnpm bench               # 本地性能预算（8 个操作）
 pnpm build               # dist/index.js + dist/client.js
 ```
 
-当前实测见 [docs/TESTING.md](TESTING.md)：**38 test files / 346 tests 全部通过**（19:11 全量，含 `test/design-contract.test.ts` 6/6）；statements 96.88% / branches 90.05% / functions 98.20% / lines 98.69%；Promptfoo 6/6（44 assertions）；bench 8 个操作通过；typecheck / build 通过。**v0.19.0 已完成真实窗口验收、官方发布与 9 张截图（2026-12-26）**；证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0190-manifest.json](screenshots/v0190-manifest.json)。不降低 `vitest.config.ts` 阈值。
+当前实测见 [docs/TESTING.md](TESTING.md)：**39 test files / 351 tests 全部通过**（2026-12-26 20:42 全量，含 `test/design-contract.test.ts` 6/6）；statements 96.89% / branches 90.06% / functions 98.21% / lines 98.69%；Promptfoo 6/6（44 assertions）；bench 8 个操作通过；typecheck / build 通过。v0.19.1 的 Skill / Bot 影响页真实窗口复验与 v0.19.0 全链路历史证据见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；不降低 `vitest.config.ts` 阈值。

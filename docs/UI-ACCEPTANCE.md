@@ -1,8 +1,22 @@
-# 雕龙阁 · 页面验收记录（v0.19.0）
+# 雕龙阁 · 页面验收记录（v0.19.1）
 
-> **当前（v0.19.0 · Bot 直聊）：真实窗口验收已通过（2026-12-26；官方 v0.19.0 包 + 同提交候选包全链路）。** v0.19.0 重做了产品模型与创作页：一个对话固定一个 Bot，composer 必选 Bot 并在首条消息后锁定，聊天 / 任务书 / 确认后执行 / 完成 / 继续修改在同一会话，对话 Drawer 管理生命周期，任务卡与 artifact 预览在对话流内。9 张真实截图与逐图 SHA-256 见 [v0190-manifest.json](screenshots/v0190-manifest.json)：标注 `official-v0.19.0` 的 4 张来自安装后的官方 v0.19.0 包，标注 `candidate-v0.19.0-same-commit` 的 5 张来自同一提交 7d0def2 的候选 tarball。下面 v0.18.1 及更早的所有截图与 manifest 只是 **历史记录**，不能作为当前版本的验收依据。
+> **当前（v0.19.1 · Bot 直聊 + 14 个内置 Skill）：真实窗口影响页复验已通过（2026-12-26；官方 v0.19.1 包）。** v0.19.1 只把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子，并在现有 v4 库加载时幂等补齐；不改界面、样式、动作或数据结构。当前真实截图与哈希见 [v0191-manifest.json](screenshots/v0191-manifest.json)；v0.19.0 的完整 Bot 直聊全链路验收与 9 张截图（[v0190-manifest.json](screenshots/v0190-manifest.json)）以及 v0.18.1 及更早证据均为 **历史记录**，不能直接当作 v0.19.1 的影响页证据。
 
-## v0.19.0 Bot 直聊 · 真实窗口验收（2026-12-26）
+## v0.19.1 内置审稿 Skill · 真实窗口验收（2026-12-26）
+
+**结论：通过（官方 v0.19.1 包 + 自动化）。** 影响面只有内置 Skill 种子 / 现有 v4 库补齐与随之出现的 Skill / Bot 页面数据；UI 代码、样式、动作未改。下面记录官方包真实窗口的只读核对；未发送模型消息或改动用户数据。
+
+- **自动化 / 静态**：`pnpm verify` exit 0（2026-12-26 20:42；39 files / 351 tests；statements 96.89% / branches 90.06% / functions 98.21% / lines 98.69%；Promptfoo 6/6（44 assertions）；bench 8 个操作；`test/design-contract.test.ts` 6/6）；CI `verify` 两个 job 通过。完整记录见 [TESTING.md](TESTING.md) 的 v0.19.1 段。
+- **官方包与安装**：PR #60 合入 main 的合并提交 `ff6db239dc951d4a671cb13e1f0a60822c8d6c19`，annotated tag `v0.19.1`；官方 tarball `.releases/v0.19.1/wujiaming88-dsh-creator-studio-0.19.1.tgz`（SHA-256 `1554ff0cbb33df3accd0401f6c447191698a1fda35bd4ecf0c82fb97193893f7`）；`plugin_manager install_bundle` 返回 `application: applied` / version `0.19.1`；profile 依赖为官方 `file:` tarball，安装目录为真实目录、无 `src/`。
+- **fresh seed 真实窗口（官方包）**：用官方包打开临时 fresh v4 seed（4 Bots / 14 Skills / 0 conversation / 0 creation）：
+  - Skill 页显示 **14 / 14**，列表包含新内置审稿 Skill「小红书发布合规与限流应对」；选中后显示 **v1 stable**、描述、4 个文件（`SKILL.md`、`references/banned-entities.md`、`references/review-checklist.md`、`references/rewrite-examples.md`）。
+  - Bot 页显示 4 个内置领域 Bot；「大模型研究」编辑显示 **已选 6 / 14**，新内置审稿 Skill 的 checkbox 为未选（无障碍树 value `0`），证明它随种子提供但默认不绑定。
+  - 截图：[v0191-skill-library.png](screenshots/v0191-skill-library.png)（2193×1557，SHA-256 `2d04a6abf9e0f3af316b335d55d3768ef82a5cf1f1ecb7f652a68e163359e2b1`）；逐图 fixture / 哈希 / 官方包字段见 [v0191-manifest.json](screenshots/v0191-manifest.json)。
+- **live existing v4 真实窗口**：在 fresh 切换前，官方包在 live 库确认 Skill 页 14 / 14，新内置审稿 Skill 可选中并展示 4 个文件；Bot 页列出恢复的自定义「Agent Harness研究员」，其编辑显示 **已选 3 / 14**，三个勾选为「小红书发布合规与限流应对」「小红书语感」「图像生成」，模型 `deepseek-v4-1-flash-261214 · ark · Max`。操作为只读查看、取消编辑，未保存、未发送模型消息。
+- **数据保护**：临时 fresh seed 前用 SQLite `.backup` 保存 live 到 `/tmp/cs-v0191-verification/live-before-fresh-ui/studio.db`（SHA-256 `f7b43b2fdbb518217a1942d252fc28a785a3dede91c299665981035a41c8670d`，integrity ok，5 Bots / 14 Skills / 2 conversations / 1 creation）。截图后停用插件、移走临时 fresh 库、从该备份恢复并重新启用；最终 DB **5 Bots / 14 Skills / 2 conversations / 1 creation / 0 pendingAttachments、integrity ok、user_version 4**，恢复的 Bot 及原 3 个 Skill 绑定均保留。v0.19.1 仓库截图只使用 fresh seed 的 Skill 页，不包含自定义 Bot 或会话。
+- **未验证 / 边界**：v0.19.1 真实窗口只读覆盖 Skill 库和 Bot 列表 / 编辑；未发送模型消息、未执行任务书 / 创作 / 媒体 / 附件 / MemOS / Skill 同步 / A-B。未手测窄屏 / 深色 / 英文 / 键盘与读屏全流程、错误态、`BotQuestionDialog`、归档保护与下载保存；这些沿用 v0.19.0 的未验证边界。自动化和 CI 在 PR 合并前通过；真实窗口影响页复核在合并后以官方包完成（未另建候选包）。
+
+## v0.19.0 Bot 直聊 · 真实窗口验收（2026-12-26，历史全链路）
 
 **结论：通过（真实 DSH 窗口 + 自动化）。** 完整真实模型链路先在由 commit `7d0def258fca18cd05b1c63ac858e58a3fec8a5c` 构建的候选 tarball 上验收（真实模型保存任务书 → 预览 / 审阅编辑 → 确认后同会话执行 → 完成并登记交付 → 预览 → 同会话继续修改）；PR #57 合入后，官方 v0.19.0 tarball 经 `plugin_manager install_bundle` 安装返回 `application: applied`，在官方包重开同一真实会话并继续真实模型 follow-up，完成态、交付文件与修改后的重新登记均正常；另在官方包复核空态未选 Bot、Drawer 与已归档空白对话删除。
 

@@ -832,7 +832,6 @@ export function createCreatePages(React: any, core: any) {
         ? activeConversation.title.trim() || activeBriefTitle || '新对话'
         : activeBriefTitle || conversationDisplayTitle(activeConversation.title))
       : '创作';
-    const taskTitleInHeader = Boolean(activeBriefTitle && pageTitle === activeBriefTitle);
     const activeConversations = conversations.filter(item => !item.archivedAt);
     const archivedConversations = conversations.filter(item => Boolean(item.archivedAt));
     const chat = useConversation(chatAccess, activeConversation?.sessionId ?? '');
@@ -846,6 +845,7 @@ export function createCreatePages(React: any, core: any) {
     const [briefPreviewId, setBriefPreviewId] = useState(null as string | null);
     const [artifactPreview, setArtifactPreview] = useState(null as null | { creationId: string; path: string });
     const [conversationDrawer, setConversationDrawer] = useState(false);
+    const [taskDrawerOpen, setTaskDrawerOpen] = useState(false);
     const [conversationFilter, setConversationFilter] = useState('active' as 'active' | 'archived');
     const [renamingConversationId, setRenamingConversationId] = useState('');
     const [renameValue, setRenameValue] = useState('');
@@ -858,6 +858,9 @@ export function createCreatePages(React: any, core: any) {
     const listedConversations = conversationFilter === 'archived' ? archivedConversations : activeConversations;
     const taskList = activeCreation && (activeCreation.brief || activeCreation.executedAt) ? [activeCreation] : [];
     const tasks = taskList;
+    const taskEntry = tasks[0] ?? null;
+    const taskEntryStage = taskEntry ? stageOf(taskEntry) : null;
+    const taskEntryArtifactCount = taskEntry ? (artifactIndex[taskEntry.id] ?? []).length : 0;
     const taskKey = taskList.map(item => `${item.id}:${item.updatedAt}:${item.completedAt ?? ''}:${(artifactIndex[item.id] ?? []).length}`).join('|');
     const briefPreviewCreation = briefPreviewId ? creations.find(item => item.id === briefPreviewId) ?? null : null;
     const briefReviewCreation = briefReviewId ? creations.find(item => item.id === briefReviewId) ?? null : null;
@@ -867,10 +870,10 @@ export function createCreatePages(React: any, core: any) {
     const artifactPreviewItem = artifactPreview && artifactPreviewCreation
       ? (artifactIndex[artifactPreview.creationId] ?? []).find(item => item.path === artifactPreview.path) ?? null
       : null;
-    const chatIsEmpty = !chat.messages.length && !tasks.length
+    const chatIsEmpty = !chat.messages.length
       && (chat.phase === 'idle' || chat.phase === 'ready' || chat.phase === 'unavailable')
       && !chat.running && !chat.sessionError;
-    const showChatLog = chat.messages.length > 0 || tasks.length > 0 || chat.hasMore || chat.running
+    const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running
       || Boolean(chat.sessionError)
       || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable';
 
@@ -889,7 +892,11 @@ export function createCreatePages(React: any, core: any) {
       setBriefReviewId(null);
       setBriefPreviewId(null);
       setArtifactPreview(null);
+      setTaskDrawerOpen(false);
     }, [activeConversationId]);
+    useEffect(() => {
+      if (!taskEntry) setTaskDrawerOpen(false);
+    }, [taskEntry?.id]);
 
     const refreshSnapshotRef = useRef(refreshSnapshot);
     refreshSnapshotRef.current = refreshSnapshot;
@@ -1180,6 +1187,23 @@ export function createCreatePages(React: any, core: any) {
             >
               新对话
             </Button>
+            {taskEntry && taskEntryStage ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                icon="book"
+                iconSize={15}
+                onClick={() => setTaskDrawerOpen(true)}
+                aria-label={`任务与交付，${taskEntryStage.label}${taskEntryArtifactCount ? `，${taskEntryArtifactCount} 个交付文件` : ''}`}
+                aria-haspopup="dialog"
+                aria-expanded={taskDrawerOpen}
+                title="查看当前任务、任务书与交付文件"
+              >
+                任务
+                <span className="cs-taskEntryMeta">{taskEntryStage.label}</span>
+                {taskEntryArtifactCount ? <span className="cs-deliverablesCount">{taskEntryArtifactCount}</span> : null}
+              </Button>
+            ) : null}
             <Button
               size="sm"
               variant="quiet"
@@ -1209,7 +1233,7 @@ export function createCreatePages(React: any, core: any) {
             {showChatLog ? (
               <div
                 ref={chatLogRef}
-                className={`cs-mainChatLog${(chat.messages.length || tasks.length) ? '' : ' cs-mainChatLog--status'}`}
+                className={`cs-mainChatLog${chat.messages.length ? '' : ' cs-mainChatLog--status'}`}
                 role="log"
                 aria-live="polite"
                 aria-label="Bot 消息"
@@ -1274,15 +1298,6 @@ export function createCreatePages(React: any, core: any) {
                 </div>
               </div>
             ) : null}
-
-            <ConversationTaskPanel
-              tasks={tasks}
-              artifacts={artifactIndex}
-              showTitle={!taskTitleInHeader}
-              onPreviewBrief={setBriefPreviewId}
-              onReviewBrief={openBriefReview}
-              onPreviewArtifact={(creationId: string, artifactPath: string) => setArtifactPreview({ creationId, path: artifactPath })}
-            />
 
             <form
               className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
@@ -1399,6 +1414,18 @@ export function createCreatePages(React: any, core: any) {
             </form>
           </section>
         </div>
+
+        {taskDrawerOpen && taskEntry ? (
+          <Drawer title="任务与交付" onClose={() => setTaskDrawerOpen(false)}>
+            <ConversationTaskPanel
+              tasks={tasks}
+              artifacts={artifactIndex}
+              onPreviewBrief={setBriefPreviewId}
+              onReviewBrief={openBriefReview}
+              onPreviewArtifact={(creationId: string, artifactPath: string) => setArtifactPreview({ creationId, path: artifactPath })}
+            />
+          </Drawer>
+        ) : null}
 
         {conversationDrawer ? (
           <Drawer

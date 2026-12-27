@@ -1,8 +1,17 @@
-# 测试与验证（v0.22.1 · Bot 直聊 + 安静创作页）
+# 测试与验证（v0.23.0 · Bot 直聊 + 安静创作页）
 
-> **当前（v0.22.1；功能版本 v0.22.0）**：v0.22.0 重排创作页信息层级——当前任务书 / 手动对话标题成为 H1，Bot / 模型 / Skill 上移到标题下上下文条，助手消息去卡片化、连续回复只显示一次身份，任务条常驻 composer 上方，交付文件默认收起并限高滚动，composer 只保留 textarea / 附件 / 有内容时的清空 / 发送；v0.22.1 沿用该视觉与数据，只给 `.cs-mainChatLog` 加 `overflow-x: hidden` 并增加 design-contract 回归断言。**官方 v0.22.1 包真实窗口验收通过（2026-12-27）；三张截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.22.1 段 / [v0221-manifest.json](screenshots/v0221-manifest.json)**。自动化记录见下文 v0.22.1 与 v0.22.0 段；未发送付费模型消息。
+> **当前（v0.23.0；功能版本 v0.22.0）**：v0.23.0 把常驻 composer 上方的任务与交付条移出主对话，改为顶栏紧凑「任务」入口（阶段 + 交付数）打开 `Drawer title="任务与交付"`；任务书预览 / 审阅并开始、交付文件展开 / 预览 / 下载保留，任务标题在 Drawer 内完整换行。数据 / 动作 / 工具 / Prompt 不变，SQLite 仍 v5。**自动化 / 静态通过（2026-12-27）；候选包真实窗口通过；官方 v0.23.0 包验收与截图待发布后写入 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)**。未发送付费模型消息。
 >
-> **下面的 v0.21.0、v0.20.0、v0.19.1、v0.19.0 及更早章节是「历史验证记录」**，其中 v0.21.0 的 41 files / 375 tests、8 个内置 Skill / 5 个内置 Bot 与 live 清理，v0.20.0 的 40 files / 371 tests 与 v4→v5 迁移 / composer 证据、v0.19.1 的 39 files / 351 tests，v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.22.1，也不再作为当前验证依据。历史事实与哈希不改写。
+> **下面的 v0.22.1、v0.22.0、v0.21.0、v0.20.0、v0.19.1、v0.19.0 及更早章节是「历史验证记录」**，其中 v0.21.0 的 41 files / 375 tests、8 个内置 Skill / 5 个内置 Bot 与 live 清理，v0.20.0 的 40 files / 371 tests 与 v4→v5 迁移 / composer 证据、v0.19.1 的 39 files / 351 tests，v0.19.0 的 38 files / 346 tests、9 张截图 / 哈希 / 发布日期，以及 v0.18.1 及更早的 47 files / 518 tests、`user_version = 3` / 7 张表、主 Bot / 平台 / 工作台等均是当时事实，不代表 v0.23.0，也不再作为当前验证依据。历史事实与哈希不改写。
+
+## v0.23.0 任务与交付入口迁移（2026-12-27）
+
+**结论：自动化 / 静态通过；候选包真实窗口通过；未发送付费模型消息。** 只改客户端入口、Drawer 与样式，不改数据 / 动作 / 工具 / Prompt / 模型路由；官方包验收与截图待发布后写入。
+
+- **`pnpm verify` exit 0（2026-12-27，候选实现）**：typecheck / build 通过；**41 test files / 380 tests 全部通过**；覆盖率 **statements 96.92% / branches 90.31% / functions 98.33% / lines 98.74%**；`test/design-contract.test.ts` **7/7**（版本断言 0.23.0，任务入口在 header、主对话 log 与 composer 之间不再有 `ConversationTaskPanel`、Task Drawer 内复用任务卡、`.cs-taskEntryMeta` 与 `.cs-taskPanel width:100%` 断言）；Promptfoo 离线 golden **6/6（44 assertions）**；bench 8 个操作全部预算通过。
+- **新增测试**：`test/client-create-chat.test.tsx` 新增「任务条不在主对话，由 header 任务入口打开」与「无任务时不显示任务入口」2 条；原任务 / 交付 / 预览 / 审阅测试改为先点「任务」入口，验证 Drawer 打开、关闭、`aria-expanded`、任务预览 Modal 可叠在 Drawer 上并在关闭后回到 Drawer。
+- **候选包真实窗口**：临时 tarball `.releases/_tmp/v0230-candidate/wujiaming88-dsh-creator-studio-0.23.0.tgz`（SHA-256 `659c4924add2615d1d3c0ad72f4c408b570b1258e7a0c54faef2a04e210fdc29`，版本 0.23.0）经 `plugin_manager install_bundle` 安装为 `application: applied`；在真实 DSH Desktop 1512×874 窗口复核主对话不再有常驻任务条、顶栏「任务 已完成 12」入口、Drawer 打开 / 关闭、任务书预览叠层并关闭回 Drawer、交付文件展开 / 图片缩略图与下载入口。预览仅查看，没有发送消息或改写业务数据；未保存包含真实用户对话的窗口截图。候选包不是最终证据；官方包验收后补齐截图 / manifest。
+- **未验证 / 边界**：未发付费模型消息，未在真实窗口手测待确认 / 执行中任务、审阅并开始 / 执行 / 归档 / 删除、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程；这些由组件 / 引擎测试覆盖。真实窗口基线 1512×874 点，只验收桌面宽度。**v0.22.1 及更早的自动化 / 官方证据保留为历史，不能当作 v0.23.0 当前证据。**
 
 ## v0.22.1 防溢出加固与官方验收（2026-12-27）
 

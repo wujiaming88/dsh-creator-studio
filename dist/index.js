@@ -20037,26 +20037,6 @@ function normalizeSkillFiles(value) {
   if (!seen.has(SKILL_MD_PATH)) fail("Skill \u6587\u4EF6\u5939\u6839\u76EE\u5F55\u5FC5\u987B\u5305\u542B SKILL.md\uFF08\u5927\u5199\uFF09\u3002");
   return sortFiles(files);
 }
-function formatSkillMarkdown(frontmatter, body) {
-  const cleaned = { name: frontmatter.name, description: frontmatter.description };
-  if (frontmatter.license !== void 0) cleaned.license = frontmatter.license;
-  if (frontmatter.compatibility !== void 0) cleaned.compatibility = frontmatter.compatibility;
-  if (frontmatter.metadata !== void 0) cleaned.metadata = frontmatter.metadata;
-  if (frontmatter["allowed-tools"] !== void 0) cleaned["allowed-tools"] = frontmatter["allowed-tools"];
-  const yaml = stringifyYaml(cleaned, { lineWidth: 0 }).trimEnd();
-  return `---
-${yaml}
----
-
-${body.trim()}
-`;
-}
-function makeSkillFolder(slug, description, body, extras = [], optional2 = {}) {
-  return normalizeSkillFiles([
-    { path: SKILL_MD_PATH, content: formatSkillMarkdown({ name: slug, description, ...optional2 }, body) },
-    ...extras
-  ]);
-}
 function prepareSkillFolder(value, expectedSlug) {
   if (!expectedSlug) fail("Skill \u9700\u8981\u6587\u4EF6\u5939\u540D\uFF08slug\uFF09\u3002");
   const slug = validateSkillSlug(expectedSlug);
@@ -21334,109 +21314,10 @@ function builtinXhsPublishGuardSkill(now) {
 
 // src/host/seed.ts
 var ENTER = "\n";
-var DEFAULT_ROLE_SKILLS = ["skill-review-gate"];
-var BILIBILI_VIDEO_PLAN_BODY = [
-  "# B \u7AD9\u89C6\u9891\u7B56\u5212",
-  "",
-  "\u76EE\u6807\uFF1A\u628A\u9009\u9898\u5199\u6210\u4E00\u4EFD\u53EF\u6267\u884C\u7684\u89C6\u9891\u7B56\u5212\u6216\u53E3\u64AD\u811A\u672C\u3002",
-  "",
-  "## \u5F00\u5934\u4E0E\u4E2D\u6BB5",
-  "- \u5F00\u5934\u5148\u629B\u51FA\u53CD\u5E38\u8BC6\u5224\u65AD\u6216\u660E\u786E\u627F\u8BFA\u3002",
-  "- \u4E2D\u6BB5\u6309\u95EE\u9898\u5206\u8282\u63A8\u8FDB\uFF0C\u6BCF\u8282\u90FD\u8BA9\u89C2\u4F17\u83B7\u5F97\u65B0\u4FE1\u606F\u3002",
-  "",
-  "## \u53E3\u64AD\u4E0E\u6536\u5C3E",
-  "- \u8BED\u8A00\u53E3\u8BED\u5316\u3001\u6709\u955C\u5934\u611F\uFF0C\u9002\u5408\u5FF5\u51FA\u6765\uFF1B\u53EF\u4EE5\u8865\u5145\u66F4\u5B8C\u6574\u7684\u80CC\u666F\u548C\u8BBA\u8BC1\uFF0C\u4F46\u4E0D\u8981\u5E73\u94FA\u76F4\u53D9\u6216\u5806\u780C\u5F62\u5BB9\u8BCD\u3002",
-  "- \u7ED3\u5C3E\u843D\u5230\u4E00\u4E2A\u53EF\u4EE5\u9A6C\u4E0A\u5C1D\u8BD5\u7684\u884C\u52A8\u3002",
-  "",
-  "## \u5305\u88C5",
-  "- \u6807\u9898\u548C\u5C01\u9762\u6587\u6848\u8981\u8BA9\u4EBA\u4E00\u773C\u77E5\u9053\u8FD9\u671F\u89E3\u51B3\u4EC0\u4E48\u95EE\u9898\u3002",
-  "- \u8BDD\u9898\u6807\u7B7E\u6309\u5185\u5BB9\u9700\u8981\u6DFB\u52A0\u3002"
-].join(ENTER);
-function versionedSkill(id, slug, name2, description, category, icon, color, stableBody, draftBody, now, extras = []) {
-  const stableFiles = makeSkillFolder(slug, description, stableBody, extras);
-  const draftFiles = makeSkillFolder(slug, description, draftBody, extras);
-  return {
-    id,
-    slug,
-    name: name2,
-    description,
-    category,
-    icon,
-    color,
-    draftFiles,
-    stableVersion: 1,
-    stableHistory: [1],
-    versions: [{ version: 1, files: stableFiles, note: "\u521D\u59CB\u7248\u672C", createdAt: now }],
-    updatedAt: now
-  };
-}
+var RETIRED_BUILTIN_SKILL_IDS = ["skill-bilibili-plan", "skill-review-gate"];
+var RETIRED_BUILTIN_SKILL_SLUGS = ["bilibili-video-plan", "review-redlines"];
 function builtinSkills(now) {
   return [
-    versionedSkill(
-      "skill-bilibili-plan",
-      "bilibili-video-plan",
-      "B \u7AD9\u89C6\u9891\u7B56\u5212",
-      "\u628A\u9009\u9898\u5199\u6210 B \u7AD9\u89C6\u9891\u7B56\u5212\u6216\u53E3\u64AD\u811A\u672C\uFF1A\u5F00\u5934\u629B\u51FA\u660E\u786E\u5224\u65AD\u6216\u627F\u8BFA\uFF0C\u4E2D\u6BB5\u5206\u8282\u7ED9\u65B0\u4FE1\u606F\uFF0C\u8BED\u8A00\u53E3\u8BED\u5316\u3001\u6709\u955C\u5934\u611F\uFF1B\u5728\u9002\u914D B \u7AD9\u89C6\u9891\u65F6\u4F7F\u7528\u3002",
-      "\u683C\u5F0F",
-      "video",
-      "#0EA5A4",
-      BILIBILI_VIDEO_PLAN_BODY,
-      BILIBILI_VIDEO_PLAN_BODY,
-      now
-    ),
-    versionedSkill(
-      "skill-review-gate",
-      "review-redlines",
-      "\u5BA1\u7A3F\u7EA2\u7EBF",
-      "\u5728\u4EA4\u4ED8\u524D\u505A\u4E00\u6B21\u4E25\u683C\u81EA\u5BA1\uFF0C\u628A\u4F1A\u8BEF\u5BFC\u8BFB\u8005\u7684\u95EE\u9898\u62E6\u4E0B\u6765\uFF1B\u5728\u521D\u7A3F\u5B9A\u7A3F\u4E4B\u524D\u68C0\u67E5\u786C\u4F24\u548C\u8868\u8FBE\u98CE\u9669\u65F6\u4F7F\u7528\u3002",
-      "\u5BA1\u7A3F",
-      "shield",
-      "#D97706",
-      [
-        "# \u5BA1\u7A3F\u7EA2\u7EBF",
-        "",
-        "## \u786C\u95EE\u9898",
-        "- \u6838\u5FC3\u5224\u65AD\u7F3A\u5931\uFF0C\u6216\u901A\u7BC7\u53EA\u6709\u4FE1\u606F\u5806\u53E0\u3002",
-        "- \u5173\u952E\u4E8B\u5B9E\u6CA1\u6709\u6765\u6E90\uFF0C\u63A8\u8BBA\u88AB\u5199\u6210\u4E8B\u5B9E\u3002",
-        "- \u6210\u7A3F\u6CA1\u6709\u6309\u76EE\u6807\u8BFB\u8005\u4E0E\u7ED1\u5B9A Skill \u7684\u4EA4\u4ED8\u89C4\u8303\u91CD\u5199\uFF0C\u53EA\u505A\u5220\u51CF\u6216\u590D\u5236\u3002",
-        "- \u6807\u9898\u627F\u8BFA\u4E0E\u6B63\u6587\u5185\u5BB9\u4E0D\u4E00\u81F4\u3002",
-        "",
-        "## \u5EFA\u8BAE",
-        "- \u7EDD\u5BF9\u5316\u8868\u8FBE\u6539\u6210\u6709\u6761\u4EF6\u5224\u65AD\u3002",
-        "- \u6CA1\u6709\u6765\u6E90\u65F6\u660E\u786E\u63D0\u793A\uFF0C\u5E76\u5217\u51FA\u5F85\u6838\u5B9E\u9879\u3002",
-        "- \u5B8C\u6210\u81EA\u5BA1\u540E\u518D\u4EA4\u4ED8\uFF0C\u4E0D\u628A\u8349\u7A3F\u8BF4\u6210\u5B9A\u7A3F\u3002",
-        "",
-        "\u9010\u9879\u6838\u5BF9\u89C1 [references/red-lines.md](references/red-lines.md)\u3002"
-      ].join(ENTER),
-      [
-        "# \u5BA1\u7A3F\u7EA2\u7EBF",
-        "",
-        "## \u786C\u95EE\u9898",
-        "- \u6838\u5FC3\u5224\u65AD\u7F3A\u5931\uFF0C\u6216\u901A\u7BC7\u53EA\u6709\u4FE1\u606F\u5806\u53E0\u3002",
-        "- \u5173\u952E\u4E8B\u5B9E\u6CA1\u6709\u6765\u6E90\uFF0C\u63A8\u8BBA\u88AB\u5199\u6210\u4E8B\u5B9E\u3002",
-        "- \u6210\u7A3F\u6CA1\u6709\u6309\u76EE\u6807\u8BFB\u8005\u4E0E\u7ED1\u5B9A Skill \u7684\u4EA4\u4ED8\u89C4\u8303\u91CD\u5199\uFF0C\u53EA\u505A\u5220\u51CF\u6216\u590D\u5236\u3002",
-        "- \u6807\u9898\u627F\u8BFA\u4E0E\u6B63\u6587\u5185\u5BB9\u4E0D\u4E00\u81F4\u3002",
-        "",
-        "## \u5EFA\u8BAE",
-        "- \u7EDD\u5BF9\u5316\u8868\u8FBE\u6539\u6210\u6709\u6761\u4EF6\u5224\u65AD\u3002",
-        "- \u6CA1\u6709\u6765\u6E90\u65F6\u660E\u786E\u63D0\u793A\uFF0C\u5E76\u5217\u51FA\u5F85\u6838\u5B9E\u9879\u3002",
-        "- \u5B8C\u6210\u81EA\u5BA1\u540E\u518D\u4EA4\u4ED8\uFF0C\u4E0D\u628A\u8349\u7A3F\u8BF4\u6210\u5B9A\u7A3F\u3002",
-        "",
-        "\u9010\u9879\u6838\u5BF9\u89C1 [references/red-lines.md](references/red-lines.md)\u3002"
-      ].join(ENTER),
-      now,
-      [{
-        path: "references/red-lines.md",
-        content: [
-          "# \u5BA1\u7A3F\u7EA2\u7EBF\u6838\u5BF9",
-          "",
-          "- \u6838\u5FC3\u5224\u65AD\u662F\u5426\u53EF\u590D\u8FF0\uFF1F",
-          "- \u5173\u952E\u4E8B\u5B9E\u662F\u5426\u6709\u6765\u6E90\uFF1F",
-          "- \u6210\u7A3F\u662F\u5426\u771F\u7684\u6309\u76EE\u6807\u8BFB\u8005\u4E0E\u7ED1\u5B9A Skill \u7684\u4EA4\u4ED8\u89C4\u8303\u91CD\u5199\uFF1F",
-          "- \u6807\u9898\u627F\u8BFA\u662F\u5426\u88AB\u6B63\u6587\u5151\u73B0\uFF1F"
-        ].join(ENTER)
-      }]
-    ),
     builtinXhsPublishGuardSkill(now),
     builtinXhsDeepReadSkill(now)
   ];
@@ -21447,7 +21328,7 @@ function domainRole(id, name2, description, instructions, now) {
     name: name2,
     description,
     instructions,
-    skillIds: [...DEFAULT_ROLE_SKILLS],
+    skillIds: [],
     revision: 1,
     updatedAt: now,
     model: null,
@@ -27731,11 +27612,12 @@ var StudioEngine = class {
         throw new StudioError(`\u672C\u5730\u6570\u636E\u5E93\u7ED3\u6784\u65E0\u6548\uFF1A${error62.message}`, "CORRUPT_STATE");
       }
       try {
+        const changedRemoved = this.removeRetiredSkills(stored);
         const changedGeneration = this.ensureGenerationSkills(stored);
         const changedXhs = this.ensureXhsPublishGuardSkill(stored);
         const changedDeepRead = this.ensureXhsDeepReadSkill(stored);
         const changedHarness = this.ensureAgentHarnessRole(stored);
-        if (changedGeneration || changedXhs || changedDeepRead || changedHarness) await this.persist(stored);
+        if (changedRemoved || changedGeneration || changedXhs || changedDeepRead || changedHarness) await this.persist(stored);
       } catch (error62) {
         throw new StudioError(`\u672C\u5730\u6570\u636E\u5E93\u65E0\u6CD5\u4FDD\u5B58\uFF1A${error62.message}`, "IO_ERROR");
       }
@@ -28319,6 +28201,34 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
   }
   roleSkills(data, role) {
     return role.skillIds.map((id) => data.skills.find((skill) => skill.id === id)).filter((skill) => Boolean(skill));
+  }
+  /**
+   * v0.24.0 removes the retired bilibili-video-plan and review-redlines
+   * built-ins from existing v5 libraries as well as from new seeds. Match
+   * both id and slug so edited copies cannot survive; detach every Bot that
+   * still references one of them.
+   */
+  removeRetiredSkills(data) {
+    const ids = new Set(RETIRED_BUILTIN_SKILL_IDS);
+    const slugs = new Set(RETIRED_BUILTIN_SKILL_SLUGS);
+    const removed = data.skills.filter((skill) => ids.has(skill.id) || slugs.has(skill.slug));
+    let changed = false;
+    if (removed.length) {
+      for (const skill of removed) ids.add(skill.id);
+      data.skills = data.skills.filter((skill) => !removed.includes(skill));
+      changed = true;
+    }
+    let changedAt;
+    for (const role of data.roles) {
+      const skillIds = role.skillIds.filter((id) => !ids.has(id));
+      if (skillIds.length === role.skillIds.length) continue;
+      role.skillIds = skillIds;
+      role.revision += 1;
+      if (changedAt === void 0) changedAt = this.now();
+      role.updatedAt = changedAt;
+      changed = true;
+    }
+    return changed;
   }
   ensureGenerationSkills(data) {
     let changed = false;

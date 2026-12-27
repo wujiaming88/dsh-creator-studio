@@ -20,7 +20,12 @@ import { AgentSessionError, type AgentSessionBridge } from './agent-session';
 import { isImageMediaType, type AttachmentBridge } from './attachments';
 import { unavailableExecutionCatalog, type ExecutionBridge } from './execution';
 import type { LlmBridge } from './llm';
-import { builtinAgentHarnessRole, createSeedData } from './seed';
+import {
+  builtinAgentHarnessRole,
+  createSeedData,
+  RETIRED_BUILTIN_SKILL_IDS,
+  RETIRED_BUILTIN_SKILL_SLUGS,
+} from './seed';
 import { builtinGenerationSkills } from './generation-skills';
 import { builtinXhsDeepReadSkill } from './xhs-deep-read';
 import { builtinXhsPublishGuardSkill } from './xhs-publish-guard';
@@ -213,11 +218,12 @@ export class StudioEngine {
         throw new StudioError(`本地数据库结构无效：${(error as Error).message}`, 'CORRUPT_STATE');
       }
       try {
+        const changedRemoved = this.removeRetiredSkills(stored);
         const changedGeneration = this.ensureGenerationSkills(stored);
         const changedXhs = this.ensureXhsPublishGuardSkill(stored);
         const changedDeepRead = this.ensureXhsDeepReadSkill(stored);
         const changedHarness = this.ensureAgentHarnessRole(stored);
-        if (changedGeneration || changedXhs || changedDeepRead || changedHarness) await this.persist(stored);
+        if (changedRemoved || changedGeneration || changedXhs || changedDeepRead || changedHarness) await this.persist(stored);
       } catch (error) {
         throw new StudioError(`本地数据库无法保存：${(error as Error).message}`, 'IO_ERROR');
       }
@@ -825,6 +831,35 @@ export class StudioEngine {
 
   private roleSkills(data: StudioData, role: RoleProfile): Skill[] {
     return role.skillIds.map(id => data.skills.find(skill => skill.id === id)).filter((skill): skill is Skill => Boolean(skill));
+  }
+
+  /**
+   * v0.24.0 removes the retired bilibili-video-plan and review-redlines
+   * built-ins from existing v5 libraries as well as from new seeds. Match
+   * both id and slug so edited copies cannot survive; detach every Bot that
+   * still references one of them.
+   */
+  private removeRetiredSkills(data: StudioData): boolean {
+    const ids = new Set<string>(RETIRED_BUILTIN_SKILL_IDS);
+    const slugs = new Set<string>(RETIRED_BUILTIN_SKILL_SLUGS);
+    const removed = data.skills.filter(skill => ids.has(skill.id) || slugs.has(skill.slug));
+    let changed = false;
+    if (removed.length) {
+      for (const skill of removed) ids.add(skill.id);
+      data.skills = data.skills.filter(skill => !removed.includes(skill));
+      changed = true;
+    }
+    let changedAt: string | undefined;
+    for (const role of data.roles) {
+      const skillIds = role.skillIds.filter(id => !ids.has(id));
+      if (skillIds.length === role.skillIds.length) continue;
+      role.skillIds = skillIds;
+      role.revision += 1;
+      if (changedAt === undefined) changedAt = this.now();
+      role.updatedAt = changedAt;
+      changed = true;
+    }
+    return changed;
   }
 
   private ensureGenerationSkills(data: StudioData): boolean {

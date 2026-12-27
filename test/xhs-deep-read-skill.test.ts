@@ -81,12 +81,12 @@ describe('built-in xhs-deep-read Skill and Agent Harness Bot', () => {
         label: 'deepseek-v4-1-flash-261214', reasoningEffort: 'max', reasoningLabel: 'Max',
       },
     });
-    expect(roles.slice(0, 4).every(role => role.skillIds.length === 1 && role.skillIds[0] === 'skill-review-gate')).toBe(true);
+    expect(roles.slice(0, 4).every(role => role.skillIds.length === 0)).toBe(true);
 
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
     expect(snapshot.roles).toHaveLength(5);
-    expect(snapshot.skills).toHaveLength(8);
+    expect(snapshot.skills).toHaveLength(6);
     expect(snapshot.skills.find(skill => skill.id === XHS_DEEP_READ_ID)?.slug).toBe(XHS_DEEP_READ_SLUG);
     expect(snapshot.roles.find(role => role.id === AGENT_HARNESS_ROLE_ID)?.name).toBe(AGENT_HARNESS_ROLE_NAME);
   });
@@ -96,21 +96,21 @@ describe('built-in xhs-deep-read Skill and Agent Harness Bot', () => {
     const raw = readStudioDb(f.dir);
     raw.skills = raw.skills.filter((skill: any) => skill.id !== XHS_DEEP_READ_ID);
     raw.roles = raw.roles.filter((role: any) => role.id !== AGENT_HARNESS_ROLE_ID);
-    raw.skills[0].name = '我改过的 B 站策划';
+    raw.skills[0].name = '我改过的合规审稿';
     raw.roles[0].name = '我改过的大模型研究';
     writeStudioDb(f.dir, raw);
-    expect(raw.skills).toHaveLength(7);
+    expect(raw.skills).toHaveLength(5);
     expect(raw.roles).toHaveLength(4);
 
     const reloaded = new StudioEngine({ rootDir: f.dir, now: () => Date.parse(now) });
     try {
       const snapshot = await reloaded.snapshot();
-      expect(snapshot.skills).toHaveLength(8);
+      expect(snapshot.skills).toHaveLength(6);
       expect(snapshot.roles).toHaveLength(5);
       expect(snapshot.skills.find(skill => skill.id === XHS_DEEP_READ_ID)?.draftFiles).toEqual(
         builtinXhsDeepReadSkill(now).draftFiles,
       );
-      expect(snapshot.skills[0].name).toBe('我改过的 B 站策划');
+      expect(snapshot.skills[0].name).toBe('我改过的合规审稿');
       expect(snapshot.roles[0].name).toBe('我改过的大模型研究');
       expect(snapshot.roles.find(role => role.id === AGENT_HARNESS_ROLE_ID)).toMatchObject({
         name: AGENT_HARNESS_ROLE_NAME,
@@ -129,7 +129,7 @@ describe('built-in xhs-deep-read Skill and Agent Harness Bot', () => {
       const snapshot = await again.snapshot();
       expect(snapshot.skills.filter(skill => skill.id === XHS_DEEP_READ_ID)).toHaveLength(1);
       expect(snapshot.roles.filter(role => role.id === AGENT_HARNESS_ROLE_ID)).toHaveLength(1);
-      expect(snapshot.skills).toHaveLength(8);
+      expect(snapshot.skills).toHaveLength(6);
       expect(snapshot.roles).toHaveLength(5);
     } finally {
       again.close();
@@ -148,7 +148,7 @@ describe('built-in xhs-deep-read Skill and Agent Harness Bot', () => {
     const reloaded = new StudioEngine({ rootDir: f.dir, now: () => Date.parse(now) });
     try {
       const snapshot = await reloaded.snapshot();
-      expect(snapshot.skills).toHaveLength(8);
+      expect(snapshot.skills).toHaveLength(6);
       expect(snapshot.roles).toHaveLength(5);
       expect(snapshot.skills.find(skill => skill.id === XHS_DEEP_READ_ID)?.name).toBe('我的链接深读');
       expect(snapshot.roles.find(role => role.id === AGENT_HARNESS_ROLE_ID)?.name).toBe('我的 Harness 专家');

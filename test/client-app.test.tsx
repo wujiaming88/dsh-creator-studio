@@ -170,7 +170,7 @@ describe('App shell and navigation', () => {
     const publish = screen.getByRole('button', { name: /发布 stable/ });
     api.action.mockResolvedValueOnce({ snapshot, result: { version: 2 } });
     fireEvent.click(publish);
-    await waitFor(() => expect(api.action).toHaveBeenCalledWith('skill.publish', { skillId: 'skill-bilibili-plan', note: '从雕龙阁发布' }));
+    await waitFor(() => expect(api.action).toHaveBeenCalledWith('skill.publish', { skillId: 'skill_3a0a08e6cb26', note: '从雕龙阁发布' }));
     await waitFor(() => expect(screen.getByText('已发布为新的 stable 版本。')).toBeTruthy());
     api.action.mockRejectedValueOnce(new Error('发布失败：网络断开'));
     fireEvent.click(publish);

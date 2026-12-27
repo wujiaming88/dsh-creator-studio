@@ -1,6 +1,5 @@
-import type { RoleProfile, Skill, SkillFile, StudioData } from '../shared/types';
+import type { RoleProfile, Skill, StudioData } from '../shared/types';
 import { DSH_ENVIRONMENT_ID } from '../shared/constants';
-import { makeSkillFolder } from './skill-folder';
 import { builtinGenerationSkills } from './generation-skills';
 import { builtinXhsDeepReadSkill, XHS_DEEP_READ_ID } from './xhs-deep-read';
 import { builtinXhsPublishGuardSkill, XHS_PUBLISH_GUARD_ID } from './xhs-publish-guard';
@@ -8,124 +7,13 @@ import { builtinXhsPublishGuardSkill, XHS_PUBLISH_GUARD_ID } from './xhs-publish
 export type IdFactory = (prefix: string) => string;
 
 const ENTER = '\n';
-const DEFAULT_ROLE_SKILLS = ['skill-review-gate'];
 
-const BILIBILI_VIDEO_PLAN_BODY = [
-  '# B 站视频策划',
-  '',
-  '目标：把选题写成一份可执行的视频策划或口播脚本。',
-  '',
-  '## 开头与中段',
-  '- 开头先抛出反常识判断或明确承诺。',
-  '- 中段按问题分节推进，每节都让观众获得新信息。',
-  '',
-  '## 口播与收尾',
-  '- 语言口语化、有镜头感，适合念出来；可以补充更完整的背景和论证，但不要平铺直叙或堆砌形容词。',
-  '- 结尾落到一个可以马上尝试的行动。',
-  '',
-  '## 包装',
-  '- 标题和封面文案要让人一眼知道这期解决什么问题。',
-  '- 话题标签按内容需要添加。',
-].join(ENTER);
-
-function versionedSkill(
-  id: string,
-  slug: string,
-  name: string,
-  description: string,
-  category: string,
-  icon: string,
-  color: string,
-  stableBody: string,
-  draftBody: string,
-  now: string,
-  extras: SkillFile[] = [],
-): Skill {
-  const stableFiles = makeSkillFolder(slug, description, stableBody, extras);
-  const draftFiles = makeSkillFolder(slug, description, draftBody, extras);
-  return {
-    id,
-    slug,
-    name,
-    description,
-    category,
-    icon,
-    color,
-    draftFiles,
-    stableVersion: 1,
-    stableHistory: [1],
-    versions: [{ version: 1, files: stableFiles, note: '初始版本', createdAt: now }],
-    updatedAt: now,
-  };
-}
+/** v0.24.0 retires these two old built-ins from both seeds and existing libraries. */
+export const RETIRED_BUILTIN_SKILL_IDS: readonly string[] = ['skill-bilibili-plan', 'skill-review-gate'];
+export const RETIRED_BUILTIN_SKILL_SLUGS: readonly string[] = ['bilibili-video-plan', 'review-redlines'];
 
 export function builtinSkills(now: string): Skill[] {
   return [
-    versionedSkill(
-      'skill-bilibili-plan',
-      'bilibili-video-plan',
-      'B 站视频策划',
-      '把选题写成 B 站视频策划或口播脚本：开头抛出明确判断或承诺，中段分节给新信息，语言口语化、有镜头感；在适配 B 站视频时使用。',
-      '格式',
-      'video',
-      '#0EA5A4',
-      BILIBILI_VIDEO_PLAN_BODY,
-      BILIBILI_VIDEO_PLAN_BODY,
-      now,
-    ),
-    versionedSkill(
-      'skill-review-gate',
-      'review-redlines',
-      '审稿红线',
-      '在交付前做一次严格自审，把会误导读者的问题拦下来；在初稿定稿之前检查硬伤和表达风险时使用。',
-      '审稿',
-      'shield',
-      '#D97706',
-      [
-        '# 审稿红线',
-        '',
-        '## 硬问题',
-        '- 核心判断缺失，或通篇只有信息堆叠。',
-        '- 关键事实没有来源，推论被写成事实。',
-        '- 成稿没有按目标读者与绑定 Skill 的交付规范重写，只做删减或复制。',
-        '- 标题承诺与正文内容不一致。',
-        '',
-        '## 建议',
-        '- 绝对化表达改成有条件判断。',
-        '- 没有来源时明确提示，并列出待核实项。',
-        '- 完成自审后再交付，不把草稿说成定稿。',
-        '',
-        '逐项核对见 [references/red-lines.md](references/red-lines.md)。',
-      ].join(ENTER),
-      [
-        '# 审稿红线',
-        '',
-        '## 硬问题',
-        '- 核心判断缺失，或通篇只有信息堆叠。',
-        '- 关键事实没有来源，推论被写成事实。',
-        '- 成稿没有按目标读者与绑定 Skill 的交付规范重写，只做删减或复制。',
-        '- 标题承诺与正文内容不一致。',
-        '',
-        '## 建议',
-        '- 绝对化表达改成有条件判断。',
-        '- 没有来源时明确提示，并列出待核实项。',
-        '- 完成自审后再交付，不把草稿说成定稿。',
-        '',
-        '逐项核对见 [references/red-lines.md](references/red-lines.md)。',
-      ].join(ENTER),
-      now,
-      [{
-        path: 'references/red-lines.md',
-        content: [
-          '# 审稿红线核对',
-          '',
-          '- 核心判断是否可复述？',
-          '- 关键事实是否有来源？',
-          '- 成稿是否真的按目标读者与绑定 Skill 的交付规范重写？',
-          '- 标题承诺是否被正文兑现？',
-        ].join(ENTER),
-      }],
-    ),
     builtinXhsPublishGuardSkill(now),
     builtinXhsDeepReadSkill(now),
   ];
@@ -143,7 +31,7 @@ function domainRole(
     name,
     description,
     instructions,
-    skillIds: [...DEFAULT_ROLE_SKILLS],
+    skillIds: [],
     revision: 1,
     updatedAt: now,
     model: null,

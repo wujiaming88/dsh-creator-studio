@@ -116,6 +116,15 @@ function compareResult(overrides: any = {}) {
 }
 
 describe('SkillsPage read-only library', () => {
+  it('lists the current built-ins and not the two retired Skills', () => {
+    setup(uiSnapshot());
+    expect(screen.getAllByText('小红书发布合规与限流应对').length).toBeGreaterThan(0);
+    for (const removed of ['审稿红线', 'B 站视频策划', 'review-redlines', 'bilibili-video-plan']) {
+      expect(screen.queryByText(removed)).toBeNull();
+      expect(document.body.textContent).not.toContain(removed);
+    }
+  });
+
   it('shows Skill details as read-only and switches selected Skill', () => {
     const snapshot = librarySnapshot();
     snapshot.skills[1].description = '';

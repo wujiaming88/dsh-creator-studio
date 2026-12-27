@@ -31,10 +31,12 @@ describe('core UI components and helpers', () => {
 
   it('derives stable Skill content, draft state, role tones and initials', () => {
     const data = seed();
-    const skill = data.skills.find(candidate => candidate.slug === 'review-redlines')!;
+    const skill = data.skills.find(candidate => candidate.slug === 'xhs-publish-guard')!;
     const stableFiles = stableFilesOf(skill);
-    expect(skillMdText(stableFiles)).toContain('核心判断缺失');
-    expect(stableFiles.map(file => file.path)).toEqual(['SKILL.md', 'references/red-lines.md']);
+    expect(skillMdText(stableFiles)).toContain('发布前自检');
+    expect(stableFiles.map(file => file.path)).toEqual([
+      'SKILL.md', 'references/banned-entities.md', 'references/review-checklist.md', 'references/rewrite-examples.md',
+    ]);
     expect(skillMdText(stableFilesOf({ ...skill, versions: [], stableVersion: 99 }))).toBe('');
     expect(stableFilesOf({ ...skill, versions: [], stableVersion: 99 })).toEqual([]);
     expect(skillFilesKey(stableFiles)).toBe(skillFilesKey([...stableFiles].reverse()));

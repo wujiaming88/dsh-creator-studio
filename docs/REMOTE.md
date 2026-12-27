@@ -44,4 +44,4 @@
 
 ## 验证状态
 
-自动化、完整真实模型闭环、独立 SSH 初始化及真实窗口是不同证据。当前开发候选的最终验收记录见 [TESTING.md](TESTING.md) 与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；只有实际执行并保存证据的项目才能标通过，不能用空会话或 jsdom 替代完整实机验收。
+自动化、完整真实模型闭环、独立 SSH 初始化及真实窗口是不同证据。当前开发候选的最终验收记录见 [TESTING.md](TESTING.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md) 与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；只有实际执行并保存证据的项目才能标通过，不能用空会话或 jsdom 替代完整实机验收。DSH Desktop 0.4.0-rc.1 不挂载浏览器版的远程连接 / 配对设置；真实窗口验收使用同版本官方 DSH Web 的隔离合成环境。

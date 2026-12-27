@@ -65,6 +65,12 @@
 | B43 | 放弃fence下Host重启且有旧Inbox | [remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts) | 确定性自动化；未逐项实机/真窗 |
 | B44 | DB已commit但snapshot/view失败 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
 
+## 真窗验收（隔离官方 DSH Web，2026-12-28）
+
+候选 0.25.0 tarball（SHA-256 `24f498dfb81e415f2e1007d9dd169b7fd06427db21ab06464c42587ef1108ac0`）经官方 CLI 安装到隔离 `DSH_HOME` 的 `web` profile，在本机真实官方 DSH Web 0.4.0-rc.1 页面（独立干净 Chrome 无痕窗口）验收；不是 jsdom，不是旧截图，也没有用户私人数据。验证范围：双入口与本地未发送草稿跨切换保留；SSH 托管主机页面“连接并预检”到“已就绪”，展示 Node 24.22.3 / DSH 0.4.0-rc.1 / runtime 0.25.0 及部署身份；远端 Bot 运行副本；完成会话聊天、任务入口、任务与交付 Drawer 及真实 278 字节 v2 文件预览。截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0250-manifest.json](screenshots/v0250-manifest.json)。
+
+真窗未发送新的模型消息，也未逐一点击停止 / 放弃 / 审批 / 继续修改 / 下载；这些操作的自动化与 Ark CLI 闭环证据见上。DSH Desktop 0.4.0-rc.1 不显示浏览器版配对设置，故未在 DSH Desktop 设置中测试；真窗使用同版本官方 Web 页面。
+
 ## 剩余验收
 
-真实窗口双入口 / 配置 / 模型 / 任务书 / 交付 / 继续 / 生命周期 / 问答、窄屏 / 深色及截图仍未执行；不以 jsdom 或旧版截图代替。正式 PR / main annotated tag / 双端最终安装应在完成受影响页面验收之后进行。测试环境和记录保留供复验，临时凭据及自有服务已清理。
+真窗已覆盖受影响页面与连接 / 展示 / 任务交付预览的主路径，并保存 6 张截图；窄屏 / 深色 / 读屏全流程、远端 Skill 作者 / A/B / MemOS Viewer、媒体费用与外部任务停止不在本次通过范围。正式 PR / main annotated tag / 双端最终安装状态见发布后记录；临时凭据已清理，测试根无非测试凭据。

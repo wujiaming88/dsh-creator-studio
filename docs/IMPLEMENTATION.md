@@ -1,4 +1,6 @@
-# 实现说明 · v0.24.1 Bot 直聊 + 安静创作页
+# 实现说明 · v0.25.0 独立本地 / 远端 Bot 直聊
+
+> **v0.25.0 远端实现**：本地入口保留 SQLite v5 / 五业务表 / 25 个动作和 7 个工具；远端入口有独立控制存储、`remote_*` 控制表、显式资源与 CAS、持久 operation / outbox / fence、不可变任务书与交付版本、Cookie / mux 客户端、标准 SSH 回环隧道及托管 ServiceManager。构建还产出无 Client 的 `@wujiaming88/dsh-creator-studio-runtime` 精确压缩包。双入口共用 UI kit，但运行状态与错误隔离。模块边界、原生准入与恢复语义、停止 / 放弃口径和文件权限见 [REMOTE.md](REMOTE.md)，验证证据见 [REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。不依赖 `dsh-remote-ssh`。以下内容是本地实现与版本沿革。
 
 > 本文描述 v0.24.0 的当前实现：**一个对话固定一个 Bot**，聊天 / 任务书 / 确认后的执行 / 完成 / 继续修改都在同一条 DSH 原生会话里；数据为 SQLite `user_version = 5`（5 张表，`conversations.model_override` 为新增可空 JSON 列，支持 v4→v5 无损迁移）；Host 工具恰好 7 个；动作 25 个；`StudioData` 只含 `roles / skills / creations / conversations / pendingAttachments / activeConversationId` 及运行时 `executionCatalog / artifacts`。v0.20.0 增加会话模型 / 推理等级选择与 Bot 默认模型 / 绑定 Skill 展示；模型覆盖只写入当前 `Conversation.modelOverride`，不改 Bot 默认。v0.21.0 精简新库内置 Skill 种子：不再 seed 来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；当时保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把 `xhs-deep-read` 与 Agent Harness研究员 Bot 纳入内置。v0.24.0 彻底移除 B 站视频策划与审稿红线，新库 5 Bot / 6 Skill：4 个领域 Bot 初始不绑定 Skill；Agent Harness研究员默认绑 `xhs-publish-guard` / `xhs-deep-read` / `image-generation`，沿用 `standard` preset 与 `ark / deepseek-v4-1-flash-261214 / Max`。v0.22.0 只把创作页重排：H1 用当前任务书标题 / 手动对话标题，Bot / 模型 / Skill 上移到 `.cs-createContext`，助手消息去卡片化，任务条移出消息流、常驻 composer 上方，composer 只保留输入 / 附件 / 清空 / 发送；后端、SQLite、动作、工具、模型注入不变。
 >

@@ -1,4 +1,4 @@
-# 实现说明 · v0.24.0 Bot 直聊 + 安静创作页
+# 实现说明 · v0.24.1 Bot 直聊 + 安静创作页
 
 > 本文描述 v0.24.0 的当前实现：**一个对话固定一个 Bot**，聊天 / 任务书 / 确认后的执行 / 完成 / 继续修改都在同一条 DSH 原生会话里；数据为 SQLite `user_version = 5`（5 张表，`conversations.model_override` 为新增可空 JSON 列，支持 v4→v5 无损迁移）；Host 工具恰好 7 个；动作 25 个；`StudioData` 只含 `roles / skills / creations / conversations / pendingAttachments / activeConversationId` 及运行时 `executionCatalog / artifacts`。v0.20.0 增加会话模型 / 推理等级选择与 Bot 默认模型 / 绑定 Skill 展示；模型覆盖只写入当前 `Conversation.modelOverride`，不改 Bot 默认。v0.21.0 精简新库内置 Skill 种子：不再 seed 来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；当时保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把 `xhs-deep-read` 与 Agent Harness研究员 Bot 纳入内置。v0.24.0 彻底移除 B 站视频策划与审稿红线，新库 5 Bot / 6 Skill：4 个领域 Bot 初始不绑定 Skill；Agent Harness研究员默认绑 `xhs-publish-guard` / `xhs-deep-read` / `image-generation`，沿用 `standard` preset 与 `ark / deepseek-v4-1-flash-261214 / Max`。v0.22.0 只把创作页重排：H1 用当前任务书标题 / 手动对话标题，Bot / 模型 / Skill 上移到 `.cs-createContext`，助手消息去卡片化，任务条移出消息流、常驻 composer 上方，composer 只保留输入 / 附件 / 清空 / 发送；后端、SQLite、动作、工具、模型注入不变。
 >
@@ -9,6 +9,8 @@
 > **v0.23.0 入口迁移**：任务与交付条从主对话移到顶栏「任务」入口打开的 `Drawer title="任务与交付"`；只改客户端组件组合、样式与测试，数据 / 动作 / 工具 / Prompt 无变化。
 >
 > **v0.24.0 移除旧内置 Skill**：新库不再 seed B 站视频策划 / 审稿红线；`load()` 对旧 v5 库执行 `removeRetiredSkills`（按 ID 或 slug 删除、清除所有 Bot 绑定、递增受影响 Bot 的 revision 与 updatedAt，幂等）。只改 seed / 旧库加载清理与 fixtures；SQLite 结构、动作、工具、Prompt 与模型注入无变化。
+
+> **v0.24.1 DSH 0.4 适配**：兼容声明保留 0.3 并新增 `^0.4.0-rc.1`；Desktop profile 尚无库时沿用主目录旧库。其他命名 profile 不回退，保持隔离；显式 studioRoot 与已有 profile 库仍优先。不搬移 / 合并库，现有会话、任务书与交付文件路径不变，详细证据见 [DSH-COMPATIBILITY.md](DSH-COMPATIBILITY.md)。
 
 ## 1. 技术栈与边界
 
@@ -33,7 +35,7 @@
 ## 2. SQLite + Drizzle（v5，v4→v5 迁移）
 
 - 实现：`src/host/db/schema.ts`（5 表）、`src/host/db/studio-db.ts`（`StudioDatabase`，`STUDIO_SCHEMA_VERSION = 5`）。
-- 路径：`<studioRoot>/studio.db`。`studioRoot` 默认 profile 模式 `$DSH_PROFILE_DIR/data/creator-studio`，否则 `~/.dsh/creator-studio`。
+- 路径：`<studioRoot>/studio.db`。显式 `studioRoot` 配置优先；profile 模式默认 `$DSH_PROFILE_DIR/data/creator-studio`，仅 `DSH_PROFILE=desktop` 且此处没有库、`~/.dsh/creator-studio/studio.db` 存在时沿用旧主目录库。已有 profile 库不回退，其他命名 profile 保持隔离；无 profile 目录时仍为 `~/.dsh/creator-studio`。
 - 表：
   - `bots`（id / ordinal / name / description / instructions / skill_ids JSON / revision / updated_at / execution JSON / model JSON）
   - `skills`（id / ordinal / slug UNIQUE / name / description / category / icon / color / draft_files JSON / stable_version / stable_history JSON / versions JSON / updated_at）

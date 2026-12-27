@@ -2,9 +2,16 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**。v0.19.0 起采用 **Bot 直聊**：在创作页标题下的上下文条里选一个 Bot，直接和它说话；**一个对话固定一个 Bot**，聊天、任务书确认、执行与继续修改都在**同一条 DSH 原生会话**里完成。v0.20.0 起，选中 Bot 后上下文条会展示它的默认模型、推理等级和绑定的 Skill，并允许在首条消息前为本次会话覆盖模型 / 推理等级。v0.21.0 起精简内置 Skill：7 个旧方法 / 格式 Skill 不再内置，同时把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 把标题层级、上下文条、消息、任务条与输入区重排为安静的创作页；v0.23.0 再把常驻的任务与交付条移出主对话，改为顶栏「任务」入口打开右侧 Drawer——当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 上移动到标题下的上下文条，composer 只保留输入、附件、清空与发送。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个内置 Skill：新库 5 Bot / 6 Skill，旧 v5 库加载时也清理这两个 Skill 与所有关联 Bot 绑定。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `0.3.0-rc.2+` · **v0.24.0** · SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
+适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.24.1** · SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
-> **当前版本是 v0.24.0「彻底移除两个旧内置 Skill」。** 新库不再 seed「B 站视频策划」（`bilibili-video-plan`）与「审稿红线」（`review-redlines`）；新库为 5 Bot / 6 Skill：小红书发布合规与限流应对、链接深读 · 小红书图文，以及图像 / 视频 / 音频 / 3D 四个生成 Skill。4 个领域 Bot 初始不再绑定任何 Skill；内置 Agent Harness研究员仍绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。旧 v5 库加载时按 ID 或 slug 删除这两个 Skill（含被改过 slug 或 ID 的副本），并清除所有 Bot 的对应 `skillIds`、递增受影响 Bot 的 `revision`；操作幂等，其他 Skill / Bot / 对话不受影响。SQLite 仍 v5 / 5 表，25 个动作、7 个 Host 工具、Prompt 与模型注入不变。v0.23.0 的入口迁移与官方验收保留为历史证据（[docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)）；v0.24.0 的官方验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+## v0.24.1：适配 DSH 0.4.0-rc.1
+
+- 修正旧兼容声明拒绝 DSH 0.4 系列的问题，同时保留 0.3 系列准入；不使用版本豁免。
+- 对照运行安装的官方升级指南检查 Agent 创建 / 恢复、模型、preset、会话工具隔离与 Client 集成，现有 API 无需迁移。
+- Desktop profile 尚无数据库时沿用主目录已有库（其他命名 profile 保持隔离），避免升级后出现空库；profile 已有库或显式配置时保留其优先级，不搬移或合并数据。
+- 不改页面、数据库结构、25 个动作、7 个工具或 Prompt；已有 Bot / Skill / 对话 / 任务保持原有行为。验证范围与仍未手测项见 [DSH 兼容性记录](docs/DSH-COMPATIBILITY.md) 与 [测试记录](docs/TESTING.md)。
+
+> **v0.24.0 的「彻底移除两个旧内置 Skill」功能在 v0.24.1 保留。** 新库不再 seed「B 站视频策划」（`bilibili-video-plan`）与「审稿红线」（`review-redlines`）；新库为 5 Bot / 6 Skill：小红书发布合规与限流应对、链接深读 · 小红书图文，以及图像 / 视频 / 音频 / 3D 四个生成 Skill。4 个领域 Bot 初始不再绑定任何 Skill；内置 Agent Harness研究员仍绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。旧 v5 库加载时按 ID 或 slug 删除这两个 Skill（含被改过 slug 或 ID 的副本），并清除所有 Bot 的对应 `skillIds`、递增受影响 Bot 的 `revision`；操作幂等，其他 Skill / Bot / 对话不受影响。SQLite 仍 v5 / 5 表，25 个动作、7 个 Host 工具、Prompt 与模型注入不变。v0.23.0 的入口迁移与官方验收保留为历史证据（[docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)）；v0.24.0 的官方验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## v0.24.0：彻底移除 B 站视频策划与审稿红线
 

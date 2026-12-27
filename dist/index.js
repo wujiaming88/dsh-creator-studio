@@ -7,6 +7,7 @@ var __export = (target, all) => {
 // src/index.ts
 import os from "node:os";
 import path7 from "node:path";
+import { existsSync as existsSync2 } from "node:fs";
 
 // src/host/server.ts
 import { createReadStream } from "node:fs";
@@ -29999,8 +30000,14 @@ function createMediaTools(options) {
 var name = "creator-studio";
 var inject = ["webServer", "tools"];
 function defaultStudioRoot() {
+  const legacyRoot = path7.join(os.homedir(), ".dsh", "creator-studio");
   const profileDir = process.env.DSH_PROFILE_DIR;
-  return profileDir ? path7.join(profileDir, "data", "creator-studio") : path7.join(os.homedir(), ".dsh", "creator-studio");
+  if (!profileDir) return legacyRoot;
+  const profileRoot = path7.join(profileDir, "data", "creator-studio");
+  if (process.env.DSH_PROFILE === "desktop" && !existsSync2(path7.join(profileRoot, "studio.db")) && existsSync2(path7.join(legacyRoot, "studio.db"))) {
+    return legacyRoot;
+  }
+  return profileRoot;
 }
 function configuredRoot(config2) {
   return typeof config2.studioRoot === "string" && config2.studioRoot.trim() ? path7.resolve(config2.studioRoot.trim()) : defaultStudioRoot();

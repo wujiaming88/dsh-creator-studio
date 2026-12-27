@@ -1,4 +1,14 @@
-# 雕龙阁 · 页面验收记录（v0.24.0）
+# 雕龙阁 · 页面验收记录（v0.24.1）
+
+## v0.24.1 DSH 0.4 适配验收
+
+**候选结论：有条件通过（当前 DSH 0.4.0-rc.1 真实窗口 + 全量自动化）。** 本次不修改页面实现与视觉；按 [DESIGN.md](../DESIGN.md) 的暖纸墨绿 / 原生 Select / 唯一 composer / 三项导航规范复核加载与既有界面。旧库被正确沿用，创作页读取原有会话和已完成任务（19 个交付文件），Bot / Skill 三页均加载；Bot 列表保留 5 个，Skill 库保留 6 个及用户 stable v3 的链接深读。Bot 编辑显示领域 Bot 已选 0/6、Harness 已选 3/6；实时模型服务菜单列出 DeepSeek API / DeepSeek Account / ark / Ark Agent Plan，preset 菜单列出宿主目录。取消编辑未保存，未发送模型消息；5 张业务表逐行与验收前备份一致，integrity ok。
+
+**宿主边界**：当前 DSH 把标准模式和创造模式标为「不可用」，PTC / 聊天 / 极简可选；插件如实禁用，未自动切换既有 Harness 的 standard 配置，未运行付费会话验证。此项是宿主 preset 目录的 broken 状态，不应以更改 Bot 或版本豁免掩盖；官方安装后须再次复核。历史 v0.24.0 图仅是布局参考，不是本次 DSH 0.4 的真窗证据。
+
+验收范围为插件入口、创作 / Bot / Skill 页、Bot 编辑与实时模型目录、已有数据 / 会话读取；不发送模型消息、不修改 Bot / Skill，不将付费执行、媒体、附件、MemOS、待回答或归档 / 删除说成已手测。
+
+以下为 v0.24.0 及更早的历史记录。
 
 > **当前（v0.24.0 · 彻底移除两个旧内置 Skill）：官方 v0.24.0 包真实窗口验收已通过（2026-12-27）。** 当前四张 2193×1557 截图与逐图哈希见 [v0240-manifest.json](screenshots/v0240-manifest.json)；自动化 / 静态见 [TESTING.md](TESTING.md) 的 v0.24.0 段。v0.24.0 不改界面布局，只移除「B 站视频策划」「审稿红线」并清理旧 v5 库绑定；官方包验证了 Skill 库 6/6、领域 Bot 编辑 0/6、Agent Harness研究员编辑 3/6 与合成对话 Skill 未绑定。v0.23.0 及更早（含 [v0230-manifest.json](screenshots/v0230-manifest.json)、[v0221-manifest.json](screenshots/v0221-manifest.json)、[v0210-manifest.json](screenshots/v0210-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json)）是 **历史记录**，不能当作 v0.24.0 的当前证据。
 

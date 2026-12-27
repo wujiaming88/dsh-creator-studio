@@ -68,7 +68,7 @@ describe('Bot conversations — start, select and continue', () => {
     });
     expect(f.sessions.conversationLaunches[0].attachments?.map(item => item.id)).toEqual([added.attachmentId]);
     expect(f.sessions.followups).toHaveLength(0);
-    expect(f.sessions.conversationLaunches[0].skills.map(skill => skill.id)).toEqual(['skill-review-gate']);
+    expect(f.sessions.conversationLaunches[0].skills.map(skill => skill.id)).toEqual([]);
 
     const snap = await f.engine.snapshot();
     const conversation = snap.conversations[0];

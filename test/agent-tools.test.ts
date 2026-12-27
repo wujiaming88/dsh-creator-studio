@@ -235,10 +235,11 @@ describe('execution completion tool', () => {
 
   it('writes confirmed Markdown briefs on submit and execution and injects the current file path/skills', async () => {
     const f = await fixture();
+    await f.engine.dispatch({ type: 'role.save', payload: { roleId: 'role-llm-research', skillIds: ['skill_3a0a08e6cb26'] } });
     const { creationId, sessionId } = await startExecution(f);
     const file = path.join(f.dir, 'briefs', `${creationId}.md`);
     expect(await readFile(file, 'utf8')).toBe('# 任务书标题\n\n任务书正文\n');
-    const boundSkillIds = ['skill-review-gate'];
+    const boundSkillIds = ['skill_3a0a08e6cb26'];
     expect(sessionId).toBeTruthy();
     const launch = f.sessions.conversationLaunches[0];
     expect(launch.skills.map(skill => skill.id)).toEqual(boundSkillIds);

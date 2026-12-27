@@ -34,6 +34,7 @@ function modelSnapshot(model: any = { ...TEST_REASONING_MODEL }, overrides: Reco
   const snapshot = uiSnapshot();
   const role = snapshot.roles.find(item => item.id === 'role-llm-research')!;
   role.model = model;
+  role.skillIds = ['skill_2cd28bd76430'];
   setUiConversation(snapshot, {
     botId: 'role-llm-research', sessionId: '', agentPreset: null, ...overrides,
   });
@@ -80,7 +81,7 @@ describe('CreatePage header context · conversation model picker and Skill summa
     expect(screen.getByText('模型')).toBeTruthy();
     expect(screen.getByText('Skill')).toBeTruthy();
     const skills = [...view.container.querySelectorAll('.cs-composerSkill')].map(node => node.textContent);
-    expect(skills).toEqual(['审稿红线']);
+    expect(skills).toEqual(['链接深读 · 小红书图文']);
     expect(screen.queryByText('未绑定 Skill')).toBeNull();
     const summary = view.container.querySelector('.cs-contextSkillSummary') as HTMLElement;
     expect(summary.getAttribute('aria-label')).toBe('查看已绑定 Skill：1 个');

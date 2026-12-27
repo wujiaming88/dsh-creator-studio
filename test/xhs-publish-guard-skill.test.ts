@@ -71,7 +71,7 @@ describe('built-in Xiaohongshu publish-compliance Skill', () => {
     expect(builtinSkills(now).find(skill => skill.id === XHS_PUBLISH_GUARD_ID)?.name).toBe('小红书发布合规与限流应对');
     const f = await fixture();
     const snapshot = await f.engine.snapshot();
-    expect(snapshot.skills).toHaveLength(8);
+    expect(snapshot.skills).toHaveLength(6);
     expect(snapshot.skills.find(skill => skill.id === XHS_PUBLISH_GUARD_ID)).toMatchObject({
       slug: XHS_PUBLISH_GUARD_SLUG,
       name: XHS_PUBLISH_GUARD_NAME,
@@ -79,7 +79,7 @@ describe('built-in Xiaohongshu publish-compliance Skill', () => {
       stableVersion: 1,
       stableHistory: [1],
     });
-    expect(snapshot.roles.slice(0, 4).every(role => role.skillIds.length === 1 && role.skillIds[0] === 'skill-review-gate')).toBe(true);
+    expect(snapshot.roles.slice(0, 4).every(role => role.skillIds.length === 0)).toBe(true);
     expect(snapshot.roles.slice(0, 4).every(role => !role.skillIds.includes(XHS_PUBLISH_GUARD_ID))).toBe(true);
     expect(snapshot.roles.find(role => role.name === 'Agent Harness研究员')?.skillIds).toEqual([
       XHS_PUBLISH_GUARD_ID, XHS_DEEP_READ_ID, 'skill-image-generation',
@@ -90,18 +90,18 @@ describe('built-in Xiaohongshu publish-compliance Skill', () => {
     const f = await fixture();
     const raw = readStudioDb(f.dir);
     raw.skills = raw.skills.filter(skill => skill.id !== XHS_PUBLISH_GUARD_ID);
-    raw.skills[0].name = '我改过的 B 站策划';
+    raw.skills[0].name = '我改过的链接深读';
     writeStudioDb(f.dir, raw);
-    expect(raw.skills).toHaveLength(7);
+    expect(raw.skills).toHaveLength(5);
 
     const reloaded = new StudioEngine({ rootDir: f.dir, now: () => Date.parse(now) });
     try {
       const snapshot = await reloaded.snapshot();
-      expect(snapshot.skills).toHaveLength(8);
+      expect(snapshot.skills).toHaveLength(6);
       expect(snapshot.skills.find(skill => skill.id === XHS_PUBLISH_GUARD_ID)?.draftFiles).toEqual(
         builtinXhsPublishGuardSkill(now).draftFiles,
       );
-      expect(snapshot.skills[0].name).toBe('我改过的 B 站策划');
+      expect(snapshot.skills[0].name).toBe('我改过的链接深读');
       expect(snapshot.roles).toHaveLength(5);
       expect(snapshot.conversations).toEqual([]);
       expect(readStudioDb(f.dir).skills.filter(skill => skill.id === XHS_PUBLISH_GUARD_ID)).toHaveLength(1);
@@ -128,7 +128,7 @@ describe('built-in Xiaohongshu publish-compliance Skill', () => {
     const reloaded = new StudioEngine({ rootDir: f.dir, now: () => Date.parse(now) });
     try {
       const snapshot = await reloaded.snapshot();
-      expect(snapshot.skills).toHaveLength(8);
+      expect(snapshot.skills).toHaveLength(6);
       expect(snapshot.skills.filter(skill => skill.slug === XHS_PUBLISH_GUARD_SLUG)).toHaveLength(1);
       expect(snapshot.skills.find(skill => skill.slug === XHS_PUBLISH_GUARD_SLUG)).toMatchObject({
         id: 'skill_user_xhs_guard',
@@ -149,7 +149,7 @@ describe('built-in Xiaohongshu publish-compliance Skill', () => {
     const reloaded = new StudioEngine({ rootDir: f.dir, now: () => Date.parse(now) });
     try {
       const snapshot = await reloaded.snapshot();
-      expect(snapshot.skills).toHaveLength(8);
+      expect(snapshot.skills).toHaveLength(6);
       expect(snapshot.skills.find(skill => skill.id === XHS_PUBLISH_GUARD_ID)?.name).toBe('我的合规审稿');
     } finally {
       reloaded.close();

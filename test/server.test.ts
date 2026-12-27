@@ -207,13 +207,13 @@ describe('local Creator Studio HTTP handler', () => {
       expect(notFound.status).toBe(404);
       expect(await notFound.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
 
-      const review = f.base.skills.find(skill => skill.id === 'skill-review-gate')!;
+      const review = f.base.skills.find(skill => skill.id === 'skill_3a0a08e6cb26')!;
       await f.engine.dispatch({
         type: 'skill.agentSave',
-        payload: { skillId: review.id, files: makeSkillFolder('review-redlines', review.description, '# 审稿红线\n\n第二版。') },
+        payload: { skillId: review.id, files: makeSkillFolder('xhs-publish-guard', review.description, '# 合规审稿\n\n第二版。') },
       });
-      await post(base, { type: 'skill.publish', payload: { skillId: 'skill-review-gate', note: '一次' } });
-      const conflict = await post(base, { type: 'skill.publish', payload: { skillId: 'skill-review-gate' } });
+      await post(base, { type: 'skill.publish', payload: { skillId: 'skill_3a0a08e6cb26', note: '一次' } });
+      const conflict = await post(base, { type: 'skill.publish', payload: { skillId: 'skill_3a0a08e6cb26' } });
       expect(conflict.status).toBe(409);
       expect(await conflict.json()).toMatchObject({ error: { code: 'INVALID_STATE' } });
 

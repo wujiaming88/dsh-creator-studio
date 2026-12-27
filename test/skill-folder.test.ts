@@ -47,9 +47,11 @@ describe('Agent Skills folder validation', () => {
       expect(skillFilesEqual(stable.files, skill.draftFiles)).toBe(true);
     }
     const first = builtinSkills('2026-01-01T00:00:00.000Z')[0];
-    expect(first.slug).toBe('bilibili-video-plan');
-    expect(first.draftFiles.map(file => file.path)).toEqual(['SKILL.md']);
-    expect(skillMdOf(first.draftFiles)).toContain('B 站视频策划');
+    expect(first.slug).toBe('xhs-publish-guard');
+    expect(first.draftFiles.map(file => file.path)).toEqual([
+      'SKILL.md', 'references/banned-entities.md', 'references/review-checklist.md', 'references/rewrite-examples.md',
+    ]);
+    expect(skillMdOf(first.draftFiles)).toContain('发布前自检');
     expect(skillFilesKey(first.draftFiles)).toBe(skillFilesKey(first.versions[0].files));
     expect(skillFilesKey([])).toBe('[]');
     expect(skillMdOf([])).toBe('');

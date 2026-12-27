@@ -1,10 +1,10 @@
-# 雕龙阁（Creator Studio）产品模型 · v0.23.0 Bot 直聊 + 安静创作页
+# 雕龙阁（Creator Studio）产品模型 · v0.24.0 Bot 直聊 + 安静创作页
 
 > 面向一人内容工作室的 **DSH 原生会话创作入口**。
 >
 > 不是 AI 写手，也不是自动发布器；不保存最终稿件，不做内容库。
 >
-> v0.19.0 起是 **Bot 直聊**：**一个对话固定一个 Bot**；聊天、任务书、确认后的执行与继续修改都在**同一条 DSH 原生会话**里完成。旧的主 Bot / 子 Bot、主 Bot 总控、工作台、主 Bot 模型位、审批卡与平台对象已经整体移除。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子并给现有 v4 库幂等补齐。v0.20.0 增加会话上下文条：选中 Bot 后展示当前有效模型 / 推理等级与绑定 Skill，并允许在首条消息前按会话覆盖模型 / 推理等级；不修改 Bot 默认，不改变其他对话。v0.21.0 精简内置 Skill：不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 只重排创作页：当前对话 / 任务书标题成为 H1，Bot / 模型 / Skill 上移到标题下的上下文条，助手消息去卡片化，任务条当时放在 composer 上方（v0.23.0 已移入顶栏任务入口 + Drawer），composer 只保留输入、附件、清空与发送；后端、数据与模型注入不变。v0.23.0 把常驻任务条移出主对话，改为顶栏「任务」入口（阶段 + 交付数）打开「任务与交付」Drawer；数据、动作、工具、模型注入不变。v0.22.1 是防溢出加固补丁：仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 并补 design contract 断言，数据、动作与模型注入不变。本文只描述当前模型；v0.18 及更早的产品说明作为历史记录保留在 git 与 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的旧章节，不再指导实现。
+> v0.19.0 起是 **Bot 直聊**：**一个对话固定一个 Bot**；聊天、任务书、确认后的执行与继续修改都在**同一条 DSH 原生会话**里完成。旧的主 Bot / 子 Bot、主 Bot 总控、工作台、主 Bot 模型位、审批卡与平台对象已经整体移除。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置 Skill 种子并给现有 v4 库幂等补齐。v0.20.0 增加会话上下文条：选中 Bot 后展示当前有效模型 / 推理等级与绑定 Skill，并允许在首条消息前按会话覆盖模型 / 推理等级；不修改 Bot 默认，不改变其他对话。v0.21.0 精简内置 Skill：不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 只重排创作页：当前对话 / 任务书标题成为 H1，Bot / 模型 / Skill 上移到标题下的上下文条，助手消息去卡片化，任务条当时放在 composer 上方（v0.23.0 已移入顶栏任务入口 + Drawer），composer 只保留输入、附件、清空与发送；后端、数据与模型注入不变。v0.23.0 把常驻任务条移出主对话，改为顶栏「任务」入口（阶段 + 交付数）打开「任务与交付」Drawer；数据、动作、工具、模型注入不变。v0.22.1 是防溢出加固补丁：仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 并补 design contract 断言，数据、动作与模型注入不变。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个内置 Skill：新库 5 Bot / 6 Skill，4 个领域 Bot 初始不绑定 Skill；旧 v5 库加载时按 ID 或 slug 清理这两个 Skill 及所有 Bot 的对应绑定。本文只描述当前模型；v0.18 及更早的产品说明作为历史记录保留在 git 与 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的旧章节，不再指导实现。
 
 ## 1. 为谁解决什么问题
 
@@ -41,7 +41,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 - **一个对话最多一个 Creation**：`creations.conversation_id` 在 SQLite 唯一，Zod 也拒绝重复；`creation.execute` 与 `brief.submit` 在 `executedAt` 之后都被拒绝。
 - **状态没有单独字段**：对话 / 任务阶段由 `sessionId`、`brief`、`executedAt`、`completedAt`、`archivedAt` 以及 DSH 运行态 (`chat.running`) 推导。UI 任务卡阶段：待确认 / 执行中 / 已完成。
 - **模型 route**：`Conversation.modelOverride` 缺省时跟随 `role.model`（Bot 模型为 null 即跟随 DSH 默认）；`{mode:'default'}` 显式跟随 DSH 默认（不受 Bot 默认影响）；`{mode:'custom', model}` 固定为自定义 provider / model / reasoningEffort。标题下上下文条显示、聊天启动 / 恢复与 `creation.execute` 都使用同一个有效 route。覆盖只属于当前未开始对话，不修改 Bot 的默认；首条消息后锁定，切换 Bot 清空覆盖。
-- **数据**：SQLite `user_version = 5`，5 张表 `bots / skills / conversations / creations / pending_attachments`，`conversations` 增加可空 JSON 列 `model_override`。v0.19.1 的 v4 库加载时在事务中无损迁移到 v5（保留全部业务数据），并幂等补齐内置审稿 Skill；旧 v1–v3（含 7 表 v3）及更早库、旧 `studio.json` / `memory.json` 不读取、不迁移。新库 seed 5 Bot / 8 Skill（B 站视频策划 + 审稿红线 + 内置审稿「小红书发布合规与限流应对」+ 内置写作「链接深读 · 小红书图文」+ 4 生成），0 conversation / 0 creation；4 个默认领域 Bot 只绑 `review-redlines`；内置 Agent Harness研究员默认绑 `xhs-publish-guard`、`xhs-deep-read`、`image-generation`，其余内置 Skill 默认不绑定。旧 v5 库加载会幂等补齐缺失的 xhs-deep-read Skill 与 Agent Harness研究员 Bot；同 ID / slug 的 Skill、同 ID / 名称的 Bot 保留用户版本。已有库里的历史 Skill 副本不自动删除。
+- **数据**：SQLite `user_version = 5`，5 张表 `bots / skills / conversations / creations / pending_attachments`，`conversations` 增加可空 JSON 列 `model_override`。v0.19.1 的 v4 库加载时在事务中无损迁移到 v5（保留全部业务数据），并幂等补齐内置审稿 Skill；旧 v1–v3（含 7 表 v3）及更早库、旧 `studio.json` / `memory.json` 不读取、不迁移。新库 seed 5 Bot / 6 Skill（内置审稿「小红书发布合规与限流应对」+ 内置写作「链接深读 · 小红书图文」+ 4 生成），0 conversation / 0 creation；4 个默认领域 Bot 初始 `skillIds` 为空；内置 Agent Harness研究员默认绑 `xhs-publish-guard`、`xhs-deep-read`、`image-generation`，其余内置 Skill 默认不绑定。旧 v5 库加载先由 `removeRetiredSkills` 按 ID 或 slug 删除 v0.21.0 遗留的 B 站视频策划 / 审稿红线（含被改过 ID 或 slug 的副本），并从所有 Bot 的 `skillIds` 移除对应引用、递增受影响 Bot 的 `revision` 与 `updatedAt`；未命中不写库，重复加载幂等。随后仍幂等补齐缺失的 xhs-deep-read Skill 与 Agent Harness研究员 Bot；同 ID / slug 的 Skill、同 ID / 名称的 Bot 保留用户版本。其他历史 Skill 副本（来源核查 / 母稿结构 / 小红书语感 / 小红书图文格式 / X thread 格式 / 封面简报 / 视频分镜）不自动删除。
 
 ## 3. 用户流程
 
@@ -76,7 +76,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 
 ## 6. 当前验证状态
 
-- **已通过（自动化 / 静态）**：当前 **41 test files / 380 tests**、覆盖率（statements 96.92% / branches 90.31% / functions 98.33% / lines 98.74%）、typecheck、build、设计契约 `test/design-contract.test.ts` 7/7、Promptfoo 离线 golden 6/6（44 assertions）与 bench 8 个操作。具体数字以 [TESTING.md](TESTING.md) 的 v0.23.0 段为准。
+- **已通过（自动化 / 静态）**：当前 **42 test files / 383 tests**、覆盖率（statements 96.94% / branches 90.35% / functions 98.34% / lines 98.74%）、typecheck、build、设计契约 `test/design-contract.test.ts` 7/7、Promptfoo 离线 golden 6/6（44 assertions）与 bench 8 个操作。具体数字以 [TESTING.md](TESTING.md) 的 v0.24.0 段为准。
 - **已通过（官方 v0.23.0 包真实窗口）**：官方包安装后在真实 DSH Desktop 窗口打开合成对话，主对话不再常驻任务条，顶栏「任务 已完成 1」入口打开「任务与交付」Drawer，任务书预览 Modal 叠层并在关闭后返回 Drawer，`交付文件 1` 默认收起 / 展开后显示 `上下文工程简介.md` 与预览 / 下载图标；4 张 2193×1557 官方截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0230-manifest.json](screenshots/v0230-manifest.json)。窗口只读、未发送付费模型消息；live 计数不变，active 为用户原对话，合成对话归档。
 - **历史（官方 v0.22.1 包真实窗口）**：当时在真实 DSH Desktop 窗口验证标题层级、上下文条、去卡片化消息、常驻 composer 上方任务条、交付文件限高展开与精简 composer；三张 2193×1557 官方截图与逐图哈希见 [v0221-manifest.json](screenshots/v0221-manifest.json)。v0.22.1 的官方证据不再代表 v0.23.0 的界面。
 - **历史（v0.21.0）**：官方 v0.21.0 tarball（SHA-256 `7225f88a…3ab07`）在真实窗口验证了 8 个内置 Skill / 5 个内置 Bot 的清理与补入、Skill 文件与 Bot 绑定；5 张截图与逐图哈希见 [v0210-manifest.json](screenshots/v0210-manifest.json)。

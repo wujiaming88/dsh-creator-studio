@@ -1,6 +1,6 @@
 # 开发、验证与发布流程
 
-> 适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。当前为 v0.23.0：SQLite `user_version = 5`（5 张表 + `conversations.model_override`），Host 工具 7 个，动作 25 个；v4→v5 自动无损迁移。v0.23.0 的创作页实时窗口验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0230-manifest.json](screenshots/v0230-manifest.json)；v0.22.1 及更早证据保留为历史。
+> 适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。当前为 v0.24.0：SQLite `user_version = 5`（5 张表 + `conversations.model_override`），Host 工具 7 个，动作 25 个；v4→v5 自动无损迁移。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个旧内置 Skill，新库 5 Bot / 6 Skill，旧 v5 库加载时幂等清理两 Skill 与所有 Bot 对应绑定；其真窗验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)，v0.23.0 入口迁移验收（[v0230-manifest.json](screenshots/v0230-manifest.json)）及更早证据保留为历史。
 
 ## 1. Feature 分支与 PR
 
@@ -37,13 +37,13 @@ git push origin vX.Y.Z
 ```
 
 - 已推送的 tag 视为不可变，不移动、不删除、不重打。坏版本通过新版本号和新 tag 修复。
-- **版本历史（≤v0.18 仅作存档）**：v0.1–v0.18 的逐版明细原样保留在 [docs/TESTING.md](TESTING.md) 的「历史验证记录（≤v0.18）」与 git history 中，其中主 Bot、平台、工作台、`user_version = 3` / 7 表、双会话等描述都不代表当前 v0.23.0；不要从旧版本条目推断当前接口。当前版本为 **v0.23.0（Bot 直聊 + 安静创作页、SQLite v5 / 5 表、7 工具、25 动作、5 个内置 Bot / 8 个内置 Skill）**。
+- **版本历史（≤v0.18 仅作存档）**：v0.1–v0.18 的逐版明细原样保留在 [docs/TESTING.md](TESTING.md) 的「历史验证记录（≤v0.18）」与 git history 中，其中主 Bot、平台、工作台、`user_version = 3` / 7 表、双会话等描述都不代表当前 v0.24.0；不要从旧版本条目推断当前接口。当前版本为 **v0.24.0（Bot 直聊 + 安静创作页、SQLite v5 / 5 表、7 工具、25 动作、5 个内置 Bot / 6 个内置 Skill）**。
 
 ## 2.1 数据结构（v5，v4→v5 迁移）
 
 - 业务状态使用 SQLite + Drizzle 的 `<studioRoot>/studio.db`，`PRAGMA user_version = 5`，5 张表 `bots / skills / conversations / creations / pending_attachments`；`conversations` 增加可空 JSON `model_override`（`Conversation.modelOverride?`，缺省跟随 Bot 默认）。`creations.conversation_id` 唯一；`pending_attachments` 按 `conversationId` 归属。
 - **迁移策略**：v0.19.1 的 v4 库允许由 `migrateV4ToV5` 在事务中无损加列 / 升级（不丢任何业务数据）；新库直接 seed。旧 `studio.json`、`memory.json`、v0.18.x 的 v3（7 表）库及更早库仍一律不读取、不迁移，一律报错。不要添加 v1–v3 迁移或降级分支；升级前仍应备份旧数据库。
-- 长期记忆由官方 MemOS 本地插件自有的 `~/.dsh/memos-plugin` 管理，不进 Studio DB。最终交付前清理真实验收产生的聊天 / 任务 / 任务书 / 会话与测试 `studio.db`，并恢复用户数据备份（或全新 seed 5 Bot / 8 Skill / 0 creation / 0 conversation）；不得试图恢复旧 JSON 或 v3 及更早旧库。`ensureGenerationSkills` / `ensureXhsPublishGuardSkill` / `ensureXhsDeepReadSkill` / `ensureAgentHarnessRole` 只在现有库缺少对应内置时补入，同 ID / slug / 名称用户版本优先，不覆盖。
+- 长期记忆由官方 MemOS 本地插件自有的 `~/.dsh/memos-plugin` 管理，不进 Studio DB。最终交付前清理真实验收产生的聊天 / 任务 / 任务书 / 会话与测试 `studio.db`，并恢复用户数据备份（或全新 seed 5 Bot / 6 Skill / 0 creation / 0 conversation）；不得试图恢复旧 JSON 或 v3 及更早旧库。`removeRetiredSkills` 在旧 v5 库加载时按 ID 或 slug 删除旧内置 B 站视频策划 / 审稿红线并清理所有 Bot 绑定；`ensureGenerationSkills` / `ensureXhsPublishGuardSkill` / `ensureXhsDeepReadSkill` / `ensureAgentHarnessRole` 只在现有库缺少对应内置时补入，同 ID / slug / 名称用户版本优先，不覆盖。
 - 测试 / benchmark 用 `mkdtemp`，不碰真实用户数据目录。
 
 ## 2.2 客户端 bundle 与交互边界（v0.10.1 起，不可回退）
@@ -67,7 +67,7 @@ git push origin vX.Y.Z
 | 旧内容库 / 导出 / 旧媒体库 / 全局配置 | 不属于当前产品；改动中若出现旧 project / workflow / 素材库模型、配置 tab 或 UI 应删除 / 拒绝，不补兼容；生成能力走 DSH 原生媒体工具，产物在会话 `outputs/` | 真实窗口确认四个入口没有旧功能或全局模型设置暗示；不要恢复已移除的主线 |
 
 - **真实窗口回归**指在真实 DSH Desktop 窗口操作真实安装的插件：进入「雕龙阁」，打开受影响页面，执行受影响操作；有持久化时刷新 / 重开确认；有 UI 变化时保留新截图与逐页判定（[docs/UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)）。jsdom、单测、只看代码或旧截图都不算完成。
-- **v0.23.0 的当前验证状态**：自动化 / 静态与分项日志见 [TESTING.md](TESTING.md) v0.23.0 / v0.22.1 段；真实窗口验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.23.0 段。v0.22.1 及更早的验证保留为历史；后续改动仍须按改动范围重跑验证并重拍受影响页面；未手测的边界不得回溯称为已通过。
+- **v0.24.0 的当前验证状态**：自动化 / 静态与分项日志见 [TESTING.md](TESTING.md) v0.24.0 段；真实窗口验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.24.0 段。v0.23.0 / v0.22.1 及更早的验证保留为历史；后续改动仍须按改动范围重跑验证并重拍受影响页面；未手测的边界不得回溯称为已通过。
 - **允许临时验证安装。** feature 开发 / 验证期间，可以把临时或分支构建（打包 tarball，不能是工作区 `link:`）安装到本机 DSH 做真实回归；它只用于验证，不是发布版本。PR 里要写明是分支 / 临时构建的验证结果。
 - **最终安装必须恢复为 main tag。** 完成 feature 验证或合并后，按第 4 节安装最新 main tag；交付前核对本机安装来源 / 版本不是 feature 分支、临时 tarball 或工作区源码。未恢复就不算完成。
 - 没有执行的付费调用、设备 / 屏幕 / 状态不能写成已通过；在 PR 与验收记录中列出「尚未验证」。

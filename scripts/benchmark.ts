@@ -66,7 +66,7 @@ async function main(): Promise<void> {
         name: `性能 Bot ${index + 1}`,
         description: '用于本地性能基准的领域 Bot。',
         instructions: '你是这个领域的协作 Bot。先澄清问题，再给出可以验证的判断。',
-        skillIds: ['skill-review-gate'],
+        skillIds: ['skill_3a0a08e6cb26'],
         execution: { environmentId: 'dsh', agentId: null },
       },
     }));
@@ -128,17 +128,17 @@ async function main(): Promise<void> {
       },
     }));
 
-    const review = (await engine.snapshot()).skills.find(skill => skill.id === 'skill-review-gate')!;
+    const review = (await engine.snapshot()).skills.find(skill => skill.id === 'skill_3a0a08e6cb26')!;
     await engine.dispatch({
       type: 'skill.agentSave',
       payload: {
         skillId: review.id,
-        files: makeSkillFolder('review-redlines', review.description, '# 审稿流程\n\n- 先核对事实，再判断是否交付。'),
+        files: makeSkillFolder('xhs-publish-guard', review.description, '# 合规审稿流程\n\n- 先核对事实，再判断是否交付。'),
       },
     });
     await measure('skill.compare', 30, 250, index => engine.dispatch({
       type: 'skill.compare',
-      payload: { skillId: 'skill-review-gate', input: `样例输入 ${index + 1}`, judge: false },
+      payload: { skillId: 'skill_3a0a08e6cb26', input: `样例输入 ${index + 1}`, judge: false },
     }));
 
     await measure('snapshot.read.large', 30, 200, () => engine.snapshot());

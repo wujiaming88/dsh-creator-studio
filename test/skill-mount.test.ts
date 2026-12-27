@@ -3,6 +3,7 @@ import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/p
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { builtinSkills } from '../src/host/seed';
+import { builtinGenerationSkills } from '../src/host/generation-skills';
 import {
   DSH_PROJECT_SKILLS_DIR,
   mountBotSkills,
@@ -102,7 +103,10 @@ describe('DSH native project Skill mounting', () => {
 describe('persistent conversation Skill synchronisation', () => {
   it('writes once, no-ops for an unchanged binding, and removes or replaces Skills when the binding changes', async () => {
     const cwd = await tempDir();
-    const skills = builtinSkills('2026-03-03T08:00:00.000Z');
+    const skills = [
+      ...builtinSkills('2026-03-03T08:00:00.000Z'),
+      ...builtinGenerationSkills('2026-03-03T08:00:00.000Z'),
+    ];
     const [first, second, third] = skills;
     const initial = await syncBotSkills(cwd, [first, second]);
     expect(initial).toEqual({ directory: path.join(cwd, DSH_PROJECT_SKILLS_DIR), slugs: [first.slug, second.slug].sort() });

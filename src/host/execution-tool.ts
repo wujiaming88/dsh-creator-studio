@@ -1,5 +1,6 @@
 import type { StudioEngine } from './studio';
 import { EXECUTION_COMPLETE_TOOL_NAME } from '../shared/constants';
+import { toolOperationMetadata } from './brief-tool';
 
 function currentSessionId(exec: any): string {
   return String(exec?.agent?.session?.id ?? exec?.agent?.session?.header?.id ?? exec?.agent?.id ?? '').trim();
@@ -66,6 +67,7 @@ export function createExecutionCompleteTool(engine: Pick<StudioEngine, 'dispatch
         type: 'execution.complete',
         payload: {
           sessionId,
+          ...toolOperationMetadata(exec, sessionId, EXECUTION_COMPLETE_TOOL_NAME),
           ...(extra.deliverables !== undefined ? { deliverables: extra.deliverables } : {}),
         },
       });

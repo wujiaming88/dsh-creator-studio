@@ -6,6 +6,7 @@ import { createCreatePages } from './pages-create';
 import { createStudioPages } from './pages-studio';
 import { STUDIO_CSS } from './styles';
 import type { ViewKey } from './types';
+import { createRemoteStudio, REMOTE_STUDIO_CSS } from './remote/pages';
 
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: 'create', label: '创作', icon: 'sparkle' },
@@ -77,6 +78,7 @@ export function createClientPlugin(React: any) {
   const studio = createStudioPages(React, core);
   const create = createCreatePages(React, core);
   const { Icon, Button, Spinner } = core;
+  const { RemoteStudioPage } = createRemoteStudio(React, core);
   let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
   let retainSessionImpl: ((sessionId: string) => any) | null = null;
   let clientCtx: any = null;
@@ -382,7 +384,7 @@ export function createClientPlugin(React: any) {
     );
   }
 
-  function App(props: any = {}) {
+  function LocalApp(props: any = {}) {
     const reloadPage = () => {
       if (typeof props.__reload === 'function') {
         props.__reload();
@@ -413,6 +415,27 @@ export function createClientPlugin(React: any) {
       >
         <AppInner {...props} __reload={reloadPage} />
       </core.ErrorBoundary>
+    );
+  }
+
+  function App(props: any = {}) {
+    const [feature, setFeature] = useState(props.__initialFeature === 'remote' ? 'remote' : 'local');
+    const [remoteVisited, setRemoteVisited] = useState(props.__initialFeature === 'remote');
+    const selectFeature = (next: string) => { if (next === 'remote') setRemoteVisited(true); setFeature(next); };
+    return (
+      <div className="cs-shell" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%' }}>
+        <style>{STUDIO_CSS + REMOTE_STUDIO_CSS}</style>
+        <nav aria-label="创作功能" style={{ display: 'flex', gap: 8, padding: '10px 20px', borderBottom: '1px solid var(--cs-border)', flexShrink: 0 }}>
+          <Button aria-pressed={feature === 'local'} variant={feature === 'local' ? 'primary' : 'quiet'} onClick={() => selectFeature('local')}>本地创作</Button>
+          <Button aria-pressed={feature === 'remote'} variant={feature === 'remote' ? 'primary' : 'quiet'} onClick={() => selectFeature('remote')}>远端创作</Button>
+        </nav>
+        <section hidden={feature !== 'local'} style={{ display: feature === 'local' ? 'flex' : 'none', flex: 1, minHeight: 0 }}>
+          <core.VisibilityScope active={feature === 'local'}><LocalApp {...props} /></core.VisibilityScope>
+        </section>
+        {remoteVisited ? <section hidden={feature !== 'remote'} style={{ display: feature === 'remote' ? 'block' : 'none', flex: 1, minHeight: 0, overflow: 'auto' }}>
+          <core.VisibilityScope active={feature === 'remote'}><RemoteStudioPage __api={props.__remoteApi} __store={props.__remoteStore} active={feature === 'remote'} /></core.VisibilityScope>
+        </section> : null}
+      </div>
     );
   }
 

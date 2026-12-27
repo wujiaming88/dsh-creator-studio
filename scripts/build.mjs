@@ -1,11 +1,16 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile, mkdir, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { build } from 'esbuild';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = path.join(root, 'dist');
-const { name: PLUGIN_ID } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+const { name: PLUGIN_ID, version } = manifest;
 
 await rm(outdir, { recursive: true, force: true });
 
@@ -28,7 +33,7 @@ await build({
   // Host plugins are loaded as ESM. Runtime dependencies that ship native
   // binaries (better-sqlite3) or CJS helper requirements (yaml) stay external;
   // DSH installs them with the bundle from `dependencies`.
-  external: ['better-sqlite3', 'yaml'],
+  external: ['better-sqlite3', 'yaml', 'ws'],
   outfile: path.join(outdir, 'index.js'),
 });
 
@@ -77,4 +82,44 @@ const clientOutput = [
 
 await writeFile(path.join(outdir, 'client.js'), clientOutput);
 
-console.log('Built dist/index.js and dist/client.js');
+// Exact Host-only companion. No browser bundle and no SSH plugin dependency.
+const temporary = await mkdtemp(path.join(tmpdir(), 'creator-studio-runtime-build-'));
+const NL = String.fromCharCode(10);
+try {
+  const packageDir = path.join(temporary, 'package');
+  await mkdir(packageDir);
+  const host = await readFile(path.join(outdir, 'index.js'));
+  const hostHash = createHash('sha256').update(host).digest('hex');
+  const runtimeManifest = { version, protocol: 1, hostHash, nodeVersion: '24.22.3', dshVersion: '0.4.0-rc.1' };
+  const runtimePackage = {
+    name: '@wujiaming88/dsh-creator-studio-runtime', version, private: true, type: 'module', license: manifest.license,
+    description: '雕龙阁独立远端 Host，无 Client；完整会话与状态在远端保存。',
+    main: './index.js', exports: { '.': './index.js', './package.json': './package.json' },
+    files: ['index.js', 'host.js', 'runtime-manifest.json', 'cordis.patch.yml'],
+    engines: { node: '^24.22.3 || >=26.13.1', dsh: '^0.4.0-rc.1' },
+    dependencies: Object.fromEntries(['better-sqlite3', 'yaml', 'ws'].map(key => [key, manifest.dependencies[key]])),
+    dsh: { bundle: { patch: './cordis.patch.yml' } },
+  };
+  await writeFile(path.join(packageDir, 'package.json'), JSON.stringify(runtimePackage, null, 2) + NL);
+  await writeFile(path.join(packageDir, 'host.js'), host);
+  await writeFile(path.join(packageDir, 'index.js'), [
+    "import { apply as applyHost } from './host.js';",
+    "export const name = 'creator-studio-runtime';",
+    "export const inject = ['webServer', 'connection', 'connection:authentication', 'sessionController', 'agents', 'agentPresets'];",
+    'export function apply(ctx, config = {}) { return applyHost(ctx, { ...config, runtimeOnly: true }); }',
+    '',
+  ].join(NL));
+  await writeFile(path.join(packageDir, 'runtime-manifest.json'), JSON.stringify(runtimeManifest, null, 2) + NL);
+  await writeFile(path.join(packageDir, 'cordis.patch.yml'), [
+    '- insert:', '    - id: creator-studio-runtime',
+    "      name: '@wujiaming88/dsh-creator-studio-runtime'",
+    '      config:', '        runtimeOnly: true', '',
+  ].join(NL));
+  const archive = path.join(outdir, 'remote-runtime.tgz');
+  await promisify(execFile)('tar', ['-czf', archive, '-C', temporary, 'package']);
+  const archiveHash = createHash('sha256').update(await readFile(archive)).digest('hex');
+  await writeFile(path.join(outdir, 'remote-runtime-manifest.json'), JSON.stringify({ ...runtimeManifest, archiveHash }, null, 2) + NL);
+} finally {
+  await rm(temporary, { recursive: true, force: true });
+}
+console.log('Built Host, Client and exact remote-runtime.tgz');

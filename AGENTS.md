@@ -2,7 +2,11 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。对用户统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或「主理人」。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名 **雕龙阁**，英文名 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。**v0.18.0 起不再有「平台」一等概念**（`ChannelPack / channels / PlatformsPage / ChannelChip`、`channel.*` 动作均已删除），平台规范用 Skill 表达；**v0.19.0 起不再有主 Bot / 子 Bot、主 Bot 总控、工作台 Drawer、主 Bot 模型位、主 Bot 授权卡 / 审批卡 / 任务 job、draft / 旧附件 alias**。不要让这些旧模型以任何形式回到当前界面、数据、动作或工具里。
 
-## 当前产品（v0.24.1 · Bot 直聊 + 安静创作页 · 适配 DSH 0.4）
+## 当前产品（v0.25.0 · 独立本地 / 远端 Bot 直聊）
+
+**v0.25.0 新增两个独立产品功能**：本地创作与远端创作由用户选择，独立入口 / store / API / 列表 / 草稿 / busy / 错误边界；不自动迁移、同步或失败回退。零依赖 `dsh-remote-ssh`，只使用系统 SSH 与 DSH 公开接口；自有隔离初始化、精确运行时包、Cookie / mux、鉴权重连、配置 / 更新和文件代理。远端业务状态、Native Session、日志与文件为权威；同会话完成聊天、任务书确认、执行、交付与继续修改。新增远端 control 表不改本地 SQLite v5 / 五业务表 / 25 动作，远端专用动作独立约束；七个工具仍只给持久所属且实际 Spec 匹配的 Agent，入口和完成写回都校验 fence。
+
+远端 command 使用明确资源 / operationId / CAS，operation / domain / outbox 同 SQLite 事务；prepared Native 绑定先落库才投递，unknown 不换 ID 盲重发。task / artifact revision 分离，交付只使用已验证的64hex版本；永久远端 profile 不得被重启或升级覆盖，只通过官方 CLI 更新自有依赖。二次 owner 准入需要 `connection` 与 `connection:authentication` 注入。放弃不伪造 completed，审批严格原生事件与词汇；外部 Native owner / 媒体任务与费用停止不承诺。配置与能力范围见 [docs/REMOTE.md](docs/REMOTE.md)；当前验收只以实际测试与真窗记录为准，不把自动化、空会话或旧截图当完整远端验收。
 
 **v0.24.1 是 DSH 0.4.0-rc.1 兼容声明补丁**：`engines.dsh = ^0.3.0-rc.2 || ^0.4.0-rc.1`，保留 0.3 系列；现有 Host / Client API 不变；profile 尚无库时沿用主目录旧库、已有 profile 库与显式 studioRoot 优先，不搬移或合并数据，不新增数据迁移、不改 UI / 动作 / 工具 / Prompt。升级检查及本次验收见 [docs/DSH-COMPATIBILITY.md](docs/DSH-COMPATIBILITY.md)；v0.24.0 的截图仅是布局历史参考，不代表 0.4 运行时已验收。
 

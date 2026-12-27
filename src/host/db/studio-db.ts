@@ -241,7 +241,7 @@ export class StudioDatabase {
   }
 
   /** Atomically replace the durable snapshot. The in-memory engine commits only after this succeeds. */
-  write(data: StudioData): void {
+  write(data: StudioData, commit?: (sqlite: Database.Database) => void): void {
     this.db.transaction(tx => {
       tx.delete(bots).run();
       tx.delete(skills).run();
@@ -319,6 +319,7 @@ export class StudioDatabase {
           lastActiveAt: conversation.lastActiveAt,
         }))).run();
       }
+      commit?.(this.sqlite);
     });
   }
 

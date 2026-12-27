@@ -9,6 +9,19 @@ const C = ui.__components;
 
 afterEach(cleanup);
 
+describe('UI kit · independent feature visibility', () => {
+  it.each(['Modal', 'Drawer', 'ConfirmDialog'])('does not trap focus or render %s for an inactive feature', async component => {
+    const Part = C[component];
+    const props = { title: '独立功能弹窗', message: '确认内容', onClose: vi.fn(), onCancel: vi.fn(), onConfirm: vi.fn() };
+    const { rerender } = render(<C.VisibilityScope active={false}><Part {...props}>正文</Part></C.VisibilityScope>);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<C.VisibilityScope active><Part {...props}>正文</Part></C.VisibilityScope>);
+    await waitFor(() => expect(screen.getByRole('dialog', { name: '独立功能弹窗' })).toBeTruthy());
+    rerender(<C.VisibilityScope active={false}><Part {...props}>正文</Part></C.VisibilityScope>);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
 describe('UI kit · Button and IconButton', () => {
   it('maps button variants, sizes, icon slots and loading to the v0.6 control contract', () => {
     const onClick = vi.fn();

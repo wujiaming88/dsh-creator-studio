@@ -5,6 +5,17 @@ function currentSessionId(exec: any): string {
   return String(exec?.agent?.session?.id ?? exec?.agent?.session?.header?.id ?? exec?.agent?.id ?? '').trim();
 }
 
+/** Public DSH ToolRunContext.callId/rootCallId, not the transient execution token. */
+export function toolOperationMetadata(exec: any, sessionId: string, toolName: string): Record<string, unknown> {
+  if (typeof exec?.callId !== 'string' || !exec.callId.trim()) return {};
+  const callId = exec.callId;
+  return { _tool: {
+    callId,
+    ...(typeof exec.rootCallId === 'string' && exec.rootCallId ? { rootCallId: exec.rootCallId } : {}),
+    operationId: JSON.stringify([sessionId, toolName, callId]),
+  } };
+}
+
 /**
  * Agent-facing save path for the task brief produced in a Bot conversation.
  * The Host derives the conversation and creation from the calling session id,
@@ -55,7 +66,7 @@ export function createBriefSaveTool(engine: Pick<StudioEngine, 'dispatch'>): any
       if (!sessionId) throw new Error('无法识别当前 DSH 会话，任务书未保存。');
       const response = await engine.dispatch({
         type: 'brief.submit',
-        payload: { ...(args as Record<string, unknown>), sessionId },
+        payload: { title: (args as any).title, content: (args as any).content, sessionId, ...toolOperationMetadata(exec, sessionId, BRIEF_SAVE_TOOL_NAME) },
       });
       return response.result;
     },

@@ -1,0 +1,76 @@
+# v0.25.0 远端验收映射与实机证据
+
+## 判定口径
+
+这是设计 B01–B44 的测试映射，不将某文件通过等同该场景所有真实组合通过。最后自动化结果以 [TESTING.md](TESTING.md) 为准；真实窗口仍因桌面锁定未执行。媒体费用、外部任务取消、全部 Native owner 强控制、远端 Skill 作者 / A/B / MemOS Viewer 均不在本次已验能力内。
+
+## 实机核心闭环（隔离目录）
+
+- devbox_sg 独立 Node24.22.3 / DSH0.4.0-rc.1 / runtime0.25，实际 SQLite13.0.3 memory SELECT1 与 owner / Cookie / mux 健康通过，不依赖 SSH 插件，不替换系统 Node22.23.4。
+- 运行包：7af3b1135a63b3b32564f7f3add3c09c8987654dfa2c443c936b553864888c18；同部署 b05245c4-1569-4316-85ca-655127a1b2b6。
+- 模型：ark / deepseek-v4-1-flash-261214；文本、小量回合，无媒体。通过本机公开凭据服务仅取 Ark，经 SSH stdin→Native credentials API 使用独立测试引用。
+- 正常 Case：conversation `proof-conversation-99265167-a46b-46c9-81a8-84b2f157277c`；creation `creation_7bb6a143a7ca`；Session `creator-studio-7916b115-1a05-43c5-92d2-b9f13a16cde3` 全程保持。
+- 模型真实工具保存任务书，用户确认 execute 返回 admitted。测试客户端于 2026-12-27T16:08:56.171Z 退出观察，远端于 16:09:15.110Z 写完成，比断开晚约19秒；新进程读取交付。
+- v1：211 bytes，文件 SHA256 a8645d291fd7f6081c50e1494ec698607f5fcf8864c9776304d8cedef353356c，artifact revision82cde6bf2d1a1b8e670d7fa59556ae523a5c66447959f993e1ad10cc06690aaf。
+- 同 Session 继续修改成 v2：278 bytes，文件 SHA256 c6e6e88edd17f41215475a76da805c8a785970fa50ef2563d60252a39d0a0115，revision a349a5341582f17d7f305a3292bf9338511b9776838b07fb6b2c5cfb5a613104，旧版本读取被拒。未新 creation、未重确认。
+- 结束时 Native idle / queue[] / pendingInput[]，69条事件。独立 Ark 引用已 API unset 并确认 cleared，官方 settings 删除测试 provider，服务 PID1555797 / supervisor1555790 已不存活；本机原凭据未写。
+- 第一个失败 Case 在 Native 创建后遇到服务晚就绪，但模型输入0；原ID未重发，经明确放弃与被动原op对账为终态。它是诊断记录，不计作完整Bot成功，也未用替代Session掩盖恢复。
+
+## B01–B44 覆盖映射
+
+| ID | 场景 | 自动化文件 | 实机范围 |
+| --- | --- | --- | --- |
+| B01 | 未配置/首次配置 | [remote-config](../test/remote-config.test.ts)、[client-remote](../test/client-remote.test.tsx)、[client-feature-isolation](../test/client-feature-isolation.test.tsx) | 新隔离配置/自有初始化通过；真窗未验 |
+| B02 | SSH失败/未知指纹/票据失效 | [remote-ssh](../test/remote-ssh.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B03 | 隧道成功但DSH未就绪 | [remote-service](../test/remote-service.test.ts)、[remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts) | 登录/mux/runtime健康通过 |
+| B04 | DSH鉴权失败/撤销/过期 | [remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts) | 真实多次重连同部署通过；撤销边界自动化 |
+| B05 | 版本/协议/插件缺失 | [remote-client](../test/remote-client.test.ts)、[remote-service](../test/remote-service.test.ts)、[remote-build-contract](../test/remote-build-contract.test.ts) | 实际固定Node/DSH/runtime/SQLite通过 |
+| B06 | 模型/preset/7工具缺失 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx)、[host-plugin](../test/host-plugin.test.ts) | 实际Ark目录/极简preset/brief与complete写回通过；媒体未测 |
+| B07 | Bot/Skill部署冲突/被改名 | [remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 实际显式独立文本Bot部署通过 |
+| B08 | 草稿切换Host/Bot | [client-remote](../test/client-remote.test.tsx)、[client-feature-isolation](../test/client-feature-isolation.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B09 | 首发双击/回执丢失 | [remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 实际旧未准入case原ID保留并明确放弃；正常新case单Session |
+| B10 | Agent创建后DB失败 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B11 | 同operationId不同payload | [remote-runtime](../test/remote-runtime.test.ts)、[remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B12 | 运行中换Host/删除连接 | [remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B13 | 本地退出/断网 | [remote-client](../test/remote-client.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 实际客户端退出后19秒远端完成通过 |
+| B14 | 远端Host重启/冷会话 | [remote-runtime](../test/remote-runtime.test.ts)、[remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B15 | 提问/权限等待时断线 | [remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B16 | 两窗口或原生UI同时控制 | [remote-control](../test/remote-control.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B17 | 任务书被更新/确认迟到 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx) | 实际brief摘要确认与同Session执行通过 |
+| B18 | 完成后继续修改 | [remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx) | 实际v1→v2、同creation/session、旧revision拒读通过 |
+| B19 | 停止当前轮次/队列残留 | [remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B20 | 超限/失败/跨对话附件 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx)、[attachments](../test/attachments.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B21 | 上传中断/重复上传 | [remote-client](../test/remote-client.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B22 | 交付缺失/软链越界/恶意文件名 | [remote-runtime](../test/remote-runtime.test.ts)、[remote-runtime-server](../test/remote-runtime-server.test.ts)、[remote-control](../test/remote-control.test.ts)、[artifacts](../test/artifacts.test.ts) | 实际211/278字节文件、真实hash/revision、读取通过 |
+| B23 | 下载中断/凭据失效 | [remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B24 | 磁盘满/清单与DB提交中断 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B25 | 待确认/执行中归档 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B26 | 删除归档对话/断线删除 | [remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B27 | 主机换身份/停用后历史 | [remote-config](../test/remote-config.test.ts)、[remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B28 | 本地卸载/远端卸载/停服务 | [remote-service](../test/remote-service.test.ts)、[remote-client](../test/remote-client.test.ts)、[host-plugin](../test/host-plugin.test.ts) | 实际自有客户端/服务收尾通过 |
+| B29 | 普通本机/普通DSH会话 | [host-plugin](../test/host-plugin.test.ts)、[agent-tools](../test/agent-tools.test.ts)、[client-feature-isolation](../test/client-feature-isolation.test.tsx)、[conversations](../test/conversations.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B30 | 旧库/schema/配置升级 | [studio-db](../test/studio-db.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[remote-config](../test/remote-config.test.ts)、[remote-service](../test/remote-service.test.ts) | 实际fresh SQLite13.0.3内存及独立v5初始化；旧本机回归自动化 |
+| B31 | 独立入口与故障隔离 | [host-plugin](../test/host-plugin.test.ts)、[client-feature-isolation](../test/client-feature-isolation.test.tsx)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B32 | 入口切换/未发送草稿 | [client-feature-isolation](../test/client-feature-isolation.test.tsx)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B33 | 两窗口分别选择对话后发送/上传 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B34 | 放弃→归档→删除 | [remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 实际旧case被动确证放弃；归档/删除自动化 |
+| B35 | 放弃/完成并发与迟到工具 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B36 | 无brief/旧brief确认 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+| B37 | 归档/放弃/删除后旧artifact URL | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[remote-runtime-server](../test/remote-runtime-server.test.ts)、[remote-control](../test/remote-control.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B38 | 伪造creator-studio Session ID/cwd | [host-plugin](../test/host-plugin.test.ts)、[remote-runtime](../test/remote-runtime.test.ts) | 实际合法工具写回通过；伪造隔离自动化 |
+| B39 | 更新模板/远端原生UI外部改组成 | [remote-runtime](../test/remote-runtime.test.ts)、[remote-service](../test/remote-service.test.ts)、[client-remote](../test/client-remote.test.tsx) | 实际官方settings配置跨新版启动保留；外部组成漂移自动化 |
+| B40 | 清缓存/ledger GC/删对话后重放旧op | [remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts)、[remote-config](../test/remote-config.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B41 | Native创建后绑定DB失败 | [remote-runtime](../test/remote-runtime.test.ts)、[host-plugin](../test/host-plugin.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B42 | 已完成后第二次manifest提交失败 | [remote-runtime](../test/remote-runtime.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B43 | 放弃fence下Host重启且有旧Inbox | [remote-runtime](../test/remote-runtime.test.ts)、[remote-control](../test/remote-control.test.ts) | 确定性自动化；未逐项实机/真窗 |
+| B44 | DB已commit但snapshot/view失败 | [remote-engine](../test/remote-engine.test.ts)、[remote-runtime](../test/remote-runtime.test.ts)、[remote-client](../test/remote-client.test.ts)、[remote-control](../test/remote-control.test.ts)、[client-remote](../test/client-remote.test.tsx) | 确定性自动化；未逐项实机/真窗 |
+
+## 真窗验收（隔离官方 DSH Web，2026-12-28）
+
+候选 0.25.0 tarball（SHA-256 `24f498dfb81e415f2e1007d9dd169b7fd06427db21ab06464c42587ef1108ac0`）经官方 CLI 安装到隔离 `DSH_HOME` 的 `web` profile，在本机真实官方 DSH Web 0.4.0-rc.1 页面（独立干净 Chrome 无痕窗口）验收；不是 jsdom，不是旧截图，也没有用户私人数据。验证范围：双入口与本地未发送草稿跨切换保留；SSH 托管主机页面“连接并预检”到“已就绪”，展示 Node 24.22.3 / DSH 0.4.0-rc.1 / runtime 0.25.0 及部署身份；远端 Bot 运行副本；完成会话聊天、任务入口、任务与交付 Drawer 及真实 278 字节 v2 文件预览。截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0250-manifest.json](screenshots/v0250-manifest.json)。
+
+真窗未发送新的模型消息，也未逐一点击停止 / 放弃 / 审批 / 继续修改 / 下载；这些操作的自动化与 Ark CLI 闭环证据见上。DSH Desktop 0.4.0-rc.1 不显示浏览器版配对设置，故未在 DSH Desktop 设置中测试；真窗使用同版本官方 Web 页面。
+
+## 剩余验收
+
+真窗已覆盖受影响页面与连接 / 展示 / 任务交付预览的主路径，并保存 6 张截图；窄屏 / 深色 / 读屏全流程、远端 Skill 作者 / A/B / MemOS Viewer、媒体费用与外部任务停止不在本次通过范围。正式 PR / main annotated tag / 双端最终安装状态见发布后记录；临时凭据已清理，测试根无非测试凭据。

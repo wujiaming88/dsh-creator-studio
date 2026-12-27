@@ -1,0 +1,71 @@
+{
+  "version": "0.25.0",
+  "date": "2026-12-28",
+  "stage": "candidate-v0.25.0-isolated-web",
+  "capturedWith": "CUA window screenshot; Chrome incognito window with no extensions; official DSH Web 0.4.0-rc.1 via official CLI, isolated DSH_HOME and synthetic data only",
+  "sourceScreenshot": {
+    "width": 2000,
+    "height": 1156,
+    "windowPoints": {
+      "width": 1512,
+      "height": 874
+    }
+  },
+  "crop": {
+    "x1": 371,
+    "y1": 160,
+    "x2": 2000,
+    "y2": 1156,
+    "width": 1629,
+    "height": 996,
+    "excludes": "Chrome chrome and DSH external sidebar; keeps Creator Studio plugin sidebar"
+  },
+  "candidateTarballSha256": "24f498dfb81e415f2e1007d9dd169b7fd06427db21ab06464c42587ef1108ac0",
+  "runtimeHostHash": "f478392c10554d4a9f6f402fc0bb38fc2be1ace7a6f338261c5219b00804bec3",
+  "runtimeArchiveSha256": "6743242ea88dfa04894374fa41fedf224b7835015bb88fc3e1ec273d5189278c",
+  "deploymentId": "b05245c4-1569-4316-85ca-655127a1b2b6",
+  "screenshots": [
+    {
+      "file": "v0250-local-entry.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "925b0c56821dd0f0f0e973b99536e360f070c6a1c505e47900d312a590c83124",
+      "description": "Independent local and remote feature entries; fresh synthetic local profile"
+    },
+    {
+      "file": "v0250-remote-config.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "f002d6c1b71d0ac71276ff988a58a74a2d4aca9562b2aa6829910060d13bdd39",
+      "description": "Managed SSH host connected and ready; Node 24.22.3 / DSH 0.4.0-rc.1 / runtime 0.25.0; identities visible"
+    },
+    {
+      "file": "v0250-remote-bots.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "debdca014485e570287e2a3fb6f8e83163864b04395d7c0386ddc7f8a712d2a2",
+      "description": "Remote Bot runtime copies including explicitly deployed synthetic acceptance Bot"
+    },
+    {
+      "file": "v0250-remote-create.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "f0c31eb9ade0323325d1b456f825df918e5e4c5c5b8c3a26494fc51cbe357330",
+      "description": "Completed remote proof conversation: prompt, brief-save reply, completion reply, task/deliverable entry"
+    },
+    {
+      "file": "v0250-remote-drawer.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "31d27fc430cd5d5a82060d1c0e8b7c3fa5ff8bc1489277193a5e6dcdb939bfee",
+      "description": "Remote task and deliverables drawer: task brief and 278-byte proof.txt with preview/download"
+    },
+    {
+      "file": "v0250-remote-deliverable.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "72c4e93c05b1ec706fd7338ca71993e42cea08b4a0af7220923868280614ce77",
+      "description": "Real remote deliverable preview showing v2 content"
+    }
+  ]
+}

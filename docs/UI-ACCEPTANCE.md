@@ -1,15 +1,22 @@
 # 雕龙阁 · 页面验收记录（v0.23.0）
 
-> **当前（v0.23.0 · 任务与交付入口迁移）：自动化 / 静态与候选包真实窗口通过；官方 v0.23.0 包验收与截图待发布后写入。** 当前变更是把主对话里常驻的任务与交付条移到顶栏「任务」入口 + 右侧「任务与交付」Drawer；数据 / 动作 / 工具 / Prompt 不变。自动化 / 静态见 [TESTING.md](TESTING.md) 的 v0.23.0 段；[v0221-manifest.json](screenshots/v0221-manifest.json)、[v0210-manifest.json](screenshots/v0210-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json) 及更早证据是 **历史记录**，不能当作 v0.23.0 的当前证据。
+> **当前（v0.23.0 · 任务与交付入口迁移）：官方 v0.23.0 包真实窗口验收已通过（2026-12-27）。** 当前四张 2193×1557 合成对话截图与逐图哈希见 [v0230-manifest.json](screenshots/v0230-manifest.json)；自动化 / 静态见 [TESTING.md](TESTING.md) 的 v0.23.0 段。v0.23.0 把主对话里常驻的任务与交付条移到顶栏「任务」入口 + 右侧「任务与交付」Drawer；数据 / 动作 / 工具 / Prompt 不变。v0.22.1 及更早（含 [v0221-manifest.json](screenshots/v0221-manifest.json)、[v0210-manifest.json](screenshots/v0210-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json)）是 **历史记录**，不能当作 v0.23.0 的当前证据。
 
-## v0.23.0 任务与交付入口迁移 · 官方包真窗验收（待补充）
+## v0.23.0 任务与交付入口迁移 · 官方包真窗验收（2026-12-27）
 
-**当前结论：自动化 / 静态与候选包真实窗口通过；官方 v0.23.0 包尚待发布后验收。** 本次只改客户端入口与样式，不改变数据、动作、工具、Prompt 或模型注入。
+**当前结论：通过（官方 v0.23.0 包 + 真实窗口 + 自动化）；窗口只读，未发送模型消息。** 官方 v0.23.0 包安装后在真实 DSH Desktop 窗口验证：主对话不再常驻任务条；顶栏「任务 已完成 1」入口打开右侧「任务与交付」Drawer；任务书预览 Modal 叠在 Drawer 上并在关闭后返回；交付文件默认收起，展开后显示预览 / 下载图标。自动化 / 静态：`pnpm verify` exit 0（2026-12-27；41 files / 380 tests；statements 96.92% / branches 90.31% / functions 98.33% / lines 98.74%；design contract 7/7；Promptfoo 6/6 / 44 assertions；bench 8 个操作全部通过）；PR [#69](https://github.com/wujiaming88/dsh-creator-studio/pull/69) 的 CI `verify` 通过（一次 `brief.submit` p95 波动后重跑通过）。完整分项见 [TESTING.md](TESTING.md) 的 v0.23.0 段。
 
-- **自动化**：`pnpm verify` exit 0（2026-12-27；41 files / 380 tests；statements 96.92% / branches 90.31% / functions 98.33% / lines 98.74%；design contract 7/7；Promptfoo 6/6 / 44 assertions；bench 8 个操作全部通过）。详见 [TESTING.md](TESTING.md) 的 v0.23.0 段。
-- **候选包真实窗口**：临时 0.23.0 tarball 在真实 DSH Desktop 1512×874 窗口验证：主对话不再有常驻任务条；顶栏「任务 已完成 12」入口（book 图标 + 状态 + 交付数）出现，点击打开 `Drawer title="任务与交付"`；任务书预览 Modal 叠在 Drawer 上方，关闭后回 Drawer；交付文件展开显示缩略图与下载链接；`.cs-drawerBody .cs-taskTitle` 允许任务标题完整换行。只读查看，未发送消息或改写业务数据；未保存含用户真实对话的截图。候选包不是最终证据。
-- **待补充**：官方 v0.23.0 tarball、main merge / tag、安装来源与应用状态、三张 2193×1557 合成对话截图与逐图 SHA-256、v0230-manifest.json、live 数据复核与未验证边界。官方包验收完成后替换本段。
-- **未验证 / 边界**：未发付费模型消息，未在真实窗口手测待确认 / 执行中任务、审阅并开始 / 执行 / 归档 / 删除、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程；这些由组件 / 引擎测试覆盖。真实窗口基线 1512×874 点，只验收桌面宽度。
+- **官方包与安装**：PR #69 合入 `main` 的合并提交为 `37a7459a9486259058043981f92c71b1b2357571`，annotated tag `v0.23.0`；`pnpm release:pack v0.23.0` 生成官方 tarball `.releases/v0.23.0/wujiaming88-dsh-creator-studio-0.23.0.tgz`，SHA-256 `0636c3231fb200a173be8e018067ad5537058f507e3f51d3e4843dc4c6dce4fa`。卸下同名候选包后通过 `plugin_manager install_bundle` 安装官方 tarball，返回 `application: applied` / version `0.23.0`；desktop profile 依赖指向该官方 `file:` tarball，安装目录为真实目录、版本 `0.23.0`、无 `src/`；installed `dist/client.js` 与仓库 / 安装包 SHA-256 一致（`2b49a833b1eac6a2d715a81999bce5a80e23f57862755b88f906df61087ab29d`）。
+- **真实窗口通过项（浅色 / 简体中文 / 1512×874 点窗口，CUA 原始 2693×1557；裁掉 DSH 外部侧栏后 2193×1557）**：
+  1. **主对话释放空间**：官方 v0.23.0 打开合成验收对话「上下文工程 · 真实窗口验收」（`conversation_54a6aef7facc`）底部，H1 与上下文条不变；主对话不再有常驻任务条，只有消息流与唯一 composer，composer 完整可见。
+  2. **顶栏任务入口**：动作区显示「新对话 / 任务 已完成 1 / 对话 / 在 DSH 中打开」；「任务」入口（`book` + 状态 + 交付数）只在有任务时出现，点击打开右侧「任务与交付」Drawer。
+  3. **Drawer 内容**：Drawer 显示「任务与交付」标题、任务卡标题「上下文工程简介（已确认）」、「已完成」Badge、「任务书」与默认收起的「交付文件 1」；Drawer 内任务卡不再重复 Bot 头像 / 名称 / 相对时间。
+  4. **任务书预览叠层**：点击「任务书」打开只读 Modal（标题「上下文工程简介（已确认）」、副题「任务书 · 大模型研究」、保存时间 / 244 字、安全 Markdown 正文）；Modal 叠在 Drawer 上方，关闭后 Drawer 仍在。
+  5. **交付文件**：关闭预览后在 Drawer 内展开「交付文件 1」，显示 `上下文工程简介.md`（4.7 KB）及预览 / 下载图标；Drawer 外的主对话与 composer 保持可见。
+  6. **标题换行**：`.cs-drawerBody .cs-taskTitle` 允许任务标题完整换行；官方合成对话标题较短，较长真实标题的换行在候选包窗口复核，未将用户真实对话截图留证。
+- **live 数据**：验收前备份 `.releases/_tmp/v0230-acceptance/live-before-v0230.db`（SHA-256 `d1a53743d957edbada50fb9e28019ce7ba0a20116ba1f97b69d2af32ba92cd46`，5 Bots / 8 Skills / 2 conversations / 2 creations / 0 pendingAttachments，`user_version = 5`，integrity ok）。验收开始时合成对话已归档；通过对话 Drawer 恢复并切到该对话，只读验收后切回用户原对话 `conversation_9691ae8eee03` 并在进行中列表再次归档合成对话。最终 live 仍为 5 Bots / 8 Skills / 2 conversations / 2 creations / 0 pendingAttachments，`user_version = 5`、`integrity_check = ok`，active 为用户原对话，合成对话 archived。仅 `conversations.active` / `last_active_at` / `archived_at` 发生 UI 切换更新（合成 `archived_at` 变为 `2026-12-27T05:05:23.653Z`），没有新增 / 删除 / 重命名对话或创作，没有发送模型消息或改写任务书 / 交付字段；最终一致快照 SHA-256 `e6ddf4f480ebfdbff5b21ef8fc623d3f2e15f951fd1e74b31f1104b40ca31fd8`。
+- **截图与复核（4 张，最终 2193×1557 PNG，SHA-256 见 manifest）**：`v0230-conversation.png`、`v0230-task-drawer.png`、`v0230-task-brief.png`、`v0230-deliverables.png`；逐图状态、fixture、SHA-256 与复核标记见 [v0230-manifest.json](screenshots/v0230-manifest.json)，均为 `official-v0.23.0` 阶段。截图使用合成对话，不含用户真实对话内容；裁剪只去掉 DSH 外部侧栏 `x < 500`，保留雕龙阁侧栏与主区。
+- **未验证 / 边界**：官方窗口未发送付费模型消息，未实际走待确认 / 执行中任务、审阅并开始 / 执行 / 归档 / 删除 / 继续修改；未手测空对话可选态、待确认 / 执行中任务入口、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程、错误态；这些由 jsdom / 引擎测试与静态契约覆盖，不能称为真实窗口手测。只验收桌面宽度（1512×874 点）。
 
 ## v0.22.1 创作页 UX/UI 优化 · 官方包真实窗口验收（2026-12-27）
 

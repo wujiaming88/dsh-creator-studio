@@ -1,0 +1,136 @@
+{
+  "version": "0.23.0",
+  "evidenceStage": "official v0.23.0 + real-window UI evidence",
+  "capturedOn": "2026-12-27 13:04:35–13:04:59 Asia/Shanghai",
+  "environment": {
+    "app": "DSH Desktop 0.3.0-rc.4",
+    "os": "macOS",
+    "theme": "light",
+    "language": "zh-CN",
+    "windowPoints": [
+      1512,
+      874
+    ],
+    "cuaRawPixels": [
+      2693,
+      1557
+    ],
+    "finalPixels": [
+      2193,
+      1557
+    ],
+    "crop": "CUA 原始 2693×1557 裁掉左侧 DSH 外部侧栏 x<500：crop((500,0,2693,1557)) → 2193×1557，PNG，不拉伸。"
+  },
+  "reviewedBy": "lead agent：在官方 v0.23.0 包安装后的真实 DSH CUA 窗口打开雕龙阁，切到合成验收对话并逐张查看、截取原始截图；裁剪按 (500,0,2693,1557) 确定性执行，最终 2193×1557 PNG 的 SHA-256 写入逐图记录。",
+  "evidenceNote": "官方 v0.23.0 包（PR #69 合入 main 的合并提交 37a7459a9486259058043981f92c71b1b2357571，annotated tag v0.23.0，tarball SHA-256 0636c3231fb200a173be8e018067ad5537058f507e3f51d3e4843dc4c6dce4fa）安装后，在真实 DSH Desktop 窗口核对创作页任务入口、任务与交付 Drawer、任务书预览叠层与交付展开并重拍四张截图。v0.22.1 及更早的官方 tag、tarball、manifest 与截图保留为历史，不移动旧 tag。现场使用 live 中的合成验收对话 conversation_54a6aef7facc，不使用用户真实对话内容截图。",
+  "officialTag": "v0.23.0",
+  "officialCommit": "37a7459a9486259058043981f92c71b1b2357571",
+  "officialSha256": "0636c3231fb200a173be8e018067ad5537058f507e3f51d3e4843dc4c6dce4fa",
+  "pr": "https://github.com/wujiaming88/dsh-creator-studio/pull/69",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.23.0/wujiaming88-dsh-creator-studio-0.23.0.tgz",
+  "installedVersion": "0.23.0",
+  "installResult": "applied",
+  "installedClientSha256": "2b49a833b1eac6a2d715a81999bce5a80e23f57862755b88f906df61087ab29d",
+  "liveStateCheck": {
+    "beforeBackup": ".releases/_tmp/v0230-acceptance/live-before-v0230.db",
+    "beforeSha256": "d1a53743d957edbada50fb9e28019ce7ba0a20116ba1f97b69d2af32ba92cd46",
+    "beforeCounts": {
+      "bots": 5,
+      "skills": 8,
+      "conversations": 2,
+      "creations": 2,
+      "pendingAttachments": 0,
+      "userVersion": 5,
+      "integrity": "ok"
+    },
+    "finalCounts": {
+      "bots": 5,
+      "skills": 8,
+      "conversations": 2,
+      "creations": 2,
+      "pendingAttachments": 0,
+      "userVersion": 5,
+      "integrity": "ok"
+    },
+    "finalSnapshotSha256": "e6ddf4f480ebfdbff5b21ef8fc623d3f2e15f951fd1e74b31f1104b40ca31fd8",
+    "activeConversationIdAtFinal": "conversation_9691ae8eee03",
+    "screencastConversationId": "conversation_54a6aef7facc",
+    "preserved": {
+      "conversationIds": [
+        "conversation_9691ae8eee03",
+        "conversation_54a6aef7facc"
+      ],
+      "creationIds": [
+        "creation_8d1544cb4bfe",
+        "creation_d79950f24a98"
+      ],
+      "userConversationTitle": "https://x.com/itsKhalidFahad/sta",
+      "syntheticConversationTitle": "上下文工程 · 真实窗口验收",
+      "syntheticBriefTitle": "上下文工程简介（已确认）"
+    },
+    "note": "官方验收前备份为 .releases/_tmp/v0230-acceptance/live-before-v0230.db（内部副本；真实 live 使用 WAL）。通过 UI 恢复并切到合成对话 conversation_54a6aef7facc，只读打开任务 Drawer / 任务书预览 / 交付展开，验收后通过 UI 切回用户原对话并再次归档合成对话。最终 conversations 数为 2 / creations 数为 2 / pending_attachments 为 0，active 为用户对话 conversation_9691ae8eee03，合成对话 archived。除 conversations.active / last_active_at / archived_at 的 UI 切换更新外，没有新增 / 删除 / 重命名对话或创作，没有发送模型消息或改写任务书 / 交付字段；最终 user_version = 5、integrity_check = ok。"
+  },
+  "windowNotes": [
+    "在官方 v0.23.0 安装后的真实 DSH Desktop 窗口只读操作：未发送模型消息、未点发送、未改变任务书 / 交付内容。",
+    "合成验收对话在验收开始时已归档；通过对话 Drawer 的「已归档」恢复并切到该对话，验收结束后切回用户原对话并在进行中列表再次归档。live 计数前后相同，仅 conversations.active / last_active_at / archived_at 有 UI 切换更新。",
+    "主对话不再渲染常驻任务条；顶栏「任务 已完成 1」入口出现，Drawer 标题「任务与交付」；任务书预览 Modal 叠在 Drawer 上方，关闭后回到 Drawer；交付文件默认收起，展开后显示预览 / 下载图标。",
+    "任务标题在 Drawer 内允许换行（`.cs-drawerBody .cs-taskTitle`）；官方合成对话标题较短，长标题换行样式已在候选包用较长真实标题的窗口复核，不将用户真实对话截图留证。",
+    "未发送付费模型消息，未实际走待确认 / 执行中任务、审阅并开始 / 执行 / 归档 / 删除 / 继续修改链路；这些路径由引擎 / 桥 / 组件测试覆盖。",
+    "未在真实窗口手测空对话可选态、待确认 / 执行中任务入口、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程及错误态；这些边界由 jsdom 与静态契约覆盖。",
+    "只验收桌面宽度（1512×874 点），不能宣称已手测移动端 / 窄窗响应式。"
+  ],
+  "screenshots": [
+    {
+      "file": "v0230-conversation.png",
+      "page": "创作页（合成验收对话底部）",
+      "state": "H1 为合成对话标题「上下文工程 · 真实窗口验收」，上下文条为 Bot 大模型研究 / 模型 跟随 DSH 默认模型 / Skill 1 个；顶栏动作区显示「新对话」「任务 已完成 1」「对话」「在 DSH 中打开」；主对话只有消息流与唯一 composer，composer 上方不再有常驻任务条；合成对话底部消息与文件路径可见。",
+      "fixture": "官方 v0.23.0 包 + live 中合成对话 conversation_54a6aef7facc；只读查看，不含用户真实对话内容。",
+      "packageStage": "official-v0.23.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或用户真实对话消息；截图内为合成验收对话的创建页。",
+      "sha256": "c6e0bdf0cbde81bc5f28375395542f6be8e9f5408ee0d01a1c8242080167aa90",
+      "rawSha256": "083aa6913ae74dad0a8da44f85e70c2a1b03c1d200c5e19c02e92622911b79fd",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0230-task-drawer.png",
+      "page": "创作页（打开「任务与交付」Drawer）",
+      "state": "点击顶栏「任务」入口打开右侧 `Drawer title=\"任务与交付\"`；任务卡显示完整标题「上下文工程简介（已确认）」、`已完成` Badge、「任务书」与默认收起的「交付文件 1」；主对话仍只有消息流与 composer，被 Drawer 遮罩压暗，没有常驻任务条。",
+      "fixture": "官方 v0.23.0 包 + live 中合成对话 conversation_54a6aef7facc；只读查看，不含用户真实对话内容。",
+      "packageStage": "official-v0.23.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或用户真实对话消息；截图内为合成验收对话的任务与交付 Drawer。",
+      "sha256": "82c076058b37943e9d85b8d12fb0fc54f0168fcee1892ed168be75aa66522752",
+      "rawSha256": "1d2c38d41f671c40d8f7833141c1dde24858c45015ad3057af11df9d9d8f67df",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0230-task-brief.png",
+      "page": "创作页（任务与交付 Drawer 上叠加任务书预览 Modal）",
+      "state": "在 Drawer 内点击「任务书」打开只读 `Modal`：标题「上下文工程简介（已确认）」、副题「任务书 · 大模型研究」、保存时间与 244 字，安全 Markdown 正文显示；Modal 叠在「任务与交付」Drawer 之上，背景被遮罩变暗，关闭后仍回到 Drawer。",
+      "fixture": "官方 v0.23.0 包 + live 中合成对话 conversation_54a6aef7facc；只读查看，不含用户真实对话内容。",
+      "packageStage": "official-v0.23.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或用户真实对话消息；截图内为合成验收对话的任务书预览。",
+      "sha256": "62aae69513ecadbf91c577059a879ba0df4f7ace9aab6019ae5d95890b244551",
+      "rawSha256": "84963e2de45f1ec54f794c00cf346cd7317bcd2e00bf72d778a63d2139f1d436",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0230-deliverables.png",
+      "page": "创作页（任务与交付 Drawer 展开交付文件）",
+      "state": "关闭任务书预览后回到同一 Drawer，点击「交付文件 1」展开；显示 `上下文工程简介.md`、`上下文工程简介.md · 4.7 KB` 与预览 / 下载图标；Drawer 外的主对话与 composer 保持可见。",
+      "fixture": "官方 v0.23.0 包 + live 中合成对话 conversation_54a6aef7facc；只读查看，不含用户真实对话内容。",
+      "packageStage": "official-v0.23.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或用户真实对话消息；截图内为合成验收对话的交付文件展开区。",
+      "sha256": "72c9a58869243957d0f3285c0b9a454d1b797015975d352928b5afeb74432baf",
+      "rawSha256": "4e71a1bdf411af06dae65723747cb62c15b2e08dbab0ad5b4c7aad983d8f37f0",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

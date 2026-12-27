@@ -300,7 +300,7 @@ components:
 - `<=860px`：全局侧栏变横向暖炭顶栏（品牌文字隐藏，徽标隐藏但 `aria-label` 保留）；创作页保持 100% 高度、顶栏折行；Bot / Skill 网格单列；Skill 库单列且工具栏保留、列表横向滚动；Bot 表单单列且 Skill 多选区限高滚动；composer 工具栏折行；弹窗 wide 100%。
 - `<=760px`：创作页顶栏折行、H1 折两行、上下文条换行、log / composer 左右 16px、用户气泡最大宽 88%、Drawer `min(440px, 100%)`、审阅 footer 可列排。
 - `<=620px`：弹窗内边距 16–18px；任务书 / 预览 footer 列排、按钮可伸展；Bot 卡内边距收窄；记录元数据分隔点隐藏。
-- v0.23.0 当前影响页真实窗口基线仍为 1512×874 点（CUA 原始 2693×1557，裁后 2193×1557）；官方 v0.23.0 包真窗截图与逐图哈希在官方验收后写入。v0.22.1 及更早截图保留为历史。只验收桌面宽度，窄窗 / 移动响应式仍由 CSS 媒体查询与 jsdom 回归覆盖，不能据此宣称已手测。
+- v0.23.0 当前影响页真实窗口基线为 1512×874 点（CUA 原始 2693×1557，裁后 2193×1557）；官方 v0.23.0 包合成对话 4 张截图（conversation / task-drawer / task-brief / deliverables）与逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)。v0.22.1 及更早截图保留为历史。只验收桌面宽度，窄窗 / 移动响应式仍由 CSS 媒体查询与 jsdom 回归覆盖，不能据此宣称已手测。
 
 ## 09 / Agent Prompt Guide
 
@@ -309,7 +309,7 @@ components:
 - 新 UI 必须同时有空态、加载态、错误态、禁用态、键盘 focus 与 `aria-label` / `title`；修改交互同步 jsdom 测试与真实 DSH 窗口截图。不要把「写了 CSS」当完成。
 - Agent 写回工具：`creator_studio_brief_save` / `creator_studio_skill_save` / `creator_studio_execution_complete`；媒体生成走四个 `creator_studio_*_generate`；手动上传走 `skill.upload` → `prepareUploadedSkillFolder`；所有 Studio 状态只经 `StudioEngine.dispatch`。
 - 当前 UI 主要类：`.cs-createPage` / `.cs-createTop` / `.cs-createHeading` / `.cs-createTitleRow` / `.cs-createEyebrow` / `.cs-createTitle` / `.cs-createContext` / `.cs-contextGroup` / `.cs-contextSkillDetails` / `.cs-contextSkillSummary` / `.cs-contextSkillPanel` / `.cs-createStage` / `.cs-mainChat*` / `.cs-chatStream` / `.cs-chatMsg` / `.cs-chatMsg--continued` / `.cs-chatMeta` / `.cs-chatAvatar` / `.cs-chatAuthor` / `.cs-chatBubble` / `.cs-chatFiles` / `.cs-chatComposer` / `.cs-chatComposer--start` / `.cs-composerInput` / `.cs-composerBar` / `.cs-composerControls` / `.cs-composerActions` / `.cs-botPicker` / `.cs-botSelect` / `.cs-botSelect--missing` / `.cs-botPrompt` / `.cs-attachBtn` / `.cs-draftSave` / `.cs-composerSend` / `.cs-taskPanel` / `.cs-taskList` / `.cs-taskCard` / `.cs-taskTop` / `.cs-taskHeading` / `.cs-taskControls` / `.cs-taskActions` / `.cs-deliverables*` / `.cs-artifact*` / `.cs-briefPreview*` / `.cs-briefReview` / `.cs-briefTitleInput` / `.cs-briefEditor` / `.cs-briefIdea` / `.cs-briefFiles` / `.cs-briefFoot` / `.cs-briefHint` / `.cs-ask*` / `.cs-conversation*` / `.cs-drawer*` / `.cs-workbenchMemory` / `.cs-md*` / `.cs-composerModel*` / `.cs-composerSkill*`。旧 `.cs-sessionModelPicker` / `.cs-sessionModelMenu` / `.cs-mainChatWelcome` / `.cs-createWorkspace` / `.cs-createRail` / `.cs-briefArea--full`（当前不再渲染）等只作历史遗留，不得作为当前依赖恢复。
-- **任何「页面完成」结论必须引用 UI-ACCEPTANCE 中当前版本的截图、manifest 哈希与逐页判定。** v0.23.0 的当前证据以 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 顶部 v0.23.0 节与官方验收后写入的 `v0230-manifest.json` 为准；v0.22.1 及更早证据只作历史。未在该节列出的边界（待回答弹窗、归档保护、窄屏 / 深色 / 英文 / 读屏等）仍不算已手测。
+- **任何「页面完成」结论必须引用 UI-ACCEPTANCE 中当前版本的截图、manifest 哈希与逐页判定。** v0.23.0 的当前证据以 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 顶部 v0.23.0 节与官方 [v0230-manifest.json](docs/screenshots/v0230-manifest.json) 为准；v0.22.1 及更早证据只作历史。未在该节列出的边界（待回答弹窗、归档保护、窄屏 / 深色 / 英文 / 读屏等）仍不算已手测。
 
 ## 10 / 页面完成门禁
 

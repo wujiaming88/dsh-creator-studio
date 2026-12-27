@@ -77,7 +77,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 ## 6. 当前验证状态
 
 - **已通过（自动化 / 静态）**：当前 **41 test files / 380 tests**、覆盖率（statements 96.92% / branches 90.31% / functions 98.33% / lines 98.74%）、typecheck、build、设计契约 `test/design-contract.test.ts` 7/7、Promptfoo 离线 golden 6/6（44 assertions）与 bench 8 个操作。具体数字以 [TESTING.md](TESTING.md) 的 v0.23.0 段为准。
-- **待官方包验收（v0.23.0）**：顶栏「任务」入口与「任务与交付」Drawer 已在候选 0.23.0 tarball 的真实窗口只读复核；官方 v0.23.0 包、三张新截图与 manifest 待发布后写入 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / `v0230-manifest.json`。
+- **已通过（官方 v0.23.0 包真实窗口）**：官方包安装后在真实 DSH Desktop 窗口打开合成对话，主对话不再常驻任务条，顶栏「任务 已完成 1」入口打开「任务与交付」Drawer，任务书预览 Modal 叠层并在关闭后返回 Drawer，`交付文件 1` 默认收起 / 展开后显示 `上下文工程简介.md` 与预览 / 下载图标；4 张 2193×1557 官方截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0230-manifest.json](screenshots/v0230-manifest.json)。窗口只读、未发送付费模型消息；live 计数不变，active 为用户原对话，合成对话归档。
 - **历史（官方 v0.22.1 包真实窗口）**：当时在真实 DSH Desktop 窗口验证标题层级、上下文条、去卡片化消息、常驻 composer 上方任务条、交付文件限高展开与精简 composer；三张 2193×1557 官方截图与逐图哈希见 [v0221-manifest.json](screenshots/v0221-manifest.json)。v0.22.1 的官方证据不再代表 v0.23.0 的界面。
 - **历史（v0.21.0）**：官方 v0.21.0 tarball（SHA-256 `7225f88a…3ab07`）在真实窗口验证了 8 个内置 Skill / 5 个内置 Bot 的清理与补入、Skill 文件与 Bot 绑定；5 张截图与逐图哈希见 [v0210-manifest.json](screenshots/v0210-manifest.json)。
 - **历史（v0.20.0）**：官方 v0.20.0 tarball（SHA-256 `954f5978…e191d01`）在真实窗口验证了 composer 上下文条、模型与推理等级菜单、High 覆盖持久化 / 恢复 Bot 默认和 live v4→v5 迁移；8 张截图与逐图哈希见 [v0200-manifest.json](screenshots/v0200-manifest.json)。

@@ -1,4 +1,15 @@
-# 测试与验证（v0.24.1 · DSH 0.4 适配）
+# 测试与验证（v0.25.0 · 独立本地 / 远端创作）
+
+## v0.25.0 候选实现与验收（进行中）
+
+- 当前完整 `pnpm verify` exit 0：54 files / 938 tests，statements 97.12% / branches 91.54% / functions 98.08% / lines 99.02%；原阈值未放宽，Promptfoo 6/6（44 assertions），8 项 benchmark 通过。包含 UI 权威快照 / 缺交付版本禁用 / 构建契约、startupAttempt nonce、未知首发明确终止、positive终态后旧cut操作收口等追加修复；真实模型与窗口仍是独立未完成门槛。
+- 独立只读整合评审发现并修复交付版本不匹配、永久 profile 被重启覆盖、未知放弃公开恢复缺口、真实审批词汇 / 多选字段、实际 Agent Spec 漂移，以及 UI 缓存不刷新权威状态；新增真实 HTTP / Cookie / WS 代理、SQLite 与真实文件树用例。评审通过不等同实机。
+- devbox_sg 的自有 ServiceManager 已在既有测试根的 candidate-v025 子目录完成官方 Node 24.22.3 / DSH 0.4.0-rc.1 / pnpm 10.32.1 和精确 runtime0.25.0 初始化，SQLite13.0.3 memory SELECT1 通过；登录 / mux / owner runtime 健康通过，测试部署身份在重启间保持。未改系统 Node 或日常 profile，未依赖 SSH 插件。
+- 首次真实健康失败发现 Cookie 必须绑定 mux，之后实际诊断发现 Cordis `connection:authentication` 必须注入；两者均已修，不将安装成功冒充可创作。立即重启又发现旧 exit.json 干扰新启动判定，已以 startupAttemptId / 新 supervisorPid 关联 pending、healthy、immutable exit 修复，并保留历史；37 项环境用例含立即重启。
+- 用户授权 Ark 文本实测；本机公开凭据服务只 resolve Ark，经 SSH stdin 写入远端 Native credentials API 的独立测试引用，未输出密钥，测试后必须清理。首次真实测试的 Native 创建 / 绑定成功但输入服务尚未就绪，因此模型输入为0；旧操作未重发，经明确放弃与被动原ID对账已正终态。已把 SessionController / agents / presets 加入运行包 required 注入，隔离 Ark 配置通过官方 settings API 持久化，新独立 case 的真实 Ark 核心闭环现已通过：同 Session / creation 工具任务书、确认执行、本地退出后19秒完成、v1交付及v2继续修改、实际64hex版本与旧版本拒读。Native最后idle、queue/pending为空；测试ref已API清理、测试provider由官方settings移除、自有服务/监督PID已退出，系统Node不变。完整证据及44项映射见 [REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)，不把这些当真窗通过。
+- 真实窗口最初 `SESSION_LOCKED`，已停止 CUA 并请用户解锁；后续依赖复查已解锁，只读发现当前 DSH 窗口，等待用户允许短暂操作验收；没有用其它路线绕过。未完成窗口截图或正式 PR / tag / 双端最终安装，本次仍是候选。
+
+以前版本记录保留当时事实与哈希，不作为 v0.25.0 验收。
 
 ## v0.24.1 DSH 0.4.0-rc.1 适配（2026-12-27）
 

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Creator Studio",
-    "description": "A local-first, conversation-first creation workspace for DSH with direct Bot chat: one conversation is bound to one Bot. Pick a Bot in the composer and chat directly; the same native DSH session covers the brief, your confirmation, execution and follow-up edits. Supports creating, switching, renaming, archiving, restoring and deleting conversations; Bot profiles with per-Bot model service, model and reasoning effort (follow the DSH default when unset); Agent Skills folder bindings and sync; and Skill authoring, A/B debugging, publishing and rollback. Data stays in your local profile; nothing is saved as a final draft or published automatically. Open it from the sidebar entry “雕龙阁”. Built for DSH 0.3.0-rc.2.",
+    "description": "Choose independent local or remote creation. Direct Bot chat keeps the brief, confirmation, execution, deliverables and follow-up edits in one native DSH session. Remote creation owns SSH setup, exact runtime updates, authenticated reconnects, explicit Bot and Skill deployment, and artifact previews and downloads, without an SSH plugin dependency or automatic migration, sync or fallback. Remote data and files stay remote. Local Bot and Skill authoring, A/B, publishing and rollback remain available. Open “雕龙阁” in the sidebar. Remote mode requires DSH 0.4.0-rc.1; local compatibility includes the 0.3 series.",
     "detail": "docs/DETAIL.md"
   }
 }

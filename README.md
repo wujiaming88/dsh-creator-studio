@@ -1,8 +1,19 @@
 # 雕龙阁 · Creator Studio
 
+## v0.25.0：独立本地创作与远端创作
+
+由用户自主选择两个入口，分别保留草稿、列表、附件、忙碌锁与错误；不自动迁移、同步或故障回退。远端 Bot 直聊仍在同一个 Native Session 完成聊天、任务书、用户确认执行、交付与继续修改，远端 DB / 日志 / 文件是运行权威，本地退出不取消任务。
+
+- 零依赖 `dsh-remote-ssh`：系统 SSH、自有回环隧道、Cookie / mux、订阅恢复、文件代理和版本管理。
+- 显式配置、准备、启动和安全更新；专用用户目录内固定 Node / DSH / runtime，校验官方依赖与精确运行包哈希，不替换系统环境。
+- 独立运行副本显式部署；资源 ID / CAS、持久 operation / outbox、工具归属、未知结果核对、真实放弃终态与交付版本关口。
+- 本地保持 SQLite v5 / 五业务表 / 25 本地动作；远端额外控制表不迁移本地业务库。远端功能要求 DSH 0.4.0-rc.1 公开接口，本地保留既有 0.3 系列兼容声明。
+
+配置、停止 / 放弃、更新与未实现范围见 [远端使用说明](docs/REMOTE.md)。最终自动化及实机验收以 [测试记录](docs/TESTING.md) 和 [真实窗口记录](docs/UI-ACCEPTANCE.md) 为准。
+
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**。v0.19.0 起采用 **Bot 直聊**：在创作页标题下的上下文条里选一个 Bot，直接和它说话；**一个对话固定一个 Bot**，聊天、任务书确认、执行与继续修改都在**同一条 DSH 原生会话**里完成。v0.20.0 起，选中 Bot 后上下文条会展示它的默认模型、推理等级和绑定的 Skill，并允许在首条消息前为本次会话覆盖模型 / 推理等级。v0.21.0 起精简内置 Skill：7 个旧方法 / 格式 Skill 不再内置，同时把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 把标题层级、上下文条、消息、任务条与输入区重排为安静的创作页；v0.23.0 再把常驻的任务与交付条移出主对话，改为顶栏「任务」入口打开右侧 Drawer——当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 上移动到标题下的上下文条，composer 只保留输入、附件、清空与发送。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个内置 Skill：新库 5 Bot / 6 Skill，旧 v5 库加载时也清理这两个 Skill 与所有关联 Bot 绑定。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.24.1** · SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
+适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.25.0** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
 ## v0.24.1：适配 DSH 0.4.0-rc.1
 

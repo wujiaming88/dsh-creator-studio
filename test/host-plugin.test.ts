@@ -77,8 +77,94 @@ async function tempDir() {
 }
 
 describe('host plugin entry', () => {
+  it('requires public connection only in runtime mode and rejects forged native tool ownership', async () => {
+    const dir = await tempDir();
+    const missing = fakeContext();
+    expect(() => apply(missing.ctx, { studioRoot: dir, runtimeOnly: true })).toThrow(/公开连接服务/);
+    const services = { connection: { admit: () => ({ peer: { principal: { kind: 'owner' } } }) } };
+    const remote = fakeContext(services);
+    apply(remote.ctx, { studioRoot: dir, runtimeOnly: true });
+    expect(remote.routes).toHaveLength(1);
+    expect(remote.routes[0].path).toBe('/creator-studio/runtime');
+    const register = vi.fn();
+    remote.ctx.emit('agent/created', { agent: { id: 'creator-studio-forged', session: { header: { id: 'creator-studio-forged', cwd: path.join(dir, 'sessions', 'creator-studio-forged') } }, ctx: { get: () => ({ register }) } } });
+    expect(register).not.toHaveBeenCalled();
+    remote.ctx.emit('agent/disposed', {});
+    for (const dispose of remote.cleanups) if (typeof dispose === 'function') await dispose();
+  });
+
+  it('keeps remote control available when the local database is corrupt without initializing it', async () => {
+    const dir = await tempDir();
+    await writeFile(path.join(dir, 'studio.db'), 'not a database');
+    const remoteStateRoot = path.join(dir, 'remote-state');
+    const context = fakeContext({ connection: { admit: () => ({ peer: { principal: { kind: 'owner' } } }) } });
+    apply(context.ctx, { studioRoot: dir, remoteStateRoot });
+    expect(context.routes).toHaveLength(2);
+    const remoteRoute = context.routes.find(route => route.path === '/creator-studio/api/remote');
+    const server = http.createServer(remoteRoute.handler);
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/creator-studio/api/remote/status`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ phase: 'unconfigured', host: null });
+    } finally {
+      await new Promise<void>(resolve => server.close(() => resolve()));
+      for (const dispose of context.cleanups) if (typeof dispose === 'function') await dispose();
+    }
+  });
+
+  it('registers exactly seven runtime tools after persistent native binding and fences each call', async () => {
+    const dir = await tempDir();
+    const installed = path.join(dir, 'dsh-package.json');
+    await writeFile(installed, JSON.stringify({ version: '0.4.0-rc.1' }));
+    const agents = new Map<string, any>();
+    const definitions: any[] = [];
+    const agentCtx = { get: (service: string) => service === 'tools' ? { register: (tool: any) => { definitions.push(tool); return () => {}; } } : service === 'systemPrompt' ? { section: vi.fn() } : undefined };
+    let context: ReturnType<typeof fakeContext>;
+    const native = { get: (id: string) => agents.get(id), create: async (request: any) => {
+      await request.setup(agentCtx);
+      const agent = { id: request.sessionId, ctx: agentCtx, status: 'idle', model: { current: () => request.agentOptions },
+        session: { id: request.sessionId, header: { id: request.sessionId, cwd: request.meta.cwd, agentPreset: request.meta.agentPreset }, readEvents: async () => [] }, inbox: { nextTurn: [], nextStep: [] } };
+      agents.set(agent.id, agent); context.ctx.emit('agent/created', { agent });
+      expect(definitions).toHaveLength(0);
+      return { agent };
+    }};
+    context = fakeContext({ agents: native, connection: { admit: () => ({ peer: { principal: { kind: 'owner' } } }) }, profileContext: { installAnchor: installed },
+      agentPresets: { resolve: async () => ({ id: 'minimal' }), mount: vi.fn(), inspectCompositions: () => [] },
+      agentDefaultModel: { currentSelection: () => ({ provider: 'test', model: 'text' }) }, sessionController: { prompt: async () => ({ accepted: true }) } });
+    apply(context.ctx, { studioRoot: dir, runtimeOnly: true });
+    const server = http.createServer(context.routes[0].handler);
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/creator-studio/runtime`;
+    const action = async (command: any) => { const r = await fetch(base + '/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }); return r.json(); };
+    try {
+      const cap = await (await fetch(base + '/capabilities')).json() as any;
+      expect(cap).toMatchObject({ runtimeOnly: true, version: '0.25.0', dshVersion: '0.4.0-rc.1' });
+      expect(cap.hostHash).toMatch(/^[a-f0-9]{64}$/);
+      const target = 'remote-root-tools';
+      const created = await action({ operationId: 'root-create', action: 'conversation.create', conversationId: target, payload: { conversationId: target } }) as any;
+      const bot = created.snapshot.data.roles[0];
+      const selected = await action({ operationId: 'root-select', action: 'conversation.bot.set', conversationId: target, expectedRevision: created.snapshot.revisions['conversation:' + target], payload: { botId: bot.id } }) as any;
+      const chatted = await action({ operationId: 'root-chat', action: 'conversation.chat', conversationId: target, expectedRevision: selected.snapshot.revisions['conversation:' + target], payload: { text: '文本测试' } }) as any;
+      expect(chatted.receipt).toMatchObject({status: 'admitted'});
+      expect(definitions).toHaveLength(7);
+      const agent = agents.values().next().value!;
+      const brief = definitions.find(tool => tool.name === BRIEF_SAVE_TOOL_NAME);
+      await brief.execute({ title: '测试任务', content: '仅文本交付' }, { agent, callId: 'brief-root-1' });
+      await expect(definitions.find(tool => tool.name === IMAGE_GENERATE_TOOL_NAME).execute({}, { agent })).rejects.toThrow();
+      const creation = chatted.snapshot.data.creations[0];
+      const snapshot = await (await fetch(base + '/snapshot?conversationId=' + target)).json() as any;
+      expect(snapshot.data.creations[0].brief.title).toBe('测试任务');
+      expect(creation.conversationId).toBe(target);
+      context.ctx.emit('agent/disposed', { agent });
+    } finally {
+      await new Promise<void>(resolve => server.close(() => resolve()));
+      for (const dispose of context.cleanups) if (typeof dispose === 'function') await dispose();
+    }
+  });
+
   it('declares its Host dependencies and a display name', () => {
-    expect(inject).toEqual(['webServer', 'tools']);
+    expect(inject).toEqual(['webServer']);
     expect(name).toBe('creator-studio');
   });
 

@@ -1,0 +1,88 @@
+import { chatMessages } from '../chat-messages';
+import type { RemoteApi } from './api';
+import type { RemoteCommand, RemoteReceipt, RemoteRuntimeSnapshot } from '../../shared/remote';
+export interface RemoteDraft { text: string; attachments: string[]; operation?: RemoteCommand; receipt?: RemoteReceipt; busy: boolean; error: string; admitted?: boolean; uploading?: boolean; terminated?: boolean; }
+export function isRemoteTerminationAction(action: string) { return ['session.cancel','session.queue.clear','creation.abandon'].includes(action); }
+export function remoteOperationMemoryKey(action: string, conversationId: string) { return isRemoteTerminationAction(action) ? `@termination:${conversationId}:${action}` : conversationId; }
+function isRemoteLifecycleAction(action:string) { return ['conversation.archive','conversation.delete','conversation.restore','conversation.rename'].includes(action); }
+/** Feature-owned memory only. Neither Local state nor unsubmitted text enters storage. */
+export class RemoteSessionStore {
+  private drafts = new Map<string, RemoteDraft>();
+  private listeners = new Set<() => void>();
+  private revision = 0;
+  snapshot: RemoteRuntimeSnapshot | null = null;
+  constructor(readonly api: RemoteApi) {}
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  version = () => this.revision;
+  emit() { this.revision++; for (const listener of this.listeners) listener(); }
+  draft(id: string) { let value = this.drafts.get(id); if (!value) { value = {text:'',attachments:[],busy:false,error:''}; this.drafts.set(id,value); } return value; }
+  pending() { return [...this.drafts.entries()].filter(([, draft]) => !!draft.operation); }
+  pendingLocked(id:string) {const value=this.draft(id);return value.busy || !!value.operation;}
+  /** Composer/Spec locks do not prohibit authorized historical lifecycle actions. */
+  locked(id: string) { return this.pendingLocked(id) || !!this.draft(id).terminated; }
+  operationKey(action:string,target:string) {
+    // Preserve the terminated input's body and cut receipt while lifecycle gets its own CAS/op slot.
+    return isRemoteLifecycleAction(action) && this.draft(target).terminated ? `@lifecycle:${target}:${action}` : remoteOperationMemoryKey(action,target);
+  }
+  actionLocked(action:string,target:string) {const key=this.operationKey(action,target);return isRemoteLifecycleAction(action) ? this.pendingLocked(key) : this.locked(key);}
+  edit(id: string, text: string) { if (!this.locked(id)) { this.draft(id).text = text; this.emit(); } }
+  replace(snapshot: RemoteRuntimeSnapshot) {
+    if (this.snapshot && this.snapshot.deploymentId !== snapshot.deploymentId) throw new Error('远端部署身份已变化；原对话和草稿不会迁移，请重新核对主机。');
+    // A late response must not erase newer confirmed resource revisions.
+    if (this.snapshot && Object.entries(this.snapshot.revisions).some(([key, revision]) => snapshot.revisions[key] !== undefined && snapshot.revisions[key] < revision)) return;
+    for (const attachment of snapshot.data.pendingAttachments) {
+      if (!attachment.conversationId) continue;
+      const draft = this.draft(attachment.conversationId);
+      if (!draft.attachments.includes(attachment.id)) draft.attachments.push(attachment.id);
+    }
+    this.snapshot = structuredClone(snapshot); this.emit();
+  }
+  async submit(command: RemoteCommand) {
+    const target = command.conversationId || command.creationId || command.operationId;
+    const id = this.operationKey(command.action,target);
+    const draft = this.draft(id);
+    if (draft.busy || draft.operation || draft.terminated) throw new Error('原操作尚待核对，不能用新 ID 重发。');
+    draft.operation = structuredClone(command); draft.busy = true; draft.error = ''; this.emit();
+    try { const response = await this.api.action(draft.operation); if (response.snapshot) this.replace(response.snapshot); this.settle(id,response.receipt); return response; }
+    catch (error) { draft.receipt = {operationId:command.operationId,action:command.action,status:'unknown'}; draft.error = error instanceof Error ? error.message : '操作结果未知'; throw error; }
+    finally { draft.busy = false; this.emit(); }
+  }
+  settle(id: string, receipt: RemoteReceipt) {
+    const draft = this.draft(id); if (draft.operation?.operationId !== receipt.operationId) return;
+    draft.receipt = receipt;
+    const result = receipt.result as {deliveryTerminated?:boolean} | null | undefined;
+    if (receipt.status==='committed' && draft.operation.action==='conversation.chat' && result?.deliveryTerminated===true) {
+      draft.terminated=true;draft.operation=undefined;draft.error='输入已终止；是否曾被 Native 接受仍未知。请以远端放弃或删除终态为准，不代表创作完成。';
+    } else if (receipt.status === 'committed' || receipt.status === 'admitted') {
+      if (draft.operation.action === 'conversation.chat') { draft.admitted = true; draft.text = ''; draft.attachments = []; }
+      if (draft.operation.action === 'attachment.remove') draft.attachments = draft.attachments.filter(id => id !== draft.operation!.payload.attachmentId);
+      if (draft.operation.action === 'attachment.clear' || draft.operation.action === 'conversation.delete') draft.attachments = [];
+      if (draft.operation.action === 'conversation.delete') draft.text = '';
+      draft.operation = undefined; draft.error = receipt.viewUnavailable ? '远端已接受，但视图暂不可用；请刷新，不要重新执行。' : '';
+    } else if (receipt.status === 'rejected') {
+      // Durable rejected proves zero admission; generic HTTP failures never unlock.
+      draft.operation = undefined; draft.error = receipt.error?.message || '远端确定拒绝，可修改后重新提交。';
+    } else { draft.error = '结果未知或尚未接纳；目标与正文已锁定，请查询原操作。'; }
+    this.emit();
+  }
+  async recover(id: string) { const draft = this.draft(id); if (!draft.operation || draft.busy) return; draft.busy = true; this.emit(); try { this.settle(id, await this.api.operation(draft.operation.operationId)); } finally { draft.busy = false; this.emit(); } }
+}
+/** NativeFollow snapshot replaces its own window; events merge by sequence, never by array position. */
+export class RemoteChatWindow {
+  records: any[] = []; running: boolean | null = null; hasMore = false; error = '';
+  apply(frame: any) {
+    if (frame.type === 'snapshot') { this.error = ''; this.records = Array.isArray(frame.records) ? frame.records.slice(-500).map((record: any) => record.type === 'event' ? record : {type:'event',event:record}) : []; this.hasMore = !!frame.hasMore || (Array.isArray(frame.records) && frame.records.length > 500); const running = frame.running ?? frame.state?.running; if (typeof running === 'boolean') this.running = running; }
+    else if (frame.type === 'event') this.merge([frame.event ? frame : {type:'event',event:frame}]);
+    else if (frame.type === 'state' || frame.type === 'session') { if (typeof frame.running === 'boolean') this.running = frame.running; }
+  }
+  merge(records: any[]) { const bySeq = new Map<any, any>(); for (const record of [...this.records,...records]) bySeq.set(record.event?.seq ?? record.seq ?? JSON.stringify(record), record.type === 'event' ? record : {type:'event',event:record}); this.records = [...bySeq.values()].sort((a,b) => (a.event?.seq || 0)-(b.event?.seq || 0)).slice(-1000); }
+  prepend(records: any[], hasMore: boolean) {
+    const recent = this.records; this.records = []; this.merge([...records,...recent]);
+    // Keep the requested older page, not just the newest tail, when browsing long history.
+    const oldest = records[0]?.event?.seq ?? records[0]?.seq;
+    if (oldest !== undefined && this.before !== undefined && this.before > oldest) { this.records = []; this.merge(records); }
+    this.hasMore = hasMore;
+  }
+  get messages() { return chatMessages(this.records); }
+  get before() { return this.records[0]?.event?.seq; }
+}

@@ -1,0 +1,114 @@
+import { z } from 'zod';
+import type { CreationArtifact, RoleProfile, Skill, StudioData } from './types';
+
+export const REMOTE_PROTOCOL_VERSION = 1;
+export const REMOTE_RUNTIME_VERSION = '0.25.0';
+export const REMOTE_LOCAL_API = '/creator-studio/api/remote';
+export const REMOTE_RUNTIME_API = '/creator-studio/runtime';
+
+export interface RemoteHostConfig {
+  id: string;
+  name: string;
+  mode: 'managed' | 'external';
+  sshAlias?: string;
+  url?: string;
+  root?: string;
+  deploymentId?: string;
+}
+export type RemoteConnectionPhase = 'unconfigured' | 'disconnected' | 'connecting' | 'ready' | 'needs-update' | 'auth-required' | 'incompatible' | 'error';
+export interface RemoteCapabilities {
+  protocol: number;
+  version: string;
+  deploymentId: string;
+  hostHash: string;
+  nodeVersion: string;
+  dshVersion?: string;
+  bootId?: string;
+  runtimeOnly: boolean;
+  activeWork: boolean | null;
+}
+export interface RemoteFailure { code: string; message: string; }
+export type RemoteOperationStatus = 'prepared' | 'admitted' | 'committed' | 'rejected' | 'unknown';
+export interface RemoteReceipt {
+  operationId: string; action: string; status: RemoteOperationStatus;
+  result?: unknown; error?: RemoteFailure; viewUnavailable?: boolean;
+}
+export interface RemoteTermination {
+  requestedAt?: string; abandonedAt?: string; epoch: number;
+  message?: string; externalWorkUnknown?: boolean;
+}
+export interface RemoteDeploymentInfo {
+  deploymentId: string; roleId: string; sourceRoleId: string; sourceId: string;
+  roleRevision: number; hash: string; createdAt: string;
+  skills: Array<{id:string; slug:string; name:string; version:number; hash:string}>;
+}
+export interface RemoteRuntimeSnapshot {
+  artifactRevisions?: Record<string, Record<string, string>>;
+  data: StudioData; revisions: Record<string, number>;
+  terminations: Record<string, RemoteTermination>;
+  deployments: Record<string, RemoteDeploymentInfo>;
+  deploymentId: string;
+}
+export interface RemoteCommand {
+  operationId: string; action: string; conversationId?: string; creationId?: string;
+  expectedRevision?: number; expectedBriefDigest?: string;
+  payload: Record<string, unknown>;
+}
+export interface RemoteRuntimeResponse { receipt: RemoteReceipt; snapshot?: RemoteRuntimeSnapshot; }
+export interface RemoteDeploymentResult { deployment: RemoteDeploymentInfo; snapshot?: RemoteRuntimeSnapshot; viewUnavailable?: boolean; }
+export interface RemoteDeploymentPackage { sourceId: string; role: RoleProfile; skills: Skill[]; }
+export interface RemoteInteraction {
+  eventId: string; agentId: string; event: string; request: Record<string, unknown>; generation: number;
+  bootId?: string;
+}
+export type RemoteEventFrame =
+  | {type:'ready'; generation:number; bootId?:string}
+  | {type:'interaction'; interaction:RemoteInteraction}
+  | {type:'cancel'; eventId:string; generation:number}
+  | {type:'disconnected'; generation:number; message?:string};
+export interface RemoteView {
+  host: RemoteHostConfig | null; phase: RemoteConnectionPhase; message?: string;
+  capabilities?: RemoteCapabilities; runtime?: RemoteRuntimeSnapshot;
+  serviceRunning?: boolean; upgradePending?: boolean;
+}
+export interface RemotePreparedEnvironment {
+  root: string; nodeVersion: string; dshVersion: string; runtimeVersion: string;
+  runtimeHash: string; changed: boolean;
+}
+export interface RemoteServiceInfo {
+  pid: number; port: number; token: string; version: string; deploymentId?: string;
+}
+export interface RemoteArtifactInfo { artifact: CreationArtifact; absolutePath: string; revision?: string; }
+
+const safeId = z.string().min(1).max(160).regex(/^[A-Za-z0-9_.:-]+$/);
+export const remoteHostSchema = z.object({
+  id: safeId, name: z.string().trim().min(1).max(80),
+  mode: z.enum(['managed', 'external']),
+  sshAlias: z.string().min(1).max(160).regex(/^[A-Za-z0-9_.-]+$/).optional(),
+  url: z.string().url().max(2048).optional(), root: z.string().min(1).max(1000).optional(), deploymentId: safeId.optional(),
+}).superRefine((host, ctx) => {
+  if (host.mode === 'managed' && !host.sshAlias) ctx.addIssue({code:'custom', message:'托管远端需要 SSH 别名', path:['sshAlias']});
+  if (host.mode === 'external' && !host.url) ctx.addIssue({code:'custom', message:'已有远端需要 DSH Web 地址', path:['url']});
+});
+export const remoteCommandSchema = z.object({
+  operationId: safeId, action: z.string().min(1).max(80),
+  conversationId: safeId.optional(), creationId: safeId.optional(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  expectedBriefDigest: z.string().max(128).optional(), payload: z.record(z.string(), z.unknown()).default({}),
+});
+export function remoteFailure(error: unknown, fallback = 'REMOTE_ERROR'): RemoteFailure {
+  const value = error as { code?: unknown; message?: unknown };
+  const code = typeof value?.code === 'string' && /^[A-Za-z0-9_.:/-]{1,100}$/.test(value.code) ? value.code : fallback;
+  const messages: Record<string,string> = {
+    NOT_FOUND:'找不到远端记录，请刷新后重试。', INVALID_STATE:'当前远端状态不支持此操作，请刷新后重试。',
+    VALIDATION_ERROR:'远端操作参数无效，请检查输入。', VERSION_MISMATCH:'远端运行时版本不匹配，请更新后再创建任务。',
+    IDENTITY_MISMATCH:'远端部署身份发生变化，已停止访问原会话。', AUTH_REQUIRED:'远端鉴权失效，请重新连接。',
+    AUTH_FAILED:'远端鉴权失败，请检查连接授权。', IO_ERROR:'远端存储操作失败，尚未确认结果。',
+    UNKNOWN_RESULT:'操作结果未知，请先查询原操作。', OWNER_REQUIRED:'只有已授权的用户才能操作远端运行时。',
+    REVISION_CONFLICT:'远端记录已变化，请刷新后重新确认。', OPERATION_CONFLICT:'同一操作的内容不一致，已阻止重复提交。',
+  };
+  return {code, message:messages[code] ?? '远端操作失败，请检查连接状态或查询原操作。'};
+}
+export function resourceRevisionKey(command: Pick<RemoteCommand, 'conversationId' | 'creationId'>): string | null {
+  return command.creationId ? `creation:${command.creationId}` : command.conversationId ? `conversation:${command.conversationId}` : null;
+}

@@ -1,0 +1,23 @@
+/** Remote layout consumes the existing warm-paper / moss design tokens only. */
+export const REMOTE_STUDIO_CSS = [
+  '.cs-remotePage{display:flex;flex-direction:column;gap:16px;min-height:100%;color:var(--cs-text);padding:24px 32px;overflow-x:hidden}',
+  '.cs-remoteHeader{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}',
+  '.cs-remoteHeader h1{font-family:var(--cs-font-display);font-size:24px;font-weight:400;margin:6px 0;overflow-wrap:anywhere}',
+  '.cs-remoteEyebrow{font-size:12px;color:var(--cs-muted)}',
+  '.cs-remoteActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+  '.cs-remoteConfig{width:min(720px,100%);margin:16px auto;display:flex;flex-direction:column;gap:16px;padding:24px}',
+  '.cs-remoteConfig h2,.cs-remoteBot h3,.cs-remoteQuestion h3{font-family:var(--cs-font-display);font-weight:400;margin:0}',
+  '.cs-remoteConfig p,.cs-remoteContext p{color:var(--cs-muted);line-height:1.6}',
+  '.cs-remoteContext{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--cs-border);padding:12px 0}',
+  '.cs-remoteChat{flex:1;min-height:160px;max-height:56vh;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable both-edges;padding:16px 0}',
+  '.cs-remoteMessage{max-width:var(--cs-chat-rail);margin:0 auto 24px;overflow-wrap:anywhere}',
+  '.cs-remoteMessage--user{max-width:min(72ch,80%);margin-right:0;background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:14px;padding:12px 16px}',
+  '.cs-remoteComposer{width:100%;max-width:var(--cs-chat-rail);margin:0 auto;display:flex;flex-direction:column;gap:12px;background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:16px;padding:16px}',
+  '.cs-remoteComposer textarea{resize:none}',
+  '.cs-remoteConversation,.cs-remoteArtifact,.cs-remoteBot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:16px;margin:12px 0;overflow-wrap:anywhere}',
+  '.cs-remoteBot{align-items:start;flex-direction:column}',
+  '.cs-remoteQuestion{display:flex;flex-direction:column;gap:12px;margin:16px 0}',
+  '.cs-remotePage pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}',
+  '.cs-remotePreviewImage{display:block;max-width:100%;max-height:60vh;object-fit:contain;margin:auto}',
+  '@media(max-width:760px){.cs-remotePage{padding:16px}.cs-remoteContext{gap:12px}.cs-remoteConfig{padding:16px}.cs-remoteHeader h1{font-size:20px}}',
+].join('\n');

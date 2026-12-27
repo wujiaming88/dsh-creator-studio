@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import type Database from 'better-sqlite3';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
@@ -13,6 +14,7 @@ import type {
   Skill,
   SkillFile,
   StudioData,
+  TaskBrief,
   TextModelSelection,
   TokenUsage,
 } from '../shared/types';
@@ -55,6 +57,33 @@ import {
 
 export type IdFactory = (prefix: string) => string;
 
+export type ArtifactFileInfo = { artifact: CreationArtifact; absolutePath: string };
+
+/** Remote policy and immutable-file publishing; absent hooks preserve local behavior. */
+export interface StudioRuntimeHooks {
+  /** Opt-in extensions used only by independently coordinated runtimes. */
+  allowPresetSelection?: boolean;
+  allowExplicitConversationIds?: boolean;
+  assertAction?(data: StudioData, type: string, payload: Record<string, unknown>): void;
+  /** Return only a validated durable receipt; undefined means a new operation. */
+  replay?(data: StudioData, type: string, payload: Record<string, unknown>): { result: unknown } | undefined;
+  isAbandoned?(creationId: string): boolean;
+  writeBriefFile?(creationId: string, title: string, content: string): Promise<string>;
+  writeArtifactManifest?(sessionDir: string, paths: string[], now: string): Promise<void>;
+  collectArtifacts?(sessionDir: string): Promise<CreationArtifact[] | undefined>;
+  artifactFileInfo?(data: StudioData, creationId: string, path: string): Promise<ArtifactFileInfo>;
+  commit?(sqlite: Database.Database, next: StudioData, result: unknown, type: string, payload: Record<string, unknown>): void;
+}
+
+export interface StudioDispatchOptions {
+  commit?: (sqlite: Database.Database, next: StudioData, result: unknown) => void;
+}
+
+/** Digest of the saved brief, including its submission version (not the edited execution payload). */
+export function briefDigest(brief: TaskBrief): string {
+  return createHash('sha256').update(JSON.stringify([brief.title, brief.content, brief.submittedAt])).digest('hex');
+}
+
 export interface StudioEngineOptions {
   rootDir: string;
   /** Injectable clock for deterministic tests and reproducible audits. */
@@ -68,6 +97,7 @@ export interface StudioEngineOptions {
   execution?: ExecutionBridge | null;
   /** DSH native durable attachment service; absent disables uploads. */
   attachments?: AttachmentBridge | null;
+  runtime?: StudioRuntimeHooks;
 }
 
 export class StudioError extends Error {
@@ -165,6 +195,7 @@ export class StudioEngine {
   private readonly agentSessions: AgentSessionBridge | null;
   private readonly execution: ExecutionBridge | null;
   private readonly attachmentStore: AttachmentBridge | null;
+  private readonly runtime: StudioRuntimeHooks;
   private database: StudioDatabase | null = null;
   private data: StudioData | null = null;
   private initPromise: Promise<void> | null = null;
@@ -179,6 +210,7 @@ export class StudioEngine {
     this.agentSessions = options.agentSessions ?? null;
     this.execution = options.execution ?? null;
     this.attachmentStore = options.attachments ?? null;
+    this.runtime = options.runtime ?? {};
   }
 
   private now(): string {
@@ -235,9 +267,21 @@ export class StudioEngine {
     }
   }
 
-  private async persist(data: StudioData): Promise<void> {
+  private async persist(data: StudioData, commit?: (sqlite: Database.Database) => void): Promise<void> {
     if (!this.database) throw new StudioError('本地数据库尚未初始化。', 'INVALID_STATE');
-    this.database.write(data);
+    this.database.write(data, commit);
+  }
+
+  /** The same SQLite handle used by business writes; no local schema migration. */
+  async controlDatabase(): Promise<Database.Database> {
+    this.assertOpen();
+    await this.init();
+    this.assertOpen();
+    return this.database!.sqlite;
+  }
+
+  private collectArtifacts(sessionDir: string): Promise<CreationArtifact[] | undefined> {
+    return this.runtime.collectArtifacts ? this.runtime.collectArtifacts(sessionDir) : collectCreationArtifacts(sessionDir);
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -259,8 +303,8 @@ export class StudioEngine {
     const artifacts: Record<string, CreationArtifact[]> = {};
     for (const creation of data.creations) {
       const conversation = data.conversations.find(item => item.id === creation.conversationId);
-      if (!conversation || !conversation.sessionId || conversation.archivedAt || !creation.executedAt || !creation.completedAt) continue;
-      const listed = await collectCreationArtifacts(this.sessionDirectory(conversation.sessionId));
+      if (!conversation || !conversation.sessionId || conversation.archivedAt || !creation.executedAt || !creation.completedAt || this.runtime.isAbandoned?.(creation.id)) continue;
+      const listed = await this.collectArtifacts(this.sessionDirectory(conversation.sessionId));
       if (listed !== undefined) artifacts[creation.id] = listed;
     }
     const view: StudioData = {
@@ -276,13 +320,18 @@ export class StudioEngine {
     return view;
   }
 
-  async snapshot(): Promise<StudioData> {
+  async snapshot(conversationId?: string): Promise<StudioData> {
     this.assertOpen();
     await this.init();
     this.assertOpen();
     await this.pending;
     this.assertOpen();
-    return this.view(this.data as StudioData);
+    const data = clone(this.data as StudioData);
+    if (conversationId !== undefined) {
+      this.requireConversation(data, conversationId);
+      data.activeConversationId = conversationId;
+    }
+    return this.view(data);
   }
 
   private sessionDirectory(sessionId: string): string {
@@ -303,7 +352,11 @@ export class StudioEngine {
     if (!creation) throw new StudioError('找不到这次创作，请刷新后重试。', 'NOT_FOUND');
     const conversation = this.data?.conversations.find(item => item.id === creation.conversationId);
     if (!conversation?.sessionId) throw new StudioError('这段对话还没有开始执行，没有可读取的交付文件。', 'INVALID_STATE');
+    if (conversation.archivedAt || !creation.executedAt || !creation.completedAt || this.runtime.isAbandoned?.(creation.id)) {
+      throw new StudioError('当前创作不允许读取交付文件。', 'INVALID_STATE');
+    }
     try {
+      if (this.runtime.artifactFileInfo) return await this.runtime.artifactFileInfo(clone(this.data!), creationId, relativePath);
       return await resolveListedArtifact(this.sessionDirectory(conversation.sessionId), relativePath);
     } catch (error) {
       const message = errorMessage(error);
@@ -311,7 +364,7 @@ export class StudioEngine {
     }
   }
 
-  async dispatch(action: ActionRequest): Promise<ActionResponse> {
+  async dispatch(action: ActionRequest, options?: StudioDispatchOptions): Promise<ActionResponse & { viewUnavailable?: boolean }> {
     this.assertOpen();
     return this.enqueue(async () => {
       this.assertOpen();
@@ -330,16 +383,33 @@ export class StudioEngine {
           }
           payload = parsed.data;
         }
+        this.runtime.assertAction?.(clone(next), action.type, payload);
+        const receipt = this.runtime.replay?.(clone(next), action.type, payload);
+        if (receipt) return this.actionResponse(next, receipt.result);
         result = await this.applyAction(next, action.type, payload);
         this.assertOpen();
-        await this.persist(next);
+        await this.persist(next, sqlite => {
+          this.runtime.assertAction?.(clone(next), action.type, payload);
+          this.runtime.commit?.(sqlite, next, result, action.type, payload);
+          options?.commit?.(sqlite, next, result);
+        });
         this.data = next;
       } catch (error) {
         throw error;
       }
-      const snapshot = await this.view(next);
-      return { snapshot, result: result === undefined ? null : result };
+      return this.actionResponse(next, result);
     });
+  }
+
+  private async actionResponse(data: StudioData, result: unknown): Promise<ActionResponse & { viewUnavailable?: boolean }> {
+    try {
+      return { snapshot: await this.view(data), result: result === undefined ? null : result };
+    } catch {
+      // Durable receipt must not become a retryable action failure.
+      const snapshot = clone(data);
+      snapshot.pendingAttachments = snapshot.pendingAttachments.filter(item => (item.conversationId ?? null) === (snapshot.activeConversationId ?? null));
+      return { snapshot, result: result === undefined ? null : result, viewUnavailable: true };
+    }
   }
 
   private skill(data: StudioData, payload: Record<string, unknown>): Skill {
@@ -350,6 +420,11 @@ export class StudioEngine {
   }
 
   private async applyAction(data: StudioData, type: string, payload: Record<string, unknown>): Promise<unknown> {
+    // Independent-runtime extensions are deliberately not part of the local
+    // action/schema registry; the ordinary switch below remains unchanged.
+    if (type === 'conversation.preset.set' && this.runtime.allowPresetSelection) {
+      return this.setConversationPreset(data, payload);
+    }
     switch (type) {
       case 'role.save':
         return this.saveRole(data, payload);
@@ -380,11 +455,11 @@ export class StudioEngine {
       case 'attachment.remove':
         return this.removeAttachment(data, payload);
       case 'attachment.clear':
-        return this.clearAttachments(data);
+        return this.clearAttachments(data, payload);
       case 'execution.complete':
         return this.completeExecution(data, payload);
       case 'conversation.create':
-        return this.createConversationAction(data);
+        return this.createConversationAction(data, payload);
       case 'conversation.select':
         return this.selectConversation(data, payload);
       case 'conversation.bot.set':
@@ -418,8 +493,8 @@ export class StudioEngine {
     return creation;
   }
 
-  private clearAttachments(data: StudioData): unknown {
-    const activeId = data.activeConversationId;
+  private clearAttachments(data: StudioData, payload: Record<string, unknown>): unknown {
+    const activeId = payload.conversationId !== undefined ? this.targetConversation(data, payload).id : data.activeConversationId;
     data.pendingAttachments = data.pendingAttachments.filter(
       attachment => Boolean(attachment.conversationId) && attachment.conversationId !== activeId,
     );
@@ -445,7 +520,7 @@ export class StudioEngine {
     if (bytes.length > MAX_ATTACHMENT_BYTES) {
       throw new StudioError(`附件「${name}」超过单个 ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB 上限。`, 'VALIDATION_ERROR');
     }
-    const conversation = this.ensureActiveConversation(data);
+    const conversation = this.targetConversation(data, payload);
     const conversationId = conversation.id;
     const existingCount = data.pendingAttachments.filter(
       attachment => (attachment.conversationId ?? null) === (conversationId ?? null),
@@ -492,7 +567,8 @@ export class StudioEngine {
     const id = requiredText(payload.attachmentId, '附件 ID');
     const attachment = data.pendingAttachments.find(item => item.id === id);
     if (!attachment) throw new StudioError('找不到这个附件，请刷新后重试。', 'NOT_FOUND');
-    if ((attachment.conversationId ?? null) !== (data.activeConversationId ?? null)) {
+    const conversationId = payload.conversationId !== undefined ? this.targetConversation(data, payload).id : data.activeConversationId;
+    if ((attachment.conversationId ?? null) !== (conversationId ?? null)) {
       throw new StudioError('这个附件属于其他对话，请切换回原对话后移除。', 'NOT_FOUND');
     }
     data.pendingAttachments = data.pendingAttachments.filter(item => item.id !== id);
@@ -501,6 +577,7 @@ export class StudioEngine {
 
   private completeCreation(data: StudioData, payload: Record<string, unknown>): unknown {
     const creation = this.creationRecord(data, payload);
+    this.assertNotAbandoned(creation);
     const conversation = data.conversations.find(item => item.id === creation.conversationId);
     if (!conversation || conversation.archivedAt) throw new StudioError('已归档的对话不能标记完成，请先恢复对话。', 'INVALID_STATE');
     if (!creation.executedAt) throw new StudioError('还没有确认任务书并开始执行，不能标记为已完成。', 'INVALID_STATE');
@@ -530,14 +607,17 @@ export class StudioEngine {
         throw new StudioError('交付文件路径必须是字符串数组。', 'VALIDATION_ERROR');
       }
       try {
-        const paths = await resolveDeclaredArtifacts(sessionDir, payload.deliverables as string[]);
-        await writeArtifactManifest(sessionDir, paths, this.now());
+        const paths = this.runtime.writeArtifactManifest ? payload.deliverables as string[] : await resolveDeclaredArtifacts(sessionDir, payload.deliverables as string[]);
+        if (this.runtime.writeArtifactManifest) await this.runtime.writeArtifactManifest(sessionDir, paths, this.now());
+        else await writeArtifactManifest(sessionDir, paths, this.now());
       } catch (error) {
         throw new StudioError(errorMessage(error), 'VALIDATION_ERROR');
       }
     }
-    const artifacts = await collectCreationArtifacts(sessionDir);
-    return { ...result, title: creation.brief?.title ?? '', alreadyCompleted, deliverableCount: artifacts?.length ?? 0 };
+    // Remote indices refer only to committed revisions; do not read the old
+    // pointer before the transaction publishes this completion.
+    const artifacts = this.runtime.collectArtifacts ? undefined : await this.collectArtifacts(sessionDir);
+    return { ...result, title: creation.brief?.title ?? '', alreadyCompleted, deliverableCount: artifacts?.length ?? (Array.isArray(payload.deliverables) ? payload.deliverables.length : 0) };
   }
 
   private saveRole(data: StudioData, payload: Record<string, unknown>): unknown {
@@ -910,6 +990,7 @@ export class StudioEngine {
   }
 
   private async writeBriefFile(creationId: string, title: string, content: string): Promise<string> {
+    if (this.runtime.writeBriefFile) return this.runtime.writeBriefFile(creationId, title, content);
     const file = this.briefFilePath(creationId);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, `# ${title.trim()}\n\n${content.trim()}\n`, 'utf8');
@@ -986,10 +1067,10 @@ export class StudioEngine {
     return clip(text.replace(/\s+/g, ' ').trim() || '新对话', 32);
   }
 
-  private createConversation(data: StudioData): Conversation {
+  private createConversation(data: StudioData, id?: string): Conversation {
     const now = this.now();
     const conversation: Conversation = {
-      id: this.makeId('conversation'),
+      id: id ?? this.makeId('conversation'),
       botId: null,
       title: '新对话',
       titleEdited: false,
@@ -1010,10 +1091,24 @@ export class StudioEngine {
     return this.createConversation(data);
   }
 
+  private targetConversation(data: StudioData, payload: Record<string, unknown>): Conversation {
+    const conversation = payload.conversationId !== undefined
+      ? this.requireConversation(data, payload.conversationId)
+      : this.ensureActiveConversation(data);
+    if (conversation.archivedAt) throw new StudioError('这段对话已归档，请先恢复后再操作。', 'INVALID_STATE');
+    const creation = this.creationForConversation(data, conversation.id);
+    if (creation) this.assertNotAbandoned(creation);
+    return conversation;
+  }
+
+  private assertNotAbandoned(creation: CreationRecord): void {
+    if (this.runtime.isAbandoned?.(creation.id)) throw new StudioError('这次创作已放弃，请新建对话。', 'INVALID_STATE');
+  }
+
   private conversationHasActiveWork(data: StudioData, conversation: Conversation): boolean {
     const creation = this.creationForConversation(data, conversation.id);
     if (!creation) return false;
-    return Boolean((creation.brief || creation.executedAt) && !creation.completedAt);
+    return Boolean((creation.brief || creation.executedAt) && !creation.completedAt && !this.runtime.isAbandoned?.(creation.id));
   }
 
   private fallbackActiveConversation(data: StudioData): string | null {
@@ -1029,9 +1124,16 @@ export class StudioEngine {
     }
   }
 
-  private createConversationAction(data: StudioData): unknown {
+  private createConversationAction(data: StudioData, payload: Record<string, unknown>): unknown {
+    if (payload.conversationId !== undefined && this.runtime.allowExplicitConversationIds) {
+      const id = requiredText(payload.conversationId, '对话 ID');
+      if (!/^[A-Za-z0-9_-]{1,160}$/.test(id)) throw new StudioError('对话 ID 格式不正确。', 'VALIDATION_ERROR');
+      if (data.conversations.some(item => item.id === id)) throw new StudioError('对话 ID 已存在，请刷新后重试。', 'CONFLICT');
+      const created = this.createConversation(data, id);
+      return { conversationId: created.id, created: true };
+    }
     const active = this.activeConversation(data);
-    if (active && !active.sessionId && !this.creationForConversation(data, active.id)
+    if (payload.reusePlaceholder !== false && active && !active.sessionId && !this.creationForConversation(data, active.id)
       && !this.conversationAttachments(data, active.id).length) {
       const now = this.now();
       active.botId = null;
@@ -1099,9 +1201,20 @@ export class StudioEngine {
     return { conversationId: conversation.id, modelOverride: conversation.modelOverride ?? null };
   }
 
+  private setConversationPreset(data: StudioData, payload: Record<string, unknown>): unknown {
+    const conversation = this.targetConversation(data, payload);
+    if (conversation.sessionId) throw new StudioError('这段对话已经开始，不能再修改 Agent 预设。', 'INVALID_STATE');
+    if (payload.agentPreset !== null && (typeof payload.agentPreset !== 'string' || !payload.agentPreset.trim() || payload.agentPreset.length > 160)) {
+      throw new StudioError('Agent 预设格式不正确。', 'VALIDATION_ERROR');
+    }
+    conversation.agentPreset = payload.agentPreset === null ? null : (payload.agentPreset as string).trim();
+    conversation.updatedAt = this.now();
+    return { conversationId: conversation.id, agentPreset: conversation.agentPreset };
+  }
+
   private async chat(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const text = clip(requiredText(payload.text, '消息'), 8000);
-    const conversation = this.ensureActiveConversation(data);
+    const conversation = this.targetConversation(data, payload);
     if (conversation.archivedAt) throw new StudioError('这段对话已归档，请先恢复后再发送消息。', 'INVALID_STATE');
     const requestedBot = asText(payload.botId).trim();
     if (conversation.sessionId) {
@@ -1130,7 +1243,7 @@ export class StudioEngine {
       if (!conversation.sessionId) {
         result = await sessions.launchConversation({
           ...route,
-          agentPreset: role.execution.agentId,
+          agentPreset: conversation.agentPreset ?? role.execution.agentId,
           role,
           skills,
           greeting: text,
@@ -1279,6 +1392,7 @@ export class StudioEngine {
     }
     const creation = this.creationForConversation(data, conversation.id);
     if (!creation) throw new StudioError('当前对话还没有可保存任务书的创作任务。', 'NOT_FOUND');
+    this.assertNotAbandoned(creation);
     if (creation.executedAt) {
       throw new StudioError('任务书已确认并开始执行；请在同一个对话里继续提出补充要求，不要重写任务书。', 'INVALID_STATE');
     }
@@ -1294,10 +1408,15 @@ export class StudioEngine {
   /** User confirmed or edited the task brief; continue in the same DSH conversation. */
   private async startExecution(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
     const creation = this.creationRecord(data, payload);
+    this.assertNotAbandoned(creation);
     const conversation = data.conversations.find(item => item.id === creation.conversationId);
     if (!conversation) throw new StudioError('这次创作归属的对话不存在。', 'CORRUPT_STATE');
     if (conversation.archivedAt) throw new StudioError('这段对话已归档，请先恢复后再开始创作。', 'INVALID_STATE');
     if (creation.executedAt) throw new StudioError('这次创作已经开始执行，请直接在对话里继续。', 'INVALID_STATE');
+    if (!creation.brief) throw new StudioError('请先保存并审阅任务书，再开始创作。', 'INVALID_STATE');
+    if (payload.expectedBriefDigest !== undefined && payload.expectedBriefDigest !== briefDigest(creation.brief)) {
+      throw new StudioError('任务书已更新，请重新审阅后再确认。', 'CONFLICT');
+    }
     if (!conversation.sessionId) throw new StudioError('这段对话还没有开始，请先发送一条消息再确认任务书。', 'INVALID_STATE');
     const title = clip(requiredText(payload.title, '任务书标题'), 120);
     const content = clip(requiredText(payload.content, '任务书正文'), 16000);

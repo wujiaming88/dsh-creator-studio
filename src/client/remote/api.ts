@@ -1,0 +1,62 @@
+import { REMOTE_LOCAL_API } from '../../shared/remote';
+import type { RemoteCommand, RemoteHostConfig, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame } from '../../shared/remote';
+
+export type RemoteEvent = RemoteEventFrame;
+export interface RemoteApi {
+  status(): Promise<RemoteView>;
+  saveHost(host: RemoteHostConfig, token?: string): Promise<RemoteView>;
+  connect(): Promise<RemoteView>; disconnect(): Promise<RemoteView>;
+  prepare(): Promise<unknown>; start(): Promise<unknown>; upgrade(): Promise<unknown>;
+  deploy(roleId: string): Promise<unknown>;
+  deploySources(): Promise<Array<{id:string;name:string;revision:number}>>;
+  snapshot(conversationId?: string): Promise<RemoteRuntimeSnapshot>;
+  action(command: RemoteCommand): Promise<RemoteRuntimeResponse>;
+  operation(operationId: string): Promise<RemoteReceipt>;
+  sessionState(sessionId: string): Promise<any>;
+  readSession(sessionId: string, before?: number, limit?: number): Promise<any>;
+  follow(sessionId: string, frame: (value: any) => void, error: (error: Error) => void): () => void;
+  events(event: (value: RemoteEvent) => void, error: (error: Error) => void): () => void;
+  answer(eventId: string, outcome: unknown, decisionId: string): Promise<unknown>;
+  artifactUrl(creationId: string, path: string, revision?: string, download?: boolean): string;
+  artifactText(url: string): Promise<string>;
+}
+export class RemoteApiError extends Error {
+  constructor(message: string, public code = 'REMOTE_ERROR', public status = 0) { super(message); }
+}
+export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(input, init), eventSource: any = typeof EventSource === 'undefined' ? null : EventSource, timeoutMs = 30000): RemoteApi {
+  async function request(path: string, body?: unknown, text = false): Promise<any> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new RemoteApiError('远端响应超时，结果可能仍在处理中；请核对原操作，不要重复发送。', 'TIMEOUT')); }, timeoutMs); });
+    try {
+      const response = await Promise.race([fetcher(`${REMOTE_LOCAL_API}${path}`, { signal: controller.signal, ...(body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}) }), timeout]);
+      const value = await Promise.race([text ? response.text() : response.json(), timeout]);
+      if (!response.ok) throw new RemoteApiError(value?.error?.message || '远端请求失败，请重新读取状态。', value?.error?.code || 'REMOTE_ERROR', response.status);
+      return value;
+    } catch (error) {
+      if (error instanceof RemoteApiError) throw error;
+      throw new RemoteApiError('无法读取远端响应；操作结果可能未知，请核对原操作或重新连接。', 'NETWORK_ERROR');
+    } finally { clearTimeout(timer!); }
+  }
+  function stream(path: string, receive: (value: any) => void, fail: (error: Error) => void) {
+    if (!eventSource) { fail(new RemoteApiError('当前环境不支持远端实时观察，请重新读取。')); return () => {}; }
+    const source = new eventSource(`${REMOTE_LOCAL_API}${path}`);
+    source.onmessage = (event: any) => { try { receive(JSON.parse(event.data)); } catch { fail(new RemoteApiError('远端事件格式错误，请重新连接。')); } };
+    source.onerror = () => fail(new RemoteApiError('实时观察已断开，远端任务不因此停止；重新连接后读取新快照。'));
+    return () => source.close();
+  }
+  return {
+    status: () => request('/status'), saveHost: (host, token) => request('/host', {host, ...(token ? {token} : {})}),
+    connect: () => request('/connect', {}), disconnect: () => request('/disconnect', {}),
+    prepare: () => request('/prepare', {confirmed:true}), start: () => request('/start', {confirmed:true}), upgrade: () => request('/upgrade', {confirmed:true}),
+    deploy: roleId => request('/deploy', {roleId}), deploySources: () => request('/deploy/sources'), snapshot: conversationId => request('/snapshot' + (conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : '')),
+    action: command => request('/action', command), operation: operationId => request(`/operation?operationId=${encodeURIComponent(operationId)}`),
+    sessionState: sessionId => request(`/session/state?sessionId=${encodeURIComponent(sessionId)}`),
+    readSession: (sessionId, before, limit = 100) => request(`/session/read?sessionId=${encodeURIComponent(sessionId)}&maxMessages=${limit}${before === undefined ? '' : `&beforeSeq=${before}`}`),
+    follow: (sessionId, frame, error) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error), events: (event, error) => stream('/events', event, error),
+    answer: (eventId, outcome, decisionId) => request('/answer', {eventId,outcome,decisionId}),
+    artifactUrl: (creationId, path, revision, download) => `${REMOTE_LOCAL_API}/artifact?${new URLSearchParams({creationId,path,...(revision ? {revision} : {}),...(download ? {download:'1'} : {})})}`,
+    artifactText: url => { if (!url.startsWith(REMOTE_LOCAL_API + '/artifact?')) throw new RemoteApiError('不能读取非远端交付地址'); return request(url.slice(REMOTE_LOCAL_API.length), undefined, true); },
+  };
+}
+export const defaultRemoteApi = createRemoteApi();

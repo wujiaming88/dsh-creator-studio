@@ -37,6 +37,11 @@ const SEGMENTED_CLASSES: Record<string, { group: string; item: string; active: s
  */
 export function createUiKit(React: any) {
   const { useEffect, useId, useLayoutEffect, useRef, useState } = React;
+  const VisibilityContext = React.createContext?.(true);
+  const useVisibility = () => VisibilityContext && React.useContext ? React.useContext(VisibilityContext) : true;
+  function VisibilityScope({ active = true, children }: any) {
+    return VisibilityContext ? <VisibilityContext.Provider value={active}>{children}</VisibilityContext.Provider> : children;
+  }
 
   function Icon({ name, size = 18 }: any) {
     const paths = ICON_PATHS[name] ?? ICON_PATHS.info;
@@ -563,6 +568,7 @@ export function createUiKit(React: any) {
     busy = false,
   }: any) {
     const Part: any = kind === 'alert' ? RadixAlertDialog : RadixDialog;
+    const visible = useVisibility();
     const hostRef = useRef(null);
     const contentRef = useRef(null);
     const previousFocusRef = useRef(null);
@@ -574,7 +580,7 @@ export function createUiKit(React: any) {
 
     useLayoutEffect(() => {
       setContainer(hostRef.current);
-    }, []);
+    }, [visible]);
 
     function onOpenAutoFocus(event: any) {
       if (previousFocusRef.current == null) {
@@ -605,6 +611,7 @@ export function createUiKit(React: any) {
       </>
     );
 
+    if (!visible) return null;
     return (
       <div ref={hostRef} className="cs-modalHost" style={{ display: 'contents' }}>
         {container ? (
@@ -661,6 +668,7 @@ export function createUiKit(React: any) {
 
   /** Right-side workbench sheet: on-demand, focus-trapped, Esc/backdrop close. */
   function Drawer({ title, onClose, children, footer }: any) {
+    const visible = useVisibility();
     const hostRef = useRef(null);
     const [container, setContainer] = useState(null);
     const closeRef = useRef(onClose);
@@ -668,7 +676,7 @@ export function createUiKit(React: any) {
     closeRef.current = onClose;
     useLayoutEffect(() => {
       setContainer(hostRef.current);
-    }, []);
+    }, [visible]);
     function onOpenAutoFocus() {
       if (previousFocusRef.current == null) {
         previousFocusRef.current = typeof document !== 'undefined' ? document.activeElement : null;
@@ -679,6 +687,7 @@ export function createUiKit(React: any) {
       const previous: any = previousFocusRef.current;
       if (previous && typeof previous.focus === 'function' && previous.isConnected !== false) previous.focus();
     }
+    if (!visible) return null;
     return (
       <div ref={hostRef} className="cs-modalHost" style={{ display: 'contents' }}>
         {container ? (
@@ -733,6 +742,7 @@ export function createUiKit(React: any) {
   }
 
   return {
+    VisibilityScope,
     Icon,
     Spinner,
     Button,

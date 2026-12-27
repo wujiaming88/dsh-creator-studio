@@ -6,6 +6,7 @@ const root = process.cwd();
 const read = (file: string) => readFile(path.join(root, file), 'utf8');
 
 const kitExports = [
+  'VisibilityScope',
   'Icon', 'Spinner', 'Button', 'ButtonLink', 'IconButton', 'Card', 'Badge', 'Chip',
   'RoleAvatar', 'Switch', 'PageHeading', 'Field', 'FieldGroup', 'FormGrid', 'TextInput',
   'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Notice', 'InlineError',

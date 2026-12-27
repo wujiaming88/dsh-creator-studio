@@ -9,6 +9,8 @@
 - 用户授权 Ark 文本实测；本机公开凭据服务只 resolve Ark，经 SSH stdin 写入远端 Native credentials API 的独立测试引用，未输出密钥。首次真实测试的 Native 创建 / 绑定成功但输入服务尚未就绪，因此模型输入为0；旧操作未重发，经明确放弃与被动原ID对账已正终态。已把 SessionController / agents / presets 加入运行包 required 注入，隔离 Ark 配置通过官方 settings API 持久化，新独立 case 的真实 Ark 核心闭环通过：同 Session / creation 工具任务书、确认执行、本地退出后19秒完成、v1交付及v2继续修改、实际64hex版本与旧版本拒读。Native最后idle、queue/pending为空；测试ref已API清理、测试provider由官方settings移除、自有服务/监督PID已退出，系统Node不变。完整证据及44项映射见 [REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。
 - **真实窗口验收（候选0.25.0）**：DSH Desktop 0.4.0-rc.1 在 `dshDesktop` 中不挂载浏览器版的远程连接 / 配对批准设置，故不能以 Desktop 设置登录另一浏览器；改用官方 CLI 启动隔离 `DSH_HOME` 的真实 DSH Web 0.4.0-rc.1，以合成数据安装候选 tarball（SHA-256 `24f498dfb81e415f2e1007d9dd169b7fd06427db21ab06464c42587ef1108ac0`）并在独立干净 Chrome 窗口验收。已实际操作：双入口切换、本地未发送草稿跨入口保留、真实 SSH 托管连接 / 预检（Node 24.22.3、DSH 0.4.0-rc.1、runtime 0.25.0、部署身份 `b05245c4-1569-4316-85ca-655127a1b2b6`）、远端 Bot 运行副本、已完成远端会话与任务交付 Drawer、278 字节 `proof.txt` 的 v2 文本预览。6 张真窗截图与逐图哈希见 [v0250-manifest.json](screenshots/v0250-manifest.json) 和 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。未在真实窗口逐项点击停止 / 放弃 / 审批 / 继续修改或发送新媒体请求；这些由自动化覆盖。
 - 候选与 PR #74 的 CI `verify` 已通过；正式发布与双端最终安装状态以发布后的 main 标签记录为准（本段在合并前保存）。
+ - CI 曾暴露一次服务关闭测试竞态：客户端 `close` 事件早于假 Host 记录吊销，随即断言旧 Cookie 401 偶发收到 200。已让测试等待 Host 的 `closed/revoked` 审计达到预期后再断言，不降低 401、未回答或子进程存活的断言；本机连续 5 次服务测试通过，无生产代码改动。
+ - 候选与 PR #74 的 CI `verify` 以最新提交结果为准（本段在合并前保存）；正式发布与双端最终安装状态见发布后记录。
 
 以前版本记录保留当时事实与哈希，不作为 v0.25.0 验收。
 

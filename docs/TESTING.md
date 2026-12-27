@@ -1,4 +1,19 @@
-# 测试与验证（v0.24.0 · Bot 直聊 + 安静创作页）
+# 测试与验证（v0.24.1 · DSH 0.4 适配）
+
+## v0.24.1 DSH 0.4.0-rc.1 适配（2026-12-27）
+
+本次修复 `engines.dsh` 准入与新 profile 无数据库时沿用主目录旧库的默认路径；不搬移 / 合并数据、不改 UI、SQLite v5、动作、工具、Prompt 或模型路由。官方指南检查见 [DSH-COMPATIBILITY.md](DSH-COMPATIBILITY.md)。
+
+- 新增 SemVer 16 条回归：保留 0.3 系列、接受当前 0.4 prerelease / 正式版本、拒绝未支持的版本与重现旧声明的拒绝。
+- Host 默认根目录回归：全新 profile、无 profile、旧主目录库存在、空 profile 目录、两库同时存在的优先级；显式 root 配置的既有用例仍保留。
+- **全量 `pnpm verify` exit 0**：43 test files / 405 tests 通过；statements 96.94% / branches 90.36% / functions 98.34% / lines 98.74%，`src/index.ts` 四项均 100%；design contract 7/7，Promptfoo 离线 6/6（44 assertions），8 项 benchmark 预算全部通过。门槛未放宽。
+- **测试运行时**：预置 Node v24.22.3 的 macOS 签名限制拒绝第三方 rolldown 原生绑定；保留预置 pnpm 调用入口，测试子命令使用本机开发 Node v25.7.0 后全量通过，没有修改系统安全设置。依赖同步首次因 pnpm 11 严格忽略构建脚本而 exit 1；后续纯 JS 测试依赖安装使用 ignore-scripts，无需运行被忽略的额外脚本。
+- **候选安装**：`.releases/_tmp/v0241-candidate/wujiaming88-dsh-creator-studio-0.24.1.tgz`，SHA-256 `e675e6900255f166f09a67a03a4b5f06e953db75ab224e52a27b4af819280c65`；官方 `plugin_manager install_bundle` 返回 applied / 0.24.1 / 无警告。bundle enabled，Host 行 active；安装目录为真实目录、无 src。installed index / client SHA-256 与工作区相同（`8aab32b5dcdd2c811a53d691fc9ecb15e10b461becb2c88486dd51f1d6f9cf37` / `2b49a833b1eac6a2d715a81999bce5a80e23f57862755b88f906df61087ab29d`）。
+- **候选真窗**：当前 DSH 0.4.0-rc.1 下创作 / Bot / Skill 均正常加载；已有会话与任务保留，5 Bots / 6 Skills；Bot 编辑与模型服务目录读取成功，取消未保存。5 张业务表逐行与备份相同，integrity ok。宿主标准 / 创造 preset 标记不可用，未修改既有 Bot 配置或验证付费调用；细节见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+- 官方 tag 安装 / 真窗结果待发布后记录；候选不是最终交付状态，历史 v0.24.0 不作为 DSH 0.4 的真窗证据。
+- 验收前一致备份旧库：schema v5、integrity ok、5 Bots / 6 Skills / 3 conversations / 3 creations / 0 pending_attachments。仅保存在被 Git 忽略的 `.releases/_tmp/v0241-acceptance/`，不提交用户数据。
+
+以下为 v0.24.0 及更早的历史验证，不回写当时的事实或哈希。
 
 > **当前（v0.24.0）：彻底移除「B 站视频策划」与「审稿红线」两个旧内置 Skill。** 新库 5 Bot / 6 Skill、4 个领域 Bot 不绑定任何 Skill，Agent Harness研究员保持 3 个绑定；旧 v5 库加载时由 `removeRetiredSkills` 按 ID 或 slug 删除（含改名副本）、清除所有 Bot 的对应引用并递增受影响 Bot 的 revision / updatedAt，其他数据不删除。SQLite 仍 v5 / 5 表，25 个动作、7 个 Host 工具、Prompt 与模型注入不变。**自动化 / 静态通过（2026-12-27）；官方 v0.24.0 包真实窗口验收通过；四张截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0240-manifest.json](screenshots/v0240-manifest.json)**。未发送付费模型消息。
 >

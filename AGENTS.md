@@ -2,7 +2,9 @@
 
 产品面向简体中文用户；代码标识符、提交信息可用英文。对用户统一称 **Bot**（协同创作的领域助手），不要再用「岗位」或「主理人」。数据模型的内部兼容命名仍为 `RoleProfile / roleId / roles`，不要把这些标识符暴露给用户；旧备份 / 历史截图中的过时文案不属于当前界面。产品中文名 **雕龙阁**，英文名 Creator Studio；`@wujiaming88/dsh-creator-studio`、API 前缀与 slot / 路由 id 等内部标识不要改。**v0.18.0 起不再有「平台」一等概念**（`ChannelPack / channels / PlatformsPage / ChannelChip`、`channel.*` 动作均已删除），平台规范用 Skill 表达；**v0.19.0 起不再有主 Bot / 子 Bot、主 Bot 总控、工作台 Drawer、主 Bot 模型位、主 Bot 授权卡 / 审批卡 / 任务 job、draft / 旧附件 alias**。不要让这些旧模型以任何形式回到当前界面、数据、动作或工具里。
 
-## 当前产品（v0.24.0 · Bot 直聊 + 安静创作页 · 彻底移除两个旧内置 Skill）
+## 当前产品（v0.24.1 · Bot 直聊 + 安静创作页 · 适配 DSH 0.4）
+
+**v0.24.1 是 DSH 0.4.0-rc.1 兼容声明补丁**：`engines.dsh = ^0.3.0-rc.2 || ^0.4.0-rc.1`，保留 0.3 系列；现有 Host / Client API 不变；profile 尚无库时沿用主目录旧库、已有 profile 库与显式 studioRoot 优先，不搬移或合并数据，不新增数据迁移、不改 UI / 动作 / 工具 / Prompt。升级检查及本次验收见 [docs/DSH-COMPATIBILITY.md](docs/DSH-COMPATIBILITY.md)；v0.24.0 的截图仅是布局历史参考，不代表 0.4 运行时已验收。
 
 **v0.19.0 把雕龙阁改成 Bot 直聊：一个对话固定绑定一个 Bot；聊天、任务书、确认后的执行与继续修改都在同一条 DSH 原生会话里完成。** 没有主 Bot 总控，也没有独立的「任务书工作会话 / 执行会话」两段式；Bot 在对话里直接完成一切。v0.19.1 把审稿 Skill「小红书发布合规与限流应对」纳入内置种子并给现有 v4 库幂等补齐。**v0.20.0 在 composer 选中 Bot 后展示当前有效模型 / 推理等级与绑定 Skill，并允许在首条消息前按会话选择模型 / 推理等级；模型覆盖写入 `Conversation.modelOverride`，不修改 Bot 默认。** **v0.21.0 精简内置 Skill 种子：不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对与 4 个生成 Skill，并把 xhs-deep-read 与 Agent Harness研究员 Bot 纳入内置。当时的新库为 5 Bot / 8 Skill：4 个领域 Bot 只绑 `review-redlines`，Agent Harness研究员绑定 `xhs-publish-guard`、`xhs-deep-read`、`image-generation`。已有的旧 Skill 副本不自动删除；缺失的新内置 Skill / Bot 在旧 v5 库加载时幂等补齐，同 ID / slug / 名称保留用户版本。**
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import os from 'node:os';
@@ -28,6 +28,8 @@ import {
 
 const dirs: string[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true })));
 });
 
@@ -260,7 +262,8 @@ describe('host plugin entry', () => {
     }
   });
 
-  it('resolves the default data root from DSH_PROFILE_DIR or the home fallback', () => {
+  it('resolves the default data root from DSH_PROFILE_DIR or the home fallback', async () => {
+    vi.spyOn(os, 'homedir').mockReturnValue(await tempDir());
     const previous = process.env.DSH_PROFILE_DIR;
     try {
       process.env.DSH_PROFILE_DIR = '/tmp/profile-for-test';
@@ -270,6 +273,73 @@ describe('host plugin entry', () => {
     } finally {
       if (previous === undefined) delete process.env.DSH_PROFILE_DIR;
       else process.env.DSH_PROFILE_DIR = previous;
+    }
+  });
+
+  it('keeps an existing home library when the upgraded profile has no database', async () => {
+    const home = await tempDir();
+    vi.spyOn(os, 'homedir').mockReturnValue(home);
+    vi.stubEnv('DSH_PROFILE', 'desktop');
+    vi.stubEnv('DSH_PROFILE_DIR', path.join(home, 'profile'));
+    const legacy = path.join(home, '.dsh', 'creator-studio');
+    await mkdir(legacy, { recursive: true });
+    await writeFile(path.join(legacy, 'studio.db'), 'legacy-library');
+    expect(defaultStudioRoot()).toBe(legacy);
+    // An empty profile data directory must not hide the original library.
+    await mkdir(path.join(home, 'profile', 'data', 'creator-studio'), { recursive: true });
+    expect(defaultStudioRoot()).toBe(legacy);
+  });
+
+  it('prefers an existing profile database without merging the home library', async () => {
+    const home = await tempDir();
+    vi.spyOn(os, 'homedir').mockReturnValue(home);
+    vi.stubEnv('DSH_PROFILE_DIR', path.join(home, 'profile'));
+    const legacy = path.join(home, '.dsh', 'creator-studio');
+    const profile = path.join(home, 'profile', 'data', 'creator-studio');
+    await mkdir(legacy, { recursive: true });
+    await mkdir(profile, { recursive: true });
+    await writeFile(path.join(legacy, 'studio.db'), 'legacy-library');
+    await writeFile(path.join(profile, 'studio.db'), 'profile-library');
+    expect(defaultStudioRoot()).toBe(profile);
+  });
+
+  it.each(['web', 'custom', ''])('keeps profile %s isolated from the legacy Desktop library', async profileName => {
+    const home = await tempDir();
+    vi.spyOn(os, 'homedir').mockReturnValue(home);
+    vi.stubEnv('DSH_PROFILE', profileName);
+    vi.stubEnv('DSH_PROFILE_DIR', path.join(home, 'profile'));
+    const legacy = path.join(home, '.dsh', 'creator-studio');
+    await mkdir(legacy, { recursive: true });
+    await writeFile(path.join(legacy, 'studio.db'), 'legacy-library');
+    expect(defaultStudioRoot()).toBe(path.join(home, 'profile', 'data', 'creator-studio'));
+  });
+
+  it('honors an explicit studioRoot even when a legacy database exists', async () => {
+    const home = await tempDir();
+    vi.spyOn(os, 'homedir').mockReturnValue(home);
+    vi.stubEnv('DSH_PROFILE', 'desktop');
+    vi.stubEnv('DSH_PROFILE_DIR', path.join(home, 'profile'));
+    const legacy = path.join(home, '.dsh', 'creator-studio');
+    await mkdir(legacy, { recursive: true });
+    await writeFile(path.join(legacy, 'studio.db'), 'legacy-library');
+    const explicit = path.join(home, 'explicit');
+    const { ctx, routes, cleanups } = fakeContext();
+    apply(ctx, { studioRoot: explicit });
+    const server = http.createServer(routes[0].handler);
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${address.port}${STUDIO_API_PREFIX}/snapshot`);
+      expect(response.status).toBe(200);
+      const raw = new Database(path.join(explicit, 'studio.db'));
+      try {
+        expect(raw.pragma('user_version', { simple: true })).toBe(5);
+      } finally {
+        raw.close();
+      }
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      for (const dispose of cleanups) if (typeof dispose === 'function') dispose();
     }
   });
 });

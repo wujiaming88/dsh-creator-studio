@@ -1,5 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { createStudioRoute } from './host/server';
 import { createDshLlmBridge } from './host/llm';
 import { createDshAgentSessionBridge } from './host/agent-session';
@@ -21,10 +22,18 @@ interface ApplyConfig {
 }
 
 export function defaultStudioRoot(): string {
+  const legacyRoot = path.join(os.homedir(), '.dsh', 'creator-studio');
   const profileDir = process.env.DSH_PROFILE_DIR;
-  return profileDir
-    ? path.join(profileDir, 'data', 'creator-studio')
-    : path.join(os.homedir(), '.dsh', 'creator-studio');
+  if (!profileDir) return legacyRoot;
+  const profileRoot = path.join(profileDir, 'data', 'creator-studio');
+  // Older Desktop installs used the home library. Keep its session and brief
+  // paths intact when the new profile location has not acquired its own DB.
+  if (process.env.DSH_PROFILE === 'desktop'
+    && !existsSync(path.join(profileRoot, 'studio.db'))
+    && existsSync(path.join(legacyRoot, 'studio.db'))) {
+    return legacyRoot;
+  }
+  return profileRoot;
 }
 
 function configuredRoot(config: ApplyConfig): string {

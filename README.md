@@ -112,19 +112,19 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.23.0 / v0.22.1 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)；v0.22.1 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.24.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0240-manifest.json](docs/screenshots/v0240-manifest.json)；v0.23.0、v0.22.1 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.23.0 的顶栏「任务」入口、任务与交付 Drawer 与主对话留白已由官方 v0.23.0 包完成真窗验收，四张截图与逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)；v0.22.1 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.24.0 的 Skill 库 6/6、领域 Bot 0/6、Agent Harness研究员 3/6 与合成对话未绑定已由官方 v0.24.0 包完成真窗验收，四张截图与逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0240-manifest.json](docs/screenshots/v0240-manifest.json)；v0.23.0 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.23.0 的 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.23.0 Bot 直聊完整指南：入口、标题与上下文条选 Bot / 模型 / Skill、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.24.0 的 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.24.0 Bot 直聊完整指南：入口、标题与上下文条选 Bot / 模型 / Skill、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.23 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.24 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
-- [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、v0.23.0 创作页组件组合、Radix 原语、可访问性约定
-- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.22.1 及更早官方包验收保留为历史
+- [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、v0.24.0 创作页组件组合、Radix 原语、可访问性约定
+- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.23.0 及更早官方包验收保留为历史
 - [v0.6 设计复盘](docs/UX-REVIEW.md) — 仅历史（≤v0.18）设计背景，不代表当前界面
 
 ## 已知边界
@@ -144,7 +144,7 @@ pnpm verify
 
 ### v0.24.0 — 彻底移除 B 站视频策划与审稿红线（当前）
 
-新库不再 seed「B 站视频策划」与「审稿红线」，内置 Skill 从 8 个降为 6 个；4 个领域 Bot 初始不再绑定 Skill，Agent Harness研究员绑定不变。旧 v5 库加载时按 ID 或 slug 删除这两个 Skill（含改过 ID / slug 的副本）并清除所有 Bot 的对应绑定，受影响 Bot 递增 revision；其他数据不删除。SQLite 仍 v5 / 5 表，25 个动作、7 个 Host 工具、Prompt 与模型注入不变。自动化 42 files / 383 tests、覆盖率 statements 96.94% / branches 90.35% / functions 98.34% / lines 98.74%、Promptfoo 6/6（44 assertions）与 8 项 bench 全部通过；PR / 官方包真窗验收见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+新库不再 seed「B 站视频策划」与「审稿红线」，内置 Skill 从 8 个降为 6 个；4 个领域 Bot 初始不再绑定 Skill，Agent Harness研究员绑定不变。旧 v5 库加载时按 ID 或 slug 删除这两个 Skill（含改过 ID / slug 的副本）并清除所有 Bot 的对应绑定，受影响 Bot 递增 revision；其他数据不删除。SQLite 仍 v5 / 5 表，25 个动作、7 个 Host 工具、Prompt 与模型注入不变。自动化 42 files / 383 tests、覆盖率 statements 96.94% / branches 90.35% / functions 98.34% / lines 98.74%、Promptfoo 6/6（44 assertions）与 8 项 bench 全部通过；PR [#71](https://github.com/wujiaming88/dsh-creator-studio/pull/71)，main merge `7a5ea9223b1198f8ad83598da084eec637c2f40c`，annotated tag `v0.24.0`，官方 tarball SHA-256 `bb6cf7a18e11419ffb653073a62beebb000df0ffb93f8c0a7a954564963a5fbf`；官方包真窗验收四张截图 / 逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 与 [v0240-manifest.json](docs/screenshots/v0240-manifest.json)。
 
 ### v0.23.0 — 任务与交付入口迁移（历史）
 

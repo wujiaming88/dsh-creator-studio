@@ -1,0 +1,186 @@
+{
+  "version": "0.24.0",
+  "evidenceStage": "official v0.24.0 + real-window UI evidence",
+  "capturedOn": "2026-12-27 13:37:15–13:37:52 Asia/Shanghai",
+  "environment": {
+    "app": "DSH Desktop 0.3.0-rc.4",
+    "os": "macOS",
+    "theme": "light",
+    "language": "zh-CN",
+    "windowPoints": [
+      1512,
+      874
+    ],
+    "cuaRawPixels": [
+      2693,
+      1557
+    ],
+    "finalPixels": [
+      2193,
+      1557
+    ],
+    "crop": "CUA 原始 2693×1557 裁掉左侧 DSH 外部侧栏 x<500：crop((500,0,2693,1557)) → 2193×1557，PNG，不拉伸。"
+  },
+  "reviewedBy": "lead agent：在官方 v0.24.0 包安装后的真实 DSH CUA 窗口打开雕龙阁，恢复并切到合成验收对话，逐张查看并截取原始截图后按 (500,0,2693,1557) 确定性裁剪；最终 2193×1557 PNG 的 SHA-256 写入逐图记录。",
+  "evidenceNote": "官方 v0.24.0 包（PR #71 合入 main 的合并提交 7a5ea9223b1198f8ad83598da084eec637c2f40c，annotated tag v0.24.0，tarball SHA-256 bb6cf7a18e11419ffb653073a62beebb000df0ffb93f8c0a7a954564963a5fbf）安装后在真实 DSH Desktop 窗口打开雕龙阁，确认 live 库由 8 Skill 迁移为 6 Skill、四个领域 Bot 的旧绑定清空；真实窗口逐张复核并截图 Skill 库、领域 Bot 编辑（已选 0/6）、Agent Harness研究员编辑（已选 3/6）与合成对话上下文条（未绑定）。v0.23.0 及更早的官方 tag、tarball、manifest 与截图保留为历史，不移动旧 tag。现场使用 live 中的合成验收对话 conversation_54a6aef7facc，不使用用户真实对话内容截图。",
+  "officialTag": "v0.24.0",
+  "officialCommit": "7a5ea9223b1198f8ad83598da084eec637c2f40c",
+  "officialSha256": "bb6cf7a18e11419ffb653073a62beebb000df0ffb93f8c0a7a954564963a5fbf",
+  "pr": "https://github.com/wujiaming88/dsh-creator-studio/pull/71",
+  "installedProfileDependency": "file:/Users/bytedance/Workspace/dsh-creator-studio/.releases/v0.24.0/wujiaming88-dsh-creator-studio-0.24.0.tgz",
+  "installedVersion": "0.24.0",
+  "installResult": "applied",
+  "installedClientSha256": "2b49a833b1eac6a2d715a81999bce5a80e23f57862755b88f906df61087ab29d",
+  "installedIndexSha256": "d5a6edd2a670f244abe2f15e4e19f85d1876a9169fbfc3c17cd2c378fd1e88b3",
+  "liveStateCheck": {
+    "beforeBackup": ".releases/_tmp/v0240-acceptance/live-before-v0240.db",
+    "beforeSha256": "d811f52bcf63e6e854e573ec928fa1b09a342546288f2c84273384acbabc2d6f",
+    "beforeCounts": {
+      "bots": 5,
+      "skills": 8,
+      "conversations": 2,
+      "creations": 2,
+      "pendingAttachments": 0,
+      "userVersion": 5,
+      "integrity": "ok"
+    },
+    "finalCounts": {
+      "bots": 5,
+      "skills": 6,
+      "conversations": 2,
+      "creations": 2,
+      "pendingAttachments": 0,
+      "userVersion": 5,
+      "integrity": "ok"
+    },
+    "finalSnapshotSha256": "1e4432f0988383e178f1366ce6ee1f76df327f3e818ddd0d505742ea1fee99ac",
+    "activeConversationIdAtFinal": "conversation_9691ae8eee03",
+    "screencastConversationId": "conversation_54a6aef7facc",
+    "retiredSkills": {
+      "ids": [
+        "skill-bilibili-plan",
+        "skill-review-gate"
+      ],
+      "slugs": [
+        "bilibili-video-plan",
+        "review-redlines"
+      ],
+      "removedFromLibrary": 2,
+      "remainingInLibrary": 0,
+      "domainBotBindingsBefore": {
+        "role-llm-research": [
+          "skill-review-gate"
+        ],
+        "role-cloud-native": [
+          "skill-review-gate"
+        ],
+        "role-ai-product": [
+          "skill-review-gate"
+        ],
+        "role-software-architecture": [
+          "skill-review-gate"
+        ]
+      },
+      "domainBotBindingsAfter": {
+        "role-llm-research": [],
+        "role-cloud-native": [],
+        "role-ai-product": [],
+        "role-software-architecture": []
+      },
+      "domainBotRevisionBefore": 2,
+      "domainBotRevisionAfter": 3,
+      "harnessBotSkillIdsUnchanged": [
+        "skill_3a0a08e6cb26",
+        "skill_2cd28bd76430",
+        "skill-image-generation"
+      ]
+    },
+    "preserved": {
+      "conversationIds": [
+        "conversation_9691ae8eee03",
+        "conversation_54a6aef7facc"
+      ],
+      "creationIds": [
+        "creation_8d1544cb4bfe",
+        "creation_d79950f24a98"
+      ],
+      "userConversationTitle": "https://x.com/itsKhalidFahad/sta",
+      "syntheticConversationTitle": "上下文工程 · 真实窗口验收",
+      "syntheticBriefTitle": "上下文工程简介（已确认）"
+    },
+    "note": "官方验收前备份为 .releases/_tmp/v0240-acceptance/live-before-v0240.db（内部副本；真实 live 使用 WAL）。官方包安装后首次打开雕龙阁，StudioEngine.load 的 removeRetiredSkills 自动删除两个旧 Skill 并清理四个领域 Bot 的 skill-review-gate 引用；harness Bot 的 3 个绑定不变。通过 UI 恢复并切到合成对话 conversation_54a6aef7facc，再切回用户原对话并归档合成对话。最终 conversations 数为 2 / creations 数为 2 / pending_attachments 为 0，active 为用户对话 conversation_9691ae8eee03，合成对话 archived。除 conversations.active / last_active_at / archived_at 的 UI 切换更新外，没有新增 / 删除 / 重命名对话或创作，没有发送模型消息或改写任务书 / 交付字段；最终 user_version = 5、integrity_check = ok。",
+    "mountCleanup": {
+      "backupArchive": ".releases/_tmp/v0240-acceptance/session-mount-before.tar.gz",
+      "backupSha256": "5b8570555214f59f44132c04d126c458475448d388fc2f033e8fe99feb1d2c03",
+      "removed": [
+        "sessions/creator-studio-7e457b95-43ea-490c-a04d-630684cf4e59/.dsh/skills/review-redlines"
+      ],
+      "manifestUpdated": "sessions/creator-studio-7e457b95-43ea-490c-a04d-630684cf4e59/.creator-studio/skills.json",
+      "remainingRetiredMounts": 0,
+      "note": "归档的合成会话曾保留 v0.21.0 之前的旧挂载副本；本次只删除与本次目标匹配的 review-redlines 目录并从其 manifest.slugs 移除该 slug，其他旧方法目录不动。bilibili-video-plan 没有任何 live 会话挂载副本。该挂载是生成缓存，不在 Studio DB 内；后续会话恢复时的 syncBotSkills 仍按既有 signature 对账。"
+    }
+  },
+  "windowNotes": [
+    "在官方 v0.24.0 安装后的真实 DSH Desktop 窗口只读操作：未发送模型消息、未点发送、未改变任务书 / 交付内容，也未保存 Bot 编辑或改动 Skill 内容。",
+    "合成验收对话在验收开始时已归档；通过对话 Drawer 的「已归档」恢复并切到该对话，验收结束后切回用户原对话并在进行中列表再次归档。live 计数前后仅 skills 8→6、四个领域 Bot 绑定清空 / revision 2→3、conversations.active / last_active_at / archived_at 发生 UI 切换更新。",
+    "Skill 库为 6/6：AI 技术深读 · 小红书图文、小红书发布合规与限流应对、图像生成、视频生成、音频生成、3D 生成；列表中不再出现「B 站视频策划」「审稿红线」。",
+    "领域 Bot「大模型研究」编辑弹窗显示已选 0/6 且无已勾选 Skill；Agent Harness研究员编辑弹窗显示已选 3/6，仍勾选 AI 技术深读、小红书发布合规与图像生成；两个弹窗均未保存。",
+    "合成对话 conversation_54a6aef7facc 切换后上下文条显示 Bot 大模型研究 / Skill 未绑定；用户真实对话不用于截图。",
+    "未在真实窗口手测新建库首次 seed、Skill 上传 / 发布 / 回滚 / 删除、Bot 保存、发送后真实模型路由、待回答弹窗、附件 / 媒体 / MemOS 联动及旧库名称变体等迁移边界；这些由自动化测试覆盖，不能称为真实窗口已手测。",
+    "只验收桌面宽度（1512×874 点）浅色中文窗口，不能宣称已手测移动端 / 窄窗响应式 / 深色 / 英文 / 键盘与读屏全流程。"
+  ],
+  "screenshots": [
+    {
+      "file": "v0240-create-context.png",
+      "page": "创作页（合成验收对话底部）",
+      "state": "H1 为「上下文工程 · 真实窗口验收」，Bot 为「大模型研究」，上下文条 Skill 摘要显示「未绑定」；顶栏仍可见「新对话」、任务已完成 1、对话与在 DSH 中打开，composer 保持可见。合成对话内容显示已完成的上下文工程简介任务。",
+      "fixture": "官方 v0.24.0 包 + live 中合成对话 conversation_54a6aef7facc；只读查看，不含用户真实对话内容。",
+      "packageStage": "official-v0.24.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或用户真实对话消息；截图内为合成验收对话。",
+      "sha256": "e64fe4ed86a02d530851f6151ae299d9f7b3508e62e76686db2e93fdbf501f4b",
+      "rawSha256": "985640e0b306795edee232b4deeb4b3aa516f6dd7bf891ebbbfad4ec5b53bafe",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0240-skill-library.png",
+      "page": "Skill 库",
+      "state": "Skill 库计数 6/6；列表只剩 AI 技术深读 · 小红书图文、小红书发布合规与限流应对、图像生成、视频生成、音频生成、3D 生成，没有「B 站视频策划」「审稿红线」；当前选中 AI 技术深读 · 小红书图文（v3 stable），无删除按钮。",
+      "fixture": "官方 v0.24.0 包 + live 中合成验收会话；只读查看 Skill 库，不改变 Skill。",
+      "packageStage": "official-v0.24.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或用户真实对话消息；截图为当前 Skill 库与内置/用户 Skill 文档。",
+      "sha256": "e33641e6262e2e9f4fb72fd33c99912a01416c67d1ac300c6e442cc255ea11e7",
+      "rawSha256": "097abafb1db97210f8ae95b4e7fbcc2a88d68624a6e1710fe566c51b9a497faf",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0240-domain-bot-editor.png",
+      "page": "Bot 页（编辑领域 Bot「大模型研究」）",
+      "state": "编辑 Bot 弹窗显示 Skill 已选 0/6；可见的 Skill 选项为 AI 技术深读、小红书发布合规与限流应对、图像生成、视频生成（其余 2 项在滚动区内），均未勾选；没有「B 站视频策划」「审稿红线」。未保存，点击取消。",
+      "fixture": "官方 v0.24.0 包 + live 中 Bot role-llm-research；只读打开编辑后取消。",
+      "packageStage": "official-v0.24.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或用户真实对话消息；截图为内置领域 Bot 的设置与 Skill 选择器。",
+      "sha256": "157862142016aee911ed22183902ddcaba938c36b8033a95922614584b2988db",
+      "rawSha256": "c4ea9aab2151c29d014581fd1464535c5fab19d207f96535920418602f138fac",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    },
+    {
+      "file": "v0240-harness-bot-editor.png",
+      "page": "Bot 页（编辑 Agent Harness研究员）",
+      "state": "编辑 Bot 弹窗显示 Skill 已选 3/6；AI 技术深读 · 小红书图文、小红书发布合规与限流应对、图像生成三项保持勾选，视频生成等未勾选；没有「B 站视频策划」「审稿红线」。未保存，点击取消。",
+      "fixture": "官方 v0.24.0 包 + live 中 Bot role_116735304fb1；只读打开编辑后取消。",
+      "packageStage": "official-v0.24.0",
+      "contentReview": "已复核：只含雕龙阁区域；已裁掉 DSH 外部侧栏 x<500，不含 DSH 私人会话列表、账号、凭据或用户真实对话消息；截图为 Agent Harness研究员 Bot 的设置与 Skill 选择器。",
+      "sha256": "ad52d773225c15889c4f6d0701bd84363bd069c60a871ebdc2bf69cf48a3623e",
+      "rawSha256": "c111dac250b8243b707521af051620fa987163731d104ff9b2e9412f5a51d060",
+      "width": 2193,
+      "height": 1557,
+      "reviewed": true
+    }
+  ]
+}

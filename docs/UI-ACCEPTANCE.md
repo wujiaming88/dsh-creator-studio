@@ -1,10 +1,19 @@
-# 雕龙阁 · 页面验收记录（v0.22.1）
+# 雕龙阁 · 页面验收记录（v0.23.0）
 
-> **当前（v0.22.1 · 创作页 UX/UI 优化）：官方 v0.22.1 包真实窗口验收已通过（2026-12-27）。** 当前三张 2193×1557 合成对话截图与逐图哈希见 [v0221-manifest.json](screenshots/v0221-manifest.json)；自动化 / 静态见 [TESTING.md](TESTING.md) 的 v0.22.1 / v0.22.0 段。v0.22.1 是 v0.22.0 创作页重排的防溢出加固补丁；v0.21.0 及更早（含 [v0210-manifest.json](screenshots/v0210-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json)）是 **历史记录**，不能直接当作 v0.22.1 的当前证据。
+> **当前（v0.23.0 · 任务与交付入口迁移）：自动化 / 静态与候选包真实窗口通过；官方 v0.23.0 包验收与截图待发布后写入。** 当前变更是把主对话里常驻的任务与交付条移到顶栏「任务」入口 + 右侧「任务与交付」Drawer；数据 / 动作 / 工具 / Prompt 不变。自动化 / 静态见 [TESTING.md](TESTING.md) 的 v0.23.0 段；[v0221-manifest.json](screenshots/v0221-manifest.json)、[v0210-manifest.json](screenshots/v0210-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json) 及更早证据是 **历史记录**，不能当作 v0.23.0 的当前证据。
+
+## v0.23.0 任务与交付入口迁移 · 官方包真窗验收（待补充）
+
+**当前结论：自动化 / 静态与候选包真实窗口通过；官方 v0.23.0 包尚待发布后验收。** 本次只改客户端入口与样式，不改变数据、动作、工具、Prompt 或模型注入。
+
+- **自动化**：`pnpm verify` exit 0（2026-12-27；41 files / 380 tests；statements 96.92% / branches 90.31% / functions 98.33% / lines 98.74%；design contract 7/7；Promptfoo 6/6 / 44 assertions；bench 8 个操作全部通过）。详见 [TESTING.md](TESTING.md) 的 v0.23.0 段。
+- **候选包真实窗口**：临时 0.23.0 tarball 在真实 DSH Desktop 1512×874 窗口验证：主对话不再有常驻任务条；顶栏「任务 已完成 12」入口（book 图标 + 状态 + 交付数）出现，点击打开 `Drawer title="任务与交付"`；任务书预览 Modal 叠在 Drawer 上方，关闭后回 Drawer；交付文件展开显示缩略图与下载链接；`.cs-drawerBody .cs-taskTitle` 允许任务标题完整换行。只读查看，未发送消息或改写业务数据；未保存含用户真实对话的截图。候选包不是最终证据。
+- **待补充**：官方 v0.23.0 tarball、main merge / tag、安装来源与应用状态、三张 2193×1557 合成对话截图与逐图 SHA-256、v0230-manifest.json、live 数据复核与未验证边界。官方包验收完成后替换本段。
+- **未验证 / 边界**：未发付费模型消息，未在真实窗口手测待确认 / 执行中任务、审阅并开始 / 执行 / 归档 / 删除、模型菜单可编辑态、窄屏 / 深色 / 英文 / 键盘与读屏全流程；这些由组件 / 引擎测试覆盖。真实窗口基线 1512×874 点，只验收桌面宽度。
 
 ## v0.22.1 创作页 UX/UI 优化 · 官方包真实窗口验收（2026-12-27）
 
-**当前结论：通过（官方 v0.22.1 包 + 真实窗口 + 自动化）；窗口只读，未发送模型消息。** 自动化 / 静态：`pnpm verify` exit 0（2026-12-27；41 files / 378 tests；statements 96.94% / branches 90.27% / functions 98.33% / lines 98.73%；design contract 7/7；Promptfoo 6/6 / 44 assertions；bench 8 个操作全部通过）；PR [#67](https://github.com/wujiaming88/dsh-creator-studio/pull/67) 的 CI `verify` 通过。完整分项见 [TESTING.md](TESTING.md) 的 v0.22.1 / v0.22.0 段。
+**当时结论：通过（官方 v0.22.1 包 + 真实窗口 + 自动化）；窗口只读，未发送模型消息。** 自动化 / 静态：`pnpm verify` exit 0（2026-12-27；41 files / 378 tests；statements 96.94% / branches 90.27% / functions 98.33% / lines 98.73%；design contract 7/7；Promptfoo 6/6 / 44 assertions；bench 8 个操作全部通过）；PR [#67](https://github.com/wujiaming88/dsh-creator-studio/pull/67) 的 CI `verify` 通过。完整分项见 [TESTING.md](TESTING.md) 的 v0.22.1 / v0.22.0 段。
 
 - **官方包与安装**：PR #67 合入 `main` 的合并提交为 `3d52434ed7dcc450af9f4bec2b8b5d14c0f751db`，annotated tag `v0.22.1`；`pnpm release:pack v0.22.1` 生成官方 tarball `.releases/v0.22.1/wujiaming88-dsh-creator-studio-0.22.1.tgz`，SHA-256 `ef9b47fdfd7d3910b5312326ccc4256b960a7b90636546020c45a0da90e09e2f`。`plugin_manager install_bundle` 返回 `application: applied` / version `0.22.1`；desktop profile 依赖指向该官方 `file:` tarball，安装目录为真实目录、版本 `0.22.1`、无 `src/`；installed `dist/client.js` 与仓库 / 安装包 SHA-256 一致（`50878a708f7a50714efaa561513363c9e2ba39fd8aec93ea027b429713d67240`）。
 - **v0.22.1 的改动与 v0.22.0 tag**：v0.22.1 在 `.cs-mainChatLog` 上增加 `overflow-x: hidden`，并加 design-contract 回归断言；不改数据库、动作、工具、Prompt 或模型路由。v0.22.0 的官方 tag / tarball 保留且不移动；v0.22.0 功能已包含在 v0.22.1 中，v0.22.1 为当前证据。

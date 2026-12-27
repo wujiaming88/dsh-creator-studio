@@ -6202,7 +6202,6 @@
           const activeSkills = activeRole ? activeRole.skillIds.map((skillId) => skills.find((skill) => skill.id === skillId)).filter(Boolean) : [];
           const activeBriefTitle = activeCreation?.brief?.title?.trim() || "";
           const pageTitle = activeConversation ? activeConversation.titleEdited ? activeConversation.title.trim() || activeBriefTitle || "\u65B0\u5BF9\u8BDD" : activeBriefTitle || conversationDisplayTitle(activeConversation.title) : "\u521B\u4F5C";
-          const taskTitleInHeader = Boolean(activeBriefTitle && pageTitle === activeBriefTitle);
           const activeConversations = conversations.filter((item) => !item.archivedAt);
           const archivedConversations = conversations.filter((item) => Boolean(item.archivedAt));
           const chat = useConversation(chatAccess, activeConversation?.sessionId ?? "");
@@ -6216,6 +6215,7 @@
           const [briefPreviewId, setBriefPreviewId] = useState15(null);
           const [artifactPreview, setArtifactPreview] = useState15(null);
           const [conversationDrawer, setConversationDrawer] = useState15(false);
+          const [taskDrawerOpen, setTaskDrawerOpen] = useState15(false);
           const [conversationFilter, setConversationFilter] = useState15("active");
           const [renamingConversationId, setRenamingConversationId] = useState15("");
           const [renameValue, setRenameValue] = useState15("");
@@ -6227,13 +6227,16 @@
           const listedConversations = conversationFilter === "archived" ? archivedConversations : activeConversations;
           const taskList = activeCreation && (activeCreation.brief || activeCreation.executedAt) ? [activeCreation] : [];
           const tasks = taskList;
+          const taskEntry = tasks[0] ?? null;
+          const taskEntryStage = taskEntry ? stageOf(taskEntry) : null;
+          const taskEntryArtifactCount = taskEntry ? (artifactIndex[taskEntry.id] ?? []).length : 0;
           const taskKey = taskList.map((item) => `${item.id}:${item.updatedAt}:${item.completedAt ?? ""}:${(artifactIndex[item.id] ?? []).length}`).join("|");
           const briefPreviewCreation = briefPreviewId ? creations.find((item) => item.id === briefPreviewId) ?? null : null;
           const briefReviewCreation = briefReviewId ? creations.find((item) => item.id === briefReviewId) ?? null : null;
           const artifactPreviewCreation = artifactPreview ? creations.find((item) => item.id === artifactPreview.creationId) ?? null : null;
           const artifactPreviewItem = artifactPreview && artifactPreviewCreation ? (artifactIndex[artifactPreview.creationId] ?? []).find((item) => item.path === artifactPreview.path) ?? null : null;
-          const chatIsEmpty = !chat.messages.length && !tasks.length && (chat.phase === "idle" || chat.phase === "ready" || chat.phase === "unavailable") && !chat.running && !chat.sessionError;
-          const showChatLog = chat.messages.length > 0 || tasks.length > 0 || chat.hasMore || chat.running || Boolean(chat.sessionError) || chat.phase === "loading" || chat.phase === "error" || chat.phase === "unavailable";
+          const chatIsEmpty = !chat.messages.length && (chat.phase === "idle" || chat.phase === "ready" || chat.phase === "unavailable") && !chat.running && !chat.sessionError;
+          const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running || Boolean(chat.sessionError) || chat.phase === "loading" || chat.phase === "error" || chat.phase === "unavailable";
           useEffect14(() => {
             const element = chatLogRef.current;
             if (element) element.scrollTop = element.scrollHeight;
@@ -6248,7 +6251,11 @@
             setBriefReviewId(null);
             setBriefPreviewId(null);
             setArtifactPreview(null);
+            setTaskDrawerOpen(false);
           }, [activeConversationId]);
+          useEffect14(() => {
+            if (!taskEntry) setTaskDrawerOpen(false);
+          }, [taskEntry?.id]);
           const refreshSnapshotRef = useRef15(refreshSnapshot);
           refreshSnapshotRef.current = refreshSnapshot;
           useEffect14(() => {
@@ -6517,6 +6524,25 @@
                     children: "\u65B0\u5BF9\u8BDD"
                   }
                 ),
+                taskEntry && taskEntryStage ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                  Button,
+                  {
+                    size: "sm",
+                    variant: "quiet",
+                    icon: "book",
+                    iconSize: 15,
+                    onClick: () => setTaskDrawerOpen(true),
+                    "aria-label": `\u4EFB\u52A1\u4E0E\u4EA4\u4ED8\uFF0C${taskEntryStage.label}${taskEntryArtifactCount ? `\uFF0C${taskEntryArtifactCount} \u4E2A\u4EA4\u4ED8\u6587\u4EF6` : ""}`,
+                    "aria-haspopup": "dialog",
+                    "aria-expanded": taskDrawerOpen,
+                    title: "\u67E5\u770B\u5F53\u524D\u4EFB\u52A1\u3001\u4EFB\u52A1\u4E66\u4E0E\u4EA4\u4ED8\u6587\u4EF6",
+                    children: [
+                      "\u4EFB\u52A1",
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskEntryMeta", children: taskEntryStage.label }),
+                      taskEntryArtifactCount ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-deliverablesCount", children: taskEntryArtifactCount }) : null
+                    ]
+                  }
+                ) : null,
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                   Button,
                   {
@@ -6550,7 +6576,7 @@
                 "div",
                 {
                   ref: chatLogRef,
-                  className: `cs-mainChatLog${chat.messages.length || tasks.length ? "" : " cs-mainChatLog--status"}`,
+                  className: `cs-mainChatLog${chat.messages.length ? "" : " cs-mainChatLog--status"}`,
                   role: "log",
                   "aria-live": "polite",
                   "aria-label": "Bot \u6D88\u606F",
@@ -6602,17 +6628,6 @@
                   ] })
                 }
               ) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                ConversationTaskPanel,
-                {
-                  tasks,
-                  artifacts: artifactIndex,
-                  showTitle: !taskTitleInHeader,
-                  onPreviewBrief: setBriefPreviewId,
-                  onReviewBrief: openBriefReview,
-                  onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath })
-                }
-              ),
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
                 "form",
                 {
@@ -6739,6 +6754,16 @@
                 }
               )
             ] }) }),
+            taskDrawerOpen && taskEntry ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Drawer, { title: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", onClose: () => setTaskDrawerOpen(false), children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              ConversationTaskPanel,
+              {
+                tasks,
+                artifacts: artifactIndex,
+                onPreviewBrief: setBriefPreviewId,
+                onReviewBrief: openBriefReview,
+                onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath })
+              }
+            ) }) : null,
             conversationDrawer ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
               Drawer,
               {
@@ -11052,13 +11077,16 @@
       .cs-shell .cs-chatMsg--assistant.cs-chatMsg--continued { margin-top: -12px; }
       .cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
       .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-      .cs-shell .cs-taskPanel { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); min-width: 0; margin: 0 auto 10px; }
+      .cs-shell .cs-taskPanel { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }
+      .cs-shell .cs-taskEntryMeta { color: var(--cs-muted); font-size: 11.5px; font-weight: 500; line-height: 1.2; letter-spacing: .01em; }
       .cs-shell .cs-taskPanelTitle { color: var(--cs-muted); font-family: var(--cs-font-ui); font-size: 11.5px; font-weight: 600; line-height: 1.3; letter-spacing: .04em; white-space: nowrap; }
       .cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
       .cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 11px 16px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
       .cs-shell .cs-taskTop { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; min-width: 0; }
       .cs-shell .cs-taskHeading { display: flex; flex: 1 1 300px; align-items: center; gap: 10px; min-width: 0; }
       .cs-shell .cs-taskTitle { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--cs-text); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-drawerBody .cs-taskHeading { align-items: flex-start; }
+      .cs-shell .cs-drawerBody .cs-taskTitle { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
       .cs-shell .cs-taskControls { display: flex; flex: 0 0 auto; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
       .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
       .cs-shell .cs-taskActions .cs-btn { min-height: 32px; padding: 0 9px; font-size: 12px; }
@@ -11200,7 +11228,6 @@
         .cs-shell .cs-mainChatLog { padding: 20px 24px 12px; }
         .cs-shell .cs-mainChatLog--status { padding: 0 calc(24px + var(--cs-chat-scrollbar)); }
         .cs-shell .cs-chatComposer { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
-        .cs-shell .cs-taskPanel { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
         .cs-shell .cs-waitingStrip { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
         .cs-shell .cs-createStage--review { padding: 4px 24px 28px; }
       }
@@ -11214,7 +11241,6 @@
         .cs-shell .cs-createContext { gap: 4px 10px; }
         .cs-shell .cs-createContext .cs-botSelect { max-width: 170px; }
         .cs-shell .cs-contextSkillPanel { width: min(320px, calc(100vw - 32px)); }
-        .cs-shell .cs-taskPanel { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); margin-bottom: 8px; }
         .cs-shell .cs-taskCard { padding: 11px 12px; }
         .cs-shell .cs-taskHeading { flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: 3px; }
         .cs-shell .cs-taskTitle { width: 100%; overflow: visible; text-overflow: clip; white-space: normal; }

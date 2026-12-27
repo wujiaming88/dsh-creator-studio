@@ -114,6 +114,13 @@ function openDeliverables(card: HTMLElement) {
   return toggle;
 }
 
+function openTaskDrawer() {
+  const entry = screen.getByRole('button', { name: /^任务与交付/ });
+  expect(entry.getAttribute('aria-haspopup')).toBe('dialog');
+  fireEvent.click(entry);
+  return screen.getByRole('dialog', { name: '任务与交付' });
+}
+
 function fileAttachment(overrides: Partial<CreationAttachment> = {}): CreationAttachment {
   return {
     id: 'att-file', kind: 'file', name: '资料.txt', mediaType: 'text/plain', uploadBytes: 1536,
@@ -150,6 +157,7 @@ describe('direct chat page — empty state and Bot picker', () => {
       { brief: uiBrief({ title: '原任务书标题' }) },
     ));
     expect(edited.view.getByRole('heading', { level: 1, name: '手改的对话' })).toBeTruthy();
+    openTaskDrawer();
     expect(edited.view.getByText('原任务书标题', { selector: '.cs-taskTitle' })).toBeTruthy();
     edited.view.unmount();
   });
@@ -474,6 +482,40 @@ describe('direct chat page — retained DSH conversation', () => {
 });
 
 describe('direct chat page — task books and deliverables', () => {
+  it('keeps the task strip out of the main chat and opens it from the header task entry', async () => {
+    const snapshot = activeSnapshot({ sessionId: '' }, {
+      idea: '交付任务',
+      brief: uiBrief({ title: '交付任务' }),
+      executedAt: UI_NOW,
+      completedAt: UI_NOW,
+    });
+    snapshot.artifacts = {
+      creation_1: [
+        { path: '笔记定稿.md', name: '笔记定稿.md', kind: 'markdown', mediaType: 'text/markdown', bytes: 1536, source: 'declared' },
+      ],
+    };
+    renderPage(snapshot);
+    expect(screen.queryByRole('region', { name: '当前任务与交付' })).toBeNull();
+    expect(screen.queryByRole('article', { name: '任务：交付任务' })).toBeNull();
+    const entry = screen.getByRole('button', { name: '任务与交付，已完成，1 个交付文件' });
+    expect(entry.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(entry);
+    expect(entry.getAttribute('aria-expanded')).toBe('true');
+    const drawer = screen.getByRole('dialog', { name: '任务与交付' });
+    expect(within(drawer).getByRole('region', { name: '当前任务与交付' })).toBeTruthy();
+    expect(within(drawer).getByRole('article', { name: '任务：交付任务' })).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole('button', { name: '关闭' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '任务与交付' })).toBeNull());
+    expect(entry.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('region', { name: '当前任务与交付' })).toBeNull();
+  });
+
+  it('does not show the task entry before a task exists for the active conversation', () => {
+    renderPage(activeSnapshot());
+    expect(screen.queryByRole('button', { name: /^任务与交付/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: '当前任务与交付' })).toBeNull();
+  });
+
   it('shows one pending task for the active conversation, previews it, edits and confirms in place', async () => {
     const snapshot = activeSnapshot({ sessionId: 'bot-session-1' }, {
       idea: '原始想法：讲清楚上下文取舍。',
@@ -482,6 +524,8 @@ describe('direct chat page — task books and deliverables', () => {
     });
     const runAction = vi.fn(async () => ({ snapshot, result: { creationId: 'creation_1' } }));
     const { view } = renderPage(snapshot, { runAction, chatAccess: chatAccess() });
+    expect(screen.getByRole('heading', { name: '上下文工程任务书' })).toBeTruthy();
+    openTaskDrawer();
     const card = await screen.findByRole('article', { name: '任务：上下文工程任务书' });
     expect(within(card).getByText('待确认')).toBeTruthy();
     expect(within(card).queryByText('大模型研究')).toBeNull();
@@ -489,17 +533,16 @@ describe('direct chat page — task books and deliverables', () => {
     expect(within(card).getByRole('button', { name: '预览任务书：上下文工程任务书' })).toBeTruthy();
     expect(screen.getByRole('region', { name: '当前任务与交付' })).toBeTruthy();
     expect(screen.getByText('当前任务', { selector: '.cs-taskPanelTitle' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: '上下文工程任务书' })).toBeTruthy();
-    expect(screen.getByRole('log').contains(card)).toBe(false);
+    expect(document.querySelector('.cs-mainChat')?.contains(card) ?? false).toBe(false);
 
     fireEvent.click(within(card).getByRole('button', { name: '预览任务书：上下文工程任务书' }));
-    let dialog = screen.getByRole('dialog');
+    let dialog = screen.getByRole('dialog', { name: '上下文工程任务书' });
     expect(within(dialog).getByText('上下文工程任务书')).toBeTruthy();
     expect(within(dialog).getByText('任务书 · 大模型研究')).toBeTruthy();
     expect(within(dialog).getByText('三条取舍。')).toBeTruthy();
     expect(within(dialog).getByText(/^\d+ 字$/)).toBeTruthy();
     fireEvent.click(within(dialog).getAllByRole('button', { name: '关闭' })[0]);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '上下文工程任务书' })).toBeNull());
 
     fireEvent.click(within(card).getByRole('button', { name: '审阅并开始' }));
     dialog = await screen.findByRole('dialog', { name: '审阅任务书' });
@@ -520,20 +563,20 @@ describe('direct chat page — task books and deliverables', () => {
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('creation.execute', {
       creationId: 'creation_1', title: '确认后的标题', content: '确认后的正文',
     }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '审阅任务书' })).toBeNull());
 
     // Cancel from the confirmation dialog and from the brief preview both close without writing.
     fireEvent.click(within(card).getByRole('button', { name: '审阅并开始' }));
     dialog = await screen.findByRole('dialog', { name: '审阅任务书' });
     fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '审阅任务书' })).toBeNull());
     fireEvent.click(within(card).getByRole('button', { name: '预览任务书：上下文工程任务书' }));
-    dialog = screen.getByRole('dialog');
+    dialog = screen.getByRole('dialog', { name: '上下文工程任务书' });
     fireEvent.click(within(dialog).getByRole('button', { name: '去确认任务书' }));
     dialog = await screen.findByRole('dialog', { name: '审阅任务书' });
     expect(within(dialog).getByLabelText('任务书标题')).toBeTruthy();
     fireEvent.click(within(dialog).getAllByRole('button', { name: '关闭' })[0]);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '审阅任务书' })).toBeNull());
     view.unmount();
   });
 
@@ -542,6 +585,7 @@ describe('direct chat page — task books and deliverables', () => {
     let resolveAction!: (value: any) => void;
     const runAction = vi.fn(() => new Promise(resolve => { resolveAction = resolve; }));
     renderPage(snapshot, { runAction });
+    openTaskDrawer();
     const card = screen.getByRole('article', { name: '任务：待确认' });
     fireEvent.click(within(card).getByRole('button', { name: '审阅并开始' }));
     const dialog = await screen.findByRole('dialog', { name: '审阅任务书' });
@@ -570,6 +614,7 @@ describe('direct chat page — task books and deliverables', () => {
       ],
     };
     renderPage(snapshot, { chatAccess: chatAccess() });
+    openTaskDrawer();
     const card = await screen.findByRole('article', { name: '任务：交付任务' });
     expect(within(card).getByText('已完成')).toBeTruthy();
     expect(within(card).queryByRole('button', { name: '审阅并开始' })).toBeNull();
@@ -595,12 +640,13 @@ describe('direct chat page — task books and deliverables', () => {
     expect(within(dialog).queryByText('正在加载图片…')).toBeNull();
     expect(within(dialog).getByRole('link', { name: '下载文件' }).getAttribute('download')).toBe('封面 01.png');
     fireEvent.click(within(dialog).getAllByRole('button', { name: '关闭' })[0]);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '封面 01.png' })).toBeNull());
   });
 
   it('renders the in-progress stage and the two completed-without-files states', async () => {
     const running = activeSnapshot({ sessionId: '' }, { brief: uiBrief({ title: '执行中' }), executedAt: UI_NOW });
     const first = renderPage(running);
+    openTaskDrawer();
     const card = first.view.getByRole('article', { name: '任务：执行中' });
     expect(within(card).getByText('执行中', { selector: '.cs-badge' })).toBeTruthy();
     expect(within(card).getByRole('button', { name: '预览任务书：执行中' })).toBeTruthy();
@@ -613,6 +659,7 @@ describe('direct chat page — task books and deliverables', () => {
     });
     delete noArtifacts.artifacts;
     const second = renderPage(noArtifacts);
+    openTaskDrawer();
     const secondCard = second.view.getByRole('article', { name: '任务：一个想法' });
     expect(within(secondCard).getByText('已完成')).toBeTruthy();
     expect(within(secondCard).getByText('交付文件清单暂时不可用；可在 DSH 中打开原始会话查看。')).toBeTruthy();
@@ -621,6 +668,7 @@ describe('direct chat page — task books and deliverables', () => {
     const emptyArtifacts = activeSnapshot({ sessionId: '' }, { idea: '没有文件', executedAt: UI_NOW, completedAt: UI_NOW });
     emptyArtifacts.artifacts = { creation_1: [] };
     const third = renderPage(emptyArtifacts);
+    openTaskDrawer();
     expect(third.view.getByText('这次任务没有登记可预览或下载的交付文件。')).toBeTruthy();
     third.view.unmount();
 
@@ -629,6 +677,7 @@ describe('direct chat page — task books and deliverables', () => {
       brief: { title: '   ', content: '任务书正文', submittedAt: UI_NOW },
     });
     renderPage(untitled);
+    openTaskDrawer();
     expect(screen.getByRole('article', { name: /^任务：没有任务书标题的想法/ })).toBeTruthy();
   });
 
@@ -935,6 +984,7 @@ describe('direct chat page — artifact previews and transient state', () => {
       .mockResolvedValueOnce({ ok: true, text: async () => 'a,b\n1,2' });
     vi.stubGlobal('fetch', fetchMock);
     renderPage(snapshot);
+    openTaskDrawer();
     const card = screen.getByRole('article', { name: '任务：交付任务' });
     openDeliverables(card);
     fireEvent.click(within(card).getByRole('button', { name: '预览 笔记.md' }));
@@ -945,7 +995,7 @@ describe('direct chat page — artifact previews and transient state', () => {
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'GET', headers: { Accept: 'text/plain' } });
     expect(within(dialog).getByRole('link', { name: '下载文件' }).getAttribute('href')).toContain('download=1');
     fireEvent.click(within(dialog).getAllByRole('button', { name: '关闭' })[0]);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '笔记.md' })).toBeNull());
 
     fireEvent.click(within(card).getByRole('button', { name: '预览 data.csv' }));
     dialog = await screen.findByRole('dialog', { name: 'data.csv' });
@@ -964,6 +1014,7 @@ describe('direct chat page — artifact previews and transient state', () => {
       .mockResolvedValueOnce({ ok: true, text: async () => '' });
     vi.stubGlobal('fetch', fetchMock);
     renderPage(snapshot);
+    openTaskDrawer();
     const card = screen.getByRole('article', { name: '任务：交付任务' });
     openDeliverables(card);
     fireEvent.click(within(card).getByRole('button', { name: '预览 笔记.md' }));
@@ -983,6 +1034,7 @@ describe('direct chat page — artifact previews and transient state', () => {
       { path: 'images/封面 01.png', name: '封面 01.png', kind: 'image', mediaType: 'image/png', bytes: 512, source: 'declared' },
     ]);
     renderPage(snapshot);
+    openTaskDrawer();
     const card = screen.getByRole('article', { name: '任务：交付任务' });
     openDeliverables(card);
     fireEvent.click(within(card).getByRole('button', { name: '预览图片 封面 01.png' }));
@@ -1006,6 +1058,7 @@ describe('direct chat page — artifact previews and transient state', () => {
     other.activeConversationId = 'conversation-other';
     const runAction = vi.fn(async () => ({ snapshot, result: {} }));
     const { view, onOpenSession } = renderPage(snapshot, { runAction, chatAccess: chatAccess() });
+    openTaskDrawer();
     fireEvent.change(screen.getByLabelText('给 Bot 发消息'), { target: { value: '写到一半' } });
     fireEvent.click(screen.getByRole('button', { name: '审阅并开始' }));
     await screen.findByRole('dialog', { name: '审阅任务书' });

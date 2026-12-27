@@ -7,12 +7,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative: string) => readFileSync(path.join(root, relative), 'utf8');
 
 describe('v0.22 Bot 直聊与创作页 design contract', () => {
-  it('ships v0.22.1 metadata and documents the direct-chat model as current behavior', () => {
+  it('ships v0.23.0 metadata and documents the direct-chat model as current behavior', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('0.22.1');
+    expect(pkg.version).toBe('0.23.0');
     expect(pkg.description).toContain('Bot');
     expect(pkg.description).not.toMatch(/主 Bot|子 Bot/);
-    expect(read('DESIGN.md')).toMatch(/^version: 0\.22\.1$/m);
+    expect(read('DESIGN.md')).toMatch(/^version: 0\.23\.0$/m);
     for (const file of ['README.md', 'DESIGN.md', 'AGENTS.md', 'docs/USAGE.md']) {
       expect(read(file), `${file} should name the current model`).toContain('Bot 直聊');
     }
@@ -97,7 +97,7 @@ describe('v0.22 Bot 直聊与创作页 design contract', () => {
     expect(picker).toContain('使用 Bot 默认');
   });
 
-  it('puts title and context above the stream, docks the task strip, and quiets assistant messages', () => {
+  it('puts title and context above the stream, moves tasks behind a header entry, and quiets assistant messages', () => {
     const page = read('src/client/pages-create.tsx');
     const css = read('src/client/styles.ts');
     const header = page.slice(page.indexOf('<header className="cs-createTop"'), page.indexOf('</header>'));
@@ -108,6 +108,8 @@ describe('v0.22 Bot 直聊与创作页 design contract', () => {
     expect(header).toContain('ConversationModelPicker');
     expect(header).toContain('cs-contextSkillSummary');
     expect(header).toContain('cs-contextSkillPanel');
+    expect(header).toContain('setTaskDrawerOpen(true)');
+    expect(header).toContain('cs-taskEntryMeta');
     expect(page).not.toContain('cs-composerContext');
     const composer = page.slice(page.indexOf('<form\n              className={`cs-composer'), page.indexOf('</form>', page.indexOf('<form\n              className={`cs-composer')));
     expect(composer).not.toContain('ConversationModelPicker');
@@ -116,14 +118,20 @@ describe('v0.22 Bot 直聊与创作页 design contract', () => {
     expect(composer).toContain('cs-composerInput');
     expect(composer).toContain('cs-composerActions');
     const logStart = page.indexOf('aria-label="Bot 消息"');
-    const taskStart = page.indexOf('<ConversationTaskPanel', logStart);
     const formStart = page.indexOf('onSubmit={sendMessage}', logStart);
-    expect(taskStart).toBeGreaterThan(logStart);
-    expect(formStart).toBeGreaterThan(taskStart);
+    const mainStart = page.indexOf('className={`cs-mainChat');
+    const taskDrawerStart = page.indexOf('<Drawer title="任务与交付"');
+    const taskPanelStart = page.indexOf('<ConversationTaskPanel', taskDrawerStart);
+    expect(formStart).toBeGreaterThan(logStart);
+    expect(taskDrawerStart).toBeGreaterThan(mainStart);
+    expect(taskPanelStart).toBeGreaterThan(taskDrawerStart);
+    expect(page.slice(mainStart, taskDrawerStart)).not.toContain('<ConversationTaskPanel');
     expect(css).toMatch(/\.cs-shell \.cs-chatMsg--assistant \.cs-chatBubble \{[^}]*border: 0/);
     expect(css).toMatch(/\.cs-shell \.cs-chatMsg--assistant\.cs-chatMsg--continued \{[^}]*margin-top: -12px/);
     expect(css).toMatch(/\.cs-shell \.cs-mainChatLog \{[^}]*overflow-x: hidden/);
     expect(css).toMatch(/\.cs-shell \.cs-taskPanel \{[^}]*flex: 0 0 auto/);
+    expect(css).toMatch(/\.cs-shell \.cs-taskPanel \{[^}]*width: 100%/);
+    expect(css).toMatch(/\.cs-shell \.cs-taskEntryMeta \{[^}]*color: var\(--cs-muted\)/);
     expect(css).toMatch(/\.cs-shell \.cs-deliverablesBody \{[^}]*max-height:[^}]*overflow-y: auto/);
     expect(css).toMatch(/\.cs-shell \.cs-chatComposer \.cs-composerInput \{[^}]*resize: none/);
     expect(css).toContain('.cs-shell .cs-deliverablesToggle');

@@ -4,7 +4,7 @@
 
 全局导航只有 **创作 / Bot / Skill** 三个入口，默认打开创作。创作页全宽全高，沿用暖纸与墨绿视觉系统、共享 UI kit 与 Radix 弹窗。**没有**旧版的主 Bot / 子 Bot、主 Bot 总控、工作台 Drawer、主 Bot 模型位、审批卡或平台页。
 
-> **验收状态**：v0.23.0 的任务与交付入口迁移已通过自动化 / 静态检查与候选包真实窗口复核；官方 v0.23.0 包验收与截图待发布后写入 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。官方 v0.22.1 包及更早（[v0221-manifest.json](screenshots/v0221-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json)）的验收保留为历史。未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。
+> **验收状态**：官方 v0.23.0 包真实窗口验收通过（2026-12-27）。创作页的顶栏「任务」入口、「任务与交付」Drawer、任务书预览叠层与交付文件展开已在真实 DSH 窗口打开合成对话复核；四张截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0230-manifest.json](screenshots/v0230-manifest.json)。官方 v0.22.1 包及更早（[v0221-manifest.json](screenshots/v0221-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json)）的验收保留为历史。未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。
 
 ## 0. 入口与当前界面
 

@@ -4,7 +4,7 @@
 
 适配 DSH `0.3.0-rc.2+` · **v0.23.0** · SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
-> **当前版本是 v0.23.0「任务与交付入口迁移」。** v0.23.0 把主对话里常驻的「当前任务」条移入顶栏「任务」入口（显示阶段与交付数）和右侧「任务与交付」Drawer；任务书预览 / 审阅并开始、交付文件预览 / 下载全部保留，主对话只保留消息流与 composer。不改数据库、动作、工具、seed 或模型注入；官方包验收与截图按发布流程补充到 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。v0.22.0 的创作页重排不改数据库、动作、工具、seed 或模型注入，只重排创作页：当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 移到标题下的上下文条，composer 只保留输入、附件、清空与发送；v0.23.0 再把任务与交付条移到顶栏「任务」入口打开的 Drawer。新库仍 seed 5 个 Bot / 8 个 Skill：B 站视频策划、审稿红线、小红书发布合规与限流应对、链接深读 · 小红书图文，以及图像 / 视频 / 音频 / 3D 四个生成 Skill。4 个领域 Bot 默认只绑定「审稿红线」；内置 Agent Harness研究员 Bot 默认绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。不再内置的 7 个 Skill 是：来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜。它们只从新库种子移除，已有库里的历史副本不会被自动删除，可在 Skill 库查看或手动删除。v0.20.0 的会话模型 / Skill 展示、v0.19.1 内置审稿和 v0.19.0 Bot 直聊模型继续保留；v0.22.1 及更早的官方包验收属于历史记录，v0.23.0 的验收正在按官方包流程补充到 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> **当前版本是 v0.23.0「任务与交付入口迁移」。** v0.23.0 把主对话里常驻的「当前任务」条移入顶栏「任务」入口（显示阶段与交付数）和右侧「任务与交付」Drawer；任务书预览 / 审阅并开始、交付文件预览 / 下载全部保留，主对话只保留消息流与 composer。不改数据库、动作、工具、seed 或模型注入；官方 v0.23.0 包真窗验收与四张截图见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)。v0.22.0 的创作页重排不改数据库、动作、工具、seed 或模型注入，只重排创作页：当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 移到标题下的上下文条，composer 只保留输入、附件、清空与发送；v0.23.0 再把任务与交付条移到顶栏「任务」入口打开的 Drawer。新库仍 seed 5 个 Bot / 8 个 Skill：B 站视频策划、审稿红线、小红书发布合规与限流应对、链接深读 · 小红书图文，以及图像 / 视频 / 音频 / 3D 四个生成 Skill。4 个领域 Bot 默认只绑定「审稿红线」；内置 Agent Harness研究员 Bot 默认绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。不再内置的 7 个 Skill 是：来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜。它们只从新库种子移除，已有库里的历史副本不会被自动删除，可在 Skill 库查看或手动删除。v0.20.0 的会话模型 / Skill 展示、v0.19.1 内置审稿和 v0.19.0 Bot 直聊模型继续保留；v0.22.1 及更早的官方包验收属于历史记录，v0.23.0 的官方验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## v0.23.0：任务与交付移到顶栏入口
 
@@ -105,9 +105,9 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.23.0 / v0.22.1 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.22.1 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.23.0 / v0.22.1 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)；v0.22.1 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.23.0 的顶栏「任务」入口、任务与交付 Drawer 与主对话留白正在按官方包流程验收，v0.22.1 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.23.0 的顶栏「任务」入口、任务与交付 Drawer 与主对话留白已由官方 v0.23.0 包完成真窗验收，四张截图与逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)；v0.22.1 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
@@ -137,7 +137,7 @@ pnpm verify
 
 ### v0.23.0 — 任务与交付入口迁移（当前）
 
-把顶栏「任务」入口（阶段 + 交付数）与右侧 `Drawer title="任务与交付"` 引入创作页；主对话只保留消息流与 composer。任务书预览 / 审阅并开始、交付文件展开 / 预览 / 下载与状态显示完整保留，Drawer 内任务标题可完整换行，任务预览 Modal 可叠在 Drawer 上。数据、动作、工具与 Prompt 不变。自动化记录见 [docs/TESTING.md](docs/TESTING.md) 的 v0.23.0 段；官方包验收与截图待补充。
+把顶栏「任务」入口（阶段 + 交付数）与右侧 `Drawer title="任务与交付"` 引入创作页；主对话只保留消息流与 composer。任务书预览 / 审阅并开始、交付文件展开 / 预览 / 下载与状态显示完整保留，Drawer 内任务标题可完整换行，任务预览 Modal 可叠在 Drawer 上。数据、动作、工具与 Prompt 不变。官方 v0.23.0 包已合入 main 并于 2026-12-27 完成真窗验收，四张截图 / 逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)；自动化记录见 [docs/TESTING.md](docs/TESTING.md) 的 v0.23.0 段。
 
 ### v0.22.1 — 防溢出加固与官方验收（v0.23.0 的前序版本）
 

@@ -179,7 +179,7 @@ export function createExamplePages(React: any, core: any) {
 - [ ] 可访问：原生 button / input / select；仅图标有 `aria-label` + `title`；toggle 用 `aria-pressed`；Radix Switch 的 `role="switch"` / `aria-checked`；Radix Dialog / AlertDialog 的焦点圈定、Esc 与焦点归还；错误 `role="alert"`；状态 `role="status"`。
 - [ ] 迁移现有页面中重复的同类写法；页面里不得留原子类手拼。
 - [ ] 加 `test/client-ui-kit.test.tsx` 分支测试；确保 `test/ui-kit-contract.test.ts` 仍然通过；必要时更新 `test/design-contract.test.ts`。
-- [ ] 更新本文 + DESIGN.md 的组件章节；在真实 DSH 窗口重拍受影响页面并更新 UI-ACCEPTANCE / manifest。**当前官方证据是 [v0230-manifest.json](screenshots/v0230-manifest.json) 的 4 张 v0.23.0 截图；v0.22.1 / v0.21.0 / v0.20.0 及更早证据仅作历史。后续任何可见改动都要重新截图、复核并更新 manifest，未覆盖的状态不要声称已完成。**
+- [ ] 更新本文 + DESIGN.md 的组件章节；在真实 DSH 窗口重拍受影响页面并更新 UI-ACCEPTANCE / manifest。**当前官方证据是 [v0240-manifest.json](screenshots/v0240-manifest.json) 的 4 张 v0.24.0 截图；v0.23.0 / v0.22.1 / v0.21.0 / v0.20.0 及更早证据仅作历史。后续任何可见改动都要重新截图、复核并更新 manifest，未覆盖的状态不要声称已完成。**
 - [ ] `pnpm verify` 全绿后才算完成。
 
 ## 7. 版本记录

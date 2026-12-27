@@ -4,7 +4,7 @@
 
 全局导航只有 **创作 / Bot / Skill** 三个入口，默认打开创作。创作页全宽全高，沿用暖纸与墨绿视觉系统、共享 UI kit 与 Radix 弹窗。**没有**旧版的主 Bot / 子 Bot、主 Bot 总控、工作台 Drawer、主 Bot 模型位、审批卡或平台页。
 
-> **验收状态**：官方 v0.23.0 包真实窗口验收通过（2026-12-27）。创作页的顶栏「任务」入口、「任务与交付」Drawer、任务书预览叠层与交付文件展开已在真实 DSH 窗口打开合成对话复核；四张截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0230-manifest.json](screenshots/v0230-manifest.json)。官方 v0.22.1 包及更早（[v0221-manifest.json](screenshots/v0221-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json)）的验收保留为历史。未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。
+> **验收状态**：官方 v0.24.0 包真实窗口验收通过（2026-12-27）。旧 v5 live 库加载后从 8 个 Skill 变为 6 个；Skill 库 6/6、领域 Bot 编辑已选 0/6、Agent Harness研究员编辑已选 3/6，以及合成对话显示「Skill 未绑定」已在真实 DSH 窗口复核；四张截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 与 [v0240-manifest.json](screenshots/v0240-manifest.json)。官方 v0.23.0 包及更早（[v0230-manifest.json](screenshots/v0230-manifest.json)、[v0221-manifest.json](screenshots/v0221-manifest.json)、[v0200-manifest.json](screenshots/v0200-manifest.json)）的验收保留为历史。未在真实窗口手测的边界照 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的「未验证 / 边界」为准。
 
 ## 0. 入口与当前界面
 
@@ -211,6 +211,6 @@
 
 - [产品定位与边界](PRODUCT.md) — v0.22.0 Bot 直聊、会话模型与内置 Skill / Bot 的数据对象、流程与边界
 - [实现说明](IMPLEMENTATION.md) — SQLite v5 / v4→v5 迁移、25 个动作、7 个工具、同会话会话桥与 Skill 同步
-- [测试说明](TESTING.md) — 当前自动化结果、v0.22.0 测试范围、覆盖率与历史验证记录
+- [测试说明](TESTING.md) — 当前自动化结果、v0.24.0 测试范围、覆盖率与历史验证记录
 - [开发、验证与发布流程](DEVELOPMENT.md)
 - [设计规范](../DESIGN.md)、[组件与控件复用规范](COMPONENTS.md) 与 [页面验收记录](UI-ACCEPTANCE.md)（v0.22.0 创作页验收；v0.21.0 及更早证据为历史）

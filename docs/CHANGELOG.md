@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.14`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图；真实远端未执行立即追加（会修改用户会话），steering 投影依据 DSH `agent.steer` / `session/state` 源码语义与 jsdom 测试覆盖；新队列 Dock 的真实窗口视觉验收仍待补。
 
+v0.27.14 已通过 PR [#109](https://github.com/wujiaming88/dsh-creator-studio/pull/109) 合入 main（merge `1bc94cd2c49fd51088448ff5598b8ec36de9b2a1`），annotated tag `v0.27.14`；官方 tarball SHA-256 `286c8d44f0e8a323746683b32fa0cdff6738611f2926a07840609fb3d71504f4`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.14`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `607da1da…` / `f4183195…` / `869565b4…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.13：远端待发送队列改为可见 Dock，支持立即追加与单条移除
 
 - **问题**：远端 composer 只在发送按钮旁显示一个带数量徽标的队列图标，用户看不出它是队列，也看不到每条待发送消息的内容；点击后只有整队清空 / 取消，没有 DSH 原生的「立即追加」（steer）或单条处置入口。

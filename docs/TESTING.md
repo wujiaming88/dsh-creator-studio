@@ -9,6 +9,7 @@
   - 既有队列 Dock / Host updateQueue / Client 错误映射测试继续通过。
 - **行为依据**：DSH `agent.steer` 将消息从 next-turn 移入 next-step inbox；`session/state` 的 `queue` 以 `placement:'steering'` 返回；当前 step 领取后写入 durable `user/message`（同 id）。未对真实远端执行立即追加（会修改用户会话）。
 - **版本**：插件 `0.27.14`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **官方包与安装（2026-12-28）**：PR [#109](https://github.com/wujiaming88/dsh-creator-studio/pull/109) 合入 main 的合并提交 `1bc94cd2c49fd51088448ff5598b8ec36de9b2a1`（CI `verify` 通过；本地 `pnpm verify` 首次运行因既有 `remote-client.test.ts` 超时抖动失败，重跑通过），annotated tag `v0.27.14`；`pnpm release:pack v0.27.14` 生成官方 tarball `.releases/v0.27.14/wujiaming88-dsh-creator-studio-0.27.14.tgz`，SHA-256 `286c8d44f0e8a323746683b32fa0cdff6738611f2926a07840609fb3d71504f4`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.14`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `607da1da…` / `f4183195…` / `869565b4…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`。
 - **未验证边界**：未在真实 DSH 窗口重载 / 截图；真实远端未执行立即追加，steering 投影由 DSH 源码语义与 jsdom 测试覆盖；新队列 Dock 与待确认气泡的真实窗口视觉验收仍待补。
 
 以下 v0.27.13 及更早记录保留当时事实与哈希，不作为 v0.27.14 的自动化结果。

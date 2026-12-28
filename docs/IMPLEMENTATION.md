@@ -1,5 +1,7 @@
-# 实现说明 · v0.27.0 创作页空态优化 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.27.1 已选 Bot 空态整理 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.27.1 已选 Bot 空态整理**：`pages-create.tsx` 的已选 Bot Hero 去掉眉题与独立居中提示，改为 `.cs-startHeroTop`（与 composer 同宽左对齐）内的 `RoleAvatar size="role"` + `.cs-startHeroCopy`；`.cs-startHeroHead` 同一行相邻放置 `和 {Bot} 一起创作` 与 quiet `Button`「更换 Bot」（`refresh` 图标，`title="重新选择 Bot"`），下方 Bot 简介与 `.cs-startHeroNote`（`book` 图标 +「Bot 会先和你确认任务书，再开始执行。」）。`styles.ts` 删除 `.cs-startHeroHint`，`.cs-startHeroHead` 在 `<=760px` 可换行；未选 Bot 卡片态、数据模型、动作、工具与远端协议不变。
+>
 > **v0.27.0 创作页空态**：共享 `CreateWorkspace` 在 `chatIsEmpty && !activeConversation?.sessionId` 时渲染 `.cs-startHero`：未选 Bot 显示所有可用 Bot 的 `.cs-startBotCard`（点击走 `conversation.bot.set`，无 Bot 用 `EmptyState inline`），已选 Bot 显示摘要与「更换 Bot」（清空 Bot 回到卡片）；未选 Bot 的静态提示改为仅在输入非空或 `botError` 时显示，占位符改为「选择 Bot 后，描述你想创作的内容…」。Hero 只在未开始 session 的空态出现，不覆盖 loading / error / unavailable；本地与远端适配器自动共享，无数据模型 / 动作 / 工具变化。
 >
 > **v0.26.1 远端身份兼容修复**：`RemoteServiceManager.prepare` 返回本次准备是否为全新环境（`fresh`）；`LocalRemoteController.prepare` 在全新环境且无未结算操作时清理该主机旧身份固定项与旧 host deploymentId，`start` 在核验当前运行时版本、归档哈希与部署身份后仅释放旧 hostHash 固定项，`connect` 同时固定缓存的部署身份（host 配置缺失 deploymentId 时也不放宽）。`remoteFailure` 为 `NOT_PREPARED` / `HOST_IDENTITY` 提供明确中文文案。页面结构、数据模型、动作与远端协议语义不变。

@@ -2308,12 +2308,15 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-startBotDesc { display: -webkit-box; overflow: hidden; color: var(--cs-muted); font-size: 12px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .cs-shell .cs-startBotChevron { display: inline-flex; flex: 0 0 auto; margin-top: 3px; color: var(--cs-border-strong); transition: color .16s, transform .16s; }
 .cs-shell .cs-startBotCard:hover:not(:disabled) .cs-startBotChevron { color: var(--cs-brand); transform: translateX(2px); }
-.cs-shell .cs-startHeroTop { display: flex; align-items: flex-start; gap: 14px; width: 100%; max-width: 660px; text-align: left; }
-.cs-shell .cs-startHeroTop .cs-avatar { flex: 0 0 auto; }
+.cs-shell .cs-startHeroTop { display: flex; align-items: flex-start; gap: 16px; width: 100%; text-align: left; }
+.cs-shell .cs-startHeroAvatar { display: inline-flex; flex: 0 0 auto; padding-top: 2px; }
 .cs-shell .cs-startHeroCopy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
-.cs-shell .cs-startHeroCopy .cs-startHeroTitle { font-size: clamp(24px, 2vw, 30px); }
-.cs-shell .cs-startHeroTop .cs-btn { flex: 0 0 auto; }
-.cs-shell .cs-startHeroHint { margin: 14px 0 0; color: var(--cs-muted); font-size: 12px; line-height: 1.65; }
+.cs-shell .cs-startHeroHead { display: flex; align-items: center; justify-content: flex-start; gap: 10px 20px; flex-wrap: wrap; }
+.cs-shell .cs-startHeroHead .cs-startHeroTitle { flex: 0 1 auto; min-width: 0; margin-top: 0; font-size: clamp(24px, 2vw, 30px); }
+.cs-shell .cs-startHeroHead .cs-btn { flex: 0 0 auto; }
+.cs-shell .cs-startHeroCopy .cs-startHeroText { margin-top: 8px; }
+.cs-shell .cs-startHeroNote { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-shell .cs-startHeroNote > svg { flex: 0 0 auto; margin-top: 1px; color: var(--cs-brand); }
 .cs-shell .cs-chatComposer .cs-composerBar { align-items: center; gap: 10px 14px; margin-top: 8px; padding-top: 10px; }
 .cs-shell .cs-chatComposer .cs-composerControls { flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .cs-shell .cs-chatComposer .cs-composerActions { gap: 4px; }
@@ -2408,8 +2411,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-startBotGrid { margin-top: 18px; }
   .cs-shell .cs-startBotGrid > li { flex-basis: calc((100% - 10px) / 2); max-width: calc((100% - 10px) / 2); }
   .cs-shell .cs-startBotCard { min-height: 96px; gap: 10px; padding: 12px; }
-  .cs-shell .cs-startHeroTop { flex-wrap: wrap; }
-  .cs-shell .cs-startHeroTop .cs-btn { margin-left: 56px; }
+  .cs-shell .cs-startHeroTop { gap: 12px; }
+  .cs-shell .cs-startHeroHead { gap: 8px 14px; }
   .cs-shell .cs-waitingStrip { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); }
   .cs-shell .cs-chatMsg--user { max-width: 88%; }
   .cs-shell .cs-taskTop { gap: 6px 10px; }
@@ -2421,7 +2424,6 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 }
 @media (max-width: 560px) {
   .cs-shell .cs-startBotGrid > li { flex-basis: 100%; max-width: 100%; }
-  .cs-shell .cs-startHeroTop .cs-btn { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

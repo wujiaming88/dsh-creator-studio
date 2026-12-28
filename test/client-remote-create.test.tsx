@@ -502,7 +502,7 @@ describe('remote creation reuses the shared workspace', () => {
     expect(within(dock).getByText('第二条待发送消息')).toBeTruthy();
     expect((within(dock).getByRole('button', { name: '立即追加第 1 条待发送消息' }) as HTMLButtonElement).disabled).toBe(true);
     const clear = within(dock).getByRole('button', { name: '清空待发送队列（2 条）' });
-    expect(clear.textContent).toContain('清空队列');
+    expect(clear.textContent).toContain('清空待发送队列');
     expect(screen.queryByRole('button', { name: '停止当前轮次' })).toBeNull();
     fireEvent.click(clear);
     const dialog = await screen.findByRole('dialog', { name: '清空远端待发送队列？' });

@@ -1068,7 +1068,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
               title: '清空远端待发送队列？',
               message: '仅移除尚未处理的输入，不停止当前轮次或第三方后台任务。',
             })}
-          >清空队列</Button>
+          >清空待发送队列</Button>
         </div>
         {queueItems.length ? (
           <ol className="cs-remoteQueueList">

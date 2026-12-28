@@ -1,4 +1,17 @@
-# 测试与验证（v0.27.7 · 远端自动连接与不断连观察）
+# 测试与验证（v0.27.8 · 远端 composer 状态感知）
+
+## v0.27.8 远端 composer 状态感知（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1147 tests** 全部通过；statements **96.17%** / branches **90.33%** / functions **97.52%** / lines **98.58%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-remote-create.test.tsx`：空闲会话隐藏停止与清空队列；运行中空草稿时主操作变为圆形停止并替换发送；运行中已有草稿时保留紧凑停止图标与发送；队列非空时显示带数量徽标的队列入口，确认后调用 `session.queue.clear` 并立即收起；follow `snapshot` / `state` 帧更新 running / queue 并收起入口；待核对 chat 提交仍保留停止 / 清空 / 放弃恢复入口。
+  - `client-ui-kit.test.tsx`：`IconButton` 可选 `badge` 数量徽标不改变可访问名，未传时不渲染。
+  - `test/design-contract.test.ts`：锁定 `CreateWorkspace` 的 `stopVisible` / `primaryStop` / `secondaryStop` 状态化停止入口、远端 `running === true` / `showQueueClear` / `cs-composerQueue` / `cs-composerAbandon`，以及 `.cs-composerStop--primary` 样式。
+- **真实远端只读核对（2026-12-28）**：使用复制到临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4），调用 `sessionState` 读取用户当前会话：`running:false, active:true, queue:0, pendingInput:0`。这正是截图中已完成的空闲会话；新逻辑会在该状态下隐藏停止与清空队列。未发送业务动作，未重启 / 升级远端。
+- **版本**：插件 `0.27.8`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；运行中、有队列、停止中、清空队列后的真实远端状态变化由 jsdom 测试覆盖，未对真实远端执行停止或清空队列动作；未验证窄屏 / 深色 / 读屏下的新图标入口。
+
+以下 v0.27.7 及更早记录保留当时事实与哈希，不作为 v0.27.8 的自动化结果。
 
 ## v0.27.7 远端自动连接与不断连观察（2026-12-28）
 

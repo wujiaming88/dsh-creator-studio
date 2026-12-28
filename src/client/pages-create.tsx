@@ -927,7 +927,7 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, stageForCreation, archiveBlocked }: any) {
+  function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const skills = (snapshot.skills ?? []) as any[];
     const creations = snapshot.creations as CreationRecord[];
@@ -1043,6 +1043,12 @@ export function createCreatePages(React: any, core: any) {
     const baseLocked = busy || working || uploading;
     const composerLocked = baseLocked || Boolean(composerDisabled);
     const canSend = Boolean(idea.trim()) && !composerLocked;
+    const hasComposerDraft = Boolean(idea.trim() || draftAttachments.length || botError);
+    const canStop = typeof onStop === 'function' && Boolean(stopVisible);
+    // DSH-native composer pattern: when running with an empty draft, the primary
+    // action becomes Stop; with a draft, Stop stays as a compact secondary icon.
+    const primaryStop = canStop && !hasComposerDraft && !working;
+    const secondaryStop = canStop && !primaryStop;
     const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
     const conversationLocked = Boolean(activeConversation?.sessionId) || Boolean(specLocked);
 
@@ -1619,17 +1625,40 @@ export function createCreatePages(React: any, core: any) {
                       title="清空消息和附件"
                     />
                   ) : null}
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    icon="arrowRight"
-                    className="cs-composerSend"
-                    loading={working}
-                    loadingLabel="发送中…"
-                    disabled={!canSend}
-                  >
-                    发送
-                  </Button>
+                  {secondaryStop ? (
+                    <IconButton
+                      icon="stop"
+                      iconSize={16}
+                      label="停止当前轮次"
+                      title="停止当前轮次"
+                      className="cs-composerStop"
+                      disabled={Boolean(stopDisabled)}
+                      onClick={onStop}
+                    />
+                  ) : null}
+                  {primaryStop ? (
+                    <IconButton
+                      icon="stop"
+                      iconSize={18}
+                      label="停止当前轮次"
+                      title="停止当前轮次"
+                      className="cs-composerStop cs-composerStop--primary"
+                      disabled={Boolean(stopDisabled)}
+                      onClick={onStop}
+                    />
+                  ) : (
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      icon="arrowRight"
+                      className="cs-composerSend"
+                      loading={working}
+                      loadingLabel="发送中…"
+                      disabled={!canSend}
+                    >
+                      发送
+                    </Button>
+                  )}
                 </div>
               </div>
             </form>

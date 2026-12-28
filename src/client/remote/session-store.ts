@@ -81,7 +81,11 @@ export class RemoteSessionStore {
 }
 /** NativeFollow snapshot replaces its own window; events merge by sequence, never by array position. */
 export class RemoteChatWindow {
-  records: any[] = []; running: boolean | null = null; hasMore = false; error = '';
+  records: any[] = []; running: boolean | null = null; queueCount = 0; hasMore = false; error = '';
+  private applyState(value: any) {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value.queue)) this.queueCount = value.queue.length;
+  }
   apply(frame: any) {
     if (frame.type === 'snapshot') {
       this.error = '';
@@ -93,9 +97,15 @@ export class RemoteChatWindow {
       this.hasMore = !!frame.hasMore || (Array.isArray(frame.records) && frame.records.length > 500);
       const running = frame.running ?? frame.state?.running;
       if (typeof running === 'boolean') this.running = running;
+      this.applyState(frame);
+      this.applyState(frame.state);
     }
     else if (frame.type === 'event') this.merge([frame.event ? frame : {type:'event',event:frame}]);
-    else if (frame.type === 'state' || frame.type === 'session') { if (typeof frame.running === 'boolean') this.running = frame.running; }
+    else if (frame.type === 'state' || frame.type === 'session') {
+      if (typeof frame.running === 'boolean') this.running = frame.running;
+      this.applyState(frame);
+      this.applyState(frame.state);
+    }
   }
   merge(records: any[]) { const bySeq = new Map<any, any>(); for (const record of [...this.records,...records]) bySeq.set(record.event?.seq ?? record.seq ?? JSON.stringify(record), record.type === 'event' ? record : {type:'event',event:record}); this.records = [...bySeq.values()].sort((a,b) => (a.event?.seq || 0)-(b.event?.seq || 0)).slice(-1000); }
   prepend(records: any[], hasMore: boolean) {

@@ -1,5 +1,15 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.8：远端 composer 感知会话状态，操作入口对齐 DSH 原生
+
+- **问题**：会话已经空闲时，composer 右侧仍常驻「停止当前轮次」「清空待发送队列」两个长文字按钮；它们既没有反映当前轮次 / 队列状态，也让输入区显得拥挤。
+- **感知会话状态**：远端创作页从 `sessionState` 与 follow 的 `snapshot` / `state` 帧读取 `running` 与 `queue`。停止只在远端轮次运行中，或存在待核对的 chat 提交时出现；清空队列只在权威队列非空，或存在待核对的 chat 提交时出现；空闲且无队列时 composer 只保留发送按钮。
+- **对齐 DSH 原生 composer**：运行中且草稿为空时，主操作变为 40px 圆形实心停止按钮（方形图标，替换发送）；运行中且已有草稿时，停止作为紧凑圆形图标留在发送旁；队列非空时显示带数量徽标的队列圆形图标，点击仍弹出确认；无创建记录时的「放弃本次创作」恢复入口也改为紧凑 danger 图标。不再显示长文字按钮。
+- **状态实时更新**：初始 `sessionState`、2 秒轮询与 follow 状态帧都会更新 running / queue；清空队列成功后徽标立即消失，停止后等待远端权威状态收起。
+- **真实远端只读验证**：`devbox_sg` / `remote-primary`（v0.27.4）当前会话状态为 `running:false, active:true, queue:0, pendingInput:0`，正是截图中的空闲场景；新逻辑会在该状态下隐藏停止与清空队列。未发送业务动作、未重启 / 升级远端。
+- **版本**：插件版本提升到 `0.27.8`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变；本次只调整远端 composer 的状态判断与操作入口。
+- **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；运行中 / 有队列时的按钮切换由 jsdom 测试覆盖，真实远端仅只读核对了空闲状态字段。
+
 ## v0.27.7：远端自动连接与不断连的观察体验
 
 - **不再每次手动连接**：应用启动并恢复上次远端位置、在「工作位置」选择主机、从远端配置进入创作，都会走自动连接；每轮最多 3 次（首次立即，失败后 1.5s / 4s 退避）。3 次仍失败则暂停并保留低频恢复监督，不会无限重试、也不会弹错误打断。
@@ -250,16 +260,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.7 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.6 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.8 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.7 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.7 新增自动连接中的门禁状态与暂停 / 恢复文案，复用既有 Spinner / Button / Notice，视觉沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）；本版未在真实 DSH 窗口重载截图，真实远端观察流保持与后台重连已在 `devbox_sg` 的 `remote-primary` 上只读验证，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.8 把远端 composer 的停止 / 清空队列改为状态化紧凑图标入口，复用既有 IconButton / Button / ConfirmDialog，视觉沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）；本版未在真实 DSH 窗口重载截图，真实远端只读核对了会话空闲状态字段，运行 / 队列态由 jsdom 测试覆盖，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.7 的远端自动连接与不断连观察、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.7 完整指南：远端自动连接与断网恢复、切页不重连、远端观察流保持、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.8 的远端 composer 会话状态感知与 DSH 原生风格入口、远端自动连接与不断连观察、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.8 完整指南：远端 composer 状态化停止 / 清空队列入口、远端自动连接与断网恢复、切页不重连、远端观察流保持、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.7 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.8 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

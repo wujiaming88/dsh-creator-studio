@@ -150,6 +150,7 @@ export function createUiKit(React: any) {
     className,
     type = 'button',
     disabled = false,
+    badge,
     ...rest
   }: any) {
     return (
@@ -162,6 +163,7 @@ export function createUiKit(React: any) {
         {...rest}
       >
         <Icon name={icon} size={iconSize} />
+        {badge !== undefined && badge !== null && badge !== '' ? <span className="cs-iconButtonBadge" aria-hidden="true">{badge}</span> : null}
       </button>
     );
   }

@@ -93,6 +93,17 @@ describe('UI kit · Button and IconButton', () => {
     fireEvent.click(danger);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it('supports a compact count badge on icon-only actions without changing the accessible name', () => {
+    const { rerender } = render(<C.IconButton icon="queue" label="清空待发送队列（2 条）" title="2 条待发送；点击清空" badge={2} />);
+    const button = screen.getByRole('button', { name: '清空待发送队列（2 条）' });
+    expect(button.getAttribute('title')).toBe('2 条待发送；点击清空');
+    const badge = button.querySelector('.cs-iconButtonBadge');
+    expect(badge?.textContent).toBe('2');
+    expect(badge?.getAttribute('aria-hidden')).toBe('true');
+    rerender(<C.IconButton icon="queue" label="清空待发送队列" />);
+    expect(screen.getByRole('button', { name: '清空待发送队列' }).querySelector('.cs-iconButtonBadge')).toBeNull();
+  });
 });
 
 describe('UI kit · surfaces and labels', () => {

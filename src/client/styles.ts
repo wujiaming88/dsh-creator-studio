@@ -2323,6 +2323,14 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-chatComposer .cs-draftSave { min-height: 36px; padding: 0 10px; }
 .cs-shell .cs-chatComposer .cs-draftSave.cs-iconAction { width: 36px; padding: 0; }
 .cs-shell .cs-chatComposer .cs-composerSend { min-height: 40px; padding: 0 18px; }
+.cs-shell .cs-iconButton { position: relative; }
+.cs-shell .cs-iconButtonBadge { position: absolute; top: -5px; right: -5px; display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--cs-brand); color: var(--cs-on-brand); font-size: 10px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--cs-surface); pointer-events: none; }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop, .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon { width: 36px; height: 36px; flex: 0 0 36px; padding: 0; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 34%, var(--cs-border)); background: var(--cs-brand-soft); color: var(--cs-brand); }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop > svg { fill: currentColor; stroke: none; }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop--primary { width: 40px; height: 40px; flex-basis: 40px; border-color: transparent; background: var(--cs-brand); color: var(--cs-on-brand); box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--cs-brand) 74%, transparent); }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop--primary:hover:not(:disabled) { border-color: #1d3829; background: #1d3829; color: var(--cs-on-brand); box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--cs-brand) 82%, transparent); }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:disabled { opacity: .4; cursor: not-allowed; }
 .cs-shell .cs-waitingStrip { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 10px; }
 
 /* Workbench sheet — hidden until asked for; never shrinks the conversation column */

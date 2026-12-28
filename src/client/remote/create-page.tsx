@@ -31,7 +31,7 @@ function isTransportError(error: unknown): boolean {
 export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: any) {
   const { useState, useEffect, useRef, useMemo, useSyncExternalStore } = React;
   const {
-    Button, Field, TextInput, Select, Modal, ConfirmDialog, Notice, InlineError,
+    Button, IconButton, Field, TextInput, Select, Modal, ConfirmDialog, Notice, InlineError,
     Spinner, Icon, ErrorBoundary,
   } = core;
 
@@ -367,6 +367,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       api.sessionState(sessionId).then((state: any) => {
         if (!valid) return;
         win.running = typeof state?.running === 'boolean' ? state.running : null;
+        if (Array.isArray(state?.queue)) win.queueCount = state.queue.length;
         update();
       }).catch((failure: Error) => {
         if (!valid || isTransportError(failure)) return;
@@ -410,9 +411,10 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           ]);
           if (!valid || currentRef.current !== target) return;
           applySnapshot(fresh);
-          if (state && typeof state.running === 'boolean') {
+          if (state) {
             const win = chatWindowRef.current;
-            win.running = state.running;
+            if (typeof state.running === 'boolean') win.running = state.running;
+            if (Array.isArray(state.queue)) win.queueCount = state.queue.length;
             setChatRevision((value: number) => value + 1);
           }
         } catch (failure) {
@@ -929,34 +931,44 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     }
     const composerNotices = composerNoticeList.length ? <div className="cs-composerNotices">{composerNoticeList}</div> : null;
 
-    const showStop = Boolean(conversation?.sessionId || draft.operation?.action === 'conversation.chat');
-    const composerActions = (showStop || (creation && !creation.completedAt && !termination?.requestedAt)) ? (
+    // DSH-native composer state: Stop is meaningful only while the remote turn
+    // is running (or a chat submission is still awaiting reconciliation). Queue
+    // clearing appears only when the authoritative session state has queued input.
+    const running = chatWindow.running === true;
+    const pendingChat = draft.operation?.action === 'conversation.chat';
+    const showStop = running || pendingChat;
+    const showAbandon = !creation && Boolean(conversation?.sessionId || pendingChat);
+    const queueCount = chatWindow.queueCount;
+    const showQueueClear = queueCount > 0 || pendingChat;
+    const stopDisabled = connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.cancel', draftKey));
+    const queueDisabled = connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.queue.clear', draftKey));
+    const composerActions = (showQueueClear || showAbandon) ? (
       <div className="cs-remoteComposerActions">
-        {showStop ? (
-          <Button
-            size="sm"
-            variant="quiet"
-            disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.cancel', draftKey))}
-            onClick={() => { void stopCurrentTurn(); }}
-          >停止当前轮次</Button>
-        ) : null}
-        {showStop ? (
-          <Button
-            size="sm"
-            variant="quiet"
-            disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.queue.clear', draftKey))}
+        {showQueueClear ? (
+          <IconButton
+            icon="queue"
+            iconSize={16}
+            label={queueCount > 0 ? `清空待发送队列（${queueCount} 条）` : '清空待发送队列'}
+            title={queueCount > 0 ? `${queueCount} 条待发送；点击清空` : '清空待发送队列'}
+            className="cs-composerQueue"
+            badge={queueCount > 0 ? (queueCount > 99 ? '99+' : queueCount) : undefined}
+            disabled={queueDisabled}
             onClick={() => setConfirm({
               type: 'queue',
               target: current,
               title: '清空远端待发送队列？',
               message: '仅移除尚未处理的输入，不停止当前轮次或第三方后台任务。',
             })}
-          >清空待发送队列</Button>
+          />
         ) : null}
-        {!creation && showStop ? (
-          <Button
-            size="sm"
-            variant="danger"
+        {showAbandon ? (
+          <IconButton
+            icon="trash"
+            iconSize={16}
+            label="放弃本次创作"
+            title="放弃本次创作"
+            tone="danger"
+            className="cs-composerAbandon"
             disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
             onClick={() => setConfirm({
               type: 'abandon',
@@ -964,7 +976,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
               title: '放弃本次远端创作？',
               message: '先读取远端确认的创作目标，再停止并处置队列。原消息结果未知会保留，不会重发或删除原操作。',
             })}
-          >放弃本次创作</Button>
+          />
         ) : null}
       </div>
     ) : null;
@@ -1087,6 +1099,9 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           extraContext={presetNode}
           composerNotices={composerNotices}
           extraComposerActions={composerActions}
+          onStop={showStop ? () => { void stopCurrentTurn(); } : null}
+          stopVisible={showStop}
+          stopDisabled={stopDisabled}
           taskExtras={taskExtras}
           draftController={draftController}
           composerDisabled={composerDisabled}
@@ -1114,7 +1129,17 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
             onConfirm={async () => {
               let ok = false;
               if (confirm.type === 'queue') {
-                ok = await perform(async () => Boolean(await submitAction('session.queue.clear', {}, confirm.target || currentRef.current)));
+                ok = await perform(async () => {
+                  const cleared = Boolean(await submitAction('session.queue.clear', {}, confirm.target || currentRef.current));
+                  if (cleared) {
+                    const win = chatWindowRef.current;
+                    if (win) {
+                      win.queueCount = 0;
+                      setChatRevision((value: number) => value + 1);
+                    }
+                  }
+                  return cleared;
+                });
               } else if (confirm.type === 'abandon') {
                 ok = await abandonCurrent();
               }

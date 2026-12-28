@@ -23,6 +23,8 @@ export const ICON_PATHS: Record<string, string[]> = {
   eraser: ['M4 15 14 5l5 5L9 20H4z', 'M8 11l5 5', 'M10 20h10'],
   close: ['M6 6l12 12', 'M18 6 6 18'],
   play: ['M8 5l11 7-11 7z'],
+  stop: ['M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z'],
+  queue: ['M4 7h16', 'M4 12h16', 'M4 17h10'],
   shield: ['M12 3l8 3v6c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6l8-3z', 'M8.5 12l2.3 2.3 4.7-4.7'],
   image: ['M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M8.2 9.2h.1'],
   video: ['M4 6h12v12H4z', 'M16 10l4-2v8l-4-2'],

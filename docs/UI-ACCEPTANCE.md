@@ -12,7 +12,8 @@
   4. **默认模型设置**：默认模型不可用时，下拉仅列出可用模型；选择 `ark / deepseek-v4-1-flash-261214` 后弹出显式确认（主按钮「设为默认」），确认后卡片显示「可用」、默认模型服务徽标与模型标签「· 默认」；通过远端 DSH 官方 RPC 核对 `agent-default-model` 与 `models/catalog.default` 均为 `ark / deepseek-v4-1-flash-261214`。
   5. **目录与发送前校验**：远端 DSH `models/catalog` 实际返回 `groups` 与 `routableProviders`；卡片和默认模型状态与之对应。自动化验证：当目录只有 `ark`、默认模型仍指向未配置的 `deepseek-official` 时，发送前以 `MODEL_PROVIDER_UNAVAILABLE` 拒绝，不创建 session / 输入。
 - **设计评估**：复用 `Card` / `Badge` / `Chip` / `Button` / `FieldGroup` / `Select` / `Switch` / `Modal` / `Notice` / `EmptyState`；暖纸与墨绿 token、衬线标题、发丝边与 10px 控件圆角一致。卡片层级为「概览 → 服务与模型 → 默认模型与设置 → 同步入口」，一屏可完成查看与下一步；同步弹窗用卡片替代原生下拉，配置预览与凭据开关可见，无遮挡或溢出；不可用 / 禁用 / 加载 / 错误态均有文字说明。
-- **未手测边界**：窄屏（<=760 / <=560）布局、深色模式（当前固定浅色）、读屏完整流程、真实模型发送（本轮未发送付费模型消息）。用户真实远端 `remote-primary` 未升级到 0.27.3；本轮只在隔离远端根验证候选运行时。正式发布、官方包安装与用户远端升级记录见下。
+- **正式发布与安装（2026-12-28）**：PR [#86](https://github.com/wujiaming88/dsh-creator-studio/pull/86) 合入 main（merge `7762a5b1e636e8a3a800a032b9b4a9956ae09f8d`），annotated tag `v0.27.3`；官方 tarball SHA-256 `1e6fc4787f972025885a227c8f67d2236c5e5dcae6668b3c4b260933eaa7d551`，desktop profile 已从该 tag tarball 正式安装（version `0.27.3`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希与 tag 一致：`e940b16d…` / `a9822ec4…` / `d702d682…`）。官方 tarball 另安装到隔离 Web profile 并在官方 DSH Web 复核：连接隔离远端「已就绪」，卡片 / 默认模型 / 同步弹窗与候选一致；官方包与截图候选共享 client bundle `a9822ec4…`。
+- **未手测边界**：窄屏（<=760 / <=560）布局、深色模式（当前固定浅色）、读屏完整流程、真实模型发送（本轮未发送付费模型消息）。用户真实远端 `remote-primary` 未升级到 `0.27.3`；本轮只在隔离远端根验证候选 / 官方运行时。用户正在使用的 DSH Desktop 窗口未被接管，正式桌面窗口中的远端升级与同步留待用户操作。
 - **清理**：验收后停止隔离 DSH Web、关闭本次无头 Chrome，并清理隔离远端根 `verify-v0273`；临时 profile / 脚本 / 截图工作副本不提交。
 
 以下 v0.27.2 及更早截图只作历史，不是 v0.27.3 的视觉证据。

@@ -18,6 +18,9 @@ function pickLatestConversation(conversations: any[]): string | null {
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
+function isObservationError(message: string): boolean {
+  return ['实时观察已断开', '观察连接已断开', '远端观察已断开'].some(prefix => message.startsWith(prefix));
+}
 
 /**
  * Remote creation is the same CreateWorkspace as local creation, with a remote
@@ -351,6 +354,10 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         win.error = failure.message;
         win.running = null;
         update();
+      }, () => {
+        if (!valid || !win.error) return;
+        win.error = '';
+        update();
       });
       api.sessionState(sessionId).then((state: any) => {
         if (!valid) return;
@@ -423,7 +430,10 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       const canceled = new Set<string>();
       const stop = api.events((event: RemoteEvent) => {
         if (!valid || (!connected && event.type !== 'ready')) return;
-        if (event.type === 'ready') connected = true;
+        if (event.type === 'ready') {
+          if (!connected) setError(current => isObservationError(current) ? '' : current);
+          connected = true;
+        }
         const eventGeneration = event.type === 'interaction' ? event.interaction.generation : event.generation;
         if (eventGeneration < generation) return;
         if (eventGeneration > generation) {
@@ -452,6 +462,8 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           setInteractions([]);
           setError(failure.message);
         }
+      }, () => {
+        if (valid) setError(current => isObservationError(current) ? '' : current);
       });
       return () => { valid = false; stop(); };
     }, [api, view.phase, active]);
@@ -758,6 +770,17 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       });
     }
 
+    async function retryChat() {
+      try {
+        if (typeof props.onConnect === 'function') await props.onConnect();
+      } catch (failure) {
+        setError(messageOf(failure, '重新连接远端失败。'));
+        return;
+      }
+      setFollowNonce((value: number) => value + 1);
+      void loadInitial();
+    }
+
     const chat = {
       revision: chatRevision,
       phase: !sessionId ? 'idle' : chatWindow.error ? 'error' : (chatWindow.records.length || chatWindow.running !== null ? 'ready' : 'loading'),
@@ -767,7 +790,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       error: chatWindow.error,
       sessionError: chatWindow.sessionError,
       loadingOlder,
-      retry: () => setFollowNonce((value: number) => value + 1),
+      retry: retryChat,
       loadOlder,
     };
 

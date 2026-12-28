@@ -20,6 +20,7 @@ async function fixture(overrides:Partial<LocalRemoteControllerOptions>={}){
  const options:LocalRemoteControllerOptions={stateDir:dir,runtimeArchive:archive,loadLocalData:local,credentials,createClient:o=>{clientOptions=o;return client as any;},createServiceManager:o=>{managerOptions=o;return manager;},...overrides};const controller=new LocalRemoteController(options);cleanups.push(async()=>{await controller.close();await rm(dir,{recursive:true,force:true});});
  return {dir,archive,host,caps,data,snapshot,client,controller,credentials,secrets,local,manager,tunnel,service,options,get clientOptions(){return clientOptions;},get managerOptions(){return managerOptions;},set frames(value:RemoteEventFrame[]){frames=value;},get streamStopped(){return streamStopped;},async connect(){await controller.saveHost(host,'secret');return controller.connect();}};
 }
+async function untilPhase(f:any,phase:string){for(let i=0;i<2000;i++){if((await f.controller.status()).phase===phase)return;await new Promise<void>(resolve=>setImmediate(resolve));}}
 async function http(controller:LocalRemoteController,kind='owner'){const admit=vi.fn(async()=>kind==='rejected'?{rejection:{status:401}}:{peer:{principal:{kind}}});const route=createRemoteControlRoute(controller,{admit});const server=createServer((req,res)=>{void route.handler(req,res);});await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));cleanups.push(async()=>{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));});return {route,admit,url:'http://127.0.0.1:'+(server.address() as any).port+'/creator-studio/api/remote'};}
 const command:RemoteCommand={operationId:'op',action:'conversation.chat',conversationId:'conversation',payload:{text:'private input'}};
 describe('independent local remote controller',()=>{
@@ -74,13 +75,106 @@ describe('remote control recovery and exhaustive route fences',()=>{
  it('never-connected bad configuration can be explicitly corrected without unknown runtime lock',async()=>{const f=await fixture();await f.controller.saveHost(f.host);await f.controller.saveHost({...f.host,id:'other',url:'https://other.example'});expect((await f.controller.status()).host?.id).toBe('other');});
  it('corrupt independent operation metadata is rejected without touching LocalDB',async()=>{const f=await fixture();await writeFile(join(f.dir,'remote-control.json'),'bad json');await expect(f.controller.status()).rejects.toMatchObject({code:'CORRUPT_CONFIG'});expect(f.local).not.toHaveBeenCalled();});
  it('disconnected events preserve cached snapshot but mark connection unknown',async()=>{const f=await fixture();await f.connect();f.frames=[{type:'disconnected',generation:2,message:'ignored external error'}];const stream=f.controller.events()[Symbol.asyncIterator]();await stream.next();expect((await f.controller.status()).phase).toBe('disconnected');expect((await f.controller.status()).runtime).toEqual(f.snapshot);await stream.return?.();});
+ it('auto reconnects observation after a transport disconnect and resumes ready',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.connect();
+     f.frames=[{type:'disconnected',generation:2,message:'transport lost'}];
+     const stream=f.controller.events()[Symbol.asyncIterator]();
+     expect((await stream.next()).value).toMatchObject({type:'disconnected'});
+     await stream.return?.();
+     expect((await f.controller.status()).phase).toBe('disconnected');
+     expect(f.client.connect).toHaveBeenCalledTimes(1);
+     await vi.advanceTimersByTimeAsync(600);
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     await untilPhase(f,'ready');
+     expect((await f.controller.status()).phase).toBe('ready');
+   } finally {vi.useRealTimers();}
+ });
+ it('reuses tunnel/token for a fast managed reconnect and falls back to full connect when cached auth fails',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();
+     await f.controller.saveHost({id:'managed',name:'托管',mode:'managed',sshAlias:'owned'});
+     await f.controller.connect();
+     const infoCalls=f.manager.serviceInfo.mock.calls.length;
+     const tunnelCalls=f.manager.openLoopbackTunnel.mock.calls.length;
+     f.frames=[{type:'disconnected',generation:2,message:'transport lost'}];
+     const stream=f.controller.events()[Symbol.asyncIterator]();await stream.next();await stream.return?.();
+     await vi.advanceTimersByTimeAsync(600);
+     await untilPhase(f,'ready');
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     expect(f.manager.serviceInfo).toHaveBeenCalledTimes(infoCalls);
+     expect(f.manager.openLoopbackTunnel).toHaveBeenCalledTimes(tunnelCalls);
+     expect(f.tunnel.close).not.toHaveBeenCalled();
+     expect(await f.clientOptions.token()).toBe('managed-secret');
+     expect(f.manager.serviceInfo).toHaveBeenCalledTimes(infoCalls);
+     f.client.connect.mockRejectedValueOnce(new RemoteClientError('AUTH_REQUIRED'));
+     f.frames=[{type:'disconnected',generation:4,message:'transport lost'}];
+     const next=f.controller.events()[Symbol.asyncIterator]();await next.next();await next.return?.();
+     await vi.advanceTimersByTimeAsync(600);
+     await untilPhase(f,'ready');
+     expect(f.client.connect).toHaveBeenCalledTimes(4);
+     expect(f.manager.serviceInfo).toHaveBeenCalledTimes(infoCalls+2);
+     expect(f.manager.openLoopbackTunnel).toHaveBeenCalledTimes(tunnelCalls+1);
+   } finally {vi.useRealTimers();}
+ }); it('manual disconnect cancels a pending automatic reconnect',async()=>{
+   vi.useFakeTimers();
+   try {
+     const f=await fixture();await f.connect();
+     f.frames=[{type:'disconnected',generation:2,message:'transport lost'}];
+     const stream=f.controller.events()[Symbol.asyncIterator]();await stream.next();await stream.return?.();
+     await f.controller.disconnect();
+     await vi.advanceTimersByTimeAsync(60000);
+     expect(f.client.connect).toHaveBeenCalledTimes(1);
+     expect((await f.controller.status()).phase).toBe('disconnected');
+   } finally {vi.useRealTimers();}
+ });
+ it('backs off retryable reconnect failures and stops on auth failure',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.connect();
+     f.client.connect.mockRejectedValueOnce(new RemoteClientError('DISCONNECTED'));
+     f.frames=[{type:'disconnected',generation:2,message:'transport lost'}];
+     const stream=f.controller.events()[Symbol.asyncIterator]();await stream.next();await stream.return?.();
+     await vi.advanceTimersByTimeAsync(600);
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     expect((await f.controller.status()).phase).toBe('error');
+     await vi.advanceTimersByTimeAsync(1000);
+     expect(f.client.connect).toHaveBeenCalledTimes(3);
+     await untilPhase(f,'ready');
+     expect((await f.controller.status()).phase).toBe('ready');
+     f.client.connect.mockRejectedValueOnce(new RemoteClientError('AUTH_REQUIRED'));
+     f.frames=[{type:'disconnected',generation:4,message:'transport lost'}];
+     const next=f.controller.events()[Symbol.asyncIterator]();await next.next();await next.return?.();
+     await vi.advanceTimersByTimeAsync(600);
+     expect(f.client.connect).toHaveBeenCalledTimes(4);
+     expect((await f.controller.status()).phase).toBe('auth-required');
+     await vi.advanceTimersByTimeAsync(60000);
+     expect(f.client.connect).toHaveBeenCalledTimes(4);
+   } finally {vi.useRealTimers();}
+ });
+ it('stops automatic reconnect after the bounded attempt budget',async()=>{
+   vi.useFakeTimers();
+   try {
+     const f=await fixture();await f.connect();
+     f.client.connect.mockRejectedValue(new RemoteClientError('DISCONNECTED'));
+     f.frames=[{type:'disconnected',generation:2,message:'transport lost'}];
+     const stream=f.controller.events()[Symbol.asyncIterator]();await stream.next();await stream.return?.();
+     await vi.advanceTimersByTimeAsync(50000);
+     expect(f.client.connect).toHaveBeenCalledTimes(9);
+     await vi.advanceTimersByTimeAsync(60000);
+     expect(f.client.connect).toHaveBeenCalledTimes(9);
+     expect((await f.controller.status()).phase).toBe('error');
+   } finally {vi.useRealTimers();}
+ });
 });
 
 describe('bounded streams and control failure paths',()=>{
  async function direct(source:(signal:AbortSignal)=>AsyncIterable<unknown>,options:{buffer?:number;blocked?:boolean;headers?:boolean}={}){
   const {EventEmitter}=await import('node:events');const req:any=new EventEmitter();req.method='GET';req.url='/events';const res:any=new EventEmitter();Object.assign(res,{headersSent:options.headers??false,destroyed:false,writableLength:options.buffer??0,statusCode:200,headers:{},chunks:[]});res.setHeader=(key:string,value:string)=>res.headers[key]=value;res.flushHeaders=()=>res.headersSent=true;res.write=(text:string)=>{res.chunks.push(text);return !options.blocked;};res.end=(text?:string)=>{res.chunks.push(text);res.ended=true;};const route=createRemoteControlRoute({events:source} as any,{admit:async()=>({peer:{principal:{kind:'owner'}}})});const running=route.handler(req,res);return {req,res,running};
  }
- it('SSE backpressure resumes only on drain and removes listeners',async()=>{const f=await direct(async function*(){yield {type:'ready'};},{blocked:true});await vi.waitFor(()=>expect(f.res.chunks).toHaveLength(1));f.res.emit('drain');await f.running;expect(f.res.listenerCount('drain')).toBe(0);expect(f.res.listenerCount('close')).toBe(0);expect(f.res.ended).toBe(true);});
+ it('SSE backpressure resumes only on drain and removes listeners',async()=>{const f=await direct(async function*(){yield {type:'ready'};},{blocked:true});await vi.waitFor(()=>expect(f.res.chunks).toHaveLength(1));expect(f.res.chunks[0]).toContain('retry: 1000');f.res.emit('drain');await f.running;expect(f.res.listenerCount('drain')).toBe(0);expect(f.res.listenerCount('close')).toBe(0);expect(f.res.ended).toBe(true);});
  it('SSE backpressure socket close aborts only observer and cleans listeners',async()=>{let aborted=false;const f=await direct(async function*(signal){signal.addEventListener('abort',()=>aborted=true);yield {type:'ready'};},{blocked:true});await vi.waitFor(()=>expect(f.res.chunks).toHaveLength(1));f.res.emit('close');await f.running;expect(aborted).toBe(true);expect(f.res.listenerCount('close')).toBe(0);});
  it('SSE stalled drain is bounded at five seconds',async()=>{vi.useFakeTimers();try{const f=await direct(async function*(){yield {type:'ready'};},{blocked:true});await vi.advanceTimersByTimeAsync(5000);await f.running;expect(f.res.ended).toBe(true);expect(f.res.listenerCount('drain')).toBe(0);}finally{vi.useRealTimers();}});
  it('SSE keepalive is bounded, source abort and oversized frame end cleanly',async()=>{vi.useFakeTimers();try{let cleaned=false;const f=await direct(async function*(signal){try{yield {type:'ready'};await new Promise<void>(resolve=>signal.addEventListener('abort',()=>resolve()));}finally{cleaned=true;}});await vi.advanceTimersByTimeAsync(15000);expect(f.res.chunks.some((v:string)=>v?.startsWith(': keepalive'))).toBe(true);f.res.emit('close');await f.running;expect(cleaned).toBe(true);}finally{vi.useRealTimers();}const large=await direct(async function*(){yield {text:'x'.repeat(4*1024*1024)};});await large.running;expect(large.res.statusCode).toBe(400);const buffered=await direct(async function*(){yield {type:'ready'};},{buffer:1024*1024+1});await buffered.running;expect(buffered.res.statusCode).toBe(400);});

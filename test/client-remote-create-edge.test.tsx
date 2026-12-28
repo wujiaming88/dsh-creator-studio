@@ -342,6 +342,7 @@ describe('remote creation adapter edge coverage', () => {
     f.emit({ type: 'disconnected', generation: 2 });
     expect(await screen.findByText('远端观察已断开，问题请求已过期；重新连接读取。')).toBeTruthy();
     f.emit({ type: 'ready', generation: 3 });
+    await waitFor(() => expect(screen.queryByText('远端观察已断开，问题请求已过期；重新连接读取。')).toBeNull());
     f.emit(interaction(3));
     expect(await screen.findByRole('dialog', { name: '远端 Bot 想确认一下' })).toBeTruthy();
     f.eventFailure(new Error('事件流失败'));

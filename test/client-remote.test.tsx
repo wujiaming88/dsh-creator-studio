@@ -3,7 +3,7 @@ import { webcrypto, createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { remoteBriefDigest } from '../src/client/remote/brief-digest';
-import { createRemoteApi, RemoteApiError, type RemoteApi } from '../src/client/remote/api';
+import { createRemoteApi, RemoteApiError, STREAM_GRACE_MS, type RemoteApi } from '../src/client/remote/api';
 import { RemoteChatWindow, RemoteSessionStore, remoteOperationMemoryKey } from '../src/client/remote/session-store';
 import { setUiConversation, uiSnapshot } from './client-support';
 import type { RemoteCommand, RemoteRuntimeSnapshot } from '../src/shared/remote';
@@ -460,24 +460,45 @@ describe('remote HTTP API', () => {
       json: async () => ({ error: { message: '冲突', code: 'CONFLICT' } }),
     })) as any);
     await expect(api.status()).rejects.toMatchObject({ code: 'CONFLICT', status: 409 });
-    let source: any;
+    vi.useFakeTimers();
+    const sources: any[] = [];
     class Events {
+      onopen: any;
       onmessage: any;
       onerror: any;
       close = vi.fn();
-      constructor(public url: string) { source = this; }
+      constructor(public url: string) { sources.push(this); }
     }
     const stream = createRemoteApi(undefined, Events);
     const receive = vi.fn();
     const fail = vi.fn();
-    const stop = stream.follow('s', receive, fail);
+    const recover = vi.fn();
+    const stop = stream.follow('s', receive, fail, recover);
+    const source = sources[0];
     source.onmessage({ data: JSON.stringify({ type: 'snapshot', records: [] }) });
     expect(receive).toHaveBeenCalled();
     source.onmessage({ data: 'bad' });
+    expect(fail).toHaveBeenCalledTimes(1);
     source.onerror();
+    expect(fail).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(STREAM_GRACE_MS);
     expect(fail).toHaveBeenCalledTimes(2);
+    expect(fail.mock.calls[1][0].message).toContain('实时观察已断开');
+    source.onopen();
+    expect(recover).toHaveBeenCalledTimes(1);
     stop();
     expect(source.close).toHaveBeenCalledTimes(1);
+    const transientFail = vi.fn();
+    const transientRecover = vi.fn();
+    const transient = stream.events(receive, transientFail, transientRecover);
+    const next = sources[1];
+    next.onerror();
+    await vi.advanceTimersByTimeAsync(STREAM_GRACE_MS - 1);
+    next.onopen();
+    await vi.advanceTimersByTimeAsync(STREAM_GRACE_MS);
+    expect(transientFail).not.toHaveBeenCalled();
+    expect(transientRecover).not.toHaveBeenCalled();
+    transient();
     const unavailable = createRemoteApi(undefined, null);
     unavailable.events(receive, fail)();
     expect(fail).toHaveBeenCalledTimes(3);

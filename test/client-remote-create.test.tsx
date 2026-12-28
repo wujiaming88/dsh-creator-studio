@@ -615,10 +615,28 @@ describe('remote creation reuses the shared workspace', () => {
     const fail = (f.api.follow as any).mock.calls[0][2];
     act(() => fail(new Error('流失败')));
     expect(await screen.findByText('流失败')).toBeTruthy();
+    const recover = (f.api.follow as any).mock.calls[0][3];
+    act(() => recover());
+    await waitFor(() => expect(screen.queryByText('流失败')).toBeNull());
+    act(() => fail(new Error('流失败')));
+    expect(await screen.findByText('流失败')).toBeTruthy();
     f.frame({ type: 'snapshot', records: [], running: false });
     await waitFor(() => expect(screen.queryByText('流失败')).toBeNull());
   });
 
+  it('reconnects through onConnect when retrying a chat observation error', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    await page(f);
+    await waitFor(() => expect(f.api.follow).toHaveBeenCalled());
+    const fail = (f.api.follow as any).mock.calls[0][2];
+    act(() => fail(new Error('实时观察已断开，远端任务不因此停止；重新连接后读取新快照。')));
+    const retry = await screen.findByRole('button', { name: '重新读取' });
+    await act(async () => { retry.click(); });
+    await waitFor(() => expect(f.onConnect).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect((f.api.follow as any).mock.calls.length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.queryByText(/实时观察已断开/)).toBeNull());
+  });
   it('loads remote history through readSession and projects a failed turn', async () => {
     const f = fixture();
     f.snapshot.data.conversations[0].sessionId = 's';

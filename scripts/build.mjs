@@ -10,7 +10,13 @@ import { build } from 'esbuild';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = path.join(root, 'dist');
 const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-const { name: PLUGIN_ID, version } = manifest;
+const { name: PLUGIN_ID } = manifest;
+// The remote runtime has its own compatibility version: local-only patches can
+// ship a newer plugin without forcing every remote to upgrade. Keep this in
+// sync with REMOTE_RUNTIME_VERSION and MANAGED_RUNTIME_VERSION.
+const sharedSource = await readFile(path.join(root, 'src/shared/remote.ts'), 'utf8');
+const runtimeVersion = sharedSource.match(/REMOTE_RUNTIME_VERSION\s*=\s*'([^']+)'/)?.[1];
+if (!runtimeVersion) throw new Error('REMOTE_RUNTIME_VERSION not found');
 
 await rm(outdir, { recursive: true, force: true });
 
@@ -90,9 +96,9 @@ try {
   await mkdir(packageDir);
   const host = await readFile(path.join(outdir, 'index.js'));
   const hostHash = createHash('sha256').update(host).digest('hex');
-  const runtimeManifest = { version, protocol: 1, hostHash, nodeVersion: '24.22.3', dshVersion: '0.4.0-rc.1' };
+  const runtimeManifest = { version: runtimeVersion, protocol: 1, hostHash, nodeVersion: '24.22.3', dshVersion: '0.4.0-rc.1' };
   const runtimePackage = {
-    name: '@wujiaming88/dsh-creator-studio-runtime', version, private: true, type: 'module', license: manifest.license,
+    name: '@wujiaming88/dsh-creator-studio-runtime', version: runtimeVersion, private: true, type: 'module', license: manifest.license,
     description: '雕龙阁独立远端 Host，无 Client；完整会话与状态在远端保存。',
     main: './index.js', exports: { '.': './index.js', './package.json': './package.json' },
     files: ['index.js', 'host.js', 'runtime-manifest.json', 'cordis.patch.yml'],

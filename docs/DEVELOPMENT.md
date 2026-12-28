@@ -27,6 +27,7 @@ git branch --unset-upstream
 
 - `package.json` 的 `version` 是版本唯一来源。每个要合入的 feature 分支在合并前更新版本：文档 / 维护 / 修复默认 patch；向后兼容的新功能升 minor；破坏性变更升 major。
 - 每次 PR 合入 `main` 后，在该次 `main` 的合并提交上创建并推送 **annotated tag** `v<package.json version>`。tag 必须指向 `origin/main` 的当前 HEAD，且 `package.json` 版本与 tag 一致。
+- **远端运行时版本独立**：`REMOTE_RUNTIME_VERSION`（`src/shared/remote.ts`）与 `MANAGED_RUNTIME_VERSION`（`host/remote/service-manager.ts`）决定远端兼容、stage 与健康核验；`scripts/build.mjs` 从前者生成 `dist/remote-runtime.tgz` 的 manifest / package 版本。仅本地观察或客户端修复可以只提升插件版本，不强制已有远端升级；改变远端运行时行为时必须同时提升两者。
 
 ```bash
 git fetch origin --tags --prune

@@ -13469,6 +13469,9 @@
       function messageOf2(error62, fallback) {
         return error62 instanceof Error && error62.message ? error62.message : fallback;
       }
+      function isObservationError(message) {
+        return ["\u5B9E\u65F6\u89C2\u5BDF\u5DF2\u65AD\u5F00", "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00", "\u8FDC\u7AEF\u89C2\u5BDF\u5DF2\u65AD\u5F00"].some((prefix) => message.startsWith(prefix));
+      }
       function createRemoteCreatePage(React31, core, CreateWorkspace) {
         const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useMemo: useMemo8, useSyncExternalStore: useSyncExternalStore2 } = React31;
         const {
@@ -13779,6 +13782,10 @@
               win.error = failure2.message;
               win.running = null;
               update();
+            }, () => {
+              if (!valid || !win.error) return;
+              win.error = "";
+              update();
             });
             api.sessionState(sessionId).then((state) => {
               if (!valid) return;
@@ -13855,7 +13862,10 @@
             const canceled = /* @__PURE__ */ new Set();
             const stop = api.events((event) => {
               if (!valid || !connected && event.type !== "ready") return;
-              if (event.type === "ready") connected = true;
+              if (event.type === "ready") {
+                if (!connected) setError((current2) => isObservationError(current2) ? "" : current2);
+                connected = true;
+              }
               const eventGeneration = event.type === "interaction" ? event.interaction.generation : event.generation;
               if (eventGeneration < generation) return;
               if (eventGeneration > generation) {
@@ -13884,6 +13894,8 @@
                 setInteractions([]);
                 setError(failure2.message);
               }
+            }, () => {
+              if (valid) setError((current2) => isObservationError(current2) ? "" : current2);
             });
             return () => {
               valid = false;
@@ -14183,6 +14195,16 @@
               return Boolean(response);
             });
           }
+          async function retryChat() {
+            try {
+              if (typeof props.onConnect === "function") await props.onConnect();
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u91CD\u65B0\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"));
+              return;
+            }
+            setFollowNonce((value) => value + 1);
+            void loadInitial();
+          }
           const chat = {
             revision: chatRevision,
             phase: !sessionId ? "idle" : chatWindow.error ? "error" : chatWindow.records.length || chatWindow.running !== null ? "ready" : "loading",
@@ -14192,7 +14214,7 @@
             error: chatWindow.error,
             sessionError: chatWindow.sessionError,
             loadingOlder,
-            retry: () => setFollowNonce((value) => value + 1),
+            retry: retryChat,
             loadOlder
           };
           const artifactAvailable = (creationId, path) => HEX64.test(snapshot?.artifactRevisions?.[creationId]?.[path] || "");
@@ -34325,6 +34347,7 @@
         code;
         status;
       };
+      var STREAM_GRACE_MS = 3e3;
       function createRemoteApi(fetcher = (input2, init) => fetch(input2, init), eventSource = typeof EventSource === "undefined" ? null : EventSource, timeoutMs = 3e4) {
         async function request(path, body, text = false, timeoutOverride) {
           const controller = new AbortController();
@@ -34348,22 +34371,58 @@
             clearTimeout(timer);
           }
         }
-        function stream(path, receive, fail) {
+        function stream(path, receive, fail, recover) {
           if (!eventSource) {
             fail(new RemoteApiError("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u8FDC\u7AEF\u5B9E\u65F6\u89C2\u5BDF\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002"));
             return () => {
             };
           }
+          let down = false;
+          let reported = false;
+          let stopped = false;
+          let grace;
+          const clearGrace = () => {
+            if (grace !== void 0) {
+              clearTimeout(grace);
+              grace = void 0;
+            }
+          };
           const source = new eventSource(`${REMOTE_LOCAL_API}${path}`);
+          const recovered = () => {
+            if (stopped || !down) return;
+            down = false;
+            clearGrace();
+            if (reported) {
+              reported = false;
+              recover?.();
+            }
+          };
+          source.onopen = recovered;
           source.onmessage = (event) => {
+            if (stopped) return;
+            recovered();
             try {
               receive(JSON.parse(event.data));
             } catch {
               fail(new RemoteApiError("\u8FDC\u7AEF\u4E8B\u4EF6\u683C\u5F0F\u9519\u8BEF\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002"));
             }
           };
-          source.onerror = () => fail(new RemoteApiError("\u5B9E\u65F6\u89C2\u5BDF\u5DF2\u65AD\u5F00\uFF0C\u8FDC\u7AEF\u4EFB\u52A1\u4E0D\u56E0\u6B64\u505C\u6B62\uFF1B\u91CD\u65B0\u8FDE\u63A5\u540E\u8BFB\u53D6\u65B0\u5FEB\u7167\u3002"));
-          return () => source.close();
+          source.onerror = () => {
+            if (stopped || down) return;
+            down = true;
+            grace = setTimeout(() => {
+              grace = void 0;
+              if (!down) return;
+              reported = true;
+              fail(new RemoteApiError("\u5B9E\u65F6\u89C2\u5BDF\u5DF2\u65AD\u5F00\uFF0C\u8FDC\u7AEF\u4EFB\u52A1\u4E0D\u56E0\u6B64\u505C\u6B62\uFF1B\u91CD\u65B0\u8FDE\u63A5\u540E\u8BFB\u53D6\u65B0\u5FEB\u7167\u3002"));
+            }, STREAM_GRACE_MS);
+          };
+          return () => {
+            stopped = true;
+            down = false;
+            clearGrace();
+            source.close();
+          };
         }
         return {
           status: () => request("/status"),
@@ -34384,8 +34443,8 @@
           operation: (operationId) => request(`/operation?operationId=${encodeURIComponent(operationId)}`),
           sessionState: (sessionId) => request(`/session/state?sessionId=${encodeURIComponent(sessionId)}`),
           readSession: (sessionId, before, limit = 100) => request(`/session/read?sessionId=${encodeURIComponent(sessionId)}&maxMessages=${limit}${before === void 0 ? "" : `&beforeSeq=${before}`}`),
-          follow: (sessionId, frame, error62) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error62),
-          events: (event, error62) => stream("/events", event, error62),
+          follow: (sessionId, frame, error62, recover) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error62, recover),
+          events: (event, error62, recover) => stream("/events", event, error62, recover),
           answer: (eventId, outcome, decisionId) => request("/answer", { eventId, outcome, decisionId }),
           artifactUrl: (creationId, path, revision, download) => `${REMOTE_LOCAL_API}/artifact?${new URLSearchParams({ creationId, path, ...revision ? { revision } : {}, ...download ? { download: "1" } : {} })}`,
           artifactText: (url2) => {

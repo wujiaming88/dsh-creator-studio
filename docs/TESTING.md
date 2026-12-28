@@ -9,6 +9,7 @@
   - `client-remote-create.test.tsx`：页面隐藏时停止 follow 并忽略迟到帧，同时保留已显示的缓存消息（不再因观察流停止而清空聊天窗口）；观察错误重试成功后清除过期错误。
 - **真实远端只读核对（2026-12-28）**：使用临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4）：`connect()` 耗时 **13.07s**、断开后 `status().phase='disconnected'` 且仍保留 `runtime`（2 个会话）、用它预填新的 `RemoteSessionStore` 可立即得到快照；再次 `connect()` 耗时 **12.62s**、`phase='ready'`，重连前后 runtime 稳定。未发送业务动作，未重启 / 升级远端；只读核对远端 `service.json` PID 117841、uptime 继续增长。
 - **版本**：插件 `0.27.10`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **官方包与安装（2026-12-28）**：PR [#100](https://github.com/wujiaming88/dsh-creator-studio/pull/100) 合入 main 的合并提交 `68f166a7ec1b36aa197f831ca2f7747c67978873`（CI `verify` 通过；一次重跑因既有 `test/remote-control.test.ts:220` 时序抖动失败后通过），annotated tag `v0.27.10`；`pnpm release:pack v0.27.10` 生成官方 tarball `.releases/v0.27.10/wujiaming88-dsh-creator-studio-0.27.10.tgz`，SHA-256 `487fa45c519573dc0cc62469d921cb33b70c61c1d7d6c68640fd89f8d8406be9`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.10`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `6709e04a…` / `1527b4c1…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`。
 - **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读验证了断开 / 重连期间 Host 保留 runtime 与 store 预填，未在真实桌面窗口测量重连期间 UI 帧耗时；重连期间缓存工作区只读；首次进入且 Host 无缓存或 Host 重启后仍加载一次。
 
 以下 v0.27.9 及更早记录保留当时事实与哈希，不作为 v0.27.10 的自动化结果。

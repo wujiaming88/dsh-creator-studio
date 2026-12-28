@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.10`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；重连期间缓存工作区只读，需等连接恢复；首次进入且 Host 无缓存、或 Host 重启后仍加载一次。
 
+v0.27.10 已通过 PR [#100](https://github.com/wujiaming88/dsh-creator-studio/pull/100) 合入 main（merge `68f166a7ec1b36aa197f831ca2f7747c67978873`），annotated tag `v0.27.10`；官方 tarball SHA-256 `487fa45c519573dc0cc62469d921cb33b70c61c1d7d6c68640fd89f8d8406be9`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.10`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `6709e04a…` / `1527b4c1…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用重连保留缓存工作区。
+
 ## v0.27.9：重新进入远端会话不再全屏等待
 
 - **问题**：每次重新进入远端工作区，`RemoteCreatePage` 都会新建一个空的 `RemoteSessionStore`，先显示全屏「正在读取远端工作区」，等 `api.snapshot()` 返回后才渲染。即使 Host 已经持有上次确认的运行时快照，这段等待仍然重复发生。

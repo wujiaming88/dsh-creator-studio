@@ -14,6 +14,7 @@
   - 无观察者时主动断开：后台 **2.011s** 恢复（clients 2，phase ready），3 秒后仍 ready；远端会话 `running:false, active:true, queue:0` 前后一致。
   - 首次 follow snapshot 为 766,708B，说明 v0.27.6 的 follow 窗口修复在真实会话上继续有效。
 - **版本**：插件 `0.27.7`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具、UI 布局与本地 SQLite schema 不变。
+- **官方包与安装（2026-12-28）**：PR [#94](https://github.com/wujiaming88/dsh-creator-studio/pull/94) 合入 main 的合并提交 `90d9c782ad9b01009d7113bfcb178345a7511d80`（CI `verify` 通过），annotated tag `v0.27.7`；`pnpm release:pack v0.27.7` 生成官方 tarball `.releases/v0.27.7/wujiaming88-dsh-creator-studio-0.27.7.tgz`，SHA-256 `56891f221999de068ecd692df20c4e25e823a3a693da91026006ef9913767638`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.7`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `88a95ea2…` / `5e5cd921…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`。
 - **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口；新增门禁状态与文案由 jsdom 测试覆盖）；未做物理断网或 SSH 隧道中断演练，真实远端探针是主动断开本地 mux；未验证单条 >16MB 消息或长时间多轮任务压力。
 
 以下 v0.27.6 及更早记录保留当时事实与哈希，不作为 v0.27.7 的自动化结果。

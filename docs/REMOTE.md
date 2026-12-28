@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.12）
+# 远端工作位置与配置（v0.27.13）
 
 ## 一个外壳、一个工作位置
 
@@ -52,6 +52,13 @@
 - 远端运行时的 `activeWork` 不再把没有 Native Agent 的冷历史绑定判为 `null`；仅运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务会触发延期或未知。
 - 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
 - 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
+
+### 待发送队列 Dock 与立即追加（v0.27.13）
+
+- **内容投影**：`RemoteChatWindow` 从 `sessionState` 与 follow 的 `queue` 投影 `queued` 条目（id / placement / 文本 / 附件摘要），不把 steering / context 内部项当作待发送消息；队列非空时在 composer 上方渲染可见 Dock，逐条展示内容。
+- **逐条操作**：每条消息可「立即追加」（steer，仅当前轮次运行中可用）或「移除」；顶部保留整队「清空队列」确认。操作通过本地 Host `POST /session/queue` → `LocalRemoteController.updateQueue()` → DSH `session/updateQueue`；先以 fresh snapshot 校验归属 / 终止 / 归档。成功或错误后刷新权威 `sessionState`；`STEER_UNAVAILABLE` 保留消息并说明当前轮次已结束，`QUEUE_ITEM_NOT_FOUND` 说明消息已被处理或移除。
+- **真实远端只读核对**：`devbox_sg` / `remote-primary`（v0.27.4）上运行中会话 `rawQueue:1` 投影为 `queued:1`（文本内容可用、无附件）；用不存在的随机 itemId 调用 `updateQueue` 返回 `QUEUE_ITEM_NOT_FOUND`，未修改真实队列；未发送业务动作、未重启 / 升级远端。
+- **边界**：未在真实 DSH 窗口重载 / 截图；真实远端未执行立即追加或单条移除（会修改用户队列），动作与错误路径由 jsdom / Host / Client 测试覆盖。
 
 ### 首屏历史加载与按需分页（v0.27.12）
 

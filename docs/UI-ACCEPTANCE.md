@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.27.12）
+# 雕龙阁 · 页面验收记录（v0.27.13）
 
+> **v0.27.13（有条件通过 · 真实窗口截图待补）**：远端待发送队列改为 composer 上方的可见 Dock，逐条显示消息文本与附件摘要，提供「立即追加」（steer，仅运行中可用）、单条「移除」与整队「清空队列」。复用既有 `Button` / `IconButton` / `Icon` 与暖纸墨绿 token，新增 `.cs-remoteQueueDock*` 布局样式，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新队列 Dock 的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。功能、禁用态、错误提示与协议由 jsdom 测试覆盖，真实远端只读核对了队列内容投影与 `session/updateQueue` 协议，见 [TESTING.md](TESTING.md) 的 v0.27.13 段。
+>
 > **v0.27.12**：优化远端会话首屏加载。Host 只读会话校验复用最近确认的 Studio 快照，去掉每次 `sessionState` / `readSession` / `follow` 的额外远端 `/snapshot` 往返；首屏只读取最近 5 条消息，follow 在后台合并最近窗口，更早历史按页加载，缓存命中后重挂载不再读取历史。没有新增组件、token 或样式；「正在读取对话…」加载态本身沿用既有样式，本版未在真实 DSH 窗口重载 / 截图，当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。行为与耗时由 jsdom 测试及真实远端只读测量覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.12 段。
 >
 > **v0.27.11**：修复远端切换侧栏页面时误弹「这段对话还没有可显示的消息」空会话提示。`RemoteSessionStore` 按 `conversationId:sessionId` 缓存 `RemoteChatWindow`，切换创作 / Bot / Skill / 远端后保留已加载消息；初始历史未返回前 chat phase 保持 `loading`，显示「正在读取对话…」，确认历史为空后才显示空会话提示。没有新增组件、token 或样式；未在真实 DSH 窗口重载 / 截图，当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。行为由 jsdom 测试与真实远端只读历史读取核对覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.11 段。

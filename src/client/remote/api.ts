@@ -18,6 +18,7 @@ export interface RemoteApi {
   operation(operationId: string): Promise<RemoteReceipt>;
   sessionState(sessionId: string): Promise<any>;
   readSession(sessionId: string, before?: number, limit?: number): Promise<any>;
+  updateQueue(sessionId: string, itemId: string, action: { kind: 'steer' | 'remove' }): Promise<{ accepted: true }>;
   follow(sessionId: string, frame: (value: any) => void, error: (error: Error) => void, recover?: () => void): () => void;
   events(event: (value: RemoteEvent) => void, error: (error: Error) => void, recover?: () => void): () => void;
   answer(eventId: string, outcome: unknown, decisionId: string): Promise<unknown>;
@@ -91,6 +92,7 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
     action: command => request('/action', command), operation: operationId => request(`/operation?operationId=${encodeURIComponent(operationId)}`),
     sessionState: sessionId => request(`/session/state?sessionId=${encodeURIComponent(sessionId)}`),
     readSession: (sessionId, before, limit = 100) => request(`/session/read?sessionId=${encodeURIComponent(sessionId)}&maxMessages=${limit}${before === undefined ? '' : `&beforeSeq=${before}`}`),
+    updateQueue: (sessionId, itemId, action) => request('/session/queue', { sessionId, itemId, action }),
     follow: (sessionId, frame, error, recover) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error, recover), events: (event, error, recover) => stream('/events', event, error, recover),
     answer: (eventId, outcome, decisionId) => request('/answer', {eventId,outcome,decisionId}),
     artifactUrl: (creationId, path, revision, download) => `${REMOTE_LOCAL_API}/artifact?${new URLSearchParams({creationId,path,...(revision ? {revision} : {}),...(download ? {download:'1'} : {})})}`,

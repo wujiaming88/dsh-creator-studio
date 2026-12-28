@@ -206,9 +206,12 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [interactions, setInteractions] = useState([] as RemoteInteraction[]);
     const [gateBusy, setGateBusy] = useState(false);
+    const [queueBusy, setQueueBusy] = useState(null as { id: string; kind: 'steer' | 'remove' } | null);
+    const [queueNotice, setQueueNotice] = useState('');
     const aliveRef = useRef(true);
     const loadGeneration = useRef(0);
     const busyRef = useRef(false);
+    const queueBusyRef = useRef(false);
     const currentRef = useRef(current);
     const sessionStoreRef = useRef(sessionStore);
     const chatWindowRef = useRef(chatWindow);
@@ -386,8 +389,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       });
       api.sessionState(sessionId).then((state: any) => {
         if (!valid) return;
-        win.running = typeof state?.running === 'boolean' ? state.running : null;
-        if (Array.isArray(state?.queue)) win.queueCount = state.queue.length;
+        win.setSessionState(state);
         update();
       }).catch((failure: Error) => {
         if (!valid || isTransportError(failure)) return;
@@ -442,8 +444,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           applySnapshot(fresh);
           if (state) {
             const win = chatWindowRef.current;
-            if (typeof state.running === 'boolean') win.running = state.running;
-            if (Array.isArray(state.queue)) win.queueCount = state.queue.length;
+            win.setSessionState(state);
             setChatRevision((value: number) => value + 1);
           }
         } catch (failure) {
@@ -856,6 +857,47 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       void loadInitial();
     }
 
+    async function updateQueueItem(itemId: string, kind: 'steer' | 'remove') {
+      const sid = conversation?.sessionId;
+      if (!sid || queueBusyRef.current) return;
+      queueBusyRef.current = true;
+      const target = currentRef.current;
+      const win = chatWindowRef.current;
+      setQueueBusy({ id: itemId, kind });
+      setQueueNotice('');
+      try {
+        await api.updateQueue(sid, itemId, { kind });
+      } catch (failure) {
+        try {
+          const state = await api.sessionState(sid);
+          if (currentRef.current === target && chatWindowRef.current === win) {
+            win.setSessionState(state);
+            setChatRevision((value: number) => value + 1);
+          }
+        } catch { /* The next poll retries authoritative state. */ }
+        const code = (failure as any)?.code;
+        if (code === 'STEER_UNAVAILABLE') setQueueNotice('当前轮次已结束，无法立即追加；消息仍在待发送队列。');
+        else if (code === 'QUEUE_ITEM_NOT_FOUND') setQueueNotice('这条待发送消息已被处理或移除。');
+        else setQueueNotice(messageOf(failure, '更新待发送队列失败。'));
+        queueBusyRef.current = false;
+        setQueueBusy(null);
+        return;
+      }
+      try {
+        const state = await api.sessionState(sid);
+        if (currentRef.current === target && chatWindowRef.current === win) {
+          win.setSessionState(state);
+          setChatRevision((value: number) => value + 1);
+        }
+        if (kind === 'steer') notify('已立即追加到当前轮次。', 'success');
+      } catch {
+        setQueueNotice('操作已提交，但读取最新队列失败；请稍后重试。');
+      } finally {
+        queueBusyRef.current = false;
+        setQueueBusy(null);
+      }
+    }
+
     const chat = {
       revision: chatRevision,
       phase: !sessionId ? 'idle' : chatWindow.error ? 'error' : (chatWindow.records.length || chatWindow.historyLoaded ? 'ready' : 'loading'),
@@ -990,11 +1032,9 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     if (conversation && termination?.requestedAt && !termination.abandonedAt) {
       composerNoticeList.push(<Notice key="termination" tone="info" icon="clock">放弃请求已提交，等待远端确认终态。</Notice>);
     }
-    const composerNotices = composerNoticeList.length ? <div className="cs-composerNotices">{composerNoticeList}</div> : null;
-
     // DSH-native composer state: Stop is meaningful only while the remote turn
-    // is running (or a chat submission is still awaiting reconciliation). Queue
-    // clearing appears only when the authoritative session state has queued input.
+    // is running (or a chat submission is still awaiting reconciliation). The
+    // queue dock appears only when the authoritative session state has queued input.
     const running = chatWindow.running === true;
     const pendingChat = draft.operation?.action === 'conversation.chat';
     const showStop = running || pendingChat;
@@ -1003,44 +1043,112 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const showQueueClear = queueCount > 0 || pendingChat;
     const stopDisabled = connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.cancel', draftKey));
     const queueDisabled = connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.queue.clear', draftKey));
-    const composerActions = (showQueueClear || showAbandon) ? (
-      <div className="cs-remoteComposerActions">
-        {showQueueClear ? (
-          <IconButton
-            icon="queue"
-            iconSize={16}
-            label={queueCount > 0 ? `清空待发送队列（${queueCount} 条）` : '清空待发送队列'}
+    const queueBusyNow = queueBusy !== null;
+    const queueActionDisabled = connection !== 'connected' || !canTerminate || !sessionStore || !conversation?.sessionId || queueBusyNow || sessionStore.locked(remoteOperationMemoryKey('session.queue.clear', draftKey));
+    const queueItems = chatWindow.queue;
+    const queueDock = showQueueClear ? (
+      <section className="cs-remoteQueueDock" aria-label="待发送队列">
+        <div className="cs-remoteQueueHead">
+          <span className="cs-remoteQueueTitle">
+            <Icon name="queue" size={14} />
+            <span>待发送队列</span>
+            <span className="cs-remoteQueueCount">{queueCount > 0 ? `${queueCount} 条` : '等待确认'}</span>
+          </span>
+          <Button
+            size="sm"
+            variant="quiet"
+            icon="trash"
+            iconSize={13}
+            aria-label={queueCount > 0 ? `清空待发送队列（${queueCount} 条）` : '清空待发送队列'}
             title={queueCount > 0 ? `${queueCount} 条待发送；点击清空` : '清空待发送队列'}
-            className="cs-composerQueue"
-            badge={queueCount > 0 ? (queueCount > 99 ? '99+' : queueCount) : undefined}
-            disabled={queueDisabled}
+            disabled={queueDisabled || queueBusyNow}
             onClick={() => setConfirm({
               type: 'queue',
               target: current,
               title: '清空远端待发送队列？',
               message: '仅移除尚未处理的输入，不停止当前轮次或第三方后台任务。',
             })}
-          />
-        ) : null}
-        {showAbandon ? (
-          <IconButton
-            icon="trash"
-            iconSize={16}
-            label="放弃本次创作"
-            title="放弃本次创作"
-            tone="danger"
-            className="cs-composerAbandon"
-            disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
-            onClick={() => setConfirm({
-              type: 'abandon',
-              target: current,
-              title: '放弃本次远端创作？',
-              message: '先读取远端确认的创作目标，再停止并处置队列。原消息结果未知会保留，不会重发或删除原操作。',
-            })}
-          />
-        ) : null}
+          >清空待发送队列</Button>
+        </div>
+        {queueItems.length ? (
+          <ol className="cs-remoteQueueList">
+            {queueItems.map((item: any, index: number) => (
+              <li key={item.id} className="cs-remoteQueueItem">
+                <span className="cs-remoteQueueIndex" aria-hidden="true">{index + 1}</span>
+                <div className="cs-remoteQueueBody">
+                  <div className="cs-remoteQueueText" title={item.text || undefined}>{item.text || '待发送消息（内容尚未同步）'}</div>
+                  {item.attachments.length ? (
+                    <div className="cs-remoteQueueAttachments">
+                      {item.attachments.map((label: string, attachmentIndex: number) => (
+                        <span key={`${item.id}-attachment-${attachmentIndex}`} className="cs-remoteQueueAttachment">{label}</span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <div className="cs-remoteQueueItemActions">
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    icon="arrowRight"
+                    iconSize={13}
+                    aria-label={`立即追加第 ${index + 1} 条待发送消息`}
+                    title={running ? '立即追加到当前轮次' : '当前轮次已结束，无法立即追加'}
+                    disabled={queueActionDisabled || !running}
+                    loading={queueBusy?.id === item.id && queueBusy?.kind === 'steer'}
+                    onClick={() => { void updateQueueItem(item.id, 'steer'); }}
+                  >立即追加</Button>
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    icon="trash"
+                    iconSize={13}
+                    aria-label={`移除第 ${index + 1} 条待发送消息`}
+                    title="移除这条待发送消息"
+                    disabled={queueActionDisabled}
+                    loading={queueBusy?.id === item.id && queueBusy?.kind === 'remove'}
+                    onClick={() => { void updateQueueItem(item.id, 'remove'); }}
+                  >移除</Button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="cs-remoteQueueEmpty">
+            {queueCount > 0 ? '队列内容尚未同步；请稍候或重新读取。' : '待发送消息尚在核对；可清空尚未处理的输入。'}
+          </div>
+        )}
+        {queueCount > queueItems.length ? <div className="cs-remoteQueueMore">还有 {queueCount - queueItems.length} 条未显示…</div> : null}
+        {queueNotice ? <div className="cs-remoteQueueNotice" role="status">{queueNotice}</div> : null}
+      </section>
+    ) : null;
+    const composerActions = showAbandon ? (
+      <div className="cs-remoteComposerActions">
+        <IconButton
+          icon="trash"
+          iconSize={16}
+          label="放弃本次创作"
+          title="放弃本次创作"
+          tone="danger"
+          className="cs-composerAbandon"
+          disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
+          onClick={() => setConfirm({
+            type: 'abandon',
+            target: current,
+            title: '放弃本次远端创作？',
+            message: '先读取远端确认的创作目标，再停止并处置队列。原消息结果未知会保留，不会重发或删除原操作。',
+          })}
+        />
       </div>
     ) : null;
+    const composerNotices = (queueDock || composerNoticeList.length) ? (
+      <div className="cs-composerNotices">
+        {queueDock}
+        {composerNoticeList}
+      </div>
+    ) : null;
+    useEffect(() => {
+      if (!showQueueClear) setQueueNotice('');
+    }, [showQueueClear]);
 
     const taskExtras = creation ? (
       <div className="cs-remoteTaskExtras">
@@ -1194,7 +1302,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
                   if (cleared) {
                     const win = chatWindowRef.current;
                     if (win) {
-                      win.queueCount = 0;
+                      win.clearQueue();
                       setChatRevision((value: number) => value + 1);
                     }
                   }

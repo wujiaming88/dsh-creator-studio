@@ -122,6 +122,7 @@ function fixture(options: FixtureOptions = {}) {
     operation: vi.fn(async () => ({ operationId: 'op', action: 'noop', status: 'committed' })),
     sessionState: vi.fn(async () => ({ running: false })),
     readSession: vi.fn(async () => ({ records: [], hasMore: false })),
+    updateQueue: vi.fn(async () => ({ accepted: true as const })),
     follow: vi.fn(() => () => {}),
     events: vi.fn(() => () => {}),
     answer: vi.fn(async () => ({})),

@@ -19792,7 +19792,9 @@ function remoteFailure(error63, fallback = "REMOTE_ERROR") {
     MODEL_CONFIG_CONFLICT: "\u8FDC\u7AEF\u6A21\u578B\u914D\u7F6E\u5DF2\u88AB\u5176\u4ED6\u64CD\u4F5C\u4FEE\u6539\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002",
     LOCAL_MODEL_SOURCE_UNAVAILABLE: "\u672C\u673A\u6CA1\u6709\u53EF\u540C\u6B65\u7684\u6A21\u578B\u914D\u7F6E\u3002",
     MODEL_SYNC_UNAVAILABLE: "\u5F53\u524D\u8FDE\u63A5\u4E0D\u652F\u6301\u6A21\u578B\u914D\u7F6E\uFF0C\u8BF7\u786E\u8BA4\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u3002",
-    CONFIRMATION_REQUIRED: "\u9700\u8981\u663E\u5F0F\u786E\u8BA4\u540E\u624D\u80FD\u540C\u6B65\u6A21\u578B\u914D\u7F6E\u3002"
+    CONFIRMATION_REQUIRED: "\u9700\u8981\u663E\u5F0F\u786E\u8BA4\u540E\u624D\u80FD\u540C\u6B65\u6A21\u578B\u914D\u7F6E\u3002",
+    QUEUE_ITEM_NOT_FOUND: "\u8FD9\u6761\u5F85\u53D1\u9001\u6D88\u606F\u5DF2\u88AB\u5904\u7406\u6216\u79FB\u9664\uFF0C\u8BF7\u5237\u65B0\u961F\u5217\u3002",
+    STEER_UNAVAILABLE: "\u5F53\u524D\u8F6E\u6B21\u5DF2\u7ED3\u675F\uFF0C\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0\uFF1B\u6D88\u606F\u4ECD\u5728\u5F85\u53D1\u9001\u961F\u5217\u3002"
   };
   return { code, message: messages[code] ?? "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u72B6\u6001\u6216\u67E5\u8BE2\u539F\u64CD\u4F5C\u3002" };
 }
@@ -30359,7 +30361,7 @@ var REMOTE_FOLLOW_TURN_WINDOW = { minMessages: 5, minTurns: 1 };
 var DEFAULT_MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
 var RemoteClientError = class extends Error {
   constructor(code) {
-    super({ AUTH_REQUIRED: "\u8FDC\u7AEF\u9700\u8981\u91CD\u65B0\u6388\u6743", INCOMPATIBLE: "\u8FDC\u7AEF\u7248\u672C\u4E0D\u517C\u5BB9", HOST_IDENTITY: "\u8FDC\u7AEF\u4E3B\u673A\u8EAB\u4EFD\u4E0D\u5339\u914D", CLOSED: "\u8FDC\u7AEF\u5BA2\u6237\u7AEF\u5DF2\u5173\u95ED", DISCONNECTED: "\u8FDC\u7AEF\u8FDE\u63A5\u5DF2\u65AD\u5F00", TIMEOUT: "\u8FDC\u7AEF\u8BF7\u6C42\u8D85\u65F6\uFF0C\u5199\u64CD\u4F5C\u7ED3\u679C\u53EF\u80FD\u672A\u77E5", LIMIT: "\u8FDC\u7AEF\u4F20\u8F93\u8D85\u8FC7\u9650\u989D", INVALID_URL: "\u8FDC\u7AEF\u5730\u5740\u4E0D\u5B89\u5168", INVALID_RESPONSE: "\u8FDC\u7AEF\u8FD4\u56DE\u65E0\u6548\u6570\u636E", EXPIRED_EVENT: "\u95EE\u9898\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0", UNKNOWN: "\u8FDC\u7AEF\u5199\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C" }[code] ?? "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25");
+    super({ AUTH_REQUIRED: "\u8FDC\u7AEF\u9700\u8981\u91CD\u65B0\u6388\u6743", INCOMPATIBLE: "\u8FDC\u7AEF\u7248\u672C\u4E0D\u517C\u5BB9", HOST_IDENTITY: "\u8FDC\u7AEF\u4E3B\u673A\u8EAB\u4EFD\u4E0D\u5339\u914D", CLOSED: "\u8FDC\u7AEF\u5BA2\u6237\u7AEF\u5DF2\u5173\u95ED", DISCONNECTED: "\u8FDC\u7AEF\u8FDE\u63A5\u5DF2\u65AD\u5F00", TIMEOUT: "\u8FDC\u7AEF\u8BF7\u6C42\u8D85\u65F6\uFF0C\u5199\u64CD\u4F5C\u7ED3\u679C\u53EF\u80FD\u672A\u77E5", LIMIT: "\u8FDC\u7AEF\u4F20\u8F93\u8D85\u8FC7\u9650\u989D", INVALID_URL: "\u8FDC\u7AEF\u5730\u5740\u4E0D\u5B89\u5168", INVALID_RESPONSE: "\u8FDC\u7AEF\u8FD4\u56DE\u65E0\u6548\u6570\u636E", EXPIRED_EVENT: "\u95EE\u9898\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0", UNKNOWN: "\u8FDC\u7AEF\u5199\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C", QUEUE_ITEM_NOT_FOUND: "\u8FD9\u6761\u5F85\u53D1\u9001\u6D88\u606F\u5DF2\u88AB\u5904\u7406\u6216\u79FB\u9664\uFF0C\u8BF7\u5237\u65B0\u961F\u5217\u3002", STEER_UNAVAILABLE: "\u5F53\u524D\u8F6E\u6B21\u5DF2\u7ED3\u675F\uFF0C\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0\uFF1B\u6D88\u606F\u4ECD\u5728\u5F85\u53D1\u9001\u961F\u5217\u3002" }[code] ?? "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25");
     this.code = code;
     this.name = "RemoteClientError";
   }
@@ -30641,6 +30643,20 @@ var RemoteDshClient = class {
     const value = await this.json(`/api/${endpoint}`, { type: "client-request", rpcId, method: endpoint, payload: { args: { request } } });
     if (value.type !== "server-response" || value.rpcId !== rpcId || !value.result?.ok) throw new RemoteClientError("REMOTE_ERROR");
     return value.result.value;
+  }
+  /** Mutate one still-pending DSH inbox item; maps native queue errors to stable codes. */
+  async updateQueue(sessionId, itemId, action) {
+    this.requireConnection();
+    const rpcId = randomUUID5();
+    const value = await this.json("/api/session/updateQueue", { type: "client-request", rpcId, method: "session/updateQueue", payload: { args: { request: { sessionId, itemId, action } } } });
+    if (value.type !== "server-response" || value.rpcId !== rpcId) throw new RemoteClientError("INVALID_RESPONSE");
+    if (!value.result?.ok) {
+      const code = typeof value.result?.error?.code === "string" ? value.result.error.code : "";
+      if (code === "session/queue-item-not-found") throw new RemoteClientError("QUEUE_ITEM_NOT_FOUND");
+      if (code === "session/steer-unavailable") throw new RemoteClientError("STEER_UNAVAILABLE");
+      throw new RemoteClientError("REMOTE_ERROR");
+    }
+    return value.result.value ?? { accepted: true };
   }
   async *follow(sessionId, signal) {
     this.requireConnection();
@@ -32553,6 +32569,18 @@ var LocalRemoteController = class {
     this.check(epoch);
     return result;
   }
+  async updateQueue(sessionId, itemId, action) {
+    await this.init();
+    id(sessionId);
+    id(itemId);
+    if (!action || !["steer", "remove"].includes(action.kind)) fail3("VALIDATION_ERROR");
+    const epoch = this.generation;
+    await this.owned(sessionId, true);
+    this.check(epoch);
+    const result = await this.require().updateQueue(sessionId, itemId, action);
+    this.check(epoch);
+    return result;
+  }
   async *follow(sessionId, signal) {
     const observer = this.observer(signal);
     try {
@@ -32799,7 +32827,7 @@ function createRemoteControlRoute(controller, connection) {
       }
       const url2 = new URL(req.url ?? "/", "http://localhost");
       const path9 = url2.pathname.startsWith(REMOTE_LOCAL_API) ? url2.pathname.slice(REMOTE_LOCAL_API.length) : url2.pathname;
-      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST" };
+      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/queue": "POST", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST" };
       if (!methods[path9]) {
         json3(res, 404, { error: { code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8FDC\u7AEF\u63A5\u53E3\u3002" } });
         return;
@@ -32882,6 +32910,12 @@ function createRemoteControlRoute(controller, connection) {
         case "/session/read":
           result = await controller.readSession(id(q.get("sessionId")), q.has("beforeSeq") ? Number(q.get("beforeSeq")) : void 0, q.has("maxMessages") ? Number(q.get("maxMessages")) : void 0);
           break;
+        case "/session/queue": {
+          const action = b.action;
+          if (!action || !["steer", "remove"].includes(String(action.kind))) fail3("VALIDATION_ERROR");
+          result = await controller.updateQueue(id(b.sessionId), id(b.itemId), { kind: action.kind });
+          break;
+        }
         case "/session/follow":
           await sse(req, res, (signal) => controller.follow(id(q.get("sessionId")), signal));
           return;

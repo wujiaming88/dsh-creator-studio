@@ -11477,12 +11477,12 @@
       .cs-shell .cs-chatComposer .cs-composerSend { min-height: 40px; padding: 0 18px; }
       .cs-shell .cs-iconButton { position: relative; }
       .cs-shell .cs-iconButtonBadge { position: absolute; top: -5px; right: -5px; display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--cs-brand); color: var(--cs-on-brand); font-size: 10px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--cs-surface); pointer-events: none; }
-      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop, .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon { width: 36px; height: 36px; flex: 0 0 36px; padding: 0; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); }
-      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 34%, var(--cs-border)); background: var(--cs-brand-soft); color: var(--cs-brand); }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon { width: 36px; height: 36px; flex: 0 0 36px; padding: 0; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 34%, var(--cs-border)); background: var(--cs-brand-soft); color: var(--cs-brand); }
       .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop > svg { fill: currentColor; stroke: none; }
       .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop--primary { width: 40px; height: 40px; flex-basis: 40px; border-color: transparent; background: var(--cs-brand); color: var(--cs-on-brand); box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--cs-brand) 74%, transparent); }
       .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop--primary:hover:not(:disabled) { border-color: #1d3829; background: #1d3829; color: var(--cs-on-brand); box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--cs-brand) 82%, transparent); }
-      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:disabled { opacity: .4; cursor: not-allowed; }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:disabled { opacity: .4; cursor: not-allowed; }
       .cs-shell .cs-waitingStrip { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 10px; }
 
       /* Workbench sheet \u2014 hidden until asked for; never shrinks the conversation column */
@@ -11753,6 +11753,25 @@
       .cs-shell .cs-composerNotices .cs-inlineError, .cs-shell .cs-composerNotices .cs-inlineNotice { margin: 0; }
       .cs-shell .cs-composerNotices .cs-inlineNotice { flex-wrap: wrap; }
       .cs-shell .cs-remoteComposerActions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+      .cs-shell .cs-remoteQueueDock { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: color-mix(in srgb, var(--cs-bg) 45%, var(--cs-surface)); }
+      .cs-shell .cs-remoteQueueHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+      .cs-shell .cs-remoteQueueTitle { display: inline-flex; align-items: center; gap: 6px; color: var(--cs-text); font-size: 12.5px; font-weight: 600; }
+      .cs-shell .cs-remoteQueueTitle > svg { color: var(--cs-brand); }
+      .cs-shell .cs-remoteQueueCount { padding: 1px 7px; border-radius: 999px; background: var(--cs-brand-soft); color: var(--cs-brand); font-size: 11px; font-weight: 600; }
+      .cs-shell .cs-remoteQueueList { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+      .cs-shell .cs-remoteQueueItem { display: flex; align-items: flex-start; gap: 8px; padding: 8px 9px; border: 1px solid color-mix(in srgb, var(--cs-border) 78%, transparent); border-radius: 8px; background: var(--cs-surface); }
+      .cs-shell .cs-remoteQueueIndex { display: inline-grid; place-items: center; flex: 0 0 20px; width: 20px; height: 20px; border-radius: 999px; background: var(--cs-bg); color: var(--cs-muted); font-size: 11px; font-weight: 600; line-height: 1; }
+      .cs-shell .cs-remoteQueueBody { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+      .cs-shell .cs-remoteQueueText { color: var(--cs-text); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .cs-shell .cs-remoteQueueAttachments { display: flex; flex-wrap: wrap; gap: 4px; }
+      .cs-shell .cs-remoteQueueAttachment { padding: 1px 6px; border: 1px solid var(--cs-border); border-radius: 999px; color: var(--cs-muted); font-size: 11px; line-height: 1.5; }
+      .cs-shell .cs-remoteQueueItemActions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 2px; flex: 0 0 auto; }
+      .cs-shell .cs-remoteQueueEmpty, .cs-shell .cs-remoteQueueMore { color: var(--cs-muted); font-size: 11.5px; line-height: 1.55; }
+      .cs-shell .cs-remoteQueueNotice { padding: 6px 8px; border-radius: 7px; background: color-mix(in srgb, var(--cs-warn) 7%, var(--cs-surface)); color: var(--cs-warn); font-size: 11.5px; line-height: 1.5; }
+      @media (max-width: 680px) {
+        .cs-shell .cs-remoteQueueItem { flex-wrap: wrap; }
+        .cs-shell .cs-remoteQueueItemActions { width: 100%; justify-content: flex-start; padding-left: 28px; }
+      }
       .cs-shell .cs-remoteTaskExtras { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
       .cs-shell .cs-createContext .cs-remotePresetSelect { width: auto; min-width: 0; max-width: 190px; height: 28px; min-height: 28px; padding: 3px 22px 3px 4px; border-color: transparent; border-radius: 7px; background-color: transparent; color: var(--cs-text); font-size: 13px; font-weight: 600; box-shadow: none; }
       .cs-shell .cs-createContext .cs-remotePresetSelect:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
@@ -32774,6 +32793,7 @@
           operation: (operationId) => request(`/operation?operationId=${encodeURIComponent(operationId)}`),
           sessionState: (sessionId) => request(`/session/state?sessionId=${encodeURIComponent(sessionId)}`),
           readSession: (sessionId, before, limit = 100) => request(`/session/read?sessionId=${encodeURIComponent(sessionId)}&maxMessages=${limit}${before === void 0 ? "" : `&beforeSeq=${before}`}`),
+          updateQueue: (sessionId, itemId, action) => request("/session/queue", { sessionId, itemId, action }),
           follow: (sessionId, frame, error62, recover) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error62, recover),
           events: (event, error62, recover) => stream("/events", event, error62, recover),
           answer: (eventId, outcome, decisionId) => request("/answer", { eventId, outcome, decisionId }),
@@ -33456,17 +33476,52 @@
           }
         }
       };
+      function remoteQueueItem(value) {
+        if (!value || typeof value.id !== "string" || !value.id) return null;
+        const content = typeof value.content === "string" ? [{ type: "text", text: value.content }] : Array.isArray(value.content) ? value.content : [];
+        const texts = [];
+        const attachments = [];
+        for (const block of content) {
+          if (!block || typeof block !== "object") continue;
+          if (block.type === "text" && typeof block.text === "string") texts.push(block.text);
+          else if (block.type === "image") {
+            const name = block.attachment?.name || block.name;
+            attachments.push(name ? `\u56FE\u7247 \xB7 ${name}` : "\u56FE\u7247");
+          } else if (block.type === "file") {
+            const name = block.attachment?.name || block.name;
+            attachments.push(name ? `\u6587\u4EF6 \xB7 ${name}` : "\u6587\u4EF6");
+          } else if (block.type) attachments.push(String(block.type));
+        }
+        return {
+          id: value.id,
+          placement: typeof value.placement === "string" ? value.placement : "queued",
+          text: texts.join("\n").trim().slice(0, 4e3),
+          attachments: attachments.slice(0, 20)
+        };
+      }
       var RemoteChatWindow = class {
         records = [];
         running = null;
         queueCount = 0;
+        queue = [];
         hasMore = false;
         error = "";
         /** True once a follow snapshot or readSession has authoritatively returned history. */
         historyLoaded = false;
         applyState(value) {
           if (!value || typeof value !== "object") return;
-          if (Array.isArray(value.queue)) this.queueCount = value.queue.length;
+          if (Array.isArray(value.queue)) {
+            this.queue = value.queue.map(remoteQueueItem).filter((item) => item !== null && item.placement === "queued");
+            this.queueCount = this.queue.length;
+          }
+        }
+        setSessionState(state) {
+          if (typeof state?.running === "boolean") this.running = state.running;
+          this.applyState(state);
+        }
+        clearQueue() {
+          this.queue = [];
+          this.queueCount = 0;
         }
         apply(frame) {
           if (frame.type === "snapshot") {
@@ -33933,9 +33988,12 @@
           const [loadingOlder, setLoadingOlder] = useState15(false);
           const [interactions, setInteractions] = useState15([]);
           const [gateBusy, setGateBusy] = useState15(false);
+          const [queueBusy, setQueueBusy] = useState15(null);
+          const [queueNotice, setQueueNotice] = useState15("");
           const aliveRef = useRef15(true);
           const loadGeneration = useRef15(0);
           const busyRef = useRef15(false);
+          const queueBusyRef = useRef15(false);
           const currentRef = useRef15(current);
           const sessionStoreRef = useRef15(sessionStore);
           const chatWindowRef = useRef15(chatWindow);
@@ -34101,8 +34159,7 @@
             });
             api.sessionState(sessionId).then((state) => {
               if (!valid) return;
-              win.running = typeof state?.running === "boolean" ? state.running : null;
-              if (Array.isArray(state?.queue)) win.queueCount = state.queue.length;
+              win.setSessionState(state);
               update();
             }).catch((failure2) => {
               if (!valid || isTransportError(failure2)) return;
@@ -34154,8 +34211,7 @@
                 applySnapshot(fresh);
                 if (state) {
                   const win = chatWindowRef.current;
-                  if (typeof state.running === "boolean") win.running = state.running;
-                  if (Array.isArray(state.queue)) win.queueCount = state.queue.length;
+                  win.setSessionState(state);
                   setChatRevision((value) => value + 1);
                 }
               } catch (failure2) {
@@ -34561,6 +34617,47 @@
             setFollowNonce((value) => value + 1);
             void loadInitial();
           }
+          async function updateQueueItem(itemId, kind) {
+            const sid = conversation?.sessionId;
+            if (!sid || queueBusyRef.current) return;
+            queueBusyRef.current = true;
+            const target = currentRef.current;
+            const win = chatWindowRef.current;
+            setQueueBusy({ id: itemId, kind });
+            setQueueNotice("");
+            try {
+              await api.updateQueue(sid, itemId, { kind });
+            } catch (failure2) {
+              try {
+                const state = await api.sessionState(sid);
+                if (currentRef.current === target && chatWindowRef.current === win) {
+                  win.setSessionState(state);
+                  setChatRevision((value) => value + 1);
+                }
+              } catch {
+              }
+              const code = failure2?.code;
+              if (code === "STEER_UNAVAILABLE") setQueueNotice("\u5F53\u524D\u8F6E\u6B21\u5DF2\u7ED3\u675F\uFF0C\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0\uFF1B\u6D88\u606F\u4ECD\u5728\u5F85\u53D1\u9001\u961F\u5217\u3002");
+              else if (code === "QUEUE_ITEM_NOT_FOUND") setQueueNotice("\u8FD9\u6761\u5F85\u53D1\u9001\u6D88\u606F\u5DF2\u88AB\u5904\u7406\u6216\u79FB\u9664\u3002");
+              else setQueueNotice(messageOf2(failure2, "\u66F4\u65B0\u5F85\u53D1\u9001\u961F\u5217\u5931\u8D25\u3002"));
+              queueBusyRef.current = false;
+              setQueueBusy(null);
+              return;
+            }
+            try {
+              const state = await api.sessionState(sid);
+              if (currentRef.current === target && chatWindowRef.current === win) {
+                win.setSessionState(state);
+                setChatRevision((value) => value + 1);
+              }
+              if (kind === "steer") notify("\u5DF2\u7ACB\u5373\u8FFD\u52A0\u5230\u5F53\u524D\u8F6E\u6B21\u3002", "success");
+            } catch {
+              setQueueNotice("\u64CD\u4F5C\u5DF2\u63D0\u4EA4\uFF0C\u4F46\u8BFB\u53D6\u6700\u65B0\u961F\u5217\u5931\u8D25\uFF1B\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002");
+            } finally {
+              queueBusyRef.current = false;
+              setQueueBusy(null);
+            }
+          }
           const chat = {
             revision: chatRevision,
             phase: !sessionId ? "idle" : chatWindow.error ? "error" : chatWindow.records.length || chatWindow.historyLoaded ? "ready" : "loading",
@@ -34715,7 +34812,6 @@
           if (conversation && termination?.requestedAt && !termination.abandonedAt) {
             composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\u3002" }, "termination"));
           }
-          const composerNotices = composerNoticeList.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-composerNotices", children: composerNoticeList }) : null;
           const running = chatWindow.running === true;
           const pendingChat = draft.operation?.action === "conversation.chat";
           const showStop = running || pendingChat;
@@ -34724,44 +34820,111 @@
           const showQueueClear = queueCount > 0 || pendingChat;
           const stopDisabled = connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.cancel", draftKey));
           const queueDisabled = connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.queue.clear", draftKey));
-          const composerActions = showQueueClear || showAbandon ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteComposerActions", children: [
-            showQueueClear ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              IconButton,
-              {
-                icon: "queue",
-                iconSize: 16,
-                label: queueCount > 0 ? `\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217\uFF08${queueCount} \u6761\uFF09` : "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217",
-                title: queueCount > 0 ? `${queueCount} \u6761\u5F85\u53D1\u9001\uFF1B\u70B9\u51FB\u6E05\u7A7A` : "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217",
-                className: "cs-composerQueue",
-                badge: queueCount > 0 ? queueCount > 99 ? "99+" : queueCount : void 0,
-                disabled: queueDisabled,
-                onClick: () => setConfirm({
-                  type: "queue",
-                  target: current,
-                  title: "\u6E05\u7A7A\u8FDC\u7AEF\u5F85\u53D1\u9001\u961F\u5217\uFF1F",
-                  message: "\u4EC5\u79FB\u9664\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\uFF0C\u4E0D\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u6216\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u3002"
-                })
-              }
-            ) : null,
-            showAbandon ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              IconButton,
-              {
-                icon: "trash",
-                iconSize: 16,
-                label: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C",
-                title: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C",
-                tone: "danger",
-                className: "cs-composerAbandon",
-                disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
-                onClick: () => setConfirm({
-                  type: "abandon",
-                  target: current,
-                  title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
-                  message: "\u5148\u8BFB\u53D6\u8FDC\u7AEF\u786E\u8BA4\u7684\u521B\u4F5C\u76EE\u6807\uFF0C\u518D\u505C\u6B62\u5E76\u5904\u7F6E\u961F\u5217\u3002\u539F\u6D88\u606F\u7ED3\u679C\u672A\u77E5\u4F1A\u4FDD\u7559\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u6216\u5220\u9664\u539F\u64CD\u4F5C\u3002"
-                })
-              }
-            ) : null
+          const queueBusyNow = queueBusy !== null;
+          const queueActionDisabled = connection !== "connected" || !canTerminate || !sessionStore || !conversation?.sessionId || queueBusyNow || sessionStore.locked(remoteOperationMemoryKey("session.queue.clear", draftKey));
+          const queueItems = chatWindow.queue;
+          const queueDock = showQueueClear ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("section", { className: "cs-remoteQueueDock", "aria-label": "\u5F85\u53D1\u9001\u961F\u5217", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteQueueHead", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "cs-remoteQueueTitle", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "queue", size: 14 }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: "\u5F85\u53D1\u9001\u961F\u5217" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-remoteQueueCount", children: queueCount > 0 ? `${queueCount} \u6761` : "\u7B49\u5F85\u786E\u8BA4" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                Button,
+                {
+                  size: "sm",
+                  variant: "quiet",
+                  icon: "trash",
+                  iconSize: 13,
+                  "aria-label": queueCount > 0 ? `\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217\uFF08${queueCount} \u6761\uFF09` : "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217",
+                  title: queueCount > 0 ? `${queueCount} \u6761\u5F85\u53D1\u9001\uFF1B\u70B9\u51FB\u6E05\u7A7A` : "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217",
+                  disabled: queueDisabled || queueBusyNow,
+                  onClick: () => setConfirm({
+                    type: "queue",
+                    target: current,
+                    title: "\u6E05\u7A7A\u8FDC\u7AEF\u5F85\u53D1\u9001\u961F\u5217\uFF1F",
+                    message: "\u4EC5\u79FB\u9664\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\uFF0C\u4E0D\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u6216\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u3002"
+                  }),
+                  children: "\u6E05\u7A7A\u961F\u5217"
+                }
+              )
+            ] }),
+            queueItems.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("ol", { className: "cs-remoteQueueList", children: queueItems.map((item, index) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("li", { className: "cs-remoteQueueItem", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-remoteQueueIndex", "aria-hidden": "true", children: index + 1 }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteQueueBody", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-remoteQueueText", title: item.text || void 0, children: item.text || "\u5F85\u53D1\u9001\u6D88\u606F\uFF08\u5185\u5BB9\u5C1A\u672A\u540C\u6B65\uFF09" }),
+                item.attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-remoteQueueAttachments", children: item.attachments.map((label, attachmentIndex) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-remoteQueueAttachment", children: label }, `${item.id}-attachment-${attachmentIndex}`)) }) : null
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteQueueItemActions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  Button,
+                  {
+                    size: "sm",
+                    variant: "quiet",
+                    icon: "arrowRight",
+                    iconSize: 13,
+                    "aria-label": `\u7ACB\u5373\u8FFD\u52A0\u7B2C ${index + 1} \u6761\u5F85\u53D1\u9001\u6D88\u606F`,
+                    title: running ? "\u7ACB\u5373\u8FFD\u52A0\u5230\u5F53\u524D\u8F6E\u6B21" : "\u5F53\u524D\u8F6E\u6B21\u5DF2\u7ED3\u675F\uFF0C\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0",
+                    disabled: queueActionDisabled || !running,
+                    loading: queueBusy?.id === item.id && queueBusy?.kind === "steer",
+                    onClick: () => {
+                      void updateQueueItem(item.id, "steer");
+                    },
+                    children: "\u7ACB\u5373\u8FFD\u52A0"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  Button,
+                  {
+                    size: "sm",
+                    variant: "quiet",
+                    icon: "trash",
+                    iconSize: 13,
+                    "aria-label": `\u79FB\u9664\u7B2C ${index + 1} \u6761\u5F85\u53D1\u9001\u6D88\u606F`,
+                    title: "\u79FB\u9664\u8FD9\u6761\u5F85\u53D1\u9001\u6D88\u606F",
+                    disabled: queueActionDisabled,
+                    loading: queueBusy?.id === item.id && queueBusy?.kind === "remove",
+                    onClick: () => {
+                      void updateQueueItem(item.id, "remove");
+                    },
+                    children: "\u79FB\u9664"
+                  }
+                )
+              ] })
+            ] }, item.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-remoteQueueEmpty", children: queueCount > 0 ? "\u961F\u5217\u5185\u5BB9\u5C1A\u672A\u540C\u6B65\uFF1B\u8BF7\u7A0D\u5019\u6216\u91CD\u65B0\u8BFB\u53D6\u3002" : "\u5F85\u53D1\u9001\u6D88\u606F\u5C1A\u5728\u6838\u5BF9\uFF1B\u53EF\u6E05\u7A7A\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\u3002" }),
+            queueCount > queueItems.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteQueueMore", children: [
+              "\u8FD8\u6709 ",
+              queueCount - queueItems.length,
+              " \u6761\u672A\u663E\u793A\u2026"
+            ] }) : null,
+            queueNotice ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-remoteQueueNotice", role: "status", children: queueNotice }) : null
           ] }) : null;
+          const composerActions = showAbandon ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-remoteComposerActions", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+            IconButton,
+            {
+              icon: "trash",
+              iconSize: 16,
+              label: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C",
+              title: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C",
+              tone: "danger",
+              className: "cs-composerAbandon",
+              disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
+              onClick: () => setConfirm({
+                type: "abandon",
+                target: current,
+                title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
+                message: "\u5148\u8BFB\u53D6\u8FDC\u7AEF\u786E\u8BA4\u7684\u521B\u4F5C\u76EE\u6807\uFF0C\u518D\u505C\u6B62\u5E76\u5904\u7F6E\u961F\u5217\u3002\u539F\u6D88\u606F\u7ED3\u679C\u672A\u77E5\u4F1A\u4FDD\u7559\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u6216\u5220\u9664\u539F\u64CD\u4F5C\u3002"
+              })
+            }
+          ) }) : null;
+          const composerNotices = queueDock || composerNoticeList.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-composerNotices", children: [
+            queueDock,
+            composerNoticeList
+          ] }) : null;
+          useEffect14(() => {
+            if (!showQueueClear) setQueueNotice("");
+          }, [showQueueClear]);
           const taskExtras = creation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteTaskExtras", children: [
             termination?.requestedAt && !termination.abandonedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\uFF1B\u4E0D\u4F1A\u4F2A\u9020\u6210\u5B8C\u6210\u3002" }) : null,
             termination?.externalWorkUnknown ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u53EF\u80FD\u4ECD\u5728\u8FD0\u884C\uFF1B\u505C\u6B62\u521B\u4F5C\u4E0D\u64A4\u9500\u5916\u90E8\u52A8\u4F5C\u3002" }) : null,
@@ -34894,7 +35057,7 @@
                       if (cleared) {
                         const win = chatWindowRef.current;
                         if (win) {
-                          win.queueCount = 0;
+                          win.clearQueue();
                           setChatRevision((value) => value + 1);
                         }
                       }

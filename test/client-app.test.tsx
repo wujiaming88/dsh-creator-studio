@@ -37,6 +37,7 @@ function makeRemoteApi() {
     operation: vi.fn(),
     sessionState: vi.fn(),
     readSession: vi.fn(),
+    updateQueue: vi.fn(async () => ({ accepted: true as const })),
     follow: vi.fn(() => () => {}),
     events: vi.fn(() => () => {}),
     answer: vi.fn(),

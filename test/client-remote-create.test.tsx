@@ -58,6 +58,7 @@ function fixture() {
     operation: vi.fn(async (id: string) => ({ operationId: id, action: 'conversation.chat', status: 'committed' as const })),
     sessionState: vi.fn(async () => ({ running: false })),
     readSession: vi.fn(async () => ({ records: [], hasMore: false })),
+    updateQueue: vi.fn(async () => ({ accepted: true as const })),
     follow: vi.fn((_id: string, frame: any) => { follow = frame; return stop; }),
     events: vi.fn((receive: any) => { event = receive; return stop; }),
     answer: vi.fn(async () => ({})),
@@ -486,23 +487,68 @@ describe('remote creation reuses the shared workspace', () => {
     await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({ action: 'session.cancel' })));
   });
 
-  it('shows a queued-count entry only when the session has queued input and clears it after confirmation', async () => {
+  it('shows queued message content in a dock and clears it after confirmation', async () => {
     const f = fixture();
     f.snapshot.data.conversations[0].sessionId = 's';
     addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
-    (f.api.sessionState as any).mockResolvedValue({ running: false, queue: [{ id: 'queued-1' }, { id: 'queued-2' }] });
+    (f.api.sessionState as any).mockResolvedValue({ running: false, queue: [
+      { id: 'queued-1', placement: 'queued', content: [{ type: 'text', text: '第一条待发送消息' }] },
+      { id: 'queued-2', placement: 'queued', content: [{ type: 'text', text: '第二条待发送消息' }] },
+    ] });
     await page(f);
-    const queue = await screen.findByRole('button', { name: '清空待发送队列（2 条）' });
-    expect(queue.className).toContain('cs-composerQueue');
-    expect(within(queue).getByText('2')).toBeTruthy();
+    const dock = await screen.findByRole('region', { name: '待发送队列' });
+    expect(within(dock).getByText('2 条')).toBeTruthy();
+    expect(within(dock).getByText('第一条待发送消息')).toBeTruthy();
+    expect(within(dock).getByText('第二条待发送消息')).toBeTruthy();
+    expect((within(dock).getByRole('button', { name: '立即追加第 1 条待发送消息' }) as HTMLButtonElement).disabled).toBe(true);
+    const clear = within(dock).getByRole('button', { name: '清空待发送队列（2 条）' });
+    expect(clear.textContent).toContain('清空待发送队列');
     expect(screen.queryByRole('button', { name: '停止当前轮次' })).toBeNull();
-    fireEvent.click(queue);
+    fireEvent.click(clear);
     const dialog = await screen.findByRole('dialog', { name: '清空远端待发送队列？' });
     fireEvent.click(within(dialog).getByRole('button', { name: '确认' }));
     await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({
       action: 'session.queue.clear', conversationId: 'same-id', payload: {},
     })));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^清空待发送队列/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: '待发送队列' })).toBeNull());
+  });
+
+  it('shows queued message text and attachments, and steers or removes one item', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
+    let queue = [
+      { id: 'queued-1', placement: 'queued', content: [{ type: 'text', text: '把这段补充进当前轮次' }, { type: 'image', attachment: { name: '参考图.png' } }] },
+      { id: 'queued-2', placement: 'queued', content: [{ type: 'text', text: '第二条待发送消息' }] },
+    ];
+    (f.api.sessionState as any).mockImplementation(async () => ({ running: true, queue }));
+    (f.api.updateQueue as any).mockImplementation(async (_sid: string, itemId: string) => {
+      queue = queue.filter(item => item.id !== itemId);
+      return { accepted: true };
+    });
+    await page(f);
+    const dock = await screen.findByRole('region', { name: '待发送队列' });
+    expect(within(dock).getByText('把这段补充进当前轮次')).toBeTruthy();
+    expect(within(dock).getByText('图片 · 参考图.png')).toBeTruthy();
+    fireEvent.click(within(dock).getByRole('button', { name: '立即追加第 1 条待发送消息' }));
+    await waitFor(() => expect(f.api.updateQueue).toHaveBeenCalledWith('s', 'queued-1', { kind: 'steer' }));
+    await waitFor(() => expect(screen.queryByText('把这段补充进当前轮次')).toBeNull());
+    expect(f.notify).toHaveBeenCalledWith('已立即追加到当前轮次。', 'success');
+    fireEvent.click(screen.getByRole('button', { name: '移除第 1 条待发送消息' }));
+    await waitFor(() => expect(f.api.updateQueue).toHaveBeenCalledWith('s', 'queued-2', { kind: 'remove' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: '待发送队列' })).toBeNull());
+  });
+
+  it('keeps a queued item and explains when the turn no longer accepts steering', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
+    (f.api.sessionState as any).mockResolvedValue({ running: true, queue: [{ id: 'queued-1', placement: 'queued', content: [{ type: 'text', text: '仍在队列' }] }] });
+    (f.api.updateQueue as any).mockRejectedValue(Object.assign(new Error('当前轮次已结束'), { code: 'STEER_UNAVAILABLE' }));
+    await page(f);
+    fireEvent.click(await screen.findByRole('button', { name: '立即追加第 1 条待发送消息' }));
+    expect(await screen.findByText('当前轮次已结束，无法立即追加；消息仍在待发送队列。')).toBeTruthy();
+    expect(screen.getByText('仍在队列')).toBeTruthy();
   });
 
   it('tracks running and queue state from follow frames and hides the entries when the turn ends', async () => {

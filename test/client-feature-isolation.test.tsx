@@ -84,6 +84,7 @@ function remoteFixture(overrides: Partial<RemoteApi> = {}) {
     operation: vi.fn(async (operationId: string) => ({ operationId, action: 'conversation.chat', status: 'committed' as const })),
     sessionState: vi.fn(async () => ({ running: false })),
     readSession: vi.fn(async () => ({ records: [], hasMore: false })),
+    updateQueue: vi.fn(async () => ({ accepted: true as const })),
     follow: vi.fn(() => () => {}),
     events: vi.fn(() => () => {}),
     answer: vi.fn(async () => ({})),

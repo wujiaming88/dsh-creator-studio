@@ -162,6 +162,8 @@ export function remoteFailure(error: unknown, fallback = 'REMOTE_ERROR'): Remote
     LOCAL_MODEL_SOURCE_UNAVAILABLE:'本机没有可同步的模型配置。',
     MODEL_SYNC_UNAVAILABLE:'当前连接不支持模型配置，请确认远端运行时版本。',
     CONFIRMATION_REQUIRED:'需要显式确认后才能同步模型配置。',
+    QUEUE_ITEM_NOT_FOUND:'这条待发送消息已被处理或移除，请刷新队列。',
+    STEER_UNAVAILABLE:'当前轮次已结束，无法立即追加；消息仍在待发送队列。',
   };
   return {code, message:messages[code] ?? '远端操作失败，请检查连接状态或查询原操作。'};
 }

@@ -2,6 +2,16 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.13：远端待发送队列改为可见 Dock，支持立即追加与单条移除
+
+- **问题**：远端 composer 只在发送按钮旁显示一个带数量徽标的队列图标，用户看不出它是队列，也看不到每条待发送消息的内容；点击后只有整队清空 / 取消，没有 DSH 原生的「立即追加」（steer）或单条处置入口。
+- **可见队列 Dock**：`RemoteChatWindow` 从 `sessionState` 与 follow 状态帧投影 `queue` 条目（id、placement、文本、附件摘要），只展示 `queued` 的待发送消息；composer 上方渲染 `.cs-remoteQueueDock`，逐条显示消息文本与附件摘要，不再使用不清晰的队列图标徽标。
+- **逐条操作**：每条队列消息提供「立即追加」（steer，仅当前轮次运行中可用）与「移除」；Dock 顶部保留整队「清空队列」并继续使用确认弹窗。立即追加成功提示「已立即追加到当前轮次。」；`STEER_UNAVAILABLE` 提示当前轮次已结束、消息仍在队列；`QUEUE_ITEM_NOT_FOUND` 提示消息已被处理或移除；操作后刷新权威 `sessionState`。
+- **协议实现**：本地 Host 新增 `POST /session/queue` → `LocalRemoteController.updateQueue()`：先用 fresh snapshot 校验会话归属 / 终止 / 归档，再通过 `RemoteDshClient.updateQueue()` 调用 DSH `session/updateQueue`；映射 `session/queue-item-not-found` / `session/steer-unavailable` 错误。不新增 Studio 动作 / 数据表，远端运行时保持 `0.27.4`。
+- **真实远端只读核对**：`devbox_sg` / `remote-primary`（v0.27.4）上读取 `sessionState`：运行中的会话 `rawQueue:1` 投影为 `queued:1`（文本内容可用，无附件）；用不存在的随机 itemId 调用 `updateQueue` 返回 `QUEUE_ITEM_NOT_FOUND`（未修改真实队列）；未发送业务动作、未重启 / 升级远端（PID 117841 未变）。
+- **版本**：插件版本提升到 `0.27.13`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；新队列 Dock 的视觉验收待补真实窗口截图；真实远端只读验证了队列内容投影与 `session/updateQueue` 协议存在性，未对真实队列执行立即追加或移除（会修改用户会话）。
+
 ## v0.27.12：远端会话首屏加载大幅优化
 
 - **问题**：打开 / 重新进入远端会话时，首屏要等「正在读取对话…」。真实远端只读测量发现两处结构性浪费：每次只读 `sessionState` / `readSession` / `follow` 都会先额外请求一次远端 `/snapshot` 校验会话归属（约 0.3–0.5s / 次）；首屏 `readSession` 默认读取 100 条消息，实际返回 463 条记录 / 7.7MB，并与 follow 首帧（123 条 / 0.77MB）重复竞争；切换页面 / 重挂载还会重复读取整段历史。

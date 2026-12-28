@@ -1,4 +1,20 @@
-# 测试与验证（v0.27.5 · 远端实时观察自动重连）
+# 测试与验证（v0.27.6 · 根治超大 follow 快照断开）
+
+## v0.27.6 根治超大 follow 快照断开（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1088 tests** 全部通过；statements **96.32%** / branches **90.43%** / functions **97.73%** / lines **98.62%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **根因证据（不是网络 / 本次不是 Host 卡顿）**：
+  - 只读探针连接真实 `devbox_sg` / `remote-primary`（v0.27.4）后，`$events` ready 约 0.4 秒即出现本地 `ws` 错误 `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH Max payload size exceeded`，随后 socket 以 1006 关闭；同一时刻 `follow` 尚未收到任何帧。
+  - `session/follow` 请求没有 `maxMessages` / `turnWindow`。真实会话事件日志 `session.v4.jsonl.zstd` 解压后为 **7,289,583 字节 / 416 行**；无窗口 follow 快照约 **7.33MB**。实测窗口：`maxMessages:5` 303,770B / 37 records；10 → 561,777B / 84；15 → 1,227,447B / 131；20 → 1,722,898B / 164；25 → 4,611,151B / 253；40 → 7,371,780B / 413；`turnWindow` 单独使用仍为 6.1–7.5MB。
+  - `RemoteDshClient` 当时把 `ws` maxPayload 固定为 4MB，所以 `maxMessages >= 25` 的 follow 快照会触发本地 `ws` 拒绝并关闭整个 mux；旧版又把所有 ws error 映射成 `DISCONNECTED`（「远端连接已断开」），自动重连再次请求同一超大快照，形成断流循环。
+  - 远端 loopback mux 连续 100 秒稳定（50 次 ping、无关闭）；新 Host 重启后的 Inspector stall 捕获只到 15:44:46（启动阶段），之后无本地 stall；当前 remote mux 连接保持。网络与本次 Host 卡顿均不是该错误的直接原因。
+- **修复**：`host/remote/client.ts` 的 follow 请求带 `maxMessages:15` + `turnWindow:{minMessages:5,minTurns:1}`；默认单消息 / ws maxPayload 提升到 16MB，逻辑流队列保持 8MB，单个 follow 流超出队列只结束该流并 cancel，不再杀死 mux；ws 超大帧错误映射为 `LIMIT`（「远端传输超过限额」）。`host/remote/control.ts` 自动重连时向浏览器 yield `reconnecting` 帧，只有重连不可用 / 放弃时才发送终止 `disconnected`。`client/remote/create-page.tsx` 单独维护 `connection` / `connectionError`，2 秒轮询、初始状态读取与初始快照在传输错误时不写入持久 `error`；重连中禁用发送 / 停止 / 队列操作并显示 info 提示，恢复后清除并刷新快照。
+- **修复后真实远端验证**：同一 `remote-primary`（v0.27.4）会话，修复后的 `LocalRemoteController` + follow/events 探针持续 60 秒：follow 快照 **974,042 字节**，收到 `ready` 与 follow snapshot，心跳两次 `ready`，无 `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH`、无 `invalidate`、无重连。
+- **新增 / 更新测试**：`remote-client` 验证 follow 请求窗口、ws 超大帧映射 `LIMIT`、单个 follow 流超队列后 mux 仍可接收 `$events`；`remote-control` 验证自动重连时 yield `reconnecting`、终止断流时 yield `disconnected` 并标记 disconnected；`client-remote-create-edge` 验证重连提示、composer 禁用与 `ready` 清除；既有 3 秒宽限期与恢复测试保留。
+- **版本**：插件 `0.27.6`；远端运行时保持 `0.27.4`（DSH follow 窗口是已有协议能力，不需要远端升级）。`scripts/build.mjs` 仍从 `REMOTE_RUNTIME_VERSION` 读取运行时版本。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图（新增重连提示态由 jsdom 测试覆盖；用户正在使用桌面窗口，未重启 / 接管）；未验证单条 >16MB 消息、远程服务停止 / 隧道断开时的完整回退耗时；未对真实远端做长时间多轮任务压力测试。
+
+以下 v0.27.5 及更早记录保留当时事实与哈希，不作为 v0.27.6 的自动化结果。
 
 ## v0.27.5 远端实时观察自动重连（2026-12-28）
 

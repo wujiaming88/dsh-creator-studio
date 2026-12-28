@@ -73,6 +73,7 @@ export type RemoteEventFrame =
   | {type:'ready'; generation:number; bootId?:string}
   | {type:'interaction'; interaction:RemoteInteraction}
   | {type:'cancel'; eventId:string; generation:number}
+  | {type:'reconnecting'; generation:number; message?:string}
   | {type:'disconnected'; generation:number; message?:string};
 export interface RemoteView {
   host: RemoteHostConfig | null; phase: RemoteConnectionPhase; message?: string;

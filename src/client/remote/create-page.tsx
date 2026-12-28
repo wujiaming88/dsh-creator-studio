@@ -1,6 +1,6 @@
 import type { RemoteCommand, RemoteInteraction, RemoteRuntimeSnapshot, RemoteView } from '../../shared/remote';
 import type { CreationRecord, StudioData } from '../../shared/types';
-import type { RemoteApi, RemoteEvent } from './api';
+import { RemoteApiError, type RemoteApi, type RemoteEvent } from './api';
 import { RemoteChatWindow, RemoteSessionStore, remoteOperationMemoryKey } from './session-store';
 import { remoteBriefDigest } from './brief-digest';
 import { REMOTE_PHASE_LABELS } from '../work-location';
@@ -18,8 +18,8 @@ function pickLatestConversation(conversations: any[]): string | null {
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
-function isObservationError(message: string): boolean {
-  return ['实时观察已断开', '观察连接已断开', '远端观察已断开'].some(prefix => message.startsWith(prefix));
+function isTransportError(error: unknown): boolean {
+  return error instanceof RemoteApiError && ['DISCONNECTED', 'NETWORK_ERROR', 'TIMEOUT'].includes(error.code);
 }
 
 /**
@@ -183,6 +183,8 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const [current, setCurrent] = useState((props.__initialCurrent || null) as string | null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [connection, setConnection] = useState('connected' as 'connected' | 'reconnecting' | 'disconnected');
+    const [connectionError, setConnectionError] = useState('');
     const [busy, setBusy] = useState(false);
     const [confirm, setConfirm] = useState(null as any);
     const [chatWindow, setChatWindow] = useState(new RemoteChatWindow());
@@ -198,7 +200,9 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const sessionStoreRef = useRef(sessionStore);
     const chatWindowRef = useRef(chatWindow);
     const activeRef = useRef(active);
+    const connectionRef = useRef(connection);
     currentRef.current = current;
+    connectionRef.current = connection;
     sessionStoreRef.current = sessionStore;
     chatWindowRef.current = chatWindow;
     activeRef.current = active;
@@ -214,7 +218,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const draftKey = current || 'new';
     const draft = sessionStore ? sessionStore.draft(draftKey) : { text: '', attachments: [], busy: false, error: '' } as any;
     const writable = ready && !draft.terminated && !termination?.requestedAt && !conversation?.archivedAt;
-    const composerDisabled = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
+    const composerDisabled = connection !== 'connected' || !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
     const specLocked = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
     const canTerminate = ready && !termination?.abandonedAt && !conversation?.archivedAt;
 
@@ -299,6 +303,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         setLoading(false);
       } catch (failure) {
         if (generation !== loadGeneration.current) return;
+        if (isTransportError(failure)) return;
         setError(messageOf(failure, '读取远端工作区失败。'));
         setLoading(false);
       }
@@ -364,7 +369,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         win.running = typeof state?.running === 'boolean' ? state.running : null;
         update();
       }).catch((failure: Error) => {
-        if (!valid) return;
+        if (!valid || isTransportError(failure)) return;
         win.error = failure.message;
         update();
       });
@@ -396,7 +401,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       let valid = true;
       let reading = false;
       const timer = setInterval(async () => {
-        if (reading || !valid) return;
+        if (reading || !valid || connectionRef.current !== 'connected') return;
         reading = true;
         try {
           const [fresh, state] = await Promise.all([
@@ -411,7 +416,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
             setChatRevision((value: number) => value + 1);
           }
         } catch (failure) {
-          if (valid) setError(messageOf(failure, '远端权威状态暂不可读取；保留上次确认的记录。'));
+          if (valid && !isTransportError(failure)) setError(messageOf(failure, '远端权威状态暂不可读取；保留上次确认的记录。'));
         } finally {
           reading = false;
         }
@@ -429,9 +434,22 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       let connected = true;
       const canceled = new Set<string>();
       const stop = api.events((event: RemoteEvent) => {
-        if (!valid || (!connected && event.type !== 'ready')) return;
+        if (!valid) return;
+        if (event.type === 'reconnecting') {
+          connected = false;
+          generation = -1;
+          canceled.clear();
+          setInteractions([]);
+          setConnection('reconnecting');
+          setConnectionError('');
+          return;
+        }
+        if (!connected && event.type !== 'ready') return;
         if (event.type === 'ready') {
-          if (!connected) setError(current => isObservationError(current) ? '' : current);
+          if (!connected) {
+            setConnection('connected');
+            setConnectionError('');
+          }
           connected = true;
         }
         const eventGeneration = event.type === 'interaction' ? event.interaction.generation : event.generation;
@@ -453,17 +471,25 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           setInteractions([]);
           if (event.type === 'disconnected') {
             connected = false;
-            setError(event.message || '远端观察已断开，问题请求已过期；重新连接读取。');
+            setConnection('disconnected');
+            setConnectionError(event.message || '远端观察已断开，问题请求已过期；重新连接读取。');
           }
         }
       }, (failure: Error) => {
         if (valid) {
           connected = false;
+          generation = -1;
+          canceled.clear();
           setInteractions([]);
-          setError(failure.message);
+          setConnection('disconnected');
+          setConnectionError(failure.message);
         }
       }, () => {
-        if (valid) setError(current => isObservationError(current) ? '' : current);
+        if (valid) {
+          connected = true;
+          setConnection('connected');
+          setConnectionError('');
+        }
       });
       return () => { valid = false; stop(); };
     }, [api, view.phase, active]);
@@ -477,6 +503,15 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         // surfaces the error with the normal feedback.
       }
     }
+
+    const lastConnectionRef = useRef(connection);
+    useEffect(() => {
+      const previous = lastConnectionRef.current;
+      lastConnectionRef.current = connection;
+      if (connection !== 'connected' || previous === 'connected') return;
+      if (!sessionStoreRef.current?.snapshot) void loadInitial();
+      else void refreshCurrent();
+    }, [connection]);
 
     const refreshToken = props.refreshToken || 0;
     useEffect(() => {
@@ -851,6 +886,8 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
 
     const composerNoticeList: any[] = [];
     if (view.message) composerNoticeList.push(<Notice key="view-message" tone="info" icon="info">{view.message}</Notice>);
+    if (connection === 'reconnecting') composerNoticeList.push(<Notice key="connection" tone="info" icon="refresh">远端观察暂时中断，正在自动重新连接…</Notice>);
+    else if (connection === 'disconnected') composerNoticeList.push(<Notice key="connection" tone="warning" icon="alert" action={<Button size="sm" icon="refresh" onClick={() => { void retryChat(); }}>重新连接</Button>}>{connectionError || '远端观察已断开。'}</Notice>);
     if (error) composerNoticeList.push(<InlineError key="page-error">{error}</InlineError>);
     if (draft.error) composerNoticeList.push(<InlineError key="draft-error">{draft.error}</InlineError>);
     if (draft.terminated) {
@@ -899,7 +936,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           <Button
             size="sm"
             variant="quiet"
-            disabled={!canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.cancel', draftKey))}
+            disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.cancel', draftKey))}
             onClick={() => { void stopCurrentTurn(); }}
           >停止当前轮次</Button>
         ) : null}
@@ -907,7 +944,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           <Button
             size="sm"
             variant="quiet"
-            disabled={!canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.queue.clear', draftKey))}
+            disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.queue.clear', draftKey))}
             onClick={() => setConfirm({
               type: 'queue',
               target: current,
@@ -920,7 +957,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           <Button
             size="sm"
             variant="danger"
-            disabled={!canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
+            disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
             onClick={() => setConfirm({
               type: 'abandon',
               target: current,
@@ -943,7 +980,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         {!creation.completedAt && !termination?.requestedAt ? (
           <Button
             variant="danger"
-            disabled={!canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
+            disabled={connection !== 'connected' || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
             onClick={() => setConfirm({
               type: 'abandon',
               target: current,

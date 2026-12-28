@@ -1,6 +1,6 @@
 {
   "name": "@wujiaming88/dsh-creator-studio",
-  "version": "0.27.5",
+  "version": "0.27.6",
   "description": "DSH 会话式创作入口「雕龙阁」：统一创作界面与工作位置选择器，本地与远端各自保留独立数据、草稿与错误边界；侧栏「远端」配置页自动发现标准 SSH 配置或手动添加主机，显式连接、初始化、更新与部署。Bot 直聊在同一原生会话完成任务书确认、执行、交付与继续修改。",
   "private": true,
   "type": "module",

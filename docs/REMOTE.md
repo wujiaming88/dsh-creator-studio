@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.5）
+# 远端工作位置与配置（v0.27.6）
 
 ## 一个外壳、一个工作位置
 
@@ -53,6 +53,12 @@
 - 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
 - 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
 
+### 大快照与 follow 窗口（v0.27.6）
+
+- `session/follow` 只取最近 `maxMessages:15` 与 `turnWindow:{minMessages:5,minTurns:1}` 的窗口；更早历史由 `readSession` 分页加载。长会话不再把整段历史放进一个 follow 快照。
+- mux 单消息 / `ws` maxPayload 为 16MB，逻辑流队列为 8MB；单个 follow 流超出队列只结束该流并 cancel，不再关闭整个 mux；`ws` 超大帧错误映射为 `LIMIT`（「远端传输超过限额」）。
+- Host 自动重连时向浏览器发送 `reconnecting`，只有重连不可用 / 放弃时才发送终止 `disconnected`；浏览器单独维护连接状态与连接错误，后台轮询的瞬时传输错误不会留下持久错误，恢复后自动刷新。
+- 远端运行时保持 `0.27.4`；以上使用 DSH 已有 follow 窗口能力，无需远端升级。
 ### 实时观察与自动重连（v0.27.5）
 
 - 远端 DSH 网关的 mux 心跳默认每 2 秒一次，连续 2 次未收到 pong 会终止 mux；本地 Host 卡顿数秒可能触发。远端任务、Native Session 与费用不因观察断开而停止。

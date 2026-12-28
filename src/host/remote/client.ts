@@ -3,6 +3,16 @@ import WebSocket from 'ws';
 import { REMOTE_PROTOCOL_VERSION, REMOTE_RUNTIME_VERSION, REMOTE_RUNTIME_API, remoteFailure } from '../../shared/remote';
 import type { RemoteCapabilities, RemoteCommand, RemoteDeploymentPackage, RemoteDeploymentInfo, RemoteDeploymentResult, RemoteInteraction, RemoteEventFrame, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot } from '../../shared/remote';
 
+// The follow opening snapshot must stay bounded: a long session's full history
+// can exceed the local transport / SSE frame budget. Older history is loaded
+// through paginated `session/events` (readSession) instead.
+export const REMOTE_FOLLOW_MAX_MESSAGES = 15;
+export const REMOTE_FOLLOW_TURN_WINDOW = { minMessages: 5, minTurns: 1 } as const;
+// Transport ceiling for one mux message. Stream queues and the browser SSE
+// writer keep their own smaller bounds; a single huge follow snapshot must not
+// terminate the whole mux.
+export const DEFAULT_MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
+
 export interface NativeFollowFrame { type: string; [key: string]: unknown; }
 export type RemoteEvent = RemoteEventFrame;
 export type RemoteAnswerOutcome = {kind:'next'} | {kind:'result'; value?:unknown} | {kind:'rejected'; error:{name:string; message:string; code?:string}};
@@ -51,7 +61,7 @@ export class RemoteDshClient {
   private readyResolve?: () => void; private readyReject?: (error:Error) => void;
   constructor(private readonly options: RemoteDshClientOptions) {
     this.base = validateRemoteUrl(options.url); this.fetcher = options.fetch ?? globalThis.fetch; this.timeout = options.timeoutMs ?? 15000;
-    for(const value of [this.timeout,options.maxResponseBytes ?? 32*1024*1024,options.maxMessageBytes ?? 4*1024*1024,options.maxQueueMessages ?? 256,options.maxQueueBytes ?? 8*1024*1024]) if(!Number.isSafeInteger(value) || value<1) throw new RemoteClientError('LIMIT');
+    for(const value of [this.timeout,options.maxResponseBytes ?? 32*1024*1024,options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES,options.maxQueueMessages ?? 256,options.maxQueueBytes ?? 8*1024*1024]) if(!Number.isSafeInteger(value) || value<1) throw new RemoteClientError('LIMIT');
   }
   get generation(): number { return this.epoch; }
   async freshCapabilities():Promise<RemoteCapabilities> {
@@ -78,9 +88,9 @@ export class RemoteDshClient {
       this.cookie=response.headers.getSetCookie().map(value=>value.split(';',1)[0]).join('; ');
       if(!this.cookie || /[\r\n]/.test(this.cookie)) throw new RemoteClientError('AUTH_REQUIRED');
       const url=new URL('/api/remote.mux',this.base); url.protocol=this.base.protocol==='https:'?'wss:':'ws:';
-      const socket=(this.options.socketFactory ?? ((url,options)=>new WebSocket(url,options)))(url.href,{headers:{Cookie:this.cookie},followRedirects:false,handshakeTimeout:this.timeout,maxPayload:this.options.maxMessageBytes ?? 4*1024*1024,perMessageDeflate:false});
+      const socket=(this.options.socketFactory ?? ((url,options)=>new WebSocket(url,options)))(url.href,{headers:{Cookie:this.cookie},followRedirects:false,handshakeTimeout:this.timeout,maxPayload:this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES,perMessageDeflate:false});
       this.socket=socket;
-      socket.on('error',()=>{ if(this.epoch===epoch) this.invalidate(new RemoteClientError('DISCONNECTED')); });
+      socket.on('error',(error:Error & {code?:string})=>{ if(this.epoch===epoch) this.invalidate(new RemoteClientError(error?.code==='WS_ERR_UNSUPPORTED_MESSAGE_LENGTH'||/Max payload size exceeded/i.test(error?.message||'')?'LIMIT':'DISCONNECTED')); });
       socket.on('close',()=>{ if(this.epoch===epoch) this.invalidate(new RemoteClientError('DISCONNECTED')); });
       socket.on('message',(data,binary)=>{ if(this.epoch===epoch) this.receive(data.toString(),binary); });
       await this.waitForOpen(socket,lifetime.signal); this.assertEpoch(epoch);
@@ -148,7 +158,7 @@ export class RemoteDshClient {
     if(value.type!=='server-response' || value.rpcId!==rpcId || !value.result?.ok) throw new RemoteClientError('REMOTE_ERROR'); return value.result.value;
   }
   async *follow(sessionId:string,signal?:AbortSignal):AsyncIterable<NativeFollowFrame> {
-    this.requireConnection(); if(signal?.aborted) return; const id=this.openStream('session/follow',{args:{request:{address:{kind:'session',sessionId},assistantStream:true}}});
+    this.requireConnection(); if(signal?.aborted) return; const id=this.openStream('session/follow',{args:{request:{address:{kind:'session',sessionId},assistantStream:true,maxMessages:REMOTE_FOLLOW_MAX_MESSAGES,turnWindow:REMOTE_FOLLOW_TURN_WINDOW}}});
     const stream=this.streams.get(id)!; const stop=()=>stream.inbox.end(); signal?.addEventListener('abort',stop,{once:true});
     try { for await(const value of stream.inbox) yield value as NativeFollowFrame; } finally {signal?.removeEventListener('abort',stop);this.cancelStream(id);}
   }
@@ -178,12 +188,12 @@ export class RemoteDshClient {
     try {this.send({type:'open',streamId:id,endpoint,payload});} catch(error) {this.streams.delete(id);throw error;} return id;
   }
   private send(frame:unknown):void {
-    const text=JSON.stringify(frame); if(Buffer.byteLength(text)>(this.options.maxMessageBytes ?? 4*1024*1024) || (this.socket?.bufferedAmount ?? 0)>(this.options.maxQueueBytes ?? 8*1024*1024)) throw new RemoteClientError('LIMIT');
+    const text=JSON.stringify(frame); if(Buffer.byteLength(text)>(this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES) || (this.socket?.bufferedAmount ?? 0)>(this.options.maxQueueBytes ?? 8*1024*1024)) throw new RemoteClientError('LIMIT');
     if(this.socket?.readyState!==WebSocket.OPEN) throw new RemoteClientError('DISCONNECTED'); this.socket.send(text);
   }
   private receive(text:string,binary:boolean):void {
     try {
-      if(binary || Buffer.byteLength(text)>(this.options.maxMessageBytes ?? 4*1024*1024)) throw new RemoteClientError('LIMIT');
+      if(binary || Buffer.byteLength(text)>(this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES)) throw new RemoteClientError('LIMIT');
       const frame=JSON.parse(text) as {type:string;streamId:string;value?:unknown}; if(!frame || typeof frame.streamId!=='string' || !['item','end','error'].includes(frame.type)) throw new RemoteClientError('INVALID_RESPONSE');
       const stream=this.streams.get(frame.streamId); if(!stream) return;
       if(frame.type==='item') { if(stream.consume) stream.consume(frame.value); else if(!stream.inbox.push(frame.value)){this.streams.delete(frame.streamId);this.send({type:'cancel',streamId:frame.streamId});} }

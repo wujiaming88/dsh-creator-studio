@@ -166,6 +166,8 @@
         eraser: ["M4 15 14 5l5 5L9 20H4z", "M8 11l5 5", "M10 20h10"],
         close: ["M6 6l12 12", "M18 6 6 18"],
         play: ["M8 5l11 7-11 7z"],
+        stop: ["M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"],
+        queue: ["M4 7h16", "M4 12h16", "M4 17h10"],
         shield: ["M12 3l8 3v6c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6l8-3z", "M8.5 12l2.3 2.3 4.7-4.7"],
         image: ["M4 5h16v14H4z", "M4 16l5-5 4 4 3-3 4 4", "M8.2 9.2h.1"],
         video: ["M4 6h12v12H4z", "M16 10l4-2v8l-4-2"],
@@ -4528,9 +4530,10 @@
           className,
           type = "button",
           disabled = false,
+          badge,
           ...rest
         }) {
-          return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
             "button",
             {
               type,
@@ -4539,7 +4542,10 @@
               title: title ?? label,
               disabled,
               ...rest,
-              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: icon, size: iconSize })
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: icon, size: iconSize }),
+                badge !== void 0 && badge !== null && badge !== "" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-iconButtonBadge", "aria-hidden": "true", children: badge }) : null
+              ]
             }
           );
         }
@@ -6309,7 +6315,7 @@
             creation.id
           )) }) });
         }
-        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, stageForCreation, archiveBlocked }) {
+        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked }) {
           const roles = snapshot.roles;
           const skills = snapshot.skills ?? [];
           const creations = snapshot.creations;
@@ -6401,6 +6407,10 @@
           const baseLocked = busy || working || uploading;
           const composerLocked = baseLocked || Boolean(composerDisabled);
           const canSend = Boolean(idea.trim()) && !composerLocked;
+          const hasComposerDraft = Boolean(idea.trim() || draftAttachments.length || botError);
+          const canStop = typeof onStop === "function" && Boolean(stopVisible);
+          const primaryStop = canStop && !hasComposerDraft && !working;
+          const secondaryStop = canStop && !primaryStop;
           const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
           const conversationLocked = Boolean(activeConversation?.sessionId) || Boolean(specLocked);
           function conversationActiveWork(conversation) {
@@ -6951,7 +6961,30 @@
                             title: "\u6E05\u7A7A\u6D88\u606F\u548C\u9644\u4EF6"
                           }
                         ) : null,
-                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        secondaryStop ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                          IconButton,
+                          {
+                            icon: "stop",
+                            iconSize: 16,
+                            label: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21",
+                            title: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21",
+                            className: "cs-composerStop",
+                            disabled: Boolean(stopDisabled),
+                            onClick: onStop
+                          }
+                        ) : null,
+                        primaryStop ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                          IconButton,
+                          {
+                            icon: "stop",
+                            iconSize: 18,
+                            label: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21",
+                            title: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21",
+                            className: "cs-composerStop cs-composerStop--primary",
+                            disabled: Boolean(stopDisabled),
+                            onClick: onStop
+                          }
+                        ) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                           Button,
                           {
                             type: "submit",
@@ -11442,6 +11475,14 @@
       .cs-shell .cs-chatComposer .cs-draftSave { min-height: 36px; padding: 0 10px; }
       .cs-shell .cs-chatComposer .cs-draftSave.cs-iconAction { width: 36px; padding: 0; }
       .cs-shell .cs-chatComposer .cs-composerSend { min-height: 40px; padding: 0 18px; }
+      .cs-shell .cs-iconButton { position: relative; }
+      .cs-shell .cs-iconButtonBadge { position: absolute; top: -5px; right: -5px; display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--cs-brand); color: var(--cs-on-brand); font-size: 10px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--cs-surface); pointer-events: none; }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop, .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon { width: 36px; height: 36px; flex: 0 0 36px; padding: 0; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 34%, var(--cs-border)); background: var(--cs-brand-soft); color: var(--cs-brand); }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop > svg { fill: currentColor; stroke: none; }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop--primary { width: 40px; height: 40px; flex-basis: 40px; border-color: transparent; background: var(--cs-brand); color: var(--cs-on-brand); box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--cs-brand) 74%, transparent); }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop--primary:hover:not(:disabled) { border-color: #1d3829; background: #1d3829; color: var(--cs-on-brand); box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--cs-brand) 82%, transparent); }
+      .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:disabled { opacity: .4; cursor: not-allowed; }
       .cs-shell .cs-waitingStrip { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 10px; }
 
       /* Workbench sheet \u2014 hidden until asked for; never shrinks the conversation column */
@@ -33408,8 +33449,13 @@
       var RemoteChatWindow = class {
         records = [];
         running = null;
+        queueCount = 0;
         hasMore = false;
         error = "";
+        applyState(value) {
+          if (!value || typeof value !== "object") return;
+          if (Array.isArray(value.queue)) this.queueCount = value.queue.length;
+        }
         apply(frame) {
           if (frame.type === "snapshot") {
             this.error = "";
@@ -33421,9 +33467,13 @@
             this.hasMore = !!frame.hasMore || Array.isArray(frame.records) && frame.records.length > 500;
             const running = frame.running ?? frame.state?.running;
             if (typeof running === "boolean") this.running = running;
+            this.applyState(frame);
+            this.applyState(frame.state);
           } else if (frame.type === "event") this.merge([frame.event ? frame : { type: "event", event: frame }]);
           else if (frame.type === "state" || frame.type === "session") {
             if (typeof frame.running === "boolean") this.running = frame.running;
+            this.applyState(frame);
+            this.applyState(frame.state);
           }
         }
         merge(records) {
@@ -33698,6 +33748,7 @@
         const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useMemo: useMemo8, useSyncExternalStore: useSyncExternalStore2 } = React31;
         const {
           Button,
+          IconButton,
           Field,
           TextInput,
           Select,
@@ -34017,6 +34068,7 @@
             api.sessionState(sessionId).then((state) => {
               if (!valid) return;
               win.running = typeof state?.running === "boolean" ? state.running : null;
+              if (Array.isArray(state?.queue)) win.queueCount = state.queue.length;
               update();
             }).catch((failure2) => {
               if (!valid || isTransportError(failure2)) return;
@@ -34062,9 +34114,10 @@
                 ]);
                 if (!valid || currentRef.current !== target) return;
                 applySnapshot(fresh);
-                if (state && typeof state.running === "boolean") {
+                if (state) {
                   const win = chatWindowRef.current;
-                  win.running = state.running;
+                  if (typeof state.running === "boolean") win.running = state.running;
+                  if (Array.isArray(state.queue)) win.queueCount = state.queue.length;
                   setChatRevision((value) => value + 1);
                 }
               } catch (failure2) {
@@ -34593,48 +34646,49 @@
             composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\u3002" }, "termination"));
           }
           const composerNotices = composerNoticeList.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-composerNotices", children: composerNoticeList }) : null;
-          const showStop = Boolean(conversation?.sessionId || draft.operation?.action === "conversation.chat");
-          const composerActions = showStop || creation && !creation.completedAt && !termination?.requestedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteComposerActions", children: [
-            showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              Button,
+          const running = chatWindow.running === true;
+          const pendingChat = draft.operation?.action === "conversation.chat";
+          const showStop = running || pendingChat;
+          const showAbandon = !creation && Boolean(conversation?.sessionId || pendingChat);
+          const queueCount = chatWindow.queueCount;
+          const showQueueClear = queueCount > 0 || pendingChat;
+          const stopDisabled = connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.cancel", draftKey));
+          const queueDisabled = connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.queue.clear", draftKey));
+          const composerActions = showQueueClear || showAbandon ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteComposerActions", children: [
+            showQueueClear ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              IconButton,
               {
-                size: "sm",
-                variant: "quiet",
-                disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.cancel", draftKey)),
-                onClick: () => {
-                  void stopCurrentTurn();
-                },
-                children: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21"
-              }
-            ) : null,
-            showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              Button,
-              {
-                size: "sm",
-                variant: "quiet",
-                disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.queue.clear", draftKey)),
+                icon: "queue",
+                iconSize: 16,
+                label: queueCount > 0 ? `\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217\uFF08${queueCount} \u6761\uFF09` : "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217",
+                title: queueCount > 0 ? `${queueCount} \u6761\u5F85\u53D1\u9001\uFF1B\u70B9\u51FB\u6E05\u7A7A` : "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217",
+                className: "cs-composerQueue",
+                badge: queueCount > 0 ? queueCount > 99 ? "99+" : queueCount : void 0,
+                disabled: queueDisabled,
                 onClick: () => setConfirm({
                   type: "queue",
                   target: current,
                   title: "\u6E05\u7A7A\u8FDC\u7AEF\u5F85\u53D1\u9001\u961F\u5217\uFF1F",
                   message: "\u4EC5\u79FB\u9664\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\uFF0C\u4E0D\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u6216\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u3002"
-                }),
-                children: "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217"
+                })
               }
             ) : null,
-            !creation && showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              Button,
+            showAbandon ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              IconButton,
               {
-                size: "sm",
-                variant: "danger",
+                icon: "trash",
+                iconSize: 16,
+                label: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C",
+                title: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C",
+                tone: "danger",
+                className: "cs-composerAbandon",
                 disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
                 onClick: () => setConfirm({
                   type: "abandon",
                   target: current,
                   title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
                   message: "\u5148\u8BFB\u53D6\u8FDC\u7AEF\u786E\u8BA4\u7684\u521B\u4F5C\u76EE\u6807\uFF0C\u518D\u505C\u6B62\u5E76\u5904\u7F6E\u961F\u5217\u3002\u539F\u6D88\u606F\u7ED3\u679C\u672A\u77E5\u4F1A\u4FDD\u7559\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u6216\u5220\u9664\u539F\u64CD\u4F5C\u3002"
-                }),
-                children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C"
+                })
               }
             ) : null
           ] }) : null;
@@ -34730,6 +34784,11 @@
                 extraContext: presetNode,
                 composerNotices,
                 extraComposerActions: composerActions,
+                onStop: showStop ? () => {
+                  void stopCurrentTurn();
+                } : null,
+                stopVisible: showStop,
+                stopDisabled,
                 taskExtras,
                 draftController,
                 composerDisabled,
@@ -34743,8 +34802,8 @@
                   const term = record3 ? snapshot?.terminations?.[record3.id] : void 0;
                   if (term?.abandonedAt) return false;
                   const activeWork = Boolean(record3 && (record3.brief || record3.executedAt) && !record3.completedAt);
-                  const running = targetConversation.id === current && chatWindow.running === true;
-                  return activeWork || running;
+                  const running2 = targetConversation.id === current && chatWindow.running === true;
+                  return activeWork || running2;
                 }
               }
             ),
@@ -34761,7 +34820,17 @@
                 onConfirm: async () => {
                   let ok = false;
                   if (confirm.type === "queue") {
-                    ok = await perform(async () => Boolean(await submitAction("session.queue.clear", {}, confirm.target || currentRef.current)));
+                    ok = await perform(async () => {
+                      const cleared = Boolean(await submitAction("session.queue.clear", {}, confirm.target || currentRef.current));
+                      if (cleared) {
+                        const win = chatWindowRef.current;
+                        if (win) {
+                          win.queueCount = 0;
+                          setChatRevision((value) => value + 1);
+                        }
+                      }
+                      return cleared;
+                    });
                   } else if (confirm.type === "abandon") {
                     ok = await abandonCurrent();
                   }

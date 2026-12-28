@@ -401,6 +401,7 @@ describe('remote creation reuses the shared workspace', () => {
       }
       return { receipt: { operationId: command.operationId, action: command.action, status: 'committed' }, snapshot: structuredClone(f.snapshot) };
     });
+    (f.api.sessionState as any).mockResolvedValue({ running: true, queue: [{ id: 'queued-1' }] });
     await page(f);
     fireEvent.click(screen.getByRole('button', { name: '停止当前轮次' }));
     await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({
@@ -408,13 +409,13 @@ describe('remote creation reuses the shared workspace', () => {
     })));
     const afterStop = (f.api.action as any).mock.calls.length;
 
-    fireEvent.click(screen.getByRole('button', { name: '清空待发送队列' }));
+    fireEvent.click(screen.getByRole('button', { name: '清空待发送队列（1 条）' }));
     const queueDialog = await screen.findByRole('dialog', { name: '清空远端待发送队列？' });
     expect(within(queueDialog).getByText('仅移除尚未处理的输入，不停止当前轮次或第三方后台任务。')).toBeTruthy();
     fireEvent.click(within(queueDialog).getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('dialog', { name: '清空远端待发送队列？' })).toBeNull();
     expect((f.api.action as any).mock.calls.length).toBe(afterStop);
-    fireEvent.click(screen.getByRole('button', { name: '清空待发送队列' }));
+    fireEvent.click(screen.getByRole('button', { name: '清空待发送队列（1 条）' }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: '清空远端待发送队列？' })).getByRole('button', { name: '确认' }));
     await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({
       action: 'session.queue.clear', conversationId: 'same-id', payload: {},
@@ -440,6 +441,87 @@ describe('remote creation reuses the shared workspace', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '放弃本次远端创作？' })).toBeNull());
     expect(screen.queryByText('已完成')).toBeNull();
     expect((await screen.findAllByText('已放弃')).length).toBeGreaterThan(0);
+  });
+
+  it('hides stop and queue actions while the remote session is idle', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
+    (f.api.sessionState as any).mockResolvedValue({ running: false, queue: [] });
+    await page(f);
+    await waitFor(() => expect(f.api.sessionState).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: '停止当前轮次' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^清空待发送队列/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '发送' })).toBeTruthy();
+  });
+
+  it('turns the primary composer action into Stop while running with an empty draft', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
+    (f.api.sessionState as any).mockResolvedValue({ running: true, queue: [] });
+    await page(f);
+    const stop = await screen.findByRole('button', { name: '停止当前轮次' });
+    expect(stop.className).toContain('cs-composerStop--primary');
+    expect(screen.queryByRole('button', { name: '发送' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^清空待发送队列/ })).toBeNull();
+    fireEvent.click(stop);
+    await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'session.cancel', conversationId: 'same-id', expectedRevision: 1, payload: {},
+    })));
+  });
+
+  it('keeps a compact Stop icon beside Send while running with a draft', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
+    (f.api.sessionState as any).mockResolvedValue({ running: true, queue: [] });
+    await page(f);
+    fireEvent.change(screen.getByLabelText('给 Bot 发消息'), { target: { value: '继续补充' } });
+    const stop = await screen.findByRole('button', { name: '停止当前轮次' });
+    expect(stop.className).toContain('cs-composerStop');
+    expect(stop.className).not.toContain('cs-composerStop--primary');
+    expect(screen.getByRole('button', { name: '发送' })).toBeTruthy();
+    fireEvent.click(stop);
+    await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({ action: 'session.cancel' })));
+  });
+
+  it('shows a queued-count entry only when the session has queued input and clears it after confirmation', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
+    (f.api.sessionState as any).mockResolvedValue({ running: false, queue: [{ id: 'queued-1' }, { id: 'queued-2' }] });
+    await page(f);
+    const queue = await screen.findByRole('button', { name: '清空待发送队列（2 条）' });
+    expect(queue.className).toContain('cs-composerQueue');
+    expect(within(queue).getByText('2')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '停止当前轮次' })).toBeNull();
+    fireEvent.click(queue);
+    const dialog = await screen.findByRole('dialog', { name: '清空远端待发送队列？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认' }));
+    await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'session.queue.clear', conversationId: 'same-id', payload: {},
+    })));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^清空待发送队列/ })).toBeNull());
+  });
+
+  it('tracks running and queue state from follow frames and hides the entries when the turn ends', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
+    (f.api.sessionState as any).mockResolvedValue({ running: false, queue: [] });
+    await page(f);
+    expect(screen.queryByRole('button', { name: '停止当前轮次' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^清空待发送队列/ })).toBeNull();
+    f.frame({ type: 'snapshot', records: [], running: true, queue: [{ id: 'queued-1' }] });
+    expect(await screen.findByRole('button', { name: '停止当前轮次' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '清空待发送队列（1 条）' })).toBeTruthy();
+    f.frame({ type: 'state', running: true, queue: [{ id: 'queued-1' }, { id: 'queued-2' }] });
+    expect(await screen.findByRole('button', { name: '清空待发送队列（2 条）' })).toBeTruthy();
+    f.frame({ type: 'snapshot', records: [], running: false, queue: [] });
+    await waitFor(() => expect(screen.queryByRole('button', { name: '停止当前轮次' })).toBeNull());
+    expect(screen.queryByRole('button', { name: /^清空待发送队列/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '发送' })).toBeTruthy();
   });
 
   it('recovers an unknown abandonment by querying the original operation and reading terminal authority', async () => {

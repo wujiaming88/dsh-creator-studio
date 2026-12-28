@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.7）
+# 远端工作位置与配置（v0.27.8）
 
 ## 一个外壳、一个工作位置
 
@@ -52,6 +52,15 @@
 - 远端运行时的 `activeWork` 不再把没有 Native Agent 的冷历史绑定判为 `null`；仅运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务会触发延期或未知。
 - 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
 - 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
+
+### Composer 会话状态与操作入口（v0.27.8）
+
+- **状态来源**：远端创作页从 `sessionState`（初始读取 + 2 秒轮询）与 `/session/follow` 的 `snapshot` / `state` 帧读取 `running` 与 `queue`。`RemoteChatWindow` 维护 `queueCount`；清空队列成功后立即归零，停止后等待远端权威状态收起。
+- **停止按状态出现**：只有远端轮次运行中（`running === true`）或存在待核对的 `conversation.chat` 提交时才显示停止；空闲时隐藏。
+- **清空队列按状态出现**：只有权威 `queue` 非空（或存在待核对 chat 提交）时才显示；空闲且队列为空时隐藏。点击仍弹出既有确认框，说明只移除未处理输入、不停止当前轮次。
+- **对齐 DSH 原生 composer**：运行中且草稿为空时，主操作变为 40px 圆形实心停止按钮（方形图标，替换发送）；运行中已有草稿时，停止作为紧凑圆形图标留在发送旁；队列非空时显示带数量徽标的队列圆形图标；无创建记录时的放弃恢复入口用 danger 图标。长文字按钮不再常驻 composer。
+- **真实远端只读核对**：`devbox_sg` / `remote-primary`（v0.27.4）当前会话 `running:false, active:true, queue:0, pendingInput:0`；该空闲场景下新逻辑隐藏停止与清空队列。未发送业务动作、未重启 / 升级远端。详见 [TESTING.md](TESTING.md) 的 v0.27.8 段。
+- 远端运行时保持 `0.27.4`；插件版本 `0.27.8`。
 
 ### 自动连接与不断连观察（v0.27.7）
 

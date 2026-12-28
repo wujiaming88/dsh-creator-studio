@@ -11,6 +11,8 @@
 - **版本**：插件版本提升到 `0.27.12`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图；真实远端只读测量的是会话历史读取与 Host 校验路径，未在真实桌面窗口测帧耗时；只读校验信任 Host 最近确认的 Studio 快照（远端会话删除 / 终止在下一次 snapshot / action 刷新后生效）；聊天窗口缓存仍在内存，整页刷新或 Host 重启后需重新读取首屏 5 条消息（仍不误报空会话）。
 
+v0.27.12 已通过 PR [#105](https://github.com/wujiaming88/dsh-creator-studio/pull/105) 合入 main（merge `92671842b6234d2a0afcf0bef7b7d668b9a38ec4`），annotated tag `v0.27.12`；官方 tarball SHA-256 `2a80ff434a1a030274b4583f507d9a06e8ca1153627f9e61e01fad71578caf17`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.12`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `1fc7793d…` / `5ac022de…` / `bd686ab8…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.11：远端切换页面不再误报空会话
 
 - **问题**：远端创作页的聊天窗口原本保存在页面本地状态；切换侧栏页面会卸载再挂载页面，窗口被重置。初始历史（follow / `readSession`）尚未返回时，`sessionState` 先返回 `running:false`，页面就误判为空会话，弹出「这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。」。

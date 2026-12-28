@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.27.5）
+# 雕龙阁 · 页面验收记录（v0.27.6）
 
+> **v0.27.6**：根治超大 follow 快照断开远端观察；新增远端观察重连提示态（info「远端观察暂时中断，正在自动重新连接…」、断开后 warning +「重新连接」按钮，重连期间 composer / 停止 / 队列操作禁用），复用既有 Notice / Button，无新增 token / 样式。本版未在真实 DSH 窗口重载，未截新图；当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。重连提示态由 jsdom 测试覆盖；真实远端 follow 稳定性证据见 [TESTING.md](TESTING.md) 的 v0.27.6 段。
+>
 > **v0.27.5**：修复远端实时观察自动重连与断流恢复（`/events`、`/session/follow` 3 秒宽限期、恢复清除错误、「重新读取」触发重连）；无可见布局 / 文案变化，当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。本版未在真实 DSH 窗口重载，未截新图；真实远端自动重连证据见 [TESTING.md](TESTING.md) 的 v0.27.5 段。
 >
 > **v0.27.4**：修复冷历史会话阻塞远端升级（运行时能力判定与本地升级预检 / 停服前复查），无可见 UI 改动；当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。

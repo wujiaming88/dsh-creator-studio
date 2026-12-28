@@ -1,5 +1,14 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.6：根治远端观察因超大 follow 快照断开
+
+- **真正的根因**：不是网络，也不是本次 Host 卡顿。真实探针在连接后立即捕获到本地 `ws` 错误 `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH Max payload size exceeded`：`session/follow` 未带 `maxMessages`，会返回整段会话历史；真实会话 JSONL 解压 7.29MB，follow 快照约 7.3MB，超过本地 `ws` maxPayload 4MB，于是整个 mux 被关闭。旧版把 ws error 一律映射成「远端连接已断开」，自动重连又再次请求同一超大快照，形成断流循环。
+- **协议级窗口**：follow 请求现在带 `maxMessages: 15` 与 `turnWindow: { minMessages: 5, minTurns: 1 }`，只取最近窗口；更早历史仍由 `readSession` 分页加载。同一真实会话下 follow 快照从约 7.3MB 降到约 1MB 量级（实测 0.97–1.23MB）。
+- **传输与流级隔离**：mux 单消息上限提升到 16MB，逻辑流队列保持 8MB；单个 follow 流超出队列只会结束该流，不再杀死整个 mux；ws 超大帧错误映射为 `LIMIT`（「远端传输超过限额」），不再伪装成普通断线。
+- **连接状态**：Host 自动重连时向浏览器发送 `reconnecting` 帧而不是 `disconnected`；浏览器单独维护 connection / connectionError，2 秒轮询与后台状态读取的瞬时传输错误不再写入持久页面错误；重连期间显示「远端观察暂时中断，正在自动重新连接…」并禁用发送 / 停止，恢复后自动清除并刷新快照。
+- **真实远端验证**：在 `devbox_sg` / `remote-primary`（v0.27.4）上使用同一 7.29MB 会话：follow 快照约 974KB，持续 60 秒事件流 / follow 稳定，无 ws 超限、无重连。远端运行时保持 0.27.4，无需升级。
+- **版本**：插件版本提升到 `0.27.6`；远端运行时保持 `0.27.4`。
+- **边界**：未在真实 DSH 窗口重载 / 截图（新增重连提示态由 jsdom 测试覆盖；用户正在使用桌面窗口）；远端运行时版本保持 `0.27.4`。
 ## v0.27.5：远端实时观察自动重连
 
 - **为什么经常提示**：远端 DSH 网关的 mux 心跳每 2 秒一次，连续 2 次未收到 pong 就会断开；本地 DSH Host 在重负载 / 大上下文下可能卡顿数秒（DSH Inspector 在 15:15:21–26 记录到约 5.1 秒的 Host stall 捕获），插件来不及回 pong，远端便断开 mux。远端任务本身不因此停止，但旧版观察流不会自动恢复，所以提示会一直留着。
@@ -224,16 +233,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.5 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.4 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.6 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.5 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.5 无可见 UI 改动，视觉证据沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）；v0.27.5 的观察自动重连已在真实 `devbox_sg` 的 `remote-primary` 上验证，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.6 新增重连提示态，视觉沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）；本版未在真实 DSH 窗口重载截图，真实远端 follow 窗口修复已在 `devbox_sg` 的 `remote-primary` 上验证，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.5 的远端观察自动重连、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.5 完整指南：远端观察自动重连、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.6 的远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.6 完整指南：远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.5 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.6 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

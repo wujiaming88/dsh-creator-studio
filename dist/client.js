@@ -13034,1563 +13034,6 @@
         }
       };
 
-      // src/client/remote/session-store.ts
-      function sessionErrorText(failure2) {
-        const code = typeof failure2?.code === "string" ? failure2.code : "";
-        const message = typeof failure2?.message === "string" ? failure2.message : "";
-        if (code === "NO_ADAPTER" || /no adapter registered for provider/i.test(message)) {
-          const provider = message.match(/provider\s+["\']?([^"\'\s]+)["\']?/i)?.[1] || "";
-          return `\u8FDC\u7AEF DSH \u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1${provider ? `\u300C${provider}\u300D` : ""}\uFF0C\u65E0\u6CD5\u8C03\u7528\u8BE5\u6A21\u578B\u3002\u8BF7\u5148\u5728\u8FDC\u7AEF DSH \u914D\u7F6E\u6A21\u578B\u4E0E\u51ED\u636E\uFF1B\u6216\u65B0\u5EFA\u5BF9\u8BDD\uFF0C\u5E76\u5728\u53D1\u9001\u524D\u9009\u62E9\u8FDC\u7AEF\u53EF\u7528\u7684\u6A21\u578B\u3002`;
-        }
-        if (code === "AUTH_MISSING" || code === "AUTH_FAILED" || /api key|credential|unauthorized|authentication/i.test(message)) {
-          return `\u8FDC\u7AEF\u6A21\u578B\u670D\u52A1\u9274\u6743\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8FDC\u7AEF DSH \u7684\u6A21\u578B\u51ED\u636E\u3002${message ? `\uFF08${message}\uFF09` : ""}`;
-        }
-        return `\u8FDC\u7AEF\u6A21\u578B\u8C03\u7528\u5931\u8D25\uFF1A${message || "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002"}`;
-      }
-      function isRemoteTerminationAction(action) {
-        return ["session.cancel", "session.queue.clear", "creation.abandon"].includes(action);
-      }
-      function remoteOperationMemoryKey(action, conversationId) {
-        return isRemoteTerminationAction(action) ? `@termination:${conversationId}:${action}` : conversationId;
-      }
-      function isRemoteLifecycleAction(action) {
-        return ["conversation.archive", "conversation.delete", "conversation.restore", "conversation.rename"].includes(action);
-      }
-      var RemoteSessionStore = class {
-        constructor(api) {
-          this.api = api;
-        }
-        api;
-        drafts = /* @__PURE__ */ new Map();
-        listeners = /* @__PURE__ */ new Set();
-        revision = 0;
-        snapshot = null;
-        subscribe = (listener) => {
-          this.listeners.add(listener);
-          return () => {
-            this.listeners.delete(listener);
-          };
-        };
-        version = () => this.revision;
-        emit() {
-          this.revision++;
-          for (const listener of this.listeners) listener();
-        }
-        draft(id) {
-          let value = this.drafts.get(id);
-          if (!value) {
-            value = { text: "", attachments: [], busy: false, error: "" };
-            this.drafts.set(id, value);
-          }
-          return value;
-        }
-        pending() {
-          return [...this.drafts.entries()].filter(([, draft]) => !!draft.operation);
-        }
-        pendingLocked(id) {
-          const value = this.draft(id);
-          return value.busy || !!value.operation;
-        }
-        /** Composer/Spec locks do not prohibit authorized historical lifecycle actions. */
-        locked(id) {
-          return this.pendingLocked(id) || !!this.draft(id).terminated;
-        }
-        operationKey(action, target) {
-          return isRemoteLifecycleAction(action) && this.draft(target).terminated ? `@lifecycle:${target}:${action}` : remoteOperationMemoryKey(action, target);
-        }
-        actionLocked(action, target) {
-          const key = this.operationKey(action, target);
-          return isRemoteLifecycleAction(action) ? this.pendingLocked(key) : this.locked(key);
-        }
-        edit(id, text) {
-          if (!this.locked(id)) {
-            this.draft(id).text = text;
-            this.emit();
-          }
-        }
-        replace(snapshot) {
-          if (this.snapshot && this.snapshot.deploymentId !== snapshot.deploymentId) throw new Error("\u8FDC\u7AEF\u90E8\u7F72\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF1B\u539F\u5BF9\u8BDD\u548C\u8349\u7A3F\u4E0D\u4F1A\u8FC1\u79FB\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u4E3B\u673A\u3002");
-          if (this.snapshot && Object.entries(this.snapshot.revisions).some(([key, revision]) => snapshot.revisions[key] !== void 0 && snapshot.revisions[key] < revision)) return;
-          for (const attachment of snapshot.data.pendingAttachments) {
-            if (!attachment.conversationId) continue;
-            const draft = this.draft(attachment.conversationId);
-            if (!draft.attachments.includes(attachment.id)) draft.attachments.push(attachment.id);
-          }
-          this.snapshot = structuredClone(snapshot);
-          this.emit();
-        }
-        async submit(command) {
-          const target = command.conversationId || command.creationId || command.operationId;
-          const id = this.operationKey(command.action, target);
-          const draft = this.draft(id);
-          if (draft.busy || draft.operation || draft.terminated) throw new Error("\u539F\u64CD\u4F5C\u5C1A\u5F85\u6838\u5BF9\uFF0C\u4E0D\u80FD\u7528\u65B0 ID \u91CD\u53D1\u3002");
-          draft.operation = structuredClone(command);
-          draft.busy = true;
-          draft.error = "";
-          this.emit();
-          try {
-            const response = await this.api.action(draft.operation);
-            if (response.snapshot) this.replace(response.snapshot);
-            this.settle(id, response.receipt);
-            return response;
-          } catch (error62) {
-            draft.receipt = { operationId: command.operationId, action: command.action, status: "unknown" };
-            draft.error = error62 instanceof Error ? error62.message : "\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5";
-            throw error62;
-          } finally {
-            draft.busy = false;
-            this.emit();
-          }
-        }
-        settle(id, receipt) {
-          const draft = this.draft(id);
-          if (draft.operation?.operationId !== receipt.operationId) return;
-          draft.receipt = receipt;
-          const result = receipt.result;
-          if (receipt.status === "committed" && draft.operation.action === "conversation.chat" && result?.deliveryTerminated === true) {
-            draft.terminated = true;
-            draft.operation = void 0;
-            draft.error = "\u8F93\u5165\u5DF2\u7EC8\u6B62\uFF1B\u662F\u5426\u66FE\u88AB Native \u63A5\u53D7\u4ECD\u672A\u77E5\u3002\u8BF7\u4EE5\u8FDC\u7AEF\u653E\u5F03\u6216\u5220\u9664\u7EC8\u6001\u4E3A\u51C6\uFF0C\u4E0D\u4EE3\u8868\u521B\u4F5C\u5B8C\u6210\u3002";
-          } else if (receipt.status === "committed" || receipt.status === "admitted") {
-            if (draft.operation.action === "conversation.chat") {
-              draft.admitted = true;
-              draft.text = "";
-              draft.attachments = [];
-            }
-            if (draft.operation.action === "attachment.remove") draft.attachments = draft.attachments.filter((id2) => id2 !== draft.operation.payload.attachmentId);
-            if (draft.operation.action === "attachment.clear" || draft.operation.action === "conversation.delete") draft.attachments = [];
-            if (draft.operation.action === "conversation.delete") draft.text = "";
-            draft.operation = void 0;
-            draft.error = receipt.viewUnavailable ? "\u8FDC\u7AEF\u5DF2\u63A5\u53D7\uFF0C\u4F46\u89C6\u56FE\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\uFF0C\u4E0D\u8981\u91CD\u65B0\u6267\u884C\u3002" : "";
-          } else if (receipt.status === "rejected") {
-            draft.operation = void 0;
-            draft.error = receipt.error?.message || "\u8FDC\u7AEF\u786E\u5B9A\u62D2\u7EDD\uFF0C\u53EF\u4FEE\u6539\u540E\u91CD\u65B0\u63D0\u4EA4\u3002";
-          } else {
-            draft.error = "\u7ED3\u679C\u672A\u77E5\u6216\u5C1A\u672A\u63A5\u7EB3\uFF1B\u76EE\u6807\u4E0E\u6B63\u6587\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\u3002";
-          }
-          this.emit();
-        }
-        async recover(id) {
-          const draft = this.draft(id);
-          if (!draft.operation || draft.busy) return;
-          draft.busy = true;
-          this.emit();
-          try {
-            this.settle(id, await this.api.operation(draft.operation.operationId));
-          } finally {
-            draft.busy = false;
-            this.emit();
-          }
-        }
-      };
-      var RemoteChatWindow = class {
-        records = [];
-        running = null;
-        hasMore = false;
-        error = "";
-        apply(frame) {
-          if (frame.type === "snapshot") {
-            this.error = "";
-            const incoming = Array.isArray(frame.records) ? frame.records.slice(-500).map((record3) => record3.type === "event" ? record3 : { type: "event", event: record3 }) : [];
-            const maxExisting = this.records.reduce((max2, record3) => Math.max(max2, record3.event?.seq ?? -1), -1);
-            const cursor = typeof frame.cursor === "number" ? frame.cursor : void 0;
-            if (cursor !== void 0 && cursor < maxExisting) this.merge(incoming);
-            else this.records = incoming;
-            this.hasMore = !!frame.hasMore || Array.isArray(frame.records) && frame.records.length > 500;
-            const running = frame.running ?? frame.state?.running;
-            if (typeof running === "boolean") this.running = running;
-          } else if (frame.type === "event") this.merge([frame.event ? frame : { type: "event", event: frame }]);
-          else if (frame.type === "state" || frame.type === "session") {
-            if (typeof frame.running === "boolean") this.running = frame.running;
-          }
-        }
-        merge(records) {
-          const bySeq = /* @__PURE__ */ new Map();
-          for (const record3 of [...this.records, ...records]) bySeq.set(record3.event?.seq ?? record3.seq ?? JSON.stringify(record3), record3.type === "event" ? record3 : { type: "event", event: record3 });
-          this.records = [...bySeq.values()].sort((a, b) => (a.event?.seq || 0) - (b.event?.seq || 0)).slice(-1e3);
-        }
-        prepend(records, hasMore) {
-          const recent = this.records;
-          this.records = [];
-          this.merge([...records, ...recent]);
-          const oldest = records[0]?.event?.seq ?? records[0]?.seq;
-          if (oldest !== void 0 && this.before !== void 0 && this.before > oldest) {
-            this.records = [];
-            this.merge(records);
-          }
-          this.hasMore = hasMore;
-        }
-        get messages() {
-          return chatMessages(this.records);
-        }
-        get sessionError() {
-          let lastError = null;
-          let lastTurnStart = -1;
-          for (const record3 of this.records) {
-            const event = record3.event;
-            if (!event || typeof event.seq !== "number") continue;
-            if (event.type === "turn/start") lastTurnStart = event.seq;
-            else if (event.type === "turn/end") {
-              const reason = event.data?.reason;
-              if (reason?.kind === "error" || reason?.error || reason?.failure) {
-                lastError = { seq: event.seq, message: sessionErrorText(reason?.error || reason?.failure || {}) };
-              } else {
-                lastError = null;
-              }
-            }
-          }
-          if (lastError && lastTurnStart > lastError.seq) return "";
-          return lastError?.message || "";
-        }
-        get before() {
-          return this.records[0]?.event?.seq;
-        }
-      };
-
-      // src/client/remote/brief-digest.ts
-      async function remoteBriefDigest(brief) {
-        if (!globalThis.crypto?.subtle) throw new Error("\u5F53\u524D\u73AF\u5883\u65E0\u6CD5\u6821\u9A8C\u4EFB\u52A1\u4E66\u6458\u8981\uFF0C\u8BF7\u5728\u53D7\u4FE1\u6D4F\u89C8\u5668\u4E2D\u91CD\u65B0\u6253\u5F00\u3002");
-        const canonical = JSON.stringify([brief.title, brief.content, brief.submittedAt]);
-        const hash2 = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
-        return Array.from(new Uint8Array(hash2), (byte) => byte.toString(16).padStart(2, "0")).join("");
-      }
-
-      // src/client/work-location.tsx
-      var import_jsx_runtime14 = require("react/jsx-runtime");
-      var REMOTE_PHASE_LABELS = {
-        unconfigured: "\u672A\u914D\u7F6E",
-        disconnected: "\u5DF2\u65AD\u5F00",
-        connecting: "\u8FDE\u63A5\u4E2D",
-        ready: "\u5DF2\u5C31\u7EEA",
-        "needs-update": "\u5F85\u66F4\u65B0",
-        "auth-required": "\u9700\u8981\u91CD\u65B0\u6388\u6743",
-        incompatible: "\u7248\u672C\u4E0D\u517C\u5BB9",
-        error: "\u8FDE\u63A5\u9519\u8BEF"
-      };
-      function createWorkLocationPicker(React31, core) {
-        const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
-        const { Icon, Button } = core;
-        function WorkLocationPicker({
-          location,
-          hosts,
-          view,
-          busy = false,
-          onSelectLocal,
-          onSelectRemote,
-          onManage
-        }) {
-          const [open2, setOpen] = useState15(false);
-          const [sshOpen, setSshOpen] = useState15(false);
-          const rootRef = useRef15(null);
-          const isRemote = location === "remote";
-          const activeHost = view?.host ?? null;
-          const summaries = hosts?.hosts ?? [];
-          const triggerName = isRemote ? activeHost?.name || "SSH" : "\u6B64\u8BA1\u7B97\u673A";
-          useEffect14(() => {
-            if (!open2) return;
-            function handleOutside(event) {
-              if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
-            }
-            function handleKey(event) {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                setOpen(false);
-                const trigger = rootRef.current?.querySelector?.(".cs-workLocationTrigger");
-                if (trigger) trigger.focus();
-              }
-            }
-            document.addEventListener("mousedown", handleOutside);
-            document.addEventListener("touchstart", handleOutside);
-            document.addEventListener("keydown", handleKey);
-            return () => {
-              document.removeEventListener("mousedown", handleOutside);
-              document.removeEventListener("touchstart", handleOutside);
-              document.removeEventListener("keydown", handleKey);
-            };
-          }, [open2]);
-          useEffect14(() => {
-            if (open2 && isRemote) setSshOpen(true);
-          }, [open2, isRemote]);
-          useEffect14(() => {
-            if (busy) setOpen(false);
-          }, [busy]);
-          function chooseLocal() {
-            if (busy) return;
-            setOpen(false);
-            onSelectLocal?.();
-          }
-          function chooseRemote(id) {
-            if (busy) return;
-            setOpen(false);
-            onSelectRemote?.(id);
-          }
-          function manage() {
-            setOpen(false);
-            onManage?.();
-          }
-          function hostStatus(summary) {
-            if (summary.active && view?.host?.id === summary.host.id) {
-              return REMOTE_PHASE_LABELS[view.phase] || "\u72B6\u6001\u672A\u77E5";
-            }
-            return "\u672A\u8FDE\u63A5";
-          }
-          return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-workLocation", ref: rootRef, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
-              Button,
-              {
-                size: "sm",
-                variant: "quiet",
-                icon: isRemote ? "server" : "computer",
-                iconSize: 15,
-                className: "cs-workLocationTrigger",
-                "aria-haspopup": "dialog",
-                "aria-expanded": open2,
-                "aria-label": `\u5DE5\u4F5C\u4F4D\u7F6E\uFF1A${isRemote ? `SSH${activeHost ? ` \xB7 ${activeHost.name}` : ""}` : "\u6B64\u8BA1\u7B97\u673A"}`,
-                title: "\u9009\u62E9\u65B0\u5BF9\u8BDD\u7684\u5DE5\u4F5C\u4F4D\u7F6E",
-                disabled: busy,
-                onClick: () => {
-                  setOpen((current) => {
-                    const next = !current;
-                    if (next) setSshOpen(isRemote || summaries.length === 1);
-                    return next;
-                  });
-                },
-                children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationTriggerText", children: [
-                    isRemote ? "SSH" : "\u6B64\u8BA1\u7B97\u673A",
-                    isRemote && activeHost ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationTriggerHost", children: [
-                      " \xB7 ",
-                      activeHost.name
-                    ] }) : null
-                  ] }),
-                  isRemote ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: `cs-workLocationDot cs-workLocationDot--${view?.phase || "disconnected"}`, "aria-hidden": "true" }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationChevron", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "chevronDown", size: 13 }) })
-                ]
-              }
-            ),
-            open2 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-workLocationMenu", role: "dialog", "aria-label": "\u5DE5\u4F5C\u4F4D\u7F6E", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationMenuHead", children: "\u5DE5\u4F5C\u4F4D\u7F6E" }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
-                Button,
-                {
-                  variant: "quiet",
-                  className: `cs-workLocationOption${!isRemote ? " cs-workLocationOption--current" : ""}`,
-                  icon: "computer",
-                  iconSize: 15,
-                  "aria-pressed": !isRemote,
-                  disabled: busy,
-                  onClick: chooseLocal,
-                  children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationOptionText", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionTitle", children: "\u6B64\u8BA1\u7B97\u673A" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionMeta", children: "\u672C\u673A DSH \u4E0E\u672C\u5730\u5DE5\u4F5C\u533A" })
-                    ] }),
-                    !isRemote ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationCheck", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "check", size: 14 }) }) : null
-                  ]
-                }
-              ),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
-                Button,
-                {
-                  variant: "quiet",
-                  className: "cs-workLocationOption cs-workLocationSshRow",
-                  icon: "server",
-                  iconSize: 15,
-                  "aria-expanded": sshOpen,
-                  "aria-controls": "cs-workLocationSshList",
-                  disabled: busy,
-                  onClick: () => setSshOpen((current) => !current),
-                  children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationOptionText", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionTitle", children: "SSH" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionMeta", children: summaries.length ? `${summaries.length} \u53F0\u5DF2\u4FDD\u5B58\u4E3B\u673A` : "\u8FD8\u6CA1\u6709\u914D\u7F6E\u4E3B\u673A" })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationChevron", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: sshOpen ? "chevronDown" : "chevronRight", size: 13 }) })
-                  ]
-                }
-              ),
-              sshOpen ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationHosts", id: "cs-workLocationSshList", role: "group", "aria-label": "\u8FDC\u7AEF\u4E3B\u673A", children: summaries.length ? summaries.map((summary) => {
-                const selected = isRemote && activeHost?.id === summary.host.id;
-                return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
-                  Button,
-                  {
-                    variant: "quiet",
-                    className: `cs-workLocationHost${selected ? " cs-workLocationHost--current" : ""}`,
-                    icon: "server",
-                    iconSize: 14,
-                    "aria-pressed": selected,
-                    disabled: busy,
-                    onClick: () => chooseRemote(summary.host.id),
-                    children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationHostText", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationHostName", children: summary.host.name }),
-                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationHostMeta", children: [
-                          summary.host.sshAlias || summary.host.sshHost || summary.host.url || "\u8FDC\u7AEF\u4E3B\u673A",
-                          " \xB7 ",
-                          hostStatus(summary)
-                        ] })
-                      ] }),
-                      selected ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationCheck", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "check", size: 14 }) }) : null
-                    ]
-                  },
-                  summary.host.id
-                );
-              }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationEmpty", children: "\u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDC\u7AEF\u4E3B\u673A\u3002\u8FDE\u63A5\u4F7F\u7528\u672C\u673A SSH \u914D\u7F6E\u6216\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A\u3002" }) }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationFoot", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
-                Button,
-                {
-                  variant: "quiet",
-                  size: "sm",
-                  className: "cs-workLocationManage",
-                  icon: "settings",
-                  iconSize: 14,
-                  disabled: busy,
-                  onClick: manage,
-                  children: "\u7BA1\u7406\u8FDC\u7AEF\u2026"
-                }
-              ) }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationHint", children: "\u5207\u6362\u5DE5\u4F5C\u4F4D\u7F6E\u4E0D\u4F1A\u79FB\u52A8\u6216\u590D\u5236\u5DF2\u6709\u5BF9\u8BDD\uFF1B\u65E7\u4E3B\u673A\u7684\u4EFB\u52A1\u4F1A\u7EE7\u7EED\u8FD0\u884C\u3002" })
-            ] }) : null
-          ] });
-        }
-        return { WorkLocationPicker };
-      }
-
-      // src/client/remote/create-page.tsx
-      var import_jsx_runtime15 = require("react/jsx-runtime");
-      var HEX64 = /^[a-f0-9]{64}$/;
-      var NOOP_SUBSCRIBE2 = () => () => {
-      };
-      var newId = () => "remote-" + crypto.randomUUID();
-      function pickLatestConversation(conversations) {
-        return [...conversations || []].filter((item) => !item.archivedAt).sort((a, b) => String(b.lastActiveAt || "").localeCompare(String(a.lastActiveAt || "")))[0]?.id || null;
-      }
-      function messageOf2(error62, fallback) {
-        return error62 instanceof Error && error62.message ? error62.message : fallback;
-      }
-      function isObservationError(message) {
-        return ["\u5B9E\u65F6\u89C2\u5BDF\u5DF2\u65AD\u5F00", "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00", "\u8FDC\u7AEF\u89C2\u5BDF\u5DF2\u65AD\u5F00"].some((prefix) => message.startsWith(prefix));
-      }
-      function createRemoteCreatePage(React31, core, CreateWorkspace) {
-        const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useMemo: useMemo8, useSyncExternalStore: useSyncExternalStore2 } = React31;
-        const {
-          Button,
-          Field,
-          TextInput,
-          Select,
-          Modal,
-          ConfirmDialog,
-          Notice,
-          InlineError,
-          Spinner,
-          Icon,
-          ErrorBoundary
-        } = core;
-        function InteractionDialog({ interaction, api, onDone }) {
-          const [answers, setAnswers] = useState15({});
-          const [custom2, setCustom] = useState15({});
-          const [busy, setBusy] = useState15(false);
-          const [error62, setError] = useState15("");
-          const decision = useRef15(newId());
-          const submittedOutcome = useRef15(void 0);
-          const [submitted, setSubmitted] = useState15(false);
-          const questions = Array.isArray(interaction.request.questions) ? interaction.request.questions : [];
-          const questionMode = interaction.event === "user-questions/request";
-          async function answer(outcome) {
-            if (busy) return;
-            setBusy(true);
-            setError("");
-            try {
-              if (submittedOutcome.current === void 0) submittedOutcome.current = structuredClone(outcome);
-              setSubmitted(true);
-              await api.answer(interaction.eventId, submittedOutcome.current, decision.current);
-              onDone();
-            } catch (failure2) {
-              setError(messageOf2(failure2, "\u56DE\u7B54\u5931\u8D25\uFF1B\u8BF7\u6838\u5BF9\u8BE5\u8BF7\u6C42\u4ECD\u6709\u6548\u3002"));
-            } finally {
-              setBusy(false);
-            }
-          }
-          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
-            Modal,
-            {
-              title: questionMode ? "\u8FDC\u7AEF Bot \u60F3\u786E\u8BA4\u4E00\u4E0B" : "\u8FDC\u7AEF\u6743\u9650\u786E\u8BA4",
-              subtitle: "\u4EC5\u56DE\u7B54\u5F53\u524D\u8FDC\u7AEF\u4F1A\u8BDD\uFF1B\u53D6\u6D88\u89C2\u5BDF\u4E0D\u4F1A\u505C\u6B62\u8FDC\u7AEF\u4EFB\u52A1\u3002",
-              busy,
-              onClose: onDone,
-              footer: questionMode ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { disabled: busy, onClick: () => answer({ answers: questions.map((q, i2) => ({ id: q.id || String(i2), selected: [] })) }), children: "\u8DF3\u8FC7" }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-                  Button,
-                  {
-                    variant: "primary",
-                    loading: busy,
-                    onClick: () => answer({
-                      answers: questions.map((q, i2) => ({
-                        id: q.id || String(i2),
-                        selected: answers[i2] || [],
-                        ...q.intent?.kind === "approval" ? {} : { custom: custom2[i2] || "" }
-                      }))
-                    }),
-                    children: "\u63D0\u4EA4\u9009\u62E9"
-                  }
-                )
-              ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { disabled: busy, onClick: () => answer("rejected"), children: "\u62D2\u7EDD" }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", loading: busy, onClick: () => answer("allowed-once"), children: "\u5141\u8BB8\u672C\u6B21" })
-              ] }),
-              children: [
-                questionMode ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askList", children: questions.map((q, i2) => {
-                  const selectedValues = answers[i2] || [];
-                  const multi = Boolean(q.multiSelect ?? q.multi_select);
-                  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-askItem", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-askMeta", children: [
-                      q.header ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askHeader", children: q.header }) : null,
-                      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askMode", children: multi ? "\u53EF\u591A\u9009" : "\u5355\u9009" })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askQuestion", children: q.question }),
-                    q.detail ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askQuestion", children: q.detail }) : null,
-                    (q.options || []).length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askOptions", role: multi ? "group" : "radiogroup", "aria-label": q.question, children: (q.options || []).map((option) => {
-                      const selected = selectedValues.includes(option.label);
-                      return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
-                        Button,
-                        {
-                          variant: "quiet",
-                          role: multi ? "checkbox" : "radio",
-                          "aria-checked": selected,
-                          "aria-label": option.label,
-                          disabled: busy || submitted,
-                          className: "cs-askOption" + (selected ? " cs-askOption--selected" : ""),
-                          onClick: () => setAnswers({
-                            ...answers,
-                            [i2]: multi ? selected ? selectedValues.filter((value) => value !== option.label) : [...selectedValues, option.label] : [option.label]
-                          }),
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askCheck", "aria-hidden": "true", children: selected ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "check", size: 12 }) : null }),
-                            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "cs-askOptionText", children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askOptionLabel", children: option.label }),
-                              option.description ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askOptionDesc", children: option.description }) : null
-                            ] })
-                          ]
-                        },
-                        option.label
-                      );
-                    }) }) : null,
-                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Field, { label: "\u5176\u4ED6\u56DE\u7B54", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-                      TextInput,
-                      {
-                        value: custom2[i2] || "",
-                        disabled: busy || submitted || q.intent?.kind === "approval",
-                        onChange: (event) => setCustom({ ...custom2, [i2]: event.target.value })
-                      }
-                    ) })
-                  ] }, q.id || i2);
-                }) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("pre", { className: "cs-approvalPre", children: JSON.stringify(interaction.request, null, 2) }),
-                error62 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }) : null
-              ]
-            }
-          );
-        }
-        function RemotePageFrame({ locationPicker, title, eyebrow, onManage, children }) {
-          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-page cs-createPage", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("header", { className: "cs-createTop", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-createHeading", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-createTitleRow", children: [
-                  eyebrow ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-createEyebrow", children: eyebrow }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("h1", { className: "cs-createTitle", children: title })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createContext", "aria-label": "\u5F53\u524D\u5DE5\u4F5C\u4F4D\u7F6E", children: locationPicker })
-              ] }),
-              onManage ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createTopActions", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", variant: "quiet", icon: "settings", iconSize: 15, onClick: onManage, children: "\u7BA1\u7406\u8FDC\u7AEF\u2026" }) }) : null
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createStage", children })
-          ] });
-        }
-        function RemoteCreateInner(props) {
-          const api = props.api;
-          const view = props.view;
-          const active = props.active !== false;
-          const notify = typeof props.notify === "function" ? props.notify : () => {
-          };
-          const locationPicker = props.locationPicker;
-          const onManage = props.onManage;
-          const [sessionStore, setSessionStore] = useState15(props.store || null);
-          const [current, setCurrent] = useState15(props.__initialCurrent || null);
-          const [loading, setLoading] = useState15(true);
-          const [error62, setError] = useState15("");
-          const [busy, setBusy] = useState15(false);
-          const [confirm, setConfirm] = useState15(null);
-          const [chatWindow, setChatWindow] = useState15(new RemoteChatWindow());
-          const [chatRevision, setChatRevision] = useState15(0);
-          const [followNonce, setFollowNonce] = useState15(0);
-          const [loadingOlder, setLoadingOlder] = useState15(false);
-          const [interactions, setInteractions] = useState15([]);
-          const [gateBusy, setGateBusy] = useState15(false);
-          const aliveRef = useRef15(true);
-          const loadGeneration = useRef15(0);
-          const busyRef = useRef15(false);
-          const currentRef = useRef15(current);
-          const sessionStoreRef = useRef15(sessionStore);
-          const chatWindowRef = useRef15(chatWindow);
-          const activeRef = useRef15(active);
-          currentRef.current = current;
-          sessionStoreRef.current = sessionStore;
-          chatWindowRef.current = chatWindow;
-          activeRef.current = active;
-          const ready = view.phase === "ready" && Boolean(view.host) && Boolean(sessionStore);
-          const snapshot = sessionStore?.snapshot || null;
-          const data = snapshot?.data;
-          const conversations = data?.conversations || [];
-          const conversation = conversations.find((item) => item.id === current && !item.archivedAt) || null;
-          const creation = conversation ? data?.creations?.find((item) => item.conversationId === conversation.id) || null : null;
-          const role = conversation?.botId ? data?.roles?.find((item) => item.id === conversation.botId) || null : null;
-          const termination = creation ? snapshot?.terminations?.[creation.id] : void 0;
-          const draftKey = current || "new";
-          const draft = sessionStore ? sessionStore.draft(draftKey) : { text: "", attachments: [], busy: false, error: "" };
-          const writable = ready && !draft.terminated && !termination?.requestedAt && !conversation?.archivedAt;
-          const composerDisabled = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
-          const specLocked = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
-          const canTerminate = ready && !termination?.abandonedAt && !conversation?.archivedAt;
-          const subscribeStore = sessionStore ? sessionStore.subscribe : NOOP_SUBSCRIBE2;
-          const readStoreVersion = sessionStore ? sessionStore.version : () => 0;
-          useSyncExternalStore2(subscribeStore, readStoreVersion, readStoreVersion);
-          useEffect14(() => {
-            aliveRef.current = true;
-            return () => {
-              aliveRef.current = false;
-              loadGeneration.current += 1;
-            };
-          }, []);
-          function fail(message) {
-            setError(message);
-            notify(message, "error");
-          }
-          function applySnapshot(fresh) {
-            const currentStore = sessionStoreRef.current;
-            if (!currentStore) return;
-            if (currentStore.snapshot && currentStore.snapshot.deploymentId !== fresh.deploymentId) {
-              const nextStore = typeof props.onResetStore === "function" ? props.onResetStore() : new RemoteSessionStore(api);
-              const resolved = nextStore || new RemoteSessionStore(api);
-              sessionStoreRef.current = resolved;
-              setSessionStore(resolved);
-              resolved.replace(fresh);
-              return;
-            }
-            currentStore.replace(fresh);
-          }
-          function normalizedSnapshot() {
-            if (!data) return null;
-            const activeId = current && conversations.some((item) => item.id === current && !item.archivedAt) ? current : null;
-            const artifacts = { ...data.artifacts || {} };
-            for (const record3 of data.creations || []) {
-              const term = snapshot?.terminations?.[record3.id];
-              if (!record3.completedAt || term?.requestedAt) delete artifacts[record3.id];
-            }
-            return {
-              ...data,
-              activeConversationId: activeId,
-              pendingAttachments: (data.pendingAttachments || []).filter((item) => !item.conversationId || item.conversationId === activeId),
-              artifacts
-            };
-          }
-          async function loadInitial() {
-            const generation = ++loadGeneration.current;
-            const store = sessionStoreRef.current;
-            if (!store || view.phase !== "ready" || !view.host) {
-              setLoading(false);
-              return;
-            }
-            setLoading(true);
-            setError("");
-            try {
-              let target = currentRef.current;
-              let fresh;
-              try {
-                fresh = await api.snapshot(target || void 0);
-              } catch (failure2) {
-                if (!target) throw failure2;
-                target = null;
-                fresh = await api.snapshot();
-              }
-              if (generation !== loadGeneration.current) return;
-              if (target && !fresh.data.conversations.some((item) => item.id === target && !item.archivedAt)) {
-                target = pickLatestConversation(fresh.data.conversations);
-                if (target) fresh = await api.snapshot(target);
-              } else if (!target) {
-                target = pickLatestConversation(fresh.data.conversations);
-                if (target) fresh = await api.snapshot(target);
-              }
-              if (generation !== loadGeneration.current) return;
-              applySnapshot(fresh);
-              currentRef.current = target;
-              setCurrent(target);
-              setLoading(false);
-            } catch (failure2) {
-              if (generation !== loadGeneration.current) return;
-              setError(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u5931\u8D25\u3002"));
-              setLoading(false);
-            }
-          }
-          useEffect14(() => {
-            void loadInitial();
-            return () => {
-              loadGeneration.current += 1;
-            };
-          }, [api, view.host?.id, view.phase, sessionStore]);
-          async function refreshFor(id) {
-            try {
-              const fresh = await api.snapshot(id);
-              if (currentRef.current === id || currentRef.current === null) {
-                applySnapshot(fresh);
-                currentRef.current = id;
-                setCurrent(id);
-              }
-            } catch (failure2) {
-              setError(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5BF9\u8BDD\u5931\u8D25\u3002"));
-            }
-          }
-          useEffect14(() => {
-            if (!data) return;
-            const activeConversations = data.conversations.filter((item) => !item.archivedAt);
-            if (!current || !activeConversations.some((item) => item.id === current)) {
-              const next = pickLatestConversation(activeConversations);
-              if (next !== current) {
-                currentRef.current = next;
-                setCurrent(next);
-                if (next) void refreshFor(next);
-              }
-            }
-          }, [data, current]);
-          const sessionId = conversation?.sessionId || "";
-          useEffect14(() => {
-            const win = new RemoteChatWindow();
-            chatWindowRef.current = win;
-            setChatWindow(win);
-            setChatRevision((value) => value + 1);
-            if (!active || view.phase !== "ready" || !sessionId) return;
-            let valid = true;
-            const update = () => {
-              if (valid) setChatRevision((value) => value + 1);
-            };
-            const stop = api.follow(sessionId, (frame) => {
-              if (!valid) return;
-              win.apply(frame);
-              update();
-            }, (failure2) => {
-              if (!valid) return;
-              win.error = failure2.message;
-              win.running = null;
-              update();
-            }, () => {
-              if (!valid || !win.error) return;
-              win.error = "";
-              update();
-            });
-            api.sessionState(sessionId).then((state) => {
-              if (!valid) return;
-              win.running = typeof state?.running === "boolean" ? state.running : null;
-              update();
-            }).catch((failure2) => {
-              if (!valid) return;
-              win.error = failure2.message;
-              update();
-            });
-            return () => {
-              valid = false;
-              stop();
-            };
-          }, [api, sessionId, conversation?.id, view.phase, active, followNonce]);
-          useEffect14(() => {
-            if (!active || view.phase !== "ready" || !sessionId || !current) return;
-            let valid = true;
-            const win = chatWindowRef.current;
-            (async () => {
-              try {
-                const value = await api.readSession(sessionId);
-                if (!valid || chatWindowRef.current !== win) return;
-                win.merge(value.records || value.entries || []);
-                if (typeof value.hasMore === "boolean") win.hasMore = value.hasMore;
-                setChatRevision((n) => n + 1);
-              } catch {
-              }
-            })();
-            return () => {
-              valid = false;
-            };
-          }, [api, sessionId, current, view.phase, active, followNonce]);
-          useEffect14(() => {
-            if (!active || view.phase !== "ready" || !conversation?.sessionId || !current) return;
-            const target = current;
-            const sid = conversation.sessionId;
-            let valid = true;
-            let reading = false;
-            const timer = setInterval(async () => {
-              if (reading || !valid) return;
-              reading = true;
-              try {
-                const [fresh, state] = await Promise.all([
-                  api.snapshot(target),
-                  api.sessionState(sid).catch(() => null)
-                ]);
-                if (!valid || currentRef.current !== target) return;
-                applySnapshot(fresh);
-                if (state && typeof state.running === "boolean") {
-                  const win = chatWindowRef.current;
-                  win.running = state.running;
-                  setChatRevision((value) => value + 1);
-                }
-              } catch (failure2) {
-                if (valid) setError(messageOf2(failure2, "\u8FDC\u7AEF\u6743\u5A01\u72B6\u6001\u6682\u4E0D\u53EF\u8BFB\u53D6\uFF1B\u4FDD\u7559\u4E0A\u6B21\u786E\u8BA4\u7684\u8BB0\u5F55\u3002"));
-              } finally {
-                reading = false;
-              }
-            }, 2e3);
-            return () => {
-              valid = false;
-              clearInterval(timer);
-            };
-          }, [api, current, conversation?.sessionId, view.phase, active]);
-          useEffect14(() => {
-            if (!active || view.phase !== "ready") {
-              setInteractions([]);
-              return;
-            }
-            let valid = true;
-            let generation = -1;
-            let connected = true;
-            const canceled = /* @__PURE__ */ new Set();
-            const stop = api.events((event) => {
-              if (!valid || !connected && event.type !== "ready") return;
-              if (event.type === "ready") {
-                if (!connected) setError((current2) => isObservationError(current2) ? "" : current2);
-                connected = true;
-              }
-              const eventGeneration = event.type === "interaction" ? event.interaction.generation : event.generation;
-              if (eventGeneration < generation) return;
-              if (eventGeneration > generation) {
-                generation = eventGeneration;
-                canceled.clear();
-                setInteractions([]);
-              }
-              if (event.type === "cancel") {
-                canceled.add(eventGeneration + "/" + event.eventId);
-                setInteractions((items) => items.filter((item) => item.eventId !== event.eventId));
-              } else if (event.type === "interaction") {
-                const key = eventGeneration + "/" + event.interaction.eventId;
-                if (!canceled.has(key)) {
-                  setInteractions((items) => [...items.filter((item) => item.eventId !== event.interaction.eventId), event.interaction]);
-                }
-              } else {
-                setInteractions([]);
-                if (event.type === "disconnected") {
-                  connected = false;
-                  setError(event.message || "\u8FDC\u7AEF\u89C2\u5BDF\u5DF2\u65AD\u5F00\uFF0C\u95EE\u9898\u8BF7\u6C42\u5DF2\u8FC7\u671F\uFF1B\u91CD\u65B0\u8FDE\u63A5\u8BFB\u53D6\u3002");
-                }
-              }
-            }, (failure2) => {
-              if (valid) {
-                connected = false;
-                setInteractions([]);
-                setError(failure2.message);
-              }
-            }, () => {
-              if (valid) setError((current2) => isObservationError(current2) ? "" : current2);
-            });
-            return () => {
-              valid = false;
-              stop();
-            };
-          }, [api, view.phase, active]);
-          async function refreshCurrent() {
-            try {
-              const fresh = await api.snapshot(currentRef.current || void 0);
-              applySnapshot(fresh);
-            } catch {
-            }
-          }
-          const refreshToken = props.refreshToken || 0;
-          useEffect14(() => {
-            if (!ready || !refreshToken) return;
-            void refreshCurrent();
-          }, [refreshToken]);
-          async function loadOlder() {
-            const win = chatWindowRef.current;
-            const id = currentRef.current;
-            const sid = conversation?.sessionId;
-            if (!sid || !id || loadingOlder) return;
-            setLoadingOlder(true);
-            try {
-              const value = await api.readSession(sid, win.before);
-              if (currentRef.current === id && chatWindowRef.current === win) {
-                win.prepend(value.records || value.entries || [], Boolean(value.hasMore));
-                setChatRevision((n) => n + 1);
-              }
-            } catch (failure2) {
-              setError(messageOf2(failure2, "\u8BFB\u53D6\u5386\u53F2\u5931\u8D25\u3002"));
-            } finally {
-              setLoadingOlder(false);
-            }
-          }
-          function makeCommand(action, payload, target, creationId, extra) {
-            const { conversationId: _conversationId, creationId: _creationId, ...rest } = payload || {};
-            const key = creationId ? "creation:" + creationId : target ? "conversation:" + target : null;
-            const revisions = sessionStoreRef.current?.snapshot?.revisions || {};
-            const base = {
-              operationId: newId(),
-              action,
-              ...target ? { conversationId: target } : {},
-              ...creationId ? { creationId } : {},
-              payload: action === "conversation.create" ? { ...rest, conversationId: target } : rest,
-              ...extra || {}
-            };
-            if (base.expectedRevision === void 0 && action !== "conversation.create" && key && revisions[key] !== void 0) {
-              base.expectedRevision = revisions[key];
-            }
-            return base;
-          }
-          async function submitAction(action, payload = {}, target = currentRef.current, creationId, extra) {
-            const store = sessionStoreRef.current;
-            if (!store) {
-              fail("\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u5C1A\u672A\u8BFB\u53D6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002");
-              return null;
-            }
-            if (!target && action !== "conversation.create") {
-              fail("\u8BF7\u5148\u9009\u62E9 Bot \u6216\u65B0\u5EFA\u5BF9\u8BDD\u3002");
-              return null;
-            }
-            const command = makeCommand(action, payload, target, creationId, extra);
-            const key = creationId ? "creation:" + creationId : target ? "conversation:" + target : null;
-            if (action !== "conversation.create" && key && command.expectedRevision === void 0) {
-              try {
-                const fresh = await api.snapshot(target || void 0);
-                applySnapshot(fresh);
-                const revision = sessionStoreRef.current?.snapshot?.revisions?.[key];
-                if (revision !== void 0) command.expectedRevision = revision;
-              } catch {
-              }
-            }
-            if (action !== "conversation.create" && key && command.expectedRevision === void 0) {
-              fail("\u8FDC\u7AEF\u72B6\u6001\u5C1A\u672A\u540C\u6B65\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u518D\u8BD5\u3002");
-              return null;
-            }
-            try {
-              const response = await store.submit(command);
-              const status = response.receipt.status;
-              if (status === "committed" || status === "admitted") {
-                if (response.receipt.viewUnavailable) setError("\u8FDC\u7AEF\u5DF2\u63A5\u53D7\uFF0C\u4F46\u89C6\u56FE\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\uFF0C\u4E0D\u8981\u91CD\u65B0\u6267\u884C\u3002");
-                if (target && currentRef.current === target) {
-                  if (response.snapshot) applySnapshot(response.snapshot);
-                  else {
-                    try {
-                      applySnapshot(await api.snapshot(target));
-                    } catch {
-                      try {
-                        applySnapshot(await api.snapshot());
-                      } catch {
-                      }
-                    }
-                  }
-                } else if (currentRef.current) {
-                  try {
-                    applySnapshot(await api.snapshot(currentRef.current));
-                  } catch {
-                  }
-                }
-                return response;
-              }
-              if (status === "rejected") {
-                const message = response.receipt.error?.message || (target ? store.draft(store.operationKey(action, target)).error : "") || "\u8FDC\u7AEF\u64CD\u4F5C\u88AB\u62D2\u7EDD\u3002";
-                fail(message);
-                return null;
-              }
-              setError("\u64CD\u4F5C\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF1B\u4E0D\u8981\u91CD\u53D1\u3002");
-              return null;
-            } catch (failure2) {
-              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5\uFF1B\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u8981\u91CD\u53D1\u3002"));
-              return null;
-            }
-          }
-          async function createConversation() {
-            const store = sessionStoreRef.current;
-            if (!store) return null;
-            if (store.pending().some(([, pending]) => pending.operation?.action === "conversation.create")) {
-              fail("\u4E0A\u6B21\u5EFA\u4F1A\u8BDD\u64CD\u4F5C\u5C1A\u5F85\u6838\u5BF9\uFF0C\u8BF7\u5148\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u80FD\u6362\u65B0 ID \u91CD\u53D1\u3002");
-              return null;
-            }
-            const target = newId();
-            const command = { operationId: newId(), action: "conversation.create", conversationId: target, payload: { conversationId: target } };
-            try {
-              const response = await store.submit(command);
-              if (response.receipt.status !== "committed" && response.receipt.status !== "admitted") {
-                const message = response.receipt.error?.message || store.draft(target).error || "\u65B0\u5EFA\u8FDC\u7AEF\u5BF9\u8BDD\u672A\u6210\u529F\u3002";
-                fail(message);
-                return null;
-              }
-              const result = response.receipt.result;
-              const createdId = result?.id || result?.conversationId || target;
-              const previous = store.draft("new");
-              if (previous.text) {
-                store.draft(createdId).text = previous.text;
-                previous.text = "";
-                store.emit();
-              }
-              currentRef.current = createdId;
-              setCurrent(createdId);
-              let fresh = response.snapshot;
-              if (!fresh || fresh.data.activeConversationId !== createdId) fresh = await api.snapshot(createdId);
-              applySnapshot(fresh);
-              setError("");
-              return { ...response, result: result ?? { id: createdId } };
-            } catch (failure2) {
-              fail(messageOf2(failure2, "\u65B0\u5EFA\u8FDC\u7AEF\u5BF9\u8BDD\u7ED3\u679C\u672A\u77E5\uFF1B\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u8981\u6362\u65B0 ID \u91CD\u53D1\u3002"));
-              return null;
-            }
-          }
-          async function ensureConversation() {
-            const currentId = currentRef.current;
-            const store = sessionStoreRef.current;
-            if (currentId && store?.snapshot?.data.conversations.some((item) => item.id === currentId && !item.archivedAt)) {
-              if (store.snapshot.revisions["conversation:" + currentId] === void 0) {
-                try {
-                  applySnapshot(await api.snapshot(currentId));
-                } catch (failure2) {
-                  fail(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5BF9\u8BDD\u5931\u8D25\u3002"));
-                  return null;
-                }
-              }
-              return currentId;
-            }
-            const created = await createConversation();
-            return created ? currentRef.current : null;
-          }
-          async function runAction(type, payload = {}, successMessage) {
-            if (!ready) {
-              fail("\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5\uFF0C\u8BF7\u5148\u8FDE\u63A5\u5E76\u9884\u68C0\u3002");
-              return null;
-            }
-            try {
-              if (type === "conversation.create") {
-                const response2 = await createConversation();
-                if (response2 && successMessage) notify(successMessage, "success");
-                return response2;
-              }
-              if (type === "conversation.select") {
-                const id = typeof payload.conversationId === "string" ? payload.conversationId : "";
-                if (!id) {
-                  fail("\u7F3A\u5C11\u5BF9\u8BDD ID\u3002");
-                  return null;
-                }
-                const fresh = await api.snapshot(id);
-                applySnapshot(fresh);
-                currentRef.current = id;
-                setCurrent(id);
-                return { result: null, snapshot: fresh };
-              }
-              if (type === "model.catalog") {
-                const target2 = currentRef.current;
-                if (!target2) {
-                  fail("\u8BF7\u5148\u65B0\u5EFA\u5BF9\u8BDD\u5E76\u9009\u62E9 Bot\u3002");
-                  return null;
-                }
-                const response2 = await submitAction("model.catalog", {}, target2);
-                if (!response2) return null;
-                return { result: response2.receipt.result, receipt: response2.receipt, snapshot: response2.snapshot };
-              }
-              if (type === "creation.execute") {
-                const creationId = typeof payload.creationId === "string" ? payload.creationId : "";
-                const store = sessionStoreRef.current;
-                const record3 = store?.snapshot?.data.creations.find((item) => item.id === creationId);
-                if (!record3?.brief) {
-                  fail("\u627E\u4E0D\u5230\u53EF\u6267\u884C\u7684\u4EFB\u52A1\u4E66\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002");
-                  return null;
-                }
-                const digest = await remoteBriefDigest(record3.brief);
-                const revision = store?.snapshot?.revisions["creation:" + record3.id];
-                const response2 = await submitAction(
-                  "creation.execute",
-                  { title: payload.title, content: payload.content },
-                  record3.conversationId,
-                  record3.id,
-                  { ...revision !== void 0 ? { expectedRevision: revision } : {}, expectedBriefDigest: digest }
-                );
-                if (response2 && successMessage) notify(successMessage, "success");
-                return response2;
-              }
-              let target = typeof payload.conversationId === "string" && payload.conversationId ? payload.conversationId : currentRef.current;
-              if ((type === "conversation.bot.set" || type === "attachment.add") && !target) {
-                target = await ensureConversation();
-                if (!target) return null;
-              }
-              if (type === "attachment.clear" && !target) {
-                return { result: null, snapshot: normalizedSnapshot() };
-              }
-              if (!target) {
-                fail("\u8BF7\u5148\u9009\u62E9 Bot \u6216\u65B0\u5EFA\u5BF9\u8BDD\u3002");
-                return null;
-              }
-              const response = await submitAction(type, payload, target);
-              if (response && successMessage) notify(successMessage, "success");
-              return response;
-            } catch (failure2) {
-              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\u3002"));
-              return null;
-            }
-          }
-          async function perform(fn, successMessage) {
-            if (busyRef.current) return false;
-            busyRef.current = true;
-            setBusy(true);
-            setError("");
-            try {
-              const ok = await fn();
-              if (ok && successMessage) notify(successMessage, "success");
-              return ok;
-            } catch (failure2) {
-              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\u3002"));
-              return false;
-            } finally {
-              busyRef.current = false;
-              setBusy(false);
-            }
-          }
-          async function recoverDraft(id) {
-            const store = sessionStoreRef.current;
-            if (!store) return;
-            await perform(async () => {
-              await store.recover(id);
-              await refreshCurrent();
-              return true;
-            }, "\u539F\u64CD\u4F5C\u5DF2\u6838\u5BF9\u3002");
-          }
-          async function stopCurrentTurn() {
-            const target = currentRef.current;
-            if (!target) return;
-            await perform(async () => Boolean(await submitAction("session.cancel", {}, target)));
-          }
-          async function abandonCurrent() {
-            const target = currentRef.current;
-            const store = sessionStoreRef.current;
-            if (!target || !store) return false;
-            return perform(async () => {
-              let creationId = creation?.id;
-              let extra = {};
-              if (!creationId) {
-                const reservation = store.draft(remoteOperationMemoryKey("creation.abandon", target));
-                reservation.busy = true;
-                store.emit();
-                try {
-                  const authority = await api.snapshot(target);
-                  applySnapshot(authority);
-                  const found = authority.data.creations.find((item) => item.conversationId === target);
-                  if (!found) throw new Error("\u8FDC\u7AEF\u5C1A\u672A\u786E\u8BA4\u672C\u6B21\u521B\u4F5C\uFF1B\u8BF7\u5148\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u5E76\u91CD\u65B0\u8BFB\u53D6\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u539F\u6D88\u606F\u3002");
-                  creationId = found.id;
-                  extra = { expectedRevision: authority.revisions["creation:" + found.id] };
-                } finally {
-                  reservation.busy = false;
-                  store.emit();
-                }
-              }
-              const response = await submitAction("creation.abandon", { queue: "discard" }, target, creationId, extra);
-              return Boolean(response);
-            });
-          }
-          async function retryChat() {
-            try {
-              if (typeof props.onConnect === "function") await props.onConnect();
-            } catch (failure2) {
-              setError(messageOf2(failure2, "\u91CD\u65B0\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"));
-              return;
-            }
-            setFollowNonce((value) => value + 1);
-            void loadInitial();
-          }
-          const chat = {
-            revision: chatRevision,
-            phase: !sessionId ? "idle" : chatWindow.error ? "error" : chatWindow.records.length || chatWindow.running !== null ? "ready" : "loading",
-            messages: chatWindow.messages,
-            hasMore: chatWindow.hasMore,
-            running: chatWindow.running === true,
-            error: chatWindow.error,
-            sessionError: chatWindow.sessionError,
-            loadingOlder,
-            retry: retryChat,
-            loadOlder
-          };
-          const artifactAvailable = (creationId, path) => HEX64.test(snapshot?.artifactRevisions?.[creationId]?.[path] || "");
-          const artifactHref = (creationId, path, download) => {
-            const revision = snapshot?.artifactRevisions?.[creationId]?.[path];
-            if (!revision || !HEX64.test(revision)) return null;
-            return api.artifactUrl(creationId, path, revision, download);
-          };
-          const loadArtifactText = async (creationId, path) => {
-            const revision = snapshot?.artifactRevisions?.[creationId]?.[path];
-            if (!revision || !HEX64.test(revision)) throw new Error("\u4EA4\u4ED8\u7248\u672C\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002");
-            return api.artifactText(api.artifactUrl(creationId, path, revision));
-          };
-          const stageForCreation = (record3) => {
-            const term = snapshot?.terminations?.[record3.id];
-            if (term?.abandonedAt) return { label: "\u5DF2\u653E\u5F03", tone: "danger" };
-            if (term?.requestedAt) return { label: "\u653E\u5F03\u5F85\u6838\u5BF9", tone: "warning" };
-            if (record3.completedAt) return { label: "\u5DF2\u5B8C\u6210", tone: "success" };
-            if (record3.executedAt) {
-              return {
-                label: chatWindow.running === true ? "\u6267\u884C\u4E2D" : chatWindow.running === false ? "\u5DF2\u505C\u6B62 \xB7 \u5F85\u7EE7\u7EED" : "\u6267\u884C\u72B6\u6001\u672A\u77E5",
-                tone: chatWindow.running === true ? "success" : "warning"
-              };
-            }
-            if (record3.brief) return { label: "\u5F85\u786E\u8BA4", tone: "warning" };
-            return { label: "\u5C1A\u672A\u5F00\u59CB", tone: "neutral" };
-          };
-          const presetAgents = data?.executionCatalog?.environments?.find((env) => env.id === "dsh")?.agents || [];
-          const presetNode = conversation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-contextGroup", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-contextLabel", children: "Preset" }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
-              Select,
-              {
-                className: "cs-remotePresetSelect",
-                "aria-label": "\u8FDC\u7AEF\u4F1A\u8BDD preset",
-                value: conversation.agentPreset || "",
-                disabled: !writable || Boolean(conversation.sessionId) || Boolean(sessionStore?.locked(draftKey)) || !role,
-                onChange: (event) => {
-                  void runAction("conversation.preset.set", { agentPreset: event.target.value || null });
-                },
-                children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: "", children: "Bot \u9ED8\u8BA4 preset" }),
-                  presetAgents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("option", { value: agent.id, disabled: Boolean(agent.broken), children: [
-                    agent.name,
-                    agent.broken ? " \xB7 \u4E0D\u53EF\u7528" : ""
-                  ] }, agent.id))
-                ]
-              }
-            )
-          ] }) : null;
-          const draftController = useMemo8(() => ({
-            text: draft.text || "",
-            setText: (value) => {
-              const store = sessionStoreRef.current;
-              if (store) store.edit(currentRef.current || "new", value);
-            }
-          }), [draft.text, draftKey, sessionStore]);
-          const composerNoticeList = [];
-          if (view.message) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "info", children: view.message }, "view-message"));
-          if (error62) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }, "page-error"));
-          if (draft.error) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: draft.error }, "draft-error"));
-          if (draft.terminated) {
-            composerNoticeList.push(
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u8F93\u5165\u5DF2\u7EC8\u6B62\uFF1B\u662F\u5426\u66FE\u88AB Native \u63A5\u53D7\u4ECD\u672A\u77E5\u3002\u8BF7\u4EE5\u8FDC\u7AEF\u653E\u5F03\u6216\u5220\u9664\u7EC8\u6001\u4E3A\u51C6\uFF0C\u4E0D\u4EE3\u8868\u521B\u4F5C\u5B8C\u6210\u3002" }, "terminated")
-            );
-          }
-          if (draft.operation) {
-            composerNoticeList.push(
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
-                Notice,
-                {
-                  tone: "warning",
-                  icon: "clock",
-                  action: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", disabled: draft.busy, onClick: () => {
-                    void recoverDraft(draftKey);
-                  }, children: "\u67E5\u8BE2\u539F\u64CD\u4F5C" }),
-                  children: [
-                    "\u539F\u64CD\u4F5C ",
-                    draft.operation.operationId,
-                    "\uFF1A",
-                    draft.receipt?.status || "submitted",
-                    "\u3002\u6B63\u6587\u548C\u76EE\u6807\u9501\u5B9A\uFF0C\u6838\u5BF9\u524D\u4E0D\u80FD\u91CD\u53D1\u3002"
-                  ]
-                },
-                "pending-current"
-              )
-            );
-          }
-          if (sessionStore) {
-            for (const [id, pendingDraft] of sessionStore.pending()) {
-              if (id === draftKey || !pendingDraft.operation) continue;
-              composerNoticeList.push(
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
-                  Notice,
-                  {
-                    tone: "warning",
-                    icon: "clock",
-                    action: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Button, { size: "sm", disabled: pendingDraft.busy, onClick: () => {
-                      void recoverDraft(id);
-                    }, children: [
-                      "\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF1A",
-                      id
-                    ] }),
-                    children: [
-                      "\u72EC\u7ACB\u5BF9\u8BDD\u7684\u539F\u64CD\u4F5C ",
-                      pendingDraft.operation.operationId,
-                      " \u5C1A\u5F85\u6838\u5BF9\uFF1B\u4E0D\u80FD\u7528\u65B0 ID \u91CD\u53D1\u3002"
-                    ]
-                  },
-                  id
-                )
-              );
-            }
-          }
-          if (conversation && termination?.requestedAt && !termination.abandonedAt) {
-            composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\u3002" }, "termination"));
-          }
-          const composerNotices = composerNoticeList.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-composerNotices", children: composerNoticeList }) : null;
-          const showStop = Boolean(conversation?.sessionId || draft.operation?.action === "conversation.chat");
-          const composerActions = showStop || creation && !creation.completedAt && !termination?.requestedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteComposerActions", children: [
-            showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              Button,
-              {
-                size: "sm",
-                variant: "quiet",
-                disabled: !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.cancel", draftKey)),
-                onClick: () => {
-                  void stopCurrentTurn();
-                },
-                children: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21"
-              }
-            ) : null,
-            showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              Button,
-              {
-                size: "sm",
-                variant: "quiet",
-                disabled: !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.queue.clear", draftKey)),
-                onClick: () => setConfirm({
-                  type: "queue",
-                  target: current,
-                  title: "\u6E05\u7A7A\u8FDC\u7AEF\u5F85\u53D1\u9001\u961F\u5217\uFF1F",
-                  message: "\u4EC5\u79FB\u9664\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\uFF0C\u4E0D\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u6216\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u3002"
-                }),
-                children: "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217"
-              }
-            ) : null,
-            !creation && showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              Button,
-              {
-                size: "sm",
-                variant: "danger",
-                disabled: !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
-                onClick: () => setConfirm({
-                  type: "abandon",
-                  target: current,
-                  title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
-                  message: "\u5148\u8BFB\u53D6\u8FDC\u7AEF\u786E\u8BA4\u7684\u521B\u4F5C\u76EE\u6807\uFF0C\u518D\u505C\u6B62\u5E76\u5904\u7F6E\u961F\u5217\u3002\u539F\u6D88\u606F\u7ED3\u679C\u672A\u77E5\u4F1A\u4FDD\u7559\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u6216\u5220\u9664\u539F\u64CD\u4F5C\u3002"
-                }),
-                children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C"
-              }
-            ) : null
-          ] }) : null;
-          const taskExtras = creation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteTaskExtras", children: [
-            termination?.requestedAt && !termination.abandonedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\uFF1B\u4E0D\u4F1A\u4F2A\u9020\u6210\u5B8C\u6210\u3002" }) : null,
-            termination?.externalWorkUnknown ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u53EF\u80FD\u4ECD\u5728\u8FD0\u884C\uFF1B\u505C\u6B62\u521B\u4F5C\u4E0D\u64A4\u9500\u5916\u90E8\u52A8\u4F5C\u3002" }) : null,
-            !creation.completedAt && !termination?.requestedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              Button,
-              {
-                variant: "danger",
-                disabled: !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
-                onClick: () => setConfirm({
-                  type: "abandon",
-                  target: current,
-                  title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
-                  message: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u5E76\u5904\u7F6E\u5F85\u53D1\u9001\u961F\u5217\uFF1B\u4EC5\u5728\u8FDC\u7AEF\u786E\u8BC1\u7ED3\u7B97\u540E\u624D\u663E\u793A\u5DF2\u653E\u5F03\u5E76\u5141\u8BB8\u5F52\u6863\u3002\u7B2C\u4E09\u65B9\u5F02\u6B65\u52A8\u4F5C\u53EF\u80FD\u7EE7\u7EED\uFF0C\u53D6\u6D88\u4E0D\u4FDD\u8BC1\u8D39\u7528\u505C\u6B62\u3002"
-                }),
-                children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C"
-              }
-            ) : null
-          ] }) : null;
-          const pendingInteraction = active && conversation ? interactions.find((item) => item.agentId === conversation.sessionId && (item.event === "user-questions/request" || item.event === "approval/request")) : void 0;
-          async function connectFromGate() {
-            if (gateBusy || typeof props.onConnect !== "function") return;
-            setGateBusy(true);
-            setError("");
-            try {
-              await props.onConnect();
-            } catch (failure2) {
-              setError(messageOf2(failure2, "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"));
-            } finally {
-              setGateBusy(false);
-            }
-          }
-          if (!ready) {
-            const hostName = view.host?.name || "";
-            const phaseLabel = view.host ? REMOTE_PHASE_LABELS[view.phase] || "\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5" : "\u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDC\u7AEF\u4E3B\u673A";
-            return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: view.host ? "server" : "settings", size: 21 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: view.host ? hostName + " \xB7 " + phaseLabel : phaseLabel }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: view.message || (view.host ? "\u8FDE\u63A5\u540E\u5373\u53EF\u590D\u7528\u521B\u4F5C\u754C\u9762\uFF1B\u8FDE\u63A5\u53EA\u505A\u9884\u68C0\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u670D\u52A1\u3002" : "\u5728\u300C\u8FDC\u7AEF\u300D\u9875\u9762\u4ECE\u672C\u673A SSH \u914D\u7F6E\u9009\u62E9\uFF0C\u6216\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A\u3002") }),
-              error62 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
-                view.host ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, loading: gateBusy, onClick: () => {
-                  void connectFromGate();
-                }, children: "\u8FDE\u63A5\u5E76\u9884\u68C0" }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
-              ] })
-            ] }) });
-          }
-          const normalized = normalizedSnapshot();
-          if (!normalized) {
-            if (loading) {
-              return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Spinner, { size: 22 }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A" })
-              ] }) });
-            }
-            return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "alert", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "alert", size: 21 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u6CA1\u80FD\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: error62 || "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, onClick: () => {
-                  void loadInitial();
-                }, children: "\u91CD\u65B0\u8BFB\u53D6" }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
-              ] })
-            ] }) });
-          }
-          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              CreateWorkspace,
-              {
-                snapshot: normalized,
-                runAction,
-                chat,
-                busy,
-                refreshSnapshot: refreshCurrent,
-                locationPicker,
-                extraContext: presetNode,
-                composerNotices,
-                extraComposerActions: composerActions,
-                taskExtras,
-                draftController,
-                composerDisabled,
-                specLocked,
-                artifactHref,
-                artifactAvailable,
-                loadArtifactText,
-                stageForCreation,
-                archiveBlocked: (targetConversation) => {
-                  const record3 = data?.creations?.find((item) => item.conversationId === targetConversation.id);
-                  const term = record3 ? snapshot?.terminations?.[record3.id] : void 0;
-                  if (term?.abandonedAt) return false;
-                  const activeWork = Boolean(record3 && (record3.brief || record3.executedAt) && !record3.completedAt);
-                  const running = targetConversation.id === current && chatWindow.running === true;
-                  return activeWork || running;
-                }
-              }
-            ),
-            active && confirm ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              ConfirmDialog,
-              {
-                title: confirm.title,
-                message: confirm.message,
-                confirmLabel: "\u786E\u8BA4",
-                busy,
-                onCancel: () => {
-                  if (!busy) setConfirm(null);
-                },
-                onConfirm: async () => {
-                  let ok = false;
-                  if (confirm.type === "queue") {
-                    ok = await perform(async () => Boolean(await submitAction("session.queue.clear", {}, confirm.target || currentRef.current)));
-                  } else if (confirm.type === "abandon") {
-                    ok = await abandonCurrent();
-                  }
-                  if (ok) setConfirm(null);
-                }
-              }
-            ) : null,
-            active && pendingInteraction ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-              InteractionDialog,
-              {
-                interaction: pendingInteraction,
-                api,
-                onDone: () => setInteractions((items) => items.filter((item) => item.eventId !== pendingInteraction.eventId))
-              },
-              pendingInteraction.generation + "/" + pendingInteraction.eventId
-            ) : null
-          ] });
-        }
-        function RemoteCreatePage(props) {
-          return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
-            ErrorBoundary,
-            {
-              resetKey: props.view?.host?.id || props.api,
-              fallback: (failure2, reset) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker: props.locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage: props.onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "alert", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "alert", size: 21 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u8FDC\u7AEF\u521B\u4F5C\u754C\u9762\u6682\u65F6\u65E0\u6CD5\u663E\u793A" }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: messageOf2(failure2, "\u9875\u9762\u6E32\u67D3\u65F6\u53D1\u751F\u672A\u77E5\u9519\u8BEF\u3002") }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "refresh", iconSize: 15, onClick: reset, children: "\u91CD\u8BD5\u5F53\u524D\u9875\u9762" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: props.onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
-                ] })
-              ] }) }),
-              children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemoteCreateInner, { ...props })
-            }
-          );
-        }
-        return { RemoteCreatePage };
-      }
-
-      // src/client/remote/styles.ts
-      var REMOTE_STUDIO_CSS = [
-        ".cs-remoteConfigPage{display:flex;flex-direction:column;gap:18px;min-width:0}",
-        ".cs-remoteConfigCard{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px}",
-        ".cs-remoteConfigCard h2,.cs-remoteConfigCard h3{margin:0}",
-        ".cs-remoteConfigHint{margin:0;color:var(--cs-muted);font-size:12.5px;line-height:1.65;overflow-wrap:anywhere}",
-        ".cs-remoteConfigHostName{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}",
-        ".cs-remoteConfigHostMeta{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
-        ".cs-remoteConfigActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-        ".cs-remoteConfigList{display:flex;flex-direction:column;gap:8px;min-width:0}",
-        ".cs-remoteConfigHost{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent)}",
-        ".cs-remoteConfigHostMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 220px}",
-        ".cs-remoteConfigSummary{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;color:var(--cs-muted);font-size:12.5px;line-height:1.6}",
-        ".cs-remoteConfigDetails{margin-top:2px;padding-top:10px;border-top:1px solid var(--cs-border)}",
-        ".cs-remoteConfigDetails summary{cursor:pointer;color:var(--cs-muted);font-size:12px;line-height:1.6}",
-        ".cs-remoteConfigDetails dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:10px 0 0;font-size:12px;line-height:1.6}",
-        ".cs-remoteConfigDetails dt{color:var(--cs-muted)}",
-        ".cs-remoteConfigDetails dd{margin:0;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
-        ".cs-remoteConfigBots{display:flex;flex-direction:column;gap:8px;min-width:0}",
-        ".cs-remoteConfigBot{display:flex;flex-direction:column;gap:3px;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}",
-        ".cs-remoteConfigBotName{font-size:13px;font-weight:650;line-height:1.45}",
-        ".cs-remoteConfigBotMeta{color:var(--cs-muted);font-size:12px;line-height:1.55}",
-        ".cs-remoteModelCard{min-width:0}",
-        ".cs-remoteModelSummary{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 35%,transparent);color:var(--cs-muted);font-size:12.5px;line-height:1.5}",
-        ".cs-remoteModelSummary strong{color:var(--cs-text);font-weight:650}",
-        ".cs-remoteModelProviders{gap:10px}",
-        ".cs-remoteModelProvider{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 16px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 32%,transparent)}",
-        ".cs-remoteModelProviderHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
-        ".cs-remoteModelProviderTitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
-        ".cs-remoteModelProviderName{font-size:14.5px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}",
-        ".cs-remoteModelProviderId{color:var(--cs-muted);font-size:11.5px;line-height:1.4;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
-        ".cs-remoteModelProviderMeta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
-        ".cs-remoteModelChips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}",
-        ".cs-remoteModelDefault{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--cs-border);border-radius:12px;background:var(--cs-surface)}",
-        ".cs-remoteModelDefaultHead{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
-        ".cs-remoteModelDefaultCopy{display:flex;flex-direction:column;gap:2px;min-width:0}",
-        ".cs-remoteModelDefaultLabel{color:var(--cs-muted);font-size:11.5px;font-weight:600;letter-spacing:.02em}",
-        ".cs-remoteModelDefaultValue{font-size:13px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}",
-        ".cs-remoteModelSyncRow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:14px 16px;border:1px dashed var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-brand) 4%,var(--cs-surface))}",
-        ".cs-remoteModelSyncCopy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 260px}",
-        ".cs-remoteModelSyncTitle{font-size:13px;font-weight:600;line-height:1.4}",
-        ".cs-remoteModelSources{display:flex;flex-direction:column;gap:8px;min-width:0}",
-        ".cs-shell .cs-remoteModelSource{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;width:100%;height:auto;min-height:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 32%,var(--cs-surface));color:var(--cs-text);font-size:13px;font-weight:400;line-height:1.45;text-align:left;white-space:normal}",
-        ".cs-shell .cs-remoteModelSource:hover:not(:disabled){border-color:color-mix(in srgb,var(--cs-brand) 35%,var(--cs-border));background:var(--cs-surface)}",
-        ".cs-shell .cs-remoteModelSource--current{border-color:color-mix(in srgb,var(--cs-brand) 45%,var(--cs-border));background:var(--cs-brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cs-brand) 16%,transparent)}",
-        ".cs-shell .cs-remoteModelSource > svg{flex:0 0 auto;margin-top:2px;color:var(--cs-muted)}",
-        ".cs-shell .cs-remoteModelSource--current > svg{color:var(--cs-brand)}",
-        ".cs-remoteModelSourceText{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}",
-        ".cs-remoteModelSourceHead{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0}",
-        ".cs-remoteModelSourceName{font-size:13.5px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}",
-        ".cs-remoteModelSourceId{color:var(--cs-muted);font-size:11.5px;line-height:1.4;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
-        ".cs-remoteModelSourceMeta{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
-        ".cs-remoteModelPreview{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 30%,var(--cs-surface))}",
-        ".cs-remoteModelPreviewHead{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
-        ".cs-remoteModelPreviewTitle{font-size:13.5px;font-weight:650;line-height:1.4}",
-        ".cs-remoteModelPreviewMeta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 12px;margin:0;font-size:12.5px;line-height:1.55}",
-        ".cs-remoteModelPreviewMeta dt{color:var(--cs-muted)}",
-        ".cs-remoteModelPreviewMeta dd{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0;overflow-wrap:anywhere}",
-        ".cs-remoteModelCredential{display:flex;flex-direction:column;gap:4px;padding-top:10px;border-top:1px solid var(--cs-border)}",
-        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
-      ].join("\n");
-
       // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.js
       var external_exports = {};
       __export(external_exports, {
@@ -34458,6 +32901,1601 @@
         };
       }
       var defaultRemoteApi = createRemoteApi();
+
+      // src/client/remote/session-store.ts
+      function sessionErrorText(failure2) {
+        const code = typeof failure2?.code === "string" ? failure2.code : "";
+        const message = typeof failure2?.message === "string" ? failure2.message : "";
+        if (code === "NO_ADAPTER" || /no adapter registered for provider/i.test(message)) {
+          const provider = message.match(/provider\s+["\']?([^"\'\s]+)["\']?/i)?.[1] || "";
+          return `\u8FDC\u7AEF DSH \u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1${provider ? `\u300C${provider}\u300D` : ""}\uFF0C\u65E0\u6CD5\u8C03\u7528\u8BE5\u6A21\u578B\u3002\u8BF7\u5148\u5728\u8FDC\u7AEF DSH \u914D\u7F6E\u6A21\u578B\u4E0E\u51ED\u636E\uFF1B\u6216\u65B0\u5EFA\u5BF9\u8BDD\uFF0C\u5E76\u5728\u53D1\u9001\u524D\u9009\u62E9\u8FDC\u7AEF\u53EF\u7528\u7684\u6A21\u578B\u3002`;
+        }
+        if (code === "AUTH_MISSING" || code === "AUTH_FAILED" || /api key|credential|unauthorized|authentication/i.test(message)) {
+          return `\u8FDC\u7AEF\u6A21\u578B\u670D\u52A1\u9274\u6743\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8FDC\u7AEF DSH \u7684\u6A21\u578B\u51ED\u636E\u3002${message ? `\uFF08${message}\uFF09` : ""}`;
+        }
+        return `\u8FDC\u7AEF\u6A21\u578B\u8C03\u7528\u5931\u8D25\uFF1A${message || "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002"}`;
+      }
+      function isRemoteTerminationAction(action) {
+        return ["session.cancel", "session.queue.clear", "creation.abandon"].includes(action);
+      }
+      function remoteOperationMemoryKey(action, conversationId) {
+        return isRemoteTerminationAction(action) ? `@termination:${conversationId}:${action}` : conversationId;
+      }
+      function isRemoteLifecycleAction(action) {
+        return ["conversation.archive", "conversation.delete", "conversation.restore", "conversation.rename"].includes(action);
+      }
+      var RemoteSessionStore = class {
+        constructor(api) {
+          this.api = api;
+        }
+        api;
+        drafts = /* @__PURE__ */ new Map();
+        listeners = /* @__PURE__ */ new Set();
+        revision = 0;
+        snapshot = null;
+        subscribe = (listener) => {
+          this.listeners.add(listener);
+          return () => {
+            this.listeners.delete(listener);
+          };
+        };
+        version = () => this.revision;
+        emit() {
+          this.revision++;
+          for (const listener of this.listeners) listener();
+        }
+        draft(id) {
+          let value = this.drafts.get(id);
+          if (!value) {
+            value = { text: "", attachments: [], busy: false, error: "" };
+            this.drafts.set(id, value);
+          }
+          return value;
+        }
+        pending() {
+          return [...this.drafts.entries()].filter(([, draft]) => !!draft.operation);
+        }
+        pendingLocked(id) {
+          const value = this.draft(id);
+          return value.busy || !!value.operation;
+        }
+        /** Composer/Spec locks do not prohibit authorized historical lifecycle actions. */
+        locked(id) {
+          return this.pendingLocked(id) || !!this.draft(id).terminated;
+        }
+        operationKey(action, target) {
+          return isRemoteLifecycleAction(action) && this.draft(target).terminated ? `@lifecycle:${target}:${action}` : remoteOperationMemoryKey(action, target);
+        }
+        actionLocked(action, target) {
+          const key = this.operationKey(action, target);
+          return isRemoteLifecycleAction(action) ? this.pendingLocked(key) : this.locked(key);
+        }
+        edit(id, text) {
+          if (!this.locked(id)) {
+            this.draft(id).text = text;
+            this.emit();
+          }
+        }
+        replace(snapshot) {
+          if (this.snapshot && this.snapshot.deploymentId !== snapshot.deploymentId) throw new Error("\u8FDC\u7AEF\u90E8\u7F72\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF1B\u539F\u5BF9\u8BDD\u548C\u8349\u7A3F\u4E0D\u4F1A\u8FC1\u79FB\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u4E3B\u673A\u3002");
+          if (this.snapshot && Object.entries(this.snapshot.revisions).some(([key, revision]) => snapshot.revisions[key] !== void 0 && snapshot.revisions[key] < revision)) return;
+          for (const attachment of snapshot.data.pendingAttachments) {
+            if (!attachment.conversationId) continue;
+            const draft = this.draft(attachment.conversationId);
+            if (!draft.attachments.includes(attachment.id)) draft.attachments.push(attachment.id);
+          }
+          this.snapshot = structuredClone(snapshot);
+          this.emit();
+        }
+        async submit(command) {
+          const target = command.conversationId || command.creationId || command.operationId;
+          const id = this.operationKey(command.action, target);
+          const draft = this.draft(id);
+          if (draft.busy || draft.operation || draft.terminated) throw new Error("\u539F\u64CD\u4F5C\u5C1A\u5F85\u6838\u5BF9\uFF0C\u4E0D\u80FD\u7528\u65B0 ID \u91CD\u53D1\u3002");
+          draft.operation = structuredClone(command);
+          draft.busy = true;
+          draft.error = "";
+          this.emit();
+          try {
+            const response = await this.api.action(draft.operation);
+            if (response.snapshot) this.replace(response.snapshot);
+            this.settle(id, response.receipt);
+            return response;
+          } catch (error62) {
+            draft.receipt = { operationId: command.operationId, action: command.action, status: "unknown" };
+            draft.error = error62 instanceof Error ? error62.message : "\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5";
+            throw error62;
+          } finally {
+            draft.busy = false;
+            this.emit();
+          }
+        }
+        settle(id, receipt) {
+          const draft = this.draft(id);
+          if (draft.operation?.operationId !== receipt.operationId) return;
+          draft.receipt = receipt;
+          const result = receipt.result;
+          if (receipt.status === "committed" && draft.operation.action === "conversation.chat" && result?.deliveryTerminated === true) {
+            draft.terminated = true;
+            draft.operation = void 0;
+            draft.error = "\u8F93\u5165\u5DF2\u7EC8\u6B62\uFF1B\u662F\u5426\u66FE\u88AB Native \u63A5\u53D7\u4ECD\u672A\u77E5\u3002\u8BF7\u4EE5\u8FDC\u7AEF\u653E\u5F03\u6216\u5220\u9664\u7EC8\u6001\u4E3A\u51C6\uFF0C\u4E0D\u4EE3\u8868\u521B\u4F5C\u5B8C\u6210\u3002";
+          } else if (receipt.status === "committed" || receipt.status === "admitted") {
+            if (draft.operation.action === "conversation.chat") {
+              draft.admitted = true;
+              draft.text = "";
+              draft.attachments = [];
+            }
+            if (draft.operation.action === "attachment.remove") draft.attachments = draft.attachments.filter((id2) => id2 !== draft.operation.payload.attachmentId);
+            if (draft.operation.action === "attachment.clear" || draft.operation.action === "conversation.delete") draft.attachments = [];
+            if (draft.operation.action === "conversation.delete") draft.text = "";
+            draft.operation = void 0;
+            draft.error = receipt.viewUnavailable ? "\u8FDC\u7AEF\u5DF2\u63A5\u53D7\uFF0C\u4F46\u89C6\u56FE\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\uFF0C\u4E0D\u8981\u91CD\u65B0\u6267\u884C\u3002" : "";
+          } else if (receipt.status === "rejected") {
+            draft.operation = void 0;
+            draft.error = receipt.error?.message || "\u8FDC\u7AEF\u786E\u5B9A\u62D2\u7EDD\uFF0C\u53EF\u4FEE\u6539\u540E\u91CD\u65B0\u63D0\u4EA4\u3002";
+          } else {
+            draft.error = "\u7ED3\u679C\u672A\u77E5\u6216\u5C1A\u672A\u63A5\u7EB3\uFF1B\u76EE\u6807\u4E0E\u6B63\u6587\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\u3002";
+          }
+          this.emit();
+        }
+        async recover(id) {
+          const draft = this.draft(id);
+          if (!draft.operation || draft.busy) return;
+          draft.busy = true;
+          this.emit();
+          try {
+            this.settle(id, await this.api.operation(draft.operation.operationId));
+          } finally {
+            draft.busy = false;
+            this.emit();
+          }
+        }
+      };
+      var RemoteChatWindow = class {
+        records = [];
+        running = null;
+        hasMore = false;
+        error = "";
+        apply(frame) {
+          if (frame.type === "snapshot") {
+            this.error = "";
+            const incoming = Array.isArray(frame.records) ? frame.records.slice(-500).map((record3) => record3.type === "event" ? record3 : { type: "event", event: record3 }) : [];
+            const maxExisting = this.records.reduce((max2, record3) => Math.max(max2, record3.event?.seq ?? -1), -1);
+            const cursor = typeof frame.cursor === "number" ? frame.cursor : void 0;
+            if (cursor !== void 0 && cursor < maxExisting) this.merge(incoming);
+            else this.records = incoming;
+            this.hasMore = !!frame.hasMore || Array.isArray(frame.records) && frame.records.length > 500;
+            const running = frame.running ?? frame.state?.running;
+            if (typeof running === "boolean") this.running = running;
+          } else if (frame.type === "event") this.merge([frame.event ? frame : { type: "event", event: frame }]);
+          else if (frame.type === "state" || frame.type === "session") {
+            if (typeof frame.running === "boolean") this.running = frame.running;
+          }
+        }
+        merge(records) {
+          const bySeq = /* @__PURE__ */ new Map();
+          for (const record3 of [...this.records, ...records]) bySeq.set(record3.event?.seq ?? record3.seq ?? JSON.stringify(record3), record3.type === "event" ? record3 : { type: "event", event: record3 });
+          this.records = [...bySeq.values()].sort((a, b) => (a.event?.seq || 0) - (b.event?.seq || 0)).slice(-1e3);
+        }
+        prepend(records, hasMore) {
+          const recent = this.records;
+          this.records = [];
+          this.merge([...records, ...recent]);
+          const oldest = records[0]?.event?.seq ?? records[0]?.seq;
+          if (oldest !== void 0 && this.before !== void 0 && this.before > oldest) {
+            this.records = [];
+            this.merge(records);
+          }
+          this.hasMore = hasMore;
+        }
+        get messages() {
+          return chatMessages(this.records);
+        }
+        get sessionError() {
+          let lastError = null;
+          let lastTurnStart = -1;
+          for (const record3 of this.records) {
+            const event = record3.event;
+            if (!event || typeof event.seq !== "number") continue;
+            if (event.type === "turn/start") lastTurnStart = event.seq;
+            else if (event.type === "turn/end") {
+              const reason = event.data?.reason;
+              if (reason?.kind === "error" || reason?.error || reason?.failure) {
+                lastError = { seq: event.seq, message: sessionErrorText(reason?.error || reason?.failure || {}) };
+              } else {
+                lastError = null;
+              }
+            }
+          }
+          if (lastError && lastTurnStart > lastError.seq) return "";
+          return lastError?.message || "";
+        }
+        get before() {
+          return this.records[0]?.event?.seq;
+        }
+      };
+
+      // src/client/remote/brief-digest.ts
+      async function remoteBriefDigest(brief) {
+        if (!globalThis.crypto?.subtle) throw new Error("\u5F53\u524D\u73AF\u5883\u65E0\u6CD5\u6821\u9A8C\u4EFB\u52A1\u4E66\u6458\u8981\uFF0C\u8BF7\u5728\u53D7\u4FE1\u6D4F\u89C8\u5668\u4E2D\u91CD\u65B0\u6253\u5F00\u3002");
+        const canonical = JSON.stringify([brief.title, brief.content, brief.submittedAt]);
+        const hash2 = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+        return Array.from(new Uint8Array(hash2), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+
+      // src/client/work-location.tsx
+      var import_jsx_runtime14 = require("react/jsx-runtime");
+      var REMOTE_PHASE_LABELS = {
+        unconfigured: "\u672A\u914D\u7F6E",
+        disconnected: "\u5DF2\u65AD\u5F00",
+        connecting: "\u8FDE\u63A5\u4E2D",
+        ready: "\u5DF2\u5C31\u7EEA",
+        "needs-update": "\u5F85\u66F4\u65B0",
+        "auth-required": "\u9700\u8981\u91CD\u65B0\u6388\u6743",
+        incompatible: "\u7248\u672C\u4E0D\u517C\u5BB9",
+        error: "\u8FDE\u63A5\u9519\u8BEF"
+      };
+      function createWorkLocationPicker(React31, core) {
+        const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
+        const { Icon, Button } = core;
+        function WorkLocationPicker({
+          location,
+          hosts,
+          view,
+          busy = false,
+          onSelectLocal,
+          onSelectRemote,
+          onManage
+        }) {
+          const [open2, setOpen] = useState15(false);
+          const [sshOpen, setSshOpen] = useState15(false);
+          const rootRef = useRef15(null);
+          const isRemote = location === "remote";
+          const activeHost = view?.host ?? null;
+          const summaries = hosts?.hosts ?? [];
+          const triggerName = isRemote ? activeHost?.name || "SSH" : "\u6B64\u8BA1\u7B97\u673A";
+          useEffect14(() => {
+            if (!open2) return;
+            function handleOutside(event) {
+              if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+            }
+            function handleKey(event) {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+                const trigger = rootRef.current?.querySelector?.(".cs-workLocationTrigger");
+                if (trigger) trigger.focus();
+              }
+            }
+            document.addEventListener("mousedown", handleOutside);
+            document.addEventListener("touchstart", handleOutside);
+            document.addEventListener("keydown", handleKey);
+            return () => {
+              document.removeEventListener("mousedown", handleOutside);
+              document.removeEventListener("touchstart", handleOutside);
+              document.removeEventListener("keydown", handleKey);
+            };
+          }, [open2]);
+          useEffect14(() => {
+            if (open2 && isRemote) setSshOpen(true);
+          }, [open2, isRemote]);
+          useEffect14(() => {
+            if (busy) setOpen(false);
+          }, [busy]);
+          function chooseLocal() {
+            if (busy) return;
+            setOpen(false);
+            onSelectLocal?.();
+          }
+          function chooseRemote(id) {
+            if (busy) return;
+            setOpen(false);
+            onSelectRemote?.(id);
+          }
+          function manage() {
+            setOpen(false);
+            onManage?.();
+          }
+          function hostStatus(summary) {
+            if (summary.active && view?.host?.id === summary.host.id) {
+              return REMOTE_PHASE_LABELS[view.phase] || "\u72B6\u6001\u672A\u77E5";
+            }
+            return "\u672A\u8FDE\u63A5";
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-workLocation", ref: rootRef, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+              Button,
+              {
+                size: "sm",
+                variant: "quiet",
+                icon: isRemote ? "server" : "computer",
+                iconSize: 15,
+                className: "cs-workLocationTrigger",
+                "aria-haspopup": "dialog",
+                "aria-expanded": open2,
+                "aria-label": `\u5DE5\u4F5C\u4F4D\u7F6E\uFF1A${isRemote ? `SSH${activeHost ? ` \xB7 ${activeHost.name}` : ""}` : "\u6B64\u8BA1\u7B97\u673A"}`,
+                title: "\u9009\u62E9\u65B0\u5BF9\u8BDD\u7684\u5DE5\u4F5C\u4F4D\u7F6E",
+                disabled: busy,
+                onClick: () => {
+                  setOpen((current) => {
+                    const next = !current;
+                    if (next) setSshOpen(isRemote || summaries.length === 1);
+                    return next;
+                  });
+                },
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationTriggerText", children: [
+                    isRemote ? "SSH" : "\u6B64\u8BA1\u7B97\u673A",
+                    isRemote && activeHost ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationTriggerHost", children: [
+                      " \xB7 ",
+                      activeHost.name
+                    ] }) : null
+                  ] }),
+                  isRemote ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: `cs-workLocationDot cs-workLocationDot--${view?.phase || "disconnected"}`, "aria-hidden": "true" }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationChevron", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "chevronDown", size: 13 }) })
+                ]
+              }
+            ),
+            open2 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-workLocationMenu", role: "dialog", "aria-label": "\u5DE5\u4F5C\u4F4D\u7F6E", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationMenuHead", children: "\u5DE5\u4F5C\u4F4D\u7F6E" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                Button,
+                {
+                  variant: "quiet",
+                  className: `cs-workLocationOption${!isRemote ? " cs-workLocationOption--current" : ""}`,
+                  icon: "computer",
+                  iconSize: 15,
+                  "aria-pressed": !isRemote,
+                  disabled: busy,
+                  onClick: chooseLocal,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationOptionText", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionTitle", children: "\u6B64\u8BA1\u7B97\u673A" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionMeta", children: "\u672C\u673A DSH \u4E0E\u672C\u5730\u5DE5\u4F5C\u533A" })
+                    ] }),
+                    !isRemote ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationCheck", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "check", size: 14 }) }) : null
+                  ]
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                Button,
+                {
+                  variant: "quiet",
+                  className: "cs-workLocationOption cs-workLocationSshRow",
+                  icon: "server",
+                  iconSize: 15,
+                  "aria-expanded": sshOpen,
+                  "aria-controls": "cs-workLocationSshList",
+                  disabled: busy,
+                  onClick: () => setSshOpen((current) => !current),
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationOptionText", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionTitle", children: "SSH" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionMeta", children: summaries.length ? `${summaries.length} \u53F0\u5DF2\u4FDD\u5B58\u4E3B\u673A` : "\u8FD8\u6CA1\u6709\u914D\u7F6E\u4E3B\u673A" })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationChevron", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: sshOpen ? "chevronDown" : "chevronRight", size: 13 }) })
+                  ]
+                }
+              ),
+              sshOpen ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationHosts", id: "cs-workLocationSshList", role: "group", "aria-label": "\u8FDC\u7AEF\u4E3B\u673A", children: summaries.length ? summaries.map((summary) => {
+                const selected = isRemote && activeHost?.id === summary.host.id;
+                return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                  Button,
+                  {
+                    variant: "quiet",
+                    className: `cs-workLocationHost${selected ? " cs-workLocationHost--current" : ""}`,
+                    icon: "server",
+                    iconSize: 14,
+                    "aria-pressed": selected,
+                    disabled: busy,
+                    onClick: () => chooseRemote(summary.host.id),
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationHostText", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationHostName", children: summary.host.name }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationHostMeta", children: [
+                          summary.host.sshAlias || summary.host.sshHost || summary.host.url || "\u8FDC\u7AEF\u4E3B\u673A",
+                          " \xB7 ",
+                          hostStatus(summary)
+                        ] })
+                      ] }),
+                      selected ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationCheck", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "check", size: 14 }) }) : null
+                    ]
+                  },
+                  summary.host.id
+                );
+              }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationEmpty", children: "\u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDC\u7AEF\u4E3B\u673A\u3002\u8FDE\u63A5\u4F7F\u7528\u672C\u673A SSH \u914D\u7F6E\u6216\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A\u3002" }) }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationFoot", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                Button,
+                {
+                  variant: "quiet",
+                  size: "sm",
+                  className: "cs-workLocationManage",
+                  icon: "settings",
+                  iconSize: 14,
+                  disabled: busy,
+                  onClick: manage,
+                  children: "\u7BA1\u7406\u8FDC\u7AEF\u2026"
+                }
+              ) }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationHint", children: "\u5207\u6362\u5DE5\u4F5C\u4F4D\u7F6E\u4E0D\u4F1A\u79FB\u52A8\u6216\u590D\u5236\u5DF2\u6709\u5BF9\u8BDD\uFF1B\u65E7\u4E3B\u673A\u7684\u4EFB\u52A1\u4F1A\u7EE7\u7EED\u8FD0\u884C\u3002" })
+            ] }) : null
+          ] });
+        }
+        return { WorkLocationPicker };
+      }
+
+      // src/client/remote/create-page.tsx
+      var import_jsx_runtime15 = require("react/jsx-runtime");
+      var HEX64 = /^[a-f0-9]{64}$/;
+      var NOOP_SUBSCRIBE2 = () => () => {
+      };
+      var newId = () => "remote-" + crypto.randomUUID();
+      function pickLatestConversation(conversations) {
+        return [...conversations || []].filter((item) => !item.archivedAt).sort((a, b) => String(b.lastActiveAt || "").localeCompare(String(a.lastActiveAt || "")))[0]?.id || null;
+      }
+      function messageOf2(error62, fallback) {
+        return error62 instanceof Error && error62.message ? error62.message : fallback;
+      }
+      function isTransportError(error62) {
+        return error62 instanceof RemoteApiError && ["DISCONNECTED", "NETWORK_ERROR", "TIMEOUT"].includes(error62.code);
+      }
+      function createRemoteCreatePage(React31, core, CreateWorkspace) {
+        const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useMemo: useMemo8, useSyncExternalStore: useSyncExternalStore2 } = React31;
+        const {
+          Button,
+          Field,
+          TextInput,
+          Select,
+          Modal,
+          ConfirmDialog,
+          Notice,
+          InlineError,
+          Spinner,
+          Icon,
+          ErrorBoundary
+        } = core;
+        function InteractionDialog({ interaction, api, onDone }) {
+          const [answers, setAnswers] = useState15({});
+          const [custom2, setCustom] = useState15({});
+          const [busy, setBusy] = useState15(false);
+          const [error62, setError] = useState15("");
+          const decision = useRef15(newId());
+          const submittedOutcome = useRef15(void 0);
+          const [submitted, setSubmitted] = useState15(false);
+          const questions = Array.isArray(interaction.request.questions) ? interaction.request.questions : [];
+          const questionMode = interaction.event === "user-questions/request";
+          async function answer(outcome) {
+            if (busy) return;
+            setBusy(true);
+            setError("");
+            try {
+              if (submittedOutcome.current === void 0) submittedOutcome.current = structuredClone(outcome);
+              setSubmitted(true);
+              await api.answer(interaction.eventId, submittedOutcome.current, decision.current);
+              onDone();
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u56DE\u7B54\u5931\u8D25\uFF1B\u8BF7\u6838\u5BF9\u8BE5\u8BF7\u6C42\u4ECD\u6709\u6548\u3002"));
+            } finally {
+              setBusy(false);
+            }
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+            Modal,
+            {
+              title: questionMode ? "\u8FDC\u7AEF Bot \u60F3\u786E\u8BA4\u4E00\u4E0B" : "\u8FDC\u7AEF\u6743\u9650\u786E\u8BA4",
+              subtitle: "\u4EC5\u56DE\u7B54\u5F53\u524D\u8FDC\u7AEF\u4F1A\u8BDD\uFF1B\u53D6\u6D88\u89C2\u5BDF\u4E0D\u4F1A\u505C\u6B62\u8FDC\u7AEF\u4EFB\u52A1\u3002",
+              busy,
+              onClose: onDone,
+              footer: questionMode ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { disabled: busy, onClick: () => answer({ answers: questions.map((q, i2) => ({ id: q.id || String(i2), selected: [] })) }), children: "\u8DF3\u8FC7" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  Button,
+                  {
+                    variant: "primary",
+                    loading: busy,
+                    onClick: () => answer({
+                      answers: questions.map((q, i2) => ({
+                        id: q.id || String(i2),
+                        selected: answers[i2] || [],
+                        ...q.intent?.kind === "approval" ? {} : { custom: custom2[i2] || "" }
+                      }))
+                    }),
+                    children: "\u63D0\u4EA4\u9009\u62E9"
+                  }
+                )
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { disabled: busy, onClick: () => answer("rejected"), children: "\u62D2\u7EDD" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", loading: busy, onClick: () => answer("allowed-once"), children: "\u5141\u8BB8\u672C\u6B21" })
+              ] }),
+              children: [
+                questionMode ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askList", children: questions.map((q, i2) => {
+                  const selectedValues = answers[i2] || [];
+                  const multi = Boolean(q.multiSelect ?? q.multi_select);
+                  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-askItem", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-askMeta", children: [
+                      q.header ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askHeader", children: q.header }) : null,
+                      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askMode", children: multi ? "\u53EF\u591A\u9009" : "\u5355\u9009" })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askQuestion", children: q.question }),
+                    q.detail ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askQuestion", children: q.detail }) : null,
+                    (q.options || []).length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askOptions", role: multi ? "group" : "radiogroup", "aria-label": q.question, children: (q.options || []).map((option) => {
+                      const selected = selectedValues.includes(option.label);
+                      return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                        Button,
+                        {
+                          variant: "quiet",
+                          role: multi ? "checkbox" : "radio",
+                          "aria-checked": selected,
+                          "aria-label": option.label,
+                          disabled: busy || submitted,
+                          className: "cs-askOption" + (selected ? " cs-askOption--selected" : ""),
+                          onClick: () => setAnswers({
+                            ...answers,
+                            [i2]: multi ? selected ? selectedValues.filter((value) => value !== option.label) : [...selectedValues, option.label] : [option.label]
+                          }),
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askCheck", "aria-hidden": "true", children: selected ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "check", size: 12 }) : null }),
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "cs-askOptionText", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askOptionLabel", children: option.label }),
+                              option.description ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askOptionDesc", children: option.description }) : null
+                            ] })
+                          ]
+                        },
+                        option.label
+                      );
+                    }) }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Field, { label: "\u5176\u4ED6\u56DE\u7B54", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                      TextInput,
+                      {
+                        value: custom2[i2] || "",
+                        disabled: busy || submitted || q.intent?.kind === "approval",
+                        onChange: (event) => setCustom({ ...custom2, [i2]: event.target.value })
+                      }
+                    ) })
+                  ] }, q.id || i2);
+                }) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("pre", { className: "cs-approvalPre", children: JSON.stringify(interaction.request, null, 2) }),
+                error62 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }) : null
+              ]
+            }
+          );
+        }
+        function RemotePageFrame({ locationPicker, title, eyebrow, onManage, children }) {
+          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-page cs-createPage", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("header", { className: "cs-createTop", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-createHeading", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-createTitleRow", children: [
+                  eyebrow ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-createEyebrow", children: eyebrow }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("h1", { className: "cs-createTitle", children: title })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createContext", "aria-label": "\u5F53\u524D\u5DE5\u4F5C\u4F4D\u7F6E", children: locationPicker })
+              ] }),
+              onManage ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createTopActions", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", variant: "quiet", icon: "settings", iconSize: 15, onClick: onManage, children: "\u7BA1\u7406\u8FDC\u7AEF\u2026" }) }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createStage", children })
+          ] });
+        }
+        function RemoteCreateInner(props) {
+          const api = props.api;
+          const view = props.view;
+          const active = props.active !== false;
+          const notify = typeof props.notify === "function" ? props.notify : () => {
+          };
+          const locationPicker = props.locationPicker;
+          const onManage = props.onManage;
+          const [sessionStore, setSessionStore] = useState15(props.store || null);
+          const [current, setCurrent] = useState15(props.__initialCurrent || null);
+          const [loading, setLoading] = useState15(true);
+          const [error62, setError] = useState15("");
+          const [connection, setConnection] = useState15("connected");
+          const [connectionError, setConnectionError] = useState15("");
+          const [busy, setBusy] = useState15(false);
+          const [confirm, setConfirm] = useState15(null);
+          const [chatWindow, setChatWindow] = useState15(new RemoteChatWindow());
+          const [chatRevision, setChatRevision] = useState15(0);
+          const [followNonce, setFollowNonce] = useState15(0);
+          const [loadingOlder, setLoadingOlder] = useState15(false);
+          const [interactions, setInteractions] = useState15([]);
+          const [gateBusy, setGateBusy] = useState15(false);
+          const aliveRef = useRef15(true);
+          const loadGeneration = useRef15(0);
+          const busyRef = useRef15(false);
+          const currentRef = useRef15(current);
+          const sessionStoreRef = useRef15(sessionStore);
+          const chatWindowRef = useRef15(chatWindow);
+          const activeRef = useRef15(active);
+          const connectionRef = useRef15(connection);
+          currentRef.current = current;
+          connectionRef.current = connection;
+          sessionStoreRef.current = sessionStore;
+          chatWindowRef.current = chatWindow;
+          activeRef.current = active;
+          const ready = view.phase === "ready" && Boolean(view.host) && Boolean(sessionStore);
+          const snapshot = sessionStore?.snapshot || null;
+          const data = snapshot?.data;
+          const conversations = data?.conversations || [];
+          const conversation = conversations.find((item) => item.id === current && !item.archivedAt) || null;
+          const creation = conversation ? data?.creations?.find((item) => item.conversationId === conversation.id) || null : null;
+          const role = conversation?.botId ? data?.roles?.find((item) => item.id === conversation.botId) || null : null;
+          const termination = creation ? snapshot?.terminations?.[creation.id] : void 0;
+          const draftKey = current || "new";
+          const draft = sessionStore ? sessionStore.draft(draftKey) : { text: "", attachments: [], busy: false, error: "" };
+          const writable = ready && !draft.terminated && !termination?.requestedAt && !conversation?.archivedAt;
+          const composerDisabled = connection !== "connected" || !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
+          const specLocked = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
+          const canTerminate = ready && !termination?.abandonedAt && !conversation?.archivedAt;
+          const subscribeStore = sessionStore ? sessionStore.subscribe : NOOP_SUBSCRIBE2;
+          const readStoreVersion = sessionStore ? sessionStore.version : () => 0;
+          useSyncExternalStore2(subscribeStore, readStoreVersion, readStoreVersion);
+          useEffect14(() => {
+            aliveRef.current = true;
+            return () => {
+              aliveRef.current = false;
+              loadGeneration.current += 1;
+            };
+          }, []);
+          function fail(message) {
+            setError(message);
+            notify(message, "error");
+          }
+          function applySnapshot(fresh) {
+            const currentStore = sessionStoreRef.current;
+            if (!currentStore) return;
+            if (currentStore.snapshot && currentStore.snapshot.deploymentId !== fresh.deploymentId) {
+              const nextStore = typeof props.onResetStore === "function" ? props.onResetStore() : new RemoteSessionStore(api);
+              const resolved = nextStore || new RemoteSessionStore(api);
+              sessionStoreRef.current = resolved;
+              setSessionStore(resolved);
+              resolved.replace(fresh);
+              return;
+            }
+            currentStore.replace(fresh);
+          }
+          function normalizedSnapshot() {
+            if (!data) return null;
+            const activeId = current && conversations.some((item) => item.id === current && !item.archivedAt) ? current : null;
+            const artifacts = { ...data.artifacts || {} };
+            for (const record3 of data.creations || []) {
+              const term = snapshot?.terminations?.[record3.id];
+              if (!record3.completedAt || term?.requestedAt) delete artifacts[record3.id];
+            }
+            return {
+              ...data,
+              activeConversationId: activeId,
+              pendingAttachments: (data.pendingAttachments || []).filter((item) => !item.conversationId || item.conversationId === activeId),
+              artifacts
+            };
+          }
+          async function loadInitial() {
+            const generation = ++loadGeneration.current;
+            const store = sessionStoreRef.current;
+            if (!store || view.phase !== "ready" || !view.host) {
+              setLoading(false);
+              return;
+            }
+            setLoading(true);
+            setError("");
+            try {
+              let target = currentRef.current;
+              let fresh;
+              try {
+                fresh = await api.snapshot(target || void 0);
+              } catch (failure2) {
+                if (!target) throw failure2;
+                target = null;
+                fresh = await api.snapshot();
+              }
+              if (generation !== loadGeneration.current) return;
+              if (target && !fresh.data.conversations.some((item) => item.id === target && !item.archivedAt)) {
+                target = pickLatestConversation(fresh.data.conversations);
+                if (target) fresh = await api.snapshot(target);
+              } else if (!target) {
+                target = pickLatestConversation(fresh.data.conversations);
+                if (target) fresh = await api.snapshot(target);
+              }
+              if (generation !== loadGeneration.current) return;
+              applySnapshot(fresh);
+              currentRef.current = target;
+              setCurrent(target);
+              setLoading(false);
+            } catch (failure2) {
+              if (generation !== loadGeneration.current) return;
+              if (isTransportError(failure2)) return;
+              setError(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u5931\u8D25\u3002"));
+              setLoading(false);
+            }
+          }
+          useEffect14(() => {
+            void loadInitial();
+            return () => {
+              loadGeneration.current += 1;
+            };
+          }, [api, view.host?.id, view.phase, sessionStore]);
+          async function refreshFor(id) {
+            try {
+              const fresh = await api.snapshot(id);
+              if (currentRef.current === id || currentRef.current === null) {
+                applySnapshot(fresh);
+                currentRef.current = id;
+                setCurrent(id);
+              }
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5BF9\u8BDD\u5931\u8D25\u3002"));
+            }
+          }
+          useEffect14(() => {
+            if (!data) return;
+            const activeConversations = data.conversations.filter((item) => !item.archivedAt);
+            if (!current || !activeConversations.some((item) => item.id === current)) {
+              const next = pickLatestConversation(activeConversations);
+              if (next !== current) {
+                currentRef.current = next;
+                setCurrent(next);
+                if (next) void refreshFor(next);
+              }
+            }
+          }, [data, current]);
+          const sessionId = conversation?.sessionId || "";
+          useEffect14(() => {
+            const win = new RemoteChatWindow();
+            chatWindowRef.current = win;
+            setChatWindow(win);
+            setChatRevision((value) => value + 1);
+            if (!active || view.phase !== "ready" || !sessionId) return;
+            let valid = true;
+            const update = () => {
+              if (valid) setChatRevision((value) => value + 1);
+            };
+            const stop = api.follow(sessionId, (frame) => {
+              if (!valid) return;
+              win.apply(frame);
+              update();
+            }, (failure2) => {
+              if (!valid) return;
+              win.error = failure2.message;
+              win.running = null;
+              update();
+            }, () => {
+              if (!valid || !win.error) return;
+              win.error = "";
+              update();
+            });
+            api.sessionState(sessionId).then((state) => {
+              if (!valid) return;
+              win.running = typeof state?.running === "boolean" ? state.running : null;
+              update();
+            }).catch((failure2) => {
+              if (!valid || isTransportError(failure2)) return;
+              win.error = failure2.message;
+              update();
+            });
+            return () => {
+              valid = false;
+              stop();
+            };
+          }, [api, sessionId, conversation?.id, view.phase, active, followNonce]);
+          useEffect14(() => {
+            if (!active || view.phase !== "ready" || !sessionId || !current) return;
+            let valid = true;
+            const win = chatWindowRef.current;
+            (async () => {
+              try {
+                const value = await api.readSession(sessionId);
+                if (!valid || chatWindowRef.current !== win) return;
+                win.merge(value.records || value.entries || []);
+                if (typeof value.hasMore === "boolean") win.hasMore = value.hasMore;
+                setChatRevision((n) => n + 1);
+              } catch {
+              }
+            })();
+            return () => {
+              valid = false;
+            };
+          }, [api, sessionId, current, view.phase, active, followNonce]);
+          useEffect14(() => {
+            if (!active || view.phase !== "ready" || !conversation?.sessionId || !current) return;
+            const target = current;
+            const sid = conversation.sessionId;
+            let valid = true;
+            let reading = false;
+            const timer = setInterval(async () => {
+              if (reading || !valid || connectionRef.current !== "connected") return;
+              reading = true;
+              try {
+                const [fresh, state] = await Promise.all([
+                  api.snapshot(target),
+                  api.sessionState(sid).catch(() => null)
+                ]);
+                if (!valid || currentRef.current !== target) return;
+                applySnapshot(fresh);
+                if (state && typeof state.running === "boolean") {
+                  const win = chatWindowRef.current;
+                  win.running = state.running;
+                  setChatRevision((value) => value + 1);
+                }
+              } catch (failure2) {
+                if (valid && !isTransportError(failure2)) setError(messageOf2(failure2, "\u8FDC\u7AEF\u6743\u5A01\u72B6\u6001\u6682\u4E0D\u53EF\u8BFB\u53D6\uFF1B\u4FDD\u7559\u4E0A\u6B21\u786E\u8BA4\u7684\u8BB0\u5F55\u3002"));
+              } finally {
+                reading = false;
+              }
+            }, 2e3);
+            return () => {
+              valid = false;
+              clearInterval(timer);
+            };
+          }, [api, current, conversation?.sessionId, view.phase, active]);
+          useEffect14(() => {
+            if (!active || view.phase !== "ready") {
+              setInteractions([]);
+              return;
+            }
+            let valid = true;
+            let generation = -1;
+            let connected = true;
+            const canceled = /* @__PURE__ */ new Set();
+            const stop = api.events((event) => {
+              if (!valid) return;
+              if (event.type === "reconnecting") {
+                connected = false;
+                generation = -1;
+                canceled.clear();
+                setInteractions([]);
+                setConnection("reconnecting");
+                setConnectionError("");
+                return;
+              }
+              if (!connected && event.type !== "ready") return;
+              if (event.type === "ready") {
+                if (!connected) {
+                  setConnection("connected");
+                  setConnectionError("");
+                }
+                connected = true;
+              }
+              const eventGeneration = event.type === "interaction" ? event.interaction.generation : event.generation;
+              if (eventGeneration < generation) return;
+              if (eventGeneration > generation) {
+                generation = eventGeneration;
+                canceled.clear();
+                setInteractions([]);
+              }
+              if (event.type === "cancel") {
+                canceled.add(eventGeneration + "/" + event.eventId);
+                setInteractions((items) => items.filter((item) => item.eventId !== event.eventId));
+              } else if (event.type === "interaction") {
+                const key = eventGeneration + "/" + event.interaction.eventId;
+                if (!canceled.has(key)) {
+                  setInteractions((items) => [...items.filter((item) => item.eventId !== event.interaction.eventId), event.interaction]);
+                }
+              } else {
+                setInteractions([]);
+                if (event.type === "disconnected") {
+                  connected = false;
+                  setConnection("disconnected");
+                  setConnectionError(event.message || "\u8FDC\u7AEF\u89C2\u5BDF\u5DF2\u65AD\u5F00\uFF0C\u95EE\u9898\u8BF7\u6C42\u5DF2\u8FC7\u671F\uFF1B\u91CD\u65B0\u8FDE\u63A5\u8BFB\u53D6\u3002");
+                }
+              }
+            }, (failure2) => {
+              if (valid) {
+                connected = false;
+                generation = -1;
+                canceled.clear();
+                setInteractions([]);
+                setConnection("disconnected");
+                setConnectionError(failure2.message);
+              }
+            }, () => {
+              if (valid) {
+                connected = true;
+                setConnection("connected");
+                setConnectionError("");
+              }
+            });
+            return () => {
+              valid = false;
+              stop();
+            };
+          }, [api, view.phase, active]);
+          async function refreshCurrent() {
+            try {
+              const fresh = await api.snapshot(currentRef.current || void 0);
+              applySnapshot(fresh);
+            } catch {
+            }
+          }
+          const lastConnectionRef = useRef15(connection);
+          useEffect14(() => {
+            const previous = lastConnectionRef.current;
+            lastConnectionRef.current = connection;
+            if (connection !== "connected" || previous === "connected") return;
+            if (!sessionStoreRef.current?.snapshot) void loadInitial();
+            else void refreshCurrent();
+          }, [connection]);
+          const refreshToken = props.refreshToken || 0;
+          useEffect14(() => {
+            if (!ready || !refreshToken) return;
+            void refreshCurrent();
+          }, [refreshToken]);
+          async function loadOlder() {
+            const win = chatWindowRef.current;
+            const id = currentRef.current;
+            const sid = conversation?.sessionId;
+            if (!sid || !id || loadingOlder) return;
+            setLoadingOlder(true);
+            try {
+              const value = await api.readSession(sid, win.before);
+              if (currentRef.current === id && chatWindowRef.current === win) {
+                win.prepend(value.records || value.entries || [], Boolean(value.hasMore));
+                setChatRevision((n) => n + 1);
+              }
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u8BFB\u53D6\u5386\u53F2\u5931\u8D25\u3002"));
+            } finally {
+              setLoadingOlder(false);
+            }
+          }
+          function makeCommand(action, payload, target, creationId, extra) {
+            const { conversationId: _conversationId, creationId: _creationId, ...rest } = payload || {};
+            const key = creationId ? "creation:" + creationId : target ? "conversation:" + target : null;
+            const revisions = sessionStoreRef.current?.snapshot?.revisions || {};
+            const base = {
+              operationId: newId(),
+              action,
+              ...target ? { conversationId: target } : {},
+              ...creationId ? { creationId } : {},
+              payload: action === "conversation.create" ? { ...rest, conversationId: target } : rest,
+              ...extra || {}
+            };
+            if (base.expectedRevision === void 0 && action !== "conversation.create" && key && revisions[key] !== void 0) {
+              base.expectedRevision = revisions[key];
+            }
+            return base;
+          }
+          async function submitAction(action, payload = {}, target = currentRef.current, creationId, extra) {
+            const store = sessionStoreRef.current;
+            if (!store) {
+              fail("\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u5C1A\u672A\u8BFB\u53D6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002");
+              return null;
+            }
+            if (!target && action !== "conversation.create") {
+              fail("\u8BF7\u5148\u9009\u62E9 Bot \u6216\u65B0\u5EFA\u5BF9\u8BDD\u3002");
+              return null;
+            }
+            const command = makeCommand(action, payload, target, creationId, extra);
+            const key = creationId ? "creation:" + creationId : target ? "conversation:" + target : null;
+            if (action !== "conversation.create" && key && command.expectedRevision === void 0) {
+              try {
+                const fresh = await api.snapshot(target || void 0);
+                applySnapshot(fresh);
+                const revision = sessionStoreRef.current?.snapshot?.revisions?.[key];
+                if (revision !== void 0) command.expectedRevision = revision;
+              } catch {
+              }
+            }
+            if (action !== "conversation.create" && key && command.expectedRevision === void 0) {
+              fail("\u8FDC\u7AEF\u72B6\u6001\u5C1A\u672A\u540C\u6B65\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u518D\u8BD5\u3002");
+              return null;
+            }
+            try {
+              const response = await store.submit(command);
+              const status = response.receipt.status;
+              if (status === "committed" || status === "admitted") {
+                if (response.receipt.viewUnavailable) setError("\u8FDC\u7AEF\u5DF2\u63A5\u53D7\uFF0C\u4F46\u89C6\u56FE\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\uFF0C\u4E0D\u8981\u91CD\u65B0\u6267\u884C\u3002");
+                if (target && currentRef.current === target) {
+                  if (response.snapshot) applySnapshot(response.snapshot);
+                  else {
+                    try {
+                      applySnapshot(await api.snapshot(target));
+                    } catch {
+                      try {
+                        applySnapshot(await api.snapshot());
+                      } catch {
+                      }
+                    }
+                  }
+                } else if (currentRef.current) {
+                  try {
+                    applySnapshot(await api.snapshot(currentRef.current));
+                  } catch {
+                  }
+                }
+                return response;
+              }
+              if (status === "rejected") {
+                const message = response.receipt.error?.message || (target ? store.draft(store.operationKey(action, target)).error : "") || "\u8FDC\u7AEF\u64CD\u4F5C\u88AB\u62D2\u7EDD\u3002";
+                fail(message);
+                return null;
+              }
+              setError("\u64CD\u4F5C\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF1B\u4E0D\u8981\u91CD\u53D1\u3002");
+              return null;
+            } catch (failure2) {
+              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5\uFF1B\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u8981\u91CD\u53D1\u3002"));
+              return null;
+            }
+          }
+          async function createConversation() {
+            const store = sessionStoreRef.current;
+            if (!store) return null;
+            if (store.pending().some(([, pending]) => pending.operation?.action === "conversation.create")) {
+              fail("\u4E0A\u6B21\u5EFA\u4F1A\u8BDD\u64CD\u4F5C\u5C1A\u5F85\u6838\u5BF9\uFF0C\u8BF7\u5148\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u80FD\u6362\u65B0 ID \u91CD\u53D1\u3002");
+              return null;
+            }
+            const target = newId();
+            const command = { operationId: newId(), action: "conversation.create", conversationId: target, payload: { conversationId: target } };
+            try {
+              const response = await store.submit(command);
+              if (response.receipt.status !== "committed" && response.receipt.status !== "admitted") {
+                const message = response.receipt.error?.message || store.draft(target).error || "\u65B0\u5EFA\u8FDC\u7AEF\u5BF9\u8BDD\u672A\u6210\u529F\u3002";
+                fail(message);
+                return null;
+              }
+              const result = response.receipt.result;
+              const createdId = result?.id || result?.conversationId || target;
+              const previous = store.draft("new");
+              if (previous.text) {
+                store.draft(createdId).text = previous.text;
+                previous.text = "";
+                store.emit();
+              }
+              currentRef.current = createdId;
+              setCurrent(createdId);
+              let fresh = response.snapshot;
+              if (!fresh || fresh.data.activeConversationId !== createdId) fresh = await api.snapshot(createdId);
+              applySnapshot(fresh);
+              setError("");
+              return { ...response, result: result ?? { id: createdId } };
+            } catch (failure2) {
+              fail(messageOf2(failure2, "\u65B0\u5EFA\u8FDC\u7AEF\u5BF9\u8BDD\u7ED3\u679C\u672A\u77E5\uFF1B\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u8981\u6362\u65B0 ID \u91CD\u53D1\u3002"));
+              return null;
+            }
+          }
+          async function ensureConversation() {
+            const currentId = currentRef.current;
+            const store = sessionStoreRef.current;
+            if (currentId && store?.snapshot?.data.conversations.some((item) => item.id === currentId && !item.archivedAt)) {
+              if (store.snapshot.revisions["conversation:" + currentId] === void 0) {
+                try {
+                  applySnapshot(await api.snapshot(currentId));
+                } catch (failure2) {
+                  fail(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5BF9\u8BDD\u5931\u8D25\u3002"));
+                  return null;
+                }
+              }
+              return currentId;
+            }
+            const created = await createConversation();
+            return created ? currentRef.current : null;
+          }
+          async function runAction(type, payload = {}, successMessage) {
+            if (!ready) {
+              fail("\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5\uFF0C\u8BF7\u5148\u8FDE\u63A5\u5E76\u9884\u68C0\u3002");
+              return null;
+            }
+            try {
+              if (type === "conversation.create") {
+                const response2 = await createConversation();
+                if (response2 && successMessage) notify(successMessage, "success");
+                return response2;
+              }
+              if (type === "conversation.select") {
+                const id = typeof payload.conversationId === "string" ? payload.conversationId : "";
+                if (!id) {
+                  fail("\u7F3A\u5C11\u5BF9\u8BDD ID\u3002");
+                  return null;
+                }
+                const fresh = await api.snapshot(id);
+                applySnapshot(fresh);
+                currentRef.current = id;
+                setCurrent(id);
+                return { result: null, snapshot: fresh };
+              }
+              if (type === "model.catalog") {
+                const target2 = currentRef.current;
+                if (!target2) {
+                  fail("\u8BF7\u5148\u65B0\u5EFA\u5BF9\u8BDD\u5E76\u9009\u62E9 Bot\u3002");
+                  return null;
+                }
+                const response2 = await submitAction("model.catalog", {}, target2);
+                if (!response2) return null;
+                return { result: response2.receipt.result, receipt: response2.receipt, snapshot: response2.snapshot };
+              }
+              if (type === "creation.execute") {
+                const creationId = typeof payload.creationId === "string" ? payload.creationId : "";
+                const store = sessionStoreRef.current;
+                const record3 = store?.snapshot?.data.creations.find((item) => item.id === creationId);
+                if (!record3?.brief) {
+                  fail("\u627E\u4E0D\u5230\u53EF\u6267\u884C\u7684\u4EFB\u52A1\u4E66\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002");
+                  return null;
+                }
+                const digest = await remoteBriefDigest(record3.brief);
+                const revision = store?.snapshot?.revisions["creation:" + record3.id];
+                const response2 = await submitAction(
+                  "creation.execute",
+                  { title: payload.title, content: payload.content },
+                  record3.conversationId,
+                  record3.id,
+                  { ...revision !== void 0 ? { expectedRevision: revision } : {}, expectedBriefDigest: digest }
+                );
+                if (response2 && successMessage) notify(successMessage, "success");
+                return response2;
+              }
+              let target = typeof payload.conversationId === "string" && payload.conversationId ? payload.conversationId : currentRef.current;
+              if ((type === "conversation.bot.set" || type === "attachment.add") && !target) {
+                target = await ensureConversation();
+                if (!target) return null;
+              }
+              if (type === "attachment.clear" && !target) {
+                return { result: null, snapshot: normalizedSnapshot() };
+              }
+              if (!target) {
+                fail("\u8BF7\u5148\u9009\u62E9 Bot \u6216\u65B0\u5EFA\u5BF9\u8BDD\u3002");
+                return null;
+              }
+              const response = await submitAction(type, payload, target);
+              if (response && successMessage) notify(successMessage, "success");
+              return response;
+            } catch (failure2) {
+              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\u3002"));
+              return null;
+            }
+          }
+          async function perform(fn, successMessage) {
+            if (busyRef.current) return false;
+            busyRef.current = true;
+            setBusy(true);
+            setError("");
+            try {
+              const ok = await fn();
+              if (ok && successMessage) notify(successMessage, "success");
+              return ok;
+            } catch (failure2) {
+              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\u3002"));
+              return false;
+            } finally {
+              busyRef.current = false;
+              setBusy(false);
+            }
+          }
+          async function recoverDraft(id) {
+            const store = sessionStoreRef.current;
+            if (!store) return;
+            await perform(async () => {
+              await store.recover(id);
+              await refreshCurrent();
+              return true;
+            }, "\u539F\u64CD\u4F5C\u5DF2\u6838\u5BF9\u3002");
+          }
+          async function stopCurrentTurn() {
+            const target = currentRef.current;
+            if (!target) return;
+            await perform(async () => Boolean(await submitAction("session.cancel", {}, target)));
+          }
+          async function abandonCurrent() {
+            const target = currentRef.current;
+            const store = sessionStoreRef.current;
+            if (!target || !store) return false;
+            return perform(async () => {
+              let creationId = creation?.id;
+              let extra = {};
+              if (!creationId) {
+                const reservation = store.draft(remoteOperationMemoryKey("creation.abandon", target));
+                reservation.busy = true;
+                store.emit();
+                try {
+                  const authority = await api.snapshot(target);
+                  applySnapshot(authority);
+                  const found = authority.data.creations.find((item) => item.conversationId === target);
+                  if (!found) throw new Error("\u8FDC\u7AEF\u5C1A\u672A\u786E\u8BA4\u672C\u6B21\u521B\u4F5C\uFF1B\u8BF7\u5148\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u5E76\u91CD\u65B0\u8BFB\u53D6\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u539F\u6D88\u606F\u3002");
+                  creationId = found.id;
+                  extra = { expectedRevision: authority.revisions["creation:" + found.id] };
+                } finally {
+                  reservation.busy = false;
+                  store.emit();
+                }
+              }
+              const response = await submitAction("creation.abandon", { queue: "discard" }, target, creationId, extra);
+              return Boolean(response);
+            });
+          }
+          async function retryChat() {
+            try {
+              if (typeof props.onConnect === "function") await props.onConnect();
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u91CD\u65B0\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"));
+              return;
+            }
+            setFollowNonce((value) => value + 1);
+            void loadInitial();
+          }
+          const chat = {
+            revision: chatRevision,
+            phase: !sessionId ? "idle" : chatWindow.error ? "error" : chatWindow.records.length || chatWindow.running !== null ? "ready" : "loading",
+            messages: chatWindow.messages,
+            hasMore: chatWindow.hasMore,
+            running: chatWindow.running === true,
+            error: chatWindow.error,
+            sessionError: chatWindow.sessionError,
+            loadingOlder,
+            retry: retryChat,
+            loadOlder
+          };
+          const artifactAvailable = (creationId, path) => HEX64.test(snapshot?.artifactRevisions?.[creationId]?.[path] || "");
+          const artifactHref = (creationId, path, download) => {
+            const revision = snapshot?.artifactRevisions?.[creationId]?.[path];
+            if (!revision || !HEX64.test(revision)) return null;
+            return api.artifactUrl(creationId, path, revision, download);
+          };
+          const loadArtifactText = async (creationId, path) => {
+            const revision = snapshot?.artifactRevisions?.[creationId]?.[path];
+            if (!revision || !HEX64.test(revision)) throw new Error("\u4EA4\u4ED8\u7248\u672C\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002");
+            return api.artifactText(api.artifactUrl(creationId, path, revision));
+          };
+          const stageForCreation = (record3) => {
+            const term = snapshot?.terminations?.[record3.id];
+            if (term?.abandonedAt) return { label: "\u5DF2\u653E\u5F03", tone: "danger" };
+            if (term?.requestedAt) return { label: "\u653E\u5F03\u5F85\u6838\u5BF9", tone: "warning" };
+            if (record3.completedAt) return { label: "\u5DF2\u5B8C\u6210", tone: "success" };
+            if (record3.executedAt) {
+              return {
+                label: chatWindow.running === true ? "\u6267\u884C\u4E2D" : chatWindow.running === false ? "\u5DF2\u505C\u6B62 \xB7 \u5F85\u7EE7\u7EED" : "\u6267\u884C\u72B6\u6001\u672A\u77E5",
+                tone: chatWindow.running === true ? "success" : "warning"
+              };
+            }
+            if (record3.brief) return { label: "\u5F85\u786E\u8BA4", tone: "warning" };
+            return { label: "\u5C1A\u672A\u5F00\u59CB", tone: "neutral" };
+          };
+          const presetAgents = data?.executionCatalog?.environments?.find((env) => env.id === "dsh")?.agents || [];
+          const presetNode = conversation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-contextGroup", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-contextLabel", children: "Preset" }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+              Select,
+              {
+                className: "cs-remotePresetSelect",
+                "aria-label": "\u8FDC\u7AEF\u4F1A\u8BDD preset",
+                value: conversation.agentPreset || "",
+                disabled: !writable || Boolean(conversation.sessionId) || Boolean(sessionStore?.locked(draftKey)) || !role,
+                onChange: (event) => {
+                  void runAction("conversation.preset.set", { agentPreset: event.target.value || null });
+                },
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: "", children: "Bot \u9ED8\u8BA4 preset" }),
+                  presetAgents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("option", { value: agent.id, disabled: Boolean(agent.broken), children: [
+                    agent.name,
+                    agent.broken ? " \xB7 \u4E0D\u53EF\u7528" : ""
+                  ] }, agent.id))
+                ]
+              }
+            )
+          ] }) : null;
+          const draftController = useMemo8(() => ({
+            text: draft.text || "",
+            setText: (value) => {
+              const store = sessionStoreRef.current;
+              if (store) store.edit(currentRef.current || "new", value);
+            }
+          }), [draft.text, draftKey, sessionStore]);
+          const composerNoticeList = [];
+          if (view.message) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "info", children: view.message }, "view-message"));
+          if (connection === "reconnecting") composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "refresh", children: "\u8FDC\u7AEF\u89C2\u5BDF\u6682\u65F6\u4E2D\u65AD\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u2026" }, "connection"));
+          else if (connection === "disconnected") composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", action: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", icon: "refresh", onClick: () => {
+            void retryChat();
+          }, children: "\u91CD\u65B0\u8FDE\u63A5" }), children: connectionError || "\u8FDC\u7AEF\u89C2\u5BDF\u5DF2\u65AD\u5F00\u3002" }, "connection"));
+          if (error62) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }, "page-error"));
+          if (draft.error) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: draft.error }, "draft-error"));
+          if (draft.terminated) {
+            composerNoticeList.push(
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u8F93\u5165\u5DF2\u7EC8\u6B62\uFF1B\u662F\u5426\u66FE\u88AB Native \u63A5\u53D7\u4ECD\u672A\u77E5\u3002\u8BF7\u4EE5\u8FDC\u7AEF\u653E\u5F03\u6216\u5220\u9664\u7EC8\u6001\u4E3A\u51C6\uFF0C\u4E0D\u4EE3\u8868\u521B\u4F5C\u5B8C\u6210\u3002" }, "terminated")
+            );
+          }
+          if (draft.operation) {
+            composerNoticeList.push(
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                Notice,
+                {
+                  tone: "warning",
+                  icon: "clock",
+                  action: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", disabled: draft.busy, onClick: () => {
+                    void recoverDraft(draftKey);
+                  }, children: "\u67E5\u8BE2\u539F\u64CD\u4F5C" }),
+                  children: [
+                    "\u539F\u64CD\u4F5C ",
+                    draft.operation.operationId,
+                    "\uFF1A",
+                    draft.receipt?.status || "submitted",
+                    "\u3002\u6B63\u6587\u548C\u76EE\u6807\u9501\u5B9A\uFF0C\u6838\u5BF9\u524D\u4E0D\u80FD\u91CD\u53D1\u3002"
+                  ]
+                },
+                "pending-current"
+              )
+            );
+          }
+          if (sessionStore) {
+            for (const [id, pendingDraft] of sessionStore.pending()) {
+              if (id === draftKey || !pendingDraft.operation) continue;
+              composerNoticeList.push(
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                  Notice,
+                  {
+                    tone: "warning",
+                    icon: "clock",
+                    action: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Button, { size: "sm", disabled: pendingDraft.busy, onClick: () => {
+                      void recoverDraft(id);
+                    }, children: [
+                      "\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF1A",
+                      id
+                    ] }),
+                    children: [
+                      "\u72EC\u7ACB\u5BF9\u8BDD\u7684\u539F\u64CD\u4F5C ",
+                      pendingDraft.operation.operationId,
+                      " \u5C1A\u5F85\u6838\u5BF9\uFF1B\u4E0D\u80FD\u7528\u65B0 ID \u91CD\u53D1\u3002"
+                    ]
+                  },
+                  id
+                )
+              );
+            }
+          }
+          if (conversation && termination?.requestedAt && !termination.abandonedAt) {
+            composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\u3002" }, "termination"));
+          }
+          const composerNotices = composerNoticeList.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-composerNotices", children: composerNoticeList }) : null;
+          const showStop = Boolean(conversation?.sessionId || draft.operation?.action === "conversation.chat");
+          const composerActions = showStop || creation && !creation.completedAt && !termination?.requestedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteComposerActions", children: [
+            showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Button,
+              {
+                size: "sm",
+                variant: "quiet",
+                disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.cancel", draftKey)),
+                onClick: () => {
+                  void stopCurrentTurn();
+                },
+                children: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21"
+              }
+            ) : null,
+            showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Button,
+              {
+                size: "sm",
+                variant: "quiet",
+                disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.queue.clear", draftKey)),
+                onClick: () => setConfirm({
+                  type: "queue",
+                  target: current,
+                  title: "\u6E05\u7A7A\u8FDC\u7AEF\u5F85\u53D1\u9001\u961F\u5217\uFF1F",
+                  message: "\u4EC5\u79FB\u9664\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\uFF0C\u4E0D\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u6216\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u3002"
+                }),
+                children: "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217"
+              }
+            ) : null,
+            !creation && showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Button,
+              {
+                size: "sm",
+                variant: "danger",
+                disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
+                onClick: () => setConfirm({
+                  type: "abandon",
+                  target: current,
+                  title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
+                  message: "\u5148\u8BFB\u53D6\u8FDC\u7AEF\u786E\u8BA4\u7684\u521B\u4F5C\u76EE\u6807\uFF0C\u518D\u505C\u6B62\u5E76\u5904\u7F6E\u961F\u5217\u3002\u539F\u6D88\u606F\u7ED3\u679C\u672A\u77E5\u4F1A\u4FDD\u7559\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u6216\u5220\u9664\u539F\u64CD\u4F5C\u3002"
+                }),
+                children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C"
+              }
+            ) : null
+          ] }) : null;
+          const taskExtras = creation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteTaskExtras", children: [
+            termination?.requestedAt && !termination.abandonedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\uFF1B\u4E0D\u4F1A\u4F2A\u9020\u6210\u5B8C\u6210\u3002" }) : null,
+            termination?.externalWorkUnknown ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u53EF\u80FD\u4ECD\u5728\u8FD0\u884C\uFF1B\u505C\u6B62\u521B\u4F5C\u4E0D\u64A4\u9500\u5916\u90E8\u52A8\u4F5C\u3002" }) : null,
+            !creation.completedAt && !termination?.requestedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Button,
+              {
+                variant: "danger",
+                disabled: connection !== "connected" || !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
+                onClick: () => setConfirm({
+                  type: "abandon",
+                  target: current,
+                  title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
+                  message: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u5E76\u5904\u7F6E\u5F85\u53D1\u9001\u961F\u5217\uFF1B\u4EC5\u5728\u8FDC\u7AEF\u786E\u8BC1\u7ED3\u7B97\u540E\u624D\u663E\u793A\u5DF2\u653E\u5F03\u5E76\u5141\u8BB8\u5F52\u6863\u3002\u7B2C\u4E09\u65B9\u5F02\u6B65\u52A8\u4F5C\u53EF\u80FD\u7EE7\u7EED\uFF0C\u53D6\u6D88\u4E0D\u4FDD\u8BC1\u8D39\u7528\u505C\u6B62\u3002"
+                }),
+                children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C"
+              }
+            ) : null
+          ] }) : null;
+          const pendingInteraction = active && conversation ? interactions.find((item) => item.agentId === conversation.sessionId && (item.event === "user-questions/request" || item.event === "approval/request")) : void 0;
+          async function connectFromGate() {
+            if (gateBusy || typeof props.onConnect !== "function") return;
+            setGateBusy(true);
+            setError("");
+            try {
+              await props.onConnect();
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"));
+            } finally {
+              setGateBusy(false);
+            }
+          }
+          if (!ready) {
+            const hostName = view.host?.name || "";
+            const phaseLabel = view.host ? REMOTE_PHASE_LABELS[view.phase] || "\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5" : "\u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDC\u7AEF\u4E3B\u673A";
+            return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: view.host ? "server" : "settings", size: 21 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: view.host ? hostName + " \xB7 " + phaseLabel : phaseLabel }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: view.message || (view.host ? "\u8FDE\u63A5\u540E\u5373\u53EF\u590D\u7528\u521B\u4F5C\u754C\u9762\uFF1B\u8FDE\u63A5\u53EA\u505A\u9884\u68C0\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u670D\u52A1\u3002" : "\u5728\u300C\u8FDC\u7AEF\u300D\u9875\u9762\u4ECE\u672C\u673A SSH \u914D\u7F6E\u9009\u62E9\uFF0C\u6216\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A\u3002") }),
+              error62 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
+                view.host ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, loading: gateBusy, onClick: () => {
+                  void connectFromGate();
+                }, children: "\u8FDE\u63A5\u5E76\u9884\u68C0" }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
+              ] })
+            ] }) });
+          }
+          const normalized = normalizedSnapshot();
+          if (!normalized) {
+            if (loading) {
+              return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Spinner, { size: 22 }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A" })
+              ] }) });
+            }
+            return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "alert", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "alert", size: 21 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u6CA1\u80FD\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A" }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: error62 || "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, onClick: () => {
+                  void loadInitial();
+                }, children: "\u91CD\u65B0\u8BFB\u53D6" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
+              ] })
+            ] }) });
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              CreateWorkspace,
+              {
+                snapshot: normalized,
+                runAction,
+                chat,
+                busy,
+                refreshSnapshot: refreshCurrent,
+                locationPicker,
+                extraContext: presetNode,
+                composerNotices,
+                extraComposerActions: composerActions,
+                taskExtras,
+                draftController,
+                composerDisabled,
+                specLocked,
+                artifactHref,
+                artifactAvailable,
+                loadArtifactText,
+                stageForCreation,
+                archiveBlocked: (targetConversation) => {
+                  const record3 = data?.creations?.find((item) => item.conversationId === targetConversation.id);
+                  const term = record3 ? snapshot?.terminations?.[record3.id] : void 0;
+                  if (term?.abandonedAt) return false;
+                  const activeWork = Boolean(record3 && (record3.brief || record3.executedAt) && !record3.completedAt);
+                  const running = targetConversation.id === current && chatWindow.running === true;
+                  return activeWork || running;
+                }
+              }
+            ),
+            active && confirm ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              ConfirmDialog,
+              {
+                title: confirm.title,
+                message: confirm.message,
+                confirmLabel: "\u786E\u8BA4",
+                busy,
+                onCancel: () => {
+                  if (!busy) setConfirm(null);
+                },
+                onConfirm: async () => {
+                  let ok = false;
+                  if (confirm.type === "queue") {
+                    ok = await perform(async () => Boolean(await submitAction("session.queue.clear", {}, confirm.target || currentRef.current)));
+                  } else if (confirm.type === "abandon") {
+                    ok = await abandonCurrent();
+                  }
+                  if (ok) setConfirm(null);
+                }
+              }
+            ) : null,
+            active && pendingInteraction ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              InteractionDialog,
+              {
+                interaction: pendingInteraction,
+                api,
+                onDone: () => setInteractions((items) => items.filter((item) => item.eventId !== pendingInteraction.eventId))
+              },
+              pendingInteraction.generation + "/" + pendingInteraction.eventId
+            ) : null
+          ] });
+        }
+        function RemoteCreatePage(props) {
+          return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+            ErrorBoundary,
+            {
+              resetKey: props.view?.host?.id || props.api,
+              fallback: (failure2, reset) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker: props.locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage: props.onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "alert", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "alert", size: 21 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u8FDC\u7AEF\u521B\u4F5C\u754C\u9762\u6682\u65F6\u65E0\u6CD5\u663E\u793A" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: messageOf2(failure2, "\u9875\u9762\u6E32\u67D3\u65F6\u53D1\u751F\u672A\u77E5\u9519\u8BEF\u3002") }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "refresh", iconSize: 15, onClick: reset, children: "\u91CD\u8BD5\u5F53\u524D\u9875\u9762" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: props.onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
+                ] })
+              ] }) }),
+              children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemoteCreateInner, { ...props })
+            }
+          );
+        }
+        return { RemoteCreatePage };
+      }
+
+      // src/client/remote/styles.ts
+      var REMOTE_STUDIO_CSS = [
+        ".cs-remoteConfigPage{display:flex;flex-direction:column;gap:18px;min-width:0}",
+        ".cs-remoteConfigCard{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px}",
+        ".cs-remoteConfigCard h2,.cs-remoteConfigCard h3{margin:0}",
+        ".cs-remoteConfigHint{margin:0;color:var(--cs-muted);font-size:12.5px;line-height:1.65;overflow-wrap:anywhere}",
+        ".cs-remoteConfigHostName{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}",
+        ".cs-remoteConfigHostMeta{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
+        ".cs-remoteConfigActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+        ".cs-remoteConfigList{display:flex;flex-direction:column;gap:8px;min-width:0}",
+        ".cs-remoteConfigHost{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent)}",
+        ".cs-remoteConfigHostMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 220px}",
+        ".cs-remoteConfigSummary{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;color:var(--cs-muted);font-size:12.5px;line-height:1.6}",
+        ".cs-remoteConfigDetails{margin-top:2px;padding-top:10px;border-top:1px solid var(--cs-border)}",
+        ".cs-remoteConfigDetails summary{cursor:pointer;color:var(--cs-muted);font-size:12px;line-height:1.6}",
+        ".cs-remoteConfigDetails dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:10px 0 0;font-size:12px;line-height:1.6}",
+        ".cs-remoteConfigDetails dt{color:var(--cs-muted)}",
+        ".cs-remoteConfigDetails dd{margin:0;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
+        ".cs-remoteConfigBots{display:flex;flex-direction:column;gap:8px;min-width:0}",
+        ".cs-remoteConfigBot{display:flex;flex-direction:column;gap:3px;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}",
+        ".cs-remoteConfigBotName{font-size:13px;font-weight:650;line-height:1.45}",
+        ".cs-remoteConfigBotMeta{color:var(--cs-muted);font-size:12px;line-height:1.55}",
+        ".cs-remoteModelCard{min-width:0}",
+        ".cs-remoteModelSummary{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 35%,transparent);color:var(--cs-muted);font-size:12.5px;line-height:1.5}",
+        ".cs-remoteModelSummary strong{color:var(--cs-text);font-weight:650}",
+        ".cs-remoteModelProviders{gap:10px}",
+        ".cs-remoteModelProvider{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 16px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 32%,transparent)}",
+        ".cs-remoteModelProviderHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
+        ".cs-remoteModelProviderTitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteModelProviderName{font-size:14.5px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}",
+        ".cs-remoteModelProviderId{color:var(--cs-muted);font-size:11.5px;line-height:1.4;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
+        ".cs-remoteModelProviderMeta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
+        ".cs-remoteModelChips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}",
+        ".cs-remoteModelDefault{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--cs-border);border-radius:12px;background:var(--cs-surface)}",
+        ".cs-remoteModelDefaultHead{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
+        ".cs-remoteModelDefaultCopy{display:flex;flex-direction:column;gap:2px;min-width:0}",
+        ".cs-remoteModelDefaultLabel{color:var(--cs-muted);font-size:11.5px;font-weight:600;letter-spacing:.02em}",
+        ".cs-remoteModelDefaultValue{font-size:13px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}",
+        ".cs-remoteModelSyncRow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:14px 16px;border:1px dashed var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-brand) 4%,var(--cs-surface))}",
+        ".cs-remoteModelSyncCopy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 260px}",
+        ".cs-remoteModelSyncTitle{font-size:13px;font-weight:600;line-height:1.4}",
+        ".cs-remoteModelSources{display:flex;flex-direction:column;gap:8px;min-width:0}",
+        ".cs-shell .cs-remoteModelSource{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;width:100%;height:auto;min-height:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 32%,var(--cs-surface));color:var(--cs-text);font-size:13px;font-weight:400;line-height:1.45;text-align:left;white-space:normal}",
+        ".cs-shell .cs-remoteModelSource:hover:not(:disabled){border-color:color-mix(in srgb,var(--cs-brand) 35%,var(--cs-border));background:var(--cs-surface)}",
+        ".cs-shell .cs-remoteModelSource--current{border-color:color-mix(in srgb,var(--cs-brand) 45%,var(--cs-border));background:var(--cs-brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cs-brand) 16%,transparent)}",
+        ".cs-shell .cs-remoteModelSource > svg{flex:0 0 auto;margin-top:2px;color:var(--cs-muted)}",
+        ".cs-shell .cs-remoteModelSource--current > svg{color:var(--cs-brand)}",
+        ".cs-remoteModelSourceText{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}",
+        ".cs-remoteModelSourceHead{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteModelSourceName{font-size:13.5px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}",
+        ".cs-remoteModelSourceId{color:var(--cs-muted);font-size:11.5px;line-height:1.4;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
+        ".cs-remoteModelSourceMeta{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
+        ".cs-remoteModelPreview{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 30%,var(--cs-surface))}",
+        ".cs-remoteModelPreviewHead{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
+        ".cs-remoteModelPreviewTitle{font-size:13.5px;font-weight:650;line-height:1.4}",
+        ".cs-remoteModelPreviewMeta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 12px;margin:0;font-size:12.5px;line-height:1.55}",
+        ".cs-remoteModelPreviewMeta dt{color:var(--cs-muted)}",
+        ".cs-remoteModelPreviewMeta dd{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0;overflow-wrap:anywhere}",
+        ".cs-remoteModelCredential{display:flex;flex-direction:column;gap:4px;padding-top:10px;border-top:1px solid var(--cs-border)}",
+        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
+      ].join("\n");
 
       // src/client/factory.tsx
       var import_jsx_runtime16 = require("react/jsx-runtime");

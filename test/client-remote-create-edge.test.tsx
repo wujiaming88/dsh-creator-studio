@@ -350,6 +350,20 @@ describe('remote creation adapter edge coverage', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('shows a reconnecting notice instead of an error, disables the composer, and clears it on ready', async () => {
+    const f = fixture();
+    renderPage(f);
+    await screen.findByLabelText('给 Bot 发消息');
+    await waitFor(() => expect(f.api.events).toHaveBeenCalled());
+    expect((screen.getByLabelText('给 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(false);
+    f.emit({ type: 'reconnecting', generation: 1, message: '远端观察暂时中断' });
+    expect(await screen.findByText('远端观察暂时中断，正在自动重新连接…')).toBeTruthy();
+    expect(screen.queryByText('远端连接已断开')).toBeNull();
+    expect((screen.getByLabelText('给 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(true);
+    f.emit({ type: 'ready', generation: 2 });
+    await waitFor(() => expect(screen.queryByText('远端观察暂时中断，正在自动重新连接…')).toBeNull());
+    expect((screen.getByLabelText('给 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(false);
+  });
   it('resets the store on deployment identity change with custom and fallback stores', async () => {
     const f = fixture();
     const p = renderPage(f);

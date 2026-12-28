@@ -30354,6 +30354,9 @@ import { join as join3, basename as basename2 } from "node:path";
 // src/host/remote/client.ts
 import { randomUUID as randomUUID5 } from "node:crypto";
 import WebSocket from "ws";
+var REMOTE_FOLLOW_MAX_MESSAGES = 15;
+var REMOTE_FOLLOW_TURN_WINDOW = { minMessages: 5, minTurns: 1 };
+var DEFAULT_MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
 var RemoteClientError = class extends Error {
   constructor(code) {
     super({ AUTH_REQUIRED: "\u8FDC\u7AEF\u9700\u8981\u91CD\u65B0\u6388\u6743", INCOMPATIBLE: "\u8FDC\u7AEF\u7248\u672C\u4E0D\u517C\u5BB9", HOST_IDENTITY: "\u8FDC\u7AEF\u4E3B\u673A\u8EAB\u4EFD\u4E0D\u5339\u914D", CLOSED: "\u8FDC\u7AEF\u5BA2\u6237\u7AEF\u5DF2\u5173\u95ED", DISCONNECTED: "\u8FDC\u7AEF\u8FDE\u63A5\u5DF2\u65AD\u5F00", TIMEOUT: "\u8FDC\u7AEF\u8BF7\u6C42\u8D85\u65F6\uFF0C\u5199\u64CD\u4F5C\u7ED3\u679C\u53EF\u80FD\u672A\u77E5", LIMIT: "\u8FDC\u7AEF\u4F20\u8F93\u8D85\u8FC7\u9650\u989D", INVALID_URL: "\u8FDC\u7AEF\u5730\u5740\u4E0D\u5B89\u5168", INVALID_RESPONSE: "\u8FDC\u7AEF\u8FD4\u56DE\u65E0\u6548\u6570\u636E", EXPIRED_EVENT: "\u95EE\u9898\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0", UNKNOWN: "\u8FDC\u7AEF\u5199\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C" }[code] ?? "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25");
@@ -30428,7 +30431,7 @@ var RemoteDshClient = class {
     this.base = validateRemoteUrl(options.url);
     this.fetcher = options.fetch ?? globalThis.fetch;
     this.timeout = options.timeoutMs ?? 15e3;
-    for (const value of [this.timeout, options.maxResponseBytes ?? 32 * 1024 * 1024, options.maxMessageBytes ?? 4 * 1024 * 1024, options.maxQueueMessages ?? 256, options.maxQueueBytes ?? 8 * 1024 * 1024]) if (!Number.isSafeInteger(value) || value < 1) throw new RemoteClientError("LIMIT");
+    for (const value of [this.timeout, options.maxResponseBytes ?? 32 * 1024 * 1024, options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES, options.maxQueueMessages ?? 256, options.maxQueueBytes ?? 8 * 1024 * 1024]) if (!Number.isSafeInteger(value) || value < 1) throw new RemoteClientError("LIMIT");
   }
   options;
   base;
@@ -30498,10 +30501,10 @@ var RemoteDshClient = class {
       if (!this.cookie || /[\r\n]/.test(this.cookie)) throw new RemoteClientError("AUTH_REQUIRED");
       const url2 = new URL("/api/remote.mux", this.base);
       url2.protocol = this.base.protocol === "https:" ? "wss:" : "ws:";
-      const socket = (this.options.socketFactory ?? ((url3, options) => new WebSocket(url3, options)))(url2.href, { headers: { Cookie: this.cookie }, followRedirects: false, handshakeTimeout: this.timeout, maxPayload: this.options.maxMessageBytes ?? 4 * 1024 * 1024, perMessageDeflate: false });
+      const socket = (this.options.socketFactory ?? ((url3, options) => new WebSocket(url3, options)))(url2.href, { headers: { Cookie: this.cookie }, followRedirects: false, handshakeTimeout: this.timeout, maxPayload: this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES, perMessageDeflate: false });
       this.socket = socket;
-      socket.on("error", () => {
-        if (this.epoch === epoch) this.invalidate(new RemoteClientError("DISCONNECTED"));
+      socket.on("error", (error63) => {
+        if (this.epoch === epoch) this.invalidate(new RemoteClientError(error63?.code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH" || /Max payload size exceeded/i.test(error63?.message || "") ? "LIMIT" : "DISCONNECTED"));
       });
       socket.on("close", () => {
         if (this.epoch === epoch) this.invalidate(new RemoteClientError("DISCONNECTED"));
@@ -30642,7 +30645,7 @@ var RemoteDshClient = class {
   async *follow(sessionId, signal) {
     this.requireConnection();
     if (signal?.aborted) return;
-    const id2 = this.openStream("session/follow", { args: { request: { address: { kind: "session", sessionId }, assistantStream: true } } });
+    const id2 = this.openStream("session/follow", { args: { request: { address: { kind: "session", sessionId }, assistantStream: true, maxMessages: REMOTE_FOLLOW_MAX_MESSAGES, turnWindow: REMOTE_FOLLOW_TURN_WINDOW } } });
     const stream = this.streams.get(id2);
     const stop = () => stream.inbox.end();
     signal?.addEventListener("abort", stop, { once: true });
@@ -30728,13 +30731,13 @@ var RemoteDshClient = class {
   }
   send(frame) {
     const text4 = JSON.stringify(frame);
-    if (Buffer.byteLength(text4) > (this.options.maxMessageBytes ?? 4 * 1024 * 1024) || (this.socket?.bufferedAmount ?? 0) > (this.options.maxQueueBytes ?? 8 * 1024 * 1024)) throw new RemoteClientError("LIMIT");
+    if (Buffer.byteLength(text4) > (this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES) || (this.socket?.bufferedAmount ?? 0) > (this.options.maxQueueBytes ?? 8 * 1024 * 1024)) throw new RemoteClientError("LIMIT");
     if (this.socket?.readyState !== WebSocket.OPEN) throw new RemoteClientError("DISCONNECTED");
     this.socket.send(text4);
   }
   receive(text4, binary) {
     try {
-      if (binary || Buffer.byteLength(text4) > (this.options.maxMessageBytes ?? 4 * 1024 * 1024)) throw new RemoteClientError("LIMIT");
+      if (binary || Buffer.byteLength(text4) > (this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES)) throw new RemoteClientError("LIMIT");
       const frame = JSON.parse(text4);
       if (!frame || typeof frame.streamId !== "string" || !["item", "end", "error"].includes(frame.type)) throw new RemoteClientError("INVALID_RESPONSE");
       const stream = this.streams.get(frame.streamId);
@@ -32128,6 +32131,8 @@ var LocalRemoteController = class {
       const code = error63.code;
       if (NO_RECONNECT_CODES.has(code) || this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
         this.autoReconnect = false;
+        const phase = code === "AUTH_REQUIRED" ? "auth-required" : code === "INCOMPATIBLE" ? "incompatible" : code === "DISCONNECTED" || code === "TIMEOUT" ? "disconnected" : "error";
+        this.view = { ...this.view, phase, capabilities: void 0, message: remoteFailure(error63).message };
         return;
       }
       this.scheduleReconnect();
@@ -32520,10 +32525,19 @@ var LocalRemoteController = class {
         } else {
           if (frame.type === "disconnected") {
             this.interactions.clear();
-            this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message: "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" };
-            this.scheduleReconnect();
-          }
-          yield frame;
+            if (this.autoReconnect && !this.closed && !this.switching) {
+              this.scheduleReconnect();
+              if (this.autoReconnect) {
+                yield { type: "reconnecting", generation: this.generation, message: "\u8FDC\u7AEF\u89C2\u5BDF\u6682\u65F6\u4E2D\u65AD\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u2026" };
+              } else {
+                this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message: "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" };
+                yield frame;
+              }
+            } else {
+              this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message: "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" };
+              yield frame;
+            }
+          } else yield frame;
         }
       }
     } catch (error63) {

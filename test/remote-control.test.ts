@@ -74,16 +74,17 @@ describe('remote control recovery and exhaustive route fences',()=>{
  it('bad host/token and missing credentials fail without unsafe configuration',async()=>{const f=await fixture();await expect(f.controller.saveHost({...f.host,url:'http://remote.example'})).rejects.toMatchObject({code:'INVALID_URL'});await expect(f.controller.saveHost({...f.host,token:'leak'} as any)).rejects.toMatchObject({code:'INVALID_CONFIG'});await expect(f.controller.saveHost(f.host,'bad'+String.fromCharCode(10))).rejects.toMatchObject({code:'INVALID_CONFIG'});const g=await fixture({credentials:undefined});await expect(g.controller.saveHost(g.host,'secret')).rejects.toMatchObject({code:'AUTH_REQUIRED'});await g.controller.saveHost(g.host);await expect(g.controller.connect()).rejects.toMatchObject({code:'AUTH_REQUIRED'});});
  it('never-connected bad configuration can be explicitly corrected without unknown runtime lock',async()=>{const f=await fixture();await f.controller.saveHost(f.host);await f.controller.saveHost({...f.host,id:'other',url:'https://other.example'});expect((await f.controller.status()).host?.id).toBe('other');});
  it('corrupt independent operation metadata is rejected without touching LocalDB',async()=>{const f=await fixture();await writeFile(join(f.dir,'remote-control.json'),'bad json');await expect(f.controller.status()).rejects.toMatchObject({code:'CORRUPT_CONFIG'});expect(f.local).not.toHaveBeenCalled();});
- it('disconnected events preserve cached snapshot but mark connection unknown',async()=>{const f=await fixture();await f.connect();f.frames=[{type:'disconnected',generation:2,message:'ignored external error'}];const stream=f.controller.events()[Symbol.asyncIterator]();await stream.next();expect((await f.controller.status()).phase).toBe('disconnected');expect((await f.controller.status()).runtime).toEqual(f.snapshot);await stream.return?.();});
+ it('disconnected events yield reconnecting while auto-reconnect is available and preserve the cached snapshot',async()=>{const f=await fixture();await f.connect();f.frames=[{type:'disconnected',generation:2,message:'ignored external error'}];const stream=f.controller.events()[Symbol.asyncIterator]();expect((await stream.next()).value).toMatchObject({type:'reconnecting'});expect((await f.controller.status()).phase).toBe('ready');expect((await f.controller.status()).runtime).toEqual(f.snapshot);await stream.return?.();});
+ it('yields a terminal disconnected frame when automatic reconnect is unavailable',async()=>{const f=await fixture();await f.connect();(f.controller as any).autoReconnect=false;f.frames=[{type:'disconnected',generation:2,message:'lost'}];const stream=f.controller.events()[Symbol.asyncIterator]();expect((await stream.next()).value).toMatchObject({type:'disconnected'});expect((await f.controller.status()).phase).toBe('disconnected');expect((await f.controller.status()).runtime).toEqual(f.snapshot);await stream.return?.();});
  it('auto reconnects observation after a transport disconnect and resumes ready',async()=>{
    vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
    try {
      const f=await fixture();await f.connect();
      f.frames=[{type:'disconnected',generation:2,message:'transport lost'}];
      const stream=f.controller.events()[Symbol.asyncIterator]();
-     expect((await stream.next()).value).toMatchObject({type:'disconnected'});
+     expect((await stream.next()).value).toMatchObject({type:'reconnecting'});
      await stream.return?.();
-     expect((await f.controller.status()).phase).toBe('disconnected');
+     expect((await f.controller.status()).phase).toBe('ready');
      expect(f.client.connect).toHaveBeenCalledTimes(1);
      await vi.advanceTimersByTimeAsync(600);
      expect(f.client.connect).toHaveBeenCalledTimes(2);
@@ -165,7 +166,7 @@ describe('remote control recovery and exhaustive route fences',()=>{
      expect(f.client.connect).toHaveBeenCalledTimes(9);
      await vi.advanceTimersByTimeAsync(60000);
      expect(f.client.connect).toHaveBeenCalledTimes(9);
-     expect((await f.controller.status()).phase).toBe('error');
+     expect((await f.controller.status()).phase).toBe('disconnected');
    } finally {vi.useRealTimers();}
  });
 });

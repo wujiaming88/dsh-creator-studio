@@ -1,6 +1,6 @@
 # 开发、验证与发布流程
 
-> 适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。当前为 v0.24.0：SQLite `user_version = 5`（5 张表 + `conversations.model_override`），Host 工具 7 个，动作 25 个；v4→v5 自动无损迁移。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个旧内置 Skill，新库 5 Bot / 6 Skill，旧 v5 库加载时幂等清理两 Skill 与所有 Bot 对应绑定；其真窗验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)，v0.23.0 入口迁移验收（[v0230-manifest.json](screenshots/v0230-manifest.json)）及更早证据保留为历史。
+> 适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。当前数据结构为 SQLite `user_version = 5`（5 张表 + `conversations.model_override`），Host 工具 7 个，动作 25 个，v4→v5 自动无损迁移；当前版本以 `package.json` 与 git tag 为准，逐版本变化与发布事实见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1. Feature 分支与 PR
 
@@ -38,7 +38,7 @@ git push origin vX.Y.Z
 ```
 
 - 已推送的 tag 视为不可变，不移动、不删除、不重打。坏版本通过新版本号和新 tag 修复。
-- **版本历史（≤v0.18 仅作存档）**：v0.1–v0.18 的逐版明细原样保留在 [docs/TESTING.md](TESTING.md) 的「历史验证记录（≤v0.18）」与 git history 中，其中主 Bot、平台、工作台、`user_version = 3` / 7 表、双会话等描述都不代表当前 v0.24.0；不要从旧版本条目推断当前接口。当前版本为 **v0.24.0（Bot 直聊 + 安静创作页、SQLite v5 / 5 表、7 工具、25 动作、5 个内置 Bot / 6 个内置 Skill）**。
+- **版本记录**：逐版本变化与发布事实写入 [CHANGELOG.md](CHANGELOG.md)；自动化与真实验证写入 [TESTING.md](TESTING.md) 与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)；README.md / AGENTS.md 只维护当前产品与稳定规则，不追加版本历史。历史版本条目只代表当时实现，不要据此推断当前接口。
 
 ## 2.1 数据结构（v5，v4→v5 迁移）
 
@@ -112,6 +112,7 @@ plugin_manager action="install_bundle" target="file:/绝对路径/.releases/vX.Y
 - [ ] PR 已合入；本地 `main` 已同步，`v<version>` annotated tag 指向 `origin/main` HEAD 并已推送。
 - [ ] 用 `pnpm release:pack <tag>` 从 tag 打包并通过 `plugin_manager` 安装；本机安装 `source` 为 `file:` tarball、版本等于 tag，不是源码 link。
 - [ ] 在安装的 main tag 上完成真实窗口冒烟；最终交付的安装状态为最新 main tag。
+- [ ] `docs/CHANGELOG.md` 顶部已加入本版本记录；`docs/TESTING.md`、`docs/UI-ACCEPTANCE.md`、`docs/REMOTE-ACCEPTANCE.md` 已记录自动化 / 真实验收事实；README.md 与 AGENTS.md 未追加版本日志或迭代记录（只更新当前状态描述）。
 
 > **v0.24.0 发布状态（2026-12-27）**：PR [#71](https://github.com/wujiaming88/dsh-creator-studio/pull/71) 已合入，main merge commit `7a5ea9223b1198f8ad83598da084eec637c2f40c`，annotated tag `v0.24.0`；官方 tarball `.releases/v0.24.0/wujiaming88-dsh-creator-studio-0.24.0.tgz`，SHA-256 `bb6cf7a18e11419ffb653073a62beebb000df0ffb93f8c0a7a954564963a5fbf`。通过 `plugin_manager install_bundle` 从 v0.23.0 升级（`application: applied` / version `0.24.0`），desktop profile 依赖为官方 `file:` tarball、真实目录、无 `src/`；installed `dist/index.js` SHA-256 `d5a6edd2a670f244abe2f15e4e19f85d1876a9169fbfc3c17cd2c378fd1e88b3`、`dist/client.js` SHA-256 `2b49a833b1eac6a2d715a81999bce5a80e23f57862755b88f906df61087ab29d` 均与仓库一致。官方包真实窗口验收（Skill 库 6/6、领域 Bot 编辑 0/6、Agent Harness研究员编辑 3/6、合成对话 Skill 未绑定、live 迁移为 5 Bots / 6 Skills）、4 张官方截图与逐图哈希见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) / [v0240-manifest.json](screenshots/v0240-manifest.json) / [TESTING.md](TESTING.md) 的 v0.24.0 段。v0.23.0 及更早的官方 tag / tarball 与截图保留为历史；后续文档证据 PR 只更新文档 / 截图，不改 tag、不重打官方包。
 >

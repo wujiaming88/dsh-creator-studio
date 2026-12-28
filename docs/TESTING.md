@@ -1,5 +1,7 @@
 # 测试与验证（v0.27.10 · 远端重连保留缓存工作区）
 
+> **文档维护（2026-12-28）**：README / AGENTS 重写为当前状态文档，发布记录迁至 [CHANGELOG.md](CHANGELOG.md)；新增 README / AGENTS / CHANGELOG 文档边界契约测试。`pnpm test` 当前为 **61 files / 1157 tests**；纯文档与测试改动，不改变插件版本与远端运行时。
+
 ## v0.27.10 远端重连保留缓存工作区（2026-12-28）
 
 - **完整 `pnpm verify` exit 0**：**61 files / 1156 tests** 全部通过；statements **96.17%** / branches **90.29%** / functions **97.53%** / lines **98.57%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

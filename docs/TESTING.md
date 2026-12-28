@@ -12,6 +12,7 @@
 - **修复后真实远端验证**：同一 `remote-primary`（v0.27.4）会话，修复后的 `LocalRemoteController` + follow/events 探针持续 60 秒：follow 快照 **974,042 字节**，收到 `ready` 与 follow snapshot，心跳两次 `ready`，无 `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH`、无 `invalidate`、无重连。
 - **新增 / 更新测试**：`remote-client` 验证 follow 请求窗口、ws 超大帧映射 `LIMIT`、单个 follow 流超队列后 mux 仍可接收 `$events`；`remote-control` 验证自动重连时 yield `reconnecting`、终止断流时 yield `disconnected` 并标记 disconnected；`client-remote-create-edge` 验证重连提示、composer 禁用与 `ready` 清除；既有 3 秒宽限期与恢复测试保留。
 - **版本**：插件 `0.27.6`；远端运行时保持 `0.27.4`（DSH follow 窗口是已有协议能力，不需要远端升级）。`scripts/build.mjs` 仍从 `REMOTE_RUNTIME_VERSION` 读取运行时版本。
+- **官方包与安装（2026-12-28）**：PR [#92](https://github.com/wujiaming88/dsh-creator-studio/pull/92) 合入 main 的合并提交 `ef1edc05ed1fa76286f8a0e50f56df0c225c8207`（CI `verify` 通过），annotated tag `v0.27.6`；`pnpm release:pack v0.27.6` 生成官方 tarball `.releases/v0.27.6/wujiaming88-dsh-creator-studio-0.27.6.tgz`，SHA-256 `1e1e9aaf13397e07729fcfaecb333dde397837b3dae9d0969b108196dec8525e`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.6`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `3cba19ff…` / `b8ef929f…` / `480287b9…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`。
 - **未验证边界**：未在真实 DSH 窗口重载 / 截图（新增重连提示态由 jsdom 测试覆盖；用户正在使用桌面窗口，未重启 / 接管）；未验证单条 >16MB 消息、远程服务停止 / 隧道断开时的完整回退耗时；未对真实远端做长时间多轮任务压力测试。
 
 以下 v0.27.5 及更早记录保留当时事实与哈希，不作为 v0.27.6 的自动化结果。

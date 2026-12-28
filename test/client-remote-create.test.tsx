@@ -752,8 +752,10 @@ describe('remote creation reuses the shared workspace', () => {
     expect(await screen.findByText('远端真实投影')).toBeTruthy();
     p.rendered.rerender(<RemoteCreatePage {...p.props} active={false} />);
     expect(f.stop).toHaveBeenCalled();
-    act(() => frame({ type: 'snapshot', records: [], running: false }));
-    expect(screen.queryByText('远端真实投影')).toBeNull();
+    act(() => frame({ type: 'snapshot', records: [{ type: 'event', event: { type: 'assistant/message', seq: 2, data: { message: { content: [{ type: 'text', text: '隐藏后的迟到消息' }] } } } }] }));
+    // Cached messages stay readable while hidden; the stopped observer must not apply late frames.
+    expect(screen.getByText('远端真实投影')).toBeTruthy();
+    expect(screen.queryByText('隐藏后的迟到消息')).toBeNull();
     expect(f.api.action).not.toHaveBeenCalled();
   });
 

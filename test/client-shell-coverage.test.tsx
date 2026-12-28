@@ -241,6 +241,19 @@ describe('unified shell edge coverage', () => {
     await act(async () => resolveSnapshot(structuredClone(remote.snapshot)));
   });
 
+  it('shows the cached remote workspace while the shell auto-reconnects to a known host', async () => {
+    const local = localFixture();
+    const remote = remoteFixture();
+    remote.view.runtime = remote.snapshot;
+    remote.view.phase = 'connecting';
+    remote.view.message = '正在连接远端…';
+    render(<ui.App __api={local.api} __remoteApi={remote.api} __initialLocation="remote" />);
+    expect(await screen.findByRole('textbox', { name: '给 Bot 发消息' })).toBeTruthy();
+    expect(screen.queryByText('开发机 · 连接中')).toBeNull();
+    expect(screen.getByText('正在连接远端… 已显示上次确认的内容。')).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: '给 Bot 发消息' }) as HTMLTextAreaElement).disabled).toBe(true);
+  });
+
   it('navigates from the remote gate to config and uses the connected host for creation', async () => {
     const local = localFixture();
     const remote = remoteFixture({ view: { host: hostA, phase: 'disconnected' } });

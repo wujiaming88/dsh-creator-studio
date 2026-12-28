@@ -1,5 +1,15 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.10：远端自动重连时保留上次确认的工作区
+
+- **问题**：远端连接暂时中断并自动重连时，`RemoteCreatePage` 仍以 `view.phase !== 'ready'` 渲染全屏「连接中」门禁，即使 Host 已经缓存了上次确认的运行时快照和当前会话；重连完成后还要重新加载，体感像被踢出再重进。
+- **保留缓存工作区**：`connecting` / `disconnected` 且已有缓存快照时，继续渲染共享创作工作区与当前会话，不再显示全屏门禁；只在 composer 上方显示内联提示「正在连接远端… 已显示上次确认的内容。」或断开提示与「重新连接」入口。连接未恢复期间发送 / 停止等写操作仍禁用，避免把旧快照当作可写状态。
+- **重连不丢已加载消息**：把聊天窗口的创建与观察流拆分：只有会话 / 对话变化才重建 `RemoteChatWindow`，`ready → connecting → ready` 之间保留已加载的消息；观察流重连后继续合并新帧。重试观察错误时清除过期错误并重新订阅。
+- **需要处理的状态仍走门禁**：`auth-required` / `incompatible` / `needs-update` / `error` 即使有缓存也显示全屏门禁并优先引导远端配置；没有任何缓存时仍显示一次加载。
+- **真实远端只读验证**：使用临时状态副本连接 `devbox_sg` / `remote-primary`（v0.27.4），一次真实 connect 耗时约 **13.1s**、重连约 **12.6s**；断开后 Host status 仍保留 runtime（2 个会话），可用它直接预填 `RemoteSessionStore`，重连前后 runtime 稳定。未发送业务动作、未重启 / 升级远端（PID 117841 未变）。
+- **版本**：插件版本提升到 `0.27.10`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；重连期间缓存工作区只读，需等连接恢复；首次进入且 Host 无缓存、或 Host 重启后仍加载一次。
+
 ## v0.27.9：重新进入远端会话不再全屏等待
 
 - **问题**：每次重新进入远端工作区，`RemoteCreatePage` 都会新建一个空的 `RemoteSessionStore`，先显示全屏「正在读取远端工作区」，等 `api.snapshot()` 返回后才渲染。即使 Host 已经持有上次确认的运行时快照，这段等待仍然重复发生。
@@ -273,16 +283,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.9 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.8 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.10 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.9 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.9 优化远端重新进入：复用 Host 已确认的 runtime 快照预填 store，首帧直接渲染工作区并后台刷新；无新增视觉样式，视觉沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）。本版未在真实 DSH 窗口重载截图，真实远端只读验证了 Host status 缓存与 store 预填，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.10 让远端自动重连 / 断开期间保留缓存工作区与已加载消息，只显示内联提示；无新增视觉样式，视觉沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）。本版未在真实 DSH 窗口重载截图，真实远端只读验证了断开 / 重连期间 Host 保留 runtime 与 store 预填，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.9 的远端重入免全屏加载、远端 composer 会话状态感知、远端自动连接与不断连观察、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.9 完整指南：远端重入免全屏加载、远端 composer 状态化停止 / 清空队列入口、远端自动连接与断网恢复、切页不重连、远端观察流保持、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.10 的远端重连保留缓存工作区、远端重入免全屏加载、远端 composer 会话状态感知、远端自动连接与不断连观察、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.10 完整指南：远端重连保留缓存工作区与消息、远端重入免全屏加载、远端 composer 状态化停止 / 清空队列入口、远端自动连接与断网恢复、切页不重连、远端观察流保持、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.9 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.10 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

@@ -327,6 +327,19 @@ describe('Native follow projection', () => {
     expect(chat.running).toBe(false);
   });
 
+  it('merges a windowed follow snapshot without discarding already loaded older history', () => {
+    const chat = new RemoteChatWindow();
+    chat.apply({ type: 'snapshot', records: [user(1, 'a'), user(2, 'b'), user(3, 'c')], hasMore: false, cursor: 3 });
+    chat.apply({ type: 'snapshot', records: [user(2, 'b'), user(3, 'c'), user(4, 'd')], hasMore: true, cursor: 4 });
+    expect(chat.messages.map(m => m.text)).toEqual(['a', 'b', 'c', 'd']);
+    expect(chat.hasMore).toBe(false);
+    const partial = new RemoteChatWindow();
+    partial.apply({ type: 'snapshot', records: [user(3, 'c')], hasMore: true, cursor: 3 });
+    partial.apply({ type: 'snapshot', records: [user(2, 'b'), user(3, 'c'), user(4, 'd')], hasMore: true, cursor: 4 });
+    expect(partial.messages.map(m => m.text)).toEqual(['b', 'c', 'd']);
+    expect(partial.hasMore).toBe(true);
+  });
+
   it('new snapshot replaces old window and pageable history sorts records', () => {
     const chat = new RemoteChatWindow();
     chat.apply({ type: 'snapshot', records: [user(3, 'c')] });

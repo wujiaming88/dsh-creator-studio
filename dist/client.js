@@ -33473,11 +33473,17 @@
             this.error = "";
             this.historyLoaded = true;
             const incoming = Array.isArray(frame.records) ? frame.records.slice(-500).map((record3) => record3.type === "event" ? record3 : { type: "event", event: record3 }) : [];
+            const incomingHasMore = !!frame.hasMore || Array.isArray(frame.records) && frame.records.length > 500;
             const maxExisting = this.records.reduce((max2, record3) => Math.max(max2, record3.event?.seq ?? -1), -1);
             const cursor = typeof frame.cursor === "number" ? frame.cursor : void 0;
-            if (cursor !== void 0 && cursor < maxExisting) this.merge(incoming);
-            else this.records = incoming;
-            this.hasMore = !!frame.hasMore || Array.isArray(frame.records) && frame.records.length > 500;
+            const mergeWindow = this.records.length > 0 && (incomingHasMore || cursor !== void 0 && cursor < maxExisting);
+            if (mergeWindow) {
+              this.merge(incoming);
+              if (!incomingHasMore) this.hasMore = false;
+            } else {
+              this.records = incoming;
+              this.hasMore = incomingHasMore;
+            }
             const running = frame.running ?? frame.state?.running;
             if (typeof running === "boolean") this.running = running;
             this.applyState(frame);
@@ -33745,6 +33751,8 @@
       // src/client/remote/create-page.tsx
       var import_jsx_runtime15 = require("react/jsx-runtime");
       var HEX64 = /^[a-f0-9]{64}$/;
+      var INITIAL_HISTORY_MESSAGES = 5;
+      var OLDER_HISTORY_MESSAGES = 15;
       var NOOP_SUBSCRIBE2 = () => () => {
       };
       var newId = () => "remote-" + crypto.randomUUID();
@@ -34108,15 +34116,18 @@
           }, [api, sessionId, conversation?.id, view.phase, active, followNonce]);
           useEffect14(() => {
             if (!active || view.phase !== "ready" || !sessionId || !current) return;
-            let valid = true;
             const win = chatWindowRef.current;
+            if (win.historyLoaded) return;
+            let valid = true;
             (async () => {
               try {
-                const value = await api.readSession(sessionId);
+                const value = await api.readSession(sessionId, void 0, INITIAL_HISTORY_MESSAGES);
                 if (!valid || chatWindowRef.current !== win) return;
-                win.merge(value.records || value.entries || []);
+                const records = value.records || value.entries || [];
+                const before = win.records.length;
+                win.merge(records);
                 win.historyLoaded = true;
-                if (typeof value.hasMore === "boolean") win.hasMore = value.hasMore;
+                if (typeof value.hasMore === "boolean" && before <= records.length) win.hasMore = value.hasMore;
                 setChatRevision((n) => n + 1);
               } catch {
               }
@@ -34259,7 +34270,7 @@
             if (!sid || !id || loadingOlder) return;
             setLoadingOlder(true);
             try {
-              const value = await api.readSession(sid, win.before);
+              const value = await api.readSession(sid, win.before, OLDER_HISTORY_MESSAGES);
               if (currentRef.current === id && chatWindowRef.current === win) {
                 win.prepend(value.records || value.entries || [], Boolean(value.hasMore));
                 win.historyLoaded = true;

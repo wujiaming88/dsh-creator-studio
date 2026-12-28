@@ -32521,10 +32521,16 @@ var LocalRemoteController = class {
     }
     return receipt;
   }
+  // Read-only observation validates against the last confirmed runtime snapshot;
+  // unknown sessions fall back to a fresh snapshot, while writes always refresh.
   async owned(sessionId, write = false) {
     id(sessionId);
-    const snapshot = await this.snapshot();
-    const conversation = snapshot.data.conversations.find((c) => c.sessionId === sessionId);
+    let snapshot = !write && this.view.runtime ? this.view.runtime : void 0;
+    let conversation = snapshot?.data.conversations.find((c) => c.sessionId === sessionId);
+    if (!conversation) {
+      snapshot = await this.snapshot();
+      conversation = snapshot.data.conversations.find((c) => c.sessionId === sessionId);
+    }
     if (!conversation) fail3("NOT_FOUND");
     const creation = snapshot.data.creations.find((c) => c.conversationId === conversation.id);
     const term = creation ? snapshot.terminations[creation.id] : void 0;

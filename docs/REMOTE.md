@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.11）
+# 远端工作位置与配置（v0.27.12）
 
 ## 一个外壳、一个工作位置
 
@@ -52,6 +52,14 @@
 - 远端运行时的 `activeWork` 不再把没有 Native Agent 的冷历史绑定判为 `null`；仅运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务会触发延期或未知。
 - 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
 - 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
+
+### 首屏历史加载与按需分页（v0.27.12）
+
+- **只取首屏所需**：`RemoteCreatePage` 首屏调用 `readSession(sessionId, undefined, 5)` 取最近 5 条消息；follow 的有界快照（15 条消息窗口）在后台合并，更早历史由「加载更早消息」按 `readSession(sid, before, 15)` 分页加载，不再首屏读取默认 100 条 / 整段历史。
+- **缓存窗口不重复读取**：`RemoteSessionStore` 按 `conversationId:sessionId` 缓存的窗口在 `historyLoaded` 为 true 时，重挂载 / 切换页面不再调用 `readSession`；窗口快照按 seq 合并，保留已加载的更早消息与 `hasMore`。
+- **Host 只读校验复用快照**：`LocalRemoteController.owned()` 对只读 `sessionState` / `readSession` / `follow` 使用最近确认的 `view.runtime` 校验会话归属与终止状态；未知会话回退远端快照，写操作始终刷新；显式 `snapshot()` / action 更新缓存。每次只读请求不再额外请求远端 `/snapshot`。
+- **真实远端只读对比**：`devbox_sg` / `remote-primary`（v0.27.4）上，优化前 follow 首帧约 0.9s、并发全量 `readSession` 约 1.0s / 7.7MB；优化后首屏 5 条消息读取约 0.25s（39 条记录 / 205KB），follow 首帧约 0.18–0.37s，`sessionState` 约 0.25s；缓存命中后 follow 窗口合并保留完整 463 条历史与 `hasMore:false`。未发送业务动作、未重启 / 升级远端。
+- **边界**：只读校验信任 Host 最近确认的 Studio 快照，远端会话删除 / 终止在下一次 snapshot / action 刷新后生效；聊天窗口只缓存在当前插件会话内存，整页刷新或 Host 重启后需重新读取首屏 5 条消息（仍不误报空会话）。
 
 ### 切换页面与空会话判定（v0.27.11）
 

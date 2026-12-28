@@ -12,6 +12,8 @@
 - **版本**：插件版本提升到 `0.27.13`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；新队列 Dock 的视觉验收待补真实窗口截图；真实远端只读验证了队列内容投影与 `session/updateQueue` 协议存在性，未对真实队列执行立即追加或移除（会修改用户会话）。
 
+v0.27.13 已通过 PR [#107](https://github.com/wujiaming88/dsh-creator-studio/pull/107) 合入 main（merge `751e218930e944d2dd046715a7adc6ce0df0ae4d`），annotated tag `v0.27.13`；官方 tarball SHA-256 `7259b58ba455fa1420a49f5edc9645f5ed1986cdab6a5c47eac5182ba2256835`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.13`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `607da1da…` / `756e4386…` / `52516155…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.12：远端会话首屏加载大幅优化
 
 - **问题**：打开 / 重新进入远端会话时，首屏要等「正在读取对话…」。真实远端只读测量发现两处结构性浪费：每次只读 `sessionState` / `readSession` / `follow` 都会先额外请求一次远端 `/snapshot` 校验会话归属（约 0.3–0.5s / 次）；首屏 `readSession` 默认读取 100 条消息，实际返回 463 条记录 / 7.7MB，并与 follow 首帧（123 条 / 0.77MB）重复竞争；切换页面 / 重挂载还会重复读取整段历史。

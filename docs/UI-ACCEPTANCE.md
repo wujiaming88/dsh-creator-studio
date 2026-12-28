@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.27.9）
+# 雕龙阁 · 页面验收记录（v0.27.10）
 
+> **v0.27.10**：远端连接暂时中断并自动重连（`connecting` / `disconnected`）时，如果已有 Host 缓存快照，不再显示全屏「连接中」门禁，而是继续渲染上次确认的工作区与已加载消息；在 composer 上方用既有 `Notice` 内联提示「正在连接远端… 已显示上次确认的内容。」，断开时提供「重新连接」入口，期间发送 / 停止等写操作保持禁用。需要用户处理的状态（鉴权、版本不兼容、需要更新、错误）仍走全屏门禁并引导远端配置。没有新增组件、token 或样式；未在真实 DSH 窗口重载 / 截图，当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。重连保留缓存、消息保持与门禁边界由 jsdom 测试覆盖，真实远端只读核对断开 / 重连期间 Host 保留 runtime，见 [TESTING.md](TESTING.md) 的 v0.27.10 段。
+>
 > **v0.27.9**：重新进入远端工作区不再每次显示全屏「正在读取远端工作区」。Host status 携带上次确认的 `runtime` 快照，factory 用它预填新的 `RemoteSessionStore`，远端创作页首帧直接渲染工作区与当前 / 最近会话，后台继续请求最新快照。没有新增组件、token 或样式；仅无任何缓存（首次进入且 Host 重启）时保留一次全屏加载。本版未在真实 DSH 窗口重载，未截新图；当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。重入行为由 jsdom 测试与真实远端只读 Host 缓存核对覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.9 段。
 >
 > **v0.27.8**：远端 composer 感知会话状态并改用 DSH 原生风格入口。空闲且无队列时只显示发送；轮次运行且草稿为空时主按钮变为 40px 圆形实心停止（方形图标，替换发送）；运行且有草稿时停止为发送旁的紧凑圆形图标；权威队列非空时显示带数量徽标的队列圆形图标，点击仍弹出确认。无创建记录时的放弃恢复入口改为紧凑 danger 图标。复用既有 IconButton（新增可选 `badge`）/ Button / ConfirmDialog 与暖纸墨绿 token，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载，未截新图；当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。各状态切换由 jsdom 测试覆盖；真实远端只读核对当前会话 `running:false, active:true, queue:0`，见 [TESTING.md](TESTING.md) 的 v0.27.8 段。

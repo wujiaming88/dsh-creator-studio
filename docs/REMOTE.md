@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.9）
+# 远端工作位置与配置（v0.27.10）
 
 ## 一个外壳、一个工作位置
 
@@ -52,6 +52,14 @@
 - 远端运行时的 `activeWork` 不再把没有 Native Agent 的冷历史绑定判为 `null`；仅运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务会触发延期或未知。
 - 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
 - 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
+
+### 连接中断与重连保留工作区（v0.27.10）
+
+- **重连时不再整页消失**：`RemoteControlStore.autoConnect()` 重连期间会把 `view.phase` 设为 `connecting`，耗尽后退到 `disconnected`，同时保留上次确认的 `runtime`。远端创作页在已有缓存快照时，这两种 phase 继续渲染工作区和当前会话，不再显示全屏门禁。
+- **内联提示与只读保护**：composer 上方显示「正在连接远端… 已显示上次确认的内容。」（或 Host 给出的重试进度）；断开时显示 Host 消息或「远端连接已断开；已显示上次确认的内容，可重新连接。」并提供「重新连接」按钮。连接恢复前 `ready` 仍为 false，发送、停止、清空队列等写操作禁用。
+- **已加载消息保留**：`RemoteChatWindow` 只在会话 / 对话变化时重建；`ready → connecting → ready` 期间保留已加载消息，观察流恢复后继续合并新帧。重试观察错误时清除过期错误并重新订阅。
+- **仍走门禁的状态**：`auth-required` / `incompatible` / `needs-update` / `error` 即使有缓存也显示全屏门禁并优先引导远端配置；没有任何缓存时仍显示一次「正在读取远端工作区」。
+- **真实远端只读核对**：使用临时状态副本连接 `devbox_sg` / `remote-primary`（v0.27.4），真实 `connect()` 耗时 13.07s、重连 12.62s；断开后 Host status 仍保留 runtime（2 个会话），可直接预填 `RemoteSessionStore`；重连前后 runtime 稳定。未发送业务动作、未重启 / 升级远端。
 
 ### 重新进入与快照复用（v0.27.9）
 

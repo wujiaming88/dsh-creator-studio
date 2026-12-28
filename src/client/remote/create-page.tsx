@@ -351,12 +351,18 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
 
     const sessionId = conversation?.sessionId || '';
 
+    // Keep the rendered conversation while the observation link is temporarily
+    // reconnecting; only a different session/conversation resets the window.
     useEffect(() => {
       const win = new RemoteChatWindow();
       chatWindowRef.current = win;
       setChatWindow(win);
       setChatRevision((value: number) => value + 1);
+    }, [api, sessionId, conversation?.id]);
+
+    useEffect(() => {
       if (!active || view.phase !== 'ready' || !sessionId) return;
+      const win = chatWindowRef.current;
       let valid = true;
       const update = () => { if (valid) setChatRevision((value: number) => value + 1); };
       const stop = api.follow(sessionId, (frame: any) => {
@@ -438,6 +444,8 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     useEffect(() => {
       if (!active || view.phase !== 'ready') {
         setInteractions([]);
+        setConnection('connected');
+        setConnectionError('');
         return;
       }
       let valid = true;
@@ -823,6 +831,12 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         setError(messageOf(failure, '重新连接远端失败。'));
         return;
       }
+      const win = chatWindowRef.current;
+      if (win.error) {
+        win.error = '';
+        win.running = null;
+        setChatRevision((value: number) => value + 1);
+      }
       setFollowNonce((value: number) => value + 1);
       void loadInitial();
     }
@@ -895,8 +909,31 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       },
     }), [draft.text, draftKey, sessionStore]);
 
+    const normalized = normalizedSnapshot();
+    const cachedReconnect = Boolean(normalized) && Boolean(view.host) && (view.phase === 'connecting' || view.phase === 'disconnected');
     const composerNoticeList: any[] = [];
-    if (view.message) composerNoticeList.push(<Notice key="view-message" tone="info" icon="info">{view.message}</Notice>);
+    if (cachedReconnect && view.phase === 'connecting') {
+      composerNoticeList.push(
+        <Notice key="view-message" tone="info" icon="refresh">
+          {(view.message || '正在自动重新连接远端…') + ' 已显示上次确认的内容。'}
+        </Notice>,
+      );
+    } else if (cachedReconnect && view.phase === 'disconnected') {
+      composerNoticeList.push(
+        <Notice
+          key="view-message"
+          tone="info"
+          icon="refresh"
+          action={typeof props.onConnect === 'function'
+            ? <Button size="sm" icon="refresh" loading={gateBusy} onClick={() => { void connectFromGate(); }}>重新连接</Button>
+            : undefined}
+        >
+          {view.message || '远端连接已断开；已显示上次确认的内容，可重新连接。'}
+        </Notice>,
+      );
+    } else if (view.message) {
+      composerNoticeList.push(<Notice key="view-message" tone="info" icon="info">{view.message}</Notice>);
+    }
     if (connection === 'reconnecting') composerNoticeList.push(<Notice key="connection" tone="info" icon="refresh">远端观察暂时中断，正在自动重新连接…</Notice>);
     else if (connection === 'disconnected') composerNoticeList.push(<Notice key="connection" tone="warning" icon="alert" action={<Button size="sm" icon="refresh" onClick={() => { void retryChat(); }}>重新连接</Button>}>{connectionError || '远端观察已断开。'}</Notice>);
     if (error) composerNoticeList.push(<InlineError key="page-error">{error}</InlineError>);
@@ -1030,7 +1067,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       }
     }
 
-    if (!ready) {
+    if (!ready && !cachedReconnect) {
       const hostName = view.host?.name || '';
       const phaseLabel = view.host ? (REMOTE_PHASE_LABELS[view.phase] || '远端尚未连接') : '还没有配置远端主机';
       const connecting = view.phase === 'connecting';
@@ -1069,7 +1106,6 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       );
     }
 
-    const normalized = normalizedSnapshot();
     if (!normalized) {
       if (loading) {
         return (

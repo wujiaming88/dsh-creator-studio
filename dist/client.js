@@ -34054,7 +34054,10 @@
             chatWindowRef.current = win;
             setChatWindow(win);
             setChatRevision((value) => value + 1);
+          }, [api, sessionId, conversation?.id]);
+          useEffect14(() => {
             if (!active || view.phase !== "ready" || !sessionId) return;
+            const win = chatWindowRef.current;
             let valid = true;
             const update = () => {
               if (valid) setChatRevision((value) => value + 1);
@@ -34142,6 +34145,8 @@
           useEffect14(() => {
             if (!active || view.phase !== "ready") {
               setInteractions([]);
+              setConnection("connected");
+              setConnectionError("");
               return;
             }
             let valid = true;
@@ -34519,6 +34524,12 @@
               setError(messageOf2(failure2, "\u91CD\u65B0\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"));
               return;
             }
+            const win = chatWindowRef.current;
+            if (win.error) {
+              win.error = "";
+              win.running = null;
+              setChatRevision((value) => value + 1);
+            }
             setFollowNonce((value) => value + 1);
             void loadInitial();
           }
@@ -34589,8 +34600,31 @@
               if (store) store.edit(currentRef.current || "new", value);
             }
           }), [draft.text, draftKey, sessionStore]);
+          const normalized = normalizedSnapshot();
+          const cachedReconnect = Boolean(normalized) && Boolean(view.host) && (view.phase === "connecting" || view.phase === "disconnected");
           const composerNoticeList = [];
-          if (view.message) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "info", children: view.message }, "view-message"));
+          if (cachedReconnect && view.phase === "connecting") {
+            composerNoticeList.push(
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "refresh", children: (view.message || "\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u8FDC\u7AEF\u2026") + " \u5DF2\u663E\u793A\u4E0A\u6B21\u786E\u8BA4\u7684\u5185\u5BB9\u3002" }, "view-message")
+            );
+          } else if (cachedReconnect && view.phase === "disconnected") {
+            composerNoticeList.push(
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                Notice,
+                {
+                  tone: "info",
+                  icon: "refresh",
+                  action: typeof props.onConnect === "function" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", icon: "refresh", loading: gateBusy, onClick: () => {
+                    void connectFromGate();
+                  }, children: "\u91CD\u65B0\u8FDE\u63A5" }) : void 0,
+                  children: view.message || "\u8FDC\u7AEF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u5DF2\u663E\u793A\u4E0A\u6B21\u786E\u8BA4\u7684\u5185\u5BB9\uFF0C\u53EF\u91CD\u65B0\u8FDE\u63A5\u3002"
+                },
+                "view-message"
+              )
+            );
+          } else if (view.message) {
+            composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "info", children: view.message }, "view-message"));
+          }
           if (connection === "reconnecting") composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "refresh", children: "\u8FDC\u7AEF\u89C2\u5BDF\u6682\u65F6\u4E2D\u65AD\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u2026" }, "connection"));
           else if (connection === "disconnected") composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", action: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", icon: "refresh", onClick: () => {
             void retryChat();
@@ -34731,7 +34765,7 @@
               setGateBusy(false);
             }
           }
-          if (!ready) {
+          if (!ready && !cachedReconnect) {
             const hostName = view.host?.name || "";
             const phaseLabel = view.host ? REMOTE_PHASE_LABELS[view.phase] || "\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5" : "\u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDC\u7AEF\u4E3B\u673A";
             const connecting = view.phase === "connecting";
@@ -34759,7 +34793,6 @@
               ] }) })
             ] }) });
           }
-          const normalized = normalizedSnapshot();
           if (!normalized) {
             if (loading) {
               return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [

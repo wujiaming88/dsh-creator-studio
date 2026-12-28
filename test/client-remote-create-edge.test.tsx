@@ -193,6 +193,57 @@ describe('remote creation adapter edge coverage', () => {
     expect(f2.onConnect).not.toHaveBeenCalled();
   });
 
+  it('keeps the cached workspace visible with an inline notice while auto-reconnecting', async () => {
+    const f = fixture({ view: { host, phase: 'connecting', message: '正在连接远端…' } });
+    f.store!.replace(f.snapshot);
+    renderPage(f);
+    expect(await screen.findByLabelText('给 Bot 发消息')).toBeTruthy();
+    expect(screen.queryByText('合成远端 · 连接中')).toBeNull();
+    expect(screen.queryByText('正在读取远端工作区')).toBeNull();
+    expect(screen.getByText('正在连接远端… 已显示上次确认的内容。')).toBeTruthy();
+    expect((screen.getByLabelText('给 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '发送' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('keeps cached workspace on disconnected and offers an inline reconnect action', async () => {
+    const f = fixture({ view: { host, phase: 'disconnected' } });
+    f.store!.replace(f.snapshot);
+    renderPage(f);
+    expect(await screen.findByLabelText('给 Bot 发消息')).toBeTruthy();
+    expect(screen.queryByText('合成远端 · 断开')).toBeNull();
+    expect(screen.getByText('远端连接已断开；已显示上次确认的内容，可重新连接。')).toBeTruthy();
+    expect((screen.getByLabelText('给 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '重新连接' }));
+    await waitFor(() => expect(f.onConnect).toHaveBeenCalledTimes(1));
+  });
+
+  it('preserves loaded chat messages across ready, connecting and ready again', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    const p = renderPage(f);
+    await screen.findByLabelText('给 Bot 发消息');
+    await waitFor(() => expect(f.api.follow).toHaveBeenCalled());
+    f.frame({ type: 'snapshot', records: [{ type: 'event', event: { type: 'assistant/message', seq: 1, data: { message: { content: [{ type: 'text', text: '重连前消息' }] } } } }] });
+    expect(await screen.findByText('重连前消息')).toBeTruthy();
+    p.rendered.rerender(<RemoteCreatePage {...p.props} view={{ ...f.view, phase: 'connecting', message: '正在连接远端…' }} />);
+    expect(await screen.findByText('重连前消息')).toBeTruthy();
+    expect(screen.getByText('正在连接远端… 已显示上次确认的内容。')).toBeTruthy();
+    expect(screen.queryByText('合成远端 · 连接中')).toBeNull();
+    p.rendered.rerender(<RemoteCreatePage {...p.props} view={{ ...f.view, phase: 'ready' }} />);
+    expect(await screen.findByText('重连前消息')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/已显示上次确认的内容/)).toBeNull());
+    await waitFor(() => expect((f.api.follow as any).mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it.each(['auth-required', 'incompatible', 'needs-update', 'error'])('still gates on %s even with a cached snapshot', (phase) => {
+    const f = fixture({ view: { host, phase, message: '需要处理：' + phase } });
+    f.store!.replace(f.snapshot);
+    renderPage(f);
+    expect(screen.getByText('需要处理：' + phase)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '前往远端配置' })).toBeTruthy();
+    expect(screen.queryByLabelText('给 Bot 发消息')).toBeNull();
+  });
+
   it('renders the gate without a session store and supports no-op subscribe fallback', () => {
     const f = fixture();
     renderPage(f, { store: null });

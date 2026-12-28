@@ -1,4 +1,17 @@
-# 测试与验证（v0.27.9 · 远端重新进入免全屏加载）
+# 测试与验证（v0.27.10 · 远端重连保留缓存工作区）
+
+## v0.27.10 远端重连保留缓存工作区（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1156 tests** 全部通过；statements **96.17%** / branches **90.29%** / functions **97.53%** / lines **98.57%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-shell-coverage.test.tsx`：壳层以 `connecting` 进入已知主机时，用 Host `runtime` 预填 store，直接显示缓存工作区与内联「正在连接远端… 已显示上次确认的内容。」，不出现全屏「开发机 · 连接中」门禁；composer 保持禁用。保留 v0.27.9 的重入不加载测试。
+  - `client-remote-create-edge.test.tsx`：有缓存时 `connecting` / `disconnected` 继续渲染工作区、禁用发送并显示内联提示，`disconnected` 提供「重新连接」入口；`ready → connecting → ready` 保留已加载的聊天消息并在恢复后重新订阅 follow；`auth-required` / `incompatible` / `needs-update` / `error` 即使有缓存仍走全屏门禁并引导远端配置；无缓存时原有首次加载 / 失败重试 / 门禁行为不变。
+  - `client-remote-create.test.tsx`：页面隐藏时停止 follow 并忽略迟到帧，同时保留已显示的缓存消息（不再因观察流停止而清空聊天窗口）；观察错误重试成功后清除过期错误。
+- **真实远端只读核对（2026-12-28）**：使用临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4）：`connect()` 耗时 **13.07s**、断开后 `status().phase='disconnected'` 且仍保留 `runtime`（2 个会话）、用它预填新的 `RemoteSessionStore` 可立即得到快照；再次 `connect()` 耗时 **12.62s**、`phase='ready'`，重连前后 runtime 稳定。未发送业务动作，未重启 / 升级远端；只读核对远端 `service.json` PID 117841、uptime 继续增长。
+- **版本**：插件 `0.27.10`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读验证了断开 / 重连期间 Host 保留 runtime 与 store 预填，未在真实桌面窗口测量重连期间 UI 帧耗时；重连期间缓存工作区只读；首次进入且 Host 无缓存或 Host 重启后仍加载一次。
+
+以下 v0.27.9 及更早记录保留当时事实与哈希，不作为 v0.27.10 的自动化结果。
 
 ## v0.27.9 远端重新进入免全屏加载（2026-12-28）
 

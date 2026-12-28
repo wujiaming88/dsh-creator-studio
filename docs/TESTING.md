@@ -1,4 +1,22 @@
-# 测试与验证（v0.27.6 · 根治超大 follow 快照断开）
+# 测试与验证（v0.27.7 · 远端自动连接与不断连观察）
+
+## v0.27.7 远端自动连接与不断连观察（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1141 tests** 全部通过；statements **96.17%** / branches **90.28%** / functions **97.52%** / lines **98.58%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `RemoteControlStore`：自动连接单飞、每轮最多 3 次（1.5s / 4s 退避）、耗尽后暂停、`online` / `focus` / `visibilitychange` / 30s 低频探测恢复、显式断开后抑制、手动连接立即打断退避、非重试错误分类与中文文案、Host 健康探测、后台重连期间不把已就绪工作区切成门禁、dispose / 迟到结果 / 取消退避等生命周期。
+  - `host/remote/control.ts`：无观察者时后台重连；mux 重连与全量重连回退都保持 events / follow SSE；follow 的 epoch 跨 generation 更新；重连等待者唤醒 / 拒绝；重连耗尽后 events 输出终止 `disconnected`；重连防重入；非传输错误透传。
+  - `client/factory.tsx` / `client-work-location.test.tsx`：启动自动连接并在一次网络失败后自动重试成功；已就绪的远端恢复不调用 connect；在创作 / Bot / Skill / 远端之间切换时 connect 始终只调用一次；选择主机、门禁「连接并预检」走 autoConnect。
+  - `client-remote-create-edge.test.tsx`：自动连接中显示 spinner 与进度、不重复提供连接按钮；auth-required / incompatible / needs-update 优先显示「前往远端配置」。
+- **真实远端只读验证（2026-12-28）**：
+  - 使用复制到临时 `stateDir` 的 `LocalRemoteController` 连接真实 `devbox_sg` / `remote-primary`（v0.27.4），不修改真实 remote-control 状态，不发送业务动作，不重启 / 升级远端。
+  - 存在 events / follow 观察者时主动断开当前 mux：events 依次收到 `reconnecting`、`ready`，重连完成 **1.388s**；follow 继续收到 **766,708B** snapshot；clients 变为 2；5 秒后仍为 ready；远端会话 `running:false, active:true, queue:0` 前后一致。
+  - 无观察者时主动断开：后台 **2.011s** 恢复（clients 2，phase ready），3 秒后仍 ready；远端会话 `running:false, active:true, queue:0` 前后一致。
+  - 首次 follow snapshot 为 766,708B，说明 v0.27.6 的 follow 窗口修复在真实会话上继续有效。
+- **版本**：插件 `0.27.7`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具、UI 布局与本地 SQLite schema 不变。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口；新增门禁状态与文案由 jsdom 测试覆盖）；未做物理断网或 SSH 隧道中断演练，真实远端探针是主动断开本地 mux；未验证单条 >16MB 消息或长时间多轮任务压力。
+
+以下 v0.27.6 及更早记录保留当时事实与哈希，不作为 v0.27.7 的自动化结果。
 
 ## v0.27.6 根治超大 follow 快照断开（2026-12-28）
 

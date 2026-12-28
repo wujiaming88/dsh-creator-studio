@@ -19,7 +19,7 @@ export type RemoteAnswerOutcome = {kind:'next'} | {kind:'result'; value?:unknown
 export interface RemoteDshClientOptions {
   url: string; token: () => Promise<string>; expectedDeploymentId?: string; expectedHostHash?: string; localDeploymentId?: string;
   timeoutMs?: number; maxResponseBytes?: number; maxMessageBytes?: number; maxQueueMessages?: number; maxQueueBytes?: number;
-  fetch?: typeof fetch; socketFactory?: (url: string, options: WebSocket.ClientOptions) => WebSocket;
+  fetch?: typeof fetch; socketFactory?: (url: string, options: WebSocket.ClientOptions) => WebSocket; onInvalidate?: (error: Error) => void;
 }
 export class RemoteClientError extends Error {
   constructor(readonly code: string) { super(({AUTH_REQUIRED:'远端需要重新授权', INCOMPATIBLE:'远端版本不兼容', HOST_IDENTITY:'远端主机身份不匹配', CLOSED:'远端客户端已关闭', DISCONNECTED:'远端连接已断开', TIMEOUT:'远端请求超时，写操作结果可能未知', LIMIT:'远端传输超过限额', INVALID_URL:'远端地址不安全', INVALID_RESPONSE:'远端返回无效数据', EXPIRED_EVENT:'问题已过期，请刷新', UNKNOWN:'远端写操作结果未知，请查询原操作'} as Record<string,string>)[code] ?? '远端操作失败'); this.name = 'RemoteClientError'; }
@@ -208,6 +208,7 @@ export class RemoteDshClient {
     this.cookie='';this.capabilities=undefined;this.clientId=undefined;this.eventsId=undefined;this.pending.clear();this.pendingBytes=0;
     for(const controller of this.requests)controller.abort();for(const stream of this.streams.values())stream.inbox.end(error);this.streams.clear();for(const listener of this.listeners){listener.push({type:'disconnected',generation:this.epoch,message:error.message});listener.end();}this.listeners.clear();
     const socket=this.socket;this.socket=undefined;socket?.terminate();
+    if(this.options.onInvalidate){try{this.options.onInvalidate(error);}catch{/* observers must not break transport cleanup */}}
   }
   private async boundedToken(signal:AbortSignal):Promise<string> {const token=await this.deadline(Promise.resolve().then(()=>this.options.token()),signal);if(typeof token!=='string'||!token||token.length>8192||/[\r\n]/.test(token))throw new RemoteClientError('AUTH_REQUIRED');return token;}
   private waitForOpen(socket:WebSocket,signal:AbortSignal):Promise<void> {

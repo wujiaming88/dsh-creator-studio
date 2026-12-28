@@ -190,13 +190,15 @@ export function createClientPlugin(React: any) {
         if (!alive || !autoRestoreRemoteRef.current) return;
         const restored = remoteControl.view;
         if (!restored.host) { setWorkLocation('local'); return; }
-        if (restored.phase === 'ready') return;
-        try { await remoteControl.connect(); } catch (error) {
-          if (alive) notify(error instanceof Error && error.message ? error.message : '连接远端失败。', 'error');
+        if (restored.phase === 'auth-required' || restored.phase === 'incompatible') return;
+        try { await remoteControl.autoConnect(true); } catch (error) {
+          if (alive) notify(remoteControl.view.message || (error instanceof Error && error.message ? error.message : '连接远端失败。'), 'error');
         }
       })();
       return () => { alive = false; };
     }, [remoteControl]);
+
+    useEffect(() => () => { remoteControl.dispose(); }, [remoteControl]);
 
     useEffect(() => {
       if (!toast) return;
@@ -318,15 +320,13 @@ export function createClientPlugin(React: any) {
       try {
         if (remoteView.host?.id !== hostId) {
           await remoteControl.activateHost(hostId);
-          notify('已切换到 ' + summary.host.name + '。旧主机的任务会继续运行，切回并重新连接后可继续查看。', 'info');
+          notify('已切换到 ' + summary.host.name + '。旧主机的任务会继续运行，切回后会自动连接并继续查看。', 'info');
         }
         setWorkLocation('remote');
-        if (remoteControl.view.phase !== 'ready') {
-          try {
-            await remoteControl.connect();
-          } catch (error) {
-            notify(error instanceof Error && error.message ? error.message : '连接远端失败。', 'error');
-          }
+        try {
+          await remoteControl.autoConnect(true);
+        } catch (error) {
+          notify(remoteControl.view.message || (error instanceof Error && error.message ? error.message : '连接远端失败。'), 'error');
         }
       } catch (error) {
         notify(error instanceof Error && error.message ? error.message : '切换远端主机失败。', 'error');
@@ -418,7 +418,13 @@ export function createClientPlugin(React: any) {
         <RemoteConfigPage
           store={remoteControl}
           active
-          onUseForCreation={() => { setWorkLocation('remote'); navigate('create'); }}
+          onUseForCreation={() => {
+            setWorkLocation('remote');
+            navigate('create');
+            void remoteControl.autoConnect(true).catch((error) => {
+              notify(remoteControl.view.message || (error instanceof Error && error.message ? error.message : '连接远端失败。'), 'error');
+            });
+          }}
         />
       );
     } else if (view === 'create' && location === 'remote') {
@@ -432,7 +438,7 @@ export function createClientPlugin(React: any) {
           onResetStore={() => (activeHostId ? resetRemoteSessionStore(activeHostId) : new RemoteSessionStore(remoteApi))}
           locationPicker={locationPicker}
           onManage={() => navigate('remote')}
-          onConnect={async () => { await remoteControl.connect(); }}
+          onConnect={async () => { await remoteControl.autoConnect(true); }}
           notify={notify}
           refreshToken={remoteRefreshToken}
           active

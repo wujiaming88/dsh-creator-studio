@@ -1012,18 +1012,36 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     if (!ready) {
       const hostName = view.host?.name || '';
       const phaseLabel = view.host ? (REMOTE_PHASE_LABELS[view.phase] || '远端尚未连接') : '还没有配置远端主机';
+      const connecting = view.phase === 'connecting';
+      const needsConfig = view.phase === 'auth-required' || view.phase === 'incompatible' || view.phase === 'needs-update';
+      let fallbackText = '在「远端」页面从本机 SSH 配置选择，或手动添加主机。';
+      if (view.host) {
+        if (connecting) fallbackText = '正在自动连接远端；无需手动操作…';
+        else if (view.phase === 'needs-update') fallbackText = '远端运行时需要更新，请在远端配置中完成更新并连接。';
+        else if (view.phase === 'auth-required') fallbackText = '远端需要重新授权，请在远端配置中更新访问令牌。';
+        else if (view.phase === 'incompatible') fallbackText = '远端运行时版本不兼容，请更新并连接。';
+        else if (view.phase === 'disconnected') fallbackText = '远端观察已断开；网络恢复后会自动继续，也可手动重试。';
+        else if (view.phase === 'error') fallbackText = '连接远端失败，请检查网络或远端配置。';
+        else fallbackText = '连接后即可复用创作界面；连接只做预检，不会自动安装或启动服务。';
+      }
       return (
         <RemotePageFrame locationPicker={locationPicker} title="创作" eyebrow="远端" onManage={onManage}>
           <div className="cs-loadingScreen" role="status">
-            <div className="cs-emptyIcon"><Icon name={view.host ? 'server' : 'settings'} size={21} /></div>
+            {connecting ? <Spinner size={22} /> : <div className="cs-emptyIcon"><Icon name={view.host ? 'server' : 'settings'} size={21} /></div>}
             <div className="cs-loadingTitle">{view.host ? hostName + ' · ' + phaseLabel : phaseLabel}</div>
-            <div className="cs-loadingText">{view.message || (view.host ? '连接后即可复用创作界面；连接只做预检，不会自动安装或启动服务。' : '在「远端」页面从本机 SSH 配置选择，或手动添加主机。')}</div>
+            <div className="cs-loadingText">{view.message || fallbackText}</div>
             {error ? <InlineError>{error}</InlineError> : null}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 4 }}>
-              {view.host ? (
-                <Button variant="primary" icon="refresh" iconSize={15} loading={gateBusy} onClick={() => { void connectFromGate(); }}>连接并预检</Button>
-              ) : null}
-              <Button icon="settings" iconSize={15} onClick={onManage}>前往远端配置</Button>
+              {view.host && needsConfig ? (
+                <Button variant="primary" icon="settings" iconSize={15} onClick={onManage}>前往远端配置</Button>
+              ) : (
+                <>
+                  {view.host && !connecting ? (
+                    <Button variant="primary" icon="refresh" iconSize={15} loading={gateBusy} onClick={() => { void connectFromGate(); }}>连接并预检</Button>
+                  ) : null}
+                  <Button icon="settings" iconSize={15} onClick={onManage}>前往远端配置</Button>
+                </>
+              )}
             </div>
           </div>
         </RemotePageFrame>

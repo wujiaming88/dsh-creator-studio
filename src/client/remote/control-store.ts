@@ -1,3 +1,4 @@
+import { RemoteApiError } from './api';
 import type { RemoteApi } from './api';
 import type {
   RemoteDeploymentResult,
@@ -13,10 +14,83 @@ import type {
 /** Safe default before the first status read: it never implies a connected host. */
 const SAFE_VIEW: RemoteView = { host: null, phase: 'unconfigured' };
 
+/** Automatic connection is deliberately bounded: three attempts per burst. */
+export const AUTO_CONNECT_MAX_ATTEMPTS = 3;
+/** Delay before the second and third attempt; the first attempt is immediate. */
+export const AUTO_CONNECT_RETRY_DELAYS_MS: readonly number[] = [1500, 4000];
+/** Low-frequency health / recovery probe while the page is open and visible. */
+export const AUTO_RECOVERY_INTERVAL_MS = 30000;
+
+/** Errors that need a user or configuration change; retrying cannot fix them. */
+const NON_RETRYABLE_CONNECT_CODES = new Set([
+  'AUTH_REQUIRED', 'INCOMPATIBLE', 'HOST_IDENTITY', 'INVALID_CONFIG',
+  'NOT_PREPARED', 'CONFIRMATION_REQUIRED', 'CORRUPT_CONFIG', 'CLOSED',
+  'LIMIT', 'FORBIDDEN', 'NOT_FOUND', 'PAYLOAD_TOO_LARGE', 'VALIDATION_ERROR',
+]);
+
+function connectErrorCode(error: unknown): string {
+  if (error instanceof RemoteApiError) return error.code;
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+  }
+  return '';
+}
+
+export function isRetryableConnectError(error: unknown): boolean {
+  return !NON_RETRYABLE_CONNECT_CODES.has(connectErrorCode(error));
+}
+
+function connectFailurePhase(error: unknown): RemoteView['phase'] {
+  switch (connectErrorCode(error)) {
+    case 'AUTH_REQUIRED': return 'auth-required';
+    case 'INCOMPATIBLE': return 'incompatible';
+    default: return 'error';
+  }
+}
+
+export function connectFailureMessage(
+  error: unknown,
+  mode: 'final' | 'retry' | 'paused',
+  attempt = 0,
+  max = AUTO_CONNECT_MAX_ATTEMPTS,
+): string {
+  const code = connectErrorCode(error);
+  if (mode !== 'final') {
+    const network = code === 'NETWORK_ERROR' || code === 'TIMEOUT' || code === 'DISCONNECTED';
+    const subject = network ? '网络暂时不可用' : '远端暂时无法连接';
+    if (mode === 'retry') return `${subject}，正在自动重试（${attempt}/${max}）…`;
+    return `${subject}，自动连接已暂停；${network ? '网络恢复后' : '远端恢复后'}会自动继续。`;
+  }
+  switch (code) {
+    case 'AUTH_REQUIRED': return '远端需要重新授权，请在远端配置中更新访问令牌。';
+    case 'INCOMPATIBLE': return '远端运行时版本不兼容，请更新并连接。';
+    case 'HOST_IDENTITY': return '远端主机身份不匹配，请确认主机配置。';
+    case 'INVALID_CONFIG': return '远端主机配置无效，请检查 SSH 或地址设置。';
+    case 'NOT_PREPARED': return '远端环境尚未准备，请在远端配置页准备并连接。';
+    case 'CONFIRMATION_REQUIRED': return '该操作需要确认，请前往远端配置页处理。';
+    case 'CORRUPT_CONFIG': return '远端主机配置已损坏，请在远端配置页重新保存。';
+    case 'CLOSED': return '远端连接已关闭。';
+    case 'LIMIT': return '远端数据超过传输限额，请检查远端会话大小。';
+    case 'NETWORK_ERROR': return '网络暂时不可用，请检查网络后重试。';
+    case 'TIMEOUT': return '连接远端超时，请检查网络后重试。';
+    case 'DISCONNECTED': return '远端连接已断开，请重新连接。';
+    default:
+      return error instanceof Error && error.message
+        ? error.message
+        : '连接远端失败，请检查网络或远端配置。';
+  }
+}
+
 /**
  * Local observation state shared by the work-location picker, the remote config
  * page and the remote creation shell. It only holds local Host data: init()
  * reads status + hosts and never connects, prepares or starts anything.
+ *
+ * Explicit connect() is a single user action. Automatic paths use autoConnect(),
+ * which retries a bounded number of times, then keeps a low-frequency supervisor
+ * alive so online / visible / focused / recovered networks resume without user
+ * action. Page navigation never calls either method.
  */
 export class RemoteControlStore {
   private listeners = new Set<() => void>();
@@ -27,6 +101,15 @@ export class RemoteControlStore {
   private initializing: Promise<void> | null = null;
   private sshLoading: Promise<RemoteSshConfigView> | null = null;
   private sshGeneration = 0;
+  private connectRun: Promise<RemoteView> | null = null;
+  private connectGeneration = 0;
+  private autoRecoveryActive = false;
+  private autoConnectSuppressed = false;
+  private recoveryTimer: ReturnType<typeof setInterval> | null = null;
+  private recoveryListenersAttached = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryResolve: (() => void) | null = null;
+  private disposed = false;
 
   constructor(readonly api: RemoteApi) {}
 
@@ -113,15 +196,289 @@ export class RemoteControlStore {
     return view;
   }
 
+  private setFailure(error: unknown): void {
+    this.currentView = {
+      ...this.currentView,
+      phase: connectFailurePhase(error),
+      message: connectFailureMessage(error, 'final'),
+      capabilities: undefined,
+    };
+    this.emit();
+  }
+
+  private waitForRetry(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.retryResolve = resolve;
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        this.retryResolve = null;
+        resolve();
+      }, ms);
+    });
+  }
+
+  private cancelRetryWait(): void {
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    const resolve = this.retryResolve;
+    this.retryResolve = null;
+    if (resolve) resolve();
+  }
+
+  private handleOnline = (): void => { this.resumeFromEnvironment(); };
+  private handleFocus = (): void => { this.resumeFromEnvironment(); };
+  private handleVisibility = (): void => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') this.resumeFromEnvironment();
+  };
+
+  private startAutoRecovery(): void {
+    if (this.disposed || this.autoRecoveryActive) return;
+    this.autoRecoveryActive = true;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.handleOnline);
+      window.addEventListener('focus', this.handleFocus);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibility);
+    }
+    this.recoveryListenersAttached = true;
+    this.recoveryTimer = setInterval(() => { void this.recoverTick(); }, AUTO_RECOVERY_INTERVAL_MS);
+  }
+
+  private stopAutoRecovery(): void {
+    if (this.recoveryTimer !== null) {
+      clearInterval(this.recoveryTimer);
+      this.recoveryTimer = null;
+    }
+    if (this.recoveryListenersAttached) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', this.handleOnline);
+        window.removeEventListener('focus', this.handleFocus);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.handleVisibility);
+      }
+      this.recoveryListenersAttached = false;
+    }
+    this.autoRecoveryActive = false;
+  }
+
+  /** Stop the supervisor and fence any in-flight automatic result. */
+  private suspendAutoRecovery(): void {
+    this.autoConnectSuppressed = true;
+    this.connectGeneration++;
+    this.cancelRetryWait();
+    this.stopAutoRecovery();
+    this.connectRun = null;
+  }
+
+  private resumeFromEnvironment(): void {
+    if (this.disposed || !this.autoRecoveryActive || this.autoConnectSuppressed) return;
+    if (!this.currentView.host) return;
+    const phase = this.currentView.phase;
+    if (phase === 'ready' || phase === 'needs-update' || phase === 'connecting' || phase === 'auth-required' || phase === 'incompatible') return;
+    void this.autoConnect(false).catch(() => {});
+  }
+
+  private async applyAutoConnectedView(view: RemoteView, generation: number): Promise<RemoteView | null> {
+    if (this.disposed || generation !== this.connectGeneration) return null;
+    this.currentView = view;
+    this.emit();
+    try {
+      const hosts = await this.api.hosts();
+      if (this.disposed || generation !== this.connectGeneration) return null;
+      this.currentHosts = hosts;
+      this.emit();
+    } catch {
+      // A successful connection must not be discarded because the host list read failed.
+    }
+    if (this.disposed || generation !== this.connectGeneration) return null;
+    this.startAutoRecovery();
+    return view;
+  }
+
+  private async probeOnce(): Promise<void> {
+    if (this.disposed || this.autoConnectSuppressed || this.connectRun || !this.currentView.host) return;
+    const generation = ++this.connectGeneration;
+    try {
+      const view = await this.api.connect();
+      await this.applyAutoConnectedView(view, generation);
+    } catch (error) {
+      if (this.disposed || generation !== this.connectGeneration) return;
+      if (this.currentView.phase === 'ready') return;
+      if (!isRetryableConnectError(error)) {
+        this.setFailure(error);
+        this.stopAutoRecovery();
+      }
+    }
+  }
+
+  private async checkHostHealth(): Promise<void> {
+    try {
+      const status = await this.api.status();
+      if (this.disposed || this.autoConnectSuppressed || this.connectRun) return;
+      if (!status.host) {
+        this.currentView = status;
+        this.emit();
+        this.stopAutoRecovery();
+        return;
+      }
+      if (status.phase === this.currentView.phase) return;
+      // A Host auto-reconnect is already in progress: keep the live workspace
+      // visible and let the observation stream report reconnecting/ready.
+      if (status.phase === 'connecting' && (this.currentView.phase === 'ready' || this.currentView.phase === 'needs-update')) return;
+      this.currentView = status;
+      this.emit();
+      if (status.phase === 'disconnected' || status.phase === 'error') {
+        void this.autoConnect(false).catch(() => {});
+        return;
+      }
+      if (status.phase !== 'ready' && status.phase !== 'connecting') this.stopAutoRecovery();
+    } catch {
+      // Health probes are best effort; the observation stream still reports live status.
+    }
+  }
+
+  private async recoverTick(): Promise<void> {
+    if (this.disposed || this.autoConnectSuppressed || !this.currentView.host) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (this.connectRun) return;
+    const phase = this.currentView.phase;
+    if (phase === 'ready' || phase === 'needs-update' || phase === 'connecting') {
+      await this.checkHostHealth();
+      return;
+    }
+    if (phase === 'auth-required' || phase === 'incompatible') return;
+    await this.probeOnce();
+  }
+
+  private async runAutoConnect(generation: number): Promise<RemoteView> {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= AUTO_CONNECT_MAX_ATTEMPTS; attempt++) {
+      if (this.disposed || generation !== this.connectGeneration || this.autoConnectSuppressed) {
+        return this.currentView;
+      }
+      this.currentView = {
+        ...this.currentView,
+        phase: 'connecting',
+        message: attempt === 1
+          ? '正在连接远端…'
+          : connectFailureMessage(lastError, 'retry', attempt),
+      };
+      this.emit();
+      try {
+        const view = await this.api.connect();
+        const applied = await this.applyAutoConnectedView(view, generation);
+        return applied ?? this.currentView;
+      } catch (error) {
+        lastError = error;
+        if (this.disposed || generation !== this.connectGeneration || this.autoConnectSuppressed) {
+          return this.currentView;
+        }
+        if (!isRetryableConnectError(error)) {
+          this.setFailure(error);
+          this.stopAutoRecovery();
+          throw new RemoteApiError(
+            connectFailureMessage(error, 'final'),
+            connectErrorCode(error) || 'REMOTE_ERROR',
+          );
+        }
+        if (attempt < AUTO_CONNECT_MAX_ATTEMPTS) {
+          this.currentView = {
+            ...this.currentView,
+            phase: 'connecting',
+            message: connectFailureMessage(error, 'retry', attempt + 1),
+          };
+          this.emit();
+          await this.waitForRetry(AUTO_CONNECT_RETRY_DELAYS_MS[Math.min(attempt - 1, AUTO_CONNECT_RETRY_DELAYS_MS.length - 1)]);
+          continue;
+        }
+        this.currentView = {
+          ...this.currentView,
+          phase: 'disconnected',
+          message: connectFailureMessage(error, 'paused'),
+          capabilities: undefined,
+        };
+        this.emit();
+        this.startAutoRecovery();
+        return this.currentView;
+      }
+    }
+    return this.currentView;
+  }
+
+  /**
+   * Automatic path: at most three attempts per burst, then a low-frequency
+   * supervisor that resumes on online / visible / focused / next probe.
+   * A transient outage resolves with a paused view (no toast / thrown error);
+   * only errors that require configuration reject.
+   */
+  autoConnect(clearSuppression = false): Promise<RemoteView> {
+    if (clearSuppression) this.autoConnectSuppressed = false;
+    if (this.disposed || this.autoConnectSuppressed) return Promise.resolve(this.currentView);
+    if (this.connectRun) return this.connectRun;
+    const phase = this.currentView.phase;
+    if (phase === 'ready' || phase === 'needs-update' || phase === 'connecting') {
+      this.startAutoRecovery();
+      return Promise.resolve(this.currentView);
+    }
+    if (phase === 'auth-required' || phase === 'incompatible') {
+      this.stopAutoRecovery();
+      return Promise.resolve(this.currentView);
+    }
+    if (!this.currentView.host) return Promise.resolve(this.currentView);
+    const generation = ++this.connectGeneration;
+    let tracked: Promise<RemoteView>;
+    tracked = this.runAutoConnect(generation).finally(() => {
+      if (this.connectRun === tracked) this.connectRun = null;
+    });
+    this.connectRun = tracked;
+    return tracked;
+  }
+
+  /** Explicit single user-initiated connect; failures keep their original error. */
   async connect(): Promise<RemoteView> {
-    return this.commitView(await this.api.connect());
+    if (this.disposed) return this.currentView;
+    this.autoConnectSuppressed = false;
+    if (this.connectRun) {
+      // A user click during an automatic backoff retries now instead of waiting.
+      this.cancelRetryWait();
+      return this.connectRun;
+    }
+    const generation = ++this.connectGeneration;
+    const run = (async (): Promise<RemoteView> => {
+      try {
+        const view = await this.api.connect();
+        if (this.disposed || generation !== this.connectGeneration) return this.currentView;
+        const committed = await this.commitView(view);
+        if (this.disposed || generation !== this.connectGeneration) return this.currentView;
+        if (this.autoRecoveryActive) this.startAutoRecovery();
+        return committed;
+      } catch (error) {
+        // Explicit connect keeps the existing view: the config page shows the
+        // error inline and offers the same retry action.
+        throw error;
+      }
+    })();
+    this.connectRun = run;
+    try {
+      return await run;
+    } finally {
+      if (this.connectRun === run) this.connectRun = null;
+    }
   }
 
   async disconnect(): Promise<RemoteView> {
-    return this.commitView(await this.api.disconnect());
+    this.suspendAutoRecovery();
+    const view = await this.api.disconnect();
+    if (this.disposed) return this.currentView;
+    return this.commitView(view);
   }
 
   async saveHost(host: RemoteHostConfig, token?: string): Promise<RemoteView> {
+    this.suspendAutoRecovery();
     // Secrets travel only in the dedicated token argument, never inside the host config.
     const { token: _ignored, ...config } = host as RemoteHostConfig & { token?: string };
     const view = await this.api.saveHost(config, token || undefined);
@@ -129,14 +486,17 @@ export class RemoteControlStore {
   }
 
   async activateHost(id: string): Promise<RemoteView> {
+    this.suspendAutoRecovery();
     return this.commitView(await this.api.activateHost(id));
   }
 
   async removeHost(id: string): Promise<RemoteView> {
+    this.suspendAutoRecovery();
     return this.commitView(await this.api.removeHost(id));
   }
 
   private async runLifecycle(run: () => Promise<unknown>): Promise<unknown> {
+    this.suspendAutoRecovery();
     const result = await run();
     await this.refresh();
     return result;
@@ -162,4 +522,12 @@ export class RemoteControlStore {
   modelConfig(): Promise<RemoteModelConfigView> { return this.api.modelConfig(); }
   syncModel(providerId: string, includeCredential = true): Promise<RemoteModelConfigView> { return this.api.syncModel(providerId, includeCredential); }
   setDefaultModel(provider: string, model: string): Promise<RemoteModelConfigView> { return this.api.setDefaultModel(provider, model); }
+
+  /** Release timers and listeners when the plugin view unmounts. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.suspendAutoRecovery();
+    this.listeners.clear();
+  }
 }

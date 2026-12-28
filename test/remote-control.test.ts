@@ -13,12 +13,12 @@ async function fixture(overrides:Partial<LocalRemoteControllerOptions>={}){
  const data:any={roles:[{id:'bot',name:'Bot',revision:2,skillIds:['skill']}],skills:[{id:'skill',slug:'test',name:'Skill',stableVersion:1,stableHistory:[1],draftFiles:[{path:'SKILL.md',content:'draft'}],versions:[{version:1,files:[{path:'SKILL.md',content:'stable'}]}]}],conversations:[{id:'conversation',sessionId:'session',botId:'bot'}],creations:[{id:'creation',conversationId:'conversation',executedAt:'yes',completedAt:'yes'}],activeConversationId:null,pendingAttachments:[]};
  const snapshot:any={deploymentId:'remote',data,revisions:{},terminations:{},deployments:{}};let clientOptions:any;let managerOptions:any;const secrets=new Map<string,string>();
  const credentials={set:vi.fn((ref:string,value:string)=>secrets.set(ref,value)),unset:vi.fn((ref:string)=>secrets.delete(ref)),resolve:vi.fn(async(ref:string)=>secrets.has(ref)?{value:secrets.get(ref)!}:null)};
- const local=vi.fn(async()=>structuredClone(data));let frames:RemoteEventFrame[]=[];let streamStopped=0;
- const client={generation:1,connect:vi.fn(async()=>{await clientOptions.token();return structuredClone(caps);}),freshCapabilities:vi.fn(async()=>structuredClone(caps)),snapshot:vi.fn(async()=>structuredClone(snapshot)),deploy:vi.fn(async(_package:unknown)=>({deployment:{deploymentId:'remote',roleId:'bot',hash:'a'.repeat(64)},snapshot:structuredClone(snapshot),viewUnavailable:false})),action:vi.fn(async(c:RemoteCommand)=>({receipt:{operationId:c.operationId,action:c.action,status:'committed' as const},snapshot:structuredClone(snapshot)})),operation:vi.fn(async(operationId:string)=>({operationId,action:'conversation.chat',status:'committed' as const})),artifact:vi.fn(async()=>new Response('file',{headers:{'Content-Type':'text/html','set-cookie':'secret'}})),rpc:vi.fn(async(_endpoint:string,request:unknown)=>request),answer:vi.fn(async()=>({ok:true})),modelConfig:vi.fn(async()=>({available:true,providers:[],catalog:{available:true,providers:[],default:null,failures:[]},default:null})),modelSync:vi.fn(async(request:any)=>({available:true,providers:[{id:request.providerId,displayName:request.providerId,models:[],credentialConfigured:Boolean(request.credential),configured:true}],catalog:{available:true,providers:[],default:null,failures:[]},default:null})),modelDefault:vi.fn(async(request:any)=>({available:true,providers:[],catalog:{available:true,providers:[],default:{provider:request.provider,model:request.model},failures:[]},default:{provider:request.provider,model:request.model},defaultAvailable:true})),close:vi.fn(),disconnect:vi.fn(),follow:async function*(sessionId:string,signal?:AbortSignal){try{yield {type:'snapshot',sessionId};if(!signal?.aborted)await new Promise<void>(resolve=>signal?.addEventListener('abort',()=>resolve(),{once:true}));}finally{streamStopped++;}},events:async function*(signal?:AbortSignal){try{for(const frame of frames)yield frame;if(!signal?.aborted)await new Promise<void>(resolve=>signal?.addEventListener('abort',()=>resolve(),{once:true}));}finally{streamStopped++;}}};
+ const local=vi.fn(async()=>structuredClone(data));let frames:RemoteEventFrame[]=[];let streamStopped=0;let readyOnReconnect=false;let eventCalls=0;
+ const client={generation:1,connect:vi.fn(async()=>{await clientOptions.token();return structuredClone(caps);}),freshCapabilities:vi.fn(async()=>structuredClone(caps)),snapshot:vi.fn(async()=>structuredClone(snapshot)),deploy:vi.fn(async(_package:unknown)=>({deployment:{deploymentId:'remote',roleId:'bot',hash:'a'.repeat(64)},snapshot:structuredClone(snapshot),viewUnavailable:false})),action:vi.fn(async(c:RemoteCommand)=>({receipt:{operationId:c.operationId,action:c.action,status:'committed' as const},snapshot:structuredClone(snapshot)})),operation:vi.fn(async(operationId:string)=>({operationId,action:'conversation.chat',status:'committed' as const})),artifact:vi.fn(async()=>new Response('file',{headers:{'Content-Type':'text/html','set-cookie':'secret'}})),rpc:vi.fn(async(_endpoint:string,request:unknown)=>request),answer:vi.fn(async()=>({ok:true})),modelConfig:vi.fn(async()=>({available:true,providers:[],catalog:{available:true,providers:[],default:null,failures:[]},default:null})),modelSync:vi.fn(async(request:any)=>({available:true,providers:[{id:request.providerId,displayName:request.providerId,models:[],credentialConfigured:Boolean(request.credential),configured:true}],catalog:{available:true,providers:[],default:null,failures:[]},default:null})),modelDefault:vi.fn(async(request:any)=>({available:true,providers:[],catalog:{available:true,providers:[],default:{provider:request.provider,model:request.model},failures:[]},default:{provider:request.provider,model:request.model},defaultAvailable:true})),close:vi.fn(),disconnect:vi.fn(),follow:async function*(sessionId:string,signal?:AbortSignal){try{yield {type:'snapshot',sessionId};if(!signal?.aborted)await new Promise<void>(resolve=>signal?.addEventListener('abort',()=>resolve(),{once:true}));}finally{streamStopped++;}},events:async function*(signal?:AbortSignal){try{eventCalls++;if(readyOnReconnect&&eventCalls>1)yield {type:'ready',generation:1};for(const frame of frames)yield frame;if(!signal?.aborted)await new Promise<void>(resolve=>signal?.addEventListener('abort',()=>resolve(),{once:true}));}finally{streamStopped++;}}};
  const tunnel={url:'http://127.0.0.1:1234',close:vi.fn(async()=>{})};const service:any={port:4321,pid:1,token:'managed-secret',version:'0.27.4',deploymentId:'remote'};
  const manager={serviceInfo:vi.fn(async()=>service),openLoopbackTunnel:vi.fn(async()=>tunnel),prepare:vi.fn(async()=>({} as any)),start:vi.fn(async()=>service),upgrade:vi.fn(async(_confirmed:boolean,active:boolean|null|undefined)=>({deferred:active!==false})),probeActiveWork:vi.fn(async():Promise<boolean|null>=>null),closeLocal:vi.fn(async()=>{})};
  const options:LocalRemoteControllerOptions={stateDir:dir,runtimeArchive:archive,loadLocalData:local,credentials,createClient:o=>{clientOptions=o;return client as any;},createServiceManager:o=>{managerOptions=o;return manager;},...overrides};const controller=new LocalRemoteController(options);cleanups.push(async()=>{await controller.close();await rm(dir,{recursive:true,force:true});});
- return {dir,archive,host,caps,data,snapshot,client,controller,credentials,secrets,local,manager,tunnel,service,options,get clientOptions(){return clientOptions;},get managerOptions(){return managerOptions;},set frames(value:RemoteEventFrame[]){frames=value;},get streamStopped(){return streamStopped;},async connect(){await controller.saveHost(host,'secret');return controller.connect();}};
+ return {dir,archive,host,caps,data,snapshot,client,controller,credentials,secrets,local,manager,tunnel,service,options,get clientOptions(){return clientOptions;},get managerOptions(){return managerOptions;},set frames(value:RemoteEventFrame[]){frames=value;},set readyOnReconnect(value:boolean){readyOnReconnect=value;},get streamStopped(){return streamStopped;},async connect(){await controller.saveHost(host,'secret');return controller.connect();}};
 }
 async function untilPhase(f:any,phase:string){for(let i=0;i<2000;i++){if((await f.controller.status()).phase===phase)return;await new Promise<void>(resolve=>setImmediate(resolve));}}
 async function http(controller:LocalRemoteController,kind='owner'){const admit=vi.fn(async()=>kind==='rejected'?{rejection:{status:401}}:{peer:{principal:{kind}}});const route=createRemoteControlRoute(controller,{admit});const server=createServer((req,res)=>{void route.handler(req,res);});await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));cleanups.push(async()=>{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));});return {route,admit,url:'http://127.0.0.1:'+(server.address() as any).port+'/creator-studio/api/remote'};}
@@ -76,6 +76,134 @@ describe('remote control recovery and exhaustive route fences',()=>{
  it('corrupt independent operation metadata is rejected without touching LocalDB',async()=>{const f=await fixture();await writeFile(join(f.dir,'remote-control.json'),'bad json');await expect(f.controller.status()).rejects.toMatchObject({code:'CORRUPT_CONFIG'});expect(f.local).not.toHaveBeenCalled();});
  it('disconnected events yield reconnecting while auto-reconnect is available and preserve the cached snapshot',async()=>{const f=await fixture();await f.connect();f.frames=[{type:'disconnected',generation:2,message:'ignored external error'}];const stream=f.controller.events()[Symbol.asyncIterator]();expect((await stream.next()).value).toMatchObject({type:'reconnecting'});expect((await f.controller.status()).phase).toBe('ready');expect((await f.controller.status()).runtime).toEqual(f.snapshot);await stream.return?.();});
  it('yields a terminal disconnected frame when automatic reconnect is unavailable',async()=>{const f=await fixture();await f.connect();(f.controller as any).autoReconnect=false;f.frames=[{type:'disconnected',generation:2,message:'lost'}];const stream=f.controller.events()[Symbol.asyncIterator]();expect((await stream.next()).value).toMatchObject({type:'disconnected'});expect((await f.controller.status()).phase).toBe('disconnected');expect((await f.controller.status()).runtime).toEqual(f.snapshot);await stream.return?.();});
+ it('reconnects in the background when the mux drops with no observation observers',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.connect();
+     expect(typeof f.clientOptions.onInvalidate).toBe('function');
+     f.clientOptions.onInvalidate(new RemoteClientError('CLOSED'));
+     await vi.advanceTimersByTimeAsync(600);
+     expect(f.client.connect).toHaveBeenCalledTimes(1);
+     f.clientOptions.onInvalidate(new RemoteClientError('DISCONNECTED'));
+     await vi.advanceTimersByTimeAsync(600);
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     await untilPhase(f,'ready');
+   } finally {vi.useRealTimers();}
+ });
+ it('keeps the events stream open across a managed mux reconnect and resumes with ready',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.controller.saveHost({id:'managed',name:'托管',mode:'managed',sshAlias:'owned'});await f.controller.connect();f.readyOnReconnect=true;
+     f.frames=[{type:'disconnected',generation:2,message:'lost'}];
+     const stream=f.controller.events()[Symbol.asyncIterator]();
+     expect((await stream.next()).value).toMatchObject({type:'reconnecting'});
+     f.frames=[];
+     await vi.advanceTimersByTimeAsync(600);
+     expect((await stream.next()).value).toMatchObject({type:'ready'});
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     await stream.return?.();
+   } finally {vi.useRealTimers();}
+ });
+ it('keeps the follow stream open across a managed mux reconnect',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.controller.saveHost({id:'managed',name:'托管',mode:'managed',sshAlias:'owned'});await f.controller.connect();
+     let calls=0;
+     (f.client as any).follow=async function*(sessionId:string,signal?:AbortSignal){calls++;yield {type:'snapshot',sessionId,call:calls};if(calls===1)throw new RemoteClientError('DISCONNECTED');if(!signal?.aborted)await new Promise<void>(resolve=>signal?.addEventListener('abort',()=>resolve(),{once:true}));};
+     const stream=f.controller.follow('session')[Symbol.asyncIterator]();
+     expect((await stream.next()).value).toMatchObject({type:'snapshot',call:1});
+     const pending=stream.next();
+     await vi.advanceTimersByTimeAsync(600);
+     expect((await pending).value).toMatchObject({type:'snapshot',call:2});
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     await stream.return?.();
+   } finally {vi.useRealTimers();}
+ });
+ it('keeps the events stream open across a full reconnect fallback and resumes with ready',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.connect();f.readyOnReconnect=true;
+     f.frames=[{type:'disconnected',generation:2,message:'lost'}];
+     const stream=f.controller.events()[Symbol.asyncIterator]();
+     expect((await stream.next()).value).toMatchObject({type:'reconnecting'});
+     f.frames=[];
+     await vi.advanceTimersByTimeAsync(600);
+     expect((await stream.next()).value).toMatchObject({type:'ready'});
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     await stream.return?.();
+   } finally {vi.useRealTimers();}
+ });
+ it('keeps the follow stream open across a full reconnect fallback',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.connect();
+     let calls=0;
+     (f.client as any).follow=async function*(sessionId:string,signal?:AbortSignal){calls++;yield {type:'snapshot',sessionId,call:calls};if(calls===1)throw new RemoteClientError('DISCONNECTED');if(!signal?.aborted)await new Promise<void>(resolve=>signal?.addEventListener('abort',()=>resolve(),{once:true}));};
+     const stream=f.controller.follow('session')[Symbol.asyncIterator]();
+     expect((await stream.next()).value).toMatchObject({type:'snapshot',call:1});
+     const pending=stream.next();
+     await vi.advanceTimersByTimeAsync(600);
+     expect((await pending).value).toMatchObject({type:'snapshot',call:2});
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     await stream.return?.();
+   } finally {vi.useRealTimers();}
+ });
+ it('follow waits for a new client when ownership hits a disconnected transport',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.connect();
+     (f.controller as any).client=undefined;
+     const stream=f.controller.follow('session')[Symbol.asyncIterator]();
+     const pending=stream.next();
+     await vi.advanceTimersByTimeAsync(600);
+     expect((await pending).value).toMatchObject({sessionId:'session'});
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     await stream.return?.();
+   } finally {vi.useRealTimers();}
+ });
+ it('follow surfaces a transport error when automatic reconnect is unavailable',async()=>{
+   const f=await fixture();await f.connect();
+   let calls=0;
+   (f.client as any).follow=async function*(sessionId:string,signal?:AbortSignal){calls++;yield {type:'snapshot',sessionId};if(calls===1)throw new RemoteClientError('DISCONNECTED');if(!signal?.aborted)await new Promise<void>(resolve=>signal?.addEventListener('abort',()=>resolve(),{once:true}));};
+   const stream=f.controller.follow('session')[Symbol.asyncIterator]();
+   expect((await stream.next()).value).toMatchObject({sessionId:'session'});
+   (f.controller as any).autoReconnect=false;
+   await expect(stream.next()).rejects.toMatchObject({code:'DISCONNECTED'});
+ });
+ it('events waits for a new client when started without one',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.connect();
+     f.frames=[{type:'ready',generation:1}];
+     (f.controller as any).client=undefined;
+     const stream=f.controller.events()[Symbol.asyncIterator]();
+     expect((await stream.next()).value).toMatchObject({type:'reconnecting'});
+     await vi.advanceTimersByTimeAsync(600);
+     expect((await stream.next()).value).toMatchObject({type:'ready'});
+     expect(f.client.connect).toHaveBeenCalledTimes(2);
+     await stream.return?.();
+   } finally {vi.useRealTimers();}
+ });
+ it('events yields terminal disconnected when reconnect attempts are exhausted',async()=>{
+   vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+   try {
+     const f=await fixture();await f.connect();
+     f.client.connect.mockRejectedValue(new RemoteClientError('DISCONNECTED'));
+     f.frames=[{type:'disconnected',generation:2,message:'lost'}];
+     const stream=f.controller.events()[Symbol.asyncIterator]();
+     expect((await stream.next()).value).toMatchObject({type:'reconnecting'});
+     await vi.advanceTimersByTimeAsync(60000);
+     expect((await stream.next()).value).toMatchObject({type:'disconnected'});
+     expect((await f.controller.status()).phase).toBe('disconnected');
+     expect(f.client.connect).toHaveBeenCalledTimes(9);
+   } finally {vi.useRealTimers();}
+ });
+ it('events rethrows non-transport stream errors',async()=>{
+   const f=await fixture();await f.connect();
+   (f.client as any).events=async function*(){throw new RemoteClientError('LIMIT');};
+   const stream=f.controller.events()[Symbol.asyncIterator]();
+   await expect(stream.next()).rejects.toMatchObject({code:'LIMIT'});
+ });
  it('auto reconnects observation after a transport disconnect and resumes ready',async()=>{
    vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
    try {

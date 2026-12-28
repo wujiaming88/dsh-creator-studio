@@ -1,5 +1,14 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.9：重新进入远端会话不再全屏等待
+
+- **问题**：每次重新进入远端工作区，`RemoteCreatePage` 都会新建一个空的 `RemoteSessionStore`，先显示全屏「正在读取远端工作区」，等 `api.snapshot()` 返回后才渲染。即使 Host 已经持有上次确认的运行时快照，这段等待仍然重复发生。
+- **复用 Host 缓存快照**：`RemoteControlStore` 拿到的 Host status 已包含上次确认的 `runtime`。factory 为新主机创建 `RemoteSessionStore` 时，用当前 `RemoteView.runtime` 预填；`RemoteCreatePage` 直接从 store 快照初始化 loading 与当前会话，首帧就渲染工作区和最近 / 当前对话。
+- **后台刷新不阻塞**：`loadInitial()` 仍会请求最新 `api.snapshot()` 并在返回后替换；失败时保留已渲染的 Host 快照并显示内联错误，不会退回全屏加载。
+- **真实远端只读验证**：连接 `devbox_sg` / `remote-primary`（v0.27.4）后连续读取 Host status：`hasRuntime:true`，两次 status 的 runtime 稳定；用该 runtime 直接预填 `RemoteSessionStore` 无需网络、耗时 **0.5ms**，store 立即有快照（2 个会话；`activeConversationId` 为空时回退最近会话）。
+- **版本**：插件版本提升到 `0.27.9`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读验证了 Host status 的 runtime 缓存与 store 预填。首次进入且 Host 尚无任何缓存快照时，仍会显示一次加载；DSH Host 重启后首次进入同理。
+
 ## v0.27.8：远端 composer 感知会话状态，操作入口对齐 DSH 原生
 
 - **问题**：会话已经空闲时，composer 右侧仍常驻「停止当前轮次」「清空待发送队列」两个长文字按钮；它们既没有反映当前轮次 / 队列状态，也让输入区显得拥挤。
@@ -262,16 +271,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.8 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.7 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.9 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.8 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.8 把远端 composer 的停止 / 清空队列改为状态化紧凑图标入口，复用既有 IconButton / Button / ConfirmDialog，视觉沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）；本版未在真实 DSH 窗口重载截图，真实远端只读核对了会话空闲状态字段，运行 / 队列态由 jsdom 测试覆盖，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.9 优化远端重新进入：复用 Host 已确认的 runtime 快照预填 store，首帧直接渲染工作区并后台刷新；无新增视觉样式，视觉沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）。本版未在真实 DSH 窗口重载截图，真实远端只读验证了 Host status 缓存与 store 预填，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.8 的远端 composer 会话状态感知与 DSH 原生风格入口、远端自动连接与不断连观察、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.8 完整指南：远端 composer 状态化停止 / 清空队列入口、远端自动连接与断网恢复、切页不重连、远端观察流保持、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.9 的远端重入免全屏加载、远端 composer 会话状态感知、远端自动连接与不断连观察、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.9 完整指南：远端重入免全屏加载、远端 composer 状态化停止 / 清空队列入口、远端自动连接与断网恢复、切页不重连、远端观察流保持、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.8 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.9 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

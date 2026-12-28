@@ -1,4 +1,16 @@
-# 测试与验证（v0.27.8 · 远端 composer 状态感知）
+# 测试与验证（v0.27.9 · 远端重新进入免全屏加载）
+
+## v0.27.9 远端重新进入免全屏加载（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1148 tests** 全部通过；statements **96.16%** / branches **90.30%** / functions **97.48%** / lines **98.57%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-shell-coverage.test.tsx`：卸载并重新挂载 `App` 时，Host status 携带上次确认的 `runtime`；即使第二次 `api.snapshot()` 挂起，工作区也从缓存快照立即渲染、选中当前 / 最近会话，不出现「正在读取远端工作区」，随后后台快照返回并刷新。
+  - 既有 `client-remote-create-edge.test.tsx` 保留无缓存时的首次加载 / 失败重试 / 字符串失败路径；直接渲染空 store 的页面仍显示一次加载。
+- **真实远端只读核对（2026-12-28）**：使用临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4），连续读取两次 Host status：`hasRuntime:true`，runtime 在两次 status 间稳定；用该 runtime 直接 `RemoteSessionStore.replace()` 无需网络即可得到快照，耗时 **0.5ms**，包含 2 个会话（`activeConversationId` 为空，由页面回退到最近会话）。未发送业务动作，未重启 / 升级远端。
+- **版本**：插件 `0.27.9`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读验证 Host status 缓存与 store 预填，未在真实桌面窗口测量重入帧耗时；DSH Host 重启或首次进入且没有任何缓存快照时，仍会显示一次加载。
+
+以下 v0.27.8 及更早记录保留当时事实与哈希，不作为 v0.27.9 的自动化结果。
 
 ## v0.27.8 远端 composer 状态感知（2026-12-28）
 

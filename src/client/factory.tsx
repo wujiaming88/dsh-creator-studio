@@ -298,6 +298,13 @@ export function createClientPlugin(React: any) {
         store = props.__remoteStore && remoteStoresRef.current.size === 0
           ? props.__remoteStore as RemoteSessionStore
           : new RemoteSessionStore(remoteApi);
+        // Re-entering the plugin remounts the shell. The Host status already
+        // carries the last confirmed runtime snapshot; seed the new store with
+        // it so the workspace paints immediately while a fresh snapshot loads
+        // in the background.
+        if (!store.snapshot && remoteView.runtime && remoteView.host?.id === hostId) {
+          store.replace(remoteView.runtime);
+        }
         remoteStoresRef.current.set(hostId, store);
       }
       return store;

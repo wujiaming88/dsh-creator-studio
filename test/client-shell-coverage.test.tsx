@@ -224,6 +224,23 @@ describe('unified shell edge coverage', () => {
     await waitFor(() => expect((screen.getByLabelText('选择 Bot') as HTMLSelectElement).options).toHaveLength(2));
   });
 
+  it('re-enters a remote workspace from the Host cached snapshot without the full-screen loading gate', async () => {
+    const local = localFixture();
+    const remote = remoteFixture();
+    remote.view.runtime = remote.snapshot;
+    const first = render(<ui.App __api={local.api} __remoteApi={remote.api} __initialLocation="remote" />);
+    await screen.findByRole('textbox', { name: '给 Bot 发消息' });
+    first.unmount();
+    let resolveSnapshot: any;
+    (remote.api.snapshot as any).mockImplementationOnce(() => new Promise(r => { resolveSnapshot = r; }));
+    render(<ui.App __api={local.api} __remoteApi={remote.api} __initialLocation="remote" />);
+    expect(await screen.findByRole('textbox', { name: '给 Bot 发消息' })).toBeTruthy();
+    expect(screen.queryByText('正在读取远端工作区')).toBeNull();
+    expect(screen.getByText('之前的创作对话')).toBeTruthy();
+    expect(remote.api.snapshot).toHaveBeenCalled();
+    await act(async () => resolveSnapshot(structuredClone(remote.snapshot)));
+  });
+
   it('navigates from the remote gate to config and uses the connected host for creation', async () => {
     const local = localFixture();
     const remote = remoteFixture({ view: { host: hostA, phase: 'disconnected' } });

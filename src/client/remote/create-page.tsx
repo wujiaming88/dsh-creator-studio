@@ -15,6 +15,15 @@ function pickLatestConversation(conversations: any[]): string | null {
     .sort((a, b) => String(b.lastActiveAt || '').localeCompare(String(a.lastActiveAt || '')))[0]?.id || null;
 }
 
+function initialConversationId(store: any, explicit?: string | null): string | null {
+  if (explicit) return explicit;
+  const data = store?.snapshot?.data;
+  if (!data) return null;
+  const active = data.activeConversationId;
+  if (active && (data.conversations || []).some((item: any) => item.id === active && !item.archivedAt)) return active;
+  return pickLatestConversation(data.conversations || []);
+}
+
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
@@ -180,8 +189,8 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const locationPicker = props.locationPicker;
     const onManage = props.onManage;
     const [sessionStore, setSessionStore] = useState(props.store || null);
-    const [current, setCurrent] = useState((props.__initialCurrent || null) as string | null);
-    const [loading, setLoading] = useState(true);
+    const [current, setCurrent] = useState(() => initialConversationId(sessionStore, props.__initialCurrent));
+    const [loading, setLoading] = useState(() => !sessionStore?.snapshot);
     const [error, setError] = useState('');
     const [connection, setConnection] = useState('connected' as 'connected' | 'reconnecting' | 'disconnected');
     const [connectionError, setConnectionError] = useState('');
@@ -276,7 +285,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         setLoading(false);
         return;
       }
-      setLoading(true);
+      setLoading(!store.snapshot);
       setError('');
       try {
         let target = currentRef.current;

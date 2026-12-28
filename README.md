@@ -11,6 +11,8 @@
 
 自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
 
+v0.27.2 已通过 PR [#84](https://github.com/wujiaming88/dsh-creator-studio/pull/84) 合入 main（merge `dcfc77d2da6f3ba106e8559d6c05bf1dade030e5`），annotated tag `v0.27.2`；官方 tarball SHA-256 `b17a736017f50098790dab32e10abc5c20b4a1e57478064b96a7244a107b897f`，本机已从该 tag tarball 恢复正式安装。发布时本机桌面处于锁定状态，尚未在真实桌面窗口执行远端更新与模型同步；已通过远端 DSH 官方 RPC 验证 `settings/update` 会即时刷新 `models/catalog`（临时测试 provider 已清理）。解锁后请按 [使用指南](docs/USAGE.md) 在「远端」页执行「更新并连接」与「同步本机模型…」。
+
 ## v0.27.1：已选 Bot 空态整理
 
 - **去掉漂浮信息**：已选 Bot 后不再显示重复的「开始创作」眉题与独立居中的任务书提示；头像、`和 {Bot} 一起创作`、Bot 简介和任务书说明统一左对齐，与 composer 共用同一条 960px 轨。

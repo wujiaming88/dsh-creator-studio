@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.10）
+# 远端工作位置与配置（v0.27.11）
 
 ## 一个外壳、一个工作位置
 
@@ -52,6 +52,13 @@
 - 远端运行时的 `activeWork` 不再把没有 Native Agent 的冷历史绑定判为 `null`；仅运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务会触发延期或未知。
 - 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
 - 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
+
+### 切换页面与空会话判定（v0.27.11）
+
+- **聊天窗口缓存**：`RemoteSessionStore` 按 `conversationId:sessionId` 缓存 `RemoteChatWindow`；切换创作 / Bot / Skill / 远端导致页面卸载后，回到远端创作时复用已加载消息，不再重置窗口。
+- **历史加载前不判空**：`RemoteChatWindow.historyLoaded` 只在 follow snapshot 或 `readSession` 返回后置 true；初始历史未返回前显示「正在读取对话…」，确认历史为空后才显示空会话提示。`sessionState` 返回 `running:false` 只更新运行 / 队列状态，不能单独证明会话没有消息。
+- **真实远端只读核对**：`devbox_sg` / `remote-primary`（v0.27.4）某条有历史的会话返回 463 条记录；并发读取 `sessionState` 472.7ms、`readSession` 982.8ms，历史晚约 0.5s 返回；窗口初始 `historyLoaded=false`、合并历史后 463 条，store 复用同一窗口。未发送业务动作、未重启 / 升级远端。
+- **边界**：窗口只缓存在当前插件会话内存，不持久化到 SQLite / localStorage；整页刷新或 Host 重启后仍需重新读取历史，读取期间显示加载状态。
 
 ### 连接中断与重连保留工作区（v0.27.10）
 

@@ -373,6 +373,31 @@ describe('remote creation adapter edge coverage', () => {
     await waitFor(() => expect(f.api.follow).toHaveBeenCalledTimes(2));
   });
 
+  it('does not show the empty-session notice before initial history has loaded', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    (f.api.readSession as any).mockImplementationOnce(() => new Promise(() => {}));
+    renderPage(f);
+    await screen.findByLabelText('给 Bot 发消息');
+    await waitFor(() => expect(f.api.sessionState).toHaveBeenCalled());
+    expect(screen.getByText('正在读取对话…')).toBeTruthy();
+    expect(screen.queryByText('这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。')).toBeNull();
+  });
+
+  it('reuses the cached chat window across page switches without an empty flash', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    const first = renderPage(f);
+    await screen.findByLabelText('给 Bot 发消息');
+    await waitFor(() => expect(f.api.follow).toHaveBeenCalled());
+    f.frame({ type: 'snapshot', records: [{ type: 'event', event: { type: 'assistant/message', seq: 1, data: { message: { content: [{ type: 'text', text: '切换页面后仍可见' }] } } } }] });
+    expect(await screen.findByText('切换页面后仍可见')).toBeTruthy();
+    first.rendered.unmount();
+    renderPage(f);
+    expect(await screen.findByText('切换页面后仍可见')).toBeTruthy();
+    expect(screen.queryByText('这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。')).toBeNull();
+  });
+
   it('coalesces slow polling, applies running state and drops late polls after unmount', async () => {
     const f = fixture();
     f.snapshot.data.conversations[0].sessionId = 's';

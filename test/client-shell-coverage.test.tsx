@@ -254,6 +254,22 @@ describe('unified shell edge coverage', () => {
     expect((screen.getByRole('textbox', { name: '给 Bot 发消息' }) as HTMLTextAreaElement).disabled).toBe(true);
   });
 
+  it('keeps remote messages and avoids the empty-session notice when switching sidebar pages', async () => {
+    const local = localFixture();
+    const remote = remoteFixture();
+    remote.snapshot.data.conversations[0].sessionId = 's';
+    render(<ui.App __api={local.api} __remoteApi={remote.api} __initialLocation="remote" />);
+    await screen.findByRole('textbox', { name: '给 Bot 发消息' });
+    await waitFor(() => expect(remote.api.follow).toHaveBeenCalled());
+    remote.frame({ type: 'snapshot', records: [{ type: 'event', event: { type: 'assistant/message', seq: 1, data: { message: { content: [{ type: 'text', text: '侧栏切换前的远端消息' }] } } } }] });
+    expect(await screen.findByText('侧栏切换前的远端消息')).toBeTruthy();
+    fireEvent.click(navButton('Bot'));
+    await screen.findByRole('heading', { name: 'Bot' });
+    fireEvent.click(navButton('创作'));
+    expect(await screen.findByText('侧栏切换前的远端消息')).toBeTruthy();
+    expect(screen.queryByText('这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。')).toBeNull();
+  });
+
   it('navigates from the remote gate to config and uses the connected host for creation', async () => {
     const local = localFixture();
     const remote = remoteFixture({ view: { host: hostA, phase: 'disconnected' } });

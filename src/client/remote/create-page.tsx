@@ -196,7 +196,9 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const [connectionError, setConnectionError] = useState('');
     const [busy, setBusy] = useState(false);
     const [confirm, setConfirm] = useState(null as any);
-    const [chatWindow, setChatWindow] = useState(new RemoteChatWindow());
+    const initialConversation = sessionStore?.snapshot?.data?.conversations?.find((item: any) => item.id === current && !item.archivedAt) || null;
+    const initialChatKey = `${current || 'new'}:${initialConversation?.sessionId || ''}`;
+    const [chatWindow, setChatWindow] = useState(() => sessionStore ? sessionStore.chatWindow(initialChatKey) : new RemoteChatWindow());
     const [chatRevision, setChatRevision] = useState(0);
     const [followNonce, setFollowNonce] = useState(0);
     const [loadingOlder, setLoadingOlder] = useState(false);
@@ -351,14 +353,15 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
 
     const sessionId = conversation?.sessionId || '';
 
-    // Keep the rendered conversation while the observation link is temporarily
-    // reconnecting; only a different session/conversation resets the window.
+    // Keep the rendered conversation while the observation link reconnects or
+    // the sidebar switches pages; the store caches one window per conversation
+    // session, and only a different session/conversation selects another one.
     useEffect(() => {
-      const win = new RemoteChatWindow();
+      const win = sessionStore ? sessionStore.chatWindow(`${conversation?.id || 'new'}:${sessionId}`) : new RemoteChatWindow();
       chatWindowRef.current = win;
       setChatWindow(win);
       setChatRevision((value: number) => value + 1);
-    }, [api, sessionId, conversation?.id]);
+    }, [api, sessionId, conversation?.id, sessionStore]);
 
     useEffect(() => {
       if (!active || view.phase !== 'ready' || !sessionId) return;
@@ -401,6 +404,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           const value = await api.readSession(sessionId);
           if (!valid || chatWindowRef.current !== win) return;
           win.merge(value.records || value.entries || []);
+          win.historyLoaded = true;
           if (typeof value.hasMore === 'boolean') win.hasMore = value.hasMore;
           setChatRevision((n: number) => n + 1);
         } catch {
@@ -548,6 +552,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         const value = await api.readSession(sid, win.before);
         if (currentRef.current === id && chatWindowRef.current === win) {
           win.prepend(value.records || value.entries || [], Boolean(value.hasMore));
+          win.historyLoaded = true;
           setChatRevision((n: number) => n + 1);
         }
       } catch (failure) {
@@ -843,7 +848,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
 
     const chat = {
       revision: chatRevision,
-      phase: !sessionId ? 'idle' : chatWindow.error ? 'error' : (chatWindow.records.length || chatWindow.running !== null ? 'ready' : 'loading'),
+      phase: !sessionId ? 'idle' : chatWindow.error ? 'error' : (chatWindow.records.length || chatWindow.historyLoaded ? 'ready' : 'loading'),
       messages: chatWindow.messages,
       hasMore: chatWindow.hasMore,
       running: chatWindow.running === true,

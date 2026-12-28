@@ -20,10 +20,17 @@ function isRemoteLifecycleAction(action:string) { return ['conversation.archive'
 /** Feature-owned memory only. Neither Local state nor unsubmitted text enters storage. */
 export class RemoteSessionStore {
   private drafts = new Map<string, RemoteDraft>();
+  private windows = new Map<string, RemoteChatWindow>();
   private listeners = new Set<() => void>();
   private revision = 0;
   snapshot: RemoteRuntimeSnapshot | null = null;
   constructor(readonly api: RemoteApi) {}
+  /** Reuse the projected chat window across page switches for the same conversation/session. */
+  chatWindow(key: string) {
+    let value = this.windows.get(key);
+    if (!value) { value = new RemoteChatWindow(); this.windows.set(key, value); }
+    return value;
+  }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   version = () => this.revision;
   emit() { this.revision++; for (const listener of this.listeners) listener(); }
@@ -82,6 +89,8 @@ export class RemoteSessionStore {
 /** NativeFollow snapshot replaces its own window; events merge by sequence, never by array position. */
 export class RemoteChatWindow {
   records: any[] = []; running: boolean | null = null; queueCount = 0; hasMore = false; error = '';
+  /** True once a follow snapshot or readSession has authoritatively returned history. */
+  historyLoaded = false;
   private applyState(value: any) {
     if (!value || typeof value !== 'object') return;
     if (Array.isArray(value.queue)) this.queueCount = value.queue.length;
@@ -89,6 +98,7 @@ export class RemoteChatWindow {
   apply(frame: any) {
     if (frame.type === 'snapshot') {
       this.error = '';
+      this.historyLoaded = true;
       const incoming = Array.isArray(frame.records) ? frame.records.slice(-500).map((record: any) => record.type === 'event' ? record : {type:'event',event:record}) : [];
       const maxExisting = this.records.reduce((max, record) => Math.max(max, record.event?.seq ?? -1), -1);
       const cursor = typeof frame.cursor === 'number' ? frame.cursor : undefined;

@@ -33325,9 +33325,19 @@
         }
         api;
         drafts = /* @__PURE__ */ new Map();
+        windows = /* @__PURE__ */ new Map();
         listeners = /* @__PURE__ */ new Set();
         revision = 0;
         snapshot = null;
+        /** Reuse the projected chat window across page switches for the same conversation/session. */
+        chatWindow(key) {
+          let value = this.windows.get(key);
+          if (!value) {
+            value = new RemoteChatWindow();
+            this.windows.set(key, value);
+          }
+          return value;
+        }
         subscribe = (listener) => {
           this.listeners.add(listener);
           return () => {
@@ -33452,6 +33462,8 @@
         queueCount = 0;
         hasMore = false;
         error = "";
+        /** True once a follow snapshot or readSession has authoritatively returned history. */
+        historyLoaded = false;
         applyState(value) {
           if (!value || typeof value !== "object") return;
           if (Array.isArray(value.queue)) this.queueCount = value.queue.length;
@@ -33459,6 +33471,7 @@
         apply(frame) {
           if (frame.type === "snapshot") {
             this.error = "";
+            this.historyLoaded = true;
             const incoming = Array.isArray(frame.records) ? frame.records.slice(-500).map((record3) => record3.type === "event" ? record3 : { type: "event", event: record3 }) : [];
             const maxExisting = this.records.reduce((max2, record3) => Math.max(max2, record3.event?.seq ?? -1), -1);
             const cursor = typeof frame.cursor === "number" ? frame.cursor : void 0;
@@ -33904,7 +33917,9 @@
           const [connectionError, setConnectionError] = useState15("");
           const [busy, setBusy] = useState15(false);
           const [confirm, setConfirm] = useState15(null);
-          const [chatWindow, setChatWindow] = useState15(new RemoteChatWindow());
+          const initialConversation = sessionStore?.snapshot?.data?.conversations?.find((item) => item.id === current && !item.archivedAt) || null;
+          const initialChatKey = `${current || "new"}:${initialConversation?.sessionId || ""}`;
+          const [chatWindow, setChatWindow] = useState15(() => sessionStore ? sessionStore.chatWindow(initialChatKey) : new RemoteChatWindow());
           const [chatRevision, setChatRevision] = useState15(0);
           const [followNonce, setFollowNonce] = useState15(0);
           const [loadingOlder, setLoadingOlder] = useState15(false);
@@ -34050,11 +34065,11 @@
           }, [data, current]);
           const sessionId = conversation?.sessionId || "";
           useEffect14(() => {
-            const win = new RemoteChatWindow();
+            const win = sessionStore ? sessionStore.chatWindow(`${conversation?.id || "new"}:${sessionId}`) : new RemoteChatWindow();
             chatWindowRef.current = win;
             setChatWindow(win);
             setChatRevision((value) => value + 1);
-          }, [api, sessionId, conversation?.id]);
+          }, [api, sessionId, conversation?.id, sessionStore]);
           useEffect14(() => {
             if (!active || view.phase !== "ready" || !sessionId) return;
             const win = chatWindowRef.current;
@@ -34100,6 +34115,7 @@
                 const value = await api.readSession(sessionId);
                 if (!valid || chatWindowRef.current !== win) return;
                 win.merge(value.records || value.entries || []);
+                win.historyLoaded = true;
                 if (typeof value.hasMore === "boolean") win.hasMore = value.hasMore;
                 setChatRevision((n) => n + 1);
               } catch {
@@ -34246,6 +34262,7 @@
               const value = await api.readSession(sid, win.before);
               if (currentRef.current === id && chatWindowRef.current === win) {
                 win.prepend(value.records || value.entries || [], Boolean(value.hasMore));
+                win.historyLoaded = true;
                 setChatRevision((n) => n + 1);
               }
             } catch (failure2) {
@@ -34535,7 +34552,7 @@
           }
           const chat = {
             revision: chatRevision,
-            phase: !sessionId ? "idle" : chatWindow.error ? "error" : chatWindow.records.length || chatWindow.running !== null ? "ready" : "loading",
+            phase: !sessionId ? "idle" : chatWindow.error ? "error" : chatWindow.records.length || chatWindow.historyLoaded ? "ready" : "loading",
             messages: chatWindow.messages,
             hasMore: chatWindow.hasMore,
             running: chatWindow.running === true,

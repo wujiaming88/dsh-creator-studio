@@ -10,6 +10,8 @@
 
 自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
 
+v0.27.3 已通过 PR [#86](https://github.com/wujiaming88/dsh-creator-studio/pull/86) 合入 main（merge `7762a5b1e636e8a3a800a032b9b4a9956ae09f8d`），annotated tag `v0.27.3`；官方 tarball SHA-256 `1e6fc4787f972025885a227c8f67d2236c5e5dcae6668b3c4b260933eaa7d551`，desktop profile 已从该 tag tarball 正式安装（version `0.27.3`、无 `src/`，dist 哈希一致）。候选与官方包（同一 client bundle `a9822ec4…`）已在隔离官方 DSH Web + 合成模型 / 凭据 + `devbox_sg` 隔离根验证；用户真实远端 `remote-primary` 未升级，可在「远端」页「更新并连接」后使用新的远端模型配置与默认模型设置。
+
 ## v0.27.2：远端会话反馈与恢复
 
 - **远端消息与错误不再消失**：远端创作页在 follow 之外主动读取 `readSession` 历史，把用户消息与原生事件合并；`turn/end` 的错误会投影成会话提示，不再出现「有 session 但整页空白」。

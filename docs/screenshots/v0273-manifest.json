@@ -56,5 +56,10 @@
       "sha256": "7bb9b0aeb28c955602e5ac04750893a1dca8424c730527a0730e8dcad694319b",
       "description": "Remote model card after setting ark/deepseek-v4-1-flash-261214 as default: default badge 可用, default provider/model chip marked 默认, and success notice; Ark Agent Plan remains credential-missing."
     }
-  ]
+  ],
+  "officialTarballSha256": "1e6fc4787f972025885a227c8f67d2236c5e5dcae6668b3c4b260933eaa7d551",
+  "officialClientBundleSha256": "a9822ec46fa2edc7dd66ef99defd44339904edc4f8d8654fb30bfa81d6b930d1",
+  "officialRuntimeHostHash": "e940b16da28898dbe51762b03d915187a7802974f7076054d71c0c6d58bee95c",
+  "officialRuntimeArchiveSha256": "d702d68285e088e38d96fcb287c14255559f8bd3ec36e81793b4df7b869732d3",
+  "officialNote": "Official v0.27.3 tarball ships the same client bundle as the screenshot candidate (SHA-256 a9822ec4…); screenshots remain valid for the official package. The official package was installed from the tag tarball into the desktop profile (dist hashes match the tag) and separately into the isolated Web profile, where it was reloaded in official DSH Web and verified connected to the isolated remote with the same model card, default-model and sync-modal UI. User real remote remote-primary was not upgraded."
 }

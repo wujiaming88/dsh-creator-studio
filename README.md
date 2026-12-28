@@ -1,8 +1,20 @@
 # 雕龙阁 · Creator Studio
 
-## v0.25.0：独立本地创作与远端创作
+## v0.26.0：统一工作位置与远端配置
 
-由用户自主选择两个入口，分别保留草稿、列表、附件、忙碌锁与错误；不自动迁移、同步或故障回退。远端 Bot 直聊仍在同一个 Native Session 完成聊天、任务书、用户确认执行、交付与继续修改，远端 DB / 日志 / 文件是运行权威，本地退出不取消任务。
+雕龙阁只有一个统一外壳：侧栏固定为 **创作 / Bot / Skill / 远端**。顶部「本地创作 / 远端创作」切换条已移除；远端不再是另一套产品页面。
+
+- **工作位置**：创作页上下文条最左是紧凑的 DSH 风格弹层——「此计算机 / SSH / 管理远端…」。可以保存和发现多台主机，但同一时间只有一个活跃远端；切换主机只断开旧主机的本地观察，不取消旧主机任务、不迁移对话或数据，旧主机对话保留在原主机，切回并重新连接后可继续查看。
+- **远端配置页**：侧栏「远端」是正常的暖纸墨绿配置页。自动读取本机标准 OpenSSH 配置（`~/.ssh/config` 及 Include）中的主机别名，或手动新增主机（显示名称、主机地址、用户名、端口、可选身份文件）；不保存密码 / 私钥内容、不改写 `~/.ssh/config`，继续使用系统 SSH 与严格 host key 校验。复杂 ProxyJump 等通过标准 SSH config 自动发现。保留「已有受信服务」接入方式。
+- **引导式连接**：当前主机按状态提供「连接并预检」「准备环境并连接」「更新并连接」「用此主机创作」「断开观察」等下一步；准备 / 启动 / 更新 / 移除等有影响的操作需确认。部署 ID、哈希、Node / DSH / runtime 版本等默认折叠；远端 Bot 运行副本与从本机模板部署移到配置页。
+- **远端创作复用本地界面**：消息流、上下文条、composer、任务书审阅、任务与交付 Drawer、对话 Drawer、交付预览全部使用同一个 `CreateWorkspace` 与同一套组件 / 样式；远端只通过适配器接入自己的 API、草稿、busy、错误边界和 CAS / operation / fence 协议。停止当前轮次、清空队列、放弃创作等远端操作嵌入同一 composer / 任务区域。
+- **独立边界不变**：本地与远端仍有独立 API、store、列表、草稿、busy 与错误边界；本地库出错时侧栏、工作位置选择器与远端配置仍可用；远端故障不影响本地。本地保持 SQLite v5 / 五业务表 / 25 个动作 / 7 个工具；远端额外控制表不迁移本地业务库。
+
+远端安全与协议细节见 [远端使用说明](docs/REMOTE.md)，自动化与真窗验收以 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md) 为准。
+
+## v0.25.0：独立本地创作与远端创作（历史）
+
+上一版首次提供独立的本地 / 远端创作入口和完整远端运行环境：零依赖 `dsh-remote-ssh`、系统 SSH 回环隧道、Cookie / mux 鉴权重连、专用 Node / DSH / runtime、远端 Bot 显式部署与同会话任务书 / 交付闭环。该版本的独立远端页面和顶部切换条已在 v0.26.0 被统一外壳与远端配置页取代，历史验收保留在文档与截图中。
 
 - 零依赖 `dsh-remote-ssh`：系统 SSH、自有回环隧道、Cookie / mux、订阅恢复、文件代理和版本管理。
 - 显式配置、准备、启动和安全更新；专用用户目录内固定 Node / DSH / runtime，校验官方依赖与精确运行包哈希，不替换系统环境。
@@ -13,7 +25,7 @@
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**。v0.19.0 起采用 **Bot 直聊**：在创作页标题下的上下文条里选一个 Bot，直接和它说话；**一个对话固定一个 Bot**，聊天、任务书确认、执行与继续修改都在**同一条 DSH 原生会话**里完成。v0.20.0 起，选中 Bot 后上下文条会展示它的默认模型、推理等级和绑定的 Skill，并允许在首条消息前为本次会话覆盖模型 / 推理等级。v0.21.0 起精简内置 Skill：7 个旧方法 / 格式 Skill 不再内置，同时把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 把标题层级、上下文条、消息、任务条与输入区重排为安静的创作页；v0.23.0 再把常驻的任务与交付条移出主对话，改为顶栏「任务」入口打开右侧 Drawer——当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 上移动到标题下的上下文条，composer 只保留输入、附件、清空与发送。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个内置 Skill：新库 5 Bot / 6 Skill，旧 v5 库加载时也清理这两个 Skill 与所有关联 Bot 绑定。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.25.0** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
+适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.26.0** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
 ## v0.24.1：适配 DSH 0.4.0-rc.1
 
@@ -81,8 +93,8 @@
 
 ## 使用流程
 
-1. 打开侧栏 **雕龙阁 → 创作**。全局导航只有 **创作 / Bot / Skill** 三项。
-2. 在标题下的 **Bot** 选择器里选一个 Bot（不选不能发送）；旁边的上下文条会显示模型 / 推理等级与 `Skill N 个` 摘要，需要时可展开看已绑定 Skill。需要换模型或思考级别时点开模型菜单选择；选择只对这段未开始的对话生效。然后写下想法、按需加图片 / 文件附件，点「发送」或按 `Enter`（`Shift+Enter` 换行）。首条消息会启动这条对话的 DSH 原生会话，并把 Bot 与模型锁定。
+1. 打开侧栏 **雕龙阁 → 创作**。全局导航为 **创作 / Bot / Skill / 远端** 四项；创作页上下文条最左是「工作位置」，默认「此计算机」，也可从弹层选择已保存的 SSH 主机或进入「管理远端…」。
+2. 在「工作位置」右侧的 **Bot** 选择器里选一个 Bot（不选不能发送）；旁边的上下文条会显示模型 / 推理等级与 `Skill N 个` 摘要，需要时可展开看已绑定 Skill。需要换模型或思考级别时点开模型菜单选择；选择只对这段未开始的对话生效。然后写下想法、按需加图片 / 文件附件，点「发送」或按 `Enter`（`Shift+Enter` 换行）。首条消息会启动这条对话的 DSH 原生会话，并把 Bot 与模型锁定。工作位置弹层切到远端主机后，仍使用同一创作界面；远端连接未就绪时会给出连接 / 管理引导，而不会复制第二套页面。
 3. 和 Bot 聊到需要正式产出时，Bot 在**同一会话**里写好任务书，调用 `creator_studio_brief_save` 保存。顶栏「任务」入口出现并显示「待确认」，打开 Drawer 后可点文字按钮「任务书」预览、点「审阅并开始」编辑任务书标题 / 正文。
 4. 在「审阅任务书」里确认后点「开始创作」。Host 把任务书写入 `<数据目录>/briefs/<creationId>.md`，并在同一条会话里发出执行提示；顶栏「任务」入口与 Drawer 内任务卡变为「执行中」。
 5. Bot 完成全部交付后调用 `creator_studio_execution_complete`（`deliverables` 登记真实交付文件）。顶栏「任务」入口显示「已完成」与交付数，打开 Drawer 展开「交付文件 N」预览图片 / Markdown / 文本或下载。**继续修改**就在同一个对话里继续说，不需要重新确认，也不会新建任务。
@@ -130,19 +142,19 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.24.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0240-manifest.json](docs/screenshots/v0240-manifest.json)；v0.23.0、v0.22.1 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.26.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0260-manifest.json](docs/screenshots/v0260-manifest.json)；v0.25.0 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.24.0 的 Skill 库 6/6、领域 Bot 0/6、Agent Harness研究员 3/6 与合成对话未绑定已由官方 v0.24.0 包完成真窗验收，四张截图与逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0240-manifest.json](docs/screenshots/v0240-manifest.json)；v0.23.0 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.26.0 的统一外壳、工作位置弹层、远端配置页、远端创作复用共享界面、共享任务交付 Drawer 与 v2 交付预览已由候选 0.26.0 真窗验收，六张截图与逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0260-manifest.json](docs/screenshots/v0260-manifest.json)；v0.25.0 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.24.0 的 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.24.0 Bot 直聊完整指南：入口、标题与上下文条选 Bot / 模型 / Skill、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.26.0 的统一工作位置 / 远端配置与 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.26.0 完整指南：统一外壳、工作位置、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.24 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.26.0 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
-- [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、v0.24.0 创作页组件组合、Radix 原语、可访问性约定
-- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.23.0 及更早官方包验收保留为历史
+- [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
+- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史
 - [v0.6 设计复盘](docs/UX-REVIEW.md) — 仅历史（≤v0.18）设计背景，不代表当前界面
 
 ## 已知边界
@@ -160,7 +172,7 @@ pnpm verify
 
 ## 发展记录
 
-### v0.24.0 — 彻底移除 B 站视频策划与审稿红线（当前）
+### v0.24.0 — 彻底移除 B 站视频策划与审稿红线（历史）
 
 新库不再 seed「B 站视频策划」与「审稿红线」，内置 Skill 从 8 个降为 6 个；4 个领域 Bot 初始不再绑定 Skill，Agent Harness研究员绑定不变。旧 v5 库加载时按 ID 或 slug 删除这两个 Skill（含改过 ID / slug 的副本）并清除所有 Bot 的对应绑定，受影响 Bot 递增 revision；其他数据不删除。SQLite 仍 v5 / 5 表，25 个动作、7 个 Host 工具、Prompt 与模型注入不变。自动化 42 files / 383 tests、覆盖率 statements 96.94% / branches 90.35% / functions 98.34% / lines 98.74%、Promptfoo 6/6（44 assertions）与 8 项 bench 全部通过；PR [#71](https://github.com/wujiaming88/dsh-creator-studio/pull/71)，main merge `7a5ea9223b1198f8ad83598da084eec637c2f40c`，annotated tag `v0.24.0`，官方 tarball SHA-256 `bb6cf7a18e11419ffb653073a62beebb000df0ffb93f8c0a7a954564963a5fbf`；官方包真窗验收四张截图 / 逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 与 [v0240-manifest.json](docs/screenshots/v0240-manifest.json)。
 

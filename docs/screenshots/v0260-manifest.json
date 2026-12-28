@@ -1,0 +1,71 @@
+{
+  "version": "0.26.0",
+  "date": "2026-12-28",
+  "stage": "candidate-v0.26.0-isolated-web",
+  "capturedWith": "CUA window screenshot; Chrome incognito window with no extensions; official DSH Web 0.4.0-rc.1 via official CLI, isolated DSH_HOME/profile and synthetic local data; remote host is the existing isolated devbox_sg test root with synthetic task data and freshly prepared v0.26.0 runtime",
+  "sourceScreenshot": {
+    "width": 2000,
+    "height": 1156,
+    "windowPoints": {
+      "width": 1512,
+      "height": 874
+    }
+  },
+  "crop": {
+    "x1": 371,
+    "y1": 160,
+    "x2": 2000,
+    "y2": 1156,
+    "width": 1629,
+    "height": 996,
+    "excludes": "Chrome chrome and DSH external sidebar; keeps Creator Studio sidebar"
+  },
+  "candidateTarballSha256": "22b6241c4eebaaf12ffc41601653f541c16021f9d6fef74d99249798e68e0565",
+  "runtimeHostHash": "f1813eb1b8221eea6412ab943a2070e2d623aaa7d8dcf09e6a8eb99f1767cbc8",
+  "runtimeArchiveSha256": "3d1b6ed551ecb0b4167a79b002370cfa126dd787e6a556c840f9d394b7484bdb",
+  "deploymentId": "b05245c4-1569-4316-85ca-655127a1b2b6",
+  "screenshots": [
+    {
+      "file": "v0260-local-entry.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "80746d0fae260f5a060aed9883a6367c6f60b31fdcd60d2edd944f081708d851",
+      "description": "Unified shell with four sidebar entries (创作/Bot/Skill/远端), no top local/remote switch; work location 此计算机 in the create context bar; fresh synthetic local profile"
+    },
+    {
+      "file": "v0260-work-location.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "7b6bff3a4dc7ce93627ecfd0584222a43f840a88c52959949657fc7f73c6679a",
+      "description": "DSH-style work-location popover with 此计算机, SSH host list (devbox_sg ready, GPU 实验机 not connected), 管理远端 entry and switching explanation"
+    },
+    {
+      "file": "v0260-remote-config.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "724ebc579e8dba648fbae008ca14aef410e714ed95fd477779618327d3d96b04",
+      "description": "Remote config page as a normal sidebar page: ready current host, guided 用此主机创作/检查并更新/断开观察 actions, saved hosts, SSH discovery and collapsed technical details"
+    },
+    {
+      "file": "v0260-remote-create.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "5f9b49593d12319a55b6eff515d2263518778c81e5b34e62a4c19fab71dd6c67",
+      "description": "Remote conversation in the shared CreateWorkspace: same title, context bar (work location, Bot, model, Skill, Preset), message stream, task entry and composer; remote stop/queue controls embedded"
+    },
+    {
+      "file": "v0260-remote-drawer.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "7f24f00c7bc1ec19b20b2e3e05d80ff15911121e34e4723db63ae82b30587be0",
+      "description": "Shared 任务与交付 Drawer on a remote conversation with completed task and collapsed deliverable index"
+    },
+    {
+      "file": "v0260-remote-deliverable.png",
+      "width": 1629,
+      "height": 996,
+      "sha256": "9dbd1d82915cac51f07992100082a9b32833296968fab7441073b9f522f89e84",
+      "description": "Shared deliverable preview showing the remote 278-byte proof.txt after v1→v2 revision, with download and close actions"
+    }
+  ]
+}

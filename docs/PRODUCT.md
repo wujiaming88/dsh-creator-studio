@@ -1,6 +1,6 @@
-# 雕龙阁（Creator Studio）产品模型 · v0.25.0 独立本地 / 远端 Bot 直聊
+# 雕龙阁（Creator Studio）产品模型 · v0.26.0 统一工作位置 / 远端配置 + Bot 直聊
 
-> **v0.25.0 新增独立远端创作。** 顶部「本地创作 / 远端创作」由用户自主选择，分别有自己的 API、列表、草稿、附件、busy 与错误边界；不自动迁移、同步或失败回退。本地保持原库和流程；远端通过标准 SSH 与自实现协议初始化并在专用目录运行完整 Bot，状态、Native 会话、任务书与交付文件由远端保存。远端运行副本显式部署，更新需用户确认且活跃或未知工作默认延期。远端配置、操作、停止 / 放弃、交付版本与未实现范围以 [REMOTE.md](REMOTE.md) 和 [REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md) 为准。以下 v0.19–v0.24 段落是本地创作的当前模型与版本沿革。
+> **v0.26.0 统一外壳与工作位置。** 侧栏固定为 **创作 / Bot / Skill / 远端**；顶部「本地创作 / 远端创作」横条与独立远端页面已删除。创作页上下文条最左的「工作位置」弹层选择此计算机或已保存的 SSH 主机；可保存 / 发现多台主机，但同一时间只有一个活跃远端，切换只断开旧主机本地观察、不取消旧任务、不迁移数据，旧主机对话保留在原主机。远端创作复用共享 `CreateWorkspace`，只通过适配器接入远端 API、CAS / operation / fence、草稿、交互事件与停止 / 队列 / 放弃；本地与远端仍各自保留 API、列表、草稿、附件、busy 与错误边界，不自动迁移、同步或失败回退。侧栏「远端」配置页自动读取标准 OpenSSH 配置或手动新增主机，引导连接 / 准备并连接 / 更新 / 用此主机创作，并承载远端 Bot 运行副本与显式部署；不保存密码 / 私钥、不改写 `~/.ssh/config`，继续使用系统 SSH 与严格 host key 校验。远端协议、停止 / 放弃、交付版本与未实现范围以 [REMOTE.md](REMOTE.md) 和 [REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md) 为准。
 
 > 面向一人内容工作室的 **DSH 原生会话创作入口**。
 >
@@ -47,7 +47,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 
 ## 3. 用户流程
 
-1. **入口**：侧栏 **雕龙阁 → 创作**（全局导航 创作 / Bot / Skill）。创作页顶部：「创作」眉题 + 当前对话 / 任务书标题 H1，标题下的上下文条是 Bot / 模型 / Skill，右侧「新对话 / 有任务时的任务入口（阶段 + 交付数） / 对话 / 在 DSH 中打开」。
+1. **入口与工作位置**：侧栏 **雕龙阁 → 创作**（全局导航 创作 / Bot / Skill / 远端）。创作页顶部：「创作」眉题 + 当前对话 / 任务书标题 H1，标题下的上下文条是 **工作位置 / Bot / 模型 / Skill**（远端当前对话另有 Preset），右侧「新对话 / 有任务时的任务入口（阶段 + 交付数） / 对话 / 在 DSH 中打开」。工作位置弹层默认「此计算机」，可展开 SSH 主机列表、选择已保存主机或进入「管理远端…」；切换位置不移动已有对话，远端未就绪时在统一创作页内给出连接 / 管理引导。
 2. **对话、Bot 与模型**：标题下的原生 Bot 选择器必选；未选不能发送。选中后同一上下文条显示有效模型 / 推理等级与 `Skill N 个` 摘要（可展开名称与说明）；首条消息前可通过模型菜单选择模型与推理等级，或恢复 Bot 默认 / 显式跟随 DSH 默认。写想法、加附件、发送；首条成功消息创建该对话唯一的 DSH 原生会话与唯一 creation，并把 Bot 与模型锁定；之后这条对话只能继续这个 Bot 与模型 route。
 3. **任务书**：随时聊天；需要正式产出时，Bot 在同一会话里整理并调用 `creator_studio_brief_save` 保存任务书。顶栏「任务」入口出现并显示「待确认」，打开 Drawer 可预览任务书、打开审阅并修改标题 / 正文。
 4. **确认并执行**：只有用户点「开始创作」才触发 `creation.execute`。Host 写入 `briefs/<creationId>.md` 并在同一条会话里发送执行提示；顶栏任务入口与 Drawer 内任务卡变为「执行中」。
@@ -71,6 +71,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 - **交付文件**：仅未归档、已执行且已完成的 creation 才索引运行时 `artifacts`（图片 / Markdown / 文本 / other）；清单在 `<会话目录>/.creator-studio/deliverables.json`，字节不进 Studio DB，只通过同源 `/creator-studio/api/artifact` 按已索引相对路径提供预览 / 下载（realpath 不越界）。归档后不展示；删除不删文件。
 - **记忆与模型**：长期记忆归官方 MemOS 插件；Studio 不维护自研记忆 store / 审核 UI，只在对话 Drawer footer 提供 MemOS Viewer 外链。模型目录 / 推理等级 / 凭据来自 DSH；Bot 模型未配置时跟随 DSH 默认；上下文条的会话覆盖优先于 Bot 默认；Skill 创作 / A/B 用 DSH 默认模型。
 - **数据**：本地 SQLite + Drizzle（WAL），只经 engine 写入；当前 v5，v4→v5 自动无损加法迁移，旧 v1–v3 与旧 JSON 不迁移。`StudioData` 不含旧 mainBot / jobs / approvals / creationDraft / channels / memories / version。
+- **工作位置与远端边界**：每个对话固定属于本地或当前活跃远端，不迁移、不同步、不自动回退；远端配置页可发现 / 手动添加多台主机，但同一时间只连接一个活跃远端。切换主机只断开旧主机的本地观察，不取消旧主机任务；旧主机对话保留在原主机，切回并重新连接后可继续查看。远端配置页读取标准 SSH 配置不读私钥 / 密码、不改写用户 SSH 配置；准备 / 启动 / 更新 / 移除与远端 Bot 部署都需显式确认。
 
 ## 5. 不做 / 未实现
 

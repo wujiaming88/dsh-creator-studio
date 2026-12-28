@@ -1,7 +1,7 @@
 ---
-version: 0.25.0
+version: 0.26.0
 name: creator-studio-design-paper-moss
-description: "雕龙阁（Creator Studio）v0.25.0 的视觉规范：暖纸与墨绿。v0.19.0 起采用 Bot 直聊，v0.22.0 把它重排为安静的创作页——顶栏小号「创作」眉题 + 当前对话 / 任务书标题 H1 与「新对话 / 任务 / 对话 / 在 DSH 中打开」，标题下的上下文条包含必选原生 Bot 选择器、会话模型 / Skill 摘要，附件、清空、发送收进精简 composer，首条消息后 Bot 与模型锁定；对话 Drawer 管理进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 外链；顶栏「任务」入口（显示状态与交付数）打开右侧「任务与交付」Drawer，提供任务书预览 / 审阅并开始、执行中 / 已完成状态与可展开的交付文件，主对话不再常驻任务条；助手正文直接排在纸面，连续回复只显示一次身份。没有旧主 Bot 模型位、工作台 Drawer、审批卡或平台对象。视觉 token 与共享 UI kit 沿用暖纸 / 墨绿系统（220px 暖炭侧栏、衬线标题、10px 控件圆角、单一墨绿强调、Radix Dialog / AlertDialog / Switch / Drawer、原生 Select、可访问性与 reduced-motion）。v0.20.0 增加会话模型 / 推理等级菜单，v0.21.0 精简旧内置并补入 xhs-deep-read 与 Agent Harness研究员 Bot；v0.22.0 只重排创作页，不改数据库、动作、工具或模型注入；v0.22.1 给创作消息日志加上 `overflow-x: hidden`，作为内容水平溢出的防溢出加固。v0.23.0 把常驻任务条移入顶栏入口 + 任务与交付 Drawer，不改数据库、动作、工具或模型注入；v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个旧内置 Skill（seed 与旧 v5 库清理），页面布局与视觉不变；规范以 src/client/styles.ts 的运行时 token 为准；真实窗口验收证据见 docs/UI-ACCEPTANCE.md。"
+description: "雕龙阁（Creator Studio）v0.26.0 的视觉规范：暖纸与墨绿。v0.19.0 起采用 Bot 直聊，v0.22.0 把它重排为安静的创作页——顶栏小号「创作」眉题 + 当前对话 / 任务书标题 H1 与「新对话 / 任务 / 对话 / 在 DSH 中打开」，标题下的上下文条包含必选原生 Bot 选择器、会话模型 / Skill 摘要，附件、清空、发送收进精简 composer，首条消息后 Bot 与模型锁定；对话 Drawer 管理进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认与 MemOS Viewer 外链；顶栏「任务」入口（显示状态与交付数）打开右侧「任务与交付」Drawer，提供任务书预览 / 审阅并开始、执行中 / 已完成状态与可展开的交付文件，主对话不再常驻任务条；助手正文直接排在纸面，连续回复只显示一次身份。没有旧主 Bot 模型位、工作台 Drawer、审批卡或平台对象。视觉 token 与共享 UI kit 沿用暖纸 / 墨绿系统（220px 暖炭侧栏、衬线标题、10px 控件圆角、单一墨绿强调、Radix Dialog / AlertDialog / Switch / Drawer、原生 Select、可访问性与 reduced-motion）。v0.20.0 增加会话模型 / 推理等级菜单，v0.21.0 精简旧内置并补入 xhs-deep-read 与 Agent Harness研究员 Bot；v0.22.0 只重排创作页，不改数据库、动作、工具或模型注入；v0.22.1 给创作消息日志加上 `overflow-x: hidden`，作为内容水平溢出的防溢出加固。v0.23.0 把常驻任务条移入顶栏入口 + 任务与交付 Drawer，不改数据库、动作、工具或模型注入；v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个旧内置 Skill（seed 与旧 v5 库清理），页面布局与视觉不变；规范以 src/client/styles.ts 的运行时 token 为准；v0.25.0 首次引入本地 / 远端独立入口与远端运行环境；v0.26.0 改为统一外壳（侧栏 创作 / Bot / Skill / 远端），删除顶部切换条与独立远端页面，创作页上下文条加入工作位置弹层（此计算机 / SSH / 管理远端），远端配置页负责 SSH 自动发现、手动主机、引导连接 / 初始化 / 更新与远端 Bot 副本，远端创作复用共享 CreateWorkspace 与同一套视觉，本地 / 远端仍保持独立数据、草稿、busy 与错误边界。规范以 src/client/styles.ts 的运行时 token 为准；真实窗口验收证据见 docs/UI-ACCEPTANCE.md。"
 reference: "internal v0.6 redesign after the v0.5 UX/UI review (docs/UX-REVIEW.md, historical only); v0.6.1 component hardening (docs/COMPONENTS.md); v0.6.2 task-brief prompt refinement; v0.7.0 native DSH Skill mounting; v0.8.0 task-brief Markdown, completion tool and built-in generation Skills; v0.9.0 per-Bot model and reasoning settings; v0.10.0–v0.18.x main Bot / workbench / platform history (retired, not current); v0.19.0 Bot direct chat with one conversation ↔ one Bot, same-session brief and execution, full conversation lifecycle, fresh-only SQLite v4; v0.19.1 built-in Xiaohongshu publish-compliance Skill added to seed and existing v4 databases; v0.20.0 composer Bot model / Skill context strip with per-conversation model and reasoning override, SQLite v5 with v4→v5 additive migration; v0.21.0 retires seven built-in method/format Skills and seeds xhs-deep-read plus the Agent Harness researcher Bot; v0.22.0 quiet create page rewrite with a conversation-led H1, header context bar, unboxed assistant messages, docked task strip and compact composer; v0.22.1 clips horizontal overflow in the create chat log"
 
 colors:
@@ -121,11 +121,13 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.25.0（独立本地 / 远端创作 · 暖纸与墨绿）
+# 雕龙阁 Design System · v0.26.0（统一工作位置与远端配置 · 暖纸与墨绿）
 
-> **v0.25.0：两类独立产品功能。** 外层始终显示「本地创作 / 远端创作」入口；分别保留页面、内存草稿和局部错误边界，切换不迁移内容、不发送、不取消 Agent。远端页面只消费既有 `var(--cs-*)` token 与 kit，不能定义第二套颜色或复制输入 / 按钮 / 弹窗。`VisibilityScope` 抑制隐藏功能的 Radix Portal 与焦点，其他入口仍可使用。远端明确展示主机、版本、实际模型和连接状态；配置、初始化、升级与部署均是有影响范围确认的用户动作。未知结果保留原输入和 operationId，不使用成功提示或自动重发。页面验收要求完整远端闭环与真实窗口，旧本地截图不是新功能通过证据。
+> **v0.26.0：统一外壳与工作位置。** 侧栏只有一组导航：**创作 / Bot / Skill / 远端**。顶部「本地创作 / 远端创作」横条与独立远端页面已删除；远端创作复用共享 `CreateWorkspace`，不再有第二套页头、消息流、composer、任务交付或预览样式。创作页上下文条最左是紧凑的「工作位置」弹层（此计算机 / SSH / 管理远端…），样式参考 DSH 原生工作位置菜单：浅纸底、12px 圆角、发丝边、低阴影、宿主墨绿选中态；可保存 / 发现多台主机，但同一时间只有一个活跃远端。远端配置页是正常 `.cs-page`，用 `PageHeading` / `Card` / `Field` / `Select` / `Button` / `Notice` / `Badge` / `EmptyState` / `ConfirmDialog` / `Modal` 组合；暖纸墨绿 token 只从 `src/client/styles.ts` 与 kit 消费，不能新建远端专用颜色或复制原子类。
 
-> **当前版本 v0.24.0：Bot 直聊，安静创作页。** 一个对话固定一个 Bot，聊天、任务书确认、执行与继续修改仍都在同一条 DSH 原生会话。v0.22.0 只改创作页信息层级：顶部小号「创作」眉题 + 当前对话 / 任务书标题 H1；Bot 选择、会话模型、Skill 摘要上移到标题下的上下文条（开始后只读）；助手消息直接排在暖纸面，连续回复只显示一次身份；v0.23.0 把常驻任务条移出主对话：顶栏新增紧凑「任务」入口（状态与交付数），打开右侧「任务与交付」Drawer 查看任务书与交付文件；主对话只剩消息流与 composer，交付文件在 Drawer 里按需展开并限高滚动；composer 只保留 textarea、附件、清空（有内容时）和发送。Bot 选择器仍在首条消息后锁定；模型首条消息前可改、之后锁定。v0.22.0 不改数据库、动作、工具或模型注入逻辑；v0.22.1 仅给 `.cs-mainChatLog` 加上 `overflow-x: hidden` 作为防溢出加固；验收中标题下的灰色细边已证实是上一条用户气泡底部滚出视口后的裁切，不是横向滚动条。v0.23.0 不改数据库、动作、工具或模型注入逻辑，只把任务 / 交付入口移入顶栏与 Drawer。v0.24.0 不改变样式与组件，只移除「B 站视频策划」与「审稿红线」的种子与旧库副本；Skill 页与 Bot 编辑的 Skill 列表不再出现它们，当前影响页真窗验收与截图见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+> **数据与边界。** 本地与远端仍是独立 API、store、列表、草稿、busy 与错误边界；每个对话固定在其工作位置 / 后端，不迁移、不同步、不自动回退。切换远端主机只断开旧主机的本地观察，不取消远端任务；旧主机对话保留在原主机，切回并重新连接后可继续查看。工作位置弹层和侧栏在本地库出错时仍可用；远端故障不阻挡本地。未知结果保留原输入与 operationId，不自动重发；权威 `abandonedAt` 之后允许归档已放弃对话，`requestedAt` 未结算时仍阻止。远端准备 / 启动 / 更新 / 移除等有影响操作都需显式确认；配置页默认折叠部署 ID、哈希与版本信息。
+
+> **Bot 直聊与安静创作页（v0.19–v0.25 延续）。** 一个对话固定一个 Bot；聊天、任务书确认、执行与继续修改都在同一条 DSH 原生会话。v0.22.0 的标题层级、上下文条、去卡片化消息与精简 composer，v0.23.0 的顶栏「任务」入口 + 「任务与交付」Drawer，v0.24.0 的旧内置 Skill 移除全部保留；v0.25.0 的远端独立入口已由本版统一外壳替代。
 
 > **v0.19.0–v0.21.0 的 Bot 直聊布局（历史）。** 一个对话固定一个 Bot；唯一 composer 在创作页里，Bot 选择器在 composer 内且首条消息后锁定；聊天、任务书、确认后的执行与继续修改都在同一条 DSH 原生会话里。v0.20.0 在 composer 增加上下文条：选中 Bot 后显示当前有效模型 / 推理等级与绑定 Skill；首条消息前可通过模型菜单选择模型与推理等级，首条消息后锁定。设计重心是：顶栏「创作 · Bot」+ 当前对话、composer（含模型 / Skill 上下文条）、任务卡 / 任务书审阅、交付文件预览，以及对话 Drawer 的完整生命周期。v0.21.0 的内置调整只改 Seed / 旧库补齐与默认绑定：Bot 页会出现第 5 个内置 Bot「Agent Harness研究员」，Skill 库会出现第 8 个内置 Skill「链接深读 · 小红书图文」，页面布局与视觉 token 不变。
 >
@@ -139,7 +141,7 @@ components:
 
 四个气质关键词：**安静、清晰、有编辑感、有准备**。界面只承担三类工作：
 
-1. **创作（Bot 直聊）**：全宽全高的当前对话；顶部是当前对话 / 任务书标题和 Bot / 模型 / Skill 上下文条，中段是直接排在暖纸上的语义 Markdown 消息，底部只有唯一 composer；任务书、审阅与交付都在同一个对话里，通过顶栏「任务」入口打开右侧「任务与交付」Drawer。
+1. **创作（Bot 直聊 + 工作位置）**：全宽全高的当前对话；顶部是当前对话 / 任务书标题和「工作位置 / Bot / 模型 / Skill / 远端 Preset」上下文条，中段是直接排在暖纸上的语义 Markdown 消息，底部只有唯一 composer；任务书、审阅与交付都在同一个对话里，通过顶栏「任务」入口打开右侧「任务与交付」Drawer。工作位置弹层可在「此计算机」与已保存 SSH 主机之间切换，不迁移已有对话。
 2. **管理 Bot**：Bot 是协同创作的领域助手（领域简介 / 设定 / 绑定 Skill / Agent preset / 可选模型与推理等级）。至少保留一个 Bot；仍被对话引用的 Bot 不能删除。
 3. **管理 Skill**：Skill 是可复用的 Agent Skills 标准文件夹；只读查看、对比、发布、回滚、删除与 A/B；写入只来自 Agent 对话或上传。
 
@@ -173,7 +175,7 @@ components:
 
 ### 外壳与导航
 
-- 220px 暖炭侧栏（`linear-gradient(180deg,#1f251f,#191e19)`），品牌圆形骨白 mark + 衬线「雕龙阁」，点击回创作。全局只有三个入口：**创作 / Bot / Skill**（v0.18.0 起没有平台；v0.19.0 没有「主 Bot」独立入口）。当前页用 `.cs-navItem--active` 与 `aria-current="page"`。创作徽标聚合待确认任务书数量；待发布徽标只统计 Skill 草稿差异。徽标只显示数字，含义由 `aria-label` / `title` 补足。
+- 220px 暖炭侧栏（`linear-gradient(180deg,#1f251f,#191e19)`），品牌圆形骨白 mark + 衬线「雕龙阁」，点击回创作。全局只有四个入口：**创作 / Bot / Skill / 远端**（v0.18.0 起没有平台；v0.19.0 没有「主 Bot」独立入口；v0.26.0 把远端从顶部切换条收进正常侧栏页面）。当前页用 `.cs-navItem--active` 与 `aria-current="page"`。创作徽标聚合待确认任务书数量；待发布徽标只统计 Skill 草稿差异；远端入口不显示计数，状态在配置页与工作位置弹层内显示。徽标只显示数字，含义由 `aria-label` / `title` 补足。
 - 顶栏不放大段说明或重复当前页面包屑；右侧保留带 `aria-label="刷新工作区"` 的浅纸方形刷新按钮；忙碌时显示「处理中…」。`.cs-scroll` 是唯一主滚动区。管理页内容居中：普通页 1180px、Bot 1120px；Bot 编辑 `wide` 840px。
 - 长期记忆不在 Studio 里做成页面；**对话 Drawer** 底部 `.cs-workbenchMemory` 只保留「长期记忆」+ MemOS Viewer 外链（`http://127.0.0.1:18801`）。这个旧类名只是历史遗留样式名，界面结构是对话 Drawer footer，不是旧工作台。
 

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CreationArtifact, RoleProfile, Skill, StudioData } from './types';
 
 export const REMOTE_PROTOCOL_VERSION = 1;
-export const REMOTE_RUNTIME_VERSION = '0.25.0';
+export const REMOTE_RUNTIME_VERSION = '0.26.0';
 export const REMOTE_LOCAL_API = '/creator-studio/api/remote';
 export const REMOTE_RUNTIME_API = '/creator-studio/runtime';
 
@@ -11,10 +11,18 @@ export interface RemoteHostConfig {
   name: string;
   mode: 'managed' | 'external';
   sshAlias?: string;
+  sshHost?: string;
+  sshUser?: string;
+  sshPort?: number;
+  sshIdentityFile?: string;
   url?: string;
   root?: string;
   deploymentId?: string;
 }
+export interface RemoteHostSummary { host: RemoteHostConfig; active: boolean; }
+export interface RemoteHostsView { activeId: string | null; hosts: RemoteHostSummary[]; }
+export interface RemoteSshHost { alias: string; hostName?: string; user?: string; port?: number; }
+export interface RemoteSshConfigView { hosts: RemoteSshHost[]; }
 export type RemoteConnectionPhase = 'unconfigured' | 'disconnected' | 'connecting' | 'ready' | 'needs-update' | 'auth-required' | 'incompatible' | 'error';
 export interface RemoteCapabilities {
   protocol: number;
@@ -84,10 +92,14 @@ const safeId = z.string().min(1).max(160).regex(/^[A-Za-z0-9_.:-]+$/);
 export const remoteHostSchema = z.object({
   id: safeId, name: z.string().trim().min(1).max(80),
   mode: z.enum(['managed', 'external']),
-  sshAlias: z.string().min(1).max(160).regex(/^[A-Za-z0-9_.-]+$/).optional(),
+  sshAlias: z.string().trim().min(1).max(160).regex(/^[A-Za-z0-9_.-]+$/).optional(),
+  sshHost: z.string().trim().min(1).max(255).regex(/^(?!-)[A-Za-z0-9_.:%\[\]-]+$/).optional(),
+  sshUser: z.string().trim().min(1).max(128).regex(/^(?!-)[A-Za-z0-9_.-]+$/).optional(),
+  sshPort: z.number().int().min(1).max(65535).optional(),
+  sshIdentityFile: z.string().trim().min(1).max(1000).refine(value => !/[\0\r\n]/.test(value), 'SSH 私钥路径无效').optional(),
   url: z.string().url().max(2048).optional(), root: z.string().min(1).max(1000).optional(), deploymentId: safeId.optional(),
-}).superRefine((host, ctx) => {
-  if (host.mode === 'managed' && !host.sshAlias) ctx.addIssue({code:'custom', message:'托管远端需要 SSH 别名', path:['sshAlias']});
+}).strict().superRefine((host, ctx) => {
+  if (host.mode === 'managed' && !host.sshAlias && !host.sshHost) ctx.addIssue({code:'custom', message:'托管远端需要 SSH 别名或手动 SSH 主机', path:['sshHost']});
   if (host.mode === 'external' && !host.url) ctx.addIssue({code:'custom', message:'已有远端需要 DSH Web 地址', path:['url']});
 });
 export const remoteCommandSchema = z.object({

@@ -1,4 +1,15 @@
-# 测试与验证（v0.25.0 · 独立本地 / 远端创作）
+# 测试与验证（v0.26.0 · 统一工作位置 / 远端配置）
+
+## v0.26.0 统一工作位置 / 远端配置（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**60 files / 1008 tests** 全部通过；statements **96.95%** / branches **91.21%** / functions **98.40%** / lines **98.89%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增 / 重写覆盖**：共享 `CreateWorkspace` 的受控草稿、槽位、交付 loader / 不可用交付与归档覆盖（`client-create-shared` 17）；统一外壳、四项导航、无顶部切换条、本地草稿跨位置保留、本地库错误下工作位置与远端配置可用、远端故障不挡本地（`client-feature-isolation` 6）；工作位置弹层、主机切换 / 连接、空态、busy / Esc / 外部点击与 aria（`client-work-location` 7）；远端配置页 / RemoteControlStore / SSH 发现 / 手动新增 / 外部服务 / 引导连接 / 更新 / 移除 / 远端 Bot 部署（`client-remote-config` 34）；远端适配器共享界面、CAS / 模型 / Preset / 任务书 / 交付版本 / 问答审批 / 停止 / 队列 / 放弃 / 未知操作 / 归档恢复 / 轮询 / 交互 / 边界（`client-remote-create` 26 + `client-remote-create-edge` 20）；外壳边缘与 ErrorBoundary（`client-shell-coverage` 8）。
+- **远端协议 / 环境**：`remote-ssh` 21、`remote-service` 26、`remote-config` 20、`remote-control` 170、`remote-client` 57、`remote-runtime` 110、`remote-runtime-server` 27 等全部通过；新增标准 SSH config Include / 通配符 / 安全边界、手动 SSH 字段、`hosts` / `sshConfig` / `activateHost` / `removeHost` 路由与客户端契约测试。远端控制表、本地 SQLite v5 / 五业务表 / 25 动作 / 7 工具均未改；未修改用户数据。
+- **真实窗口验收（候选 0.26.0）**：官方 DSH Web 0.4.0-rc.1，隔离 `DSH_HOME` / `DSH_PROFILE_DIR`、合成本地库、干净 Chrome 无痕窗口；候选 tarball SHA-256 `22b6241c4eebaaf12ffc41601653f541c16021f9d6fef74d99249798e68e0565`；远端为项目既有 devbox_sg 隔离测试根，显式准备 v0.26.0 运行时（`hostHash=f1813eb1…`、`archiveHash=3d1b6ed5…`、部署身份 `b05245c4…`）。实际验证统一四项导航 / 无顶部切换条、工作位置弹层（此计算机 / 多 SSH 主机 / 管理远端）、本地草稿切远端再切回保留、远端配置页引导操作与连接就绪、远端创作复用共享界面、共享任务与交付 Drawer、v2 `proof.txt` 预览。6 张截图 / 逐图哈希见 [v0260-manifest.json](screenshots/v0260-manifest.json) 与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+- **真窗发现并修复**：`prepare` / `start` / `upgrade` / `deploy` / `connect` 的本地客户端超时从统一 30 秒延长到各自生命周期所需上限（prepare 15 分钟、upgrade 10 分钟、start/deploy 3 分钟、connect 60 秒），避免后台仍在初始化时 UI 先报笼统网络错误；定向 API 测试通过，但未在真窗重跑一次超过 30 秒的慢速初始化。未在最终真窗逐项点击手动新增 / 外部服务、远端 Bot 部署、停止 / 队列 / 放弃、审批 / 继续修改或下载；这些由自动化与既有 v0.25.0 后端实机证据覆盖，详见 UI-ACCEPTANCE 的 v0.26.0 节。
+- **清理**：验收后关闭本次 Chrome 窗口、停止隔离 DSH Web 与 devbox 测试服务，删除本机隔离 profile / 登录日志 / 临时候选目录；devbox 测试根保留（含 v0.26.0 测试运行时与合成数据，不含凭据）。
+
+以下 v0.25.0 及更早记录保留当时事实与哈希，不作为 v0.26.0 验收。
 
 ## v0.25.0 实现、自动化与真实验收（2026-12-28）
 

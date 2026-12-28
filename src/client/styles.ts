@@ -2506,4 +2506,57 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-skillDiffFile { flex: 0 0 auto; width: auto; max-width: 210px; }
   .cs-shell .cs-skillDiffState { display: inline; }
 }
+/* v0.26 — compact work-location picker (DSH-style) */
+.cs-shell .cs-workLocation { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.cs-shell .cs-workLocationTrigger { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-height: 28px; padding: 0 6px; border-color: transparent; border-radius: 7px; background: transparent; color: var(--cs-text); font-size: 13px; font-weight: 600; }
+.cs-shell .cs-workLocationTrigger:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
+.cs-shell .cs-workLocationTrigger:disabled { opacity: .6; }
+.cs-shell .cs-workLocationTrigger > svg { color: var(--cs-muted); }
+.cs-shell .cs-workLocationTriggerText { display: inline-flex; align-items: baseline; min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-workLocationTriggerHost { min-width: 0; overflow: hidden; color: var(--cs-muted); font-weight: 500; text-overflow: ellipsis; }
+.cs-shell .cs-workLocationChevron { display: inline-flex; flex: 0 0 auto; align-items: center; color: var(--cs-muted); }
+.cs-shell .cs-workLocationDot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--cs-idle); }
+.cs-shell .cs-workLocationDot--ready { background: var(--cs-success); }
+.cs-shell .cs-workLocationDot--connecting { background: var(--cs-warn); }
+.cs-shell .cs-workLocationDot--needs-update { background: var(--cs-warn); }
+.cs-shell .cs-workLocationDot--auth-required, .cs-shell .cs-workLocationDot--incompatible, .cs-shell .cs-workLocationDot--error { background: var(--cs-error); }
+.cs-shell .cs-workLocationMenu { position: absolute; top: calc(100% + 8px); left: 0; z-index: 80; display: flex; flex-direction: column; width: min(328px, calc(100vw - 48px)); padding: 8px; border: 1px solid var(--cs-border); border-radius: 14px; background: var(--cs-overlay); box-shadow: var(--cs-shadow-soft); color: var(--cs-text); }
+.cs-shell .cs-workLocationMenuHead { padding: 4px 8px 7px; color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
+.cs-shell .cs-workLocationMenu .cs-workLocationOption { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 40px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--cs-text); font-size: 13px; font-weight: 500; line-height: 1.35; text-align: left; }
+.cs-shell .cs-workLocationMenu .cs-workLocationOption:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); }
+.cs-shell .cs-workLocationMenu .cs-workLocationOption > svg { flex: 0 0 auto; color: var(--cs-muted); }
+.cs-shell .cs-workLocationOption--current { background: var(--cs-brand-soft); }
+.cs-shell .cs-workLocationOptionText { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.cs-shell .cs-workLocationOptionTitle { color: var(--cs-text); font-size: 13px; font-weight: 600; }
+.cs-shell .cs-workLocationOptionMeta { overflow: hidden; color: var(--cs-muted); font-size: 11px; font-weight: 400; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-workLocationCheck { display: inline-flex; flex: 0 0 auto; align-items: center; margin-left: auto; color: var(--cs-brand); }
+.cs-shell .cs-workLocationHosts { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px 16px; padding: 3px 0 3px 10px; border-left: 1px solid var(--cs-border); }
+.cs-shell .cs-workLocationMenu .cs-workLocationHost { display: flex; align-items: center; justify-content: flex-start; gap: 7px; width: 100%; min-height: 38px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; line-height: 1.35; text-align: left; }
+.cs-shell .cs-workLocationMenu .cs-workLocationHost:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); }
+.cs-shell .cs-workLocationMenu .cs-workLocationHost > svg { flex: 0 0 auto; color: var(--cs-muted); }
+.cs-shell .cs-workLocationHost--current { background: var(--cs-brand-soft); }
+.cs-shell .cs-workLocationHostText { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 0; }
+.cs-shell .cs-workLocationHostName { overflow: hidden; color: var(--cs-text); font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-workLocationHostMeta { overflow: hidden; color: var(--cs-muted); font-size: 11px; font-weight: 400; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-workLocationEmpty { padding: 8px 6px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+.cs-shell .cs-workLocationFoot { display: flex; justify-content: flex-start; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-workLocationMenu .cs-workLocationManage { justify-content: flex-start; width: 100%; min-height: 34px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-muted); font-size: 12.5px; font-weight: 500; }
+.cs-shell .cs-workLocationMenu .cs-workLocationManage:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); color: var(--cs-text); }
+.cs-shell .cs-workLocationHint { padding: 6px 8px 2px; color: var(--cs-muted); font-size: 11px; line-height: 1.55; }
+@media (max-width: 680px) {
+  .cs-shell .cs-workLocationMenu { width: min(320px, calc(100vw - 32px)); }
+  .cs-shell .cs-workLocationTriggerText { max-width: 160px; }
+}
+/* v0.26 — shared remote creation adapter slots */
+.cs-shell .cs-workLocationGroup { align-items: center; }
+.cs-shell .cs-composerNotices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.cs-shell .cs-composerNotices .cs-inlineError, .cs-shell .cs-composerNotices .cs-inlineNotice { margin: 0; }
+.cs-shell .cs-composerNotices .cs-inlineNotice { flex-wrap: wrap; }
+.cs-shell .cs-remoteComposerActions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.cs-shell .cs-remoteTaskExtras { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
+.cs-shell .cs-createContext .cs-remotePresetSelect { width: auto; min-width: 0; max-width: 190px; height: 28px; min-height: 28px; padding: 3px 22px 3px 4px; border-color: transparent; border-radius: 7px; background-color: transparent; color: var(--cs-text); font-size: 13px; font-weight: 600; box-shadow: none; }
+.cs-shell .cs-createContext .cs-remotePresetSelect:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
+.cs-shell .cs-createContext .cs-remotePresetSelect:focus-visible { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+.cs-shell .cs-createContext .cs-remotePresetSelect:disabled { opacity: .65; }
+.cs-shell .cs-approvalPre { max-height: 50vh; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface2); color: var(--cs-text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 `;

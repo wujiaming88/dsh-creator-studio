@@ -42,7 +42,7 @@ export class RemoteConfigStore {
 }
 function validateHost(host:RemoteHostConfig):RemoteHostConfig {
   // Reject unknown keys rather than silently accepting a plaintext credential field.
-  if(!host || Object.keys(host).some(key=>!['id','name','mode','sshAlias','url','root','deploymentId'].includes(key)))throw new RemoteClientError('INVALID_CONFIG');
+  if(!host || Object.keys(host).some(key=>!['id','name','mode','sshAlias','sshHost','sshUser','sshPort','sshIdentityFile','url','root','deploymentId'].includes(key)))throw new RemoteClientError('INVALID_CONFIG');
   const parsed=remoteHostSchema.safeParse(host);if(!parsed.success || ['__proto__','constructor','prototype'].includes(parsed.data.id) || parsed.data.sshAlias?.startsWith('-'))throw new RemoteClientError('INVALID_CONFIG');if(parsed.data.url)validateRemoteUrl(parsed.data.url);return parsed.data;
 }
 function validateRef(value:unknown):void {if(value!==undefined && (typeof value!=='string'||!/^[-A-Za-z0-9_.:/]{1,240}$/.test(value)))throw new RemoteClientError('INVALID_CONFIG');}

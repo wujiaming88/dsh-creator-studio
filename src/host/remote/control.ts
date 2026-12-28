@@ -4,12 +4,13 @@ import { createReadStream } from 'node:fs';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join, basename } from 'node:path';
 import { REMOTE_LOCAL_API, REMOTE_RUNTIME_VERSION, remoteCommandSchema, remoteHostSchema, remoteFailure } from '../../shared/remote';
-import type { RemoteHostConfig, RemoteView, RemoteRuntimeSnapshot, RemoteCommand, RemoteReceipt, RemoteInteraction, RemoteEventFrame, RemoteCapabilities } from '../../shared/remote';
+import type { RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteView, RemoteRuntimeSnapshot, RemoteCommand, RemoteReceipt, RemoteInteraction, RemoteEventFrame, RemoteCapabilities } from '../../shared/remote';
 import type { StudioData } from '../../shared/types';
 import { RemoteDshClient, RemoteClientError, validateRemoteUrl, type RemoteDshClientOptions } from './client';
 import { RemoteConfigStore } from './config-store';
 import { RemoteServiceManager } from './service-manager';
 import type { LoopbackTunnel } from './ssh';
+import { discoverSshHosts } from './ssh-config';
 export interface RemoteCredentials { resolve(ref:string):Promise<{value:string}|null|undefined>; set(ref:string,value:string):unknown; unset(ref:string):unknown; }
 type Client = Pick<RemoteDshClient,'connect'|'snapshot'|'action'|'operation'|'deploy'|'artifact'|'rpc'|'follow'|'events'|'answer'|'close'|'disconnect'|'generation'|'freshCapabilities'>;
 type Manager = Pick<RemoteServiceManager,'serviceInfo'|'openLoopbackTunnel'|'prepare'|'start'|'upgrade'|'closeLocal'>;
@@ -80,10 +81,11 @@ export class LocalRemoteController {
       await this.init(); this.switching=true;
       try {
         const parsed=remoteHostSchema.safeParse(host);
-        if(!parsed.success||Object.keys(host).some(k=>!['id','name','mode','sshAlias','url','root','deploymentId'].includes(k)))fail('INVALID_CONFIG');
+        if(!parsed.success||Object.keys(host).some(k=>!['id','name','mode','sshAlias','sshHost','sshUser','sshPort','sshIdentityFile','url','root','deploymentId'].includes(k)))fail('INVALID_CONFIG');
+        if(parsed.data!.sshAlias?.startsWith('-'))fail('INVALID_CONFIG');
         if(host.url)validateRemoteUrl(host.url);
         const config=await this.store.load(), current=config.host;
-        const same=current&&JSON.stringify({...current,deploymentId:undefined})===JSON.stringify({...host,deploymentId:undefined});
+        const same=!!current&&digest({...current,deploymentId:undefined})===digest({...parsed.data,deploymentId:undefined});
         if(current&&!same&&(this.unsettled()||(this.client||this.view.runtime)&&await this.activeWork()!==false))fail('INVALID_STATE');
         const safe:RemoteHostConfig={...parsed.data!,...(same&&current?.deploymentId?{deploymentId:current.deploymentId}:{})};
         // Pin immutable identity before changing the credential service.
@@ -99,6 +101,69 @@ export class LocalRemoteController {
         this.assert(); await this.cleanup(); this.assert();
         const saved=await this.store.saveHost(safe,credentialRef); this.assert();
         this.view={host:saved.host,phase:'disconnected'}; return this.status();
+      } finally {this.switching=false;}
+    });
+  }
+  async hosts():Promise<RemoteHostsView>{
+    return this.serial(async()=>{
+      await this.init();
+      const config=await this.store.load(),activeId=config.host?.id??null;
+      const hosts=Object.values(config.records).filter(record=>!record.removedAt).map(record=>({host:structuredClone(record.host),active:record.host.id===activeId}));
+      return {activeId,hosts};
+    });
+  }
+  listHosts():Promise<RemoteHostsView>{return this.hosts();}
+  async sshConfig():Promise<RemoteSshConfigView>{
+    await this.init();
+    return discoverSshHosts();
+  }
+  async activateHost(value:string):Promise<RemoteView>{
+    return this.serial(async()=>{
+      await this.init();
+      const target=id(value),config=await this.store.load(),record=Object.hasOwn(config.records,target)?config.records[target]:undefined;
+      if(!record||record.removedAt){fail('NOT_FOUND');return this.status();}
+      if(this.unsettled())fail('INVALID_STATE');
+      this.switching=true;
+      try {
+        await this.cleanup();
+        this.assert();
+        const credentialRef=record!.credentialRef??(config.host?.id===target?config.credentialRef:undefined);
+        const saved=await this.store.saveHost(structuredClone(record!.host),credentialRef);
+        this.assert();
+        this.view={host:saved.host,phase:'disconnected'};
+        return this.status();
+      } finally {this.switching=false;}
+    });
+  }
+  async removeHost(value:string):Promise<RemoteView>{
+    return this.serial(async()=>{
+      await this.init();
+      const target=id(value),config=await this.store.load(),record=Object.hasOwn(config.records,target)?config.records[target]:undefined;
+      if(!record||record.removedAt){fail('NOT_FOUND');return this.status();}
+      if(this.unsettled())fail('INVALID_STATE');
+      const active=config.host?.id===target||this.view.host?.id===target;
+      this.switching=true;
+      try {
+        if(active){
+          await this.cleanup();
+          this.assert();
+          try {await this.store.remove(target);}
+          catch(error){this.view={...this.view,phase:'disconnected',capabilities:undefined};throw error;}
+          this.assert();
+          this.view={host:null,phase:'unconfigured'};
+        } else {
+          await this.store.remove(target);
+          this.assert();
+        }
+        const ref=record!.credentialRef??(config.host?.id===target?config.credentialRef:undefined);
+        if(ref&&this.options.credentials){
+          try {
+            const latest=await this.store.load();
+            const used=latest.credentialRef===ref||Object.values(latest.records).some(item=>!item.removedAt&&item.credentialRef===ref);
+            if(!used)await this.options.credentials.unset(ref);
+          } catch {}
+        }
+        return this.status();
       } finally {this.switching=false;}
     });
   }
@@ -217,11 +282,15 @@ async function sse(req:IncomingMessage,res:ServerResponse,source:(signal:AbortSi
 export function createRemoteControlRoute(controller:LocalRemoteController,connection:RemoteControlConnection){return {kind:'prefix' as const,path:REMOTE_LOCAL_API,auth:'required' as const,handler:async(req:IncomingMessage,res:ServerResponse)=>{
   try{const admission=await connection.admit(req);if(!('peer' in admission)||admission.peer.principal.kind!=='owner'){json(res,403,{error:{code:'OWNER_REQUIRED',message:'只有已授权的用户才能访问远端创作。'}});return;}
   const url=new URL(req.url??'/','http://localhost');const path=url.pathname.startsWith(REMOTE_LOCAL_API)?url.pathname.slice(REMOTE_LOCAL_API.length):url.pathname;
-  const methods:Record<string,string>={'/status':'GET','/host':'POST','/connect':'POST','/disconnect':'POST','/prepare':'POST','/start':'POST','/upgrade':'POST','/deploy/sources':'GET','/deploy':'POST','/snapshot':'GET','/action':'POST','/operation':'GET','/session/state':'GET','/session/read':'GET','/session/follow':'GET','/events':'GET','/answer':'POST','/artifact':'GET'};
+  const methods:Record<string,string>={'/status':'GET','/host':'POST','/hosts':'GET','/ssh-config':'GET','/host/activate':'POST','/host/remove':'POST','/connect':'POST','/disconnect':'POST','/prepare':'POST','/start':'POST','/upgrade':'POST','/deploy/sources':'GET','/deploy':'POST','/snapshot':'GET','/action':'POST','/operation':'GET','/session/state':'GET','/session/read':'GET','/session/follow':'GET','/events':'GET','/answer':'POST','/artifact':'GET'};
   if(!methods[path]){json(res,404,{error:{code:'NOT_FOUND',message:'找不到远端接口。'}});return;}if(req.method!==methods[path]){res.setHeader('Allow',methods[path]);json(res,405,{error:{code:'METHOD_NOT_ALLOWED',message:'接口不支持当前请求方法。'}});return;}
   const b=req.method==='POST'?await body(req):{};const q=url.searchParams;let result:unknown;switch(path){
   case '/status':result=await controller.status();break;
   case '/host':result=await controller.saveHost(b.host as RemoteHostConfig,b.token as string|undefined);break;
+  case '/hosts':result=await controller.hosts();break;
+  case '/ssh-config':result=await controller.sshConfig();break;
+  case '/host/activate':result=await controller.activateHost(id(b.id));break;
+  case '/host/remove':result=await controller.removeHost(id(b.id));break;
   case '/connect':result=await controller.connect();break;
   case '/disconnect':result=await controller.disconnect();break;
   case '/prepare':result=await controller.prepare(b.confirmed===true);break;

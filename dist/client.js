@@ -184,7 +184,9 @@
         archive: ["M3 7h18v4H3z", "M5 11v9h14v-9", "M9 15h6"],
         platform: ["M12 3l9 4.5-9 4.5-9-4.5z", "M3 12l9 4.5 9-4.5", "M3 16.5L12 21l9-4.5"],
         settings: ["M4 7h8", "M16 7h4", "M4 17h4", "M12 17h8", "M14 4v6", "M10 14v6"],
-        panel: ["M4 4h16v16H4z", "M14 4v16", "M8 9h2", "M8 13h2", "M8 17h2"]
+        panel: ["M4 4h16v16H4z", "M14 4v16", "M8 9h2", "M8 13h2", "M8 17h2"],
+        computer: ["M3 5h18v11H3z", "M8 20h8", "M12 16v4"],
+        server: ["M4 5h16v6H4z", "M4 13h16v6H4z", "M8 8h.1", "M8 16h.1"]
       };
 
       // src/client/markdown.ts
@@ -5453,6 +5455,42 @@
         if (creation.executedAt) return { label: "\u6267\u884C\u4E2D", tone: "success" };
         return { label: "\u5F85\u786E\u8BA4", tone: "warning" };
       }
+      var EMPTY_CHAT = {
+        phase: "idle",
+        messages: [],
+        hasMore: false,
+        running: false,
+        error: "",
+        sessionError: "",
+        loadingOlder: false,
+        retry: () => {
+        },
+        loadOlder: () => {
+        }
+      };
+      function artifactIsAvailable(artifactAvailable, creationId, path) {
+        if (typeof artifactAvailable === "function") return Boolean(artifactAvailable(creationId, path));
+        return true;
+      }
+      function resolveArtifactHref(artifactHref, creationId, path, download = false) {
+        if (typeof artifactHref === "function") {
+          const href = artifactHref(creationId, path, download);
+          return typeof href === "string" && href ? href : null;
+        }
+        return artifactUrl(creationId, path, download);
+      }
+      function artifactLinks(artifactHref, artifactAvailable, creationId, path) {
+        const available = artifactIsAvailable(artifactAvailable, creationId, path);
+        const previewHref = available ? resolveArtifactHref(artifactHref, creationId, path, false) : null;
+        const downloadHref = available ? resolveArtifactHref(artifactHref, creationId, path, true) : null;
+        return {
+          available,
+          previewHref,
+          downloadHref,
+          canPreview: available && previewHref !== null,
+          canDownload: available && downloadHref !== null
+        };
+      }
       function excerpt(text, max2 = 48) {
         const oneLine = text.replace(/\s+/g, " ").trim();
         return oneLine.length > max2 ? `${oneLine.slice(0, max2)}\u2026` : oneLine;
@@ -5815,7 +5853,7 @@
             }
           );
         }
-        function ArtifactImagePreview({ creationId, artifact }) {
+        function ArtifactImagePreview({ creationId, artifact, src }) {
           const [attempt, setAttempt] = useState15(0);
           const [loaded, setLoaded] = useState15(false);
           const [error62, setError] = useState15("");
@@ -5823,7 +5861,7 @@
             setAttempt(0);
             setLoaded(false);
             setError("");
-          }, [creationId, artifact.path]);
+          }, [creationId, artifact.path, src]);
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-artifactPreviewBody", children: [
             !loaded && !error62 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-artifactPreviewLoading", role: "status", children: [
               /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Spinner, { size: 15 }),
@@ -5846,7 +5884,7 @@
               "img",
               {
                 className: "cs-artifactPreviewImage",
-                src: artifactUrl(creationId, artifact.path),
+                src,
                 alt: artifact.name,
                 onLoad: () => setLoaded(true),
                 onError: () => {
@@ -5858,44 +5896,60 @@
             ) : null
           ] });
         }
-        function ArtifactTextPreview({ creationId, artifact }) {
+        function ArtifactTextPreview({ creationId, artifact, href, loadArtifactText }) {
           const [attempt, setAttempt] = useState15(0);
           const [state, setState] = useState15({ loading: true, error: "", text: "" });
+          const loaderRef = useRef15(loadArtifactText);
+          loaderRef.current = loadArtifactText;
           useEffect14(() => {
             let active = true;
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 15e3);
+            let controller = null;
+            let timer;
             setState({ loading: true, error: "", text: "" });
-            fetch(artifactUrl(creationId, artifact.path), {
-              method: "GET",
-              signal: controller.signal,
-              headers: { Accept: "text/plain" }
-            }).then(async (response) => {
-              const text = await response.text();
-              if (!response.ok) {
-                let message = "\u8BFB\u53D6\u6587\u4EF6\u9884\u89C8\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002";
-                try {
-                  const body = JSON.parse(text);
-                  if (body?.error?.message) message = body.error.message;
-                } catch {
+            (async () => {
+              try {
+                let text;
+                const loader = loaderRef.current;
+                if (typeof loader === "function") {
+                  const loaded = await loader(creationId, artifact.path);
+                  text = loaded == null ? "" : String(loaded);
+                } else {
+                  controller = new AbortController();
+                  timer = setTimeout(() => controller?.abort(), 15e3);
+                  const response = await fetch(href, {
+                    method: "GET",
+                    signal: controller.signal,
+                    headers: { Accept: "text/plain" }
+                  });
+                  text = await response.text();
+                  if (!response.ok) {
+                    let message = "\u8BFB\u53D6\u6587\u4EF6\u9884\u89C8\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002";
+                    try {
+                      const body = JSON.parse(text);
+                      if (body?.error?.message) message = body.error.message;
+                    } catch {
+                    }
+                    throw new Error(message);
+                  }
                 }
-                throw new Error(message);
+                if (active) setState({ loading: false, error: "", text });
+              } catch (failure2) {
+                if (!active) return;
+                setState({
+                  loading: false,
+                  error: failure2?.name === "AbortError" ? "\u8BFB\u53D6\u9884\u89C8\u8D85\u65F6\uFF0C\u8BF7\u91CD\u8BD5\u3002" : failure2?.message || "\u8BFB\u53D6\u6587\u4EF6\u9884\u89C8\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+                  text: ""
+                });
+              } finally {
+                if (timer) clearTimeout(timer);
               }
-              if (active) setState({ loading: false, error: "", text });
-            }).catch((failure2) => {
-              if (!active) return;
-              setState({
-                loading: false,
-                error: failure2?.name === "AbortError" ? "\u8BFB\u53D6\u9884\u89C8\u8D85\u65F6\uFF0C\u8BF7\u91CD\u8BD5\u3002" : failure2?.message || "\u8BFB\u53D6\u6587\u4EF6\u9884\u89C8\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002",
-                text: ""
-              });
-            }).finally(() => clearTimeout(timer));
+            })();
             return () => {
               active = false;
-              clearTimeout(timer);
-              controller.abort();
+              if (timer) clearTimeout(timer);
+              controller?.abort();
             };
-          }, [creationId, artifact.path, attempt]);
+          }, [creationId, artifact.path, href, attempt]);
           if (state.loading) {
             return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-artifactPreviewLoading", role: "status", children: [
               /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Spinner, { size: 15 }),
@@ -5919,8 +5973,9 @@
           }
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("pre", { className: "cs-artifactText", children: state.text });
         }
-        function ArtifactPreviewModal({ creation, artifact, onClose }) {
+        function ArtifactPreviewModal({ creation, artifact, onClose, artifactHref, artifactAvailable, loadArtifactText }) {
           const isImage = artifact.kind === "image";
+          const link = artifactLinks(artifactHref, artifactAvailable, creation.id, artifact.path);
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
             Modal,
             {
@@ -5929,19 +5984,28 @@
               wide: true,
               onClose,
               footer: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                link.canDownload ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                   ButtonLink,
                   {
                     className: "cs-artifactPreviewDownload",
                     icon: "download",
-                    href: artifactUrl(creation.id, artifact.path, true),
+                    href: link.downloadHref,
                     download: artifact.name,
+                    children: "\u4E0B\u8F7D\u6587\u4EF6"
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                  Button,
+                  {
+                    className: "cs-artifactPreviewDownload",
+                    icon: "download",
+                    disabled: true,
+                    title: "\u4EA4\u4ED8\u6587\u4EF6\u6682\u4E0D\u53EF\u7528",
                     children: "\u4E0B\u8F7D\u6587\u4EF6"
                   }
                 ),
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { variant: "primary", onClick: onClose, children: "\u5173\u95ED" })
               ] }),
-              children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactPreview", "aria-label": `${artifact.name} \u9884\u89C8`, children: isImage ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(ArtifactImagePreview, { creationId: creation.id, artifact }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(ArtifactTextPreview, { creationId: creation.id, artifact }) })
+              children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactPreview", "aria-label": `${artifact.name} \u9884\u89C8`, children: !link.available || !link.canPreview && !link.canDownload ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u8FD9\u4EFD\u4EA4\u4ED8\u6587\u4EF6\u6682\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u9884\u89C8\u6216\u4E0B\u8F7D\u3002" }) : !link.canPreview ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u8FD9\u4EFD\u4EA4\u4ED8\u6587\u4EF6\u6682\u4E0D\u652F\u6301\u9884\u89C8\uFF0C\u8BF7\u4E0B\u8F7D\u540E\u67E5\u770B\u3002" }) : isImage ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(ArtifactImagePreview, { creationId: creation.id, artifact, src: link.previewHref }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(ArtifactTextPreview, { creationId: creation.id, artifact, href: link.previewHref, loadArtifactText }) })
             }
           );
         }
@@ -6056,14 +6120,24 @@
             }
           );
         }
-        function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact, showTitle = true }) {
+        function ConversationTaskCard({ creation, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact, showTitle = true, stageForCreation, artifactHref, artifactAvailable }) {
           const [deliverablesOpen, setDeliverablesOpen] = useState15(false);
           const title = creation.brief?.title?.trim() || excerpt(creation.idea, 48) || "\u672A\u547D\u540D\u4EFB\u52A1";
-          const stage = stageOf(creation);
-          const images = (artifacts ?? []).filter((artifact) => artifact.kind === "image");
-          const files = (artifacts ?? []).filter((artifact) => artifact.kind !== "image");
+          const stage = (typeof stageForCreation === "function" ? stageForCreation : stageOf)(creation);
+          const artifactList = artifacts ?? [];
+          const linksByPath = /* @__PURE__ */ new Map();
+          for (const artifact of artifactList) {
+            linksByPath.set(artifact.path, artifactLinks(artifactHref, artifactAvailable, creation.id, artifact.path));
+          }
+          const images = artifactList.filter((artifact) => artifact.kind === "image");
+          const files = artifactList.filter((artifact) => artifact.kind !== "image");
           const listed = artifacts !== void 0;
           const discovered = listed && artifacts.some((artifact) => artifact.source === "discovered");
+          const anyUnavailable = artifactList.some((artifact) => {
+            const link = linksByPath.get(artifact.path);
+            if (!link.available || !link.canDownload) return true;
+            return artifact.kind !== "other" && !link.canPreview;
+          });
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Card, { as: "article", className: "cs-taskCard", "aria-label": `\u4EFB\u52A1\uFF1A${title}`, children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskTop", children: [
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskHeading", children: [
@@ -6108,67 +6182,100 @@
                 }
               ),
               deliverablesOpen ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-deliverablesBody", children: [
-                images.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactImages", "aria-label": "\u56FE\u7247\u4EA4\u4ED8\u6587\u4EF6", children: images.map((artifact) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("figure", { className: "cs-artifactImage", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                    "button",
-                    {
-                      type: "button",
-                      className: "cs-artifactThumb",
-                      onClick: () => onPreviewArtifact(creation.id, artifact.path),
-                      "aria-label": `\u9884\u89C8\u56FE\u7247 ${artifact.name}`,
-                      title: artifact.path,
-                      children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("img", { src: artifactUrl(creation.id, artifact.path), alt: "", loading: "lazy" })
-                    }
-                  ),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("figcaption", { className: "cs-artifactImageMeta", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactImageName", title: artifact.path, children: artifact.name }),
+                images.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactImages", "aria-label": "\u56FE\u7247\u4EA4\u4ED8\u6587\u4EF6", children: images.map((artifact) => {
+                  const link = linksByPath.get(artifact.path);
+                  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("figure", { className: "cs-artifactImage", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                      "a",
+                      "button",
                       {
-                        className: "cs-linkBtn cs-artifactDownload",
-                        href: artifactUrl(creation.id, artifact.path, true),
-                        download: artifact.name,
-                        "aria-label": `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
-                        title: `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
-                        children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "download", size: 15 })
+                        type: "button",
+                        className: "cs-artifactThumb",
+                        onClick: () => {
+                          if (link.canPreview) onPreviewArtifact(creation.id, artifact.path);
+                        },
+                        "aria-label": `\u9884\u89C8\u56FE\u7247 ${artifact.name}`,
+                        title: link.canPreview ? artifact.path : "\u4EA4\u4ED8\u6587\u4EF6\u6682\u4E0D\u53EF\u7528",
+                        disabled: !link.canPreview,
+                        children: link.canPreview ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("img", { src: link.previewHref, alt: "", loading: "lazy" }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "image", size: 20 })
                       }
-                    )
-                  ] })
-                ] }, artifact.path)) }) : null,
-                files.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { className: "cs-artifactFiles", "aria-label": "\u6587\u6863\u4EA4\u4ED8\u6587\u4EF6", children: files.map((artifact) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("li", { className: "cs-artifactFile", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactFileIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: artifact.kind === "markdown" ? "book" : "file", size: 17 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileText", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactFileName", title: artifact.path, children: artifact.name }),
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileMeta", children: [
-                      artifact.path,
-                      " \xB7 ",
-                      sizeLabel(artifact.bytes)
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("figcaption", { className: "cs-artifactImageMeta", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactImageName", title: artifact.path, children: artifact.name }),
+                      link.canDownload ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        "a",
+                        {
+                          className: "cs-linkBtn cs-artifactDownload",
+                          href: link.downloadHref,
+                          download: artifact.name,
+                          "aria-label": `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
+                          title: `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
+                          children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "download", size: 15 })
+                        }
+                      ) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        IconButton,
+                        {
+                          icon: "download",
+                          iconSize: 15,
+                          label: `\u4E0B\u8F7D\u56FE\u7247 ${artifact.name}`,
+                          title: "\u4EA4\u4ED8\u6587\u4EF6\u6682\u4E0D\u53EF\u7528",
+                          className: "cs-artifactAction",
+                          disabled: true
+                        }
+                      )
                     ] })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileActions", children: [
-                    artifact.kind !== "other" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                      IconButton,
-                      {
-                        icon: "eye",
-                        iconSize: 16,
-                        onClick: () => onPreviewArtifact(creation.id, artifact.path),
-                        label: `\u9884\u89C8 ${artifact.name}`,
-                        className: "cs-artifactAction"
-                      }
-                    ) : null,
-                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                      "a",
-                      {
-                        className: "cs-linkBtn cs-artifactDownload",
-                        href: artifactUrl(creation.id, artifact.path, true),
-                        download: artifact.name,
-                        "aria-label": `\u4E0B\u8F7D ${artifact.name}`,
-                        title: `\u4E0B\u8F7D ${artifact.name}`,
-                        children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "download", size: 15 })
-                      }
-                    )
-                  ] })
-                ] }, artifact.path)) }) : null,
+                  ] }, artifact.path);
+                }) }) : null,
+                files.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { className: "cs-artifactFiles", "aria-label": "\u6587\u6863\u4EA4\u4ED8\u6587\u4EF6", children: files.map((artifact) => {
+                  const link = linksByPath.get(artifact.path);
+                  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("li", { className: "cs-artifactFile", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactFileIcon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: artifact.kind === "markdown" ? "book" : "file", size: 17 }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileText", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-artifactFileName", title: artifact.path, children: artifact.name }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileMeta", children: [
+                        artifact.path,
+                        " \xB7 ",
+                        sizeLabel(artifact.bytes)
+                      ] })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-artifactFileActions", children: [
+                      artifact.kind !== "other" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        IconButton,
+                        {
+                          icon: "eye",
+                          iconSize: 16,
+                          onClick: () => {
+                            if (link.canPreview) onPreviewArtifact(creation.id, artifact.path);
+                          },
+                          label: `\u9884\u89C8 ${artifact.name}`,
+                          title: link.canPreview ? void 0 : "\u4EA4\u4ED8\u6587\u4EF6\u6682\u4E0D\u53EF\u7528",
+                          className: "cs-artifactAction",
+                          disabled: !link.canPreview
+                        }
+                      ) : null,
+                      link.canDownload ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        "a",
+                        {
+                          className: "cs-linkBtn cs-artifactDownload",
+                          href: link.downloadHref,
+                          download: artifact.name,
+                          "aria-label": `\u4E0B\u8F7D ${artifact.name}`,
+                          title: `\u4E0B\u8F7D ${artifact.name}`,
+                          children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "download", size: 15 })
+                        }
+                      ) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        IconButton,
+                        {
+                          icon: "download",
+                          iconSize: 15,
+                          label: `\u4E0B\u8F7D ${artifact.name}`,
+                          title: "\u4EA4\u4ED8\u6587\u4EF6\u6682\u4E0D\u53EF\u7528",
+                          className: "cs-artifactAction",
+                          disabled: true
+                        }
+                      )
+                    ] })
+                  ] }, artifact.path);
+                }) }) : null,
                 discovered ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                   "div",
                   {
@@ -6178,12 +6285,13 @@
                     title: "\u4ECE\u5BF9\u8BDD\u76EE\u5F55\u6574\u7406\u7684\u4EA4\u4ED8\u6587\u4EF6",
                     children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "info", size: 13 })
                   }
-                ) : null
+                ) : null,
+                anyUnavailable ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactEmpty", role: "status", children: "\u90E8\u5206\u4EA4\u4ED8\u6587\u4EF6\u6682\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u9884\u89C8\u6216\u4E0B\u8F7D\u3002" }) : null
               ] }) : null
             ] }) : creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactEmpty", children: "\u8FD9\u6B21\u4EFB\u52A1\u6CA1\u6709\u767B\u8BB0\u53EF\u9884\u89C8\u6216\u4E0B\u8F7D\u7684\u4EA4\u4ED8\u6587\u4EF6\u3002" }) : null : creation.completedAt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-artifactEmpty", children: "\u4EA4\u4ED8\u6587\u4EF6\u6E05\u5355\u6682\u65F6\u4E0D\u53EF\u7528\uFF1B\u53EF\u5728 DSH \u4E2D\u6253\u5F00\u539F\u59CB\u4F1A\u8BDD\u67E5\u770B\u3002" }) : null
           ] });
         }
-        function ConversationTaskPanel({ tasks, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact, showTitle = true }) {
+        function ConversationTaskPanel({ tasks, artifacts, onPreviewBrief, onReviewBrief, onPreviewArtifact, showTitle = true, stageForCreation, artifactHref, artifactAvailable }) {
           if (!tasks.length) return null;
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("section", { className: "cs-taskPanel", "aria-label": "\u5F53\u524D\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-taskList", children: tasks.map((creation) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
             ConversationTaskCard,
@@ -6193,12 +6301,15 @@
               onPreviewBrief,
               onReviewBrief,
               onPreviewArtifact,
-              showTitle
+              showTitle,
+              stageForCreation,
+              artifactHref,
+              artifactAvailable
             },
             creation.id
           )) }) });
         }
-        function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot }) {
+        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, stageForCreation, archiveBlocked }) {
           const roles = snapshot.roles;
           const skills = snapshot.skills ?? [];
           const creations = snapshot.creations;
@@ -6214,9 +6325,17 @@
           const pageTitle = activeConversation ? activeConversation.titleEdited ? activeConversation.title.trim() || activeBriefTitle || "\u65B0\u5BF9\u8BDD" : activeBriefTitle || conversationDisplayTitle(activeConversation.title) : "\u521B\u4F5C";
           const activeConversations = conversations.filter((item) => !item.archivedAt);
           const archivedConversations = conversations.filter((item) => Boolean(item.archivedAt));
-          const chat = useConversation(chatAccess, activeConversation?.sessionId ?? "");
-          const pendingQuestion = usePendingQuestion(dshClient, activeConversation?.sessionId ?? "");
-          const [idea, setIdea] = useState15("");
+          const resolveStage = typeof stageForCreation === "function" ? stageForCreation : stageOf;
+          const controlledDraft = Boolean(draftController && typeof draftController === "object" && typeof draftController.setText === "function");
+          const [internalIdea, setInternalIdea] = useState15("");
+          const idea = controlledDraft ? typeof draftController.text === "string" ? draftController.text : "" : internalIdea;
+          function setIdea(value) {
+            if (controlledDraft) {
+              draftController.setText(value);
+              return;
+            }
+            setInternalIdea(value);
+          }
           const [working, setWorking] = useState15(false);
           const [uploading, setUploading] = useState15(false);
           const [attachmentError, setAttachmentError] = useState15("");
@@ -6238,7 +6357,7 @@
           const taskList = activeCreation && (activeCreation.brief || activeCreation.executedAt) ? [activeCreation] : [];
           const tasks = taskList;
           const taskEntry = tasks[0] ?? null;
-          const taskEntryStage = taskEntry ? stageOf(taskEntry) : null;
+          const taskEntryStage = taskEntry ? resolveStage(taskEntry) : null;
           const taskEntryArtifactCount = taskEntry ? (artifactIndex[taskEntry.id] ?? []).length : 0;
           const taskKey = taskList.map((item) => `${item.id}:${item.updatedAt}:${item.completedAt ?? ""}:${(artifactIndex[item.id] ?? []).length}`).join("|");
           const briefPreviewCreation = briefPreviewId ? creations.find((item) => item.id === briefPreviewId) ?? null : null;
@@ -6255,14 +6374,14 @@
           useEffect14(() => {
             if (previousConversationIdRef.current === activeConversationId) return;
             previousConversationIdRef.current = activeConversationId;
-            setIdea("");
+            if (!controlledDraft) setIdea("");
             setAttachmentError("");
             setBotError("");
             setBriefReviewId(null);
             setBriefPreviewId(null);
             setArtifactPreview(null);
             setTaskDrawerOpen(false);
-          }, [activeConversationId]);
+          }, [activeConversationId, controlledDraft]);
           useEffect14(() => {
             if (!taskEntry) setTaskDrawerOpen(false);
           }, [taskEntry?.id]);
@@ -6276,11 +6395,13 @@
             }, 350);
             return () => clearTimeout(timer);
           }, [chat.phase, chat.messages.length, chat.running, activeConversation?.sessionId]);
-          const composerLocked = busy || working || uploading;
+          const baseLocked = busy || working || uploading;
+          const composerLocked = baseLocked || Boolean(composerDisabled);
           const canSend = Boolean(idea.trim()) && !composerLocked;
           const attachDisabled = composerLocked || draftAttachments.length >= MAX_CREATION_ATTACHMENTS;
-          const conversationLocked = Boolean(activeConversation?.sessionId);
+          const conversationLocked = Boolean(activeConversation?.sessionId) || Boolean(specLocked);
           function conversationActiveWork(conversation) {
+            if (typeof archiveBlocked === "function") return Boolean(archiveBlocked(conversation));
             const creation = creations.find((item) => item.conversationId === conversation.id);
             return Boolean(creation && (creation.brief || creation.executedAt) && !creation.completedAt);
           }
@@ -6296,12 +6417,12 @@
             setRenameValue("");
           }
           async function createConversation() {
-            if (composerLocked || conversationBusyId) return;
+            if (baseLocked || conversationBusyId) return;
             setConversationBusyId("new");
             try {
               const response = await runAction("conversation.create", {});
               if (!response) return;
-              setIdea("");
+              if (!controlledDraft) setIdea("");
               setAttachmentError("");
               setBotError("");
               closeConversationPanel();
@@ -6310,7 +6431,7 @@
             }
           }
           async function selectConversation(conversation) {
-            if (composerLocked || conversationBusyId) return;
+            if (baseLocked || conversationBusyId) return;
             if (conversation.id === activeConversationId) {
               closeConversationPanel();
               return;
@@ -6373,7 +6494,7 @@
             }
           }
           async function chooseBot(value) {
-            if (composerLocked || conversationLocked) return;
+            if (baseLocked || conversationLocked) return;
             setBotError("");
             const response = await runAction("conversation.bot.set", { botId: value || null });
             if (!response) return;
@@ -6467,6 +6588,7 @@
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h1", { className: "cs-createTitle", title: activeConversation ? `\u5F53\u524D\u5BF9\u8BDD\uFF1A${pageTitle}` : void 0, children: pageTitle })
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-createContext", "aria-label": "\u5F53\u524D Bot \u4E0A\u4E0B\u6587", children: [
+                  locationPicker ?? null,
                   /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("label", { className: "cs-botPicker", title: botSelectTitle, children: [
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-botPickerLabel", children: "Bot" }),
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
@@ -6478,7 +6600,7 @@
                         onChange: (event) => {
                           void chooseBot(event.target.value);
                         },
-                        disabled: composerLocked || conversationLocked,
+                        disabled: baseLocked || conversationLocked,
                         title: botSelectTitle,
                         children: [
                           /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: "", children: "\u9009\u62E9 Bot" }),
@@ -6496,7 +6618,7 @@
                           conversation: activeConversation,
                           role: activeRole,
                           runAction,
-                          busy: composerLocked
+                          busy: baseLocked || Boolean(specLocked)
                         }
                       )
                     ] }),
@@ -6513,7 +6635,8 @@
                         ] }, skill.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-composerSkillEmpty", children: "\u672A\u7ED1\u5B9A Skill" }) })
                       ] })
                     ] })
-                  ] }) : null
+                  ] }) : null,
+                  extraContext ?? null
                 ] })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-createTopActions", children: [
@@ -6529,7 +6652,7 @@
                     },
                     loading: conversationBusyId === "new",
                     loadingLabel: "\u6B63\u5728\u5F00\u542F\u2026",
-                    disabled: composerLocked || Boolean(conversationBusyId),
+                    disabled: baseLocked || Boolean(conversationBusyId),
                     title: "\u5728\u5E72\u51C0\u7684\u4E0A\u4E0B\u6587\u4E2D\u5F00\u59CB\u65B0\u7684\u5BF9\u8BDD",
                     children: "\u65B0\u5BF9\u8BDD"
                   }
@@ -6566,7 +6689,7 @@
                     children: "\u5BF9\u8BDD"
                   }
                 ),
-                activeConversation?.sessionId ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                activeConversation?.sessionId && typeof onOpenSession === "function" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                   IconButton,
                   {
                     icon: "external",
@@ -6647,6 +6770,7 @@
                   "aria-label": "\u7ED9 Bot \u7684\u6D88\u606F\u8F93\u5165",
                   children: [
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { className: "cs-srOnly", htmlFor: "cs-creation-idea", children: "\u7ED9 Bot \u7684\u6D88\u606F" }),
+                    composerNotices ?? null,
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                       TextArea,
                       {
@@ -6730,6 +6854,7 @@
                         )
                       ] }),
                       /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerActions", children: [
+                        extraComposerActions ?? null,
                         idea.trim() || draftAttachments.length || botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                           Button,
                           {
@@ -6764,16 +6889,22 @@
                 }
               )
             ] }) }),
-            taskDrawerOpen && taskEntry ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Drawer, { title: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", onClose: () => setTaskDrawerOpen(false), children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-              ConversationTaskPanel,
-              {
-                tasks,
-                artifacts: artifactIndex,
-                onPreviewBrief: setBriefPreviewId,
-                onReviewBrief: openBriefReview,
-                onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath })
-              }
-            ) }) : null,
+            taskDrawerOpen && taskEntry ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Drawer, { title: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", onClose: () => setTaskDrawerOpen(false), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                ConversationTaskPanel,
+                {
+                  tasks,
+                  artifacts: artifactIndex,
+                  onPreviewBrief: setBriefPreviewId,
+                  onReviewBrief: openBriefReview,
+                  onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath }),
+                  stageForCreation: resolveStage,
+                  artifactHref,
+                  artifactAvailable
+                }
+              ),
+              taskExtras ?? null
+            ] }) : null,
             conversationDrawer ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
               Drawer,
               {
@@ -6815,7 +6946,7 @@
                           void createConversation();
                         },
                         loading: conversationBusyId === "new",
-                        disabled: composerLocked || Boolean(conversationBusyId),
+                        disabled: baseLocked || Boolean(conversationBusyId),
                         children: "\u65B0\u5BF9\u8BDD"
                       }
                     )
@@ -6826,7 +6957,8 @@
                     const activeWork = conversationActiveWork(conversation);
                     const botName = conversation.botId ? roles.find((role) => role.id === conversation.botId)?.name ?? "\u5DF2\u5220\u9664\u7684 Bot" : "\u5C1A\u672A\u9009\u62E9 Bot";
                     const busyConversation = Boolean(conversationBusyId);
-                    const archiveTitle = activeWork ? "\u8FD9\u6BB5\u5BF9\u8BDD\u8FD8\u6709\u5F85\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u6216\u8FDB\u884C\u4E2D\u7684\u521B\u4F5C\uFF0C\u5904\u7406\u540E\u518D\u5F52\u6863\u3002" : isCurrent && chat.running ? "\u5F53\u524D\u5BF9\u8BDD\u4ECD\u5728\u56DE\u590D\uFF0C\u8BF7\u7A0D\u540E\u5F52\u6863\u3002" : "\u5F52\u6863\u540E\u53EF\u5728\u300C\u5DF2\u5F52\u6863\u300D\u4E2D\u6062\u590D\u3002";
+                    const archiveDisabled = typeof archiveBlocked === "function" ? Boolean(archiveBlocked(conversation)) : activeWork || isCurrent && Boolean(chat.running);
+                    const archiveTitle = archiveDisabled ? activeWork ? "\u8FD9\u6BB5\u5BF9\u8BDD\u8FD8\u6709\u5F85\u786E\u8BA4\u7684\u4EFB\u52A1\u4E66\u6216\u8FDB\u884C\u4E2D\u7684\u521B\u4F5C\uFF0C\u5904\u7406\u540E\u518D\u5F52\u6863\u3002" : "\u5F53\u524D\u5BF9\u8BDD\u4ECD\u5728\u56DE\u590D\uFF0C\u8BF7\u7A0D\u540E\u5F52\u6863\u3002" : "\u5F52\u6863\u540E\u53EF\u5728\u300C\u5DF2\u5F52\u6863\u300D\u4E2D\u6062\u590D\u3002";
                     return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("li", { className: `cs-conversationRow${isCurrent ? " cs-conversationRow--current" : ""}`, children: renamingConversationId === conversation.id ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
                       "form",
                       {
@@ -6937,7 +7069,7 @@
                             onClick: () => {
                               void archiveConversation(conversation);
                             },
-                            disabled: busyConversation || activeWork || isCurrent && chat.running
+                            disabled: busyConversation || archiveDisabled
                           }
                         )
                       ] })
@@ -6999,13 +7131,36 @@
               {
                 creation: artifactPreviewCreation,
                 artifact: artifactPreviewItem,
-                onClose: () => setArtifactPreview(null)
+                onClose: () => setArtifactPreview(null),
+                artifactHref,
+                artifactAvailable,
+                loadArtifactText
               }
             ) : null,
             pendingQuestion ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(BotQuestionDialog, { pending: pendingQuestion, botName: activeName }, pendingQuestion.key) : null
           ] });
         }
-        return { CreatePage };
+        function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot, locationPicker, draftController }) {
+          const conversations = snapshot.conversations ?? [];
+          const activeConversation = conversations.find((item) => item.id === snapshot.activeConversationId && !item.archivedAt) ?? null;
+          const chat = useConversation(chatAccess, activeConversation?.sessionId ?? "");
+          const pendingQuestion = usePendingQuestion(dshClient, activeConversation?.sessionId ?? "");
+          return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            CreateWorkspace,
+            {
+              snapshot,
+              runAction,
+              chat,
+              busy,
+              refreshSnapshot,
+              onOpenSession,
+              pendingQuestion,
+              locationPicker,
+              draftController
+            }
+          );
+        }
+        return { CreatePage, CreateWorkspace };
       }
 
       // src/client/skill-diff.ts
@@ -11389,7 +11544,2399 @@
         .cs-shell .cs-skillDiffFile { flex: 0 0 auto; width: auto; max-width: 210px; }
         .cs-shell .cs-skillDiffState { display: inline; }
       }
+      /* v0.26 \u2014 compact work-location picker (DSH-style) */
+      .cs-shell .cs-workLocation { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+      .cs-shell .cs-workLocationTrigger { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-height: 28px; padding: 0 6px; border-color: transparent; border-radius: 7px; background: transparent; color: var(--cs-text); font-size: 13px; font-weight: 600; }
+      .cs-shell .cs-workLocationTrigger:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
+      .cs-shell .cs-workLocationTrigger:disabled { opacity: .6; }
+      .cs-shell .cs-workLocationTrigger > svg { color: var(--cs-muted); }
+      .cs-shell .cs-workLocationTriggerText { display: inline-flex; align-items: baseline; min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-workLocationTriggerHost { min-width: 0; overflow: hidden; color: var(--cs-muted); font-weight: 500; text-overflow: ellipsis; }
+      .cs-shell .cs-workLocationChevron { display: inline-flex; flex: 0 0 auto; align-items: center; color: var(--cs-muted); }
+      .cs-shell .cs-workLocationDot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--cs-idle); }
+      .cs-shell .cs-workLocationDot--ready { background: var(--cs-success); }
+      .cs-shell .cs-workLocationDot--connecting { background: var(--cs-warn); }
+      .cs-shell .cs-workLocationDot--needs-update { background: var(--cs-warn); }
+      .cs-shell .cs-workLocationDot--auth-required, .cs-shell .cs-workLocationDot--incompatible, .cs-shell .cs-workLocationDot--error { background: var(--cs-error); }
+      .cs-shell .cs-workLocationMenu { position: absolute; top: calc(100% + 8px); left: 0; z-index: 80; display: flex; flex-direction: column; width: min(328px, calc(100vw - 48px)); padding: 8px; border: 1px solid var(--cs-border); border-radius: 14px; background: var(--cs-overlay); box-shadow: var(--cs-shadow-soft); color: var(--cs-text); }
+      .cs-shell .cs-workLocationMenuHead { padding: 4px 8px 7px; color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
+      .cs-shell .cs-workLocationMenu .cs-workLocationOption { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 40px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--cs-text); font-size: 13px; font-weight: 500; line-height: 1.35; text-align: left; }
+      .cs-shell .cs-workLocationMenu .cs-workLocationOption:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); }
+      .cs-shell .cs-workLocationMenu .cs-workLocationOption > svg { flex: 0 0 auto; color: var(--cs-muted); }
+      .cs-shell .cs-workLocationOption--current { background: var(--cs-brand-soft); }
+      .cs-shell .cs-workLocationOptionText { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+      .cs-shell .cs-workLocationOptionTitle { color: var(--cs-text); font-size: 13px; font-weight: 600; }
+      .cs-shell .cs-workLocationOptionMeta { overflow: hidden; color: var(--cs-muted); font-size: 11px; font-weight: 400; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-workLocationCheck { display: inline-flex; flex: 0 0 auto; align-items: center; margin-left: auto; color: var(--cs-brand); }
+      .cs-shell .cs-workLocationHosts { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px 16px; padding: 3px 0 3px 10px; border-left: 1px solid var(--cs-border); }
+      .cs-shell .cs-workLocationMenu .cs-workLocationHost { display: flex; align-items: center; justify-content: flex-start; gap: 7px; width: 100%; min-height: 38px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-text); font-size: 12.5px; font-weight: 500; line-height: 1.35; text-align: left; }
+      .cs-shell .cs-workLocationMenu .cs-workLocationHost:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); }
+      .cs-shell .cs-workLocationMenu .cs-workLocationHost > svg { flex: 0 0 auto; color: var(--cs-muted); }
+      .cs-shell .cs-workLocationHost--current { background: var(--cs-brand-soft); }
+      .cs-shell .cs-workLocationHostText { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 0; }
+      .cs-shell .cs-workLocationHostName { overflow: hidden; color: var(--cs-text); font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-workLocationHostMeta { overflow: hidden; color: var(--cs-muted); font-size: 11px; font-weight: 400; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-workLocationEmpty { padding: 8px 6px; color: var(--cs-muted); font-size: 12px; line-height: 1.6; }
+      .cs-shell .cs-workLocationFoot { display: flex; justify-content: flex-start; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cs-border); }
+      .cs-shell .cs-workLocationMenu .cs-workLocationManage { justify-content: flex-start; width: 100%; min-height: 34px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--cs-muted); font-size: 12.5px; font-weight: 500; }
+      .cs-shell .cs-workLocationMenu .cs-workLocationManage:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)); color: var(--cs-text); }
+      .cs-shell .cs-workLocationHint { padding: 6px 8px 2px; color: var(--cs-muted); font-size: 11px; line-height: 1.55; }
+      @media (max-width: 680px) {
+        .cs-shell .cs-workLocationMenu { width: min(320px, calc(100vw - 32px)); }
+        .cs-shell .cs-workLocationTriggerText { max-width: 160px; }
+      }
+      /* v0.26 \u2014 shared remote creation adapter slots */
+      .cs-shell .cs-workLocationGroup { align-items: center; }
+      .cs-shell .cs-composerNotices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+      .cs-shell .cs-composerNotices .cs-inlineError, .cs-shell .cs-composerNotices .cs-inlineNotice { margin: 0; }
+      .cs-shell .cs-composerNotices .cs-inlineNotice { flex-wrap: wrap; }
+      .cs-shell .cs-remoteComposerActions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+      .cs-shell .cs-remoteTaskExtras { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
+      .cs-shell .cs-createContext .cs-remotePresetSelect { width: auto; min-width: 0; max-width: 190px; height: 28px; min-height: 28px; padding: 3px 22px 3px 4px; border-color: transparent; border-radius: 7px; background-color: transparent; color: var(--cs-text); font-size: 13px; font-weight: 600; box-shadow: none; }
+      .cs-shell .cs-createContext .cs-remotePresetSelect:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }
+      .cs-shell .cs-createContext .cs-remotePresetSelect:focus-visible { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+      .cs-shell .cs-createContext .cs-remotePresetSelect:disabled { opacity: .65; }
+      .cs-shell .cs-approvalPre { max-height: 50vh; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface2); color: var(--cs-text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
       `;
+
+      // src/client/remote/config-page.tsx
+      var import_jsx_runtime13 = require("react/jsx-runtime");
+      var PHASE_LABELS = {
+        unconfigured: "\u672A\u914D\u7F6E",
+        disconnected: "\u672A\u8FDE\u63A5",
+        connecting: "\u8FDE\u63A5\u4E2D",
+        ready: "\u5DF2\u5C31\u7EEA",
+        "needs-update": "\u7248\u672C\u5F85\u66F4\u65B0",
+        "auth-required": "\u9700\u8981\u91CD\u65B0\u6388\u6743",
+        incompatible: "\u7248\u672C\u4E0D\u517C\u5BB9",
+        error: "\u8FDE\u63A5\u9519\u8BEF"
+      };
+      var PHASE_TONES = {
+        unconfigured: "neutral",
+        disconnected: "neutral",
+        connecting: "info",
+        ready: "success",
+        "needs-update": "warning",
+        "auth-required": "warning",
+        incompatible: "danger",
+        error: "danger"
+      };
+      function messageOf(error62, fallback) {
+        return error62 instanceof Error && error62.message ? error62.message : fallback;
+      }
+      function newHostId() {
+        const uuid3 = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        return `remote-${uuid3}`;
+      }
+      function hostSummary(host) {
+        if (host.mode === "managed") {
+          const parts = [];
+          if (host.sshAlias) parts.push(`SSH \u522B\u540D ${host.sshAlias}`);
+          if (host.sshHost) parts.push(`${host.sshUser ? `${host.sshUser}@` : ""}${host.sshHost}${host.sshPort ? `:${host.sshPort}` : ""}`);
+          if (host.sshIdentityFile) parts.push(`\u8EAB\u4EFD\u6587\u4EF6 ${host.sshIdentityFile}`);
+          return parts.join(" \xB7 ") || "\u672A\u914D\u7F6E SSH \u5730\u5740";
+        }
+        return host.url || "\u672A\u586B\u5199\u53D7\u4FE1\u670D\u52A1\u5730\u5740";
+      }
+      function sshEntrySummary(entry) {
+        const address = entry.hostName || entry.alias;
+        return `${entry.user ? `${entry.user}@` : ""}${address}${entry.port ? `:${entry.port}` : ""}`;
+      }
+      function createRemoteConfigPage(React31, core) {
+        const { useEffect: useEffect14, useRef: useRef15, useState: useState15, useSyncExternalStore: useSyncExternalStore2 } = React31;
+        const {
+          Badge,
+          Button,
+          Card,
+          ConfirmDialog,
+          EmptyState,
+          ErrorBoundary,
+          Field,
+          FieldGroup,
+          FormGrid,
+          InlineError,
+          InlineLoading,
+          Modal,
+          Notice,
+          PageHeading,
+          SectionHeader,
+          SegmentedControl,
+          Select,
+          TextInput
+        } = core;
+        function RemoteConfigInner({ store, active = true, onUseForCreation }) {
+          useSyncExternalStore2(store.subscribe, store.version, store.version);
+          const isActive = active !== false;
+          const view = store.view;
+          const hostsView = store.hosts;
+          const sshConfig = store.sshConfig;
+          const phase = view.phase || "unconfigured";
+          const currentHost = view.host;
+          const currentHostId = currentHost?.id || "";
+          const ready = phase === "ready";
+          const isManaged = currentHost?.mode === "managed";
+          const [initError, setInitError] = useState15("");
+          const [sshError, setSshError] = useState15("");
+          const [sshBusy, setSshBusy] = useState15(false);
+          const [savingAlias, setSavingAlias] = useState15("");
+          const [actionError, setActionError] = useState15("");
+          const [actionNotice, setActionNotice] = useState15("");
+          const [busy, setBusy] = useState15("");
+          const busyRef = useRef15(false);
+          const [confirm, setConfirm] = useState15(null);
+          const [confirmBusy, setConfirmBusy] = useState15(false);
+          const [confirmError, setConfirmError] = useState15("");
+          const confirmBusyRef = useRef15(false);
+          const [addOpen, setAddOpen] = useState15(false);
+          const [addMode, setAddMode] = useState15("managed");
+          const [addForm, setAddForm] = useState15({ name: "", host: "", user: "", port: "22", identityFile: "", url: "", token: "" });
+          const [formError, setFormError] = useState15("");
+          const [addBusy, setAddBusy] = useState15(false);
+          const [sourceOpen, setSourceOpen] = useState15(false);
+          const [sources, setSources] = useState15(null);
+          const [sourceChoice, setSourceChoice] = useState15("");
+          const [sourceLoading, setSourceLoading] = useState15(false);
+          const [sourceError, setSourceError] = useState15("");
+          const [snapshot, setSnapshot] = useState15(null);
+          const [snapshotBusy, setSnapshotBusy] = useState15(false);
+          const [snapshotError, setSnapshotError] = useState15("");
+          const [snapshotKey, setSnapshotKey] = useState15(0);
+          const [deploymentPending, setDeploymentPending] = useState15("");
+          const [deployNotice, setDeployNotice] = useState15("");
+          const savedHosts = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
+          const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
+          const discovered = sshConfig?.hosts ?? [];
+          const hostsLoading = hostsView === null && !initError;
+          const anyBusy = busy !== "" || confirmBusy || addBusy;
+          const roles = snapshot?.data?.roles ?? [];
+          const conversationCount = snapshot?.data?.conversations?.length ?? 0;
+          const creationCount = snapshot?.data?.creations?.length ?? 0;
+          const selectedSource = (sources || []).find((source) => source.id === sourceChoice);
+          const phaseLabel = PHASE_LABELS[phase] || phase;
+          const phaseTone = PHASE_TONES[phase] || "neutral";
+          const activeWorkLabel = view.capabilities ? view.capabilities.activeWork === true ? "\u6709" : view.capabilities.activeWork === false ? "\u65E0" : "\u672A\u77E5" : "";
+          useEffect14(() => {
+            if (!isActive) return;
+            let cancelled = false;
+            setInitError("");
+            store.init().catch((error62) => {
+              if (!cancelled) setInitError(messageOf(error62, "\u8BFB\u53D6\u8FDC\u7AEF\u4E3B\u673A\u72B6\u6001\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+            });
+            store.loadSshConfig().catch((error62) => {
+              if (!cancelled) setSshError(messageOf(error62, "\u8BFB\u53D6\u672C\u673A SSH \u914D\u7F6E\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+            });
+            return () => {
+              cancelled = true;
+            };
+          }, [store, isActive]);
+          useEffect14(() => {
+            if (!isActive || !ready || !currentHostId) {
+              setSnapshot(null);
+              setSnapshotError("");
+              setSnapshotBusy(false);
+              return;
+            }
+            let cancelled = false;
+            setSnapshotBusy(true);
+            setSnapshotError("");
+            store.snapshot().then((next) => {
+              if (!cancelled) setSnapshot(next);
+            }).catch((error62) => {
+              if (!cancelled) setSnapshotError(messageOf(error62, "\u8BFB\u53D6\u8FDC\u7AEF Bot \u5217\u8868\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+            }).finally(() => {
+              if (!cancelled) setSnapshotBusy(false);
+            });
+            return () => {
+              cancelled = true;
+            };
+          }, [store, isActive, ready, currentHostId, snapshotKey]);
+          useEffect14(() => {
+            setDeploymentPending("");
+            setDeployNotice("");
+          }, [currentHostId]);
+          useEffect14(() => {
+            if (deploymentPending && snapshot?.deployments?.[deploymentPending]) {
+              setDeploymentPending("");
+              setDeployNotice("\u90E8\u7F72\u5DF2\u751F\u6548\uFF0C\u8FDC\u7AEF Bot \u5217\u8868\u5DF2\u5237\u65B0\u3002");
+            }
+          }, [snapshot, deploymentPending]);
+          async function run(key, task) {
+            if (busyRef.current) return false;
+            busyRef.current = true;
+            setBusy(key);
+            setActionError("");
+            try {
+              await task();
+              return true;
+            } catch (error62) {
+              setActionError(messageOf(error62, "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+              return false;
+            } finally {
+              busyRef.current = false;
+              setBusy("");
+            }
+          }
+          async function retryInit() {
+            setInitError("");
+            try {
+              await store.init();
+            } catch (error62) {
+              setInitError(messageOf(error62, "\u8BFB\u53D6\u8FDC\u7AEF\u4E3B\u673A\u72B6\u6001\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+            }
+          }
+          async function reloadSsh(force = true) {
+            if (sshBusy) return;
+            setSshBusy(true);
+            setSshError("");
+            try {
+              await store.loadSshConfig(force);
+            } catch (error62) {
+              setSshError(messageOf(error62, "\u8BFB\u53D6\u672C\u673A SSH \u914D\u7F6E\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+            } finally {
+              setSshBusy(false);
+            }
+          }
+          async function refreshAll() {
+            await run("refresh", async () => {
+              setActionNotice("");
+              await store.refresh();
+              if (store.view.phase === "ready") setSnapshotKey((key) => key + 1);
+            });
+          }
+          async function connectHost() {
+            await run("connect", async () => {
+              setActionNotice("");
+              await store.connect();
+            });
+          }
+          async function disconnectHost() {
+            await run("disconnect", async () => {
+              setActionNotice("");
+              await store.disconnect();
+            });
+          }
+          function openAdd() {
+            setAddMode("managed");
+            setAddForm({ name: "", host: "", user: "", port: "22", identityFile: "", url: "", token: "" });
+            setFormError("");
+            setAddOpen(true);
+          }
+          function closeAdd() {
+            if (!addBusy) setAddOpen(false);
+          }
+          async function saveAddedHost(config2, token) {
+            setFormError("");
+            setAddBusy(true);
+            try {
+              await store.saveHost(config2, token);
+              setAddOpen(false);
+              setAddForm({ name: "", host: "", user: "", port: "22", identityFile: "", url: "", token: "" });
+              setActionNotice(`\u5DF2\u4FDD\u5B58\u4E3B\u673A\u300C${config2.name}\u300D\uFF0C\u5E76\u8BBE\u4E3A\u5F53\u524D\u4E3B\u673A\u3002`);
+            } catch (error62) {
+              setFormError(messageOf(error62, "\u4FDD\u5B58\u4E3B\u673A\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8F93\u5165\u540E\u91CD\u8BD5\u3002"));
+            } finally {
+              setAddBusy(false);
+            }
+          }
+          async function submitAdd() {
+            if (addBusy) return;
+            const name = addForm.name.trim();
+            if (!name) {
+              setFormError("\u8BF7\u586B\u5199\u663E\u793A\u540D\u79F0\u3002");
+              return;
+            }
+            if (addMode === "managed") {
+              const host = addForm.host.trim();
+              if (!host) {
+                setFormError("\u8BF7\u586B\u5199\u4E3B\u673A\u5730\u5740\u3002");
+                return;
+              }
+              const rawPort = addForm.port.trim() || "22";
+              const port = Number(rawPort);
+              if (!/^\d+$/.test(rawPort) || !Number.isInteger(port) || port < 1 || port > 65535) {
+                setFormError("\u7AEF\u53E3\u9700\u4E3A 1\u201365535 \u4E4B\u95F4\u7684\u6574\u6570\u3002");
+                return;
+              }
+              const user = addForm.user.trim();
+              const identityFile = addForm.identityFile.trim();
+              const config2 = {
+                id: newHostId(),
+                name,
+                mode: "managed",
+                sshHost: host,
+                sshPort: port,
+                ...user ? { sshUser: user } : {},
+                ...identityFile ? { sshIdentityFile: identityFile } : {}
+              };
+              await saveAddedHost(config2);
+              return;
+            }
+            const url2 = addForm.url.trim();
+            if (!url2) {
+              setFormError("\u8BF7\u586B\u5199\u53D7\u4FE1\u670D\u52A1\u5730\u5740\u3002");
+              return;
+            }
+            let valid = false;
+            try {
+              const parsed = new URL(url2);
+              valid = parsed.protocol === "http:" || parsed.protocol === "https:";
+            } catch {
+              valid = false;
+            }
+            if (!valid) {
+              setFormError("\u8BF7\u8F93\u5165\u4EE5 http:// \u6216 https:// \u5F00\u5934\u7684\u53D7\u4FE1\u670D\u52A1\u5730\u5740\u3002");
+              return;
+            }
+            await saveAddedHost({ id: newHostId(), name, mode: "external", url: url2 }, addForm.token ? addForm.token : void 0);
+          }
+          async function addDiscovered(entry) {
+            const host = {
+              id: newHostId(),
+              name: entry.alias,
+              mode: "managed",
+              sshAlias: entry.alias,
+              ...entry.hostName ? { sshHost: entry.hostName } : {},
+              ...entry.user ? { sshUser: entry.user } : {},
+              ...entry.port ? { sshPort: entry.port } : {}
+            };
+            if (savedHosts.length > 0) {
+              setConfirm({ type: "addDiscovered", host });
+              return;
+            }
+            if (savingAlias) return;
+            setSavingAlias(entry.alias);
+            setSshError("");
+            try {
+              await store.saveHost(host);
+              setActionNotice(`\u5DF2\u6DFB\u52A0\u5E76\u5207\u6362\u5230\u300C${entry.alias}\u300D\u3002`);
+            } catch (error62) {
+              setSshError(messageOf(error62, "\u4FDD\u5B58\u4E3B\u673A\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+            } finally {
+              setSavingAlias("");
+            }
+          }
+          async function loadSources() {
+            setSourceLoading(true);
+            setSourceError("");
+            try {
+              const list = await store.loadSources();
+              setSources(Array.isArray(list) ? list : []);
+            } catch (error62) {
+              setSources(null);
+              setSourceError(messageOf(error62, "\u672C\u673A Bot \u6A21\u677F\u8BFB\u53D6\u5931\u8D25\uFF1B\u4E0D\u5F71\u54CD\u4E3B\u673A\u914D\u7F6E\u4E0E\u8FDC\u7AEF\u521B\u4F5C\u3002"));
+            } finally {
+              setSourceLoading(false);
+            }
+          }
+          function openSource() {
+            setSourceOpen(true);
+            setSourceChoice("");
+            setSourceError("");
+            setSources(null);
+            void loadSources();
+          }
+          function closeSource() {
+            if (!confirmBusy) setSourceOpen(false);
+          }
+          function confirmTitle() {
+            if (!confirm) return "";
+            if (confirm.type === "activate") return `\u5207\u6362\u5230\u300C${confirm.name}\u300D\uFF1F`;
+            if (confirm.type === "remove") return `\u79FB\u9664\u300C${confirm.name}\u300D\uFF1F`;
+            if (confirm.type === "addDiscovered") return `\u6DFB\u52A0\u300C${confirm.host.name}\u300D\u5E76\u5207\u6362\uFF1F`;
+            if (confirm.type === "prepareConnect") return "\u51C6\u5907\u73AF\u5883\u5E76\u8FDE\u63A5\uFF1F";
+            if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return "\u68C0\u67E5\u5E76\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6\uFF1F";
+            if (confirm.type === "deploy") return "\u90E8\u7F72\u9009\u5B9A\u6A21\u677F\u5230\u8FDC\u7AEF\uFF1F";
+            return "";
+          }
+          function confirmMessage() {
+            if (!confirm) return "";
+            let message = "";
+            if (confirm.type === "activate") message = "\u540C\u4E00\u65F6\u95F4\u53EA\u4F7F\u7528\u4E00\u53F0\u8FDC\u7AEF\u4E3B\u673A\u3002\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u8FC1\u79FB\u6570\u636E\uFF1B\u65B0\u4E3B\u673A\u4E0D\u4F1A\u81EA\u52A8\u8FDE\u63A5\u3002";
+            else if (confirm.type === "remove") message = `\u53EA\u5220\u9664\u96D5\u9F99\u9601\u672C\u673A\u4FDD\u5B58\u7684\u4E3B\u673A\u914D\u7F6E\uFF0C\u4E0D\u4F1A\u5220\u9664\u8FDC\u7AEF\u6587\u4EF6\u3001\u4EFB\u52A1\u6216\u6570\u636E\u3002${confirm.active ? "\u8FD9\u662F\u5F53\u524D\u4E3B\u673A\uFF0C\u79FB\u9664\u540E\u4F1A\u65AD\u5F00\u672C\u5730\u89C2\u5BDF\u3002" : ""}`;
+            else if (confirm.type === "addDiscovered") message = "\u5C06\u4FDD\u5B58\u5230\u96D5\u9F99\u9601\u81EA\u5DF1\u7684\u914D\u7F6E\u5E76\u8BBE\u4E3A\u5F53\u524D\u4E3B\u673A\uFF1B\u4F7F\u7528\u7CFB\u7EDF SSH\uFF0C\u4E25\u683C\u6821\u9A8C\u4E3B\u673A\u5BC6\u94A5\uFF0C\u4E0D\u4FDD\u5B58\u5BC6\u7801\u3002\u540C\u4E00\u65F6\u95F4\u53EA\u4F7F\u7528\u4E00\u53F0\u8FDC\u7AEF\u4E3B\u673A\uFF0C\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u8FC1\u79FB\u6570\u636E\u3002";
+            else if (confirm.type === "prepareConnect") message = "\u5C06\u5728\u8FDC\u7AEF\u4E13\u7528\u76EE\u5F55\u51C6\u5907 Node\u3001DSH \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6\uFF0C\u7136\u540E\u542F\u52A8\u4E13\u7528\u670D\u52A1\u5E76\u8FDE\u63A5\u3002\u4E0D\u4F1A\u8986\u76D6\u7CFB\u7EDF Node\uFF0C\u4E5F\u4E0D\u4F1A\u542F\u52A8\u6A21\u578B\u4EFB\u52A1\uFF1B\u8FD9\u662F\u663E\u5F0F\u64CD\u4F5C\uFF0C\u4EC5\u8FDE\u63A5\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u3002";
+            else if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") message = `\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u4EFB\u52A1\u65F6\uFF0C\u66F4\u65B0\u4F1A\u5EF6\u671F\uFF0C\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\uFF1B\u66F4\u65B0\u5B8C\u6210\u4F1A\u65AD\u5F00\u5F53\u524D\u89C2\u5BDF\u3002${confirm.type === "upgradeConnect" ? "\u66F4\u65B0\u6210\u529F\u540E\u4F1A\u91CD\u65B0\u8FDE\u63A5\u5E76\u9884\u68C0\u3002" : ""}`;
+            else if (confirm.type === "deploy") message = `\u5C06\u90E8\u7F72\u672C\u673A Bot\u300C${confirm.name || confirm.roleId}\u300D\u53CA\u5176\u7ED1\u5B9A\u7684 stable Skill \u4E3A\u8FDC\u7AEF\u72EC\u7ACB\u526F\u672C\uFF1B\u51B2\u7A81\u7531\u8FDC\u7AEF\u62D2\u7EDD\uFF0C\u4E0D\u81EA\u52A8\u8986\u76D6\uFF0C\u4E5F\u4E0D\u4F1A\u540C\u6B65\u5DF2\u6709\u4F1A\u8BDD\u3002`;
+            return confirmError ? `${message} ${confirmError}` : message;
+          }
+          function confirmLabel() {
+            if (!confirm) return "\u786E\u8BA4";
+            if (confirm.type === "activate") return "\u5207\u6362\u4E3B\u673A";
+            if (confirm.type === "remove") return "\u79FB\u9664\u4E3B\u673A";
+            if (confirm.type === "addDiscovered") return "\u6DFB\u52A0\u5E76\u5207\u6362";
+            if (confirm.type === "prepareConnect") return "\u51C6\u5907\u5E76\u8FDE\u63A5";
+            if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return "\u786E\u8BA4\u66F4\u65B0";
+            if (confirm.type === "deploy") return "\u786E\u8BA4\u90E8\u7F72";
+            return "\u786E\u8BA4";
+          }
+          async function handleConfirm() {
+            if (!confirm || confirmBusyRef.current) return;
+            confirmBusyRef.current = true;
+            setConfirmBusy(true);
+            setConfirmError("");
+            const current = confirm;
+            try {
+              if (current.type === "activate") {
+                await store.activateHost(current.id);
+                setConfirm(null);
+                setActionNotice("\u5DF2\u5207\u6362\u5F53\u524D\u4E3B\u673A\uFF1B\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\u5DF2\u65AD\u5F00\uFF0C\u8FDC\u7AEF\u4EFB\u52A1\u4E0D\u53D7\u5F71\u54CD\uFF0C\u6570\u636E\u4E0D\u4F1A\u8FC1\u79FB\u3002");
+              } else if (current.type === "remove") {
+                await store.removeHost(current.id);
+                setConfirm(null);
+                setActionNotice("\u5DF2\u79FB\u9664\u672C\u673A\u4FDD\u5B58\u7684\u4E3B\u673A\u914D\u7F6E\uFF1B\u8FDC\u7AEF\u6587\u4EF6\u4E0E\u6570\u636E\u672A\u88AB\u5220\u9664\u3002");
+              } else if (current.type === "addDiscovered") {
+                await store.saveHost(current.host);
+                setConfirm(null);
+                setActionNotice(`\u5DF2\u6DFB\u52A0\u5E76\u5207\u6362\u5230\u300C${current.host.name}\u300D\u3002`);
+              } else if (current.type === "prepareConnect") {
+                let step = "\u51C6\u5907\u73AF\u5883";
+                try {
+                  await store.prepare();
+                  step = "\u542F\u52A8\u8FDC\u7AEF\u670D\u52A1";
+                  await store.start();
+                  step = "\u8FDE\u63A5\u5E76\u9884\u68C0";
+                  await store.connect();
+                } catch (error62) {
+                  setConfirmError(`${step}\u5931\u8D25\uFF1A${messageOf(error62, "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002")}`);
+                  return;
+                }
+                setConfirm(null);
+                setActionNotice("\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002");
+              } else if (current.type === "upgrade" || current.type === "upgradeConnect") {
+                const result = await store.upgrade();
+                const deferred = result?.deferred === true || result?.upgradePending === true || store.view.upgradePending === true;
+                if (deferred) {
+                  setConfirm(null);
+                  setActionNotice("\u66F4\u65B0\u5DF2\u5EF6\u671F\uFF1A\u8FDC\u7AEF\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u5DE5\u4F5C\uFF0C\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\uFF1B\u8BF7\u5728\u4EFB\u52A1\u7ED3\u675F\u540E\u7684\u5B89\u5168\u7A97\u53E3\u518D\u68C0\u67E5\u3002");
+                  return;
+                }
+                if (current.type === "upgradeConnect") {
+                  try {
+                    await store.connect();
+                  } catch (error62) {
+                    setConfirmError(`\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\uFF0C\u4F46\u91CD\u65B0\u8FDE\u63A5\u5931\u8D25\uFF1A${messageOf(error62, "\u8BF7\u91CD\u8BD5\u8FDE\u63A5\u3002")}`);
+                    return;
+                  }
+                  setConfirm(null);
+                  setActionNotice("\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\u5E76\u91CD\u65B0\u8FDE\u63A5\u3002");
+                } else {
+                  setConfirm(null);
+                  setActionNotice(store.view.message || "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\uFF1B\u8BF7\u91CD\u65B0\u8FDE\u63A5\u540E\u7EE7\u7EED\u3002");
+                }
+              } else if (current.type === "deploy") {
+                const result = await store.deploy(current.roleId);
+                setConfirm(null);
+                setSourceOpen(false);
+                if (result?.viewUnavailable) {
+                  setDeploymentPending(result?.deployment?.roleId || current.roleId);
+                  setDeployNotice("\u90E8\u7F72\u5DF2\u63D0\u4EA4\uFF0C\u4F46\u8FDC\u7AEF\u89C6\u56FE\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u7A0D\u540E\u5237\u65B0\u67E5\u770B\uFF0C\u4E0D\u8981\u91CD\u590D\u90E8\u7F72\u540C\u4E00\u6A21\u677F\u3002");
+                } else {
+                  setDeployNotice("");
+                }
+                if (result?.snapshot) setSnapshot(result.snapshot);
+                setSnapshotKey((key) => key + 1);
+              }
+            } catch (error62) {
+              setConfirmError(messageOf(error62, "\u64CD\u4F5C\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+            } finally {
+              confirmBusyRef.current = false;
+              setConfirmBusy(false);
+            }
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-page cs-remoteConfigPage", "aria-label": "\u8FDC\u7AEF\u914D\u7F6E", "aria-busy": anyBusy || void 0, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+              PageHeading,
+              {
+                title: "\u8FDC\u7AEF\u914D\u7F6E",
+                description: "\u9009\u62E9\u6216\u6DFB\u52A0\u4E00\u53F0\u8FDC\u7AEF\u4E3B\u673A\uFF0C\u663E\u5F0F\u8FDE\u63A5\u3001\u66F4\u65B0\u4E0E\u90E8\u7F72 Bot\u3002",
+                actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                  currentHost ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: currentHost.name }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: "\u672A\u914D\u7F6E\u4E3B\u673A" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: phaseTone, children: phaseLabel }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "refresh", loading: busy === "refresh", disabled: anyBusy, onClick: refreshAll, children: "\u5237\u65B0\u72B6\u6001" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u6DFB\u52A0\u4E3B\u673A" })
+                ] })
+              }
+            ),
+            initError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "warn", action: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", onClick: retryInit, children: "\u91CD\u8BD5\u8BFB\u53D6" }), children: initError }) : null,
+            actionError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: actionError }) : null,
+            actionNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", children: actionNotice }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u5F53\u524D\u4E3B\u673A", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u5F53\u524D\u4E3B\u673A" }),
+              !currentHost ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "server", title: "\u8FD8\u6CA1\u6709\u5F53\u524D\u4E3B\u673A", description: "\u4ECE\u4E0B\u65B9\u9009\u62E9\u5DF2\u4FDD\u5B58\u7684\u4E3B\u673A\uFF0C\u6216\u6DFB\u52A0\u4E00\u53F0 SSH \u4E3B\u673A / \u5DF2\u6709\u53D7\u4FE1\u670D\u52A1\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A" }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostName", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: currentHost.name }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: currentHost.mode === "managed" ? "SSH \u4E3B\u673A" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigHostMeta", children: hostSummary(currentHost) }),
+                view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: ready ? "info" : "warn", children: view.message }) : null,
+                phase === "needs-update" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0E\u5F53\u524D\u5BA2\u6237\u7AEF\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u5148\u66F4\u65B0\u5E76\u8FDE\u63A5\u3002" }) : null,
+                phase === "auth-required" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDC\u7AEF\u9274\u6743\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\uFF1B\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1\u8BF7\u786E\u8BA4\u8BBF\u95EE\u4EE4\u724C\u4ECD\u7136\u6709\u6548\u3002" }) : null,
+                phase === "incompatible" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0D\u517C\u5BB9\uFF0C\u8BF7\u68C0\u67E5\u5E76\u66F4\u65B0\u540E\u91CD\u8BD5\u3002" }) : null,
+                phase === "error" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDE\u63A5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A SSH \u914D\u7F6E\u4E0E\u8FDC\u7AEF\u670D\u52A1\u540E\u91CD\u8BD5\u3002" }) : null,
+                ready || phase === "needs-update" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigSummary", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: ready ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u8FDE\u63A5" : "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5F85\u66F4\u65B0" }),
+                  view.capabilities ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                    "\u8FD0\u884C\u4E2D\u4EFB\u52A1\uFF1A",
+                    activeWorkLabel
+                  ] }) : null,
+                  snapshot ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                    "\u8FDC\u7AEF Bot ",
+                    roles.length,
+                    " \u4E2A \xB7 \u4F1A\u8BDD ",
+                    conversationCount,
+                    " \u4E2A \xB7 \u521B\u4F5C ",
+                    creationCount,
+                    " \u4E2A"
+                  ] }) : null
+                ] }) : null,
+                phase === "connecting" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8FDE\u63A5\u5E76\u9884\u68C0\u2026" }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
+                  phase === "disconnected" || phase === "unconfigured" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "play", loading: busy === "connect", disabled: anyBusy, onClick: connectHost, children: "\u8FDE\u63A5\u5E76\u9884\u68C0" }),
+                    isManaged ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "play", disabled: anyBusy, onClick: () => setConfirm({ type: "prepareConnect" }), children: "\u51C6\u5907\u73AF\u5883\u5E76\u8FDE\u63A5" }) : null
+                  ] }) : null,
+                  ready ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    onUseForCreation ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "sparkle", disabled: anyBusy, onClick: () => onUseForCreation(), children: "\u7528\u6B64\u4E3B\u673A\u521B\u4F5C" }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgrade" }), children: "\u68C0\u67E5\u5E76\u66F4\u65B0" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
+                  ] }) : null,
+                  phase === "needs-update" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgradeConnect" }), children: "\u66F4\u65B0\u5E76\u8FDE\u63A5" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgrade" }), children: "\u68C0\u67E5\u5E76\u66F4\u65B0" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
+                  ] }) : null,
+                  phase === "auth-required" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "play", loading: busy === "connect", disabled: anyBusy, onClick: connectHost, children: "\u91CD\u8BD5\u8FDE\u63A5" }),
+                    isManaged ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: () => setConfirm({ type: "prepareConnect" }), children: "\u51C6\u5907\u73AF\u5883\u5E76\u8FDE\u63A5" }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
+                  ] }) : null,
+                  phase === "incompatible" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgradeConnect" }), children: "\u66F4\u65B0\u5E76\u8FDE\u63A5" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "play", loading: busy === "connect", disabled: anyBusy, onClick: connectHost, children: "\u91CD\u8BD5\u8FDE\u63A5" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
+                  ] }) : null,
+                  phase === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "play", loading: busy === "connect", disabled: anyBusy, onClick: connectHost, children: "\u91CD\u8BD5\u8FDE\u63A5" }),
+                    isManaged ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: () => setConfirm({ type: "prepareConnect" }), children: "\u51C6\u5907\u73AF\u5883\u5E76\u8FDE\u63A5" }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
+                  ] }) : null
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("details", { className: "cs-remoteConfigDetails", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("summary", { children: "\u6280\u672F\u4FE1\u606F" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dl", { children: [
+                    view.capabilities ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8FD0\u884C\u65F6\u7248\u672C" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.version }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u534F\u8BAE" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dd", { children: [
+                        "v",
+                        view.capabilities.protocol
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "Node" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.nodeVersion }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "DSH" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.dshVersion || "\u672A\u77E5" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u90E8\u7F72\u8EAB\u4EFD" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.deploymentId }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u4E3B\u673A\u6458\u8981" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.hostHash }),
+                      view.capabilities.bootId ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u542F\u52A8\u6807\u8BC6" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.bootId })
+                      ] }) : null
+                    ] }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u4E3B\u673A ID" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.id }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u63A5\u5165\u65B9\u5F0F" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.mode === "managed" ? "SSH \u6258\u7BA1" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" }),
+                    currentHost.sshAlias ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "SSH \u522B\u540D" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.sshAlias })
+                    ] }) : null,
+                    currentHost.root ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8FDC\u7AEF\u76EE\u5F55" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.root })
+                    ] }) : null,
+                    currentHost.deploymentId ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u7ED1\u5B9A\u90E8\u7F72" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.deploymentId })
+                    ] }) : null
+                  ] })
+                ] })
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u5DF2\u4FDD\u5B58\u4E3B\u673A", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u5DF2\u4FDD\u5B58\u4E3B\u673A", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Badge, { tone: "neutral", children: [
+                savedHosts.length,
+                " \u53F0"
+              ] }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u540C\u4E00\u65F6\u95F4\u53EA\u4F7F\u7528\u4E00\u53F0\u8FDC\u7AEF\u4E3B\u673A\uFF1B\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u8FC1\u79FB\u6570\u636E\u3002" }),
+              hostsLoading ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u5DF2\u4FDD\u5B58\u4E3B\u673A\u2026" }) : null,
+              !hostsLoading && !initError && savedHosts.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "server", title: "\u8FD8\u6CA1\u6709\u4FDD\u5B58\u7684\u4E3B\u673A", description: "\u53EF\u4EE5\u4ECE\u672C\u673A\u6807\u51C6 SSH \u914D\u7F6E\u6DFB\u52A0\uFF0C\u6216\u624B\u52A8\u586B\u5199\u5730\u5740\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A" }) }) : null,
+              savedHosts.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigList", children: savedHosts.map((entry) => {
+                const host = entry.host;
+                const active2 = !!entry.active || host.id === activeHostId;
+                return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHost", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostMain", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostName", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: host.name }),
+                      active2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "brand", children: "\u5F53\u524D\u4F7F\u7528" }) : null,
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: host.mode === "managed" ? "SSH \u4E3B\u673A" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigHostMeta", children: hostSummary(host) })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
+                    !active2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", disabled: anyBusy, "aria-label": `\u4F7F\u7528\u6B64\u4E3B\u673A\uFF1A${host.name}`, onClick: () => setConfirm({ type: "activate", id: host.id, name: host.name }), children: "\u4F7F\u7528\u6B64\u4E3B\u673A" }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "danger", disabled: anyBusy, "aria-label": `\u79FB\u9664\u4E3B\u673A\uFF1A${host.name}`, onClick: () => setConfirm({ type: "remove", id: host.id, name: host.name, active: active2 }), children: "\u79FB\u9664" })
+                  ] })
+                ] }, host.id);
+              }) }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u4ECE\u672C\u673A SSH \u914D\u7F6E\u53D1\u73B0", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u4ECE\u672C\u673A SSH \u914D\u7F6E\u53D1\u73B0", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", loading: sshBusy, disabled: sshBusy, onClick: () => reloadSsh(true), children: "\u91CD\u65B0\u8BFB\u53D6 SSH \u914D\u7F6E" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u53EA\u8BFB\u53D6\u672C\u673A\u6807\u51C6 SSH \u914D\u7F6E\u4E2D\u7684\u4E3B\u673A\u522B\u540D\uFF0C\u4E0D\u8BFB\u53D6\u79C1\u94A5\u6216\u5BC6\u7801\uFF0C\u4E5F\u4E0D\u4F1A\u4FEE\u6539 ~/.ssh/config\uFF1B\u4F7F\u7528\u7CFB\u7EDF SSH\uFF0C\u4E25\u683C\u6821\u9A8C\u4E3B\u673A\u5BC6\u94A5\uFF0C\u4E0D\u4FDD\u5B58\u5BC6\u7801\u3002" }),
+              sshError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: sshError }) : null,
+              !sshConfig && !sshError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u672C\u673A SSH \u914D\u7F6E\u2026" }) : null,
+              sshConfig && discovered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "server", title: "\u6CA1\u6709\u53D1\u73B0\u53EF\u7528\u7684 SSH \u4E3B\u673A", description: "\u672C\u673A\u6807\u51C6 SSH \u914D\u7F6E\u91CC\u8FD8\u6CA1\u6709\u4E3B\u673A\u522B\u540D\uFF1B\u53EF\u4EE5\u624B\u52A8\u586B\u5199\u5730\u5740\u6DFB\u52A0\uFF0C\u6216\u5148\u5728\u7CFB\u7EDF SSH \u914D\u7F6E\u4E2D\u51C6\u5907\u597D\u4E3B\u673A\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A" }) }) : null,
+              discovered.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigList", children: discovered.map((entry) => {
+                const saved = savedHosts.some((item) => item.host.mode === "managed" && item.host.sshAlias === entry.alias);
+                return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHost", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostMain", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostName", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: entry.alias }),
+                      saved ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "success", children: "\u5DF2\u4FDD\u5B58" }) : null
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigHostMeta", children: sshEntrySummary(entry) })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: !saved ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "plus", loading: savingAlias === entry.alias, disabled: anyBusy || !!savingAlias && savingAlias !== entry.alias, "aria-label": `\u6DFB\u52A0\u6B64\u4E3B\u673A\uFF1A${entry.alias}`, onClick: () => addDiscovered(entry), children: "\u6DFB\u52A0\u6B64\u4E3B\u673A" }) : null })
+                ] }, entry.alias);
+              }) }) : null
+            ] }),
+            currentHost && ready ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", loading: snapshotBusy, disabled: snapshotBusy || anyBusy, onClick: () => setSnapshotKey((key) => key + 1), children: "\u5237\u65B0\u8FDC\u7AEF Bot" }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "upload", disabled: snapshotBusy || anyBusy || !!deploymentPending, onClick: openSource, children: "\u4ECE\u672C\u673A\u6A21\u677F\u90E8\u7F72" })
+              ] }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u4EC5\u63D0\u4F9B\u8FD0\u884C\u526F\u672C\u4E0E\u7248\u672C\u67E5\u770B\uFF1B\u672C\u673A\u6A21\u677F\u4E0D\u4F1A\u81EA\u52A8\u540C\u6B65\uFF0C\u5DF2\u6709\u4F1A\u8BDD\u7EC4\u6210\u4FDD\u6301\u56FA\u5B9A\u3002" }),
+              deployNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: deploymentPending ? "warn" : "info", children: deployNotice }) : null,
+              snapshotError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: snapshotError }) : null,
+              snapshotBusy && !snapshot ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF Bot \u5217\u8868\u2026" }) : null,
+              snapshot && roles.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "role", title: "\u8FDC\u7AEF\u8FD8\u6CA1\u6709 Bot", description: "\u4ECE\u672C\u673A\u6A21\u677F\u663E\u5F0F\u90E8\u7F72\u4E00\u4E2A Bot \u5230\u8FDC\u7AEF\u540E\uFF0C\u4F1A\u663E\u793A\u5728\u8FD9\u91CC\u3002" }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBots", children: roles.map((role) => {
+                const deployment = snapshot?.deployments?.[role.id];
+                return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBot", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotName", children: role.name }),
+                  role.description ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotMeta", children: role.description }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBotMeta", children: [
+                    "\u6A21\u578B\uFF1A",
+                    role.model?.label || "\u8FDC\u7AEF DSH \u9ED8\u8BA4",
+                    " \xB7 Agent\uFF1A",
+                    role.execution?.agentId || "\u8FDC\u7AEF\u9ED8\u8BA4"
+                  ] }),
+                  deployment ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBotMeta", children: [
+                    "\u6765\u6E90\u7248\u672C v",
+                    deployment.roleRevision,
+                    " \xB7 \u5185\u5BB9 ",
+                    deployment.hash.slice(0, 12),
+                    " \xB7 Skill\uFF1A",
+                    deployment.skills.map((skill) => `${skill.name} v${skill.version}`).join(" \xB7 ") || "\u65E0"
+                  ] }) : null
+                ] }, role.id);
+              }) })
+            ] }) : null,
+            isActive && addOpen ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+              Modal,
+              {
+                title: "\u6DFB\u52A0\u8FDC\u7AEF\u4E3B\u673A",
+                subtitle: "\u53EA\u4FDD\u5B58\u5230\u96D5\u9F99\u9601\u81EA\u5DF1\u7684\u914D\u7F6E\uFF1B\u4F7F\u7528\u7CFB\u7EDF SSH\uFF0C\u4E25\u683C\u6821\u9A8C\u4E3B\u673A\u5BC6\u94A5\uFF0C\u4E0D\u4FDD\u5B58\u5BC6\u7801\u3002",
+                busy: addBusy,
+                onClose: closeAdd,
+                footer: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: addBusy, onClick: closeAdd, children: "\u53D6\u6D88" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", loading: addBusy, loadingLabel: "\u6B63\u5728\u4FDD\u5B58\u2026", onClick: submitAdd, children: "\u4FDD\u5B58\u5E76\u8BBE\u4E3A\u5F53\u524D\u4E3B\u673A" })
+                ] }),
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(FieldGroup, { label: "\u63A5\u5165\u65B9\u5F0F", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    SegmentedControl,
+                    {
+                      ariaLabel: "\u63A5\u5165\u65B9\u5F0F",
+                      value: addMode,
+                      onChange: (value) => {
+                        setAddMode(value === "external" ? "external" : "managed");
+                        setFormError("");
+                      },
+                      items: [{ value: "managed", label: "SSH \u4E3B\u673A" }, { value: "external", label: "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" }]
+                    }
+                  ) }),
+                  addMode === "managed" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(FormGrid, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u663E\u793A\u540D\u79F0", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u663E\u793A\u540D\u79F0", value: addForm.name, maxLength: 80, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, name: event.target.value }) }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u4E3B\u673A\u5730\u5740", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u4E3B\u673A\u5730\u5740", value: addForm.host, disabled: addBusy, placeholder: "\u4F8B\u5982 192.168.1.10 \u6216 host.example.com", onChange: (event) => setAddForm({ ...addForm, host: event.target.value }) }) })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(FormGrid, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u7528\u6237\u540D", hint: "\u7559\u7A7A\u4F7F\u7528\u7CFB\u7EDF SSH \u9ED8\u8BA4\u7528\u6237\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u7528\u6237\u540D", value: addForm.user, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, user: event.target.value }) }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u7AEF\u53E3", hint: "1\u201365535\uFF0C\u9ED8\u8BA4 22\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u7AEF\u53E3", inputMode: "numeric", value: addForm.port, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, port: event.target.value }) }) })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8EAB\u4EFD\u6587\u4EF6\uFF08\u53EF\u9009\uFF09", hint: "\u53EA\u4FDD\u5B58\u8DEF\u5F84\u5F15\u7528\uFF0C\u4E0D\u8BFB\u53D6\u79C1\u94A5\u5185\u5BB9\uFF1B\u7559\u7A7A\u4F7F\u7528\u7CFB\u7EDF SSH \u9ED8\u8BA4\u8EAB\u4EFD\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u8EAB\u4EFD\u6587\u4EF6", value: addForm.identityFile, disabled: addBusy, placeholder: "\u4F8B\u5982 ~/.ssh/id_ed25519", onChange: (event) => setAddForm({ ...addForm, identityFile: event.target.value }) }) })
+                  ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u663E\u793A\u540D\u79F0", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u663E\u793A\u540D\u79F0", value: addForm.name, maxLength: 80, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, name: event.target.value }) }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u53D7\u4FE1\u670D\u52A1\u5730\u5740", hint: "\u5DF2\u6388\u6743\u7684\u8FDC\u7AEF DSH Web \u5730\u5740\uFF08http:// \u6216 https://\uFF09\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u53D7\u4FE1\u670D\u52A1\u5730\u5740", value: addForm.url, disabled: addBusy, placeholder: "https://remote.example.com", onChange: (event) => setAddForm({ ...addForm, url: event.target.value }) }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8BBF\u95EE\u4EE4\u724C", hint: "\u4EC5\u9001\u81F3\u672C\u5730 Host \u5B89\u5168\u4FDD\u5B58\uFF0C\u5DF2\u4FDD\u5B58\u4EE4\u724C\u4E0D\u56DE\u663E\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u8BBF\u95EE\u4EE4\u724C", type: "password", autoComplete: "new-password", value: addForm.token, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, token: event.target.value }) }) })
+                  ] }),
+                  formError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: formError }) : null
+                ]
+              }
+            ) : null,
+            isActive && sourceOpen ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+              Modal,
+              {
+                title: "\u4ECE\u672C\u673A\u6A21\u677F\u90E8\u7F72 Bot",
+                subtitle: "\u4EC5\u8BFB\u53D6\u6240\u9009\u672C\u673A Bot \u53CA\u5176\u7ED1\u5B9A\u7684 stable Skill\uFF1B\u672C\u673A\u5E93\u8BFB\u53D6\u5931\u8D25\u53EA\u5F71\u54CD\u8FD9\u4E2A\u533A\u57DF\u3002",
+                busy: confirmBusy,
+                onClose: closeSource,
+                footer: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: confirmBusy, onClick: closeSource, children: "\u53D6\u6D88" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", disabled: !sourceChoice || sourceLoading || !!sourceError || confirmBusy, onClick: () => setConfirm({ type: "deploy", roleId: sourceChoice, name: selectedSource?.name || "" }), children: "\u90E8\u7F72\u5230\u8FDC\u7AEF" })
+                ] }),
+                children: [
+                  sourceLoading ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u672C\u673A Bot \u6A21\u677F\u2026" }) : null,
+                  sourceError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: sourceError }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: sourceLoading, onClick: () => loadSources(), children: "\u91CD\u8BD5\u8BFB\u53D6\u672C\u673A\u6A21\u677F" }) })
+                  ] }) : null,
+                  !sourceLoading && !sourceError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u672C\u673A Bot \u6A21\u677F", hint: "\u53EA\u5217\u51FA\u672C\u673A\u5DF2\u4FDD\u5B58\u7684 Bot\uFF1B\u90E8\u7F72\u4E0D\u4F1A\u81EA\u52A8\u540C\u6B65\u6216\u8986\u76D6\u5DF2\u6709\u8FDC\u7AEF\u4F1A\u8BDD\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { "aria-label": "\u672C\u673A Bot \u6A21\u677F", value: sourceChoice, disabled: confirmBusy, onChange: (event) => setSourceChoice(event.target.value), children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: "\u9009\u62E9\u672C\u673A Bot" }),
+                    (sources || []).map((source) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: source.id, children: [
+                      source.name,
+                      " \xB7 v",
+                      source.revision
+                    ] }, source.id))
+                  ] }) }) : null
+                ]
+              }
+            ) : null,
+            isActive && confirm ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+              ConfirmDialog,
+              {
+                title: confirmTitle(),
+                message: confirmMessage(),
+                confirmLabel: confirmLabel(),
+                busy: confirmBusy,
+                onCancel: () => {
+                  if (!confirmBusy) {
+                    setConfirm(null);
+                    setConfirmError("");
+                  }
+                },
+                onConfirm: handleConfirm
+              }
+            ) : null
+          ] });
+        }
+        function RemoteConfigPage(props) {
+          return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+            ErrorBoundary,
+            {
+              resetKey: props.store,
+              fallback: (error62, reset) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-page cs-remoteConfigPage", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: "warn", children: [
+                  "\u8FDC\u7AEF\u914D\u7F6E\u9875\u6682\u4E0D\u53EF\u7528\uFF1A",
+                  messageOf(error62, "\u9875\u9762\u6E32\u67D3\u5931\u8D25\u3002")
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: reset, children: "\u91CD\u8BD5\u663E\u793A" }) })
+              ] }),
+              children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RemoteConfigInner, { ...props })
+            }
+          );
+        }
+        return { RemoteConfigPage };
+      }
+
+      // src/client/remote/control-store.ts
+      var SAFE_VIEW = { host: null, phase: "unconfigured" };
+      var RemoteControlStore = class {
+        constructor(api) {
+          this.api = api;
+        }
+        api;
+        listeners = /* @__PURE__ */ new Set();
+        revision = 0;
+        currentView = { ...SAFE_VIEW };
+        currentHosts = null;
+        currentSshConfig = null;
+        initializing = null;
+        sshLoading = null;
+        sshGeneration = 0;
+        subscribe = (listener) => {
+          this.listeners.add(listener);
+          return () => {
+            this.listeners.delete(listener);
+          };
+        };
+        version = () => this.revision;
+        get view() {
+          return this.currentView;
+        }
+        get hosts() {
+          return this.currentHosts;
+        }
+        get sshConfig() {
+          return this.currentSshConfig;
+        }
+        emit() {
+          this.revision++;
+          for (const listener of [...this.listeners]) listener();
+        }
+        async loadStatusAndHosts() {
+          const [view, hosts] = await Promise.all([this.api.status(), this.api.hosts()]);
+          this.currentView = view;
+          this.currentHosts = hosts;
+          this.emit();
+        }
+        /**
+         * Load local Host status + hosts exactly once. Concurrent callers share the
+         * in-flight promise; a rejected load is forgotten so a later call can retry.
+         */
+        init() {
+          if (this.initializing) return this.initializing;
+          let run;
+          run = this.loadStatusAndHosts().then(
+            () => void 0,
+            (error62) => {
+              if (this.initializing === run) this.initializing = null;
+              throw error62;
+            }
+          );
+          this.initializing = run;
+          return run;
+        }
+        /** Re-read status + hosts and notify subscribers. */
+        async refresh() {
+          try {
+            await this.loadStatusAndHosts();
+            this.initializing = Promise.resolve();
+          } catch (error62) {
+            this.initializing = null;
+            throw error62;
+          }
+        }
+        /**
+         * Read the standard local SSH config through the Host (cache unless force).
+         * The Host only parses host aliases; it never reads private keys or modifies
+         * ~/.ssh/config. Failures are thrown for the caller to display.
+         */
+        loadSshConfig(force = false) {
+          if (!force && this.currentSshConfig) return Promise.resolve(this.currentSshConfig);
+          if (!force && this.sshLoading) return this.sshLoading;
+          const generation = ++this.sshGeneration;
+          const run = this.api.sshConfig().then((config2) => {
+            if (generation === this.sshGeneration) {
+              this.currentSshConfig = config2;
+              this.emit();
+            }
+            return config2;
+          });
+          this.sshLoading = run;
+          const clear = () => {
+            if (this.sshLoading === run) this.sshLoading = null;
+          };
+          run.then(clear, clear);
+          return run;
+        }
+        async commitView(view) {
+          this.currentView = view;
+          this.emit();
+          const hosts = await this.api.hosts();
+          this.currentHosts = hosts;
+          this.emit();
+          return view;
+        }
+        async connect() {
+          return this.commitView(await this.api.connect());
+        }
+        async disconnect() {
+          return this.commitView(await this.api.disconnect());
+        }
+        async saveHost(host, token) {
+          const { token: _ignored, ...config2 } = host;
+          const view = await this.api.saveHost(config2, token || void 0);
+          return this.commitView(view);
+        }
+        async activateHost(id) {
+          return this.commitView(await this.api.activateHost(id));
+        }
+        async removeHost(id) {
+          return this.commitView(await this.api.removeHost(id));
+        }
+        async runLifecycle(run) {
+          const result = await run();
+          await this.refresh();
+          return result;
+        }
+        prepare() {
+          return this.runLifecycle(() => this.api.prepare());
+        }
+        start() {
+          return this.runLifecycle(() => this.api.start());
+        }
+        upgrade() {
+          return this.runLifecycle(() => this.api.upgrade());
+        }
+        deploy(roleId) {
+          return this.api.deploy(roleId);
+        }
+        loadSources() {
+          return this.api.deploySources();
+        }
+        snapshot(conversationId) {
+          return this.api.snapshot(conversationId);
+        }
+      };
+
+      // src/client/remote/session-store.ts
+      function isRemoteTerminationAction(action) {
+        return ["session.cancel", "session.queue.clear", "creation.abandon"].includes(action);
+      }
+      function remoteOperationMemoryKey(action, conversationId) {
+        return isRemoteTerminationAction(action) ? `@termination:${conversationId}:${action}` : conversationId;
+      }
+      function isRemoteLifecycleAction(action) {
+        return ["conversation.archive", "conversation.delete", "conversation.restore", "conversation.rename"].includes(action);
+      }
+      var RemoteSessionStore = class {
+        constructor(api) {
+          this.api = api;
+        }
+        api;
+        drafts = /* @__PURE__ */ new Map();
+        listeners = /* @__PURE__ */ new Set();
+        revision = 0;
+        snapshot = null;
+        subscribe = (listener) => {
+          this.listeners.add(listener);
+          return () => {
+            this.listeners.delete(listener);
+          };
+        };
+        version = () => this.revision;
+        emit() {
+          this.revision++;
+          for (const listener of this.listeners) listener();
+        }
+        draft(id) {
+          let value = this.drafts.get(id);
+          if (!value) {
+            value = { text: "", attachments: [], busy: false, error: "" };
+            this.drafts.set(id, value);
+          }
+          return value;
+        }
+        pending() {
+          return [...this.drafts.entries()].filter(([, draft]) => !!draft.operation);
+        }
+        pendingLocked(id) {
+          const value = this.draft(id);
+          return value.busy || !!value.operation;
+        }
+        /** Composer/Spec locks do not prohibit authorized historical lifecycle actions. */
+        locked(id) {
+          return this.pendingLocked(id) || !!this.draft(id).terminated;
+        }
+        operationKey(action, target) {
+          return isRemoteLifecycleAction(action) && this.draft(target).terminated ? `@lifecycle:${target}:${action}` : remoteOperationMemoryKey(action, target);
+        }
+        actionLocked(action, target) {
+          const key = this.operationKey(action, target);
+          return isRemoteLifecycleAction(action) ? this.pendingLocked(key) : this.locked(key);
+        }
+        edit(id, text) {
+          if (!this.locked(id)) {
+            this.draft(id).text = text;
+            this.emit();
+          }
+        }
+        replace(snapshot) {
+          if (this.snapshot && this.snapshot.deploymentId !== snapshot.deploymentId) throw new Error("\u8FDC\u7AEF\u90E8\u7F72\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF1B\u539F\u5BF9\u8BDD\u548C\u8349\u7A3F\u4E0D\u4F1A\u8FC1\u79FB\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u4E3B\u673A\u3002");
+          if (this.snapshot && Object.entries(this.snapshot.revisions).some(([key, revision]) => snapshot.revisions[key] !== void 0 && snapshot.revisions[key] < revision)) return;
+          for (const attachment of snapshot.data.pendingAttachments) {
+            if (!attachment.conversationId) continue;
+            const draft = this.draft(attachment.conversationId);
+            if (!draft.attachments.includes(attachment.id)) draft.attachments.push(attachment.id);
+          }
+          this.snapshot = structuredClone(snapshot);
+          this.emit();
+        }
+        async submit(command) {
+          const target = command.conversationId || command.creationId || command.operationId;
+          const id = this.operationKey(command.action, target);
+          const draft = this.draft(id);
+          if (draft.busy || draft.operation || draft.terminated) throw new Error("\u539F\u64CD\u4F5C\u5C1A\u5F85\u6838\u5BF9\uFF0C\u4E0D\u80FD\u7528\u65B0 ID \u91CD\u53D1\u3002");
+          draft.operation = structuredClone(command);
+          draft.busy = true;
+          draft.error = "";
+          this.emit();
+          try {
+            const response = await this.api.action(draft.operation);
+            if (response.snapshot) this.replace(response.snapshot);
+            this.settle(id, response.receipt);
+            return response;
+          } catch (error62) {
+            draft.receipt = { operationId: command.operationId, action: command.action, status: "unknown" };
+            draft.error = error62 instanceof Error ? error62.message : "\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5";
+            throw error62;
+          } finally {
+            draft.busy = false;
+            this.emit();
+          }
+        }
+        settle(id, receipt) {
+          const draft = this.draft(id);
+          if (draft.operation?.operationId !== receipt.operationId) return;
+          draft.receipt = receipt;
+          const result = receipt.result;
+          if (receipt.status === "committed" && draft.operation.action === "conversation.chat" && result?.deliveryTerminated === true) {
+            draft.terminated = true;
+            draft.operation = void 0;
+            draft.error = "\u8F93\u5165\u5DF2\u7EC8\u6B62\uFF1B\u662F\u5426\u66FE\u88AB Native \u63A5\u53D7\u4ECD\u672A\u77E5\u3002\u8BF7\u4EE5\u8FDC\u7AEF\u653E\u5F03\u6216\u5220\u9664\u7EC8\u6001\u4E3A\u51C6\uFF0C\u4E0D\u4EE3\u8868\u521B\u4F5C\u5B8C\u6210\u3002";
+          } else if (receipt.status === "committed" || receipt.status === "admitted") {
+            if (draft.operation.action === "conversation.chat") {
+              draft.admitted = true;
+              draft.text = "";
+              draft.attachments = [];
+            }
+            if (draft.operation.action === "attachment.remove") draft.attachments = draft.attachments.filter((id2) => id2 !== draft.operation.payload.attachmentId);
+            if (draft.operation.action === "attachment.clear" || draft.operation.action === "conversation.delete") draft.attachments = [];
+            if (draft.operation.action === "conversation.delete") draft.text = "";
+            draft.operation = void 0;
+            draft.error = receipt.viewUnavailable ? "\u8FDC\u7AEF\u5DF2\u63A5\u53D7\uFF0C\u4F46\u89C6\u56FE\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\uFF0C\u4E0D\u8981\u91CD\u65B0\u6267\u884C\u3002" : "";
+          } else if (receipt.status === "rejected") {
+            draft.operation = void 0;
+            draft.error = receipt.error?.message || "\u8FDC\u7AEF\u786E\u5B9A\u62D2\u7EDD\uFF0C\u53EF\u4FEE\u6539\u540E\u91CD\u65B0\u63D0\u4EA4\u3002";
+          } else {
+            draft.error = "\u7ED3\u679C\u672A\u77E5\u6216\u5C1A\u672A\u63A5\u7EB3\uFF1B\u76EE\u6807\u4E0E\u6B63\u6587\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\u3002";
+          }
+          this.emit();
+        }
+        async recover(id) {
+          const draft = this.draft(id);
+          if (!draft.operation || draft.busy) return;
+          draft.busy = true;
+          this.emit();
+          try {
+            this.settle(id, await this.api.operation(draft.operation.operationId));
+          } finally {
+            draft.busy = false;
+            this.emit();
+          }
+        }
+      };
+      var RemoteChatWindow = class {
+        records = [];
+        running = null;
+        hasMore = false;
+        error = "";
+        apply(frame) {
+          if (frame.type === "snapshot") {
+            this.error = "";
+            this.records = Array.isArray(frame.records) ? frame.records.slice(-500).map((record3) => record3.type === "event" ? record3 : { type: "event", event: record3 }) : [];
+            this.hasMore = !!frame.hasMore || Array.isArray(frame.records) && frame.records.length > 500;
+            const running = frame.running ?? frame.state?.running;
+            if (typeof running === "boolean") this.running = running;
+          } else if (frame.type === "event") this.merge([frame.event ? frame : { type: "event", event: frame }]);
+          else if (frame.type === "state" || frame.type === "session") {
+            if (typeof frame.running === "boolean") this.running = frame.running;
+          }
+        }
+        merge(records) {
+          const bySeq = /* @__PURE__ */ new Map();
+          for (const record3 of [...this.records, ...records]) bySeq.set(record3.event?.seq ?? record3.seq ?? JSON.stringify(record3), record3.type === "event" ? record3 : { type: "event", event: record3 });
+          this.records = [...bySeq.values()].sort((a, b) => (a.event?.seq || 0) - (b.event?.seq || 0)).slice(-1e3);
+        }
+        prepend(records, hasMore) {
+          const recent = this.records;
+          this.records = [];
+          this.merge([...records, ...recent]);
+          const oldest = records[0]?.event?.seq ?? records[0]?.seq;
+          if (oldest !== void 0 && this.before !== void 0 && this.before > oldest) {
+            this.records = [];
+            this.merge(records);
+          }
+          this.hasMore = hasMore;
+        }
+        get messages() {
+          return chatMessages(this.records);
+        }
+        get before() {
+          return this.records[0]?.event?.seq;
+        }
+      };
+
+      // src/client/remote/brief-digest.ts
+      async function remoteBriefDigest(brief) {
+        if (!globalThis.crypto?.subtle) throw new Error("\u5F53\u524D\u73AF\u5883\u65E0\u6CD5\u6821\u9A8C\u4EFB\u52A1\u4E66\u6458\u8981\uFF0C\u8BF7\u5728\u53D7\u4FE1\u6D4F\u89C8\u5668\u4E2D\u91CD\u65B0\u6253\u5F00\u3002");
+        const canonical = JSON.stringify([brief.title, brief.content, brief.submittedAt]);
+        const hash2 = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+        return Array.from(new Uint8Array(hash2), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+
+      // src/client/work-location.tsx
+      var import_jsx_runtime14 = require("react/jsx-runtime");
+      var REMOTE_PHASE_LABELS = {
+        unconfigured: "\u672A\u914D\u7F6E",
+        disconnected: "\u5DF2\u65AD\u5F00",
+        connecting: "\u8FDE\u63A5\u4E2D",
+        ready: "\u5DF2\u5C31\u7EEA",
+        "needs-update": "\u5F85\u66F4\u65B0",
+        "auth-required": "\u9700\u8981\u91CD\u65B0\u6388\u6743",
+        incompatible: "\u7248\u672C\u4E0D\u517C\u5BB9",
+        error: "\u8FDE\u63A5\u9519\u8BEF"
+      };
+      function createWorkLocationPicker(React31, core) {
+        const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
+        const { Icon, Button } = core;
+        function WorkLocationPicker({
+          location,
+          hosts,
+          view,
+          busy = false,
+          onSelectLocal,
+          onSelectRemote,
+          onManage
+        }) {
+          const [open2, setOpen] = useState15(false);
+          const [sshOpen, setSshOpen] = useState15(false);
+          const rootRef = useRef15(null);
+          const isRemote = location === "remote";
+          const activeHost = view?.host ?? null;
+          const summaries = hosts?.hosts ?? [];
+          const triggerName = isRemote ? activeHost?.name || "SSH" : "\u6B64\u8BA1\u7B97\u673A";
+          useEffect14(() => {
+            if (!open2) return;
+            function handleOutside(event) {
+              if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+            }
+            function handleKey(event) {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+                const trigger = rootRef.current?.querySelector?.(".cs-workLocationTrigger");
+                if (trigger) trigger.focus();
+              }
+            }
+            document.addEventListener("mousedown", handleOutside);
+            document.addEventListener("touchstart", handleOutside);
+            document.addEventListener("keydown", handleKey);
+            return () => {
+              document.removeEventListener("mousedown", handleOutside);
+              document.removeEventListener("touchstart", handleOutside);
+              document.removeEventListener("keydown", handleKey);
+            };
+          }, [open2]);
+          useEffect14(() => {
+            if (open2 && isRemote) setSshOpen(true);
+          }, [open2, isRemote]);
+          useEffect14(() => {
+            if (busy) setOpen(false);
+          }, [busy]);
+          function chooseLocal() {
+            if (busy) return;
+            setOpen(false);
+            onSelectLocal?.();
+          }
+          function chooseRemote(id) {
+            if (busy) return;
+            setOpen(false);
+            onSelectRemote?.(id);
+          }
+          function manage() {
+            setOpen(false);
+            onManage?.();
+          }
+          function hostStatus(summary) {
+            if (summary.active && view?.host?.id === summary.host.id) {
+              return REMOTE_PHASE_LABELS[view.phase] || "\u72B6\u6001\u672A\u77E5";
+            }
+            return "\u672A\u8FDE\u63A5";
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-workLocation", ref: rootRef, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+              Button,
+              {
+                size: "sm",
+                variant: "quiet",
+                icon: isRemote ? "server" : "computer",
+                iconSize: 15,
+                className: "cs-workLocationTrigger",
+                "aria-haspopup": "dialog",
+                "aria-expanded": open2,
+                "aria-label": `\u5DE5\u4F5C\u4F4D\u7F6E\uFF1A${isRemote ? `SSH${activeHost ? ` \xB7 ${activeHost.name}` : ""}` : "\u6B64\u8BA1\u7B97\u673A"}`,
+                title: "\u9009\u62E9\u65B0\u5BF9\u8BDD\u7684\u5DE5\u4F5C\u4F4D\u7F6E",
+                disabled: busy,
+                onClick: () => {
+                  setOpen((current) => {
+                    const next = !current;
+                    if (next) setSshOpen(isRemote || summaries.length === 1);
+                    return next;
+                  });
+                },
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationTriggerText", children: [
+                    isRemote ? "SSH" : "\u6B64\u8BA1\u7B97\u673A",
+                    isRemote && activeHost ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationTriggerHost", children: [
+                      " \xB7 ",
+                      activeHost.name
+                    ] }) : null
+                  ] }),
+                  isRemote ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: `cs-workLocationDot cs-workLocationDot--${view?.phase || "disconnected"}`, "aria-hidden": "true" }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationChevron", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "chevronDown", size: 13 }) })
+                ]
+              }
+            ),
+            open2 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-workLocationMenu", role: "dialog", "aria-label": "\u5DE5\u4F5C\u4F4D\u7F6E", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationMenuHead", children: "\u5DE5\u4F5C\u4F4D\u7F6E" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                Button,
+                {
+                  variant: "quiet",
+                  className: `cs-workLocationOption${!isRemote ? " cs-workLocationOption--current" : ""}`,
+                  icon: "computer",
+                  iconSize: 15,
+                  "aria-pressed": !isRemote,
+                  disabled: busy,
+                  onClick: chooseLocal,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationOptionText", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionTitle", children: "\u6B64\u8BA1\u7B97\u673A" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionMeta", children: "\u672C\u673A DSH \u4E0E\u672C\u5730\u5DE5\u4F5C\u533A" })
+                    ] }),
+                    !isRemote ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationCheck", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "check", size: 14 }) }) : null
+                  ]
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                Button,
+                {
+                  variant: "quiet",
+                  className: "cs-workLocationOption cs-workLocationSshRow",
+                  icon: "server",
+                  iconSize: 15,
+                  "aria-expanded": sshOpen,
+                  "aria-controls": "cs-workLocationSshList",
+                  disabled: busy,
+                  onClick: () => setSshOpen((current) => !current),
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationOptionText", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionTitle", children: "SSH" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationOptionMeta", children: summaries.length ? `${summaries.length} \u53F0\u5DF2\u4FDD\u5B58\u4E3B\u673A` : "\u8FD8\u6CA1\u6709\u914D\u7F6E\u4E3B\u673A" })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationChevron", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: sshOpen ? "chevronDown" : "chevronRight", size: 13 }) })
+                  ]
+                }
+              ),
+              sshOpen ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationHosts", id: "cs-workLocationSshList", role: "group", "aria-label": "\u8FDC\u7AEF\u4E3B\u673A", children: summaries.length ? summaries.map((summary) => {
+                const selected = isRemote && activeHost?.id === summary.host.id;
+                return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                  Button,
+                  {
+                    variant: "quiet",
+                    className: `cs-workLocationHost${selected ? " cs-workLocationHost--current" : ""}`,
+                    icon: "server",
+                    iconSize: 14,
+                    "aria-pressed": selected,
+                    disabled: busy,
+                    onClick: () => chooseRemote(summary.host.id),
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationHostText", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationHostName", children: summary.host.name }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "cs-workLocationHostMeta", children: [
+                          summary.host.sshAlias || summary.host.sshHost || summary.host.url || "\u8FDC\u7AEF\u4E3B\u673A",
+                          " \xB7 ",
+                          hostStatus(summary)
+                        ] })
+                      ] }),
+                      selected ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-workLocationCheck", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "check", size: 14 }) }) : null
+                    ]
+                  },
+                  summary.host.id
+                );
+              }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationEmpty", children: "\u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDC\u7AEF\u4E3B\u673A\u3002\u8FDE\u63A5\u4F7F\u7528\u672C\u673A SSH \u914D\u7F6E\u6216\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A\u3002" }) }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationFoot", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                Button,
+                {
+                  variant: "quiet",
+                  size: "sm",
+                  className: "cs-workLocationManage",
+                  icon: "settings",
+                  iconSize: 14,
+                  disabled: busy,
+                  onClick: manage,
+                  children: "\u7BA1\u7406\u8FDC\u7AEF\u2026"
+                }
+              ) }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-workLocationHint", children: "\u5207\u6362\u5DE5\u4F5C\u4F4D\u7F6E\u4E0D\u4F1A\u79FB\u52A8\u6216\u590D\u5236\u5DF2\u6709\u5BF9\u8BDD\uFF1B\u65E7\u4E3B\u673A\u7684\u4EFB\u52A1\u4F1A\u7EE7\u7EED\u8FD0\u884C\u3002" })
+            ] }) : null
+          ] });
+        }
+        return { WorkLocationPicker };
+      }
+
+      // src/client/remote/create-page.tsx
+      var import_jsx_runtime15 = require("react/jsx-runtime");
+      var HEX64 = /^[a-f0-9]{64}$/;
+      var NOOP_SUBSCRIBE2 = () => () => {
+      };
+      var newId = () => "remote-" + crypto.randomUUID();
+      function pickLatestConversation(conversations) {
+        return [...conversations || []].filter((item) => !item.archivedAt).sort((a, b) => String(b.lastActiveAt || "").localeCompare(String(a.lastActiveAt || "")))[0]?.id || null;
+      }
+      function messageOf2(error62, fallback) {
+        return error62 instanceof Error && error62.message ? error62.message : fallback;
+      }
+      function createRemoteCreatePage(React31, core, CreateWorkspace) {
+        const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useMemo: useMemo8, useSyncExternalStore: useSyncExternalStore2 } = React31;
+        const {
+          Button,
+          Field,
+          TextInput,
+          Select,
+          Modal,
+          ConfirmDialog,
+          Notice,
+          InlineError,
+          Spinner,
+          Icon,
+          ErrorBoundary
+        } = core;
+        function InteractionDialog({ interaction, api, onDone }) {
+          const [answers, setAnswers] = useState15({});
+          const [custom2, setCustom] = useState15({});
+          const [busy, setBusy] = useState15(false);
+          const [error62, setError] = useState15("");
+          const decision = useRef15(newId());
+          const submittedOutcome = useRef15(void 0);
+          const [submitted, setSubmitted] = useState15(false);
+          const questions = Array.isArray(interaction.request.questions) ? interaction.request.questions : [];
+          const questionMode = interaction.event === "user-questions/request";
+          async function answer(outcome) {
+            if (busy) return;
+            setBusy(true);
+            setError("");
+            try {
+              if (submittedOutcome.current === void 0) submittedOutcome.current = structuredClone(outcome);
+              setSubmitted(true);
+              await api.answer(interaction.eventId, submittedOutcome.current, decision.current);
+              onDone();
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u56DE\u7B54\u5931\u8D25\uFF1B\u8BF7\u6838\u5BF9\u8BE5\u8BF7\u6C42\u4ECD\u6709\u6548\u3002"));
+            } finally {
+              setBusy(false);
+            }
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+            Modal,
+            {
+              title: questionMode ? "\u8FDC\u7AEF Bot \u60F3\u786E\u8BA4\u4E00\u4E0B" : "\u8FDC\u7AEF\u6743\u9650\u786E\u8BA4",
+              subtitle: "\u4EC5\u56DE\u7B54\u5F53\u524D\u8FDC\u7AEF\u4F1A\u8BDD\uFF1B\u53D6\u6D88\u89C2\u5BDF\u4E0D\u4F1A\u505C\u6B62\u8FDC\u7AEF\u4EFB\u52A1\u3002",
+              busy,
+              onClose: onDone,
+              footer: questionMode ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { disabled: busy, onClick: () => answer({ answers: questions.map((q, i2) => ({ id: q.id || String(i2), selected: [] })) }), children: "\u8DF3\u8FC7" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  Button,
+                  {
+                    variant: "primary",
+                    loading: busy,
+                    onClick: () => answer({
+                      answers: questions.map((q, i2) => ({
+                        id: q.id || String(i2),
+                        selected: answers[i2] || [],
+                        ...q.intent?.kind === "approval" ? {} : { custom: custom2[i2] || "" }
+                      }))
+                    }),
+                    children: "\u63D0\u4EA4\u9009\u62E9"
+                  }
+                )
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { disabled: busy, onClick: () => answer("rejected"), children: "\u62D2\u7EDD" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", loading: busy, onClick: () => answer("allowed-once"), children: "\u5141\u8BB8\u672C\u6B21" })
+              ] }),
+              children: [
+                questionMode ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askList", children: questions.map((q, i2) => {
+                  const selectedValues = answers[i2] || [];
+                  const multi = Boolean(q.multiSelect ?? q.multi_select);
+                  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-askItem", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-askMeta", children: [
+                      q.header ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askHeader", children: q.header }) : null,
+                      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askMode", children: multi ? "\u53EF\u591A\u9009" : "\u5355\u9009" })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askQuestion", children: q.question }),
+                    q.detail ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askQuestion", children: q.detail }) : null,
+                    (q.options || []).length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-askOptions", role: multi ? "group" : "radiogroup", "aria-label": q.question, children: (q.options || []).map((option) => {
+                      const selected = selectedValues.includes(option.label);
+                      return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                        Button,
+                        {
+                          variant: "quiet",
+                          role: multi ? "checkbox" : "radio",
+                          "aria-checked": selected,
+                          "aria-label": option.label,
+                          disabled: busy || submitted,
+                          className: "cs-askOption" + (selected ? " cs-askOption--selected" : ""),
+                          onClick: () => setAnswers({
+                            ...answers,
+                            [i2]: multi ? selected ? selectedValues.filter((value) => value !== option.label) : [...selectedValues, option.label] : [option.label]
+                          }),
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askCheck", "aria-hidden": "true", children: selected ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "check", size: 12 }) : null }),
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: "cs-askOptionText", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askOptionLabel", children: option.label }),
+                              option.description ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-askOptionDesc", children: option.description }) : null
+                            ] })
+                          ]
+                        },
+                        option.label
+                      );
+                    }) }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Field, { label: "\u5176\u4ED6\u56DE\u7B54", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                      TextInput,
+                      {
+                        value: custom2[i2] || "",
+                        disabled: busy || submitted || q.intent?.kind === "approval",
+                        onChange: (event) => setCustom({ ...custom2, [i2]: event.target.value })
+                      }
+                    ) })
+                  ] }, q.id || i2);
+                }) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("pre", { className: "cs-approvalPre", children: JSON.stringify(interaction.request, null, 2) }),
+                error62 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }) : null
+              ]
+            }
+          );
+        }
+        function RemotePageFrame({ locationPicker, title, eyebrow, onManage, children }) {
+          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-page cs-createPage", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("header", { className: "cs-createTop", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-createHeading", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-createTitleRow", children: [
+                  eyebrow ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-createEyebrow", children: eyebrow }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("h1", { className: "cs-createTitle", children: title })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createContext", "aria-label": "\u5F53\u524D\u5DE5\u4F5C\u4F4D\u7F6E", children: locationPicker })
+              ] }),
+              onManage ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createTopActions", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", variant: "quiet", icon: "settings", iconSize: 15, onClick: onManage, children: "\u7BA1\u7406\u8FDC\u7AEF\u2026" }) }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-createStage", children })
+          ] });
+        }
+        function RemoteCreateInner(props) {
+          const api = props.api;
+          const view = props.view;
+          const active = props.active !== false;
+          const notify = typeof props.notify === "function" ? props.notify : () => {
+          };
+          const locationPicker = props.locationPicker;
+          const onManage = props.onManage;
+          const [sessionStore, setSessionStore] = useState15(props.store || null);
+          const [current, setCurrent] = useState15(props.__initialCurrent || null);
+          const [loading, setLoading] = useState15(true);
+          const [error62, setError] = useState15("");
+          const [busy, setBusy] = useState15(false);
+          const [confirm, setConfirm] = useState15(null);
+          const [chatWindow, setChatWindow] = useState15(new RemoteChatWindow());
+          const [chatRevision, setChatRevision] = useState15(0);
+          const [followNonce, setFollowNonce] = useState15(0);
+          const [loadingOlder, setLoadingOlder] = useState15(false);
+          const [interactions, setInteractions] = useState15([]);
+          const [gateBusy, setGateBusy] = useState15(false);
+          const aliveRef = useRef15(true);
+          const loadGeneration = useRef15(0);
+          const busyRef = useRef15(false);
+          const currentRef = useRef15(current);
+          const sessionStoreRef = useRef15(sessionStore);
+          const chatWindowRef = useRef15(chatWindow);
+          const activeRef = useRef15(active);
+          currentRef.current = current;
+          sessionStoreRef.current = sessionStore;
+          chatWindowRef.current = chatWindow;
+          activeRef.current = active;
+          const ready = view.phase === "ready" && Boolean(view.host) && Boolean(sessionStore);
+          const snapshot = sessionStore?.snapshot || null;
+          const data = snapshot?.data;
+          const conversations = data?.conversations || [];
+          const conversation = conversations.find((item) => item.id === current && !item.archivedAt) || null;
+          const creation = conversation ? data?.creations?.find((item) => item.conversationId === conversation.id) || null : null;
+          const role = conversation?.botId ? data?.roles?.find((item) => item.id === conversation.botId) || null : null;
+          const termination = creation ? snapshot?.terminations?.[creation.id] : void 0;
+          const draftKey = current || "new";
+          const draft = sessionStore ? sessionStore.draft(draftKey) : { text: "", attachments: [], busy: false, error: "" };
+          const writable = ready && !draft.terminated && !termination?.requestedAt && !conversation?.archivedAt;
+          const composerDisabled = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
+          const specLocked = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
+          const canTerminate = ready && !termination?.abandonedAt && !conversation?.archivedAt;
+          const subscribeStore = sessionStore ? sessionStore.subscribe : NOOP_SUBSCRIBE2;
+          const readStoreVersion = sessionStore ? sessionStore.version : () => 0;
+          useSyncExternalStore2(subscribeStore, readStoreVersion, readStoreVersion);
+          useEffect14(() => {
+            aliveRef.current = true;
+            return () => {
+              aliveRef.current = false;
+              loadGeneration.current += 1;
+            };
+          }, []);
+          function fail(message) {
+            setError(message);
+            notify(message, "error");
+          }
+          function applySnapshot(fresh) {
+            const currentStore = sessionStoreRef.current;
+            if (!currentStore) return;
+            if (currentStore.snapshot && currentStore.snapshot.deploymentId !== fresh.deploymentId) {
+              const nextStore = typeof props.onResetStore === "function" ? props.onResetStore() : new RemoteSessionStore(api);
+              const resolved = nextStore || new RemoteSessionStore(api);
+              sessionStoreRef.current = resolved;
+              setSessionStore(resolved);
+              resolved.replace(fresh);
+              return;
+            }
+            currentStore.replace(fresh);
+          }
+          function normalizedSnapshot() {
+            if (!data) return null;
+            const activeId = current && conversations.some((item) => item.id === current && !item.archivedAt) ? current : null;
+            const artifacts = { ...data.artifacts || {} };
+            for (const record3 of data.creations || []) {
+              const term = snapshot?.terminations?.[record3.id];
+              if (!record3.completedAt || term?.requestedAt) delete artifacts[record3.id];
+            }
+            return {
+              ...data,
+              activeConversationId: activeId,
+              pendingAttachments: (data.pendingAttachments || []).filter((item) => !item.conversationId || item.conversationId === activeId),
+              artifacts
+            };
+          }
+          async function loadInitial() {
+            const generation = ++loadGeneration.current;
+            const store = sessionStoreRef.current;
+            if (!store || view.phase !== "ready" || !view.host) {
+              setLoading(false);
+              return;
+            }
+            setLoading(true);
+            setError("");
+            try {
+              let target = currentRef.current;
+              let fresh;
+              try {
+                fresh = await api.snapshot(target || void 0);
+              } catch (failure2) {
+                if (!target) throw failure2;
+                target = null;
+                fresh = await api.snapshot();
+              }
+              if (generation !== loadGeneration.current) return;
+              if (target && !fresh.data.conversations.some((item) => item.id === target && !item.archivedAt)) {
+                target = pickLatestConversation(fresh.data.conversations);
+                if (target) fresh = await api.snapshot(target);
+              } else if (!target) {
+                target = pickLatestConversation(fresh.data.conversations);
+                if (target) fresh = await api.snapshot(target);
+              }
+              if (generation !== loadGeneration.current) return;
+              applySnapshot(fresh);
+              currentRef.current = target;
+              setCurrent(target);
+              setLoading(false);
+            } catch (failure2) {
+              if (generation !== loadGeneration.current) return;
+              setError(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u5931\u8D25\u3002"));
+              setLoading(false);
+            }
+          }
+          useEffect14(() => {
+            void loadInitial();
+            return () => {
+              loadGeneration.current += 1;
+            };
+          }, [api, view.host?.id, view.phase, sessionStore]);
+          async function refreshFor(id) {
+            try {
+              const fresh = await api.snapshot(id);
+              if (currentRef.current === id || currentRef.current === null) {
+                applySnapshot(fresh);
+                currentRef.current = id;
+                setCurrent(id);
+              }
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5BF9\u8BDD\u5931\u8D25\u3002"));
+            }
+          }
+          useEffect14(() => {
+            if (!data) return;
+            const activeConversations = data.conversations.filter((item) => !item.archivedAt);
+            if (!current || !activeConversations.some((item) => item.id === current)) {
+              const next = pickLatestConversation(activeConversations);
+              if (next !== current) {
+                currentRef.current = next;
+                setCurrent(next);
+                if (next) void refreshFor(next);
+              }
+            }
+          }, [data, current]);
+          const sessionId = conversation?.sessionId || "";
+          useEffect14(() => {
+            const win = new RemoteChatWindow();
+            chatWindowRef.current = win;
+            setChatWindow(win);
+            setChatRevision((value) => value + 1);
+            if (!active || view.phase !== "ready" || !sessionId) return;
+            let valid = true;
+            const update = () => {
+              if (valid) setChatRevision((value) => value + 1);
+            };
+            const stop = api.follow(sessionId, (frame) => {
+              if (!valid) return;
+              win.apply(frame);
+              update();
+            }, (failure2) => {
+              if (!valid) return;
+              win.error = failure2.message;
+              win.running = null;
+              update();
+            });
+            api.sessionState(sessionId).then((state) => {
+              if (!valid) return;
+              win.running = typeof state?.running === "boolean" ? state.running : null;
+              update();
+            }).catch((failure2) => {
+              if (!valid) return;
+              win.error = failure2.message;
+              update();
+            });
+            return () => {
+              valid = false;
+              stop();
+            };
+          }, [api, sessionId, conversation?.id, view.phase, active, followNonce]);
+          useEffect14(() => {
+            if (!active || view.phase !== "ready" || !conversation?.sessionId || !current) return;
+            const target = current;
+            const sid = conversation.sessionId;
+            let valid = true;
+            let reading = false;
+            const timer = setInterval(async () => {
+              if (reading || !valid) return;
+              reading = true;
+              try {
+                const [fresh, state] = await Promise.all([
+                  api.snapshot(target),
+                  api.sessionState(sid).catch(() => null)
+                ]);
+                if (!valid || currentRef.current !== target) return;
+                applySnapshot(fresh);
+                if (state && typeof state.running === "boolean") {
+                  const win = chatWindowRef.current;
+                  win.running = state.running;
+                  setChatRevision((value) => value + 1);
+                }
+              } catch (failure2) {
+                if (valid) setError(messageOf2(failure2, "\u8FDC\u7AEF\u6743\u5A01\u72B6\u6001\u6682\u4E0D\u53EF\u8BFB\u53D6\uFF1B\u4FDD\u7559\u4E0A\u6B21\u786E\u8BA4\u7684\u8BB0\u5F55\u3002"));
+              } finally {
+                reading = false;
+              }
+            }, 2e3);
+            return () => {
+              valid = false;
+              clearInterval(timer);
+            };
+          }, [api, current, conversation?.sessionId, view.phase, active]);
+          useEffect14(() => {
+            if (!active || view.phase !== "ready") {
+              setInteractions([]);
+              return;
+            }
+            let valid = true;
+            let generation = -1;
+            let connected = true;
+            const canceled = /* @__PURE__ */ new Set();
+            const stop = api.events((event) => {
+              if (!valid || !connected && event.type !== "ready") return;
+              if (event.type === "ready") connected = true;
+              const eventGeneration = event.type === "interaction" ? event.interaction.generation : event.generation;
+              if (eventGeneration < generation) return;
+              if (eventGeneration > generation) {
+                generation = eventGeneration;
+                canceled.clear();
+                setInteractions([]);
+              }
+              if (event.type === "cancel") {
+                canceled.add(eventGeneration + "/" + event.eventId);
+                setInteractions((items) => items.filter((item) => item.eventId !== event.eventId));
+              } else if (event.type === "interaction") {
+                const key = eventGeneration + "/" + event.interaction.eventId;
+                if (!canceled.has(key)) {
+                  setInteractions((items) => [...items.filter((item) => item.eventId !== event.interaction.eventId), event.interaction]);
+                }
+              } else {
+                setInteractions([]);
+                if (event.type === "disconnected") {
+                  connected = false;
+                  setError(event.message || "\u8FDC\u7AEF\u89C2\u5BDF\u5DF2\u65AD\u5F00\uFF0C\u95EE\u9898\u8BF7\u6C42\u5DF2\u8FC7\u671F\uFF1B\u91CD\u65B0\u8FDE\u63A5\u8BFB\u53D6\u3002");
+                }
+              }
+            }, (failure2) => {
+              if (valid) {
+                connected = false;
+                setInteractions([]);
+                setError(failure2.message);
+              }
+            });
+            return () => {
+              valid = false;
+              stop();
+            };
+          }, [api, view.phase, active]);
+          async function refreshCurrent() {
+            try {
+              const fresh = await api.snapshot(currentRef.current || void 0);
+              applySnapshot(fresh);
+            } catch {
+            }
+          }
+          const refreshToken = props.refreshToken || 0;
+          useEffect14(() => {
+            if (!ready || !refreshToken) return;
+            void refreshCurrent();
+          }, [refreshToken]);
+          async function loadOlder() {
+            const win = chatWindowRef.current;
+            const id = currentRef.current;
+            const sid = conversation?.sessionId;
+            if (!sid || !id || loadingOlder) return;
+            setLoadingOlder(true);
+            try {
+              const value = await api.readSession(sid, win.before);
+              if (currentRef.current === id && chatWindowRef.current === win) {
+                win.prepend(value.records || value.entries || [], Boolean(value.hasMore));
+                setChatRevision((n) => n + 1);
+              }
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u8BFB\u53D6\u5386\u53F2\u5931\u8D25\u3002"));
+            } finally {
+              setLoadingOlder(false);
+            }
+          }
+          function makeCommand(action, payload, target, creationId, extra) {
+            const { conversationId: _conversationId, creationId: _creationId, ...rest } = payload || {};
+            const key = creationId ? "creation:" + creationId : target ? "conversation:" + target : null;
+            const revisions = sessionStoreRef.current?.snapshot?.revisions || {};
+            const base = {
+              operationId: newId(),
+              action,
+              ...target ? { conversationId: target } : {},
+              ...creationId ? { creationId } : {},
+              payload: action === "conversation.create" ? { ...rest, conversationId: target } : rest,
+              ...extra || {}
+            };
+            if (base.expectedRevision === void 0 && action !== "conversation.create" && key && revisions[key] !== void 0) {
+              base.expectedRevision = revisions[key];
+            }
+            return base;
+          }
+          async function submitAction(action, payload = {}, target = currentRef.current, creationId, extra) {
+            const store = sessionStoreRef.current;
+            if (!store) {
+              fail("\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u5C1A\u672A\u8BFB\u53D6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002");
+              return null;
+            }
+            if (!target && action !== "conversation.create") {
+              fail("\u8BF7\u5148\u9009\u62E9 Bot \u6216\u65B0\u5EFA\u5BF9\u8BDD\u3002");
+              return null;
+            }
+            const command = makeCommand(action, payload, target, creationId, extra);
+            const key = creationId ? "creation:" + creationId : target ? "conversation:" + target : null;
+            if (action !== "conversation.create" && key && command.expectedRevision === void 0) {
+              try {
+                const fresh = await api.snapshot(target || void 0);
+                applySnapshot(fresh);
+                const revision = sessionStoreRef.current?.snapshot?.revisions?.[key];
+                if (revision !== void 0) command.expectedRevision = revision;
+              } catch {
+              }
+            }
+            if (action !== "conversation.create" && key && command.expectedRevision === void 0) {
+              fail("\u8FDC\u7AEF\u72B6\u6001\u5C1A\u672A\u540C\u6B65\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u518D\u8BD5\u3002");
+              return null;
+            }
+            try {
+              const response = await store.submit(command);
+              const status = response.receipt.status;
+              if (status === "committed" || status === "admitted") {
+                if (response.receipt.viewUnavailable) setError("\u8FDC\u7AEF\u5DF2\u63A5\u53D7\uFF0C\u4F46\u89C6\u56FE\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\uFF0C\u4E0D\u8981\u91CD\u65B0\u6267\u884C\u3002");
+                if (target && currentRef.current === target) {
+                  if (response.snapshot) applySnapshot(response.snapshot);
+                  else {
+                    try {
+                      applySnapshot(await api.snapshot(target));
+                    } catch {
+                      try {
+                        applySnapshot(await api.snapshot());
+                      } catch {
+                      }
+                    }
+                  }
+                } else if (currentRef.current) {
+                  try {
+                    applySnapshot(await api.snapshot(currentRef.current));
+                  } catch {
+                  }
+                }
+                return response;
+              }
+              if (status === "rejected") {
+                const message = response.receipt.error?.message || (target ? store.draft(store.operationKey(action, target)).error : "") || "\u8FDC\u7AEF\u64CD\u4F5C\u88AB\u62D2\u7EDD\u3002";
+                fail(message);
+                return null;
+              }
+              setError("\u64CD\u4F5C\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF1B\u4E0D\u8981\u91CD\u53D1\u3002");
+              return null;
+            } catch (failure2) {
+              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5\uFF1B\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u8981\u91CD\u53D1\u3002"));
+              return null;
+            }
+          }
+          async function createConversation() {
+            const store = sessionStoreRef.current;
+            if (!store) return null;
+            if (store.pending().some(([, pending]) => pending.operation?.action === "conversation.create")) {
+              fail("\u4E0A\u6B21\u5EFA\u4F1A\u8BDD\u64CD\u4F5C\u5C1A\u5F85\u6838\u5BF9\uFF0C\u8BF7\u5148\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u80FD\u6362\u65B0 ID \u91CD\u53D1\u3002");
+              return null;
+            }
+            const target = newId();
+            const command = { operationId: newId(), action: "conversation.create", conversationId: target, payload: { conversationId: target } };
+            try {
+              const response = await store.submit(command);
+              if (response.receipt.status !== "committed" && response.receipt.status !== "admitted") {
+                const message = response.receipt.error?.message || store.draft(target).error || "\u65B0\u5EFA\u8FDC\u7AEF\u5BF9\u8BDD\u672A\u6210\u529F\u3002";
+                fail(message);
+                return null;
+              }
+              const result = response.receipt.result;
+              const createdId = result?.id || result?.conversationId || target;
+              const previous = store.draft("new");
+              if (previous.text) {
+                store.draft(createdId).text = previous.text;
+                previous.text = "";
+                store.emit();
+              }
+              currentRef.current = createdId;
+              setCurrent(createdId);
+              let fresh = response.snapshot;
+              if (!fresh || fresh.data.activeConversationId !== createdId) fresh = await api.snapshot(createdId);
+              applySnapshot(fresh);
+              setError("");
+              return { ...response, result: result ?? { id: createdId } };
+            } catch (failure2) {
+              fail(messageOf2(failure2, "\u65B0\u5EFA\u8FDC\u7AEF\u5BF9\u8BDD\u7ED3\u679C\u672A\u77E5\uFF1B\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF0C\u4E0D\u8981\u6362\u65B0 ID \u91CD\u53D1\u3002"));
+              return null;
+            }
+          }
+          async function ensureConversation() {
+            const currentId = currentRef.current;
+            const store = sessionStoreRef.current;
+            if (currentId && store?.snapshot?.data.conversations.some((item) => item.id === currentId && !item.archivedAt)) {
+              if (store.snapshot.revisions["conversation:" + currentId] === void 0) {
+                try {
+                  applySnapshot(await api.snapshot(currentId));
+                } catch (failure2) {
+                  fail(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5BF9\u8BDD\u5931\u8D25\u3002"));
+                  return null;
+                }
+              }
+              return currentId;
+            }
+            const created = await createConversation();
+            return created ? currentRef.current : null;
+          }
+          async function runAction(type, payload = {}, successMessage) {
+            if (!ready) {
+              fail("\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5\uFF0C\u8BF7\u5148\u8FDE\u63A5\u5E76\u9884\u68C0\u3002");
+              return null;
+            }
+            try {
+              if (type === "conversation.create") {
+                const response2 = await createConversation();
+                if (response2 && successMessage) notify(successMessage, "success");
+                return response2;
+              }
+              if (type === "conversation.select") {
+                const id = typeof payload.conversationId === "string" ? payload.conversationId : "";
+                if (!id) {
+                  fail("\u7F3A\u5C11\u5BF9\u8BDD ID\u3002");
+                  return null;
+                }
+                const fresh = await api.snapshot(id);
+                applySnapshot(fresh);
+                currentRef.current = id;
+                setCurrent(id);
+                return { result: null, snapshot: fresh };
+              }
+              if (type === "model.catalog") {
+                const target2 = currentRef.current;
+                if (!target2) {
+                  fail("\u8BF7\u5148\u65B0\u5EFA\u5BF9\u8BDD\u5E76\u9009\u62E9 Bot\u3002");
+                  return null;
+                }
+                const response2 = await submitAction("model.catalog", {}, target2);
+                if (!response2) return null;
+                return { result: response2.receipt.result, receipt: response2.receipt, snapshot: response2.snapshot };
+              }
+              if (type === "creation.execute") {
+                const creationId = typeof payload.creationId === "string" ? payload.creationId : "";
+                const store = sessionStoreRef.current;
+                const record3 = store?.snapshot?.data.creations.find((item) => item.id === creationId);
+                if (!record3?.brief) {
+                  fail("\u627E\u4E0D\u5230\u53EF\u6267\u884C\u7684\u4EFB\u52A1\u4E66\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002");
+                  return null;
+                }
+                const digest = await remoteBriefDigest(record3.brief);
+                const revision = store?.snapshot?.revisions["creation:" + record3.id];
+                const response2 = await submitAction(
+                  "creation.execute",
+                  { title: payload.title, content: payload.content },
+                  record3.conversationId,
+                  record3.id,
+                  { ...revision !== void 0 ? { expectedRevision: revision } : {}, expectedBriefDigest: digest }
+                );
+                if (response2 && successMessage) notify(successMessage, "success");
+                return response2;
+              }
+              let target = typeof payload.conversationId === "string" && payload.conversationId ? payload.conversationId : currentRef.current;
+              if ((type === "conversation.bot.set" || type === "attachment.add") && !target) {
+                target = await ensureConversation();
+                if (!target) return null;
+              }
+              if (type === "attachment.clear" && !target) {
+                return { result: null, snapshot: normalizedSnapshot() };
+              }
+              if (!target) {
+                fail("\u8BF7\u5148\u9009\u62E9 Bot \u6216\u65B0\u5EFA\u5BF9\u8BDD\u3002");
+                return null;
+              }
+              const response = await submitAction(type, payload, target);
+              if (response && successMessage) notify(successMessage, "success");
+              return response;
+            } catch (failure2) {
+              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\u3002"));
+              return null;
+            }
+          }
+          async function perform(fn, successMessage) {
+            if (busyRef.current) return false;
+            busyRef.current = true;
+            setBusy(true);
+            setError("");
+            try {
+              const ok = await fn();
+              if (ok && successMessage) notify(successMessage, "success");
+              return ok;
+            } catch (failure2) {
+              fail(messageOf2(failure2, "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\u3002"));
+              return false;
+            } finally {
+              busyRef.current = false;
+              setBusy(false);
+            }
+          }
+          async function recoverDraft(id) {
+            const store = sessionStoreRef.current;
+            if (!store) return;
+            await perform(async () => {
+              await store.recover(id);
+              await refreshCurrent();
+              return true;
+            }, "\u539F\u64CD\u4F5C\u5DF2\u6838\u5BF9\u3002");
+          }
+          async function stopCurrentTurn() {
+            const target = currentRef.current;
+            if (!target) return;
+            await perform(async () => Boolean(await submitAction("session.cancel", {}, target)));
+          }
+          async function abandonCurrent() {
+            const target = currentRef.current;
+            const store = sessionStoreRef.current;
+            if (!target || !store) return false;
+            return perform(async () => {
+              let creationId = creation?.id;
+              let extra = {};
+              if (!creationId) {
+                const reservation = store.draft(remoteOperationMemoryKey("creation.abandon", target));
+                reservation.busy = true;
+                store.emit();
+                try {
+                  const authority = await api.snapshot(target);
+                  applySnapshot(authority);
+                  const found = authority.data.creations.find((item) => item.conversationId === target);
+                  if (!found) throw new Error("\u8FDC\u7AEF\u5C1A\u672A\u786E\u8BA4\u672C\u6B21\u521B\u4F5C\uFF1B\u8BF7\u5148\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u5E76\u91CD\u65B0\u8BFB\u53D6\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u539F\u6D88\u606F\u3002");
+                  creationId = found.id;
+                  extra = { expectedRevision: authority.revisions["creation:" + found.id] };
+                } finally {
+                  reservation.busy = false;
+                  store.emit();
+                }
+              }
+              const response = await submitAction("creation.abandon", { queue: "discard" }, target, creationId, extra);
+              return Boolean(response);
+            });
+          }
+          const chat = {
+            revision: chatRevision,
+            phase: !sessionId ? "idle" : chatWindow.error ? "error" : chatWindow.records.length || chatWindow.running !== null ? "ready" : "loading",
+            messages: chatWindow.messages,
+            hasMore: chatWindow.hasMore,
+            running: chatWindow.running === true,
+            error: chatWindow.error,
+            sessionError: "",
+            loadingOlder,
+            retry: () => setFollowNonce((value) => value + 1),
+            loadOlder
+          };
+          const artifactAvailable = (creationId, path) => HEX64.test(snapshot?.artifactRevisions?.[creationId]?.[path] || "");
+          const artifactHref = (creationId, path, download) => {
+            const revision = snapshot?.artifactRevisions?.[creationId]?.[path];
+            if (!revision || !HEX64.test(revision)) return null;
+            return api.artifactUrl(creationId, path, revision, download);
+          };
+          const loadArtifactText = async (creationId, path) => {
+            const revision = snapshot?.artifactRevisions?.[creationId]?.[path];
+            if (!revision || !HEX64.test(revision)) throw new Error("\u4EA4\u4ED8\u7248\u672C\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002");
+            return api.artifactText(api.artifactUrl(creationId, path, revision));
+          };
+          const stageForCreation = (record3) => {
+            const term = snapshot?.terminations?.[record3.id];
+            if (term?.abandonedAt) return { label: "\u5DF2\u653E\u5F03", tone: "danger" };
+            if (term?.requestedAt) return { label: "\u653E\u5F03\u5F85\u6838\u5BF9", tone: "warning" };
+            if (record3.completedAt) return { label: "\u5DF2\u5B8C\u6210", tone: "success" };
+            if (record3.executedAt) {
+              return {
+                label: chatWindow.running === true ? "\u6267\u884C\u4E2D" : chatWindow.running === false ? "\u5DF2\u505C\u6B62 \xB7 \u5F85\u7EE7\u7EED" : "\u6267\u884C\u72B6\u6001\u672A\u77E5",
+                tone: chatWindow.running === true ? "success" : "warning"
+              };
+            }
+            if (record3.brief) return { label: "\u5F85\u786E\u8BA4", tone: "warning" };
+            return { label: "\u5C1A\u672A\u5F00\u59CB", tone: "neutral" };
+          };
+          const presetAgents = data?.executionCatalog?.environments?.find((env) => env.id === "dsh")?.agents || [];
+          const presetNode = conversation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-contextGroup", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-contextLabel", children: "Preset" }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+              Select,
+              {
+                className: "cs-remotePresetSelect",
+                "aria-label": "\u8FDC\u7AEF\u4F1A\u8BDD preset",
+                value: conversation.agentPreset || "",
+                disabled: !writable || Boolean(conversation.sessionId) || Boolean(sessionStore?.locked(draftKey)) || !role,
+                onChange: (event) => {
+                  void runAction("conversation.preset.set", { agentPreset: event.target.value || null });
+                },
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("option", { value: "", children: "Bot \u9ED8\u8BA4 preset" }),
+                  presetAgents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("option", { value: agent.id, disabled: Boolean(agent.broken), children: [
+                    agent.name,
+                    agent.broken ? " \xB7 \u4E0D\u53EF\u7528" : ""
+                  ] }, agent.id))
+                ]
+              }
+            )
+          ] }) : null;
+          const draftController = useMemo8(() => ({
+            text: draft.text || "",
+            setText: (value) => {
+              const store = sessionStoreRef.current;
+              if (store) store.edit(currentRef.current || "new", value);
+            }
+          }), [draft.text, draftKey, sessionStore]);
+          const composerNoticeList = [];
+          if (view.message) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "info", children: view.message }, "view-message"));
+          if (error62) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }, "page-error"));
+          if (draft.error) composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: draft.error }, "draft-error"));
+          if (draft.terminated) {
+            composerNoticeList.push(
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u8F93\u5165\u5DF2\u7EC8\u6B62\uFF1B\u662F\u5426\u66FE\u88AB Native \u63A5\u53D7\u4ECD\u672A\u77E5\u3002\u8BF7\u4EE5\u8FDC\u7AEF\u653E\u5F03\u6216\u5220\u9664\u7EC8\u6001\u4E3A\u51C6\uFF0C\u4E0D\u4EE3\u8868\u521B\u4F5C\u5B8C\u6210\u3002" }, "terminated")
+            );
+          }
+          if (draft.operation) {
+            composerNoticeList.push(
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                Notice,
+                {
+                  tone: "warning",
+                  icon: "clock",
+                  action: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { size: "sm", disabled: draft.busy, onClick: () => {
+                    void recoverDraft(draftKey);
+                  }, children: "\u67E5\u8BE2\u539F\u64CD\u4F5C" }),
+                  children: [
+                    "\u539F\u64CD\u4F5C ",
+                    draft.operation.operationId,
+                    "\uFF1A",
+                    draft.receipt?.status || "submitted",
+                    "\u3002\u6B63\u6587\u548C\u76EE\u6807\u9501\u5B9A\uFF0C\u6838\u5BF9\u524D\u4E0D\u80FD\u91CD\u53D1\u3002"
+                  ]
+                },
+                "pending-current"
+              )
+            );
+          }
+          if (sessionStore) {
+            for (const [id, pendingDraft] of sessionStore.pending()) {
+              if (id === draftKey || !pendingDraft.operation) continue;
+              composerNoticeList.push(
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                  Notice,
+                  {
+                    tone: "warning",
+                    icon: "clock",
+                    action: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Button, { size: "sm", disabled: pendingDraft.busy, onClick: () => {
+                      void recoverDraft(id);
+                    }, children: [
+                      "\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF1A",
+                      id
+                    ] }),
+                    children: [
+                      "\u72EC\u7ACB\u5BF9\u8BDD\u7684\u539F\u64CD\u4F5C ",
+                      pendingDraft.operation.operationId,
+                      " \u5C1A\u5F85\u6838\u5BF9\uFF1B\u4E0D\u80FD\u7528\u65B0 ID \u91CD\u53D1\u3002"
+                    ]
+                  },
+                  id
+                )
+              );
+            }
+          }
+          if (conversation && termination?.requestedAt && !termination.abandonedAt) {
+            composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\u3002" }, "termination"));
+          }
+          const composerNotices = composerNoticeList.length ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-composerNotices", children: composerNoticeList }) : null;
+          const showStop = Boolean(conversation?.sessionId || draft.operation?.action === "conversation.chat");
+          const composerActions = showStop || creation && !creation.completedAt && !termination?.requestedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteComposerActions", children: [
+            showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Button,
+              {
+                size: "sm",
+                variant: "quiet",
+                disabled: !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.cancel", draftKey)),
+                onClick: () => {
+                  void stopCurrentTurn();
+                },
+                children: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21"
+              }
+            ) : null,
+            showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Button,
+              {
+                size: "sm",
+                variant: "quiet",
+                disabled: !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("session.queue.clear", draftKey)),
+                onClick: () => setConfirm({
+                  type: "queue",
+                  target: current,
+                  title: "\u6E05\u7A7A\u8FDC\u7AEF\u5F85\u53D1\u9001\u961F\u5217\uFF1F",
+                  message: "\u4EC5\u79FB\u9664\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\uFF0C\u4E0D\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u6216\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u3002"
+                }),
+                children: "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217"
+              }
+            ) : null,
+            !creation && showStop ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Button,
+              {
+                size: "sm",
+                variant: "danger",
+                disabled: !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
+                onClick: () => setConfirm({
+                  type: "abandon",
+                  target: current,
+                  title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
+                  message: "\u5148\u8BFB\u53D6\u8FDC\u7AEF\u786E\u8BA4\u7684\u521B\u4F5C\u76EE\u6807\uFF0C\u518D\u505C\u6B62\u5E76\u5904\u7F6E\u961F\u5217\u3002\u539F\u6D88\u606F\u7ED3\u679C\u672A\u77E5\u4F1A\u4FDD\u7559\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u6216\u5220\u9664\u539F\u64CD\u4F5C\u3002"
+                }),
+                children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C"
+              }
+            ) : null
+          ] }) : null;
+          const taskExtras = creation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteTaskExtras", children: [
+            termination?.requestedAt && !termination.abandonedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\uFF1B\u4E0D\u4F1A\u4F2A\u9020\u6210\u5B8C\u6210\u3002" }) : null,
+            termination?.externalWorkUnknown ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u53EF\u80FD\u4ECD\u5728\u8FD0\u884C\uFF1B\u505C\u6B62\u521B\u4F5C\u4E0D\u64A4\u9500\u5916\u90E8\u52A8\u4F5C\u3002" }) : null,
+            !creation.completedAt && !termination?.requestedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Button,
+              {
+                variant: "danger",
+                disabled: !canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey("creation.abandon", draftKey)),
+                onClick: () => setConfirm({
+                  type: "abandon",
+                  target: current,
+                  title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F",
+                  message: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u5E76\u5904\u7F6E\u5F85\u53D1\u9001\u961F\u5217\uFF1B\u4EC5\u5728\u8FDC\u7AEF\u786E\u8BC1\u7ED3\u7B97\u540E\u624D\u663E\u793A\u5DF2\u653E\u5F03\u5E76\u5141\u8BB8\u5F52\u6863\u3002\u7B2C\u4E09\u65B9\u5F02\u6B65\u52A8\u4F5C\u53EF\u80FD\u7EE7\u7EED\uFF0C\u53D6\u6D88\u4E0D\u4FDD\u8BC1\u8D39\u7528\u505C\u6B62\u3002"
+                }),
+                children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C"
+              }
+            ) : null
+          ] }) : null;
+          const pendingInteraction = active && conversation ? interactions.find((item) => item.agentId === conversation.sessionId && (item.event === "user-questions/request" || item.event === "approval/request")) : void 0;
+          async function connectFromGate() {
+            if (gateBusy || typeof props.onConnect !== "function") return;
+            setGateBusy(true);
+            setError("");
+            try {
+              await props.onConnect();
+            } catch (failure2) {
+              setError(messageOf2(failure2, "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"));
+            } finally {
+              setGateBusy(false);
+            }
+          }
+          if (!ready) {
+            const hostName = view.host?.name || "";
+            const phaseLabel = view.host ? REMOTE_PHASE_LABELS[view.phase] || "\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5" : "\u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDC\u7AEF\u4E3B\u673A";
+            return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: view.host ? "server" : "settings", size: 21 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: view.host ? hostName + " \xB7 " + phaseLabel : phaseLabel }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: view.message || (view.host ? "\u8FDE\u63A5\u540E\u5373\u53EF\u590D\u7528\u521B\u4F5C\u754C\u9762\uFF1B\u8FDE\u63A5\u53EA\u505A\u9884\u68C0\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u670D\u52A1\u3002" : "\u5728\u300C\u8FDC\u7AEF\u300D\u9875\u9762\u4ECE\u672C\u673A SSH \u914D\u7F6E\u9009\u62E9\uFF0C\u6216\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A\u3002") }),
+              error62 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
+                view.host ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, loading: gateBusy, onClick: () => {
+                  void connectFromGate();
+                }, children: "\u8FDE\u63A5\u5E76\u9884\u68C0" }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
+              ] })
+            ] }) });
+          }
+          const normalized = normalizedSnapshot();
+          if (!normalized) {
+            if (loading) {
+              return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Spinner, { size: 22 }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A" })
+              ] }) });
+            }
+            return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "alert", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "alert", size: 21 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u6CA1\u80FD\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A" }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: error62 || "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, onClick: () => {
+                  void loadInitial();
+                }, children: "\u91CD\u65B0\u8BFB\u53D6" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
+              ] })
+            ] }) });
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              CreateWorkspace,
+              {
+                snapshot: normalized,
+                runAction,
+                chat,
+                busy,
+                refreshSnapshot: refreshCurrent,
+                locationPicker,
+                extraContext: presetNode,
+                composerNotices,
+                extraComposerActions: composerActions,
+                taskExtras,
+                draftController,
+                composerDisabled,
+                specLocked,
+                artifactHref,
+                artifactAvailable,
+                loadArtifactText,
+                stageForCreation,
+                archiveBlocked: (targetConversation) => {
+                  const record3 = data?.creations?.find((item) => item.conversationId === targetConversation.id);
+                  const term = record3 ? snapshot?.terminations?.[record3.id] : void 0;
+                  if (term?.abandonedAt) return false;
+                  const activeWork = Boolean(record3 && (record3.brief || record3.executedAt) && !record3.completedAt);
+                  const running = targetConversation.id === current && chatWindow.running === true;
+                  return activeWork || running;
+                }
+              }
+            ),
+            active && confirm ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              ConfirmDialog,
+              {
+                title: confirm.title,
+                message: confirm.message,
+                confirmLabel: "\u786E\u8BA4",
+                busy,
+                onCancel: () => {
+                  if (!busy) setConfirm(null);
+                },
+                onConfirm: async () => {
+                  let ok = false;
+                  if (confirm.type === "queue") {
+                    ok = await perform(async () => Boolean(await submitAction("session.queue.clear", {}, confirm.target || currentRef.current)));
+                  } else if (confirm.type === "abandon") {
+                    ok = await abandonCurrent();
+                  }
+                  if (ok) setConfirm(null);
+                }
+              }
+            ) : null,
+            active && pendingInteraction ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              InteractionDialog,
+              {
+                interaction: pendingInteraction,
+                api,
+                onDone: () => setInteractions((items) => items.filter((item) => item.eventId !== pendingInteraction.eventId))
+              },
+              pendingInteraction.generation + "/" + pendingInteraction.eventId
+            ) : null
+          ] });
+        }
+        function RemoteCreatePage(props) {
+          return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+            ErrorBoundary,
+            {
+              resetKey: props.view?.host?.id || props.api,
+              fallback: (failure2, reset) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker: props.locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage: props.onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "alert", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "alert", size: 21 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: "\u8FDC\u7AEF\u521B\u4F5C\u754C\u9762\u6682\u65F6\u65E0\u6CD5\u663E\u793A" }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: messageOf2(failure2, "\u9875\u9762\u6E32\u67D3\u65F6\u53D1\u751F\u672A\u77E5\u9519\u8BEF\u3002") }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "refresh", iconSize: 15, onClick: reset, children: "\u91CD\u8BD5\u5F53\u524D\u9875\u9762" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: props.onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
+                ] })
+              ] }) }),
+              children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemoteCreateInner, { ...props })
+            }
+          );
+        }
+        return { RemoteCreatePage };
+      }
+
+      // src/client/remote/styles.ts
+      var REMOTE_STUDIO_CSS = [
+        ".cs-remoteConfigPage{display:flex;flex-direction:column;gap:18px;min-width:0}",
+        ".cs-remoteConfigCard{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px}",
+        ".cs-remoteConfigCard h2,.cs-remoteConfigCard h3{margin:0}",
+        ".cs-remoteConfigHint{margin:0;color:var(--cs-muted);font-size:12.5px;line-height:1.65;overflow-wrap:anywhere}",
+        ".cs-remoteConfigHostName{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}",
+        ".cs-remoteConfigHostMeta{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
+        ".cs-remoteConfigActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+        ".cs-remoteConfigList{display:flex;flex-direction:column;gap:8px;min-width:0}",
+        ".cs-remoteConfigHost{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent)}",
+        ".cs-remoteConfigHostMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 220px}",
+        ".cs-remoteConfigSummary{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;color:var(--cs-muted);font-size:12.5px;line-height:1.6}",
+        ".cs-remoteConfigDetails{margin-top:2px;padding-top:10px;border-top:1px solid var(--cs-border)}",
+        ".cs-remoteConfigDetails summary{cursor:pointer;color:var(--cs-muted);font-size:12px;line-height:1.6}",
+        ".cs-remoteConfigDetails dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:10px 0 0;font-size:12px;line-height:1.6}",
+        ".cs-remoteConfigDetails dt{color:var(--cs-muted)}",
+        ".cs-remoteConfigDetails dd{margin:0;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
+        ".cs-remoteConfigBots{display:flex;flex-direction:column;gap:8px;min-width:0}",
+        ".cs-remoteConfigBot{display:flex;flex-direction:column;gap:3px;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}",
+        ".cs-remoteConfigBotName{font-size:13px;font-weight:650;line-height:1.45}",
+        ".cs-remoteConfigBotMeta{color:var(--cs-muted);font-size:12px;line-height:1.55}",
+        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}}"
+      ].join("\n");
 
       // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.js
       var external_exports = {};
@@ -31115,12 +33662,16 @@
         id: safeId,
         name: external_exports.string().trim().min(1).max(80),
         mode: external_exports.enum(["managed", "external"]),
-        sshAlias: external_exports.string().min(1).max(160).regex(/^[A-Za-z0-9_.-]+$/).optional(),
+        sshAlias: external_exports.string().trim().min(1).max(160).regex(/^[A-Za-z0-9_.-]+$/).optional(),
+        sshHost: external_exports.string().trim().min(1).max(255).regex(/^(?!-)[A-Za-z0-9_.:%\[\]-]+$/).optional(),
+        sshUser: external_exports.string().trim().min(1).max(128).regex(/^(?!-)[A-Za-z0-9_.-]+$/).optional(),
+        sshPort: external_exports.number().int().min(1).max(65535).optional(),
+        sshIdentityFile: external_exports.string().trim().min(1).max(1e3).refine((value) => !/[\0\r\n]/.test(value), "SSH \u79C1\u94A5\u8DEF\u5F84\u65E0\u6548").optional(),
         url: external_exports.string().url().max(2048).optional(),
         root: external_exports.string().min(1).max(1e3).optional(),
         deploymentId: safeId.optional()
-      }).superRefine((host, ctx) => {
-        if (host.mode === "managed" && !host.sshAlias) ctx.addIssue({ code: "custom", message: "\u6258\u7BA1\u8FDC\u7AEF\u9700\u8981 SSH \u522B\u540D", path: ["sshAlias"] });
+      }).strict().superRefine((host, ctx) => {
+        if (host.mode === "managed" && !host.sshAlias && !host.sshHost) ctx.addIssue({ code: "custom", message: "\u6258\u7BA1\u8FDC\u7AEF\u9700\u8981 SSH \u522B\u540D\u6216\u624B\u52A8 SSH \u4E3B\u673A", path: ["sshHost"] });
         if (host.mode === "external" && !host.url) ctx.addIssue({ code: "custom", message: "\u5DF2\u6709\u8FDC\u7AEF\u9700\u8981 DSH Web \u5730\u5740", path: ["url"] });
       });
       var remoteCommandSchema = external_exports.object({
@@ -31144,14 +33695,15 @@
         status;
       };
       function createRemoteApi(fetcher = (input2, init) => fetch(input2, init), eventSource = typeof EventSource === "undefined" ? null : EventSource, timeoutMs = 3e4) {
-        async function request(path, body, text = false) {
+        async function request(path, body, text = false, timeoutOverride) {
           const controller = new AbortController();
           let timer;
+          const effectiveTimeout = Math.max(timeoutMs, timeoutOverride ?? timeoutMs);
           const timeout = new Promise((_, reject) => {
             timer = setTimeout(() => {
               controller.abort();
               reject(new RemoteApiError("\u8FDC\u7AEF\u54CD\u5E94\u8D85\u65F6\uFF0C\u7ED3\u679C\u53EF\u80FD\u4ECD\u5728\u5904\u7406\u4E2D\uFF1B\u8BF7\u6838\u5BF9\u539F\u64CD\u4F5C\uFF0C\u4E0D\u8981\u91CD\u590D\u53D1\u9001\u3002", "TIMEOUT"));
-            }, timeoutMs);
+            }, effectiveTimeout);
           });
           try {
             const response = await Promise.race([fetcher(`${REMOTE_LOCAL_API}${path}`, { signal: controller.signal, ...body === void 0 ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } }), timeout]);
@@ -31185,12 +33737,16 @@
         return {
           status: () => request("/status"),
           saveHost: (host, token) => request("/host", { host, ...token ? { token } : {} }),
-          connect: () => request("/connect", {}),
+          hosts: () => request("/hosts"),
+          sshConfig: () => request("/ssh-config"),
+          activateHost: (id) => request("/host/activate", { id }),
+          removeHost: (id) => request("/host/remove", { id }),
+          connect: () => request("/connect", {}, false, 6e4),
           disconnect: () => request("/disconnect", {}),
-          prepare: () => request("/prepare", { confirmed: true }),
-          start: () => request("/start", { confirmed: true }),
-          upgrade: () => request("/upgrade", { confirmed: true }),
-          deploy: (roleId) => request("/deploy", { roleId }),
+          prepare: () => request("/prepare", { confirmed: true }, false, 9e5),
+          start: () => request("/start", { confirmed: true }, false, 18e4),
+          upgrade: () => request("/upgrade", { confirmed: true }, false, 6e5),
+          deploy: (roleId) => request("/deploy", { roleId }, false, 18e4),
           deploySources: () => request("/deploy/sources"),
           snapshot: (conversationId) => request("/snapshot" + (conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : "")),
           action: (command) => request("/action", command),
@@ -31209,917 +33765,13 @@
       }
       var defaultRemoteApi = createRemoteApi();
 
-      // src/client/remote/session-store.ts
-      function isRemoteTerminationAction(action) {
-        return ["session.cancel", "session.queue.clear", "creation.abandon"].includes(action);
-      }
-      function remoteOperationMemoryKey(action, conversationId) {
-        return isRemoteTerminationAction(action) ? `@termination:${conversationId}:${action}` : conversationId;
-      }
-      function isRemoteLifecycleAction(action) {
-        return ["conversation.archive", "conversation.delete", "conversation.restore", "conversation.rename"].includes(action);
-      }
-      var RemoteSessionStore = class {
-        constructor(api) {
-          this.api = api;
-        }
-        api;
-        drafts = /* @__PURE__ */ new Map();
-        listeners = /* @__PURE__ */ new Set();
-        revision = 0;
-        snapshot = null;
-        subscribe = (listener) => {
-          this.listeners.add(listener);
-          return () => {
-            this.listeners.delete(listener);
-          };
-        };
-        version = () => this.revision;
-        emit() {
-          this.revision++;
-          for (const listener of this.listeners) listener();
-        }
-        draft(id) {
-          let value = this.drafts.get(id);
-          if (!value) {
-            value = { text: "", attachments: [], busy: false, error: "" };
-            this.drafts.set(id, value);
-          }
-          return value;
-        }
-        pending() {
-          return [...this.drafts.entries()].filter(([, draft]) => !!draft.operation);
-        }
-        pendingLocked(id) {
-          const value = this.draft(id);
-          return value.busy || !!value.operation;
-        }
-        /** Composer/Spec locks do not prohibit authorized historical lifecycle actions. */
-        locked(id) {
-          return this.pendingLocked(id) || !!this.draft(id).terminated;
-        }
-        operationKey(action, target) {
-          return isRemoteLifecycleAction(action) && this.draft(target).terminated ? `@lifecycle:${target}:${action}` : remoteOperationMemoryKey(action, target);
-        }
-        actionLocked(action, target) {
-          const key = this.operationKey(action, target);
-          return isRemoteLifecycleAction(action) ? this.pendingLocked(key) : this.locked(key);
-        }
-        edit(id, text) {
-          if (!this.locked(id)) {
-            this.draft(id).text = text;
-            this.emit();
-          }
-        }
-        replace(snapshot) {
-          if (this.snapshot && this.snapshot.deploymentId !== snapshot.deploymentId) throw new Error("\u8FDC\u7AEF\u90E8\u7F72\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF1B\u539F\u5BF9\u8BDD\u548C\u8349\u7A3F\u4E0D\u4F1A\u8FC1\u79FB\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u4E3B\u673A\u3002");
-          if (this.snapshot && Object.entries(this.snapshot.revisions).some(([key, revision]) => snapshot.revisions[key] !== void 0 && snapshot.revisions[key] < revision)) return;
-          for (const attachment of snapshot.data.pendingAttachments) {
-            if (!attachment.conversationId) continue;
-            const draft = this.draft(attachment.conversationId);
-            if (!draft.attachments.includes(attachment.id)) draft.attachments.push(attachment.id);
-          }
-          this.snapshot = structuredClone(snapshot);
-          this.emit();
-        }
-        async submit(command) {
-          const target = command.conversationId || command.creationId || command.operationId;
-          const id = this.operationKey(command.action, target);
-          const draft = this.draft(id);
-          if (draft.busy || draft.operation || draft.terminated) throw new Error("\u539F\u64CD\u4F5C\u5C1A\u5F85\u6838\u5BF9\uFF0C\u4E0D\u80FD\u7528\u65B0 ID \u91CD\u53D1\u3002");
-          draft.operation = structuredClone(command);
-          draft.busy = true;
-          draft.error = "";
-          this.emit();
-          try {
-            const response = await this.api.action(draft.operation);
-            if (response.snapshot) this.replace(response.snapshot);
-            this.settle(id, response.receipt);
-            return response;
-          } catch (error62) {
-            draft.receipt = { operationId: command.operationId, action: command.action, status: "unknown" };
-            draft.error = error62 instanceof Error ? error62.message : "\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5";
-            throw error62;
-          } finally {
-            draft.busy = false;
-            this.emit();
-          }
-        }
-        settle(id, receipt) {
-          const draft = this.draft(id);
-          if (draft.operation?.operationId !== receipt.operationId) return;
-          draft.receipt = receipt;
-          const result = receipt.result;
-          if (receipt.status === "committed" && draft.operation.action === "conversation.chat" && result?.deliveryTerminated === true) {
-            draft.terminated = true;
-            draft.operation = void 0;
-            draft.error = "\u8F93\u5165\u5DF2\u7EC8\u6B62\uFF1B\u662F\u5426\u66FE\u88AB Native \u63A5\u53D7\u4ECD\u672A\u77E5\u3002\u8BF7\u4EE5\u8FDC\u7AEF\u653E\u5F03\u6216\u5220\u9664\u7EC8\u6001\u4E3A\u51C6\uFF0C\u4E0D\u4EE3\u8868\u521B\u4F5C\u5B8C\u6210\u3002";
-          } else if (receipt.status === "committed" || receipt.status === "admitted") {
-            if (draft.operation.action === "conversation.chat") {
-              draft.admitted = true;
-              draft.text = "";
-              draft.attachments = [];
-            }
-            if (draft.operation.action === "attachment.remove") draft.attachments = draft.attachments.filter((id2) => id2 !== draft.operation.payload.attachmentId);
-            if (draft.operation.action === "attachment.clear" || draft.operation.action === "conversation.delete") draft.attachments = [];
-            if (draft.operation.action === "conversation.delete") draft.text = "";
-            draft.operation = void 0;
-            draft.error = receipt.viewUnavailable ? "\u8FDC\u7AEF\u5DF2\u63A5\u53D7\uFF0C\u4F46\u89C6\u56FE\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\uFF0C\u4E0D\u8981\u91CD\u65B0\u6267\u884C\u3002" : "";
-          } else if (receipt.status === "rejected") {
-            draft.operation = void 0;
-            draft.error = receipt.error?.message || "\u8FDC\u7AEF\u786E\u5B9A\u62D2\u7EDD\uFF0C\u53EF\u4FEE\u6539\u540E\u91CD\u65B0\u63D0\u4EA4\u3002";
-          } else {
-            draft.error = "\u7ED3\u679C\u672A\u77E5\u6216\u5C1A\u672A\u63A5\u7EB3\uFF1B\u76EE\u6807\u4E0E\u6B63\u6587\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C\u3002";
-          }
-          this.emit();
-        }
-        async recover(id) {
-          const draft = this.draft(id);
-          if (!draft.operation || draft.busy) return;
-          draft.busy = true;
-          this.emit();
-          try {
-            this.settle(id, await this.api.operation(draft.operation.operationId));
-          } finally {
-            draft.busy = false;
-            this.emit();
-          }
-        }
-      };
-      var RemoteChatWindow = class {
-        records = [];
-        running = null;
-        hasMore = false;
-        error = "";
-        apply(frame) {
-          if (frame.type === "snapshot") {
-            this.error = "";
-            this.records = Array.isArray(frame.records) ? frame.records.slice(-500).map((record3) => record3.type === "event" ? record3 : { type: "event", event: record3 }) : [];
-            this.hasMore = !!frame.hasMore || Array.isArray(frame.records) && frame.records.length > 500;
-            const running = frame.running ?? frame.state?.running;
-            if (typeof running === "boolean") this.running = running;
-          } else if (frame.type === "event") this.merge([frame.event ? frame : { type: "event", event: frame }]);
-          else if (frame.type === "state" || frame.type === "session") {
-            if (typeof frame.running === "boolean") this.running = frame.running;
-          }
-        }
-        merge(records) {
-          const bySeq = /* @__PURE__ */ new Map();
-          for (const record3 of [...this.records, ...records]) bySeq.set(record3.event?.seq ?? record3.seq ?? JSON.stringify(record3), record3.type === "event" ? record3 : { type: "event", event: record3 });
-          this.records = [...bySeq.values()].sort((a, b) => (a.event?.seq || 0) - (b.event?.seq || 0)).slice(-1e3);
-        }
-        prepend(records, hasMore) {
-          const recent = this.records;
-          this.records = [];
-          this.merge([...records, ...recent]);
-          const oldest = records[0]?.event?.seq ?? records[0]?.seq;
-          if (oldest !== void 0 && this.before !== void 0 && this.before > oldest) {
-            this.records = [];
-            this.merge(records);
-          }
-          this.hasMore = hasMore;
-        }
-        get messages() {
-          return chatMessages(this.records);
-        }
-        get before() {
-          return this.records[0]?.event?.seq;
-        }
-      };
-
-      // src/client/remote/brief-digest.ts
-      async function remoteBriefDigest(brief) {
-        if (!globalThis.crypto?.subtle) throw new Error("\u5F53\u524D\u73AF\u5883\u65E0\u6CD5\u6821\u9A8C\u4EFB\u52A1\u4E66\u6458\u8981\uFF0C\u8BF7\u5728\u53D7\u4FE1\u6D4F\u89C8\u5668\u4E2D\u91CD\u65B0\u6253\u5F00\u3002");
-        const canonical = JSON.stringify([brief.title, brief.content, brief.submittedAt]);
-        const hash2 = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
-        return Array.from(new Uint8Array(hash2), (byte) => byte.toString(16).padStart(2, "0")).join("");
-      }
-
-      // src/client/remote/styles.ts
-      var REMOTE_STUDIO_CSS = [
-        ".cs-remotePage{display:flex;flex-direction:column;gap:16px;min-height:100%;color:var(--cs-text);padding:24px 32px;overflow-x:hidden}",
-        ".cs-remoteHeader{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}",
-        ".cs-remoteHeader h1{font-family:var(--cs-font-display);font-size:24px;font-weight:400;margin:6px 0;overflow-wrap:anywhere}",
-        ".cs-remoteEyebrow{font-size:12px;color:var(--cs-muted)}",
-        ".cs-remoteActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-        ".cs-remoteConfig{width:min(720px,100%);margin:16px auto;display:flex;flex-direction:column;gap:16px;padding:24px}",
-        ".cs-remoteConfig h2,.cs-remoteBot h3,.cs-remoteQuestion h3{font-family:var(--cs-font-display);font-weight:400;margin:0}",
-        ".cs-remoteConfig p,.cs-remoteContext p{color:var(--cs-muted);line-height:1.6}",
-        ".cs-remoteContext{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--cs-border);padding:12px 0}",
-        ".cs-remoteChat{flex:1;min-height:160px;max-height:56vh;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable both-edges;padding:16px 0}",
-        ".cs-remoteMessage{max-width:var(--cs-chat-rail);margin:0 auto 24px;overflow-wrap:anywhere}",
-        ".cs-remoteMessage--user{max-width:min(72ch,80%);margin-right:0;background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:14px;padding:12px 16px}",
-        ".cs-remoteComposer{width:100%;max-width:var(--cs-chat-rail);margin:0 auto;display:flex;flex-direction:column;gap:12px;background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:16px;padding:16px}",
-        ".cs-remoteComposer textarea{resize:none}",
-        ".cs-remoteConversation,.cs-remoteArtifact,.cs-remoteBot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:16px;margin:12px 0;overflow-wrap:anywhere}",
-        ".cs-remoteBot{align-items:start;flex-direction:column}",
-        ".cs-remoteQuestion{display:flex;flex-direction:column;gap:12px;margin:16px 0}",
-        ".cs-remotePage pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}",
-        ".cs-remotePreviewImage{display:block;max-width:100%;max-height:60vh;object-fit:contain;margin:auto}",
-        "@media(max-width:760px){.cs-remotePage{padding:16px}.cs-remoteContext{gap:12px}.cs-remoteConfig{padding:16px}.cs-remoteHeader h1{font-size:20px}}"
-      ].join("\n");
-
-      // src/client/remote/pages.tsx
-      var import_jsx_runtime13 = require("react/jsx-runtime");
-      var phaseLabels = { unconfigured: "\u672A\u914D\u7F6E", disconnected: "\u5DF2\u65AD\u5F00", connecting: "\u8FDE\u63A5\u4E2D", ready: "\u5DF2\u5C31\u7EEA", "needs-update": "\u7248\u672C\u5F85\u66F4\u65B0", "auth-required": "\u9700\u8981\u91CD\u65B0\u6388\u6743", incompatible: "\u7248\u672C\u4E0D\u517C\u5BB9", error: "\u8FDE\u63A5\u9519\u8BEF" };
-      var newId = () => `remote-${crypto.randomUUID()}`;
-      function createRemoteStudio(React31, core) {
-        const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useSyncExternalStore: useSyncExternalStore2 } = React31;
-        const { Button, ButtonLink, Field, TextInput, TextArea, Select, Modal, ConfirmDialog, Drawer, Notice, InlineError, Markdown, Card, Badge, FileInput, ErrorBoundary } = core;
-        function InteractionDialog({ interaction, api, onDone }) {
-          const [answers, setAnswers] = useState15({});
-          const [custom2, setCustom] = useState15({});
-          const [busy, setBusy] = useState15(false);
-          const [error62, setError] = useState15("");
-          const decision = useRef15(newId());
-          const submittedOutcome = useRef15(void 0);
-          const [submitted, setSubmitted] = useState15(false);
-          const questions = Array.isArray(interaction.request.questions) ? interaction.request.questions : [];
-          const questionMode = interaction.event === "user-questions/request";
-          async function answer(outcome) {
-            if (busy) return;
-            setBusy(true);
-            setError("");
-            try {
-              if (submittedOutcome.current === void 0) submittedOutcome.current = structuredClone(outcome);
-              setSubmitted(true);
-              await api.answer(interaction.eventId, submittedOutcome.current, decision.current);
-              onDone();
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "\u56DE\u7B54\u5931\u8D25\uFF1B\u8BF7\u6838\u5BF9\u8BE5\u8BF7\u6C42\u4ECD\u6709\u6548\u3002");
-            } finally {
-              setBusy(false);
-            }
-          }
-          return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Modal, { title: questionMode ? "\u8FDC\u7AEF Bot \u60F3\u786E\u8BA4\u4E00\u4E0B" : "\u8FDC\u7AEF\u6743\u9650\u786E\u8BA4", subtitle: "\u4EC5\u56DE\u7B54\u5F53\u524D\u8FDC\u7AEF\u4F1A\u8BDD\uFF1B\u53D6\u6D88\u89C2\u5BDF\u4E0D\u4F1A\u505C\u6B62\u8FDC\u7AEF\u4EFB\u52A1\u3002", busy, onClose: onDone, footer: questionMode ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy, onClick: () => answer({ answers: questions.map((q, i2) => ({ id: q.id || String(i2), selected: [] })) }), children: "\u8DF3\u8FC7" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", loading: busy, onClick: () => answer({ answers: questions.map((q, i2) => ({ id: q.id || String(i2), selected: answers[i2] || [], ...q.intent?.kind === "approval" ? {} : { custom: custom2[i2] || "" } })) }), children: "\u63D0\u4EA4\u9009\u62E9" })
-          ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy, onClick: () => answer("rejected"), children: "\u62D2\u7EDD" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", loading: busy, onClick: () => answer("allowed-once"), children: "\u5141\u8BB8\u672C\u6B21" })
-          ] }), children: [
-            questionMode ? questions.map((q, i2) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remoteQuestion", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h3", { children: q.header || q.question }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: q.question }),
-              q.detail && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: q.detail }),
-              (q.options || []).map((o) => {
-                const selected = (answers[i2] || []).includes(o.label);
-                return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Button, { role: q.multiSelect ?? q.multi_select ? "checkbox" : "radio", "aria-checked": selected, disabled: busy || submitted, onClick: () => setAnswers({ ...answers, [i2]: q.multiSelect ?? q.multi_select ? selected ? answers[i2].filter((v) => v !== o.label) : [...answers[i2] || [], o.label] : [o.label] }), children: [
-                  o.label,
-                  o.description ? ` \xB7 ${o.description}` : ""
-                ] }, o.label);
-              }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u5176\u4ED6\u56DE\u7B54", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { value: custom2[i2] || "", disabled: busy || submitted || q.intent?.kind === "approval", onChange: (e) => setCustom({ ...custom2, [i2]: e.target.value }) }) })
-            ] }, q.id || i2)) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("pre", { children: JSON.stringify(interaction.request, null, 2) }),
-            error62 && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: error62 })
-          ] });
-        }
-        function RemoteStudioInner({ __api = defaultRemoteApi, __store, active = true }) {
-          const api = __api;
-          const owned = useRef15(null);
-          if (!owned.current) owned.current = __store || new RemoteSessionStore(api);
-          const store = owned.current;
-          useSyncExternalStore2(store.subscribe, store.version, store.version);
-          const [view, setView] = useState15({ host: null, phase: "unconfigured" });
-          const [error62, setError] = useState15("");
-          const [busy, setBusy] = useState15(false);
-          const busyRef = useRef15(false);
-          const alive = useRef15(true);
-          const loadGeneration = useRef15(0);
-          const [current, setCurrent] = useState15(null);
-          const currentRef = useRef15(current);
-          currentRef.current = current;
-          const observedConversations = useRef15(/* @__PURE__ */ new Set());
-          const activeRef = useRef15(active);
-          activeRef.current = active;
-          const [tab, setTab] = useState15("create");
-          const [drawer, setDrawer] = useState15("");
-          const [confirm, setConfirm] = useState15(null);
-          const [review, setReview] = useState15(null);
-          const [preview, setPreview] = useState15(null);
-          const [previewText, setPreviewText] = useState15("");
-          const [name, setName] = useState15("\u6211\u7684\u8FDC\u7AEF");
-          const [mode, setMode] = useState15("managed");
-          const [alias, setAlias] = useState15("");
-          const [url2, setUrl] = useState15("");
-          const [token, setToken] = useState15("");
-          const [sourceBot, setSourceBot] = useState15("");
-          const [sources, setSources] = useState15(null);
-          const [sourceError, setSourceError] = useState15("");
-          const [deploymentPending, setDeploymentPending] = useState15("");
-          const [rename, setRename] = useState15(null);
-          const [catalog, setCatalog] = useState15(null);
-          const [interactions, setInteractions] = useState15([]);
-          const eventGeneration = useRef15(-1);
-          const canceledEvents = useRef15(/* @__PURE__ */ new Set());
-          const eventConnected = useRef15(true);
-          const [chat, setChat] = useState15(new RemoteChatWindow());
-          const [chatRevision, setChatRevision] = useState15(0);
-          const fileRef = useRef15(null);
-          const snapshot = store.snapshot;
-          const data = snapshot?.data;
-          const conversations = data?.conversations || [];
-          const conversation = conversations.find((c) => c.id === current && !c.archivedAt);
-          const creation = data?.creations.find((c) => c.conversationId === current);
-          const role = data?.roles.find((r) => r.id === conversation?.botId);
-          const draft = store.draft(current || "new");
-          const termination = creation ? snapshot?.terminations[creation.id] : void 0;
-          const locked = !!conversation?.sessionId || !!draft.admitted || !!draft.uploading || store.locked(current || "new");
-          const writable = view.phase === "ready" && !draft.terminated && !termination?.requestedAt && !conversation?.archivedAt;
-          const canTerminate = view.phase === "ready" && !termination?.abandonedAt && !conversation?.archivedAt;
-          const confirmAction = confirm?.type === "abandon" ? "creation.abandon" : confirm?.type === "queue" ? "session.queue.clear" : confirm?.type === "delete" ? "conversation.delete" : null;
-          const confirmMemory = confirmAction ? store.operationKey(confirmAction, confirm?.target || current || "new") : confirm?.target || current || "new";
-          async function refresh() {
-            const generation = ++loadGeneration.current;
-            try {
-              const next = await api.status();
-              if (!alive.current || generation !== loadGeneration.current) return;
-              setView(next);
-              if (next.host) {
-                setName(next.host.name);
-                setMode(next.host.mode);
-                setAlias(next.host.sshAlias || "");
-                setUrl(next.host.url || "");
-              }
-              if (next.phase === "ready" || next.phase === "needs-update") {
-                const target = currentRef.current;
-                const snap = await api.snapshot(target || void 0);
-                if (alive.current && generation === loadGeneration.current && target === currentRef.current) store.replace(snap);
-              } else if (next.runtime) store.replace(next.runtime);
-            } catch (e) {
-              if (alive.current && generation === loadGeneration.current) setError(e instanceof Error ? e.message : "\u8BFB\u53D6\u8FDC\u7AEF\u5931\u8D25");
-            }
-          }
-          useEffect14(() => {
-            alive.current = true;
-            void refresh();
-            return () => {
-              alive.current = false;
-              loadGeneration.current++;
-            };
-          }, [api]);
-          useEffect14(() => {
-            if (deploymentPending && snapshot?.deployments[deploymentPending]) setDeploymentPending("");
-          }, [snapshot, deploymentPending]);
-          useEffect14(() => {
-            for (const c of conversations) observedConversations.current.add(c.id);
-            if (snapshot && (!current || observedConversations.current.has(current) && !conversations.some((c) => c.id === current && !c.archivedAt))) setCurrent([...conversations].filter((c) => !c.archivedAt).sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))[0]?.id || null);
-          }, [snapshot]);
-          async function control(fn) {
-            if (busyRef.current) return false;
-            busyRef.current = true;
-            setBusy(true);
-            setError("");
-            try {
-              await fn();
-              if (alive.current) await refresh();
-              return true;
-            } catch (e) {
-              if (alive.current) setError(e instanceof Error ? e.message : "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25");
-              return false;
-            } finally {
-              busyRef.current = false;
-              if (alive.current) setBusy(false);
-            }
-          }
-          function command(action, payload = {}, target = current, creationId) {
-            const key = creationId ? `creation:${creationId}` : `conversation:${target}`;
-            return { operationId: newId(), action, ...target ? { conversationId: target } : {}, ...creationId ? { creationId } : {}, expectedRevision: snapshot?.revisions[key], payload };
-          }
-          async function act(action, payload = {}, target = current, creationId, extra = {}) {
-            if (!target || store.actionLocked(action, target)) return false;
-            const memoryKey = store.operationKey(action, target);
-            try {
-              if (action === "creation.abandon" && !creationId) {
-                const reservation = store.draft(memoryKey);
-                reservation.busy = true;
-                store.emit();
-                try {
-                  const authority = await api.snapshot(target);
-                  store.replace(authority);
-                  creationId = authority.data.creations.find((item) => item.conversationId === target)?.id;
-                  if (!creationId) throw new Error("\u8FDC\u7AEF\u5C1A\u672A\u786E\u8BA4\u672C\u6B21\u521B\u4F5C\uFF1B\u8BF7\u5148\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u5E76\u91CD\u65B0\u8BFB\u53D6\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u539F\u6D88\u606F\u3002");
-                  extra = { ...extra, expectedRevision: authority.revisions[`creation:${creationId}`] };
-                } finally {
-                  reservation.busy = false;
-                  store.emit();
-                }
-              }
-              const response = await store.submit({ ...command(action, payload, target, creationId), ...extra });
-              if (!response.snapshot && response.receipt.status !== "unknown") await refresh();
-              return ["admitted", "committed"].includes(response.receipt.status);
-            } catch (e) {
-              store.draft(memoryKey).error = e instanceof Error ? e.message : "\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5";
-              store.emit();
-              if (alive.current && activeRef.current && currentRef.current === target) setError(e instanceof Error ? e.message : "\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5");
-              return false;
-            }
-          }
-          async function createConversation() {
-            if (store.pending().some(([, d]) => d.operation?.action === "conversation.create")) return;
-            const target = newId();
-            try {
-              const response = await store.submit(command("conversation.create", { conversationId: target }, target));
-              if (response.receipt.status === "committed") {
-                const result = response.receipt.result;
-                setCurrent(result?.id || result?.conversationId || target);
-                setDrawer("");
-                if (!response.snapshot) await refresh();
-              }
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "\u65B0\u5BF9\u8BDD\u7ED3\u679C\u672A\u77E5");
-            }
-          }
-          useEffect14(() => {
-            setDrawer("");
-            setReview(null);
-            setPreview(null);
-            setRename(null);
-          }, [current]);
-          useEffect14(() => {
-            if (view.phase !== "ready" || !active) {
-              setInteractions([]);
-              return;
-            }
-            let valid = true;
-            eventGeneration.current = -1;
-            eventConnected.current = true;
-            const stop = api.events((event) => {
-              if (!valid || !eventConnected.current && event.type !== "ready") return;
-              if (event.type === "ready") eventConnected.current = true;
-              const generation = event.type === "interaction" ? event.interaction.generation : event.generation;
-              if (generation < eventGeneration.current) return;
-              if (generation > eventGeneration.current) {
-                eventGeneration.current = generation;
-                canceledEvents.current.clear();
-                setInteractions([]);
-              }
-              if (event.type === "cancel") {
-                canceledEvents.current.add(`${generation}/${event.eventId}`);
-                setInteractions((items) => items.filter((i2) => i2.eventId !== event.eventId));
-              } else if (event.type === "interaction" && !canceledEvents.current.has(`${generation}/${event.interaction.eventId}`)) setInteractions((items) => [...items.filter((i2) => i2.eventId !== event.interaction.eventId), event.interaction]);
-              else {
-                setInteractions([]);
-                if (event.type === "disconnected") {
-                  eventConnected.current = false;
-                  setError(event.message || "\u8FDC\u7AEF\u89C2\u5BDF\u5DF2\u65AD\u5F00\uFF0C\u95EE\u9898\u8BF7\u6C42\u5DF2\u8FC7\u671F\uFF1B\u91CD\u65B0\u8FDE\u63A5\u8BFB\u53D6\u3002");
-                }
-              }
-            }, (e) => {
-              if (valid) {
-                eventConnected.current = false;
-                setInteractions([]);
-                setError(e.message);
-              }
-            });
-            return () => {
-              valid = false;
-              stop();
-            };
-          }, [api, view.phase, active]);
-          useEffect14(() => {
-            const window2 = new RemoteChatWindow();
-            setChat(window2);
-            if (!conversation?.sessionId || view.phase !== "ready" || !active) return;
-            let valid = true;
-            const update = () => {
-              if (valid) setChatRevision((n) => n + 1);
-            };
-            const stop = api.follow(conversation.sessionId, (frame) => {
-              if (valid) {
-                window2.apply(frame);
-                update();
-              }
-            }, (e) => {
-              if (valid) {
-                window2.error = e.message;
-                window2.running = null;
-                update();
-              }
-            });
-            api.sessionState(conversation.sessionId).then((state) => {
-              if (valid) {
-                window2.running = typeof state.running === "boolean" ? state.running : null;
-                update();
-              }
-            }).catch((e) => {
-              if (valid) {
-                window2.error = e.message;
-                update();
-              }
-            });
-            return () => {
-              valid = false;
-              stop();
-            };
-          }, [api, current, conversation?.sessionId, view.phase, active]);
-          useEffect14(() => {
-            if (!active || view.phase !== "ready" || !conversation?.sessionId || !current) return;
-            const target = current;
-            let valid = true;
-            let reading = false;
-            const timer = setInterval(async () => {
-              if (reading || !valid) return;
-              reading = true;
-              const generation = loadGeneration.current;
-              try {
-                const [fresh, state] = await Promise.all([api.snapshot(target), api.sessionState(conversation.sessionId).catch(() => null)]);
-                if (valid && alive.current && activeRef.current && generation === loadGeneration.current && currentRef.current === target) {
-                  store.replace(fresh);
-                  chat.running = typeof state?.running === "boolean" ? state.running : null;
-                  setChatRevision((n) => n + 1);
-                }
-              } catch (e) {
-                if (valid && alive.current && activeRef.current && currentRef.current === target) setError(e instanceof Error ? e.message : "\u8FDC\u7AEF\u6743\u5A01\u72B6\u6001\u6682\u4E0D\u53EF\u8BFB\u53D6\uFF1B\u4FDD\u7559\u4E0A\u6B21\u786E\u8BA4\u7684\u8BB0\u5F55\u3002");
-              } finally {
-                reading = false;
-              }
-            }, 2e3);
-            return () => {
-              valid = false;
-              clearInterval(timer);
-            };
-          }, [api, current, conversation?.sessionId, view.phase, active, chat]);
-          async function older() {
-            if (!conversation?.sessionId) return;
-            const id = conversation.id;
-            try {
-              const value = await api.readSession(conversation.sessionId, chat.before);
-              if (alive.current && currentRef.current === id) {
-                chat.prepend(value.records || value.entries || [], !!value.hasMore);
-                setChatRevision(chatRevision + 1);
-              }
-            } catch (e) {
-              if (alive.current && activeRef.current && currentRef.current === id) setError(e instanceof Error ? e.message : "\u8BFB\u53D6\u5386\u53F2\u5931\u8D25");
-            }
-          }
-          useEffect14(() => {
-            if (!preview || preview.artifact.kind === "image") return;
-            let valid = true;
-            setPreviewText("");
-            api.artifactText(api.artifactUrl(preview.creationId, preview.artifact.path, preview.revision)).then((text) => {
-              if (valid) setPreviewText(text);
-            }).catch((e) => {
-              if (valid) setPreviewText(`\u9884\u89C8\u4E0D\u53EF\u7528\uFF1A${e.message}`);
-            });
-            return () => {
-              valid = false;
-            };
-          }, [preview]);
-          async function loadCatalog() {
-            const id = current;
-            try {
-              const response = await api.action(command("model.catalog", {}, current));
-              if (alive.current && currentRef.current === id) setCatalog(response.receipt.result);
-            } catch (e) {
-              if (alive.current && currentRef.current === id) setError(e instanceof Error ? e.message : "\u8FDC\u7AEF\u6A21\u578B\u76EE\u5F55\u4E0D\u53EF\u7528");
-            }
-          }
-          async function upload(files) {
-            const target = current;
-            if (!target || !writable || store.locked(target) || store.draft(target).uploading) return;
-            const targetDraft = store.draft(target);
-            targetDraft.uploading = true;
-            store.emit();
-            try {
-              let count3 = (store.snapshot?.data.pendingAttachments || []).filter((a) => a.conversationId === target).length;
-              for (const file2 of Array.from(files)) {
-                if (count3 >= 8 || file2.size > 20 * 1024 * 1024) throw new Error("\u6BCF\u6BB5\u5BF9\u8BDD\u6700\u591A 8 \u4E2A\u9644\u4EF6\uFF0C\u5355\u6587\u4EF6\u4E0D\u8D85\u8FC7 20 MB\u3002");
-                const bytes = await file2.arrayBuffer();
-                let binary = "";
-                for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
-                const response = await act("attachment.add", { name: file2.name, mediaType: file2.type || "application/octet-stream", data: btoa(binary) }, target);
-                if (!response) return;
-                count3++;
-              }
-            } catch (e) {
-              targetDraft.error = e instanceof Error ? e.message : "\u9644\u4EF6\u4E0A\u4F20\u5931\u8D25\uFF1B\u539F\u8F93\u5165\u5DF2\u4FDD\u7559\u3002";
-            } finally {
-              targetDraft.uploading = false;
-              store.emit();
-            }
-          }
-          const pending = active && conversation ? interactions.find((i2) => i2.agentId === conversation.sessionId && (i2.event === "user-questions/request" || i2.event === "approval/request")) : void 0;
-          const artifacts = creation?.completedAt && !termination?.requestedAt ? data?.artifacts?.[creation.id] || [] : [];
-          const stage = termination?.abandonedAt ? "\u5DF2\u653E\u5F03" : termination?.requestedAt ? "\u653E\u5F03\u5F85\u6838\u5BF9" : creation?.completedAt ? "\u5DF2\u5B8C\u6210" : creation?.executedAt ? chat.running === true ? "\u6267\u884C\u4E2D" : chat.running === false ? "\u5DF2\u505C\u6B62 \xB7 \u5F85\u7EE7\u7EED" : "\u6267\u884C\u72B6\u6001\u672A\u77E5" : creation?.brief ? "\u5F85\u786E\u8BA4" : "\u5C1A\u672A\u5F00\u59CB";
-          return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remotePage", "aria-label": "\u8FDC\u7AEF\u521B\u4F5C", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("header", { className: "cs-remoteHeader", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remoteEyebrow", children: [
-                  "\u8FDC\u7AEF\u521B\u4F5C \xB7 ",
-                  view.host?.name || "\u72EC\u7ACB\u8FD0\u884C\u73AF\u5883"
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { children: conversation?.title || "\u8FDC\u7AEF\u521B\u4F5C" })
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteActions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: view.phase === "ready" ? "success" : "warning", children: phaseLabels[view.phase] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: () => setTab("create"), children: "\u521B\u4F5C" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: () => setTab("bots"), children: "\u8FDC\u7AEF Bot" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: () => setTab("config"), children: "\u8FDE\u63A5\u914D\u7F6E" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy, onClick: refresh, children: "\u91CD\u65B0\u8BFB\u53D6" })
-              ] })
-            ] }),
-            view.message && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: view.message }),
-            error62 && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: error62 }),
-            store.pending().filter(([id]) => id !== current).map(([id, d]) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { children: [
-              "\u72EC\u7ACB\u5BF9\u8BDD\u7684\u539F\u64CD\u4F5C ",
-              d.operation.operationId,
-              " \u5C1A\u5F85\u6838\u5BF9\uFF1B\u4E0D\u80FD\u7528\u65B0 ID \u91CD\u53D1\u3002",
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Button, { disabled: d.busy, onClick: () => control(() => store.recover(id)), children: [
-                "\u67E5\u8BE2\u539F\u64CD\u4F5C\uFF1A",
-                id
-              ] })
-            ] }, id)),
-            view.phase !== "ready" && snapshot && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u4E0A\u6B21\u5DF2\u786E\u8BA4\u7684\u8FDC\u7AEF\u8BB0\u5F55\uFF1B\u5F53\u524D\u72B6\u6001\u672A\u77E5\u3002\u65AD\u5F00\u89C2\u5BDF\u4E0D\u505C\u6B62\u8FDC\u7AEF\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u56DE\u9000\u672C\u5730\u3002" }),
-            tab === "config" || !view.host ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { className: "cs-remoteConfig", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { children: "\u72EC\u7ACB\u8FDC\u7AEF\u914D\u7F6E" }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: "\u4F7F\u7528\u7CFB\u7EDF SSH \u522B\u540D\u6216\u53D7\u4FE1 DSH \u5730\u5740\u3002\u8FDE\u63A5\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u3001\u542F\u52A8\u670D\u52A1\u6216\u590D\u5236\u672C\u673A\u6A21\u578B\u51ED\u636E\u3002" }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u4E3B\u673A\u540D\u79F0", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { value: name, disabled: busy || locked, onChange: (e) => setName(e.target.value) }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u63A5\u5165\u65B9\u5F0F", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { value: mode, disabled: busy || locked, onChange: (e) => setMode(e.target.value), children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "managed", children: "SSH \u6258\u7BA1\u73AF\u5883" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "external", children: "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" })
-              ] }) }),
-              mode === "managed" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "SSH \u522B\u540D", hint: "\u4F7F\u7528\u7CFB\u7EDF ssh config / ssh-agent\uFF1B\u8BF7\u5728\u7CFB\u7EDF\u7EC8\u7AEF\u5904\u7406\u6307\u7EB9\u4E0E\u7968\u636E\uFF0C\u4E0D\u5728\u6B64\u8F93\u5165\u5BC6\u7801\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { value: alias, disabled: busy || locked, onChange: (e) => setAlias(e.target.value) }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u53D7\u4FE1\u670D\u52A1\u5730\u5740", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { value: url2, disabled: busy || locked, onChange: (e) => setUrl(e.target.value) }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8BBF\u95EE\u4EE4\u724C", hint: "\u4EC5\u9001\u81F3\u672C\u5730 Host \u5B89\u5168\u4FDD\u5B58\uFF1B\u5DF2\u4FDD\u5B58\u4EE4\u724C\u4E0D\u56DE\u663E\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u8BBF\u95EE\u4EE4\u724C", type: "password", autoComplete: "new-password", value: token, disabled: busy || locked, onChange: (e) => setToken(e.target.value) }) })
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteActions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy || locked || !name.trim() || !(mode === "managed" ? alias.trim() : url2.trim()), onClick: () => control(async () => {
-                  await api.saveHost({ id: view.host?.id || "remote-primary", name, mode, ...mode === "managed" ? { sshAlias: alias } : { url: url2 } }, token || void 0);
-                  setToken("");
-                }), children: "\u4FDD\u5B58\u914D\u7F6E" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", loading: busy, disabled: !view.host, onClick: () => control(() => api.connect()), children: "\u8FDE\u63A5\u5E76\u9884\u68C0" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy || !view.host, onClick: () => control(() => api.disconnect()), children: "\u65AD\u5F00\u89C2\u5BDF" })
-              ] }),
-              view.capabilities && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dl", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u5B9E\u9645\u73AF\u5883" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dd", { children: [
-                  "Node ",
-                  view.capabilities.nodeVersion,
-                  " \xB7 DSH ",
-                  view.capabilities.dshVersion || "\u672A\u77E5",
-                  " \xB7 \u8FD0\u884C\u65F6 ",
-                  view.capabilities.version
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u90E8\u7F72\u8EAB\u4EFD" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.deploymentId }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u7248\u672C\u6458\u8981" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.hostHash })
-              ] }),
-              mode === "managed" && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteActions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy || !view.host, onClick: () => setConfirm({ type: "prepare", title: "\u51C6\u5907\u72EC\u7ACB\u8FDC\u7AEF\u4F9D\u8D56\uFF1F", message: "\u53EA\u51C6\u5907\u4E13\u7528\u76EE\u5F55\u7684 Node\u3001DSH \u548C\u96D5\u9F99\u9601\uFF0C\u4E0D\u8986\u76D6\u7CFB\u7EDF Node\uFF0C\u4E0D\u542F\u52A8\u6A21\u578B\u4EFB\u52A1\u3002" }), children: "\u51C6\u5907\u4F9D\u8D56" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy || !view.host, onClick: () => setConfirm({ type: "start", title: "\u542F\u52A8\u8FDC\u7AEF\u670D\u52A1\uFF1F", message: "\u542F\u52A8\u4E13\u7528\u8FDC\u7AEF\u670D\u52A1\u3002\u65AD\u5F00\u672C\u5730\u89C2\u5BDF\u540E\u670D\u52A1\u4ECD\u4FDD\u6301\u8FD0\u884C\u3002" }), children: "\u542F\u52A8\u670D\u52A1" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy || !view.host, onClick: () => setConfirm({ type: "upgrade", title: "\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6\uFF1F", message: "\u8FD0\u884C\u4E2D\u4EFB\u52A1\u5B58\u5728\u6216\u72B6\u6001\u672A\u77E5\u65F6\u66F4\u65B0\u4F1A\u5EF6\u671F\uFF1B\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\u3002" }), children: "\u68C0\u67E5\u5E76\u66F4\u65B0" })
-              ] }),
-              view.upgradePending && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u7248\u672C\u5F85\u66F4\u65B0\uFF1A\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\uFF0C\u66F4\u65B0\u5DF2\u5EF6\u671F\u3002\u8BF7\u786E\u8BA4\u4EFB\u52A1\u7ED3\u675F\u540E\u518D\u68C0\u67E5\u3002" })
-            ] }) : tab === "bots" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfig", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { children: "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C" }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: "\u4EC5\u63D0\u4F9B\u8FD0\u884C\u526F\u672C\u4E0E\u7248\u672C\u67E5\u770B\uFF1B\u672C\u673A\u6A21\u677F\u4E0D\u4F1A\u81EA\u52A8\u540C\u6B65\uFF0C\u5DF2\u6709\u4F1A\u8BDD\u7EC4\u6210\u4FDD\u6301\u56FA\u5B9A\u3002" }),
-              (data?.roles || []).map((bot) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { className: "cs-remoteBot", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h3", { children: bot.name }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: bot.description }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { children: [
-                  "\u6A21\u578B\uFF1A",
-                  bot.model?.label || "\u8FDC\u7AEF DSH \u9ED8\u8BA4",
-                  " \xB7 preset\uFF1A",
-                  bot.execution.agentId || "\u8FDC\u7AEF\u9ED8\u8BA4"
-                ] }),
-                snapshot?.deployments[bot.id] && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { children: [
-                  "\u6765\u6E90\u7248\u672C ",
-                  snapshot.deployments[bot.id].roleRevision,
-                  " \xB7 ",
-                  snapshot.deployments[bot.id].hash,
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("br", {}),
-                  snapshot.deployments[bot.id].skills.map((s) => `${s.name} v${s.version}`).join(" \xB7 ")
-                ] })
-              ] }, bot.id)),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u4ECE\u672C\u5730\u663E\u5F0F\u90E8\u7F72 Bot", hint: "\u4EC5\u5728\u70B9\u51FB\u52A0\u8F7D\u540E\u8BFB\u53D6\u672C\u5730\u6A21\u677F\uFF1B\u6765\u6E90\u8BFB\u53D6\u5931\u8D25\u4E0D\u5F71\u54CD\u8FDC\u7AEF\u521B\u4F5C\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { "aria-label": "\u4ECE\u672C\u5730\u663E\u5F0F\u90E8\u7F72 Bot", value: sourceBot, onChange: (e) => setSourceBot(e.target.value), disabled: !sources, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: "\u9009\u62E9\u672C\u5730\u6A21\u677F" }),
-                (sources || []).map((source) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: source.id, children: [
-                  source.name,
-                  " \xB7 v",
-                  source.revision
-                ] }, source.id))
-              ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy, onClick: async () => {
-                setSourceError("");
-                try {
-                  setSources(await api.deploySources());
-                } catch (e) {
-                  setSourceError(e instanceof Error ? e.message : "\u672C\u5730\u6A21\u677F\u6765\u6E90\u4E0D\u53EF\u7528\uFF1B\u8FDC\u7AEF\u521B\u4F5C\u4E0D\u53D7\u5F71\u54CD\u3002");
-                }
-              }, children: "\u52A0\u8F7D\u672C\u5730\u6A21\u677F" }),
-              sourceError && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: sourceError }),
-              deploymentPending && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u5DF2\u90E8\u7F72\uFF0C\u5217\u8868\u8BFB\u53D6\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u91CD\u65B0\u8BFB\u53D6\uFF0C\u4E0D\u8981\u518D\u6B21\u90E8\u7F72\u540C\u4E00\u6A21\u677F\u3002" }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: busy || !!deploymentPending || !sourceBot.trim() || view.phase !== "ready", onClick: () => setConfirm({ type: "deploy", title: "\u90E8\u7F72\u9009\u5B9A\u6A21\u677F\u5230\u8FDC\u7AEF\uFF1F", message: "\u5C06\u8BFB\u53D6\u9009\u5B9A\u672C\u5730 Bot \u53CA\u5176\u7ED1\u5B9A stable Skill \u5E76\u90E8\u7F72\u72EC\u7ACB\u526F\u672C\uFF1B\u51B2\u7A81\u7531\u8FDC\u7AEF\u62D2\u7EDD\uFF0C\u4E0D\u81EA\u52A8\u8986\u76D6\u3002" }), children: "\u90E8\u7F72\u5230\u8FDC\u7AEF" })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteActions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: view.phase !== "ready" || store.pending().some(([, d]) => d.operation?.action === "conversation.create"), onClick: createConversation, children: "\u65B0\u5BF9\u8BDD" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: () => setDrawer("conversations"), children: "\u5BF9\u8BDD\u5217\u8868" }),
-                creation && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Button, { onClick: () => setDrawer("task"), children: [
-                  "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8 \xB7 ",
-                  stage,
-                  " \xB7 ",
-                  artifacts.length
-                ] })
-              ] }),
-              conversation ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteContext", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "Bot", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { "aria-label": "\u9009\u62E9\u8FDC\u7AEF Bot", value: conversation.botId || "", disabled: locked || !writable, onChange: (e) => act("conversation.bot.set", { botId: e.target.value }), children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: "\u9009\u62E9 Bot" }),
-                    (data?.roles || []).map((bot) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: bot.id, children: bot.name }, bot.id))
-                  ] }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u4F1A\u8BDD\u6A21\u578B", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { "aria-label": "\u8FDC\u7AEF\u4F1A\u8BDD\u6A21\u578B", disabled: locked || !writable || !role, value: conversation.modelOverride?.mode === "custom" ? JSON.stringify(conversation.modelOverride.model) : conversation.modelOverride?.mode === "default" ? "dsh-default" : "", onFocus: loadCatalog, onChange: (e) => act("conversation.model.set", e.target.value === "" ? {} : { model: e.target.value === "dsh-default" ? null : JSON.parse(e.target.value) }), children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: "", children: [
-                      "Bot \u9ED8\u8BA4\uFF1A",
-                      role?.model?.label || "\u8FDC\u7AEF DSH \u9ED8\u8BA4\u6A21\u578B"
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "dsh-default", children: "\u8FDC\u7AEF DSH \u9ED8\u8BA4\u6A21\u578B" }),
-                    (catalog?.providers || []).flatMap((p) => (p.models || []).flatMap((m) => {
-                      const selection = { provider: p.id, model: m.id, label: m.name || m.id };
-                      return [/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: JSON.stringify(selection), children: [
-                        p.name || p.id,
-                        " \xB7 ",
-                        m.name || m.id
-                      ] }, `${p.id}/${m.id}`), ...(m.reasoning?.efforts || []).map((effort) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: JSON.stringify({ ...selection, reasoningEffort: effort.id, reasoningLabel: effort.name || effort.id }), children: [
-                        p.name || p.id,
-                        " \xB7 ",
-                        m.name || m.id,
-                        " \xB7 ",
-                        effort.name || effort.id
-                      ] }, `${p.id}/${m.id}/${effort.id}`))];
-                    }))
-                  ] }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u4F1A\u8BDD preset", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { "aria-label": "\u8FDC\u7AEF\u4F1A\u8BDD preset", disabled: locked || !writable || !role, value: conversation.agentPreset || "", onChange: (e) => act("conversation.preset.set", { agentPreset: e.target.value || null }), children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: "Bot \u9ED8\u8BA4 preset" }),
-                    (data?.executionCatalog?.environments.find((env) => env.id === "dsh")?.agents || []).map((agent) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: agent.id, disabled: !!agent.broken, children: [
-                      agent.name,
-                      agent.broken ? " \xB7 \u4E0D\u53EF\u7528" : ""
-                    ] }, agent.id))
-                  ] }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { children: [
-                    "preset\uFF1A",
-                    data?.executionCatalog?.environments.find((env) => env.id === "dsh")?.agents.find((agent) => agent.id === (conversation.agentPreset || role?.execution.agentId))?.name || conversation.agentPreset || role?.execution.agentId || "\u8FDC\u7AEF\u9ED8\u8BA4",
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("br", {}),
-                    "Skill\uFF1A",
-                    role?.skillIds.map((id) => data?.skills.find((s) => s.id === id)?.name || id).join(" \xB7 ") || "\u672A\u7ED1\u5B9A"
-                  ] })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteChat", role: "log", "aria-label": "\u8FDC\u7AEF\u6D88\u606F", children: [
-                  chat.hasMore && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: older, children: "\u52A0\u8F7D\u66F4\u65E9\u6D88\u606F" }),
-                  chat.messages.map((message) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("article", { className: `cs-remoteMessage cs-remoteMessage--${message.role}`, "aria-label": message.role === "user" ? "\u4F60\u7684\u6D88\u606F" : "\u8FDC\u7AEF Bot \u56DE\u590D", children: [
-                    message.role === "assistant" && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteEyebrow", children: role?.name || "Bot" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Markdown, { text: message.text }),
-                    message.attachments.map((a, i2) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: a.name }, i2))
-                  ] }, message.key)),
-                  chat.running === true && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: "\u6B63\u5728\u5904\u7406\u2026" }),
-                  chat.error && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: chat.error })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteComposer", children: [
-                  draft.error && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: draft.error }),
-                  draft.operation && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { children: [
-                    "\u539F\u64CD\u4F5C ",
-                    draft.operation.operationId,
-                    "\uFF1A",
-                    draft.receipt?.status || "submitted",
-                    "\u3002\u6B63\u6587\u548C\u76EE\u6807\u9501\u5B9A\uFF0C\u6838\u5BF9\u524D\u4E0D\u80FD\u91CD\u53D1\u3002",
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: draft.busy, onClick: () => control(() => store.recover(conversation.id)), children: "\u67E5\u8BE2\u539F\u64CD\u4F5C" })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextArea, { rows: 3, "aria-label": "\u7ED9\u8FDC\u7AEF Bot \u53D1\u6D88\u606F", value: draft.text, disabled: !writable || store.locked(conversation.id), onChange: (e) => store.edit(conversation.id, e.target.value), onKeyDown: (e) => {
-                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      if (draft.text.trim() && role && writable && !draft.uploading && !store.locked(conversation.id)) void act("conversation.chat", { text: draft.text, botId: role.id, attachmentIds: (data?.pendingAttachments || []).filter((a) => a.conversationId === current).map((a) => a.id) });
-                    }
-                  } }),
-                  (data?.pendingAttachments || []).filter((a) => a.conversationId === current).map((a) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Button, { disabled: store.locked(conversation.id), onClick: () => act("attachment.remove", { attachmentId: a.id }), children: [
-                    a.name,
-                    " \xB7 \u79FB\u9664"
-                  ] }, a.id)),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteActions", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(FileInput, { type: "file", label: "\u8FDC\u7AEF\u9644\u4EF6", inputRef: fileRef, multiple: true, onChange: (e) => upload(e.target.files) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: !writable || store.locked(conversation.id), onClick: () => fileRef.current?.click(), children: "\u6DFB\u52A0\u9644\u4EF6" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: store.locked(conversation.id), onClick: () => store.edit(conversation.id, ""), children: "\u6E05\u7A7A\u8F93\u5165" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", loading: draft.busy, disabled: !writable || !!draft.uploading || !draft.text.trim() || store.locked(conversation.id), onClick: () => {
-                      if (!role) {
-                        setError("\u8BF7\u5148\u9009\u62E9\u8FDC\u7AEF Bot \u518D\u53D1\u9001\u6D88\u606F\u3002");
-                        return;
-                      }
-                      void act("conversation.chat", { text: draft.text, botId: role.id, attachmentIds: (data?.pendingAttachments || []).filter((a) => a.conversationId === current).map((a) => a.id) });
-                    }, children: "\u53D1\u9001" }),
-                    (conversation.sessionId || draft.operation?.action === "conversation.chat") && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: !canTerminate || store.locked(remoteOperationMemoryKey("session.cancel", conversation.id)), onClick: () => act("session.cancel", {}, current), children: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21" }),
-                    (conversation.sessionId || draft.operation?.action === "conversation.chat") && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: !canTerminate || store.locked(remoteOperationMemoryKey("session.queue.clear", conversation.id)), onClick: () => setConfirm({ type: "queue", target: current, title: "\u6E05\u7A7A\u8FDC\u7AEF\u5F85\u53D1\u9001\u961F\u5217\uFF1F", message: "\u4EC5\u79FB\u9664\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\uFF0C\u4E0D\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u6216\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u3002" }), children: "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217" }),
-                    !creation && draft.operation?.action === "conversation.chat" && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "danger", disabled: !canTerminate || store.locked(remoteOperationMemoryKey("creation.abandon", conversation.id)), onClick: () => setConfirm({ type: "abandon", target: current, title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F", message: "\u5148\u8BFB\u53D6\u8FDC\u7AEF\u786E\u8BA4\u7684\u521B\u4F5C\u76EE\u6807\uFF0C\u518D\u505C\u6B62\u5E76\u5904\u7F6E\u961F\u5217\u3002\u539F\u6D88\u606F\u7ED3\u679C\u672A\u77E5\u4F1A\u4FDD\u7559\uFF0C\u4E0D\u4F1A\u91CD\u53D1\u6216\u5220\u9664\u539F\u64CD\u4F5C\u3002" }), children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C" })
-                  ] })
-                ] })
-              ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u65B0\u5EFA\u8FDC\u7AEF\u5BF9\u8BDD\uFF0C\u9009\u62E9\u5DF2\u90E8\u7F72 Bot \u540E\u5F00\u59CB\u3002\u8FDC\u7AEF\u6A21\u578B\u4E0E\u51ED\u636E\u53EA\u6765\u81EA\u8FDC\u7AEF\u3002" })
-            ] }),
-            active && drawer === "conversations" && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Drawer, { title: "\u8FDC\u7AEF\u5BF9\u8BDD", onClose: () => setDrawer(""), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { children: "\u8349\u7A3F\u4E0E\u9644\u4EF6\u6309\u8FDC\u7AEF\u5BF9\u8BDD\u9694\u79BB\uFF0C\u5207\u6362\u4E0D\u8FC1\u79FB\u5230\u672C\u5730\u3002" }),
-              conversations.map((c) => {
-                const task = data?.creations.find((t) => t.conversationId === c.id);
-                const term = task ? snapshot?.terminations[task.id] : void 0;
-                const protectedWork = !!task && !!(task.brief || task.executedAt) && !task.completedAt && !term?.abandonedAt;
-                return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Card, { className: "cs-remoteConversation", children: rename?.id === c.id ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u8FDC\u7AEF\u5BF9\u8BDD\u6807\u9898", value: rename.title, onChange: (e) => setRename({ ...rename, title: e.target.value }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: !rename.title.trim() || store.actionLocked("conversation.rename", c.id), onClick: async () => {
-                    if (await act("conversation.rename", { title: rename.title }, c.id)) setRename(null);
-                  }, children: "\u4FDD\u5B58\u540D\u79F0" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: () => setRename(null), children: "\u53D6\u6D88\u6539\u540D" })
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Button, { disabled: !!c.archivedAt, onClick: () => {
-                    setCurrent(c.id);
-                    const generation = ++loadGeneration.current;
-                    void api.snapshot(c.id).then((s) => {
-                      if (alive.current && generation === loadGeneration.current) store.replace(s);
-                    }).catch((e) => {
-                      if (alive.current && generation === loadGeneration.current) setError(e.message);
-                    });
-                  }, children: [
-                    c.title,
-                    " ",
-                    c.id === current ? "\xB7 \u5F53\u524D\u5BF9\u8BDD" : ""
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { children: c.archivedAt ? "\u5DF2\u5F52\u6863" : c.sessionId ? "\u5DF2\u5F00\u59CB" : "\u8349\u7A3F" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: () => setRename({ id: c.id, title: c.title }), children: "\u91CD\u547D\u540D" }),
-                  c.archivedAt ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: store.actionLocked("conversation.restore", c.id), onClick: () => act("conversation.restore", {}, c.id), children: "\u6062\u590D" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "danger", disabled: store.actionLocked("conversation.delete", c.id), onClick: () => setConfirm({ type: "delete", target: c.id, title: "\u5220\u9664\u8FDC\u7AEF\u5BF9\u8BDD\uFF1F", message: "\u4EC5\u5220\u9664\u96D5\u9F99\u9601\u4E1A\u52A1\u8BB0\u5F55\u3002\u8FDC\u7AEF DSH \u539F\u751F\u4F1A\u8BDD\u3001\u4EFB\u52A1\u4E66\u3001\u9644\u4EF6\u548C\u4EA4\u4ED8\u6587\u4EF6\u4E0D\u4F1A\u5220\u9664\u3002" }), children: "\u5220\u9664" })
-                  ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: protectedWork || store.actionLocked("conversation.archive", c.id) || c.id === current && chat.running === true && !term?.abandonedAt, title: protectedWork ? "\u5F85\u786E\u8BA4\u6216\u8FDB\u884C\u4E2D\u7684\u521B\u4F5C\u9700\u5148\u5B8C\u6210\u6216\u786E\u8BC1\u653E\u5F03" : "\u5F52\u6863\u5BF9\u8BDD", onClick: () => act("conversation.archive", {}, c.id), children: "\u5F52\u6863" })
-                ] }) }, c.id);
-              })
-            ] }),
-            active && drawer === "task" && creation && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Drawer, { title: "\u8FDC\u7AEF\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", onClose: () => setDrawer(""), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { children: creation.brief?.title || conversation?.title }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { children: stage }),
-              creation.brief && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Markdown, { text: creation.brief.content }),
-                !creation.executedAt && !termination?.requestedAt && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", disabled: !writable || store.locked(current), onClick: async () => {
-                  try {
-                    const digest = await remoteBriefDigest(creation.brief);
-                    setReview({ creationId: creation.id, conversationId: current, title: creation.brief.title, content: creation.brief.content, digest, revision: snapshot?.revisions[`creation:${creation.id}`] });
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : "\u65E0\u6CD5\u6821\u9A8C\u4EFB\u52A1\u4E66");
-                  }
-                }, children: "\u5BA1\u9605\u5E76\u5F00\u59CB" })
-              ] }),
-              artifacts.map((a) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { className: "cs-remoteArtifact", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
-                  a.name,
-                  " \xB7 ",
-                  a.bytes,
-                  " \u5B57\u8282"
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: !/^[a-f0-9]{64}$/.test(snapshot?.artifactRevisions?.[creation.id]?.[a.path] || ""), onClick: () => setPreview({ creationId: creation.id, artifact: a, revision: snapshot.artifactRevisions[creation.id][a.path] }), children: "\u9884\u89C8" }),
-                /^[a-f0-9]{64}$/.test(snapshot?.artifactRevisions?.[creation.id]?.[a.path] || "") ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ButtonLink, { href: api.artifactUrl(creation.id, a.path, snapshot.artifactRevisions[creation.id][a.path], true), children: "\u4E0B\u8F7D\u6587\u4EF6" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: true, children: "\u4E0B\u8F7D\u6587\u4EF6" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u7248\u672C\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6" })
-                ] })
-              ] }, a.path)),
-              !creation.completedAt && !termination?.requestedAt && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "danger", disabled: !canTerminate || store.locked(remoteOperationMemoryKey("creation.abandon", current)), onClick: () => setConfirm({ type: "abandon", target: current, title: "\u653E\u5F03\u672C\u6B21\u8FDC\u7AEF\u521B\u4F5C\uFF1F", message: "\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u5E76\u5904\u7F6E\u5F85\u53D1\u9001\u961F\u5217\uFF1B\u4EC5\u5728\u8FDC\u7AEF\u786E\u8BC1\u7ED3\u7B97\u540E\u624D\u663E\u793A\u5DF2\u653E\u5F03\u5E76\u5141\u8BB8\u5F52\u6863\u3002\u7B2C\u4E09\u65B9\u5F02\u6B65\u52A8\u4F5C\u53EF\u80FD\u7EE7\u7EED\uFF0C\u53D6\u6D88\u4E0D\u4FDD\u8BC1\u8D39\u7528\u505C\u6B62\u3002" }), children: "\u653E\u5F03\u672C\u6B21\u521B\u4F5C" }),
-              termination?.externalWorkUnknown && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u53EF\u80FD\u4ECD\u5728\u8FD0\u884C\uFF1B\u505C\u6B62\u521B\u4F5C\u4E0D\u64A4\u9500\u5916\u90E8\u52A8\u4F5C\u3002" })
-            ] }),
-            active && review && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Modal, { title: "\u5BA1\u9605\u8FDC\u7AEF\u4EFB\u52A1\u4E66", subtitle: "\u53EA\u6709\u70B9\u51FB\u5F00\u59CB\u521B\u4F5C\u624D\u5728\u539F\u8FDC\u7AEF\u4F1A\u8BDD\u6267\u884C\uFF1B\u65E7\u7248\u672C\u786E\u8BA4\u4F1A\u88AB\u62D2\u7EDD\u3002", busy: draft.busy, onClose: () => setReview(null), wide: true, footer: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: draft.busy, onClick: () => setReview(null), children: "\u53D6\u6D88" }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", loading: draft.busy, disabled: !review.title.trim() || !review.content.trim() || !!draft.operation, onClick: async () => {
-                if (await act("creation.execute", { title: review.title, content: review.content }, review.conversationId, review.creationId, { expectedRevision: review.revision, expectedBriefDigest: review.digest })) setReview(null);
-              }, children: "\u5F00\u59CB\u521B\u4F5C" })
-            ] }), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u4EFB\u52A1\u4E66\u6807\u9898", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { value: review.title, disabled: draft.busy, onChange: (e) => setReview({ ...review, title: e.target.value }) }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u4EFB\u52A1\u4E66\u6B63\u6587", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextArea, { rows: 12, value: review.content, disabled: draft.busy, onChange: (e) => setReview({ ...review, content: e.target.value }) }) }),
-              draft.error && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: draft.error })
-            ] }),
-            active && preview && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Modal, { title: preview.artifact.name, onClose: () => setPreview(null), wide: true, footer: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ButtonLink, { href: api.artifactUrl(preview.creationId, preview.artifact.path, preview.revision, true), children: "\u4E0B\u8F7D\u6587\u4EF6" }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { onClick: () => setPreview(null), children: "\u5173\u95ED" })
-            ] }), children: preview.artifact.kind === "image" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("img", { className: "cs-remotePreviewImage", alt: preview.artifact.name, src: api.artifactUrl(preview.creationId, preview.artifact.path, preview.revision) }) : preview.artifact.kind === "markdown" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Markdown, { text: previewText || "\u6B63\u5728\u8BFB\u53D6\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("pre", { children: previewText || "\u6B63\u5728\u8BFB\u53D6\u2026" }) }),
-            active && confirm && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ConfirmDialog, { title: confirm.title, message: `${confirm.message}${store.draft(confirmMemory).error ? "\n" + store.draft(confirmMemory).error : ""}`, confirmLabel: "\u786E\u8BA4", busy: busy || store.draft(confirmMemory).busy, onCancel: () => setConfirm(null), onConfirm: async () => {
-              let ok = false;
-              if (["prepare", "start", "upgrade"].includes(confirm.type)) ok = await control(() => api[confirm.type]());
-              else if (confirm.type === "deploy") ok = await control(async () => {
-                const result = await api.deploy(sourceBot);
-                if (result?.viewUnavailable) setDeploymentPending(result.deployment?.roleId || sourceBot);
-                if (result?.snapshot) store.replace(result.snapshot);
-              });
-              else if (confirm.type === "delete") ok = await act("conversation.delete", {}, confirm.target);
-              else if (confirm.type === "queue") ok = await act("session.queue.clear", {}, confirm.target || current);
-              else if (confirm.type === "abandon") ok = await act("creation.abandon", { queue: "discard" }, confirm.target || current, creation?.id);
-              if (ok) setConfirm(null);
-            } }),
-            pending && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InteractionDialog, { interaction: pending, api, onDone: () => setInteractions((items) => items.filter((i2) => i2.eventId !== pending.eventId)) }, `${pending.generation}/${pending.eventId}`)
-          ] });
-        }
-        function RemoteStudioPage(props) {
-          return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ErrorBoundary, { resetKey: props.__api, title: "\u8FDC\u7AEF\u9875\u9762\u6682\u4E0D\u53EF\u7528", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RemoteStudioInner, { ...props }) });
-        }
-        return { RemoteStudioPage };
-      }
-
       // src/client/factory.tsx
-      var import_jsx_runtime14 = require("react/jsx-runtime");
+      var import_jsx_runtime16 = require("react/jsx-runtime");
       var NAV_ITEMS = [
         { key: "create", label: "\u521B\u4F5C", icon: "sparkle" },
         { key: "roles", label: "Bot", icon: "role" },
-        { key: "skills", label: "Skill", icon: "skill" }
+        { key: "skills", label: "Skill", icon: "skill" },
+        { key: "remote", label: "\u8FDC\u7AEF", icon: "server" }
       ];
       async function waitForNativeSession(sessions, sessionId, options2 = {}) {
         const attempts = options2.attempts ?? 30;
@@ -32169,12 +33821,14 @@
         return data;
       }
       function createClientPlugin(React31) {
-        const { useState: useState15, useEffect: useEffect14, useRef: useRef15 } = React31;
+        const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useSyncExternalStore: useSyncExternalStore2 } = React31;
         const core = createCore(React31);
         const studio = createStudioPages(React31, core);
         const create = createCreatePages(React31, core);
         const { Icon, Button, Spinner } = core;
-        const { RemoteStudioPage } = createRemoteStudio(React31, core);
+        const { RemoteConfigPage } = createRemoteConfigPage(React31, core);
+        const { RemoteCreatePage } = createRemoteCreatePage(React31, core, create.CreateWorkspace);
+        const { WorkLocationPicker } = createWorkLocationPicker(React31, core);
         let openSessionImpl = null;
         let retainSessionImpl = null;
         let clientCtx = null;
@@ -32187,7 +33841,7 @@
           }
         };
         function StudioIcon({ size = 20 }) {
-          return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { style: { display: "grid", placeItems: "center", width: size, height: size, color: "inherit" }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "sparkle", size: Math.max(15, Number(size) - 3) }) });
+          return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { style: { display: "grid", placeItems: "center", width: size, height: size, color: "inherit" }, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Icon, { name: "sparkle", size: Math.max(15, Number(size) - 3) }) });
         }
         function AppInner(props = {}) {
           const api = props.__api || defaultApi;
@@ -32202,7 +33856,21 @@
           const openingSession = useRef15(false);
           const toastSeq = useRef15(0);
           const [toast, setToast] = useState15(null);
-          const requestedView = props.__view === "main" ? "create" : props.__view;
+          const remoteApi = props.__remoteApi || defaultRemoteApi;
+          const remoteControlRef = useRef15(null);
+          if (!remoteControlRef.current) remoteControlRef.current = new RemoteControlStore(remoteApi);
+          const remoteControl = remoteControlRef.current;
+          useSyncExternalStore2(remoteControl.subscribe, remoteControl.version, remoteControl.version);
+          const remoteView = remoteControl.view;
+          const remoteHosts = remoteControl.hosts;
+          const [location, setLocation] = useState15(props.__initialLocation === "remote" ? "remote" : "local");
+          const [locationBusy, setLocationBusy] = useState15(false);
+          const [remoteRefreshToken, setRemoteRefreshToken] = useState15(0);
+          const remoteStoresRef = useRef15(/* @__PURE__ */ new Map());
+          const localDraftsRef = useRef15(/* @__PURE__ */ new Map());
+          const [, setLocalDraftRevision] = useState15(0);
+          const localDraftKeyRef = useRef15("new");
+          const requestedView = props.__initialView || (props.__view === "main" ? "create" : props.__view) || (props.__initialFeature === "remote" ? "remote" : "create");
           const initialView = NAV_ITEMS.some((item) => item.key === requestedView) ? requestedView : "create";
           const [view, setView] = useState15(initialView);
           const scrollRef = useRef15(null);
@@ -32233,6 +33901,10 @@
               alive.current = false;
             };
           }, []);
+          useEffect14(() => {
+            void remoteControl.init().catch(() => {
+            });
+          }, [remoteControl]);
           useEffect14(() => {
             if (!toast) return;
             const timer = setTimeout(() => {
@@ -32315,16 +33987,149 @@
           function navigate(next) {
             setView(next);
           }
+          function getRemoteSessionStore(hostId) {
+            let store = remoteStoresRef.current.get(hostId);
+            if (!store) {
+              store = props.__remoteStore && remoteStoresRef.current.size === 0 ? props.__remoteStore : new RemoteSessionStore(remoteApi);
+              remoteStoresRef.current.set(hostId, store);
+            }
+            return store;
+          }
+          function resetRemoteSessionStore(hostId) {
+            const store = new RemoteSessionStore(remoteApi);
+            remoteStoresRef.current.set(hostId, store);
+            return store;
+          }
+          async function chooseRemoteHost(hostId) {
+            if (locationBusy) return;
+            const summary = remoteHosts?.hosts.find((item) => item.host.id === hostId);
+            if (!summary) {
+              notify("\u627E\u4E0D\u5230\u8BE5\u8FDC\u7AEF\u4E3B\u673A\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "error");
+              return;
+            }
+            setLocationBusy(true);
+            try {
+              if (remoteView.host?.id !== hostId) {
+                await remoteControl.activateHost(hostId);
+                notify("\u5DF2\u5207\u6362\u5230 " + summary.host.name + "\u3002\u65E7\u4E3B\u673A\u7684\u4EFB\u52A1\u4F1A\u7EE7\u7EED\u8FD0\u884C\uFF0C\u5207\u56DE\u5E76\u91CD\u65B0\u8FDE\u63A5\u540E\u53EF\u7EE7\u7EED\u67E5\u770B\u3002", "info");
+              }
+              setLocation("remote");
+              if (remoteControl.view.phase !== "ready") {
+                try {
+                  await remoteControl.connect();
+                } catch (error62) {
+                  notify(error62 instanceof Error && error62.message ? error62.message : "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002", "error");
+                }
+              }
+            } catch (error62) {
+              notify(error62 instanceof Error && error62.message ? error62.message : "\u5207\u6362\u8FDC\u7AEF\u4E3B\u673A\u5931\u8D25\u3002", "error");
+            } finally {
+              setLocationBusy(false);
+            }
+          }
+          async function refreshTopbar() {
+            if (view === "remote" || view === "create" && location === "remote") {
+              try {
+                await remoteControl.refresh();
+                if (view === "create") setRemoteRefreshToken((value) => value + 1);
+                notify(view === "remote" ? "\u5DF2\u5237\u65B0\u8FDC\u7AEF\u4E3B\u673A\u72B6\u6001\u3002" : "\u5DF2\u5237\u65B0\u8FDC\u7AEF\u72B6\u6001\u3002", "info");
+              } catch (error62) {
+                notify(error62 instanceof Error && error62.message ? error62.message : "\u5237\u65B0\u8FDC\u7AEF\u5931\u8D25\u3002", "error");
+              }
+              return;
+            }
+            await refresh();
+          }
+          const locationPicker = /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-contextGroup cs-workLocationGroup", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-contextLabel", children: "\u5DE5\u4F5C\u4F4D\u7F6E" }),
+            /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+              WorkLocationPicker,
+              {
+                location,
+                hosts: remoteHosts,
+                view: remoteView,
+                busy: locationBusy,
+                onSelectLocal: () => setLocation("local"),
+                onSelectRemote: (hostId) => {
+                  void chooseRemoteHost(hostId);
+                },
+                onManage: () => navigate("remote")
+              }
+            )
+          ] });
+          function localUnavailable(title, withLocation = false) {
+            const message = loading ? "\u6B63\u5728\u6253\u5F00\u672C\u5730\u5DE5\u4F5C\u533A" : "\u6CA1\u80FD\u6253\u5F00\u5DE5\u4F5C\u533A";
+            const detail = loading ? "" : loadError || "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002";
+            return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: withLocation ? "cs-page cs-createPage" : "cs-page", children: [
+              withLocation ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("header", { className: "cs-createTop", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-createHeading", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-createTitleRow", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-createEyebrow", children: "\u521B\u4F5C" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("h1", { className: "cs-createTitle", children: "\u672C\u5730\u5DE5\u4F5C\u533A" })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-createContext", "aria-label": "\u5F53\u524D\u5DE5\u4F5C\u4F4D\u7F6E", children: locationPicker })
+              ] }) }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: withLocation ? "cs-createStage" : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-loadingScreen", role: loading ? "status" : "alert", "aria-live": "polite", children: [
+                loading ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Spinner, { size: 22 }) : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Icon, { name: "alert", size: 21 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingTitle", children: title }),
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingText", children: message }),
+                detail ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingText", children: detail }) : null,
+                !loading ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, onClick: () => {
+                  void loadInitial();
+                }, children: "\u91CD\u65B0\u52A0\u8F7D" }) : null
+              ] }) })
+            ] });
+          }
           const pendingBriefs = snapshot ? snapshot.creations.filter((item) => Boolean(item.brief) && !item.executedAt).length : 0;
           const pendingSkills = snapshot ? snapshot.skills.filter(isSkillDraftChanged).length : 0;
           const navBadges = {
             create: { count: pendingBriefs, unit: "\u5F85\u786E\u8BA4" },
             skills: { count: pendingSkills, unit: "\u5F85\u53D1\u5E03" }
           };
+          const localDraftKey = snapshot?.activeConversationId || "new";
+          localDraftKeyRef.current = localDraftKey;
+          const localDraftController = {
+            text: localDraftsRef.current.get(localDraftKey) || "",
+            setText: (value) => {
+              localDraftsRef.current.set(localDraftKeyRef.current, value);
+              setLocalDraftRevision((previous) => previous + 1);
+            }
+          };
           let page = null;
-          if (snapshot) {
+          if (view === "remote") {
+            page = /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+              RemoteConfigPage,
+              {
+                store: remoteControl,
+                active: true,
+                onUseForCreation: () => {
+                  setLocation("remote");
+                  navigate("create");
+                }
+              }
+            );
+          } else if (view === "create" && location === "remote") {
+            const activeHostId = remoteView.host?.id;
+            page = /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+              RemoteCreatePage,
+              {
+                api: remoteApi,
+                view: remoteView,
+                store: activeHostId ? getRemoteSessionStore(activeHostId) : null,
+                onResetStore: () => activeHostId ? resetRemoteSessionStore(activeHostId) : new RemoteSessionStore(remoteApi),
+                locationPicker,
+                onManage: () => navigate("remote"),
+                onConnect: async () => {
+                  await remoteControl.connect();
+                },
+                notify,
+                refreshToken: remoteRefreshToken,
+                active: true
+              },
+              activeHostId || "no-remote-host"
+            );
+          } else if (snapshot) {
             if (view === "create") {
-              page = /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+              page = /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                 create.CreatePage,
                 {
                   snapshot,
@@ -32333,13 +34138,15 @@
                   chatAccess,
                   dshClient: clientCtx,
                   busy,
-                  refreshSnapshot
+                  refreshSnapshot,
+                  locationPicker,
+                  draftController: localDraftController
                 }
               );
             } else if (view === "roles") {
-              page = /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(studio.RolesPage, { snapshot, runAction, busy });
+              page = /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(studio.RolesPage, { snapshot, runAction, busy });
             } else if (view === "skills") {
-              page = /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+              page = /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                 studio.SkillsPage,
                 {
                   snapshot,
@@ -32349,7 +34156,7 @@
                 }
               );
             } else {
-              page = /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+              page = /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                 create.CreatePage,
                 {
                   snapshot,
@@ -32358,26 +34165,33 @@
                   chatAccess,
                   dshClient: clientCtx,
                   busy,
-                  refreshSnapshot
+                  refreshSnapshot,
+                  locationPicker,
+                  draftController: localDraftController
                 }
               );
             }
           }
+          if (!page) {
+            if (view === "create") page = localUnavailable("\u672C\u5730\u5DE5\u4F5C\u533A", true);
+            else if (view === "roles") page = localUnavailable("Bot");
+            else if (view === "skills") page = localUnavailable("Skill");
+          }
           const toastIcon = toast?.kind === "error" ? "alert" : toast?.kind === "success" ? "check" : "info";
           const errorText = (error62) => error62 instanceof Error && error62.message ? error62.message : "\u9875\u9762\u6E32\u67D3\u65F6\u53D1\u751F\u672A\u77E5\u9519\u8BEF\u3002";
-          return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: `cs-shell cs-shell--${view}`, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("style", { children: STUDIO_CSS }),
-            snapshot ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("aside", { className: "cs-sidebar", "aria-label": `${PRODUCT_NAME} \u5BFC\u822A`, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "cs-brand", onClick: () => navigate("create"), "aria-label": "\u8FD4\u56DE\u521B\u4F5C\u5165\u53E3", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-brandMark", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "sparkle", size: 20 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-brandText", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-brandTitle", children: PRODUCT_NAME }) })
+          return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: `cs-shell cs-shell--${view}`, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("style", { children: STUDIO_CSS + REMOTE_STUDIO_CSS }),
+            /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(import_jsx_runtime16.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("aside", { className: "cs-sidebar", "aria-label": `${PRODUCT_NAME} \u5BFC\u822A`, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("button", { type: "button", className: "cs-brand", onClick: () => navigate("create"), "aria-label": "\u8FD4\u56DE\u521B\u4F5C\u5165\u53E3", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-brandMark", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Icon, { name: "sparkle", size: 20 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-brandText", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-brandTitle", children: PRODUCT_NAME }) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("nav", { className: "cs-nav", "aria-label": "\u5DE5\u4F5C\u533A", children: NAV_ITEMS.map((item) => {
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("nav", { className: "cs-nav", "aria-label": "\u5DE5\u4F5C\u533A", children: NAV_ITEMS.map((item) => {
                   const active = view === item.key;
                   const badge = navBadges[item.key];
                   const badgeCount = badge?.count ?? 0;
-                  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
                     "button",
                     {
                       type: "button",
@@ -32386,50 +34200,55 @@
                       "aria-current": active ? "page" : void 0,
                       "aria-label": badge && badgeCount ? `${item.label} ${badgeCount}` : void 0,
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-navIcon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: item.icon, size: 18 }) }),
-                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-navLabel", children: item.label }),
-                        badge && badgeCount ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-navBadge", title: `${badgeCount} \u9879${badge.unit}`, children: badgeCount }) : null
+                        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-navIcon", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Icon, { name: item.icon, size: 18 }) }),
+                        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-navLabel", children: item.label }),
+                        badge && badgeCount ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-navBadge", title: `${badgeCount} \u9879${badge.unit}`, children: badgeCount }) : null
                       ]
                     },
                     item.key
                   );
                 }) })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-main", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("header", { className: "cs-topbar", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-topMeta", children: [
-                  busy ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-metaText", role: "status", "aria-live": "polite", children: "\u5904\u7406\u4E2D\u2026" }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "cs-refreshBtn", onClick: refresh, "aria-label": "\u5237\u65B0\u5DE5\u4F5C\u533A", title: "\u5237\u65B0\u5DE5\u4F5C\u533A", disabled: busy, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "refresh", size: 16 }) })
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-main", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("header", { className: "cs-topbar", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-topMeta", children: [
+                  busy ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-metaText", role: "status", "aria-live": "polite", children: "\u5904\u7406\u4E2D\u2026" }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "cs-refreshBtn",
+                      onClick: () => {
+                        void refreshTopbar();
+                      },
+                      "aria-label": view === "remote" || view === "create" && location === "remote" ? "\u5237\u65B0\u8FDC\u7AEF\u72B6\u6001" : "\u5237\u65B0\u5DE5\u4F5C\u533A",
+                      title: view === "remote" || view === "create" && location === "remote" ? "\u5237\u65B0\u8FDC\u7AEF\u72B6\u6001" : "\u5237\u65B0\u5DE5\u4F5C\u533A",
+                      disabled: busy,
+                      children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Icon, { name: "refresh", size: 16 })
+                    }
+                  )
                 ] }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-scroll", ref: scrollRef, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-scroll", ref: scrollRef, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                   core.ErrorBoundary,
                   {
-                    resetKey: view,
-                    fallback: (error62, reset) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-loadError", role: "alert", style: { margin: "72px auto", padding: "0 24px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-emptyIcon", style: { margin: "0 auto 13px" }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "alert", size: 21 }) }),
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingTitle", children: "\u5F53\u524D\u9875\u9762\u6682\u65F6\u65E0\u6CD5\u663E\u793A" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingText", style: { marginTop: 7 }, children: errorText(error62) }),
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingText", style: { marginTop: 7 }, children: "\u53EF\u4EE5\u5207\u6362\u5230\u5176\u4ED6\u9875\u9762\u7EE7\u7EED\u64CD\u4F5C\uFF0C\u6216\u91CD\u8BD5\u5F53\u524D\u9875\u9762\u3002" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 16 }, children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Button, { icon: "refresh", iconSize: 15, onClick: reset, children: "\u91CD\u8BD5\u5F53\u524D\u9875\u9762" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, onClick: props.__reload, children: "\u91CD\u65B0\u52A0\u8F7D\u9875\u9762" })
+                    resetKey: view + ":" + (view === "create" ? location : ""),
+                    fallback: (error62, reset) => /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-loadError", role: "alert", style: { margin: "72px auto", padding: "0 24px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-emptyIcon", style: { margin: "0 auto 13px" }, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Icon, { name: "alert", size: 21 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingTitle", children: "\u5F53\u524D\u9875\u9762\u6682\u65F6\u65E0\u6CD5\u663E\u793A" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingText", style: { marginTop: 7 }, children: errorText(error62) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingText", style: { marginTop: 7 }, children: "\u53EF\u4EE5\u5207\u6362\u5230\u5176\u4ED6\u9875\u9762\u7EE7\u7EED\u64CD\u4F5C\uFF0C\u6216\u91CD\u8BD5\u5F53\u524D\u9875\u9762\u3002" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 16 }, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { icon: "refresh", iconSize: 15, onClick: reset, children: "\u91CD\u8BD5\u5F53\u524D\u9875\u9762" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, onClick: props.__reload, children: "\u91CD\u65B0\u52A0\u8F7D\u9875\u9762" })
                       ] })
                     ] }),
                     children: page
                   }
                 ) })
               ] })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingScreen", role: "status", "aria-live": "polite", children: loading ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Spinner, { size: 22 }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingTitle", children: "\u6B63\u5728\u6253\u5F00\u672C\u5730\u5DE5\u4F5C\u533A" })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-loadError", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-emptyIcon", style: { margin: "0 auto 13px" }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "alert", size: 21 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingTitle", children: "\u6CA1\u80FD\u6253\u5F00\u5DE5\u4F5C\u533A" }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingText", style: { marginTop: 7 }, children: loadError || "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, style: { marginTop: 16 }, onClick: loadInitial, children: "\u91CD\u65B0\u52A0\u8F7D" })
-            ] }) }),
-            toast ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: `cs-toast cs-toast--${toast.kind}`, role: "status", "aria-live": "polite", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "cs-toastIcon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: toastIcon, size: 12 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: toast.message })
+            ] }),
+            toast ? /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: `cs-toast cs-toast--${toast.kind}`, role: "status", "aria-live": "polite", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "cs-toastIcon", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Icon, { name: toastIcon, size: 12 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { children: toast.message })
             ] }) : null
           ] });
         }
@@ -32443,41 +34262,27 @@
               window.location.reload();
             }
           };
-          return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+          return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
             core.ErrorBoundary,
             {
-              fallback: (error62, reset) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-shell", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("style", { children: STUDIO_CSS }),
-                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingScreen", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-loadError", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-emptyIcon", style: { margin: "0 auto 13px" }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { name: "alert", size: 21 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingTitle", children: "\u96D5\u9F99\u9601\u9875\u9762\u6682\u65F6\u65E0\u6CD5\u663E\u793A" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "cs-loadingText", style: { marginTop: 7 }, children: error62 instanceof Error && error62.message ? error62.message : "\u9875\u9762\u6E32\u67D3\u65F6\u53D1\u751F\u672A\u77E5\u9519\u8BEF\u3002" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 16 }, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Button, { icon: "refresh", iconSize: 15, onClick: reset, children: "\u91CD\u8BD5\u663E\u793A" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, onClick: reloadPage, children: "\u91CD\u65B0\u52A0\u8F7D\u9875\u9762" })
+              fallback: (error62, reset) => /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-shell", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("style", { children: STUDIO_CSS }),
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingScreen", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "cs-loadError", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-emptyIcon", style: { margin: "0 auto 13px" }, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Icon, { name: "alert", size: 21 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingTitle", children: "\u96D5\u9F99\u9601\u9875\u9762\u6682\u65F6\u65E0\u6CD5\u663E\u793A" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "cs-loadingText", style: { marginTop: 7 }, children: error62 instanceof Error && error62.message ? error62.message : "\u9875\u9762\u6E32\u67D3\u65F6\u53D1\u751F\u672A\u77E5\u9519\u8BEF\u3002" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 16 }, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { icon: "refresh", iconSize: 15, onClick: reset, children: "\u91CD\u8BD5\u663E\u793A" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, onClick: reloadPage, children: "\u91CD\u65B0\u52A0\u8F7D\u9875\u9762" })
                   ] })
                 ] }) })
               ] }),
-              children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(AppInner, { ...props, __reload: reloadPage })
+              children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(AppInner, { ...props, __reload: reloadPage })
             }
           );
         }
         function App(props = {}) {
-          const [feature, setFeature] = useState15(props.__initialFeature === "remote" ? "remote" : "local");
-          const [remoteVisited, setRemoteVisited] = useState15(props.__initialFeature === "remote");
-          const selectFeature = (next) => {
-            if (next === "remote") setRemoteVisited(true);
-            setFeature(next);
-          };
-          return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "cs-shell", style: { display: "flex", flexDirection: "column", minHeight: 0, height: "100%" }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("style", { children: STUDIO_CSS + REMOTE_STUDIO_CSS }),
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("nav", { "aria-label": "\u521B\u4F5C\u529F\u80FD", style: { display: "flex", gap: 8, padding: "10px 20px", borderBottom: "1px solid var(--cs-border)", flexShrink: 0 }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Button, { "aria-pressed": feature === "local", variant: feature === "local" ? "primary" : "quiet", onClick: () => selectFeature("local"), children: "\u672C\u5730\u521B\u4F5C" }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Button, { "aria-pressed": feature === "remote", variant: feature === "remote" ? "primary" : "quiet", onClick: () => selectFeature("remote"), children: "\u8FDC\u7AEF\u521B\u4F5C" })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("section", { hidden: feature !== "local", style: { display: feature === "local" ? "flex" : "none", flex: 1, minHeight: 0 }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(core.VisibilityScope, { active: feature === "local", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(LocalApp, { ...props }) }) }),
-            remoteVisited ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("section", { hidden: feature !== "remote", style: { display: feature === "remote" ? "block" : "none", flex: 1, minHeight: 0, overflow: "auto" }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(core.VisibilityScope, { active: feature === "remote", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RemoteStudioPage, { __api: props.__remoteApi, __store: props.__remoteStore, active: feature === "remote" }) }) }) : null
-          ] });
+          return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(LocalApp, { ...props });
         }
         function apply(ctx) {
           clientCtx = ctx;

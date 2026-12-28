@@ -1,10 +1,14 @@
 import { REMOTE_LOCAL_API } from '../../shared/remote';
-import type { RemoteCommand, RemoteHostConfig, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame } from '../../shared/remote';
+import type { RemoteCommand, RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame } from '../../shared/remote';
 
 export type RemoteEvent = RemoteEventFrame;
 export interface RemoteApi {
   status(): Promise<RemoteView>;
   saveHost(host: RemoteHostConfig, token?: string): Promise<RemoteView>;
+  hosts(): Promise<RemoteHostsView>;
+  sshConfig(): Promise<RemoteSshConfigView>;
+  activateHost(id: string): Promise<RemoteView>;
+  removeHost(id: string): Promise<RemoteView>;
   connect(): Promise<RemoteView>; disconnect(): Promise<RemoteView>;
   prepare(): Promise<unknown>; start(): Promise<unknown>; upgrade(): Promise<unknown>;
   deploy(roleId: string): Promise<unknown>;
@@ -24,10 +28,11 @@ export class RemoteApiError extends Error {
   constructor(message: string, public code = 'REMOTE_ERROR', public status = 0) { super(message); }
 }
 export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(input, init), eventSource: any = typeof EventSource === 'undefined' ? null : EventSource, timeoutMs = 30000): RemoteApi {
-  async function request(path: string, body?: unknown, text = false): Promise<any> {
+  async function request(path: string, body?: unknown, text = false, timeoutOverride?: number): Promise<any> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
-    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new RemoteApiError('远端响应超时，结果可能仍在处理中；请核对原操作，不要重复发送。', 'TIMEOUT')); }, timeoutMs); });
+    const effectiveTimeout = Math.max(timeoutMs, timeoutOverride ?? timeoutMs);
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new RemoteApiError('远端响应超时，结果可能仍在处理中；请核对原操作，不要重复发送。', 'TIMEOUT')); }, effectiveTimeout); });
     try {
       const response = await Promise.race([fetcher(`${REMOTE_LOCAL_API}${path}`, { signal: controller.signal, ...(body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}) }), timeout]);
       const value = await Promise.race([text ? response.text() : response.json(), timeout]);
@@ -47,9 +52,11 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
   }
   return {
     status: () => request('/status'), saveHost: (host, token) => request('/host', {host, ...(token ? {token} : {})}),
-    connect: () => request('/connect', {}), disconnect: () => request('/disconnect', {}),
-    prepare: () => request('/prepare', {confirmed:true}), start: () => request('/start', {confirmed:true}), upgrade: () => request('/upgrade', {confirmed:true}),
-    deploy: roleId => request('/deploy', {roleId}), deploySources: () => request('/deploy/sources'), snapshot: conversationId => request('/snapshot' + (conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : '')),
+    hosts: () => request('/hosts'), sshConfig: () => request('/ssh-config'),
+    activateHost: id => request('/host/activate', {id}), removeHost: id => request('/host/remove', {id}),
+    connect: () => request('/connect', {}, false, 60000), disconnect: () => request('/disconnect', {}),
+    prepare: () => request('/prepare', {confirmed:true}, false, 900000), start: () => request('/start', {confirmed:true}, false, 180000), upgrade: () => request('/upgrade', {confirmed:true}, false, 600000),
+    deploy: roleId => request('/deploy', {roleId}, false, 180000), deploySources: () => request('/deploy/sources'), snapshot: conversationId => request('/snapshot' + (conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : '')),
     action: command => request('/action', command), operation: operationId => request(`/operation?operationId=${encodeURIComponent(operationId)}`),
     sessionState: sessionId => request(`/session/state?sessionId=${encodeURIComponent(sessionId)}`),
     readSession: (sessionId, before, limit = 100) => request(`/session/read?sessionId=${encodeURIComponent(sessionId)}&maxMessages=${limit}${before === undefined ? '' : `&beforeSeq=${before}`}`),

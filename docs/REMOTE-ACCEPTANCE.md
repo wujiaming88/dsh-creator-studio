@@ -1,6 +1,6 @@
 # v0.27.1 远端验收映射与实机证据
 
-> **v0.27.1 补丁**：已选 Bot 空态整理只改共享 `CreateWorkspace` 的展示层（去掉眉题与漂浮提示、统一左对齐、quiet「更换 Bot」与任务书说明收敛），本地与远端创作页同时生效；不改远端协议、控制表或数据。远端运行时版本常量随包提升到 `0.27.1`，升级后需在「远端」配置页执行「更新并连接」。验证记录见 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+> **v0.27.1 补丁**：已选 Bot 空态整理只改共享 `CreateWorkspace` 的展示层（去掉眉题与漂浮提示、统一左对齐、quiet「更换 Bot」与任务书说明收敛），本地与远端创作页同时生效；不改远端协议、控制表或数据。远端运行时版本常量随包提升到 `0.27.1`，升级后需在「远端」配置页执行「更新并连接」。发布后在真实 DSH Desktop 窗口对 `我的远端`（devbox_sg）完成升级：远端运行时 `0.27.1`、stage `v0.27.1-a8f4190b3b0bfe36`、hostHash `e4690a12…`、archiveHash `a8f4190b…`，deploymentId `02dbcd08-67fc-40b9-a131-51c514981bb6` 保留，页面显示「已就绪」，现有远端草稿显示新的已选 Bot 空态。验证记录见 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
 >
 > **v0.27.0 补丁**：创作页空态优化（开始创作 Hero、Bot 选择卡、已选 Bot 摘要与提示收敛）由共享 `CreateWorkspace` 承载，本地与远端创作页同时生效；不改远端协议、控制表或运行环境。v0.27.0 的自动化、真窗与正式安装验证见 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。发布后在正式桌面窗口对 `我的远端`（devbox_sg）执行「更新并连接」：远端运行时由 `0.26.1` 升级到 `0.27.0`，部署身份 `02dbcd08-67fc-40b9-a131-51c514981bb6` 保留，配置页「已就绪」且远端创作页显示新的 Bot 选择空态；详见 TESTING.md / UI-ACCEPTANCE.md 的 v0.27.0 段。
 >

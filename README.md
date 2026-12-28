@@ -9,6 +9,8 @@
 
 自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
 
+v0.27.1 已通过 PR [#82](https://github.com/wujiaming88/dsh-creator-studio/pull/82) 合入 main（merge `ae129678a6797d7f67b904bd4d170d8d086a285a`），annotated tag `v0.27.1`；官方 tarball SHA-256 `0a931be5f98266045f2f173411026aec02e8e15f2123122de9ff2bed1b6810ca`，本机已从该 tag tarball 恢复正式安装（官方包与候选的客户端 bundle 哈希一致 `0309286a…`）。发布后在真实 DSH Desktop 窗口对现有远端草稿复验了新的已选 Bot 布局；`devbox_sg` 远端运行时通过「更新并连接」由 `0.27.0` 升级到 `0.27.1`（deploymentId 保留），配置页显示「已就绪」。截图与逐图哈希见 [v0271-manifest.json](docs/screenshots/v0271-manifest.json)。
+
 ## v0.27.0：创作页空态优化
 
 - **空态先选 Bot**：没有消息且对话尚未开始时，创作页显示「开始创作」Hero 与所有可用 Bot 卡片（头像、名称、最多三行简介）；点击卡片即选择 Bot。已选 Bot 后显示「和 {Bot} 一起创作」、简介与「更换 Bot」，输入区就绪。

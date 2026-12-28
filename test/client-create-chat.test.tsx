@@ -209,12 +209,19 @@ describe('direct chat page — empty state and Bot picker', () => {
 
   it('shows the selected Bot summary and lets the user return to Bot choices', async () => {
     const snapshot = activeSnapshot({ sessionId: '' });
-    const { runAction } = renderPage(snapshot);
+    const { view, runAction } = renderPage(snapshot);
     expect(screen.getByRole('heading', { name: '和 大模型研究 一起创作' })).toBeTruthy();
     expect(screen.getByText('追踪大模型能力、训练与推理、评测与安全，把论文和发布讲成可读的判断。')).toBeTruthy();
-    expect(screen.getByText(/Bot 会先和你确认任务书/)).toBeTruthy();
+    const hero = view.container.querySelector('.cs-startHero') as HTMLElement;
+    expect(hero).toBeTruthy();
+    expect(hero.querySelector('.cs-startHeroEyebrow')).toBeNull();
+    expect(hero.querySelector('.cs-startHeroHint')).toBeNull();
+    expect(within(hero).getByText('Bot 会先和你确认任务书，再开始执行。').closest('.cs-startHeroNote')).toBeTruthy();
+    const change = within(hero).getByRole('button', { name: '更换 Bot' });
+    expect(change.closest('.cs-startHeroHead')).toBeTruthy();
+    expect(change.className).toContain('cs-btn--subtle');
     expect(screen.queryByRole('button', { name: '选择 大模型研究' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '更换 Bot' }));
+    fireEvent.click(change);
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('conversation.bot.set', { botId: null }));
   });
 

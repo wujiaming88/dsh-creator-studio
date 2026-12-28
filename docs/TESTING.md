@@ -1,4 +1,14 @@
-# 测试与验证（v0.27.0 · 创作页空态优化）
+# 测试与验证（v0.27.1 · 已选 Bot 空态整理）
+
+## v0.27.1 已选 Bot 空态整理（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**60 files / 1025 tests** 全部通过；statements **96.94%** / branches **91.21%** / functions **98.35%** / lines **98.90%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增 / 更新覆盖**：`client-create-chat` 的已选 Bot 用例改为锁定新结构——Hero 不再有 `.cs-startHeroEyebrow` 与 `.cs-startHeroHint`，任务书说明在 `.cs-startHeroNote` 内，「更换 Bot」位于 `.cs-startHeroHead` 且为 quiet（`.cs-btn--subtle`），点击仍以 `conversation.bot.set { botId: null }` 回到卡片选择。设计契约、共享创作页与远端创作测试全部通过。
+- **实现范围**：`pages-create.tsx` 已选 Bot Hero 去掉眉题与独立居中提示，`.cs-startHeroTop` 与 composer 同宽左对齐；`.cs-startHeroHead` 内标题与 quiet「更换 Bot」相邻，下方简介与 `.cs-startHeroNote`（`book` 图标 + 任务书说明）。`styles.ts` 删除 `.cs-startHeroHint`；未选 Bot 卡片态、数据模型、动作、工具与远端协议不变。版本提升到 `0.27.1`（含远端运行时版本常量）。
+- **真实浏览器验收（候选 0.27.1）**：官方 DSH Web 0.4.0-rc.1，隔离 `DSH_HOME` / profile、种子合成数据，Chrome 159 无头窗口（1976×876，无扩展、无用户数据）。验证已选 Bot 后 Hero 无眉题 / 无独立提示，标题与 quiet「更换 Bot」相邻，点击「更换 Bot」回到 5 张 Bot 卡片，再点击卡片恢复已选态；2 张裁切截图（1696×876）与逐图 SHA-256 见 [v0271-manifest.json](screenshots/v0271-manifest.json)。未发送模型消息；未在真窗逐项验证窄屏 / 深色 / 读屏全流程。
+- **正式发布、安装与远端升级**：发布后记录。
+
+以下 v0.27.0 及更早记录保留当时事实与哈希，不作为 v0.27.1 的自动化结果。
 
 ## v0.27.0 创作页空态优化（2026-12-28）
 

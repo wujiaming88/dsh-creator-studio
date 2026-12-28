@@ -23,7 +23,7 @@ const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'ext
 const hostC: RemoteHostConfig = { id: 'host-c', name: '无地址主机', mode: 'managed' };
 const capabilities: RemoteCapabilities = {
   protocol: 1,
-  version: '0.27.0',
+  version: '0.27.1',
   deploymentId: 'remote-deployment',
   hostHash: 'host-hash',
   nodeVersion: '24.1.0',

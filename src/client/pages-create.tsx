@@ -1438,28 +1438,32 @@ export function createCreatePages(React: any, core: any) {
             {showStartHero ? (
               <section className="cs-startHero" aria-labelledby={startHeroId}>
                 {activeRole ? (
-                  <>
-                    <div className="cs-startHeroTop">
-                      <span aria-hidden="true"><RoleAvatar role={activeRole} size="role" /></span>
-                      <div className="cs-startHeroCopy">
-                        <span className="cs-startHeroEyebrow">开始创作</span>
+                  <div className="cs-startHeroTop">
+                    <span className="cs-startHeroAvatar" aria-hidden="true"><RoleAvatar role={activeRole} size="role" /></span>
+                    <div className="cs-startHeroCopy">
+                      <div className="cs-startHeroHead">
                         <h2 id={startHeroId} className="cs-startHeroTitle">和 {activeRole.name} 一起创作</h2>
-                        <p className="cs-startHeroText">{activeRole.description?.trim() || '描述你想创作的内容，Bot 会先和你确认任务书。'}</p>
+                        {!conversationLocked ? (
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            icon="refresh"
+                            iconSize={13}
+                            onClick={() => { void chooseBot(''); }}
+                            disabled={baseLocked || Boolean(conversationBusyId)}
+                            title="重新选择 Bot"
+                          >
+                            更换 Bot
+                          </Button>
+                        ) : null}
                       </div>
-                      {!conversationLocked ? (
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          onClick={() => { void chooseBot(''); }}
-                          disabled={baseLocked || Boolean(conversationBusyId)}
-                          title="重新选择 Bot"
-                        >
-                          更换 Bot
-                        </Button>
-                      ) : null}
+                      <p className="cs-startHeroText">{activeRole.description?.trim() || '描述你想创作的内容，Bot 会先和你确认任务书。'}</p>
+                      <p className="cs-startHeroNote">
+                        <Icon name="book" size={13} />
+                        <span>Bot 会先和你确认任务书，再开始执行。</span>
+                      </p>
                     </div>
-                    <p className="cs-startHeroHint">在下方描述你想创作的内容；Bot 会先和你确认任务书，再开始执行。</p>
-                  </>
+                  </div>
                 ) : (
                   <>
                     <span className="cs-startHeroEyebrow">开始创作</span>

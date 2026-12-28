@@ -12,6 +12,8 @@
 - **版本**：插件版本提升到 `0.27.7`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具、UI 布局与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口；新增连接中门禁与文案由 jsdom 测试覆盖）。真实远端验证是只读连接与主动断开本地 mux，不是物理断网或 SSH 隧道中断演练。
 
+v0.27.7 已通过 PR [#94](https://github.com/wujiaming88/dsh-creator-studio/pull/94) 合入 main（merge `90d9c782ad9b01009d7113bfcb178345a7511d80`），annotated tag `v0.27.7`；官方 tarball SHA-256 `56891f221999de068ecd692df20c4e25e823a3a693da91026006ef9913767638`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.7`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `88a95ea2…` / `5e5cd921…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用自动连接与观察流保持修复。
+
 ## v0.27.6：根治远端观察因超大 follow 快照断开
 
 - **真正的根因**：不是网络，也不是本次 Host 卡顿。真实探针在连接后立即捕获到本地 `ws` 错误 `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH Max payload size exceeded`：`session/follow` 未带 `maxMessages`，会返回整段会话历史；真实会话 JSONL 解压 7.29MB，follow 快照约 7.3MB，超过本地 `ws` maxPayload 4MB，于是整个 mux 被关闭。旧版把 ws error 一律映射成「远端连接已断开」，自动重连又再次请求同一超大快照，形成断流循环。

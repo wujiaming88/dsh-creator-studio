@@ -7,8 +7,8 @@
 - **环境**：官方 CLI 启动隔离 `DSH_HOME` / profile 的真实 DSH Web，使用官方 `plugin` 安装候选 tarball（SHA-256 记录在 manifest）；Chrome 无头窗口、无扩展、无用户数据。
 - **已验证**：① 已选 Agent Harness研究员 后 Hero 只保留头像、衬线「和 Agent Harness研究员 一起创作」、Bot 简介与 `book` 图标任务书说明；不再显示「开始创作」眉题与独立居中提示。②「更换 Bot」是标题右侧的 quiet 操作（`refresh` 图标），与标题同在 `.cs-startHeroHead` 内，不再孤立在整行最右。③ 点击「更换 Bot」回到 5 张 Bot 卡片，再点击卡片恢复已选态；上下文条与 composer 占位符不变。④ 整块与 composer 左边缘对齐，宽度同为 960px；任务书说明左对齐并带图标，不再漂浮在中间。
 - **设计评估**：暖纸墨绿 token、`RoleAvatar`、`Button`、`Icon` 复用一致；标题与操作同一行、简介与说明统一左对齐，信息层级为「和谁一起创作 → Bot 是什么 → 如何开始」；未发现溢出、遮挡或对比度问题。
-- **未在真窗逐项手测的边界**：窄屏（<=760 / <=560）布局、深色（当前固定浅色）、读屏全流程、真实模型发送与正式桌面安装后的复核；这些由响应式 CSS / 自动化覆盖，未发送付费模型消息。
-- **正式发布与安装**：发布后记录。
+- **未在真窗逐项手测的边界**：窄屏（<=760 / <=560）布局、深色（当前固定浅色）、读屏全流程与真实模型发送；这些由响应式 CSS / 自动化覆盖，未发送付费模型消息。正式桌面安装后的已选态复验见下一条。
+- **正式发布、安装与真实桌面窗口复验（2026-12-28）**：PR [#82](https://github.com/wujiaming88/dsh-creator-studio/pull/82) 合入 main（merge `ae129678a6797d7f67b904bd4d170d8d086a285a`），annotated tag `v0.27.1`；官方 tarball SHA-256 `0a931be5f98266045f2f173411026aec02e8e15f2123122de9ff2bed1b6810ca`，desktop profile 已从该 tag tarball 正式安装（version `0.27.1`、无 `src/`，dist 哈希与 tag 一致，客户端 bundle `0309286a…` 与候选一致）。真实 DSH Desktop 窗口打开雕龙阁，在远端配置页对 `我的远端`（devbox_sg）执行「更新并连接」：远端运行时升级到 `0.27.1`（stage `v0.27.1-a8f4190b3b0bfe36`、archiveHash `a8f4190b…`、hostHash `e4690a12…`、deploymentId 保持 `02dbcd08-67fc-40b9-a131-51c514981bb6`），页面显示「已就绪」。切到 `SSH · 我的远端` 的现有草稿（Agent Harness研究员）后，真实窗口显示新的已选 Bot 布局：无眉题 / 无独立居中提示，标题与 quiet「更换 Bot」相邻，`book` 图标任务书说明与简介左对齐，整块与 composer 对齐；未发送模型消息。本地库（5 Bot / 6 Skill / 4 对话 / 3 创作 / pending 0）与远端库（5 Bot / 6 Skill / 1 个既有草稿 / 0 创作 / pending 0）只读核对未变。
 
 以下 v0.27.0 及更早截图只作历史，不是 v0.27.1 的证据。
 

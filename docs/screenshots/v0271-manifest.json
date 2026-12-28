@@ -35,5 +35,8 @@
       "sha256": "f0a23b1c7559925a6c086b4d2c405de5bfeb0e370287b7813012fb8fb5a61da3",
       "description": "Selected Bot empty state (v0.27.1): avatar and 和 Agent Harness研究员 一起创作 left-aligned with composer; quiet refresh 更换 Bot adjacent to the title; Bot description; book-icon note Bot 会先和你确认任务书，再开始执行。; no eyebrow or centered hint"
     }
-  ]
+  ],
+  "officialTarballSha256": "0a931be5f98266045f2f173411026aec02e8e15f2123122de9ff2bed1b6810ca",
+  "officialClientBundleSha256": "0309286ac03cf72857b81a4a328b8e8c75c4d30c97f4b4f8a8bcf98f22c7c474",
+  "officialNote": "Official v0.27.1 tarball ships the same client bundle as the candidate (SHA-256 0309286a…); screenshots remain valid for the official package. The official package was installed from the tag tarball and verified in the real DSH Desktop window."
 }

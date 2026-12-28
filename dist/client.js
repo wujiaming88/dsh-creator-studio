@@ -33738,6 +33738,14 @@
       function pickLatestConversation(conversations) {
         return [...conversations || []].filter((item) => !item.archivedAt).sort((a, b) => String(b.lastActiveAt || "").localeCompare(String(a.lastActiveAt || "")))[0]?.id || null;
       }
+      function initialConversationId(store, explicit) {
+        if (explicit) return explicit;
+        const data = store?.snapshot?.data;
+        if (!data) return null;
+        const active = data.activeConversationId;
+        if (active && (data.conversations || []).some((item) => item.id === active && !item.archivedAt)) return active;
+        return pickLatestConversation(data.conversations || []);
+      }
       function messageOf2(error62, fallback) {
         return error62 instanceof Error && error62.message ? error62.message : fallback;
       }
@@ -33889,8 +33897,8 @@
           const locationPicker = props.locationPicker;
           const onManage = props.onManage;
           const [sessionStore, setSessionStore] = useState15(props.store || null);
-          const [current, setCurrent] = useState15(props.__initialCurrent || null);
-          const [loading, setLoading] = useState15(true);
+          const [current, setCurrent] = useState15(() => initialConversationId(sessionStore, props.__initialCurrent));
+          const [loading, setLoading] = useState15(() => !sessionStore?.snapshot);
           const [error62, setError] = useState15("");
           const [connection, setConnection] = useState15("connected");
           const [connectionError, setConnectionError] = useState15("");
@@ -33978,7 +33986,7 @@
               setLoading(false);
               return;
             }
-            setLoading(true);
+            setLoading(!store.snapshot);
             setError("");
             try {
               let target = currentRef.current;
@@ -35199,6 +35207,9 @@
             let store = remoteStoresRef.current.get(hostId);
             if (!store) {
               store = props.__remoteStore && remoteStoresRef.current.size === 0 ? props.__remoteStore : new RemoteSessionStore(remoteApi);
+              if (!store.snapshot && remoteView.runtime && remoteView.host?.id === hostId) {
+                store.replace(remoteView.runtime);
+              }
               remoteStoresRef.current.set(hostId, store);
             }
             return store;

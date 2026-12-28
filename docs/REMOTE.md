@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.8）
+# 远端工作位置与配置（v0.27.9）
 
 ## 一个外壳、一个工作位置
 
@@ -52,6 +52,14 @@
 - 远端运行时的 `activeWork` 不再把没有 Native Agent 的冷历史绑定判为 `null`；仅运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务会触发延期或未知。
 - 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
 - 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
+
+### 重新进入与快照复用（v0.27.9）
+
+- **Host 缓存**：Host status 的 `runtime` 保留上次确认的远端运行时快照。factory 在为新主机创建 `RemoteSessionStore` 时，若 store 为空且 `RemoteView.runtime` 属于当前主机，先用它预填 store。
+- **首帧渲染**：`RemoteCreatePage` 从 store 快照初始化 loading 与当前会话（优先 activeConversationId，否则最近会话），重新进入时直接渲染工作区，不再先显示全屏「正在读取远端工作区」。
+- **后台刷新**：`loadInitial()` 仍请求最新 `api.snapshot()` 并替换快照；失败时保留已渲染的 Host 快照并显示内联错误。
+- **真实远端只读核对**：`devbox_sg` / `remote-primary`（v0.27.4）连接后连续两次 Host status 的 `runtime` 稳定存在；用该 runtime 预填 `RemoteSessionStore` 无需网络、耗时 0.5ms，含 2 个会话。未发送业务动作、未重启 / 升级远端。
+- **边界**：首次进入且 Host 尚无任何缓存快照、或 DSH Host 重启后首次进入，仍会显示一次加载。
 
 ### Composer 会话状态与操作入口（v0.27.8）
 

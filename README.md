@@ -12,6 +12,8 @@
 
 远端安全与协议细节见 [远端使用说明](docs/REMOTE.md)，自动化与真窗验收以 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md) 为准。
 
+v0.26.0 已通过 PR [#75](https://github.com/wujiaming88/dsh-creator-studio/pull/75) 合入 main（merge `6b16fc5d54d7b83579f9f97fa59d3eaa4710c4f7`），annotated tag `v0.26.0`；官方 tarball SHA-256 `d86d74f26419438100bbea459d9e970ac87c9786ba838b080d9966d880f6da43`，本机已从该 tag tarball 恢复正式安装。
+
 ## v0.25.0：独立本地创作与远端创作（历史）
 
 上一版首次提供独立的本地 / 远端创作入口和完整远端运行环境：零依赖 `dsh-remote-ssh`、系统 SSH 回环隧道、Cookie / mux 鉴权重连、专用 Node / DSH / runtime、远端 Bot 显式部署与同会话任务书 / 交付闭环。该版本的独立远端页面和顶部切换条已在 v0.26.0 被统一外壳与远端配置页取代，历史验收保留在文档与截图中。

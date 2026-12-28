@@ -220,7 +220,7 @@ describe('remote creation reuses the shared workspace', () => {
     const firstCommand = (f.api.action as any).mock.calls[0][0];
     expect(firstCommand.action).toBe('conversation.create');
     expect(firstCommand.conversationId).toBe(firstCommand.payload.conversationId);
-    fireEvent.click(screen.getByRole('button', { name: '新对话' }));
+    fireEvent.click(await screen.findByRole('button', { name: '新对话' }));
     await screen.findByText(/上次建会话操作尚待核对/);
     expect(f.api.action).toHaveBeenCalledTimes(1);
     fireEvent.click(query);

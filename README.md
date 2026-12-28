@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.8`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变；本次只调整远端 composer 的状态判断与操作入口。
 - **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；运行中 / 有队列时的按钮切换由 jsdom 测试覆盖，真实远端仅只读核对了空闲状态字段。
 
+v0.27.8 已通过 PR [#96](https://github.com/wujiaming88/dsh-creator-studio/pull/96) 合入 main（merge `18af3228807ca0c2300002391f8e26a1f9174c25`），annotated tag `v0.27.8`；官方 tarball SHA-256 `fac6cb9c7538f3d37ad22a6955648bca9db9ba10752775444ec4874469bd9035`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.8`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `15db504a…` / `4d7ae7f6…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用状态化 composer 入口。
+
 ## v0.27.7：远端自动连接与不断连的观察体验
 
 - **不再每次手动连接**：应用启动并恢复上次远端位置、在「工作位置」选择主机、从远端配置进入创作，都会走自动连接；每轮最多 3 次（首次立即，失败后 1.5s / 4s 退避）。3 次仍失败则暂停并保留低频恢复监督，不会无限重试、也不会弹错误打断。

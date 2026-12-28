@@ -9,6 +9,7 @@
   - `test/design-contract.test.ts`：锁定 `CreateWorkspace` 的 `stopVisible` / `primaryStop` / `secondaryStop` 状态化停止入口、远端 `running === true` / `showQueueClear` / `cs-composerQueue` / `cs-composerAbandon`，以及 `.cs-composerStop--primary` 样式。
 - **真实远端只读核对（2026-12-28）**：使用复制到临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4），调用 `sessionState` 读取用户当前会话：`running:false, active:true, queue:0, pendingInput:0`。这正是截图中已完成的空闲会话；新逻辑会在该状态下隐藏停止与清空队列。未发送业务动作，未重启 / 升级远端。
 - **版本**：插件 `0.27.8`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **官方包与安装（2026-12-28）**：PR [#96](https://github.com/wujiaming88/dsh-creator-studio/pull/96) 合入 main 的合并提交 `18af3228807ca0c2300002391f8e26a1f9174c25`（CI `verify` 通过），annotated tag `v0.27.8`；`pnpm release:pack v0.27.8` 生成官方 tarball `.releases/v0.27.8/wujiaming88-dsh-creator-studio-0.27.8.tgz`，SHA-256 `fac6cb9c7538f3d37ad22a6955648bca9db9ba10752775444ec4874469bd9035`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.8`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `15db504a…` / `4d7ae7f6…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`。
 - **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；运行中、有队列、停止中、清空队列后的真实远端状态变化由 jsdom 测试覆盖，未对真实远端执行停止或清空队列动作；未验证窄屏 / 深色 / 读屏下的新图标入口。
 
 以下 v0.27.7 及更早记录保留当时事实与哈希，不作为 v0.27.8 的自动化结果。

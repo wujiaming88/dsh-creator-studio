@@ -20,6 +20,29 @@ describe('v0.22 Bot 直聊与创作页 design contract', () => {
     expect(existsSync(path.join(root, 'docs/MULTI-TASK.md'))).toBe(false);
   });
 
+  it('keeps README and AGENTS as current-state docs and release history in CHANGELOG', () => {
+    const pkg = JSON.parse(read('package.json'));
+    const readme = read('README.md');
+    const agents = read('AGENTS.md');
+    const changelog = read('docs/CHANGELOG.md');
+    expect(readme).toContain('Bot 直聊');
+    expect(readme).toContain('docs/COMPONENTS.md');
+    expect(readme).toContain('docs/CHANGELOG.md');
+    expect(readme).not.toMatch(/^#{2,3} v\d+\.\d+/m);
+    expect(readme).not.toContain('发展记录');
+    expect(agents).toContain('Bot 直聊');
+    expect(agents).toContain('docs/COMPONENTS.md');
+    expect(agents).toContain('src/client/ui-kit.tsx');
+    expect(agents).toContain('README.md 是产品入口文档，不是 release log');
+    expect(agents).toContain('AGENTS.md 是稳定的当前工作指南，不是迭代记录');
+    expect(agents).toContain('docs/CHANGELOG.md');
+    expect(agents).not.toMatch(/^#{2,3} v\d+\.\d+/m);
+    expect(agents).not.toMatch(/^\*\*v\d+\.\d+\.\d+/m);
+    const headings = [...changelog.matchAll(/^## (v\d+\.\d+\.\d+)/gm)].map(match => match[1]);
+    expect(headings[0]).toBe('v' + pkg.version);
+    expect(changelog).toContain('[README](../README.md)');
+  });
+
   it('uses SQLite schema v5 with the five direct-chat tables and a v4 migration', () => {
     const database = read('src/host/db/studio-db.ts');
     expect(database).toContain('export const STUDIO_SCHEMA_VERSION = 5');

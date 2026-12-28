@@ -1,272 +1,67 @@
 # 雕龙阁 · Creator Studio
 
-## v0.27.10：远端自动重连时保留上次确认的工作区
+> 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，面向一人内容工作室：在 DSH 原生会话里与 Bot 直聊，完成从想法、任务书、执行到交付与继续修改的完整创作闭环；也可以在「工作位置」切换到远端主机，用同一套创作界面继续工作。
 
-- **问题**：远端连接暂时中断并自动重连时，`RemoteCreatePage` 仍以 `view.phase !== 'ready'` 渲染全屏「连接中」门禁，即使 Host 已经缓存了上次确认的运行时快照和当前会话；重连完成后还要重新加载，体感像被踢出再重进。
-- **保留缓存工作区**：`connecting` / `disconnected` 且已有缓存快照时，继续渲染共享创作工作区与当前会话，不再显示全屏门禁；只在 composer 上方显示内联提示「正在连接远端… 已显示上次确认的内容。」或断开提示与「重新连接」入口。连接未恢复期间发送 / 停止等写操作仍禁用，避免把旧快照当作可写状态。
-- **重连不丢已加载消息**：把聊天窗口的创建与观察流拆分：只有会话 / 对话变化才重建 `RemoteChatWindow`，`ready → connecting → ready` 之间保留已加载的消息；观察流重连后继续合并新帧。重试观察错误时清除过期错误并重新订阅。
-- **需要处理的状态仍走门禁**：`auth-required` / `incompatible` / `needs-update` / `error` 即使有缓存也显示全屏门禁并优先引导远端配置；没有任何缓存时仍显示一次加载。
-- **真实远端只读验证**：使用临时状态副本连接 `devbox_sg` / `remote-primary`（v0.27.4），一次真实 connect 耗时约 **13.1s**、重连约 **12.6s**；断开后 Host status 仍保留 runtime（2 个会话），可用它直接预填 `RemoteSessionStore`，重连前后 runtime 稳定。未发送业务动作、未重启 / 升级远端（PID 117841 未变）。
-- **版本**：插件版本提升到 `0.27.10`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
-- **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；重连期间缓存工作区只读，需等连接恢复；首次进入且 Host 无缓存、或 Host 重启后仍加载一次。
+## 产品定位
 
-v0.27.10 已通过 PR [#100](https://github.com/wujiaming88/dsh-creator-studio/pull/100) 合入 main（merge `68f166a7ec1b36aa197f831ca2f7747c67978873`），annotated tag `v0.27.10`；官方 tarball SHA-256 `487fa45c519573dc0cc62469d921cb33b70c61c1d7d6c68640fd89f8d8406be9`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.10`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `6709e04a…` / `1527b4c1…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用重连保留缓存工作区。
+雕龙阁是 DSH 的**创作入口与任务状态层**，不是第二套 Agent 运行时，也不是内容库：
 
-## v0.27.9：重新进入远端会话不再全屏等待
-
-- **问题**：每次重新进入远端工作区，`RemoteCreatePage` 都会新建一个空的 `RemoteSessionStore`，先显示全屏「正在读取远端工作区」，等 `api.snapshot()` 返回后才渲染。即使 Host 已经持有上次确认的运行时快照，这段等待仍然重复发生。
-- **复用 Host 缓存快照**：`RemoteControlStore` 拿到的 Host status 已包含上次确认的 `runtime`。factory 为新主机创建 `RemoteSessionStore` 时，用当前 `RemoteView.runtime` 预填；`RemoteCreatePage` 直接从 store 快照初始化 loading 与当前会话，首帧就渲染工作区和最近 / 当前对话。
-- **后台刷新不阻塞**：`loadInitial()` 仍会请求最新 `api.snapshot()` 并在返回后替换；失败时保留已渲染的 Host 快照并显示内联错误，不会退回全屏加载。
-- **真实远端只读验证**：连接 `devbox_sg` / `remote-primary`（v0.27.4）后连续读取 Host status：`hasRuntime:true`，两次 status 的 runtime 稳定；用该 runtime 直接预填 `RemoteSessionStore` 无需网络、耗时 **0.5ms**，store 立即有快照（2 个会话；`activeConversationId` 为空时回退最近会话）。
-- **版本**：插件版本提升到 `0.27.9`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
-- **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读验证了 Host status 的 runtime 缓存与 store 预填。首次进入且 Host 尚无任何缓存快照时，仍会显示一次加载；DSH Host 重启后首次进入同理。
-
-v0.27.9 已通过 PR [#98](https://github.com/wujiaming88/dsh-creator-studio/pull/98) 合入 main（merge `b8ef217111da581c98ab837d15c890758c8af7f8`），annotated tag `v0.27.9`；官方 tarball SHA-256 `bcf9d67cd5a26749aae9a1f5a1b6b0abd9e2f0d4c1218e6dc7de27e9d0da6f3c`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.9`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `48081ff5…` / `2dd8df63…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用重入缓存优化。
-
-## v0.27.8：远端 composer 感知会话状态，操作入口对齐 DSH 原生
-
-- **问题**：会话已经空闲时，composer 右侧仍常驻「停止当前轮次」「清空待发送队列」两个长文字按钮；它们既没有反映当前轮次 / 队列状态，也让输入区显得拥挤。
-- **感知会话状态**：远端创作页从 `sessionState` 与 follow 的 `snapshot` / `state` 帧读取 `running` 与 `queue`。停止只在远端轮次运行中，或存在待核对的 chat 提交时出现；清空队列只在权威队列非空，或存在待核对的 chat 提交时出现；空闲且无队列时 composer 只保留发送按钮。
-- **对齐 DSH 原生 composer**：运行中且草稿为空时，主操作变为 40px 圆形实心停止按钮（方形图标，替换发送）；运行中且已有草稿时，停止作为紧凑圆形图标留在发送旁；队列非空时显示带数量徽标的队列圆形图标，点击仍弹出确认；无创建记录时的「放弃本次创作」恢复入口也改为紧凑 danger 图标。不再显示长文字按钮。
-- **状态实时更新**：初始 `sessionState`、2 秒轮询与 follow 状态帧都会更新 running / queue；清空队列成功后徽标立即消失，停止后等待远端权威状态收起。
-- **真实远端只读验证**：`devbox_sg` / `remote-primary`（v0.27.4）当前会话状态为 `running:false, active:true, queue:0, pendingInput:0`，正是截图中的空闲场景；新逻辑会在该状态下隐藏停止与清空队列。未发送业务动作、未重启 / 升级远端。
-- **版本**：插件版本提升到 `0.27.8`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变；本次只调整远端 composer 的状态判断与操作入口。
-- **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；运行中 / 有队列时的按钮切换由 jsdom 测试覆盖，真实远端仅只读核对了空闲状态字段。
-
-v0.27.8 已通过 PR [#96](https://github.com/wujiaming88/dsh-creator-studio/pull/96) 合入 main（merge `18af3228807ca0c2300002391f8e26a1f9174c25`），annotated tag `v0.27.8`；官方 tarball SHA-256 `fac6cb9c7538f3d37ad22a6955648bca9db9ba10752775444ec4874469bd9035`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.8`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `15db504a…` / `4d7ae7f6…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用状态化 composer 入口。
-
-## v0.27.7：远端自动连接与不断连的观察体验
-
-- **不再每次手动连接**：应用启动并恢复上次远端位置、在「工作位置」选择主机、从远端配置进入创作，都会走自动连接；每轮最多 3 次（首次立即，失败后 1.5s / 4s 退避）。3 次仍失败则暂停并保留低频恢复监督，不会无限重试、也不会弹错误打断。
-- **网络恢复无需用户操作**：暂停后监听浏览器 `online`、窗口 `focus`、页面重新可见，并每 30s 做一次只读探测；恢复后自动重新连接并刷新工作区。显式点「断开观察」后尊重用户意图，不再自动连；用户此时点「连接并预检」会立即打断退避重试。
-- **切换页面不再触发连接 / 重连**：连接状态由应用级 `RemoteControlStore` 持有，创作 / Bot / Skill / 远端之间切换只渲染视图，不调用 connect；已就绪的远端页面切走再回来仍直接显示工作区。Host 后台重连独立于页面 SSE 观察者，即使当前没有观察者也会自动重建 mux。
-- **观察流跨重连保持**：Host 自动重连时保留 `/events` 与 `/session/follow` SSE 及等待者；快速 mux 重连与隧道 / 凭据失效后的全量重连回退都不再主动关闭观察流。恢复后同一个流继续收到 `ready` / 新 follow 快照；并防止重连进行中再次排队重连造成抖动。
-- **客观原因提示清楚**：网络 / 超时显示「网络暂时不可用，正在自动重试（n/3）…」，暂停后显示「网络暂时不可用，自动连接已暂停；网络恢复后会自动继续。」；鉴权、版本不兼容、主机身份、配置、未准备分别给出对应处理文案，并优先引导「前往远端配置」。Host 在后台重连期间不会把已经就绪的工作区切成连接门禁。
-- **门禁状态**：自动连接中显示 spinner 与当前进度，不再同时给一个重复的「连接并预检」；需要用户配置时主按钮为「前往远端配置」；断网暂停或连接错误时保留「连接并预检」与「前往远端配置」，恢复后自动消失。
-- **真实远端只读验证**：在 `devbox_sg` / `remote-primary`（v0.27.4）上用临时状态副本连接真实服务，不发送业务动作。存在 events / follow 观察者时主动断开当前 mux：events 在 1.388 秒内依次收到 `reconnecting`、`ready`，follow 继续收到 766,708B 的 snapshot；无观察者时后台重连 2.011 秒恢复。两次验证中远端会话均为 `running:false, active:true`，未被取消、重发或重启。
-- **版本**：插件版本提升到 `0.27.7`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具、UI 布局与本地 SQLite schema 不变。
-- **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口；新增连接中门禁与文案由 jsdom 测试覆盖）。真实远端验证是只读连接与主动断开本地 mux，不是物理断网或 SSH 隧道中断演练。
-
-v0.27.7 已通过 PR [#94](https://github.com/wujiaming88/dsh-creator-studio/pull/94) 合入 main（merge `90d9c782ad9b01009d7113bfcb178345a7511d80`），annotated tag `v0.27.7`；官方 tarball SHA-256 `56891f221999de068ecd692df20c4e25e823a3a693da91026006ef9913767638`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.7`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `88a95ea2…` / `5e5cd921…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用自动连接与观察流保持修复。
-
-## v0.27.6：根治远端观察因超大 follow 快照断开
-
-- **真正的根因**：不是网络，也不是本次 Host 卡顿。真实探针在连接后立即捕获到本地 `ws` 错误 `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH Max payload size exceeded`：`session/follow` 未带 `maxMessages`，会返回整段会话历史；真实会话 JSONL 解压 7.29MB，follow 快照约 7.3MB，超过本地 `ws` maxPayload 4MB，于是整个 mux 被关闭。旧版把 ws error 一律映射成「远端连接已断开」，自动重连又再次请求同一超大快照，形成断流循环。
-- **协议级窗口**：follow 请求现在带 `maxMessages: 15` 与 `turnWindow: { minMessages: 5, minTurns: 1 }`，只取最近窗口；更早历史仍由 `readSession` 分页加载。同一真实会话下 follow 快照从约 7.3MB 降到约 1MB 量级（实测 0.97–1.23MB）。
-- **传输与流级隔离**：mux 单消息上限提升到 16MB，逻辑流队列保持 8MB；单个 follow 流超出队列只会结束该流，不再杀死整个 mux；ws 超大帧错误映射为 `LIMIT`（「远端传输超过限额」），不再伪装成普通断线。
-- **连接状态**：Host 自动重连时向浏览器发送 `reconnecting` 帧而不是 `disconnected`；浏览器单独维护 connection / connectionError，2 秒轮询与后台状态读取的瞬时传输错误不再写入持久页面错误；重连期间显示「远端观察暂时中断，正在自动重新连接…」并禁用发送 / 停止，恢复后自动清除并刷新快照。
-- **真实远端验证**：在 `devbox_sg` / `remote-primary`（v0.27.4）上使用同一 7.29MB 会话：follow 快照约 974KB，持续 60 秒事件流 / follow 稳定，无 ws 超限、无重连。远端运行时保持 0.27.4，无需升级。
-- **版本**：插件版本提升到 `0.27.6`；远端运行时保持 `0.27.4`。
-- **边界**：未在真实 DSH 窗口重载 / 截图（新增重连提示态由 jsdom 测试覆盖；用户正在使用桌面窗口）；远端运行时版本保持 `0.27.4`。
-
-v0.27.6 已通过 PR [#92](https://github.com/wujiaming88/dsh-creator-studio/pull/92) 合入 main（merge `ef1edc05ed1fa76286f8a0e50f56df0c225c8207`），annotated tag `v0.27.6`；官方 tarball SHA-256 `1e1e9aaf13397e07729fcfaecb333dde397837b3dae9d0969b108196dec8525e`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.6`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `3cba19ff…` / `b8ef929f…` / `480287b9…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用 follow 窗口修复。
-
-## v0.27.5：远端实时观察自动重连
-
-- **为什么经常提示**：远端 DSH 网关的 mux 心跳每 2 秒一次，连续 2 次未收到 pong 就会断开；本地 DSH Host 在重负载 / 大上下文下可能卡顿数秒（DSH Inspector 在 15:15:21–26 记录到约 5.1 秒的 Host stall 捕获），插件来不及回 pong，远端便断开 mux。远端任务本身不因此停止，但旧版观察流不会自动恢复，所以提示会一直留着。
-- **Host 自动重连**：观察流断开后自动按 500ms 起、最长 10s 的退避重连，最多 8 次；托管远端优先复用现有 SSH 隧道与刚读取的凭据，只重建 mux 并刷新快照，隧道或凭据失效时回退完整重连。手动断开、切换主机、升级或关闭时不会自动重连。
-- **客户端恢复**：实时观察（`/events` 与 `/session/follow`）使用 1 秒 SSE 重试；断流后 3 秒内恢复不显示错误，重连成功后自动清除观察错误；「重新读取」现在会真正触发重连，而不是只重订阅已失效的流。
-- **真实远端验证**：在 `devbox_sg` 的 `remote-primary`（v0.27.4）上用 7 秒事件循环阻塞复现：远端断开后约 1.4 秒完成快速重连并恢复事件流；重连后远端会话仍为 `running: true`，任务未被取消或重发。
-- **版本**：插件版本提升到 `0.27.5`，远端运行时保持 `0.27.4`；已有 v0.27.4 远端无需再次升级即可使用本修复。
-- **边界**：不重启 / 不取消远端任务，不重发输入；无可见布局 / 文案变化，视觉证据沿用 v0.27.3。
-
-v0.27.5 已通过 PR [#90](https://github.com/wujiaming88/dsh-creator-studio/pull/90) 合入 main（merge `b79234432da56263f31f3b9c875c1223176c96de`），annotated tag `v0.27.5`；官方 tarball SHA-256 `2f0d638480eef2cfea5a1c74ba73ac7d3aa6b0600804e07ffa6b88322a90105a`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.5`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `a8456d8a…` / `21ba4a36…` / `0d2c868e…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用本地观察自动重连。
-
-## v0.27.4：修复冷历史会话阻塞远端升级
-
-- **运行时判定修复**：远端 `activeWork` 不再把没有 Native Agent 的冷历史会话绑定当作「状态未知」；运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务仍按原规则延期。
-- **旧运行时升级预检**：当远端运行时仍返回 `activeWork: null` 时，本地插件通过只读 SSH 检查远端控制表（绑定、发件箱、媒体回执、终止请求），并查询 DSH `session/state`（`running / active / queue / pendingInput`）；只有确认所有会话空闲、无待处理 / 未知工作后才允许更新。停服前复查使用同一套判定。
-- **真实远端只读验证**：`devbox_sg` 的 `remote-primary`（v0.27.2）返回 `activeWork: null`，但 DSH 会话实际 `running: false`、无队列 / 待输入，发件箱为 `admitted`，无终止请求与媒体回执；新预检返回空闲，因此升级不再被这条历史草稿阻塞，也无需删除对话。
-- **边界**：未替用户实际升级 `remote-primary`；用户点击「更新并连接」后即可完成升级。
-
-v0.27.4 已通过 PR [#88](https://github.com/wujiaming88/dsh-creator-studio/pull/88) 合入 main（merge `b922425bf974e698304fc56849ab4b2c72645d83`），annotated tag `v0.27.4`；官方 tarball SHA-256 `141a4760996ad06e3e6cc1a3cd16e04ace3a370209985d7b11e3948d7cd06487`，desktop profile 已从该 tag tarball 正式安装（version `0.27.4`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `23754a8e…` / `a9822ec4…` / `7a162a90…` 与 tag 一致）。用户真实远端 `remote-primary` 仍为 v0.27.2，刷新 DSH 后点击「更新并连接」即可使用新预检完成升级。
-
-## v0.27.3：远端模型配置更完整、更易用
-
-- **远端模型一览**：远端配置页的「远端模型」卡片显示模型服务 / 模型 / 凭据概览、每个服务的模型标签、接口地址与 API 类型；没有服务时给出明确的空态与同步入口。
-- **默认模型不再含糊**：显示远端 DSH 默认模型及其可用性；不可用时说明具体原因（未配置、凭据未配置、不在模型列表或不可路由）。可从远端已配置的模型中显式设为默认，写入远端 `agent-default-model` 并即时刷新。
-- **同步弹窗重做**：用本机模型服务选择卡片替代原生下拉，展示将同步的模型、接口地址、API 类型与远端覆盖 / 新增提示；可用开关选择是否同时发送本机凭据，关闭时仅同步模型配置；主按钮随选择显示「同步配置与凭据」或「仅同步模型配置」。
-- **目录解析修复**：支持 DSH `models/catalog` 的 `groups` 结构与 `routableProviders`，远端模型状态和默认模型校验与真实目录一致；发送前不再无条件放行不可用的 DSH 默认模型。
-- **边界不变**：远端模型与凭据仍不自动复制；密钥不显示、不回显；只同步所选服务，不复制其他模型服务或远端会话。
-
-自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
-
-v0.27.3 已通过 PR [#86](https://github.com/wujiaming88/dsh-creator-studio/pull/86) 合入 main（merge `7762a5b1e636e8a3a800a032b9b4a9956ae09f8d`），annotated tag `v0.27.3`；官方 tarball SHA-256 `1e6fc4787f972025885a227c8f67d2236c5e5dcae6668b3c4b260933eaa7d551`，desktop profile 已从该 tag tarball 正式安装（version `0.27.3`、无 `src/`，dist 哈希一致）。候选与官方包（同一 client bundle `a9822ec4…`）已在隔离官方 DSH Web + 合成模型 / 凭据 + `devbox_sg` 隔离根验证；用户真实远端 `remote-primary` 未升级，可在「远端」页「更新并连接」后使用新的远端模型配置与默认模型设置。
-
-## v0.27.2：远端会话反馈与恢复
-
-- **远端消息与错误不再消失**：远端创作页在 follow 之外主动读取 `readSession` 历史，把用户消息与原生事件合并；`turn/end` 的错误会投影成会话提示，不再出现「有 session 但整页空白」。
-- **模型不可用有明确提示**：把 `NO_ADAPTER` 映射为中文说明——远端 DSH 没有配置模型服务，需先在远端配置模型与凭据，或新建对话并选择远端可用的模型。已有失败会话仍保留原消息与错误提示。
-- **重进仍回到远端会话**：记住上次工作位置；重新进入时若上次是远端，自动连接并打开最新对话。主机已不存在时回退本地。
-- **发送前校验远端模型**：`conversation.chat` 与 `creation.execute` 先核对远端模型目录；提供方不可用时以 `MODEL_PROVIDER_UNAVAILABLE` 拒绝，不创建 session / creation，也不投递输入，避免把用户消息送进注定失败的会话。
-- **无需登录远端即可配置模型**：远端配置页新增「远端模型」区，显示远端模型服务与凭据状态；「同步本机模型…」可把本机 DSH 模型设置中的所选模型服务（模型列表、Base URL、API 类型等）及本机凭据显式同步到远端 DSH。同步前弹窗明确说明将发送凭据，密钥不会显示或回显；不自动复制，也不复制其他模型服务或远端会话。
-- **边界**：远端模型与凭据仍属于远端 DSH，不自动复制本机密钥；工作位置只保存 local / remote 偏好，不保存草稿或对话内容。
-
-自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
-
-v0.27.2 已通过 PR [#84](https://github.com/wujiaming88/dsh-creator-studio/pull/84) 合入 main（merge `dcfc77d2da6f3ba106e8559d6c05bf1dade030e5`），annotated tag `v0.27.2`；官方 tarball SHA-256 `b17a736017f50098790dab32e10abc5c20b4a1e57478064b96a7244a107b897f`，本机已从该 tag tarball 恢复正式安装。发布时本机桌面处于锁定状态，尚未在真实桌面窗口执行远端更新与模型同步；已通过远端 DSH 官方 RPC 验证 `settings/update` 会即时刷新 `models/catalog`（临时测试 provider 已清理）。解锁后请按 [使用指南](docs/USAGE.md) 在「远端」页执行「更新并连接」与「同步本机模型…」。
-
-## v0.27.1：已选 Bot 空态整理
-
-- **去掉漂浮信息**：已选 Bot 后不再显示重复的「开始创作」眉题与独立居中的任务书提示；头像、`和 {Bot} 一起创作`、Bot 简介和任务书说明统一左对齐，与 composer 共用同一条 960px 轨。
-- **更换 Bot 更明确**：quiet「更换 Bot」带 refresh 图标，紧邻标题右侧，不再孤立在整行最右；窄屏时自动换行。清空 Bot 后仍回到 Bot 卡片选择。
-- **任务书说明收成一行**：简介下方用 `book` 图标 +「Bot 会先和你确认任务书，再开始执行。」，不再有独立的 `.cs-startHeroHint`。
-- **边界不变**：未选 Bot 的卡片选择、对话开始后 Bot 锁定、数据模型、动作、工具与远端协议不变；本地与远端创作页自动共享。
-
-自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
-
-v0.27.1 已通过 PR [#82](https://github.com/wujiaming88/dsh-creator-studio/pull/82) 合入 main（merge `ae129678a6797d7f67b904bd4d170d8d086a285a`），annotated tag `v0.27.1`；官方 tarball SHA-256 `0a931be5f98266045f2f173411026aec02e8e15f2123122de9ff2bed1b6810ca`，本机已从该 tag tarball 恢复正式安装（官方包与候选的客户端 bundle 哈希一致 `0309286a…`）。发布后在真实 DSH Desktop 窗口对现有远端草稿复验了新的已选 Bot 布局；`devbox_sg` 远端运行时通过「更新并连接」由 `0.27.0` 升级到 `0.27.1`（deploymentId 保留），配置页显示「已就绪」。截图与逐图哈希见 [v0271-manifest.json](docs/screenshots/v0271-manifest.json)。
-
-## v0.27.0：创作页空态优化
-
-- **空态先选 Bot**：没有消息且对话尚未开始时，创作页显示「开始创作」Hero 与所有可用 Bot 卡片（头像、名称、最多三行简介）；点击卡片即选择 Bot。已选 Bot 后显示「和 {Bot} 一起创作」、简介与「更换 Bot」，输入区就绪。
-- **减少重复提示**：初始空态不再同时显示占位符和静态提示；未选 Bot 且已输入内容或发送被拒时才显示提示，占位符改为「选择 Bot 后，描述你想创作的内容…」。
-- **视觉与响应式**：桌面三列等宽卡片，5 张时第二行居中；`<=760px` 两列，`<=560px` 单列；沿用暖纸墨绿 token、`RoleAvatar`、`Button` 与 `EmptyState`；本地与远端创作页自动共享。
-- **边界不变**：只在未开始 session 的空态显示 Hero，不覆盖加载 / 错误 / 已有会话；对话开始后 Bot 仍锁定，数据模型、动作、工具与远端协议不变。
-
-自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
-
-v0.27.0 已通过 PR [#79](https://github.com/wujiaming88/dsh-creator-studio/pull/79) 合入 main（merge `f8b58b0b4b206b6bac5cfbefb4af765587af6878`），annotated tag `v0.27.0`；官方 tarball SHA-256 `2d70db60d32092a42509d06a482870807973661d1b07b76c52eabc2eb1cf1507`，本机已从该 tag tarball 恢复正式安装。官方包与候选包的客户端 bundle 哈希一致（`18d24262…`），官方包已在隔离 DSH Web 验证加载；发布后重启正式桌面窗口复验了本地与远端新空态，并把 `devbox_sg` 远端运行时通过「更新并连接」从 `0.26.1` 升级到 `0.27.0`（部署身份保留）。截图与逐图哈希见 [v0270-manifest.json](docs/screenshots/v0270-manifest.json)。
-
-## v0.26.1：远端升级兼容修复
-
-修复从 v0.25.0 升级后，已有远端主机的旧 `hostHash` 固定项被新运行时拒绝连接的问题。
-
-- **新用户首次使用**：保存主机后直接「准备环境并连接」，首次连接成功后保存部署身份与主机摘要；无需预先存在身份记录。
-- **全新远端环境**：显式准备成功且远端尚无托管环境时，清理该主机已失效的旧身份固定项与旧 host deploymentId；仅在无未结算原操作时执行。
-- **既有远端环境**：显式启动并核验运行时版本、归档哈希与部署身份后，只释放旧 `hostHash` 固定项，保留部署身份、操作与部署引用命名空间。
-- **安全与错误提示**：连接继续固定缓存的部署身份与主机摘要；身份不一致、健康核验失败、存在未结算操作或持久化失败时保留旧固定项并拒绝连接。`NOT_PREPARED` 提示先「准备环境并连接」，`HOST_IDENTITY` 提示主机身份不一致；页面结构与视觉不变。
-
-自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
-
-v0.26.1 已通过 PR [#77](https://github.com/wujiaming88/dsh-creator-studio/pull/77) 合入 main（merge `c559db9e0d134b8eab1914ca834f76d24d776ac2`），annotated tag `v0.26.1`；官方 tarball SHA-256 `29a90d7f396ce13f977865f1b5a412ae7831a3992fc37da1383756150ca0af70`，本机已从该 tag tarball 恢复正式安装。随后在真实 DSH Desktop 窗口对已有主机 `我的远端`（devbox_sg）执行「准备环境并连接」，状态达到「已就绪」：远端运行时 v0.26.1、hostHash `8d218094…`、部署身份 `02dbcd08-67fc-40b9-a131-51c514981bb6`，远端 5 Bot / 0 对话 / 0 创作；用户本地库保持 5 Bot / 6 Skill / 4 对话 / 3 创作。
-
-## v0.26.0：统一工作位置与远端配置
-
-雕龙阁只有一个统一外壳：侧栏固定为 **创作 / Bot / Skill / 远端**。顶部「本地创作 / 远端创作」切换条已移除；远端不再是另一套产品页面。
-
-- **工作位置**：创作页上下文条最左是紧凑的 DSH 风格弹层——「此计算机 / SSH / 管理远端…」。可以保存和发现多台主机，但同一时间只有一个活跃远端；切换主机只断开旧主机的本地观察，不取消旧主机任务、不迁移对话或数据，旧主机对话保留在原主机，切回并重新连接后可继续查看。
-- **远端配置页**：侧栏「远端」是正常的暖纸墨绿配置页。自动读取本机标准 OpenSSH 配置（`~/.ssh/config` 及 Include）中的主机别名，或手动新增主机（显示名称、主机地址、用户名、端口、可选身份文件）；不保存密码 / 私钥内容、不改写 `~/.ssh/config`，继续使用系统 SSH 与严格 host key 校验。复杂 ProxyJump 等通过标准 SSH config 自动发现。保留「已有受信服务」接入方式。
-- **引导式连接**：当前主机按状态提供「连接并预检」「准备环境并连接」「更新并连接」「用此主机创作」「断开观察」等下一步；准备 / 启动 / 更新 / 移除等有影响的操作需确认。部署 ID、哈希、Node / DSH / runtime 版本等默认折叠；远端 Bot 运行副本与从本机模板部署移到配置页。
-- **远端创作复用本地界面**：消息流、上下文条、composer、任务书审阅、任务与交付 Drawer、对话 Drawer、交付预览全部使用同一个 `CreateWorkspace` 与同一套组件 / 样式；远端只通过适配器接入自己的 API、草稿、busy、错误边界和 CAS / operation / fence 协议。停止当前轮次、清空队列、放弃创作等远端操作嵌入同一 composer / 任务区域。
-- **独立边界不变**：本地与远端仍有独立 API、store、列表、草稿、busy 与错误边界；本地库出错时侧栏、工作位置选择器与远端配置仍可用；远端故障不影响本地。本地保持 SQLite v5 / 五业务表 / 25 个动作 / 7 个工具；远端额外控制表不迁移本地业务库。
-
-远端安全与协议细节见 [远端使用说明](docs/REMOTE.md)，自动化与真窗验收以 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md) 为准。
-
-v0.26.0 已通过 PR [#75](https://github.com/wujiaming88/dsh-creator-studio/pull/75) 合入 main（merge `6b16fc5d54d7b83579f9f97fa59d3eaa4710c4f7`），annotated tag `v0.26.0`；官方 tarball SHA-256 `d86d74f26419438100bbea459d9e970ac87c9786ba838b080d9966d880f6da43`，本机已从该 tag tarball 恢复正式安装。
-
-## v0.25.0：独立本地创作与远端创作（历史）
-
-上一版首次提供独立的本地 / 远端创作入口和完整远端运行环境：零依赖 `dsh-remote-ssh`、系统 SSH 回环隧道、Cookie / mux 鉴权重连、专用 Node / DSH / runtime、远端 Bot 显式部署与同会话任务书 / 交付闭环。该版本的独立远端页面和顶部切换条已在 v0.26.0 被统一外壳与远端配置页取代，历史验收保留在文档与截图中。
-
-- 零依赖 `dsh-remote-ssh`：系统 SSH、自有回环隧道、Cookie / mux、订阅恢复、文件代理和版本管理。
-- 显式配置、准备、启动和安全更新；专用用户目录内固定 Node / DSH / runtime，校验官方依赖与精确运行包哈希，不替换系统环境。
-- 独立运行副本显式部署；资源 ID / CAS、持久 operation / outbox、工具归属、未知结果核对、真实放弃终态与交付版本关口。
-- 本地保持 SQLite v5 / 五业务表 / 25 本地动作；远端额外控制表不迁移本地业务库。远端功能要求 DSH 0.4.0-rc.1 公开接口，本地保留既有 0.3 系列兼容声明。
-
-配置、停止 / 放弃、更新与未实现范围见 [远端使用说明](docs/REMOTE.md)。最终自动化及实机验收以 [测试记录](docs/TESTING.md) 和 [真实窗口记录](docs/UI-ACCEPTANCE.md) 为准。
-
-一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**。v0.19.0 起采用 **Bot 直聊**：在创作页标题下的上下文条里选一个 Bot，直接和它说话；**一个对话固定一个 Bot**，聊天、任务书确认、执行与继续修改都在**同一条 DSH 原生会话**里完成。v0.20.0 起，选中 Bot 后上下文条会展示它的默认模型、推理等级和绑定的 Skill，并允许在首条消息前为本次会话覆盖模型 / 推理等级。v0.21.0 起精简内置 Skill：7 个旧方法 / 格式 Skill 不再内置，同时把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 把标题层级、上下文条、消息、任务条与输入区重排为安静的创作页；v0.23.0 再把常驻的任务与交付条移出主对话，改为顶栏「任务」入口打开右侧 Drawer——当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 上移动到标题下的上下文条，composer 只保留输入、附件、清空与发送。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个内置 Skill：新库 5 Bot / 6 Skill，旧 v5 库加载时也清理这两个 Skill 与所有关联 Bot 绑定。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
-
-适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.27.3** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
-
-## v0.24.1：适配 DSH 0.4.0-rc.1
-
-- 修正旧兼容声明拒绝 DSH 0.4 系列的问题，同时保留 0.3 系列准入；不使用版本豁免。
-- 对照运行安装的官方升级指南检查 Agent 创建 / 恢复、模型、preset、会话工具隔离与 Client 集成，现有 API 无需迁移。
-- Desktop profile 尚无数据库时沿用主目录已有库（其他命名 profile 保持隔离），避免升级后出现空库；profile 已有库或显式配置时保留其优先级，不搬移或合并数据。
-- 不改页面、数据库结构、25 个动作、7 个工具或 Prompt；已有 Bot / Skill / 对话 / 任务保持原有行为。验证范围与仍未手测项见 [DSH 兼容性记录](docs/DSH-COMPATIBILITY.md) 与 [测试记录](docs/TESTING.md)。
-
-> **v0.24.0 的「彻底移除两个旧内置 Skill」功能在 v0.24.1 保留。** 新库不再 seed「B 站视频策划」（`bilibili-video-plan`）与「审稿红线」（`review-redlines`）；新库为 5 Bot / 6 Skill：小红书发布合规与限流应对、链接深读 · 小红书图文，以及图像 / 视频 / 音频 / 3D 四个生成 Skill。4 个领域 Bot 初始不再绑定任何 Skill；内置 Agent Harness研究员仍绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。旧 v5 库加载时按 ID 或 slug 删除这两个 Skill（含被改过 slug 或 ID 的副本），并清除所有 Bot 的对应 `skillIds`、递增受影响 Bot 的 `revision`；操作幂等，其他 Skill / Bot / 对话不受影响。SQLite 仍 v5 / 5 表，25 个动作、7 个 Host 工具、Prompt 与模型注入不变。v0.23.0 的入口迁移与官方验收保留为历史证据（[docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)）；v0.24.0 的官方验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
-
-## v0.24.0：彻底移除 B 站视频策划与审稿红线
-
-- 新库不再 seed「B 站视频策划」（ID `skill-bilibili-plan`、slug `bilibili-video-plan`）与「审稿红线」（ID `skill-review-gate`、slug `review-redlines`）；内置 Skill 从 8 个降为 6 个。4 个领域 Bot 的初始 `skillIds` 从只剩审稿红线改为空数组；Agent Harness研究员绑定不变。
-- 已有 v5 库加载时由 `StudioEngine.load()` 的 `removeRetiredSkills` 清理：按 ID 或 slug 命中这两个 Skill 即删除（即使 slug 或 ID 被改过），随后从每个 Bot 的 `skillIds` 移除对应引用；受影响的 Bot 递增 `revision` 并更新 `updatedAt`。没有命中时不写库，重复加载保持幂等。
-- 其他 User Skill、生成 Skill、其余 Bot / 对话 / 任务 / 附件不删除；此前 7 个旧方法 Skill 的历史副本仍按原规则保留，不自动清理。持久会话下次恢复时由既有 `syncBotSkills` 对账清理不再绑定的旧 Skill 挂载目录。
-- 只改 seed、旧库加载清理与 fixtures；SQLite 结构、25 个动作、7 个 Host 工具、Prompt 与模型注入不变。自动化与官方包真窗验收以 [docs/TESTING.md](docs/TESTING.md) / [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 为准。
-
-## v0.23.0：任务与交付移到顶栏入口（历史）
-
-- 主对话不再常驻「当前任务」条；顶栏右侧新增紧凑「任务」入口：仅在当前对话已有任务书 / 已执行任务时出现，显示阶段（待确认 / 执行中 / 已完成）与交付文件数量。
-- 点击入口打开右侧 `Drawer title="任务与交付"`，保留任务书预览 / 审阅并开始、状态 Badge、交付文件展开 / 预览 / 下载；任务标题在 Drawer 内完整换行显示。任务书 / 交付预览 Modal 可叠在 Drawer 上，关闭后回到 Drawer；切换对话时自动关闭。
-- 主对话只保留消息流与 composer；未选 Bot、任务书确认、同会话执行和继续修改的数据 / 动作 / 工具 / 模型注入都不变。只有任务、没有消息时按空对话处理。
-- v0.23.0 只改前端入口与样式，新增 2 个 UI 回归测试（任务入口从主对话移出、无任务时不显示入口）；自动化与官方包验收记录见 `docs/TESTING.md` / `docs/UI-ACCEPTANCE.md`。v0.22.1 的 `.cs-mainChatLog { overflow-x: hidden }` 与 v0.22.0 的视觉调整保留。
-
-## v0.22.1：官方验收与消息日志防溢出加固
-
-- v0.22.0 的创作页重排已由官方 v0.22.1 包完成真实窗口验收；三张 2193×1557 合成对话截图与逐图 SHA-256 见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 与 [v0221-manifest.json](docs/screenshots/v0221-manifest.json)。
-- v0.22.1 仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 并增加 design contract 回归断言；不改数据库、动作、工具、Prompt 或模型路由。v0.22.0 tag 保留不动。
-- 验收时标题下灰色细边已复核为上一用户气泡底部裁切（非横向滚动条、非缺陷）；`overflow-x` 约束作为防溢出加固保留。
-
-## v0.22.0：创作页 UX/UI 优化（安静的 Bot 直聊，v0.22.1 的功能版本）
-
-- **标题层级**：现有对话时，顶部保留小号「创作」眉题，把当前任务书标题或对话标题升为衬线 H1；有任务书时优先显示任务书标题，手动重命名后的对话标题优先。未编辑的首条 URL 标题退化为「链接 · 域名」，不再把一整条网址当主标题。顶栏右侧仍是「新对话」「对话」「在 DSH 中打开」，保持主次。
-- **上下文条上提**：必选 Bot 选择器、会话模型 / 推理等级与 Skill 摘要移到标题下的 `.cs-createContext`。选中 Bot 后显示 `Skill N 个` 摘要，展开只列名称 + 简短说明；未绑定显示「未绑定 Skill」。首条消息后 Bot 与模型呈只读样式并保持锁定。模型选择仍在首条消息前可用、提示与 `conversation.model.set` 行为不变。
-- **消息视觉**：助手回复不再每条都是全宽描边白卡，正文直接排在暖纸面上；连续助手回复只显示一次头像 / Bot 名，用户消息保留右侧淡墨绿气泡且不再重复「你」。角色与对话宽度仍由现有 960px 轨道约束。
-- **常驻任务条**：任务从消息流移到 composer 上方，叫「当前任务」，不再重复 Bot 头像 / 名称 / 时间；展示阶段、带文字的「任务书」按钮与「审阅并开始」。完成后「交付文件 N」默认收起、可展开，展开区限高滚动，不会把 composer 挤走。
-- **精简 composer**：只保留 textarea、附件、清空（有内容时）与发送；移除模型 / Skill / Bot 选择器与浏览器原生 resize 手柄。仍是一段对话一个 Bot、一条 DSH 原生会话、一个 creation；没有改后端、数据库结构、动作、工具或模型注入。
-- **版本与兼容**：v0.22.0 的改动只在 `src/client`、样式、测试、文档与 dist；SQLite 仍 v5 / 5 张表，25 个动作与 7 个 Host 工具不变，已有对话 / 任务 / 附件 / Skill 不受影响。
-
-## v0.21.0：精简内置 Skill，补入链接深读与 Agent Harness研究员 Bot
-
-- **新库内置 Skill 从 14 个收为 8 个**：保留 B 站视频策划（`bilibili-video-plan`）、审稿红线（`review-redlines`）、小红书发布合规与限流应对（`xhs-publish-guard`）与 4 个生成 Skill（`image-generation` / `video-generation` / `audio-generation` / `3d-generation`）；把用户刚写的「链接深读 · 小红书图文」（`xhs-deep-read`，4 个文件）收录为内置。
-- **7 个旧 Skill 不再内置**：来源核查（`source-check`）、母稿结构（`editorial-structure`）、小红书语感（`xiaohongshu-voice`）、小红书图文格式（`xiaohongshu-note-format`）、X thread 格式（`x-thread-format`）、封面简报（`cover-brief`）、视频分镜（`video-storyboard`）。
-- **默认绑定重整**：4 个新库领域 Bot 的初始 `skillIds` 只剩 `review-redlines`；新增第 5 个内置 Bot「Agent Harness研究员」（`role_116735304fb1`），沿用用户现有设定、`standard` preset 与 `ark / deepseek-v4-1-flash-261214 / Max`，默认绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」。
-- **只改 seed 与旧库补齐，不动数据结构**：SQLite 仍为 v5 / 5 张表，25 个动作与 7 个 Host 工具不变。旧 v5 库加载时幂等补齐缺失的内置生成 / 审稿 / xhs-deep-read Skill 与 Agent Harness研究员 Bot；同 ID / slug / 名称的用户版本不被覆盖。已有库里的 7 个退役 Skill 副本不会自动删除，避免升级时直接销毁用户可能已经修改过的 Skill；如需清理，可在 Skill 库不绑定后手动删除。
-- **不无条件注入**：`ensureGenerationSkills` / `ensureXhsPublishGuardSkill` / `ensureXhsDeepReadSkill` / `ensureAgentHarnessRole` 仅补齐库数据；任何 Skill 仍只有被 Bot 实际绑定时才进入会话。
-
-## v0.20.0：composer 的会话模型与 Skill 展示（历史）
-
-- **选中 Bot 就能看到它的运行配置。** 标题下的上下文条显示模型 / 推理等级触发器和 `Skill N 个` 摘要；展开摘要可看到 Skill 名称与说明，Bot 未绑定 Skill 时显示「未绑定 Skill」。模型旁显示的是本次会话的有效 route：没有覆盖时跟随 Bot 保存的模型（`role.model = null` 时显示「跟随 DSH 默认模型」）。
-- **首条消息前可修改模型和思考级别。** 点开模型菜单可看到 `模型` / `推理等级` 两级面板：模型按 DSH provider 分组，推理等级来自该模型的目录；也提供「跟随 DSH 默认模型」与「使用 Bot 默认」恢复项。选择后立即保存到会话并显示更新后的模型 / 推理等级。首条消息发送后（`sessionId` 非空）模型与 Bot 一样锁定；切换未开始对话的 Bot 会清空覆盖并回到新 Bot 默认。
-- **覆盖是会话级的，不是 Bot 级。** `conversation.model.set` 只改当前对话的 `modelOverride`（`default` = 显式跟随 DSH 默认；`custom` = 固定一个 `provider / model / reasoningEffort`；缺省 = 跟随 Bot 默认）。Bot 的 `role.model` 不被修改；其他对话不受影响。模型选择会同时用于聊天启动、恢复会话与任务执行，`conversation.chat` 与 `creation.execute` 都用同一个有效 route。
-- **数据无损升级到 v5。** `conversations` 增加可空 JSON `model_override` 列；打开 v0.19.1 的 `user_version = 4` 数据库时在事务中加列并升级为 v5，5 Bots / Skills / 对话 / 创作 / 待用附件全部保留。旧 v1–v3 数据库、旧 `studio.json` / `memory.json` 仍拒绝读取。
-
-## v0.19.0 Bot 直聊：核心变化（数据与流程仍为当前；v0.22 已重排创作页 UI）
-
-- **一个对话 = 一个 Bot = 一条 DSH 原生会话。** 创作页只有唯一输入区；标题下上下文条的 **Bot 选择器是必选项**（为了兼容既有 `Select` 约束，仍是原生 `<select>`）。未选 Bot 不能发送：点击「发送」会提示「请先选择 Bot 再发送消息。」并要求先选 Bot；Host 也会以 `VALIDATION_ERROR` 拒绝。首条消息发出后 `sessionId` 生效，Bot **锁定**，选择器禁用；要换 Bot 必须新建对话。旧的主 Bot / 子 Bot、主 Bot 模型位、总控派发与审批卡全部删除。
-- **同一条会话走完闭环。** 普通聊天 → Bot 用 `creator_studio_brief_save` 保存任务书 → 顶栏「任务」入口与 Drawer 内任务卡显示「待确认」→ 打开审阅并修改标题 / 正文 → 点击「开始创作」（`creation.execute`）→ Host 把 `[用户已确认任务书，开始执行]` 与任务书文件路径发进**同一会话** → Bot 完成后调用 `creator_studio_execution_complete`（可带 `deliverables`）→ 任务入口 / Drawer 内任务卡「已完成」→ 用户继续在这个对话里提修改。执行中或完成后的补充都走同一会话，不重写任务书、不新建 creation、不新建确认卡。
-- **完整对话生命周期。** 顶栏有「新对话」「对话」与（已有会话时）「在 DSH 中打开」；对话 Drawer 用分段「进行中 / 已归档」管理对话，支持切换、inline 重命名、归档 / 恢复、删除确认。归档会拒绝「仍有待确认任务书 / 执行中任务」的对话；当前对话仍在回复时归档按钮也禁用。**删除必须先归档**（界面只在已归档列表提供删除）；删除只删 Studio 的 conversation / creation 记录与该对话的 `pending_attachments`，**不删 DSH 原生会话、不删附件**。仍被任一对话引用的 Bot 禁止删除；**一个对话最多一个 creation**（SQLite `creations.conversation_id` 唯一，Zod 也校验）。对话标题在首条消息后自动取前 32 字，手动重命名最多 60 字且之后不被消息覆盖。
-- **数据是 SQLite v5，支持 v4→v5 无损加法迁移。** 5 张表仍是 `bots`、`skills`、`conversations`、`creations`、`pending_attachments`（待用附件按 conversationId 归属，快照只暴露当前对话的待用附件），`conversations` 多一列可空 JSON `model_override`。没有 `main_conversations` / `main_jobs` / `main_approvals` / `creation_drafts` / `channels`；旧 v1–v3 及未知版本直接报错、不读取、不迁移，旧 `studio.json` / `memory.json` 同样不读。新库首次打开 seed 5 个 Bot / 8 个 Skill（B 站视频策划、审稿红线、小红书发布合规与限流应对、链接深读 · 小红书图文与 4 个生成 Skill），0 conversation / 0 creation。v4→v5 迁移和旧 v5 库加载会幂等补齐缺失的生成 Skill、内置审稿 Skill、xhs-deep-read 及内置 Agent Harness研究员 Bot；相同 ID / slug 的 Skill 或相同 ID / 名称的 Bot 保留用户版本、不覆盖。
-- **快照与动作收敛。** `StudioData` 为 `roles, skills, creations, conversations, pendingAttachments, activeConversationId`，另加仅随 snapshot 返回的运行时的 `executionCatalog` 与 `artifacts`；没有 `mainBot`、`creationDraft`、jobs / approvals、channels。动作共 25 个：在原有 24 个基础上新增 `conversation.model.set`。`Conversation` 新增可选 `modelOverride`（`{mode:'default'}` 或 `{mode:'custom', model}`；缺省跟随 Bot 默认）。`attachment.add / remove / clear` 是当前附件动作名（不是旧 attachment alias）。
-- **Host 工具只注册 7 个，且只在雕龙阁自己的会话 scope 可见。** `creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_skill_save`，加上 `creator_studio_image_generate`、`creator_studio_video_generate`、`creator_studio_audio_generate`、`creator_studio_3d_generate`。没有 `creator_studio_main_*`、`main.*` / `creator_studio_main_snapshot` 等旧工具，也不注册到普通 DSH 会话。
-- **Skill 同步。** 新建或恢复持久 Bot 会话时调用 `syncBotSkills`：用 `.creator-studio/skills.json` 的 manifest signature 对比 Bot 绑定的 stable Skill 文件夹，相同则 no-op；绑定变化时清理旧目录并重建，再写 manifest（`src/host/skill-mount.ts`）。未绑定的生成 Skill 不挂载、不进 prompt。
-- **界面。** 创作页全宽全高：顶部左侧小号「创作」眉题 + 当前对话 / 任务书标题 H1，右侧「新对话」、有任务时出现的「任务」入口（阶段 + 交付数）、「对话」、「在 DSH 中打开」；标题下上下文条包含必选 Bot 选择器、模型菜单与 Skill 摘要； composer 是唯一输入，只含 textarea、附件、有内容时的清空与发送。**没有**旧「工作台」Drawer、主 Bot 模型位、审批卡或 `MainModelPicker` / `MainQuestionDialog`。主对话不再显示常驻任务条；顶栏「任务」入口打开「任务与交付」Drawer，显示任务标题 + 阶段 + 任务书 /「审阅并开始」，展开交付文件可看图片缩略图、Markdown / 文本预览与下载；对话 Drawer 底部保留 MemOS Viewer 外链。若 Bot 在 DSH 里发起原生 `ask_user_question`，页面用当前 Bot 名的弹窗（`BotQuestionDialog`）呈现并回传同一会话。
-
-## 使用流程
-
-1. 打开侧栏 **雕龙阁 → 创作**。全局导航为 **创作 / Bot / Skill / 远端** 四项；创作页上下文条最左是「工作位置」，默认「此计算机」，也可从弹层选择已保存的 SSH 主机或进入「管理远端…」。
-2. 在「工作位置」右侧的 **Bot** 选择器里选一个 Bot（不选不能发送）；旁边的上下文条会显示模型 / 推理等级与 `Skill N 个` 摘要，需要时可展开看已绑定 Skill。需要换模型或思考级别时点开模型菜单选择；选择只对这段未开始的对话生效。然后写下想法、按需加图片 / 文件附件，点「发送」或按 `Enter`（`Shift+Enter` 换行）。首条消息会启动这条对话的 DSH 原生会话，并把 Bot 与模型锁定。工作位置弹层切到远端主机后，仍使用同一创作界面；远端连接未就绪时会给出连接 / 管理引导，而不会复制第二套页面。
-3. 和 Bot 聊到需要正式产出时，Bot 在**同一会话**里写好任务书，调用 `creator_studio_brief_save` 保存。顶栏「任务」入口出现并显示「待确认」，打开 Drawer 后可点文字按钮「任务书」预览、点「审阅并开始」编辑任务书标题 / 正文。
-4. 在「审阅任务书」里确认后点「开始创作」。Host 把任务书写入 `<数据目录>/briefs/<creationId>.md`，并在同一条会话里发出执行提示；顶栏「任务」入口与 Drawer 内任务卡变为「执行中」。
-5. Bot 完成全部交付后调用 `creator_studio_execution_complete`（`deliverables` 登记真实交付文件）。顶栏「任务」入口显示「已完成」与交付数，打开 Drawer 展开「交付文件 N」预览图片 / Markdown / 文本或下载。**继续修改**就在同一个对话里继续说，不需要重新确认，也不会新建任务。
-6. 用顶栏「对话」管理对话：切换、重命名、归档 / 恢复；删除前必须先归档。需要查看原生会话时点「在 DSH 中打开」。
+- 不重建 Agent loop、模型调用或会话存储；Bot 直聊、任务书确认、执行与继续修改都发生在同一条 DSH 原生会话里。
+- 不保存最终稿件；任务书与交付文件留在原生会话工作目录，雕龙阁只记录任务状态、交付清单与 DSH 引用。
+- 本地与远端各自保留独立的 API、列表、草稿、忙碌状态与错误边界；远端故障不会阻断本地创作，本地库出错时侧栏、工作位置选择器与远端配置仍可用。
 
 ## 主要能力
 
-- **Bot 直聊**：每条消息都进入当前对话固定的 Bot 的 DSH 原生会话（`conversation.chat`）。恢复已有 `sessionId` 时复用原会话；恢复失败才按 Host 规则新建一条会话并沿用同一 creation / 标题。消息正文用安全 Markdown 渲染（标题、列表、表格、代码块、链接等）；助手消息正文直接排在暖纸面上，连续助手回复共用一个角色头（头像 + Bot 名），用户消息靠右且不重复角色名。
-- **任务书与执行同会话**：`brief.submit` 只保存任务书，`creation.execute` 只在用户点击「开始创作」时触发并写 `executedAt`；执行后 `brief.submit` 与第二次 `creation.execute` 都被拒绝。任务书 / 执行 prompt 由同一个 Bot 会话承载；任务书文件在工作目录的 `briefs/`，执行 Agent 先完整读它再执行。
-- **完成与交付文件**：`creator_studio_execution_complete` 幂等写 `completedAt`；`deliverables` 是相对会话工作目录的路径数组（最多 80 项、只接受会话目录内实际存在的常规文件），Host 在 `<会话目录>/.creator-studio/deliverables.json` 登记清单。文件字节仍只存在原生会话目录，Studio 不复制进 SQLite；没有清单的已完成旧任务可从会话目录整理并标 `discovered`。图片 / Markdown / 文本可预览，其他类型只下载；预览 / 下载通过同源 `/creator-studio/api/artifact`，只服务已索引文件。已归档对话不展示交付文件。
-- **完整对话生命周期**：见上。归档：有待确认任务书或执行中任务（`brief || executedAt` 且未 `completedAt`）时 Host 拒绝；当前对话 `chat.running` 时 UI 禁用并解释。恢复只清 `archivedAt`、不自动选中；归档当前对话会切到最近活跃的另一条。删除只对已归档对话提供确认；只删 Studio 记录与该对话的待用附件。Bot 删除保护：仍被任一对话引用或只剩最后一个 Bot 时拒绝。
-- **Bot 与模型**：Bot 有领域简介、领域设定、绑定 Skill、DSH Agent preset、可选的默认模型服务 / 模型 / 推理等级（`model: null` 跟随 DSH 默认）。对话默认使用 Bot 的模型；在标题下模型菜单里、首条消息前选择的覆盖只属于当前对话并优先于 Bot 默认。没有覆盖的对话跟随 Bot 当前保存的默认，修改 Bot 默认会影响这些对话；显式覆盖后固定为所选 provider / model / reasoning，直到删除该对话。同一 Bot 的聊天、恢复会话与任务执行都使用同一有效 route；首条消息后模型选择锁定。Skill 创作 / 迭代 / A/B 使用 DSH 默认模型。
-- **Skill（Agent Skills 标准文件夹）**：根 `SKILL.md` + UTF-8 文本资源；Agent 在作者会话用 `creator_studio_skill_save` 写草稿，或上传 ZIP / 文件夹直接成为 stable 版本；支持查看文件树、发布、回滚、删除保护与 A/B（A → B 文件差异 + 运行对比）。v0.24.0 内置 Skill 共 6 个：内置审稿 Skill「小红书发布合规与限流应对」（4 个文件，slug `xhs-publish-guard`）、内置写作 Skill「链接深读 · 小红书图文」（4 个文件，slug `xhs-deep-read`）与 4 个生成 Skill；所有内置 Skill 都只有被 Bot 显式绑定后才生效。
-- **附件**：composer 可点回形针或直接粘贴图片 / 文件；每个对话最多 8 个待用附件，单个不超过 20 MB。PNG / JPEG / WebP / GIF 走 DSH 原生图片附件块，其他文件走原生文件附件块（只读路径）；Studio 只存元数据与 DSH 引用。待用附件按 `conversationId` 隔离，切换对话只显示该对话的；发送时随消息进入同一会话并从未发送列表移除。DSH `attachments` 服务不可用时报 `ATTACHMENTS_UNAVAILABLE`，不退回本地存储。
-- **本地优先与边界**：业务状态在 `<数据目录>/studio.db`（SQLite + Drizzle，WAL）；任务书 Markdown 在 `<数据目录>/briefs/`；原生会话工作目录在 `<数据目录>/sessions/<sessionId>/`；长期记忆由官方 MemOS 插件自己管理，Studio 不读写其数据库，对话 Drawer 只提供 MemOS Viewer 外链。雕龙阁不保存最终稿件，不删除 DSH 会话 / 附件 / 已生成文件。
-- **面向用户的默认数据**：5 个内置 Bot——4 个领域 Bot（大模型研究 / 云原生技术 / AI 产品与创业 / 软件工程与架构，初始不绑定 Skill）与 Agent Harness研究员（默认绑定「小红书发布合规与限流应对」「链接深读 · 小红书图文」「图像生成」）；6 个内置 Skill。其余内置 Skill 不默认绑定。
+### Bot 直聊与同会话任务
+
+- **一个对话固定一个 Bot。** 创作页只有一个 composer；Bot 选择器位于标题下的上下文条，是必选项。未选 Bot 不能发送；首条消息创建 DSH 原生会话后 Bot 锁定，换 Bot 需要新建对话。
+- **会话级模型。** 选中 Bot 后上下文条显示当前有效模型、推理等级与绑定的 Skill 摘要。首条消息前可按会话覆盖模型 / 推理等级，或显式跟随 DSH 默认；覆盖只影响当前对话，不修改 Bot 默认。首条消息后模型锁定。
+- **同一条会话走完闭环。** 聊天 → Bot 用工具保存任务书 → 顶栏「任务」入口显示待确认 → 审阅并修改标题 / 正文 → 点击「开始创作」→ Host 在同一会话发出执行提示 → Bot 完成后登记交付文件 → 继续在同一对话里提修改。执行后不能重写任务书或再次执行。
+- **完整对话生命周期。** 顶栏提供「新对话」「对话」与「在 DSH 中打开」；对话 Drawer 支持切换、重命名、归档 / 恢复与删除确认。归档保护未完成任务书 / 执行中任务与回复中的对话；删除只对已归档对话提供，且只删除 Studio 记录与该对话的待用附件，不删除 DSH 原生会话、附件或文件。
+- **任务与交付 Drawer。** 任务书预览 / 审阅、任务阶段、交付文件数量与展开列表都在右侧 Drawer；交付支持图片、Markdown、文本预览与其他类型下载。
+
+### Bot、模型与 Skill
+
+- **Bot 管理**：每个 Bot 有领域简介、领域设定、绑定 Skill、DSH Agent preset 与可选的默认模型 / 推理等级。模型目录与凭据来自 DSH，雕龙阁不保存密钥。仍被任一对话引用或只剩最后一个 Bot 时禁止删除。
+- **Skill 管理**：符合 Agent Skills 标准文件夹（根 `SKILL.md` + UTF-8 文本资源）。可通过 Bot 作者会话写草稿，或上传 ZIP / 文件夹直接成为 stable 版本；支持查看文件树、发布、回滚、删除保护与 A / B 文件差异和运行对比。仍被 Bot 绑定的 Skill 不能删除。
+- **内置内容**：新库 seed 5 个 Bot（4 个领域 Bot 与 Agent Harness研究员）和 6 个 Skill（内置审稿「小红书发布合规与限流应对」、内置写作「链接深读 · 小红书图文」与图像 / 视频 / 音频 / 3D 四个生成 Skill）。所有 Skill 都只有被 Bot 显式绑定后才进入会话；未绑定的生成 Skill 不挂载、不进 prompt。
+- **模型配置**：本地模型与凭据由 DSH 管理；侧栏「远端」的「远端模型」区可查看远端 DSH 的模型服务与默认模型状态，并通过显式确认把所选本机模型服务配置（可选凭据）同步到远端，不自动复制、不回显密钥。
+
+### 附件与交付文件
+
+- composer 支持图片 / 文件附件与粘贴；每个对话最多 8 个待用附件，单文件不超过 20 MB。附件由 DSH `attachments` 服务保存与准入，雕龙阁只保存元数据与 DSH 引用；待用附件按对话隔离。
+- 交付文件是原生会话工作目录中的真实文件，最多登记 80 项；Host 在会话目录写入交付清单，不把文件字节复制进 SQLite。预览 / 下载通过同源 `/creator-studio/api/artifact`，只服务已索引文件；归档对话不展示交付文件。
+- 附件或媒体服务不可用时显式报错（如 `ATTACHMENTS_UNAVAILABLE`），不退回本地存储或静默替代。
+
+### 远端工作位置
+
+- **统一外壳**：侧栏固定为 **创作 / Bot / Skill / 远端**，没有顶部「本地创作 / 远端创作」切换条。创作页上下文条最左是「工作位置」弹层（此计算机 / SSH / 管理远端…），本地与远端复用同一套 `CreateWorkspace`。
+- **远端主机**：自动读取本机标准 OpenSSH 配置（`~/.ssh/config` 与 Include）中的别名，或手动添加主机；保留「已有受信服务」接入方式。使用系统 SSH 与严格 host key，不保存密码 / 私钥内容，不改写 `~/.ssh/config`。
+- **引导式连接与更新**：配置页按主机状态提供「连接并预检」「准备环境并连接」「更新并连接」「用此主机创作」「断开观察」等操作；准备 / 启动 / 更新 / 移除等有影响操作显式确认。远端 Bot 运行副本与从本机模板部署也在该页。
+- **自动连接与重连**：应用启动恢复上次远端位置、选择主机或从远端配置进入创作时自动连接（每轮最多 3 次，失败后暂停并由网络恢复 / 窗口聚焦 / 页面可见 / 低频探测恢复）；切换侧栏页面不触发连接。Host 在后台重建 mux，观察流跨重连继续工作。
+- **重连期间保留缓存**：已有缓存快照时，`connecting` / `disconnected` 不显示全屏「连接中」门禁，而是继续显示上次确认的工作区与已加载消息，并在输入区上方内联提示重连状态；发送、停止、清空队列等写操作在连接恢复前保持禁用。需要用户处理的状态（鉴权、版本不兼容、需要更新、连接错误）仍显示门禁并优先引导远端配置。
+- **远端操作**：停止当前轮次、清空待发送队列、放弃本次创作嵌入共享 composer / 任务区域；停止与清空入口按远端 `sessionState` 与 follow 状态显示。所有远端写操作使用明确资源、operationId 与 CAS，未知结果先核对原操作，不换 ID 盲重发。
+- **单活跃远端**：可以保存多台主机，但同一时间只有一个活跃远端。切换主机只断开旧主机的本地观察，不取消远端任务、不迁移对话或数据；旧主机对话保留在原主机。
+
+### 本地数据与兼容性
+
+- 业务状态保存在 DSH 数据目录下的 `studio.db`（SQLite + Drizzle，WAL）；当前 `user_version = 5`，5 张表：`bots / skills / conversations / creations / pending_attachments`，`conversations` 带可空 JSON `model_override`。
+- 打开旧 v4 库时在事务中加列并无损升级到 v5；v1–v3、未知版本及旧 `studio.json` / `memory.json` 不读取、不迁移。加载已有 v5 库时会清理已退役的「B 站视频策划」「审稿红线」副本及绑定，并幂等补齐缺失的内置 Skill / Bot；同 ID / slug / 名称的用户版本优先保留。
+- 本地共 25 个动作、7 个 Host 工具；工具只注册在雕龙阁自己的 Agent scope，不进入普通 DSH 会话。任务书在 `<数据目录>/briefs/`，原生会话工作目录在 `<数据目录>/sessions/<sessionId>/`；长期记忆由官方 MemOS 插件管理，雕龙阁只提供 MemOS Viewer 外链。
+- 升级前建议备份 `studio.db*`、`briefs/` 与 `sessions/`；卸载或删除对话不会删除 DSH 原生会话、附件、任务书或已生成文件。
 
 ## 快速开始
 
 ### 环境
 
-- Node.js ≥ 22；pnpm 10
-- DSH Desktop `0.3.0-rc.2+`，并已启用可用的 DSH 模型与 `attachments` 服务（v0.19.1 官方包在 `0.3.0-rc.4` 真实窗口复核 Skill / Bot 影响页；v0.19.0 全链路验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)）
-- 可选：官方 MemOS 本地插件 `@memtensor/memos-local-plugin@2.0.22`（`http://127.0.0.1:18801` 提供 Viewer）。未启用时对话 Drawer 的 MemOS Viewer 链接打不开，但 Studio 的 Bot 直聊仍可用，图标只是外链，不依赖它运行。
-- 生成媒体还需在 DSH 模型设置 / Ark 提供商中配置对应生成模型（`doubao-seedream-5-5-*`、`doubao-seedance-2-5-flash-*`、`doubao-seed-audio-1-5-*`、`doubao-seed3d-2-0-*`）与 `ARK_API_KEY` 凭据（通过 DSH credentials 读取）；缺少时媒体工具明确报错。
+- Node.js ≥ 22；pnpm 10（开发与打包）。
+- DSH Desktop，兼容范围见 `package.json` 的 `engines.dsh`（`^0.3.0-rc.2 || ^0.4.0-rc.1`）；需启用可用的 DSH 模型与 `attachments` 服务。远端工作位置使用 DSH 0.4.0-rc.1 公开接口。
+- 可选：官方 MemOS 本地插件 `@memtensor/memos-local-plugin@2.0.22`（提供 Viewer 外链）。未启用时雕龙阁的 Bot 直聊仍可用。
+- 生成媒体还需在 DSH 模型设置 / Ark 提供商中配置对应生成模型与 `ARK_API_KEY` 凭据；缺失时媒体工具明确报错。
 
-### 安装
+### 从发布包安装
 
-通过 DSH 的 Plugin Manager 安装；日常与最终安装使用最新 `main` tag 的打包 tarball，不安装开发工作区源码。
+日常与最终安装使用最新 `main` tag 的打包 tarball，不安装开发工作区源码。
 
 ```bash
 git fetch origin --tags --prune
@@ -274,91 +69,69 @@ tag=$(git describe --tags --abbrev=0 origin/main)
 pnpm release:pack "$tag"
 ```
 
-把脚本输出的 `.releases/<tag>/…tgz` 交给 DSH 的 **Plugins**，或用 `plugin_manager action="install_bundle" target="file:…tgz"` 安装。刷新 DSH 后从侧栏 **雕龙阁** 进入；第一次打开会在数据目录直接创建 `studio.db` 并 seed（5 Bot / 6 Skill）。
+把脚本输出的 `.releases/<tag>/…tgz` 交给 DSH 的 **Plugins**，或执行：
 
-**升级说明**：v0.24.0 不改数据库结构，仍是 v5 / 5 张表；新库 seed 5 Bot / 6 Skill。加载旧 v5 库时自动按 ID 或 slug 删除「B 站视频策划」「审稿红线」（含被改过 ID 或 slug 的副本），并清除所有 Bot 的对应绑定；其他旧 Skill 副本不会自动删除。加载仍会补齐缺失的 xhs-deep-read 与 Agent Harness研究员 Bot（已有同 ID / slug / 名称不覆盖）。v0.20.0 起接受 `user_version = 5` 的新库，并在打开时把 v0.19.1 的 v4 库无损迁移（只增加 `conversations.model_override` 列，5 张表与所有数据保留）。v0.17.x 及更早的 7 表 v3、v2 及更早库与旧 `studio.json` / `memory.json` **不读取、不迁移**，请先备份旧文件；旧 `briefs/`、`sessions/` 与 DSH 原生会话不会被删除，但新库不会引用它们。升级前仍建议备份 `studio.db*`。
+```text
+plugin_manager action="install_bundle" target="file:/…/.releases/<tag>/<tarball>.tgz"
+```
 
-### 开发与验证
+刷新 DSH 后从侧栏 **雕龙阁** 进入。首次打开会在数据目录创建 `studio.db` 并 seed 5 Bot / 6 Skill。
+
+### 从源码开发
 
 ```bash
 pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.10 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.9 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench；也可以单独运行 `pnpm typecheck`、`pnpm test`、`pnpm build`、`pnpm eval:promptfoo`、`pnpm bench`。开发、真实回归与发布流程见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.10 让远端自动重连 / 断开期间保留缓存工作区与已加载消息，只显示内联提示；无新增视觉样式，视觉沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）。本版未在真实 DSH 窗口重载截图，真实远端只读验证了断开 / 重连期间 Host 保留 runtime 与 store 预填，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+## 使用流程
+
+1. 打开侧栏 **雕龙阁 → 创作**。默认工作位置是「此计算机」；可在上下文条最左的「工作位置」切换到已保存的 SSH 主机或进入「管理远端…」。
+2. 在上下文条选择 Bot（未选不能发送）；需要时在首条消息前选择模型 / 推理等级。写下想法、添加图片或文件附件，点「发送」或按 `Enter`（`Shift+Enter` 换行）。
+3. 需要正式产出时，让 Bot 整理任务书并保存。顶栏出现「任务」入口，打开右侧「任务与交付」Drawer 预览并审阅任务书；可以修改标题 / 正文后点「开始创作」。
+4. Host 把任务书写入会话数据目录，并在同一条 DSH 原生会话里发出执行提示；任务阶段变为「执行中」。
+5. Bot 完成后登记交付文件，任务变为「已完成」。在 Drawer 展开交付文件可预览图片 / Markdown / 文本或下载；继续修改直接在同一个对话里说。
+6. 用顶栏「对话」管理对话：切换、重命名、归档 / 恢复；删除前需先归档。需要查看原生会话时点「在 DSH 中打开」。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.10 的远端重连保留缓存工作区、远端重入免全屏加载、远端 composer 会话状态感知、远端自动连接与不断连观察、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.10 完整指南：远端重连保留缓存工作区与消息、远端重入免全屏加载、远端 composer 状态化停止 / 清空队列入口、远端自动连接与断网恢复、切页不重连、远端观察流保持、远端观察大快照根治、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
-- [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.10 测试范围、覆盖率；历史验证记录
+- [使用指南](docs/USAGE.md) — 完整操作说明、状态含义、常见问题与边界
+- [产品定位与边界](docs/PRODUCT.md) — 产品模型、角色 / 数据对象 / 流程与能力范围
+- [实现说明](docs/IMPLEMENTATION.md) — 架构、SQLite v5、动作 / 工具、同会话 Prompt、Skill 同步与 HTTP API
+- [远端工作位置与配置](docs/REMOTE.md) — SSH 主机、远端运行时、连接 / 更新 / 部署、远端模型与协议安全
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
-- [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
-- [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史
+- [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页与可访问性约定
+- [设计规范](DESIGN.md) — 暖纸与墨绿的视觉规范、token 与布局约束
+- [页面验收记录](docs/UI-ACCEPTANCE.md) — 真实 DSH 窗口截图、逐页判定与未验证边界
+- [测试与验证](docs/TESTING.md) — 当前自动化结果、覆盖率、真实远端只读验证与历史验证记录
+- [发布记录](docs/CHANGELOG.md) — 按版本倒序的产品变化、发布与验收事实
+- [远端验收映射](docs/REMOTE-ACCEPTANCE.md) — 远端能力的验收映射与实机证据
+- [DSH 兼容性](docs/DSH-COMPATIBILITY.md) — DSH 版本兼容声明与升级检查
 - [v0.6 设计复盘](docs/UX-REVIEW.md) — 仅历史（≤v0.18）设计背景，不代表当前界面
+
+当前版本、官方 tarball 哈希与安装事实以 `package.json`、git tag 与 [发布记录](docs/CHANGELOG.md) 为准；[测试与验证](docs/TESTING.md) 保存各版本的实际验证结果。
+
+## 开发与验证
+
+- 自动化最低门槛是 `pnpm verify`，不等于真实窗口验收；功能改动还需在真实 DSH 窗口操作受影响页面并记录证据。
+- 页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 [DESIGN.md](DESIGN.md) 的评估记录；逐页判定与未验证范围写入 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+- 覆盖率门槛为 lines ≥ 98%、functions ≥ 95%、statements ≥ 95%、branches ≥ 90%；不要通过放宽 `vitest.config.ts` 阈值让 `verify` 变绿。
+- 只通过 feature / fix / docs / chore 分支与 PR 合入 `main`；合并后在 `origin/main` 当前 HEAD 创建 annotated tag；本机最终安装必须来自 main tag 的打包 tarball。
 
 ## 已知边界
 
-- 真实对话、任务书、执行与 Skill 作者化都需要 DSH 中有可用模型；Bot 的模型 / 推理等级未配置时跟随 DSH 默认。调用会产生模型费用；失败显式报错，不静默回退到本地模板或一次性 LLM。
-- 长期记忆归官方 MemOS 插件所有；Studio 不维护自研记忆存储、不提供记忆审核 / 编辑工具。对话 Drawer 只保留 MemOS Viewer 外链。
-- 附件必须由 DSH 原生 `attachments` 服务保存与准入；服务不可用时返回 `ATTACHMENTS_UNAVAILABLE`。图片是否被模型直接理解取决于文本模型的多模态能力；其他文件由模型按需读取只读路径。
-- 媒体生成会产生 Ark 模型费用；真实图片 / 视频 / 音频 / 3D 质量与耗时取决于账号已开通的模型与上游服务。生成产物保存在对应会话工作目录的 `outputs/`；雕龙阁不建素材库、不自动发布。
+- 真实对话、任务书、执行与 Skill 作者化都需要 DSH 中配置可用模型；调用会产生模型费用，失败显式报错，不静默回退到模板或一次性 LLM。
+- 媒体生成会产生 Ark 模型费用；真实图片 / 视频 / 音频 / 3D 质量与耗时取决于账号已开通的模型与上游服务。产物保存在会话工作目录的 `outputs/`；雕龙阁不建素材库、不自动发布。
+- 长期记忆归官方 MemOS 插件所有；雕龙阁不维护自研记忆存储、不提供记忆审核 / 编辑工具。
+- 附件必须由 DSH 原生 `attachments` 服务保存与准入；图片是否被模型直接理解取决于文本模型的多模态能力，其他文件由模型按需读取只读路径。
 - Skill 上传只接受 UTF-8 文本文件夹（最多 32 个文件、单文件 ≤64,000 字符、全目录 ≤256,000 字符）；ZIP 客户端限制 3 MB / 40 条目 / 单条 512 KB / 解压总量 2 MB；不执行 `scripts/`，不保存二进制资源。
-- 雕龙阁是**任务入口与状态记录**，不是内容库：不保存最终稿件、不做审稿 / 最终确认 / 导出；交付文件只在原生会话目录里，不进入 `studio.db`。删除对话不删除 DSH 原生会话、附件、`briefs/` 任务书文件或 `outputs/` 产物。
-- 只支持 DSH 作为执行环境；跨执行环境（Claude Code / Codex）、任意工具白名单、自动发布、定时任务、多人审批与成本账本未实现。
-- 主题固定浅色，UI 为简体中文。真实 Agent 会话可能较慢，耗时不构成 SLA。
+- 雕龙阁是任务入口与状态记录，不是内容库：不保存最终稿件、不做审稿 / 最终确认 / 导出；交付文件只在原生会话目录，不进入 `studio.db`。删除对话不删除 DSH 原生会话、附件、任务书或已生成文件。
+- 只支持 DSH 作为执行环境；跨执行环境派发（Claude Code / Codex）、任意工具白名单、自动发布、定时任务、多人审批、成本账本、审计导出、内容历史版本与模板市场未实现。
+- 主题固定浅色，界面为简体中文；真实 Agent 会话可能较慢，耗时不构成 SLA。
 
 完整限制与操作说明见 [使用指南](docs/USAGE.md) 与 [实现说明](docs/IMPLEMENTATION.md)。
-
-## 发展记录
-
-### v0.24.0 — 彻底移除 B 站视频策划与审稿红线（历史）
-
-新库不再 seed「B 站视频策划」与「审稿红线」，内置 Skill 从 8 个降为 6 个；4 个领域 Bot 初始不再绑定 Skill，Agent Harness研究员绑定不变。旧 v5 库加载时按 ID 或 slug 删除这两个 Skill（含改过 ID / slug 的副本）并清除所有 Bot 的对应绑定，受影响 Bot 递增 revision；其他数据不删除。SQLite 仍 v5 / 5 表，25 个动作、7 个 Host 工具、Prompt 与模型注入不变。自动化 42 files / 383 tests、覆盖率 statements 96.94% / branches 90.35% / functions 98.34% / lines 98.74%、Promptfoo 6/6（44 assertions）与 8 项 bench 全部通过；PR [#71](https://github.com/wujiaming88/dsh-creator-studio/pull/71)，main merge `7a5ea9223b1198f8ad83598da084eec637c2f40c`，annotated tag `v0.24.0`，官方 tarball SHA-256 `bb6cf7a18e11419ffb653073a62beebb000df0ffb93f8c0a7a954564963a5fbf`；官方包真窗验收四张截图 / 逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 与 [v0240-manifest.json](docs/screenshots/v0240-manifest.json)。
-
-### v0.23.0 — 任务与交付入口迁移（历史）
-
-把顶栏「任务」入口（阶段 + 交付数）与右侧 `Drawer title="任务与交付"` 引入创作页；主对话只保留消息流与 composer。任务书预览 / 审阅并开始、交付文件展开 / 预览 / 下载与状态显示完整保留，Drawer 内任务标题可完整换行，任务预览 Modal 可叠在 Drawer 上。数据、动作、工具与 Prompt 不变。官方 v0.23.0 包已合入 main 并于 2026-12-27 完成真窗验收，四张截图 / 逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0230-manifest.json](docs/screenshots/v0230-manifest.json)；自动化记录见 [docs/TESTING.md](docs/TESTING.md) 的 v0.23.0 段。
-
-### v0.22.1 — 防溢出加固与官方验收（v0.23.0 的前序版本）
-
-官方 v0.22.1 包（tag `v0.22.1`，merge `3d52434`）在真实 DSH 窗口通过创作页验收，三张官方截图见 [v0221-manifest.json](docs/screenshots/v0221-manifest.json)。本补丁仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 并补 design contract 断言，不改数据 / 动作 / 工具 / Prompt；v0.22.0 tag 不移动。验收时标题下灰色细边经 DOM / 滚动复核为上一用户气泡底部裁切，非横向滚动条。
-
-### v0.22.0 — 创作页 UX/UI 优化（v0.22.1 的功能版本）
-
-只重排创作页的信息层级与视觉：当前对话 / 任务书标题升为 H1；Bot / 模型 / Skill 移到标题下的上下文条；助手回复去卡片化，连续回复只显示一次身份，用户消息去掉「你」；任务从消息流移到 composer 上方的「当前任务」条，交付文件默认收起并可展开；composer 只保留输入、附件、清空与发送。保留一段对话一个 Bot、一条 DSH 原生会话、一个 creation 与所有既有动作 / 数据 / 模型注入。发布与验收事实见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
-
-### v0.21.0 — 精简内置 Skill（历史）
-
-> v0.24.0 已把本节提到的「B 站视频策划」「审稿红线」从新库种子和已有 v5 库中一并移除；下面是 v0.21.0 的当时事实。
-
-新库不再内置来源核查、母稿结构、小红书语感、小红书图文格式、X thread 格式、封面简报、视频分镜 7 个 Skill；保留 B 站视频策划、审稿红线、小红书发布合规与限流应对及 4 个生成 Skill，并把链接深读 · 小红书图文（xhs-deep-read）与 Agent Harness研究员 Bot 收录为内置，共 8 个 Skill / 5 个 Bot。4 个领域 Bot 的初始绑定收为 `review-redlines` 一项；Agent Harness研究员默认绑定 `xhs-publish-guard`、`xhs-deep-read`、`image-generation`。旧 v5 库加载时幂等补齐缺失的内置 Skill 与 Bot（同 ID / slug / 名称优先保留用户版本）；已有库中旧 Skill 不自动删除。仅改变 seed / 旧库补齐与测试夹具，不改变 SQLite v5 结构、25 个动作与 7 个 Host 工具。PR #64 合入 main 的合并提交 `c760bbd731da31606c41b25f1e19765235e783d7`，annotated tag `v0.21.0`；官方 tarball SHA-256 `7225f88ac0afa5992bd1840c9eff1f758bf063e80319565f7d3ba5895dd3ab07` 已安装并完成真实窗口只读验收，5 张截图 / 哈希见 [v0210-manifest.json](docs/screenshots/v0210-manifest.json)，逐页判定见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 的 v0.21.0 段。
-
-### v0.20.0 — composer 展示 Bot 默认模型 / Skill，支持会话级模型与推理等级（历史）
-
-选中 Bot 后 composer 展示当前有效模型、推理等级与绑定 Skill；首条消息前可通过模型菜单选择 provider / model / 推理等级，支持显式跟随 DSH 默认与恢复 Bot 默认。模型覆盖属于当前 `Conversation`（`modelOverride`），不修改 Bot 默认；聊天启动、恢复与 `creation.execute` 统一使用有效 route；首条消息后锁定，切换未开始对话的 Bot 会清空覆盖。新增 `conversation.model.set` 动作，动作总数为 25；SQLite schema 升级为 v5，`conversations` 增加可空 `model_override` 列，启动时无损迁移 v4 数据。自动化与真实窗口证据见 [docs/TESTING.md](docs/TESTING.md) / [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。PR #62 合入 main 的合并提交 `85467e63ced3896cc1f1aaa27577d0bcc46e6567`，annotated tag `v0.20.0`；官方 tarball `.releases/v0.20.0/wujiaming88-dsh-creator-studio-0.20.0.tgz`（SHA-256 `954f5978416a0451ffdf67cde0b9cd26a39242a68663625c188a49cd2e191d01`）已安装并完成官方包真实窗口验收；截图 / 哈希见 [v0200-manifest.json](docs/screenshots/v0200-manifest.json)。
-
-### v0.19.1 — 内置「小红书发布合规与限流应对」（历史）
-
-把旧版用户自建的审稿 Skill「小红书发布合规与限流应对」（ID `skill_3a0a08e6cb26`，slug `xhs-publish-guard`，4 个文件 / 7896 字符）内置到种子：新库 seed 4 Bot / 14 Skill；现有 v4 库加载时幂等补齐，已有同 ID 或同 slug 的 Skill 不被覆盖；默认不绑定 4 个内置领域 Bot。v0.19.0 的 Bot 直聊模型、界面与动作保持不变。自动化结果见 [docs/TESTING.md](docs/TESTING.md)，官方包与真实窗口影响页证据见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0191-manifest.json](docs/screenshots/v0191-manifest.json)。
-
-### v0.19.0 — Bot 直聊（历史）
-
-把雕龙阁从「主 Bot / 子 Bot + 独立任务书 / 执行会话」改为 **Bot 直聊**：一个对话固定一个 Bot；创作页 composer 的 Bot 选择器必选，首条消息后锁定；聊天、任务书、用户确认后的执行与继续修改都在同一条 DSH 原生会话完成。新增完整对话生命周期（新建 / 切换 / 重命名 / 归档 / 恢复 / 删除）；归档拒绝待确认或执行中的对话，删除前须归档且只删 Studio 记录与待用附件；仍被引用的 Bot 禁止删除；一个对话最多一个 creation。数据换成 fresh-only 的 SQLite `user_version = 4`、5 张表（bots / skills / conversations / creations / pending_attachments），旧 v3 库不读取、不迁移。Host 工具收敛为 7 个（任务书保存 / 执行完成 / Skill 保存 + 4 个媒体工具），旧 `main.*`、主 Bot 工具、draft / attachment alias 等全部删除。共享快照字段为 `roles, skills, creations, conversations, pendingAttachments, executionCatalog, activeConversationId`（以及运行时 `artifacts`）。UI 全宽全高：顶栏「创作 · Bot」+「新对话 / 对话 / 在 DSH 中打开」，composer 内原生 Bot 选择器，对话 Drawer（进行中 / 已归档、inline 重命名、归档 / 恢复 / 删除确认、MemOS Viewer 链接），任务书预览 / 审阅与「任务与交付」卡（图片 / Markdown / 文本预览与下载）。Skill 同步改为每次新建或恢复持久 Bot 会话时用 `.creator-studio/skills.json` manifest signature 对 Bot 绑定的 stable Skill 做增删对账。本版自动化与静态验证结果见 [docs/TESTING.md](docs/TESTING.md)；真实窗口验收、官方 v0.19.0 包 / tag / SHA-256 与 9 张截图见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0190-manifest.json](docs/screenshots/v0190-manifest.json)。
-
-### 历史记录（≤v0.18，仅存档，不代表当前实现）
-
-> 以下都是已过期的版本记录，仅用于追溯。v0.19.0 已删除主 Bot 总控、工作台 Drawer、主 Bot 模型位、主 Bot 确认卡 / 任务 job、平台、双重任务书 / 执行会话与旧 `main.*` 动作；不要把它们当作当前规范。更详细的历史验证事实（含哈希 / 截图）保留在 [docs/TESTING.md](docs/TESTING.md) 的「历史验证记录（≤v0.18）」与 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) 的旧章节，旧 manifest 与截图都在 [`docs/screenshots/`](docs/screenshots/)（仅历史）。
-
-- **v0.18.x**：删除「平台」一等概念，全局导航固定 创作 / Bot / Skill；三个平台预设改为「格式」分类下的 3 个可选 Skill；SQLite 当时为 `user_version = 3`、7 张表。
-- **v0.17.x**：执行中补充经主 Bot 转达 `steer` 到同一执行会话；只装配 Bot 实际绑定的 Skill；插件卸载关闭 SQLite；文件预览 footer 按钮对齐。
-- **v0.16.0**：Skill A/B 弹窗加入 A → B 文件差异与行级 diff。
-- **v0.15.0 / v0.14.0**：Bot 表单压缩与 Skill 库搜索；主 Bot 多对话 Drawer 与生命周期（旧 `mainConversations` / `main.chat`）。
-- **v0.13.x**：全宽全高主 Bot 会话工作区、安全 Markdown、按需工作台 Drawer、主 Bot 模型位、主 Bot `ask_user_question` 弹窗与任务与交付卡。
-- **v0.10.0–v0.12.x**：主 Bot 总控 + 独立任务书 / 执行会话、唯一创作入口与主 Bot 对话 composer、SQLite 终态数据；这些模型在 v0.19.0 已被 Bot 直聊整体替换。
 
 ## 许可与致谢
 

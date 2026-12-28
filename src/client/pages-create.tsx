@@ -1005,6 +1005,8 @@ export function createCreatePages(React: any, core: any) {
     const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running
       || Boolean(chat.sessionError)
       || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable';
+    const showStartHero = chatIsEmpty && !activeConversation?.sessionId;
+    const startHeroId = useId();
 
     useEffect(() => {
       const element = chatLogRef.current;
@@ -1235,6 +1237,7 @@ export function createCreatePages(React: any, core: any) {
     }
 
     const activeName = activeRole?.name ?? 'Bot';
+    const showBotHint = !activeRole && Boolean(idea.trim() || botError);
     const botSelectTitle = conversationLocked
       ? '对话已开始，Bot 已锁定；如需更换 Bot，请新建对话'
       : '每次新对话都要先选择 Bot';
@@ -1362,7 +1365,7 @@ export function createCreatePages(React: any, core: any) {
         </header>
 
         <div className="cs-createStage">
-          <section className={`cs-mainChat${chatIsEmpty ? ' cs-mainChat--empty' : ''}`} aria-label="Bot 对话">
+          <section className={`cs-mainChat${chatIsEmpty ? ' cs-mainChat--empty' : ''}${showStartHero ? ' cs-mainChat--start' : ''}`} aria-label="Bot 对话">
             {showChatLog ? (
               <div
                 ref={chatLogRef}
@@ -1432,6 +1435,74 @@ export function createCreatePages(React: any, core: any) {
               </div>
             ) : null}
 
+            {showStartHero ? (
+              <section className="cs-startHero" aria-labelledby={startHeroId}>
+                {activeRole ? (
+                  <>
+                    <div className="cs-startHeroTop">
+                      <span aria-hidden="true"><RoleAvatar role={activeRole} size="role" /></span>
+                      <div className="cs-startHeroCopy">
+                        <span className="cs-startHeroEyebrow">开始创作</span>
+                        <h2 id={startHeroId} className="cs-startHeroTitle">和 {activeRole.name} 一起创作</h2>
+                        <p className="cs-startHeroText">{activeRole.description?.trim() || '描述你想创作的内容，Bot 会先和你确认任务书。'}</p>
+                      </div>
+                      {!conversationLocked ? (
+                        <Button
+                          size="sm"
+                          variant="quiet"
+                          onClick={() => { void chooseBot(''); }}
+                          disabled={baseLocked || Boolean(conversationBusyId)}
+                          title="重新选择 Bot"
+                        >
+                          更换 Bot
+                        </Button>
+                      ) : null}
+                    </div>
+                    <p className="cs-startHeroHint">在下方描述你想创作的内容；Bot 会先和你确认任务书，再开始执行。</p>
+                  </>
+                ) : (
+                  <>
+                    <span className="cs-startHeroEyebrow">开始创作</span>
+                    <h2 id={startHeroId} className="cs-startHeroTitle">选择一位 Bot，开始这次创作</h2>
+                    <p className="cs-startHeroText">每位 Bot 有自己的设定、模型和 Skill；选择后即可描述想法，对话开始后 Bot 会锁定。</p>
+                    {roles.length ? (
+                      <ul className="cs-startBotGrid" aria-label="可用 Bot">
+                        {roles.map((role: RoleProfile, index: number) => {
+                          const descriptionId = `${startHeroId}-bot-${index}`;
+                          return (
+                            <li key={role.id}>
+                              <button
+                                type="button"
+                                className="cs-startBotCard"
+                                onClick={() => { void chooseBot(role.id); }}
+                                disabled={baseLocked || conversationLocked || Boolean(conversationBusyId)}
+                                aria-label={`选择 ${role.name}`}
+                                aria-describedby={descriptionId}
+                              >
+                                <span aria-hidden="true"><RoleAvatar role={role} size="role" /></span>
+                                <span className="cs-startBotCopy">
+                                  <span className="cs-startBotName">{role.name}</span>
+                                  <span id={descriptionId} className="cs-startBotDesc">{role.description?.trim() || '还没有填写简介'}</span>
+                                </span>
+                                <span className="cs-startBotChevron" aria-hidden="true"><Icon name="chevronRight" size={15} /></span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <EmptyState
+                        inline
+                        icon="role"
+                        title="还没有可用的 Bot"
+                        description="请先到 Bot 页面创建一个 Bot，再回来开始创作。"
+                      />
+                    )}
+                  </>
+                )}
+              </section>
+            ) : null}
+
             <form
               className={`cs-composer cs-chatComposer${chatIsEmpty ? ' cs-chatComposer--start' : ''}`}
               onSubmit={sendMessage}
@@ -1452,7 +1523,7 @@ export function createCreatePages(React: any, core: any) {
                   event.preventDefault();
                   void sendMessage();
                 }}
-                placeholder={activeRole ? `给 ${activeRole.name} 发消息…` : '请先选择 Bot，再描述你想创作的内容…'}
+                placeholder={activeRole ? `给 ${activeRole.name} 发消息…` : '选择 Bot 后，描述你想创作的内容…'}
                 aria-label="给 Bot 发消息"
                 maxLength={8000}
                 rows={chatIsEmpty ? 5 : 2}
@@ -1487,7 +1558,7 @@ export function createCreatePages(React: any, core: any) {
                 </div>
               ) : null}
 
-              {!activeRole || botError ? (
+              {showBotHint ? (
                 <div className="cs-botPrompt">
                   {botError ? <InlineError>{botError}</InlineError> : <span role="status">请先选择 Bot，再开始对话。</span>}
                 </div>

@@ -1,5 +1,7 @@
-# v0.26.1 远端验收映射与实机证据
+# v0.27.0 远端验收映射与实机证据
 
+> **v0.27.0 补丁**：创作页空态优化（开始创作 Hero、Bot 选择卡、已选 Bot 摘要与提示收敛）由共享 `CreateWorkspace` 承载，本地与远端创作页同时生效；不改远端协议、控制表或运行环境。v0.27.0 的自动化、真窗与正式安装验证见 [TESTING.md](TESTING.md) / [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+>
 > **v0.26.1 补丁**：修复从 v0.25.0 升级后旧 hostHash 固定项阻止连接新运行时的问题，并明确 NOT_PREPARED / HOST_IDENTITY 错误文案；不改变 v0.26.0 的 UX 映射、远端协议或页面结构。v0.26.1 的自动化与正式安装后真实连接验证见 [TESTING.md](TESTING.md) 与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
 >
 > **v0.26.0 UX 变更**：远端不再有独立页面或顶部切换条；统一外壳、工作位置弹层、远端配置页与复用共享 `CreateWorkspace` 的真实窗口验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.26.0 节与 [v0260-manifest.json](screenshots/v0260-manifest.json)。候选 0.26.0 的远端测试服务由配置页显式准备，使用隔离 devbox_sg 测试根与合成数据；只进行了连接 / 读取已有完成会话 / 任务交付 Drawer / v2 文件预览，没有发起新的付费模型调用或媒体任务。

@@ -166,7 +166,8 @@ describe('direct chat page — empty state and Bot picker', () => {
     const snapshot = uiSnapshot();
     const { runAction } = renderPage(snapshot);
     expect(screen.getByRole('heading', { name: '创作' })).toBeTruthy();
-    expect(screen.getByText('请先选择 Bot，再开始对话。')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '选择一位 Bot，开始这次创作' })).toBeTruthy();
+    expect(screen.queryByText('请先选择 Bot，再开始对话。')).toBeNull();
     const picker = screen.getByLabelText('选择 Bot') as HTMLSelectElement;
     expect(picker.value).toBe('');
     expect(picker.className).toContain('cs-botSelect--missing');
@@ -174,8 +175,11 @@ describe('direct chat page — empty state and Bot picker', () => {
     expect(screen.getByText('创作').closest('.cs-createPage')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '在 DSH 中打开' })).toBeNull();
     expect(screen.queryByRole('log')).toBeNull();
+    expect(screen.getByRole('button', { name: '选择 大模型研究' })).toBeTruthy();
+    expect((screen.getByLabelText('给 Bot 发消息') as HTMLTextAreaElement).placeholder).toContain('选择 Bot 后');
 
     fireEvent.change(screen.getByLabelText('给 Bot 发消息'), { target: { value: '  先写一个想法  ' } });
+    expect(screen.getByText('请先选择 Bot，再开始对话。')).toBeTruthy();
     expect((screen.getByRole('button', { name: '发送' }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     expect(await screen.findByText('请先选择 Bot 再发送消息。')).toBeTruthy();
@@ -192,6 +196,46 @@ describe('direct chat page — empty state and Bot picker', () => {
     fireEvent.change(picker, { target: { value: '' } });
     await waitFor(() => expect(runAction).toHaveBeenCalledWith('conversation.bot.set', { botId: null }));
     expect(screen.getByRole('button', { name: '新对话' })).toBeTruthy();
+  });
+
+  it('offers every Bot in the empty state and selects one from a card', async () => {
+    const snapshot = uiSnapshot();
+    const { runAction } = renderPage(snapshot);
+    expect(screen.getAllByRole('button', { name: /^选择 / })).toHaveLength(snapshot.roles.length);
+    fireEvent.click(screen.getByRole('button', { name: '选择 大模型研究' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('conversation.bot.set', { botId: 'role-llm-research' }));
+    expect(runAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the selected Bot summary and lets the user return to Bot choices', async () => {
+    const snapshot = activeSnapshot({ sessionId: '' });
+    const { runAction } = renderPage(snapshot);
+    expect(screen.getByRole('heading', { name: '和 大模型研究 一起创作' })).toBeTruthy();
+    expect(screen.getByText('追踪大模型能力、训练与推理、评测与安全，把论文和发布讲成可读的判断。')).toBeTruthy();
+    expect(screen.getByText(/Bot 会先和你确认任务书/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '选择 大模型研究' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '更换 Bot' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('conversation.bot.set', { botId: null }));
+  });
+
+  it('shows a clear empty state when no Bots are available', () => {
+    const snapshot = uiSnapshot();
+    snapshot.roles = [];
+    renderPage(snapshot);
+    expect(screen.getByText('还没有可用的 Bot')).toBeTruthy();
+    expect(screen.getByText('请先到 Bot 页面创建一个 Bot，再回来开始创作。')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^选择 / })).toBeNull();
+  });
+
+  it('disables Bot choices while the page is busy', () => {
+    renderPage(uiSnapshot(), { busy: true });
+    expect((screen.getByRole('button', { name: '选择 大模型研究' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('does not show the start hero when an existing session has no messages yet', () => {
+    const snapshot = activeSnapshot({ sessionId: 'main-session' });
+    renderPage(snapshot);
+    expect(screen.queryByRole('heading', { name: '和 大模型研究 一起创作' })).toBeNull();
   });
 
   it('creates and manages conversations from the top bar and drawer without inventing a Bot', async () => {

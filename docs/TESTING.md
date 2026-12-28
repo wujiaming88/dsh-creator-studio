@@ -1,4 +1,14 @@
-# 测试与验证（v0.26.1 · 远端升级兼容修复）
+# 测试与验证（v0.27.0 · 创作页空态优化）
+
+## v0.27.0 创作页空态优化（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**60 files / 1025 tests** 全部通过；statements **96.96%** / branches **91.21%** / functions **98.46%** / lines **98.90%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增覆盖**：`client-create-chat` 新增 5 项，覆盖空态全部 Bot 卡片展示与点击选择、已选 Bot 摘要与「更换 Bot」、无可用 Bot 的 `EmptyState`、忙碌时禁用卡片，以及已有 session 但无消息时不显示开始 Hero；同时更新初始提示断言（初始不再显示静态提示，输入后出现）。`client-create-shared`、`client-remote-create` / `client-remote-create-edge`、`client-feature-isolation`、`client-work-location`、`design-contract`、`ui-kit-contract` 等全部通过。
+- **实现范围**：共享 `CreateWorkspace` 内新增 `.cs-startHero` / `.cs-startBotGrid` / `.cs-startBotCard`；复用 `RoleAvatar`、`Button`、`Icon`、`EmptyState`，不新增 kit 通用 API、数据模型、动作或工具。未选 Bot 的静态提示只在输入非空或 `botError` 时显示；占位符更新。
+- **真实窗口验收（候选 0.27.0）**：官方 DSH Web 0.4.0-rc.1，隔离 `DSH_HOME` / profile、合成数据、Chrome 无痕窗口；验证空态 Bot 卡片、点击选择、已选 Bot 摘要与「更换 Bot」、composer 占位符及上下文条更新。2 张裁切截图（1700×876）/ 逐图哈希见 [v0270-manifest.json](screenshots/v0270-manifest.json)；未在真窗验证窄屏 / 深色 / 读屏全流程，未发送模型消息。
+- **正式发布、安装与远端更新**：发布后记录。
+
+以下 v0.26.1 及更早记录保留当时事实与哈希，不作为 v0.27.0 的自动化结果。
 
 ## v0.26.1 远端升级兼容修复（2026-12-28）
 

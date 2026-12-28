@@ -1,0 +1,38 @@
+{
+  "version": "0.27.0",
+  "date": "2026-12-28",
+  "stage": "candidate-v0.27.0-isolated-web",
+  "capturedWith": "CUA window screenshot; Chrome incognito window with no extensions; official DSH Web 0.4.0-rc.1 via official CLI, isolated DSH_HOME/profile and synthetic local data",
+  "sourceScreenshot": {
+    "width": 2000,
+    "height": 1016
+  },
+  "crop": {
+    "x1": 300,
+    "y1": 140,
+    "x2": 2000,
+    "y2": 1016,
+    "width": 1700,
+    "height": 876,
+    "excludes": "Chrome chrome, DSH external sidebar and browser toolbar; keeps Creator Studio sidebar and main area"
+  },
+  "candidateTarballSha256": "988b012626a0c1c663c598fa9d318c988751ae48eb5e719eeba8560e7ab9cbfe",
+  "runtimeHostHash": "6338a45e198f4d7ecf85594384c360b4db67b22251e9388b8eb339b472778f9d",
+  "runtimeArchiveSha256": "4d60f6b67400a059a38cc66deadf32a1a3a2e6c4654d210297b24c85bad4dba4",
+  "screenshots": [
+    {
+      "file": "v0270-empty-start.png",
+      "width": 1700,
+      "height": 876,
+      "sha256": "77e16d37132ba8126b0d1a7802d8d6c136a00440de9b75dfea55e8da8c08c651",
+      "description": "Start-with-a-Bot empty state: 开始创作 eyebrow, 选择一位 Bot，开始这次创作 heading, five Bot cards with avatar/name/description, centered composer placeholder 选择 Bot 后，描述你想创作的内容…; no duplicate static hint"
+    },
+    {
+      "file": "v0270-start-selected.png",
+      "width": 1700,
+      "height": 876,
+      "sha256": "8ed1f6f24b7332cc2c70602d6fc13ac18d6080d882825e234e8de4fbca485d19",
+      "description": "Selected Bot empty state: 和 大模型研究 一起创作, Bot description, 更换 Bot button, task-book hint and composer ready for input; header context shows selected Bot, model and Skill summary"
+    }
+  ]
+}

@@ -34,5 +34,8 @@
       "sha256": "8ed1f6f24b7332cc2c70602d6fc13ac18d6080d882825e234e8de4fbca485d19",
       "description": "Selected Bot empty state: 和 大模型研究 一起创作, Bot description, 更换 Bot button, task-book hint and composer ready for input; header context shows selected Bot, model and Skill summary"
     }
-  ]
+  ],
+  "officialTarballSha256": "2d70db60d32092a42509d06a482870807973661d1b07b76c52eabc2eb1cf1507",
+  "clientBundleSha256": "18d242623d11193796b7a61777bbd192f5f3fd146fcb5f0825924a521990c58e",
+  "note": "Candidate and official v0.27.0 tarballs ship the same client bundle (SHA-256 18d24262…); screenshots remain valid for the official package. Official package was verified in an isolated DSH Web profile."
 }

@@ -9,6 +9,7 @@
 - **设计评估**：暖纸墨绿 token、`RoleAvatar`、`Button`、`EmptyState` 复用一致；桌面三列等宽卡片、5 张时第二行居中；H2 衬线层级、眉题品牌色与 composer 轨道对齐；未发现溢出、遮挡或对比度问题。
 - **未在真窗逐项手测的边界**：窄屏（<=760 / <=560）布局、深色（当前固定浅色）、读屏全流程、真实模型发送与远端服务更新后的远端创作页；这些由响应式 CSS / 自动化覆盖，未发送付费模型消息。
 - **清理**：验收后关闭 Chrome 窗口与隔离 DSH Web、删除隔离 profile 与临时目录；用户数据与正式安装未参与候选验收。
+- **正式发布与安装（2026-12-28）**：PR [#79](https://github.com/wujiaming88/dsh-creator-studio/pull/79) 已合并（main merge `f8b58b0b4b206b6bac5cfbefb4af765587af6878`，两份 CI `verify` 通过），annotated tag `v0.27.0`；官方 tarball SHA-256 `2d70db60d32092a42509d06a482870807973661d1b07b76c52eabc2eb1cf1507`，desktop profile 已恢复正式安装（version `0.27.0`、无 `src/`，installed dist 哈希与 tag 一致）。官方包与候选包的客户端 bundle 哈希一致（`18d24262…`），官方包已在隔离 DSH Web 验证加载；本页截图仍来自候选 0.27.0，视觉与官方包一致。
 
 以下 v0.26.1 及更早截图只作历史，不是 v0.27.0 的证据。
 

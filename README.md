@@ -9,6 +9,8 @@
 
 自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
 
+v0.27.0 已通过 PR [#79](https://github.com/wujiaming88/dsh-creator-studio/pull/79) 合入 main（merge `f8b58b0b4b206b6bac5cfbefb4af765587af6878`），annotated tag `v0.27.0`；官方 tarball SHA-256 `2d70db60d32092a42509d06a482870807973661d1b07b76c52eabc2eb1cf1507`，本机已从该 tag tarball 恢复正式安装。官方包与候选包的客户端 bundle 哈希一致（`18d24262…`），官方包已在隔离 DSH Web 验证加载；截图与逐图哈希见 [v0270-manifest.json](docs/screenshots/v0270-manifest.json)。
+
 ## v0.26.1：远端升级兼容修复
 
 修复从 v0.25.0 升级后，已有远端主机的旧 `hostHash` 固定项被新运行时拒绝连接的问题。

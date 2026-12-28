@@ -1,5 +1,14 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.0：创作页空态优化
+
+- **空态先选 Bot**：没有消息且对话尚未开始时，创作页显示「开始创作」Hero 与所有可用 Bot 卡片（头像、名称、最多三行简介）；点击卡片即选择 Bot。已选 Bot 后显示「和 {Bot} 一起创作」、简介与「更换 Bot」，输入区就绪。
+- **减少重复提示**：初始空态不再同时显示占位符和静态提示；未选 Bot 且已输入内容或发送被拒时才显示提示，占位符改为「选择 Bot 后，描述你想创作的内容…」。
+- **视觉与响应式**：桌面三列等宽卡片，5 张时第二行居中；`<=760px` 两列，`<=560px` 单列；沿用暖纸墨绿 token、`RoleAvatar`、`Button` 与 `EmptyState`；本地与远端创作页自动共享。
+- **边界不变**：只在未开始 session 的空态显示 Hero，不覆盖加载 / 错误 / 已有会话；对话开始后 Bot 仍锁定，数据模型、动作、工具与远端协议不变。
+
+自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
+
 ## v0.26.1：远端升级兼容修复
 
 修复从 v0.25.0 升级后，已有远端主机的旧 `hostHash` 固定项被新运行时拒绝连接的问题。
@@ -40,7 +49,7 @@ v0.26.0 已通过 PR [#75](https://github.com/wujiaming88/dsh-creator-studio/pul
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**。v0.19.0 起采用 **Bot 直聊**：在创作页标题下的上下文条里选一个 Bot，直接和它说话；**一个对话固定一个 Bot**，聊天、任务书确认、执行与继续修改都在**同一条 DSH 原生会话**里完成。v0.20.0 起，选中 Bot 后上下文条会展示它的默认模型、推理等级和绑定的 Skill，并允许在首条消息前为本次会话覆盖模型 / 推理等级。v0.21.0 起精简内置 Skill：7 个旧方法 / 格式 Skill 不再内置，同时把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 把标题层级、上下文条、消息、任务条与输入区重排为安静的创作页；v0.23.0 再把常驻的任务与交付条移出主对话，改为顶栏「任务」入口打开右侧 Drawer——当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 上移动到标题下的上下文条，composer 只保留输入、附件、清空与发送。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个内置 Skill：新库 5 Bot / 6 Skill，旧 v5 库加载时也清理这两个 Skill 与所有关联 Bot 绑定。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.26.1** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
+适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.27.0** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
 ## v0.24.1：适配 DSH 0.4.0-rc.1
 
@@ -157,16 +166,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.26.1 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0260-manifest.json](docs/screenshots/v0260-manifest.json)（v0.26.1 页面结构与视觉不变）；v0.25.0 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.0 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0270-manifest.json](docs/screenshots/v0270-manifest.json)；v0.26.1 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.26.0 的统一外壳、工作位置弹层、远端配置页、远端创作复用共享界面、共享任务交付 Drawer 与 v2 交付预览已由候选 0.26.0 真窗验收，六张截图与逐图哈希见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0260-manifest.json](docs/screenshots/v0260-manifest.json)；v0.26.1 页面结构与视觉不变，正式安装后的远端连接恢复验证将在发布后记录。v0.25.0 及更早的截图保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.0 的创作页空态（开始创作 Hero、Bot 选择卡、已选 Bot 摘要）已在真实 DSH 窗口验收并保存截图 / 逐图哈希（[v0270-manifest.json](docs/screenshots/v0270-manifest.json)）；v0.26.0 的统一外壳、工作位置弹层、远端配置页、远端创作、任务交付与 v2 预览证据保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.26.1 的统一工作位置 / 远端配置与 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.26.1 完整指南：统一外壳、工作位置、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.0 的创作页空态、统一工作位置 / 远端配置与 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.0 完整指南：创作页空态与 Bot 选择、统一外壳、工作位置、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.26.1 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.0 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

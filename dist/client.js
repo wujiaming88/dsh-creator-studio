@@ -6366,6 +6366,8 @@
           const artifactPreviewItem = artifactPreview && artifactPreviewCreation ? (artifactIndex[artifactPreview.creationId] ?? []).find((item) => item.path === artifactPreview.path) ?? null : null;
           const chatIsEmpty = !chat.messages.length && (chat.phase === "idle" || chat.phase === "ready" || chat.phase === "unavailable") && !chat.running && !chat.sessionError;
           const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running || Boolean(chat.sessionError) || chat.phase === "loading" || chat.phase === "error" || chat.phase === "unavailable";
+          const showStartHero = chatIsEmpty && !activeConversation?.sessionId;
+          const startHeroId = useId2();
           useEffect14(() => {
             const element = chatLogRef.current;
             if (element) element.scrollTop = element.scrollHeight;
@@ -6579,6 +6581,7 @@
             setBriefReviewId(id);
           }
           const activeName = activeRole?.name ?? "Bot";
+          const showBotHint = !activeRole && Boolean(idea.trim() || botError);
           const botSelectTitle = conversationLocked ? "\u5BF9\u8BDD\u5DF2\u5F00\u59CB\uFF0CBot \u5DF2\u9501\u5B9A\uFF1B\u5982\u9700\u66F4\u6362 Bot\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD" : "\u6BCF\u6B21\u65B0\u5BF9\u8BDD\u90FD\u8981\u5148\u9009\u62E9 Bot";
           return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-page cs-createPage", children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("header", { className: "cs-createTop", children: [
@@ -6704,7 +6707,7 @@
                 ) : null
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-createStage", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: `cs-mainChat${chatIsEmpty ? " cs-mainChat--empty" : ""}`, "aria-label": "Bot \u5BF9\u8BDD", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-createStage", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: `cs-mainChat${chatIsEmpty ? " cs-mainChat--empty" : ""}${showStartHero ? " cs-mainChat--start" : ""}`, "aria-label": "Bot \u5BF9\u8BDD", children: [
               showChatLog ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                 "div",
                 {
@@ -6761,6 +6764,70 @@
                   ] })
                 }
               ) : null,
+              showStartHero ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("section", { className: "cs-startHero", "aria-labelledby": startHeroId, children: activeRole ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-startHeroTop", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(RoleAvatar, { role: activeRole, size: "role" }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-startHeroCopy", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-startHeroEyebrow", children: "\u5F00\u59CB\u521B\u4F5C" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("h2", { id: startHeroId, className: "cs-startHeroTitle", children: [
+                      "\u548C ",
+                      activeRole.name,
+                      " \u4E00\u8D77\u521B\u4F5C"
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "cs-startHeroText", children: activeRole.description?.trim() || "\u63CF\u8FF0\u4F60\u60F3\u521B\u4F5C\u7684\u5185\u5BB9\uFF0CBot \u4F1A\u5148\u548C\u4F60\u786E\u8BA4\u4EFB\u52A1\u4E66\u3002" })
+                  ] }),
+                  !conversationLocked ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                    Button,
+                    {
+                      size: "sm",
+                      variant: "quiet",
+                      onClick: () => {
+                        void chooseBot("");
+                      },
+                      disabled: baseLocked || Boolean(conversationBusyId),
+                      title: "\u91CD\u65B0\u9009\u62E9 Bot",
+                      children: "\u66F4\u6362 Bot"
+                    }
+                  ) : null
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "cs-startHeroHint", children: "\u5728\u4E0B\u65B9\u63CF\u8FF0\u4F60\u60F3\u521B\u4F5C\u7684\u5185\u5BB9\uFF1BBot \u4F1A\u5148\u548C\u4F60\u786E\u8BA4\u4EFB\u52A1\u4E66\uFF0C\u518D\u5F00\u59CB\u6267\u884C\u3002" })
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-startHeroEyebrow", children: "\u5F00\u59CB\u521B\u4F5C" }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h2", { id: startHeroId, className: "cs-startHeroTitle", children: "\u9009\u62E9\u4E00\u4F4D Bot\uFF0C\u5F00\u59CB\u8FD9\u6B21\u521B\u4F5C" }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "cs-startHeroText", children: "\u6BCF\u4F4D Bot \u6709\u81EA\u5DF1\u7684\u8BBE\u5B9A\u3001\u6A21\u578B\u548C Skill\uFF1B\u9009\u62E9\u540E\u5373\u53EF\u63CF\u8FF0\u60F3\u6CD5\uFF0C\u5BF9\u8BDD\u5F00\u59CB\u540E Bot \u4F1A\u9501\u5B9A\u3002" }),
+                roles.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { className: "cs-startBotGrid", "aria-label": "\u53EF\u7528 Bot", children: roles.map((role, index) => {
+                  const descriptionId = `${startHeroId}-bot-${index}`;
+                  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "cs-startBotCard",
+                      onClick: () => {
+                        void chooseBot(role.id);
+                      },
+                      disabled: baseLocked || conversationLocked || Boolean(conversationBusyId),
+                      "aria-label": `\u9009\u62E9 ${role.name}`,
+                      "aria-describedby": descriptionId,
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(RoleAvatar, { role, size: "role" }) }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-startBotCopy", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-startBotName", children: role.name }),
+                          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { id: descriptionId, className: "cs-startBotDesc", children: role.description?.trim() || "\u8FD8\u6CA1\u6709\u586B\u5199\u7B80\u4ECB" })
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-startBotChevron", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "chevronRight", size: 15 }) })
+                      ]
+                    }
+                  ) }, role.id);
+                }) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                  EmptyState,
+                  {
+                    inline: true,
+                    icon: "role",
+                    title: "\u8FD8\u6CA1\u6709\u53EF\u7528\u7684 Bot",
+                    description: "\u8BF7\u5148\u5230 Bot \u9875\u9762\u521B\u5EFA\u4E00\u4E2A Bot\uFF0C\u518D\u56DE\u6765\u5F00\u59CB\u521B\u4F5C\u3002"
+                  }
+                )
+              ] }) }) : null,
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
                 "form",
                 {
@@ -6788,7 +6855,7 @@
                           event.preventDefault();
                           void sendMessage();
                         },
-                        placeholder: activeRole ? `\u7ED9 ${activeRole.name} \u53D1\u6D88\u606F\u2026` : "\u8BF7\u5148\u9009\u62E9 Bot\uFF0C\u518D\u63CF\u8FF0\u4F60\u60F3\u521B\u4F5C\u7684\u5185\u5BB9\u2026",
+                        placeholder: activeRole ? `\u7ED9 ${activeRole.name} \u53D1\u6D88\u606F\u2026` : "\u9009\u62E9 Bot \u540E\uFF0C\u63CF\u8FF0\u4F60\u60F3\u521B\u4F5C\u7684\u5185\u5BB9\u2026",
                         "aria-label": "\u7ED9 Bot \u53D1\u6D88\u606F",
                         maxLength: 8e3,
                         rows: chatIsEmpty ? 5 : 2
@@ -6822,7 +6889,7 @@
                       ] }) : null,
                       attachmentError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(InlineError, { children: attachmentError }) : null
                     ] }) : null,
-                    !activeRole || botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-botPrompt", children: botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(InlineError, { children: botError }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { role: "status", children: "\u8BF7\u5148\u9009\u62E9 Bot\uFF0C\u518D\u5F00\u59CB\u5BF9\u8BDD\u3002" }) }) : null,
+                    showBotHint ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-botPrompt", children: botError ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(InlineError, { children: botError }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { role: "status", children: "\u8BF7\u5148\u9009\u62E9 Bot\uFF0C\u518D\u5F00\u59CB\u5BF9\u8BDD\u3002" }) }) : null,
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerBar", children: [
                       /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-composerControls", children: [
                         /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
@@ -11326,6 +11393,32 @@
       .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-top: 0; margin-bottom: 0; }
       .cs-shell .cs-chatComposer .cs-composerInput { min-height: 58px; max-height: 200px; overflow-y: auto; resize: none; }
       .cs-shell .cs-chatComposer--start .cs-composerInput { min-height: 132px; font-size: 17px; }
+      /* v0.27 \u2014 start-with-a-Bot empty state */
+      .cs-shell .cs-mainChat--empty.cs-mainChat--start { justify-content: flex-start; overflow-y: auto; padding: 12px 0 28px; }
+      .cs-shell .cs-startHero { display: flex; flex-direction: column; align-items: center; flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 22px; text-align: center; }
+      .cs-shell .cs-mainChat--start > .cs-startHero { margin-top: auto; }
+      .cs-shell .cs-mainChat--start > .cs-chatComposer { margin-bottom: auto; }
+      .cs-shell .cs-startHeroEyebrow { display: block; color: var(--cs-brand); font-size: 11.5px; font-weight: 650; letter-spacing: .12em; line-height: 1.4; }
+      .cs-shell .cs-startHeroTitle { margin: 8px 0 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: clamp(26px, 2.4vw, 34px); font-weight: 400; line-height: 1.22; letter-spacing: -.02em; }
+      .cs-shell .cs-startHeroText { max-width: 620px; margin: 10px 0 0; color: var(--cs-muted); font-size: 13px; line-height: 1.75; }
+      .cs-shell .cs-startBotGrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; margin: 24px 0 0; padding: 0; list-style: none; text-align: left; }
+      .cs-shell .cs-startBotGrid > li { flex: 1 1 calc((100% - 20px) / 3); max-width: calc((100% - 20px) / 3); min-width: 0; }
+      .cs-shell .cs-startBotCard { display: flex; align-items: flex-start; gap: 12px; width: 100%; height: 100%; min-height: 112px; padding: 14px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 86%, transparent); color: var(--cs-text); font: inherit; text-align: left; cursor: pointer; transition: border-color .16s, background .16s, box-shadow .16s, transform .16s; }
+      .cs-shell .cs-startBotCard:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 34%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 4%, var(--cs-surface)); box-shadow: 0 2px 3px rgba(23, 30, 24, .03), 0 18px 32px -26px rgba(23, 30, 24, .32); transform: translateY(-1px); }
+      .cs-shell .cs-startBotCard:focus-visible { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+      .cs-shell .cs-startBotCard:disabled { cursor: not-allowed; opacity: .55; transform: none; }
+      .cs-shell .cs-startBotCard .cs-avatar { flex: 0 0 auto; }
+      .cs-shell .cs-startBotCopy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 3px; min-width: 0; }
+      .cs-shell .cs-startBotName { color: var(--cs-text); font-size: 14px; font-weight: 600; line-height: 1.45; }
+      .cs-shell .cs-startBotDesc { display: -webkit-box; overflow: hidden; color: var(--cs-muted); font-size: 12px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+      .cs-shell .cs-startBotChevron { display: inline-flex; flex: 0 0 auto; margin-top: 3px; color: var(--cs-border-strong); transition: color .16s, transform .16s; }
+      .cs-shell .cs-startBotCard:hover:not(:disabled) .cs-startBotChevron { color: var(--cs-brand); transform: translateX(2px); }
+      .cs-shell .cs-startHeroTop { display: flex; align-items: flex-start; gap: 14px; width: 100%; max-width: 660px; text-align: left; }
+      .cs-shell .cs-startHeroTop .cs-avatar { flex: 0 0 auto; }
+      .cs-shell .cs-startHeroCopy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+      .cs-shell .cs-startHeroCopy .cs-startHeroTitle { font-size: clamp(24px, 2vw, 30px); }
+      .cs-shell .cs-startHeroTop .cs-btn { flex: 0 0 auto; }
+      .cs-shell .cs-startHeroHint { margin: 14px 0 0; color: var(--cs-muted); font-size: 12px; line-height: 1.65; }
       .cs-shell .cs-chatComposer .cs-composerBar { align-items: center; gap: 10px 14px; margin-top: 8px; padding-top: 10px; }
       .cs-shell .cs-chatComposer .cs-composerControls { flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
       .cs-shell .cs-chatComposer .cs-composerActions { gap: 4px; }
@@ -11393,6 +11486,7 @@
         .cs-shell .cs-mainChatLog { padding: 20px 24px 12px; }
         .cs-shell .cs-mainChatLog--status { padding: 0 calc(24px + var(--cs-chat-scrollbar)); }
         .cs-shell .cs-chatComposer { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
+        .cs-shell .cs-startHero { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
         .cs-shell .cs-waitingStrip { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
         .cs-shell .cs-createStage--review { padding: 4px 24px 28px; }
       }
@@ -11414,6 +11508,13 @@
         .cs-shell .cs-mainChatLog--status { padding: 0 calc(16px + var(--cs-chat-scrollbar)); }
         .cs-shell .cs-chatComposer, .cs-shell .cs-mainChat--empty .cs-chatComposer { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); margin-bottom: 12px; padding: 14px 14px 12px; }
         .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-bottom: 0; }
+        .cs-shell .cs-startHero { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); margin-bottom: 18px; }
+        .cs-shell .cs-startHeroTitle { font-size: 24px; }
+        .cs-shell .cs-startBotGrid { margin-top: 18px; }
+        .cs-shell .cs-startBotGrid > li { flex-basis: calc((100% - 10px) / 2); max-width: calc((100% - 10px) / 2); }
+        .cs-shell .cs-startBotCard { min-height: 96px; gap: 10px; padding: 12px; }
+        .cs-shell .cs-startHeroTop { flex-wrap: wrap; }
+        .cs-shell .cs-startHeroTop .cs-btn { margin-left: 56px; }
         .cs-shell .cs-waitingStrip { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); }
         .cs-shell .cs-chatMsg--user { max-width: 88%; }
         .cs-shell .cs-taskTop { gap: 6px 10px; }
@@ -11422,6 +11523,10 @@
         .cs-shell .cs-artifactFileActions { width: 100%; margin-left: 39px; }
         .cs-shell .cs-createStage--review { padding: 4px 16px 24px; }
         .cs-shell .cs-drawer { width: min(440px, 100%); }
+      }
+      @media (max-width: 560px) {
+        .cs-shell .cs-startBotGrid > li { flex-basis: 100%; max-width: 100%; }
+        .cs-shell .cs-startHeroTop .cs-btn { margin-left: 0; }
       }
       @media (prefers-reduced-motion: reduce) {
         .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

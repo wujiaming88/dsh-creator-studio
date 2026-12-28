@@ -2288,6 +2288,32 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-top: 0; margin-bottom: 0; }
 .cs-shell .cs-chatComposer .cs-composerInput { min-height: 58px; max-height: 200px; overflow-y: auto; resize: none; }
 .cs-shell .cs-chatComposer--start .cs-composerInput { min-height: 132px; font-size: 17px; }
+/* v0.27 — start-with-a-Bot empty state */
+.cs-shell .cs-mainChat--empty.cs-mainChat--start { justify-content: flex-start; overflow-y: auto; padding: 12px 0 28px; }
+.cs-shell .cs-startHero { display: flex; flex-direction: column; align-items: center; flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 22px; text-align: center; }
+.cs-shell .cs-mainChat--start > .cs-startHero { margin-top: auto; }
+.cs-shell .cs-mainChat--start > .cs-chatComposer { margin-bottom: auto; }
+.cs-shell .cs-startHeroEyebrow { display: block; color: var(--cs-brand); font-size: 11.5px; font-weight: 650; letter-spacing: .12em; line-height: 1.4; }
+.cs-shell .cs-startHeroTitle { margin: 8px 0 0; color: var(--cs-text); font-family: var(--cs-font-display); font-size: clamp(26px, 2.4vw, 34px); font-weight: 400; line-height: 1.22; letter-spacing: -.02em; }
+.cs-shell .cs-startHeroText { max-width: 620px; margin: 10px 0 0; color: var(--cs-muted); font-size: 13px; line-height: 1.75; }
+.cs-shell .cs-startBotGrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; margin: 24px 0 0; padding: 0; list-style: none; text-align: left; }
+.cs-shell .cs-startBotGrid > li { flex: 1 1 calc((100% - 20px) / 3); max-width: calc((100% - 20px) / 3); min-width: 0; }
+.cs-shell .cs-startBotCard { display: flex; align-items: flex-start; gap: 12px; width: 100%; height: 100%; min-height: 112px; padding: 14px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 86%, transparent); color: var(--cs-text); font: inherit; text-align: left; cursor: pointer; transition: border-color .16s, background .16s, box-shadow .16s, transform .16s; }
+.cs-shell .cs-startBotCard:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 34%, var(--cs-border)); background: color-mix(in srgb, var(--cs-brand) 4%, var(--cs-surface)); box-shadow: 0 2px 3px rgba(23, 30, 24, .03), 0 18px 32px -26px rgba(23, 30, 24, .32); transform: translateY(-1px); }
+.cs-shell .cs-startBotCard:focus-visible { border-color: color-mix(in srgb, var(--cs-brand) 58%, var(--cs-border)); box-shadow: 0 0 0 3px var(--cs-brand-soft); outline: none; }
+.cs-shell .cs-startBotCard:disabled { cursor: not-allowed; opacity: .55; transform: none; }
+.cs-shell .cs-startBotCard .cs-avatar { flex: 0 0 auto; }
+.cs-shell .cs-startBotCopy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 3px; min-width: 0; }
+.cs-shell .cs-startBotName { color: var(--cs-text); font-size: 14px; font-weight: 600; line-height: 1.45; }
+.cs-shell .cs-startBotDesc { display: -webkit-box; overflow: hidden; color: var(--cs-muted); font-size: 12px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.cs-shell .cs-startBotChevron { display: inline-flex; flex: 0 0 auto; margin-top: 3px; color: var(--cs-border-strong); transition: color .16s, transform .16s; }
+.cs-shell .cs-startBotCard:hover:not(:disabled) .cs-startBotChevron { color: var(--cs-brand); transform: translateX(2px); }
+.cs-shell .cs-startHeroTop { display: flex; align-items: flex-start; gap: 14px; width: 100%; max-width: 660px; text-align: left; }
+.cs-shell .cs-startHeroTop .cs-avatar { flex: 0 0 auto; }
+.cs-shell .cs-startHeroCopy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.cs-shell .cs-startHeroCopy .cs-startHeroTitle { font-size: clamp(24px, 2vw, 30px); }
+.cs-shell .cs-startHeroTop .cs-btn { flex: 0 0 auto; }
+.cs-shell .cs-startHeroHint { margin: 14px 0 0; color: var(--cs-muted); font-size: 12px; line-height: 1.65; }
 .cs-shell .cs-chatComposer .cs-composerBar { align-items: center; gap: 10px 14px; margin-top: 8px; padding-top: 10px; }
 .cs-shell .cs-chatComposer .cs-composerControls { flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .cs-shell .cs-chatComposer .cs-composerActions { gap: 4px; }
@@ -2355,6 +2381,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-mainChatLog { padding: 20px 24px 12px; }
   .cs-shell .cs-mainChatLog--status { padding: 0 calc(24px + var(--cs-chat-scrollbar)); }
   .cs-shell .cs-chatComposer { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
+  .cs-shell .cs-startHero { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
   .cs-shell .cs-waitingStrip { width: calc(100% - 48px - 2 * var(--cs-chat-scrollbar)); }
   .cs-shell .cs-createStage--review { padding: 4px 24px 28px; }
 }
@@ -2376,6 +2403,13 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-mainChatLog--status { padding: 0 calc(16px + var(--cs-chat-scrollbar)); }
   .cs-shell .cs-chatComposer, .cs-shell .cs-mainChat--empty .cs-chatComposer { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); margin-bottom: 12px; padding: 14px 14px 12px; }
   .cs-shell .cs-mainChat--empty .cs-chatComposer { margin-bottom: 0; }
+  .cs-shell .cs-startHero { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); margin-bottom: 18px; }
+  .cs-shell .cs-startHeroTitle { font-size: 24px; }
+  .cs-shell .cs-startBotGrid { margin-top: 18px; }
+  .cs-shell .cs-startBotGrid > li { flex-basis: calc((100% - 10px) / 2); max-width: calc((100% - 10px) / 2); }
+  .cs-shell .cs-startBotCard { min-height: 96px; gap: 10px; padding: 12px; }
+  .cs-shell .cs-startHeroTop { flex-wrap: wrap; }
+  .cs-shell .cs-startHeroTop .cs-btn { margin-left: 56px; }
   .cs-shell .cs-waitingStrip { width: calc(100% - 32px - 2 * var(--cs-chat-scrollbar)); }
   .cs-shell .cs-chatMsg--user { max-width: 88%; }
   .cs-shell .cs-taskTop { gap: 6px 10px; }
@@ -2384,6 +2418,10 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-artifactFileActions { width: 100%; margin-left: 39px; }
   .cs-shell .cs-createStage--review { padding: 4px 16px 24px; }
   .cs-shell .cs-drawer { width: min(440px, 100%); }
+}
+@media (max-width: 560px) {
+  .cs-shell .cs-startBotGrid > li { flex-basis: 100%; max-width: 100%; }
+  .cs-shell .cs-startHeroTop .cs-btn { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cs-shell *, .cs-shell *::before, .cs-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

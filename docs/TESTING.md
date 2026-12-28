@@ -1,4 +1,17 @@
-# 测试与验证（v0.27.10 · 远端重连保留缓存工作区）
+# 测试与验证（v0.27.11 · 远端切换页面不误报空会话）
+
+## v0.27.11 远端切换页面不误报空会话（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1160 tests** 全部通过；statements **96.17%** / branches **90.32%** / functions **97.49%** / lines **98.57%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-remote-create-edge.test.tsx`：初始 `readSession` 挂起而 `sessionState` 已返回 `running:false` 时，只显示「正在读取对话…」，不显示空会话提示；卸载并重新挂载同一 `RemoteSessionStore` 后，已加载的聊天消息立即保留，不闪空会话提示。
+  - `client-shell-coverage.test.tsx`：在完整 App 壳层中从远端创作切换到 Bot 再切回创作，之前 follow snapshot 中的远端消息仍可见，且不出现空会话提示。
+  - 既有 `client-remote-create.test.tsx` 保留「确认历史为空后才显示空会话提示」的用例；`RemoteChatWindow` 在 follow snapshot / `readSession` 后置 `historyLoaded=true`。
+- **真实远端只读核对（2026-12-28）**：使用临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4）：某条有历史的会话返回 463 条记录；并发读取时 `sessionState` **472.7ms**、`readSession` **982.8ms**，历史晚约 0.5s 返回；新建 `RemoteChatWindow` 初始 `historyLoaded=false` / 0 条记录，合并历史后 463 条，`RemoteSessionStore.chatWindow()` 再次取到同一窗口。未发送业务动作，未重启 / 升级远端；远端 `service.json` PID 117841 未变。
+- **版本**：插件 `0.27.11`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读验证了会话历史读取耗时与窗口缓存，未在真实桌面窗口测量切换页面耗时；聊天窗口只缓存在当前插件会话内存，整页刷新或 Host 重启后仍需重新读取历史（读取期间显示加载状态）。
+
+以下 v0.27.10 及更早记录保留当时事实与哈希，不作为 v0.27.11 的自动化结果。
 
 > **文档维护（2026-12-28）**：README / AGENTS 重写为当前状态文档，发布记录迁至 [CHANGELOG.md](CHANGELOG.md)；新增 README / AGENTS / CHANGELOG 文档边界契约测试。`pnpm test` 当前为 **61 files / 1157 tests**；纯文档与测试改动，不改变插件版本与远端运行时。
 

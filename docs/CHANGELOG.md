@@ -2,6 +2,15 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.11：远端切换页面不再误报空会话
+
+- **问题**：远端创作页的聊天窗口原本保存在页面本地状态；切换侧栏页面会卸载再挂载页面，窗口被重置。初始历史（follow / `readSession`）尚未返回时，`sessionState` 先返回 `running:false`，页面就误判为空会话，弹出「这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。」。
+- **历史未加载前不判空**：`RemoteChatWindow` 新增 `historyLoaded`，只有 follow snapshot 或 `readSession` 返回后才置 true；初始历史未返回前 chat phase 保持 `loading`（显示「正在读取对话…」），确认历史为空后才显示空会话提示。
+- **跨页面缓存聊天窗口**：`RemoteSessionStore` 按 `conversationId:sessionId` 缓存 `RemoteChatWindow`；`RemoteCreatePage` 在初始化和切换对话时复用对应窗口。切换创作 / Bot / Skill / 远端或重新挂载后，已加载消息直接保留，不再重新加载或闪出空会话提示。
+- **真实远端只读核对**：使用临时状态副本连接 `devbox_sg` / `remote-primary`（v0.27.4），某条有历史的会话返回 463 条记录；并发读取时 `sessionState` 472.7ms、`readSession` 982.8ms，历史晚约 0.5s 返回；窗口初始 `historyLoaded=false` / 0 条记录，合并历史后为 463 条，store 再次取到同一窗口。未发送业务动作、未重启 / 升级远端（PID 117841 未变）。
+- **版本**：插件版本提升到 `0.27.11`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：聊天窗口只在当前插件会话内存中缓存，不写入 SQLite / localStorage；整页刷新或 DSH Host 重启后仍需重新读取历史，但读取期间显示加载状态，不误报空会话。
+
 ## v0.27.10：远端自动重连时保留上次确认的工作区
 
 - **问题**：远端连接暂时中断并自动重连时，`RemoteCreatePage` 仍以 `view.phase !== 'ready'` 渲染全屏「连接中」门禁，即使 Host 已经缓存了上次确认的运行时快照和当前会话；重连完成后还要重新加载，体感像被踢出再重进。

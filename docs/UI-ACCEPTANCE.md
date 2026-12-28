@@ -9,6 +9,7 @@
 - **发现并修复的 UX 问题**：真窗首次点击「准备环境并连接」时，远端准备在后台继续进行但本地客户端 30 秒请求超时先返回了笼统的“无法读取远端响应”；已将 `prepare` / `start` / `upgrade` / `deploy` / `connect` 的客户端超时分别延长（prepare 15 分钟、upgrade 10 分钟、start/deploy 3 分钟、connect 60 秒），并保留原有超时错误与结果未知语义。该修复后定向 API 测试与最终完整 verify 通过；截图与上述真窗操作在延长超时前捕获，该改动只影响请求超时，不改变页面结构或视觉；未在真窗重跑一次超过 30 秒的完整慢速初始化，因此长耗时分支由代码与自动化覆盖。
 - **未在最终真窗逐项手测的边界**：手动新增主机 / 已有受信服务表单提交、SSH 自动发现列表中的“添加此主机”、远端 Bot 从本机模板部署、停止 / 清空队列 / 放弃的确认、新建对话 / 模型 / Preset 修改、下载文件（避免写入用户 Downloads）、窄屏 / 深色 / 读屏全流程；这些由新增与既有自动化（含真实 HTTP / 状态机测试）覆盖，旧 v0.25.0 真窗仅对旧 UI 的远端 Bot / 交付做过部分验证，不能直接当作 v0.26.0 已手测。
 - **清理**：验收后关闭本次 Chrome 窗口、停止隔离 DSH Web 与 devbox 测试服务，并删除本机隔离 `DSH_HOME` / profile / 登录日志与候选临时目录；devbox 测试根保留（含 v0.26.0 测试运行时与合成数据，不含凭据），用户本地库与正式安装未参与验收。
+- **正式发布与安装（2026-12-28）**：PR [#75](https://github.com/wujiaming88/dsh-creator-studio/pull/75) 已合并（main merge `6b16fc5d54d7b83579f9f97fa59d3eaa4710c4f7`，两份 CI `verify` 通过），annotated tag `v0.26.0`；`pnpm release:pack v0.26.0` 生成官方 tarball SHA-256 `d86d74f26419438100bbea459d9e970ac87c9786ba838b080d9966d880f6da43`，本机 desktop profile 已从该 `file:` tarball 恢复正式安装（`application: applied`、version `0.26.0`、无 `src/`，installed dist 哈希与 tag 一致）。最终真窗截图与操作来自超时修复前候选 0.26.0；最终官方包只额外包含 `prepare` / `start` / `upgrade` / `deploy` / `connect` 的客户端超时延长与测试竞态修复，不改变页面结构或视觉，未在正式安装后重跑真窗。
 
 以下 v0.25.0 及更早截图只作历史，不是 v0.26.0 的证据。
 

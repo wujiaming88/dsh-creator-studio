@@ -14,7 +14,7 @@ import { prepareSkillFolder } from '../skill-folder';
 import { buildBotConversationSystemPrompt } from '../session-prompt';
 import { classifyArtifact, normalizeArtifactPath, resolveDeclaredArtifacts } from '../artifacts';
 import { RemoteRuntimeStore, digest, type RuntimeBinding, type RuntimeOperation, type RuntimeOutbox, type RuntimeFile, type RuntimeDeployment } from './runtime-store';
-import { applyRemoteModelConfig, describeRemoteModelConfig, remoteModelConfigured } from './model-config';
+import { applyRemoteDefaultModel, applyRemoteModelConfig, catalogProvidersOf, describeRemoteModelConfig, remoteModelConfigured } from './model-config';
 
 export interface RemoteRuntimeServices { agents?: any; agentPresets?: any; agentDefaultModel?: any; sessionTitle?: any; attachments?: AttachmentBridge|null; llm?: LlmBridge|null; nativeLlm?:{resolveModelInfo(provider:string,model:string):Promise<{inputModalities?:readonly string[]}>}; sessionController?: any; connection?: any; settings?: any; credentials?: any; }
 export interface RemoteRuntimeOptions { rootDir: string; services: RemoteRuntimeServices; onAgent?: (agent:any)=>void; hostHash?: string; dshVersion?: string; runtimeOnly?: boolean; }
@@ -113,6 +113,12 @@ export class RemoteStudioCoordinator {
     return this.serial(async()=>{
       await this.init();
       return applyRemoteModelConfig({ settings:this.options.services.settings, credentials:this.options.services.credentials, llm:this.options.services.llm }, raw);
+    });
+  }
+  async setDefaultModel(raw:unknown) {
+    return this.serial(async()=>{
+      await this.init();
+      return applyRemoteDefaultModel({ settings:this.options.services.settings, credentials:this.options.services.credentials, llm:this.options.services.llm }, raw);
     });
   }
   async operation(id:string):Promise<RemoteReceipt> {
@@ -220,10 +226,12 @@ export class RemoteStudioCoordinator {
     let catalog:any;
     try{catalog=await llm.catalog();}catch{return;}
     if(!catalog?.available) return;
-    const provider=(Array.isArray(catalog.providers) ? catalog.providers : []).find((item:any)=>item?.id===route.provider);
+    const provider=catalogProvidersOf(catalog).find((item:any)=>item?.id===route.provider);
     const inCatalog=Boolean(provider && (Array.isArray(provider.models) ? provider.models : []).some((model:any)=>model?.id===route.model));
-    const isDefault=catalog.default?.provider===route.provider && catalog.default?.model===route.model;
-    if(!inCatalog && !isDefault && !remoteModelConfigured(this.options.services.settings,route.provider,route.model)) fail(`远端没有配置模型服务「${route.provider}」，无法使用模型 ${route.model}。请在远端 DSH 配置该模型与凭据，或为本会话选择远端可用的模型。`,'MODEL_PROVIDER_UNAVAILABLE');
+    const routable=!Array.isArray(catalog.routableProviders) || catalog.routableProviders.includes(route.provider);
+    const configured=remoteModelConfigured(this.options.services.settings,route.provider,route.model);
+    // A default route is not automatically usable: DSH may still point at an unconfigured official provider.
+    if((!inCatalog || !routable) && !configured) fail(`远端没有配置模型服务「${route.provider}」，无法使用模型 ${route.model}。请在远端 DSH 配置该模型与凭据，或为本会话选择远端可用的模型。`,'MODEL_PROVIDER_UNAVAILABLE');
   }
   private async ensureImageCapability(attachments:CreationAttachment[]|undefined,spec:ConversationLaunchCall):Promise<void> {
     if(!attachments?.some(a=>a.kind==='image'))return;

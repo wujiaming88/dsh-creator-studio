@@ -11763,12 +11763,50 @@
         const address = entry.hostName || entry.alias;
         return `${entry.user ? `${entry.user}@` : ""}${address}${entry.port ? `:${entry.port}` : ""}`;
       }
+      function modelOptionValue(provider, model) {
+        return JSON.stringify([provider, model]);
+      }
+      function credentialState(provider) {
+        if (!provider?.apiKeyEnv) return { label: "\u672A\u5F15\u7528\u51ED\u636E", tone: "neutral" };
+        return provider.credentialConfigured ? { label: "\u51ED\u636E\u5DF2\u914D\u7F6E", tone: "success" } : { label: "\u51ED\u636E\u672A\u914D\u7F6E", tone: "warning" };
+      }
+      function defaultModelState(config2) {
+        const def = config2?.default ?? config2?.catalog?.default ?? null;
+        if (!def) return { label: "\u672A\u8BBE\u7F6E", tone: "neutral", message: "\u8FDC\u7AEF DSH \u6CA1\u6709\u8BBE\u7F6E\u9ED8\u8BA4\u6A21\u578B\u3002", known: true, available: false };
+        if (typeof config2?.defaultAvailable === "boolean") {
+          return config2.defaultAvailable ? { label: "\u53EF\u7528", tone: "success", message: "", known: true, available: true } : { label: "\u4E0D\u53EF\u7528", tone: "warning", message: config2.defaultMessage || "\u8FDC\u7AEF\u9ED8\u8BA4\u6A21\u578B\u5F53\u524D\u4E0D\u53EF\u7528\u3002", known: true, available: false };
+        }
+        if (config2?.catalog?.available === false) {
+          return { label: "\u65E0\u6CD5\u786E\u8BA4", tone: "neutral", message: config2.defaultMessage || "\u8FDC\u7AEF\u6A21\u578B\u76EE\u5F55\u6682\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u786E\u8BA4\u9ED8\u8BA4\u6A21\u578B\u72B6\u6001\u3002", known: false, available: false };
+        }
+        const providers = Array.isArray(config2?.providers) ? config2.providers : [];
+        const configured = providers.find((provider) => provider?.id === def.provider);
+        const catalogProviders = Array.isArray(config2?.catalog?.providers) ? config2.catalog.providers : [];
+        const catalogProvider = catalogProviders.find((provider) => provider?.id === def.provider);
+        const routable = config2?.catalog?.routableProviders;
+        if (Array.isArray(routable) && !routable.includes(def.provider)) {
+          return { label: "\u4E0D\u53EF\u7528", tone: "warning", message: `\u9ED8\u8BA4\u6A21\u578B\u670D\u52A1\u300C${def.provider}\u300D\u5F53\u524D\u4E0D\u5728\u8FDC\u7AEF\u53EF\u8DEF\u7531\u7684\u6A21\u578B\u670D\u52A1\u4E2D\u3002`, known: true, available: false };
+        }
+        if (!configured && !catalogProvider) {
+          return { label: "\u4E0D\u53EF\u7528", tone: "warning", message: `\u9ED8\u8BA4\u6A21\u578B\u670D\u52A1\u300C${def.provider}\u300D\u5C1A\u672A\u914D\u7F6E\u3002`, known: true, available: false };
+        }
+        const label = configured?.displayName || catalogProvider?.name || def.provider;
+        if (configured?.apiKeyEnv && !configured.credentialConfigured) {
+          return { label: "\u4E0D\u53EF\u7528", tone: "warning", message: `\u9ED8\u8BA4\u6A21\u578B\u670D\u52A1\u300C${label}\u300D\u7684\u51ED\u636E\u5C1A\u672A\u914D\u7F6E\u3002`, known: true, available: false };
+        }
+        const models = configured?.models ?? catalogProvider?.models ?? [];
+        if (models.length && !models.some((model) => model?.id === def.model)) {
+          return { label: "\u4E0D\u53EF\u7528", tone: "warning", message: `\u9ED8\u8BA4\u6A21\u578B ${def.model} \u4E0D\u5728\u6A21\u578B\u670D\u52A1\u300C${label}\u300D\u7684\u6A21\u578B\u5217\u8868\u4E2D\u3002`, known: true, available: false };
+        }
+        return { label: "\u53EF\u7528", tone: "success", message: "", known: true, available: true };
+      }
       function createRemoteConfigPage(React31, core) {
         const { useEffect: useEffect14, useRef: useRef15, useState: useState15, useSyncExternalStore: useSyncExternalStore2 } = React31;
         const {
           Badge,
           Button,
           Card,
+          Chip,
           ConfirmDialog,
           EmptyState,
           ErrorBoundary,
@@ -11783,6 +11821,7 @@
           SectionHeader,
           SegmentedControl,
           Select,
+          Switch: Switch3,
           TextInput
         } = core;
         function RemoteConfigInner({ store, active = true, onUseForCreation }) {
@@ -11836,6 +11875,7 @@
           const [modelSourceError, setModelSourceError] = useState15("");
           const [modelSyncBusy, setModelSyncBusy] = useState15(false);
           const [modelSyncError, setModelSyncError] = useState15("");
+          const [modelCredentialSync, setModelCredentialSync] = useState15(true);
           const savedHosts = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
           const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
           const discovered = sshConfig?.hosts ?? [];
@@ -11846,6 +11886,24 @@
           const creationCount = snapshot?.data?.creations?.length ?? 0;
           const selectedSource = (sources || []).find((source) => source.id === sourceChoice);
           const selectedModelSource = (modelSources || []).find((source) => source.id === modelSourceChoice);
+          const modelProviderList = modelConfig?.providers ?? [];
+          const remoteModelCount = modelProviderList.reduce((count3, provider) => count3 + (provider.models?.length || 0), 0);
+          const credentialReadyCount = modelProviderList.filter((provider) => provider.credentialConfigured || !provider.apiKeyEnv).length;
+          const modelDefault = modelConfig?.default ?? modelConfig?.catalog?.default ?? null;
+          const defaultStatus = modelConfig ? defaultModelState(modelConfig) : null;
+          const configuredModelOptions = modelProviderList.flatMap((provider) => (provider.models ?? []).map((model) => ({
+            value: modelOptionValue(provider.id, model.id),
+            provider: provider.id,
+            model: model.id,
+            label: `${provider.displayName || provider.id} / ${model.name || model.id}`,
+            usable: !(provider.apiKeyEnv && !provider.credentialConfigured)
+          })));
+          const currentDefaultValue = modelDefault ? modelOptionValue(modelDefault.provider, modelDefault.model) : "";
+          const currentDefaultOption = configuredModelOptions.find((option) => option.value === currentDefaultValue);
+          const canSetDefault = Boolean(modelConfig?.available) && typeof modelConfig?.defaultAvailable === "boolean" && configuredModelOptions.some((option) => option.usable);
+          const remoteSelectedProvider = modelProviderList.find((provider) => provider.id === selectedModelSource?.id);
+          const canSyncCredential = Boolean(selectedModelSource?.credentialConfigured);
+          const syncCredential = canSyncCredential && modelCredentialSync;
           const phaseLabel = PHASE_LABELS[phase] || phase;
           const phaseTone = PHASE_TONES[phase] || "neutral";
           const activeWorkLabel = view.capabilities ? view.capabilities.activeWork === true ? "\u6709" : view.capabilities.activeWork === false ? "\u65E0" : "\u672A\u77E5" : "";
@@ -11912,6 +11970,7 @@
             setModelSyncError("");
             setModelSourceOpen(false);
             setModelSourceChoice("");
+            setModelCredentialSync(true);
           }, [currentHostId]);
           useEffect14(() => {
             if (deploymentPending && snapshot?.deployments?.[deploymentPending]) {
@@ -11954,6 +12013,11 @@
             } finally {
               setSshBusy(false);
             }
+          }
+          function refreshModel() {
+            setModelNotice("");
+            setModelError("");
+            setModelKey((key) => key + 1);
           }
           async function refreshAll() {
             await run("refresh", async () => {
@@ -12102,8 +12166,12 @@
             setModelSourceError("");
             try {
               const list = await store.modelSources();
-              setModelSources(Array.isArray(list) ? list : []);
-              if (list?.length) setModelSourceChoice((current) => current || list[0].id);
+              const safeList = Array.isArray(list) ? list : [];
+              setModelSources(safeList);
+              if (safeList.length && !modelSourceChoice) {
+                setModelSourceChoice(safeList[0].id);
+                setModelCredentialSync(Boolean(safeList[0].credentialConfigured));
+              }
             } catch (error62) {
               setModelSources(null);
               setModelSourceError(messageOf(error62, "\u672C\u673A\u6A21\u578B\u914D\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
@@ -12117,6 +12185,7 @@
             setModelSourceError("");
             setModelSyncError("");
             setModelSources(null);
+            setModelCredentialSync(true);
             void loadModelSources();
           }
           function closeModelSources() {
@@ -12126,16 +12195,22 @@
               setModelSyncError("");
             }
           }
+          function chooseModelSource(source) {
+            if (modelSyncBusy) return;
+            setModelSourceChoice(source.id);
+            setModelCredentialSync(Boolean(source.credentialConfigured));
+            setModelSyncError("");
+          }
           async function syncSelectedModel() {
             if (!modelSourceChoice || modelSyncBusy) return;
             setModelSyncBusy(true);
             setModelSyncError("");
             try {
-              const next = await store.syncModel(modelSourceChoice);
+              const next = await store.syncModel(modelSourceChoice, syncCredential);
               setModelConfig(next);
-              setModelNotice("\u6A21\u578B\u914D\u7F6E\u5DF2\u540C\u6B65\u5230\u8FDC\u7AEF\u3002");
+              setModelNotice(`\u5DF2\u5C06\u300C${selectedModelSource?.displayName || modelSourceChoice}\u300D\u540C\u6B65\u5230\u8FDC\u7AEF\u3002`);
               setModelSourceOpen(false);
-              setModelKey((key) => key + 1);
+              setModelError("");
             } catch (error62) {
               setModelSyncError(messageOf(error62, "\u540C\u6B65\u6A21\u578B\u914D\u7F6E\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
             } finally {
@@ -12150,6 +12225,7 @@
             if (confirm.type === "prepareConnect") return "\u51C6\u5907\u73AF\u5883\u5E76\u8FDE\u63A5\uFF1F";
             if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return "\u68C0\u67E5\u5E76\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6\uFF1F";
             if (confirm.type === "deploy") return "\u90E8\u7F72\u9009\u5B9A\u6A21\u677F\u5230\u8FDC\u7AEF\uFF1F";
+            if (confirm.type === "defaultModel") return `\u5C06\u9ED8\u8BA4\u6A21\u578B\u8BBE\u4E3A\u300C${confirm.modelLabel}\u300D\uFF1F`;
             return "";
           }
           function confirmMessage() {
@@ -12161,6 +12237,7 @@
             else if (confirm.type === "prepareConnect") message = "\u5C06\u5728\u8FDC\u7AEF\u4E13\u7528\u76EE\u5F55\u51C6\u5907 Node\u3001DSH \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6\uFF0C\u7136\u540E\u542F\u52A8\u4E13\u7528\u670D\u52A1\u5E76\u8FDE\u63A5\u3002\u4E0D\u4F1A\u8986\u76D6\u7CFB\u7EDF Node\uFF0C\u4E5F\u4E0D\u4F1A\u542F\u52A8\u6A21\u578B\u4EFB\u52A1\uFF1B\u8FD9\u662F\u663E\u5F0F\u64CD\u4F5C\uFF0C\u4EC5\u8FDE\u63A5\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u3002";
             else if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") message = `\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u4EFB\u52A1\u65F6\uFF0C\u66F4\u65B0\u4F1A\u5EF6\u671F\uFF0C\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\uFF1B\u66F4\u65B0\u5B8C\u6210\u4F1A\u65AD\u5F00\u5F53\u524D\u89C2\u5BDF\u3002${confirm.type === "upgradeConnect" ? "\u66F4\u65B0\u6210\u529F\u540E\u4F1A\u91CD\u65B0\u8FDE\u63A5\u5E76\u9884\u68C0\u3002" : ""}`;
             else if (confirm.type === "deploy") message = `\u5C06\u90E8\u7F72\u672C\u673A Bot\u300C${confirm.name || confirm.roleId}\u300D\u53CA\u5176\u7ED1\u5B9A\u7684 stable Skill \u4E3A\u8FDC\u7AEF\u72EC\u7ACB\u526F\u672C\uFF1B\u51B2\u7A81\u7531\u8FDC\u7AEF\u62D2\u7EDD\uFF0C\u4E0D\u81EA\u52A8\u8986\u76D6\uFF0C\u4E5F\u4E0D\u4F1A\u540C\u6B65\u5DF2\u6709\u4F1A\u8BDD\u3002`;
+            else if (confirm.type === "defaultModel") message = `\u53EA\u4FEE\u6539\u8FDC\u7AEF DSH \u7684\u9ED8\u8BA4\u6A21\u578B\uFF0C\u4E0D\u4F1A\u4FEE\u6539\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002\u65B0\u5BF9\u8BDD\u672A\u6307\u5B9A\u6A21\u578B\u65F6\u5C06\u4F7F\u7528\u300C${confirm.modelLabel}\u300D\u3002`;
             return confirmError ? `${message} ${confirmError}` : message;
           }
           function confirmLabel() {
@@ -12171,6 +12248,7 @@
             if (confirm.type === "prepareConnect") return "\u51C6\u5907\u5E76\u8FDE\u63A5";
             if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return "\u786E\u8BA4\u66F4\u65B0";
             if (confirm.type === "deploy") return "\u786E\u8BA4\u90E8\u7F72";
+            if (confirm.type === "defaultModel") return "\u8BBE\u4E3A\u9ED8\u8BA4";
             return "\u786E\u8BA4";
           }
           async function handleConfirm() {
@@ -12227,6 +12305,12 @@
                   setConfirm(null);
                   setActionNotice(store.view.message || "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\uFF1B\u8BF7\u91CD\u65B0\u8FDE\u63A5\u540E\u7EE7\u7EED\u3002");
                 }
+              } else if (current.type === "defaultModel") {
+                const next = await store.setDefaultModel(current.provider, current.model);
+                setModelConfig(next);
+                setModelNotice(`\u5DF2\u5C06\u9ED8\u8BA4\u6A21\u578B\u8BBE\u4E3A ${current.provider} / ${current.model}\u3002`);
+                setModelError("");
+                setConfirm(null);
               } else if (current.type === "deploy") {
                 const result = await store.deploy(current.roleId);
                 setConfirm(null);
@@ -12369,37 +12453,117 @@
                 ] })
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u8FDC\u7AEF\u6A21\u578B", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u8FDC\u7AEF\u6A21\u578B", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", loading: modelLoading, disabled: !ready || modelLoading, onClick: () => setModelKey((key) => key + 1), children: "\u5237\u65B0\u6A21\u578B" }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard cs-remoteModelCard", "aria-label": "\u8FDC\u7AEF\u6A21\u578B", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u8FDC\u7AEF\u6A21\u578B", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", loading: modelLoading, disabled: !ready || modelLoading, onClick: refreshModel, children: "\u5237\u65B0\u6A21\u578B" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u67E5\u770B\u8FDC\u7AEF DSH \u5DF2\u4FDD\u5B58\u7684\u6A21\u578B\u670D\u52A1\u4E0E\u51ED\u636E\u72B6\u6001\uFF1B\u6A21\u578B\u4E0E\u51ED\u636E\u4E0D\u4F1A\u81EA\u52A8\u4ECE\u672C\u673A\u590D\u5236\u3002" }),
               !ready ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u8FDE\u63A5\u8FDC\u7AEF\u540E\u53EF\u67E5\u770B\u548C\u540C\u6B65\u6A21\u578B\u914D\u7F6E\uFF1B\u65E0\u9700\u767B\u5F55\u8FDC\u7AEF\u3002" }) : null,
               ready && modelLoading && !modelConfig ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u6A21\u578B\u2026" }) : null,
               ready && modelError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: modelError }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: modelLoading, onClick: () => setModelKey((key) => key + 1), children: "\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B" }) })
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: modelLoading, onClick: refreshModel, children: "\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B" }) })
               ] }) : null,
               ready && modelNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: modelNotice }) : null,
               ready && modelConfig ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                modelConfig.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "info", children: modelConfig.message }) : null,
-                modelConfig.providers?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigList", children: modelConfig.providers.map((provider) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigHost", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostMain", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostName", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: provider.displayName || provider.id }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: provider.credentialConfigured ? "success" : "warning", children: provider.credentialConfigured ? "\u51ED\u636E\u5DF2\u914D\u7F6E" : "\u51ED\u636E\u672A\u914D\u7F6E" })
+                modelConfig.available ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelSummary", "aria-label": "\u8FDC\u7AEF\u6A21\u578B\u6982\u89C8", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                    "\u6A21\u578B\u670D\u52A1 ",
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: modelProviderList.length })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostMeta", children: [
-                    provider.id,
-                    " \xB7 ",
-                    provider.models?.length || 0,
-                    " \u4E2A\u6A21\u578B",
-                    provider.baseURL ? ` \xB7 ${provider.baseURL}` : ""
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                    "\u6A21\u578B ",
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: remoteModelCount })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                    "\u51ED\u636E\u5C31\u7EEA ",
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("strong", { children: [
+                      credentialReadyCount,
+                      "/",
+                      modelProviderList.length
+                    ] })
                   ] })
-                ] }) }, provider.id)) }) : null,
-                modelConfig.default ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { className: "cs-remoteConfigHint", children: [
-                  "DSH \u9ED8\u8BA4\u6A21\u578B\uFF1A",
-                  modelConfig.default.provider,
-                  " / ",
-                  modelConfig.default.model
                 ] }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "upload", disabled: modelSyncBusy || anyBusy, onClick: openModelSources, children: "\u540C\u6B65\u672C\u673A\u6A21\u578B\u2026" }) }),
+                modelConfig.message && (!modelConfig.available || modelProviderList.length > 0) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "info", children: modelConfig.message }) : null,
+                modelConfig.catalog?.failures?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: "warn", icon: "alert", children: [
+                  "\u90E8\u5206\u6A21\u578B\u670D\u52A1\u8BFB\u53D6\u5931\u8D25\uFF1A",
+                  modelConfig.catalog.failures.map((failure2) => failure2.name || failure2.id || "\u672A\u77E5\u670D\u52A1").join("\u3001"),
+                  "\u3002\u8FDC\u7AEF\u53EF\u80FD\u4ECD\u53EF\u4F7F\u7528\u5176\u4ED6\u670D\u52A1\u3002"
+                ] }) : null,
+                modelProviderList.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigList cs-remoteModelProviders", children: modelProviderList.map((provider) => {
+                  const credential = credentialState(provider);
+                  const isDefaultProvider = modelDefault?.provider === provider.id;
+                  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProvider", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProviderHead", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProviderTitle", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelProviderName", children: provider.displayName || provider.id }),
+                        provider.displayName && provider.displayName !== provider.id ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelProviderId", children: provider.id }) : null,
+                        isDefaultProvider ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "brand", children: "\u9ED8\u8BA4\u6A21\u578B\u670D\u52A1" }) : null
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: credential.tone, children: credential.label })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProviderMeta", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                        provider.models?.length || 0,
+                        " \u4E2A\u6A21\u578B"
+                      ] }),
+                      provider.api ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                        "\u63A5\u53E3 ",
+                        provider.api
+                      ] }) : null,
+                      provider.baseURL ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: provider.baseURL }) : null
+                    ] }),
+                    provider.models?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteModelChips", "aria-label": `${provider.displayName || provider.id} \u7684\u6A21\u578B`, children: provider.models.map((model) => {
+                      const isDefault = modelDefault?.provider === provider.id && modelDefault?.model === model.id;
+                      return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Chip, { small: true, dot: isDefault, tone: isDefault ? "var(--cs-brand)" : void 0, title: model.id, children: [
+                        model.name || model.id,
+                        isDefault ? " \xB7 \u9ED8\u8BA4" : ""
+                      ] }, model.id);
+                    }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u8BE5\u670D\u52A1\u6CA1\u6709\u5217\u51FA\u6A21\u578B\uFF0C\u53EF\u80FD\u4F7F\u7528\u8FDC\u7AEF\u6A21\u578B\u76EE\u5F55\u3002" })
+                  ] }, provider.id);
+                }) }) : null,
+                modelConfig.available && !modelProviderList.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "sparkle", title: "\u8FDC\u7AEF\u8FD8\u6CA1\u6709\u6A21\u578B\u670D\u52A1", description: "\u4ECE\u672C\u673A DSH \u540C\u6B65\u4E00\u4E2A\u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\uFF0C\u5373\u53EF\u5728\u8FDC\u7AEF\u521B\u4F5C\u4E2D\u4F7F\u7528\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "upload", disabled: modelSyncBusy || anyBusy, onClick: openModelSources, children: "\u540C\u6B65\u672C\u673A\u6A21\u578B\u2026" }) }) : null,
+                defaultStatus ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefault", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefaultHead", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefaultCopy", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelDefaultLabel", children: "DSH \u9ED8\u8BA4\u6A21\u578B" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelDefaultValue", children: modelDefault ? `${modelDefault.provider} / ${modelDefault.model}` : "\u672A\u8BBE\u7F6E" })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: defaultStatus.tone, children: defaultStatus.label })
+                  ] }),
+                  defaultStatus.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: defaultStatus.known ? "warn" : "info", icon: defaultStatus.known ? "alert" : "info", children: [
+                    defaultStatus.message,
+                    defaultStatus.known && modelDefault ? " \u65B0\u5BF9\u8BDD\u5982\u679C\u8DDF\u968F\u9ED8\u8BA4\u6A21\u578B\u53EF\u80FD\u65E0\u6CD5\u4F7F\u7528\uFF1B\u8BF7\u9009\u62E9\u53EF\u7528\u6A21\u578B\u8BBE\u4E3A\u9ED8\u8BA4\uFF0C\u6216\u5728\u521B\u4F5C\u9875\u4E3A\u5BF9\u8BDD\u9009\u62E9\u6A21\u578B\u3002" : ""
+                  ] }) : null,
+                  canSetDefault ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8BBE\u7F6E\u9ED8\u8BA4\u6A21\u578B", hint: "\u53EA\u5F71\u54CD\u8FDC\u7AEF DSH \u7684\u9ED8\u8BA4\u6A21\u578B\uFF0C\u4E0D\u4F1A\u6539\u52A8\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    Select,
+                    {
+                      "aria-label": "\u8BBE\u7F6E\u9ED8\u8BA4\u6A21\u578B",
+                      value: currentDefaultOption?.usable ? currentDefaultValue : "",
+                      disabled: anyBusy || modelSyncBusy || modelLoading,
+                      onChange: (event) => {
+                        const option = configuredModelOptions.find((item) => item.value === event.target.value);
+                        if (option) setConfirm({ type: "defaultModel", provider: option.provider, model: option.model, modelLabel: option.label });
+                      },
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: currentDefaultOption ? "\u9009\u62E9\u5176\u4ED6\u53EF\u7528\u6A21\u578B" : defaultStatus.available ? "\u5F53\u524D\u9ED8\u8BA4\uFF08\u7531\u8FDC\u7AEF\u63D0\u4F9B\uFF09" : "\u9009\u62E9\u53EF\u7528\u6A21\u578B\u4F5C\u4E3A\u9ED8\u8BA4" }),
+                        modelProviderList.map((provider) => provider.models?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("optgroup", { label: provider.displayName || provider.id, children: provider.models.map((model) => {
+                          const option = configuredModelOptions.find((item) => item.value === modelOptionValue(provider.id, model.id));
+                          return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: modelOptionValue(provider.id, model.id), disabled: !option?.usable, children: [
+                            model.name || model.id,
+                            model.name && model.name !== model.id ? `\uFF08${model.id}\uFF09` : "",
+                            option && !option.usable ? "\uFF08\u51ED\u636E\u672A\u914D\u7F6E\uFF09" : ""
+                          ] }, model.id);
+                        }) }, provider.id) : null)
+                      ]
+                    }
+                  ) }) : null
+                ] }) : null,
+                modelConfig.available && modelProviderList.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelSyncRow", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelSyncCopy", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteModelSyncTitle", children: "\u4ECE\u672C\u673A\u6DFB\u52A0\u6216\u66F4\u65B0\u6A21\u578B\u670D\u52A1" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u9009\u62E9\u672C\u673A DSH \u4E2D\u5DF2\u914D\u7F6E\u7684\u670D\u52A1\uFF0C\u663E\u5F0F\u540C\u6B65\u5176\u6A21\u578B\u914D\u7F6E\u4E0E\u51ED\u636E\uFF1B\u53EA\u540C\u6B65\u6240\u9009\u670D\u52A1\u3002" })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "upload", disabled: modelSyncBusy || anyBusy, onClick: openModelSources, children: "\u540C\u6B65\u672C\u673A\u6A21\u578B\u2026" })
+                ] }) : null,
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u8FDC\u7AEF\u6A21\u578B\u4E0E\u51ED\u636E\u5C5E\u4E8E\u8FDC\u7AEF DSH\uFF0C\u4E0D\u81EA\u52A8\u590D\u5236\uFF1B\u53EA\u6709\u4F60\u5728\u8FD9\u91CC\u663E\u5F0F\u540C\u6B65\u65F6\uFF0C\u624D\u4F1A\u53D1\u9001\u6240\u9009\u6A21\u578B\u670D\u52A1\u7684\u914D\u7F6E\u4E0E\u672C\u673A\u51ED\u636E\u3002" })
               ] }) : null
             ] }),
@@ -12557,14 +12721,15 @@
               Modal,
               {
                 title: "\u540C\u6B65\u672C\u673A\u6A21\u578B\u5230\u8FDC\u7AEF",
-                subtitle: "\u53EA\u540C\u6B65\u6240\u9009\u6A21\u578B\u670D\u52A1\u7684\u8DEF\u7531\u914D\u7F6E\u4E0E\u672C\u673A\u51ED\u636E\uFF1B\u4E0D\u4F1A\u590D\u5236\u5176\u4ED6\u6A21\u578B\u670D\u52A1\u6216\u8FDC\u7AEF\u4F1A\u8BDD\u3002",
+                subtitle: "\u9009\u62E9\u4E00\u4E2A\u672C\u673A DSH \u6A21\u578B\u670D\u52A1\uFF0C\u786E\u8BA4\u540E\u663E\u5F0F\u540C\u6B65\uFF1B\u53EA\u53D1\u9001\u6240\u9009\u670D\u52A1\uFF0C\u4E0D\u4F1A\u590D\u5236\u5176\u4ED6\u6A21\u578B\u670D\u52A1\u6216\u8FDC\u7AEF\u4F1A\u8BDD\uFF0C\u4E5F\u4E0D\u4F1A\u663E\u793A API Key\u3002",
                 busy: modelSyncBusy,
+                wide: true,
                 onClose: closeModelSources,
                 footer: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: modelSyncBusy, onClick: closeModelSources, children: "\u53D6\u6D88" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "upload", loading: modelSyncBusy, disabled: !modelSourceChoice || modelSourceLoading || !!modelSourceError || modelSyncBusy, onClick: () => {
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "upload", loading: modelSyncBusy, loadingLabel: "\u6B63\u5728\u540C\u6B65\u2026", disabled: !modelSourceChoice || modelSourceLoading || !!modelSourceError || modelSyncBusy || !selectedModelSource, onClick: () => {
                     void syncSelectedModel();
-                  }, children: "\u540C\u6B65\u5230\u8FDC\u7AEF" })
+                  }, children: !selectedModelSource ? "\u540C\u6B65\u5230\u8FDC\u7AEF" : syncCredential ? "\u540C\u6B65\u914D\u7F6E\u4E0E\u51ED\u636E" : "\u4EC5\u540C\u6B65\u6A21\u578B\u914D\u7F6E" })
                 ] }),
                 children: [
                   modelSourceLoading ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u672C\u673A\u6A21\u578B\u670D\u52A1\u2026" }) : null,
@@ -12575,23 +12740,111 @@
                     }, children: "\u91CD\u8BD5\u8BFB\u53D6\u672C\u673A\u6A21\u578B" }) })
                   ] }) : null,
                   !modelSourceLoading && !modelSourceError ? (modelSources || []).length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u672C\u673A\u6A21\u578B\u670D\u52A1", hint: "\u4ECE\u672C\u673A DSH \u6A21\u578B\u8BBE\u7F6E\u8BFB\u53D6\uFF1B\u4E0D\u4F1A\u663E\u793A API Key\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { "aria-label": "\u672C\u673A\u6A21\u578B\u670D\u52A1", value: modelSourceChoice, disabled: modelSyncBusy, onChange: (event) => setModelSourceChoice(event.target.value), children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: "\u9009\u62E9\u672C\u673A\u6A21\u578B\u670D\u52A1" }),
-                      (modelSources || []).map((source) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: source.id, children: [
-                        source.displayName,
-                        " \xB7 ",
-                        source.models?.length || 0,
-                        " \u4E2A\u6A21\u578B",
-                        source.credentialConfigured ? "" : " \xB7 \u672C\u673A\u65E0\u51ED\u636E"
-                      ] }, source.id))
-                    ] }) }),
-                    selectedModelSource ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: selectedModelSource.credentialConfigured ? "info" : "warn", icon: selectedModelSource.credentialConfigured ? "info" : "alert", children: selectedModelSource.credentialConfigured ? `\u5C06\u628A\u672C\u673A\u6A21\u578B\u670D\u52A1\u300C${selectedModelSource.displayName}\u300D\u7684\u914D\u7F6E\u4E0E\u51ED\u636E\u540C\u6B65\u5230\u8FDC\u7AEF DSH\uFF1B\u51ED\u636E\u4E0D\u4F1A\u663E\u793A\u6216\u56DE\u663E\u3002` : `\u672C\u673A\u6A21\u578B\u670D\u52A1\u300C${selectedModelSource.displayName}\u300D\u6CA1\u6709\u53EF\u7528\u51ED\u636E\uFF1B\u53EA\u4F1A\u540C\u6B65\u6A21\u578B\u914D\u7F6E\uFF0C\u8FDC\u7AEF\u4ECD\u9700\u914D\u7F6E\u51ED\u636E\u540E\u624D\u80FD\u4F7F\u7528\u3002` }) : null,
-                    modelSyncError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: modelSyncError }) : null
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(FieldGroup, { label: "\u9009\u62E9\u672C\u673A\u6A21\u578B\u670D\u52A1", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteModelSources", children: (modelSources || []).map((source) => {
+                      const selected = source.id === modelSourceChoice;
+                      return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                        Button,
+                        {
+                          variant: "quiet",
+                          icon: selected ? "check" : "server",
+                          className: `cs-remoteModelSource${selected ? " cs-remoteModelSource--current" : ""}`,
+                          "aria-pressed": selected,
+                          "aria-label": `\u9009\u62E9\u672C\u673A\u6A21\u578B\u670D\u52A1\uFF1A${source.displayName}`,
+                          disabled: modelSyncBusy,
+                          onClick: () => chooseModelSource(source),
+                          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remoteModelSourceText", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remoteModelSourceHead", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelSourceName", children: source.displayName }),
+                              source.displayName !== source.id ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelSourceId", children: source.id }) : null,
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: source.credentialConfigured ? "success" : "warning", children: source.credentialConfigured ? "\u672C\u673A\u51ED\u636E\u5DF2\u914D\u7F6E" : "\u672C\u673A\u65E0\u51ED\u636E" })
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remoteModelSourceMeta", children: [
+                              source.id,
+                              " \xB7 ",
+                              source.models?.length || 0,
+                              " \u4E2A\u6A21\u578B",
+                              source.baseURL ? ` \xB7 ${source.baseURL}` : ""
+                            ] })
+                          ] })
+                        },
+                        source.id
+                      );
+                    }) }) }),
+                    selectedModelSource ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remoteModelPreview", "aria-label": "\u540C\u6B65\u9884\u89C8", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelPreviewHead", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteModelPreviewTitle", children: "\u5C06\u540C\u6B65\u5230\u8FDC\u7AEF" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: remoteSelectedProvider ? "info" : "brand", children: remoteSelectedProvider ? "\u66F4\u65B0\u5DF2\u6709\u6A21\u578B\u670D\u52A1" : "\u65B0\u589E\u6A21\u578B\u670D\u52A1" })
+                      ] }),
+                      remoteSelectedProvider ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: "info", icon: "info", children: [
+                        "\u8FDC\u7AEF\u5DF2\u6709\u540C\u540D\u6A21\u578B\u670D\u52A1\uFF08",
+                        remoteSelectedProvider.models?.length || 0,
+                        " \u4E2A\u6A21\u578B\uFF09\uFF1B\u672C\u6B21\u4F1A\u66F4\u65B0\u8BE5\u670D\u52A1\u7684\u914D\u7F6E\uFF0C\u4E0D\u4F1A\u5F71\u54CD\u5176\u4ED6\u6A21\u578B\u670D\u52A1\u6216\u4F1A\u8BDD\u3002"
+                      ] }) : null,
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dl", { className: "cs-remoteModelPreviewMeta", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u6A21\u578B\u670D\u52A1" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dd", { children: [
+                          selectedModelSource.displayName,
+                          selectedModelSource.displayName !== selectedModelSource.id ? `\uFF08${selectedModelSource.id}\uFF09` : ""
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u6A21\u578B" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dd", { children: [
+                          selectedModelSource.models?.length || 0,
+                          " \u4E2A",
+                          selectedModelSource.models?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteModelChips", children: selectedModelSource.models.map((model) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Chip, { small: true, title: model.id, children: model.name || model.id }, model.id)) }) : null
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u63A5\u53E3\u5730\u5740" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: selectedModelSource.baseURL || "\u4F7F\u7528 DSH \u9ED8\u8BA4" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "API \u7C7B\u578B" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: selectedModelSource.api || "\u7531 DSH \u63A8\u65AD" })
+                      ] }),
+                      canSyncCredential ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelCredential", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Switch3, { checked: modelCredentialSync, onChange: setModelCredentialSync, label: "\u540C\u65F6\u540C\u6B65\u672C\u673A\u51ED\u636E", disabled: modelSyncBusy }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { className: "cs-remoteConfigHint", children: [
+                          "\u51ED\u636E\u53EA\u53D1\u9001\u5230\u8FDC\u7AEF DSH\uFF0C\u4E0D\u663E\u793A\u3001\u4E0D\u56DE\u663E\uFF1B\u5173\u95ED\u540E\u53EA\u540C\u6B65\u6A21\u578B\u914D\u7F6E\u3002",
+                          remoteSelectedProvider?.apiKeyEnv && modelCredentialSync ? "\u8FDC\u7AEF\u5DF2\u6709\u7684\u540C\u540D\u51ED\u636E\u4F1A\u88AB\u672C\u6B21\u540C\u6B65\u7684\u672C\u673A\u51ED\u636E\u66F4\u65B0\u3002" : ""
+                        ] })
+                      ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: "warn", icon: "alert", children: [
+                        "\u672C\u673A\u6A21\u578B\u670D\u52A1\u300C",
+                        selectedModelSource.displayName,
+                        "\u300D\u6CA1\u6709\u53EF\u7528\u51ED\u636E\uFF1B\u53EA\u4F1A\u540C\u6B65\u6A21\u578B\u914D\u7F6E\uFF0C\u8FDC\u7AEF\u4ECD\u9700\u914D\u7F6E\u51ED\u636E\u540E\u624D\u80FD\u4F7F\u7528\u3002"
+                      ] }),
+                      canSyncCredential && !modelCredentialSync ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "warn", icon: "alert", children: "\u672C\u6B21\u4E0D\u4F1A\u53D1\u9001\u51ED\u636E\uFF1B\u8FDC\u7AEF\u82E5\u6CA1\u6709\u53EF\u7528\u51ED\u636E\uFF0C\u9700\u8981\u53E6\u884C\u914D\u7F6E\u540E\u624D\u80FD\u4F7F\u7528\u3002" }) : null,
+                      modelSyncError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: modelSyncError }) : null
+                    ] }) : null
                   ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "sparkle", title: "\u672C\u673A\u6CA1\u6709\u53EF\u540C\u6B65\u7684\u6A21\u578B\u670D\u52A1", description: "\u8BF7\u5148\u5728\u672C\u673A DSH \u7684\u6A21\u578B\u8BBE\u7F6E\u4E2D\u914D\u7F6E\u6A21\u578B\u670D\u52A1\uFF0C\u518D\u56DE\u6765\u540C\u6B65\u3002" }) : null
                 ]
               }
             ) : null,
-            isActive && confirm ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+            isActive && confirm && confirm.type === "defaultModel" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+              Modal,
+              {
+                title: confirmTitle(),
+                busy: confirmBusy,
+                onClose: () => {
+                  if (!confirmBusy) {
+                    setConfirm(null);
+                    setConfirmError("");
+                  }
+                },
+                footer: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: confirmBusy, onClick: () => {
+                    if (!confirmBusy) {
+                      setConfirm(null);
+                      setConfirmError("");
+                    }
+                  }, children: "\u53D6\u6D88" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", loading: confirmBusy, loadingLabel: "\u6B63\u5728\u4FDD\u5B58\u2026", onClick: handleConfirm, children: "\u8BBE\u4E3A\u9ED8\u8BA4" })
+                ] }),
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { className: "cs-remoteConfigHint", children: [
+                    "\u65B0\u5BF9\u8BDD\u672A\u6307\u5B9A\u6A21\u578B\u65F6\u5C06\u4F7F\u7528\u300C",
+                    confirm.modelLabel,
+                    "\u300D\uFF1B\u4E0D\u4F1A\u4FEE\u6539\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002"
+                  ] }),
+                  confirmError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: confirmError }) : null
+                ]
+              }
+            ) : isActive && confirm ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
               ConfirmDialog,
               {
                 title: confirmTitle(),
@@ -12773,8 +13026,11 @@
         modelConfig() {
           return this.api.modelConfig();
         }
-        syncModel(providerId) {
-          return this.api.syncModel(providerId);
+        syncModel(providerId, includeCredential = true) {
+          return this.api.syncModel(providerId, includeCredential);
+        }
+        setDefaultModel(provider, model) {
+          return this.api.setDefaultModel(provider, model);
         }
       };
 
@@ -14273,7 +14529,44 @@
         ".cs-remoteConfigBot{display:flex;flex-direction:column;gap:3px;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}",
         ".cs-remoteConfigBotName{font-size:13px;font-weight:650;line-height:1.45}",
         ".cs-remoteConfigBotMeta{color:var(--cs-muted);font-size:12px;line-height:1.55}",
-        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}}"
+        ".cs-remoteModelCard{min-width:0}",
+        ".cs-remoteModelSummary{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 35%,transparent);color:var(--cs-muted);font-size:12.5px;line-height:1.5}",
+        ".cs-remoteModelSummary strong{color:var(--cs-text);font-weight:650}",
+        ".cs-remoteModelProviders{gap:10px}",
+        ".cs-remoteModelProvider{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 16px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 32%,transparent)}",
+        ".cs-remoteModelProviderHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
+        ".cs-remoteModelProviderTitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteModelProviderName{font-size:14.5px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}",
+        ".cs-remoteModelProviderId{color:var(--cs-muted);font-size:11.5px;line-height:1.4;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
+        ".cs-remoteModelProviderMeta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
+        ".cs-remoteModelChips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}",
+        ".cs-remoteModelDefault{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--cs-border);border-radius:12px;background:var(--cs-surface)}",
+        ".cs-remoteModelDefaultHead{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
+        ".cs-remoteModelDefaultCopy{display:flex;flex-direction:column;gap:2px;min-width:0}",
+        ".cs-remoteModelDefaultLabel{color:var(--cs-muted);font-size:11.5px;font-weight:600;letter-spacing:.02em}",
+        ".cs-remoteModelDefaultValue{font-size:13px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}",
+        ".cs-remoteModelSyncRow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:14px 16px;border:1px dashed var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-brand) 4%,var(--cs-surface))}",
+        ".cs-remoteModelSyncCopy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 260px}",
+        ".cs-remoteModelSyncTitle{font-size:13px;font-weight:600;line-height:1.4}",
+        ".cs-remoteModelSources{display:flex;flex-direction:column;gap:8px;min-width:0}",
+        ".cs-shell .cs-remoteModelSource{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;width:100%;height:auto;min-height:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 32%,var(--cs-surface));color:var(--cs-text);font-size:13px;font-weight:400;line-height:1.45;text-align:left;white-space:normal}",
+        ".cs-shell .cs-remoteModelSource:hover:not(:disabled){border-color:color-mix(in srgb,var(--cs-brand) 35%,var(--cs-border));background:var(--cs-surface)}",
+        ".cs-shell .cs-remoteModelSource--current{border-color:color-mix(in srgb,var(--cs-brand) 45%,var(--cs-border));background:var(--cs-brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cs-brand) 16%,transparent)}",
+        ".cs-shell .cs-remoteModelSource > svg{flex:0 0 auto;margin-top:2px;color:var(--cs-muted)}",
+        ".cs-shell .cs-remoteModelSource--current > svg{color:var(--cs-brand)}",
+        ".cs-remoteModelSourceText{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}",
+        ".cs-remoteModelSourceHead{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteModelSourceName{font-size:13.5px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}",
+        ".cs-remoteModelSourceId{color:var(--cs-muted);font-size:11.5px;line-height:1.4;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
+        ".cs-remoteModelSourceMeta{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
+        ".cs-remoteModelPreview{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface2) 30%,var(--cs-surface))}",
+        ".cs-remoteModelPreviewHead{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
+        ".cs-remoteModelPreviewTitle{font-size:13.5px;font-weight:650;line-height:1.4}",
+        ".cs-remoteModelPreviewMeta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 12px;margin:0;font-size:12.5px;line-height:1.55}",
+        ".cs-remoteModelPreviewMeta dt{color:var(--cs-muted)}",
+        ".cs-remoteModelPreviewMeta dd{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0;overflow-wrap:anywhere}",
+        ".cs-remoteModelCredential{display:flex;flex-direction:column;gap:4px;padding-top:10px;border-top:1px solid var(--cs-border)}",
+        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
       ].join("\n");
 
       // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.js
@@ -34101,7 +34394,8 @@
           },
           modelSources: () => request("/model-sources"),
           modelConfig: () => request("/model-config"),
-          syncModel: (providerId) => request("/model-sync", { providerId, confirmed: true }, false, 12e4)
+          syncModel: (providerId, includeCredential = true) => request("/model-sync", { providerId, includeCredential, confirmed: true }, false, 12e4),
+          setDefaultModel: (provider, model) => request("/model-default", { provider, model, confirmed: true }, false, 6e4)
         };
       }
       var defaultRemoteApi = createRemoteApi();

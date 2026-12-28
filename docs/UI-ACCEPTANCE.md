@@ -1,4 +1,21 @@
-# 雕龙阁 · 页面验收记录（v0.27.2）
+# 雕龙阁 · 页面验收记录（v0.27.3）
+
+## v0.27.3 远端模型配置完善（2026-12-28）
+
+**结论：通过（候选 0.27.3，官方 DSH Web 0.4.0-rc.1；隔离 DSH_HOME / profile、合成本机模型服务与合成凭据、`devbox_sg` 隔离远端根 `verify-v0273`；Chrome 159 无头窗口）。** 5 张裁切截图均为 2464×2000（1512×1000 CSS 视口 2x，CDP 仅截取雕龙阁 `.cs-shell` 区域），逐图 SHA-256 见 [v0273-manifest.json](screenshots/v0273-manifest.json)。本轮只改远端配置页的「远端模型」区域与相关模型校验 / 同步 / 默认模型接口；其他页面与已选 Bot 视觉沿用 [v0271-manifest.json](screenshots/v0271-manifest.json)。
+
+- **环境**：官方 CLI 启动隔离 `DSH_HOME` / profile 的真实 DSH Web；通过官方 `plugin` 安装候选 tarball（SHA-256 `dde923b288766975a7b091b1cf8cabcad865269bb8d888238428237d0dcb429e`）；本机 DSH 设置中写入两个合成模型服务（`ark` 4 个模型、`Ark Agent Plan` 2 个模型）和合成凭据（不是真实密钥）；远端为 `devbox_sg` 的隔离根 `~/.local/share/dsh-creator-studio/verify-v0273`，由配置页显式准备 / 启动 / 连接，运行候选运行时 `0.27.3`（hostHash `e940b16d…`）。用户本地库、用户真实远端根 `remote-primary` 与真实凭据未参与验收。
+- **已真窗验证**：
+  1. **卡片展示**：两个模型服务以卡片呈现，顶部概览为「模型服务 2 / 模型 6 / 凭据就绪 1/2」；`ark` 显示 4 个模型标签、`openai-responses` 与接口地址；`Ark Agent Plan` 显示凭据未配置；DSH 默认模型 `deepseek-official / deepseek-flash` 标为「不可用」，并说明「默认模型服务尚未配置」及新对话影响。
+  2. **同步弹窗**：宽弹窗中本机服务以可选卡片（`aria-pressed`）呈现，选中 `ark` 时预览 4 个模型、接口地址、API 类型与远端已有同名服务的更新提示；凭据开关默认开启，主按钮为「同步配置与凭据」。实际点击后远端新增 `ark` 与 4 个模型、合成凭据可读，卡片更新为「凭据已配置」。
+  3. **仅同步模型配置**：选择 `Ark Agent Plan` 并关闭「同时同步本机凭据」后，预览显示「本次不会发送凭据」、主按钮变为「仅同步模型配置」；实际点击后远端新增 `ark-plan` 与 2 个模型且凭据未配置，卡片显示「凭据未配置」，默认模型选择器中该服务的模型被禁用并标注「凭据未配置」。
+  4. **默认模型设置**：默认模型不可用时，下拉仅列出可用模型；选择 `ark / deepseek-v4-1-flash-261214` 后弹出显式确认（主按钮「设为默认」），确认后卡片显示「可用」、默认模型服务徽标与模型标签「· 默认」；通过远端 DSH 官方 RPC 核对 `agent-default-model` 与 `models/catalog.default` 均为 `ark / deepseek-v4-1-flash-261214`。
+  5. **目录与发送前校验**：远端 DSH `models/catalog` 实际返回 `groups` 与 `routableProviders`；卡片和默认模型状态与之对应。自动化验证：当目录只有 `ark`、默认模型仍指向未配置的 `deepseek-official` 时，发送前以 `MODEL_PROVIDER_UNAVAILABLE` 拒绝，不创建 session / 输入。
+- **设计评估**：复用 `Card` / `Badge` / `Chip` / `Button` / `FieldGroup` / `Select` / `Switch` / `Modal` / `Notice` / `EmptyState`；暖纸与墨绿 token、衬线标题、发丝边与 10px 控件圆角一致。卡片层级为「概览 → 服务与模型 → 默认模型与设置 → 同步入口」，一屏可完成查看与下一步；同步弹窗用卡片替代原生下拉，配置预览与凭据开关可见，无遮挡或溢出；不可用 / 禁用 / 加载 / 错误态均有文字说明。
+- **未手测边界**：窄屏（<=760 / <=560）布局、深色模式（当前固定浅色）、读屏完整流程、真实模型发送（本轮未发送付费模型消息）。用户真实远端 `remote-primary` 未升级到 0.27.3；本轮只在隔离远端根验证候选运行时。正式发布、官方包安装与用户远端升级记录见下。
+- **清理**：验收后停止隔离 DSH Web、关闭本次无头 Chrome，并清理隔离远端根 `verify-v0273`；临时 profile / 脚本 / 截图工作副本不提交。
+
+以下 v0.27.2 及更早截图只作历史，不是 v0.27.3 的视觉证据。
 
 ## v0.27.2 远端会话反馈与恢复（2026-12-28）
 

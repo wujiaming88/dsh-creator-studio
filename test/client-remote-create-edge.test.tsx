@@ -74,6 +74,7 @@ function fixture(options: { view?: any; store?: RemoteSessionStore | null } = {}
     modelSources: vi.fn(async () => []),
     modelConfig: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
     syncModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
+    setDefaultModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
   };
   const store = options.store === undefined ? new RemoteSessionStore(api) : options.store;
   const notify = vi.fn();

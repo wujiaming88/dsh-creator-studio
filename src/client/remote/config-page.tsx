@@ -49,12 +49,56 @@ function sshEntrySummary(entry: { alias: string; hostName?: string; user?: strin
   return `${entry.user ? `${entry.user}@` : ''}${address}${entry.port ? `:${entry.port}` : ''}`;
 }
 
+function modelOptionValue(provider: string, model: string): string {
+  return JSON.stringify([provider, model]);
+}
+
+function credentialState(provider: any): { label: string; tone: string } {
+  if (!provider?.apiKeyEnv) return { label: '未引用凭据', tone: 'neutral' };
+  return provider.credentialConfigured
+    ? { label: '凭据已配置', tone: 'success' }
+    : { label: '凭据未配置', tone: 'warning' };
+}
+
+function defaultModelState(config: any): { label: string; tone: string; message: string; known: boolean; available: boolean } {
+  const def = config?.default ?? config?.catalog?.default ?? null;
+  if (!def) return { label: '未设置', tone: 'neutral', message: '远端 DSH 没有设置默认模型。', known: true, available: false };
+  if (typeof config?.defaultAvailable === 'boolean') {
+    return config.defaultAvailable
+      ? { label: '可用', tone: 'success', message: '', known: true, available: true }
+      : { label: '不可用', tone: 'warning', message: config.defaultMessage || '远端默认模型当前不可用。', known: true, available: false };
+  }
+  if (config?.catalog?.available === false) {
+    return { label: '无法确认', tone: 'neutral', message: config.defaultMessage || '远端模型目录暂不可用，无法确认默认模型状态。', known: false, available: false };
+  }
+  const providers = Array.isArray(config?.providers) ? config.providers : [];
+  const configured = providers.find((provider: any) => provider?.id === def.provider);
+  const catalogProviders = Array.isArray(config?.catalog?.providers) ? config.catalog.providers : [];
+  const catalogProvider = catalogProviders.find((provider: any) => provider?.id === def.provider);
+  const routable = config?.catalog?.routableProviders;
+  if (Array.isArray(routable) && !routable.includes(def.provider)) {
+    return { label: '不可用', tone: 'warning', message: `默认模型服务「${def.provider}」当前不在远端可路由的模型服务中。`, known: true, available: false };
+  }
+  if (!configured && !catalogProvider) {
+    return { label: '不可用', tone: 'warning', message: `默认模型服务「${def.provider}」尚未配置。`, known: true, available: false };
+  }
+  const label = configured?.displayName || catalogProvider?.name || def.provider;
+  if (configured?.apiKeyEnv && !configured.credentialConfigured) {
+    return { label: '不可用', tone: 'warning', message: `默认模型服务「${label}」的凭据尚未配置。`, known: true, available: false };
+  }
+  const models = configured?.models ?? catalogProvider?.models ?? [];
+  if (models.length && !models.some((model: any) => model?.id === def.model)) {
+    return { label: '不可用', tone: 'warning', message: `默认模型 ${def.model} 不在模型服务「${label}」的模型列表中。`, known: true, available: false };
+  }
+  return { label: '可用', tone: 'success', message: '', known: true, available: true };
+}
+
 export function createRemoteConfigPage(React: any, core: any) {
   const { useEffect, useRef, useState, useSyncExternalStore } = React;
   const {
-    Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBoundary, Field, FieldGroup,
+    Badge, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBoundary, Field, FieldGroup,
     FormGrid, InlineError, InlineLoading, Modal, Notice, PageHeading, SectionHeader,
-    SegmentedControl, Select, TextInput,
+    SegmentedControl, Select, Switch, TextInput,
   } = core;
 
   function RemoteConfigInner({ store, active = true, onUseForCreation }: any) {
@@ -109,6 +153,7 @@ export function createRemoteConfigPage(React: any, core: any) {
     const [modelSourceError, setModelSourceError] = useState('');
     const [modelSyncBusy, setModelSyncBusy] = useState(false);
     const [modelSyncError, setModelSyncError] = useState('');
+    const [modelCredentialSync, setModelCredentialSync] = useState(true);
 
     const savedHosts: Array<{ host: RemoteHostConfig; active: boolean }> = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
     const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
@@ -120,6 +165,22 @@ export function createRemoteConfigPage(React: any, core: any) {
     const creationCount = snapshot?.data?.creations?.length ?? 0;
     const selectedSource = (sources || []).find(source => source.id === sourceChoice);
     const selectedModelSource = (modelSources || []).find((source: any) => source.id === modelSourceChoice);
+    const modelProviderList: any[] = modelConfig?.providers ?? [];
+    const remoteModelCount = modelProviderList.reduce((count, provider) => count + (provider.models?.length || 0), 0);
+    const credentialReadyCount = modelProviderList.filter(provider => provider.credentialConfigured || !provider.apiKeyEnv).length;
+    const modelDefault = modelConfig?.default ?? modelConfig?.catalog?.default ?? null;
+    const defaultStatus = modelConfig ? defaultModelState(modelConfig) : null;
+    const configuredModelOptions = modelProviderList.flatMap((provider: any) => (provider.models ?? []).map((model: any) => ({
+      value: modelOptionValue(provider.id, model.id), provider: provider.id, model: model.id,
+      label: `${provider.displayName || provider.id} / ${model.name || model.id}`,
+      usable: !(provider.apiKeyEnv && !provider.credentialConfigured),
+    })));
+    const currentDefaultValue = modelDefault ? modelOptionValue(modelDefault.provider, modelDefault.model) : '';
+    const currentDefaultOption = configuredModelOptions.find(option => option.value === currentDefaultValue);
+    const canSetDefault = Boolean(modelConfig?.available) && typeof modelConfig?.defaultAvailable === 'boolean' && configuredModelOptions.some(option => option.usable);
+    const remoteSelectedProvider = modelProviderList.find((provider: any) => provider.id === selectedModelSource?.id);
+    const canSyncCredential = Boolean(selectedModelSource?.credentialConfigured);
+    const syncCredential = canSyncCredential && modelCredentialSync;
     const phaseLabel = PHASE_LABELS[phase] || phase;
     const phaseTone = PHASE_TONES[phase] || 'neutral';
     const activeWorkLabel = view.capabilities
@@ -186,6 +247,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       setModelSyncError('');
       setModelSourceOpen(false);
       setModelSourceChoice('');
+      setModelCredentialSync(true);
     }, [currentHostId]);
 
     useEffect(() => {
@@ -232,6 +294,12 @@ export function createRemoteConfigPage(React: any, core: any) {
       } finally {
         setSshBusy(false);
       }
+    }
+
+    function refreshModel() {
+      setModelNotice('');
+      setModelError('');
+      setModelKey((key: number) => key + 1);
     }
 
     async function refreshAll() {
@@ -378,8 +446,12 @@ export function createRemoteConfigPage(React: any, core: any) {
       setModelSourceError('');
       try {
         const list = await store.modelSources();
-        setModelSources(Array.isArray(list) ? list : []);
-        if (list?.length) setModelSourceChoice((current: string) => current || list[0].id);
+        const safeList = Array.isArray(list) ? list : [];
+        setModelSources(safeList);
+        if (safeList.length && !modelSourceChoice) {
+          setModelSourceChoice(safeList[0].id);
+          setModelCredentialSync(Boolean(safeList[0].credentialConfigured));
+        }
       } catch (error) {
         setModelSources(null);
         setModelSourceError(messageOf(error, '本机模型配置读取失败，请重试。'));
@@ -394,6 +466,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       setModelSourceError('');
       setModelSyncError('');
       setModelSources(null);
+      setModelCredentialSync(true);
       void loadModelSources();
     }
 
@@ -405,16 +478,23 @@ export function createRemoteConfigPage(React: any, core: any) {
       }
     }
 
+    function chooseModelSource(source: any) {
+      if (modelSyncBusy) return;
+      setModelSourceChoice(source.id);
+      setModelCredentialSync(Boolean(source.credentialConfigured));
+      setModelSyncError('');
+    }
+
     async function syncSelectedModel() {
       if (!modelSourceChoice || modelSyncBusy) return;
       setModelSyncBusy(true);
       setModelSyncError('');
       try {
-        const next = await store.syncModel(modelSourceChoice);
+        const next = await store.syncModel(modelSourceChoice, syncCredential);
         setModelConfig(next);
-        setModelNotice('模型配置已同步到远端。');
+        setModelNotice(`已将「${selectedModelSource?.displayName || modelSourceChoice}」同步到远端。`);
         setModelSourceOpen(false);
-        setModelKey((key: number) => key + 1);
+        setModelError('');
       } catch (error) {
         setModelSyncError(messageOf(error, '同步模型配置失败，请重试。'));
       } finally {
@@ -430,6 +510,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       if (confirm.type === 'prepareConnect') return '准备环境并连接？';
       if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') return '检查并更新远端运行时？';
       if (confirm.type === 'deploy') return '部署选定模板到远端？';
+      if (confirm.type === 'defaultModel') return `将默认模型设为「${confirm.modelLabel}」？`;
       return '';
     }
 
@@ -442,6 +523,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       else if (confirm.type === 'prepareConnect') message = '将在远端专用目录准备 Node、DSH 与雕龙阁运行时，然后启动专用服务并连接。不会覆盖系统 Node，也不会启动模型任务；这是显式操作，仅连接不会自动安装或启动。';
       else if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') message = `存在运行中或状态未知的任务时，更新会延期，不会中断任务或强制更新；更新完成会断开当前观察。${confirm.type === 'upgradeConnect' ? '更新成功后会重新连接并预检。' : ''}`;
       else if (confirm.type === 'deploy') message = `将部署本机 Bot「${confirm.name || confirm.roleId}」及其绑定的 stable Skill 为远端独立副本；冲突由远端拒绝，不自动覆盖，也不会同步已有会话。`;
+      else if (confirm.type === 'defaultModel') message = `只修改远端 DSH 的默认模型，不会修改现有会话、Bot 默认或已配置的模型服务。新对话未指定模型时将使用「${confirm.modelLabel}」。`;
       return confirmError ? `${message} ${confirmError}` : message;
     }
 
@@ -453,6 +535,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       if (confirm.type === 'prepareConnect') return '准备并连接';
       if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') return '确认更新';
       if (confirm.type === 'deploy') return '确认部署';
+      if (confirm.type === 'defaultModel') return '设为默认';
       return '确认';
     }
 
@@ -510,6 +593,12 @@ export function createRemoteConfigPage(React: any, core: any) {
             setConfirm(null);
             setActionNotice(store.view.message || '远端运行时已更新；请重新连接后继续。');
           }
+        } else if (current.type === 'defaultModel') {
+          const next = await store.setDefaultModel(current.provider, current.model) as any;
+          setModelConfig(next);
+          setModelNotice(`已将默认模型设为 ${current.provider} / ${current.model}。`);
+          setModelError('');
+          setConfirm(null);
         } else if (current.type === 'deploy') {
           const result = await store.deploy(current.roleId) as any;
           setConfirm(null);
@@ -625,36 +714,120 @@ export function createRemoteConfigPage(React: any, core: any) {
             </>
           )}
         </Card>
-        <Card as='section' className='cs-remoteConfigCard' aria-label='远端模型'>
-          <SectionHeader title='远端模型' actions={<Button size='sm' icon='refresh' loading={modelLoading} disabled={!ready || modelLoading} onClick={() => setModelKey((key: number) => key + 1)}>刷新模型</Button>} />
+        <Card as='section' className='cs-remoteConfigCard cs-remoteModelCard' aria-label='远端模型'>
+          <SectionHeader title='远端模型' actions={<Button size='sm' icon='refresh' loading={modelLoading} disabled={!ready || modelLoading} onClick={refreshModel}>刷新模型</Button>} />
+          <p className='cs-remoteConfigHint'>查看远端 DSH 已保存的模型服务与凭据状态；模型与凭据不会自动从本机复制。</p>
           {!ready ? <p className='cs-remoteConfigHint'>连接远端后可查看和同步模型配置；无需登录远端。</p> : null}
           {ready && modelLoading && !modelConfig ? <InlineLoading label='正在读取远端模型…' /> : null}
           {ready && modelError ? <>
             <InlineError>{modelError}</InlineError>
-            <div className='cs-remoteConfigActions'><Button size='sm' icon='refresh' disabled={modelLoading} onClick={() => setModelKey((key: number) => key + 1)}>重试读取模型</Button></div>
+            <div className='cs-remoteConfigActions'><Button size='sm' icon='refresh' disabled={modelLoading} onClick={refreshModel}>重试读取模型</Button></div>
           </> : null}
           {ready && modelNotice ? <Notice tone='info' icon='check'>{modelNotice}</Notice> : null}
           {ready && modelConfig ? <>
-            {modelConfig.message ? <Notice tone='info' icon='info'>{modelConfig.message}</Notice> : null}
-            {modelConfig.providers?.length ? (
-              <div className='cs-remoteConfigList'>
-                {modelConfig.providers.map((provider: any) => (
-                  <div className='cs-remoteConfigHost' key={provider.id}>
-                    <div className='cs-remoteConfigHostMain'>
-                      <div className='cs-remoteConfigHostName'>
-                        <span>{provider.displayName || provider.id}</span>
-                        <Badge tone={provider.credentialConfigured ? 'success' : 'warning'}>{provider.credentialConfigured ? '凭据已配置' : '凭据未配置'}</Badge>
-                      </div>
-                      <div className='cs-remoteConfigHostMeta'>{provider.id} · {provider.models?.length || 0} 个模型{provider.baseURL ? ` · ${provider.baseURL}` : ''}</div>
-                    </div>
-                  </div>
-                ))}
+            {modelConfig.available ? (
+              <div className='cs-remoteModelSummary' aria-label='远端模型概览'>
+                <span>模型服务 <strong>{modelProviderList.length}</strong></span>
+                <span>模型 <strong>{remoteModelCount}</strong></span>
+                <span>凭据就绪 <strong>{credentialReadyCount}/{modelProviderList.length}</strong></span>
               </div>
             ) : null}
-            {modelConfig.default ? <p className='cs-remoteConfigHint'>DSH 默认模型：{modelConfig.default.provider} / {modelConfig.default.model}</p> : null}
-            <div className='cs-remoteConfigActions'>
-              <Button size='sm' icon='upload' disabled={modelSyncBusy || anyBusy} onClick={openModelSources}>同步本机模型…</Button>
-            </div>
+            {modelConfig.message && (!modelConfig.available || modelProviderList.length > 0) ? <Notice tone='info' icon='info'>{modelConfig.message}</Notice> : null}
+            {modelConfig.catalog?.failures?.length ? (
+              <Notice tone='warn' icon='alert'>部分模型服务读取失败：{modelConfig.catalog.failures.map((failure: any) => failure.name || failure.id || '未知服务').join('、')}。远端可能仍可使用其他服务。</Notice>
+            ) : null}
+            {modelProviderList.length ? (
+              <div className='cs-remoteConfigList cs-remoteModelProviders'>
+                {modelProviderList.map((provider: any) => {
+                  const credential = credentialState(provider);
+                  const isDefaultProvider = modelDefault?.provider === provider.id;
+                  return (
+                    <div className='cs-remoteModelProvider' key={provider.id}>
+                      <div className='cs-remoteModelProviderHead'>
+                        <div className='cs-remoteModelProviderTitle'>
+                          <span className='cs-remoteModelProviderName'>{provider.displayName || provider.id}</span>
+                          {provider.displayName && provider.displayName !== provider.id ? <span className='cs-remoteModelProviderId'>{provider.id}</span> : null}
+                          {isDefaultProvider ? <Badge tone='brand'>默认模型服务</Badge> : null}
+                        </div>
+                        <Badge tone={credential.tone}>{credential.label}</Badge>
+                      </div>
+                      <div className='cs-remoteModelProviderMeta'>
+                        <span>{provider.models?.length || 0} 个模型</span>
+                        {provider.api ? <span>接口 {provider.api}</span> : null}
+                        {provider.baseURL ? <span>{provider.baseURL}</span> : null}
+                      </div>
+                      {provider.models?.length ? (
+                        <div className='cs-remoteModelChips' aria-label={`${provider.displayName || provider.id} 的模型`}>
+                          {provider.models.map((model: any) => {
+                            const isDefault = modelDefault?.provider === provider.id && modelDefault?.model === model.id;
+                            return (
+                              <Chip key={model.id} small dot={isDefault} tone={isDefault ? 'var(--cs-brand)' : undefined} title={model.id}>
+                                {model.name || model.id}{isDefault ? ' · 默认' : ''}
+                              </Chip>
+                            );
+                          })}
+                        </div>
+                      ) : <p className='cs-remoteConfigHint'>该服务没有列出模型，可能使用远端模型目录。</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+            {modelConfig.available && !modelProviderList.length ? (
+              <EmptyState inline icon='sparkle' title='远端还没有模型服务' description='从本机 DSH 同步一个已配置的模型服务，即可在远端创作中使用。'>
+                <Button icon='upload' disabled={modelSyncBusy || anyBusy} onClick={openModelSources}>同步本机模型…</Button>
+              </EmptyState>
+            ) : null}
+            {defaultStatus ? (
+              <div className='cs-remoteModelDefault'>
+                <div className='cs-remoteModelDefaultHead'>
+                  <div className='cs-remoteModelDefaultCopy'>
+                    <span className='cs-remoteModelDefaultLabel'>DSH 默认模型</span>
+                    <span className='cs-remoteModelDefaultValue'>{modelDefault ? `${modelDefault.provider} / ${modelDefault.model}` : '未设置'}</span>
+                  </div>
+                  <Badge tone={defaultStatus.tone}>{defaultStatus.label}</Badge>
+                </div>
+                {defaultStatus.message ? (
+                  <Notice tone={defaultStatus.known ? 'warn' : 'info'} icon={defaultStatus.known ? 'alert' : 'info'}>
+                    {defaultStatus.message}{defaultStatus.known && modelDefault ? ' 新对话如果跟随默认模型可能无法使用；请选择可用模型设为默认，或在创作页为对话选择模型。' : ''}
+                  </Notice>
+                ) : null}
+                {canSetDefault ? (
+                  <Field label='设置默认模型' hint='只影响远端 DSH 的默认模型，不会改动现有会话、Bot 默认或已配置的模型服务。'>
+                    <Select
+                      aria-label='设置默认模型'
+                      value={currentDefaultOption?.usable ? currentDefaultValue : ''}
+                      disabled={anyBusy || modelSyncBusy || modelLoading}
+                      onChange={(event: any) => {
+                        const option = configuredModelOptions.find((item: any) => item.value === event.target.value);
+                        if (option) setConfirm({ type: 'defaultModel', provider: option.provider, model: option.model, modelLabel: option.label });
+                      }}
+                    >
+                      <option value=''>{currentDefaultOption ? '选择其他可用模型' : defaultStatus.available ? '当前默认（由远端提供）' : '选择可用模型作为默认'}</option>
+                      {modelProviderList.map((provider: any) => (provider.models?.length ? (
+                        <optgroup key={provider.id} label={provider.displayName || provider.id}>
+                          {provider.models.map((model: any) => {
+                            const option = configuredModelOptions.find((item: any) => item.value === modelOptionValue(provider.id, model.id));
+                            return (
+                              <option key={model.id} value={modelOptionValue(provider.id, model.id)} disabled={!option?.usable}>{model.name || model.id}{model.name && model.name !== model.id ? `（${model.id}）` : ''}{option && !option.usable ? '（凭据未配置）' : ''}</option>
+                            );
+                          })}
+                        </optgroup>
+                      ) : null))}
+                    </Select>
+                  </Field>
+                ) : null}
+              </div>
+            ) : null}
+            {modelConfig.available && modelProviderList.length ? (
+              <div className='cs-remoteModelSyncRow'>
+                <div className='cs-remoteModelSyncCopy'>
+                  <div className='cs-remoteModelSyncTitle'>从本机添加或更新模型服务</div>
+                  <p className='cs-remoteConfigHint'>选择本机 DSH 中已配置的服务，显式同步其模型配置与凭据；只同步所选服务。</p>
+                </div>
+                <Button icon='upload' disabled={modelSyncBusy || anyBusy} onClick={openModelSources}>同步本机模型…</Button>
+              </div>
+            ) : null}
             <p className='cs-remoteConfigHint'>远端模型与凭据属于远端 DSH，不自动复制；只有你在这里显式同步时，才会发送所选模型服务的配置与本机凭据。</p>
           </> : null}
         </Card>
@@ -822,12 +995,15 @@ export function createRemoteConfigPage(React: any, core: any) {
         {isActive && modelSourceOpen ? (
           <Modal
             title='同步本机模型到远端'
-            subtitle='只同步所选模型服务的路由配置与本机凭据；不会复制其他模型服务或远端会话。'
+            subtitle='选择一个本机 DSH 模型服务，确认后显式同步；只发送所选服务，不会复制其他模型服务或远端会话，也不会显示 API Key。'
             busy={modelSyncBusy}
+            wide
             onClose={closeModelSources}
             footer={<>
               <Button disabled={modelSyncBusy} onClick={closeModelSources}>取消</Button>
-              <Button variant='primary' icon='upload' loading={modelSyncBusy} disabled={!modelSourceChoice || modelSourceLoading || !!modelSourceError || modelSyncBusy} onClick={() => { void syncSelectedModel(); }}>同步到远端</Button>
+              <Button variant='primary' icon='upload' loading={modelSyncBusy} loadingLabel='正在同步…' disabled={!modelSourceChoice || modelSourceLoading || !!modelSourceError || modelSyncBusy || !selectedModelSource} onClick={() => { void syncSelectedModel(); }}>
+                {!selectedModelSource ? '同步到远端' : syncCredential ? '同步配置与凭据' : '仅同步模型配置'}
+              </Button>
             </>}
           >
             {modelSourceLoading ? <InlineLoading label='正在读取本机模型服务…' /> : null}
@@ -838,20 +1014,70 @@ export function createRemoteConfigPage(React: any, core: any) {
             {!modelSourceLoading && !modelSourceError ? (
               (modelSources || []).length ? (
                 <>
-                  <Field label='本机模型服务' hint='从本机 DSH 模型设置读取；不会显示 API Key。'>
-                    <Select aria-label='本机模型服务' value={modelSourceChoice} disabled={modelSyncBusy} onChange={(event: any) => setModelSourceChoice(event.target.value)}>
-                      <option value=''>选择本机模型服务</option>
-                      {(modelSources || []).map((source: any) => <option key={source.id} value={source.id}>{source.displayName} · {source.models?.length || 0} 个模型{source.credentialConfigured ? '' : ' · 本机无凭据'}</option>)}
-                    </Select>
-                  </Field>
+                  <FieldGroup label='选择本机模型服务'>
+                    <div className='cs-remoteModelSources'>
+                      {(modelSources || []).map((source: any) => {
+                        const selected = source.id === modelSourceChoice;
+                        return (
+                          <Button
+                            key={source.id}
+                            variant='quiet'
+                            icon={selected ? 'check' : 'server'}
+                            className={`cs-remoteModelSource${selected ? ' cs-remoteModelSource--current' : ''}`}
+                            aria-pressed={selected}
+                            aria-label={`选择本机模型服务：${source.displayName}`}
+                            disabled={modelSyncBusy}
+                            onClick={() => chooseModelSource(source)}
+                          >
+                            <span className='cs-remoteModelSourceText'>
+                              <span className='cs-remoteModelSourceHead'>
+                                <span className='cs-remoteModelSourceName'>{source.displayName}</span>
+                                {source.displayName !== source.id ? <span className='cs-remoteModelSourceId'>{source.id}</span> : null}
+                                <Badge tone={source.credentialConfigured ? 'success' : 'warning'}>{source.credentialConfigured ? '本机凭据已配置' : '本机无凭据'}</Badge>
+                              </span>
+                              <span className='cs-remoteModelSourceMeta'>{source.id} · {source.models?.length || 0} 个模型{source.baseURL ? ` · ${source.baseURL}` : ''}</span>
+                            </span>
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </FieldGroup>
                   {selectedModelSource ? (
-                    <Notice tone={selectedModelSource.credentialConfigured ? 'info' : 'warn'} icon={selectedModelSource.credentialConfigured ? 'info' : 'alert'}>
-                      {selectedModelSource.credentialConfigured
-                        ? `将把本机模型服务「${selectedModelSource.displayName}」的配置与凭据同步到远端 DSH；凭据不会显示或回显。`
-                        : `本机模型服务「${selectedModelSource.displayName}」没有可用凭据；只会同步模型配置，远端仍需配置凭据后才能使用。`}
-                    </Notice>
+                    <section className='cs-remoteModelPreview' aria-label='同步预览'>
+                      <div className='cs-remoteModelPreviewHead'>
+                        <div className='cs-remoteModelPreviewTitle'>将同步到远端</div>
+                        <Badge tone={remoteSelectedProvider ? 'info' : 'brand'}>{remoteSelectedProvider ? '更新已有模型服务' : '新增模型服务'}</Badge>
+                      </div>
+                      {remoteSelectedProvider ? <Notice tone='info' icon='info'>远端已有同名模型服务（{remoteSelectedProvider.models?.length || 0} 个模型）；本次会更新该服务的配置，不会影响其他模型服务或会话。</Notice> : null}
+                      <dl className='cs-remoteModelPreviewMeta'>
+                        <dt>模型服务</dt>
+                        <dd>{selectedModelSource.displayName}{selectedModelSource.displayName !== selectedModelSource.id ? `（${selectedModelSource.id}）` : ''}</dd>
+                        <dt>模型</dt>
+                        <dd>
+                          {selectedModelSource.models?.length || 0} 个
+                          {selectedModelSource.models?.length ? (
+                            <div className='cs-remoteModelChips'>
+                              {selectedModelSource.models.map((model: any) => <Chip key={model.id} small title={model.id}>{model.name || model.id}</Chip>)}
+                            </div>
+                          ) : null}
+                        </dd>
+                        <dt>接口地址</dt>
+                        <dd>{selectedModelSource.baseURL || '使用 DSH 默认'}</dd>
+                        <dt>API 类型</dt>
+                        <dd>{selectedModelSource.api || '由 DSH 推断'}</dd>
+                      </dl>
+                      {canSyncCredential ? (
+                        <div className='cs-remoteModelCredential'>
+                          <Switch checked={modelCredentialSync} onChange={setModelCredentialSync} label='同时同步本机凭据' disabled={modelSyncBusy} />
+                          <p className='cs-remoteConfigHint'>凭据只发送到远端 DSH，不显示、不回显；关闭后只同步模型配置。{remoteSelectedProvider?.apiKeyEnv && modelCredentialSync ? '远端已有的同名凭据会被本次同步的本机凭据更新。' : ''}</p>
+                        </div>
+                      ) : (
+                        <Notice tone='warn' icon='alert'>本机模型服务「{selectedModelSource.displayName}」没有可用凭据；只会同步模型配置，远端仍需配置凭据后才能使用。</Notice>
+                      )}
+                      {canSyncCredential && !modelCredentialSync ? <Notice tone='warn' icon='alert'>本次不会发送凭据；远端若没有可用凭据，需要另行配置后才能使用。</Notice> : null}
+                      {modelSyncError ? <InlineError>{modelSyncError}</InlineError> : null}
+                    </section>
                   ) : null}
-                  {modelSyncError ? <InlineError>{modelSyncError}</InlineError> : null}
                 </>
               ) : (
                 <EmptyState inline icon='sparkle' title='本机没有可同步的模型服务' description='请先在本机 DSH 的模型设置中配置模型服务，再回来同步。' />
@@ -859,7 +1085,20 @@ export function createRemoteConfigPage(React: any, core: any) {
             ) : null}
           </Modal>
         ) : null}
-        {isActive && confirm ? (
+        {isActive && confirm && confirm.type === 'defaultModel' ? (
+          <Modal
+            title={confirmTitle()}
+            busy={confirmBusy}
+            onClose={() => { if (!confirmBusy) { setConfirm(null); setConfirmError(''); } }}
+            footer={<>
+              <Button disabled={confirmBusy} onClick={() => { if (!confirmBusy) { setConfirm(null); setConfirmError(''); } }}>取消</Button>
+              <Button variant='primary' loading={confirmBusy} loadingLabel='正在保存…' onClick={handleConfirm}>设为默认</Button>
+            </>}
+          >
+            <p className='cs-remoteConfigHint'>新对话未指定模型时将使用「{confirm.modelLabel}」；不会修改现有会话、Bot 默认或已配置的模型服务。</p>
+            {confirmError ? <InlineError>{confirmError}</InlineError> : null}
+          </Modal>
+        ) : isActive && confirm ? (
           <ConfirmDialog
             title={confirmTitle()}
             message={confirmMessage()}

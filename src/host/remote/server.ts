@@ -21,6 +21,10 @@ export function createRemoteRuntimeHandler(coordinator:RemoteStudioCoordinator,c
       if(req.method==='POST')return json(res,200,await coordinator.configureModel(await body(req,options.maxBodyBytes ?? MAX_BODY_BYTES)));
       res.setHeader('Allow','GET, POST');return error('METHOD_NOT_ALLOWED','请求方法不支持',405);
     }
+    if(route==='/model-default'){
+      if(req.method==='POST')return json(res,200,await coordinator.setDefaultModel(await body(req,options.maxBodyBytes ?? MAX_BODY_BYTES)));
+      res.setHeader('Allow','POST');return error('METHOD_NOT_ALLOWED','请求方法不支持',405);
+    }
     const expected=['/action','/deploy'].includes(route)?'POST':'GET';
     if(req.method!==expected){res.setHeader('Allow',expected);return error('METHOD_NOT_ALLOWED','请求方法不支持',405);}
     if(route==='/capabilities')return json(res,200,await coordinator.capabilities());

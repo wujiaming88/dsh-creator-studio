@@ -160,5 +160,6 @@ export class RemoteControlStore {
 
   modelSources(): Promise<LocalModelSource[]> { return this.api.modelSources(); }
   modelConfig(): Promise<RemoteModelConfigView> { return this.api.modelConfig(); }
-  syncModel(providerId: string): Promise<RemoteModelConfigView> { return this.api.syncModel(providerId); }
+  syncModel(providerId: string, includeCredential = true): Promise<RemoteModelConfigView> { return this.api.syncModel(providerId, includeCredential); }
+  setDefaultModel(provider: string, model: string): Promise<RemoteModelConfigView> { return this.api.setDefaultModel(provider, model); }
 }

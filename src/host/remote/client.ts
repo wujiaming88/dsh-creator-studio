@@ -114,11 +114,17 @@ export class RemoteDshClient {
   async operation(id:string):Promise<RemoteReceipt> { this.requireConnection(); const result=await this.json<RemoteReceipt>(`${REMOTE_RUNTIME_API}/operation?operationId=${encodeURIComponent(id)}`); if(result.error) result.error=this.safeFailure(result.error); return result; }
   async modelConfig():Promise<any> { this.requireConnection(); return this.json(`${REMOTE_RUNTIME_API}/model-config`); }
   async modelSync(request:unknown):Promise<any> {
+    return this.postJson(`${REMOTE_RUNTIME_API}/model-config`,request);
+  }
+  async modelDefault(request:unknown):Promise<any> {
+    return this.postJson(`${REMOTE_RUNTIME_API}/model-default`,request);
+  }
+  private async postJson(path:string,request:unknown):Promise<any> {
     this.requireConnection();
     const epoch=this.epoch;
     const text=JSON.stringify(request);
     if(Buffer.byteLength(text)>(this.options.maxResponseBytes ?? 32*1024*1024))throw new RemoteClientError('LIMIT');
-    const response=await this.request(new URL(`${REMOTE_RUNTIME_API}/model-config`,this.base),{method:'POST',headers:{'Content-Type':'application/json'},body:text});
+    const response=await this.request(new URL(path,this.base),{method:'POST',headers:{'Content-Type':'application/json'},body:text});
     if(!response.ok){let value:any;try{value=await this.decode<any>(response,epoch);}catch{throw new RemoteClientError('REMOTE_ERROR');}const code=typeof value?.error?.code==='string' && value.error.code ? value.error.code : 'REMOTE_ERROR';throw new RemoteClientError(code);}
     return this.decode(response,epoch);
   }

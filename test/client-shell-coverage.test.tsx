@@ -19,7 +19,7 @@ afterEach(() => {
 const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'managed', sshAlias: 'devbox' };
 const capabilities: RemoteCapabilities = {
   protocol: 1,
-  version: '0.27.2',
+  version: '0.27.3',
   deploymentId: 'remote-deployment',
   hostHash: 'host-hash',
   nodeVersion: '24.1.0',
@@ -92,6 +92,7 @@ function remoteFixture(options: { view?: RemoteView; hosts?: RemoteHostsView } =
     modelSources: vi.fn(async () => []),
     modelConfig: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
     syncModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
+    setDefaultModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
   };
   return {
     api,

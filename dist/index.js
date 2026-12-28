@@ -19736,7 +19736,7 @@ function date4(params) {
 
 // src/shared/remote.ts
 var REMOTE_PROTOCOL_VERSION = 1;
-var REMOTE_RUNTIME_VERSION = "0.27.2";
+var REMOTE_RUNTIME_VERSION = "0.27.3";
 var REMOTE_LOCAL_API = "/creator-studio/api/remote";
 var REMOTE_RUNTIME_API = "/creator-studio/runtime";
 var safeId = external_exports.string().min(1).max(160).regex(/^[A-Za-z0-9_.:-]+$/);
@@ -28944,7 +28944,9 @@ var RemoteRuntimeStore = class {
 // src/host/remote/model-config.ts
 import { createHash as createHash4 } from "node:crypto";
 var PI_AI_NS = "llm-pi-ai";
+var DEFAULT_MODEL_NS = "agent-default-model";
 var PROVIDER_ID = /^[A-Za-z0-9_.-]{1,80}$/;
+var MODEL_ID = /^[A-Za-z0-9_.:@/-]{1,160}$/;
 var CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]*$/;
 var ALLOWED_PROVIDER_FIELDS = /* @__PURE__ */ new Set([
   "apiKeyEnv",
@@ -28982,6 +28984,11 @@ function findDescriptor(settings, redactSecrets) {
   const descriptors = settings.describe(redactSecrets ? { redactSecrets: true } : void 0) || [];
   return descriptors.find((item) => item?.ns === PI_AI_NS) || descriptors.find((item) => typeof item?.ns === "string" && item.ns.includes(PI_AI_NS) && isRecord(item?.value?.providers)) || descriptors.find((item) => isRecord(item?.value?.providers) && item?.schema);
 }
+function findDescriptorFor(settings, ns, redactSecrets) {
+  if (!settings || typeof settings.describe !== "function") return void 0;
+  const descriptors = settings.describe(redactSecrets ? { redactSecrets: true } : void 0) || [];
+  return descriptors.find((item) => item?.ns === ns);
+}
 function sanitizeProviderConfig(raw) {
   if (!isRecord(raw)) return {};
   const out = {};
@@ -29010,11 +29017,8 @@ async function catalogOf(llm) {
     if (!raw || typeof raw.available !== "boolean") return { available: false, providers: [], default: null, failures: [] };
     return {
       available: raw.available,
-      providers: Array.isArray(raw.providers) ? raw.providers.map((provider) => ({
-        id: String(provider?.id ?? ""),
-        ...typeof provider?.name === "string" ? { name: provider.name } : {},
-        models: Array.isArray(provider?.models) ? provider.models.filter((model) => typeof model?.id === "string").map((model) => ({ id: model.id, ...typeof model.name === "string" ? { name: model.name } : {} })) : []
-      })).filter((provider) => provider.id) : [],
+      providers: catalogProvidersOf(raw),
+      ...Array.isArray(raw.routableProviders) ? { routableProviders: raw.routableProviders.filter((id2) => typeof id2 === "string" && id2.length > 0) } : {},
       default: raw.default && typeof raw.default.provider === "string" && typeof raw.default.model === "string" ? { provider: raw.default.provider, model: raw.default.model } : null,
       failures: Array.isArray(raw.failures) ? raw.failures : []
     };
@@ -29026,6 +29030,14 @@ function generatedCredentialRef(providerId) {
   const safe = providerId.replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
   const hash2 = createHash4("sha256").update(providerId).digest("hex").slice(0, 8).toUpperCase();
   return `CREATOR_STUDIO_${safe}_${hash2}_API_KEY`;
+}
+function catalogProvidersOf(raw) {
+  const source = Array.isArray(raw?.providers) ? raw.providers : Array.isArray(raw?.groups) ? raw.groups : [];
+  return source.map((provider) => ({
+    id: String(provider?.id ?? ""),
+    ...typeof provider?.name === "string" ? { name: provider.name } : {},
+    models: Array.isArray(provider?.models) ? provider.models.filter((model) => isRecord(model) && typeof model.id === "string" && model.id.length > 0).map((model) => ({ id: model.id, ...typeof model.name === "string" && model.name ? { name: model.name } : {} })) : []
+  })).filter((provider) => provider.id);
 }
 async function listLocalModelSources(services) {
   const descriptor = findDescriptor(services.settings, false);
@@ -29061,7 +29073,7 @@ async function listLocalModelSources(services) {
   }
   return sources.sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
-async function readLocalModelProvider(services, providerId) {
+async function readLocalModelProvider(services, providerId, options = {}) {
   if (!PROVIDER_ID.test(providerId)) return null;
   const descriptor = findDescriptor(services.settings, false);
   if (!descriptor) return null;
@@ -29070,6 +29082,7 @@ async function readLocalModelProvider(services, providerId) {
   if (!isRecord(raw)) return null;
   const provider = sanitizeProviderConfig(raw);
   if (!Object.keys(provider).length) return null;
+  if (options.includeCredential === false) return { provider };
   let ref = typeof provider.apiKeyEnv === "string" ? provider.apiKeyEnv : "";
   let value = typeof raw.apiKey === "string" && raw.apiKey.trim() ? raw.apiKey : "";
   if (!value && ref && typeof services.credentials?.resolve === "function") {
@@ -29087,7 +29100,7 @@ async function readLocalModelProvider(services, providerId) {
   }
   return { provider };
 }
-function remoteModelConfigured(settings, providerId, modelId) {
+function remoteModelConfigured(settings, providerId, modelId2) {
   const descriptor = findDescriptor(settings, true);
   const rawProviders = isRecord(descriptor?.value?.providers) ? descriptor.value.providers : {};
   const raw = rawProviders[providerId];
@@ -29095,13 +29108,14 @@ function remoteModelConfigured(settings, providerId, modelId) {
   const config2 = sanitizeProviderConfig(raw);
   if (!Object.keys(config2).length) return false;
   if (!Array.isArray(config2.models) || !config2.models.length) return true;
-  return config2.models.some((model) => isRecord(model) && model.id === modelId);
+  return config2.models.some((model) => isRecord(model) && model.id === modelId2);
 }
 async function describeRemoteModelConfig(services) {
   const catalog = await catalogOf(services.llm);
   const descriptor = findDescriptor(services.settings, true);
   if (!descriptor) {
-    return { available: false, providers: [], catalog, default: catalog.default, message: "\u8FDC\u7AEF DSH \u6CA1\u6709\u63D0\u4F9B\u6A21\u578B\u914D\u7F6E\u670D\u52A1\u3002" };
+    const state = defaultAvailability(catalog.default, [], catalog);
+    return { available: false, providers: [], catalog, default: catalog.default, ...typeof state.available === "boolean" ? { defaultAvailable: state.available } : {}, ...state.message ? { defaultMessage: state.message } : {}, message: "\u8FDC\u7AEF DSH \u6CA1\u6709\u63D0\u4F9B\u6A21\u578B\u914D\u7F6E\u670D\u52A1\u3002" };
   }
   const rawProviders = isRecord(descriptor.value?.providers) ? descriptor.value.providers : {};
   const providers = [];
@@ -29133,13 +29147,37 @@ async function describeRemoteModelConfig(services) {
     });
   }
   providers.sort((a, b) => a.displayName.localeCompare(b.displayName));
+  const defaultState = defaultAvailability(catalog.default, providers, catalog);
   return {
     available: true,
     providers,
     catalog,
     default: catalog.default,
+    ...typeof defaultState.available === "boolean" ? { defaultAvailable: defaultState.available } : {},
+    ...defaultState.message ? { defaultMessage: defaultState.message } : {},
     ...providers.length ? {} : { message: "\u8FDC\u7AEF\u8FD8\u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1\u3002" }
   };
+}
+function defaultAvailability(defaultModel, providers, catalog) {
+  if (!defaultModel) return { available: false, message: "\u8FDC\u7AEF DSH \u6CA1\u6709\u8BBE\u7F6E\u9ED8\u8BA4\u6A21\u578B\u3002" };
+  if (!catalog.available) return { message: "\u8FDC\u7AEF\u6A21\u578B\u76EE\u5F55\u6682\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u786E\u8BA4\u9ED8\u8BA4\u6A21\u578B\u72B6\u6001\u3002" };
+  if (Array.isArray(catalog.routableProviders) && !catalog.routableProviders.includes(defaultModel.provider)) {
+    return { available: false, message: `\u9ED8\u8BA4\u6A21\u578B\u670D\u52A1\u300C${defaultModel.provider}\u300D\u5F53\u524D\u4E0D\u5728\u8FDC\u7AEF\u53EF\u8DEF\u7531\u7684\u6A21\u578B\u670D\u52A1\u4E2D\u3002` };
+  }
+  const configured = providers.find((provider) => provider.id === defaultModel.provider);
+  const catalogProvider = catalog.providers.find((provider) => provider.id === defaultModel.provider);
+  if (!configured && !catalogProvider) {
+    return { available: false, message: `\u9ED8\u8BA4\u6A21\u578B\u670D\u52A1\u300C${defaultModel.provider}\u300D\u5C1A\u672A\u914D\u7F6E\u3002` };
+  }
+  const label = configured?.displayName || catalogProvider?.name || defaultModel.provider;
+  if (configured?.apiKeyEnv && !configured.credentialConfigured) {
+    return { available: false, message: `\u9ED8\u8BA4\u6A21\u578B\u670D\u52A1\u300C${label}\u300D\u7684\u51ED\u636E\u5C1A\u672A\u914D\u7F6E\u3002` };
+  }
+  const models = configured?.models ?? catalogProvider?.models ?? [];
+  if (models.length && !models.some((model) => model.id === defaultModel.model)) {
+    return { available: false, message: `\u9ED8\u8BA4\u6A21\u578B ${defaultModel.model} \u4E0D\u5728\u6A21\u578B\u670D\u52A1\u300C${label}\u300D\u7684\u6A21\u578B\u5217\u8868\u4E2D\u3002` };
+  }
+  return { available: true };
 }
 async function applyRemoteModelConfig(services, input2) {
   if (!isRecord(input2)) throw modelConfigError("MODEL_CONFIG_ERROR", "\u6A21\u578B\u914D\u7F6E\u683C\u5F0F\u4E0D\u6B63\u786E");
@@ -29191,6 +29229,65 @@ async function applyRemoteModelConfig(services, input2) {
     const value = error63;
     if (typeof value?.code === "string" && value.code.startsWith("MODEL_CONFIG_")) throw error63;
     throw modelConfigError(isConflict(error63) ? "MODEL_CONFIG_CONFLICT" : "MODEL_CONFIG_ERROR", "\u8FDC\u7AEF\u6A21\u578B\u914D\u7F6E\u672A\u4FDD\u5B58");
+  }
+  return describeRemoteModelConfig(services);
+}
+async function applyRemoteDefaultModel(services, input2) {
+  if (!isRecord(input2)) throw modelConfigError("MODEL_CONFIG_ERROR", "\u9ED8\u8BA4\u6A21\u578B\u683C\u5F0F\u4E0D\u6B63\u786E");
+  const providerId = typeof input2.provider === "string" ? input2.provider : "";
+  const modelId2 = typeof input2.model === "string" ? input2.model : "";
+  if (!PROVIDER_ID.test(providerId)) throw modelConfigError("MODEL_CONFIG_ERROR", "\u6A21\u578B\u670D\u52A1\u6807\u8BC6\u65E0\u6548");
+  if (!MODEL_ID.test(modelId2)) throw modelConfigError("MODEL_CONFIG_ERROR", "\u6A21\u578B\u6807\u8BC6\u65E0\u6548");
+  if (!services.settings || typeof services.settings.update !== "function" && typeof services.settings.replace !== "function" && typeof services.settings.mutate !== "function") throw modelConfigError("MODEL_CONFIG_UNAVAILABLE", "\u8FDC\u7AEF DSH \u6CA1\u6709\u63D0\u4F9B\u6A21\u578B\u914D\u7F6E\u670D\u52A1");
+  const descriptor = findDescriptor(services.settings, true);
+  if (!descriptor) throw modelConfigError("MODEL_CONFIG_UNAVAILABLE", "\u8FDC\u7AEF DSH \u6CA1\u6709\u6A21\u578B\u63D0\u4F9B\u65B9\u914D\u7F6E\u5165\u53E3");
+  const rawProviders = isRecord(descriptor.value?.providers) ? descriptor.value.providers : {};
+  const raw = rawProviders[providerId];
+  if (!isRecord(raw)) throw modelConfigError("MODEL_CONFIG_ERROR", `\u8FDC\u7AEF\u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1\u300C${providerId}\u300D`);
+  const provider = sanitizeProviderConfig(raw);
+  if (!Object.keys(provider).length) throw modelConfigError("MODEL_CONFIG_ERROR", `\u8FDC\u7AEF\u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1\u300C${providerId}\u300D`);
+  const models = modelsFromConfig(provider);
+  if (models.length && !models.some((model) => model.id === modelId2)) {
+    throw modelConfigError("MODEL_CONFIG_ERROR", `\u6A21\u578B\u670D\u52A1\u300C${providerId}\u300D\u4E2D\u6CA1\u6709\u6A21\u578B ${modelId2}`);
+  }
+  const apiKeyEnv = typeof provider.apiKeyEnv === "string" ? provider.apiKeyEnv : void 0;
+  if (apiKeyEnv && services.credentials && typeof services.credentials.describe === "function") {
+    let configured = false;
+    try {
+      configured = (await services.credentials.describe(apiKeyEnv)).configured === true;
+    } catch {
+    }
+    if (!configured) throw modelConfigError("MODEL_CONFIG_ERROR", `\u6A21\u578B\u670D\u52A1\u300C${providerId}\u300D\u7684\u51ED\u636E\u5C1A\u672A\u914D\u7F6E\uFF0C\u8BF7\u5148\u540C\u6B65\u51ED\u636E\u3002`);
+  }
+  if (!findDescriptorFor(services.settings, DEFAULT_MODEL_NS, true)) throw modelConfigError("MODEL_CONFIG_UNAVAILABLE", "\u8FDC\u7AEF DSH \u6CA1\u6709\u63D0\u4F9B\u9ED8\u8BA4\u6A21\u578B\u914D\u7F6E\u5165\u53E3");
+  let saved = false;
+  try {
+    for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+      const current = findDescriptorFor(services.settings, DEFAULT_MODEL_NS, true);
+      if (!current) throw modelConfigError("MODEL_CONFIG_UNAVAILABLE", "\u8FDC\u7AEF DSH \u6CA1\u6709\u63D0\u4F9B\u9ED8\u8BA4\u6A21\u578B\u914D\u7F6E\u5165\u53E3");
+      try {
+        if (typeof services.settings.replace === "function") {
+          await services.settings.replace(current.ns, { provider: providerId, model: modelId2 }, current.revision);
+        } else if (typeof services.settings.mutate === "function") {
+          await services.settings.mutate(current.ns, [
+            { op: "set", path: ["provider"], value: providerId },
+            { op: "set", path: ["model"], value: modelId2 },
+            { op: "unset", path: ["reasoningEffort"] }
+          ], current.revision);
+        } else {
+          await services.settings.update(current.ns, { provider: providerId, model: modelId2 }, current.revision);
+        }
+        saved = true;
+      } catch (error63) {
+        if (attempt < 2 && isConflict(error63)) continue;
+        throw error63;
+      }
+    }
+    if (!saved) throw modelConfigError("MODEL_CONFIG_CONFLICT", "\u9ED8\u8BA4\u6A21\u578B\u5199\u5165\u51B2\u7A81");
+  } catch (error63) {
+    const value = error63;
+    if (typeof value?.code === "string" && value.code.startsWith("MODEL_CONFIG_")) throw error63;
+    throw modelConfigError(isConflict(error63) ? "MODEL_CONFIG_CONFLICT" : "MODEL_CONFIG_ERROR", "\u9ED8\u8BA4\u6A21\u578B\u672A\u4FDD\u5B58");
   }
   return describeRemoteModelConfig(services);
 }
@@ -29358,6 +29455,12 @@ ${content}
       return applyRemoteModelConfig({ settings: this.options.services.settings, credentials: this.options.services.credentials, llm: this.options.services.llm }, raw);
     });
   }
+  async setDefaultModel(raw) {
+    return this.serial(async () => {
+      await this.init();
+      return applyRemoteDefaultModel({ settings: this.options.services.settings, credentials: this.options.services.credentials, llm: this.options.services.llm }, raw);
+    });
+  }
   async operation(id2) {
     await this.init();
     const op = this.db().operation(id2);
@@ -29520,10 +29623,11 @@ ${content}
       return;
     }
     if (!catalog?.available) return;
-    const provider = (Array.isArray(catalog.providers) ? catalog.providers : []).find((item) => item?.id === route.provider);
+    const provider = catalogProvidersOf(catalog).find((item) => item?.id === route.provider);
     const inCatalog = Boolean(provider && (Array.isArray(provider.models) ? provider.models : []).some((model) => model?.id === route.model));
-    const isDefault = catalog.default?.provider === route.provider && catalog.default?.model === route.model;
-    if (!inCatalog && !isDefault && !remoteModelConfigured(this.options.services.settings, route.provider, route.model)) fail2(`\u8FDC\u7AEF\u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1\u300C${route.provider}\u300D\uFF0C\u65E0\u6CD5\u4F7F\u7528\u6A21\u578B ${route.model}\u3002\u8BF7\u5728\u8FDC\u7AEF DSH \u914D\u7F6E\u8BE5\u6A21\u578B\u4E0E\u51ED\u636E\uFF0C\u6216\u4E3A\u672C\u4F1A\u8BDD\u9009\u62E9\u8FDC\u7AEF\u53EF\u7528\u7684\u6A21\u578B\u3002`, "MODEL_PROVIDER_UNAVAILABLE");
+    const routable = !Array.isArray(catalog.routableProviders) || catalog.routableProviders.includes(route.provider);
+    const configured = remoteModelConfigured(this.options.services.settings, route.provider, route.model);
+    if ((!inCatalog || !routable) && !configured) fail2(`\u8FDC\u7AEF\u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1\u300C${route.provider}\u300D\uFF0C\u65E0\u6CD5\u4F7F\u7528\u6A21\u578B ${route.model}\u3002\u8BF7\u5728\u8FDC\u7AEF DSH \u914D\u7F6E\u8BE5\u6A21\u578B\u4E0E\u51ED\u636E\uFF0C\u6216\u4E3A\u672C\u4F1A\u8BDD\u9009\u62E9\u8FDC\u7AEF\u53EF\u7528\u7684\u6A21\u578B\u3002`, "MODEL_PROVIDER_UNAVAILABLE");
   }
   async ensureImageCapability(attachments, spec) {
     if (!attachments?.some((a) => a.kind === "image")) return;
@@ -30189,6 +30293,11 @@ function createRemoteRuntimeHandler(coordinator, connection, options = {}) {
         res.setHeader("Allow", "GET, POST");
         return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
       }
+      if (route === "/model-default") {
+        if (req.method === "POST") return json2(res, 200, await coordinator.setDefaultModel(await body(req, options.maxBodyBytes ?? MAX_BODY_BYTES)));
+        res.setHeader("Allow", "POST");
+        return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+      }
       const expected = ["/action", "/deploy"].includes(route) ? "POST" : "GET";
       if (req.method !== expected) {
         res.setHeader("Allow", expected);
@@ -30473,11 +30582,17 @@ var RemoteDshClient = class {
     return this.json(`${REMOTE_RUNTIME_API}/model-config`);
   }
   async modelSync(request) {
+    return this.postJson(`${REMOTE_RUNTIME_API}/model-config`, request);
+  }
+  async modelDefault(request) {
+    return this.postJson(`${REMOTE_RUNTIME_API}/model-default`, request);
+  }
+  async postJson(path9, request) {
     this.requireConnection();
     const epoch = this.epoch;
     const text4 = JSON.stringify(request);
     if (Buffer.byteLength(text4) > (this.options.maxResponseBytes ?? 32 * 1024 * 1024)) throw new RemoteClientError("LIMIT");
-    const response = await this.request(new URL(`${REMOTE_RUNTIME_API}/model-config`, this.base), { method: "POST", headers: { "Content-Type": "application/json" }, body: text4 });
+    const response = await this.request(new URL(path9, this.base), { method: "POST", headers: { "Content-Type": "application/json" }, body: text4 });
     if (!response.ok) {
       let value;
       try {
@@ -31172,7 +31287,7 @@ var profileHelpers = [
   "function sqliteSmoke(anchor){const req=require('node:module').createRequire(anchor),Database=req('better-sqlite3');const db=new Database(':memory:');try{if(db.prepare('SELECT 1 AS value').get().value!==1)throw Error('SQLITE_SMOKE');return req('better-sqlite3/package.json').version;}finally{db.close();}}",
   "function activateProfile(){mkdir(home);mkdir(path.join(home,'profiles'));mkdir(path.join(root,'data','studio'));const profile=safe(path.join(home,'profiles','web')),source=safe(path.join(stage,'home','profiles','web')),archive=safe(path.join(stage,'runtime.tgz')),name='@wujiaming88/dsh-creator-studio-runtime';",
   "if(!fs.existsSync(profile)){fs.cpSync(source,profile,{recursive:true});}else{const manifest=read(path.join(profile,'package.json'));if(!manifest)throw Error('PROFILE_CORRUPT');const spec=manifest.dependencies?.[name];let same=false;if(typeof spec==='string'&&spec.startsWith('file:')){const target=path.resolve(profile,spec.slice(5));try{same=fs.realpathSync(target)===fs.realpathSync(archive);}catch{}}if(!same)run(node,[cli,'plugin','--profile','web','add','file:'+archive],env);}",
-  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.27.2')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
+  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.27.3')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
 ].join("\n");
 var prelude = [
   "const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto');",
@@ -31194,7 +31309,7 @@ var supervisor = [
   "if(!/^[a-f0-9-]{36}$/.test(startupAttemptId))throw Error('INVALID_STARTUP_ATTEMPT');process.umask(0o077);let buffer='',ready=false,stopping=false;",
   "const child=cp.spawn(node,[path.join(stage,'node_modules','@deepseek-ai','dsh','lib','bin.js'),'--profile','web','--patch',path.join(stage,'runtime.patch.yml'),'--host','127.0.0.1','--no-open','--port','0'],{env:{...process.env,DSH_HOME:path.join(root,'data','home'),PATH:path.dirname(node)+':'+path.join(stage,'node_modules','.bin')+':'+process.env.PATH},stdio:['ignore','pipe','pipe']});",
   "fs.writeFileSync(path.join(root,'pending-service.json'),JSON.stringify({root,stage:stageName,supervisorPid:process.pid,pid:child.pid,startupAttemptId,startedAt}),{mode:0o600});const timeout=setTimeout(stop,45000);",
-  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.27.2'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
+  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.27.3'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
   "child.stdout.on('data',observe);child.stderr.on('data',observe);function stop(){if(stopping)return;stopping=true;child.kill('SIGTERM');setTimeout(()=>child.kill('SIGKILL'),10000).unref();}process.on('SIGTERM',stop);process.on('SIGINT',stop);",
   "child.on('error',()=>{fs.writeFileSync(path.join(stage,'failed.json'),JSON.stringify({code:'SPAWN_FAILED',at:Date.now()}),{mode:0o600});process.exitCode=1;});child.on('exit',code=>{clearTimeout(timeout);const exit={code,ready,at:Date.now(),startupAttemptId,supervisorPid:process.pid,startedAt};fs.mkdirSync(path.join(stage,'exits'),{recursive:true,mode:0o700});fs.writeFileSync(path.join(stage,'exits',startupAttemptId+'.json'),JSON.stringify(exit),{mode:0o600,flag:'wx'});fs.writeFileSync(path.join(stage,'exit.json'),JSON.stringify(exit),{mode:0o600});process.exit(code===0?0:1);});"
 ].join("\n");
@@ -31206,7 +31321,7 @@ var RemoteServiceManager = class {
     if (!/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.id) || !/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.deploymentId ?? options.host.id)) throw new RemoteServiceError("INVALID_HOST", "\u8FDC\u7AEF\u8EAB\u4EFD\u65E0\u6548");
     if (options.host.root && (!options.host.root.startsWith("/") || options.host.root.split("/").includes("..") || /[\0\r\n]/.test(options.host.root))) throw new RemoteServiceError("UNSAFE_PATH", "\u6839\u8DEF\u5F84\u5FC5\u987B\u4E3A\u7528\u6237\u76EE\u5F55\u5185\u7EDD\u5BF9\u8DEF\u5F84");
     if (!/^[A-Za-z0-9_.:-]+$/.test(options.runtimePluginId ?? "creator-studio-runtime")) throw new RemoteServiceError("INVALID_HOST", "\u8FD0\u884C\u63D2\u4EF6\u6807\u8BC6\u65E0\u6548");
-    this.stage = `v0.27.2-${options.archiveHash.slice(0, 16)}`;
+    this.stage = `v0.27.3-${options.archiveHash.slice(0, 16)}`;
     this.ssh = options.ssh ?? createSshConnector({ ...options.host.sshAlias === void 0 ? {} : { sshAlias: options.host.sshAlias }, ...options.host.sshHost === void 0 ? {} : { sshHost: options.host.sshHost }, ...options.host.sshUser === void 0 ? {} : { sshUser: options.host.sshUser }, ...options.host.sshPort === void 0 ? {} : { sshPort: options.host.sshPort }, ...options.host.sshIdentityFile === void 0 ? {} : { sshIdentityFile: options.host.sshIdentityFile } });
   }
   options;
@@ -31262,7 +31377,7 @@ var RemoteServiceManager = class {
     const observed = await this.probe();
     const fresh = !observed.nodeVersion;
     if (observed.nodeVersion) {
-      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash6("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.27.2'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
+      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash6("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.27.3'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
       if (checked && checked !== "null") return { ...JSON.parse(checked), fresh };
     }
     const nodeDir = root + "/node-v24.22.3", stage = root + "/versions/" + this.stage;
@@ -31297,7 +31412,7 @@ var RemoteServiceManager = class {
     const install = [
       "mkdir(stage);safe(home);mkdir(path.join(stage,'home'));const archive=path.join(stage,'runtime.tgz'),part=archive+'.part';if(crypto.createHash('sha256').update(fs.readFileSync(part)).digest('hex')!==hash)throw Error('ARCHIVE_HASH');fs.renameSync(part,archive);",
       "async function official(name,version){const res=await fetch('https://registry.npmjs.org/'+encodeURIComponent(name)+'/'+version,{signal:AbortSignal.timeout(30000),redirect:'error'});if(!res.ok)throw Error('REGISTRY_FAILED');const m=await res.json();if(m.name!==name||m.version!==version||!/^sha512-[A-Za-z0-9+/=]+$/.test(m.dist?.integrity??''))throw Error('REGISTRY_INTEGRITY');const url=new URL(m.dist.tarball);if(url.origin!=='https://registry.npmjs.org')throw Error('REGISTRY_ORIGIN');const tar=await fetch(url,{signal:AbortSignal.timeout(180000),redirect:'error'});if(!tar.ok)throw Error('DOWNLOAD_FAILED');const chunks=[];let count=0;for await(const b of tar.body){count+=b.length;if(count>128*1024*1024)throw Error('DOWNLOAD_LIMIT');chunks.push(Buffer.from(b));}const bytes=Buffer.concat(chunks);if('sha512-'+crypto.createHash('sha512').update(bytes).digest('base64')!==m.dist.integrity)throw Error('PACKAGE_HASH');const file=path.join(stage,name.replace(/[^a-z0-9]/gi,'_')+'.tgz');fs.writeFileSync(file,bytes,{mode:0o600});return {file,integrity:m.dist.integrity};}",
-      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.27.2')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
+      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.27.3')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
       `fs.writeFileSync(path.join(stage,'runtime.patch.yml'),${JSON.stringify("- id: " + (this.options.runtimePluginId ?? "creator-studio-runtime") + "\n  config:\n    runtimeOnly: true\n    studioRoot: " + JSON.stringify(root + "/data/studio") + "\n")},{mode:0o600});`,
       `fs.writeFileSync(path.join(stage,'supervisor.cjs'),${JSON.stringify(supervisor)},{mode:0o600});`,
       "json(path.join(stage,'prepared.json'),{root,nodeVersion:process.version.slice(1),dshVersion:dsh.version,runtimeVersion:runtime.version,runtimeHash:hash,supervisorHash:crypto.createHash('sha256').update(fs.readFileSync(path.join(stage,'supervisor.cjs'))).digest('hex'),changed:true,sqliteAvailable:true,sqliteVersion,dshIntegrity:d.integrity,pnpmIntegrity:p.integrity});console.log(JSON.stringify(read(path.join(stage,'prepared.json'))));})().catch(()=>{console.error('PREPARE_FAILED');process.exitCode=1;});"
@@ -31610,6 +31725,7 @@ var fail3 = (code) => {
   throw new RemoteClientError(code);
 };
 var id = (value) => typeof value === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(value) ? value : fail3("VALIDATION_ERROR");
+var modelId = (value) => typeof value === "string" && /^[A-Za-z0-9_.:@/-]{1,160}$/.test(value) ? value : fail3("VALIDATION_ERROR");
 function nativeQuestions(interaction) {
   if (interaction.event !== "user-questions/request") return null;
   const questions = interaction.request.questions;
@@ -32127,14 +32243,22 @@ var LocalRemoteController = class {
     this.check(epoch);
     return value;
   }
-  async syncModel(providerIdValue) {
+  async syncModel(providerIdValue, includeCredential = true) {
     await this.init();
     const providerId = id(providerIdValue);
     if (!this.options.readLocalModel) fail3("LOCAL_MODEL_SOURCE_UNAVAILABLE");
-    const local = await this.options.readLocalModel(providerId);
+    const local = await this.options.readLocalModel(providerId, { includeCredential });
     if (!local) throw Object.assign(new Error("\u672C\u673A\u6CA1\u6709\u53EF\u540C\u6B65\u7684\u6A21\u578B\u914D\u7F6E\u3002"), { code: "LOCAL_MODEL_SOURCE_UNAVAILABLE" });
     const epoch = this.generation;
-    const value = await this.require(true).modelSync({ providerId, provider: local.provider, ...local.credential ? { credential: local.credential } : {} });
+    const value = await this.require(true).modelSync({ providerId, provider: local.provider, ...includeCredential && local.credential ? { credential: local.credential } : {} });
+    this.check(epoch);
+    return value;
+  }
+  async setDefaultModel(providerValue, modelValue) {
+    await this.init();
+    const provider = id(providerValue), model = modelId(modelValue);
+    const epoch = this.generation;
+    const value = await this.require(true).modelDefault({ provider, model });
     this.check(epoch);
     return value;
   }
@@ -32400,7 +32524,7 @@ function createRemoteControlRoute(controller, connection) {
       }
       const url2 = new URL(req.url ?? "/", "http://localhost");
       const path9 = url2.pathname.startsWith(REMOTE_LOCAL_API) ? url2.pathname.slice(REMOTE_LOCAL_API.length) : url2.pathname;
-      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST" };
+      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST" };
       if (!methods[path9]) {
         json3(res, 404, { error: { code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8FDC\u7AEF\u63A5\u53E3\u3002" } });
         return;
@@ -32473,7 +32597,12 @@ function createRemoteControlRoute(controller, connection) {
           break;
         case "/model-sync":
           if (b.confirmed !== true) fail3("CONFIRMATION_REQUIRED");
-          result = await controller.syncModel(id(b.providerId));
+          if (b.includeCredential !== void 0 && typeof b.includeCredential !== "boolean") fail3("VALIDATION_ERROR");
+          result = await controller.syncModel(id(b.providerId), b.includeCredential !== false);
+          break;
+        case "/model-default":
+          if (b.confirmed !== true) fail3("CONFIRMATION_REQUIRED");
+          result = await controller.setDefaultModel(id(b.provider), modelId(b.model));
           break;
         case "/session/read":
           result = await controller.readSession(id(q.get("sessionId")), q.has("beforeSeq") ? Number(q.get("beforeSeq")) : void 0, q.has("maxMessages") ? Number(q.get("maxMessages")) : void 0);
@@ -33843,7 +33972,7 @@ function apply(ctx, rawConfig = {}) {
       loadLocalData: () => engine.snapshot(),
       credentials: remoteCtx.get?.("credentials"),
       loadLocalModels: () => listLocalModelSources({ settings: get("settings"), credentials: get("credentials"), llm }),
-      readLocalModel: (providerId) => readLocalModelProvider({ settings: get("settings"), credentials: get("credentials"), llm }, providerId)
+      readLocalModel: (providerId, options) => readLocalModelProvider({ settings: get("settings"), credentials: get("credentials"), llm }, providerId, options)
     });
     remoteCtx.effect(() => () => remote.close());
     remoteCtx.effect(() => remoteCtx.webServer.register(createRemoteControlRoute(remote, connection)));

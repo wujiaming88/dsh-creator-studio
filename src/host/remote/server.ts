@@ -16,6 +16,11 @@ export function createRemoteRuntimeHandler(coordinator:RemoteStudioCoordinator,c
     const admitted=await connection.admit(req);const rejection=(admitted as {rejection?:number}|undefined)?.rejection;if(rejection)return error('AUTH_REQUIRED','远端连接认证失败',rejection);if(!(options.isOwner ?? defaultOwner)(admitted))return error('FORBIDDEN','只有已认证远端 owner 可以访问创作运行时',403);
     const url=new URL(req.url || '/', 'http://runtime.local');
     const route=url.pathname.startsWith(REMOTE_RUNTIME_API+'/')?url.pathname.slice(REMOTE_RUNTIME_API.length):url.pathname;
+    if(route==='/model-config'){
+      if(req.method==='GET')return json(res,200,await coordinator.modelConfig());
+      if(req.method==='POST')return json(res,200,await coordinator.configureModel(await body(req,options.maxBodyBytes ?? MAX_BODY_BYTES)));
+      res.setHeader('Allow','GET, POST');return error('METHOD_NOT_ALLOWED','请求方法不支持',405);
+    }
     const expected=['/action','/deploy'].includes(route)?'POST':'GET';
     if(req.method!==expected){res.setHeader('Allow',expected);return error('METHOD_NOT_ALLOWED','请求方法不支持',405);}
     if(route==='/capabilities')return json(res,200,await coordinator.capabilities());
@@ -27,6 +32,6 @@ export function createRemoteRuntimeHandler(coordinator:RemoteStudioCoordinator,c
       const download=url.searchParams.get('download')==='1' || info.artifact.kind==='other';res.statusCode=200;res.setHeader('Content-Type',download?'application/octet-stream':info.artifact.kind==='image'?info.artifact.mediaType:'text/plain; charset=utf-8');res.setHeader('Content-Length',String(info.artifact.bytes));res.setHeader('Content-Disposition',artifactContentDisposition(download?'attachment':'inline',info.artifact.name));res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");res.setHeader('X-Creator-Studio-Revision',info.revision);const stream=createReadStream(info.absolutePath);stream.on('error',()=>res.destroy());stream.pipe(res);return;
     }
     return error('NOT_FOUND','远端接口不存在',404);
-  }catch(e){const f=remoteFailure(e),status=(e as any).status ?? (f.code==='NOT_FOUND'?404:/CONFLICT|INVALID_STATE|ABANDONED|FENCED/.test(f.code)?409:f.code==='FORBIDDEN'?403:f.code==='AUTH_REQUIRED'?401:500);json(res,status,{error:{code:f.code,message:status>=500?'远端运行时暂时不可用':f.message}});}};
+  }catch(e){const f=remoteFailure(e),status=(e as any).status ?? (f.code==='NOT_FOUND'?404:/CONFLICT|INVALID_STATE|ABANDONED|FENCED/.test(f.code)?409:f.code==='FORBIDDEN'?403:f.code==='AUTH_REQUIRED'?401:f.code==='MODEL_CONFIG_ERROR'||f.code==='MODEL_CONFIG_UNAVAILABLE'?400:500);json(res,status,{error:{code:f.code,message:status>=500?'远端运行时暂时不可用':f.message}});}};
 }
 export function createRemoteRuntimeRoute(coordinator:RemoteStudioCoordinator,connection:RemoteRuntimeAdmission,options:RemoteRuntimeHandlerOptions={}):StudioWebRoute {return {kind:'prefix',path:REMOTE_RUNTIME_API,auth:'required',handler:createRemoteRuntimeHandler(coordinator,connection,options)};}

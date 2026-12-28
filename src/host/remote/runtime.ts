@@ -14,8 +14,9 @@ import { prepareSkillFolder } from '../skill-folder';
 import { buildBotConversationSystemPrompt } from '../session-prompt';
 import { classifyArtifact, normalizeArtifactPath, resolveDeclaredArtifacts } from '../artifacts';
 import { RemoteRuntimeStore, digest, type RuntimeBinding, type RuntimeOperation, type RuntimeOutbox, type RuntimeFile, type RuntimeDeployment } from './runtime-store';
+import { applyRemoteModelConfig, describeRemoteModelConfig, remoteModelConfigured } from './model-config';
 
-export interface RemoteRuntimeServices { agents?: any; agentPresets?: any; agentDefaultModel?: any; sessionTitle?: any; attachments?: AttachmentBridge|null; llm?: LlmBridge|null; nativeLlm?:{resolveModelInfo(provider:string,model:string):Promise<{inputModalities?:readonly string[]}>}; sessionController?: any; connection?: any; }
+export interface RemoteRuntimeServices { agents?: any; agentPresets?: any; agentDefaultModel?: any; sessionTitle?: any; attachments?: AttachmentBridge|null; llm?: LlmBridge|null; nativeLlm?:{resolveModelInfo(provider:string,model:string):Promise<{inputModalities?:readonly string[]}>}; sessionController?: any; connection?: any; settings?: any; credentials?: any; }
 export interface RemoteRuntimeOptions { rootDir: string; services: RemoteRuntimeServices; onAgent?: (agent:any)=>void; hostHash?: string; dshVersion?: string; runtimeOnly?: boolean; }
 interface ActionContext { command: RemoteCommand; operation: RuntimeOperation; plans: Map<string,ConversationLaunchCall>; inputs: Array<{sessionId:string;text:string;attachments?:CreationAttachment[]}>; files: RuntimeFile[]; briefChecked?:boolean; }
 interface RuntimeStopCut { sessionId:string; creationId:string; epoch:number; beforeCount:number; openTurn:boolean; queueClearReturned:boolean; }
@@ -104,6 +105,16 @@ export class RemoteStudioCoordinator {
     }
     return {data,artifactRevisions,revisions:this.db().list('revision'),terminations:this.db().list('termination'),deployments:Object.fromEntries(Object.entries(this.db().list<RuntimeDeployment>('deployment')).map(([id,d])=>[id,d.info])),deploymentId:this.db().deploymentId};
   }
+  async modelConfig() {
+    await this.init();
+    return describeRemoteModelConfig({ settings:this.options.services.settings, credentials:this.options.services.credentials, llm:this.options.services.llm });
+  }
+  async configureModel(raw:unknown) {
+    return this.serial(async()=>{
+      await this.init();
+      return applyRemoteModelConfig({ settings:this.options.services.settings, credentials:this.options.services.credentials, llm:this.options.services.llm }, raw);
+    });
+  }
   async operation(id:string):Promise<RemoteReceipt> {
     await this.init(); const op=this.db().operation(id); if(!op) return fail('找不到操作回执','NOT_FOUND');
     if(['unknown','prepared'].includes(op.receipt.status) && this.settleTerminatedDelivery(op))return structuredClone(op.receipt);
@@ -188,6 +199,32 @@ export class RemoteStudioCoordinator {
     if(!selected?.provider || !selected?.model) return fail('请在远端配置 Bot 模型或 DSH 默认模型','MODEL_UNAVAILABLE');
     return {provider:selected.provider,model:selected.model,...(selected.reasoningEffort ? {reasoningEffort:selected.reasoningEffort}: {})};
   }
+  private routeForConversation(data:StudioData,conversation:any):{provider:string;model:string}|null {
+    if(!conversation) return null;
+    const binding=conversation.sessionId ? this.db().binding(conversation.sessionId):undefined;
+    if(binding?.spec?.provider && binding.spec.model) return {provider:binding.spec.provider,model:binding.spec.model};
+    const override=conversation.modelOverride;
+    if(override?.mode==='custom' && override.model?.provider && override.model?.model) return override.model;
+    if(override?.mode!=='default'){
+      const bot=data.roles.find(r=>r.id===conversation.botId);
+      if(bot?.model?.provider && bot?.model?.model) return bot.model;
+    }
+    const def=this.options.services.agentDefaultModel?.currentSelection?.();
+    return def?.provider && def?.model ? {provider:def.provider,model:def.model}:null;
+  }
+  /** Model availability is part of remote admission: never create a doomed session or lose input. */
+  private async assertModelAvailable(route:{provider:string;model:string}|null):Promise<void> {
+    if(!route) return;
+    const llm=this.options.services.llm;
+    if(!llm || typeof llm.catalog!=='function') return;
+    let catalog:any;
+    try{catalog=await llm.catalog();}catch{return;}
+    if(!catalog?.available) return;
+    const provider=(Array.isArray(catalog.providers) ? catalog.providers : []).find((item:any)=>item?.id===route.provider);
+    const inCatalog=Boolean(provider && (Array.isArray(provider.models) ? provider.models : []).some((model:any)=>model?.id===route.model));
+    const isDefault=catalog.default?.provider===route.provider && catalog.default?.model===route.model;
+    if(!inCatalog && !isDefault && !remoteModelConfigured(this.options.services.settings,route.provider,route.model)) fail(`远端没有配置模型服务「${route.provider}」，无法使用模型 ${route.model}。请在远端 DSH 配置该模型与凭据，或为本会话选择远端可用的模型。`,'MODEL_PROVIDER_UNAVAILABLE');
+  }
   private async ensureImageCapability(attachments:CreationAttachment[]|undefined,spec:ConversationLaunchCall):Promise<void> {
     if(!attachments?.some(a=>a.kind==='image'))return;
     const llm=this.options.services.nativeLlm;if(typeof llm?.resolveModelInfo!=='function')return fail('远端无法验证当前模型的图片输入能力','MODEL_CAPABILITY_UNAVAILABLE');
@@ -242,7 +279,7 @@ export class RemoteStudioCoordinator {
       const creation=data.creations.find(c=>c.id===command.creationId || c.conversationId===command.conversationId);
       const op:RuntimeOperation={command,hash,epoch:creation ? this.db().termination(creation.id).epoch : 0,receipt:{operationId:command.operationId,action:command.action,status:'prepared'}};
       this.db().saveOperation(op);
-      try{this.validateCommand(data,command);if(command.action==='conversation.chat' && command.conversationId){const conversation=data.conversations.find(c=>c.id===command.conversationId),binding=conversation?.sessionId ? this.db().binding(conversation.sessionId):undefined;if(binding){const tray=(await this.engine.snapshot(command.conversationId)).pendingAttachments,ids=command.payload.attachmentIds;await this.ensureImageCapability(Array.isArray(ids)?tray.filter(a=>ids.includes(a.id)):tray,binding.spec);}}}catch(error){op.receipt={...op.receipt,status:'rejected',error:remoteFailure(error)};this.db().saveOperation(op);return this.response(op.receipt,command.conversationId);}
+      try{this.validateCommand(data,command);if(command.action==='conversation.chat' || command.action==='creation.execute'){const creation=command.creationId ? data.creations.find(c=>c.id===command.creationId):undefined;const conversation=data.conversations.find(c=>c.id===(command.conversationId ?? creation?.conversationId));await this.assertModelAvailable(this.routeForConversation(data,conversation));}if(command.action==='conversation.chat' && command.conversationId){const conversation=data.conversations.find(c=>c.id===command.conversationId),binding=conversation?.sessionId ? this.db().binding(conversation.sessionId):undefined;if(binding){const tray=(await this.engine.snapshot(command.conversationId)).pendingAttachments,ids=command.payload.attachmentIds;await this.ensureImageCapability(Array.isArray(ids)?tray.filter(a=>ids.includes(a.id)):tray,binding.spec);}}}catch(error){op.receipt={...op.receipt,status:'rejected',error:remoteFailure(error)};this.db().saveOperation(op);return this.response(op.receipt,command.conversationId);}
       if(['creation.abandon','conversation.stop','session.cancel','session.queue.clear'].includes(command.action)){try{return await this.terminate(command,op,data);}catch(error){op.receipt={...op.receipt,status:'rejected',error:remoteFailure(error)};this.db().saveOperation(op);return this.response(op.receipt,command.conversationId);}}
       const ctx:ActionContext={command,operation:op,plans:new Map(),inputs:[],files:[]}; this.context=ctx;
       try{

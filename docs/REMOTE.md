@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.26.1）
+# 远端工作位置与配置（v0.27.2）
 
 ## 一个外壳、一个工作位置
 
@@ -37,7 +37,14 @@
 - **连接校验**：`connect` 使用 host 配置中的 `deploymentId`，缺失时回退到已缓存的部署身份；即使 host 配置缺少 `deploymentId`，也不能接受不同的远端部署身份。
 - **错误文案**：`NOT_PREPARED` 明确提示先「准备环境并连接」，`HOST_IDENTITY` 明确提示主机身份与已保存记录不一致，不再统一显示笼统的远端操作失败。
 
-模型与凭据属于远端 DSH，不自动复制本机密钥。实际模型和推理等级来自远端目录，preset 缺失或模型不可用会拒绝发送，不擅自改 Bot。远端 MemOS Viewer、Skill 作者 / A/B / 完整模板编辑不在首版范围；媒体工具仅在远端有对应模型和凭据时可用，未验证的媒体计费与外部取消能力不得称为已通过。
+模型与凭据属于远端 DSH，不自动复制本机密钥。实际模型和推理等级来自远端目录，preset 缺失或模型不可用会拒绝发送，不擅自改 Bot。v0.27.2 起，`conversation.chat` 与 `creation.execute` 在发送前用远端 `llm.catalog()` 校验有效路由；提供方或模型不在目录中时返回 `MODEL_PROVIDER_UNAVAILABLE`，不创建 session / creation，也不投递输入。远端会话消息由 follow 与 `readSession` 共同保证可见；`turn/end` 的模型错误会投影为会话提示（如 `NO_ADAPTER` 说明远端缺少该模型服务）。上次工作位置会保存在本机，重新进入时自动回到远端并打开最新对话；远端模型与凭据仍需在远端 DSH 配置，或在新对话发送前选择远端可用的模型。远端 MemOS Viewer、Skill 作者 / A/B / 完整模板编辑不在首版范围；媒体工具仅在远端有对应模型和凭据时可用，未验证的媒体计费与外部取消能力不得称为已通过。
+
+### 远端模型与凭据配置（v0.27.2）
+
+- 远端配置页的「远端模型」区读取远端 `llm-pi-ai` 设置与 `credentials.describe`，显示提供方、模型数与凭据是否配置，不显示密钥。
+- 点击「同步本机模型…」后，本地 Host 读取本机 DSH `llm-pi-ai` 设置中的所选提供方（仅同步允许的路由字段：`apiKeyEnv` / `displayName` / `api` / `baseURL` / `models` / `modelOverrides` / `compat` 等；不复制 `headers` 或 `apiKey` 字段），并通过本机 `credentials.resolve` 读取凭据；经已认证的远端隧道写入远端 `llm-pi-ai` settings 与 `credentials.set`。同步必须由用户在弹窗中显式点击，不自动复制，不返回或回显密钥。
+- 远端运行时新增 owner-only `/creator-studio/runtime/model-config`（GET 读取，POST 写入）。写入 settings 时带 revision 并在冲突时重试；settings 写入失败会回滚本次新写入的凭据。
+- 同步后远端模型目录刷新，`conversation.chat` / `creation.execute` 的发送前校验会放行已配置的模型；未配置的模型仍以 `MODEL_PROVIDER_UNAVAILABLE` 拒绝。
 
 ## 更新保证
 

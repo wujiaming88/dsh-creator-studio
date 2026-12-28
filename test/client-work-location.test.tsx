@@ -14,6 +14,7 @@ const ui = createClientPlugin(React);
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -23,7 +24,7 @@ const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'ext
 const hostC: RemoteHostConfig = { id: 'host-c', name: '无地址主机', mode: 'managed' };
 const capabilities: RemoteCapabilities = {
   protocol: 1,
-  version: '0.27.1',
+  version: '0.27.2',
   deploymentId: 'remote-deployment',
   hostHash: 'host-hash',
   nodeVersion: '24.1.0',
@@ -94,6 +95,9 @@ function setup(options: {
     artifactUrl: (id: string, path: string, revision?: string, download?: boolean) =>
       '/creator-studio/api/remote/artifact?' + new URLSearchParams({ creationId: id, path, revision: revision || '', download: download ? '1' : '0' }),
     artifactText: vi.fn(async () => '# 远端交付'),
+    modelSources: vi.fn(async () => []),
+    modelConfig: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
+    syncModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
   };
   return { local, api, snapshot, get view() { return view; }, get hosts() { return hosts; } };
 }
@@ -271,5 +275,22 @@ describe('work location picker', () => {
     const menu = await screen.findByRole('dialog', { name: '工作位置' });
     expect(within(menu).getByRole('button', { name: /^SSH/ }).getAttribute('aria-expanded')).toBe('true');
     expect(within(menu).getByText('还没有配置远端主机。连接使用本机 SSH 配置或手动添加主机。')).toBeTruthy();
+  });
+
+  it('restores the last remote work location and reconnects to the latest conversation', async () => {
+    window.localStorage.setItem('creator-studio.work-location', 'remote');
+    const f = setup({ hosts: [hostA], view: { host: hostA, phase: 'disconnected' } });
+    render(<ui.App __api={f.local} __remoteApi={f.api} />);
+    await waitFor(() => expect(f.api.connect).toHaveBeenCalled());
+    await waitFor(() => expect(locationTrigger().getAttribute('aria-label')).toBe('工作位置：SSH · 开发机'));
+    expect(await screen.findByRole('heading', { name: '之前的创作对话' })).toBeTruthy();
+  });
+
+  it('falls back to local when the stored remote host no longer exists', async () => {
+    window.localStorage.setItem('creator-studio.work-location', 'remote');
+    const f = setup({ hosts: [], view: { host: null, phase: 'unconfigured' } });
+    render(<ui.App __api={f.local} __remoteApi={f.api} />);
+    await waitFor(() => expect(locationTrigger().getAttribute('aria-label')).toBe('工作位置：此计算机'));
+    expect(window.localStorage.getItem('creator-studio.work-location')).toBe('local');
   });
 });

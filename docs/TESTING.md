@@ -1,4 +1,15 @@
-# 测试与验证（v0.27.1 · 已选 Bot 空态整理）
+# 测试与验证（v0.27.2 · 远端会话反馈与恢复）
+
+## v0.27.2 远端会话反馈与恢复（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1056 tests** 全部通过；statements **96.44%** / branches **90.62%** / functions **97.67%** / lines **98.50%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增覆盖**：`client-remote-create` 新增 2 项——follow 静默时通过 `readSession` 显示用户消息并把 `turn/end` 的 `NO_ADAPTER` 投影为中文模型配置说明；有 session 但没有消息时显示可重试提示而非空白。`client-work-location` 新增 2 项——保存的 remote 偏好会触发自动连接并打开最新远端对话；保存的主机已不存在时回退本地并更新偏好。`remote-runtime` 新增 1 项——远端模型目录缺少提供方时，`conversation.chat` 以 `MODEL_PROVIDER_UNAVAILABLE` 拒绝，`creates` / `inputs` 均为 0，session 与 creation 未创建。
+- **远端模型配置覆盖**：新增 `remote-model-config` 12 项，覆盖本机提供方列表不泄露凭据、凭据解析与 inline key 迁移、settings 写入与 CAS 冲突重试、失败回滚、异常输入/缺失服务、凭据查询失败与远端描述；`client-remote-config` 新增 4 项，覆盖模型服务列表、凭据状态、显式同步弹窗、空本机来源、无凭据提示、同步失败与读取重试；`remote-control` / `remote-runtime-server` 各新增模型配置路由与 owner-only HTTP 测试。
+- **实现范围**：`RemoteChatWindow` 增加 `sessionError`、按 cursor 合并 snapshot；远端页增加 `readSession` 历史回填；共享创作页增加空会话 info `Notice`；工厂用 `localStorage` 记住 local / remote 工作位置并自动恢复；远端运行时在 `conversation.chat` / `creation.execute` 前校验模型目录，`remoteFailure` 与 `safeFailure` 同步模型错误码。新增 `host/remote/model-config.ts`、远端 `/model-config`（owner-only）与本地 `/model-sources` / `/model-config` / `/model-sync`；远端配置页「远端模型」区可显式同步所选本机模型服务配置与凭据。未改数据模型、动作、工具或远端协议语义；版本提升到 `0.27.2`。
+- **诊断记录（用户真实远端）**：`devbox_sg` 远端会话 `creator-studio-a1a92732…` 的 `turn/end` 为 `NO_ADAPTER`（`no adapter registered for provider "ark"`）；远端 `model.catalog` 返回 `providers: []`、默认 `deepseek-official/deepseek-flash`，远端 DSH 未配置 Ark 模型提供方或模型凭据。会话、creation 与用户消息均存在（数据库 1 个对话 / 1 个创作；outbox admitted），并非消息未送达。远端 DSH 的模型与凭据仍需单独配置，本机不会自动复制密钥。
+- **真实桌面窗口验证与正式发布**：发布后记录。
+
+以下 v0.27.1 及更早记录保留当时事实与哈希，不作为 v0.27.2 的自动化结果。
 
 ## v0.27.1 已选 Bot 空态整理（2026-12-28）
 

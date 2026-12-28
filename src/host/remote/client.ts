@@ -112,7 +112,17 @@ export class RemoteDshClient {
     } catch(error) { if(error instanceof RemoteClientError && ['DISCONNECTED','TIMEOUT'].includes(error.code)) throw new RemoteClientError('UNKNOWN'); throw error; }
   }
   async operation(id:string):Promise<RemoteReceipt> { this.requireConnection(); const result=await this.json<RemoteReceipt>(`${REMOTE_RUNTIME_API}/operation?operationId=${encodeURIComponent(id)}`); if(result.error) result.error=this.safeFailure(result.error); return result; }
-  private safeFailure(value:{code:string}):ReturnType<typeof remoteFailure> {const allowed=['NOT_FOUND','INVALID_STATE','VALIDATION_ERROR','VERSION_MISMATCH','IDENTITY_MISMATCH','AUTH_REQUIRED','AUTH_FAILED','IO_ERROR','UNKNOWN_RESULT','OWNER_REQUIRED','REVISION_CONFLICT','OPERATION_CONFLICT','CONFLICT','FORBIDDEN','CORRUPT_STATE','REMOTE_ERROR'];return remoteFailure({code:allowed.includes(value.code)?value.code:'REMOTE_ERROR'});}
+  async modelConfig():Promise<any> { this.requireConnection(); return this.json(`${REMOTE_RUNTIME_API}/model-config`); }
+  async modelSync(request:unknown):Promise<any> {
+    this.requireConnection();
+    const epoch=this.epoch;
+    const text=JSON.stringify(request);
+    if(Buffer.byteLength(text)>(this.options.maxResponseBytes ?? 32*1024*1024))throw new RemoteClientError('LIMIT');
+    const response=await this.request(new URL(`${REMOTE_RUNTIME_API}/model-config`,this.base),{method:'POST',headers:{'Content-Type':'application/json'},body:text});
+    if(!response.ok){let value:any;try{value=await this.decode<any>(response,epoch);}catch{throw new RemoteClientError('REMOTE_ERROR');}const code=typeof value?.error?.code==='string' && value.error.code ? value.error.code : 'REMOTE_ERROR';throw new RemoteClientError(code);}
+    return this.decode(response,epoch);
+  }
+  private safeFailure(value:{code:string}):ReturnType<typeof remoteFailure> {const allowed=['NOT_FOUND','INVALID_STATE','VALIDATION_ERROR','VERSION_MISMATCH','IDENTITY_MISMATCH','AUTH_REQUIRED','AUTH_FAILED','IO_ERROR','UNKNOWN_RESULT','OWNER_REQUIRED','REVISION_CONFLICT','OPERATION_CONFLICT','CONFLICT','FORBIDDEN','CORRUPT_STATE','MODEL_PROVIDER_UNAVAILABLE','MODEL_UNAVAILABLE','MODEL_CAPABILITY_UNAVAILABLE','MODEL_IMAGE_UNAVAILABLE','MODEL_CONFIG_UNAVAILABLE','MODEL_CONFIG_ERROR','MODEL_CONFIG_CONFLICT','LOCAL_MODEL_SOURCE_UNAVAILABLE','MODEL_SYNC_UNAVAILABLE','CONFIRMATION_REQUIRED','REMOTE_ERROR'];return remoteFailure({code:allowed.includes(value.code)?value.code:'REMOTE_ERROR'});}
   async deploy(pkg:RemoteDeploymentPackage):Promise<RemoteDeploymentResult> {
     this.requireConnection(true);const deployment=await this.json<RemoteDeploymentInfo>(`${REMOTE_RUNTIME_API}/deploy`,pkg);
     if(!deployment || typeof deployment.deploymentId!=='string' || deployment.deploymentId!==this.identity?.deploymentId)throw new RemoteClientError('HOST_IDENTITY');

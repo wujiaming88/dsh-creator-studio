@@ -1,5 +1,5 @@
 import { REMOTE_LOCAL_API } from '../../shared/remote';
-import type { RemoteCommand, RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame } from '../../shared/remote';
+import type { RemoteCommand, RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame, LocalModelSource, RemoteModelConfigView } from '../../shared/remote';
 
 export type RemoteEvent = RemoteEventFrame;
 export interface RemoteApi {
@@ -23,6 +23,9 @@ export interface RemoteApi {
   answer(eventId: string, outcome: unknown, decisionId: string): Promise<unknown>;
   artifactUrl(creationId: string, path: string, revision?: string, download?: boolean): string;
   artifactText(url: string): Promise<string>;
+  modelSources(): Promise<LocalModelSource[]>;
+  modelConfig(): Promise<RemoteModelConfigView>;
+  syncModel(providerId: string): Promise<RemoteModelConfigView>;
 }
 export class RemoteApiError extends Error {
   constructor(message: string, public code = 'REMOTE_ERROR', public status = 0) { super(message); }
@@ -64,6 +67,9 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
     answer: (eventId, outcome, decisionId) => request('/answer', {eventId,outcome,decisionId}),
     artifactUrl: (creationId, path, revision, download) => `${REMOTE_LOCAL_API}/artifact?${new URLSearchParams({creationId,path,...(revision ? {revision} : {}),...(download ? {download:'1'} : {})})}`,
     artifactText: url => { if (!url.startsWith(REMOTE_LOCAL_API + '/artifact?')) throw new RemoteApiError('不能读取非远端交付地址'); return request(url.slice(REMOTE_LOCAL_API.length), undefined, true); },
+    modelSources: () => request('/model-sources'),
+    modelConfig: () => request('/model-config'),
+    syncModel: providerId => request('/model-sync', { providerId, confirmed: true }, false, 120000),
   };
 }
 export const defaultRemoteApi = createRemoteApi();

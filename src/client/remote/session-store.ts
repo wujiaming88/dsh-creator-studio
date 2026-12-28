@@ -1,6 +1,18 @@
 import { chatMessages } from '../chat-messages';
 import type { RemoteApi } from './api';
 import type { RemoteCommand, RemoteReceipt, RemoteRuntimeSnapshot } from '../../shared/remote';
+function sessionErrorText(failure: any): string {
+  const code = typeof failure?.code === 'string' ? failure.code : '';
+  const message = typeof failure?.message === 'string' ? failure.message : '';
+  if (code === 'NO_ADAPTER' || /no adapter registered for provider/i.test(message)) {
+    const provider = message.match(/provider\s+["\']?([^"\'\s]+)["\']?/i)?.[1] || '';
+    return `远端 DSH 没有配置模型服务${provider ? `「${provider}」` : ''}，无法调用该模型。请先在远端 DSH 配置模型与凭据；或新建对话，并在发送前选择远端可用的模型。`;
+  }
+  if (code === 'AUTH_MISSING' || code === 'AUTH_FAILED' || /api key|credential|unauthorized|authentication/i.test(message)) {
+    return `远端模型服务鉴权失败，请检查远端 DSH 的模型凭据。${message ? `（${message}）` : ''}`;
+  }
+  return `远端模型调用失败：${message || '请稍后重试。'}`;
+}
 export interface RemoteDraft { text: string; attachments: string[]; operation?: RemoteCommand; receipt?: RemoteReceipt; busy: boolean; error: string; admitted?: boolean; uploading?: boolean; terminated?: boolean; }
 export function isRemoteTerminationAction(action: string) { return ['session.cancel','session.queue.clear','creation.abandon'].includes(action); }
 export function remoteOperationMemoryKey(action: string, conversationId: string) { return isRemoteTerminationAction(action) ? `@termination:${conversationId}:${action}` : conversationId; }
@@ -71,7 +83,17 @@ export class RemoteSessionStore {
 export class RemoteChatWindow {
   records: any[] = []; running: boolean | null = null; hasMore = false; error = '';
   apply(frame: any) {
-    if (frame.type === 'snapshot') { this.error = ''; this.records = Array.isArray(frame.records) ? frame.records.slice(-500).map((record: any) => record.type === 'event' ? record : {type:'event',event:record}) : []; this.hasMore = !!frame.hasMore || (Array.isArray(frame.records) && frame.records.length > 500); const running = frame.running ?? frame.state?.running; if (typeof running === 'boolean') this.running = running; }
+    if (frame.type === 'snapshot') {
+      this.error = '';
+      const incoming = Array.isArray(frame.records) ? frame.records.slice(-500).map((record: any) => record.type === 'event' ? record : {type:'event',event:record}) : [];
+      const maxExisting = this.records.reduce((max, record) => Math.max(max, record.event?.seq ?? -1), -1);
+      const cursor = typeof frame.cursor === 'number' ? frame.cursor : undefined;
+      if (cursor !== undefined && cursor < maxExisting) this.merge(incoming);
+      else this.records = incoming;
+      this.hasMore = !!frame.hasMore || (Array.isArray(frame.records) && frame.records.length > 500);
+      const running = frame.running ?? frame.state?.running;
+      if (typeof running === 'boolean') this.running = running;
+    }
     else if (frame.type === 'event') this.merge([frame.event ? frame : {type:'event',event:frame}]);
     else if (frame.type === 'state' || frame.type === 'session') { if (typeof frame.running === 'boolean') this.running = frame.running; }
   }
@@ -84,5 +106,24 @@ export class RemoteChatWindow {
     this.hasMore = hasMore;
   }
   get messages() { return chatMessages(this.records); }
+  get sessionError(): string {
+    let lastError: { seq: number; message: string } | null = null;
+    let lastTurnStart = -1;
+    for (const record of this.records) {
+      const event = record.event;
+      if (!event || typeof event.seq !== 'number') continue;
+      if (event.type === 'turn/start') lastTurnStart = event.seq;
+      else if (event.type === 'turn/end') {
+        const reason = event.data?.reason;
+        if (reason?.kind === 'error' || reason?.error || reason?.failure) {
+          lastError = { seq: event.seq, message: sessionErrorText(reason?.error || reason?.failure || {}) };
+        } else {
+          lastError = null;
+        }
+      }
+    }
+    if (lastError && lastTurnStart > lastError.seq) return '';
+    return lastError?.message || '';
+  }
   get before() { return this.records[0]?.event?.seq; }
 }

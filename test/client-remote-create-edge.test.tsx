@@ -71,6 +71,9 @@ function fixture(options: { view?: any; store?: RemoteSessionStore | null } = {}
     answer: vi.fn(async () => ({})),
     artifactUrl: vi.fn((id: string, path: string, revision?: string, download?: boolean) => '/creator-studio/api/remote/artifact?' + new URLSearchParams({ creationId: id, path, revision: revision || '', download: download ? '1' : '0' })),
     artifactText: vi.fn(async () => '# 远端交付'),
+    modelSources: vi.fn(async () => []),
+    modelConfig: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
+    syncModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
   };
   const store = options.store === undefined ? new RemoteSessionStore(api) : options.store;
   const notify = vi.fn();
@@ -255,6 +258,7 @@ describe('remote creation adapter edge coverage', () => {
     await screen.findByLabelText('给 Bot 发消息');
     await waitFor(() => expect(f.api.follow).toHaveBeenCalled());
     f.frame({ type: 'snapshot', records: [], hasMore: true, running: false });
+    (f.api.readSession as any).mockClear();
     let resolveRead: any;
     (f.api.readSession as any).mockImplementationOnce(() => new Promise(r => { resolveRead = r; }));
     fireEvent.click(screen.getByRole('button', { name: '加载更早消息' }));

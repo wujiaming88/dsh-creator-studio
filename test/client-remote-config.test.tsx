@@ -21,7 +21,7 @@ const { RemoteConfigPage } = createRemoteConfigPage(React, createCore(React));
 const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'managed', sshAlias: 'devbox', sshHost: '10.0.0.2', sshUser: 'dev', sshPort: 2222 };
 const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'external', url: 'https://trusted.example' };
 const capabilities: RemoteCapabilities = {
-  protocol: 1, version: '0.27.1', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
+  protocol: 1, version: '0.27.2', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
   nodeVersion: '24.1.0', dshVersion: '0.4.0', bootId: 'boot-1', runtimeOnly: true, activeWork: false,
 };
 
@@ -45,6 +45,8 @@ interface FixtureOptions {
   sshConfig?: RemoteSshConfigView;
   snapshot?: RemoteRuntimeSnapshot;
   sources?: Array<{ id: string; name: string; revision: number }>;
+  modelConfig?: any;
+  modelSources?: any[];
 }
 
 function fixture(options: FixtureOptions = {}) {
@@ -53,6 +55,8 @@ function fixture(options: FixtureOptions = {}) {
   const sshConfig: RemoteSshConfigView = options.sshConfig ?? { hosts: [] };
   let snapshot: RemoteRuntimeSnapshot = options.snapshot ?? makeSnapshot();
   const sources = options.sources ?? [{ id: 'source-1', name: '本机模板', revision: 2 }];
+  const modelSources = options.modelSources ?? [];
+  let modelConfig = options.modelConfig ?? { available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null, message: '远端还没有配置模型服务。' };
   const calls: string[] = [];
   const api = {
     status: vi.fn(async () => structuredClone(view)),
@@ -119,6 +123,19 @@ function fixture(options: FixtureOptions = {}) {
     answer: vi.fn(async () => ({})),
     artifactUrl: vi.fn(() => ''),
     artifactText: vi.fn(async () => ''),
+    modelSources: vi.fn(async () => structuredClone(modelSources)),
+    modelConfig: vi.fn(async () => structuredClone(modelConfig)),
+    syncModel: vi.fn(async (providerId: string) => {
+      const source = modelSources.find((item: any) => item.id === providerId);
+      if (source) {
+        const providers = [...modelConfig.providers.filter((item: any) => item.id !== providerId), {
+          id: source.id, displayName: source.displayName, api: source.api, baseURL: source.baseURL, models: source.models,
+          apiKeyEnv: source.apiKeyEnv, credentialConfigured: source.credentialConfigured, configured: true,
+        }];
+        modelConfig = { available: true, providers, catalog: modelConfig.catalog, default: modelConfig.default };
+      }
+      return structuredClone(modelConfig);
+    }),
   };
   return {
     api: api as unknown as RemoteApi,
@@ -767,5 +784,68 @@ describe('remote config page · remote Bot copies', () => {
     await waitFor(() => expect((f.api.snapshot as any).mock.calls.length).toBeGreaterThanOrEqual(2));
     expect(screen.queryByText(/部署已提交，但远端视图暂不可用/)).toBeNull();
     expect((screen.getByRole('button', { name: '从本机模板部署' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('shows remote model providers and syncs a local provider through an explicit modal', async () => {
+    const modelConfig = {
+      available: true,
+      providers: [{ id: 'ark', displayName: 'ark', models: [{ id: 'm' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: false, configured: true }],
+      catalog: { available: true, providers: [], default: { provider: 'deepseek-official', model: 'deepseek-flash' }, failures: [] },
+      default: { provider: 'deepseek-official', model: 'deepseek-flash' },
+    };
+    const f = fixture({
+      view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA), modelConfig,
+      modelSources: [{ id: 'ark', displayName: 'ark', models: [{ id: 'm' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true }],
+    });
+    renderPage(f);
+    expect(await screen.findByText('远端模型')).toBeTruthy();
+    expect(await screen.findByText('ark')).toBeTruthy();
+    expect(screen.getByText('凭据未配置')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '同步本机模型…' }));
+    const dialog = await screen.findByRole('dialog', { name: '同步本机模型到远端' });
+    expect(await within(dialog).findByRole('option', { name: /ark · 1 个模型/ })).toBeTruthy();
+    expect(within(dialog).getByText(/将把本机模型服务「ark」的配置与凭据同步到远端 DSH/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '同步到远端' }));
+    await waitFor(() => expect(f.api.syncModel).toHaveBeenCalledWith('ark'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('模型配置已同步到远端。')).toBeTruthy();
+    expect(await screen.findByText('凭据已配置')).toBeTruthy();
+  });
+
+  it('retries model config reads and explains when no local model service can be synced', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    (f.api.modelConfig as any).mockRejectedValueOnce(new Error('远端模型目录失败'));
+    renderPage(f);
+    expect(await screen.findByText('远端模型目录失败')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '重试读取模型' }));
+    await waitFor(() => expect((f.api.modelConfig as any).mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(await screen.findByText('远端还没有配置模型服务。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '同步本机模型…' }));
+    const dialog = await screen.findByRole('dialog', { name: '同步本机模型到远端' });
+    expect(await within(dialog).findByText('本机没有可同步的模型服务')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('warns when a local model service has no credential and surfaces sync failures', async () => {
+    const f = fixture({
+      view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA),
+      modelSources: [{ id: 'ark', displayName: 'ark', models: [{ id: 'm1' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: false }],
+    });
+    (f.api.syncModel as any).mockRejectedValueOnce(new Error('同步被拒绝'));
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('button', { name: '同步本机模型…' }));
+    const dialog = await screen.findByRole('dialog', { name: '同步本机模型到远端' });
+    expect(await within(dialog).findByText(/没有可用凭据；只会同步模型配置/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '同步到远端' }));
+    expect(await within(dialog).findByText('同步被拒绝')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: '同步本机模型到远端' })).toBeTruthy();
+  });
+
+  it('shows a connection hint for the remote model section before the host is ready', async () => {
+    const f = fixture();
+    renderPage(f);
+    expect(await screen.findByText('连接远端后可查看和同步模型配置；无需登录远端。')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '刷新模型' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

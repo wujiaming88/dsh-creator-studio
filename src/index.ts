@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { RemoteStudioCoordinator } from './host/remote/runtime';
 import { createRemoteRuntimeRoute } from './host/remote/server';
 import { LocalRemoteController, createRemoteControlRoute } from './host/remote/control';
+import { listLocalModelSources, readLocalModelProvider } from './host/remote/model-config';
 import { createStudioRoute } from './host/server';
 import { createDshLlmBridge } from './host/llm';
 import { createDshAgentSessionBridge } from './host/agent-session';
@@ -129,7 +130,7 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
       registrations.set(agent, definitions.map(tool => tools.register(tool)));
     };
     coordinator = new RemoteStudioCoordinator({ rootDir, hostHash, dshVersion, runtimeOnly: true, onAgent: attach,
-      services: { agents, agentPresets, agentDefaultModel, sessionTitle, attachments, llm, nativeLlm: get('llm'), sessionController: get('sessionController'), connection } });
+      services: { agents, agentPresets, agentDefaultModel, sessionTitle, attachments, llm, nativeLlm: get('llm'), sessionController: get('sessionController'), connection, settings: get('settings'), credentials: get('credentials') } });
     const base = createCreatorStudioTools(coordinator.engine, { credentials: get('credentials'), llm, workingDirectory: get('workingDirectory') });
     definitions = base.map((definition, index) => ({ ...definition, execute: async (args: unknown, exec: any) => {
       const id = String(exec?.agent?.session?.id ?? exec?.agent?.session?.header?.id ?? exec?.agent?.id ?? '');
@@ -208,7 +209,9 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
       ? path.resolve(config.remoteStateRoot.trim())
       : path.join(process.env.DSH_PROFILE_DIR || path.join(os.homedir(), '.dsh'), 'data', 'creator-studio-remote-control');
     const remote = new LocalRemoteController({ stateDir, runtimeArchive: fileURLToPath(new URL('./remote-runtime.tgz', import.meta.url)),
-      loadLocalData: () => engine.snapshot(), credentials: remoteCtx.get?.('credentials') });
+      loadLocalData: () => engine.snapshot(), credentials: remoteCtx.get?.('credentials'),
+      loadLocalModels: () => listLocalModelSources({ settings: get('settings'), credentials: get('credentials'), llm }),
+      readLocalModel: providerId => readLocalModelProvider({ settings: get('settings'), credentials: get('credentials'), llm }, providerId) });
     remoteCtx.effect(() => () => remote.close());
     remoteCtx.effect(() => remoteCtx.webServer.register(createRemoteControlRoute(remote, connection)));
   };

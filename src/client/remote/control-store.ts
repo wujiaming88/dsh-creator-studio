@@ -6,6 +6,8 @@ import type {
   RemoteRuntimeSnapshot,
   RemoteSshConfigView,
   RemoteView,
+  LocalModelSource,
+  RemoteModelConfigView,
 } from '../../shared/remote';
 
 /** Safe default before the first status read: it never implies a connected host. */
@@ -155,4 +157,8 @@ export class RemoteControlStore {
   snapshot(conversationId?: string): Promise<RemoteRuntimeSnapshot> {
     return this.api.snapshot(conversationId);
   }
+
+  modelSources(): Promise<LocalModelSource[]> { return this.api.modelSources(); }
+  modelConfig(): Promise<RemoteModelConfigView> { return this.api.modelConfig(); }
+  syncModel(providerId: string): Promise<RemoteModelConfigView> { return this.api.syncModel(providerId); }
 }

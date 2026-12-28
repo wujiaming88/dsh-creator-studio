@@ -63,6 +63,9 @@ function fixture() {
     answer: vi.fn(async () => ({})),
     artifactUrl: vi.fn((id: string, path: string, revision?: string, download?: boolean) => '/creator-studio/api/remote/artifact?' + new URLSearchParams({ creationId: id, path, revision: revision || '', download: download ? '1' : '0' })),
     artifactText: vi.fn(async () => '# 远端交付'),
+    modelSources: vi.fn(async () => []),
+    modelConfig: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
+    syncModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
   };
   const store = new RemoteSessionStore(api);
   const notify = vi.fn();
@@ -613,6 +616,29 @@ describe('remote creation reuses the shared workspace', () => {
     expect(await screen.findByText('流失败')).toBeTruthy();
     f.frame({ type: 'snapshot', records: [], running: false });
     await waitFor(() => expect(screen.queryByText('流失败')).toBeNull());
+  });
+
+  it('loads remote history through readSession and projects a failed turn', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    (f.api.readSession as any).mockResolvedValueOnce({
+      records: [
+        { type: 'event', event: { type: 'user/message', seq: 1, data: { source: { kind: 'user' }, content: [{ type: 'text', text: '远端用户消息' }] } } },
+        { type: 'event', event: { type: 'turn/end', seq: 2, data: { reason: { kind: 'error', error: { code: 'NO_ADAPTER', message: 'no adapter registered for provider "ark"' } } } } },
+      ],
+      hasMore: false,
+    });
+    await page(f);
+    expect(await screen.findByText('远端用户消息')).toBeTruthy();
+    expect(await screen.findByText(/远端 DSH 没有配置模型服务「ark」/)).toBeTruthy();
+  });
+
+  it('shows an empty-session notice instead of a blank page', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    await page(f);
+    expect(await screen.findByText('这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '重新读取' })).toBeTruthy();
   });
 
   it('stops follow observation and ignores late frames when hidden', async () => {

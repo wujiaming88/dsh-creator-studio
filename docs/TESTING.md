@@ -9,6 +9,7 @@
   - 既有 `client-remote-create.test.tsx` 保留「确认历史为空后才显示空会话提示」的用例；`RemoteChatWindow` 在 follow snapshot / `readSession` 后置 `historyLoaded=true`。
 - **真实远端只读核对（2026-12-28）**：使用临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4）：某条有历史的会话返回 463 条记录；并发读取时 `sessionState` **472.7ms**、`readSession` **982.8ms**，历史晚约 0.5s 返回；新建 `RemoteChatWindow` 初始 `historyLoaded=false` / 0 条记录，合并历史后 463 条，`RemoteSessionStore.chatWindow()` 再次取到同一窗口。未发送业务动作，未重启 / 升级远端；远端 `service.json` PID 117841 未变。
 - **版本**：插件 `0.27.11`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **官方包与安装（2026-12-28）**：PR [#103](https://github.com/wujiaming88/dsh-creator-studio/pull/103) 合入 main 的合并提交 `33ad6c8a3dbdf004e4acf023de7f9914c25a40c0`（CI `verify` 通过），annotated tag `v0.27.11`；`pnpm release:pack v0.27.11` 生成官方 tarball `.releases/v0.27.11/wujiaming88-dsh-creator-studio-0.27.11.tgz`，SHA-256 `514098778bb4d53d857edf05e7109b862ad75b63dba5191281eee973152db401`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.11`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `6aec2b18…` / `12e340d8…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`。
 - **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读验证了会话历史读取耗时与窗口缓存，未在真实桌面窗口测量切换页面耗时；聊天窗口只缓存在当前插件会话内存，整页刷新或 Host 重启后仍需重新读取历史（读取期间显示加载状态）。
 
 以下 v0.27.10 及更早记录保留当时事实与哈希，不作为 v0.27.11 的自动化结果。

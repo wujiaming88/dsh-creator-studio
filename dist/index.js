@@ -19736,7 +19736,7 @@ function date4(params) {
 
 // src/shared/remote.ts
 var REMOTE_PROTOCOL_VERSION = 1;
-var REMOTE_RUNTIME_VERSION = "0.26.0";
+var REMOTE_RUNTIME_VERSION = "0.26.1";
 var REMOTE_LOCAL_API = "/creator-studio/api/remote";
 var REMOTE_RUNTIME_API = "/creator-studio/runtime";
 var safeId = external_exports.string().min(1).max(160).regex(/^[A-Za-z0-9_.:-]+$/);
@@ -19771,6 +19771,8 @@ function remoteFailure(error63, fallback = "REMOTE_ERROR") {
   const messages = {
     NOT_FOUND: "\u627E\u4E0D\u5230\u8FDC\u7AEF\u8BB0\u5F55\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002",
     INVALID_STATE: "\u5F53\u524D\u8FDC\u7AEF\u72B6\u6001\u4E0D\u652F\u6301\u6B64\u64CD\u4F5C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002",
+    NOT_PREPARED: "\u8FDC\u7AEF\u73AF\u5883\u5C1A\u672A\u51C6\u5907\uFF0C\u8BF7\u5148\u70B9\u51FB\u300C\u51C6\u5907\u73AF\u5883\u5E76\u8FDE\u63A5\u300D\u3002",
+    HOST_IDENTITY: "\u8FDC\u7AEF\u4E3B\u673A\u8EAB\u4EFD\u4E0E\u5DF2\u4FDD\u5B58\u8BB0\u5F55\u4E0D\u4E00\u81F4\uFF0C\u5DF2\u505C\u6B62\u8FDE\u63A5\u3002",
     VALIDATION_ERROR: "\u8FDC\u7AEF\u64CD\u4F5C\u53C2\u6570\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u8F93\u5165\u3002",
     VERSION_MISMATCH: "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0D\u5339\u914D\uFF0C\u8BF7\u66F4\u65B0\u540E\u518D\u521B\u5EFA\u4EFB\u52A1\u3002",
     IDENTITY_MISMATCH: "\u8FDC\u7AEF\u90E8\u7F72\u8EAB\u4EFD\u53D1\u751F\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u8BBF\u95EE\u539F\u4F1A\u8BDD\u3002",
@@ -30559,6 +30561,14 @@ var RemoteConfigStore = class {
       data.records[key].disconnectedAt = (/* @__PURE__ */ new Date()).toISOString();
     });
   }
+  clearDeploymentIdentity(id2) {
+    return this.change((data) => {
+      const key = id2 ?? data.host?.id;
+      if (!key || !Object.hasOwn(data.records, key)) return;
+      delete data.records[key].host.deploymentId;
+      if (data.host?.id === key) delete data.host.deploymentId;
+    });
+  }
   remove(id2) {
     return this.change((data) => {
       const key = id2 ?? data.host?.id;
@@ -30825,7 +30835,7 @@ var profileHelpers = [
   "function sqliteSmoke(anchor){const req=require('node:module').createRequire(anchor),Database=req('better-sqlite3');const db=new Database(':memory:');try{if(db.prepare('SELECT 1 AS value').get().value!==1)throw Error('SQLITE_SMOKE');return req('better-sqlite3/package.json').version;}finally{db.close();}}",
   "function activateProfile(){mkdir(home);mkdir(path.join(home,'profiles'));mkdir(path.join(root,'data','studio'));const profile=safe(path.join(home,'profiles','web')),source=safe(path.join(stage,'home','profiles','web')),archive=safe(path.join(stage,'runtime.tgz')),name='@wujiaming88/dsh-creator-studio-runtime';",
   "if(!fs.existsSync(profile)){fs.cpSync(source,profile,{recursive:true});}else{const manifest=read(path.join(profile,'package.json'));if(!manifest)throw Error('PROFILE_CORRUPT');const spec=manifest.dependencies?.[name];let same=false;if(typeof spec==='string'&&spec.startsWith('file:')){const target=path.resolve(profile,spec.slice(5));try{same=fs.realpathSync(target)===fs.realpathSync(archive);}catch{}}if(!same)run(node,[cli,'plugin','--profile','web','add','file:'+archive],env);}",
-  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.26.0')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
+  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.26.1')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
 ].join("\n");
 var prelude = [
   "const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto');",
@@ -30847,7 +30857,7 @@ var supervisor = [
   "if(!/^[a-f0-9-]{36}$/.test(startupAttemptId))throw Error('INVALID_STARTUP_ATTEMPT');process.umask(0o077);let buffer='',ready=false,stopping=false;",
   "const child=cp.spawn(node,[path.join(stage,'node_modules','@deepseek-ai','dsh','lib','bin.js'),'--profile','web','--patch',path.join(stage,'runtime.patch.yml'),'--host','127.0.0.1','--no-open','--port','0'],{env:{...process.env,DSH_HOME:path.join(root,'data','home'),PATH:path.dirname(node)+':'+path.join(stage,'node_modules','.bin')+':'+process.env.PATH},stdio:['ignore','pipe','pipe']});",
   "fs.writeFileSync(path.join(root,'pending-service.json'),JSON.stringify({root,stage:stageName,supervisorPid:process.pid,pid:child.pid,startupAttemptId,startedAt}),{mode:0o600});const timeout=setTimeout(stop,45000);",
-  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.26.0'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
+  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.26.1'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
   "child.stdout.on('data',observe);child.stderr.on('data',observe);function stop(){if(stopping)return;stopping=true;child.kill('SIGTERM');setTimeout(()=>child.kill('SIGKILL'),10000).unref();}process.on('SIGTERM',stop);process.on('SIGINT',stop);",
   "child.on('error',()=>{fs.writeFileSync(path.join(stage,'failed.json'),JSON.stringify({code:'SPAWN_FAILED',at:Date.now()}),{mode:0o600});process.exitCode=1;});child.on('exit',code=>{clearTimeout(timeout);const exit={code,ready,at:Date.now(),startupAttemptId,supervisorPid:process.pid,startedAt};fs.mkdirSync(path.join(stage,'exits'),{recursive:true,mode:0o700});fs.writeFileSync(path.join(stage,'exits',startupAttemptId+'.json'),JSON.stringify(exit),{mode:0o600,flag:'wx'});fs.writeFileSync(path.join(stage,'exit.json'),JSON.stringify(exit),{mode:0o600});process.exit(code===0?0:1);});"
 ].join("\n");
@@ -30859,7 +30869,7 @@ var RemoteServiceManager = class {
     if (!/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.id) || !/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.deploymentId ?? options.host.id)) throw new RemoteServiceError("INVALID_HOST", "\u8FDC\u7AEF\u8EAB\u4EFD\u65E0\u6548");
     if (options.host.root && (!options.host.root.startsWith("/") || options.host.root.split("/").includes("..") || /[\0\r\n]/.test(options.host.root))) throw new RemoteServiceError("UNSAFE_PATH", "\u6839\u8DEF\u5F84\u5FC5\u987B\u4E3A\u7528\u6237\u76EE\u5F55\u5185\u7EDD\u5BF9\u8DEF\u5F84");
     if (!/^[A-Za-z0-9_.:-]+$/.test(options.runtimePluginId ?? "creator-studio-runtime")) throw new RemoteServiceError("INVALID_HOST", "\u8FD0\u884C\u63D2\u4EF6\u6807\u8BC6\u65E0\u6548");
-    this.stage = `v0.26.0-${options.archiveHash.slice(0, 16)}`;
+    this.stage = `v0.26.1-${options.archiveHash.slice(0, 16)}`;
     this.ssh = options.ssh ?? createSshConnector({ ...options.host.sshAlias === void 0 ? {} : { sshAlias: options.host.sshAlias }, ...options.host.sshHost === void 0 ? {} : { sshHost: options.host.sshHost }, ...options.host.sshUser === void 0 ? {} : { sshUser: options.host.sshUser }, ...options.host.sshPort === void 0 ? {} : { sshPort: options.host.sshPort }, ...options.host.sshIdentityFile === void 0 ? {} : { sshIdentityFile: options.host.sshIdentityFile } });
   }
   options;
@@ -30913,9 +30923,10 @@ var RemoteServiceManager = class {
     for await (const chunk of createReadStream4(this.options.runtimeArchive)) digest3.update(chunk);
     if (digest3.digest("hex") !== this.options.archiveHash) throw new RemoteServiceError("ARCHIVE_HASH", "\u672C\u5730\u8FD0\u884C\u5305\u6458\u8981\u4E0D\u7B26");
     const observed = await this.probe();
+    const fresh = !observed.nodeVersion;
     if (observed.nodeVersion) {
-      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash5("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.26.0'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
-      if (checked && checked !== "null") return JSON.parse(checked);
+      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash5("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.26.1'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
+      if (checked && checked !== "null") return { ...JSON.parse(checked), fresh };
     }
     const nodeDir = root + "/node-v24.22.3", stage = root + "/versions/" + this.stage;
     const boot = [
@@ -30949,12 +30960,12 @@ var RemoteServiceManager = class {
     const install = [
       "mkdir(stage);safe(home);mkdir(path.join(stage,'home'));const archive=path.join(stage,'runtime.tgz'),part=archive+'.part';if(crypto.createHash('sha256').update(fs.readFileSync(part)).digest('hex')!==hash)throw Error('ARCHIVE_HASH');fs.renameSync(part,archive);",
       "async function official(name,version){const res=await fetch('https://registry.npmjs.org/'+encodeURIComponent(name)+'/'+version,{signal:AbortSignal.timeout(30000),redirect:'error'});if(!res.ok)throw Error('REGISTRY_FAILED');const m=await res.json();if(m.name!==name||m.version!==version||!/^sha512-[A-Za-z0-9+/=]+$/.test(m.dist?.integrity??''))throw Error('REGISTRY_INTEGRITY');const url=new URL(m.dist.tarball);if(url.origin!=='https://registry.npmjs.org')throw Error('REGISTRY_ORIGIN');const tar=await fetch(url,{signal:AbortSignal.timeout(180000),redirect:'error'});if(!tar.ok)throw Error('DOWNLOAD_FAILED');const chunks=[];let count=0;for await(const b of tar.body){count+=b.length;if(count>128*1024*1024)throw Error('DOWNLOAD_LIMIT');chunks.push(Buffer.from(b));}const bytes=Buffer.concat(chunks);if('sha512-'+crypto.createHash('sha512').update(bytes).digest('base64')!==m.dist.integrity)throw Error('PACKAGE_HASH');const file=path.join(stage,name.replace(/[^a-z0-9]/gi,'_')+'.tgz');fs.writeFileSync(file,bytes,{mode:0o600});return {file,integrity:m.dist.integrity};}",
-      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.26.0')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
+      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.26.1')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
       `fs.writeFileSync(path.join(stage,'runtime.patch.yml'),${JSON.stringify("- id: " + (this.options.runtimePluginId ?? "creator-studio-runtime") + "\n  config:\n    runtimeOnly: true\n    studioRoot: " + JSON.stringify(root + "/data/studio") + "\n")},{mode:0o600});`,
       `fs.writeFileSync(path.join(stage,'supervisor.cjs'),${JSON.stringify(supervisor)},{mode:0o600});`,
       "json(path.join(stage,'prepared.json'),{root,nodeVersion:process.version.slice(1),dshVersion:dsh.version,runtimeVersion:runtime.version,runtimeHash:hash,supervisorHash:crypto.createHash('sha256').update(fs.readFileSync(path.join(stage,'supervisor.cjs'))).digest('hex'),changed:true,sqliteAvailable:true,sqliteVersion,dshIntegrity:d.integrity,pnpmIntegrity:p.integrity});console.log(JSON.stringify(read(path.join(stage,'prepared.json'))));})().catch(()=>{console.error('PREPARE_FAILED');process.exitCode=1;});"
     ].join("\n");
-    return JSON.parse(await this.program(install, 9e5));
+    return { ...JSON.parse(await this.program(install, 9e5)), fresh };
   }
   async serviceInfo() {
     if (!(await this.probe()).nodeVersion) return null;
@@ -31532,6 +31543,8 @@ var LocalRemoteController = class {
       if (!host) fail3("INVALID_CONFIG");
       await this.cleanup();
       const epoch = this.generation;
+      const identity = this.identities[host.id];
+      const expectedDeployment = host.deploymentId ?? identity?.deploymentId;
       this.view = { host, phase: "connecting", runtime: this.view.runtime };
       let client;
       try {
@@ -31563,14 +31576,14 @@ var LocalRemoteController = class {
             return hit.value;
           };
         }
-        client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: url2, token, expectedDeploymentId: host.deploymentId, expectedHostHash: this.identities[host.id]?.hostHash });
+        client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: url2, token, expectedDeploymentId: expectedDeployment, expectedHostHash: identity?.hostHash });
         this.client = client;
         const cap = await client.connect();
         this.check(epoch);
         if (cap.runtimeOnly !== true || cap.protocol !== 1 || !cap.deploymentId) fail3("INCOMPATIBLE");
         if (cap.deploymentId === (await this.store.load()).stableLocalSourceId) fail3("HOST_IDENTITY");
         this.check(epoch);
-        if (host.deploymentId && cap.deploymentId !== host.deploymentId || this.identities[host.id]?.hostHash && this.identities[host.id].hostHash !== cap.hostHash) fail3("HOST_IDENTITY");
+        if (expectedDeployment && cap.deploymentId !== expectedDeployment || identity?.hostHash && identity.hostHash !== cap.hostHash) fail3("HOST_IDENTITY");
         this.identities[host.id] = { deploymentId: cap.deploymentId, hostHash: cap.hostHash };
         await this.persist();
         this.check(epoch);
@@ -31635,10 +31648,44 @@ var LocalRemoteController = class {
       const host = this.view.host;
       if (!host) fail3("INVALID_CONFIG");
       const epoch = this.generation, manager = await this.getManager(host);
-      if (kind === "prepare") await manager.prepare(true);
-      else if (kind === "start") {
-        await manager.start(true);
+      if (kind === "prepare") {
+        const prepared = await manager.prepare(true);
+        if (prepared?.fresh === true && (this.identities[host.id] || host.deploymentId)) {
+          if (this.unsettled()) this.view.message = "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u91CD\u5EFA\uFF0C\u4F46\u4ECD\u6709\u672A\u7ED3\u7B97\u7684\u539F\u64CD\u4F5C\uFF1B\u5DF2\u4FDD\u7559\u65E7\u4E3B\u673A\u8EAB\u4EFD\u9501\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u64CD\u4F5C\u3002";
+          else {
+            const identity = this.identities[host.id];
+            delete this.identities[host.id];
+            try {
+              await this.persist();
+              await this.store.clearDeploymentIdentity(host.id);
+              this.check(epoch);
+            } catch (e) {
+              if (identity) this.identities[host.id] = identity;
+              await this.persist().catch(() => {
+              });
+              throw e;
+            }
+          }
+        }
+      } else if (kind === "start") {
+        const service = await manager.start(true);
         this.view.serviceRunning = true;
+        const identity = this.identities[host.id];
+        if (identity?.hostHash) {
+          const expectedDeployment = host.deploymentId ?? identity.deploymentId;
+          if (service && expectedDeployment && service.deploymentId !== expectedDeployment) fail3("HOST_IDENTITY");
+          const healthy = !!service && service.version === REMOTE_RUNTIME_VERSION && service.archiveHash === this.managerArchiveHash && !!expectedDeployment && service.deploymentId === expectedDeployment;
+          if (healthy) {
+            this.identities[host.id] = { deploymentId: expectedDeployment };
+            try {
+              await this.persist();
+              this.check(epoch);
+            } catch (e) {
+              this.identities[host.id] = identity;
+              throw e;
+            }
+          } else this.view.message = "\u8FDC\u7AEF\u670D\u52A1\u5DF2\u542F\u52A8\uFF0C\u4F46\u76EE\u6807\u5065\u5EB7\u8EAB\u4EFD\u5C1A\u672A\u6838\u9A8C\uFF1B\u539F\u8EAB\u4EFD\u9501\u4ECD\u4FDD\u7559\uFF0C\u8BF7\u6838\u9A8C\u540E\u91CD\u8FDE\u3002";
+        }
       } else {
         const result = await manager.upgrade(true, this.unsettled() ? null : await this.activeWork());
         this.check(epoch);

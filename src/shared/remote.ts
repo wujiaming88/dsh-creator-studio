@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CreationArtifact, RoleProfile, Skill, StudioData } from './types';
 
 export const REMOTE_PROTOCOL_VERSION = 1;
-export const REMOTE_RUNTIME_VERSION = '0.26.0';
+export const REMOTE_RUNTIME_VERSION = '0.26.1';
 export const REMOTE_LOCAL_API = '/creator-studio/api/remote';
 export const REMOTE_RUNTIME_API = '/creator-studio/runtime';
 
@@ -81,7 +81,7 @@ export interface RemoteView {
 }
 export interface RemotePreparedEnvironment {
   root: string; nodeVersion: string; dshVersion: string; runtimeVersion: string;
-  runtimeHash: string; changed: boolean;
+  runtimeHash: string; changed: boolean; fresh?: boolean;
 }
 export interface RemoteServiceInfo {
   pid: number; port: number; token: string; version: string; deploymentId?: string;
@@ -112,7 +112,7 @@ export function remoteFailure(error: unknown, fallback = 'REMOTE_ERROR'): Remote
   const value = error as { code?: unknown; message?: unknown };
   const code = typeof value?.code === 'string' && /^[A-Za-z0-9_.:/-]{1,100}$/.test(value.code) ? value.code : fallback;
   const messages: Record<string,string> = {
-    NOT_FOUND:'找不到远端记录，请刷新后重试。', INVALID_STATE:'当前远端状态不支持此操作，请刷新后重试。',
+    NOT_FOUND:'找不到远端记录，请刷新后重试。', INVALID_STATE:'当前远端状态不支持此操作，请刷新后重试。', NOT_PREPARED:'远端环境尚未准备，请先点击「准备环境并连接」。', HOST_IDENTITY:'远端主机身份与已保存记录不一致，已停止连接。',
     VALIDATION_ERROR:'远端操作参数无效，请检查输入。', VERSION_MISMATCH:'远端运行时版本不匹配，请更新后再创建任务。',
     IDENTITY_MISMATCH:'远端部署身份发生变化，已停止访问原会话。', AUTH_REQUIRED:'远端鉴权失效，请重新连接。',
     AUTH_FAILED:'远端鉴权失败，请检查连接授权。', IO_ERROR:'远端存储操作失败，尚未确认结果。',

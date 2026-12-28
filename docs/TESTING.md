@@ -1,4 +1,13 @@
-# 测试与验证（v0.26.0 · 统一工作位置 / 远端配置）
+# 测试与验证（v0.26.1 · 远端升级兼容修复）
+
+## v0.26.1 远端升级兼容修复（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**60 files / 1020 tests** 全部通过；statements **96.95%** / branches **91.21%** / functions **98.40%** / lines **98.90%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增覆盖**：`remote-control`（182 tests）新增 12 项，覆盖全新环境 prepare 清理旧身份与 host deploymentId、仅有 host deploymentId 固定项时清理、无控制身份缓存时清理、新用户首次 prepare/start/connect、既有环境 prepare 保留身份、未结算操作阻止清理、健康 start 释放旧 hostHash 并保留部署 / 操作命名空间、健康核验失败或部署身份不一致时保留旧锁、host 配置缺少 deploymentId 时连接仍固定缓存部署身份，以及身份释放 / 清理的持久化失败回滚。`remote-service` 验证 prepare 的 fresh 标记（全新 vs 复用已准备阶段）；`NOT_PREPARED` / `HOST_IDENTITY` 文案由 controller 状态断言覆盖。
+- **边界**：v0.26.1 不改页面结构、视觉、本地 SQLite v5 / 五表 / 25 动作 / 7 工具或远端协议语义。显式全新 prepare 仅在无未结算原操作时清理旧身份；既有环境仅在健康核验后释放旧 hostHash；身份不一致或持久化失败仍拒绝连接。
+- **正式发布、安装与真实连接验证**：在发布后记录。
+
+以下 v0.26.0 及更早记录保留当时事实与哈希，不作为 v0.26.1 的自动化结果。
 
 ## v0.26.0 统一工作位置 / 远端配置（2026-12-28）
 

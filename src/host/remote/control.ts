@@ -168,7 +168,7 @@ export class LocalRemoteController {
     });
   }
   private async getManager(host:RemoteHostConfig):Promise<Manager>{if(host.mode!=='managed')fail('INVALID_STATE');if(this.manager)return this.manager;const hash=createHash('sha256');for await(const chunk of createReadStream(this.options.runtimeArchive))hash.update(chunk);this.assert();this.managerArchiveHash=hash.digest('hex');return this.manager=(this.options.createServiceManager??(o=>new RemoteServiceManager(o)))({host,runtimeArchive:this.options.runtimeArchive,archiveHash:this.managerArchiveHash});}
-  async connect():Promise<RemoteView>{return this.serial(async()=>{await this.init();const config=await this.store.load();const host=config.host;if(!host)fail('INVALID_CONFIG');await this.cleanup();const epoch=this.generation;this.view={host,phase:'connecting',runtime:this.view.runtime};let client:Client|undefined;try{let url=host!.url!;let token:()=>Promise<string>;if(host!.mode==='managed'){const manager=await this.getManager(host!);const info=await manager.serviceInfo();this.check(epoch);if(!info)fail('NOT_PREPARED');const tunnel=await manager.openLoopbackTunnel(info!.port);if(this.closed||epoch!==this.generation){await tunnel.close();this.check(epoch);}this.tunnel=tunnel;url=tunnel.url;token=async()=>{const fresh=await manager.serviceInfo();if(!fresh)fail('AUTH_REQUIRED');return fresh!.token;};}else{const ref=config.credentialRef;token=async()=>{if(!ref||!this.options.credentials)fail('AUTH_REQUIRED');const hit=await this.options.credentials!.resolve(ref!);if(!hit?.value)fail('AUTH_REQUIRED');return hit!.value;};}client=(this.options.createClient??(o=>new RemoteDshClient(o)))({url,token,expectedDeploymentId:host!.deploymentId,expectedHostHash:this.identities[host!.id]?.hostHash});this.client=client;const cap=await client.connect();this.check(epoch);if(cap.runtimeOnly!==true||cap.protocol!==1||!cap.deploymentId)fail('INCOMPATIBLE');if(cap.deploymentId===(await this.store.load()).stableLocalSourceId)fail('HOST_IDENTITY');this.check(epoch);if(host!.deploymentId&&cap.deploymentId!==host!.deploymentId||this.identities[host!.id]?.hostHash&&this.identities[host!.id].hostHash!==cap.hostHash)fail('HOST_IDENTITY');this.identities[host!.id]={deploymentId:cap.deploymentId,hostHash:cap.hostHash};await this.persist();this.check(epoch);const saved=await this.store.saveHost({...host!,deploymentId:cap.deploymentId},config.credentialRef);this.check(epoch);this.view={host:saved.host,phase:cap.version===REMOTE_RUNTIME_VERSION?'ready':'needs-update',capabilities:cap,runtime:this.view.runtime};await this.snapshot();return this.status();}catch(e){client?.close();if(this.client===client)this.client=undefined;await this.tunnel?.close();this.tunnel=undefined;if(!this.closed&&epoch===this.generation)this.view={...this.view,phase:(e as RemoteClientError).code==='AUTH_REQUIRED'?'auth-required':(e as RemoteClientError).code==='INCOMPATIBLE'?'incompatible':'error',message:remoteFailure(e).message};throw e;}});}
+  async connect():Promise<RemoteView>{return this.serial(async()=>{await this.init();const config=await this.store.load();const host=config.host;if(!host)fail('INVALID_CONFIG');await this.cleanup();const epoch=this.generation;const identity=this.identities[host!.id];const expectedDeployment=host!.deploymentId??identity?.deploymentId;this.view={host,phase:'connecting',runtime:this.view.runtime};let client:Client|undefined;try{let url=host!.url!;let token:()=>Promise<string>;if(host!.mode==='managed'){const manager=await this.getManager(host!);const info=await manager.serviceInfo();this.check(epoch);if(!info)fail('NOT_PREPARED');const tunnel=await manager.openLoopbackTunnel(info!.port);if(this.closed||epoch!==this.generation){await tunnel.close();this.check(epoch);}this.tunnel=tunnel;url=tunnel.url;token=async()=>{const fresh=await manager.serviceInfo();if(!fresh)fail('AUTH_REQUIRED');return fresh!.token;};}else{const ref=config.credentialRef;token=async()=>{if(!ref||!this.options.credentials)fail('AUTH_REQUIRED');const hit=await this.options.credentials!.resolve(ref!);if(!hit?.value)fail('AUTH_REQUIRED');return hit!.value;};}client=(this.options.createClient??(o=>new RemoteDshClient(o)))({url,token,expectedDeploymentId:expectedDeployment,expectedHostHash:identity?.hostHash});this.client=client;const cap=await client.connect();this.check(epoch);if(cap.runtimeOnly!==true||cap.protocol!==1||!cap.deploymentId)fail('INCOMPATIBLE');if(cap.deploymentId===(await this.store.load()).stableLocalSourceId)fail('HOST_IDENTITY');this.check(epoch);if(expectedDeployment&&cap.deploymentId!==expectedDeployment||identity?.hostHash&&identity.hostHash!==cap.hostHash)fail('HOST_IDENTITY');this.identities[host!.id]={deploymentId:cap.deploymentId,hostHash:cap.hostHash};await this.persist();this.check(epoch);const saved=await this.store.saveHost({...host!,deploymentId:cap.deploymentId},config.credentialRef);this.check(epoch);this.view={host:saved.host,phase:cap.version===REMOTE_RUNTIME_VERSION?'ready':'needs-update',capabilities:cap,runtime:this.view.runtime};await this.snapshot();return this.status();}catch(e){client?.close();if(this.client===client)this.client=undefined;await this.tunnel?.close();this.tunnel=undefined;if(!this.closed&&epoch===this.generation)this.view={...this.view,phase:(e as RemoteClientError).code==='AUTH_REQUIRED'?'auth-required':(e as RemoteClientError).code==='INCOMPATIBLE'?'incompatible':'error',message:remoteFailure(e).message};throw e;}});}
   private check(epoch:number){this.assert();if(epoch!==this.generation)fail('DISCONNECTED');}
   private require(write=false):Client{this.assert();if(!this.client)fail('DISCONNECTED');if(write&&this.switching)fail('INVALID_STATE');if(write&&this.view.phase!=='ready')fail('INCOMPATIBLE');return this.client!;}
   async disconnect():Promise<RemoteView>{await this.init();await this.cleanup();await this.store.disconnect();this.view={...this.view,phase:this.view.host?'disconnected':'unconfigured',capabilities:undefined,message:'已断开观察；远端任务不会被取消。'};return this.status();}
@@ -179,8 +179,40 @@ export class LocalRemoteController {
       await this.init();if(confirmed!==true)fail('CONFIRMATION_REQUIRED');
       const host=this.view.host;if(!host)fail('INVALID_CONFIG');
       const epoch=this.generation,manager=await this.getManager(host!);
-      if(kind==='prepare')await manager.prepare(true);
-      else if(kind==='start'){await manager.start(true);this.view.serviceRunning=true;}
+      if(kind==='prepare'){
+        const prepared=await manager.prepare(true);
+        if(prepared?.fresh===true && (this.identities[host!.id] || host!.deploymentId)){
+          if(this.unsettled()) this.view.message='远端环境已重建，但仍有未结算的原操作；已保留旧主机身份锁，请先核对原操作。';
+          else {
+            const identity=this.identities[host!.id];
+            delete this.identities[host!.id];
+            try {
+              await this.persist();
+              await this.store.clearDeploymentIdentity(host!.id);
+              this.check(epoch);
+            } catch(e) {
+              if(identity) this.identities[host!.id]=identity;
+              await this.persist().catch(()=>{});
+              throw e;
+            }
+          }
+        }
+      }
+      else if(kind==='start'){
+        const service=await manager.start(true);
+        this.view.serviceRunning=true;
+        const identity=this.identities[host!.id];
+        if(identity?.hostHash){
+          const expectedDeployment=host!.deploymentId??identity.deploymentId;
+          if(service&&expectedDeployment&&service.deploymentId!==expectedDeployment)fail('HOST_IDENTITY');
+          const healthy=!!service&&service.version===REMOTE_RUNTIME_VERSION&&service.archiveHash===this.managerArchiveHash&&!!expectedDeployment&&service.deploymentId===expectedDeployment;
+          if(healthy){
+            this.identities[host!.id]={deploymentId:expectedDeployment!};
+            try {await this.persist();this.check(epoch);}
+            catch(e){this.identities[host!.id]=identity;throw e;}
+          } else this.view.message='远端服务已启动，但目标健康身份尚未核验；原身份锁仍保留，请核验后重连。';
+        }
+      }
       else {
         const result=await manager.upgrade(true,this.unsettled()?null:await this.activeWork());
         this.check(epoch);this.view.upgradePending=result.deferred;

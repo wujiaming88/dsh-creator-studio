@@ -5113,6 +5113,7 @@
             if (!text || INTERNAL_PROMPT_PREFIXES.some((prefix) => text.startsWith(prefix))) continue;
             messages.push({
               key: `user-${seq}`,
+              ...typeof data.id === "string" && data.id ? { id: data.id } : {},
               role: "user",
               text,
               attachments: attachmentsFromBlocks(data.content)
@@ -33481,22 +33482,26 @@
         const content = typeof value.content === "string" ? [{ type: "text", text: value.content }] : Array.isArray(value.content) ? value.content : [];
         const texts = [];
         const attachments = [];
+        const files = [];
         for (const block of content) {
           if (!block || typeof block !== "object") continue;
           if (block.type === "text" && typeof block.text === "string") texts.push(block.text);
           else if (block.type === "image") {
             const name = block.attachment?.name || block.name;
             attachments.push(name ? `\u56FE\u7247 \xB7 ${name}` : "\u56FE\u7247");
+            files.push({ name: name || "\u56FE\u7247", kind: "image" });
           } else if (block.type === "file") {
             const name = block.attachment?.name || block.name;
             attachments.push(name ? `\u6587\u4EF6 \xB7 ${name}` : "\u6587\u4EF6");
+            files.push({ name: name || "\u9644\u4EF6", kind: "file" });
           } else if (block.type) attachments.push(String(block.type));
         }
         return {
           id: value.id,
           placement: typeof value.placement === "string" ? value.placement : "queued",
           text: texts.join("\n").trim().slice(0, 4e3),
-          attachments: attachments.slice(0, 20)
+          attachments: attachments.slice(0, 20),
+          files: files.slice(0, 20)
         };
       }
       var RemoteChatWindow = class {
@@ -33504,6 +33509,7 @@
         running = null;
         queueCount = 0;
         queue = [];
+        steering = [];
         hasMore = false;
         error = "";
         /** True once a follow snapshot or readSession has authoritatively returned history. */
@@ -33511,7 +33517,9 @@
         applyState(value) {
           if (!value || typeof value !== "object") return;
           if (Array.isArray(value.queue)) {
-            this.queue = value.queue.map(remoteQueueItem).filter((item) => item !== null && item.placement === "queued");
+            const items = value.queue.map(remoteQueueItem).filter((item) => item !== null);
+            this.queue = items.filter((item) => item.placement === "queued");
+            this.steering = items.filter((item) => item.placement === "steering");
             this.queueCount = this.queue.length;
           }
         }
@@ -33521,6 +33529,7 @@
         }
         clearQueue() {
           this.queue = [];
+          this.steering = [];
           this.queueCount = 0;
         }
         apply(frame) {
@@ -34658,10 +34667,18 @@
               setQueueBusy(null);
             }
           }
+          const durableMessageIds = new Set(chatWindow.messages.map((message) => message.id).filter(Boolean));
+          const pendingSteering = chatWindow.steering.filter((item) => !durableMessageIds.has(item.id)).map((item) => ({
+            key: `steering-${item.id}`,
+            id: item.id,
+            role: "user",
+            text: item.text,
+            attachments: item.files
+          }));
           const chat = {
             revision: chatRevision,
             phase: !sessionId ? "idle" : chatWindow.error ? "error" : chatWindow.records.length || chatWindow.historyLoaded ? "ready" : "loading",
-            messages: chatWindow.messages,
+            messages: [...chatWindow.messages, ...pendingSteering],
             hasMore: chatWindow.hasMore,
             running: chatWindow.running === true,
             error: chatWindow.error,
@@ -34846,7 +34863,7 @@
                     title: "\u6E05\u7A7A\u8FDC\u7AEF\u5F85\u53D1\u9001\u961F\u5217\uFF1F",
                     message: "\u4EC5\u79FB\u9664\u5C1A\u672A\u5904\u7406\u7684\u8F93\u5165\uFF0C\u4E0D\u505C\u6B62\u5F53\u524D\u8F6E\u6B21\u6216\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u3002"
                   }),
-                  children: "\u6E05\u7A7A\u961F\u5217"
+                  children: "\u6E05\u7A7A\u5F85\u53D1\u9001\u961F\u5217"
                 }
               )
             ] }),

@@ -86,17 +86,18 @@ export class RemoteSessionStore {
   }
   async recover(id: string) { const draft = this.draft(id); if (!draft.operation || draft.busy) return; draft.busy = true; this.emit(); try { this.settle(id, await this.api.operation(draft.operation.operationId)); } finally { draft.busy = false; this.emit(); } }
 }
-export interface RemoteQueueItem { id: string; placement: string; text: string; attachments: string[]; }
+export interface RemoteQueueItem { id: string; placement: string; text: string; attachments: string[]; files: Array<{ name: string; kind: 'image' | 'file' }>; }
 function remoteQueueItem(value: any): RemoteQueueItem | null {
   if (!value || typeof value.id !== 'string' || !value.id) return null;
   const content = typeof value.content === 'string' ? [{ type: 'text', text: value.content }] : Array.isArray(value.content) ? value.content : [];
   const texts: string[] = [];
   const attachments: string[] = [];
+  const files: Array<{ name: string; kind: 'image' | 'file' }> = [];
   for (const block of content) {
     if (!block || typeof block !== 'object') continue;
     if (block.type === 'text' && typeof block.text === 'string') texts.push(block.text);
-    else if (block.type === 'image') { const name = block.attachment?.name || block.name; attachments.push(name ? `图片 · ${name}` : '图片'); }
-    else if (block.type === 'file') { const name = block.attachment?.name || block.name; attachments.push(name ? `文件 · ${name}` : '文件'); }
+    else if (block.type === 'image') { const name = block.attachment?.name || block.name; attachments.push(name ? `图片 · ${name}` : '图片'); files.push({ name: name || '图片', kind: 'image' }); }
+    else if (block.type === 'file') { const name = block.attachment?.name || block.name; attachments.push(name ? `文件 · ${name}` : '文件'); files.push({ name: name || '附件', kind: 'file' }); }
     else if (block.type) attachments.push(String(block.type));
   }
   return {
@@ -104,19 +105,23 @@ function remoteQueueItem(value: any): RemoteQueueItem | null {
     placement: typeof value.placement === 'string' ? value.placement : 'queued',
     text: texts.join('\n').trim().slice(0, 4000),
     attachments: attachments.slice(0, 20),
+    files: files.slice(0, 20),
   };
 }
 /** NativeFollow snapshot replaces its own window; events merge by sequence, never by array position. */
 export class RemoteChatWindow {
-  records: any[] = []; running: boolean | null = null; queueCount = 0; queue: RemoteQueueItem[] = []; hasMore = false; error = '';
+  records: any[] = []; running: boolean | null = null; queueCount = 0; queue: RemoteQueueItem[] = []; steering: RemoteQueueItem[] = []; hasMore = false; error = '';
   /** True once a follow snapshot or readSession has authoritatively returned history. */
   historyLoaded = false;
   private applyState(value: any) {
     if (!value || typeof value !== 'object') return;
     if (Array.isArray(value.queue)) {
       // DSH state.queue includes next-turn queued items plus steering/context
-      // items; only queued user input belongs in the pending queue dock.
-      this.queue = value.queue.map(remoteQueueItem).filter((item: RemoteQueueItem | null): item is RemoteQueueItem => item !== null && item.placement === 'queued');
+      // items; queued input belongs in the dock, steering input stays visible
+      // in the chat as a pending user bubble until its durable event arrives.
+      const items = value.queue.map(remoteQueueItem).filter((item: RemoteQueueItem | null): item is RemoteQueueItem => item !== null);
+      this.queue = items.filter((item: RemoteQueueItem) => item.placement === 'queued');
+      this.steering = items.filter((item: RemoteQueueItem) => item.placement === 'steering');
       this.queueCount = this.queue.length;
     }
   }
@@ -124,7 +129,7 @@ export class RemoteChatWindow {
     if (typeof state?.running === 'boolean') this.running = state.running;
     this.applyState(state);
   }
-  clearQueue() { this.queue = []; this.queueCount = 0; }
+  clearQueue() { this.queue = []; this.steering = []; this.queueCount = 0; }
   apply(frame: any) {
     if (frame.type === 'snapshot') {
       this.error = '';

@@ -2,6 +2,14 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.14：修复立即追加后消息暂时消失
+
+- **问题**：点击「立即追加」后，DSH 会把消息从 `next-turn` 队列移入 `next-step` inbox（`sessionState.queue` 中 `placement:'steering'`），等待当前 step 领取；旧投影只把 `queued` 条目放进队列 Dock，而聊天流只渲染 durable `user/message` 事件，因此从点击到当前 step 领取之间，消息既不在 Dock 也不在聊天流，看起来消失了。
+- **保留待确认用户气泡**：`RemoteChatWindow` 将 `queue` 与 `steering` 分开投影；`chatMessages` 保留 `user/message.data.id`；`RemoteCreatePage` 把尚未持久化的 `steering` 条目作为待确认用户气泡追加到聊天流末尾。
+- **按消息 ID 去重**：当同 id 的 durable `user/message` 到达后，待确认气泡自动移除，聊天流只保留一条正式消息；`placement:'steering'` 不计入待发送队列 Dock 数量，清空队列时同时清理待确认 steering 气泡。
+- **版本**：插件版本提升到 `0.27.14`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：未在真实 DSH 窗口重载 / 截图；真实远端未执行立即追加（会修改用户会话），steering 投影依据 DSH `agent.steer` / `session/state` 源码语义与 jsdom 测试覆盖；新队列 Dock 的真实窗口视觉验收仍待补。
+
 ## v0.27.13：远端待发送队列改为可见 Dock，支持立即追加与单条移除
 
 - **问题**：远端 composer 只在发送按钮旁显示一个带数量徽标的队列图标，用户看不出它是队列，也看不到每条待发送消息的内容；点击后只有整队清空 / 取消，没有 DSH 原生的「立即追加」（steer）或单条处置入口。

@@ -11,6 +11,8 @@
 - **版本**：插件版本提升到 `0.27.11`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：聊天窗口只在当前插件会话内存中缓存，不写入 SQLite / localStorage；整页刷新或 DSH Host 重启后仍需重新读取历史，但读取期间显示加载状态，不误报空会话。
 
+v0.27.11 已通过 PR [#103](https://github.com/wujiaming88/dsh-creator-studio/pull/103) 合入 main（merge `33ad6c8a3dbdf004e4acf023de7f9914c25a40c0`），annotated tag `v0.27.11`；官方 tarball SHA-256 `514098778bb4d53d857edf05e7109b862ad75b63dba5191281eee973152db401`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.11`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `6aec2b18…` / `12e340d8…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.10：远端自动重连时保留上次确认的工作区
 
 - **问题**：远端连接暂时中断并自动重连时，`RemoteCreatePage` 仍以 `view.phase !== 'ready'` 渲染全屏「连接中」门禁，即使 Host 已经缓存了上次确认的运行时快照和当前会话；重连完成后还要重新加载，体感像被踢出再重进。

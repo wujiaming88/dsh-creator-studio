@@ -2,7 +2,11 @@
 
 ## v0.26.1 远端升级兼容修复（2026-12-28）
 
-**结论：页面结构与视觉沿用 v0.26.0，无新增视觉基线。** 本补丁只修复远端身份固定项的升级兼容、部署身份校验与错误文案，不修改布局、组件、样式或截图。当前视觉证据仍是 [v0260-manifest.json](screenshots/v0260-manifest.json) 的六张真窗截图；正式 v0.26.1 安装后的真实连接恢复验证在发布后记录。
+**结论：页面结构与视觉沿用 v0.26.0，无新增视觉基线。** 本补丁只修复远端身份固定项的升级兼容、部署身份校验与错误文案，不修改布局、组件、样式或截图。当前视觉证据仍是 [v0260-manifest.json](screenshots/v0260-manifest.json) 的六张真窗截图。
+
+- **正式安装与真实连接验证（2026-12-28）**：PR [#77](https://github.com/wujiaming88/dsh-creator-studio/pull/77) 合入（main merge `c559db9e0d134b8eab1914ca834f76d24d776ac2`），annotated tag `v0.26.1`；官方 tarball SHA-256 `29a90d7f396ce13f977865f1b5a412ae7831a3992fc37da1383756150ca0af70`，本机已从该 `file:` tarball 恢复正式安装（`application: applied`、version `0.26.1`、无 `src/`，installed dist 哈希与 tag 一致）。
+- **真实窗口操作**：在真实 DSH Desktop 窗口对已有主机 `我的远端`（devbox_sg）点击「准备环境并连接」并确认；页面由「未连接」变为「已就绪」「远端运行时已连接」，显示运行中任务无、远端 5 Bot / 0 对话 / 0 创作；远端服务运行 v0.26.1（Node v24.22.3 / DSH 0.4.0-rc.1 / 部署身份 `02dbcd08-67fc-40b9-a131-51c514981bb6` / hostHash `8d218094…`）。连接后本地旧 v0.25 hostHash 固定项已替换为新部署身份与主机摘要，host 配置保存新 deploymentId。
+- **边界**：本次只验证配置页准备并连接到「已就绪」及远端快照读取，未点击「用此主机创作」发送消息或创建任务，未发起付费模型调用；页面视觉仍以 v0.26.0 六张截图为准。用户本地库未改动（schema 5 / integrity ok / 5 Bot / 6 Skill / 4 对话 / 3 创作 / pending 0）。
 
 ## v0.26.0 统一工作位置 / 远端配置验收 · 隔离真实 DSH Web（2026-12-28）
 

@@ -11,6 +11,8 @@
 
 自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
 
+v0.26.1 已通过 PR [#77](https://github.com/wujiaming88/dsh-creator-studio/pull/77) 合入 main（merge `c559db9e0d134b8eab1914ca834f76d24d776ac2`），annotated tag `v0.26.1`；官方 tarball SHA-256 `29a90d7f396ce13f977865f1b5a412ae7831a3992fc37da1383756150ca0af70`，本机已从该 tag tarball 恢复正式安装。随后在真实 DSH Desktop 窗口对已有主机 `我的远端`（devbox_sg）执行「准备环境并连接」，状态达到「已就绪」：远端运行时 v0.26.1、hostHash `8d218094…`、部署身份 `02dbcd08-67fc-40b9-a131-51c514981bb6`，远端 5 Bot / 0 对话 / 0 创作；用户本地库保持 5 Bot / 6 Skill / 4 对话 / 3 创作。
+
 ## v0.26.0：统一工作位置与远端配置
 
 雕龙阁只有一个统一外壳：侧栏固定为 **创作 / Bot / Skill / 远端**。顶部「本地创作 / 远端创作」切换条已移除；远端不再是另一套产品页面。

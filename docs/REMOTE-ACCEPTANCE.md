@@ -1,6 +1,6 @@
 # v0.27.6 远端验收映射与实机证据
 
-> **v0.27.6 根治超大 follow 快照断开**：真实 `devbox_sg` / `remote-primary`（v0.27.4）会话 JSONL 解压 7.29MB，无窗口 follow 快照约 7.33MB，超过本地 ws maxPayload 4MB；探针直接捕获 `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH`。修复后 follow 使用 `maxMessages:15` + `turnWindow:{minMessages:5,minTurns:1}`，同一会话探针快照 974,042B，持续 60 秒稳定无重连。远端运行时保持 `0.27.4`，无需升级；详见 [TESTING.md](TESTING.md) 的 v0.27.6 段。
+> **v0.27.6 根治超大 follow 快照断开**：真实 `devbox_sg` / `remote-primary`（v0.27.4）会话 JSONL 解压 7.29MB，无窗口 follow 快照约 7.33MB，超过本地 ws maxPayload 4MB；探针直接捕获 `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH`。修复后 follow 使用 `maxMessages:15` + `turnWindow:{minMessages:5,minTurns:1}`，同一会话探针快照 974,042B，持续 60 秒稳定无重连。远端运行时保持 `0.27.4`，无需升级。发布：PR [#92](https://github.com/wujiaming88/dsh-creator-studio/pull/92)，merge `ef1edc05ed1fa76286f8a0e50f56df0c225c8207`，tag `v0.27.6`，官方 tarball SHA-256 `1e1e9aaf13397e07729fcfaecb333dde397837b3dae9d0969b108196dec8525e`，desktop profile 已正式安装（plugin `0.27.6`，dist 哈希与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.6 段。
 >
 > **v0.27.5 远端实时观察自动重连**：在真实 `devbox_sg` / `remote-primary`（v0.27.4）上以 7 秒事件循环阻塞复现 mux 心跳超时：观察流收到 `disconnected` 后，Host 复用现有隧道与凭据约 1.4 秒恢复 `events`（`ready`）；重连前后远端会话仍 `running:true`，未重发输入。远端运行时版本保持 `0.27.4`，无需再次升级。发布：PR [#90](https://github.com/wujiaming88/dsh-creator-studio/pull/90)，merge `b79234432da56263f31f3b9c875c1223176c96de`，tag `v0.27.5`，官方 tarball SHA-256 `2f0d638480eef2cfea5a1c74ba73ac7d3aa6b0600804e07ffa6b88322a90105a`，desktop profile 已正式安装（plugin `0.27.5`，dist 哈希与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.5 段。
 >

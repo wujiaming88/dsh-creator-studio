@@ -9,6 +9,9 @@
 - **真实远端验证**：在 `devbox_sg` / `remote-primary`（v0.27.4）上使用同一 7.29MB 会话：follow 快照约 974KB，持续 60 秒事件流 / follow 稳定，无 ws 超限、无重连。远端运行时保持 0.27.4，无需升级。
 - **版本**：插件版本提升到 `0.27.6`；远端运行时保持 `0.27.4`。
 - **边界**：未在真实 DSH 窗口重载 / 截图（新增重连提示态由 jsdom 测试覆盖；用户正在使用桌面窗口）；远端运行时版本保持 `0.27.4`。
+
+v0.27.6 已通过 PR [#92](https://github.com/wujiaming88/dsh-creator-studio/pull/92) 合入 main（merge `ef1edc05ed1fa76286f8a0e50f56df0c225c8207`），annotated tag `v0.27.6`；官方 tarball SHA-256 `1e1e9aaf13397e07729fcfaecb333dde397837b3dae9d0969b108196dec8525e`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.6`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `3cba19ff…` / `b8ef929f…` / `480287b9…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用 follow 窗口修复。
+
 ## v0.27.5：远端实时观察自动重连
 
 - **为什么经常提示**：远端 DSH 网关的 mux 心跳每 2 秒一次，连续 2 次未收到 pong 就会断开；本地 DSH Host 在重负载 / 大上下文下可能卡顿数秒（DSH Inspector 在 15:15:21–26 记录到约 5.1 秒的 Host stall 捕获），插件来不及回 pong，远端便断开 mux。远端任务本身不因此停止，但旧版观察流不会自动恢复，所以提示会一直留着。

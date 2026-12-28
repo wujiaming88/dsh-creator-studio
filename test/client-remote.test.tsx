@@ -1,349 +1,512 @@
 // @vitest-environment jsdom
-import React from 'react';
 import { webcrypto, createHash } from 'node:crypto';
-import { remoteBriefDigest } from '../src/client/remote/brief-digest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createCore } from '../src/client/core';
-import { createRemoteStudio, REMOTE_STUDIO_CSS } from '../src/client/remote/pages';
+import { cleanup } from '@testing-library/react';
+import { remoteBriefDigest } from '../src/client/remote/brief-digest';
 import { createRemoteApi, RemoteApiError, type RemoteApi } from '../src/client/remote/api';
 import { RemoteChatWindow, RemoteSessionStore, remoteOperationMemoryKey } from '../src/client/remote/session-store';
-import { addCreation, setUiConversation, uiBrief, uiConversation, uiSnapshot } from './client-support';
+import { setUiConversation, uiSnapshot } from './client-support';
 import type { RemoteCommand, RemoteRuntimeSnapshot } from '../src/shared/remote';
-afterEach(() => {cleanup();vi.restoreAllMocks();vi.useRealTimers();vi.unstubAllGlobals();});
-const {RemoteStudioPage} = createRemoteStudio(React,createCore(React));
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
 function fixture() {
-  const data=uiSnapshot();setUiConversation(data,{id:'same-id',sessionId:''});
-  const snapshot:RemoteRuntimeSnapshot={data,revisions:{'conversation:same-id':1},terminations:{},deployments:{},deploymentId:'remote-deployment'};
-  const view:any={host:{id:'h',name:'合成远端',mode:'managed',sshAlias:'test-host'},phase:'ready',runtime:snapshot};
-  let event:any;let follow:any;const stop=vi.fn();
-  const api:RemoteApi={status:vi.fn(async()=>view),saveHost:vi.fn(async()=>view),connect:vi.fn(async()=>view),disconnect:vi.fn(async()=>({...view,phase:'disconnected'})),prepare:vi.fn(async()=>({})),start:vi.fn(async()=>({})),upgrade:vi.fn(async()=>({})),deploy:vi.fn(async()=>({})),deploySources:vi.fn(async()=>[{id:'source-id',name:'合成模板',revision:2}]),snapshot:vi.fn(async()=>snapshot),action:vi.fn(async(command)=>({receipt:{operationId:command.operationId,action:command.action,status:'committed' as const},snapshot})),operation:vi.fn(async(id)=>({operationId:id,action:'conversation.chat',status:'committed' as const})),sessionState:vi.fn(async()=>({running:false})),readSession:vi.fn(async()=>({records:[],hasMore:false})),follow:vi.fn((_id,frame)=>{follow=frame;return stop;}),events:vi.fn((receive)=>{event=receive;return stop;}),answer:vi.fn(async()=>({})),artifactUrl:(id,path,revision,download)=>`/creator-studio/api/remote/artifact?${new URLSearchParams({creationId:id,path,revision:revision || '',download:download?'1':'0'})}`,artifactText:vi.fn(async()=> '# 远端交付'),};
-  return {api,snapshot,view,stop,emit:(value:any)=>act(()=>event(value)),frame:(value:any)=>act(()=>follow(value))};
+  const data = uiSnapshot();
+  setUiConversation(data, { id: 'same-id', sessionId: '' });
+  const snapshot: RemoteRuntimeSnapshot = {
+    data,
+    revisions: { 'conversation:same-id': 1 },
+    terminations: {},
+    deployments: {},
+    deploymentId: 'remote-deployment',
+  };
+  const api: RemoteApi = {
+    status: vi.fn(async () => ({ host: null, phase: 'unconfigured' as const })),
+    saveHost: vi.fn(async () => ({ host: null, phase: 'unconfigured' as const })),
+    hosts: vi.fn(async () => ({ activeId: null, hosts: [] })),
+    sshConfig: vi.fn(async () => ({ hosts: [] })),
+    activateHost: vi.fn(async () => ({ host: null, phase: 'unconfigured' as const })),
+    removeHost: vi.fn(async () => ({ host: null, phase: 'unconfigured' as const })),
+    connect: vi.fn(async () => ({ host: null, phase: 'unconfigured' as const })),
+    disconnect: vi.fn(async () => ({ host: null, phase: 'unconfigured' as const })),
+    prepare: vi.fn(async () => ({})),
+    start: vi.fn(async () => ({})),
+    upgrade: vi.fn(async () => ({})),
+    deploy: vi.fn(async () => ({})),
+    deploySources: vi.fn(async () => []),
+    snapshot: vi.fn(async () => structuredClone(snapshot)),
+    action: vi.fn(async (command: RemoteCommand) => ({
+      receipt: { operationId: command.operationId, action: command.action, status: 'committed' as const },
+    })),
+    operation: vi.fn(async (operationId: string) => ({ operationId, action: 'conversation.chat', status: 'committed' as const })),
+    sessionState: vi.fn(async () => ({ running: false })),
+    readSession: vi.fn(async () => ({ records: [], hasMore: false })),
+    follow: vi.fn(() => () => {}),
+    events: vi.fn(() => () => {}),
+    answer: vi.fn(async () => ({})),
+    artifactUrl: (id, path, revision, download) => '/creator-studio/api/remote/artifact?' + new URLSearchParams({
+      creationId: id,
+      path,
+      revision: revision || '',
+      download: download ? '1' : '0',
+    }),
+    artifactText: vi.fn(async () => '# 远端交付'),
+  };
+  return { api, snapshot };
 }
-const cmd=(id='same-id',operationId='op'):RemoteCommand=>({operationId,action:'conversation.chat',conversationId:id,payload:{text:'不可丢失的文本',botId:'role-llm-research'}});
-async function page(f=fixture(), store?:RemoteSessionStore) {if(f.snapshot.artifactRevisions===undefined)f.snapshot.artifactRevisions=Object.fromEntries(Object.entries(f.snapshot.data.artifacts || {}).map(([id,artifacts])=>[id,Object.fromEntries(artifacts.map(artifact=>[artifact.path,createHash('sha256').update(`synthetic file bytes: ${artifact.path}`).digest('hex')]))]));vi.stubGlobal('crypto',webcrypto);const rendered=render(<RemoteStudioPage __api={f.api} __store={store}/>);await screen.findByLabelText('给远端 Bot 发消息');await act(async()=>{});return {...f,rendered};}
-describe('independent remote operation memory',()=>{
-  it('isolates same IDs across feature stores and keeps per-conversation drafts',()=>{const f=fixture();const a=new RemoteSessionStore(f.api),b=new RemoteSessionStore(f.api);a.edit('same-id','remote');b.edit('same-id','local');a.edit('other','other');expect(a.draft('same-id').text).toBe('remote');expect(b.draft('same-id').text).toBe('local');expect(a.draft('other').text).toBe('other');});
-  it('locks synchronously on submitted, prevents duplicate new operation and target editing',async()=>{const f=fixture();let resolve:any;(f.api.action as any).mockImplementation(()=>new Promise(r=>{resolve=r;}));const store=new RemoteSessionStore(f.api);store.edit('same-id','正文');const pending=store.submit(cmd());store.edit('same-id','变更');expect(store.draft('same-id').text).toBe('正文');await expect(store.submit(cmd('same-id','new'))).rejects.toThrow('原操作');store.edit('other','不阻塞');expect(store.draft('other').text).toBe('不阻塞');resolve({receipt:{operationId:'op',action:'conversation.chat',status:'admitted'}});await pending;expect(store.draft('same-id').text).toBe('');expect(store.draft('same-id').admitted).toBe(true);});
-  it('keeps unknown text and queries original operation without retransmitting',async()=>{const f=fixture();(f.api.action as any).mockRejectedValue(new Error('回执丢失'));const store=new RemoteSessionStore(f.api);store.edit('same-id','正文');await expect(store.submit(cmd())).rejects.toThrow('回执丢失');expect(store.locked('same-id')).toBe(true);expect(store.draft('same-id').text).toBe('正文');await store.recover('same-id');expect(f.api.operation).toHaveBeenCalledWith('op');expect(f.api.action).toHaveBeenCalledTimes(1);expect(store.draft('same-id').text).toBe('');});
-  it('only durable rejected unlocks retry and keeps text',async()=>{const f=fixture();(f.api.action as any).mockResolvedValue({receipt:{operationId:'op',action:'conversation.chat',status:'rejected',error:{code:'CAS_CONFLICT',message:'版本冲突'}}});const store=new RemoteSessionStore(f.api);store.edit('same-id','正文');await store.submit(cmd());expect(store.locked('same-id')).toBe(false);expect(store.draft('same-id').text).toBe('正文');expect(store.draft('same-id').error).toBe('版本冲突');});
-  it('prepared stays locked, ignores wrong receipt and distinguishes committed view failure',async()=>{const f=fixture();(f.api.action as any).mockResolvedValue({receipt:{operationId:'op',action:'conversation.chat',status:'prepared'}});const store=new RemoteSessionStore(f.api);await store.submit(cmd());store.settle('same-id',{operationId:'wrong',action:'conversation.chat',status:'committed' as const});expect(store.locked('same-id')).toBe(true);store.settle('same-id',{operationId:'op',action:'conversation.chat',status:'committed',viewUnavailable:true});expect(store.draft('same-id').error).toContain('已接受');});
-  it('rejects cross-deployment snapshot instead of migrating drafts',()=>{const f=fixture();const store=new RemoteSessionStore(f.api);store.replace(f.snapshot);store.edit('same-id','正文');expect(()=>store.replace({...f.snapshot,deploymentId:'different'})).toThrow('身份');expect(store.draft('same-id').text).toBe('正文');});
-  it('does not replace text after failed recovery',async()=>{const f=fixture();(f.api.action as any).mockRejectedValue(new Error('offline'));(f.api.operation as any).mockRejectedValue(new Error('offline'));const store=new RemoteSessionStore(f.api);await expect(store.submit(cmd())).rejects.toThrow();await expect(store.recover('same-id')).rejects.toThrow();expect(store.draft('same-id').busy).toBe(false);expect(store.locked('same-id')).toBe(true);});
+
+const cmd = (id = 'same-id', operationId = 'op'): RemoteCommand => ({
+  operationId,
+  action: 'conversation.chat',
+  conversationId: id,
+  payload: { text: '不可丢失的文本', botId: 'role-llm-research' },
 });
-describe('Native follow projection',()=>{
-  const user=(seq:number,text:string)=>({type:'event',event:{type:'user/message',seq,data:{source:{kind:'creator-studio'},content:[{type:'text',text}]}}});
-  it('uses snapshot.records and merges duplicate seq increments once',()=>{const chat=new RemoteChatWindow();chat.apply({type:'snapshot',records:[user(1,'a')],running:true,hasMore:true});chat.apply(user(2,'b'));chat.apply(user(2,'b'));expect(chat.messages.map(m=>m.text)).toEqual(['a','b']);expect(chat.running).toBe(true);expect(chat.before).toBe(1);chat.apply({type:'state',running:false});expect(chat.running).toBe(false);});
-  it('new snapshot replaces old window and pageable history sorts records',()=>{const chat=new RemoteChatWindow();chat.apply({type:'snapshot',records:[user(3,'c')]});chat.merge([user(1,'a'),user(2,'b')]);expect(chat.messages.map(m=>m.text)).toEqual(['a','b','c']);chat.apply({type:'snapshot',records:[user(5,'e')]});expect(chat.messages.map(m=>m.text)).toEqual(['e']);});
-  it('bounds history and accepts bare page events',()=>{const chat=new RemoteChatWindow();chat.merge(Array.from({length:1100},(_,i)=>user(i,String(i)).event));expect(chat.records).toHaveLength(1000);expect(chat.before).toBe(100);});
+
+describe('remote brief digest', () => {
+  it('matches Host canonical SHA-256 and refuses missing secure digest support', async () => {
+    vi.stubGlobal('crypto', webcrypto);
+    const brief = { title: '标题', content: '正文', submittedAt: '2026-03-03T08:00:00.000Z' };
+    expect(await remoteBriefDigest(brief)).toBe(
+      createHash('sha256').update(JSON.stringify([brief.title, brief.content, brief.submittedAt])).digest('hex'),
+    );
+    vi.stubGlobal('crypto', {});
+    await expect(remoteBriefDigest(brief)).rejects.toThrow('校验');
+  });
 });
-describe('remote product page',()=>{
-  it('shows actual host and sends explicit conversation CAS, clearing only admitted',async()=>{const f=await page();fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'远端消息'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalled());expect((f.api.action as any).mock.calls[0][0]).toMatchObject({action:'conversation.chat',conversationId:'same-id',expectedRevision:1,payload:{text:'远端消息'}});await waitFor(()=>expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe(''));expect((screen.getByLabelText('选择远端 Bot') as HTMLSelectElement).disabled).toBe(true);});
-  it('unknown locks body and target but independent navigation remains available',async()=>{const f=fixture();(f.api.action as any).mockRejectedValue(new Error('迟到结果未知'));await page(f);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'保留正文'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await screen.findByRole('button',{name:'查询原操作'});expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe('保留正文');expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(true);fireEvent.click(screen.getByRole('button',{name:'远端 Bot'}));expect(await screen.findByText('远端 Bot 运行副本')).toBeTruthy();});
-  it('keeps memory draft after switching conversations and hides old modal',async()=>{const f=fixture();f.snapshot.data.conversations.push(uiConversation({id:'other',title:'其他对话',sessionId:''}));await page(f);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'第一段草稿'}});fireEvent.click(screen.getByRole('button',{name:'对话列表'}));fireEvent.click(screen.getByRole('button',{name:'其他对话'}));await waitFor(()=>expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe(''));fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'第二段草稿'}});fireEvent.click(screen.getByRole('button',{name:'对话列表'}));fireEvent.click(screen.getByRole('button',{name:/之前的创作对话/}));await waitFor(()=>expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe('第一段草稿'));});
-  it('renders follow snapshot and cancels observation only when inactive',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='same-session';const p=await page(f);await waitFor(()=>expect(f.api.follow).toHaveBeenCalledWith('same-session',expect.any(Function),expect.any(Function)));f.frame({type:'snapshot',records:[{type:'event',event:{type:'assistant/message',seq:1,data:{message:{content:[{type:'text',text:'远端真实投影'}]}}}}]});expect(await screen.findByText('远端真实投影')).toBeTruthy();p.rendered.rerender(<RemoteStudioPage __api={f.api} active={false}/>);expect(f.stop).toHaveBeenCalled();expect(f.api.action).not.toHaveBeenCalled();});
-  it('scopes questions to current session and discards canceled or old generation events',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';await page(f);const interaction={eventId:'e',agentId:'s',event:'user-questions/request',generation:2,request:{questions:[{id:'q',question:'选择风格',options:[{label:'安静'}]}]}};f.emit({type:'interaction',interaction:{...interaction,agentId:'other'}});expect(screen.queryByRole('dialog')).toBeNull();f.emit({type:'interaction',interaction});expect(await screen.findByRole('dialog',{name:'远端 Bot 想确认一下'})).toBeTruthy();f.emit({type:'cancel',eventId:'e',generation:2});expect(screen.queryByRole('dialog')).toBeNull();f.emit({type:'ready',generation:3});f.emit({type:'interaction',interaction});expect(screen.queryByRole('dialog')).toBeNull();});
-  it('answers native question using event ID and stable decision ID',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';await page(f);f.emit({type:'interaction',interaction:{eventId:'e',agentId:'s',event:'user-questions/request',generation:1,request:{questions:[{id:'q',question:'选择风格',options:[{label:'安静'}]}]}}});fireEvent.click(await screen.findByRole('radio',{name:'安静'}));fireEvent.click(screen.getByRole('button',{name:'提交选择'}));await waitFor(()=>expect(f.api.answer).toHaveBeenCalledWith('e',{answers:[{id:'q',selected:['安静'],custom:''}]},expect.any(String)));});
-  it('supports native approval and keeps failed decision dialog retryable',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';(f.api.answer as any).mockRejectedValueOnce(new Error('尚未结算'));await page(f);f.emit({type:'interaction',interaction:{eventId:'approval',agentId:'s',event:'approval/request',generation:1,request:{tool:'测试工具'}}});fireEvent.click(await screen.findByRole('button',{name:'允许本次'}));await screen.findByText('尚未结算');fireEvent.click(screen.getByRole('button',{name:'允许本次'}));await waitFor(()=>expect(f.api.answer).toHaveBeenCalledTimes(2));const calls=(f.api.answer as any).mock.calls;expect(calls[0][2]).toBe(calls[1][2]);});
-  it('shows brief review and same-session execute, and prevents premature archive',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';addCreation(f.snapshot.data,{brief:uiBrief()});await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));fireEvent.click(await screen.findByRole('button',{name:'审阅并开始'}));const dialog=await screen.findByRole('dialog',{name:'审阅远端任务书'});fireEvent.click(within(dialog).getByRole('button',{name:'开始创作'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'creation.execute',conversationId:'same-id',creationId:'creation_1',expectedBriefDigest:expect.any(String)})));});
-  it('previews and downloads remote artifacts with revision and no local endpoint',async()=>{const f=fixture();const creation=addCreation(f.snapshot.data,{brief:uiBrief(),executedAt:'now',completedAt:'now'});f.snapshot.data.artifacts={[creation.id]:[{path:'outputs/a.md',name:'a.md',kind:'markdown',mediaType:'text/markdown',bytes:10,source:'declared'}]};await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));fireEvent.click(await screen.findByRole('button',{name:'预览'}));expect(await screen.findByText('远端交付')).toBeTruthy();const links=screen.getAllByRole('link',{name:'下载文件'});for(const link of links)expect(link.getAttribute('href')).toContain('/api/remote/artifact?');});
-  it('separates stop current turn and clear queue confirmation',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';await page(f);fireEvent.click(screen.getByRole('button',{name:'停止当前轮次'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'session.cancel'})));fireEvent.click(screen.getByRole('button',{name:'清空待发送队列'}));expect(await screen.findByText('仅移除尚未处理的输入，不停止当前轮次或第三方后台任务。')).toBeTruthy();expect(f.api.action).toHaveBeenCalledTimes(1);});
-  it('requires explicit prepare and start, never connects automatically',async()=>{const f=await page();fireEvent.click(screen.getByRole('button',{name:'连接配置'}));expect(f.api.connect).not.toHaveBeenCalled();expect(f.api.prepare).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'准备依赖'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.prepare).toHaveBeenCalledTimes(1));});
-  it('displays deployment list and requires explicit source deploy confirmation',async()=>{const f=await page();fireEvent.click(screen.getByRole('button',{name:'远端 Bot'}));fireEvent.click(screen.getByRole('button',{name:'加载本地模板'}));await screen.findByRole('option',{name:'合成模板 · v2'});fireEvent.change(screen.getByLabelText('从本地显式部署 Bot'),{target:{value:'source-id'}});fireEvent.click(screen.getByRole('button',{name:'部署到远端'}));expect(f.api.deploy).not.toHaveBeenCalled();fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.deploy).toHaveBeenCalledWith('source-id'));});
-  it('displays upgrade deferral and external secure token without echoing saved secret',async()=>{const f=fixture();f.view.upgradePending=true;f.view.host={id:'h',name:'远端',mode:'external',url:'https://trusted.example'};await page(f);fireEvent.click(screen.getByRole('button',{name:'连接配置'}));expect((screen.getByLabelText('访问令牌') as HTMLInputElement).value).toBe('');expect((screen.getByLabelText('访问令牌') as HTMLInputElement).type).toBe('password');expect(screen.getByText(/更新已延期/)).toBeTruthy();});
-  it('keeps no remote media or local memory controls',async()=>{await page();expect(screen.queryByText('MemOS Viewer')).toBeNull();expect(screen.queryByRole('button',{name:'新建 Skill'})).toBeNull();expect(REMOTE_STUDIO_CSS).not.toMatch(/#[0-9a-f]{3,8}/i);});
-});
-describe('remote complete workflow boundaries',()=>{
-  it('matches Host canonical SHA-256 and refuses missing secure digest support',async()=>{vi.stubGlobal('crypto',webcrypto);const brief=uiBrief();expect(await remoteBriefDigest(brief)).toBe(createHash('sha256').update(JSON.stringify([brief.title,brief.content,brief.submittedAt])).digest('hex'));vi.stubGlobal('crypto',{});await expect(remoteBriefDigest(brief)).rejects.toThrow('校验');});
-  it('ignores stale revisions but accepts empty deleted-resource snapshots',()=>{const f=fixture();const store=new RemoteSessionStore(f.api);store.replace(f.snapshot);store.replace({...f.snapshot,revisions:{'conversation:same-id':0},data:{...f.snapshot.data,roles:[]}});expect(store.snapshot?.data.roles.length).toBeGreaterThan(0);store.replace({...f.snapshot,revisions:{},data:{...f.snapshot.data,conversations:[]}});expect(store.snapshot?.data.conversations).toEqual([]);store.recover('missing');});
-  it('creates a real explicit conversation and selects receipt ID',async()=>{const f=fixture();(f.api.action as any).mockImplementation(async(c:any)=>{if(c.action==='conversation.create'){f.snapshot.data.conversations.push(uiConversation({id:c.conversationId,title:'新建远端',sessionId:''}));return {receipt:{operationId:c.operationId,action:c.action,status:'committed',result:{id:c.conversationId}},snapshot:f.snapshot};}return {receipt:{operationId:c.operationId,action:c.action,status:'committed'},snapshot:f.snapshot};});await page(f);fireEvent.click(screen.getByRole('button',{name:'新对话'}));await screen.findByRole('heading',{name:'新建远端'});const command=(f.api.action as any).mock.calls[0][0];expect(command.payload.conversationId).toBe(command.conversationId);});
-  it('unknown new conversation blocks another new ID and exposes original query',async()=>{const f=fixture();(f.api.action as any).mockRejectedValue(new Error('建会话回执未知'));await page(f);fireEvent.click(screen.getByRole('button',{name:'新对话'}));const query=await screen.findByRole('button',{name:/查询原操作：/});expect((screen.getByRole('button',{name:'新对话'}) as HTMLButtonElement).disabled).toBe(true);fireEvent.click(query);await waitFor(()=>expect(f.api.operation).toHaveBeenCalledTimes(1));expect(f.api.action).toHaveBeenCalledTimes(1);});
-  it('loads model catalog on user focus and selects model plus preset using remote CAS',async()=>{const f=fixture();(f.api.action as any).mockImplementation(async(c:any)=>({receipt:{operationId:c.operationId,action:c.action,status:'committed',result:c.action==='model.catalog'?{available:true,providers:[{id:'remote-provider',name:'远端模型服务',models:[{id:'m',name:'远端专属模型'}]}]}:null},snapshot:f.snapshot}));await page(f);fireEvent.focus(screen.getByLabelText('远端会话模型'));await screen.findByRole('option',{name:'远端模型服务 · 远端专属模型'});fireEvent.change(screen.getByLabelText('远端会话模型'),{target:{value:JSON.stringify({provider:'remote-provider',model:'m',label:'远端专属模型'})}});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.model.set',payload:{model:{provider:'remote-provider',model:'m',label:'远端专属模型'}}})));fireEvent.change(screen.getByLabelText('远端会话 preset'),{target:{value:'researcher'}});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.preset.set',payload:{agentPreset:'researcher'}})));});
-  it('sets Bot, shows missing Bot validation and sends on Enter but not IME',async()=>{const f=fixture();f.snapshot.data.conversations[0].botId=null;await page(f);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'正文'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await screen.findByText('请先选择远端 Bot 再发送消息。');fireEvent.change(screen.getByLabelText('选择远端 Bot'),{target:{value:'role-llm-research'}});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.bot.set'})));});
-  it('clears draft without creating action and handles explicit default model route',async()=>{const f=await page();fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'草稿'}});fireEvent.click(screen.getByRole('button',{name:'清空输入'}));expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe('');fireEvent.change(screen.getByLabelText('远端会话模型'),{target:{value:'dsh-default'}});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.model.set',payload:{model:null}})));});
-  it('renames, archives, restores and confirms business-only deletion',async()=>{const f=await page();fireEvent.click(screen.getByRole('button',{name:'对话列表'}));fireEvent.click(await screen.findByRole('button',{name:'重命名'}));fireEvent.change(screen.getByLabelText('远端对话标题'),{target:{value:'新名称'}});fireEvent.click(screen.getByRole('button',{name:'保存名称'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.rename',conversationId:'same-id',payload:{title:'新名称'}})));fireEvent.click(screen.getByRole('button',{name:'归档'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.archive'})));f.snapshot.data.conversations[0].archivedAt='now';fireEvent.click(screen.getByRole('button',{name:'关闭'}));fireEvent.click(screen.getByRole('button',{name:'重新读取'}));await waitFor(()=>expect((f.api.status as any).mock.calls.length).toBeGreaterThan(1));await act(async()=>{});fireEvent.click(screen.getByRole('button',{name:'对话列表'}));await screen.findByRole('button',{name:'恢复'});fireEvent.click(screen.getByRole('button',{name:'恢复'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.restore'})));fireEvent.click(screen.getByRole('button',{name:'删除'}));expect(await screen.findByText(/仅删除雕龙阁业务记录/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.delete'})));});
-  it('keeps failed destructive confirmation open and permits cancellation',async()=>{const f=fixture();f.snapshot.data.conversations[0].archivedAt='now';f.snapshot.data.conversations.push(uiConversation({id:'other',title:'其他',sessionId:''}));(f.api.action as any).mockRejectedValue(new Error('删除结果未知'));await page(f);fireEvent.click(screen.getByRole('button',{name:'对话列表'}));fireEvent.click(await screen.findByRole('button',{name:'删除'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await screen.findByText(/删除结果未知/);expect(screen.getByRole('dialog',{name:'删除远端对话？'})).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'取消'}));expect(screen.queryByRole('dialog',{name:'删除远端对话？'})).toBeNull();});
-  it('abandonment requests discard, never presents accepted cancel as completed',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';const creation=addCreation(f.snapshot.data,{brief:uiBrief(),executedAt:'now'});await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));fireEvent.click(await screen.findByRole('button',{name:'放弃本次创作'}));expect(await screen.findByText(/第三方异步动作可能继续/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'creation.abandon',conversationId:'same-id',creationId:creation.id,payload:{queue:'discard'}})));expect(screen.queryByText('已完成')).toBeNull();});
-  it('shows authoritative abandoned state and no deliverables or continuation',async()=>{const f=fixture();const creation=addCreation(f.snapshot.data,{brief:uiBrief(),executedAt:'now'});f.snapshot.terminations[creation.id]={epoch:1,requestedAt:'now',abandonedAt:'now',externalWorkUnknown:true};await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));expect(await screen.findByText('已放弃')).toBeTruthy();expect(screen.queryByRole('button',{name:'放弃本次创作'})).toBeNull();expect(screen.getByText(/第三方后台任务状态未知/)).toBeTruthy();expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).disabled).toBe(true);});
-  it('confirms queue clearing separately and closes confirmation on success',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';await page(f);fireEvent.click(screen.getByRole('button',{name:'清空待发送队列'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'session.queue.clear',conversationId:'same-id'})));await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());});
-  it('uploads bounded remote base64 and never includes other-conversation attachment IDs',async()=>{const f=fixture();const attachment:any={id:'foreign',conversationId:'other',name:'other.txt',kind:'file',uploadBytes:1};f.snapshot.data.pendingAttachments=[attachment];await page(f);const file:any=new File(['abc'],'remote.txt',{type:'text/plain'});file.arrayBuffer=async()=>new TextEncoder().encode('abc').buffer;fireEvent.change(screen.getByLabelText('远端附件'),{target:{files:[file]}});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'attachment.add',conversationId:'same-id',payload:{name:'remote.txt',mediaType:'text/plain',data:'YWJj'}})));fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'正文'}});fireEvent.keyDown(screen.getByLabelText('给远端 Bot 发消息'),{key:'Enter',shiftKey:true});expect(f.api.action).toHaveBeenCalledTimes(1);fireEvent.keyDown(screen.getByLabelText('给远端 Bot 发消息'),{key:'Enter'});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.chat',payload:expect.objectContaining({attachmentIds:[]})})));});
-  it('rejects large file, retains draft, and removes attached remote file by ID',async()=>{const f=fixture();f.snapshot.data.pendingAttachments=[{id:'a',conversationId:'same-id',name:'a.txt',kind:'file',mediaType:'text/plain',createdAt:'now',uploadBytes:3}];await page(f);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'保留'}});const file:any={name:'big',size:21*1024*1024};fireEvent.change(screen.getByLabelText('远端附件'),{target:{files:[file]}});await screen.findByText(/单文件不超过 20 MB/);expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe('保留');fireEvent.click(screen.getByRole('button',{name:'a.txt · 移除'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'attachment.remove',payload:{attachmentId:'a'}})));});
-  it('reads older page and clears disconnected projection error only on new snapshot',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';(f.api.readSession as any).mockResolvedValue({records:[{type:'event',event:{type:'user/message',seq:1,data:{content:[{type:'text',text:'旧消息'}]}}}],hasMore:false});await page(f);await waitFor(()=>expect(f.api.follow).toHaveBeenCalled());f.frame({type:'snapshot',records:[],hasMore:true});fireEvent.click(screen.getByRole('button',{name:'加载更早消息'}));expect(await screen.findByText('旧消息')).toBeTruthy();expect(f.api.readSession).toHaveBeenCalledWith('s',undefined);});
-  it('failed older read reports error and failed snapshot leaves last confirmed data',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';(f.api.readSession as any).mockRejectedValue(new Error('历史失败'));await page(f);await waitFor(()=>expect(f.api.follow).toHaveBeenCalled());f.frame({type:'snapshot',records:[],hasMore:true});fireEvent.click(screen.getByRole('button',{name:'加载更早消息'}));await screen.findByText('历史失败');(f.api.status as any).mockRejectedValue(new Error('离线'));fireEvent.click(screen.getByRole('button',{name:'重新读取'}));await screen.findByText('离线');expect(screen.getByRole('heading',{name:'之前的创作对话'})).toBeTruthy();});
-  it('source failure remains local to explicit template loading',async()=>{const f=fixture();(f.api.deploySources as any).mockRejectedValue(new Error('本地库不可用'));await page(f);expect(f.api.deploySources).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'远端 Bot'}));fireEvent.click(screen.getByRole('button',{name:'加载本地模板'}));await screen.findByText('本地库不可用');fireEvent.click(screen.getByRole('button',{name:'创作'}));expect(screen.getByLabelText('给远端 Bot 发消息')).toBeTruthy();});
-  it('saves managed configuration and explicitly connects/disconnects/upgrades',async()=>{const f=await page();fireEvent.click(screen.getByRole('button',{name:'连接配置'}));fireEvent.change(screen.getByLabelText('主机名称'),{target:{value:'新远端'}});fireEvent.change(screen.getByLabelText(/SSH 别名/),{target:{value:'new-host'}});fireEvent.click(screen.getByRole('button',{name:'保存配置'}));await waitFor(()=>expect(f.api.saveHost).toHaveBeenCalledWith(expect.objectContaining({name:'新远端',sshAlias:'new-host'}),undefined));await act(async()=>{});fireEvent.click(screen.getByRole('button',{name:'连接并预检'}));await waitFor(()=>expect(f.api.connect).toHaveBeenCalled());await act(async()=>{});fireEvent.click(screen.getByRole('button',{name:'断开观察'}));await waitFor(()=>expect(f.api.disconnect).toHaveBeenCalled());await act(async()=>{});fireEvent.click(screen.getByRole('button',{name:'检查并更新'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.upgrade).toHaveBeenCalled());});
-  it('save external token does not echo it after success and starts only after confirmation',async()=>{const f=await page();fireEvent.click(screen.getByRole('button',{name:'连接配置'}));fireEvent.change(screen.getByLabelText('接入方式'),{target:{value:'external'}});fireEvent.change(screen.getByLabelText('受信服务地址'),{target:{value:'https://remote.example'}});fireEvent.change(screen.getByLabelText('访问令牌'),{target:{value:'synthetic-secret'}});fireEvent.click(screen.getByRole('button',{name:'保存配置'}));await waitFor(()=>expect(f.api.saveHost).toHaveBeenCalledWith(expect.objectContaining({mode:'external',url:'https://remote.example'}),'synthetic-secret'));await waitFor(()=>expect(screen.queryByDisplayValue('synthetic-secret')).toBeNull());fireEvent.click(screen.getByRole('button',{name:'启动服务'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.start).toHaveBeenCalled());});
-  it('cancelled interaction cannot resurrect same ID and hidden function has no dialogs',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';const p=await page(f);const interaction={eventId:'e',agentId:'s',event:'approval/request',generation:2,request:{tool:'x'}};f.emit({type:'interaction',interaction});await screen.findByRole('dialog');f.emit({type:'cancel',eventId:'e',generation:2});f.emit({type:'interaction',interaction});expect(screen.queryByRole('dialog')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'对话列表'}));await screen.findByRole('dialog');p.rendered.rerender(<RemoteStudioPage __api={f.api} active={false}/>);expect(screen.queryByRole('dialog')).toBeNull();});
-  it('questions support multi-select custom answer and skip',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';await page(f);f.emit({type:'interaction',interaction:{eventId:'e',agentId:'s',event:'user-questions/request',generation:1,request:{questions:[{id:'q',question:'多选',multiSelect:true,options:[{label:'A',description:'说明'},{label:'B'}]}]}}});fireEvent.click(await screen.findByRole('checkbox',{name:'A · 说明'}));fireEvent.click(screen.getByRole('checkbox',{name:'B'}));fireEvent.click(screen.getByRole('checkbox',{name:'A · 说明'}));fireEvent.change(screen.getByLabelText('其他回答'),{target:{value:'补充'}});fireEvent.click(screen.getByRole('button',{name:'提交选择'}));await waitFor(()=>expect(f.api.answer).toHaveBeenCalledWith('e',{answers:[{id:'q',selected:['B'],custom:'补充'}]},expect.any(String)));f.emit({type:'interaction',interaction:{eventId:'next',agentId:'s',event:'user-questions/request',generation:1,request:{questions:[]}}});fireEvent.click(await screen.findByRole('button',{name:'跳过'}));await waitFor(()=>expect(f.api.answer).toHaveBeenCalledWith('next',{answers:[]},expect.any(String)));});
-  it('image/text preview handles unavailable remote file and closes without local fallback',async()=>{const f=fixture();const c=addCreation(f.snapshot.data,{executedAt:'now',completedAt:'now'});f.snapshot.data.artifacts={[c.id]:[{path:'a.png',name:'a.png',kind:'image',mediaType:'image/png',bytes:1,source:'declared'},{path:'a.txt',name:'a.txt',kind:'text',mediaType:'text/plain',bytes:1,source:'declared'}]};(f.api.artifactText as any).mockRejectedValue(new Error('文件消失'));await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));const buttons=await screen.findAllByRole('button',{name:'预览'});fireEvent.click(buttons[0]);expect(await screen.findByRole('img',{name:'a.png'})).toBeTruthy();fireEvent.click(within(screen.getByRole('dialog',{name:'a.png'})).getAllByRole('button',{name:'关闭'})[1]);fireEvent.click(screen.getAllByRole('button',{name:'预览'})[1]);expect(await screen.findByText('预览不可用：文件消失')).toBeTruthy();});
-});
-describe('remote observation and late response fences',()=>{
-  it('expires failed event stream, ignores delayed old events, and reconnects with a new generation',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';await page(f);const event={eventId:'e',agentId:'s',event:'approval/request',generation:1,request:{tool:'test'}};f.emit({type:'interaction',interaction:event});await screen.findByRole('dialog');const error=(f.api.events as any).mock.calls[0][1];act(()=>error(new Error('观察断开')));expect(screen.queryByRole('dialog')).toBeNull();f.emit({type:'interaction',interaction:event});expect(screen.queryByRole('dialog')).toBeNull();f.emit({type:'ready',generation:2});f.emit({type:'interaction',interaction:{...event,generation:2}});fireEvent.click(await screen.findByRole('button',{name:'拒绝'}));await waitFor(()=>expect(f.api.answer).toHaveBeenCalledWith('e','rejected',expect.any(String)));f.emit({type:'disconnected',generation:2,message:'远端已离线'});await screen.findByText('远端已离线');});
-  it('follow errors become unknown and a new authoritative snapshot clears the warning',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';(f.api.sessionState as any).mockRejectedValue(new Error('原生状态失败'));await page(f);await screen.findByText('原生状态失败');const fail=(f.api.follow as any).mock.calls[0][2];act(()=>fail(new Error('流失败')));await screen.findByText('流失败');f.frame({type:'snapshot',records:[],running:false});expect(screen.queryByText('流失败')).toBeNull();});
-  it('unknown current chat recovers original receipt once and preserves target lock',async()=>{const f=fixture();(f.api.action as any).mockRejectedValue(new Error('unknown'));await page(f);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'原正文'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));fireEvent.click(await screen.findByRole('button',{name:'查询原操作'}));await waitFor(()=>expect(f.api.operation).toHaveBeenCalledTimes(1));expect(f.api.action).toHaveBeenCalledTimes(1);expect((screen.getByLabelText('选择远端 Bot') as HTMLSelectElement).disabled).toBe(true);});
-  it('shows deployed version and remote bound skills, including explicit unavailable names',async()=>{const f=fixture();const bot=f.snapshot.data.roles[0];bot.skillIds=[f.snapshot.data.skills[0].id,'missing'];f.snapshot.deployments[bot.id]={deploymentId:'remote-deployment',roleId:bot.id,sourceRoleId:'source',sourceId:'local',roleRevision:3,hash:'content-hash',createdAt:'now',skills:[{id:'skill',slug:'skill',name:'合成 Skill',version:2,hash:'skillhash'}]};await page(f);expect(screen.getByText(/Skill：/).textContent).toContain('missing');fireEvent.click(screen.getByRole('button',{name:'远端 Bot'}));expect(screen.getByText(/来源版本 3/)).toBeTruthy();expect(screen.getByText(/合成 Skill v2/)).toBeTruthy();});
-  it('chat projection keeps native attachment names and explicit upload IDs on Enter',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';f.snapshot.data.pendingAttachments=[{id:'a',conversationId:'same-id',name:'a.txt',kind:'file',mediaType:'text/plain',createdAt:'now',uploadBytes:3}];await page(f);await waitFor(()=>expect(f.api.follow).toHaveBeenCalled());f.frame({type:'snapshot',running:true,records:[{type:'event',event:{type:'user/message',seq:1,data:{content:[{type:'text',text:'附件消息'},{type:'file',attachment:{name:'历史.txt'}}]}}}]});expect(await screen.findByText('历史.txt')).toBeTruthy();expect(screen.getByText('正在处理…')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'添加附件'}));fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'继续'}});fireEvent.keyDown(screen.getByLabelText('给远端 Bot 发消息'),{key:'Enter'});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.chat',payload:expect.objectContaining({attachmentIds:['a']})})));});
-  it('task Drawer protects archive and editable brief closes on cancel/header close',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';addCreation(f.snapshot.data,{brief:uiBrief()});await page(f);fireEvent.click(screen.getByRole('button',{name:'对话列表'}));expect((screen.getByRole('button',{name:'归档'}) as HTMLButtonElement).disabled).toBe(true);fireEvent.click(screen.getByRole('button',{name:'关闭'}));fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));fireEvent.click(await screen.findByRole('button',{name:'审阅并开始'}));let review=await screen.findByRole('dialog',{name:'审阅远端任务书'});fireEvent.change(within(review).getByLabelText('任务书标题'),{target:{value:'编辑标题'}});fireEvent.change(within(review).getByLabelText('任务书正文'),{target:{value:'编辑正文'}});fireEvent.click(within(review).getByRole('button',{name:'取消'}));expect(screen.queryByRole('dialog',{name:'审阅远端任务书'})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'审阅并开始'}));review=await screen.findByRole('dialog',{name:'审阅远端任务书'});fireEvent.click(within(review).getByRole('button',{name:'关闭'}));fireEvent.click(screen.getByRole('button',{name:'关闭'}));expect(screen.queryByRole('dialog')).toBeNull();});
-  it('header closes artifact modal independently from task Drawer',async()=>{const f=fixture();const c=addCreation(f.snapshot.data,{executedAt:'now',completedAt:'now'});f.snapshot.data.artifacts={[c.id]:[{path:'a.txt',name:'a.txt',kind:'text',mediaType:'text/plain',bytes:1,source:'declared'}]};await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));fireEvent.click(await screen.findByRole('button',{name:'预览'}));const preview=await screen.findByRole('dialog',{name:'a.txt'});fireEvent.click(within(preview).getAllByRole('button',{name:'关闭'})[0]);expect(screen.queryByRole('dialog',{name:'a.txt'})).toBeNull();});
-  it('cancels inline rename and safely reports failed explicit conversation snapshot',async()=>{const f=fixture();f.snapshot.data.conversations.push(uiConversation({id:'other',title:'其他',sessionId:''}));(f.api.snapshot as any).mockResolvedValueOnce(f.snapshot).mockRejectedValue(new Error('目标读取失败'));await page(f);fireEvent.click(screen.getByRole('button',{name:'对话列表'}));fireEvent.click(screen.getAllByRole('button',{name:'重命名'})[0]);fireEvent.click(screen.getByRole('button',{name:'取消改名'}));fireEvent.click(screen.getByRole('button',{name:'其他'}));expect(await screen.findByText('目标读取失败')).toBeTruthy();});
-  it('late old target response cannot replace current draft or emit error in another conversation',async()=>{const f=fixture();let reject:any;(f.api.action as any).mockImplementation(()=>new Promise((_,r)=>{reject=r;}));f.snapshot.data.conversations.push(uiConversation({id:'other',title:'其他',sessionId:''}));await page(f);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'原正文'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));fireEvent.click(screen.getByRole('button',{name:'对话列表'}));fireEvent.click(screen.getByRole('button',{name:'其他'}));fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'另一个草稿'}});await act(async()=>reject(new Error('旧对话迟到错误')));expect(screen.queryByText('旧对话迟到错误')).toBeNull();expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe('另一个草稿');});
-  it('refresh generation ignores old status replies and preserves known snapshot through disconnected state',async()=>{const f=fixture();let resolve:any;(f.api.status as any).mockResolvedValueOnce(f.view).mockImplementationOnce(()=>new Promise(r=>{resolve=r;})).mockResolvedValue({...f.view,phase:'disconnected',message:'仅观察离线'});await page(f);fireEvent.click(screen.getByRole('button',{name:'重新读取'}));fireEvent.click(screen.getByRole('button',{name:'重新读取'}));await screen.findByText('仅观察离线');await act(async()=>resolve({...f.view,message:'迟到错误页'}));expect(screen.queryByText('迟到错误页')).toBeNull();expect(screen.getByText(/上次已确认/)).toBeTruthy();});
-  it('loads fresh snapshot when ready status has no cached runtime',async()=>{const f=fixture();delete f.view.runtime;await page(f);expect(f.api.snapshot).toHaveBeenCalled();});
-  it('exposes unavailable model catalog and failed preparation without clearing existing draft',async()=>{const f=fixture();(f.api.action as any).mockRejectedValue(new Error('模型目录失效'));(f.api.prepare as any).mockRejectedValue(new Error('准备被拒绝'));await page(f);fireEvent.focus(screen.getByLabelText('远端会话模型'));await screen.findByText('模型目录失效');fireEvent.click(screen.getByRole('button',{name:'连接配置'}));fireEvent.click(screen.getByRole('button',{name:'准备依赖'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await screen.findByText('准备被拒绝');expect(screen.getByRole('dialog',{name:'准备独立远端依赖？'})).toBeTruthy();});
-  it('HTTP fetch and invalid body failures are bounded network uncertainty, not admission rejection',async()=>{const api=createRemoteApi(vi.fn(async()=>{throw new Error('offline');}) as any);await expect(api.action(cmd())).rejects.toMatchObject({code:'NETWORK_ERROR'});const malformed=createRemoteApi(vi.fn(async()=>({ok:true,json:async()=>{throw new Error('bad body');}})) as any);await expect(malformed.status()).rejects.toMatchObject({code:'NETWORK_ERROR'});vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>({})})));await createRemoteApi().status();expect(fetch).toHaveBeenCalled();});
-});
-describe('remote minimum and uncertain capability boundaries',()=>{
-  it('handles unconfigured environment with explicit setup and no automatic work',async()=>{const f=fixture();f.view.host=null;f.view.phase='unconfigured';delete f.view.runtime;vi.stubGlobal('crypto',webcrypto);render(<RemoteStudioPage __api={f.api}/>);await screen.findByText('独立远端配置');expect(f.api.action).not.toHaveBeenCalled();fireEvent.change(screen.getByLabelText('主机名称'),{target:{value:'远端'}});fireEvent.change(screen.getByLabelText(/SSH 别名/),{target:{value:'host'}});fireEvent.click(screen.getByRole('button',{name:'保存配置'}));await waitFor(()=>expect(f.api.saveHost).toHaveBeenCalledWith(expect.objectContaining({id:'remote-primary'}),undefined));});
-  it('reports actual capabilities and queued abandonment without claiming completion',async()=>{const f=fixture();f.view.capabilities={protocol:1,version:'0.25.0',deploymentId:'deployment',hostHash:'hash',nodeVersion:'24',runtimeOnly:true,activeWork:null};const c=addCreation(f.snapshot.data,{executedAt:'now'});f.snapshot.terminations[c.id]={epoch:1,requestedAt:'now'};await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));expect(await screen.findByText('放弃待核对')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'关闭'}));fireEvent.click(screen.getByRole('button',{name:'连接配置'}));expect(screen.getByText(/DSH 未知/)).toBeTruthy();});
-  it('supports selected default/custom model snapshots and empty remote preset catalog',async()=>{const f=fixture();f.snapshot.data.conversations[0].modelOverride={mode:'custom',model:{provider:'p',model:'m',label:'固定远端模型'}};f.snapshot.data.executionCatalog=undefined;f.snapshot.data.roles[0].model=null;(f.api.action as any).mockResolvedValue({receipt:{operationId:'read',action:'model.catalog',status:'committed',result:{providers:[{id:'p',models:[{id:'m'}]},{id:'empty'}]}}});const p=await page(f);fireEvent.focus(screen.getByLabelText('远端会话模型'));await screen.findByRole('option',{name:'p · m'});fireEvent.change(screen.getByLabelText('远端会话模型'),{target:{value:''}});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.model.set',payload:{}})));f.snapshot.data.conversations[0].modelOverride={mode:'default'};fireEvent.click(screen.getByRole('button',{name:'重新读取'}));await waitFor(()=>expect((screen.getByLabelText('远端会话模型') as HTMLSelectElement).value).toBe('dsh-default'));fireEvent.click(screen.getByRole('button',{name:'远端 Bot'}));expect(screen.getByText(/模型：远端 DSH 默认/)).toBeTruthy();});
-  it('executes authoritative running stage and ignores unknown Native state shapes',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';addCreation(f.snapshot.data,{executedAt:'now'});(f.api.sessionState as any).mockResolvedValue({});await page(f);await waitFor(()=>expect(f.api.follow).toHaveBeenCalled());f.frame({type:'snapshot',running:true,records:[]});fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));expect(await screen.findByText('执行中')).toBeTruthy();});
-  it('preserves current draft on admitted receipt without snapshot and does not retry unknown response',async()=>{const f=fixture();(f.api.action as any).mockImplementation(async(c:any)=>({receipt:{operationId:c.operationId,action:c.action,status:'unknown'}}));await page(f);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'保留'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await screen.findByRole('button',{name:'查询原操作'});expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe('保留');expect(f.api.status).toHaveBeenCalledTimes(1);});
-  it('viewless committed action refreshes rather than claiming business completion',async()=>{const f=fixture();(f.api.action as any).mockImplementation(async(c:any)=>({receipt:{operationId:c.operationId,action:c.action,status:'committed'}}));await page(f);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'正文'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await waitFor(()=>expect(f.api.status).toHaveBeenCalledTimes(2));expect(screen.queryByText('已完成')).toBeNull();});
-  it('creates from receipt conversationId when no immediate view is available',async()=>{const f=fixture();(f.api.action as any).mockImplementation(async(c:any)=>({receipt:{operationId:c.operationId,action:c.action,status:'committed',result:{conversationId:c.conversationId}}}));await page(f);fireEvent.click(screen.getByRole('button',{name:'新对话'}));await waitFor(()=>expect(f.api.status).toHaveBeenCalledTimes(2));expect(screen.queryByLabelText('给远端 Bot 发消息')).toBeNull();});
-  it('unknown store commands without conversation target remain recoverable and malformed frames stay bounded',async()=>{const f=fixture();const store=new RemoteSessionStore(f.api);(f.api.action as any).mockRejectedValue('unknown');await expect(store.submit({...cmd(),conversationId:undefined,creationId:'creation'})).rejects.toBe('unknown');expect(store.draft('creation').error).toBe('操作结果未知');(f.api.action as any).mockResolvedValue({receipt:{operationId:'bare',action:'read',status:'rejected'}});await store.submit({operationId:'bare',action:'read',payload:{}});expect(store.draft('bare').error).toContain('确定拒绝');store.replace({...f.snapshot,data:{...f.snapshot.data,pendingAttachments:[{id:'a'} as any]}});const chat=new RemoteChatWindow();chat.apply({type:'snapshot'});chat.apply({type:'snapshot',records:[{seq:1,type:'user/message',data:{content:[{type:'text',text:'原生记录'}]}}],state:{running:false}});chat.apply({type:'event',seq:2});chat.apply({type:'session',running:true});chat.apply({type:'state',running:null});chat.apply({type:'unknown'});chat.merge([{type:'other'}]);expect(chat.running).toBe(true);expect(chat.messages[0].text).toBe('原生记录');});
-  it('default API constructor handles available EventSource, omitted optional query fields and fallback HTTP errors',async()=>{class Events {close(){} onmessage:any;onerror:any;constructor(public url:string){}}vi.stubGlobal('EventSource',Events);const fetcher=vi.fn(async()=>({ok:true,json:async()=>({})})) as any;const api=createRemoteApi(fetcher);await api.snapshot();await api.saveHost({id:'h',name:'远端',mode:'managed',sshAlias:'host'});await api.readSession('s');expect(api.artifactUrl('c','a')).not.toContain('revision');const stop=api.events(()=>{},()=>{});stop();const fail=createRemoteApi(vi.fn(async()=>({ok:false,status:500,json:async()=>({})})) as any);await expect(fail.status()).rejects.toMatchObject({code:'REMOTE_ERROR'});});
-  it('late follow, events, catalog and status frames after unmount never resurrect UI',async()=>{const f=fixture();f.snapshot.data.conversations[0].sessionId='s';let resolve:any;(f.api.sessionState as any).mockImplementation(()=>new Promise(r=>{resolve=r;}));const p=await page(f);await waitFor(()=>expect(f.api.follow).toHaveBeenCalled());const [,_frame,fail]=(f.api.follow as any).mock.calls[0];const [event,eventError]=(f.api.events as any).mock.calls[0];p.rendered.unmount();await act(async()=>{resolve({running:true});_frame({type:'snapshot',records:[]});fail(new Error('迟到'));event({type:'ready',generation:1});eventError(new Error('迟到'));});expect(screen.queryByRole('dialog')).toBeNull();});
-});
-describe('remote deployment receipts and reasoning routes',()=>{
-  it('locks duplicate deployment when committed receipt has an unavailable view',async()=>{const f=fixture();(f.api.deploy as any).mockResolvedValue({deployment:{roleId:'new-deployed-bot'},viewUnavailable:true});await page(f);fireEvent.click(screen.getByRole('button',{name:'远端 Bot'}));fireEvent.click(screen.getByRole('button',{name:'加载本地模板'}));await screen.findByRole('option',{name:'合成模板 · v2'});fireEvent.change(screen.getByLabelText('从本地显式部署 Bot'),{target:{value:'source-id'}});fireEvent.click(screen.getByRole('button',{name:'部署到远端'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));expect(await screen.findByText(/已部署，列表读取暂不可用/)).toBeTruthy();expect((screen.getByRole('button',{name:'部署到远端'}) as HTMLButtonElement).disabled).toBe(true);expect(f.api.deploy).toHaveBeenCalledTimes(1);f.snapshot.deployments['new-deployed-bot']={roleId:'new-deployed-bot'} as any;fireEvent.click(screen.getByRole('button',{name:'重新读取'}));await waitFor(()=>expect((screen.getByRole('button',{name:'部署到远端'}) as HTMLButtonElement).disabled).toBe(false));});
-  it('applies deployment snapshot result without redeploying it',async()=>{const f=fixture();(f.api.deploy as any).mockResolvedValue({deployment:{roleId:'bot'},snapshot:f.snapshot});await page(f);fireEvent.click(screen.getByRole('button',{name:'远端 Bot'}));fireEvent.click(screen.getByRole('button',{name:'加载本地模板'}));await screen.findByRole('option',{name:'合成模板 · v2'});fireEvent.change(screen.getByLabelText('从本地显式部署 Bot'),{target:{value:'source-id'}});fireEvent.click(screen.getByRole('button',{name:'部署到远端'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());expect(f.api.deploy).toHaveBeenCalledTimes(1);});
-  it('uses remote catalog reasoning efforts without local credential fallback',async()=>{const f=fixture();(f.api.action as any).mockImplementation(async(c:any)=>({receipt:{operationId:c.operationId,action:c.action,status:'committed',result:{providers:[{id:'p',name:'远端服务',models:[{id:'m',name:'远端模型',reasoning:{efforts:[{id:'high',name:'高推理'},{id:'default'}]}}]}]}},snapshot:f.snapshot}));await page(f);fireEvent.focus(screen.getByLabelText('远端会话模型'));await screen.findByRole('option',{name:'远端服务 · 远端模型 · 高推理'});fireEvent.change(screen.getByLabelText('远端会话模型'),{target:{value:JSON.stringify({provider:'p',model:'m',label:'远端模型',reasoningEffort:'high',reasoningLabel:'高推理'})}});await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.model.set',payload:{model:expect.objectContaining({reasoningEffort:'high'})}})));});
-  it('fences foreign deployment receipt before clearing immutable input and updates attachment cache after confirmed removal',async()=>{const f=fixture();const store=new RemoteSessionStore(f.api);store.replace(f.snapshot);store.edit('same-id','不可迁移');(f.api.action as any).mockImplementation(async(c:any)=>({receipt:{operationId:c.operationId,action:c.action,status:'committed'},snapshot:{...f.snapshot,deploymentId:'foreign'}}));await expect(store.submit(cmd())).rejects.toThrow('身份');expect(store.locked('same-id')).toBe(true);expect(store.draft('same-id').text).toBe('不可迁移');const clean=new RemoteSessionStore(f.api);clean.draft('same-id').attachments=['a'];(f.api.action as any).mockImplementation(async(c:any)=>({receipt:{operationId:c.operationId,action:c.action,status:'committed'}}));await clean.submit({...cmd(),action:'attachment.remove',payload:{attachmentId:'a'}});expect(clean.draft('same-id').attachments).toEqual([]);await clean.submit({...cmd(),operationId:'clear',action:'attachment.clear'});clean.edit('same-id','删除前正文');await clean.submit({...cmd(),operationId:'delete',action:'conversation.delete'});expect(clean.draft('same-id').text).toBe('');});
-});
-describe('bounded remote historical navigation',()=>{
-  it('retains requested older page beyond bounded recent history without losing pagination',()=>{const chat=new RemoteChatWindow();const event=(seq:number)=>({type:'event',event:{type:'user/message',seq,data:{content:[{type:'text',text:String(seq)}]}}});chat.apply({type:'snapshot',records:Array.from({length:600},(_,i)=>event(i+400))});expect(chat.hasMore).toBe(true);chat.merge(Array.from({length:1000},(_,i)=>event(i+1000)));chat.prepend([event(1),event(2)],true);expect(chat.before).toBe(1);expect(chat.messages.map(m=>m.text)).toEqual(['1','2']);expect(chat.hasMore).toBe(true);chat.prepend([],false);expect(chat.hasMore).toBe(false);});
-});
-describe('remote artifact file-digest revisions', () => {
-  it('binds preview and download to the exact 64hex file digest, not resource revision', async () => {
+
+describe('independent remote operation memory', () => {
+  it('isolates same IDs across feature stores and keeps per-conversation drafts', () => {
     const f = fixture();
-    const creation = addCreation(f.snapshot.data, {executedAt:'now',completedAt:'now'});
-    const path = 'outputs/result.md';
-    const digest = 'a'.repeat(64);
-    f.snapshot.revisions[`creation:${creation.id}`] = 999;
-    f.snapshot.artifactRevisions = {[creation.id]:{[path]:digest}};
-    f.snapshot.data.artifacts = {[creation.id]:[{path,name:'result.md',kind:'markdown',mediaType:'text/markdown',bytes:10,source:'declared'}]};
-    const urls = vi.spyOn(f.api, 'artifactUrl');
-    await page(f);
-    fireEvent.click(screen.getByRole('button', {name:/任务与交付/}));
-    const download = await screen.findByRole('link', {name:'下载文件'});
-    expect(new URL(download.getAttribute('href')!, 'http://localhost').searchParams.get('revision')).toBe(digest);
-    fireEvent.click(screen.getByRole('button', {name:'预览'}));
-    await screen.findByText('远端交付');
-    expect(urls).toHaveBeenCalledWith(creation.id,path,digest);
-    expect(urls).toHaveBeenCalledWith(creation.id,path,digest,true);
-    expect(f.api.artifactText).toHaveBeenCalledWith(expect.stringContaining(`revision=${digest}`));
-    expect(urls.mock.calls.every(call => call[2] !== '999')).toBe(true);
+    const a = new RemoteSessionStore(f.api);
+    const b = new RemoteSessionStore(f.api);
+    a.edit('same-id', 'remote');
+    b.edit('same-id', 'local');
+    a.edit('other', 'other');
+    expect(a.draft('same-id').text).toBe('remote');
+    expect(b.draft('same-id').text).toBe('local');
+    expect(a.draft('other').text).toBe('other');
   });
-  it('retains a byte-change 409 error until explicit refresh obtains the new file digest', async () => {
+
+  it('locks synchronously on submitted, prevents duplicate new operation and target editing', async () => {
     const f = fixture();
-    const creation = addCreation(f.snapshot.data, {executedAt:'now',completedAt:'now'});
-    const path = 'outputs/result.txt';
-    const previous = 'b'.repeat(64), current = 'c'.repeat(64);
-    f.snapshot.artifactRevisions = {[creation.id]:{[path]:previous}};
-    f.snapshot.data.artifacts = {[creation.id]:[{path,name:'result.txt',kind:'text',mediaType:'text/plain',bytes:10,source:'declared'}]};
-    (f.api.artifactText as any).mockRejectedValueOnce(new RemoteApiError('交付文件字节已变化，请重新读取。','REVISION_CONFLICT',409)).mockResolvedValue('刷新后的交付正文');
-    await page(f);
-    fireEvent.click(screen.getByRole('button', {name:/任务与交付/}));
-    fireEvent.click(await screen.findByRole('button', {name:'预览'}));
-    await screen.findByText('预览不可用：交付文件字节已变化，请重新读取。');
-    expect(f.api.artifactText).toHaveBeenCalledTimes(1);
-    const preview = screen.getByRole('dialog', {name:'result.txt'});
-    expect(new URL(within(preview).getByRole('link',{name:'下载文件'}).getAttribute('href')!, 'http://localhost').searchParams.get('revision')).toBe(previous);
-    fireEvent.click(within(preview).getAllByRole('button',{name:'关闭'})[1]);
-    fireEvent.click(screen.getByRole('button',{name:'关闭'}));
-    f.snapshot.artifactRevisions = {[creation.id]:{[path]:current}};
-    f.snapshot.data.artifacts[creation.id][0].bytes = 20;
-    fireEvent.click(screen.getByRole('button',{name:'重新读取'}));
-    await act(async()=>{});
-    fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));
-    fireEvent.click(await screen.findByRole('button',{name:'预览'}));
-    await screen.findByText('刷新后的交付正文');
-    expect(f.api.artifactText).toHaveBeenLastCalledWith(expect.stringContaining(`revision=${current}`));
-    expect(f.api.action).not.toHaveBeenCalled();
+    let resolve: any;
+    (f.api.action as any).mockImplementation(() => new Promise(r => { resolve = r; }));
+    const store = new RemoteSessionStore(f.api);
+    store.edit('same-id', '正文');
+    const pending = store.submit(cmd());
+    store.edit('same-id', '变更');
+    expect(store.draft('same-id').text).toBe('正文');
+    await expect(store.submit(cmd('same-id', 'new'))).rejects.toThrow('原操作');
+    store.edit('other', '不阻塞');
+    expect(store.draft('other').text).toBe('不阻塞');
+    resolve({ receipt: { operationId: 'op', action: 'conversation.chat', status: 'admitted' } });
+    await pending;
+    expect(store.draft('same-id').text).toBe('');
+    expect(store.draft('same-id').admitted).toBe(true);
   });
-  it('disables artifacts without a verified file-digest map instead of reading current bytes', async () => {
+
+  it('keeps unknown text and queries original operation without retransmitting', async () => {
     const f = fixture();
-    const creation = addCreation(f.snapshot.data, {executedAt:'now',completedAt:'now'});
-    f.snapshot.revisions[`creation:${creation.id}`] = 42;
-    f.snapshot.artifactRevisions = {};
-    f.snapshot.data.artifacts = {[creation.id]:[{path:'a.txt',name:'a.txt',kind:'text',mediaType:'text/plain',bytes:1,source:'declared'}]};
-    const urls = vi.spyOn(f.api,'artifactUrl');
-    await page(f);
-    fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));
-    expect((await screen.findByRole('button',{name:'预览'}) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button',{name:'下载文件'}) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('版本不可用，请重新读取')).toBeTruthy();
-    expect(urls).not.toHaveBeenCalled();
-    expect(f.api.artifactText).not.toHaveBeenCalled();
+    (f.api.action as any).mockRejectedValue(new Error('回执丢失'));
+    const store = new RemoteSessionStore(f.api);
+    store.edit('same-id', '正文');
+    await expect(store.submit(cmd())).rejects.toThrow('回执丢失');
+    expect(store.locked('same-id')).toBe(true);
+    expect(store.draft('same-id').text).toBe('正文');
+    expect(store.draft('same-id').receipt?.status).toBe('unknown');
+    await store.recover('same-id');
+    expect(f.api.operation).toHaveBeenCalledWith('op');
+    expect(f.api.action).toHaveBeenCalledTimes(1);
+    expect(store.draft('same-id').text).toBe('');
   });
-});
-describe('native interaction wire contract', () => {
-  it('renders only exact native events and never answers an unknown waterfall automatically', async () => {
-    const f=fixture(); f.snapshot.data.conversations[0].sessionId='s'; await page(f);
-    for(const event of ['permission','unknown/request','ask_user_question','some-question/request']) {
-      f.emit({type:'interaction',interaction:{eventId:event,agentId:'s',event,generation:1,request:{questions:[{id:'q',question:'未知问题'}],toolName:'unknown'}}});
-      expect(screen.queryByRole('dialog')).toBeNull();
-    }
-    expect(f.api.answer).not.toHaveBeenCalled();
-    f.emit({type:'interaction',interaction:{eventId:'native-approval',agentId:'s',event:'approval/request',generation:1,request:{toolName:'bash',callId:'call',reason:'写测试文件'}}});
-    await screen.findByRole('dialog',{name:'远端权限确认'});
-    expect(f.api.answer).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button',{name:'允许本次'}));
-    await waitFor(()=>expect(f.api.answer).toHaveBeenCalledWith('native-approval','allowed-once',expect.any(String)));
-  });
-  it('uses camel-case multiSelect and keeps question approval intent as structured option labels', async () => {
-    const f=fixture(); f.snapshot.data.conversations[0].sessionId='s'; await page(f);
-    f.emit({type:'interaction',interaction:{eventId:'native-question',agentId:'s',event:'user-questions/request',generation:1,request:{wait:{callId:'call',timed:true},questions:[{id:'q',question:'确认两项范围',multiSelect:true,options:[{label:'允许'},{label:'仅测试'}]}]}}});
-    const dialog=await screen.findByRole('dialog',{name:'远端 Bot 想确认一下'});
-    fireEvent.click(within(dialog).getByRole('checkbox',{name:'允许'}));
-    fireEvent.click(within(dialog).getByRole('checkbox',{name:'仅测试'}));
-    fireEvent.click(within(dialog).getByRole('button',{name:'提交选择'}));
-    await waitFor(()=>expect(f.api.answer).toHaveBeenCalledWith('native-question',{answers:[{id:'q',selected:['允许','仅测试'],custom:''}]},expect.any(String)));
-    expect((f.api.answer as any).mock.calls[0][1]).not.toBe('allowed-once');
-    f.emit({type:'interaction',interaction:{eventId:'question-approval',agentId:'s',event:'user-questions/request',generation:1,request:{questions:[{id:'permit',question:'确认测试范围',detail:'仅访问自有测试目录。',intent:{kind:'approval',approve:'允许',reject:'拒绝'},options:[{label:'允许'},{label:'拒绝'}]}]}}});
-    const approval = await screen.findByRole('dialog',{name:'远端 Bot 想确认一下'});
-    expect(within(approval).getByText('仅访问自有测试目录。')).toBeTruthy();
-    expect((within(approval).getByLabelText('其他回答') as HTMLInputElement).disabled).toBe(true);
-    fireEvent.click(within(approval).getByRole('radio',{name:'允许'}));
-    fireEvent.click(within(approval).getByRole('button',{name:'提交选择'}));
-    await waitFor(()=>expect(f.api.answer).toHaveBeenCalledWith('question-approval',{answers:[{id:'permit',selected:['允许']}]},expect.any(String)));
-  });
-});
-describe('native question batch completeness',()=>{
-  it('skips every native question exactly once with empty selected labels',async()=>{
-    const f=fixture();f.snapshot.data.conversations[0].sessionId='s';await page(f);
-    f.emit({type:'interaction',interaction:{eventId:'batch',agentId:'s',event:'user-questions/request',generation:1,request:{questions:[{id:'one',question:'第一问'},{id:'two',question:'第二问'}]}}});
-    fireEvent.click(await screen.findByRole('button',{name:'跳过'}));
-    await waitFor(()=>expect(f.api.answer).toHaveBeenCalledWith('batch',{answers:[{id:'one',selected:[]},{id:'two',selected:[]}]},expect.any(String)));
-  });
-});
-describe('authoritative remote refresh and passive lifecycle updates',()=>{
-  it('always reads authority when status caches stale ready or needs-update runtime',async()=>{
-    const f=fixture();const cached=structuredClone(f.snapshot);f.view.runtime=cached;
-    addCreation(f.snapshot.data,{brief:uiBrief()});await page(f);
-    expect(f.api.snapshot).toHaveBeenCalled();expect(screen.getByRole('button',{name:/任务与交付 · 待确认/})).toBeTruthy();
-    f.view.phase='needs-update';fireEvent.click(screen.getByRole('button',{name:'重新读取'}));await act(async()=>{});
-    expect(f.api.snapshot).toHaveBeenCalledTimes(2);expect((screen.getByRole('button',{name:'发送'}) as HTMLButtonElement).disabled).toBe(true);
-  });
-  it('updates autonomous Native brief and completion from bounded read-only polling, then stops hidden observation',async()=>{
-    const f=fixture();f.snapshot.data.conversations[0].sessionId='s';f.view.runtime=structuredClone(f.snapshot);vi.stubGlobal('crypto',webcrypto);vi.useFakeTimers();
-    const mounted=render(<RemoteStudioPage __api={f.api}/>);await act(async()=>{});
-    expect(screen.queryByRole('button',{name:/任务与交付/})).toBeNull();
-    const creation=addCreation(f.snapshot.data,{brief:uiBrief()});
-    f.frame({type:'event',event:{type:'tool/result',seq:1,data:{toolName:'creator_studio_brief_save'}}});
-    await act(async()=>{await vi.advanceTimersByTimeAsync(2000);});
-    expect(screen.getByRole('button',{name:/任务与交付 · 待确认/})).toBeTruthy();
-    creation.executedAt='now';creation.completedAt='now';f.snapshot.data.artifacts={[creation.id]:[{path:'done.txt',name:'done.txt',kind:'text',mediaType:'text/plain',bytes:1,source:'declared'}]};f.snapshot.artifactRevisions={[creation.id]:{'done.txt':'d'.repeat(64)}};
-    f.frame({type:'event',event:{type:'tool/result',seq:2,data:{toolName:'creator_studio_execution_complete'}}});
-    await act(async()=>{await vi.advanceTimersByTimeAsync(2000);});
-    expect(screen.getByRole('button',{name:/任务与交付 · 已完成 · 1/})).toBeTruthy();expect(f.api.action).not.toHaveBeenCalled();expect(f.api.connect).not.toHaveBeenCalled();
-    mounted.rerender(<RemoteStudioPage __api={f.api} active={false}/>);const count=(f.api.snapshot as any).mock.calls.length;
-    await act(async()=>{await vi.advanceTimersByTimeAsync(6000);});expect(f.api.snapshot).toHaveBeenCalledTimes(count);
-  });
-  it('coalesces a slow polling read and does not apply its late response to hidden feature',async()=>{
-    const f=fixture();f.snapshot.data.conversations[0].sessionId='s';vi.stubGlobal('crypto',webcrypto);vi.useFakeTimers();const mounted=render(<RemoteStudioPage __api={f.api}/>);await act(async()=>{});
-    let resolve:any;(f.api.snapshot as any).mockImplementation(()=>new Promise(r=>{resolve=r;}));
-    await act(async()=>{await vi.advanceTimersByTimeAsync(6000);});expect(f.api.snapshot).toHaveBeenCalledTimes(2);
-    mounted.rerender(<RemoteStudioPage __api={f.api} active={false}/>);
-    const late=structuredClone(f.snapshot);addCreation(late.data,{brief:uiBrief()});await act(async()=>resolve(late));
-    expect(screen.queryByRole('button',{name:/任务与交付/})).toBeNull();
-  });
-  it('recovers unknown abandon by original operation then reads terminal authority and permits archive',async()=>{
-    const f=fixture();f.snapshot.data.conversations[0].sessionId='s';const creation=addCreation(f.snapshot.data,{brief:uiBrief(),executedAt:'now'});f.snapshot.terminations[creation.id]={epoch:1,requestedAt:'now'};const cached=structuredClone(f.snapshot);f.view.runtime=cached;(f.api.sessionState as any).mockResolvedValue({running:true});
-    // Start before abandonment admission; the first response is lost, never resubmit it.
-    delete f.snapshot.terminations[creation.id];(f.api.action as any).mockRejectedValueOnce(new Error('放弃回执未知'));
-    (f.api.operation as any).mockImplementation(async(operationId:string)=>{f.snapshot.terminations[creation.id]={epoch:2,requestedAt:'now',abandonedAt:'now'};return {operationId,action:'creation.abandon',status:'committed'};});
-    await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));fireEvent.click(await screen.findByRole('button',{name:'放弃本次创作'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));
-    await screen.findAllByText(/放弃回执未知/);fireEvent.click(screen.getByRole('button',{name:'取消'}));fireEvent.click(screen.getByRole('button',{name:'关闭'}));
-    fireEvent.click(await screen.findByRole('button',{name:/查询原操作：@termination/}));await waitFor(()=>expect(f.api.operation).toHaveBeenCalledTimes(1));await act(async()=>{});
-    expect(screen.getByRole('button',{name:/任务与交付 · 已放弃/})).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'对话列表'}));expect((await screen.findByRole('button',{name:'归档'}) as HTMLButtonElement).disabled).toBe(false);
-    expect(f.api.action).toHaveBeenCalledTimes(1);expect(f.api.snapshot).toHaveBeenCalledTimes(2);
-  });
-  it('rejects malformed artifact digest and polling failure preserves last confirmed state',async()=>{
-    const f=fixture();const creation=addCreation(f.snapshot.data,{executedAt:'now',completedAt:'now'});f.snapshot.artifactRevisions={[creation.id]:{'a.txt':'42'}};f.snapshot.data.artifacts={[creation.id]:[{path:'a.txt',name:'a.txt',kind:'text',mediaType:'text/plain',bytes:1,source:'declared'}]};await page(f);fireEvent.click(screen.getByRole('button',{name:/任务与交付/}));expect((await screen.findByRole('button',{name:'预览'}) as HTMLButtonElement).disabled).toBe(true);expect(screen.queryByRole('link',{name:'下载文件'})).toBeNull();
-  });
-});
-describe('passive polling errors',()=>{
-  it('preserves last confirmed snapshot when passive authority fails and clears interval on unmount',async()=>{
-    const f=fixture();f.snapshot.data.conversations[0].sessionId='s';vi.stubGlobal('crypto',webcrypto);vi.useFakeTimers();const mounted=render(<RemoteStudioPage __api={f.api}/>);await act(async()=>{});
-    (f.api.snapshot as any).mockRejectedValue(new Error('权威读取暂失败'));await act(async()=>{await vi.advanceTimersByTimeAsync(2000);});expect(screen.getByText('权威读取暂失败')).toBeTruthy();expect(screen.getByRole('heading',{name:'之前的创作对话'})).toBeTruthy();const count=(f.api.snapshot as any).mock.calls.length;mounted.unmount();await act(async()=>{await vi.advanceTimersByTimeAsync(6000);});expect(f.api.snapshot).toHaveBeenCalledTimes(count);
-  });
-});
-describe('explicit termination beside unknown original input',()=>{
-  it('uses independent stable termination slots without replacing original unknown chat or text',async()=>{
-    const f=fixture();const store=new RemoteSessionStore(f.api);store.edit('same-id','保留原正文');
-    (f.api.action as any).mockRejectedValueOnce(new Error('首发未知'));await expect(store.submit(cmd())).rejects.toThrow('首发未知');
-    const original=structuredClone(store.draft('same-id').operation);
-    await store.submit({...cmd(),operationId:'stop-op',action:'session.cancel',payload:{}});
-    expect(store.draft('same-id').operation).toEqual(original);expect(store.draft('same-id').text).toBe('保留原正文');expect(store.locked('same-id')).toBe(true);
-    (f.api.action as any).mockRejectedValueOnce(new Error('清队列未知'));await expect(store.submit({...cmd(),operationId:'queue-op',action:'session.queue.clear',payload:{}})).rejects.toThrow('清队列未知');
-    const queueKey=remoteOperationMemoryKey('session.queue.clear','same-id');
-    await expect(store.submit({...cmd(),operationId:'new-queue-op',action:'session.queue.clear',payload:{}})).rejects.toThrow('原操作');
-    expect(store.pending().map(([,d])=>d.operation!.operationId)).toEqual(['op','queue-op']);await store.recover(queueKey);expect(f.api.operation).toHaveBeenCalledWith('queue-op');expect(store.draft('same-id').operation).toEqual(original);
-  });
-  it('unknown first input still offers stop and explicit queue clearing while chat and target stay locked',async()=>{
-    const f=fixture();const store=new RemoteSessionStore(f.api);(f.api.action as any).mockRejectedValueOnce(new Error('首发结果未知'));await page(f,store);
-    fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'不要重发'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await screen.findByRole('button',{name:'查询原操作'});const original=structuredClone(store.draft('same-id').operation);
-    expect((screen.getByLabelText('选择远端 Bot') as HTMLSelectElement).disabled).toBe(true);expect((screen.getByLabelText('远端会话模型') as HTMLSelectElement).disabled).toBe(true);
-    const stop=screen.getByRole('button',{name:'停止当前轮次'});expect((stop as HTMLButtonElement).disabled).toBe(false);fireEvent.click(stop);await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'session.cancel',conversationId:'same-id'})));await act(async()=>{});
-    fireEvent.click(screen.getByRole('button',{name:'清空待发送队列'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'session.queue.clear',conversationId:'same-id'})));await act(async()=>{});
-    expect(store.draft('same-id').operation).toEqual(original);expect(store.draft('same-id').text).toBe('不要重发');expect((screen.getByRole('button',{name:'发送'}) as HTMLButtonElement).disabled).toBe(true);
-    const calls=(f.api.action as any).mock.calls.map((call:any)=>call[0]);expect(calls.filter((c:any)=>c.action==='conversation.chat')).toHaveLength(1);expect(new Set(calls.map((c:any)=>c.operationId)).size).toBe(3);
-  });
-  it('unknown first input can explicitly abandon the actual newly discovered creation without altering original operation',async()=>{
-    const f=fixture();const store=new RemoteSessionStore(f.api);(f.api.action as any).mockRejectedValueOnce(new Error('首发结果未知'));await page(f,store);
-    fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'原始正文'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await screen.findByRole('button',{name:'查询原操作'});const original=structuredClone(store.draft('same-id').operation);
-    const creation=addCreation(f.snapshot.data,{brief:uiBrief()});f.snapshot.revisions[`creation:${creation.id}`]=7;
-    (f.api.action as any).mockImplementation(async(c:any)=>{f.snapshot.terminations[creation.id]={epoch:2,requestedAt:'now',abandonedAt:'now'};return {receipt:{operationId:c.operationId,action:c.action,status:'committed'},snapshot:f.snapshot};});
-    fireEvent.click(screen.getByRole('button',{name:'放弃本次创作'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));
-    await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'creation.abandon',conversationId:'same-id',creationId:creation.id,expectedRevision:7,payload:{queue:'discard'}})));
-    expect(f.api.snapshot).toHaveBeenCalledWith('same-id');expect(store.draft('same-id').operation).toEqual(original);expect(store.draft('same-id').text).toBe('原始正文');expect((f.api.action as any).mock.calls.filter((call:any)=>call[0].action==='conversation.chat')).toHaveLength(1);
-  });
-  it('does not fabricate a creation or resubmit chat when abandonment target remains unconfirmed',async()=>{
-    const f=fixture();const store=new RemoteSessionStore(f.api);(f.api.action as any).mockRejectedValueOnce(new Error('首发结果未知'));await page(f,store);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'原正文'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await screen.findByRole('button',{name:'查询原操作'});
-    fireEvent.click(screen.getByRole('button',{name:'放弃本次创作'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await screen.findAllByText(/远端尚未确认本次创作/);expect(f.api.action).toHaveBeenCalledTimes(1);expect(store.draft('same-id').text).toBe('原正文');expect(store.locked('same-id')).toBe(true);expect(store.draft(remoteOperationMemoryKey('creation.abandon','same-id')).busy).toBe(false);
-  });
-});
-describe('terminated delivery receipts are not admission',()=>{
-  it('preserves original body and receipt IDs without marking terminated chat admitted',async()=>{
-    const f=fixture();const store=new RemoteSessionStore(f.api);store.edit('same-id','接受与否未知的正文');(f.api.action as any).mockRejectedValueOnce(new Error('unknown'));await expect(store.submit(cmd())).rejects.toThrow();
-    (f.api.operation as any).mockResolvedValue({operationId:'op',action:'conversation.chat',status:'committed',result:{deliveryTerminated:true,inputAcceptanceUnknown:true,terminationReason:'abandoned'}});await store.recover('same-id');
-    expect(store.draft('same-id').text).toBe('接受与否未知的正文');expect(store.draft('same-id').receipt?.operationId).toBe('op');expect(store.draft('same-id').terminated).toBe(true);expect(store.draft('same-id').admitted).not.toBe(true);expect(store.locked('same-id')).toBe(true);expect(store.draft('same-id').error).toContain('输入已终止');await expect(store.submit({...cmd(),operationId:'new'})).rejects.toThrow('原操作');
-  });
-  it('shows terminated acceptance uncertainty and authoritative abandoned state instead of creation success',async()=>{
-    const f=fixture();const store=new RemoteSessionStore(f.api);const creation=addCreation(f.snapshot.data,{brief:uiBrief()});(f.api.action as any).mockRejectedValueOnce(new Error('unknown'));await page(f,store);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'保留核对正文'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await screen.findByRole('button',{name:'查询原操作'});
-    (f.api.operation as any).mockImplementation(async(operationId:string)=>{f.snapshot.terminations[creation.id]={epoch:2,requestedAt:'now',abandonedAt:'now'};return {operationId,action:'conversation.chat',status:'committed',result:{deliveryTerminated:true,inputAcceptanceUnknown:true,terminationReason:'abandoned'}};});fireEvent.click(screen.getByRole('button',{name:'查询原操作'}));await screen.findByText(/输入已终止；是否曾被 Native 接受仍未知/);await act(async()=>{});expect(screen.getByRole('button',{name:/任务与交付 · 已放弃/})).toBeTruthy();expect(screen.queryByText('已完成')).toBeNull();expect((screen.getByLabelText('给远端 Bot 发消息') as HTMLTextAreaElement).value).toBe('保留核对正文');expect((screen.getByRole('button',{name:'发送'}) as HTMLButtonElement).disabled).toBe(true);expect(f.api.action).toHaveBeenCalledTimes(1);
-  });
-});
-describe('terminated input lifecycle operations',()=>{
-  it('keeps composer and Spec locked while historical lifecycle gets independent slots and preserves cut receipt',async()=>{
-    const f=fixture();const store=new RemoteSessionStore(f.api);const input=store.draft('same-id');input.terminated=true;input.text='保留原输入';input.receipt={operationId:'cut-op',action:'conversation.chat',status:'committed',result:{deliveryTerminated:true,inputAcceptanceUnknown:true}};
-    expect(store.locked('same-id')).toBe(true);expect(store.pendingLocked('same-id')).toBe(false);expect(store.actionLocked('conversation.chat','same-id')).toBe(true);expect(store.actionLocked('conversation.bot.set','same-id')).toBe(true);expect(store.actionLocked('conversation.model.set','same-id')).toBe(true);
-    for(const action of ['conversation.archive','conversation.restore','conversation.rename','conversation.delete']) {expect(store.actionLocked(action,'same-id')).toBe(false);await store.submit({...cmd(),action,operationId:`life-${action}`,payload:{}});expect(input.receipt?.operationId).toBe('cut-op');expect(input.text).toBe('保留原输入');}
-    expect(store.locked('same-id')).toBe(true);store.edit('same-id','不能改写');expect(input.text).toBe('保留原输入');
-    (f.api.action as any).mockRejectedValueOnce(new Error('归档结果未知'));await expect(store.submit({...cmd(),action:'conversation.archive',operationId:'archive-unknown'})).rejects.toThrow('归档结果未知');expect(store.actionLocked('conversation.archive','same-id')).toBe(true);await expect(store.submit({...cmd(),action:'conversation.archive',operationId:'blind-retry'})).rejects.toThrow('原操作');await store.recover(store.operationKey('conversation.archive','same-id'));expect(f.api.operation).toHaveBeenCalledWith('archive-unknown');expect(input.receipt?.operationId).toBe('cut-op');
-  });
-  it('completes unknown chat, independent abandonment, cut-receipt query, archive and delete with no extra Native prompt',async()=>{
-    const f=fixture();const store=new RemoteSessionStore(f.api);const nativePrompts:string[]=[];let creationId='';
-    (f.api.action as any).mockImplementation(async(command:any)=>{
-      if(command.action==='conversation.chat'){nativePrompts.push(command.payload.text);f.snapshot.data.conversations[0].sessionId='same-native-session';const creation=addCreation(f.snapshot.data,{brief:uiBrief()});creationId=creation.id;f.snapshot.revisions[`creation:${creationId}`]=1;throw new Error('首发回执未知');}
-      if(command.action==='creation.abandon')f.snapshot.terminations[creationId]={epoch:2,requestedAt:'now',abandonedAt:'now'};
-      if(command.action==='conversation.archive'){f.snapshot.data.conversations[0].archivedAt='now';f.snapshot.revisions['conversation:same-id']=2;}
-      if(command.action==='conversation.delete'){f.snapshot.data.conversations=[];f.snapshot.data.creations=[];f.snapshot.revisions['conversation:same-id']=3;}
-      return {receipt:{operationId:command.operationId,action:command.action,status:'committed'},snapshot:f.snapshot};
+
+  it('only durable rejected unlocks retry and keeps text', async () => {
+    const f = fixture();
+    (f.api.action as any).mockResolvedValue({
+      receipt: { operationId: 'op', action: 'conversation.chat', status: 'rejected', error: { code: 'CAS_CONFLICT', message: '版本冲突' } },
     });
-    (f.api.operation as any).mockImplementation(async(operationId:string)=>({operationId,action:'conversation.chat',status:'committed',result:{deliveryTerminated:true,inputAcceptanceUnknown:true,terminationReason:'abandoned'}}));
-    await page(f,store);fireEvent.change(screen.getByLabelText('给远端 Bot 发消息'),{target:{value:'原Native输入不重发'}});fireEvent.click(screen.getByRole('button',{name:'发送'}));await screen.findByRole('button',{name:'查询原操作'});const originalId=store.draft('same-id').operation!.operationId;
-    fireEvent.click(screen.getByRole('button',{name:'放弃本次创作'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'creation.abandon',creationId,conversationId:'same-id'})));await act(async()=>{});
-    fireEvent.click(screen.getByRole('button',{name:'查询原操作'}));await screen.findByText(/输入已终止；是否曾被 Native 接受仍未知/);await act(async()=>{});expect(store.draft('same-id').receipt?.operationId).toBe(originalId);expect((screen.getByRole('button',{name:'发送'}) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button',{name:'对话列表'}));const archive=await screen.findByRole('button',{name:'归档'});expect((archive as HTMLButtonElement).disabled).toBe(false);fireEvent.click(archive);await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.archive',conversationId:'same-id'})));await act(async()=>{});
-    fireEvent.click(screen.getByRole('button',{name:'对话列表'}));fireEvent.click(await screen.findByRole('button',{name:'删除'}));fireEvent.click(await screen.findByRole('button',{name:'确认'}));await waitFor(()=>expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({action:'conversation.delete',conversationId:'same-id',expectedRevision:2})));await act(async()=>{});
-    expect(nativePrompts).toEqual(['原Native输入不重发']);expect(f.api.operation).toHaveBeenCalledWith(originalId);expect(store.draft('same-id').receipt?.operationId).toBe(originalId);expect(store.draft('same-id').text).toBe('原Native输入不重发');expect(f.snapshot.data.conversations).toEqual([]);expect(f.snapshot.data.creations).toEqual([]);
-    const commands=(f.api.action as any).mock.calls.map((call:any)=>call[0]);expect(commands.map((command:any)=>command.action)).toEqual(['conversation.chat','creation.abandon','conversation.archive','conversation.delete']);expect(new Set(commands.map((command:any)=>command.operationId)).size).toBe(4);
+    const store = new RemoteSessionStore(f.api);
+    store.edit('same-id', '正文');
+    await store.submit(cmd());
+    expect(store.locked('same-id')).toBe(false);
+    expect(store.draft('same-id').text).toBe('正文');
+    expect(store.draft('same-id').error).toBe('版本冲突');
+  });
+
+  it('prepared stays locked, ignores wrong receipt and distinguishes committed view failure', async () => {
+    const f = fixture();
+    (f.api.action as any).mockResolvedValue({ receipt: { operationId: 'op', action: 'conversation.chat', status: 'prepared' } });
+    const store = new RemoteSessionStore(f.api);
+    await store.submit(cmd());
+    store.settle('same-id', { operationId: 'wrong', action: 'conversation.chat', status: 'committed' });
+    expect(store.locked('same-id')).toBe(true);
+    store.settle('same-id', { operationId: 'op', action: 'conversation.chat', status: 'committed', viewUnavailable: true });
+    expect(store.draft('same-id').error).toContain('已接受');
+  });
+
+  it('rejects cross-deployment snapshot instead of migrating drafts', () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api);
+    store.replace(f.snapshot);
+    store.edit('same-id', '正文');
+    expect(() => store.replace({ ...f.snapshot, deploymentId: 'different' })).toThrow('身份');
+    expect(store.draft('same-id').text).toBe('正文');
+  });
+
+  it('fences foreign deployment receipt before clearing immutable input', async () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api);
+    store.replace(f.snapshot);
+    store.edit('same-id', '不可迁移');
+    (f.api.action as any).mockImplementation(async (c: any) => ({
+      receipt: { operationId: c.operationId, action: c.action, status: 'committed' },
+      snapshot: { ...f.snapshot, deploymentId: 'foreign' },
+    }));
+    await expect(store.submit(cmd())).rejects.toThrow('身份');
+    expect(store.locked('same-id')).toBe(true);
+    expect(store.draft('same-id').text).toBe('不可迁移');
+  });
+
+  it('does not replace text after failed recovery', async () => {
+    const f = fixture();
+    (f.api.action as any).mockRejectedValue(new Error('offline'));
+    (f.api.operation as any).mockRejectedValue(new Error('offline'));
+    const store = new RemoteSessionStore(f.api);
+    await expect(store.submit(cmd())).rejects.toThrow();
+    await expect(store.recover('same-id')).rejects.toThrow();
+    expect(store.draft('same-id').busy).toBe(false);
+    expect(store.locked('same-id')).toBe(true);
+  });
+
+  it('ignores stale revisions but accepts empty deleted-resource snapshots', async () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api);
+    store.replace(f.snapshot);
+    store.replace({ ...f.snapshot, revisions: { 'conversation:same-id': 0 }, data: { ...f.snapshot.data, roles: [] } });
+    expect(store.snapshot?.data.roles.length).toBeGreaterThan(0);
+    store.replace({ ...f.snapshot, revisions: {}, data: { ...f.snapshot.data, conversations: [] } });
+    expect(store.snapshot?.data.conversations).toEqual([]);
+    await store.recover('missing');
+  });
+
+  it('updates attachment cache after confirmed removal and clears text on confirmed delete', async () => {
+    const f = fixture();
+    const clean = new RemoteSessionStore(f.api);
+    clean.draft('same-id').attachments = ['a'];
+    (f.api.action as any).mockImplementation(async (c: any) => ({
+      receipt: { operationId: c.operationId, action: c.action, status: 'committed' },
+    }));
+    await clean.submit({ ...cmd(), action: 'attachment.remove', payload: { attachmentId: 'a' } });
+    expect(clean.draft('same-id').attachments).toEqual([]);
+    await clean.submit({ ...cmd(), operationId: 'clear', action: 'attachment.clear' });
+    clean.edit('same-id', '删除前正文');
+    await clean.submit({ ...cmd(), operationId: 'delete', action: 'conversation.delete' });
+    expect(clean.draft('same-id').text).toBe('');
+  });
+
+  it('keeps unknown store commands without conversation target recoverable', async () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api);
+    (f.api.action as any).mockRejectedValue('unknown');
+    await expect(store.submit({ ...cmd(), conversationId: undefined, creationId: 'creation' })).rejects.toBe('unknown');
+    expect(store.draft('creation').error).toBe('操作结果未知');
+    (f.api.action as any).mockResolvedValue({ receipt: { operationId: 'bare', action: 'read', status: 'rejected' } });
+    await store.submit({ operationId: 'bare', action: 'read', payload: {} });
+    expect(store.draft('bare').error).toContain('确定拒绝');
   });
 });
-describe('remote HTTP API',()=>{
-  it('uses own prefix envelopes and operation/read/artifact query contracts',async()=>{const fetcher=vi.fn(async()=>({ok:true,json:async()=>({}),text:async()=>'text'})) as any;const api=createRemoteApi(fetcher);await api.saveHost({id:'h',name:'远端',mode:'managed',sshAlias:'host'},'secret');await api.prepare();await api.start();await api.upgrade();await api.deploy('role');await api.deploySources();await api.snapshot('c');await api.action(cmd());await api.operation('op');await api.readSession('s',4,10);await api.sessionState('s');await api.answer('e','allowed-once','d');await api.disconnect();await api.connect();await api.status();expect(fetcher.mock.calls[0][0]).toBe('/creator-studio/api/remote/host');expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({token:'secret'});expect(fetcher.mock.calls.some((c:any)=>c[0].includes('beforeSeq=4')&&c[0].includes('maxMessages=10'))).toBe(true);const url=api.artifactUrl('c','a b.md','v2',true);expect(url).toContain('revision=v2');expect(await api.artifactText(url)).toBe('text');expect(()=>api.artifactText('https://evil')).toThrow('非远端');});
-  it('reports bounded timeout even if injected fetch never settles',async()=>{vi.useFakeTimers();const api=createRemoteApi(vi.fn(()=>new Promise(()=>{})) as any,null,50);const pending=expect(api.action(cmd())).rejects.toMatchObject({code:'TIMEOUT'});await vi.advanceTimersByTimeAsync(51);await pending;});
-  it('reports HTTP failure, stream parsing and observer cancellation without agent stop',async()=>{const api=createRemoteApi(vi.fn(async()=>({ok:false,status:409,json:async()=>({error:{message:'冲突',code:'CONFLICT'}})})) as any);await expect(api.status()).rejects.toMatchObject({code:'CONFLICT',status:409});let source:any;class Events {onmessage:any;onerror:any;close=vi.fn();constructor(public url:string){source=this;}}const stream=createRemoteApi(undefined,Events);const receive=vi.fn(),fail=vi.fn();const stop=stream.follow('s',receive,fail);source.onmessage({data:JSON.stringify({type:'snapshot',records:[]})});expect(receive).toHaveBeenCalled();source.onmessage({data:'bad'});source.onerror();expect(fail).toHaveBeenCalledTimes(2);stop();expect(source.close).toHaveBeenCalledTimes(1);const unavailable=createRemoteApi(undefined,null);unavailable.events(receive,fail)();expect(fail).toHaveBeenCalledTimes(3);expect(new RemoteApiError('e').code).toBe('REMOTE_ERROR');});
+
+describe('explicit termination beside unknown original input', () => {
+  it('uses independent stable termination slots without replacing original unknown chat or text', async () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api);
+    store.edit('same-id', '保留原正文');
+    (f.api.action as any).mockRejectedValueOnce(new Error('首发未知'));
+    await expect(store.submit(cmd())).rejects.toThrow('首发未知');
+    const original = structuredClone(store.draft('same-id').operation);
+    await store.submit({ ...cmd(), operationId: 'stop-op', action: 'session.cancel', payload: {} });
+    expect(store.draft('same-id').operation).toEqual(original);
+    expect(store.draft('same-id').text).toBe('保留原正文');
+    expect(store.locked('same-id')).toBe(true);
+    (f.api.action as any).mockRejectedValueOnce(new Error('清队列未知'));
+    await expect(store.submit({ ...cmd(), operationId: 'queue-op', action: 'session.queue.clear', payload: {} })).rejects.toThrow('清队列未知');
+    const queueKey = remoteOperationMemoryKey('session.queue.clear', 'same-id');
+    await expect(store.submit({ ...cmd(), operationId: 'new-queue-op', action: 'session.queue.clear', payload: {} })).rejects.toThrow('原操作');
+    expect(store.pending().map(([, draft]) => draft.operation!.operationId)).toEqual(['op', 'queue-op']);
+    await store.recover(queueKey);
+    expect(f.api.operation).toHaveBeenCalledWith('queue-op');
+    expect(store.draft('same-id').operation).toEqual(original);
+  });
+});
+
+describe('terminated delivery receipts are not admission', () => {
+  it('preserves original body and receipt IDs without marking terminated chat admitted', async () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api);
+    store.edit('same-id', '接受与否未知的正文');
+    (f.api.action as any).mockRejectedValueOnce(new Error('unknown'));
+    await expect(store.submit(cmd())).rejects.toThrow();
+    (f.api.operation as any).mockResolvedValue({
+      operationId: 'op',
+      action: 'conversation.chat',
+      status: 'committed',
+      result: { deliveryTerminated: true, inputAcceptanceUnknown: true, terminationReason: 'abandoned' },
+    });
+    await store.recover('same-id');
+    expect(store.draft('same-id').text).toBe('接受与否未知的正文');
+    expect(store.draft('same-id').receipt?.operationId).toBe('op');
+    expect(store.draft('same-id').terminated).toBe(true);
+    expect(store.draft('same-id').admitted).not.toBe(true);
+    expect(store.locked('same-id')).toBe(true);
+    expect(store.draft('same-id').error).toContain('输入已终止');
+    await expect(store.submit({ ...cmd(), operationId: 'new' })).rejects.toThrow('原操作');
+  });
+});
+
+describe('terminated input lifecycle operations', () => {
+  it('keeps composer and Spec locked while historical lifecycle gets independent slots and preserves cut receipt', async () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api);
+    const input = store.draft('same-id');
+    input.terminated = true;
+    input.text = '保留原输入';
+    input.receipt = {
+      operationId: 'cut-op',
+      action: 'conversation.chat',
+      status: 'committed',
+      result: { deliveryTerminated: true, inputAcceptanceUnknown: true },
+    };
+    expect(store.locked('same-id')).toBe(true);
+    expect(store.pendingLocked('same-id')).toBe(false);
+    expect(store.actionLocked('conversation.chat', 'same-id')).toBe(true);
+    expect(store.actionLocked('conversation.bot.set', 'same-id')).toBe(true);
+    expect(store.actionLocked('conversation.model.set', 'same-id')).toBe(true);
+    for (const action of ['conversation.archive', 'conversation.restore', 'conversation.rename', 'conversation.delete']) {
+      expect(store.actionLocked(action, 'same-id')).toBe(false);
+      await store.submit({ ...cmd(), action, operationId: 'life-' + action, payload: {} });
+      expect(input.receipt?.operationId).toBe('cut-op');
+      expect(input.text).toBe('保留原输入');
+    }
+    expect(store.locked('same-id')).toBe(true);
+    store.edit('same-id', '不能改写');
+    expect(input.text).toBe('保留原输入');
+    (f.api.action as any).mockRejectedValueOnce(new Error('归档结果未知'));
+    await expect(store.submit({ ...cmd(), action: 'conversation.archive', operationId: 'archive-unknown' })).rejects.toThrow('归档结果未知');
+    expect(store.actionLocked('conversation.archive', 'same-id')).toBe(true);
+    await expect(store.submit({ ...cmd(), action: 'conversation.archive', operationId: 'blind-retry' })).rejects.toThrow('原操作');
+    await store.recover(store.operationKey('conversation.archive', 'same-id'));
+    expect(f.api.operation).toHaveBeenCalledWith('archive-unknown');
+    expect(input.receipt?.operationId).toBe('cut-op');
+  });
+});
+
+describe('Native follow projection', () => {
+  const user = (seq: number, text: string) => ({
+    type: 'event',
+    event: { type: 'user/message', seq, data: { source: { kind: 'creator-studio' }, content: [{ type: 'text', text }] } },
+  });
+
+  it('uses snapshot.records and merges duplicate seq increments once', () => {
+    const chat = new RemoteChatWindow();
+    chat.apply({ type: 'snapshot', records: [user(1, 'a')], running: true, hasMore: true });
+    chat.apply(user(2, 'b'));
+    chat.apply(user(2, 'b'));
+    expect(chat.messages.map(m => m.text)).toEqual(['a', 'b']);
+    expect(chat.running).toBe(true);
+    expect(chat.before).toBe(1);
+    chat.apply({ type: 'state', running: false });
+    expect(chat.running).toBe(false);
+  });
+
+  it('new snapshot replaces old window and pageable history sorts records', () => {
+    const chat = new RemoteChatWindow();
+    chat.apply({ type: 'snapshot', records: [user(3, 'c')] });
+    chat.merge([user(1, 'a'), user(2, 'b')]);
+    expect(chat.messages.map(m => m.text)).toEqual(['a', 'b', 'c']);
+    chat.apply({ type: 'snapshot', records: [user(5, 'e')] });
+    expect(chat.messages.map(m => m.text)).toEqual(['e']);
+  });
+
+  it('bounds history and accepts bare page events', () => {
+    const chat = new RemoteChatWindow();
+    chat.merge(Array.from({ length: 1100 }, (_, i) => user(i, String(i)).event));
+    expect(chat.records).toHaveLength(1000);
+    expect(chat.before).toBe(100);
+  });
+
+  it('retains requested older page beyond bounded recent history without losing pagination', () => {
+    const chat = new RemoteChatWindow();
+    const event = (seq: number) => ({
+      type: 'event',
+      event: { type: 'user/message', seq, data: { content: [{ type: 'text', text: String(seq) }] } },
+    });
+    chat.apply({ type: 'snapshot', records: Array.from({ length: 600 }, (_, i) => event(i + 400)) });
+    expect(chat.hasMore).toBe(true);
+    chat.merge(Array.from({ length: 1000 }, (_, i) => event(i + 1000)));
+    chat.prepend([event(1), event(2)], true);
+    expect(chat.before).toBe(1);
+    expect(chat.messages.map(m => m.text)).toEqual(['1', '2']);
+    expect(chat.hasMore).toBe(true);
+    chat.prepend([], false);
+    expect(chat.hasMore).toBe(false);
+  });
+
+  it('keeps malformed frames bounded', () => {
+    const chat = new RemoteChatWindow();
+    chat.apply({ type: 'snapshot' });
+    chat.apply({
+      type: 'snapshot',
+      records: [{ seq: 1, type: 'user/message', data: { content: [{ type: 'text', text: '原生记录' }] } }],
+      state: { running: false },
+    });
+    chat.apply({ type: 'event', seq: 2 });
+    chat.apply({ type: 'session', running: true });
+    chat.apply({ type: 'state', running: null });
+    chat.apply({ type: 'unknown' });
+    chat.merge([{ type: 'other' }]);
+    expect(chat.running).toBe(true);
+    expect(chat.messages[0].text).toBe('原生记录');
+  });
+});
+
+describe('remote HTTP API', () => {
+  it('uses own prefix envelopes and operation/read/artifact query contracts', async () => {
+    const fetcher = vi.fn(async () => ({ ok: true, json: async () => ({}), text: async () => 'text' })) as any;
+    const api = createRemoteApi(fetcher);
+    await api.saveHost({ id: 'h', name: '远端', mode: 'managed', sshAlias: 'host' }, 'secret');
+    await api.hosts();
+    await api.sshConfig();
+    await api.activateHost('h');
+    await api.removeHost('h');
+    await api.prepare();
+    await api.start();
+    await api.upgrade();
+    await api.deploy('role');
+    await api.deploySources();
+    await api.snapshot('c');
+    await api.action(cmd());
+    await api.operation('op');
+    await api.readSession('s', 4, 10);
+    await api.sessionState('s');
+    await api.answer('e', 'allowed-once', 'd');
+    await api.disconnect();
+    await api.connect();
+    await api.status();
+    const urls = fetcher.mock.calls.map((call: any) => call[0]);
+    expect(urls[0]).toBe('/creator-studio/api/remote/host');
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({ token: 'secret' });
+    expect(urls).toContain('/creator-studio/api/remote/hosts');
+    expect(urls).toContain('/creator-studio/api/remote/ssh-config');
+    const activate = fetcher.mock.calls.find((call: any) => call[0] === '/creator-studio/api/remote/host/activate');
+    expect(JSON.parse(activate[1].body)).toEqual({ id: 'h' });
+    const remove = fetcher.mock.calls.find((call: any) => call[0] === '/creator-studio/api/remote/host/remove');
+    expect(JSON.parse(remove[1].body)).toEqual({ id: 'h' });
+    expect(urls).toContain('/creator-studio/api/remote/prepare');
+    expect(urls).toContain('/creator-studio/api/remote/start');
+    expect(urls).toContain('/creator-studio/api/remote/upgrade');
+    const deploy = fetcher.mock.calls.find((call: any) => call[0] === '/creator-studio/api/remote/deploy');
+    expect(JSON.parse(deploy[1].body)).toEqual({ roleId: 'role' });
+    expect(urls).toContain('/creator-studio/api/remote/deploy/sources');
+    expect(urls.some(url => url.includes('/snapshot?conversationId=c'))).toBe(true);
+    expect(urls.some(url => url.includes('/operation?operationId=op'))).toBe(true);
+    expect(urls.some(url => url.includes('beforeSeq=4') && url.includes('maxMessages=10'))).toBe(true);
+    expect(urls.some(url => url.includes('/session/state?sessionId=s'))).toBe(true);
+    const answer = fetcher.mock.calls.find((call: any) => call[0] === '/creator-studio/api/remote/answer');
+    expect(JSON.parse(answer[1].body)).toEqual({ eventId: 'e', outcome: 'allowed-once', decisionId: 'd' });
+    expect(urls).toContain('/creator-studio/api/remote/disconnect');
+    expect(urls).toContain('/creator-studio/api/remote/connect');
+    expect(urls).toContain('/creator-studio/api/remote/status');
+    const url = api.artifactUrl('c', 'a b.md', 'v2', true);
+    expect(url).toContain('revision=v2');
+    expect(url).toContain('download=1');
+    expect(await api.artifactText(url)).toBe('text');
+    expect(() => api.artifactText('https://evil')).toThrow('非远端');
+  });
+
+  it('reports bounded timeout even if injected fetch never settles', async () => {
+    vi.useFakeTimers();
+    const api = createRemoteApi(vi.fn(() => new Promise(() => {})) as any, null, 50);
+    const pending = expect(api.action(cmd())).rejects.toMatchObject({ code: 'TIMEOUT' });
+    await vi.advanceTimersByTimeAsync(51);
+    await pending;
+  });
+
+  it('gives lifecycle setup requests a longer timeout than ordinary actions', async () => {
+    vi.useFakeTimers();
+    let finish: any;
+    const api = createRemoteApi(vi.fn(() => new Promise(resolve => { finish = resolve; })) as any, null, 50);
+    let settled = false;
+    const pending = api.prepare().then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(settled).toBe(false);
+    finish({ ok: true, json: async () => ({}) });
+    await pending;
+    expect(settled).toBe(true);
+  });
+
+  it('reports HTTP failure, stream parsing and observer cancellation without agent stop', async () => {
+    const api = createRemoteApi(vi.fn(async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: { message: '冲突', code: 'CONFLICT' } }),
+    })) as any);
+    await expect(api.status()).rejects.toMatchObject({ code: 'CONFLICT', status: 409 });
+    let source: any;
+    class Events {
+      onmessage: any;
+      onerror: any;
+      close = vi.fn();
+      constructor(public url: string) { source = this; }
+    }
+    const stream = createRemoteApi(undefined, Events);
+    const receive = vi.fn();
+    const fail = vi.fn();
+    const stop = stream.follow('s', receive, fail);
+    source.onmessage({ data: JSON.stringify({ type: 'snapshot', records: [] }) });
+    expect(receive).toHaveBeenCalled();
+    source.onmessage({ data: 'bad' });
+    source.onerror();
+    expect(fail).toHaveBeenCalledTimes(2);
+    stop();
+    expect(source.close).toHaveBeenCalledTimes(1);
+    const unavailable = createRemoteApi(undefined, null);
+    unavailable.events(receive, fail)();
+    expect(fail).toHaveBeenCalledTimes(3);
+    expect(new RemoteApiError('e').code).toBe('REMOTE_ERROR');
+  });
+
+  it('HTTP fetch and invalid body failures are bounded network uncertainty', async () => {
+    const offline = createRemoteApi(vi.fn(async () => { throw new Error('offline'); }) as any);
+    await expect(offline.action(cmd())).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    const malformed = createRemoteApi(vi.fn(async () => ({ ok: true, json: async () => { throw new Error('bad body'); } })) as any);
+    await expect(malformed.status()).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({}) })));
+    await createRemoteApi().status();
+    expect(fetch).toHaveBeenCalled();
+  });
+
+  it('default API constructor handles available EventSource and omitted optional query fields', async () => {
+    class Events {
+      close = vi.fn();
+      onmessage: any;
+      onerror: any;
+      constructor(public url: string) {}
+    }
+    vi.stubGlobal('EventSource', Events);
+    const fetcher = vi.fn(async () => ({ ok: true, json: async () => ({}) })) as any;
+    const api = createRemoteApi(fetcher);
+    await api.snapshot();
+    await api.saveHost({ id: 'h', name: '远端', mode: 'managed', sshAlias: 'host' });
+    await api.readSession('s');
+    expect(api.artifactUrl('c', 'a')).not.toContain('revision');
+    const stop = api.events(() => {}, () => {});
+    stop();
+    const fail = createRemoteApi(vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })) as any);
+    await expect(fail.status()).rejects.toMatchObject({ code: 'REMOTE_ERROR' });
+  });
 });

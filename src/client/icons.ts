@@ -42,4 +42,6 @@ export const ICON_PATHS: Record<string, string[]> = {
   platform: ['M12 3l9 4.5-9 4.5-9-4.5z', 'M3 12l9 4.5 9-4.5', 'M3 16.5L12 21l9-4.5'],
   settings: ['M4 7h8', 'M16 7h4', 'M4 17h4', 'M12 17h8', 'M14 4v6', 'M10 14v6'],
   panel: ['M4 4h16v16H4z', 'M14 4v16', 'M8 9h2', 'M8 13h2', 'M8 17h2'],
+  computer: ['M3 5h18v11H3z', 'M8 20h8', 'M12 16v4'],
+  server: ['M4 5h16v6H4z', 'M4 13h16v6H4z', 'M8 8h.1', 'M8 16h.1'],
 };

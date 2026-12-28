@@ -1,0 +1,1065 @@
+import type { RemoteCommand, RemoteInteraction, RemoteRuntimeSnapshot, RemoteView } from '../../shared/remote';
+import type { CreationRecord, StudioData } from '../../shared/types';
+import type { RemoteApi, RemoteEvent } from './api';
+import { RemoteChatWindow, RemoteSessionStore, remoteOperationMemoryKey } from './session-store';
+import { remoteBriefDigest } from './brief-digest';
+import { REMOTE_PHASE_LABELS } from '../work-location';
+
+const HEX64 = /^[a-f0-9]{64}$/;
+const NOOP_SUBSCRIBE = () => () => {};
+const newId = () => 'remote-' + crypto.randomUUID();
+
+function pickLatestConversation(conversations: any[]): string | null {
+  return [...(conversations || [])]
+    .filter(item => !item.archivedAt)
+    .sort((a, b) => String(b.lastActiveAt || '').localeCompare(String(a.lastActiveAt || '')))[0]?.id || null;
+}
+
+function messageOf(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/**
+ * Remote creation is the same CreateWorkspace as local creation, with a remote
+ * adapter underneath. It keeps the remote feature's own API, session store,
+ * drafts, busy/error boundary and protocol semantics; it never falls back to
+ * the local workspace and never reuses a local conversation ID.
+ */
+export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: any) {
+  const { useState, useEffect, useRef, useMemo, useSyncExternalStore } = React;
+  const {
+    Button, Field, TextInput, Select, Modal, ConfirmDialog, Notice, InlineError,
+    Spinner, Icon, ErrorBoundary,
+  } = core;
+
+  function InteractionDialog({ interaction, api, onDone }: any) {
+    const [answers, setAnswers] = useState({} as any);
+    const [custom, setCustom] = useState({} as any);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const decision = useRef(newId());
+    const submittedOutcome = useRef(undefined as any);
+    const [submitted, setSubmitted] = useState(false);
+    const questions = Array.isArray(interaction.request.questions) ? interaction.request.questions : [];
+    const questionMode = interaction.event === 'user-questions/request';
+    async function answer(outcome: any) {
+      if (busy) return;
+      setBusy(true);
+      setError('');
+      try {
+        if (submittedOutcome.current === undefined) submittedOutcome.current = structuredClone(outcome);
+        setSubmitted(true);
+        await api.answer(interaction.eventId, submittedOutcome.current, decision.current);
+        onDone();
+      } catch (failure) {
+        setError(messageOf(failure, '回答失败；请核对该请求仍有效。'));
+      } finally {
+        setBusy(false);
+      }
+    }
+    return (
+      <Modal
+        title={questionMode ? '远端 Bot 想确认一下' : '远端权限确认'}
+        subtitle="仅回答当前远端会话；取消观察不会停止远端任务。"
+        busy={busy}
+        onClose={onDone}
+        footer={questionMode ? (
+          <>
+            <Button disabled={busy} onClick={() => answer({ answers: questions.map((q: any, i: number) => ({ id: q.id || String(i), selected: [] })) })}>跳过</Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              onClick={() => answer({
+                answers: questions.map((q: any, i: number) => ({
+                  id: q.id || String(i),
+                  selected: answers[i] || [],
+                  ...(q.intent?.kind === 'approval' ? {} : { custom: custom[i] || '' }),
+                })),
+              })}
+            >提交选择</Button>
+          </>
+        ) : (
+          <>
+            <Button disabled={busy} onClick={() => answer('rejected')}>拒绝</Button>
+            <Button variant="primary" loading={busy} onClick={() => answer('allowed-once')}>允许本次</Button>
+          </>
+        )}
+      >
+        {questionMode ? (
+          <div className="cs-askList">
+            {questions.map((q: any, i: number) => {
+              const selectedValues = answers[i] || [];
+              const multi = Boolean(q.multiSelect ?? q.multi_select);
+              return (
+                <div className="cs-askItem" key={q.id || i}>
+                  <div className="cs-askMeta">
+                    {q.header ? <span className="cs-askHeader">{q.header}</span> : null}
+                    <span className="cs-askMode">{multi ? '可多选' : '单选'}</span>
+                  </div>
+                  <div className="cs-askQuestion">{q.question}</div>
+                  {q.detail ? <div className="cs-askQuestion">{q.detail}</div> : null}
+                  {(q.options || []).length ? (
+                    <div className="cs-askOptions" role={multi ? 'group' : 'radiogroup'} aria-label={q.question}>
+                      {(q.options || []).map((option: any) => {
+                        const selected = selectedValues.includes(option.label);
+                        return (
+                          <Button
+                            key={option.label}
+                            variant="quiet"
+                            role={multi ? 'checkbox' : 'radio'}
+                            aria-checked={selected}
+                            aria-label={option.label}
+                            disabled={busy || submitted}
+                            className={'cs-askOption' + (selected ? ' cs-askOption--selected' : '')}
+                            onClick={() => setAnswers({
+                              ...answers,
+                              [i]: multi
+                                ? (selected ? selectedValues.filter((value: string) => value !== option.label) : [...selectedValues, option.label])
+                                : [option.label],
+                            })}
+                          >
+                            <span className="cs-askCheck" aria-hidden="true">{selected ? <Icon name="check" size={12} /> : null}</span>
+                            <span className="cs-askOptionText">
+                              <span className="cs-askOptionLabel">{option.label}</span>
+                              {option.description ? <span className="cs-askOptionDesc">{option.description}</span> : null}
+                            </span>
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                  <Field label="其他回答">
+                    <TextInput
+                      value={custom[i] || ''}
+                      disabled={busy || submitted || q.intent?.kind === 'approval'}
+                      onChange={(event: any) => setCustom({ ...custom, [i]: event.target.value })}
+                    />
+                  </Field>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <pre className="cs-approvalPre">{JSON.stringify(interaction.request, null, 2)}</pre>
+        )}
+        {error ? <InlineError>{error}</InlineError> : null}
+      </Modal>
+    );
+  }
+
+  function RemotePageFrame({ locationPicker, title, eyebrow, onManage, children }: any) {
+    return (
+      <div className="cs-page cs-createPage">
+        <header className="cs-createTop">
+          <div className="cs-createHeading">
+            <div className="cs-createTitleRow">
+              {eyebrow ? <span className="cs-createEyebrow">{eyebrow}</span> : null}
+              <h1 className="cs-createTitle">{title}</h1>
+            </div>
+            <div className="cs-createContext" aria-label="当前工作位置">{locationPicker}</div>
+          </div>
+          {onManage ? (
+            <div className="cs-createTopActions">
+              <Button size="sm" variant="quiet" icon="settings" iconSize={15} onClick={onManage}>管理远端…</Button>
+            </div>
+          ) : null}
+        </header>
+        <div className="cs-createStage">{children}</div>
+      </div>
+    );
+  }
+
+  function RemoteCreateInner(props: any) {
+    const api: RemoteApi = props.api;
+    const view: RemoteView = props.view;
+    const active = props.active !== false;
+    const notify = typeof props.notify === 'function' ? props.notify : () => {};
+    const locationPicker = props.locationPicker;
+    const onManage = props.onManage;
+    const [sessionStore, setSessionStore] = useState(props.store || null);
+    const [current, setCurrent] = useState((props.__initialCurrent || null) as string | null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [confirm, setConfirm] = useState(null as any);
+    const [chatWindow, setChatWindow] = useState(new RemoteChatWindow());
+    const [chatRevision, setChatRevision] = useState(0);
+    const [followNonce, setFollowNonce] = useState(0);
+    const [loadingOlder, setLoadingOlder] = useState(false);
+    const [interactions, setInteractions] = useState([] as RemoteInteraction[]);
+    const [gateBusy, setGateBusy] = useState(false);
+    const aliveRef = useRef(true);
+    const loadGeneration = useRef(0);
+    const busyRef = useRef(false);
+    const currentRef = useRef(current);
+    const sessionStoreRef = useRef(sessionStore);
+    const chatWindowRef = useRef(chatWindow);
+    const activeRef = useRef(active);
+    currentRef.current = current;
+    sessionStoreRef.current = sessionStore;
+    chatWindowRef.current = chatWindow;
+    activeRef.current = active;
+
+    const ready = view.phase === 'ready' && Boolean(view.host) && Boolean(sessionStore);
+    const snapshot = sessionStore?.snapshot || null;
+    const data = snapshot?.data;
+    const conversations = data?.conversations || [];
+    const conversation = conversations.find((item: any) => item.id === current && !item.archivedAt) || null;
+    const creation = conversation ? data?.creations?.find((item: any) => item.conversationId === conversation.id) || null : null;
+    const role = conversation?.botId ? data?.roles?.find((item: any) => item.id === conversation.botId) || null : null;
+    const termination = creation ? snapshot?.terminations?.[creation.id] : undefined;
+    const draftKey = current || 'new';
+    const draft = sessionStore ? sessionStore.draft(draftKey) : { text: '', attachments: [], busy: false, error: '' } as any;
+    const writable = ready && !draft.terminated && !termination?.requestedAt && !conversation?.archivedAt;
+    const composerDisabled = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
+    const specLocked = !writable || !sessionStore || sessionStore.locked(draftKey) || Boolean(draft.admitted) || Boolean(draft.uploading);
+    const canTerminate = ready && !termination?.abandonedAt && !conversation?.archivedAt;
+
+    const subscribeStore = sessionStore ? sessionStore.subscribe : NOOP_SUBSCRIBE;
+    const readStoreVersion = sessionStore ? sessionStore.version : () => 0;
+    useSyncExternalStore(subscribeStore, readStoreVersion, readStoreVersion);
+
+    useEffect(() => {
+      aliveRef.current = true;
+      return () => {
+        aliveRef.current = false;
+        loadGeneration.current += 1;
+      };
+    }, []);
+
+    function fail(message: string) {
+      setError(message);
+      notify(message, 'error');
+    }
+
+    function applySnapshot(fresh: RemoteRuntimeSnapshot) {
+      const currentStore = sessionStoreRef.current;
+      if (!currentStore) return;
+      if (currentStore.snapshot && currentStore.snapshot.deploymentId !== fresh.deploymentId) {
+        const nextStore = typeof props.onResetStore === 'function' ? props.onResetStore() : new RemoteSessionStore(api);
+        const resolved = nextStore || new RemoteSessionStore(api);
+        sessionStoreRef.current = resolved;
+        setSessionStore(resolved);
+        resolved.replace(fresh);
+        return;
+      }
+      currentStore.replace(fresh);
+    }
+
+    function normalizedSnapshot(): StudioData | null {
+      if (!data) return null;
+      const activeId = current && conversations.some((item: any) => item.id === current && !item.archivedAt) ? current : null;
+      const artifacts = { ...(data.artifacts || {}) } as Record<string, any>;
+      for (const record of data.creations || []) {
+        const term = snapshot?.terminations?.[record.id];
+        if (!record.completedAt || term?.requestedAt) delete artifacts[record.id];
+      }
+      return {
+        ...data,
+        activeConversationId: activeId,
+        pendingAttachments: (data.pendingAttachments || []).filter((item: any) => !item.conversationId || item.conversationId === activeId),
+        artifacts,
+      };
+    }
+
+    async function loadInitial() {
+      const generation = ++loadGeneration.current;
+      const store = sessionStoreRef.current;
+      if (!store || view.phase !== 'ready' || !view.host) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError('');
+      try {
+        let target = currentRef.current;
+        let fresh: RemoteRuntimeSnapshot;
+        try {
+          fresh = await api.snapshot(target || undefined);
+        } catch (failure) {
+          if (!target) throw failure;
+          target = null;
+          fresh = await api.snapshot();
+        }
+        if (generation !== loadGeneration.current) return;
+        if (target && !fresh.data.conversations.some((item: any) => item.id === target && !item.archivedAt)) {
+          target = pickLatestConversation(fresh.data.conversations);
+          if (target) fresh = await api.snapshot(target);
+        } else if (!target) {
+          target = pickLatestConversation(fresh.data.conversations);
+          if (target) fresh = await api.snapshot(target);
+        }
+        if (generation !== loadGeneration.current) return;
+        applySnapshot(fresh);
+        currentRef.current = target;
+        setCurrent(target);
+        setLoading(false);
+      } catch (failure) {
+        if (generation !== loadGeneration.current) return;
+        setError(messageOf(failure, '读取远端工作区失败。'));
+        setLoading(false);
+      }
+    }
+
+    useEffect(() => {
+      void loadInitial();
+      return () => { loadGeneration.current += 1; };
+    }, [api, view.host?.id, view.phase, sessionStore]);
+
+    async function refreshFor(id: string) {
+      try {
+        const fresh = await api.snapshot(id);
+        if (currentRef.current === id || currentRef.current === null) {
+          applySnapshot(fresh);
+          currentRef.current = id;
+          setCurrent(id);
+        }
+      } catch (failure) {
+        setError(messageOf(failure, '读取远端对话失败。'));
+      }
+    }
+
+    useEffect(() => {
+      if (!data) return;
+      const activeConversations = data.conversations.filter((item: any) => !item.archivedAt);
+      if (!current || !activeConversations.some((item: any) => item.id === current)) {
+        const next = pickLatestConversation(activeConversations);
+        if (next !== current) {
+          currentRef.current = next;
+          setCurrent(next);
+          if (next) void refreshFor(next);
+        }
+      }
+    }, [data, current]);
+
+    const sessionId = conversation?.sessionId || '';
+
+    useEffect(() => {
+      const win = new RemoteChatWindow();
+      chatWindowRef.current = win;
+      setChatWindow(win);
+      setChatRevision((value: number) => value + 1);
+      if (!active || view.phase !== 'ready' || !sessionId) return;
+      let valid = true;
+      const update = () => { if (valid) setChatRevision((value: number) => value + 1); };
+      const stop = api.follow(sessionId, (frame: any) => {
+        if (!valid) return;
+        win.apply(frame);
+        update();
+      }, (failure: Error) => {
+        if (!valid) return;
+        win.error = failure.message;
+        win.running = null;
+        update();
+      });
+      api.sessionState(sessionId).then((state: any) => {
+        if (!valid) return;
+        win.running = typeof state?.running === 'boolean' ? state.running : null;
+        update();
+      }).catch((failure: Error) => {
+        if (!valid) return;
+        win.error = failure.message;
+        update();
+      });
+      return () => { valid = false; stop(); };
+    }, [api, sessionId, conversation?.id, view.phase, active, followNonce]);
+
+    useEffect(() => {
+      if (!active || view.phase !== 'ready' || !conversation?.sessionId || !current) return;
+      const target = current;
+      const sid = conversation.sessionId;
+      let valid = true;
+      let reading = false;
+      const timer = setInterval(async () => {
+        if (reading || !valid) return;
+        reading = true;
+        try {
+          const [fresh, state] = await Promise.all([
+            api.snapshot(target),
+            api.sessionState(sid).catch(() => null),
+          ]);
+          if (!valid || currentRef.current !== target) return;
+          applySnapshot(fresh);
+          if (state && typeof state.running === 'boolean') {
+            const win = chatWindowRef.current;
+            win.running = state.running;
+            setChatRevision((value: number) => value + 1);
+          }
+        } catch (failure) {
+          if (valid) setError(messageOf(failure, '远端权威状态暂不可读取；保留上次确认的记录。'));
+        } finally {
+          reading = false;
+        }
+      }, 2000);
+      return () => { valid = false; clearInterval(timer); };
+    }, [api, current, conversation?.sessionId, view.phase, active]);
+
+    useEffect(() => {
+      if (!active || view.phase !== 'ready') {
+        setInteractions([]);
+        return;
+      }
+      let valid = true;
+      let generation = -1;
+      let connected = true;
+      const canceled = new Set<string>();
+      const stop = api.events((event: RemoteEvent) => {
+        if (!valid || (!connected && event.type !== 'ready')) return;
+        if (event.type === 'ready') connected = true;
+        const eventGeneration = event.type === 'interaction' ? event.interaction.generation : event.generation;
+        if (eventGeneration < generation) return;
+        if (eventGeneration > generation) {
+          generation = eventGeneration;
+          canceled.clear();
+          setInteractions([]);
+        }
+        if (event.type === 'cancel') {
+          canceled.add(eventGeneration + '/' + event.eventId);
+          setInteractions(items => items.filter(item => item.eventId !== event.eventId));
+        } else if (event.type === 'interaction') {
+          const key = eventGeneration + '/' + event.interaction.eventId;
+          if (!canceled.has(key)) {
+            setInteractions(items => [...items.filter(item => item.eventId !== event.interaction.eventId), event.interaction]);
+          }
+        } else {
+          setInteractions([]);
+          if (event.type === 'disconnected') {
+            connected = false;
+            setError(event.message || '远端观察已断开，问题请求已过期；重新连接读取。');
+          }
+        }
+      }, (failure: Error) => {
+        if (valid) {
+          connected = false;
+          setInteractions([]);
+          setError(failure.message);
+        }
+      });
+      return () => { valid = false; stop(); };
+    }, [api, view.phase, active]);
+
+    async function refreshCurrent() {
+      try {
+        const fresh = await api.snapshot(currentRef.current || undefined);
+        applySnapshot(fresh);
+      } catch {
+        // The last confirmed snapshot stays readable; the next action or poll
+        // surfaces the error with the normal feedback.
+      }
+    }
+
+    const refreshToken = props.refreshToken || 0;
+    useEffect(() => {
+      if (!ready || !refreshToken) return;
+      void refreshCurrent();
+    }, [refreshToken]);
+
+    async function loadOlder() {
+      const win = chatWindowRef.current;
+      const id = currentRef.current;
+      const sid = conversation?.sessionId;
+      if (!sid || !id || loadingOlder) return;
+      setLoadingOlder(true);
+      try {
+        const value = await api.readSession(sid, win.before);
+        if (currentRef.current === id && chatWindowRef.current === win) {
+          win.prepend(value.records || value.entries || [], Boolean(value.hasMore));
+          setChatRevision((n: number) => n + 1);
+        }
+      } catch (failure) {
+        setError(messageOf(failure, '读取历史失败。'));
+      } finally {
+        setLoadingOlder(false);
+      }
+    }
+
+    function makeCommand(action: string, payload: Record<string, unknown>, target: string | null, creationId?: string, extra?: Record<string, unknown>): RemoteCommand {
+      const { conversationId: _conversationId, creationId: _creationId, ...rest } = payload || {};
+      const key = creationId ? 'creation:' + creationId : target ? 'conversation:' + target : null;
+      const revisions = sessionStoreRef.current?.snapshot?.revisions || {};
+      const base: any = {
+        operationId: newId(),
+        action,
+        ...(target ? { conversationId: target } : {}),
+        ...(creationId ? { creationId } : {}),
+        payload: action === 'conversation.create' ? { ...rest, conversationId: target } : rest,
+        ...(extra || {}),
+      };
+      if (base.expectedRevision === undefined && action !== 'conversation.create' && key && revisions[key] !== undefined) {
+        base.expectedRevision = revisions[key];
+      }
+      return base as RemoteCommand;
+    }
+
+    async function submitAction(action: string, payload: Record<string, unknown> = {}, target: string | null = currentRef.current, creationId?: string, extra?: Record<string, unknown>) {
+      const store = sessionStoreRef.current;
+      if (!store) {
+        fail('远端工作区尚未读取，请稍后重试。');
+        return null;
+      }
+      if (!target && action !== 'conversation.create') {
+        fail('请先选择 Bot 或新建对话。');
+        return null;
+      }
+      const command = makeCommand(action, payload, target, creationId, extra);
+      const key = creationId ? 'creation:' + creationId : target ? 'conversation:' + target : null;
+      if (action !== 'conversation.create' && key && command.expectedRevision === undefined) {
+        try {
+          const fresh = await api.snapshot(target || undefined);
+          applySnapshot(fresh);
+          const revision = sessionStoreRef.current?.snapshot?.revisions?.[key];
+          if (revision !== undefined) command.expectedRevision = revision;
+        } catch {
+          // The explicit error below is more actionable than a stale read.
+        }
+      }
+      if (action !== 'conversation.create' && key && command.expectedRevision === undefined) {
+        fail('远端状态尚未同步，请重新读取后再试。');
+        return null;
+      }
+      try {
+        const response = await store.submit(command);
+        const status = response.receipt.status;
+        if (status === 'committed' || status === 'admitted') {
+          if (response.receipt.viewUnavailable) setError('远端已接受，但视图暂不可用；请刷新，不要重新执行。');
+          if (target && currentRef.current === target) {
+            if (response.snapshot) applySnapshot(response.snapshot);
+            else {
+              try {
+                applySnapshot(await api.snapshot(target));
+              } catch {
+                try { applySnapshot(await api.snapshot()); } catch { /* keep last confirmed */ }
+              }
+            }
+          } else if (currentRef.current) {
+            try { applySnapshot(await api.snapshot(currentRef.current)); } catch { /* keep last confirmed */ }
+          }
+          return response;
+        }
+        if (status === 'rejected') {
+          const message = response.receipt.error?.message
+            || (target ? store.draft(store.operationKey(action, target)).error : '')
+            || '远端操作被拒绝。';
+          fail(message);
+          return null;
+        }
+        setError('操作尚未确认，请查询原操作；不要重发。');
+        return null;
+      } catch (failure) {
+        fail(messageOf(failure, '远端操作结果未知；请查询原操作，不要重发。'));
+        return null;
+      }
+    }
+
+    async function createConversation() {
+      const store = sessionStoreRef.current;
+      if (!store) return null;
+      if (store.pending().some(([, pending]: any) => pending.operation?.action === 'conversation.create')) {
+        fail('上次建会话操作尚待核对，请先查询原操作，不能换新 ID 重发。');
+        return null;
+      }
+      const target = newId();
+      const command: RemoteCommand = { operationId: newId(), action: 'conversation.create', conversationId: target, payload: { conversationId: target } };
+      try {
+        const response = await store.submit(command);
+        if (response.receipt.status !== 'committed' && response.receipt.status !== 'admitted') {
+          const message = response.receipt.error?.message || store.draft(target).error || '新建远端对话未成功。';
+          fail(message);
+          return null;
+        }
+        const result = response.receipt.result as any;
+        const createdId = result?.id || result?.conversationId || target;
+        const previous = store.draft('new');
+        if (previous.text) {
+          store.draft(createdId).text = previous.text;
+          previous.text = '';
+          store.emit();
+        }
+        currentRef.current = createdId;
+        setCurrent(createdId);
+        let fresh = response.snapshot;
+        if (!fresh || fresh.data.activeConversationId !== createdId) fresh = await api.snapshot(createdId);
+        applySnapshot(fresh);
+        setError('');
+        return { ...response, result: result ?? { id: createdId } };
+      } catch (failure) {
+        fail(messageOf(failure, '新建远端对话结果未知；请查询原操作，不要换新 ID 重发。'));
+        return null;
+      }
+    }
+
+    async function ensureConversation(): Promise<string | null> {
+      const currentId = currentRef.current;
+      const store = sessionStoreRef.current;
+      if (currentId && store?.snapshot?.data.conversations.some((item: any) => item.id === currentId && !item.archivedAt)) {
+        if (store.snapshot.revisions['conversation:' + currentId] === undefined) {
+          try { applySnapshot(await api.snapshot(currentId)); } catch (failure) {
+            fail(messageOf(failure, '读取远端对话失败。'));
+            return null;
+          }
+        }
+        return currentId;
+      }
+      const created = await createConversation();
+      return created ? currentRef.current : null;
+    }
+
+    async function runAction(type: string, payload: Record<string, unknown> = {}, successMessage?: string) {
+      if (!ready) {
+        fail('远端尚未连接，请先连接并预检。');
+        return null;
+      }
+      try {
+        if (type === 'conversation.create') {
+          const response = await createConversation();
+          if (response && successMessage) notify(successMessage, 'success');
+          return response;
+        }
+        if (type === 'conversation.select') {
+          const id = typeof payload.conversationId === 'string' ? payload.conversationId : '';
+          if (!id) {
+            fail('缺少对话 ID。');
+            return null;
+          }
+          const fresh = await api.snapshot(id);
+          applySnapshot(fresh);
+          currentRef.current = id;
+          setCurrent(id);
+          return { result: null, snapshot: fresh };
+        }
+        if (type === 'model.catalog') {
+          const target = currentRef.current;
+          if (!target) {
+            fail('请先新建对话并选择 Bot。');
+            return null;
+          }
+          const response = await submitAction('model.catalog', {}, target);
+          if (!response) return null;
+          return { result: response.receipt.result, receipt: response.receipt, snapshot: response.snapshot };
+        }
+        if (type === 'creation.execute') {
+          const creationId = typeof payload.creationId === 'string' ? payload.creationId : '';
+          const store = sessionStoreRef.current;
+          const record = store?.snapshot?.data.creations.find((item: any) => item.id === creationId);
+          if (!record?.brief) {
+            fail('找不到可执行的任务书，请刷新后重试。');
+            return null;
+          }
+          const digest = await remoteBriefDigest(record.brief);
+          const revision = store?.snapshot?.revisions['creation:' + record.id];
+          const response = await submitAction(
+            'creation.execute',
+            { title: payload.title, content: payload.content },
+            record.conversationId,
+            record.id,
+            { ...(revision !== undefined ? { expectedRevision: revision } : {}), expectedBriefDigest: digest },
+          );
+          if (response && successMessage) notify(successMessage, 'success');
+          return response;
+        }
+        let target = typeof payload.conversationId === 'string' && payload.conversationId ? payload.conversationId : currentRef.current;
+        if ((type === 'conversation.bot.set' || type === 'attachment.add') && !target) {
+          target = await ensureConversation();
+          if (!target) return null;
+        }
+        if (type === 'attachment.clear' && !target) {
+          return { result: null, snapshot: normalizedSnapshot() };
+        }
+        if (!target) {
+          fail('请先选择 Bot 或新建对话。');
+          return null;
+        }
+        const response = await submitAction(type, payload, target);
+        if (response && successMessage) notify(successMessage, 'success');
+        return response;
+      } catch (failure) {
+        fail(messageOf(failure, '远端操作失败。'));
+        return null;
+      }
+    }
+
+    async function perform(fn: () => Promise<boolean>, successMessage?: string) {
+      if (busyRef.current) return false;
+      busyRef.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        const ok = await fn();
+        if (ok && successMessage) notify(successMessage, 'success');
+        return ok;
+      } catch (failure) {
+        fail(messageOf(failure, '远端操作失败。'));
+        return false;
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    }
+
+    async function recoverDraft(id: string) {
+      const store = sessionStoreRef.current;
+      if (!store) return;
+      await perform(async () => {
+        await store.recover(id);
+        await refreshCurrent();
+        return true;
+      }, '原操作已核对。');
+    }
+
+    async function stopCurrentTurn() {
+      const target = currentRef.current;
+      if (!target) return;
+      await perform(async () => Boolean(await submitAction('session.cancel', {}, target)));
+    }
+
+    async function abandonCurrent() {
+      const target = currentRef.current;
+      const store = sessionStoreRef.current;
+      if (!target || !store) return false;
+      return perform(async () => {
+        let creationId = creation?.id as string | undefined;
+        let extra: Record<string, unknown> = {};
+        if (!creationId) {
+          const reservation = store.draft(remoteOperationMemoryKey('creation.abandon', target));
+          reservation.busy = true;
+          store.emit();
+          try {
+            const authority = await api.snapshot(target);
+            applySnapshot(authority);
+            const found = authority.data.creations.find((item: any) => item.conversationId === target);
+            if (!found) throw new Error('远端尚未确认本次创作；请先停止当前轮次并重新读取，不会重发原消息。');
+            creationId = found.id;
+            extra = { expectedRevision: authority.revisions['creation:' + found.id] };
+          } finally {
+            reservation.busy = false;
+            store.emit();
+          }
+        }
+        const response = await submitAction('creation.abandon', { queue: 'discard' }, target, creationId, extra);
+        return Boolean(response);
+      });
+    }
+
+    const chat = {
+      revision: chatRevision,
+      phase: !sessionId ? 'idle' : chatWindow.error ? 'error' : (chatWindow.records.length || chatWindow.running !== null ? 'ready' : 'loading'),
+      messages: chatWindow.messages,
+      hasMore: chatWindow.hasMore,
+      running: chatWindow.running === true,
+      error: chatWindow.error,
+      sessionError: '',
+      loadingOlder,
+      retry: () => setFollowNonce((value: number) => value + 1),
+      loadOlder,
+    };
+
+    const artifactAvailable = (creationId: string, path: string) => HEX64.test(snapshot?.artifactRevisions?.[creationId]?.[path] || '');
+    const artifactHref = (creationId: string, path: string, download?: boolean) => {
+      const revision = snapshot?.artifactRevisions?.[creationId]?.[path];
+      if (!revision || !HEX64.test(revision)) return null;
+      return api.artifactUrl(creationId, path, revision, download);
+    };
+    const loadArtifactText = async (creationId: string, path: string) => {
+      const revision = snapshot?.artifactRevisions?.[creationId]?.[path];
+      if (!revision || !HEX64.test(revision)) throw new Error('交付版本不可用，请重新读取。');
+      return api.artifactText(api.artifactUrl(creationId, path, revision));
+    };
+    const stageForCreation = (record: CreationRecord) => {
+      const term = snapshot?.terminations?.[record.id];
+      if (term?.abandonedAt) return { label: '已放弃', tone: 'danger' };
+      if (term?.requestedAt) return { label: '放弃待核对', tone: 'warning' };
+      if (record.completedAt) return { label: '已完成', tone: 'success' };
+      if (record.executedAt) {
+        return {
+          label: chatWindow.running === true ? '执行中' : chatWindow.running === false ? '已停止 · 待继续' : '执行状态未知',
+          tone: chatWindow.running === true ? 'success' : 'warning',
+        };
+      }
+      if (record.brief) return { label: '待确认', tone: 'warning' };
+      return { label: '尚未开始', tone: 'neutral' };
+    };
+
+    const presetAgents = data?.executionCatalog?.environments?.find((env: any) => env.id === 'dsh')?.agents || [];
+    const presetNode = conversation ? (
+      <div className="cs-contextGroup">
+        <span className="cs-contextLabel">Preset</span>
+        <Select
+          className="cs-remotePresetSelect"
+          aria-label="远端会话 preset"
+          value={conversation.agentPreset || ''}
+          disabled={!writable || Boolean(conversation.sessionId) || Boolean(sessionStore?.locked(draftKey)) || !role}
+          onChange={(event: any) => { void runAction('conversation.preset.set', { agentPreset: event.target.value || null }); }}
+        >
+          <option value="">Bot 默认 preset</option>
+          {presetAgents.map((agent: any) => (
+            <option key={agent.id} value={agent.id} disabled={Boolean(agent.broken)}>
+              {agent.name}{agent.broken ? ' · 不可用' : ''}
+            </option>
+          ))}
+        </Select>
+      </div>
+    ) : null;
+
+    const draftController = useMemo(() => ({
+      text: draft.text || '',
+      setText: (value: string) => {
+        const store = sessionStoreRef.current;
+        if (store) store.edit(currentRef.current || 'new', value);
+      },
+    }), [draft.text, draftKey, sessionStore]);
+
+    const composerNoticeList: any[] = [];
+    if (view.message) composerNoticeList.push(<Notice key="view-message" tone="info" icon="info">{view.message}</Notice>);
+    if (error) composerNoticeList.push(<InlineError key="page-error">{error}</InlineError>);
+    if (draft.error) composerNoticeList.push(<InlineError key="draft-error">{draft.error}</InlineError>);
+    if (draft.terminated) {
+      composerNoticeList.push(
+        <Notice key="terminated" tone="warning" icon="alert">
+          输入已终止；是否曾被 Native 接受仍未知。请以远端放弃或删除终态为准，不代表创作完成。
+        </Notice>,
+      );
+    }
+    if (draft.operation) {
+      composerNoticeList.push(
+        <Notice
+          key="pending-current"
+          tone="warning"
+          icon="clock"
+          action={<Button size="sm" disabled={draft.busy} onClick={() => { void recoverDraft(draftKey); }}>查询原操作</Button>}
+        >
+          原操作 {draft.operation.operationId}：{draft.receipt?.status || 'submitted'}。正文和目标锁定，核对前不能重发。
+        </Notice>,
+      );
+    }
+    if (sessionStore) {
+      for (const [id, pendingDraft] of sessionStore.pending()) {
+        if (id === draftKey || !pendingDraft.operation) continue;
+        composerNoticeList.push(
+          <Notice
+            key={id}
+            tone="warning"
+            icon="clock"
+            action={<Button size="sm" disabled={pendingDraft.busy} onClick={() => { void recoverDraft(id); }}>查询原操作：{id}</Button>}
+          >
+            独立对话的原操作 {pendingDraft.operation.operationId} 尚待核对；不能用新 ID 重发。
+          </Notice>,
+        );
+      }
+    }
+    if (conversation && termination?.requestedAt && !termination.abandonedAt) {
+      composerNoticeList.push(<Notice key="termination" tone="info" icon="clock">放弃请求已提交，等待远端确认终态。</Notice>);
+    }
+    const composerNotices = composerNoticeList.length ? <div className="cs-composerNotices">{composerNoticeList}</div> : null;
+
+    const showStop = Boolean(conversation?.sessionId || draft.operation?.action === 'conversation.chat');
+    const composerActions = (showStop || (creation && !creation.completedAt && !termination?.requestedAt)) ? (
+      <div className="cs-remoteComposerActions">
+        {showStop ? (
+          <Button
+            size="sm"
+            variant="quiet"
+            disabled={!canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.cancel', draftKey))}
+            onClick={() => { void stopCurrentTurn(); }}
+          >停止当前轮次</Button>
+        ) : null}
+        {showStop ? (
+          <Button
+            size="sm"
+            variant="quiet"
+            disabled={!canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('session.queue.clear', draftKey))}
+            onClick={() => setConfirm({
+              type: 'queue',
+              target: current,
+              title: '清空远端待发送队列？',
+              message: '仅移除尚未处理的输入，不停止当前轮次或第三方后台任务。',
+            })}
+          >清空待发送队列</Button>
+        ) : null}
+        {!creation && showStop ? (
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={!canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
+            onClick={() => setConfirm({
+              type: 'abandon',
+              target: current,
+              title: '放弃本次远端创作？',
+              message: '先读取远端确认的创作目标，再停止并处置队列。原消息结果未知会保留，不会重发或删除原操作。',
+            })}
+          >放弃本次创作</Button>
+        ) : null}
+      </div>
+    ) : null;
+
+    const taskExtras = creation ? (
+      <div className="cs-remoteTaskExtras">
+        {termination?.requestedAt && !termination.abandonedAt ? (
+          <Notice tone="info" icon="clock">放弃请求已提交，等待远端确认终态；不会伪造成完成。</Notice>
+        ) : null}
+        {termination?.externalWorkUnknown ? (
+          <Notice tone="warning" icon="alert">第三方后台任务状态未知，可能仍在运行；停止创作不撤销外部动作。</Notice>
+        ) : null}
+        {!creation.completedAt && !termination?.requestedAt ? (
+          <Button
+            variant="danger"
+            disabled={!canTerminate || !sessionStore || sessionStore.locked(remoteOperationMemoryKey('creation.abandon', draftKey))}
+            onClick={() => setConfirm({
+              type: 'abandon',
+              target: current,
+              title: '放弃本次远端创作？',
+              message: '停止当前轮次并处置待发送队列；仅在远端确证结算后才显示已放弃并允许归档。第三方异步动作可能继续，取消不保证费用停止。',
+            })}
+          >放弃本次创作</Button>
+        ) : null}
+      </div>
+    ) : null;
+
+    const pendingInteraction = active && conversation
+      ? interactions.find(item => item.agentId === conversation.sessionId && (item.event === 'user-questions/request' || item.event === 'approval/request'))
+      : undefined;
+
+    async function connectFromGate() {
+      if (gateBusy || typeof props.onConnect !== 'function') return;
+      setGateBusy(true);
+      setError('');
+      try {
+        await props.onConnect();
+      } catch (failure) {
+        setError(messageOf(failure, '连接远端失败。'));
+      } finally {
+        setGateBusy(false);
+      }
+    }
+
+    if (!ready) {
+      const hostName = view.host?.name || '';
+      const phaseLabel = view.host ? (REMOTE_PHASE_LABELS[view.phase] || '远端尚未连接') : '还没有配置远端主机';
+      return (
+        <RemotePageFrame locationPicker={locationPicker} title="创作" eyebrow="远端" onManage={onManage}>
+          <div className="cs-loadingScreen" role="status">
+            <div className="cs-emptyIcon"><Icon name={view.host ? 'server' : 'settings'} size={21} /></div>
+            <div className="cs-loadingTitle">{view.host ? hostName + ' · ' + phaseLabel : phaseLabel}</div>
+            <div className="cs-loadingText">{view.message || (view.host ? '连接后即可复用创作界面；连接只做预检，不会自动安装或启动服务。' : '在「远端」页面从本机 SSH 配置选择，或手动添加主机。')}</div>
+            {error ? <InlineError>{error}</InlineError> : null}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+              {view.host ? (
+                <Button variant="primary" icon="refresh" iconSize={15} loading={gateBusy} onClick={() => { void connectFromGate(); }}>连接并预检</Button>
+              ) : null}
+              <Button icon="settings" iconSize={15} onClick={onManage}>前往远端配置</Button>
+            </div>
+          </div>
+        </RemotePageFrame>
+      );
+    }
+
+    const normalized = normalizedSnapshot();
+    if (!normalized) {
+      if (loading) {
+        return (
+          <RemotePageFrame locationPicker={locationPicker} title="创作" eyebrow="远端" onManage={onManage}>
+            <div className="cs-loadingScreen" role="status">
+              <Spinner size={22} />
+              <div className="cs-loadingTitle">正在读取远端工作区</div>
+            </div>
+          </RemotePageFrame>
+        );
+      }
+      return (
+        <RemotePageFrame locationPicker={locationPicker} title="创作" eyebrow="远端" onManage={onManage}>
+          <div className="cs-loadingScreen" role="alert">
+            <div className="cs-emptyIcon"><Icon name="alert" size={21} /></div>
+            <div className="cs-loadingTitle">没能读取远端工作区</div>
+            <div className="cs-loadingText">{error || '请稍后重试。'}</div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+              <Button variant="primary" icon="refresh" iconSize={15} onClick={() => { void loadInitial(); }}>重新读取</Button>
+              <Button icon="settings" iconSize={15} onClick={onManage}>前往远端配置</Button>
+            </div>
+          </div>
+        </RemotePageFrame>
+      );
+    }
+
+    return (
+      <>
+        <CreateWorkspace
+          snapshot={normalized}
+          runAction={runAction}
+          chat={chat}
+          busy={busy}
+          refreshSnapshot={refreshCurrent}
+          locationPicker={locationPicker}
+          extraContext={presetNode}
+          composerNotices={composerNotices}
+          extraComposerActions={composerActions}
+          taskExtras={taskExtras}
+          draftController={draftController}
+          composerDisabled={composerDisabled}
+          specLocked={specLocked}
+          artifactHref={artifactHref}
+          artifactAvailable={artifactAvailable}
+          loadArtifactText={loadArtifactText}
+          stageForCreation={stageForCreation}
+          archiveBlocked={(targetConversation: any) => {
+            const record = data?.creations?.find((item: any) => item.conversationId === targetConversation.id);
+            const term = record ? snapshot?.terminations?.[record.id] : undefined;
+            if (term?.abandonedAt) return false;
+            const activeWork = Boolean(record && (record.brief || record.executedAt) && !record.completedAt);
+            const running = targetConversation.id === current && chatWindow.running === true;
+            return activeWork || running;
+          }}
+        />
+        {active && confirm ? (
+          <ConfirmDialog
+            title={confirm.title}
+            message={confirm.message}
+            confirmLabel="确认"
+            busy={busy}
+            onCancel={() => { if (!busy) setConfirm(null); }}
+            onConfirm={async () => {
+              let ok = false;
+              if (confirm.type === 'queue') {
+                ok = await perform(async () => Boolean(await submitAction('session.queue.clear', {}, confirm.target || currentRef.current)));
+              } else if (confirm.type === 'abandon') {
+                ok = await abandonCurrent();
+              }
+              if (ok) setConfirm(null);
+            }}
+          />
+        ) : null}
+        {active && pendingInteraction ? (
+          <InteractionDialog
+            key={pendingInteraction.generation + '/' + pendingInteraction.eventId}
+            interaction={pendingInteraction}
+            api={api}
+            onDone={() => setInteractions(items => items.filter(item => item.eventId !== pendingInteraction.eventId))}
+          />
+        ) : null}
+      </>
+    );
+  }
+
+  function RemoteCreatePage(props: any) {
+    return (
+      <ErrorBoundary
+        resetKey={props.view?.host?.id || props.api}
+        fallback={(failure: unknown, reset: () => void) => (
+          <RemotePageFrame locationPicker={props.locationPicker} title="创作" eyebrow="远端" onManage={props.onManage}>
+            <div className="cs-loadingScreen" role="alert">
+              <div className="cs-emptyIcon"><Icon name="alert" size={21} /></div>
+              <div className="cs-loadingTitle">远端创作界面暂时无法显示</div>
+              <div className="cs-loadingText">{messageOf(failure, '页面渲染时发生未知错误。')}</div>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+                <Button icon="refresh" iconSize={15} onClick={reset}>重试当前页面</Button>
+                <Button icon="settings" iconSize={15} onClick={props.onManage}>前往远端配置</Button>
+              </div>
+            </div>
+          </RemotePageFrame>
+        )}
+      >
+        <RemoteCreateInner {...props} />
+      </ErrorBoundary>
+    );
+  }
+
+  return { RemoteCreatePage };
+}

@@ -15,11 +15,34 @@ export class SshConnector implements SshTransport {
   private readonly runner: SshRunner;
   private closed = false;
   private readonly base: string[];
-  constructor(options: { sshAlias: string; connectTimeoutSeconds?: number; runner?: SshRunner }) {
-    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$/.test(options.sshAlias)) throw new SshError('INVALID_INPUT', '需要明确的标准 SSH 别名');
+  constructor(options: { sshAlias?: string; sshHost?: string; sshUser?: string; sshPort?: number; sshIdentityFile?: string; connectTimeoutSeconds?: number; runner?: SshRunner }) {
     const timeout = positive(options.connectTimeoutSeconds ?? 15, 300, 'SSH 连接超时无效');
     this.base = ['-o', 'BatchMode=yes', '-o', `ConnectTimeout=${timeout}`, '-o', 'StrictHostKeyChecking=yes'];
-    this.base.push('--', options.sshAlias);
+    let target: string | undefined;
+    // An explicit alias keeps the full OpenSSH config semantics (HostName tokens,
+    // ProxyJump, IdentityFile, ...); manual fields are the target only without an alias.
+    if (options.sshAlias !== undefined) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$/.test(options.sshAlias)) throw new SshError('INVALID_INPUT', '需要明确的标准 SSH 别名');
+      target = options.sshAlias;
+    }
+    if (options.sshHost !== undefined) {
+      const host = options.sshHost.trim();
+      if (!/^(?!-)[A-Za-z0-9_.:%\[\]-]{1,255}$/.test(host)) throw new SshError('INVALID_INPUT', '需要明确的手动 SSH 主机');
+      if (target === undefined) target = host;
+    }
+    if (target === undefined) throw new SshError('INVALID_INPUT', '需要明确的标准 SSH 别名或手动 SSH 主机');
+    if (options.sshIdentityFile !== undefined) {
+      const identityFile = options.sshIdentityFile.trim();
+      if (!identityFile || identityFile.length > 1000 || /[\0\r\n]/.test(identityFile)) throw new SshError('INVALID_INPUT', 'SSH 私钥路径无效');
+      this.base.push('-i', identityFile);
+    }
+    if (options.sshPort !== undefined) this.base.push('-p', String(positive(options.sshPort, 65535, 'SSH 端口无效')));
+    if (options.sshUser !== undefined) {
+      const user = options.sshUser.trim();
+      if (!/^(?!-)[A-Za-z0-9_.-]{1,128}$/.test(user)) throw new SshError('INVALID_INPUT', 'SSH 用户名无效');
+      this.base.push('-l', user);
+    }
+    this.base.push('--', target);
     this.runner = options.runner ?? spawn;
   }
   private launch(extra: string[], command?: string): ChildProcess {

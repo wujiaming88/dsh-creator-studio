@@ -6,12 +6,19 @@ import { createCreatePages } from './pages-create';
 import { createStudioPages } from './pages-studio';
 import { STUDIO_CSS } from './styles';
 import type { ViewKey } from './types';
-import { createRemoteStudio, REMOTE_STUDIO_CSS } from './remote/pages';
+import { createRemoteConfigPage } from './remote/config-page';
+import { RemoteControlStore } from './remote/control-store';
+import { createRemoteCreatePage } from './remote/create-page';
+import { RemoteSessionStore } from './remote/session-store';
+import { REMOTE_STUDIO_CSS } from './remote/styles';
+import { defaultRemoteApi, type RemoteApi } from './remote/api';
+import { createWorkLocationPicker } from './work-location';
 
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: 'create', label: '创作', icon: 'sparkle' },
   { key: 'roles', label: 'Bot', icon: 'role' },
   { key: 'skills', label: 'Skill', icon: 'skill' },
+  { key: 'remote', label: '远端', icon: 'server' },
 ];
 
 /**
@@ -73,12 +80,14 @@ export function assertStudioSnapshot(value: unknown): StudioData {
 }
 
 export function createClientPlugin(React: any) {
-  const { useState, useEffect, useRef } = React;
+  const { useState, useEffect, useRef, useSyncExternalStore } = React;
   const core = createCore(React);
   const studio = createStudioPages(React, core);
   const create = createCreatePages(React, core);
   const { Icon, Button, Spinner } = core;
-  const { RemoteStudioPage } = createRemoteStudio(React, core);
+  const { RemoteConfigPage } = createRemoteConfigPage(React, core);
+  const { RemoteCreatePage } = createRemoteCreatePage(React, core, create.CreateWorkspace);
+  const { WorkLocationPicker } = createWorkLocationPicker(React, core);
   let openSessionImpl: ((sessionId: string) => Promise<void>) | null = null;
   let retainSessionImpl: ((sessionId: string) => any) | null = null;
   let clientCtx: any = null;
@@ -112,7 +121,21 @@ export function createClientPlugin(React: any) {
     const openingSession = useRef(false);
     const toastSeq = useRef(0);
     const [toast, setToast] = useState(null as any);
-    const requestedView = props.__view === 'main' ? 'create' : props.__view;
+    const remoteApi = (props.__remoteApi || defaultRemoteApi) as RemoteApi;
+    const remoteControlRef = useRef(null as RemoteControlStore | null);
+    if (!remoteControlRef.current) remoteControlRef.current = new RemoteControlStore(remoteApi);
+    const remoteControl = remoteControlRef.current;
+    useSyncExternalStore(remoteControl.subscribe, remoteControl.version, remoteControl.version);
+    const remoteView = remoteControl.view;
+    const remoteHosts = remoteControl.hosts;
+    const [location, setLocation] = useState((props.__initialLocation === 'remote' ? 'remote' : 'local') as 'local' | 'remote');
+    const [locationBusy, setLocationBusy] = useState(false);
+    const [remoteRefreshToken, setRemoteRefreshToken] = useState(0);
+    const remoteStoresRef = useRef(new Map<string, RemoteSessionStore>());
+    const localDraftsRef = useRef(new Map<string, string>());
+    const [, setLocalDraftRevision] = useState(0);
+    const localDraftKeyRef = useRef('new');
+    const requestedView = props.__initialView || (props.__view === 'main' ? 'create' : props.__view) || (props.__initialFeature === 'remote' ? 'remote' : 'create');
     const initialView = NAV_ITEMS.some(item => item.key === requestedView) ? requestedView as ViewKey : 'create';
     const [view, setView] = useState(initialView);
     const scrollRef = useRef(null);
@@ -144,6 +167,13 @@ export function createClientPlugin(React: any) {
       void loadInitial();
       return () => { alive.current = false; };
     }, []);
+
+    useEffect(() => {
+      void remoteControl.init().catch(() => {
+        // The remote config page and picker surface this independently; local
+        // creation must stay usable when the local Host cannot read remote state.
+      });
+    }, [remoteControl]);
 
     useEffect(() => {
       if (!toast) return;
@@ -237,6 +267,111 @@ export function createClientPlugin(React: any) {
       setView(next);
     }
 
+    function getRemoteSessionStore(hostId: string): RemoteSessionStore {
+      let store = remoteStoresRef.current.get(hostId);
+      if (!store) {
+        store = props.__remoteStore && remoteStoresRef.current.size === 0
+          ? props.__remoteStore as RemoteSessionStore
+          : new RemoteSessionStore(remoteApi);
+        remoteStoresRef.current.set(hostId, store);
+      }
+      return store;
+    }
+
+    function resetRemoteSessionStore(hostId: string): RemoteSessionStore {
+      const store = new RemoteSessionStore(remoteApi);
+      remoteStoresRef.current.set(hostId, store);
+      return store;
+    }
+
+    async function chooseRemoteHost(hostId: string) {
+      if (locationBusy) return;
+      const summary = remoteHosts?.hosts.find(item => item.host.id === hostId);
+      if (!summary) {
+        notify('找不到该远端主机，请刷新后重试。', 'error');
+        return;
+      }
+      setLocationBusy(true);
+      try {
+        if (remoteView.host?.id !== hostId) {
+          await remoteControl.activateHost(hostId);
+          notify('已切换到 ' + summary.host.name + '。旧主机的任务会继续运行，切回并重新连接后可继续查看。', 'info');
+        }
+        setLocation('remote');
+        if (remoteControl.view.phase !== 'ready') {
+          try {
+            await remoteControl.connect();
+          } catch (error) {
+            notify(error instanceof Error && error.message ? error.message : '连接远端失败。', 'error');
+          }
+        }
+      } catch (error) {
+        notify(error instanceof Error && error.message ? error.message : '切换远端主机失败。', 'error');
+      } finally {
+        setLocationBusy(false);
+      }
+    }
+
+    async function refreshTopbar() {
+      if (view === 'remote' || (view === 'create' && location === 'remote')) {
+        try {
+          await remoteControl.refresh();
+          if (view === 'create') setRemoteRefreshToken(value => value + 1);
+          notify(view === 'remote' ? '已刷新远端主机状态。' : '已刷新远端状态。', 'info');
+        } catch (error) {
+          notify(error instanceof Error && error.message ? error.message : '刷新远端失败。', 'error');
+        }
+        return;
+      }
+      await refresh();
+    }
+
+    const locationPicker = (
+      <div className="cs-contextGroup cs-workLocationGroup">
+        <span className="cs-contextLabel">工作位置</span>
+        <WorkLocationPicker
+          location={location}
+          hosts={remoteHosts}
+          view={remoteView}
+          busy={locationBusy}
+          onSelectLocal={() => setLocation('local')}
+          onSelectRemote={(hostId: string) => { void chooseRemoteHost(hostId); }}
+          onManage={() => navigate('remote')}
+        />
+      </div>
+    );
+
+    function localUnavailable(title: string, withLocation = false) {
+      const message = loading
+        ? '正在打开本地工作区'
+        : '没能打开工作区';
+      const detail = loading ? '' : (loadError || '请稍后重试。');
+      return (
+        <div className={withLocation ? 'cs-page cs-createPage' : 'cs-page'}>
+          {withLocation ? (
+            <header className="cs-createTop">
+              <div className="cs-createHeading">
+                <div className="cs-createTitleRow">
+                  <span className="cs-createEyebrow">创作</span>
+                  <h1 className="cs-createTitle">本地工作区</h1>
+                </div>
+                <div className="cs-createContext" aria-label="当前工作位置">{locationPicker}</div>
+              </div>
+            </header>
+          ) : null}
+          <div className={withLocation ? 'cs-createStage' : undefined}>
+            <div className="cs-loadingScreen" role={loading ? 'status' : 'alert'} aria-live="polite">
+              {loading ? <Spinner size={22} /> : <div className="cs-emptyIcon"><Icon name="alert" size={21} /></div>}
+              <div className="cs-loadingTitle">{title}</div>
+              <div className="cs-loadingText">{message}</div>
+              {detail ? <div className="cs-loadingText">{detail}</div> : null}
+              {!loading ? <Button variant="primary" icon="refresh" iconSize={15} onClick={() => { void loadInitial(); }}>重新加载</Button> : null}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     const pendingBriefs = snapshot
       ? snapshot.creations.filter(item => Boolean(item.brief) && !item.executedAt).length
       : 0;
@@ -245,8 +380,42 @@ export function createClientPlugin(React: any) {
       create: { count: pendingBriefs, unit: '待确认' },
       skills: { count: pendingSkills, unit: '待发布' },
     };
+    const localDraftKey = snapshot?.activeConversationId || 'new';
+    localDraftKeyRef.current = localDraftKey;
+    const localDraftController = {
+      text: localDraftsRef.current.get(localDraftKey) || '',
+      setText: (value: string) => {
+        localDraftsRef.current.set(localDraftKeyRef.current, value);
+        setLocalDraftRevision(previous => previous + 1);
+      },
+    };
     let page: any = null;
-    if (snapshot) {
+    if (view === 'remote') {
+      page = (
+        <RemoteConfigPage
+          store={remoteControl}
+          active
+          onUseForCreation={() => { setLocation('remote'); navigate('create'); }}
+        />
+      );
+    } else if (view === 'create' && location === 'remote') {
+      const activeHostId = remoteView.host?.id;
+      page = (
+        <RemoteCreatePage
+          key={activeHostId || 'no-remote-host'}
+          api={remoteApi}
+          view={remoteView}
+          store={activeHostId ? getRemoteSessionStore(activeHostId) : null}
+          onResetStore={() => (activeHostId ? resetRemoteSessionStore(activeHostId) : new RemoteSessionStore(remoteApi))}
+          locationPicker={locationPicker}
+          onManage={() => navigate('remote')}
+          onConnect={async () => { await remoteControl.connect(); }}
+          notify={notify}
+          refreshToken={remoteRefreshToken}
+          active
+        />
+      );
+    } else if (snapshot) {
       if (view === 'create') {
         page = (
           <create.CreatePage
@@ -257,6 +426,8 @@ export function createClientPlugin(React: any) {
             dshClient={clientCtx}
             busy={busy}
             refreshSnapshot={refreshSnapshot}
+            locationPicker={locationPicker}
+            draftController={localDraftController}
           />
         );
       } else if (view === 'roles') {
@@ -280,9 +451,16 @@ export function createClientPlugin(React: any) {
             dshClient={clientCtx}
             busy={busy}
             refreshSnapshot={refreshSnapshot}
+            locationPicker={locationPicker}
+            draftController={localDraftController}
           />
         );
       }
+    }
+    if (!page) {
+      if (view === 'create') page = localUnavailable('本地工作区', true);
+      else if (view === 'roles') page = localUnavailable('Bot');
+      else if (view === 'skills') page = localUnavailable('Skill');
     }
 
     const toastIcon = toast?.kind === 'error' ? 'alert' : toast?.kind === 'success' ? 'check' : 'info';
@@ -290,9 +468,8 @@ export function createClientPlugin(React: any) {
 
     return (
       <div className={`cs-shell cs-shell--${view}`}>
-        <style>{STUDIO_CSS}</style>
-        {snapshot ? (
-          <>
+        <style>{STUDIO_CSS + REMOTE_STUDIO_CSS}</style>
+        <>
             <aside className="cs-sidebar" aria-label={`${PRODUCT_NAME} 导航`}>
               <button type="button" className="cs-brand" onClick={() => navigate('create')} aria-label="返回创作入口">
                 <span className="cs-brandMark"><Icon name="sparkle" size={20} /></span>
@@ -329,14 +506,21 @@ export function createClientPlugin(React: any) {
               <header className="cs-topbar">
                 <div className="cs-topMeta">
                   {busy ? <span className="cs-metaText" role="status" aria-live="polite">处理中…</span> : null}
-                  <button type="button" className="cs-refreshBtn" onClick={refresh} aria-label="刷新工作区" title="刷新工作区" disabled={busy}>
+                  <button
+                    type="button"
+                    className="cs-refreshBtn"
+                    onClick={() => { void refreshTopbar(); }}
+                    aria-label={view === 'remote' || (view === 'create' && location === 'remote') ? '刷新远端状态' : '刷新工作区'}
+                    title={view === 'remote' || (view === 'create' && location === 'remote') ? '刷新远端状态' : '刷新工作区'}
+                    disabled={busy}
+                  >
                     <Icon name="refresh" size={16} />
                   </button>
                 </div>
               </header>
               <div className="cs-scroll" ref={scrollRef}>
                 <core.ErrorBoundary
-                  resetKey={view}
+                  resetKey={view + ':' + (view === 'create' ? location : '')}
                   fallback={(error: unknown, reset: () => void) => (
                     <div className="cs-loadError" role="alert" style={{ margin: '72px auto', padding: '0 24px' }}>
                       <div className="cs-emptyIcon" style={{ margin: '0 auto 13px' }}><Icon name="alert" size={21} /></div>
@@ -355,25 +539,6 @@ export function createClientPlugin(React: any) {
               </div>
             </div>
           </>
-        ) : (
-          <div className="cs-loadingScreen" role="status" aria-live="polite">
-            {loading ? (
-              <>
-                <Spinner size={22} />
-                <div className="cs-loadingTitle">正在打开本地工作区</div>
-              </>
-            ) : (
-              <div className="cs-loadError">
-                <div className="cs-emptyIcon" style={{ margin: '0 auto 13px' }}><Icon name="alert" size={21} /></div>
-                <div className="cs-loadingTitle">没能打开工作区</div>
-                <div className="cs-loadingText" style={{ marginTop: 7 }}>{loadError || '请稍后重试。'}</div>
-                <Button variant="primary" icon="refresh" iconSize={15} style={{ marginTop: 16 }} onClick={loadInitial}>
-                  重新加载
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
         {toast ? (
           <div className={`cs-toast cs-toast--${toast.kind}`} role="status" aria-live="polite">
             <span className="cs-toastIcon"><Icon name={toastIcon} size={12} /></span>
@@ -419,24 +584,7 @@ export function createClientPlugin(React: any) {
   }
 
   function App(props: any = {}) {
-    const [feature, setFeature] = useState(props.__initialFeature === 'remote' ? 'remote' : 'local');
-    const [remoteVisited, setRemoteVisited] = useState(props.__initialFeature === 'remote');
-    const selectFeature = (next: string) => { if (next === 'remote') setRemoteVisited(true); setFeature(next); };
-    return (
-      <div className="cs-shell" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%' }}>
-        <style>{STUDIO_CSS + REMOTE_STUDIO_CSS}</style>
-        <nav aria-label="创作功能" style={{ display: 'flex', gap: 8, padding: '10px 20px', borderBottom: '1px solid var(--cs-border)', flexShrink: 0 }}>
-          <Button aria-pressed={feature === 'local'} variant={feature === 'local' ? 'primary' : 'quiet'} onClick={() => selectFeature('local')}>本地创作</Button>
-          <Button aria-pressed={feature === 'remote'} variant={feature === 'remote' ? 'primary' : 'quiet'} onClick={() => selectFeature('remote')}>远端创作</Button>
-        </nav>
-        <section hidden={feature !== 'local'} style={{ display: feature === 'local' ? 'flex' : 'none', flex: 1, minHeight: 0 }}>
-          <core.VisibilityScope active={feature === 'local'}><LocalApp {...props} /></core.VisibilityScope>
-        </section>
-        {remoteVisited ? <section hidden={feature !== 'remote'} style={{ display: feature === 'remote' ? 'block' : 'none', flex: 1, minHeight: 0, overflow: 'auto' }}>
-          <core.VisibilityScope active={feature === 'remote'}><RemoteStudioPage __api={props.__remoteApi} __store={props.__remoteStore} active={feature === 'remote'} /></core.VisibilityScope>
-        </section> : null}
-      </div>
-    );
+    return <LocalApp {...props} />;
   }
 
   function apply(ctx: any) {

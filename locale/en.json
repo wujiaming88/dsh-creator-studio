@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Creator Studio",
-    "description": "Choose independent local or remote creation. Direct Bot chat keeps the brief, confirmation, execution, deliverables and follow-up edits in one native DSH session. Remote creation owns SSH setup, exact runtime updates, authenticated reconnects, explicit Bot and Skill deployment, and artifact previews and downloads, without an SSH plugin dependency or automatic migration, sync or fallback. Remote data and files stay remote. Local Bot and Skill authoring, A/B, publishing and rollback remain available. Open “雕龙阁” in the sidebar. Remote mode requires DSH 0.4.0-rc.1; local compatibility includes the 0.3 series.",
+    "description": "One unified creation workspace with a work-location picker: local and remote keep separate data, drafts, busy state and error boundaries, with no automatic migration, sync or fallback. Direct Bot chat keeps the brief, confirmation, execution, deliverables and follow-up edits in one native DSH session. The Remote settings page discovers standard local SSH config or accepts a manually added host, then guides connection, initialization, exact runtime updates, remote Bot deployment and artifact previews and downloads. It uses system SSH, has no SSH plugin dependency and stores no passwords or private keys. Open “雕龙阁” in the sidebar. Remote requires DSH 0.4.0-rc.1; local compatibility includes the 0.3 series.",
     "detail": "docs/DETAIL.md"
   }
 }

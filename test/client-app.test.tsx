@@ -17,6 +17,34 @@ function makeApi(snapshot = uiSnapshot()) {
   };
 }
 
+function makeRemoteApi() {
+  return {
+    status: vi.fn(async () => ({ host: null, phase: 'unconfigured' })),
+    hosts: vi.fn(async () => ({ activeId: null, hosts: [] })),
+    sshConfig: vi.fn(async () => ({ hosts: [] })),
+    saveHost: vi.fn(),
+    activateHost: vi.fn(),
+    removeHost: vi.fn(),
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    prepare: vi.fn(),
+    start: vi.fn(),
+    upgrade: vi.fn(),
+    deploy: vi.fn(),
+    deploySources: vi.fn(async () => []),
+    snapshot: vi.fn(),
+    action: vi.fn(),
+    operation: vi.fn(),
+    sessionState: vi.fn(),
+    readSession: vi.fn(),
+    follow: vi.fn(() => () => {}),
+    events: vi.fn(() => () => {}),
+    answer: vi.fn(),
+    artifactUrl: vi.fn(() => ''),
+    artifactText: vi.fn(),
+  };
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason?: unknown) => void;
@@ -29,18 +57,18 @@ function navButton(name: string | RegExp) {
 }
 
 async function renderReady(api: ReturnType<typeof makeApi>, extraProps: Record<string, unknown> = {}) {
-  const view = render(<ui.App __api={api} {...extraProps} __view={extraProps.__view ?? 'create'} />);
+  const view = render(<ui.App __api={api} __remoteApi={makeRemoteApi()} {...extraProps} __view={extraProps.__view ?? 'create'} />);
   await screen.findByLabelText('给 Bot 发消息');
   return view;
 }
 
 describe('App shell and navigation', () => {
-  it('shows a loading state, loads the snapshot and navigates between the three Studio sections', async () => {
+  it('shows a loading state, loads the snapshot and navigates between the four Studio sections', async () => {
     const snapshot = uiSnapshot();
     const api = makeApi(snapshot);
     const request = deferred<any>();
     api.snapshot.mockReturnValueOnce(request.promise);
-    render(<ui.App __api={api} __view="create" />);
+    render(<ui.App __api={api} __remoteApi={makeRemoteApi()} __view="create" />);
     expect(screen.getByText('正在打开本地工作区')).toBeTruthy();
     expect(screen.queryByText('读取 Bot、Skill 与会话…')).toBeNull();
     request.resolve(snapshot);
@@ -51,6 +79,7 @@ describe('App shell and navigation', () => {
     expect(screen.queryByText('Creator Studio')).toBeNull();
     expect(screen.queryByText('DSH 模型')).toBeNull();
     expect(screen.queryByText('雕龙阁', { selector: '.cs-crumb' })).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: '工作区' })).getAllByRole('button').map(button => button.textContent?.trim())).toEqual(['创作', 'Bot', 'Skill', '远端']);
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');
     expect(navButton('Bot').getAttribute('aria-current')).toBeNull();
     expect(within(screen.getByRole('navigation', { name: '工作区' })).queryByRole('button', { name: '主 Bot' })).toBeNull();
@@ -66,9 +95,15 @@ describe('App shell and navigation', () => {
     fireEvent.click(navButton(/^Skill/));
     expect(screen.getByRole('heading', { name: 'Skill' })).toBeTruthy();
     const workspaceNav = screen.getByRole('navigation', { name: '工作区' });
-    expect(workspaceNav.querySelectorAll('.cs-navItem')).toHaveLength(3);
+    expect(workspaceNav.querySelectorAll('.cs-navItem')).toHaveLength(4);
     expect(within(workspaceNav).queryByRole('button', { name: '平台' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '配置' })).toBeNull();
+
+    fireEvent.click(navButton('远端'));
+    expect(screen.getByRole('heading', { name: '远端配置' })).toBeTruthy();
+    expect(navButton('远端').getAttribute('aria-current')).toBe('page');
+    expect(workspaceNav.querySelectorAll('.cs-navItem')).toHaveLength(4);
+
     fireEvent.click(screen.getByRole('button', { name: '返回创作入口' }));
     expect(screen.getByRole('heading', { name: '创作' })).toBeTruthy();
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');
@@ -80,7 +115,7 @@ describe('App shell and navigation', () => {
     const first = snapshot.skills[0];
     first.draftFiles = [{ ...first.draftFiles[0], content: `${first.draftFiles[0].content}\n- 草稿改动。` }];
     const fresh = createClientPlugin(React);
-    render(<fresh.App __api={makeApi(snapshot)} __view="roles" />);
+    render(<fresh.App __api={makeApi(snapshot)} __remoteApi={makeRemoteApi()} __view="roles" />);
     expect(await screen.findByRole('heading', { name: 'Bot' })).toBeTruthy();
     expect(navButton('创作 1').getAttribute('aria-label')).toBe('创作 1');
     const dirtyCount = snapshot.skills.filter(isSkillDraftChanged).length;
@@ -96,7 +131,7 @@ describe('App shell and navigation', () => {
   it('recovers from a failed initial load with retry and handles non-Error failures', async () => {
     const api = makeApi(uiSnapshot());
     api.snapshot.mockRejectedValueOnce('原始字符串错误');
-    render(<ui.App __api={api} />);
+    render(<ui.App __api={api} __remoteApi={makeRemoteApi()} />);
     expect(await screen.findByText('没能打开工作区')).toBeTruthy();
     expect(screen.getByText('无法读取本地工作区。')).toBeTruthy();
     api.snapshot.mockRejectedValueOnce(new Error('读取失败：磁盘不可读'));
@@ -185,7 +220,7 @@ describe('App shell and navigation', () => {
     const fresh = createClientPlugin(React);
     const api = makeApi(snapshot);
     api.action.mockResolvedValueOnce({ snapshot, result: { sessionId: 'skill-session-1' } });
-    render(<fresh.App __api={api} __view="skills" />);
+    render(<fresh.App __api={api} __remoteApi={makeRemoteApi()} __view="skills" />);
     await screen.findByRole('heading', { name: 'Skill' });
     fireEvent.click(screen.getByRole('button', { name: '新建 Skill' }));
     await waitFor(() => expect(screen.getByText('当前环境无法打开 DSH 会话，请稍后重试。')).toBeTruthy());
@@ -194,7 +229,7 @@ describe('App shell and navigation', () => {
     const main = makeApi(snapshot);
     main.action.mockResolvedValueOnce({ snapshot, result: { sessionId: 'skill-session-2' } });
     const opener = vi.fn().mockRejectedValueOnce(new Error('会话列表还没准备好'));
-    render(<ui.App __api={main} __view="skills" __openSession={opener} />);
+    render(<ui.App __api={main} __remoteApi={makeRemoteApi()} __view="skills" __openSession={opener} />);
     await screen.findByRole('heading', { name: 'Skill' });
     fireEvent.click(screen.getByRole('button', { name: '新建 Skill' }));
     await waitFor(() => expect(screen.getByText('会话列表还没准备好')).toBeTruthy());
@@ -203,7 +238,7 @@ describe('App shell and navigation', () => {
     const third = makeApi(snapshot);
     third.action.mockResolvedValueOnce({ snapshot, result: { sessionId: 'skill-session-3' } });
     const badOpener = vi.fn().mockRejectedValueOnce('字符串错误');
-    render(<ui.App __api={third} __view="skills" __openSession={badOpener} />);
+    render(<ui.App __api={third} __remoteApi={makeRemoteApi()} __view="skills" __openSession={badOpener} />);
     await screen.findByRole('heading', { name: 'Skill' });
     fireEvent.click(screen.getByRole('button', { name: '新建 Skill' }));
     await waitFor(() => expect(screen.getByText('打开 DSH 会话失败，请稍后重试。')).toBeTruthy());

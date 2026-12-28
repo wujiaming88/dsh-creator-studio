@@ -1,4 +1,17 @@
-# 测试与验证（v0.27.12 · 远端会话首屏加载优化）
+# 测试与验证（v0.27.13 · 远端待发送队列 Dock）
+
+## v0.27.13 远端待发送队列 Dock（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1169 tests** 全部通过；statements **96.07%** / branches **90.18%** / functions **97.51%** / lines **98.51%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-remote-create.test.tsx`：队列 Dock 逐条展示消息文本与附件摘要；空闲时「立即追加」禁用；运行中「立即追加」调用 `api.updateQueue(sessionId, itemId, {kind:'steer'})` 后刷新队列并提示成功；「移除」调用 `{kind:'remove'}`；`STEER_UNAVAILABLE` 保留消息并显示说明；整队「清空队列」仍走确认与 `session.queue.clear`。
+  - `remote-control.test.ts`：`updateQueue` 校验归属 / 终止 / 归档与 action kind；`POST /session/queue` owner 路由分发；只读/写操作校验边界。
+  - `remote-client.test.ts`：`RemoteDshClient.updateQueue` 发送 DSH `session/updateQueue` 并映射 `QUEUE_ITEM_NOT_FOUND` / `STEER_UNAVAILABLE` / 其他错误。
+- **真实远端只读核对（2026-12-28）**：使用临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4）：运行中会话 `sessionState` 的 `rawQueue:1` 投影为 `queued:1`，文本内容可用、无附件；用不存在的随机 itemId 调用 `updateQueue` 返回 `QUEUE_ITEM_NOT_FOUND`（未修改真实队列）。未发送业务动作、未重启 / 升级远端；远端 `service.json` PID 117841 未变。
+- **版本**：插件 `0.27.13`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新队列 Dock 的真实窗口视觉验收待补；真实远端只读验证了队列内容投影与 `session/updateQueue` 协议，未对真实队列执行立即追加或移除（会修改用户会话），动作与错误路径由 jsdom / Host / Client 测试覆盖；逐条编辑尚未实现。
+
+以下 v0.27.12 及更早记录保留当时事实与哈希，不作为 v0.27.13 的自动化结果。
 
 ## v0.27.12 远端会话首屏加载优化（2026-12-28）
 

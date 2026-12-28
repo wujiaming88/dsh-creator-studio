@@ -22,7 +22,7 @@ export interface RemoteDshClientOptions {
   fetch?: typeof fetch; socketFactory?: (url: string, options: WebSocket.ClientOptions) => WebSocket; onInvalidate?: (error: Error) => void;
 }
 export class RemoteClientError extends Error {
-  constructor(readonly code: string) { super(({AUTH_REQUIRED:'远端需要重新授权', INCOMPATIBLE:'远端版本不兼容', HOST_IDENTITY:'远端主机身份不匹配', CLOSED:'远端客户端已关闭', DISCONNECTED:'远端连接已断开', TIMEOUT:'远端请求超时，写操作结果可能未知', LIMIT:'远端传输超过限额', INVALID_URL:'远端地址不安全', INVALID_RESPONSE:'远端返回无效数据', EXPIRED_EVENT:'问题已过期，请刷新', UNKNOWN:'远端写操作结果未知，请查询原操作'} as Record<string,string>)[code] ?? '远端操作失败'); this.name = 'RemoteClientError'; }
+  constructor(readonly code: string) { super(({AUTH_REQUIRED:'远端需要重新授权', INCOMPATIBLE:'远端版本不兼容', HOST_IDENTITY:'远端主机身份不匹配', CLOSED:'远端客户端已关闭', DISCONNECTED:'远端连接已断开', TIMEOUT:'远端请求超时，写操作结果可能未知', LIMIT:'远端传输超过限额', INVALID_URL:'远端地址不安全', INVALID_RESPONSE:'远端返回无效数据', EXPIRED_EVENT:'问题已过期，请刷新', UNKNOWN:'远端写操作结果未知，请查询原操作', QUEUE_ITEM_NOT_FOUND:'这条待发送消息已被处理或移除，请刷新队列。', STEER_UNAVAILABLE:'当前轮次已结束，无法立即追加；消息仍在待发送队列。'} as Record<string,string>)[code] ?? '远端操作失败'); this.name = 'RemoteClientError'; }
 }
 export function validateRemoteUrl(value: string): URL {
   let url: URL; try { url = new URL(value); } catch { throw new RemoteClientError('INVALID_URL'); }
@@ -156,6 +156,14 @@ export class RemoteDshClient {
     this.requireConnection(); if(!/^[A-Za-z0-9_$.-]+(?:\/[A-Za-z0-9_$.-]+)*$/.test(endpoint) || endpoint.split('/').some(value=>value==='.'||value==='..')) throw new RemoteClientError('INVALID_URL');
     const rpcId=randomUUID(); const value=await this.json<{type:string;rpcId:string;result:{ok:boolean;value:T}}>(`/api/${endpoint}`,{type:'client-request',rpcId,method:endpoint,payload:{args:{request}}});
     if(value.type!=='server-response' || value.rpcId!==rpcId || !value.result?.ok) throw new RemoteClientError('REMOTE_ERROR'); return value.result.value;
+  }
+  /** Mutate one still-pending DSH inbox item; maps native queue errors to stable codes. */
+  async updateQueue(sessionId:string,itemId:string,action:{kind:'steer'|'remove'}):Promise<{accepted:true}> {
+    this.requireConnection(); const rpcId=randomUUID();
+    const value=await this.json<{type:string;rpcId:string;result:{ok:boolean;value?:{accepted:true};error?:{code?:string;message?:string}}}>('/api/session/updateQueue',{type:'client-request',rpcId,method:'session/updateQueue',payload:{args:{request:{sessionId,itemId,action}}}});
+    if(value.type!=='server-response' || value.rpcId!==rpcId) throw new RemoteClientError('INVALID_RESPONSE');
+    if(!value.result?.ok){const code=typeof value.result?.error?.code==='string'?value.result.error.code:'';if(code==='session/queue-item-not-found')throw new RemoteClientError('QUEUE_ITEM_NOT_FOUND');if(code==='session/steer-unavailable')throw new RemoteClientError('STEER_UNAVAILABLE');throw new RemoteClientError('REMOTE_ERROR');}
+    return value.result.value ?? {accepted:true};
   }
   async *follow(sessionId:string,signal?:AbortSignal):AsyncIterable<NativeFollowFrame> {
     this.requireConnection(); if(signal?.aborted) return; const id=this.openStream('session/follow',{args:{request:{address:{kind:'session',sessionId},assistantStream:true,maxMessages:REMOTE_FOLLOW_MAX_MESSAGES,turnWindow:REMOTE_FOLLOW_TURN_WINDOW}}});

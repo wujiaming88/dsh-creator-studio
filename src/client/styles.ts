@@ -2325,12 +2325,12 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-chatComposer .cs-composerSend { min-height: 40px; padding: 0 18px; }
 .cs-shell .cs-iconButton { position: relative; }
 .cs-shell .cs-iconButtonBadge { position: absolute; top: -5px; right: -5px; display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--cs-brand); color: var(--cs-on-brand); font-size: 10px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--cs-surface); pointer-events: none; }
-.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop, .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon { width: 36px; height: 36px; flex: 0 0 36px; padding: 0; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); }
-.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 34%, var(--cs-border)); background: var(--cs-brand-soft); color: var(--cs-brand); }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon { width: 36px; height: 36px; flex: 0 0 36px; padding: 0; border: 1px solid var(--cs-border); border-radius: 999px; background: transparent; color: var(--cs-muted); }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:hover:not(:disabled), .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cs-brand) 34%, var(--cs-border)); background: var(--cs-brand-soft); color: var(--cs-brand); }
 .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop > svg { fill: currentColor; stroke: none; }
 .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop--primary { width: 40px; height: 40px; flex-basis: 40px; border-color: transparent; background: var(--cs-brand); color: var(--cs-on-brand); box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--cs-brand) 74%, transparent); }
 .cs-shell .cs-composerActions .cs-iconButton.cs-composerStop--primary:hover:not(:disabled) { border-color: #1d3829; background: #1d3829; color: var(--cs-on-brand); box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--cs-brand) 82%, transparent); }
-.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerQueue:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:disabled { opacity: .4; cursor: not-allowed; }
+.cs-shell .cs-composerActions .cs-iconButton.cs-composerStop:disabled, .cs-shell .cs-composerActions .cs-iconButton.cs-composerAbandon:disabled { opacity: .4; cursor: not-allowed; }
 .cs-shell .cs-waitingStrip { flex: 0 0 auto; width: calc(100% - 64px - 2 * var(--cs-chat-scrollbar)); max-width: var(--cs-chat-rail); margin: 0 auto 10px; }
 
 /* Workbench sheet — hidden until asked for; never shrinks the conversation column */
@@ -2601,6 +2601,25 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-composerNotices .cs-inlineError, .cs-shell .cs-composerNotices .cs-inlineNotice { margin: 0; }
 .cs-shell .cs-composerNotices .cs-inlineNotice { flex-wrap: wrap; }
 .cs-shell .cs-remoteComposerActions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.cs-shell .cs-remoteQueueDock { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: color-mix(in srgb, var(--cs-bg) 45%, var(--cs-surface)); }
+.cs-shell .cs-remoteQueueHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cs-shell .cs-remoteQueueTitle { display: inline-flex; align-items: center; gap: 6px; color: var(--cs-text); font-size: 12.5px; font-weight: 600; }
+.cs-shell .cs-remoteQueueTitle > svg { color: var(--cs-brand); }
+.cs-shell .cs-remoteQueueCount { padding: 1px 7px; border-radius: 999px; background: var(--cs-brand-soft); color: var(--cs-brand); font-size: 11px; font-weight: 600; }
+.cs-shell .cs-remoteQueueList { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cs-shell .cs-remoteQueueItem { display: flex; align-items: flex-start; gap: 8px; padding: 8px 9px; border: 1px solid color-mix(in srgb, var(--cs-border) 78%, transparent); border-radius: 8px; background: var(--cs-surface); }
+.cs-shell .cs-remoteQueueIndex { display: inline-grid; place-items: center; flex: 0 0 20px; width: 20px; height: 20px; border-radius: 999px; background: var(--cs-bg); color: var(--cs-muted); font-size: 11px; font-weight: 600; line-height: 1; }
+.cs-shell .cs-remoteQueueBody { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cs-shell .cs-remoteQueueText { color: var(--cs-text); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cs-shell .cs-remoteQueueAttachments { display: flex; flex-wrap: wrap; gap: 4px; }
+.cs-shell .cs-remoteQueueAttachment { padding: 1px 6px; border: 1px solid var(--cs-border); border-radius: 999px; color: var(--cs-muted); font-size: 11px; line-height: 1.5; }
+.cs-shell .cs-remoteQueueItemActions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 2px; flex: 0 0 auto; }
+.cs-shell .cs-remoteQueueEmpty, .cs-shell .cs-remoteQueueMore { color: var(--cs-muted); font-size: 11.5px; line-height: 1.55; }
+.cs-shell .cs-remoteQueueNotice { padding: 6px 8px; border-radius: 7px; background: color-mix(in srgb, var(--cs-warn) 7%, var(--cs-surface)); color: var(--cs-warn); font-size: 11.5px; line-height: 1.5; }
+@media (max-width: 680px) {
+  .cs-shell .cs-remoteQueueItem { flex-wrap: wrap; }
+  .cs-shell .cs-remoteQueueItemActions { width: 100%; justify-content: flex-start; padding-left: 28px; }
+}
 .cs-shell .cs-remoteTaskExtras { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
 .cs-shell .cs-createContext .cs-remotePresetSelect { width: auto; min-width: 0; max-width: 190px; height: 28px; min-height: 28px; padding: 3px 22px 3px 4px; border-color: transparent; border-radius: 7px; background-color: transparent; color: var(--cs-text); font-size: 13px; font-weight: 600; box-shadow: none; }
 .cs-shell .cs-createContext .cs-remotePresetSelect:hover:not(:disabled) { background: color-mix(in srgb, var(--cs-bg) 58%, transparent); }

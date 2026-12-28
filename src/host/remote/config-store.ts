@@ -30,6 +30,7 @@ export class RemoteConfigStore {
       data.host=safe;data.credentialRef=credentialRef;data.records[safe.id]={host:safe,...(credentialRef?{credentialRef}:{})};});
   }
   disconnect(id?:string):Promise<RemoteConfigData> {return this.change(data=>{const key=id??data.host?.id;if(!key || !Object.hasOwn(data.records,key))return;data.records[key].disconnectedAt=new Date().toISOString();});}
+  clearDeploymentIdentity(id?:string):Promise<RemoteConfigData> {return this.change(data=>{const key=id??data.host?.id;if(!key||!Object.hasOwn(data.records,key))return;delete data.records[key].host.deploymentId;if(data.host?.id===key)delete data.host.deploymentId;});}
   remove(id?:string):Promise<RemoteConfigData> {return this.change(data=>{const key=id??data.host?.id;if(!key||!Object.hasOwn(data.records,key))return;data.records[key].removedAt=new Date().toISOString();if(data.host?.id===key){data.host=null;delete data.credentialRef;} });}
   private change(apply:(data:RemoteConfigData)=>void):Promise<RemoteConfigData> {
     const result=this.writes.then(async()=>{const data=structuredClone(await this.read());apply(data);data.generation++;await this.persist(data);this.cache=data;return structuredClone(data);});this.writes=result.catch(()=>{});return result;

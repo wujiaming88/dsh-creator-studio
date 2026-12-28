@@ -12,10 +12,10 @@ describe('exact Host-only runtime package', () => {
       const archive=path.join(root,'dist/remote-runtime.tgz');
       const manifest=JSON.parse(await readFile(path.join(root,'dist/remote-runtime-manifest.json'),'utf8'));
       expect(createHash('sha256').update(await readFile(archive)).digest('hex')).toBe(manifest.archiveHash);
-      expect(manifest).toMatchObject({version:'0.26.0',protocol:1,nodeVersion:'24.22.3',dshVersion:'0.4.0-rc.1'});
+      expect(manifest).toMatchObject({version:'0.26.1',protocol:1,nodeVersion:'24.22.3',dshVersion:'0.4.0-rc.1'});
       await promisify(execFile)('tar',['-xzf',archive,'-C',dir]);
       const pkg=JSON.parse(await readFile(path.join(dir,'package/package.json'),'utf8'));
-      expect(pkg.name).toBe('@wujiaming88/dsh-creator-studio-runtime');expect(pkg.version).toBe('0.26.0');
+      expect(pkg.name).toBe('@wujiaming88/dsh-creator-studio-runtime');expect(pkg.version).toBe('0.26.1');
       expect(pkg.dsh.client).toBeUndefined();expect(Object.keys(pkg.dependencies).sort()).toEqual(['better-sqlite3','ws','yaml']);
       expect(pkg.engines).toMatchObject({node:'^24.22.3 || >=26.13.1',dsh:'^0.4.0-rc.1'});
       const wrapper=await readFile(path.join(dir,'package/index.js'),'utf8');

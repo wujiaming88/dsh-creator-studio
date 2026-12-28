@@ -1,5 +1,7 @@
-# 实现说明 · v0.26.0 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.26.1 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.26.1 远端身份兼容修复**：`RemoteServiceManager.prepare` 返回本次准备是否为全新环境（`fresh`）；`LocalRemoteController.prepare` 在全新环境且无未结算操作时清理该主机旧身份固定项与旧 host deploymentId，`start` 在核验当前运行时版本、归档哈希与部署身份后仅释放旧 hostHash 固定项，`connect` 同时固定缓存的部署身份（host 配置缺失 deploymentId 时也不放宽）。`remoteFailure` 为 `NOT_PREPARED` / `HOST_IDENTITY` 提供明确中文文案。页面结构、数据模型、动作与远端协议语义不变。
+>
 > **v0.26.0 UI 实现**：单一雕龙阁外壳、四项侧栏导航（创作 / Bot / Skill / 远端）；`pages-create.tsx` 的 `CreateWorkspace` 是本地与远端共用的创作界面，本地 `CreatePage` 与远端 `remote/create-page.tsx` 各自提供适配器。工作位置选择器在 `work-location.tsx`；`remote/control-store.ts` 保存本地 Host 的远端观察状态；`remote/config-page.tsx` 是侧栏「远端」配置页；旧 `remote/pages.tsx` 独立远端页面与顶部切换条已删除。本地和远端仍各自保留 API、store、草稿、busy 与错误边界；工作位置选择与主机切换不迁移数据。
 >
 > **远端实现**：本地入口保留 SQLite v5 / 五业务表 / 25 个动作和 7 个工具；远端入口有独立控制存储、`remote_*` 控制表、显式资源与 CAS、持久 operation / outbox / fence、不可变任务书与交付版本、Cookie / mux 客户端、标准 SSH 回环隧道及托管 ServiceManager。构建还产出无 Client 的 `@wujiaming88/dsh-creator-studio-runtime` 精确压缩包。双端共用 UI kit 与创作组件，但运行状态与错误隔离。模块边界、原生准入与恢复语义、停止 / 放弃口径和文件权限见 [REMOTE.md](REMOTE.md)，验证证据见 [REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。不依赖 `dsh-remote-ssh`。以下内容是本地实现与版本沿革。

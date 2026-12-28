@@ -21,7 +21,7 @@ const { RemoteConfigPage } = createRemoteConfigPage(React, createCore(React));
 const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'managed', sshAlias: 'devbox', sshHost: '10.0.0.2', sshUser: 'dev', sshPort: 2222 };
 const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'external', url: 'https://trusted.example' };
 const capabilities: RemoteCapabilities = {
-  protocol: 1, version: '0.26.0', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
+  protocol: 1, version: '0.26.1', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
   nodeVersion: '24.1.0', dshVersion: '0.4.0', bootId: 'boot-1', runtimeOnly: true, activeWork: false,
 };
 

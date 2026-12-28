@@ -1,4 +1,17 @@
-# 测试与验证（v0.27.13 · 远端待发送队列 Dock）
+# 测试与验证（v0.27.14 · 立即追加消息保持可见）
+
+## v0.27.14 立即追加消息保持可见（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1170 tests** 全部通过；statements **96.07%** / branches **90.16%** / functions **97.51%** / lines **98.51%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-remote-create.test.tsx`：点击「立即追加」后，队列 Dock 消失但消息以用户气泡保留在聊天流；durable `user/message` 到达后按 id 去重，只显示一条；附件摘要仍展示。
+  - `client-remote.test.tsx`：`RemoteChatWindow` 将 `queued` 与 `steering` 分开投影；`chatMessages` 保留 `user/message.data.id`。
+  - 既有队列 Dock / Host updateQueue / Client 错误映射测试继续通过。
+- **行为依据**：DSH `agent.steer` 将消息从 next-turn 移入 next-step inbox；`session/state` 的 `queue` 以 `placement:'steering'` 返回；当前 step 领取后写入 durable `user/message`（同 id）。未对真实远端执行立即追加（会修改用户会话）。
+- **版本**：插件 `0.27.14`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图；真实远端未执行立即追加，steering 投影由 DSH 源码语义与 jsdom 测试覆盖；新队列 Dock 与待确认气泡的真实窗口视觉验收仍待补。
+
+以下 v0.27.13 及更早记录保留当时事实与哈希，不作为 v0.27.14 的自动化结果。
 
 ## v0.27.13 远端待发送队列 Dock（2026-12-28）
 

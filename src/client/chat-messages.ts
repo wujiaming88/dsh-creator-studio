@@ -7,6 +7,8 @@ export interface ChatAttachmentView {
 
 export interface ChatMessage {
   key: string;
+  /** DSH message identity for user messages; used to reconcile pending steering. */
+  id?: string;
   role: 'user' | 'assistant';
   /** Plain text blocks only; reasoning and tool calls stay in the native DSH session. */
   text: string;
@@ -65,6 +67,7 @@ export function chatMessages(entries: readonly unknown[]): ChatMessage[] {
       if (!text || INTERNAL_PROMPT_PREFIXES.some(prefix => text.startsWith(prefix))) continue;
       messages.push({
         key: `user-${seq}`,
+        ...(typeof data.id === 'string' && data.id ? { id: data.id } : {}),
         role: 'user',
         text,
         attachments: attachmentsFromBlocks(data.content),

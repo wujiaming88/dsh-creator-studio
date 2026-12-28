@@ -898,10 +898,23 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       }
     }
 
+    // DSH moves a steered queue item into next-step inbox until the running
+    // step claims it. Keep it visible as a pending user bubble; once the
+    // durable user/message with the same id arrives, the pending copy is dropped.
+    const durableMessageIds = new Set(chatWindow.messages.map((message: any) => message.id).filter(Boolean));
+    const pendingSteering = chatWindow.steering
+      .filter((item: any) => !durableMessageIds.has(item.id))
+      .map((item: any) => ({
+        key: `steering-${item.id}`,
+        id: item.id,
+        role: 'user',
+        text: item.text,
+        attachments: item.files,
+      }));
     const chat = {
       revision: chatRevision,
       phase: !sessionId ? 'idle' : chatWindow.error ? 'error' : (chatWindow.records.length || chatWindow.historyLoaded ? 'ready' : 'loading'),
-      messages: chatWindow.messages,
+      messages: [...chatWindow.messages, ...pendingSteering],
       hasMore: chatWindow.hasMore,
       running: chatWindow.running === true,
       error: chatWindow.error,

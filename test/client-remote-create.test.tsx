@@ -539,6 +539,25 @@ describe('remote creation reuses the shared workspace', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: '待发送队列' })).toBeNull());
   });
 
+  it('keeps a steered message visible in chat until its durable event arrives', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    addCreation(f.snapshot.data, { brief: uiBrief(), executedAt: 'now' });
+    let queue = [{ id: 'queued-1', placement: 'queued', content: [{ type: 'text', text: '立即追加的内容' }] }];
+    (f.api.sessionState as any).mockImplementation(async () => ({ running: true, queue }));
+    (f.api.updateQueue as any).mockImplementation(async () => {
+      queue = [{ id: 'queued-1', placement: 'steering', content: [{ type: 'text', text: '立即追加的内容' }] }];
+      return { accepted: true };
+    });
+    await page(f);
+    const dock = await screen.findByRole('region', { name: '待发送队列' });
+    fireEvent.click(within(dock).getByRole('button', { name: '立即追加第 1 条待发送消息' }));
+    expect(await screen.findByText('立即追加的内容')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('region', { name: '待发送队列' })).toBeNull());
+    f.frame({ type: 'snapshot', records: [{ type: 'event', event: { type: 'user/message', seq: 1, data: { id: 'queued-1', source: { kind: 'user' }, content: [{ type: 'text', text: '立即追加的内容' }] } } }], running: true, queue: [] });
+    await waitFor(() => expect(screen.getAllByText('立即追加的内容')).toHaveLength(1));
+  });
+
   it('keeps a queued item and explains when the turn no longer accepts steering', async () => {
     const f = fixture();
     f.snapshot.data.conversations[0].sessionId = 's';

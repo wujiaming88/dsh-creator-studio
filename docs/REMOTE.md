@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.13）
+# 远端工作位置与配置（v0.27.14）
 
 ## 一个外壳、一个工作位置
 
@@ -52,6 +52,12 @@
 - 远端运行时的 `activeWork` 不再把没有 Native Agent 的冷历史绑定判为 `null`；仅运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务会触发延期或未知。
 - 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
 - 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
+
+### 立即追加后的待确认气泡（v0.27.14）
+
+- **现象原因**：DSH `agent.steer` 把消息从 next-turn 队列移到 next-step inbox（`sessionState.queue` 中 `placement:'steering'`），当前 step 尚未领取时还没有 durable `user/message`；只投影 `queued` 会导致消息从 Dock 消失且聊天流也看不到。
+- **显示与去重**：`RemoteChatWindow` 单独保存 `steering` 条目；聊天流把它们作为待确认用户气泡追加到末尾（文本 + 附件），待同 id 的 durable `user/message` 到达后移除待确认副本；`steering` 不计入待发送队列 Dock 数量。
+- **边界**：未在真实 DSH 窗口重载 / 截图；真实远端未执行立即追加（会修改用户会话），该行为由 DSH `agent.steer` / `session/state` 语义与 jsdom 测试覆盖。
 
 ### 待发送队列 Dock 与立即追加（v0.27.13）
 

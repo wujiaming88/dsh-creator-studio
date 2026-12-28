@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.27.6）
+# 雕龙阁 · 页面验收记录（v0.27.7）
 
+> **v0.27.7**：远端自动连接与不断连观察。远端创作门禁在自动连接中显示既有 Spinner 与进度（「正在连接远端…」/「网络暂时不可用，正在自动重试（n/3）…」），不再同时给重复的「连接并预检」；3 次失败后显示「网络暂时不可用，自动连接已暂停；网络恢复后会自动继续。」并恢复「连接并预检」；auth-required / incompatible / needs-update 优先显示主按钮「前往远端配置」。复用既有 Spinner / Button，无新增 token / 样式。创作 / Bot / Skill / 远端之间切换不触发连接；后台 Host 重连期间已就绪的工作区保持可见。本版未在真实 DSH 窗口重载，未截新图；当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。新增门禁状态与文案由 jsdom 测试覆盖；真实远端观察流跨重连与无观察者后台重连证据见 [TESTING.md](TESTING.md) 的 v0.27.7 段。
+>
 > **v0.27.6**：根治超大 follow 快照断开远端观察；新增远端观察重连提示态（info「远端观察暂时中断，正在自动重新连接…」、断开后 warning +「重新连接」按钮，重连期间 composer / 停止 / 队列操作禁用），复用既有 Notice / Button，无新增 token / 样式。本版未在真实 DSH 窗口重载，未截新图；当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。重连提示态由 jsdom 测试覆盖；真实远端 follow 稳定性证据见 [TESTING.md](TESTING.md) 的 v0.27.6 段。
 >
 > **v0.27.5**：修复远端实时观察自动重连与断流恢复（`/events`、`/session/follow` 3 秒宽限期、恢复清除错误、「重新读取」触发重连）；无可见布局 / 文案变化，当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。本版未在真实 DSH 窗口重载，未截新图；真实远端自动重连证据见 [TESTING.md](TESTING.md) 的 v0.27.5 段。

@@ -30802,6 +30802,12 @@ var RemoteDshClient = class {
     const socket = this.socket;
     this.socket = void 0;
     socket?.terminate();
+    if (this.options.onInvalidate) {
+      try {
+        this.options.onInvalidate(error63);
+      } catch {
+      }
+    }
   }
   async boundedToken(signal) {
     const token = await this.deadline(Promise.resolve().then(() => this.options.token()), signal);
@@ -31807,6 +31813,9 @@ var LocalRemoteController = class {
   reconnectTimer;
   reconnectScheduled = false;
   muxReconnect;
+  clientEpoch = 0;
+  reconnectWaiters = /* @__PURE__ */ new Set();
+  reconnectInProgress = false;
   assert() {
     if (this.closed) fail3("CLOSED");
   }
@@ -32020,13 +32029,13 @@ var LocalRemoteController = class {
     this.managerArchiveHash = hash2.digest("hex");
     return this.manager = (this.options.createServiceManager ?? ((o) => new RemoteServiceManager(o)))({ host, runtimeArchive: this.options.runtimeArchive, archiveHash: this.managerArchiveHash });
   }
-  async connect() {
+  async connect(preserveObservation = false) {
     return this.serial(async () => {
       await this.init();
       const config2 = await this.store.load();
       const host = config2.host;
       if (!host) fail3("INVALID_CONFIG");
-      await this.cleanup();
+      await this.cleanup(preserveObservation);
       const epoch = this.generation;
       const identity = this.identities[host.id];
       const expectedDeployment = host.deploymentId ?? identity?.deploymentId;
@@ -32063,7 +32072,9 @@ var LocalRemoteController = class {
             return hit.value;
           };
         }
-        client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: url2, token, expectedDeploymentId: expectedDeployment, expectedHostHash: identity?.hostHash });
+        client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: url2, token, expectedDeploymentId: expectedDeployment, expectedHostHash: identity?.hostHash, onInvalidate: (error63) => {
+          if (this.client === client && this.canAutoReconnect() && error63.code !== "CLOSED") this.scheduleReconnect();
+        } });
         this.client = client;
         const cap = await client.connect();
         this.check(epoch);
@@ -32081,6 +32092,8 @@ var LocalRemoteController = class {
         await this.snapshot();
         this.autoReconnect = true;
         this.reconnectAttempts = 0;
+        this.clientEpoch++;
+        this.resolveReconnectWaiters();
         return this.status();
       } catch (e) {
         this.muxReconnect = void 0;
@@ -32097,10 +32110,53 @@ var LocalRemoteController = class {
     this.assert();
     if (epoch !== this.generation) fail3("DISCONNECTED");
   }
+  canAutoReconnect() {
+    return this.autoReconnect && !this.closed && !this.switching;
+  }
+  resolveReconnectWaiters() {
+    for (const waiter of [...this.reconnectWaiters]) {
+      if (waiter.epoch < this.clientEpoch) {
+        this.reconnectWaiters.delete(waiter);
+        waiter.resolve();
+      }
+    }
+  }
+  rejectReconnectWaiters(error63) {
+    for (const waiter of [...this.reconnectWaiters]) {
+      this.reconnectWaiters.delete(waiter);
+      waiter.reject(error63);
+    }
+  }
+  waitForClientAfter(epoch, signal) {
+    if (this.clientEpoch > epoch) return Promise.resolve();
+    if (signal?.aborted) return Promise.resolve();
+    if (!this.canAutoReconnect()) return Promise.reject(new RemoteClientError("DISCONNECTED"));
+    return new Promise((resolve3, reject) => {
+      const done = () => {
+        this.reconnectWaiters.delete(waiter);
+        signal?.removeEventListener("abort", onAbort);
+      };
+      const onAbort = () => {
+        done();
+        resolve3();
+      };
+      const waiter = { epoch, resolve: () => {
+        done();
+        resolve3();
+      }, reject: (error63) => {
+        done();
+        reject(error63);
+      } };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      this.reconnectWaiters.add(waiter);
+      this.scheduleReconnect();
+    });
+  }
   scheduleReconnect() {
-    if (!this.autoReconnect || this.closed || this.switching || this.reconnectScheduled || this.reconnectTimer) return;
+    if (!this.autoReconnect || this.closed || this.switching || this.reconnectInProgress || this.reconnectScheduled || this.reconnectTimer) return;
     if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
       this.autoReconnect = false;
+      this.rejectReconnectWaiters(new RemoteClientError("DISCONNECTED"));
       return;
     }
     const delay = RECONNECT_DELAYS[Math.min(this.reconnectAttempts, RECONNECT_DELAYS.length - 1)];
@@ -32112,47 +32168,55 @@ var LocalRemoteController = class {
     this.reconnectTimer.unref?.();
   }
   async reconnectNow() {
-    this.reconnectScheduled = false;
-    if (!this.autoReconnect || this.closed || this.switching || !this.view.host) return;
-    this.reconnectAttempts++;
+    if (this.reconnectInProgress) return;
+    this.reconnectInProgress = true;
     try {
-      if (await this.reconnectMux()) {
+      this.reconnectScheduled = false;
+      if (!this.autoReconnect || this.closed || this.switching || !this.view.host) return;
+      this.reconnectAttempts++;
+      try {
+        if (await this.reconnectMux()) {
+          this.reconnectAttempts = 0;
+          return;
+        }
+      } catch {
+        if (!this.autoReconnect || this.closed || this.switching) return;
+      }
+      try {
+        await this.connect(true);
         this.reconnectAttempts = 0;
-        return;
+      } catch (error63) {
+        if (!this.autoReconnect || this.closed || this.switching) return;
+        const code = error63.code;
+        if (NO_RECONNECT_CODES.has(code) || this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+          this.autoReconnect = false;
+          this.rejectReconnectWaiters(error63 instanceof Error ? error63 : new RemoteClientError("DISCONNECTED"));
+          const phase = code === "AUTH_REQUIRED" ? "auth-required" : code === "INCOMPATIBLE" ? "incompatible" : code === "DISCONNECTED" || code === "TIMEOUT" ? "disconnected" : "error";
+          this.view = { ...this.view, phase, capabilities: void 0, message: remoteFailure(error63).message };
+          return;
+        }
+        this.reconnectInProgress = false;
+        this.scheduleReconnect();
       }
-    } catch {
-      if (!this.autoReconnect || this.closed || this.switching) return;
-    }
-    try {
-      await this.connect();
-      this.reconnectAttempts = 0;
-    } catch (error63) {
-      if (!this.autoReconnect || this.closed || this.switching) return;
-      const code = error63.code;
-      if (NO_RECONNECT_CODES.has(code) || this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-        this.autoReconnect = false;
-        const phase = code === "AUTH_REQUIRED" ? "auth-required" : code === "INCOMPATIBLE" ? "incompatible" : code === "DISCONNECTED" || code === "TIMEOUT" ? "disconnected" : "error";
-        this.view = { ...this.view, phase, capabilities: void 0, message: remoteFailure(error63).message };
-        return;
-      }
-      this.scheduleReconnect();
+    } finally {
+      this.reconnectInProgress = false;
     }
   }
   async reconnectMux() {
     const saved = this.muxReconnect, host = this.view.host;
     if (!saved || !host || saved.hostId !== host.id || !this.tunnel || this.tunnel.url !== saved.url) return false;
-    const epoch = ++this.generation;
-    for (const observer of this.observers) observer.abort();
-    this.observers.clear();
+    const generation = this.generation;
     this.interactions.clear();
     const previous = this.client;
     this.client = void 0;
     previous?.close();
-    const client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: saved.url, token: async () => saved.token, expectedDeploymentId: saved.deploymentId, expectedHostHash: saved.hostHash });
+    const client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: saved.url, token: async () => saved.token, expectedDeploymentId: saved.deploymentId, expectedHostHash: saved.hostHash, onInvalidate: (error63) => {
+      if (this.client === client && this.canAutoReconnect() && error63.code !== "CLOSED") this.scheduleReconnect();
+    } });
     this.client = client;
     try {
       const cap = await client.connect();
-      if (this.closed || epoch !== this.generation) {
+      if (this.closed || generation !== this.generation) {
         client.close();
         if (this.client === client) this.client = void 0;
         return true;
@@ -32162,12 +32226,14 @@ var LocalRemoteController = class {
       if (saved.deploymentId !== cap.deploymentId || saved.hostHash !== cap.hostHash) fail3("HOST_IDENTITY");
       this.view = { host, phase: cap.version === REMOTE_RUNTIME_VERSION ? "ready" : "needs-update", capabilities: cap, runtime: this.view.runtime };
       await this.snapshot();
-      if (this.closed || epoch !== this.generation) {
+      if (this.closed || generation !== this.generation) {
         client.close();
         if (this.client === client) this.client = void 0;
         return true;
       }
       this.autoReconnect = true;
+      this.clientEpoch++;
+      this.resolveReconnectWaiters();
       return true;
     } catch (error63) {
       client.close();
@@ -32191,16 +32257,19 @@ var LocalRemoteController = class {
     this.view = { ...this.view, phase: this.view.host ? "disconnected" : "unconfigured", capabilities: void 0, message: "\u5DF2\u65AD\u5F00\u89C2\u5BDF\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u4E0D\u4F1A\u88AB\u53D6\u6D88\u3002" };
     return this.status();
   }
-  async cleanup() {
+  async cleanup(preserveObservation = false) {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = void 0;
     }
     this.reconnectScheduled = false;
+    if (!preserveObservation) this.rejectReconnectWaiters(new RemoteClientError("DISCONNECTED"));
     this.muxReconnect = void 0;
     ++this.generation;
-    for (const observer of this.observers) observer.abort();
-    this.observers.clear();
+    if (!preserveObservation) {
+      for (const observer of this.observers) observer.abort();
+      this.observers.clear();
+    }
     this.interactions.clear();
     this.client?.close();
     this.client = void 0;
@@ -32479,16 +32548,36 @@ var LocalRemoteController = class {
     return result;
   }
   async *follow(sessionId, signal) {
-    await this.owned(sessionId);
-    const epoch = this.generation;
     const observer = this.observer(signal);
     try {
       if (observer.signal.aborted) return;
-      for await (const frame of this.require().follow(sessionId, observer.signal)) {
-        this.check(epoch);
-        await this.owned(sessionId);
-        this.check(epoch);
-        yield frame;
+      while (!observer.signal.aborted) {
+        const clientEpoch = this.clientEpoch, epoch = this.generation;
+        try {
+          await this.owned(sessionId);
+        } catch (error63) {
+          if (observer.signal.aborted) return;
+          if (error63 instanceof RemoteClientError && ["DISCONNECTED", "CLOSED"].includes(error63.code) && this.canAutoReconnect()) {
+            await this.waitForClientAfter(clientEpoch, observer.signal);
+            continue;
+          }
+          throw error63;
+        }
+        try {
+          for await (const frame of this.require().follow(sessionId, observer.signal)) {
+            this.check(epoch);
+            await this.owned(sessionId);
+            this.check(epoch);
+            yield frame;
+          }
+          return;
+        } catch (error63) {
+          if (observer.signal.aborted) return;
+          if (!(error63 instanceof RemoteClientError) || !["DISCONNECTED", "CLOSED"].includes(error63.code)) throw error63;
+        }
+        if (observer.signal.aborted) return;
+        if (!this.canAutoReconnect()) throw new RemoteClientError("DISCONNECTED");
+        await this.waitForClientAfter(clientEpoch, observer.signal);
       }
     } finally {
       observer.abort();
@@ -32504,45 +32593,82 @@ var LocalRemoteController = class {
   }
   async *events(signal) {
     await this.init();
-    const epoch = this.generation, observer = this.observer(signal);
+    const observer = this.observer(signal);
     try {
-      for await (const frame of this.require().events(observer.signal)) {
-        this.check(epoch);
-        if (frame.type === "interaction") {
-          if (!supportedInteraction(frame.interaction)) continue;
+      while (!observer.signal.aborted) {
+        const epoch = this.generation, clientEpoch = this.clientEpoch;
+        let client;
+        try {
+          client = this.require();
+        } catch (error63) {
+          if (observer.signal.aborted) return;
+          if (!(error63 instanceof RemoteClientError) || !["DISCONNECTED", "CLOSED"].includes(error63.code) || !this.canAutoReconnect()) throw error63;
+          this.scheduleReconnect();
+          yield { type: "reconnecting", generation: this.generation, message: "\u8FDC\u7AEF\u89C2\u5BDF\u6682\u65F6\u4E2D\u65AD\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u2026" };
           try {
-            await this.owned(frame.interaction.agentId, true);
-          } catch {
-            continue;
-          }
-          if (frame.interaction.bootId !== this.view.capabilities?.bootId) continue;
-          this.check(epoch);
-          if (this.interactions.size >= 1024) fail3("LIMIT");
-          this.interactions.set(frame.interaction.eventId, structuredClone(frame.interaction));
-          yield frame;
-        } else if (frame.type === "cancel") {
-          if (this.interactions.delete(frame.eventId)) yield frame;
-        } else {
-          if (frame.type === "disconnected") {
-            this.interactions.clear();
-            if (this.autoReconnect && !this.closed && !this.switching) {
-              this.scheduleReconnect();
-              if (this.autoReconnect) {
-                yield { type: "reconnecting", generation: this.generation, message: "\u8FDC\u7AEF\u89C2\u5BDF\u6682\u65F6\u4E2D\u65AD\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u2026" };
-              } else {
-                this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message: "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" };
-                yield frame;
-              }
-            } else {
-              this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message: "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" };
-              yield frame;
+            await this.waitForClientAfter(clientEpoch, observer.signal);
+          } catch (failure2) {
+            if (observer.signal.aborted) return;
+            if (!this.canAutoReconnect()) {
+              const message2 = failure2 instanceof Error && failure2.message ? failure2.message : "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002";
+              this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message: message2 };
+              yield { type: "disconnected", generation: this.generation, message: message2 };
+              return;
             }
-          } else yield frame;
+            throw failure2;
+          }
+          continue;
         }
+        try {
+          for await (const frame of client.events(observer.signal)) {
+            this.check(epoch);
+            if (frame.type === "disconnected") {
+              this.interactions.clear();
+              break;
+            }
+            if (frame.type === "interaction") {
+              if (!supportedInteraction(frame.interaction)) continue;
+              try {
+                await this.owned(frame.interaction.agentId, true);
+              } catch {
+                continue;
+              }
+              if (frame.interaction.bootId !== this.view.capabilities?.bootId) continue;
+              this.check(epoch);
+              if (this.interactions.size >= 1024) fail3("LIMIT");
+              this.interactions.set(frame.interaction.eventId, structuredClone(frame.interaction));
+              yield frame;
+            } else if (frame.type === "cancel") {
+              if (this.interactions.delete(frame.eventId)) yield frame;
+            } else yield frame;
+          }
+        } catch (error63) {
+          if (observer.signal.aborted) return;
+          if (!(error63 instanceof RemoteClientError) || !["DISCONNECTED", "CLOSED"].includes(error63.code)) throw error63;
+        }
+        if (observer.signal.aborted) return;
+        if (this.canAutoReconnect()) {
+          this.scheduleReconnect();
+          yield { type: "reconnecting", generation: this.generation, message: "\u8FDC\u7AEF\u89C2\u5BDF\u6682\u65F6\u4E2D\u65AD\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u2026" };
+          try {
+            await this.waitForClientAfter(clientEpoch, observer.signal);
+          } catch (failure2) {
+            if (observer.signal.aborted) return;
+            if (!this.canAutoReconnect()) {
+              const message2 = failure2 instanceof Error && failure2.message ? failure2.message : "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002";
+              this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message: message2 };
+              yield { type: "disconnected", generation: this.generation, message: message2 };
+              return;
+            }
+            throw failure2;
+          }
+          continue;
+        }
+        const message = "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002";
+        this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message };
+        yield { type: "disconnected", generation: this.generation, message };
+        return;
       }
-    } catch (error63) {
-      if (this.autoReconnect && !observer.signal.aborted) this.scheduleReconnect();
-      throw error63;
     } finally {
       observer.abort();
       this.observers.delete(observer);

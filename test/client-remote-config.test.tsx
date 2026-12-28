@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createCore } from '../src/client/core';
 import { createRemoteConfigPage } from '../src/client/remote/config-page';
-import { RemoteControlStore } from '../src/client/remote/control-store';
+import { RemoteApiError } from '../src/client/remote/api';
+import {
+  AUTO_CONNECT_MAX_ATTEMPTS, AUTO_RECOVERY_INTERVAL_MS, RemoteControlStore,
+  connectFailureMessage, isRetryableConnectError,
+} from '../src/client/remote/control-store';
 import type { RemoteApi } from '../src/client/remote/api';
 import type {
   RemoteCapabilities, RemoteHostConfig, RemoteHostsView, RemoteRuntimeSnapshot,
@@ -280,6 +284,657 @@ describe('RemoteControlStore', () => {
     expect(f.api.hosts).toHaveBeenCalledTimes(3);
     (f.api.connect as any).mockRejectedValueOnce(new Error('连接失败'));
     await expect(store.connect()).rejects.toThrow('连接失败');
+  });
+
+  it('autoConnect retries a transient failure at most three times and resumes ready', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let attempts = 0;
+      (f.api.connect as any).mockImplementation(async () => {
+        attempts++;
+        if (attempts < AUTO_CONNECT_MAX_ATTEMPTS) throw new RemoteApiError('网络不可达', 'NETWORK_ERROR');
+        return { host: hostA, phase: 'ready', capabilities };
+      });
+      const pending = store.autoConnect(true);
+      expect(store.autoConnect()).toBe(pending);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      expect(store.view.phase).toBe('connecting');
+      expect(store.view.message).toContain('正在自动重试（2/3）');
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(f.api.connect).toHaveBeenCalledTimes(2);
+      expect(store.view.message).toContain('正在自动重试（3/3）');
+      await vi.advanceTimersByTimeAsync(4000);
+      await expect(pending).resolves.toMatchObject({ phase: 'ready' });
+      expect(f.api.connect).toHaveBeenCalledTimes(AUTO_CONNECT_MAX_ATTEMPTS);
+      expect(store.view.phase).toBe('ready');
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(AUTO_CONNECT_MAX_ATTEMPTS);
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('pauses automatic connection after three transient failures and resumes on online', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let recovered = false;
+      (f.api.connect as any).mockImplementation(async () => {
+        if (!recovered) throw new RemoteApiError('网络不可达', 'NETWORK_ERROR');
+        return { host: hostA, phase: 'ready', capabilities };
+      });
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      const paused = await pending;
+      expect(paused.phase).toBe('disconnected');
+      expect(paused.message).toContain('自动连接已暂停');
+      expect(paused.message).toContain('网络恢复后会自动继续');
+      expect(f.api.connect).toHaveBeenCalledTimes(3);
+      recovered = true;
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('probes once per recovery interval while paused and resumes without user action', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let recovered = false;
+      (f.api.connect as any).mockImplementation(async () => {
+        if (!recovered) throw new RemoteApiError('网络不可达', 'NETWORK_ERROR');
+        return { host: hostA, phase: 'ready', capabilities };
+      });
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      await pending;
+      recovered = true;
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not probe while the page is hidden and resumes when it becomes visible', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    let visibility: ReturnType<typeof vi.spyOn> | undefined;
+    try {
+      let recovered = false;
+      (f.api.connect as any).mockImplementation(async () => {
+        if (!recovered) throw new RemoteApiError('网络不可达', 'NETWORK_ERROR');
+        return { host: hostA, phase: 'ready', capabilities };
+      });
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      await pending;
+      visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      recovered = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).toHaveBeenCalledTimes(3);
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      visibility?.mockRestore();
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('resumes a paused automatic connection when the window regains focus', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let recovered = false;
+      (f.api.connect as any).mockImplementation(async () => {
+        if (!recovered) throw new RemoteApiError('网络不可达', 'NETWORK_ERROR');
+        return { host: hostA, phase: 'ready', capabilities };
+      });
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      await pending;
+      recovered = true;
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('respects an explicit disconnect until the user explicitly reconnects', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      await store.autoConnect(true);
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      expect(store.view.phase).toBe('ready');
+      await store.disconnect();
+      expect(store.view.phase).toBe('disconnected');
+      await expect(store.autoConnect()).resolves.toMatchObject({ phase: 'disconnected' });
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      await store.autoConnect(true);
+      expect(f.api.connect).toHaveBeenCalledTimes(2);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['AUTH_REQUIRED', 'auth-required', '远端需要重新授权，请在远端配置中更新访问令牌。'],
+    ['INCOMPATIBLE', 'incompatible', '远端运行时版本不兼容，请更新并连接。'],
+    ['HOST_IDENTITY', 'error', '远端主机身份不匹配，请确认主机配置。'],
+    ['NOT_PREPARED', 'error', '远端环境尚未准备，请在远端配置页准备并连接。'],
+  ])('autoConnect stops immediately for %s', async (code, phase, message) => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    (f.api.connect as any).mockRejectedValueOnce(new RemoteApiError('失败', code));
+    await expect(store.autoConnect(true)).rejects.toMatchObject({ code, message });
+    expect(f.api.connect).toHaveBeenCalledTimes(1);
+    expect(store.view.phase).toBe(phase);
+    expect(store.view.message).toBe(message);
+    window.dispatchEvent(new Event('online'));
+    expect(f.api.connect).toHaveBeenCalledTimes(1);
+    store.dispose();
+  });
+
+  it('autoConnect is a no-op without a host, when disposed, or when the Host requires configuration', async () => {
+    const empty = fixture();
+    const emptyStore = new RemoteControlStore(empty.api);
+    await emptyStore.init();
+    await expect(emptyStore.autoConnect(true)).resolves.toMatchObject({ phase: 'unconfigured' });
+    expect(empty.api.connect).not.toHaveBeenCalled();
+    emptyStore.dispose();
+    await expect(emptyStore.autoConnect(true)).resolves.toMatchObject({ phase: 'unconfigured' });
+    expect(empty.api.connect).not.toHaveBeenCalled();
+    emptyStore.dispose();
+    await expect(emptyStore.connect()).resolves.toMatchObject({ phase: 'unconfigured' });
+    expect(empty.api.connect).not.toHaveBeenCalled();
+
+    const auth = fixture({ view: { host: hostA, phase: 'auth-required', message: '请重新授权' }, hosts: savedHosts(hostA) });
+    const authStore = new RemoteControlStore(auth.api);
+    await authStore.init();
+    await expect(authStore.autoConnect(true)).resolves.toMatchObject({ phase: 'auth-required' });
+    expect(auth.api.connect).not.toHaveBeenCalled();
+    authStore.dispose();
+
+    const incompatible = fixture({ view: { host: hostA, phase: 'incompatible' }, hosts: savedHosts(hostA) });
+    const incompatibleStore = new RemoteControlStore(incompatible.api);
+    await incompatibleStore.init();
+    await incompatibleStore.autoConnect(true);
+    expect(incompatible.api.connect).not.toHaveBeenCalled();
+    incompatibleStore.dispose();
+
+    const update = fixture({ view: { host: hostA, phase: 'needs-update' }, hosts: savedHosts(hostA) });
+    const updateStore = new RemoteControlStore(update.api);
+    await updateStore.init();
+    await expect(updateStore.autoConnect(true)).resolves.toMatchObject({ phase: 'needs-update' });
+    expect(update.api.connect).not.toHaveBeenCalled();
+    updateStore.dispose();
+  });
+
+  it('health probe notices when the Host gave up reconnecting and restores observation', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      await store.autoConnect(true);
+      expect(f.api.connect).not.toHaveBeenCalled();
+      f.setView({ host: hostA, phase: 'disconnected', message: '观察连接已断开' });
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the live workspace visible while the Host reconnects in the background', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      await store.autoConnect(true);
+      f.setView({ host: hostA, phase: 'connecting', message: '正在自动重新连接…' });
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(store.view.phase).toBe('ready');
+      expect(f.api.connect).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(store.view.phase).toBe('ready');
+      expect(f.api.connect).not.toHaveBeenCalled();
+      f.setView({ host: hostA, phase: 'disconnected', message: '观察连接已断开' });
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('adopts a Host reconnect that finishes in the background without starting another connect', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'connecting' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      await expect(store.autoConnect(true)).resolves.toMatchObject({ phase: 'connecting' });
+      expect(f.api.connect).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).not.toHaveBeenCalled();
+      f.setView({ host: hostA, phase: 'ready', capabilities });
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(store.view.phase).toBe('ready');
+      expect(f.api.connect).not.toHaveBeenCalled();
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries immediately when the user clicks connect during an automatic backoff', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let attempts = 0;
+      (f.api.connect as any).mockImplementation(async () => {
+        attempts++;
+        if (attempts === 1) throw new RemoteApiError('网络不可达', 'NETWORK_ERROR');
+        return { host: hostA, phase: 'ready', capabilities };
+      });
+      const automatic = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      expect(store.view.message).toContain('正在自动重试（2/3）');
+      const explicit = store.connect();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(2);
+      await expect(Promise.all([automatic, explicit])).resolves.toEqual([
+        expect.objectContaining({ phase: 'ready' }),
+        expect.objectContaining({ phase: 'ready' }),
+      ]);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a late automatic connect result after dispose', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    const hostReads = (f.api.hosts as any).mock.calls.length;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let resolveConnect: (view: RemoteView) => void = () => {};
+      (f.api.connect as any).mockImplementationOnce(() => new Promise<RemoteView>(resolve => { resolveConnect = resolve; }));
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      store.dispose();
+      resolveConnect({ host: hostA, phase: 'ready', capabilities });
+      await expect(pending).resolves.toMatchObject({ phase: 'connecting' });
+      expect((f.api.hosts as any).mock.calls.length).toBe(hostReads);
+      expect(store.view.phase).toBe('connecting');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a host list that resolves after dispose', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let resolveHosts: (value: RemoteHostsView) => void = () => {};
+      (f.api.hosts as any).mockImplementationOnce(() => new Promise<RemoteHostsView>(resolve => { resolveHosts = resolve; }));
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.view.phase).toBe('ready');
+      store.dispose();
+      resolveHosts(savedHosts(hostA));
+      await expect(pending).resolves.toMatchObject({ phase: 'ready' });
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops automatic probes when a recovery probe reports a configuration error', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      (f.api.connect as any).mockRejectedValue(new RemoteApiError('网络不可达', 'NETWORK_ERROR'));
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      await pending;
+      expect(f.api.connect).toHaveBeenCalledTimes(3);
+      (f.api.connect as any).mockRejectedValueOnce(new RemoteApiError('认证', 'AUTH_REQUIRED'));
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+      expect(store.view.phase).toBe('auth-required');
+      expect(store.view.message).toBe('远端需要重新授权，请在远端配置中更新访问令牌。');
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS * 2);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops observation supervision when the Host no longer has a configured host', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      await store.autoConnect(true);
+      f.setView({ host: null, phase: 'unconfigured' });
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(store.view.phase).toBe('unconfigured');
+      expect(f.api.status).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.status).toHaveBeenCalledTimes(2);
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('surfaces Host auth-required during a health check and stops polling', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      await store.autoConnect(true);
+      f.setView({ host: hostA, phase: 'auth-required', message: '需要重新授权' });
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(store.view.phase).toBe('auth-required');
+      expect(store.view.message).toBe('需要重新授权');
+      expect(f.api.status).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.status).toHaveBeenCalledTimes(2);
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the recovery supervisor alive when the user reconnects manually', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      (f.api.connect as any).mockRejectedValue(new RemoteApiError('网络不可达', 'NETWORK_ERROR'));
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      await pending;
+      expect(store.view.phase).toBe('disconnected');
+      f.setView({ host: hostA, phase: 'ready', capabilities });
+      (f.api.connect as any).mockImplementation(async () => ({ host: hostA, phase: 'ready', capabilities }));
+      await expect(store.connect()).resolves.toMatchObject({ phase: 'ready' });
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.status).toHaveBeenCalledTimes(2);
+      expect(store.view.phase).toBe('ready');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not commit a disconnect result after dispose', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    let resolveDisconnect: (view: RemoteView) => void = () => {};
+    (f.api.disconnect as any).mockImplementationOnce(() => new Promise<RemoteView>(resolve => { resolveDisconnect = resolve; }));
+    const pending = store.disconnect();
+    store.dispose();
+    resolveDisconnect({ host: hostA, phase: 'disconnected' });
+    await expect(pending).resolves.toMatchObject({ phase: 'disconnected' });
+  });
+
+  it('stops an automatic retry loop when disposed during backoff', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      (f.api.connect as any).mockRejectedValue(new RemoteApiError('网络不可达', 'NETWORK_ERROR'));
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      expect(store.view.message).toContain('正在自动重试（2/3）');
+      store.dispose();
+      await vi.advanceTimersByTimeAsync(2000);
+      await expect(pending).resolves.toMatchObject({ phase: 'connecting' });
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores an automatic connection error that arrives after dispose', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let rejectConnect: (error: Error) => void = () => {};
+      (f.api.connect as any).mockImplementationOnce(() => new Promise<RemoteView>((_resolve, reject) => { rejectConnect = reject; }));
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      store.dispose();
+      rejectConnect(new RemoteApiError('网络不可达', 'NETWORK_ERROR'));
+      await expect(pending).resolves.toMatchObject({ phase: 'connecting' });
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a late explicit connect result after dispose', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    const hostReads = (f.api.hosts as any).mock.calls.length;
+    let resolveConnect: (view: RemoteView) => void = () => {};
+    (f.api.connect as any).mockImplementationOnce(() => new Promise<RemoteView>(resolve => { resolveConnect = resolve; }));
+    const pending = store.connect();
+    await vi.waitFor(() => expect(f.api.connect).toHaveBeenCalledTimes(1));
+    store.dispose();
+    resolveConnect({ host: hostA, phase: 'ready', capabilities });
+    await expect(pending).resolves.toMatchObject({ phase: 'disconnected' });
+    expect((f.api.hosts as any).mock.calls.length).toBe(hostReads);
+  });
+
+  it('does not commit an explicit connect that a host change superseded', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    let resolveHosts: (value: RemoteHostsView) => void = () => {};
+    (f.api.hosts as any).mockImplementationOnce(() => new Promise<RemoteHostsView>(resolve => { resolveHosts = resolve; }));
+    const pending = store.connect();
+    await vi.waitFor(() => expect(f.api.hosts).toHaveBeenCalledTimes(2));
+    expect(store.view.phase).toBe('ready');
+    await store.disconnect();
+    resolveHosts(savedHosts(hostA));
+    await expect(pending).resolves.toMatchObject({ phase: 'disconnected' });
+  });
+
+  it('ignores a host list rejection that arrives after dispose', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    let rejectHosts: (error: Error) => void = () => {};
+    (f.api.hosts as any).mockImplementationOnce(() => new Promise<RemoteHostsView>((_resolve, reject) => { rejectHosts = reject; }));
+    const pending = store.autoConnect(true);
+    await vi.waitFor(() => expect(store.view.phase).toBe('ready'));
+    store.dispose();
+    rejectHosts(new Error('主机列表失败'));
+    await expect(pending).resolves.toMatchObject({ phase: 'ready' });
+  });
+
+  it('does not disturb a manual connect while the supervisor ticks', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      (f.api.connect as any).mockRejectedValue(new RemoteApiError('网络不可达', 'NETWORK_ERROR'));
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      await pending;
+      expect(f.api.connect).toHaveBeenCalledTimes(3);
+      let resolveManual: (view: RemoteView) => void = () => {};
+      (f.api.connect as any).mockImplementationOnce(() => new Promise<RemoteView>(resolve => { resolveManual = resolve; }));
+      const manual = store.connect();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+      expect(f.api.status).toHaveBeenCalledTimes(1);
+      resolveManual({ host: hostA, phase: 'ready', capabilities });
+      await expect(manual).resolves.toMatchObject({ phase: 'ready' });
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps needs-update visible while the Host connects in the background', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'needs-update' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      await store.autoConnect(true);
+      f.setView({ host: hostA, phase: 'connecting' });
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(store.view.phase).toBe('needs-update');
+      expect(f.api.connect).not.toHaveBeenCalled();
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a recovery probe result that arrives after dispose', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      (f.api.connect as any).mockRejectedValue(new RemoteApiError('网络不可达', 'NETWORK_ERROR'));
+      const pending = store.autoConnect(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      await pending;
+      let rejectProbe: (error: Error) => void = () => {};
+      (f.api.connect as any).mockImplementationOnce(() => new Promise<RemoteView>((_resolve, reject) => { rejectProbe = reject; }));
+      await vi.advanceTimersByTimeAsync(AUTO_RECOVERY_INTERVAL_MS);
+      expect(f.api.connect).toHaveBeenCalledTimes(4);
+      store.dispose();
+      rejectProbe(new RemoteApiError('网络不可达', 'NETWORK_ERROR'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.view.phase).toBe('disconnected');
+    } finally {
+      store.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('maps automatic connection failures to clear, user-actionable messages', () => {
+    const network = new RemoteApiError('不可达', 'NETWORK_ERROR');
+    expect(connectFailureMessage(network, 'retry', 2)).toBe('网络暂时不可用，正在自动重试（2/3）…');
+    expect(connectFailureMessage(network, 'paused')).toBe('网络暂时不可用，自动连接已暂停；网络恢复后会自动继续。');
+    expect(connectFailureMessage(new RemoteApiError('超时', 'TIMEOUT'), 'retry', 1)).toBe('网络暂时不可用，正在自动重试（1/3）…');
+    expect(connectFailureMessage(new RemoteApiError('断开', 'DISCONNECTED'), 'paused')).toBe('网络暂时不可用，自动连接已暂停；网络恢复后会自动继续。');
+    expect(connectFailureMessage(new RemoteApiError('远端错误', 'REMOTE_ERROR'), 'paused')).toBe('远端暂时无法连接，自动连接已暂停；远端恢复后会自动继续。');
+    expect(connectFailureMessage(new RemoteApiError('认证', 'AUTH_REQUIRED'), 'final')).toBe('远端需要重新授权，请在远端配置中更新访问令牌。');
+    expect(connectFailureMessage(new RemoteApiError('版本', 'INCOMPATIBLE'), 'final')).toBe('远端运行时版本不兼容，请更新并连接。');
+    expect(connectFailureMessage(new RemoteApiError('身份', 'HOST_IDENTITY'), 'final')).toBe('远端主机身份不匹配，请确认主机配置。');
+    expect(connectFailureMessage(new RemoteApiError('配置', 'INVALID_CONFIG'), 'final')).toBe('远端主机配置无效，请检查 SSH 或地址设置。');
+    expect(connectFailureMessage(new RemoteApiError('准备', 'NOT_PREPARED'), 'final')).toBe('远端环境尚未准备，请在远端配置页准备并连接。');
+    expect(connectFailureMessage(new RemoteApiError('确认', 'CONFIRMATION_REQUIRED'), 'final')).toBe('该操作需要确认，请前往远端配置页处理。');
+    expect(connectFailureMessage(new RemoteApiError('损坏', 'CORRUPT_CONFIG'), 'final')).toBe('远端主机配置已损坏，请在远端配置页重新保存。');
+    expect(connectFailureMessage(new RemoteApiError('关闭', 'CLOSED'), 'final')).toBe('远端连接已关闭。');
+    expect(connectFailureMessage(new RemoteApiError('限额', 'LIMIT'), 'final')).toBe('远端数据超过传输限额，请检查远端会话大小。');
+    expect(connectFailureMessage(new RemoteApiError('网络', 'NETWORK_ERROR'), 'final')).toBe('网络暂时不可用，请检查网络后重试。');
+    expect(connectFailureMessage(new RemoteApiError('超时', 'TIMEOUT'), 'final')).toBe('连接远端超时，请检查网络后重试。');
+    expect(connectFailureMessage(new RemoteApiError('断开', 'DISCONNECTED'), 'final')).toBe('远端连接已断开，请重新连接。');
+    expect(connectFailureMessage(new Error('连接失败'), 'final')).toBe('连接失败');
+    expect(connectFailureMessage('字符串失败', 'final')).toBe('连接远端失败，请检查网络或远端配置。');
+    expect(isRetryableConnectError(network)).toBe(true);
+    expect(isRetryableConnectError(new Error('未知'))).toBe(true);
+    expect(isRetryableConnectError('未知')).toBe(true);
+    expect(isRetryableConnectError({ code: 'AUTH_REQUIRED' })).toBe(false);
   });
 });
 

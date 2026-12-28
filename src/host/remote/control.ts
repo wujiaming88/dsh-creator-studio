@@ -73,6 +73,7 @@ export class LocalRemoteController {
   private operations:Record<string,OperationMeta>={}; private identities:Record<string,{deploymentId:string;hostHash?:string}>={}; private deploymentRefs:Record<string,{hostId:string;roleId:string;hash:string}>={}; private writes:Promise<unknown>=Promise.resolve(); private transitions:Promise<unknown>=Promise.resolve();
   private interactions=new Map<string,RemoteInteraction>(); private decisions=new Map<string,Decision>(); private observers=new Set<AbortController>();
   private autoReconnect=false; private reconnectAttempts=0; private reconnectTimer?:ReturnType<typeof setTimeout>; private reconnectScheduled=false; private muxReconnect?:{url:string;token:string;deploymentId:string;hostHash:string;hostId:string};
+  private clientEpoch=0; private reconnectWaiters=new Set<{epoch:number;resolve:()=>void;reject:(error:Error)=>void}>(); private reconnectInProgress=false;
   constructor(private readonly options:LocalRemoteControllerOptions){this.store=new RemoteConfigStore(options.stateDir);}
   private assert(){if(this.closed)fail('CLOSED');}
   private async init(){this.assert();if(!this.initializing)this.initializing=(async()=>{const config=await this.store.load();this.view={host:config.host,phase:config.host?'disconnected':'unconfigured'};try{const text=await readFile(join(this.options.stateDir,'remote-control.json'),'utf8');if(Buffer.byteLength(text)>1024*1024)fail('CORRUPT_CONFIG');const parsed=JSON.parse(text);if(parsed.version!==1||!parsed.operations||typeof parsed.operations!=='object')fail('CORRUPT_CONFIG');for(const [key,v] of Object.entries(parsed.operations)){id(key);const m=v as OperationMeta;if(!m||Object.keys(m).some(k=>!['hash','hostId','resource','status'].includes(k))||!/^[a-f0-9]{64}$/.test(m.hash)||typeof m.hostId!=='string'||typeof m.resource!=='string'||!['submitted','unknown','prepared','admitted','committed','rejected'].includes(m.status))fail('CORRUPT_CONFIG');}for(const [key,v] of Object.entries(parsed.identities??{})){id(key);const identity=v as {deploymentId:string;hostHash?:string};if(!identity||Object.keys(identity).some(k=>!['deploymentId','hostHash'].includes(k))||typeof identity.deploymentId!=='string'||identity.hostHash!==undefined&&(typeof identity.hostHash!=='string'||!identity.hostHash))fail('CORRUPT_CONFIG');}for(const [key,v] of Object.entries(parsed.deploymentRefs??{})){id(key);const ref=v as {hostId:string;roleId:string;hash:string};if(!ref||Object.keys(ref).some(k=>!['hostId','roleId','hash'].includes(k))||typeof ref.hostId!=='string'||typeof ref.roleId!=='string'||!/^[a-f0-9]{64}$/.test(ref.hash))fail('CORRUPT_CONFIG');}this.operations=parsed.operations;this.identities=parsed.identities??{};this.deploymentRefs=parsed.deploymentRefs??{};}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw new RemoteClientError('CORRUPT_CONFIG');}})();await this.initializing;this.assert();}
@@ -174,52 +175,74 @@ export class LocalRemoteController {
     });
   }
   private async getManager(host:RemoteHostConfig):Promise<Manager>{if(host.mode!=='managed')fail('INVALID_STATE');if(this.manager)return this.manager;const hash=createHash('sha256');for await(const chunk of createReadStream(this.options.runtimeArchive))hash.update(chunk);this.assert();this.managerArchiveHash=hash.digest('hex');return this.manager=(this.options.createServiceManager??(o=>new RemoteServiceManager(o)))({host,runtimeArchive:this.options.runtimeArchive,archiveHash:this.managerArchiveHash});}
-  async connect():Promise<RemoteView>{return this.serial(async()=>{await this.init();const config=await this.store.load();const host=config.host;if(!host)fail('INVALID_CONFIG');await this.cleanup();const epoch=this.generation;const identity=this.identities[host!.id];const expectedDeployment=host!.deploymentId??identity?.deploymentId;this.view={host,phase:'connecting',runtime:this.view.runtime};let client:Client|undefined;let managedToken:string|undefined;try{let url=host!.url!;let token:()=>Promise<string>;if(host!.mode==='managed'){const manager=await this.getManager(host!);const info=await manager.serviceInfo();this.check(epoch);if(!info)fail('NOT_PREPARED');managedToken=info!.token;const tunnel=await manager.openLoopbackTunnel(info!.port);if(this.closed||epoch!==this.generation){await tunnel.close();this.check(epoch);}this.tunnel=tunnel;url=tunnel.url;token=async()=>{const fresh=await manager.serviceInfo();if(!fresh)fail('AUTH_REQUIRED');return fresh!.token;};}else{const ref=config.credentialRef;token=async()=>{if(!ref||!this.options.credentials)fail('AUTH_REQUIRED');const hit=await this.options.credentials!.resolve(ref!);if(!hit?.value)fail('AUTH_REQUIRED');return hit!.value;};}client=(this.options.createClient??(o=>new RemoteDshClient(o)))({url,token,expectedDeploymentId:expectedDeployment,expectedHostHash:identity?.hostHash});this.client=client;const cap=await client.connect();this.check(epoch);if(cap.runtimeOnly!==true||cap.protocol!==1||!cap.deploymentId)fail('INCOMPATIBLE');if(cap.deploymentId===(await this.store.load()).stableLocalSourceId)fail('HOST_IDENTITY');this.check(epoch);if(expectedDeployment&&cap.deploymentId!==expectedDeployment||identity?.hostHash&&identity.hostHash!==cap.hostHash)fail('HOST_IDENTITY');this.identities[host!.id]={deploymentId:cap.deploymentId,hostHash:cap.hostHash};await this.persist();this.check(epoch);this.muxReconnect=host!.mode==='managed'&&this.tunnel&&managedToken?{url:this.tunnel.url,token:managedToken,deploymentId:cap.deploymentId,hostHash:cap.hostHash,hostId:host!.id}:undefined;const saved=await this.store.saveHost({...host!,deploymentId:cap.deploymentId},config.credentialRef);this.check(epoch);this.view={host:saved.host,phase:cap.version===REMOTE_RUNTIME_VERSION?'ready':'needs-update',capabilities:cap,runtime:this.view.runtime};await this.snapshot();this.autoReconnect=true;this.reconnectAttempts=0;return this.status();}catch(e){this.muxReconnect=undefined;client?.close();if(this.client===client)this.client=undefined;await this.tunnel?.close();this.tunnel=undefined;if(!this.closed&&epoch===this.generation)this.view={...this.view,phase:(e as RemoteClientError).code==='AUTH_REQUIRED'?'auth-required':(e as RemoteClientError).code==='INCOMPATIBLE'?'incompatible':'error',message:remoteFailure(e).message};throw e;}});}
+  async connect(preserveObservation=false):Promise<RemoteView>{return this.serial(async()=>{await this.init();const config=await this.store.load();const host=config.host;if(!host)fail('INVALID_CONFIG');await this.cleanup(preserveObservation);const epoch=this.generation;const identity=this.identities[host!.id];const expectedDeployment=host!.deploymentId??identity?.deploymentId;this.view={host,phase:'connecting',runtime:this.view.runtime};let client:Client|undefined;let managedToken:string|undefined;try{let url=host!.url!;let token:()=>Promise<string>;if(host!.mode==='managed'){const manager=await this.getManager(host!);const info=await manager.serviceInfo();this.check(epoch);if(!info)fail('NOT_PREPARED');managedToken=info!.token;const tunnel=await manager.openLoopbackTunnel(info!.port);if(this.closed||epoch!==this.generation){await tunnel.close();this.check(epoch);}this.tunnel=tunnel;url=tunnel.url;token=async()=>{const fresh=await manager.serviceInfo();if(!fresh)fail('AUTH_REQUIRED');return fresh!.token;};}else{const ref=config.credentialRef;token=async()=>{if(!ref||!this.options.credentials)fail('AUTH_REQUIRED');const hit=await this.options.credentials!.resolve(ref!);if(!hit?.value)fail('AUTH_REQUIRED');return hit!.value;};}client=(this.options.createClient??(o=>new RemoteDshClient(o)))({url,token,expectedDeploymentId:expectedDeployment,expectedHostHash:identity?.hostHash,onInvalidate:(error)=>{if(this.client===client&&this.canAutoReconnect()&&(error as RemoteClientError).code!=='CLOSED')this.scheduleReconnect();}});this.client=client;const cap=await client.connect();this.check(epoch);if(cap.runtimeOnly!==true||cap.protocol!==1||!cap.deploymentId)fail('INCOMPATIBLE');if(cap.deploymentId===(await this.store.load()).stableLocalSourceId)fail('HOST_IDENTITY');this.check(epoch);if(expectedDeployment&&cap.deploymentId!==expectedDeployment||identity?.hostHash&&identity.hostHash!==cap.hostHash)fail('HOST_IDENTITY');this.identities[host!.id]={deploymentId:cap.deploymentId,hostHash:cap.hostHash};await this.persist();this.check(epoch);this.muxReconnect=host!.mode==='managed'&&this.tunnel&&managedToken?{url:this.tunnel.url,token:managedToken,deploymentId:cap.deploymentId,hostHash:cap.hostHash,hostId:host!.id}:undefined;const saved=await this.store.saveHost({...host!,deploymentId:cap.deploymentId},config.credentialRef);this.check(epoch);this.view={host:saved.host,phase:cap.version===REMOTE_RUNTIME_VERSION?'ready':'needs-update',capabilities:cap,runtime:this.view.runtime};await this.snapshot();this.autoReconnect=true;this.reconnectAttempts=0;this.clientEpoch++;this.resolveReconnectWaiters();return this.status();}catch(e){this.muxReconnect=undefined;client?.close();if(this.client===client)this.client=undefined;await this.tunnel?.close();this.tunnel=undefined;if(!this.closed&&epoch===this.generation)this.view={...this.view,phase:(e as RemoteClientError).code==='AUTH_REQUIRED'?'auth-required':(e as RemoteClientError).code==='INCOMPATIBLE'?'incompatible':'error',message:remoteFailure(e).message};throw e;}});}
   private check(epoch:number){this.assert();if(epoch!==this.generation)fail('DISCONNECTED');}
+  private canAutoReconnect():boolean{return this.autoReconnect&&!this.closed&&!this.switching;}
+  private resolveReconnectWaiters():void{for(const waiter of [...this.reconnectWaiters]){if(waiter.epoch<this.clientEpoch){this.reconnectWaiters.delete(waiter);waiter.resolve();}}}
+  private rejectReconnectWaiters(error:Error):void{for(const waiter of [...this.reconnectWaiters]){this.reconnectWaiters.delete(waiter);waiter.reject(error);}}
+  private waitForClientAfter(epoch:number,signal?:AbortSignal):Promise<void>{
+    if(this.clientEpoch>epoch)return Promise.resolve();
+    if(signal?.aborted)return Promise.resolve();
+    if(!this.canAutoReconnect())return Promise.reject(new RemoteClientError('DISCONNECTED'));
+    return new Promise<void>((resolve,reject)=>{
+      const done=()=>{this.reconnectWaiters.delete(waiter);signal?.removeEventListener('abort',onAbort);};
+      const onAbort=()=>{done();resolve();};
+      const waiter={epoch,resolve:()=>{done();resolve();},reject:(error:Error)=>{done();reject(error);}};
+      signal?.addEventListener('abort',onAbort,{once:true});
+      this.reconnectWaiters.add(waiter);
+      this.scheduleReconnect();
+    });
+  }
   private scheduleReconnect():void {
-    if(!this.autoReconnect||this.closed||this.switching||this.reconnectScheduled||this.reconnectTimer)return;
-    if(this.reconnectAttempts>=MAX_RECONNECT_ATTEMPTS){this.autoReconnect=false;return;}
+    if(!this.autoReconnect||this.closed||this.switching||this.reconnectInProgress||this.reconnectScheduled||this.reconnectTimer)return;
+    if(this.reconnectAttempts>=MAX_RECONNECT_ATTEMPTS){this.autoReconnect=false;this.rejectReconnectWaiters(new RemoteClientError('DISCONNECTED'));return;}
     const delay=RECONNECT_DELAYS[Math.min(this.reconnectAttempts,RECONNECT_DELAYS.length-1)];
     this.reconnectScheduled=true;
     this.reconnectTimer=setTimeout(()=>{this.reconnectTimer=undefined;void this.reconnectNow();},delay);
     this.reconnectTimer.unref?.();
   }
   private async reconnectNow():Promise<void> {
-    this.reconnectScheduled=false;
-    if(!this.autoReconnect||this.closed||this.switching||!this.view.host)return;
-    this.reconnectAttempts++;
+    if(this.reconnectInProgress)return;
+    this.reconnectInProgress=true;
     try {
-      if(await this.reconnectMux()){this.reconnectAttempts=0;return;}
-    } catch {
-      if(!this.autoReconnect||this.closed||this.switching)return;
-    }
-    try {await this.connect();this.reconnectAttempts=0;}
-    catch(error){
-      if(!this.autoReconnect||this.closed||this.switching)return;
-      const code=(error as RemoteClientError).code;
-      if(NO_RECONNECT_CODES.has(code)||this.reconnectAttempts>=MAX_RECONNECT_ATTEMPTS){this.autoReconnect=false;const phase=code==='AUTH_REQUIRED'?'auth-required':code==='INCOMPATIBLE'?'incompatible':code==='DISCONNECTED'||code==='TIMEOUT'?'disconnected':'error';this.view={...this.view,phase,capabilities:undefined,message:remoteFailure(error as Error).message};return;}
-      this.scheduleReconnect();
-    }
+      this.reconnectScheduled=false;
+      if(!this.autoReconnect||this.closed||this.switching||!this.view.host)return;
+      this.reconnectAttempts++;
+      try {
+        if(await this.reconnectMux()){this.reconnectAttempts=0;return;}
+      } catch {
+        if(!this.autoReconnect||this.closed||this.switching)return;
+      }
+      try {await this.connect(true);this.reconnectAttempts=0;}
+      catch(error){
+        if(!this.autoReconnect||this.closed||this.switching)return;
+        const code=(error as RemoteClientError).code;
+        if(NO_RECONNECT_CODES.has(code)||this.reconnectAttempts>=MAX_RECONNECT_ATTEMPTS){this.autoReconnect=false;this.rejectReconnectWaiters(error instanceof Error?error:new RemoteClientError('DISCONNECTED'));const phase=code==='AUTH_REQUIRED'?'auth-required':code==='INCOMPATIBLE'?'incompatible':code==='DISCONNECTED'||code==='TIMEOUT'?'disconnected':'error';this.view={...this.view,phase,capabilities:undefined,message:remoteFailure(error as Error).message};return;}
+        this.reconnectInProgress=false;
+        this.scheduleReconnect();
+      }
+    } finally {this.reconnectInProgress=false;}
   }
   private async reconnectMux():Promise<boolean> {
     const saved=this.muxReconnect,host=this.view.host;
     if(!saved||!host||saved.hostId!==host.id||!this.tunnel||this.tunnel.url!==saved.url)return false;
-    const epoch=++this.generation;
-    for(const observer of this.observers)observer.abort();
-    this.observers.clear();this.interactions.clear();
+    const generation=this.generation;
+    this.interactions.clear();
     const previous=this.client;this.client=undefined;previous?.close();
-    const client=(this.options.createClient??(o=>new RemoteDshClient(o)))({url:saved.url,token:async()=>saved.token,expectedDeploymentId:saved.deploymentId,expectedHostHash:saved.hostHash});
+    const client=(this.options.createClient??(o=>new RemoteDshClient(o)))({url:saved.url,token:async()=>saved.token,expectedDeploymentId:saved.deploymentId,expectedHostHash:saved.hostHash,onInvalidate:(error)=>{if(this.client===client&&this.canAutoReconnect()&&(error as RemoteClientError).code!=='CLOSED')this.scheduleReconnect();}});
     this.client=client;
     try {
       const cap=await client.connect();
-      if(this.closed||epoch!==this.generation){client.close();if(this.client===client)this.client=undefined;return true;}
+      if(this.closed||generation!==this.generation){client.close();if(this.client===client)this.client=undefined;return true;}
       if(cap.runtimeOnly!==true||cap.protocol!==1||!cap.deploymentId)fail('INCOMPATIBLE');
       if(cap.deploymentId===(await this.store.load()).stableLocalSourceId)fail('HOST_IDENTITY');
       if(saved.deploymentId!==cap.deploymentId||saved.hostHash!==cap.hostHash)fail('HOST_IDENTITY');
       this.view={host,phase:cap.version===REMOTE_RUNTIME_VERSION?'ready':'needs-update',capabilities:cap,runtime:this.view.runtime};
       await this.snapshot();
-      if(this.closed||epoch!==this.generation){client.close();if(this.client===client)this.client=undefined;return true;}
+      if(this.closed||generation!==this.generation){client.close();if(this.client===client)this.client=undefined;return true;}
       this.autoReconnect=true;
+      this.clientEpoch++;
+      this.resolveReconnectWaiters();
       return true;
     } catch(error) {
       client.close();
@@ -229,7 +252,7 @@ export class LocalRemoteController {
   }
   private require(write=false):Client{this.assert();if(!this.client)fail('DISCONNECTED');if(write&&this.switching)fail('INVALID_STATE');if(write&&this.view.phase!=='ready')fail('INCOMPATIBLE');return this.client!;}
   async disconnect():Promise<RemoteView>{await this.init();this.autoReconnect=false;this.reconnectAttempts=0;await this.cleanup();await this.store.disconnect();this.view={...this.view,phase:this.view.host?'disconnected':'unconfigured',capabilities:undefined,message:'已断开观察；远端任务不会被取消。'};return this.status();}
-  private async cleanup(){if(this.reconnectTimer){clearTimeout(this.reconnectTimer);this.reconnectTimer=undefined;}this.reconnectScheduled=false;this.muxReconnect=undefined;++this.generation;for(const observer of this.observers)observer.abort();this.observers.clear();this.interactions.clear();this.client?.close();this.client=undefined;const tunnel=this.tunnel;this.tunnel=undefined;const manager=this.manager;this.manager=undefined;await tunnel?.close();await manager?.closeLocal();}
+  private async cleanup(preserveObservation=false){if(this.reconnectTimer){clearTimeout(this.reconnectTimer);this.reconnectTimer=undefined;}this.reconnectScheduled=false;if(!preserveObservation)this.rejectReconnectWaiters(new RemoteClientError('DISCONNECTED'));this.muxReconnect=undefined;++this.generation;if(!preserveObservation){for(const observer of this.observers)observer.abort();this.observers.clear();}this.interactions.clear();this.client?.close();this.client=undefined;const tunnel=this.tunnel;this.tunnel=undefined;const manager=this.manager;this.manager=undefined;await tunnel?.close();await manager?.closeLocal();}
   async close():Promise<void>{if(this.closed)return;this.closed=true;this.autoReconnect=false;this.reconnectAttempts=0;await this.cleanup();this.decisions.clear();await this.writes;}
   private async lifecycle(kind:'prepare'|'start'|'upgrade',confirmed:boolean){
     return this.serial(async()=>{
@@ -335,9 +358,93 @@ export class LocalRemoteController {
   private async owned(sessionId:string,write=false){id(sessionId);const snapshot=await this.snapshot();const conversation=snapshot.data.conversations.find(c=>c.sessionId===sessionId);if(!conversation)fail('NOT_FOUND');const creation=snapshot.data.creations.find(c=>c.conversationId===conversation!.id);const term=creation?snapshot.terminations[creation.id]:undefined;if(term?.requestedAt||term?.abandonedAt||write&&conversation!.archivedAt)fail('EXPIRED_EVENT');return conversation!;}
   async sessionState(sessionId:string){await this.owned(sessionId);const epoch=this.generation;const result=await this.require().rpc('session/state',{sessionId});this.check(epoch);return result;}
   async readSession(sessionId:string,beforeSeq?:number,maxMessages?:number){await this.owned(sessionId);for(const value of [beforeSeq,maxMessages])if(value!==undefined&&(!Number.isSafeInteger(value)||value<0))fail('VALIDATION_ERROR');if(maxMessages!==undefined&&maxMessages>1000)fail('LIMIT');const epoch=this.generation;const result=await this.require().rpc('session/events',{address:{kind:'session',sessionId},...(beforeSeq===undefined?{}:{beforeSeq}),...(maxMessages===undefined?{}:{maxMessages})});this.check(epoch);return result;}
-  async *follow(sessionId:string,signal?:AbortSignal):AsyncIterable<unknown>{await this.owned(sessionId);const epoch=this.generation;const observer=this.observer(signal);try{if(observer.signal.aborted)return;for await(const frame of this.require().follow(sessionId,observer.signal)){this.check(epoch);await this.owned(sessionId);this.check(epoch);yield frame;}}finally{observer.abort();this.observers.delete(observer);}}
+  async *follow(sessionId:string,signal?:AbortSignal):AsyncIterable<unknown>{
+    const observer=this.observer(signal);
+    try {
+      if(observer.signal.aborted)return;
+      while(!observer.signal.aborted){
+        const clientEpoch=this.clientEpoch,epoch=this.generation;
+        try {await this.owned(sessionId);}
+        catch(error){
+          if(observer.signal.aborted)return;
+          if(error instanceof RemoteClientError&&['DISCONNECTED','CLOSED'].includes(error.code)&&this.canAutoReconnect()){await this.waitForClientAfter(clientEpoch,observer.signal);continue;}
+          throw error;
+        }
+        try {
+          for await(const frame of this.require().follow(sessionId,observer.signal)){
+            this.check(epoch);await this.owned(sessionId);this.check(epoch);yield frame;
+          }
+          return;
+        } catch(error){
+          if(observer.signal.aborted)return;
+          if(!(error instanceof RemoteClientError)||!['DISCONNECTED','CLOSED'].includes(error.code))throw error;
+        }
+        if(observer.signal.aborted)return;
+        if(!this.canAutoReconnect())throw new RemoteClientError('DISCONNECTED');
+        await this.waitForClientAfter(clientEpoch,observer.signal);
+      }
+    } finally {observer.abort();this.observers.delete(observer);}
+  }
   private observer(signal?:AbortSignal){const controller=new AbortController();this.observers.add(controller);if(signal?.aborted)controller.abort();else signal?.addEventListener('abort',()=>controller.abort(),{once:true,signal:controller.signal});return controller;}
-  async *events(signal?:AbortSignal):AsyncIterable<RemoteEventFrame>{await this.init();const epoch=this.generation,observer=this.observer(signal);try{for await(const frame of this.require().events(observer.signal)){this.check(epoch);if(frame.type==='interaction'){if(!supportedInteraction(frame.interaction))continue;try{await this.owned(frame.interaction.agentId,true);}catch{continue;}if(frame.interaction.bootId!==this.view.capabilities?.bootId)continue;this.check(epoch);if(this.interactions.size>=1024)fail('LIMIT');this.interactions.set(frame.interaction.eventId,structuredClone(frame.interaction));yield frame;}else if(frame.type==='cancel'){if(this.interactions.delete(frame.eventId))yield frame;}else{if(frame.type==='disconnected'){this.interactions.clear();if(this.autoReconnect&&!this.closed&&!this.switching){this.scheduleReconnect();if(this.autoReconnect){yield {type:'reconnecting',generation:this.generation,message:'远端观察暂时中断，正在自动重新连接…'};}else{this.view={...this.view,phase:'disconnected',capabilities:undefined,message:'观察连接已断开；远端任务状态未知，请重新连接。'};yield frame;}}else{this.view={...this.view,phase:'disconnected',capabilities:undefined,message:'观察连接已断开；远端任务状态未知，请重新连接。'};yield frame;}}else yield frame;}}}catch(error){if(this.autoReconnect&&!observer.signal.aborted)this.scheduleReconnect();throw error;}finally{observer.abort();this.observers.delete(observer);}}
+  async *events(signal?:AbortSignal):AsyncIterable<RemoteEventFrame>{
+    await this.init();const observer=this.observer(signal);
+    try {
+      while(!observer.signal.aborted){
+        const epoch=this.generation,clientEpoch=this.clientEpoch;
+        let client:Client;
+        try {client=this.require();}
+        catch(error){
+          if(observer.signal.aborted)return;
+          if(!(error instanceof RemoteClientError)||!['DISCONNECTED','CLOSED'].includes(error.code)||!this.canAutoReconnect())throw error;
+          this.scheduleReconnect();
+          yield {type:'reconnecting',generation:this.generation,message:'远端观察暂时中断，正在自动重新连接…'};
+          try {await this.waitForClientAfter(clientEpoch,observer.signal);}
+          catch(failure){
+            if(observer.signal.aborted)return;
+            if(!this.canAutoReconnect()){const message=failure instanceof Error&&failure.message?failure.message:'观察连接已断开；远端任务状态未知，请重新连接。';this.view={...this.view,phase:'disconnected',capabilities:undefined,message};yield {type:'disconnected',generation:this.generation,message};return;}
+            throw failure;
+          }
+          continue;
+        }
+        try {
+          for await(const frame of client.events(observer.signal)){
+            this.check(epoch);
+            if(frame.type==='disconnected'){this.interactions.clear();break;}
+            if(frame.type==='interaction'){
+              if(!supportedInteraction(frame.interaction))continue;
+              try{await this.owned(frame.interaction.agentId,true);}catch{continue;}
+              if(frame.interaction.bootId!==this.view.capabilities?.bootId)continue;
+              this.check(epoch);
+              if(this.interactions.size>=1024)fail('LIMIT');
+              this.interactions.set(frame.interaction.eventId,structuredClone(frame.interaction));
+              yield frame;
+            } else if(frame.type==='cancel'){
+              if(this.interactions.delete(frame.eventId))yield frame;
+            } else yield frame;
+          }
+        } catch(error){
+          if(observer.signal.aborted)return;
+          if(!(error instanceof RemoteClientError)||!['DISCONNECTED','CLOSED'].includes(error.code))throw error;
+        }
+        if(observer.signal.aborted)return;
+        if(this.canAutoReconnect()){
+          this.scheduleReconnect();
+          yield {type:'reconnecting',generation:this.generation,message:'远端观察暂时中断，正在自动重新连接…'};
+          try {await this.waitForClientAfter(clientEpoch,observer.signal);}
+          catch(failure){
+            if(observer.signal.aborted)return;
+            if(!this.canAutoReconnect()){const message=failure instanceof Error&&failure.message?failure.message:'观察连接已断开；远端任务状态未知，请重新连接。';this.view={...this.view,phase:'disconnected',capabilities:undefined,message};yield {type:'disconnected',generation:this.generation,message};return;}
+            throw failure;
+          }
+          continue;
+        }
+        const message='观察连接已断开；远端任务状态未知，请重新连接。';
+        this.view={...this.view,phase:'disconnected',capabilities:undefined,message};
+        yield {type:'disconnected',generation:this.generation,message};
+        return;
+      }
+    } finally {observer.abort();this.observers.delete(observer);}
+  }
   /** Decisions contain hashes only, in memory: restart requires fresh pending events; unknown is never replayed. */
   async answer(eventId:string,outcome:unknown,decisionId:string){await this.init();id(eventId);id(decisionId);const interaction=this.interactions.get(eventId);if(!interaction)fail('EXPIRED_EVENT');validateNativeOutcome(interaction!,outcome);await this.owned(interaction!.agentId,true);const cap=await this.require().freshCapabilities();await this.owned(interaction!.agentId,true);if(cap?.bootId!==interaction!.bootId||interaction!.generation!==this.require().generation)fail('EXPIRED_EVENT');const key=digest([this.view.host?.deploymentId,interaction!.bootId,eventId,digest(interaction!.request)]),hash=digest([decisionId,outcome]),previous=this.decisions.get(key);if(previous){if(previous.hash!==hash)fail('OPERATION_CONFLICT');if(previous.status==='settled')return {settled:true};fail('UNKNOWN_RESULT');}if(this.decisions.size>=1024)fail('LIMIT');this.decisions.set(key,{hash,status:'submitted'});try{const result=await this.require(true).answer(eventId,{kind:'result',value:outcome},decisionId);this.decisions.set(key,{hash,status:'settled'});return result;}catch(e){this.decisions.set(key,{hash,status:'unknown'});throw e;}}
   async artifact(creationId:string,path:string,revision?:string|number){id(creationId);if(typeof path!=='string'||!path||path.length>500||path.startsWith('/')||path.includes(String.fromCharCode(92))||path.split('/').includes('..')||/[\0\r\n]/.test(path))fail('VALIDATION_ERROR');const snapshot=await this.snapshot(),creation=snapshot.data.creations.find(c=>c.id===creationId),conversation=snapshot.data.conversations.find(c=>c.id===creation?.conversationId);if(!creation||!conversation||conversation.archivedAt||!creation.executedAt||!creation.completedAt||snapshot.terminations[creation.id]?.requestedAt||snapshot.terminations[creation.id]?.abandonedAt)fail('NOT_FOUND');const epoch=this.generation;const result=await this.require().artifact(creationId,path,revision);this.check(epoch);return result;}

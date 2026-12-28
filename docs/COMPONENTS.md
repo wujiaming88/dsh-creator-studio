@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.27.6（无组件 / 样式 API 变更；新增远端重连提示态，视觉沿用 v0.27.3 远端模型配置完善）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.27.7（无组件 / 样式 API 变更；新增自动连接中门禁状态与暂停 / 恢复文案，视觉沿用 v0.27.3 远端模型配置完善）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.24.0 创作页 Bot 直聊组件组合
 
@@ -193,7 +193,8 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
-- **v0.27.6（当前）**：根治超大 follow 快照断开远端观察；重连提示复用 Notice / Button，无组件 / 样式 API 变更；截图沿用 v0.27.3。
+- **v0.27.7（当前）**：远端自动连接与不断连观察；远端创作门禁的自动连接中状态复用既有 Spinner，暂停 / 错误文案与「前往远端配置」「连接并预检」复用既有 Button / Notice，无组件 / 样式 API 变更；截图沿用 v0.27.3。
+- **v0.27.6**：根治超大 follow 快照断开远端观察；重连提示复用 Notice / Button，无组件 / 样式 API 变更；截图沿用 v0.27.3。
 - **v0.27.5**：修复远端实时观察自动重连与断流恢复，无 UI / 组件 / 样式变更；截图沿用 v0.27.3。
 - **v0.27.4**：修复冷历史会话阻塞远端升级，无 UI / 组件 / 样式变更；截图沿用 v0.27.3。
 - **v0.27.3**：远端模型配置完善。远端配置页新增 `.cs-remoteModelSummary` / `.cs-remoteModelProvider*` / `.cs-remoteModelChips` / `.cs-remoteModelDefault*` / `.cs-remoteModelSyncRow` / `.cs-remoteModelSource*` / `.cs-remoteModelPreview*` / `.cs-remoteModelCredential` 布局类；复用既有 `Card` / `Badge` / `Chip` / `Button` / `Select` / `Switch` / `Modal` / `ConfirmDialog` / `Notice` / `EmptyState`，不新增 kit 通用 API。

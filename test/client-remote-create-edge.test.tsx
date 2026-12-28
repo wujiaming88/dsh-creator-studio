@@ -130,6 +130,42 @@ describe('remote creation adapter edge coverage', () => {
     expect(onManage).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the automatic connecting state without offering a duplicate connect button', () => {
+    const f = fixture({ view: { host, phase: 'connecting' } });
+    renderPage(f);
+    expect(screen.getByText('合成远端 · 连接中')).toBeTruthy();
+    expect(screen.getByText('正在自动连接远端；无需手动操作…')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '连接并预检' })).toBeNull();
+    expect(screen.getByRole('button', { name: '前往远端配置' })).toBeTruthy();
+  });
+
+  it.each(['auth-required', 'incompatible', 'needs-update'])('prioritizes remote config for the %s gate', (phase) => {
+    const f = fixture({ view: { host, phase, message: '需要用户处理：' + phase } });
+    renderPage(f);
+    expect(screen.getByText('需要用户处理：' + phase)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '连接并预检' })).toBeNull();
+    const configButton = screen.getByRole('button', { name: '前往远端配置' });
+    expect(configButton.className).toContain('cs-btn--primary');
+  });
+
+  it.each([
+    ['needs-update', '远端运行时需要更新，请在远端配置中完成更新并连接。'],
+    ['auth-required', '远端需要重新授权，请在远端配置中更新访问令牌。'],
+    ['incompatible', '远端运行时版本不兼容，请更新并连接。'],
+    ['disconnected', '远端观察已断开；网络恢复后会自动继续，也可手动重试。'],
+    ['error', '连接远端失败，请检查网络或远端配置。'],
+  ])('uses a clear %s fallback when the Host gives no message', (phase, text) => {
+    const f = fixture({ view: { host, phase } });
+    renderPage(f);
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '前往远端配置' })).toBeTruthy();
+    if (phase === 'disconnected' || phase === 'error') {
+      expect(screen.getByRole('button', { name: '连接并预检' })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole('button', { name: '连接并预检' })).toBeNull();
+    }
+  });
+
   it('shows host phase/message in the gate and handles connect success, failure and missing callback', async () => {
     const f = fixture({ view: { host, phase: 'mystery' as any, message: '等待手动连接' } });
     let resolveConnect: any;

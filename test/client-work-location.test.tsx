@@ -3,6 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
+import { RemoteApiError } from '../src/client/remote/api';
 import type { RemoteApi } from '../src/client/remote/api';
 import type {
   RemoteCapabilities, RemoteCommand, RemoteHostConfig, RemoteHostsView,
@@ -285,6 +286,59 @@ describe('work location picker', () => {
     await waitFor(() => expect(f.api.connect).toHaveBeenCalled());
     await waitFor(() => expect(locationTrigger().getAttribute('aria-label')).toBe('工作位置：SSH · 开发机'));
     expect(await screen.findByRole('heading', { name: '之前的创作对话' })).toBeTruthy();
+  });
+
+  it('auto-connects at startup with a bounded retry after a transient network failure', async () => {
+    window.localStorage.setItem('creator-studio.work-location', 'remote');
+    const f = setup({ hosts: [hostA], view: { host: hostA, phase: 'disconnected' } });
+    let attempts = 0;
+    (f.api.connect as any).mockImplementation(async () => {
+      attempts++;
+      if (attempts === 1) throw new RemoteApiError('网络不可达', 'NETWORK_ERROR');
+      return { host: hostA, phase: 'ready', capabilities };
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      render(<ui.App __api={f.local} __remoteApi={f.api} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(f.api.connect).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('网络暂时不可用，正在自动重试（2/3）…')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '连接并预检' })).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(f.api.connect).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('heading', { name: '之前的创作对话' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('restores a ready remote workspace without connecting again', async () => {
+    window.localStorage.setItem('creator-studio.work-location', 'remote');
+    const f = setup({ hosts: [hostA], view: { host: hostA, phase: 'ready', capabilities } });
+    render(<ui.App __api={f.local} __remoteApi={f.api} />);
+    expect(await screen.findByRole('heading', { name: '之前的创作对话' })).toBeTruthy();
+    expect(f.api.connect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '连接并预检' })).toBeNull();
+  });
+
+  it('keeps remote observation connected across page navigation without another connect', async () => {
+    window.localStorage.setItem('creator-studio.work-location', 'remote');
+    const f = setup({ hosts: [hostA], view: { host: hostA, phase: 'disconnected' } });
+    render(<ui.App __api={f.local} __remoteApi={f.api} />);
+    await waitFor(() => expect(f.api.connect).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('heading', { name: '之前的创作对话' })).toBeTruthy();
+    const nav = screen.getByRole('navigation', { name: '工作区' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Bot' }));
+    await screen.findByRole('heading', { name: 'Bot' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Skill' }));
+    await screen.findByRole('heading', { name: 'Skill' });
+    fireEvent.click(within(nav).getByRole('button', { name: '远端' }));
+    await screen.findByRole('heading', { name: '远端配置' });
+    fireEvent.click(within(nav).getByRole('button', { name: '创作' }));
+    expect(await screen.findByRole('heading', { name: '之前的创作对话' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '连接并预检' })).toBeNull();
+    expect(f.api.connect).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to local when the stored remote host no longer exists', async () => {

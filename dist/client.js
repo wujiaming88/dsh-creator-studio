@@ -12881,159 +12881,6 @@
         return { RemoteConfigPage };
       }
 
-      // src/client/remote/control-store.ts
-      var SAFE_VIEW = { host: null, phase: "unconfigured" };
-      var RemoteControlStore = class {
-        constructor(api) {
-          this.api = api;
-        }
-        api;
-        listeners = /* @__PURE__ */ new Set();
-        revision = 0;
-        currentView = { ...SAFE_VIEW };
-        currentHosts = null;
-        currentSshConfig = null;
-        initializing = null;
-        sshLoading = null;
-        sshGeneration = 0;
-        subscribe = (listener) => {
-          this.listeners.add(listener);
-          return () => {
-            this.listeners.delete(listener);
-          };
-        };
-        version = () => this.revision;
-        get view() {
-          return this.currentView;
-        }
-        get hosts() {
-          return this.currentHosts;
-        }
-        get sshConfig() {
-          return this.currentSshConfig;
-        }
-        emit() {
-          this.revision++;
-          for (const listener of [...this.listeners]) listener();
-        }
-        async loadStatusAndHosts() {
-          const [view, hosts] = await Promise.all([this.api.status(), this.api.hosts()]);
-          this.currentView = view;
-          this.currentHosts = hosts;
-          this.emit();
-        }
-        /**
-         * Load local Host status + hosts exactly once. Concurrent callers share the
-         * in-flight promise; a rejected load is forgotten so a later call can retry.
-         */
-        init() {
-          if (this.initializing) return this.initializing;
-          let run;
-          run = this.loadStatusAndHosts().then(
-            () => void 0,
-            (error62) => {
-              if (this.initializing === run) this.initializing = null;
-              throw error62;
-            }
-          );
-          this.initializing = run;
-          return run;
-        }
-        /** Re-read status + hosts and notify subscribers. */
-        async refresh() {
-          try {
-            await this.loadStatusAndHosts();
-            this.initializing = Promise.resolve();
-          } catch (error62) {
-            this.initializing = null;
-            throw error62;
-          }
-        }
-        /**
-         * Read the standard local SSH config through the Host (cache unless force).
-         * The Host only parses host aliases; it never reads private keys or modifies
-         * ~/.ssh/config. Failures are thrown for the caller to display.
-         */
-        loadSshConfig(force = false) {
-          if (!force && this.currentSshConfig) return Promise.resolve(this.currentSshConfig);
-          if (!force && this.sshLoading) return this.sshLoading;
-          const generation = ++this.sshGeneration;
-          const run = this.api.sshConfig().then((config2) => {
-            if (generation === this.sshGeneration) {
-              this.currentSshConfig = config2;
-              this.emit();
-            }
-            return config2;
-          });
-          this.sshLoading = run;
-          const clear = () => {
-            if (this.sshLoading === run) this.sshLoading = null;
-          };
-          run.then(clear, clear);
-          return run;
-        }
-        async commitView(view) {
-          this.currentView = view;
-          this.emit();
-          const hosts = await this.api.hosts();
-          this.currentHosts = hosts;
-          this.emit();
-          return view;
-        }
-        async connect() {
-          return this.commitView(await this.api.connect());
-        }
-        async disconnect() {
-          return this.commitView(await this.api.disconnect());
-        }
-        async saveHost(host, token) {
-          const { token: _ignored, ...config2 } = host;
-          const view = await this.api.saveHost(config2, token || void 0);
-          return this.commitView(view);
-        }
-        async activateHost(id) {
-          return this.commitView(await this.api.activateHost(id));
-        }
-        async removeHost(id) {
-          return this.commitView(await this.api.removeHost(id));
-        }
-        async runLifecycle(run) {
-          const result = await run();
-          await this.refresh();
-          return result;
-        }
-        prepare() {
-          return this.runLifecycle(() => this.api.prepare());
-        }
-        start() {
-          return this.runLifecycle(() => this.api.start());
-        }
-        upgrade() {
-          return this.runLifecycle(() => this.api.upgrade());
-        }
-        deploy(roleId) {
-          return this.api.deploy(roleId);
-        }
-        loadSources() {
-          return this.api.deploySources();
-        }
-        snapshot(conversationId) {
-          return this.api.snapshot(conversationId);
-        }
-        modelSources() {
-          return this.api.modelSources();
-        }
-        modelConfig() {
-          return this.api.modelConfig();
-        }
-        syncModel(providerId, includeCredential = true) {
-          return this.api.syncModel(providerId, includeCredential);
-        }
-        setDefaultModel(provider, model) {
-          return this.api.setDefaultModel(provider, model);
-        }
-      };
-
       // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.js
       var external_exports = {};
       __export(external_exports, {
@@ -32902,6 +32749,513 @@
       }
       var defaultRemoteApi = createRemoteApi();
 
+      // src/client/remote/control-store.ts
+      var SAFE_VIEW = { host: null, phase: "unconfigured" };
+      var AUTO_CONNECT_MAX_ATTEMPTS = 3;
+      var AUTO_CONNECT_RETRY_DELAYS_MS = [1500, 4e3];
+      var AUTO_RECOVERY_INTERVAL_MS = 3e4;
+      var NON_RETRYABLE_CONNECT_CODES = /* @__PURE__ */ new Set([
+        "AUTH_REQUIRED",
+        "INCOMPATIBLE",
+        "HOST_IDENTITY",
+        "INVALID_CONFIG",
+        "NOT_PREPARED",
+        "CONFIRMATION_REQUIRED",
+        "CORRUPT_CONFIG",
+        "CLOSED",
+        "LIMIT",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "PAYLOAD_TOO_LARGE",
+        "VALIDATION_ERROR"
+      ]);
+      function connectErrorCode(error62) {
+        if (error62 instanceof RemoteApiError) return error62.code;
+        if (error62 && typeof error62 === "object" && "code" in error62) {
+          const code = error62.code;
+          if (typeof code === "string") return code;
+        }
+        return "";
+      }
+      function isRetryableConnectError(error62) {
+        return !NON_RETRYABLE_CONNECT_CODES.has(connectErrorCode(error62));
+      }
+      function connectFailurePhase(error62) {
+        switch (connectErrorCode(error62)) {
+          case "AUTH_REQUIRED":
+            return "auth-required";
+          case "INCOMPATIBLE":
+            return "incompatible";
+          default:
+            return "error";
+        }
+      }
+      function connectFailureMessage(error62, mode, attempt = 0, max2 = AUTO_CONNECT_MAX_ATTEMPTS) {
+        const code = connectErrorCode(error62);
+        if (mode !== "final") {
+          const network = code === "NETWORK_ERROR" || code === "TIMEOUT" || code === "DISCONNECTED";
+          const subject = network ? "\u7F51\u7EDC\u6682\u65F6\u4E0D\u53EF\u7528" : "\u8FDC\u7AEF\u6682\u65F6\u65E0\u6CD5\u8FDE\u63A5";
+          if (mode === "retry") return `${subject}\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u8BD5\uFF08${attempt}/${max2}\uFF09\u2026`;
+          return `${subject}\uFF0C\u81EA\u52A8\u8FDE\u63A5\u5DF2\u6682\u505C\uFF1B${network ? "\u7F51\u7EDC\u6062\u590D\u540E" : "\u8FDC\u7AEF\u6062\u590D\u540E"}\u4F1A\u81EA\u52A8\u7EE7\u7EED\u3002`;
+        }
+        switch (code) {
+          case "AUTH_REQUIRED":
+            return "\u8FDC\u7AEF\u9700\u8981\u91CD\u65B0\u6388\u6743\uFF0C\u8BF7\u5728\u8FDC\u7AEF\u914D\u7F6E\u4E2D\u66F4\u65B0\u8BBF\u95EE\u4EE4\u724C\u3002";
+          case "INCOMPATIBLE":
+            return "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0D\u517C\u5BB9\uFF0C\u8BF7\u66F4\u65B0\u5E76\u8FDE\u63A5\u3002";
+          case "HOST_IDENTITY":
+            return "\u8FDC\u7AEF\u4E3B\u673A\u8EAB\u4EFD\u4E0D\u5339\u914D\uFF0C\u8BF7\u786E\u8BA4\u4E3B\u673A\u914D\u7F6E\u3002";
+          case "INVALID_CONFIG":
+            return "\u8FDC\u7AEF\u4E3B\u673A\u914D\u7F6E\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5 SSH \u6216\u5730\u5740\u8BBE\u7F6E\u3002";
+          case "NOT_PREPARED":
+            return "\u8FDC\u7AEF\u73AF\u5883\u5C1A\u672A\u51C6\u5907\uFF0C\u8BF7\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u5E76\u8FDE\u63A5\u3002";
+          case "CONFIRMATION_REQUIRED":
+            return "\u8BE5\u64CD\u4F5C\u9700\u8981\u786E\u8BA4\uFF0C\u8BF7\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E\u9875\u5904\u7406\u3002";
+          case "CORRUPT_CONFIG":
+            return "\u8FDC\u7AEF\u4E3B\u673A\u914D\u7F6E\u5DF2\u635F\u574F\uFF0C\u8BF7\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u91CD\u65B0\u4FDD\u5B58\u3002";
+          case "CLOSED":
+            return "\u8FDC\u7AEF\u8FDE\u63A5\u5DF2\u5173\u95ED\u3002";
+          case "LIMIT":
+            return "\u8FDC\u7AEF\u6570\u636E\u8D85\u8FC7\u4F20\u8F93\u9650\u989D\uFF0C\u8BF7\u68C0\u67E5\u8FDC\u7AEF\u4F1A\u8BDD\u5927\u5C0F\u3002";
+          case "NETWORK_ERROR":
+            return "\u7F51\u7EDC\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002";
+          case "TIMEOUT":
+            return "\u8FDE\u63A5\u8FDC\u7AEF\u8D85\u65F6\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002";
+          case "DISCONNECTED":
+            return "\u8FDC\u7AEF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002";
+          default:
+            return error62 instanceof Error && error62.message ? error62.message : "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u8FDC\u7AEF\u914D\u7F6E\u3002";
+        }
+      }
+      var RemoteControlStore = class {
+        constructor(api) {
+          this.api = api;
+        }
+        api;
+        listeners = /* @__PURE__ */ new Set();
+        revision = 0;
+        currentView = { ...SAFE_VIEW };
+        currentHosts = null;
+        currentSshConfig = null;
+        initializing = null;
+        sshLoading = null;
+        sshGeneration = 0;
+        connectRun = null;
+        connectGeneration = 0;
+        autoRecoveryActive = false;
+        autoConnectSuppressed = false;
+        recoveryTimer = null;
+        recoveryListenersAttached = false;
+        retryTimer = null;
+        retryResolve = null;
+        disposed = false;
+        subscribe = (listener) => {
+          this.listeners.add(listener);
+          return () => {
+            this.listeners.delete(listener);
+          };
+        };
+        version = () => this.revision;
+        get view() {
+          return this.currentView;
+        }
+        get hosts() {
+          return this.currentHosts;
+        }
+        get sshConfig() {
+          return this.currentSshConfig;
+        }
+        emit() {
+          this.revision++;
+          for (const listener of [...this.listeners]) listener();
+        }
+        async loadStatusAndHosts() {
+          const [view, hosts] = await Promise.all([this.api.status(), this.api.hosts()]);
+          this.currentView = view;
+          this.currentHosts = hosts;
+          this.emit();
+        }
+        /**
+         * Load local Host status + hosts exactly once. Concurrent callers share the
+         * in-flight promise; a rejected load is forgotten so a later call can retry.
+         */
+        init() {
+          if (this.initializing) return this.initializing;
+          let run;
+          run = this.loadStatusAndHosts().then(
+            () => void 0,
+            (error62) => {
+              if (this.initializing === run) this.initializing = null;
+              throw error62;
+            }
+          );
+          this.initializing = run;
+          return run;
+        }
+        /** Re-read status + hosts and notify subscribers. */
+        async refresh() {
+          try {
+            await this.loadStatusAndHosts();
+            this.initializing = Promise.resolve();
+          } catch (error62) {
+            this.initializing = null;
+            throw error62;
+          }
+        }
+        /**
+         * Read the standard local SSH config through the Host (cache unless force).
+         * The Host only parses host aliases; it never reads private keys or modifies
+         * ~/.ssh/config. Failures are thrown for the caller to display.
+         */
+        loadSshConfig(force = false) {
+          if (!force && this.currentSshConfig) return Promise.resolve(this.currentSshConfig);
+          if (!force && this.sshLoading) return this.sshLoading;
+          const generation = ++this.sshGeneration;
+          const run = this.api.sshConfig().then((config2) => {
+            if (generation === this.sshGeneration) {
+              this.currentSshConfig = config2;
+              this.emit();
+            }
+            return config2;
+          });
+          this.sshLoading = run;
+          const clear = () => {
+            if (this.sshLoading === run) this.sshLoading = null;
+          };
+          run.then(clear, clear);
+          return run;
+        }
+        async commitView(view) {
+          this.currentView = view;
+          this.emit();
+          const hosts = await this.api.hosts();
+          this.currentHosts = hosts;
+          this.emit();
+          return view;
+        }
+        setFailure(error62) {
+          this.currentView = {
+            ...this.currentView,
+            phase: connectFailurePhase(error62),
+            message: connectFailureMessage(error62, "final"),
+            capabilities: void 0
+          };
+          this.emit();
+        }
+        waitForRetry(ms) {
+          return new Promise((resolve) => {
+            this.retryResolve = resolve;
+            this.retryTimer = setTimeout(() => {
+              this.retryTimer = null;
+              this.retryResolve = null;
+              resolve();
+            }, ms);
+          });
+        }
+        cancelRetryWait() {
+          if (this.retryTimer !== null) {
+            clearTimeout(this.retryTimer);
+            this.retryTimer = null;
+          }
+          const resolve = this.retryResolve;
+          this.retryResolve = null;
+          if (resolve) resolve();
+        }
+        handleOnline = () => {
+          this.resumeFromEnvironment();
+        };
+        handleFocus = () => {
+          this.resumeFromEnvironment();
+        };
+        handleVisibility = () => {
+          if (typeof document !== "undefined" && document.visibilityState === "visible") this.resumeFromEnvironment();
+        };
+        startAutoRecovery() {
+          if (this.disposed || this.autoRecoveryActive) return;
+          this.autoRecoveryActive = true;
+          if (typeof window !== "undefined") {
+            window.addEventListener("online", this.handleOnline);
+            window.addEventListener("focus", this.handleFocus);
+          }
+          if (typeof document !== "undefined") {
+            document.addEventListener("visibilitychange", this.handleVisibility);
+          }
+          this.recoveryListenersAttached = true;
+          this.recoveryTimer = setInterval(() => {
+            void this.recoverTick();
+          }, AUTO_RECOVERY_INTERVAL_MS);
+        }
+        stopAutoRecovery() {
+          if (this.recoveryTimer !== null) {
+            clearInterval(this.recoveryTimer);
+            this.recoveryTimer = null;
+          }
+          if (this.recoveryListenersAttached) {
+            if (typeof window !== "undefined") {
+              window.removeEventListener("online", this.handleOnline);
+              window.removeEventListener("focus", this.handleFocus);
+            }
+            if (typeof document !== "undefined") {
+              document.removeEventListener("visibilitychange", this.handleVisibility);
+            }
+            this.recoveryListenersAttached = false;
+          }
+          this.autoRecoveryActive = false;
+        }
+        /** Stop the supervisor and fence any in-flight automatic result. */
+        suspendAutoRecovery() {
+          this.autoConnectSuppressed = true;
+          this.connectGeneration++;
+          this.cancelRetryWait();
+          this.stopAutoRecovery();
+          this.connectRun = null;
+        }
+        resumeFromEnvironment() {
+          if (this.disposed || !this.autoRecoveryActive || this.autoConnectSuppressed) return;
+          if (!this.currentView.host) return;
+          const phase = this.currentView.phase;
+          if (phase === "ready" || phase === "needs-update" || phase === "connecting" || phase === "auth-required" || phase === "incompatible") return;
+          void this.autoConnect(false).catch(() => {
+          });
+        }
+        async applyAutoConnectedView(view, generation) {
+          if (this.disposed || generation !== this.connectGeneration) return null;
+          this.currentView = view;
+          this.emit();
+          try {
+            const hosts = await this.api.hosts();
+            if (this.disposed || generation !== this.connectGeneration) return null;
+            this.currentHosts = hosts;
+            this.emit();
+          } catch {
+          }
+          if (this.disposed || generation !== this.connectGeneration) return null;
+          this.startAutoRecovery();
+          return view;
+        }
+        async probeOnce() {
+          if (this.disposed || this.autoConnectSuppressed || this.connectRun || !this.currentView.host) return;
+          const generation = ++this.connectGeneration;
+          try {
+            const view = await this.api.connect();
+            await this.applyAutoConnectedView(view, generation);
+          } catch (error62) {
+            if (this.disposed || generation !== this.connectGeneration) return;
+            if (this.currentView.phase === "ready") return;
+            if (!isRetryableConnectError(error62)) {
+              this.setFailure(error62);
+              this.stopAutoRecovery();
+            }
+          }
+        }
+        async checkHostHealth() {
+          try {
+            const status = await this.api.status();
+            if (this.disposed || this.autoConnectSuppressed || this.connectRun) return;
+            if (!status.host) {
+              this.currentView = status;
+              this.emit();
+              this.stopAutoRecovery();
+              return;
+            }
+            if (status.phase === this.currentView.phase) return;
+            if (status.phase === "connecting" && (this.currentView.phase === "ready" || this.currentView.phase === "needs-update")) return;
+            this.currentView = status;
+            this.emit();
+            if (status.phase === "disconnected" || status.phase === "error") {
+              void this.autoConnect(false).catch(() => {
+              });
+              return;
+            }
+            if (status.phase !== "ready" && status.phase !== "connecting") this.stopAutoRecovery();
+          } catch {
+          }
+        }
+        async recoverTick() {
+          if (this.disposed || this.autoConnectSuppressed || !this.currentView.host) return;
+          if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+          if (this.connectRun) return;
+          const phase = this.currentView.phase;
+          if (phase === "ready" || phase === "needs-update" || phase === "connecting") {
+            await this.checkHostHealth();
+            return;
+          }
+          if (phase === "auth-required" || phase === "incompatible") return;
+          await this.probeOnce();
+        }
+        async runAutoConnect(generation) {
+          let lastError;
+          for (let attempt = 1; attempt <= AUTO_CONNECT_MAX_ATTEMPTS; attempt++) {
+            if (this.disposed || generation !== this.connectGeneration || this.autoConnectSuppressed) {
+              return this.currentView;
+            }
+            this.currentView = {
+              ...this.currentView,
+              phase: "connecting",
+              message: attempt === 1 ? "\u6B63\u5728\u8FDE\u63A5\u8FDC\u7AEF\u2026" : connectFailureMessage(lastError, "retry", attempt)
+            };
+            this.emit();
+            try {
+              const view = await this.api.connect();
+              const applied = await this.applyAutoConnectedView(view, generation);
+              return applied ?? this.currentView;
+            } catch (error62) {
+              lastError = error62;
+              if (this.disposed || generation !== this.connectGeneration || this.autoConnectSuppressed) {
+                return this.currentView;
+              }
+              if (!isRetryableConnectError(error62)) {
+                this.setFailure(error62);
+                this.stopAutoRecovery();
+                throw new RemoteApiError(
+                  connectFailureMessage(error62, "final"),
+                  connectErrorCode(error62) || "REMOTE_ERROR"
+                );
+              }
+              if (attempt < AUTO_CONNECT_MAX_ATTEMPTS) {
+                this.currentView = {
+                  ...this.currentView,
+                  phase: "connecting",
+                  message: connectFailureMessage(error62, "retry", attempt + 1)
+                };
+                this.emit();
+                await this.waitForRetry(AUTO_CONNECT_RETRY_DELAYS_MS[Math.min(attempt - 1, AUTO_CONNECT_RETRY_DELAYS_MS.length - 1)]);
+                continue;
+              }
+              this.currentView = {
+                ...this.currentView,
+                phase: "disconnected",
+                message: connectFailureMessage(error62, "paused"),
+                capabilities: void 0
+              };
+              this.emit();
+              this.startAutoRecovery();
+              return this.currentView;
+            }
+          }
+          return this.currentView;
+        }
+        /**
+         * Automatic path: at most three attempts per burst, then a low-frequency
+         * supervisor that resumes on online / visible / focused / next probe.
+         * A transient outage resolves with a paused view (no toast / thrown error);
+         * only errors that require configuration reject.
+         */
+        autoConnect(clearSuppression = false) {
+          if (clearSuppression) this.autoConnectSuppressed = false;
+          if (this.disposed || this.autoConnectSuppressed) return Promise.resolve(this.currentView);
+          if (this.connectRun) return this.connectRun;
+          const phase = this.currentView.phase;
+          if (phase === "ready" || phase === "needs-update" || phase === "connecting") {
+            this.startAutoRecovery();
+            return Promise.resolve(this.currentView);
+          }
+          if (phase === "auth-required" || phase === "incompatible") {
+            this.stopAutoRecovery();
+            return Promise.resolve(this.currentView);
+          }
+          if (!this.currentView.host) return Promise.resolve(this.currentView);
+          const generation = ++this.connectGeneration;
+          let tracked;
+          tracked = this.runAutoConnect(generation).finally(() => {
+            if (this.connectRun === tracked) this.connectRun = null;
+          });
+          this.connectRun = tracked;
+          return tracked;
+        }
+        /** Explicit single user-initiated connect; failures keep their original error. */
+        async connect() {
+          if (this.disposed) return this.currentView;
+          this.autoConnectSuppressed = false;
+          if (this.connectRun) {
+            this.cancelRetryWait();
+            return this.connectRun;
+          }
+          const generation = ++this.connectGeneration;
+          const run = (async () => {
+            try {
+              const view = await this.api.connect();
+              if (this.disposed || generation !== this.connectGeneration) return this.currentView;
+              const committed = await this.commitView(view);
+              if (this.disposed || generation !== this.connectGeneration) return this.currentView;
+              if (this.autoRecoveryActive) this.startAutoRecovery();
+              return committed;
+            } catch (error62) {
+              throw error62;
+            }
+          })();
+          this.connectRun = run;
+          try {
+            return await run;
+          } finally {
+            if (this.connectRun === run) this.connectRun = null;
+          }
+        }
+        async disconnect() {
+          this.suspendAutoRecovery();
+          const view = await this.api.disconnect();
+          if (this.disposed) return this.currentView;
+          return this.commitView(view);
+        }
+        async saveHost(host, token) {
+          this.suspendAutoRecovery();
+          const { token: _ignored, ...config2 } = host;
+          const view = await this.api.saveHost(config2, token || void 0);
+          return this.commitView(view);
+        }
+        async activateHost(id) {
+          this.suspendAutoRecovery();
+          return this.commitView(await this.api.activateHost(id));
+        }
+        async removeHost(id) {
+          this.suspendAutoRecovery();
+          return this.commitView(await this.api.removeHost(id));
+        }
+        async runLifecycle(run) {
+          this.suspendAutoRecovery();
+          const result = await run();
+          await this.refresh();
+          return result;
+        }
+        prepare() {
+          return this.runLifecycle(() => this.api.prepare());
+        }
+        start() {
+          return this.runLifecycle(() => this.api.start());
+        }
+        upgrade() {
+          return this.runLifecycle(() => this.api.upgrade());
+        }
+        deploy(roleId) {
+          return this.api.deploy(roleId);
+        }
+        loadSources() {
+          return this.api.deploySources();
+        }
+        snapshot(conversationId) {
+          return this.api.snapshot(conversationId);
+        }
+        modelSources() {
+          return this.api.modelSources();
+        }
+        modelConfig() {
+          return this.api.modelConfig();
+        }
+        syncModel(providerId, includeCredential = true) {
+          return this.api.syncModel(providerId, includeCredential);
+        }
+        setDefaultModel(provider, model) {
+          return this.api.setDefaultModel(provider, model);
+        }
+        /** Release timers and listeners when the plugin view unmounts. */
+        dispose() {
+          if (this.disposed) return;
+          this.disposed = true;
+          this.suspendAutoRecovery();
+          this.listeners.clear();
+        }
+      };
+
       // src/client/remote/session-store.ts
       function sessionErrorText(failure2) {
         const code = typeof failure2?.code === "string" ? failure2.code : "";
@@ -34318,17 +34672,29 @@
           if (!ready) {
             const hostName = view.host?.name || "";
             const phaseLabel = view.host ? REMOTE_PHASE_LABELS[view.phase] || "\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5" : "\u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDC\u7AEF\u4E3B\u673A";
+            const connecting = view.phase === "connecting";
+            const needsConfig = view.phase === "auth-required" || view.phase === "incompatible" || view.phase === "needs-update";
+            let fallbackText = "\u5728\u300C\u8FDC\u7AEF\u300D\u9875\u9762\u4ECE\u672C\u673A SSH \u914D\u7F6E\u9009\u62E9\uFF0C\u6216\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A\u3002";
+            if (view.host) {
+              if (connecting) fallbackText = "\u6B63\u5728\u81EA\u52A8\u8FDE\u63A5\u8FDC\u7AEF\uFF1B\u65E0\u9700\u624B\u52A8\u64CD\u4F5C\u2026";
+              else if (view.phase === "needs-update") fallbackText = "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u9700\u8981\u66F4\u65B0\uFF0C\u8BF7\u5728\u8FDC\u7AEF\u914D\u7F6E\u4E2D\u5B8C\u6210\u66F4\u65B0\u5E76\u8FDE\u63A5\u3002";
+              else if (view.phase === "auth-required") fallbackText = "\u8FDC\u7AEF\u9700\u8981\u91CD\u65B0\u6388\u6743\uFF0C\u8BF7\u5728\u8FDC\u7AEF\u914D\u7F6E\u4E2D\u66F4\u65B0\u8BBF\u95EE\u4EE4\u724C\u3002";
+              else if (view.phase === "incompatible") fallbackText = "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0D\u517C\u5BB9\uFF0C\u8BF7\u66F4\u65B0\u5E76\u8FDE\u63A5\u3002";
+              else if (view.phase === "disconnected") fallbackText = "\u8FDC\u7AEF\u89C2\u5BDF\u5DF2\u65AD\u5F00\uFF1B\u7F51\u7EDC\u6062\u590D\u540E\u4F1A\u81EA\u52A8\u7EE7\u7EED\uFF0C\u4E5F\u53EF\u624B\u52A8\u91CD\u8BD5\u3002";
+              else if (view.phase === "error") fallbackText = "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u8FDC\u7AEF\u914D\u7F6E\u3002";
+              else fallbackText = "\u8FDE\u63A5\u540E\u5373\u53EF\u590D\u7528\u521B\u4F5C\u754C\u9762\uFF1B\u8FDE\u63A5\u53EA\u505A\u9884\u68C0\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u670D\u52A1\u3002";
+            }
             return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: view.host ? "server" : "settings", size: 21 }) }),
+              connecting ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Spinner, { size: 22 }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: view.host ? "server" : "settings", size: 21 }) }),
               /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingTitle", children: view.host ? hostName + " \xB7 " + phaseLabel : phaseLabel }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: view.message || (view.host ? "\u8FDE\u63A5\u540E\u5373\u53EF\u590D\u7528\u521B\u4F5C\u754C\u9762\uFF1B\u8FDE\u63A5\u53EA\u505A\u9884\u68C0\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u670D\u52A1\u3002" : "\u5728\u300C\u8FDC\u7AEF\u300D\u9875\u9762\u4ECE\u672C\u673A SSH \u914D\u7F6E\u9009\u62E9\uFF0C\u6216\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A\u3002") }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "cs-loadingText", children: view.message || fallbackText }),
               error62 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InlineError, { children: error62 }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: [
-                view.host ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, loading: gateBusy, onClick: () => {
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }, children: view.host && needsConfig ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "settings", iconSize: 15, onClick: onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+                view.host && !connecting ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "primary", icon: "refresh", iconSize: 15, loading: gateBusy, onClick: () => {
                   void connectFromGate();
                 }, children: "\u8FDE\u63A5\u5E76\u9884\u68C0" }) : null,
                 /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { icon: "settings", iconSize: 15, onClick: onManage, children: "\u524D\u5F80\u8FDC\u7AEF\u914D\u7F6E" })
-              ] })
+              ] }) })
             ] }) });
           }
           const normalized = normalizedSnapshot();
@@ -34664,16 +35030,19 @@
                 setWorkLocation("local");
                 return;
               }
-              if (restored.phase === "ready") return;
+              if (restored.phase === "auth-required" || restored.phase === "incompatible") return;
               try {
-                await remoteControl.connect();
+                await remoteControl.autoConnect(true);
               } catch (error62) {
-                if (alive2) notify(error62 instanceof Error && error62.message ? error62.message : "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002", "error");
+                if (alive2) notify(remoteControl.view.message || (error62 instanceof Error && error62.message ? error62.message : "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"), "error");
               }
             })();
             return () => {
               alive2 = false;
             };
+          }, [remoteControl]);
+          useEffect14(() => () => {
+            remoteControl.dispose();
           }, [remoteControl]);
           useEffect14(() => {
             if (!toast) return;
@@ -34781,15 +35150,13 @@
             try {
               if (remoteView.host?.id !== hostId) {
                 await remoteControl.activateHost(hostId);
-                notify("\u5DF2\u5207\u6362\u5230 " + summary.host.name + "\u3002\u65E7\u4E3B\u673A\u7684\u4EFB\u52A1\u4F1A\u7EE7\u7EED\u8FD0\u884C\uFF0C\u5207\u56DE\u5E76\u91CD\u65B0\u8FDE\u63A5\u540E\u53EF\u7EE7\u7EED\u67E5\u770B\u3002", "info");
+                notify("\u5DF2\u5207\u6362\u5230 " + summary.host.name + "\u3002\u65E7\u4E3B\u673A\u7684\u4EFB\u52A1\u4F1A\u7EE7\u7EED\u8FD0\u884C\uFF0C\u5207\u56DE\u540E\u4F1A\u81EA\u52A8\u8FDE\u63A5\u5E76\u7EE7\u7EED\u67E5\u770B\u3002", "info");
               }
               setWorkLocation("remote");
-              if (remoteControl.view.phase !== "ready") {
-                try {
-                  await remoteControl.connect();
-                } catch (error62) {
-                  notify(error62 instanceof Error && error62.message ? error62.message : "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002", "error");
-                }
+              try {
+                await remoteControl.autoConnect(true);
+              } catch (error62) {
+                notify(remoteControl.view.message || (error62 instanceof Error && error62.message ? error62.message : "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"), "error");
               }
             } catch (error62) {
               notify(error62 instanceof Error && error62.message ? error62.message : "\u5207\u6362\u8FDC\u7AEF\u4E3B\u673A\u5931\u8D25\u3002", "error");
@@ -34874,6 +35241,9 @@
                 onUseForCreation: () => {
                   setWorkLocation("remote");
                   navigate("create");
+                  void remoteControl.autoConnect(true).catch((error62) => {
+                    notify(remoteControl.view.message || (error62 instanceof Error && error62.message ? error62.message : "\u8FDE\u63A5\u8FDC\u7AEF\u5931\u8D25\u3002"), "error");
+                  });
                 }
               }
             );
@@ -34889,7 +35259,7 @@
                 locationPicker,
                 onManage: () => navigate("remote"),
                 onConnect: async () => {
-                  await remoteControl.connect();
+                  await remoteControl.autoConnect(true);
                 },
                 notify,
                 refreshToken: remoteRefreshToken,

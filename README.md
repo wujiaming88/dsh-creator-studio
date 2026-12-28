@@ -8,6 +8,9 @@
 - **真实远端验证**：在 `devbox_sg` 的 `remote-primary`（v0.27.4）上用 7 秒事件循环阻塞复现：远端断开后约 1.4 秒完成快速重连并恢复事件流；重连后远端会话仍为 `running: true`，任务未被取消或重发。
 - **版本**：插件版本提升到 `0.27.5`，远端运行时保持 `0.27.4`；已有 v0.27.4 远端无需再次升级即可使用本修复。
 - **边界**：不重启 / 不取消远端任务，不重发输入；无可见布局 / 文案变化，视觉证据沿用 v0.27.3。
+
+v0.27.5 已通过 PR [#90](https://github.com/wujiaming88/dsh-creator-studio/pull/90) 合入 main（merge `b79234432da56263f31f3b9c875c1223176c96de`），annotated tag `v0.27.5`；官方 tarball SHA-256 `2f0d638480eef2cfea5a1c74ba73ac7d3aa6b0600804e07ffa6b88322a90105a`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.5`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `a8456d8a…` / `21ba4a36…` / `0d2c868e…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用本地观察自动重连。
+
 ## v0.27.4：修复冷历史会话阻塞远端升级
 
 - **运行时判定修复**：远端 `activeWork` 不再把没有 Native Agent 的冷历史会话绑定当作「状态未知」；运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务仍按原规则延期。

@@ -1,6 +1,6 @@
 # v0.27.5 远端验收映射与实机证据
 
-> **v0.27.5 远端实时观察自动重连**：在真实 `devbox_sg` / `remote-primary`（v0.27.4）上以 7 秒事件循环阻塞复现 mux 心跳超时：观察流收到 `disconnected` 后，Host 复用现有隧道与凭据约 1.4 秒恢复 `events`（`ready`）；重连前后远端会话仍 `running:true`，未重发输入。远端运行时版本保持 `0.27.4`，无需再次升级；详见 [TESTING.md](TESTING.md) 的 v0.27.5 段。
+> **v0.27.5 远端实时观察自动重连**：在真实 `devbox_sg` / `remote-primary`（v0.27.4）上以 7 秒事件循环阻塞复现 mux 心跳超时：观察流收到 `disconnected` 后，Host 复用现有隧道与凭据约 1.4 秒恢复 `events`（`ready`）；重连前后远端会话仍 `running:true`，未重发输入。远端运行时版本保持 `0.27.4`，无需再次升级。发布：PR [#90](https://github.com/wujiaming88/dsh-creator-studio/pull/90)，merge `b79234432da56263f31f3b9c875c1223176c96de`，tag `v0.27.5`，官方 tarball SHA-256 `2f0d638480eef2cfea5a1c74ba73ac7d3aa6b0600804e07ffa6b88322a90105a`，desktop profile 已正式安装（plugin `0.27.5`，dist 哈希与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.5 段。
 >
 > **v0.27.4 修复冷会话阻塞远端升级**：运行时 `activeWork` 不再把无 Native Agent 的冷历史绑定判为未知；旧运行时由本地 `probeActiveWork()` 与停服前 `IDLE_CHECK` 只读检查控制表（绑定 / 发件箱 / 媒体回执 / 终止请求）并查询 DSH `session/state`，确认全部空闲后才允许更新。真实 `devbox_sg` 的 `remote-primary`（v0.27.2）只读验证：旧能力返回 `activeWork:null`，DSH 会话 `running:false`、`active:false`、`queue:null`、`pendingInput:[]`，发件箱 `admitted`，无终止请求 / 媒体回执，新 `probeActiveWork()` 返回 `false`；未替用户执行真实升级。发布：PR [#88](https://github.com/wujiaming88/dsh-creator-studio/pull/88)，merge `b922425bf974e698304fc56849ab4b2c72645d83`，tag `v0.27.4`，官方 tarball SHA-256 `141a4760996ad06e3e6cc1a3cd16e04ace3a370209985d7b11e3948d7cd06487`，desktop profile 已正式安装（dist 哈希与 tag 一致）。详见 [TESTING.md](TESTING.md) 的 v0.27.4 段。
 >

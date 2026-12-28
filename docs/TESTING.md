@@ -1,4 +1,19 @@
-# 测试与验证（v0.27.4 · 修复冷会话阻塞远端升级）
+# 测试与验证（v0.27.5 · 远端实时观察自动重连）
+
+## v0.27.5 远端实时观察自动重连（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1084 tests** 全部通过；statements **96.37%** / branches **90.47%** / functions **97.73%** / lines **98.65%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **根因**：远端 DSH 网关的 mux 心跳默认每 2 秒发送 ping，连续 2 次未收到 pong 即 `terminate()`（约 4–6 秒）；本地 DSH Host 在重负载 / 大上下文下可能停顿数秒，插件主线程无法及时回 pong，导致 mux 断开。远端任务本身继续运行，但旧版 `RemoteDshClient` 没有自动重连，`LocalRemoteController.events()` 结束后浏览器 EventSource 重试仍命中已失效的 client，提示会一直保留。
+- **证据**：
+  - 在 `devbox_sg` 上从远端 loopback 直接监测 `remote-primary` 的 `/api/remote.mux` 100 秒：收到 50 次 ping（2 秒间隔），无关闭，说明远端服务 / 网络本身稳定；
+  - 本机 DSH Inspector 保留的 Host stall 捕获：15:15:21–26 有一段约 5.13 秒的 stall 捕获（其中约 4.15 秒为 idle，随后恢复时出现 `readFileUtf8` / `structuredClone` / YAML 解析）；与截图提示出现的时段吻合；
+  - 真实 `devbox_sg` / `remote-primary`（v0.27.4）复现：本机进程阻塞事件循环 7 秒后，远端 mux 断开并收到 `disconnected`；修复后的 Host 复用现有隧道与凭据，约 1.4 秒完成重连并恢复 `events`（`ready`）；重连前后远端会话均 `running:true`，未发送 / 重发任何输入。
+- **实现**：`host/remote/control.ts` 在观察流断开或异常时自动退避重连（500ms / 1s / 2s / 4s / 8s / 10s，最多 8 次）；托管远端优先复用现有 `LoopbackTunnel` 与上次 `serviceInfo` token，只重建 `RemoteDshClient`、mux 与快照，失败回退完整 `connect()`；手动断开、切换主机、升级、关闭时关闭自动重连；SSE 首帧写入 `retry: 1000`。`client/remote/api.ts` 为 `/events` 与 `/session/follow` 增加 3 秒宽限期，期间恢复不报错，恢复后调用 `recover()` 清除观察错误。`client/remote/create-page.tsx` 在 follow 恢复时清除 `win.error`，在 events `ready` 或恢复回调中清除过期观察错误；`chat.retry` 先通过 `onConnect()` 真正重连，再重订阅并刷新快照。
+- **版本解耦**：`scripts/build.mjs` 从 `src/shared/remote.ts` 的 `REMOTE_RUNTIME_VERSION` 读取远端运行时版本；插件 `package.json` 提升到 `0.27.5`，远端运行时保持 `0.27.4`（本次只改本地观察与客户端），已有 v0.27.4 远端无需再次升级；远端运行时归档哈希因 Host bundle 含本地控制代码而变化，但不影响 `connect()` 的版本兼容与正常观察。
+- **新增 / 更新测试**：`remote-control` 新增观察断流自动重连、手动断开取消、可重试失败退避与鉴权失败停止、重连次数预算、托管快速重连与凭据失效回退完整重连；`client-remote` 验证 3 秒宽限期、持续断流上报与恢复回调；`client-remote-create` 验证「重新读取」经 `onConnect()` 重连并重订阅；`client-remote-create-edge` 验证 `ready` 清除过期观察错误；SSE 测试校验 `retry: 1000`。
+- **未验证边界**：未在真实 DSH 窗口重载 v0.27.5（无可见 UI 改动；用户正在使用桌面窗口，未重启 / 接管）；浏览器侧延迟告警与恢复通过 jsdom 单元测试，未在真实浏览器中等待 3 秒宽限期；未验证真实远端在多个连续 Host stall 下的长时间稳定性；未实际测试远程服务停止 / 隧道断开时的完整回退耗时。
+
+以下 v0.27.4 及更早记录保留当时事实与哈希，不作为 v0.27.5 的自动化结果。
 
 ## v0.27.4 修复冷会话阻塞远端升级（2026-12-28）
 

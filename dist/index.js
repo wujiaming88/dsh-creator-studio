@@ -31724,6 +31724,9 @@ function discoverSshHosts(options = {}) {
 }
 
 // src/host/remote/control.ts
+var RECONNECT_DELAYS = [500, 1e3, 2e3, 4e3, 8e3, 1e4];
+var MAX_RECONNECT_ATTEMPTS = 8;
+var NO_RECONNECT_CODES = /* @__PURE__ */ new Set(["AUTH_REQUIRED", "INCOMPATIBLE", "HOST_IDENTITY", "INVALID_CONFIG", "NOT_PREPARED", "CONFIRMATION_REQUIRED"]);
 function canonical2(value) {
   if (Array.isArray(value)) return value.map(canonical2);
   if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical2(value[key])]));
@@ -31796,6 +31799,11 @@ var LocalRemoteController = class {
   interactions = /* @__PURE__ */ new Map();
   decisions = /* @__PURE__ */ new Map();
   observers = /* @__PURE__ */ new Set();
+  autoReconnect = false;
+  reconnectAttempts = 0;
+  reconnectTimer;
+  reconnectScheduled = false;
+  muxReconnect;
   assert() {
     if (this.closed) fail3("CLOSED");
   }
@@ -31902,6 +31910,8 @@ var LocalRemoteController = class {
             credentialRef = void 0;
           }
         }
+        this.autoReconnect = false;
+        this.reconnectAttempts = 0;
         this.assert();
         await this.cleanup();
         this.assert();
@@ -31940,6 +31950,8 @@ var LocalRemoteController = class {
       if (this.unsettled()) fail3("INVALID_STATE");
       this.switching = true;
       try {
+        this.autoReconnect = false;
+        this.reconnectAttempts = 0;
         await this.cleanup();
         this.assert();
         const credentialRef = record4.credentialRef ?? (config2.host?.id === target ? config2.credentialRef : void 0);
@@ -31965,6 +31977,8 @@ var LocalRemoteController = class {
       this.switching = true;
       try {
         if (active) {
+          this.autoReconnect = false;
+          this.reconnectAttempts = 0;
           await this.cleanup();
           this.assert();
           try {
@@ -32015,6 +32029,7 @@ var LocalRemoteController = class {
       const expectedDeployment = host.deploymentId ?? identity?.deploymentId;
       this.view = { host, phase: "connecting", runtime: this.view.runtime };
       let client;
+      let managedToken;
       try {
         let url2 = host.url;
         let token;
@@ -32023,6 +32038,7 @@ var LocalRemoteController = class {
           const info = await manager.serviceInfo();
           this.check(epoch);
           if (!info) fail3("NOT_PREPARED");
+          managedToken = info.token;
           const tunnel = await manager.openLoopbackTunnel(info.port);
           if (this.closed || epoch !== this.generation) {
             await tunnel.close();
@@ -32055,12 +32071,16 @@ var LocalRemoteController = class {
         this.identities[host.id] = { deploymentId: cap.deploymentId, hostHash: cap.hostHash };
         await this.persist();
         this.check(epoch);
+        this.muxReconnect = host.mode === "managed" && this.tunnel && managedToken ? { url: this.tunnel.url, token: managedToken, deploymentId: cap.deploymentId, hostHash: cap.hostHash, hostId: host.id } : void 0;
         const saved = await this.store.saveHost({ ...host, deploymentId: cap.deploymentId }, config2.credentialRef);
         this.check(epoch);
         this.view = { host: saved.host, phase: cap.version === REMOTE_RUNTIME_VERSION ? "ready" : "needs-update", capabilities: cap, runtime: this.view.runtime };
         await this.snapshot();
+        this.autoReconnect = true;
+        this.reconnectAttempts = 0;
         return this.status();
       } catch (e) {
+        this.muxReconnect = void 0;
         client?.close();
         if (this.client === client) this.client = void 0;
         await this.tunnel?.close();
@@ -32074,6 +32094,82 @@ var LocalRemoteController = class {
     this.assert();
     if (epoch !== this.generation) fail3("DISCONNECTED");
   }
+  scheduleReconnect() {
+    if (!this.autoReconnect || this.closed || this.switching || this.reconnectScheduled || this.reconnectTimer) return;
+    if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+      this.autoReconnect = false;
+      return;
+    }
+    const delay = RECONNECT_DELAYS[Math.min(this.reconnectAttempts, RECONNECT_DELAYS.length - 1)];
+    this.reconnectScheduled = true;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = void 0;
+      void this.reconnectNow();
+    }, delay);
+    this.reconnectTimer.unref?.();
+  }
+  async reconnectNow() {
+    this.reconnectScheduled = false;
+    if (!this.autoReconnect || this.closed || this.switching || !this.view.host) return;
+    this.reconnectAttempts++;
+    try {
+      if (await this.reconnectMux()) {
+        this.reconnectAttempts = 0;
+        return;
+      }
+    } catch {
+      if (!this.autoReconnect || this.closed || this.switching) return;
+    }
+    try {
+      await this.connect();
+      this.reconnectAttempts = 0;
+    } catch (error63) {
+      if (!this.autoReconnect || this.closed || this.switching) return;
+      const code = error63.code;
+      if (NO_RECONNECT_CODES.has(code) || this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+        this.autoReconnect = false;
+        return;
+      }
+      this.scheduleReconnect();
+    }
+  }
+  async reconnectMux() {
+    const saved = this.muxReconnect, host = this.view.host;
+    if (!saved || !host || saved.hostId !== host.id || !this.tunnel || this.tunnel.url !== saved.url) return false;
+    const epoch = ++this.generation;
+    for (const observer of this.observers) observer.abort();
+    this.observers.clear();
+    this.interactions.clear();
+    const previous = this.client;
+    this.client = void 0;
+    previous?.close();
+    const client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: saved.url, token: async () => saved.token, expectedDeploymentId: saved.deploymentId, expectedHostHash: saved.hostHash });
+    this.client = client;
+    try {
+      const cap = await client.connect();
+      if (this.closed || epoch !== this.generation) {
+        client.close();
+        if (this.client === client) this.client = void 0;
+        return true;
+      }
+      if (cap.runtimeOnly !== true || cap.protocol !== 1 || !cap.deploymentId) fail3("INCOMPATIBLE");
+      if (cap.deploymentId === (await this.store.load()).stableLocalSourceId) fail3("HOST_IDENTITY");
+      if (saved.deploymentId !== cap.deploymentId || saved.hostHash !== cap.hostHash) fail3("HOST_IDENTITY");
+      this.view = { host, phase: cap.version === REMOTE_RUNTIME_VERSION ? "ready" : "needs-update", capabilities: cap, runtime: this.view.runtime };
+      await this.snapshot();
+      if (this.closed || epoch !== this.generation) {
+        client.close();
+        if (this.client === client) this.client = void 0;
+        return true;
+      }
+      this.autoReconnect = true;
+      return true;
+    } catch (error63) {
+      client.close();
+      if (this.client === client) this.client = void 0;
+      throw error63;
+    }
+  }
   require(write = false) {
     this.assert();
     if (!this.client) fail3("DISCONNECTED");
@@ -32083,12 +32179,20 @@ var LocalRemoteController = class {
   }
   async disconnect() {
     await this.init();
+    this.autoReconnect = false;
+    this.reconnectAttempts = 0;
     await this.cleanup();
     await this.store.disconnect();
     this.view = { ...this.view, phase: this.view.host ? "disconnected" : "unconfigured", capabilities: void 0, message: "\u5DF2\u65AD\u5F00\u89C2\u5BDF\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u4E0D\u4F1A\u88AB\u53D6\u6D88\u3002" };
     return this.status();
   }
   async cleanup() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = void 0;
+    }
+    this.reconnectScheduled = false;
+    this.muxReconnect = void 0;
     ++this.generation;
     for (const observer of this.observers) observer.abort();
     this.observers.clear();
@@ -32105,6 +32209,8 @@ var LocalRemoteController = class {
   async close() {
     if (this.closed) return;
     this.closed = true;
+    this.autoReconnect = false;
+    this.reconnectAttempts = 0;
     await this.cleanup();
     this.decisions.clear();
     await this.writes;
@@ -32179,6 +32285,8 @@ var LocalRemoteController = class {
       }
       this.check(epoch);
       if (kind === "upgrade" && !this.view.upgradePending) {
+        this.autoReconnect = false;
+        this.reconnectAttempts = 0;
         await this.cleanup();
         this.view = { ...this.view, phase: "disconnected", capabilities: void 0 };
       }
@@ -32413,10 +32521,14 @@ var LocalRemoteController = class {
           if (frame.type === "disconnected") {
             this.interactions.clear();
             this.view = { ...this.view, phase: "disconnected", capabilities: void 0, message: "\u89C2\u5BDF\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF1B\u8FDC\u7AEF\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" };
+            this.scheduleReconnect();
           }
           yield frame;
         }
       }
+    } catch (error63) {
+      if (this.autoReconnect && !observer.signal.aborted) this.scheduleReconnect();
+      throw error63;
     } finally {
       observer.abort();
       this.observers.delete(observer);
@@ -32501,10 +32613,12 @@ async function sse(req, res, source) {
     if (res.headersSent && !res.destroyed && res.writableLength < 65536) res.write(": keepalive\n\n");
   }, 15e3);
   timer.unref();
+  let first = true;
   try {
     for await (const frame of source(abort.signal)) {
       if (abort.signal.aborted) break;
-      const text4 = "data: " + JSON.stringify(frame) + "\n\n";
+      const text4 = (first ? "retry: 1000\n\n" : "") + "data: " + JSON.stringify(frame) + "\n\n";
+      first = false;
       if (Buffer.byteLength(text4) > 4 * 1024 * 1024 || res.writableLength > 1024 * 1024) fail3("LIMIT");
       if (!res.headersSent) res.flushHeaders();
       if (!res.write(text4)) await new Promise((resolve3, reject) => {

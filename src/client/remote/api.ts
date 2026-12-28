@@ -18,8 +18,8 @@ export interface RemoteApi {
   operation(operationId: string): Promise<RemoteReceipt>;
   sessionState(sessionId: string): Promise<any>;
   readSession(sessionId: string, before?: number, limit?: number): Promise<any>;
-  follow(sessionId: string, frame: (value: any) => void, error: (error: Error) => void): () => void;
-  events(event: (value: RemoteEvent) => void, error: (error: Error) => void): () => void;
+  follow(sessionId: string, frame: (value: any) => void, error: (error: Error) => void, recover?: () => void): () => void;
+  events(event: (value: RemoteEvent) => void, error: (error: Error) => void, recover?: () => void): () => void;
   answer(eventId: string, outcome: unknown, decisionId: string): Promise<unknown>;
   artifactUrl(creationId: string, path: string, revision?: string, download?: boolean): string;
   artifactText(url: string): Promise<string>;
@@ -31,6 +31,8 @@ export interface RemoteApi {
 export class RemoteApiError extends Error {
   constructor(message: string, public code = 'REMOTE_ERROR', public status = 0) { super(message); }
 }
+/** A transient SSE drop is retried silently for this long before the page reports it. */
+export const STREAM_GRACE_MS = 3000;
 export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(input, init), eventSource: any = typeof EventSource === 'undefined' ? null : EventSource, timeoutMs = 30000): RemoteApi {
   async function request(path: string, body?: unknown, text = false, timeoutOverride?: number): Promise<any> {
     const controller = new AbortController();
@@ -47,12 +49,37 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
       throw new RemoteApiError('无法读取远端响应；操作结果可能未知，请核对原操作或重新连接。', 'NETWORK_ERROR');
     } finally { clearTimeout(timer!); }
   }
-  function stream(path: string, receive: (value: any) => void, fail: (error: Error) => void) {
+  function stream(path: string, receive: (value: any) => void, fail: (error: Error) => void, recover?: () => void) {
     if (!eventSource) { fail(new RemoteApiError('当前环境不支持远端实时观察，请重新读取。')); return () => {}; }
+    let down = false;
+    let reported = false;
+    let stopped = false;
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    const clearGrace = () => { if (grace !== undefined) { clearTimeout(grace); grace = undefined; } };
     const source = new eventSource(`${REMOTE_LOCAL_API}${path}`);
-    source.onmessage = (event: any) => { try { receive(JSON.parse(event.data)); } catch { fail(new RemoteApiError('远端事件格式错误，请重新连接。')); } };
-    source.onerror = () => fail(new RemoteApiError('实时观察已断开，远端任务不因此停止；重新连接后读取新快照。'));
-    return () => source.close();
+    const recovered = () => {
+      if (stopped || !down) return;
+      down = false;
+      clearGrace();
+      if (reported) { reported = false; recover?.(); }
+    };
+    source.onopen = recovered;
+    source.onmessage = (event: any) => {
+      if (stopped) return;
+      recovered();
+      try { receive(JSON.parse(event.data)); } catch { fail(new RemoteApiError('远端事件格式错误，请重新连接。')); }
+    };
+    source.onerror = () => {
+      if (stopped || down) return;
+      down = true;
+      grace = setTimeout(() => {
+        grace = undefined;
+        if (!down) return;
+        reported = true;
+        fail(new RemoteApiError('实时观察已断开，远端任务不因此停止；重新连接后读取新快照。'));
+      }, STREAM_GRACE_MS);
+    };
+    return () => { stopped = true; down = false; clearGrace(); source.close(); };
   }
   return {
     status: () => request('/status'), saveHost: (host, token) => request('/host', {host, ...(token ? {token} : {})}),
@@ -64,7 +91,7 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
     action: command => request('/action', command), operation: operationId => request(`/operation?operationId=${encodeURIComponent(operationId)}`),
     sessionState: sessionId => request(`/session/state?sessionId=${encodeURIComponent(sessionId)}`),
     readSession: (sessionId, before, limit = 100) => request(`/session/read?sessionId=${encodeURIComponent(sessionId)}&maxMessages=${limit}${before === undefined ? '' : `&beforeSeq=${before}`}`),
-    follow: (sessionId, frame, error) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error), events: (event, error) => stream('/events', event, error),
+    follow: (sessionId, frame, error, recover) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error, recover), events: (event, error, recover) => stream('/events', event, error, recover),
     answer: (eventId, outcome, decisionId) => request('/answer', {eventId,outcome,decisionId}),
     artifactUrl: (creationId, path, revision, download) => `${REMOTE_LOCAL_API}/artifact?${new URLSearchParams({creationId,path,...(revision ? {revision} : {}),...(download ? {download:'1'} : {})})}`,
     artifactText: url => { if (!url.startsWith(REMOTE_LOCAL_API + '/artifact?')) throw new RemoteApiError('不能读取非远端交付地址'); return request(url.slice(REMOTE_LOCAL_API.length), undefined, true); },

@@ -1,5 +1,13 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.5：远端实时观察自动重连
+
+- **为什么经常提示**：远端 DSH 网关的 mux 心跳每 2 秒一次，连续 2 次未收到 pong 就会断开；本地 DSH Host 在重负载 / 大上下文下可能卡顿数秒（DSH Inspector 在 15:15:21–26 记录到约 5.1 秒的 Host stall 捕获），插件来不及回 pong，远端便断开 mux。远端任务本身不因此停止，但旧版观察流不会自动恢复，所以提示会一直留着。
+- **Host 自动重连**：观察流断开后自动按 500ms 起、最长 10s 的退避重连，最多 8 次；托管远端优先复用现有 SSH 隧道与刚读取的凭据，只重建 mux 并刷新快照，隧道或凭据失效时回退完整重连。手动断开、切换主机、升级或关闭时不会自动重连。
+- **客户端恢复**：实时观察（`/events` 与 `/session/follow`）使用 1 秒 SSE 重试；断流后 3 秒内恢复不显示错误，重连成功后自动清除观察错误；「重新读取」现在会真正触发重连，而不是只重订阅已失效的流。
+- **真实远端验证**：在 `devbox_sg` 的 `remote-primary`（v0.27.4）上用 7 秒事件循环阻塞复现：远端断开后约 1.4 秒完成快速重连并恢复事件流；重连后远端会话仍为 `running: true`，任务未被取消或重发。
+- **版本**：插件版本提升到 `0.27.5`，远端运行时保持 `0.27.4`；已有 v0.27.4 远端无需再次升级即可使用本修复。
+- **边界**：不重启 / 不取消远端任务，不重发输入；无可见布局 / 文案变化，视觉证据沿用 v0.27.3。
 ## v0.27.4：修复冷历史会话阻塞远端升级
 
 - **运行时判定修复**：远端 `activeWork` 不再把没有 Native Agent 的冷历史会话绑定当作「状态未知」；运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务仍按原规则延期。
@@ -213,16 +221,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.4 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.3 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.5 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.4 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.4 无可见 UI 改动，视觉证据沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）；v0.27.4 升级预检已在真实 `devbox_sg` 的 `remote-primary` 只读验证，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.5 无可见 UI 改动，视觉证据沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）；v0.27.5 的观察自动重连已在真实 `devbox_sg` 的 `remote-primary` 上验证，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.4 的冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.4 完整指南：冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.5 的远端观察自动重连、冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.5 完整指南：远端观察自动重连、冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.4 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.5 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

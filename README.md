@@ -9,7 +9,7 @@
 
 自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
 
-v0.27.0 已通过 PR [#79](https://github.com/wujiaming88/dsh-creator-studio/pull/79) 合入 main（merge `f8b58b0b4b206b6bac5cfbefb4af765587af6878`），annotated tag `v0.27.0`；官方 tarball SHA-256 `2d70db60d32092a42509d06a482870807973661d1b07b76c52eabc2eb1cf1507`，本机已从该 tag tarball 恢复正式安装。官方包与候选包的客户端 bundle 哈希一致（`18d24262…`），官方包已在隔离 DSH Web 验证加载；截图与逐图哈希见 [v0270-manifest.json](docs/screenshots/v0270-manifest.json)。
+v0.27.0 已通过 PR [#79](https://github.com/wujiaming88/dsh-creator-studio/pull/79) 合入 main（merge `f8b58b0b4b206b6bac5cfbefb4af765587af6878`），annotated tag `v0.27.0`；官方 tarball SHA-256 `2d70db60d32092a42509d06a482870807973661d1b07b76c52eabc2eb1cf1507`，本机已从该 tag tarball 恢复正式安装。官方包与候选包的客户端 bundle 哈希一致（`18d24262…`），官方包已在隔离 DSH Web 验证加载；发布后重启正式桌面窗口复验了本地与远端新空态，并把 `devbox_sg` 远端运行时通过「更新并连接」从 `0.26.1` 升级到 `0.27.0`（部署身份保留）。截图与逐图哈希见 [v0270-manifest.json](docs/screenshots/v0270-manifest.json)。
 
 ## v0.26.1：远端升级兼容修复
 

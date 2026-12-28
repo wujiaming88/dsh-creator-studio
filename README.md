@@ -7,6 +7,8 @@
 - **真实远端只读验证**：`devbox_sg` 的 `remote-primary`（v0.27.2）返回 `activeWork: null`，但 DSH 会话实际 `running: false`、无队列 / 待输入，发件箱为 `admitted`，无终止请求与媒体回执；新预检返回空闲，因此升级不再被这条历史草稿阻塞，也无需删除对话。
 - **边界**：未替用户实际升级 `remote-primary`；用户点击「更新并连接」后即可完成升级。
 
+v0.27.4 已通过 PR [#88](https://github.com/wujiaming88/dsh-creator-studio/pull/88) 合入 main（merge `b922425bf974e698304fc56849ab4b2c72645d83`），annotated tag `v0.27.4`；官方 tarball SHA-256 `141a4760996ad06e3e6cc1a3cd16e04ace3a370209985d7b11e3948d7cd06487`，desktop profile 已从该 tag tarball 正式安装（version `0.27.4`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `23754a8e…` / `a9822ec4…` / `7a162a90…` 与 tag 一致）。用户真实远端 `remote-primary` 仍为 v0.27.2，刷新 DSH 后点击「更新并连接」即可使用新预检完成升级。
+
 ## v0.27.3：远端模型配置更完整、更易用
 
 - **远端模型一览**：远端配置页的「远端模型」卡片显示模型服务 / 模型 / 凭据概览、每个服务的模型标签、接口地址与 API 类型；没有服务时给出明确的空态与同步入口。

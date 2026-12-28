@@ -9,6 +9,8 @@
 - **版本**：插件版本提升到 `0.27.9`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读验证了 Host status 的 runtime 缓存与 store 预填。首次进入且 Host 尚无任何缓存快照时，仍会显示一次加载；DSH Host 重启后首次进入同理。
 
+v0.27.9 已通过 PR [#98](https://github.com/wujiaming88/dsh-creator-studio/pull/98) 合入 main（merge `b8ef217111da581c98ab837d15c890758c8af7f8`），annotated tag `v0.27.9`；官方 tarball SHA-256 `bcf9d67cd5a26749aae9a1f5a1b6b0abd9e2f0d4c1218e6dc7de27e9d0da6f3c`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.9`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ca2167c0…` / `48081ff5…` / `2dd8df63…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启；刷新 DSH 或重新打开雕龙阁后即可使用重入缓存优化。
+
 ## v0.27.8：远端 composer 感知会话状态，操作入口对齐 DSH 原生
 
 - **问题**：会话已经空闲时，composer 右侧仍常驻「停止当前轮次」「清空待发送队列」两个长文字按钮；它们既没有反映当前轮次 / 队列状态，也让输入区显得拥挤。

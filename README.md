@@ -1,5 +1,15 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.3：远端模型配置更完整、更易用
+
+- **远端模型一览**：远端配置页的「远端模型」卡片显示模型服务 / 模型 / 凭据概览、每个服务的模型标签、接口地址与 API 类型；没有服务时给出明确的空态与同步入口。
+- **默认模型不再含糊**：显示远端 DSH 默认模型及其可用性；不可用时说明具体原因（未配置、凭据未配置、不在模型列表或不可路由）。可从远端已配置的模型中显式设为默认，写入远端 `agent-default-model` 并即时刷新。
+- **同步弹窗重做**：用本机模型服务选择卡片替代原生下拉，展示将同步的模型、接口地址、API 类型与远端覆盖 / 新增提示；可用开关选择是否同时发送本机凭据，关闭时仅同步模型配置；主按钮随选择显示「同步配置与凭据」或「仅同步模型配置」。
+- **目录解析修复**：支持 DSH `models/catalog` 的 `groups` 结构与 `routableProviders`，远端模型状态和默认模型校验与真实目录一致；发送前不再无条件放行不可用的 DSH 默认模型。
+- **边界不变**：远端模型与凭据仍不自动复制；密钥不显示、不回显；只同步所选服务，不复制其他模型服务或远端会话。
+
+自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
+
 ## v0.27.2：远端会话反馈与恢复
 
 - **远端消息与错误不再消失**：远端创作页在 follow 之外主动读取 `readSession` 历史，把用户消息与原生事件合并；`turn/end` 的错误会投影成会话提示，不再出现「有 session 但整页空白」。
@@ -75,7 +85,7 @@ v0.26.0 已通过 PR [#75](https://github.com/wujiaming88/dsh-creator-studio/pul
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**。v0.19.0 起采用 **Bot 直聊**：在创作页标题下的上下文条里选一个 Bot，直接和它说话；**一个对话固定一个 Bot**，聊天、任务书确认、执行与继续修改都在**同一条 DSH 原生会话**里完成。v0.20.0 起，选中 Bot 后上下文条会展示它的默认模型、推理等级和绑定的 Skill，并允许在首条消息前为本次会话覆盖模型 / 推理等级。v0.21.0 起精简内置 Skill：7 个旧方法 / 格式 Skill 不再内置，同时把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 把标题层级、上下文条、消息、任务条与输入区重排为安静的创作页；v0.23.0 再把常驻的任务与交付条移出主对话，改为顶栏「任务」入口打开右侧 Drawer——当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 上移动到标题下的上下文条，composer 只保留输入、附件、清空与发送。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个内置 Skill：新库 5 Bot / 6 Skill，旧 v5 库加载时也清理这两个 Skill 与所有关联 Bot 绑定。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.27.2** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
+适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.27.3** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
 ## v0.24.1：适配 DSH 0.4.0-rc.1
 
@@ -192,16 +202,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.2 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.1 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.3 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.2 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.2 的远端消息 / 错误提示与工作位置恢复已在真实 DSH Desktop 窗口验收（记录见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)）；已选 Bot 空态截图沿用 v0.27.1 的 [v0271-manifest.json](docs/screenshots/v0271-manifest.json)，v0.27.0 及更早证据保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.3 的远端模型配置已在官方 DSH Web 隔离 profile + 合成模型 / 凭据 + `devbox_sg` 隔离根真窗验收，5 张截图与逐图哈希见 [v0273-manifest.json](docs/screenshots/v0273-manifest.json) / [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.2 及更早证据保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.2 的远端会话反馈、工作位置恢复、已选 Bot 空态与统一工作位置 / 远端配置产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.2 完整指南：远端会话反馈、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.3 的远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.3 完整指南：远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.2 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.3 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

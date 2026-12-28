@@ -25,7 +25,8 @@ export interface RemoteApi {
   artifactText(url: string): Promise<string>;
   modelSources(): Promise<LocalModelSource[]>;
   modelConfig(): Promise<RemoteModelConfigView>;
-  syncModel(providerId: string): Promise<RemoteModelConfigView>;
+  syncModel(providerId: string, includeCredential?: boolean): Promise<RemoteModelConfigView>;
+  setDefaultModel(provider: string, model: string): Promise<RemoteModelConfigView>;
 }
 export class RemoteApiError extends Error {
   constructor(message: string, public code = 'REMOTE_ERROR', public status = 0) { super(message); }
@@ -69,7 +70,8 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
     artifactText: url => { if (!url.startsWith(REMOTE_LOCAL_API + '/artifact?')) throw new RemoteApiError('不能读取非远端交付地址'); return request(url.slice(REMOTE_LOCAL_API.length), undefined, true); },
     modelSources: () => request('/model-sources'),
     modelConfig: () => request('/model-config'),
-    syncModel: providerId => request('/model-sync', { providerId, confirmed: true }, false, 120000),
+    syncModel: (providerId, includeCredential = true) => request('/model-sync', { providerId, includeCredential, confirmed: true }, false, 120000),
+    setDefaultModel: (provider, model) => request('/model-default', { provider, model, confirmed: true }, false, 60000),
   };
 }
 export const defaultRemoteApi = createRemoteApi();

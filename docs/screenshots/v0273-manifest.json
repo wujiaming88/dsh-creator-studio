@@ -1,0 +1,60 @@
+{
+  "version": "0.27.3",
+  "date": "2026-12-28",
+  "stage": "candidate-v0.27.3-isolated-web",
+  "capturedWith": "Chrome 159 headless window (1512×1000 CSS viewport at 2x; CDP clip to Creator Studio shell 1232×1000 CSS → 2464×2000 PNG); official DSH Web 0.4.0-rc.1 via official CLI, isolated DSH_HOME/profile, synthetic local model services and synthetic credentials, isolated devbox_sg remote root verify-v0273 running candidate v0.27.3; no extensions, no user data",
+  "sourceScreenshot": {
+    "width": 3024,
+    "height": 2000
+  },
+  "crop": {
+    "x1": 560,
+    "y1": 0,
+    "x2": 3024,
+    "y2": 2000,
+    "width": 2464,
+    "height": 2000,
+    "excludes": "DSH external sidebar; keeps Creator Studio sidebar and main area"
+  },
+  "candidateTarballSha256": "dde923b288766975a7b091b1cf8cabcad865269bb8d888238428237d0dcb429e",
+  "clientBundleSha256": "a9822ec46fa2edc7dd66ef99defd44339904edc4f8d8654fb30bfa81d6b930d1",
+  "runtimeHostHash": "e940b16da28898dbe51762b03d915187a7802974f7076054d71c0c6d58bee95c",
+  "runtimeArchiveSha256": "4ae4a0ff1598c47d2c39347f3797fadd509cadf87d03a81449fe66e1ab927c6b",
+  "screenshots": [
+    {
+      "file": "v0273-remote-model-warning.png",
+      "width": 2464,
+      "height": 2000,
+      "sha256": "3caec57d97a65afa3a98dab8e15845f7d19e39ee954aa2c531dd4340094c0836",
+      "description": "Remote model card with two services (ark credentials configured; Ark Agent Plan credential missing), model chips, and unavailable DSH default model warning with reason and default-model selector."
+    },
+    {
+      "file": "v0273-sync-modal.png",
+      "width": 2464,
+      "height": 2000,
+      "sha256": "215b38cc6ca829a26cf94522a40ba5774cc3681486cb9ec16397e38bd59a4862",
+      "description": "Sync local model modal (wide): selectable local provider cards, update-existing-service badge and notice, model/endpoint/API preview, credential switch on, and primary action 同步配置与凭据."
+    },
+    {
+      "file": "v0273-sync-modal-no-credential.png",
+      "width": 2464,
+      "height": 2000,
+      "sha256": "a636cf866a2f928f7f4c55bf459e80dee74f82e14af630d535fd06c6ffd4ef60",
+      "description": "Sync modal with Ark Agent Plan selected and credential switch off: warning that no credential will be sent, primary action 仅同步模型配置."
+    },
+    {
+      "file": "v0273-default-confirm.png",
+      "width": 2464,
+      "height": 2000,
+      "sha256": "7f23597b1dce9d19bd062f9d5ead978455e6d79ac4b44b86ee8599ac4c301305",
+      "description": "Explicit default-model confirmation modal with primary 设为默认 action, explaining that existing conversations, Bot defaults and configured services are unchanged."
+    },
+    {
+      "file": "v0273-remote-model-ready.png",
+      "width": 2464,
+      "height": 2000,
+      "sha256": "7bb9b0aeb28c955602e5ac04750893a1dca8424c730527a0730e8dcad694319b",
+      "description": "Remote model card after setting ark/deepseek-v4-1-flash-261214 as default: default badge 可用, default provider/model chip marked 默认, and success notice; Ark Agent Plan remains credential-missing."
+    }
+  ]
+}

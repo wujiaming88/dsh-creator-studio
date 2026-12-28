@@ -111,4 +111,17 @@ describe('independent RemoteDshClient',()=>{
   it('fences late completion after disconnect and close, preserves safe stream errors',async()=>{const f=await fixture();await f.client.connect();const client=f.client as any;const epoch=f.client.generation;f.client.disconnect();expect(()=>client.assertEpoch(epoch)).toThrow('远端连接已断开');f.client.close();expect(()=>client.assertEpoch(epoch)).toThrow('远端客户端已关闭');await expect(client.request(new URL('http://localhost'))).rejects.toMatchObject({code:'CLOSED'});expect(()=>client.send({})).toThrow('远端连接已断开');const aborted=new AbortController();aborted.abort();await expect(client.deadline(new Promise(()=>{}),aborted.signal)).rejects.toMatchObject({code:'DISCONNECTED'});});
   it.each(['http://remote.example','https://user:password@example.com','https://example.com/?token=secret','https://example.com/#secret','ftp://example.com','https://example.com/path','not-a-url'])('rejects unsafe target %s',url=>{expect(()=>validateRemoteUrl(url)).toThrow(RemoteClientError);});
   it('accepts TLS or exact loopback only, validates budgets and safely describes failures',()=>{for(const url of ['https://example.com','http://localhost','http://127.0.0.1','http://[::1]'])expect(validateRemoteUrl(url)).toBeInstanceOf(URL);expect(()=>new RemoteDshClient({url:'http://localhost',token:async()=> 'secret',maxQueueBytes:0})).toThrow('远端传输超过限额');expect(new RemoteClientError('PRIVATE')).toHaveProperty('message','远端操作失败');});
+  it('reads model config, syncs credentials and sets default through authenticated runtime routes',async()=>{
+    const f=await fixture();await f.client.connect();
+    f.hook=(req,res,body)=>{const url=req.url!;if(url.endsWith('/model-config')&&req.method==='GET'){res.setHeader('content-type','application/json');res.end(JSON.stringify({available:true,providers:[]}));return true;}if(url.endsWith('/model-config')&&req.method==='POST'){res.setHeader('content-type','application/json');res.end(JSON.stringify({available:true,providers:[{id:body.providerId}]}));return true;}if(url.endsWith('/model-default')&&req.method==='POST'){res.setHeader('content-type','application/json');res.end(JSON.stringify({default:{provider:body.provider,model:body.model}}));return true;}return false;};
+    expect(await f.client.modelConfig()).toEqual({available:true,providers:[]});
+    expect(await f.client.modelSync({providerId:'ark',provider:{},credential:{ref:'K',value:'v'}})).toMatchObject({providers:[{id:'ark'}]});
+    expect(await f.client.modelDefault({provider:'ark',model:'m1'})).toMatchObject({default:{provider:'ark',model:'m1'}});
+    expect(f.calls.filter(c=>c.url.endsWith('/model-config')||c.url.endsWith('/model-default')).every(c=>c.cookie)).toBe(true);
+    f.hook=(req,res)=>{res.writeHead(400,{'content-type':'application/json'});res.end(JSON.stringify({error:{code:'MODEL_CONFIG_CONFLICT',message:'secret'}}));return true;};
+    await expect(f.client.modelSync({providerId:'ark'})).rejects.toMatchObject({code:'MODEL_CONFIG_CONFLICT'});
+    await expect(f.client.modelDefault({provider:'ark',model:'m1'})).rejects.toMatchObject({code:'MODEL_CONFIG_CONFLICT'});
+    f.hook=(req,res)=>{res.writeHead(500);res.end('secret');return true;};
+    await expect(f.client.modelSync({})).rejects.toMatchObject({code:'REMOTE_ERROR'});
+  });
 });

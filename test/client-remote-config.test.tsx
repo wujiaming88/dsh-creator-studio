@@ -21,7 +21,7 @@ const { RemoteConfigPage } = createRemoteConfigPage(React, createCore(React));
 const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'managed', sshAlias: 'devbox', sshHost: '10.0.0.2', sshUser: 'dev', sshPort: 2222 };
 const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'external', url: 'https://trusted.example' };
 const capabilities: RemoteCapabilities = {
-  protocol: 1, version: '0.27.2', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
+  protocol: 1, version: '0.27.3', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
   nodeVersion: '24.1.0', dshVersion: '0.4.0', bootId: 'boot-1', runtimeOnly: true, activeWork: false,
 };
 
@@ -125,15 +125,24 @@ function fixture(options: FixtureOptions = {}) {
     artifactText: vi.fn(async () => ''),
     modelSources: vi.fn(async () => structuredClone(modelSources)),
     modelConfig: vi.fn(async () => structuredClone(modelConfig)),
-    syncModel: vi.fn(async (providerId: string) => {
+    syncModel: vi.fn(async (providerId: string, includeCredential = true) => {
       const source = modelSources.find((item: any) => item.id === providerId);
       if (source) {
+        const previous = modelConfig.providers.find((item: any) => item.id === providerId);
         const providers = [...modelConfig.providers.filter((item: any) => item.id !== providerId), {
           id: source.id, displayName: source.displayName, api: source.api, baseURL: source.baseURL, models: source.models,
-          apiKeyEnv: source.apiKeyEnv, credentialConfigured: source.credentialConfigured, configured: true,
+          apiKeyEnv: source.apiKeyEnv,
+          credentialConfigured: includeCredential ? source.credentialConfigured : Boolean(previous?.credentialConfigured),
+          configured: true,
         }];
-        modelConfig = { available: true, providers, catalog: modelConfig.catalog, default: modelConfig.default };
+        modelConfig = { ...modelConfig, available: true, providers };
       }
+      return structuredClone(modelConfig);
+    }),
+    setDefaultModel: vi.fn(async (provider: string, model: string) => {
+      const providerEntry = modelConfig.providers.find((item: any) => item.id === provider);
+      if (!providerEntry || !providerEntry.models?.some((item: any) => item.id === model)) throw new Error('远端没有这个模型');
+      modelConfig = { ...modelConfig, default: { provider, model }, defaultAvailable: true, defaultMessage: undefined, catalog: { ...modelConfig.catalog, default: { provider, model } } };
       return structuredClone(modelConfig);
     }),
   };
@@ -786,32 +795,111 @@ describe('remote config page · remote Bot copies', () => {
     expect((screen.getByRole('button', { name: '从本机模板部署' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('shows remote model providers and syncs a local provider through an explicit modal', async () => {
+  it('shows remote model providers, default availability and syncs a local provider through an explicit modal', async () => {
     const modelConfig = {
       available: true,
-      providers: [{ id: 'ark', displayName: 'ark', models: [{ id: 'm' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: false, configured: true }],
-      catalog: { available: true, providers: [], default: { provider: 'deepseek-official', model: 'deepseek-flash' }, failures: [] },
+      providers: [{ id: 'ark', displayName: 'ark', api: 'openai-responses', baseURL: 'https://ark.example/api/v3', models: [{ id: 'm', name: '模型一' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: false, configured: true }],
+      catalog: { available: true, providers: [{ id: 'ark', name: 'ark', models: [{ id: 'm', name: '模型一' }] }], routableProviders: ['ark'], default: { provider: 'deepseek-official', model: 'deepseek-flash' }, failures: [] },
       default: { provider: 'deepseek-official', model: 'deepseek-flash' },
+      defaultAvailable: false,
+      defaultMessage: '默认模型服务「deepseek-official」尚未配置。',
     };
     const f = fixture({
       view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA), modelConfig,
-      modelSources: [{ id: 'ark', displayName: 'ark', models: [{ id: 'm' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true }],
+      modelSources: [{ id: 'ark', displayName: 'ark', api: 'openai-responses', baseURL: 'https://ark.example/api/v3', models: [{ id: 'm', name: '模型一' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true }],
     });
     renderPage(f);
     expect(await screen.findByText('远端模型')).toBeTruthy();
     expect(await screen.findByText('ark')).toBeTruthy();
     expect(screen.getByText('凭据未配置')).toBeTruthy();
+    expect(screen.getByLabelText('远端模型概览').textContent).toContain('模型服务 1');
+    expect(screen.getByLabelText('远端模型概览').textContent).toContain('模型 1');
+    expect(screen.getByLabelText('远端模型概览').textContent).toContain('凭据就绪 0/1');
+    expect(screen.getByLabelText('ark 的模型').textContent).toContain('模型一');
+    expect(screen.getByText(/默认模型服务「deepseek-official」尚未配置/)).toBeTruthy();
+    expect(screen.queryByLabelText('设置默认模型')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '同步本机模型…' }));
     const dialog = await screen.findByRole('dialog', { name: '同步本机模型到远端' });
-    expect(await within(dialog).findByRole('option', { name: /ark · 1 个模型/ })).toBeTruthy();
-    expect(within(dialog).getByText(/将把本机模型服务「ark」的配置与凭据同步到远端 DSH/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: '同步到远端' }));
-    await waitFor(() => expect(f.api.syncModel).toHaveBeenCalledWith('ark'));
+    const sourceButton = await within(dialog).findByRole('button', { name: '选择本机模型服务：ark' });
+    expect(sourceButton.getAttribute('aria-pressed')).toBe('true');
+    expect(within(dialog).getByText('将同步到远端')).toBeTruthy();
+    expect(within(dialog).getByText('更新已有模型服务')).toBeTruthy();
+    expect(within(dialog).getByText(/远端已有同名模型服务/)).toBeTruthy();
+    expect(within(dialog).getByText('https://ark.example/api/v3')).toBeTruthy();
+    expect(within(dialog).getByRole('switch', { name: '同时同步本机凭据' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(within(dialog).getByRole('button', { name: '同步配置与凭据' }));
+    await waitFor(() => expect(f.api.syncModel).toHaveBeenCalledWith('ark', true));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByText('模型配置已同步到远端。')).toBeTruthy();
+    expect(await screen.findByText('已将「ark」同步到远端。')).toBeTruthy();
     expect(await screen.findByText('凭据已配置')).toBeTruthy();
+    expect(screen.getByLabelText('设置默认模型')).toBeTruthy();
   });
 
+  it('lets the user sync model config without sending the local credential', async () => {
+    const f = fixture({
+      view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA),
+      modelConfig: {
+        available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null,
+      },
+      modelSources: [{ id: 'ark', displayName: 'ark', models: [{ id: 'm1' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true }],
+    });
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('button', { name: '同步本机模型…' }));
+    const dialog = await screen.findByRole('dialog', { name: '同步本机模型到远端' });
+    expect(within(dialog).getByText('新增模型服务')).toBeTruthy();
+    const credentialSwitch = await within(dialog).findByRole('switch', { name: '同时同步本机凭据' });
+    fireEvent.click(credentialSwitch);
+    expect(credentialSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(within(dialog).getByText(/本次不会发送凭据/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '仅同步模型配置' }));
+    await waitFor(() => expect(f.api.syncModel).toHaveBeenCalledWith('ark', false));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('sets the remote default model through an explicit confirmation', async () => {
+    const modelConfig = {
+      available: true,
+      providers: [{ id: 'ark', displayName: 'ark', models: [{ id: 'm1', name: '模型一' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true, configured: true }],
+      catalog: { available: true, providers: [{ id: 'ark', name: 'ark', models: [{ id: 'm1', name: '模型一' }] }], routableProviders: ['ark'], default: { provider: 'deepseek-official', model: 'deepseek-flash' }, failures: [] },
+      default: { provider: 'deepseek-official', model: 'deepseek-flash' },
+      defaultAvailable: false, defaultMessage: '默认模型服务「deepseek-official」尚未配置。',
+    };
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA), modelConfig });
+    renderPage(f);
+    const select = await screen.findByLabelText('设置默认模型') as HTMLSelectElement;
+    const option = within(select).getByRole('option', { name: /模型一/ }) as HTMLOptionElement;
+    fireEvent.change(select, { target: { value: option.value } });
+    const confirm = await screen.findByRole('dialog', { name: '将默认模型设为「ark / 模型一」？' });
+    fireEvent.click(within(confirm).getByRole('button', { name: '设为默认' }));
+    await waitFor(() => expect(f.api.setDefaultModel).toHaveBeenCalledWith('ark', 'm1'));
+    expect(await screen.findByText('已将默认模型设为 ark / m1。')).toBeTruthy();
+    expect(screen.queryByText(/默认模型服务「deepseek-official」尚未配置/)).toBeNull();
+  });
+
+  it('disables default-model options from services without credentials', async () => {
+    const modelConfig = {
+      available: true,
+      providers: [
+        { id: 'ark', displayName: 'ark', models: [{ id: 'm1', name: '模型一' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true, configured: true },
+        { id: 'plain', displayName: 'Plain', models: [{ id: 'p1', name: '模型P' }], apiKeyEnv: 'PLAIN_API_KEY', credentialConfigured: false, configured: true },
+      ],
+      catalog: { available: true, providers: [{ id: 'ark', name: 'ark', models: [{ id: 'm1' }] }, { id: 'plain', name: 'Plain', models: [{ id: 'p1' }] }], routableProviders: ['ark', 'plain'], default: { provider: 'ark', model: 'm1' }, failures: [] },
+      default: { provider: 'ark', model: 'm1' }, defaultAvailable: true,
+    };
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA), modelConfig });
+    const first = renderPage(f);
+    const select = await screen.findByLabelText('设置默认模型') as HTMLSelectElement;
+    const plainOption = within(select).getByRole('option', { name: /模型P/ }) as HTMLOptionElement;
+    expect(plainOption.disabled).toBe(true);
+    expect(plainOption.textContent).toContain('凭据未配置');
+    const arkOption = within(select).getByRole('option', { name: /模型一/ }) as HTMLOptionElement;
+    expect(arkOption.disabled).toBe(false);
+    first.rendered.unmount();
+    const onlyPlain = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA), modelConfig: { ...modelConfig, providers: [modelConfig.providers[1]], default: { provider: 'plain', model: 'p1' }, defaultAvailable: false, defaultMessage: '默认模型服务「Plain」的凭据尚未配置。' } });
+    renderPage(onlyPlain);
+    expect(await screen.findByText(/默认模型服务「Plain」的凭据尚未配置/)).toBeTruthy();
+    expect(screen.queryByLabelText('设置默认模型')).toBeNull();
+  });
   it('retries model config reads and explains when no local model service can be synced', async () => {
     const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
     (f.api.modelConfig as any).mockRejectedValueOnce(new Error('远端模型目录失败'));
@@ -819,7 +907,7 @@ describe('remote config page · remote Bot copies', () => {
     expect(await screen.findByText('远端模型目录失败')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '重试读取模型' }));
     await waitFor(() => expect((f.api.modelConfig as any).mock.calls.length).toBeGreaterThanOrEqual(2));
-    expect(await screen.findByText('远端还没有配置模型服务。')).toBeTruthy();
+    expect(await screen.findByText('远端还没有模型服务')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '同步本机模型…' }));
     const dialog = await screen.findByRole('dialog', { name: '同步本机模型到远端' });
     expect(await within(dialog).findByText('本机没有可同步的模型服务')).toBeTruthy();
@@ -837,7 +925,7 @@ describe('remote config page · remote Bot copies', () => {
     fireEvent.click(await screen.findByRole('button', { name: '同步本机模型…' }));
     const dialog = await screen.findByRole('dialog', { name: '同步本机模型到远端' });
     expect(await within(dialog).findByText(/没有可用凭据；只会同步模型配置/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: '同步到远端' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '仅同步模型配置' }));
     expect(await within(dialog).findByText('同步被拒绝')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: '同步本机模型到远端' })).toBeTruthy();
   });
@@ -847,5 +935,61 @@ describe('remote config page · remote Bot copies', () => {
     renderPage(f);
     expect(await screen.findByText('连接远端后可查看和同步模型配置；无需登录远端。')).toBeTruthy();
     expect((screen.getByRole('button', { name: '刷新模型' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('assesses default model availability for older remote runtimes', async () => {
+    const ready = { view: { host: hostA, phase: 'ready' as const, capabilities }, hosts: savedHosts(hostA) };
+    const base = { available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null };
+    const cases = [
+      { config: base, expected: /远端 DSH 没有设置默认模型/ },
+      { config: { ...base, default: { provider: 'ark', model: 'm1' }, catalog: { available: false, providers: [], default: null, failures: [] } }, expected: /无法确认默认模型状态/ },
+      { config: { ...base, default: { provider: 'ark', model: 'm1' }, catalog: { available: true, providers: [{ id: 'ark', models: [{ id: 'm1' }] }], routableProviders: ['other'], default: { provider: 'ark', model: 'm1' }, failures: [] } }, expected: /不在远端可路由的模型服务中/ },
+      { config: { ...base, default: { provider: 'ark', model: 'm1' }, catalog: { available: true, providers: [], default: { provider: 'ark', model: 'm1' }, failures: [] } }, expected: /尚未配置/ },
+      { config: { ...base, providers: [{ id: 'ark', displayName: 'ark', apiKeyEnv: 'ARK_API_KEY', credentialConfigured: false, models: [{ id: 'm1' }], configured: true }], default: { provider: 'ark', model: 'm1' }, catalog: { available: true, providers: [{ id: 'ark', models: [{ id: 'm1' }] }], default: { provider: 'ark', model: 'm1' }, failures: [] } }, expected: /凭据尚未配置/ },
+      { config: { ...base, providers: [{ id: 'ark', displayName: 'ark', apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true, models: [{ id: 'm1' }], configured: true }], default: { provider: 'ark', model: 'missing' }, catalog: { available: true, providers: [{ id: 'ark', models: [{ id: 'm1' }] }], default: { provider: 'ark', model: 'missing' }, failures: [] } }, expected: /不在模型服务/ },
+      { config: { ...base, providers: [{ id: 'ollama', displayName: 'ollama', credentialConfigured: false, models: [{ id: 'm1' }], configured: true }], default: { provider: 'ollama', model: 'm1' }, catalog: { available: true, providers: [{ id: 'ollama', models: [{ id: 'm1' }] }], routableProviders: ['ollama'], default: { provider: 'ollama', model: 'm1' }, failures: [] } }, expected: '未引用凭据', badge: '可用' },
+      { config: { ...base, default: { provider: 'deepseek-official', model: 'deepseek-flash' }, catalog: { available: true, providers: [{ id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-flash' }] }], routableProviders: ['deepseek-official'], default: { provider: 'deepseek-official', model: 'deepseek-flash' }, failures: [] } }, expected: '可用' },
+    ];
+    for (const item of cases) {
+      const f = fixture({ ...ready, modelConfig: item.config });
+      const { rendered } = renderPage(f);
+      if (item.expected) expect(await screen.findByText(item.expected)).toBeTruthy();
+      if (item.badge) expect(await screen.findByText(item.badge)).toBeTruthy();
+      rendered.unmount();
+    }
+  });
+
+  it('shows catalog failures and hides sync when remote model configuration is unavailable', async () => {
+    const f = fixture({
+      view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA),
+      modelConfig: { available: false, providers: [], catalog: { available: false, providers: [], default: null, failures: [{ id: 'bad', name: '坏服务', message: '失败' }] }, default: null, message: '远端 DSH 没有提供模型配置服务。' },
+    });
+    renderPage(f);
+    expect(await screen.findByText('远端 DSH 没有提供模型配置服务。')).toBeTruthy();
+    expect(screen.getByText(/部分模型服务读取失败：坏服务/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '同步本机模型…' })).toBeNull();
+  });
+
+  it('retries local model sources and lets the user switch to a service without credentials', async () => {
+    const f = fixture({
+      view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA),
+      modelSources: [
+        { id: 'ark', displayName: 'ark', models: [{ id: 'm1' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true },
+        { id: 'plain', displayName: 'plain', models: [{ id: 'p1' }], credentialConfigured: false },
+      ],
+    });
+    (f.api.modelSources as any).mockRejectedValueOnce(new Error('本机模型读取失败'));
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('button', { name: '同步本机模型…' }));
+    const dialog = await screen.findByRole('dialog', { name: '同步本机模型到远端' });
+    expect(await within(dialog).findByText('本机模型读取失败')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '重试读取本机模型' }));
+    expect(await within(dialog).findByRole('button', { name: '选择本机模型服务：ark' })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '选择本机模型服务：plain' }));
+    expect(await within(dialog).findByText(/本机模型服务「plain」没有可用凭据/)).toBeTruthy();
+    expect(within(dialog).queryByRole('switch')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: '仅同步模型配置' }));
+    await waitFor(() => expect(f.api.syncModel).toHaveBeenCalledWith('plain', false));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

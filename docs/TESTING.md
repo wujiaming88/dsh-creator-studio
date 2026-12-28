@@ -1,4 +1,16 @@
-# 测试与验证（v0.27.2 · 远端会话反馈与恢复）
+# 测试与验证（v0.27.3 · 远端模型配置完善）
+
+## v0.27.3 远端模型配置完善（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1076 tests** 全部通过；statements **96.65%** / branches **90.71%** / functions **97.92%** / lines **98.68%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **实现范围**：`host/remote/model-config.ts` 支持 DSH `models/catalog` 的 `groups` 与 `routableProviders`，计算 `defaultAvailable/defaultMessage`，新增 `applyRemoteDefaultModel`（写入 `agent-default-model`，CAS 重试、清空旧 reasoningEffort、兼容 `replace/mutate/update`），`readLocalModelProvider` 支持 `includeCredential:false`。远端运行时新增 owner-only `/model-default`，本地控制新增 `/model-default` 与 `/model-sync` 的 `includeCredential` 开关；`assertModelAvailable` 不再无条件放行不可用的 DSH 默认模型。`client/remote/config-page.tsx` 重做「远端模型」卡片与同步弹窗，新增 `.cs-remoteModel*` 布局类；远端运行时版本提升到 `0.27.3`。未改本地数据模型、25 个动作、7 个工具或 SQLite schema。
+- **新增 / 更新测试**：`remote-model-config` 扩展至 19 项，覆盖 `groups` 目录、`routableProviders`、默认模型可用性的各种不可用原因、默认模型设置的 CAS 重试与 `replace/mutate/update` 回退、无凭据 / 未配置 / 非法输入错误、`includeCredential:false` 不解析凭据等；`client-remote-config` 扩展至 44 项，覆盖新卡片概览、模型标签、默认模型警告与设置确认、同步弹窗卡片 / 预览 / 凭据开关 / 无凭据服务禁用默认选项 / 旧运行时回退 / 目录失败与来源重试；`remote-runtime` 新增目录 groups 默认模型拒绝与 `setDefaultModel`；`remote-control` / `remote-runtime-server` 覆盖 `/model-default`、确认与参数校验；`remote-client` 覆盖模型配置 GET、同步 / 默认模型 POST 与错误码映射。
+- **真实 DSH Web 验收（候选 0.27.3）**：官方 DSH Web 0.4.0-rc.1，隔离 `DSH_HOME` / profile，Chrome 159 无头窗口（1512×1000 CSS 视口 2x，仅截取雕龙阁区域 2464×2000）；本机合成 `ark`（4 模型）与 `Ark Agent Plan`（2 模型）及合成凭据；远端为 `devbox_sg` 隔离根 `verify-v0273`（候选运行时 `0.27.3`，hostHash `e940b16d…`，部署身份 `0e463461-c3c3-4518-b823-ae117b6bd073`）。在真实页面验证：两服务卡片与 1/2 凭据概览；默认模型 `deepseek-official/deepseek-flash` 不可用提示与原因；同步弹窗选择 `ark` 并实际写入远端（`models/catalog` 出现 `ark` 与 4 个模型、合成凭据可读）；关闭凭据开关后同步 `Ark Agent Plan`，远端凭据未配置且卡片 / 默认模型选项正确标注；通过确认弹窗把默认模型设为 `ark / deepseek-v4-1-flash-261214`，远端 `agent-default-model` 与 `models/catalog.default` 均更新，卡片显示「可用」与默认徽标。截图与逐图哈希见 [v0273-manifest.json](screenshots/v0273-manifest.json) 与 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)。
+- **候选 tarball**：`.releases/_tmp/wujiaming88-dsh-creator-studio-0.27.3.tgz`，SHA-256 `dde923b288766975a7b091b1cf8cabcad865269bb8d888238428237d0dcb429e`；候选 `dist/client.js` SHA-256 `a9822ec46fa2edc7dd66ef99defd44339904edc4f8d8654fb30bfa81d6b930d1`，`dist/index.js` / runtime hostHash `e940b16da28898dbe51762b03d915187a7802974f7076054d71c0c6d58bee95c`，runtime archiveHash `4ae4a0ff1598c47d2c39347f3797fadd509cadf87d03a81449fe66e1ab927c6b`。
+- **边界与未验证项**：未发送付费模型消息；未在窄屏 / 深色 / 读屏流程手测；用户真实远端 `remote-primary` 未升级到 `0.27.3`，本轮仅在隔离远端根验证候选运行时；正式发布、官方包安装与用户远端升级见下。
+- **清理**：验收后停止隔离 DSH Web、关闭本次无头 Chrome、清理隔离远端根 `verify-v0273` 与临时脚本；用户本地库、真实远端与真实凭据未参与。
+
+以下 v0.27.2 及更早记录保留当时事实与哈希，不作为 v0.27.3 的自动化结果。
 
 ## v0.27.2 远端会话反馈与恢复（2026-12-28）
 

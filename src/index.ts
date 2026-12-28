@@ -211,7 +211,7 @@ export function apply(ctx: any, rawConfig: unknown = {}): unknown {
     const remote = new LocalRemoteController({ stateDir, runtimeArchive: fileURLToPath(new URL('./remote-runtime.tgz', import.meta.url)),
       loadLocalData: () => engine.snapshot(), credentials: remoteCtx.get?.('credentials'),
       loadLocalModels: () => listLocalModelSources({ settings: get('settings'), credentials: get('credentials'), llm }),
-      readLocalModel: providerId => readLocalModelProvider({ settings: get('settings'), credentials: get('credentials'), llm }, providerId) });
+      readLocalModel: (providerId, options) => readLocalModelProvider({ settings: get('settings'), credentials: get('credentials'), llm }, providerId, options) });
     remoteCtx.effect(() => () => remote.close());
     remoteCtx.effect(() => remoteCtx.webServer.register(createRemoteControlRoute(remote, connection)));
   };

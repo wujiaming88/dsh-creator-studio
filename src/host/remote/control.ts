@@ -12,9 +12,9 @@ import { RemoteServiceManager } from './service-manager';
 import type { LoopbackTunnel } from './ssh';
 import { discoverSshHosts } from './ssh-config';
 export interface RemoteCredentials { resolve(ref:string):Promise<{value:string}|null|undefined>; set(ref:string,value:string):unknown; unset(ref:string):unknown; }
-type Client = Pick<RemoteDshClient,'connect'|'snapshot'|'action'|'operation'|'deploy'|'artifact'|'rpc'|'follow'|'events'|'answer'|'close'|'disconnect'|'generation'|'freshCapabilities'|'modelConfig'|'modelSync'>;
+type Client = Pick<RemoteDshClient,'connect'|'snapshot'|'action'|'operation'|'deploy'|'artifact'|'rpc'|'follow'|'events'|'answer'|'close'|'disconnect'|'generation'|'freshCapabilities'|'modelConfig'|'modelSync'|'modelDefault'>;
 type Manager = Pick<RemoteServiceManager,'serviceInfo'|'openLoopbackTunnel'|'prepare'|'start'|'upgrade'|'closeLocal'>;
-export interface LocalRemoteControllerOptions { stateDir:string; runtimeArchive:string; loadLocalData:()=>Promise<StudioData>; credentials?:RemoteCredentials; loadLocalModels?:()=>Promise<LocalModelSource[]>; readLocalModel?:(providerId:string)=>Promise<{provider:Record<string,unknown>;credential?:{ref:string;value:string}}|null>; createClient?:(options:RemoteDshClientOptions)=>Client; createServiceManager?:(options:ConstructorParameters<typeof RemoteServiceManager>[0])=>Manager; }
+export interface LocalRemoteControllerOptions { stateDir:string; runtimeArchive:string; loadLocalData:()=>Promise<StudioData>; credentials?:RemoteCredentials; loadLocalModels?:()=>Promise<LocalModelSource[]>; readLocalModel?:(providerId:string,options?:{includeCredential?:boolean})=>Promise<{provider:Record<string,unknown>;credential?:{ref:string;value:string}}|null>; createClient?:(options:RemoteDshClientOptions)=>Client; createServiceManager?:(options:ConstructorParameters<typeof RemoteServiceManager>[0])=>Manager; }
 interface OperationMeta { hash:string; hostId:string; resource:string; status:string; }
 interface Decision { hash:string; status:'submitted'|'settled'|'unknown'; }
 function canonical(value:unknown):unknown {
@@ -25,6 +25,7 @@ function canonical(value:unknown):unknown {
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
 const fail=(code:string):never=>{throw new RemoteClientError(code);};
 const id=(value:unknown):string=>typeof value==='string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(value)?value:fail('VALIDATION_ERROR');
+const modelId=(value:unknown):string=>typeof value==='string' && /^[A-Za-z0-9_.:@/-]{1,160}$/.test(value)?value:fail('VALIDATION_ERROR');
 interface NativeQuestion {id:string;question:string;options?:Array<{label:string}>;multiSelect?:boolean;intent?:{kind?:string};}
 function nativeQuestions(interaction:RemoteInteraction):NativeQuestion[]|null {
   if(interaction.event!=='user-questions/request')return null;
@@ -244,7 +245,8 @@ export class LocalRemoteController {
   async snapshot(conversationId?:string){await this.init();const epoch=this.generation;const snapshot=await this.require().snapshot(conversationId===undefined?undefined:id(conversationId));this.accept(snapshot,epoch);return structuredClone(snapshot);}
   async modelSources():Promise<LocalModelSource[]>{await this.init();if(!this.options.loadLocalModels)fail('MODEL_SYNC_UNAVAILABLE');return this.options.loadLocalModels!();}
   async modelConfig():Promise<RemoteModelConfigView>{await this.init();const epoch=this.generation;const value=await this.require(true).modelConfig() as RemoteModelConfigView;this.check(epoch);return value;}
-  async syncModel(providerIdValue:string):Promise<RemoteModelConfigView>{await this.init();const providerId=id(providerIdValue);if(!this.options.readLocalModel)fail('LOCAL_MODEL_SOURCE_UNAVAILABLE');const local=await this.options.readLocalModel!(providerId);if(!local)throw Object.assign(new Error('本机没有可同步的模型配置。'),{code:'LOCAL_MODEL_SOURCE_UNAVAILABLE'});const epoch=this.generation;const value=await this.require(true).modelSync({providerId,provider:local.provider,...(local.credential?{credential:local.credential}:{})}) as RemoteModelConfigView;this.check(epoch);return value;}
+  async syncModel(providerIdValue:string,includeCredential=true):Promise<RemoteModelConfigView>{await this.init();const providerId=id(providerIdValue);if(!this.options.readLocalModel)fail('LOCAL_MODEL_SOURCE_UNAVAILABLE');const local=await this.options.readLocalModel!(providerId,{includeCredential});if(!local)throw Object.assign(new Error('本机没有可同步的模型配置。'),{code:'LOCAL_MODEL_SOURCE_UNAVAILABLE'});const epoch=this.generation;const value=await this.require(true).modelSync({providerId,provider:local.provider,...(includeCredential&&local.credential?{credential:local.credential}:{})}) as RemoteModelConfigView;this.check(epoch);return value;}
+  async setDefaultModel(providerValue:string,modelValue:string):Promise<RemoteModelConfigView>{await this.init();const provider=id(providerValue),model=modelId(modelValue);const epoch=this.generation;const value=await this.require(true).modelDefault({provider,model}) as RemoteModelConfigView;this.check(epoch);return value;}
   async action(input:RemoteCommand){
     await this.init();
     const parsed=remoteCommandSchema.safeParse(input);if(!parsed.success)fail('VALIDATION_ERROR');
@@ -317,7 +319,7 @@ async function sse(req:IncomingMessage,res:ServerResponse,source:(signal:AbortSi
 export function createRemoteControlRoute(controller:LocalRemoteController,connection:RemoteControlConnection){return {kind:'prefix' as const,path:REMOTE_LOCAL_API,auth:'required' as const,handler:async(req:IncomingMessage,res:ServerResponse)=>{
   try{const admission=await connection.admit(req);if(!('peer' in admission)||admission.peer.principal.kind!=='owner'){json(res,403,{error:{code:'OWNER_REQUIRED',message:'只有已授权的用户才能访问远端创作。'}});return;}
   const url=new URL(req.url??'/','http://localhost');const path=url.pathname.startsWith(REMOTE_LOCAL_API)?url.pathname.slice(REMOTE_LOCAL_API.length):url.pathname;
-  const methods:Record<string,string>={'/status':'GET','/host':'POST','/hosts':'GET','/ssh-config':'GET','/host/activate':'POST','/host/remove':'POST','/connect':'POST','/disconnect':'POST','/prepare':'POST','/start':'POST','/upgrade':'POST','/deploy/sources':'GET','/deploy':'POST','/snapshot':'GET','/action':'POST','/operation':'GET','/session/state':'GET','/session/read':'GET','/session/follow':'GET','/events':'GET','/answer':'POST','/artifact':'GET','/model-sources':'GET','/model-config':'GET','/model-sync':'POST'};
+  const methods:Record<string,string>={'/status':'GET','/host':'POST','/hosts':'GET','/ssh-config':'GET','/host/activate':'POST','/host/remove':'POST','/connect':'POST','/disconnect':'POST','/prepare':'POST','/start':'POST','/upgrade':'POST','/deploy/sources':'GET','/deploy':'POST','/snapshot':'GET','/action':'POST','/operation':'GET','/session/state':'GET','/session/read':'GET','/session/follow':'GET','/events':'GET','/answer':'POST','/artifact':'GET','/model-sources':'GET','/model-config':'GET','/model-sync':'POST','/model-default':'POST'};
   if(!methods[path]){json(res,404,{error:{code:'NOT_FOUND',message:'找不到远端接口。'}});return;}if(req.method!==methods[path]){res.setHeader('Allow',methods[path]);json(res,405,{error:{code:'METHOD_NOT_ALLOWED',message:'接口不支持当前请求方法。'}});return;}
   const b=req.method==='POST'?await body(req):{};const q=url.searchParams;let result:unknown;switch(path){
   case '/status':result=await controller.status();break;
@@ -339,7 +341,8 @@ export function createRemoteControlRoute(controller:LocalRemoteController,connec
   case '/session/state':result=await controller.sessionState(id(q.get('sessionId')));break;
   case '/model-sources':result=await controller.modelSources();break;
   case '/model-config':result=await controller.modelConfig();break;
-  case '/model-sync':if(b.confirmed!==true)fail('CONFIRMATION_REQUIRED');result=await controller.syncModel(id(b.providerId));break;
+  case '/model-sync':if(b.confirmed!==true)fail('CONFIRMATION_REQUIRED');if(b.includeCredential!==undefined&&typeof b.includeCredential!=='boolean')fail('VALIDATION_ERROR');result=await controller.syncModel(id(b.providerId),b.includeCredential!==false);break;
+  case '/model-default':if(b.confirmed!==true)fail('CONFIRMATION_REQUIRED');result=await controller.setDefaultModel(id(b.provider),modelId(b.model));break;
   case '/session/read':result=await controller.readSession(id(q.get('sessionId')),q.has('beforeSeq')?Number(q.get('beforeSeq')):undefined,q.has('maxMessages')?Number(q.get('maxMessages')):undefined);break;
   case '/session/follow':await sse(req,res,signal=>controller.follow(id(q.get('sessionId')),signal));return;
   case '/events':await sse(req,res,signal=>controller.events(signal));return;

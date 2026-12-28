@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.2）
+# 远端工作位置与配置（v0.27.3）
 
 ## 一个外壳、一个工作位置
 
@@ -45,6 +45,7 @@
 - 点击「同步本机模型…」后，本地 Host 读取本机 DSH `llm-pi-ai` 设置中的所选提供方（仅同步允许的路由字段：`apiKeyEnv` / `displayName` / `api` / `baseURL` / `models` / `modelOverrides` / `compat` 等；不复制 `headers` 或 `apiKey` 字段），并通过本机 `credentials.resolve` 读取凭据；经已认证的远端隧道写入远端 `llm-pi-ai` settings 与 `credentials.set`。同步必须由用户在弹窗中显式点击，不自动复制，不返回或回显密钥。
 - 远端运行时新增 owner-only `/creator-studio/runtime/model-config`（GET 读取，POST 写入）。写入 settings 时带 revision 并在冲突时重试；settings 写入失败会回滚本次新写入的凭据。
 - 同步后远端模型目录刷新，`conversation.chat` / `creation.execute` 的发送前校验会放行已配置的模型；未配置的模型仍以 `MODEL_PROVIDER_UNAVAILABLE` 拒绝。
+- **v0.27.3 补充**：目录解析兼容 DSH 的 `groups` 结构与 `routableProviders`；模型配置视图增加 `defaultAvailable/defaultMessage`，说明默认模型是否可用。远端运行时新增 owner-only `/creator-studio/runtime/model-default`（POST，写入 `agent-default-model`，CAS 冲突重试；默认清除旧 reasoningEffort），本地控制路由新增 `/model-default`；`/model-sync` 支持 `includeCredential:false`，关闭时本地不解析凭据、不迁移 inline apiKey、也不发送凭据。发送前校验不再无条件放行 DSH 默认模型，只有目录中可路由或远端设置中已配置的模型才放行。
 
 ## 更新保证
 

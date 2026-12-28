@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CreationArtifact, RoleProfile, Skill, StudioData } from './types';
 
 export const REMOTE_PROTOCOL_VERSION = 1;
-export const REMOTE_RUNTIME_VERSION = '0.27.2';
+export const REMOTE_RUNTIME_VERSION = '0.27.3';
 export const REMOTE_LOCAL_API = '/creator-studio/api/remote';
 export const REMOTE_RUNTIME_API = '/creator-studio/runtime';
 
@@ -96,6 +96,8 @@ export interface RemoteModelProviderView {
 export interface RemoteModelCatalogView {
   available: boolean;
   providers: Array<{ id: string; name?: string; models: RemoteModelOption[] }>;
+  /** Provider ids the remote DSH can currently route; absent on older runtimes. */
+  routableProviders?: string[];
   default: { provider: string; model: string } | null;
   failures?: Array<{ id: string; name?: string; message: string }>;
 }
@@ -104,6 +106,9 @@ export interface RemoteModelConfigView {
   providers: RemoteModelProviderView[];
   catalog: RemoteModelCatalogView;
   default: { provider: string; model: string } | null;
+  /** Whether the remote DSH default model can actually be used. Absent on older runtimes. */
+  defaultAvailable?: boolean;
+  defaultMessage?: string;
   message?: string;
 }
 export interface LocalModelSource {

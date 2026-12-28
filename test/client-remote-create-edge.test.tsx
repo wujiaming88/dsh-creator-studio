@@ -373,6 +373,18 @@ describe('remote creation adapter edge coverage', () => {
     await waitFor(() => expect(f.api.follow).toHaveBeenCalledTimes(2));
   });
 
+  it('loads first paint from a small page and keeps older pages bounded', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].sessionId = 's';
+    renderPage(f);
+    await screen.findByLabelText('给 Bot 发消息');
+    await waitFor(() => expect(f.api.readSession).toHaveBeenCalledWith('s', undefined, 5));
+    f.frame({ type: 'snapshot', records: [{ type: 'event', event: { type: 'assistant/message', seq: 1, data: { message: { content: [{ type: 'text', text: '最新消息' }] } } } }], hasMore: true, cursor: 1 });
+    expect(await screen.findByText('最新消息')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '加载更早消息' }));
+    await waitFor(() => expect(f.api.readSession).toHaveBeenCalledWith('s', 1, 15));
+  });
+
   it('does not show the empty-session notice before initial history has loaded', async () => {
     const f = fixture();
     f.snapshot.data.conversations[0].sessionId = 's';
@@ -392,9 +404,11 @@ describe('remote creation adapter edge coverage', () => {
     await waitFor(() => expect(f.api.follow).toHaveBeenCalled());
     f.frame({ type: 'snapshot', records: [{ type: 'event', event: { type: 'assistant/message', seq: 1, data: { message: { content: [{ type: 'text', text: '切换页面后仍可见' }] } } } }] });
     expect(await screen.findByText('切换页面后仍可见')).toBeTruthy();
+    const historyReads = (f.api.readSession as any).mock.calls.length;
     first.rendered.unmount();
     renderPage(f);
     expect(await screen.findByText('切换页面后仍可见')).toBeTruthy();
+    expect((f.api.readSession as any).mock.calls.length).toBe(historyReads);
     expect(screen.queryByText('这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。')).toBeNull();
   });
 

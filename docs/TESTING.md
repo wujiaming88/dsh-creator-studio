@@ -1,4 +1,17 @@
-# 测试与验证（v0.27.11 · 远端切换页面不误报空会话）
+# 测试与验证（v0.27.12 · 远端会话首屏加载优化）
+
+## v0.27.12 远端会话首屏加载优化（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1163 tests** 全部通过；statements **96.16%** / branches **90.32%** / functions **97.54%** / lines **98.58%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-remote-create-edge.test.tsx`：首屏 `readSession` 只请求 5 条消息；「加载更早消息」请求 15 条并携带 `beforeSeq`；缓存窗口重挂载不再调用 `readSession`，保留已加载消息且不闪空会话提示。
+  - `client-remote.test.tsx`：带 `hasMore` 的 follow 窗口快照按 seq 合并，保留已加载的更早历史与既有 `hasMore`；完整快照仍替换旧窗口。
+  - `remote-control.test.ts`：只读 `sessionState` / `readSession` / `follow` 复用最近确认的 runtime 快照，不再触发远端 `/snapshot`；未知会话回退远端快照并拒绝；远端删除 / 终止在 `snapshot()` 刷新后拒绝；写操作仍刷新。
+- **真实远端只读测量（2026-12-28）**：使用临时 `stateDir` 的 `LocalRemoteController` 连接 `devbox_sg` / `remote-primary`（v0.27.4）。优化前（v0.27.11）：follow 首帧约 0.9s，首屏并发全量 `readSession` 返回 463 条记录 / 7.7MB、约 1.0s；每个只读调用先额外请求远端 `/snapshot`。优化后：首屏读取 5 条消息约 **0.25s**（39 条记录 / 205KB），follow 首帧约 **0.18–0.37s**，`sessionState` 约 0.25s，总并发约 0.26–0.38s；合并 follow 窗口后 123 条记录、`hasMore:true`；缓存完整历史（463 条、`hasMore:false`）后合并 follow 窗口仍保留 463 条且 `hasMore:false`；store 复用同一窗口。未发送业务动作、未重启 / 升级远端（PID 117841 未变）。
+- **版本**：插件 `0.27.12`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **未验证边界**：未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口）；真实远端只读测量的是会话历史读取与 Host 校验路径，未在真实桌面窗口测帧耗时；只读校验信任 Host 最近确认的 Studio 快照，远端会话删除 / 终止在下一次 snapshot / action 刷新后生效；聊天窗口只缓存在当前插件会话内存，整页刷新或 Host 重启后需重新读取首屏 5 条消息（仍不误报空会话）。
+
+以下 v0.27.11 及更早记录保留当时事实与哈希，不作为 v0.27.12 的自动化结果。
 
 ## v0.27.11 远端切换页面不误报空会话（2026-12-28）
 

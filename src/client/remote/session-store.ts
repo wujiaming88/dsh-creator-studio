@@ -100,11 +100,20 @@ export class RemoteChatWindow {
       this.error = '';
       this.historyLoaded = true;
       const incoming = Array.isArray(frame.records) ? frame.records.slice(-500).map((record: any) => record.type === 'event' ? record : {type:'event',event:record}) : [];
+      const incomingHasMore = !!frame.hasMore || (Array.isArray(frame.records) && frame.records.length > 500);
       const maxExisting = this.records.reduce((max, record) => Math.max(max, record.event?.seq ?? -1), -1);
       const cursor = typeof frame.cursor === 'number' ? frame.cursor : undefined;
-      if (cursor !== undefined && cursor < maxExisting) this.merge(incoming);
-      else this.records = incoming;
-      this.hasMore = !!frame.hasMore || (Array.isArray(frame.records) && frame.records.length > 500);
+      // A windowed snapshot is only the recent tail. Merge it with history
+      // already loaded in this window (for example before a page switch) so
+      // older confirmed messages are not discarded.
+      const mergeWindow = this.records.length > 0 && (incomingHasMore || (cursor !== undefined && cursor < maxExisting));
+      if (mergeWindow) {
+        this.merge(incoming);
+        if (!incomingHasMore) this.hasMore = false;
+      } else {
+        this.records = incoming;
+        this.hasMore = incomingHasMore;
+      }
       const running = frame.running ?? frame.state?.running;
       if (typeof running === 'boolean') this.running = running;
       this.applyState(frame);

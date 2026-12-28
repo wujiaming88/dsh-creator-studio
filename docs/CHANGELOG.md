@@ -2,6 +2,15 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.12：远端会话首屏加载大幅优化
+
+- **问题**：打开 / 重新进入远端会话时，首屏要等「正在读取对话…」。真实远端只读测量发现两处结构性浪费：每次只读 `sessionState` / `readSession` / `follow` 都会先额外请求一次远端 `/snapshot` 校验会话归属（约 0.3–0.5s / 次）；首屏 `readSession` 默认读取 100 条消息，实际返回 463 条记录 / 7.7MB，并与 follow 首帧（123 条 / 0.77MB）重复竞争；切换页面 / 重挂载还会重复读取整段历史。
+- **Host 只读校验复用已确认快照**：`LocalRemoteController.owned()` 对只读 `sessionState` / `readSession` / `follow` 使用最近确认的 `view.runtime` 校验会话归属与终止状态；未知会话回退到远端 `/snapshot`，写操作始终刷新；显式 snapshot / action 更新缓存。消除每次只读请求的额外远端往返。
+- **首屏只取最近 5 条**：`RemoteCreatePage` 首屏调用 `readSession(sessionId, undefined, 5)`，只取最近 5 条消息（真实远端 39 条记录 / 205KB）；follow 的有界快照在后台合并补充最近窗口；更早历史按页 `readSession(sid, before, 15)` 按需加载。缓存窗口 `historyLoaded` 时重挂载不再调用 `readSession`；窗口快照按 seq 合并，不覆盖已加载的更早消息。
+- **真实远端只读对比**：优化前 `follow` 首帧约 0.9s，并发全量 `readSession` 约 1.0s / 7.7MB；优化后首屏读取 5 条消息约 **0.25s**（39 条记录 / 205KB），follow 首帧约 **0.18–0.37s**，`sessionState` 约 0.25s；缓存命中后不再读取历史，follow 窗口合并保留完整 463 条历史与 `hasMore:false`。未发送业务动作、未重启 / 升级远端（PID 117841 未变）。
+- **版本**：插件版本提升到 `0.27.12`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：未在真实 DSH 窗口重载 / 截图；真实远端只读测量的是会话历史读取与 Host 校验路径，未在真实桌面窗口测帧耗时；只读校验信任 Host 最近确认的 Studio 快照（远端会话删除 / 终止在下一次 snapshot / action 刷新后生效）；聊天窗口缓存仍在内存，整页刷新或 Host 重启后需重新读取首屏 5 条消息（仍不误报空会话）。
+
 ## v0.27.11：远端切换页面不再误报空会话
 
 - **问题**：远端创作页的聊天窗口原本保存在页面本地状态；切换侧栏页面会卸载再挂载页面，窗口被重置。初始历史（follow / `readSession`）尚未返回时，`sessionState` 先返回 `running:false`，页面就误判为空会话，弹出「这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。」。

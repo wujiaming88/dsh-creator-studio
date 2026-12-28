@@ -6,6 +6,8 @@ import { remoteBriefDigest } from './brief-digest';
 import { REMOTE_PHASE_LABELS } from '../work-location';
 
 const HEX64 = /^[a-f0-9]{64}$/;
+const INITIAL_HISTORY_MESSAGES = 5;
+const OLDER_HISTORY_MESSAGES = 15;
 const NOOP_SUBSCRIBE = () => () => {};
 const newId = () => 'remote-' + crypto.randomUUID();
 
@@ -397,15 +399,23 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
 
     useEffect(() => {
       if (!active || view.phase !== 'ready' || !sessionId || !current) return;
-      let valid = true;
       const win = chatWindowRef.current;
+      // A cached window already has confirmed history; follow refreshes the tail
+      // in the background and older pages load on demand. Never re-read the
+      // whole session just because the page was mounted again.
+      if (win.historyLoaded) return;
+      let valid = true;
       (async () => {
         try {
-          const value = await api.readSession(sessionId);
+          // First paint only needs the latest few messages; the follow snapshot
+          // and on-demand older pages provide the rest.
+          const value = await api.readSession(sessionId, undefined, INITIAL_HISTORY_MESSAGES);
           if (!valid || chatWindowRef.current !== win) return;
-          win.merge(value.records || value.entries || []);
+          const records = value.records || value.entries || [];
+          const before = win.records.length;
+          win.merge(records);
           win.historyLoaded = true;
-          if (typeof value.hasMore === 'boolean') win.hasMore = value.hasMore;
+          if (typeof value.hasMore === 'boolean' && before <= records.length) win.hasMore = value.hasMore;
           setChatRevision((n: number) => n + 1);
         } catch {
           // The follow stream and the state poll remain the primary channels.
@@ -549,7 +559,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       if (!sid || !id || loadingOlder) return;
       setLoadingOlder(true);
       try {
-        const value = await api.readSession(sid, win.before);
+        const value = await api.readSession(sid, win.before, OLDER_HISTORY_MESSAGES);
         if (currentRef.current === id && chatWindowRef.current === win) {
           win.prepend(value.records || value.entries || [], Boolean(value.hasMore));
           win.historyLoaded = true;

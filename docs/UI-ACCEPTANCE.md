@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.27.11）
+# 雕龙阁 · 页面验收记录（v0.27.12）
 
+> **v0.27.12**：优化远端会话首屏加载。Host 只读会话校验复用最近确认的 Studio 快照，去掉每次 `sessionState` / `readSession` / `follow` 的额外远端 `/snapshot` 往返；首屏只读取最近 5 条消息，follow 在后台合并最近窗口，更早历史按页加载，缓存命中后重挂载不再读取历史。没有新增组件、token 或样式；「正在读取对话…」加载态本身沿用既有样式，本版未在真实 DSH 窗口重载 / 截图，当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。行为与耗时由 jsdom 测试及真实远端只读测量覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.12 段。
+>
 > **v0.27.11**：修复远端切换侧栏页面时误弹「这段对话还没有可显示的消息」空会话提示。`RemoteSessionStore` 按 `conversationId:sessionId` 缓存 `RemoteChatWindow`，切换创作 / Bot / Skill / 远端后保留已加载消息；初始历史未返回前 chat phase 保持 `loading`，显示「正在读取对话…」，确认历史为空后才显示空会话提示。没有新增组件、token 或样式；未在真实 DSH 窗口重载 / 截图，当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。行为由 jsdom 测试与真实远端只读历史读取核对覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.11 段。
 >
 > **v0.27.10**：远端连接暂时中断并自动重连（`connecting` / `disconnected`）时，如果已有 Host 缓存快照，不再显示全屏「连接中」门禁，而是继续渲染上次确认的工作区与已加载消息；在 composer 上方用既有 `Notice` 内联提示「正在连接远端… 已显示上次确认的内容。」，断开时提供「重新连接」入口，期间发送 / 停止等写操作保持禁用。需要用户处理的状态（鉴权、版本不兼容、需要更新、错误）仍走全屏门禁并引导远端配置。没有新增组件、token 或样式；未在真实 DSH 窗口重载 / 截图，当前视觉证据沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。重连保留缓存、消息保持与门禁边界由 jsdom 测试覆盖，真实远端只读核对断开 / 重连期间 Host 保留 runtime，见 [TESTING.md](TESTING.md) 的 v0.27.10 段。

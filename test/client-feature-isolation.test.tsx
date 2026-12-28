@@ -11,6 +11,7 @@ const ui = createClientPlugin(React);
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -19,7 +20,7 @@ const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'manage
 const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'external', url: 'https://trusted.example' };
 const capabilities: RemoteCapabilities = {
   protocol: 1,
-  version: '0.27.1',
+  version: '0.27.2',
   deploymentId: 'remote-deployment',
   hostHash: 'host-hash',
   nodeVersion: '24.1.0',
@@ -89,6 +90,9 @@ function remoteFixture(overrides: Partial<RemoteApi> = {}) {
     artifactUrl: (id: string, path: string, revision?: string, download?: boolean) =>
       '/creator-studio/api/remote/artifact?' + new URLSearchParams({ creationId: id, path, revision: revision || '', download: download ? '1' : '0' }),
     artifactText: vi.fn(async () => '# 远端交付'),
+    modelSources: vi.fn(async () => []),
+    modelConfig: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
+    syncModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
     ...overrides,
   };
   return { api, snapshot, get view() { return view; }, get hosts() { return hosts; } };

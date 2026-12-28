@@ -97,6 +97,18 @@ export function createRemoteConfigPage(React: any, core: any) {
     const [snapshotKey, setSnapshotKey] = useState(0);
     const [deploymentPending, setDeploymentPending] = useState('');
     const [deployNotice, setDeployNotice] = useState('');
+    const [modelConfig, setModelConfig] = useState(null as any);
+    const [modelLoading, setModelLoading] = useState(false);
+    const [modelError, setModelError] = useState('');
+    const [modelKey, setModelKey] = useState(0);
+    const [modelNotice, setModelNotice] = useState('');
+    const [modelSources, setModelSources] = useState(null as any[] | null);
+    const [modelSourceOpen, setModelSourceOpen] = useState(false);
+    const [modelSourceChoice, setModelSourceChoice] = useState('');
+    const [modelSourceLoading, setModelSourceLoading] = useState(false);
+    const [modelSourceError, setModelSourceError] = useState('');
+    const [modelSyncBusy, setModelSyncBusy] = useState(false);
+    const [modelSyncError, setModelSyncError] = useState('');
 
     const savedHosts: Array<{ host: RemoteHostConfig; active: boolean }> = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
     const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
@@ -107,6 +119,7 @@ export function createRemoteConfigPage(React: any, core: any) {
     const conversationCount = snapshot?.data?.conversations?.length ?? 0;
     const creationCount = snapshot?.data?.creations?.length ?? 0;
     const selectedSource = (sources || []).find(source => source.id === sourceChoice);
+    const selectedModelSource = (modelSources || []).find((source: any) => source.id === modelSourceChoice);
     const phaseLabel = PHASE_LABELS[phase] || phase;
     const phaseTone = PHASE_TONES[phase] || 'neutral';
     const activeWorkLabel = view.capabilities
@@ -147,8 +160,32 @@ export function createRemoteConfigPage(React: any, core: any) {
     }, [store, isActive, ready, currentHostId, snapshotKey]);
 
     useEffect(() => {
+      if (!isActive || !ready || !currentHostId) {
+        setModelConfig(null);
+        setModelError('');
+        setModelLoading(false);
+        return;
+      }
+      let cancelled = false;
+      setModelLoading(true);
+      setModelError('');
+      store.modelConfig().then((next: any) => {
+        if (!cancelled) setModelConfig(next);
+      }).catch((error: unknown) => {
+        if (!cancelled) setModelError(messageOf(error, '读取远端模型配置失败，请重试。'));
+      }).finally(() => {
+        if (!cancelled) setModelLoading(false);
+      });
+      return () => { cancelled = true; };
+    }, [store, isActive, ready, currentHostId, modelKey]);
+
+    useEffect(() => {
       setDeploymentPending('');
       setDeployNotice('');
+      setModelNotice('');
+      setModelSyncError('');
+      setModelSourceOpen(false);
+      setModelSourceChoice('');
     }, [currentHostId]);
 
     useEffect(() => {
@@ -334,6 +371,55 @@ export function createRemoteConfigPage(React: any, core: any) {
 
     function closeSource() {
       if (!confirmBusy) setSourceOpen(false);
+    }
+
+    async function loadModelSources() {
+      setModelSourceLoading(true);
+      setModelSourceError('');
+      try {
+        const list = await store.modelSources();
+        setModelSources(Array.isArray(list) ? list : []);
+        if (list?.length) setModelSourceChoice((current: string) => current || list[0].id);
+      } catch (error) {
+        setModelSources(null);
+        setModelSourceError(messageOf(error, '本机模型配置读取失败，请重试。'));
+      } finally {
+        setModelSourceLoading(false);
+      }
+    }
+
+    function openModelSources() {
+      setModelSourceOpen(true);
+      setModelSourceChoice('');
+      setModelSourceError('');
+      setModelSyncError('');
+      setModelSources(null);
+      void loadModelSources();
+    }
+
+    function closeModelSources() {
+      if (!modelSyncBusy) {
+        setModelSourceOpen(false);
+        setModelSourceError('');
+        setModelSyncError('');
+      }
+    }
+
+    async function syncSelectedModel() {
+      if (!modelSourceChoice || modelSyncBusy) return;
+      setModelSyncBusy(true);
+      setModelSyncError('');
+      try {
+        const next = await store.syncModel(modelSourceChoice);
+        setModelConfig(next);
+        setModelNotice('模型配置已同步到远端。');
+        setModelSourceOpen(false);
+        setModelKey((key: number) => key + 1);
+      } catch (error) {
+        setModelSyncError(messageOf(error, '同步模型配置失败，请重试。'));
+      } finally {
+        setModelSyncBusy(false);
+      }
     }
 
     function confirmTitle(): string {
@@ -539,6 +625,39 @@ export function createRemoteConfigPage(React: any, core: any) {
             </>
           )}
         </Card>
+        <Card as='section' className='cs-remoteConfigCard' aria-label='远端模型'>
+          <SectionHeader title='远端模型' actions={<Button size='sm' icon='refresh' loading={modelLoading} disabled={!ready || modelLoading} onClick={() => setModelKey((key: number) => key + 1)}>刷新模型</Button>} />
+          {!ready ? <p className='cs-remoteConfigHint'>连接远端后可查看和同步模型配置；无需登录远端。</p> : null}
+          {ready && modelLoading && !modelConfig ? <InlineLoading label='正在读取远端模型…' /> : null}
+          {ready && modelError ? <>
+            <InlineError>{modelError}</InlineError>
+            <div className='cs-remoteConfigActions'><Button size='sm' icon='refresh' disabled={modelLoading} onClick={() => setModelKey((key: number) => key + 1)}>重试读取模型</Button></div>
+          </> : null}
+          {ready && modelNotice ? <Notice tone='info' icon='check'>{modelNotice}</Notice> : null}
+          {ready && modelConfig ? <>
+            {modelConfig.message ? <Notice tone='info' icon='info'>{modelConfig.message}</Notice> : null}
+            {modelConfig.providers?.length ? (
+              <div className='cs-remoteConfigList'>
+                {modelConfig.providers.map((provider: any) => (
+                  <div className='cs-remoteConfigHost' key={provider.id}>
+                    <div className='cs-remoteConfigHostMain'>
+                      <div className='cs-remoteConfigHostName'>
+                        <span>{provider.displayName || provider.id}</span>
+                        <Badge tone={provider.credentialConfigured ? 'success' : 'warning'}>{provider.credentialConfigured ? '凭据已配置' : '凭据未配置'}</Badge>
+                      </div>
+                      <div className='cs-remoteConfigHostMeta'>{provider.id} · {provider.models?.length || 0} 个模型{provider.baseURL ? ` · ${provider.baseURL}` : ''}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {modelConfig.default ? <p className='cs-remoteConfigHint'>DSH 默认模型：{modelConfig.default.provider} / {modelConfig.default.model}</p> : null}
+            <div className='cs-remoteConfigActions'>
+              <Button size='sm' icon='upload' disabled={modelSyncBusy || anyBusy} onClick={openModelSources}>同步本机模型…</Button>
+            </div>
+            <p className='cs-remoteConfigHint'>远端模型与凭据属于远端 DSH，不自动复制；只有你在这里显式同步时，才会发送所选模型服务的配置与本机凭据。</p>
+          </> : null}
+        </Card>
         <Card as='section' className='cs-remoteConfigCard' aria-label='已保存主机'>
           <SectionHeader title='已保存主机' actions={<Badge tone='neutral'>{savedHosts.length} 台</Badge>} />
           <p className='cs-remoteConfigHint'>同一时间只使用一台远端主机；切换只断开旧主机的本地观察，不取消远端任务，也不迁移数据。</p>
@@ -697,6 +816,46 @@ export function createRemoteConfigPage(React: any, core: any) {
                   {(sources || []).map(source => <option key={source.id} value={source.id}>{source.name} · v{source.revision}</option>)}
                 </Select>
               </Field>
+            ) : null}
+          </Modal>
+        ) : null}
+        {isActive && modelSourceOpen ? (
+          <Modal
+            title='同步本机模型到远端'
+            subtitle='只同步所选模型服务的路由配置与本机凭据；不会复制其他模型服务或远端会话。'
+            busy={modelSyncBusy}
+            onClose={closeModelSources}
+            footer={<>
+              <Button disabled={modelSyncBusy} onClick={closeModelSources}>取消</Button>
+              <Button variant='primary' icon='upload' loading={modelSyncBusy} disabled={!modelSourceChoice || modelSourceLoading || !!modelSourceError || modelSyncBusy} onClick={() => { void syncSelectedModel(); }}>同步到远端</Button>
+            </>}
+          >
+            {modelSourceLoading ? <InlineLoading label='正在读取本机模型服务…' /> : null}
+            {modelSourceError ? <>
+              <InlineError>{modelSourceError}</InlineError>
+              <div className='cs-remoteConfigActions'><Button size='sm' icon='refresh' disabled={modelSourceLoading} onClick={() => { void loadModelSources(); }}>重试读取本机模型</Button></div>
+            </> : null}
+            {!modelSourceLoading && !modelSourceError ? (
+              (modelSources || []).length ? (
+                <>
+                  <Field label='本机模型服务' hint='从本机 DSH 模型设置读取；不会显示 API Key。'>
+                    <Select aria-label='本机模型服务' value={modelSourceChoice} disabled={modelSyncBusy} onChange={(event: any) => setModelSourceChoice(event.target.value)}>
+                      <option value=''>选择本机模型服务</option>
+                      {(modelSources || []).map((source: any) => <option key={source.id} value={source.id}>{source.displayName} · {source.models?.length || 0} 个模型{source.credentialConfigured ? '' : ' · 本机无凭据'}</option>)}
+                    </Select>
+                  </Field>
+                  {selectedModelSource ? (
+                    <Notice tone={selectedModelSource.credentialConfigured ? 'info' : 'warn'} icon={selectedModelSource.credentialConfigured ? 'info' : 'alert'}>
+                      {selectedModelSource.credentialConfigured
+                        ? `将把本机模型服务「${selectedModelSource.displayName}」的配置与凭据同步到远端 DSH；凭据不会显示或回显。`
+                        : `本机模型服务「${selectedModelSource.displayName}」没有可用凭据；只会同步模型配置，远端仍需配置凭据后才能使用。`}
+                    </Notice>
+                  ) : null}
+                  {modelSyncError ? <InlineError>{modelSyncError}</InlineError> : null}
+                </>
+              ) : (
+                <EmptyState inline icon='sparkle' title='本机没有可同步的模型服务' description='请先在本机 DSH 的模型设置中配置模型服务，再回来同步。' />
+              )
             ) : null}
           </Modal>
         ) : null}

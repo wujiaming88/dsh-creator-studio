@@ -1,5 +1,16 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.2：远端会话反馈与恢复
+
+- **远端消息与错误不再消失**：远端创作页在 follow 之外主动读取 `readSession` 历史，把用户消息与原生事件合并；`turn/end` 的错误会投影成会话提示，不再出现「有 session 但整页空白」。
+- **模型不可用有明确提示**：把 `NO_ADAPTER` 映射为中文说明——远端 DSH 没有配置模型服务，需先在远端配置模型与凭据，或新建对话并选择远端可用的模型。已有失败会话仍保留原消息与错误提示。
+- **重进仍回到远端会话**：记住上次工作位置；重新进入时若上次是远端，自动连接并打开最新对话。主机已不存在时回退本地。
+- **发送前校验远端模型**：`conversation.chat` 与 `creation.execute` 先核对远端模型目录；提供方不可用时以 `MODEL_PROVIDER_UNAVAILABLE` 拒绝，不创建 session / creation，也不投递输入，避免把用户消息送进注定失败的会话。
+- **无需登录远端即可配置模型**：远端配置页新增「远端模型」区，显示远端模型服务与凭据状态；「同步本机模型…」可把本机 DSH 模型设置中的所选模型服务（模型列表、Base URL、API 类型等）及本机凭据显式同步到远端 DSH。同步前弹窗明确说明将发送凭据，密钥不会显示或回显；不自动复制，也不复制其他模型服务或远端会话。
+- **边界**：远端模型与凭据仍属于远端 DSH，不自动复制本机密钥；工作位置只保存 local / remote 偏好，不保存草稿或对话内容。
+
+自动化与真窗记录见 [测试记录](docs/TESTING.md) / [真实窗口记录](docs/UI-ACCEPTANCE.md)。
+
 ## v0.27.1：已选 Bot 空态整理
 
 - **去掉漂浮信息**：已选 Bot 后不再显示重复的「开始创作」眉题与独立居中的任务书提示；头像、`和 {Bot} 一起创作`、Bot 简介和任务书说明统一左对齐，与 composer 共用同一条 960px 轨。
@@ -62,7 +73,7 @@ v0.26.0 已通过 PR [#75](https://github.com/wujiaming88/dsh-creator-studio/pul
 
 一个本地优先的 [DeepSeek Harness](https://github.com/deepseek-ai) 插件，是面向一人内容工作室的 **DSH 原生会话创作入口**。v0.19.0 起采用 **Bot 直聊**：在创作页标题下的上下文条里选一个 Bot，直接和它说话；**一个对话固定一个 Bot**，聊天、任务书确认、执行与继续修改都在**同一条 DSH 原生会话**里完成。v0.20.0 起，选中 Bot 后上下文条会展示它的默认模型、推理等级和绑定的 Skill，并允许在首条消息前为本次会话覆盖模型 / 推理等级。v0.21.0 起精简内置 Skill：7 个旧方法 / 格式 Skill 不再内置，同时把链接深读 · 小红书图文与 Agent Harness研究员 Bot 纳入内置。v0.22.0 把标题层级、上下文条、消息、任务条与输入区重排为安静的创作页；v0.23.0 再把常驻的任务与交付条移出主对话，改为顶栏「任务」入口打开右侧 Drawer——当前对话 / 任务书标题升为 H1，Bot / 模型 / Skill 上移动到标题下的上下文条，composer 只保留输入、附件、清空与发送。v0.24.0 彻底移除「B 站视频策划」与「审稿红线」两个内置 Skill：新库 5 Bot / 6 Skill，旧 v5 库加载时也清理这两个 Skill 与所有关联 Bot 绑定。它不自建 Agent loop，不保存稿件，也不做审稿 / 导出 / 素材库。
 
-适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.27.1** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
+适配 DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` · **v0.27.2** · 本地 SQLite 数据（`user_version = 5`，5 张表：bots / skills / conversations / creations / pending_attachments）· v4→v5 无损加法迁移（旧 v1–v3 与旧 JSON 不读取、不迁移）。
 
 ## v0.24.1：适配 DSH 0.4.0-rc.1
 
@@ -179,16 +190,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.1 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md) / [v0271-manifest.json](docs/screenshots/v0271-manifest.json)；v0.27.0 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.2 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.1 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.1 的已选 Bot 空态已在隔离 DSH Web 真实浏览器窗口验收并保存截图 / 逐图哈希（[v0271-manifest.json](docs/screenshots/v0271-manifest.json)）；v0.27.0 的 Bot 选择 Hero 与 v0.26.0 的统一外壳等证据保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.2 的远端消息 / 错误提示与工作位置恢复已在真实 DSH Desktop 窗口验收（记录见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)）；已选 Bot 空态截图沿用 v0.27.1 的 [v0271-manifest.json](docs/screenshots/v0271-manifest.json)，v0.27.0 及更早证据保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.1 的已选 Bot 空态、创作页 Bot 选择、统一工作位置 / 远端配置与 Bot 直聊产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.1 完整指南：创作页空态与 Bot 选择、统一外壳、工作位置、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.2 的远端会话反馈、工作位置恢复、已选 Bot 空态与统一工作位置 / 远端配置产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.2 完整指南：远端会话反馈、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.1 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.2 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

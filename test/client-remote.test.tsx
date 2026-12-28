@@ -56,6 +56,9 @@ function fixture() {
       download: download ? '1' : '0',
     }),
     artifactText: vi.fn(async () => '# 远端交付'),
+    modelSources: vi.fn(async () => []),
+    modelConfig: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
+    syncModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
   };
   return { api, snapshot };
 }

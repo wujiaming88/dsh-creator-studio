@@ -365,6 +365,24 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     }, [api, sessionId, conversation?.id, view.phase, active, followNonce]);
 
     useEffect(() => {
+      if (!active || view.phase !== 'ready' || !sessionId || !current) return;
+      let valid = true;
+      const win = chatWindowRef.current;
+      (async () => {
+        try {
+          const value = await api.readSession(sessionId);
+          if (!valid || chatWindowRef.current !== win) return;
+          win.merge(value.records || value.entries || []);
+          if (typeof value.hasMore === 'boolean') win.hasMore = value.hasMore;
+          setChatRevision((n: number) => n + 1);
+        } catch {
+          // The follow stream and the state poll remain the primary channels.
+        }
+      })();
+      return () => { valid = false; };
+    }, [api, sessionId, current, view.phase, active, followNonce]);
+
+    useEffect(() => {
       if (!active || view.phase !== 'ready' || !conversation?.sessionId || !current) return;
       const target = current;
       const sid = conversation.sessionId;
@@ -747,7 +765,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       hasMore: chatWindow.hasMore,
       running: chatWindow.running === true,
       error: chatWindow.error,
-      sessionError: '',
+      sessionError: chatWindow.sessionError,
       loadingOlder,
       retry: () => setFollowNonce((value: number) => value + 1),
       loadOlder,

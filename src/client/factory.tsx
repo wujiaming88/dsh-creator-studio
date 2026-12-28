@@ -14,6 +14,15 @@ import { REMOTE_STUDIO_CSS } from './remote/styles';
 import { defaultRemoteApi, type RemoteApi } from './remote/api';
 import { createWorkLocationPicker } from './work-location';
 
+const WORK_LOCATION_KEY = 'creator-studio.work-location';
+function storedWorkLocation(): 'local' | 'remote' {
+  try {
+    return typeof window !== 'undefined' && window.localStorage?.getItem(WORK_LOCATION_KEY) === 'remote' ? 'remote' : 'local';
+  } catch {
+    return 'local';
+  }
+}
+
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: 'create', label: '创作', icon: 'sparkle' },
   { key: 'roles', label: 'Bot', icon: 'role' },
@@ -128,7 +137,13 @@ export function createClientPlugin(React: any) {
     useSyncExternalStore(remoteControl.subscribe, remoteControl.version, remoteControl.version);
     const remoteView = remoteControl.view;
     const remoteHosts = remoteControl.hosts;
-    const [location, setLocation] = useState((props.__initialLocation === 'remote' ? 'remote' : 'local') as 'local' | 'remote');
+    const explicitInitialLocation = props.__initialLocation === 'remote' || props.__initialLocation === 'local';
+    const [location, setLocation] = useState((explicitInitialLocation ? props.__initialLocation : storedWorkLocation()) as 'local' | 'remote');
+    const autoRestoreRemoteRef = useRef(!explicitInitialLocation && location === 'remote');
+    function setWorkLocation(next: 'local' | 'remote') {
+      setLocation(next);
+      try { window.localStorage?.setItem(WORK_LOCATION_KEY, next); } catch { /* Preference is best-effort. */ }
+    }
     const [locationBusy, setLocationBusy] = useState(false);
     const [remoteRefreshToken, setRemoteRefreshToken] = useState(0);
     const remoteStoresRef = useRef(new Map<string, RemoteSessionStore>());
@@ -169,10 +184,18 @@ export function createClientPlugin(React: any) {
     }, []);
 
     useEffect(() => {
-      void remoteControl.init().catch(() => {
-        // The remote config page and picker surface this independently; local
-        // creation must stay usable when the local Host cannot read remote state.
-      });
+      let alive = true;
+      (async () => {
+        try { await remoteControl.init(); } catch { return; }
+        if (!alive || !autoRestoreRemoteRef.current) return;
+        const restored = remoteControl.view;
+        if (!restored.host) { setWorkLocation('local'); return; }
+        if (restored.phase === 'ready') return;
+        try { await remoteControl.connect(); } catch (error) {
+          if (alive) notify(error instanceof Error && error.message ? error.message : '连接远端失败。', 'error');
+        }
+      })();
+      return () => { alive = false; };
     }, [remoteControl]);
 
     useEffect(() => {
@@ -297,7 +320,7 @@ export function createClientPlugin(React: any) {
           await remoteControl.activateHost(hostId);
           notify('已切换到 ' + summary.host.name + '。旧主机的任务会继续运行，切回并重新连接后可继续查看。', 'info');
         }
-        setLocation('remote');
+        setWorkLocation('remote');
         if (remoteControl.view.phase !== 'ready') {
           try {
             await remoteControl.connect();
@@ -334,7 +357,7 @@ export function createClientPlugin(React: any) {
           hosts={remoteHosts}
           view={remoteView}
           busy={locationBusy}
-          onSelectLocal={() => setLocation('local')}
+          onSelectLocal={() => setWorkLocation('local')}
           onSelectRemote={(hostId: string) => { void chooseRemoteHost(hostId); }}
           onManage={() => navigate('remote')}
         />
@@ -395,7 +418,7 @@ export function createClientPlugin(React: any) {
         <RemoteConfigPage
           store={remoteControl}
           active
-          onUseForCreation={() => { setLocation('remote'); navigate('create'); }}
+          onUseForCreation={() => { setWorkLocation('remote'); navigate('create'); }}
         />
       );
     } else if (view === 'create' && location === 'remote') {

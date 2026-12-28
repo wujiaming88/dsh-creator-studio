@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CreationArtifact, RoleProfile, Skill, StudioData } from './types';
 
 export const REMOTE_PROTOCOL_VERSION = 1;
-export const REMOTE_RUNTIME_VERSION = '0.27.1';
+export const REMOTE_RUNTIME_VERSION = '0.27.2';
 export const REMOTE_LOCAL_API = '/creator-studio/api/remote';
 export const REMOTE_RUNTIME_API = '/creator-studio/runtime';
 
@@ -87,6 +87,34 @@ export interface RemoteServiceInfo {
   pid: number; port: number; token: string; version: string; deploymentId?: string;
 }
 export interface RemoteArtifactInfo { artifact: CreationArtifact; absolutePath: string; revision?: string; }
+export interface RemoteModelOption { id: string; name?: string; }
+export interface RemoteModelProviderView {
+  id: string; displayName: string; api?: string; baseURL?: string;
+  models: RemoteModelOption[]; apiKeyEnv?: string;
+  credentialConfigured: boolean; configured: boolean;
+}
+export interface RemoteModelCatalogView {
+  available: boolean;
+  providers: Array<{ id: string; name?: string; models: RemoteModelOption[] }>;
+  default: { provider: string; model: string } | null;
+  failures?: Array<{ id: string; name?: string; message: string }>;
+}
+export interface RemoteModelConfigView {
+  available: boolean;
+  providers: RemoteModelProviderView[];
+  catalog: RemoteModelCatalogView;
+  default: { provider: string; model: string } | null;
+  message?: string;
+}
+export interface LocalModelSource {
+  id: string; displayName: string; api?: string; baseURL?: string;
+  models: RemoteModelOption[]; apiKeyEnv?: string; credentialConfigured: boolean;
+}
+export interface RemoteModelSyncRequest {
+  providerId: string;
+  provider: Record<string, unknown>;
+  credential?: { ref: string; value: string };
+}
 
 const safeId = z.string().min(1).max(160).regex(/^[A-Za-z0-9_.:-]+$/);
 export const remoteHostSchema = z.object({
@@ -118,6 +146,16 @@ export function remoteFailure(error: unknown, fallback = 'REMOTE_ERROR'): Remote
     AUTH_FAILED:'远端鉴权失败，请检查连接授权。', IO_ERROR:'远端存储操作失败，尚未确认结果。',
     UNKNOWN_RESULT:'操作结果未知，请先查询原操作。', OWNER_REQUIRED:'只有已授权的用户才能操作远端运行时。',
     REVISION_CONFLICT:'远端记录已变化，请刷新后重新确认。', OPERATION_CONFLICT:'同一操作的内容不一致，已阻止重复提交。',
+    MODEL_PROVIDER_UNAVAILABLE:'远端没有配置该模型服务；请在远端 DSH 配置模型与凭据，或选择远端可用的模型。',
+    MODEL_UNAVAILABLE:'远端模型或会话服务不可用，请检查远端 DSH 配置。',
+    MODEL_CAPABILITY_UNAVAILABLE:'远端无法验证当前模型的图片输入能力。',
+    MODEL_IMAGE_UNAVAILABLE:'当前远端模型不支持图片输入，请选择支持图片的远端模型。',
+    MODEL_CONFIG_UNAVAILABLE:'远端 DSH 没有提供模型配置服务。',
+    MODEL_CONFIG_ERROR:'远端模型配置未保存；请检查配置后重试。',
+    MODEL_CONFIG_CONFLICT:'远端模型配置已被其他操作修改，请刷新后重试。',
+    LOCAL_MODEL_SOURCE_UNAVAILABLE:'本机没有可同步的模型配置。',
+    MODEL_SYNC_UNAVAILABLE:'当前连接不支持模型配置，请确认远端运行时版本。',
+    CONFIRMATION_REQUIRED:'需要显式确认后才能同步模型配置。',
   };
   return {code, message:messages[code] ?? '远端操作失败，请检查连接状态或查询原操作。'};
 }

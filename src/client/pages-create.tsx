@@ -1004,8 +1004,10 @@ export function createCreatePages(React: any, core: any) {
       && !chat.running && !chat.sessionError;
     const showChatLog = chat.messages.length > 0 || chat.hasMore || chat.running
       || Boolean(chat.sessionError)
-      || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable';
+      || chat.phase === 'loading' || chat.phase === 'error' || chat.phase === 'unavailable'
+      || (chatIsEmpty && Boolean(activeConversation?.sessionId));
     const showStartHero = chatIsEmpty && !activeConversation?.sessionId;
+    const emptySessionNotice = chatIsEmpty && Boolean(activeConversation?.sessionId);
     const startHeroId = useId();
 
     useEffect(() => {
@@ -1388,6 +1390,15 @@ export function createCreatePages(React: any, core: any) {
                       action={<Button size="sm" icon="refresh" onClick={chat.retry}>重新读取</Button>}
                     >
                       {chat.error || '读取对话失败。'}
+                    </Notice>
+                  ) : null}
+                  {emptySessionNotice ? (
+                    <Notice
+                      tone="info"
+                      icon="info"
+                      action={<Button size="sm" icon="refresh" onClick={chat.retry}>重新读取</Button>}
+                    >
+                      这段对话还没有可显示的消息；如果刚刚发送，请稍候或重新读取。
                     </Notice>
                   ) : null}
                   {chat.phase === 'ready' && chat.hasMore ? (

@@ -19,7 +19,7 @@ afterEach(() => {
 const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'managed', sshAlias: 'devbox' };
 const capabilities: RemoteCapabilities = {
   protocol: 1,
-  version: '0.27.1',
+  version: '0.27.2',
   deploymentId: 'remote-deployment',
   hostHash: 'host-hash',
   nodeVersion: '24.1.0',
@@ -89,6 +89,9 @@ function remoteFixture(options: { view?: RemoteView; hosts?: RemoteHostsView } =
     answer: vi.fn(async () => ({})),
     artifactUrl: vi.fn((id: string, path: string, revision?: string, download?: boolean) => '/creator-studio/api/remote/artifact?' + new URLSearchParams({ creationId: id, path, revision: revision || '', download: download ? '1' : '0' })),
     artifactText: vi.fn(async () => '# 远端交付'),
+    modelSources: vi.fn(async () => []),
+    modelConfig: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
+    syncModel: vi.fn(async () => ({ available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null })),
   };
   return {
     api,

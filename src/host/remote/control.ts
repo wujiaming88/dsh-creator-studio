@@ -4,7 +4,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join, basename } from 'node:path';
 import { REMOTE_LOCAL_API, REMOTE_RUNTIME_VERSION, remoteCommandSchema, remoteHostSchema, remoteFailure } from '../../shared/remote';
-import type { RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteView, RemoteRuntimeSnapshot, RemoteCommand, RemoteReceipt, RemoteInteraction, RemoteEventFrame, RemoteCapabilities } from '../../shared/remote';
+import type { RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteView, RemoteRuntimeSnapshot, RemoteCommand, RemoteReceipt, RemoteInteraction, RemoteEventFrame, RemoteCapabilities, LocalModelSource, RemoteModelConfigView } from '../../shared/remote';
 import type { StudioData } from '../../shared/types';
 import { RemoteDshClient, RemoteClientError, validateRemoteUrl, type RemoteDshClientOptions } from './client';
 import { RemoteConfigStore } from './config-store';
@@ -12,9 +12,9 @@ import { RemoteServiceManager } from './service-manager';
 import type { LoopbackTunnel } from './ssh';
 import { discoverSshHosts } from './ssh-config';
 export interface RemoteCredentials { resolve(ref:string):Promise<{value:string}|null|undefined>; set(ref:string,value:string):unknown; unset(ref:string):unknown; }
-type Client = Pick<RemoteDshClient,'connect'|'snapshot'|'action'|'operation'|'deploy'|'artifact'|'rpc'|'follow'|'events'|'answer'|'close'|'disconnect'|'generation'|'freshCapabilities'>;
+type Client = Pick<RemoteDshClient,'connect'|'snapshot'|'action'|'operation'|'deploy'|'artifact'|'rpc'|'follow'|'events'|'answer'|'close'|'disconnect'|'generation'|'freshCapabilities'|'modelConfig'|'modelSync'>;
 type Manager = Pick<RemoteServiceManager,'serviceInfo'|'openLoopbackTunnel'|'prepare'|'start'|'upgrade'|'closeLocal'>;
-export interface LocalRemoteControllerOptions { stateDir:string; runtimeArchive:string; loadLocalData:()=>Promise<StudioData>; credentials?:RemoteCredentials; createClient?:(options:RemoteDshClientOptions)=>Client; createServiceManager?:(options:ConstructorParameters<typeof RemoteServiceManager>[0])=>Manager; }
+export interface LocalRemoteControllerOptions { stateDir:string; runtimeArchive:string; loadLocalData:()=>Promise<StudioData>; credentials?:RemoteCredentials; loadLocalModels?:()=>Promise<LocalModelSource[]>; readLocalModel?:(providerId:string)=>Promise<{provider:Record<string,unknown>;credential?:{ref:string;value:string}}|null>; createClient?:(options:RemoteDshClientOptions)=>Client; createServiceManager?:(options:ConstructorParameters<typeof RemoteServiceManager>[0])=>Manager; }
 interface OperationMeta { hash:string; hostId:string; resource:string; status:string; }
 interface Decision { hash:string; status:'submitted'|'settled'|'unknown'; }
 function canonical(value:unknown):unknown {
@@ -242,6 +242,9 @@ export class LocalRemoteController {
   async deploy(roleId:string){await this.init();const client=this.require(true),epoch=this.generation;let data:StudioData;try{data=await this.options.loadLocalData();}catch{throw new RemoteClientError('LOCAL_SOURCE_UNAVAILABLE');}const role=data.roles.find(r=>r.id===id(roleId));if(!role)fail('NOT_FOUND');const skills=role!.skillIds.map(skillId=>{const skill=data.skills.find(s=>s.id===skillId);const stable=skill?.versions.find(v=>v.version===skill.stableVersion);if(!skill||!stable)fail('INVALID_STATE');return {...structuredClone(skill!),draftFiles:structuredClone(stable!.files),versions:[structuredClone(stable!)],stableHistory:[skill!.stableVersion]};});const config=await this.store.load();this.check(epoch);const result=await client.deploy({sourceId:config.stableLocalSourceId,role:structuredClone(role!),skills});this.check(epoch);if(result.snapshot)this.accept(result.snapshot,epoch);if(result.viewUnavailable)this.view.message='部署已提交，快照暂不可用；请重新读取，不要重复部署。';this.deploymentRefs[result.deployment.roleId]={hostId:this.view.host!.id,roleId:result.deployment.roleId,hash:result.deployment.hash};await this.persist().catch(()=>{this.view.message='部署已提交，本地回执存储暂不可用；请重新读取，不要重复部署。';});return result;}
   private accept(snapshot:RemoteRuntimeSnapshot,epoch:number){this.check(epoch);if(snapshot.deploymentId!==this.view.host?.deploymentId)fail('HOST_IDENTITY');this.view.runtime=structuredClone(snapshot);}
   async snapshot(conversationId?:string){await this.init();const epoch=this.generation;const snapshot=await this.require().snapshot(conversationId===undefined?undefined:id(conversationId));this.accept(snapshot,epoch);return structuredClone(snapshot);}
+  async modelSources():Promise<LocalModelSource[]>{await this.init();if(!this.options.loadLocalModels)fail('MODEL_SYNC_UNAVAILABLE');return this.options.loadLocalModels!();}
+  async modelConfig():Promise<RemoteModelConfigView>{await this.init();const epoch=this.generation;const value=await this.require(true).modelConfig() as RemoteModelConfigView;this.check(epoch);return value;}
+  async syncModel(providerIdValue:string):Promise<RemoteModelConfigView>{await this.init();const providerId=id(providerIdValue);if(!this.options.readLocalModel)fail('LOCAL_MODEL_SOURCE_UNAVAILABLE');const local=await this.options.readLocalModel!(providerId);if(!local)throw Object.assign(new Error('本机没有可同步的模型配置。'),{code:'LOCAL_MODEL_SOURCE_UNAVAILABLE'});const epoch=this.generation;const value=await this.require(true).modelSync({providerId,provider:local.provider,...(local.credential?{credential:local.credential}:{})}) as RemoteModelConfigView;this.check(epoch);return value;}
   async action(input:RemoteCommand){
     await this.init();
     const parsed=remoteCommandSchema.safeParse(input);if(!parsed.success)fail('VALIDATION_ERROR');
@@ -314,7 +317,7 @@ async function sse(req:IncomingMessage,res:ServerResponse,source:(signal:AbortSi
 export function createRemoteControlRoute(controller:LocalRemoteController,connection:RemoteControlConnection){return {kind:'prefix' as const,path:REMOTE_LOCAL_API,auth:'required' as const,handler:async(req:IncomingMessage,res:ServerResponse)=>{
   try{const admission=await connection.admit(req);if(!('peer' in admission)||admission.peer.principal.kind!=='owner'){json(res,403,{error:{code:'OWNER_REQUIRED',message:'只有已授权的用户才能访问远端创作。'}});return;}
   const url=new URL(req.url??'/','http://localhost');const path=url.pathname.startsWith(REMOTE_LOCAL_API)?url.pathname.slice(REMOTE_LOCAL_API.length):url.pathname;
-  const methods:Record<string,string>={'/status':'GET','/host':'POST','/hosts':'GET','/ssh-config':'GET','/host/activate':'POST','/host/remove':'POST','/connect':'POST','/disconnect':'POST','/prepare':'POST','/start':'POST','/upgrade':'POST','/deploy/sources':'GET','/deploy':'POST','/snapshot':'GET','/action':'POST','/operation':'GET','/session/state':'GET','/session/read':'GET','/session/follow':'GET','/events':'GET','/answer':'POST','/artifact':'GET'};
+  const methods:Record<string,string>={'/status':'GET','/host':'POST','/hosts':'GET','/ssh-config':'GET','/host/activate':'POST','/host/remove':'POST','/connect':'POST','/disconnect':'POST','/prepare':'POST','/start':'POST','/upgrade':'POST','/deploy/sources':'GET','/deploy':'POST','/snapshot':'GET','/action':'POST','/operation':'GET','/session/state':'GET','/session/read':'GET','/session/follow':'GET','/events':'GET','/answer':'POST','/artifact':'GET','/model-sources':'GET','/model-config':'GET','/model-sync':'POST'};
   if(!methods[path]){json(res,404,{error:{code:'NOT_FOUND',message:'找不到远端接口。'}});return;}if(req.method!==methods[path]){res.setHeader('Allow',methods[path]);json(res,405,{error:{code:'METHOD_NOT_ALLOWED',message:'接口不支持当前请求方法。'}});return;}
   const b=req.method==='POST'?await body(req):{};const q=url.searchParams;let result:unknown;switch(path){
   case '/status':result=await controller.status();break;
@@ -334,6 +337,9 @@ export function createRemoteControlRoute(controller:LocalRemoteController,connec
   case '/action':result=await controller.action(b as unknown as RemoteCommand);break;
   case '/operation':result=await controller.operation(id(q.get('operationId')));break;
   case '/session/state':result=await controller.sessionState(id(q.get('sessionId')));break;
+  case '/model-sources':result=await controller.modelSources();break;
+  case '/model-config':result=await controller.modelConfig();break;
+  case '/model-sync':if(b.confirmed!==true)fail('CONFIRMATION_REQUIRED');result=await controller.syncModel(id(b.providerId));break;
   case '/session/read':result=await controller.readSession(id(q.get('sessionId')),q.has('beforeSeq')?Number(q.get('beforeSeq')):undefined,q.has('maxMessages')?Number(q.get('maxMessages')):undefined);break;
   case '/session/follow':await sse(req,res,signal=>controller.follow(id(q.get('sessionId')),signal));return;
   case '/events':await sse(req,res,signal=>controller.events(signal));return;

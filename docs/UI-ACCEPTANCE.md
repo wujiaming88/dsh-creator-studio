@@ -7,9 +7,11 @@
 - **环境**：官方 CLI 启动隔离 `DSH_HOME` / profile 的真实 DSH Web，使用官方 `plugin` 安装候选 tarball（SHA-256 `988b012626a0c1c663c598fa9d318c988751ae48eb5e719eeba8560e7ab9cbfe`），Chrome 无痕窗口、无扩展、无用户数据。
 - **已验证**：① 未选 Bot 的空态显示「开始创作」眉题、H2「选择一位 Bot，开始这次创作」、说明与 5 张 Bot 卡片（头像 / 名称 / 简介 / chevron）；② 点击「选择 大模型研究」后进入已选状态，显示「和 大模型研究 一起创作」、Bot 简介、quiet「更换 Bot」与任务书确认提示，卡片收起；③ 上下文条同步显示 Bot / 模型 / Skill 摘要，composer 占位符更新为「给 大模型研究 发消息…」，空态不再同时显示占位符与静态提示；④ 「更换 Bot」可回到 Bot 卡片选择。
 - **设计评估**：暖纸墨绿 token、`RoleAvatar`、`Button`、`EmptyState` 复用一致；桌面三列等宽卡片、5 张时第二行居中；H2 衬线层级、眉题品牌色与 composer 轨道对齐；未发现溢出、遮挡或对比度问题。
-- **未在真窗逐项手测的边界**：窄屏（<=760 / <=560）布局、深色（当前固定浅色）、读屏全流程、真实模型发送与远端服务更新后的远端创作页；这些由响应式 CSS / 自动化覆盖，未发送付费模型消息。
+- **未在真窗逐项手测的边界**：窄屏（<=760 / <=560）布局、深色（当前固定浅色）、读屏全流程与真实模型发送；这些由响应式 CSS / 自动化覆盖，未发送付费模型消息。远端更新后的远端创作页已在正式桌面窗口复验，见下一条。
 - **清理**：验收后关闭 Chrome 窗口与隔离 DSH Web、删除隔离 profile 与临时目录；用户数据与正式安装未参与候选验收。
 - **正式发布与安装（2026-12-28）**：PR [#79](https://github.com/wujiaming88/dsh-creator-studio/pull/79) 已合并（main merge `f8b58b0b4b206b6bac5cfbefb4af765587af6878`，两份 CI `verify` 通过），annotated tag `v0.27.0`；官方 tarball SHA-256 `2d70db60d32092a42509d06a482870807973661d1b07b76c52eabc2eb1cf1507`，desktop profile 已恢复正式安装（version `0.27.0`、无 `src/`，installed dist 哈希与 tag 一致）。官方包与候选包的客户端 bundle 哈希一致（`18d24262…`），官方包已在隔离 DSH Web 验证加载；本页截图仍来自候选 0.27.0，视觉与官方包一致。
+
+- **正式桌面窗口与远端同步（2026-12-28）**：重启后正式安装 `0.27.0` 在真实 DSH Desktop 窗口加载；本地「创作」显示 Bot 选择空态（开始创作 Hero、H2、5 张卡片与占位符）。在「远端」配置页对 `我的远端`（devbox_sg）点击「更新并连接」并确认，页面显示「已就绪」「远端运行时已更新并重新连接」；远端 `service.json` 为 `0.27.0`、stage `v0.27.0-e6eefb1517ae1d50`、archiveHash `e6eefb15…`、deploymentId 保持 `02dbcd08-67fc-40b9-a131-51c514981bb6`，运行时 manifest `hostHash=6338a45e…`，本地 identity 已固定到该 hostHash。切回「创作」且工作位置为 `SSH · 我的远端` 时，显示相同的开始创作 Hero 与 5 张 Bot 卡片。仅查看与升级，未点击 Bot 卡或发送模型消息；本地库与远端库计数 / schema / integrity 均核对未变（详见 [TESTING.md](TESTING.md)）。
 
 以下 v0.26.1 及更早截图只作历史，不是 v0.27.0 的证据。
 

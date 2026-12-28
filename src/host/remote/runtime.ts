@@ -87,7 +87,7 @@ export class RemoteStudioCoordinator {
     const bindings=Object.values(this.db().list<RuntimeBinding>('binding')).filter(b=>!b.deleted && !this.db().termination(b.creationId).abandonedAt);
     const native=this.options.services.agents;
     let activeWork:boolean|null=false;
-    for(const b of bindings){ if(this.db().termination(b.creationId).requestedAt){activeWork=null;break;}const a=this.live.get(b.sessionId)?.agent ?? native?.get?.(b.sessionId); if(!a){activeWork=null;break;} if(a.status==='running' || a.inbox?.nextTurn?.length || a.inbox?.nextStep?.length){activeWork=true;break;} }
+    for(const b of bindings){ if(this.db().termination(b.creationId).requestedAt){activeWork=null;break;}const a=this.live.get(b.sessionId)?.agent ?? native?.get?.(b.sessionId); if(!a) continue; if(a.status==='running' || a.inbox?.nextTurn?.length || a.inbox?.nextStep?.length){activeWork=true;break;} }
     if(this.db().outbox().some(x=>{const binding=this.db().binding(x.sessionId);return ['pending','sending','unknown'].includes(x.status) && !(binding?.deleted || (binding && this.db().termination(binding.creationId).abandonedAt));})) activeWork=true;
     const media=Object.values(this.db().list<{status:string}>('mediaReceipt'));if(media.some(m=>m.status==='sending'))activeWork=true;else if(media.some(m=>m.status==='unknown'))activeWork=null;
     return {protocol:REMOTE_PROTOCOL_VERSION,version:REMOTE_RUNTIME_VERSION,deploymentId:this.db().deploymentId,hostHash:this.options.hostHash ?? 'unverified',nodeVersion:process.version,dshVersion:this.options.dshVersion,runtimeOnly:this.options.runtimeOnly ?? false,activeWork,businessRevision:Number(this.db().meta('businessRevision') ?? 0),bootId:this.bootId};

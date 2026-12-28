@@ -13,7 +13,7 @@ import type { LoopbackTunnel } from './ssh';
 import { discoverSshHosts } from './ssh-config';
 export interface RemoteCredentials { resolve(ref:string):Promise<{value:string}|null|undefined>; set(ref:string,value:string):unknown; unset(ref:string):unknown; }
 type Client = Pick<RemoteDshClient,'connect'|'snapshot'|'action'|'operation'|'deploy'|'artifact'|'rpc'|'follow'|'events'|'answer'|'close'|'disconnect'|'generation'|'freshCapabilities'|'modelConfig'|'modelSync'|'modelDefault'>;
-type Manager = Pick<RemoteServiceManager,'serviceInfo'|'openLoopbackTunnel'|'prepare'|'start'|'upgrade'|'closeLocal'>;
+type Manager = Pick<RemoteServiceManager,'serviceInfo'|'openLoopbackTunnel'|'prepare'|'start'|'upgrade'|'closeLocal'> & Partial<Pick<RemoteServiceManager,'probeActiveWork'>>;
 export interface LocalRemoteControllerOptions { stateDir:string; runtimeArchive:string; loadLocalData:()=>Promise<StudioData>; credentials?:RemoteCredentials; loadLocalModels?:()=>Promise<LocalModelSource[]>; readLocalModel?:(providerId:string,options?:{includeCredential?:boolean})=>Promise<{provider:Record<string,unknown>;credential?:{ref:string;value:string}}|null>; createClient?:(options:RemoteDshClientOptions)=>Client; createServiceManager?:(options:ConstructorParameters<typeof RemoteServiceManager>[0])=>Manager; }
 interface OperationMeta { hash:string; hostId:string; resource:string; status:string; }
 interface Decision { hash:string; status:'submitted'|'settled'|'unknown'; }
@@ -76,7 +76,7 @@ export class LocalRemoteController {
   private serial<T>(fn:()=>Promise<T>):Promise<T>{const next=this.transitions.then(fn,fn);this.transitions=next.catch(()=>{});return next;}
   async status():Promise<RemoteView>{await this.init();return structuredClone(this.view);}
   private unsettled(){return Object.values(this.operations).some(o=>!['admitted','committed','rejected'].includes(o.status));}
-  private async activeWork():Promise<boolean|null>{try{if(!this.client)return null;const cap=await this.client.freshCapabilities();return typeof cap.activeWork==='boolean'?cap.activeWork:null;}catch{return null;}}
+  private async activeWork():Promise<boolean|null>{try{if(!this.client)return null;const cap=await this.client.freshCapabilities();if(typeof cap.activeWork==='boolean')return cap.activeWork;const host=this.view.host;if(host?.mode==='managed'){const manager=this.manager??await this.getManager(host);if(typeof manager.probeActiveWork==='function')return await manager.probeActiveWork();}return null;}catch{return null;}}
   async saveHost(host:RemoteHostConfig,token?:string):Promise<RemoteView>{
     return this.serial(async()=>{
       await this.init(); this.switching=true;

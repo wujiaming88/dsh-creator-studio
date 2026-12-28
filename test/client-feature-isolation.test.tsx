@@ -20,7 +20,7 @@ const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'manage
 const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'external', url: 'https://trusted.example' };
 const capabilities: RemoteCapabilities = {
   protocol: 1,
-  version: '0.27.3',
+  version: '0.27.4',
   deploymentId: 'remote-deployment',
   hostHash: 'host-hash',
   nodeVersion: '24.1.0',

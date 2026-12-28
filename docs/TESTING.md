@@ -1,4 +1,14 @@
-# 测试与验证（v0.27.3 · 远端模型配置完善）
+# 测试与验证（v0.27.4 · 修复冷会话阻塞远端升级）
+
+## v0.27.4 修复冷会话阻塞远端升级（2026-12-28）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1078 tests** 全部通过；statements **96.63%** / branches **90.69%** / functions **97.87%** / lines **98.68%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **根因与实现**：v0.27.2/v0.27.3 远端运行时在 `capabilities().activeWork` 中把「绑定存在但取不到 Native Agent」的冷历史会话判为 `null`（未知），导致升级永久延期。v0.27.4：`host/remote/runtime.ts` 对冷绑定改为不阻塞（仍保留运行中、待处理 / 未知发件箱、终止请求、未知媒体任务的延期）；`host/remote/service-manager.ts` 新增只读 `probeActiveWork()` 与共享 `controlWorkState()` / `runtimeWorkState()`，旧运行时返回 `null` 时读取远端控制表（绑定、发件箱、媒体回执、终止请求）并查询 DSH `session/state`（`running / active / queue / pendingInput`），只有确认全部空闲才允许升级；`upgrade` 的停服前 `IDLE_CHECK` 复用同一判定；`host/remote/control.ts` 的 `activeWork()` 在托管主机上使用该探测。远端运行时版本提升到 `0.27.4`。未改变数据模型、动作、工具、UI 与本地 SQLite schema。
+- **新增 / 更新测试**：`remote-runtime` 更新能力预检，冷绑定且无待处理工作返回 `false`，待处理发件箱返回 `true`，终止请求返回 `null`；`remote-service` 新增 `probeActiveWork` 的只读调用、脚本编译与非法 / 失败输出回退 `null` 测试；`remote-control` 新增冷空闲托管主机经安全探测后升级、探测为活跃 / 未知时延期的测试。
+- **真实远端只读验证**：对用户真实 `devbox_sg` 的 `remote-primary`（v0.27.2）只读执行新探测：旧 `capabilities().activeWork` 为 `null`；DSH `session/state` 返回 `running:false`、`active:false`、`queue:null`、`pendingInput:[]`；控制表发件箱为 `admitted`，无终止请求与媒体回执；`RemoteServiceManager.probeActiveWork()` 返回 `false`。因此新预检会允许升级，不需要删除历史对话。本轮未替用户执行真实升级；正式发布与安装记录见下。
+- **未验证边界**：未实际在真实 `remote-primary` 上执行升级（留待用户点击「更新并连接」）；未发送付费模型消息；外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期（v0.27.4 新运行时会返回明确布尔值）。
+
+以下 v0.27.3 及更早记录保留当时事实与哈希，不作为 v0.27.4 的自动化结果。
 
 ## v0.27.3 远端模型配置完善（2026-12-28）
 

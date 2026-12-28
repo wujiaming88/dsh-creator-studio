@@ -1,5 +1,12 @@
 # 雕龙阁 · Creator Studio
 
+## v0.27.4：修复冷历史会话阻塞远端升级
+
+- **运行时判定修复**：远端 `activeWork` 不再把没有 Native Agent 的冷历史会话绑定当作「状态未知」；运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务仍按原规则延期。
+- **旧运行时升级预检**：当远端运行时仍返回 `activeWork: null` 时，本地插件通过只读 SSH 检查远端控制表（绑定、发件箱、媒体回执、终止请求），并查询 DSH `session/state`（`running / active / queue / pendingInput`）；只有确认所有会话空闲、无待处理 / 未知工作后才允许更新。停服前复查使用同一套判定。
+- **真实远端只读验证**：`devbox_sg` 的 `remote-primary`（v0.27.2）返回 `activeWork: null`，但 DSH 会话实际 `running: false`、无队列 / 待输入，发件箱为 `admitted`，无终止请求与媒体回执；新预检返回空闲，因此升级不再被这条历史草稿阻塞，也无需删除对话。
+- **边界**：未替用户实际升级 `remote-primary`；用户点击「更新并连接」后即可完成升级。
+
 ## v0.27.3：远端模型配置更完整、更易用
 
 - **远端模型一览**：远端配置页的「远端模型」卡片显示模型服务 / 模型 / 凭据概览、每个服务的模型标签、接口地址与 API 类型；没有服务时给出明确的空态与同步入口。
@@ -204,16 +211,16 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.3 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，真实窗口验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.2 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`pnpm verify` 依次执行 typecheck、build、coverage（含设计契约）、Promptfoo 离线 golden 与 bench。v0.27.4 的自动化记录见 [docs/TESTING.md](docs/TESTING.md)，页面验收见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.3 及更早的官方包、截图与 manifest 是历史记录。开发流程、按改动范围的回归矩阵与发布 tag 规则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.3 的远端模型配置已在官方 DSH Web 隔离 profile + 合成模型 / 凭据 + `devbox_sg` 隔离根真窗验收，5 张截图与逐图哈希见 [v0273-manifest.json](docs/screenshots/v0273-manifest.json) / [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)；v0.27.2 及更早证据保留为历史。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
+**页面完成门禁**：功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录，三者缺一不算完成。v0.27.4 无可见 UI 改动，视觉证据沿用 v0.27.3 的 [v0273-manifest.json](docs/screenshots/v0273-manifest.json)（5 张截图与逐图哈希）；v0.27.4 升级预检已在真实 `devbox_sg` 的 `remote-primary` 只读验证，见 [docs/TESTING.md](docs/TESTING.md)。逐页判定与未验证边界见 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。
 
 ## 文档
 
-- [产品定位与边界](docs/PRODUCT.md) — v0.27.3 的远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
-- [使用指南](docs/USAGE.md) — v0.27.3 完整指南：远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
+- [产品定位与边界](docs/PRODUCT.md) — v0.27.4 的冷会话升级修复、远端模型配置、工作位置与统一外壳产品模型、角色 / 数据对象 / 流程 / 边界
+- [使用指南](docs/USAGE.md) — v0.27.4 完整指南：冷会话升级修复、远端模型配置、工作位置记忆、创作页空态与 Bot 选择、统一外壳、远端配置、创作上下文、新建 / 续聊、附件、任务书确认、执行完成、继续修改、归档恢复删除、技能、数据、常见问题
 - [实现说明](docs/IMPLEMENTATION.md) — SQLite v5 + Drizzle、Zod、25 个动作、7 个工具、同会话 Prompt、Skill 同步、原生会话与 HTTP API
-- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.3 测试范围、覆盖率；历史验证记录
+- [测试说明](docs/TESTING.md) — 当前自动化结果、v0.27.4 测试范围、覆盖率；历史验证记录
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页、Radix 原语、可访问性约定
 - [设计规范](DESIGN.md) 与 [页面验收记录](docs/UI-ACCEPTANCE.md) — 当前说明；v0.25.0 及更早官方包验收保留为历史

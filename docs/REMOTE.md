@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.3）
+# 远端工作位置与配置（v0.27.4）
 
 ## 一个外壳、一个工作位置
 
@@ -46,6 +46,12 @@
 - 远端运行时新增 owner-only `/creator-studio/runtime/model-config`（GET 读取，POST 写入）。写入 settings 时带 revision 并在冲突时重试；settings 写入失败会回滚本次新写入的凭据。
 - 同步后远端模型目录刷新，`conversation.chat` / `creation.execute` 的发送前校验会放行已配置的模型；未配置的模型仍以 `MODEL_PROVIDER_UNAVAILABLE` 拒绝。
 - **v0.27.3 补充**：目录解析兼容 DSH 的 `groups` 结构与 `routableProviders`；模型配置视图增加 `defaultAvailable/defaultMessage`，说明默认模型是否可用。远端运行时新增 owner-only `/creator-studio/runtime/model-default`（POST，写入 `agent-default-model`，CAS 冲突重试；默认清除旧 reasoningEffort），本地控制路由新增 `/model-default`；`/model-sync` 支持 `includeCredential:false`，关闭时本地不解析凭据、不迁移 inline apiKey、也不发送凭据。发送前校验不再无条件放行 DSH 默认模型，只有目录中可路由或远端设置中已配置的模型才放行。
+
+### 冷历史会话与升级安全（v0.27.4）
+
+- 远端运行时的 `activeWork` 不再把没有 Native Agent 的冷历史绑定判为 `null`；仅运行中会话、待处理 / 未知发件箱、终止请求与未知媒体任务会触发延期或未知。
+- 为兼容旧运行时（v0.27.2/v0.27.3），本地 `probeActiveWork()` 与升级停服前的 `IDLE_CHECK` 在 `activeWork:null` 时只读检查远端控制表（`binding` / `outbox` / `mediaReceipt` / `termination`）并调用 DSH `session/state`；确认无待处理 / 未知工作且所有会话 `running:false`、`active:false`、队列与待输入为空后，才允许更新。任何读取失败、会话运行中、待处理 / 未知发件箱、未知媒体或终止请求都会继续延期。
+- 外部受信服务主机在旧运行时返回 `activeWork:null` 时仍保守延期；升级到 v0.27.4 后返回明确布尔值。
 
 ## 更新保证
 

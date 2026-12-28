@@ -19,7 +19,7 @@ afterEach(() => {
 const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'managed', sshAlias: 'devbox' };
 const capabilities: RemoteCapabilities = {
   protocol: 1,
-  version: '0.27.3',
+  version: '0.27.4',
   deploymentId: 'remote-deployment',
   hostHash: 'host-hash',
   nodeVersion: '24.1.0',

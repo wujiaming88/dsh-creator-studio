@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.27.3（远端模型配置完善；已选 Bot 空态整理；创作页空态优化；统一工作位置 / 远端配置 + Bot 直聊）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.27.4（无组件 / 样式 API 变更；视觉沿用 v0.27.3 远端模型配置完善）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.24.0 创作页 Bot 直聊组件组合
 
@@ -193,7 +193,8 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
-- **v0.27.3（当前）**：远端模型配置完善。远端配置页新增 `.cs-remoteModelSummary` / `.cs-remoteModelProvider*` / `.cs-remoteModelChips` / `.cs-remoteModelDefault*` / `.cs-remoteModelSyncRow` / `.cs-remoteModelSource*` / `.cs-remoteModelPreview*` / `.cs-remoteModelCredential` 布局类；复用既有 `Card` / `Badge` / `Chip` / `Button` / `Select` / `Switch` / `Modal` / `ConfirmDialog` / `Notice` / `EmptyState`，不新增 kit 通用 API。
+- **v0.27.4（当前）**：修复冷历史会话阻塞远端升级，无 UI / 组件 / 样式变更；截图沿用 v0.27.3。
+- **v0.27.3**：远端模型配置完善。远端配置页新增 `.cs-remoteModelSummary` / `.cs-remoteModelProvider*` / `.cs-remoteModelChips` / `.cs-remoteModelDefault*` / `.cs-remoteModelSyncRow` / `.cs-remoteModelSource*` / `.cs-remoteModelPreview*` / `.cs-remoteModelCredential` 布局类；复用既有 `Card` / `Badge` / `Chip` / `Button` / `Select` / `Switch` / `Modal` / `ConfirmDialog` / `Notice` / `EmptyState`，不新增 kit 通用 API。
 - **v0.24.0**：无组件 / 样式 / 交互 API 变更。内置 Skill 种子与旧 v5 库清理移除「B 站视频策划」「审稿红线」；Skill 库和 Bot 编辑的 Skill 多选不再显示它们，旧库中它们的所有 Bot 绑定由 Host 清理。
 - **v0.23.0**：任务与交付条从主对话移入顶栏「任务」入口 + `Drawer title="任务与交付"`；新增 `.cs-taskEntryMeta` 文字样式，`.cs-taskPanel` 改为 Drawer 内 `width:100%` 并移除主轨宽度规则；`.cs-drawerBody .cs-taskTitle` 允许完整换行。没有新增 kit 通用组件 API；`ConversationTaskPanel` / `ConversationTaskCard` 与任务书 / 交付预览链路原样复用。UI 回归新增任务入口移出主对话、无任务不显示入口两条测试。
 - **v0.22.1**：在 v0.22.0 创作页重排基础上，仅给 `.cs-mainChatLog` 加 `overflow-x: hidden` 作为防溢出加固，并增加 design-contract 回归断言；官方 v0.22.1 三张真窗截图见 [v0221-manifest.json](screenshots/v0221-manifest.json)。未新增 kit 通用 API。

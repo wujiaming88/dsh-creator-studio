@@ -8,6 +8,7 @@
   - `client-remote-create.test.tsx`：远端「放弃本次创作」位于 `.cs-drawerFoot` 且不在 `.cs-drawerBody`；已完成且无提示的远端任务不渲染 `.cs-drawerFoot`；终止 / 外部任务提示、放弃确认与交付预览测试继续通过。
   - `client-create-shared.test.tsx` / `client-remote-create-edge.test.tsx` / `design-contract.test.ts`：任务抽屉结构、远端任务入口与设计契约继续通过。
 - **行为边界**：未在真实 DSH 窗口重载 / 截图，新任务抽屉的真实窗口视觉验收待补；交互与 DOM 结构由 jsdom 测试覆盖。远端运行时保持 `0.27.4`。
+- **官方包与安装（2026-12-29）**：PR [#115](https://github.com/wujiaming88/dsh-creator-studio/pull/115) 合入 main 的合并提交 `9292aa855cf12e401c63ec6945684d7e6c9b1c6e`（CI `verify` 通过；本地 `pnpm verify` exit 0），annotated tag `v0.27.17`；`pnpm release:pack v0.27.17` 生成官方 tarball `.releases/v0.27.17/wujiaming88-dsh-creator-studio-0.27.17.tgz`，SHA-256 `ccf173dfb0f5ec87c017a52d81cffd02294bdd5423791b40c92e0b1f40350068`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.17`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `71530ef1…` / `c6747ab9…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`（PID 117841 未变）。
 - **版本**：插件 `0.27.17`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 
 以下 v0.27.16 及更早记录保留当时事实与哈希，不作为 v0.27.17 的自动化结果。

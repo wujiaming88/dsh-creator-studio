@@ -314,7 +314,15 @@ export class LocalRemoteController {
       else {
         const unsettled=this.unsettled();
         const active=unsettled?null:await this.activeWork();
-        const result=await manager.upgrade(true,active,ignoreUnknown&&!unsettled&&active===null);
+        this.prepareState={running:true,startedAt:Date.now(),steps:{verify:{status:'pending'},node:{status:'pending'},upload:{status:'pending'},install:{status:'pending'}}};
+        let result!:Awaited<ReturnType<Manager['upgrade']>>;
+        try{
+          result=await manager.upgrade(true,active,ignoreUnknown&&!unsettled&&active===null,(event:RemotePrepareProgressEvent)=>{
+            this.prepareState={...this.prepareState,steps:{...this.prepareState.steps,[event.step]:{status:event.status,...(event.detail?{detail:event.detail}:{})}}};
+          });
+        }finally{
+          this.prepareState={...this.prepareState,running:false,finishedAt:Date.now()};
+        }
         this.check(epoch);this.view.upgradePending=result.deferred;
         const unknown=typeof result.reason==='string'&&(result.reason.includes('未知')||result.reason.includes('无法确认'));
         this.view.message=result.deferred?(unknown?'远端存在状态未知的任务，更新已延期；如确认没有需要保留的运行中任务，可在远端配置页选择忽略未知状态更新。':'远端存在运行中的任务，更新已延期；请等待任务结束后再检查。'):'更新完成，请重新连接。';

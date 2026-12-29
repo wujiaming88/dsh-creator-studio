@@ -292,6 +292,116 @@ describe('RemoteControlStore', () => {
     await expect(emptyStore.startPrepareConnect()).resolves.toBeNull();
   });
 
+  it('runs upgrade and optional reconnect in the background with the shared progress state', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    let finish!: (value: any) => void;
+    (f.api.upgrade as any).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const running = store.startUpgrade(true, true);
+    expect(store.startUpgrade()).toBe(running);
+    expect(store.prepareConnect).toMatchObject({ status: 'running', mode: 'upgrade', connectAfter: true, ignoreUnknown: true });
+    store.dismissPrepareConnect();
+    expect(store.prepareConnect.status).toBe('running');
+    finish({ host: hostA, phase: 'disconnected' });
+    await running;
+    expect(store.prepareConnect.status).toBe('done');
+    expect(f.api.upgrade).toHaveBeenCalledWith(true);
+    expect(f.api.connect).toHaveBeenCalledTimes(1);
+    store.dismissPrepareConnect();
+    expect(store.prepareConnect.status).toBe('idle');
+    const empty = fixture();
+    const emptyStore = new RemoteControlStore(empty.api);
+    await emptyStore.init();
+    await expect(emptyStore.startUpgrade()).resolves.toBeNull();
+    emptyStore.dispose();
+    await expect(emptyStore.startUpgrade()).resolves.toBeNull();
+  });
+
+  it('reports a deferred upgrade in the background state and allows retrying', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    const message = '远端存在状态未知的任务，更新已延期；如确认没有需要保留的运行中任务，可在远端配置页选择忽略未知状态更新。';
+    (f.api.upgrade as any).mockImplementationOnce(async () => {
+      f.setView({ ...f.view, upgradePending: true, message });
+      return { ...f.view, upgradePending: true, message };
+    });
+    await store.startUpgrade(false, true);
+    expect(store.prepareConnect.status).toBe('error');
+    expect(store.prepareConnect.error).toContain('更新已延期');
+    expect(store.prepareConnect.ignoreUnknown).toBe(false);
+    expect(f.api.connect).not.toHaveBeenCalled();
+  });
+
+  it('uses result or fallback text for deferred upgrades and tolerates error progress steps', async () => {
+    const first = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    const firstStore = new RemoteControlStore(first.api);
+    await firstStore.init();
+    (first.api.upgrade as any).mockImplementationOnce(async () => {
+      first.setView({ ...first.view, upgradePending: true, message: undefined });
+      return { ...first.view, upgradePending: true, message: 'result message' };
+    });
+    await firstStore.startUpgrade(false, true);
+    expect(firstStore.prepareConnect.error).toContain('result message');
+    const second = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    const secondStore = new RemoteControlStore(second.api);
+    await secondStore.init();
+    (second.api.upgrade as any).mockImplementationOnce(async () => {
+      second.setView({ ...second.view, upgradePending: true, message: undefined });
+      return { ...second.view, upgradePending: true, message: undefined };
+    });
+    await secondStore.startUpgrade(false, true);
+    expect(secondStore.prepareConnect.error).toContain('更新已延期');
+    const third = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    const thirdStore = new RemoteControlStore(third.api);
+    await thirdStore.init();
+    third.setPrepareProgress({ running: true, steps: { verify: { status: 'error', detail: '验证失败' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
+    (third.api.upgrade as any).mockRejectedValueOnce(new Error('升级失败'));
+    await thirdStore.startUpgrade(false, true);
+    expect(thirdStore.prepareConnect.status).toBe('error');
+    expect(thirdStore.prepareConnect.steps.find(step => step.key === 'verify')?.status).toBe('error');
+  });
+
+  it('keeps reported progress errors when an upgrade resolves without connect', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    f.setPrepareProgress({ running: true, steps: { verify: { status: 'error', detail: '验证失败' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
+    (f.api.upgrade as any).mockImplementationOnce(async () => {
+      f.setView({ host: hostA, phase: 'disconnected', message: '更新完成，请重新连接。' });
+      return { host: hostA, phase: 'disconnected', message: '更新完成，请重新连接。' };
+    });
+    await store.startUpgrade(false, false);
+    expect(store.prepareConnect.steps.find(step => step.key === 'verify')?.status).toBe('error');
+    expect(store.prepareConnect.steps.find(step => step.key === 'connect')?.status).toBe('skipped');
+    expect(store.prepareConnect.status).toBe('done');
+  });
+
+  it('ignores an upgrade result or error after dispose', async () => {
+    const resolved = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    const resolvedStore = new RemoteControlStore(resolved.api);
+    await resolvedStore.init();
+    let finish!: (value: any) => void;
+    (resolved.api.upgrade as any).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const running = resolvedStore.startUpgrade(false, true);
+    resolvedStore.dispose();
+    finish({ host: hostA, phase: 'disconnected' });
+    await running;
+    expect(resolvedStore.prepareConnect.status).toBe('running');
+    expect(resolved.api.connect).not.toHaveBeenCalled();
+    const rejected = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    const rejectedStore = new RemoteControlStore(rejected.api);
+    await rejectedStore.init();
+    let fail!: (error: unknown) => void;
+    (rejected.api.upgrade as any).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    const failing = rejectedStore.startUpgrade(false, true);
+    rejectedStore.dispose();
+    fail(new Error('升级失败'));
+    await failing;
+    expect(rejectedStore.prepareConnect.status).toBe('running');
+  });
+
   it('tolerates progress polling failures, partial server steps and non-Error prepare failures', async () => {
     const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
     const store = new RemoteControlStore(f.api);
@@ -1346,20 +1456,41 @@ describe('remote config page · host lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: '检查并更新' }));
     const deferredDialog = await screen.findByRole('dialog', { name: '检查并更新远端运行时？' });
     fireEvent.click(within(deferredDialog).getByRole('button', { name: '确认更新' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByRole('region', { name: '远端更新进度' })).toBeTruthy();
     expect(await screen.findByText(/更新已延期/)).toBeTruthy();
     expect(screen.getAllByText(/更新已延期/)).toHaveLength(1);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(f.api.connect).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '重试更新' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '检查并更新' }));
     const upgradeDialog = await screen.findByRole('dialog', { name: '检查并更新远端运行时？' });
     fireEvent.click(within(upgradeDialog).getByRole('button', { name: '确认更新' }));
-    expect(await screen.findByText('更新完成，请重新连接。')).toBeTruthy();
+    expect(await screen.findByText('远端运行时已更新；请重新连接后继续。')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     fireEvent.click(screen.getByRole('button', { name: '连接并预检' }));
     await waitFor(() => expect(f.api.connect).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole('button', { name: '断开观察' }));
     await waitFor(() => expect(f.api.disconnect).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('已断开观察；远端任务不会被取消。')).toBeTruthy();
+  });
+
+  it('closes the update dialog immediately and shows background upgrade progress', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
+    let finish!: (value: any) => void;
+    (f.api.upgrade as any).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('button', { name: '更新并连接' }));
+    const dialog = await screen.findByRole('dialog', { name: '检查并更新远端运行时？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认更新' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByRole('region', { name: '远端更新进度' })).toBeTruthy();
+    expect(screen.getByText('正在更新远端运行时')).toBeTruthy();
+    expect(screen.getByText('后台继续，可切换页面。')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '更新并连接' }) as HTMLButtonElement).disabled).toBe(true);
+    finish({ host: hostA, phase: 'disconnected' });
+    await waitFor(() => expect(f.api.connect).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('远端运行时已更新并重新连接。')).toBeTruthy();
   });
 
   it('guides needs-update through update-and-connect', async () => {
@@ -1485,15 +1616,31 @@ describe('remote config page · host lifecycle', () => {
     expect(screen.getByRole('button', { name: '检查并更新' })).toBeTruthy();
   });
 
-  it('keeps the update dialog open when reconnecting after update fails', async () => {
+  it('closes the update dialog immediately and reports a reconnect failure in the progress panel', async () => {
     const f = fixture({ view: { host: hostA, phase: 'needs-update', capabilities }, hosts: savedHosts(hostA) });
     (f.api.connect as any).mockRejectedValueOnce(new Error('隧道不可用'));
     renderPage(f);
     fireEvent.click(await screen.findByRole('button', { name: '更新并连接' }));
     const dialog = await screen.findByRole('dialog', { name: '检查并更新远端运行时？' });
     fireEvent.click(within(dialog).getByRole('button', { name: '确认更新' }));
-    expect(await within(dialog).findByText(/运行时已更新，但重新连接失败：隧道不可用/)).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: '检查并更新远端运行时？' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByRole('region', { name: '远端更新进度' })).toBeTruthy();
+    expect(await screen.findByText(/连接并预检失败：隧道不可用/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '重试更新并连接' }));
+    await waitFor(() => expect(f.api.upgrade).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('远端运行时已更新并重新连接。')).toBeTruthy();
+  });
+
+  it('shows a retry action when prepare fails', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    (f.api.prepare as any).mockRejectedValueOnce(new Error('验证失败'));
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('button', { name: '准备环境并连接' }));
+    const dialog = await screen.findByRole('dialog', { name: '准备环境并连接？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备并连接' }));
+    expect(await screen.findByText('重试准备并连接')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '重试准备并连接' }));
+    await waitFor(() => expect(f.api.prepare).toHaveBeenCalledTimes(2));
   });
 
   it('renders a retryable boundary when the store cannot be read', async () => {

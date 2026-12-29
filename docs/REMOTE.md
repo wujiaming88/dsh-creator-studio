@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.27）
+# 远端工作位置与配置（v0.27.28）
 
 ## 一个外壳、一个工作位置
 
@@ -140,7 +140,8 @@
 - **活跃工作判定**：同步图片 / 音频调用的终态错误（`VALIDATION_ERROR` / `MEDIA_CWD_UNAVAILABLE` / `MEDIA_AUTH_MISSING` / `MEDIA_MODEL_UNAVAILABLE` / `MEDIA_UNAVAILABLE` / `MEDIA_API_ERROR` / `MEDIA_DOWNLOAD_FAILED` / `MEDIA_ABORTED`）不再视为未知工作；`sending` 或真正未知的异步媒体 / 网络失败仍保持保护。旧运行时的只读探测只按 `running` / `queue` / `pendingInput` 判断会话，不再把 `active:true`（当前会话标记）当作运行中。
 - **显式忽略未知状态**：`upgrade(confirmed, ignoreUnknown)` 仅在 `activeWork === null` 且用户显式确认「忽略未知状态更新」时跳过未知判定；`activeWork === true` 或停服前检查为 `BUSY` 时始终延期。确认弹窗会说明可能中断仍在进行的任务且不会自动重放。
 - **提示去重**：更新延期时只显示一条状态说明，区分「运行中任务」与「状态未知」；不再同时叠加顶部 actionNotice。
-- **版本**：远端运行时 `0.27.6`；插件 `0.27.27`。
+- **后台更新进度（v0.27.28）**：确认「更新并连接」后立即关闭弹窗，由 `RemoteControlStore.startUpgrade(ignoreUnknown, connectAfter)` 后台执行；复用初始化进度面板（6 步 verify / node / upload / install / start / connect），Host 在升级期间通过 `/prepare/progress` 暴露 prepareInternal 进度；可切换页面、失败可重试，成功且需要连接时自动重新连接。
+- **版本**：远端运行时 `0.27.6`；插件 `0.27.28`。
 
 ## 更新保证
 

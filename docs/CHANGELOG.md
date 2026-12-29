@@ -2,6 +2,15 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.28：远端更新改为后台进度流程
+
+- **问题**：点击「更新并连接」后确认弹窗一直停留在「处理中…」，直到远端更新完成；与初始化「准备环境并连接」确认后立即关闭弹窗、后台进度面板可切换页面的体验不一致。
+- **后台更新**：确认后立即关闭弹窗，`RemoteControlStore.startUpgrade(ignoreUnknown, connectAfter)` 在后台执行 `upgrade`（以及可选 `connect`），复用初始化进度面板（`mode:'upgrade'`、6 步 verify/node/upload/install/start/connect），显示「正在更新远端运行时」/「远端运行时更新完成」/「远端运行时更新失败」，可切换页面。
+- **进度与重试**：Host 在升级期间维护 `/prepare/progress` 状态并把 `prepareInternal` 的 verify/node/upload/install 事件透传；store 轮询进度并补 start/connect 步骤。失败时面板显示错误与「重试更新」/「重试更新并连接」；升级成功且需要连接时自动重新连接；仅检查更新时提示手动连接。
+- **提示去重**：进度面板显示期间不再同时显示独立的 `view.message`；面板错误只出现一次（失败步骤详情不再重复完整错误）。
+- **版本**：插件 `0.27.28`；远端运行时保持 `0.27.6`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+- **边界**：未在真实 DSH 窗口重新加载 / 截图；未对真实远端执行升级 / 重启。
+
 ## v0.27.27：修复远端更新被未知状态阻塞与重复提示
 
 - **问题**：远端配置页在更新延期时同时显示顶部 actionNotice 与卡片内 `view.message`，提示重复；同时一个终态失败的同步图片 / 音频媒体回执（`status:'unknown'`、`error.code:'MEDIA_API_ERROR'`）会永久被视为「运行中任务未知」，导致用户看到待更新却无法更新。

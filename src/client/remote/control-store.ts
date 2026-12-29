@@ -28,6 +28,9 @@ export type PrepareConnectStepStatus = 'pending' | 'active' | 'done' | 'skipped'
 export interface PrepareConnectStep { key: string; label: string; status: PrepareConnectStepStatus; detail: string; }
 export interface PrepareConnectState {
   status: 'idle' | 'running' | 'done' | 'error';
+  mode: 'prepare' | 'upgrade';
+  connectAfter: boolean;
+  ignoreUnknown: boolean;
   hostId: string;
   steps: PrepareConnectStep[];
   currentKey: string | null;
@@ -47,7 +50,7 @@ function prepareConnectSteps(): PrepareConnectStep[] {
   return PREPARE_STEP_DEFS.map(step => ({ ...step, status: 'pending' }));
 }
 function idlePrepareConnectState(): PrepareConnectState {
-  return { status: 'idle', hostId: '', steps: prepareConnectSteps(), currentKey: null, error: '', startedAt: null, finishedAt: null };
+  return { status: 'idle', mode: 'prepare', connectAfter: true, ignoreUnknown: false, hostId: '', steps: prepareConnectSteps(), currentKey: null, error: '', startedAt: null, finishedAt: null };
 }
 function prepareErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -556,6 +559,9 @@ export class RemoteControlStore {
     const job = ++this.prepareJob;
     this.prepareConnectState = {
       status: 'running',
+      mode: 'prepare',
+      connectAfter: true,
+      ignoreUnknown: false,
       hostId,
       steps: prepareConnectSteps(),
       currentKey: 'verify',
@@ -668,18 +674,108 @@ export class RemoteControlStore {
     }
   }
 
+  /**
+   * Run upgrade (and optional reconnect) as one background job using the same
+   * progress panel as prepare-connect. The confirmation modal closes immediately.
+   */
+  startUpgrade(ignoreUnknown = false, connectAfter = true): Promise<RemoteView | null> {
+    if (this.disposed) return Promise.resolve(null);
+    if (this.prepareConnectRun) return this.prepareConnectRun;
+    const hostId = this.currentView.host?.id ?? '';
+    if (!hostId) return Promise.resolve(null);
+    const job = ++this.prepareJob;
+    this.prepareConnectState = {
+      status: 'running',
+      mode: 'upgrade',
+      connectAfter,
+      ignoreUnknown,
+      hostId,
+      steps: prepareConnectSteps(),
+      currentKey: 'verify',
+      error: '',
+      startedAt: Date.now(),
+      finishedAt: null,
+    };
+    this.emit();
+    let run: Promise<RemoteView | null>;
+    run = this.runUpgrade(job, ignoreUnknown).finally(() => {
+      if (this.prepareConnectRun === run) this.prepareConnectRun = null;
+    });
+    this.prepareConnectRun = run;
+    return run;
+  }
+
+  private async runUpgrade(job: number, ignoreUnknown: boolean): Promise<RemoteView | null> {
+    let timer: ReturnType<typeof setInterval> | null = null;
+    try {
+      this.suspendAutoRecovery();
+      const upgradePromise = this.api.upgrade(ignoreUnknown);
+      timer = setInterval(() => { void this.pollPrepareProgress(job); }, 500);
+      void this.pollPrepareProgress(job);
+      const result = await upgradePromise as any;
+      if (timer) { clearInterval(timer); timer = null; }
+      if (job !== this.prepareJob || this.disposed) return null;
+      await this.pollPrepareProgress(job, true);
+      if (job !== this.prepareJob || this.disposed) return null;
+      await this.refresh();
+      if (job !== this.prepareJob || this.disposed) return null;
+      const deferred = result?.deferred === true || result?.upgradePending === true || this.currentView.upgradePending === true;
+      if (deferred) throw new Error(this.currentView.message || result?.message || '更新已延期：远端存在运行中或状态未知的工作。');
+      const serverSteps = this.prepareConnectState.steps.filter(step => REMOTE_PREPARE_SERVER_STEPS.includes(step.key as RemotePrepareStepKey));
+      if (!serverSteps.some(step => step.status === 'error')) {
+        for (const key of REMOTE_PREPARE_SERVER_STEPS) {
+          const step = this.prepareConnectState.steps.find(item => item.key === key);
+          if (step && (step.status === 'pending' || step.status === 'active')) {
+            this.prepareConnectState = {
+              ...this.prepareConnectState,
+              steps: this.prepareConnectState.steps.map(item => item.key === key ? { ...item, status: 'done' as const, detail: item.detail || '已完成' } : item),
+            };
+          }
+        }
+        this.emit();
+      }
+      this.updatePrepareStep('start', 'done', '远端服务已启动');
+      if (this.prepareConnectState.connectAfter) {
+        this.updatePrepareStep('connect', 'active', '建立 SSH 隧道，读取远端能力与快照');
+        const view = await this.connect();
+        if (job !== this.prepareJob || this.disposed) return null;
+        this.updatePrepareStep('connect', 'done', '已连接并完成预检');
+        this.prepareConnectState = { ...this.prepareConnectState, status: 'done', currentKey: null, error: '', finishedAt: Date.now() };
+        this.emit();
+        return view;
+      }
+      this.updatePrepareStep('connect', 'skipped', '未请求自动重连；请手动连接');
+      this.prepareConnectState = { ...this.prepareConnectState, status: 'done', currentKey: null, error: '', finishedAt: Date.now() };
+      this.emit();
+      return this.currentView;
+    } catch (error) {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (job !== this.prepareJob || this.disposed) return null;
+      await this.pollPrepareProgress(job, true);
+      if (job !== this.prepareJob || this.disposed) return null;
+      await this.refresh().catch(() => undefined);
+      if (job !== this.prepareJob || this.disposed) return null;
+      this.failPrepareConnect(error, job);
+      return null;
+    } finally {
+      if (timer) clearInterval(timer);
+    }
+  }
+
   private failPrepareConnect(error: unknown, job: number): void {
     if (job !== this.prepareJob || this.disposed) return;
     const message = prepareErrorMessage(error, '请稍后重试。');
+    const fallbackLabel = this.prepareConnectState.mode === 'upgrade' ? '远端更新' : '环境准备';
     const failed = this.prepareConnectState.steps.find(step => step.status === 'error')
       ?? this.prepareConnectState.steps.find(step => step.status === 'active')
       ?? this.prepareConnectState.steps.find(step => step.key === this.prepareConnectState.currentKey);
-    const steps = this.prepareConnectState.steps.map(step => step === failed ? { ...step, status: 'error' as const, detail: message } : step);
+    const stepDetail = this.prepareConnectState.mode === 'upgrade' ? '更新未完成，请查看下方说明。' : message;
+    const steps = this.prepareConnectState.steps.map(step => step === failed ? { ...step, status: 'error' as const, detail: stepDetail } : step);
     this.prepareConnectState = {
       ...this.prepareConnectState,
       status: 'error',
       currentKey: failed?.key ?? null,
-      error: `${failed?.label ?? '环境准备'}失败：${message}`,
+      error: `${failed?.label ?? fallbackLabel}失败：${message}`,
       finishedAt: Date.now(),
       steps,
     };

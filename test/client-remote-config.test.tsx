@@ -1086,6 +1086,8 @@ describe('remote config page · host configuration', () => {
     expect(within(list).getByText('开发机')).toBeTruthy();
     expect(within(list).getByText('受信服务')).toBeTruthy();
     expect(within(list).getByText('当前使用')).toBeTruthy();
+    fireEvent.click(within(list).getByRole('button', { name: '当前主机：开发机' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(within(list).getByRole('button', { name: '使用此主机：受信服务' }));
     const cancelledDialog = await screen.findByRole('dialog', { name: '切换到「受信服务」？' });
     fireEvent.click(within(cancelledDialog).getByRole('button', { name: '取消' }));
@@ -1188,7 +1190,7 @@ describe('remote config page · host configuration', () => {
   it('renders host summaries without optional fields and folded extra details', async () => {
     const bareManaged: RemoteHostConfig = { id: 'bare-m', name: '裸 SSH', mode: 'managed' };
     const bareExternal: RemoteHostConfig = { id: 'bare-e', name: '裸受信', mode: 'external' };
-    const richHost: RemoteHostConfig = { ...hostA, root: '/srv/studio', deploymentId: 'deploy-1' };
+    const richHost: RemoteHostConfig = { ...hostA, root: '/srv/studio', deploymentId: 'deploy-1', sshIdentityFile: '~/.ssh/id_ed25519' };
     const f = fixture({
       view: {
         host: richHost,
@@ -1205,6 +1207,9 @@ describe('remote config page · host configuration', () => {
     expect(screen.getByText('未知')).toBeTruthy();
     expect(screen.getByText('/srv/studio')).toBeTruthy();
     expect(screen.getByText('deploy-1')).toBeTruthy();
+    expect(within(list).getByText('devbox · dev@10.0.0.2:2222')).toBeTruthy();
+    expect(screen.getByText('~/.ssh/id_ed25519')).toBeTruthy();
+    expect(screen.getByText('dev@10.0.0.2:2222')).toBeTruthy();
   });
 
   it('does not load anything while inactive', async () => {
@@ -1266,7 +1271,7 @@ describe('remote config page · host lifecycle', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByRole('region', { name: '环境准备进度' })).toBeTruthy();
     expect(screen.getByText('正在准备远端环境')).toBeTruthy();
-    expect(screen.getByText('可以切换到其他页面，准备会在后台继续；返回远端页可查看最新进展。')).toBeTruthy();
+    expect(screen.getByText('后台继续，可切换页面。')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: '环境准备进度' }).getAttribute('aria-valuenow')).toBe('0');
     expect((screen.getByRole('button', { name: '准备环境并连接' }) as HTMLButtonElement).disabled).toBe(true);
     f.setPrepareProgress({ running: true, startedAt: 1, steps: { verify: { status: 'done', detail: '运行包与远端环境校验通过' }, node: { status: 'active', detail: '下载 Node 24.22.3 并校验 SHA-256' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
@@ -1459,6 +1464,62 @@ describe('remote config page · host lifecycle', () => {
 });
 
 describe('remote config page · remote Bot copies', () => {
+  it('switches the active host workspace between model and Bot tabs without stacking both sections', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    renderPage(f);
+    expect(await screen.findByRole('tabpanel', { name: '远端模型' })).toBeTruthy();
+    expect(screen.queryByRole('tabpanel', { name: '远端 Bot 运行副本' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: '同步本机模型…' })).toHaveLength(1);
+    const modelTab = screen.getByRole('tab', { name: '模型' });
+    const botTab = screen.getByRole('tab', { name: 'Bot 副本' });
+    expect(modelTab.getAttribute('aria-selected')).toBe('true');
+    expect(botTab.getAttribute('aria-selected')).toBe('false');
+    fireEvent.click(botTab);
+    expect(await screen.findByRole('tabpanel', { name: '远端 Bot 运行副本' })).toBeTruthy();
+    expect(screen.queryByRole('tabpanel', { name: '远端模型' })).toBeNull();
+    expect(botTab.getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText('远端 Bot 2 个')).toBeTruthy();
+    fireEvent.click(modelTab);
+    expect(await screen.findByRole('tabpanel', { name: '远端模型' })).toBeTruthy();
+    expect(screen.queryByRole('tabpanel', { name: '远端 Bot 运行副本' })).toBeNull();
+  });
+  it('renders compact model providers with default badges, provider ids and missing model lists', async () => {
+    const modelConfig = {
+      available: true,
+      providers: [
+        { id: 'ark', displayName: 'Ark 火山方舟', models: [{ id: 'm1', name: '模型一' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true, configured: true },
+        { id: 'plain', displayName: 'plain', models: [], configured: true },
+      ],
+      catalog: { available: true, providers: [], default: { provider: 'ark', model: 'm1' }, failures: [{ id: 'bad' }] },
+      default: { provider: 'ark', model: 'm1' }, defaultAvailable: true, message: '模型目录已更新。',
+    };
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA), modelConfig });
+    renderPage(f);
+    expect(await screen.findByText('Ark 火山方舟')).toBeTruthy();
+    expect(screen.getByText('ark')).toBeTruthy();
+    expect(screen.getByText('默认')).toBeTruthy();
+    expect(screen.getByLabelText('Ark 火山方舟 的模型').textContent).toContain('模型一 · 默认');
+    expect(screen.getByText('未列出模型')).toBeTruthy();
+    expect(screen.getByText('模型目录已更新。')).toBeTruthy();
+    expect(screen.getByText(/部分模型服务读取失败：bad/)).toBeTruthy();
+  });
+
+  it('renders deployed Bot copies without description, model or skills', async () => {
+    const snapshot = makeSnapshot();
+    snapshot.data.roles = [snapshot.data.roles[0]];
+    snapshot.data.roles[0].description = '';
+    snapshot.data.roles[0].model = null;
+    snapshot.deployments[snapshot.data.roles[0].id] = {
+      deploymentId: 'remote-deployment', roleId: snapshot.data.roles[0].id, sourceRoleId: 'source', sourceId: 'source-1',
+      roleRevision: 2, hash: 'c'.repeat(64), createdAt: 'now', skills: [],
+    };
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA), snapshot });
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Bot 副本' }));
+    expect(await screen.findByText('模型：远端 DSH 默认')).toBeTruthy();
+    expect(screen.getByText(/来源版本 v2/)).toBeTruthy();
+    expect(screen.getByText(/Skill：无/)).toBeTruthy();
+  });
   it('loads remote Bot copies only when ready and handles viewUnavailable deploys without resending', async () => {
     const snapshot = makeSnapshot();
     snapshot.data.roles[0].name = '远端研究员';
@@ -1473,6 +1534,7 @@ describe('remote config page · remote Bot copies', () => {
     };
     const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA), snapshot });
     renderPage(f);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Bot 副本' }));
     expect(await screen.findByText('远端研究员')).toBeTruthy();
     expect(screen.getByText('在远端整理资料')).toBeTruthy();
     expect(screen.getByText(/模型：远端模型/)).toBeTruthy();
@@ -1514,6 +1576,7 @@ describe('remote config page · remote Bot copies', () => {
     (f.api.deploySources as any).mockRejectedValueOnce(new Error('本机库损坏'));
     renderPage(f);
     expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Bot 副本' }));
     fireEvent.click(await screen.findByRole('button', { name: '从本机模板部署' }));
     const modal = await screen.findByRole('dialog', { name: '从本机模板部署 Bot' });
     expect(await within(modal).findByText('本机库损坏')).toBeTruthy();
@@ -1540,6 +1603,7 @@ describe('remote config page · remote Bot copies', () => {
     const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
     (f.api.snapshot as any).mockRejectedValueOnce(new Error('远端列表不可读'));
     renderPage(f);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Bot 副本' }));
     expect(await screen.findByText('远端列表不可读')).toBeTruthy();
     expect(screen.getByRole('button', { name: '刷新远端 Bot' })).toBeTruthy();
     f.setSnapshot({ ...makeSnapshot(), data: { ...makeSnapshot().data, roles: [] } });
@@ -1550,6 +1614,7 @@ describe('remote config page · remote Bot copies', () => {
   it('deploys with the returned snapshot and closes the dialogs', async () => {
     const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
     renderPage(f);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Bot 副本' }));
     expect(await screen.findByText('远端研究员')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '从本机模板部署' }));
     await screen.findByRole('option', { name: '本机模板 · v2' });
@@ -1585,7 +1650,7 @@ describe('remote config page · remote Bot copies', () => {
       modelSources: [{ id: 'ark', displayName: 'ark', api: 'openai-responses', baseURL: 'https://ark.example/api/v3', models: [{ id: 'm', name: '模型一' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true }],
     });
     renderPage(f);
-    expect(await screen.findByText('远端模型')).toBeTruthy();
+    expect(await screen.findByRole('tabpanel', { name: '远端模型' })).toBeTruthy();
     expect(await screen.findByText('ark')).toBeTruthy();
     expect(screen.getByText('凭据未配置')).toBeTruthy();
     expect(screen.getByLabelText('远端模型概览').textContent).toContain('模型服务 1');
@@ -1706,11 +1771,12 @@ describe('remote config page · remote Bot copies', () => {
     expect(screen.getByRole('dialog', { name: '同步本机模型到远端' })).toBeTruthy();
   });
 
-  it('shows a connection hint for the remote model section before the host is ready', async () => {
+  it('hides the remote workspace tabs and model actions before the host is ready', async () => {
     const f = fixture();
     renderPage(f);
-    expect(await screen.findByText('连接远端后可查看和同步模型配置；无需登录远端。')).toBeTruthy();
-    expect((screen.getByRole('button', { name: '刷新模型' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByText('还没有当前主机')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: '模型' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '刷新模型' })).toBeNull();
   });
 
   it('assesses default model availability for older remote runtimes', async () => {

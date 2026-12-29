@@ -1,7 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.27.15）
+# 雕龙阁 · 页面验收记录（v0.27.16）
 
-# 雕龙阁 · 页面验收记录（v0.27.15）
-
+> **v0.27.16（有条件通过 · 真实窗口截图待补）**：远端配置页重构为双栏布局：左侧主机栏合并「已保存主机」与「从本机 SSH 配置发现」，右侧当前主机工作区展示主机名 / 模式与阶段徽标 / 状态摘要 / 按阶段主操作 / 后台准备进度 / 折叠技术信息；就绪后以「模型 / Bot 副本」标签切换，不再纵向堆叠。移除页面说明与重复提示、合并当前主机与已保存主机、收敛模型同步与更新入口；复用既有 `Button` / `IconButton` / `Badge` / `Icon` / `Spinner` / `Notice` / `InlineError` / `EmptyState` 与暖纸墨绿 token，新增 `.cs-remoteWorkspace` / `.cs-remoteHostsPane` / `.cs-remoteHost*` / `.cs-remoteMain*` / `.cs-remoteTabs` / `.cs-remoteTab*` 布局类，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新双栏与标签工作区的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。功能、主机列表、标签切换与边界由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.16 段。
+>
 > **v0.27.15（有条件通过 · 真实窗口截图待补）**：远端配置页的「准备环境并连接」确认后立即关闭弹窗，改为非模态环境准备进度面板：标题 / 状态徽标、进度条与完成计数、6 个关键步骤（检查运行包与远端环境、准备 Node 运行时、上传雕龙阁运行时、安装 DSH 与雕龙阁插件、启动远端服务、连接并预检），每步显示进行中 / 已完成 / 已跳过 / 失败与详情；支持重试与关闭，准备中可切换侧栏页面。复用既有 `Button` / `Badge` / `Icon` / `Spinner` / `Notice` / `InlineError` 与暖纸墨绿 token，新增 `.cs-remotePrepare*` 布局样式，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新进度面板的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。功能、禁用态、错误定位与跨页面行为由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.15 段。
 >
 > **v0.27.14（待补真实窗口截图）**：修复立即追加后消息暂时消失。`placement:'steering'` 的待领取消息现在作为待确认用户气泡显示在聊天流末尾，复用既有用户气泡样式与附件展示，无新样式；durable `user/message` 到达后按 id 去重。未在真实 DSH 窗口重载 / 截图；v0.27.13 新队列 Dock 与本次待确认气泡的真实窗口视觉验收仍待补，当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。行为由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.14 段。

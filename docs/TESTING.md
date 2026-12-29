@@ -1,3 +1,18 @@
+# 测试与验证（v0.27.16 · 远端配置页 UX 重构）
+
+## v0.27.16 远端配置页 UX 重构（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1187 tests** 全部通过；statements **96.04%** / branches **90.15%** / functions **97.61%** / lines **98.54%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-remote-config.test.tsx`：双栏主机栏（当前主机高亮、切换确认、移除、SSH 发现添加 / 重新读取）；模型 / Bot 副本标签切换与不堆叠；紧凑 provider 行（默认徽标、provider id、未列出模型）；无描述 / 模型 / Skill 的 Bot 副本；后台准备进度、重试与关闭；原有模型同步、默认模型、部署与主机生命周期测试继续通过。
+  - `client-feature-isolation.test.tsx` / `client-work-location.test.tsx`：新布局下远端配置仍可从工作位置进入，主机 / SSH 发现 / 模型 / Bot 区域标题与空态可用；本地库失败时配置页仍可用。
+  - `client-shell-coverage.test.tsx`：远端配置导航、后台准备切换页面与完成 / 失败 toast、远端创作门禁守卫继续通过。
+  - 服务管理器 / 控制器 / API 阶段进度与失败定位测试保持通过（v0.27.15 新增能力未回退）。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，双栏与标签工作区的真实窗口视觉验收待补；未对真实远端执行准备 / 启动或模型同步，交互由 jsdom 测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.16`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.15 及更早记录保留当时事实与哈希，不作为 v0.27.16 的自动化结果。
+
 # 测试与验证（v0.27.15 · 环境准备后台任务与步骤进度）
 
 ## v0.27.15 环境准备后台任务与步骤进度（2026-12-29）

@@ -8,6 +8,7 @@
   - `design-contract.test.ts`：源码与样式均不再包含 `cs-chatMsg--continued`；继续锁定助手正文去边框与正常消息间距。
   - 既有任务抽屉、远端创作、交付文件与消息加载测试继续通过。
 - **行为边界**：未在真实 DSH 窗口重载 / 截图，逐条助手消息的真实窗口视觉验收待补；DOM 结构由 jsdom 与设计契约测试覆盖。远端运行时保持 `0.27.4`。
+- **官方包与安装（2026-12-29）**：PR [#117](https://github.com/wujiaming88/dsh-creator-studio/pull/117) 合入 main 的合并提交 `4b97e4f81fee5fa2429d2ed7c8e41bbe27896cef`（CI `verify` 通过；本地 `pnpm verify` exit 0），annotated tag `v0.27.18`；`pnpm release:pack v0.27.18` 生成官方 tarball `.releases/v0.27.18/wujiaming88-dsh-creator-studio-0.27.18.tgz`，SHA-256 `c5586cbda70f6307a7ab9c3f5873c8afa895668aca780d23d4ad96979e1327e0`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.18`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `2679d8a4…` / `8de2dfa4…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`（PID 117841 未变）。
 - **版本**：插件 `0.27.18`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 
 以下 v0.27.17 及更早记录保留当时事实与哈希，不作为 v0.27.18 的自动化结果。

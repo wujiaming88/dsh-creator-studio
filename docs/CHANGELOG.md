@@ -11,6 +11,8 @@
 - **版本**：插件版本提升到 `0.27.15`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，新进度面板的真实窗口视觉验收待补；未对真实远端执行「准备环境并连接」（会修改远端专用目录 / 启动服务），进度与错误路径由服务管理器、控制器、store、jsdom 与外壳测试覆盖。
 
+v0.27.15 已通过 PR [#111](https://github.com/wujiaming88/dsh-creator-studio/pull/111) 合入 main（merge `adbc5529f4dfb89cc048f6cc6ced6e8d3d6d11aa`），annotated tag `v0.27.15`；官方 tarball SHA-256 `2d2c756625359e8ebc09ba2837e88ccb335e7a3e9379eda547563ad982b00b40`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.15`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `d5bcd7e3…` / `6341b1d7…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.14：修复立即追加后消息暂时消失
 
 - **问题**：点击「立即追加」后，DSH 会把消息从 `next-turn` 队列移入 `next-step` inbox（`sessionState.queue` 中 `placement:'steering'`），等待当前 step 领取；旧投影只把 `queued` 条目放进队列 Dock，而聊天流只渲染 durable `user/message` 事件，因此从点击到当前 step 领取之间，消息既不在 Dock 也不在聊天流，看起来消失了。

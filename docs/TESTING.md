@@ -7,6 +7,7 @@
 - **设计契约**：`test/design-contract.test.ts` 锁定 `.cs-createContext` gap 6px、子项 padding 0 9px，以及 `@media (min-width: 1800px)` 单行规则；既有上下文条 / Preset / 创作页测试继续通过。
 - **版本**：插件 `0.27.26`；远端运行时保持 `0.27.5`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
 - **边界**：未在真实 DSH 窗口重新加载 / 截图，修复后的真实窗口视觉验收待补；用户提供的截图仅用于确认 Preset 换行问题，未作为验收截图归档。用户真实 `remote-primary` 仍为 `0.27.4`（PID 117841 未变），未升级 / 未重启。
+- **官方包与安装（2026-12-29）**：PR [#133](https://github.com/wujiaming88/dsh-creator-studio/pull/133) 合入 main 的合并提交 `a3e9d10dd3542fadda7ddd8eae5e04e7ed7d005c`（CI `verify` 通过；本地 `pnpm verify` exit 0），annotated tag `v0.27.26`；`pnpm release:pack v0.27.26` 生成官方 tarball（SHA-256 `d573018ad933c5cf97ad83582fed35cb9cc4b1ed41037fb4b5f10f86f40ba4b3`），解包 plugin version `0.27.26`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.27.26`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `907d13d7…` / `05ee3e04…` / `eebf4beb…` 与 tag 一致；远端运行时 manifest `0.27.5`（archiveHash `eebf4beb…`、hostHash `907d13d7…`）。只读检查用户真实 `remote-primary` 仍为 `0.27.4`（stage `v0.27.4-7a162a9034e8fd1a`、PID 117841、archiveHash `7a162a90…`），未升级、未重启。
 
 以下 v0.27.25 及更早记录保留当时事实与哈希，不作为 v0.27.26 的自动化结果。
 

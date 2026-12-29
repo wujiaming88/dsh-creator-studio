@@ -9,6 +9,8 @@
 - **版本**：插件版本提升到 `0.27.26`；远端运行时保持 `0.27.5`。数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
 - **边界**：未在真实 DSH 窗口重新加载 / 截图，修复后的真实窗口视觉验收待补；设计契约锁定 `gap: 6px`、子项 `padding: 0 9px` 与 `>=1800px` 单行规则。
 
+v0.27.26 已通过 PR [#133](https://github.com/wujiaming88/dsh-creator-studio/pull/133) 合入 main（merge `a3e9d10dd3542fadda7ddd8eae5e04e7ed7d005c`），annotated tag `v0.27.26`；官方 tarball SHA-256 `d573018ad933c5cf97ad83582fed35cb9cc4b1ed41037fb4b5f10f86f40ba4b3`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.26`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `907d13d7…` / `05ee3e04…` / `eebf4beb…` 与 tag 一致；远端运行时 `0.27.5`）。用户真实 `remote-primary` 仍为 `0.27.4`，未升级、未重启（PID 117841 未变）。
+
 ## v0.27.25：流式附件上传与交付文件流式下载
 
 - **问题**：附件上传仍把整文件 base64 编码进 JSON action（单文件 20 MB、本地 JSON body 30 MB 上限）；远端交付文件下载在客户端与控制层两层整包缓冲；上传 / 下载上限偏小。

@@ -51,6 +51,41 @@ export const conversationModelOverrideSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('custom'), model: textModelSelectionSchema }),
 ]);
 
+export const executionRuntimeIdSchema = z.enum(['dsh', 'codex', 'claude-code'], { error: '不支持的执行运行时' });
+
+export const runtimeConversationConfigSchema = z.object({
+  model: z.string().min(1).max(240).optional(),
+  reasoningEffort: z.string().min(1).max(120).optional(),
+  mode: z.string().min(1).max(120).optional(),
+}).strict();
+
+export const runtimeOptionSchema = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  description: z.string().optional(),
+});
+
+export const runtimeInfoSchema = z.object({
+  id: executionRuntimeIdSchema,
+  name: z.string(),
+  available: z.boolean(),
+  prepared: z.boolean().optional(),
+  message: z.string().optional(),
+  cliVersion: z.string().optional(),
+  adapterVersion: z.string().optional(),
+  models: z.array(runtimeOptionSchema).optional(),
+  efforts: z.array(runtimeOptionSchema).optional(),
+  modes: z.array(runtimeOptionSchema).optional(),
+  defaultModelId: z.string().optional(),
+  defaultEffort: z.string().optional(),
+  defaultMode: z.string().optional(),
+});
+
+export const runtimeCatalogSchema = z.object({
+  defaultRuntimeId: executionRuntimeIdSchema,
+  runtimes: z.array(runtimeInfoSchema),
+});
+
 export const roleProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -161,6 +196,8 @@ export const conversationSchema = z.object({
   sessionId: z.string(),
   agentPreset: z.string().nullable(),
   modelOverride: conversationModelOverrideSchema.optional(),
+  runtime: executionRuntimeIdSchema.optional(),
+  runtimeConfig: runtimeConversationConfigSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   lastActiveAt: z.string(),
@@ -186,6 +223,8 @@ export const studioDataSchema = z.object({
   pendingAttachments: z.array(creationAttachmentSchema),
   /** 仅 snapshot 携带的运行时目录；持久化数据中不包含。 */
   executionCatalog: executionCatalogSchema.optional(),
+  /** 仅 snapshot 携带的会话级运行时目录；不写入数据库。 */
+  runtimeCatalog: runtimeCatalogSchema.optional(),
   /** 仅 snapshot 携带的运行时交付物索引；文件不写入数据库。 */
   artifacts: z.record(z.string(), z.array(creationArtifactSchema)).optional(),
 }).superRefine((data, ctx) => {

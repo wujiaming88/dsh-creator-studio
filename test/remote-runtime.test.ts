@@ -12,20 +12,209 @@ import type { RemoteCommand } from '../src/shared/remote';
 
 const cleanup:Array<()=>Promise<void>>=[];afterEach(async()=>{await Promise.all(cleanup.splice(0).map(f=>f()));});
 async function runtimeHTTP(runtime:RemoteStudioCoordinator){const server=http.createServer(createRemoteRuntimeHandler(runtime,{admit:()=>({peer:{principal:{kind:'owner'}}})}));await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));cleanup.push(()=>new Promise<void>(resolve=>{server.closeAllConnections();server.close(()=>resolve());}));return `http://127.0.0.1:${(server.address() as AddressInfo).port}/creator-studio/runtime`;}
-async function fixture(overrides:any={}){
+async function fixture(overrides:any={}, coordinatorOptions:any={}){
  const root=await mkdtemp(path.join(os.tmpdir(),'cs-runtime-'));const live=new Map<string,any>();const creates:any[]=[];const inputs:any[]=[];
  const services:any={agents:{create:vi.fn(async(call:any)=>{creates.push(call);const events:any[]=[];const agent:any={id:call.sessionId,session:{header:{id:call.sessionId,...call.meta},readEvents:async()=>events},status:'idle',model:{current:()=>call.agentOptions},inbox:{nextTurn:[],nextStep:[],clear(){this.nextTurn=[];this.nextStep=[];}},followup(m:any){inputs.push(m);events.push({type:'agent/inbox/spliced',data:{inserted:[m]}});this.inbox.nextTurn.push(m);},whenIdle:async()=>{agent.status='idle';events.push({type:'turn/end',data:{}});}};await call.setup({get:()=>({section:vi.fn()})});live.set(call.sessionId,agent);return {agent};}),get:(id:string)=>live.get(id),resume:vi.fn(async(call:any)=>{const agent=live.get(call.resumeSessionId);if(!agent)throw new Error('cold missing');return {agent};})},agentPresets:{resolve:async(id:string)=>({id:id || 'standard'}),mount:vi.fn(),inspectCompositions:()=>[]},agentDefaultModel:{currentSelection:()=>({provider:'test',model:'model'})},nativeLlm:{resolveModelInfo:async()=>({inputModalities:['text','image']})},llm:{catalog:async()=>({available:true,providers:[{id:'test',name:'Test',models:[{id:'model'}]}],default:null,failures:[]})},sessionController:{prompt:vi.fn(async(r:any)=>{const a=live.get(r.sessionId);if(!a.inbox.nextTurn.some((m:any)=>m.source.rpcId===r.requestId)){const m={id:r.requestId,source:{kind:'user',rpcId:r.requestId},content:r.content};a.inbox.nextTurn.push(m);inputs.push(m);}return {accepted:true};}),cancel:vi.fn(async()=>({accepted:true}))},...overrides};
- const registered:any[]=[];const runtime=new RemoteStudioCoordinator({rootDir:root,services,onAgent:a=>registered.push(a),hostHash:'test-hash',runtimeOnly:true});await runtime.init();cleanup.push(async()=>{runtime.close();await rm(root,{recursive:true,force:true});});
+ const registered:any[]=[];const runtime=new RemoteStudioCoordinator({rootDir:root,services,onAgent:a=>registered.push(a),hostHash:'test-hash',runtimeOnly:true,...coordinatorOptions});await runtime.init();cleanup.push(async()=>{runtime.close();await rm(root,{recursive:true,force:true});});
  let seq=0;async function action(action:string,payload:Record<string,unknown>={},target:{conversationId?:string;creationId?:string;expectedBriefDigest?:string}={}){const snap=await runtime.snapshot(target.conversationId);const key=target.creationId?`creation:${target.creationId}`:target.conversationId?`conversation:${target.conversationId}`:null;return runtime.action({operationId:`op-${++seq}`,action,payload,...target,...(key?{expectedRevision:snap.revisions[key] ?? 0}:{})});}
  async function start(){const made=await action('conversation.create');const id=(made.receipt.result as any).conversationId;const data=(await runtime.snapshot(id)).data;const bot=data.roles[0].id;const sent=await action('conversation.chat',{text:'请创作',botId:bot},{conversationId:id});expect(sent.receipt.error).toBeUndefined();return {...sent.receipt.result as any};}
  async function brief(started:any){return runtime.engine.dispatch({type:'brief.submit',payload:{sessionId:started.sessionId,title:'任务',content:'正文',_tool:{operationId:'brief-1'}}});}
  async function execute(started:any){const snap=await runtime.snapshot(started.conversationId);const b=snap.data.creations.find(c=>c.id===started.creationId)!.brief!;return action('creation.execute',{title:'用户编辑标题',content:'用户编辑正文'},{conversationId:started.conversationId,creationId:started.creationId,expectedBriefDigest:briefDigest(b)});}
  return {root,runtime,services,live,creates,inputs,registered,action,start,brief,execute};
 }
+function fakeAcpManager(){
+  const catalog:any={defaultRuntimeId:'dsh',runtimes:[
+    {id:'dsh',name:'DSH',available:true,prepared:true},
+    {id:'codex',name:'Codex',available:true,prepared:true,cliVersion:'0.180.0',adapterVersion:'2.18.0',models:[{id:'m1',name:'M1'},{id:'m2',name:'M2'}],efforts:[{id:'low',name:'Low'},{id:'high',name:'High'}],modes:[{id:'workspace-write',name:'Workspace write'}],defaultModelId:'m1',defaultEffort:'low',defaultMode:'workspace-write'},
+  ]};
+  const acp:any={
+    runtimeCatalog:vi.fn(async()=>structuredClone(catalog)),
+    runtimes:vi.fn(async()=>structuredClone(catalog)),
+    prepareRuntime:vi.fn(async(runtime:string)=>({id:runtime,name:'Codex',available:true,prepared:true})),
+    enqueuePrompt:vi.fn(async()=>({queued:false,accepted:true})),
+    sessionState:vi.fn(async()=>({running:false,queue:[],pendingInput:[]})),
+    sessionEvents:vi.fn(async()=>({records:[],hasMore:false})),
+    sessionFollow:async function*(sessionId:string){yield {type:'snapshot',sessionId,records:[],hasMore:false};},
+    updateQueue:vi.fn(async()=>({accepted:true})),
+    interactionStream:async function*(){yield {type:'interaction',interaction:{eventId:'e1'}};},
+    answerInteraction:vi.fn(async()=>({settled:true})),
+    hasLiveSession:vi.fn(()=>true),
+    hasActiveWork:vi.fn(()=>false),
+    clearQueue:vi.fn(async()=>({queueCleared:true})),
+    cancel:vi.fn(async()=>({stopped:true,idle:true})),
+    dispose:vi.fn(),
+  };
+  return {acp,catalog};
+}
+async function acpConversation(f:any,config:Record<string,unknown>={}){
+  const made=await f.action('conversation.create');const id=(made.receipt.result as any).conversationId;
+  const bot=(await f.runtime.snapshot(id)).data.roles[0].id;
+  await f.action('conversation.bot.set',{botId:bot},{conversationId:id});
+  const set=await f.action('conversation.runtime.set',{runtime:'codex',...config},{conversationId:id});
+  const sent=await f.action('conversation.chat',{text:'请创作',botId:bot},{conversationId:id});
+  return {id,bot,set,sent,sessionId:(sent.receipt.result as any)?.sessionId,creationId:(sent.receipt.result as any)?.creationId};
+}
+async function markAcpReady(f:any,sessionId:string){const store=new RemoteRuntimeStore(await f.runtime.engine.controlDatabase());const b=store.binding(sessionId)!;store.put('binding',sessionId,{...b,runtimeReady:true});return store;}
 describe('remote runtime durable coordinator',()=>{
+ it('reports host fallbacks, rejects missing snapshots and classifies committed/terminal/unknown media work',async()=>{
+  const f=await fixture({}, {hostHash:undefined,runtimeOnly:undefined});
+  expect(await f.runtime.capabilities()).toMatchObject({hostHash:'unverified',runtimeOnly:false});
+  await expect(f.runtime.snapshot('missing-conversation')).rejects.toMatchObject({code:'NOT_FOUND'});
+  const store=new RemoteRuntimeStore(await f.runtime.engine.controlDatabase());
+  store.put('mediaReceipt','m-committed',{status:'committed'});
+  expect((await f.runtime.capabilities()).activeWork).toBe(false);
+  store.put('mediaReceipt','m-audio',{status:'unknown',name:'creator_studio_audio_generate',error:{code:'MEDIA_API_ERROR'}});
+  expect((await f.runtime.capabilities()).activeWork).toBe(false);
+  store.put('mediaReceipt','m-video',{status:'unknown',name:'creator_studio_video_generate'});
+  expect((await f.runtime.capabilities()).activeWork).toBeNull();
+  store.put('mediaReceipt','m-image-no-error',{status:'unknown',name:'creator_studio_image_generate'});
+  expect((await f.runtime.capabilities()).activeWork).toBeNull();
+ });
+ it('validates command targets, revisions and retired bindings, and treats bindings without runtime as DSH',async()=>{
+  const f=await fixture();const made=await f.action('conversation.create');const id=(made.receipt.result as any).conversationId;
+  let response=await f.runtime.action({operationId:'v1',action:'conversation.rename',conversationId:'missing',payload:{title:'x'}});expect(response.receipt.error).toMatchObject({code:'NOT_FOUND'});
+  response=await f.runtime.action({operationId:'v2',action:'conversation.rename',conversationId:id,payload:{title:'x'}});expect(response.receipt.error).toMatchObject({code:'VALIDATION_ERROR'});
+  response=await f.runtime.action({operationId:'v3',action:'conversation.rename',conversationId:id,expectedRevision:0,payload:{title:'x',creationId:'other'}});expect(response.receipt.error).toMatchObject({code:'VALIDATION_ERROR'});
+  response=await f.runtime.action({operationId:'v4',action:'creation.execute',conversationId:id,expectedRevision:0,payload:{title:'x',content:'y'}});expect(response.receipt.error).toMatchObject({code:'VALIDATION_ERROR'});
+  const started=await f.start();const store=new RemoteRuntimeStore(await f.runtime.engine.controlDatabase());
+  const binding=store.binding(started.sessionId)!;store.put('binding',started.sessionId,{...binding,deleted:true});
+  response=await f.action('conversation.chat',{text:'after delete'},{conversationId:started.conversationId});expect(response.receipt).toMatchObject({status:'rejected',error:{code:'FORBIDDEN'}});
+  store.put('binding',started.sessionId,{...binding,runtime:undefined});
+  await expect(f.runtime.sessionState(started.sessionId)).rejects.toMatchObject({code:'NOT_FOUND'});
+  const again=await f.action('conversation.chat',{text:'after runtime reset'},{conversationId:started.conversationId});expect(again.receipt.status).toBe('admitted');
+  const withIds=await f.action('conversation.chat',{text:'explicit empty attachments',attachmentIds:[]},{conversationId:started.conversationId});expect(withIds.receipt.status).toBe('admitted');
+ });
+ it('reports DSH queue clear when the native inbox refuses to clear',async()=>{
+  const f=await fixture();const s=await f.start();const agent=f.live.get(s.sessionId);
+  agent.inbox.clear=vi.fn();agent.inbox.nextTurn.push({id:'queued-message'});
+  const response=await f.action('session.queue.clear',{},{conversationId:s.conversationId});
+  expect(response.receipt).toMatchObject({status:'unknown',error:{code:'NATIVE_STOP_UNKNOWN'}});
+  agent.inbox.nextTurn=[];agent.inbox.nextStep=[{id:'queued-step'}];
+  const nextStep=await f.action('session.queue.clear',{},{conversationId:s.conversationId});
+  expect(nextStep.receipt).toMatchObject({status:'unknown',error:{code:'NATIVE_STOP_UNKNOWN'}});
+ });
+ it('reports ACP runtime loss during launch and abandons by creation id alone',async()=>{
+  const {acp,catalog}=fakeAcpManager();const f=await fixture({}, {acpManager:acp});const made=await f.action('conversation.create');const id=(made.receipt.result as any).conversationId;const bot=(await f.runtime.snapshot(id)).data.roles[0].id;
+  await f.action('conversation.bot.set',{botId:bot},{conversationId:id});await f.action('conversation.runtime.set',{runtime:'codex'},{conversationId:id});
+  const unavailable={...structuredClone(catalog),runtimes:[{...catalog.runtimes[0]},{...catalog.runtimes[1],available:false,message:'Codex 未准备'}]};
+  let calls=0;acp.runtimeCatalog.mockReset();acp.runtimeCatalog.mockImplementation(async()=>{calls++;return calls===4?unavailable:structuredClone(catalog);});
+  let sent=await f.action('conversation.chat',{text:'x',botId:bot},{conversationId:id});expect(sent.receipt).toMatchObject({status:'rejected',error:{code:'RUNTIME_UNAVAILABLE'}});
+  const silent={...structuredClone(catalog),runtimes:[{...catalog.runtimes[0]},{...catalog.runtimes[1],available:false}]};
+  calls=0;acp.runtimeCatalog.mockImplementation(async()=>{calls++;return calls===4?silent:structuredClone(catalog);});
+  sent=await f.action('conversation.chat',{text:'x',botId:bot},{conversationId:id});expect(sent.receipt).toMatchObject({status:'rejected',error:{code:'RUNTIME_UNAVAILABLE'}});
+  acp.runtimeCatalog.mockImplementation(async()=>structuredClone(catalog));
+  const started=await acpConversation(f);
+  const abandon=await f.action('creation.abandon',{queue:'discard'},{creationId:started.creationId});expect(abandon.receipt).toMatchObject({status:'committed',result:{abandoned:true,stopped:true}});
+ });
+ it('rejects ACP bindings whose pinned runtime conflicts and falls back to the call runtime config',async()=>{
+  const {acp}=fakeAcpManager();const f=await fixture({}, {acpManager:acp});
+  const dsh=await f.start();await f.brief(dsh);
+  const store=new RemoteRuntimeStore(await f.runtime.engine.controlDatabase());const dshBinding=store.binding(dsh.sessionId)!;
+  store.put('binding',dsh.sessionId,{...dshBinding,runtime:undefined,spec:{...dshBinding.spec,runtime:'codex'}});
+  const conflicted=await f.execute(dsh);expect(conflicted.receipt).toMatchObject({status:'rejected',error:{code:'SPEC_CONFLICT'}});
+  const started=await acpConversation(f);await f.runtime.engine.dispatch({type:'brief.submit',payload:{sessionId:started.sessionId,title:'任务',content:'正文',_tool:{operationId:'brief-2'}}});
+  const acpBinding=store.binding(started.sessionId)!;const {runtimeConfig:_removed,...specWithoutConfig}=acpBinding.spec;
+  store.put('binding',started.sessionId,{...acpBinding,spec:specWithoutConfig});
+  const executed=await f.execute(started);expect(executed.receipt.status).toBe('admitted');expect(acp.enqueuePrompt).toHaveBeenCalled();
+ });
+ it('routes runtimes/prepare and runs ACP conversations and followups without creating DSH agents',async()=>{
+  const {acp,catalog}=fakeAcpManager();const f=await fixture({}, {acpManager:acp});
+  expect(await f.runtime.runtimes()).toEqual(catalog);expect(await f.runtime.prepareRuntime('codex',true)).toMatchObject({id:'codex',available:true});expect(acp.prepareRuntime).toHaveBeenCalledWith('codex',true);
+  const made=await f.action('conversation.create');const id=(made.receipt.result as any).conversationId;const bot=(await f.runtime.snapshot(id)).data.roles[0].id;
+  await f.action('conversation.bot.set',{botId:bot},{conversationId:id});
+  const set=await f.action('conversation.runtime.set',{runtime:'codex',model:'m2',reasoningEffort:'high'},{conversationId:id});
+  expect(set.receipt.result).toMatchObject({runtime:'codex',runtimeConfig:{model:'m2',reasoningEffort:'high',mode:'workspace-write'}});
+  const sent=await f.action('conversation.chat',{text:'第一次',botId:bot},{conversationId:id});
+  expect(sent.receipt.status).toBe('admitted');expect(acp.enqueuePrompt).toHaveBeenCalledTimes(1);
+  expect(acp.enqueuePrompt.mock.calls[0][0]).toMatchObject({runtime:'codex',runtimeReady:false,spec:{runtime:'codex',runtimeConfig:{model:'m2',reasoningEffort:'high',mode:'workspace-write'}}});
+  expect(f.creates).toHaveLength(0);
+  const sessionId=(sent.receipt.result as any).sessionId;
+  const again=await f.action('conversation.chat',{text:'第二次'},{conversationId:id});
+  expect(again.receipt.status).toBe('admitted');expect(acp.enqueuePrompt).toHaveBeenCalledTimes(2);expect(acp.enqueuePrompt.mock.calls[1][1].text).toBe('第二次');
+  expect((await f.runtime.snapshot(id)).data.conversations[0]).toMatchObject({runtime:'codex',sessionId,runtimeConfig:{model:'m2'}});
+  acp.hasActiveWork.mockReturnValue(true);expect(await f.runtime.capabilities()).toMatchObject({activeWork:true});acp.hasActiveWork.mockReturnValue(false);
+  acp.dispose.mockClear();f.runtime.close();expect(acp.dispose).toHaveBeenCalledTimes(1);
+ });
+ it('rejects ACP chat when the runtime is unavailable or session config is outside the live catalog',async()=>{
+  const {acp,catalog}=fakeAcpManager();const f=await fixture({}, {acpManager:acp});
+  const made=await f.action('conversation.create');const id=(made.receipt.result as any).conversationId;const bot=(await f.runtime.snapshot(id)).data.roles[0].id;
+  await f.action('conversation.bot.set',{botId:bot},{conversationId:id});
+  await f.action('conversation.runtime.set',{runtime:'codex'},{conversationId:id});
+  catalog.runtimes[1].models=[{id:'m2',name:'M2'}];
+  let sent=await f.action('conversation.chat',{text:'x',botId:bot},{conversationId:id});expect(sent.receipt).toMatchObject({status:'rejected',error:{code:'VALIDATION_ERROR'}});
+  catalog.runtimes[1].models=[{id:'m1',name:'M1'}];catalog.runtimes[1].efforts=[{id:'high',name:'High'}];
+  sent=await f.action('conversation.chat',{text:'x',botId:bot},{conversationId:id});expect(sent.receipt).toMatchObject({status:'rejected',error:{code:'VALIDATION_ERROR'}});
+  catalog.runtimes[1].efforts=[{id:'low',name:'Low'}];catalog.runtimes[1].modes=[{id:'read-only',name:'Read only'}];
+  sent=await f.action('conversation.chat',{text:'x',botId:bot},{conversationId:id});expect(sent.receipt).toMatchObject({status:'rejected',error:{code:'VALIDATION_ERROR'}});
+  catalog.runtimes[1].modes=[{id:'workspace-write'}];catalog.runtimes[1].available=false;catalog.runtimes[1].message='Codex 尚未准备';
+  sent=await f.action('conversation.chat',{text:'x',botId:bot},{conversationId:id});expect(sent.receipt).toMatchObject({status:'rejected',error:{code:'RUNTIME_UNAVAILABLE'}});
+  catalog.runtimes.splice(1,1);
+  sent=await f.action('conversation.chat',{text:'x',botId:bot},{conversationId:id});expect(sent.receipt).toMatchObject({status:'rejected',error:{code:'RUNTIME_UNAVAILABLE'}});
+  expect(acp.enqueuePrompt).not.toHaveBeenCalled();expect((await f.runtime.snapshot(id)).data.conversations[0].sessionId).toBe('');
+ });
+ it('marks failed ACP deliveries unknown and recovers without replaying unknown or cut inputs',async()=>{
+  const {acp}=fakeAcpManager();acp.enqueuePrompt.mockRejectedValueOnce(Object.assign(new Error('enqueue failed'),{code:'SESSION_START_FAILED'}));
+  const f=await fixture({}, {acpManager:acp});const made=await f.action('conversation.create');const id=(made.receipt.result as any).conversationId;const bot=(await f.runtime.snapshot(id)).data.roles[0].id;
+  await f.action('conversation.bot.set',{botId:bot},{conversationId:id});await f.action('conversation.runtime.set',{runtime:'codex'},{conversationId:id});
+  const sent=await f.action('conversation.chat',{text:'x',botId:bot},{conversationId:id});
+  expect(sent.receipt).toMatchObject({status:'unknown',error:{code:'SESSION_START_FAILED'}});
+  const opId=sent.receipt.operationId;const store=new RemoteRuntimeStore(await f.runtime.engine.controlDatabase());
+  expect(store.outbox(opId)[0]).toMatchObject({status:'unknown'});
+  expect(await f.runtime.operation(opId)).toMatchObject({status:'unknown'});
+  const op=store.operation(opId)!;store.saveOperation({...op,receipt:{operationId:op.receipt.operationId,action:op.receipt.action,status:'unknown'}});
+  expect(await f.runtime.recover(opId)).toMatchObject({status:'unknown',error:{code:'UNKNOWN_RESULT'}});
+  const current=store.outbox(opId)[0];store.saveOutbox({...current,status:'cut'});
+  expect(await f.runtime.recover(opId)).toMatchObject({status:'unknown',error:{code:'INPUT_CUT'}});
+  expect(acp.enqueuePrompt).toHaveBeenCalledTimes(1);
+ });
+ it('delegates ACP session state, history, follow, queue, interactions and rejects wrong or terminated sessions',async()=>{
+  const {acp}=fakeAcpManager();const f=await fixture({}, {acpManager:acp});const started=await acpConversation(f);const sessionId=started.sessionId;
+  expect(await f.runtime.sessionState(sessionId)).toEqual({running:false,queue:[],pendingInput:[]});expect(acp.sessionState).toHaveBeenCalledWith(sessionId);
+  expect(await f.runtime.sessionEvents(sessionId,5,10)).toEqual({records:[],hasMore:false});expect(acp.sessionEvents).toHaveBeenCalledWith(sessionId,5,10);
+  expect(await f.runtime.updateQueue(sessionId,'item',{kind:'remove'})).toEqual({accepted:true});expect(acp.updateQueue).toHaveBeenCalledWith(sessionId,'item',{kind:'remove'});
+  expect(await f.runtime.answerInteraction('e1','allowed-once','d1')).toEqual({settled:true});expect(acp.answerInteraction).toHaveBeenCalledWith('e1','allowed-once','d1');
+  for await(const frame of f.runtime.followSession(sessionId)){expect(frame).toMatchObject({type:'snapshot',sessionId});break;}
+  for await(const frame of f.runtime.interactionStream()){expect(frame).toMatchObject({type:'interaction'});break;}
+  await expect(f.runtime.sessionState('missing')).rejects.toMatchObject({code:'NOT_FOUND'});
+  const dsh=await f.start();await expect(f.runtime.sessionState(dsh.sessionId)).rejects.toMatchObject({code:'NOT_FOUND'});
+  const store=new RemoteRuntimeStore(await f.runtime.engine.controlDatabase());const b=store.binding(sessionId)!;const t=store.termination(b.creationId);store.put('termination',b.creationId,{...t,requestedAt:new Date().toISOString()});
+  await expect(f.runtime.sessionState(sessionId)).rejects.toMatchObject({code:'EXPIRED_EVENT'});
+ });
+ it('terminates ACP sessions for queue clear, cancel and abandon with explicit unknown outcomes',async()=>{
+  const {acp}=fakeAcpManager();const f=await fixture({}, {acpManager:acp});const started=await acpConversation(f);
+  let response=await f.action('session.queue.clear',{},{conversationId:started.id});expect(response.receipt).toMatchObject({status:'committed',result:{queueCleared:true}});expect(acp.clearQueue).toHaveBeenCalledWith(started.sessionId);
+  acp.cancel.mockResolvedValueOnce({stopped:false,idle:false});response=await f.action('session.cancel',{},{conversationId:started.id});expect(response.receipt).toMatchObject({status:'unknown',error:{code:'ACP_STOP_UNKNOWN'}});
+  acp.cancel.mockRejectedValueOnce(new Error('cancel failed'));response=await f.action('conversation.stop',{},{conversationId:started.id});expect(response.receipt).toMatchObject({status:'unknown',error:{code:'REMOTE_ERROR'}});
+  response=await f.action('session.cancel',{},{conversationId:started.id});expect(response.receipt).toMatchObject({status:'committed',result:{stopped:true,abandoned:false,externalWorkUnknown:true}});
+  response=await f.action('creation.abandon',{queue:'discard'},{conversationId:started.id,creationId:started.creationId});expect(response.receipt).toMatchObject({status:'committed',result:{stopped:true,abandoned:true,externalWorkUnknown:true}});
+  expect(acp.cancel).toHaveBeenLastCalledWith(started.sessionId,{clearQueue:true});
+  const store=new RemoteRuntimeStore(await f.runtime.engine.controlDatabase());expect(store.termination(started.creationId).abandonedAt).toBeTruthy();
+  store.put('operation','op-conflict',{command:{operationId:'op-conflict',action:'creation.abandon',conversationId:started.id,creationId:started.creationId,payload:{queue:'discard'}},hash:'conflict',epoch:0,receipt:{operationId:'op-conflict',action:'creation.abandon',status:'unknown'}});
+  await expect(f.runtime.recover('op-conflict')).rejects.toMatchObject({code:'OPERATION_CONFLICT'});
+  const draft=await f.action('conversation.create');const draftId=(draft.receipt.result as any).conversationId;const noSession=await f.action('session.cancel',{},{conversationId:draftId});expect(noSession.receipt).toMatchObject({status:'rejected'});
+ });
+ it('runs Studio brief/complete tools for a live ACP session and rejects invalid scopes or tools',async()=>{
+  const {acp}=fakeAcpManager();const f=await fixture({}, {acpManager:acp});const started=await acpConversation(f);const sessionId=started.sessionId;
+  acp.hasLiveSession.mockReturnValue(false);await expect(f.runtime.runMcpTool(sessionId,'creator_studio_brief_save',{title:'T',content:'C'},'call-1')).rejects.toMatchObject({code:'INVALID_STATE'});acp.hasLiveSession.mockReturnValue(true);
+  const cwd=path.join(f.root,'sessions',sessionId);await mkdir(cwd,{recursive:true});
+  expect(f.runtime.ownsSession(sessionId,cwd)).toBe(false);
+  const store=await markAcpReady(f,sessionId);expect(f.runtime.ownsSession(sessionId,cwd)).toBe(true);expect(f.runtime.ownsSession(sessionId,'/wrong')).toBe(false);
+  await expect(f.runtime.runMcpTool(sessionId,'unknown_tool',{},'call-x')).rejects.toMatchObject({code:'FORBIDDEN'});
+  await expect(f.runtime.runMcpTool(sessionId,'creator_studio_brief_save',null,'call-null')).rejects.toThrow();
+  await f.runtime.runMcpTool(sessionId,'creator_studio_brief_save',{title:'任务',content:'正文'},'call-1');
+  let snap=await f.runtime.snapshot(started.id);const brief=snap.data.creations[0].brief!;expect(brief).toMatchObject({title:'任务',content:'正文'});
+  const executed=await f.action('creation.execute',{title:'任务',content:'正文'},{conversationId:started.id,creationId:started.creationId,expectedBriefDigest:briefDigest(brief)});expect(executed.receipt.status).toBe('admitted');
+  await writeFile(path.join(cwd,'done.md'),'done');
+  await f.runtime.runMcpTool(sessionId,'creator_studio_execution_complete',{deliverables:['done.md']},'call-2');
+  snap=await f.runtime.snapshot(started.id);expect(snap.data.creations[0].completedAt).toBeTruthy();
+  const abandoned=await f.action('creation.abandon',{queue:'discard'},{conversationId:started.id,creationId:started.creationId});expect(abandoned.receipt).toMatchObject({status:'rejected',error:{code:'INVALID_STATE'}});
+  await expect(f.runtime.runMcpTool('missing','creator_studio_brief_save',{title:'T',content:'C'},'call-3')).rejects.toMatchObject({code:'NOT_FOUND'});
+  const b=store.binding(sessionId)!;const t=store.termination(b.creationId);store.put('termination',b.creationId,{...t,requestedAt:new Date().toISOString()});
+  await expect(f.runtime.runMcpTool(sessionId,'creator_studio_brief_save',{title:'T',content:'C'},'call-4')).rejects.toMatchObject({code:'EXPIRED_EVENT'});
+ });
  it('canonical hashes ignore object key ordering but retain array order',()=>{expect(canonical({b:2,a:1})).toBe(canonical({a:1,b:2}));expect(digest([1,2])).not.toBe(digest([2,1]));});
- it('keeps control schema separate from local user_version 5 and stable owner identity',async()=>{const f=await fixture();const sql=await f.runtime.engine.controlDatabase();expect(sql.pragma('user_version',{simple:true})).toBe(5);const s=new RemoteRuntimeStore(sql);expect(s.deploymentId).toBe((await f.runtime.capabilities()).deploymentId);expect(s.sourceId).toBe(new RemoteRuntimeStore(sql).sourceId);});
- it('reports version hash boot identity and runtime-only truthfully',async()=>{const f=await fixture();expect(await f.runtime.capabilities()).toMatchObject({protocol:1,version:'0.27.6',hostHash:'test-hash',runtimeOnly:true,activeWork:false,bootId:expect.any(String)});});
+ it('keeps control schema separate from local user_version 6 and stable owner identity',async()=>{const f=await fixture();const sql=await f.runtime.engine.controlDatabase();expect(sql.pragma('user_version',{simple:true})).toBe(6);const s=new RemoteRuntimeStore(sql);expect(s.deploymentId).toBe((await f.runtime.capabilities()).deploymentId);expect(s.sourceId).toBe(new RemoteRuntimeStore(sql).sourceId);});
+ it('reports version hash boot identity and runtime-only truthfully',async()=>{const f=await fixture();expect(await f.runtime.capabilities()).toMatchObject({protocol:1,version:'0.28.0',hostHash:'test-hash',runtimeOnly:true,activeWork:false,bootId:expect.any(String)});});
  it('creates independent blank conversations instead of reusing global active',async()=>{const f=await fixture();const a=await f.action('conversation.create'),b=await f.action('conversation.create');expect((a.receipt.result as any).conversationId).not.toBe((b.receipt.result as any).conversationId);});
  it('persists creation and binding before native input and registers only a bound scope',async()=>{const f=await fixture();const s=await f.start();expect(f.creates).toHaveLength(1);expect(f.registered).toHaveLength(1);expect(f.runtime.ownsSession(s.sessionId,path.join(f.root,'sessions',s.sessionId))).toBe(true);expect(f.runtime.ownsSession(s.sessionId,'/wrong')).toBe(false);expect((await f.runtime.snapshot(s.conversationId)).data.creations).toHaveLength(1);expect(f.inputs).toHaveLength(1);expect(f.inputs[0].source.kind).toBe('user');});
  it('same operation same payload returns receipt without repeated native side effect',async()=>{const f=await fixture();const made=await f.action('conversation.create'),id=(made.receipt.result as any).conversationId;const bot=(await f.runtime.snapshot(id)).data.roles[0].id;const c:RemoteCommand={operationId:'stable',action:'conversation.chat',conversationId:id,expectedRevision:0,payload:{text:'一次',botId:bot}};const a=await f.runtime.action(c),b=await f.runtime.action(c);expect(a.receipt).toEqual(b.receipt);expect(f.inputs).toHaveLength(1);await expect(f.runtime.action({...c,payload:{...c.payload,text:'不同'}})).rejects.toMatchObject({code:'OPERATION_CONFLICT'});});
@@ -67,7 +256,7 @@ describe('remote runtime durable coordinator',()=>{
  it('second manifest DB failure leaves the previously committed index readable',async()=>{const f=await fixture(),s=await f.start();await f.brief(s);await f.execute(s);const dir=path.join(f.root,'sessions',s.sessionId);await writeFile(path.join(dir,'old.txt'),'old');await writeFile(path.join(dir,'new.txt'),'new');await f.runtime.engine.dispatch({type:'execution.complete',payload:{sessionId:s.sessionId,deliverables:['old.txt'],_tool:{operationId:'complete-old'}}});const store=(f.runtime as any).store,original=store.put.bind(store);store.put=(kind:string,key:string,value:any)=>{if(kind==='file')throw new Error('manifest commit failed');return original(kind,key,value);};await expect(f.runtime.engine.dispatch({type:'execution.complete',payload:{sessionId:s.sessionId,deliverables:['new.txt'],_tool:{operationId:'complete-new'}}})).rejects.toThrow();expect((await f.runtime.artifactFileInfo(s.creationId,'old.txt')).artifact.path).toBe('old.txt');await expect(f.runtime.artifactFileInfo(s.creationId,'new.txt')).rejects.toMatchObject({code:'NOT_FOUND'});});
 it('view failure after transaction commit preserves receipt and never repeats the operation',async()=>{const f=await fixture(),engine=f.runtime.engine as any,original=engine.view.bind(engine);let calls=0;engine.view=async(data:any)=>{if(++calls===2)throw new Error('index unavailable');return original(data);};const c={operationId:'view-fail',action:'conversation.create',payload:{}};const a=await f.runtime.action(c);expect(a.receipt.status).toBe('committed');expect(a.receipt.viewUnavailable).toBe(true);const b=await f.runtime.action(c);expect(b.receipt.result).toEqual(a.receipt.result);expect((await f.runtime.snapshot()).data.conversations).toHaveLength(1);});
  it('remote bridge rejects out-of-scope one-shot and skill authoring loops',async()=>{const f=await fixture(),bridge=(f.runtime.engine as any).agentSessions;await expect(bridge.run({})).rejects.toMatchObject({code:'FORBIDDEN'});await expect(bridge.launchSkillAuthoring({})).rejects.toMatchObject({code:'FORBIDDEN'});await expect(bridge.launchConversation({})).rejects.toMatchObject({code:'FORBIDDEN'});expect(await bridge.followup('missing','text')).toBe(false);});
- it('control schema rejects unknown version without changing local user_version',async()=>{const f=await fixture(),sql=await f.runtime.engine.controlDatabase();sql.prepare('UPDATE remote_meta SET value=? WHERE key=?').run('unknown','schemaVersion');expect(()=>new RemoteRuntimeStore(sql)).toThrow('版本不兼容');expect(sql.pragma('user_version',{simple:true})).toBe(5);});
+ it('control schema rejects unknown version without changing local user_version',async()=>{const f=await fixture(),sql=await f.runtime.engine.controlDatabase();sql.prepare('UPDATE remote_meta SET value=? WHERE key=?').run('unknown','schemaVersion');expect(()=>new RemoteRuntimeStore(sql)).toThrow('版本不兼容');expect(sql.pragma('user_version',{simple:true})).toBe(6);});
  it('cold explicit continuation resumes only the same native identity and pinned model',async()=>{const f=await fixture(),s=await f.start(),agent=f.live.get(s.sessionId);(f.runtime as any).live.clear();f.live.clear();f.services.agents.resume=vi.fn(async(call:any)=>{await call.setup({get:()=>({section:vi.fn()})});f.live.set(s.sessionId,agent);return {agent};});f.services.agentDefaultModel.currentSelection=()=>({provider:'changed',model:'changed'});const r=await f.action('conversation.chat',{text:'继续'},{conversationId:s.conversationId});expect(r.receipt.status).toBe('admitted');expect(f.services.agents.resume).toHaveBeenCalledOnce();expect(f.services.agents.resume.mock.calls[0][0]).toMatchObject({resumeSessionId:s.sessionId,agentOptions:{provider:'test',model:'model'}});expect(f.creates).toHaveLength(1);});
  it('external native model deviation is detected instead of silently changed',async()=>{const f=await fixture(),s=await f.start();f.live.get(s.sessionId).model.current=()=>({provider:'external',model:'external'});const r=await f.action('conversation.chat',{text:'继续'},{conversationId:s.conversationId});expect(r.receipt.error?.code).toBe('SPEC_CONFLICT');expect(f.inputs).toHaveLength(1);});
  it('native skill-capable preset mounts only pinned bound stable package skills',async()=>{const f=await fixture();f.services.agentPresets.inspectCompositions=()=>[{id:'standard',modules:[{moduleName:'@deepseek-ai/dsh-skill-filesystem'},{moduleName:'@deepseek-ai/dsh-tool-skill'}]}];const snap=await f.runtime.snapshot(),role=snap.data.roles.find(r=>r.skillIds.length)!,pack={sourceId:'source-native',role,skills:snap.data.skills.filter(s=>role.skillIds.includes(s.id))},deployment=await f.runtime.deploy(pack);const made=await f.action('conversation.create'),id=(made.receipt.result as any).conversationId;const r=await f.action('conversation.chat',{text:'部署',botId:deployment.roleId},{conversationId:id});expect(r.receipt.status).toBe('admitted');const session=(r.receipt.result as any).sessionId;const manifest=JSON.parse(await readFile(path.join(f.root,'sessions',session,'.creator-studio','skills.json'),'utf8'));expect(manifest.slugs.sort()).toEqual(pack.skills.map(s=>s.slug).sort());});

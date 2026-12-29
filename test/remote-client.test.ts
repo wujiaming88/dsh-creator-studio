@@ -134,6 +134,50 @@ describe('independent RemoteDshClient',()=>{
   it('fences late completion after disconnect and close, preserves safe stream errors',async()=>{const f=await fixture();await f.client.connect();const client=f.client as any;const epoch=f.client.generation;f.client.disconnect();expect(()=>client.assertEpoch(epoch)).toThrow('远端连接已断开');f.client.close();expect(()=>client.assertEpoch(epoch)).toThrow('远端客户端已关闭');await expect(client.request(new URL('http://localhost'))).rejects.toMatchObject({code:'CLOSED'});expect(()=>client.send({})).toThrow('远端连接已断开');const aborted=new AbortController();aborted.abort();await expect(client.deadline(new Promise(()=>{}),aborted.signal)).rejects.toMatchObject({code:'DISCONNECTED'});});
   it.each(['http://remote.example','https://user:password@example.com','https://example.com/?token=secret','https://example.com/#secret','ftp://example.com','https://example.com/path','not-a-url'])('rejects unsafe target %s',url=>{expect(()=>validateRemoteUrl(url)).toThrow(RemoteClientError);});
   it('accepts TLS or exact loopback only, validates budgets and safely describes failures',()=>{for(const url of ['https://example.com','http://localhost','http://127.0.0.1','http://[::1]'])expect(validateRemoteUrl(url)).toBeInstanceOf(URL);expect(()=>new RemoteDshClient({url:'http://localhost',token:async()=> 'secret',maxQueueBytes:0})).toThrow('远端传输超过限额');expect(new RemoteClientError('PRIVATE')).toHaveProperty('message','远端操作失败');});
+  it('reads runtimes, session state/history, updates the ACP queue and answers interactions over authenticated routes',async()=>{
+    const f=await fixture();await f.client.connect();
+    const seen:any[]=[];
+    f.hook=(req,res,body)=>{const url=req.url!;const send=(value:unknown)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify(value));return true;};
+      if(url.endsWith('/runtimes')&&req.method==='GET'){seen.push(['runtimes']);return send({defaultRuntimeId:'dsh',runtimes:[]});}
+      if(url.endsWith('/runtime/prepare')&&req.method==='POST'){seen.push(['prepare',body]);return send({id:body.runtime,available:true,prepared:true});}
+      if(url.endsWith('/session/state?sessionId=s1')&&req.method==='GET'){seen.push(['state']);return send({running:true,queue:[],pendingInput:[]});}
+      if(url.startsWith('/creator-studio/runtime/session/events?')){const u=new URL(url,'http://localhost');seen.push(['events',u.searchParams.get('sessionId'),u.searchParams.get('beforeSeq'),u.searchParams.get('maxMessages')]);return send({records:[],hasMore:false});}
+      if(url.endsWith('/session/queue')&&req.method==='POST'){seen.push(['queue',body]);return send({accepted:true});}
+      if(url.endsWith('/interaction/answer')&&req.method==='POST'){seen.push(['answer',body]);return send({settled:true});}
+      return false;
+    };
+    expect(await f.client.runtimes()).toEqual({defaultRuntimeId:'dsh',runtimes:[]});
+    expect(await f.client.prepareRuntime('codex')).toMatchObject({id:'codex',available:true});
+    expect(await f.client.studioSessionState('s1')).toEqual({running:true,queue:[],pendingInput:[]});
+    expect(await f.client.studioSessionEvents('s1')).toEqual({records:[],hasMore:false});
+    expect(await f.client.studioSessionEvents('s1',5,10)).toEqual({records:[],hasMore:false});
+    expect(await f.client.studioUpdateQueue('s1','i1',{kind:'remove'})).toEqual({accepted:true});
+    expect(await f.client.studioAnswer('e1','allowed-once','d1')).toEqual({settled:true});
+    expect(seen).toEqual([['runtimes'],['prepare',{runtime:'codex',confirmed:true}],['state'],['events','s1',null,null],['events','s1','5','10'],['queue',{sessionId:'s1',itemId:'i1',action:{kind:'remove'}}],['answer',{eventId:'e1',outcome:'allowed-once',decisionId:'d1'}]]);
+    expect(f.calls.filter(c=>c.url.includes('/runtimes')||c.url.includes('/runtime/prepare')||c.url.includes('/session/')||c.url.includes('/interaction/answer')).every(c=>c.cookie)).toBe(true);
+  });
+  it('streams ACP session follow over SSE and maps admission errors',async()=>{
+    const f=await fixture();await f.client.connect();
+    let mode='ok';
+    f.hook=(req,res)=>{if(req.url!.includes('/session/follow?sessionId=')){if(mode==='404'){res.writeHead(404);res.end('secret');return true;}if(mode==='403'){res.writeHead(403);res.end('secret');return true;}if(mode==='500'){res.writeHead(500);res.end('secret');return true;}res.writeHead(200,{'content-type':'text/event-stream'});res.end('retry: 1000\n\ndata: {"type":"snapshot","sessionId":"s1","records":[]}\n\n');return true;}return false;};
+    const frames:any[]=[];for await(const frame of f.client.studioFollow('s1'))frames.push(frame);
+    expect(frames).toEqual([{type:'snapshot',sessionId:'s1',records:[]}]);
+    mode='404';await expect(f.client.studioFollow('s1')[Symbol.asyncIterator]().next()).rejects.toMatchObject({code:'NOT_FOUND'});
+    mode='403';await expect(f.client.studioFollow('s1')[Symbol.asyncIterator]().next()).rejects.toMatchObject({code:'AUTH_REQUIRED'});
+    mode='500';await expect(f.client.studioFollow('s1')[Symbol.asyncIterator]().next()).rejects.toMatchObject({code:'REMOTE_ERROR'});
+  });
+  it('pumps studio permission interactions, replays them to new listeners and removes them on cancel',async()=>{
+    const f=await fixture();let interactionRes:ServerResponse|undefined;
+    f.hook=(req,res)=>{if(req.url==='/creator-studio/runtime/interactions'){interactionRes=res;res.writeHead(200,{'content-type':'text/event-stream'});res.write('retry: 1000\n\ndata: '+JSON.stringify({type:'interaction',interaction:{eventId:'acp-1',agentId:'s1',event:'approval/request',request:{toolName:'Run tool'},generation:1,bootId:'boot',source:'studio'}})+'\n\n');return true;}return false;};
+    await f.client.connect();
+    await vi.waitFor(()=>expect((f.client as any).studioPending.size).toBe(1));
+    const events=f.client.events()[Symbol.asyncIterator]();expect((await events.next()).value).toMatchObject({type:'ready'});
+    expect((await events.next()).value).toMatchObject({type:'interaction',interaction:{eventId:'acp-1',source:'studio',bootId:'boot'}});
+    interactionRes!.write('data: '+JSON.stringify({type:'cancel',eventId:'acp-1'})+'\n\n');
+    expect((await events.next()).value).toMatchObject({type:'cancel',eventId:'acp-1'});
+    await vi.waitFor(()=>expect((f.client as any).studioPending.size).toBe(0));
+    await events.return?.();
+  });
   it('reads model config, syncs credentials and sets default through authenticated runtime routes',async()=>{
     const f=await fixture();await f.client.connect();
     f.hook=(req,res,body)=>{const url=req.url!;if(url.endsWith('/model-config')&&req.method==='GET'){res.setHeader('content-type','application/json');res.end(JSON.stringify({available:true,providers:[]}));return true;}if(url.endsWith('/model-config')&&req.method==='POST'){res.setHeader('content-type','application/json');res.end(JSON.stringify({available:true,providers:[{id:body.providerId}]}));return true;}if(url.endsWith('/model-default')&&req.method==='POST'){res.setHeader('content-type','application/json');res.end(JSON.stringify({default:{provider:body.provider,model:body.model}}));return true;}return false;};

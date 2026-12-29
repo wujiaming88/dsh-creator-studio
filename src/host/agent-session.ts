@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { CreationAttachment, RoleProfile, Skill, TokenUsage } from '../shared/types';
+import type { CreationAttachment, ExecutionRuntimeId, RoleProfile, RuntimeConversationConfig, Skill, TokenUsage } from '../shared/types';
 import type { AttachmentBridge } from './attachments';
 import {
   buildBotConversationSystemPrompt,
@@ -41,6 +41,10 @@ export interface AgentSessionResult {
 export interface ConversationLaunchCall {
   /** Existing DSH session to resume; omit to create a fresh persistent Bot session. */
   sessionId?: string;
+  /** Session-level execution runtime; absent means DSH. */
+  runtime?: ExecutionRuntimeId;
+  /** ACP runtime model / reasoning / permission mode chosen for this conversation. */
+  runtimeConfig?: RuntimeConversationConfig;
   role: RoleProfile;
   skills: Skill[];
   agentPreset?: string | null;

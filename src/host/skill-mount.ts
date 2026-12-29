@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Skill, SkillFile } from '../shared/types';
+import type { ExecutionRuntimeId, Skill, SkillFile } from '../shared/types';
 import { validateSkillFilePath, validateSkillSlug } from './skill-folder';
 
 /**
@@ -12,7 +12,16 @@ import { validateSkillFilePath, validateSkillSlug } from './skill-folder';
  * makes it visible to `dsh-tool-skill` without touching global DSH skills.
  */
 export const DSH_PROJECT_SKILLS_DIR = path.join('.dsh', 'skills');
+export const PROJECT_SKILLS_DIRS: Readonly<Record<ExecutionRuntimeId, string>> = {
+  dsh: DSH_PROJECT_SKILLS_DIR,
+  codex: path.join('.codex', 'skills'),
+  'claude-code': path.join('.claude', 'skills'),
+};
 const SKILLS_MANIFEST = path.join('.creator-studio', 'skills.json');
+
+function projectSkillsDir(runtime: ExecutionRuntimeId = 'dsh'): string {
+  return PROJECT_SKILLS_DIRS[runtime] ?? DSH_PROJECT_SKILLS_DIR;
+}
 
 /** The immutable stable folder of a Skill, or null when its stable pointer has no usable content. */
 export function stableSkillFiles(skill: Skill): SkillFile[] | null {
@@ -51,9 +60,10 @@ export interface MountedBotSkills {
 export async function mountBotSkills(
   cwd: string,
   skills: Skill[],
+  runtime: ExecutionRuntimeId = 'dsh',
 ): Promise<MountedBotSkills | null> {
   if (!skills.length || !projectRootIsSessionCwd(cwd)) return null;
-  const directory = path.join(cwd, DSH_PROJECT_SKILLS_DIR);
+  const directory = path.join(cwd, projectSkillsDir(runtime));
   try {
     for (const skill of skills) {
       const slug = validateSkillSlug(skill.slug);
@@ -87,8 +97,9 @@ interface SkillMountManifest {
   slugs: string[];
 }
 
-function skillsSignature(skills: Skill[]): string {
+function skillsSignature(skills: Skill[], runtime: ExecutionRuntimeId = 'dsh'): string {
   const hash = createHash('sha256');
+  if (runtime !== 'dsh') { hash.update(`runtime:${runtime}`); hash.update('\0'); }
   for (const skill of [...skills].sort((left, right) => left.slug.localeCompare(right.slug))) {
     hash.update(skill.slug);
     hash.update('\0');
@@ -121,11 +132,12 @@ async function readManifest(cwd: string): Promise<SkillMountManifest | null> {
 export async function syncBotSkills(
   cwd: string,
   skills: Skill[],
+  runtime: ExecutionRuntimeId = 'dsh',
 ): Promise<MountedBotSkills | null> {
   if (!projectRootIsSessionCwd(cwd)) return null;
-  const directory = path.join(cwd, DSH_PROJECT_SKILLS_DIR);
+  const directory = path.join(cwd, projectSkillsDir(runtime));
   try {
-    const signature = skillsSignature(skills);
+    const signature = skillsSignature(skills, runtime);
     const previous = await readManifest(cwd);
     const slugs = skills.map(skill => skill.slug).sort();
     if (previous?.signature === signature && previous.slugs.length === slugs.length
@@ -137,7 +149,7 @@ export async function syncBotSkills(
       await rm(path.join(directory, safe), { recursive: true, force: true });
     }
     if (skills.length) {
-      const mounted = await mountBotSkills(cwd, skills);
+      const mounted = await mountBotSkills(cwd, skills, runtime);
       if (!mounted) return null;
     }
     const manifestPath = path.join(cwd, SKILLS_MANIFEST);

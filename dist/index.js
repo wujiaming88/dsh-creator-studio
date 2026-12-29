@@ -5,17 +5,17 @@ var __export = (target, all) => {
 };
 
 // src/index.ts
-import os from "node:os";
-import path8 from "node:path";
-import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
-import { createHash as createHash9 } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import os2 from "node:os";
+import path10 from "node:path";
+import { existsSync as existsSync4, readFileSync as readFileSync4 } from "node:fs";
+import { createHash as createHash10 } from "node:crypto";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/host/remote/runtime.ts
-import { createHash as createHash5, randomUUID as randomUUID5 } from "node:crypto";
-import { mkdir as mkdir6, readFile as readFile4, realpath as realpath2, stat as stat3, writeFile as writeFile4 } from "node:fs/promises";
-import { createReadStream, mkdirSync as mkdirSync2, realpathSync } from "node:fs";
-import path6 from "node:path";
+import { createHash as createHash6, randomUUID as randomUUID6 } from "node:crypto";
+import { mkdir as mkdir8, readFile as readFile6, realpath as realpath3, stat as stat3, writeFile as writeFile5 } from "node:fs/promises";
+import { createReadStream, mkdirSync as mkdirSync4, realpathSync } from "node:fs";
+import path8 from "node:path";
 
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -834,10 +834,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path9) {
-  if (!path9)
+function getElementAtPath(obj, path11) {
+  if (!path11)
     return obj;
-  return path9.reduce((acc, key) => acc?.[key], obj);
+  return path11.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -1177,11 +1177,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path9, issues) {
+function prefixIssues(path11, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path9);
+    iss.path.unshift(path11);
     return iss;
   });
 }
@@ -1532,9 +1532,9 @@ function $constructor(name2, initializer3, proto, params) {
   function _(def) {
     const inst = params?.Parent ? newError(Definition) : this;
     init(inst, def);
-    const deferred = inst._zod.deferred;
-    if (deferred) {
-      for (const fn of deferred) {
+    const deferred2 = inst._zod.deferred;
+    if (deferred2) {
+      for (const fn of deferred2) {
         fn();
       }
       inst._zod.deferred = void 0;
@@ -1643,16 +1643,16 @@ function flattenError(error63, mapper = (issue2) => issue2.message) {
 }
 function formatError(error63, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error64, path9 = []) => {
+  const processError = (error64, path11 = []) => {
     for (const issue2 of error64.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path9, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path11, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path9, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path9, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
       } else {
-        const fullpath = [...path9, ...issue2.path];
+        const fullpath = [...path11, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -1691,17 +1691,17 @@ function formatError(error63, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error63, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error64, path9 = []) => {
+  const processError = (error64, path11 = []) => {
     var _a3;
     for (const issue2 of error64.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path9, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path11, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path9, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path9, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
       } else {
-        const fullpath = [...path9, ...issue2.path];
+        const fullpath = [...path11, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -1740,8 +1740,8 @@ function treeifyError(error63, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path9 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path9) {
+  const path11 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path11) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -3208,13 +3208,13 @@ var $ZodNumber = /* @__PURE__ */ $constructor("$ZodNumber", (inst, def) => {
     if (typeof input2 === "number" && !Number.isNaN(input2) && Number.isFinite(input2)) {
       return payload;
     }
-    const received = typeof input2 === "number" ? Number.isNaN(input2) ? "NaN" : !Number.isFinite(input2) ? String(input2) : void 0 : void 0;
+    const received2 = typeof input2 === "number" ? Number.isNaN(input2) ? "NaN" : !Number.isFinite(input2) ? String(input2) : void 0 : void 0;
     payload.issues.push({
       expected: "number",
       code: "invalid_type",
       input: input2,
       inst,
-      ...received ? { received } : {}
+      ...received2 ? { received: received2 } : {}
     });
     return payload;
   };
@@ -5464,11 +5464,11 @@ var error = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u0645\u062F\u062E\u0644\u0627\u062A \u063A\u064A\u0631 \u0645\u0642\u0628\u0648\u0644\u0629: \u064A\u0641\u062A\u0631\u0636 \u0625\u062F\u062E\u0627\u0644 instanceof ${issue2.expected}\u060C \u0648\u0644\u0643\u0646 \u062A\u0645 \u0625\u062F\u062E\u0627\u0644 ${received}`;
+          return `\u0645\u062F\u062E\u0644\u0627\u062A \u063A\u064A\u0631 \u0645\u0642\u0628\u0648\u0644\u0629: \u064A\u0641\u062A\u0631\u0636 \u0625\u062F\u062E\u0627\u0644 instanceof ${issue2.expected}\u060C \u0648\u0644\u0643\u0646 \u062A\u0645 \u0625\u062F\u062E\u0627\u0644 ${received2}`;
         }
-        return `\u0645\u062F\u062E\u0644\u0627\u062A \u063A\u064A\u0631 \u0645\u0642\u0628\u0648\u0644\u0629: \u064A\u0641\u062A\u0631\u0636 \u0625\u062F\u062E\u0627\u0644 ${expected}\u060C \u0648\u0644\u0643\u0646 \u062A\u0645 \u0625\u062F\u062E\u0627\u0644 ${received}`;
+        return `\u0645\u062F\u062E\u0644\u0627\u062A \u063A\u064A\u0631 \u0645\u0642\u0628\u0648\u0644\u0629: \u064A\u0641\u062A\u0631\u0636 \u0625\u062F\u062E\u0627\u0644 ${expected}\u060C \u0648\u0644\u0643\u0646 \u062A\u0645 \u0625\u062F\u062E\u0627\u0644 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -5576,11 +5576,11 @@ var error2 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Yanl\u0131\u015F d\u0259y\u0259r: g\xF6zl\u0259nil\u0259n instanceof ${issue2.expected}, daxil olan ${received}`;
+          return `Yanl\u0131\u015F d\u0259y\u0259r: g\xF6zl\u0259nil\u0259n instanceof ${issue2.expected}, daxil olan ${received2}`;
         }
-        return `Yanl\u0131\u015F d\u0259y\u0259r: g\xF6zl\u0259nil\u0259n ${expected}, daxil olan ${received}`;
+        return `Yanl\u0131\u015F d\u0259y\u0259r: g\xF6zl\u0259nil\u0259n ${expected}, daxil olan ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -5739,11 +5739,11 @@ var error3 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u041D\u044F\u043F\u0440\u0430\u0432\u0456\u043B\u044C\u043D\u044B \u045E\u0432\u043E\u0434: \u0447\u0430\u043A\u0430\u045E\u0441\u044F instanceof ${issue2.expected}, \u0430\u0442\u0440\u044B\u043C\u0430\u043D\u0430 ${received}`;
+          return `\u041D\u044F\u043F\u0440\u0430\u0432\u0456\u043B\u044C\u043D\u044B \u045E\u0432\u043E\u0434: \u0447\u0430\u043A\u0430\u045E\u0441\u044F instanceof ${issue2.expected}, \u0430\u0442\u0440\u044B\u043C\u0430\u043D\u0430 ${received2}`;
         }
-        return `\u041D\u044F\u043F\u0440\u0430\u0432\u0456\u043B\u044C\u043D\u044B \u045E\u0432\u043E\u0434: \u0447\u0430\u043A\u0430\u045E\u0441\u044F ${expected}, \u0430\u0442\u0440\u044B\u043C\u0430\u043D\u0430 ${received}`;
+        return `\u041D\u044F\u043F\u0440\u0430\u0432\u0456\u043B\u044C\u043D\u044B \u045E\u0432\u043E\u0434: \u0447\u0430\u043A\u0430\u045E\u0441\u044F ${expected}, \u0430\u0442\u0440\u044B\u043C\u0430\u043D\u0430 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -5858,11 +5858,11 @@ var error4 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D \u0432\u0445\u043E\u0434: \u043E\u0447\u0430\u043A\u0432\u0430\u043D instanceof ${issue2.expected}, \u043F\u043E\u043B\u0443\u0447\u0435\u043D ${received}`;
+          return `\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D \u0432\u0445\u043E\u0434: \u043E\u0447\u0430\u043A\u0432\u0430\u043D instanceof ${issue2.expected}, \u043F\u043E\u043B\u0443\u0447\u0435\u043D ${received2}`;
         }
-        return `\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D \u0432\u0445\u043E\u0434: \u043E\u0447\u0430\u043A\u0432\u0430\u043D ${expected}, \u043F\u043E\u043B\u0443\u0447\u0435\u043D ${received}`;
+        return `\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D \u0432\u0445\u043E\u0434: \u043E\u0447\u0430\u043A\u0432\u0430\u043D ${expected}, \u043F\u043E\u043B\u0443\u0447\u0435\u043D ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -5982,8 +5982,8 @@ var error5 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        return `\u0985\u09AC\u09C8\u09A7 \u0987\u09A8\u09AA\u09C1\u099F: \u09AA\u09CD\u09B0\u09A4\u09CD\u09AF\u09BE\u09B6\u09BF\u09A4 ${expected}, \u09AA\u09CD\u09B0\u09BE\u09AA\u09CD\u09A4 ${received}`;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        return `\u0985\u09AC\u09C8\u09A7 \u0987\u09A8\u09AA\u09C1\u099F: \u09AA\u09CD\u09B0\u09A4\u09CD\u09AF\u09BE\u09B6\u09BF\u09A4 ${expected}, \u09AA\u09CD\u09B0\u09BE\u09AA\u09CD\u09A4 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -6096,11 +6096,11 @@ var error6 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Tipus inv\xE0lid: s'esperava instanceof ${issue2.expected}, s'ha rebut ${received}`;
+          return `Tipus inv\xE0lid: s'esperava instanceof ${issue2.expected}, s'ha rebut ${received2}`;
         }
-        return `Tipus inv\xE0lid: s'esperava ${expected}, s'ha rebut ${received}`;
+        return `Tipus inv\xE0lid: s'esperava ${expected}, s'ha rebut ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -6228,12 +6228,12 @@ var error7 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        const postfix = ["\u0627", "\u0648", "\u06C6", "\u0648\u0648", "\u06D5", "\u06CC", "\u06CE"].some((p) => received.endsWith(p)) ? "\u06CC\u06D5" : "\u06D5";
-        const isEnglish = /^[a-zA-Z]+$/.test(received);
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        const postfix = ["\u0627", "\u0648", "\u06C6", "\u0648\u0648", "\u06D5", "\u06CC", "\u06CE"].some((p) => received2.endsWith(p)) ? "\u06CC\u06D5" : "\u06D5";
+        const isEnglish = /^[a-zA-Z]+$/.test(received2);
         if (receivedType === "null" || receivedType === "undefined")
           return `\u062F\u0627\u0648\u0627\u06A9\u0631\u0627\u0648\u06D5`;
-        return `\u0686\u0627\u0648\u06D5\u0695\u0648\u0627\u0646\u06A9\u0631\u0627\u0648\u06D5 ${expected} \u0628\u06CE\u062A\u060C \u0628\u06D5\u06B5\u0627\u0645 ${received}${isEnglish ? "" : postfix}`;
+        return `\u0686\u0627\u0648\u06D5\u0695\u0648\u0627\u0646\u06A9\u0631\u0627\u0648\u06D5 ${expected} \u0628\u06CE\u062A\u060C \u0628\u06D5\u06B5\u0627\u0645 ${received2}${isEnglish ? "" : postfix}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -6347,11 +6347,11 @@ var error8 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Neplatn\xFD vstup: o\u010Dek\xE1v\xE1no instanceof ${issue2.expected}, obdr\u017Eeno ${received}`;
+          return `Neplatn\xFD vstup: o\u010Dek\xE1v\xE1no instanceof ${issue2.expected}, obdr\u017Eeno ${received2}`;
         }
-        return `Neplatn\xFD vstup: o\u010Dek\xE1v\xE1no ${expected}, obdr\u017Eeno ${received}`;
+        return `Neplatn\xFD vstup: o\u010Dek\xE1v\xE1no ${expected}, obdr\u017Eeno ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -6467,11 +6467,11 @@ var error9 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Ugyldigt input: forventede instanceof ${issue2.expected}, fik ${received}`;
+          return `Ugyldigt input: forventede instanceof ${issue2.expected}, fik ${received2}`;
         }
-        return `Ugyldigt input: forventede ${expected}, fik ${received}`;
+        return `Ugyldigt input: forventede ${expected}, fik ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -6583,11 +6583,11 @@ var error10 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Ung\xFCltige Eingabe: erwartet instanceof ${issue2.expected}, erhalten ${received}`;
+          return `Ung\xFCltige Eingabe: erwartet instanceof ${issue2.expected}, erhalten ${received2}`;
         }
-        return `Ung\xFCltige Eingabe: erwartet ${expected}, erhalten ${received}`;
+        return `Ung\xFCltige Eingabe: erwartet ${expected}, erhalten ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -6695,11 +6695,11 @@ var error11 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (typeof issue2.expected === "string" && /^[A-Z]/.test(issue2.expected)) {
-          return `\u039C\u03B7 \u03AD\u03B3\u03BA\u03C5\u03C1\u03B7 \u03B5\u03AF\u03C3\u03BF\u03B4\u03BF\u03C2: \u03B1\u03BD\u03B1\u03BC\u03B5\u03BD\u03CC\u03C4\u03B1\u03BD instanceof ${issue2.expected}, \u03BB\u03AE\u03C6\u03B8\u03B7\u03BA\u03B5 ${received}`;
+          return `\u039C\u03B7 \u03AD\u03B3\u03BA\u03C5\u03C1\u03B7 \u03B5\u03AF\u03C3\u03BF\u03B4\u03BF\u03C2: \u03B1\u03BD\u03B1\u03BC\u03B5\u03BD\u03CC\u03C4\u03B1\u03BD instanceof ${issue2.expected}, \u03BB\u03AE\u03C6\u03B8\u03B7\u03BA\u03B5 ${received2}`;
         }
-        return `\u039C\u03B7 \u03AD\u03B3\u03BA\u03C5\u03C1\u03B7 \u03B5\u03AF\u03C3\u03BF\u03B4\u03BF\u03C2: \u03B1\u03BD\u03B1\u03BC\u03B5\u03BD\u03CC\u03C4\u03B1\u03BD ${expected}, \u03BB\u03AE\u03C6\u03B8\u03B7\u03BA\u03B5 ${received}`;
+        return `\u039C\u03B7 \u03AD\u03B3\u03BA\u03C5\u03C1\u03B7 \u03B5\u03AF\u03C3\u03BF\u03B4\u03BF\u03C2: \u03B1\u03BD\u03B1\u03BC\u03B5\u03BD\u03CC\u03C4\u03B1\u03BD ${expected}, \u03BB\u03AE\u03C6\u03B8\u03B7\u03BA\u03B5 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -6816,8 +6816,8 @@ var error12 = () => {
       case "invalid_type": {
         const expected = getTypeName(issue2.expected);
         const receivedType = parsedType(issue2.input);
-        const received = getTypeName(receivedType, issue2.input);
-        return `Invalid input: expected ${expected}, received ${received}`;
+        const received2 = getTypeName(receivedType, issue2.input);
+        return `Invalid input: expected ${expected}, received ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -6936,11 +6936,11 @@ var error13 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Nevalida enigo: atendi\u011Dis instanceof ${issue2.expected}, ricevi\u011Dis ${received}`;
+          return `Nevalida enigo: atendi\u011Dis instanceof ${issue2.expected}, ricevi\u011Dis ${received2}`;
         }
-        return `Nevalida enigo: atendi\u011Dis ${expected}, ricevi\u011Dis ${received}`;
+        return `Nevalida enigo: atendi\u011Dis ${expected}, ricevi\u011Dis ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -7071,11 +7071,11 @@ var error14 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Entrada inv\xE1lida: se esperaba instanceof ${issue2.expected}, recibido ${received}`;
+          return `Entrada inv\xE1lida: se esperaba instanceof ${issue2.expected}, recibido ${received2}`;
         }
-        return `Entrada inv\xE1lida: se esperaba ${expected}, recibido ${received}`;
+        return `Entrada inv\xE1lida: se esperaba ${expected}, recibido ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -7187,11 +7187,11 @@ var error15 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u0648\u0631\u0648\u062F\u06CC \u0646\u0627\u0645\u0639\u062A\u0628\u0631: \u0645\u06CC\u200C\u0628\u0627\u06CC\u0633\u062A instanceof ${issue2.expected} \u0645\u06CC\u200C\u0628\u0648\u062F\u060C ${received} \u062F\u0631\u06CC\u0627\u0641\u062A \u0634\u062F`;
+          return `\u0648\u0631\u0648\u062F\u06CC \u0646\u0627\u0645\u0639\u062A\u0628\u0631: \u0645\u06CC\u200C\u0628\u0627\u06CC\u0633\u062A instanceof ${issue2.expected} \u0645\u06CC\u200C\u0628\u0648\u062F\u060C ${received2} \u062F\u0631\u06CC\u0627\u0641\u062A \u0634\u062F`;
         }
-        return `\u0648\u0631\u0648\u062F\u06CC \u0646\u0627\u0645\u0639\u062A\u0628\u0631: \u0645\u06CC\u200C\u0628\u0627\u06CC\u0633\u062A ${expected} \u0645\u06CC\u200C\u0628\u0648\u062F\u060C ${received} \u062F\u0631\u06CC\u0627\u0641\u062A \u0634\u062F`;
+        return `\u0648\u0631\u0648\u062F\u06CC \u0646\u0627\u0645\u0639\u062A\u0628\u0631: \u0645\u06CC\u200C\u0628\u0627\u06CC\u0633\u062A ${expected} \u0645\u06CC\u200C\u0628\u0648\u062F\u060C ${received2} \u062F\u0631\u06CC\u0627\u0641\u062A \u0634\u062F`;
       }
       case "invalid_value":
         if (issue2.values.length === 1) {
@@ -7309,11 +7309,11 @@ var error16 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Virheellinen tyyppi: odotettiin instanceof ${issue2.expected}, oli ${received}`;
+          return `Virheellinen tyyppi: odotettiin instanceof ${issue2.expected}, oli ${received2}`;
         }
-        return `Virheellinen tyyppi: odotettiin ${expected}, oli ${received}`;
+        return `Virheellinen tyyppi: odotettiin ${expected}, oli ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -7442,11 +7442,11 @@ var error17 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Entr\xE9e invalide : instance de ${issue2.expected} attendu, ${received} re\xE7u`;
+          return `Entr\xE9e invalide : instance de ${issue2.expected} attendu, ${received2} re\xE7u`;
         }
-        return `Entr\xE9e invalide : ${expected} attendu, ${received} re\xE7u`;
+        return `Entr\xE9e invalide : ${expected} attendu, ${received2} re\xE7u`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -7553,11 +7553,11 @@ var error18 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Entr\xE9e invalide : attendu instanceof ${issue2.expected}, re\xE7u ${received}`;
+          return `Entr\xE9e invalide : attendu instanceof ${issue2.expected}, re\xE7u ${received2}`;
         }
-        return `Entr\xE9e invalide : attendu ${expected}, re\xE7u ${received}`;
+        return `Entr\xE9e invalide : attendu ${expected}, re\xE7u ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -7666,8 +7666,8 @@ var error19 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        return `\u0A85\u0AAE\u0ABE\u0AA8\u0ACD\u0AAF \u0A87\u0AA8\u0AAA\u0AC1\u0A9F: \u0A85\u0AAA\u0AC7\u0A95\u0ACD\u0AB7\u0ABF\u0AA4 ${expected}, \u0AAA\u0ACD\u0AB0\u0ABE\u0AAA\u0ACD\u0AA4 ${received}`;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        return `\u0A85\u0AAE\u0ABE\u0AA8\u0ACD\u0AAF \u0A87\u0AA8\u0AAA\u0AC1\u0A9F: \u0A85\u0AAA\u0AC7\u0A95\u0ACD\u0AB7\u0ABF\u0AA4 ${expected}, \u0AAA\u0ACD\u0AB0\u0ABE\u0AAA\u0ACD\u0AA4 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -7822,11 +7822,11 @@ var error20 = () => {
         const expectedKey = issue2.expected;
         const expected = TypeDictionary[expectedKey ?? ""] ?? typeLabel(expectedKey);
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? TypeNames[receivedType]?.label ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? TypeNames[receivedType]?.label ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u05E7\u05DC\u05D8 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF: \u05E6\u05E8\u05D9\u05DA \u05DC\u05D4\u05D9\u05D5\u05EA instanceof ${issue2.expected}, \u05D4\u05EA\u05E7\u05D1\u05DC ${received}`;
+          return `\u05E7\u05DC\u05D8 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF: \u05E6\u05E8\u05D9\u05DA \u05DC\u05D4\u05D9\u05D5\u05EA instanceof ${issue2.expected}, \u05D4\u05EA\u05E7\u05D1\u05DC ${received2}`;
         }
-        return `\u05E7\u05DC\u05D8 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF: \u05E6\u05E8\u05D9\u05DA \u05DC\u05D4\u05D9\u05D5\u05EA ${expected}, \u05D4\u05EA\u05E7\u05D1\u05DC ${received}`;
+        return `\u05E7\u05DC\u05D8 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF: \u05E6\u05E8\u05D9\u05DA \u05DC\u05D4\u05D9\u05D5\u05EA ${expected}, \u05D4\u05EA\u05E7\u05D1\u05DC ${received2}`;
       }
       case "invalid_value": {
         if (issue2.values.length === 1) {
@@ -7982,8 +7982,8 @@ var error21 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        return `\u0905\u092E\u093E\u0928\u094D\u092F \u0907\u0928\u092A\u0941\u091F: \u0905\u092A\u0947\u0915\u094D\u0937\u093F\u0924 ${expected}, \u092A\u094D\u0930\u093E\u092A\u094D\u0924 ${received}`;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        return `\u0905\u092E\u093E\u0928\u094D\u092F \u0907\u0928\u092A\u0941\u091F: \u0905\u092A\u0947\u0915\u094D\u0937\u093F\u0924 ${expected}, \u092A\u094D\u0930\u093E\u092A\u094D\u0924 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -8107,11 +8107,11 @@ var error22 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Neispravan unos: o\u010Dekuje se instanceof ${issue2.expected}, a primljeno je ${received}`;
+          return `Neispravan unos: o\u010Dekuje se instanceof ${issue2.expected}, a primljeno je ${received2}`;
         }
-        return `Neispravan unos: o\u010Dekuje se ${expected}, a primljeno je ${received}`;
+        return `Neispravan unos: o\u010Dekuje se ${expected}, a primljeno je ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -8223,11 +8223,11 @@ var error23 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\xC9rv\xE9nytelen bemenet: a v\xE1rt \xE9rt\xE9k instanceof ${issue2.expected}, a kapott \xE9rt\xE9k ${received}`;
+          return `\xC9rv\xE9nytelen bemenet: a v\xE1rt \xE9rt\xE9k instanceof ${issue2.expected}, a kapott \xE9rt\xE9k ${received2}`;
         }
-        return `\xC9rv\xE9nytelen bemenet: a v\xE1rt \xE9rt\xE9k ${expected}, a kapott \xE9rt\xE9k ${received}`;
+        return `\xC9rv\xE9nytelen bemenet: a v\xE1rt \xE9rt\xE9k ${expected}, a kapott \xE9rt\xE9k ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -8377,11 +8377,11 @@ var error24 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u054D\u056D\u0561\u056C \u0574\u0578\u0582\u057F\u0584\u0561\u0563\u0580\u0578\u0582\u0574\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567\u0580 instanceof ${issue2.expected}, \u057D\u057F\u0561\u0581\u057E\u0565\u056C \u0567 ${received}`;
+          return `\u054D\u056D\u0561\u056C \u0574\u0578\u0582\u057F\u0584\u0561\u0563\u0580\u0578\u0582\u0574\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567\u0580 instanceof ${issue2.expected}, \u057D\u057F\u0561\u0581\u057E\u0565\u056C \u0567 ${received2}`;
         }
-        return `\u054D\u056D\u0561\u056C \u0574\u0578\u0582\u057F\u0584\u0561\u0563\u0580\u0578\u0582\u0574\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567\u0580 ${expected}, \u057D\u057F\u0561\u0581\u057E\u0565\u056C \u0567 ${received}`;
+        return `\u054D\u056D\u0561\u056C \u0574\u0578\u0582\u057F\u0584\u0561\u0563\u0580\u0578\u0582\u0574\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567\u0580 ${expected}, \u057D\u057F\u0561\u0581\u057E\u0565\u056C \u0567 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -8494,11 +8494,11 @@ var error25 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Input tidak valid: diharapkan instanceof ${issue2.expected}, diterima ${received}`;
+          return `Input tidak valid: diharapkan instanceof ${issue2.expected}, diterima ${received2}`;
         }
-        return `Input tidak valid: diharapkan ${expected}, diterima ${received}`;
+        return `Input tidak valid: diharapkan ${expected}, diterima ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -8608,11 +8608,11 @@ var error26 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Rangt gildi: \xDE\xFA sl\xF3st inn ${received} \xFEar sem \xE1 a\xF0 vera instanceof ${issue2.expected}`;
+          return `Rangt gildi: \xDE\xFA sl\xF3st inn ${received2} \xFEar sem \xE1 a\xF0 vera instanceof ${issue2.expected}`;
         }
-        return `Rangt gildi: \xDE\xFA sl\xF3st inn ${received} \xFEar sem \xE1 a\xF0 vera ${expected}`;
+        return `Rangt gildi: \xDE\xFA sl\xF3st inn ${received2} \xFEar sem \xE1 a\xF0 vera ${expected}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -8723,11 +8723,11 @@ var error27 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Input non valido: atteso instanceof ${issue2.expected}, ricevuto ${received}`;
+          return `Input non valido: atteso instanceof ${issue2.expected}, ricevuto ${received2}`;
         }
-        return `Input non valido: atteso ${expected}, ricevuto ${received}`;
+        return `Input non valido: atteso ${expected}, ricevuto ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -8837,11 +8837,11 @@ var error28 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u7121\u52B9\u306A\u5165\u529B: instanceof ${issue2.expected}\u304C\u671F\u5F85\u3055\u308C\u307E\u3057\u305F\u304C\u3001${received}\u304C\u5165\u529B\u3055\u308C\u307E\u3057\u305F`;
+          return `\u7121\u52B9\u306A\u5165\u529B: instanceof ${issue2.expected}\u304C\u671F\u5F85\u3055\u308C\u307E\u3057\u305F\u304C\u3001${received2}\u304C\u5165\u529B\u3055\u308C\u307E\u3057\u305F`;
         }
-        return `\u7121\u52B9\u306A\u5165\u529B: ${expected}\u304C\u671F\u5F85\u3055\u308C\u307E\u3057\u305F\u304C\u3001${received}\u304C\u5165\u529B\u3055\u308C\u307E\u3057\u305F`;
+        return `\u7121\u52B9\u306A\u5165\u529B: ${expected}\u304C\u671F\u5F85\u3055\u308C\u307E\u3057\u305F\u304C\u3001${received2}\u304C\u5165\u529B\u3055\u308C\u307E\u3057\u305F`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -8953,11 +8953,11 @@ var error29 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u10D0\u10E0\u10D0\u10E1\u10EC\u10DD\u10E0\u10D8 \u10E8\u10D4\u10E7\u10D5\u10D0\u10DC\u10D0: \u10DB\u10DD\u10E1\u10D0\u10DA\u10DD\u10D3\u10DC\u10D4\u10DA\u10D8 instanceof ${issue2.expected}, \u10DB\u10D8\u10E6\u10D4\u10D1\u10E3\u10DA\u10D8 ${received}`;
+          return `\u10D0\u10E0\u10D0\u10E1\u10EC\u10DD\u10E0\u10D8 \u10E8\u10D4\u10E7\u10D5\u10D0\u10DC\u10D0: \u10DB\u10DD\u10E1\u10D0\u10DA\u10DD\u10D3\u10DC\u10D4\u10DA\u10D8 instanceof ${issue2.expected}, \u10DB\u10D8\u10E6\u10D4\u10D1\u10E3\u10DA\u10D8 ${received2}`;
         }
-        return `\u10D0\u10E0\u10D0\u10E1\u10EC\u10DD\u10E0\u10D8 \u10E8\u10D4\u10E7\u10D5\u10D0\u10DC\u10D0: \u10DB\u10DD\u10E1\u10D0\u10DA\u10DD\u10D3\u10DC\u10D4\u10DA\u10D8 ${expected}, \u10DB\u10D8\u10E6\u10D4\u10D1\u10E3\u10DA\u10D8 ${received}`;
+        return `\u10D0\u10E0\u10D0\u10E1\u10EC\u10DD\u10E0\u10D8 \u10E8\u10D4\u10E7\u10D5\u10D0\u10DC\u10D0: \u10DB\u10DD\u10E1\u10D0\u10DA\u10DD\u10D3\u10DC\u10D4\u10DA\u10D8 ${expected}, \u10DB\u10D8\u10E6\u10D4\u10D1\u10E3\u10DA\u10D8 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -9069,11 +9069,11 @@ var error30 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u1791\u17B7\u1793\u17D2\u1793\u1793\u17D0\u1799\u1794\u1789\u17D2\u1785\u17BC\u179B\u1798\u17B7\u1793\u178F\u17D2\u179A\u17B9\u1798\u178F\u17D2\u179A\u17BC\u179C\u17D6 \u178F\u17D2\u179A\u17BC\u179C\u1780\u17B6\u179A instanceof ${issue2.expected} \u1794\u17C9\u17BB\u1793\u17D2\u178F\u17C2\u1791\u1791\u17BD\u179B\u1794\u17B6\u1793 ${received}`;
+          return `\u1791\u17B7\u1793\u17D2\u1793\u1793\u17D0\u1799\u1794\u1789\u17D2\u1785\u17BC\u179B\u1798\u17B7\u1793\u178F\u17D2\u179A\u17B9\u1798\u178F\u17D2\u179A\u17BC\u179C\u17D6 \u178F\u17D2\u179A\u17BC\u179C\u1780\u17B6\u179A instanceof ${issue2.expected} \u1794\u17C9\u17BB\u1793\u17D2\u178F\u17C2\u1791\u1791\u17BD\u179B\u1794\u17B6\u1793 ${received2}`;
         }
-        return `\u1791\u17B7\u1793\u17D2\u1793\u1793\u17D0\u1799\u1794\u1789\u17D2\u1785\u17BC\u179B\u1798\u17B7\u1793\u178F\u17D2\u179A\u17B9\u1798\u178F\u17D2\u179A\u17BC\u179C\u17D6 \u178F\u17D2\u179A\u17BC\u179C\u1780\u17B6\u179A ${expected} \u1794\u17C9\u17BB\u1793\u17D2\u178F\u17C2\u1791\u1791\u17BD\u179B\u1794\u17B6\u1793 ${received}`;
+        return `\u1791\u17B7\u1793\u17D2\u1793\u1793\u17D0\u1799\u1794\u1789\u17D2\u1785\u17BC\u179B\u1798\u17B7\u1793\u178F\u17D2\u179A\u17B9\u1798\u178F\u17D2\u179A\u17BC\u179C\u17D6 \u178F\u17D2\u179A\u17BC\u179C\u1780\u17B6\u179A ${expected} \u1794\u17C9\u17BB\u1793\u17D2\u178F\u17C2\u1791\u1791\u17BD\u179B\u1794\u17B6\u1793 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -9189,8 +9189,8 @@ var error31 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        return `\u0C85\u0CAE\u0CBE\u0CA8\u0CCD\u0CAF \u0C87\u0CA8\u0CCD\u200C\u0CAA\u0CC1\u0C9F\u0CCD: \u0CA8\u0CBF\u0CB0\u0CC0\u0C95\u0CCD\u0CB7\u0CBF\u0CB8\u0CB2\u0CBE\u0C97\u0CBF\u0CA6\u0CC6 ${expected}, \u0CB8\u0CCD\u0CB5\u0CC0\u0C95\u0CB0\u0CBF\u0CB8\u0CBF\u0CA6\u0CA8\u0CC1 ${received}`;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        return `\u0C85\u0CAE\u0CBE\u0CA8\u0CCD\u0CAF \u0C87\u0CA8\u0CCD\u200C\u0CAA\u0CC1\u0C9F\u0CCD: \u0CA8\u0CBF\u0CB0\u0CC0\u0C95\u0CCD\u0CB7\u0CBF\u0CB8\u0CB2\u0CBE\u0C97\u0CBF\u0CA6\u0CC6 ${expected}, \u0CB8\u0CCD\u0CB5\u0CC0\u0C95\u0CB0\u0CBF\u0CB8\u0CBF\u0CA6\u0CA8\u0CC1 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -9303,11 +9303,11 @@ var error32 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\uC798\uBABB\uB41C \uC785\uB825: \uC608\uC0C1 \uD0C0\uC785\uC740 instanceof ${issue2.expected}, \uBC1B\uC740 \uD0C0\uC785\uC740 ${received}\uC785\uB2C8\uB2E4`;
+          return `\uC798\uBABB\uB41C \uC785\uB825: \uC608\uC0C1 \uD0C0\uC785\uC740 instanceof ${issue2.expected}, \uBC1B\uC740 \uD0C0\uC785\uC740 ${received2}\uC785\uB2C8\uB2E4`;
         }
-        return `\uC798\uBABB\uB41C \uC785\uB825: \uC608\uC0C1 \uD0C0\uC785\uC740 ${expected}, \uBC1B\uC740 \uD0C0\uC785\uC740 ${received}\uC785\uB2C8\uB2E4`;
+        return `\uC798\uBABB\uB41C \uC785\uB825: \uC608\uC0C1 \uD0C0\uC785\uC740 ${expected}, \uBC1B\uC740 \uD0C0\uC785\uC740 ${received2}\uC785\uB2C8\uB2E4`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -9512,11 +9512,11 @@ var error33 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Gautas tipas ${received}, o tik\u0117tasi - instanceof ${issue2.expected}`;
+          return `Gautas tipas ${received2}, o tik\u0117tasi - instanceof ${issue2.expected}`;
         }
-        return `Gautas tipas ${received}, o tik\u0117tasi - ${expected}`;
+        return `Gautas tipas ${received2}, o tik\u0117tasi - ${expected}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -9630,11 +9630,11 @@ var error34 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u0413\u0440\u0435\u0448\u0435\u043D \u0432\u043D\u0435\u0441: \u0441\u0435 \u043E\u0447\u0435\u043A\u0443\u0432\u0430 instanceof ${issue2.expected}, \u043F\u0440\u0438\u043C\u0435\u043D\u043E ${received}`;
+          return `\u0413\u0440\u0435\u0448\u0435\u043D \u0432\u043D\u0435\u0441: \u0441\u0435 \u043E\u0447\u0435\u043A\u0443\u0432\u0430 instanceof ${issue2.expected}, \u043F\u0440\u0438\u043C\u0435\u043D\u043E ${received2}`;
         }
-        return `\u0413\u0440\u0435\u0448\u0435\u043D \u0432\u043D\u0435\u0441: \u0441\u0435 \u043E\u0447\u0435\u043A\u0443\u0432\u0430 ${expected}, \u043F\u0440\u0438\u043C\u0435\u043D\u043E ${received}`;
+        return `\u0413\u0440\u0435\u0448\u0435\u043D \u0432\u043D\u0435\u0441: \u0441\u0435 \u043E\u0447\u0435\u043A\u0443\u0432\u0430 ${expected}, \u043F\u0440\u0438\u043C\u0435\u043D\u043E ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -9744,11 +9744,11 @@ var error35 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Input tidak sah: dijangka instanceof ${issue2.expected}, diterima ${received}`;
+          return `Input tidak sah: dijangka instanceof ${issue2.expected}, diterima ${received2}`;
         }
-        return `Input tidak sah: dijangka ${expected}, diterima ${received}`;
+        return `Input tidak sah: dijangka ${expected}, diterima ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -9856,8 +9856,8 @@ var error36 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        return `\u0905\u092E\u093E\u0928\u094D\u092F \u0907\u0928\u092A\u0941\u091F: \u0905\u092A\u0947\u0915\u094D\u0937\u093F\u0924 ${expected}, \u092A\u094D\u0930\u093E\u092A\u094D\u0924 ${received}`;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        return `\u0905\u092E\u093E\u0928\u094D\u092F \u0907\u0928\u092A\u0941\u091F: \u0905\u092A\u0947\u0915\u094D\u0937\u093F\u0924 ${expected}, \u092A\u094D\u0930\u093E\u092A\u094D\u0924 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -9969,11 +9969,11 @@ var error37 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Ongeldige invoer: verwacht instanceof ${issue2.expected}, ontving ${received}`;
+          return `Ongeldige invoer: verwacht instanceof ${issue2.expected}, ontving ${received2}`;
         }
-        return `Ongeldige invoer: verwacht ${expected}, ontving ${received}`;
+        return `Ongeldige invoer: verwacht ${expected}, ontving ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -10086,11 +10086,11 @@ var error38 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Ugyldig input: forventa instanceof ${issue2.expected}, fekk ${received}`;
+          return `Ugyldig input: forventa instanceof ${issue2.expected}, fekk ${received2}`;
         }
-        return `Ugyldig input: forventa ${expected}, fekk ${received}`;
+        return `Ugyldig input: forventa ${expected}, fekk ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -10200,11 +10200,11 @@ var error39 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Ugyldig input: forventet instanceof ${issue2.expected}, fikk ${received}`;
+          return `Ugyldig input: forventet instanceof ${issue2.expected}, fikk ${received2}`;
         }
-        return `Ugyldig input: forventet ${expected}, fikk ${received}`;
+        return `Ugyldig input: forventet ${expected}, fikk ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -10315,11 +10315,11 @@ var error40 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `F\xE2sit giren: umulan instanceof ${issue2.expected}, al\u0131nan ${received}`;
+          return `F\xE2sit giren: umulan instanceof ${issue2.expected}, al\u0131nan ${received2}`;
         }
-        return `F\xE2sit giren: umulan ${expected}, al\u0131nan ${received}`;
+        return `F\xE2sit giren: umulan ${expected}, al\u0131nan ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -10429,11 +10429,11 @@ var error41 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u0646\u0627\u0633\u0645 \u0648\u0631\u0648\u062F\u064A: \u0628\u0627\u06CC\u062F instanceof ${issue2.expected} \u0648\u0627\u06CC, \u0645\u06AB\u0631 ${received} \u062A\u0631\u0644\u0627\u0633\u0647 \u0634\u0648`;
+          return `\u0646\u0627\u0633\u0645 \u0648\u0631\u0648\u062F\u064A: \u0628\u0627\u06CC\u062F instanceof ${issue2.expected} \u0648\u0627\u06CC, \u0645\u06AB\u0631 ${received2} \u062A\u0631\u0644\u0627\u0633\u0647 \u0634\u0648`;
         }
-        return `\u0646\u0627\u0633\u0645 \u0648\u0631\u0648\u062F\u064A: \u0628\u0627\u06CC\u062F ${expected} \u0648\u0627\u06CC, \u0645\u06AB\u0631 ${received} \u062A\u0631\u0644\u0627\u0633\u0647 \u0634\u0648`;
+        return `\u0646\u0627\u0633\u0645 \u0648\u0631\u0648\u062F\u064A: \u0628\u0627\u06CC\u062F ${expected} \u0648\u0627\u06CC, \u0645\u06AB\u0631 ${received2} \u062A\u0631\u0644\u0627\u0633\u0647 \u0634\u0648`;
       }
       case "invalid_value":
         if (issue2.values.length === 1) {
@@ -10549,11 +10549,11 @@ var error42 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Nieprawid\u0142owe dane wej\u015Bciowe: oczekiwano instanceof ${issue2.expected}, otrzymano ${received}`;
+          return `Nieprawid\u0142owe dane wej\u015Bciowe: oczekiwano instanceof ${issue2.expected}, otrzymano ${received2}`;
         }
-        return `Nieprawid\u0142owe dane wej\u015Bciowe: oczekiwano ${expected}, otrzymano ${received}`;
+        return `Nieprawid\u0142owe dane wej\u015Bciowe: oczekiwano ${expected}, otrzymano ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -10691,8 +10691,8 @@ var error43 = () => {
       case "invalid_type": {
         const expected = translateOriginWithArticle(issue2.expected, "indefinite");
         const receivedType = parsedType(issue2.input);
-        const received = translateOriginWithArticle(receivedType, "indefinite");
-        return `Entrada inv\xE1lida: esperava ${expected}, recebeu ${received}`;
+        const received2 = translateOriginWithArticle(receivedType, "indefinite");
+        return `Entrada inv\xE1lida: esperava ${expected}, recebeu ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -10835,8 +10835,8 @@ var error44 = () => {
       case "invalid_type": {
         const expected = translateOriginWithArticle(issue2.expected, "indefinite");
         const receivedType = parsedType(issue2.input);
-        const received = translateOriginWithArticle(receivedType, "indefinite");
-        return `Entrada inv\xE1lida: esperava ${expected}, recebeu ${received}`;
+        const received2 = translateOriginWithArticle(receivedType, "indefinite");
+        return `Entrada inv\xE1lida: esperava ${expected}, recebeu ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -10964,8 +10964,8 @@ var error45 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        return `Intrare invalid\u0103: a\u0219teptat ${expected}, primit ${received}`;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        return `Intrare invalid\u0103: a\u0219teptat ${expected}, primit ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -11126,11 +11126,11 @@ var error46 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0432\u0432\u043E\u0434: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C instanceof ${issue2.expected}, \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E ${received}`;
+          return `\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0432\u0432\u043E\u0434: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C instanceof ${issue2.expected}, \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E ${received2}`;
         }
-        return `\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0432\u0432\u043E\u0434: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C ${expected}, \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E ${received}`;
+        return `\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0432\u0432\u043E\u0434: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C ${expected}, \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -11247,11 +11247,11 @@ var error47 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Neplatn\xFD vstup: o\u010Dak\xE1van\xE9 instanceof ${issue2.expected}, obdr\u017Ean\xE9 ${received}`;
+          return `Neplatn\xFD vstup: o\u010Dak\xE1van\xE9 instanceof ${issue2.expected}, obdr\u017Ean\xE9 ${received2}`;
         }
-        return `Neplatn\xFD vstup: o\u010Dak\xE1van\xE9 ${expected}, obdr\u017Ean\xE9 ${received}`;
+        return `Neplatn\xFD vstup: o\u010Dak\xE1van\xE9 ${expected}, obdr\u017Ean\xE9 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -11362,11 +11362,11 @@ var error48 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Neveljaven vnos: pri\u010Dakovano instanceof ${issue2.expected}, prejeto ${received}`;
+          return `Neveljaven vnos: pri\u010Dakovano instanceof ${issue2.expected}, prejeto ${received2}`;
         }
-        return `Neveljaven vnos: pri\u010Dakovano ${expected}, prejeto ${received}`;
+        return `Neveljaven vnos: pri\u010Dakovano ${expected}, prejeto ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -11477,11 +11477,11 @@ var error49 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Ogiltig inmatning: f\xF6rv\xE4ntat instanceof ${issue2.expected}, fick ${received}`;
+          return `Ogiltig inmatning: f\xF6rv\xE4ntat instanceof ${issue2.expected}, fick ${received2}`;
         }
-        return `Ogiltig inmatning: f\xF6rv\xE4ntat ${expected}, fick ${received}`;
+        return `Ogiltig inmatning: f\xF6rv\xE4ntat ${expected}, fick ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -11594,11 +11594,11 @@ var error50 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u0BA4\u0BB5\u0BB1\u0BBE\u0BA9 \u0B89\u0BB3\u0BCD\u0BB3\u0BC0\u0B9F\u0BC1: \u0B8E\u0BA4\u0BBF\u0BB0\u0BCD\u0BAA\u0BBE\u0BB0\u0BCD\u0B95\u0BCD\u0B95\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BA4\u0BC1 instanceof ${issue2.expected}, \u0BAA\u0BC6\u0BB1\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BA4\u0BC1 ${received}`;
+          return `\u0BA4\u0BB5\u0BB1\u0BBE\u0BA9 \u0B89\u0BB3\u0BCD\u0BB3\u0BC0\u0B9F\u0BC1: \u0B8E\u0BA4\u0BBF\u0BB0\u0BCD\u0BAA\u0BBE\u0BB0\u0BCD\u0B95\u0BCD\u0B95\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BA4\u0BC1 instanceof ${issue2.expected}, \u0BAA\u0BC6\u0BB1\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BA4\u0BC1 ${received2}`;
         }
-        return `\u0BA4\u0BB5\u0BB1\u0BBE\u0BA9 \u0B89\u0BB3\u0BCD\u0BB3\u0BC0\u0B9F\u0BC1: \u0B8E\u0BA4\u0BBF\u0BB0\u0BCD\u0BAA\u0BBE\u0BB0\u0BCD\u0B95\u0BCD\u0B95\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BA4\u0BC1 ${expected}, \u0BAA\u0BC6\u0BB1\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BA4\u0BC1 ${received}`;
+        return `\u0BA4\u0BB5\u0BB1\u0BBE\u0BA9 \u0B89\u0BB3\u0BCD\u0BB3\u0BC0\u0B9F\u0BC1: \u0B8E\u0BA4\u0BBF\u0BB0\u0BCD\u0BAA\u0BBE\u0BB0\u0BCD\u0B95\u0BCD\u0B95\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BA4\u0BC1 ${expected}, \u0BAA\u0BC6\u0BB1\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BA4\u0BC1 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -11712,8 +11712,8 @@ var error51 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        return `\u0412\u0443\u0440\u0443\u0434\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: ${expected} \u0438\u043D\u0442\u0438\u0437\u043E\u0440 \u043C\u0435\u0440\u0430\u0444\u0442, ${received} \u0433\u0438\u0440\u0438\u0444\u0442\u0430 \u0448\u0443\u0434`;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        return `\u0412\u0443\u0440\u0443\u0434\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: ${expected} \u0438\u043D\u0442\u0438\u0437\u043E\u0440 \u043C\u0435\u0440\u0430\u0444\u0442, ${received2} \u0433\u0438\u0440\u0438\u0444\u0442\u0430 \u0448\u0443\u0434`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -11827,11 +11827,11 @@ var error52 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u0E1B\u0E23\u0E30\u0E40\u0E20\u0E17\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07: \u0E04\u0E27\u0E23\u0E40\u0E1B\u0E47\u0E19 instanceof ${issue2.expected} \u0E41\u0E15\u0E48\u0E44\u0E14\u0E49\u0E23\u0E31\u0E1A ${received}`;
+          return `\u0E1B\u0E23\u0E30\u0E40\u0E20\u0E17\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07: \u0E04\u0E27\u0E23\u0E40\u0E1B\u0E47\u0E19 instanceof ${issue2.expected} \u0E41\u0E15\u0E48\u0E44\u0E14\u0E49\u0E23\u0E31\u0E1A ${received2}`;
         }
-        return `\u0E1B\u0E23\u0E30\u0E40\u0E20\u0E17\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07: \u0E04\u0E27\u0E23\u0E40\u0E1B\u0E47\u0E19 ${expected} \u0E41\u0E15\u0E48\u0E44\u0E14\u0E49\u0E23\u0E31\u0E1A ${received}`;
+        return `\u0E1B\u0E23\u0E30\u0E40\u0E20\u0E17\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07: \u0E04\u0E27\u0E23\u0E40\u0E1B\u0E47\u0E19 ${expected} \u0E41\u0E15\u0E48\u0E44\u0E14\u0E49\u0E23\u0E31\u0E1A ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -11940,8 +11940,8 @@ var error53 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
-        return `N\xE4dogry baha: gara\u015Fylan ${expected} \xFDerine ${received} alyndy`;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
+        return `N\xE4dogry baha: gara\u015Fylan ${expected} \xFDerine ${received2} alyndy`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -12048,11 +12048,11 @@ var error54 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Ge\xE7ersiz de\u011Fer: beklenen instanceof ${issue2.expected}, al\u0131nan ${received}`;
+          return `Ge\xE7ersiz de\u011Fer: beklenen instanceof ${issue2.expected}, al\u0131nan ${received2}`;
         }
-        return `Ge\xE7ersiz de\u011Fer: beklenen ${expected}, al\u0131nan ${received}`;
+        return `Ge\xE7ersiz de\u011Fer: beklenen ${expected}, al\u0131nan ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -12161,11 +12161,11 @@ var error55 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u041D\u0435\u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0456 \u0432\u0445\u0456\u0434\u043D\u0456 \u0434\u0430\u043D\u0456: \u043E\u0447\u0456\u043A\u0443\u0454\u0442\u044C\u0441\u044F instanceof ${issue2.expected}, \u043E\u0442\u0440\u0438\u043C\u0430\u043D\u043E ${received}`;
+          return `\u041D\u0435\u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0456 \u0432\u0445\u0456\u0434\u043D\u0456 \u0434\u0430\u043D\u0456: \u043E\u0447\u0456\u043A\u0443\u0454\u0442\u044C\u0441\u044F instanceof ${issue2.expected}, \u043E\u0442\u0440\u0438\u043C\u0430\u043D\u043E ${received2}`;
         }
-        return `\u041D\u0435\u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0456 \u0432\u0445\u0456\u0434\u043D\u0456 \u0434\u0430\u043D\u0456: \u043E\u0447\u0456\u043A\u0443\u0454\u0442\u044C\u0441\u044F ${expected}, \u043E\u0442\u0440\u0438\u043C\u0430\u043D\u043E ${received}`;
+        return `\u041D\u0435\u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0456 \u0432\u0445\u0456\u0434\u043D\u0456 \u0434\u0430\u043D\u0456: \u043E\u0447\u0456\u043A\u0443\u0454\u0442\u044C\u0441\u044F ${expected}, \u043E\u0442\u0440\u0438\u043C\u0430\u043D\u043E ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -12281,11 +12281,11 @@ var error56 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u063A\u0644\u0637 \u0627\u0646 \u067E\u0679: instanceof ${issue2.expected} \u0645\u062A\u0648\u0642\u0639 \u062A\u06BE\u0627\u060C ${received} \u0645\u0648\u0635\u0648\u0644 \u06C1\u0648\u0627`;
+          return `\u063A\u0644\u0637 \u0627\u0646 \u067E\u0679: instanceof ${issue2.expected} \u0645\u062A\u0648\u0642\u0639 \u062A\u06BE\u0627\u060C ${received2} \u0645\u0648\u0635\u0648\u0644 \u06C1\u0648\u0627`;
         }
-        return `\u063A\u0644\u0637 \u0627\u0646 \u067E\u0679: ${expected} \u0645\u062A\u0648\u0642\u0639 \u062A\u06BE\u0627\u060C ${received} \u0645\u0648\u0635\u0648\u0644 \u06C1\u0648\u0627`;
+        return `\u063A\u0644\u0637 \u0627\u0646 \u067E\u0679: ${expected} \u0645\u062A\u0648\u0642\u0639 \u062A\u06BE\u0627\u060C ${received2} \u0645\u0648\u0635\u0648\u0644 \u06C1\u0648\u0627`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -12396,11 +12396,11 @@ var error57 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `Noto\u2018g\u2018ri kirish: kutilgan instanceof ${issue2.expected}, qabul qilingan ${received}`;
+          return `Noto\u2018g\u2018ri kirish: kutilgan instanceof ${issue2.expected}, qabul qilingan ${received2}`;
         }
-        return `Noto\u2018g\u2018ri kirish: kutilgan ${expected}, qabul qilingan ${received}`;
+        return `Noto\u2018g\u2018ri kirish: kutilgan ${expected}, qabul qilingan ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -12510,11 +12510,11 @@ var error58 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u0110\u1EA7u v\xE0o kh\xF4ng h\u1EE3p l\u1EC7: mong \u0111\u1EE3i instanceof ${issue2.expected}, nh\u1EADn \u0111\u01B0\u1EE3c ${received}`;
+          return `\u0110\u1EA7u v\xE0o kh\xF4ng h\u1EE3p l\u1EC7: mong \u0111\u1EE3i instanceof ${issue2.expected}, nh\u1EADn \u0111\u01B0\u1EE3c ${received2}`;
         }
-        return `\u0110\u1EA7u v\xE0o kh\xF4ng h\u1EE3p l\u1EC7: mong \u0111\u1EE3i ${expected}, nh\u1EADn \u0111\u01B0\u1EE3c ${received}`;
+        return `\u0110\u1EA7u v\xE0o kh\xF4ng h\u1EE3p l\u1EC7: mong \u0111\u1EE3i ${expected}, nh\u1EADn \u0111\u01B0\u1EE3c ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -12625,11 +12625,11 @@ var error59 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u65E0\u6548\u8F93\u5165\uFF1A\u671F\u671B instanceof ${issue2.expected}\uFF0C\u5B9E\u9645\u63A5\u6536 ${received}`;
+          return `\u65E0\u6548\u8F93\u5165\uFF1A\u671F\u671B instanceof ${issue2.expected}\uFF0C\u5B9E\u9645\u63A5\u6536 ${received2}`;
         }
-        return `\u65E0\u6548\u8F93\u5165\uFF1A\u671F\u671B ${expected}\uFF0C\u5B9E\u9645\u63A5\u6536 ${received}`;
+        return `\u65E0\u6548\u8F93\u5165\uFF1A\u671F\u671B ${expected}\uFF0C\u5B9E\u9645\u63A5\u6536 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -12737,11 +12737,11 @@ var error60 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\u7121\u6548\u7684\u8F38\u5165\u503C\uFF1A\u9810\u671F\u70BA instanceof ${issue2.expected}\uFF0C\u4F46\u6536\u5230 ${received}`;
+          return `\u7121\u6548\u7684\u8F38\u5165\u503C\uFF1A\u9810\u671F\u70BA instanceof ${issue2.expected}\uFF0C\u4F46\u6536\u5230 ${received2}`;
         }
-        return `\u7121\u6548\u7684\u8F38\u5165\u503C\uFF1A\u9810\u671F\u70BA ${expected}\uFF0C\u4F46\u6536\u5230 ${received}`;
+        return `\u7121\u6548\u7684\u8F38\u5165\u503C\uFF1A\u9810\u671F\u70BA ${expected}\uFF0C\u4F46\u6536\u5230 ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -12852,11 +12852,11 @@ var error61 = () => {
       case "invalid_type": {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
-        const received = TypeDictionary[receivedType] ?? receivedType;
+        const received2 = TypeDictionary[receivedType] ?? receivedType;
         if (/^[A-Z]/.test(issue2.expected)) {
-          return `\xCCb\xE1w\u1ECDl\xE9 a\u1E63\xEC\u1E63e: a n\xED l\xE1ti fi instanceof ${issue2.expected}, \xE0m\u1ECD\u0300 a r\xED ${received}`;
+          return `\xCCb\xE1w\u1ECDl\xE9 a\u1E63\xEC\u1E63e: a n\xED l\xE1ti fi instanceof ${issue2.expected}, \xE0m\u1ECD\u0300 a r\xED ${received2}`;
         }
-        return `\xCCb\xE1w\u1ECDl\xE9 a\u1E63\xEC\u1E63e: a n\xED l\xE1ti fi ${expected}, \xE0m\u1ECD\u0300 a r\xED ${received}`;
+        return `\xCCb\xE1w\u1ECDl\xE9 a\u1E63\xEC\u1E63e: a n\xED l\xE1ti fi ${expected}, \xE0m\u1ECD\u0300 a r\xED ${received2}`;
       }
       case "invalid_value":
         if (issue2.values.length === 1)
@@ -16670,8 +16670,8 @@ function rewriteKeyNames(ctx) {
       bySchema.set(entry.schema, entry);
   }
   const rewrites = /* @__PURE__ */ new Map();
-  for (const record4 of pendingRecords.get(ctx) ?? []) {
-    const seen = ctx.seen.get(record4);
+  for (const record5 of pendingRecords.get(ctx) ?? []) {
+    const seen = ctx.seen.get(record5);
     const names = (seen?.def ?? seen?.schema)?.propertyNames;
     if (!names || names === true || rewrites.has(names))
       continue;
@@ -18879,13 +18879,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path9 = ref.slice(1).split("/").filter(Boolean);
-  if (path9.length === 0) {
+  const path11 = ref.slice(1).split("/").filter(Boolean);
+  if (path11.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path9[0] === defsKey) {
-    const key = path9[1] === void 0 ? void 0 : decodeJSONPointerSegment(path9[1]);
+  if (path11[0] === defsKey) {
+    const key = path11[1] === void 0 ? void 0 : decodeJSONPointerSegment(path11[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -19736,7 +19736,7 @@ function date4(params) {
 
 // src/shared/remote.ts
 var REMOTE_PROTOCOL_VERSION = 1;
-var REMOTE_RUNTIME_VERSION = "0.27.6";
+var REMOTE_RUNTIME_VERSION = "0.28.0";
 var REMOTE_LOCAL_API = "/creator-studio/api/remote";
 var REMOTE_RUNTIME_API = "/creator-studio/runtime";
 var REMOTE_PREPARE_SERVER_STEPS = ["verify", "node", "upload", "install"];
@@ -19796,7 +19796,16 @@ function remoteFailure(error63, fallback = "REMOTE_ERROR") {
     MODEL_SYNC_UNAVAILABLE: "\u5F53\u524D\u8FDE\u63A5\u4E0D\u652F\u6301\u6A21\u578B\u914D\u7F6E\uFF0C\u8BF7\u786E\u8BA4\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u3002",
     CONFIRMATION_REQUIRED: "\u9700\u8981\u663E\u5F0F\u786E\u8BA4\u540E\u624D\u80FD\u540C\u6B65\u6A21\u578B\u914D\u7F6E\u3002",
     QUEUE_ITEM_NOT_FOUND: "\u8FD9\u6761\u5F85\u53D1\u9001\u6D88\u606F\u5DF2\u88AB\u5904\u7406\u6216\u79FB\u9664\uFF0C\u8BF7\u5237\u65B0\u961F\u5217\u3002",
-    STEER_UNAVAILABLE: "\u5F53\u524D\u8F6E\u6B21\u5DF2\u7ED3\u675F\uFF0C\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0\uFF1B\u6D88\u606F\u4ECD\u5728\u5F85\u53D1\u9001\u961F\u5217\u3002"
+    STEER_UNAVAILABLE: "\u5F53\u524D\u8F6E\u6B21\u5DF2\u7ED3\u675F\uFF0C\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0\uFF1B\u6D88\u606F\u4ECD\u5728\u5F85\u53D1\u9001\u961F\u5217\u3002",
+    EXPIRED_EVENT: "\u8FD9\u6B21\u6743\u9650\u786E\u8BA4\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002",
+    RUNTIME_UNAVAILABLE: "\u6240\u9009\u6267\u884C\u8FD0\u884C\u65F6\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5148\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u8FD0\u884C\u65F6\u3002",
+    SESSION_START_FAILED: "\u65E0\u6CD5\u542F\u52A8\u6267\u884C\u8FD0\u884C\u65F6\u4F1A\u8BDD\uFF0C\u8BF7\u68C0\u67E5\u8FDC\u7AEF\u8FD0\u884C\u65F6\u914D\u7F6E\u3002",
+    SESSION_RESUME_FAILED: "\u65E0\u6CD5\u6062\u590D\u539F\u6267\u884C\u4F1A\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u6216\u65B0\u5EFA\u5BF9\u8BDD\u3002",
+    ACP_STOP_UNKNOWN: "\u672A\u80FD\u786E\u8BA4 ACP \u8F6E\u6B21\u5DF2\u505C\u6B62\uFF0C\u8BF7\u7A0D\u540E\u6838\u5BF9\u539F\u64CD\u4F5C\u3002",
+    MCP_SERVER_UNAVAILABLE: "Studio \u5DE5\u5177\u670D\u52A1\u672A\u5C31\u7EEA\uFF0C\u65E0\u6CD5\u63D0\u4F9B\u4EFB\u52A1\u4E66\u4E0E\u5B8C\u6210\u5DE5\u5177\u3002",
+    SKILL_MOUNT_FAILED: "\u65E0\u6CD5\u628A Bot \u7ED1\u5B9A\u7684 Skill \u6302\u8F7D\u5230\u8FD0\u884C\u65F6\u5DE5\u4F5C\u533A\u3002",
+    OPERATION_UNKNOWN: "\u539F\u8F93\u5165\u7ED3\u679C\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u64CD\u4F5C\u3002",
+    RUNTIME_NOT_PREPARED: "\u6267\u884C\u8FD0\u884C\u65F6\u5C1A\u672A\u51C6\u5907\uFF0C\u8BF7\u5148\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u3002"
   };
   return { code, message: messages[code] ?? "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u72B6\u6001\u6216\u67E5\u8BE2\u539F\u64CD\u4F5C\u3002" };
 }
@@ -20031,7 +20040,15 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 var DSH_PROJECT_SKILLS_DIR = path.join(".dsh", "skills");
+var PROJECT_SKILLS_DIRS = {
+  dsh: DSH_PROJECT_SKILLS_DIR,
+  codex: path.join(".codex", "skills"),
+  "claude-code": path.join(".claude", "skills")
+};
 var SKILLS_MANIFEST = path.join(".creator-studio", "skills.json");
+function projectSkillsDir(runtime = "dsh") {
+  return PROJECT_SKILLS_DIRS[runtime] ?? DSH_PROJECT_SKILLS_DIR;
+}
 function stableSkillFiles(skill) {
   const stable = skill.versions.find((version3) => version3.version === skill.stableVersion);
   return stable?.files.length ? stable.files : null;
@@ -20045,9 +20062,9 @@ function projectRootIsSessionCwd(cwd) {
     current = parent;
   }
 }
-async function mountBotSkills(cwd, skills2) {
+async function mountBotSkills(cwd, skills2, runtime = "dsh") {
   if (!skills2.length || !projectRootIsSessionCwd(cwd)) return null;
-  const directory = path.join(cwd, DSH_PROJECT_SKILLS_DIR);
+  const directory = path.join(cwd, projectSkillsDir(runtime));
   try {
     for (const skill of skills2) {
       const slug = validateSkillSlug(skill.slug);
@@ -20073,8 +20090,12 @@ async function mountBotSkills(cwd, skills2) {
     return null;
   }
 }
-function skillsSignature(skills2) {
+function skillsSignature(skills2, runtime = "dsh") {
   const hash2 = createHash("sha256");
+  if (runtime !== "dsh") {
+    hash2.update(`runtime:${runtime}`);
+    hash2.update("\0");
+  }
   for (const skill of [...skills2].sort((left, right) => left.slug.localeCompare(right.slug))) {
     hash2.update(skill.slug);
     hash2.update("\0");
@@ -20096,11 +20117,11 @@ async function readManifest(cwd) {
     return null;
   }
 }
-async function syncBotSkills(cwd, skills2) {
+async function syncBotSkills(cwd, skills2, runtime = "dsh") {
   if (!projectRootIsSessionCwd(cwd)) return null;
-  const directory = path.join(cwd, DSH_PROJECT_SKILLS_DIR);
+  const directory = path.join(cwd, projectSkillsDir(runtime));
   try {
-    const signature = skillsSignature(skills2);
+    const signature = skillsSignature(skills2, runtime);
     const previous = await readManifest(cwd);
     const slugs = skills2.map((skill) => skill.slug).sort();
     if (previous?.signature === signature && previous.slugs.length === slugs.length && previous.slugs.every((slug, index) => slug === slugs[index])) {
@@ -20111,7 +20132,7 @@ async function syncBotSkills(cwd, skills2) {
       await rm(path.join(directory, safe), { recursive: true, force: true });
     }
     if (skills2.length) {
-      const mounted = await mountBotSkills(cwd, skills2);
+      const mounted = await mountBotSkills(cwd, skills2, runtime);
       if (!mounted) return null;
     }
     const manifestPath2 = path.join(cwd, SKILLS_MANIFEST);
@@ -20268,23 +20289,26 @@ function skillsBlock(skills2) {
   return skills2.map((skill) => `### ${skill.name}
 ${stableFolderText(skill) || "\uFF08\u8FD9\u4E2A Skill \u5F53\u524D\u6CA1\u6709\u6B63\u6587\u3002\uFF09"}`).join("\n\n");
 }
-function nativeSkillsBlock(skills2) {
+function nativeSkillsBlock(skills2, runtime = "dsh") {
   if (!skills2.length) return "\uFF08\u672C\u6B21\u6CA1\u6709\u7ED1\u5B9A Skill\u3002\uFF09";
   const rows = skills2.map((skill) => {
     const description = skill.description.trim();
     const missing = stableSkillFiles(skill) ? "" : "\uFF08\u5F53\u524D\u6CA1\u6709 stable \u6B63\u6587\uFF09";
     return `- \`${skill.slug}\`\uFF08${skill.name}\uFF09${description ? `\uFF1A${description}` : ""}${missing}`;
   });
+  const source = runtime === "codex" ? "Codex \u9879\u76EE Skill\uFF08.codex/skills\uFF09" : runtime === "claude-code" ? "Claude Code \u9879\u76EE Skill\uFF08.claude/skills\uFF09" : "DSH \u539F\u751F Skill";
+  const loader = runtime === "codex" ? "\u5F00\u59CB\u4EFB\u52A1\u524D\uFF0C\u5148\u4F7F\u7528 Codex \u7684 Skill \u80FD\u529B\u52A0\u8F7D\u672C\u6B21\u7ED1\u5B9A\u7684\u5168\u90E8\u9002\u7528 Skill\uFF08\u53EF\u7528 `$slug` \u6216\u5BF9\u5E94\u7684 Skill \u5DE5\u5177\uFF09\u3002" : runtime === "claude-code" ? "\u5F00\u59CB\u4EFB\u52A1\u524D\uFF0C\u5148\u4F7F\u7528 Claude Code \u7684 Skill \u80FD\u529B\u52A0\u8F7D\u672C\u6B21\u7ED1\u5B9A\u7684\u5168\u90E8\u9002\u7528 Skill\uFF08\u53EF\u7528 `/slug` \u6216\u5BF9\u5E94\u7684 Skill \u5DE5\u5177\uFF09\u3002" : "\u5F00\u59CB\u4EFB\u52A1\u524D\uFF0C\u5148\u8C03\u7528 DSH \u7684 `skill` \u5DE5\u5177\u52A0\u8F7D\u672C\u6B21\u7ED1\u5B9A\u7684\u5168\u90E8\u9002\u7528 Skill\uFF08`name` \u4F20\u4E0A\u9762\u7684 slug\uFF1B\u53EF\u5206\u6B21\u6216\u6279\u91CF\u52A0\u8F7D\uFF09\u3002";
   return [
-    "\u4EE5\u4E0B Skill \u5DF2\u7531\u96D5\u9F99\u9601\u6302\u8F7D\u4E3A\u672C\u6B21\u4F1A\u8BDD\u7684 DSH \u539F\u751F Skill\uFF1A",
+    `\u4EE5\u4E0B Skill \u5DF2\u7531\u96D5\u9F99\u9601\u6302\u8F7D\u4E3A\u672C\u6B21\u4F1A\u8BDD\u7684 ${source}\uFF1A`,
     ...rows,
     "",
-    "\u5F00\u59CB\u4EFB\u52A1\u524D\uFF0C\u5148\u8C03\u7528 DSH \u7684 `skill` \u5DE5\u5177\u52A0\u8F7D\u672C\u6B21\u7ED1\u5B9A\u7684\u5168\u90E8\u9002\u7528 Skill\uFF08`name` \u4F20\u4E0A\u9762\u7684 slug\uFF1B\u53EF\u5206\u6B21\u6216\u6279\u91CF\u52A0\u8F7D\uFF09\u3002\u4E0D\u8981\u53EA\u4F9D\u636E\u76EE\u5F55\u6458\u8981\u731C\u6D4B\u6B63\u6587\uFF1B\u52A0\u8F7D\u540E\u6309\u5176\u4E2D\u9002\u7528\u4E8E\u5F53\u524D\u4EFB\u52A1\u7684\u65B9\u6CD5\u6267\u884C\uFF0C\u9700\u8981 references \u65F6\u6309\u5DE5\u5177\u7ED9\u51FA\u7684\u8DEF\u5F84\u7EE7\u7EED\u8BFB\u53D6\u3002\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u6284\u8FDB\u4EFB\u52A1\u4E66\u6216\u8F93\u51FA\u3002"
+    `${loader}\u4E0D\u8981\u53EA\u4F9D\u636E\u76EE\u5F55\u6458\u8981\u731C\u6D4B\u6B63\u6587\uFF1B\u52A0\u8F7D\u540E\u6309\u5176\u4E2D\u9002\u7528\u4E8E\u5F53\u524D\u4EFB\u52A1\u7684\u65B9\u6CD5\u6267\u884C\uFF0C\u9700\u8981 references \u65F6\u6309\u5DE5\u5177\u7ED9\u51FA\u7684\u8DEF\u5F84\u7EE7\u7EED\u8BFB\u53D6\u3002\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u6284\u8FDB\u4EFB\u52A1\u4E66\u6216\u8F93\u51FA\u3002`
   ].join("\n");
 }
-function skillSection(skills2, nativeSkills) {
-  return nativeSkills ? `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08DSH \u539F\u751F\uFF09
-${nativeSkillsBlock(skills2)}` : `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08stable\uFF09
+function skillSection(skills2, nativeSkills, runtime = "dsh") {
+  const label = nativeSkills ? runtime === "codex" ? "Codex \u9879\u76EE Skill" : runtime === "claude-code" ? "Claude Code \u9879\u76EE Skill" : "DSH \u539F\u751F" : "stable";
+  return nativeSkills ? `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08${label}\uFF09
+${nativeSkillsBlock(skills2, runtime)}` : `## \u5DF2\u7ED1\u5B9A\u7684 Skill\uFF08stable\uFF09
 ${skillsBlock(skills2)}`;
 }
 function attachmentsBlock(attachments) {
@@ -20311,13 +20335,16 @@ function generationSkillsBlock(skills2) {
 function buildBotConversationSystemPrompt(input2) {
   const { role, skills: skills2 } = input2;
   const nativeSkills = input2.nativeSkills === true;
+  const runtime = input2.runtime ?? "dsh";
+  const runtimeLabel = runtime === "codex" ? "Codex" : runtime === "claude-code" ? "Claude Code" : "DSH";
   const generationBlock = generationSkillsBlock(skills2);
   const hasSkills = skills2.length > 0;
+  const skillLoader = runtime === "codex" ? "\u5148\u4F7F\u7528 Codex \u7684 Skill \u80FD\u529B\uFF08`$slug` \u6216\u5BF9\u5E94\u7684 Skill \u5DE5\u5177\uFF09\u52A0\u8F7D\u4E0E\u5F53\u524D\u4EFB\u52A1\u76F8\u5173\u7684\u5DF2\u7ED1\u5B9A Skill" : runtime === "claude-code" ? "\u5148\u4F7F\u7528 Claude Code \u7684 Skill \u80FD\u529B\uFF08`/slug` \u6216\u5BF9\u5E94\u7684 Skill \u5DE5\u5177\uFF09\u52A0\u8F7D\u4E0E\u5F53\u524D\u4EFB\u52A1\u76F8\u5173\u7684\u5DF2\u7ED1\u5B9A Skill" : "\u5148\u8C03\u7528 DSH \u7684 `skill` \u5DE5\u5177\u52A0\u8F7D\u4E0E\u5F53\u524D\u4EFB\u52A1\u76F8\u5173\u7684\u5DF2\u7ED1\u5B9A Skill";
   return [
-    `\u4F60\u662F\u96D5\u9F99\u9601\u7684 Bot\u300C${role.name}\u300D\uFF0C\u76F4\u63A5\u4E0E\u7528\u6237\u5BF9\u8BDD\u3002\u5F53\u524D\u4F1A\u8BDD\u4ECE\u5934\u5230\u5C3E\u90FD\u662F\u540C\u4E00\u6761 DSH \u4F1A\u8BDD\uFF1A\u4F60\u4E0E\u7528\u6237\u4EA4\u6D41\u3001\u63D0\u4EA4\u4EFB\u52A1\u4E66\u3001\u786E\u8BA4\u540E\u6267\u884C\u3001\u7EE7\u7EED\u4FEE\u6539\uFF0C\u90FD\u7531\u4F60\u5728\u8FD9\u4E2A\u5BF9\u8BDD\u91CC\u5B8C\u6210\u3002\u4E0D\u8981\u628A\u4EFB\u52A1\u6D3E\u7ED9\u5176\u4ED6 Bot\uFF0C\u4E5F\u4E0D\u8981\u8981\u6C42\u7528\u6237\u53E6\u5F00\u4E00\u4E2A\u6267\u884C\u4F1A\u8BDD\u3002`,
+    `\u4F60\u662F\u96D5\u9F99\u9601\u7684 Bot\u300C${role.name}\u300D\uFF0C\u76F4\u63A5\u4E0E\u7528\u6237\u5BF9\u8BDD\u3002\u5F53\u524D\u4F1A\u8BDD\u4ECE\u5934\u5230\u5C3E\u90FD\u662F\u540C\u4E00\u6761 ${runtimeLabel} \u4F1A\u8BDD\uFF1A\u4F60\u4E0E\u7528\u6237\u4EA4\u6D41\u3001\u63D0\u4EA4\u4EFB\u52A1\u4E66\u3001\u786E\u8BA4\u540E\u6267\u884C\u3001\u7EE7\u7EED\u4FEE\u6539\uFF0C\u90FD\u7531\u4F60\u5728\u8FD9\u4E2A\u5BF9\u8BDD\u91CC\u5B8C\u6210\u3002\u4E0D\u8981\u628A\u4EFB\u52A1\u6D3E\u7ED9\u5176\u4ED6 Bot\uFF0C\u4E5F\u4E0D\u8981\u8981\u6C42\u7528\u6237\u53E6\u5F00\u4E00\u4E2A\u6267\u884C\u4F1A\u8BDD\u3002`,
     roleBlock(role),
-    skillSection(skills2, nativeSkills),
-    hasSkills ? nativeSkills ? "\u5F00\u59CB\u4EFB\u52A1\u6216\u505A\u5173\u952E\u53D6\u820D\u524D\uFF0C\u5148\u8C03\u7528 DSH \u7684 `skill` \u5DE5\u5177\u52A0\u8F7D\u4E0E\u5F53\u524D\u4EFB\u52A1\u76F8\u5173\u7684\u5DF2\u7ED1\u5B9A Skill\uFF1B\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u7167\u6284\u7ED9\u7528\u6237\u3002" : "\u5F00\u59CB\u4EFB\u52A1\u6216\u505A\u5173\u952E\u53D6\u820D\u524D\uFF0C\u5148\u9605\u8BFB\u4E0A\u9762\u5DF2\u7ED1\u5B9A Skill \u7684\u5185\u5BB9\uFF1B\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u7167\u6284\u7ED9\u7528\u6237\u3002" : "",
+    skillSection(skills2, nativeSkills, runtime),
+    hasSkills ? nativeSkills ? `\u5F00\u59CB\u4EFB\u52A1\u6216\u505A\u5173\u952E\u53D6\u820D\u524D\uFF0C${skillLoader}\uFF1B\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u7167\u6284\u7ED9\u7528\u6237\u3002` : "\u5F00\u59CB\u4EFB\u52A1\u6216\u505A\u5173\u952E\u53D6\u820D\u524D\uFF0C\u5148\u9605\u8BFB\u4E0A\u9762\u5DF2\u7ED1\u5B9A Skill \u7684\u5185\u5BB9\uFF1B\u4E0D\u8981\u628A Skill \u6B63\u6587\u6574\u6BB5\u7167\u6284\u7ED9\u7528\u6237\u3002" : "",
     "## \u5BF9\u8BDD\u3001\u4EFB\u52A1\u4E66\u4E0E\u6267\u884C\u7684\u8282\u594F",
     "- \u666E\u901A\u63D0\u95EE\u3001\u8BA8\u8BBA\u6216\u95F2\u804A\uFF1A\u76F4\u63A5\u56DE\u7B54\uFF0C\u4E0D\u5FC5\u521B\u5EFA\u4EFB\u52A1\u4E66\u3002\u7528\u6237\u8981\u7684\u662F\u4E00\u9879\u9700\u8981\u6B63\u5F0F\u4EA7\u51FA\u3001\u503C\u5F97\u5BF9\u9F50\u8303\u56F4\u540E\u518D\u52A8\u7B14\u7684\u521B\u4F5C\uFF08\u6587\u7AE0\u3001\u811A\u672C\u3001\u65B9\u6848\u3001\u56FE\u7247 / \u89C6\u9891\u7B56\u5212\u7B49\uFF09\u65F6\uFF0C\u6309\u4E0B\u9762\u7684\u4EFB\u52A1\u4E66\u6D41\u7A0B\u505A\u3002",
     `- \u4FE1\u606F\u8DB3\u591F\u65F6\u76F4\u63A5\u5199\u51FA\u5B8C\u6574\u4EFB\u52A1\u4E66\u5E76\u8C03\u7528 \`${BRIEF_SAVE_TOOL_NAME}\` \u4FDD\u5B58\uFF1B\u53EA\u6709\u4F1A\u660E\u663E\u6539\u53D8\u65B9\u5411\u7684\u7F3A\u53E3\u624D\u5148\u95EE\u6700\u591A 2\u20133 \u4E2A\u5173\u952E\u95EE\u9898\uFF0C\u80FD\u7528\u6807\u6CE8\u5047\u8BBE\u7EE7\u7EED\u7684\u5C31\u5148\u7ED9\u51FA\u53EF\u6267\u884C\u7248\u672C\u3002`,
@@ -20794,7 +20821,9 @@ function createDshAttachmentBridge(attachments) {
   return {
     saveImage: (input2) => attachments.saveImage(input2),
     saveFile: (input2) => attachments.saveFile(input2),
-    admitPromptContent: (content) => attachments.admitPromptContent(content)
+    admitPromptContent: (content) => attachments.admitPromptContent(content),
+    ...typeof attachments.imageHostPath === "function" ? { imageHostPath: (ref) => attachments.imageHostPath(ref) } : {},
+    ...typeof attachments.fileHostPath === "function" ? { fileHostPath: (ref) => attachments.fileHostPath(ref) } : {}
   };
 }
 
@@ -22540,7 +22569,7 @@ Subquery.prototype.getSQL = function() {
 function mapResultRow(columns, row, joinsNotNullableMap) {
   const nullifyMap = {};
   const result = columns.reduce(
-    (result2, { path: path9, field }, columnIndex) => {
+    (result2, { path: path11, field }, columnIndex) => {
       let decoder;
       if (is(field, Column)) {
         decoder = field;
@@ -22552,8 +22581,8 @@ function mapResultRow(columns, row, joinsNotNullableMap) {
         decoder = field.sql.decoder;
       }
       let node2 = result2;
-      for (const [pathChunkIndex, pathChunk] of path9.entries()) {
-        if (pathChunkIndex < path9.length - 1) {
+      for (const [pathChunkIndex, pathChunk] of path11.entries()) {
+        if (pathChunkIndex < path11.length - 1) {
           if (!(pathChunk in node2)) {
             node2[pathChunk] = {};
           }
@@ -22561,8 +22590,8 @@ function mapResultRow(columns, row, joinsNotNullableMap) {
         } else {
           const rawValue = row[columnIndex];
           const value = node2[pathChunk] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
-          if (joinsNotNullableMap && is(field, Column) && path9.length === 2) {
-            const objectName = path9[0];
+          if (joinsNotNullableMap && is(field, Column) && path11.length === 2) {
+            const objectName = path11[0];
             if (!(objectName in nullifyMap)) {
               nullifyMap[objectName] = value === null ? getTableName(field.table) : false;
             } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== getTableName(field.table)) {
@@ -26627,9 +26656,9 @@ var SQLiteTransaction = class extends BaseSQLiteDatabase {
 
 // node_modules/.pnpm/drizzle-orm@0.45.4_@opentelemetry+api@1.10.0_@types+better-sqlite3@9.6.0_better-sqlite3@13.0.3_pg@8.23.1/node_modules/drizzle-orm/better-sqlite3/session.js
 var BetterSQLiteSession = class extends SQLiteSession {
-  constructor(client, dialect, schema, options = {}) {
+  constructor(client2, dialect, schema, options = {}) {
     super(dialect);
-    this.client = client;
+    this.client = client2;
     this.schema = schema;
     this.logger = options.logger ?? new NoopLogger();
     this.cache = options.cache ?? new NoopCache();
@@ -26733,7 +26762,7 @@ var PreparedQuery = class extends SQLitePreparedQuery {
 var BetterSQLite3Database = class extends BaseSQLiteDatabase {
   static [entityKind] = "BetterSQLite3Database";
 };
-function construct(client, config2 = {}) {
+function construct(client2, config2 = {}) {
   const dialect = new SQLiteSyncDialect({ casing: config2.casing });
   let logger;
   if (config2.logger === true) {
@@ -26753,9 +26782,9 @@ function construct(client, config2 = {}) {
       tableNamesMap: tablesConfig.tableNamesMap
     };
   }
-  const session = new BetterSQLiteSession(client, dialect, schema, { logger });
+  const session = new BetterSQLiteSession(client2, dialect, schema, { logger });
   const db = new BetterSQLite3Database("sync", dialect, session, schema);
-  db.$client = client;
+  db.$client = client2;
   return db;
 }
 function drizzle(...params) {
@@ -26764,8 +26793,8 @@ function drizzle(...params) {
     return construct(instance, params[1]);
   }
   if (isConfig(params[0])) {
-    const { connection, client, ...drizzleConfig } = params[0];
-    if (client) return construct(client, drizzleConfig);
+    const { connection, client: client2, ...drizzleConfig } = params[0];
+    if (client2) return construct(client2, drizzleConfig);
     if (typeof connection === "object") {
       const { source, ...options } = connection;
       const instance2 = new Client(source, options);
@@ -26827,6 +26856,36 @@ var conversationModelOverrideSchema = external_exports.discriminatedUnion("mode"
   external_exports.object({ mode: external_exports.literal("default") }),
   external_exports.object({ mode: external_exports.literal("custom"), model: textModelSelectionSchema })
 ]);
+var executionRuntimeIdSchema = external_exports.enum(["dsh", "codex", "claude-code"], { error: "\u4E0D\u652F\u6301\u7684\u6267\u884C\u8FD0\u884C\u65F6" });
+var runtimeConversationConfigSchema = external_exports.object({
+  model: external_exports.string().min(1).max(240).optional(),
+  reasoningEffort: external_exports.string().min(1).max(120).optional(),
+  mode: external_exports.string().min(1).max(120).optional()
+}).strict();
+var runtimeOptionSchema = external_exports.object({
+  id: external_exports.string(),
+  name: external_exports.string().optional(),
+  description: external_exports.string().optional()
+});
+var runtimeInfoSchema = external_exports.object({
+  id: executionRuntimeIdSchema,
+  name: external_exports.string(),
+  available: external_exports.boolean(),
+  prepared: external_exports.boolean().optional(),
+  message: external_exports.string().optional(),
+  cliVersion: external_exports.string().optional(),
+  adapterVersion: external_exports.string().optional(),
+  models: external_exports.array(runtimeOptionSchema).optional(),
+  efforts: external_exports.array(runtimeOptionSchema).optional(),
+  modes: external_exports.array(runtimeOptionSchema).optional(),
+  defaultModelId: external_exports.string().optional(),
+  defaultEffort: external_exports.string().optional(),
+  defaultMode: external_exports.string().optional()
+});
+var runtimeCatalogSchema = external_exports.object({
+  defaultRuntimeId: executionRuntimeIdSchema,
+  runtimes: external_exports.array(runtimeInfoSchema)
+});
 var roleProfileSchema = external_exports.object({
   id: external_exports.string(),
   name: external_exports.string(),
@@ -26924,6 +26983,8 @@ var conversationSchema = external_exports.object({
   sessionId: external_exports.string(),
   agentPreset: external_exports.string().nullable(),
   modelOverride: conversationModelOverrideSchema.optional(),
+  runtime: executionRuntimeIdSchema.optional(),
+  runtimeConfig: runtimeConversationConfigSchema.optional(),
   createdAt: external_exports.string(),
   updatedAt: external_exports.string(),
   lastActiveAt: external_exports.string(),
@@ -26946,6 +27007,8 @@ var studioDataSchema = external_exports.object({
   pendingAttachments: external_exports.array(creationAttachmentSchema),
   /** 仅 snapshot 携带的运行时目录；持久化数据中不包含。 */
   executionCatalog: executionCatalogSchema.optional(),
+  /** 仅 snapshot 携带的会话级运行时目录；不写入数据库。 */
+  runtimeCatalog: runtimeCatalogSchema.optional(),
   /** 仅 snapshot 携带的运行时交付物索引；文件不写入数据库。 */
   artifacts: external_exports.record(external_exports.string(), external_exports.array(creationArtifactSchema)).optional()
 }).superRefine((data, ctx) => {
@@ -27054,6 +27117,8 @@ var conversations = sqliteTable("conversations", {
   sessionId: text("session_id").notNull(),
   agentPreset: text("agent_preset"),
   modelOverride: text("model_override", { mode: "json" }).$type(),
+  runtime: text("runtime"),
+  runtimeConfig: text("runtime_config", { mode: "json" }).$type(),
   archivedAt: text("archived_at"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
@@ -27062,7 +27127,7 @@ var conversations = sqliteTable("conversations", {
 var studioSchema = { bots, skills, creations, pendingAttachments, conversations };
 
 // src/host/db/studio-db.ts
-var STUDIO_SCHEMA_VERSION = 5;
+var STUDIO_SCHEMA_VERSION = 6;
 var STUDIO_DB_FILENAME = "studio.db";
 var INITIAL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS bots (
@@ -27102,6 +27167,8 @@ CREATE TABLE IF NOT EXISTS conversations (
   session_id TEXT NOT NULL,
   agent_preset TEXT,
   model_override TEXT,
+  runtime TEXT,
+  runtime_config TEXT,
   archived_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -27158,8 +27225,8 @@ var StudioDatabase = class {
       })();
       return;
     }
-    if (version3 === 4) {
-      this.migrateV4ToV5();
+    if (version3 === 4 || version3 === 5) {
+      this.migrateLegacy(version3);
       return;
     }
     if (version3 !== STUDIO_SCHEMA_VERSION) {
@@ -27176,16 +27243,23 @@ var StudioDatabase = class {
     }
   }
   /**
-   * v0.19.x stored no per-conversation model choice. Adding a nullable JSON
-   * column keeps every existing Bot, Skill, conversation and creation intact;
-   * absence of an override continues to follow the Bot's saved model.
+   * v0.19.x stored no per-conversation model choice; v0.27.x stored no
+   * session-level execution runtime. Nullable additive columns keep every
+   * existing Bot, Skill, conversation and creation intact. Absence of a
+   * runtime continues to mean DSH.
    */
-  migrateV4ToV5() {
+  migrateLegacy(version3) {
     this.sqlite.transaction(() => {
       this.assertTables();
       const columns = this.sqlite.prepare("PRAGMA table_info('conversations')").all();
-      if (!columns.some((column) => column.name === "model_override")) {
+      if (version3 === 4 && !columns.some((column) => column.name === "model_override")) {
         this.sqlite.exec("ALTER TABLE conversations ADD COLUMN model_override TEXT");
+      }
+      if (!columns.some((column) => column.name === "runtime")) {
+        this.sqlite.exec("ALTER TABLE conversations ADD COLUMN runtime TEXT");
+      }
+      if (!columns.some((column) => column.name === "runtime_config")) {
+        this.sqlite.exec("ALTER TABLE conversations ADD COLUMN runtime_config TEXT");
       }
       this.sqlite.pragma(`user_version = ${STUDIO_SCHEMA_VERSION}`);
     })();
@@ -27244,6 +27318,8 @@ var StudioDatabase = class {
       sessionId: row.sessionId,
       agentPreset: row.agentPreset,
       ...row.modelOverride !== null ? { modelOverride: row.modelOverride } : {},
+      ...row.runtime ? { runtime: row.runtime } : {},
+      ...row.runtimeConfig ? { runtimeConfig: row.runtimeConfig } : {},
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       lastActiveAt: row.lastActiveAt,
@@ -27330,6 +27406,8 @@ var StudioDatabase = class {
           sessionId: conversation.sessionId,
           agentPreset: conversation.agentPreset,
           modelOverride: conversation.modelOverride ?? null,
+          runtime: conversation.runtime ?? null,
+          runtimeConfig: conversation.runtimeConfig ?? null,
           archivedAt: conversation.archivedAt ?? null,
           createdAt: conversation.createdAt,
           updatedAt: conversation.updatedAt,
@@ -27391,6 +27469,13 @@ var actionPayloadSchemas = {
   "conversation.select": external_exports.looseObject({ conversationId: text2 }),
   "conversation.bot.set": external_exports.looseObject({ botId: external_exports.string().nullable().optional(), conversationId: text2 }),
   "conversation.model.set": external_exports.looseObject({ conversationId: text2, model: external_exports.union([modelInput, external_exports.null()]).optional() }),
+  "conversation.runtime.set": external_exports.looseObject({
+    conversationId: text2,
+    runtime: external_exports.enum(["dsh", "codex", "claude-code"]),
+    model: text2,
+    reasoningEffort: text2,
+    mode: text2
+  }),
   "conversation.chat": external_exports.looseObject({ text: external_exports.string(), attachmentIds: textList, botId: text2 }),
   "conversation.rename": external_exports.looseObject({ conversationId: text2, title: text2 }),
   "conversation.archive": external_exports.looseObject({ conversationId: text2 }),
@@ -27727,6 +27812,7 @@ var StudioEngine = class {
   llm;
   agentSessions;
   execution;
+  runtimeCatalogProvider;
   attachmentStore;
   runtime;
   database = null;
@@ -27741,6 +27827,7 @@ var StudioEngine = class {
     this.llm = options.llm ?? null;
     this.agentSessions = options.agentSessions ?? null;
     this.execution = options.execution ?? null;
+    this.runtimeCatalogProvider = options.runtimeCatalog ?? null;
     this.attachmentStore = options.attachments ?? null;
     this.runtime = options.runtime ?? {};
   }
@@ -27831,7 +27918,8 @@ var StudioEngine = class {
     }
     const view = {
       ...clone2(data),
-      executionCatalog: await this.executionCatalog()
+      executionCatalog: await this.executionCatalog(),
+      ...this.runtimeCatalogProvider ? { runtimeCatalog: await this.runtimeCatalogProvider().catch(() => void 0) } : {}
     };
     view.pendingAttachments = view.pendingAttachments.filter(
       (attachment) => (attachment.conversationId ?? null) === (view.activeConversationId ?? null)
@@ -27992,6 +28080,8 @@ var StudioEngine = class {
         return this.setConversationBot(data, payload);
       case "conversation.model.set":
         return this.setConversationModel(data, payload);
+      case "conversation.runtime.set":
+        return this.setConversationRuntime(data, payload);
       case "conversation.chat":
         return this.chat(data, payload);
       case "conversation.rename":
@@ -28685,6 +28775,7 @@ ${content.trim()}
     const conversation = payload.conversationId !== void 0 ? this.requireConversation(data, payload.conversationId) : this.ensureActiveConversation(data);
     if (conversation.archivedAt) throw new StudioError("\u5DF2\u5F52\u6863\u7684\u5BF9\u8BDD\u4E0D\u80FD\u4FEE\u6539\u6A21\u578B\uFF0C\u8BF7\u5148\u6062\u590D\u5BF9\u8BDD\u3002", "INVALID_STATE");
     if (conversation.sessionId) throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u5DF2\u7ECF\u5F00\u59CB\uFF0C\u4E0D\u80FD\u518D\u4FEE\u6539\u6A21\u578B\uFF1B\u5982\u9700\u66F4\u6362\u6A21\u578B\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD\u3002", "INVALID_STATE");
+    if ((conversation.runtime ?? "dsh") !== "dsh") throw new StudioError("\u5F53\u524D\u5BF9\u8BDD\u4F7F\u7528 ACP \u8FD0\u884C\u65F6\uFF0C\u8BF7\u901A\u8FC7\u8FD0\u884C\u65F6\u6A21\u578B\u8BBE\u7F6E\u9009\u62E9\u6A21\u578B\u3002", "INVALID_STATE");
     if (!conversation.botId) throw new StudioError("\u8BF7\u5148\u9009\u62E9 Bot \u518D\u9009\u62E9\u6A21\u578B\u3002", "VALIDATION_ERROR");
     if (!data.roles.some((role) => role.id === conversation.botId)) {
       throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u4F7F\u7528\u7684 Bot \u5DF2\u88AB\u5220\u9664\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD\u91CD\u65B0\u9009\u62E9 Bot\u3002", "NOT_FOUND");
@@ -28701,9 +28792,50 @@ ${content.trim()}
     conversation.updatedAt = this.now();
     return { conversationId: conversation.id, modelOverride: conversation.modelOverride ?? null };
   }
+  async setConversationRuntime(data, payload) {
+    const conversation = payload.conversationId !== void 0 ? this.requireConversation(data, payload.conversationId) : this.ensureActiveConversation(data);
+    if (conversation.archivedAt) throw new StudioError("\u5DF2\u5F52\u6863\u7684\u5BF9\u8BDD\u4E0D\u80FD\u4FEE\u6539\u6267\u884C\u8FD0\u884C\u65F6\uFF0C\u8BF7\u5148\u6062\u590D\u5BF9\u8BDD\u3002", "INVALID_STATE");
+    if (conversation.sessionId) throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u5DF2\u7ECF\u5F00\u59CB\uFF0C\u4E0D\u80FD\u518D\u4FEE\u6539\u6267\u884C\u8FD0\u884C\u65F6\uFF1B\u5982\u9700\u66F4\u6362\u8FD0\u884C\u65F6\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD\u3002", "INVALID_STATE");
+    const runtime = String(payload.runtime ?? "");
+    if (!["dsh", "codex", "claude-code"].includes(runtime)) throw new StudioError("\u4E0D\u652F\u6301\u7684\u6267\u884C\u8FD0\u884C\u65F6\u3002", "VALIDATION_ERROR");
+    if (runtime === "dsh") {
+      conversation.runtime = "dsh";
+      delete conversation.runtimeConfig;
+      conversation.updatedAt = this.now();
+      return { conversationId: conversation.id, runtime: "dsh", runtimeConfig: null };
+    }
+    if (!this.runtimeCatalogProvider) throw new StudioError("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301 Codex / Claude Code \u8FD0\u884C\u65F6\u3002", "VALIDATION_ERROR");
+    const catalog = await this.runtimeCatalogProvider();
+    const info = catalog.runtimes.find((item) => item.id === runtime);
+    if (!info) throw new StudioError("\u627E\u4E0D\u5230\u6240\u9009\u6267\u884C\u8FD0\u884C\u65F6\u3002", "NOT_FOUND");
+    if (!info.available) throw new StudioError(info.message || `${info.name} \u8FD0\u884C\u65F6\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5148\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u8FD0\u884C\u65F6\u3002`, "INVALID_STATE");
+    const pick2 = (value, options, fallback, label) => {
+      const requested = typeof value === "string" && value.trim() ? value.trim() : void 0;
+      if (requested && options?.length && !options.some((option) => option.id === requested)) {
+        throw new StudioError(`${label}\u300C${requested}\u300D\u4E0D\u5728 ${info.name} \u5F53\u524D\u63D0\u4F9B\u7684\u9009\u9879\u4E2D\u3002`, "VALIDATION_ERROR");
+      }
+      const chosen = requested ?? fallback;
+      if (chosen && options?.length && !options.some((option) => option.id === chosen)) return options[0].id;
+      return chosen;
+    };
+    const previous = conversation.runtime === runtime ? conversation.runtimeConfig : void 0;
+    const model = pick2(payload.model, info.models, previous?.model ?? info.defaultModelId, "\u6A21\u578B");
+    const reasoningEffort = pick2(payload.reasoningEffort, info.efforts, previous?.reasoningEffort ?? info.defaultEffort, "\u63A8\u7406\u5F3A\u5EA6");
+    const mode = pick2(payload.mode, info.modes, previous?.mode ?? info.defaultMode, "\u6743\u9650\u6A21\u5F0F");
+    const runtimeConfig = {
+      ...model ? { model } : {},
+      ...reasoningEffort ? { reasoningEffort } : {},
+      ...mode ? { mode } : {}
+    };
+    conversation.runtime = runtime;
+    conversation.runtimeConfig = runtimeConfig;
+    conversation.updatedAt = this.now();
+    return { conversationId: conversation.id, runtime, runtimeConfig };
+  }
   setConversationPreset(data, payload) {
     const conversation = this.targetConversation(data, payload);
     if (conversation.sessionId) throw new StudioError("\u8FD9\u6BB5\u5BF9\u8BDD\u5DF2\u7ECF\u5F00\u59CB\uFF0C\u4E0D\u80FD\u518D\u4FEE\u6539 Agent \u9884\u8BBE\u3002", "INVALID_STATE");
+    if ((conversation.runtime ?? "dsh") !== "dsh") throw new StudioError("\u5F53\u524D\u5BF9\u8BDD\u4F7F\u7528 ACP \u8FD0\u884C\u65F6\uFF0C\u6CA1\u6709 DSH Agent \u9884\u8BBE\u3002", "INVALID_STATE");
     if (payload.agentPreset !== null && (typeof payload.agentPreset !== "string" || !payload.agentPreset.trim() || payload.agentPreset.length > 160)) {
       throw new StudioError("Agent \u9884\u8BBE\u683C\u5F0F\u4E0D\u6B63\u786E\u3002", "VALIDATION_ERROR");
     }
@@ -28735,6 +28867,7 @@ ${content.trim()}
     const chosen = this.chooseAttachments(data, payload.attachmentIds, conversation.id);
     const route = this.conversationRoute(conversation, role);
     const skills2 = this.roleSkills(data, role);
+    const runtimeSelection = { runtime: conversation.runtime ?? "dsh", ...conversation.runtimeConfig ? { runtimeConfig: conversation.runtimeConfig } : {} };
     let result;
     let replaced = false;
     let resumed = false;
@@ -28742,6 +28875,7 @@ ${content.trim()}
       if (!conversation.sessionId) {
         result = await sessions.launchConversation({
           ...route,
+          ...runtimeSelection,
           agentPreset: conversation.agentPreset ?? role.execution.agentId,
           role,
           skills: skills2,
@@ -28753,6 +28887,7 @@ ${content.trim()}
         try {
           result = await sessions.launchConversation({
             ...route,
+            ...runtimeSelection,
             sessionId: previousSessionId,
             agentPreset: conversation.agentPreset ?? role.execution.agentId,
             role,
@@ -28762,6 +28897,7 @@ ${content.trim()}
           if (!(error63 instanceof AgentSessionError) || error63.code !== "SESSION_RESUME_FAILED") throw error63;
           result = await sessions.launchConversation({
             ...route,
+            ...runtimeSelection,
             agentPreset: role.execution.agentId,
             role,
             skills: skills2,
@@ -28920,6 +29056,7 @@ ${content.trim()}
     if (typeof sessions.followup !== "function") throw new StudioError("\u5F53\u524D DSH \u4E0D\u652F\u6301\u7EE7\u7EED Bot \u5BF9\u8BDD\u3002", "MODEL_UNAVAILABLE");
     const route = this.conversationRoute(conversation, role);
     const skills2 = this.roleSkills(data, role);
+    const runtimeSelection = { runtime: conversation.runtime ?? "dsh", ...conversation.runtimeConfig ? { runtimeConfig: conversation.runtimeConfig } : {} };
     const prompt = buildBotExecutionPrompt({ briefFile });
     let result;
     let replaced = false;
@@ -28927,6 +29064,7 @@ ${content.trim()}
       try {
         result = await sessions.launchConversation({
           ...route,
+          ...runtimeSelection,
           sessionId: conversation.sessionId,
           agentPreset: conversation.agentPreset ?? role.execution.agentId,
           role,
@@ -28944,6 +29082,7 @@ ${content.trim()}
         if (!(error63 instanceof AgentSessionError) || error63.code !== "SESSION_RESUME_FAILED") throw error63;
         result = await sessions.launchConversation({
           ...route,
+          ...runtimeSelection,
           agentPreset: role.execution.agentId,
           role,
           skills: skills2,
@@ -29422,6 +29561,6827 @@ async function applyRemoteDefaultModel(services, input2) {
   return describeRemoteModelConfig(services);
 }
 
+// src/host/remote/acp/manager.ts
+import { createHash as createHash5, randomUUID as randomUUID5 } from "node:crypto";
+import { appendFileSync, existsSync as existsSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync2 } from "node:fs";
+import { copyFile as copyFile2, mkdir as mkdir7, readFile as readFile5, realpath as realpath2 } from "node:fs/promises";
+import http from "node:http";
+import path7 from "node:path";
+import { pathToFileURL } from "node:url";
+
+// src/host/remote/acp/profiles.ts
+import { spawn as nodeSpawn } from "node:child_process";
+import { accessSync, constants as fsConstants, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync, writeFileSync } from "node:fs";
+import { chmod, copyFile, mkdir as mkdir6, readFile as readFile4, writeFile as writeFile4 } from "node:fs/promises";
+import os from "node:os";
+import path6 from "node:path";
+import { fileURLToPath } from "node:url";
+
+// src/host/remote/acp/probe.ts
+import { spawn } from "node:child_process";
+import { Readable, Writable } from "node:stream";
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/core/jsonrpc.js
+var CANCEL_REQUEST_METHOD = "$/cancel_request";
+function treatSessionNotFoundAsSuccess(method, response, success2) {
+  if (method !== "session/close" && method !== "session/delete") {
+    return response;
+  }
+  return response.catch((error63) => {
+    if (error63 instanceof RequestError && error63.code === -32002) {
+      return success2();
+    }
+    throw error63;
+  });
+}
+function isRequestMessage(value) {
+  return isJsonRpcEnvelope(value) && "id" in value && typeof value["method"] === "string" && isJsonRpcId(value["id"]);
+}
+function isResponseMessage(value) {
+  if (!isJsonRpcEnvelope(value) || "method" in value) {
+    return false;
+  }
+  if (!("id" in value) || !isJsonRpcId(value["id"])) {
+    return false;
+  }
+  const hasResult = Object.hasOwn(value, "result");
+  const hasError = Object.hasOwn(value, "error");
+  if (hasResult === hasError) {
+    return false;
+  }
+  return !hasError || isErrorResponse(value["error"]);
+}
+function isNotificationMessage(value) {
+  return isJsonRpcEnvelope(value) && !("id" in value) && typeof value["method"] === "string";
+}
+function isRecord2(value) {
+  return typeof value === "object" && value !== null;
+}
+function isJsonRpcEnvelope(value) {
+  return isRecord2(value) && value["jsonrpc"] === "2.0";
+}
+function isJsonRpcId(value) {
+  return value === null || typeof value === "string" || typeof value === "number" && Number.isFinite(value);
+}
+function isResponseShapedMessage(value) {
+  return isRecord2(value) && !("method" in value) && ("id" in value || "result" in value || "error" in value);
+}
+function cancelRequestId(params) {
+  if (!isRecord2(params) || !isJsonRpcId(params["requestId"])) {
+    return void 0;
+  }
+  return params["requestId"];
+}
+function isErrorResponse(value) {
+  return isRecord2(value) && typeof value["code"] === "number" && Number.isInteger(value["code"]) && typeof value["message"] === "string";
+}
+var Handled = {
+  /**
+   * Marks a message as handled.
+   */
+  yes() {
+    return { handled: true };
+  },
+  /**
+   * Leaves a message unhandled so later handlers can process it.
+   */
+  no(message, retry = false) {
+    return { handled: false, message, retry };
+  }
+};
+var taskChannel;
+var tasksAwaited = [];
+function openTaskChannel() {
+  const { port1: receiver, port2: sender } = new MessageChannel();
+  const channel = { sender, receiver };
+  receiver.onmessage = () => {
+    tasksAwaited.shift()?.();
+    if (tasksAwaited.length > 0) {
+      return;
+    }
+    if (channel.receiver.unref) {
+      channel.receiver.unref();
+    } else {
+      channel.receiver.close();
+      taskChannel = void 0;
+    }
+  };
+  return channel;
+}
+function nextTask() {
+  return new Promise((resolve3) => {
+    if (typeof MessageChannel !== "function") {
+      if (typeof setImmediate === "function") {
+        setImmediate(resolve3);
+      } else {
+        setTimeout(resolve3, 0);
+      }
+      return;
+    }
+    taskChannel ??= openTaskChannel();
+    if (tasksAwaited.push(resolve3) === 1) {
+      taskChannel.receiver.ref?.();
+    }
+    taskChannel.sender.postMessage(void 0);
+  });
+}
+function rejectedPromise(error63) {
+  const promise2 = Promise.reject(error63);
+  promise2.catch(() => {
+  });
+  return promise2;
+}
+function errorDetails(error63) {
+  if (error63 instanceof Error) {
+    return error63.message;
+  }
+  if (typeof error63 === "object" && error63 != null && "message" in error63 && typeof error63.message === "string") {
+    return error63.message;
+  }
+  return void 0;
+}
+var MAX_REPORTED_ISSUES = 100;
+function isZodError(error63) {
+  return typeof error63 === "object" && error63 !== null && "name" in error63 && error63.name === "ZodError" && "issues" in error63 && Array.isArray(error63.issues) && "format" in error63 && typeof error63.format === "function";
+}
+function describeInvalidMessage(message) {
+  if (Array.isArray(message)) {
+    return { type: "array" };
+  }
+  if (isRecord2(message)) {
+    return { type: "object", keys: Object.keys(message) };
+  }
+  return { type: message === null ? "null" : typeof message };
+}
+function errorToResult(error63) {
+  if (error63 instanceof RequestError) {
+    return error63.toResult();
+  }
+  if (isZodError(error63)) {
+    const { issues } = error63;
+    return RequestError.invalidParams(issues.length > MAX_REPORTED_ISSUES ? {
+      _errors: [
+        `${issues.length} validation issues, starting with: ${issues[0].message}`
+      ]
+    } : error63.format()).toResult();
+  }
+  const details = errorDetails(error63);
+  try {
+    return RequestError.internalError(details ? JSON.parse(details) : {}).toResult();
+  } catch {
+    return RequestError.internalError({ details }).toResult();
+  }
+}
+function requestCancelledError(reason) {
+  if (reason instanceof RequestError && reason.code === -32800) {
+    return reason;
+  }
+  return RequestError.requestCancelled(reason);
+}
+function errorToRequestResult(error63, signal) {
+  const requestCancelled = abortErrorToRequestCancelled(error63, signal);
+  return requestCancelled ? requestCancelled.toResult() : errorToResult(error63);
+}
+function abortErrorToRequestCancelled(error63, signal) {
+  if (!signal.aborted || !isAbortError(error63)) {
+    return void 0;
+  }
+  return requestCancelledError(signal.reason);
+}
+function isAbortError(error63) {
+  if (typeof error63 !== "object" || error63 === null) {
+    return false;
+  }
+  const maybeAbortError = error63;
+  return maybeAbortError.name === "AbortError" || maybeAbortError.code === "ABORT_ERR";
+}
+var RequestResponder = class {
+  id;
+  sendResult;
+  signal;
+  finishRequest;
+  didRespond = false;
+  constructor(id2, sendResult, signal = new AbortController().signal, finishRequest) {
+    this.id = id2;
+    this.sendResult = sendResult;
+    this.signal = signal;
+    this.finishRequest = finishRequest;
+  }
+  /**
+   * Whether this request has already received a response.
+   */
+  get responded() {
+    return this.didRespond;
+  }
+  /**
+   * Sends a successful JSON-RPC response.
+   */
+  respond(response) {
+    return this.respondWithResult({ result: response ?? null });
+  }
+  /**
+   * Sends an error JSON-RPC response.
+   */
+  respondWithError(error63) {
+    const errorResponse = error63 instanceof RequestError ? error63.toErrorResponse() : error63;
+    return this.respondWithResult({ error: errorResponse });
+  }
+  /**
+   * Sends a complete JSON-RPC result payload.
+   */
+  respondWithResult(result) {
+    if (this.didRespond) {
+      return rejectedPromise(new Error("JSON-RPC request already responded"));
+    }
+    this.didRespond = true;
+    return this.sendResult(result).finally(() => {
+      this.finishRequest?.();
+    });
+  }
+};
+var nullIdResponders = /* @__PURE__ */ new WeakSet();
+function isV2RequestId(value) {
+  return typeof value === "string" || Number.isSafeInteger(value);
+}
+var INVALID_V2_REQUEST_ID = "ACP v2 request IDs must be strings or safe integers";
+function respondWithNullId(responder, error63) {
+  nullIdResponders.add(responder);
+  return responder.respondWithError(error63);
+}
+var HandlerRegistration = class {
+  disposeHandler;
+  active = true;
+  constructor(disposeHandler) {
+    this.disposeHandler = disposeHandler;
+  }
+  /**
+   * Unregisters the associated handler.
+   */
+  dispose() {
+    if (!this.active) {
+      return;
+    }
+    this.active = false;
+    this.disposeHandler();
+  }
+  /**
+   * Supports explicit resource management with `using`.
+   */
+  [Symbol.dispose]() {
+    this.dispose();
+  }
+  /**
+   * Returns this registration for call sites that intentionally keep it active.
+   */
+  runIndefinitely() {
+    return this;
+  }
+};
+var ConnectionContext = class {
+  connection;
+  constructor(connection) {
+    this.connection = connection;
+  }
+  /**
+   * Sends a request over the connection.
+   */
+  sendRequest(method, params, mapResponse, options) {
+    return this.connection.sendRequest(method, params, mapResponse, options);
+  }
+  /**
+   * Sends a notification over the connection.
+   */
+  sendNotification(method, params) {
+    return this.connection.sendNotification(method, params);
+  }
+  /**
+   * Sends a protocol-level request cancellation notification.
+   */
+  sendCancelRequest(requestId) {
+    return this.connection.sendCancelRequest(requestId);
+  }
+  /**
+   * Registers a handler that can be disposed independently.
+   */
+  addDynamicHandler(handler) {
+    return this.connection.addDynamicHandler(handler);
+  }
+  /**
+   * AbortSignal that aborts when the connection closes.
+   *
+   * Unless `close()` closed the connection, notifications received before it
+   * closed can still reach their handlers after the signal aborts.
+   */
+  get signal() {
+    return this.connection.signal;
+  }
+  /**
+   * Promise that resolves when the connection closes.
+   *
+   * Unless `close()` closed the connection, notifications received before it
+   * closed can still reach their handlers after this resolves.
+   */
+  get closed() {
+    return this.connection.closed;
+  }
+};
+var Connection = class {
+  pendingResponses = /* @__PURE__ */ new Map();
+  incomingRequests = /* @__PURE__ */ new Map();
+  nextRequestId = 0;
+  staticHandlers = [];
+  dynamicHandlers = /* @__PURE__ */ new Set();
+  fallbackHandlers = [];
+  stream;
+  writeQueue = Promise.resolve();
+  abortController = new AbortController();
+  closedPromise;
+  retryQueue = [];
+  context = new ConnectionContext(this);
+  receiveReader;
+  // Whether `close()` closed the connection. Otherwise the peer ended its
+  // stream, or reading or writing failed, and the notifications received
+  // before then are still dispatched: the peer sent them before it went away.
+  closedLocally = false;
+  constructor(requestHandlerOrStream, notificationHandlerOrHandlers, streamOrOptions, options) {
+    if (typeof requestHandlerOrStream === "function") {
+      const requestHandler = requestHandlerOrStream;
+      const notificationHandler = notificationHandlerOrHandlers;
+      const stream2 = streamOrOptions;
+      this.initialize(stream2, [
+        ...options?.handlers ?? [],
+        this.legacyHandler(requestHandler, notificationHandler)
+      ], options);
+      return;
+    }
+    const stream = requestHandlerOrStream;
+    const handlers = notificationHandlerOrHandlers;
+    const connectionOptions = streamOrOptions;
+    this.initialize(stream, [...connectionOptions?.handlers ?? [], ...handlers], connectionOptions);
+  }
+  /**
+   * Creates a builder for configuring a handler-based connection.
+   */
+  static builder() {
+    return new ConnectionBuilder();
+  }
+  /**
+   * Runs an operation while the connection is open, then closes the connection.
+   *
+   * If the stream closes before `op` settles, the returned promise rejects with
+   * the connection close reason.
+   */
+  runUntil(op) {
+    let opSettled = false;
+    const opPromise = Promise.resolve().then(() => op(this.context)).finally(() => {
+      opSettled = true;
+    });
+    const closedPromise = this.closed.then(() => {
+      if (opSettled) {
+        return new Promise(() => {
+        });
+      }
+      throw this.closedReason();
+    });
+    return Promise.race([opPromise, closedPromise]).finally(() => {
+      opSettled = true;
+      this.close();
+    });
+  }
+  /**
+   * Adds a handler after the connection has started.
+   *
+   * Any messages queued with `Handled.no(message, true)` are retried after the
+   * handler is added.
+   */
+  addDynamicHandler(handler) {
+    this.dynamicHandlers.add(handler);
+    if (this.retryQueue.length > 0) {
+      for (const message of this.retryQueue.splice(0)) {
+        void this.processIncomingMessage(message).catch((error63) => this.shutdown(error63));
+      }
+    }
+    return new HandlerRegistration(() => {
+      this.dynamicHandlers.delete(handler);
+    });
+  }
+  /**
+   * AbortSignal that aborts when the connection closes.
+   *
+   * Unless `close()` closed the connection, notifications received before it
+   * closed can still reach their handlers after the signal aborts.
+   */
+  get signal() {
+    return this.abortController.signal;
+  }
+  /**
+   * Promise that resolves when the connection closes.
+   *
+   * Unless `close()` closed the connection, notifications received before it
+   * closed can still reach their handlers after this resolves.
+   */
+  get closed() {
+    return this.closedPromise;
+  }
+  /** @internal */
+  getContext() {
+    return this.context;
+  }
+  /**
+   * Sends a JSON-RPC request.
+   *
+   * `mapResponse` can convert the raw result before the returned promise
+   * resolves.
+   */
+  sendRequest(method, params, mapResponse, options = {}) {
+    if (this.abortController.signal.aborted) {
+      return rejectedPromise(this.closedReason());
+    }
+    const request = this.prepareRequest(method, params, mapResponse, options);
+    const requestSent = this.sendMessage(request.message);
+    void requestSent.catch(() => {
+    });
+    if (options.cancellationSignal?.aborted) {
+      request.cancel();
+    }
+    return request.response;
+  }
+  /**
+   * Sends a protocol-level request cancellation notification.
+   */
+  sendCancelRequest(requestId) {
+    return this.sendNotification(CANCEL_REQUEST_METHOD, { requestId });
+  }
+  /**
+   * Sends a JSON-RPC notification.
+   */
+  sendNotification(method, params) {
+    if (this.abortController.signal.aborted) {
+      return rejectedPromise(this.closedReason());
+    }
+    return this.sendMessage({ jsonrpc: "2.0", method, params });
+  }
+  prepareRequest(method, params, mapResponse, options = {}) {
+    const id2 = this.nextRequestId++;
+    let cancel = () => {
+    };
+    const response = new Promise((resolve3, reject) => {
+      const pendingResponse = {
+        resolve: (value) => {
+          try {
+            resolve3(mapResponse ? mapResponse(value) : value);
+          } catch (error63) {
+            reject(error63);
+          }
+        },
+        reject
+      };
+      cancel = () => {
+        if (pendingResponse.cancellationSent) {
+          return;
+        }
+        pendingResponse.cancellationSent = true;
+        pendingResponse.cleanup?.();
+        void this.sendCancelRequest(id2).catch(() => {
+        });
+        if (options.stopWaitingOnCancel) {
+          pendingResponse.abandoned = true;
+          reject(requestCancelledError(options.cancellationSignal?.reason));
+        }
+      };
+      options.cancellationSignal?.addEventListener("abort", cancel, {
+        once: true
+      });
+      pendingResponse.cleanup = () => {
+        options.cancellationSignal?.removeEventListener("abort", cancel);
+      };
+      this.pendingResponses.set(id2, pendingResponse);
+    });
+    response.catch(() => {
+    });
+    return {
+      message: { jsonrpc: "2.0", id: id2, method, params },
+      response,
+      cancel: () => cancel()
+    };
+  }
+  /**
+   * Closes the connection and rejects pending requests. Messages received but
+   * not yet dispatched are dropped. Does nothing once the connection is closed.
+   */
+  close(error63) {
+    if (this.abortController.signal.aborted) {
+      return;
+    }
+    this.closedLocally = true;
+    this.shutdown(error63);
+  }
+  /**
+   * Closes the connection because its peer closed, as when the peer ends its
+   * stream: notifications already received are still dispatched.
+   *
+   * @internal
+   */
+  closeFromPeer(error63) {
+    this.shutdown(error63);
+  }
+  shutdown(error63) {
+    if (this.abortController.signal.aborted) {
+      return;
+    }
+    const closeError = error63 ?? new Error("ACP connection closed");
+    this.abortController.abort(closeError);
+    for (const pendingResponse of this.pendingResponses.values()) {
+      pendingResponse.cleanup?.();
+      pendingResponse.reject(closeError);
+    }
+    this.pendingResponses.clear();
+    for (const controller of this.incomingRequests.values()) {
+      controller.abort(closeError);
+    }
+    this.incomingRequests.clear();
+    void this.receiveReader?.cancel(closeError).catch(() => {
+    });
+  }
+  initialize(stream, handlers, options) {
+    this.stream = stream;
+    this.staticHandlers = handlers;
+    this.fallbackHandlers = [...options?.fallbackHandlers ?? []];
+    this.closedPromise = new Promise((resolve3) => {
+      this.abortController.signal.addEventListener("abort", () => resolve3());
+    });
+    void nextTask();
+    void this.receive();
+  }
+  legacyHandler(requestHandler, notificationHandler) {
+    return {
+      handleMessage: async (message, cx) => {
+        if (message.kind === "request") {
+          const result = await requestHandler(message.method, message.params, cx);
+          await message.responder.respond(result);
+        } else {
+          await notificationHandler(message.method, message.params, cx);
+        }
+        return Handled.yes();
+      }
+    };
+  }
+  async receive() {
+    let closeError = void 0;
+    try {
+      const reader = this.stream.readable.getReader();
+      this.receiveReader = reader;
+      try {
+        while (!this.abortController.signal.aborted) {
+          const { value: message, done } = await reader.read();
+          if (this.abortController.signal.aborted) {
+            break;
+          }
+          if (done) {
+            break;
+          }
+          this.receiveUnvalidatedMessage(message);
+          await nextTask();
+        }
+      } finally {
+        if (this.receiveReader === reader) {
+          this.receiveReader = void 0;
+        }
+        reader.releaseLock();
+      }
+    } catch (error63) {
+      closeError = error63;
+    } finally {
+      this.shutdown(closeError);
+    }
+  }
+  receiveUnvalidatedMessage(message) {
+    if (Array.isArray(message)) {
+      void this.sendMessage(protocolErrorResponse(RequestError.invalidRequest(void 0, "JSON-RPC batches are not supported"))).catch(() => {
+      });
+      return;
+    }
+    if (!isRequestMessage(message) && !isNotificationMessage(message) && !isResponseShapedMessage(message)) {
+      void this.sendMessage(protocolErrorResponse(RequestError.invalidRequest(message))).catch(() => {
+      });
+      return;
+    }
+    this.receiveMessage(message);
+  }
+  receiveMessage(message) {
+    if (this.abortController.signal.aborted) {
+      return Promise.resolve();
+    }
+    if (!isRecord2(message)) {
+      console.error("Invalid message", describeInvalidMessage(message));
+      return Promise.resolve();
+    }
+    if ("method" in message) {
+      if (!("id" in message)) {
+        this.handleProtocolNotification(message);
+      }
+      return this.processIncomingMessage(this.toIncomingMessage(message)).catch((error63) => this.shutdown(error63));
+    } else if ("id" in message) {
+      this.handleResponse(message);
+    } else {
+      console.error("Invalid message", describeInvalidMessage(message));
+    }
+    return Promise.resolve();
+  }
+  // Once the connection is closed, a request can no longer be answered, so
+  // only notifications are still dispatched, unless `close()` closed it.
+  dispatchStopped(message) {
+    return this.abortController.signal.aborted && (this.closedLocally || message.kind === "request");
+  }
+  async processIncomingMessage(message) {
+    if (this.dispatchStopped(message)) {
+      return;
+    }
+    let current = message;
+    let retry = false;
+    try {
+      for (const handler of [
+        ...this.staticHandlers,
+        ...this.dynamicHandlers.values(),
+        ...this.fallbackHandlers
+      ]) {
+        if (this.dispatchStopped(current)) {
+          return;
+        }
+        const result = await handler.handleMessage(current, this.context) ?? {
+          handled: true
+        };
+        if (result.handled) {
+          return;
+        }
+        current = result.message ?? current;
+        retry = retry || Boolean(result.retry);
+      }
+      if (retry) {
+        this.retryQueue.push(current);
+      } else if (current.kind === "request") {
+        await current.responder.respondWithError(RequestError.methodNotFound(current.method));
+      }
+    } catch (error63) {
+      if (this.dispatchStopped(current)) {
+        return;
+      }
+      if (current.kind === "request" && !current.responder.responded) {
+        await current.responder.respondWithResult(errorToRequestResult(error63, current.responder.signal));
+      } else {
+        const response = errorToResult(error63);
+        if ("error" in response) {
+          console.error("Error handling notification", {
+            method: message.method,
+            code: response.error.code,
+            message: response.error.message
+          });
+        }
+      }
+    }
+  }
+  toIncomingMessage(message) {
+    if ("id" in message) {
+      const abortController = new AbortController();
+      this.incomingRequests.set(message.id, abortController);
+      const finishRequest = () => {
+        if (this.incomingRequests.get(message.id) === abortController) {
+          this.incomingRequests.delete(message.id);
+        }
+      };
+      const responder = new RequestResponder(message.id, (result) => {
+        const response = {
+          jsonrpc: "2.0",
+          id: nullIdResponders.has(responder) ? null : message.id,
+          ...result
+        };
+        return this.sendMessage(response);
+      }, abortController.signal, finishRequest);
+      return {
+        kind: "request",
+        method: message.method,
+        params: message.params,
+        raw: message,
+        signal: abortController.signal,
+        responder
+      };
+    }
+    return {
+      kind: "notification",
+      method: message.method,
+      params: message.params,
+      raw: message
+    };
+  }
+  handleResponse(response) {
+    const pendingResponse = this.pendingResponses.get(response.id);
+    if (pendingResponse) {
+      this.pendingResponses.delete(response.id);
+      pendingResponse.cleanup?.();
+      if (pendingResponse.abandoned) {
+        return;
+      }
+      if (!isResponseMessage(response)) {
+        pendingResponse.reject(RequestError.invalidRequest(response));
+      } else if ("result" in response) {
+        pendingResponse.resolve(response.result);
+      } else {
+        const { code, message, data } = response.error;
+        pendingResponse.reject(new RequestError(code, message, data));
+      }
+    } else {
+      console.error("Got response to unknown request", response.id);
+    }
+  }
+  handleProtocolNotification(message) {
+    if (message.method !== CANCEL_REQUEST_METHOD) {
+      return;
+    }
+    const requestId = cancelRequestId(message.params);
+    if (requestId === void 0) {
+      return;
+    }
+    const controller = this.incomingRequests.get(requestId);
+    if (!controller || controller.signal.aborted) {
+      return;
+    }
+    controller.abort(RequestError.requestCancelled({ requestId }));
+  }
+  closedReason() {
+    return this.abortController.signal.reason ?? new Error("ACP connection closed");
+  }
+  async sendMessage(message) {
+    if (this.abortController.signal.aborted) {
+      return rejectedPromise(this.closedReason());
+    }
+    this.writeQueue = this.writeQueue.then(async () => {
+      if (this.abortController.signal.aborted) {
+        throw this.closedReason();
+      }
+      const writer = this.stream.writable.getWriter();
+      try {
+        await writer.write(message);
+      } finally {
+        writer.releaseLock();
+      }
+    }).catch((error63) => {
+      this.shutdown(error63);
+      throw error63;
+    });
+    return this.writeQueue;
+  }
+};
+var ConnectionBuilder = class {
+  handlers = [];
+  fallbackHandlers = [];
+  connectionName;
+  /**
+   * Sets a diagnostic name used by handlers created from this builder.
+   */
+  name(name2) {
+    this.connectionName = name2;
+    return this;
+  }
+  /**
+   * Adds a raw JSON-RPC handler to the handler chain.
+   */
+  withHandler(handler) {
+    this.handlers.push(handler);
+    return this;
+  }
+  /**
+   * Adds a fallback after static and dynamic handlers. Each connection snapshots
+   * this registration alongside the builder's other handlers.
+   */
+  withFallbackHandler(handler) {
+    this.fallbackHandlers.push(handler);
+    return this;
+  }
+  /**
+   * Adds a handler that can inspect every incoming request or notification.
+   *
+   * Observer callbacks that return void pass the message through to later
+   * handlers. Return `Handled.yes()` to stop dispatch explicitly.
+   */
+  onReceiveMessage(handler) {
+    return this.withHandler({
+      handleMessage: async (message, cx) => await handler(message, cx) ?? Handled.no(message),
+      describe: () => this.connectionName ?? "onReceiveMessage"
+    });
+  }
+  /**
+   * Adds a typed request handler for one method.
+   */
+  onReceiveRequest(method, parse3, handler) {
+    return this.withHandler({
+      handleMessage: async (message, cx) => {
+        if (message.kind !== "request" || message.method !== method) {
+          return Handled.no(message);
+        }
+        const request = parse3(message.params);
+        return await handler(request, message.responder, cx) ?? Handled.yes();
+      },
+      describe: () => `${this.connectionName ?? "request"}:${method}`
+    });
+  }
+  /**
+   * Adds a typed notification handler for one method.
+   */
+  onReceiveNotification(method, parse3, handler) {
+    return this.withHandler({
+      handleMessage: async (message, cx) => {
+        if (message.kind !== "notification" || message.method !== method) {
+          return Handled.no(message);
+        }
+        const notification = parse3(message.params);
+        return await handler(notification, cx) ?? Handled.yes();
+      },
+      describe: () => `${this.connectionName ?? "notification"}:${method}`
+    });
+  }
+  /**
+   * Connects the configured handlers to a stream.
+   */
+  connect(stream, options) {
+    return new Connection(stream, this.handlers, {
+      ...options,
+      fallbackHandlers: [
+        ...options?.fallbackHandlers ?? [],
+        ...this.fallbackHandlers
+      ]
+    });
+  }
+  /**
+   * Connects to a stream for the lifetime of `op`, then closes the connection.
+   */
+  connectWith(stream, op, options) {
+    return this.connect(stream, options).runUntil(op);
+  }
+};
+var RequestError = class _RequestError extends Error {
+  code;
+  /**
+   * Additional JSON-RPC error data.
+   */
+  data;
+  constructor(code, message, data) {
+    super(message);
+    this.code = code;
+    this.name = "RequestError";
+    this.data = data;
+  }
+  /**
+   * Invalid JSON was received by the server. An error occurred on the server while parsing the JSON text.
+   */
+  static parseError(data, additionalMessage) {
+    return new _RequestError(-32700, `Parse error${additionalMessage ? `: ${additionalMessage}` : ""}`, data);
+  }
+  /**
+   * The JSON sent is not a valid Request object.
+   */
+  static invalidRequest(data, additionalMessage) {
+    return new _RequestError(-32600, `Invalid request${additionalMessage ? `: ${additionalMessage}` : ""}`, data);
+  }
+  /**
+   * The method does not exist / is not available.
+   */
+  static methodNotFound(method) {
+    return new _RequestError(-32601, `"Method not found": ${method}`, {
+      method
+    });
+  }
+  /**
+   * Invalid method parameter(s).
+   */
+  static invalidParams(data, additionalMessage) {
+    return new _RequestError(-32602, `Invalid params${additionalMessage ? `: ${additionalMessage}` : ""}`, data);
+  }
+  /**
+   * Internal JSON-RPC error.
+   */
+  static internalError(data, additionalMessage) {
+    return new _RequestError(-32603, `Internal error${additionalMessage ? `: ${additionalMessage}` : ""}`, data);
+  }
+  /**
+   * Execution of the request was aborted.
+   */
+  static requestCancelled(data, additionalMessage) {
+    return new _RequestError(-32800, `Request cancelled${additionalMessage ? `: ${additionalMessage}` : ""}`, data);
+  }
+  /**
+   * Authentication required.
+   */
+  static authRequired(data, additionalMessage) {
+    return new _RequestError(-32e3, `Authentication required${additionalMessage ? `: ${additionalMessage}` : ""}`, data);
+  }
+  /**
+   * A referenced resource, such as a session or file, does not exist.
+   *
+   * For an unknown or inactive session, prefer
+   * {@link RequestError.sessionNotFound}, which sets `data.sessionId` as the
+   * protocol expects.
+   */
+  static resourceNotFound(uri) {
+    return new _RequestError(-32002, `Resource not found${uri ? `: ${uri}` : ""}`, uri && { uri });
+  }
+  /**
+   * The session named by a session-scoped request does not exist or is not
+   * active on this connection.
+   *
+   * Produces a `-32002` (Resource not found) error with `data.sessionId` set
+   * to the requested session ID.
+   */
+  static sessionNotFound(sessionId) {
+    return new _RequestError(-32002, "Resource not found", {
+      sessionId
+    });
+  }
+  /**
+   * No supported protocol version is at or below the requested version.
+   *
+   * Produces a `-32022` error whose data lists the `requested` version and the
+   * `supported` versions.
+   */
+  static unsupportedProtocolVersion(requested, supported2) {
+    return new _RequestError(-32022, "Unsupported protocol version", {
+      requested,
+      supported: [...supported2]
+    });
+  }
+  /**
+   * Converts this error to a JSON-RPC result object.
+   */
+  toResult() {
+    return {
+      error: {
+        code: this.code,
+        message: this.message,
+        data: this.data
+      }
+    };
+  }
+  /**
+   * Converts this error to a JSON-RPC error response payload.
+   */
+  toErrorResponse() {
+    return {
+      code: this.code,
+      message: this.message,
+      data: this.data
+    };
+  }
+};
+function protocolErrorResponse(error63) {
+  return {
+    jsonrpc: "2.0",
+    id: null,
+    error: error63.toErrorResponse()
+  };
+}
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/core/stream-limits.js
+var DEFAULT_MAX_MESSAGE_BYTES = 32 * 1024 * 1024;
+var MessageTooLargeError = class extends Error {
+  maxMessageBytes;
+  constructor(maxMessageBytes) {
+    super(`Incoming ACP data exceeds the configured ${maxMessageBytes} byte limit`);
+    this.maxMessageBytes = maxMessageBytes;
+    this.name = "MessageTooLargeError";
+  }
+};
+function resolveMaxMessageBytes(value) {
+  const maxMessageBytes = value ?? DEFAULT_MAX_MESSAGE_BYTES;
+  if (!Number.isSafeInteger(maxMessageBytes) || maxMessageBytes <= 0) {
+    throw new RangeError("maxMessageBytes must be a positive safe integer");
+  }
+  return maxMessageBytes;
+}
+var MessageBuffer = class {
+  #buffer = new Uint8Array(0);
+  #length = 0;
+  #maxMessageBytes;
+  constructor(maxMessageBytes) {
+    this.#maxMessageBytes = resolveMaxMessageBytes(maxMessageBytes);
+  }
+  get byteLength() {
+    return this.#length;
+  }
+  get lastByte() {
+    return this.#buffer[this.#length - 1];
+  }
+  #checkAppend(byteLength) {
+    if (byteLength > this.#maxMessageBytes - this.#length) {
+      this.clear();
+      throw new MessageTooLargeError(this.#maxMessageBytes);
+    }
+  }
+  append(bytes) {
+    this.#checkAppend(bytes.byteLength);
+    const length = this.#length + bytes.byteLength;
+    if (length > this.#buffer.byteLength) {
+      const capacity = Math.min(this.#maxMessageBytes, Math.max(length, this.#buffer.byteLength * 2, 1024));
+      const buffer = new Uint8Array(capacity);
+      buffer.set(this.#buffer.subarray(0, this.#length));
+      this.#buffer = buffer;
+    }
+    this.#buffer.set(bytes, this.#length);
+    this.#length = length;
+  }
+  take() {
+    const bytes = this.#buffer.subarray(0, this.#length);
+    this.clear();
+    return bytes;
+  }
+  clear() {
+    this.#buffer = new Uint8Array(0);
+    this.#length = 0;
+  }
+};
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/core/line-buffer.js
+var newline = 10;
+var carriageReturn = 13;
+var LineBuffer = class {
+  /** Bytes of the current (incomplete) line, carried across chunks. */
+  #pending;
+  #maxMessageBytes;
+  #splitOnCarriageReturn;
+  /** Whether the last line ended at a CR whose LF may start the next chunk. */
+  #afterCarriageReturn = false;
+  constructor(maxMessageBytes, { splitOnCarriageReturn = false } = {}) {
+    this.#maxMessageBytes = resolveMaxMessageBytes(maxMessageBytes);
+    this.#pending = new MessageBuffer(Math.min(Number.MAX_SAFE_INTEGER, this.#maxMessageBytes + 1));
+    this.#splitOnCarriageReturn = splitOnCarriageReturn;
+  }
+  /**
+   * Consumes a chunk, yielding each complete line without its line ending.
+   */
+  *push(chunk) {
+    let start = 0;
+    if (this.#afterCarriageReturn && chunk.byteLength > 0) {
+      this.#afterCarriageReturn = false;
+      if (chunk[0] === newline) {
+        start = 1;
+      }
+    }
+    let newlineIndex = chunk.indexOf(newline, start);
+    let carriageReturnIndex = this.#splitOnCarriageReturn ? chunk.indexOf(carriageReturn, start) : -1;
+    while (newlineIndex !== -1 || carriageReturnIndex !== -1) {
+      if (carriageReturnIndex === -1 || newlineIndex !== -1 && newlineIndex < carriageReturnIndex) {
+        yield this.#takeLine(chunk.subarray(start, newlineIndex));
+        start = newlineIndex + 1;
+        newlineIndex = chunk.indexOf(newline, start);
+      } else {
+        yield this.#takeLine(chunk.subarray(start, carriageReturnIndex));
+        start = carriageReturnIndex + 1;
+        if (start === chunk.byteLength) {
+          this.#afterCarriageReturn = true;
+        } else if (chunk[start] === newline) {
+          start++;
+          newlineIndex = chunk.indexOf(newline, start);
+        }
+        carriageReturnIndex = chunk.indexOf(carriageReturn, start);
+      }
+    }
+    if (start < chunk.byteLength) {
+      const tail = chunk.subarray(start);
+      this.#checkLine(tail);
+      this.#pending.append(tail);
+    }
+  }
+  /**
+   * Returns the trailing unterminated line and resets the buffer, or
+   * undefined if no bytes are buffered.
+   */
+  flush() {
+    this.#afterCarriageReturn = false;
+    if (this.#pending.byteLength === 0) {
+      return void 0;
+    }
+    return stripCarriageReturn(this.#pending.take());
+  }
+  clear() {
+    this.#afterCarriageReturn = false;
+    this.#pending.clear();
+  }
+  #takeLine(tail) {
+    this.#checkLine(tail);
+    if (this.#pending.byteLength === 0) {
+      return stripCarriageReturn(tail);
+    }
+    this.#pending.append(tail);
+    return stripCarriageReturn(this.#pending.take());
+  }
+  #checkLine(tail) {
+    const lastByte = tail.byteLength > 0 ? tail[tail.byteLength - 1] : this.#pending.lastByte;
+    const byteLength = this.#pending.byteLength + tail.byteLength - (lastByte === carriageReturn ? 1 : 0);
+    if (byteLength > this.#maxMessageBytes) {
+      this.clear();
+      throw new MessageTooLargeError(this.#maxMessageBytes);
+    }
+  }
+};
+function stripCarriageReturn(line) {
+  return line[line.byteLength - 1] === carriageReturn ? line.subarray(0, -1) : line;
+}
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/core/stream.js
+function failureAfterQueued() {
+  let waiting;
+  return {
+    fail(controller, error63) {
+      if (waiting) {
+        return;
+      }
+      if ((controller.desiredSize ?? 1) > 0) {
+        controller.error(error63);
+      } else {
+        waiting = { error: error63 };
+      }
+    },
+    pull(controller) {
+      if (waiting) {
+        controller.error(waiting.error);
+      }
+    }
+  };
+}
+function ndJsonStream(output2, input2, options = {}) {
+  const maxMessageBytes = resolveMaxMessageBytes(options.maxMessageBytes);
+  const textEncoder = new TextEncoder();
+  const textDecoder2 = new TextDecoder();
+  let cancelled = false;
+  let inputReader;
+  let outputWrite = Promise.resolve();
+  const failure2 = failureAfterQueued();
+  const writeJson = (message) => {
+    const content = JSON.stringify(message) + "\n";
+    const write = outputWrite.then(async () => {
+      const writer = output2.getWriter();
+      try {
+        await writer.write(textEncoder.encode(content));
+      } finally {
+        writer.releaseLock();
+      }
+    });
+    outputWrite = write.catch(() => {
+    });
+    return write;
+  };
+  const readable = new ReadableStream({
+    async start(controller) {
+      const lines = new LineBuffer(maxMessageBytes);
+      const enqueueLine = async (lineBytes) => {
+        const trimmedLine = textDecoder2.decode(lineBytes).trim();
+        if (!trimmedLine) {
+          return;
+        }
+        let message;
+        try {
+          message = JSON.parse(trimmedLine);
+        } catch {
+          await writeJson(protocolErrorResponse(RequestError.parseError()));
+          return;
+        }
+        if (Array.isArray(message)) {
+          await writeJson(protocolErrorResponse(RequestError.invalidRequest(void 0, "JSON-RPC batches are not supported")));
+        } else if (isRecord2(message)) {
+          controller.enqueue(message);
+        } else {
+          await writeJson(protocolErrorResponse(RequestError.invalidRequest(message)));
+        }
+      };
+      const reader = input2.getReader();
+      inputReader = reader;
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (cancelled) {
+            return;
+          }
+          if (done) {
+            break;
+          }
+          if (!value) {
+            continue;
+          }
+          for (const line of lines.push(value)) {
+            await enqueueLine(line);
+            if (cancelled) {
+              return;
+            }
+          }
+        }
+        if (cancelled) {
+          return;
+        }
+        const lastLine = lines.flush();
+        if (lastLine) {
+          await enqueueLine(lastLine);
+        }
+      } catch (err) {
+        if (cancelled) {
+          return;
+        }
+        failure2.fail(controller, err);
+        void reader.cancel(err).catch(() => {
+        });
+        return;
+      } finally {
+        lines.clear();
+        if (inputReader === reader) {
+          inputReader = void 0;
+        }
+        reader.releaseLock();
+      }
+      if (cancelled) {
+        return;
+      }
+      controller.close();
+    },
+    pull(controller) {
+      failure2.pull(controller);
+    },
+    cancel(reason) {
+      cancelled = true;
+      return inputReader?.cancel(reason);
+    }
+  });
+  const writable = new WritableStream({
+    write(message) {
+      return writeJson(message);
+    }
+  });
+  return { readable, writable };
+}
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/v2/unstable/schema/index.js
+var AGENT_METHODS = {
+  initialize: "initialize",
+  auth_login: "auth/login",
+  providers_list: "providers/list",
+  providers_set: "providers/set",
+  providers_disable: "providers/disable",
+  session_new: "session/new",
+  session_set_config_option: "session/set_config_option",
+  session_prompt: "session/prompt",
+  session_cancel: "session/cancel",
+  mcp_message: "mcp/message",
+  session_list: "session/list",
+  session_delete: "session/delete",
+  session_fork: "session/fork",
+  session_rewind: "session/rewind",
+  session_archive: "session/archive",
+  session_unarchive: "session/unarchive",
+  session_status: "session/status",
+  session_options: "session/options",
+  session_set_title: "session/set_title",
+  session_resume: "session/resume",
+  session_close: "session/close",
+  tool_call_cancel: "tool_call/cancel",
+  terminal_cancel: "terminal/cancel",
+  auth_logout: "auth/logout",
+  auth_status: "auth/status",
+  quota_status: "quota/status"
+};
+var CLIENT_METHODS = {
+  session_request_permission: "session/request_permission",
+  session_update: "session/update",
+  mcp_message: "mcp/message",
+  elicitation_create: "elicitation/create",
+  elicitation_complete: "elicitation/complete",
+  auth_status_update: "auth/status_update",
+  quota_status_update: "quota/status_update"
+};
+var PROTOCOL_METHODS = {
+  cancel_request: "$/cancel_request"
+};
+var PROTOCOL_VERSION = 2;
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/core/schema-deserialize.js
+var skippedItem = /* @__PURE__ */ Symbol("skippedItem");
+var MAX_COLLECTION_ISSUES = 20;
+function parseNested(schema, value, context, path11 = []) {
+  const result = schema["~standard"].validate(value);
+  if (result instanceof Promise) {
+    result.catch(() => {
+    });
+    return schema.parse(value);
+  }
+  if (!result.issues)
+    return result.value;
+  for (const issue2 of result.issues) {
+    context.addIssue({
+      ...issue2,
+      path: [...path11, ...issue2.path ?? []],
+      input: value
+    });
+  }
+  return NEVER;
+}
+function limitIssues(schema) {
+  const isArray = schema instanceof ZodArray;
+  const itemSchema = isArray ? schema.element : schema.valueType;
+  const container = isArray ? schema.clone({ ...schema.def, element: unknown() }) : schema.clone({ ...schema.def, valueType: unknown() });
+  return container.transform((value, context) => {
+    const items = value;
+    const keys = Array.isArray(value) ? value.keys() : Object.keys(items);
+    for (const key of keys) {
+      items[key] = parseNested(itemSchema, items[key], context, [key]);
+      if (context.issues.length >= MAX_COLLECTION_ISSUES)
+        break;
+    }
+    return items;
+  });
+}
+function defaultOnError(schema, fallback) {
+  return schema.catch(fallback);
+}
+function requiredDefaultOnError(schema, fallback) {
+  const schemaWithCatch = schema.catch(fallback);
+  return unknown().transform((value, context) => {
+    if (value !== void 0)
+      return schemaWithCatch.parse(value);
+    context.addIssue({
+      code: "custom",
+      message: "Required value is missing"
+    });
+    return NEVER;
+  });
+}
+function stringTag(value, key) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return void 0;
+  }
+  const tag = value[key];
+  return typeof tag === "string" ? tag : void 0;
+}
+function excludeKnownTags(schema, key, knownTags) {
+  return schema.superRefine((value, context) => {
+    const tag = stringTag(value, key);
+    if (tag !== void 0 && knownTags.includes(tag)) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: `${key} ${JSON.stringify(tag)} is reserved by a known variant, but the value does not match that variant's schema`
+      });
+    }
+  });
+}
+function literalTag(option, key) {
+  if (option instanceof ZodIntersection) {
+    return literalTag(option.def.left, key) ?? literalTag(option.def.right, key);
+  }
+  if (option instanceof ZodObject) {
+    const field = option.shape[key];
+    if (field instanceof ZodLiteral)
+      return field.value;
+  }
+  return void 0;
+}
+function selectOptionsByTag(schema, key) {
+  if (!(schema instanceof ZodUnion))
+    return () => schema;
+  const { options } = schema;
+  const tags = options.map((option) => literalTag(option, key));
+  const optionsFor = (tag) => union(options.filter((_, index) => tags[index] === void 0 || tags[index] === tag));
+  const byTag = /* @__PURE__ */ new Map();
+  for (const tag of tags) {
+    if (tag !== void 0)
+      byTag.set(tag, optionsFor(tag));
+  }
+  const untagged = optionsFor(void 0);
+  return (tag) => tag === void 0 ? schema : byTag.get(tag) ?? untagged;
+}
+function preserveCustomPayload(schema, key, knownTags) {
+  const selectOptions = selectOptionsByTag(schema, key);
+  return unknown().transform((value, context) => {
+    const tag = stringTag(value, key);
+    const parsed = parseNested(selectOptions(tag), value, context);
+    if (parsed === NEVER)
+      return NEVER;
+    const output2 = parsed;
+    if (tag !== void 0 && !knownTags.includes(tag)) {
+      const raw = value;
+      for (const [property, rawValue] of Object.entries(raw)) {
+        if (property === "__proto__")
+          continue;
+        if (!Object.hasOwn(output2, property))
+          output2[property] = rawValue;
+      }
+    }
+    return output2;
+  });
+}
+function defaultOnErrorOptionalStringTag(schema, key) {
+  return preprocess((value) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return value;
+    }
+    const record5 = value;
+    const tag = record5[key];
+    if (tag === void 0 || tag === null || typeof tag === "string") {
+      return value;
+    }
+    const normalized = { ...record5 };
+    delete normalized[key];
+    return normalized;
+  }, schema);
+}
+function vecSkipError(itemSchema) {
+  return array(itemSchema.catch(skippedItem)).transform((items) => items.filter((item) => item !== skippedItem));
+}
+function defaultOnNull(schema, empty) {
+  return preprocess((value) => value === null ? empty() : value, schema);
+}
+function wideInt() {
+  return number2().refine(Number.isInteger, {
+    error: "Invalid input: expected int, received number"
+  });
+}
+function forbidKeys(schema, keys) {
+  return unknown().transform((value, context) => {
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      const record5 = value;
+      const present = keys.filter((key) => Object.hasOwn(record5, key) && record5[key] !== void 0);
+      if (present.length > 0) {
+        for (const key of present) {
+          context.addIssue({
+            code: "custom",
+            path: [key],
+            message: `\`${key}\` is not allowed here`
+          });
+        }
+        return NEVER;
+      }
+    }
+    return parseNested(schema, value, context);
+  });
+}
+function requireCompanionKey(schema, key, companion) {
+  return schema.superRefine((value, context) => {
+    if (stringTag(value, key) === void 0)
+      return;
+    if (stringTag(value, companion) !== void 0)
+      return;
+    context.addIssue({
+      code: "custom",
+      path: [companion],
+      message: `\`${companion}\` is required when \`${key}\` is present`
+    });
+  });
+}
+function exactlyOneByRequiredKeys(options, requiredKeys) {
+  if (options.length !== requiredKeys.length) {
+    throw new Error("exactlyOneByRequiredKeys: options/keys length mismatch");
+  }
+  const expected = requiredKeys.map((keys) => keys.map((key) => `\`${key}\``).join(" + ")).join(" or ");
+  return unknown().transform((value, context) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      context.addIssue({
+        code: "invalid_type",
+        expected: "object",
+        input: value
+      });
+      return NEVER;
+    }
+    const record5 = value;
+    const candidates = requiredKeys.flatMap((keys, index) => keys.every((key) => Object.hasOwn(record5, key) && record5[key] !== void 0) ? [index] : []);
+    if (candidates.length !== 1) {
+      context.addIssue({
+        code: "custom",
+        message: `Expected exactly one of ${expected}, found ${candidates.length}`
+      });
+      return NEVER;
+    }
+    return parseNested(options[candidates[0]], value, context);
+  });
+}
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/v2/unstable/schema/zod.gen.js
+var zRequestId = union([wideInt(), string2()]);
+var zSessionId = string2();
+var zToolCallId = string2();
+var zToolKind = union([
+  literal("read"),
+  literal("edit"),
+  literal("delete"),
+  literal("move"),
+  literal("search"),
+  literal("execute"),
+  literal("think"),
+  literal("fetch"),
+  literal("switch_mode"),
+  literal("other"),
+  string2()
+]);
+var zToolCallStatus = union([
+  literal("pending"),
+  literal("in_progress"),
+  literal("paused"),
+  literal("completed"),
+  literal("failed"),
+  literal("cancelled"),
+  string2()
+]);
+var zRole = union([
+  literal("assistant"),
+  literal("user"),
+  string2()
+]);
+var zAnnotations = object({
+  audience: defaultOnError(vecSkipError(zRole).nullish(), () => void 0),
+  lastModified: defaultOnError(string2().nullish(), () => void 0),
+  priority: defaultOnError(number2().gte(0).lte(1).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTextContent = object({
+  text: string2(),
+  annotations: defaultOnError(zAnnotations.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMediaType = string2();
+var zImageContent = object({
+  data: string2(),
+  mimeType: zMediaType,
+  uri: defaultOnError(url().nullish(), () => void 0),
+  annotations: defaultOnError(zAnnotations.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAudioContent = object({
+  data: string2(),
+  mimeType: zMediaType,
+  annotations: defaultOnError(zAnnotations.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zIconTheme = union([
+  literal("light"),
+  literal("dark"),
+  string2()
+]);
+var zIcon = object({
+  src: url(),
+  mimeType: defaultOnError(zMediaType.nullish(), () => void 0),
+  sizes: defaultOnError(vecSkipError(string2()).nullish(), () => void 0),
+  theme: defaultOnError(zIconTheme.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zResourceLink = object({
+  name: string2(),
+  uri: url(),
+  title: defaultOnError(string2().nullish(), () => void 0),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  icons: defaultOnError(vecSkipError(zIcon).nullish(), () => void 0),
+  mimeType: defaultOnError(zMediaType.nullish(), () => void 0),
+  size: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  annotations: defaultOnError(zAnnotations.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTextResourceContents = object({
+  text: string2(),
+  uri: url(),
+  mimeType: defaultOnError(zMediaType.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zBlobResourceContents = object({
+  blob: string2(),
+  uri: url(),
+  mimeType: defaultOnError(zMediaType.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zEmbeddedResourceResource = union([
+  zTextResourceContents,
+  zBlobResourceContents
+]);
+var zEmbeddedResource = object({
+  resource: zEmbeddedResourceResource,
+  annotations: defaultOnError(zAnnotations.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSkillReference = object({
+  name: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zContentBlock = preserveCustomPayload(union([
+  zTextContent.and(object({
+    type: literal("text")
+  })),
+  zImageContent.and(object({
+    type: literal("image")
+  })),
+  zAudioContent.and(object({
+    type: literal("audio")
+  })),
+  zResourceLink.and(object({
+    type: literal("resource_link")
+  })),
+  zEmbeddedResource.and(object({
+    type: literal("resource")
+  })),
+  zSkillReference.and(object({
+    type: literal("skill")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["audio", "image", "resource", "resource_link", "skill", "text"])
+]), "type", ["audio", "image", "resource", "resource_link", "skill", "text"]);
+var zContent = object({
+  content: zContentBlock,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zDiffFileType = union([
+  literal("text"),
+  literal("binary"),
+  literal("directory"),
+  literal("symlink"),
+  string2()
+]);
+var zAbsolutePath = string2();
+var zDiffPathChange = object({
+  path: zAbsolutePath
+});
+var zDiffPathPairChange = object({
+  oldPath: zAbsolutePath,
+  path: zAbsolutePath
+});
+var zDiffChange = preserveCustomPayload(intersection(union([
+  zDiffPathChange.and(object({
+    operation: literal("add")
+  })),
+  zDiffPathChange.and(object({
+    operation: literal("delete")
+  })),
+  zDiffPathChange.and(object({
+    operation: literal("modify")
+  })),
+  zDiffPathPairChange.and(object({
+    operation: literal("move")
+  })),
+  zDiffPathPairChange.and(object({
+    operation: literal("copy")
+  })),
+  excludeKnownTags(object({
+    operation: string2()
+  }), "operation", ["add", "copy", "delete", "modify", "move"])
+]), object({
+  fileType: defaultOnError(zDiffFileType.nullish(), () => void 0),
+  mimeType: defaultOnError(zMediaType.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+})), "operation", ["add", "copy", "delete", "modify", "move"]);
+var zDiffPatchFormat = union([literal("git_patch"), string2()]);
+var zDiffPatch = object({
+  format: zDiffPatchFormat,
+  text: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zDiff = object({
+  changes: vecSkipError(zDiffChange),
+  patch: defaultOnError(zDiffPatch.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTerminalId = string2();
+var zTerminal = object({
+  terminalId: zTerminalId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionReference = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zToolCallContent = preserveCustomPayload(union([
+  zContent.and(object({
+    type: literal("content")
+  })),
+  zDiff.and(object({
+    type: literal("diff")
+  })),
+  zTerminal.and(object({
+    type: literal("terminal")
+  })),
+  zSessionReference.and(object({
+    type: literal("session")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["content", "diff", "session", "terminal"])
+]), "type", ["content", "diff", "session", "terminal"]);
+var zToolCallLocation = object({
+  path: zAbsolutePath,
+  line: defaultOnError(int().gte(1).max(4294967295, {
+    error: "Invalid value: Expected uint32 to be <= 4294967295"
+  }).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zToolCallCancelCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zToolCallCapabilities = object({
+  cancel: defaultOnError(zToolCallCancelCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zToolCallUpdate = object({
+  toolCallId: zToolCallId,
+  name: defaultOnError(string2().nullish(), () => void 0),
+  title: defaultOnError(string2().nullish(), () => void 0),
+  kind: defaultOnError(zToolKind.nullish(), () => void 0),
+  status: defaultOnError(zToolCallStatus.nullish(), () => void 0),
+  content: defaultOnError(vecSkipError(zToolCallContent).nullish(), () => void 0),
+  locations: defaultOnError(vecSkipError(zToolCallLocation).nullish(), () => void 0),
+  rawInput: defaultOnError(unknown().optional(), () => void 0),
+  rawOutput: defaultOnError(unknown().optional(), () => void 0),
+  capabilities: defaultOnError(zToolCallCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zToolCallPermissionSubject = object({
+  toolCall: zToolCallUpdate,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCommandPermissionSubject = object({
+  command: string2(),
+  cwd: zAbsolutePath,
+  toolCallId: defaultOnError(zToolCallId.nullish(), () => void 0),
+  terminalId: defaultOnError(zTerminalId.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zRequestPermissionSubject = preserveCustomPayload(union([
+  zToolCallPermissionSubject.and(object({
+    type: literal("tool_call")
+  })),
+  zCommandPermissionSubject.and(object({
+    type: literal("command")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["command", "tool_call"])
+]), "type", ["command", "tool_call"]);
+var zPermissionOptionId = string2();
+var zPermissionOptionKind = union([
+  literal("allow_once"),
+  literal("allow_always"),
+  literal("reject_once"),
+  literal("reject_always"),
+  string2()
+]);
+var zPermissionOption = object({
+  optionId: zPermissionOptionId,
+  name: string2(),
+  kind: zPermissionOptionKind,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zRequestPermissionRequest = object({
+  sessionId: zSessionId,
+  title: string2(),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  subject: zRequestPermissionSubject.nullish(),
+  options: limitIssues(array(zPermissionOption).min(1)),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zElicitationSessionScope = forbidKeys(object({
+  sessionId: zSessionId,
+  toolCallId: defaultOnError(zToolCallId.nullish(), () => void 0)
+}), ["requestId"]);
+var zElicitationRequestScope = forbidKeys(object({
+  requestId: zRequestId
+}), ["sessionId", "toolCallId"]);
+var zElicitationSchemaType = literal("object");
+var zStringFormat = union([
+  literal("email"),
+  literal("uri"),
+  literal("date"),
+  literal("date-time"),
+  string2()
+]);
+var zEnumOption = object({
+  const: string2(),
+  title: string2(),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zStringPropertySchema = object({
+  title: defaultOnError(string2().nullish(), () => void 0),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  minLength: int().gte(0).max(4294967295, {
+    error: "Invalid value: Expected uint32 to be <= 4294967295"
+  }).nullish(),
+  maxLength: int().gte(0).max(4294967295, {
+    error: "Invalid value: Expected uint32 to be <= 4294967295"
+  }).nullish(),
+  format: zStringFormat.nullish(),
+  default: defaultOnError(string2().nullish(), () => void 0),
+  enum: limitIssues(array(string2()).min(1)).nullish(),
+  oneOf: limitIssues(array(zEnumOption).min(1)).nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zNumberPropertySchema = object({
+  title: defaultOnError(string2().nullish(), () => void 0),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  minimum: number2().nullish(),
+  maximum: number2().nullish(),
+  default: defaultOnError(number2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zIntegerPropertySchema = object({
+  title: defaultOnError(string2().nullish(), () => void 0),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  minimum: wideInt().nullish(),
+  maximum: wideInt().nullish(),
+  default: defaultOnError(wideInt().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zBooleanPropertySchema = object({
+  title: defaultOnError(string2().nullish(), () => void 0),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  default: defaultOnError(boolean2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zStringMultiSelectItems = object({
+  enum: limitIssues(array(string2()).min(1)),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTitledMultiSelectItems = forbidKeys(object({
+  anyOf: limitIssues(array(zEnumOption).min(1)),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+}), ["type"]);
+var zMultiSelectItems = preserveCustomPayload(union([
+  zStringMultiSelectItems.and(object({
+    type: literal("string")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["string"]),
+  zTitledMultiSelectItems
+]), "type", ["string"]);
+var zMultiSelectPropertySchema = object({
+  title: defaultOnError(string2().nullish(), () => void 0),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  minItems: wideInt().gte(0).nullish(),
+  maxItems: wideInt().gte(0).nullish(),
+  items: zMultiSelectItems,
+  default: defaultOnError(vecSkipError(string2()).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zElicitationPropertySchema = preserveCustomPayload(union([
+  zStringPropertySchema.and(object({
+    type: literal("string")
+  })),
+  zNumberPropertySchema.and(object({
+    type: literal("number")
+  })),
+  zIntegerPropertySchema.and(object({
+    type: literal("integer")
+  })),
+  zBooleanPropertySchema.and(object({
+    type: literal("boolean")
+  })),
+  zMultiSelectPropertySchema.and(object({
+    type: literal("array")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["array", "boolean", "integer", "number", "string"])
+]), "type", ["array", "boolean", "integer", "number", "string"]);
+var zElicitationSchema = object({
+  type: zElicitationSchemaType,
+  title: defaultOnError(string2().nullish(), () => void 0),
+  properties: limitIssues(record(string2(), zElicitationPropertySchema)),
+  required: limitIssues(array(string2())).nullish(),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zElicitationFormMode = intersection(exactlyOneByRequiredKeys([zElicitationSessionScope, zElicitationRequestScope], [["sessionId"], ["requestId"]]), object({
+  requestedSchema: zElicitationSchema
+}));
+var zElicitationId = string2();
+var zElicitationUrlMode = intersection(exactlyOneByRequiredKeys([zElicitationSessionScope, zElicitationRequestScope], [["sessionId"], ["requestId"]]), object({
+  elicitationId: zElicitationId,
+  url: url()
+}));
+var zCreateElicitationRequest = preserveCustomPayload(intersection(union([
+  zElicitationFormMode.and(object({
+    mode: literal("form")
+  })),
+  zElicitationUrlMode.and(object({
+    mode: literal("url")
+  })),
+  excludeKnownTags(intersection(exactlyOneByRequiredKeys([zElicitationSessionScope, zElicitationRequestScope], [["sessionId"], ["requestId"]]), object({
+    mode: string2()
+  })), "mode", ["form", "url"])
+]), object({
+  message: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+})), "mode", ["form", "url"]);
+var zMcpServerAcpId = string2();
+var zMcpRequestId = string2();
+var zMessageMcpRequest = requireCompanionKey(object({
+  serverId: zMcpServerAcpId,
+  requestId: zMcpRequestId,
+  method: string2(),
+  params: record(string2(), unknown()).nullish(),
+  sessionId: zSessionId.nullish(),
+  toolCallId: defaultOnError(zToolCallId.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+}), "toolCallId", "sessionId");
+var zExtRequest = unknown();
+var zAgentRequest = object({
+  id: zRequestId,
+  method: string2(),
+  params: union([
+    zRequestPermissionRequest,
+    zCreateElicitationRequest,
+    zMessageMcpRequest,
+    zExtRequest
+  ]).nullish()
+});
+var zProtocolVersion = int().gte(0).lte(65535);
+var zImplementation = object({
+  name: string2(),
+  title: defaultOnError(string2().nullish(), () => void 0),
+  version: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptImageCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptAudioCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptEmbeddedContextCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptSkillInlineCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptSkillCapabilities = object({
+  inline: defaultOnError(zPromptSkillInlineCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptCapabilities = object({
+  image: defaultOnError(zPromptImageCapabilities.nullish(), () => void 0),
+  audio: defaultOnError(zPromptAudioCapabilities.nullish(), () => void 0),
+  embeddedContext: defaultOnError(zPromptEmbeddedContextCapabilities.nullish(), () => void 0),
+  skill: defaultOnError(zPromptSkillCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMcpStdioCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMcpHttpCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMcpAcpCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMcpCapabilities = object({
+  stdio: defaultOnError(zMcpStdioCapabilities.nullish(), () => void 0),
+  http: defaultOnError(zMcpHttpCapabilities.nullish(), () => void 0),
+  acp: defaultOnError(zMcpAcpCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionDeleteCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionAdditionalDirectoriesCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionSystemPromptOverrideCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionSystemPromptModeCapabilities = object({
+  override: defaultOnError(zSessionSystemPromptOverrideCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionSystemPromptCapabilities = object({
+  mode: defaultOnError(zSessionSystemPromptModeCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionForkCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionArchiveCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionStatusCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionOptionsCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionTitleCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionCapabilities = object({
+  prompt: defaultOnError(zPromptCapabilities.nullish(), () => void 0),
+  mcp: defaultOnError(zMcpCapabilities.nullish(), () => void 0),
+  delete: defaultOnError(zSessionDeleteCapabilities.nullish(), () => void 0),
+  additionalDirectories: defaultOnError(zSessionAdditionalDirectoriesCapabilities.nullish(), () => void 0),
+  systemPrompt: defaultOnError(zSessionSystemPromptCapabilities.nullish(), () => void 0),
+  fork: defaultOnError(zSessionForkCapabilities.nullish(), () => void 0),
+  archive: defaultOnError(zSessionArchiveCapabilities.nullish(), () => void 0),
+  status: defaultOnError(zSessionStatusCapabilities.nullish(), () => void 0),
+  options: defaultOnError(zSessionOptionsCapabilities.nullish(), () => void 0),
+  title: defaultOnError(zSessionTitleCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthStatusCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAgentAuthCapabilities = object({
+  status: defaultOnError(zAuthStatusCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zProvidersCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zQuotaCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAgentCapabilities = object({
+  session: defaultOnError(zSessionCapabilities.nullish(), () => void 0),
+  auth: defaultOnError(zAgentAuthCapabilities.nullish(), () => void 0),
+  providers: defaultOnError(zProvidersCapabilities.nullish(), () => void 0),
+  quota: defaultOnError(zQuotaCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthMethodId = string2();
+var zEnvVariable = object({
+  name: string2(),
+  value: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthMethodTerminal = object({
+  methodId: zAuthMethodId,
+  name: string2(),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  args: defaultOnNull(limitIssues(array(string2())), () => []).optional(),
+  env: defaultOnNull(limitIssues(array(zEnvVariable)), () => []).optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthMethodAgent = object({
+  methodId: zAuthMethodId,
+  name: string2(),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthMethod = preserveCustomPayload(union([
+  zAuthMethodTerminal.and(object({
+    type: literal("terminal")
+  })),
+  zAuthMethodAgent.and(object({
+    type: literal("agent")
+  })),
+  excludeKnownTags(object({
+    type: string2(),
+    methodId: zAuthMethodId,
+    name: string2()
+  }), "type", ["agent", "terminal"])
+]), "type", ["agent", "terminal"]);
+var zInitializeResponse = object({
+  protocolVersion: zProtocolVersion,
+  info: zImplementation,
+  capabilities: defaultOnError(zAgentCapabilities.optional().default({}), () => ({})),
+  authMethods: defaultOnError(vecSkipError(zAuthMethod).optional(), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zLoginAuthResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zProviderId = string2();
+var zLlmProtocol = union([
+  literal("anthropic"),
+  literal("openai"),
+  literal("azure"),
+  literal("vertex"),
+  literal("bedrock"),
+  string2()
+]);
+var zProviderCurrentConfig = object({
+  apiType: zLlmProtocol,
+  baseUrl: url(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zProviderInfo = object({
+  providerId: zProviderId,
+  supported: requiredDefaultOnError(vecSkipError(zLlmProtocol), () => []),
+  required: boolean2(),
+  current: zProviderCurrentConfig.nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zListProvidersResponse = object({
+  providers: limitIssues(array(zProviderInfo)),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSetProviderResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zDisableProviderResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zLogoutAuthResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthState = union([
+  literal("authenticated"),
+  literal("unauthenticated"),
+  literal("not_required"),
+  literal("unknown"),
+  string2()
+]);
+var zAuthAccount = object({
+  label: string2(),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  active: defaultOnError(boolean2().nullish(), () => void 0),
+  name: defaultOnError(string2().nullish(), () => void 0),
+  email: defaultOnError(string2().nullish(), () => void 0),
+  organization: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthStatusResponse = object({
+  state: zAuthState,
+  accounts: defaultOnError(vecSkipError(zAuthAccount).optional(), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zQuotaPoolId = string2();
+var zQuotaPoolState = union([
+  literal("available"),
+  literal("exhausted"),
+  literal("unavailable"),
+  string2()
+]);
+var zQuotaMeterId = string2();
+var zQuotaMeterStatus = union([
+  literal("ok"),
+  literal("warning"),
+  literal("exceeded"),
+  string2()
+]);
+var zQuotaMeter = object({
+  meterId: zQuotaMeterId,
+  label: defaultOnError(string2().nullish(), () => void 0),
+  usedPercent: defaultOnError(number2().nullish(), () => void 0),
+  used: defaultOnError(number2().nullish(), () => void 0),
+  limit: defaultOnError(number2().nullish(), () => void 0),
+  remaining: defaultOnError(number2().nullish(), () => void 0),
+  unit: defaultOnError(string2().nullish(), () => void 0),
+  window: defaultOnError(string2().nullish(), () => void 0),
+  resetsAt: defaultOnError(iso_exports.datetime({ offset: true }).nullish(), () => void 0),
+  status: defaultOnError(zQuotaMeterStatus.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zQuotaPool = object({
+  poolId: zQuotaPoolId,
+  label: defaultOnError(string2().nullish(), () => void 0),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  url: defaultOnError(url().nullish(), () => void 0),
+  state: defaultOnError(zQuotaPoolState.nullish(), () => void 0),
+  meters: requiredDefaultOnError(vecSkipError(zQuotaMeter), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zQuotaStatusResponse = object({
+  pools: requiredDefaultOnError(vecSkipError(zQuotaPool), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionConfigId = string2();
+var zSessionConfigOptionCategory = union([
+  literal("mode"),
+  literal("model"),
+  literal("model_config"),
+  literal("speed"),
+  literal("thought_level"),
+  string2()
+]);
+var zSessionConfigValueId = string2();
+var zSessionConfigSelectOption = object({
+  value: zSessionConfigValueId,
+  name: string2(),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionConfigGroupId = string2();
+var zSessionConfigSelectGroup = object({
+  groupId: zSessionConfigGroupId,
+  name: string2(),
+  options: requiredDefaultOnError(vecSkipError(zSessionConfigSelectOption), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionConfigSelectOptions = union([
+  limitIssues(array(zSessionConfigSelectOption).min(1)),
+  limitIssues(array(zSessionConfigSelectGroup).min(1))
+]);
+var zSessionConfigSelect = object({
+  currentValue: zSessionConfigValueId,
+  options: zSessionConfigSelectOptions
+});
+var zSessionConfigBoolean = object({
+  currentValue: boolean2()
+});
+var zSessionConfigOption = preserveCustomPayload(intersection(union([
+  zSessionConfigSelect.and(object({
+    type: literal("select")
+  })),
+  zSessionConfigBoolean.and(object({
+    type: literal("boolean")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["boolean", "select"])
+]), object({
+  configId: zSessionConfigId,
+  name: string2(),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  category: defaultOnError(zSessionConfigOptionCategory.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+})), "type", ["boolean", "select"]);
+var zTextCommandInput = object({
+  hint: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAvailableCommandInput = preserveCustomPayload(union([
+  zTextCommandInput.and(object({
+    type: literal("text")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["text"])
+]), "type", ["text"]);
+var zCommand = object({
+  name: string2(),
+  description: string2(),
+  input: defaultOnError(zAvailableCommandInput.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSkill = object({
+  name: string2(),
+  description: string2(),
+  path: defaultOnError(zAbsolutePath.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAvailableCommand = preserveCustomPayload(union([
+  zCommand.and(object({
+    type: literal("command")
+  })),
+  zSkill.and(object({
+    type: literal("skill")
+  })),
+  excludeKnownTags(object({
+    type: string2(),
+    name: string2(),
+    description: string2()
+  }), "type", ["command", "skill"])
+]), "type", ["command", "skill"]);
+var zNewSessionResponse = object({
+  sessionId: zSessionId,
+  configOptions: defaultOnError(vecSkipError(zSessionConfigOption).optional(), () => []),
+  availableCommands: defaultOnError(vecSkipError(zAvailableCommand).optional(), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionInfo = object({
+  sessionId: zSessionId,
+  cwd: zAbsolutePath,
+  additionalDirectories: defaultOnNull(limitIssues(array(zAbsolutePath)), () => []).optional(),
+  title: defaultOnError(string2().nullish(), () => void 0),
+  updatedAt: defaultOnError(iso_exports.datetime({ offset: true }).nullish(), () => void 0),
+  archived: defaultOnError(boolean2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionListCursor = string2();
+var zListSessionsResponse = object({
+  sessions: requiredDefaultOnError(vecSkipError(zSessionInfo), () => []),
+  nextCursor: zSessionListCursor.nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zDeleteSessionResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zForkSessionResponse = object({
+  sessionId: zSessionId,
+  configOptions: defaultOnError(vecSkipError(zSessionConfigOption).optional(), () => []),
+  availableCommands: defaultOnError(vecSkipError(zAvailableCommand).optional(), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zRewindSessionResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zArchiveSessionResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zUnarchiveSessionResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionStatus = union([
+  literal("open"),
+  literal("saved"),
+  string2()
+]);
+var zBackgroundTerminal = object({
+  terminalId: zTerminalId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zBackgroundToolCall = object({
+  toolCallId: zToolCallId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zBackgroundSubagent = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zBackgroundWork = preserveCustomPayload(union([
+  zBackgroundTerminal.and(object({
+    type: literal("terminal")
+  })),
+  zBackgroundToolCall.and(object({
+    type: literal("tool_call")
+  })),
+  zBackgroundSubagent.and(object({
+    type: literal("subagent")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["subagent", "terminal", "tool_call"])
+]), "type", ["subagent", "terminal", "tool_call"]);
+var zRunningStateUpdate = object({
+  background: defaultOnError(limitIssues(array(zBackgroundWork)).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zErrorCode = union([
+  literal(-32700),
+  literal(-32600),
+  literal(-32601),
+  literal(-32602),
+  literal(-32603),
+  literal(-32800),
+  literal(-32e3),
+  literal(-32002),
+  literal(-32022),
+  literal(-32003),
+  literal(-32004),
+  int().min(-2147483648, {
+    error: "Invalid value: Expected int32 to be >= -2147483648"
+  }).max(2147483647, {
+    error: "Invalid value: Expected int32 to be <= 2147483647"
+  })
+]);
+var zUnsupportedProtocolVersionErrorData = object({
+  requested: zProtocolVersion,
+  supported: limitIssues(array(zProtocolVersion)),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionNotFoundErrorData = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zQuotaExceededErrorData = object({
+  poolId: defaultOnError(zQuotaPoolId.nullish(), () => void 0),
+  meterId: defaultOnError(zQuotaMeterId.nullish(), () => void 0),
+  resetsAt: defaultOnError(iso_exports.datetime({ offset: true }).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zErrorData = unknown();
+var zError = object({
+  code: zErrorCode,
+  message: string2(),
+  data: defaultOnError(zErrorData.nullish(), () => void 0)
+});
+var zErrorStopReason = object({
+  error: defaultOnError(zError.nullish(), () => void 0)
+});
+var zIdleStateUpdate = defaultOnErrorOptionalStringTag(preserveCustomPayload(intersection(union([
+  object({
+    stopReason: literal("end_turn")
+  }),
+  object({
+    stopReason: literal("max_tokens")
+  }),
+  object({
+    stopReason: literal("max_turn_requests")
+  }),
+  object({
+    stopReason: literal("refusal")
+  }),
+  object({
+    stopReason: literal("cancelled")
+  }),
+  zErrorStopReason.and(object({
+    stopReason: literal("error")
+  })),
+  excludeKnownTags(object({
+    stopReason: string2()
+  }), "stopReason", [
+    "cancelled",
+    "end_turn",
+    "error",
+    "max_tokens",
+    "max_turn_requests",
+    "refusal"
+  ]),
+  object({
+    stopReason: _null3().optional()
+  })
+]), object({
+  background: defaultOnError(limitIssues(array(zBackgroundWork)).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0),
+  stopReason: defaultOnError(string2().nullish(), () => void 0)
+})), "stopReason", [
+  "cancelled",
+  "end_turn",
+  "error",
+  "max_tokens",
+  "max_turn_requests",
+  "refusal"
+]), "stopReason");
+var zRequiresActionStateUpdate = object({
+  background: defaultOnError(limitIssues(array(zBackgroundWork)).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zUnknownStateUpdate = object({
+  background: defaultOnError(limitIssues(array(zBackgroundWork)).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zStateUpdate = preserveCustomPayload(union([
+  zRunningStateUpdate.and(object({
+    state: literal("running")
+  })),
+  zIdleStateUpdate.and(object({
+    state: literal("idle")
+  })),
+  zRequiresActionStateUpdate.and(object({
+    state: literal("requires_action")
+  })),
+  zUnknownStateUpdate.and(object({
+    state: literal("unknown")
+  })),
+  excludeKnownTags(object({
+    state: string2()
+  }), "state", ["idle", "requires_action", "running", "unknown"])
+]), "state", ["idle", "requires_action", "running", "unknown"]);
+var zSessionStatusResponse = object({
+  status: zSessionStatus,
+  state: defaultOnError(zStateUpdate.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionOptionsResponse = object({
+  configOptions: defaultOnError(vecSkipError(zSessionConfigOption).optional(), () => []),
+  availableCommands: defaultOnError(vecSkipError(zAvailableCommand).optional(), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSetSessionTitleResponse = object({
+  title: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zResumeSessionResponse = object({
+  configOptions: defaultOnError(vecSkipError(zSessionConfigOption).optional(), () => []),
+  availableCommands: defaultOnError(vecSkipError(zAvailableCommand).optional(), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCloseSessionResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCancelToolCallResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCancelTerminalResponse = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSetSessionConfigOptionResponse = object({
+  configOptions: vecSkipError(zSessionConfigOption),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMessageId = string2();
+var zPromptResponse = object({
+  messageId: zMessageId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zExtResponse = unknown();
+var zAgentResponse = union([
+  object({
+    id: zRequestId,
+    result: union([
+      zInitializeResponse,
+      zLoginAuthResponse,
+      zListProvidersResponse,
+      zSetProviderResponse,
+      zDisableProviderResponse,
+      zLogoutAuthResponse,
+      zAuthStatusResponse,
+      zQuotaStatusResponse,
+      zNewSessionResponse,
+      zListSessionsResponse,
+      zDeleteSessionResponse,
+      zForkSessionResponse,
+      zRewindSessionResponse,
+      zArchiveSessionResponse,
+      zUnarchiveSessionResponse,
+      zSessionStatusResponse,
+      zSessionOptionsResponse,
+      zSetSessionTitleResponse,
+      zResumeSessionResponse,
+      zCloseSessionResponse,
+      zCancelToolCallResponse,
+      zCancelTerminalResponse,
+      zSetSessionConfigOptionResponse,
+      zPromptResponse,
+      zExtResponse
+    ])
+  }),
+  object({
+    id: union([wideInt(), string2()]).nullable(),
+    error: zError
+  })
+]);
+var zContentChunk = object({
+  messageId: zMessageId,
+  content: zContentBlock,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zUserMessage = object({
+  messageId: zMessageId,
+  content: defaultOnError(vecSkipError(zContentBlock).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAgentMessage = object({
+  messageId: zMessageId,
+  content: defaultOnError(vecSkipError(zContentBlock).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAgentThought = object({
+  messageId: zMessageId,
+  content: defaultOnError(vecSkipError(zContentBlock).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zToolCallContentChunk = object({
+  toolCallId: zToolCallId,
+  content: zToolCallContent,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTerminalOutput = object({
+  data: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTerminalExitStatus = object({
+  exitCode: defaultOnError(wideInt().nullish(), () => void 0),
+  signal: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTerminalSize = object({
+  cols: int().gte(1).lte(65535),
+  rows: int().gte(1).lte(65535),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTerminalCancelCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTerminalCapabilities = object({
+  cancel: defaultOnError(zTerminalCancelCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTerminalUpdate = object({
+  terminalId: zTerminalId,
+  command: defaultOnError(string2().nullish(), () => void 0),
+  cwd: defaultOnError(zAbsolutePath.nullish(), () => void 0),
+  output: defaultOnError(zTerminalOutput.nullish(), () => void 0),
+  exitStatus: defaultOnError(zTerminalExitStatus.nullish(), () => void 0),
+  size: defaultOnError(zTerminalSize.nullish(), () => void 0),
+  capabilities: defaultOnError(zTerminalCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTerminalOutputChunk = object({
+  terminalId: zTerminalId,
+  data: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPlanId = string2();
+var zPlanEntryPriority = union([
+  literal("high"),
+  literal("medium"),
+  literal("low"),
+  string2()
+]);
+var zPlanEntryStatus = union([
+  literal("pending"),
+  literal("in_progress"),
+  literal("completed"),
+  literal("cancelled"),
+  string2()
+]);
+var zPlanEntry = object({
+  content: string2(),
+  priority: zPlanEntryPriority,
+  status: zPlanEntryStatus,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPlanItems = object({
+  planId: zPlanId,
+  entries: vecSkipError(zPlanEntry),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPlanMarkdown = object({
+  planId: zPlanId,
+  content: string2(),
+  path: defaultOnError(zAbsolutePath.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPlanUpdateContent = preserveCustomPayload(union([
+  zPlanItems.and(object({
+    type: literal("items")
+  })),
+  zPlanMarkdown.and(object({
+    type: literal("markdown")
+  })),
+  excludeKnownTags(object({
+    type: string2(),
+    planId: zPlanId
+  }), "type", ["items", "markdown"])
+]), "type", ["items", "markdown"]);
+var zPlanUpdate = object({
+  plan: zPlanUpdateContent,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPlanRemoved = object({
+  planId: zPlanId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAvailableCommandsUpdate = object({
+  availableCommands: vecSkipError(zAvailableCommand),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zConfigOptionUpdate = object({
+  configOptions: vecSkipError(zSessionConfigOption),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionInfoUpdate = object({
+  title: defaultOnError(string2().nullish(), () => void 0),
+  updatedAt: defaultOnError(iso_exports.datetime({ offset: true }).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCost = object({
+  amount: number2(),
+  currency: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zUsage = object({
+  totalTokens: wideInt().gte(0),
+  inputTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  outputTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  thoughtTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  cachedReadTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  cachedWriteTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zModelUsage = object({
+  model: string2(),
+  usage: zUsage,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCumulativeUsage = object({
+  totalTokens: wideInt().gte(0),
+  inputTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  outputTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  thoughtTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  cachedReadTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  cachedWriteTokens: defaultOnError(wideInt().gte(0).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0),
+  models: defaultOnError(limitIssues(array(zModelUsage)).nullish(), () => void 0)
+});
+var zUsageUpdate = object({
+  used: wideInt().gte(0).nullish(),
+  size: wideInt().gte(0).nullish(),
+  cost: defaultOnError(zCost.nullish(), () => void 0),
+  cumulativeUsage: defaultOnError(zCumulativeUsage.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zNoticeSeverity = union([
+  literal("info"),
+  literal("warning"),
+  literal("error"),
+  string2()
+]);
+var zNotice = object({
+  severity: zNoticeSeverity,
+  title: string2().min(1),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCompactionId = string2();
+var zCompactionStatus = union([
+  literal("in_progress"),
+  literal("completed"),
+  literal("failed"),
+  literal("cancelled"),
+  string2()
+]);
+var zCompactionUpdate = object({
+  compactionId: zCompactionId,
+  status: defaultOnError(zCompactionStatus.nullish(), () => void 0),
+  summary: defaultOnError(vecSkipError(zContentBlock).nullish(), () => void 0),
+  error: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCompactionSummaryChunk = object({
+  compactionId: zCompactionId,
+  content: zContentBlock,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zReplayComplete = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptSuggestion = object({
+  prompt: limitIssues(array(zContentBlock).min(1)),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptSuggestionsUpdate = object({
+  suggestions: vecSkipError(zPromptSuggestion),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCursorId = string2();
+var zCursorForkCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCursorRewindCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCursorCapabilities = object({
+  fork: defaultOnError(zCursorForkCapabilities.nullish(), () => void 0),
+  rewind: defaultOnError(zCursorRewindCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCursorAnchorPosition = union([
+  literal("before"),
+  literal("after"),
+  string2()
+]);
+var zCursorMessageAnchor = object({
+  messageId: zMessageId,
+  position: zCursorAnchorPosition,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCursorToolCallAnchor = object({
+  toolCallId: zToolCallId,
+  position: zCursorAnchorPosition,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCursorCompactionAnchor = object({
+  compactionId: zCompactionId,
+  position: zCursorAnchorPosition,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCursorAnchor = preserveCustomPayload(union([
+  zCursorMessageAnchor.and(object({
+    type: literal("user_message")
+  })),
+  zCursorMessageAnchor.and(object({
+    type: literal("agent_message")
+  })),
+  zCursorMessageAnchor.and(object({
+    type: literal("agent_thought")
+  })),
+  zCursorMessageAnchor.and(object({
+    type: literal("session_message")
+  })),
+  zCursorToolCallAnchor.and(object({
+    type: literal("tool_call")
+  })),
+  zCursorCompactionAnchor.and(object({
+    type: literal("compaction")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", [
+    "agent_message",
+    "agent_thought",
+    "compaction",
+    "session_message",
+    "tool_call",
+    "user_message"
+  ])
+]), "type", [
+  "agent_message",
+  "agent_thought",
+  "compaction",
+  "session_message",
+  "tool_call",
+  "user_message"
+]);
+var zCursorUpdate = object({
+  cursorId: zCursorId,
+  capabilities: defaultOnError(zCursorCapabilities.nullish(), () => void 0),
+  anchor: zCursorAnchor.nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionRewound = object({
+  cursorId: zCursorId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zTokenUsage = object({
+  usage: zUsage,
+  model: defaultOnError(string2().nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionCancelCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSubagentSessionCapabilities = object({
+  cancel: defaultOnError(zSessionCancelCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSubagentUpdate = object({
+  sessionId: zSessionId,
+  title: defaultOnError(string2().nullish(), () => void 0),
+  description: defaultOnError(string2().nullish(), () => void 0),
+  capabilities: defaultOnError(zSubagentSessionCapabilities.nullish(), () => void 0),
+  state: defaultOnError(zStateUpdate.nullish(), () => void 0),
+  cwd: zAbsolutePath.nullish(),
+  additionalDirectories: limitIssues(array(zAbsolutePath)).nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionMessage = object({
+  messageId: zMessageId,
+  senderSessionId: defaultOnError(zSessionId.nullish(), () => void 0),
+  recipientSessionId: defaultOnError(zSessionId.nullish(), () => void 0),
+  senderMessageId: defaultOnError(zMessageId.nullish(), () => void 0),
+  recipientMessageId: defaultOnError(zMessageId.nullish(), () => void 0),
+  content: defaultOnError(vecSkipError(zContentBlock).nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionMessageChunk = object({
+  messageId: zMessageId,
+  content: zContentBlock,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionUpdate = preserveCustomPayload(union([
+  zContentChunk.and(object({
+    sessionUpdate: literal("user_message_chunk")
+  })),
+  zUserMessage.and(object({
+    sessionUpdate: literal("user_message")
+  })),
+  zContentChunk.and(object({
+    sessionUpdate: literal("agent_message_chunk")
+  })),
+  zAgentMessage.and(object({
+    sessionUpdate: literal("agent_message")
+  })),
+  zContentChunk.and(object({
+    sessionUpdate: literal("agent_thought_chunk")
+  })),
+  zAgentThought.and(object({
+    sessionUpdate: literal("agent_thought")
+  })),
+  zStateUpdate.and(object({
+    sessionUpdate: literal("state_update")
+  })),
+  zToolCallContentChunk.and(object({
+    sessionUpdate: literal("tool_call_content_chunk")
+  })),
+  zToolCallUpdate.and(object({
+    sessionUpdate: literal("tool_call_update")
+  })),
+  zTerminalUpdate.and(object({
+    sessionUpdate: literal("terminal_update")
+  })),
+  zTerminalOutputChunk.and(object({
+    sessionUpdate: literal("terminal_output_chunk")
+  })),
+  zPlanUpdate.and(object({
+    sessionUpdate: literal("plan_update")
+  })),
+  zPlanRemoved.and(object({
+    sessionUpdate: literal("plan_removed")
+  })),
+  zAvailableCommandsUpdate.and(object({
+    sessionUpdate: literal("available_commands_update")
+  })),
+  zConfigOptionUpdate.and(object({
+    sessionUpdate: literal("config_option_update")
+  })),
+  zSessionInfoUpdate.and(object({
+    sessionUpdate: literal("session_info_update")
+  })),
+  zUsageUpdate.and(object({
+    sessionUpdate: literal("usage_update")
+  })),
+  zNotice.and(object({
+    sessionUpdate: literal("notice")
+  })),
+  zCompactionUpdate.and(object({
+    sessionUpdate: literal("compaction_update")
+  })),
+  zCompactionSummaryChunk.and(object({
+    sessionUpdate: literal("compaction_summary_chunk")
+  })),
+  zReplayComplete.and(object({
+    sessionUpdate: literal("replay_complete")
+  })),
+  zPromptSuggestionsUpdate.and(object({
+    sessionUpdate: literal("prompt_suggestions_update")
+  })),
+  zCursorUpdate.and(object({
+    sessionUpdate: literal("cursor_update")
+  })),
+  zSessionRewound.and(object({
+    sessionUpdate: literal("session_rewound")
+  })),
+  zTokenUsage.and(object({
+    sessionUpdate: literal("token_usage")
+  })),
+  zSubagentUpdate.and(object({
+    sessionUpdate: literal("subagent_update")
+  })),
+  zSessionMessage.and(object({
+    sessionUpdate: literal("session_message")
+  })),
+  zSessionMessageChunk.and(object({
+    sessionUpdate: literal("session_message_chunk")
+  })),
+  excludeKnownTags(object({
+    sessionUpdate: string2()
+  }), "sessionUpdate", [
+    "agent_message",
+    "agent_message_chunk",
+    "agent_thought",
+    "agent_thought_chunk",
+    "available_commands_update",
+    "compaction_summary_chunk",
+    "compaction_update",
+    "config_option_update",
+    "cursor_update",
+    "notice",
+    "plan_removed",
+    "plan_update",
+    "prompt_suggestions_update",
+    "replay_complete",
+    "session_info_update",
+    "session_message",
+    "session_message_chunk",
+    "session_rewound",
+    "state_update",
+    "subagent_update",
+    "terminal_output_chunk",
+    "terminal_update",
+    "token_usage",
+    "tool_call_content_chunk",
+    "tool_call_update",
+    "usage_update",
+    "user_message",
+    "user_message_chunk"
+  ])
+]), "sessionUpdate", [
+  "agent_message",
+  "agent_message_chunk",
+  "agent_thought",
+  "agent_thought_chunk",
+  "available_commands_update",
+  "compaction_summary_chunk",
+  "compaction_update",
+  "config_option_update",
+  "cursor_update",
+  "notice",
+  "plan_removed",
+  "plan_update",
+  "prompt_suggestions_update",
+  "replay_complete",
+  "session_info_update",
+  "session_message",
+  "session_message_chunk",
+  "session_rewound",
+  "state_update",
+  "subagent_update",
+  "terminal_output_chunk",
+  "terminal_update",
+  "token_usage",
+  "tool_call_content_chunk",
+  "tool_call_update",
+  "usage_update",
+  "user_message",
+  "user_message_chunk"
+]);
+var zUpdateSessionNotification = object({
+  sessionId: zSessionId,
+  update: zSessionUpdate,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCompleteElicitationNotification = object({
+  elicitationId: zElicitationId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthStatusUpdateNotification = object({
+  state: zAuthState,
+  accounts: defaultOnError(vecSkipError(zAuthAccount).optional(), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zQuotaStatusUpdateNotification = object({
+  pools: requiredDefaultOnError(vecSkipError(zQuotaPool), () => []),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zExtNotification = unknown();
+var zAgentNotification = object({
+  method: string2(),
+  params: union([
+    zUpdateSessionNotification,
+    zCompleteElicitationNotification,
+    zAuthStatusUpdateNotification,
+    zQuotaStatusUpdateNotification,
+    zExtNotification
+  ]).nullish()
+});
+var zTerminalAuthCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zClientAuthCapabilities = object({
+  terminal: defaultOnError(zTerminalAuthCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zElicitationFormCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zElicitationUrlCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zElicitationCapabilities = object({
+  form: defaultOnError(zElicitationFormCapabilities.nullish(), () => void 0),
+  url: defaultOnError(zElicitationUrlCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptSuggestionsImageCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptSuggestionsAudioCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptSuggestionsEmbeddedContextCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zPromptSuggestionsCapabilities = object({
+  image: defaultOnError(zPromptSuggestionsImageCapabilities.nullish(), () => void 0),
+  audio: defaultOnError(zPromptSuggestionsAudioCapabilities.nullish(), () => void 0),
+  embeddedContext: defaultOnError(zPromptSuggestionsEmbeddedContextCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCommandsSkillCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCommandsCapabilities = object({
+  skill: defaultOnError(zCommandsSkillCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionRewindCapabilities = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zClientSessionCapabilities = object({
+  promptSuggestions: defaultOnError(zPromptSuggestionsCapabilities.nullish(), () => void 0),
+  commands: defaultOnError(zCommandsCapabilities.nullish(), () => void 0),
+  rewind: defaultOnError(zSessionRewindCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zClientCapabilities = object({
+  auth: defaultOnError(zClientAuthCapabilities.nullish(), () => void 0),
+  elicitation: defaultOnError(zElicitationCapabilities.nullish(), () => void 0),
+  session: defaultOnError(zClientSessionCapabilities.nullish(), () => void 0),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zInitializeRequest = object({
+  protocolVersion: zProtocolVersion,
+  info: zImplementation,
+  capabilities: defaultOnError(zClientCapabilities.optional().default({}), () => ({})),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zLoginAuthRequest = object({
+  methodId: zAuthMethodId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zListProvidersRequest = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSetProviderRequest = object({
+  providerId: zProviderId,
+  apiType: zLlmProtocol,
+  baseUrl: url(),
+  headers: limitIssues(record(string2(), string2())).optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zDisableProviderRequest = object({
+  providerId: zProviderId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zLogoutAuthRequest = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zAuthStatusRequest = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zQuotaStatusRequest = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zHttpHeader = object({
+  name: string2(),
+  value: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMcpServerHttp = object({
+  name: string2(),
+  url: url(),
+  headers: defaultOnNull(limitIssues(array(zHttpHeader)), () => []).optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMcpServerAcp = object({
+  name: string2(),
+  serverId: zMcpServerAcpId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMcpServerStdio = object({
+  name: string2(),
+  command: zAbsolutePath,
+  args: defaultOnNull(limitIssues(array(string2())), () => []).optional(),
+  env: defaultOnNull(limitIssues(array(zEnvVariable)), () => []).optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMcpServer = preserveCustomPayload(union([
+  zMcpServerHttp.and(object({
+    type: literal("http")
+  })),
+  zMcpServerAcp.and(object({
+    type: literal("acp")
+  })),
+  zMcpServerStdio.and(object({
+    type: literal("stdio")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["acp", "http", "stdio"])
+]), "type", ["acp", "http", "stdio"]);
+var zSystemPromptMode = union([
+  literal("append"),
+  literal("override"),
+  string2()
+]);
+var zSystemPrompt = object({
+  mode: zSystemPromptMode,
+  content: limitIssues(array(zContentBlock).min(1)),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zInitialSessionConfigOption = preserveCustomPayload(intersection(union([
+  object({
+    type: literal("id"),
+    value: zSessionConfigValueId
+  }),
+  object({
+    type: literal("boolean"),
+    value: boolean2()
+  }),
+  excludeKnownTags(object({
+    type: string2(),
+    value: unknown()
+  }), "type", ["boolean", "id"])
+]), object({
+  configId: zSessionConfigId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+})), "type", ["boolean", "id"]);
+var zNewSessionRequest = object({
+  cwd: zAbsolutePath,
+  additionalDirectories: defaultOnNull(limitIssues(array(zAbsolutePath)), () => []).optional(),
+  mcpServers: defaultOnNull(limitIssues(array(zMcpServer)), () => []).optional(),
+  systemPrompt: zSystemPrompt.nullish(),
+  configOptions: defaultOnNull(limitIssues(array(zInitialSessionConfigOption)), () => []).optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionArchiveFilter = union([
+  literal("exclude"),
+  literal("include"),
+  literal("only"),
+  string2()
+]);
+var zListSessionsRequest = object({
+  cwd: zAbsolutePath.nullish(),
+  cursor: zSessionListCursor.nullish(),
+  archived: zSessionArchiveFilter.nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zDeleteSessionRequest = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zForkSessionRequest = object({
+  sessionId: zSessionId,
+  cursorId: zCursorId.nullish(),
+  cwd: zAbsolutePath,
+  additionalDirectories: defaultOnNull(limitIssues(array(zAbsolutePath)), () => []).optional(),
+  mcpServers: defaultOnNull(limitIssues(array(zMcpServer)), () => []).optional(),
+  systemPrompt: zSystemPrompt.nullish(),
+  configOptions: defaultOnNull(limitIssues(array(zInitialSessionConfigOption)), () => []).optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zRewindSessionRequest = object({
+  sessionId: zSessionId,
+  cursorId: zCursorId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zArchiveSessionRequest = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zUnarchiveSessionRequest = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionStatusRequest = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSessionOptionsRequest = object({
+  cwd: zAbsolutePath,
+  additionalDirectories: defaultOnNull(limitIssues(array(zAbsolutePath)), () => []).optional(),
+  sessionId: zSessionId.nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSetSessionTitleRequest = object({
+  sessionId: zSessionId,
+  title: string2(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zReplayFromStart = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zReplayFrom = preserveCustomPayload(union([
+  zReplayFromStart.and(object({
+    type: literal("start")
+  })),
+  excludeKnownTags(object({
+    type: string2()
+  }), "type", ["start"])
+]), "type", ["start"]);
+var zResumeSessionRequest = object({
+  sessionId: zSessionId,
+  cwd: zAbsolutePath,
+  additionalDirectories: defaultOnNull(limitIssues(array(zAbsolutePath)), () => []).optional(),
+  mcpServers: defaultOnNull(limitIssues(array(zMcpServer)), () => []).optional(),
+  replayFrom: zReplayFrom.nullish(),
+  systemPrompt: zSystemPrompt.nullish(),
+  configOptions: defaultOnNull(limitIssues(array(zInitialSessionConfigOption)), () => []).optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCloseSessionRequest = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCancelToolCallRequest = object({
+  sessionId: zSessionId,
+  toolCallId: zToolCallId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zCancelTerminalRequest = object({
+  sessionId: zSessionId,
+  terminalId: zTerminalId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSetSessionConfigOptionRequest = preserveCustomPayload(intersection(union([
+  object({
+    type: literal("id"),
+    value: zSessionConfigValueId
+  }),
+  object({
+    type: literal("boolean"),
+    value: boolean2()
+  }),
+  excludeKnownTags(object({
+    type: string2(),
+    value: unknown()
+  }), "type", ["boolean", "id"])
+]), object({
+  sessionId: zSessionId,
+  configId: zSessionConfigId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+})), "type", ["boolean", "id"]);
+var zIdempotencyKey = string2().min(1).max(255);
+var zPromptRequest = object({
+  sessionId: zSessionId,
+  prompt: limitIssues(array(zContentBlock).min(1)),
+  idempotencyKey: zIdempotencyKey.nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zClientRequest = object({
+  id: zRequestId,
+  method: string2(),
+  params: union([
+    zInitializeRequest,
+    zLoginAuthRequest,
+    zListProvidersRequest,
+    zSetProviderRequest,
+    zDisableProviderRequest,
+    zLogoutAuthRequest,
+    zAuthStatusRequest,
+    zQuotaStatusRequest,
+    zNewSessionRequest,
+    zListSessionsRequest,
+    zDeleteSessionRequest,
+    zForkSessionRequest,
+    zRewindSessionRequest,
+    zArchiveSessionRequest,
+    zUnarchiveSessionRequest,
+    zSessionStatusRequest,
+    zSessionOptionsRequest,
+    zSetSessionTitleRequest,
+    zResumeSessionRequest,
+    zCloseSessionRequest,
+    zCancelToolCallRequest,
+    zCancelTerminalRequest,
+    zSetSessionConfigOptionRequest,
+    zPromptRequest,
+    zExtRequest
+  ]).nullish()
+});
+var zCancelledPermissionOutcome = object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zSelectedPermissionOutcome = object({
+  optionId: zPermissionOptionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zRequestPermissionOutcome = preserveCustomPayload(union([
+  zCancelledPermissionOutcome.and(object({
+    outcome: literal("cancelled")
+  })),
+  zSelectedPermissionOutcome.and(object({
+    outcome: literal("selected")
+  })),
+  excludeKnownTags(object({
+    outcome: string2()
+  }), "outcome", ["cancelled", "selected"])
+]), "outcome", ["cancelled", "selected"]);
+var zRequestPermissionResponse = object({
+  outcome: zRequestPermissionOutcome,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zElicitationContentValue = unknown();
+var zElicitationAcceptAction = object({
+  content: limitIssues(record(string2(), zElicitationContentValue)).nullish()
+});
+var zCreateElicitationResponse = preserveCustomPayload(intersection(union([
+  zElicitationAcceptAction.and(object({
+    action: literal("accept")
+  })),
+  object({
+    action: literal("decline")
+  }),
+  object({
+    action: literal("cancel")
+  }),
+  excludeKnownTags(object({
+    action: string2()
+  }), "action", ["accept", "cancel", "decline"])
+]), object({
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+})), "action", ["accept", "cancel", "decline"]);
+var zMcpError = looseObject({
+  code: int().min(-2147483648, {
+    error: "Invalid value: Expected int32 to be >= -2147483648"
+  }).max(2147483647, {
+    error: "Invalid value: Expected int32 to be <= 2147483647"
+  }),
+  message: string2(),
+  data: unknown().optional()
+});
+var zMessageMcpResponse = union([
+  object({
+    result: unknown(),
+    _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+  }),
+  object({
+    error: zMcpError,
+    _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+  })
+]);
+var zClientResponse = union([
+  object({
+    id: zRequestId,
+    result: union([
+      zRequestPermissionResponse,
+      zCreateElicitationResponse,
+      zMessageMcpResponse,
+      zExtResponse
+    ])
+  }),
+  object({
+    id: union([wideInt(), string2()]).nullable(),
+    error: zError
+  })
+]);
+var zCancelSessionNotification = object({
+  sessionId: zSessionId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zMessageMcpNotification = object({
+  serverId: zMcpServerAcpId,
+  requestId: zMcpRequestId,
+  method: string2(),
+  params: record(string2(), unknown()).nullish(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zClientNotification = object({
+  method: string2(),
+  params: union([
+    zCancelSessionNotification,
+    zMessageMcpNotification,
+    zExtNotification
+  ]).nullish()
+});
+var zCancelRequestNotification = object({
+  requestId: zRequestId,
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zInitializeProxyRequest = zInitializeRequest;
+var zProxySuccessorRequest = object({
+  method: string2(),
+  params: unknown().optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zProxyRequest = object({
+  id: zRequestId,
+  method: string2(),
+  params: union([zInitializeProxyRequest, zProxySuccessorRequest]).nullish()
+});
+var zInitializeProxyResponse = zInitializeResponse;
+var zProxySuccessorResponse = unknown();
+var zProxyResponse = union([
+  object({
+    id: zRequestId,
+    result: union([zInitializeProxyResponse, zProxySuccessorResponse])
+  }),
+  object({
+    id: union([wideInt(), string2()]).nullable(),
+    error: zError
+  })
+]);
+var zProxySuccessorNotification = object({
+  method: string2(),
+  params: unknown().optional(),
+  _meta: defaultOnError(record(string2(), unknown()).nullish(), () => void 0)
+});
+var zProxyNotification = object({
+  method: string2(),
+  params: zProxySuccessorNotification.nullish()
+});
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/v2/unstable/schema/guards.gen.js
+function tagOf(value, key) {
+  return typeof value === "object" && value !== null ? value[key] : void 0;
+}
+var zGuardRequestPermissionSubjectToolCall = zToolCallPermissionSubject.and(object({ type: literal("tool_call") }));
+var zGuardRequestPermissionSubjectCommand = zCommandPermissionSubject.and(object({
+  toolCallId: zToolCallId.nullish(),
+  terminalId: zTerminalId.nullish()
+})).and(object({ type: literal("command") }));
+var zGuardToolCallContentContent = zContent.and(object({ type: literal("content") }));
+var zGuardToolCallContentDiff = zDiff.and(object({ patch: zDiffPatch.nullish() })).and(object({ type: literal("diff") }));
+var zGuardToolCallContentTerminal = zTerminal.and(object({ type: literal("terminal") }));
+var zGuardToolCallContentSession = zSessionReference.and(object({ type: literal("session") }));
+var zGuardContentBlockText = zTextContent.and(object({ annotations: zAnnotations.nullish() })).and(object({ type: literal("text") }));
+var zGuardContentBlockImage = zImageContent.and(object({ annotations: zAnnotations.nullish() })).and(object({ type: literal("image") }));
+var zGuardContentBlockAudio = zAudioContent.and(object({ annotations: zAnnotations.nullish() })).and(object({ type: literal("audio") }));
+var zGuardContentBlockResourceLink = zResourceLink.and(object({
+  mimeType: zMediaType.nullish(),
+  annotations: zAnnotations.nullish()
+})).and(object({ type: literal("resource_link") }));
+var zGuardContentBlockResource = zEmbeddedResource.and(object({ annotations: zAnnotations.nullish() })).and(object({ type: literal("resource") }));
+var zGuardContentBlockSkill = zSkillReference.and(object({ type: literal("skill") }));
+var zGuardDiffChangeAdd = zDiffPathChange.and(object({ operation: literal("add") }));
+var zGuardDiffChangeDelete = zDiffPathChange.and(object({ operation: literal("delete") }));
+var zGuardDiffChangeModify = zDiffPathChange.and(object({ operation: literal("modify") }));
+var zGuardDiffChangeMove = zDiffPathPairChange.and(object({ operation: literal("move") }));
+var zGuardDiffChangeCopy = zDiffPathPairChange.and(object({ operation: literal("copy") }));
+var zGuardCreateElicitationRequestForm = zElicitationFormMode.and(object({ mode: literal("form") })).and(object({ message: string2() }));
+var zGuardCreateElicitationRequestUrl = zElicitationUrlMode.and(object({ mode: literal("url") })).and(object({ message: string2() }));
+var zGuardCreateElicitationRequestCustom = exactlyOneByRequiredKeys([zElicitationSessionScope, zElicitationRequestScope], [["sessionId"], ["requestId"]]).and(object({ message: string2() }));
+var zGuardElicitationPropertySchemaString = zStringPropertySchema.and(object({ type: literal("string") }));
+var zGuardElicitationPropertySchemaNumber = zNumberPropertySchema.and(object({ type: literal("number") }));
+var zGuardElicitationPropertySchemaInteger = zIntegerPropertySchema.and(object({ type: literal("integer") }));
+var zGuardElicitationPropertySchemaBoolean = zBooleanPropertySchema.and(object({ type: literal("boolean") }));
+var zGuardElicitationPropertySchemaArray = zMultiSelectPropertySchema.and(object({ type: literal("array") }));
+var zGuardMultiSelectItemsString = zStringMultiSelectItems.and(object({ type: literal("string") }));
+var zGuardAuthMethodTerminal = zAuthMethodTerminal.and(object({ type: literal("terminal") }));
+var zGuardAuthMethodAgent = zAuthMethodAgent.and(object({ type: literal("agent") }));
+var zGuardAuthMethodCustom = object({
+  methodId: zAuthMethodId,
+  name: string2()
+});
+var zGuardSessionConfigOptionSelect = zSessionConfigSelect.and(object({ type: literal("select") })).and(object({ configId: zSessionConfigId, name: string2() }));
+var zGuardSessionConfigOptionBoolean = zSessionConfigBoolean.and(object({ type: literal("boolean") })).and(object({ configId: zSessionConfigId, name: string2() }));
+var zGuardSessionConfigOptionCustom = object({
+  configId: zSessionConfigId,
+  name: string2()
+});
+var zGuardAvailableCommandCommand = zCommand.and(object({ input: zAvailableCommandInput.nullish() })).and(object({ type: literal("command") }));
+var zGuardAvailableCommandSkill = zSkill.and(object({ path: zAbsolutePath.nullish() })).and(object({ type: literal("skill") }));
+var zGuardAvailableCommandCustom = object({
+  name: string2(),
+  description: string2()
+});
+var zGuardAvailableCommandInputText = zTextCommandInput.and(object({ type: literal("text") }));
+var zGuardStateUpdateRunning = zRunningStateUpdate.and(object({ state: literal("running") }));
+var zGuardStateUpdateIdle = zIdleStateUpdate.and(object({ state: literal("idle") }));
+var zGuardStateUpdateRequiresAction = zRequiresActionStateUpdate.and(object({ state: literal("requires_action") }));
+var zGuardStateUpdateUnknown = zUnknownStateUpdate.and(object({ state: literal("unknown") }));
+var zGuardBackgroundWorkTerminal = zBackgroundTerminal.and(object({ type: literal("terminal") }));
+var zGuardBackgroundWorkToolCall = zBackgroundToolCall.and(object({ type: literal("tool_call") }));
+var zGuardBackgroundWorkSubagent = zBackgroundSubagent.and(object({ type: literal("subagent") }));
+var zGuardIdleStateUpdateEndTurn = object({
+  stopReason: literal("end_turn")
+});
+var zGuardIdleStateUpdateMaxTokens = object({
+  stopReason: literal("max_tokens")
+});
+var zGuardIdleStateUpdateMaxTurnRequests = object({
+  stopReason: literal("max_turn_requests")
+});
+var zGuardIdleStateUpdateRefusal = object({
+  stopReason: literal("refusal")
+});
+var zGuardIdleStateUpdateCancelled = object({
+  stopReason: literal("cancelled")
+});
+var zGuardIdleStateUpdateError = zErrorStopReason.and(object({ error: zError.nullish() })).and(object({ stopReason: literal("error") }));
+var zGuardIdleStateUpdateNone = object({ stopReason: _null3().optional() });
+var zGuardSessionUpdateUserMessageChunk = zContentChunk.and(object({ sessionUpdate: literal("user_message_chunk") }));
+var zGuardSessionUpdateUserMessage = zUserMessage.and(object({ sessionUpdate: literal("user_message") }));
+var zGuardSessionUpdateAgentMessageChunk = zContentChunk.and(object({ sessionUpdate: literal("agent_message_chunk") }));
+var zGuardSessionUpdateAgentMessage = zAgentMessage.and(object({ sessionUpdate: literal("agent_message") }));
+var zGuardSessionUpdateAgentThoughtChunk = zContentChunk.and(object({ sessionUpdate: literal("agent_thought_chunk") }));
+var zGuardSessionUpdateAgentThought = zAgentThought.and(object({ sessionUpdate: literal("agent_thought") }));
+var zGuardSessionUpdateStateUpdate = zStateUpdate.and(object({ sessionUpdate: literal("state_update") }));
+var zGuardSessionUpdateToolCallContentChunk = zToolCallContentChunk.and(object({ sessionUpdate: literal("tool_call_content_chunk") }));
+var zGuardSessionUpdateToolCallUpdate = zToolCallUpdate.and(object({
+  kind: zToolKind.nullish(),
+  status: zToolCallStatus.nullish(),
+  capabilities: zToolCallCapabilities.nullish()
+})).and(object({ sessionUpdate: literal("tool_call_update") }));
+var zGuardSessionUpdateTerminalUpdate = zTerminalUpdate.and(object({
+  cwd: zAbsolutePath.nullish(),
+  output: zTerminalOutput.nullish(),
+  exitStatus: zTerminalExitStatus.nullish(),
+  size: zTerminalSize.nullish(),
+  capabilities: zTerminalCapabilities.nullish()
+})).and(object({ sessionUpdate: literal("terminal_update") }));
+var zGuardSessionUpdateTerminalOutputChunk = zTerminalOutputChunk.and(object({ sessionUpdate: literal("terminal_output_chunk") }));
+var zGuardSessionUpdatePlanUpdate = zPlanUpdate.and(object({ sessionUpdate: literal("plan_update") }));
+var zGuardSessionUpdatePlanRemoved = zPlanRemoved.and(object({ sessionUpdate: literal("plan_removed") }));
+var zGuardSessionUpdateAvailableCommandsUpdate = zAvailableCommandsUpdate.and(object({ sessionUpdate: literal("available_commands_update") }));
+var zGuardSessionUpdateConfigOptionUpdate = zConfigOptionUpdate.and(object({ sessionUpdate: literal("config_option_update") }));
+var zGuardSessionUpdateSessionInfoUpdate = zSessionInfoUpdate.and(object({ sessionUpdate: literal("session_info_update") }));
+var zGuardSessionUpdateUsageUpdate = zUsageUpdate.and(object({
+  cost: zCost.nullish(),
+  cumulativeUsage: zCumulativeUsage.nullish()
+})).and(object({ sessionUpdate: literal("usage_update") }));
+var zGuardSessionUpdateNotice = zNotice.and(object({ sessionUpdate: literal("notice") }));
+var zGuardSessionUpdateCompactionUpdate = zCompactionUpdate.and(object({ status: zCompactionStatus.nullish() })).and(object({ sessionUpdate: literal("compaction_update") }));
+var zGuardSessionUpdateCompactionSummaryChunk = zCompactionSummaryChunk.and(object({ sessionUpdate: literal("compaction_summary_chunk") }));
+var zGuardSessionUpdateReplayComplete = zReplayComplete.and(object({ sessionUpdate: literal("replay_complete") }));
+var zGuardSessionUpdatePromptSuggestionsUpdate = zPromptSuggestionsUpdate.and(object({ sessionUpdate: literal("prompt_suggestions_update") }));
+var zGuardSessionUpdateCursorUpdate = zCursorUpdate.and(object({ capabilities: zCursorCapabilities.nullish() })).and(object({ sessionUpdate: literal("cursor_update") }));
+var zGuardSessionUpdateSessionRewound = zSessionRewound.and(object({ sessionUpdate: literal("session_rewound") }));
+var zGuardSessionUpdateTokenUsage = zTokenUsage.and(object({ sessionUpdate: literal("token_usage") }));
+var zGuardSessionUpdateSubagentUpdate = zSubagentUpdate.and(object({
+  capabilities: zSubagentSessionCapabilities.nullish(),
+  state: zStateUpdate.nullish()
+})).and(object({ sessionUpdate: literal("subagent_update") }));
+var zGuardSessionUpdateSessionMessage = zSessionMessage.and(object({
+  senderSessionId: zSessionId.nullish(),
+  recipientSessionId: zSessionId.nullish(),
+  senderMessageId: zMessageId.nullish(),
+  recipientMessageId: zMessageId.nullish()
+})).and(object({ sessionUpdate: literal("session_message") }));
+var zGuardSessionUpdateSessionMessageChunk = zSessionMessageChunk.and(object({ sessionUpdate: literal("session_message_chunk") }));
+var zGuardPlanUpdateContentItems = zPlanItems.and(object({ type: literal("items") }));
+var zGuardPlanUpdateContentMarkdown = zPlanMarkdown.and(object({ path: zAbsolutePath.nullish() })).and(object({ type: literal("markdown") }));
+var zGuardPlanUpdateContentCustom = object({ planId: zPlanId });
+var zGuardCursorAnchorUserMessage = zCursorMessageAnchor.and(object({ type: literal("user_message") }));
+var zGuardCursorAnchorAgentMessage = zCursorMessageAnchor.and(object({ type: literal("agent_message") }));
+var zGuardCursorAnchorAgentThought = zCursorMessageAnchor.and(object({ type: literal("agent_thought") }));
+var zGuardCursorAnchorSessionMessage = zCursorMessageAnchor.and(object({ type: literal("session_message") }));
+var zGuardCursorAnchorToolCall = zCursorToolCallAnchor.and(object({ type: literal("tool_call") }));
+var zGuardCursorAnchorCompaction = zCursorCompactionAnchor.and(object({ type: literal("compaction") }));
+var zGuardMcpServerHttp = zMcpServerHttp.and(object({ type: literal("http") }));
+var zGuardMcpServerAcp = zMcpServerAcp.and(object({ type: literal("acp") }));
+var zGuardMcpServerStdio = zMcpServerStdio.and(object({ type: literal("stdio") }));
+var zGuardInitialSessionConfigOptionId = object({ type: literal("id") }).and(object({ value: zSessionConfigValueId })).and(object({ configId: zSessionConfigId }));
+var zGuardInitialSessionConfigOptionBoolean = object({ type: literal("boolean") }).and(object({ value: boolean2() })).and(object({ configId: zSessionConfigId }));
+var zGuardInitialSessionConfigOptionCustom = object({ value: unknown() }).and(object({ configId: zSessionConfigId }));
+var zGuardReplayFromStart = zReplayFromStart.and(object({ type: literal("start") }));
+var zGuardSetSessionConfigOptionRequestId = object({ type: literal("id") }).and(object({ value: zSessionConfigValueId })).and(object({
+  sessionId: zSessionId,
+  configId: zSessionConfigId
+}));
+var zGuardSetSessionConfigOptionRequestBoolean = object({ type: literal("boolean") }).and(object({ value: boolean2() })).and(object({
+  sessionId: zSessionId,
+  configId: zSessionConfigId
+}));
+var zGuardSetSessionConfigOptionRequestCustom = object({ value: unknown() }).and(object({
+  sessionId: zSessionId,
+  configId: zSessionConfigId
+}));
+var zGuardRequestPermissionOutcomeCancelled = zCancelledPermissionOutcome.and(object({ outcome: literal("cancelled") }));
+var zGuardRequestPermissionOutcomeSelected = zSelectedPermissionOutcome.and(object({ outcome: literal("selected") }));
+var zGuardCreateElicitationResponseAccept = zElicitationAcceptAction.and(object({ action: literal("accept") }));
+var zGuardCreateElicitationResponseDecline = object({
+  action: literal("decline")
+});
+var zGuardCreateElicitationResponseCancel = object({
+  action: literal("cancel")
+});
+var RequestPermissionSubject = {
+  /** Narrow to the `tool_call` variant, validating its payload. */
+  isToolCall(value) {
+    return tagOf(value, "type") === "tool_call" && zGuardRequestPermissionSubjectToolCall.safeParse(value).success;
+  },
+  /** Narrow to the `command` variant, validating its payload. */
+  isCommand(value) {
+    return tagOf(value, "type") === "command" && zGuardRequestPermissionSubjectCommand.safeParse(value).success;
+  },
+  /**
+   * Checks for a custom or future variant with an unrecognized `type`
+   * value.
+   *
+   * TypeScript can still include known variants after this check. Read
+   * extra fields with `(value as Record<string, unknown>).someKey` and
+   * check the field's type before using it.
+   */
+  isCustom(value) {
+    const tag = tagOf(value, "type");
+    return typeof tag === "string" && !["command", "tool_call"].includes(tag);
+  }
+};
+var ContentBlock = {
+  /** Narrow to the `text` variant, validating its payload. */
+  isText(value) {
+    return tagOf(value, "type") === "text" && zGuardContentBlockText.safeParse(value).success;
+  },
+  /** Narrow to the `image` variant, validating its payload. */
+  isImage(value) {
+    return tagOf(value, "type") === "image" && zGuardContentBlockImage.safeParse(value).success;
+  },
+  /** Narrow to the `audio` variant, validating its payload. */
+  isAudio(value) {
+    return tagOf(value, "type") === "audio" && zGuardContentBlockAudio.safeParse(value).success;
+  },
+  /** Narrow to the `resource_link` variant, validating its payload. */
+  isResourceLink(value) {
+    return tagOf(value, "type") === "resource_link" && zGuardContentBlockResourceLink.safeParse(value).success;
+  },
+  /** Narrow to the `resource` variant, validating its payload. */
+  isResource(value) {
+    return tagOf(value, "type") === "resource" && zGuardContentBlockResource.safeParse(value).success;
+  },
+  /** Narrow to the `skill` variant, validating its payload. */
+  isSkill(value) {
+    return tagOf(value, "type") === "skill" && zGuardContentBlockSkill.safeParse(value).success;
+  },
+  /**
+   * Checks for a custom or future variant with an unrecognized `type`
+   * value.
+   *
+   * TypeScript can still include known variants after this check. Read
+   * extra fields with `(value as Record<string, unknown>).someKey` and
+   * check the field's type before using it.
+   */
+  isCustom(value) {
+    const tag = tagOf(value, "type");
+    return typeof tag === "string" && ![
+      "audio",
+      "image",
+      "resource",
+      "resource_link",
+      "skill",
+      "text"
+    ].includes(tag);
+  }
+};
+var StateUpdate = {
+  /** Narrow to the `running` variant, validating its payload. */
+  isRunning(value) {
+    return tagOf(value, "state") === "running" && zGuardStateUpdateRunning.safeParse(value).success;
+  },
+  /** Narrow to the `idle` variant, validating its payload. */
+  isIdle(value) {
+    return tagOf(value, "state") === "idle" && zGuardStateUpdateIdle.safeParse(value).success;
+  },
+  /** Narrow to the `requires_action` variant, validating its payload. */
+  isRequiresAction(value) {
+    return tagOf(value, "state") === "requires_action" && zGuardStateUpdateRequiresAction.safeParse(value).success;
+  },
+  /** Narrow to the `unknown` variant, validating its payload. */
+  isUnknown(value) {
+    return tagOf(value, "state") === "unknown" && zGuardStateUpdateUnknown.safeParse(value).success;
+  },
+  /**
+   * Checks for a custom or future variant with an unrecognized `state`
+   * value.
+   *
+   * TypeScript can still include known variants after this check. Read
+   * extra fields with `(value as Record<string, unknown>).someKey` and
+   * check the field's type before using it.
+   */
+  isCustom(value) {
+    const tag = tagOf(value, "state");
+    return typeof tag === "string" && !["idle", "requires_action", "running", "unknown"].includes(tag);
+  }
+};
+var BackgroundWork = {
+  /** Narrow to the `terminal` variant, validating its payload. */
+  isTerminal(value) {
+    return tagOf(value, "type") === "terminal" && zGuardBackgroundWorkTerminal.safeParse(value).success;
+  },
+  /** Narrow to the `tool_call` variant, validating its payload. */
+  isToolCall(value) {
+    return tagOf(value, "type") === "tool_call" && zGuardBackgroundWorkToolCall.safeParse(value).success;
+  },
+  /** Narrow to the `subagent` variant, validating its payload. */
+  isSubagent(value) {
+    return tagOf(value, "type") === "subagent" && zGuardBackgroundWorkSubagent.safeParse(value).success;
+  },
+  /**
+   * Checks for a custom or future variant with an unrecognized `type`
+   * value.
+   *
+   * TypeScript can still include known variants after this check. Read
+   * extra fields with `(value as Record<string, unknown>).someKey` and
+   * check the field's type before using it.
+   */
+  isCustom(value) {
+    const tag = tagOf(value, "type");
+    return typeof tag === "string" && !["subagent", "terminal", "tool_call"].includes(tag);
+  }
+};
+var SessionUpdate = {
+  /** Narrow to the `user_message_chunk` variant, validating its payload. */
+  isUserMessageChunk(value) {
+    return tagOf(value, "sessionUpdate") === "user_message_chunk" && zGuardSessionUpdateUserMessageChunk.safeParse(value).success;
+  },
+  /** Narrow to the `user_message` variant, validating its payload. */
+  isUserMessage(value) {
+    return tagOf(value, "sessionUpdate") === "user_message" && zGuardSessionUpdateUserMessage.safeParse(value).success;
+  },
+  /** Narrow to the `agent_message_chunk` variant, validating its payload. */
+  isAgentMessageChunk(value) {
+    return tagOf(value, "sessionUpdate") === "agent_message_chunk" && zGuardSessionUpdateAgentMessageChunk.safeParse(value).success;
+  },
+  /** Narrow to the `agent_message` variant, validating its payload. */
+  isAgentMessage(value) {
+    return tagOf(value, "sessionUpdate") === "agent_message" && zGuardSessionUpdateAgentMessage.safeParse(value).success;
+  },
+  /** Narrow to the `agent_thought_chunk` variant, validating its payload. */
+  isAgentThoughtChunk(value) {
+    return tagOf(value, "sessionUpdate") === "agent_thought_chunk" && zGuardSessionUpdateAgentThoughtChunk.safeParse(value).success;
+  },
+  /** Narrow to the `agent_thought` variant, validating its payload. */
+  isAgentThought(value) {
+    return tagOf(value, "sessionUpdate") === "agent_thought" && zGuardSessionUpdateAgentThought.safeParse(value).success;
+  },
+  /** Narrow to the `state_update` variant, validating its payload. */
+  isStateUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "state_update" && zGuardSessionUpdateStateUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `tool_call_content_chunk` variant, validating its payload. */
+  isToolCallContentChunk(value) {
+    return tagOf(value, "sessionUpdate") === "tool_call_content_chunk" && zGuardSessionUpdateToolCallContentChunk.safeParse(value).success;
+  },
+  /** Narrow to the `tool_call_update` variant, validating its payload. */
+  isToolCallUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "tool_call_update" && zGuardSessionUpdateToolCallUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `terminal_update` variant, validating its payload. */
+  isTerminalUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "terminal_update" && zGuardSessionUpdateTerminalUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `terminal_output_chunk` variant, validating its payload. */
+  isTerminalOutputChunk(value) {
+    return tagOf(value, "sessionUpdate") === "terminal_output_chunk" && zGuardSessionUpdateTerminalOutputChunk.safeParse(value).success;
+  },
+  /** Narrow to the `plan_update` variant, validating its payload. */
+  isPlanUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "plan_update" && zGuardSessionUpdatePlanUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `plan_removed` variant, validating its payload. */
+  isPlanRemoved(value) {
+    return tagOf(value, "sessionUpdate") === "plan_removed" && zGuardSessionUpdatePlanRemoved.safeParse(value).success;
+  },
+  /** Narrow to the `available_commands_update` variant, validating its payload. */
+  isAvailableCommandsUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "available_commands_update" && zGuardSessionUpdateAvailableCommandsUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `config_option_update` variant, validating its payload. */
+  isConfigOptionUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "config_option_update" && zGuardSessionUpdateConfigOptionUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `session_info_update` variant, validating its payload. */
+  isSessionInfoUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "session_info_update" && zGuardSessionUpdateSessionInfoUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `usage_update` variant, validating its payload. */
+  isUsageUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "usage_update" && zGuardSessionUpdateUsageUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `notice` variant, validating its payload. */
+  isNotice(value) {
+    return tagOf(value, "sessionUpdate") === "notice" && zGuardSessionUpdateNotice.safeParse(value).success;
+  },
+  /** Narrow to the `compaction_update` variant, validating its payload. */
+  isCompactionUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "compaction_update" && zGuardSessionUpdateCompactionUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `compaction_summary_chunk` variant, validating its payload. */
+  isCompactionSummaryChunk(value) {
+    return tagOf(value, "sessionUpdate") === "compaction_summary_chunk" && zGuardSessionUpdateCompactionSummaryChunk.safeParse(value).success;
+  },
+  /** Narrow to the `replay_complete` variant, validating its payload. */
+  isReplayComplete(value) {
+    return tagOf(value, "sessionUpdate") === "replay_complete" && zGuardSessionUpdateReplayComplete.safeParse(value).success;
+  },
+  /** Narrow to the `prompt_suggestions_update` variant, validating its payload. */
+  isPromptSuggestionsUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "prompt_suggestions_update" && zGuardSessionUpdatePromptSuggestionsUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `cursor_update` variant, validating its payload. */
+  isCursorUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "cursor_update" && zGuardSessionUpdateCursorUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `session_rewound` variant, validating its payload. */
+  isSessionRewound(value) {
+    return tagOf(value, "sessionUpdate") === "session_rewound" && zGuardSessionUpdateSessionRewound.safeParse(value).success;
+  },
+  /** Narrow to the `token_usage` variant, validating its payload. */
+  isTokenUsage(value) {
+    return tagOf(value, "sessionUpdate") === "token_usage" && zGuardSessionUpdateTokenUsage.safeParse(value).success;
+  },
+  /** Narrow to the `subagent_update` variant, validating its payload. */
+  isSubagentUpdate(value) {
+    return tagOf(value, "sessionUpdate") === "subagent_update" && zGuardSessionUpdateSubagentUpdate.safeParse(value).success;
+  },
+  /** Narrow to the `session_message` variant, validating its payload. */
+  isSessionMessage(value) {
+    return tagOf(value, "sessionUpdate") === "session_message" && zGuardSessionUpdateSessionMessage.safeParse(value).success;
+  },
+  /** Narrow to the `session_message_chunk` variant, validating its payload. */
+  isSessionMessageChunk(value) {
+    return tagOf(value, "sessionUpdate") === "session_message_chunk" && zGuardSessionUpdateSessionMessageChunk.safeParse(value).success;
+  },
+  /**
+   * Checks for a custom or future variant with an unrecognized `sessionUpdate`
+   * value.
+   *
+   * TypeScript can still include known variants after this check. Read
+   * extra fields with `(value as Record<string, unknown>).someKey` and
+   * check the field's type before using it.
+   */
+  isCustom(value) {
+    const tag = tagOf(value, "sessionUpdate");
+    return typeof tag === "string" && ![
+      "agent_message",
+      "agent_message_chunk",
+      "agent_thought",
+      "agent_thought_chunk",
+      "available_commands_update",
+      "compaction_summary_chunk",
+      "compaction_update",
+      "config_option_update",
+      "cursor_update",
+      "notice",
+      "plan_removed",
+      "plan_update",
+      "prompt_suggestions_update",
+      "replay_complete",
+      "session_info_update",
+      "session_message",
+      "session_message_chunk",
+      "session_rewound",
+      "state_update",
+      "subagent_update",
+      "terminal_output_chunk",
+      "terminal_update",
+      "token_usage",
+      "tool_call_content_chunk",
+      "tool_call_update",
+      "usage_update",
+      "user_message",
+      "user_message_chunk"
+    ].includes(tag);
+  }
+};
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/core/app-handlers.js
+function parseParams(parser, params) {
+  if (!parser) {
+    return params;
+  }
+  if (typeof parser === "function") {
+    return parser(params);
+  }
+  return parser.parse(params);
+}
+function sharedParamsParser(parser) {
+  const results = /* @__PURE__ */ new WeakMap();
+  return {
+    /** Parses the params and shares the result with `parse`. */
+    parseAndShare(params) {
+      const result = parser.parse(params);
+      results.set(params, result);
+      return result;
+    },
+    /**
+     * Returns the result shared for the params, or parses them when there is
+     * none.
+     */
+    parse(params) {
+      return results.get(params) ?? parser.parse(params);
+    }
+  };
+}
+function registerAppRequest(builder, spec, context, handler, serializeResponse, lifecycle) {
+  const handle = async (params, responder, cx, method) => {
+    try {
+      const response = await handler(context(params, cx, responder.signal, responder.id, method));
+      const sentResponse = serializeResponse ? serializeResponse(response) : response;
+      lifecycle?.beforeResponse(params, sentResponse, cx);
+      await responder.respond(sentResponse);
+    } catch (error63) {
+      lifecycle?.onError(cx, error63);
+      throw error63;
+    }
+  };
+  if (spec.method === "*") {
+    builder.withFallbackHandler({
+      handleMessage: async (message, cx) => {
+        if (message.kind !== "request")
+          return Handled.no(message);
+        await handle(message.params, message.responder, cx, message.method);
+        return Handled.yes();
+      }
+    });
+  } else {
+    builder.onReceiveRequest(spec.method, (params) => parseParams(spec.params, params), (params, responder, cx) => handle(params, responder, cx, spec.method));
+  }
+}
+function registerAppNotification(builder, spec, context, handler) {
+  if (spec.method === "*") {
+    builder.withFallbackHandler({
+      handleMessage: async (message, cx) => {
+        if (message.kind !== "notification")
+          return Handled.no(message);
+        await handler(context(message.params, cx, cx.signal, message.method));
+        return Handled.yes();
+      }
+    });
+  } else {
+    builder.onReceiveNotification(spec.method, (params) => parseParams(spec.params, params), (params, cx) => handler(context(params, cx, cx.signal, spec.method)));
+  }
+}
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/core/connection-access.js
+var connectionContextOf = /* @__PURE__ */ Symbol("connectionContextOf");
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/v2/bindings.js
+function emptyObjectResponse(response) {
+  return response ?? {};
+}
+var knownProtocolMethods = /* @__PURE__ */ new Set([
+  ...Object.values(AGENT_METHODS),
+  ...Object.values(CLIENT_METHODS),
+  ...Object.values(PROTOCOL_METHODS)
+]);
+function assertV2MethodDirection(method, builtIns, kind, allowProtocolNotification = false) {
+  if (Object.hasOwn(builtIns, method) || allowProtocolNotification && method === PROTOCOL_METHODS.cancel_request) {
+    return;
+  }
+  if (knownProtocolMethods.has(method)) {
+    throw new TypeError(`ACP v2 ${kind} method '${method}' is not valid in this direction`);
+  }
+}
+function assertValidRequestIdParam(params) {
+  const id2 = isPlainObject2(params) ? params["requestId"] : void 0;
+  if (id2 !== void 0 && !isV2RequestId(id2)) {
+    throw RequestError.invalidParams(void 0, INVALID_V2_REQUEST_ID);
+  }
+}
+function assertUnrecognizedV2Method(method, kind) {
+  if (knownProtocolMethods.has(method)) {
+    throw new TypeError(`Cannot replace the built-in ACP v2 ${kind} parser for '${method}'`);
+  }
+}
+var UNKNOWN_IMPLEMENTATION = {
+  name: "unknown",
+  version: "unknown"
+};
+function readInitializeProtocolVersion(params) {
+  return received(zProtocolVersion).parse(isPlainObject2(params) ? params["protocolVersion"] : void 0);
+}
+function parseV2InitializeRequest(params) {
+  const protocolVersion = readInitializeProtocolVersion(params);
+  if (protocolVersion < PROTOCOL_VERSION) {
+    throw RequestError.unsupportedProtocolVersion(protocolVersion, [
+      PROTOCOL_VERSION
+    ]);
+  }
+  const lenient = protocolVersion > PROTOCOL_VERSION && isPlainObject2(params);
+  const request = received(zInitializeRequest).parse(lenient && !zImplementation.safeParse(params["info"]).success ? { ...params, info: UNKNOWN_IMPLEMENTATION } : params);
+  return structuredClone({
+    ...request,
+    protocolVersion: PROTOCOL_VERSION
+  });
+}
+function isPlainObject2(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function normalizeOutgoingV2InitializeRequest(params) {
+  const request = typeof params === "object" && params !== null && !Array.isArray(params) ? params : {};
+  const outgoing = {
+    ...request,
+    protocolVersion: PROTOCOL_VERSION
+  };
+  const parsed = parseV2InitializeRequest(outgoing);
+  return {
+    wire: structuredClone(outgoing),
+    parsed
+  };
+}
+function mapV2InitializeResponse(response) {
+  const parsed = received(zInitializeResponse).parse(response);
+  if (parsed.protocolVersion !== PROTOCOL_VERSION) {
+    throw RequestError.invalidRequest({
+      expectedProtocolVersion: PROTOCOL_VERSION,
+      receivedProtocolVersion: parsed.protocolVersion
+    }, `The v2 API only supports protocol version ${PROTOCOL_VERSION}`);
+  }
+  return structuredClone(parsed);
+}
+function serializeV2InitializeResponse(response) {
+  mapV2InitializeResponse(response);
+  return structuredClone(response);
+}
+function cloneInitialization(initialization) {
+  return structuredClone(initialization);
+}
+function deferred() {
+  let resolve3;
+  let reject;
+  const promise2 = new Promise((resolvePromise, rejectPromise) => {
+    resolve3 = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise: promise2, resolve: resolve3, reject };
+}
+var InitializationState = class {
+  phase = "uninitialized";
+  request;
+  snapshot;
+  otherRequestSeen = false;
+  attempt = deferred();
+  barrier = deferred();
+  constructor() {
+    void this.barrier.promise.catch(() => {
+    });
+    this.attempt.resolve();
+  }
+  get status() {
+    return this.phase;
+  }
+  get initialized() {
+    return this.barrier.promise.then(() => this.attempt.promise).then(() => cloneInitialization(this.snapshot));
+  }
+  /**
+   * Returns why `initialize` cannot start now, or `undefined` if it can.
+   */
+  beginError() {
+    if (this.phase === "initializing") {
+      return RequestError.invalidRequest("ACP v2 initialize is already in progress");
+    }
+    if (this.phase === "failed") {
+      return RequestError.invalidRequest("ACP v2 connection initialization failed");
+    }
+    if (this.phase === "initialized" && this.otherRequestSeen) {
+      return RequestError.invalidRequest("ACP v2 initialize must not be repeated after other requests");
+    }
+    return void 0;
+  }
+  begin(request) {
+    const error63 = this.beginError();
+    if (error63) {
+      throw error63;
+    }
+    const requestSnapshot = structuredClone(request);
+    this.request = requestSnapshot;
+    this.phase = "initializing";
+    this.attempt = deferred();
+  }
+  complete(response) {
+    if (this.phase !== "initializing" || !this.request) {
+      throw RequestError.invalidRequest("ACP v2 initialization is not in progress");
+    }
+    const initialization = {
+      request: structuredClone(this.request),
+      response: structuredClone(response)
+    };
+    this.snapshot = initialization;
+    this.request = void 0;
+    this.phase = "initialized";
+    this.barrier.resolve(initialization);
+    this.attempt.resolve();
+  }
+  /**
+   * Whether an `initialize` exchange has completed, including while a repeat
+   * is in progress.
+   */
+  get hasInitialized() {
+    return this.snapshot !== void 0 && this.phase !== "failed";
+  }
+  /**
+   * Fails the initialize attempt in progress. A failed repeat keeps the
+   * previous initialization; a failed first attempt leaves the connection
+   * uninitialized so `initialize` can be sent again.
+   */
+  failAttempt() {
+    if (this.phase !== "initializing") {
+      return;
+    }
+    this.phase = this.snapshot ? "initialized" : "uninitialized";
+    this.request = void 0;
+    this.attempt.resolve();
+  }
+  /**
+   * Fails initialization for good, such as when the connection closes before
+   * it was initialized. A failed repeat keeps the previous initialization.
+   */
+  fail(error63) {
+    if (this.phase === "initializing" && this.snapshot) {
+      this.failAttempt();
+      return;
+    }
+    if (this.phase === "uninitialized" || this.phase === "initializing") {
+      this.phase = "failed";
+      this.request = void 0;
+      this.barrier.reject(error63 ?? RequestError.invalidRequest("ACP v2 connection initialization failed"));
+      this.attempt.resolve();
+    }
+  }
+  /**
+   * Records a request other than `initialize`, after which `initialize` may
+   * no longer be repeated.
+   */
+  noteRequest() {
+    if (this.phase === "initializing" || this.phase === "initialized") {
+      this.otherRequestSeen = true;
+    }
+  }
+  waitUntilInitialized(method) {
+    if (this.phase === "initialized") {
+      return Promise.resolve();
+    }
+    if (this.phase === "initializing") {
+      return this.attempt.promise.then(() => this.waitUntilInitialized(method));
+    }
+    if (this.phase === "failed") {
+      return this.barrier.promise.then(() => {
+      });
+    }
+    return Promise.reject(initializationUnavailable(method));
+  }
+};
+var initializationStates = /* @__PURE__ */ new WeakMap();
+function initializationState(cx) {
+  let state = initializationStates.get(cx);
+  if (!state) {
+    state = new InitializationState();
+    initializationStates.set(cx, state);
+    if (cx.signal.aborted) {
+      state.fail(cx.signal.reason);
+    } else {
+      cx.signal.addEventListener("abort", () => state?.fail(cx.signal.reason), {
+        once: true
+      });
+    }
+  }
+  return state;
+}
+function initializationUnavailable(method) {
+  return RequestError.invalidRequest(`ACP v2 connection must be initialized before '${method}'`);
+}
+async function blockUninitializedIncoming(message) {
+  return rejectIncoming(message, initializationUnavailable(message.method));
+}
+async function rejectIncoming(message, error63) {
+  if (message.kind === "request") {
+    await message.responder.respondWithError(error63);
+  }
+  return Handled.yes();
+}
+async function rejectInvalidRequestId(message) {
+  if (message.kind !== "request" || isV2RequestId(message.raw.id)) {
+    return void 0;
+  }
+  await respondWithNullId(message.responder, RequestError.invalidRequest(void 0, INVALID_V2_REQUEST_ID));
+  return Handled.yes();
+}
+async function waitUntilInitializedIncoming(message, state) {
+  if (state.status === "initialized") {
+    return Handled.no(message);
+  }
+  if (state.status === "initializing") {
+    try {
+      await state.waitUntilInitialized(message.method);
+    } catch {
+      return blockUninitializedIncoming(message);
+    }
+    return Handled.no(message);
+  }
+  return blockUninitializedIncoming(message);
+}
+function agentInitializationGuard() {
+  return {
+    async handleMessage(message, cx) {
+      const invalidId = await rejectInvalidRequestId(message);
+      if (invalidId) {
+        return invalidId;
+      }
+      const state = initializationState(cx);
+      if (message.kind === "notification") {
+        if (message.method === PROTOCOL_METHODS.cancel_request || !state.hasInitialized) {
+          return Handled.yes();
+        }
+        return waitUntilInitializedIncoming(message, state);
+      }
+      if (message.method === AGENT_METHODS.initialize) {
+        const beginError = state.beginError();
+        if (beginError) {
+          return rejectIncoming(message, beginError);
+        }
+        state.begin(parseV2InitializeRequest(message.params));
+        return Handled.no(message);
+      }
+      if (state.status === "initialized") {
+        state.noteRequest();
+        return Handled.no(message);
+      }
+      return blockUninitializedIncoming(message);
+    },
+    describe: () => "agent-initialization"
+  };
+}
+function clientInitializationGuard() {
+  return {
+    async handleMessage(message, cx) {
+      const invalidId = await rejectInvalidRequestId(message);
+      if (invalidId) {
+        return invalidId;
+      }
+      const state = initializationState(cx);
+      if (message.kind === "notification" && message.method === PROTOCOL_METHODS.cancel_request) {
+        return Handled.yes();
+      }
+      return waitUntilInitializedIncoming(message, state);
+    },
+    describe: () => "client-initialization"
+  };
+}
+function parseRequestResponse(spec, response) {
+  return parseParams(spec.response, response);
+}
+function isStream(value) {
+  return typeof value === "object" && value !== null && "readable" in value && "writable" in value;
+}
+function memoryStreamPair() {
+  const leftToRight = new TransformStream();
+  const rightToLeft = new TransformStream();
+  return [
+    {
+      readable: rightToLeft.readable,
+      writable: leftToRight.writable
+    },
+    {
+      readable: leftToRight.readable,
+      writable: rightToLeft.writable
+    }
+  ];
+}
+var MCP_TRANSPORT_CAPABILITIES = Object.keys(zMcpCapabilities.shape).filter((key) => key !== "_meta");
+var startActiveSession = /* @__PURE__ */ Symbol("startActiveSession");
+var routeActiveSessionUpdate = /* @__PURE__ */ Symbol("routeActiveSessionUpdate");
+var AcpContext = class {
+  cx;
+  currentRequestId;
+  /** @internal */
+  constructor(cx, currentRequestId) {
+    this.cx = cx;
+    this.currentRequestId = currentRequestId;
+  }
+  /**
+   * Validated initialize exchange, once this connection is initialized.
+   */
+  get initialized() {
+    return initializationState(this.cx).initialized;
+  }
+  /** @internal */
+  get initializationLifecycle() {
+    return initializationState(this.cx);
+  }
+  /**
+   * The incoming request's ID, or `undefined` outside a request handler.
+   * Keep the original value and type when referring to this request.
+   */
+  get requestId() {
+    return this.currentRequestId;
+  }
+  /** @internal */
+  get connectionContext() {
+    return this.cx;
+  }
+  /** @hidden SDK helpers use this to identify the connection. */
+  [connectionContextOf]() {
+    return this.cx;
+  }
+  /** @internal */
+  sendRequest(method, params, mapResponse, options) {
+    if (method === CLIENT_METHODS.elicitation_create) {
+      assertValidRequestIdParam(params);
+    }
+    return this.cx.sendRequest(method, params, mapResponse, options);
+  }
+  /** @internal */
+  sendNotification(method, params) {
+    if (method === PROTOCOL_METHODS.cancel_request) {
+      assertValidRequestIdParam(params);
+    }
+    return this.cx.sendNotification(method, params);
+  }
+  /** @internal */
+  addDynamicHandler(handler) {
+    return this.cx.addDynamicHandler(handler);
+  }
+};
+var AgentContext = class _AgentContext extends AcpContext {
+  constructor(cx, requestId) {
+    super(cx, requestId);
+  }
+  /** @internal */
+  static create(cx, requestId) {
+    return new _AgentContext(cx, requestId);
+  }
+  request(method, params, options) {
+    assertV2MethodDirection(method, clientRequestSpecsByMethod, "request");
+    const spec = clientRequestSpecsByMethod[method];
+    return this.initializationLifecycle.waitUntilInitialized(method).then(() => this.sendRequest(method, params, spec ? (response) => parseRequestResponse(spec, response) : void 0, options));
+  }
+  notify(method, params) {
+    assertV2MethodDirection(method, clientNotificationSpecsByMethod, "notification", true);
+    return this.initializationLifecycle.waitUntilInitialized(method).then(() => this.sendNotification(method, params));
+  }
+};
+var ClientContext = class _ClientContext extends AcpContext {
+  closeOnInitializationFailure;
+  constructor(cx, requestId, closeOnInitializationFailure) {
+    super(cx, requestId);
+    this.closeOnInitializationFailure = closeOnInitializationFailure;
+  }
+  /** @internal */
+  static create(cx, requestId, closeOnInitializationFailure) {
+    return new _ClientContext(cx, requestId, closeOnInitializationFailure);
+  }
+  /** @internal */
+  [startActiveSession](params, options) {
+    return this.request(AGENT_METHODS.session_new, params, options).then((response) => this.attachSession(response));
+  }
+  buildSession(cwdOrRequest) {
+    if (typeof cwdOrRequest === "string") {
+      return SessionBuilder.create(this, {
+        cwd: cwdOrRequest,
+        mcpServers: []
+      });
+    }
+    return SessionBuilder.create(this, cwdOrRequest);
+  }
+  /**
+   * Builds active-session helpers around a `session/new` response.
+   */
+  attachSession(response) {
+    const updates = new AsyncQueue();
+    const closeSignal = this.connectionContext.signal;
+    const failUpdatesOnClose = () => {
+      updates.fail(closeSignal.reason ?? new Error("ACP connection closed"));
+    };
+    if (closeSignal.aborted) {
+      failUpdatesOnClose();
+    } else {
+      closeSignal.addEventListener("abort", failUpdatesOnClose);
+    }
+    const registrations = [];
+    const session = ActiveSession.create(this, response, updates, registrations);
+    registrations.push(sessionUpdateRouter(this.connectionContext).attach(response, {
+      enqueue: (message) => session[routeActiveSessionUpdate](message)
+    }), new HandlerRegistration(() => {
+      closeSignal.removeEventListener("abort", failUpdatesOnClose);
+    }));
+    return session;
+  }
+  request(method, params, options) {
+    assertV2MethodDirection(method, agentRequestSpecsByMethod, "request");
+    const spec = agentRequestSpecsByMethod[method];
+    const state = this.initializationLifecycle;
+    if (method === AGENT_METHODS.initialize) {
+      const { wire: request, parsed } = normalizeOutgoingV2InitializeRequest(params);
+      state.begin(parsed);
+      let response;
+      let unusableResponse = false;
+      try {
+        response = this.sendRequest(method, request, (value) => {
+          try {
+            const parsed2 = parseRequestResponse(spec, value);
+            state.complete(parsed2);
+            return parsed2;
+          } catch (error63) {
+            unusableResponse = true;
+            throw error63;
+          }
+        }, options);
+      } catch (error63) {
+        this.failInitialization(error63);
+        throw error63;
+      }
+      void response.catch((error63) => {
+        if (state.status === "initializing") {
+          if (unusableResponse) {
+            this.failInitialization(error63);
+          } else {
+            state.failAttempt();
+          }
+        }
+      });
+      return response;
+    }
+    state.noteRequest();
+    const mapResponse = spec ? (response) => parseRequestResponse(spec, response) : void 0;
+    return state.waitUntilInitialized(method).then(() => treatSessionNotFoundAsSuccess(method, this.sendRequest(method, params, mapResponse, options), () => mapResponse ? mapResponse({}) : {}));
+  }
+  /**
+   * Fails an initialize attempt. Closes the connection unless a previous
+   * initialization remains in effect.
+   */
+  failInitialization(error63) {
+    const state = this.initializationLifecycle;
+    state.fail(error63);
+    if (state.status === "failed") {
+      this.closeOnInitializationFailure?.(error63);
+    }
+  }
+  notify(method, params) {
+    assertV2MethodDirection(method, agentNotificationSpecsByMethod, "notification", true);
+    return this.initializationLifecycle.waitUntilInitialized(method).then(() => this.sendNotification(method, params));
+  }
+};
+var AcpConnectionHandle = class {
+  connection;
+  constructor(connection) {
+    this.connection = connection;
+  }
+  get initialized() {
+    return initializationState(this.connection.getContext()).initialized;
+  }
+  get signal() {
+    return this.connection.signal;
+  }
+  get closed() {
+    return this.connection.closed;
+  }
+  close(error63) {
+    this.connection.close(error63);
+  }
+};
+var AgentConnectionHandle = class extends AcpConnectionHandle {
+  connectHandlers;
+  client;
+  didStartConnectHandlers = false;
+  constructor(connection, connectHandlers = []) {
+    super(connection);
+    this.connectHandlers = connectHandlers;
+    this.client = AgentContext.create(connection.getContext());
+  }
+  /** @internal */
+  startConnectHandlers() {
+    if (this.didStartConnectHandlers) {
+      return;
+    }
+    this.didStartConnectHandlers = true;
+    runConnectHandlers(this, this.connectHandlers);
+  }
+};
+var ClientConnectionHandle = class extends AcpConnectionHandle {
+  connectHandlers;
+  agent;
+  didStartConnectHandlers = false;
+  constructor(connection, connectHandlers = []) {
+    super(connection);
+    this.connectHandlers = connectHandlers;
+    this.agent = ClientContext.create(connection.getContext(), void 0, (error63) => connection.close(error63));
+  }
+  /** @internal */
+  startConnectHandlers() {
+    if (this.didStartConnectHandlers) {
+      return;
+    }
+    this.didStartConnectHandlers = true;
+    runConnectHandlers(this, this.connectHandlers);
+  }
+};
+function agentConnection(connection, connectHandlers = []) {
+  return new AgentConnectionHandle(connection, connectHandlers);
+}
+function clientConnection(connection, connectHandlers = []) {
+  return new ClientConnectionHandle(connection, connectHandlers);
+}
+var AsyncQueue = class {
+  values = [];
+  waiters = [];
+  failed = false;
+  failure;
+  enqueue(value) {
+    if (this.failed) {
+      return;
+    }
+    const waiter = this.waiters.shift();
+    if (waiter) {
+      waiter.resolve(value);
+    } else {
+      this.values.push(value);
+    }
+  }
+  fail(error63) {
+    if (this.failed) {
+      return;
+    }
+    this.failed = true;
+    this.failure = error63;
+    for (const waiter of this.waiters.splice(0)) {
+      waiter.reject(error63);
+    }
+  }
+  next(signal) {
+    if (signal?.aborted) {
+      return Promise.reject(signal.reason);
+    }
+    if (this.values.length > 0) {
+      return Promise.resolve(this.values.shift());
+    }
+    if (this.failed) {
+      return Promise.reject(this.failure);
+    }
+    return new Promise((resolve3, reject) => {
+      const cleanup = () => {
+        signal?.removeEventListener("abort", onAbort);
+      };
+      const waiter = {
+        resolve: (value) => {
+          cleanup();
+          resolve3(value);
+        },
+        reject: (error63) => {
+          cleanup();
+          reject(error63);
+        }
+      };
+      const onAbort = () => {
+        const index = this.waiters.indexOf(waiter);
+        if (index >= 0) {
+          this.waiters.splice(index, 1);
+        }
+        waiter.reject(signal?.reason);
+      };
+      this.waiters.push(waiter);
+      signal?.addEventListener("abort", onAbort, { once: true });
+      if (signal?.aborted) {
+        onAbort();
+      }
+    });
+  }
+};
+function applyCancelCapability(cancellable, id2, capabilities) {
+  if (capabilities === void 0) {
+    return;
+  }
+  if (capabilities?.cancel != null) {
+    cancellable.add(id2);
+  } else {
+    cancellable.delete(id2);
+  }
+}
+var SessionBuilder = class _SessionBuilder {
+  cx;
+  request;
+  constructor(cx, request) {
+    this.cx = cx;
+    this.request = structuredClone(request);
+  }
+  /** @internal */
+  static create(cx, request) {
+    return new _SessionBuilder(cx, request);
+  }
+  /**
+   * Returns a copy of the `session/new` request. Editing the copy, including
+   * its nested options, leaves the builder unchanged.
+   */
+  toRequest() {
+    return structuredClone(this.request);
+  }
+  /**
+   * Replaces the additional workspace roots for this session.
+   *
+   * Use only when the Agent advertises
+   * `capabilities.session.additionalDirectories`. Pass absolute paths.
+   * The working directory stays the same.
+   */
+  withAdditionalDirectories(additionalDirectories) {
+    this.request = {
+      ...this.request,
+      additionalDirectories: [...additionalDirectories]
+    };
+    return this;
+  }
+  /**
+   * Adds one MCP server to the `session/new` request.
+   */
+  withMcpServer(mcpServer) {
+    this.request = {
+      ...this.request,
+      mcpServers: [
+        ...this.request.mcpServers ?? [],
+        structuredClone(mcpServer)
+      ]
+    };
+    return this;
+  }
+  /**
+   * Starts the session and returns an `ActiveSession` for prompting and reading
+   * updates.
+   *
+   * Call `dispose()` on the returned session when you no longer need update
+   * routing, or use `withSession(...)` to scope disposal automatically.
+   */
+  async start(options) {
+    return this.cx[startActiveSession](this.toRequest(), options);
+  }
+  /**
+   * Starts the session, runs `op`, and disposes the active-session update
+   * routing when `op` finishes or throws.
+   */
+  async withSession(op) {
+    const session = await this.start();
+    try {
+      return await op(session);
+    } finally {
+      session.dispose();
+    }
+  }
+};
+var ActiveSession = class _ActiveSession {
+  cx;
+  sessionResponse;
+  updates;
+  registrations;
+  currentConfigOptions;
+  latestBackground;
+  cancellableToolCalls = /* @__PURE__ */ new Set();
+  cancellableTerminals = /* @__PURE__ */ new Set();
+  constructor(cx, sessionResponse, updates, registrations) {
+    this.cx = cx;
+    this.sessionResponse = sessionResponse;
+    this.updates = updates;
+    this.registrations = registrations;
+    this.currentConfigOptions = sessionResponse.configOptions ?? void 0;
+  }
+  /** @internal */
+  static create(cx, sessionResponse, updates, registrations) {
+    return new _ActiveSession(cx, sessionResponse, updates, registrations);
+  }
+  /**
+   * Session ID returned by `session/new`.
+   */
+  get sessionId() {
+    return this.sessionResponse.sessionId;
+  }
+  /**
+   * The options the Agent currently offers, including their selected values.
+   *
+   * Starts with the options from `session/new`. Each `config_option_update`
+   * replaces the list as soon as it arrives, before {@link nextUpdate}
+   * returns it. Each {@link setConfigOption} response also replaces the list.
+   * Updates stop after {@link dispose}. Read `newSessionResponse.configOptions`
+   * for the original settings.
+   */
+  get configOptions() {
+    return this.currentConfigOptions;
+  }
+  /**
+   * Metadata returned when the session was created.
+   */
+  get meta() {
+    return this.sessionResponse._meta;
+  }
+  /**
+   * The `background` list from the latest `state_update` routed to this
+   * session, or `undefined` while background work is not reported.
+   *
+   * Each `state_update` replaces it, applied when the notification arrives,
+   * before it is read with `nextUpdate()`. `[]` means no background work is
+   * running. A snapshot that omits the list, carries `null` or a malformed
+   * list, or reports a state this SDK does not know resets it to `undefined`:
+   * background work is unknown until a list arrives, and nothing should be
+   * treated as abandoned. Updates stop after `dispose()`.
+   */
+  get background() {
+    return this.latestBackground;
+  }
+  /**
+   * Whether `request` is for work in the latest `background` list of this
+   * session. For a request of this session, that is a listed tool call (by
+   * the subject's `toolCall.toolCallId`, or a command subject's `toolCallId`)
+   * or a listed terminal (by a command subject's `terminalId`). A request of
+   * another session is for listed work when that session is a listed
+   * `subagent`: tool call and terminal IDs are scoped to the session that
+   * reports them, so its subject is not compared with this session's items.
+   *
+   * `session/cancel` does not cover listed work, so permission requests for
+   * it stay open. For the cancelled foreground work, the Agent stops waiting
+   * on its permission requests and cancels them with `$/cancel_request`, and
+   * the Client dismisses each cancelled request and answers it with the
+   * `cancelled` outcome. A Client may also answer a request with `cancelled`
+   * right after sending `session/cancel`, without waiting for
+   * `$/cancel_request`, but only when it knows the request belongs to the
+   * cancelled work. A `false` result alone does not establish that: it is
+   * also returned for requests without a `subject`, custom subjects, a
+   * request of a child session that is not listed, such as a listed child's
+   * own child, and any request while `background` is not reported. On
+   * `session/close`, the Agent
+   * cancels every pending permission request in the session with
+   * `$/cancel_request`. When an Agent sends a permission request with
+   * `cancellationSignal` and `stopWaitingOnCancel: true`, aborting the signal
+   * sends `$/cancel_request` and stops waiting for the answer.
+   */
+  isForBackgroundWork(request) {
+    const background = this.latestBackground;
+    if (!background) {
+      return false;
+    }
+    if (request.sessionId !== this.sessionId) {
+      return background.some((work) => BackgroundWork.isSubagent(work) && work.sessionId === request.sessionId);
+    }
+    const subject = request.subject;
+    if (!subject) {
+      return false;
+    }
+    let toolCallId;
+    let terminalId;
+    if (RequestPermissionSubject.isToolCall(subject)) {
+      toolCallId = subject.toolCall.toolCallId;
+    } else if (RequestPermissionSubject.isCommand(subject)) {
+      toolCallId = subject.toolCallId;
+      terminalId = subject.terminalId;
+    }
+    return background.some((work) => toolCallId != null && BackgroundWork.isToolCall(work) && work.toolCallId === toolCallId || terminalId != null && BackgroundWork.isTerminal(work) && work.terminalId === terminalId);
+  }
+  /**
+   * Whether the tool call currently advertises `capabilities.cancel`, from
+   * the `tool_call_update` patches routed to this session.
+   */
+  canCancelToolCall(toolCallId) {
+    return this.cancellableToolCalls.has(toolCallId);
+  }
+  /**
+   * Whether the terminal currently advertises `capabilities.cancel`, from the
+   * `terminal_update` patches routed to this session.
+   */
+  canCancelTerminal(terminalId) {
+    return this.cancellableTerminals.has(terminalId);
+  }
+  /**
+   * Cancels one tool call with `tool_call/cancel`.
+   *
+   * Rejects with a `TypeError`, without sending the request, unless the tool
+   * call currently advertises `capabilities.cancel` (see
+   * `canCancelToolCall`). The response means the Agent accepted the
+   * cancellation, not that the work stopped. The Agent confirms it with a
+   * `tool_call_update` to a final status.
+   *
+   * This only covers tool calls reported in this session. A subagent's tool
+   * call is reported in its child session, so send
+   * `methods.agent.toolCall.cancel` through `ClientContext.request` with the
+   * child's `sessionId`. The tool call's own `capabilities.cancel` enables
+   * that even when the child session doesn't advertise `cancel`.
+   *
+   * The Agent answers `-32602` once the tool call has a final status. This
+   * includes a request sent again after the first one was accepted. The
+   * `tool_call_update` with that status reports the outcome.
+   */
+  cancelToolCall(toolCallId, options) {
+    if (!this.canCancelToolCall(toolCallId)) {
+      return Promise.reject(new TypeError(`Tool call ${JSON.stringify(toolCallId)} does not advertise cancel`));
+    }
+    return this.cx.request(AGENT_METHODS.tool_call_cancel, { sessionId: this.sessionId, toolCallId }, options);
+  }
+  /**
+   * Stops a terminal's process with `terminal/cancel`.
+   *
+   * Rejects with a `TypeError`, without sending the request, unless the
+   * terminal currently advertises `capabilities.cancel` (see
+   * `canCancelTerminal`). The response means the Agent accepted the
+   * cancellation, not that the process stopped. The Agent confirms it with a
+   * `terminal_update` that sets `exitStatus`. The terminal is not released.
+   *
+   * This only covers terminals reported in this session. A subagent's
+   * terminal is reported in its child session, so send
+   * `methods.agent.terminal.cancel` through `ClientContext.request` with the
+   * child's `sessionId`. The terminal's own `capabilities.cancel` enables
+   * that even when the child session doesn't advertise `cancel`.
+   *
+   * The Agent answers `-32602` once the process has exited. This includes a
+   * request sent again after the first one was accepted. The
+   * `terminal_update` that sets `exitStatus` reports the outcome.
+   */
+  cancelTerminal(terminalId, options) {
+    if (!this.canCancelTerminal(terminalId)) {
+      return Promise.reject(new TypeError(`Terminal ${JSON.stringify(terminalId)} does not advertise cancel`));
+    }
+    return this.cx.request(AGENT_METHODS.terminal_cancel, { sessionId: this.sessionId, terminalId }, options);
+  }
+  /**
+   * The original `session/new` response. Its `configOptions` show the values
+   * the Agent applied at startup. For later changes, read
+   * {@link ActiveSession.configOptions}.
+   */
+  get newSessionResponse() {
+    return this.sessionResponse;
+  }
+  /**
+   * Sends a prompt to this session.
+   *
+   * Strings are converted to one text content block. A single content block is
+   * wrapped in an array. A prompt must contain at least one block. The returned
+   * promise resolves with the inserted user message's ID once the agent
+   * inserts it into the ACP conversation, not when processing finishes.
+   *
+   * A prompt may be sent while the agent is working. The agent inserts it
+   * right away or holds it and inserts it later, in the order received; the
+   * promise stays pending until then. `session/cancel` and `session/close`
+   * drop the prompts the agent has received but not inserted, and the agent
+   * answers each with `-32800`. `session/cancel` does not affect a prompt
+   * sent after it: the agent does not reject that prompt because a
+   * cancellation is in progress, and starts its work only after it reported
+   * `idle` with `stopReason: "cancelled"` for the cancelled work.
+   * Aborting `options.cancellationSignal` sends `$/cancel_request` for the
+   * prompt, which is best effort. An agent that honors it answers `-32800`
+   * and does not insert the message. Otherwise the prompt is inserted and the
+   * promise resolves with its `messageId`. An inserted prompt cannot be
+   * withdrawn. Stop the work it started with `session/cancel`.
+   *
+   * If the response is lost, for example because the connection ended, the
+   * session does not show whether the message was inserted. Pass
+   * `options.idempotencyKey` to identify retries of the same submission:
+   * while the agent recognizes the key, a retry resolves with the original
+   * `messageId` and inserts no second message. A retry with a key the agent
+   * has forgotten is a new submission. See {@link ActiveSessionPromptOptions}.
+   *
+   * Session updates remain independent of this request and have no fixed
+   * order relative to its response; an idle `state_update` does not establish
+   * that this message was processed. Rejection is reported only by this
+   * promise, not by the session update queue. The agent reports the inserted
+   * message with a `user_message` update that carries the same `messageId`.
+   * The agent owns that message, so its content can differ from the prompt
+   * you sent.
+   */
+  prompt(prompt, options) {
+    const blocks = this.promptBlocks(prompt);
+    if (blocks.length === 0) {
+      return Promise.reject(new TypeError("A prompt must contain at least one content block"));
+    }
+    const { idempotencyKey, ...requestOptions } = options ?? {};
+    return this.cx.request(AGENT_METHODS.session_prompt, {
+      sessionId: this.sessionId,
+      prompt: blocks,
+      ...idempotencyKey === void 0 ? {} : { idempotencyKey }
+    }, requestOptions);
+  }
+  /**
+   * Sets a configuration option for this session with
+   * `session/set_config_option`.
+   *
+   * The response carries the agent's complete `configOptions` list, which
+   * replaces `configOptions` on this session. For example,
+   * `session.setConfigOption({ configId: "model", type: "id", value: "fast" })`.
+   */
+  async setConfigOption(request, options) {
+    const response = await this.cx.request(AGENT_METHODS.session_set_config_option, { ...request, sessionId: this.sessionId }, options);
+    this.currentConfigOptions = response.configOptions;
+    return response;
+  }
+  /**
+   * Reads the next update or stop message for this session.
+   *
+   * Idle updates are always returned as `stop` messages, whether or not a prompt
+   * is pending. Queued updates are consumed in arrival order. An abort signal
+   * cancels this read without cancelling session work or discarding updates.
+   */
+  nextUpdate(signal) {
+    return this.updates.next(signal);
+  }
+  /**
+   * Collects agent text from the session queue until the next idle update.
+   *
+   * This consumes the same queue as `nextUpdate()`, including already queued
+   * updates. It does not associate output or idle with any submitted prompt,
+   * skip updates when a prompt is sent, or wait for a prompt to be inserted.
+   * Use one reader at a time to avoid splitting the session's updates.
+   * An abort signal cancels the read without cancelling session work.
+   *
+   * Full `agent_message` updates replace content for their `messageId`, while
+   * `agent_message_chunk` updates append to it. Non-text content and other
+   * update types are ignored; use `nextUpdate()` when you need them.
+   */
+  async readTextUntilIdle(signal) {
+    const messageOrder = [];
+    const messageContent = /* @__PURE__ */ new Map();
+    const ensureMessage = (messageId) => {
+      let content = messageContent.get(messageId);
+      if (!content) {
+        content = [];
+        messageOrder.push(messageId);
+        messageContent.set(messageId, content);
+      }
+      return content;
+    };
+    for (; ; ) {
+      const message = await this.nextUpdate(signal);
+      if (message.kind === "stop") {
+        return messageOrder.flatMap((messageId) => messageContent.get(messageId) ?? []).filter(ContentBlock.isText).map((content) => content.text).join("");
+      }
+      const { update } = message;
+      if (SessionUpdate.isAgentMessage(update)) {
+        ensureMessage(update.messageId);
+        if (update.content !== void 0) {
+          messageContent.set(update.messageId, update.content ?? []);
+        }
+      } else if (SessionUpdate.isAgentMessageChunk(update)) {
+        ensureMessage(update.messageId).push(update.content);
+      }
+    }
+  }
+  /** @internal */
+  [routeActiveSessionUpdate](message) {
+    const { update } = message;
+    if (SessionUpdate.isConfigOptionUpdate(update)) {
+      this.currentConfigOptions = update.configOptions;
+    } else if (SessionUpdate.isStateUpdate(update)) {
+      this.latestBackground = !StateUpdate.isCustom(update) && Array.isArray(update.background) ? update.background : void 0;
+    } else if (SessionUpdate.isToolCallUpdate(update)) {
+      applyCancelCapability(this.cancellableToolCalls, update.toolCallId, update.capabilities);
+    } else if (SessionUpdate.isTerminalUpdate(update)) {
+      applyCancelCapability(this.cancellableTerminals, update.terminalId, update.capabilities);
+    }
+    this.updates.enqueue(message);
+  }
+  /**
+   * Stops routing updates to this active-session helper.
+   *
+   * This does not close the ACP session on the agent. Use `ClientContext`
+   * session lifecycle methods when the protocol session itself should be closed
+   * or deleted.
+   */
+  dispose() {
+    for (const registration of this.registrations.splice(0)) {
+      registration.dispose();
+    }
+    this.updates.fail(new Error("Active session disposed"));
+  }
+  /**
+   * Supports explicit resource management with `using`.
+   */
+  [Symbol.dispose]() {
+    this.dispose();
+  }
+  promptBlocks(prompt) {
+    if (typeof prompt === "string") {
+      return [{ type: "text", text: prompt }];
+    }
+    if (Array.isArray(prompt)) {
+      return prompt;
+    }
+    return [prompt];
+  }
+};
+function received(validator) {
+  return validator;
+}
+function requestSpec(method, params, response, serializeResponse) {
+  return {
+    method,
+    // Match Rust's empty-payload handling without bypassing required fields.
+    params: (value) => parseParams(params, value ?? {}),
+    response,
+    serializeResponse
+  };
+}
+function notificationSpec(method, params) {
+  return { method, params };
+}
+function specsByMethod(specs) {
+  const byMethod = /* @__PURE__ */ Object.create(null);
+  for (const spec of Object.values(specs)) {
+    byMethod[spec.method] = spec;
+  }
+  return byMethod;
+}
+var agentRequestSpecs = {
+  initialize: requestSpec(AGENT_METHODS.initialize, parseV2InitializeRequest, mapV2InitializeResponse, serializeV2InitializeResponse),
+  loginAuth: requestSpec(AGENT_METHODS.auth_login, zLoginAuthRequest, zLoginAuthResponse, emptyObjectResponse),
+  unstable_listProviders: requestSpec(AGENT_METHODS.providers_list, zListProvidersRequest, zListProvidersResponse),
+  unstable_setProvider: requestSpec(AGENT_METHODS.providers_set, zSetProviderRequest, zSetProviderResponse, emptyObjectResponse),
+  unstable_disableProvider: requestSpec(AGENT_METHODS.providers_disable, zDisableProviderRequest, zDisableProviderResponse, emptyObjectResponse),
+  newSession: requestSpec(AGENT_METHODS.session_new, received(zNewSessionRequest), received(zNewSessionResponse)),
+  setSessionConfigOption: requestSpec(AGENT_METHODS.session_set_config_option, received(zSetSessionConfigOptionRequest), received(zSetSessionConfigOptionResponse)),
+  prompt: requestSpec(AGENT_METHODS.session_prompt, received(zPromptRequest), received(zPromptResponse)),
+  listSessions: requestSpec(AGENT_METHODS.session_list, zListSessionsRequest, zListSessionsResponse),
+  deleteSession: requestSpec(AGENT_METHODS.session_delete, zDeleteSessionRequest, zDeleteSessionResponse, emptyObjectResponse),
+  unstable_forkSession: requestSpec(AGENT_METHODS.session_fork, received(zForkSessionRequest), received(zForkSessionResponse)),
+  unstable_rewindSession: requestSpec(AGENT_METHODS.session_rewind, zRewindSessionRequest, zRewindSessionResponse, emptyObjectResponse),
+  unstable_archiveSession: requestSpec(AGENT_METHODS.session_archive, zArchiveSessionRequest, zArchiveSessionResponse, emptyObjectResponse),
+  unstable_unarchiveSession: requestSpec(AGENT_METHODS.session_unarchive, zUnarchiveSessionRequest, zUnarchiveSessionResponse, emptyObjectResponse),
+  unstable_sessionStatus: requestSpec(AGENT_METHODS.session_status, zSessionStatusRequest, received(zSessionStatusResponse)),
+  sessionOptions: requestSpec(AGENT_METHODS.session_options, zSessionOptionsRequest, received(zSessionOptionsResponse)),
+  setSessionTitle: requestSpec(AGENT_METHODS.session_set_title, zSetSessionTitleRequest, zSetSessionTitleResponse),
+  resumeSession: requestSpec(AGENT_METHODS.session_resume, received(zResumeSessionRequest), received(zResumeSessionResponse)),
+  closeSession: requestSpec(AGENT_METHODS.session_close, zCloseSessionRequest, zCloseSessionResponse, emptyObjectResponse),
+  cancelToolCall: requestSpec(AGENT_METHODS.tool_call_cancel, zCancelToolCallRequest, zCancelToolCallResponse, emptyObjectResponse),
+  cancelTerminal: requestSpec(AGENT_METHODS.terminal_cancel, zCancelTerminalRequest, zCancelTerminalResponse, emptyObjectResponse),
+  logoutAuth: requestSpec(AGENT_METHODS.auth_logout, zLogoutAuthRequest, zLogoutAuthResponse, emptyObjectResponse),
+  authStatus: requestSpec(AGENT_METHODS.auth_status, zAuthStatusRequest, zAuthStatusResponse),
+  unstable_quotaStatus: requestSpec(AGENT_METHODS.quota_status, zQuotaStatusRequest, zQuotaStatusResponse)
+};
+var agentNotificationSpecs = {
+  cancelSession: notificationSpec(AGENT_METHODS.session_cancel, zCancelSessionNotification),
+  unstable_messageMcp: notificationSpec(AGENT_METHODS.mcp_message, zMessageMcpNotification)
+};
+var clientRequestSpecs = {
+  requestPermission: requestSpec(CLIENT_METHODS.session_request_permission, received(zRequestPermissionRequest), received(zRequestPermissionResponse)),
+  unstable_messageMcp: requestSpec(CLIENT_METHODS.mcp_message, zMessageMcpRequest, zMessageMcpResponse),
+  createElicitation: requestSpec(CLIENT_METHODS.elicitation_create, received(zCreateElicitationRequest), received(zCreateElicitationResponse))
+};
+var sessionUpdateParser = sharedParamsParser(received(zUpdateSessionNotification));
+var clientNotificationSpecs = {
+  sessionUpdate: notificationSpec(CLIENT_METHODS.session_update, sessionUpdateParser),
+  completeElicitation: notificationSpec(CLIENT_METHODS.elicitation_complete, zCompleteElicitationNotification),
+  authStatusUpdate: notificationSpec(CLIENT_METHODS.auth_status_update, zAuthStatusUpdateNotification),
+  unstable_quotaStatusUpdate: notificationSpec(CLIENT_METHODS.quota_status_update, zQuotaStatusUpdateNotification)
+};
+var agentRequestSpecsByMethod = specsByMethod(agentRequestSpecs);
+var agentNotificationSpecsByMethod = specsByMethod(agentNotificationSpecs);
+var clientRequestSpecsByMethod = specsByMethod(clientRequestSpecs);
+var clientNotificationSpecsByMethod = specsByMethod(clientNotificationSpecs);
+var SessionUpdateRouter = class {
+  activeSessions = /* @__PURE__ */ new Map();
+  handleMessage(message) {
+    if (message.kind !== "notification" || message.method !== CLIENT_METHODS.session_update) {
+      return Handled.no(message);
+    }
+    const notification = sessionUpdateParser.parseAndShare(message.params);
+    const { update } = notification;
+    const isIdle = SessionUpdate.isStateUpdate(update) && StateUpdate.isIdle(update);
+    const activeSessions = this.activeSessions.get(notification.sessionId);
+    if (activeSessions && activeSessions.size > 0) {
+      for (const session of activeSessions) {
+        if (isIdle) {
+          session.enqueue({
+            kind: "stop",
+            notification,
+            update,
+            stopReason: update.stopReason
+          });
+        } else {
+          session.enqueue({
+            kind: "session_update",
+            notification,
+            update
+          });
+        }
+      }
+    }
+    return Handled.no(message);
+  }
+  attach(response, updates) {
+    const sessions = this.activeSessions.get(response.sessionId) ?? /* @__PURE__ */ new Set();
+    sessions.add(updates);
+    this.activeSessions.set(response.sessionId, sessions);
+    return new HandlerRegistration(() => {
+      sessions.delete(updates);
+      if (sessions.size === 0) {
+        this.activeSessions.delete(response.sessionId);
+      }
+    });
+  }
+};
+var sessionUpdateRouters = /* @__PURE__ */ new WeakMap();
+function sessionUpdateRouter(cx) {
+  let router = sessionUpdateRouters.get(cx);
+  if (!router) {
+    router = new SessionUpdateRouter();
+    sessionUpdateRouters.set(cx, router);
+  }
+  return router;
+}
+function runConnectHandlers(connection, handlers) {
+  for (const handler of handlers) {
+    let result;
+    try {
+      result = handler(connection);
+    } catch (error63) {
+      connection.close(error63);
+      throw error63;
+    }
+    void Promise.resolve(result).catch((error63) => {
+      connection.close(error63);
+    });
+  }
+}
+var appBuilder = /* @__PURE__ */ Symbol("appBuilder");
+var runAgentConnectHandlers = /* @__PURE__ */ Symbol("runAgentConnectHandlers");
+var runClientConnectHandlers = /* @__PURE__ */ Symbol("runClientConnectHandlers");
+function bridgeConnectionClose(source, peer) {
+  void source.closed.then(async () => {
+    if (initializationState(source.getContext()).status === "initialized") {
+      await initializationState(peer.getContext()).initialized.catch(() => {
+      });
+    }
+    peer.closeFromPeer(source.signal.reason);
+  });
+}
+var AgentApp = class {
+  builder = Connection.builder();
+  connectHandlers = [];
+  fallbackKinds = /* @__PURE__ */ new Set();
+  hasInitializeHandler = false;
+  constructor(options = {}) {
+    this.builder.withHandler(agentInitializationGuard());
+    if (options.name) {
+      this.builder.name(options.name);
+    }
+  }
+  /** @internal */
+  [appBuilder]() {
+    this.assertInitializeHandler();
+    return this.builder;
+  }
+  /** @internal */
+  [runAgentConnectHandlers](connection) {
+    runConnectHandlers(connection, this.connectHandlers);
+  }
+  connect(target, options = {}) {
+    return this.connectConnection(target, options).connection;
+  }
+  /**
+   * Connects this agent app to a stream or client app for the lifetime of `op`.
+   *
+   * The callback receives an `AgentContext` for calling client-side methods.
+   * When `op` resolves or rejects, the connection is closed.
+   */
+  connectWith(target, op) {
+    const { rawConnection, connection } = this.connectConnection(target);
+    return rawConnection.runUntil(() => op(connection.client));
+  }
+  /**
+   * Registers a handler that runs when this agent app opens a connection.
+   *
+   * Use this for connection-scoped work that needs to call client-side ACP
+   * methods outside an inbound request handler, or to set up per-connection
+   * state that the request handlers use. Requests and notifications sent
+   * through `connection.client` wait until `initialize` has completed.
+   *
+   * Handlers are called synchronously in registration order and are not
+   * awaited. A handler that throws or rejects closes the connection. When they
+   * are called depends on who opens the connection:
+   *
+   * - `connect(...)` and `connectWith(...)` call them before the connection
+   *   handles its first inbound message, and so does
+   *   {@link AgentProtocolRouter.connect} when it routes to this app. Only the
+   *   work a handler does before its first `await` is guaranteed to come first.
+   * - The experimental `AcpServer` calls them after the client has completed
+   *   `initialize`. Request handlers, including `initialize`, can run before
+   *   them.
+   */
+  onConnect(handler) {
+    this.connectHandlers.push(handler);
+    return this;
+  }
+  onRequest(method, handlerOrParams, handler) {
+    if (method === "*") {
+      if (handler)
+        throw new Error("Wildcard handlers receive raw params; omit the parser.");
+      if (this.fallbackKinds.has("request"))
+        throw new Error("A request fallback is already registered.");
+      this.fallbackKinds.add("request");
+      return this.request({ method }, handlerOrParams);
+    }
+    if (handler) {
+      assertUnrecognizedV2Method(method, "request");
+      return this.request({ method, params: handlerOrParams }, handler);
+    }
+    const spec = agentRequestSpecsByMethod[method];
+    if (!spec) {
+      throw new Error(`Unknown ACP request method '${method}'. Pass a params parser for custom methods.`);
+    }
+    if (method === AGENT_METHODS.initialize) {
+      this.hasInitializeHandler = true;
+    }
+    return this.request(spec, handlerOrParams);
+  }
+  onNotification(method, handlerOrParams, handler) {
+    if (method === "*") {
+      if (handler)
+        throw new Error("Wildcard handlers receive raw params; omit the parser.");
+      if (this.fallbackKinds.has("notification"))
+        throw new Error("A notification fallback is already registered.");
+      this.fallbackKinds.add("notification");
+      return this.notification({ method }, handlerOrParams);
+    }
+    if (handler) {
+      assertUnrecognizedV2Method(method, "notification");
+      return this.notification({ method, params: handlerOrParams }, handler);
+    }
+    const spec = agentNotificationSpecsByMethod[method];
+    if (!spec) {
+      throw new Error(`Unknown ACP notification method '${method}'. Pass a params parser for custom methods.`);
+    }
+    return this.notification(spec, handlerOrParams);
+  }
+  request(spec, handler) {
+    registerAppRequest(this.builder, spec, (params, cx, signal, id2, method) => {
+      const requestId = id2;
+      return {
+        method,
+        params,
+        signal,
+        requestId,
+        client: AgentContext.create(cx, requestId)
+      };
+    }, handler, spec.serializeResponse, spec.method === AGENT_METHODS.initialize ? {
+      beforeResponse: (_params, response, cx) => {
+        initializationState(cx).complete(mapV2InitializeResponse(response));
+      },
+      onError: (cx) => initializationState(cx).failAttempt()
+    } : void 0);
+    return this;
+  }
+  notification(spec, handler) {
+    registerAppNotification(this.builder, spec, (params, cx, signal, method) => ({
+      method,
+      params,
+      signal,
+      client: AgentContext.create(cx)
+    }), handler);
+    return this;
+  }
+  connectConnection(target, options = {}) {
+    this.assertInitializeHandler();
+    if (isStream(target)) {
+      const state2 = this.openStreamConnection(target);
+      if (!options.deferConnectHandlers) {
+        this[runAgentConnectHandlers](state2.connection);
+      }
+      return state2;
+    }
+    const [thisStream, peerStream] = memoryStreamPair();
+    const peerRawConnection = target[appBuilder]().connect(peerStream);
+    const peerConnection = clientConnection(peerRawConnection);
+    const state = this.openStreamConnection(thisStream);
+    bridgeConnectionClose(state.rawConnection, peerRawConnection);
+    bridgeConnectionClose(peerRawConnection, state.rawConnection);
+    try {
+      target[runClientConnectHandlers](peerConnection);
+      this[runAgentConnectHandlers](state.connection);
+    } catch (error63) {
+      peerConnection.close(error63);
+      state.connection.close(error63);
+      throw error63;
+    }
+    return state;
+  }
+  openStreamConnection(stream) {
+    const rawConnection = this.builder.connect(stream);
+    return {
+      rawConnection,
+      connection: agentConnection(rawConnection, this.connectHandlers)
+    };
+  }
+  assertInitializeHandler() {
+    if (!this.hasInitializeHandler) {
+      throw new Error("AgentApp requires an initialize request handler before connecting");
+    }
+  }
+};
+function client(options) {
+  return new ClientApp(options);
+}
+var ClientApp = class {
+  builder = Connection.builder();
+  connectHandlers = [];
+  fallbackKinds = /* @__PURE__ */ new Set();
+  constructor(options = {}) {
+    if (options.name) {
+      this.builder.name(options.name);
+    }
+    this.builder.withHandler(clientInitializationGuard());
+    this.builder.withHandler({
+      handleMessage: (message, cx) => sessionUpdateRouter(cx).handleMessage(message),
+      describe: () => "client-session-update-router"
+    });
+  }
+  /** @internal */
+  [appBuilder]() {
+    return this.builder;
+  }
+  /** @internal */
+  [runClientConnectHandlers](connection) {
+    runConnectHandlers(connection, this.connectHandlers);
+  }
+  connect(target) {
+    return this.connectConnection(target).connection;
+  }
+  /**
+   * Connects this client app to a stream or agent app for the lifetime of `op`.
+   *
+   * The callback receives a `ClientContext` for calling agent-side methods.
+   * When `op` resolves or rejects, the connection is closed.
+   */
+  connectWith(target, op) {
+    const { rawConnection, connection } = this.connectConnection(target);
+    return rawConnection.runUntil(() => op(connection.agent));
+  }
+  /**
+   * Registers a handler that runs when this client app opens a connection.
+   *
+   * Use this for connection-scoped work that needs to call agent-side ACP
+   * methods outside an inbound request handler.
+   */
+  onConnect(handler) {
+    this.connectHandlers.push(handler);
+    return this;
+  }
+  onRequest(method, handlerOrParams, handler) {
+    if (method === "*") {
+      if (handler)
+        throw new Error("Wildcard handlers receive raw params; omit the parser.");
+      if (this.fallbackKinds.has("request"))
+        throw new Error("A request fallback is already registered.");
+      this.fallbackKinds.add("request");
+      return this.request({ method }, handlerOrParams);
+    }
+    if (handler) {
+      assertUnrecognizedV2Method(method, "request");
+      return this.request({ method, params: handlerOrParams }, handler);
+    }
+    const spec = clientRequestSpecsByMethod[method];
+    if (!spec) {
+      throw new Error(`Unknown ACP request method '${method}'. Pass a params parser for custom methods.`);
+    }
+    return this.request(spec, handlerOrParams);
+  }
+  onNotification(method, handlerOrParams, handler) {
+    if (method === "*") {
+      if (handler)
+        throw new Error("Wildcard handlers receive raw params; omit the parser.");
+      if (this.fallbackKinds.has("notification"))
+        throw new Error("A notification fallback is already registered.");
+      this.fallbackKinds.add("notification");
+      return this.notification({ method }, handlerOrParams);
+    }
+    if (handler) {
+      assertUnrecognizedV2Method(method, "notification");
+      return this.notification({ method, params: handlerOrParams }, handler);
+    }
+    const spec = clientNotificationSpecsByMethod[method];
+    if (!spec) {
+      throw new Error(`Unknown ACP notification method '${method}'. Pass a params parser for custom methods.`);
+    }
+    return this.notification(spec, handlerOrParams);
+  }
+  request(spec, handler) {
+    registerAppRequest(this.builder, spec, (params, cx, signal, id2, method) => {
+      const requestId = id2;
+      return {
+        method,
+        params,
+        signal,
+        requestId,
+        agent: ClientContext.create(cx, requestId)
+      };
+    }, handler, spec.serializeResponse);
+    return this;
+  }
+  notification(spec, handler) {
+    registerAppNotification(this.builder, spec, (params, cx, signal, method) => ({
+      method,
+      params,
+      signal,
+      agent: ClientContext.create(cx)
+    }), handler);
+    return this;
+  }
+  connectConnection(target) {
+    if (isStream(target)) {
+      const state2 = this.openStreamConnection(target);
+      this[runClientConnectHandlers](state2.connection);
+      return state2;
+    }
+    const [thisStream, peerStream] = memoryStreamPair();
+    const peerRawConnection = target[appBuilder]().connect(peerStream);
+    const peerConnection = agentConnection(peerRawConnection);
+    const state = this.openStreamConnection(thisStream);
+    bridgeConnectionClose(state.rawConnection, peerRawConnection);
+    bridgeConnectionClose(peerRawConnection, state.rawConnection);
+    try {
+      target[runAgentConnectHandlers](peerConnection);
+      this[runClientConnectHandlers](state.connection);
+    } catch (error63) {
+      peerConnection.close(error63);
+      state.connection.close(error63);
+      throw error63;
+    }
+    return state;
+  }
+  openStreamConnection(stream) {
+    const rawConnection = this.builder.connect(stream);
+    return {
+      rawConnection,
+      connection: clientConnection(rawConnection, this.connectHandlers)
+    };
+  }
+};
+
+// node_modules/.pnpm/@agentclientprotocol+sdk@2.16.1_zod@4.6.7/node_modules/@agentclientprotocol/sdk/dist/v2/acp.js
+function ndJsonStream2(output2, input2, options) {
+  return ndJsonStream(output2, input2, options);
+}
+
+// src/host/remote/acp/probe.ts
+function withTimeout(promise2, ms, label) {
+  let timer;
+  return Promise.race([
+    promise2,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} \u8D85\u65F6`)), ms);
+    })
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+async function ACP_V2_SESSION_PROBE(input2) {
+  const child = spawn(process.execPath, [input2.adapterEntry], { cwd: input2.cwd, env: input2.env, stdio: ["pipe", "pipe", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", (chunk) => {
+    stderr = (stderr + String(chunk)).slice(-4e3);
+  });
+  const stream = ndJsonStream2(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout));
+  const app = client({ name: "creator-studio-probe" }).onRequest("session/request_permission", async () => ({ outcome: { outcome: "cancelled" } })).onRequest("elicitation/create", async () => ({ action: "decline" })).onRequest("*", async ({ method }) => {
+    throw new Error(`\u4E0D\u652F\u6301\u7684 ACP \u5BA2\u6237\u7AEF\u8BF7\u6C42\uFF1A${method}`);
+  }).onNotification("session/update", () => {
+  });
+  const conn = app.connect(stream);
+  let sessionId = "";
+  try {
+    const init = await withTimeout(conn.agent.request("initialize", { protocolVersion: 2, info: { name: "creator-studio", version: "0.28.0" }, capabilities: {} }), 6e4, "ACP initialize");
+    if (init?.protocolVersion !== 2) throw new Error(`ACP 2.0 \u534F\u5546\u5931\u8D25\uFF08\u6536\u5230 ${String(init?.protocolVersion)}\uFF09`);
+    const started = await withTimeout(conn.agent.request("session/new", { cwd: input2.cwd, mcpServers: [] }), 6e4, "ACP session/new");
+    sessionId = String(started?.sessionId ?? "");
+    if (!sessionId) throw new Error("ACP 2.0 \u4F1A\u8BDD\u6CA1\u6709\u8FD4\u56DE sessionId");
+    return { configOptions: Array.isArray(started?.configOptions) ? started.configOptions : [], capabilities: init?.capabilities, protocolVersion: 2 };
+  } catch (error63) {
+    const message = error63 instanceof Error ? error63.message : String(error63);
+    throw new Error(`${message}${stderr.trim() ? `\uFF08\u9002\u914D\u5668\u8F93\u51FA\uFF1A${stderr.trim().slice(-800)}\uFF09` : ""}`);
+  } finally {
+    if (sessionId) {
+      try {
+        await withTimeout(conn.agent.request("session/close", { sessionId }), 5e3, "ACP session/close");
+      } catch {
+      }
+    }
+    try {
+      conn.close();
+    } catch {
+    }
+    try {
+      child.stdin.end();
+    } catch {
+    }
+    await new Promise((resolve3) => {
+      if (child.exitCode !== null) {
+        resolve3();
+        return;
+      }
+      const timer = setTimeout(() => {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+        }
+        resolve3();
+      }, 3e3);
+      child.once("exit", () => {
+        clearTimeout(timer);
+        resolve3();
+      });
+    });
+  }
+}
+
+// src/host/remote/acp/profiles.ts
+var ACP_ADAPTERS = {
+  codex: { id: "codex", name: "Codex", cliName: "codex", envVar: "CODEX_PATH", adapterPackage: "@agentclientprotocol/codex-acp", adapterVersion: "2.18.0", adapterEntry: "dist/index.js", minCliVersion: "0.166.0" },
+  "claude-code": { id: "claude-code", name: "Claude Code", cliName: "claude", envVar: "CLAUDE_CODE_EXECUTABLE", adapterPackage: "@agentclientprotocol/claude-agent-acp", adapterVersion: "0.120.1", adapterEntry: "dist/index.js", minCliVersion: "2.1.327" }
+};
+var ACP_RUNTIME_IDS = ["codex", "claude-code"];
+var DEFAULT_RUNTIME_DIR = path6.join(os.homedir(), ".local", "share", "dsh-creator-studio", "acp", "v2");
+var PACKAGE_JSON = { name: "creator-studio-acp-runtime", private: true, type: "module" };
+function isExecutable(file2) {
+  try {
+    accessSync(file2, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function findExecutable(name2, extraDirs, envPath = "") {
+  const dirs = [...extraDirs, ...envPath.split(path6.delimiter).filter(Boolean)];
+  const seen = /* @__PURE__ */ new Set();
+  for (const dir of dirs) {
+    if (!dir || seen.has(dir)) continue;
+    seen.add(dir);
+    const candidate = path6.join(dir, name2);
+    if (isExecutable(candidate)) return candidate;
+  }
+  return void 0;
+}
+function parseSemver(value) {
+  const match = value.match(/(\d+)\.(\d+)\.(\d+)/);
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+}
+function semverAtLeast(actual, minimum) {
+  const a = parseSemver(actual);
+  const b = parseSemver(minimum);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i];
+  }
+  return true;
+}
+function filterCodexConfig(source, profileDir, copiedCatalog) {
+  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let keep = true;
+  for (const line of lines) {
+    const header = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
+    if (header) {
+      const name2 = header[1].trim();
+      keep = name2 === "model_providers" || name2.startsWith("model_providers.");
+      if (keep) out.push(line);
+      continue;
+    }
+    if (!keep) continue;
+    if (copiedCatalog && /^\s*model_catalog_json\s*=/.test(line)) {
+      out.push(`model_catalog_json = ${JSON.stringify(copiedCatalog)}`);
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n").trimEnd() + "\n";
+}
+function parseProviderEnv(source) {
+  const result = {};
+  for (const raw of source.replace(/\r\n/g, "\n").split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!match) continue;
+    let value = match[2].trim();
+    if (value.startsWith('"') && value.endsWith('"') || value.startsWith("'") && value.endsWith("'")) value = value.slice(1, -1);
+    result[match[1]] = value;
+  }
+  return result;
+}
+function codexEnvKeys(config2) {
+  const keys = /* @__PURE__ */ new Set();
+  for (const match of config2.matchAll(/^\s*env_key\s*=\s*"([^"]+)"/gm)) keys.add(match[1]);
+  keys.add("CODEX_API_KEY");
+  keys.add("OPENAI_API_KEY");
+  return [...keys];
+}
+function parseConfigOptions(configOptions, runtime) {
+  const options = Array.isArray(configOptions) ? configOptions : [];
+  const toOptions = (option) => (Array.isArray(option?.options) ? option.options : []).map((item) => ({
+    id: String(item?.value ?? item?.id ?? ""),
+    ...typeof item?.name === "string" ? { name: item.name } : {},
+    ...typeof item?.description === "string" ? { description: item.description } : {}
+  })).filter((item) => item.id);
+  const modelOption = options.find((o) => o?.category === "model" || o?.configId === "model");
+  const effortOption = options.find((o) => o?.category === "thought_level" || o?.configId === "effort" || o?.configId === "reasoning_effort");
+  const modeOption = options.find((o) => o?.category === "mode" || o?.configId === "mode");
+  const models = toOptions(modelOption);
+  const efforts = toOptions(effortOption);
+  const modes = toOptions(modeOption);
+  const current = (option) => typeof option?.currentValue === "string" && option.currentValue ? option.currentValue : void 0;
+  let defaultMode = current(modeOption);
+  const preferredMode = runtime === "claude-code" ? "acceptEdits" : runtime === "codex" ? "workspace-write" : void 0;
+  if (preferredMode && modes.some((item) => item.id === preferredMode)) defaultMode = preferredMode;
+  return {
+    models,
+    efforts,
+    modes,
+    ...current(modelOption) ? { defaultModelId: current(modelOption) } : {},
+    ...current(effortOption) ? { defaultEffort: current(effortOption) } : {},
+    ...defaultMode ? { defaultMode } : {},
+    configIds: {
+      ...modelOption?.configId ? { model: String(modelOption.configId) } : {},
+      ...effortOption?.configId ? { effort: String(effortOption.configId) } : {},
+      ...modeOption?.configId ? { mode: String(modeOption.configId) } : {}
+    }
+  };
+}
+var AcpRuntimeProfiles = class {
+  rootDir;
+  runtimeDir;
+  homeDir;
+  profilesDir;
+  env;
+  spawn;
+  npmPath;
+  probeImpl;
+  versionCache = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.rootDir = options.rootDir;
+    this.runtimeDir = options.runtimeDir || process.env.CS_ACP_RUNTIME_DIR || DEFAULT_RUNTIME_DIR;
+    this.homeDir = options.homeDir || os.homedir();
+    this.profilesDir = path6.join(options.rootDir, "runtime-profiles");
+    this.env = options.env || process.env;
+    this.spawn = options.spawn || nodeSpawn;
+    this.npmPath = options.npmPath;
+    this.probeImpl = options.probe;
+  }
+  profileDir(runtime) {
+    return path6.join(this.profilesDir, runtime);
+  }
+  profileFile(runtime) {
+    return path6.join(this.profileDir(runtime), "profile.json");
+  }
+  privateHome(runtime) {
+    return path6.join(this.profileDir(runtime), "home");
+  }
+  readProfile(runtime) {
+    try {
+      return JSON.parse(readFileSync(this.profileFile(runtime), "utf8"));
+    } catch {
+      return null;
+    }
+  }
+  writeProfile(profile) {
+    const dir = this.profileDir(profile.runtime);
+    mkdirSync2(dir, { recursive: true, mode: 448 });
+    writeFileSync(this.profileFile(profile.runtime), JSON.stringify(profile, null, 2), { mode: 384 });
+  }
+  cliDirs() {
+    return [path6.join(this.homeDir, ".local", "bin"), path6.join(this.homeDir, "bin"), "/usr/local/bin", "/opt/homebrew/bin"];
+  }
+  findCli(runtime) {
+    const def = ACP_ADAPTERS[runtime];
+    const explicit = this.env[def.envVar];
+    if (explicit && isExecutable(explicit)) return explicit;
+    return findExecutable(def.cliName, this.cliDirs(), this.env.PATH || "");
+  }
+  async cliVersion(runtime) {
+    const cli = this.findCli(runtime);
+    if (!cli) return void 0;
+    if (this.versionCache.has(cli)) return this.versionCache.get(cli);
+    try {
+      const output2 = await this.runCapture(cli, ["--version"], 1e4);
+      const match = output2.match(/(\d+\.\d+\.\d+)/);
+      if (match) {
+        this.versionCache.set(cli, match[1]);
+        return match[1];
+      }
+    } catch {
+    }
+    return void 0;
+  }
+  adapterEntry(runtime) {
+    const def = ACP_ADAPTERS[runtime];
+    return path6.join(this.runtimeDir, "node_modules", def.adapterPackage, def.adapterEntry);
+  }
+  adapterVersion(runtime) {
+    try {
+      const manifest = JSON.parse(readFileSync(path6.join(this.runtimeDir, "node_modules", ACP_ADAPTERS[runtime].adapterPackage, "package.json"), "utf8"));
+      return typeof manifest.version === "string" ? manifest.version : void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  async runCapture(command, args, timeoutMs, env = this.env) {
+    return await new Promise((resolve3, reject) => {
+      const child = this.spawn(command, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+      let stdout = "";
+      let stderr = "";
+      const timer = setTimeout(() => {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+        }
+        reject(new Error("\u547D\u4EE4\u6267\u884C\u8D85\u65F6"));
+      }, timeoutMs);
+      child.stdout?.on("data", (chunk) => {
+        stdout += String(chunk);
+      });
+      child.stderr?.on("data", (chunk) => {
+        stderr += String(chunk);
+      });
+      child.on("error", (error63) => {
+        clearTimeout(timer);
+        reject(error63);
+      });
+      child.on("exit", (code) => {
+        clearTimeout(timer);
+        if (code === 0) resolve3(stdout || stderr);
+        else reject(new Error((stderr || stdout || `\u9000\u51FA\u7801 ${code}`).slice(-1200)));
+      });
+    });
+  }
+  findNpm() {
+    if (this.npmPath && isExecutable(this.npmPath)) return this.npmPath;
+    const fromPath = findExecutable("npm", this.cliDirs(), this.env.PATH || "");
+    if (fromPath) return fromPath;
+    const sibling = path6.join(path6.dirname(process.execPath), "npm");
+    return isExecutable(sibling) ? sibling : void 0;
+  }
+  async ensureAdapters() {
+    const installed = () => ({ codex: this.adapterVersion("codex"), "claude-code": this.adapterVersion("claude-code") });
+    const current = installed();
+    const complete = ACP_RUNTIME_IDS.every((id2) => current[id2] === ACP_ADAPTERS[id2].adapterVersion);
+    if (complete) return current;
+    const npm = this.findNpm();
+    if (!npm) throw new Error("\u8FDC\u7AEF\u7F3A\u5C11 npm\uFF0C\u65E0\u6CD5\u5B89\u88C5 ACP 2.0 \u9002\u914D\u5668\uFF1B\u8BF7\u5148\u51C6\u5907\u8FDC\u7AEF Node / npm \u73AF\u5883\u3002");
+    await mkdir6(this.runtimeDir, { recursive: true, mode: 448 });
+    await writeFile4(path6.join(this.runtimeDir, "package.json"), JSON.stringify(PACKAGE_JSON, null, 2) + "\n", { mode: 384 });
+    const packages = ACP_RUNTIME_IDS.map((id2) => `${ACP_ADAPTERS[id2].adapterPackage}@${ACP_ADAPTERS[id2].adapterVersion}`);
+    await this.runCapture(npm, ["install", "--prefix", this.runtimeDir, "--omit=optional", "--ignore-scripts", "--no-audit", "--no-fund", "--save-exact", ...packages], 3e5, { ...this.env, HOME: this.homeDir });
+    const next = installed();
+    for (const id2 of ACP_RUNTIME_IDS) {
+      if (next[id2] !== ACP_ADAPTERS[id2].adapterVersion) throw new Error(`${ACP_ADAPTERS[id2].name} ACP \u9002\u914D\u5668\u5B89\u88C5\u540E\u7248\u672C\u4E0D\u5339\u914D\uFF08\u9700\u8981 ${ACP_ADAPTERS[id2].adapterVersion}\uFF0C\u5B9E\u9645 ${next[id2] || "\u7F3A\u5931"}\uFF09\u3002`);
+    }
+    return next;
+  }
+  async importConfig(runtime) {
+    const dir = this.profileDir(runtime);
+    await mkdir6(dir, { recursive: true, mode: 448 });
+    await mkdir6(this.privateHome(runtime), { recursive: true, mode: 448 });
+    if (runtime === "codex") {
+      const sourceDir2 = path6.join(this.homeDir, ".codex");
+      const source = path6.join(sourceDir2, "config.toml");
+      const auth = path6.join(sourceDir2, "auth.json");
+      if (!existsSync2(source) && !existsSync2(auth)) throw new Error("\u8FDC\u7AEF Codex \u5C1A\u672A\u914D\u7F6E\uFF1A\u627E\u4E0D\u5230 ~/.codex/config.toml \u6216 auth.json\u3002\u8BF7\u5148\u5728\u8FDC\u7AEF\u5B8C\u6210 Codex \u767B\u5F55\u6216 provider \u914D\u7F6E\u3002");
+      let config2 = existsSync2(source) ? await readFile4(source, "utf8") : "";
+      const catalogMatch = config2.match(/^\s*model_catalog_json\s*=\s*"([^"]+)"/m);
+      let copiedCatalog;
+      if (catalogMatch) {
+        const catalogSource = path6.isAbsolute(catalogMatch[1]) ? catalogMatch[1] : path6.resolve(sourceDir2, catalogMatch[1]);
+        if (existsSync2(catalogSource)) {
+          copiedCatalog = path6.join(dir, "model-catalog.json");
+          await copyFile(catalogSource, copiedCatalog);
+          await chmod(copiedCatalog, 384);
+        }
+      }
+      const filtered = config2 ? filterCodexConfig(config2, dir, copiedCatalog) : "";
+      if (filtered) {
+        await writeFile4(path6.join(dir, "config.toml"), filtered, { mode: 384 });
+        await chmod(path6.join(dir, "config.toml"), 384);
+      }
+      if (existsSync2(auth)) {
+        await copyFile(auth, path6.join(dir, "auth.json"));
+        await chmod(path6.join(dir, "auth.json"), 384);
+      }
+      const envSource = path6.join(this.homeDir, ".config", "codex", "provider.env");
+      const importedEnv = {};
+      if (existsSync2(envSource)) {
+        const parsed = parseProviderEnv(await readFile4(envSource, "utf8"));
+        const needed = new Set(codexEnvKeys(filtered));
+        for (const [key, value] of Object.entries(parsed)) if (needed.has(key)) importedEnv[key] = value;
+      }
+      await writeFile4(path6.join(dir, "env.json"), JSON.stringify(importedEnv), { mode: 384 });
+      await chmod(path6.join(dir, "env.json"), 384);
+      return;
+    }
+    const sourceDir = path6.join(this.homeDir, ".claude");
+    const settingsSource = path6.join(sourceDir, "settings.json");
+    const credentials = path6.join(sourceDir, ".credentials.json");
+    if (!existsSync2(settingsSource) && !existsSync2(credentials)) throw new Error("\u8FDC\u7AEF Claude Code \u5C1A\u672A\u914D\u7F6E\uFF1A\u627E\u4E0D\u5230 ~/.claude/settings.json \u6216\u767B\u5F55\u51ED\u636E\u3002\u8BF7\u5148\u5728\u8FDC\u7AEF\u5B8C\u6210 Claude Code \u767B\u5F55\u6216\u914D\u7F6E\u3002");
+    const minimal = {};
+    if (existsSync2(settingsSource)) {
+      let raw;
+      try {
+        raw = JSON.parse(await readFile4(settingsSource, "utf8"));
+      } catch {
+        throw new Error("\u8FDC\u7AEF ~/.claude/settings.json \u4E0D\u662F\u6709\u6548 JSON\u3002");
+      }
+      if (raw?.env && typeof raw.env === "object" && !Array.isArray(raw.env)) minimal.env = raw.env;
+      if (raw?.permissions && typeof raw.permissions === "object") minimal.permissions = raw.permissions;
+      for (const key of ["effortLevel", "autoCompactWindow", "model", "modelPicker"]) if (raw?.[key] !== void 0) minimal[key] = raw[key];
+    }
+    await writeFile4(path6.join(dir, "settings.json"), JSON.stringify(minimal, null, 2) + "\n", { mode: 384 });
+    await chmod(path6.join(dir, "settings.json"), 384);
+    if (existsSync2(credentials)) {
+      await copyFile(credentials, path6.join(dir, ".credentials.json"));
+      await chmod(path6.join(dir, ".credentials.json"), 384);
+    }
+  }
+  async sessionEnv(runtime) {
+    const def = ACP_ADAPTERS[runtime];
+    const cli = this.findCli(runtime);
+    if (!cli) throw new Error(`\u8FDC\u7AEF\u672A\u627E\u5230 ${def.name} CLI\uFF08${def.cliName}\uFF09\uFF1B\u8BF7\u5148\u5728\u8FDC\u7AEF\u5B89\u88C5\u5E76\u767B\u5F55\u3002`);
+    const profileDir = this.profileDir(runtime);
+    const env = { ...this.env };
+    for (const key of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL", "CLAUDE_CODE_EXECUTABLE", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_PATH", "OPENAI_API_KEY", "CODEX_API_KEY"]) delete env[key];
+    env.HOME = this.privateHome(runtime);
+    env[def.envVar] = cli;
+    env.PATH = [path6.dirname(cli), path6.dirname(process.execPath), path6.join(this.homeDir, ".local", "bin"), this.env.PATH || ""].filter(Boolean).join(path6.delimiter);
+    if (runtime === "codex") {
+      env.CODEX_HOME = profileDir;
+      env.NO_BROWSER = "1";
+      try {
+        const imported = JSON.parse(await readFile4(path6.join(profileDir, "env.json"), "utf8"));
+        for (const [key, value] of Object.entries(imported)) if (typeof value === "string") env[key] = value;
+      } catch {
+      }
+    } else {
+      env.CLAUDE_CONFIG_DIR = profileDir;
+    }
+    return env;
+  }
+  async probe(runtime, cwd) {
+    const def = ACP_ADAPTERS[runtime];
+    const adapterEntry = this.adapterEntry(runtime);
+    if (!existsSync2(adapterEntry)) throw new Error(`${def.name} ACP \u9002\u914D\u5668\u5C1A\u672A\u5B89\u88C5\u3002`);
+    const env = await this.sessionEnv(runtime);
+    if (this.probeImpl) return await this.probeImpl({ runtime, cwd, env, adapterEntry });
+    return await ACP_V2_SESSION_PROBE({ runtime, cwd, env, adapterEntry });
+  }
+  async status(runtime) {
+    const def = ACP_ADAPTERS[runtime];
+    const profile = this.readProfile(runtime);
+    const cli = this.findCli(runtime);
+    const adapter = this.adapterVersion(runtime);
+    if (!profile) {
+      return { id: runtime, name: def.name, available: false, prepared: false, message: `\u5C1A\u672A\u51C6\u5907 ${def.name} \u8FD0\u884C\u65F6\uFF1B\u8BF7\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u3002`, ...cli ? { cliVersion: await this.cliVersion(runtime) } : {} };
+    }
+    const message = profile.error || (!cli ? `\u8FDC\u7AEF\u672A\u627E\u5230 ${def.name} CLI\uFF08${def.cliName}\uFF09\u3002` : !adapter || adapter !== def.adapterVersion ? `${def.name} ACP \u9002\u914D\u5668\u7248\u672C\u4E0D\u5339\u914D\u3002` : void 0);
+    const available = profile.available && !message && Boolean(profile.catalog);
+    const catalog = profile.catalog;
+    return {
+      id: runtime,
+      name: def.name,
+      available,
+      prepared: true,
+      ...message ? { message } : {},
+      ...profile.cliVersion ? { cliVersion: profile.cliVersion } : {},
+      ...profile.adapterVersion ? { adapterVersion: profile.adapterVersion } : {},
+      ...catalog ? { models: catalog.models, efforts: catalog.efforts, modes: catalog.modes, ...catalog.defaultModelId ? { defaultModelId: catalog.defaultModelId } : {}, ...catalog.defaultEffort ? { defaultEffort: catalog.defaultEffort } : {}, ...catalog.defaultMode ? { defaultMode: catalog.defaultMode } : {} } : {}
+    };
+  }
+  async catalog() {
+    return {
+      defaultRuntimeId: "dsh",
+      runtimes: [
+        { id: "dsh", name: "DSH", available: true, prepared: true },
+        await this.status("codex"),
+        await this.status("claude-code")
+      ]
+    };
+  }
+  async prepare(runtime, options = {}) {
+    if (options.confirmed !== true) throw new Error("\u51C6\u5907\u6267\u884C\u8FD0\u884C\u65F6\u9700\u8981\u663E\u5F0F\u786E\u8BA4\u3002");
+    const def = ACP_ADAPTERS[runtime];
+    const cli = this.findCli(runtime);
+    if (!cli) throw new Error(`\u8FDC\u7AEF\u672A\u627E\u5230 ${def.name} CLI\uFF08${def.cliName}\uFF09\uFF1B\u8BF7\u5148\u5728\u8FDC\u7AEF\u5B89\u88C5\u5E76\u767B\u5F55\u3002`);
+    const cliVersion = await this.cliVersion(runtime);
+    if (!cliVersion) throw new Error(`\u65E0\u6CD5\u8BFB\u53D6 ${def.name} CLI \u7248\u672C\u3002`);
+    if (!semverAtLeast(cliVersion, def.minCliVersion)) throw new Error(`${def.name} CLI \u7248\u672C ${cliVersion} \u8FC7\u4F4E\uFF1B\u9700\u8981 >= ${def.minCliVersion}\u3002`);
+    await this.ensureAdapters();
+    await this.importConfig(runtime);
+    const adapterVersion = this.adapterVersion(runtime);
+    const cwd = path6.join(this.profileDir(runtime), "probe-workspace");
+    await mkdir6(cwd, { recursive: true, mode: 448 });
+    let catalog;
+    let error63;
+    try {
+      const probed = await this.probe(runtime, cwd);
+      catalog = parseConfigOptions(probed.configOptions, runtime);
+      if (!catalog.models.length) error63 = `${def.name} \u672A\u63D0\u4F9B\u53EF\u7528\u6A21\u578B\u914D\u7F6E\uFF1B\u8BF7\u68C0\u67E5\u8FDC\u7AEF CLI \u7684\u6A21\u578B\u4E0E\u767B\u5F55\u914D\u7F6E\u3002`;
+    } catch (failure2) {
+      error63 = `\u65E0\u6CD5\u542F\u52A8 ${def.name} ACP 2.0 \u4F1A\u8BDD\uFF1A${failure2 instanceof Error ? failure2.message : String(failure2)}`;
+    }
+    this.writeProfile({ runtime, preparedAt: (/* @__PURE__ */ new Date()).toISOString(), cliPath: cli, cliVersion, ...adapterVersion ? { adapterVersion } : {}, available: !error63 && Boolean(catalog), ...error63 ? { error: error63 } : {}, ...catalog ? { catalog } : {} });
+    return await this.status(runtime);
+  }
+  /** Stored config option IDs and defaults for starting/resuming a session. */
+  async sessionConfig(runtime) {
+    return this.readProfile(runtime)?.catalog ?? null;
+  }
+  /** Path to the Studio MCP server script bundled beside the Host. */
+  mcpServerPath() {
+    const dir = path6.dirname(fileURLToPath(import.meta.url));
+    const candidate = path6.join(dir, "remote-mcp-server.js");
+    return existsSync2(candidate) ? candidate : void 0;
+  }
+};
+
+// src/host/remote/acp/session.ts
+import { spawn as spawn2 } from "node:child_process";
+import { Readable as Readable2, Writable as Writable2 } from "node:stream";
+function withTimeout2(promise2, ms, label) {
+  let timer;
+  return Promise.race([
+    promise2,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} \u8D85\u65F6`)), ms);
+    })
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+var AcpV2Session = class {
+  constructor(options) {
+    this.options = options;
+  }
+  options;
+  child;
+  conn;
+  closing = false;
+  exited = false;
+  stderr = "";
+  sessionId = "";
+  configOptions = [];
+  capabilities = {};
+  initialize = {};
+  protocolVersion = 0;
+  get stderrTail() {
+    return this.stderr.slice(-3e3);
+  }
+  get alive() {
+    return Boolean(this.child && !this.exited && !this.closing);
+  }
+  async start(input2) {
+    if (this.child) throw new Error("ACP \u4F1A\u8BDD\u5DF2\u7ECF\u542F\u52A8\u3002");
+    const child = spawn2(process.execPath, [this.options.adapterEntry], {
+      cwd: input2.cwd,
+      env: this.options.env,
+      stdio: ["pipe", "pipe", "pipe"]
+    });
+    this.child = child;
+    child.stderr?.on("data", (chunk) => {
+      const text4 = String(chunk);
+      this.stderr = (this.stderr + text4).slice(-12e3);
+      this.options.onStderr?.(text4);
+    });
+    child.on("error", (error63) => this.handleExit(new Error(`ACP \u9002\u914D\u5668\u542F\u52A8\u5931\u8D25\uFF1A${error63.message}`)));
+    child.on("exit", (code, signal) => {
+      if (!this.closing) this.handleExit(new Error(`ACP \u9002\u914D\u5668\u9000\u51FA\uFF08code=${code}, signal=${signal}\uFF09${this.stderr.trim() ? `\uFF1A${this.stderr.trim().slice(-1e3)}` : ""}`));
+      else this.exited = true;
+    });
+    const stream = ndJsonStream2(Writable2.toWeb(child.stdin), Readable2.toWeb(child.stdout));
+    const app = client({ name: "creator-studio" }).onRequest("session/request_permission", async ({ params }) => {
+      try {
+        return await this.options.onPermission(params);
+      } catch {
+        return { outcome: { outcome: "cancelled" } };
+      }
+    }).onRequest("elicitation/create", async () => ({ action: "decline" })).onRequest("*", async ({ method }) => {
+      throw new Error(`\u4E0D\u652F\u6301\u7684 ACP \u5BA2\u6237\u7AEF\u8BF7\u6C42\uFF1A${method}`);
+    }).onNotification("session/update", ({ params }) => {
+      if (!this.closing) this.options.onUpdate(params?.update);
+    });
+    const conn = app.connect(stream);
+    this.conn = conn;
+    const agent = conn.agent;
+    const init = await withTimeout2(agent.request("initialize", {
+      protocolVersion: 2,
+      info: { name: "creator-studio", version: "0.28.0" },
+      capabilities: {}
+    }), 6e4, "ACP initialize");
+    this.initialize = init;
+    this.capabilities = init?.capabilities || {};
+    this.protocolVersion = Number(init?.protocolVersion || 0);
+    if (this.protocolVersion !== 2) throw new Error(`ACP 2.0 \u534F\u5546\u5931\u8D25\uFF08\u6536\u5230\u534F\u8BAE\u7248\u672C ${String(init?.protocolVersion)}\uFF09`);
+    const systemPrompt = input2.systemPrompt ? { mode: "append", content: [{ type: "text", text: input2.systemPrompt }] } : void 0;
+    let response;
+    if (input2.sessionId) {
+      response = await withTimeout2(agent.request("session/resume", {
+        sessionId: input2.sessionId,
+        cwd: input2.cwd,
+        mcpServers: input2.mcpServers || [],
+        ...systemPrompt ? { systemPrompt } : {}
+      }), 9e4, "ACP session/resume");
+      if (String(response?.sessionId ?? input2.sessionId) !== input2.sessionId) throw new Error("ACP \u4F1A\u8BDD\u6062\u590D\u8FD4\u56DE\u4E86\u4E0D\u540C\u7684 sessionId\u3002");
+      this.sessionId = input2.sessionId;
+    } else {
+      response = await withTimeout2(agent.request("session/new", {
+        cwd: input2.cwd,
+        mcpServers: input2.mcpServers || [],
+        ...systemPrompt ? { systemPrompt } : {}
+      }), 9e4, "ACP session/new");
+      if (typeof response?.sessionId !== "string" || !response.sessionId) throw new Error("ACP 2.0 \u4F1A\u8BDD\u6CA1\u6709\u8FD4\u56DE sessionId\u3002");
+      this.sessionId = response.sessionId;
+    }
+    this.configOptions = Array.isArray(response?.configOptions) ? response.configOptions : [];
+    return { sessionId: this.sessionId, configOptions: this.configOptions, capabilities: this.capabilities, initialize: init, resumed: Boolean(input2.sessionId) };
+  }
+  handleExit(error63) {
+    if (this.exited) return;
+    this.exited = true;
+    try {
+      this.conn?.close?.();
+    } catch {
+    }
+    this.options.onExit(error63);
+  }
+  async request(method, params, timeoutMs) {
+    if (!this.conn || this.closing || this.exited) throw new Error("ACP \u4F1A\u8BDD\u5C1A\u672A\u5C31\u7EEA\u6216\u5DF2\u5173\u95ED\u3002");
+    return await withTimeout2(this.conn.agent.request(method, params), timeoutMs, method);
+  }
+  async prompt(content, idempotencyKey) {
+    const response = await this.request("session/prompt", {
+      sessionId: this.sessionId,
+      prompt: content,
+      ...idempotencyKey ? { idempotencyKey } : {}
+    }, 3e4);
+    if (typeof response?.messageId !== "string" || !response.messageId) throw new Error("ACP 2.0 \u4F1A\u8BDD\u6CA1\u6709\u786E\u8BA4\u8F93\u5165 messageId\u3002");
+    return { messageId: response.messageId };
+  }
+  async cancel() {
+    if (!this.conn || this.closing || this.exited) return;
+    await this.conn.agent.notify("session/cancel", { sessionId: this.sessionId });
+  }
+  async steer(content) {
+    return await this.request("_session/steering", {
+      sessionId: this.sessionId,
+      prompt: content,
+      _meta: { steering: { idleBehavior: "promptRequired" } }
+    }, 3e4);
+  }
+  async setConfigOption(configId, value) {
+    return await this.request("session/set_config_option", {
+      sessionId: this.sessionId,
+      configId,
+      ...typeof value === "boolean" ? { type: "boolean", value } : { type: "id", value: String(value) }
+    }, 3e4);
+  }
+  async setTitle(title) {
+    return await this.request("session/set_title", { sessionId: this.sessionId, title }, 15e3);
+  }
+  async close() {
+    if (this.closing) return;
+    this.closing = true;
+    try {
+      if (this.conn && this.sessionId && !this.exited) {
+        await withTimeout2(this.conn.agent.request("session/close", { sessionId: this.sessionId }), 5e3, "ACP session/close");
+      }
+    } catch {
+    }
+    try {
+      this.conn?.close?.();
+    } catch {
+    }
+    try {
+      this.child?.stdin?.end();
+    } catch {
+    }
+    await new Promise((resolve3) => {
+      if (!this.child || this.child.exitCode !== null) {
+        resolve3();
+        return;
+      }
+      const timer = setTimeout(() => {
+        try {
+          this.child?.kill("SIGKILL");
+        } catch {
+        }
+        resolve3();
+      }, 4e3);
+      this.child.once("exit", () => {
+        clearTimeout(timer);
+        resolve3();
+      });
+    });
+    this.exited = true;
+  }
+};
+
+// src/host/remote/acp/manager.ts
+var AsyncQueue2 = class {
+  values = [];
+  waiters = [];
+  done = false;
+  push(value) {
+    if (this.done) return;
+    const waiter = this.waiters.shift();
+    if (waiter) waiter({ value, done: false });
+    else this.values.push(value);
+  }
+  end() {
+    if (this.done) return;
+    this.done = true;
+    while (this.waiters.length) this.waiters.shift()({ value: void 0, done: true });
+  }
+  async *[Symbol.asyncIterator]() {
+    for (; ; ) {
+      if (this.values.length) {
+        yield this.values.shift();
+        continue;
+      }
+      if (this.done) return;
+      const next = await new Promise((resolve3) => this.waiters.push(resolve3));
+      if (next.done) return;
+      yield next.value;
+    }
+  }
+};
+function textFromContent(content) {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) return content.map(textFromContent).join("");
+  if (content && typeof content === "object") {
+    const block = content;
+    if (block.type === "text" && typeof block.text === "string") return block.text;
+    if (Array.isArray(block.content)) return textFromContent(block.content);
+  }
+  return "";
+}
+function errorCode(error63, fallback) {
+  const code = error63?.code;
+  return typeof code === "string" && code ? code : fallback;
+}
+var AcpRuntimeManager = class {
+  constructor(options) {
+    this.options = options;
+    this.rootDir = options.rootDir;
+    this.attachments = options.attachments;
+    this.profiles = options.profiles || new AcpRuntimeProfiles({ rootDir: options.rootDir, env: options.env });
+    this.mcpServerPathOverride = options.mcpServerPath;
+    this.env = options.env;
+  }
+  options;
+  profiles;
+  rootDir;
+  attachments;
+  sessions = /* @__PURE__ */ new Map();
+  journals = /* @__PURE__ */ new Map();
+  pendingPermissions = /* @__PURE__ */ new Map();
+  interactionSubscribers = /* @__PURE__ */ new Set();
+  decisions = /* @__PURE__ */ new Map();
+  toolServer;
+  toolUrl;
+  toolSecret = randomUUID5();
+  mcpServerPathOverride;
+  env;
+  disposed = false;
+  async runtimeCatalog() {
+    return await this.profiles.catalog();
+  }
+  async runtimes() {
+    return await this.profiles.catalog();
+  }
+  async prepareRuntime(runtime, confirmed) {
+    if (!ACP_RUNTIME_IDS.includes(runtime)) throw new Error("\u4E0D\u652F\u6301\u7684\u6267\u884C\u8FD0\u884C\u65F6\u3002");
+    return await this.profiles.prepare(runtime, { confirmed });
+  }
+  journalPath(studioSessionId) {
+    return path7.join(this.rootDir, "sessions", studioSessionId, ".creator-studio", "runtime-events.ndjson");
+  }
+  journal(studioSessionId) {
+    let journal = this.journals.get(studioSessionId);
+    if (journal) return journal;
+    const events = [];
+    try {
+      const raw = readFileSync2(this.journalPath(studioSessionId), "utf8");
+      for (const line of raw.split("\n")) {
+        if (!line.trim()) continue;
+        try {
+          const event = JSON.parse(line);
+          if (Number.isSafeInteger(event.seq) && typeof event.type === "string") events.push(event);
+        } catch {
+        }
+      }
+    } catch {
+    }
+    events.sort((a, b) => a.seq - b.seq);
+    journal = { events, seq: events.at(-1)?.seq ?? 0, subscribers: /* @__PURE__ */ new Set() };
+    this.journals.set(studioSessionId, journal);
+    return journal;
+  }
+  appendEvent(studioSessionId, type, data) {
+    const journal = this.journal(studioSessionId);
+    const event = { seq: ++journal.seq, type, data };
+    journal.events.push(event);
+    try {
+      const file2 = this.journalPath(studioSessionId);
+      mkdirSync3(path7.dirname(file2), { recursive: true, mode: 448 });
+      appendFileSync(file2, JSON.stringify(event) + "\n", { encoding: "utf8", mode: 384 });
+    } catch {
+    }
+    for (const subscriber of journal.subscribers) subscriber.push({ type: "event", event });
+    return event;
+  }
+  stateOf(live) {
+    return {
+      running: live?.running === true,
+      queue: (live?.queue ?? []).map((item) => ({ id: item.id, placement: "queued", content: item.chatContent })),
+      pendingInput: []
+    };
+  }
+  broadcastState(studioSessionId) {
+    const journal = this.journal(studioSessionId);
+    const state = this.stateOf(this.sessions.get(studioSessionId));
+    for (const subscriber of journal.subscribers) subscriber.push({ type: "state", ...state });
+  }
+  async sessionState(studioSessionId) {
+    return this.stateOf(this.sessions.get(studioSessionId));
+  }
+  async sessionEvents(studioSessionId, beforeSeq, maxMessages = 100) {
+    const journal = this.journal(studioSessionId);
+    let events = journal.events;
+    if (beforeSeq !== void 0) events = events.filter((event) => event.seq < beforeSeq);
+    const page = events.slice(-Math.max(1, maxMessages));
+    return { records: page.map((event) => ({ type: "event", event })), hasMore: events.length > page.length };
+  }
+  async *sessionFollow(studioSessionId, signal) {
+    if (signal?.aborted) return;
+    const journal = this.journal(studioSessionId);
+    const subscriber = new AsyncQueue2();
+    journal.subscribers.add(subscriber);
+    const stop = () => subscriber.end();
+    signal?.addEventListener("abort", stop, { once: true });
+    try {
+      const recent = journal.events.slice(-15);
+      const live = this.sessions.get(studioSessionId);
+      yield {
+        type: "snapshot",
+        records: recent.map((event) => ({ type: "event", event })),
+        hasMore: journal.events.length > recent.length,
+        cursor: journal.seq,
+        ...this.stateOf(live),
+        state: this.stateOf(live)
+      };
+      for await (const frame of subscriber) {
+        if (signal?.aborted) break;
+        yield frame;
+      }
+    } finally {
+      signal?.removeEventListener("abort", stop);
+      journal.subscribers.delete(subscriber);
+      subscriber.end();
+    }
+  }
+  async *interactionStream(signal) {
+    if (signal?.aborted) return;
+    const subscriber = new AsyncQueue2();
+    this.interactionSubscribers.add(subscriber);
+    const stop = () => subscriber.end();
+    signal?.addEventListener("abort", stop, { once: true });
+    try {
+      for (const pending of this.pendingPermissions.values()) subscriber.push({ type: "interaction", interaction: pending.interaction });
+      for await (const frame of subscriber) {
+        if (signal?.aborted) break;
+        yield frame;
+      }
+    } finally {
+      signal?.removeEventListener("abort", stop);
+      this.interactionSubscribers.delete(subscriber);
+      subscriber.end();
+    }
+  }
+  hasActiveWork() {
+    for (const live of this.sessions.values()) {
+      if (live.running || live.activeTurn || live.queue.length) return true;
+    }
+    return this.pendingPermissions.size > 0;
+  }
+  hasLiveSession(studioSessionId) {
+    const live = this.sessions.get(studioSessionId);
+    return Boolean(live && !live.closed && live.proc.alive);
+  }
+  async ensureSession(binding) {
+    if (this.disposed) throw new AgentSessionError("ACP \u8FD0\u884C\u65F6\u6B63\u5728\u5173\u95ED\u3002", "RUNTIME_UNAVAILABLE");
+    const studioSessionId = binding.sessionId;
+    const existing = this.sessions.get(studioSessionId);
+    if (existing && !existing.closed && existing.proc.alive) return existing;
+    const runtime = binding.runtime || binding.spec.runtime;
+    const def = ACP_ADAPTERS[runtime];
+    if (!def) throw new AgentSessionError("\u4E0D\u652F\u6301\u7684 ACP \u8FD0\u884C\u65F6\u3002", "RUNTIME_UNAVAILABLE");
+    const info = await this.profiles.status(runtime);
+    if (!info.available) throw new AgentSessionError(info.message || `${def.name} \u8FD0\u884C\u65F6\u5C1A\u672A\u51C6\u5907\uFF1B\u8BF7\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u8FD0\u884C\u65F6\u3002`, "RUNTIME_UNAVAILABLE");
+    await mkdir7(binding.cwd, { recursive: true, mode: 448 });
+    const cwd = await realpath2(binding.cwd);
+    const spec = binding.spec;
+    const skills2 = spec.skills ?? [];
+    const mounted = await syncBotSkills(cwd, skills2, runtime);
+    if (skills2.length && !mounted) throw new AgentSessionError("\u65E0\u6CD5\u628A Bot \u7ED1\u5B9A\u7684 Skill \u6302\u8F7D\u5230 ACP \u4F1A\u8BDD\u5DE5\u4F5C\u533A\u3002", "SKILL_MOUNT_FAILED");
+    const systemPrompt = buildBotConversationSystemPrompt({ role: spec.role, skills: skills2, nativeSkills: true, runtime });
+    const mcpServers = await this.mcpServerConfig(studioSessionId);
+    const env = await this.profiles.sessionEnv(runtime);
+    const adapterEntry = this.profiles.adapterEntry(runtime);
+    if (!existsSync3(adapterEntry)) throw new AgentSessionError(`${def.name} ACP 2.0 \u9002\u914D\u5668\u672A\u5B89\u88C5\u3002`, "RUNTIME_UNAVAILABLE");
+    let live;
+    const createSession = this.options.createSession ?? ((options) => new AcpV2Session(options));
+    const proc = createSession({
+      runtime,
+      adapterEntry,
+      env,
+      onUpdate: (update) => {
+        if (live) this.handleUpdate(live, update);
+      },
+      onPermission: (params) => this.handlePermission(live, params),
+      onExit: (error63) => {
+        if (live) this.handleExit(live, error63);
+      }
+    });
+    live = {
+      studioSessionId,
+      runtime,
+      binding,
+      spec,
+      cwd,
+      proc,
+      runtimeSessionId: binding.runtimeSessionId || "",
+      running: false,
+      state: "idle",
+      starting: true,
+      closed: false,
+      queue: [],
+      assistant: /* @__PURE__ */ new Map(),
+      assistantOrder: [],
+      turnSeq: this.journal(studioSessionId).events.filter((event) => event.type === "turn/start").length,
+      configOptions: [],
+      steeringSupported: false
+    };
+    this.sessions.set(studioSessionId, live);
+    let started;
+    try {
+      started = await proc.start({ cwd, sessionId: binding.runtimeSessionId || void 0, systemPrompt, mcpServers });
+    } catch (error63) {
+      live.closed = true;
+      this.sessions.delete(studioSessionId);
+      try {
+        await proc.close();
+      } catch {
+      }
+      const message = error63 instanceof Error ? error63.message : String(error63);
+      throw new AgentSessionError(binding.runtimeSessionId ? `\u65E0\u6CD5\u6062\u590D ${def.name} \u4F1A\u8BDD\uFF1A${message}` : `\u65E0\u6CD5\u542F\u52A8 ${def.name} \u4F1A\u8BDD\uFF1A${message}`, binding.runtimeSessionId ? "SESSION_RESUME_FAILED" : "SESSION_START_FAILED");
+    }
+    live.runtimeSessionId = started.sessionId;
+    live.configOptions = started.configOptions;
+    live.steeringSupported = started.initialize?._meta?.steering?.supported === true;
+    const parsed = parseConfigOptions(started.configOptions, runtime);
+    const stored = await this.profiles.sessionConfig(runtime);
+    const config2 = binding.spec.runtimeConfig || {};
+    const configIds = { ...stored?.configIds || {}, ...parsed.configIds };
+    const wanted = [
+      { key: "model", value: config2.model || stored?.defaultModelId || parsed.defaultModelId },
+      { key: "effort", value: config2.reasoningEffort || stored?.defaultEffort || parsed.defaultEffort },
+      { key: "mode", value: config2.mode || stored?.defaultMode || parsed.defaultMode }
+    ];
+    try {
+      for (const item of wanted) {
+        const configId = configIds[item.key];
+        if (!configId || !item.value) continue;
+        const option = live.configOptions.find((entry) => entry?.configId === configId);
+        if (option && String(option.currentValue ?? "") === String(item.value)) continue;
+        const response = await proc.setConfigOption(configId, item.value);
+        if (Array.isArray(response?.configOptions)) live.configOptions = response.configOptions;
+      }
+    } catch (error63) {
+      live.closed = true;
+      this.sessions.delete(studioSessionId);
+      try {
+        await proc.close();
+      } catch {
+      }
+      throw new AgentSessionError(`\u65E0\u6CD5\u5E94\u7528 ${def.name} \u4F1A\u8BDD\u914D\u7F6E\uFF1A${error63 instanceof Error ? error63.message : String(error63)}`, binding.runtimeSessionId ? "SESSION_RESUME_FAILED" : "SESSION_START_FAILED");
+    }
+    live.starting = false;
+    binding.runtime = runtime;
+    binding.runtimeSessionId = live.runtimeSessionId;
+    binding.runtimeReady = true;
+    this.options.onBindingUpdate?.(binding);
+    this.broadcastState(studioSessionId);
+    return live;
+  }
+  flushAssistant(live, messageId) {
+    const ids = messageId ? [messageId] : [...live.assistantOrder];
+    for (const id2 of ids) {
+      const text4 = live.assistant.get(id2);
+      live.assistant.delete(id2);
+      live.assistantOrder = live.assistantOrder.filter((item) => item !== id2);
+      if (text4 && text4.trim()) this.appendEvent(live.studioSessionId, "assistant/message", { message: { content: [{ type: "text", text: text4 }] } });
+    }
+    if (!messageId) live.currentAssistantId = void 0;
+    else if (live.currentAssistantId === messageId) live.currentAssistantId = void 0;
+  }
+  updateAssistant(live, messageId, text4, replace = false) {
+    if (live.currentAssistantId && live.currentAssistantId !== messageId) this.flushAssistant(live, live.currentAssistantId);
+    if (!live.assistant.has(messageId)) {
+      live.assistant.set(messageId, "");
+      live.assistantOrder.push(messageId);
+    }
+    live.assistant.set(messageId, replace ? text4 : (live.assistant.get(messageId) || "") + text4);
+    live.currentAssistantId = messageId;
+  }
+  handleUpdate(live, update) {
+    if (!update || live.closed) return;
+    const type = update.sessionUpdate;
+    if (type === "state_update") {
+      const state = String(update.state || "idle");
+      live.state = state;
+      if (state === "idle") {
+        if (live.activeTurn && !live.activeTurn.started) {
+          live.activeTurn.pendingIdle = update;
+          return;
+        }
+        this.finalizeTurn(live, update);
+      } else {
+        live.running = true;
+        this.broadcastState(live.studioSessionId);
+      }
+      return;
+    }
+    if (type === "agent_message_chunk") {
+      const messageId = String(update.messageId || live.activeTurn?.inputId || "assistant");
+      this.updateAssistant(live, messageId, textFromContent(update.content));
+      return;
+    }
+    if (type === "agent_message") {
+      const messageId = String(update.messageId || live.activeTurn?.inputId || "assistant");
+      if (update.content !== void 0) this.updateAssistant(live, messageId, textFromContent(update.content), true);
+      return;
+    }
+    if (type === "config_option_update" && Array.isArray(update.configOptions)) {
+      live.configOptions = update.configOptions;
+      return;
+    }
+  }
+  finalizeTurn(live, update) {
+    const turn = live.activeTurn;
+    if (!turn) {
+      live.running = false;
+      live.state = "idle";
+      this.broadcastState(live.studioSessionId);
+      return;
+    }
+    this.flushAssistant(live);
+    const stopReason = typeof update?.stopReason === "string" ? update.stopReason : "";
+    const failure2 = update?.error;
+    const reason = failure2 || stopReason === "error" ? { kind: "error", error: { message: String(failure2?.message || failure2?.code || "ACP \u4F1A\u8BDD\u6267\u884C\u5931\u8D25"), ...typeof failure2?.code === "string" ? { code: failure2.code } : {} } } : stopReason === "cancelled" ? { kind: "cancelled" } : { kind: "completed", ...stopReason ? { stopReason } : {} };
+    if (turn.started) this.appendEvent(live.studioSessionId, "turn/end", { turn: turn.turn, reason });
+    live.activeTurn = void 0;
+    live.running = false;
+    live.state = "idle";
+    turn.resolveIdle();
+    this.broadcastState(live.studioSessionId);
+    if (live.queue.length && !live.closed) void this.startNextQueued(live);
+  }
+  async contentForInput(live, input2) {
+    const blocks = [{ type: "text", text: input2.text }];
+    const chatContent = [{ type: "text", text: input2.text }];
+    for (const attachment of input2.attachments ?? []) {
+      if (attachment.kind === "image" && attachment.image) {
+        chatContent.push({ type: "image", attachment: { name: attachment.name } });
+        let embedded = false;
+        try {
+          const hostPath = this.attachments?.imageHostPath?.(attachment.image);
+          if (hostPath && existsSync3(hostPath)) {
+            const bytes = await readFile5(hostPath);
+            if (bytes.length <= 32 * 1024 * 1024) {
+              blocks.push({ type: "image", mimeType: attachment.image.mediaType, data: bytes.toString("base64") });
+              embedded = true;
+            }
+          }
+        } catch {
+        }
+        if (!embedded) blocks.push({ type: "text", text: `[\u56FE\u7247\u9644\u4EF6\uFF1A${attachment.name}] \u65E0\u6CD5\u5185\u5D4C\u5230\u5F53\u524D ACP \u4F1A\u8BDD\uFF0C\u8BF7\u8BA9\u7528\u6237\u91CD\u65B0\u4E0A\u4F20\u6216\u63D0\u4F9B\u6587\u4EF6\u8DEF\u5F84\u3002` });
+      } else if (attachment.kind === "file" && attachment.file) {
+        chatContent.push({ type: "file", attachment: { name: attachment.name } });
+        let copied = false;
+        try {
+          const hostPath = this.attachments?.fileHostPath?.(attachment.file);
+          if (hostPath && existsSync3(hostPath)) {
+            const dir = path7.join(live.cwd, ".creator-studio", "attachments");
+            await mkdir7(dir, { recursive: true, mode: 448 });
+            const safe = `${randomUUID5().slice(0, 8)}-${path7.basename(attachment.name).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "attachment"}`;
+            const target = path7.join(dir, safe);
+            await copyFile2(hostPath, target);
+            blocks.push({ type: "resource_link", uri: pathToFileURL(target).href, name: attachment.name, mimeType: "application/octet-stream" });
+            blocks.push({ type: "text", text: `[\u9644\u4EF6\u6587\u4EF6] ${attachment.name} \u5DF2\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u5DE5\u4F5C\u533A\uFF1A${target}` });
+            copied = true;
+          }
+        } catch {
+        }
+        if (!copied) blocks.push({ type: "text", text: `[\u9644\u4EF6\u6587\u4EF6\uFF1A${attachment.name}] \u65E0\u6CD5\u590D\u5236\u5230\u5F53\u524D ACP \u4F1A\u8BDD\uFF0C\u8BF7\u8BA9\u7528\u6237\u91CD\u65B0\u4E0A\u4F20\u3002` });
+      }
+    }
+    return { blocks, chatContent };
+  }
+  async startTurn(live, input2) {
+    if (live.closed) throw new AgentSessionError("ACP \u4F1A\u8BDD\u5DF2\u5173\u95ED\u3002", "SESSION_CLOSED");
+    let resolveIdle;
+    const idle = new Promise((resolve3) => {
+      resolveIdle = resolve3;
+    });
+    const turn = { inputId: input2.id, turn: ++live.turnSeq, started: false, accepted: false, resolveIdle, idle };
+    live.activeTurn = turn;
+    let accepted;
+    try {
+      accepted = await live.proc.prompt(input2.blocks, input2.id);
+    } catch (error63) {
+      if (live.activeTurn === turn) live.activeTurn = void 0;
+      if (live.state === "idle") live.running = false;
+      this.broadcastState(live.studioSessionId);
+      throw error63;
+    }
+    if (live.activeTurn !== turn) {
+      turn.resolveIdle();
+      return { accepted: true, messageId: accepted.messageId };
+    }
+    turn.started = true;
+    turn.accepted = true;
+    turn.messageId = accepted.messageId;
+    this.appendEvent(live.studioSessionId, "user/message", { id: input2.id, role: "user", source: { kind: "user" }, content: input2.chatContent });
+    this.appendEvent(live.studioSessionId, "turn/start", { turn: turn.turn });
+    live.running = true;
+    live.state = "running";
+    this.broadcastState(live.studioSessionId);
+    if (turn.pendingIdle) {
+      const pending = turn.pendingIdle;
+      turn.pendingIdle = void 0;
+      this.finalizeTurn(live, pending);
+    }
+    return { accepted: true, messageId: accepted.messageId };
+  }
+  async startNextQueued(live) {
+    if (live.closed || live.activeTurn || !live.queue.length) return;
+    const input2 = live.queue.shift();
+    try {
+      await this.startTurn(live, input2);
+    } catch (error63) {
+      this.appendEvent(live.studioSessionId, "user/message", { id: input2.id, role: "user", source: { kind: "user" }, content: input2.chatContent });
+      this.appendEvent(live.studioSessionId, "turn/start", { turn: ++live.turnSeq });
+      this.appendEvent(live.studioSessionId, "turn/end", { turn: live.turnSeq, reason: { kind: "error", error: { message: error63 instanceof Error ? error63.message : String(error63) } } });
+      this.broadcastState(live.studioSessionId);
+      if (live.queue.length && !live.closed) void this.startNextQueued(live);
+    }
+  }
+  async enqueuePrompt(binding, input2) {
+    const live = await this.ensureSession(binding);
+    const content = await this.contentForInput(live, input2);
+    const queued = { id: input2.inputId, text: input2.text, attachments: input2.attachments, chatContent: content.chatContent, blocks: content.blocks };
+    if (live.activeTurn || live.running) {
+      live.queue.push(queued);
+      this.broadcastState(live.studioSessionId);
+      return { queued: true, accepted: true };
+    }
+    await this.startTurn(live, queued);
+    return { queued: false, accepted: true };
+  }
+  async updateQueue(studioSessionId, itemId, action) {
+    const live = this.sessions.get(studioSessionId);
+    const index = live?.queue.findIndex((item2) => item2.id === itemId) ?? -1;
+    if (!live || index < 0) throw Object.assign(new Error("\u8FD9\u6761\u5F85\u53D1\u9001\u6D88\u606F\u5DF2\u88AB\u5904\u7406\u6216\u79FB\u9664\u3002"), { code: "QUEUE_ITEM_NOT_FOUND" });
+    if (action.kind === "remove") {
+      live.queue.splice(index, 1);
+      this.options.onInputCut?.(itemId);
+      this.broadcastState(studioSessionId);
+      return { accepted: true };
+    }
+    if (!live.running || !live.steeringSupported) throw Object.assign(new Error("\u5F53\u524D\u8F6E\u6B21\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0\uFF0C\u6D88\u606F\u4ECD\u5728\u5F85\u53D1\u9001\u961F\u5217\u3002"), { code: "STEER_UNAVAILABLE" });
+    const item = live.queue[index];
+    try {
+      await live.proc.steer(item.blocks);
+    } catch {
+      throw Object.assign(new Error("\u5F53\u524D\u8F6E\u6B21\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0\uFF0C\u6D88\u606F\u4ECD\u5728\u5F85\u53D1\u9001\u961F\u5217\u3002"), { code: "STEER_UNAVAILABLE" });
+    }
+    live.queue.splice(index, 1);
+    this.appendEvent(studioSessionId, "user/message", { id: item.id, role: "user", source: { kind: "user" }, content: item.chatContent });
+    this.broadcastState(studioSessionId);
+    return { accepted: true };
+  }
+  async clearQueue(studioSessionId) {
+    const live = this.sessions.get(studioSessionId);
+    if (live) {
+      for (const item of live.queue.splice(0)) this.options.onInputCut?.(item.id);
+      this.broadcastState(studioSessionId);
+    }
+    return { queueCleared: true };
+  }
+  async cancel(studioSessionId, options = {}) {
+    const live = this.sessions.get(studioSessionId);
+    if (!live || live.closed) return { stopped: true, idle: true };
+    if (options.clearQueue) for (const item of live.queue.splice(0)) this.options.onInputCut?.(item.id);
+    const turn = live.activeTurn;
+    if (!turn && !live.running) {
+      this.broadcastState(studioSessionId);
+      return { stopped: true, idle: true };
+    }
+    try {
+      await live.proc.cancel();
+    } catch {
+    }
+    if (turn) {
+      const settled = await Promise.race([turn.idle.then(() => true), new Promise((resolve3) => setTimeout(() => resolve3(false), 15e3))]);
+      return { stopped: settled, idle: settled };
+    }
+    const deadline = Date.now() + 15e3;
+    while (Date.now() < deadline && live.running && !live.closed) await new Promise((resolve3) => setTimeout(resolve3, 100));
+    return { stopped: !live.running || live.closed, idle: !live.running || live.closed };
+  }
+  handleExit(live, error63) {
+    if (live.closed) return;
+    live.closed = true;
+    const pending = [...this.pendingPermissions.values()].filter((item) => item.live === live);
+    for (const item of pending) {
+      this.pendingPermissions.delete(item.eventId);
+      item.resolve({ outcome: { outcome: "cancelled" } });
+      this.emitInteraction({ type: "cancel", eventId: item.eventId });
+    }
+    const turn = live.activeTurn;
+    if (turn) {
+      this.flushAssistant(live);
+      if (turn.started) this.appendEvent(live.studioSessionId, "turn/end", { turn: turn.turn, reason: { kind: "error", error: { message: error63.message, code: errorCode(error63, "ADAPTER_EXIT") } } });
+      live.activeTurn = void 0;
+      turn.resolveIdle();
+    }
+    live.running = false;
+    live.state = "idle";
+    for (const item of live.queue.splice(0)) this.options.onInputCut?.(item.id);
+    this.sessions.delete(live.studioSessionId);
+    this.broadcastState(live.studioSessionId);
+  }
+  emitInteraction(frame) {
+    for (const subscriber of this.interactionSubscribers) subscriber.push(frame);
+  }
+  async handlePermission(live, params) {
+    const eventId = `acp-${randomUUID5()}`;
+    const toolCall = params?.subject?.type === "tool_call" ? params.subject.toolCall : void 0;
+    const command = params?.subject?.type === "command" ? params.subject.command : void 0;
+    const toolName = String(params?.title || toolCall?.title || toolCall?.name || command || "\u5DE5\u5177\u8C03\u7528");
+    const request = {
+      toolName,
+      ...typeof params?.title === "string" ? { title: params.title } : {},
+      ...typeof params?.description === "string" ? { description: params.description } : {},
+      ...toolCall ? { toolCall } : {},
+      ...command ? { command, cwd: params.subject.cwd } : {},
+      options: Array.isArray(params?.options) ? params.options : []
+    };
+    const interaction = {
+      eventId,
+      agentId: live.studioSessionId,
+      event: "approval/request",
+      request,
+      generation: 1,
+      bootId: this.options.bootId?.(),
+      source: "studio"
+    };
+    return await new Promise((resolve3) => {
+      this.pendingPermissions.set(eventId, { eventId, interaction, resolve: resolve3, live });
+      this.emitInteraction({ type: "interaction", interaction });
+    });
+  }
+  async answerInteraction(eventId, outcome, decisionId) {
+    if (outcome !== "allowed-once" && outcome !== "rejected") throw Object.assign(new Error("\u4E0D\u652F\u6301\u7684\u6743\u9650\u56DE\u7B54\u3002"), { code: "VALIDATION_ERROR" });
+    const hash2 = createHash5("sha256").update(JSON.stringify([decisionId, outcome])).digest("hex");
+    const previous = this.decisions.get(eventId);
+    if (previous) {
+      if (previous.hash !== hash2) throw Object.assign(new Error("\u540C\u4E00\u6743\u9650\u8BF7\u6C42\u7684\u56DE\u7B54\u4E0D\u4E00\u81F4\u3002"), { code: "OPERATION_CONFLICT" });
+      return { settled: true };
+    }
+    const pending = this.pendingPermissions.get(eventId);
+    if (!pending) throw Object.assign(new Error("\u6743\u9650\u8BF7\u6C42\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0\u3002"), { code: "EXPIRED_EVENT" });
+    const options = Array.isArray(pending.interaction.request.options) ? pending.interaction.request.options : [];
+    const selected = outcome === "allowed-once" ? options.find((option) => option?.kind === "allow_once") : options.find((option) => option?.kind === "reject_once");
+    const response = selected ? { outcome: { outcome: "selected", optionId: selected.optionId } } : { outcome: { outcome: "cancelled" } };
+    this.decisions.set(eventId, { hash: hash2, status: "settled" });
+    this.pendingPermissions.delete(eventId);
+    pending.resolve(response);
+    this.emitInteraction({ type: "cancel", eventId });
+    return { settled: true };
+  }
+  async ensureToolServer() {
+    if (this.toolUrl) return;
+    const server = http.createServer(async (req, res) => {
+      const reply = (status, value) => {
+        res.statusCode = status;
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(JSON.stringify(value));
+      };
+      try {
+        if (req.method !== "POST" || req.url !== "/tool") {
+          reply(404, { ok: false, error: { message: "not found" } });
+          return;
+        }
+        const chunks = [];
+        let bytes = 0;
+        for await (const chunk of req) {
+          const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          bytes += buffer.length;
+          if (bytes > 4 * 1024 * 1024) {
+            reply(413, { ok: false, error: { message: "payload too large" } });
+            return;
+          }
+          chunks.push(buffer);
+        }
+        const body3 = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+        const sessionId = typeof body3.sessionId === "string" ? body3.sessionId : "";
+        const token = typeof req.headers.authorization === "string" ? req.headers.authorization.replace(/^Bearer\s+/i, "") : "";
+        const expected = createHash5("sha256").update(`${this.toolSecret}:${sessionId}`).digest("hex");
+        if (!sessionId || token !== expected) {
+          reply(403, { ok: false, error: { message: "forbidden" } });
+          return;
+        }
+        if (!this.hasLiveSession(sessionId)) {
+          reply(409, { ok: false, error: { message: "\u4F1A\u8BDD\u672A\u8FD0\u884C" } });
+          return;
+        }
+        if (!this.options.onToolCall) {
+          reply(500, { ok: false, error: { message: "\u5DE5\u5177\u56DE\u8C03\u672A\u914D\u7F6E" } });
+          return;
+        }
+        const name2 = String(body3.name || "");
+        const args = body3.args ?? {};
+        const callId = String(body3.callId || randomUUID5());
+        try {
+          const result = await this.options.onToolCall(sessionId, name2, args, callId);
+          reply(200, { ok: true, result });
+        } catch (error63) {
+          reply(200, { ok: false, error: { message: error63 instanceof Error ? error63.message : String(error63), code: errorCode(error63, "TOOL_FAILED") } });
+        }
+      } catch (error63) {
+        reply(400, { ok: false, error: { message: error63 instanceof Error ? error63.message : String(error63) } });
+      }
+    });
+    await new Promise((resolve3, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", () => resolve3());
+    });
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("\u65E0\u6CD5\u542F\u52A8 Studio MCP \u5DE5\u5177\u670D\u52A1\u3002");
+    this.toolServer = server;
+    this.toolUrl = `http://127.0.0.1:${address.port}/tool`;
+  }
+  async mcpServerConfig(studioSessionId) {
+    const script = this.mcpServerPathOverride || this.profiles.mcpServerPath();
+    if (!script || !existsSync3(script)) throw new AgentSessionError("Studio MCP Server \u811A\u672C\u7F3A\u5931\uFF0C\u65E0\u6CD5\u5411 ACP \u4F1A\u8BDD\u63D0\u4F9B\u4EFB\u52A1\u4E66\u4E0E\u5B8C\u6210\u5DE5\u5177\u3002", "MCP_SERVER_UNAVAILABLE");
+    await this.ensureToolServer();
+    const token = createHash5("sha256").update(`${this.toolSecret}:${studioSessionId}`).digest("hex");
+    return [{
+      type: "stdio",
+      name: "creator-studio",
+      command: process.execPath,
+      args: [script],
+      env: [
+        { name: "CS_MCP_URL", value: this.toolUrl },
+        { name: "CS_MCP_TOKEN", value: token },
+        { name: "CS_MCP_SESSION", value: studioSessionId }
+      ]
+    }];
+  }
+  async shutdown() {
+    this.disposed = true;
+    for (const live of [...this.sessions.values()]) {
+      live.closed = true;
+      try {
+        await live.proc.close();
+      } catch {
+      }
+    }
+    this.sessions.clear();
+    for (const pending of [...this.pendingPermissions.values()]) {
+      pending.resolve({ outcome: { outcome: "cancelled" } });
+    }
+    this.pendingPermissions.clear();
+    for (const subscriber of this.interactionSubscribers) subscriber.end();
+    this.interactionSubscribers.clear();
+    for (const journal of this.journals.values()) for (const subscriber of journal.subscribers) subscriber.end();
+    this.journals.clear();
+    if (this.toolServer) {
+      const server = this.toolServer;
+      this.toolServer = void 0;
+      await new Promise((resolve3) => {
+        server.close(() => resolve3());
+        setTimeout(resolve3, 1e3).unref?.();
+      });
+    }
+  }
+  dispose() {
+    void this.shutdown();
+  }
+};
+
 // src/host/remote/runtime.ts
 var fail2 = (message, code = "INVALID_STATE") => {
   throw new StudioError(message, code);
@@ -29430,7 +36390,8 @@ var toolId = (payload) => {
   const m = payload._tool;
   return typeof m?.operationId === "string" ? m.operationId : void 0;
 };
-var supported = /* @__PURE__ */ new Set(["conversation.create", "conversation.select", "conversation.bot.set", "conversation.model.set", "conversation.preset.set", "conversation.chat", "conversation.rename", "conversation.archive", "conversation.restore", "conversation.delete", "attachment.add", "attachment.remove", "attachment.clear", "creation.execute", "creation.abandon", "conversation.stop", "session.cancel", "session.queue.clear", "model.catalog"]);
+var record3 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+var supported = /* @__PURE__ */ new Set(["conversation.create", "conversation.select", "conversation.bot.set", "conversation.model.set", "conversation.runtime.set", "conversation.preset.set", "conversation.chat", "conversation.rename", "conversation.archive", "conversation.restore", "conversation.delete", "attachment.add", "attachment.remove", "attachment.clear", "creation.execute", "creation.abandon", "conversation.stop", "session.cancel", "session.queue.clear", "model.catalog"]);
 var TERMINAL_SYNC_MEDIA_ERRORS = /* @__PURE__ */ new Set(["VALIDATION_ERROR", "MEDIA_CWD_UNAVAILABLE", "MEDIA_AUTH_MISSING", "MEDIA_MODEL_UNAVAILABLE", "MEDIA_UNAVAILABLE", "MEDIA_API_ERROR", "MEDIA_DOWNLOAD_FAILED", "MEDIA_ABORTED"]);
 function mediaWorkUnknown(value) {
   if (value.status !== "unknown") return false;
@@ -29440,7 +36401,7 @@ function mediaWorkUnknown(value) {
 var RemoteStudioCoordinator = class {
   constructor(options) {
     this.options = options;
-    mkdirSync2(options.rootDir, { recursive: true });
+    mkdirSync4(options.rootDir, { recursive: true });
     this.rootDir = realpathSync(options.rootDir);
     const bridge = {
       run: async () => fail2("\u8FDC\u7AEF\u4E0D\u63D0\u4F9B Skill A/B \u4F5C\u8005\u5165\u53E3", "FORBIDDEN"),
@@ -29448,9 +36409,24 @@ var RemoteStudioCoordinator = class {
       launchConversation: async (call) => {
         const ctx = this.context;
         if (!ctx) return fail2("\u4F1A\u8BDD\u51C6\u5907\u5FC5\u987B\u5C5E\u4E8E\u5DF2\u6301\u4E45\u64CD\u4F5C", "FORBIDDEN");
-        const id2 = call.sessionId || `creator-studio-${randomUUID5()}`;
+        const id2 = call.sessionId || `creator-studio-${randomUUID6()}`;
         const binding = this.db().binding(id2);
         const pinned = binding?.spec ?? this.pinnedCall(call);
+        const runtime = binding?.runtime ?? pinned.runtime ?? "dsh";
+        if (runtime !== "dsh") {
+          const catalog = await this.acp.runtimeCatalog();
+          const info = catalog.runtimes.find((item) => item.id === runtime);
+          if (!info?.available) throw new AgentSessionError(info?.message || `${runtime} \u8FD0\u884C\u65F6\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5148\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u8FD0\u884C\u65F6\u3002`, "RUNTIME_UNAVAILABLE");
+          if (binding && (binding.runtime ?? "dsh") !== runtime) throw new AgentSessionError("\u4F1A\u8BDD\u8FD0\u884C\u65F6\u4E0E\u5DF2\u4FDD\u5B58\u7ED1\u5B9A\u4E0D\u4E00\u81F4\u3002", "SPEC_CONFLICT");
+          const config2 = pinned.runtimeConfig ?? call.runtimeConfig;
+          if (config2?.model && info.models?.length && !info.models.some((item) => item.id === config2.model)) throw new AgentSessionError(`\u6A21\u578B\u300C${config2.model}\u300D\u4E0D\u5728 ${info.name} \u5F53\u524D\u63D0\u4F9B\u7684\u9009\u9879\u4E2D\u3002`, "VALIDATION_ERROR");
+          if (config2?.reasoningEffort && info.efforts?.length && !info.efforts.some((item) => item.id === config2.reasoningEffort)) throw new AgentSessionError(`\u63A8\u7406\u5F3A\u5EA6\u300C${config2.reasoningEffort}\u300D\u4E0D\u5728 ${info.name} \u5F53\u524D\u63D0\u4F9B\u7684\u9009\u9879\u4E2D\u3002`, "VALIDATION_ERROR");
+          if (config2?.mode && info.modes?.length && !info.modes.some((item) => item.id === config2.mode)) throw new AgentSessionError(`\u6743\u9650\u6A21\u5F0F\u300C${config2.mode}\u300D\u4E0D\u5728 ${info.name} \u5F53\u524D\u63D0\u4F9B\u7684\u9009\u9879\u4E2D\u3002`, "VALIDATION_ERROR");
+          const spec2 = { ...pinned, runtime, ...config2 ? { runtimeConfig: config2 } : {} };
+          ctx.plans.set(id2, spec2);
+          if (!call.sessionId) ctx.inputs.push({ sessionId: id2, text: call.greeting || "\u4F60\u597D\u3002", attachments: call.attachments });
+          return { sessionId: id2, agentPreset: null, resumed: Boolean(call.sessionId) };
+        }
         const preset = await this.resolvePreset(pinned.agentPreset);
         const route = this.resolveRoute(pinned);
         const spec = { ...pinned, ...route, agentPreset: preset };
@@ -29463,13 +36439,17 @@ var RemoteStudioCoordinator = class {
         const ctx = this.context;
         if (!ctx) return false;
         const spec = ctx.plans.get(sessionId) ?? this.db().binding(sessionId)?.spec;
+        if (spec?.runtime && spec.runtime !== "dsh") {
+          ctx.inputs.push({ sessionId, text: text4, attachments });
+          return true;
+        }
         if (attachments?.some((a) => a.kind === "image") && !spec) return fail2("\u56FE\u7247\u8F93\u5165\u6CA1\u6709\u56FA\u5B9A\u6A21\u578B Spec", "MODEL_CAPABILITY_UNAVAILABLE");
         if (spec) await this.ensureImageCapability(attachments, spec);
         ctx.inputs.push({ sessionId, text: text4, attachments });
         return true;
       }
     };
-    this.engine = new StudioEngine({ rootDir: this.rootDir, agentSessions: bridge, attachments: options.services.attachments, llm: options.services.llm, execution: createDshExecutionBridge(options.services.agentPresets), runtime: {
+    this.engine = new StudioEngine({ rootDir: this.rootDir, agentSessions: bridge, attachments: options.services.attachments, llm: options.services.llm, execution: createDshExecutionBridge(options.services.agentPresets), runtimeCatalog: async () => await this.runtimeCatalog(), runtime: {
       allowPresetSelection: true,
       allowExplicitConversationIds: true,
       assertAction: (data, type, payload) => this.assertAction(data, type, payload),
@@ -29491,13 +36471,33 @@ ${content}
       },
       writeArtifactManifest: async (dir, paths, now) => {
         const clean = await resolveDeclaredArtifacts(dir, paths);
-        const file2 = await this.stageFile("manifest", path6.basename(dir), JSON.stringify({ version: 1, recordedAt: now, paths: clean }), clean);
+        const file2 = await this.stageFile("manifest", path8.basename(dir), JSON.stringify({ version: 1, recordedAt: now, paths: clean }), clean);
         this.stage(file2);
       },
       collectArtifacts: (dir) => this.collectArtifacts(dir),
       artifactFileInfo: (data, id2, p) => this.artifactInfo(data, id2, p),
       commit: (_sqlite, next, result, type, payload) => this.lifecycleCommit(next, result, type, payload)
     } });
+    this.acp = options.acpManager ?? new AcpRuntimeManager({
+      rootDir: this.rootDir,
+      attachments: options.services.attachments,
+      bootId: () => this.bootId,
+      onBindingUpdate: (binding) => {
+        try {
+          this.db().put("binding", binding.sessionId, binding);
+        } catch {
+        }
+      },
+      onInputCut: (inputId) => {
+        const s = this.store;
+        if (!s) return;
+        for (const input2 of s.outbox().filter((item) => item.inputId === inputId && item.status !== "cut")) {
+          input2.status = "cut";
+          s.saveOutbox(input2);
+        }
+      },
+      onToolCall: (sessionId, name2, args, callId) => this.runMcpTool(sessionId, name2, args, callId)
+    });
   }
   options;
   engine;
@@ -29510,8 +36510,20 @@ ${content}
   staged = /* @__PURE__ */ new Map();
   toolEpochs = /* @__PURE__ */ new Map();
   fileActionKey;
-  bootId = randomUUID5();
+  bootId = randomUUID6();
   closed = false;
+  acp;
+  async runtimeCatalog() {
+    return this.acp ? await this.acp.runtimeCatalog() : { defaultRuntimeId: "dsh", runtimes: [{ id: "dsh", name: "DSH", available: true, prepared: true }] };
+  }
+  async runtimes() {
+    await this.init();
+    return await this.acp.runtimes();
+  }
+  async prepareRuntime(runtime, confirmed) {
+    await this.init();
+    return await this.acp.prepareRuntime(runtime, confirmed);
+  }
   db() {
     if (!this.store) return fail2("\u8FDC\u7AEF\u5C1A\u672A\u521D\u59CB\u5316");
     return this.store;
@@ -29530,6 +36542,7 @@ ${content}
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.acp?.dispose();
     this.engine.close();
   }
   async serial(work) {
@@ -29561,6 +36574,7 @@ ${content}
     const media = Object.values(this.db().list("mediaReceipt"));
     if (media.some((m) => m.status === "sending")) activeWork = true;
     else if (media.some((m) => mediaWorkUnknown(m))) activeWork = null;
+    if (this.acp?.hasActiveWork()) activeWork = true;
     return { protocol: REMOTE_PROTOCOL_VERSION, version: REMOTE_RUNTIME_VERSION, deploymentId: this.db().deploymentId, hostHash: this.options.hostHash ?? "unverified", nodeVersion: process.version, dshVersion: this.options.dshVersion, runtimeOnly: this.options.runtimeOnly ?? false, activeWork, businessRevision: Number(this.db().meta("businessRevision") ?? 0), bootId: this.bootId };
   }
   async snapshot(conversationId) {
@@ -29667,7 +36681,9 @@ ${content}
   }
   ownsSession(sessionId, cwd) {
     const b = this.store?.binding(sessionId);
-    if (!b || b.deleted || b.archived || !b.nativeReady) return false;
+    if (!b || b.deleted || b.archived) return false;
+    const acp = b.runtime && b.runtime !== "dsh";
+    if (acp ? !b.runtimeReady : !b.nativeReady) return false;
     const termination = this.store?.termination(b.creationId);
     if (termination?.requestedAt || termination?.abandonedAt) return false;
     if (cwd) {
@@ -29677,7 +36693,7 @@ ${content}
         return false;
       }
     }
-    return b.cwd === path6.join(this.rootDir, "sessions", sessionId);
+    return b.cwd === path8.join(this.rootDir, "sessions", sessionId);
   }
   assertToolSession(sessionId, cwd) {
     if (!this.ownsSession(sessionId, cwd)) return fail2("\u8FD9\u4E2A\u4F1A\u8BDD\u6CA1\u6709\u8FDC\u7AEF\u521B\u4F5C\u5199\u6743\u9650", "FORBIDDEN");
@@ -29718,6 +36734,57 @@ ${content}
       s.put("mediaReceipt", id2, { hash: hash2, status: "unknown", sessionId, name: name2, epoch, error: remoteFailure(error63), externalWorkUnknown: true });
       throw error63;
     }
+  }
+  acpBinding(sessionId) {
+    const b = this.db().binding(sessionId);
+    if (!b || b.deleted || b.archived || (b.runtime ?? "dsh") === "dsh") return fail2("\u627E\u4E0D\u5230\u8FD9\u4E2A ACP \u4F1A\u8BDD", "NOT_FOUND");
+    const t = this.db().termination(b.creationId);
+    if (t.requestedAt || t.abandonedAt) return fail2("\u4F1A\u8BDD\u5DF2\u88AB\u7EC8\u6B62\u6216\u653E\u5F03", "EXPIRED_EVENT");
+    return b;
+  }
+  async sessionState(sessionId) {
+    await this.init();
+    this.acpBinding(sessionId);
+    return await this.acp.sessionState(sessionId);
+  }
+  async sessionEvents(sessionId, beforeSeq, maxMessages) {
+    await this.init();
+    this.acpBinding(sessionId);
+    return await this.acp.sessionEvents(sessionId, beforeSeq, maxMessages);
+  }
+  async *followSession(sessionId, signal) {
+    await this.init();
+    this.acpBinding(sessionId);
+    yield* this.acp.sessionFollow(sessionId, signal);
+  }
+  async updateQueue(sessionId, itemId, action) {
+    await this.init();
+    this.acpBinding(sessionId);
+    return await this.acp.updateQueue(sessionId, itemId, action);
+  }
+  async *interactionStream(signal) {
+    await this.init();
+    yield* this.acp.interactionStream(signal);
+  }
+  async answerInteraction(eventId, outcome, decisionId) {
+    await this.init();
+    return await this.acp.answerInteraction(eventId, outcome, decisionId);
+  }
+  async runMcpTool(sessionId, name2, args, callId) {
+    await this.init();
+    const binding = this.acpBinding(sessionId);
+    if (!binding.runtimeReady || !this.acp.hasLiveSession(sessionId)) return fail2("ACP \u4F1A\u8BDD\u5F53\u524D\u672A\u8FD0\u884C", "INVALID_STATE");
+    const payload = { sessionId, _tool: { callId, operationId: JSON.stringify([sessionId, name2, callId]) } };
+    if (name2 === "creator_studio_brief_save") {
+      const input2 = record3(args);
+      payload.title = input2.title;
+      payload.content = input2.content;
+    } else if (name2 === "creator_studio_execution_complete") {
+      const input2 = record3(args);
+      if (input2.deliverables !== void 0) payload.deliverables = input2.deliverables;
+    } else return fail2("\u4E0D\u652F\u6301\u7684 Studio \u5DE5\u5177", "FORBIDDEN");
+    const response = await this.engine.dispatch({ type: name2 === "creator_studio_brief_save" ? "brief.submit" : "execution.complete", payload });
+    return response.result;
   }
   pinnedCall(call) {
     const deployment = this.db().get("deployment", call.role.id);
@@ -29860,16 +36927,20 @@ ${content}
       this.db().saveOperation(op);
       try {
         this.validateCommand(data, command);
-        if (command.action === "conversation.chat" || command.action === "creation.execute") {
-          const creation2 = command.creationId ? data.creations.find((c) => c.id === command.creationId) : void 0;
-          const conversation = data.conversations.find((c) => c.id === (command.conversationId ?? creation2?.conversationId));
-          await this.assertModelAvailable(this.routeForConversation(data, conversation));
-        }
-        if (command.action === "conversation.chat" && command.conversationId) {
-          const conversation = data.conversations.find((c) => c.id === command.conversationId), binding = conversation?.sessionId ? this.db().binding(conversation.sessionId) : void 0;
-          if (binding) {
-            const tray = (await this.engine.snapshot(command.conversationId)).pendingAttachments, ids = command.payload.attachmentIds;
-            await this.ensureImageCapability(Array.isArray(ids) ? tray.filter((a) => ids.includes(a.id)) : tray, binding.spec);
+        const creation2 = command.creationId ? data.creations.find((c) => c.id === command.creationId) : void 0;
+        const conversation = data.conversations.find((c) => c.id === (command.conversationId ?? creation2?.conversationId));
+        const runtime = conversation?.runtime ?? "dsh";
+        if (runtime !== "dsh") {
+          const info = (await this.acp.runtimeCatalog()).runtimes.find((item) => item.id === runtime);
+          if (!info?.available) throw new AgentSessionError(info?.message || `${runtime} \u8FD0\u884C\u65F6\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5148\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u8FD0\u884C\u65F6\u3002`, "RUNTIME_UNAVAILABLE");
+        } else {
+          if (command.action === "conversation.chat" || command.action === "creation.execute") await this.assertModelAvailable(this.routeForConversation(data, conversation));
+          if (command.action === "conversation.chat" && command.conversationId) {
+            const binding = conversation?.sessionId ? this.db().binding(conversation.sessionId) : void 0;
+            if (binding && (binding.runtime ?? "dsh") === "dsh") {
+              const tray = (await this.engine.snapshot(command.conversationId)).pendingAttachments, ids = command.payload.attachmentIds;
+              await this.ensureImageCapability(Array.isArray(ids) ? tray.filter((a) => ids.includes(a.id)) : tray, binding.spec);
+            }
           }
         }
       } catch (error63) {
@@ -29897,7 +36968,7 @@ ${content}
             const convo = next.conversations.find((c2) => c2.sessionId === id2), c = next.creations.find((c2) => c2.conversationId === convo?.id);
             if (!convo || !c) return fail2("\u8BA1\u5212\u4F1A\u8BDD\u6CA1\u6709\u552F\u4E00\u4E1A\u52A1\u5F52\u5C5E", "CORRUPT_STATE");
             const previous = this.db().binding(id2);
-            this.db().put("binding", id2, previous ?? { sessionId: id2, conversationId: convo.id, creationId: c.id, cwd: path6.join(this.rootDir, "sessions", id2), spec, epoch: op.epoch, nativeReady: false });
+            this.db().put("binding", id2, previous ?? { sessionId: id2, conversationId: convo.id, creationId: c.id, cwd: path8.join(this.rootDir, "sessions", id2), spec, epoch: op.epoch, nativeReady: false, runtime: spec.runtime ?? "dsh", ...spec.runtime && spec.runtime !== "dsh" ? { runtimeReady: false } : {} });
           }
           ctx.inputs.forEach((input2, ordinal) => this.db().addOutbox({ ...input2, operationId: command.operationId, ordinal, inputId: `cs-${digest([this.db().deploymentId, this.db().sourceId, command.operationId, ordinal])}`, epoch: op.epoch, status: "pending", source: command.action === "creation.execute" ? "creator-studio" : "user" }));
           op.receipt = { ...op.receipt, status: ctx.inputs.length ? "prepared" : "committed", result };
@@ -29972,9 +37043,9 @@ ${content}
     }
     const services = this.options.services, spec = binding.spec, preset = String(spec.agentPreset);
     if (typeof services.agents?.create !== "function") return fail2("\u8FDC\u7AEF Native Agent \u670D\u52A1\u7F3A\u5931", "MODEL_UNAVAILABLE");
-    await mkdir6(binding.cwd, { recursive: true });
-    const cwd = await realpath2(binding.cwd);
-    if (cwd !== await realpath2(path6.join(this.rootDir, "sessions", binding.sessionId))) return fail2("\u4F1A\u8BDD\u76EE\u5F55\u4E0D\u5339\u914D", "FORBIDDEN");
+    await mkdir8(binding.cwd, { recursive: true });
+    const cwd = await realpath3(binding.cwd);
+    if (cwd !== await realpath3(path8.join(this.rootDir, "sessions", binding.sessionId))) return fail2("\u4F1A\u8BDD\u76EE\u5F55\u4E0D\u5339\u914D", "FORBIDDEN");
     const nativeSkills = this.nativeSkills(preset);
     await syncBotSkills(cwd, nativeSkills ? spec.skills : []);
     const setup = async (agentCtx) => {
@@ -30004,7 +37075,7 @@ ${content}
   }
   async checkNative(b, a) {
     if (!a || String(a.session?.header?.id ?? a.id) !== b.sessionId) return fail2("Native \u8FD4\u56DE\u4E86\u4E0D\u540C\u4F1A\u8BDD\uFF0C\u9700\u4EBA\u5DE5\u6838\u5BF9", "SESSION_IDENTITY_CONFLICT");
-    if (!a.session?.header?.cwd || await realpath2(a.session.header.cwd) !== await realpath2(b.cwd)) return fail2("Native \u4F1A\u8BDD\u76EE\u5F55\u504F\u79BB\u56FA\u5B9A Spec", "SPEC_CONFLICT");
+    if (!a.session?.header?.cwd || await realpath3(a.session.header.cwd) !== await realpath3(b.cwd)) return fail2("Native \u4F1A\u8BDD\u76EE\u5F55\u504F\u79BB\u56FA\u5B9A Spec", "SPEC_CONFLICT");
     const actual = a.model?.current?.(), expected = this.resolveRoute(b.spec);
     if (actual && (actual.provider !== expected.provider || actual.model !== expected.model || actual.reasoningEffort !== expected.reasoningEffort)) return fail2("Native \u6A21\u578B\u504F\u79BB\u56FA\u5B9A Spec", "SPEC_CONFLICT");
     if (a.session.header.agentPreset && a.session.header.agentPreset !== b.spec.agentPreset) return fail2("Native preset \u504F\u79BB\u56FA\u5B9A Spec", "SPEC_CONFLICT");
@@ -30037,6 +37108,28 @@ ${content}
       const b = this.db().binding(input2.sessionId);
       if (!b) return fail2("\u6295\u9012\u6CA1\u6709\u4F1A\u8BDD\u7ED1\u5B9A", "CORRUPT_STATE");
       if (this.db().termination(b.creationId).epoch !== input2.epoch) return fail2("\u6295\u9012\u5DF2\u88AB\u9694\u79BB", "FENCED");
+      if (b.runtime && b.runtime !== "dsh") {
+        if (input2.status === "unknown" || input2.status === "sending") {
+          op.receipt.status = "unknown";
+          op.receipt.error = op.receipt.error ?? { code: "UNKNOWN_RESULT", message: "\u539F ACP \u8F93\u5165\u7ED3\u679C\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u64CD\u4F5C\u3002" };
+          this.db().saveOperation(op);
+          return;
+        }
+        input2.status = "sending";
+        this.db().saveOutbox(input2);
+        try {
+          await this.acp.enqueuePrompt(b, input2);
+          input2.status = "admitted";
+          this.db().saveOutbox(input2);
+        } catch (error63) {
+          input2.status = "unknown";
+          this.db().saveOutbox(input2);
+          op.receipt = { ...op.receipt, status: "unknown", error: remoteFailure(error63) };
+          this.db().saveOperation(op);
+          return;
+        }
+        continue;
+      }
       const agent = await this.native(b);
       if (await this.accepted(agent, input2)) {
         input2.status = "admitted";
@@ -30112,6 +37205,29 @@ ${content}
         s.saveOutbox(input2);
       }
     })();
+    const acpBinding = s.binding(convo.sessionId);
+    if (acpBinding?.runtime && acpBinding.runtime !== "dsh") {
+      try {
+        if (command.action === "session.queue.clear") {
+          const result = await this.acp.clearQueue(convo.sessionId);
+          op.receipt = { ...op.receipt, status: "committed", result };
+          s.saveOperation(op);
+        } else {
+          const result = await this.acp.cancel(convo.sessionId, { clearQueue: abandoning });
+          if (!result.stopped) throw new AgentSessionError("\u672A\u786E\u8BC1 ACP \u8F6E\u6B21\u505C\u6B62\uFF0C\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u7A0D\u540E\u6838\u5BF9\u3002", "ACP_STOP_UNKNOWN");
+          if (abandoning) s.sqlite.transaction(() => {
+            const t = s.termination(creation.id);
+            s.put("termination", creation.id, { ...t, abandonedAt: (/* @__PURE__ */ new Date()).toISOString(), externalWorkUnknown: true });
+          })();
+          op.receipt = { ...op.receipt, status: "committed", result: { stopped: true, abandoned: abandoning, externalWorkUnknown: true } };
+          s.saveOperation(op);
+        }
+      } catch (error63) {
+        op.receipt = { ...op.receipt, status: "unknown", error: remoteFailure(error63) };
+        s.saveOperation(op);
+      }
+      return this.response(op.receipt, convo.id);
+    }
     try {
       const agent = this.live.get(convo.sessionId)?.agent ?? this.options.services.agents?.get?.(convo.sessionId);
       if (!agent || typeof agent.whenIdle !== "function" || typeof agent.session?.readEvents !== "function") return fail2("\u65E0\u6CD5\u786E\u8BC1 Native \u505C\u6B62\uFF0C\u72B6\u6001\u672A\u77E5", "NATIVE_STOP_UNKNOWN");
@@ -30158,22 +37274,22 @@ ${content}
     this.staged.set(this.fileActionKey, files);
   }
   async stageFile(kind, key, text4, paths) {
-    const revision = createHash5("sha256").update(text4).digest("hex");
-    const dir = path6.join(this.rootDir, "remote-files", kind, key);
-    await mkdir6(dir, { recursive: true });
-    const actual = await realpath2(dir), root = await realpath2(this.rootDir);
-    if (!actual.startsWith(root + path6.sep)) return fail2("\u8FDC\u7AEF\u6587\u4EF6\u76EE\u5F55\u8D8A\u754C", "FORBIDDEN");
-    const absolutePath = path6.join(actual, revision + (kind === "brief" ? ".md" : ".json"));
+    const revision = createHash6("sha256").update(text4).digest("hex");
+    const dir = path8.join(this.rootDir, "remote-files", kind, key);
+    await mkdir8(dir, { recursive: true });
+    const actual = await realpath3(dir), root = await realpath3(this.rootDir);
+    if (!actual.startsWith(root + path8.sep)) return fail2("\u8FDC\u7AEF\u6587\u4EF6\u76EE\u5F55\u8D8A\u754C", "FORBIDDEN");
+    const absolutePath = path8.join(actual, revision + (kind === "brief" ? ".md" : ".json"));
     try {
-      await writeFile4(absolutePath, text4, { encoding: "utf8", flag: "wx", mode: 384 });
+      await writeFile5(absolutePath, text4, { encoding: "utf8", flag: "wx", mode: 384 });
     } catch (error63) {
       if (error63.code !== "EEXIST") throw error63;
-      if (await readFile4(absolutePath, "utf8") !== text4) return fail2("\u4E0D\u53EF\u53D8\u6587\u4EF6\u6458\u8981\u51B2\u7A81", "IO_ERROR");
+      if (await readFile6(absolutePath, "utf8") !== text4) return fail2("\u4E0D\u53EF\u53D8\u6587\u4EF6\u6458\u8981\u51B2\u7A81", "IO_ERROR");
     }
     return { kind, key, revision, absolutePath, ...paths ? { paths } : {} };
   }
   async collectArtifacts(dir) {
-    const file2 = this.store?.get("file", `manifest:${path6.basename(dir)}`);
+    const file2 = this.store?.get("file", `manifest:${path8.basename(dir)}`);
     if (!file2) return void 0;
     const artifacts = [];
     for (const p of file2.paths ?? []) {
@@ -30185,11 +37301,11 @@ ${content}
     return artifacts;
   }
   async resolveFile(dir, raw) {
-    const p = normalizeArtifactPath(raw), root = await realpath2(dir), target = await realpath2(path6.join(root, p));
-    if (!target.startsWith(root + path6.sep)) return fail2("\u4EA4\u4ED8\u6587\u4EF6\u8D8A\u51FA\u4F1A\u8BDD\u76EE\u5F55", "FORBIDDEN");
+    const p = normalizeArtifactPath(raw), root = await realpath3(dir), target = await realpath3(path8.join(root, p));
+    if (!target.startsWith(root + path8.sep)) return fail2("\u4EA4\u4ED8\u6587\u4EF6\u8D8A\u51FA\u4F1A\u8BDD\u76EE\u5F55", "FORBIDDEN");
     const info = await stat3(target);
     if (!info.isFile()) return fail2("\u4EA4\u4ED8\u4E0D\u662F\u5E38\u89C4\u6587\u4EF6", "NOT_FOUND");
-    return { absolutePath: target, artifact: { path: p, name: path6.posix.basename(p), ...classifyArtifact(p), bytes: info.size, source: "declared" } };
+    return { absolutePath: target, artifact: { path: p, name: path8.posix.basename(p), ...classifyArtifact(p), bytes: info.size, source: "declared" } };
   }
   async artifactInfo(data, id2, p, revision) {
     const c = data.creations.find((c2) => c2.id === id2), convo = data.conversations.find((x) => x.id === c?.conversationId);
@@ -30197,8 +37313,8 @@ ${content}
     if (!c.executedAt || !c.completedAt || convo.archivedAt || this.db().termination(id2).requestedAt || !this.ownsSession(convo.sessionId)) return fail2("\u4EA4\u4ED8\u5F53\u524D\u4E0D\u53EF\u8BFB\u53D6", "FORBIDDEN");
     const file2 = this.db().get("file", `manifest:${convo.sessionId}`);
     if (!file2 || !file2.paths?.includes(normalizeArtifactPath(p))) return fail2("\u627E\u4E0D\u5230\u5DF2\u63D0\u4EA4\u4EA4\u4ED8", "NOT_FOUND");
-    const info = await this.resolveFile(path6.join(this.rootDir, "sessions", convo.sessionId), p), before = await stat3(info.absolutePath);
-    const hash2 = createHash5("sha256");
+    const info = await this.resolveFile(path8.join(this.rootDir, "sessions", convo.sessionId), p), before = await stat3(info.absolutePath);
+    const hash2 = createHash6("sha256");
     for await (const chunk of createReadStream(info.absolutePath)) hash2.update(chunk);
     const after = await stat3(info.absolutePath);
     if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) return fail2("\u4EA4\u4ED8\u6587\u4EF6\u8BFB\u53D6\u65F6\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0", "REVISION_CONFLICT");
@@ -30384,8 +37500,8 @@ function createStudioHandler(engine, options = {}) {
     }
   };
 }
-function createStudioRoute(engine, path9 = STUDIO_API_PREFIX) {
-  return { kind: "prefix", path: path9, auth: "required", handler: createStudioHandler(engine) };
+function createStudioRoute(engine, path11 = STUDIO_API_PREFIX) {
+  return { kind: "prefix", path: path11, auth: "required", handler: createStudioHandler(engine) };
 }
 
 // src/host/remote/server.ts
@@ -30422,6 +37538,52 @@ function defaultOwner(value) {
   const v = value;
   return v?.peer?.principal?.kind === "owner";
 }
+async function sse(req, res, source) {
+  const abort = new AbortController();
+  const stop = () => abort.abort();
+  res.once("close", stop);
+  req.once("aborted", stop);
+  const timer = setInterval(() => {
+    if (res.headersSent && !res.destroyed && res.writableLength < 65536) res.write(": keepalive\n\n");
+  }, 15e3);
+  timer.unref();
+  let first = true;
+  try {
+    for await (const frame of source(abort.signal)) {
+      if (abort.signal.aborted) break;
+      const text4 = (first ? "retry: 1000\n\n" : "") + "data: " + JSON.stringify(frame) + "\n\n";
+      first = false;
+      if (Buffer.byteLength(text4) > 4 * 1024 * 1024) error62("LIMIT", "\u8FDC\u7AEF\u4F1A\u8BDD\u4E8B\u4EF6\u8D85\u8FC7\u5927\u5C0F\u4E0A\u9650", 413);
+      if (!res.headersSent) {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+      }
+      if (!res.write(text4)) await new Promise((resolve3) => {
+        const done = () => {
+          res.off("drain", done);
+          res.off("close", done);
+          resolve3();
+        };
+        res.once("drain", done);
+        res.once("close", done);
+      });
+    }
+  } finally {
+    clearInterval(timer);
+    res.off("close", stop);
+    req.off("aborted", stop);
+    abort.abort();
+    if (!res.destroyed) res.end();
+  }
+}
+function queryInt(value, label) {
+  if (value === null) return void 0;
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 0) error62("VALIDATION_ERROR", `${label} \u53C2\u6570\u65E0\u6548`);
+  return n;
+}
 function createRemoteRuntimeHandler(coordinator, connection, options = {}) {
   return async (req, res) => {
     try {
@@ -30442,6 +37604,84 @@ function createRemoteRuntimeHandler(coordinator, connection, options = {}) {
         if (req.method === "POST") return json2(res, 200, await coordinator.setDefaultModel(await body(req, options.maxBodyBytes ?? MAX_BODY_BYTES)));
         res.setHeader("Allow", "POST");
         return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+      }
+      if (route === "/session/state") {
+        if (req.method !== "GET") {
+          res.setHeader("Allow", "GET");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        const sessionId = url2.searchParams.get("sessionId");
+        if (!sessionId) return error62("INVALID_REQUEST", "\u7F3A\u5C11\u4F1A\u8BDD ID");
+        return json2(res, 200, await coordinator.sessionState(sessionId));
+      }
+      if (route === "/session/events") {
+        if (req.method !== "GET") {
+          res.setHeader("Allow", "GET");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        const sessionId = url2.searchParams.get("sessionId");
+        if (!sessionId) return error62("INVALID_REQUEST", "\u7F3A\u5C11\u4F1A\u8BDD ID");
+        const beforeSeq = queryInt(url2.searchParams.get("beforeSeq"), "beforeSeq");
+        const maxMessages = queryInt(url2.searchParams.get("maxMessages"), "maxMessages");
+        if (maxMessages !== void 0 && (maxMessages < 1 || maxMessages > 1e3)) return error62("LIMIT", "\u5355\u9875\u5386\u53F2\u6570\u91CF\u8D85\u8FC7\u4E0A\u9650", 413);
+        return json2(res, 200, await coordinator.sessionEvents(sessionId, beforeSeq, maxMessages));
+      }
+      if (route === "/session/follow") {
+        if (req.method !== "GET") {
+          res.setHeader("Allow", "GET");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        const sessionId = url2.searchParams.get("sessionId");
+        if (!sessionId) return error62("INVALID_REQUEST", "\u7F3A\u5C11\u4F1A\u8BDD ID");
+        await coordinator.sessionState(sessionId);
+        await sse(req, res, (signal) => coordinator.followSession(sessionId, signal));
+        return;
+      }
+      if (route === "/session/queue") {
+        if (req.method !== "POST") {
+          res.setHeader("Allow", "POST");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        const raw = await body(req, options.maxBodyBytes ?? MAX_BODY_BYTES);
+        const sessionId = typeof raw.sessionId === "string" ? raw.sessionId : "", itemId = typeof raw.itemId === "string" ? raw.itemId : "";
+        const kind = raw.action && typeof raw.action === "object" ? raw.action.kind : "";
+        if (!sessionId || !itemId || !["steer", "remove"].includes(kind)) return error62("VALIDATION_ERROR", "\u961F\u5217\u64CD\u4F5C\u53C2\u6570\u65E0\u6548");
+        return json2(res, 200, await coordinator.updateQueue(sessionId, itemId, { kind }));
+      }
+      if (route === "/interactions") {
+        if (req.method !== "GET") {
+          res.setHeader("Allow", "GET");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        await sse(req, res, (signal) => coordinator.interactionStream(signal));
+        return;
+      }
+      if (route === "/interaction/answer") {
+        if (req.method !== "POST") {
+          res.setHeader("Allow", "POST");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        const raw = await body(req, options.maxBodyBytes ?? MAX_BODY_BYTES);
+        const eventId = typeof raw.eventId === "string" ? raw.eventId : "", decisionId = typeof raw.decisionId === "string" ? raw.decisionId : "";
+        if (!eventId || !decisionId) return error62("VALIDATION_ERROR", "\u6743\u9650\u56DE\u7B54\u7F3A\u5C11\u8BF7\u6C42\u8EAB\u4EFD");
+        return json2(res, 200, await coordinator.answerInteraction(eventId, raw.outcome, decisionId));
+      }
+      if (route === "/runtimes") {
+        if (req.method !== "GET") {
+          res.setHeader("Allow", "GET");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        return json2(res, 200, await coordinator.runtimes());
+      }
+      if (route === "/runtime/prepare") {
+        if (req.method !== "POST") {
+          res.setHeader("Allow", "POST");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        const raw = await body(req, options.maxBodyBytes ?? MAX_BODY_BYTES);
+        if (raw.confirmed !== true) return error62("CONFIRMATION_REQUIRED", "\u51C6\u5907\u6267\u884C\u8FD0\u884C\u65F6\u9700\u8981\u663E\u5F0F\u786E\u8BA4");
+        if (typeof raw.runtime !== "string" || !raw.runtime) return error62("VALIDATION_ERROR", "\u7F3A\u5C11\u8FD0\u884C\u65F6\u6807\u8BC6");
+        return json2(res, 200, await coordinator.prepareRuntime(raw.runtime, true));
       }
       if (route === "/attachment/upload") {
         if (req.method !== "POST") {
@@ -30492,7 +37732,11 @@ function createRemoteRuntimeHandler(coordinator, connection, options = {}) {
       }
       return error62("NOT_FOUND", "\u8FDC\u7AEF\u63A5\u53E3\u4E0D\u5B58\u5728", 404);
     } catch (e) {
-      const f = remoteFailure(e), status = e.status ?? (f.code === "NOT_FOUND" ? 404 : /CONFLICT|INVALID_STATE|ABANDONED|FENCED/.test(f.code) ? 409 : f.code === "FORBIDDEN" ? 403 : f.code === "PAYLOAD_TOO_LARGE" ? 413 : f.code === "AUTH_REQUIRED" ? 401 : f.code === "MODEL_CONFIG_ERROR" || f.code === "MODEL_CONFIG_UNAVAILABLE" ? 400 : 500);
+      if (res.headersSent) {
+        if (!res.destroyed) res.end();
+        return;
+      }
+      const f = remoteFailure(e), status = e.status ?? (f.code === "NOT_FOUND" ? 404 : /CONFLICT|INVALID_STATE|ABANDONED|FENCED|QUEUE_ITEM_NOT_FOUND|STEER_UNAVAILABLE|EXPIRED_EVENT|RUNTIME_UNAVAILABLE|SESSION_RESUME_FAILED|SESSION_START_FAILED|OPERATION_UNKNOWN/.test(f.code) ? 409 : f.code === "FORBIDDEN" ? 403 : f.code === "PAYLOAD_TOO_LARGE" ? 413 : f.code === "AUTH_REQUIRED" ? 401 : f.code === "MODEL_CONFIG_ERROR" || f.code === "MODEL_CONFIG_UNAVAILABLE" ? 400 : 500);
       json2(res, status, { error: { code: f.code, message: status >= 500 ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u6682\u65F6\u4E0D\u53EF\u7528" : f.message } });
     }
   };
@@ -30502,19 +37746,19 @@ function createRemoteRuntimeRoute(coordinator, connection, options = {}) {
 }
 
 // src/host/remote/control.ts
-import { createHash as createHash7, randomUUID as randomUUID9 } from "node:crypto";
+import { createHash as createHash8, randomUUID as randomUUID10 } from "node:crypto";
 import { createReadStream as createReadStream5 } from "node:fs";
-import { mkdir as mkdir8, readFile as readFile6, writeFile as writeFile5, rename as rename3 } from "node:fs/promises";
-import { Readable as Readable3 } from "node:stream";
+import { mkdir as mkdir10, readFile as readFile8, writeFile as writeFile6, rename as rename3 } from "node:fs/promises";
+import { Readable as Readable5 } from "node:stream";
 import { join as join4, basename as basename2 } from "node:path";
 
 // src/host/remote/client.ts
-import { randomUUID as randomUUID6 } from "node:crypto";
-import { Readable } from "node:stream";
+import { randomUUID as randomUUID7 } from "node:crypto";
+import { Readable as Readable3 } from "node:stream";
 import WebSocket from "ws";
 var REMOTE_FOLLOW_MAX_MESSAGES = 15;
 var REMOTE_FOLLOW_TURN_WINDOW = { minMessages: 5, minTurns: 1 };
-var DEFAULT_MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
+var DEFAULT_MAX_MESSAGE_BYTES2 = 16 * 1024 * 1024;
 var RemoteClientError = class extends Error {
   constructor(code) {
     super({ AUTH_REQUIRED: "\u8FDC\u7AEF\u9700\u8981\u91CD\u65B0\u6388\u6743", INCOMPATIBLE: "\u8FDC\u7AEF\u7248\u672C\u4E0D\u517C\u5BB9", HOST_IDENTITY: "\u8FDC\u7AEF\u4E3B\u673A\u8EAB\u4EFD\u4E0D\u5339\u914D", CLOSED: "\u8FDC\u7AEF\u5BA2\u6237\u7AEF\u5DF2\u5173\u95ED", DISCONNECTED: "\u8FDC\u7AEF\u8FDE\u63A5\u5DF2\u65AD\u5F00", TIMEOUT: "\u8FDC\u7AEF\u8BF7\u6C42\u8D85\u65F6\uFF0C\u5199\u64CD\u4F5C\u7ED3\u679C\u53EF\u80FD\u672A\u77E5", LIMIT: "\u8FDC\u7AEF\u4F20\u8F93\u8D85\u8FC7\u9650\u989D", INVALID_URL: "\u8FDC\u7AEF\u5730\u5740\u4E0D\u5B89\u5168", INVALID_RESPONSE: "\u8FDC\u7AEF\u8FD4\u56DE\u65E0\u6548\u6570\u636E", EXPIRED_EVENT: "\u95EE\u9898\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0", UNKNOWN: "\u8FDC\u7AEF\u5199\u64CD\u4F5C\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u67E5\u8BE2\u539F\u64CD\u4F5C", QUEUE_ITEM_NOT_FOUND: "\u8FD9\u6761\u5F85\u53D1\u9001\u6D88\u606F\u5DF2\u88AB\u5904\u7406\u6216\u79FB\u9664\uFF0C\u8BF7\u5237\u65B0\u961F\u5217\u3002", STEER_UNAVAILABLE: "\u5F53\u524D\u8F6E\u6B21\u5DF2\u7ED3\u675F\uFF0C\u65E0\u6CD5\u7ACB\u5373\u8FFD\u52A0\uFF1B\u6D88\u606F\u4ECD\u5728\u5F85\u53D1\u9001\u961F\u5217\u3002" }[code] ?? "\u8FDC\u7AEF\u64CD\u4F5C\u5931\u8D25");
@@ -30589,7 +37833,7 @@ var RemoteDshClient = class {
     this.base = validateRemoteUrl(options.url);
     this.fetcher = options.fetch ?? globalThis.fetch;
     this.timeout = options.timeoutMs ?? 15e3;
-    for (const value of [this.timeout, options.maxResponseBytes ?? 32 * 1024 * 1024, options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES, options.maxQueueMessages ?? 256, options.maxQueueBytes ?? 8 * 1024 * 1024]) if (!Number.isSafeInteger(value) || value < 1) throw new RemoteClientError("LIMIT");
+    for (const value of [this.timeout, options.maxResponseBytes ?? 32 * 1024 * 1024, options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES2, options.maxQueueMessages ?? 256, options.maxQueueBytes ?? 8 * 1024 * 1024]) if (!Number.isSafeInteger(value) || value < 1) throw new RemoteClientError("LIMIT");
   }
   options;
   base;
@@ -30611,6 +37855,9 @@ var RemoteDshClient = class {
   bootId;
   requests = /* @__PURE__ */ new Set();
   connectionAbort;
+  studioInteractionAbort;
+  studioInteractionPump;
+  studioPending = /* @__PURE__ */ new Map();
   readyResolve;
   readyReject;
   get generation() {
@@ -30659,7 +37906,7 @@ var RemoteDshClient = class {
       if (!this.cookie || /[\r\n]/.test(this.cookie)) throw new RemoteClientError("AUTH_REQUIRED");
       const url2 = new URL("/api/remote.mux", this.base);
       url2.protocol = this.base.protocol === "https:" ? "wss:" : "ws:";
-      const socket = (this.options.socketFactory ?? ((url3, options) => new WebSocket(url3, options)))(url2.href, { headers: { Cookie: this.cookie }, followRedirects: false, handshakeTimeout: this.timeout, maxPayload: this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES, perMessageDeflate: false });
+      const socket = (this.options.socketFactory ?? ((url3, options) => new WebSocket(url3, options)))(url2.href, { headers: { Cookie: this.cookie }, followRedirects: false, handshakeTimeout: this.timeout, maxPayload: this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES2, perMessageDeflate: false });
       this.socket = socket;
       socket.on("error", (error63) => {
         if (this.epoch === epoch) this.invalidate(new RemoteClientError(error63?.code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH" || /Max payload size exceeded/i.test(error63?.message || "") ? "LIMIT" : "DISCONNECTED"));
@@ -30684,6 +37931,8 @@ var RemoteDshClient = class {
       await this.deadline(ready, lifetime.signal);
       this.assertEpoch(epoch);
       this.capabilities = capabilities;
+      this.bootId = capabilities.bootId;
+      this.startStudioInteractions(epoch);
       return structuredClone(capabilities);
     } catch (error63) {
       if (this.epoch === epoch) this.invalidate(error63 instanceof RemoteClientError ? error63 : new RemoteClientError("DISCONNECTED"));
@@ -30739,18 +37988,152 @@ var RemoteDshClient = class {
     this.requireConnection();
     return this.json(`${REMOTE_RUNTIME_API}/model-config`);
   }
+  async runtimes() {
+    this.requireConnection();
+    return this.json(`${REMOTE_RUNTIME_API}/runtimes`);
+  }
+  async prepareRuntime(runtime) {
+    this.requireConnection(true);
+    return this.postJson(`${REMOTE_RUNTIME_API}/runtime/prepare`, { runtime, confirmed: true }, 3e5);
+  }
+  async studioSessionState(sessionId) {
+    this.requireConnection();
+    return this.json(`${REMOTE_RUNTIME_API}/session/state?sessionId=${encodeURIComponent(sessionId)}`);
+  }
+  async studioSessionEvents(sessionId, beforeSeq, maxMessages) {
+    this.requireConnection();
+    const query = new URLSearchParams({ sessionId });
+    if (beforeSeq !== void 0) query.set("beforeSeq", String(beforeSeq));
+    if (maxMessages !== void 0) query.set("maxMessages", String(maxMessages));
+    return this.json(`${REMOTE_RUNTIME_API}/session/events?${query}`);
+  }
+  async studioUpdateQueue(sessionId, itemId, action) {
+    this.requireConnection(true);
+    return await this.postJson(`${REMOTE_RUNTIME_API}/session/queue`, { sessionId, itemId, action });
+  }
+  async studioAnswer(eventId, outcome, decisionId) {
+    this.requireConnection(true);
+    return await this.postJson(`${REMOTE_RUNTIME_API}/interaction/answer`, { eventId, outcome, decisionId });
+  }
+  async *studioFollow(sessionId, signal) {
+    this.requireConnection();
+    const response = await this.openSse(`${REMOTE_RUNTIME_API}/session/follow?sessionId=${encodeURIComponent(sessionId)}`, signal);
+    if (!response.ok) {
+      await this.cancelBody(response);
+      throw new RemoteClientError(response.status === 404 ? "NOT_FOUND" : response.status === 403 ? "AUTH_REQUIRED" : "REMOTE_ERROR");
+    }
+    yield* this.readSse(response, signal);
+  }
+  async *studioInteractions(signal) {
+    const response = await this.openSse(`${REMOTE_RUNTIME_API}/interactions`, signal);
+    if (response.status === 404 || response.status === 405) {
+      await this.cancelBody(response);
+      return;
+    }
+    if (!response.ok) {
+      await this.cancelBody(response);
+      return;
+    }
+    yield* this.readSse(response, signal);
+  }
+  startStudioInteractions(epoch) {
+    this.studioInteractionAbort?.abort();
+    const abort = new AbortController();
+    this.studioInteractionAbort = abort;
+    const pump = (async () => {
+      while (!abort.signal.aborted && !this.closed && epoch === this.epoch) {
+        try {
+          for await (const frame of this.studioInteractions(abort.signal)) {
+            if (epoch !== this.epoch || abort.signal.aborted) return;
+            if (frame?.type === "interaction" && frame.interaction) {
+              const interaction = { ...frame.interaction, generation: this.epoch, bootId: frame.interaction.bootId ?? this.bootId };
+              if (this.studioPending.has(interaction.eventId)) continue;
+              this.studioPending.set(interaction.eventId, interaction);
+              for (const listener of this.listeners) listener.push({ type: "interaction", interaction });
+            } else if (frame?.type === "cancel" && typeof frame.eventId === "string") {
+              this.studioPending.delete(frame.eventId);
+              for (const listener of this.listeners) listener.push({ type: "cancel", eventId: frame.eventId, generation: this.epoch });
+            }
+          }
+        } catch {
+        }
+        if (abort.signal.aborted || epoch !== this.epoch || this.closed) return;
+        await new Promise((resolve3) => setTimeout(resolve3, 500));
+      }
+    })().catch(() => {
+    });
+    this.studioInteractionPump = pump;
+  }
+  async openSse(path11, signal) {
+    if (this.closed) throw new RemoteClientError("CLOSED");
+    const epoch = this.epoch;
+    const signals = [...signal ? [signal] : [], ...this.connectionAbort ? [this.connectionAbort.signal] : []];
+    const combined = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+    try {
+      const response = await this.fetcher(new URL(path11, this.base), { method: "GET", redirect: "manual", ...combined ? { signal: combined } : {}, headers: { Cookie: this.cookie } });
+      this.assertEpoch(epoch);
+      if (response.status >= 300 && response.status < 400) {
+        await this.cancelBody(response);
+        throw new RemoteClientError("INVALID_URL");
+      }
+      if (response.status === 401 || response.status === 403) {
+        await this.cancelBody(response);
+        return response;
+      }
+      return response;
+    } catch (error63) {
+      if (error63 instanceof RemoteClientError) throw error63;
+      throw new RemoteClientError(this.closed ? "CLOSED" : "DISCONNECTED");
+    }
+  }
+  async *readSse(response, signal) {
+    const reader = response.body?.getReader();
+    if (!reader) return;
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const cancel = () => {
+      void reader.cancel().catch(() => {
+      });
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
+    try {
+      for (; ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let index;
+        while ((index = buffer.indexOf("\n\n")) >= 0) {
+          const block = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          const data = block.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");
+          if (!data) continue;
+          try {
+            yield JSON.parse(data);
+          } catch {
+            throw new RemoteClientError("INVALID_RESPONSE");
+          }
+        }
+      }
+    } finally {
+      signal?.removeEventListener("abort", cancel);
+      try {
+        reader.releaseLock();
+      } catch {
+      }
+    }
+  }
   async modelSync(request) {
     return this.postJson(`${REMOTE_RUNTIME_API}/model-config`, request);
   }
   async modelDefault(request) {
     return this.postJson(`${REMOTE_RUNTIME_API}/model-default`, request);
   }
-  async postJson(path9, request) {
+  async postJson(path11, request, timeoutMs) {
     this.requireConnection();
     const epoch = this.epoch;
     const text4 = JSON.stringify(request);
     if (Buffer.byteLength(text4) > (this.options.maxResponseBytes ?? 32 * 1024 * 1024)) throw new RemoteClientError("LIMIT");
-    const response = await this.request(new URL(path9, this.base), { method: "POST", headers: { "Content-Type": "application/json" }, body: text4 });
+    const response = await this.request(new URL(path11, this.base), { method: "POST", headers: { "Content-Type": "application/json" }, body: text4 }, true, timeoutMs);
     if (!response.ok) {
       let value;
       try {
@@ -30764,7 +38147,7 @@ var RemoteDshClient = class {
     return this.decode(response, epoch);
   }
   safeFailure(value) {
-    const allowed = ["NOT_FOUND", "INVALID_STATE", "VALIDATION_ERROR", "VERSION_MISMATCH", "IDENTITY_MISMATCH", "AUTH_REQUIRED", "AUTH_FAILED", "IO_ERROR", "UNKNOWN_RESULT", "OWNER_REQUIRED", "REVISION_CONFLICT", "OPERATION_CONFLICT", "CONFLICT", "FORBIDDEN", "CORRUPT_STATE", "MODEL_PROVIDER_UNAVAILABLE", "MODEL_UNAVAILABLE", "MODEL_CAPABILITY_UNAVAILABLE", "MODEL_IMAGE_UNAVAILABLE", "MODEL_CONFIG_UNAVAILABLE", "MODEL_CONFIG_ERROR", "MODEL_CONFIG_CONFLICT", "LOCAL_MODEL_SOURCE_UNAVAILABLE", "MODEL_SYNC_UNAVAILABLE", "CONFIRMATION_REQUIRED", "REMOTE_ERROR"];
+    const allowed = ["NOT_FOUND", "INVALID_STATE", "VALIDATION_ERROR", "VERSION_MISMATCH", "IDENTITY_MISMATCH", "AUTH_REQUIRED", "AUTH_FAILED", "IO_ERROR", "UNKNOWN_RESULT", "OWNER_REQUIRED", "REVISION_CONFLICT", "OPERATION_CONFLICT", "CONFLICT", "FORBIDDEN", "CORRUPT_STATE", "MODEL_PROVIDER_UNAVAILABLE", "MODEL_UNAVAILABLE", "MODEL_CAPABILITY_UNAVAILABLE", "MODEL_IMAGE_UNAVAILABLE", "MODEL_CONFIG_UNAVAILABLE", "MODEL_CONFIG_ERROR", "MODEL_CONFIG_CONFLICT", "LOCAL_MODEL_SOURCE_UNAVAILABLE", "MODEL_SYNC_UNAVAILABLE", "CONFIRMATION_REQUIRED", "REMOTE_ERROR", "EXPIRED_EVENT", "QUEUE_ITEM_NOT_FOUND", "STEER_UNAVAILABLE", "RUNTIME_UNAVAILABLE", "SESSION_START_FAILED", "SESSION_RESUME_FAILED", "ACP_STOP_UNKNOWN", "MCP_SERVER_UNAVAILABLE", "SKILL_MOUNT_FAILED", "OPERATION_UNKNOWN", "RUNTIME_NOT_PREPARED"];
     return remoteFailure({ code: allowed.includes(value.code) ? value.code : "REMOTE_ERROR" });
   }
   async deploy(pkg) {
@@ -30778,10 +38161,10 @@ var RemoteDshClient = class {
       return { deployment, viewUnavailable: true };
     }
   }
-  async artifact(creationId, path9, revision) {
+  async artifact(creationId, path11, revision) {
     this.requireConnection();
     const epoch = this.epoch;
-    const query = new URLSearchParams({ creationId, path: path9 });
+    const query = new URLSearchParams({ creationId, path: path11 });
     if (revision !== void 0) query.set("revision", String(revision));
     const response = await this.request(new URL(`${REMOTE_RUNTIME_API}/artifact?${query}`, this.base));
     await this.checkStatus(response);
@@ -30801,7 +38184,7 @@ var RemoteDshClient = class {
   async uploadAttachment(stream) {
     this.requireConnection(true);
     const epoch = this.epoch;
-    const response = await this.request(new URL(`${REMOTE_RUNTIME_API}/attachment/upload`, this.base), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: Readable.toWeb(stream), duplex: "half" }, true, ATTACHMENT_UPLOAD_TIMEOUT_MS);
+    const response = await this.request(new URL(`${REMOTE_RUNTIME_API}/attachment/upload`, this.base), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: Readable3.toWeb(stream), duplex: "half" }, true, ATTACHMENT_UPLOAD_TIMEOUT_MS);
     await this.checkStatus(response);
     const value = await this.decode(response, epoch);
     if (!value || typeof value.uploadId !== "string" || !/^upload-[a-f0-9-]{36}$/.test(value.uploadId) || !Number.isSafeInteger(value.bytes) || value.bytes < 0) throw new RemoteClientError("INVALID_RESPONSE");
@@ -30810,7 +38193,7 @@ var RemoteDshClient = class {
   async rpc(endpoint, request) {
     this.requireConnection();
     if (!/^[A-Za-z0-9_$.-]+(?:\/[A-Za-z0-9_$.-]+)*$/.test(endpoint) || endpoint.split("/").some((value2) => value2 === "." || value2 === "..")) throw new RemoteClientError("INVALID_URL");
-    const rpcId = randomUUID6();
+    const rpcId = randomUUID7();
     const value = await this.json(`/api/${endpoint}`, { type: "client-request", rpcId, method: endpoint, payload: { args: { request } } });
     if (value.type !== "server-response" || value.rpcId !== rpcId || !value.result?.ok) throw new RemoteClientError("REMOTE_ERROR");
     return value.result.value;
@@ -30818,7 +38201,7 @@ var RemoteDshClient = class {
   /** Mutate one still-pending DSH inbox item; maps native queue errors to stable codes. */
   async updateQueue(sessionId, itemId, action) {
     this.requireConnection();
-    const rpcId = randomUUID6();
+    const rpcId = randomUUID7();
     const value = await this.json("/api/session/updateQueue", { type: "client-request", rpcId, method: "session/updateQueue", payload: { args: { request: { sessionId, itemId, action } } } });
     if (value.type !== "server-response" || value.rpcId !== rpcId) throw new RemoteClientError("INVALID_RESPONSE");
     if (!value.result?.ok) {
@@ -30850,6 +38233,7 @@ var RemoteDshClient = class {
     this.listeners.add(inbox);
     inbox.push({ type: "ready", generation: this.epoch, bootId: this.bootId });
     for (const interaction of this.pending.values()) inbox.push({ type: "interaction", interaction: structuredClone(interaction) });
+    for (const interaction of this.studioPending.values()) inbox.push({ type: "interaction", interaction: structuredClone(interaction) });
     const stop = () => inbox.end();
     signal?.addEventListener("abort", stop, { once: true });
     try {
@@ -30906,7 +38290,7 @@ var RemoteDshClient = class {
   }
   openStream(endpoint, payload, consume) {
     if (this.streams.size >= 32) throw new RemoteClientError("LIMIT");
-    const id2 = randomUUID6();
+    const id2 = randomUUID7();
     this.streams.set(id2, { inbox: this.inbox(), consume });
     try {
       this.send({ type: "open", streamId: id2, endpoint, payload });
@@ -30918,13 +38302,13 @@ var RemoteDshClient = class {
   }
   send(frame) {
     const text4 = JSON.stringify(frame);
-    if (Buffer.byteLength(text4) > (this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES) || (this.socket?.bufferedAmount ?? 0) > (this.options.maxQueueBytes ?? 8 * 1024 * 1024)) throw new RemoteClientError("LIMIT");
+    if (Buffer.byteLength(text4) > (this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES2) || (this.socket?.bufferedAmount ?? 0) > (this.options.maxQueueBytes ?? 8 * 1024 * 1024)) throw new RemoteClientError("LIMIT");
     if (this.socket?.readyState !== WebSocket.OPEN) throw new RemoteClientError("DISCONNECTED");
     this.socket.send(text4);
   }
   receive(text4, binary) {
     try {
-      if (binary || Buffer.byteLength(text4) > (this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES)) throw new RemoteClientError("LIMIT");
+      if (binary || Buffer.byteLength(text4) > (this.options.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES2)) throw new RemoteClientError("LIMIT");
       const frame = JSON.parse(text4);
       if (!frame || typeof frame.streamId !== "string" || !["item", "end", "error"].includes(frame.type)) throw new RemoteClientError("INVALID_RESPONSE");
       const stream = this.streams.get(frame.streamId);
@@ -30967,6 +38351,9 @@ var RemoteDshClient = class {
   }
   invalidate(error63) {
     ++this.epoch;
+    this.studioInteractionAbort?.abort();
+    this.studioInteractionAbort = void 0;
+    this.studioPending.clear();
     this.readyReject?.(error63);
     this.readyReject = void 0;
     this.readyResolve = void 0;
@@ -30978,6 +38365,7 @@ var RemoteDshClient = class {
     this.eventsId = void 0;
     this.pending.clear();
     this.pendingBytes = 0;
+    this.studioPending.clear();
     for (const controller of this.requests) controller.abort();
     for (const stream of this.streams.values()) stream.inbox.end(error63);
     this.streams.clear();
@@ -31114,14 +38502,14 @@ var RemoteDshClient = class {
       reader.releaseLock();
     }
   }
-  async json(path9, body3) {
+  async json(path11, body3) {
     const epoch = this.epoch;
     let text4;
     if (body3 !== void 0) {
       text4 = JSON.stringify(body3);
       if (Buffer.byteLength(text4) > (this.options.maxResponseBytes ?? 32 * 1024 * 1024)) throw new RemoteClientError("LIMIT");
     }
-    const response = await this.request(new URL(path9, this.base), { method: body3 === void 0 ? "GET" : "POST", ...text4 === void 0 ? {} : { headers: { "Content-Type": "application/json" }, body: text4 } });
+    const response = await this.request(new URL(path11, this.base), { method: body3 === void 0 ? "GET" : "POST", ...text4 === void 0 ? {} : { headers: { "Content-Type": "application/json" }, body: text4 } });
     await this.checkStatus(response);
     return this.decode(response, epoch);
   }
@@ -31136,8 +38524,8 @@ var RemoteDshClient = class {
 };
 
 // src/host/remote/config-store.ts
-import { randomUUID as randomUUID7 } from "node:crypto";
-import { mkdir as mkdir7, readFile as readFile5, rename as rename2, unlink, open as open3 } from "node:fs/promises";
+import { randomUUID as randomUUID8 } from "node:crypto";
+import { mkdir as mkdir9, readFile as readFile7, rename as rename2, unlink, open as open3 } from "node:fs/promises";
 import { join as join2, resolve } from "node:path";
 var RemoteConfigStore = class {
   path;
@@ -31164,25 +38552,25 @@ var RemoteConfigStore = class {
   async readOnce() {
     if (this.cache) return this.cache;
     try {
-      const text4 = await readFile5(this.path, "utf8");
+      const text4 = await readFile7(this.path, "utf8");
       if (Buffer.byteLength(text4) > 1024 * 1024) throw new Error();
       const data = JSON.parse(text4);
       if (Object.keys(data).some((key) => !["version", "generation", "stableLocalSourceId", "host", "credentialRef", "records"].includes(key)) || data.version !== 1 || !Number.isSafeInteger(data.generation) || data.generation < 0 || !/^source-[a-f0-9-]{36}$/.test(data.stableLocalSourceId) || !data.records || typeof data.records !== "object" || Array.isArray(data.records) || data.host !== null && typeof data.host !== "object") throw new Error();
       if (data.host) validateHost(data.host);
       validateRef(data.credentialRef);
-      for (const [id2, record4] of Object.entries(data.records)) {
-        if (Object.keys(record4).some((key) => !["host", "credentialRef", "disconnectedAt", "removedAt"].includes(key))) throw new Error();
-        validateHost(record4.host);
-        if (id2 !== record4.host.id) throw new Error();
-        validateRef(record4.credentialRef);
-        for (const stamp of [record4.removedAt, record4.disconnectedAt]) if (stamp !== void 0 && (typeof stamp !== "string" || !Number.isFinite(Date.parse(stamp)))) throw new Error();
+      for (const [id2, record5] of Object.entries(data.records)) {
+        if (Object.keys(record5).some((key) => !["host", "credentialRef", "disconnectedAt", "removedAt"].includes(key))) throw new Error();
+        validateHost(record5.host);
+        if (id2 !== record5.host.id) throw new Error();
+        validateRef(record5.credentialRef);
+        for (const stamp of [record5.removedAt, record5.disconnectedAt]) if (stamp !== void 0 && (typeof stamp !== "string" || !Number.isFinite(Date.parse(stamp)))) throw new Error();
       }
       if (data.host && (!data.records[data.host.id] || data.records[data.host.id].removedAt)) throw new Error();
       this.cache = data;
       return data;
     } catch (error63) {
       if (error63.code === "ENOENT") {
-        const data = { version: 1, generation: 0, stableLocalSourceId: "source-" + randomUUID7(), host: null, records: {} };
+        const data = { version: 1, generation: 0, stableLocalSourceId: "source-" + randomUUID8(), host: null, records: {} };
         await this.persist(data);
         this.cache = data;
         return data;
@@ -31242,10 +38630,10 @@ var RemoteConfigStore = class {
   }
   async persist(data) {
     const directory = resolve(this.path, "..");
-    const temporary = this.path + "." + randomUUID7() + ".tmp";
+    const temporary = this.path + "." + randomUUID8() + ".tmp";
     let file2;
     try {
-      await mkdir7(directory, { recursive: true, mode: 448 });
+      await mkdir9(directory, { recursive: true, mode: 448 });
       file2 = await open3(temporary, "wx", 384);
       await file2.writeFile(JSON.stringify(data));
       await file2.sync();
@@ -31275,12 +38663,12 @@ function validateRef(value) {
 // src/host/remote/service-manager.ts
 import { createReadStream as createReadStream4 } from "node:fs";
 import { stat as stat4 } from "node:fs/promises";
-import { createHash as createHash6, randomUUID as randomUUID8 } from "node:crypto";
+import { createHash as createHash7, randomUUID as randomUUID9 } from "node:crypto";
 
 // src/host/remote/ssh.ts
-import { spawn } from "node:child_process";
+import { spawn as spawn3 } from "node:child_process";
 import { createServer, connect } from "node:net";
-import { Readable as Readable2 } from "node:stream";
+import { Readable as Readable4 } from "node:stream";
 var SshError = class extends Error {
   constructor(code, message) {
     super(message);
@@ -31328,7 +38716,7 @@ var SshConnector = class {
       this.base.push("-l", user);
     }
     this.base.push("--", target);
-    this.runner = options.runner ?? spawn;
+    this.runner = options.runner ?? spawn3;
   }
   launch(extra, command) {
     if (this.closed) throw new SshError("CLOSED", "\u672C\u5730 SSH \u8FDE\u63A5\u5DF2\u5173\u95ED");
@@ -31351,7 +38739,7 @@ var SshConnector = class {
         child.kill("SIGTERM");
         killTimer = setTimeout(() => child.kill("SIGKILL"), 250);
         killTimer.unref();
-        if (options.stdin instanceof Readable2) options.stdin.unpipe(child.stdin);
+        if (options.stdin instanceof Readable4) options.stdin.unpipe(child.stdin);
         child.stdin?.destroy();
       };
       let killTimer;
@@ -31371,14 +38759,14 @@ var SshConnector = class {
       child.once("close", (code) => {
         clearTimeout(timer);
         clearTimeout(killTimer);
-        if (options.stdin instanceof Readable2) {
+        if (options.stdin instanceof Readable4) {
           options.stdin.unpipe(child.stdin);
           options.stdin.off("error", abort);
         }
         if (failure2) reject(failure2);
         else resolve3({ stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), exitCode: code ?? 255 });
       });
-      if (options.stdin instanceof Readable2) {
+      if (options.stdin instanceof Readable4) {
         options.stdin.once("error", abort);
         options.stdin.pipe(child.stdin);
       } else child.stdin?.end(options.stdin);
@@ -31482,7 +38870,7 @@ var profileHelpers = [
   "function sqliteSmoke(anchor){const req=require('node:module').createRequire(anchor),Database=req('better-sqlite3');const db=new Database(':memory:');try{if(db.prepare('SELECT 1 AS value').get().value!==1)throw Error('SQLITE_SMOKE');return req('better-sqlite3/package.json').version;}finally{db.close();}}",
   "function activateProfile(){mkdir(home);mkdir(path.join(home,'profiles'));mkdir(path.join(root,'data','studio'));const profile=safe(path.join(home,'profiles','web')),source=safe(path.join(stage,'home','profiles','web')),archive=safe(path.join(stage,'runtime.tgz')),name='@wujiaming88/dsh-creator-studio-runtime';",
   "if(!fs.existsSync(profile)){fs.cpSync(source,profile,{recursive:true});}else{const manifest=read(path.join(profile,'package.json'));if(!manifest)throw Error('PROFILE_CORRUPT');const spec=manifest.dependencies?.[name];let same=false;if(typeof spec==='string'&&spec.startsWith('file:')){const target=path.resolve(profile,spec.slice(5));try{same=fs.realpathSync(target)===fs.realpathSync(archive);}catch{}}if(!same)run(node,[cli,'plugin','--profile','web','add','file:'+archive],env);}",
-  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.27.6')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
+  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.28.0')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
 ].join("\n");
 var prelude = [
   "const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto');",
@@ -31506,7 +38894,7 @@ var supervisor = [
   "if(!/^[a-f0-9-]{36}$/.test(startupAttemptId))throw Error('INVALID_STARTUP_ATTEMPT');process.umask(0o077);let buffer='',ready=false,stopping=false;",
   "const child=cp.spawn(node,[path.join(stage,'node_modules','@deepseek-ai','dsh','lib','bin.js'),'--profile','web','--patch',path.join(stage,'runtime.patch.yml'),'--host','127.0.0.1','--no-open','--port','0'],{env:{...process.env,DSH_HOME:path.join(root,'data','home'),PATH:path.dirname(node)+':'+path.join(stage,'node_modules','.bin')+':'+process.env.PATH},stdio:['ignore','pipe','pipe']});",
   "fs.writeFileSync(path.join(root,'pending-service.json'),JSON.stringify({root,stage:stageName,supervisorPid:process.pid,pid:child.pid,startupAttemptId,startedAt}),{mode:0o600});const timeout=setTimeout(stop,45000);",
-  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.27.6'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
+  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.28.0'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
   "child.stdout.on('data',observe);child.stderr.on('data',observe);function stop(){if(stopping)return;stopping=true;child.kill('SIGTERM');setTimeout(()=>child.kill('SIGKILL'),10000).unref();}process.on('SIGTERM',stop);process.on('SIGINT',stop);",
   "child.on('error',()=>{fs.writeFileSync(path.join(stage,'failed.json'),JSON.stringify({code:'SPAWN_FAILED',at:Date.now()}),{mode:0o600});process.exitCode=1;});child.on('exit',code=>{clearTimeout(timeout);const exit={code,ready,at:Date.now(),startupAttemptId,supervisorPid:process.pid,startedAt};fs.mkdirSync(path.join(stage,'exits'),{recursive:true,mode:0o700});fs.writeFileSync(path.join(stage,'exits',startupAttemptId+'.json'),JSON.stringify(exit),{mode:0o600,flag:'wx'});fs.writeFileSync(path.join(stage,'exit.json'),JSON.stringify(exit),{mode:0o600});process.exit(code===0?0:1);});"
 ].join("\n");
@@ -31518,7 +38906,7 @@ var RemoteServiceManager = class {
     if (!/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.id) || !/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.deploymentId ?? options.host.id)) throw new RemoteServiceError("INVALID_HOST", "\u8FDC\u7AEF\u8EAB\u4EFD\u65E0\u6548");
     if (options.host.root && (!options.host.root.startsWith("/") || options.host.root.split("/").includes("..") || /[\0\r\n]/.test(options.host.root))) throw new RemoteServiceError("UNSAFE_PATH", "\u6839\u8DEF\u5F84\u5FC5\u987B\u4E3A\u7528\u6237\u76EE\u5F55\u5185\u7EDD\u5BF9\u8DEF\u5F84");
     if (!/^[A-Za-z0-9_.:-]+$/.test(options.runtimePluginId ?? "creator-studio-runtime")) throw new RemoteServiceError("INVALID_HOST", "\u8FD0\u884C\u63D2\u4EF6\u6807\u8BC6\u65E0\u6548");
-    this.stage = `v0.27.6-${options.archiveHash.slice(0, 16)}`;
+    this.stage = `v0.28.0-${options.archiveHash.slice(0, 16)}`;
     this.ssh = options.ssh ?? createSshConnector({ ...options.host.sshAlias === void 0 ? {} : { sshAlias: options.host.sshAlias }, ...options.host.sshHost === void 0 ? {} : { sshHost: options.host.sshHost }, ...options.host.sshUser === void 0 ? {} : { sshUser: options.host.sshUser }, ...options.host.sshPort === void 0 ? {} : { sshPort: options.host.sshPort }, ...options.host.sshIdentityFile === void 0 ? {} : { sshIdentityFile: options.host.sshIdentityFile } });
   }
   options;
@@ -31569,13 +38957,13 @@ var RemoteServiceManager = class {
     onProgress?.({ step: "verify", status: "active", detail: "\u6821\u9A8C\u8FD0\u884C\u5305\u5E76\u63A2\u6D4B\u8FDC\u7AEF\u73AF\u5883" });
     const root = await this.root(), size = (await stat4(this.options.runtimeArchive)).size;
     if (size < 1 || size > 128 * 1024 * 1024) throw new RemoteServiceError("ARCHIVE_SIZE", "\u8FD0\u884C\u5305\u5927\u5C0F\u65E0\u6548");
-    const digest3 = createHash6("sha256");
+    const digest3 = createHash7("sha256");
     for await (const chunk of createReadStream4(this.options.runtimeArchive)) digest3.update(chunk);
     if (digest3.digest("hex") !== this.options.archiveHash) throw new RemoteServiceError("ARCHIVE_HASH", "\u672C\u5730\u8FD0\u884C\u5305\u6458\u8981\u4E0D\u7B26");
     const observed = await this.probe();
     const fresh = !observed.nodeVersion;
     if (observed.nodeVersion) {
-      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash6("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.27.6'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
+      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash7("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.28.0'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
       if (checked && checked !== "null") {
         onProgress?.({ step: "verify", status: "done", detail: "\u8FD0\u884C\u5305\u4E0E\u8FDC\u7AEF\u73AF\u5883\u6821\u9A8C\u901A\u8FC7" });
         onProgress?.({ step: "node", status: "skipped", detail: "\u5DF2\u6709 Node 24.22.3\uFF0C\u53EF\u590D\u7528" });
@@ -31622,13 +39010,13 @@ var RemoteServiceManager = class {
     const install = [
       "mkdir(stage);safe(home);mkdir(path.join(stage,'home'));const archive=path.join(stage,'runtime.tgz'),part=archive+'.part';if(crypto.createHash('sha256').update(fs.readFileSync(part)).digest('hex')!==hash)throw Error('ARCHIVE_HASH');fs.renameSync(part,archive);",
       "async function official(name,version){const res=await fetch('https://registry.npmjs.org/'+encodeURIComponent(name)+'/'+version,{signal:AbortSignal.timeout(30000),redirect:'error'});if(!res.ok)throw Error('REGISTRY_FAILED');const m=await res.json();if(m.name!==name||m.version!==version||!/^sha512-[A-Za-z0-9+/=]+$/.test(m.dist?.integrity??''))throw Error('REGISTRY_INTEGRITY');const url=new URL(m.dist.tarball);if(url.origin!=='https://registry.npmjs.org')throw Error('REGISTRY_ORIGIN');const tar=await fetch(url,{signal:AbortSignal.timeout(180000),redirect:'error'});if(!tar.ok)throw Error('DOWNLOAD_FAILED');const chunks=[];let count=0;for await(const b of tar.body){count+=b.length;if(count>128*1024*1024)throw Error('DOWNLOAD_LIMIT');chunks.push(Buffer.from(b));}const bytes=Buffer.concat(chunks);if('sha512-'+crypto.createHash('sha512').update(bytes).digest('base64')!==m.dist.integrity)throw Error('PACKAGE_HASH');const file=path.join(stage,name.replace(/[^a-z0-9]/gi,'_')+'.tgz');fs.writeFileSync(file,bytes,{mode:0o600});return {file,integrity:m.dist.integrity};}",
-      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.27.6')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
+      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.28.0')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
       `fs.writeFileSync(path.join(stage,'runtime.patch.yml'),${JSON.stringify("- id: " + (this.options.runtimePluginId ?? "creator-studio-runtime") + "\n  config:\n    runtimeOnly: true\n    studioRoot: " + JSON.stringify(root + "/data/studio") + "\n")},{mode:0o600});`,
       `fs.writeFileSync(path.join(stage,'supervisor.cjs'),${JSON.stringify(supervisor)},{mode:0o600});`,
       "json(path.join(stage,'prepared.json'),{root,nodeVersion:process.version.slice(1),dshVersion:dsh.version,runtimeVersion:runtime.version,runtimeHash:hash,supervisorHash:crypto.createHash('sha256').update(fs.readFileSync(path.join(stage,'supervisor.cjs'))).digest('hex'),changed:true,sqliteAvailable:true,sqliteVersion,dshIntegrity:d.integrity,pnpmIntegrity:p.integrity});console.log(JSON.stringify(read(path.join(stage,'prepared.json'))));})().catch(()=>{console.error('PREPARE_FAILED');process.exitCode=1;});"
     ].join("\n");
     const installed = JSON.parse(await this.program(install, 9e5));
-    onProgress?.({ step: "install", status: "done", detail: "DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6 0.27.6 \u5DF2\u5B89\u88C5" });
+    onProgress?.({ step: "install", status: "done", detail: "DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6 0.28.0 \u5DF2\u5B89\u88C5" });
     return { ...installed, fresh };
   }
   async serviceInfo() {
@@ -31651,7 +39039,7 @@ var RemoteServiceManager = class {
       if (current.archiveHash !== this.options.archiveHash) throw new RemoteServiceError("UPDATE_REQUIRED", "\u65E7\u670D\u52A1\u4ECD\u8FD0\u884C\uFF0C\u8BF7\u660E\u786E\u66F4\u65B0");
       return current;
     }
-    const startupAttemptId = randomUUID8();
+    const startupAttemptId = randomUUID9();
     await this.program([
       profileHelpers,
       "const prepared=read(path.join(stage,'prepared.json'));if(!prepared||prepared.runtimeHash!==hash)throw Error('NOT_PREPARED');if(crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'runtime.tgz')))).digest('hex')!==hash)throw Error('ARCHIVE_HASH');",
@@ -31712,7 +39100,7 @@ var RemoteServiceManager = class {
 };
 
 // src/host/remote/ssh-config.ts
-import { readdirSync, readFileSync, realpathSync as realpathSync2, statSync } from "node:fs";
+import { readdirSync, readFileSync as readFileSync3, realpathSync as realpathSync2, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join as join3, resolve as resolve2 } from "node:path";
 var MAX_FILES = 64;
@@ -31848,13 +39236,13 @@ function parsePort(value) {
   const port = Number(value);
   return port >= 1 && port <= 65535 ? port : void 0;
 }
-function readConfig(path9, depth, state, homeDir, included) {
+function readConfig(path11, depth, state, homeDir, included) {
   if (depth > MAX_DEPTH || state.fileCount >= MAX_FILES) return;
-  if (included && SECRET_FILE.test(basename(path9))) return;
+  if (included && SECRET_FILE.test(basename(path11))) return;
   let real2;
   let stats;
   try {
-    real2 = realpathSync2(path9);
+    real2 = realpathSync2(path11);
     stats = statSync(real2);
   } catch {
     return;
@@ -31863,7 +39251,7 @@ function readConfig(path9, depth, state, homeDir, included) {
   if (state.files.has(real2) || state.totalBytes + stats.size > MAX_TOTAL_BYTES) return;
   let text4;
   try {
-    text4 = readFileSync(real2, "utf8");
+    text4 = readFileSync3(real2, "utf8");
   } catch {
     return;
   }
@@ -31946,7 +39334,7 @@ function canonical2(value) {
   if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical2(value[key])]));
   return value;
 }
-var digest2 = (value) => createHash7("sha256").update(JSON.stringify(canonical2(value))).digest("hex");
+var digest2 = (value) => createHash8("sha256").update(JSON.stringify(canonical2(value))).digest("hex");
 var fail3 = (code) => {
   throw new RemoteClientError(code);
 };
@@ -32037,7 +39425,7 @@ var LocalRemoteController = class {
       const config2 = await this.store.load();
       this.view = { host: config2.host, phase: config2.host ? "disconnected" : "unconfigured" };
       try {
-        const text4 = await readFile6(join4(this.options.stateDir, "remote-control.json"), "utf8");
+        const text4 = await readFile8(join4(this.options.stateDir, "remote-control.json"), "utf8");
         if (Buffer.byteLength(text4) > 1024 * 1024) fail3("CORRUPT_CONFIG");
         const parsed = JSON.parse(text4);
         if (parsed.version !== 1 || !parsed.operations || typeof parsed.operations !== "object") fail3("CORRUPT_CONFIG");
@@ -32070,9 +39458,9 @@ var LocalRemoteController = class {
     const text4 = JSON.stringify({ version: 1, operations: this.operations, identities: this.identities, deploymentRefs: this.deploymentRefs });
     if (Buffer.byteLength(text4) > 1024 * 1024) return Promise.reject(new RemoteClientError("LIMIT"));
     const next = this.writes.then(async () => {
-      await mkdir8(this.options.stateDir, { recursive: true, mode: 448 });
-      const file2 = join4(this.options.stateDir, "remote-control.json"), tmp = file2 + "." + randomUUID9() + ".tmp";
-      await writeFile5(tmp, text4, { mode: 384 });
+      await mkdir10(this.options.stateDir, { recursive: true, mode: 448 });
+      const file2 = join4(this.options.stateDir, "remote-control.json"), tmp = file2 + "." + randomUUID10() + ".tmp";
+      await writeFile6(tmp, text4, { mode: 384 });
       await rename3(tmp, file2);
     });
     this.writes = next.catch(() => {
@@ -32152,7 +39540,7 @@ var LocalRemoteController = class {
     return this.serial(async () => {
       await this.init();
       const config2 = await this.store.load(), activeId = config2.host?.id ?? null;
-      const hosts = Object.values(config2.records).filter((record4) => !record4.removedAt).map((record4) => ({ host: structuredClone(record4.host), active: record4.host.id === activeId }));
+      const hosts = Object.values(config2.records).filter((record5) => !record5.removedAt).map((record5) => ({ host: structuredClone(record5.host), active: record5.host.id === activeId }));
       return { activeId, hosts };
     });
   }
@@ -32166,8 +39554,8 @@ var LocalRemoteController = class {
   async activateHost(value) {
     return this.serial(async () => {
       await this.init();
-      const target = id(value), config2 = await this.store.load(), record4 = Object.hasOwn(config2.records, target) ? config2.records[target] : void 0;
-      if (!record4 || record4.removedAt) {
+      const target = id(value), config2 = await this.store.load(), record5 = Object.hasOwn(config2.records, target) ? config2.records[target] : void 0;
+      if (!record5 || record5.removedAt) {
         fail3("NOT_FOUND");
         return this.status();
       }
@@ -32178,8 +39566,8 @@ var LocalRemoteController = class {
         this.reconnectAttempts = 0;
         await this.cleanup();
         this.assert();
-        const credentialRef = record4.credentialRef ?? (config2.host?.id === target ? config2.credentialRef : void 0);
-        const saved = await this.store.saveHost(structuredClone(record4.host), credentialRef);
+        const credentialRef = record5.credentialRef ?? (config2.host?.id === target ? config2.credentialRef : void 0);
+        const saved = await this.store.saveHost(structuredClone(record5.host), credentialRef);
         this.assert();
         this.view = { host: saved.host, phase: "disconnected" };
         return this.status();
@@ -32191,8 +39579,8 @@ var LocalRemoteController = class {
   async removeHost(value) {
     return this.serial(async () => {
       await this.init();
-      const target = id(value), config2 = await this.store.load(), record4 = Object.hasOwn(config2.records, target) ? config2.records[target] : void 0;
-      if (!record4 || record4.removedAt) {
+      const target = id(value), config2 = await this.store.load(), record5 = Object.hasOwn(config2.records, target) ? config2.records[target] : void 0;
+      if (!record5 || record5.removedAt) {
         fail3("NOT_FOUND");
         return this.status();
       }
@@ -32217,7 +39605,7 @@ var LocalRemoteController = class {
           await this.store.remove(target);
           this.assert();
         }
-        const ref = record4.credentialRef ?? (config2.host?.id === target ? config2.credentialRef : void 0);
+        const ref = record5.credentialRef ?? (config2.host?.id === target ? config2.credentialRef : void 0);
         if (ref && this.options.credentials) {
           try {
             const latest = await this.store.load();
@@ -32235,7 +39623,7 @@ var LocalRemoteController = class {
   async getManager(host) {
     if (host.mode !== "managed") fail3("INVALID_STATE");
     if (this.manager) return this.manager;
-    const hash2 = createHash7("sha256");
+    const hash2 = createHash8("sha256");
     for await (const chunk of createReadStream5(this.options.runtimeArchive)) hash2.update(chunk);
     this.assert();
     this.managerArchiveHash = hash2.digest("hex");
@@ -32252,7 +39640,7 @@ var LocalRemoteController = class {
       const identity = this.identities[host.id];
       const expectedDeployment = host.deploymentId ?? identity?.deploymentId;
       this.view = { host, phase: "connecting", runtime: this.view.runtime };
-      let client;
+      let client2;
       let managedToken;
       try {
         let url2 = host.url;
@@ -32284,11 +39672,11 @@ var LocalRemoteController = class {
             return hit.value;
           };
         }
-        client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: url2, token, expectedDeploymentId: expectedDeployment, expectedHostHash: identity?.hostHash, onInvalidate: (error63) => {
-          if (this.client === client && this.canAutoReconnect() && error63.code !== "CLOSED") this.scheduleReconnect();
+        client2 = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: url2, token, expectedDeploymentId: expectedDeployment, expectedHostHash: identity?.hostHash, onInvalidate: (error63) => {
+          if (this.client === client2 && this.canAutoReconnect() && error63.code !== "CLOSED") this.scheduleReconnect();
         } });
-        this.client = client;
-        const cap = await client.connect();
+        this.client = client2;
+        const cap = await client2.connect();
         this.check(epoch);
         if (cap.runtimeOnly !== true || cap.protocol !== 1 || !cap.deploymentId) fail3("INCOMPATIBLE");
         if (cap.deploymentId === (await this.store.load()).stableLocalSourceId) fail3("HOST_IDENTITY");
@@ -32309,8 +39697,8 @@ var LocalRemoteController = class {
         return this.status();
       } catch (e) {
         this.muxReconnect = void 0;
-        client?.close();
-        if (this.client === client) this.client = void 0;
+        client2?.close();
+        if (this.client === client2) this.client = void 0;
         await this.tunnel?.close();
         this.tunnel = void 0;
         if (!this.closed && epoch === this.generation) this.view = { ...this.view, phase: e.code === "AUTH_REQUIRED" ? "auth-required" : e.code === "INCOMPATIBLE" ? "incompatible" : "error", message: remoteFailure(e).message };
@@ -32422,15 +39810,15 @@ var LocalRemoteController = class {
     const previous = this.client;
     this.client = void 0;
     previous?.close();
-    const client = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: saved.url, token: async () => saved.token, expectedDeploymentId: saved.deploymentId, expectedHostHash: saved.hostHash, onInvalidate: (error63) => {
-      if (this.client === client && this.canAutoReconnect() && error63.code !== "CLOSED") this.scheduleReconnect();
+    const client2 = (this.options.createClient ?? ((o) => new RemoteDshClient(o)))({ url: saved.url, token: async () => saved.token, expectedDeploymentId: saved.deploymentId, expectedHostHash: saved.hostHash, onInvalidate: (error63) => {
+      if (this.client === client2 && this.canAutoReconnect() && error63.code !== "CLOSED") this.scheduleReconnect();
     } });
-    this.client = client;
+    this.client = client2;
     try {
-      const cap = await client.connect();
+      const cap = await client2.connect();
       if (this.closed || generation !== this.generation) {
-        client.close();
-        if (this.client === client) this.client = void 0;
+        client2.close();
+        if (this.client === client2) this.client = void 0;
         return true;
       }
       if (cap.runtimeOnly !== true || cap.protocol !== 1 || !cap.deploymentId) fail3("INCOMPATIBLE");
@@ -32439,8 +39827,8 @@ var LocalRemoteController = class {
       this.view = { host, phase: cap.version === REMOTE_RUNTIME_VERSION ? "ready" : "needs-update", capabilities: cap, runtime: this.view.runtime };
       await this.snapshot();
       if (this.closed || generation !== this.generation) {
-        client.close();
-        if (this.client === client) this.client = void 0;
+        client2.close();
+        if (this.client === client2) this.client = void 0;
         return true;
       }
       this.autoReconnect = true;
@@ -32448,8 +39836,8 @@ var LocalRemoteController = class {
       this.resolveReconnectWaiters();
       return true;
     } catch (error63) {
-      client.close();
-      if (this.client === client) this.client = void 0;
+      client2.close();
+      if (this.client === client2) this.client = void 0;
       throw error63;
     }
   }
@@ -32631,7 +40019,7 @@ var LocalRemoteController = class {
   }
   async deploy(roleId) {
     await this.init();
-    const client = this.require(true), epoch = this.generation;
+    const client2 = this.require(true), epoch = this.generation;
     let data;
     try {
       data = await this.options.loadLocalData();
@@ -32648,7 +40036,7 @@ var LocalRemoteController = class {
     });
     const config2 = await this.store.load();
     this.check(epoch);
-    const result = await client.deploy({ sourceId: config2.stableLocalSourceId, role: structuredClone(role), skills: skills2 });
+    const result = await client2.deploy({ sourceId: config2.stableLocalSourceId, role: structuredClone(role), skills: skills2 });
     this.check(epoch);
     if (result.snapshot) this.accept(result.snapshot, epoch);
     if (result.viewUnavailable) this.view.message = "\u90E8\u7F72\u5DF2\u63D0\u4EA4\uFF0C\u5FEB\u7167\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u91CD\u65B0\u8BFB\u53D6\uFF0C\u4E0D\u8981\u91CD\u590D\u90E8\u7F72\u3002";
@@ -32705,7 +40093,7 @@ var LocalRemoteController = class {
     await this.init();
     const parsed = remoteCommandSchema.safeParse(input2);
     if (!parsed.success) fail3("VALIDATION_ERROR");
-    const command = parsed.data, client = this.require(true), epoch = this.generation;
+    const command = parsed.data, client2 = this.require(true), epoch = this.generation;
     const hash2 = digest2(command), resource = command.conversationId ?? this.view.runtime?.data.creations.find((c) => c.id === command.creationId)?.conversationId ?? command.creationId ?? "global", hostId = this.view.host.id;
     const old = this.operations[command.operationId];
     if (!old && Object.keys(this.operations).length >= 4096) fail3("LIMIT");
@@ -32722,7 +40110,7 @@ var LocalRemoteController = class {
     let result;
     try {
       this.check(epoch);
-      result = await client.action(command);
+      result = await client2.action(command);
       this.check(epoch);
     } catch (e) {
       this.operations[command.operationId].status = "unknown";
@@ -32780,18 +40168,18 @@ var LocalRemoteController = class {
     return conversation;
   }
   async sessionState(sessionId) {
-    await this.owned(sessionId);
+    const conversation = await this.owned(sessionId);
     const epoch = this.generation;
-    const result = await this.require().rpc("session/state", { sessionId });
+    const result = (conversation.runtime ?? "dsh") !== "dsh" ? await this.require().studioSessionState(sessionId) : await this.require().rpc("session/state", { sessionId });
     this.check(epoch);
     return result;
   }
   async readSession(sessionId, beforeSeq, maxMessages) {
-    await this.owned(sessionId);
+    const conversation = await this.owned(sessionId);
     for (const value of [beforeSeq, maxMessages]) if (value !== void 0 && (!Number.isSafeInteger(value) || value < 0)) fail3("VALIDATION_ERROR");
     if (maxMessages !== void 0 && maxMessages > 1e3) fail3("LIMIT");
     const epoch = this.generation;
-    const result = await this.require().rpc("session/events", { address: { kind: "session", sessionId }, ...beforeSeq === void 0 ? {} : { beforeSeq }, ...maxMessages === void 0 ? {} : { maxMessages } });
+    const result = (conversation.runtime ?? "dsh") !== "dsh" ? await this.require().studioSessionEvents(sessionId, beforeSeq, maxMessages) : await this.require().rpc("session/events", { address: { kind: "session", sessionId }, ...beforeSeq === void 0 ? {} : { beforeSeq }, ...maxMessages === void 0 ? {} : { maxMessages } });
     this.check(epoch);
     return result;
   }
@@ -32801,9 +40189,24 @@ var LocalRemoteController = class {
     id(itemId);
     if (!action || !["steer", "remove"].includes(action.kind)) fail3("VALIDATION_ERROR");
     const epoch = this.generation;
-    await this.owned(sessionId, true);
+    const conversation = await this.owned(sessionId, true);
     this.check(epoch);
-    const result = await this.require().updateQueue(sessionId, itemId, action);
+    const result = (conversation.runtime ?? "dsh") !== "dsh" ? await this.require().studioUpdateQueue(sessionId, itemId, action) : await this.require().updateQueue(sessionId, itemId, action);
+    this.check(epoch);
+    return result;
+  }
+  async runtimes() {
+    await this.init();
+    const epoch = this.generation;
+    const result = await this.require().runtimes();
+    this.check(epoch);
+    return result;
+  }
+  async prepareRuntime(runtime) {
+    await this.init();
+    if (typeof runtime !== "string" || !runtime) return fail3("VALIDATION_ERROR");
+    const epoch = this.generation;
+    const result = await this.require().prepareRuntime(runtime);
     this.check(epoch);
     return result;
   }
@@ -32824,7 +40227,10 @@ var LocalRemoteController = class {
           throw error63;
         }
         try {
-          for await (const frame of this.require().follow(sessionId, observer.signal)) {
+          const conversation = await this.owned(sessionId);
+          this.check(epoch);
+          const source = (conversation.runtime ?? "dsh") !== "dsh" ? this.require().studioFollow(sessionId, observer.signal) : this.require().follow(sessionId, observer.signal);
+          for await (const frame of source) {
             this.check(epoch);
             await this.owned(sessionId);
             this.check(epoch);
@@ -32857,9 +40263,9 @@ var LocalRemoteController = class {
     try {
       while (!observer.signal.aborted) {
         const epoch = this.generation, clientEpoch = this.clientEpoch;
-        let client;
+        let client2;
         try {
-          client = this.require();
+          client2 = this.require();
         } catch (error63) {
           if (observer.signal.aborted) return;
           if (!(error63 instanceof RemoteClientError) || !["DISCONNECTED", "CLOSED"].includes(error63.code) || !this.canAutoReconnect()) throw error63;
@@ -32880,7 +40286,7 @@ var LocalRemoteController = class {
           continue;
         }
         try {
-          for await (const frame of client.events(observer.signal)) {
+          for await (const frame of client2.events(observer.signal)) {
             this.check(epoch);
             if (frame.type === "disconnected") {
               this.interactions.clear();
@@ -32955,7 +40361,8 @@ var LocalRemoteController = class {
     if (this.decisions.size >= 1024) fail3("LIMIT");
     this.decisions.set(key, { hash: hash2, status: "submitted" });
     try {
-      const result = await this.require(true).answer(eventId, { kind: "result", value: outcome }, decisionId);
+      const client2 = this.require(true);
+      const result = interaction.source === "studio" ? await client2.studioAnswer(eventId, outcome, decisionId) : await client2.answer(eventId, { kind: "result", value: outcome }, decisionId);
       this.decisions.set(key, { hash: hash2, status: "settled" });
       return result;
     } catch (e) {
@@ -32970,13 +40377,13 @@ var LocalRemoteController = class {
     this.check(epoch);
     return result;
   }
-  async artifact(creationId, path9, revision) {
+  async artifact(creationId, path11, revision) {
     id(creationId);
-    if (typeof path9 !== "string" || !path9 || path9.length > 500 || path9.startsWith("/") || path9.includes(String.fromCharCode(92)) || path9.split("/").includes("..") || /[\0\r\n]/.test(path9)) fail3("VALIDATION_ERROR");
+    if (typeof path11 !== "string" || !path11 || path11.length > 500 || path11.startsWith("/") || path11.includes(String.fromCharCode(92)) || path11.split("/").includes("..") || /[\0\r\n]/.test(path11)) fail3("VALIDATION_ERROR");
     const snapshot = await this.snapshot(), creation = snapshot.data.creations.find((c) => c.id === creationId), conversation = snapshot.data.conversations.find((c) => c.id === creation?.conversationId);
     if (!creation || !conversation || conversation.archivedAt || !creation.executedAt || !creation.completedAt || snapshot.terminations[creation.id]?.requestedAt || snapshot.terminations[creation.id]?.abandonedAt) fail3("NOT_FOUND");
     const epoch = this.generation;
-    const result = await this.require().artifact(creationId, path9, revision);
+    const result = await this.require().artifact(creationId, path11, revision);
     this.check(epoch);
     return result;
   }
@@ -33006,7 +40413,7 @@ async function body2(req) {
     return fail3("INVALID_JSON");
   }
 }
-async function sse(req, res, source) {
+async function sse2(req, res, source) {
   const abort = new AbortController();
   const stop = () => abort.abort();
   let completed = false;
@@ -33059,18 +40466,18 @@ function createRemoteControlRoute(controller, connection) {
         return;
       }
       const url2 = new URL(req.url ?? "/", "http://localhost");
-      const path9 = url2.pathname.startsWith(REMOTE_LOCAL_API) ? url2.pathname.slice(REMOTE_LOCAL_API.length) : url2.pathname;
-      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/prepare/progress": "GET", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/queue": "POST", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/attachment/upload": "POST", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST" };
-      if (!methods[path9]) {
+      const path11 = url2.pathname.startsWith(REMOTE_LOCAL_API) ? url2.pathname.slice(REMOTE_LOCAL_API.length) : url2.pathname;
+      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/prepare/progress": "GET", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/queue": "POST", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/attachment/upload": "POST", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST", "/runtimes": "GET", "/runtime/prepare": "POST" };
+      if (!methods[path11]) {
         json3(res, 404, { error: { code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8FDC\u7AEF\u63A5\u53E3\u3002" } });
         return;
       }
-      if (req.method !== methods[path9]) {
-        res.setHeader("Allow", methods[path9]);
+      if (req.method !== methods[path11]) {
+        res.setHeader("Allow", methods[path11]);
         json3(res, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "\u63A5\u53E3\u4E0D\u652F\u6301\u5F53\u524D\u8BF7\u6C42\u65B9\u6CD5\u3002" } });
         return;
       }
-      if (path9 === "/attachment/upload") {
+      if (path11 === "/attachment/upload") {
         const upload = await controller.uploadAttachment(req);
         json3(res, 200, upload);
         return;
@@ -33078,7 +40485,7 @@ function createRemoteControlRoute(controller, connection) {
       const b = req.method === "POST" ? await body2(req) : {};
       const q = url2.searchParams;
       let result;
-      switch (path9) {
+      switch (path11) {
         case "/status":
           result = await controller.status();
           break;
@@ -33148,6 +40555,13 @@ function createRemoteControlRoute(controller, connection) {
           if (b.confirmed !== true) fail3("CONFIRMATION_REQUIRED");
           result = await controller.setDefaultModel(id(b.provider), modelId(b.model));
           break;
+        case "/runtimes":
+          result = await controller.runtimes();
+          break;
+        case "/runtime/prepare":
+          if (b.confirmed !== true) fail3("CONFIRMATION_REQUIRED");
+          result = await controller.prepareRuntime(id(b.runtime));
+          break;
         case "/session/read":
           result = await controller.readSession(id(q.get("sessionId")), q.has("beforeSeq") ? Number(q.get("beforeSeq")) : void 0, q.has("maxMessages") ? Number(q.get("maxMessages")) : void 0);
           break;
@@ -33158,10 +40572,10 @@ function createRemoteControlRoute(controller, connection) {
           break;
         }
         case "/session/follow":
-          await sse(req, res, (signal) => controller.follow(id(q.get("sessionId")), signal));
+          await sse2(req, res, (signal) => controller.follow(id(q.get("sessionId")), signal));
           return;
         case "/events":
-          await sse(req, res, (signal) => controller.events(signal));
+          await sse2(req, res, (signal) => controller.events(signal));
           return;
         case "/answer":
           result = await controller.answer(id(b.eventId), b.outcome, id(b.decisionId));
@@ -33185,7 +40599,7 @@ function createRemoteControlRoute(controller, connection) {
             res.end();
             return;
           }
-          const node2 = Readable3.fromWeb(remote.body);
+          const node2 = Readable5.fromWeb(remote.body);
           res.on("close", () => {
             node2.destroy();
           });
@@ -33494,9 +40908,9 @@ function createExecutionCompleteTool(engine) {
 }
 
 // src/host/media-tools.ts
-import { createHash as createHash8, randomUUID as randomUUID10 } from "node:crypto";
-import { mkdir as mkdir9, readFile as readFile7, stat as stat5, writeFile as writeFile6 } from "node:fs/promises";
-import path7 from "node:path";
+import { createHash as createHash9, randomUUID as randomUUID11 } from "node:crypto";
+import { mkdir as mkdir11, readFile as readFile9, stat as stat5, writeFile as writeFile7 } from "node:fs/promises";
+import path9 from "node:path";
 var MediaToolError = class extends Error {
   code;
   constructor(message, code = "MEDIA_ERROR") {
@@ -33535,7 +40949,7 @@ var AUDIO_MIME = { wav: "audio/wav", mp3: "audio/mpeg" };
 function text3(value) {
   return typeof value === "string" ? value : "";
 }
-function record3(value, label) {
+function record4(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new MediaToolError(`${label} \u5FC5\u987B\u662F\u4E00\u4E2A\u5BF9\u8C61\u3002`, "VALIDATION_ERROR");
   }
@@ -33562,7 +40976,7 @@ function isNetworkUrl(value) {
 }
 function taskSegment(taskId) {
   const cleaned = taskId.replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "").slice(0, 80);
-  return cleaned || createHash8("sha256").update(taskId).digest("hex").slice(0, 16);
+  return cleaned || createHash9("sha256").update(taskId).digest("hex").slice(0, 16);
 }
 function timestamp(now) {
   return new Date(now).toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
@@ -33675,11 +41089,11 @@ async function download(runtime, url2, destination, signal) {
   if (!response.ok) throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1AHTTP ${response.status}`, "MEDIA_DOWNLOAD_FAILED");
   const buffer = Buffer.from(await response.arrayBuffer());
   if (!buffer.length) throw new MediaToolError("\u751F\u6210\u4EA7\u7269\u7684\u4E0B\u8F7D\u5185\u5BB9\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
-  await writeFile6(destination, buffer);
+  await writeFile7(destination, buffer);
   return { bytes: buffer.length };
 }
 async function localMediaUrl(filePath, cwd, kind) {
-  const resolved = path7.resolve(cwd, filePath);
+  const resolved = path9.resolve(cwd, filePath);
   let info;
   try {
     info = await stat5(resolved);
@@ -33687,13 +41101,13 @@ async function localMediaUrl(filePath, cwd, kind) {
     throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u4E0D\u5B58\u5728\uFF1A${filePath}`, "VALIDATION_ERROR");
   }
   if (!info.isFile()) throw new MediaToolError(`\u672C\u5730\u7D20\u6750\u4E0D\u662F\u6587\u4EF6\uFF1A${filePath}`, "VALIDATION_ERROR");
-  const ext = path7.extname(resolved).slice(1).toLowerCase();
+  const ext = path9.extname(resolved).slice(1).toLowerCase();
   const mimes = kind === "image" ? IMAGE_MIME : AUDIO_MIME;
   const mime = mimes[ext];
   if (!mime) throw new MediaToolError(`\u4E0D\u652F\u6301\u7684\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u683C\u5F0F\uFF1A${ext || "\uFF08\u65E0\u6269\u5C55\u540D\uFF09"}`, "VALIDATION_ERROR");
   const limit = kind === "image" ? 30 * 1024 * 1024 : 15 * 1024 * 1024;
   if (info.size > limit) throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u8D85\u8FC7 ${limit / 1024 / 1024} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
-  const bytes = await readFile7(resolved);
+  const bytes = await readFile9(resolved);
   return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 async function normaliseMediaUrl(value, cwd, kind) {
@@ -33744,8 +41158,8 @@ async function saveImageResponse(runtime, response, outDir, signal) {
     }
     if (!bytes.length) throw new MediaToolError("\u751F\u6210\u56FE\u7247\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
     const ext = imageExtension(item, contentType);
-    const file2 = path7.join(outDir, `image-${String(index + 1).padStart(2, "0")}.${ext}`);
-    await writeFile6(file2, bytes);
+    const file2 = path9.join(outDir, `image-${String(index + 1).padStart(2, "0")}.${ext}`);
+    await writeFile7(file2, bytes);
     files.push(file2);
     const { b64_json: _b64, ...metadata } = item;
     items.push({ index: index + 1, file: file2, bytes: bytes.length, ...metadata });
@@ -33753,11 +41167,11 @@ async function saveImageResponse(runtime, response, outDir, signal) {
   return { files, items };
 }
 function baseFromCwd(cwd, ...parts) {
-  return path7.join(cwd, "outputs", ...parts);
+  return path9.join(cwd, "outputs", ...parts);
 }
 async function runImage(runtime, args, exec) {
   const cwd = await resolveCwd(runtime, exec);
-  const request = record3(args.request, "request");
+  const request = record4(args.request, "request");
   ensureModelOmitted(request);
   const allowed = /* @__PURE__ */ new Set(["prompt", "image", "size", "output_format", "background", "optimize_prompt_options", "response_format", "watermark", "layer_decomposition", "layer_decomposition_options"]);
   const unknown2 = Object.keys(request).filter((key2) => !allowed.has(key2));
@@ -33797,8 +41211,8 @@ async function runImage(runtime, args, exec) {
   else delete body3.image;
   const key = await resolveKey(runtime);
   const response = await apiRequest(runtime, key, "POST", "/images/generations", body3, exec?.signal);
-  const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID10().slice(0, 8)}`);
-  await mkdir9(outDir, { recursive: true });
+  const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID11().slice(0, 8)}`);
+  await mkdir11(outDir, { recursive: true });
   const { files, items } = await saveImageResponse(runtime, response, outDir, exec?.signal);
   const manifest = {
     kind: "image",
@@ -33809,7 +41223,7 @@ async function runImage(runtime, args, exec) {
     items,
     request: { ...request, ...images.length ? { image: images.map((item) => item.startsWith("data:") ? item.split(",", 1)[0] + ",[BASE64 OMITTED]" : item) } : {} }
   };
-  await writeFile6(path7.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile7(path9.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
   return {
     kind: "image",
     model: body3.model,
@@ -33822,7 +41236,7 @@ async function normaliseAudioContent(content, cwd) {
   if (!Array.isArray(content) || !content.length) throw new MediaToolError("content \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\u3002", "VALIDATION_ERROR");
   const result = [];
   for (const rawItem of content) {
-    const item = record3(rawItem, "content \u5143\u7D20");
+    const item = record4(rawItem, "content \u5143\u7D20");
     const type = item.type;
     if (type === "text") {
       if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
@@ -33832,7 +41246,7 @@ async function normaliseAudioContent(content, cwd) {
     if (!["audio_url", "image_url", "video_url"].includes(type)) {
       throw new MediaToolError(`\u97F3\u9891\u751F\u6210 content.type \u4E0D\u652F\u6301\uFF1A${String(type)}\u3002`, "VALIDATION_ERROR");
     }
-    const holder = record3(item[type], `${type} \u7D20\u6750`);
+    const holder = record4(item[type], `${type} \u7D20\u6750`);
     const url2 = requireText(holder.url, `${type}.url`);
     if (type === "audio_url" && (url2.startsWith("speaker://") || url2.startsWith("file://"))) {
       result.push({ ...item, [type]: { ...holder, url: url2 } });
@@ -33846,7 +41260,7 @@ async function normaliseAudioContent(content, cwd) {
 }
 async function runAudio(runtime, args, exec) {
   const cwd = await resolveCwd(runtime, exec);
-  const request = record3(args.request, "request");
+  const request = record4(args.request, "request");
   ensureModelOmitted(request);
   const allowed = /* @__PURE__ */ new Set(["content", "audio_config", "dubbing_config", "include", "output_format", "watermark"]);
   const unknown2 = Object.keys(request).filter((key2) => !allowed.has(key2));
@@ -33858,8 +41272,8 @@ async function runAudio(runtime, args, exec) {
   const key = await resolveKey(runtime);
   const body3 = { model, ...request, content };
   const response = await apiRequest(runtime, key, "POST", "/contents/generations", body3, exec?.signal);
-  const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID10().slice(0, 8)}`);
-  await mkdir9(outDir, { recursive: true });
+  const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID11().slice(0, 8)}`);
+  await mkdir11(outDir, { recursive: true });
   const payload = response?.content ?? {};
   const files = [];
   const outputs = [];
@@ -33868,7 +41282,7 @@ async function runAudio(runtime, args, exec) {
   for (let index = 0; index < (Array.isArray(payload.audios) ? payload.audios.length : 0); index += 1) {
     const item = payload.audios[index];
     if (!item?.url) continue;
-    const file2 = path7.join(outDir, `audio-${String(index + 1).padStart(2, "0")}.${audioExt}`);
+    const file2 = path9.join(outDir, `audio-${String(index + 1).padStart(2, "0")}.${audioExt}`);
     const { bytes } = await download(runtime, item.url, file2, exec?.signal);
     files.push(file2);
     outputs.push({ kind: "audio", index: index + 1, file: file2, bytes, ...item.type ? { type: item.type } : {}, ...item.description ? { description: item.description } : {} });
@@ -33879,14 +41293,14 @@ async function runAudio(runtime, args, exec) {
       const item = items[index];
       if (!item?.url) continue;
       const format = text3(item.format) === "jsonl" ? "jsonl" : "srt";
-      const file2 = path7.join(outDir, `${prefix}-${String(index + 1).padStart(2, "0")}.${format}`);
+      const file2 = path9.join(outDir, `${prefix}-${String(index + 1).padStart(2, "0")}.${format}`);
       const { bytes } = await download(runtime, item.url, file2, exec?.signal);
       files.push(file2);
       outputs.push({ kind: "subtitle", index: index + 1, file: file2, bytes, format });
     }
   }
   if (typeof payload.video_url === "string" && payload.video_url) {
-    const file2 = path7.join(outDir, "video.mp4");
+    const file2 = path9.join(outDir, "video.mp4");
     const { bytes } = await download(runtime, payload.video_url, file2, exec?.signal);
     files.push(file2);
     outputs.push({ kind: "video", file: file2, bytes });
@@ -33902,8 +41316,8 @@ async function runAudio(runtime, args, exec) {
     outputFormat: audioFormat,
     meta: { id: response?.id, usage: response?.usage, request: { ...request, content: request.content } }
   };
-  await writeFile6(path7.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile6(path7.join(outDir, "response.json"), JSON.stringify(response, null, 2) + "\n", "utf8");
+  await writeFile7(path9.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile7(path9.join(outDir, "response.json"), JSON.stringify(response, null, 2) + "\n", "utf8");
   return {
     kind: "audio",
     model,
@@ -33917,7 +41331,7 @@ async function normaliseVideoContent(content, cwd) {
   const roles = {};
   const result = [];
   for (const rawItem of content) {
-    const item = record3(rawItem, "content \u5143\u7D20");
+    const item = record4(rawItem, "content \u5143\u7D20");
     const type = item.type;
     if (type === "text") {
       if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
@@ -33931,7 +41345,7 @@ async function normaliseVideoContent(content, cwd) {
     };
     const entry = typeMap[type];
     if (!entry) throw new MediaToolError(`Seedance 2.5 flash content.type \u4E0D\u652F\u6301\uFF1A${String(type)}\u3002`, "VALIDATION_ERROR");
-    const holder = record3(item[type], `${type} \u7D20\u6750`);
+    const holder = record4(item[type], `${type} \u7D20\u6750`);
     const url2 = requireText(holder.url, `${type}.url`);
     const rawRole = item.role ?? (type === "image_url" ? "first_frame" : type === "video_url" ? "reference_video" : "reference_audio");
     if (typeof rawRole !== "string" || !entry.roles.includes(rawRole)) {
@@ -34030,7 +41444,7 @@ async function waitForTask(runtime, key, suffix, exec, waitSeconds) {
 }
 async function loadTaskReceipt(outDir) {
   try {
-    return JSON.parse(await readFile7(path7.join(outDir, "task.json"), "utf8"));
+    return JSON.parse(await readFile9(path9.join(outDir, "task.json"), "utf8"));
   } catch {
     return null;
   }
@@ -34040,7 +41454,7 @@ async function runVideoTask(runtime, args, exec) {
   if (!["create", "wait", "get"].includes(action)) throw new MediaToolError("action \u4EC5\u652F\u6301 create / wait / get\u3002", "VALIDATION_ERROR");
   const cwd = await resolveCwd(runtime, exec);
   if (action === "create") {
-    const request = record3(args.request, "request");
+    const request = record4(args.request, "request");
     ensureModelOmitted(request);
     const content = await normaliseVideoContent(request.content, cwd);
     const roles = {};
@@ -34061,9 +41475,9 @@ async function runVideoTask(runtime, args, exec) {
     const taskId2 = text3(response?.id).trim();
     if (!taskId2) throw new MediaToolError("\u89C6\u9891\u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\uFF1B\u53EF\u67E5\u8BE2\u4EFB\u52A1\u5217\u8868\u3002", "MEDIA_API_ERROR");
     const outDir2 = baseFromCwd(cwd, "video", taskSegment(taskId2));
-    await mkdir9(outDir2, { recursive: true });
+    await mkdir11(outDir2, { recursive: true });
     const outputFormat2 = request.output_format === "mov" ? "mov" : "mp4";
-    await writeFile6(path7.join(outDir2, "task.json"), JSON.stringify({
+    await writeFile7(path9.join(outDir2, "task.json"), JSON.stringify({
       kind: "video",
       taskId: taskId2,
       model: model2,
@@ -34091,7 +41505,7 @@ async function runVideoTask(runtime, args, exec) {
   const status = text3(task?.status);
   if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`\u89C6\u9891\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
   const outDir = baseFromCwd(cwd, "video", taskSegment(taskId));
-  await mkdir9(outDir, { recursive: true });
+  await mkdir11(outDir, { recursive: true });
   const previous = await loadTaskReceipt(outDir);
   const outputFormat = previous?.outputFormat === "mov" ? "mov" : "mp4";
   const model = text3(task?.model) || text3(previous?.model);
@@ -34109,13 +41523,13 @@ async function runVideoTask(runtime, args, exec) {
   const files = [];
   const videoUrl = text3(task?.content?.video_url);
   if (!videoUrl) throw new MediaToolError("\u89C6\u9891\u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.video_url\u3002", "MEDIA_API_ERROR");
-  const videoFile = path7.join(outDir, `video.${outputFormat}`);
+  const videoFile = path9.join(outDir, `video.${outputFormat}`);
   const videoInfo = await download(runtime, videoUrl, videoFile, exec?.signal);
   files.push(videoFile);
   const outputs = [{ kind: "video", file: videoFile, bytes: videoInfo.bytes, format: outputFormat }];
   const lastFrameUrl = text3(task?.content?.last_frame_url);
   if (lastFrameUrl) {
-    const file2 = path7.join(outDir, "last-frame.jpg");
+    const file2 = path9.join(outDir, "last-frame.jpg");
     const info = await download(runtime, lastFrameUrl, file2, exec?.signal);
     files.push(file2);
     outputs.push({ kind: "last_frame", file: file2, bytes: info.bytes });
@@ -34130,8 +41544,8 @@ async function runVideoTask(runtime, args, exec) {
     outputs,
     meta: { status, usage: task?.usage, resolution: task?.resolution, ratio: task?.ratio, duration: task?.duration, generateAudio: task?.generate_audio }
   };
-  await writeFile6(path7.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile6(path7.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
+  await writeFile7(path9.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile7(path9.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
   return {
     kind: "video",
     ...model ? { model } : {},
@@ -34147,14 +41561,14 @@ async function normaliseThreeDContent(content, cwd) {
   const result = [];
   let images = 0;
   for (const rawItem of content) {
-    const item = record3(rawItem, "content \u5143\u7D20");
+    const item = record4(rawItem, "content \u5143\u7D20");
     if (item.type === "text") {
       if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
       result.push({ ...item });
       continue;
     }
     if (item.type !== "image_url") throw new MediaToolError("Seed3D 2.0 content \u4EC5\u652F\u6301 text \u4E0E image_url\u3002", "VALIDATION_ERROR");
-    const holder = record3(item.image_url, "image_url \u7D20\u6750");
+    const holder = record4(item.image_url, "image_url \u7D20\u6750");
     const url2 = await normaliseMediaUrl(requireText(holder.url, "image_url.url"), cwd, "image");
     images += 1;
     result.push({ ...item, image_url: { ...holder, url: url2 } });
@@ -34167,7 +41581,7 @@ async function runThreeDTask(runtime, args, exec) {
   if (!["create", "wait", "get"].includes(action)) throw new MediaToolError("action \u4EC5\u652F\u6301 create / wait / get\u3002", "VALIDATION_ERROR");
   const cwd = await resolveCwd(runtime, exec);
   if (action === "create") {
-    const request = record3(args.request, "request");
+    const request = record4(args.request, "request");
     ensureModelOmitted(request);
     const allowed = /* @__PURE__ */ new Set(["content", "file_format", "subdivision_level"]);
     const unknown2 = Object.keys(request).filter((key3) => !allowed.has(key3));
@@ -34182,8 +41596,8 @@ async function runThreeDTask(runtime, args, exec) {
     const taskId2 = text3(response?.id).trim();
     if (!taskId2) throw new MediaToolError("3D \u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\u3002", "MEDIA_API_ERROR");
     const outDir2 = baseFromCwd(cwd, "3d", taskSegment(taskId2));
-    await mkdir9(outDir2, { recursive: true });
-    await writeFile6(path7.join(outDir2, "task.json"), JSON.stringify({
+    await mkdir11(outDir2, { recursive: true });
+    await writeFile7(path9.join(outDir2, "task.json"), JSON.stringify({
       kind: "3d",
       taskId: taskId2,
       model: model2,
@@ -34210,7 +41624,7 @@ async function runThreeDTask(runtime, args, exec) {
   const status = text3(task?.status);
   if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`3D \u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
   const outDir = baseFromCwd(cwd, "3d", taskSegment(taskId));
-  await mkdir9(outDir, { recursive: true });
+  await mkdir11(outDir, { recursive: true });
   const previous = await loadTaskReceipt(outDir);
   const model = text3(task?.model) || text3(previous?.model);
   if (status !== "succeeded") {
@@ -34226,7 +41640,7 @@ async function runThreeDTask(runtime, args, exec) {
   }
   const fileUrl = text3(task?.content?.file_url);
   if (!fileUrl) throw new MediaToolError("3D \u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.file_url\u3002", "MEDIA_API_ERROR");
-  const file2 = path7.join(outDir, "model.zip");
+  const file2 = path9.join(outDir, "model.zip");
   const info = await download(runtime, fileUrl, file2, exec?.signal);
   const files = [file2];
   const manifest = {
@@ -34239,8 +41653,8 @@ async function runThreeDTask(runtime, args, exec) {
     outputs: [{ kind: "model_archive", file: file2, bytes: info.bytes, fileFormat: task?.fileformat ?? previous?.request?.file_format ?? "glb", subdivisionLevel: task?.subdivisionlevel ?? previous?.request?.subdivision_level ?? "medium" }],
     meta: { status, usage: task?.usage, fileformat: task?.fileformat, subdivisionlevel: task?.subdivisionlevel }
   };
-  await writeFile6(path7.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile6(path7.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
+  await writeFile7(path9.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile7(path9.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
   return {
     kind: "3d",
     ...model ? { model } : {},
@@ -34285,7 +41699,7 @@ ${value.files.map((file2) => `- ${file2}`).join("\n")}`);
     timeoutMs: input2.timeoutMs,
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      const payload = record3(args, "\u5DE5\u5177\u53C2\u6570");
+      const payload = record4(args, "\u5DE5\u5177\u53C2\u6570");
       try {
         return await input2.run(payload, exec);
       } catch (error63) {
@@ -34367,17 +41781,17 @@ function createMediaTools(options) {
 var name = "creator-studio";
 var inject = ["webServer"];
 function defaultStudioRoot() {
-  const legacyRoot = path8.join(os.homedir(), ".dsh", "creator-studio");
+  const legacyRoot = path10.join(os2.homedir(), ".dsh", "creator-studio");
   const profileDir = process.env.DSH_PROFILE_DIR;
   if (!profileDir) return legacyRoot;
-  const profileRoot = path8.join(profileDir, "data", "creator-studio");
-  if (process.env.DSH_PROFILE === "desktop" && !existsSync2(path8.join(profileRoot, "studio.db")) && existsSync2(path8.join(legacyRoot, "studio.db"))) {
+  const profileRoot = path10.join(profileDir, "data", "creator-studio");
+  if (process.env.DSH_PROFILE === "desktop" && !existsSync4(path10.join(profileRoot, "studio.db")) && existsSync4(path10.join(legacyRoot, "studio.db"))) {
     return legacyRoot;
   }
   return profileRoot;
 }
 function configuredRoot(config2) {
-  return typeof config2.studioRoot === "string" && config2.studioRoot.trim() ? path8.resolve(config2.studioRoot.trim()) : defaultStudioRoot();
+  return typeof config2.studioRoot === "string" && config2.studioRoot.trim() ? path10.resolve(config2.studioRoot.trim()) : defaultStudioRoot();
 }
 function configuredPath(config2) {
   const value = typeof config2.apiPath === "string" ? config2.apiPath.trim() : "";
@@ -34397,7 +41811,7 @@ function isCreatorStudioAgent(agent, rootDir) {
   const sessionId = String(agent?.session?.id ?? agent?.session?.header?.id ?? agent?.id ?? "").trim();
   const cwd = String(agent?.session?.header?.cwd ?? "").trim();
   if (!sessionId.startsWith("creator-studio-") || !cwd) return false;
-  return path8.resolve(cwd) === path8.resolve(rootDir, "sessions", sessionId);
+  return path10.resolve(cwd) === path10.resolve(rootDir, "sessions", sessionId);
 }
 function registerCreatorStudioTools(agent, definitions, rootDir) {
   if (!isCreatorStudioAgent(agent, rootDir)) return [];
@@ -34418,13 +41832,13 @@ function apply(ctx, rawConfig = {}) {
   if (config2.runtimeOnly === true) {
     const connection = get("connection");
     if (!connection) throw new Error("\u8FDC\u7AEF\u8FD0\u884C\u65F6\u9700\u8981 DSH \u516C\u5F00\u8FDE\u63A5\u670D\u52A1");
-    const ownFile = fileURLToPath(import.meta.url);
-    const hostHash = createHash9("sha256").update(readFileSync2(ownFile)).digest("hex");
+    const ownFile = fileURLToPath2(import.meta.url);
+    const hostHash = createHash10("sha256").update(readFileSync4(ownFile)).digest("hex");
     const anchor2 = get("profileContext")?.installAnchor;
     let dshVersion;
     if (typeof anchor2 === "string") {
       try {
-        dshVersion = JSON.parse(readFileSync2(anchor2, "utf8")).version;
+        dshVersion = JSON.parse(readFileSync4(anchor2, "utf8")).version;
       } catch {
       }
     }
@@ -34531,10 +41945,10 @@ function apply(ctx, rawConfig = {}) {
   const registerRemoteControl = (remoteCtx) => {
     const connection = typeof remoteCtx.get === "function" ? remoteCtx.get("connection") : void 0;
     if (!connection) return;
-    const stateDir = typeof config2.remoteStateRoot === "string" && config2.remoteStateRoot.trim() ? path8.resolve(config2.remoteStateRoot.trim()) : path8.join(process.env.DSH_PROFILE_DIR || path8.join(os.homedir(), ".dsh"), "data", "creator-studio-remote-control");
+    const stateDir = typeof config2.remoteStateRoot === "string" && config2.remoteStateRoot.trim() ? path10.resolve(config2.remoteStateRoot.trim()) : path10.join(process.env.DSH_PROFILE_DIR || path10.join(os2.homedir(), ".dsh"), "data", "creator-studio-remote-control");
     const remote = new LocalRemoteController({
       stateDir,
-      runtimeArchive: fileURLToPath(new URL("./remote-runtime.tgz", import.meta.url)),
+      runtimeArchive: fileURLToPath2(new URL("./remote-runtime.tgz", import.meta.url)),
       loadLocalData: () => engine.snapshot(),
       credentials: remoteCtx.get?.("credentials"),
       loadLocalModels: () => listLocalModelSources({ settings: get("settings"), credentials: get("credentials"), llm }),

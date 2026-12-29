@@ -22,7 +22,7 @@ import {
   studioSchema,
 } from './schema';
 
-export const STUDIO_SCHEMA_VERSION = 5;
+export const STUDIO_SCHEMA_VERSION = 6;
 export const STUDIO_DB_FILENAME = 'studio.db';
 
 const INITIAL_SCHEMA = `
@@ -63,6 +63,8 @@ CREATE TABLE IF NOT EXISTS conversations (
   session_id TEXT NOT NULL,
   agent_preset TEXT,
   model_override TEXT,
+  runtime TEXT,
+  runtime_config TEXT,
   archived_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -134,8 +136,8 @@ export class StudioDatabase {
       })();
       return;
     }
-    if (version === 4) {
-      this.migrateV4ToV5();
+    if (version === 4 || version === 5) {
+      this.migrateLegacy(version);
       return;
     }
     if (version !== STUDIO_SCHEMA_VERSION) {
@@ -154,16 +156,23 @@ export class StudioDatabase {
   }
 
   /**
-   * v0.19.x stored no per-conversation model choice. Adding a nullable JSON
-   * column keeps every existing Bot, Skill, conversation and creation intact;
-   * absence of an override continues to follow the Bot's saved model.
+   * v0.19.x stored no per-conversation model choice; v0.27.x stored no
+   * session-level execution runtime. Nullable additive columns keep every
+   * existing Bot, Skill, conversation and creation intact. Absence of a
+   * runtime continues to mean DSH.
    */
-  private migrateV4ToV5(): void {
+  private migrateLegacy(version: number): void {
     this.sqlite.transaction(() => {
       this.assertTables();
       const columns = this.sqlite.prepare("PRAGMA table_info('conversations')").all() as Array<{ name: string }>;
-      if (!columns.some(column => column.name === 'model_override')) {
+      if (version === 4 && !columns.some(column => column.name === 'model_override')) {
         this.sqlite.exec('ALTER TABLE conversations ADD COLUMN model_override TEXT');
+      }
+      if (!columns.some(column => column.name === 'runtime')) {
+        this.sqlite.exec('ALTER TABLE conversations ADD COLUMN runtime TEXT');
+      }
+      if (!columns.some(column => column.name === 'runtime_config')) {
+        this.sqlite.exec('ALTER TABLE conversations ADD COLUMN runtime_config TEXT');
       }
       this.sqlite.pragma(`user_version = ${STUDIO_SCHEMA_VERSION}`);
     })();
@@ -224,6 +233,8 @@ export class StudioDatabase {
       sessionId: row.sessionId,
       agentPreset: row.agentPreset,
       ...(row.modelOverride !== null ? { modelOverride: row.modelOverride } : {}),
+      ...(row.runtime ? { runtime: row.runtime as Conversation['runtime'] } : {}),
+      ...(row.runtimeConfig ? { runtimeConfig: row.runtimeConfig } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       lastActiveAt: row.lastActiveAt,
@@ -313,6 +324,8 @@ export class StudioDatabase {
           sessionId: conversation.sessionId,
           agentPreset: conversation.agentPreset,
           modelOverride: conversation.modelOverride ?? null,
+          runtime: conversation.runtime ?? null,
+          runtimeConfig: conversation.runtimeConfig ?? null,
           archivedAt: conversation.archivedAt ?? null,
           createdAt: conversation.createdAt,
           updatedAt: conversation.updatedAt,

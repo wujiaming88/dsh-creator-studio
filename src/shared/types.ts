@@ -88,6 +88,45 @@ export interface ExecutionCatalog {
   environments: ExecutionEnvironment[];
 }
 
+/** 会话级执行运行时：一个对话在首条消息后固定一个运行时。 */
+export type ExecutionRuntimeId = 'dsh' | 'codex' | 'claude-code';
+
+export interface RuntimeConversationConfig {
+  /** ACP 会话的模型 ID；省略时使用运行时默认。 */
+  model?: string;
+  /** ACP 会话的推理强度 ID；省略时使用运行时默认。 */
+  reasoningEffort?: string;
+  /** ACP 会话的权限模式 ID；省略时使用安全默认。 */
+  mode?: string;
+}
+
+export interface RuntimeOption {
+  id: string;
+  name?: string;
+  description?: string;
+}
+
+export interface RuntimeInfo {
+  id: ExecutionRuntimeId;
+  name: string;
+  available: boolean;
+  prepared?: boolean;
+  message?: string;
+  cliVersion?: string;
+  adapterVersion?: string;
+  models?: RuntimeOption[];
+  efforts?: RuntimeOption[];
+  modes?: RuntimeOption[];
+  defaultModelId?: string;
+  defaultEffort?: string;
+  defaultMode?: string;
+}
+
+export interface RuntimeCatalog {
+  defaultRuntimeId: ExecutionRuntimeId;
+  runtimes: RuntimeInfo[];
+}
+
 /** Normalized raster reference returned by DSH's durable attachment store. */
 export interface CreationImageRef {
   attachmentId: string;
@@ -214,6 +253,10 @@ export interface Conversation {
   agentPreset: string | null;
   /** Optional per-conversation model override; absent follows the Bot default. */
   modelOverride?: ConversationModelOverride;
+  /** 会话级执行运行时；缺省为 DSH。有 sessionId 后不可再改。 */
+  runtime?: ExecutionRuntimeId;
+  /** ACP 运行时的会话级模型 / 推理强度 / 权限模式。 */
+  runtimeConfig?: RuntimeConversationConfig;
   createdAt: string;
   updatedAt: string;
   lastActiveAt: string;
@@ -230,6 +273,8 @@ export interface StudioData {
   pendingAttachments: CreationAttachment[];
   /** 仅随 snapshot 返回的运行时目录；持久化数据中不包含。 */
   executionCatalog?: ExecutionCatalog;
+  /** 仅随 snapshot 返回的会话级运行时目录；不写入数据库。 */
+  runtimeCatalog?: RuntimeCatalog;
   /** 仅随 snapshot 返回的交付文件索引；文件仍留在原生会话目录，不写入数据库。 */
   artifacts?: Record<string, CreationArtifact[]>;
 }

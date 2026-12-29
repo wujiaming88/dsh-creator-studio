@@ -11,7 +11,10 @@ import type {
   CreationRecord,
   Conversation,
   ExecutionCatalog,
+  ExecutionRuntimeId,
   RoleProfile,
+  RuntimeCatalog,
+  RuntimeConversationConfig,
   Skill,
   SkillFile,
   StudioData,
@@ -97,6 +100,8 @@ export interface StudioEngineOptions {
   agentSessions?: AgentSessionBridge | null;
   /** Optional bridge to the host's Agent preset directory. */
   execution?: ExecutionBridge | null;
+  /** Optional session-level runtime catalog (remote Codex / Claude Code ACP). */
+  runtimeCatalog?: (() => Promise<RuntimeCatalog>) | null;
   /** DSH native durable attachment service; absent disables uploads. */
   attachments?: AttachmentBridge | null;
   runtime?: StudioRuntimeHooks;
@@ -196,6 +201,7 @@ export class StudioEngine {
   private readonly llm: LlmBridge | null;
   private readonly agentSessions: AgentSessionBridge | null;
   private readonly execution: ExecutionBridge | null;
+  private readonly runtimeCatalogProvider: (() => Promise<RuntimeCatalog>) | null;
   private readonly attachmentStore: AttachmentBridge | null;
   private readonly runtime: StudioRuntimeHooks;
   private database: StudioDatabase | null = null;
@@ -211,6 +217,7 @@ export class StudioEngine {
     this.llm = options.llm ?? null;
     this.agentSessions = options.agentSessions ?? null;
     this.execution = options.execution ?? null;
+    this.runtimeCatalogProvider = options.runtimeCatalog ?? null;
     this.attachmentStore = options.attachments ?? null;
     this.runtime = options.runtime ?? {};
   }
@@ -312,6 +319,7 @@ export class StudioEngine {
     const view: StudioData = {
       ...clone(data),
       executionCatalog: await this.executionCatalog(),
+      ...(this.runtimeCatalogProvider ? { runtimeCatalog: await this.runtimeCatalogProvider().catch(() => undefined) } : {}),
     };
     // The persisted tray can hold pending attachments from several
     // conversations; each snapshot exposes only the active conversation's tray.
@@ -485,6 +493,8 @@ export class StudioEngine {
         return this.setConversationBot(data, payload);
       case 'conversation.model.set':
         return this.setConversationModel(data, payload);
+      case 'conversation.runtime.set':
+        return this.setConversationRuntime(data, payload);
       case 'conversation.chat':
         return this.chat(data, payload);
       case 'conversation.rename':
@@ -1230,6 +1240,7 @@ export class StudioEngine {
       : this.ensureActiveConversation(data);
     if (conversation.archivedAt) throw new StudioError('已归档的对话不能修改模型，请先恢复对话。', 'INVALID_STATE');
     if (conversation.sessionId) throw new StudioError('这段对话已经开始，不能再修改模型；如需更换模型，请新建对话。', 'INVALID_STATE');
+    if ((conversation.runtime ?? 'dsh') !== 'dsh') throw new StudioError('当前对话使用 ACP 运行时，请通过运行时模型设置选择模型。', 'INVALID_STATE');
     if (!conversation.botId) throw new StudioError('请先选择 Bot 再选择模型。', 'VALIDATION_ERROR');
     if (!data.roles.some(role => role.id === conversation.botId)) {
       throw new StudioError('这段对话使用的 Bot 已被删除，请新建对话重新选择 Bot。', 'NOT_FOUND');
@@ -1247,9 +1258,53 @@ export class StudioEngine {
     return { conversationId: conversation.id, modelOverride: conversation.modelOverride ?? null };
   }
 
+  private async setConversationRuntime(data: StudioData, payload: Record<string, unknown>): Promise<unknown> {
+    const conversation = payload.conversationId !== undefined
+      ? this.requireConversation(data, payload.conversationId)
+      : this.ensureActiveConversation(data);
+    if (conversation.archivedAt) throw new StudioError('已归档的对话不能修改执行运行时，请先恢复对话。', 'INVALID_STATE');
+    if (conversation.sessionId) throw new StudioError('这段对话已经开始，不能再修改执行运行时；如需更换运行时，请新建对话。', 'INVALID_STATE');
+    const runtime = String(payload.runtime ?? '') as ExecutionRuntimeId;
+    if (!['dsh', 'codex', 'claude-code'].includes(runtime)) throw new StudioError('不支持的执行运行时。', 'VALIDATION_ERROR');
+    if (runtime === 'dsh') {
+      conversation.runtime = 'dsh';
+      delete conversation.runtimeConfig;
+      conversation.updatedAt = this.now();
+      return { conversationId: conversation.id, runtime: 'dsh', runtimeConfig: null };
+    }
+    if (!this.runtimeCatalogProvider) throw new StudioError('当前环境不支持 Codex / Claude Code 运行时。', 'VALIDATION_ERROR');
+    const catalog = await this.runtimeCatalogProvider();
+    const info = catalog.runtimes.find(item => item.id === runtime);
+    if (!info) throw new StudioError('找不到所选执行运行时。', 'NOT_FOUND');
+    if (!info.available) throw new StudioError(info.message || `${info.name} 运行时当前不可用，请先在远端配置页准备运行时。`, 'INVALID_STATE');
+    const pick = (value: unknown, options: Array<{ id: string }> | undefined, fallback: string | undefined, label: string): string | undefined => {
+      const requested = typeof value === 'string' && value.trim() ? value.trim() : undefined;
+      if (requested && options?.length && !options.some(option => option.id === requested)) {
+        throw new StudioError(`${label}「${requested}」不在 ${info.name} 当前提供的选项中。`, 'VALIDATION_ERROR');
+      }
+      const chosen = requested ?? fallback;
+      if (chosen && options?.length && !options.some(option => option.id === chosen)) return options[0].id;
+      return chosen;
+    };
+    const previous = conversation.runtime === runtime ? conversation.runtimeConfig : undefined;
+    const model = pick(payload.model, info.models, previous?.model ?? info.defaultModelId, '模型');
+    const reasoningEffort = pick(payload.reasoningEffort, info.efforts, previous?.reasoningEffort ?? info.defaultEffort, '推理强度');
+    const mode = pick(payload.mode, info.modes, previous?.mode ?? info.defaultMode, '权限模式');
+    const runtimeConfig: RuntimeConversationConfig = {
+      ...(model ? { model } : {}),
+      ...(reasoningEffort ? { reasoningEffort } : {}),
+      ...(mode ? { mode } : {}),
+    };
+    conversation.runtime = runtime;
+    conversation.runtimeConfig = runtimeConfig;
+    conversation.updatedAt = this.now();
+    return { conversationId: conversation.id, runtime, runtimeConfig };
+  }
+
   private setConversationPreset(data: StudioData, payload: Record<string, unknown>): unknown {
     const conversation = this.targetConversation(data, payload);
     if (conversation.sessionId) throw new StudioError('这段对话已经开始，不能再修改 Agent 预设。', 'INVALID_STATE');
+    if ((conversation.runtime ?? 'dsh') !== 'dsh') throw new StudioError('当前对话使用 ACP 运行时，没有 DSH Agent 预设。', 'INVALID_STATE');
     if (payload.agentPreset !== null && (typeof payload.agentPreset !== 'string' || !payload.agentPreset.trim() || payload.agentPreset.length > 160)) {
       throw new StudioError('Agent 预设格式不正确。', 'VALIDATION_ERROR');
     }
@@ -1282,6 +1337,7 @@ export class StudioEngine {
     const chosen = this.chooseAttachments(data, payload.attachmentIds, conversation.id);
     const route = this.conversationRoute(conversation, role);
     const skills = this.roleSkills(data, role);
+    const runtimeSelection = { runtime: (conversation.runtime ?? 'dsh') as ExecutionRuntimeId, ...(conversation.runtimeConfig ? { runtimeConfig: conversation.runtimeConfig } : {}) };
     let result: { sessionId: string; agentPreset: string | null; resumed: boolean };
     let replaced = false;
     let resumed = false;
@@ -1289,6 +1345,7 @@ export class StudioEngine {
       if (!conversation.sessionId) {
         result = await sessions.launchConversation({
           ...route,
+          ...runtimeSelection,
           agentPreset: conversation.agentPreset ?? role.execution.agentId,
           role,
           skills,
@@ -1300,6 +1357,7 @@ export class StudioEngine {
         try {
           result = await sessions.launchConversation({
             ...route,
+            ...runtimeSelection,
             sessionId: previousSessionId,
             agentPreset: conversation.agentPreset ?? role.execution.agentId,
             role,
@@ -1309,6 +1367,7 @@ export class StudioEngine {
           if (!(error instanceof AgentSessionError) || error.code !== 'SESSION_RESUME_FAILED') throw error;
           result = await sessions.launchConversation({
             ...route,
+            ...runtimeSelection,
             agentPreset: role.execution.agentId,
             role,
             skills,
@@ -1473,6 +1532,7 @@ export class StudioEngine {
     if (typeof sessions.followup !== 'function') throw new StudioError('当前 DSH 不支持继续 Bot 对话。', 'MODEL_UNAVAILABLE');
     const route = this.conversationRoute(conversation, role);
     const skills = this.roleSkills(data, role);
+    const runtimeSelection = { runtime: (conversation.runtime ?? 'dsh') as ExecutionRuntimeId, ...(conversation.runtimeConfig ? { runtimeConfig: conversation.runtimeConfig } : {}) };
     const prompt = buildBotExecutionPrompt({ briefFile });
     let result: { sessionId: string; agentPreset: string | null; resumed: boolean };
     let replaced = false;
@@ -1480,6 +1540,7 @@ export class StudioEngine {
       try {
         result = await sessions.launchConversation({
           ...route,
+          ...runtimeSelection,
           sessionId: conversation.sessionId,
           agentPreset: conversation.agentPreset ?? role.execution.agentId,
           role,
@@ -1497,6 +1558,7 @@ export class StudioEngine {
         if (!(error instanceof AgentSessionError) || error.code !== 'SESSION_RESUME_FAILED') throw error;
         result = await sessions.launchConversation({
           ...route,
+          ...runtimeSelection,
           agentPreset: role.execution.agentId,
           role,
           skills,

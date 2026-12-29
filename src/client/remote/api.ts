@@ -1,6 +1,6 @@
 import { REMOTE_LOCAL_API } from '../../shared/remote';
 import { ATTACHMENT_UPLOAD_TIMEOUT_MS } from '../../shared/constants';
-import type { UploadedAttachment } from '../../shared/types';
+import type { RuntimeCatalog, RuntimeInfo, UploadedAttachment } from '../../shared/types';
 import type { RemoteCommand, RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame, LocalModelSource, RemoteModelConfigView, RemotePrepareProgress } from '../../shared/remote';
 
 export type RemoteEvent = RemoteEventFrame;
@@ -32,6 +32,8 @@ export interface RemoteApi {
   modelConfig(): Promise<RemoteModelConfigView>;
   syncModel(providerId: string, includeCredential?: boolean): Promise<RemoteModelConfigView>;
   setDefaultModel(provider: string, model: string): Promise<RemoteModelConfigView>;
+  runtimes?(): Promise<RuntimeCatalog>;
+  prepareRuntime?(runtime: string): Promise<RuntimeInfo>;
 }
 export class RemoteApiError extends Error {
   constructor(message: string, public code = 'REMOTE_ERROR', public status = 0) { super(message); }
@@ -120,6 +122,8 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
     modelConfig: () => request('/model-config'),
     syncModel: (providerId, includeCredential = true) => request('/model-sync', { providerId, includeCredential, confirmed: true }, false, 120000),
     setDefaultModel: (provider, model) => request('/model-default', { provider, model, confirmed: true }, false, 60000),
+    runtimes: () => request('/runtimes'),
+    prepareRuntime: runtime => request('/runtime/prepare', { runtime, confirmed: true }, false, 300000),
   };
 }
 export const defaultRemoteApi = createRemoteApi();

@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.27.29（上下文胶囊独占整行完整显示：`.cs-createHeading` 改为 `display: contents`，标题/操作同排、胶囊条下一行占满宽度；无 kit 通用 API 变更）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.28.0（远端 ACP 执行运行时：新增 `createRuntimeModelPicker` 与远端配置页「执行运行时」tab；复用 Select / Button / Badge / Notice / Modal，无 kit 通用 API 变更）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.24.0 创作页 Bot 直聊组件组合
 
@@ -193,7 +193,8 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
-- **v0.27.29（当前）**：上下文胶囊独占标题下方整行，五个胶囊按内容宽度完整显示、不压缩截断；移除 `>=1800px` 强制单行；复用既有胶囊与控件，无 kit API 变更；真实窗口截图待补。
+- **v0.28.0（当前）**：远端创作页上下文条新增会话级运行时选择（DSH / Codex / Claude Code，开始后锁定）与 `createRuntimeModelPicker`（模型 / 推理等级，调用 `conversation.runtime.set`）；远端配置页新增「执行运行时」tab，展示运行时状态、CLI / 适配器版本、模型数与显式确认准备弹窗；复用既有 Button / Badge / Notice / Modal / Select 与 `.cs-remote*` 样式，新增运行时卡片局部类；真实窗口截图待补。
+- **v0.27.29**：上下文胶囊独占标题下方整行，五个胶囊按内容宽度完整显示、不压缩截断；移除 `>=1800px` 强制单行；复用既有胶囊与控件，无 kit API 变更；真实窗口截图待补。
 - **v0.27.28**：远端更新确认后弹窗立即关闭，复用既有准备进度面板展示「正在更新远端运行时」6 步进度与重试；无 kit API 变更；真实窗口截图待补。
 - **v0.27.27**：远端配置页更新延期只显示一条 Notice；状态未知时新增次级「忽略未知状态更新」Button + 强确认 ConfirmDialog；复用既有控件，无 kit API 变更；真实窗口截图待补。
 - **v0.27.26**：上下文胶囊 gap 6px、子项左右内边距 9px；`>=1800px` 强制单行，较窄窗口仍自然换行；复用既有胶囊与控件，无组件 API 变更；真实窗口截图待补。

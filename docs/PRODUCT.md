@@ -1,6 +1,8 @@
-# 雕龙阁（Creator Studio）产品模型 · v0.27.29 上下文胶囊整行完整显示 + 统一工作位置 / 远端配置 + Bot 直聊
+# 雕龙阁（Creator Studio）产品模型 · v0.28.0 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
 > **v0.27.29 上下文胶囊整行完整显示。** 标题与顶部操作同排，上下文胶囊条独占标题下方整行；五个胶囊按内容宽度完整显示、不压缩截断，空间足够时自然单行、较窄窗口自然换行；移除 `>=1800px` 强制单行规则。
+>
+> **v0.28.0 远端 ACP 2.0 执行运行时。** 远端对话可在开始前选择 DSH / Codex / Claude Code，开始后锁定；Codex / Claude Code 通过 ACP 2.0 启动远端真实 CLI，支持 Bot 设定、绑定 Skill、模型 / 推理强度 / 权限模式、任务书保存 / 完成工具、权限交互、会话恢复、待发送队列与停止。远端配置页新增「执行运行时」tab，展示运行时状态与版本并可显式确认准备（私有目录安装适配器、导入最小配置，不改系统 CLI / 全局配置）。SQLite 升级到 v6（`conversations.runtime` / `runtime_config`），新增 `conversation.runtime.set` 动作（共 26 个）。
 >
 > **v0.27.28 远端更新后台进度。** 确认「更新并连接」后弹窗立即关闭，更新在后台执行并复用初始化进度面板（6 步 verify / node / upload / install / start / connect），显示「正在更新远端运行时 / 远端运行时更新完成 / 远端运行时更新失败」，可切换页面、失败可重试；成功且需要连接时自动重新连接，仅检查更新时提示手动连接。
 >
@@ -105,7 +107,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 - **一个对话最多一个 Creation**：`creations.conversation_id` 在 SQLite 唯一，Zod 也拒绝重复；`creation.execute` 与 `brief.submit` 在 `executedAt` 之后都被拒绝。
 - **状态没有单独字段**：对话 / 任务阶段由 `sessionId`、`brief`、`executedAt`、`completedAt`、`archivedAt` 以及 DSH 运行态 (`chat.running`) 推导。UI 任务卡阶段：待确认 / 执行中 / 已完成。
 - **模型 route**：`Conversation.modelOverride` 缺省时跟随 `role.model`（Bot 模型为 null 即跟随 DSH 默认）；`{mode:'default'}` 显式跟随 DSH 默认（不受 Bot 默认影响）；`{mode:'custom', model}` 固定为自定义 provider / model / reasoningEffort。标题下上下文条显示、聊天启动 / 恢复与 `creation.execute` 都使用同一个有效 route。覆盖只属于当前未开始对话，不修改 Bot 的默认；首条消息后锁定，切换 Bot 清空覆盖。
-- **数据**：SQLite `user_version = 5`，5 张表 `bots / skills / conversations / creations / pending_attachments`，`conversations` 增加可空 JSON 列 `model_override`。v0.19.1 的 v4 库加载时在事务中无损迁移到 v5（保留全部业务数据），并幂等补齐内置审稿 Skill；旧 v1–v3（含 7 表 v3）及更早库、旧 `studio.json` / `memory.json` 不读取、不迁移。新库 seed 5 Bot / 6 Skill（内置审稿「小红书发布合规与限流应对」+ 内置写作「链接深读 · 小红书图文」+ 4 生成），0 conversation / 0 creation；4 个默认领域 Bot 初始 `skillIds` 为空；内置 Agent Harness研究员默认绑 `xhs-publish-guard`、`xhs-deep-read`、`image-generation`，其余内置 Skill 默认不绑定。旧 v5 库加载先由 `removeRetiredSkills` 按 ID 或 slug 删除 v0.21.0 遗留的 B 站视频策划 / 审稿红线（含被改过 ID 或 slug 的副本），并从所有 Bot 的 `skillIds` 移除对应引用、递增受影响 Bot 的 `revision` 与 `updatedAt`；未命中不写库，重复加载幂等。随后仍幂等补齐缺失的 xhs-deep-read Skill 与 Agent Harness研究员 Bot；同 ID / slug 的 Skill、同 ID / 名称的 Bot 保留用户版本。其他历史 Skill 副本（来源核查 / 母稿结构 / 小红书语感 / 小红书图文格式 / X thread 格式 / 封面简报 / 视频分镜）不自动删除。
+- **数据**：SQLite `user_version = 6`，5 张表 `bots / skills / conversations / creations / pending_attachments`，`conversations` 有可空 JSON 列 `model_override`、`runtime`、`runtime_config`。v4 / v5 库加载时在事务中无损迁移到 v6（保留全部业务数据），并幂等补齐内置审稿 Skill；旧 v1–v3（含 7 表 v3）及更早库、旧 `studio.json` / `memory.json` 不读取、不迁移。新库 seed 5 Bot / 6 Skill（内置审稿「小红书发布合规与限流应对」+ 内置写作「链接深读 · 小红书图文」+ 4 生成），0 conversation / 0 creation；4 个默认领域 Bot 初始 `skillIds` 为空；内置 Agent Harness研究员默认绑 `xhs-publish-guard`、`xhs-deep-read`、`image-generation`，其余内置 Skill 默认不绑定。旧 v5 库加载先由 `removeRetiredSkills` 按 ID 或 slug 删除 v0.21.0 遗留的 B 站视频策划 / 审稿红线（含被改过 ID 或 slug 的副本），并从所有 Bot 的 `skillIds` 移除对应引用、递增受影响 Bot 的 `revision` 与 `updatedAt`；未命中不写库，重复加载幂等。随后仍幂等补齐缺失的 xhs-deep-read Skill 与 Agent Harness研究员 Bot；同 ID / slug 的 Skill、同 ID / 名称的 Bot 保留用户版本。其他历史 Skill 副本（来源核查 / 母稿结构 / 小红书语感 / 小红书图文格式 / X thread 格式 / 封面简报 / 视频分镜）不自动删除。
 
 ## 3. 用户流程
 
@@ -127,17 +129,17 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 - **归档保护**：对话存在待确认任务书或执行中的创作（`brief || executedAt` 且无 `completedAt`）时 Host 拒绝归档；当前对话仍在回复时 UI 也禁用。归档当前对话会回退到最近活跃的另一条。恢复只清 `archivedAt`，不自动选中。
 - **删除**：界面只在已归档列表提供；Host 也拒绝「已开始且未归档」的删除。删除只移除该 conversation、其 creation（含附件元数据）和该对话的待用附件；**不删除** DSH 原生会话、DSH 附件、`briefs/` 任务书文件、`sessions/` 或 `outputs/` 产物。
 - **引用保护**：仍被任一对话（含已归档）引用的 Bot 不能删；至少保留一个 Bot；仍被 Bot 绑定的 Skill 不能删。
-- **工具 / 动作**：Host 工具恰好 7 个（`creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_skill_save` + 4 个媒体工具），只在雕龙阁自己的 Agent scope 可见；动作 25 个（新增 `conversation.model.set`），全部经 `StudioEngine.dispatch`。没有 `main.*`、主控 / 批准 / 执行 / 发布 / 记忆写入工具，也没有旧 draft / attachment alias。
+- **工具 / 动作**：Host 工具恰好 7 个（`creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_skill_save` + 4 个媒体工具），只在雕龙阁自己的 Agent scope 可见；动作 26 个（含 `conversation.model.set`、`conversation.runtime.set`），全部经 `StudioEngine.dispatch`。没有 `main.*`、主控 / 批准 / 执行 / 发布 / 记忆写入工具，也没有旧 draft / attachment alias。
 - **Skill**：Agent Skills 标准文件夹；只有 `role.skillIds` 的 stable 版本进入会话。新建或恢复持久 Bot 会话时用 `.creator-studio/skills.json` manifest signature 同步：无变化 no-op，绑定变化清理旧目录并重建；preset 不支持原生 Skill 时用 stable 全文内联。Skill 写入只来自 Agent 作者会话或上传，UI 只读。
 - **附件**：DSH `attachments` 服务保存二进制与准入；Studio 保存元数据与引用。每个对话最多 8 个待用附件、单个 ≤200 MB；上传通过流式临时文件 + `attachment.add` 的 `uploadId`，旧 base64 JSON 兼容路径 ≤20 MB；按 `conversationId` 隔离；发送时进入同一 DSH 会话并从未发送列表移除。服务缺失时明确报 `ATTACHMENTS_UNAVAILABLE`。
 - **交付文件**：仅未归档、已执行且已完成的 creation 才索引运行时 `artifacts`（图片 / Markdown / 文本 / other）；清单在 `<会话目录>/.creator-studio/deliverables.json`，字节不进 Studio DB，只通过同源 `/creator-studio/api/artifact` 按已索引相对路径提供流式预览 / 下载（realpath 不越界，单文件下载上限 2 GB）；远端交付文件经 Host 流式透传。归档后不展示；删除不删文件。
 - **记忆与模型**：长期记忆归官方 MemOS 插件；Studio 不维护自研记忆 store / 审核 UI，只在对话 Drawer footer 提供 MemOS Viewer 外链。模型目录 / 推理等级 / 凭据来自 DSH；Bot 模型未配置时跟随 DSH 默认；上下文条的会话覆盖优先于 Bot 默认；Skill 创作 / A/B 用 DSH 默认模型。
-- **数据**：本地 SQLite + Drizzle（WAL），只经 engine 写入；当前 v5，v4→v5 自动无损加法迁移，旧 v1–v3 与旧 JSON 不迁移。`StudioData` 不含旧 mainBot / jobs / approvals / creationDraft / channels / memories / version。
+- **数据**：本地 SQLite + Drizzle（WAL），只经 engine 写入；当前 v6，v4 / v5→v6 自动无损加法迁移，旧 v1–v3 与旧 JSON 不迁移。`StudioData` 不含旧 mainBot / jobs / approvals / creationDraft / channels / memories / version。
 - **工作位置与远端边界**：每个对话固定属于本地或当前活跃远端，不迁移、不同步、不自动回退；远端配置页可发现 / 手动添加多台主机，但同一时间只连接一个活跃远端。切换主机只断开旧主机的本地观察，不取消旧主机任务；旧主机对话保留在原主机，切回并重新连接后可继续查看。远端配置页读取标准 SSH 配置不读私钥 / 密码、不改写用户 SSH 配置；准备 / 启动 / 更新 / 移除与远端 Bot 部署都需显式确认。
 
 ## 5. 不做 / 未实现
 
-不做内容库、审稿、最终确认、导出 ZIP、素材库、独立媒体库、平台 / 渠道对象、自动发布、定时任务、多人审批、成本账本、跨设备同步、模板市场、导入 Markdown / DOCX 为稿件、任意工具白名单、跨执行环境（Claude Code / Codex）、多用户 / 权限、审计导出、内容历史版本、自研长期记忆。四个媒体工具生成的文件只在会话工作目录，不自动发布。
+不做内容库、审稿、最终确认、导出 ZIP、素材库、独立媒体库、平台 / 渠道对象、自动发布、定时任务、多人审批、成本账本、跨设备同步、模板市场、导入 Markdown / DOCX 为稿件、任意工具白名单、本地执行环境派发（Claude Code / Codex 仅支持远端 ACP 2.0 会话）、多用户 / 权限、审计导出、内容历史版本、自研长期记忆。四个媒体工具生成的文件只在会话工作目录，不自动发布。
 
 ## 6. 当前验证状态
 

@@ -927,7 +927,7 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }: any) {
+  function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, runtimeContext = null, modelPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const skills = (snapshot.skills ?? []) as any[];
     const creations = snapshot.creations as CreationRecord[];
@@ -1284,17 +1284,20 @@ export function createCreatePages(React: any, core: any) {
                   {roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
                 </Select>
               </label>
+              {runtimeContext ?? null}
               {activeConversation && activeRole ? (
                 <>
                   <div className="cs-contextGroup">
                     <Icon name="sparkle" size={14} />
                     <span className="cs-contextLabel">模型</span>
-                    <ConversationModelPicker
-                      conversation={activeConversation}
-                      role={activeRole}
-                      runAction={runAction}
-                      busy={baseLocked || Boolean(specLocked)}
-                    />
+                    {modelPicker ?? (
+                      <ConversationModelPicker
+                        conversation={activeConversation}
+                        role={activeRole}
+                        runAction={runAction}
+                        busy={baseLocked || Boolean(specLocked)}
+                      />
+                    )}
                   </div>
                   <div className="cs-contextGroup cs-contextSkills" aria-label="Bot 绑定的 Skill">
                     <Icon name="capability" size={14} />

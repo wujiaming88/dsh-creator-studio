@@ -1,6 +1,7 @@
 import { RemoteApiError } from './api';
 import type { RemoteApi } from './api';
 import { REMOTE_PREPARE_SERVER_STEPS } from '../../shared/remote';
+import type { RuntimeCatalog, RuntimeInfo } from '../../shared/types';
 import type {
   RemoteDeploymentResult,
   RemoteHostConfig,
@@ -799,6 +800,14 @@ export class RemoteControlStore {
   modelConfig(): Promise<RemoteModelConfigView> { return this.api.modelConfig(); }
   syncModel(providerId: string, includeCredential = true): Promise<RemoteModelConfigView> { return this.api.syncModel(providerId, includeCredential); }
   setDefaultModel(provider: string, model: string): Promise<RemoteModelConfigView> { return this.api.setDefaultModel(provider, model); }
+  runtimes(): Promise<RuntimeCatalog> {
+    if (typeof this.api.runtimes !== 'function') return Promise.reject(new RemoteApiError('当前远端连接不支持执行运行时检查。', 'REMOTE_ERROR'));
+    return this.api.runtimes();
+  }
+  prepareRuntime(runtime: string): Promise<RuntimeInfo> {
+    if (typeof this.api.prepareRuntime !== 'function') return Promise.reject(new RemoteApiError('当前远端连接不支持准备执行运行时。', 'REMOTE_ERROR'));
+    return this.api.prepareRuntime(runtime);
+  }
 
   /** Release timers and listeners when the plugin view unmounts. */
   dispose(): void {

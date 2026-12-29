@@ -386,6 +386,84 @@ describe('remote creation reuses the shared workspace', () => {
     })));
   });
 
+  it('selects the session runtime and edits ACP model and reasoning effort through conversation.runtime.set', async () => {
+    const f = fixture();
+    f.snapshot.data.runtimeCatalog = {
+      defaultRuntimeId: 'dsh',
+      runtimes: [
+        { id: 'dsh', name: 'DSH', available: true, prepared: true },
+        { id: 'codex', name: 'Codex', available: true, prepared: true, models: [{ id: 'm1', name: 'GPT-5' }, { id: 'm2', name: 'GPT-5 Mini' }], efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], modes: [{ id: 'workspace-write' }], defaultModelId: 'm1', defaultEffort: 'low', defaultMode: 'workspace-write' },
+        { id: 'claude-code', name: 'Claude Code', available: false, prepared: false, message: '尚未准备 Claude Code 运行时。' },
+      ],
+    };
+    (f.api.action as any).mockImplementation(async (command: any) => {
+      if (command.action === 'conversation.runtime.set') {
+        const conversation = f.snapshot.data.conversations[0];
+        conversation.runtime = command.payload.runtime;
+        if (command.payload.runtime === 'dsh') delete conversation.runtimeConfig;
+        else conversation.runtimeConfig = { ...(conversation.runtimeConfig || {}), ...(command.payload.model ? { model: command.payload.model } : {}), ...(command.payload.reasoningEffort ? { reasoningEffort: command.payload.reasoningEffort } : {}), ...(command.payload.mode ? { mode: command.payload.mode } : {}) };
+      }
+      return { receipt: { operationId: command.operationId, action: command.action, status: 'committed' }, snapshot: structuredClone(f.snapshot) };
+    });
+    await page(f);
+    const select = screen.getByLabelText('远端会话执行运行时') as HTMLSelectElement;
+    expect(select.value).toBe('dsh');
+    const unavailable = within(select).getByRole('option', { name: 'Claude Code · 未准备' }) as HTMLOptionElement;
+    expect(unavailable.disabled).toBe(true);
+    expect(screen.getByLabelText('远端会话 preset')).toBeTruthy();
+    fireEvent.change(select, { target: { value: 'codex' } });
+    await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'conversation.runtime.set', conversationId: 'same-id', expectedRevision: 1, payload: { runtime: 'codex' },
+    })));
+    await waitFor(() => expect((screen.getByLabelText('远端会话执行运行时') as HTMLSelectElement).value).toBe('codex'));
+    expect(screen.queryByLabelText('远端会话 preset')).toBeNull();
+    expect(await screen.findByRole('button', { name: /^本次会话模型：GPT-5 · Low/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^本次会话模型：GPT-5 · Low/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^模型/ }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'GPT-5 Mini' }));
+    await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'conversation.runtime.set', payload: { runtime: 'codex', model: 'm2', reasoningEffort: 'low', mode: 'workspace-write' },
+    })));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^本次会话模型：GPT-5 Mini · Low/ })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /^本次会话模型：GPT-5 Mini · Low/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^推理等级/ }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'High' }));
+    await waitFor(() => expect(f.api.action).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'conversation.runtime.set', payload: expect.objectContaining({ runtime: 'codex', model: 'm2', reasoningEffort: 'high', mode: 'workspace-write' }),
+    })));
+  });
+  it('shows an unavailable ACP runtime without inventing models and locks runtime controls after start', async () => {
+    const f = fixture();
+    f.snapshot.data.conversations[0].runtime = 'claude-code';
+    f.snapshot.data.conversations[0].runtimeConfig = { model: 'opus', reasoningEffort: 'high', mode: 'acceptEdits' };
+    f.snapshot.data.runtimeCatalog = {
+      defaultRuntimeId: 'dsh',
+      runtimes: [
+        { id: 'dsh', name: 'DSH', available: true, prepared: true },
+        { id: 'claude-code', name: 'Claude Code', available: false, prepared: false, message: '尚未准备 Claude Code 运行时。' },
+      ],
+    };
+    await page(f);
+    expect((screen.getByLabelText('远端会话执行运行时') as HTMLSelectElement).value).toBe('claude-code');
+    const unavailable = screen.getByRole('button', { name: '运行时不可用' }) as HTMLButtonElement;
+    expect(unavailable.disabled).toBe(true);
+    expect(unavailable.title).toBe('尚未准备 Claude Code 运行时。');
+    cleanup();
+    const locked = fixture();
+    locked.snapshot.data.conversations[0].sessionId = 'started-session';
+    locked.snapshot.data.conversations[0].runtime = 'codex';
+    locked.snapshot.data.conversations[0].runtimeConfig = { model: 'm1', reasoningEffort: 'low', mode: 'workspace-write' };
+    locked.snapshot.data.runtimeCatalog = {
+      defaultRuntimeId: 'dsh',
+      runtimes: [
+        { id: 'dsh', name: 'DSH', available: true, prepared: true },
+        { id: 'codex', name: 'Codex', available: true, prepared: true, models: [{ id: 'm1', name: 'GPT-5' }], efforts: [{ id: 'low', name: 'Low' }], modes: [{ id: 'workspace-write' }], defaultModelId: 'm1', defaultEffort: 'low', defaultMode: 'workspace-write' },
+      ],
+    };
+    await page(locked);
+    expect((screen.getByLabelText('远端会话执行运行时') as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /^本次会话模型：GPT-5 · Low/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
   it('shows brief review and sends exact brief digest and creation revision', async () => {
     const f = fixture();
     f.snapshot.data.conversations[0].sessionId = 's';

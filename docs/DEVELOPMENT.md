@@ -1,6 +1,6 @@
 # 开发、验证与发布流程
 
-> 适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。当前数据结构为 SQLite `user_version = 5`（5 张表 + `conversations.model_override`），Host 工具 7 个，动作 25 个，v4→v5 自动无损迁移；当前版本以 `package.json` 与 git tag 为准，逐版本变化与发布事实见 [CHANGELOG.md](CHANGELOG.md)。
+> 适用于雕龙阁（英文名 Creator Studio）的所有后续改动。与 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md) 和 [docs/COMPONENTS.md](COMPONENTS.md) 的页面 / 组件完成门禁一起执行。当前数据结构为 SQLite `user_version = 6`（5 张表 + `conversations.model_override` / `runtime` / `runtime_config`），Host 工具 7 个，动作 26 个，v4 / v5→v6 自动无损迁移；当前版本以 `package.json` 与 git tag 为准，逐版本变化与发布事实见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1. Feature 分支与 PR
 
@@ -42,7 +42,7 @@ git push origin vX.Y.Z
 
 ## 2.1 数据结构（v5，v4→v5 迁移）
 
-- 业务状态使用 SQLite + Drizzle 的 `<studioRoot>/studio.db`，`PRAGMA user_version = 5`，5 张表 `bots / skills / conversations / creations / pending_attachments`；`conversations` 增加可空 JSON `model_override`（`Conversation.modelOverride?`，缺省跟随 Bot 默认）。`creations.conversation_id` 唯一；`pending_attachments` 按 `conversationId` 归属。
+- 业务状态使用 SQLite + Drizzle 的 `<studioRoot>/studio.db`，`PRAGMA user_version = 6`，5 张表 `bots / skills / conversations / creations / pending_attachments`；`conversations` 有可空 JSON `model_override`、`runtime` 与 `runtime_config`（`Conversation.modelOverride?`、`runtime?`、`runtimeConfig?`）。`creations.conversation_id` 唯一；`pending_attachments` 按 `conversationId` 归属。
 - **迁移策略**：v0.19.1 的 v4 库允许由 `migrateV4ToV5` 在事务中无损加列 / 升级（不丢任何业务数据）；新库直接 seed。旧 `studio.json`、`memory.json`、v0.18.x 的 v3（7 表）库及更早库仍一律不读取、不迁移，一律报错。不要添加 v1–v3 迁移或降级分支；升级前仍应备份旧数据库。
 - 长期记忆由官方 MemOS 本地插件自有的 `~/.dsh/memos-plugin` 管理，不进 Studio DB。最终交付前清理真实验收产生的聊天 / 任务 / 任务书 / 会话与测试 `studio.db`，并恢复用户数据备份（或全新 seed 5 Bot / 6 Skill / 0 creation / 0 conversation）；不得试图恢复旧 JSON 或 v3 及更早旧库。`removeRetiredSkills` 在旧 v5 库加载时按 ID 或 slug 删除旧内置 B 站视频策划 / 审稿红线并清理所有 Bot 绑定；`ensureGenerationSkills` / `ensureXhsPublishGuardSkill` / `ensureXhsDeepReadSkill` / `ensureAgentHarnessRole` 只在现有库缺少对应内置时补入，同 ID / slug / 名称用户版本优先，不覆盖。
 - 测试 / benchmark 用 `mkdtemp`，不碰真实用户数据目录。

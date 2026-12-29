@@ -7,6 +7,7 @@
 - **新增测试**：`client-remote-config.test.tsx` 覆盖弹窗立即关闭、后台状态跨卸载重挂载保留、准备中禁用冲突操作、失败提示与重试、store 去重、不可用原因 / 默认名称、dispose 后忽略结果、切换主机使旧任务失效；运行时准备不再阻塞页面。
 - **版本**：插件 `0.28.1`；远端运行时保持 `0.28.0`；数据模型、26 个动作、7 个工具、SQLite schema 与组件 API 不变。
 - **边界**：客户端 UI / store 修复，不改远端运行时；真实 DSH 窗口截图待补（用户窗口正在使用）；未升级或重启用户真实 `remote-primary`（0.27.4 / PID 117841）与 `devbox2`（0.27.6 / PID 343533）。
+- **官方包与安装（2026-12-29）**：v0.28.1 已通过 PR [#144](https://github.com/wujiaming88/dsh-creator-studio/pull/144) 合入 main（merge `8a2f73d642aa7fa0206ddd260094d435f80675e8`），annotated tag `v0.28.1`；`pnpm release:pack v0.28.1` 生成官方 tarball（SHA-256 `797b47a9b1146459e7108151d7b8b1b60f9db35db8c132a7f4082e9c7f751a73`），解包 plugin version `0.28.1`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.1`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `9c7a2cd6…` / `1e3875cf…` / `77462cfc…` / `d8abb4fd…` 与 tag 一致；内置远端运行时 manifest 仍为 `0.28.0`（hostHash `9c7a2cd6…`、archiveHash `77462cfc…`）。用户真实 `devbox2` 仍为 `0.27.6`（PID 343533），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841），未升级未重启。
 
 以下 v0.28.0 及更早记录保留当时事实与哈希，不作为 v0.28.1 的自动化结果。
 ## v0.28.0 远端 ACP 2.0 执行运行时（2026-12-29）

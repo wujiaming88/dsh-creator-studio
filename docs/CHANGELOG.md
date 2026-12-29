@@ -11,6 +11,8 @@
 - **版本**：插件版本提升到 `0.27.16`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，新双栏与标签工作区的真实窗口视觉验收待补；页面交互、主机切换 / 发现、模型与 Bot 标签、准备进度与失败路径由 jsdom 与外壳测试覆盖。
 
+v0.27.16 已通过 PR [#113](https://github.com/wujiaming88/dsh-creator-studio/pull/113) 合入 main（merge `0937fa6a3d71b8640e54fdb5ff9d04b2c30b917f`），annotated tag `v0.27.16`；官方 tarball SHA-256 `0c8ae5f6b6008981a780e6b714204b557dfac7152c72a09d299e6f53536d203d`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.16`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `190ed274…` / `cbdc1a53…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.15：环境准备改为后台任务并展示步骤进度
 
 - **问题**：点击「准备环境并连接」后，确认弹窗在 `prepare → start → connect` 全程保持打开且只显示「处理中…」，用户既无法切换到其他页面，也看不到正在准备哪些环境、进行到哪一步。

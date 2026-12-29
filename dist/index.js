@@ -12,10 +12,10 @@ import { createHash as createHash10 } from "node:crypto";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/host/remote/runtime.ts
-import { createHash as createHash6, randomUUID as randomUUID6 } from "node:crypto";
-import { mkdir as mkdir8, readFile as readFile6, realpath as realpath3, stat as stat3, writeFile as writeFile5 } from "node:fs/promises";
+import { createHash as createHash7, randomUUID as randomUUID7 } from "node:crypto";
+import { mkdir as mkdir9, readFile as readFile7, realpath as realpath3, stat as stat4, writeFile as writeFile6 } from "node:fs/promises";
 import { createReadStream, mkdirSync as mkdirSync4, realpathSync } from "node:fs";
-import path8 from "node:path";
+import path9 from "node:path";
 
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -19736,7 +19736,7 @@ function date4(params) {
 
 // src/shared/remote.ts
 var REMOTE_PROTOCOL_VERSION = 1;
-var REMOTE_RUNTIME_VERSION = "0.28.2";
+var REMOTE_RUNTIME_VERSION = "0.28.3";
 var REMOTE_LOCAL_API = "/creator-studio/api/remote";
 var REMOTE_RUNTIME_API = "/creator-studio/runtime";
 var REMOTE_PREPARE_SERVER_STEPS = ["verify", "node", "upload", "install"];
@@ -29136,15 +29136,885 @@ function errorMessage2(error63) {
   return error63 instanceof Error ? error63.message : String(error63);
 }
 
-// src/host/remote/runtime-store.ts
+// src/host/media-tools.ts
 import { createHash as createHash3, randomUUID as randomUUID4 } from "node:crypto";
+import { mkdir as mkdir6, readFile as readFile4, stat as stat3, writeFile as writeFile4 } from "node:fs/promises";
+import path6 from "node:path";
+var MediaToolError = class extends Error {
+  code;
+  constructor(message, code = "MEDIA_ERROR") {
+    super(message);
+    this.name = "MediaToolError";
+    this.code = code;
+  }
+};
+var ARK_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3";
+var TERMINAL = /* @__PURE__ */ new Set(["succeeded", "failed", "cancelled", "expired"]);
+var MODEL_PATTERNS = {
+  image: /^doubao-seedream-5-5-\d+$/,
+  video: /^doubao-seedance-2-5-flash-\d+$/,
+  audio: /^doubao-seed-audio-1-5-\d+$/,
+  "3d": /^doubao-seed3d-2-0-\d+$/
+};
+var MODEL_LABELS = {
+  image: "Seedream 5.5 \u56FE\u50CF\u751F\u6210\u6A21\u578B\uFF08doubao-seedream-5-5-*\uFF09",
+  video: "Seedance 2.5 flash \u89C6\u9891\u751F\u6210\u6A21\u578B\uFF08doubao-seedance-2-5-flash-*\uFF09",
+  audio: "Seed-Audio 1.5 \u97F3\u9891\u751F\u6210\u6A21\u578B\uFF08doubao-seed-audio-1-5-*\uFF09",
+  "3d": "Seed3D 2.0 3D \u751F\u6210\u6A21\u578B\uFF08doubao-seed3d-2-0-*\uFF09"
+};
+var IMAGE_MIME = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  bmp: "image/bmp",
+  tif: "image/tiff",
+  tiff: "image/tiff",
+  gif: "image/gif",
+  heic: "image/heic",
+  heif: "image/heif"
+};
+var AUDIO_MIME = { wav: "audio/wav", mp3: "audio/mpeg" };
+function text3(value) {
+  return typeof value === "string" ? value : "";
+}
+function record3(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new MediaToolError(`${label} \u5FC5\u987B\u662F\u4E00\u4E2A\u5BF9\u8C61\u3002`, "VALIDATION_ERROR");
+  }
+  return value;
+}
+function requireText(value, label) {
+  const result = text3(value).trim();
+  if (!result) throw new MediaToolError(`${label} \u4E0D\u80FD\u4E3A\u7A7A\u3002`, "VALIDATION_ERROR");
+  return result;
+}
+function ensureModelOmitted(request) {
+  if ("model" in request) {
+    throw new MediaToolError("\u4E0D\u8981\u5728 request \u91CC\u4F20 model\uFF1BCreator Studio \u4F1A\u4ECE DSH \u6A21\u578B\u76EE\u5F55\u4E3A\u4F60\u9009\u62E9\u5DF2\u914D\u7F6E\u7684\u751F\u6210\u6A21\u578B\u3002", "VALIDATION_ERROR");
+  }
+}
+function requireEnum(value, allowed, label) {
+  if (value === void 0) return;
+  if (typeof value !== "string" || !allowed.includes(value)) {
+    throw new MediaToolError(`${label} \u4EC5\u652F\u6301 ${allowed.join(" / ")}\u3002`, "VALIDATION_ERROR");
+  }
+}
+function isNetworkUrl(value) {
+  return /^(https?:\/\/|data:|tos:\/\/|asset:\/\/|speaker:\/\/|file:\/\/)/i.test(value);
+}
+function taskSegment(taskId) {
+  const cleaned = taskId.replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "").slice(0, 80);
+  return cleaned || createHash3("sha256").update(taskId).digest("hex").slice(0, 16);
+}
+function timestamp(now) {
+  return new Date(now).toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+}
+async function resolveCwd(runtime, exec) {
+  if (runtime.workingDirectory && typeof runtime.workingDirectory.ensure === "function" && exec?.agent) {
+    try {
+      const cwd = await runtime.workingDirectory.ensure(exec.agent, exec.signal);
+      if (typeof cwd === "string" && cwd.trim()) return cwd;
+    } catch {
+    }
+  }
+  const candidate = exec?.agent?.session?.header?.cwd ?? exec?.agent?.session?.cwd ?? exec?.cwd;
+  if (typeof candidate === "string" && candidate.trim()) return candidate;
+  throw new MediaToolError("\u65E0\u6CD5\u786E\u5B9A\u5F53\u524D\u4F1A\u8BDD\u7684\u5DE5\u4F5C\u76EE\u5F55\uFF0C\u4E0D\u80FD\u4FDD\u5B58\u751F\u6210\u4EA7\u7269\u3002", "MEDIA_CWD_UNAVAILABLE");
+}
+async function resolveKey(runtime) {
+  let value = "";
+  if (runtime.credentials && typeof runtime.credentials.resolve === "function") {
+    const hit = await runtime.credentials.resolve("ARK_API_KEY");
+    value = (typeof hit === "string" ? hit : hit?.value) ?? "";
+  } else {
+    value = process.env.ARK_API_KEY ?? "";
+  }
+  const key = value.trim();
+  if (!key) {
+    throw new MediaToolError("DSH \u5F53\u524D\u6CA1\u6709\u53EF\u7528\u7684 ARK_API_KEY\u3002\u8BF7\u5148\u5728 DSH \u7684\u300C\u6A21\u578B\u300D\u8BBE\u7F6E\u4E2D\u914D\u7F6E Ark \u63D0\u4F9B\u5546\u7684 API Key\uFF1B\u4E0D\u8981\u628A\u5BC6\u94A5\u53D1\u5230\u5BF9\u8BDD\u91CC\u3002", "MEDIA_AUTH_MISSING");
+  }
+  return key;
+}
+async function resolveModel(runtime, kind) {
+  if (!runtime.llm || typeof runtime.llm.catalog !== "function") {
+    throw new MediaToolError("DSH \u6A21\u578B\u76EE\u5F55\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u89E3\u6790\u751F\u6210\u6A21\u578B\u3002\u8BF7\u786E\u8BA4 DSH \u5DF2\u914D\u7F6E Ark \u6A21\u578B\u3002", "MEDIA_MODEL_UNAVAILABLE");
+  }
+  let catalog;
+  try {
+    catalog = await runtime.llm.catalog();
+  } catch (error63) {
+    throw new MediaToolError(`\u65E0\u6CD5\u8BFB\u53D6 DSH \u6A21\u578B\u76EE\u5F55\uFF1A${error63 instanceof Error ? error63.message : String(error63)}`, "MEDIA_MODEL_UNAVAILABLE");
+  }
+  const choices = [];
+  for (const provider of catalog.providers ?? []) {
+    for (const model of provider.models ?? []) {
+      if (MODEL_PATTERNS[kind].test(model.id)) choices.push({ provider: provider.id, model: model.id });
+    }
+  }
+  choices.sort((a, b) => Number(b.provider === "ark") - Number(a.provider === "ark"));
+  if (!choices.length) {
+    throw new MediaToolError(`DSH \u6A21\u578B\u76EE\u5F55\u4E2D\u6CA1\u6709\u627E\u5230${MODEL_LABELS[kind]}\u3002\u8BF7\u5148\u5728 DSH \u7684\u300C\u6A21\u578B\u300D\u8BBE\u7F6E\u91CC\u4E3A Ark \u914D\u7F6E\u5BF9\u5E94\u6A21\u578B\u3002`, "MEDIA_MODEL_UNAVAILABLE");
+  }
+  return choices[0];
+}
+function authHeaders(key) {
+  return { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+}
+function redact(message, key) {
+  return key ? message.split(key).join("[REDACTED]") : message;
+}
+function errorDetail(error63) {
+  if (!error63) return "\u672A\u77E5\u9519\u8BEF";
+  if (typeof error63 === "string") return error63;
+  if (typeof error63 === "object") {
+    const code = typeof error63.code === "string" ? error63.code : "";
+    const message = typeof error63.message === "string" ? error63.message : JSON.stringify(error63);
+    return code ? `${code}: ${message}` : message;
+  }
+  return String(error63);
+}
+async function apiRequest(runtime, key, method, suffix, body3, signal) {
+  const fetchFn = runtime.fetch ?? globalThis.fetch;
+  if (typeof fetchFn !== "function") throw new MediaToolError("\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u652F\u6301\u7F51\u7EDC\u8BF7\u6C42\u3002", "MEDIA_UNAVAILABLE");
+  const base = (runtime.baseUrl ?? ARK_BASE_URL).replace(/\/+$/, "");
+  let response;
+  try {
+    response = await fetchFn(`${base}${suffix}`, {
+      method,
+      headers: authHeaders(key),
+      ...body3 === void 0 ? {} : { body: JSON.stringify(body3) },
+      ...signal ? { signal } : {}
+    });
+  } catch (error63) {
+    if (error63?.name === "AbortError") throw new MediaToolError("\u751F\u6210\u8BF7\u6C42\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED");
+    throw new MediaToolError(`\u65E0\u6CD5\u8FDE\u63A5\u706B\u5C71\u65B9\u821F API\uFF1A${redact(error63 instanceof Error ? error63.message : String(error63), key)}`, "MEDIA_NETWORK_ERROR");
+  }
+  const raw = await response.text();
+  let parsed = null;
+  try {
+    parsed = raw ? JSON.parse(raw) : {};
+  } catch {
+  }
+  if (!response.ok) {
+    const detail = parsed?.error ? errorDetail(parsed.error) : raw.slice(0, 800);
+    throw new MediaToolError(`\u706B\u5C71\u65B9\u821F API \u8FD4\u56DE HTTP ${response.status}${detail ? `\uFF1A${redact(detail, key)}` : ""}`, "MEDIA_API_ERROR");
+  }
+  if (parsed === null) throw new MediaToolError("\u706B\u5C71\u65B9\u821F API \u8FD4\u56DE\u4E86\u975E JSON \u5185\u5BB9\u3002", "MEDIA_API_ERROR");
+  if (parsed?.error && !parsed?.status) {
+    throw new MediaToolError(`\u706B\u5C71\u65B9\u821F API \u9519\u8BEF\uFF1A${redact(errorDetail(parsed.error), key)}`, "MEDIA_API_ERROR");
+  }
+  return parsed;
+}
+async function download(runtime, url2, destination, signal) {
+  const fetchFn = runtime.fetch ?? globalThis.fetch;
+  let response;
+  try {
+    response = await fetchFn(url2, { ...signal ? { signal } : {} });
+  } catch (error63) {
+    if (error63?.name === "AbortError") throw new MediaToolError("\u4E0B\u8F7D\u4EA7\u7269\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED");
+    throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1A${error63 instanceof Error ? error63.message : String(error63)}`, "MEDIA_DOWNLOAD_FAILED");
+  }
+  if (!response.ok) throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1AHTTP ${response.status}`, "MEDIA_DOWNLOAD_FAILED");
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!buffer.length) throw new MediaToolError("\u751F\u6210\u4EA7\u7269\u7684\u4E0B\u8F7D\u5185\u5BB9\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
+  await writeFile4(destination, buffer);
+  return { bytes: buffer.length };
+}
+async function localMediaUrl(filePath, cwd, kind) {
+  const resolved = path6.resolve(cwd, filePath);
+  let info;
+  try {
+    info = await stat3(resolved);
+  } catch {
+    throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u4E0D\u5B58\u5728\uFF1A${filePath}`, "VALIDATION_ERROR");
+  }
+  if (!info.isFile()) throw new MediaToolError(`\u672C\u5730\u7D20\u6750\u4E0D\u662F\u6587\u4EF6\uFF1A${filePath}`, "VALIDATION_ERROR");
+  const ext = path6.extname(resolved).slice(1).toLowerCase();
+  const mimes = kind === "image" ? IMAGE_MIME : AUDIO_MIME;
+  const mime = mimes[ext];
+  if (!mime) throw new MediaToolError(`\u4E0D\u652F\u6301\u7684\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u683C\u5F0F\uFF1A${ext || "\uFF08\u65E0\u6269\u5C55\u540D\uFF09"}`, "VALIDATION_ERROR");
+  const limit = kind === "image" ? 30 * 1024 * 1024 : 15 * 1024 * 1024;
+  if (info.size > limit) throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u8D85\u8FC7 ${limit / 1024 / 1024} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
+  const bytes = await readFile4(resolved);
+  return `data:${mime};base64,${bytes.toString("base64")}`;
+}
+async function normaliseMediaUrl(value, cwd, kind) {
+  const url2 = requireText(value, `${kind} \u7D20\u6750\u7684 url`);
+  if (isNetworkUrl(url2)) return url2;
+  if (kind === "video") {
+    throw new MediaToolError("\u89C6\u9891\u7D20\u6750\u4E0D\u652F\u6301\u672C\u5730\u6587\u4EF6\u76F4\u4F20\uFF1B\u8BF7\u5148\u4E0A\u4F20\u5E76\u7528\u516C\u7F51 URL\uFF08\u6216\u5B98\u65B9\u652F\u6301\u7684 asset://\uFF09\u3002", "VALIDATION_ERROR");
+  }
+  return localMediaUrl(url2, cwd, kind);
+}
+function imageExtension(item, contentType) {
+  const declared = text3(item?.output_format).toLowerCase();
+  if (declared === "jpeg" || declared === "jpg") return "jpg";
+  if (declared === "png" || declared === "webp" || declared === "gif") return declared;
+  const fromType = (contentType ?? "").split(";")[0].trim().toLowerCase();
+  if (fromType === "image/jpeg") return "jpg";
+  if (fromType === "image/png") return "png";
+  if (fromType === "image/webp") return "webp";
+  if (fromType === "image/gif") return "gif";
+  return "png";
+}
+async function saveImageResponse(runtime, response, outDir, signal) {
+  const data = Array.isArray(response?.data) ? response.data : [];
+  if (!data.length) throw new MediaToolError("\u56FE\u50CF\u751F\u6210 API \u672A\u8FD4\u56DE data[]\u3002", "MEDIA_API_ERROR");
+  const files = [];
+  const items = [];
+  for (let index = 0; index < data.length; index += 1) {
+    const item = data[index];
+    if (item?.error) throw new MediaToolError(`\u56FE\u50CF\u751F\u6210\u5931\u8D25\uFF1A${errorDetail(item.error)}`, "MEDIA_API_ERROR");
+    let bytes;
+    let contentType = null;
+    if (typeof item?.b64_json === "string") {
+      bytes = Buffer.from(item.b64_json, "base64");
+    } else if (typeof item?.url === "string") {
+      const fetchFn = runtime.fetch ?? globalThis.fetch;
+      let responseDownload;
+      try {
+        responseDownload = await fetchFn(item.url, { ...signal ? { signal } : {} });
+      } catch (error63) {
+        if (error63?.name === "AbortError") throw new MediaToolError("\u4E0B\u8F7D\u4EA7\u7269\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED");
+        throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1A${error63 instanceof Error ? error63.message : String(error63)}`, "MEDIA_DOWNLOAD_FAILED");
+      }
+      if (!responseDownload.ok) throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u56FE\u7247\u5931\u8D25\uFF1AHTTP ${responseDownload.status}`, "MEDIA_DOWNLOAD_FAILED");
+      contentType = responseDownload.headers?.get?.("content-type") ?? null;
+      bytes = Buffer.from(await responseDownload.arrayBuffer());
+    } else {
+      throw new MediaToolError("\u56FE\u50CF\u751F\u6210\u54CD\u5E94\u7F3A\u5C11 url / b64_json\u3002", "MEDIA_API_ERROR");
+    }
+    if (!bytes.length) throw new MediaToolError("\u751F\u6210\u56FE\u7247\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
+    const ext = imageExtension(item, contentType);
+    const file2 = path6.join(outDir, `image-${String(index + 1).padStart(2, "0")}.${ext}`);
+    await writeFile4(file2, bytes);
+    files.push(file2);
+    const { b64_json: _b64, ...metadata } = item;
+    items.push({ index: index + 1, file: file2, bytes: bytes.length, ...metadata });
+  }
+  return { files, items };
+}
+function baseFromCwd(cwd, ...parts) {
+  return path6.join(cwd, "outputs", ...parts);
+}
+async function runImage(runtime, args, exec) {
+  const cwd = await resolveCwd(runtime, exec);
+  const request = record3(args.request, "request");
+  ensureModelOmitted(request);
+  const allowed = /* @__PURE__ */ new Set(["prompt", "image", "size", "output_format", "background", "optimize_prompt_options", "response_format", "watermark", "layer_decomposition", "layer_decomposition_options"]);
+  const unknown2 = Object.keys(request).filter((key2) => !allowed.has(key2));
+  if (unknown2.length) throw new MediaToolError(`Seedream 5.5 \u8BF7\u6C42\u4E0D\u652F\u6301\u5B57\u6BB5\uFF1A${unknown2.join(", ")}\u3002\u8BF7\u6309 image-generation Skill \u7684\u8BF4\u660E\u6784\u9020 request\u3002`, "VALIDATION_ERROR");
+  const layers = request.layer_decomposition === true;
+  if (request.layer_decomposition !== void 0 && typeof request.layer_decomposition !== "boolean") {
+    throw new MediaToolError("layer_decomposition \u5FC5\u987B\u662F\u5E03\u5C14\u503C\u3002", "VALIDATION_ERROR");
+  }
+  requireEnum(request.output_format, ["jpeg", "png"], "output_format");
+  requireEnum(request.response_format, ["url", "b64_json"], "response_format");
+  if (!layers) requireEnum(request.background, ["auto", "opaque", "transparent"], "background");
+  if (request.watermark !== void 0 && typeof request.watermark !== "boolean") throw new MediaToolError("watermark \u5FC5\u987B\u662F\u5E03\u5C14\u503C\u3002", "VALIDATION_ERROR");
+  if (!layers) requireText(request.prompt, "prompt");
+  else if (request.prompt !== void 0) requireText(request.prompt, "prompt");
+  const rawImages = request.image === void 0 ? [] : Array.isArray(request.image) ? request.image : [request.image];
+  if (layers) {
+    if (rawImages.length !== 1) throw new MediaToolError("layer_decomposition \u6A21\u5F0F\u9700\u8981\u4E14\u53EA\u9700\u8981 1 \u5F20\u8F93\u5165\u56FE\u7247\u3002", "VALIDATION_ERROR");
+  } else if (rawImages.length && (rawImages.length < 1 || rawImages.length > 10)) throw new MediaToolError("Seedream 5.5 \u652F\u6301 1\u201310 \u5F20\u8F93\u5165\u56FE\u7247\u3002", "VALIDATION_ERROR");
+  if (request.output_format === "jpeg" || request.background === "transparent" && request.output_format !== void 0 && request.output_format !== "png") {
+    if (request.output_format === "jpeg" && request.background === "transparent") throw new MediaToolError("\u900F\u660E\u80CC\u666F\u8F93\u51FA\u5FC5\u987B\u4F7F\u7528 PNG\u3002", "VALIDATION_ERROR");
+  }
+  if (request.background === "transparent" && request.output_format === void 0) request.output_format = "png";
+  const images = [];
+  for (const value of rawImages) images.push(await normaliseMediaUrl(value, cwd, "image"));
+  const body3 = {
+    model: (await resolveModel(runtime, "image")).model,
+    ...request,
+    size: request.size ?? (layers ? "auto" : "2K"),
+    output_format: request.output_format ?? "png",
+    response_format: request.response_format ?? "url",
+    watermark: request.watermark ?? false
+  };
+  if (!layers) body3.background = request.background ?? "auto";
+  else delete body3.background;
+  if (request.optimize_prompt_options === void 0) body3.optimize_prompt_options = { mode: "standard" };
+  if (images.length) body3.image = images.length === 1 ? images[0] : images;
+  else delete body3.image;
+  const key = await resolveKey(runtime);
+  const response = await apiRequest(runtime, key, "POST", "/images/generations", body3, exec?.signal);
+  const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID4().slice(0, 8)}`);
+  await mkdir6(outDir, { recursive: true });
+  const { files, items } = await saveImageResponse(runtime, response, outDir, exec?.signal);
+  const manifest = {
+    kind: "image",
+    model: body3.model,
+    createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
+    outDir,
+    files,
+    items,
+    request: { ...request, ...images.length ? { image: images.map((item) => item.startsWith("data:") ? item.split(",", 1)[0] + ",[BASE64 OMITTED]" : item) } : {} }
+  };
+  await writeFile4(path6.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  return {
+    kind: "image",
+    model: body3.model,
+    outDir,
+    files,
+    message: `\u5DF2\u751F\u6210 ${files.length} \u5F20\u56FE\u7247\u5E76\u4FDD\u5B58\u5230\u672C\u5730\u3002\u8BF7\u67E5\u770B\u5B9E\u9645\u56FE\u7247\u518D\u7528\u7EDD\u5BF9\u8DEF\u5F84\u4EA4\u4ED8\uFF1B\u751F\u6210\u6210\u529F\u4E0D\u7B49\u4E8E\u753B\u9762\u7B26\u5408\u9700\u6C42\u3002`
+  };
+}
+async function normaliseAudioContent(content, cwd) {
+  if (!Array.isArray(content) || !content.length) throw new MediaToolError("content \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\u3002", "VALIDATION_ERROR");
+  const result = [];
+  for (const rawItem of content) {
+    const item = record3(rawItem, "content \u5143\u7D20");
+    const type = item.type;
+    if (type === "text") {
+      if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+      result.push({ ...item });
+      continue;
+    }
+    if (!["audio_url", "image_url", "video_url"].includes(type)) {
+      throw new MediaToolError(`\u97F3\u9891\u751F\u6210 content.type \u4E0D\u652F\u6301\uFF1A${String(type)}\u3002`, "VALIDATION_ERROR");
+    }
+    const holder = record3(item[type], `${type} \u7D20\u6750`);
+    const url2 = requireText(holder.url, `${type}.url`);
+    if (type === "audio_url" && (url2.startsWith("speaker://") || url2.startsWith("file://"))) {
+      result.push({ ...item, [type]: { ...holder, url: url2 } });
+      continue;
+    }
+    const kind = type === "image_url" ? "image" : type === "video_url" ? "video" : "audio";
+    const normalised = await normaliseMediaUrl(url2, cwd, kind);
+    result.push({ ...item, [type]: { ...holder, url: normalised } });
+  }
+  return result;
+}
+async function runAudio(runtime, args, exec) {
+  const cwd = await resolveCwd(runtime, exec);
+  const request = record3(args.request, "request");
+  ensureModelOmitted(request);
+  const allowed = /* @__PURE__ */ new Set(["content", "audio_config", "dubbing_config", "include", "output_format", "watermark"]);
+  const unknown2 = Object.keys(request).filter((key2) => !allowed.has(key2));
+  if (unknown2.length) throw new MediaToolError(`Seed-Audio 1.5 \u8BF7\u6C42\u4E0D\u652F\u6301\u5B57\u6BB5\uFF1A${unknown2.join(", ")}\u3002\u8BF7\u6309 audio-generation Skill \u7684\u8BF4\u660E\u6784\u9020 request\u3002`, "VALIDATION_ERROR");
+  requireEnum(request.output_format, ["wav", "mp3", "pcm", "ogg_opus"], "output_format");
+  if (request.watermark !== void 0 && typeof request.watermark !== "boolean") throw new MediaToolError("watermark \u5FC5\u987B\u662F\u5E03\u5C14\u503C\u3002", "VALIDATION_ERROR");
+  const content = await normaliseAudioContent(request.content, cwd);
+  const model = (await resolveModel(runtime, "audio")).model;
+  const key = await resolveKey(runtime);
+  const body3 = { model, ...request, content };
+  const response = await apiRequest(runtime, key, "POST", "/contents/generations", body3, exec?.signal);
+  const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID4().slice(0, 8)}`);
+  await mkdir6(outDir, { recursive: true });
+  const payload = response?.content ?? {};
+  const files = [];
+  const outputs = [];
+  const audioFormat = text3(response?.output_format) || text3(request.output_format) || "wav";
+  const audioExt = audioFormat === "ogg_opus" ? "ogg" : audioFormat;
+  for (let index = 0; index < (Array.isArray(payload.audios) ? payload.audios.length : 0); index += 1) {
+    const item = payload.audios[index];
+    if (!item?.url) continue;
+    const file2 = path6.join(outDir, `audio-${String(index + 1).padStart(2, "0")}.${audioExt}`);
+    const { bytes } = await download(runtime, item.url, file2, exec?.signal);
+    files.push(file2);
+    outputs.push({ kind: "audio", index: index + 1, file: file2, bytes, ...item.type ? { type: item.type } : {}, ...item.description ? { description: item.description } : {} });
+  }
+  for (const [group, prefix] of [["subtitles", "subtitle"], ["subtitles_source", "source-subtitle"]]) {
+    const items = Array.isArray(payload[group]) ? payload[group] : [];
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      if (!item?.url) continue;
+      const format = text3(item.format) === "jsonl" ? "jsonl" : "srt";
+      const file2 = path6.join(outDir, `${prefix}-${String(index + 1).padStart(2, "0")}.${format}`);
+      const { bytes } = await download(runtime, item.url, file2, exec?.signal);
+      files.push(file2);
+      outputs.push({ kind: "subtitle", index: index + 1, file: file2, bytes, format });
+    }
+  }
+  if (typeof payload.video_url === "string" && payload.video_url) {
+    const file2 = path6.join(outDir, "video.mp4");
+    const { bytes } = await download(runtime, payload.video_url, file2, exec?.signal);
+    files.push(file2);
+    outputs.push({ kind: "video", file: file2, bytes });
+  }
+  if (!files.length) throw new MediaToolError("\u97F3\u9891\u751F\u6210 API \u672A\u8FD4\u56DE\u53EF\u4E0B\u8F7D\u4EA7\u7269\u3002", "MEDIA_API_ERROR");
+  const manifest = {
+    kind: "audio",
+    model,
+    createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
+    outDir,
+    files,
+    outputs,
+    outputFormat: audioFormat,
+    meta: { id: response?.id, usage: response?.usage, request: { ...request, content: request.content } }
+  };
+  await writeFile4(path6.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "response.json"), JSON.stringify(response, null, 2) + "\n", "utf8");
+  return {
+    kind: "audio",
+    model,
+    outDir,
+    files,
+    message: `\u5DF2\u751F\u6210\u97F3\u9891\u5E76\u4FDD\u5B58 ${files.length} \u4E2A\u672C\u5730\u4EA7\u7269\u3002\u8BF7\u68C0\u67E5\u97F3\u9891\u5B9E\u9645\u65F6\u957F\u4E0E\u5185\u5BB9\u540E\u518D\u4EA4\u4ED8\u3002`
+  };
+}
+async function normaliseVideoContent(content, cwd) {
+  if (!Array.isArray(content) || !content.length) throw new MediaToolError("\u89C6\u9891\u751F\u6210 content \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\u3002", "VALIDATION_ERROR");
+  const roles = {};
+  const result = [];
+  for (const rawItem of content) {
+    const item = record3(rawItem, "content \u5143\u7D20");
+    const type = item.type;
+    if (type === "text") {
+      if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+      result.push({ ...item });
+      continue;
+    }
+    const typeMap = {
+      image_url: { kind: "image", roles: ["first_frame", "last_frame", "reference_image"] },
+      video_url: { kind: "video", roles: ["reference_video"] },
+      audio_url: { kind: "audio", roles: ["reference_audio"] }
+    };
+    const entry = typeMap[type];
+    if (!entry) throw new MediaToolError(`Seedance 2.5 flash content.type \u4E0D\u652F\u6301\uFF1A${String(type)}\u3002`, "VALIDATION_ERROR");
+    const holder = record3(item[type], `${type} \u7D20\u6750`);
+    const url2 = requireText(holder.url, `${type}.url`);
+    const rawRole = item.role ?? (type === "image_url" ? "first_frame" : type === "video_url" ? "reference_video" : "reference_audio");
+    if (typeof rawRole !== "string" || !entry.roles.includes(rawRole)) {
+      throw new MediaToolError(`${type}.role \u4EC5\u652F\u6301 ${entry.roles.join(" / ")}\u3002`, "VALIDATION_ERROR");
+    }
+    const normalised = await normaliseMediaUrl(url2, cwd, entry.kind);
+    roles[rawRole] = (roles[rawRole] ?? 0) + 1;
+    result.push({ ...item, role: rawRole, [type]: { ...holder, url: normalised } });
+  }
+  const first = roles.first_frame ?? 0;
+  const last = roles.last_frame ?? 0;
+  if (first > 1 || last > 1) throw new MediaToolError("\u9996\u5E27\u548C\u5C3E\u5E27\u5404\u6700\u591A 1 \u5F20\u3002", "VALIDATION_ERROR");
+  if (last && !first) throw new MediaToolError("\u4F7F\u7528 last_frame \u65F6\u5FC5\u987B\u540C\u65F6\u63D0\u4F9B first_frame\u3002", "VALIDATION_ERROR");
+  if ((first || last) && Object.keys(roles).some((role) => role.startsWith("reference_"))) {
+    throw new MediaToolError("\u9996\u5E27 / \u9996\u5C3E\u5E27\u6A21\u5F0F\u4E0D\u80FD\u548C reference_* \u7D20\u6750\u6DF7\u7528\u3002", "VALIDATION_ERROR");
+  }
+  if ((roles.reference_image ?? 0) > 10) throw new MediaToolError("Seedance 2.5 flash \u6700\u591A\u652F\u6301 10 \u5F20\u53C2\u8003\u56FE\u7247\u3002", "VALIDATION_ERROR");
+  if ((roles.reference_video ?? 0) > 5) throw new MediaToolError("Seedance 2.5 flash \u6700\u591A\u652F\u6301 5 \u4E2A\u53C2\u8003\u89C6\u9891\u3002", "VALIDATION_ERROR");
+  if ((roles.reference_audio ?? 0) > 5) throw new MediaToolError("Seedance 2.5 flash \u6700\u591A\u652F\u6301 5 \u6BB5\u53C2\u8003\u97F3\u9891\u3002", "VALIDATION_ERROR");
+  return result;
+}
+function validateVideoOptions(request, roles) {
+  const allowed = /* @__PURE__ */ new Set(["content", "omni_reference_task_type", "resolution", "ratio", "duration", "generate_audio", "watermark", "output_format", "return_last_frame", "callback_url", "execution_expires_after", "priority", "safety_identifier", "tools", "service_tier"]);
+  const unknown2 = Object.keys(request).filter((key) => !allowed.has(key));
+  if (unknown2.length) throw new MediaToolError(`Seedance 2.5 flash \u8BF7\u6C42\u4E0D\u652F\u6301\u5B57\u6BB5\uFF1A${unknown2.join(", ")}\u3002`, "VALIDATION_ERROR");
+  requireEnum(request.omni_reference_task_type, ["auto", "reference", "edit", "extend"], "omni_reference_task_type");
+  requireEnum(request.resolution, ["480p", "720p"], "resolution");
+  requireEnum(request.ratio, ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"], "ratio");
+  requireEnum(request.output_format, ["mp4", "mov"], "output_format");
+  requireEnum(request.service_tier, ["default"], "service_tier");
+  for (const key of ["generate_audio", "watermark", "return_last_frame"]) {
+    if (request[key] !== void 0 && typeof request[key] !== "boolean") throw new MediaToolError(`${key} \u5FC5\u987B\u662F\u5E03\u5C14\u503C\u3002`, "VALIDATION_ERROR");
+  }
+  if (request.duration !== void 0 && !(request.duration === -1 || Number.isInteger(request.duration) && request.duration >= 4 && request.duration <= 30)) {
+    throw new MediaToolError("duration \u5FC5\u987B\u662F -1 \u6216 4\u201330 \u7684\u6574\u6570\u3002", "VALIDATION_ERROR");
+  }
+  if (request.priority !== void 0 && (!Number.isInteger(request.priority) || request.priority < 0 || request.priority > 9)) {
+    throw new MediaToolError("priority \u5FC5\u987B\u662F 0\u20139 \u7684\u6574\u6570\u3002", "VALIDATION_ERROR");
+  }
+  if (request.execution_expires_after !== void 0 && (!Number.isInteger(request.execution_expires_after) || request.execution_expires_after < 3600 || request.execution_expires_after > 259200)) {
+    throw new MediaToolError("execution_expires_after \u5FC5\u987B\u5728 3600\u2013259200 \u79D2\u4E4B\u95F4\u3002", "VALIDATION_ERROR");
+  }
+  if (request.tools !== void 0 && !(Array.isArray(request.tools) && request.tools.every((tool) => tool && tool.type === "web_search" && Object.keys(tool).length === 1))) {
+    throw new MediaToolError('tools \u4EC5\u652F\u6301 [{"type":"web_search"}]\u3002', "VALIDATION_ERROR");
+  }
+  if (request.callback_url !== void 0 && (typeof request.callback_url !== "string" || !/^https?:\/\//i.test(request.callback_url))) {
+    throw new MediaToolError("callback_url \u5FC5\u987B\u662F HTTP(S) \u5730\u5740\u3002", "VALIDATION_ERROR");
+  }
+  if (request.safety_identifier !== void 0 && (typeof request.safety_identifier !== "string" || request.safety_identifier.length > 64 || !/^[\x20-\x7e]+$/.test(request.safety_identifier))) {
+    throw new MediaToolError("safety_identifier \u5FC5\u987B\u662F\u4E0D\u8D85\u8FC7 64 \u5B57\u7B26\u7684\u53EF\u6253\u5370 ASCII \u5B57\u7B26\u4E32\u3002", "VALIDATION_ERROR");
+  }
+  const mode = request.omni_reference_task_type;
+  if ((mode === "edit" || mode === "extend") && !(roles.reference_video > 0)) {
+    throw new MediaToolError(`${mode} \u6A21\u5F0F\u81F3\u5C11\u9700\u8981\u4E00\u4E2A reference_video\u3002`, "VALIDATION_ERROR");
+  }
+  if (mode === "edit") {
+    if (request.duration !== -1) throw new MediaToolError("edit \u6A21\u5F0F\u7684 duration \u5FC5\u987B\u4E3A -1\u3002", "VALIDATION_ERROR");
+    if (request.ratio !== "adaptive") throw new MediaToolError("edit \u6A21\u5F0F\u7684 ratio \u5FC5\u987B\u4E3A adaptive\u3002", "VALIDATION_ERROR");
+  }
+  if (mode === "extend" && request.ratio !== "adaptive") throw new MediaToolError("extend \u6A21\u5F0F\u7684 ratio \u5FC5\u987B\u4E3A adaptive\u3002", "VALIDATION_ERROR");
+  if ((roles.first_frame || roles.last_frame) && request.ratio !== "adaptive") {
+    throw new MediaToolError("\u9996\u5E27 / \u9996\u5C3E\u5E27\u6A21\u5F0F\u7684 ratio \u5FC5\u987B\u4E3A adaptive\u3002", "VALIDATION_ERROR");
+  }
+}
+async function defaultSleep(ms, signal) {
+  if (ms <= 0) return;
+  await new Promise((resolve3, reject) => {
+    const timer = setTimeout(resolve3, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new MediaToolError("\u7B49\u5F85\u4EFB\u52A1\u65F6\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED"));
+    };
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+async function waitForTask(runtime, key, suffix, exec, waitSeconds) {
+  const clock = runtime.now ?? Date.now;
+  const sleep = runtime.sleep ?? defaultSleep;
+  const deadline = clock() + Math.max(0, waitSeconds) * 1e3;
+  const interval = 2e3;
+  let last = null;
+  while (true) {
+    if (exec?.signal?.aborted) throw new MediaToolError("\u7B49\u5F85\u4EFB\u52A1\u65F6\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED");
+    last = await apiRequest(runtime, key, "GET", suffix, void 0, exec?.signal);
+    const status = text3(last?.status);
+    if (TERMINAL.has(status) || status === "queued" || status === "running") {
+      if (TERMINAL.has(status)) return last;
+    } else if (status && status !== "pending") {
+      throw new MediaToolError(`\u4EFB\u52A1 ${last?.id ?? ""} \u8FD4\u56DE\u672A\u77E5\u72B6\u6001\uFF1A${status}\u3002`, "MEDIA_API_ERROR");
+    }
+    const remaining = deadline - clock();
+    if (remaining <= 0) return last;
+    await sleep(Math.min(interval, remaining), exec?.signal);
+  }
+}
+async function loadTaskReceipt(outDir) {
+  try {
+    return JSON.parse(await readFile4(path6.join(outDir, "task.json"), "utf8"));
+  } catch {
+    return null;
+  }
+}
+async function runVideoTask(runtime, args, exec) {
+  const action = text3(args.action) || "create";
+  if (!["create", "wait", "get"].includes(action)) throw new MediaToolError("action \u4EC5\u652F\u6301 create / wait / get\u3002", "VALIDATION_ERROR");
+  const cwd = await resolveCwd(runtime, exec);
+  if (action === "create") {
+    const request = record3(args.request, "request");
+    ensureModelOmitted(request);
+    const content = await normaliseVideoContent(request.content, cwd);
+    const roles = {};
+    for (const item of content) {
+      if (typeof item?.role === "string") roles[item.role] = (roles[item.role] ?? 0) + 1;
+    }
+    if (roles.first_frame || roles.last_frame) request.ratio = request.ratio ?? "adaptive";
+    if (request.omni_reference_task_type === "edit") {
+      request.ratio = request.ratio ?? "adaptive";
+      request.duration = request.duration ?? -1;
+    }
+    if (request.omni_reference_task_type === "extend") request.ratio = request.ratio ?? "adaptive";
+    validateVideoOptions(request, roles);
+    const { model: model2 } = await resolveModel(runtime, "video");
+    const key2 = await resolveKey(runtime);
+    const body3 = { model: model2, ...request, content };
+    const response = await apiRequest(runtime, key2, "POST", "/contents/generations/tasks", body3, exec?.signal);
+    const taskId2 = text3(response?.id).trim();
+    if (!taskId2) throw new MediaToolError("\u89C6\u9891\u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\uFF1B\u53EF\u67E5\u8BE2\u4EFB\u52A1\u5217\u8868\u3002", "MEDIA_API_ERROR");
+    const outDir2 = baseFromCwd(cwd, "video", taskSegment(taskId2));
+    await mkdir6(outDir2, { recursive: true });
+    const outputFormat2 = request.output_format === "mov" ? "mov" : "mp4";
+    await writeFile4(path6.join(outDir2, "task.json"), JSON.stringify({
+      kind: "video",
+      taskId: taskId2,
+      model: model2,
+      outDir: outDir2,
+      outputFormat: outputFormat2,
+      createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
+      request: { ...request, content: request.content },
+      response
+    }, null, 2) + "\n", "utf8");
+    return {
+      kind: "video",
+      model: model2,
+      taskId: taskId2,
+      status: text3(response?.status) || "queued",
+      outDir: outDir2,
+      files: [],
+      message: `\u89C6\u9891\u751F\u6210\u4EFB\u52A1\u5DF2\u521B\u5EFA\uFF08taskId ${taskId2}\uFF09\u3002\u4E0D\u8981\u91CD\u590D\u521B\u5EFA\uFF1B\u7528 action:"wait"\uFF08\u53EF\u5E26 waitSeconds\uFF0C\u6700\u591A 25 \u79D2\uFF09\u6216 action:"get" \u67E5\u8BE2\u540C\u4E00 taskId\uFF0C\u6210\u529F\u540E\u4F1A\u81EA\u52A8\u4E0B\u8F7D\u3002`
+    };
+  }
+  const taskId = requireText(args.taskId, "taskId");
+  const key = await resolveKey(runtime);
+  const suffix = `/contents/generations/tasks/${encodeURIComponent(taskId)}`;
+  const waitSeconds = Math.min(25, Math.max(1, Number(args.waitSeconds ?? 20) || 20));
+  const task = action === "wait" ? await waitForTask(runtime, key, suffix, exec, waitSeconds) : await apiRequest(runtime, key, "GET", suffix, void 0, exec?.signal);
+  const status = text3(task?.status);
+  if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`\u89C6\u9891\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
+  const outDir = baseFromCwd(cwd, "video", taskSegment(taskId));
+  await mkdir6(outDir, { recursive: true });
+  const previous = await loadTaskReceipt(outDir);
+  const outputFormat = previous?.outputFormat === "mov" ? "mov" : "mp4";
+  const model = text3(task?.model) || text3(previous?.model);
+  if (status !== "succeeded") {
+    return {
+      kind: "video",
+      ...model ? { model } : {},
+      taskId,
+      status,
+      outDir,
+      files: [],
+      message: status === "failed" || status === "cancelled" || status === "expired" ? `\u89C6\u9891\u4EFB\u52A1\u672A\u6210\u529F\uFF08${status}\uFF09\uFF1A${errorDetail(task?.error)}\u3002` : `\u89C6\u9891\u4EFB\u52A1\u4ECD\u5728 ${status}\uFF1B\u8BF7\u7528\u540C\u4E00 taskId \u518D\u6B21\u8C03\u7528 action:"wait" \u6216 "get"\u3002\u672C\u5730\u7B49\u5F85\u8D85\u65F6\u4E0D\u4F1A\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002`
+    };
+  }
+  const files = [];
+  const videoUrl = text3(task?.content?.video_url);
+  if (!videoUrl) throw new MediaToolError("\u89C6\u9891\u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.video_url\u3002", "MEDIA_API_ERROR");
+  const videoFile = path6.join(outDir, `video.${outputFormat}`);
+  const videoInfo = await download(runtime, videoUrl, videoFile, exec?.signal);
+  files.push(videoFile);
+  const outputs = [{ kind: "video", file: videoFile, bytes: videoInfo.bytes, format: outputFormat }];
+  const lastFrameUrl = text3(task?.content?.last_frame_url);
+  if (lastFrameUrl) {
+    const file2 = path6.join(outDir, "last-frame.jpg");
+    const info = await download(runtime, lastFrameUrl, file2, exec?.signal);
+    files.push(file2);
+    outputs.push({ kind: "last_frame", file: file2, bytes: info.bytes });
+  }
+  const manifest = {
+    kind: "video",
+    taskId,
+    ...model ? { model } : {},
+    createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
+    outDir,
+    files,
+    outputs,
+    meta: { status, usage: task?.usage, resolution: task?.resolution, ratio: task?.ratio, duration: task?.duration, generateAudio: task?.generate_audio }
+  };
+  await writeFile4(path6.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
+  return {
+    kind: "video",
+    ...model ? { model } : {},
+    taskId,
+    status,
+    outDir,
+    files,
+    message: `\u89C6\u9891\u4EFB\u52A1\u5DF2\u6210\u529F\u5E76\u4E0B\u8F7D\u5230\u672C\u5730\u3002\u8BF7\u68C0\u67E5\u5B9E\u9645\u6587\u4EF6\uFF08\u65F6\u957F\u3001\u753B\u9762\u3001\u58F0\u97F3\uFF09\u540E\u518D\u4EA4\u4ED8\uFF0C\u4E0D\u8981\u53EA\u4F9D\u636E succeeded \u72B6\u6001\u3002`
+  };
+}
+async function normaliseThreeDContent(content, cwd) {
+  if (!Array.isArray(content) || !content.length) throw new MediaToolError("3D \u751F\u6210 content \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\u3002", "VALIDATION_ERROR");
+  const result = [];
+  let images = 0;
+  for (const rawItem of content) {
+    const item = record3(rawItem, "content \u5143\u7D20");
+    if (item.type === "text") {
+      if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
+      result.push({ ...item });
+      continue;
+    }
+    if (item.type !== "image_url") throw new MediaToolError("Seed3D 2.0 content \u4EC5\u652F\u6301 text \u4E0E image_url\u3002", "VALIDATION_ERROR");
+    const holder = record3(item.image_url, "image_url \u7D20\u6750");
+    const url2 = await normaliseMediaUrl(requireText(holder.url, "image_url.url"), cwd, "image");
+    images += 1;
+    result.push({ ...item, image_url: { ...holder, url: url2 } });
+  }
+  if (images !== 1) throw new MediaToolError("Seed3D 2.0 \u4EC5\u652F\u6301\u4F20\u5165 1 \u5F20\u56FE\u7247\uFF0C\u4E0D\u80FD\u4EC5\u7528\u6587\u5B57\u751F\u6210 3D\u3002", "VALIDATION_ERROR");
+  return result;
+}
+async function runThreeDTask(runtime, args, exec) {
+  const action = text3(args.action) || "create";
+  if (!["create", "wait", "get"].includes(action)) throw new MediaToolError("action \u4EC5\u652F\u6301 create / wait / get\u3002", "VALIDATION_ERROR");
+  const cwd = await resolveCwd(runtime, exec);
+  if (action === "create") {
+    const request = record3(args.request, "request");
+    ensureModelOmitted(request);
+    const allowed = /* @__PURE__ */ new Set(["content", "file_format", "subdivision_level"]);
+    const unknown2 = Object.keys(request).filter((key3) => !allowed.has(key3));
+    if (unknown2.length) throw new MediaToolError(`Seed3D 2.0 \u8BF7\u6C42\u4E0D\u652F\u6301\u5B57\u6BB5\uFF1A${unknown2.join(", ")}\u3002`, "VALIDATION_ERROR");
+    requireEnum(request.file_format, ["glb", "obj", "usd", "usdz"], "file_format");
+    requireEnum(request.subdivision_level, ["high", "medium", "low"], "subdivision_level");
+    const content = await normaliseThreeDContent(request.content, cwd);
+    const { model: model2 } = await resolveModel(runtime, "3d");
+    const key2 = await resolveKey(runtime);
+    const body3 = { model: model2, ...request, content };
+    const response = await apiRequest(runtime, key2, "POST", "/contents/generations/tasks", body3, exec?.signal);
+    const taskId2 = text3(response?.id).trim();
+    if (!taskId2) throw new MediaToolError("3D \u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\u3002", "MEDIA_API_ERROR");
+    const outDir2 = baseFromCwd(cwd, "3d", taskSegment(taskId2));
+    await mkdir6(outDir2, { recursive: true });
+    await writeFile4(path6.join(outDir2, "task.json"), JSON.stringify({
+      kind: "3d",
+      taskId: taskId2,
+      model: model2,
+      outDir: outDir2,
+      createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
+      request: { ...request, content: request.content },
+      response
+    }, null, 2) + "\n", "utf8");
+    return {
+      kind: "3d",
+      model: model2,
+      taskId: taskId2,
+      status: text3(response?.status) || "queued",
+      outDir: outDir2,
+      files: [],
+      message: `3D \u751F\u6210\u4EFB\u52A1\u5DF2\u521B\u5EFA\uFF08taskId ${taskId2}\uFF09\u3002\u4E0D\u8981\u91CD\u590D\u521B\u5EFA\uFF1B\u7528 action:"wait"\uFF08\u53EF\u5E26 waitSeconds\uFF0C\u6700\u591A 25 \u79D2\uFF09\u6216 action:"get" \u67E5\u8BE2\u540C\u4E00 taskId\uFF0C\u6210\u529F\u540E\u4F1A\u81EA\u52A8\u4E0B\u8F7D zip\u3002`
+    };
+  }
+  const taskId = requireText(args.taskId, "taskId");
+  const key = await resolveKey(runtime);
+  const suffix = `/contents/generations/tasks/${encodeURIComponent(taskId)}`;
+  const waitSeconds = Math.min(25, Math.max(1, Number(args.waitSeconds ?? 20) || 20));
+  const task = action === "wait" ? await waitForTask(runtime, key, suffix, exec, waitSeconds) : await apiRequest(runtime, key, "GET", suffix, void 0, exec?.signal);
+  const status = text3(task?.status);
+  if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`3D \u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
+  const outDir = baseFromCwd(cwd, "3d", taskSegment(taskId));
+  await mkdir6(outDir, { recursive: true });
+  const previous = await loadTaskReceipt(outDir);
+  const model = text3(task?.model) || text3(previous?.model);
+  if (status !== "succeeded") {
+    return {
+      kind: "3d",
+      ...model ? { model } : {},
+      taskId,
+      status,
+      outDir,
+      files: [],
+      message: status === "failed" || status === "cancelled" || status === "expired" ? `3D \u4EFB\u52A1\u672A\u6210\u529F\uFF08${status}\uFF09\uFF1A${errorDetail(task?.error)}\u3002` : `3D \u4EFB\u52A1\u4ECD\u5728 ${status}\uFF1B\u8BF7\u7528\u540C\u4E00 taskId \u518D\u6B21\u8C03\u7528 action:"wait" \u6216 "get"\u3002\u672C\u5730\u7B49\u5F85\u8D85\u65F6\u4E0D\u4F1A\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002`
+    };
+  }
+  const fileUrl = text3(task?.content?.file_url);
+  if (!fileUrl) throw new MediaToolError("3D \u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.file_url\u3002", "MEDIA_API_ERROR");
+  const file2 = path6.join(outDir, "model.zip");
+  const info = await download(runtime, fileUrl, file2, exec?.signal);
+  const files = [file2];
+  const manifest = {
+    kind: "3d",
+    taskId,
+    ...model ? { model } : {},
+    createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
+    outDir,
+    files,
+    outputs: [{ kind: "model_archive", file: file2, bytes: info.bytes, fileFormat: task?.fileformat ?? previous?.request?.file_format ?? "glb", subdivisionLevel: task?.subdivisionlevel ?? previous?.request?.subdivision_level ?? "medium" }],
+    meta: { status, usage: task?.usage, fileformat: task?.fileformat, subdivisionlevel: task?.subdivisionlevel }
+  };
+  await writeFile4(path6.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  await writeFile4(path6.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
+  return {
+    kind: "3d",
+    ...model ? { model } : {},
+    taskId,
+    status,
+    outDir,
+    files,
+    message: "3D \u4EFB\u52A1\u5DF2\u6210\u529F\u5E76\u4E0B\u8F7D\u4E3A model.zip\uFF08\u91CC\u9762\u662F\u6240\u9009\u683C\u5F0F\u7684\u6A21\u578B\u6587\u4EF6\uFF09\u3002\u8BF7\u68C0\u67E5 zip \u5185\u5BB9\u4E0E\u9762\u6570\u540E\u518D\u4EA4\u4ED8\u3002"
+  };
+}
+function makeTool(input2) {
+  return {
+    name: input2.name,
+    description: input2.description,
+    parameters: input2.parameters,
+    output: {
+      schema: {
+        type: "object",
+        properties: {
+          kind: { type: "string" },
+          message: { type: "string" },
+          model: { type: "string" },
+          taskId: { type: "string" },
+          status: { type: "string" },
+          outDir: { type: "string" },
+          files: { type: "array", items: { type: "string" } }
+        },
+        required: ["kind", "message"],
+        additionalProperties: true
+      },
+      render: (_args, value) => {
+        const lines = [String(value?.message ?? "")];
+        if (value?.taskId) lines.push(`taskId: ${value.taskId}`);
+        if (value?.status) lines.push(`status: ${value.status}`);
+        if (value?.outDir) lines.push(`outDir: ${value.outDir}`);
+        if (Array.isArray(value?.files) && value.files.length) lines.push(`files:
+${value.files.map((file2) => `- ${file2}`).join("\n")}`);
+        return [{ type: "text", text: lines.filter(Boolean).join("\n") }];
+      }
+    },
+    host: "independent",
+    timeoutMs: input2.timeoutMs,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      const payload = record3(args, "\u5DE5\u5177\u53C2\u6570");
+      try {
+        return await input2.run(payload, exec);
+      } catch (error63) {
+        if (error63 instanceof MediaToolError) throw error63;
+        throw new MediaToolError(error63 instanceof Error ? error63.message : String(error63), "MEDIA_ERROR");
+      }
+    }
+  };
+}
+function createMediaTools(options) {
+  const { runtime } = options;
+  return [
+    makeTool({
+      name: IMAGE_GENERATE_TOOL_NAME,
+      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seedream 5.5 \u56FE\u50CF\u751F\u6210\u6A21\u578B\uFF08doubao-seedream-5-5\uFF09\u751F\u6210\u6216\u7F16\u8F91\u56FE\u7247\uFF0C\u5E76\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u6784\u9020 request\uFF1Bmodel \u7531\u5BBF\u4E3B\u4ECE DSH \u6A21\u578B\u76EE\u5F55\u89E3\u6790\uFF0C\u4E0D\u8981\u4F20\u3002",
+      timeoutMs: 6e5,
+      parameters: {
+        type: "object",
+        properties: {
+          request: { type: "object", description: "Seedream 5.5 \u8BF7\u6C42\u5BF9\u8C61\uFF08\u4E0D\u542B model\uFF09\uFF1B\u5B57\u6BB5\u4E0E\u7EA6\u675F\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill \u7684 references/api.md\u3002", additionalProperties: true }
+        },
+        required: ["request"],
+        additionalProperties: false
+      },
+      run: (args, exec) => runImage(runtime, args, exec)
+    }),
+    makeTool({
+      name: AUDIO_GENERATE_TOOL_NAME,
+      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seed-Audio 1.5 \u6A21\u578B\uFF08doubao-seed-audio-1-5\uFF09\u751F\u6210\u97F3\u9891\u3001\u97F3\u9891\u5206\u8F68\u6216\u89C6\u9891\u7FFB\u914D\uFF0C\u5E76\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u6784\u9020 request\uFF1Bmodel \u7531\u5BBF\u4E3B\u89E3\u6790\uFF0C\u4E0D\u8981\u4F20\u3002",
+      timeoutMs: 18e5,
+      parameters: {
+        type: "object",
+        properties: {
+          request: { type: "object", description: "Seed-Audio 1.5 \u8BF7\u6C42\u5BF9\u8C61\uFF08\u4E0D\u542B model\uFF09\uFF1B\u5B57\u6BB5\u4E0E\u7EA6\u675F\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill \u7684 references/api.md\u3002", additionalProperties: true }
+        },
+        required: ["request"],
+        additionalProperties: false
+      },
+      run: (args, exec) => runAudio(runtime, args, exec)
+    }),
+    makeTool({
+      name: VIDEO_GENERATE_TOOL_NAME,
+      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seedance 2.5 flash \u6A21\u578B\uFF08doubao-seedance-2-5-flash\uFF09\u521B\u5EFA\u6216\u67E5\u8BE2\u89C6\u9891\u751F\u6210\u4EFB\u52A1\uFF0C\u5E76\u4E0B\u8F7D\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u7684\u8BF4\u660E\u64CD\u4F5C\uFF1Baction \u4E3A create \u65F6\u4F20 request\uFF08\u4E0D\u542B model\uFF09\uFF0C\u67E5\u8BE2\u65F6\u4F20\u540C\u4E00 taskId\u3002",
+      timeoutMs: 12e4,
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["create", "wait", "get"], description: "create \u521B\u5EFA\u4EFB\u52A1\uFF1Bwait \u7B49\u5F85\u6700\u591A waitSeconds \u79D2\u5E76\u5728\u6210\u529F\u65F6\u4E0B\u8F7D\uFF1Bget \u67E5\u8BE2\u4E00\u6B21\u72B6\u6001\uFF0C\u6210\u529F\u65F6\u4E0B\u8F7D\u3002" },
+          request: { type: "object", description: "create \u5FC5\u586B\uFF1ASeedance 2.5 flash \u8BF7\u6C42\u4F53\uFF08\u4E0D\u542B model\uFF09\uFF0Ccontent \u4E0E\u53C2\u6570\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\u3002", additionalProperties: true },
+          taskId: { type: "string", description: "wait / get \u5FC5\u586B\uFF1A\u521B\u5EFA\u4EFB\u52A1\u8FD4\u56DE\u7684 taskId\u3002" },
+          waitSeconds: { type: "integer", minimum: 1, maximum: 25, description: "wait \u7684\u672C\u5730\u7B49\u5F85\u4E0A\u9650\uFF0C\u9ED8\u8BA4 20 \u79D2\uFF1B\u8D85\u65F6\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002" }
+        },
+        required: ["action"],
+        additionalProperties: false
+      },
+      run: (args, exec) => runVideoTask(runtime, args, exec)
+    }),
+    makeTool({
+      name: THREE_D_GENERATE_TOOL_NAME,
+      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seed3D 2.0 \u6A21\u578B\uFF08doubao-seed3d-2-0\uFF09\u7531\u4E00\u5F20\u56FE\u7247\u751F\u6210 3D \u6A21\u578B zip\uFF0C\u5E76\u4E0B\u8F7D\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u7684\u8BF4\u660E\u64CD\u4F5C\uFF1Baction \u4E3A create \u65F6\u4F20 request\uFF08\u4E0D\u542B model\uFF09\uFF0C\u67E5\u8BE2\u65F6\u4F20\u540C\u4E00 taskId\u3002",
+      timeoutMs: 12e4,
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["create", "wait", "get"], description: "create \u521B\u5EFA\u4EFB\u52A1\uFF1Bwait \u7B49\u5F85\u6700\u591A waitSeconds \u79D2\u5E76\u5728\u6210\u529F\u65F6\u4E0B\u8F7D\uFF1Bget \u67E5\u8BE2\u4E00\u6B21\u72B6\u6001\uFF0C\u6210\u529F\u65F6\u4E0B\u8F7D\u3002" },
+          request: { type: "object", description: "create \u5FC5\u586B\uFF1ASeed3D 2.0 \u8BF7\u6C42\u4F53\uFF08\u4E0D\u542B model\uFF09\uFF0Ccontent \u4E2D\u987B\u6709 1 \u5F20 image_url\uFF1B\u5B57\u6BB5\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\u3002", additionalProperties: true },
+          taskId: { type: "string", description: "wait / get \u5FC5\u586B\uFF1A\u521B\u5EFA\u4EFB\u52A1\u8FD4\u56DE\u7684 taskId\u3002" },
+          waitSeconds: { type: "integer", minimum: 1, maximum: 25, description: "wait \u7684\u672C\u5730\u7B49\u5F85\u4E0A\u9650\uFF0C\u9ED8\u8BA4 20 \u79D2\uFF1B\u8D85\u65F6\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002" }
+        },
+        required: ["action"],
+        additionalProperties: false
+      },
+      run: (args, exec) => runThreeDTask(runtime, args, exec)
+    })
+  ];
+}
+
+// src/host/remote/runtime-store.ts
+import { createHash as createHash4, randomUUID as randomUUID5 } from "node:crypto";
 function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") return `{${Object.entries(value).filter(([, v]) => v !== void 0).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
   return JSON.stringify(value) ?? "null";
 }
 function digest(value) {
-  return createHash3("sha256").update(canonical(value)).digest("hex");
+  return createHash4("sha256").update(canonical(value)).digest("hex");
 }
 var RemoteRuntimeStore = class {
   constructor(sqlite) {
@@ -29154,8 +30024,8 @@ var RemoteRuntimeStore = class {
     if (version3 && version3 !== "1") throw Object.assign(new Error("\u8FDC\u7AEF\u63A7\u5236\u8868\u7248\u672C\u4E0D\u517C\u5BB9"), { code: "CORRUPT_STATE" });
     sqlite.transaction(() => {
       if (!version3) this.setMeta("schemaVersion", "1");
-      if (!this.meta("deploymentId")) this.setMeta("deploymentId", randomUUID4());
-      if (!this.meta("sourceId")) this.setMeta("sourceId", randomUUID4());
+      if (!this.meta("deploymentId")) this.setMeta("deploymentId", randomUUID5());
+      if (!this.meta("sourceId")) this.setMeta("sourceId", randomUUID5());
     })();
     this.deploymentId = this.meta("deploymentId");
     this.sourceId = this.meta("sourceId");
@@ -29211,7 +30081,7 @@ var RemoteRuntimeStore = class {
 };
 
 // src/host/remote/model-config.ts
-import { createHash as createHash4 } from "node:crypto";
+import { createHash as createHash5 } from "node:crypto";
 var PI_AI_NS = "llm-pi-ai";
 var DEFAULT_MODEL_NS = "agent-default-model";
 var PROVIDER_ID = /^[A-Za-z0-9_.-]{1,80}$/;
@@ -29297,7 +30167,7 @@ async function catalogOf(llm) {
 }
 function generatedCredentialRef(providerId) {
   const safe = providerId.replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
-  const hash2 = createHash4("sha256").update(providerId).digest("hex").slice(0, 8).toUpperCase();
+  const hash2 = createHash5("sha256").update(providerId).digest("hex").slice(0, 8).toUpperCase();
   return `CREATOR_STUDIO_${safe}_${hash2}_API_KEY`;
 }
 function catalogProvidersOf(raw) {
@@ -29562,19 +30432,19 @@ async function applyRemoteDefaultModel(services, input2) {
 }
 
 // src/host/remote/acp/manager.ts
-import { createHash as createHash5, randomUUID as randomUUID5 } from "node:crypto";
+import { createHash as createHash6, randomUUID as randomUUID6 } from "node:crypto";
 import { appendFileSync, existsSync as existsSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync2 } from "node:fs";
-import { copyFile as copyFile2, mkdir as mkdir7, readFile as readFile5, realpath as realpath2 } from "node:fs/promises";
+import { copyFile as copyFile2, mkdir as mkdir8, readFile as readFile6, realpath as realpath2 } from "node:fs/promises";
 import http from "node:http";
-import path7 from "node:path";
+import path8 from "node:path";
 import { pathToFileURL } from "node:url";
 
 // src/host/remote/acp/profiles.ts
 import { spawn as nodeSpawn } from "node:child_process";
 import { accessSync, constants as fsConstants, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync, writeFileSync } from "node:fs";
-import { chmod, copyFile, mkdir as mkdir6, readFile as readFile4, writeFile as writeFile4 } from "node:fs/promises";
+import { chmod, copyFile, mkdir as mkdir7, readFile as readFile5, writeFile as writeFile5 } from "node:fs/promises";
 import os from "node:os";
-import path6 from "node:path";
+import path7 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/host/remote/acp/probe.ts
@@ -35045,7 +35915,7 @@ async function ACP_V2_SESSION_PROBE(input2) {
   const conn = app.connect(stream);
   let sessionId = "";
   try {
-    const init = await withTimeout(conn.agent.request("initialize", { protocolVersion: 2, info: { name: "creator-studio", version: "0.28.3" }, capabilities: {} }), 6e4, "ACP initialize");
+    const init = await withTimeout(conn.agent.request("initialize", { protocolVersion: 2, info: { name: "creator-studio", version: "0.28.5" }, capabilities: {} }), 6e4, "ACP initialize");
     if (init?.protocolVersion !== 2) throw new Error(`ACP 2.0 \u534F\u5546\u5931\u8D25\uFF08\u6536\u5230 ${String(init?.protocolVersion)}\uFF09`);
     const started = await withTimeout(conn.agent.request("session/new", { cwd: input2.cwd, mcpServers: [] }), 6e4, "ACP session/new");
     sessionId = String(started?.sessionId ?? "");
@@ -35095,7 +35965,7 @@ var ACP_ADAPTERS = {
   "claude-code": { id: "claude-code", name: "Claude Code", cliName: "claude", envVar: "CLAUDE_CODE_EXECUTABLE", adapterPackage: "@agentclientprotocol/claude-agent-acp", adapterVersion: "0.120.1", adapterEntry: "dist/index.js", minCliVersion: "2.1.327" }
 };
 var ACP_RUNTIME_IDS = ["codex", "claude-code"];
-var DEFAULT_RUNTIME_DIR = path6.join(os.homedir(), ".local", "share", "dsh-creator-studio", "acp", "v2");
+var DEFAULT_RUNTIME_DIR = path7.join(os.homedir(), ".local", "share", "dsh-creator-studio", "acp", "v2");
 var PACKAGE_JSON = { name: "creator-studio-acp-runtime", private: true, type: "module" };
 function isExecutable(file2) {
   try {
@@ -35106,12 +35976,12 @@ function isExecutable(file2) {
   }
 }
 function findExecutable(name2, extraDirs, envPath = "") {
-  const dirs = [...extraDirs, ...envPath.split(path6.delimiter).filter(Boolean)];
+  const dirs = [...extraDirs, ...envPath.split(path7.delimiter).filter(Boolean)];
   const seen = /* @__PURE__ */ new Set();
   for (const dir of dirs) {
     if (!dir || seen.has(dir)) continue;
     seen.add(dir);
-    const candidate = path6.join(dir, name2);
+    const candidate = path7.join(dir, name2);
     if (isExecutable(candidate)) return candidate;
   }
   return void 0;
@@ -35219,20 +36089,20 @@ var AcpRuntimeProfiles = class {
     this.rootDir = options.rootDir;
     this.runtimeDir = options.runtimeDir || process.env.CS_ACP_RUNTIME_DIR || DEFAULT_RUNTIME_DIR;
     this.homeDir = options.homeDir || os.homedir();
-    this.profilesDir = path6.join(options.rootDir, "runtime-profiles");
+    this.profilesDir = path7.join(options.rootDir, "runtime-profiles");
     this.env = options.env || process.env;
     this.spawn = options.spawn || nodeSpawn;
     this.npmPath = options.npmPath;
     this.probeImpl = options.probe;
   }
   profileDir(runtime) {
-    return path6.join(this.profilesDir, runtime);
+    return path7.join(this.profilesDir, runtime);
   }
   profileFile(runtime) {
-    return path6.join(this.profileDir(runtime), "profile.json");
+    return path7.join(this.profileDir(runtime), "profile.json");
   }
   privateHome(runtime) {
-    return path6.join(this.profileDir(runtime), "home");
+    return path7.join(this.profileDir(runtime), "home");
   }
   readProfile(runtime) {
     try {
@@ -35253,7 +36123,7 @@ var AcpRuntimeProfiles = class {
     writeFileSync(this.profileFile(profile.runtime), JSON.stringify(profile, null, 2), { mode: 384 });
   }
   cliDirs() {
-    return [path6.join(this.homeDir, ".local", "bin"), path6.join(this.homeDir, "bin"), "/usr/local/bin", "/opt/homebrew/bin"];
+    return [path7.join(this.homeDir, ".local", "bin"), path7.join(this.homeDir, "bin"), "/usr/local/bin", "/opt/homebrew/bin"];
   }
   findCli(runtime) {
     const def = ACP_ADAPTERS[runtime];
@@ -35278,11 +36148,11 @@ var AcpRuntimeProfiles = class {
   }
   adapterEntry(runtime) {
     const def = ACP_ADAPTERS[runtime];
-    return path6.join(this.runtimeDir, "node_modules", def.adapterPackage, def.adapterEntry);
+    return path7.join(this.runtimeDir, "node_modules", def.adapterPackage, def.adapterEntry);
   }
   adapterVersion(runtime) {
     try {
-      const manifest = JSON.parse(readFileSync(path6.join(this.runtimeDir, "node_modules", ACP_ADAPTERS[runtime].adapterPackage, "package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync(path7.join(this.runtimeDir, "node_modules", ACP_ADAPTERS[runtime].adapterPackage, "package.json"), "utf8"));
       return typeof manifest.version === "string" ? manifest.version : void 0;
     } catch {
       return void 0;
@@ -35321,7 +36191,7 @@ var AcpRuntimeProfiles = class {
     if (this.npmPath && isExecutable(this.npmPath)) return this.npmPath;
     const fromPath = findExecutable("npm", this.cliDirs(), this.env.PATH || "");
     if (fromPath) return fromPath;
-    const sibling = path6.join(path6.dirname(process.execPath), "npm");
+    const sibling = path7.join(path7.dirname(process.execPath), "npm");
     return isExecutable(sibling) ? sibling : void 0;
   }
   async ensureAdapters() {
@@ -35331,8 +36201,8 @@ var AcpRuntimeProfiles = class {
     if (complete) return current;
     const npm = this.findNpm();
     if (!npm) throw new Error("\u8FDC\u7AEF\u7F3A\u5C11 npm\uFF0C\u65E0\u6CD5\u5B89\u88C5 ACP 2.0 \u9002\u914D\u5668\uFF1B\u8BF7\u5148\u51C6\u5907\u8FDC\u7AEF Node / npm \u73AF\u5883\u3002");
-    await mkdir6(this.runtimeDir, { recursive: true, mode: 448 });
-    await writeFile4(path6.join(this.runtimeDir, "package.json"), JSON.stringify(PACKAGE_JSON, null, 2) + "\n", { mode: 384 });
+    await mkdir7(this.runtimeDir, { recursive: true, mode: 448 });
+    await writeFile5(path7.join(this.runtimeDir, "package.json"), JSON.stringify(PACKAGE_JSON, null, 2) + "\n", { mode: 384 });
     const packages = ACP_RUNTIME_IDS.map((id2) => `${ACP_ADAPTERS[id2].adapterPackage}@${ACP_ADAPTERS[id2].adapterVersion}`);
     await this.runCapture(npm, ["install", "--prefix", this.runtimeDir, "--omit=optional", "--ignore-scripts", "--no-audit", "--no-fund", "--save-exact", ...packages], 3e5, { ...this.env, HOME: this.homeDir });
     const next = installed();
@@ -35343,53 +36213,53 @@ var AcpRuntimeProfiles = class {
   }
   async importConfig(runtime) {
     const dir = this.profileDir(runtime);
-    await mkdir6(dir, { recursive: true, mode: 448 });
-    await mkdir6(this.privateHome(runtime), { recursive: true, mode: 448 });
+    await mkdir7(dir, { recursive: true, mode: 448 });
+    await mkdir7(this.privateHome(runtime), { recursive: true, mode: 448 });
     if (runtime === "codex") {
-      const sourceDir2 = path6.join(this.homeDir, ".codex");
-      const source = path6.join(sourceDir2, "config.toml");
-      const auth = path6.join(sourceDir2, "auth.json");
+      const sourceDir2 = path7.join(this.homeDir, ".codex");
+      const source = path7.join(sourceDir2, "config.toml");
+      const auth = path7.join(sourceDir2, "auth.json");
       if (!existsSync2(source) && !existsSync2(auth)) throw new Error("\u8FDC\u7AEF Codex \u5C1A\u672A\u914D\u7F6E\uFF1A\u627E\u4E0D\u5230 ~/.codex/config.toml \u6216 auth.json\u3002\u8BF7\u5148\u5728\u8FDC\u7AEF\u5B8C\u6210 Codex \u767B\u5F55\u6216 provider \u914D\u7F6E\u3002");
-      let config2 = existsSync2(source) ? await readFile4(source, "utf8") : "";
+      let config2 = existsSync2(source) ? await readFile5(source, "utf8") : "";
       const catalogMatch = config2.match(/^\s*model_catalog_json\s*=\s*"([^"]+)"/m);
       let copiedCatalog;
       if (catalogMatch) {
-        const catalogSource = path6.isAbsolute(catalogMatch[1]) ? catalogMatch[1] : path6.resolve(sourceDir2, catalogMatch[1]);
+        const catalogSource = path7.isAbsolute(catalogMatch[1]) ? catalogMatch[1] : path7.resolve(sourceDir2, catalogMatch[1]);
         if (existsSync2(catalogSource)) {
-          copiedCatalog = path6.join(dir, "model-catalog.json");
+          copiedCatalog = path7.join(dir, "model-catalog.json");
           await copyFile(catalogSource, copiedCatalog);
           await chmod(copiedCatalog, 384);
         }
       }
       const filtered = config2 ? filterCodexConfig(config2, dir, copiedCatalog) : "";
       if (filtered) {
-        await writeFile4(path6.join(dir, "config.toml"), filtered, { mode: 384 });
-        await chmod(path6.join(dir, "config.toml"), 384);
+        await writeFile5(path7.join(dir, "config.toml"), filtered, { mode: 384 });
+        await chmod(path7.join(dir, "config.toml"), 384);
       }
       if (existsSync2(auth)) {
-        await copyFile(auth, path6.join(dir, "auth.json"));
-        await chmod(path6.join(dir, "auth.json"), 384);
+        await copyFile(auth, path7.join(dir, "auth.json"));
+        await chmod(path7.join(dir, "auth.json"), 384);
       }
-      const envSource = path6.join(this.homeDir, ".config", "codex", "provider.env");
+      const envSource = path7.join(this.homeDir, ".config", "codex", "provider.env");
       const importedEnv = {};
       if (existsSync2(envSource)) {
-        const parsed = parseProviderEnv(await readFile4(envSource, "utf8"));
+        const parsed = parseProviderEnv(await readFile5(envSource, "utf8"));
         const needed = new Set(codexEnvKeys(filtered));
         for (const [key, value] of Object.entries(parsed)) if (needed.has(key)) importedEnv[key] = value;
       }
-      await writeFile4(path6.join(dir, "env.json"), JSON.stringify(importedEnv), { mode: 384 });
-      await chmod(path6.join(dir, "env.json"), 384);
+      await writeFile5(path7.join(dir, "env.json"), JSON.stringify(importedEnv), { mode: 384 });
+      await chmod(path7.join(dir, "env.json"), 384);
       return;
     }
-    const sourceDir = path6.join(this.homeDir, ".claude");
-    const settingsSource = path6.join(sourceDir, "settings.json");
-    const credentials = path6.join(sourceDir, ".credentials.json");
+    const sourceDir = path7.join(this.homeDir, ".claude");
+    const settingsSource = path7.join(sourceDir, "settings.json");
+    const credentials = path7.join(sourceDir, ".credentials.json");
     if (!existsSync2(settingsSource) && !existsSync2(credentials)) throw new Error("\u8FDC\u7AEF Claude Code \u5C1A\u672A\u914D\u7F6E\uFF1A\u627E\u4E0D\u5230 ~/.claude/settings.json \u6216\u767B\u5F55\u51ED\u636E\u3002\u8BF7\u5148\u5728\u8FDC\u7AEF\u5B8C\u6210 Claude Code \u767B\u5F55\u6216\u914D\u7F6E\u3002");
     const minimal = {};
     if (existsSync2(settingsSource)) {
       let raw;
       try {
-        raw = JSON.parse(await readFile4(settingsSource, "utf8"));
+        raw = JSON.parse(await readFile5(settingsSource, "utf8"));
       } catch {
         throw new Error("\u8FDC\u7AEF ~/.claude/settings.json \u4E0D\u662F\u6709\u6548 JSON\u3002");
       }
@@ -35397,11 +36267,11 @@ var AcpRuntimeProfiles = class {
       if (raw?.permissions && typeof raw.permissions === "object") minimal.permissions = raw.permissions;
       for (const key of ["effortLevel", "autoCompactWindow", "model", "modelPicker"]) if (raw?.[key] !== void 0) minimal[key] = raw[key];
     }
-    await writeFile4(path6.join(dir, "settings.json"), JSON.stringify(minimal, null, 2) + "\n", { mode: 384 });
-    await chmod(path6.join(dir, "settings.json"), 384);
+    await writeFile5(path7.join(dir, "settings.json"), JSON.stringify(minimal, null, 2) + "\n", { mode: 384 });
+    await chmod(path7.join(dir, "settings.json"), 384);
     if (existsSync2(credentials)) {
-      await copyFile(credentials, path6.join(dir, ".credentials.json"));
-      await chmod(path6.join(dir, ".credentials.json"), 384);
+      await copyFile(credentials, path7.join(dir, ".credentials.json"));
+      await chmod(path7.join(dir, ".credentials.json"), 384);
     }
   }
   async sessionEnv(runtime) {
@@ -35413,12 +36283,12 @@ var AcpRuntimeProfiles = class {
     for (const key of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL", "CLAUDE_CODE_EXECUTABLE", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_PATH", "OPENAI_API_KEY", "CODEX_API_KEY"]) delete env[key];
     env.HOME = this.privateHome(runtime);
     env[def.envVar] = cli;
-    env.PATH = [path6.dirname(cli), path6.dirname(process.execPath), path6.join(this.homeDir, ".local", "bin"), this.env.PATH || ""].filter(Boolean).join(path6.delimiter);
+    env.PATH = [path7.dirname(cli), path7.dirname(process.execPath), path7.join(this.homeDir, ".local", "bin"), this.env.PATH || ""].filter(Boolean).join(path7.delimiter);
     if (runtime === "codex") {
       env.CODEX_HOME = profileDir;
       env.NO_BROWSER = "1";
       try {
-        const imported = JSON.parse(await readFile4(path6.join(profileDir, "env.json"), "utf8"));
+        const imported = JSON.parse(await readFile5(path7.join(profileDir, "env.json"), "utf8"));
         for (const [key, value] of Object.entries(imported)) if (typeof value === "string") env[key] = value;
       } catch {
       }
@@ -35478,8 +36348,8 @@ var AcpRuntimeProfiles = class {
     await this.ensureAdapters();
     await this.importConfig(runtime);
     const adapterVersion = this.adapterVersion(runtime);
-    const cwd = path6.join(this.profileDir(runtime), "probe-workspace");
-    await mkdir6(cwd, { recursive: true, mode: 448 });
+    const cwd = path7.join(this.profileDir(runtime), "probe-workspace");
+    await mkdir7(cwd, { recursive: true, mode: 448 });
     let catalog;
     let error63;
     try {
@@ -35498,8 +36368,8 @@ var AcpRuntimeProfiles = class {
   }
   /** Path to the Studio MCP server script bundled beside the Host. */
   mcpServerPath() {
-    const dir = path6.dirname(fileURLToPath(import.meta.url));
-    const candidate = path6.join(dir, "remote-mcp-server.js");
+    const dir = path7.dirname(fileURLToPath(import.meta.url));
+    const candidate = path7.join(dir, "remote-mcp-server.js");
     return existsSync2(candidate) ? candidate : void 0;
   }
 };
@@ -35574,7 +36444,7 @@ var AcpV2Session = class {
     const agent = conn.agent;
     const init = await withTimeout2(agent.request("initialize", {
       protocolVersion: 2,
-      info: { name: "creator-studio", version: "0.28.3" },
+      info: { name: "creator-studio", version: "0.28.5" },
       capabilities: {}
     }), 6e4, "ACP initialize");
     this.initialize = init;
@@ -35748,7 +36618,7 @@ var AcpRuntimeManager = class {
   decisions = /* @__PURE__ */ new Map();
   toolServer;
   toolUrl;
-  toolSecret = randomUUID5();
+  toolSecret = randomUUID6();
   mcpServerPathOverride;
   env;
   disposed = false;
@@ -35763,7 +36633,7 @@ var AcpRuntimeManager = class {
     return await this.profiles.prepare(runtime, { confirmed });
   }
   journalPath(studioSessionId) {
-    return path7.join(this.rootDir, "sessions", studioSessionId, ".creator-studio", "runtime-events.ndjson");
+    return path8.join(this.rootDir, "sessions", studioSessionId, ".creator-studio", "runtime-events.ndjson");
   }
   journal(studioSessionId) {
     let journal = this.journals.get(studioSessionId);
@@ -35792,7 +36662,7 @@ var AcpRuntimeManager = class {
     journal.events.push(event);
     try {
       const file2 = this.journalPath(studioSessionId);
-      mkdirSync3(path7.dirname(file2), { recursive: true, mode: 448 });
+      mkdirSync3(path8.dirname(file2), { recursive: true, mode: 448 });
       appendFileSync(file2, JSON.stringify(event) + "\n", { encoding: "utf8", mode: 384 });
     } catch {
     }
@@ -35887,7 +36757,7 @@ var AcpRuntimeManager = class {
     if (!def) throw new AgentSessionError("\u4E0D\u652F\u6301\u7684 ACP \u8FD0\u884C\u65F6\u3002", "RUNTIME_UNAVAILABLE");
     const info = await this.profiles.status(runtime);
     if (!info.available) throw new AgentSessionError(info.message || `${def.name} \u8FD0\u884C\u65F6\u5C1A\u672A\u51C6\u5907\uFF1B\u8BF7\u5728\u8FDC\u7AEF\u914D\u7F6E\u9875\u51C6\u5907\u8FD0\u884C\u65F6\u3002`, "RUNTIME_UNAVAILABLE");
-    await mkdir7(binding.cwd, { recursive: true, mode: 448 });
+    await mkdir8(binding.cwd, { recursive: true, mode: 448 });
     const cwd = await realpath2(binding.cwd);
     const spec = binding.spec;
     const skills2 = spec.skills ?? [];
@@ -36066,7 +36936,7 @@ var AcpRuntimeManager = class {
         try {
           const hostPath = this.attachments?.imageHostPath?.(attachment.image);
           if (hostPath && existsSync3(hostPath)) {
-            const bytes = await readFile5(hostPath);
+            const bytes = await readFile6(hostPath);
             if (bytes.length <= 32 * 1024 * 1024) {
               blocks.push({ type: "image", mimeType: attachment.image.mediaType, data: bytes.toString("base64") });
               embedded = true;
@@ -36081,10 +36951,10 @@ var AcpRuntimeManager = class {
         try {
           const hostPath = this.attachments?.fileHostPath?.(attachment.file);
           if (hostPath && existsSync3(hostPath)) {
-            const dir = path7.join(live.cwd, ".creator-studio", "attachments");
-            await mkdir7(dir, { recursive: true, mode: 448 });
-            const safe = `${randomUUID5().slice(0, 8)}-${path7.basename(attachment.name).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "attachment"}`;
-            const target = path7.join(dir, safe);
+            const dir = path8.join(live.cwd, ".creator-studio", "attachments");
+            await mkdir8(dir, { recursive: true, mode: 448 });
+            const safe = `${randomUUID6().slice(0, 8)}-${path8.basename(attachment.name).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "attachment"}`;
+            const target = path8.join(dir, safe);
             await copyFile2(hostPath, target);
             blocks.push({ type: "resource_link", uri: pathToFileURL(target).href, name: attachment.name, mimeType: "application/octet-stream" });
             blocks.push({ type: "text", text: `[\u9644\u4EF6\u6587\u4EF6] ${attachment.name} \u5DF2\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u5DE5\u4F5C\u533A\uFF1A${target}` });
@@ -36239,7 +37109,7 @@ var AcpRuntimeManager = class {
     for (const subscriber of this.interactionSubscribers) subscriber.push(frame);
   }
   async handlePermission(live, params) {
-    const eventId = `acp-${randomUUID5()}`;
+    const eventId = `acp-${randomUUID6()}`;
     const toolCall = params?.subject?.type === "tool_call" ? params.subject.toolCall : void 0;
     const command = params?.subject?.type === "command" ? params.subject.command : void 0;
     const toolName = String(params?.title || toolCall?.title || toolCall?.name || command || "\u5DE5\u5177\u8C03\u7528");
@@ -36267,7 +37137,7 @@ var AcpRuntimeManager = class {
   }
   async answerInteraction(eventId, outcome, decisionId) {
     if (outcome !== "allowed-once" && outcome !== "rejected") throw Object.assign(new Error("\u4E0D\u652F\u6301\u7684\u6743\u9650\u56DE\u7B54\u3002"), { code: "VALIDATION_ERROR" });
-    const hash2 = createHash5("sha256").update(JSON.stringify([decisionId, outcome])).digest("hex");
+    const hash2 = createHash6("sha256").update(JSON.stringify([decisionId, outcome])).digest("hex");
     const previous = this.decisions.get(eventId);
     if (previous) {
       if (previous.hash !== hash2) throw Object.assign(new Error("\u540C\u4E00\u6743\u9650\u8BF7\u6C42\u7684\u56DE\u7B54\u4E0D\u4E00\u81F4\u3002"), { code: "OPERATION_CONFLICT" });
@@ -36312,7 +37182,7 @@ var AcpRuntimeManager = class {
         const body3 = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
         const sessionId = typeof body3.sessionId === "string" ? body3.sessionId : "";
         const token = typeof req.headers.authorization === "string" ? req.headers.authorization.replace(/^Bearer\s+/i, "") : "";
-        const expected = createHash5("sha256").update(`${this.toolSecret}:${sessionId}`).digest("hex");
+        const expected = createHash6("sha256").update(`${this.toolSecret}:${sessionId}`).digest("hex");
         if (!sessionId || token !== expected) {
           reply(403, { ok: false, error: { message: "forbidden" } });
           return;
@@ -36327,7 +37197,7 @@ var AcpRuntimeManager = class {
         }
         const name2 = String(body3.name || "");
         const args = body3.args ?? {};
-        const callId = String(body3.callId || randomUUID5());
+        const callId = String(body3.callId || randomUUID6());
         try {
           const result = await this.options.onToolCall(sessionId, name2, args, callId);
           reply(200, { ok: true, result });
@@ -36351,7 +37221,7 @@ var AcpRuntimeManager = class {
     const script = this.mcpServerPathOverride || this.profiles.mcpServerPath();
     if (!script || !existsSync3(script)) throw new AgentSessionError("Studio MCP Server \u811A\u672C\u7F3A\u5931\uFF0C\u65E0\u6CD5\u5411 ACP \u4F1A\u8BDD\u63D0\u4F9B\u4EFB\u52A1\u4E66\u4E0E\u5B8C\u6210\u5DE5\u5177\u3002", "MCP_SERVER_UNAVAILABLE");
     await this.ensureToolServer();
-    const token = createHash5("sha256").update(`${this.toolSecret}:${studioSessionId}`).digest("hex");
+    const token = createHash6("sha256").update(`${this.toolSecret}:${studioSessionId}`).digest("hex");
     return [{
       type: "stdio",
       name: "creator-studio",
@@ -36404,7 +37274,7 @@ var toolId = (payload) => {
   const m = payload._tool;
   return typeof m?.operationId === "string" ? m.operationId : void 0;
 };
-var record3 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+var record4 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var supported = /* @__PURE__ */ new Set(["conversation.create", "conversation.select", "conversation.bot.set", "conversation.model.set", "conversation.runtime.set", "conversation.preset.set", "conversation.chat", "conversation.rename", "conversation.archive", "conversation.restore", "conversation.delete", "attachment.add", "attachment.remove", "attachment.clear", "creation.execute", "creation.abandon", "conversation.stop", "session.cancel", "session.queue.clear", "model.catalog"]);
 var TERMINAL_SYNC_MEDIA_ERRORS = /* @__PURE__ */ new Set(["VALIDATION_ERROR", "MEDIA_CWD_UNAVAILABLE", "MEDIA_AUTH_MISSING", "MEDIA_MODEL_UNAVAILABLE", "MEDIA_UNAVAILABLE", "MEDIA_API_ERROR", "MEDIA_DOWNLOAD_FAILED", "MEDIA_ABORTED"]);
 function mediaWorkUnknown(value) {
@@ -36423,7 +37293,7 @@ var RemoteStudioCoordinator = class {
       launchConversation: async (call) => {
         const ctx = this.context;
         if (!ctx) return fail2("\u4F1A\u8BDD\u51C6\u5907\u5FC5\u987B\u5C5E\u4E8E\u5DF2\u6301\u4E45\u64CD\u4F5C", "FORBIDDEN");
-        const id2 = call.sessionId || `creator-studio-${randomUUID6()}`;
+        const id2 = call.sessionId || `creator-studio-${randomUUID7()}`;
         const binding = this.db().binding(id2);
         const pinned = binding?.spec ?? this.pinnedCall(call);
         const runtime = binding?.runtime ?? pinned.runtime ?? "dsh";
@@ -36485,13 +37355,14 @@ ${content}
       },
       writeArtifactManifest: async (dir, paths, now) => {
         const clean = await resolveDeclaredArtifacts(dir, paths);
-        const file2 = await this.stageFile("manifest", path8.basename(dir), JSON.stringify({ version: 1, recordedAt: now, paths: clean }), clean);
+        const file2 = await this.stageFile("manifest", path9.basename(dir), JSON.stringify({ version: 1, recordedAt: now, paths: clean }), clean);
         this.stage(file2);
       },
       collectArtifacts: (dir) => this.collectArtifacts(dir),
       artifactFileInfo: (data, id2, p) => this.artifactInfo(data, id2, p),
       commit: (_sqlite, next, result, type, payload) => this.lifecycleCommit(next, result, type, payload)
     } });
+    this.mediaTools = createMediaTools({ runtime: { credentials: options.services.credentials, llm: options.services.llm } });
     this.acp = options.acpManager ?? new AcpRuntimeManager({
       rootDir: this.rootDir,
       attachments: options.services.attachments,
@@ -36524,9 +37395,10 @@ ${content}
   staged = /* @__PURE__ */ new Map();
   toolEpochs = /* @__PURE__ */ new Map();
   fileActionKey;
-  bootId = randomUUID6();
+  bootId = randomUUID7();
   closed = false;
   acp;
+  mediaTools;
   async runtimeCatalog() {
     return this.acp ? await this.acp.runtimeCatalog() : { defaultRuntimeId: "dsh", runtimes: [{ id: "dsh", name: "DSH", available: true, prepared: true }] };
   }
@@ -36707,7 +37579,7 @@ ${content}
         return false;
       }
     }
-    return b.cwd === path8.join(this.rootDir, "sessions", sessionId);
+    return b.cwd === path9.join(this.rootDir, "sessions", sessionId);
   }
   assertToolSession(sessionId, cwd) {
     if (!this.ownsSession(sessionId, cwd)) return fail2("\u8FD9\u4E2A\u4F1A\u8BDD\u6CA1\u6709\u8FDC\u7AEF\u521B\u4F5C\u5199\u6743\u9650", "FORBIDDEN");
@@ -36789,16 +37661,41 @@ ${content}
     const binding = this.acpBinding(sessionId);
     if (!binding.runtimeReady || !this.acp.hasLiveSession(sessionId)) return fail2("ACP \u4F1A\u8BDD\u5F53\u524D\u672A\u8FD0\u884C", "INVALID_STATE");
     const payload = { sessionId, _tool: { callId, operationId: JSON.stringify([sessionId, name2, callId]) } };
+    const mediaTool = this.mediaTools.find((tool) => tool.name === name2);
     if (name2 === "creator_studio_brief_save") {
-      const input2 = record3(args);
+      const input2 = record4(args);
       payload.title = input2.title;
       payload.content = input2.content;
     } else if (name2 === "creator_studio_execution_complete") {
-      const input2 = record3(args);
+      const input2 = record4(args);
       if (input2.deliverables !== void 0) payload.deliverables = input2.deliverables;
-    } else return fail2("\u4E0D\u652F\u6301\u7684 Studio \u5DE5\u5177", "FORBIDDEN");
+    } else if (mediaTool) return await this.runAcpMediaTool(binding, mediaTool, name2, args, callId);
+    else return fail2("\u4E0D\u652F\u6301\u7684 Studio \u5DE5\u5177", "FORBIDDEN");
     const response = await this.engine.dispatch({ type: name2 === "creator_studio_brief_save" ? "brief.submit" : "execution.complete", payload });
     return response.result;
+  }
+  /** Paid media calls from an ACP session use the same durable receipt/fencing semantics as native tools. */
+  async runAcpMediaTool(binding, definition, name2, args, callId) {
+    const s = this.db(), sessionId = binding.sessionId, id2 = JSON.stringify([sessionId, name2, callId]), hash2 = digest(args);
+    const previous = s.get("mediaReceipt", id2);
+    if (previous) {
+      if (previous.hash !== hash2) return fail2("\u540C\u4E00\u5A92\u4F53\u5DE5\u5177\u8C03\u7528\u8EAB\u4EFD\u5185\u5BB9\u4E0D\u540C", "OPERATION_CONFLICT");
+      if (previous.status === "committed") return structuredClone(previous.result);
+      return fail2("\u5A92\u4F53\u8BF7\u6C42\u7ED3\u679C\u672A\u77E5\uFF0C\u4E0D\u80FD\u91CD\u590D\u53D1\u9001\u4ED8\u8D39\u8BF7\u6C42", "MEDIA_OPERATION_UNKNOWN");
+    }
+    const epoch = s.termination(binding.creationId).epoch;
+    s.put("mediaReceipt", id2, { hash: hash2, status: "sending", sessionId, name: name2, callId, epoch, preparedAt: (/* @__PURE__ */ new Date()).toISOString() });
+    s.setMeta("businessRevision", String(Number(s.meta("businessRevision") ?? 0) + 1));
+    try {
+      const result = await definition.execute(args, { cwd: binding.cwd, callId, agent: { id: sessionId, session: { header: { id: sessionId, cwd: binding.cwd } } } });
+      if (s.termination(binding.creationId).epoch !== epoch) return fail2("\u8FDF\u5230\u5A92\u4F53\u7ED3\u679C\u88AB\u653E\u5F03\u8BF7\u6C42\u9694\u79BB", "FENCED");
+      this.acpBinding(sessionId);
+      s.put("mediaReceipt", id2, { hash: hash2, status: "committed", result, sessionId, name: name2, epoch });
+      return result;
+    } catch (error63) {
+      s.put("mediaReceipt", id2, { hash: hash2, status: "unknown", sessionId, name: name2, epoch, error: remoteFailure(error63), externalWorkUnknown: true });
+      throw error63;
+    }
   }
   pinnedCall(call) {
     const deployment = this.db().get("deployment", call.role.id);
@@ -36982,7 +37879,7 @@ ${content}
             const convo = next.conversations.find((c2) => c2.sessionId === id2), c = next.creations.find((c2) => c2.conversationId === convo?.id);
             if (!convo || !c) return fail2("\u8BA1\u5212\u4F1A\u8BDD\u6CA1\u6709\u552F\u4E00\u4E1A\u52A1\u5F52\u5C5E", "CORRUPT_STATE");
             const previous = this.db().binding(id2);
-            this.db().put("binding", id2, previous ?? { sessionId: id2, conversationId: convo.id, creationId: c.id, cwd: path8.join(this.rootDir, "sessions", id2), spec, epoch: op.epoch, nativeReady: false, runtime: spec.runtime ?? "dsh", ...spec.runtime && spec.runtime !== "dsh" ? { runtimeReady: false } : {} });
+            this.db().put("binding", id2, previous ?? { sessionId: id2, conversationId: convo.id, creationId: c.id, cwd: path9.join(this.rootDir, "sessions", id2), spec, epoch: op.epoch, nativeReady: false, runtime: spec.runtime ?? "dsh", ...spec.runtime && spec.runtime !== "dsh" ? { runtimeReady: false } : {} });
           }
           ctx.inputs.forEach((input2, ordinal) => this.db().addOutbox({ ...input2, operationId: command.operationId, ordinal, inputId: `cs-${digest([this.db().deploymentId, this.db().sourceId, command.operationId, ordinal])}`, epoch: op.epoch, status: "pending", source: command.action === "creation.execute" ? "creator-studio" : "user" }));
           op.receipt = { ...op.receipt, status: ctx.inputs.length ? "prepared" : "committed", result };
@@ -37057,9 +37954,9 @@ ${content}
     }
     const services = this.options.services, spec = binding.spec, preset = String(spec.agentPreset);
     if (typeof services.agents?.create !== "function") return fail2("\u8FDC\u7AEF Native Agent \u670D\u52A1\u7F3A\u5931", "MODEL_UNAVAILABLE");
-    await mkdir8(binding.cwd, { recursive: true });
+    await mkdir9(binding.cwd, { recursive: true });
     const cwd = await realpath3(binding.cwd);
-    if (cwd !== await realpath3(path8.join(this.rootDir, "sessions", binding.sessionId))) return fail2("\u4F1A\u8BDD\u76EE\u5F55\u4E0D\u5339\u914D", "FORBIDDEN");
+    if (cwd !== await realpath3(path9.join(this.rootDir, "sessions", binding.sessionId))) return fail2("\u4F1A\u8BDD\u76EE\u5F55\u4E0D\u5339\u914D", "FORBIDDEN");
     const nativeSkills = this.nativeSkills(preset);
     await syncBotSkills(cwd, nativeSkills ? spec.skills : []);
     const setup = async (agentCtx) => {
@@ -37288,22 +38185,22 @@ ${content}
     this.staged.set(this.fileActionKey, files);
   }
   async stageFile(kind, key, text4, paths) {
-    const revision = createHash6("sha256").update(text4).digest("hex");
-    const dir = path8.join(this.rootDir, "remote-files", kind, key);
-    await mkdir8(dir, { recursive: true });
+    const revision = createHash7("sha256").update(text4).digest("hex");
+    const dir = path9.join(this.rootDir, "remote-files", kind, key);
+    await mkdir9(dir, { recursive: true });
     const actual = await realpath3(dir), root = await realpath3(this.rootDir);
-    if (!actual.startsWith(root + path8.sep)) return fail2("\u8FDC\u7AEF\u6587\u4EF6\u76EE\u5F55\u8D8A\u754C", "FORBIDDEN");
-    const absolutePath = path8.join(actual, revision + (kind === "brief" ? ".md" : ".json"));
+    if (!actual.startsWith(root + path9.sep)) return fail2("\u8FDC\u7AEF\u6587\u4EF6\u76EE\u5F55\u8D8A\u754C", "FORBIDDEN");
+    const absolutePath = path9.join(actual, revision + (kind === "brief" ? ".md" : ".json"));
     try {
-      await writeFile5(absolutePath, text4, { encoding: "utf8", flag: "wx", mode: 384 });
+      await writeFile6(absolutePath, text4, { encoding: "utf8", flag: "wx", mode: 384 });
     } catch (error63) {
       if (error63.code !== "EEXIST") throw error63;
-      if (await readFile6(absolutePath, "utf8") !== text4) return fail2("\u4E0D\u53EF\u53D8\u6587\u4EF6\u6458\u8981\u51B2\u7A81", "IO_ERROR");
+      if (await readFile7(absolutePath, "utf8") !== text4) return fail2("\u4E0D\u53EF\u53D8\u6587\u4EF6\u6458\u8981\u51B2\u7A81", "IO_ERROR");
     }
     return { kind, key, revision, absolutePath, ...paths ? { paths } : {} };
   }
   async collectArtifacts(dir) {
-    const file2 = this.store?.get("file", `manifest:${path8.basename(dir)}`);
+    const file2 = this.store?.get("file", `manifest:${path9.basename(dir)}`);
     if (!file2) return void 0;
     const artifacts = [];
     for (const p of file2.paths ?? []) {
@@ -37315,11 +38212,11 @@ ${content}
     return artifacts;
   }
   async resolveFile(dir, raw) {
-    const p = normalizeArtifactPath(raw), root = await realpath3(dir), target = await realpath3(path8.join(root, p));
-    if (!target.startsWith(root + path8.sep)) return fail2("\u4EA4\u4ED8\u6587\u4EF6\u8D8A\u51FA\u4F1A\u8BDD\u76EE\u5F55", "FORBIDDEN");
-    const info = await stat3(target);
+    const p = normalizeArtifactPath(raw), root = await realpath3(dir), target = await realpath3(path9.join(root, p));
+    if (!target.startsWith(root + path9.sep)) return fail2("\u4EA4\u4ED8\u6587\u4EF6\u8D8A\u51FA\u4F1A\u8BDD\u76EE\u5F55", "FORBIDDEN");
+    const info = await stat4(target);
     if (!info.isFile()) return fail2("\u4EA4\u4ED8\u4E0D\u662F\u5E38\u89C4\u6587\u4EF6", "NOT_FOUND");
-    return { absolutePath: target, artifact: { path: p, name: path8.posix.basename(p), ...classifyArtifact(p), bytes: info.size, source: "declared" } };
+    return { absolutePath: target, artifact: { path: p, name: path9.posix.basename(p), ...classifyArtifact(p), bytes: info.size, source: "declared" } };
   }
   async artifactInfo(data, id2, p, revision) {
     const c = data.creations.find((c2) => c2.id === id2), convo = data.conversations.find((x) => x.id === c?.conversationId);
@@ -37327,10 +38224,10 @@ ${content}
     if (!c.executedAt || !c.completedAt || convo.archivedAt || this.db().termination(id2).requestedAt || !this.ownsSession(convo.sessionId)) return fail2("\u4EA4\u4ED8\u5F53\u524D\u4E0D\u53EF\u8BFB\u53D6", "FORBIDDEN");
     const file2 = this.db().get("file", `manifest:${convo.sessionId}`);
     if (!file2 || !file2.paths?.includes(normalizeArtifactPath(p))) return fail2("\u627E\u4E0D\u5230\u5DF2\u63D0\u4EA4\u4EA4\u4ED8", "NOT_FOUND");
-    const info = await this.resolveFile(path8.join(this.rootDir, "sessions", convo.sessionId), p), before = await stat3(info.absolutePath);
-    const hash2 = createHash6("sha256");
+    const info = await this.resolveFile(path9.join(this.rootDir, "sessions", convo.sessionId), p), before = await stat4(info.absolutePath);
+    const hash2 = createHash7("sha256");
     for await (const chunk of createReadStream(info.absolutePath)) hash2.update(chunk);
-    const after = await stat3(info.absolutePath);
+    const after = await stat4(info.absolutePath);
     if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) return fail2("\u4EA4\u4ED8\u6587\u4EF6\u8BFB\u53D6\u65F6\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0", "REVISION_CONFLICT");
     const current = digest([file2.revision, hash2.digest("hex"), after.size]);
     if (revision && revision !== current) return fail2("\u4EA4\u4ED8\u7248\u672C\u5DF2\u66F4\u65B0", "REVISION_CONFLICT");
@@ -37760,14 +38657,14 @@ function createRemoteRuntimeRoute(coordinator, connection, options = {}) {
 }
 
 // src/host/remote/control.ts
-import { createHash as createHash8, randomUUID as randomUUID10 } from "node:crypto";
+import { createHash as createHash9, randomUUID as randomUUID11 } from "node:crypto";
 import { createReadStream as createReadStream5 } from "node:fs";
-import { mkdir as mkdir10, readFile as readFile8, writeFile as writeFile6, rename as rename3 } from "node:fs/promises";
+import { mkdir as mkdir11, readFile as readFile9, writeFile as writeFile7, rename as rename3 } from "node:fs/promises";
 import { Readable as Readable5 } from "node:stream";
 import { join as join4, basename as basename2 } from "node:path";
 
 // src/host/remote/client.ts
-import { randomUUID as randomUUID7 } from "node:crypto";
+import { randomUUID as randomUUID8 } from "node:crypto";
 import { Readable as Readable3 } from "node:stream";
 import WebSocket from "ws";
 var REMOTE_FOLLOW_MAX_MESSAGES = 15;
@@ -38207,7 +39104,7 @@ var RemoteDshClient = class {
   async rpc(endpoint, request) {
     this.requireConnection();
     if (!/^[A-Za-z0-9_$.-]+(?:\/[A-Za-z0-9_$.-]+)*$/.test(endpoint) || endpoint.split("/").some((value2) => value2 === "." || value2 === "..")) throw new RemoteClientError("INVALID_URL");
-    const rpcId = randomUUID7();
+    const rpcId = randomUUID8();
     const value = await this.json(`/api/${endpoint}`, { type: "client-request", rpcId, method: endpoint, payload: { args: { request } } });
     if (value.type !== "server-response" || value.rpcId !== rpcId || !value.result?.ok) throw new RemoteClientError("REMOTE_ERROR");
     return value.result.value;
@@ -38215,7 +39112,7 @@ var RemoteDshClient = class {
   /** Mutate one still-pending DSH inbox item; maps native queue errors to stable codes. */
   async updateQueue(sessionId, itemId, action) {
     this.requireConnection();
-    const rpcId = randomUUID7();
+    const rpcId = randomUUID8();
     const value = await this.json("/api/session/updateQueue", { type: "client-request", rpcId, method: "session/updateQueue", payload: { args: { request: { sessionId, itemId, action } } } });
     if (value.type !== "server-response" || value.rpcId !== rpcId) throw new RemoteClientError("INVALID_RESPONSE");
     if (!value.result?.ok) {
@@ -38304,7 +39201,7 @@ var RemoteDshClient = class {
   }
   openStream(endpoint, payload, consume) {
     if (this.streams.size >= 32) throw new RemoteClientError("LIMIT");
-    const id2 = randomUUID7();
+    const id2 = randomUUID8();
     this.streams.set(id2, { inbox: this.inbox(), consume });
     try {
       this.send({ type: "open", streamId: id2, endpoint, payload });
@@ -38538,8 +39435,8 @@ var RemoteDshClient = class {
 };
 
 // src/host/remote/config-store.ts
-import { randomUUID as randomUUID8 } from "node:crypto";
-import { mkdir as mkdir9, readFile as readFile7, rename as rename2, unlink, open as open3 } from "node:fs/promises";
+import { randomUUID as randomUUID9 } from "node:crypto";
+import { mkdir as mkdir10, readFile as readFile8, rename as rename2, unlink, open as open3 } from "node:fs/promises";
 import { join as join2, resolve } from "node:path";
 var RemoteConfigStore = class {
   path;
@@ -38566,7 +39463,7 @@ var RemoteConfigStore = class {
   async readOnce() {
     if (this.cache) return this.cache;
     try {
-      const text4 = await readFile7(this.path, "utf8");
+      const text4 = await readFile8(this.path, "utf8");
       if (Buffer.byteLength(text4) > 1024 * 1024) throw new Error();
       const data = JSON.parse(text4);
       if (Object.keys(data).some((key) => !["version", "generation", "stableLocalSourceId", "host", "credentialRef", "records"].includes(key)) || data.version !== 1 || !Number.isSafeInteger(data.generation) || data.generation < 0 || !/^source-[a-f0-9-]{36}$/.test(data.stableLocalSourceId) || !data.records || typeof data.records !== "object" || Array.isArray(data.records) || data.host !== null && typeof data.host !== "object") throw new Error();
@@ -38584,7 +39481,7 @@ var RemoteConfigStore = class {
       return data;
     } catch (error63) {
       if (error63.code === "ENOENT") {
-        const data = { version: 1, generation: 0, stableLocalSourceId: "source-" + randomUUID8(), host: null, records: {} };
+        const data = { version: 1, generation: 0, stableLocalSourceId: "source-" + randomUUID9(), host: null, records: {} };
         await this.persist(data);
         this.cache = data;
         return data;
@@ -38644,10 +39541,10 @@ var RemoteConfigStore = class {
   }
   async persist(data) {
     const directory = resolve(this.path, "..");
-    const temporary = this.path + "." + randomUUID8() + ".tmp";
+    const temporary = this.path + "." + randomUUID9() + ".tmp";
     let file2;
     try {
-      await mkdir9(directory, { recursive: true, mode: 448 });
+      await mkdir10(directory, { recursive: true, mode: 448 });
       file2 = await open3(temporary, "wx", 384);
       await file2.writeFile(JSON.stringify(data));
       await file2.sync();
@@ -38676,8 +39573,8 @@ function validateRef(value) {
 
 // src/host/remote/service-manager.ts
 import { createReadStream as createReadStream4 } from "node:fs";
-import { stat as stat4 } from "node:fs/promises";
-import { createHash as createHash7, randomUUID as randomUUID9 } from "node:crypto";
+import { stat as stat5 } from "node:fs/promises";
+import { createHash as createHash8, randomUUID as randomUUID10 } from "node:crypto";
 
 // src/host/remote/ssh.ts
 import { spawn as spawn3 } from "node:child_process";
@@ -38884,7 +39781,7 @@ var profileHelpers = [
   "function sqliteSmoke(anchor){const req=require('node:module').createRequire(anchor),Database=req('better-sqlite3');const db=new Database(':memory:');try{if(db.prepare('SELECT 1 AS value').get().value!==1)throw Error('SQLITE_SMOKE');return req('better-sqlite3/package.json').version;}finally{db.close();}}",
   "function activateProfile(){mkdir(home);mkdir(path.join(home,'profiles'));mkdir(path.join(root,'data','studio'));const profile=safe(path.join(home,'profiles','web')),source=safe(path.join(stage,'home','profiles','web')),archive=safe(path.join(stage,'runtime.tgz')),name='@wujiaming88/dsh-creator-studio-runtime';",
   "if(!fs.existsSync(profile)){fs.cpSync(source,profile,{recursive:true});}else{const manifest=read(path.join(profile,'package.json'));if(!manifest)throw Error('PROFILE_CORRUPT');const spec=manifest.dependencies?.[name];let same=false;if(typeof spec==='string'&&spec.startsWith('file:')){const target=path.resolve(profile,spec.slice(5));try{same=fs.realpathSync(target)===fs.realpathSync(archive);}catch{}}if(!same)run(node,[cli,'plugin','--profile','web','add','file:'+archive],env);}",
-  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.28.2')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
+  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.28.3')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
 ].join("\n");
 var prelude = [
   "const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto');",
@@ -38908,7 +39805,7 @@ var supervisor = [
   "if(!/^[a-f0-9-]{36}$/.test(startupAttemptId))throw Error('INVALID_STARTUP_ATTEMPT');process.umask(0o077);let buffer='',ready=false,stopping=false;",
   "const child=cp.spawn(node,[path.join(stage,'node_modules','@deepseek-ai','dsh','lib','bin.js'),'--profile','web','--patch',path.join(stage,'runtime.patch.yml'),'--host','127.0.0.1','--no-open','--port','0'],{env:{...process.env,DSH_HOME:path.join(root,'data','home'),PATH:path.dirname(node)+':'+path.join(stage,'node_modules','.bin')+':'+process.env.PATH},stdio:['ignore','pipe','pipe']});",
   "fs.writeFileSync(path.join(root,'pending-service.json'),JSON.stringify({root,stage:stageName,supervisorPid:process.pid,pid:child.pid,startupAttemptId,startedAt}),{mode:0o600});const timeout=setTimeout(stop,45000);",
-  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.28.2'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
+  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.28.3'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
   "child.stdout.on('data',observe);child.stderr.on('data',observe);function stop(){if(stopping)return;stopping=true;child.kill('SIGTERM');setTimeout(()=>child.kill('SIGKILL'),10000).unref();}process.on('SIGTERM',stop);process.on('SIGINT',stop);",
   "child.on('error',()=>{fs.writeFileSync(path.join(stage,'failed.json'),JSON.stringify({code:'SPAWN_FAILED',at:Date.now()}),{mode:0o600});process.exitCode=1;});child.on('exit',code=>{clearTimeout(timeout);const exit={code,ready,at:Date.now(),startupAttemptId,supervisorPid:process.pid,startedAt};fs.mkdirSync(path.join(stage,'exits'),{recursive:true,mode:0o700});fs.writeFileSync(path.join(stage,'exits',startupAttemptId+'.json'),JSON.stringify(exit),{mode:0o600,flag:'wx'});fs.writeFileSync(path.join(stage,'exit.json'),JSON.stringify(exit),{mode:0o600});process.exit(code===0?0:1);});"
 ].join("\n");
@@ -38920,7 +39817,7 @@ var RemoteServiceManager = class {
     if (!/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.id) || !/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.deploymentId ?? options.host.id)) throw new RemoteServiceError("INVALID_HOST", "\u8FDC\u7AEF\u8EAB\u4EFD\u65E0\u6548");
     if (options.host.root && (!options.host.root.startsWith("/") || options.host.root.split("/").includes("..") || /[\0\r\n]/.test(options.host.root))) throw new RemoteServiceError("UNSAFE_PATH", "\u6839\u8DEF\u5F84\u5FC5\u987B\u4E3A\u7528\u6237\u76EE\u5F55\u5185\u7EDD\u5BF9\u8DEF\u5F84");
     if (!/^[A-Za-z0-9_.:-]+$/.test(options.runtimePluginId ?? "creator-studio-runtime")) throw new RemoteServiceError("INVALID_HOST", "\u8FD0\u884C\u63D2\u4EF6\u6807\u8BC6\u65E0\u6548");
-    this.stage = `v0.28.2-${options.archiveHash.slice(0, 16)}`;
+    this.stage = `v0.28.3-${options.archiveHash.slice(0, 16)}`;
     this.ssh = options.ssh ?? createSshConnector({ ...options.host.sshAlias === void 0 ? {} : { sshAlias: options.host.sshAlias }, ...options.host.sshHost === void 0 ? {} : { sshHost: options.host.sshHost }, ...options.host.sshUser === void 0 ? {} : { sshUser: options.host.sshUser }, ...options.host.sshPort === void 0 ? {} : { sshPort: options.host.sshPort }, ...options.host.sshIdentityFile === void 0 ? {} : { sshIdentityFile: options.host.sshIdentityFile } });
   }
   options;
@@ -38969,15 +39866,15 @@ var RemoteServiceManager = class {
   }
   async prepareInternal(onProgress) {
     onProgress?.({ step: "verify", status: "active", detail: "\u6821\u9A8C\u8FD0\u884C\u5305\u5E76\u63A2\u6D4B\u8FDC\u7AEF\u73AF\u5883" });
-    const root = await this.root(), size = (await stat4(this.options.runtimeArchive)).size;
+    const root = await this.root(), size = (await stat5(this.options.runtimeArchive)).size;
     if (size < 1 || size > 128 * 1024 * 1024) throw new RemoteServiceError("ARCHIVE_SIZE", "\u8FD0\u884C\u5305\u5927\u5C0F\u65E0\u6548");
-    const digest3 = createHash7("sha256");
+    const digest3 = createHash8("sha256");
     for await (const chunk of createReadStream4(this.options.runtimeArchive)) digest3.update(chunk);
     if (digest3.digest("hex") !== this.options.archiveHash) throw new RemoteServiceError("ARCHIVE_HASH", "\u672C\u5730\u8FD0\u884C\u5305\u6458\u8981\u4E0D\u7B26");
     const observed = await this.probe();
     const fresh = !observed.nodeVersion;
     if (observed.nodeVersion) {
-      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash7("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.28.2'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
+      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash8("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.28.3'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
       if (checked && checked !== "null") {
         onProgress?.({ step: "verify", status: "done", detail: "\u8FD0\u884C\u5305\u4E0E\u8FDC\u7AEF\u73AF\u5883\u6821\u9A8C\u901A\u8FC7" });
         onProgress?.({ step: "node", status: "skipped", detail: "\u5DF2\u6709 Node 24.22.3\uFF0C\u53EF\u590D\u7528" });
@@ -39024,13 +39921,13 @@ var RemoteServiceManager = class {
     const install = [
       "mkdir(stage);safe(home);mkdir(path.join(stage,'home'));const archive=path.join(stage,'runtime.tgz'),part=archive+'.part';if(crypto.createHash('sha256').update(fs.readFileSync(part)).digest('hex')!==hash)throw Error('ARCHIVE_HASH');fs.renameSync(part,archive);",
       "async function official(name,version){const res=await fetch('https://registry.npmjs.org/'+encodeURIComponent(name)+'/'+version,{signal:AbortSignal.timeout(30000),redirect:'error'});if(!res.ok)throw Error('REGISTRY_FAILED');const m=await res.json();if(m.name!==name||m.version!==version||!/^sha512-[A-Za-z0-9+/=]+$/.test(m.dist?.integrity??''))throw Error('REGISTRY_INTEGRITY');const url=new URL(m.dist.tarball);if(url.origin!=='https://registry.npmjs.org')throw Error('REGISTRY_ORIGIN');const tar=await fetch(url,{signal:AbortSignal.timeout(180000),redirect:'error'});if(!tar.ok)throw Error('DOWNLOAD_FAILED');const chunks=[];let count=0;for await(const b of tar.body){count+=b.length;if(count>128*1024*1024)throw Error('DOWNLOAD_LIMIT');chunks.push(Buffer.from(b));}const bytes=Buffer.concat(chunks);if('sha512-'+crypto.createHash('sha512').update(bytes).digest('base64')!==m.dist.integrity)throw Error('PACKAGE_HASH');const file=path.join(stage,name.replace(/[^a-z0-9]/gi,'_')+'.tgz');fs.writeFileSync(file,bytes,{mode:0o600});return {file,integrity:m.dist.integrity};}",
-      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.28.2')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
+      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.28.3')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
       `fs.writeFileSync(path.join(stage,'runtime.patch.yml'),${JSON.stringify("- id: " + (this.options.runtimePluginId ?? "creator-studio-runtime") + "\n  config:\n    runtimeOnly: true\n    studioRoot: " + JSON.stringify(root + "/data/studio") + "\n")},{mode:0o600});`,
       `fs.writeFileSync(path.join(stage,'supervisor.cjs'),${JSON.stringify(supervisor)},{mode:0o600});`,
       "json(path.join(stage,'prepared.json'),{root,nodeVersion:process.version.slice(1),dshVersion:dsh.version,runtimeVersion:runtime.version,runtimeHash:hash,supervisorHash:crypto.createHash('sha256').update(fs.readFileSync(path.join(stage,'supervisor.cjs'))).digest('hex'),changed:true,sqliteAvailable:true,sqliteVersion,dshIntegrity:d.integrity,pnpmIntegrity:p.integrity});console.log(JSON.stringify(read(path.join(stage,'prepared.json'))));})().catch(()=>{console.error('PREPARE_FAILED');process.exitCode=1;});"
     ].join("\n");
     const installed = JSON.parse(await this.program(install, 9e5));
-    onProgress?.({ step: "install", status: "done", detail: "DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6 0.28.2 \u5DF2\u5B89\u88C5" });
+    onProgress?.({ step: "install", status: "done", detail: "DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6 0.28.3 \u5DF2\u5B89\u88C5" });
     return { ...installed, fresh };
   }
   async serviceInfo() {
@@ -39053,7 +39950,7 @@ var RemoteServiceManager = class {
       if (current.archiveHash !== this.options.archiveHash) throw new RemoteServiceError("UPDATE_REQUIRED", "\u65E7\u670D\u52A1\u4ECD\u8FD0\u884C\uFF0C\u8BF7\u660E\u786E\u66F4\u65B0");
       return current;
     }
-    const startupAttemptId = randomUUID9();
+    const startupAttemptId = randomUUID10();
     await this.program([
       profileHelpers,
       "const prepared=read(path.join(stage,'prepared.json'));if(!prepared||prepared.runtimeHash!==hash)throw Error('NOT_PREPARED');if(crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'runtime.tgz')))).digest('hex')!==hash)throw Error('ARCHIVE_HASH');",
@@ -39348,7 +40245,7 @@ function canonical2(value) {
   if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical2(value[key])]));
   return value;
 }
-var digest2 = (value) => createHash8("sha256").update(JSON.stringify(canonical2(value))).digest("hex");
+var digest2 = (value) => createHash9("sha256").update(JSON.stringify(canonical2(value))).digest("hex");
 var fail3 = (code) => {
   throw new RemoteClientError(code);
 };
@@ -39439,7 +40336,7 @@ var LocalRemoteController = class {
       const config2 = await this.store.load();
       this.view = { host: config2.host, phase: config2.host ? "disconnected" : "unconfigured" };
       try {
-        const text4 = await readFile8(join4(this.options.stateDir, "remote-control.json"), "utf8");
+        const text4 = await readFile9(join4(this.options.stateDir, "remote-control.json"), "utf8");
         if (Buffer.byteLength(text4) > 1024 * 1024) fail3("CORRUPT_CONFIG");
         const parsed = JSON.parse(text4);
         if (parsed.version !== 1 || !parsed.operations || typeof parsed.operations !== "object") fail3("CORRUPT_CONFIG");
@@ -39472,9 +40369,9 @@ var LocalRemoteController = class {
     const text4 = JSON.stringify({ version: 1, operations: this.operations, identities: this.identities, deploymentRefs: this.deploymentRefs });
     if (Buffer.byteLength(text4) > 1024 * 1024) return Promise.reject(new RemoteClientError("LIMIT"));
     const next = this.writes.then(async () => {
-      await mkdir10(this.options.stateDir, { recursive: true, mode: 448 });
-      const file2 = join4(this.options.stateDir, "remote-control.json"), tmp = file2 + "." + randomUUID10() + ".tmp";
-      await writeFile6(tmp, text4, { mode: 384 });
+      await mkdir11(this.options.stateDir, { recursive: true, mode: 448 });
+      const file2 = join4(this.options.stateDir, "remote-control.json"), tmp = file2 + "." + randomUUID11() + ".tmp";
+      await writeFile7(tmp, text4, { mode: 384 });
       await rename3(tmp, file2);
     });
     this.writes = next.catch(() => {
@@ -39637,7 +40534,7 @@ var LocalRemoteController = class {
   async getManager(host) {
     if (host.mode !== "managed") fail3("INVALID_STATE");
     if (this.manager) return this.manager;
-    const hash2 = createHash8("sha256");
+    const hash2 = createHash9("sha256");
     for await (const chunk of createReadStream5(this.options.runtimeArchive)) hash2.update(chunk);
     this.assert();
     this.managerArchiveHash = hash2.digest("hex");
@@ -40919,876 +41816,6 @@ function createExecutionCompleteTool(engine) {
       return response.result;
     }
   };
-}
-
-// src/host/media-tools.ts
-import { createHash as createHash9, randomUUID as randomUUID11 } from "node:crypto";
-import { mkdir as mkdir11, readFile as readFile9, stat as stat5, writeFile as writeFile7 } from "node:fs/promises";
-import path9 from "node:path";
-var MediaToolError = class extends Error {
-  code;
-  constructor(message, code = "MEDIA_ERROR") {
-    super(message);
-    this.name = "MediaToolError";
-    this.code = code;
-  }
-};
-var ARK_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3";
-var TERMINAL = /* @__PURE__ */ new Set(["succeeded", "failed", "cancelled", "expired"]);
-var MODEL_PATTERNS = {
-  image: /^doubao-seedream-5-5-\d+$/,
-  video: /^doubao-seedance-2-5-flash-\d+$/,
-  audio: /^doubao-seed-audio-1-5-\d+$/,
-  "3d": /^doubao-seed3d-2-0-\d+$/
-};
-var MODEL_LABELS = {
-  image: "Seedream 5.5 \u56FE\u50CF\u751F\u6210\u6A21\u578B\uFF08doubao-seedream-5-5-*\uFF09",
-  video: "Seedance 2.5 flash \u89C6\u9891\u751F\u6210\u6A21\u578B\uFF08doubao-seedance-2-5-flash-*\uFF09",
-  audio: "Seed-Audio 1.5 \u97F3\u9891\u751F\u6210\u6A21\u578B\uFF08doubao-seed-audio-1-5-*\uFF09",
-  "3d": "Seed3D 2.0 3D \u751F\u6210\u6A21\u578B\uFF08doubao-seed3d-2-0-*\uFF09"
-};
-var IMAGE_MIME = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  bmp: "image/bmp",
-  tif: "image/tiff",
-  tiff: "image/tiff",
-  gif: "image/gif",
-  heic: "image/heic",
-  heif: "image/heif"
-};
-var AUDIO_MIME = { wav: "audio/wav", mp3: "audio/mpeg" };
-function text3(value) {
-  return typeof value === "string" ? value : "";
-}
-function record4(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new MediaToolError(`${label} \u5FC5\u987B\u662F\u4E00\u4E2A\u5BF9\u8C61\u3002`, "VALIDATION_ERROR");
-  }
-  return value;
-}
-function requireText(value, label) {
-  const result = text3(value).trim();
-  if (!result) throw new MediaToolError(`${label} \u4E0D\u80FD\u4E3A\u7A7A\u3002`, "VALIDATION_ERROR");
-  return result;
-}
-function ensureModelOmitted(request) {
-  if ("model" in request) {
-    throw new MediaToolError("\u4E0D\u8981\u5728 request \u91CC\u4F20 model\uFF1BCreator Studio \u4F1A\u4ECE DSH \u6A21\u578B\u76EE\u5F55\u4E3A\u4F60\u9009\u62E9\u5DF2\u914D\u7F6E\u7684\u751F\u6210\u6A21\u578B\u3002", "VALIDATION_ERROR");
-  }
-}
-function requireEnum(value, allowed, label) {
-  if (value === void 0) return;
-  if (typeof value !== "string" || !allowed.includes(value)) {
-    throw new MediaToolError(`${label} \u4EC5\u652F\u6301 ${allowed.join(" / ")}\u3002`, "VALIDATION_ERROR");
-  }
-}
-function isNetworkUrl(value) {
-  return /^(https?:\/\/|data:|tos:\/\/|asset:\/\/|speaker:\/\/|file:\/\/)/i.test(value);
-}
-function taskSegment(taskId) {
-  const cleaned = taskId.replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "").slice(0, 80);
-  return cleaned || createHash9("sha256").update(taskId).digest("hex").slice(0, 16);
-}
-function timestamp(now) {
-  return new Date(now).toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
-}
-async function resolveCwd(runtime, exec) {
-  if (runtime.workingDirectory && typeof runtime.workingDirectory.ensure === "function" && exec?.agent) {
-    try {
-      const cwd = await runtime.workingDirectory.ensure(exec.agent, exec.signal);
-      if (typeof cwd === "string" && cwd.trim()) return cwd;
-    } catch {
-    }
-  }
-  const candidate = exec?.agent?.session?.header?.cwd ?? exec?.agent?.session?.cwd ?? exec?.cwd;
-  if (typeof candidate === "string" && candidate.trim()) return candidate;
-  throw new MediaToolError("\u65E0\u6CD5\u786E\u5B9A\u5F53\u524D\u4F1A\u8BDD\u7684\u5DE5\u4F5C\u76EE\u5F55\uFF0C\u4E0D\u80FD\u4FDD\u5B58\u751F\u6210\u4EA7\u7269\u3002", "MEDIA_CWD_UNAVAILABLE");
-}
-async function resolveKey(runtime) {
-  let value = "";
-  if (runtime.credentials && typeof runtime.credentials.resolve === "function") {
-    const hit = await runtime.credentials.resolve("ARK_API_KEY");
-    value = (typeof hit === "string" ? hit : hit?.value) ?? "";
-  } else {
-    value = process.env.ARK_API_KEY ?? "";
-  }
-  const key = value.trim();
-  if (!key) {
-    throw new MediaToolError("DSH \u5F53\u524D\u6CA1\u6709\u53EF\u7528\u7684 ARK_API_KEY\u3002\u8BF7\u5148\u5728 DSH \u7684\u300C\u6A21\u578B\u300D\u8BBE\u7F6E\u4E2D\u914D\u7F6E Ark \u63D0\u4F9B\u5546\u7684 API Key\uFF1B\u4E0D\u8981\u628A\u5BC6\u94A5\u53D1\u5230\u5BF9\u8BDD\u91CC\u3002", "MEDIA_AUTH_MISSING");
-  }
-  return key;
-}
-async function resolveModel(runtime, kind) {
-  if (!runtime.llm || typeof runtime.llm.catalog !== "function") {
-    throw new MediaToolError("DSH \u6A21\u578B\u76EE\u5F55\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u89E3\u6790\u751F\u6210\u6A21\u578B\u3002\u8BF7\u786E\u8BA4 DSH \u5DF2\u914D\u7F6E Ark \u6A21\u578B\u3002", "MEDIA_MODEL_UNAVAILABLE");
-  }
-  let catalog;
-  try {
-    catalog = await runtime.llm.catalog();
-  } catch (error63) {
-    throw new MediaToolError(`\u65E0\u6CD5\u8BFB\u53D6 DSH \u6A21\u578B\u76EE\u5F55\uFF1A${error63 instanceof Error ? error63.message : String(error63)}`, "MEDIA_MODEL_UNAVAILABLE");
-  }
-  const choices = [];
-  for (const provider of catalog.providers ?? []) {
-    for (const model of provider.models ?? []) {
-      if (MODEL_PATTERNS[kind].test(model.id)) choices.push({ provider: provider.id, model: model.id });
-    }
-  }
-  choices.sort((a, b) => Number(b.provider === "ark") - Number(a.provider === "ark"));
-  if (!choices.length) {
-    throw new MediaToolError(`DSH \u6A21\u578B\u76EE\u5F55\u4E2D\u6CA1\u6709\u627E\u5230${MODEL_LABELS[kind]}\u3002\u8BF7\u5148\u5728 DSH \u7684\u300C\u6A21\u578B\u300D\u8BBE\u7F6E\u91CC\u4E3A Ark \u914D\u7F6E\u5BF9\u5E94\u6A21\u578B\u3002`, "MEDIA_MODEL_UNAVAILABLE");
-  }
-  return choices[0];
-}
-function authHeaders(key) {
-  return { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-}
-function redact(message, key) {
-  return key ? message.split(key).join("[REDACTED]") : message;
-}
-function errorDetail(error63) {
-  if (!error63) return "\u672A\u77E5\u9519\u8BEF";
-  if (typeof error63 === "string") return error63;
-  if (typeof error63 === "object") {
-    const code = typeof error63.code === "string" ? error63.code : "";
-    const message = typeof error63.message === "string" ? error63.message : JSON.stringify(error63);
-    return code ? `${code}: ${message}` : message;
-  }
-  return String(error63);
-}
-async function apiRequest(runtime, key, method, suffix, body3, signal) {
-  const fetchFn = runtime.fetch ?? globalThis.fetch;
-  if (typeof fetchFn !== "function") throw new MediaToolError("\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u652F\u6301\u7F51\u7EDC\u8BF7\u6C42\u3002", "MEDIA_UNAVAILABLE");
-  const base = (runtime.baseUrl ?? ARK_BASE_URL).replace(/\/+$/, "");
-  let response;
-  try {
-    response = await fetchFn(`${base}${suffix}`, {
-      method,
-      headers: authHeaders(key),
-      ...body3 === void 0 ? {} : { body: JSON.stringify(body3) },
-      ...signal ? { signal } : {}
-    });
-  } catch (error63) {
-    if (error63?.name === "AbortError") throw new MediaToolError("\u751F\u6210\u8BF7\u6C42\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED");
-    throw new MediaToolError(`\u65E0\u6CD5\u8FDE\u63A5\u706B\u5C71\u65B9\u821F API\uFF1A${redact(error63 instanceof Error ? error63.message : String(error63), key)}`, "MEDIA_NETWORK_ERROR");
-  }
-  const raw = await response.text();
-  let parsed = null;
-  try {
-    parsed = raw ? JSON.parse(raw) : {};
-  } catch {
-  }
-  if (!response.ok) {
-    const detail = parsed?.error ? errorDetail(parsed.error) : raw.slice(0, 800);
-    throw new MediaToolError(`\u706B\u5C71\u65B9\u821F API \u8FD4\u56DE HTTP ${response.status}${detail ? `\uFF1A${redact(detail, key)}` : ""}`, "MEDIA_API_ERROR");
-  }
-  if (parsed === null) throw new MediaToolError("\u706B\u5C71\u65B9\u821F API \u8FD4\u56DE\u4E86\u975E JSON \u5185\u5BB9\u3002", "MEDIA_API_ERROR");
-  if (parsed?.error && !parsed?.status) {
-    throw new MediaToolError(`\u706B\u5C71\u65B9\u821F API \u9519\u8BEF\uFF1A${redact(errorDetail(parsed.error), key)}`, "MEDIA_API_ERROR");
-  }
-  return parsed;
-}
-async function download(runtime, url2, destination, signal) {
-  const fetchFn = runtime.fetch ?? globalThis.fetch;
-  let response;
-  try {
-    response = await fetchFn(url2, { ...signal ? { signal } : {} });
-  } catch (error63) {
-    if (error63?.name === "AbortError") throw new MediaToolError("\u4E0B\u8F7D\u4EA7\u7269\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED");
-    throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1A${error63 instanceof Error ? error63.message : String(error63)}`, "MEDIA_DOWNLOAD_FAILED");
-  }
-  if (!response.ok) throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1AHTTP ${response.status}`, "MEDIA_DOWNLOAD_FAILED");
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (!buffer.length) throw new MediaToolError("\u751F\u6210\u4EA7\u7269\u7684\u4E0B\u8F7D\u5185\u5BB9\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
-  await writeFile7(destination, buffer);
-  return { bytes: buffer.length };
-}
-async function localMediaUrl(filePath, cwd, kind) {
-  const resolved = path9.resolve(cwd, filePath);
-  let info;
-  try {
-    info = await stat5(resolved);
-  } catch {
-    throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u4E0D\u5B58\u5728\uFF1A${filePath}`, "VALIDATION_ERROR");
-  }
-  if (!info.isFile()) throw new MediaToolError(`\u672C\u5730\u7D20\u6750\u4E0D\u662F\u6587\u4EF6\uFF1A${filePath}`, "VALIDATION_ERROR");
-  const ext = path9.extname(resolved).slice(1).toLowerCase();
-  const mimes = kind === "image" ? IMAGE_MIME : AUDIO_MIME;
-  const mime = mimes[ext];
-  if (!mime) throw new MediaToolError(`\u4E0D\u652F\u6301\u7684\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u683C\u5F0F\uFF1A${ext || "\uFF08\u65E0\u6269\u5C55\u540D\uFF09"}`, "VALIDATION_ERROR");
-  const limit = kind === "image" ? 30 * 1024 * 1024 : 15 * 1024 * 1024;
-  if (info.size > limit) throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u8D85\u8FC7 ${limit / 1024 / 1024} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
-  const bytes = await readFile9(resolved);
-  return `data:${mime};base64,${bytes.toString("base64")}`;
-}
-async function normaliseMediaUrl(value, cwd, kind) {
-  const url2 = requireText(value, `${kind} \u7D20\u6750\u7684 url`);
-  if (isNetworkUrl(url2)) return url2;
-  if (kind === "video") {
-    throw new MediaToolError("\u89C6\u9891\u7D20\u6750\u4E0D\u652F\u6301\u672C\u5730\u6587\u4EF6\u76F4\u4F20\uFF1B\u8BF7\u5148\u4E0A\u4F20\u5E76\u7528\u516C\u7F51 URL\uFF08\u6216\u5B98\u65B9\u652F\u6301\u7684 asset://\uFF09\u3002", "VALIDATION_ERROR");
-  }
-  return localMediaUrl(url2, cwd, kind);
-}
-function imageExtension(item, contentType) {
-  const declared = text3(item?.output_format).toLowerCase();
-  if (declared === "jpeg" || declared === "jpg") return "jpg";
-  if (declared === "png" || declared === "webp" || declared === "gif") return declared;
-  const fromType = (contentType ?? "").split(";")[0].trim().toLowerCase();
-  if (fromType === "image/jpeg") return "jpg";
-  if (fromType === "image/png") return "png";
-  if (fromType === "image/webp") return "webp";
-  if (fromType === "image/gif") return "gif";
-  return "png";
-}
-async function saveImageResponse(runtime, response, outDir, signal) {
-  const data = Array.isArray(response?.data) ? response.data : [];
-  if (!data.length) throw new MediaToolError("\u56FE\u50CF\u751F\u6210 API \u672A\u8FD4\u56DE data[]\u3002", "MEDIA_API_ERROR");
-  const files = [];
-  const items = [];
-  for (let index = 0; index < data.length; index += 1) {
-    const item = data[index];
-    if (item?.error) throw new MediaToolError(`\u56FE\u50CF\u751F\u6210\u5931\u8D25\uFF1A${errorDetail(item.error)}`, "MEDIA_API_ERROR");
-    let bytes;
-    let contentType = null;
-    if (typeof item?.b64_json === "string") {
-      bytes = Buffer.from(item.b64_json, "base64");
-    } else if (typeof item?.url === "string") {
-      const fetchFn = runtime.fetch ?? globalThis.fetch;
-      let responseDownload;
-      try {
-        responseDownload = await fetchFn(item.url, { ...signal ? { signal } : {} });
-      } catch (error63) {
-        if (error63?.name === "AbortError") throw new MediaToolError("\u4E0B\u8F7D\u4EA7\u7269\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED");
-        throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u4EA7\u7269\u5931\u8D25\uFF1A${error63 instanceof Error ? error63.message : String(error63)}`, "MEDIA_DOWNLOAD_FAILED");
-      }
-      if (!responseDownload.ok) throw new MediaToolError(`\u4E0B\u8F7D\u751F\u6210\u56FE\u7247\u5931\u8D25\uFF1AHTTP ${responseDownload.status}`, "MEDIA_DOWNLOAD_FAILED");
-      contentType = responseDownload.headers?.get?.("content-type") ?? null;
-      bytes = Buffer.from(await responseDownload.arrayBuffer());
-    } else {
-      throw new MediaToolError("\u56FE\u50CF\u751F\u6210\u54CD\u5E94\u7F3A\u5C11 url / b64_json\u3002", "MEDIA_API_ERROR");
-    }
-    if (!bytes.length) throw new MediaToolError("\u751F\u6210\u56FE\u7247\u4E3A\u7A7A\u3002", "MEDIA_DOWNLOAD_FAILED");
-    const ext = imageExtension(item, contentType);
-    const file2 = path9.join(outDir, `image-${String(index + 1).padStart(2, "0")}.${ext}`);
-    await writeFile7(file2, bytes);
-    files.push(file2);
-    const { b64_json: _b64, ...metadata } = item;
-    items.push({ index: index + 1, file: file2, bytes: bytes.length, ...metadata });
-  }
-  return { files, items };
-}
-function baseFromCwd(cwd, ...parts) {
-  return path9.join(cwd, "outputs", ...parts);
-}
-async function runImage(runtime, args, exec) {
-  const cwd = await resolveCwd(runtime, exec);
-  const request = record4(args.request, "request");
-  ensureModelOmitted(request);
-  const allowed = /* @__PURE__ */ new Set(["prompt", "image", "size", "output_format", "background", "optimize_prompt_options", "response_format", "watermark", "layer_decomposition", "layer_decomposition_options"]);
-  const unknown2 = Object.keys(request).filter((key2) => !allowed.has(key2));
-  if (unknown2.length) throw new MediaToolError(`Seedream 5.5 \u8BF7\u6C42\u4E0D\u652F\u6301\u5B57\u6BB5\uFF1A${unknown2.join(", ")}\u3002\u8BF7\u6309 image-generation Skill \u7684\u8BF4\u660E\u6784\u9020 request\u3002`, "VALIDATION_ERROR");
-  const layers = request.layer_decomposition === true;
-  if (request.layer_decomposition !== void 0 && typeof request.layer_decomposition !== "boolean") {
-    throw new MediaToolError("layer_decomposition \u5FC5\u987B\u662F\u5E03\u5C14\u503C\u3002", "VALIDATION_ERROR");
-  }
-  requireEnum(request.output_format, ["jpeg", "png"], "output_format");
-  requireEnum(request.response_format, ["url", "b64_json"], "response_format");
-  if (!layers) requireEnum(request.background, ["auto", "opaque", "transparent"], "background");
-  if (request.watermark !== void 0 && typeof request.watermark !== "boolean") throw new MediaToolError("watermark \u5FC5\u987B\u662F\u5E03\u5C14\u503C\u3002", "VALIDATION_ERROR");
-  if (!layers) requireText(request.prompt, "prompt");
-  else if (request.prompt !== void 0) requireText(request.prompt, "prompt");
-  const rawImages = request.image === void 0 ? [] : Array.isArray(request.image) ? request.image : [request.image];
-  if (layers) {
-    if (rawImages.length !== 1) throw new MediaToolError("layer_decomposition \u6A21\u5F0F\u9700\u8981\u4E14\u53EA\u9700\u8981 1 \u5F20\u8F93\u5165\u56FE\u7247\u3002", "VALIDATION_ERROR");
-  } else if (rawImages.length && (rawImages.length < 1 || rawImages.length > 10)) throw new MediaToolError("Seedream 5.5 \u652F\u6301 1\u201310 \u5F20\u8F93\u5165\u56FE\u7247\u3002", "VALIDATION_ERROR");
-  if (request.output_format === "jpeg" || request.background === "transparent" && request.output_format !== void 0 && request.output_format !== "png") {
-    if (request.output_format === "jpeg" && request.background === "transparent") throw new MediaToolError("\u900F\u660E\u80CC\u666F\u8F93\u51FA\u5FC5\u987B\u4F7F\u7528 PNG\u3002", "VALIDATION_ERROR");
-  }
-  if (request.background === "transparent" && request.output_format === void 0) request.output_format = "png";
-  const images = [];
-  for (const value of rawImages) images.push(await normaliseMediaUrl(value, cwd, "image"));
-  const body3 = {
-    model: (await resolveModel(runtime, "image")).model,
-    ...request,
-    size: request.size ?? (layers ? "auto" : "2K"),
-    output_format: request.output_format ?? "png",
-    response_format: request.response_format ?? "url",
-    watermark: request.watermark ?? false
-  };
-  if (!layers) body3.background = request.background ?? "auto";
-  else delete body3.background;
-  if (request.optimize_prompt_options === void 0) body3.optimize_prompt_options = { mode: "standard" };
-  if (images.length) body3.image = images.length === 1 ? images[0] : images;
-  else delete body3.image;
-  const key = await resolveKey(runtime);
-  const response = await apiRequest(runtime, key, "POST", "/images/generations", body3, exec?.signal);
-  const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID11().slice(0, 8)}`);
-  await mkdir11(outDir, { recursive: true });
-  const { files, items } = await saveImageResponse(runtime, response, outDir, exec?.signal);
-  const manifest = {
-    kind: "image",
-    model: body3.model,
-    createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
-    outDir,
-    files,
-    items,
-    request: { ...request, ...images.length ? { image: images.map((item) => item.startsWith("data:") ? item.split(",", 1)[0] + ",[BASE64 OMITTED]" : item) } : {} }
-  };
-  await writeFile7(path9.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  return {
-    kind: "image",
-    model: body3.model,
-    outDir,
-    files,
-    message: `\u5DF2\u751F\u6210 ${files.length} \u5F20\u56FE\u7247\u5E76\u4FDD\u5B58\u5230\u672C\u5730\u3002\u8BF7\u67E5\u770B\u5B9E\u9645\u56FE\u7247\u518D\u7528\u7EDD\u5BF9\u8DEF\u5F84\u4EA4\u4ED8\uFF1B\u751F\u6210\u6210\u529F\u4E0D\u7B49\u4E8E\u753B\u9762\u7B26\u5408\u9700\u6C42\u3002`
-  };
-}
-async function normaliseAudioContent(content, cwd) {
-  if (!Array.isArray(content) || !content.length) throw new MediaToolError("content \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\u3002", "VALIDATION_ERROR");
-  const result = [];
-  for (const rawItem of content) {
-    const item = record4(rawItem, "content \u5143\u7D20");
-    const type = item.type;
-    if (type === "text") {
-      if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
-      result.push({ ...item });
-      continue;
-    }
-    if (!["audio_url", "image_url", "video_url"].includes(type)) {
-      throw new MediaToolError(`\u97F3\u9891\u751F\u6210 content.type \u4E0D\u652F\u6301\uFF1A${String(type)}\u3002`, "VALIDATION_ERROR");
-    }
-    const holder = record4(item[type], `${type} \u7D20\u6750`);
-    const url2 = requireText(holder.url, `${type}.url`);
-    if (type === "audio_url" && (url2.startsWith("speaker://") || url2.startsWith("file://"))) {
-      result.push({ ...item, [type]: { ...holder, url: url2 } });
-      continue;
-    }
-    const kind = type === "image_url" ? "image" : type === "video_url" ? "video" : "audio";
-    const normalised = await normaliseMediaUrl(url2, cwd, kind);
-    result.push({ ...item, [type]: { ...holder, url: normalised } });
-  }
-  return result;
-}
-async function runAudio(runtime, args, exec) {
-  const cwd = await resolveCwd(runtime, exec);
-  const request = record4(args.request, "request");
-  ensureModelOmitted(request);
-  const allowed = /* @__PURE__ */ new Set(["content", "audio_config", "dubbing_config", "include", "output_format", "watermark"]);
-  const unknown2 = Object.keys(request).filter((key2) => !allowed.has(key2));
-  if (unknown2.length) throw new MediaToolError(`Seed-Audio 1.5 \u8BF7\u6C42\u4E0D\u652F\u6301\u5B57\u6BB5\uFF1A${unknown2.join(", ")}\u3002\u8BF7\u6309 audio-generation Skill \u7684\u8BF4\u660E\u6784\u9020 request\u3002`, "VALIDATION_ERROR");
-  requireEnum(request.output_format, ["wav", "mp3", "pcm", "ogg_opus"], "output_format");
-  if (request.watermark !== void 0 && typeof request.watermark !== "boolean") throw new MediaToolError("watermark \u5FC5\u987B\u662F\u5E03\u5C14\u503C\u3002", "VALIDATION_ERROR");
-  const content = await normaliseAudioContent(request.content, cwd);
-  const model = (await resolveModel(runtime, "audio")).model;
-  const key = await resolveKey(runtime);
-  const body3 = { model, ...request, content };
-  const response = await apiRequest(runtime, key, "POST", "/contents/generations", body3, exec?.signal);
-  const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID11().slice(0, 8)}`);
-  await mkdir11(outDir, { recursive: true });
-  const payload = response?.content ?? {};
-  const files = [];
-  const outputs = [];
-  const audioFormat = text3(response?.output_format) || text3(request.output_format) || "wav";
-  const audioExt = audioFormat === "ogg_opus" ? "ogg" : audioFormat;
-  for (let index = 0; index < (Array.isArray(payload.audios) ? payload.audios.length : 0); index += 1) {
-    const item = payload.audios[index];
-    if (!item?.url) continue;
-    const file2 = path9.join(outDir, `audio-${String(index + 1).padStart(2, "0")}.${audioExt}`);
-    const { bytes } = await download(runtime, item.url, file2, exec?.signal);
-    files.push(file2);
-    outputs.push({ kind: "audio", index: index + 1, file: file2, bytes, ...item.type ? { type: item.type } : {}, ...item.description ? { description: item.description } : {} });
-  }
-  for (const [group, prefix] of [["subtitles", "subtitle"], ["subtitles_source", "source-subtitle"]]) {
-    const items = Array.isArray(payload[group]) ? payload[group] : [];
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item?.url) continue;
-      const format = text3(item.format) === "jsonl" ? "jsonl" : "srt";
-      const file2 = path9.join(outDir, `${prefix}-${String(index + 1).padStart(2, "0")}.${format}`);
-      const { bytes } = await download(runtime, item.url, file2, exec?.signal);
-      files.push(file2);
-      outputs.push({ kind: "subtitle", index: index + 1, file: file2, bytes, format });
-    }
-  }
-  if (typeof payload.video_url === "string" && payload.video_url) {
-    const file2 = path9.join(outDir, "video.mp4");
-    const { bytes } = await download(runtime, payload.video_url, file2, exec?.signal);
-    files.push(file2);
-    outputs.push({ kind: "video", file: file2, bytes });
-  }
-  if (!files.length) throw new MediaToolError("\u97F3\u9891\u751F\u6210 API \u672A\u8FD4\u56DE\u53EF\u4E0B\u8F7D\u4EA7\u7269\u3002", "MEDIA_API_ERROR");
-  const manifest = {
-    kind: "audio",
-    model,
-    createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
-    outDir,
-    files,
-    outputs,
-    outputFormat: audioFormat,
-    meta: { id: response?.id, usage: response?.usage, request: { ...request, content: request.content } }
-  };
-  await writeFile7(path9.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile7(path9.join(outDir, "response.json"), JSON.stringify(response, null, 2) + "\n", "utf8");
-  return {
-    kind: "audio",
-    model,
-    outDir,
-    files,
-    message: `\u5DF2\u751F\u6210\u97F3\u9891\u5E76\u4FDD\u5B58 ${files.length} \u4E2A\u672C\u5730\u4EA7\u7269\u3002\u8BF7\u68C0\u67E5\u97F3\u9891\u5B9E\u9645\u65F6\u957F\u4E0E\u5185\u5BB9\u540E\u518D\u4EA4\u4ED8\u3002`
-  };
-}
-async function normaliseVideoContent(content, cwd) {
-  if (!Array.isArray(content) || !content.length) throw new MediaToolError("\u89C6\u9891\u751F\u6210 content \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\u3002", "VALIDATION_ERROR");
-  const roles = {};
-  const result = [];
-  for (const rawItem of content) {
-    const item = record4(rawItem, "content \u5143\u7D20");
-    const type = item.type;
-    if (type === "text") {
-      if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
-      result.push({ ...item });
-      continue;
-    }
-    const typeMap = {
-      image_url: { kind: "image", roles: ["first_frame", "last_frame", "reference_image"] },
-      video_url: { kind: "video", roles: ["reference_video"] },
-      audio_url: { kind: "audio", roles: ["reference_audio"] }
-    };
-    const entry = typeMap[type];
-    if (!entry) throw new MediaToolError(`Seedance 2.5 flash content.type \u4E0D\u652F\u6301\uFF1A${String(type)}\u3002`, "VALIDATION_ERROR");
-    const holder = record4(item[type], `${type} \u7D20\u6750`);
-    const url2 = requireText(holder.url, `${type}.url`);
-    const rawRole = item.role ?? (type === "image_url" ? "first_frame" : type === "video_url" ? "reference_video" : "reference_audio");
-    if (typeof rawRole !== "string" || !entry.roles.includes(rawRole)) {
-      throw new MediaToolError(`${type}.role \u4EC5\u652F\u6301 ${entry.roles.join(" / ")}\u3002`, "VALIDATION_ERROR");
-    }
-    const normalised = await normaliseMediaUrl(url2, cwd, entry.kind);
-    roles[rawRole] = (roles[rawRole] ?? 0) + 1;
-    result.push({ ...item, role: rawRole, [type]: { ...holder, url: normalised } });
-  }
-  const first = roles.first_frame ?? 0;
-  const last = roles.last_frame ?? 0;
-  if (first > 1 || last > 1) throw new MediaToolError("\u9996\u5E27\u548C\u5C3E\u5E27\u5404\u6700\u591A 1 \u5F20\u3002", "VALIDATION_ERROR");
-  if (last && !first) throw new MediaToolError("\u4F7F\u7528 last_frame \u65F6\u5FC5\u987B\u540C\u65F6\u63D0\u4F9B first_frame\u3002", "VALIDATION_ERROR");
-  if ((first || last) && Object.keys(roles).some((role) => role.startsWith("reference_"))) {
-    throw new MediaToolError("\u9996\u5E27 / \u9996\u5C3E\u5E27\u6A21\u5F0F\u4E0D\u80FD\u548C reference_* \u7D20\u6750\u6DF7\u7528\u3002", "VALIDATION_ERROR");
-  }
-  if ((roles.reference_image ?? 0) > 10) throw new MediaToolError("Seedance 2.5 flash \u6700\u591A\u652F\u6301 10 \u5F20\u53C2\u8003\u56FE\u7247\u3002", "VALIDATION_ERROR");
-  if ((roles.reference_video ?? 0) > 5) throw new MediaToolError("Seedance 2.5 flash \u6700\u591A\u652F\u6301 5 \u4E2A\u53C2\u8003\u89C6\u9891\u3002", "VALIDATION_ERROR");
-  if ((roles.reference_audio ?? 0) > 5) throw new MediaToolError("Seedance 2.5 flash \u6700\u591A\u652F\u6301 5 \u6BB5\u53C2\u8003\u97F3\u9891\u3002", "VALIDATION_ERROR");
-  return result;
-}
-function validateVideoOptions(request, roles) {
-  const allowed = /* @__PURE__ */ new Set(["content", "omni_reference_task_type", "resolution", "ratio", "duration", "generate_audio", "watermark", "output_format", "return_last_frame", "callback_url", "execution_expires_after", "priority", "safety_identifier", "tools", "service_tier"]);
-  const unknown2 = Object.keys(request).filter((key) => !allowed.has(key));
-  if (unknown2.length) throw new MediaToolError(`Seedance 2.5 flash \u8BF7\u6C42\u4E0D\u652F\u6301\u5B57\u6BB5\uFF1A${unknown2.join(", ")}\u3002`, "VALIDATION_ERROR");
-  requireEnum(request.omni_reference_task_type, ["auto", "reference", "edit", "extend"], "omni_reference_task_type");
-  requireEnum(request.resolution, ["480p", "720p"], "resolution");
-  requireEnum(request.ratio, ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"], "ratio");
-  requireEnum(request.output_format, ["mp4", "mov"], "output_format");
-  requireEnum(request.service_tier, ["default"], "service_tier");
-  for (const key of ["generate_audio", "watermark", "return_last_frame"]) {
-    if (request[key] !== void 0 && typeof request[key] !== "boolean") throw new MediaToolError(`${key} \u5FC5\u987B\u662F\u5E03\u5C14\u503C\u3002`, "VALIDATION_ERROR");
-  }
-  if (request.duration !== void 0 && !(request.duration === -1 || Number.isInteger(request.duration) && request.duration >= 4 && request.duration <= 30)) {
-    throw new MediaToolError("duration \u5FC5\u987B\u662F -1 \u6216 4\u201330 \u7684\u6574\u6570\u3002", "VALIDATION_ERROR");
-  }
-  if (request.priority !== void 0 && (!Number.isInteger(request.priority) || request.priority < 0 || request.priority > 9)) {
-    throw new MediaToolError("priority \u5FC5\u987B\u662F 0\u20139 \u7684\u6574\u6570\u3002", "VALIDATION_ERROR");
-  }
-  if (request.execution_expires_after !== void 0 && (!Number.isInteger(request.execution_expires_after) || request.execution_expires_after < 3600 || request.execution_expires_after > 259200)) {
-    throw new MediaToolError("execution_expires_after \u5FC5\u987B\u5728 3600\u2013259200 \u79D2\u4E4B\u95F4\u3002", "VALIDATION_ERROR");
-  }
-  if (request.tools !== void 0 && !(Array.isArray(request.tools) && request.tools.every((tool) => tool && tool.type === "web_search" && Object.keys(tool).length === 1))) {
-    throw new MediaToolError('tools \u4EC5\u652F\u6301 [{"type":"web_search"}]\u3002', "VALIDATION_ERROR");
-  }
-  if (request.callback_url !== void 0 && (typeof request.callback_url !== "string" || !/^https?:\/\//i.test(request.callback_url))) {
-    throw new MediaToolError("callback_url \u5FC5\u987B\u662F HTTP(S) \u5730\u5740\u3002", "VALIDATION_ERROR");
-  }
-  if (request.safety_identifier !== void 0 && (typeof request.safety_identifier !== "string" || request.safety_identifier.length > 64 || !/^[\x20-\x7e]+$/.test(request.safety_identifier))) {
-    throw new MediaToolError("safety_identifier \u5FC5\u987B\u662F\u4E0D\u8D85\u8FC7 64 \u5B57\u7B26\u7684\u53EF\u6253\u5370 ASCII \u5B57\u7B26\u4E32\u3002", "VALIDATION_ERROR");
-  }
-  const mode = request.omni_reference_task_type;
-  if ((mode === "edit" || mode === "extend") && !(roles.reference_video > 0)) {
-    throw new MediaToolError(`${mode} \u6A21\u5F0F\u81F3\u5C11\u9700\u8981\u4E00\u4E2A reference_video\u3002`, "VALIDATION_ERROR");
-  }
-  if (mode === "edit") {
-    if (request.duration !== -1) throw new MediaToolError("edit \u6A21\u5F0F\u7684 duration \u5FC5\u987B\u4E3A -1\u3002", "VALIDATION_ERROR");
-    if (request.ratio !== "adaptive") throw new MediaToolError("edit \u6A21\u5F0F\u7684 ratio \u5FC5\u987B\u4E3A adaptive\u3002", "VALIDATION_ERROR");
-  }
-  if (mode === "extend" && request.ratio !== "adaptive") throw new MediaToolError("extend \u6A21\u5F0F\u7684 ratio \u5FC5\u987B\u4E3A adaptive\u3002", "VALIDATION_ERROR");
-  if ((roles.first_frame || roles.last_frame) && request.ratio !== "adaptive") {
-    throw new MediaToolError("\u9996\u5E27 / \u9996\u5C3E\u5E27\u6A21\u5F0F\u7684 ratio \u5FC5\u987B\u4E3A adaptive\u3002", "VALIDATION_ERROR");
-  }
-}
-async function defaultSleep(ms, signal) {
-  if (ms <= 0) return;
-  await new Promise((resolve3, reject) => {
-    const timer = setTimeout(resolve3, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(new MediaToolError("\u7B49\u5F85\u4EFB\u52A1\u65F6\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED"));
-    };
-    if (signal?.aborted) onAbort();
-    else signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-async function waitForTask(runtime, key, suffix, exec, waitSeconds) {
-  const clock = runtime.now ?? Date.now;
-  const sleep = runtime.sleep ?? defaultSleep;
-  const deadline = clock() + Math.max(0, waitSeconds) * 1e3;
-  const interval = 2e3;
-  let last = null;
-  while (true) {
-    if (exec?.signal?.aborted) throw new MediaToolError("\u7B49\u5F85\u4EFB\u52A1\u65F6\u5DF2\u4E2D\u6B62\u3002", "MEDIA_ABORTED");
-    last = await apiRequest(runtime, key, "GET", suffix, void 0, exec?.signal);
-    const status = text3(last?.status);
-    if (TERMINAL.has(status) || status === "queued" || status === "running") {
-      if (TERMINAL.has(status)) return last;
-    } else if (status && status !== "pending") {
-      throw new MediaToolError(`\u4EFB\u52A1 ${last?.id ?? ""} \u8FD4\u56DE\u672A\u77E5\u72B6\u6001\uFF1A${status}\u3002`, "MEDIA_API_ERROR");
-    }
-    const remaining = deadline - clock();
-    if (remaining <= 0) return last;
-    await sleep(Math.min(interval, remaining), exec?.signal);
-  }
-}
-async function loadTaskReceipt(outDir) {
-  try {
-    return JSON.parse(await readFile9(path9.join(outDir, "task.json"), "utf8"));
-  } catch {
-    return null;
-  }
-}
-async function runVideoTask(runtime, args, exec) {
-  const action = text3(args.action) || "create";
-  if (!["create", "wait", "get"].includes(action)) throw new MediaToolError("action \u4EC5\u652F\u6301 create / wait / get\u3002", "VALIDATION_ERROR");
-  const cwd = await resolveCwd(runtime, exec);
-  if (action === "create") {
-    const request = record4(args.request, "request");
-    ensureModelOmitted(request);
-    const content = await normaliseVideoContent(request.content, cwd);
-    const roles = {};
-    for (const item of content) {
-      if (typeof item?.role === "string") roles[item.role] = (roles[item.role] ?? 0) + 1;
-    }
-    if (roles.first_frame || roles.last_frame) request.ratio = request.ratio ?? "adaptive";
-    if (request.omni_reference_task_type === "edit") {
-      request.ratio = request.ratio ?? "adaptive";
-      request.duration = request.duration ?? -1;
-    }
-    if (request.omni_reference_task_type === "extend") request.ratio = request.ratio ?? "adaptive";
-    validateVideoOptions(request, roles);
-    const { model: model2 } = await resolveModel(runtime, "video");
-    const key2 = await resolveKey(runtime);
-    const body3 = { model: model2, ...request, content };
-    const response = await apiRequest(runtime, key2, "POST", "/contents/generations/tasks", body3, exec?.signal);
-    const taskId2 = text3(response?.id).trim();
-    if (!taskId2) throw new MediaToolError("\u89C6\u9891\u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\uFF1B\u53EF\u67E5\u8BE2\u4EFB\u52A1\u5217\u8868\u3002", "MEDIA_API_ERROR");
-    const outDir2 = baseFromCwd(cwd, "video", taskSegment(taskId2));
-    await mkdir11(outDir2, { recursive: true });
-    const outputFormat2 = request.output_format === "mov" ? "mov" : "mp4";
-    await writeFile7(path9.join(outDir2, "task.json"), JSON.stringify({
-      kind: "video",
-      taskId: taskId2,
-      model: model2,
-      outDir: outDir2,
-      outputFormat: outputFormat2,
-      createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
-      request: { ...request, content: request.content },
-      response
-    }, null, 2) + "\n", "utf8");
-    return {
-      kind: "video",
-      model: model2,
-      taskId: taskId2,
-      status: text3(response?.status) || "queued",
-      outDir: outDir2,
-      files: [],
-      message: `\u89C6\u9891\u751F\u6210\u4EFB\u52A1\u5DF2\u521B\u5EFA\uFF08taskId ${taskId2}\uFF09\u3002\u4E0D\u8981\u91CD\u590D\u521B\u5EFA\uFF1B\u7528 action:"wait"\uFF08\u53EF\u5E26 waitSeconds\uFF0C\u6700\u591A 25 \u79D2\uFF09\u6216 action:"get" \u67E5\u8BE2\u540C\u4E00 taskId\uFF0C\u6210\u529F\u540E\u4F1A\u81EA\u52A8\u4E0B\u8F7D\u3002`
-    };
-  }
-  const taskId = requireText(args.taskId, "taskId");
-  const key = await resolveKey(runtime);
-  const suffix = `/contents/generations/tasks/${encodeURIComponent(taskId)}`;
-  const waitSeconds = Math.min(25, Math.max(1, Number(args.waitSeconds ?? 20) || 20));
-  const task = action === "wait" ? await waitForTask(runtime, key, suffix, exec, waitSeconds) : await apiRequest(runtime, key, "GET", suffix, void 0, exec?.signal);
-  const status = text3(task?.status);
-  if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`\u89C6\u9891\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
-  const outDir = baseFromCwd(cwd, "video", taskSegment(taskId));
-  await mkdir11(outDir, { recursive: true });
-  const previous = await loadTaskReceipt(outDir);
-  const outputFormat = previous?.outputFormat === "mov" ? "mov" : "mp4";
-  const model = text3(task?.model) || text3(previous?.model);
-  if (status !== "succeeded") {
-    return {
-      kind: "video",
-      ...model ? { model } : {},
-      taskId,
-      status,
-      outDir,
-      files: [],
-      message: status === "failed" || status === "cancelled" || status === "expired" ? `\u89C6\u9891\u4EFB\u52A1\u672A\u6210\u529F\uFF08${status}\uFF09\uFF1A${errorDetail(task?.error)}\u3002` : `\u89C6\u9891\u4EFB\u52A1\u4ECD\u5728 ${status}\uFF1B\u8BF7\u7528\u540C\u4E00 taskId \u518D\u6B21\u8C03\u7528 action:"wait" \u6216 "get"\u3002\u672C\u5730\u7B49\u5F85\u8D85\u65F6\u4E0D\u4F1A\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002`
-    };
-  }
-  const files = [];
-  const videoUrl = text3(task?.content?.video_url);
-  if (!videoUrl) throw new MediaToolError("\u89C6\u9891\u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.video_url\u3002", "MEDIA_API_ERROR");
-  const videoFile = path9.join(outDir, `video.${outputFormat}`);
-  const videoInfo = await download(runtime, videoUrl, videoFile, exec?.signal);
-  files.push(videoFile);
-  const outputs = [{ kind: "video", file: videoFile, bytes: videoInfo.bytes, format: outputFormat }];
-  const lastFrameUrl = text3(task?.content?.last_frame_url);
-  if (lastFrameUrl) {
-    const file2 = path9.join(outDir, "last-frame.jpg");
-    const info = await download(runtime, lastFrameUrl, file2, exec?.signal);
-    files.push(file2);
-    outputs.push({ kind: "last_frame", file: file2, bytes: info.bytes });
-  }
-  const manifest = {
-    kind: "video",
-    taskId,
-    ...model ? { model } : {},
-    createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
-    outDir,
-    files,
-    outputs,
-    meta: { status, usage: task?.usage, resolution: task?.resolution, ratio: task?.ratio, duration: task?.duration, generateAudio: task?.generate_audio }
-  };
-  await writeFile7(path9.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile7(path9.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
-  return {
-    kind: "video",
-    ...model ? { model } : {},
-    taskId,
-    status,
-    outDir,
-    files,
-    message: `\u89C6\u9891\u4EFB\u52A1\u5DF2\u6210\u529F\u5E76\u4E0B\u8F7D\u5230\u672C\u5730\u3002\u8BF7\u68C0\u67E5\u5B9E\u9645\u6587\u4EF6\uFF08\u65F6\u957F\u3001\u753B\u9762\u3001\u58F0\u97F3\uFF09\u540E\u518D\u4EA4\u4ED8\uFF0C\u4E0D\u8981\u53EA\u4F9D\u636E succeeded \u72B6\u6001\u3002`
-  };
-}
-async function normaliseThreeDContent(content, cwd) {
-  if (!Array.isArray(content) || !content.length) throw new MediaToolError("3D \u751F\u6210 content \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\u3002", "VALIDATION_ERROR");
-  const result = [];
-  let images = 0;
-  for (const rawItem of content) {
-    const item = record4(rawItem, "content \u5143\u7D20");
-    if (item.type === "text") {
-      if (!text3(item.text).trim()) throw new MediaToolError("text \u5143\u7D20\u7684 text \u4E0D\u80FD\u4E3A\u7A7A\u3002", "VALIDATION_ERROR");
-      result.push({ ...item });
-      continue;
-    }
-    if (item.type !== "image_url") throw new MediaToolError("Seed3D 2.0 content \u4EC5\u652F\u6301 text \u4E0E image_url\u3002", "VALIDATION_ERROR");
-    const holder = record4(item.image_url, "image_url \u7D20\u6750");
-    const url2 = await normaliseMediaUrl(requireText(holder.url, "image_url.url"), cwd, "image");
-    images += 1;
-    result.push({ ...item, image_url: { ...holder, url: url2 } });
-  }
-  if (images !== 1) throw new MediaToolError("Seed3D 2.0 \u4EC5\u652F\u6301\u4F20\u5165 1 \u5F20\u56FE\u7247\uFF0C\u4E0D\u80FD\u4EC5\u7528\u6587\u5B57\u751F\u6210 3D\u3002", "VALIDATION_ERROR");
-  return result;
-}
-async function runThreeDTask(runtime, args, exec) {
-  const action = text3(args.action) || "create";
-  if (!["create", "wait", "get"].includes(action)) throw new MediaToolError("action \u4EC5\u652F\u6301 create / wait / get\u3002", "VALIDATION_ERROR");
-  const cwd = await resolveCwd(runtime, exec);
-  if (action === "create") {
-    const request = record4(args.request, "request");
-    ensureModelOmitted(request);
-    const allowed = /* @__PURE__ */ new Set(["content", "file_format", "subdivision_level"]);
-    const unknown2 = Object.keys(request).filter((key3) => !allowed.has(key3));
-    if (unknown2.length) throw new MediaToolError(`Seed3D 2.0 \u8BF7\u6C42\u4E0D\u652F\u6301\u5B57\u6BB5\uFF1A${unknown2.join(", ")}\u3002`, "VALIDATION_ERROR");
-    requireEnum(request.file_format, ["glb", "obj", "usd", "usdz"], "file_format");
-    requireEnum(request.subdivision_level, ["high", "medium", "low"], "subdivision_level");
-    const content = await normaliseThreeDContent(request.content, cwd);
-    const { model: model2 } = await resolveModel(runtime, "3d");
-    const key2 = await resolveKey(runtime);
-    const body3 = { model: model2, ...request, content };
-    const response = await apiRequest(runtime, key2, "POST", "/contents/generations/tasks", body3, exec?.signal);
-    const taskId2 = text3(response?.id).trim();
-    if (!taskId2) throw new MediaToolError("3D \u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\u3002", "MEDIA_API_ERROR");
-    const outDir2 = baseFromCwd(cwd, "3d", taskSegment(taskId2));
-    await mkdir11(outDir2, { recursive: true });
-    await writeFile7(path9.join(outDir2, "task.json"), JSON.stringify({
-      kind: "3d",
-      taskId: taskId2,
-      model: model2,
-      outDir: outDir2,
-      createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
-      request: { ...request, content: request.content },
-      response
-    }, null, 2) + "\n", "utf8");
-    return {
-      kind: "3d",
-      model: model2,
-      taskId: taskId2,
-      status: text3(response?.status) || "queued",
-      outDir: outDir2,
-      files: [],
-      message: `3D \u751F\u6210\u4EFB\u52A1\u5DF2\u521B\u5EFA\uFF08taskId ${taskId2}\uFF09\u3002\u4E0D\u8981\u91CD\u590D\u521B\u5EFA\uFF1B\u7528 action:"wait"\uFF08\u53EF\u5E26 waitSeconds\uFF0C\u6700\u591A 25 \u79D2\uFF09\u6216 action:"get" \u67E5\u8BE2\u540C\u4E00 taskId\uFF0C\u6210\u529F\u540E\u4F1A\u81EA\u52A8\u4E0B\u8F7D zip\u3002`
-    };
-  }
-  const taskId = requireText(args.taskId, "taskId");
-  const key = await resolveKey(runtime);
-  const suffix = `/contents/generations/tasks/${encodeURIComponent(taskId)}`;
-  const waitSeconds = Math.min(25, Math.max(1, Number(args.waitSeconds ?? 20) || 20));
-  const task = action === "wait" ? await waitForTask(runtime, key, suffix, exec, waitSeconds) : await apiRequest(runtime, key, "GET", suffix, void 0, exec?.signal);
-  const status = text3(task?.status);
-  if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`3D \u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
-  const outDir = baseFromCwd(cwd, "3d", taskSegment(taskId));
-  await mkdir11(outDir, { recursive: true });
-  const previous = await loadTaskReceipt(outDir);
-  const model = text3(task?.model) || text3(previous?.model);
-  if (status !== "succeeded") {
-    return {
-      kind: "3d",
-      ...model ? { model } : {},
-      taskId,
-      status,
-      outDir,
-      files: [],
-      message: status === "failed" || status === "cancelled" || status === "expired" ? `3D \u4EFB\u52A1\u672A\u6210\u529F\uFF08${status}\uFF09\uFF1A${errorDetail(task?.error)}\u3002` : `3D \u4EFB\u52A1\u4ECD\u5728 ${status}\uFF1B\u8BF7\u7528\u540C\u4E00 taskId \u518D\u6B21\u8C03\u7528 action:"wait" \u6216 "get"\u3002\u672C\u5730\u7B49\u5F85\u8D85\u65F6\u4E0D\u4F1A\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002`
-    };
-  }
-  const fileUrl = text3(task?.content?.file_url);
-  if (!fileUrl) throw new MediaToolError("3D \u4EFB\u52A1\u6210\u529F\u4F46\u54CD\u5E94\u7F3A\u5C11 content.file_url\u3002", "MEDIA_API_ERROR");
-  const file2 = path9.join(outDir, "model.zip");
-  const info = await download(runtime, fileUrl, file2, exec?.signal);
-  const files = [file2];
-  const manifest = {
-    kind: "3d",
-    taskId,
-    ...model ? { model } : {},
-    createdAt: new Date((runtime.now ?? Date.now)()).toISOString(),
-    outDir,
-    files,
-    outputs: [{ kind: "model_archive", file: file2, bytes: info.bytes, fileFormat: task?.fileformat ?? previous?.request?.file_format ?? "glb", subdivisionLevel: task?.subdivisionlevel ?? previous?.request?.subdivision_level ?? "medium" }],
-    meta: { status, usage: task?.usage, fileformat: task?.fileformat, subdivisionlevel: task?.subdivisionlevel }
-  };
-  await writeFile7(path9.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-  await writeFile7(path9.join(outDir, "response.json"), JSON.stringify(task, null, 2) + "\n", "utf8");
-  return {
-    kind: "3d",
-    ...model ? { model } : {},
-    taskId,
-    status,
-    outDir,
-    files,
-    message: "3D \u4EFB\u52A1\u5DF2\u6210\u529F\u5E76\u4E0B\u8F7D\u4E3A model.zip\uFF08\u91CC\u9762\u662F\u6240\u9009\u683C\u5F0F\u7684\u6A21\u578B\u6587\u4EF6\uFF09\u3002\u8BF7\u68C0\u67E5 zip \u5185\u5BB9\u4E0E\u9762\u6570\u540E\u518D\u4EA4\u4ED8\u3002"
-  };
-}
-function makeTool(input2) {
-  return {
-    name: input2.name,
-    description: input2.description,
-    parameters: input2.parameters,
-    output: {
-      schema: {
-        type: "object",
-        properties: {
-          kind: { type: "string" },
-          message: { type: "string" },
-          model: { type: "string" },
-          taskId: { type: "string" },
-          status: { type: "string" },
-          outDir: { type: "string" },
-          files: { type: "array", items: { type: "string" } }
-        },
-        required: ["kind", "message"],
-        additionalProperties: true
-      },
-      render: (_args, value) => {
-        const lines = [String(value?.message ?? "")];
-        if (value?.taskId) lines.push(`taskId: ${value.taskId}`);
-        if (value?.status) lines.push(`status: ${value.status}`);
-        if (value?.outDir) lines.push(`outDir: ${value.outDir}`);
-        if (Array.isArray(value?.files) && value.files.length) lines.push(`files:
-${value.files.map((file2) => `- ${file2}`).join("\n")}`);
-        return [{ type: "text", text: lines.filter(Boolean).join("\n") }];
-      }
-    },
-    host: "independent",
-    timeoutMs: input2.timeoutMs,
-    isConcurrencySafe: () => false,
-    async execute(args, exec) {
-      const payload = record4(args, "\u5DE5\u5177\u53C2\u6570");
-      try {
-        return await input2.run(payload, exec);
-      } catch (error63) {
-        if (error63 instanceof MediaToolError) throw error63;
-        throw new MediaToolError(error63 instanceof Error ? error63.message : String(error63), "MEDIA_ERROR");
-      }
-    }
-  };
-}
-function createMediaTools(options) {
-  const { runtime } = options;
-  return [
-    makeTool({
-      name: IMAGE_GENERATE_TOOL_NAME,
-      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seedream 5.5 \u56FE\u50CF\u751F\u6210\u6A21\u578B\uFF08doubao-seedream-5-5\uFF09\u751F\u6210\u6216\u7F16\u8F91\u56FE\u7247\uFF0C\u5E76\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u6784\u9020 request\uFF1Bmodel \u7531\u5BBF\u4E3B\u4ECE DSH \u6A21\u578B\u76EE\u5F55\u89E3\u6790\uFF0C\u4E0D\u8981\u4F20\u3002",
-      timeoutMs: 6e5,
-      parameters: {
-        type: "object",
-        properties: {
-          request: { type: "object", description: "Seedream 5.5 \u8BF7\u6C42\u5BF9\u8C61\uFF08\u4E0D\u542B model\uFF09\uFF1B\u5B57\u6BB5\u4E0E\u7EA6\u675F\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill \u7684 references/api.md\u3002", additionalProperties: true }
-        },
-        required: ["request"],
-        additionalProperties: false
-      },
-      run: (args, exec) => runImage(runtime, args, exec)
-    }),
-    makeTool({
-      name: AUDIO_GENERATE_TOOL_NAME,
-      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seed-Audio 1.5 \u6A21\u578B\uFF08doubao-seed-audio-1-5\uFF09\u751F\u6210\u97F3\u9891\u3001\u97F3\u9891\u5206\u8F68\u6216\u89C6\u9891\u7FFB\u914D\uFF0C\u5E76\u4FDD\u5B58\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u6784\u9020 request\uFF1Bmodel \u7531\u5BBF\u4E3B\u89E3\u6790\uFF0C\u4E0D\u8981\u4F20\u3002",
-      timeoutMs: 18e5,
-      parameters: {
-        type: "object",
-        properties: {
-          request: { type: "object", description: "Seed-Audio 1.5 \u8BF7\u6C42\u5BF9\u8C61\uFF08\u4E0D\u542B model\uFF09\uFF1B\u5B57\u6BB5\u4E0E\u7EA6\u675F\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill \u7684 references/api.md\u3002", additionalProperties: true }
-        },
-        required: ["request"],
-        additionalProperties: false
-      },
-      run: (args, exec) => runAudio(runtime, args, exec)
-    }),
-    makeTool({
-      name: VIDEO_GENERATE_TOOL_NAME,
-      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seedance 2.5 flash \u6A21\u578B\uFF08doubao-seedance-2-5-flash\uFF09\u521B\u5EFA\u6216\u67E5\u8BE2\u89C6\u9891\u751F\u6210\u4EFB\u52A1\uFF0C\u5E76\u4E0B\u8F7D\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u7684\u8BF4\u660E\u64CD\u4F5C\uFF1Baction \u4E3A create \u65F6\u4F20 request\uFF08\u4E0D\u542B model\uFF09\uFF0C\u67E5\u8BE2\u65F6\u4F20\u540C\u4E00 taskId\u3002",
-      timeoutMs: 12e4,
-      parameters: {
-        type: "object",
-        properties: {
-          action: { type: "string", enum: ["create", "wait", "get"], description: "create \u521B\u5EFA\u4EFB\u52A1\uFF1Bwait \u7B49\u5F85\u6700\u591A waitSeconds \u79D2\u5E76\u5728\u6210\u529F\u65F6\u4E0B\u8F7D\uFF1Bget \u67E5\u8BE2\u4E00\u6B21\u72B6\u6001\uFF0C\u6210\u529F\u65F6\u4E0B\u8F7D\u3002" },
-          request: { type: "object", description: "create \u5FC5\u586B\uFF1ASeedance 2.5 flash \u8BF7\u6C42\u4F53\uFF08\u4E0D\u542B model\uFF09\uFF0Ccontent \u4E0E\u53C2\u6570\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\u3002", additionalProperties: true },
-          taskId: { type: "string", description: "wait / get \u5FC5\u586B\uFF1A\u521B\u5EFA\u4EFB\u52A1\u8FD4\u56DE\u7684 taskId\u3002" },
-          waitSeconds: { type: "integer", minimum: 1, maximum: 25, description: "wait \u7684\u672C\u5730\u7B49\u5F85\u4E0A\u9650\uFF0C\u9ED8\u8BA4 20 \u79D2\uFF1B\u8D85\u65F6\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002" }
-        },
-        required: ["action"],
-        additionalProperties: false
-      },
-      run: (args, exec) => runVideoTask(runtime, args, exec)
-    }),
-    makeTool({
-      name: THREE_D_GENERATE_TOOL_NAME,
-      description: "\u4F7F\u7528 DSH \u4E2D\u914D\u7F6E\u7684 Seed3D 2.0 \u6A21\u578B\uFF08doubao-seed3d-2-0\uFF09\u7531\u4E00\u5F20\u56FE\u7247\u751F\u6210 3D \u6A21\u578B zip\uFF0C\u5E76\u4E0B\u8F7D\u5230\u5F53\u524D\u4F1A\u8BDD\u3002\u6309\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\uFF08\u82E5\u5DF2\u7ED1\u5B9A\uFF09\u7684\u8BF4\u660E\u64CD\u4F5C\uFF1Baction \u4E3A create \u65F6\u4F20 request\uFF08\u4E0D\u542B model\uFF09\uFF0C\u67E5\u8BE2\u65F6\u4F20\u540C\u4E00 taskId\u3002",
-      timeoutMs: 12e4,
-      parameters: {
-        type: "object",
-        properties: {
-          action: { type: "string", enum: ["create", "wait", "get"], description: "create \u521B\u5EFA\u4EFB\u52A1\uFF1Bwait \u7B49\u5F85\u6700\u591A waitSeconds \u79D2\u5E76\u5728\u6210\u529F\u65F6\u4E0B\u8F7D\uFF1Bget \u67E5\u8BE2\u4E00\u6B21\u72B6\u6001\uFF0C\u6210\u529F\u65F6\u4E0B\u8F7D\u3002" },
-          request: { type: "object", description: "create \u5FC5\u586B\uFF1ASeed3D 2.0 \u8BF7\u6C42\u4F53\uFF08\u4E0D\u542B model\uFF09\uFF0Ccontent \u4E2D\u987B\u6709 1 \u5F20 image_url\uFF1B\u5B57\u6BB5\u89C1\u672C\u6B21\u5B9E\u9645\u7ED1\u5B9A\u7684\u5BF9\u5E94\u751F\u6210 Skill\u3002", additionalProperties: true },
-          taskId: { type: "string", description: "wait / get \u5FC5\u586B\uFF1A\u521B\u5EFA\u4EFB\u52A1\u8FD4\u56DE\u7684 taskId\u3002" },
-          waitSeconds: { type: "integer", minimum: 1, maximum: 25, description: "wait \u7684\u672C\u5730\u7B49\u5F85\u4E0A\u9650\uFF0C\u9ED8\u8BA4 20 \u79D2\uFF1B\u8D85\u65F6\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002" }
-        },
-        required: ["action"],
-        additionalProperties: false
-      },
-      run: (args, exec) => runThreeDTask(runtime, args, exec)
-    })
-  ];
 }
 
 // src/index.ts

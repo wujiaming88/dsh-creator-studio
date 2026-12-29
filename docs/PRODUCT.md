@@ -1,5 +1,7 @@
-# 雕龙阁（Creator Studio）产品模型 · v0.28.4 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
+# 雕龙阁（Creator Studio）产品模型 · v0.28.5 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.28.5 ACP 会话媒体工具。** 远端 Codex / Claude Code 会话的 Studio MCP Server 补齐 4 个媒体生成工具（图像 / 视频 / 音频 / 3D）；媒体调用由远端协调器执行，复用远端 DSH 的生成模型目录与 `ARK_API_KEY` 凭据，产物写会话 `outputs/`，并按 `mediaReceipt` 幂等与终止 epoch 隔离。
+>
 > **v0.27.29 上下文胶囊整行完整显示。** 标题与顶部操作同排，上下文胶囊条独占标题下方整行；五个胶囊按内容宽度完整显示、不压缩截断，空间足够时自然单行、较窄窗口自然换行；移除 `>=1800px` 强制单行规则。
 >
 > **v0.28.4 运行时配置摘要。** 远端配置页执行运行时卡片展示已准备运行时的默认模型、默认推理强度与默认权限模式（含最大权限模式 ID），便于确认新对话的默认配置。
@@ -137,7 +139,7 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 - **归档保护**：对话存在待确认任务书或执行中的创作（`brief || executedAt` 且无 `completedAt`）时 Host 拒绝归档；当前对话仍在回复时 UI 也禁用。归档当前对话会回退到最近活跃的另一条。恢复只清 `archivedAt`，不自动选中。
 - **删除**：界面只在已归档列表提供；Host 也拒绝「已开始且未归档」的删除。删除只移除该 conversation、其 creation（含附件元数据）和该对话的待用附件；**不删除** DSH 原生会话、DSH 附件、`briefs/` 任务书文件、`sessions/` 或 `outputs/` 产物。
 - **引用保护**：仍被任一对话（含已归档）引用的 Bot 不能删；至少保留一个 Bot；仍被 Bot 绑定的 Skill 不能删。
-- **工具 / 动作**：Host 工具恰好 7 个（`creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_skill_save` + 4 个媒体工具），只在雕龙阁自己的 Agent scope 可见；动作 26 个（含 `conversation.model.set`、`conversation.runtime.set`），全部经 `StudioEngine.dispatch`。没有 `main.*`、主控 / 批准 / 执行 / 发布 / 记忆写入工具，也没有旧 draft / attachment alias。
+- **工具 / 动作**：Host 工具恰好 7 个（`creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_skill_save` + 4 个媒体工具），只在雕龙阁自己的 Agent scope 可见；ACP 会话的 Studio MCP Server 暴露其中 6 个（任务书保存 / 完成 + 4 个媒体工具，不含 `creator_studio_skill_save`）；动作 26 个（含 `conversation.model.set`、`conversation.runtime.set`），全部经 `StudioEngine.dispatch`。没有 `main.*`、主控 / 批准 / 执行 / 发布 / 记忆写入工具，也没有旧 draft / attachment alias。
 - **Skill**：Agent Skills 标准文件夹；只有 `role.skillIds` 的 stable 版本进入会话。新建或恢复持久 Bot 会话时用 `.creator-studio/skills.json` manifest signature 同步：无变化 no-op，绑定变化清理旧目录并重建；preset 不支持原生 Skill 时用 stable 全文内联。Skill 写入只来自 Agent 作者会话或上传，UI 只读。
 - **附件**：DSH `attachments` 服务保存二进制与准入；Studio 保存元数据与引用。每个对话最多 8 个待用附件、单个 ≤200 MB；上传通过流式临时文件 + `attachment.add` 的 `uploadId`，旧 base64 JSON 兼容路径 ≤20 MB；按 `conversationId` 隔离；发送时进入同一 DSH 会话并从未发送列表移除。服务缺失时明确报 `ATTACHMENTS_UNAVAILABLE`。
 - **交付文件**：仅未归档、已执行且已完成的 creation 才索引运行时 `artifacts`（图片 / Markdown / 文本 / other）；清单在 `<会话目录>/.creator-studio/deliverables.json`，字节不进 Studio DB，只通过同源 `/creator-studio/api/artifact` 按已索引相对路径提供流式预览 / 下载（realpath 不越界，单文件下载上限 2 GB）；远端交付文件经 Host 流式透传。归档后不展示；删除不删文件。

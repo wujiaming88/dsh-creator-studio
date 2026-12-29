@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { createMediaTools } from '../media-tools';
 
-const TOOLS = [
+const STUDIO_TOOLS = [
   {
     name: 'creator_studio_brief_save',
     description: '把当前雕龙阁 Bot 对话里的任务书保存回雕龙阁，等待用户确认或修改。只有当前会话是雕龙阁启动的 Bot 对话且已经写出完整任务书时才调用。title 是简短的创作项目题目；content 是完整 Markdown 任务书正文。保存不会启动执行。',
@@ -19,6 +20,10 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+];
+const TOOLS = [
+  ...STUDIO_TOOLS,
+  ...createMediaTools({ runtime: {} }).map((tool: any) => ({ name: tool.name, description: tool.description, inputSchema: tool.parameters })),
 ];
 
 let buffer = '';
@@ -43,7 +48,7 @@ async function callTool(name: string, args: unknown, callId: string): Promise<an
 async function handle(message: any): Promise<void> {
   const method = typeof message?.method === 'string' ? message.method : '';
   if (method === 'initialize') {
-    send({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: message.params?.protocolVersion || '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'creator-studio', version: '0.28.3' } } });
+    send({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: message.params?.protocolVersion || '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'creator-studio', version: '0.28.5' } } });
     return;
   }
   if (method === 'notifications/initialized') return;

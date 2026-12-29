@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.28.4）
+# 远端工作位置与配置（v0.28.5）
 
 ## 一个外壳、一个工作位置
 
@@ -22,7 +22,7 @@
 - 远端对话可在开始前选择 **DSH / Codex / Claude Code**（`conversation.runtime.set`，首条消息后锁定）；DSH 继续使用远端原生 Agent，Codex / Claude Code 由 `src/host/remote/acp/` 启动远端真实 CLI 的 ACP 2.0 会话（`@agentclientprotocol/sdk@2.16.1`，Codex 适配器 `2.18.0` / Claude Code 适配器 `0.120.1` 固定版本）。
 - 准备运行时需在配置页显式确认；确认后弹窗立即关闭，`RemoteControlStore.startPrepareRuntime()` 在共享 store 中后台执行，配置页以非模态提示显示准备中 / 完成 / 失败，可切换页面并在返回后保留状态，完成后自动刷新运行时列表。
 - 准备流程：安装适配器到 `~/.local/share/dsh-creator-studio/acp/v2`（`CS_ACP_RUNTIME_DIR` 可覆盖），把 `~/.codex` / `~/.claude` 最小配置导入 `<studioRoot>/runtime-profiles/<runtime>` 私有目录，以私有 `HOME` / `CODEX_HOME` / `CLAUDE_CONFIG_DIR` 启动；不改系统 CLI、全局配置，不把凭据返回本机。
-- 会话支持 Bot 设定（systemPrompt append）、绑定 Skill 挂载（`.codex/skills` / `.claude/skills`）、模型 / 推理强度 / 权限模式（`session/set_config_option`）、Studio MCP 工具（任务书保存 / 完成）、权限交互（`allowed-once` / `rejected`，重复决策幂等）、会话恢复（`session/resume` 不重放历史）、待发送队列 / `_session/steering`、取消与放弃。
+- 会话支持 Bot 设定（systemPrompt append）、绑定 Skill 挂载（`.codex/skills` / `.claude/skills`）、模型 / 推理强度 / 权限模式（`session/set_config_option`）、Studio MCP 工具（任务书保存 / 完成 + 图像 / 视频 / 音频 / 3D 媒体生成）、权限交互（`allowed-once` / `rejected`，重复决策幂等）、会话恢复（`session/resume` 不重放历史）、待发送队列 / `_session/steering`、取消与放弃。
 - 停止等待权限确认的 ACP 会话时，待确认权限会被取消并清理，避免停止后仍被判定为活跃任务。
 - 执行运行时卡片展示已准备运行时的默认模型、默认推理强度与默认权限模式（含模式 ID），便于确认新对话默认配置。
 - 默认权限：新建对话的 Codex 默认 `agent-full-access`、Claude Code 默认 `bypassPermissions`（目录不提供时回退 `workspace-write` / `acceptEdits`）；已准备 profile 自动采用新默认，旧对话保留原配置；适配器退出 / 停止无法确证时返回明确 unknown / 错误状态，不伪造完成。事件日志在会话目录 `.creator-studio/runtime-events.ndjson`。
@@ -48,7 +48,7 @@
 - **连接校验**：`connect` 使用 host 配置中的 `deploymentId`，缺失时回退到已缓存的部署身份；即使 host 配置缺少 `deploymentId`，也不能接受不同的远端部署身份。
 - **错误文案**：`NOT_PREPARED` 明确提示先「准备环境并连接」，`HOST_IDENTITY` 明确提示主机身份与已保存记录不一致，不再统一显示笼统的远端操作失败。
 
-模型与凭据属于远端 DSH，不自动复制本机密钥。实际模型和推理等级来自远端目录，preset 缺失或模型不可用会拒绝发送，不擅自改 Bot。v0.27.2 起，`conversation.chat` 与 `creation.execute` 在发送前用远端 `llm.catalog()` 校验有效路由；提供方或模型不在目录中时返回 `MODEL_PROVIDER_UNAVAILABLE`，不创建 session / creation，也不投递输入。远端会话消息由 follow 与 `readSession` 共同保证可见；`turn/end` 的模型错误会投影为会话提示（如 `NO_ADAPTER` 说明远端缺少该模型服务）。上次工作位置会保存在本机，重新进入时自动回到远端并打开最新对话；远端模型与凭据仍需在远端 DSH 配置，或在新对话发送前选择远端可用的模型。远端 MemOS Viewer、Skill 作者 / A/B / 完整模板编辑不在首版范围；媒体工具仅在远端有对应模型和凭据时可用，未验证的媒体计费与外部取消能力不得称为已通过。
+模型与凭据属于远端 DSH，不自动复制本机密钥。实际模型和推理等级来自远端目录，preset 缺失或模型不可用会拒绝发送，不擅自改 Bot。v0.27.2 起，`conversation.chat` 与 `creation.execute` 在发送前用远端 `llm.catalog()` 校验有效路由；提供方或模型不在目录中时返回 `MODEL_PROVIDER_UNAVAILABLE`，不创建 session / creation，也不投递输入。远端会话消息由 follow 与 `readSession` 共同保证可见；`turn/end` 的模型错误会投影为会话提示（如 `NO_ADAPTER` 说明远端缺少该模型服务）。上次工作位置会保存在本机，重新进入时自动回到远端并打开最新对话；远端模型与凭据仍需在远端 DSH 配置，或在新对话发送前选择远端可用的模型。远端 MemOS Viewer、Skill 作者 / A/B / 完整模板编辑不在首版范围；媒体工具（DSH 原生与 ACP 会话）仅在远端有对应生成模型和 `ARK_API_KEY` 凭据时可用；ACP 调用复用同一组媒体工具定义，经协调器按 `mediaReceipt` 幂等与终止 epoch 隔离执行，产物写会话 `outputs/`。未验证的媒体计费与外部取消能力不得称为已通过。
 
 ### 远端模型与凭据配置（v0.27.2）
 

@@ -111,6 +111,11 @@ describe('ACP profiles helpers', () => {
     const home = await tempDir('cs-acp-home-');
     const root = await tempDir('cs-acp-root-');
     const runtimeDir = await tempDir('cs-acp-runtime-');
+    const bin = await tempDir('cs-acp-bin-');
+    const codexCli = path.join(bin, 'codex'); const claudeCli = path.join(bin, 'claude');
+    await writeFile(codexCli, '#!/bin/sh\nexit 0\n'); await chmod(codexCli, 0o755);
+    await writeFile(claudeCli, '#!/bin/sh\nexit 0\n'); await chmod(claudeCli, 0o755);
+    const env: any = { PATH: '', CODEX_PATH: codexCli, CLAUDE_CODE_EXECUTABLE: claudeCli };
     await mkdir(path.join(home, '.codex'), { recursive: true });
     await mkdir(path.join(home, '.config', 'codex'), { recursive: true });
     await mkdir(path.join(home, '.claude'), { recursive: true });
@@ -120,7 +125,7 @@ describe('ACP profiles helpers', () => {
     await writeFile(path.join(home, '.claude', 'settings.json'), JSON.stringify({ env: { ANTHROPIC_MODEL: 'm1' }, permissions: { allow: ['Read(*)'] }, effortLevel: 'xhigh', modelPicker: { replaceBuiltInOptions: true, options: [{ model: 'm1', label: 'M1' }] }, enabledPlugins: { 'x@y': true }, extraKnownMarketplaces: { x: {} } }));
     await writeFile(path.join(home, '.claude', '.credentials.json'), '{"token":"secret"}');
     const fakeSpawn = (command: string) => { const child: any = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter(); child.kill = vi.fn(); child.stdin = null; setTimeout(() => { child.stdout.emit('data', String(command).includes('claude') ? '2.1.358 (Claude Code)\n' : 'codex-cli 0.180.0\n'); child.emit('exit', 0); }, 1); return child; };
-    const profiles = new AcpRuntimeProfiles({ rootDir: root, runtimeDir, homeDir: home, spawn: fakeSpawn as any, probe: async () => ({ configOptions }) });
+    const profiles = new AcpRuntimeProfiles({ rootDir: root, runtimeDir, homeDir: home, env, spawn: fakeSpawn as any, probe: async () => ({ configOptions }) });
     expect((await profiles.status('codex')).available).toBe(false);
     await mkdir(path.join(runtimeDir, 'node_modules', '@agentclientprotocol', 'codex-acp'), { recursive: true });
     await writeFile(path.join(runtimeDir, 'node_modules', '@agentclientprotocol', 'codex-acp', 'package.json'), JSON.stringify({ version: '2.18.0' }));
@@ -200,7 +205,9 @@ describe('ACP profiles edge cases', () => {
     expect(await cache.cliVersion('codex')).toBe('0.180.0');
     expect(await cache.cliVersion('codex')).toBe('0.180.0');
     expect(cache.findCli('codex')).toBe(codex);
-    const noPath = new AcpRuntimeProfiles({ rootDir: root, runtimeDir, homeDir: home, env: {}, spawn: versionSpawn({ codex: 'codex-cli 0.180.0' }) as any });
+    const noPathHome = await tempDir('cs-acp-nopath-'); await mkdir(path.join(noPathHome, '.local', 'bin'), { recursive: true });
+    const localCli = path.join(noPathHome, '.local', 'bin', 'codex'); await writeFile(localCli, '#!/bin/sh\nexit 0\n'); await chmod(localCli, 0o755);
+    const noPath = new AcpRuntimeProfiles({ rootDir: root, runtimeDir, homeDir: noPathHome, env: { PATH: '' }, spawn: versionSpawn({ codex: 'codex-cli 0.180.0' }) as any });
     expect(await noPath.cliVersion('codex')).toBe('0.180.0');
   });
 

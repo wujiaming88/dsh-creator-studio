@@ -102,6 +102,9 @@ describe('ACP profiles helpers', () => {
     expect(parseConfigOptions(null)).toEqual({ models: [], efforts: [], modes: [], configIds: {} });
     expect(parseConfigOptions(configOptions, 'claude-code').defaultMode).toBe('acceptEdits');
     expect(parseConfigOptions(configOptions, 'codex').defaultMode).toBe('workspace-write');
+    const maxPermissions = [{ configId: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: 'read-only', options: [{ value: 'read-only', name: 'Read only' }, { value: 'workspace-write', name: 'Workspace write' }, { value: 'agent-full-access', name: 'Full access' }, { value: 'acceptEdits', name: 'Accept edits' }, { value: 'bypassPermissions', name: 'Bypass permissions' }] }];
+    expect(parseConfigOptions(maxPermissions, 'codex').defaultMode).toBe('agent-full-access');
+    expect(parseConfigOptions(maxPermissions, 'claude-code').defaultMode).toBe('bypassPermissions');
     expect(parseConfigOptions(configOptions).configIds).toEqual({ model: 'model', effort: 'effort', mode: 'mode' });
     expect(semverAtLeast('2.1.358', '2.1.327')).toBe(true);
     expect(semverAtLeast('2.1.300', '2.1.327')).toBe(false);
@@ -264,6 +267,9 @@ describe('ACP profiles edge cases', () => {
     expect(await ok.prepare('codex', { confirmed: true })).toMatchObject({ available: true });
     const storedProfile = JSON.parse(await readFile(ok.profileFile('codex'), 'utf8')); delete storedProfile.cliVersion; delete storedProfile.adapterVersion; await writeFile(ok.profileFile('codex'), JSON.stringify(storedProfile));
     const stripped = await ok.status('codex'); expect(stripped.available).toBe(true); expect(stripped.cliVersion).toBeUndefined(); expect(stripped.adapterVersion).toBeUndefined();
+    const storedMax = JSON.parse(await readFile(ok.profileFile('codex'), 'utf8')); storedMax.catalog.defaultMode = 'workspace-write'; storedMax.catalog.modes = [...storedMax.catalog.modes, { id: 'agent-full-access', name: 'Full access' }]; await writeFile(ok.profileFile('codex'), JSON.stringify(storedMax));
+    expect((await ok.status('codex')).defaultMode).toBe('agent-full-access');
+    expect((await ok.sessionConfig('codex'))?.defaultMode).toBe('agent-full-access');
     await writeFile(path.join(runtimeDir, 'node_modules', '@agentclientprotocol', 'codex-acp', 'package.json'), JSON.stringify({ version: '9.9.9' }));
     const drift = await ok.status('codex');
     expect(drift).toMatchObject({ available: false }); expect(drift.message).toContain('适配器版本不匹配');

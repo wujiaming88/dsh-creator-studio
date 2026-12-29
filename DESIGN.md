@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.28.1（暖纸与墨绿 · 远端 ACP 执行运行时）
+# 雕龙阁 Design System · v0.28.2（暖纸与墨绿 · 远端 ACP 执行运行时）
 
+> **v0.28.2：Codex / Claude Code 默认最大权限。** 新建对话的 Codex 默认 `agent-full-access`、Claude Code 默认 `bypassPermissions`（不可用时回退原安全默认）；无界面样式 / 组件 API 变更。
+>
 > **v0.28.1：远端执行运行时准备改为后台流程。** 确认弹窗点击「准备运行时」后立即关闭；执行运行时 tab 以非模态 `Notice` 显示「正在准备… / 已准备 / 失败原因」，不再阻断页面或阻止切换侧栏页面；完成后自动刷新运行时列表。复用既有 Button / Badge / Notice / Modal 与 `.cs-remote*` 样式，无新 token 或组件 API 变更；真实窗口截图待补。
 >
 > **v0.28.0：远端 ACP 执行运行时（Codex / Claude Code）。** 远端创作页上下文条新增会话级「运行时」胶囊（开始后锁定）与 ACP 模型 / 推理选择器；远端配置页新增「执行运行时」tab，展示 DSH / Codex / Claude Code 状态、CLI / 适配器版本、模型数与显式确认准备按钮；复用既有 Select、Button、Badge、Notice、Modal 与 `.cs-remote*` 样式，新增 `.cs-remoteRuntimeList` / `.cs-remoteRuntimeCard` / `.cs-remoteRuntimeHead` / `.cs-remoteRuntimeName` / `.cs-remoteRuntimeSelect` 局部布局类，无新 token。真实窗口截图待补，当前视觉证据沿用 v0.27.3。

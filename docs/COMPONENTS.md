@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.28.1（远端执行运行时准备后台化：确认弹窗立即关闭，运行时 tab 非模态提示准备中 / 完成 / 失败；无 kit 通用 API 变更）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.28.2（Codex / Claude Code 默认最大权限；无组件 / 样式 API 变更）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.24.0 创作页 Bot 直聊组件组合
 
@@ -193,7 +193,8 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
-- **v0.28.1（当前）**：运行时准备确认后弹窗立即关闭，`RemoteControlStore.startPrepareRuntime` 在共享 store 中后台执行；执行运行时 tab 用既有 `Notice` 显示准备中 / 完成 / 失败，可切换页面并在返回后恢复状态，完成后自动刷新；无新组件 / token。
+- **v0.28.2（当前）**：Codex / Claude Code 默认权限模式改为最大权限（`agent-full-access` / `bypassPermissions`，不可用时回退原安全默认）；无组件 / 样式变更。
+- **v0.28.1**：运行时准备确认后弹窗立即关闭，`RemoteControlStore.startPrepareRuntime` 在共享 store 中后台执行；执行运行时 tab 用既有 `Notice` 显示准备中 / 完成 / 失败，可切换页面并在返回后恢复状态，完成后自动刷新；无新组件 / token。
 - **v0.28.0**：远端创作页上下文条新增会话级运行时选择（DSH / Codex / Claude Code，开始后锁定）与 `createRuntimeModelPicker`（模型 / 推理等级，调用 `conversation.runtime.set`）；远端配置页新增「执行运行时」tab，展示运行时状态、CLI / 适配器版本、模型数与显式确认准备弹窗；复用既有 Button / Badge / Notice / Modal / Select 与 `.cs-remote*` 样式，新增运行时卡片局部类；真实窗口截图待补。
 - **v0.27.29**：上下文胶囊独占标题下方整行，五个胶囊按内容宽度完整显示、不压缩截断；移除 `>=1800px` 强制单行；复用既有胶囊与控件，无 kit API 变更；真实窗口截图待补。
 - **v0.27.28**：远端更新确认后弹窗立即关闭，复用既有准备进度面板展示「正在更新远端运行时」6 步进度与重试；无 kit API 变更；真实窗口截图待补。

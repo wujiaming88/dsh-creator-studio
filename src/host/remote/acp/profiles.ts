@@ -134,6 +134,11 @@ export function codexEnvKeys(config: string): string[] {
   return [...keys];
 }
 
+function preferredRuntimeMode(runtime: AcpRuntimeId | undefined, modes: RuntimeOption[]): string | undefined {
+  const candidates = runtime === 'claude-code' ? ['bypassPermissions', 'acceptEdits'] : runtime === 'codex' ? ['agent-full-access', 'workspace-write'] : [];
+  return candidates.find(id => modes.some(item => item.id === id));
+}
+
 export function parseConfigOptions(configOptions: unknown, runtime?: AcpRuntimeId): StoredCatalog {
   const options = Array.isArray(configOptions) ? configOptions as any[] : [];
   const toOptions = (option: any): RuntimeOption[] => (Array.isArray(option?.options) ? option.options : []).map((item: any) => ({
@@ -149,8 +154,8 @@ export function parseConfigOptions(configOptions: unknown, runtime?: AcpRuntimeI
   const modes = toOptions(modeOption);
   const current = (option: any): string | undefined => (typeof option?.currentValue === 'string' && option.currentValue ? option.currentValue : undefined);
   let defaultMode = current(modeOption);
-  const preferredMode = runtime === 'claude-code' ? 'acceptEdits' : runtime === 'codex' ? 'workspace-write' : undefined;
-  if (preferredMode && modes.some(item => item.id === preferredMode)) defaultMode = preferredMode;
+  const preferredMode = preferredRuntimeMode(runtime, modes);
+  if (preferredMode) defaultMode = preferredMode;
   return {
     models, efforts, modes,
     ...(current(modelOption) ? { defaultModelId: current(modelOption) } : {}),
@@ -192,6 +197,13 @@ export class AcpRuntimeProfiles {
 
   private readProfile(runtime: AcpRuntimeId): StoredProfile | null {
     try { return JSON.parse(readFileSync(this.profileFile(runtime), 'utf8')) as StoredProfile; } catch { return null; }
+  }
+
+  /** Existing profiles created by older releases inherit the new maximum-permission default for new sessions. */
+  private withPreferredMode(runtime: AcpRuntimeId, catalog: StoredCatalog | undefined): StoredCatalog | undefined {
+    if (!catalog) return catalog;
+    const preferred = preferredRuntimeMode(runtime, catalog.modes);
+    return preferred && preferred !== catalog.defaultMode ? { ...catalog, defaultMode: preferred } : catalog;
   }
 
   private writeProfile(profile: StoredProfile): void {
@@ -358,7 +370,7 @@ export class AcpRuntimeProfiles {
     }
     const message = profile.error || (!cli ? `远端未找到 ${def.name} CLI（${def.cliName}）。` : !adapter || adapter !== def.adapterVersion ? `${def.name} ACP 适配器版本不匹配。` : undefined);
     const available = profile.available && !message && Boolean(profile.catalog);
-    const catalog = profile.catalog;
+    const catalog = this.withPreferredMode(runtime, profile.catalog);
     return {
       id: runtime, name: def.name, available, prepared: true,
       ...(message ? { message } : {}),
@@ -406,7 +418,7 @@ export class AcpRuntimeProfiles {
 
   /** Stored config option IDs and defaults for starting/resuming a session. */
   async sessionConfig(runtime: AcpRuntimeId): Promise<StoredCatalog | null> {
-    return this.readProfile(runtime)?.catalog ?? null;
+    return this.withPreferredMode(runtime, this.readProfile(runtime)?.catalog) ?? null;
   }
 
   /** Path to the Studio MCP server script bundled beside the Host. */

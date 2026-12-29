@@ -8,6 +8,7 @@
 - **真实远端隔离验收（devbox_sg，`/tmp/cs-remote-final`）**：最新 `0.28.0` 运行时部署到隔离 DSH 服务，`/runtimes` 与 `/runtime/prepare` 返回 Codex `0.180.0` / 适配器 `2.18.0`、Claude Code `2.1.358` / 适配器 `0.120.1`；Codex 默认 `workspace-write`、Claude Code 默认 `acceptEdits`；Claude 模型目录保留 `modelPicker` 自定义模型；Codex 与 Claude Code 分别完成「运行时选择 → Bot 设定 → Skill → 任务书保存 → 开始创作 → 完成」闭环（详见 `docs/REMOTE-ACCEPTANCE.md`）。
 - **版本**：插件 `0.28.0`；远端运行时 `0.28.0`；SQLite schema v6；26 个动作、7 个 Host 工具。
 - **边界**：ACP 2.0 仍为 Preview；仅支持远端执行运行时；真实 DSH 窗口截图待补（用户窗口正在使用，未重载 / 截图）；未升级或重启用户真实 `remote-primary`（0.27.4，PID 117841）与 `devbox2`（0.27.6，PID 343533）。
+- **官方包与安装（2026-12-29）**：v0.28.0 已通过 PR [#142](https://github.com/wujiaming88/dsh-creator-studio/pull/142) 合入 main（merge `c9fe526605a1bb778783aae5e37baea743473704`），annotated tag `v0.28.0`；`pnpm release:pack v0.28.0` 生成官方 tarball（SHA-256 `57da119c5b2f15071a8ae11a10563e219a7a53650acaa2968dbcecd3fc2489a4`），解包 plugin version `0.28.0`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.0`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `9c7a2cd6…` / `3faa5845…` / `593abfb5…` / `d8abb4fd…` 与 tag 一致；内置远端运行时 manifest `0.28.0`（hostHash `9c7a2cd6…`、archiveHash `593abfb5…`）。用户真实 `devbox2` 仍为 `0.27.6`（PID 343533），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841），未升级未重启。
 
 以下 v0.27.29 及更早记录保留当时事实与哈希，不作为 v0.28.0 的自动化结果。
 ## v0.27.29 上下文胶囊整行完整显示（2026-12-29）

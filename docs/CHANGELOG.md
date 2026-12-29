@@ -9,6 +9,8 @@
 - **版本**：插件版本提升到 `0.27.21`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，新交付区填充的真实窗口视觉验收待补；展开态状态类、CSS 契约与既有交付文件交互由 jsdom / 设计契约测试覆盖。
 
+v0.27.21 已通过 PR [#123](https://github.com/wujiaming88/dsh-creator-studio/pull/123) 合入 main（merge `49f11f4ed3610240fd55b56d21f3d9a2b8fff010`），annotated tag `v0.27.21`；官方 tarball SHA-256 `af54190c1548e96af99fc895cf45804d0e01626c1e0d495bdfc9db3a83ebfa63`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.21`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `d0279ae2…` / `7dd17d5a…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.20：远端技术信息改为图标悬浮卡片
 
 - **问题**：远端配置页的「技术信息」占用一整行折叠区，信息密度低；展开后还会把下方模型 / Bot 内容推远。

@@ -9,6 +9,7 @@
   - 既有远端创作、共享创作与外壳测试继续通过。
 - **行为边界**：未在真实 DSH 窗口重载 / 截图，新交付区填充的真实窗口视觉验收待补；展开态状态类、CSS 填充规则与既有交付文件交互由 jsdom / 设计契约测试覆盖。远端运行时保持 `0.27.4`。
 - **版本**：插件 `0.27.21`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **官方包与安装（2026-12-29）**：PR [#123](https://github.com/wujiaming88/dsh-creator-studio/pull/123) 合入 main 的合并提交 `49f11f4ed3610240fd55b56d21f3d9a2b8fff010`（CI `verify` 通过；本地 `pnpm verify` exit 0），annotated tag `v0.27.21`；`pnpm release:pack v0.27.21` 生成官方 tarball（SHA-256 `af54190c1548e96af99fc895cf45804d0e01626c1e0d495bdfc9db3a83ebfa63`），解包 plugin version `0.27.21`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.27.21` 无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `d0279ae2…` / `7dd17d5a…` 与 tag 一致。只读检查用户真实 `remote-primary` 仍为运行时 `0.27.4`、PID 117841 未变、archiveHash `7a162a90…`（未升级 / 未重启）。
 
 以下 v0.27.20 及更早记录保留当时事实与哈希，不作为 v0.27.21 的自动化结果。
 

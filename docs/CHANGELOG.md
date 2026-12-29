@@ -8,6 +8,8 @@
 - **后台准备**：`RemoteControlStore.startPrepareRuntime()` 在共享 store 中后台执行 `/runtime/prepare`，确认弹窗立即关闭；执行运行时 tab 以非模态提示显示「正在准备…」，可切换到其他页面，返回后继续显示状态；完成后自动刷新运行时目录并显示结果，失败显示明确错误并可直接重试。同一主机的并发准备请求会复用同一后台任务；切换主机或销毁 store 会清理本地状态。
 - **测试**：新增确认弹窗立即关闭、跨重挂载保留准备状态、后台失败与重试、store 去重 / 失败 / 不支持 API 的测试；其余自动化与覆盖门槛保持不变。
 - **版本**：插件 `0.28.1`；远端运行时保持 `0.28.0`；数据模型、26 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+
+v0.28.1 已通过 PR [#144](https://github.com/wujiaming88/dsh-creator-studio/pull/144) 合入 main（merge `8a2f73d642aa7fa0206ddd260094d435f80675e8`），annotated tag `v0.28.1`；`pnpm release:pack v0.28.1` 生成官方 tarball（SHA-256 `797b47a9b1146459e7108151d7b8b1b60f9db35db8c132a7f4082e9c7f751a73`），解包 plugin version `0.28.1`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.1`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `9c7a2cd6…` / `1e3875cf…` / `77462cfc…` / `d8abb4fd…` 与 tag 一致；内置远端运行时 manifest 仍为 `0.28.0`（hostHash `9c7a2cd6…`、archiveHash `77462cfc…`）。用户真实 `devbox2` 仍为 `0.27.6`（PID 343533），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841），未升级未重启。
 ## v0.28.0：远端 ACP 2.0 执行运行时（Codex / Claude Code）
 
 - **会话级运行时**：新对话可在远端创作页上下文条选择 DSH / Codex / Claude Code，开始后锁定；新增 `conversation.runtime.set` 动作（共 26 个动作），`Conversation.runtime` / `runtimeConfig` 持久化模型、推理强度与权限模式。

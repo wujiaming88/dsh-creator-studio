@@ -1,5 +1,6 @@
 import { RemoteApiError } from './api';
 import type { RemoteApi } from './api';
+import { REMOTE_PREPARE_SERVER_STEPS } from '../../shared/remote';
 import type {
   RemoteDeploymentResult,
   RemoteHostConfig,
@@ -9,6 +10,8 @@ import type {
   RemoteView,
   LocalModelSource,
   RemoteModelConfigView,
+  RemotePrepareProgress,
+  RemotePrepareStepKey,
 } from '../../shared/remote';
 
 /** Safe default before the first status read: it never implies a connected host. */
@@ -20,6 +23,35 @@ export const AUTO_CONNECT_MAX_ATTEMPTS = 3;
 export const AUTO_CONNECT_RETRY_DELAYS_MS: readonly number[] = [1500, 4000];
 /** Low-frequency health / recovery probe while the page is open and visible. */
 export const AUTO_RECOVERY_INTERVAL_MS = 30000;
+
+export type PrepareConnectStepStatus = 'pending' | 'active' | 'done' | 'skipped' | 'error';
+export interface PrepareConnectStep { key: string; label: string; status: PrepareConnectStepStatus; detail: string; }
+export interface PrepareConnectState {
+  status: 'idle' | 'running' | 'done' | 'error';
+  hostId: string;
+  steps: PrepareConnectStep[];
+  currentKey: string | null;
+  error: string;
+  startedAt: number | null;
+  finishedAt: number | null;
+}
+const PREPARE_STEP_DEFS = [
+  { key: 'verify', label: '检查运行包与远端环境', detail: '校验雕龙阁运行包，并探测远端专用目录与现有环境' },
+  { key: 'node', label: '准备 Node 运行时', detail: '下载 Node 24.22.3 并校验 SHA-256（首次需要一些时间）' },
+  { key: 'upload', label: '上传雕龙阁运行时', detail: '上传运行包到远端专用目录并校验 SHA-256' },
+  { key: 'install', label: '安装 DSH 与雕龙阁插件', detail: '下载并安装 DSH 0.4.0-rc.1 与雕龙阁插件，校验版本与完整性' },
+  { key: 'start', label: '启动远端服务', detail: '激活专用 profile，启动 supervisor 并等待服务健康' },
+  { key: 'connect', label: '连接并预检', detail: '建立 SSH 隧道，读取远端能力与快照' },
+] as const;
+function prepareConnectSteps(): PrepareConnectStep[] {
+  return PREPARE_STEP_DEFS.map(step => ({ ...step, status: 'pending' }));
+}
+function idlePrepareConnectState(): PrepareConnectState {
+  return { status: 'idle', hostId: '', steps: prepareConnectSteps(), currentKey: null, error: '', startedAt: null, finishedAt: null };
+}
+function prepareErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
 
 /** Errors that need a user or configuration change; retrying cannot fix them. */
 const NON_RETRYABLE_CONNECT_CODES = new Set([
@@ -101,6 +133,9 @@ export class RemoteControlStore {
   private initializing: Promise<void> | null = null;
   private sshLoading: Promise<RemoteSshConfigView> | null = null;
   private sshGeneration = 0;
+  private prepareConnectState: PrepareConnectState = idlePrepareConnectState();
+  private prepareConnectRun: Promise<RemoteView | null> | null = null;
+  private prepareJob = 0;
   private connectRun: Promise<RemoteView> | null = null;
   private connectGeneration = 0;
   private autoRecoveryActive = false;
@@ -123,6 +158,7 @@ export class RemoteControlStore {
   get view(): RemoteView { return this.currentView; }
   get hosts(): RemoteHostsView | null { return this.currentHosts; }
   get sshConfig(): RemoteSshConfigView | null { return this.currentSshConfig; }
+  get prepareConnect(): PrepareConnectState { return this.prepareConnectState; }
 
   private emit(): void {
     this.revision++;
@@ -189,6 +225,9 @@ export class RemoteControlStore {
 
   private async commitView(view: RemoteView): Promise<RemoteView> {
     this.currentView = view;
+    if (this.prepareConnectState.status !== 'running' && this.prepareConnectState.hostId && this.prepareConnectState.hostId !== (view.host?.id ?? '')) {
+      this.prepareConnectState = idlePrepareConnectState();
+    }
     this.emit();
     const hosts = await this.api.hosts();
     this.currentHosts = hosts;
@@ -504,6 +543,148 @@ export class RemoteControlStore {
 
   prepare(): Promise<unknown> { return this.runLifecycle(() => this.api.prepare()); }
   start(): Promise<unknown> { return this.runLifecycle(() => this.api.start()); }
+
+  /**
+   * Run prepare → start → connect as one background job held by the shared store.
+   * The config page can unmount / switch pages while the job and its progress stay alive.
+   */
+  startPrepareConnect(): Promise<RemoteView | null> {
+    if (this.disposed) return Promise.resolve(null);
+    if (this.prepareConnectRun) return this.prepareConnectRun;
+    const hostId = this.currentView.host?.id ?? '';
+    if (!hostId) return Promise.resolve(null);
+    const job = ++this.prepareJob;
+    this.prepareConnectState = {
+      status: 'running',
+      hostId,
+      steps: prepareConnectSteps(),
+      currentKey: 'verify',
+      error: '',
+      startedAt: Date.now(),
+      finishedAt: null,
+    };
+    this.emit();
+    let run: Promise<RemoteView | null>;
+    run = this.runPrepareConnect(job).finally(() => {
+      if (this.prepareConnectRun === run) this.prepareConnectRun = null;
+    });
+    this.prepareConnectRun = run;
+    return run;
+  }
+
+  dismissPrepareConnect(): void {
+    if (this.prepareConnectState.status === 'running') return;
+    this.prepareConnectState = idlePrepareConnectState();
+    this.emit();
+  }
+
+  private updatePrepareStep(key: string, status: PrepareConnectStepStatus, detail?: string): void {
+    if (this.disposed) return;
+    this.prepareConnectState = {
+      ...this.prepareConnectState,
+      steps: this.prepareConnectState.steps.map(step => step.key === key ? { ...step, status, ...(detail ? { detail } : {}) } : step),
+      currentKey: status === 'active' ? key : this.prepareConnectState.currentKey,
+    };
+    this.emit();
+  }
+
+  private applyPrepareProgress(progress: RemotePrepareProgress, job: number): void {
+    if (job !== this.prepareJob || this.disposed) return;
+    const steps = this.prepareConnectState.steps.map(step => {
+      if (!REMOTE_PREPARE_SERVER_STEPS.includes(step.key as RemotePrepareStepKey)) return step;
+      const serverStep = progress.steps?.[step.key as RemotePrepareStepKey];
+      return serverStep ? { ...step, status: serverStep.status, detail: serverStep.detail ?? step.detail } : step;
+    });
+    const failed = steps.find(step => step.status === 'error');
+    const active = steps.find(step => step.status === 'active');
+    this.prepareConnectState = {
+      ...this.prepareConnectState,
+      steps,
+      currentKey: failed?.key ?? active?.key ?? this.prepareConnectState.currentKey,
+      ...(progress.error ? { error: progress.error } : {}),
+    };
+    this.emit();
+  }
+
+  private async pollPrepareProgress(job: number, final = false): Promise<void> {
+    if (typeof this.api.prepareProgress !== 'function') return;
+    try {
+      const progress = await this.api.prepareProgress();
+      if (job !== this.prepareJob || this.disposed) return;
+      const meaningful = progress.running || Boolean(progress.error) || Boolean(progress.finishedAt)
+        || REMOTE_PREPARE_SERVER_STEPS.some(key => progress.steps?.[key]?.status && progress.steps[key].status !== 'pending');
+      if (!meaningful) return;
+      if (!final && !progress.running) return;
+      this.applyPrepareProgress(progress, job);
+    } catch {
+      // Progress polling is best-effort; the prepare request remains authoritative.
+    }
+  }
+
+  private async runPrepareConnect(job: number): Promise<RemoteView | null> {
+    let timer: ReturnType<typeof setInterval> | null = null;
+    try {
+      const preparePromise = this.prepare();
+      timer = setInterval(() => { void this.pollPrepareProgress(job); }, 500);
+      void this.pollPrepareProgress(job);
+      await preparePromise;
+      if (timer) { clearInterval(timer); timer = null; }
+      if (job !== this.prepareJob || this.disposed) return null;
+      await this.pollPrepareProgress(job, true);
+      if (job !== this.prepareJob || this.disposed) return null;
+      const serverSteps = this.prepareConnectState.steps.filter(step => REMOTE_PREPARE_SERVER_STEPS.includes(step.key as RemotePrepareStepKey));
+      if (!serverSteps.some(step => step.status === 'error')) {
+        for (const key of REMOTE_PREPARE_SERVER_STEPS) {
+          const step = this.prepareConnectState.steps.find(item => item.key === key);
+          if (step && (step.status === 'pending' || step.status === 'active')) {
+            this.prepareConnectState = {
+              ...this.prepareConnectState,
+              steps: this.prepareConnectState.steps.map(item => item.key === key ? { ...item, status: 'done' as const, detail: item.detail || '已完成' } : item),
+            };
+          }
+        }
+        this.emit();
+      }
+      this.updatePrepareStep('start', 'active', '激活专用 profile，启动 supervisor 并等待服务健康');
+      await this.start();
+      if (job !== this.prepareJob || this.disposed) return null;
+      this.updatePrepareStep('start', 'done', '专用服务已启动');
+      this.updatePrepareStep('connect', 'active', '建立 SSH 隧道，读取远端能力与快照');
+      const view = await this.connect();
+      if (job !== this.prepareJob || this.disposed) return null;
+      this.updatePrepareStep('connect', 'done', '已连接并完成预检');
+      this.prepareConnectState = { ...this.prepareConnectState, status: 'done', currentKey: null, error: '', finishedAt: Date.now() };
+      this.emit();
+      return view;
+    } catch (error) {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (job !== this.prepareJob || this.disposed) return null;
+      await this.pollPrepareProgress(job, true);
+      if (job !== this.prepareJob || this.disposed) return null;
+      this.failPrepareConnect(error, job);
+      return null;
+    } finally {
+      if (timer) clearInterval(timer);
+    }
+  }
+
+  private failPrepareConnect(error: unknown, job: number): void {
+    if (job !== this.prepareJob || this.disposed) return;
+    const message = prepareErrorMessage(error, '请稍后重试。');
+    const failed = this.prepareConnectState.steps.find(step => step.status === 'error')
+      ?? this.prepareConnectState.steps.find(step => step.status === 'active')
+      ?? this.prepareConnectState.steps.find(step => step.key === this.prepareConnectState.currentKey);
+    const steps = this.prepareConnectState.steps.map(step => step === failed ? { ...step, status: 'error' as const, detail: message } : step);
+    this.prepareConnectState = {
+      ...this.prepareConnectState,
+      status: 'error',
+      currentKey: failed?.key ?? null,
+      error: `${failed?.label ?? '环境准备'}失败：${message}`,
+      finishedAt: Date.now(),
+      steps,
+    };
+    this.emit();
+  }
   upgrade(): Promise<unknown> { return this.runLifecycle(() => this.api.upgrade()); }
 
   deploy(roleId: string): Promise<RemoteDeploymentResult> {
@@ -527,6 +708,7 @@ export class RemoteControlStore {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.prepareJob += 1;
     this.suspendAutoRecovery();
     this.listeners.clear();
   }

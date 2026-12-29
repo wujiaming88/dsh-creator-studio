@@ -3,12 +3,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join, basename } from 'node:path';
-import { REMOTE_LOCAL_API, REMOTE_RUNTIME_VERSION, remoteCommandSchema, remoteHostSchema, remoteFailure } from '../../shared/remote';
-import type { RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteView, RemoteRuntimeSnapshot, RemoteCommand, RemoteReceipt, RemoteInteraction, RemoteEventFrame, RemoteCapabilities, LocalModelSource, RemoteModelConfigView } from '../../shared/remote';
+import { REMOTE_LOCAL_API, REMOTE_PREPARE_SERVER_STEPS, REMOTE_RUNTIME_VERSION, remoteCommandSchema, remoteHostSchema, remoteFailure } from '../../shared/remote';
+import type { RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteView, RemoteRuntimeSnapshot, RemoteCommand, RemoteReceipt, RemoteInteraction, RemoteEventFrame, RemoteCapabilities, LocalModelSource, RemoteModelConfigView, RemotePrepareProgress, RemotePrepareStepKey } from '../../shared/remote';
 import type { StudioData } from '../../shared/types';
 import { RemoteDshClient, RemoteClientError, validateRemoteUrl, type RemoteDshClientOptions } from './client';
 import { RemoteConfigStore } from './config-store';
-import { RemoteServiceManager } from './service-manager';
+import { RemoteServiceManager, type RemotePrepareProgressEvent } from './service-manager';
 import type { LoopbackTunnel } from './ssh';
 import { discoverSshHosts } from './ssh-config';
 const RECONNECT_DELAYS=[500,1000,2000,4000,8000,10000] as const;
@@ -28,6 +28,8 @@ function canonical(value:unknown):unknown {
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
 const fail=(code:string):never=>{throw new RemoteClientError(code);};
 const id=(value:unknown):string=>typeof value==='string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(value)?value:fail('VALIDATION_ERROR');
+function idlePrepareProgress():RemotePrepareProgress{return {running:false,steps:{verify:{status:'pending'},node:{status:'pending'},upload:{status:'pending'},install:{status:'pending'}}};}
+function prepareErrorMessage(error:unknown):string{return error instanceof Error && error.message ? error.message : '准备环境失败，请重试。';}
 const modelId=(value:unknown):string=>typeof value==='string' && /^[A-Za-z0-9_.:@/-]{1,160}$/.test(value)?value:fail('VALIDATION_ERROR');
 interface NativeQuestion {id:string;question:string;options?:Array<{label:string}>;multiSelect?:boolean;intent?:{kind?:string};}
 function nativeQuestions(interaction:RemoteInteraction):NativeQuestion[]|null {
@@ -71,7 +73,7 @@ export class LocalRemoteController {
   private readonly store:RemoteConfigStore; private client?:Client; private manager?:Manager; private managerArchiveHash?:string; private tunnel?:LoopbackTunnel;
   private view:RemoteView={host:null,phase:'unconfigured'}; private generation=0; private closed=false; private switching=false; private initializing?:Promise<void>;
   private operations:Record<string,OperationMeta>={}; private identities:Record<string,{deploymentId:string;hostHash?:string}>={}; private deploymentRefs:Record<string,{hostId:string;roleId:string;hash:string}>={}; private writes:Promise<unknown>=Promise.resolve(); private transitions:Promise<unknown>=Promise.resolve();
-  private interactions=new Map<string,RemoteInteraction>(); private decisions=new Map<string,Decision>(); private observers=new Set<AbortController>();
+  private interactions=new Map<string,RemoteInteraction>(); private decisions=new Map<string,Decision>(); private observers=new Set<AbortController>(); private prepareState:RemotePrepareProgress=idlePrepareProgress();
   private autoReconnect=false; private reconnectAttempts=0; private reconnectTimer?:ReturnType<typeof setTimeout>; private reconnectScheduled=false; private muxReconnect?:{url:string;token:string;deploymentId:string;hostHash:string;hostId:string};
   private clientEpoch=0; private reconnectWaiters=new Set<{epoch:number;resolve:()=>void;reject:(error:Error)=>void}>(); private reconnectInProgress=false;
   constructor(private readonly options:LocalRemoteControllerOptions){this.store=new RemoteConfigStore(options.stateDir);}
@@ -260,22 +262,37 @@ export class LocalRemoteController {
       const host=this.view.host;if(!host)fail('INVALID_CONFIG');
       const epoch=this.generation,manager=await this.getManager(host!);
       if(kind==='prepare'){
-        const prepared=await manager.prepare(true);
-        if(prepared?.fresh===true && (this.identities[host!.id] || host!.deploymentId)){
-          if(this.unsettled()) this.view.message='远端环境已重建，但仍有未结算的原操作；已保留旧主机身份锁，请先核对原操作。';
-          else {
-            const identity=this.identities[host!.id];
-            delete this.identities[host!.id];
-            try {
-              await this.persist();
-              await this.store.clearDeploymentIdentity(host!.id);
-              this.check(epoch);
-            } catch(e) {
-              if(identity) this.identities[host!.id]=identity;
-              await this.persist().catch(()=>{});
-              throw e;
+        this.prepareState={running:true,startedAt:Date.now(),steps:{verify:{status:'pending'},node:{status:'pending'},upload:{status:'pending'},install:{status:'pending'}}};
+        try {
+          const prepared=await manager.prepare(true,(event:RemotePrepareProgressEvent)=>{
+            this.prepareState={...this.prepareState,steps:{...this.prepareState.steps,[event.step]:{status:event.status,...(event.detail?{detail:event.detail}:{})}}};
+          });
+          if(prepared?.fresh===true && (this.identities[host!.id] || host!.deploymentId)){
+            if(this.unsettled()) this.view.message='远端环境已重建，但仍有未结算的原操作；已保留旧主机身份锁，请先核对原操作。';
+            else {
+              const identity=this.identities[host!.id];
+              delete this.identities[host!.id];
+              try {
+                await this.persist();
+                await this.store.clearDeploymentIdentity(host!.id);
+                this.check(epoch);
+              } catch(e) {
+                if(identity) this.identities[host!.id]=identity;
+                await this.persist().catch(()=>{});
+                throw e;
+              }
             }
           }
+          const steps={...this.prepareState.steps};
+          for(const key of REMOTE_PREPARE_SERVER_STEPS)if(steps[key].status==='pending'||steps[key].status==='active')steps[key]={status:'done',detail:steps[key].detail??'已完成'};
+          this.prepareState={...this.prepareState,running:false,finishedAt:Date.now(),steps};
+        } catch(error){
+          const steps={...this.prepareState.steps};
+          const active=REMOTE_PREPARE_SERVER_STEPS.find(key=>steps[key].status==='active');
+          const message=prepareErrorMessage(error);
+          if(active)steps[active]={status:'error',detail:message};
+          this.prepareState={...this.prepareState,running:false,finishedAt:Date.now(),error:message,steps};
+          throw error;
         }
       }
       else if(kind==='start'){
@@ -317,6 +334,7 @@ export class LocalRemoteController {
     });
   }
   prepare(confirmed:boolean){return this.lifecycle('prepare',confirmed);} start(confirmed:boolean){return this.lifecycle('start',confirmed);} upgrade(confirmed:boolean){return this.lifecycle('upgrade',confirmed);}
+  prepareProgress():RemotePrepareProgress{this.assert();return structuredClone(this.prepareState);}
   async deploySources(){await this.init();try{return (await this.options.loadLocalData()).roles.map(({id,name,revision})=>({id,name,revision}));}catch{throw new RemoteClientError('LOCAL_SOURCE_UNAVAILABLE');}}
   sources(){return this.deploySources();}
   async deploy(roleId:string){await this.init();const client=this.require(true),epoch=this.generation;let data:StudioData;try{data=await this.options.loadLocalData();}catch{throw new RemoteClientError('LOCAL_SOURCE_UNAVAILABLE');}const role=data.roles.find(r=>r.id===id(roleId));if(!role)fail('NOT_FOUND');const skills=role!.skillIds.map(skillId=>{const skill=data.skills.find(s=>s.id===skillId);const stable=skill?.versions.find(v=>v.version===skill.stableVersion);if(!skill||!stable)fail('INVALID_STATE');return {...structuredClone(skill!),draftFiles:structuredClone(stable!.files),versions:[structuredClone(stable!)],stableHistory:[skill!.stableVersion]};});const config=await this.store.load();this.check(epoch);const result=await client.deploy({sourceId:config.stableLocalSourceId,role:structuredClone(role!),skills});this.check(epoch);if(result.snapshot)this.accept(result.snapshot,epoch);if(result.viewUnavailable)this.view.message='部署已提交，快照暂不可用；请重新读取，不要重复部署。';this.deploymentRefs[result.deployment.roleId]={hostId:this.view.host!.id,roleId:result.deployment.roleId,hash:result.deployment.hash};await this.persist().catch(()=>{this.view.message='部署已提交，本地回执存储暂不可用；请重新读取，不要重复部署。';});return result;}
@@ -487,7 +505,7 @@ async function sse(req:IncomingMessage,res:ServerResponse,source:(signal:AbortSi
 export function createRemoteControlRoute(controller:LocalRemoteController,connection:RemoteControlConnection){return {kind:'prefix' as const,path:REMOTE_LOCAL_API,auth:'required' as const,handler:async(req:IncomingMessage,res:ServerResponse)=>{
   try{const admission=await connection.admit(req);if(!('peer' in admission)||admission.peer.principal.kind!=='owner'){json(res,403,{error:{code:'OWNER_REQUIRED',message:'只有已授权的用户才能访问远端创作。'}});return;}
   const url=new URL(req.url??'/','http://localhost');const path=url.pathname.startsWith(REMOTE_LOCAL_API)?url.pathname.slice(REMOTE_LOCAL_API.length):url.pathname;
-  const methods:Record<string,string>={'/status':'GET','/host':'POST','/hosts':'GET','/ssh-config':'GET','/host/activate':'POST','/host/remove':'POST','/connect':'POST','/disconnect':'POST','/prepare':'POST','/start':'POST','/upgrade':'POST','/deploy/sources':'GET','/deploy':'POST','/snapshot':'GET','/action':'POST','/operation':'GET','/session/state':'GET','/session/read':'GET','/session/queue':'POST','/session/follow':'GET','/events':'GET','/answer':'POST','/artifact':'GET','/model-sources':'GET','/model-config':'GET','/model-sync':'POST','/model-default':'POST'};
+  const methods:Record<string,string>={'/status':'GET','/host':'POST','/hosts':'GET','/ssh-config':'GET','/host/activate':'POST','/host/remove':'POST','/connect':'POST','/disconnect':'POST','/prepare':'POST','/prepare/progress':'GET','/start':'POST','/upgrade':'POST','/deploy/sources':'GET','/deploy':'POST','/snapshot':'GET','/action':'POST','/operation':'GET','/session/state':'GET','/session/read':'GET','/session/queue':'POST','/session/follow':'GET','/events':'GET','/answer':'POST','/artifact':'GET','/model-sources':'GET','/model-config':'GET','/model-sync':'POST','/model-default':'POST'};
   if(!methods[path]){json(res,404,{error:{code:'NOT_FOUND',message:'找不到远端接口。'}});return;}if(req.method!==methods[path]){res.setHeader('Allow',methods[path]);json(res,405,{error:{code:'METHOD_NOT_ALLOWED',message:'接口不支持当前请求方法。'}});return;}
   const b=req.method==='POST'?await body(req):{};const q=url.searchParams;let result:unknown;switch(path){
   case '/status':result=await controller.status();break;
@@ -499,6 +517,7 @@ export function createRemoteControlRoute(controller:LocalRemoteController,connec
   case '/connect':result=await controller.connect();break;
   case '/disconnect':result=await controller.disconnect();break;
   case '/prepare':result=await controller.prepare(b.confirmed===true);break;
+  case '/prepare/progress':result=controller.prepareProgress();break;
   case '/start':result=await controller.start(b.confirmed===true);break;
   case '/upgrade':result=await controller.upgrade(b.confirmed===true);break;
   case '/deploy/sources':result=await controller.deploySources();break;

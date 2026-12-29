@@ -2,6 +2,15 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.15：环境准备改为后台任务并展示步骤进度
+
+- **问题**：点击「准备环境并连接」后，确认弹窗在 `prepare → start → connect` 全程保持打开且只显示「处理中…」，用户既无法切换到其他页面，也看不到正在准备哪些环境、进行到哪一步。
+- **确认后立即关闭**：确认后关闭弹窗，`RemoteControlStore.startPrepareConnect()` 在共享 store 中后台执行 `prepare → start → connect`；切换侧栏页面 / 配置页卸载后任务与结果仍保留，返回远端页可查看，完成或失败时由 shell toast 提示。
+- **6 步进度**：远端配置页以非模态 `.cs-remotePreparePanel` 展示「检查运行包与远端环境 → 准备 Node 运行时 → 上传雕龙阁运行时 → 安装 DSH 与雕龙阁插件 → 启动远端服务 → 连接并预检」；每步显示待处理 / 进行中 / 已完成 / 已跳过 / 失败及详情，顶部显示进度条与完成项计数。Host 新增 `GET /prepare/progress`，`RemoteServiceManager.prepare()` 发出 verify / node / upload / install 阶段事件；已有可复用环境标记为已跳过，失败时定位到具体步骤并保留错误信息，支持重试与关闭面板。
+- **导航与并发约束**：准备中禁用冲突的主机操作与工作位置切换，但允许切换侧栏页面；准备期间从远端创作页手动连接会提示等待后台完成，不再排队阻塞；准备完成后自动连接并进入已就绪状态。
+- **版本**：插件版本提升到 `0.27.15`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：未在真实 DSH 窗口重载 / 截图，新进度面板的真实窗口视觉验收待补；未对真实远端执行「准备环境并连接」（会修改远端专用目录 / 启动服务），进度与错误路径由服务管理器、控制器、store、jsdom 与外壳测试覆盖。
+
 ## v0.27.14：修复立即追加后消息暂时消失
 
 - **问题**：点击「立即追加」后，DSH 会把消息从 `next-turn` 队列移入 `next-step` inbox（`sessionState.queue` 中 `placement:'steering'`），等待当前 step 领取；旧投影只把 `queued` 条目放进队列 Dock，而聊天流只渲染 durable `user/message` 事件，因此从点击到当前 step 领取之间，消息既不在 Dock 也不在聊天流，看起来消失了。

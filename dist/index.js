@@ -19739,6 +19739,7 @@ var REMOTE_PROTOCOL_VERSION = 1;
 var REMOTE_RUNTIME_VERSION = "0.27.4";
 var REMOTE_LOCAL_API = "/creator-studio/api/remote";
 var REMOTE_RUNTIME_API = "/creator-studio/runtime";
+var REMOTE_PREPARE_SERVER_STEPS = ["verify", "node", "upload", "install"];
 var safeId = external_exports.string().min(1).max(160).regex(/^[A-Za-z0-9_.:-]+$/);
 var remoteHostSchema = external_exports.object({
   id: safeId,
@@ -31388,11 +31389,12 @@ var RemoteServiceManager = class {
 ' ${shellQuote(JSON.stringify(missing))}; fi`;
     return JSON.parse(await this.exec(command));
   }
-  async prepare(confirmed) {
+  async prepare(confirmed, onProgress) {
     this.confirm(confirmed);
-    return this.serial(() => this.prepareInternal());
+    return this.serial(() => this.prepareInternal(onProgress));
   }
-  async prepareInternal() {
+  async prepareInternal(onProgress) {
+    onProgress?.({ step: "verify", status: "active", detail: "\u6821\u9A8C\u8FD0\u884C\u5305\u5E76\u63A2\u6D4B\u8FDC\u7AEF\u73AF\u5883" });
     const root = await this.root(), size = (await stat3(this.options.runtimeArchive)).size;
     if (size < 1 || size > 128 * 1024 * 1024) throw new RemoteServiceError("ARCHIVE_SIZE", "\u8FD0\u884C\u5305\u5927\u5C0F\u65E0\u6548");
     const digest3 = createHash6("sha256");
@@ -31402,8 +31404,16 @@ var RemoteServiceManager = class {
     const fresh = !observed.nodeVersion;
     if (observed.nodeVersion) {
       const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash6("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.27.4'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
-      if (checked && checked !== "null") return { ...JSON.parse(checked), fresh };
+      if (checked && checked !== "null") {
+        onProgress?.({ step: "verify", status: "done", detail: "\u8FD0\u884C\u5305\u4E0E\u8FDC\u7AEF\u73AF\u5883\u6821\u9A8C\u901A\u8FC7" });
+        onProgress?.({ step: "node", status: "skipped", detail: "\u5DF2\u6709 Node 24.22.3\uFF0C\u53EF\u590D\u7528" });
+        onProgress?.({ step: "upload", status: "skipped", detail: "\u5DF2\u6709\u96D5\u9F99\u9601\u8FD0\u884C\u65F6\u5305\uFF0C\u65E0\u9700\u91CD\u65B0\u4E0A\u4F20" });
+        onProgress?.({ step: "install", status: "skipped", detail: "\u5DF2\u6709 DSH \u4E0E\u96D5\u9F99\u9601\u63D2\u4EF6\uFF0C\u65E0\u9700\u91CD\u65B0\u5B89\u88C5" });
+        return { ...JSON.parse(checked), fresh };
+      }
     }
+    onProgress?.({ step: "verify", status: "done", detail: "\u8FD0\u884C\u5305\u4E0E\u8FDC\u7AEF\u73AF\u5883\u6821\u9A8C\u901A\u8FC7" });
+    onProgress?.(observed.nodeVersion ? { step: "node", status: "active", detail: "\u6821\u9A8C\u73B0\u6709 Node 24.22.3" } : { step: "node", status: "active", detail: "\u4E0B\u8F7D Node 24.22.3 \u5E76\u6821\u9A8C SHA-256" });
     const nodeDir = root + "/node-v24.22.3", stage = root + "/versions/" + this.stage;
     const boot = [
       "set -eu",
@@ -31432,7 +31442,11 @@ var RemoteServiceManager = class {
       `mkdir -p -- ${shellQuote(stage)}`
     ].join("\n");
     await this.exec(boot, void 0, 3e5);
+    onProgress?.(observed.nodeVersion ? { step: "node", status: "skipped", detail: "\u5DF2\u6709 Node 24.22.3\uFF0C\u53EF\u590D\u7528" } : { step: "node", status: "done", detail: "Node 24.22.3 \u5DF2\u5C31\u7EEA" });
+    onProgress?.({ step: "upload", status: "active", detail: "\u4E0A\u4F20\u96D5\u9F99\u9601\u8FD0\u884C\u65F6\u5305\u5E76\u6821\u9A8C SHA-256" });
     await this.exec(`umask 077; cat > ${shellQuote(stage + "/runtime.tgz.part")}`, createReadStream4(this.options.runtimeArchive), 18e4);
+    onProgress?.({ step: "upload", status: "done", detail: "\u8FD0\u884C\u65F6\u5305\u5DF2\u4E0A\u4F20\u5E76\u6821\u9A8C" });
+    onProgress?.({ step: "install", status: "active", detail: "\u4E0B\u8F7D\u5E76\u5B89\u88C5 DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u63D2\u4EF6" });
     const install = [
       "mkdir(stage);safe(home);mkdir(path.join(stage,'home'));const archive=path.join(stage,'runtime.tgz'),part=archive+'.part';if(crypto.createHash('sha256').update(fs.readFileSync(part)).digest('hex')!==hash)throw Error('ARCHIVE_HASH');fs.renameSync(part,archive);",
       "async function official(name,version){const res=await fetch('https://registry.npmjs.org/'+encodeURIComponent(name)+'/'+version,{signal:AbortSignal.timeout(30000),redirect:'error'});if(!res.ok)throw Error('REGISTRY_FAILED');const m=await res.json();if(m.name!==name||m.version!==version||!/^sha512-[A-Za-z0-9+/=]+$/.test(m.dist?.integrity??''))throw Error('REGISTRY_INTEGRITY');const url=new URL(m.dist.tarball);if(url.origin!=='https://registry.npmjs.org')throw Error('REGISTRY_ORIGIN');const tar=await fetch(url,{signal:AbortSignal.timeout(180000),redirect:'error'});if(!tar.ok)throw Error('DOWNLOAD_FAILED');const chunks=[];let count=0;for await(const b of tar.body){count+=b.length;if(count>128*1024*1024)throw Error('DOWNLOAD_LIMIT');chunks.push(Buffer.from(b));}const bytes=Buffer.concat(chunks);if('sha512-'+crypto.createHash('sha512').update(bytes).digest('base64')!==m.dist.integrity)throw Error('PACKAGE_HASH');const file=path.join(stage,name.replace(/[^a-z0-9]/gi,'_')+'.tgz');fs.writeFileSync(file,bytes,{mode:0o600});return {file,integrity:m.dist.integrity};}",
@@ -31441,7 +31455,9 @@ var RemoteServiceManager = class {
       `fs.writeFileSync(path.join(stage,'supervisor.cjs'),${JSON.stringify(supervisor)},{mode:0o600});`,
       "json(path.join(stage,'prepared.json'),{root,nodeVersion:process.version.slice(1),dshVersion:dsh.version,runtimeVersion:runtime.version,runtimeHash:hash,supervisorHash:crypto.createHash('sha256').update(fs.readFileSync(path.join(stage,'supervisor.cjs'))).digest('hex'),changed:true,sqliteAvailable:true,sqliteVersion,dshIntegrity:d.integrity,pnpmIntegrity:p.integrity});console.log(JSON.stringify(read(path.join(stage,'prepared.json'))));})().catch(()=>{console.error('PREPARE_FAILED');process.exitCode=1;});"
     ].join("\n");
-    return { ...JSON.parse(await this.program(install, 9e5)), fresh };
+    const installed = JSON.parse(await this.program(install, 9e5));
+    onProgress?.({ step: "install", status: "done", detail: "DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6 0.27.4 \u5DF2\u5B89\u88C5" });
+    return { ...installed, fresh };
   }
   async serviceInfo() {
     if (!(await this.probe()).nodeVersion) return null;
@@ -31762,6 +31778,12 @@ var fail3 = (code) => {
   throw new RemoteClientError(code);
 };
 var id = (value) => typeof value === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(value) ? value : fail3("VALIDATION_ERROR");
+function idlePrepareProgress() {
+  return { running: false, steps: { verify: { status: "pending" }, node: { status: "pending" }, upload: { status: "pending" }, install: { status: "pending" } } };
+}
+function prepareErrorMessage(error63) {
+  return error63 instanceof Error && error63.message ? error63.message : "\u51C6\u5907\u73AF\u5883\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002";
+}
 var modelId = (value) => typeof value === "string" && /^[A-Za-z0-9_.:@/-]{1,160}$/.test(value) ? value : fail3("VALIDATION_ERROR");
 function nativeQuestions(interaction) {
   if (interaction.event !== "user-questions/request") return null;
@@ -31824,6 +31846,7 @@ var LocalRemoteController = class {
   interactions = /* @__PURE__ */ new Map();
   decisions = /* @__PURE__ */ new Map();
   observers = /* @__PURE__ */ new Set();
+  prepareState = idlePrepareProgress();
   autoReconnect = false;
   reconnectAttempts = 0;
   reconnectTimer;
@@ -32313,23 +32336,38 @@ var LocalRemoteController = class {
       if (!host) fail3("INVALID_CONFIG");
       const epoch = this.generation, manager = await this.getManager(host);
       if (kind === "prepare") {
-        const prepared = await manager.prepare(true);
-        if (prepared?.fresh === true && (this.identities[host.id] || host.deploymentId)) {
-          if (this.unsettled()) this.view.message = "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u91CD\u5EFA\uFF0C\u4F46\u4ECD\u6709\u672A\u7ED3\u7B97\u7684\u539F\u64CD\u4F5C\uFF1B\u5DF2\u4FDD\u7559\u65E7\u4E3B\u673A\u8EAB\u4EFD\u9501\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u64CD\u4F5C\u3002";
-          else {
-            const identity = this.identities[host.id];
-            delete this.identities[host.id];
-            try {
-              await this.persist();
-              await this.store.clearDeploymentIdentity(host.id);
-              this.check(epoch);
-            } catch (e) {
-              if (identity) this.identities[host.id] = identity;
-              await this.persist().catch(() => {
-              });
-              throw e;
+        this.prepareState = { running: true, startedAt: Date.now(), steps: { verify: { status: "pending" }, node: { status: "pending" }, upload: { status: "pending" }, install: { status: "pending" } } };
+        try {
+          const prepared = await manager.prepare(true, (event) => {
+            this.prepareState = { ...this.prepareState, steps: { ...this.prepareState.steps, [event.step]: { status: event.status, ...event.detail ? { detail: event.detail } : {} } } };
+          });
+          if (prepared?.fresh === true && (this.identities[host.id] || host.deploymentId)) {
+            if (this.unsettled()) this.view.message = "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u91CD\u5EFA\uFF0C\u4F46\u4ECD\u6709\u672A\u7ED3\u7B97\u7684\u539F\u64CD\u4F5C\uFF1B\u5DF2\u4FDD\u7559\u65E7\u4E3B\u673A\u8EAB\u4EFD\u9501\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u64CD\u4F5C\u3002";
+            else {
+              const identity = this.identities[host.id];
+              delete this.identities[host.id];
+              try {
+                await this.persist();
+                await this.store.clearDeploymentIdentity(host.id);
+                this.check(epoch);
+              } catch (e) {
+                if (identity) this.identities[host.id] = identity;
+                await this.persist().catch(() => {
+                });
+                throw e;
+              }
             }
           }
+          const steps = { ...this.prepareState.steps };
+          for (const key of REMOTE_PREPARE_SERVER_STEPS) if (steps[key].status === "pending" || steps[key].status === "active") steps[key] = { status: "done", detail: steps[key].detail ?? "\u5DF2\u5B8C\u6210" };
+          this.prepareState = { ...this.prepareState, running: false, finishedAt: Date.now(), steps };
+        } catch (error63) {
+          const steps = { ...this.prepareState.steps };
+          const active = REMOTE_PREPARE_SERVER_STEPS.find((key) => steps[key].status === "active");
+          const message = prepareErrorMessage(error63);
+          if (active) steps[active] = { status: "error", detail: message };
+          this.prepareState = { ...this.prepareState, running: false, finishedAt: Date.now(), error: message, steps };
+          throw error63;
         }
       } else if (kind === "start") {
         const service = await manager.start(true);
@@ -32391,6 +32429,10 @@ var LocalRemoteController = class {
   }
   upgrade(confirmed) {
     return this.lifecycle("upgrade", confirmed);
+  }
+  prepareProgress() {
+    this.assert();
+    return structuredClone(this.prepareState);
   }
   async deploySources() {
     await this.init();
@@ -32827,7 +32869,7 @@ function createRemoteControlRoute(controller, connection) {
       }
       const url2 = new URL(req.url ?? "/", "http://localhost");
       const path9 = url2.pathname.startsWith(REMOTE_LOCAL_API) ? url2.pathname.slice(REMOTE_LOCAL_API.length) : url2.pathname;
-      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/queue": "POST", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST" };
+      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/prepare/progress": "GET", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/queue": "POST", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST" };
       if (!methods[path9]) {
         json3(res, 404, { error: { code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8FDC\u7AEF\u63A5\u53E3\u3002" } });
         return;
@@ -32867,6 +32909,9 @@ function createRemoteControlRoute(controller, connection) {
           break;
         case "/prepare":
           result = await controller.prepare(b.confirmed === true);
+          break;
+        case "/prepare/progress":
+          result = controller.prepareProgress();
           break;
         case "/start":
           result = await controller.start(b.confirmed === true);

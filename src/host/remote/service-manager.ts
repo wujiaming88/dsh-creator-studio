@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createHash,randomUUID } from 'node:crypto';
-import type { RemoteHostConfig, RemotePreparedEnvironment, RemoteServiceInfo } from '../../shared/remote';
+import type { RemoteHostConfig, RemotePreparedEnvironment, RemoteServiceInfo, RemotePrepareStepKey } from '../../shared/remote';
 import { createSshConnector, shellQuote, type SshTransport, type SshExecOptions } from './ssh';
 export const MANAGED_NODE_VERSION = '24.22.3';
 export const MANAGED_DSH_VERSION = '0.4.0-rc.1';
@@ -10,6 +10,8 @@ export const MANAGED_RUNTIME_VERSION = '0.27.4';
 export interface EnvironmentProbe { root:string; nodeVersion:string|null; dshVersion:string|null; runtimeVersion:string|null; runtimeHash:string|null; sha256Available:boolean; serviceRunning:boolean; }
 export interface ManagedServiceInfo extends RemoteServiceInfo { root:string; stage:string; supervisorPid:number; nodeVersion:string; dshVersion:string; archiveHash:string; startupAttemptId?:string; startedAt?:number; }
 export interface UpgradeResult { deferred:boolean; reason?:string; environment?:RemotePreparedEnvironment; service?:ManagedServiceInfo; }
+export interface RemotePrepareProgressEvent { step: RemotePrepareStepKey; status: 'active' | 'done' | 'skipped'; detail?: string; }
+export type RemotePrepareProgressListener = (event: RemotePrepareProgressEvent) => void;
 export class RemoteServiceError extends Error { constructor(public readonly code:string,message:string){super(message);this.name='RemoteServiceError';} }
 const muxHelpers = [
   "function wsConstructor(){const make=require('node:module').createRequire;for(const anchor of [path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),path.join(root,'data','home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json')]){try{return make(anchor)('ws');}catch{}}throw Error('WS_UNAVAILABLE');}",
@@ -75,8 +77,9 @@ export class RemoteServiceManager {
     const body=["const a=read(path.join(root,'active.json'));let dshVersion=null,runtimeVersion=null,runtimeHash=null;","if(a){const dir=path.join(root,'versions',a.stage);dshVersion=read(path.join(dir,'node_modules','@deepseek-ai','dsh','package.json'))?.version??null;runtimeVersion=read(path.join(home,'profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'))?.version??null;const archive=safe(path.join(dir,'runtime.tgz'));if(fs.existsSync(archive))runtimeHash=crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex');}","console.log(JSON.stringify({root,nodeVersion:process.version.slice(1),dshVersion,runtimeVersion,runtimeHash,sha256Available:true,serviceRunning:owned(read(infoPath))}));"].join('\n');
     const command=`if test -x ${shellQuote(root+'/node-v24.22.3/bin/node')}; then ${shellQuote(root+'/node-v24.22.3/bin/node')} -e ${shellQuote(prelude+'\n'+body)} -- ${[root,this.stage,this.options.archiveHash,this.options.host.id].map(shellQuote).join(' ')}; else printf '%s\n' ${shellQuote(JSON.stringify(missing))}; fi`;return JSON.parse(await this.exec(command));
   }
-  async prepare(confirmed:boolean):Promise<RemotePreparedEnvironment>{this.confirm(confirmed);return this.serial(()=>this.prepareInternal());}
-  private async prepareInternal():Promise<RemotePreparedEnvironment>{
+  async prepare(confirmed:boolean,onProgress?:RemotePrepareProgressListener):Promise<RemotePreparedEnvironment>{this.confirm(confirmed);return this.serial(()=>this.prepareInternal(onProgress));}
+  private async prepareInternal(onProgress?:RemotePrepareProgressListener):Promise<RemotePreparedEnvironment>{
+    onProgress?.({step:'verify',status:'active',detail:'校验运行包并探测远端环境'});
     const root=await this.root(),size=(await stat(this.options.runtimeArchive)).size;
     if(size<1||size>128*1024*1024)throw new RemoteServiceError('ARCHIVE_SIZE','运行包大小无效');
     const digest=createHash('sha256');for await(const chunk of createReadStream(this.options.runtimeArchive))digest.update(chunk);
@@ -85,8 +88,16 @@ export class RemoteServiceManager {
     const fresh=!observed.nodeVersion;
     if(observed.nodeVersion){
       const checked=await this.program("const expectedSupervisorHash="+JSON.stringify(createHash('sha256').update(supervisor).digest('hex'))+";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.27.4'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
-      if(checked && checked!=='null')return {...JSON.parse(checked),fresh};
+      if(checked && checked!=='null'){
+        onProgress?.({step:'verify',status:'done',detail:'运行包与远端环境校验通过'});
+        onProgress?.({step:'node',status:'skipped',detail:'已有 Node 24.22.3，可复用'});
+        onProgress?.({step:'upload',status:'skipped',detail:'已有雕龙阁运行时包，无需重新上传'});
+        onProgress?.({step:'install',status:'skipped',detail:'已有 DSH 与雕龙阁插件，无需重新安装'});
+        return {...JSON.parse(checked),fresh};
+      }
     }
+    onProgress?.({step:'verify',status:'done',detail:'运行包与远端环境校验通过'});
+    onProgress?.(observed.nodeVersion?{step:'node',status:'active',detail:'校验现有 Node 24.22.3'}:{step:'node',status:'active',detail:'下载 Node 24.22.3 并校验 SHA-256'});
     const nodeDir=root+'/node-v24.22.3',stage=root+'/versions/'+this.stage;
     const boot=[
       'set -eu','umask 077',`mkdir -p -- ${shellQuote(root)}`,`test "$(realpath -e -- ${shellQuote(root)})" = ${shellQuote(root)}`,
@@ -100,7 +111,11 @@ export class RemoteServiceManager {
       'actual=$(sha256sum "$tmp/node.tar.xz"); test "${actual%% *}" = "$expected"','tar -xJf "$tmp/node.tar.xz" -C "$tmp"','test "$("$tmp/node-v24.22.3-linux-$arch/bin/node" --version)" = v24.22.3',
       `mv -- "$tmp/node-v24.22.3-linux-$arch" ${shellQuote(nodeDir)}`,'fi',`test "$(${shellQuote(nodeDir+'/bin/node')} --version)" = v24.22.3`,`test ! -L ${shellQuote(stage)}`,`mkdir -p -- ${shellQuote(stage)}`,
     ].join('\n');await this.exec(boot,undefined,300000);
+    onProgress?.(observed.nodeVersion?{step:'node',status:'skipped',detail:'已有 Node 24.22.3，可复用'}:{step:'node',status:'done',detail:'Node 24.22.3 已就绪'});
+    onProgress?.({step:'upload',status:'active',detail:'上传雕龙阁运行时包并校验 SHA-256'});
     await this.exec(`umask 077; cat > ${shellQuote(stage+'/runtime.tgz.part')}`,createReadStream(this.options.runtimeArchive),180000);
+    onProgress?.({step:'upload',status:'done',detail:'运行时包已上传并校验'});
+    onProgress?.({step:'install',status:'active',detail:'下载并安装 DSH 0.4.0-rc.1 与雕龙阁插件'});
     const install=[
       "mkdir(stage);safe(home);mkdir(path.join(stage,'home'));const archive=path.join(stage,'runtime.tgz'),part=archive+'.part';if(crypto.createHash('sha256').update(fs.readFileSync(part)).digest('hex')!==hash)throw Error('ARCHIVE_HASH');fs.renameSync(part,archive);",
       "async function official(name,version){const res=await fetch('https://registry.npmjs.org/'+encodeURIComponent(name)+'/'+version,{signal:AbortSignal.timeout(30000),redirect:'error'});if(!res.ok)throw Error('REGISTRY_FAILED');const m=await res.json();if(m.name!==name||m.version!==version||!/^sha512-[A-Za-z0-9+/=]+$/.test(m.dist?.integrity??''))throw Error('REGISTRY_INTEGRITY');const url=new URL(m.dist.tarball);if(url.origin!=='https://registry.npmjs.org')throw Error('REGISTRY_ORIGIN');const tar=await fetch(url,{signal:AbortSignal.timeout(180000),redirect:'error'});if(!tar.ok)throw Error('DOWNLOAD_FAILED');const chunks=[];let count=0;for await(const b of tar.body){count+=b.length;if(count>128*1024*1024)throw Error('DOWNLOAD_LIMIT');chunks.push(Buffer.from(b));}const bytes=Buffer.concat(chunks);if('sha512-'+crypto.createHash('sha512').update(bytes).digest('base64')!==m.dist.integrity)throw Error('PACKAGE_HASH');const file=path.join(stage,name.replace(/[^a-z0-9]/gi,'_')+'.tgz');fs.writeFileSync(file,bytes,{mode:0o600});return {file,integrity:m.dist.integrity};}",
@@ -108,7 +123,9 @@ export class RemoteServiceManager {
       `fs.writeFileSync(path.join(stage,'runtime.patch.yml'),${JSON.stringify('- id: '+(this.options.runtimePluginId??'creator-studio-runtime')+'\n  config:\n    runtimeOnly: true\n    studioRoot: '+JSON.stringify(root+'/data/studio')+'\n')},{mode:0o600});`,
       `fs.writeFileSync(path.join(stage,'supervisor.cjs'),${JSON.stringify(supervisor)},{mode:0o600});`,
       "json(path.join(stage,'prepared.json'),{root,nodeVersion:process.version.slice(1),dshVersion:dsh.version,runtimeVersion:runtime.version,runtimeHash:hash,supervisorHash:crypto.createHash('sha256').update(fs.readFileSync(path.join(stage,'supervisor.cjs'))).digest('hex'),changed:true,sqliteAvailable:true,sqliteVersion,dshIntegrity:d.integrity,pnpmIntegrity:p.integrity});console.log(JSON.stringify(read(path.join(stage,'prepared.json'))));})().catch(()=>{console.error('PREPARE_FAILED');process.exitCode=1;});",
-    ].join('\n');return {...JSON.parse(await this.program(install,900000)),fresh};
+    ].join('\n');const installed=JSON.parse(await this.program(install,900000));
+    onProgress?.({step:'install',status:'done',detail:'DSH 0.4.0-rc.1 与雕龙阁运行时 0.27.4 已安装'});
+    return {...installed,fresh};
   }
   async serviceInfo():Promise<ManagedServiceInfo|null>{
     if(!(await this.probe()).nodeVersion)return null;const i=JSON.parse(await this.program("const i=read(infoPath);console.log(JSON.stringify(owned(i)?i:null));"));

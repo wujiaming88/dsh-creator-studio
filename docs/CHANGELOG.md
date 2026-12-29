@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.24`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，新胶囊条的真实窗口视觉验收待补；布局、图标、标签与既有交互由 jsdom / 设计契约测试覆盖。
 
+v0.27.24 已通过 PR [#129](https://github.com/wujiaming88/dsh-creator-studio/pull/129) 合入 main（merge `6e56262ef8bdb13e32fc30e5ff35c53d42478c85`），annotated tag `v0.27.24`；官方 tarball SHA-256 `6c08195d7736499e29232e7265e5fee3ecdcbd388c815e106087c275c32d71b0`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.24`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `704eb27c…` / `8dd60b7f…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.23：远端待发送队列图标化与紧凑布局
 
 - **问题**：待发送队列的「清空待发送队列」「立即追加」「移除」都是文字按钮，占宽且层级杂乱；队列 Dock 内再套一层卡片，头部与条目间距偏大，比例失衡。

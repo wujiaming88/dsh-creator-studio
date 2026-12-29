@@ -43,7 +43,7 @@ async function callTool(name: string, args: unknown, callId: string): Promise<an
 async function handle(message: any): Promise<void> {
   const method = typeof message?.method === 'string' ? message.method : '';
   if (method === 'initialize') {
-    send({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: message.params?.protocolVersion || '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'creator-studio', version: '0.28.2' } } });
+    send({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: message.params?.protocolVersion || '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'creator-studio', version: '0.28.3' } } });
     return;
   }
   if (method === 'notifications/initialized') return;

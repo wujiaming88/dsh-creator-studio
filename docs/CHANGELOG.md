@@ -2,6 +2,11 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.28.3：停止 ACP 会话时清理待确认权限
+
+- **问题**：ACP 会话在等待权限确认时执行「停止当前轮次」，会话已停止但权限请求仍留在管理器；`capabilities().activeWork` 继续为 `true`，导致远端更新仍被判定为存在运行中任务。
+- **修复**：`AcpRuntimeManager.cancel()` 与适配器退出时统一清理该会话的待确认权限（以 `cancelled` 结算并广播取消交互）；停止后 `activeWork` 可回到 `false`，无需再手动拒绝权限。
+- **版本**：插件 `0.28.3`；远端运行时 `0.28.2`；数据模型、26 个动作、7 个工具、SQLite schema 与组件 API 不变。
 ## v0.28.2：Codex / Claude Code 默认按最大权限运行
 
 - **默认权限模式**：远端 Codex 默认优先 `agent-full-access`（不可用时回退 `workspace-write`），Claude Code 默认优先 `bypassPermissions`（不可用时回退 `acceptEdits`）；新建对话的运行时配置默认使用最大权限，减少逐次工具 / MCP 权限确认。

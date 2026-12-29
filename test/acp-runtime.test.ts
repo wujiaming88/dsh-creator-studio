@@ -649,6 +649,16 @@ describe('AcpRuntimeManager', () => {
     const page = await manager.sessionEvents(b.sessionId, undefined, 50);
     expect(page.records.some((record: any) => record.event.type === 'turn/end' && record.event.data.reason?.error?.message === 'bad queue')).toBe(true);
   });
+  it('clears pending permissions when a running session is stopped', async () => {
+    const root = await tempDir(); const sessionRef: any = {}; const manager = managerFor(root, fakeProfiles(), sessionRef);
+    const b = await binding(root); await manager.enqueuePrompt(b, input('in-1', 'waiting for permission'));
+    const pending = sessionRef.current.permission({ title: 'Run command?', subject: { type: 'command', command: 'echo hi', cwd: '/tmp' }, options: [{ optionId: 'reject', name: 'No', kind: 'reject_once' }] });
+    await waitFor(() => manager.hasActiveWork());
+    expect(await manager.cancel(b.sessionId)).toEqual({ stopped: true, idle: true });
+    expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
+    await waitFor(() => !manager.hasActiveWork());
+    expect(await manager.sessionState(b.sessionId)).toMatchObject({ running: false, queue: [] });
+  });
   it('builds permission requests from tool names, commands and empty params, and cancels missing outcomes', async () => {
     const root = await tempDir(); const sessionRef: any = {}; const manager = managerFor(root, fakeProfiles(), sessionRef);
     const b = await binding(root); await manager.enqueuePrompt(b, input('in-1', 'permission'));

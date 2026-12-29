@@ -1,5 +1,14 @@
-# 测试与验证（v0.28.2 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.28.3 · 远端 ACP 2.0 执行运行时）
 
+## v0.28.3 停止 ACP 会话时清理待确认权限（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1299 tests** 全部通过；statements **95.80%** / branches **90.06%** / functions **96.39%** / lines **98.46%**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **修复范围**：`AcpRuntimeManager.cancel()` / `handleExit()` 通过 `settlePendingPermissions` 结算并删除该会话的待确认权限并广播取消交互；停止等待权限确认的 ACP 会话后 `capabilities().activeWork` 可回到 false。
+- **新增测试**：`acp-runtime.test.ts` 覆盖运行中会话等待权限时调用 `cancel`，待确认权限以 `cancelled` 结算且 `hasActiveWork` 变为 false。
+- **真实远端只读核对**：`devbox2` 的旧 Claude Code 会话停在 Bash 权限请求；执行 `session.cancel` 后会话 `running:false` 但 `activeWork` 仍为 true；拒绝残留权限后 `activeWork:false`。该现象由本版修复，未再改动真实远端。
+- **版本**：插件 `0.28.3`；远端运行时 `0.28.2`；数据模型、26 个动作、7 个工具、SQLite schema 与组件 API 不变。
+
+以下 v0.28.2 及更早记录保留当时事实与哈希，不作为 v0.28.3 的自动化结果。
 ## v0.28.2 Codex / Claude Code 默认最大权限（2026-12-29）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1298 tests** 全部通过；statements **95.79%** / branches **90.06%** / functions **96.39%** / lines **98.46%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

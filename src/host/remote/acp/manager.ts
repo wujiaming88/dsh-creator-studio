@@ -545,6 +545,7 @@ export class AcpRuntimeManager {
   async cancel(studioSessionId: string, options: { clearQueue?: boolean } = {}): Promise<{ stopped: boolean; idle: boolean }> {
     const live = this.sessions.get(studioSessionId);
     if (!live || live.closed) return { stopped: true, idle: true };
+    this.settlePendingPermissions(live);
     if (options.clearQueue) for (const item of live.queue.splice(0)) this.options.onInputCut?.(item.id);
     const turn = live.activeTurn;
     if (!turn && !live.running) { this.broadcastState(studioSessionId); return { stopped: true, idle: true }; }
@@ -561,8 +562,7 @@ export class AcpRuntimeManager {
   private handleExit(live: LiveSession, error: Error): void {
     if (live.closed) return;
     live.closed = true;
-    const pending = [...this.pendingPermissions.values()].filter(item => item.live === live);
-    for (const item of pending) { this.pendingPermissions.delete(item.eventId); item.resolve({ outcome: { outcome: 'cancelled' } }); this.emitInteraction({ type: 'cancel', eventId: item.eventId }); }
+    this.settlePendingPermissions(live);
     const turn = live.activeTurn;
     if (turn) {
       this.flushAssistant(live);
@@ -573,6 +573,15 @@ export class AcpRuntimeManager {
     for (const item of live.queue.splice(0)) this.options.onInputCut?.(item.id);
     this.sessions.delete(live.studioSessionId);
     this.broadcastState(live.studioSessionId);
+  }
+
+  private settlePendingPermissions(live: LiveSession): void {
+    const pending = [...this.pendingPermissions.values()].filter(item => item.live === live);
+    for (const item of pending) {
+      this.pendingPermissions.delete(item.eventId);
+      item.resolve({ outcome: { outcome: 'cancelled' } });
+      this.emitInteraction({ type: 'cancel', eventId: item.eventId });
+    }
   }
 
   private emitInteraction(frame: any): void { for (const subscriber of this.interactionSubscribers) subscriber.push(frame); }

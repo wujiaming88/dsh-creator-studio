@@ -1,4 +1,14 @@
-# 测试与验证（v0.27.25 · 流式附件上传与交付下载）
+# 测试与验证（v0.27.26 · 宽屏单行上下文胶囊）
+
+## v0.27.26 宽屏单行上下文胶囊（2026-12-29）
+
+- **修复范围**：`.cs-createContext` gap 从 8px 收紧到 6px，直接子项左右内边距从 11px 收紧到 9px；新增 `@media (min-width: 1800px)` 强制 `flex-wrap: nowrap`，让工作位置 / Bot / 模型 / Skill / Preset 五个胶囊在宽屏保持一行；较窄窗口仍自然换行，长值沿用既有省略 / 原生裁剪。
+- **完整 `pnpm verify` exit 0**：**62 files / 1216 tests** 全部通过；statements **96.00%** / branches **90.07%** / functions **97.46%** / lines **98.51%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **设计契约**：`test/design-contract.test.ts` 锁定 `.cs-createContext` gap 6px、子项 padding 0 9px，以及 `@media (min-width: 1800px)` 单行规则；既有上下文条 / Preset / 创作页测试继续通过。
+- **版本**：插件 `0.27.26`；远端运行时保持 `0.27.5`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+- **边界**：未在真实 DSH 窗口重新加载 / 截图，修复后的真实窗口视觉验收待补；用户提供的截图仅用于确认 Preset 换行问题，未作为验收截图归档。用户真实 `remote-primary` 仍为 `0.27.4`（PID 117841 未变），未升级 / 未重启。
+
+以下 v0.27.25 及更早记录保留当时事实与哈希，不作为 v0.27.26 的自动化结果。
 
 ## v0.27.25 流式附件上传与交付下载（2026-12-29）
 

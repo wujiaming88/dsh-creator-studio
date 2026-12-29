@@ -1432,10 +1432,24 @@ export function createCreatePages(React: any, core: any) {
                           {message.attachments.length ? (
                             <div className="cs-chatFiles" aria-label="消息中的附件">
                               {message.attachments.map((attachment: any, index: number) => (
-                                <span className="cs-briefFile" key={`${message.key}-${index}`}>
-                                  <Icon name={attachment.kind === 'image' ? 'image' : 'file'} size={13} />
-                                  <span>{attachment.name}</span>
-                                </span>
+                                attachment.kind === 'image' && attachment.src ? (
+                                  <a
+                                    className="cs-chatImage"
+                                    key={`${message.key}-${index}`}
+                                    href={attachment.src}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={attachment.name}
+                                    aria-label={`查看图片 ${attachment.name}`}
+                                  >
+                                    <img src={attachment.src} alt={attachment.name} loading="lazy" referrerPolicy="no-referrer" />
+                                  </a>
+                                ) : (
+                                  <span className="cs-briefFile" key={`${message.key}-${index}`}>
+                                    <Icon name={attachment.kind === 'image' ? 'image' : 'file'} size={13} />
+                                    <span>{attachment.name}</span>
+                                  </span>
+                                )
                               ))}
                             </div>
                           ) : null}

@@ -1,5 +1,7 @@
 # v0.27.19 远端验收映射与实机证据
 
+> **v0.27.22 消息 Markdown 渲染优化**：远端创作复用共享 `CreateWorkspace` 消息流，同样支持安全 http(s) 图片、裸 URL / 尖括号自动链接、助手图片附件预览与新的正文 / 标题 / 列表 / 引用 / 表格 / 代码块 / 链接排版；原始 HTML 与不安全图片地址不执行。未在真实 DSH 窗口重载 / 截图；解析、安全降级、图片附件与渲染由 jsdom / 设计契约测试覆盖。详见 [TESTING.md](TESTING.md) 的 v0.27.22 段。
+>
 > **v0.27.21 任务抽屉交付区填充**：远端创作复用共享 `CreateWorkspace` 的「任务与交付」Drawer；展开交付文件后，交付区填满抽屉剩余高度并内部滚动，不再固定 300px 限高留下大段空白；折叠时保持收起。未在真实 DSH 窗口重载 / 截图；展开态状态类与 CSS 填充规则由 jsdom / 设计契约测试覆盖。发布：PR [#123](https://github.com/wujiaming88/dsh-creator-studio/pull/123)，merge `49f11f4ed3610240fd55b56d21f3d9a2b8fff010`，tag `v0.27.21`，官方 tarball SHA-256 `af54190c1548e96af99fc895cf45804d0e01626c1e0d495bdfc9db3a83ebfa63`，desktop profile 已正式安装（plugin `0.27.21`，dist 哈希 `4518b918…` / `d0279ae2…` / `7dd17d5a…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.21 段。
 >
 > **v0.27.20 远端技术信息悬浮卡片**：远端配置页移除折叠技术信息块；主机名右侧 info 图标悬浮 / 聚焦 / 点击显示技术信息卡片（运行时版本、协议、Node、DSH、部署身份、主机摘要、启动标识、主机 ID、接入方式、SSH 别名 / 地址 / 身份文件、远端目录与绑定部署），Esc / 失焦 / 点击外部关闭。未在真实 DSH 窗口重载 / 截图；图标位置、悬浮卡片交互与字段完整性由 jsdom / 设计契约测试覆盖。发布：PR [#121](https://github.com/wujiaming88/dsh-creator-studio/pull/121)，merge `452ffa65677d2da587bf7c9da7f93961e0a1ae86`，tag `v0.27.20`，官方 tarball SHA-256 `76c87ea54455b094ee4358f966dcbfce32afbd117b22804e35fa786c4cecd998`，desktop profile 已正式安装（plugin `0.27.20`，dist 哈希 `4518b918…` / `a315ab3c…` / `6b07ed9b…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.20 段。

@@ -472,8 +472,22 @@ export function createUiKit(React: any) {
       if (node.type === 'del') return <del key={key}>{renderInline(node.children, key)}</del>;
       if (node.type === 'link') {
         return node.href
-          ? <a key={key} href={node.href} target="_blank" rel="noopener noreferrer">{renderInline(node.children, key)}</a>
+          ? <a key={key} className="cs-mdLink" href={node.href} title={node.href} target="_blank" rel="noopener noreferrer">{renderInline(node.children, key)}</a>
           : <span key={key} className="cs-mdLinkText">{renderInline(node.children, key)}</span>;
+      }
+      if (node.type === 'image') {
+        if (!node.src) {
+          return node.href
+            ? <a key={key} className="cs-mdLink" href={node.href} title={node.href} target="_blank" rel="noopener noreferrer">{node.alt || '图片'}</a>
+            : <span key={key} className="cs-mdImageFallback">{node.alt || '图片'}</span>;
+        }
+        return (
+          <span key={key} className="cs-mdImageWrap">
+            <a href={node.src} target="_blank" rel="noopener noreferrer" title={node.alt}>
+              <img src={node.src} alt={node.alt} loading="lazy" referrerPolicy="no-referrer" />
+            </a>
+          </span>
+        );
       }
       return null;
     });
@@ -540,6 +554,21 @@ export function createUiKit(React: any) {
               </tbody>
             </table>
           </div>
+        );
+      }
+      if (block.type === 'image') {
+        if (!block.src) {
+          return block.href
+            ? <p key={key}><a className="cs-mdLink" href={block.href} title={block.href} target="_blank" rel="noopener noreferrer">{block.alt || '图片'}</a></p>
+            : <p key={key} className="cs-mdImageFallback">{block.alt || '图片'}</p>;
+        }
+        return (
+          <figure className="cs-mdFigure" key={key}>
+            <a className="cs-mdFigureLink" href={block.src} target="_blank" rel="noopener noreferrer" title={block.alt}>
+              <img src={block.src} alt={block.alt} loading="lazy" referrerPolicy="no-referrer" />
+            </a>
+            {block.alt ? <figcaption>{block.alt}</figcaption> : null}
+          </figure>
         );
       }
       if (block.type === 'rule') return <hr key={key} />;

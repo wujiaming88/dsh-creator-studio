@@ -9,6 +9,8 @@
 - **版本**：插件版本提升到 `0.27.18`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，新消息间距与逐条身份的真实窗口视觉验收待补；连续助手消息独立身份与无 `continued` 类由 jsdom / 设计契约测试覆盖。
 
+v0.27.18 已通过 PR [#117](https://github.com/wujiaming88/dsh-creator-studio/pull/117) 合入 main（merge `4b97e4f81fee5fa2429d2ed7c8e41bbe27896cef`），annotated tag `v0.27.18`；官方 tarball SHA-256 `c5586cbda70f6307a7ab9c3f5873c8afa895668aca780d23d4ad96979e1327e0`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.18`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `2679d8a4…` / `8de2dfa4…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.17：优化「任务与交付」抽屉布局
 
 - **问题**：任务与交付抽屉把任务卡作为带边框 / 阴影的独立卡片放在 460px 抽屉里，标题与状态 / 操作挤在同一行并换行；「放弃本次创作」单独浮在卡片下方，大片空白与分离的危险操作让抽屉层级失衡。

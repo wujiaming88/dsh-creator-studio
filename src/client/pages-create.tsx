@@ -1344,7 +1344,7 @@ export function createCreatePages(React: any, core: any) {
                 title="查看当前任务、任务书与交付文件"
               >
                 任务
-                <span className="cs-taskEntryMeta">{taskEntryStage.label}</span>
+                <span className={`cs-taskEntryMeta cs-taskEntryMeta--${taskEntryStage.tone}`}>{taskEntryStage.label}</span>
                 {taskEntryArtifactCount ? <span className="cs-deliverablesCount">{taskEntryArtifactCount}</span> : null}
               </Button>
             ) : null}

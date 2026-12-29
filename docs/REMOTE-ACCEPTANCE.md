@@ -1,5 +1,7 @@
-# v0.27.18 远端验收映射与实机证据
+# v0.27.19 远端验收映射与实机证据
 
+> **v0.27.19 会话顶部区域层级优化**：远端创作复用共享 `CreateWorkspace` 顶部：24px 展示标题 + 品牌浅底「创作」眉题胶囊；上下文条浅底边框容器与竖线分组（工作位置 / Bot / 模型 / Skill / 远端 Preset），标签 11px、值 13.5px 半粗，推理等级为品牌胶囊；任务状态按阶段 tone 显示为状态胶囊。未在真实 DSH 窗口重载 / 截图；顶部结构与样式契约由设计契约与共享创作测试覆盖。详见 [TESTING.md](TESTING.md) 的 v0.27.19 段。
+>
 > **v0.27.18 助手输出消息独立展示**：远端创作复用共享 `CreateWorkspace` 消息流，每条助手输出消息独立渲染并各自显示头像 + Bot 名，不再通过 `continued` 类 / 负 margin 合并；用户消息仍靠右浅品牌气泡。未在真实 DSH 窗口重载 / 截图；连续助手消息独立身份与无合并类由 jsdom / 设计契约测试覆盖。发布：PR [#117](https://github.com/wujiaming88/dsh-creator-studio/pull/117)，merge `4b97e4f81fee5fa2429d2ed7c8e41bbe27896cef`，tag `v0.27.18`，官方 tarball SHA-256 `c5586cbda70f6307a7ab9c3f5873c8afa895668aca780d23d4ad96979e1327e0`，desktop profile 已正式安装（plugin `0.27.18`，dist 哈希 `4518b918…` / `2679d8a4…` / `8de2dfa4…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.18 段。
 >
 > **v0.27.17 任务与交付抽屉布局**：共享任务抽屉中的任务卡去外框，头部显示「当前任务」、阶段徽标与任务书 / 审阅操作，标题移至下一行；远端终止 / 外部任务提示与「放弃本次创作」改由 Drawer footer 固定在底部，无内容时不渲染空 footer。未在真实 DSH 窗口重载 / 截图；任务层级、底部放弃入口、空 footer 与交付区由 jsdom 测试覆盖。发布：PR [#115](https://github.com/wujiaming88/dsh-creator-studio/pull/115)，merge `9292aa855cf12e401c63ec6945684d7e6c9b1c6e`，tag `v0.27.17`，官方 tarball SHA-256 `ccf173dfb0f5ec87c017a52d81cffd02294bdd5423791b40c92e0b1f40350068`，desktop profile 已正式安装（plugin `0.27.17`，dist 哈希 `4518b918…` / `71530ef1…` / `c6747ab9…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.17 段。

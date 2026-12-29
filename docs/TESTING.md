@@ -1,3 +1,18 @@
+# 测试与验证（v0.27.23 · 远端待发送队列图标化）
+
+## v0.27.23 远端待发送队列图标化（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1193 tests** 全部通过；statements **96.04%** / branches **90.08%** / functions **97.58%** / lines **98.53%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-remote-create.test.tsx`：清空队列 / 立即追加 / 移除按钮为空文本图标按钮，带 `title` 与 `aria-label`；既有 steer / remove / 清空确认与队列状态同步测试继续通过。
+  - `client-ui-kit.test.tsx`：`IconButton` `loading` 显示 Spinner、禁用、`aria-busy`，退出 loading 后恢复图标。
+  - `design-contract.test.ts`：远端创作页不再包含 `>立即追加</Button>` / `>移除</Button>`，样式包含 `.cs-remoteQueueDock .cs-iconButton`。
+  - 既有远端创作、共享创作、外壳与设计契约测试继续通过。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，新队列布局的真实窗口视觉验收待补；图标按钮、loading、队列操作与设计契约由 jsdom / 设计契约测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.23`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.22 及更早记录保留当时事实与哈希，不作为 v0.27.23 的自动化结果。
+
 # 测试与验证（v0.27.22 · 消息 Markdown 渲染优化）
 
 ## v0.27.22 消息 Markdown 渲染优化（2026-12-29）

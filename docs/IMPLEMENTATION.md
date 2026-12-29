@@ -1,5 +1,7 @@
-# 实现说明 · v0.27.22 消息 Markdown 渲染优化 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.27.23 远端待发送队列图标化 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.27.23 远端待发送队列图标化**：`client/ui-kit.tsx` 的 `IconButton` 新增 `loading`（Spinner 替换图标、`disabled`、`aria-busy`）；`client/remote/create-page.tsx` 将清空队列、立即追加、单条移除的 `Button` 替换为 `IconButton`（`trash` / `arrowRight` / `close`，`label` + `title`）；`client/styles.ts` 调整 `.cs-remoteQueueDock` / `.cs-remoteQueueHead` / `.cs-remoteQueueItem` / `.cs-remoteQueueItemActions` 的紧凑间距、发丝分隔与 28px 图标按钮，并移除窄屏操作组换行占满整行的规则。
+>
 > **v0.27.22 消息 Markdown 渲染优化**：`client/markdown.ts` 新增 `safeMarkdownImageUrl`、图片 inline / block 节点、裸 URL 与尖括号自动链接（`AUTOLINK_RE` / `BARE_URL_RE`）；`client/ui-kit.tsx` 的 `Markdown` 渲染 `figure.cs-mdFigure` / `.cs-mdImageWrap` 图片、链接类名与安全属性（`loading="lazy"`、`referrerPolicy="no-referrer"`）；`client/chat-messages.ts` 保留助手附件并从 `url` / `src` / `attachment` 提取安全图片地址；`client/pages-create.tsx` 渲染 `.cs-chatImage` 预览；`client/styles.ts` 调整 `.cs-md` 正文 / 标题 / 列表 / 引用 / 表格 / 代码块 / 链接 / 图片样式并新增 `.cs-chatImage`。
 >
 > **v0.27.21 任务抽屉交付区填充**：`client/pages-create.tsx` 的 `ConversationTaskCard` 在 `deliverablesOpen` 时添加 `cs-taskCard--deliverablesOpen`；`client/styles.ts` 新增 `.cs-drawerBody .cs-taskPanel` / `.cs-taskList` 的 `flex:1 1 auto; min-height:0`，以及 `.cs-taskCard--deliverablesOpen` 下卡片、`.cs-deliverables` 与 `.cs-deliverablesBody` 的填充规则（交付内容 `max-height:none`，继续 `overflow-y:auto`）。`test/client-create-chat.test.tsx` 断言展开状态类，`test/design-contract.test.ts` 锁定填充规则。

@@ -1067,12 +1067,10 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
             <span>待发送队列</span>
             <span className="cs-remoteQueueCount">{queueCount > 0 ? `${queueCount} 条` : '等待确认'}</span>
           </span>
-          <Button
-            size="sm"
-            variant="quiet"
+          <IconButton
             icon="trash"
-            iconSize={13}
-            aria-label={queueCount > 0 ? `清空待发送队列（${queueCount} 条）` : '清空待发送队列'}
+            iconSize={14}
+            label={queueCount > 0 ? `清空待发送队列（${queueCount} 条）` : '清空待发送队列'}
             title={queueCount > 0 ? `${queueCount} 条待发送；点击清空` : '清空待发送队列'}
             disabled={queueDisabled || queueBusyNow}
             onClick={() => setConfirm({
@@ -1081,7 +1079,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
               title: '清空远端待发送队列？',
               message: '仅移除尚未处理的输入，不停止当前轮次或第三方后台任务。',
             })}
-          >清空待发送队列</Button>
+          />
         </div>
         {queueItems.length ? (
           <ol className="cs-remoteQueueList">
@@ -1099,28 +1097,24 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
                   ) : null}
                 </div>
                 <div className="cs-remoteQueueItemActions">
-                  <Button
-                    size="sm"
-                    variant="quiet"
+                  <IconButton
                     icon="arrowRight"
-                    iconSize={13}
-                    aria-label={`立即追加第 ${index + 1} 条待发送消息`}
+                    iconSize={15}
+                    label={`立即追加第 ${index + 1} 条待发送消息`}
                     title={running ? '立即追加到当前轮次' : '当前轮次已结束，无法立即追加'}
                     disabled={queueActionDisabled || !running}
                     loading={queueBusy?.id === item.id && queueBusy?.kind === 'steer'}
                     onClick={() => { void updateQueueItem(item.id, 'steer'); }}
-                  >立即追加</Button>
-                  <Button
-                    size="sm"
-                    variant="quiet"
-                    icon="trash"
-                    iconSize={13}
-                    aria-label={`移除第 ${index + 1} 条待发送消息`}
+                  />
+                  <IconButton
+                    icon="close"
+                    iconSize={14}
+                    label={`移除第 ${index + 1} 条待发送消息`}
                     title="移除这条待发送消息"
                     disabled={queueActionDisabled}
                     loading={queueBusy?.id === item.id && queueBusy?.kind === 'remove'}
                     onClick={() => { void updateQueueItem(item.id, 'remove'); }}
-                  >移除</Button>
+                  />
                 </div>
               </li>
             ))}

@@ -11,6 +11,8 @@
 - **版本**：插件 `0.27.28`；远端运行时保持 `0.27.6`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
 - **边界**：未在真实 DSH 窗口重新加载 / 截图；未对真实远端执行升级 / 重启。
 
+v0.27.28 已通过 PR [#137](https://github.com/wujiaming88/dsh-creator-studio/pull/137) 合入 main（merge `f9ddd7e86cfc38782fa7e28dd8a5ca78cecc18b5`），annotated tag `v0.27.28`；官方 tarball SHA-256 `604daa14e9a11ce5bdd4e1b73ac89a01500ed48bb71d339036b48249d2f378b8`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.28`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `5b86d68c…` / `cae59f72…` / `9b23629b…` 与 tag 一致；内置远端运行时 `0.27.6`）。用户已通过 v0.27.27 的更新修复将当前 `devbox2` 升级到 `0.27.6`（PID 343533、stage `v0.27.6-fbf3f3b86410357f`、archiveHash `fbf3f3b8…`），本轮未再改动该远端；`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841 未变）。
+
 ## v0.27.27：修复远端更新被未知状态阻塞与重复提示
 
 - **问题**：远端配置页在更新延期时同时显示顶部 actionNotice 与卡片内 `view.message`，提示重复；同时一个终态失败的同步图片 / 音频媒体回执（`status:'unknown'`、`error.code:'MEDIA_API_ERROR'`）会永久被视为「运行中任务未知」，导致用户看到待更新却无法更新。

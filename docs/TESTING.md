@@ -1,5 +1,15 @@
-# 测试与验证（v0.28.1 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.28.2 · 远端 ACP 2.0 执行运行时）
 
+## v0.28.2 Codex / Claude Code 默认最大权限（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1298 tests** 全部通过；statements **95.79%** / branches **90.06%** / functions **96.39%** / lines **98.46%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **修复范围**：`profiles.ts` 新增最大权限优先默认：Codex 优先 `agent-full-access`（回退 `workspace-write`），Claude Code 优先 `bypassPermissions`（回退 `acceptEdits`）；旧 profile 在 `status` / `sessionConfig` 读取时自动采用新默认，旧对话保留原 `runtimeConfig`。
+- **新增 / 更新测试**：`acp-runtime.test.ts` 覆盖最大权限默认选择、目录不提供时回退、旧 profile 懒应用新默认；`remote-runtime` / `remote-service` / `remote-control` / 客户端测试同步远端运行时 `0.28.1`。
+- **真实远端隔离验收（devbox_sg，`/tmp/cs-max-final`）**：最新构建部署到隔离 DSH 服务；`/runtime/prepare` 后 Codex `defaultMode=agent-full-access`、Claude Code `defaultMode=bypassPermissions`；两者 `conversation.runtime.set` 均写入最大权限模式，直接调用 `creator_studio_brief_save` 完成并保存任务书，期间 **0 次权限交互请求**；验证后已清理隔离环境与临时凭据。
+- **版本**：插件 `0.28.2`；远端运行时 `0.28.1`；数据模型、26 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+- **边界**：仅新建对话默认最大权限；已开始的历史对话保留原权限配置；真实 DSH 窗口截图待补；未升级或重启用户真实 `remote-primary`（0.27.4 / PID 117841）与 `devbox2`（0.27.6 / PID 343533）。
+
+以下 v0.28.1 及更早记录保留当时事实与哈希，不作为 v0.28.2 的自动化结果。
 ## v0.28.1 远端执行运行时准备后台化（2026-12-29）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1298 tests** 全部通过；statements **95.78%** / branches **90.06%** / functions **96.35%** / lines **98.46%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

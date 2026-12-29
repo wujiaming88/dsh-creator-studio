@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.19`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，新顶部层级与字体的真实窗口视觉验收待补；设计契约锁定标题字号、上下文条容器 / 分隔线与任务状态胶囊，既有顶部交互测试继续通过。
 
+v0.27.19 已通过 PR [#119](https://github.com/wujiaming88/dsh-creator-studio/pull/119) 合入 main（merge `9caf5dbb56571d82244820e41412667af47545ab`），annotated tag `v0.27.19`；官方 tarball SHA-256 `8bf906f19232b938ba9924e09eae37b102ccc03d3e2a629b0be1bb600b951df8`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.19`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `aa26d6f6…` / `88b7c729…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.18：助手输出消息独立展示，不再合并连续回复
 
 - **问题**：连续助手回复被加上 `.cs-chatMsg--continued` 并隐藏 `.cs-chatMeta`，同时使用负 margin 缩小间距，多段 Agent 输出看起来挤压成一整块。

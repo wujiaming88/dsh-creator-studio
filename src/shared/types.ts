@@ -244,7 +244,10 @@ export interface ActionResponse {
   result?: unknown;
 }
 
+export interface UploadedAttachment { uploadId: string; bytes: number; }
+
 export interface ApiLike {
   snapshot(): Promise<StudioData>;
   action(type: string, payload?: Record<string, unknown>): Promise<ActionResponse>;
+  uploadAttachment?(file: Blob, meta: { name: string; mediaType: string }): Promise<UploadedAttachment>;
 }

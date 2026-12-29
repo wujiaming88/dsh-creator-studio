@@ -1,5 +1,5 @@
-import { STUDIO_API_PREFIX } from '../shared/constants';
-import type { ActionResponse, ApiLike, StudioData } from '../shared/types';
+import { ATTACHMENT_UPLOAD_TIMEOUT_MS, STUDIO_API_PREFIX } from '../shared/constants';
+import type { ActionResponse, ApiLike, StudioData, UploadedAttachment } from '../shared/types';
 
 export class StudioApiError extends Error {
   readonly code: string;
@@ -22,12 +22,15 @@ export interface ApiTimeouts {
   actionMs?: number;
   /** A/B runs real DSH agents and an optional judge, so it gets a longer ceiling. */
   compareMs?: number;
+  /** Large streaming attachment uploads may take several minutes. */
+  uploadMs?: number;
 }
 
 const DEFAULT_TIMEOUTS: Required<ApiTimeouts> = {
   snapshotMs: 10_000,
   actionMs: 120_000,
   compareMs: 600_000,
+  uploadMs: ATTACHMENT_UPLOAD_TIMEOUT_MS,
 };
 
 interface ErrorEnvelope {
@@ -116,6 +119,22 @@ export function createApi(
         timeoutMs,
         `操作超过 ${timeoutLabel(timeoutMs)}仍未完成，可能仍在处理。请点击刷新工作区确认最新状态后再试。`,
       )) as ActionResponse;
+    },
+    async uploadAttachment(file: Blob, meta: { name: string; mediaType: string }): Promise<UploadedAttachment> {
+      const uploaded = await request(
+        '/attachment/upload',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': meta.mediaType || 'application/octet-stream' },
+          body: file,
+        },
+        resolvedTimeouts.uploadMs,
+        `上传附件超过 ${timeoutLabel(resolvedTimeouts.uploadMs)}仍未完成，请重试。`,
+      ) as UploadedAttachment;
+      if (!uploaded || typeof uploaded.uploadId !== 'string' || !Number.isSafeInteger(uploaded.bytes) || uploaded.bytes < 0) {
+        throw new StudioApiError('上传响应无效，请重试。', 'INVALID_RESPONSE');
+      }
+      return uploaded;
     },
   };
 }

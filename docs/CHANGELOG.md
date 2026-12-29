@@ -2,6 +2,14 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.25：流式附件上传与交付文件流式下载
+
+- **问题**：附件上传仍把整文件 base64 编码进 JSON action（单文件 20 MB、本地 JSON body 30 MB 上限）；远端交付文件下载在客户端与控制层两层整包缓冲；上传 / 下载上限偏小。
+- **流式上传**：新增 `POST /creator-studio/api/attachment/upload`（本地）与 owner-only `POST /creator-studio/runtime/attachment/upload`（远端），原始请求体流式写入 `<studioRoot>/uploads/` 临时文件（`.part` 原子改名、0600、24h 过期清理）；`attachment.add` 支持 `uploadId` 消费，旧 base64 JSON 兼容路径保持 20 MB；附件单文件上限提升到 **200 MB**。本地与远端客户端直接发送文件字节，不再 base64。
+- **流式下载**：`RemoteDshClient.artifact()` 不再 `readBytes` 整包缓冲，返回流式 Response；Host 控制层把远端响应流 pipe 到浏览器；本地 / 远端运行时在开始前校验单文件上限 **2 GB**，超限返回 413 `PAYLOAD_TOO_LARGE`。
+- **版本**：插件版本提升到 `0.27.25`；远端运行时提升到 `0.27.5`（新增上传路由与下载上限；旧 `0.27.4` 远端需显式「更新并连接」后才能流式上传附件）。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变（`attachment.add` payload 仅新增可选 `uploadId`）。
+- **边界**：未在真实 DSH 窗口重载 / 截图；用户真实 `remote-primary` 仍为 `0.27.4`，未升级 / 未重启；真实远端升级与 200 MB / 2 GB 大文件真机传输待补，当前由自动化覆盖。
+
 ## v0.27.24：会话顶部改为轻量胶囊条（方案 A）
 
 - **问题**：标题下的上下文条使用大边框容器 + 竖线分隔，工作位置 / Bot / 模型 / Skill / Preset 平铺且 Preset 换到第二行，形成「框里只放一半内容」的失衡感。

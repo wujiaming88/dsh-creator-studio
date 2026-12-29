@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { STUDIO_API_PREFIX } from '../shared/constants';
+import { MAX_ARTIFACT_DOWNLOAD_BYTES, STUDIO_API_PREFIX } from '../shared/constants';
 import { actionRequestSchema } from '../shared/schemas';
 import { StudioError, errorMessage, type StudioEngine } from './studio';
 
 export { STUDIO_API_PREFIX };
-/** One 20 MiB attachment plus base64 overhead and envelope; protects the local API. */
+/** Legacy JSON action envelope (base64 attachments stay bounded by MAX_JSON_ATTACHMENT_BYTES). */
 export const MAX_BODY_BYTES = 30 * 1024 * 1024;
 
 export interface StudioHandlerOptions {
@@ -29,6 +29,7 @@ function statusFor(error: unknown): number {
   if (error instanceof HttpError) return error.status;
   if (!(error instanceof StudioError)) return 500;
   if (error.code === 'NOT_FOUND') return 404;
+  if (error.code === 'PAYLOAD_TOO_LARGE') return 413;
   if (error.code === 'INVALID_STATE') return 409;
   if (error.code === 'CORRUPT_STATE' || error.code === 'IO_ERROR') return 500;
   return 400;
@@ -143,6 +144,11 @@ export function createStudioHandler(engine: StudioEngine, options: StudioHandler
         return sendJson(res, 200, await engine.snapshot());
       }
 
+      if (pathname === '/attachment/upload') {
+        if (method !== 'POST') return methodNotAllowed(res, 'POST');
+        return sendJson(res, 200, await engine.saveUploadStream(req));
+      }
+
       if (pathname === '/action') {
         if (method !== 'POST') return methodNotAllowed(res, 'POST');
         let body: unknown;
@@ -167,6 +173,9 @@ export function createStudioHandler(engine: StudioEngine, options: StudioHandler
           throw new HttpError(400, 'INVALID_REQUEST', '请求缺少创作 ID 或文件路径。');
         }
         const info = await engine.artifactFileInfo(creationId, relativePath);
+        if (info.artifact.bytes > MAX_ARTIFACT_DOWNLOAD_BYTES) {
+          throw new HttpError(413, 'PAYLOAD_TOO_LARGE', `交付文件超过 ${MAX_ARTIFACT_DOWNLOAD_BYTES / (1024 * 1024 * 1024)} GB 下载上限。`);
+        }
         return sendArtifact(res, info, url.searchParams.get('download') === '1');
       }
 

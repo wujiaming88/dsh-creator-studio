@@ -927,7 +927,7 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked }: any) {
+  function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const skills = (snapshot.skills ?? []) as any[];
     const creations = snapshot.creations as CreationRecord[];
@@ -1210,11 +1210,18 @@ export function createCreatePages(React: any, core: any) {
             setAttachmentError(`附件「${uploadFileName(file, index)}」超过单个 ${sizeLabel(MAX_ATTACHMENT_BYTES)} 上限。`);
             continue;
           }
-          const data = await fileToBase64(file);
+          const name = uploadFileName(file, index);
+          const mediaType = file.type || 'application/octet-stream';
+          let uploadId: string | undefined;
+          if (typeof uploadAttachment === 'function') {
+            const uploaded = await uploadAttachment(file, { name, mediaType });
+            if (!uploaded || typeof uploaded.uploadId !== 'string') throw new Error('附件上传失败，请重试。');
+            uploadId = uploaded.uploadId;
+          }
           const response = await runAction('attachment.add', {
-            name: uploadFileName(file, index),
-            mediaType: file.type || 'application/octet-stream',
-            data,
+            name,
+            mediaType,
+            ...(uploadId ? { uploadId } : { data: await fileToBase64(file) }),
           });
           if (!response) break;
           count += 1;
@@ -1912,7 +1919,7 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot, locationPicker, draftController }: any) {
+  function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot, locationPicker, draftController, uploadAttachment }: any) {
     const conversations = (snapshot.conversations ?? []) as Conversation[];
     const activeConversation = conversations.find(item => item.id === snapshot.activeConversationId && !item.archivedAt) ?? null;
     const chat = useConversation(chatAccess, activeConversation?.sessionId ?? '');
@@ -1928,6 +1935,7 @@ export function createCreatePages(React: any, core: any) {
         pendingQuestion={pendingQuestion}
         locationPicker={locationPicker}
         draftController={draftController}
+        uploadAttachment={uploadAttachment}
       />
     );
   }

@@ -7,6 +7,7 @@ import { createRemoteApi, RemoteApiError, STREAM_GRACE_MS, type RemoteApi } from
 import { RemoteChatWindow, RemoteSessionStore, remoteOperationMemoryKey } from '../src/client/remote/session-store';
 import { setUiConversation, uiSnapshot } from './client-support';
 import type { RemoteCommand, RemoteRuntimeSnapshot } from '../src/shared/remote';
+import { ATTACHMENT_UPLOAD_TIMEOUT_MS } from '../src/shared/constants';
 
 afterEach(() => {
   cleanup();
@@ -446,6 +447,37 @@ describe('remote HTTP API', () => {
     expect(url).toContain('download=1');
     expect(await api.artifactText(url)).toBe('text');
     expect(() => api.artifactText('https://evil')).toThrow('非远端');
+  });
+
+  it('streams remote attachment uploads through the raw helper and reports failures', async () => {
+    const fetcher = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ uploadId: 'upload-' + 'a'.repeat(36), bytes: 3 }) })) as any;
+    const api = createRemoteApi(fetcher);
+    const file = new Blob(['abc'], { type: 'text/plain' });
+    expect(await api.uploadAttachment!(file, { name: '资料 1.txt', mediaType: 'text/plain' })).toEqual({ uploadId: 'upload-' + 'a'.repeat(36), bytes: 3 });
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toContain('/creator-studio/api/remote/attachment/upload?');
+    expect(url).toContain('name=%E8%B5%84%E6%96%99+1.txt');
+    expect(url).toContain('mediaType=text%2Fplain');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(file);
+    expect(init.headers).toEqual({ 'Content-Type': 'application/octet-stream' });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    const failing = createRemoteApi(vi.fn(async () => ({ ok: false, status: 413, json: async () => ({ error: { code: 'PAYLOAD_TOO_LARGE', message: '太大' } }) })) as any);
+    await expect(failing.uploadAttachment!(file, { name: 'a', mediaType: 'text/plain' })).rejects.toMatchObject({ code: 'PAYLOAD_TOO_LARGE', status: 413, message: '太大' });
+    const bareFailure = createRemoteApi(vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })) as any);
+    await expect(bareFailure.uploadAttachment!(file, { name: 'a', mediaType: 'text/plain' })).rejects.toMatchObject({ code: 'REMOTE_ERROR', status: 500, message: '上传附件失败，请重试。' });
+    const malformed = createRemoteApi(vi.fn(async () => ({ ok: true, status: 200, json: async () => { throw new Error('bad'); } })) as any);
+    await expect(malformed.uploadAttachment!(file, { name: 'a', mediaType: 'text/plain' })).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    const offline = createRemoteApi(vi.fn(async () => { throw new Error('offline'); }) as any);
+    await expect(offline.uploadAttachment!(file, { name: 'a', mediaType: 'text/plain' })).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+  });
+
+  it('bounds attachment uploads with the long upload timeout', async () => {
+    vi.useFakeTimers();
+    const api = createRemoteApi(vi.fn(() => new Promise(() => {})) as any);
+    const pending = expect(api.uploadAttachment!(new Blob(['x']), { name: 'a', mediaType: 'text/plain' })).rejects.toMatchObject({ code: 'TIMEOUT' });
+    await vi.advanceTimersByTimeAsync(ATTACHMENT_UPLOAD_TIMEOUT_MS + 1);
+    await pending;
   });
 
   it('reports bounded timeout even if injected fetch never settles', async () => {

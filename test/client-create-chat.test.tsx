@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, createEvent, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
-import { MEMOS_VIEWER_URL } from '../src/shared/constants';
+import { MAX_ATTACHMENT_BYTES, MEMOS_VIEWER_URL } from '../src/shared/constants';
 import type { CreationAttachment, CreationRecord, StudioData } from '../src/shared/types';
 import { UI_NOW, addCreation, setUiConversation, uiBrief, uiSnapshot } from './client-support';
 
@@ -78,7 +78,7 @@ function chatAccess(chat = chatBinding()) {
   return { retainSession: vi.fn(() => ({ ready: Promise.resolve(chat.binding), release: vi.fn() })) };
 }
 
-function renderPage(snapshot: StudioData, options: { chatAccess?: any; dshClient?: any; refreshSnapshot?: any; onOpenSession?: any; runAction?: any; busy?: boolean } = {}) {
+function renderPage(snapshot: StudioData, options: { chatAccess?: any; dshClient?: any; refreshSnapshot?: any; onOpenSession?: any; runAction?: any; busy?: boolean; uploadAttachment?: any } = {}) {
   const runAction = options.runAction ?? vi.fn(async () => ({ snapshot, result: {} }));
   const onOpenSession = options.onOpenSession ?? vi.fn().mockResolvedValue(true);
   const refreshSnapshot = options.refreshSnapshot ?? vi.fn(async () => undefined);
@@ -91,6 +91,7 @@ function renderPage(snapshot: StudioData, options: { chatAccess?: any; dshClient
       {...(options.dshClient !== undefined ? { dshClient: options.dshClient } : {})}
       refreshSnapshot={refreshSnapshot}
       busy={options.busy ?? false}
+      {...(options.uploadAttachment !== undefined ? { uploadAttachment: options.uploadAttachment } : {})}
     />,
   );
   return { view, runAction, onOpenSession, refreshSnapshot };
@@ -364,9 +365,10 @@ describe('direct chat page — empty state and Bot picker', () => {
 
     // A file larger than the single-upload limit is rejected locally and an Asset-bridge failure is surfaced.
     runAction.mockClear();
-    const huge = new File([new Uint8Array(20 * 1024 * 1024 + 1)], '过大.bin', { type: 'application/octet-stream' });
+    const huge = new File([new Uint8Array(1)], '过大.bin', { type: 'application/octet-stream' });
+    Object.defineProperty(huge, 'size', { value: MAX_ATTACHMENT_BYTES + 1 });
     fireEvent.change(fileInput, { target: { files: [huge] } });
-    expect(await screen.findByText(/超过单个 20\.0 MB 上限/)).toBeTruthy();
+    expect(await screen.findByText(/超过单个 200\.0 MB 上限/)).toBeTruthy();
     expect(runAction).not.toHaveBeenCalled();
 
     runAction.mockRejectedValueOnce(new Error('附件上传失败'));
@@ -374,6 +376,32 @@ describe('direct chat page — empty state and Bot picker', () => {
     fireEvent.change(fileInput, { target: { files: [upload] } });
     expect(await screen.findByText('附件上传失败')).toBeTruthy();
     view.unmount();
+  });
+
+  it('streams uploads first and submits attachment.add with uploadId instead of base64 data', async () => {
+    const snapshot = activeSnapshot();
+    const runAction = vi.fn(async () => ({ snapshot, result: { attachmentId: 'streamed' } }));
+    const uploadAttachment = vi.fn(async () => ({ uploadId: 'upload-' + 'a'.repeat(36), bytes: 3 }));
+    renderPage(snapshot, { runAction, uploadAttachment });
+    const file = new File(['abc'], '流式资料.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByLabelText('上传图片或文件'), { target: { files: [file] } });
+    await waitFor(() => expect(uploadAttachment).toHaveBeenCalledWith(file, { name: '流式资料.txt', mediaType: 'text/plain' }));
+    await waitFor(() => expect(runAction).toHaveBeenCalledWith('attachment.add', {
+      name: '流式资料.txt', mediaType: 'text/plain', uploadId: 'upload-' + 'a'.repeat(36),
+    }));
+    const payload = (runAction.mock.calls[0] as any[])[1];
+    expect(payload).not.toHaveProperty('data');
+
+    uploadAttachment.mockResolvedValueOnce({ uploadId: 42, bytes: 3 } as any);
+    runAction.mockClear();
+    fireEvent.change(screen.getByLabelText('上传图片或文件'), { target: { files: [new File(['x'], '坏.txt', { type: 'text/plain' })] } });
+    expect(await screen.findByText('附件上传失败，请重试。')).toBeTruthy();
+    expect(runAction).not.toHaveBeenCalled();
+
+    uploadAttachment.mockRejectedValueOnce(new Error('网络中断，上传失败'));
+    fireEvent.change(screen.getByLabelText('上传图片或文件'), { target: { files: [new File(['y'], '断.txt', { type: 'text/plain' })] } });
+    expect(await screen.findByText('网络中断，上传失败')).toBeTruthy();
+    expect(runAction).not.toHaveBeenCalled();
   });
 
   it('caps the tray at eight files client-side and handles an empty selected list', async () => {

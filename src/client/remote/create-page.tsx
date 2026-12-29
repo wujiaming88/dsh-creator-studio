@@ -688,6 +688,14 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       }
     }
 
+    async function uploadAttachment(file: Blob, meta: { name: string; mediaType: string }) {
+      if (!ready) throw new Error('远端尚未连接，请先连接并预检。');
+      if (typeof api.uploadAttachment !== 'function') throw new Error('当前远端客户端不支持流式上传。');
+      const target = await ensureConversation();
+      if (!target) throw new Error('请先选择 Bot 或新建对话。');
+      return api.uploadAttachment(file, meta);
+    }
+
     async function ensureConversation(): Promise<string | null> {
       const currentId = currentRef.current;
       const store = sessionStoreRef.current;
@@ -1276,6 +1284,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           busy={busy}
           refreshSnapshot={refreshCurrent}
           locationPicker={locationPicker}
+          uploadAttachment={typeof api.uploadAttachment === 'function' ? uploadAttachment : undefined}
           extraContext={presetNode}
           composerNotices={composerNotices}
           extraComposerActions={composerActions}

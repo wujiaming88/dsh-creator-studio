@@ -12,8 +12,8 @@ import { createHash as createHash9 } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 // src/host/remote/runtime.ts
-import { createHash as createHash5, randomUUID as randomUUID4 } from "node:crypto";
-import { mkdir as mkdir5, readFile as readFile3, realpath as realpath2, stat as stat2, writeFile as writeFile4 } from "node:fs/promises";
+import { createHash as createHash5, randomUUID as randomUUID5 } from "node:crypto";
+import { mkdir as mkdir6, readFile as readFile4, realpath as realpath2, stat as stat3, writeFile as writeFile4 } from "node:fs/promises";
 import { createReadStream, mkdirSync as mkdirSync2, realpathSync } from "node:fs";
 import path6 from "node:path";
 
@@ -19736,7 +19736,7 @@ function date4(params) {
 
 // src/shared/remote.ts
 var REMOTE_PROTOCOL_VERSION = 1;
-var REMOTE_RUNTIME_VERSION = "0.27.4";
+var REMOTE_RUNTIME_VERSION = "0.27.5";
 var REMOTE_LOCAL_API = "/creator-studio/api/remote";
 var REMOTE_RUNTIME_API = "/creator-studio/runtime";
 var REMOTE_PREPARE_SERVER_STEPS = ["verify", "node", "upload", "install"];
@@ -19774,6 +19774,7 @@ function remoteFailure(error63, fallback = "REMOTE_ERROR") {
     INVALID_STATE: "\u5F53\u524D\u8FDC\u7AEF\u72B6\u6001\u4E0D\u652F\u6301\u6B64\u64CD\u4F5C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002",
     NOT_PREPARED: "\u8FDC\u7AEF\u73AF\u5883\u5C1A\u672A\u51C6\u5907\uFF0C\u8BF7\u5148\u70B9\u51FB\u300C\u51C6\u5907\u73AF\u5883\u5E76\u8FDE\u63A5\u300D\u3002",
     HOST_IDENTITY: "\u8FDC\u7AEF\u4E3B\u673A\u8EAB\u4EFD\u4E0E\u5DF2\u4FDD\u5B58\u8BB0\u5F55\u4E0D\u4E00\u81F4\uFF0C\u5DF2\u505C\u6B62\u8FDE\u63A5\u3002",
+    PAYLOAD_TOO_LARGE: "\u9644\u4EF6\u6216\u4EA4\u4ED8\u6587\u4EF6\u8D85\u8FC7\u5927\u5C0F\u4E0A\u9650\u3002",
     VALIDATION_ERROR: "\u8FDC\u7AEF\u64CD\u4F5C\u53C2\u6570\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u8F93\u5165\u3002",
     VERSION_MISMATCH: "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0D\u5339\u914D\uFF0C\u8BF7\u66F4\u65B0\u540E\u518D\u521B\u5EFA\u4EFB\u52A1\u3002",
     IDENTITY_MISMATCH: "\u8FDC\u7AEF\u90E8\u7F72\u8EAB\u4EFD\u53D1\u751F\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u8BBF\u95EE\u539F\u4F1A\u8BDD\u3002",
@@ -19804,8 +19805,8 @@ function resourceRevisionKey(command) {
 }
 
 // src/host/studio.ts
-import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
-import { mkdir as mkdir4, writeFile as writeFile3 } from "node:fs/promises";
+import { createHash as createHash2, randomUUID as randomUUID3 } from "node:crypto";
+import { mkdir as mkdir5, writeFile as writeFile3 } from "node:fs/promises";
 import path5 from "node:path";
 
 // src/host/agent-session.ts
@@ -19824,7 +19825,10 @@ var VIDEO_GENERATE_TOOL_NAME = "creator_studio_video_generate";
 var AUDIO_GENERATE_TOOL_NAME = "creator_studio_audio_generate";
 var THREE_D_GENERATE_TOOL_NAME = "creator_studio_3d_generate";
 var MAX_CREATION_ATTACHMENTS = 8;
-var MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+var MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;
+var MAX_JSON_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+var MAX_ARTIFACT_DOWNLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+var ATTACHMENT_UPLOAD_TIMEOUT_MS = 30 * 60 * 1e3;
 
 // src/host/skill-folder.ts
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -21283,6 +21287,87 @@ function createSeedData(now, _makeId) {
   };
 }
 
+// src/host/uploads.ts
+import { randomUUID as randomUUID2 } from "node:crypto";
+import { mkdir as mkdir3, open as open2, readFile as readFile2, readdir, rename, rm as rm2, stat } from "node:fs/promises";
+import { join } from "node:path";
+var UPLOAD_ID_RE = /^upload-[a-f0-9-]{36}$/;
+var UPLOAD_FILE_RE = /^upload-[a-f0-9-]{36}\.(bin|part)$/;
+var MAX_UPLOAD_AGE_MS = 24 * 60 * 60 * 1e3;
+function uploadsDir(rootDir) {
+  return join(rootDir, "uploads");
+}
+async function cleanupOldUploads(dir) {
+  try {
+    const cutoff = Date.now() - MAX_UPLOAD_AGE_MS;
+    for (const name2 of await readdir(dir)) {
+      if (!UPLOAD_FILE_RE.test(name2)) continue;
+      const file2 = join(dir, name2);
+      const info = await stat(file2).catch(() => null);
+      if (info && info.mtimeMs < cutoff) await rm2(file2, { force: true });
+    }
+  } catch {
+  }
+}
+async function saveUploadStream(rootDir, stream, limit = MAX_ATTACHMENT_BYTES) {
+  const dir = uploadsDir(rootDir);
+  await mkdir3(dir, { recursive: true, mode: 448 });
+  await cleanupOldUploads(dir);
+  const uploadId = `upload-${randomUUID2()}`;
+  const part = join(dir, `${uploadId}.part`);
+  const final = join(dir, `${uploadId}.bin`);
+  let handle;
+  let bytes = 0;
+  try {
+    handle = await open2(part, "w", 384);
+    for await (const raw of stream) {
+      const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+      bytes += chunk.length;
+      if (bytes > limit) {
+        throw Object.assign(new Error(`\u9644\u4EF6\u8D85\u8FC7\u5355\u4E2A ${Math.round(limit / (1024 * 1024))} MB \u4E0A\u9650\u3002`), { code: "PAYLOAD_TOO_LARGE" });
+      }
+      let offset = 0;
+      while (offset < chunk.length) {
+        const { bytesWritten } = await handle.write(chunk, offset, chunk.length - offset);
+        if (!bytesWritten) throw new Error("\u5199\u5165\u4E0A\u4F20\u6587\u4EF6\u5931\u8D25\u3002");
+        offset += bytesWritten;
+      }
+    }
+    await handle.close();
+    handle = void 0;
+    await rename(part, final);
+    return { uploadId, bytes };
+  } catch (error63) {
+    try {
+      await handle?.close();
+    } catch {
+    }
+    await rm2(part, { force: true });
+    await rm2(final, { force: true });
+    throw error63;
+  }
+}
+async function readUpload(rootDir, uploadId, limit = MAX_ATTACHMENT_BYTES) {
+  const id2 = typeof uploadId === "string" ? uploadId.trim() : "";
+  if (!UPLOAD_ID_RE.test(id2)) {
+    throw Object.assign(new Error("\u4E0A\u4F20\u6807\u8BC6\u65E0\u6548\uFF0C\u8BF7\u91CD\u65B0\u4E0A\u4F20\u9644\u4EF6\u3002"), { code: "VALIDATION_ERROR" });
+  }
+  const file2 = join(uploadsDir(rootDir), `${id2}.bin`);
+  const info = await stat(file2).catch(() => null);
+  if (!info || !info.isFile()) {
+    throw Object.assign(new Error("\u4E0A\u4F20\u5185\u5BB9\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u4E0A\u4F20\u9644\u4EF6\u3002"), { code: "NOT_FOUND" });
+  }
+  if (info.size > limit) {
+    await rm2(file2, { force: true });
+    throw Object.assign(new Error(`\u9644\u4EF6\u8D85\u8FC7\u5355\u4E2A ${Math.round(limit / (1024 * 1024))} MB \u4E0A\u9650\u3002`), { code: "PAYLOAD_TOO_LARGE" });
+  }
+  try {
+    return new Uint8Array(await readFile2(file2));
+  } finally {
+    await rm2(file2, { force: true });
+  }
+}
+
 // src/host/db/studio-db.ts
 import Database from "better-sqlite3";
 
@@ -22350,7 +22435,7 @@ function sql(strings, ...params) {
     return new SQL([new StringChunk(str)]);
   }
   sql2.raw = raw;
-  function join4(chunks, separator) {
+  function join5(chunks, separator) {
     const result = [];
     for (const [i, chunk] of chunks.entries()) {
       if (i > 0 && separator !== void 0) {
@@ -22360,7 +22445,7 @@ function sql(strings, ...params) {
     }
     return new SQL(result);
   }
-  sql2.join = join4;
+  sql2.join = join5;
   function identifier(value) {
     return new Name(value);
   }
@@ -24821,7 +24906,7 @@ var SQLiteSelectQueryBuilderBase = class extends TypedQueryBuilder {
       const baseTableName = this.tableName;
       const tableName = getTableLikeName(table);
       for (const item of extractUsedTable(table)) this.usedTables.add(item);
-      if (typeof tableName === "string" && this.config.joins?.some((join4) => join4.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins?.some((join5) => join5.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (!this.isPartialSelect) {
@@ -25680,7 +25765,7 @@ var SQLiteUpdateBase = class extends QueryPromise {
   createJoin(joinType) {
     return (table, on) => {
       const tableName = getTableLikeName(table);
-      if (typeof tableName === "string" && this.config.joins.some((join4) => join4.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins.some((join5) => join5.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (typeof on === "function") {
@@ -27298,7 +27383,7 @@ var actionPayloadSchemas = {
     sessionId: text2,
     deliverables: external_exports.array(external_exports.string().max(500)).max(80).optional()
   }),
-  "attachment.add": external_exports.looseObject({ data: text2, mediaType: text2, name: text2 }),
+  "attachment.add": external_exports.looseObject({ data: text2, mediaType: text2, name: text2, uploadId: text2 }),
   "attachment.remove": external_exports.looseObject({ attachmentId: text2 }),
   "attachment.clear": external_exports.looseObject({}),
   "model.catalog": external_exports.looseObject({}),
@@ -27314,7 +27399,7 @@ var actionPayloadSchemas = {
 };
 
 // src/host/artifacts.ts
-import { mkdir as mkdir3, readFile as readFile2, readdir, realpath, stat, writeFile as writeFile2 } from "node:fs/promises";
+import { mkdir as mkdir4, readFile as readFile3, readdir as readdir2, realpath, stat as stat2, writeFile as writeFile2 } from "node:fs/promises";
 import path4 from "node:path";
 var ARTIFACT_MANIFEST_DIR = ".creator-studio";
 var ARTIFACT_MANIFEST_NAME = "deliverables.json";
@@ -27412,7 +27497,7 @@ async function resolveFile(root, relativePath) {
   if (!pathInside(root, resolved)) throw new Error(`\u4EA4\u4ED8\u6587\u4EF6\u4E0D\u5728\u5F53\u524D\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u5185\uFF1A${relativePath}`);
   let info;
   try {
-    info = await stat(resolved);
+    info = await stat2(resolved);
   } catch {
     throw new Error(`\u4EA4\u4ED8\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${relativePath}`);
   }
@@ -27445,7 +27530,7 @@ async function resolveDeclaredArtifacts(sessionDir, rawPaths) {
 async function writeArtifactManifest(sessionDir, paths, recordedAt) {
   const root = await validateRoot(sessionDir);
   const directory = path4.join(root, ARTIFACT_MANIFEST_DIR);
-  await mkdir3(directory, { recursive: true });
+  await mkdir4(directory, { recursive: true });
   const directoryReal = await realpath(directory);
   if (!pathInside(root, directoryReal)) throw new Error("\u4EA4\u4ED8\u6E05\u5355\u76EE\u5F55\u4E0D\u5728\u5F53\u524D\u6267\u884C\u4F1A\u8BDD\u76EE\u5F55\u5185\u3002");
   const manifest = { version: 1, recordedAt, paths: [...paths] };
@@ -27455,7 +27540,7 @@ async function writeArtifactManifest(sessionDir, paths, recordedAt) {
 async function readArtifactManifest(root) {
   let text4;
   try {
-    text4 = await readFile2(manifestPath(root), "utf8");
+    text4 = await readFile3(manifestPath(root), "utf8");
   } catch {
     return null;
   }
@@ -27478,7 +27563,7 @@ async function readArtifactManifest(root) {
 async function walkOutputDirectory(directory, relativePrefix, depth, output2) {
   let entries;
   try {
-    entries = await readdir(directory, { withFileTypes: true });
+    entries = await readdir2(directory, { withFileTypes: true });
   } catch {
     return;
   }
@@ -27496,7 +27581,7 @@ async function walkOutputDirectory(directory, relativePrefix, depth, output2) {
 async function discoverLegacyArtifacts(root) {
   let entries;
   try {
-    entries = await readdir(root, { withFileTypes: true });
+    entries = await readdir2(root, { withFileTypes: true });
   } catch {
     return [];
   }
@@ -27570,7 +27655,7 @@ var StudioError = class extends Error {
   }
 };
 var clone2 = (value) => structuredClone(value);
-var defaultMakeId = (prefix) => `${prefix}_${randomUUID2().replace(/-/g, "").slice(0, 12)}`;
+var defaultMakeId = (prefix) => `${prefix}_${randomUUID3().replace(/-/g, "").slice(0, 12)}`;
 var SKILL_COLORS = ["#3B82F6", "#7C5CFF", "#F25F7A", "#D97706", "#0EA5A4", "#8B5CF6"];
 var MAX_CREATIONS = 100;
 function record2(value) {
@@ -27774,6 +27859,22 @@ var StudioEngine = class {
    * Resolve one allow-listed delivery file from the conversation workspace.
    * The HTTP layer streams the returned absolute path after re-validating it.
    */
+  /** Stream a browser upload to a private temporary file; attachment.add consumes it by uploadId. */
+  async saveUploadStream(stream) {
+    this.assertOpen();
+    await this.init();
+    this.assertOpen();
+    await this.pending;
+    try {
+      return await saveUploadStream(this.rootDir, stream, MAX_ATTACHMENT_BYTES);
+    } catch (error63) {
+      const code = typeof error63?.code === "string" ? error63.code : "";
+      if (code === "PAYLOAD_TOO_LARGE" || code === "VALIDATION_ERROR" || code === "NOT_FOUND") {
+        throw new StudioError(errorMessage2(error63), code);
+      }
+      throw new StudioError("\u4E0A\u4F20\u9644\u4EF6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002", "IO_ERROR");
+    }
+  }
   async artifactFileInfo(creationId, relativePath) {
     this.assertOpen();
     await this.init();
@@ -27932,12 +28033,38 @@ var StudioEngine = class {
       throw new StudioError("DSH \u9644\u4EF6\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u6DFB\u52A0\u4E0A\u4F20\u9644\u4EF6\u3002", "ATTACHMENTS_UNAVAILABLE");
     }
     const name2 = clip(asText(payload.name).trim(), 240) || "\u672A\u547D\u540D\u9644\u4EF6";
-    const mediaType = (asText(payload.mediaType).trim().toLowerCase() || "application/octet-stream").slice(0, 100);
-    const encoded = asText(payload.data);
-    if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
-      throw new StudioError(`\u9644\u4EF6\u300C${name2}\u300D\u7684\u5185\u5BB9\u4E0D\u662F\u6709\u6548\u7684\u4E0A\u4F20\u6570\u636E\u3002`, "VALIDATION_ERROR");
+    const uploadId = asText(payload.uploadId).trim();
+    let bytes;
+    if (uploadId) {
+      try {
+        bytes = await readUpload(this.rootDir, uploadId, MAX_ATTACHMENT_BYTES);
+      } catch (error63) {
+        const code = typeof error63?.code === "string" ? error63.code : "";
+        if (code === "VALIDATION_ERROR" || code === "NOT_FOUND" || code === "PAYLOAD_TOO_LARGE") {
+          throw new StudioError(errorMessage2(error63), code);
+        }
+        throw new StudioError("\u8BFB\u53D6\u4E0A\u4F20\u9644\u4EF6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002", "IO_ERROR");
+      }
+    } else {
+      const encoded = asText(payload.data);
+      if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
+        throw new StudioError(`\u9644\u4EF6\u300C${name2}\u300D\u7684\u5185\u5BB9\u4E0D\u662F\u6709\u6548\u7684\u4E0A\u4F20\u6570\u636E\u3002`, "VALIDATION_ERROR");
+      }
+      const decoded = Buffer.from(encoded, "base64");
+      if (decoded.length > MAX_JSON_ATTACHMENT_BYTES) {
+        throw new StudioError(`\u9644\u4EF6\u300C${name2}\u300D\u8D85\u8FC7\u65E7\u7248 JSON \u4E0A\u4F20\u4E0A\u9650\uFF08${MAX_JSON_ATTACHMENT_BYTES / (1024 * 1024)} MB\uFF09\uFF0C\u8BF7\u4F7F\u7528\u6D41\u5F0F\u4E0A\u4F20\u3002`, "VALIDATION_ERROR");
+      }
+      bytes = new Uint8Array(decoded);
     }
-    const bytes = Buffer.from(encoded, "base64");
+    return this.addAttachmentBytes(data, payload, bytes);
+  }
+  async addAttachmentBytes(data, payload, bytes) {
+    const store = this.attachmentStore;
+    if (!store) {
+      throw new StudioError("DSH \u9644\u4EF6\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u6DFB\u52A0\u4E0A\u4F20\u9644\u4EF6\u3002", "ATTACHMENTS_UNAVAILABLE");
+    }
+    const name2 = clip(asText(payload.name).trim(), 240) || "\u672A\u547D\u540D\u9644\u4EF6";
+    const mediaType = (asText(payload.mediaType).trim().toLowerCase() || "application/octet-stream").slice(0, 100);
     if (bytes.length > MAX_ATTACHMENT_BYTES) {
       throw new StudioError(`\u9644\u4EF6\u300C${name2}\u300D\u8D85\u8FC7\u5355\u4E2A ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
     }
@@ -27953,7 +28080,7 @@ var StudioEngine = class {
     let attachment;
     try {
       if (isImageMediaType(mediaType)) {
-        const ref = await this.attachmentStore.saveImage({ data: new Uint8Array(bytes), mediaType, name: name2 });
+        const ref = await store.saveImage({ data: new Uint8Array(bytes), mediaType, name: name2 });
         attachment = {
           id: this.makeId("attachment"),
           kind: "image",
@@ -27965,7 +28092,7 @@ var StudioEngine = class {
           image: clone2(ref)
         };
       } else {
-        const ref = await this.attachmentStore.saveFile({ data: new Uint8Array(bytes), name: name2 });
+        const ref = await store.saveFile({ data: new Uint8Array(bytes), name: name2 });
         attachment = {
           id: this.makeId("attachment"),
           kind: "file",
@@ -28396,7 +28523,7 @@ ${resultB.text}`, "\u8BF7\u8FD4\u56DE\u8BC4\u5BA1 JSON\u3002"].join("\n\n");
   async writeBriefFile(creationId, title, content) {
     if (this.runtime.writeBriefFile) return this.runtime.writeBriefFile(creationId, title, content);
     const file2 = this.briefFilePath(creationId);
-    await mkdir4(path5.dirname(file2), { recursive: true });
+    await mkdir5(path5.dirname(file2), { recursive: true });
     await writeFile3(file2, `# ${title.trim()}
 
 ${content.trim()}
@@ -28871,7 +28998,7 @@ function errorMessage2(error63) {
 }
 
 // src/host/remote/runtime-store.ts
-import { createHash as createHash3, randomUUID as randomUUID3 } from "node:crypto";
+import { createHash as createHash3, randomUUID as randomUUID4 } from "node:crypto";
 function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") return `{${Object.entries(value).filter(([, v]) => v !== void 0).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
@@ -28888,8 +29015,8 @@ var RemoteRuntimeStore = class {
     if (version3 && version3 !== "1") throw Object.assign(new Error("\u8FDC\u7AEF\u63A7\u5236\u8868\u7248\u672C\u4E0D\u517C\u5BB9"), { code: "CORRUPT_STATE" });
     sqlite.transaction(() => {
       if (!version3) this.setMeta("schemaVersion", "1");
-      if (!this.meta("deploymentId")) this.setMeta("deploymentId", randomUUID3());
-      if (!this.meta("sourceId")) this.setMeta("sourceId", randomUUID3());
+      if (!this.meta("deploymentId")) this.setMeta("deploymentId", randomUUID4());
+      if (!this.meta("sourceId")) this.setMeta("sourceId", randomUUID4());
     })();
     this.deploymentId = this.meta("deploymentId");
     this.sourceId = this.meta("sourceId");
@@ -29315,7 +29442,7 @@ var RemoteStudioCoordinator = class {
       launchConversation: async (call) => {
         const ctx = this.context;
         if (!ctx) return fail2("\u4F1A\u8BDD\u51C6\u5907\u5FC5\u987B\u5C5E\u4E8E\u5DF2\u6301\u4E45\u64CD\u4F5C", "FORBIDDEN");
-        const id2 = call.sessionId || `creator-studio-${randomUUID4()}`;
+        const id2 = call.sessionId || `creator-studio-${randomUUID5()}`;
         const binding = this.db().binding(id2);
         const pinned = binding?.spec ?? this.pinnedCall(call);
         const preset = await this.resolvePreset(pinned.agentPreset);
@@ -29377,7 +29504,7 @@ ${content}
   staged = /* @__PURE__ */ new Map();
   toolEpochs = /* @__PURE__ */ new Map();
   fileActionKey;
-  bootId = randomUUID4();
+  bootId = randomUUID5();
   closed = false;
   db() {
     if (!this.store) return fail2("\u8FDC\u7AEF\u5C1A\u672A\u521D\u59CB\u5316");
@@ -29389,6 +29516,10 @@ ${content}
       this.store = new RemoteRuntimeStore(await this.engine.controlDatabase());
     })();
     await this.initializing;
+  }
+  async saveUploadStream(stream) {
+    await this.init();
+    return this.engine.saveUploadStream(stream);
   }
   close() {
     if (this.closed) return;
@@ -29835,7 +29966,7 @@ ${content}
     }
     const services = this.options.services, spec = binding.spec, preset = String(spec.agentPreset);
     if (typeof services.agents?.create !== "function") return fail2("\u8FDC\u7AEF Native Agent \u670D\u52A1\u7F3A\u5931", "MODEL_UNAVAILABLE");
-    await mkdir5(binding.cwd, { recursive: true });
+    await mkdir6(binding.cwd, { recursive: true });
     const cwd = await realpath2(binding.cwd);
     if (cwd !== await realpath2(path6.join(this.rootDir, "sessions", binding.sessionId))) return fail2("\u4F1A\u8BDD\u76EE\u5F55\u4E0D\u5339\u914D", "FORBIDDEN");
     const nativeSkills = this.nativeSkills(preset);
@@ -29979,7 +30110,7 @@ ${content}
       const agent = this.live.get(convo.sessionId)?.agent ?? this.options.services.agents?.get?.(convo.sessionId);
       if (!agent || typeof agent.whenIdle !== "function" || typeof agent.session?.readEvents !== "function") return fail2("\u65E0\u6CD5\u786E\u8BC1 Native \u505C\u6B62\uFF0C\u72B6\u6001\u672A\u77E5", "NATIVE_STOP_UNKNOWN");
       const before = await agent.session.readEvents(0), beforeCount = before.length;
-      const open3 = before.filter((e) => e.type === "turn/start").length > before.filter((e) => e.type === "turn/end").length;
+      const open4 = before.filter((e) => e.type === "turn/start").length > before.filter((e) => e.type === "turn/end").length;
       if (abandoning || command.action === "session.queue.clear") {
         if (typeof agent.inbox?.clear !== "function") return fail2("\u7F3A\u5C11\u516C\u5F00\u961F\u5217\u6E05\u7406\u80FD\u529B", "NATIVE_STOP_UNKNOWN");
         agent.inbox.clear();
@@ -29990,13 +30121,13 @@ ${content}
         s.saveOperation(op);
         return this.response(op.receipt, convo.id);
       }
-      s.put("stopCut", command.operationId, { sessionId: convo.sessionId, creationId: creation.id, epoch: s.termination(creation.id).epoch, beforeCount, openTurn: open3, queueClearReturned: abandoning || agent.inbox?.nextTurn?.length === 0 && agent.inbox?.nextStep?.length === 0 });
+      s.put("stopCut", command.operationId, { sessionId: convo.sessionId, creationId: creation.id, epoch: s.termination(creation.id).epoch, beforeCount, openTurn: open4, queueClearReturned: abandoning || agent.inbox?.nextTurn?.length === 0 && agent.inbox?.nextStep?.length === 0 });
       const controller = this.options.services.sessionController;
       if (typeof controller?.cancel !== "function") return fail2("\u7F3A\u5C11 Native \u505C\u6B62\u80FD\u529B", "NATIVE_STOP_UNKNOWN");
       await controller.cancel({ sessionId: convo.sessionId });
       await agent.whenIdle();
       const after = await agent.session.readEvents(0);
-      if (agent.status !== "idle" || abandoning && (agent.inbox.nextTurn.length || agent.inbox.nextStep.length) || open3 && !after.slice(beforeCount).some((e) => e.type === "turn/end")) return fail2("\u672A\u786E\u8BC1\u76EE\u6807\u8F6E\u6B21\u548C\u961F\u5217\u7ED3\u7B97", "NATIVE_STOP_UNKNOWN");
+      if (agent.status !== "idle" || abandoning && (agent.inbox.nextTurn.length || agent.inbox.nextStep.length) || open4 && !after.slice(beforeCount).some((e) => e.type === "turn/end")) return fail2("\u672A\u786E\u8BC1\u76EE\u6807\u8F6E\u6B21\u548C\u961F\u5217\u7ED3\u7B97", "NATIVE_STOP_UNKNOWN");
       s.sqlite.transaction(() => {
         if (abandoning) {
           const t = s.termination(creation.id);
@@ -30023,7 +30154,7 @@ ${content}
   async stageFile(kind, key, text4, paths) {
     const revision = createHash5("sha256").update(text4).digest("hex");
     const dir = path6.join(this.rootDir, "remote-files", kind, key);
-    await mkdir5(dir, { recursive: true });
+    await mkdir6(dir, { recursive: true });
     const actual = await realpath2(dir), root = await realpath2(this.rootDir);
     if (!actual.startsWith(root + path6.sep)) return fail2("\u8FDC\u7AEF\u6587\u4EF6\u76EE\u5F55\u8D8A\u754C", "FORBIDDEN");
     const absolutePath = path6.join(actual, revision + (kind === "brief" ? ".md" : ".json"));
@@ -30031,7 +30162,7 @@ ${content}
       await writeFile4(absolutePath, text4, { encoding: "utf8", flag: "wx", mode: 384 });
     } catch (error63) {
       if (error63.code !== "EEXIST") throw error63;
-      if (await readFile3(absolutePath, "utf8") !== text4) return fail2("\u4E0D\u53EF\u53D8\u6587\u4EF6\u6458\u8981\u51B2\u7A81", "IO_ERROR");
+      if (await readFile4(absolutePath, "utf8") !== text4) return fail2("\u4E0D\u53EF\u53D8\u6587\u4EF6\u6458\u8981\u51B2\u7A81", "IO_ERROR");
     }
     return { kind, key, revision, absolutePath, ...paths ? { paths } : {} };
   }
@@ -30050,7 +30181,7 @@ ${content}
   async resolveFile(dir, raw) {
     const p = normalizeArtifactPath(raw), root = await realpath2(dir), target = await realpath2(path6.join(root, p));
     if (!target.startsWith(root + path6.sep)) return fail2("\u4EA4\u4ED8\u6587\u4EF6\u8D8A\u51FA\u4F1A\u8BDD\u76EE\u5F55", "FORBIDDEN");
-    const info = await stat2(target);
+    const info = await stat3(target);
     if (!info.isFile()) return fail2("\u4EA4\u4ED8\u4E0D\u662F\u5E38\u89C4\u6587\u4EF6", "NOT_FOUND");
     return { absolutePath: target, artifact: { path: p, name: path6.posix.basename(p), ...classifyArtifact(p), bytes: info.size, source: "declared" } };
   }
@@ -30060,10 +30191,10 @@ ${content}
     if (!c.executedAt || !c.completedAt || convo.archivedAt || this.db().termination(id2).requestedAt || !this.ownsSession(convo.sessionId)) return fail2("\u4EA4\u4ED8\u5F53\u524D\u4E0D\u53EF\u8BFB\u53D6", "FORBIDDEN");
     const file2 = this.db().get("file", `manifest:${convo.sessionId}`);
     if (!file2 || !file2.paths?.includes(normalizeArtifactPath(p))) return fail2("\u627E\u4E0D\u5230\u5DF2\u63D0\u4EA4\u4EA4\u4ED8", "NOT_FOUND");
-    const info = await this.resolveFile(path6.join(this.rootDir, "sessions", convo.sessionId), p), before = await stat2(info.absolutePath);
+    const info = await this.resolveFile(path6.join(this.rootDir, "sessions", convo.sessionId), p), before = await stat3(info.absolutePath);
     const hash2 = createHash5("sha256");
     for await (const chunk of createReadStream(info.absolutePath)) hash2.update(chunk);
-    const after = await stat2(info.absolutePath);
+    const after = await stat3(info.absolutePath);
     if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) return fail2("\u4EA4\u4ED8\u6587\u4EF6\u8BFB\u53D6\u65F6\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0", "REVISION_CONFLICT");
     const current = digest([file2.revision, hash2.digest("hex"), after.size]);
     if (revision && revision !== current) return fail2("\u4EA4\u4ED8\u7248\u672C\u5DF2\u66F4\u65B0", "REVISION_CONFLICT");
@@ -30121,6 +30252,7 @@ function statusFor(error63) {
   if (error63 instanceof HttpError) return error63.status;
   if (!(error63 instanceof StudioError)) return 500;
   if (error63.code === "NOT_FOUND") return 404;
+  if (error63.code === "PAYLOAD_TOO_LARGE") return 413;
   if (error63.code === "INVALID_STATE") return 409;
   if (error63.code === "CORRUPT_STATE" || error63.code === "IO_ERROR") return 500;
   return 400;
@@ -30208,6 +30340,10 @@ function createStudioHandler(engine, options = {}) {
         if (method !== "GET") return methodNotAllowed(res, "GET");
         return sendJson(res, 200, await engine.snapshot());
       }
+      if (pathname === "/attachment/upload") {
+        if (method !== "POST") return methodNotAllowed(res, "POST");
+        return sendJson(res, 200, await engine.saveUploadStream(req));
+      }
       if (pathname === "/action") {
         if (method !== "POST") return methodNotAllowed(res, "POST");
         let body3;
@@ -30231,6 +30367,9 @@ function createStudioHandler(engine, options = {}) {
           throw new HttpError(400, "INVALID_REQUEST", "\u8BF7\u6C42\u7F3A\u5C11\u521B\u4F5C ID \u6216\u6587\u4EF6\u8DEF\u5F84\u3002");
         }
         const info = await engine.artifactFileInfo(creationId, relativePath);
+        if (info.artifact.bytes > MAX_ARTIFACT_DOWNLOAD_BYTES) {
+          throw new HttpError(413, "PAYLOAD_TOO_LARGE", `\u4EA4\u4ED8\u6587\u4EF6\u8D85\u8FC7 ${MAX_ARTIFACT_DOWNLOAD_BYTES / (1024 * 1024 * 1024)} GB \u4E0B\u8F7D\u4E0A\u9650\u3002`);
+        }
         return sendArtifact(res, info, url2.searchParams.get("download") === "1");
       }
       sendJson(res, 404, { error: { code: "NOT_FOUND", message: "\u63A5\u53E3\u4E0D\u5B58\u5728\u3002" } });
@@ -30298,6 +30437,13 @@ function createRemoteRuntimeHandler(coordinator, connection, options = {}) {
         res.setHeader("Allow", "POST");
         return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
       }
+      if (route === "/attachment/upload") {
+        if (req.method !== "POST") {
+          res.setHeader("Allow", "POST");
+          return error62("METHOD_NOT_ALLOWED", "\u8BF7\u6C42\u65B9\u6CD5\u4E0D\u652F\u6301", 405);
+        }
+        return json2(res, 200, await coordinator.saveUploadStream(req));
+      }
       const expected = ["/action", "/deploy"].includes(route) ? "POST" : "GET";
       if (req.method !== expected) {
         res.setHeader("Allow", expected);
@@ -30323,6 +30469,7 @@ function createRemoteRuntimeHandler(coordinator, connection, options = {}) {
         const id2 = url2.searchParams.get("creationId"), p = url2.searchParams.get("path");
         if (!id2 || !p) return error62("INVALID_REQUEST", "\u7F3A\u5C11\u521B\u4F5C\u6216\u6587\u4EF6\u8DEF\u5F84");
         const info = await coordinator.artifactFileInfo(id2, p, url2.searchParams.get("revision") || void 0);
+        if (info.artifact.bytes > MAX_ARTIFACT_DOWNLOAD_BYTES) return error62("PAYLOAD_TOO_LARGE", `\u4EA4\u4ED8\u6587\u4EF6\u8D85\u8FC7 ${MAX_ARTIFACT_DOWNLOAD_BYTES / (1024 * 1024 * 1024)} GB \u4E0B\u8F7D\u4E0A\u9650\u3002`, 413);
         const download2 = url2.searchParams.get("download") === "1" || info.artifact.kind === "other";
         res.statusCode = 200;
         res.setHeader("Content-Type", download2 ? "application/octet-stream" : info.artifact.kind === "image" ? info.artifact.mediaType : "text/plain; charset=utf-8");
@@ -30339,7 +30486,7 @@ function createRemoteRuntimeHandler(coordinator, connection, options = {}) {
       }
       return error62("NOT_FOUND", "\u8FDC\u7AEF\u63A5\u53E3\u4E0D\u5B58\u5728", 404);
     } catch (e) {
-      const f = remoteFailure(e), status = e.status ?? (f.code === "NOT_FOUND" ? 404 : /CONFLICT|INVALID_STATE|ABANDONED|FENCED/.test(f.code) ? 409 : f.code === "FORBIDDEN" ? 403 : f.code === "AUTH_REQUIRED" ? 401 : f.code === "MODEL_CONFIG_ERROR" || f.code === "MODEL_CONFIG_UNAVAILABLE" ? 400 : 500);
+      const f = remoteFailure(e), status = e.status ?? (f.code === "NOT_FOUND" ? 404 : /CONFLICT|INVALID_STATE|ABANDONED|FENCED/.test(f.code) ? 409 : f.code === "FORBIDDEN" ? 403 : f.code === "PAYLOAD_TOO_LARGE" ? 413 : f.code === "AUTH_REQUIRED" ? 401 : f.code === "MODEL_CONFIG_ERROR" || f.code === "MODEL_CONFIG_UNAVAILABLE" ? 400 : 500);
       json2(res, status, { error: { code: f.code, message: status >= 500 ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u6682\u65F6\u4E0D\u53EF\u7528" : f.message } });
     }
   };
@@ -30349,13 +30496,15 @@ function createRemoteRuntimeRoute(coordinator, connection, options = {}) {
 }
 
 // src/host/remote/control.ts
-import { createHash as createHash7, randomUUID as randomUUID8 } from "node:crypto";
+import { createHash as createHash7, randomUUID as randomUUID9 } from "node:crypto";
 import { createReadStream as createReadStream5 } from "node:fs";
-import { mkdir as mkdir7, readFile as readFile5, writeFile as writeFile5, rename as rename2 } from "node:fs/promises";
-import { join as join3, basename as basename2 } from "node:path";
+import { mkdir as mkdir8, readFile as readFile6, writeFile as writeFile5, rename as rename3 } from "node:fs/promises";
+import { Readable as Readable3 } from "node:stream";
+import { join as join4, basename as basename2 } from "node:path";
 
 // src/host/remote/client.ts
-import { randomUUID as randomUUID5 } from "node:crypto";
+import { randomUUID as randomUUID6 } from "node:crypto";
+import { Readable } from "node:stream";
 import WebSocket from "ws";
 var REMOTE_FOLLOW_MAX_MESSAGES = 15;
 var REMOTE_FOLLOW_TURN_WINDOW = { minMessages: 5, minTurns: 1 };
@@ -30630,17 +30779,32 @@ var RemoteDshClient = class {
     if (revision !== void 0) query.set("revision", String(revision));
     const response = await this.request(new URL(`${REMOTE_RUNTIME_API}/artifact?${query}`, this.base));
     await this.checkStatus(response);
-    const bytes = await this.readBytes(response, epoch);
+    const declared = Number(response.headers.get("content-length") || 0);
+    if (Number.isFinite(declared) && declared > MAX_ARTIFACT_DOWNLOAD_BYTES) {
+      await this.cancelBody(response);
+      throw new RemoteClientError("LIMIT");
+    }
     const headers = new Headers(response.headers);
     headers.delete("set-cookie");
-    headers.delete("content-length");
-    headers.delete("content-encoding");
-    return new Response(bytes, { status: response.status, headers });
+    if (headers.has("content-encoding")) {
+      headers.delete("content-encoding");
+      headers.delete("content-length");
+    }
+    return new Response(response.body, { status: response.status, headers });
+  }
+  async uploadAttachment(stream) {
+    this.requireConnection(true);
+    const epoch = this.epoch;
+    const response = await this.request(new URL(`${REMOTE_RUNTIME_API}/attachment/upload`, this.base), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: Readable.toWeb(stream), duplex: "half" }, true, ATTACHMENT_UPLOAD_TIMEOUT_MS);
+    await this.checkStatus(response);
+    const value = await this.decode(response, epoch);
+    if (!value || typeof value.uploadId !== "string" || !/^upload-[a-f0-9-]{36}$/.test(value.uploadId) || !Number.isSafeInteger(value.bytes) || value.bytes < 0) throw new RemoteClientError("INVALID_RESPONSE");
+    return { uploadId: value.uploadId, bytes: value.bytes };
   }
   async rpc(endpoint, request) {
     this.requireConnection();
     if (!/^[A-Za-z0-9_$.-]+(?:\/[A-Za-z0-9_$.-]+)*$/.test(endpoint) || endpoint.split("/").some((value2) => value2 === "." || value2 === "..")) throw new RemoteClientError("INVALID_URL");
-    const rpcId = randomUUID5();
+    const rpcId = randomUUID6();
     const value = await this.json(`/api/${endpoint}`, { type: "client-request", rpcId, method: endpoint, payload: { args: { request } } });
     if (value.type !== "server-response" || value.rpcId !== rpcId || !value.result?.ok) throw new RemoteClientError("REMOTE_ERROR");
     return value.result.value;
@@ -30648,7 +30812,7 @@ var RemoteDshClient = class {
   /** Mutate one still-pending DSH inbox item; maps native queue errors to stable codes. */
   async updateQueue(sessionId, itemId, action) {
     this.requireConnection();
-    const rpcId = randomUUID5();
+    const rpcId = randomUUID6();
     const value = await this.json("/api/session/updateQueue", { type: "client-request", rpcId, method: "session/updateQueue", payload: { args: { request: { sessionId, itemId, action } } } });
     if (value.type !== "server-response" || value.rpcId !== rpcId) throw new RemoteClientError("INVALID_RESPONSE");
     if (!value.result?.ok) {
@@ -30736,7 +30900,7 @@ var RemoteDshClient = class {
   }
   openStream(endpoint, payload, consume) {
     if (this.streams.size >= 32) throw new RemoteClientError("LIMIT");
-    const id2 = randomUUID5();
+    const id2 = randomUUID6();
     this.streams.set(id2, { inbox: this.inbox(), consume });
     try {
       this.send({ type: "open", streamId: id2, endpoint, payload });
@@ -30834,12 +30998,12 @@ var RemoteDshClient = class {
   waitForOpen(socket, signal) {
     return this.deadline(new Promise((resolve3, reject) => {
       const cleanup = () => {
-        socket.off("open", open3);
+        socket.off("open", open4);
         socket.off("error", fail4);
         socket.off("close", fail4);
         signal.removeEventListener("abort", fail4);
       };
-      const open3 = () => {
+      const open4 = () => {
         cleanup();
         resolve3();
       };
@@ -30847,7 +31011,7 @@ var RemoteDshClient = class {
         cleanup();
         reject(new RemoteClientError("DISCONNECTED"));
       };
-      socket.once("open", open3);
+      socket.once("open", open4);
       socket.once("error", fail4);
       socket.once("close", fail4);
       signal.addEventListener("abort", fail4, { once: true });
@@ -30868,14 +31032,15 @@ var RemoteDshClient = class {
       if (abort) signal?.removeEventListener("abort", abort);
     }
   }
-  async request(url2, init = {}, authenticated = true) {
+  async request(url2, init = {}, authenticated = true, timeoutMs = this.timeout) {
     if (this.closed) throw new RemoteClientError("CLOSED");
     const controller = new AbortController();
     this.requests.add(controller);
-    const timer = setTimeout(() => controller.abort(), this.timeout);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const epoch = this.epoch;
+    const signal = this.connectionAbort ? AbortSignal.any([controller.signal, this.connectionAbort.signal]) : controller.signal;
     try {
-      const response = await this.deadline(this.fetcher(url2, { ...init, redirect: "manual", signal: controller.signal, headers: { ...authenticated ? { Cookie: this.cookie } : {}, ...init.headers } }), controller.signal);
+      const response = await this.deadline(this.fetcher(url2, { ...init, redirect: "manual", signal, headers: { ...authenticated ? { Cookie: this.cookie } : {}, ...init.headers } }), signal, timeoutMs);
       this.assertEpoch(epoch);
       if (authenticated && response.status >= 300 && response.status < 400) {
         await this.cancelBody(response);
@@ -30903,6 +31068,7 @@ var RemoteDshClient = class {
       this.invalidate(new RemoteClientError("AUTH_REQUIRED"));
       throw new RemoteClientError("AUTH_REQUIRED");
     }
+    if (response.status === 413) throw new RemoteClientError("PAYLOAD_TOO_LARGE");
     if (!response.ok) throw new RemoteClientError("REMOTE_ERROR");
   }
   async readBytes(response, epoch = this.epoch) {
@@ -30964,16 +31130,16 @@ var RemoteDshClient = class {
 };
 
 // src/host/remote/config-store.ts
-import { randomUUID as randomUUID6 } from "node:crypto";
-import { mkdir as mkdir6, readFile as readFile4, rename, unlink, open as open2 } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { randomUUID as randomUUID7 } from "node:crypto";
+import { mkdir as mkdir7, readFile as readFile5, rename as rename2, unlink, open as open3 } from "node:fs/promises";
+import { join as join2, resolve } from "node:path";
 var RemoteConfigStore = class {
   path;
   cache;
   reading;
   writes = Promise.resolve();
   constructor(stateDir) {
-    this.path = join(resolve(stateDir), "remote-hosts.json");
+    this.path = join2(resolve(stateDir), "remote-hosts.json");
   }
   async load() {
     await this.writes;
@@ -30992,7 +31158,7 @@ var RemoteConfigStore = class {
   async readOnce() {
     if (this.cache) return this.cache;
     try {
-      const text4 = await readFile4(this.path, "utf8");
+      const text4 = await readFile5(this.path, "utf8");
       if (Buffer.byteLength(text4) > 1024 * 1024) throw new Error();
       const data = JSON.parse(text4);
       if (Object.keys(data).some((key) => !["version", "generation", "stableLocalSourceId", "host", "credentialRef", "records"].includes(key)) || data.version !== 1 || !Number.isSafeInteger(data.generation) || data.generation < 0 || !/^source-[a-f0-9-]{36}$/.test(data.stableLocalSourceId) || !data.records || typeof data.records !== "object" || Array.isArray(data.records) || data.host !== null && typeof data.host !== "object") throw new Error();
@@ -31010,7 +31176,7 @@ var RemoteConfigStore = class {
       return data;
     } catch (error63) {
       if (error63.code === "ENOENT") {
-        const data = { version: 1, generation: 0, stableLocalSourceId: "source-" + randomUUID6(), host: null, records: {} };
+        const data = { version: 1, generation: 0, stableLocalSourceId: "source-" + randomUUID7(), host: null, records: {} };
         await this.persist(data);
         this.cache = data;
         return data;
@@ -31070,16 +31236,16 @@ var RemoteConfigStore = class {
   }
   async persist(data) {
     const directory = resolve(this.path, "..");
-    const temporary = this.path + "." + randomUUID6() + ".tmp";
+    const temporary = this.path + "." + randomUUID7() + ".tmp";
     let file2;
     try {
-      await mkdir6(directory, { recursive: true, mode: 448 });
-      file2 = await open2(temporary, "wx", 384);
+      await mkdir7(directory, { recursive: true, mode: 448 });
+      file2 = await open3(temporary, "wx", 384);
       await file2.writeFile(JSON.stringify(data));
       await file2.sync();
       await file2.close();
       file2 = void 0;
-      await rename(temporary, this.path);
+      await rename2(temporary, this.path);
     } catch {
       await file2?.close().catch(() => {
       });
@@ -31102,13 +31268,13 @@ function validateRef(value) {
 
 // src/host/remote/service-manager.ts
 import { createReadStream as createReadStream4 } from "node:fs";
-import { stat as stat3 } from "node:fs/promises";
-import { createHash as createHash6, randomUUID as randomUUID7 } from "node:crypto";
+import { stat as stat4 } from "node:fs/promises";
+import { createHash as createHash6, randomUUID as randomUUID8 } from "node:crypto";
 
 // src/host/remote/ssh.ts
 import { spawn } from "node:child_process";
 import { createServer, connect } from "node:net";
-import { Readable } from "node:stream";
+import { Readable as Readable2 } from "node:stream";
 var SshError = class extends Error {
   constructor(code, message) {
     super(message);
@@ -31179,7 +31345,7 @@ var SshConnector = class {
         child.kill("SIGTERM");
         killTimer = setTimeout(() => child.kill("SIGKILL"), 250);
         killTimer.unref();
-        if (options.stdin instanceof Readable) options.stdin.unpipe(child.stdin);
+        if (options.stdin instanceof Readable2) options.stdin.unpipe(child.stdin);
         child.stdin?.destroy();
       };
       let killTimer;
@@ -31199,14 +31365,14 @@ var SshConnector = class {
       child.once("close", (code) => {
         clearTimeout(timer);
         clearTimeout(killTimer);
-        if (options.stdin instanceof Readable) {
+        if (options.stdin instanceof Readable2) {
           options.stdin.unpipe(child.stdin);
           options.stdin.off("error", abort);
         }
         if (failure2) reject(failure2);
         else resolve3({ stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), exitCode: code ?? 255 });
       });
-      if (options.stdin instanceof Readable) {
+      if (options.stdin instanceof Readable2) {
         options.stdin.once("error", abort);
         options.stdin.pipe(child.stdin);
       } else child.stdin?.end(options.stdin);
@@ -31310,7 +31476,7 @@ var profileHelpers = [
   "function sqliteSmoke(anchor){const req=require('node:module').createRequire(anchor),Database=req('better-sqlite3');const db=new Database(':memory:');try{if(db.prepare('SELECT 1 AS value').get().value!==1)throw Error('SQLITE_SMOKE');return req('better-sqlite3/package.json').version;}finally{db.close();}}",
   "function activateProfile(){mkdir(home);mkdir(path.join(home,'profiles'));mkdir(path.join(root,'data','studio'));const profile=safe(path.join(home,'profiles','web')),source=safe(path.join(stage,'home','profiles','web')),archive=safe(path.join(stage,'runtime.tgz')),name='@wujiaming88/dsh-creator-studio-runtime';",
   "if(!fs.existsSync(profile)){fs.cpSync(source,profile,{recursive:true});}else{const manifest=read(path.join(profile,'package.json'));if(!manifest)throw Error('PROFILE_CORRUPT');const spec=manifest.dependencies?.[name];let same=false;if(typeof spec==='string'&&spec.startsWith('file:')){const target=path.resolve(profile,spec.slice(5));try{same=fs.realpathSync(target)===fs.realpathSync(archive);}catch{}}if(!same)run(node,[cli,'plugin','--profile','web','add','file:'+archive],env);}",
-  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.27.4')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
+  "const runtime=path.join(profile,'node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'),m=read(runtime);if(m?.version!=='0.27.5')throw Error('RUNTIME_VERSION');sqliteSmoke(runtime);json(path.join(root,'active.json'),{stage:stageName,hash});}"
 ].join("\n");
 var prelude = [
   "const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto');",
@@ -31334,7 +31500,7 @@ var supervisor = [
   "if(!/^[a-f0-9-]{36}$/.test(startupAttemptId))throw Error('INVALID_STARTUP_ATTEMPT');process.umask(0o077);let buffer='',ready=false,stopping=false;",
   "const child=cp.spawn(node,[path.join(stage,'node_modules','@deepseek-ai','dsh','lib','bin.js'),'--profile','web','--patch',path.join(stage,'runtime.patch.yml'),'--host','127.0.0.1','--no-open','--port','0'],{env:{...process.env,DSH_HOME:path.join(root,'data','home'),PATH:path.dirname(node)+':'+path.join(stage,'node_modules','.bin')+':'+process.env.PATH},stdio:['ignore','pipe','pipe']});",
   "fs.writeFileSync(path.join(root,'pending-service.json'),JSON.stringify({root,stage:stageName,supervisorPid:process.pid,pid:child.pid,startupAttemptId,startedAt}),{mode:0o600});const timeout=setTimeout(stop,45000);",
-  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.27.4'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
+  "let checking=false,lastUrl;\nfunction request(url,headers={}){return new Promise((resolve,reject)=>{const req=http.get(url,{headers},res=>{let body='';res.on('data',b=>{body+=b;if(body.length>65536)req.destroy(Error('LIMIT'));});res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));res.on('error',reject);});req.setTimeout(3000,()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);});}\nasync function check(u){if(ready||checking)return;checking=true;let mux;try{const login=new URL('/connect',u);login.searchParams.set('token',u.searchParams.get('token'));login.searchParams.set('interactions','none');const a=await request(login);if(a.status!==302)throw Error('AUTH_FAILED');const cookie=(a.headers['set-cookie']??[]).map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH_FAILED');mux=await openMux(u.origin,cookie);const r=await request(u.origin+'/creator-studio/runtime/capabilities',{Cookie:cookie});if(r.status!==200||mux.readyState!==1)throw Error('HEALTH_FAILED');const cap=JSON.parse(r.body);if(cap.protocol!==1||cap.version!=='0.27.5'||cap.runtimeOnly!==true||!cap.deploymentId)throw Error('INCOMPATIBLE');const dsh=JSON.parse(fs.readFileSync(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));if(dsh.version!=='0.4.0-rc.1')throw Error('DSH_VERSION');await closeMux(mux);mux=undefined;ready=true;clearTimeout(timeout);const info={root,stage:stageName,startupAttemptId,startedAt,archiveHash:hash,version:cap.version,nodeVersion:cap.nodeVersion,dshVersion:dsh.version,deploymentId:cap.deploymentId,pid:child.pid,supervisorPid:process.pid,port:Number(u.port),token:u.searchParams.get('token')};fs.writeFileSync(file+'.tmp',JSON.stringify(info),{mode:0o600});fs.renameSync(file+'.tmp',file);fs.chmodSync(file,0o600);}catch{}finally{await closeMux(mux);checking=false;}}\nfunction observe(data){if(ready)return;buffer+=data.toString();if(buffer.length>262144){child.kill('SIGTERM');return;}for(const value of buffer.split(String.fromCharCode(10)).flatMap(line=>line.split(' '))){try{if(!value.startsWith('http://127.0.0.1:'))continue;const u=new URL(value.trim());if(u.searchParams.get('token')){lastUrl=u;void check(u);}}catch{}}}\nconst healthTimer=setInterval(()=>{if(lastUrl)void check(lastUrl);},500);healthTimer.unref();",
   "child.stdout.on('data',observe);child.stderr.on('data',observe);function stop(){if(stopping)return;stopping=true;child.kill('SIGTERM');setTimeout(()=>child.kill('SIGKILL'),10000).unref();}process.on('SIGTERM',stop);process.on('SIGINT',stop);",
   "child.on('error',()=>{fs.writeFileSync(path.join(stage,'failed.json'),JSON.stringify({code:'SPAWN_FAILED',at:Date.now()}),{mode:0o600});process.exitCode=1;});child.on('exit',code=>{clearTimeout(timeout);const exit={code,ready,at:Date.now(),startupAttemptId,supervisorPid:process.pid,startedAt};fs.mkdirSync(path.join(stage,'exits'),{recursive:true,mode:0o700});fs.writeFileSync(path.join(stage,'exits',startupAttemptId+'.json'),JSON.stringify(exit),{mode:0o600,flag:'wx'});fs.writeFileSync(path.join(stage,'exit.json'),JSON.stringify(exit),{mode:0o600});process.exit(code===0?0:1);});"
 ].join("\n");
@@ -31346,7 +31512,7 @@ var RemoteServiceManager = class {
     if (!/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.id) || !/^[A-Za-z0-9_.:-]{1,160}$/.test(options.host.deploymentId ?? options.host.id)) throw new RemoteServiceError("INVALID_HOST", "\u8FDC\u7AEF\u8EAB\u4EFD\u65E0\u6548");
     if (options.host.root && (!options.host.root.startsWith("/") || options.host.root.split("/").includes("..") || /[\0\r\n]/.test(options.host.root))) throw new RemoteServiceError("UNSAFE_PATH", "\u6839\u8DEF\u5F84\u5FC5\u987B\u4E3A\u7528\u6237\u76EE\u5F55\u5185\u7EDD\u5BF9\u8DEF\u5F84");
     if (!/^[A-Za-z0-9_.:-]+$/.test(options.runtimePluginId ?? "creator-studio-runtime")) throw new RemoteServiceError("INVALID_HOST", "\u8FD0\u884C\u63D2\u4EF6\u6807\u8BC6\u65E0\u6548");
-    this.stage = `v0.27.4-${options.archiveHash.slice(0, 16)}`;
+    this.stage = `v0.27.5-${options.archiveHash.slice(0, 16)}`;
     this.ssh = options.ssh ?? createSshConnector({ ...options.host.sshAlias === void 0 ? {} : { sshAlias: options.host.sshAlias }, ...options.host.sshHost === void 0 ? {} : { sshHost: options.host.sshHost }, ...options.host.sshUser === void 0 ? {} : { sshUser: options.host.sshUser }, ...options.host.sshPort === void 0 ? {} : { sshPort: options.host.sshPort }, ...options.host.sshIdentityFile === void 0 ? {} : { sshIdentityFile: options.host.sshIdentityFile } });
   }
   options;
@@ -31395,7 +31561,7 @@ var RemoteServiceManager = class {
   }
   async prepareInternal(onProgress) {
     onProgress?.({ step: "verify", status: "active", detail: "\u6821\u9A8C\u8FD0\u884C\u5305\u5E76\u63A2\u6D4B\u8FDC\u7AEF\u73AF\u5883" });
-    const root = await this.root(), size = (await stat3(this.options.runtimeArchive)).size;
+    const root = await this.root(), size = (await stat4(this.options.runtimeArchive)).size;
     if (size < 1 || size > 128 * 1024 * 1024) throw new RemoteServiceError("ARCHIVE_SIZE", "\u8FD0\u884C\u5305\u5927\u5C0F\u65E0\u6548");
     const digest3 = createHash6("sha256");
     for await (const chunk of createReadStream4(this.options.runtimeArchive)) digest3.update(chunk);
@@ -31403,7 +31569,7 @@ var RemoteServiceManager = class {
     const observed = await this.probe();
     const fresh = !observed.nodeVersion;
     if (observed.nodeVersion) {
-      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash6("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.27.4'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
+      const checked = await this.program("const expectedSupervisorHash=" + JSON.stringify(createHash6("sha256").update(supervisor).digest("hex")) + ";/* PREPARED_CHECK */ const p=read(path.join(stage,'prepared.json'));const active=read(path.join(root,'active.json'));if(p){const a=safe(path.join(stage,'runtime.tgz'));const d=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));const r=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(p.supervisorHash===expectedSupervisorHash&&fs.existsSync(path.join(stage,'supervisor.cjs'))&&crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'supervisor.cjs')))).digest('hex')===expectedSupervisorHash&&p.runtimeHash===hash&&fs.existsSync(a)&&crypto.createHash('sha256').update(fs.readFileSync(a)).digest('hex')===hash&&d?.version==='0.4.0-rc.1'&&r?.version==='0.27.5'){const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));console.log(JSON.stringify({...p,changed:false,sqliteAvailable:true,sqliteVersion}));}else if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_CORRUPT');else console.log('null');}else{if(active?.stage===stageName&&(owned(read(infoPath))||owned(read(path.join(root,'pending-service.json')))))throw Error('ACTIVE_STAGE_NOT_PREPARED');console.log('null');}");
       if (checked && checked !== "null") {
         onProgress?.({ step: "verify", status: "done", detail: "\u8FD0\u884C\u5305\u4E0E\u8FDC\u7AEF\u73AF\u5883\u6821\u9A8C\u901A\u8FC7" });
         onProgress?.({ step: "node", status: "skipped", detail: "\u5DF2\u6709 Node 24.22.3\uFF0C\u53EF\u590D\u7528" });
@@ -31450,13 +31616,13 @@ var RemoteServiceManager = class {
     const install = [
       "mkdir(stage);safe(home);mkdir(path.join(stage,'home'));const archive=path.join(stage,'runtime.tgz'),part=archive+'.part';if(crypto.createHash('sha256').update(fs.readFileSync(part)).digest('hex')!==hash)throw Error('ARCHIVE_HASH');fs.renameSync(part,archive);",
       "async function official(name,version){const res=await fetch('https://registry.npmjs.org/'+encodeURIComponent(name)+'/'+version,{signal:AbortSignal.timeout(30000),redirect:'error'});if(!res.ok)throw Error('REGISTRY_FAILED');const m=await res.json();if(m.name!==name||m.version!==version||!/^sha512-[A-Za-z0-9+/=]+$/.test(m.dist?.integrity??''))throw Error('REGISTRY_INTEGRITY');const url=new URL(m.dist.tarball);if(url.origin!=='https://registry.npmjs.org')throw Error('REGISTRY_ORIGIN');const tar=await fetch(url,{signal:AbortSignal.timeout(180000),redirect:'error'});if(!tar.ok)throw Error('DOWNLOAD_FAILED');const chunks=[];let count=0;for await(const b of tar.body){count+=b.length;if(count>128*1024*1024)throw Error('DOWNLOAD_LIMIT');chunks.push(Buffer.from(b));}const bytes=Buffer.concat(chunks);if('sha512-'+crypto.createHash('sha512').update(bytes).digest('base64')!==m.dist.integrity)throw Error('PACKAGE_HASH');const file=path.join(stage,name.replace(/[^a-z0-9]/gi,'_')+'.tgz');fs.writeFileSync(file,bytes,{mode:0o600});return {file,integrity:m.dist.integrity};}",
-      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.27.4')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
+      "(async()=>{const d=await official('@deepseek-ai/dsh','0.4.0-rc.1'),p=await official('pnpm','10.32.1');const stageEnv={...env,DSH_HOME:path.join(stage,'home')};run(node,[path.join(root,'node-v24.22.3','lib','node_modules','npm','bin','npm-cli.js'),'install','--prefix',stage,'--no-audit','--no-fund',d.file,p.file],stageEnv);const dsh=read(path.join(stage,'node_modules','@deepseek-ai','dsh','package.json'));if(dsh?.version!=='0.4.0-rc.1'||run(node,[cli,'--version'],stageEnv)!=='0.4.0-rc.1')throw Error('DSH_VERSION');if(run(node,[path.join(stage,'node_modules','pnpm','bin','pnpm.cjs'),'--version'],stageEnv)!=='10.32.1')throw Error('PNPM_VERSION');run(node,[cli,'plugin','--profile','web','add','file:'+archive],stageEnv);const runtime=read(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));if(runtime?.version!=='0.27.5')throw Error('RUNTIME_VERSION');const sqliteVersion=sqliteSmoke(path.join(stage,'home','profiles','web','node_modules','@wujiaming88','dsh-creator-studio-runtime','package.json'));",
       `fs.writeFileSync(path.join(stage,'runtime.patch.yml'),${JSON.stringify("- id: " + (this.options.runtimePluginId ?? "creator-studio-runtime") + "\n  config:\n    runtimeOnly: true\n    studioRoot: " + JSON.stringify(root + "/data/studio") + "\n")},{mode:0o600});`,
       `fs.writeFileSync(path.join(stage,'supervisor.cjs'),${JSON.stringify(supervisor)},{mode:0o600});`,
       "json(path.join(stage,'prepared.json'),{root,nodeVersion:process.version.slice(1),dshVersion:dsh.version,runtimeVersion:runtime.version,runtimeHash:hash,supervisorHash:crypto.createHash('sha256').update(fs.readFileSync(path.join(stage,'supervisor.cjs'))).digest('hex'),changed:true,sqliteAvailable:true,sqliteVersion,dshIntegrity:d.integrity,pnpmIntegrity:p.integrity});console.log(JSON.stringify(read(path.join(stage,'prepared.json'))));})().catch(()=>{console.error('PREPARE_FAILED');process.exitCode=1;});"
     ].join("\n");
     const installed = JSON.parse(await this.program(install, 9e5));
-    onProgress?.({ step: "install", status: "done", detail: "DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6 0.27.4 \u5DF2\u5B89\u88C5" });
+    onProgress?.({ step: "install", status: "done", detail: "DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6 0.27.5 \u5DF2\u5B89\u88C5" });
     return { ...installed, fresh };
   }
   async serviceInfo() {
@@ -31479,7 +31645,7 @@ var RemoteServiceManager = class {
       if (current.archiveHash !== this.options.archiveHash) throw new RemoteServiceError("UPDATE_REQUIRED", "\u65E7\u670D\u52A1\u4ECD\u8FD0\u884C\uFF0C\u8BF7\u660E\u786E\u66F4\u65B0");
       return current;
     }
-    const startupAttemptId = randomUUID7();
+    const startupAttemptId = randomUUID8();
     await this.program([
       profileHelpers,
       "const prepared=read(path.join(stage,'prepared.json'));if(!prepared||prepared.runtimeHash!==hash)throw Error('NOT_PREPARED');if(crypto.createHash('sha256').update(fs.readFileSync(safe(path.join(stage,'runtime.tgz')))).digest('hex')!==hash)throw Error('ARCHIVE_HASH');",
@@ -31541,7 +31707,7 @@ var RemoteServiceManager = class {
 // src/host/remote/ssh-config.ts
 import { readdirSync, readFileSync, realpathSync as realpathSync2, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join as join2, resolve as resolve2 } from "node:path";
+import { basename, isAbsolute, join as join3, resolve as resolve2 } from "node:path";
 var MAX_FILES = 64;
 var MAX_DEPTH = 8;
 var MAX_FILE_BYTES = 256 * 1024;
@@ -31665,9 +31831,9 @@ function resolvePath(raw, homeDir) {
   if (!raw) return null;
   let value = raw;
   if (value === "~") value = homeDir;
-  else if (value.startsWith("~/")) value = join2(homeDir, value.slice(2));
+  else if (value.startsWith("~/")) value = join3(homeDir, value.slice(2));
   else if (value.startsWith("~")) return null;
-  if (!isAbsolute(value)) value = join2(homeDir, ".ssh", value);
+  if (!isAbsolute(value)) value = join3(homeDir, ".ssh", value);
   return resolve2(value);
 }
 function parsePort(value) {
@@ -31746,13 +31912,13 @@ function readConfig(path9, depth, state, homeDir, included) {
 }
 function discoverSshHosts(options = {}) {
   const home = options.homeDir ? resolve2(options.homeDir) : homedir();
-  const sshDir = join2(home, ".ssh");
+  const sshDir = join3(home, ".ssh");
   let main;
   if (options.configPath) {
     const resolved = resolvePath(options.configPath, home);
     if (!resolved) return { hosts: [] };
     main = resolved;
-  } else main = join2(sshDir, "config");
+  } else main = join3(sshDir, "config");
   const state = { hosts: /* @__PURE__ */ new Map(), current: [], active: false, match: false, files: /* @__PURE__ */ new Set(), fileCount: 0, totalBytes: 0 };
   readConfig(main, 0, state, home, false);
   const hosts = [...state.hosts.values()].sort((left, right) => left.alias < right.alias ? -1 : left.alias > right.alias ? 1 : 0).map((entry) => ({
@@ -31864,7 +32030,7 @@ var LocalRemoteController = class {
       const config2 = await this.store.load();
       this.view = { host: config2.host, phase: config2.host ? "disconnected" : "unconfigured" };
       try {
-        const text4 = await readFile5(join3(this.options.stateDir, "remote-control.json"), "utf8");
+        const text4 = await readFile6(join4(this.options.stateDir, "remote-control.json"), "utf8");
         if (Buffer.byteLength(text4) > 1024 * 1024) fail3("CORRUPT_CONFIG");
         const parsed = JSON.parse(text4);
         if (parsed.version !== 1 || !parsed.operations || typeof parsed.operations !== "object") fail3("CORRUPT_CONFIG");
@@ -31897,10 +32063,10 @@ var LocalRemoteController = class {
     const text4 = JSON.stringify({ version: 1, operations: this.operations, identities: this.identities, deploymentRefs: this.deploymentRefs });
     if (Buffer.byteLength(text4) > 1024 * 1024) return Promise.reject(new RemoteClientError("LIMIT"));
     const next = this.writes.then(async () => {
-      await mkdir7(this.options.stateDir, { recursive: true, mode: 448 });
-      const file2 = join3(this.options.stateDir, "remote-control.json"), tmp = file2 + "." + randomUUID8() + ".tmp";
+      await mkdir8(this.options.stateDir, { recursive: true, mode: 448 });
+      const file2 = join4(this.options.stateDir, "remote-control.json"), tmp = file2 + "." + randomUUID9() + ".tmp";
       await writeFile5(tmp, text4, { mode: 384 });
-      await rename2(tmp, file2);
+      await rename3(tmp, file2);
     });
     this.writes = next.catch(() => {
     });
@@ -32779,6 +32945,13 @@ var LocalRemoteController = class {
       throw e;
     }
   }
+  async uploadAttachment(stream) {
+    await this.init();
+    const epoch = this.generation;
+    const result = await this.require(true).uploadAttachment(stream);
+    this.check(epoch);
+    return result;
+  }
   async artifact(creationId, path9, revision) {
     id(creationId);
     if (typeof path9 !== "string" || !path9 || path9.length > 500 || path9.startsWith("/") || path9.includes(String.fromCharCode(92)) || path9.split("/").includes("..") || /[\0\r\n]/.test(path9)) fail3("VALIDATION_ERROR");
@@ -32869,7 +33042,7 @@ function createRemoteControlRoute(controller, connection) {
       }
       const url2 = new URL(req.url ?? "/", "http://localhost");
       const path9 = url2.pathname.startsWith(REMOTE_LOCAL_API) ? url2.pathname.slice(REMOTE_LOCAL_API.length) : url2.pathname;
-      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/prepare/progress": "GET", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/queue": "POST", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST" };
+      const methods = { "/status": "GET", "/host": "POST", "/hosts": "GET", "/ssh-config": "GET", "/host/activate": "POST", "/host/remove": "POST", "/connect": "POST", "/disconnect": "POST", "/prepare": "POST", "/prepare/progress": "GET", "/start": "POST", "/upgrade": "POST", "/deploy/sources": "GET", "/deploy": "POST", "/snapshot": "GET", "/action": "POST", "/operation": "GET", "/session/state": "GET", "/session/read": "GET", "/session/queue": "POST", "/session/follow": "GET", "/events": "GET", "/answer": "POST", "/artifact": "GET", "/attachment/upload": "POST", "/model-sources": "GET", "/model-config": "GET", "/model-sync": "POST", "/model-default": "POST" };
       if (!methods[path9]) {
         json3(res, 404, { error: { code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8FDC\u7AEF\u63A5\u53E3\u3002" } });
         return;
@@ -32877,6 +33050,11 @@ function createRemoteControlRoute(controller, connection) {
       if (req.method !== methods[path9]) {
         res.setHeader("Allow", methods[path9]);
         json3(res, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "\u63A5\u53E3\u4E0D\u652F\u6301\u5F53\u524D\u8BF7\u6C42\u65B9\u6CD5\u3002" } });
+        return;
+      }
+      if (path9 === "/attachment/upload") {
+        const upload = await controller.uploadAttachment(req);
+        json3(res, 200, upload);
         return;
       }
       const b = req.method === "POST" ? await body2(req) : {};
@@ -32975,12 +33153,28 @@ function createRemoteControlRoute(controller, connection) {
           const name2 = basename2(q.get("path") ?? "artifact");
           const type = remote.headers.get("Content-Type") ?? "";
           const image = ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(type);
+          res.statusCode = remote.status || 200;
           res.setHeader("Content-Type", q.get("download") === "1" ? "application/octet-stream" : image ? type : "text/plain; charset=utf-8");
           res.setHeader("Content-Disposition", (q.get("download") === "1" ? "attachment" : "inline") + "; filename=artifact; filename*=UTF-8''" + encodeURIComponent(name2).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16)));
           res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
           res.setHeader("X-Content-Type-Options", "nosniff");
           res.setHeader("Cache-Control", "no-store");
-          res.end(Buffer.from(await remote.arrayBuffer()));
+          const length = remote.headers.get("content-length");
+          if (length) res.setHeader("Content-Length", length);
+          const revision = remote.headers.get("x-creator-studio-revision");
+          if (revision) res.setHeader("X-Creator-Studio-Revision", revision);
+          if (!remote.body) {
+            res.end();
+            return;
+          }
+          const node2 = Readable3.fromWeb(remote.body);
+          res.on("close", () => {
+            node2.destroy();
+          });
+          node2.on("error", () => {
+            res.destroy();
+          });
+          node2.pipe(res);
           return;
         }
       }
@@ -33282,8 +33476,8 @@ function createExecutionCompleteTool(engine) {
 }
 
 // src/host/media-tools.ts
-import { createHash as createHash8, randomUUID as randomUUID9 } from "node:crypto";
-import { mkdir as mkdir8, readFile as readFile6, stat as stat4, writeFile as writeFile6 } from "node:fs/promises";
+import { createHash as createHash8, randomUUID as randomUUID10 } from "node:crypto";
+import { mkdir as mkdir9, readFile as readFile7, stat as stat5, writeFile as writeFile6 } from "node:fs/promises";
 import path7 from "node:path";
 var MediaToolError = class extends Error {
   code;
@@ -33470,7 +33664,7 @@ async function localMediaUrl(filePath, cwd, kind) {
   const resolved = path7.resolve(cwd, filePath);
   let info;
   try {
-    info = await stat4(resolved);
+    info = await stat5(resolved);
   } catch {
     throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u4E0D\u5B58\u5728\uFF1A${filePath}`, "VALIDATION_ERROR");
   }
@@ -33481,7 +33675,7 @@ async function localMediaUrl(filePath, cwd, kind) {
   if (!mime) throw new MediaToolError(`\u4E0D\u652F\u6301\u7684\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u683C\u5F0F\uFF1A${ext || "\uFF08\u65E0\u6269\u5C55\u540D\uFF09"}`, "VALIDATION_ERROR");
   const limit = kind === "image" ? 30 * 1024 * 1024 : 15 * 1024 * 1024;
   if (info.size > limit) throw new MediaToolError(`\u672C\u5730${kind === "image" ? "\u56FE\u7247" : "\u97F3\u9891"}\u8D85\u8FC7 ${limit / 1024 / 1024} MB \u4E0A\u9650\u3002`, "VALIDATION_ERROR");
-  const bytes = await readFile6(resolved);
+  const bytes = await readFile7(resolved);
   return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 async function normaliseMediaUrl(value, cwd, kind) {
@@ -33585,8 +33779,8 @@ async function runImage(runtime, args, exec) {
   else delete body3.image;
   const key = await resolveKey(runtime);
   const response = await apiRequest(runtime, key, "POST", "/images/generations", body3, exec?.signal);
-  const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID9().slice(0, 8)}`);
-  await mkdir8(outDir, { recursive: true });
+  const outDir = baseFromCwd(cwd, "image", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID10().slice(0, 8)}`);
+  await mkdir9(outDir, { recursive: true });
   const { files, items } = await saveImageResponse(runtime, response, outDir, exec?.signal);
   const manifest = {
     kind: "image",
@@ -33646,8 +33840,8 @@ async function runAudio(runtime, args, exec) {
   const key = await resolveKey(runtime);
   const body3 = { model, ...request, content };
   const response = await apiRequest(runtime, key, "POST", "/contents/generations", body3, exec?.signal);
-  const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID9().slice(0, 8)}`);
-  await mkdir8(outDir, { recursive: true });
+  const outDir = baseFromCwd(cwd, "audio", `${timestamp((runtime.now ?? Date.now)())}-${randomUUID10().slice(0, 8)}`);
+  await mkdir9(outDir, { recursive: true });
   const payload = response?.content ?? {};
   const files = [];
   const outputs = [];
@@ -33818,7 +34012,7 @@ async function waitForTask(runtime, key, suffix, exec, waitSeconds) {
 }
 async function loadTaskReceipt(outDir) {
   try {
-    return JSON.parse(await readFile6(path7.join(outDir, "task.json"), "utf8"));
+    return JSON.parse(await readFile7(path7.join(outDir, "task.json"), "utf8"));
   } catch {
     return null;
   }
@@ -33849,7 +34043,7 @@ async function runVideoTask(runtime, args, exec) {
     const taskId2 = text3(response?.id).trim();
     if (!taskId2) throw new MediaToolError("\u89C6\u9891\u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\uFF1B\u53EF\u67E5\u8BE2\u4EFB\u52A1\u5217\u8868\u3002", "MEDIA_API_ERROR");
     const outDir2 = baseFromCwd(cwd, "video", taskSegment(taskId2));
-    await mkdir8(outDir2, { recursive: true });
+    await mkdir9(outDir2, { recursive: true });
     const outputFormat2 = request.output_format === "mov" ? "mov" : "mp4";
     await writeFile6(path7.join(outDir2, "task.json"), JSON.stringify({
       kind: "video",
@@ -33879,7 +34073,7 @@ async function runVideoTask(runtime, args, exec) {
   const status = text3(task?.status);
   if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`\u89C6\u9891\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
   const outDir = baseFromCwd(cwd, "video", taskSegment(taskId));
-  await mkdir8(outDir, { recursive: true });
+  await mkdir9(outDir, { recursive: true });
   const previous = await loadTaskReceipt(outDir);
   const outputFormat = previous?.outputFormat === "mov" ? "mov" : "mp4";
   const model = text3(task?.model) || text3(previous?.model);
@@ -33970,7 +34164,7 @@ async function runThreeDTask(runtime, args, exec) {
     const taskId2 = text3(response?.id).trim();
     if (!taskId2) throw new MediaToolError("3D \u521B\u5EFA\u54CD\u5E94\u7F3A\u5C11\u4EFB\u52A1 id\u3002\u521B\u5EFA\u7ED3\u679C\u672A\u77E5\uFF0C\u8BF7\u52FF\u81EA\u52A8\u91CD\u590D\u63D0\u4EA4\u3002", "MEDIA_API_ERROR");
     const outDir2 = baseFromCwd(cwd, "3d", taskSegment(taskId2));
-    await mkdir8(outDir2, { recursive: true });
+    await mkdir9(outDir2, { recursive: true });
     await writeFile6(path7.join(outDir2, "task.json"), JSON.stringify({
       kind: "3d",
       taskId: taskId2,
@@ -33998,7 +34192,7 @@ async function runThreeDTask(runtime, args, exec) {
   const status = text3(task?.status);
   if (!["queued", "running", ...TERMINAL].includes(status)) throw new MediaToolError(`3D \u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF1A${status || "\uFF08\u7A7A\uFF09"}\u3002`, "MEDIA_API_ERROR");
   const outDir = baseFromCwd(cwd, "3d", taskSegment(taskId));
-  await mkdir8(outDir, { recursive: true });
+  await mkdir9(outDir, { recursive: true });
   const previous = await loadTaskReceipt(outDir);
   const model = text3(task?.model) || text3(previous?.model);
   if (status !== "succeeded") {

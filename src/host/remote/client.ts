@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import WebSocket from 'ws';
 import { REMOTE_PROTOCOL_VERSION, REMOTE_RUNTIME_VERSION, REMOTE_RUNTIME_API, remoteFailure } from '../../shared/remote';
+import { ATTACHMENT_UPLOAD_TIMEOUT_MS, MAX_ARTIFACT_DOWNLOAD_BYTES } from '../../shared/constants';
 import type { RemoteCapabilities, RemoteCommand, RemoteDeploymentPackage, RemoteDeploymentInfo, RemoteDeploymentResult, RemoteInteraction, RemoteEventFrame, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot } from '../../shared/remote';
 
 // The follow opening snapshot must stay bounded: a long session's full history
@@ -149,8 +151,19 @@ export class RemoteDshClient {
   async artifact(creationId:string,path:string,revision?:string|number):Promise<Response> {
     this.requireConnection(); const epoch=this.epoch;const query=new URLSearchParams({creationId,path}); if(revision!==undefined) query.set('revision',String(revision));
     const response=await this.request(new URL(`${REMOTE_RUNTIME_API}/artifact?${query}`,this.base)); await this.checkStatus(response);
-    // Buffer within a fixed bound so mid-download failures cannot masquerade as complete artifacts.
-    const bytes=await this.readBytes(response,epoch); const headers=new Headers(response.headers); headers.delete('set-cookie'); headers.delete('content-length'); headers.delete('content-encoding'); return new Response(bytes,{status:response.status,headers});
+    const declared=Number(response.headers.get('content-length')||0);
+    if(Number.isFinite(declared) && declared>MAX_ARTIFACT_DOWNLOAD_BYTES){await this.cancelBody(response);throw new RemoteClientError('LIMIT');}
+    const headers=new Headers(response.headers); headers.delete('set-cookie');
+    if(headers.has('content-encoding')){headers.delete('content-encoding');headers.delete('content-length');}
+    return new Response(response.body,{status:response.status,headers});
+  }
+  async uploadAttachment(stream:Readable):Promise<{uploadId:string;bytes:number}> {
+    this.requireConnection(true); const epoch=this.epoch;
+    const response=await this.request(new URL(`${REMOTE_RUNTIME_API}/attachment/upload`,this.base), {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:Readable.toWeb(stream) as any,duplex:'half'} as any, true, ATTACHMENT_UPLOAD_TIMEOUT_MS);
+    await this.checkStatus(response);
+    const value=await this.decode<{uploadId?:unknown;bytes?:unknown}>(response,epoch);
+    if(!value || typeof value.uploadId!=='string' || !/^upload-[a-f0-9-]{36}$/.test(value.uploadId) || !Number.isSafeInteger(value.bytes) || (value.bytes as number)<0) throw new RemoteClientError('INVALID_RESPONSE');
+    return {uploadId:value.uploadId,bytes:value.bytes as number};
   }
   async rpc<T=unknown>(endpoint:string,request:unknown):Promise<T> {
     this.requireConnection(); if(!/^[A-Za-z0-9_$.-]+(?:\/[A-Za-z0-9_$.-]+)*$/.test(endpoint) || endpoint.split('/').some(value=>value==='.'||value==='..')) throw new RemoteClientError('INVALID_URL');
@@ -226,13 +239,14 @@ export class RemoteDshClient {
     let timer:ReturnType<typeof setTimeout>|undefined;let abort:(()=>void)|undefined;
     try{return await Promise.race([promise,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new RemoteClientError('TIMEOUT')),Math.max(0,budget));abort=()=>reject(new RemoteClientError('DISCONNECTED'));if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});})]);}finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);}
   }
-  private async request(url:URL,init:RequestInit={},authenticated=true):Promise<Response> {
-    if(this.closed)throw new RemoteClientError('CLOSED');const controller=new AbortController();this.requests.add(controller);const timer=setTimeout(()=>controller.abort(),this.timeout);const epoch=this.epoch;
-    try { const response=await this.deadline(this.fetcher(url,{...init,redirect:'manual',signal:controller.signal,headers:{...(authenticated?{Cookie:this.cookie}:{}),...init.headers}}),controller.signal);this.assertEpoch(epoch);if(authenticated && response.status>=300&&response.status<400){await this.cancelBody(response);throw new RemoteClientError('INVALID_URL');}return response; }
+  private async request(url:URL,init:RequestInit={},authenticated=true,timeoutMs=this.timeout):Promise<Response> {
+    if(this.closed)throw new RemoteClientError('CLOSED');const controller=new AbortController();this.requests.add(controller);const timer=setTimeout(()=>controller.abort(),timeoutMs);const epoch=this.epoch;
+    const signal=this.connectionAbort?AbortSignal.any([controller.signal,this.connectionAbort.signal]):controller.signal;
+    try { const response=await this.deadline(this.fetcher(url,{...init,redirect:'manual',signal,headers:{...(authenticated?{Cookie:this.cookie}:{}),...init.headers}}),signal,timeoutMs);this.assertEpoch(epoch);if(authenticated && response.status>=300&&response.status<400){await this.cancelBody(response);throw new RemoteClientError('INVALID_URL');}return response; }
     catch(error){if(controller.signal.aborted)throw new RemoteClientError(epoch===this.epoch?'TIMEOUT':'DISCONNECTED');if(error instanceof RemoteClientError)throw error;throw new RemoteClientError('DISCONNECTED');}finally{clearTimeout(timer);this.requests.delete(controller);}
   }
   private async cancelBody(response:Response):Promise<void> {if(response.body)try{await this.deadline(response.body.cancel());}catch{/* Cancellation failures contain no public diagnostics. */}}
-  private async checkStatus(response:Response):Promise<void> {if(!response.ok)await this.cancelBody(response);if(response.status===401||response.status===403){this.invalidate(new RemoteClientError('AUTH_REQUIRED'));throw new RemoteClientError('AUTH_REQUIRED');}if(!response.ok)throw new RemoteClientError('REMOTE_ERROR');}
+  private async checkStatus(response:Response):Promise<void> {if(!response.ok)await this.cancelBody(response);if(response.status===401||response.status===403){this.invalidate(new RemoteClientError('AUTH_REQUIRED'));throw new RemoteClientError('AUTH_REQUIRED');}if(response.status===413)throw new RemoteClientError('PAYLOAD_TOO_LARGE');if(!response.ok)throw new RemoteClientError('REMOTE_ERROR');}
   private async readBytes(response:Response,epoch=this.epoch):Promise<Uint8Array<ArrayBuffer>> {
     if(epoch!==this.epoch || this.closed)await this.cancelBody(response);this.assertEpoch(epoch);
     const max=this.options.maxResponseBytes ?? 32*1024*1024; if(Number(response.headers.get('content-length'))>max){await this.cancelBody(response);throw new RemoteClientError('LIMIT');}

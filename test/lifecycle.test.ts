@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { Readable } from 'node:stream';
 import { StudioEngine } from '../src/host/studio';
 import { makeSkillFolder, prepareUploadedSkillFolder, SkillFolderError } from '../src/host/skill-folder';
 import { makeStudioFixture, type StudioFixture } from './support';
@@ -57,7 +58,7 @@ describe('pending attachments for the active Bot conversation', () => {
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('有效的上传数据') });
     await expect(act(f.engine, 'attachment.add', {
       name: '过大.bin', mediaType: 'application/octet-stream', data: Buffer.alloc(20 * 1024 * 1024 + 1).toString('base64'),
-    })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('上限') });
+    })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('旧版 JSON 上传上限') });
     await expect(act(f.engine, 'attachment.remove', { attachmentId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
     const reloaded = new StudioEngine({ rootDir: f.dir });
@@ -76,6 +77,27 @@ describe('pending attachments for the active Bot conversation', () => {
     expect((await f.engine.snapshot()).pendingAttachments.map(item => item.id)).toEqual([file.attachmentId]);
     expect(await act(f.engine, 'attachment.clear')).toEqual({ cleared: true });
     expect((await f.engine.snapshot()).pendingAttachments).toEqual([]);
+  });
+
+  it('consumes streaming uploads by uploadId and rejects invalid or expired uploads', async () => {
+    const f = await fixture();
+    const stored = await f.engine.saveUploadStream(Readable.from([Buffer.from('流式资料')]));
+    expect(stored.bytes).toBe(Buffer.byteLength('流式资料'));
+    const added = await act<{ attachmentId: string; attachment: any }>(f.engine, 'attachment.add', {
+      name: '流式.txt', mediaType: 'text/plain', uploadId: stored.uploadId,
+    });
+    expect(added.attachment).toMatchObject({ kind: 'file', name: '流式.txt', uploadBytes: stored.bytes });
+    expect(Buffer.from(f.attachments.files[0].data).toString()).toBe('流式资料');
+    expect((await f.engine.snapshot()).pendingAttachments.map(item => item.id)).toEqual([added.attachmentId]);
+
+    await expect(act(f.engine, 'attachment.add', { name: '重复.txt', mediaType: 'text/plain', uploadId: stored.uploadId }))
+      .rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('上传内容已失效') });
+    await expect(act(f.engine, 'attachment.add', { name: '坏.txt', mediaType: 'text/plain', uploadId: '../../etc/passwd' }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('上传标识无效') });
+    await expect(act(f.engine, 'attachment.add', { name: '空.txt', mediaType: 'text/plain', uploadId: 'upload-' + '0'.repeat(36) }))
+      .rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const interrupted = new Readable({ read() { this.destroy(new Error('network cut')); } });
+    await expect(f.engine.saveUploadStream(interrupted)).rejects.toMatchObject({ code: 'IO_ERROR', message: '上传附件失败，请重试。' });
   });
 
   it('caps the tray at eight files and reports a missing attachment bridge', async () => {

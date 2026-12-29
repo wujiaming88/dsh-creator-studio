@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Readable } from 'node:stream';
 import type {
   ActionRequest,
   ActionResponse,
@@ -40,8 +41,9 @@ import {
 } from './skill-folder';
 import {
   DSH_ENVIRONMENT_ID,
-  MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS,
+  MAX_ATTACHMENT_BYTES, MAX_CREATION_ATTACHMENTS, MAX_JSON_ATTACHMENT_BYTES,
 } from '../shared/constants';
+import { readUpload, saveUploadStream, type StoredUpload } from './uploads';
 import { StudioDatabase } from './db/studio-db';
 import { studioDataSchema } from '../shared/schemas';
 import { actionPayloadSchemas } from '../shared/action-schemas';
@@ -342,6 +344,23 @@ export class StudioEngine {
    * Resolve one allow-listed delivery file from the conversation workspace.
    * The HTTP layer streams the returned absolute path after re-validating it.
    */
+  /** Stream a browser upload to a private temporary file; attachment.add consumes it by uploadId. */
+  async saveUploadStream(stream: Readable): Promise<StoredUpload> {
+    this.assertOpen();
+    await this.init();
+    this.assertOpen();
+    await this.pending;
+    try {
+      return await saveUploadStream(this.rootDir, stream, MAX_ATTACHMENT_BYTES);
+    } catch (error) {
+      const code = typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : '';
+      if (code === 'PAYLOAD_TOO_LARGE' || code === 'VALIDATION_ERROR' || code === 'NOT_FOUND') {
+        throw new StudioError(errorMessage(error), code);
+      }
+      throw new StudioError('上传附件失败，请重试。', 'IO_ERROR');
+    }
+  }
+
   async artifactFileInfo(creationId: string, relativePath: string): Promise<{ artifact: CreationArtifact; absolutePath: string }> {
     this.assertOpen();
     await this.init();
@@ -511,12 +530,39 @@ export class StudioEngine {
       throw new StudioError('DSH 附件服务当前不可用，无法添加上传附件。', 'ATTACHMENTS_UNAVAILABLE');
     }
     const name = clip(asText(payload.name).trim(), 240) || '未命名附件';
-    const mediaType = (asText(payload.mediaType).trim().toLowerCase() || 'application/octet-stream').slice(0, 100);
-    const encoded = asText(payload.data);
-    if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
-      throw new StudioError(`附件「${name}」的内容不是有效的上传数据。`, 'VALIDATION_ERROR');
+    const uploadId = asText(payload.uploadId).trim();
+    let bytes: Uint8Array;
+    if (uploadId) {
+      try {
+        bytes = await readUpload(this.rootDir, uploadId, MAX_ATTACHMENT_BYTES);
+      } catch (error) {
+        const code = typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : '';
+        if (code === 'VALIDATION_ERROR' || code === 'NOT_FOUND' || code === 'PAYLOAD_TOO_LARGE') {
+          throw new StudioError(errorMessage(error), code);
+        }
+        throw new StudioError('读取上传附件失败，请重试。', 'IO_ERROR');
+      }
+    } else {
+      const encoded = asText(payload.data);
+      if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
+        throw new StudioError(`附件「${name}」的内容不是有效的上传数据。`, 'VALIDATION_ERROR');
+      }
+      const decoded = Buffer.from(encoded, 'base64');
+      if (decoded.length > MAX_JSON_ATTACHMENT_BYTES) {
+        throw new StudioError(`附件「${name}」超过旧版 JSON 上传上限（${MAX_JSON_ATTACHMENT_BYTES / (1024 * 1024)} MB），请使用流式上传。`, 'VALIDATION_ERROR');
+      }
+      bytes = new Uint8Array(decoded);
     }
-    const bytes = Buffer.from(encoded, 'base64');
+    return this.addAttachmentBytes(data, payload, bytes);
+  }
+
+  private async addAttachmentBytes(data: StudioData, payload: Record<string, unknown>, bytes: Uint8Array): Promise<unknown> {
+    const store = this.attachmentStore;
+    if (!store) {
+      throw new StudioError('DSH 附件服务当前不可用，无法添加上传附件。', 'ATTACHMENTS_UNAVAILABLE');
+    }
+    const name = clip(asText(payload.name).trim(), 240) || '未命名附件';
+    const mediaType = (asText(payload.mediaType).trim().toLowerCase() || 'application/octet-stream').slice(0, 100);
     if (bytes.length > MAX_ATTACHMENT_BYTES) {
       throw new StudioError(`附件「${name}」超过单个 ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB 上限。`, 'VALIDATION_ERROR');
     }
@@ -532,7 +578,7 @@ export class StudioEngine {
     let attachment: CreationAttachment;
     try {
       if (isImageMediaType(mediaType)) {
-        const ref = await this.attachmentStore.saveImage({ data: new Uint8Array(bytes), mediaType, name });
+        const ref = await store.saveImage({ data: new Uint8Array(bytes), mediaType, name });
         attachment = {
           id: this.makeId('attachment'),
           kind: 'image',
@@ -544,7 +590,7 @@ export class StudioEngine {
           image: clone(ref),
         };
       } else {
-        const ref = await this.attachmentStore.saveFile({ data: new Uint8Array(bytes), name });
+        const ref = await store.saveFile({ data: new Uint8Array(bytes), name });
         attachment = {
           id: this.makeId('attachment'),
           kind: 'file',

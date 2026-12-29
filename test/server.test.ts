@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createStudioHandler, createStudioRoute, STUDIO_API_PREFIX } from '../src/host/server';
 import { StudioEngine, StudioError } from '../src/host/studio';
-import { STUDIO_API_PREFIX as CONSTANT_PREFIX } from '../src/shared/constants';
+import { MAX_ARTIFACT_DOWNLOAD_BYTES, STUDIO_API_PREFIX as CONSTANT_PREFIX } from '../src/shared/constants';
 import { makeStudioFixture, type StudioFixture } from './support';
 import { makeSkillFolder } from '../src/host/skill-folder';
 
@@ -136,6 +136,54 @@ describe('local Creator Studio HTTP handler', () => {
       expect(huge.status).toBe(413);
       expect(await huge.json()).toMatchObject({ error: { code: 'PAYLOAD_TOO_LARGE' } });
     }, { maxBodyBytes: 4096 });
+  });
+
+  it('streams raw attachment uploads and consumes them through attachment.add', async () => {
+    const f = await fixture();
+    await withServer(f.engine, async base => {
+      const upload = await fetch(`${base}${STUDIO_API_PREFIX}/attachment/upload`, {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.from('流式上传内容'),
+      });
+      expect(upload.status).toBe(200);
+      const stored = await upload.json() as any;
+      expect(stored.uploadId).toMatch(/^upload-[a-f0-9-]{36}$/);
+      expect(stored.bytes).toBe(Buffer.byteLength('流式上传内容'));
+      const added = await post(base, {
+        type: 'attachment.add', payload: { name: '流式.txt', mediaType: 'text/plain', uploadId: stored.uploadId },
+      });
+      expect(added.status).toBe(200);
+      const body = await added.json() as any;
+      expect(body.result.attachment).toMatchObject({ name: '流式.txt', uploadBytes: Buffer.byteLength('流式上传内容') });
+      expect(Buffer.from(f.attachments.files[0].data).toString()).toBe('流式上传内容');
+    });
+  });
+
+  it('maps streaming upload limit errors and rejects wrong methods', async () => {
+    const engine = {
+      saveUploadStream: vi.fn(async () => { throw new StudioError('附件超过单个 200 MB 上限。', 'PAYLOAD_TOO_LARGE'); }),
+    };
+    await withServer(engine, async base => {
+      const upload = await fetch(`${base}${STUDIO_API_PREFIX}/attachment/upload`, { method: 'POST', body: 'x' });
+      expect(upload.status).toBe(413);
+      expect(await upload.json()).toMatchObject({ error: { code: 'PAYLOAD_TOO_LARGE' } });
+      const wrong = await fetch(`${base}${STUDIO_API_PREFIX}/attachment/upload`);
+      expect(wrong.status).toBe(405);
+      expect(wrong.headers.get('allow')).toBe('POST');
+    });
+  });
+
+  it('rejects deliverables above the download ceiling before streaming', async () => {
+    const engine = {
+      artifactFileInfo: vi.fn(async () => ({
+        artifact: { path: 'big.bin', name: 'big.bin', kind: 'other', mediaType: 'application/octet-stream', bytes: MAX_ARTIFACT_DOWNLOAD_BYTES + 1, source: 'declared' },
+        absolutePath: '/not-read',
+      })),
+    };
+    await withServer(engine, async base => {
+      const response = await fetch(`${base}${STUDIO_API_PREFIX}/artifact?creationId=c&path=big.bin`);
+      expect(response.status).toBe(413);
+      expect(await response.json()).toMatchObject({ error: { code: 'PAYLOAD_TOO_LARGE' } });
+    });
   });
 
   it('previews and downloads only indexed execution deliverables with safe headers', async () => {

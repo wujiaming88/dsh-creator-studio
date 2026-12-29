@@ -1,4 +1,6 @@
 import { REMOTE_LOCAL_API } from '../../shared/remote';
+import { ATTACHMENT_UPLOAD_TIMEOUT_MS } from '../../shared/constants';
+import type { UploadedAttachment } from '../../shared/types';
 import type { RemoteCommand, RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame, LocalModelSource, RemoteModelConfigView, RemotePrepareProgress } from '../../shared/remote';
 
 export type RemoteEvent = RemoteEventFrame;
@@ -23,6 +25,7 @@ export interface RemoteApi {
   follow(sessionId: string, frame: (value: any) => void, error: (error: Error) => void, recover?: () => void): () => void;
   events(event: (value: RemoteEvent) => void, error: (error: Error) => void, recover?: () => void): () => void;
   answer(eventId: string, outcome: unknown, decisionId: string): Promise<unknown>;
+  uploadAttachment?(file: Blob, meta: { name: string; mediaType: string }): Promise<UploadedAttachment>;
   artifactUrl(creationId: string, path: string, revision?: string, download?: boolean): string;
   artifactText(url: string): Promise<string>;
   modelSources(): Promise<LocalModelSource[]>;
@@ -49,6 +52,20 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
     } catch (error) {
       if (error instanceof RemoteApiError) throw error;
       throw new RemoteApiError('无法读取远端响应；操作结果可能未知，请核对原操作或重新连接。', 'NETWORK_ERROR');
+    } finally { clearTimeout(timer!); }
+  }
+  async function upload(path: string, file: Blob, timeoutMs: number): Promise<any> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new RemoteApiError('上传附件超时，请检查网络后重试。', 'TIMEOUT')); }, timeoutMs); });
+    try {
+      const response = await Promise.race([fetcher(`${REMOTE_LOCAL_API}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file, signal: controller.signal }), timeout]);
+      const value = await Promise.race([response.json(), timeout]);
+      if (!response.ok) throw new RemoteApiError(value?.error?.message || '上传附件失败，请重试。', value?.error?.code || 'REMOTE_ERROR', response.status);
+      return value;
+    } catch (error) {
+      if (error instanceof RemoteApiError) throw error;
+      throw new RemoteApiError('无法完成附件上传；请检查网络或重新连接后重试。', 'NETWORK_ERROR');
     } finally { clearTimeout(timer!); }
   }
   function stream(path: string, receive: (value: any) => void, fail: (error: Error) => void, recover?: () => void) {
@@ -96,6 +113,7 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
     updateQueue: (sessionId, itemId, action) => request('/session/queue', { sessionId, itemId, action }),
     follow: (sessionId, frame, error, recover) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error, recover), events: (event, error, recover) => stream('/events', event, error, recover),
     answer: (eventId, outcome, decisionId) => request('/answer', {eventId,outcome,decisionId}),
+    uploadAttachment: (file, meta) => upload('/attachment/upload?' + new URLSearchParams({ name: meta.name, mediaType: meta.mediaType || 'application/octet-stream' }), file, ATTACHMENT_UPLOAD_TIMEOUT_MS),
     artifactUrl: (creationId, path, revision, download) => `${REMOTE_LOCAL_API}/artifact?${new URLSearchParams({creationId,path,...(revision ? {revision} : {}),...(download ? {download:'1'} : {})})}`,
     artifactText: url => { if (!url.startsWith(REMOTE_LOCAL_API + '/artifact?')) throw new RemoteApiError('不能读取非远端交付地址'); return request(url.slice(REMOTE_LOCAL_API.length), undefined, true); },
     modelSources: () => request('/model-sources'),

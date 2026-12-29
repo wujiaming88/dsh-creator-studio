@@ -62,6 +62,7 @@ function fixture() {
     follow: vi.fn((_id: string, frame: any) => { follow = frame; return stop; }),
     events: vi.fn((receive: any) => { event = receive; return stop; }),
     answer: vi.fn(async () => ({})),
+    uploadAttachment: vi.fn(async () => ({ uploadId: 'upload-' + 'a'.repeat(36), bytes: 3 })),
     artifactUrl: vi.fn((id: string, path: string, revision?: string, download?: boolean) => '/creator-studio/api/remote/artifact?' + new URLSearchParams({ creationId: id, path, revision: revision || '', download: download ? '1' : '0' })),
     artifactText: vi.fn(async () => '# 远端交付'),
     modelSources: vi.fn(async () => []),
@@ -115,6 +116,21 @@ describe('remote creation reuses the shared workspace', () => {
       payload: { text: '远端消息', botId: 'role-llm-research' },
     });
     await waitFor(() => expect((screen.getByLabelText('给 Bot 发消息') as HTMLTextAreaElement).value).toBe(''));
+  });
+
+  it('streams remote attachment bytes before submitting attachment.add with uploadId', async () => {
+    const f = await page();
+    const file = new File(['abc'], '远端资料.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByLabelText('上传图片或文件'), { target: { files: [file] } });
+    await waitFor(() => expect(f.api.uploadAttachment).toHaveBeenCalledWith(file, { name: '远端资料.txt', mediaType: 'text/plain' }));
+    await waitFor(() => expect(f.api.action).toHaveBeenCalled());
+    const command = (f.api.action as any).mock.calls.at(-1)[0];
+    expect(command).toMatchObject({
+      action: 'attachment.add',
+      conversationId: 'same-id',
+      payload: { name: '远端资料.txt', mediaType: 'text/plain', uploadId: 'upload-' + 'a'.repeat(36) },
+    });
+    expect(command.payload).not.toHaveProperty('data');
   });
 
   it('keeps per-conversation remote drafts through the shared conversation drawer', async () => {

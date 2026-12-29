@@ -29,7 +29,35 @@ describe('client API adapter', () => {
 
     await api.action('model.catalog');
     expect(JSON.parse(String(calls[2].init?.body))).toEqual({ type: 'model.catalog', payload: {} });
-    expect(Object.keys(api).sort()).toEqual(['action', 'snapshot']);
+    expect(Object.keys(api).sort()).toEqual(['action', 'snapshot', 'uploadAttachment']);
+  });
+
+  it('streams attachment uploads to the upload endpoint and validates the response', async () => {
+    const calls: Array<{ input: string; init?: RequestInit }> = [];
+    let mode: 'ok' | 'invalid' | 'timeout' = 'ok';
+    const api = createApi(async (input, init) => {
+      calls.push({ input, init });
+      if (mode === 'timeout') return new Promise<Response>(() => {});
+      if (mode === 'invalid') return json({ uploadId: 'bad', bytes: -1 });
+      return json({ uploadId: 'upload-' + 'a'.repeat(36), bytes: 3 });
+    }, '/api', { uploadMs: 25 });
+    const file = new File(['abc'], '资料.txt', { type: 'text/plain' });
+    expect(await api.uploadAttachment!(file, { name: '资料.txt', mediaType: 'text/plain' })).toEqual({
+      uploadId: 'upload-' + 'a'.repeat(36), bytes: 3,
+    });
+    expect(calls[0].input).toBe('/api/attachment/upload');
+    expect(calls[0].init?.method).toBe('POST');
+    expect(calls[0].init?.body).toBe(file);
+    expect(calls[0].init?.headers).toEqual({ 'Content-Type': 'text/plain' });
+
+    mode = 'invalid';
+    await expect(api.uploadAttachment!(file, { name: '资料.txt', mediaType: 'text/plain' })).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE', message: '上传响应无效，请重试。',
+    });
+    mode = 'timeout';
+    await expect(api.uploadAttachment!(file, { name: '资料.txt', mediaType: 'text/plain' })).rejects.toMatchObject({
+      code: 'TIMEOUT', message: expect.stringContaining('上传附件超过'),
+    });
   });
 
   it('turns API error envelopes into StudioApiError', async () => {
@@ -96,7 +124,7 @@ describe('client API adapter', () => {
   });
 
   it('creates the default API', () => {
-    expect(Object.keys(defaultApi).sort()).toEqual(['action', 'snapshot']);
+    expect(Object.keys(defaultApi).sort()).toEqual(['action', 'snapshot', 'uploadAttachment']);
     const error = new StudioApiError('x');
     expect(error.code).toBe('API_ERROR');
     expect(error.status).toBe(0);

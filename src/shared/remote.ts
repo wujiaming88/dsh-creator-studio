@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CreationArtifact, RoleProfile, Skill, StudioData } from './types';
 
 export const REMOTE_PROTOCOL_VERSION = 1;
-export const REMOTE_RUNTIME_VERSION = '0.28.1';
+export const REMOTE_RUNTIME_VERSION = '0.28.2';
 export const REMOTE_LOCAL_API = '/creator-studio/api/remote';
 export const REMOTE_RUNTIME_API = '/creator-studio/runtime';
 

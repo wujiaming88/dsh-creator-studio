@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.28.2）
+# 远端工作位置与配置（v0.28.3）
 
 ## 一个外壳、一个工作位置
 
@@ -23,6 +23,7 @@
 - 准备运行时需在配置页显式确认；确认后弹窗立即关闭，`RemoteControlStore.startPrepareRuntime()` 在共享 store 中后台执行，配置页以非模态提示显示准备中 / 完成 / 失败，可切换页面并在返回后保留状态，完成后自动刷新运行时列表。
 - 准备流程：安装适配器到 `~/.local/share/dsh-creator-studio/acp/v2`（`CS_ACP_RUNTIME_DIR` 可覆盖），把 `~/.codex` / `~/.claude` 最小配置导入 `<studioRoot>/runtime-profiles/<runtime>` 私有目录，以私有 `HOME` / `CODEX_HOME` / `CLAUDE_CONFIG_DIR` 启动；不改系统 CLI、全局配置，不把凭据返回本机。
 - 会话支持 Bot 设定（systemPrompt append）、绑定 Skill 挂载（`.codex/skills` / `.claude/skills`）、模型 / 推理强度 / 权限模式（`session/set_config_option`）、Studio MCP 工具（任务书保存 / 完成）、权限交互（`allowed-once` / `rejected`，重复决策幂等）、会话恢复（`session/resume` 不重放历史）、待发送队列 / `_session/steering`、取消与放弃。
+- 停止等待权限确认的 ACP 会话时，待确认权限会被取消并清理，避免停止后仍被判定为活跃任务。
 - 默认权限：新建对话的 Codex 默认 `agent-full-access`、Claude Code 默认 `bypassPermissions`（目录不提供时回退 `workspace-write` / `acceptEdits`）；已准备 profile 自动采用新默认，旧对话保留原配置；适配器退出 / 停止无法确证时返回明确 unknown / 错误状态，不伪造完成。事件日志在会话目录 `.creator-studio/runtime-events.ndjson`。
 - ACP 会话使用 `/creator-studio/runtime/session/state|events|follow|queue`、`/interactions`、`/interaction/answer`、`/runtimes`、`/runtime/prepare`；本机 Host 按对话运行时分发，`capabilities().activeWork` 纳入 ACP 活跃会话与待确认权限。
 

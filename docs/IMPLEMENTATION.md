@@ -1,5 +1,7 @@
-# 实现说明 · v0.28.2 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.28.3 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.28.3 停止清理权限**：`AcpRuntimeManager.cancel()` 与 `handleExit()` 通过 `settlePendingPermissions` 结算并删除该会话的待确认权限，广播取消交互；修复停止会话后 `activeWork` 仍为 true、阻塞远端更新的问题。`REMOTE_RUNTIME_VERSION` / `MANAGED_RUNTIME_VERSION` 提升到 `0.28.2`；插件版本 `0.28.3`。
+>
 > **v0.28.2 默认最大权限**：`profiles.ts` 的 `preferredRuntimeMode` 将 Codex 默认设为 `agent-full-access`、Claude Code 默认设为 `bypassPermissions`（目录不提供时回退 `workspace-write` / `acceptEdits`）；`status` / `sessionConfig` 对旧 profile 懒应用新默认，旧对话保留原 `runtimeConfig`。`REMOTE_RUNTIME_VERSION` / `MANAGED_RUNTIME_VERSION` 提升到 `0.28.1`；插件版本 `0.28.2`。
 >
 > **v0.28.1 运行时准备后台化**：`RemoteControlStore` 新增 `runtimePrepare` 状态与 `startPrepareRuntime(runtime, name)`：确认「准备运行时」后弹窗立即关闭，请求在共享 store 中后台执行；同一主机重复点击复用同一任务，切换主机 / dispose 清理状态。配置页「执行运行时」tab 以非模态 `Notice` 展示正在准备 / 已准备（含不可用原因）/ 失败，完成后自动刷新 `/runtimes`；失败可直接重试。插件版本 `0.28.1`，远端运行时保持 `0.28.0`；数据模型、动作、工具与 SQLite schema 不变。

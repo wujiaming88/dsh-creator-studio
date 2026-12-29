@@ -8,6 +8,7 @@
 - **真实远端隔离验收（devbox_sg，`/tmp/cs-max-final`）**：最新构建部署到隔离 DSH 服务；`/runtime/prepare` 后 Codex `defaultMode=agent-full-access`、Claude Code `defaultMode=bypassPermissions`；两者 `conversation.runtime.set` 均写入最大权限模式，直接调用 `creator_studio_brief_save` 完成并保存任务书，期间 **0 次权限交互请求**；验证后已清理隔离环境与临时凭据。
 - **版本**：插件 `0.28.2`；远端运行时 `0.28.1`；数据模型、26 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
 - **边界**：仅新建对话默认最大权限；已开始的历史对话保留原权限配置；真实 DSH 窗口截图待补；未升级或重启用户真实 `remote-primary`（0.27.4 / PID 117841）与 `devbox2`（0.27.6 / PID 343533）。
+- **官方包与安装（2026-12-29）**：v0.28.2 已通过 PR [#146](https://github.com/wujiaming88/dsh-creator-studio/pull/146) 合入 main（merge `fab0b73071f3052224c23fc72655ac94818a333a`），annotated tag `v0.28.2`；`pnpm release:pack v0.28.2` 生成官方 tarball（SHA-256 `e02f3fc84dfd448494e144b62a6aaa0ed89b66287f4540d29566a126ce415d58`），解包 plugin version `0.28.2`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.2`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `64767acb…` / `1e3875cf…` / `1ab30b7e…` / `16b6fc46…` 与 tag 一致；内置远端运行时 manifest `0.28.1`（hostHash `64767acb…`、archiveHash `1ab30b7e…`）。用户真实 `devbox2` 仍为 `0.27.6`（PID 343533），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841），未升级未重启。
 
 以下 v0.28.1 及更早记录保留当时事实与哈希，不作为 v0.28.2 的自动化结果。
 ## v0.28.1 远端执行运行时准备后台化（2026-12-29）

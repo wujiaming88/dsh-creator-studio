@@ -7,6 +7,8 @@
 - **默认权限模式**：远端 Codex 默认优先 `agent-full-access`（不可用时回退 `workspace-write`），Claude Code 默认优先 `bypassPermissions`（不可用时回退 `acceptEdits`）；新建对话的运行时配置默认使用最大权限，减少逐次工具 / MCP 权限确认。
 - **旧配置兼容**：已准备的运行时 profile 在 `status` / `sessionConfig` 读取时自动采用新的最大权限默认值，无需重新准备；已开始的历史对话保留原 `runtimeConfig`，如需最大权限请新建对话。
 - **版本**：插件 `0.28.2`；远端运行时 `0.28.1`；数据模型、26 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+
+v0.28.2 已通过 PR [#146](https://github.com/wujiaming88/dsh-creator-studio/pull/146) 合入 main（merge `fab0b73071f3052224c23fc72655ac94818a333a`），annotated tag `v0.28.2`；`pnpm release:pack v0.28.2` 生成官方 tarball（SHA-256 `e02f3fc84dfd448494e144b62a6aaa0ed89b66287f4540d29566a126ce415d58`），解包 plugin version `0.28.2`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.2`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `64767acb…` / `1e3875cf…` / `1ab30b7e…` / `16b6fc46…` 与 tag 一致；内置远端运行时 manifest `0.28.1`（hostHash `64767acb…`、archiveHash `1ab30b7e…`）。用户真实 `devbox2` 仍为 `0.27.6`（PID 343533），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841），未升级未重启。
 ## v0.28.1：远端执行运行时准备改为后台流程
 
 - **问题**：在远端配置页确认「准备运行时」后，确认弹窗一直停留在「处理中…」，直到远端完成适配器安装、配置导入与探测；期间弹窗阻断页面，无法切换页面或查看其他信息。

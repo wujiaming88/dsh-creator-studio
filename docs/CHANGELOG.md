@@ -7,6 +7,8 @@
 - **问题**：ACP 会话在等待权限确认时执行「停止当前轮次」，会话已停止但权限请求仍留在管理器；`capabilities().activeWork` 继续为 `true`，导致远端更新仍被判定为存在运行中任务。
 - **修复**：`AcpRuntimeManager.cancel()` 与适配器退出时统一清理该会话的待确认权限（以 `cancelled` 结算并广播取消交互）；停止后 `activeWork` 可回到 `false`，无需再手动拒绝权限。
 - **版本**：插件 `0.28.3`；远端运行时 `0.28.2`；数据模型、26 个动作、7 个工具、SQLite schema 与组件 API 不变。
+
+v0.28.3 已通过 PR [#148](https://github.com/wujiaming88/dsh-creator-studio/pull/148) 合入 main（merge `0f14c243a52102e1447529941bf4d1f3719b2281`），annotated tag `v0.28.3`；官方 tarball SHA-256 `6d5c1326e9f6514fa6888d163e579d21e7661039cd89a7ae494ed82971ae7ae1`，解包 plugin version `0.28.3`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.3`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `b56b39ba…` / `1e3875cf…` / `290ef1b4…` / `391991cb…` 与 tag 一致；内置远端运行时 manifest `0.28.2`（hostHash `b56b39ba…`、archiveHash `290ef1b4…`）。用户真实 `devbox2` 仍为 `0.28.0`（PID 384470），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841），未升级未重启。
 ## v0.28.2：Codex / Claude Code 默认按最大权限运行
 
 - **默认权限模式**：远端 Codex 默认优先 `agent-full-access`（不可用时回退 `workspace-write`），Claude Code 默认优先 `bypassPermissions`（不可用时回退 `acceptEdits`）；新建对话的运行时配置默认使用最大权限，减少逐次工具 / MCP 权限确认。

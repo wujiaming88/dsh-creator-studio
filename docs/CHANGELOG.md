@@ -10,6 +10,8 @@
 - **版本**：插件 `0.27.29`；远端运行时保持 `0.27.6`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
 - **边界**：未在真实 DSH 窗口重新加载 / 截图；布局以无头 Chrome 模拟 + 设计契约测试验证，真实窗口视觉验收待补。
 
+v0.27.29 已通过 PR [#139](https://github.com/wujiaming88/dsh-creator-studio/pull/139) 合入 main（merge `460c2a0b1103262a7ff04dbd32ba0984016489dc`），annotated tag `v0.27.29`；官方 tarball SHA-256 `ed47e4346cf2654f5fd16330e054c25c2f12504d812c83ef4f1b0db866261113`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.29`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `5b86d68c…` / `d097c392…` / `4bba906b…` 与 tag 一致；内置远端运行时 `0.27.6`）。用户当前 `devbox2` 仍为 `0.27.6`（PID 343533、stage `v0.27.6-fbf3f3b86410357f` 未变），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841 未变）；本轮未操作真实远端。
+
 ## v0.27.28：远端更新改为后台进度流程
 
 - **问题**：点击「更新并连接」后确认弹窗一直停留在「处理中…」，直到远端更新完成；与初始化「准备环境并连接」确认后立即关闭弹窗、后台进度面板可切换页面的体验不一致。

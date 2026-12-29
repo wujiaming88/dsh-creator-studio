@@ -7,6 +7,7 @@
 - **布局验证**：设计契约锁定 `display: contents`、标题 `order:1`、操作 `order:2`、胶囊条 `order:3; flex:1 0 100%`、`flex-wrap: wrap`，且不存在 `@media (min-width: 1800px)`。无头 Chrome 模拟：1432px 主区下胶囊条可用宽度 1368px，五个胶囊自然宽度约 1124px，单行且文字完整；970px 主区下自然换行为两行，不压缩截断。
 - **版本**：插件 `0.27.29`；远端运行时保持 `0.27.6`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
 - **边界**：未在真实 DSH 窗口重新加载 / 截图，修复后的真实窗口视觉验收待补；本轮未操作真实远端（`devbox2` 已由用户升级到 `0.27.6` / PID 343533，`devbox_sg` 仍 `0.27.4` / PID 117841）。
+- **官方包与安装（2026-12-29）**：PR [#139](https://github.com/wujiaming88/dsh-creator-studio/pull/139) 合入 main 的合并提交 `460c2a0b1103262a7ff04dbd32ba0984016489dc`（CI `verify` 通过；本地 `pnpm verify` exit 0），annotated tag `v0.27.29`；`pnpm release:pack v0.27.29` 生成官方 tarball（SHA-256 `ed47e4346cf2654f5fd16330e054c25c2f12504d812c83ef4f1b0db866261113`），解包 plugin version `0.27.29`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.27.29`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `5b86d68c…` / `d097c392…` / `4bba906b…` 与 tag 一致；内置远端运行时 manifest `0.27.6`（archiveHash `4bba906b…`、hostHash `5b86d68c…`）。只读检查 `devbox2` 仍为 `0.27.6`（PID 343533 未变），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841 未变）。
 
 以下 v0.27.28 及更早记录保留当时事实与哈希，不作为 v0.27.29 的自动化结果。
 

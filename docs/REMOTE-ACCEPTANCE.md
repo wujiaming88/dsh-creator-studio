@@ -1,6 +1,6 @@
 # v0.27.19 远端验收映射与实机证据
 
-> **v0.27.24 会话顶部轻量胶囊条（方案 A）**：远端创作复用共享 `CreateWorkspace` 顶部：移除上下文条外框与竖线，工作位置 / Bot / 模型 / Skill / 远端 Preset 收进 32px 浅底胶囊，每项由图标 + 10.5px 小标签 + 13px / 600 值组成，桌面单行 / 窄屏自然换行；既有 Preset 选择与菜单行为不变。未在真实 DSH 窗口重载 / 截图；布局、图标、标签与既有交互由 jsdom / 设计契约测试覆盖。详见 [TESTING.md](TESTING.md) 的 v0.27.24 段。
+> **v0.27.24 会话顶部轻量胶囊条（方案 A）**：远端创作复用共享 `CreateWorkspace` 顶部：移除上下文条外框与竖线，工作位置 / Bot / 模型 / Skill / 远端 Preset 收进 32px 浅底胶囊，每项由图标 + 10.5px 小标签 + 13px / 600 值组成，桌面单行 / 窄屏自然换行；既有 Preset 选择与菜单行为不变。未在真实 DSH 窗口重载 / 截图；布局、图标、标签与既有交互由 jsdom / 设计契约测试覆盖。发布：PR [#129](https://github.com/wujiaming88/dsh-creator-studio/pull/129)，merge `6e56262ef8bdb13e32fc30e5ff35c53d42478c85`，tag `v0.27.24`，官方 tarball SHA-256 `6c08195d7736499e29232e7265e5fee3ecdcbd388c815e106087c275c32d71b0`，desktop profile 已正式安装（plugin `0.27.24`，dist 哈希 `4518b918…` / `704eb27c…` / `8dd60b7f…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.24 段。
 >
 > **v0.27.23 远端待发送队列图标化**：远端 composer 上方的待发送队列 Dock 将清空 / 立即追加 / 移除改为图标按钮 + `title` / `aria-label` 辅助提示，IconButton 支持 loading；Dock 采用紧凑内边距、细线分隔与无嵌套卡片列表，窄屏操作组保持右侧。未在真实 DSH 窗口重载 / 截图；图标按钮、loading 状态、队列操作与设计契约由 jsdom / 设计契约测试覆盖。发布：PR [#127](https://github.com/wujiaming88/dsh-creator-studio/pull/127)，merge `2a6eb9542a2d8c2b9e6774935b8441a33aadf218`，tag `v0.27.23`，官方 tarball SHA-256 `2b8e94a2845b4e7b2916e88297846161223cae7603d45f05d85a1d1cd0d0449c`，desktop profile 已正式安装（plugin `0.27.23`，dist 哈希 `4518b918…` / `cf3d740a…` / `3d9d1a06…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.23 段。
 >

@@ -12,7 +12,7 @@ import {
 } from '../src/client/remote/control-store';
 import type { RemoteApi } from '../src/client/remote/api';
 import type {
-  RemoteCapabilities, RemoteHostConfig, RemoteHostsView, RemoteRuntimeSnapshot,
+  RemoteCapabilities, RemoteHostConfig, RemoteHostsView, RemotePrepareProgress, RemoteRuntimeSnapshot,
   RemoteSshConfigView, RemoteView,
 } from '../src/shared/remote';
 import { uiSnapshot } from './client-support';
@@ -62,6 +62,7 @@ function fixture(options: FixtureOptions = {}) {
   const modelSources = options.modelSources ?? [];
   let modelConfig = options.modelConfig ?? { available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null, message: '远端还没有配置模型服务。' };
   const calls: string[] = [];
+  let prepareProgress: RemotePrepareProgress = { running: false, steps: { verify: { status: 'pending' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } };
   const api = {
     status: vi.fn(async () => structuredClone(view)),
     hosts: vi.fn(async () => structuredClone(hosts)),
@@ -86,6 +87,7 @@ function fixture(options: FixtureOptions = {}) {
       return structuredClone(view);
     }),
     prepare: vi.fn(async () => { calls.push('prepare'); return structuredClone(view); }),
+    prepareProgress: vi.fn(async () => structuredClone(prepareProgress)),
     start: vi.fn(async () => { calls.push('start'); return structuredClone(view); }),
     upgrade: vi.fn(async () => {
       calls.push('upgrade');
@@ -162,6 +164,7 @@ function fixture(options: FixtureOptions = {}) {
     setSnapshot(next: RemoteRuntimeSnapshot) { snapshot = next; },
     sshConfig,
     sources,
+    setPrepareProgress(next: RemotePrepareProgress) { prepareProgress = next; },
   };
 }
 
@@ -265,6 +268,59 @@ describe('RemoteControlStore', () => {
     expect(await store.snapshot()).toMatchObject({ deploymentId: 'remote-deployment' });
     (f.api.start as any).mockRejectedValueOnce(new Error('启动失败'));
     await expect(store.start()).rejects.toThrow('启动失败');
+  });
+  it('runs prepare-connect in the store, deduplicates starts and handles dismissal and missing hosts', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    delete (f.api as any).prepareProgress;
+    const running = store.startPrepareConnect();
+    expect(store.startPrepareConnect()).toBe(running);
+    expect(store.prepareConnect.status).toBe('running');
+    store.dismissPrepareConnect();
+    expect(store.prepareConnect.status).toBe('running');
+    await running;
+    expect(store.prepareConnect.status).toBe('done');
+    expect(f.api.prepare).toHaveBeenCalledTimes(1);
+    store.dismissPrepareConnect();
+    expect(store.prepareConnect.status).toBe('idle');
+    const empty = fixture();
+    const emptyStore = new RemoteControlStore(empty.api);
+    await emptyStore.init();
+    await expect(emptyStore.startPrepareConnect()).resolves.toBeNull();
+    emptyStore.dispose();
+    await expect(emptyStore.startPrepareConnect()).resolves.toBeNull();
+  });
+
+  it('tolerates progress polling failures, partial server steps and non-Error prepare failures', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    (f.api.prepareProgress as any).mockRejectedValueOnce(new Error('进度读取失败'));
+    (f.api.prepare as any).mockRejectedValueOnce('未知失败');
+    await store.startPrepareConnect();
+    expect(store.prepareConnect.status).toBe('error');
+    expect(store.prepareConnect.error).toBe('检查运行包与远端环境失败：请稍后重试。');
+    f.setPrepareProgress({ running: true, steps: { verify: { status: 'active' } } } as any);
+    (f.api.prepare as any).mockRejectedValueOnce(new Error('验证失败'));
+    await store.startPrepareConnect();
+    expect(store.prepareConnect.status).toBe('error');
+    expect(store.prepareConnect.error).toBe('检查运行包与远端环境失败：验证失败');
+    expect(store.prepareConnect.steps.find(step => step.key === 'node')?.status).toBe('pending');
+  });
+
+  it('ignores a prepare result that resolves after dispose', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    const store = new RemoteControlStore(f.api);
+    await store.init();
+    let finish: (value: RemoteView) => void = () => {};
+    (f.api.prepare as any).mockImplementationOnce(() => new Promise<RemoteView>(resolve => { finish = resolve; }));
+    const running = store.startPrepareConnect();
+    store.dispose();
+    finish({ host: hostA, phase: 'disconnected' });
+    await running;
+    expect(store.prepareConnect.status).toBe('running');
+    expect(f.api.start).not.toHaveBeenCalled();
   });
 
   it('propagates refresh failures and shares an in-flight ssh config read', async () => {
@@ -1178,14 +1234,78 @@ describe('remote config page · host lifecycle', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '准备并连接' }));
     await waitFor(() => expect(f.api.connect).toHaveBeenCalledTimes(2));
     expect(f.calls.filter(call => ['prepare', 'start', 'connect'].includes(call))).toEqual(['connect', 'prepare', 'start', 'connect']);
-    await act(async () => { await store.disconnect(); });
-    (f.api.start as any).mockRejectedValueOnce(new Error('启动服务失败'));
+  });
+
+  it('keeps the progress panel and closes the dialog when start fails, then retries', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    (f.api.start as any).mockImplementationOnce(async () => { f.calls.push('start'); throw new Error('启动服务失败'); });
+    const { store } = renderPage(f);
     fireEvent.click(await screen.findByRole('button', { name: '准备环境并连接' }));
-    const failedDialog = await screen.findByRole('dialog', { name: '准备环境并连接？' });
-    fireEvent.click(within(failedDialog).getByRole('button', { name: '准备并连接' }));
-    expect(await within(failedDialog).findByText(/启动远端服务失败：启动服务失败/)).toBeTruthy();
-    expect(f.api.connect).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('dialog', { name: '准备环境并连接？' })).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: '准备环境并连接？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备并连接' }));
+    expect(await screen.findByText('启动远端服务失败：启动服务失败')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('环境准备失败')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '重试准备并连接' })).toBeTruthy();
+    expect(store.prepareConnect.status).toBe('error');
+    fireEvent.click(screen.getByRole('button', { name: '重试准备并连接' }));
+    await waitFor(() => expect(store.prepareConnect.status).toBe('done'));
+    expect(await screen.findByText('环境准备完成')).toBeTruthy();
+    expect(f.calls.filter(call => ['prepare', 'start', 'connect'].includes(call))).toEqual(['prepare', 'start', 'prepare', 'start', 'connect']);
+  });
+
+  it('closes the confirmation and keeps preparing in the background with step progress across page switches', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    let finishPrepare: (value: RemoteView) => void = () => {};
+    (f.api.prepare as any).mockImplementationOnce(() => { f.calls.push('prepare'); return new Promise<RemoteView>(resolve => { finishPrepare = resolve; }); });
+    f.setPrepareProgress({ running: true, startedAt: 1, steps: { verify: { status: 'active', detail: '校验运行包并探测远端环境' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
+    const { store, rendered } = renderPage(f);
+    fireEvent.click(await screen.findByRole('button', { name: '准备环境并连接' }));
+    const dialog = await screen.findByRole('dialog', { name: '准备环境并连接？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备并连接' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByRole('region', { name: '环境准备进度' })).toBeTruthy();
+    expect(screen.getByText('正在准备远端环境')).toBeTruthy();
+    expect(screen.getByText('可以切换到其他页面，准备会在后台继续；返回远端页可查看最新进展。')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: '环境准备进度' }).getAttribute('aria-valuenow')).toBe('0');
+    expect((screen.getByRole('button', { name: '准备环境并连接' }) as HTMLButtonElement).disabled).toBe(true);
+    f.setPrepareProgress({ running: true, startedAt: 1, steps: { verify: { status: 'done', detail: '运行包与远端环境校验通过' }, node: { status: 'active', detail: '下载 Node 24.22.3 并校验 SHA-256' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 550)); });
+    expect(await screen.findByText('下载 Node 24.22.3 并校验 SHA-256')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: '环境准备进度' }).getAttribute('aria-valuenow')).toBe('1');
+    rendered.unmount();
+    expect(store.prepareConnect.status).toBe('running');
+    expect(f.calls).toContain('prepare');
+    renderPage(f, { store });
+    expect(await screen.findByText('下载 Node 24.22.3 并校验 SHA-256')).toBeTruthy();
+    f.setPrepareProgress({ running: false, startedAt: 1, finishedAt: 2, steps: { verify: { status: 'done', detail: '运行包与远端环境校验通过' }, node: { status: 'skipped', detail: '已有 Node 24.22.3，可复用' }, upload: { status: 'skipped', detail: '已有雕龙阁运行时包，无需重新上传' }, install: { status: 'skipped', detail: '已有 DSH 与雕龙阁插件，无需重新安装' } } });
+    await act(async () => {
+      finishPrepare({ ...f.view, phase: 'ready', capabilities });
+      const run = store.startPrepareConnect();
+      await run;
+    });
+    await waitFor(() => expect(store.prepareConnect.status).toBe('done'));
+    expect(await screen.findByText('环境准备完成')).toBeTruthy();
+    expect(screen.getByText('远端环境已准备并连接。')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: '环境准备进度' }).getAttribute('aria-valuenow')).toBe('6');
+    expect(screen.getByText('已有 DSH 与雕龙阁插件，无需重新安装')).toBeTruthy();
+    expect(f.calls.filter(call => ['prepare', 'start', 'connect'].includes(call))).toEqual(['prepare', 'start', 'connect']);
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: '环境准备进度' })).toBeNull());
+  });
+
+  it('attributes a prepare failure to the server-reported step', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'disconnected' }, hosts: savedHosts(hostA) });
+    (f.api.prepare as any).mockImplementationOnce(async () => {
+      f.setPrepareProgress({ running: true, steps: { verify: { status: 'done' }, node: { status: 'active', detail: '下载 Node 24.22.3 并校验 SHA-256' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
+      throw new Error('下载超时');
+    });
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('button', { name: '准备环境并连接' }));
+    const dialog = await screen.findByRole('dialog', { name: '准备环境并连接？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备并连接' }));
+    expect(await screen.findByText('准备 Node 运行时失败：下载超时')).toBeTruthy();
+    expect(screen.getByText('环境准备失败')).toBeTruthy();
   });
 
   it('disables duplicate host actions while connecting', async () => {

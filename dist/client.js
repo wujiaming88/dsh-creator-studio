@@ -11874,6 +11874,7 @@
           Field,
           FieldGroup,
           FormGrid,
+          Icon,
           InlineError,
           InlineLoading,
           Modal,
@@ -11882,6 +11883,7 @@
           SectionHeader,
           SegmentedControl,
           Select,
+          Spinner,
           Switch: Switch3,
           TextInput
         } = core;
@@ -11941,7 +11943,10 @@
           const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
           const discovered = sshConfig?.hosts ?? [];
           const hostsLoading = hostsView === null && !initError;
-          const anyBusy = busy !== "" || confirmBusy || addBusy;
+          const prepare = store.prepareConnect;
+          const prepareRunning = prepare?.status === "running";
+          const prepareCompleted = prepare ? prepare.steps.filter((step) => step.status === "done" || step.status === "skipped").length : 0;
+          const anyBusy = busy !== "" || confirmBusy || addBusy || prepareRunning;
           const roles = snapshot?.data?.roles ?? [];
           const conversationCount = snapshot?.data?.conversations?.length ?? 0;
           const creationCount = snapshot?.data?.creations?.length ?? 0;
@@ -12332,19 +12337,10 @@
                 setConfirm(null);
                 setActionNotice(`\u5DF2\u6DFB\u52A0\u5E76\u5207\u6362\u5230\u300C${current.host.name}\u300D\u3002`);
               } else if (current.type === "prepareConnect") {
-                let step = "\u51C6\u5907\u73AF\u5883";
-                try {
-                  await store.prepare();
-                  step = "\u542F\u52A8\u8FDC\u7AEF\u670D\u52A1";
-                  await store.start();
-                  step = "\u8FDE\u63A5\u5E76\u9884\u68C0";
-                  await store.connect();
-                } catch (error62) {
-                  setConfirmError(`${step}\u5931\u8D25\uFF1A${messageOf(error62, "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002")}`);
-                  return;
-                }
                 setConfirm(null);
-                setActionNotice("\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002");
+                setConfirmError("");
+                void store.startPrepareConnect();
+                return;
               } else if (current.type === "upgrade" || current.type === "upgradeConnect") {
                 const result = await store.upgrade();
                 const deferred = result?.deferred === true || result?.upgradePending === true || store.view.upgradePending === true;
@@ -12514,6 +12510,46 @@
                 ] })
               ] })
             ] }),
+            currentHost && prepare && prepare.status !== "idle" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remotePreparePanel", "aria-label": "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6", "aria-live": "polite", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareHeading", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareTitle", children: prepare.status === "running" ? "\u6B63\u5728\u51C6\u5907\u8FDC\u7AEF\u73AF\u5883" : prepare.status === "done" ? "\u73AF\u5883\u51C6\u5907\u5B8C\u6210" : "\u73AF\u5883\u51C6\u5907\u5931\u8D25" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareHost", children: currentHost.name })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: prepare.status === "done" ? "success" : prepare.status === "error" ? "danger" : "info", children: prepare.status === "done" ? "\u5DF2\u5B8C\u6210" : prepare.status === "error" ? "\u9700\u8981\u5904\u7406" : "\u8FDB\u884C\u4E2D" })
+              ] }),
+              prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u53EF\u4EE5\u5207\u6362\u5230\u5176\u4ED6\u9875\u9762\uFF0C\u51C6\u5907\u4F1A\u5728\u540E\u53F0\u7EE7\u7EED\uFF1B\u8FD4\u56DE\u8FDC\u7AEF\u9875\u53EF\u67E5\u770B\u6700\u65B0\u8FDB\u5C55\u3002" }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareProgress", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareBar", role: "progressbar", "aria-label": "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6", "aria-valuemin": 0, "aria-valuemax": prepare.steps.length, "aria-valuenow": prepareCompleted, "aria-valuetext": `\u5DF2\u5B8C\u6210 ${prepareCompleted} / ${prepare.steps.length} \u9879`, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { width: `${Math.round(prepareCompleted / Math.max(1, prepare.steps.length) * 100)}%` } }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remotePrepareCount", children: [
+                  prepareCompleted,
+                  " / ",
+                  prepare.steps.length,
+                  " \u9879"
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("ol", { className: "cs-remotePrepareSteps", children: prepare.steps.map((step, index) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("li", { className: `cs-remotePrepareStep cs-remotePrepareStep--${step.status}`, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepIcon", "aria-hidden": "true", children: step.status === "active" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Spinner, { size: 14 }) : step.status === "done" || step.status === "skipped" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Icon, { name: "check", size: 14 }) : step.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Icon, { name: "alert", size: 14 }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: index + 1 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareStepBody", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareStepHead", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepLabel", children: step.label }),
+                    step.status === "active" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u8FDB\u884C\u4E2D" }) : null,
+                    step.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5DF2\u5B8C\u6210" }) : null,
+                    step.status === "skipped" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5DF2\u8DF3\u8FC7" }) : null,
+                    step.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5931\u8D25" }) : null
+                  ] }),
+                  step.detail ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareStepDetail", children: step.detail }) : null
+                ] })
+              ] }, step.key)) }),
+              prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: prepare.error }) : null,
+              prepare.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002" }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
+                prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: prepareRunning, onClick: () => {
+                  void store.startPrepareConnect();
+                }, children: "\u91CD\u8BD5\u51C6\u5907\u5E76\u8FDE\u63A5" }) : null,
+                !prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", onClick: () => store.dismissPrepareConnect(), children: "\u5173\u95ED" }) : null
+              ] })
+            ] }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard cs-remoteModelCard", "aria-label": "\u8FDC\u7AEF\u6A21\u578B", children: [
               /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u8FDC\u7AEF\u6A21\u578B", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", loading: modelLoading, disabled: !ready || modelLoading, onClick: refreshModel, children: "\u5237\u65B0\u6A21\u578B" }) }),
               /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u67E5\u770B\u8FDC\u7AEF DSH \u5DF2\u4FDD\u5B58\u7684\u6A21\u578B\u670D\u52A1\u4E0E\u51ED\u636E\u72B6\u6001\uFF1B\u6A21\u578B\u4E0E\u51ED\u636E\u4E0D\u4F1A\u81EA\u52A8\u4ECE\u672C\u673A\u590D\u5236\u3002" }),
@@ -32661,6 +32697,7 @@
 
       // src/shared/remote.ts
       var REMOTE_LOCAL_API = "/creator-studio/api/remote";
+      var REMOTE_PREPARE_SERVER_STEPS = ["verify", "node", "upload", "install"];
       var safeId = external_exports.string().min(1).max(160).regex(/^[A-Za-z0-9_.:-]+$/);
       var remoteHostSchema = external_exports.object({
         id: safeId,
@@ -32785,6 +32822,7 @@
           connect: () => request("/connect", {}, false, 6e4),
           disconnect: () => request("/disconnect", {}),
           prepare: () => request("/prepare", { confirmed: true }, false, 9e5),
+          prepareProgress: () => request("/prepare/progress"),
           start: () => request("/start", { confirmed: true }, false, 18e4),
           upgrade: () => request("/upgrade", { confirmed: true }, false, 6e5),
           deploy: (roleId) => request("/deploy", { roleId }, false, 18e4),
@@ -32816,6 +32854,23 @@
       var AUTO_CONNECT_MAX_ATTEMPTS = 3;
       var AUTO_CONNECT_RETRY_DELAYS_MS = [1500, 4e3];
       var AUTO_RECOVERY_INTERVAL_MS = 3e4;
+      var PREPARE_STEP_DEFS = [
+        { key: "verify", label: "\u68C0\u67E5\u8FD0\u884C\u5305\u4E0E\u8FDC\u7AEF\u73AF\u5883", detail: "\u6821\u9A8C\u96D5\u9F99\u9601\u8FD0\u884C\u5305\uFF0C\u5E76\u63A2\u6D4B\u8FDC\u7AEF\u4E13\u7528\u76EE\u5F55\u4E0E\u73B0\u6709\u73AF\u5883" },
+        { key: "node", label: "\u51C6\u5907 Node \u8FD0\u884C\u65F6", detail: "\u4E0B\u8F7D Node 24.22.3 \u5E76\u6821\u9A8C SHA-256\uFF08\u9996\u6B21\u9700\u8981\u4E00\u4E9B\u65F6\u95F4\uFF09" },
+        { key: "upload", label: "\u4E0A\u4F20\u96D5\u9F99\u9601\u8FD0\u884C\u65F6", detail: "\u4E0A\u4F20\u8FD0\u884C\u5305\u5230\u8FDC\u7AEF\u4E13\u7528\u76EE\u5F55\u5E76\u6821\u9A8C SHA-256" },
+        { key: "install", label: "\u5B89\u88C5 DSH \u4E0E\u96D5\u9F99\u9601\u63D2\u4EF6", detail: "\u4E0B\u8F7D\u5E76\u5B89\u88C5 DSH 0.4.0-rc.1 \u4E0E\u96D5\u9F99\u9601\u63D2\u4EF6\uFF0C\u6821\u9A8C\u7248\u672C\u4E0E\u5B8C\u6574\u6027" },
+        { key: "start", label: "\u542F\u52A8\u8FDC\u7AEF\u670D\u52A1", detail: "\u6FC0\u6D3B\u4E13\u7528 profile\uFF0C\u542F\u52A8 supervisor \u5E76\u7B49\u5F85\u670D\u52A1\u5065\u5EB7" },
+        { key: "connect", label: "\u8FDE\u63A5\u5E76\u9884\u68C0", detail: "\u5EFA\u7ACB SSH \u96A7\u9053\uFF0C\u8BFB\u53D6\u8FDC\u7AEF\u80FD\u529B\u4E0E\u5FEB\u7167" }
+      ];
+      function prepareConnectSteps() {
+        return PREPARE_STEP_DEFS.map((step) => ({ ...step, status: "pending" }));
+      }
+      function idlePrepareConnectState() {
+        return { status: "idle", hostId: "", steps: prepareConnectSteps(), currentKey: null, error: "", startedAt: null, finishedAt: null };
+      }
+      function prepareErrorMessage(error62, fallback) {
+        return error62 instanceof Error && error62.message ? error62.message : fallback;
+      }
       var NON_RETRYABLE_CONNECT_CODES = /* @__PURE__ */ new Set([
         "AUTH_REQUIRED",
         "INCOMPATIBLE",
@@ -32902,6 +32957,9 @@
         initializing = null;
         sshLoading = null;
         sshGeneration = 0;
+        prepareConnectState = idlePrepareConnectState();
+        prepareConnectRun = null;
+        prepareJob = 0;
         connectRun = null;
         connectGeneration = 0;
         autoRecoveryActive = false;
@@ -32926,6 +32984,9 @@
         }
         get sshConfig() {
           return this.currentSshConfig;
+        }
+        get prepareConnect() {
+          return this.prepareConnectState;
         }
         emit() {
           this.revision++;
@@ -32989,6 +33050,9 @@
         }
         async commitView(view) {
           this.currentView = view;
+          if (this.prepareConnectState.status !== "running" && this.prepareConnectState.hostId && this.prepareConnectState.hostId !== (view.host?.id ?? "")) {
+            this.prepareConnectState = idlePrepareConnectState();
+          }
           this.emit();
           const hosts = await this.api.hosts();
           this.currentHosts = hosts;
@@ -33285,6 +33349,145 @@
         start() {
           return this.runLifecycle(() => this.api.start());
         }
+        /**
+         * Run prepare → start → connect as one background job held by the shared store.
+         * The config page can unmount / switch pages while the job and its progress stay alive.
+         */
+        startPrepareConnect() {
+          if (this.disposed) return Promise.resolve(null);
+          if (this.prepareConnectRun) return this.prepareConnectRun;
+          const hostId = this.currentView.host?.id ?? "";
+          if (!hostId) return Promise.resolve(null);
+          const job = ++this.prepareJob;
+          this.prepareConnectState = {
+            status: "running",
+            hostId,
+            steps: prepareConnectSteps(),
+            currentKey: "verify",
+            error: "",
+            startedAt: Date.now(),
+            finishedAt: null
+          };
+          this.emit();
+          let run;
+          run = this.runPrepareConnect(job).finally(() => {
+            if (this.prepareConnectRun === run) this.prepareConnectRun = null;
+          });
+          this.prepareConnectRun = run;
+          return run;
+        }
+        dismissPrepareConnect() {
+          if (this.prepareConnectState.status === "running") return;
+          this.prepareConnectState = idlePrepareConnectState();
+          this.emit();
+        }
+        updatePrepareStep(key, status, detail) {
+          if (this.disposed) return;
+          this.prepareConnectState = {
+            ...this.prepareConnectState,
+            steps: this.prepareConnectState.steps.map((step) => step.key === key ? { ...step, status, ...detail ? { detail } : {} } : step),
+            currentKey: status === "active" ? key : this.prepareConnectState.currentKey
+          };
+          this.emit();
+        }
+        applyPrepareProgress(progress, job) {
+          if (job !== this.prepareJob || this.disposed) return;
+          const steps = this.prepareConnectState.steps.map((step) => {
+            if (!REMOTE_PREPARE_SERVER_STEPS.includes(step.key)) return step;
+            const serverStep = progress.steps?.[step.key];
+            return serverStep ? { ...step, status: serverStep.status, detail: serverStep.detail ?? step.detail } : step;
+          });
+          const failed = steps.find((step) => step.status === "error");
+          const active = steps.find((step) => step.status === "active");
+          this.prepareConnectState = {
+            ...this.prepareConnectState,
+            steps,
+            currentKey: failed?.key ?? active?.key ?? this.prepareConnectState.currentKey,
+            ...progress.error ? { error: progress.error } : {}
+          };
+          this.emit();
+        }
+        async pollPrepareProgress(job, final = false) {
+          if (typeof this.api.prepareProgress !== "function") return;
+          try {
+            const progress = await this.api.prepareProgress();
+            if (job !== this.prepareJob || this.disposed) return;
+            const meaningful = progress.running || Boolean(progress.error) || Boolean(progress.finishedAt) || REMOTE_PREPARE_SERVER_STEPS.some((key) => progress.steps?.[key]?.status && progress.steps[key].status !== "pending");
+            if (!meaningful) return;
+            if (!final && !progress.running) return;
+            this.applyPrepareProgress(progress, job);
+          } catch {
+          }
+        }
+        async runPrepareConnect(job) {
+          let timer = null;
+          try {
+            const preparePromise = this.prepare();
+            timer = setInterval(() => {
+              void this.pollPrepareProgress(job);
+            }, 500);
+            void this.pollPrepareProgress(job);
+            await preparePromise;
+            if (timer) {
+              clearInterval(timer);
+              timer = null;
+            }
+            if (job !== this.prepareJob || this.disposed) return null;
+            await this.pollPrepareProgress(job, true);
+            if (job !== this.prepareJob || this.disposed) return null;
+            const serverSteps = this.prepareConnectState.steps.filter((step) => REMOTE_PREPARE_SERVER_STEPS.includes(step.key));
+            if (!serverSteps.some((step) => step.status === "error")) {
+              for (const key of REMOTE_PREPARE_SERVER_STEPS) {
+                const step = this.prepareConnectState.steps.find((item) => item.key === key);
+                if (step && (step.status === "pending" || step.status === "active")) {
+                  this.prepareConnectState = {
+                    ...this.prepareConnectState,
+                    steps: this.prepareConnectState.steps.map((item) => item.key === key ? { ...item, status: "done", detail: item.detail || "\u5DF2\u5B8C\u6210" } : item)
+                  };
+                }
+              }
+              this.emit();
+            }
+            this.updatePrepareStep("start", "active", "\u6FC0\u6D3B\u4E13\u7528 profile\uFF0C\u542F\u52A8 supervisor \u5E76\u7B49\u5F85\u670D\u52A1\u5065\u5EB7");
+            await this.start();
+            if (job !== this.prepareJob || this.disposed) return null;
+            this.updatePrepareStep("start", "done", "\u4E13\u7528\u670D\u52A1\u5DF2\u542F\u52A8");
+            this.updatePrepareStep("connect", "active", "\u5EFA\u7ACB SSH \u96A7\u9053\uFF0C\u8BFB\u53D6\u8FDC\u7AEF\u80FD\u529B\u4E0E\u5FEB\u7167");
+            const view = await this.connect();
+            if (job !== this.prepareJob || this.disposed) return null;
+            this.updatePrepareStep("connect", "done", "\u5DF2\u8FDE\u63A5\u5E76\u5B8C\u6210\u9884\u68C0");
+            this.prepareConnectState = { ...this.prepareConnectState, status: "done", currentKey: null, error: "", finishedAt: Date.now() };
+            this.emit();
+            return view;
+          } catch (error62) {
+            if (timer) {
+              clearInterval(timer);
+              timer = null;
+            }
+            if (job !== this.prepareJob || this.disposed) return null;
+            await this.pollPrepareProgress(job, true);
+            if (job !== this.prepareJob || this.disposed) return null;
+            this.failPrepareConnect(error62, job);
+            return null;
+          } finally {
+            if (timer) clearInterval(timer);
+          }
+        }
+        failPrepareConnect(error62, job) {
+          if (job !== this.prepareJob || this.disposed) return;
+          const message = prepareErrorMessage(error62, "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002");
+          const failed = this.prepareConnectState.steps.find((step) => step.status === "error") ?? this.prepareConnectState.steps.find((step) => step.status === "active") ?? this.prepareConnectState.steps.find((step) => step.key === this.prepareConnectState.currentKey);
+          const steps = this.prepareConnectState.steps.map((step) => step === failed ? { ...step, status: "error", detail: message } : step);
+          this.prepareConnectState = {
+            ...this.prepareConnectState,
+            status: "error",
+            currentKey: failed?.key ?? null,
+            error: `${failed?.label ?? "\u73AF\u5883\u51C6\u5907"}\u5931\u8D25\uFF1A${message}`,
+            finishedAt: Date.now(),
+            steps
+          };
+          this.emit();
+        }
         upgrade() {
           return this.runLifecycle(() => this.api.upgrade());
         }
@@ -33313,6 +33516,7 @@
         dispose() {
           if (this.disposed) return;
           this.disposed = true;
+          this.prepareJob += 1;
           this.suspendAutoRecovery();
           this.listeners.clear();
         }
@@ -35178,7 +35382,33 @@
         ".cs-remoteModelPreviewMeta dt{color:var(--cs-muted)}",
         ".cs-remoteModelPreviewMeta dd{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0;overflow-wrap:anywhere}",
         ".cs-remoteModelCredential{display:flex;flex-direction:column;gap:4px;padding-top:10px;border-top:1px solid var(--cs-border)}",
-        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
+        ".cs-remotePreparePanel{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px;border-color:color-mix(in srgb,var(--cs-brand) 24%,var(--cs-border));background:color-mix(in srgb,var(--cs-brand) 4%,var(--cs-surface))}",
+        ".cs-remotePrepareHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
+        ".cs-remotePrepareHeading{display:flex;flex-direction:column;gap:2px;min-width:0}",
+        ".cs-remotePrepareTitle{font-size:15px;font-weight:650;line-height:1.4;color:var(--cs-text)}",
+        ".cs-remotePrepareHost{color:var(--cs-muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}",
+        ".cs-remotePrepareProgress{display:flex;align-items:center;gap:10px;min-width:0}",
+        ".cs-remotePrepareBar{flex:1 1 auto;height:6px;border-radius:999px;background:color-mix(in srgb,var(--cs-brand) 12%,var(--cs-surface2));overflow:hidden}",
+        ".cs-remotePrepareBar>span{display:block;height:100%;border-radius:inherit;background:var(--cs-brand);transition:width .25s ease}",
+        ".cs-remotePrepareCount{flex:0 0 auto;color:var(--cs-muted);font-size:12px;font-variant-numeric:tabular-nums;line-height:1.5}",
+        ".cs-remotePrepareSteps{display:flex;flex-direction:column;gap:0;margin:0;padding:0;list-style:none;border:1px solid var(--cs-border);border-radius:12px;background:var(--cs-surface);overflow:hidden}",
+        ".cs-remotePrepareStep{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:11px 13px;border-top:1px solid var(--cs-border)}",
+        ".cs-remotePrepareStep:first-child{border-top:0}",
+        ".cs-remotePrepareStepIcon{display:flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;margin-top:1px;border:1px solid var(--cs-border);border-radius:50%;color:var(--cs-muted);font-size:11px;font-variant-numeric:tabular-nums;line-height:1}",
+        ".cs-remotePrepareStep--active .cs-remotePrepareStepIcon{border-color:color-mix(in srgb,var(--cs-brand) 40%,var(--cs-border));background:var(--cs-brand-soft);color:var(--cs-brand)}",
+        ".cs-remotePrepareStep--done .cs-remotePrepareStepIcon{color:var(--cs-success);border-color:color-mix(in srgb,var(--cs-success) 30%,var(--cs-border));background:color-mix(in srgb,var(--cs-success) 8%,transparent)}",
+        ".cs-remotePrepareStep--skipped .cs-remotePrepareStepIcon{color:var(--cs-muted);background:color-mix(in srgb,var(--cs-muted) 7%,transparent)}",
+        ".cs-remotePrepareStep--error .cs-remotePrepareStepIcon{color:var(--cs-error);border-color:color-mix(in srgb,var(--cs-error) 32%,var(--cs-border));background:color-mix(in srgb,var(--cs-error) 8%,transparent)}",
+        ".cs-remotePrepareStepBody{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}",
+        ".cs-remotePrepareStepHead{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0}",
+        ".cs-remotePrepareStepLabel{font-size:13px;font-weight:600;line-height:1.45;color:var(--cs-text)}",
+        ".cs-remotePrepareStep--pending .cs-remotePrepareStepLabel{color:var(--cs-muted);font-weight:500}",
+        ".cs-remotePrepareStepState{color:var(--cs-muted);font-size:11.5px;line-height:1.4}",
+        ".cs-remotePrepareStep--active .cs-remotePrepareStepState{color:var(--cs-brand)}",
+        ".cs-remotePrepareStep--done .cs-remotePrepareStepState{color:var(--cs-success)}",
+        ".cs-remotePrepareStep--error .cs-remotePrepareStepState{color:var(--cs-error)}",
+        ".cs-remotePrepareStepDetail{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
+        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remotePreparePanel{padding:16px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
       ].join("\n");
 
       // src/client/factory.tsx
@@ -35287,6 +35517,9 @@
           useSyncExternalStore2(remoteControl.subscribe, remoteControl.version, remoteControl.version);
           const remoteView = remoteControl.view;
           const remoteHosts = remoteControl.hosts;
+          const prepareStatus = remoteControl.prepareConnect.status;
+          const prepareError = remoteControl.prepareConnect.error;
+          const previousPrepareStatusRef = useRef15("idle");
           const explicitInitialLocation = props.__initialLocation === "remote" || props.__initialLocation === "local";
           const [location, setLocation] = useState15(explicitInitialLocation ? props.__initialLocation : storedWorkLocation());
           const autoRestoreRemoteRef = useRef15(!explicitInitialLocation && location === "remote");
@@ -35362,6 +35595,13 @@
           useEffect14(() => () => {
             remoteControl.dispose();
           }, [remoteControl]);
+          useEffect14(() => {
+            const previous = previousPrepareStatusRef.current;
+            previousPrepareStatusRef.current = prepareStatus;
+            if (previous !== "running") return;
+            if (prepareStatus === "done") notify("\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002", "success");
+            else if (prepareStatus === "error") notify(prepareError || "\u8FDC\u7AEF\u73AF\u5883\u51C6\u5907\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002", "error");
+          }, [prepareStatus, prepareError]);
           useEffect14(() => {
             if (!toast) return;
             const timer = setTimeout(() => {
@@ -35506,7 +35746,7 @@
                 location,
                 hosts: remoteHosts,
                 view: remoteView,
-                busy: locationBusy,
+                busy: locationBusy || prepareStatus === "running",
                 onSelectLocal: () => setWorkLocation("local"),
                 onSelectRemote: (hostId) => {
                   void chooseRemoteHost(hostId);
@@ -35580,6 +35820,10 @@
                 locationPicker,
                 onManage: () => navigate("remote"),
                 onConnect: async () => {
+                  if (remoteControl.prepareConnect.status === "running") {
+                    notify("\u8FDC\u7AEF\u73AF\u5883\u6B63\u5728\u51C6\u5907\uFF0C\u8BF7\u7A0D\u5019\uFF1B\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u8FDE\u63A5\u3002", "info");
+                    return;
+                  }
                   await remoteControl.autoConnect(true);
                 },
                 notify,

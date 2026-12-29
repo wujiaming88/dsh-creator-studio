@@ -402,6 +402,7 @@ describe('remote HTTP API', () => {
     await api.activateHost('h');
     await api.removeHost('h');
     await api.prepare();
+    await api.prepareProgress!();
     await api.start();
     await api.upgrade();
     await api.deploy('role');
@@ -425,6 +426,7 @@ describe('remote HTTP API', () => {
     const remove = fetcher.mock.calls.find((call: any) => call[0] === '/creator-studio/api/remote/host/remove');
     expect(JSON.parse(remove[1].body)).toEqual({ id: 'h' });
     expect(urls).toContain('/creator-studio/api/remote/prepare');
+    expect(urls).toContain('/creator-studio/api/remote/prepare/progress');
     expect(urls).toContain('/creator-studio/api/remote/start');
     expect(urls).toContain('/creator-studio/api/remote/upgrade');
     const deploy = fetcher.mock.calls.find((call: any) => call[0] === '/creator-studio/api/remote/deploy');

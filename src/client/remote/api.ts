@@ -1,5 +1,5 @@
 import { REMOTE_LOCAL_API } from '../../shared/remote';
-import type { RemoteCommand, RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame, LocalModelSource, RemoteModelConfigView } from '../../shared/remote';
+import type { RemoteCommand, RemoteHostConfig, RemoteHostsView, RemoteSshConfigView, RemoteInteraction, RemoteReceipt, RemoteRuntimeResponse, RemoteRuntimeSnapshot, RemoteView, RemoteEventFrame, LocalModelSource, RemoteModelConfigView, RemotePrepareProgress } from '../../shared/remote';
 
 export type RemoteEvent = RemoteEventFrame;
 export interface RemoteApi {
@@ -11,6 +11,7 @@ export interface RemoteApi {
   removeHost(id: string): Promise<RemoteView>;
   connect(): Promise<RemoteView>; disconnect(): Promise<RemoteView>;
   prepare(): Promise<unknown>; start(): Promise<unknown>; upgrade(): Promise<unknown>;
+  prepareProgress?(): Promise<RemotePrepareProgress>;
   deploy(roleId: string): Promise<unknown>;
   deploySources(): Promise<Array<{id:string;name:string;revision:number}>>;
   snapshot(conversationId?: string): Promise<RemoteRuntimeSnapshot>;
@@ -87,7 +88,7 @@ export function createRemoteApi(fetcher: typeof fetch = (input, init) => fetch(i
     hosts: () => request('/hosts'), sshConfig: () => request('/ssh-config'),
     activateHost: id => request('/host/activate', {id}), removeHost: id => request('/host/remove', {id}),
     connect: () => request('/connect', {}, false, 60000), disconnect: () => request('/disconnect', {}),
-    prepare: () => request('/prepare', {confirmed:true}, false, 900000), start: () => request('/start', {confirmed:true}, false, 180000), upgrade: () => request('/upgrade', {confirmed:true}, false, 600000),
+    prepare: () => request('/prepare', {confirmed:true}, false, 900000), prepareProgress: () => request('/prepare/progress'), start: () => request('/start', {confirmed:true}, false, 180000), upgrade: () => request('/upgrade', {confirmed:true}, false, 600000),
     deploy: roleId => request('/deploy', {roleId}, false, 180000), deploySources: () => request('/deploy/sources'), snapshot: conversationId => request('/snapshot' + (conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : '')),
     action: command => request('/action', command), operation: operationId => request(`/operation?operationId=${encodeURIComponent(operationId)}`),
     sessionState: sessionId => request(`/session/state?sessionId=${encodeURIComponent(sessionId)}`),

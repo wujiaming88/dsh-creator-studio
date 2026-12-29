@@ -1,3 +1,19 @@
+# 测试与验证（v0.27.15 · 环境准备后台任务与步骤进度）
+
+## v0.27.15 环境准备后台任务与步骤进度（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1184 tests** 全部通过；statements **96.03%** / branches **90.09%** / functions **97.56%** / lines **98.52%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `remote-service.test.ts`：prepare 进度事件覆盖 verify / node / upload / install；已有可复用环境跳过 node / upload / install；已有 Node 但需重装 stage 时 Node 先校验后跳过。
+  - `remote-control.test.ts`：`/prepare/progress` 路由与 owner 准入；准备中进度快照；失败标记 active 步骤；无阶段事件失败回退文案；关闭后拒绝读取。
+  - `client-remote-config.test.tsx`：确认后弹窗立即关闭并显示进度面板；准备中禁用冲突动作；卸载配置页后后台任务继续，重新挂载保留进度；复用步骤跳过、完成 / 失败步骤、重试与关闭；store 去重、无 host / disposed、无 `prepareProgress` API 回退、轮询失败与部分阶段进度。
+  - `client-shell-coverage.test.tsx`：准备中切换侧栏页面；后台完成 toast；后台失败 toast；准备期间远端创作门禁手动连接被提示拦下，完成后后台任务仍自动连接。
+  - `client-remote.test.tsx`：`createRemoteApi.prepareProgress` 调用 `/prepare/progress`。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，新进度面板的真实窗口视觉验收待补；未对真实远端执行准备 / 启动（会修改远端专用目录并启动服务），以上进度、失败与跨页面行为由自动化覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.15`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.14 及更早记录保留当时事实与哈希，不作为 v0.27.15 的自动化结果。
+
 # 测试与验证（v0.27.14 · 立即追加消息保持可见）
 
 ## v0.27.14 立即追加消息保持可见（2026-12-28）

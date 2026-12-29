@@ -84,6 +84,17 @@ export interface RemotePreparedEnvironment {
   root: string; nodeVersion: string; dshVersion: string; runtimeVersion: string;
   runtimeHash: string; changed: boolean; fresh?: boolean;
 }
+export type RemotePrepareStepKey = 'verify' | 'node' | 'upload' | 'install';
+export type RemotePrepareStepStatus = 'pending' | 'active' | 'done' | 'skipped' | 'error';
+export interface RemotePrepareStepProgress { status: RemotePrepareStepStatus; detail?: string; }
+export interface RemotePrepareProgress {
+  running: boolean;
+  steps: Record<RemotePrepareStepKey, RemotePrepareStepProgress>;
+  error?: string;
+  startedAt?: number;
+  finishedAt?: number;
+}
+export const REMOTE_PREPARE_SERVER_STEPS: readonly RemotePrepareStepKey[] = ['verify', 'node', 'upload', 'install'];
 export interface RemoteServiceInfo {
   pid: number; port: number; token: string; version: string; deploymentId?: string;
 }

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
 import type { RemoteApi } from '../src/client/remote/api';
-import type { RemoteCapabilities, RemoteCommand, RemoteHostConfig, RemoteHostsView, RemoteRuntimeSnapshot, RemoteView } from '../src/shared/remote';
+import type { RemoteCapabilities, RemoteCommand, RemoteHostConfig, RemoteHostsView, RemotePrepareProgress, RemoteRuntimeSnapshot, RemoteView } from '../src/shared/remote';
 import { setUiConversation, uiSnapshot } from './client-support';
 
 const ui = createClientPlugin(React);
@@ -50,6 +50,7 @@ function remoteFixture(options: { view?: RemoteView; hosts?: RemoteHostsView } =
   };
   let event: any;
   let follow: any;
+  let prepareProgress: RemotePrepareProgress = { running: false, steps: { verify: { status: 'pending' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } };
   const stop = vi.fn();
   const api: RemoteApi = {
     status: vi.fn(async () => structuredClone(view)),
@@ -72,6 +73,7 @@ function remoteFixture(options: { view?: RemoteView; hosts?: RemoteHostsView } =
       return structuredClone(view);
     }),
     prepare: vi.fn(async () => ({})),
+    prepareProgress: vi.fn(async () => structuredClone(prepareProgress)),
     start: vi.fn(async () => ({})),
     upgrade: vi.fn(async () => ({})),
     deploy: vi.fn(async () => ({})),
@@ -103,6 +105,7 @@ function remoteFixture(options: { view?: RemoteView; hosts?: RemoteHostsView } =
     stop,
     frame: (value: any) => act(() => follow?.(value)),
     emit: (value: any) => act(() => event?.(value)),
+    setPrepareProgress(next: RemotePrepareProgress) { prepareProgress = next; },
   };
 }
 
@@ -196,6 +199,76 @@ describe('unified shell edge coverage', () => {
     await act(async () => resolveOpen());
   });
 
+  it('keeps preparing while switching pages and reports completion with a toast', async () => {
+    const local = localFixture();
+    const remote = remoteFixture({ view: { host: hostA, phase: 'disconnected' } });
+    let finishPrepare: (value: any) => void = () => {};
+    (remote.api.prepare as any).mockImplementationOnce(() => new Promise(resolve => { finishPrepare = resolve; }));
+    remote.setPrepareProgress({ running: true, steps: { verify: { status: 'active', detail: '校验运行包并探测远端环境' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
+    render(<ui.App __api={local.api} __remoteApi={remote.api} />);
+    await screen.findByRole('textbox', { name: '给 Bot 发消息' });
+    fireEvent.click(navButton('远端'));
+    await screen.findByRole('heading', { name: '远端配置' });
+    fireEvent.click(await screen.findByRole('button', { name: '准备环境并连接' }));
+    const dialog = await screen.findByRole('dialog', { name: '准备环境并连接？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备并连接' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByRole('region', { name: '环境准备进度' })).toBeTruthy();
+    fireEvent.click(navButton('Bot'));
+    await screen.findByRole('heading', { name: 'Bot' });
+    remote.setPrepareProgress({ running: false, finishedAt: 2, steps: { verify: { status: 'done', detail: '运行包与远端环境校验通过' }, node: { status: 'skipped', detail: '已有 Node 24.22.3，可复用' }, upload: { status: 'skipped', detail: '已有雕龙阁运行时包，无需重新上传' }, install: { status: 'skipped', detail: '已有 DSH 与雕龙阁插件，无需重新安装' } } });
+    await act(async () => { finishPrepare({ ...remote.view, phase: 'ready', capabilities }); });
+    expect(await screen.findByText('远端环境已准备并连接。')).toBeTruthy();
+    fireEvent.click(navButton('远端'));
+    expect(await screen.findByText('环境准备完成')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: '环境准备进度' }).getAttribute('aria-valuenow')).toBe('6');
+    expect(screen.getByText('已有 DSH 与雕龙阁插件，无需重新安装')).toBeTruthy();
+  });
+
+  it('reports a background prepare failure with an error toast on another page', async () => {
+    const local = localFixture();
+    const remote = remoteFixture({ view: { host: hostA, phase: 'disconnected' } });
+    let rejectPrepare: (error: Error) => void = () => {};
+    (remote.api.prepare as any).mockImplementationOnce(() => new Promise((_, reject) => { rejectPrepare = reject; }));
+    remote.setPrepareProgress({ running: true, steps: { verify: { status: 'active', detail: '校验运行包并探测远端环境' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
+    render(<ui.App __api={local.api} __remoteApi={remote.api} />);
+    await screen.findByRole('textbox', { name: '给 Bot 发消息' });
+    fireEvent.click(navButton('远端'));
+    await screen.findByRole('heading', { name: '远端配置' });
+    fireEvent.click(await screen.findByRole('button', { name: '准备环境并连接' }));
+    const dialog = await screen.findByRole('dialog', { name: '准备环境并连接？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备并连接' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(navButton('Bot'));
+    await screen.findByRole('heading', { name: 'Bot' });
+    await act(async () => { rejectPrepare(new Error('环境检查失败')); });
+    expect(await screen.findByText('检查运行包与远端环境失败：环境检查失败')).toBeTruthy();
+    fireEvent.click(navButton('远端'));
+    expect(await screen.findByText('环境准备失败')).toBeTruthy();
+  });
+  it('guards a manual connect from the remote creation gate while preparation is running', async () => {
+    const local = localFixture();
+    const remote = remoteFixture({ view: { host: hostA, phase: 'disconnected' } });
+    let finishPrepare: (value: any) => void = () => {};
+    (remote.api.prepare as any).mockImplementationOnce(() => new Promise(resolve => { finishPrepare = resolve; }));
+    remote.setPrepareProgress({ running: true, steps: { verify: { status: 'active', detail: '校验运行包并探测远端环境' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
+    render(<ui.App __api={local.api} __remoteApi={remote.api} __initialLocation="remote" />);
+    await screen.findByRole('button', { name: '连接并预检' });
+    fireEvent.click(navButton('远端'));
+    await screen.findByRole('heading', { name: '远端配置' });
+    fireEvent.click(await screen.findByRole('button', { name: '准备环境并连接' }));
+    const dialog = await screen.findByRole('dialog', { name: '准备环境并连接？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备并连接' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(navButton('创作'));
+    const gateButton = await screen.findByRole('button', { name: '连接并预检' });
+    fireEvent.click(gateButton);
+    expect(await screen.findByText('远端环境正在准备，请稍候；完成后会自动连接。')).toBeTruthy();
+    expect(remote.api.connect).not.toHaveBeenCalled();
+    remote.setPrepareProgress({ running: false, finishedAt: 2, steps: { verify: { status: 'done' }, node: { status: 'done' }, upload: { status: 'done' }, install: { status: 'done' } } });
+    await act(async () => { finishPrepare({ ...remote.view, phase: 'disconnected' }); });
+    await waitFor(() => expect(remote.api.connect).toHaveBeenCalledTimes(1));
+  });
   it('refreshes remote config status with success and failure toasts', async () => {
     const local = localFixture();
     const remote = remoteFixture();

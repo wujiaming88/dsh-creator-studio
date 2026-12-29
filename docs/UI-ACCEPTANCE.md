@@ -1,5 +1,9 @@
-# 雕龙阁 · 页面验收记录（v0.27.14）
+# 雕龙阁 · 页面验收记录（v0.27.15）
 
+# 雕龙阁 · 页面验收记录（v0.27.15）
+
+> **v0.27.15（有条件通过 · 真实窗口截图待补）**：远端配置页的「准备环境并连接」确认后立即关闭弹窗，改为非模态环境准备进度面板：标题 / 状态徽标、进度条与完成计数、6 个关键步骤（检查运行包与远端环境、准备 Node 运行时、上传雕龙阁运行时、安装 DSH 与雕龙阁插件、启动远端服务、连接并预检），每步显示进行中 / 已完成 / 已跳过 / 失败与详情；支持重试与关闭，准备中可切换侧栏页面。复用既有 `Button` / `Badge` / `Icon` / `Spinner` / `Notice` / `InlineError` 与暖纸墨绿 token，新增 `.cs-remotePrepare*` 布局样式，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新进度面板的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。功能、禁用态、错误定位与跨页面行为由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.15 段。
+>
 > **v0.27.14（待补真实窗口截图）**：修复立即追加后消息暂时消失。`placement:'steering'` 的待领取消息现在作为待确认用户气泡显示在聊天流末尾，复用既有用户气泡样式与附件展示，无新样式；durable `user/message` 到达后按 id 去重。未在真实 DSH 窗口重载 / 截图；v0.27.13 新队列 Dock 与本次待确认气泡的真实窗口视觉验收仍待补，当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。行为由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.14 段。
 >
 > **v0.27.13（有条件通过 · 真实窗口截图待补）**：远端待发送队列改为 composer 上方的可见 Dock，逐条显示消息文本与附件摘要，提供「立即追加」（steer，仅运行中可用）、单条「移除」与整队「清空队列」。复用既有 `Button` / `IconButton` / `Icon` 与暖纸墨绿 token，新增 `.cs-remoteQueueDock*` 布局样式，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新队列 Dock 的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。功能、禁用态、错误提示与协议由 jsdom 测试覆盖，真实远端只读核对了队列内容投影与 `session/updateQueue` 协议，见 [TESTING.md](TESTING.md) 的 v0.27.13 段。

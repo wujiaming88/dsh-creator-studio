@@ -137,6 +137,9 @@ export function createClientPlugin(React: any) {
     useSyncExternalStore(remoteControl.subscribe, remoteControl.version, remoteControl.version);
     const remoteView = remoteControl.view;
     const remoteHosts = remoteControl.hosts;
+    const prepareStatus = remoteControl.prepareConnect.status;
+    const prepareError = remoteControl.prepareConnect.error;
+    const previousPrepareStatusRef = useRef('idle');
     const explicitInitialLocation = props.__initialLocation === 'remote' || props.__initialLocation === 'local';
     const [location, setLocation] = useState((explicitInitialLocation ? props.__initialLocation : storedWorkLocation()) as 'local' | 'remote');
     const autoRestoreRemoteRef = useRef(!explicitInitialLocation && location === 'remote');
@@ -199,6 +202,14 @@ export function createClientPlugin(React: any) {
     }, [remoteControl]);
 
     useEffect(() => () => { remoteControl.dispose(); }, [remoteControl]);
+
+    useEffect(() => {
+      const previous = previousPrepareStatusRef.current;
+      previousPrepareStatusRef.current = prepareStatus;
+      if (previous !== 'running') return;
+      if (prepareStatus === 'done') notify('远端环境已准备并连接。', 'success');
+      else if (prepareStatus === 'error') notify(prepareError || '远端环境准备失败，请重试。', 'error');
+    }, [prepareStatus, prepareError]);
 
     useEffect(() => {
       if (!toast) return;
@@ -363,7 +374,7 @@ export function createClientPlugin(React: any) {
           location={location}
           hosts={remoteHosts}
           view={remoteView}
-          busy={locationBusy}
+          busy={locationBusy || prepareStatus === 'running'}
           onSelectLocal={() => setWorkLocation('local')}
           onSelectRemote={(hostId: string) => { void chooseRemoteHost(hostId); }}
           onManage={() => navigate('remote')}
@@ -445,7 +456,13 @@ export function createClientPlugin(React: any) {
           onResetStore={() => (activeHostId ? resetRemoteSessionStore(activeHostId) : new RemoteSessionStore(remoteApi))}
           locationPicker={locationPicker}
           onManage={() => navigate('remote')}
-          onConnect={async () => { await remoteControl.autoConnect(true); }}
+          onConnect={async () => {
+            if (remoteControl.prepareConnect.status === 'running') {
+              notify('远端环境正在准备，请稍候；完成后会自动连接。', 'info');
+              return;
+            }
+            await remoteControl.autoConnect(true);
+          }}
           notify={notify}
           refreshToken={remoteRefreshToken}
           active

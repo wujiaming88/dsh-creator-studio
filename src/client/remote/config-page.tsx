@@ -97,8 +97,8 @@ export function createRemoteConfigPage(React: any, core: any) {
   const { useEffect, useRef, useState, useSyncExternalStore } = React;
   const {
     Badge, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBoundary, Field, FieldGroup,
-    FormGrid, InlineError, InlineLoading, Modal, Notice, PageHeading, SectionHeader,
-    SegmentedControl, Select, Switch, TextInput,
+    FormGrid, Icon, InlineError, InlineLoading, Modal, Notice, PageHeading, SectionHeader,
+    SegmentedControl, Select, Spinner, Switch, TextInput,
   } = core;
 
   function RemoteConfigInner({ store, active = true, onUseForCreation }: any) {
@@ -159,7 +159,10 @@ export function createRemoteConfigPage(React: any, core: any) {
     const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
     const discovered = sshConfig?.hosts ?? [];
     const hostsLoading = hostsView === null && !initError;
-    const anyBusy = busy !== '' || confirmBusy || addBusy;
+    const prepare = store.prepareConnect;
+    const prepareRunning = prepare?.status === 'running';
+    const prepareCompleted = prepare ? prepare.steps.filter((step: any) => step.status === 'done' || step.status === 'skipped').length : 0;
+    const anyBusy = busy !== '' || confirmBusy || addBusy || prepareRunning;
     const roles = snapshot?.data?.roles ?? [];
     const conversationCount = snapshot?.data?.conversations?.length ?? 0;
     const creationCount = snapshot?.data?.creations?.length ?? 0;
@@ -559,19 +562,10 @@ export function createRemoteConfigPage(React: any, core: any) {
           setConfirm(null);
           setActionNotice(`已添加并切换到「${current.host.name}」。`);
         } else if (current.type === 'prepareConnect') {
-          let step = '准备环境';
-          try {
-            await store.prepare();
-            step = '启动远端服务';
-            await store.start();
-            step = '连接并预检';
-            await store.connect();
-          } catch (error) {
-            setConfirmError(`${step}失败：${messageOf(error, '请稍后重试。')}`);
-            return;
-          }
           setConfirm(null);
-          setActionNotice('远端环境已准备并连接。');
+          setConfirmError('');
+          void store.startPrepareConnect();
+          return;
         } else if (current.type === 'upgrade' || current.type === 'upgradeConnect') {
           const result = await store.upgrade() as any;
           const deferred = result?.deferred === true || result?.upgradePending === true || store.view.upgradePending === true;
@@ -714,6 +708,49 @@ export function createRemoteConfigPage(React: any, core: any) {
             </>
           )}
         </Card>
+        {currentHost && prepare && prepare.status !== 'idle' ? (
+          <Card as='section' className='cs-remotePreparePanel' aria-label='环境准备进度' aria-live='polite'>
+            <div className='cs-remotePrepareHead'>
+              <div className='cs-remotePrepareHeading'>
+                <div className='cs-remotePrepareTitle'>{prepare.status === 'running' ? '正在准备远端环境' : prepare.status === 'done' ? '环境准备完成' : '环境准备失败'}</div>
+                <div className='cs-remotePrepareHost'>{currentHost.name}</div>
+              </div>
+              <Badge tone={prepare.status === 'done' ? 'success' : prepare.status === 'error' ? 'danger' : 'info'}>{prepare.status === 'done' ? '已完成' : prepare.status === 'error' ? '需要处理' : '进行中'}</Badge>
+            </div>
+            {prepareRunning ? <p className='cs-remoteConfigHint'>可以切换到其他页面，准备会在后台继续；返回远端页可查看最新进展。</p> : null}
+            <div className='cs-remotePrepareProgress'>
+              <div className='cs-remotePrepareBar' role='progressbar' aria-label='环境准备进度' aria-valuemin={0} aria-valuemax={prepare.steps.length} aria-valuenow={prepareCompleted} aria-valuetext={`已完成 ${prepareCompleted} / ${prepare.steps.length} 项`}>
+                <span style={{ width: `${Math.round((prepareCompleted / Math.max(1, prepare.steps.length)) * 100)}%` }} />
+              </div>
+              <span className='cs-remotePrepareCount'>{prepareCompleted} / {prepare.steps.length} 项</span>
+            </div>
+            <ol className='cs-remotePrepareSteps'>
+              {prepare.steps.map((step: any, index: number) => (
+                <li key={step.key} className={`cs-remotePrepareStep cs-remotePrepareStep--${step.status}`}>
+                  <span className='cs-remotePrepareStepIcon' aria-hidden='true'>
+                    {step.status === 'active' ? <Spinner size={14} /> : step.status === 'done' || step.status === 'skipped' ? <Icon name='check' size={14} /> : step.status === 'error' ? <Icon name='alert' size={14} /> : <span>{index + 1}</span>}
+                  </span>
+                  <div className='cs-remotePrepareStepBody'>
+                    <div className='cs-remotePrepareStepHead'>
+                      <span className='cs-remotePrepareStepLabel'>{step.label}</span>
+                      {step.status === 'active' ? <span className='cs-remotePrepareStepState'>进行中</span> : null}
+                      {step.status === 'done' ? <span className='cs-remotePrepareStepState'>已完成</span> : null}
+                      {step.status === 'skipped' ? <span className='cs-remotePrepareStepState'>已跳过</span> : null}
+                      {step.status === 'error' ? <span className='cs-remotePrepareStepState'>失败</span> : null}
+                    </div>
+                    {step.detail ? <div className='cs-remotePrepareStepDetail'>{step.detail}</div> : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {prepare.status === 'error' ? <InlineError>{prepare.error}</InlineError> : null}
+            {prepare.status === 'done' ? <Notice tone='info' icon='check'>远端环境已准备并连接。</Notice> : null}
+            <div className='cs-remoteConfigActions'>
+              {prepare.status === 'error' ? <Button size='sm' icon='refresh' disabled={prepareRunning} onClick={() => { void store.startPrepareConnect(); }}>重试准备并连接</Button> : null}
+              {!prepareRunning ? <Button size='sm' variant='quiet' onClick={() => store.dismissPrepareConnect()}>关闭</Button> : null}
+            </div>
+          </Card>
+        ) : null}
         <Card as='section' className='cs-remoteConfigCard cs-remoteModelCard' aria-label='远端模型'>
           <SectionHeader title='远端模型' actions={<Button size='sm' icon='refresh' loading={modelLoading} disabled={!ready || modelLoading} onClick={refreshModel}>刷新模型</Button>} />
           <p className='cs-remoteConfigHint'>查看远端 DSH 已保存的模型服务与凭据状态；模型与凭据不会自动从本机复制。</p>

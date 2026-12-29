@@ -6,7 +6,9 @@
 - **完整 `pnpm verify` exit 0**：**62 files / 1228 tests** 全部通过；statements **95.92%** / branches **90.00%** / functions **97.23%** / lines **98.48%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
 - **新增 / 更新测试**：`client-remote-config.test.tsx` 覆盖确认后弹窗立即关闭与后台进度面板、升级成功自动连接、重连失败面板重试、延期错误与重试、后台状态去重 / 销毁 / 进度错误；`remote-service.test.ts` 与 `remote-control.test.ts` 覆盖升级进度回调；`client-shell-coverage.test.tsx` 继续覆盖初始化进度面板。
 - **版本**：插件 `0.27.28`；远端运行时保持 `0.27.6`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
-- **边界**：未在真实 DSH 窗口重新加载 / 截图；未对真实远端执行升级 / 重启（`devbox2` 仍 `0.27.4` / PID 304871，`devbox_sg` 的 `remote-primary` 仍 `0.27.4` / PID 117841）；修复后的真实窗口视觉验收待补。
+- **边界**：未在真实 DSH 窗口重新加载 / 截图；未对真实远端执行升级 / 重启；修复后的真实窗口视觉验收待补。
+- **真实远端只读核对（2026-12-29）**：用户已通过 v0.27.27 的更新修复将当前 `devbox2` 从 `0.27.4` 升级到 `0.27.6`（PID 343533、stage `v0.27.6-fbf3f3b86410357f`、archiveHash `fbf3f3b8…`），证明未知状态修复后可正常更新；本轮未再改动该远端。`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841 未变）。
+- **官方包与安装（2026-12-29）**：PR [#137](https://github.com/wujiaming88/dsh-creator-studio/pull/137) 合入 main 的合并提交 `f9ddd7e86cfc38782fa7e28dd8a5ca78cecc18b5`（CI `verify` 通过；本地 `pnpm verify` exit 0），annotated tag `v0.27.28`；`pnpm release:pack v0.27.28` 生成官方 tarball（SHA-256 `604daa14e9a11ce5bdd4e1b73ac89a01500ed48bb71d339036b48249d2f378b8`），解包 plugin version `0.27.28`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.27.28`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `5b86d68c…` / `cae59f72…` / `9b23629b…` 与 tag 一致；内置远端运行时 manifest `0.27.6`（archiveHash `9b23629b…`、hostHash `5b86d68c…`）。
 
 以下 v0.27.27 及更早记录保留当时事实与哈希，不作为 v0.27.28 的自动化结果。
 

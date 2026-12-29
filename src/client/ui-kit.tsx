@@ -150,6 +150,7 @@ export function createUiKit(React: any) {
     className,
     type = 'button',
     disabled = false,
+    loading = false,
     badge,
     ...rest
   }: any) {
@@ -159,10 +160,11 @@ export function createUiKit(React: any) {
         className={cx('cs-iconButton', tone === 'danger' && 'cs-iconButton--danger', className)}
         aria-label={label}
         title={title ?? label}
-        disabled={disabled}
+        disabled={disabled || loading}
+        aria-busy={loading ? 'true' : undefined}
         {...rest}
       >
-        <Icon name={icon} size={iconSize} />
+        {loading ? <Spinner size={iconSize} /> : <Icon name={icon} size={iconSize} />}
         {badge !== undefined && badge !== null && badge !== '' ? <span className="cs-iconButtonBadge" aria-hidden="true">{badge}</span> : null}
       </button>
     );

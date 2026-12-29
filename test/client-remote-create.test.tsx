@@ -506,7 +506,9 @@ describe('remote creation reuses the shared workspace', () => {
     expect(within(dock).getByText('第二条待发送消息')).toBeTruthy();
     expect((within(dock).getByRole('button', { name: '立即追加第 1 条待发送消息' }) as HTMLButtonElement).disabled).toBe(true);
     const clear = within(dock).getByRole('button', { name: '清空待发送队列（2 条）' });
-    expect(clear.textContent).toContain('清空待发送队列');
+    expect(clear.textContent).toBe('');
+    expect(clear.getAttribute('title')).toBe('2 条待发送；点击清空');
+    expect(clear.querySelector('svg')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '停止当前轮次' })).toBeNull();
     fireEvent.click(clear);
     const dialog = await screen.findByRole('dialog', { name: '清空远端待发送队列？' });
@@ -534,7 +536,13 @@ describe('remote creation reuses the shared workspace', () => {
     const dock = await screen.findByRole('region', { name: '待发送队列' });
     expect(within(dock).getByText('把这段补充进当前轮次')).toBeTruthy();
     expect(within(dock).getByText('图片 · 参考图.png')).toBeTruthy();
-    fireEvent.click(within(dock).getByRole('button', { name: '立即追加第 1 条待发送消息' }));
+    const steer = within(dock).getByRole('button', { name: '立即追加第 1 条待发送消息' });
+    expect(steer.textContent).toBe('');
+    expect(steer.getAttribute('title')).toBe('立即追加到当前轮次');
+    const remove = within(dock).getByRole('button', { name: '移除第 1 条待发送消息' });
+    expect(remove.textContent).toBe('');
+    expect(remove.getAttribute('title')).toBe('移除这条待发送消息');
+    fireEvent.click(steer);
     await waitFor(() => expect(f.api.updateQueue).toHaveBeenCalledWith('s', 'queued-1', { kind: 'steer' }));
     await waitFor(() => expect(screen.queryByText('把这段补充进当前轮次')).toBeNull());
     expect(f.notify).toHaveBeenCalledWith('已立即追加到当前轮次。', 'success');

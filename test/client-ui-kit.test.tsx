@@ -94,6 +94,18 @@ describe('UI kit · Button and IconButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('supports a loading state on icon-only actions', () => {
+    const { rerender } = render(<C.IconButton icon="arrowRight" label="立即追加第 1 条待发送消息" loading />);
+    const button = screen.getByRole('button', { name: '立即追加第 1 条待发送消息' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.querySelector('.cs-spinner')).toBeTruthy();
+    expect(button.querySelector('svg')).toBeNull();
+    rerender(<C.IconButton icon="arrowRight" label="立即追加第 1 条待发送消息" />);
+    expect(button.querySelector('svg')).toBeTruthy();
+    expect(button.getAttribute('aria-busy')).toBeNull();
+  });
+
   it('supports a compact count badge on icon-only actions without changing the accessible name', () => {
     const { rerender } = render(<C.IconButton icon="queue" label="清空待发送队列（2 条）" title="2 条待发送；点击清空" badge={2} />);
     const button = screen.getByRole('button', { name: '清空待发送队列（2 条）' });

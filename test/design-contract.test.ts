@@ -7,9 +7,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative: string) => readFileSync(path.join(root, relative), 'utf8');
 
 describe('v0.22 Bot 直聊与创作页 design contract', () => {
-  it('ships v0.27.22 metadata and documents the direct-chat model as current behavior', () => {
+  it('ships v0.27.23 metadata and documents the direct-chat model as current behavior', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('0.27.22');
+    expect(pkg.version).toBe('0.27.23');
     expect(pkg.description).toContain('Bot');
     expect(pkg.description).not.toMatch(/主 Bot|子 Bot/);
     expect(read('DESIGN.md')).toMatch(/^version: 0\.27\.0$/m);
@@ -157,6 +157,9 @@ describe('v0.22 Bot 直聊与创作页 design contract', () => {
     expect(remoteCreate).toContain('chatWindow.running === true');
     expect(remoteCreate).toContain('showQueueClear');
     expect(remoteCreate).toContain('cs-remoteQueueDock');
+    expect(remoteCreate).not.toContain('>立即追加</Button>');
+    expect(remoteCreate).not.toContain('>移除</Button>');
+    expect(css).toContain('.cs-remoteQueueDock .cs-iconButton');
     expect(remoteCreate).toContain('updateQueueItem');
     expect(remoteCreate).toContain('立即追加');
     expect(remoteCreate).toContain('cs-composerAbandon');

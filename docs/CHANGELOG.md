@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.25`；远端运行时提升到 `0.27.5`（新增上传路由与下载上限；旧 `0.27.4` 远端需显式「更新并连接」后才能流式上传附件）。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变（`attachment.add` payload 仅新增可选 `uploadId`）。
 - **边界**：未在真实 DSH 窗口重载 / 截图；用户真实 `remote-primary` 仍为 `0.27.4`，未升级 / 未重启；真实远端升级与 200 MB / 2 GB 大文件真机传输待补，当前由自动化覆盖。
 
+v0.27.25 已通过 PR [#131](https://github.com/wujiaming88/dsh-creator-studio/pull/131) 合入 main（merge `e23b0de6983ba4db21a601750e530dc12ca3158e`），annotated tag `v0.27.25`；官方 tarball SHA-256 `bc9d5679851d231aa4c618164fabeef87ad35b6b423aa889aeb42befe146de1b`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.25`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `907d13d7…` / `a532b84a…` / `1939db9f…` 与 tag 一致；内置远端运行时 `0.27.5`）。用户真实 `remote-primary` 仍为 `0.27.4`，未升级、未重启（PID 117841 未变）；远端流式上传需先在远端配置页显式「更新并连接」到 `0.27.5`。
+
 ## v0.27.24：会话顶部改为轻量胶囊条（方案 A）
 
 - **问题**：标题下的上下文条使用大边框容器 + 竖线分隔，工作位置 / Bot / 模型 / Skill / Preset 平铺且 Preset 换到第二行，形成「框里只放一半内容」的失衡感。

@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.23`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，新队列布局的真实窗口视觉验收待补；图标按钮、loading 状态、队列操作与设计契约由 jsdom / 设计契约测试覆盖。
 
+v0.27.23 已通过 PR [#127](https://github.com/wujiaming88/dsh-creator-studio/pull/127) 合入 main（merge `2a6eb9542a2d8c2b9e6774935b8441a33aadf218`），annotated tag `v0.27.23`；官方 tarball SHA-256 `2b8e94a2845b4e7b2916e88297846161223cae7603d45f05d85a1d1cd0d0449c`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.23`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `cf3d740a…` / `3d9d1a06…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.22：优化会话消息的 Markdown 渲染与排版
 
 - **更多内容类型**：Markdown 显式 http(s) 图片渲染为图片（独立图片带 caption，内联图片自适应宽度；懒加载、`no-referrer`、可点击打开原图）；支持裸 URL 与 `<https://…>` 自动链接；助手图片附件保留并显示为 `.cs-chatImage` 预览（仅安全 URL，无 URL 时仍显示附件名）。

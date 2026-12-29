@@ -1,6 +1,6 @@
 # v0.27.19 远端验收映射与实机证据
 
-> **v0.27.23 远端待发送队列图标化**：远端 composer 上方的待发送队列 Dock 将清空 / 立即追加 / 移除改为图标按钮 + `title` / `aria-label` 辅助提示，IconButton 支持 loading；Dock 采用紧凑内边距、细线分隔与无嵌套卡片列表，窄屏操作组保持右侧。未在真实 DSH 窗口重载 / 截图；图标按钮、loading 状态、队列操作与设计契约由 jsdom / 设计契约测试覆盖。详见 [TESTING.md](TESTING.md) 的 v0.27.23 段。
+> **v0.27.23 远端待发送队列图标化**：远端 composer 上方的待发送队列 Dock 将清空 / 立即追加 / 移除改为图标按钮 + `title` / `aria-label` 辅助提示，IconButton 支持 loading；Dock 采用紧凑内边距、细线分隔与无嵌套卡片列表，窄屏操作组保持右侧。未在真实 DSH 窗口重载 / 截图；图标按钮、loading 状态、队列操作与设计契约由 jsdom / 设计契约测试覆盖。发布：PR [#127](https://github.com/wujiaming88/dsh-creator-studio/pull/127)，merge `2a6eb9542a2d8c2b9e6774935b8441a33aadf218`，tag `v0.27.23`，官方 tarball SHA-256 `2b8e94a2845b4e7b2916e88297846161223cae7603d45f05d85a1d1cd0d0449c`，desktop profile 已正式安装（plugin `0.27.23`，dist 哈希 `4518b918…` / `cf3d740a…` / `3d9d1a06…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.23 段。
 >
 > **v0.27.22 消息 Markdown 渲染优化**：远端创作复用共享 `CreateWorkspace` 消息流，同样支持安全 http(s) 图片、裸 URL / 尖括号自动链接、助手图片附件预览与新的正文 / 标题 / 列表 / 引用 / 表格 / 代码块 / 链接排版；原始 HTML 与不安全图片地址不执行。未在真实 DSH 窗口重载 / 截图；解析、安全降级、图片附件与渲染由 jsdom / 设计契约测试覆盖。发布：PR [#125](https://github.com/wujiaming88/dsh-creator-studio/pull/125)，merge `f546df5da6cb25f8f8cfa6c9eb1a3fa3a40e9368`，tag `v0.27.22`，官方 tarball SHA-256 `aa5187e24b4a90214a9203d22370744327209aed854f9a4d3658e00a69613e8f`，desktop profile 已正式安装（plugin `0.27.22`，dist 哈希 `4518b918…` / `c0a6aca5…` / `2d7220ce…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.22 段。
 >

@@ -7,6 +7,7 @@
 - **新增测试**：`acp-runtime.test.ts` 覆盖运行中会话等待权限时调用 `cancel`，待确认权限以 `cancelled` 结算且 `hasActiveWork` 变为 false。
 - **真实远端只读核对**：`devbox2` 的旧 Claude Code 会话停在 Bash 权限请求；执行 `session.cancel` 后会话 `running:false` 但 `activeWork` 仍为 true；拒绝残留权限后 `activeWork:false`。该现象由本版修复，未再改动真实远端。
 - **版本**：插件 `0.28.3`；远端运行时 `0.28.2`；数据模型、26 个动作、7 个工具、SQLite schema 与组件 API 不变。
+- **官方包与安装（2026-12-29）**：v0.28.3 已通过 PR [#148](https://github.com/wujiaming88/dsh-creator-studio/pull/148) 合入 main（merge `0f14c243a52102e1447529941bf4d1f3719b2281`），annotated tag `v0.28.3`；官方 tarball SHA-256 `6d5c1326e9f6514fa6888d163e579d21e7661039cd89a7ae494ed82971ae7ae1`，解包 plugin version `0.28.3`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.3`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `b56b39ba…` / `1e3875cf…` / `290ef1b4…` / `391991cb…` 与 tag 一致；内置远端运行时 manifest `0.28.2`（hostHash `b56b39ba…`、archiveHash `290ef1b4…`）。用户真实 `devbox2` 仍为 `0.28.0`（PID 384470），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841），未升级未重启。
 
 以下 v0.28.2 及更早记录保留当时事实与哈希，不作为 v0.28.3 的自动化结果。
 ## v0.28.2 Codex / Claude Code 默认最大权限（2026-12-29）

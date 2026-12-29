@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.22`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，消息排版与图片的真实窗口视觉验收待补；解析、安全降级、图片附件与渲染交互由 jsdom / 设计契约测试覆盖。
 
+v0.27.22 已通过 PR [#125](https://github.com/wujiaming88/dsh-creator-studio/pull/125) 合入 main（merge `f546df5da6cb25f8f8cfa6c9eb1a3fa3a40e9368`），annotated tag `v0.27.22`；官方 tarball SHA-256 `aa5187e24b4a90214a9203d22370744327209aed854f9a4d3658e00a69613e8f`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.22`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `c0a6aca5…` / `2d7220ce…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.21：任务与交付抽屉交付区填满剩余高度
 
 - **问题**：任务与交付 Drawer 展开交付文件时，`.cs-deliverablesBody` 固定 `max-height: min(300px, 34vh)`，即使有 25 个交付文件也只显示约两行图片，抽屉下方留下大段空白。

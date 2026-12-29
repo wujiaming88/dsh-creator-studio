@@ -2209,11 +2209,15 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-taskPanelTitle { color: var(--cs-muted); font-family: var(--cs-font-ui); font-size: 11.5px; font-weight: 600; line-height: 1.3; letter-spacing: .04em; white-space: nowrap; }
 .cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 11px 16px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
-.cs-shell .cs-taskTop { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; min-width: 0; }
-.cs-shell .cs-taskHeading { display: flex; flex: 1 1 300px; align-items: center; gap: 10px; min-width: 0; }
-.cs-shell .cs-taskTitle { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--cs-text); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.cs-shell .cs-drawerBody .cs-taskHeading { align-items: flex-start; }
-.cs-shell .cs-drawerBody .cs-taskTitle { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.cs-shell .cs-taskTop { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+.cs-shell .cs-taskHeading { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.cs-shell .cs-taskTitle { display: block; margin: 0; min-width: 0; overflow: hidden; color: var(--cs-text); font-size: 14px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-drawerBody .cs-taskCard { gap: 14px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.cs-shell .cs-drawerBody .cs-taskTop { gap: 10px; }
+.cs-shell .cs-drawerBody .cs-taskHeading { align-items: center; }
+.cs-shell .cs-drawerBody .cs-taskPanelTitle { font-size: 12px; letter-spacing: .05em; }
+.cs-shell .cs-drawerBody .cs-taskTitle { overflow: visible; font-family: var(--cs-font-display); font-size: 20px; font-weight: 400; line-height: 1.4; letter-spacing: -.01em; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.cs-shell .cs-drawerBody .cs-deliverables { padding-top: 14px; }
 .cs-shell .cs-taskControls { display: flex; flex: 0 0 auto; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .cs-shell .cs-taskActions .cs-btn { min-height: 32px; padding: 0 9px; font-size: 12px; }
@@ -2342,6 +2346,9 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-drawerBody .cs-briefTabs { margin-bottom: 0; }
 .cs-shell .cs-drawerBody .cs-briefTab { padding: 5px 11px; font-size: 12px; }
 .cs-shell .cs-drawerFoot { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 16px; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-taskDrawerFoot { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+.cs-shell .cs-taskDrawerFoot .cs-remoteTaskExtras { width: 100%; margin-top: 0; align-items: stretch; gap: 8px; }
+.cs-shell .cs-taskDrawerFoot .cs-remoteTaskExtras > .cs-btn { align-self: flex-start; }
 
 .cs-shell .cs-workbenchMemory { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .cs-shell .cs-workbenchMemoryTitle { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
@@ -2407,7 +2414,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   .cs-shell .cs-createContext .cs-botSelect { max-width: 170px; }
   .cs-shell .cs-contextSkillPanel { width: min(320px, calc(100vw - 32px)); }
   .cs-shell .cs-taskCard { padding: 11px 12px; }
-  .cs-shell .cs-taskHeading { flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .cs-shell .cs-taskHeading { flex-basis: 100%; align-items: center; }
   .cs-shell .cs-taskTitle { width: 100%; overflow: visible; text-overflow: clip; white-space: normal; }
   .cs-shell .cs-mainChat { min-height: 0; }
   .cs-shell .cs-mainChatLog { padding: 16px 16px 8px; }

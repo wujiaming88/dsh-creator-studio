@@ -1,5 +1,7 @@
-# v0.27.16 远端验收映射与实机证据
+# v0.27.17 远端验收映射与实机证据
 
+> **v0.27.17 任务与交付抽屉布局**：共享任务抽屉中的任务卡去外框，头部显示「当前任务」、阶段徽标与任务书 / 审阅操作，标题移至下一行；远端终止 / 外部任务提示与「放弃本次创作」改由 Drawer footer 固定在底部，无内容时不渲染空 footer。未在真实 DSH 窗口重载 / 截图；任务层级、底部放弃入口、空 footer 与交付区由 jsdom 测试覆盖。详见 [TESTING.md](TESTING.md) 的 v0.27.17 段。
+>
 > **v0.27.16 远端配置页 UX 重构**：`RemoteConfigPage` 改为双栏工作区：左侧主机栏合并已保存主机与 SSH 配置发现（当前主机高亮、切换确认、移除、发现添加 / 重新读取）；右侧当前主机卡显示主机名 / 模式与阶段徽标、状态摘要、按阶段主操作、后台准备进度与折叠技术信息；就绪后通过「模型 / Bot 副本」标签切换，不再纵向堆叠。移除页面说明、重复提示与重复同步 / 更新入口；保留确认弹窗的安全说明与必要错误提示。未在真实 DSH 窗口重载 / 截图；主机列表、标签切换、紧凑模型 / Bot 行、准备进度与跨页行为由 jsdom / 外壳测试覆盖。发布：PR [#113](https://github.com/wujiaming88/dsh-creator-studio/pull/113)，merge `0937fa6a3d71b8640e54fdb5ff9d04b2c30b917f`，tag `v0.27.16`，官方 tarball SHA-256 `0c8ae5f6b6008981a780e6b714204b557dfac7152c72a09d299e6f53536d203d`，desktop profile 已正式安装（plugin `0.27.16`，dist 哈希 `4518b918…` / `190ed274…` / `cbdc1a53…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.16 段。
 >
 > **v0.27.15 环境准备后台任务与步骤进度**：`RemoteControlStore.startPrepareConnect()` 在共享 store 中执行 `prepare → start → connect`，确认后关闭弹窗并允许切换侧栏页面；Host `GET /prepare/progress` 返回 `RemoteServiceManager.prepare()` 的 verify / node / upload / install 阶段状态，客户端轮询并补充 start / connect 步骤，在远端配置页展示 6 步进度、跳过 / 失败步骤与重试。未对真实远端执行准备 / 启动（会修改远端专用目录并启动服务），未在真实 DSH 窗口重载 / 截图；阶段事件、失败定位、跨页面后台任务与完成 / 失败提示由自动化覆盖。发布：PR [#111](https://github.com/wujiaming88/dsh-creator-studio/pull/111)，merge `adbc5529f4dfb89cc048f6cc6ced6e8d3d6d11aa`，tag `v0.27.15`，官方 tarball SHA-256 `2d2c756625359e8ebc09ba2837e88ccb335e7a3e9379eda547563ad982b00b40`，desktop profile 已正式安装（plugin `0.27.15`，dist 哈希 `4518b918…` / `d5bcd7e3…` / `6341b1d7…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.15 段。

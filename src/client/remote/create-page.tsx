@@ -1163,7 +1163,11 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       if (!showQueueClear) setQueueNotice('');
     }, [showQueueClear]);
 
-    const taskExtras = creation ? (
+    const taskExtras = creation && (
+      (termination?.requestedAt && !termination.abandonedAt)
+      || termination?.externalWorkUnknown
+      || (!creation.completedAt && !termination?.requestedAt)
+    ) ? (
       <div className="cs-remoteTaskExtras">
         {termination?.requestedAt && !termination.abandonedAt ? (
           <Notice tone="info" icon="clock">放弃请求已提交，等待远端确认终态；不会伪造成完成。</Notice>

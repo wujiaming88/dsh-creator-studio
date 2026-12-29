@@ -576,8 +576,10 @@ describe('direct chat page — task books and deliverables', () => {
     const runAction = vi.fn(async () => ({ snapshot, result: { creationId: 'creation_1' } }));
     const { view } = renderPage(snapshot, { runAction, chatAccess: chatAccess() });
     expect(screen.getByRole('heading', { name: '上下文工程任务书' })).toBeTruthy();
-    openTaskDrawer();
+    const taskDrawer = openTaskDrawer();
     const card = await screen.findByRole('article', { name: '任务：上下文工程任务书' });
+    expect(taskDrawer.querySelector('.cs-taskTitle')?.textContent).toBe('上下文工程任务书');
+    expect(taskDrawer.querySelector('.cs-drawerFoot')).toBeNull();
     expect(within(card).getByText('待确认')).toBeTruthy();
     expect(within(card).queryByText('大模型研究')).toBeNull();
     expect(within(card).getByRole('button', { name: '审阅并开始' })).toBeTruthy();

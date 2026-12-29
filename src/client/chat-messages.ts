@@ -1,8 +1,12 @@
 /** Pure helpers that project DSH conversation events into the 雕龙阁 view. */
 
+import { safeMarkdownImageUrl } from './markdown';
+
 export interface ChatAttachmentView {
   name: string;
   kind: 'image' | 'file';
+  /** Only explicit safe http(s) image URLs become previews; metadata-only images stay chips. */
+  src?: string;
 }
 
 export interface ChatMessage {
@@ -43,7 +47,9 @@ function attachmentsFromBlocks(blocks: unknown): ChatAttachmentView[] {
     const name = typeof attachment.name === 'string' && attachment.name.trim()
       ? attachment.name.trim()
       : item.type === 'image' ? '图片' : '附件';
-    attachments.push({ name, kind: item.type });
+    const rawSrc = item.url ?? item.src ?? attachment.url ?? attachment.src ?? attachment.previewUrl;
+    const src = item.type === 'image' && typeof rawSrc === 'string' ? safeMarkdownImageUrl(rawSrc) : null;
+    attachments.push({ name, kind: item.type, ...(src ? { src } : {}) });
   }
   return attachments;
 }
@@ -80,7 +86,7 @@ export function chatMessages(entries: readonly unknown[]): ChatMessage[] {
         key: `assistant-${seq}`,
         role: 'assistant',
         text,
-        attachments: [],
+        attachments: attachmentsFromBlocks(content),
       });
     }
   }

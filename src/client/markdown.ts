@@ -3,8 +3,8 @@
  *
  * The model output is untrusted text. This module deliberately returns a typed
  * tree only — the UI renders React elements and never injects HTML. Only
- * http(s) and mailto links become anchors; images stay links instead of being
- * fetched automatically from remote hosts.
+ * http(s) and mailto links become anchors; explicit http(s) images are rendered
+ * with no-referrer / lazy loading, never raw HTML.
  */
 
 export type MarkdownInline =
@@ -13,7 +13,8 @@ export type MarkdownInline =
   | { type: 'strong'; children: MarkdownInline[] }
   | { type: 'em'; children: MarkdownInline[] }
   | { type: 'del'; children: MarkdownInline[] }
-  | { type: 'link'; href: string | null; children: MarkdownInline[] };
+  | { type: 'link'; href: string | null; children: MarkdownInline[] }
+  | { type: 'image'; src: string | null; href: string | null; alt: string };
 
 export type MarkdownBlock =
   | { type: 'paragraph'; inlines: MarkdownInline[] }
@@ -22,6 +23,7 @@ export type MarkdownBlock =
   | { type: 'list'; ordered: boolean; start: number; items: Array<{ inlines: MarkdownInline[]; checked: boolean | null }> }
   | { type: 'blockquote'; children: MarkdownBlock[] }
   | { type: 'table'; align: Array<'left' | 'center' | 'right'>; head: MarkdownInline[][]; rows: MarkdownInline[][][] }
+  | { type: 'image'; src: string | null; href: string | null; alt: string }
   | { type: 'rule' };
 
 const ESCAPABLE = /[\\`*_{}\[\]()#+\-.!|~>]/;
@@ -43,6 +45,14 @@ export function safeMarkdownUrl(raw: string): string | null {
   const value = raw.trim().replace(/^<|>$/g, '');
   if (!value || /[\u0000-\u001f\u007f]/.test(value)) return null;
   if (!/^(https?:\/\/|mailto:)/i.test(value)) return null;
+  return value;
+}
+
+/** Explicit http(s) images only; relative paths / data URLs / javascript stay inert. */
+export function safeMarkdownImageUrl(raw: string): string | null {
+  const value = raw.trim().replace(/^<|>$/g, '');
+  if (!value || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  if (!/^https?:\/\//i.test(value)) return null;
   return value;
 }
 
@@ -150,12 +160,25 @@ function parseLink(text: string, start: number): { end: number; label: string; u
   return { end, label: text.slice(start + 1, close), url: text.slice(close + 2, end) };
 }
 
+const AUTOLINK_RE = /^<((?:https?:\/\/|mailto:)[^<>\s]+)>/i;
+const BARE_URL_RE = /^https?:\/\/[^\s<>"'`\u3000-\u303f\uff00-\uffef]+/i;
+
+function trimAutolink(raw: string): string {
+  let value = raw.replace(/[.,;:!?]+$/g, '');
+  for (const [open, close] of [['(', ')'], ['[', ']'], ['{', '}']] as const) {
+    while (value.endsWith(close) && value.split(open).length < value.split(close).length) {
+      value = value.slice(0, -1);
+    }
+  }
+  return value;
+}
+
 /**
- * Inline subset: code spans, [links](url), images-as-links, **strong**,
+ * Inline subset: code spans, [links](url), images, autolinks, **strong**,
  * *emphasis*, ~~strike~~ and backslash escapes. Parsing is recursive so nested
  * emphasis works without ever turning content into HTML.
  */
-export function parseMarkdownInline(text: string): MarkdownInline[] {
+export function parseMarkdownInline(text: string, allowAutolink = true): MarkdownInline[] {
   const nodes: MarkdownInline[] = [];
   let buffer = '';
   const flush = () => {
@@ -168,7 +191,7 @@ export function parseMarkdownInline(text: string): MarkdownInline[] {
     const end = findClosingMarker(text, marker, start + marker.length, marker.startsWith('_'));
     if (end === -1) return false;
     flush();
-    nodes.push({ type, children: parseMarkdownInline(text.slice(start + marker.length, end)) });
+    nodes.push({ type, children: parseMarkdownInline(text.slice(start + marker.length, end), allowAutolink) });
     index = end + marker.length;
     return true;
   };
@@ -199,9 +222,32 @@ export function parseMarkdownInline(text: string): MarkdownInline[] {
       const link = parseLink(text, image ? index + 1 : index);
       if (link) {
         flush();
-        const label = link.label || (image ? '图片' : link.url);
-        nodes.push({ type: 'link', href: safeMarkdownUrl(link.url), children: parseMarkdownInline(label) });
+        const label = link.label || (image ? '' : link.url);
+        if (image) {
+          nodes.push({ type: 'image', src: safeMarkdownImageUrl(link.url), href: safeMarkdownUrl(link.url), alt: label });
+        } else {
+          nodes.push({ type: 'link', href: safeMarkdownUrl(link.url), children: parseMarkdownInline(label, false) });
+        }
         index = link.end + 1;
+        continue;
+      }
+    }
+    if (allowAutolink && ch === '<') {
+      const match = AUTOLINK_RE.exec(text.slice(index));
+      if (match) {
+        flush();
+        nodes.push({ type: 'link', href: safeMarkdownUrl(match[1]), children: [{ type: 'text', text: match[1] }] });
+        index += match[0].length;
+        continue;
+      }
+    }
+    if (allowAutolink && (ch === 'h' || ch === 'H') && (index === 0 || !/[A-Za-z0-9]/.test(text[index - 1]))) {
+      const match = BARE_URL_RE.exec(text.slice(index));
+      if (match) {
+        flush();
+        const url = trimAutolink(match[0]);
+        nodes.push({ type: 'link', href: safeMarkdownUrl(url), children: [{ type: 'text', text: url }] });
+        index += url.length;
         continue;
       }
     }
@@ -339,7 +385,13 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
       paragraph.push(lines[i].trim());
       i++;
     }
-    blocks.push({ type: 'paragraph', inlines: parseMarkdownInline(paragraph.join('\n')) });
+    const inlines = parseMarkdownInline(paragraph.join('\n'));
+    if (paragraph.length === 1 && inlines.length === 1 && inlines[0].type === 'image') {
+      const image = inlines[0];
+      blocks.push({ type: 'image', src: image.src, href: image.href, alt: image.alt });
+    } else {
+      blocks.push({ type: 'paragraph', inlines });
+    }
   }
 
   return blocks;

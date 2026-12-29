@@ -26,12 +26,12 @@ function userEvent(text: string, seq = 1, content?: any[]) {
   };
 }
 
-function assistantEvent(text: string, seq = 2) {
+function assistantEvent(text: string, seq = 2, content?: any[]) {
   return {
     type: 'event',
     event: {
       type: 'assistant/message', seq, time: seq,
-      data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text }] } },
+      data: { turn: 1, step: 1, message: { role: 'assistant', content: content ?? [{ type: 'text', text }] } },
     },
   };
 }
@@ -440,6 +440,31 @@ describe('direct chat page — retained DSH conversation', () => {
     await waitFor(() => expect(onOpenSession).toHaveBeenCalledWith('bot-session-1'));
     chat.setSession({ running: false, lastAgentError: '上一轮 Agent 出错' });
     expect(await screen.findByText('上一轮 Agent 出错')).toBeTruthy();
+  });
+
+  it('renders assistant image attachments as safe previews and keeps metadata-only images as chips', async () => {
+    const snapshot = activeSnapshot({ sessionId: 'bot-session-1' });
+    const chat = chatBinding({
+      entries: [
+        userEvent('看看这张图', 1),
+        assistantEvent('图在这里', 2, [
+          { type: 'text', text: '图在这里' },
+          { type: 'image', attachment: { name: '结果.png' }, url: 'https://example.com/result.png' },
+          { type: 'image', attachment: { name: '仅元数据.png' } },
+        ]),
+      ],
+    });
+    renderPage(snapshot, { chatAccess: chatAccess(chat) });
+    expect(await screen.findByText('图在这里')).toBeTruthy();
+    const link = screen.getByRole('link', { name: '查看图片 结果.png' });
+    expect(link.getAttribute('href')).toBe('https://example.com/result.png');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    const image = within(link).getByRole('img', { name: '结果.png' });
+    expect(image.getAttribute('src')).toBe('https://example.com/result.png');
+    expect(image.getAttribute('loading')).toBe('lazy');
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(screen.getByText('仅元数据.png')).toBeTruthy();
   });
 
   it('shows an independent identity and spacing for every consecutive assistant reply and no visual user author', async () => {

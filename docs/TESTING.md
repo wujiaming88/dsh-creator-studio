@@ -1,3 +1,18 @@
+# 测试与验证（v0.27.22 · 消息 Markdown 渲染优化）
+
+## v0.27.22 消息 Markdown 渲染优化（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1192 tests** 全部通过；statements **96.04%** / branches **90.07%** / functions **97.58%** / lines **98.53%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `markdown.test.tsx`：解析独立图片 / 内联图片 / 无 alt 图片 / 邮件与危险图片回退；`safeMarkdownImageUrl` 仅允许 http(s)；裸 URL、尖括号自动链接与尾随括号处理；渲染 `figure.cs-mdFigure` + caption、`.cs-mdImageWrap`、`loading="lazy"` / `referrerPolicy="no-referrer"`、图片链接无下划线；原始 HTML / `javascript:` 不执行。
+  - `client-chat-messages.test.ts`：助手图片附件保留、从 `url` / `src` 提取安全图片地址，危险或相对地址只保留元数据。
+  - `client-create-chat.test.tsx`：助手图片附件渲染 `.cs-chatImage` 安全预览、无 URL 图片保留附件名 chip。
+  - `design-contract.test.ts`：锁定 `safeMarkdownImageUrl`、`AUTOLINK_RE`、`cs-mdFigure`、`referrerPolicy="no-referrer"`、`.cs-mdFigure` 与 `.cs-chatImage`。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，新消息排版与图片的真实窗口视觉验收待补；解析、安全降级、图片附件与渲染由 jsdom / 设计契约测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.22`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.21 及更早记录保留当时事实与哈希，不作为 v0.27.22 的自动化结果。
+
 # 测试与验证（v0.27.21 · 任务抽屉交付区填充）
 
 ## v0.27.21 任务抽屉交付区填充（2026-12-29）

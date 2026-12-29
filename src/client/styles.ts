@@ -2208,7 +2208,9 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-chatBubble { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.78; }
 .cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 0 4px 0 34px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
-.cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.cs-shell .cs-chatImage { display: inline-block; max-width: min(100%, 360px); overflow: hidden; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-surface); }
+.cs-shell .cs-chatImage img { display: block; width: auto; max-width: 100%; max-height: 320px; object-fit: contain; }
 .cs-shell .cs-taskPanel { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }
 .cs-shell .cs-taskEntryMeta { padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--cs-muted) 10%, transparent); color: var(--cs-muted); font-size: 11px; font-weight: 600; line-height: 1.5; letter-spacing: .02em; }
 .cs-shell .cs-taskEntryMeta--success { background: color-mix(in srgb, var(--cs-success) 12%, transparent); color: var(--cs-success); }
@@ -2368,22 +2370,25 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-workbenchMemory .cs-linkBtn { font-size: 12px; }
 
 /* Markdown replies: headings, paragraphs, lists, quotes, tables, code and links (React elements, no HTML injection) */
-.cs-shell .cs-md { color: var(--cs-text); overflow-wrap: anywhere; }
+.cs-shell .cs-md { color: var(--cs-text); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
 .cs-shell .cs-md > :first-child { margin-top: 0; }
 .cs-shell .cs-md > :last-child { margin-bottom: 0; }
-.cs-shell .cs-md p { margin: 0 0 10px; white-space: pre-wrap; line-height: 1.78; }
-.cs-shell .cs-md h2, .cs-shell .cs-md h3, .cs-shell .cs-md h4, .cs-shell .cs-md h5, .cs-shell .cs-md h6 { margin: 16px 0 8px; font-family: var(--cs-font-display); font-weight: 500; line-height: 1.35; letter-spacing: -.01em; color: var(--cs-text); }
-.cs-shell .cs-md h2 { font-size: 22px; }
-.cs-shell .cs-md h3 { font-size: 19px; }
-.cs-shell .cs-md h4 { font-size: 16.5px; }
-.cs-shell .cs-md h5, .cs-shell .cs-md h6 { font-size: 14.5px; }
+.cs-shell .cs-md p { margin: 0 0 12px; white-space: pre-wrap; line-height: 1.8; }
+.cs-shell .cs-md h2, .cs-shell .cs-md h3, .cs-shell .cs-md h4, .cs-shell .cs-md h5, .cs-shell .cs-md h6 { margin: 22px 0 10px; font-family: var(--cs-font-display); font-weight: 500; line-height: 1.3; letter-spacing: -.015em; color: var(--cs-text); }
+.cs-shell .cs-md h2 { padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, var(--cs-border) 70%, transparent); font-size: 24px; }
+.cs-shell .cs-md h3 { font-size: 20px; }
+.cs-shell .cs-md h4 { font-size: 17px; }
+.cs-shell .cs-md h5, .cs-shell .cs-md h6 { font-size: 15px; }
 .cs-shell .cs-md strong { font-weight: 650; }
 .cs-shell .cs-md em { font-style: italic; }
 .cs-shell .cs-md del { color: var(--cs-muted); }
-.cs-shell .cs-md a { color: var(--cs-brand); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.cs-shell .cs-md a, .cs-shell .cs-md .cs-mdLink { color: var(--cs-brand); font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--cs-brand) 45%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.cs-shell .cs-md a:hover, .cs-shell .cs-md .cs-mdLink:hover { color: color-mix(in srgb, var(--cs-brand) 82%, var(--cs-text)); text-decoration-color: var(--cs-brand); }
 .cs-shell .cs-mdLinkText { color: var(--cs-muted); }
-.cs-shell .cs-md ul, .cs-shell .cs-md ol { margin: 8px 0; padding-left: 1.4em; }
-.cs-shell .cs-md li { margin: 3px 0; white-space: pre-wrap; line-height: 1.72; }
+.cs-shell .cs-mdImageFallback { color: var(--cs-muted); }
+.cs-shell .cs-md ul, .cs-shell .cs-md ol { margin: 10px 0; padding-left: 1.5em; }
+.cs-shell .cs-md li { margin: 5px 0; white-space: pre-wrap; line-height: 1.75; }
+.cs-shell .cs-md li > ul, .cs-shell .cs-md li > ol { margin: 6px 0; }
 .cs-shell .cs-md li::marker { color: var(--cs-muted); }
 .cs-shell .cs-md li.cs-mdTask { display: flex; align-items: flex-start; gap: 8px; margin-left: -1.15em; list-style: none; }
 .cs-shell .cs-mdCheck { display: inline-block; flex: 0 0 14px; width: 14px; height: 14px; margin-top: .38em; border: 1px solid var(--cs-border-strong); border-radius: 4px; background: var(--cs-surface); }
@@ -2391,16 +2396,27 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-mdCheck::after { display: block; width: 100%; height: 100%; color: var(--cs-on-brand); font-size: 10px; line-height: 12px; text-align: center; content: ""; }
 .cs-shell .cs-mdTask[data-checked="true"] .cs-mdCheck::after { content: "✓"; }
 .cs-shell .cs-md code { padding: .14em .38em; border: 1px solid var(--cs-border); border-radius: 6px; background: color-mix(in srgb, var(--cs-bg) 44%, var(--cs-surface)); font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; }
-.cs-shell .cs-md .cs-mdCode { margin: 10px 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 10px; background: color-mix(in srgb, var(--cs-text) 4%, var(--cs-surface)); }
-.cs-shell .cs-mdCodeLang { padding: 6px 12px; border-bottom: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
-.cs-shell .cs-mdCode pre { margin: 0; padding: 12px 14px; overflow-x: auto; background: transparent; }
-.cs-shell .cs-mdCode pre code { padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 12.5px; line-height: 1.65; white-space: pre; }
-.cs-shell .cs-md blockquote { margin: 10px 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--cs-brand); color: var(--cs-muted); }
-.cs-shell .cs-md hr { margin: 16px 0; border: 0; border-top: 1px solid var(--cs-border); }
-.cs-shell .cs-mdTableWrap { max-width: 100%; margin: 10px 0; overflow-x: auto; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface); }
-.cs-shell .cs-md table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.6; }
-.cs-shell .cs-md th, .cs-shell .cs-md td { padding: 8px 12px; border-bottom: 1px solid var(--cs-border); text-align: left; vertical-align: top; }
+.cs-shell .cs-md .cs-mdCode { margin: 14px 0; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 12px; background: color-mix(in srgb, var(--cs-text) 4%, var(--cs-surface)); }
+.cs-shell .cs-mdCodeLang { padding: 7px 14px; border-bottom: 1px solid var(--cs-border); color: var(--cs-muted); font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.cs-shell .cs-mdCode pre { margin: 0; padding: 14px 16px; overflow-x: auto; background: transparent; }
+.cs-shell .cs-mdCode pre code { padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 12.5px; line-height: 1.7; white-space: pre; }
+.cs-shell .cs-md blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid color-mix(in srgb, var(--cs-brand) 55%, var(--cs-border)); border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--cs-brand) 4%, var(--cs-surface)); color: var(--cs-muted); }
+.cs-shell .cs-md blockquote p { margin-bottom: 8px; }
+.cs-shell .cs-md hr { margin: 20px 0; border: 0; border-top: 1px solid var(--cs-border); }
+.cs-shell .cs-mdFigure { max-width: 100%; margin: 16px 0; }
+.cs-shell .cs-mdFigureLink, .cs-shell .cs-mdImageWrap > a { text-decoration: none; }
+.cs-shell .cs-mdFigureLink:hover, .cs-shell .cs-mdImageWrap > a:hover { text-decoration: none; }
+.cs-shell .cs-mdFigureLink { display: block; max-width: 100%; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-surface); }
+.cs-shell .cs-mdFigure img { display: block; width: 100%; max-height: min(520px, 70vh); object-fit: contain; }
+.cs-shell .cs-mdFigure figcaption { margin-top: 6px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
+.cs-shell .cs-mdImageWrap { display: inline-block; max-width: 100%; vertical-align: middle; }
+.cs-shell .cs-mdImageWrap > a { display: inline-block; max-width: 100%; overflow: hidden; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface); }
+.cs-shell .cs-mdImageWrap img { display: block; width: auto; max-width: 100%; max-height: min(360px, 60vh); object-fit: contain; }
+.cs-shell .cs-mdTableWrap { max-width: 100%; margin: 14px 0; overflow-x: auto; border: 1px solid var(--cs-border); border-radius: 12px; background: var(--cs-surface); }
+.cs-shell .cs-md table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.65; }
+.cs-shell .cs-md th, .cs-shell .cs-md td { padding: 9px 12px; border-bottom: 1px solid var(--cs-border); text-align: left; vertical-align: top; }
 .cs-shell .cs-md th { background: color-mix(in srgb, var(--cs-bg) 38%, var(--cs-surface)); font-weight: 600; white-space: nowrap; }
+.cs-shell .cs-md tbody tr:nth-child(even) { background: color-mix(in srgb, var(--cs-bg) 22%, transparent); }
 .cs-shell .cs-md tr:last-child td { border-bottom: 0; }
 .cs-shell .cs-chatMsg--user .cs-md p { margin-bottom: 8px; line-height: 1.72; }
 .cs-shell .cs-chatMsg--user .cs-md > :last-child { margin-bottom: 0; }

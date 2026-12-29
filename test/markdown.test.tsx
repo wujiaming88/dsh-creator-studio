@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { createClientPlugin } from '../src/client/factory';
-import { parseMarkdown, parseMarkdownInline, safeMarkdownUrl } from '../src/client/markdown';
+import { parseMarkdown, parseMarkdownInline, safeMarkdownImageUrl, safeMarkdownUrl } from '../src/client/markdown';
 
 const ui = createClientPlugin(React);
 const C = ui.__components;
@@ -76,6 +76,11 @@ describe('main-chat Markdown parser', () => {
     for (const unsafe of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'example.com', '//evil.test', 'java\tscript:alert(1)']) {
       expect(safeMarkdownUrl(unsafe)).toBeNull();
     }
+    expect(safeMarkdownImageUrl('https://example.com/a.png')).toBe('https://example.com/a.png');
+    expect(safeMarkdownImageUrl('http://example.com/a.png')).toBe('http://example.com/a.png');
+    for (const unsafe of ['', 'https://example.com/a\n.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', 'file:///tmp/a.png', 'mailto:a@example.com', '/local/a.png', '//evil.test/a.png']) {
+      expect(safeMarkdownImageUrl(unsafe)).toBeNull();
+    }
   });
 
   it('parses underscore and triple emphasis while leaving intraword underscores literal', () => {
@@ -111,12 +116,41 @@ describe('main-chat Markdown parser', () => {
     expect(empty[0]).toMatchObject({ type: 'link', href: 'https://example.com/blank' });
     expect(empty[0]).toHaveProperty('children');
     const image = parseMarkdownInline('![](https://example.com/image.png)');
-    expect(image[0]).toMatchObject({ type: 'link', href: 'https://example.com/image.png' });
-    expect((image[0] as any).children[0].text).toBe('图片');
+    expect(image[0]).toMatchObject({ type: 'image', src: 'https://example.com/image.png', href: 'https://example.com/image.png', alt: '' });
+    const unsafeImage = parseMarkdownInline('![危险](javascript:alert(1))');
+    expect(unsafeImage[0]).toMatchObject({ type: 'image', src: null, href: null, alt: '危险' });
     const escaped = parseMarkdownInline('[标题](https://example.com/a\\)b)');
     expect(escaped[0]).toMatchObject({ type: 'link', href: 'https://example.com/a\\)b' });
     const label = parseMarkdownInline('[a\\]b](https://example.com/x)');
     expect(label[0]).toMatchObject({ type: 'link', children: [{ type: 'text', text: 'a]b' }] });
+  });
+
+  it('parses bare and angle-bracket autolinks, and standalone images as image blocks', () => {
+    const inlines = parseMarkdownInline('看 https://example.com/a，以及 <https://example.com/b>');
+    expect((inlines.find((node: any) => node.type === 'link' && node.children?.[0]?.text === 'https://example.com/a') as any)?.href).toBe('https://example.com/a');
+    expect((inlines.find((node: any) => node.type === 'link' && node.children?.[0]?.text === 'https://example.com/b') as any)?.href).toBe('https://example.com/b');
+    expect(parseMarkdown('![架构图](https://example.com/a.png)')).toEqual([
+      { type: 'image', src: 'https://example.com/a.png', href: 'https://example.com/a.png', alt: '架构图' },
+    ]);
+    expect(parseMarkdown('![](https://example.com/a.png)')).toEqual([
+      { type: 'image', src: 'https://example.com/a.png', href: 'https://example.com/a.png', alt: '' },
+    ]);
+    expect(parseMarkdown('![邮件图](mailto:a@example.com)')).toEqual([
+      { type: 'image', src: null, href: 'mailto:a@example.com', alt: '邮件图' },
+    ]);
+    expect(parseMarkdown('![危险](javascript:alert(1))')).toEqual([
+      { type: 'image', src: null, href: null, alt: '危险' },
+    ]);
+    const withText = parseMarkdown('前文 ![小图](https://example.com/b.png) 后文');
+    expect(withText[0]).toMatchObject({ type: 'paragraph' });
+    expect(parseMarkdownInline('hello')).toEqual([{ type: 'text', text: 'hello' }]);
+    expect(parseMarkdownInline('见 https://example.com/a(b) 和 https://example.com/c)')).toMatchObject([
+      { type: 'text', text: '见 ' },
+      { type: 'link', href: 'https://example.com/a(b)' },
+      { type: 'text', text: ' 和 ' },
+      { type: 'link', href: 'https://example.com/c' },
+      { type: 'text', text: ')' },
+    ]);
   });
 
   it('handles tables without outer pipes, escaped pipes and short rows', () => {
@@ -204,18 +238,48 @@ describe('Markdown reply renderer', () => {
     expect(screen.getByLabelText('ts 代码块').textContent).toBe('const answer = 42;');
   });
 
-  it('never injects HTML, JavaScript links or remote images from model output', () => {
+  it('never injects HTML or JavaScript links, while rendering explicit safe images without referrer', () => {
     const { container } = render(
       <C.Markdown text={'<script>window.__xss = 1</script>\n\n<img src=x onerror="window.__xss=2">\n\n[危险](javascript:alert(1))\n\n![示意图](https://example.com/a.png)'} />,
     );
     expect(container.querySelector('script')).toBeNull();
-    expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('a[href^="javascript"]')).toBeNull();
     expect(container.textContent).toContain('<script>window.__xss = 1</script>');
     expect(container.textContent).toContain('<img src=x onerror="window.__xss=2">');
     expect(screen.getByText('危险')).toBeTruthy();
-    const link = screen.getByRole('link', { name: '示意图' });
-    expect(link.getAttribute('href')).toBe('https://example.com/a.png');
+    const image = screen.getByRole('img', { name: '示意图' });
+    expect(image.getAttribute('src')).toBe('https://example.com/a.png');
+    expect(image.getAttribute('loading')).toBe('lazy');
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(container.querySelector('img')).toBe(image);
+  });
+
+  it('renders standalone images as figures with captions, inline images, and clickable autolinks', () => {
+    const { container } = render(
+      <C.Markdown text={'![架构图](https://example.com/a.png)\n\n看 https://example.com/b 和 <https://example.com/c>，前文 ![小图](https://example.com/d.png) 后文。'} />,
+    );
+    expect(container.querySelector('figure.cs-mdFigure figcaption')?.textContent).toBe('架构图');
+    expect(screen.getByRole('img', { name: '架构图' }).getAttribute('src')).toBe('https://example.com/a.png');
+    expect(screen.getByRole('link', { name: 'https://example.com/b' }).getAttribute('href')).toBe('https://example.com/b');
+    expect(screen.getByRole('link', { name: 'https://example.com/c' }).getAttribute('href')).toBe('https://example.com/c');
+    expect(container.querySelector('.cs-mdImageWrap img')?.getAttribute('src')).toBe('https://example.com/d.png');
+    expect(container.querySelector('figure.cs-mdFigure')?.textContent).toContain('架构图');
+    const unsafe = render(<C.Markdown text={'![危险](javascript:alert(1))'} />);
+    expect(unsafe.container.querySelector('img')).toBeNull();
+    expect(unsafe.container.textContent).toContain('危险');
+  });
+
+  it('renders image fallbacks and unlabeled images without leaking unsafe URLs', () => {
+    const { container } = render(
+      <C.Markdown text={'![](https://example.com/no-alt.png)\n\n![邮件图](mailto:a@example.com)\n\n![危险](javascript:alert(1))\n\n前文 ![内联邮件](mailto:b@example.com) 和 ![内联危险](javascript:alert(2)) 后文'} />,
+    );
+    expect(container.querySelectorAll('figure.cs-mdFigure')).toHaveLength(1);
+    expect(container.querySelector('figure.cs-mdFigure figcaption')).toBeNull();
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: '邮件图' }).getAttribute('href')).toBe('mailto:a@example.com');
+    expect(screen.getByText('危险')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '内联邮件' }).getAttribute('href')).toBe('mailto:b@example.com');
+    expect(screen.getByText('内联危险')).toBeTruthy();
   });
 
   it('keeps plain newlines and renders a fallback-friendly empty document', () => {

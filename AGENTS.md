@@ -32,7 +32,7 @@
 - **对话生命周期**：`conversation.create / select / bot.set / model.set / chat / rename / archive / restore / delete`。`select` 拒绝已归档；`rename` 压空白、最多 60 字、置 `titleEdited`；首条成功消息未手动命名时取前 32 字作标题。归档拒绝 `brief || executedAt` 且未 `completedAt` 的对话；当前对话 `chat.running` 时 UI 禁用归档。归档 active 后按 `lastActiveAt` 回退到其他未归档对话（可为 null）；`restore` 只清 `archivedAt`、不自动选中。删除只对已归档对话开放，只删除 conversation、creation（含附件元数据）与该对话的 `pending_attachments`，绝不删除 DSH 原生会话 / 附件 / briefs 文件 / sessions 目录。
 - **Bot 删除保护**：至少保留一个 Bot；仍被任一对话（含已归档）引用则拒绝删除。
 - **任务与交付 Drawer**：`ConversationTaskCard` 在 Drawer 内去外框，头部为「当前任务」+ 阶段徽标 + 任务书 / 审阅操作，任务标题在其下以展示字体显示；交付区保持折叠 / 展开；展开时 `.cs-taskCard--deliverablesOpen` 使任务面板 / 列表 / 卡片 / 交付区填满 Drawer 剩余高度，`.cs-deliverablesBody` 取消固定 `max-height` 并内部滚动，避免大段空白。远端 `taskExtras`（终止 / 外部任务提示与「放弃本次创作」）通过 `Drawer` footer 渲染在底部；无提示且无需放弃时不渲染空 footer。
-- **消息流**：每条助手输出（`assistant/message`）独立渲染为 `.cs-chatMsg--assistant`，各自显示 `.cs-chatMeta`（sparkle 头像 + Bot 名），使用 `.cs-chatStream` 的 24px 间距；不得用 `cs-chatMsg--continued` / 负 margin 合并连续回复。用户消息不显示角色名。
+- **消息流**：每条助手输出（`assistant/message`）独立渲染为 `.cs-chatMsg--assistant`，各自显示 `.cs-chatMeta`（sparkle 头像 + Bot 名），使用 `.cs-chatStream` 的 24px 间距；不得用 `cs-chatMsg--continued` / 负 margin 合并连续回复。用户消息不显示角色名。消息正文用 `.cs-md` 安全 Markdown 渲染：支持标题、列表 / 任务列表、表格、代码块、引用、强调 / 删除线、显式 http(s) 图片（懒加载、`no-referrer`、figure / caption）、链接与裸 URL / 尖括号自动链接；原始 HTML 仅作文本，`javascript:` / `data:` / 相对图片不加载；助手图片附件保留为 `.cs-chatFiles` 项，有安全 URL 时显示 `.cs-chatImage` 预览。
 - **会话顶部**：`.cs-createTop` 底部有细分隔线；标题 `.cs-createTitle` 使用展示字体 24px（移动端 20px），`.cs-createEyebrow` 为品牌浅底胶囊；`.cs-createContext` 为浅底边框容器，直接子项用 `.cs-createContext > *` 竖线分隔，`.cs-contextLabel` 11px、值 13.5px 半粗；模型推理等级 `.cs-composerModelTriggerEffort` 为品牌浅底胶囊；任务入口 `.cs-taskEntryMeta` 按阶段 tone 使用状态胶囊。
 - **界面当前状态**：顶栏为小号「创作」眉题 + 当前对话 / 任务书标题 H1；右侧「新对话」、有任务时出现的「任务」入口（阶段 + 交付数）、「对话」、有会话时的「在 DSH 中打开」。标题下上下文条依次为工作位置、必选 Bot、模型 / 推理等级、Skill 摘要；远端当前对话额外显示 Preset。任务卡只在「任务与交付」Drawer 内，不常驻消息流。未开始 session 的空对话在 composer 上方显示 `.cs-startHero`：未选 Bot 时为 Bot 卡片选择；已选 Bot 时为头像、`和 {Bot} 一起创作`、简介与 quiet「更换 Bot」。
 
@@ -132,7 +132,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/chat-messages.ts` | DSH 原生会话事件 → 消息投影（`chatMessages`），保留角色、正文、附件与「加载更早」；没有 `buildMainComposerMessage` |
 | `src/client/pages-studio.tsx` | Bot / Skill 管理：Bot 编辑（名称 / 简介 / 设定 / Agent / 模型服务 / 模型 / 推理等级 / Skill 多选），Skill 库搜索 / 分类 / 上传 / 发布 / 回滚 / 删除 / A/B 文件差异与运行对比 |
 | `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog / AlertDialog / Switch / Drawer；原生 Select；`MultiSelect` 通用；`Markdown` 安全渲染；`ButtonLink`；`ErrorBoundary` 等）/ 暖纸墨绿 token 与 CSS |
-| `src/client/markdown.ts` | 无依赖安全 Markdown parser：typed AST + `safeMarkdownUrl`；只允许显式 http(s) / mailto；图片只转链接 |
+| `src/client/markdown.ts` | 无依赖安全 Markdown parser：typed AST + `safeMarkdownUrl` / `safeMarkdownImageUrl`；链接仅显式 http(s) / mailto，图片仅显式 http(s)（懒加载 / `no-referrer`），支持裸 URL / 尖括号自动链接；原始 HTML 不执行 |
 | `src/client/factory.tsx` | 统一应用壳、四项导航、`chatAccess.retainSession`、快照 action / toast / busy 队列、本地草稿 map、远端控制 store 与独立错误边界 |
 | `src/client/work-location.tsx` | 紧凑 DSH 风格工作位置弹层：此计算机 / SSH 主机列表 / 管理远端；多主机候选、单活跃远端；无主机时引导配置；aria / Esc / 外部点击关闭 |
 | `src/client/remote/create-page.tsx` | 远端创作适配器：把远程 API / `RemoteSessionStore` / `RemoteChatWindow` / CAS / 交互事件 / 停止 / 清空队列 / 放弃 / 交付版本接入共享 `CreateWorkspace`；缓存工作区与重连状态 |

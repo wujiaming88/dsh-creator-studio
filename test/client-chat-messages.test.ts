@@ -55,8 +55,35 @@ describe('chat event projection', () => {
         ],
       },
       { key: 'user-12', role: 'user', text: '无附件名', attachments: [{ name: '附件', kind: 'file' }] },
-      { key: 'assistant-13', role: 'assistant', text: '回复', attachments: [] },
+      { key: 'assistant-13', role: 'assistant', text: '回复', attachments: [{ name: 'assistant 图', kind: 'image' }] },
     ]);
     expect(chatMessages([])).toEqual([]);
+  });
+
+  it('keeps assistant image attachments and extracts only safe image URLs', () => {
+    const entries = [
+      event('assistant/message', {
+        message: {
+          content: [
+            { type: 'text', text: '图在这里' },
+            { type: 'image', attachment: { name: '结果.png' }, url: 'https://example.com/result.png' },
+            { type: 'image', attachment: { name: '坏图.png' }, url: 'javascript:alert(1)' },
+            { type: 'image', attachment: { name: '相对图.png' }, src: '/local/a.png' },
+            { type: 'file', attachment: { name: '资料.pdf' }, url: 'https://example.com/a.pdf' },
+          ],
+        },
+      }, 21),
+    ];
+    expect(chatMessages(entries)).toEqual([
+      {
+        key: 'assistant-21', role: 'assistant', text: '图在这里',
+        attachments: [
+          { name: '结果.png', kind: 'image', src: 'https://example.com/result.png' },
+          { name: '坏图.png', kind: 'image' },
+          { name: '相对图.png', kind: 'image' },
+          { name: '资料.pdf', kind: 'file' },
+        ],
+      },
+    ]);
   });
 });

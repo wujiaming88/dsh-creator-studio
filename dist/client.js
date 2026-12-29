@@ -11813,9 +11813,8 @@
       function hostSummary(host) {
         if (host.mode === "managed") {
           const parts = [];
-          if (host.sshAlias) parts.push(`SSH \u522B\u540D ${host.sshAlias}`);
-          if (host.sshHost) parts.push(`${host.sshUser ? `${host.sshUser}@` : ""}${host.sshHost}${host.sshPort ? `:${host.sshPort}` : ""}`);
-          if (host.sshIdentityFile) parts.push(`\u8EAB\u4EFD\u6587\u4EF6 ${host.sshIdentityFile}`);
+          if (host.sshAlias) parts.push(host.sshAlias);
+          if (host.sshHost) parts.push(`${host.sshUser ? `${host.sshUser}@` : ""}${host.sshHost}${host.sshPort && host.sshPort !== 22 ? `:${host.sshPort}` : ""}`);
           return parts.join(" \xB7 ") || "\u672A\u914D\u7F6E SSH \u5730\u5740";
         }
         return host.url || "\u672A\u586B\u5199\u53D7\u4FE1\u670D\u52A1\u5730\u5740";
@@ -11875,12 +11874,12 @@
           FieldGroup,
           FormGrid,
           Icon,
+          IconButton,
           InlineError,
           InlineLoading,
           Modal,
           Notice,
           PageHeading,
-          SectionHeader,
           SegmentedControl,
           Select,
           Spinner,
@@ -11939,6 +11938,7 @@
           const [modelSyncBusy, setModelSyncBusy] = useState15(false);
           const [modelSyncError, setModelSyncError] = useState15("");
           const [modelCredentialSync, setModelCredentialSync] = useState15(true);
+          const [workspaceTab, setWorkspaceTab] = useState15("models");
           const savedHosts = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
           const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
           const discovered = sshConfig?.hosts ?? [];
@@ -12029,6 +12029,9 @@
               cancelled = true;
             };
           }, [store, isActive, ready, currentHostId, modelKey]);
+          useEffect14(() => {
+            setWorkspaceTab("models");
+          }, [currentHostId]);
           useEffect14(() => {
             setDeploymentPending("");
             setDeployNotice("");
@@ -12297,13 +12300,13 @@
           function confirmMessage() {
             if (!confirm) return "";
             let message = "";
-            if (confirm.type === "activate") message = "\u540C\u4E00\u65F6\u95F4\u53EA\u4F7F\u7528\u4E00\u53F0\u8FDC\u7AEF\u4E3B\u673A\u3002\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u8FC1\u79FB\u6570\u636E\uFF1B\u65B0\u4E3B\u673A\u4E0D\u4F1A\u81EA\u52A8\u8FDE\u63A5\u3002";
+            if (confirm.type === "activate") message = "\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u8FC1\u79FB\u6570\u636E\uFF1B\u65B0\u4E3B\u673A\u4E0D\u4F1A\u81EA\u52A8\u8FDE\u63A5\u3002";
             else if (confirm.type === "remove") message = `\u53EA\u5220\u9664\u96D5\u9F99\u9601\u672C\u673A\u4FDD\u5B58\u7684\u4E3B\u673A\u914D\u7F6E\uFF0C\u4E0D\u4F1A\u5220\u9664\u8FDC\u7AEF\u6587\u4EF6\u3001\u4EFB\u52A1\u6216\u6570\u636E\u3002${confirm.active ? "\u8FD9\u662F\u5F53\u524D\u4E3B\u673A\uFF0C\u79FB\u9664\u540E\u4F1A\u65AD\u5F00\u672C\u5730\u89C2\u5BDF\u3002" : ""}`;
-            else if (confirm.type === "addDiscovered") message = "\u5C06\u4FDD\u5B58\u5230\u96D5\u9F99\u9601\u81EA\u5DF1\u7684\u914D\u7F6E\u5E76\u8BBE\u4E3A\u5F53\u524D\u4E3B\u673A\uFF1B\u4F7F\u7528\u7CFB\u7EDF SSH\uFF0C\u4E25\u683C\u6821\u9A8C\u4E3B\u673A\u5BC6\u94A5\uFF0C\u4E0D\u4FDD\u5B58\u5BC6\u7801\u3002\u540C\u4E00\u65F6\u95F4\u53EA\u4F7F\u7528\u4E00\u53F0\u8FDC\u7AEF\u4E3B\u673A\uFF0C\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u8FC1\u79FB\u6570\u636E\u3002";
-            else if (confirm.type === "prepareConnect") message = "\u5C06\u5728\u8FDC\u7AEF\u4E13\u7528\u76EE\u5F55\u51C6\u5907 Node\u3001DSH \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6\uFF0C\u7136\u540E\u542F\u52A8\u4E13\u7528\u670D\u52A1\u5E76\u8FDE\u63A5\u3002\u4E0D\u4F1A\u8986\u76D6\u7CFB\u7EDF Node\uFF0C\u4E5F\u4E0D\u4F1A\u542F\u52A8\u6A21\u578B\u4EFB\u52A1\uFF1B\u8FD9\u662F\u663E\u5F0F\u64CD\u4F5C\uFF0C\u4EC5\u8FDE\u63A5\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u3002";
+            else if (confirm.type === "addDiscovered") message = "\u4FDD\u5B58\u5230\u672C\u673A\u914D\u7F6E\u5E76\u8BBE\u4E3A\u5F53\u524D\u4E3B\u673A\uFF1B\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002";
+            else if (confirm.type === "prepareConnect") message = "\u51C6\u5907\u8FDC\u7AEF\u4E13\u7528\u76EE\u5F55\u4E2D\u7684 Node\u3001DSH \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6\uFF0C\u7136\u540E\u542F\u52A8\u4E13\u7528\u670D\u52A1\u5E76\u8FDE\u63A5\uFF1B\u4E0D\u4F1A\u8986\u76D6\u7CFB\u7EDF Node\uFF0C\u4E5F\u4E0D\u4F1A\u542F\u52A8\u6A21\u578B\u4EFB\u52A1\u3002\u4EC5\u8FDE\u63A5\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u3002";
             else if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") message = `\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u4EFB\u52A1\u65F6\uFF0C\u66F4\u65B0\u4F1A\u5EF6\u671F\uFF0C\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\uFF1B\u66F4\u65B0\u5B8C\u6210\u4F1A\u65AD\u5F00\u5F53\u524D\u89C2\u5BDF\u3002${confirm.type === "upgradeConnect" ? "\u66F4\u65B0\u6210\u529F\u540E\u4F1A\u91CD\u65B0\u8FDE\u63A5\u5E76\u9884\u68C0\u3002" : ""}`;
-            else if (confirm.type === "deploy") message = `\u5C06\u90E8\u7F72\u672C\u673A Bot\u300C${confirm.name || confirm.roleId}\u300D\u53CA\u5176\u7ED1\u5B9A\u7684 stable Skill \u4E3A\u8FDC\u7AEF\u72EC\u7ACB\u526F\u672C\uFF1B\u51B2\u7A81\u7531\u8FDC\u7AEF\u62D2\u7EDD\uFF0C\u4E0D\u81EA\u52A8\u8986\u76D6\uFF0C\u4E5F\u4E0D\u4F1A\u540C\u6B65\u5DF2\u6709\u4F1A\u8BDD\u3002`;
-            else if (confirm.type === "defaultModel") message = `\u53EA\u4FEE\u6539\u8FDC\u7AEF DSH \u7684\u9ED8\u8BA4\u6A21\u578B\uFF0C\u4E0D\u4F1A\u4FEE\u6539\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002\u65B0\u5BF9\u8BDD\u672A\u6307\u5B9A\u6A21\u578B\u65F6\u5C06\u4F7F\u7528\u300C${confirm.modelLabel}\u300D\u3002`;
+            else if (confirm.type === "deploy") message = `\u90E8\u7F72\u672C\u673A Bot\u300C${confirm.name || confirm.roleId}\u300D\u53CA\u5176\u7ED1\u5B9A\u7684 stable Skill \u4E3A\u8FDC\u7AEF\u72EC\u7ACB\u526F\u672C\uFF1B\u4E0D\u81EA\u52A8\u8986\u76D6\uFF0C\u4E5F\u4E0D\u4F1A\u540C\u6B65\u5DF2\u6709\u4F1A\u8BDD\u3002`;
+            else if (confirm.type === "defaultModel") message = `\u65B0\u5BF9\u8BDD\u672A\u6307\u5B9A\u6A21\u578B\u65F6\u4F7F\u7528\u300C${confirm.modelLabel}\u300D\uFF1B\u4E0D\u5F71\u54CD\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u6A21\u578B\u670D\u52A1\u3002`;
             return confirmError ? `${message} ${confirmError}` : message;
           }
           function confirmLabel() {
@@ -12393,10 +12396,7 @@
               PageHeading,
               {
                 title: "\u8FDC\u7AEF\u914D\u7F6E",
-                description: "\u9009\u62E9\u6216\u6DFB\u52A0\u4E00\u53F0\u8FDC\u7AEF\u4E3B\u673A\uFF0C\u663E\u5F0F\u8FDE\u63A5\u3001\u66F4\u65B0\u4E0E\u90E8\u7F72 Bot\u3002",
                 actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                  currentHost ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: currentHost.name }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: "\u672A\u914D\u7F6E\u4E3B\u673A" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: phaseTone, children: phaseLabel }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "refresh", loading: busy === "refresh", disabled: anyBusy, onClick: refreshAll, children: "\u5237\u65B0\u72B6\u6001" }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u6DFB\u52A0\u4E3B\u673A" })
                 ] })
@@ -12405,14 +12405,79 @@
             initError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "warn", action: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", onClick: retryInit, children: "\u91CD\u8BD5\u8BFB\u53D6" }), children: initError }) : null,
             actionError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: actionError }) : null,
             actionNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", children: actionNotice }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u5F53\u524D\u4E3B\u673A", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u5F53\u524D\u4E3B\u673A" }),
-              !currentHost ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "server", title: "\u8FD8\u6CA1\u6709\u5F53\u524D\u4E3B\u673A", description: "\u4ECE\u4E0B\u65B9\u9009\u62E9\u5DF2\u4FDD\u5B58\u7684\u4E3B\u673A\uFF0C\u6216\u6DFB\u52A0\u4E00\u53F0 SSH \u4E3B\u673A / \u5DF2\u6709\u53D7\u4FE1\u670D\u52A1\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A" }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostName", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: currentHost.name }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: currentHost.mode === "managed" ? "SSH \u4E3B\u673A" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" })
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteWorkspace", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("aside", { className: "cs-remoteHostsPane", "aria-label": "\u4E3B\u673A\u5217\u8868", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePaneHead", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("h2", { className: "cs-remotePaneTitle", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-srOnly", children: "\u5DF2\u4FDD\u5B58\u4E3B\u673A" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { "aria-hidden": "true", children: "\u4E3B\u673A" })
+                  ] }),
+                  savedHosts.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: savedHosts.length }) : null
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigHostMeta", children: hostSummary(currentHost) }),
+                hostsLoading ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u4E3B\u673A\u2026" }) : null,
+                savedHosts.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteHostList", role: "region", "aria-label": "\u5DF2\u4FDD\u5B58\u4E3B\u673A", children: savedHosts.map((entry) => {
+                  const host = entry.host;
+                  const active2 = !!entry.active || host.id === activeHostId;
+                  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: `cs-remoteHostRow${active2 ? " cs-remoteHostRow--active" : ""}`, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      Button,
+                      {
+                        variant: "quiet",
+                        className: "cs-remoteHostSelect",
+                        "aria-label": active2 ? `\u5F53\u524D\u4E3B\u673A\uFF1A${host.name}` : `\u4F7F\u7528\u6B64\u4E3B\u673A\uFF1A${host.name}`,
+                        "aria-current": active2 ? "true" : void 0,
+                        disabled: anyBusy && !active2,
+                        onClick: () => {
+                          if (!active2 && !anyBusy) setConfirm({ type: "activate", id: host.id, name: host.name });
+                        },
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remoteHostRowTop", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteHostRowName", children: host.name }),
+                            active2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "brand", children: "\u5F53\u524D\u4F7F\u7528" }) : null
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteHostRowMeta", children: hostSummary(host) })
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(IconButton, { icon: "trash", label: `\u79FB\u9664\u4E3B\u673A\uFF1A${host.name}`, tone: "danger", disabled: anyBusy, onClick: () => setConfirm({ type: "remove", id: host.id, name: host.name, active: active2 }) })
+                  ] }, host.id);
+                }) }) : !hostsLoading && !initError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remotePaneEmpty", children: "\u8FD8\u6CA1\u6709\u4E3B\u673A" }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteDiscovered", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteDiscoveredHead", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("h2", { className: "cs-remoteDiscoveredTitle", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-srOnly", children: "\u4ECE\u672C\u673A SSH \u914D\u7F6E\u53D1\u73B0" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { "aria-hidden": "true", children: "SSH \u4E3B\u673A" })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", icon: "refresh", loading: sshBusy, "aria-label": "\u91CD\u65B0\u8BFB\u53D6 SSH \u914D\u7F6E", disabled: sshBusy || anyBusy, onClick: () => reloadSsh(true) })
+                  ] }),
+                  sshError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: sshError }) : null,
+                  !sshConfig && !sshError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6 SSH \u914D\u7F6E\u2026" }) : null,
+                  sshConfig && discovered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remotePaneEmpty", children: "\u672A\u53D1\u73B0 SSH \u4E3B\u673A" }) : null,
+                  discovered.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteHostList", children: discovered.map((entry) => {
+                    const saved = savedHosts.some((item) => item.host.mode === "managed" && item.host.sshAlias === entry.alias);
+                    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteHostRow", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteHostRowMain", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remoteHostRowTop", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteHostRowName", children: entry.alias }),
+                          saved ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "success", children: "\u5DF2\u4FDD\u5B58" }) : null
+                        ] }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteHostRowMeta", children: sshEntrySummary(entry) })
+                      ] }),
+                      !saved ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", icon: "plus", loading: savingAlias === entry.alias, "aria-label": `\u6DFB\u52A0\u6B64\u4E3B\u673A\uFF1A${entry.alias}`, disabled: anyBusy || !!savingAlias && savingAlias !== entry.alias, onClick: () => addDiscovered(entry) }) : null
+                    ] }, entry.alias);
+                  }) }) : null
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteMain", children: !currentHost ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteMainCard", "aria-label": "\u5F53\u524D\u4E3B\u673A", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "cs-srOnly", children: "\u5F53\u524D\u4E3B\u673A" }),
+                hostsLoading ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u4E3B\u673A\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { icon: "server", title: "\u8FD8\u6CA1\u6709\u5F53\u524D\u4E3B\u673A", description: "\u6DFB\u52A0\u4E00\u53F0 SSH \u4E3B\u673A\uFF0C\u6216\u4ECE\u5DE6\u4FA7 SSH \u4E3B\u673A\u6DFB\u52A0\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A" }) })
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteMainCard", "aria-label": "\u5F53\u524D\u4E3B\u673A", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "cs-srOnly", children: "\u5F53\u524D\u4E3B\u673A" }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteMainHead", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteMainHeading", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteMainTitleRow", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteMainTitle", children: currentHost.name }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: currentHost.mode === "managed" ? "SSH \u4E3B\u673A" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: phaseTone, children: phaseLabel })
+                ] }) }) }),
                 view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: ready ? "info" : "warn", children: view.message }) : null,
                 phase === "needs-update" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0E\u5F53\u524D\u5BA2\u6237\u7AEF\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u5148\u66F4\u65B0\u5E76\u8FDE\u63A5\u3002" }) : null,
                 phase === "auth-required" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDC\u7AEF\u9274\u6743\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\uFF1B\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1\u8BF7\u786E\u8BA4\u8BBF\u95EE\u4EE4\u724C\u4ECD\u7136\u6709\u6548\u3002" }) : null,
@@ -12423,15 +12488,6 @@
                   view.capabilities ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
                     "\u8FD0\u884C\u4E2D\u4EFB\u52A1\uFF1A",
                     activeWorkLabel
-                  ] }) : null,
-                  snapshot ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
-                    "\u8FDC\u7AEF Bot ",
-                    roles.length,
-                    " \u4E2A \xB7 \u4F1A\u8BDD ",
-                    conversationCount,
-                    " \u4E2A \xB7 \u521B\u4F5C ",
-                    creationCount,
-                    " \u4E2A"
                   ] }) : null
                 ] }) : null,
                 phase === "connecting" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8FDE\u63A5\u5E76\u9884\u68C0\u2026" }) : null,
@@ -12447,7 +12503,6 @@
                   ] }) : null,
                   phase === "needs-update" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgradeConnect" }), children: "\u66F4\u65B0\u5E76\u8FDE\u63A5" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgrade" }), children: "\u68C0\u67E5\u5E76\u66F4\u65B0" }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
                   ] }) : null,
                   phase === "auth-required" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
@@ -12457,7 +12512,6 @@
                   ] }) : null,
                   phase === "incompatible" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgradeConnect" }), children: "\u66F4\u65B0\u5E76\u8FDE\u63A5" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "play", loading: busy === "connect", disabled: anyBusy, onClick: connectHost, children: "\u91CD\u8BD5\u8FDE\u63A5" }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
                   ] }) : null,
                   phase === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
@@ -12466,6 +12520,46 @@
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
                   ] }) : null
                 ] }),
+                prepare && prepare.status !== "idle" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remotePreparePanel", "aria-label": "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6", "aria-live": "polite", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareHead", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareHeading", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareTitle", children: prepare.status === "running" ? "\u6B63\u5728\u51C6\u5907\u8FDC\u7AEF\u73AF\u5883" : prepare.status === "done" ? "\u73AF\u5883\u51C6\u5907\u5B8C\u6210" : "\u73AF\u5883\u51C6\u5907\u5931\u8D25" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareHost", children: currentHost.name })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: prepare.status === "done" ? "success" : prepare.status === "error" ? "danger" : "info", children: prepare.status === "done" ? "\u5DF2\u5B8C\u6210" : prepare.status === "error" ? "\u9700\u8981\u5904\u7406" : "\u8FDB\u884C\u4E2D" })
+                  ] }),
+                  prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u540E\u53F0\u7EE7\u7EED\uFF0C\u53EF\u5207\u6362\u9875\u9762\u3002" }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareProgress", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareBar", role: "progressbar", "aria-label": "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6", "aria-valuemin": 0, "aria-valuemax": prepare.steps.length, "aria-valuenow": prepareCompleted, "aria-valuetext": `\u5DF2\u5B8C\u6210 ${prepareCompleted} / ${prepare.steps.length} \u9879`, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { width: `${Math.round(prepareCompleted / Math.max(1, prepare.steps.length) * 100)}%` } }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remotePrepareCount", children: [
+                      prepareCompleted,
+                      " / ",
+                      prepare.steps.length,
+                      " \u9879"
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("ol", { className: "cs-remotePrepareSteps", children: prepare.steps.map((step, index) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("li", { className: `cs-remotePrepareStep cs-remotePrepareStep--${step.status}`, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepIcon", "aria-hidden": "true", children: step.status === "active" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Spinner, { size: 14 }) : step.status === "done" || step.status === "skipped" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Icon, { name: "check", size: 14 }) : step.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Icon, { name: "alert", size: 14 }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: index + 1 }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareStepBody", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareStepHead", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepLabel", children: step.label }),
+                        step.status === "active" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u8FDB\u884C\u4E2D" }) : null,
+                        step.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5DF2\u5B8C\u6210" }) : null,
+                        step.status === "skipped" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5DF2\u8DF3\u8FC7" }) : null,
+                        step.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5931\u8D25" }) : null
+                      ] }),
+                      step.detail ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareStepDetail", children: step.detail }) : null
+                    ] })
+                  ] }, step.key)) }),
+                  prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: prepare.error }) : null,
+                  prepare.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002" }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
+                    prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: prepareRunning, onClick: () => {
+                      void store.startPrepareConnect();
+                    }, children: "\u91CD\u8BD5\u51C6\u5907\u5E76\u8FDE\u63A5" }) : null,
+                    !prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", onClick: () => store.dismissPrepareConnect(), children: "\u5173\u95ED" }) : null
+                  ] })
+                ] }) : null,
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("details", { className: "cs-remoteConfigDetails", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("summary", { children: "\u6280\u672F\u4FE1\u606F" }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dl", { children: [
@@ -12498,6 +12592,14 @@
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "SSH \u522B\u540D" }),
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.sshAlias })
                     ] }) : null,
+                    currentHost.sshHost ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "SSH \u5730\u5740" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: `${currentHost.sshUser ? `${currentHost.sshUser}@` : ""}${currentHost.sshHost}${currentHost.sshPort && currentHost.sshPort !== 22 ? `:${currentHost.sshPort}` : ""}` })
+                    ] }) : null,
+                    currentHost.sshIdentityFile ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8EAB\u4EFD\u6587\u4EF6" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.sshIdentityFile })
+                    ] }) : null,
                     currentHost.root ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8FDC\u7AEF\u76EE\u5F55" }),
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.root })
@@ -12507,247 +12609,151 @@
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.deploymentId })
                     ] }) : null
                   ] })
-                ] })
-              ] })
-            ] }),
-            currentHost && prepare && prepare.status !== "idle" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remotePreparePanel", "aria-label": "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6", "aria-live": "polite", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareHead", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareHeading", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareTitle", children: prepare.status === "running" ? "\u6B63\u5728\u51C6\u5907\u8FDC\u7AEF\u73AF\u5883" : prepare.status === "done" ? "\u73AF\u5883\u51C6\u5907\u5B8C\u6210" : "\u73AF\u5883\u51C6\u5907\u5931\u8D25" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareHost", children: currentHost.name })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: prepare.status === "done" ? "success" : prepare.status === "error" ? "danger" : "info", children: prepare.status === "done" ? "\u5DF2\u5B8C\u6210" : prepare.status === "error" ? "\u9700\u8981\u5904\u7406" : "\u8FDB\u884C\u4E2D" })
-              ] }),
-              prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u53EF\u4EE5\u5207\u6362\u5230\u5176\u4ED6\u9875\u9762\uFF0C\u51C6\u5907\u4F1A\u5728\u540E\u53F0\u7EE7\u7EED\uFF1B\u8FD4\u56DE\u8FDC\u7AEF\u9875\u53EF\u67E5\u770B\u6700\u65B0\u8FDB\u5C55\u3002" }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareProgress", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareBar", role: "progressbar", "aria-label": "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6", "aria-valuemin": 0, "aria-valuemax": prepare.steps.length, "aria-valuenow": prepareCompleted, "aria-valuetext": `\u5DF2\u5B8C\u6210 ${prepareCompleted} / ${prepare.steps.length} \u9879`, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { width: `${Math.round(prepareCompleted / Math.max(1, prepare.steps.length) * 100)}%` } }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remotePrepareCount", children: [
-                  prepareCompleted,
-                  " / ",
-                  prepare.steps.length,
-                  " \u9879"
-                ] })
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("ol", { className: "cs-remotePrepareSteps", children: prepare.steps.map((step, index) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("li", { className: `cs-remotePrepareStep cs-remotePrepareStep--${step.status}`, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepIcon", "aria-hidden": "true", children: step.status === "active" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Spinner, { size: 14 }) : step.status === "done" || step.status === "skipped" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Icon, { name: "check", size: 14 }) : step.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Icon, { name: "alert", size: 14 }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: index + 1 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareStepBody", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareStepHead", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepLabel", children: step.label }),
-                    step.status === "active" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u8FDB\u884C\u4E2D" }) : null,
-                    step.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5DF2\u5B8C\u6210" }) : null,
-                    step.status === "skipped" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5DF2\u8DF3\u8FC7" }) : null,
-                    step.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remotePrepareStepState", children: "\u5931\u8D25" }) : null
+                ready ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "cs-srOnly", children: "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteTabs", role: "tablist", "aria-label": "\u8FDC\u7AEF\u5DE5\u4F5C\u533A", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", role: "tab", id: "cs-remote-tab-models", "aria-selected": workspaceTab === "models", "aria-controls": "cs-remote-panel-models", className: `cs-remoteTab${workspaceTab === "models" ? " cs-remoteTab--active" : ""}`, onClick: () => setWorkspaceTab("models"), children: "\u6A21\u578B" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", role: "tab", id: "cs-remote-tab-bots", "aria-selected": workspaceTab === "bots", "aria-controls": "cs-remote-panel-bots", className: `cs-remoteTab${workspaceTab === "bots" ? " cs-remoteTab--active" : ""}`, onClick: () => setWorkspaceTab("bots"), children: "Bot \u526F\u672C" })
                   ] }),
-                  step.detail ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareStepDetail", children: step.detail }) : null
-                ] })
-              ] }, step.key)) }),
-              prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: prepare.error }) : null,
-              prepare.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002" }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
-                prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: prepareRunning, onClick: () => {
-                  void store.startPrepareConnect();
-                }, children: "\u91CD\u8BD5\u51C6\u5907\u5E76\u8FDE\u63A5" }) : null,
-                !prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", onClick: () => store.dismissPrepareConnect(), children: "\u5173\u95ED" }) : null
-              ] })
-            ] }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard cs-remoteModelCard", "aria-label": "\u8FDC\u7AEF\u6A21\u578B", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u8FDC\u7AEF\u6A21\u578B", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", loading: modelLoading, disabled: !ready || modelLoading, onClick: refreshModel, children: "\u5237\u65B0\u6A21\u578B" }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u67E5\u770B\u8FDC\u7AEF DSH \u5DF2\u4FDD\u5B58\u7684\u6A21\u578B\u670D\u52A1\u4E0E\u51ED\u636E\u72B6\u6001\uFF1B\u6A21\u578B\u4E0E\u51ED\u636E\u4E0D\u4F1A\u81EA\u52A8\u4ECE\u672C\u673A\u590D\u5236\u3002" }),
-              !ready ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u8FDE\u63A5\u8FDC\u7AEF\u540E\u53EF\u67E5\u770B\u548C\u540C\u6B65\u6A21\u578B\u914D\u7F6E\uFF1B\u65E0\u9700\u767B\u5F55\u8FDC\u7AEF\u3002" }) : null,
-              ready && modelLoading && !modelConfig ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u6A21\u578B\u2026" }) : null,
-              ready && modelError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: modelError }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: modelLoading, onClick: refreshModel, children: "\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B" }) })
-              ] }) : null,
-              ready && modelNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: modelNotice }) : null,
-              ready && modelConfig ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                modelConfig.available ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelSummary", "aria-label": "\u8FDC\u7AEF\u6A21\u578B\u6982\u89C8", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
-                    "\u6A21\u578B\u670D\u52A1 ",
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: modelProviderList.length })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
-                    "\u6A21\u578B ",
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: remoteModelCount })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
-                    "\u51ED\u636E\u5C31\u7EEA ",
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("strong", { children: [
-                      credentialReadyCount,
-                      "/",
-                      modelProviderList.length
-                    ] })
-                  ] })
-                ] }) : null,
-                modelConfig.message && (!modelConfig.available || modelProviderList.length > 0) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "info", children: modelConfig.message }) : null,
-                modelConfig.catalog?.failures?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: "warn", icon: "alert", children: [
-                  "\u90E8\u5206\u6A21\u578B\u670D\u52A1\u8BFB\u53D6\u5931\u8D25\uFF1A",
-                  modelConfig.catalog.failures.map((failure2) => failure2.name || failure2.id || "\u672A\u77E5\u670D\u52A1").join("\u3001"),
-                  "\u3002\u8FDC\u7AEF\u53EF\u80FD\u4ECD\u53EF\u4F7F\u7528\u5176\u4ED6\u670D\u52A1\u3002"
-                ] }) : null,
-                modelProviderList.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigList cs-remoteModelProviders", children: modelProviderList.map((provider) => {
-                  const credential = credentialState(provider);
-                  const isDefaultProvider = modelDefault?.provider === provider.id;
-                  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProvider", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProviderHead", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProviderTitle", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelProviderName", children: provider.displayName || provider.id }),
-                        provider.displayName && provider.displayName !== provider.id ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelProviderId", children: provider.id }) : null,
-                        isDefaultProvider ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "brand", children: "\u9ED8\u8BA4\u6A21\u578B\u670D\u52A1" }) : null
+                  workspaceTab === "models" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remoteTabPanel cs-remoteModelSection", role: "tabpanel", id: "cs-remote-panel-models", "aria-label": "\u8FDC\u7AEF\u6A21\u578B", children: [
+                    modelLoading && !modelConfig ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u6A21\u578B\u2026" }) : null,
+                    modelError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: modelError }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: modelLoading, onClick: refreshModel, children: "\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B" }) })
+                    ] }) : null,
+                    modelNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: modelNotice }) : null,
+                    modelConfig ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelToolbar", children: [
+                        modelConfig.available ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelSummary", "aria-label": "\u8FDC\u7AEF\u6A21\u578B\u6982\u89C8", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                            "\u6A21\u578B\u670D\u52A1 ",
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: modelProviderList.length })
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                            "\u6A21\u578B ",
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: remoteModelCount })
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                            "\u51ED\u636E\u5C31\u7EEA ",
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("strong", { children: [
+                              credentialReadyCount,
+                              "/",
+                              modelProviderList.length
+                            ] })
+                          ] })
+                        ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", {}),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", icon: "refresh", loading: modelLoading, "aria-label": "\u5237\u65B0\u6A21\u578B", disabled: !ready || modelLoading, onClick: refreshModel }),
+                          modelConfig.available ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "upload", disabled: anyBusy || modelSyncBusy, onClick: openModelSources, children: "\u540C\u6B65\u672C\u673A\u6A21\u578B\u2026" }) : null
+                        ] })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: credential.tone, children: credential.label })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProviderMeta", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
-                        provider.models?.length || 0,
-                        " \u4E2A\u6A21\u578B"
-                      ] }),
-                      provider.api ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
-                        "\u63A5\u53E3 ",
-                        provider.api
+                      modelConfig.message && (!modelConfig.available || modelProviderList.length > 0) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "info", children: modelConfig.message }) : null,
+                      modelConfig.catalog?.failures?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: "warn", icon: "alert", children: [
+                        "\u90E8\u5206\u6A21\u578B\u670D\u52A1\u8BFB\u53D6\u5931\u8D25\uFF1A",
+                        modelConfig.catalog.failures.map((failure2) => failure2.name || failure2.id || "\u672A\u77E5\u670D\u52A1").join("\u3001"),
+                        "\u3002"
                       ] }) : null,
-                      provider.baseURL ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: provider.baseURL }) : null
+                      modelProviderList.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigList cs-remoteModelProviders", children: modelProviderList.map((provider) => {
+                        const credential = credentialState(provider);
+                        const isDefaultProvider = modelDefault?.provider === provider.id;
+                        return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProvider", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProviderHead", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelProviderTitle", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelProviderName", children: provider.displayName || provider.id }),
+                              provider.displayName && provider.displayName !== provider.id ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelProviderId", children: provider.id }) : null,
+                              isDefaultProvider ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "brand", children: "\u9ED8\u8BA4" }) : null
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: credential.tone, children: credential.label })
+                          ] }),
+                          provider.models?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteModelChips", "aria-label": `${provider.displayName || provider.id} \u7684\u6A21\u578B`, children: provider.models.map((model) => {
+                            const isDefault = modelDefault?.provider === provider.id && modelDefault?.model === model.id;
+                            return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Chip, { small: true, dot: isDefault, tone: isDefault ? "var(--cs-brand)" : void 0, title: model.id, children: [
+                              model.name || model.id,
+                              isDefault ? " \xB7 \u9ED8\u8BA4" : ""
+                            ] }, model.id);
+                          }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteConfigHint", children: "\u672A\u5217\u51FA\u6A21\u578B" })
+                        ] }, provider.id);
+                      }) }) : null,
+                      modelConfig.available && !modelProviderList.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "sparkle", title: "\u8FDC\u7AEF\u8FD8\u6CA1\u6709\u6A21\u578B\u670D\u52A1", description: "\u4ECE\u672C\u673A\u540C\u6B65\u6A21\u578B\u670D\u52A1\u540E\u5373\u53EF\u5728\u8FDC\u7AEF\u521B\u4F5C\u3002" }) : null,
+                      defaultStatus ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefault", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefaultHead", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefaultCopy", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelDefaultLabel", children: "\u9ED8\u8BA4\u6A21\u578B" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelDefaultValue", children: modelDefault ? `${modelDefault.provider} / ${modelDefault.model}` : "\u672A\u8BBE\u7F6E" })
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: defaultStatus.tone, children: defaultStatus.label })
+                        ] }),
+                        defaultStatus.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: defaultStatus.known ? "warn" : "info", icon: defaultStatus.known ? "alert" : "info", children: defaultStatus.message }) : null,
+                        canSetDefault ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                          Select,
+                          {
+                            "aria-label": "\u8BBE\u7F6E\u9ED8\u8BA4\u6A21\u578B",
+                            value: currentDefaultOption?.usable ? currentDefaultValue : "",
+                            disabled: anyBusy || modelSyncBusy || modelLoading,
+                            onChange: (event) => {
+                              const option = configuredModelOptions.find((item) => item.value === event.target.value);
+                              if (option) setConfirm({ type: "defaultModel", provider: option.provider, model: option.model, modelLabel: option.label });
+                            },
+                            children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: currentDefaultOption ? "\u9009\u62E9\u5176\u4ED6\u53EF\u7528\u6A21\u578B" : defaultStatus.available ? "\u5F53\u524D\u9ED8\u8BA4\uFF08\u7531\u8FDC\u7AEF\u63D0\u4F9B\uFF09" : "\u9009\u62E9\u53EF\u7528\u6A21\u578B\u4F5C\u4E3A\u9ED8\u8BA4" }),
+                              modelProviderList.map((provider) => provider.models?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("optgroup", { label: provider.displayName || provider.id, children: provider.models.map((model) => {
+                                const option = configuredModelOptions.find((item) => item.value === modelOptionValue(provider.id, model.id));
+                                return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: modelOptionValue(provider.id, model.id), disabled: !option?.usable, children: [
+                                  model.name || model.id,
+                                  model.name && model.name !== model.id ? `\uFF08${model.id}\uFF09` : "",
+                                  option && !option.usable ? "\uFF08\u51ED\u636E\u672A\u914D\u7F6E\uFF09" : ""
+                                ] }, model.id);
+                              }) }, provider.id) : null)
+                            ]
+                          }
+                        ) : null
+                      ] }) : null
+                    ] }) : null
+                  ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remoteTabPanel", role: "tabpanel", id: "cs-remote-panel-bots", "aria-label": "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteBotToolbar", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remoteBotCount", children: [
+                        "\u8FDC\u7AEF Bot ",
+                        roles.length,
+                        " \u4E2A"
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", icon: "refresh", loading: snapshotBusy, "aria-label": "\u5237\u65B0\u8FDC\u7AEF Bot", disabled: snapshotBusy || anyBusy, onClick: () => setSnapshotKey((key) => key + 1) }),
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "upload", disabled: snapshotBusy || anyBusy || !!deploymentPending, onClick: openSource, children: "\u4ECE\u672C\u673A\u6A21\u677F\u90E8\u7F72" })
+                      ] })
                     ] }),
-                    provider.models?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteModelChips", "aria-label": `${provider.displayName || provider.id} \u7684\u6A21\u578B`, children: provider.models.map((model) => {
-                      const isDefault = modelDefault?.provider === provider.id && modelDefault?.model === model.id;
-                      return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Chip, { small: true, dot: isDefault, tone: isDefault ? "var(--cs-brand)" : void 0, title: model.id, children: [
-                        model.name || model.id,
-                        isDefault ? " \xB7 \u9ED8\u8BA4" : ""
-                      ] }, model.id);
-                    }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u8BE5\u670D\u52A1\u6CA1\u6709\u5217\u51FA\u6A21\u578B\uFF0C\u53EF\u80FD\u4F7F\u7528\u8FDC\u7AEF\u6A21\u578B\u76EE\u5F55\u3002" })
-                  ] }, provider.id);
-                }) }) : null,
-                modelConfig.available && !modelProviderList.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "sparkle", title: "\u8FDC\u7AEF\u8FD8\u6CA1\u6709\u6A21\u578B\u670D\u52A1", description: "\u4ECE\u672C\u673A DSH \u540C\u6B65\u4E00\u4E2A\u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\uFF0C\u5373\u53EF\u5728\u8FDC\u7AEF\u521B\u4F5C\u4E2D\u4F7F\u7528\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "upload", disabled: modelSyncBusy || anyBusy, onClick: openModelSources, children: "\u540C\u6B65\u672C\u673A\u6A21\u578B\u2026" }) }) : null,
-                defaultStatus ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefault", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefaultHead", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelDefaultCopy", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelDefaultLabel", children: "DSH \u9ED8\u8BA4\u6A21\u578B" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteModelDefaultValue", children: modelDefault ? `${modelDefault.provider} / ${modelDefault.model}` : "\u672A\u8BBE\u7F6E" })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: defaultStatus.tone, children: defaultStatus.label })
-                  ] }),
-                  defaultStatus.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: defaultStatus.known ? "warn" : "info", icon: defaultStatus.known ? "alert" : "info", children: [
-                    defaultStatus.message,
-                    defaultStatus.known && modelDefault ? " \u65B0\u5BF9\u8BDD\u5982\u679C\u8DDF\u968F\u9ED8\u8BA4\u6A21\u578B\u53EF\u80FD\u65E0\u6CD5\u4F7F\u7528\uFF1B\u8BF7\u9009\u62E9\u53EF\u7528\u6A21\u578B\u8BBE\u4E3A\u9ED8\u8BA4\uFF0C\u6216\u5728\u521B\u4F5C\u9875\u4E3A\u5BF9\u8BDD\u9009\u62E9\u6A21\u578B\u3002" : ""
-                  ] }) : null,
-                  canSetDefault ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8BBE\u7F6E\u9ED8\u8BA4\u6A21\u578B", hint: "\u53EA\u5F71\u54CD\u8FDC\u7AEF DSH \u7684\u9ED8\u8BA4\u6A21\u578B\uFF0C\u4E0D\u4F1A\u6539\u52A8\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                    Select,
-                    {
-                      "aria-label": "\u8BBE\u7F6E\u9ED8\u8BA4\u6A21\u578B",
-                      value: currentDefaultOption?.usable ? currentDefaultValue : "",
-                      disabled: anyBusy || modelSyncBusy || modelLoading,
-                      onChange: (event) => {
-                        const option = configuredModelOptions.find((item) => item.value === event.target.value);
-                        if (option) setConfirm({ type: "defaultModel", provider: option.provider, model: option.model, modelLabel: option.label });
-                      },
-                      children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: currentDefaultOption ? "\u9009\u62E9\u5176\u4ED6\u53EF\u7528\u6A21\u578B" : defaultStatus.available ? "\u5F53\u524D\u9ED8\u8BA4\uFF08\u7531\u8FDC\u7AEF\u63D0\u4F9B\uFF09" : "\u9009\u62E9\u53EF\u7528\u6A21\u578B\u4F5C\u4E3A\u9ED8\u8BA4" }),
-                        modelProviderList.map((provider) => provider.models?.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("optgroup", { label: provider.displayName || provider.id, children: provider.models.map((model) => {
-                          const option = configuredModelOptions.find((item) => item.value === modelOptionValue(provider.id, model.id));
-                          return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: modelOptionValue(provider.id, model.id), disabled: !option?.usable, children: [
-                            model.name || model.id,
-                            model.name && model.name !== model.id ? `\uFF08${model.id}\uFF09` : "",
-                            option && !option.usable ? "\uFF08\u51ED\u636E\u672A\u914D\u7F6E\uFF09" : ""
-                          ] }, model.id);
-                        }) }, provider.id) : null)
-                      ]
-                    }
-                  ) }) : null
-                ] }) : null,
-                modelConfig.available && modelProviderList.length ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelSyncRow", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelSyncCopy", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteModelSyncTitle", children: "\u4ECE\u672C\u673A\u6DFB\u52A0\u6216\u66F4\u65B0\u6A21\u578B\u670D\u52A1" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u9009\u62E9\u672C\u673A DSH \u4E2D\u5DF2\u914D\u7F6E\u7684\u670D\u52A1\uFF0C\u663E\u5F0F\u540C\u6B65\u5176\u6A21\u578B\u914D\u7F6E\u4E0E\u51ED\u636E\uFF1B\u53EA\u540C\u6B65\u6240\u9009\u670D\u52A1\u3002" })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "upload", disabled: modelSyncBusy || anyBusy, onClick: openModelSources, children: "\u540C\u6B65\u672C\u673A\u6A21\u578B\u2026" })
-                ] }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u8FDC\u7AEF\u6A21\u578B\u4E0E\u51ED\u636E\u5C5E\u4E8E\u8FDC\u7AEF DSH\uFF0C\u4E0D\u81EA\u52A8\u590D\u5236\uFF1B\u53EA\u6709\u4F60\u5728\u8FD9\u91CC\u663E\u5F0F\u540C\u6B65\u65F6\uFF0C\u624D\u4F1A\u53D1\u9001\u6240\u9009\u6A21\u578B\u670D\u52A1\u7684\u914D\u7F6E\u4E0E\u672C\u673A\u51ED\u636E\u3002" })
-              ] }) : null
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u5DF2\u4FDD\u5B58\u4E3B\u673A", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u5DF2\u4FDD\u5B58\u4E3B\u673A", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Badge, { tone: "neutral", children: [
-                savedHosts.length,
-                " \u53F0"
-              ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u540C\u4E00\u65F6\u95F4\u53EA\u4F7F\u7528\u4E00\u53F0\u8FDC\u7AEF\u4E3B\u673A\uFF1B\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u8FC1\u79FB\u6570\u636E\u3002" }),
-              hostsLoading ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u5DF2\u4FDD\u5B58\u4E3B\u673A\u2026" }) : null,
-              !hostsLoading && !initError && savedHosts.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "server", title: "\u8FD8\u6CA1\u6709\u4FDD\u5B58\u7684\u4E3B\u673A", description: "\u53EF\u4EE5\u4ECE\u672C\u673A\u6807\u51C6 SSH \u914D\u7F6E\u6DFB\u52A0\uFF0C\u6216\u624B\u52A8\u586B\u5199\u5730\u5740\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A" }) }) : null,
-              savedHosts.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigList", children: savedHosts.map((entry) => {
-                const host = entry.host;
-                const active2 = !!entry.active || host.id === activeHostId;
-                return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHost", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostMain", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostName", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: host.name }),
-                      active2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "brand", children: "\u5F53\u524D\u4F7F\u7528" }) : null,
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: host.mode === "managed" ? "SSH \u4E3B\u673A" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigHostMeta", children: hostSummary(host) })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
-                    !active2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", disabled: anyBusy, "aria-label": `\u4F7F\u7528\u6B64\u4E3B\u673A\uFF1A${host.name}`, onClick: () => setConfirm({ type: "activate", id: host.id, name: host.name }), children: "\u4F7F\u7528\u6B64\u4E3B\u673A" }) : null,
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "danger", disabled: anyBusy, "aria-label": `\u79FB\u9664\u4E3B\u673A\uFF1A${host.name}`, onClick: () => setConfirm({ type: "remove", id: host.id, name: host.name, active: active2 }), children: "\u79FB\u9664" })
+                    deployNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: deploymentPending ? "warn" : "info", children: deployNotice }) : null,
+                    snapshotError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: snapshotError }) : null,
+                    snapshotBusy && !snapshot ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF Bot \u5217\u8868\u2026" }) : null,
+                    snapshot && roles.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "role", title: "\u8FDC\u7AEF\u8FD8\u6CA1\u6709 Bot", description: "\u4ECE\u672C\u673A\u6A21\u677F\u90E8\u7F72\u4E00\u4E2A Bot \u5230\u8FDC\u7AEF\u3002" }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBots", children: roles.map((role) => {
+                      const deployment = snapshot?.deployments?.[role.id];
+                      return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBot", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotName", children: role.name }),
+                        role.description ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotMeta", children: role.description }) : null,
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBotMeta", children: [
+                          "\u6A21\u578B\uFF1A",
+                          role.model?.label || "\u8FDC\u7AEF DSH \u9ED8\u8BA4"
+                        ] }),
+                        deployment ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBotMeta", children: [
+                          "\u6765\u6E90\u7248\u672C v",
+                          deployment.roleRevision,
+                          " \xB7 ",
+                          deployment.hash.slice(0, 8),
+                          " \xB7 Skill\uFF1A",
+                          deployment.skills.map((skill) => `${skill.name} v${skill.version}`).join(" \xB7 ") || "\u65E0"
+                        ] }) : null
+                      ] }, role.id);
+                    }) })
                   ] })
-                ] }, host.id);
-              }) }) : null
+                ] }) : null
+              ] }) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u4ECE\u672C\u673A SSH \u914D\u7F6E\u53D1\u73B0", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u4ECE\u672C\u673A SSH \u914D\u7F6E\u53D1\u73B0", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", loading: sshBusy, disabled: sshBusy, onClick: () => reloadSsh(true), children: "\u91CD\u65B0\u8BFB\u53D6 SSH \u914D\u7F6E" }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u53EA\u8BFB\u53D6\u672C\u673A\u6807\u51C6 SSH \u914D\u7F6E\u4E2D\u7684\u4E3B\u673A\u522B\u540D\uFF0C\u4E0D\u8BFB\u53D6\u79C1\u94A5\u6216\u5BC6\u7801\uFF0C\u4E5F\u4E0D\u4F1A\u4FEE\u6539 ~/.ssh/config\uFF1B\u4F7F\u7528\u7CFB\u7EDF SSH\uFF0C\u4E25\u683C\u6821\u9A8C\u4E3B\u673A\u5BC6\u94A5\uFF0C\u4E0D\u4FDD\u5B58\u5BC6\u7801\u3002" }),
-              sshError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: sshError }) : null,
-              !sshConfig && !sshError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u672C\u673A SSH \u914D\u7F6E\u2026" }) : null,
-              sshConfig && discovered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "server", title: "\u6CA1\u6709\u53D1\u73B0\u53EF\u7528\u7684 SSH \u4E3B\u673A", description: "\u672C\u673A\u6807\u51C6 SSH \u914D\u7F6E\u91CC\u8FD8\u6CA1\u6709\u4E3B\u673A\u522B\u540D\uFF1B\u53EF\u4EE5\u624B\u52A8\u586B\u5199\u5730\u5740\u6DFB\u52A0\uFF0C\u6216\u5148\u5728\u7CFB\u7EDF SSH \u914D\u7F6E\u4E2D\u51C6\u5907\u597D\u4E3B\u673A\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A" }) }) : null,
-              discovered.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigList", children: discovered.map((entry) => {
-                const saved = savedHosts.some((item) => item.host.mode === "managed" && item.host.sshAlias === entry.alias);
-                return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHost", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostMain", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigHostName", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: entry.alias }),
-                      saved ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "success", children: "\u5DF2\u4FDD\u5B58" }) : null
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigHostMeta", children: sshEntrySummary(entry) })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: !saved ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "plus", loading: savingAlias === entry.alias, disabled: anyBusy || !!savingAlias && savingAlias !== entry.alias, "aria-label": `\u6DFB\u52A0\u6B64\u4E3B\u673A\uFF1A${entry.alias}`, onClick: () => addDiscovered(entry), children: "\u6DFB\u52A0\u6B64\u4E3B\u673A" }) : null })
-                ] }, entry.alias);
-              }) }) : null
-            ] }),
-            currentHost && ready ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Card, { as: "section", className: "cs-remoteConfigCard", "aria-label": "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SectionHeader, { title: "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C", actions: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", loading: snapshotBusy, disabled: snapshotBusy || anyBusy, onClick: () => setSnapshotKey((key) => key + 1), children: "\u5237\u65B0\u8FDC\u7AEF Bot" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "upload", disabled: snapshotBusy || anyBusy || !!deploymentPending, onClick: openSource, children: "\u4ECE\u672C\u673A\u6A21\u677F\u90E8\u7F72" })
-              ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u4EC5\u63D0\u4F9B\u8FD0\u884C\u526F\u672C\u4E0E\u7248\u672C\u67E5\u770B\uFF1B\u672C\u673A\u6A21\u677F\u4E0D\u4F1A\u81EA\u52A8\u540C\u6B65\uFF0C\u5DF2\u6709\u4F1A\u8BDD\u7EC4\u6210\u4FDD\u6301\u56FA\u5B9A\u3002" }),
-              deployNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: deploymentPending ? "warn" : "info", children: deployNotice }) : null,
-              snapshotError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: snapshotError }) : null,
-              snapshotBusy && !snapshot ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF Bot \u5217\u8868\u2026" }) : null,
-              snapshot && roles.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "role", title: "\u8FDC\u7AEF\u8FD8\u6CA1\u6709 Bot", description: "\u4ECE\u672C\u673A\u6A21\u677F\u663E\u5F0F\u90E8\u7F72\u4E00\u4E2A Bot \u5230\u8FDC\u7AEF\u540E\uFF0C\u4F1A\u663E\u793A\u5728\u8FD9\u91CC\u3002" }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBots", children: roles.map((role) => {
-                const deployment = snapshot?.deployments?.[role.id];
-                return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBot", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotName", children: role.name }),
-                  role.description ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotMeta", children: role.description }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBotMeta", children: [
-                    "\u6A21\u578B\uFF1A",
-                    role.model?.label || "\u8FDC\u7AEF DSH \u9ED8\u8BA4",
-                    " \xB7 Agent\uFF1A",
-                    role.execution?.agentId || "\u8FDC\u7AEF\u9ED8\u8BA4"
-                  ] }),
-                  deployment ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBotMeta", children: [
-                    "\u6765\u6E90\u7248\u672C v",
-                    deployment.roleRevision,
-                    " \xB7 \u5185\u5BB9 ",
-                    deployment.hash.slice(0, 12),
-                    " \xB7 Skill\uFF1A",
-                    deployment.skills.map((skill) => `${skill.name} v${skill.version}`).join(" \xB7 ") || "\u65E0"
-                  ] }) : null
-                ] }, role.id);
-              }) })
-            ] }) : null,
             isActive && addOpen ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
               Modal,
               {
                 title: "\u6DFB\u52A0\u8FDC\u7AEF\u4E3B\u673A",
-                subtitle: "\u53EA\u4FDD\u5B58\u5230\u96D5\u9F99\u9601\u81EA\u5DF1\u7684\u914D\u7F6E\uFF1B\u4F7F\u7528\u7CFB\u7EDF SSH\uFF0C\u4E25\u683C\u6821\u9A8C\u4E3B\u673A\u5BC6\u94A5\uFF0C\u4E0D\u4FDD\u5B58\u5BC6\u7801\u3002",
+                subtitle: "\u4FDD\u5B58\u5230\u672C\u673A\u914D\u7F6E\uFF0C\u4E0D\u4FDD\u5B58\u5BC6\u7801\u3002",
                 busy: addBusy,
                 onClose: closeAdd,
                 footer: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
@@ -12773,14 +12779,14 @@
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u4E3B\u673A\u5730\u5740", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u4E3B\u673A\u5730\u5740", value: addForm.host, disabled: addBusy, placeholder: "\u4F8B\u5982 192.168.1.10 \u6216 host.example.com", onChange: (event) => setAddForm({ ...addForm, host: event.target.value }) }) })
                     ] }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(FormGrid, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u7528\u6237\u540D", hint: "\u7559\u7A7A\u4F7F\u7528\u7CFB\u7EDF SSH \u9ED8\u8BA4\u7528\u6237\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u7528\u6237\u540D", value: addForm.user, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, user: event.target.value }) }) }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u7AEF\u53E3", hint: "1\u201365535\uFF0C\u9ED8\u8BA4 22\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u7AEF\u53E3", inputMode: "numeric", value: addForm.port, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, port: event.target.value }) }) })
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u7528\u6237\u540D", hint: "\u7559\u7A7A\u4F7F\u7528 SSH \u9ED8\u8BA4\u7528\u6237\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u7528\u6237\u540D", value: addForm.user, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, user: event.target.value }) }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u7AEF\u53E3", hint: "\u9ED8\u8BA4 22\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u7AEF\u53E3", inputMode: "numeric", value: addForm.port, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, port: event.target.value }) }) })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8EAB\u4EFD\u6587\u4EF6\uFF08\u53EF\u9009\uFF09", hint: "\u53EA\u4FDD\u5B58\u8DEF\u5F84\u5F15\u7528\uFF0C\u4E0D\u8BFB\u53D6\u79C1\u94A5\u5185\u5BB9\uFF1B\u7559\u7A7A\u4F7F\u7528\u7CFB\u7EDF SSH \u9ED8\u8BA4\u8EAB\u4EFD\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u8EAB\u4EFD\u6587\u4EF6", value: addForm.identityFile, disabled: addBusy, placeholder: "\u4F8B\u5982 ~/.ssh/id_ed25519", onChange: (event) => setAddForm({ ...addForm, identityFile: event.target.value }) }) })
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8EAB\u4EFD\u6587\u4EF6\uFF08\u53EF\u9009\uFF09", hint: "\u53EA\u4FDD\u5B58\u8DEF\u5F84\uFF1B\u7559\u7A7A\u4F7F\u7528 SSH \u9ED8\u8BA4\u8EAB\u4EFD\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u8EAB\u4EFD\u6587\u4EF6", value: addForm.identityFile, disabled: addBusy, placeholder: "\u4F8B\u5982 ~/.ssh/id_ed25519", onChange: (event) => setAddForm({ ...addForm, identityFile: event.target.value }) }) })
                   ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u663E\u793A\u540D\u79F0", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u663E\u793A\u540D\u79F0", value: addForm.name, maxLength: 80, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, name: event.target.value }) }) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u53D7\u4FE1\u670D\u52A1\u5730\u5740", hint: "\u5DF2\u6388\u6743\u7684\u8FDC\u7AEF DSH Web \u5730\u5740\uFF08http:// \u6216 https://\uFF09\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u53D7\u4FE1\u670D\u52A1\u5730\u5740", value: addForm.url, disabled: addBusy, placeholder: "https://remote.example.com", onChange: (event) => setAddForm({ ...addForm, url: event.target.value }) }) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8BBF\u95EE\u4EE4\u724C", hint: "\u4EC5\u9001\u81F3\u672C\u5730 Host \u5B89\u5168\u4FDD\u5B58\uFF0C\u5DF2\u4FDD\u5B58\u4EE4\u724C\u4E0D\u56DE\u663E\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u8BBF\u95EE\u4EE4\u724C", type: "password", autoComplete: "new-password", value: addForm.token, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, token: event.target.value }) }) })
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u53D7\u4FE1\u670D\u52A1\u5730\u5740", hint: "http:// \u6216 https://", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u53D7\u4FE1\u670D\u52A1\u5730\u5740", value: addForm.url, disabled: addBusy, placeholder: "https://remote.example.com", onChange: (event) => setAddForm({ ...addForm, url: event.target.value }) }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u8BBF\u95EE\u4EE4\u724C", hint: "\u4EC5\u4FDD\u5B58\u5230\u672C\u673A\uFF0C\u5DF2\u4FDD\u5B58\u4EE4\u724C\u4E0D\u56DE\u663E\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TextInput, { "aria-label": "\u8BBF\u95EE\u4EE4\u724C", type: "password", autoComplete: "new-password", value: addForm.token, disabled: addBusy, onChange: (event) => setAddForm({ ...addForm, token: event.target.value }) }) })
                   ] }),
                   formError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: formError }) : null
                 ]
@@ -12790,7 +12796,7 @@
               Modal,
               {
                 title: "\u4ECE\u672C\u673A\u6A21\u677F\u90E8\u7F72 Bot",
-                subtitle: "\u4EC5\u8BFB\u53D6\u6240\u9009\u672C\u673A Bot \u53CA\u5176\u7ED1\u5B9A\u7684 stable Skill\uFF1B\u672C\u673A\u5E93\u8BFB\u53D6\u5931\u8D25\u53EA\u5F71\u54CD\u8FD9\u4E2A\u533A\u57DF\u3002",
+                subtitle: "\u90E8\u7F72\u4E3A\u8FDC\u7AEF\u72EC\u7ACB\u526F\u672C\uFF1B\u4E0D\u4F1A\u540C\u6B65\u5DF2\u6709\u4F1A\u8BDD\u3002",
                 busy: confirmBusy,
                 onClose: closeSource,
                 footer: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
@@ -12803,7 +12809,7 @@
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: sourceError }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: sourceLoading, onClick: () => loadSources(), children: "\u91CD\u8BD5\u8BFB\u53D6\u672C\u673A\u6A21\u677F" }) })
                   ] }) : null,
-                  !sourceLoading && !sourceError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u672C\u673A Bot \u6A21\u677F", hint: "\u53EA\u5217\u51FA\u672C\u673A\u5DF2\u4FDD\u5B58\u7684 Bot\uFF1B\u90E8\u7F72\u4E0D\u4F1A\u81EA\u52A8\u540C\u6B65\u6216\u8986\u76D6\u5DF2\u6709\u8FDC\u7AEF\u4F1A\u8BDD\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { "aria-label": "\u672C\u673A Bot \u6A21\u677F", value: sourceChoice, disabled: confirmBusy, onChange: (event) => setSourceChoice(event.target.value), children: [
+                  !sourceLoading && !sourceError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Field, { label: "\u672C\u673A Bot \u6A21\u677F", hint: "\u53EA\u5217\u51FA\u672C\u673A\u5DF2\u4FDD\u5B58\u7684 Bot\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { "aria-label": "\u672C\u673A Bot \u6A21\u677F", value: sourceChoice, disabled: confirmBusy, onChange: (event) => setSourceChoice(event.target.value), children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "", children: "\u9009\u62E9\u672C\u673A Bot" }),
                     (sources || []).map((source) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("option", { value: source.id, children: [
                       source.name,
@@ -12818,7 +12824,7 @@
               Modal,
               {
                 title: "\u540C\u6B65\u672C\u673A\u6A21\u578B\u5230\u8FDC\u7AEF",
-                subtitle: "\u9009\u62E9\u4E00\u4E2A\u672C\u673A DSH \u6A21\u578B\u670D\u52A1\uFF0C\u786E\u8BA4\u540E\u663E\u5F0F\u540C\u6B65\uFF1B\u53EA\u53D1\u9001\u6240\u9009\u670D\u52A1\uFF0C\u4E0D\u4F1A\u590D\u5236\u5176\u4ED6\u6A21\u578B\u670D\u52A1\u6216\u8FDC\u7AEF\u4F1A\u8BDD\uFF0C\u4E5F\u4E0D\u4F1A\u663E\u793A API Key\u3002",
+                subtitle: "\u663E\u5F0F\u540C\u6B65\u6240\u9009\u672C\u673A\u6A21\u578B\u670D\u52A1\uFF1B\u4E0D\u663E\u793A API Key\u3002",
                 busy: modelSyncBusy,
                 wide: true,
                 onClose: closeModelSources,
@@ -12897,8 +12903,8 @@
                       canSyncCredential ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteModelCredential", children: [
                         /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Switch3, { checked: modelCredentialSync, onChange: setModelCredentialSync, label: "\u540C\u65F6\u540C\u6B65\u672C\u673A\u51ED\u636E", disabled: modelSyncBusy }),
                         /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { className: "cs-remoteConfigHint", children: [
-                          "\u51ED\u636E\u53EA\u53D1\u9001\u5230\u8FDC\u7AEF DSH\uFF0C\u4E0D\u663E\u793A\u3001\u4E0D\u56DE\u663E\uFF1B\u5173\u95ED\u540E\u53EA\u540C\u6B65\u6A21\u578B\u914D\u7F6E\u3002",
-                          remoteSelectedProvider?.apiKeyEnv && modelCredentialSync ? "\u8FDC\u7AEF\u5DF2\u6709\u7684\u540C\u540D\u51ED\u636E\u4F1A\u88AB\u672C\u6B21\u540C\u6B65\u7684\u672C\u673A\u51ED\u636E\u66F4\u65B0\u3002" : ""
+                          "\u51ED\u636E\u4E0D\u663E\u793A\u3001\u4E0D\u56DE\u663E\uFF1B\u5173\u95ED\u540E\u53EA\u540C\u6B65\u6A21\u578B\u914D\u7F6E\u3002",
+                          remoteSelectedProvider?.apiKeyEnv && modelCredentialSync ? "\u8FDC\u7AEF\u540C\u540D\u51ED\u636E\u4F1A\u88AB\u66F4\u65B0\u3002" : ""
                         ] })
                       ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: "warn", icon: "alert", children: [
                         "\u672C\u673A\u6A21\u578B\u670D\u52A1\u300C",
@@ -12908,7 +12914,7 @@
                       canSyncCredential && !modelCredentialSync ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "warn", icon: "alert", children: "\u672C\u6B21\u4E0D\u4F1A\u53D1\u9001\u51ED\u636E\uFF1B\u8FDC\u7AEF\u82E5\u6CA1\u6709\u53EF\u7528\u51ED\u636E\uFF0C\u9700\u8981\u53E6\u884C\u914D\u7F6E\u540E\u624D\u80FD\u4F7F\u7528\u3002" }) : null,
                       modelSyncError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: modelSyncError }) : null
                     ] }) : null
-                  ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "sparkle", title: "\u672C\u673A\u6CA1\u6709\u53EF\u540C\u6B65\u7684\u6A21\u578B\u670D\u52A1", description: "\u8BF7\u5148\u5728\u672C\u673A DSH \u7684\u6A21\u578B\u8BBE\u7F6E\u4E2D\u914D\u7F6E\u6A21\u578B\u670D\u52A1\uFF0C\u518D\u56DE\u6765\u540C\u6B65\u3002" }) : null
+                  ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(EmptyState, { inline: true, icon: "sparkle", title: "\u672C\u673A\u6CA1\u6709\u53EF\u540C\u6B65\u7684\u6A21\u578B\u670D\u52A1", description: "\u5148\u5728\u672C\u673A DSH \u914D\u7F6E\u6A21\u578B\u670D\u52A1\u3002" }) : null
                 ]
               }
             ) : null,
@@ -12934,9 +12940,9 @@
                 ] }),
                 children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("p", { className: "cs-remoteConfigHint", children: [
-                    "\u65B0\u5BF9\u8BDD\u672A\u6307\u5B9A\u6A21\u578B\u65F6\u5C06\u4F7F\u7528\u300C",
+                    "\u65B0\u5BF9\u8BDD\u672A\u6307\u5B9A\u6A21\u578B\u65F6\u4F7F\u7528\u300C",
                     confirm.modelLabel,
-                    "\u300D\uFF1B\u4E0D\u4F1A\u4FEE\u6539\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002"
+                    "\u300D\uFF1B\u4E0D\u5F71\u54CD\u73B0\u6709\u4F1A\u8BDD\u3002"
                   ] }),
                   confirmError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: confirmError }) : null
                 ]
@@ -35326,6 +35332,37 @@
       // src/client/remote/styles.ts
       var REMOTE_STUDIO_CSS = [
         ".cs-remoteConfigPage{display:flex;flex-direction:column;gap:18px;min-width:0}",
+        ".cs-remoteWorkspace{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start;min-width:0}",
+        ".cs-remoteHostsPane{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:1px solid var(--cs-border);border-radius:14px;background:var(--cs-surface);position:sticky;top:12px}",
+        ".cs-remotePaneHead{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+        ".cs-remotePaneTitle{margin:0;font-size:13px;font-weight:650;color:var(--cs-text)}",
+        ".cs-remotePaneEmpty{margin:0;color:var(--cs-muted);font-size:12px;line-height:1.55}",
+        ".cs-remoteHostList{display:flex;flex-direction:column;gap:4px;min-width:0}",
+        ".cs-remoteHostRow{display:flex;align-items:center;gap:4px;min-width:0;border:1px solid transparent;border-radius:10px}",
+        ".cs-remoteHostRow--active{border-color:color-mix(in srgb,var(--cs-brand) 28%,var(--cs-border));background:var(--cs-brand-soft)}",
+        ".cs-shell .cs-remoteHostSelect{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;width:100%;height:auto;min-height:0;flex:1 1 auto;padding:8px 9px;border:0;border-radius:9px;background:transparent;color:var(--cs-text);font-size:12.5px;font-weight:400;line-height:1.4;text-align:left;white-space:normal}",
+        ".cs-shell .cs-remoteHostSelect:hover:not(:disabled){background:color-mix(in srgb,var(--cs-text) 5%,transparent)}",
+        ".cs-shell .cs-remoteHostRow--active .cs-remoteHostSelect:hover:not(:disabled){background:transparent}",
+        ".cs-remoteHostRowTop{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteHostRowName{font-size:13px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}",
+        ".cs-remoteHostRowMeta{color:var(--cs-muted);font-size:11.5px;line-height:1.45;overflow-wrap:anywhere}",
+        ".cs-remoteHostRowMain{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;padding:8px 9px}",
+        ".cs-remoteDiscovered{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--cs-border);min-width:0}",
+        ".cs-remoteDiscoveredHead{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+        ".cs-remoteDiscoveredTitle{margin:0;font-size:11.5px;font-weight:600;letter-spacing:.03em;color:var(--cs-muted)}",
+        ".cs-remoteMain{min-width:0}",
+        ".cs-remoteMainCard{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px}",
+        ".cs-remoteMainHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteMainHeading{display:flex;flex-direction:column;gap:3px;min-width:0}",
+        ".cs-remoteMainTitleRow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteMainTitle{font-size:18px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}",
+        ".cs-remoteTabs{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--cs-border);min-width:0}",
+        ".cs-shell .cs-remoteTab{appearance:none;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--cs-muted);padding:8px 12px;margin-bottom:-1px;font:inherit;font-size:13px;font-weight:600;line-height:1.4;cursor:pointer}",
+        ".cs-shell .cs-remoteTab:hover{color:var(--cs-text)}",
+        ".cs-shell .cs-remoteTab--active{color:var(--cs-brand);border-bottom-color:var(--cs-brand)}",
+        ".cs-remoteTabPanel{display:flex;flex-direction:column;gap:12px;min-width:0}",
+        ".cs-remoteModelToolbar,.cs-remoteBotToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteBotCount{font-size:13px;font-weight:600;line-height:1.4;color:var(--cs-text)}",
         ".cs-remoteConfigCard{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px}",
         ".cs-remoteConfigCard h2,.cs-remoteConfigCard h3{margin:0}",
         ".cs-remoteConfigHint{margin:0;color:var(--cs-muted);font-size:12.5px;line-height:1.65;overflow-wrap:anywhere}",
@@ -35382,7 +35419,7 @@
         ".cs-remoteModelPreviewMeta dt{color:var(--cs-muted)}",
         ".cs-remoteModelPreviewMeta dd{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0;overflow-wrap:anywhere}",
         ".cs-remoteModelCredential{display:flex;flex-direction:column;gap:4px;padding-top:10px;border-top:1px solid var(--cs-border)}",
-        ".cs-remotePreparePanel{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px;border-color:color-mix(in srgb,var(--cs-brand) 24%,var(--cs-border));background:color-mix(in srgb,var(--cs-brand) 4%,var(--cs-surface))}",
+        ".cs-remotePreparePanel{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px 16px;border:1px solid color-mix(in srgb,var(--cs-brand) 24%,var(--cs-border));border-radius:12px;background:color-mix(in srgb,var(--cs-brand) 4%,var(--cs-surface))}",
         ".cs-remotePrepareHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}",
         ".cs-remotePrepareHeading{display:flex;flex-direction:column;gap:2px;min-width:0}",
         ".cs-remotePrepareTitle{font-size:15px;font-weight:650;line-height:1.4;color:var(--cs-text)}",
@@ -35408,7 +35445,8 @@
         ".cs-remotePrepareStep--done .cs-remotePrepareStepState{color:var(--cs-success)}",
         ".cs-remotePrepareStep--error .cs-remotePrepareStepState{color:var(--cs-error)}",
         ".cs-remotePrepareStepDetail{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
-        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remotePreparePanel{padding:16px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
+        "@media(max-width:900px){.cs-remoteWorkspace{grid-template-columns:minmax(0,1fr)}.cs-remoteHostsPane{position:static}}",
+        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteMainCard{padding:16px}.cs-remoteHostsPane{padding:12px}.cs-remotePreparePanel{padding:12px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
       ].join("\n");
 
       // src/client/factory.tsx

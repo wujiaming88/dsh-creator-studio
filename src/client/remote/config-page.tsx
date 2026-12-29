@@ -36,9 +36,8 @@ function newHostId(): string {
 function hostSummary(host: RemoteHostConfig): string {
   if (host.mode === 'managed') {
     const parts: string[] = [];
-    if (host.sshAlias) parts.push(`SSH 别名 ${host.sshAlias}`);
-    if (host.sshHost) parts.push(`${host.sshUser ? `${host.sshUser}@` : ''}${host.sshHost}${host.sshPort ? `:${host.sshPort}` : ''}`);
-    if (host.sshIdentityFile) parts.push(`身份文件 ${host.sshIdentityFile}`);
+    if (host.sshAlias) parts.push(host.sshAlias);
+    if (host.sshHost) parts.push(`${host.sshUser ? `${host.sshUser}@` : ''}${host.sshHost}${host.sshPort && host.sshPort !== 22 ? `:${host.sshPort}` : ''}`);
     return parts.join(' · ') || '未配置 SSH 地址';
   }
   return host.url || '未填写受信服务地址';
@@ -97,7 +96,7 @@ export function createRemoteConfigPage(React: any, core: any) {
   const { useEffect, useRef, useState, useSyncExternalStore } = React;
   const {
     Badge, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBoundary, Field, FieldGroup,
-    FormGrid, Icon, InlineError, InlineLoading, Modal, Notice, PageHeading, SectionHeader,
+    FormGrid, Icon, IconButton, InlineError, InlineLoading, Modal, Notice, PageHeading,
     SegmentedControl, Select, Spinner, Switch, TextInput,
   } = core;
 
@@ -154,6 +153,7 @@ export function createRemoteConfigPage(React: any, core: any) {
     const [modelSyncBusy, setModelSyncBusy] = useState(false);
     const [modelSyncError, setModelSyncError] = useState('');
     const [modelCredentialSync, setModelCredentialSync] = useState(true);
+    const [workspaceTab, setWorkspaceTab] = useState('models' as 'models' | 'bots');
 
     const savedHosts: Array<{ host: RemoteHostConfig; active: boolean }> = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
     const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
@@ -242,6 +242,10 @@ export function createRemoteConfigPage(React: any, core: any) {
       });
       return () => { cancelled = true; };
     }, [store, isActive, ready, currentHostId, modelKey]);
+
+    useEffect(() => {
+      setWorkspaceTab('models');
+    }, [currentHostId]);
 
     useEffect(() => {
       setDeploymentPending('');
@@ -520,13 +524,13 @@ export function createRemoteConfigPage(React: any, core: any) {
     function confirmMessage(): string {
       if (!confirm) return '';
       let message = '';
-      if (confirm.type === 'activate') message = '同一时间只使用一台远端主机。切换只断开旧主机的本地观察，不取消远端任务，也不迁移数据；新主机不会自动连接。';
+      if (confirm.type === 'activate') message = '切换只断开旧主机的本地观察，不取消远端任务，也不迁移数据；新主机不会自动连接。';
       else if (confirm.type === 'remove') message = `只删除雕龙阁本机保存的主机配置，不会删除远端文件、任务或数据。${confirm.active ? '这是当前主机，移除后会断开本地观察。' : ''}`;
-      else if (confirm.type === 'addDiscovered') message = '将保存到雕龙阁自己的配置并设为当前主机；使用系统 SSH，严格校验主机密钥，不保存密码。同一时间只使用一台远端主机，切换只断开旧主机的本地观察，不取消远端任务，也不迁移数据。';
-      else if (confirm.type === 'prepareConnect') message = '将在远端专用目录准备 Node、DSH 与雕龙阁运行时，然后启动专用服务并连接。不会覆盖系统 Node，也不会启动模型任务；这是显式操作，仅连接不会自动安装或启动。';
+      else if (confirm.type === 'addDiscovered') message = '保存到本机配置并设为当前主机；切换只断开旧主机的本地观察，不取消远端任务。';
+      else if (confirm.type === 'prepareConnect') message = '准备远端专用目录中的 Node、DSH 与雕龙阁运行时，然后启动专用服务并连接；不会覆盖系统 Node，也不会启动模型任务。仅连接不会自动安装或启动。';
       else if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') message = `存在运行中或状态未知的任务时，更新会延期，不会中断任务或强制更新；更新完成会断开当前观察。${confirm.type === 'upgradeConnect' ? '更新成功后会重新连接并预检。' : ''}`;
-      else if (confirm.type === 'deploy') message = `将部署本机 Bot「${confirm.name || confirm.roleId}」及其绑定的 stable Skill 为远端独立副本；冲突由远端拒绝，不自动覆盖，也不会同步已有会话。`;
-      else if (confirm.type === 'defaultModel') message = `只修改远端 DSH 的默认模型，不会修改现有会话、Bot 默认或已配置的模型服务。新对话未指定模型时将使用「${confirm.modelLabel}」。`;
+      else if (confirm.type === 'deploy') message = `部署本机 Bot「${confirm.name || confirm.roleId}」及其绑定的 stable Skill 为远端独立副本；不自动覆盖，也不会同步已有会话。`;
+      else if (confirm.type === 'defaultModel') message = `新对话未指定模型时使用「${confirm.modelLabel}」；不影响现有会话、Bot 默认或模型服务。`;
       return confirmError ? `${message} ${confirmError}` : message;
     }
 
@@ -618,10 +622,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       <section className='cs-page cs-remoteConfigPage' aria-label='远端配置' aria-busy={anyBusy || undefined}>
         <PageHeading
           title='远端配置'
-          description='选择或添加一台远端主机，显式连接、更新与部署 Bot。'
           actions={<>
-            {currentHost ? <Badge tone='neutral'>{currentHost.name}</Badge> : <Badge tone='neutral'>未配置主机</Badge>}
-            <Badge tone={phaseTone}>{phaseLabel}</Badge>
             <Button icon='refresh' loading={busy === 'refresh'} disabled={anyBusy} onClick={refreshAll}>刷新状态</Button>
             <Button icon='plus' disabled={anyBusy} onClick={openAdd}>添加主机</Button>
           </>}
@@ -629,341 +630,343 @@ export function createRemoteConfigPage(React: any, core: any) {
         {initError ? <Notice tone='warn' action={<Button size='sm' onClick={retryInit}>重试读取</Button>}>{initError}</Notice> : null}
         {actionError ? <InlineError>{actionError}</InlineError> : null}
         {actionNotice ? <Notice tone='info'>{actionNotice}</Notice> : null}
-        <Card as='section' className='cs-remoteConfigCard' aria-label='当前主机'>
-          <SectionHeader title='当前主机' />
-          {!currentHost ? (
-            <EmptyState inline icon='server' title='还没有当前主机' description='从下方选择已保存的主机，或添加一台 SSH 主机 / 已有受信服务。'>
-              <Button variant='primary' icon='plus' disabled={anyBusy} onClick={openAdd}>手动添加主机</Button>
-            </EmptyState>
-          ) : (
-            <>
-              <div className='cs-remoteConfigHostName'>
-                <span>{currentHost.name}</span>
-                <Badge tone='neutral'>{currentHost.mode === 'managed' ? 'SSH 主机' : '已有受信服务'}</Badge>
-              </div>
-              <div className='cs-remoteConfigHostMeta'>{hostSummary(currentHost)}</div>
-              {view.message ? <Notice tone={ready ? 'info' : 'warn'}>{view.message}</Notice> : null}
-              {phase === 'needs-update' && !view.message ? <Notice>远端运行时版本与当前客户端不一致，请先更新并连接。</Notice> : null}
-              {phase === 'auth-required' && !view.message ? <Notice>远端鉴权失效，请重新连接；已有受信服务请确认访问令牌仍然有效。</Notice> : null}
-              {phase === 'incompatible' && !view.message ? <Notice>远端运行时版本不兼容，请检查并更新后重试。</Notice> : null}
-              {phase === 'error' && !view.message ? <Notice>连接失败，请检查本机 SSH 配置与远端服务后重试。</Notice> : null}
-              {ready || phase === 'needs-update' ? (
-                <div className='cs-remoteConfigSummary'>
-                  <span>{ready ? '远端运行时已连接' : '远端运行时待更新'}</span>
-                  {view.capabilities ? <span>运行中任务：{activeWorkLabel}</span> : null}
-                  {snapshot ? <span>远端 Bot {roles.length} 个 · 会话 {conversationCount} 个 · 创作 {creationCount} 个</span> : null}
-                </div>
-              ) : null}
-              {phase === 'connecting' ? <InlineLoading label='正在连接并预检…' /> : null}
-              <div className='cs-remoteConfigActions'>
-                {phase === 'disconnected' || phase === 'unconfigured' ? <>
-                  <Button variant='primary' icon='play' loading={busy === 'connect'} disabled={anyBusy} onClick={connectHost}>连接并预检</Button>
-                  {isManaged ? <Button icon='play' disabled={anyBusy} onClick={() => setConfirm({ type: 'prepareConnect' })}>准备环境并连接</Button> : null}
-                </> : null}
-                {ready ? <>
-                  {onUseForCreation ? <Button variant='primary' icon='sparkle' disabled={anyBusy} onClick={() => onUseForCreation()}>用此主机创作</Button> : null}
-                  <Button icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgrade' })}>检查并更新</Button>
-                  <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
-                </> : null}
-                {phase === 'needs-update' ? <>
-                  <Button variant='primary' icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgradeConnect' })}>更新并连接</Button>
-                  <Button icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgrade' })}>检查并更新</Button>
-                  <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
-                </> : null}
-                {phase === 'auth-required' ? <>
-                  <Button variant='primary' icon='play' loading={busy === 'connect'} disabled={anyBusy} onClick={connectHost}>重试连接</Button>
-                  {isManaged ? <Button disabled={anyBusy} onClick={() => setConfirm({ type: 'prepareConnect' })}>准备环境并连接</Button> : null}
-                  <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
-                </> : null}
-                {phase === 'incompatible' ? <>
-                  <Button variant='primary' icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgradeConnect' })}>更新并连接</Button>
-                  <Button icon='play' loading={busy === 'connect'} disabled={anyBusy} onClick={connectHost}>重试连接</Button>
-                  <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
-                </> : null}
-                {phase === 'error' ? <>
-                  <Button variant='primary' icon='play' loading={busy === 'connect'} disabled={anyBusy} onClick={connectHost}>重试连接</Button>
-                  {isManaged ? <Button disabled={anyBusy} onClick={() => setConfirm({ type: 'prepareConnect' })}>准备环境并连接</Button> : null}
-                  <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
-                </> : null}
-              </div>
-              <details className='cs-remoteConfigDetails'>
-                <summary>技术信息</summary>
-                <dl>
-                  {view.capabilities ? <>
-                    <dt>运行时版本</dt><dd>{view.capabilities.version}</dd>
-                    <dt>协议</dt><dd>v{view.capabilities.protocol}</dd>
-                    <dt>Node</dt><dd>{view.capabilities.nodeVersion}</dd>
-                    <dt>DSH</dt><dd>{view.capabilities.dshVersion || '未知'}</dd>
-                    <dt>部署身份</dt><dd>{view.capabilities.deploymentId}</dd>
-                    <dt>主机摘要</dt><dd>{view.capabilities.hostHash}</dd>
-                    {view.capabilities.bootId ? <><dt>启动标识</dt><dd>{view.capabilities.bootId}</dd></> : null}
-                  </> : null}
-                  <dt>主机 ID</dt><dd>{currentHost.id}</dd>
-                  <dt>接入方式</dt><dd>{currentHost.mode === 'managed' ? 'SSH 托管' : '已有受信服务'}</dd>
-                  {currentHost.sshAlias ? <><dt>SSH 别名</dt><dd>{currentHost.sshAlias}</dd></> : null}
-                  {currentHost.root ? <><dt>远端目录</dt><dd>{currentHost.root}</dd></> : null}
-                  {currentHost.deploymentId ? <><dt>绑定部署</dt><dd>{currentHost.deploymentId}</dd></> : null}
-                </dl>
-              </details>
-            </>
-          )}
-        </Card>
-        {currentHost && prepare && prepare.status !== 'idle' ? (
-          <Card as='section' className='cs-remotePreparePanel' aria-label='环境准备进度' aria-live='polite'>
-            <div className='cs-remotePrepareHead'>
-              <div className='cs-remotePrepareHeading'>
-                <div className='cs-remotePrepareTitle'>{prepare.status === 'running' ? '正在准备远端环境' : prepare.status === 'done' ? '环境准备完成' : '环境准备失败'}</div>
-                <div className='cs-remotePrepareHost'>{currentHost.name}</div>
-              </div>
-              <Badge tone={prepare.status === 'done' ? 'success' : prepare.status === 'error' ? 'danger' : 'info'}>{prepare.status === 'done' ? '已完成' : prepare.status === 'error' ? '需要处理' : '进行中'}</Badge>
+        <div className='cs-remoteWorkspace'>
+          <aside className='cs-remoteHostsPane' aria-label='主机列表'>
+            <div className='cs-remotePaneHead'>
+              <h2 className='cs-remotePaneTitle'><span className='cs-srOnly'>已保存主机</span><span aria-hidden='true'>主机</span></h2>
+              {savedHosts.length ? <Badge tone='neutral'>{savedHosts.length}</Badge> : null}
             </div>
-            {prepareRunning ? <p className='cs-remoteConfigHint'>可以切换到其他页面，准备会在后台继续；返回远端页可查看最新进展。</p> : null}
-            <div className='cs-remotePrepareProgress'>
-              <div className='cs-remotePrepareBar' role='progressbar' aria-label='环境准备进度' aria-valuemin={0} aria-valuemax={prepare.steps.length} aria-valuenow={prepareCompleted} aria-valuetext={`已完成 ${prepareCompleted} / ${prepare.steps.length} 项`}>
-                <span style={{ width: `${Math.round((prepareCompleted / Math.max(1, prepare.steps.length)) * 100)}%` }} />
-              </div>
-              <span className='cs-remotePrepareCount'>{prepareCompleted} / {prepare.steps.length} 项</span>
-            </div>
-            <ol className='cs-remotePrepareSteps'>
-              {prepare.steps.map((step: any, index: number) => (
-                <li key={step.key} className={`cs-remotePrepareStep cs-remotePrepareStep--${step.status}`}>
-                  <span className='cs-remotePrepareStepIcon' aria-hidden='true'>
-                    {step.status === 'active' ? <Spinner size={14} /> : step.status === 'done' || step.status === 'skipped' ? <Icon name='check' size={14} /> : step.status === 'error' ? <Icon name='alert' size={14} /> : <span>{index + 1}</span>}
-                  </span>
-                  <div className='cs-remotePrepareStepBody'>
-                    <div className='cs-remotePrepareStepHead'>
-                      <span className='cs-remotePrepareStepLabel'>{step.label}</span>
-                      {step.status === 'active' ? <span className='cs-remotePrepareStepState'>进行中</span> : null}
-                      {step.status === 'done' ? <span className='cs-remotePrepareStepState'>已完成</span> : null}
-                      {step.status === 'skipped' ? <span className='cs-remotePrepareStepState'>已跳过</span> : null}
-                      {step.status === 'error' ? <span className='cs-remotePrepareStepState'>失败</span> : null}
-                    </div>
-                    {step.detail ? <div className='cs-remotePrepareStepDetail'>{step.detail}</div> : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-            {prepare.status === 'error' ? <InlineError>{prepare.error}</InlineError> : null}
-            {prepare.status === 'done' ? <Notice tone='info' icon='check'>远端环境已准备并连接。</Notice> : null}
-            <div className='cs-remoteConfigActions'>
-              {prepare.status === 'error' ? <Button size='sm' icon='refresh' disabled={prepareRunning} onClick={() => { void store.startPrepareConnect(); }}>重试准备并连接</Button> : null}
-              {!prepareRunning ? <Button size='sm' variant='quiet' onClick={() => store.dismissPrepareConnect()}>关闭</Button> : null}
-            </div>
-          </Card>
-        ) : null}
-        <Card as='section' className='cs-remoteConfigCard cs-remoteModelCard' aria-label='远端模型'>
-          <SectionHeader title='远端模型' actions={<Button size='sm' icon='refresh' loading={modelLoading} disabled={!ready || modelLoading} onClick={refreshModel}>刷新模型</Button>} />
-          <p className='cs-remoteConfigHint'>查看远端 DSH 已保存的模型服务与凭据状态；模型与凭据不会自动从本机复制。</p>
-          {!ready ? <p className='cs-remoteConfigHint'>连接远端后可查看和同步模型配置；无需登录远端。</p> : null}
-          {ready && modelLoading && !modelConfig ? <InlineLoading label='正在读取远端模型…' /> : null}
-          {ready && modelError ? <>
-            <InlineError>{modelError}</InlineError>
-            <div className='cs-remoteConfigActions'><Button size='sm' icon='refresh' disabled={modelLoading} onClick={refreshModel}>重试读取模型</Button></div>
-          </> : null}
-          {ready && modelNotice ? <Notice tone='info' icon='check'>{modelNotice}</Notice> : null}
-          {ready && modelConfig ? <>
-            {modelConfig.available ? (
-              <div className='cs-remoteModelSummary' aria-label='远端模型概览'>
-                <span>模型服务 <strong>{modelProviderList.length}</strong></span>
-                <span>模型 <strong>{remoteModelCount}</strong></span>
-                <span>凭据就绪 <strong>{credentialReadyCount}/{modelProviderList.length}</strong></span>
-              </div>
-            ) : null}
-            {modelConfig.message && (!modelConfig.available || modelProviderList.length > 0) ? <Notice tone='info' icon='info'>{modelConfig.message}</Notice> : null}
-            {modelConfig.catalog?.failures?.length ? (
-              <Notice tone='warn' icon='alert'>部分模型服务读取失败：{modelConfig.catalog.failures.map((failure: any) => failure.name || failure.id || '未知服务').join('、')}。远端可能仍可使用其他服务。</Notice>
-            ) : null}
-            {modelProviderList.length ? (
-              <div className='cs-remoteConfigList cs-remoteModelProviders'>
-                {modelProviderList.map((provider: any) => {
-                  const credential = credentialState(provider);
-                  const isDefaultProvider = modelDefault?.provider === provider.id;
+            {hostsLoading ? <InlineLoading label='正在读取主机…' /> : null}
+            {savedHosts.length > 0 ? (
+              <div className='cs-remoteHostList' role='region' aria-label='已保存主机'>
+                {savedHosts.map((entry: { host: RemoteHostConfig; active: boolean }) => {
+                  const host = entry.host;
+                  const active = !!entry.active || host.id === activeHostId;
                   return (
-                    <div className='cs-remoteModelProvider' key={provider.id}>
-                      <div className='cs-remoteModelProviderHead'>
-                        <div className='cs-remoteModelProviderTitle'>
-                          <span className='cs-remoteModelProviderName'>{provider.displayName || provider.id}</span>
-                          {provider.displayName && provider.displayName !== provider.id ? <span className='cs-remoteModelProviderId'>{provider.id}</span> : null}
-                          {isDefaultProvider ? <Badge tone='brand'>默认模型服务</Badge> : null}
-                        </div>
-                        <Badge tone={credential.tone}>{credential.label}</Badge>
-                      </div>
-                      <div className='cs-remoteModelProviderMeta'>
-                        <span>{provider.models?.length || 0} 个模型</span>
-                        {provider.api ? <span>接口 {provider.api}</span> : null}
-                        {provider.baseURL ? <span>{provider.baseURL}</span> : null}
-                      </div>
-                      {provider.models?.length ? (
-                        <div className='cs-remoteModelChips' aria-label={`${provider.displayName || provider.id} 的模型`}>
-                          {provider.models.map((model: any) => {
-                            const isDefault = modelDefault?.provider === provider.id && modelDefault?.model === model.id;
-                            return (
-                              <Chip key={model.id} small dot={isDefault} tone={isDefault ? 'var(--cs-brand)' : undefined} title={model.id}>
-                                {model.name || model.id}{isDefault ? ' · 默认' : ''}
-                              </Chip>
-                            );
-                          })}
-                        </div>
-                      ) : <p className='cs-remoteConfigHint'>该服务没有列出模型，可能使用远端模型目录。</p>}
+                    <div className={`cs-remoteHostRow${active ? ' cs-remoteHostRow--active' : ''}`} key={host.id}>
+                      <Button
+                        variant='quiet'
+                        className='cs-remoteHostSelect'
+                        aria-label={active ? `当前主机：${host.name}` : `使用此主机：${host.name}`}
+                        aria-current={active ? 'true' : undefined}
+                        disabled={anyBusy && !active}
+                        onClick={() => { if (!active && !anyBusy) setConfirm({ type: 'activate', id: host.id, name: host.name }); }}
+                      >
+                        <span className='cs-remoteHostRowTop'>
+                          <span className='cs-remoteHostRowName'>{host.name}</span>
+                          {active ? <Badge tone='brand'>当前使用</Badge> : null}
+                        </span>
+                        <span className='cs-remoteHostRowMeta'>{hostSummary(host)}</span>
+                      </Button>
+                      <IconButton icon='trash' label={`移除主机：${host.name}`} tone='danger' disabled={anyBusy} onClick={() => setConfirm({ type: 'remove', id: host.id, name: host.name, active })} />
                     </div>
                   );
                 })}
               </div>
-            ) : null}
-            {modelConfig.available && !modelProviderList.length ? (
-              <EmptyState inline icon='sparkle' title='远端还没有模型服务' description='从本机 DSH 同步一个已配置的模型服务，即可在远端创作中使用。'>
-                <Button icon='upload' disabled={modelSyncBusy || anyBusy} onClick={openModelSources}>同步本机模型…</Button>
-              </EmptyState>
-            ) : null}
-            {defaultStatus ? (
-              <div className='cs-remoteModelDefault'>
-                <div className='cs-remoteModelDefaultHead'>
-                  <div className='cs-remoteModelDefaultCopy'>
-                    <span className='cs-remoteModelDefaultLabel'>DSH 默认模型</span>
-                    <span className='cs-remoteModelDefaultValue'>{modelDefault ? `${modelDefault.provider} / ${modelDefault.model}` : '未设置'}</span>
-                  </div>
-                  <Badge tone={defaultStatus.tone}>{defaultStatus.label}</Badge>
+            ) : (!hostsLoading && !initError ? <p className='cs-remotePaneEmpty'>还没有主机</p> : null)}
+            <div className='cs-remoteDiscovered'>
+              <div className='cs-remoteDiscoveredHead'>
+                <h2 className='cs-remoteDiscoveredTitle'><span className='cs-srOnly'>从本机 SSH 配置发现</span><span aria-hidden='true'>SSH 主机</span></h2>
+                <Button size='sm' variant='quiet' icon='refresh' loading={sshBusy} aria-label='重新读取 SSH 配置' disabled={sshBusy || anyBusy} onClick={() => reloadSsh(true)} />
+              </div>
+              {sshError ? <InlineError>{sshError}</InlineError> : null}
+              {!sshConfig && !sshError ? <InlineLoading label='正在读取 SSH 配置…' /> : null}
+              {sshConfig && discovered.length === 0 ? <p className='cs-remotePaneEmpty'>未发现 SSH 主机</p> : null}
+              {discovered.length > 0 ? (
+                <div className='cs-remoteHostList'>
+                  {discovered.map((entry: { alias: string; hostName?: string; user?: string; port?: number }) => {
+                    const saved = savedHosts.some(item => item.host.mode === 'managed' && item.host.sshAlias === entry.alias);
+                    return (
+                      <div className='cs-remoteHostRow' key={entry.alias}>
+                        <div className='cs-remoteHostRowMain'>
+                          <span className='cs-remoteHostRowTop'>
+                            <span className='cs-remoteHostRowName'>{entry.alias}</span>
+                            {saved ? <Badge tone='success'>已保存</Badge> : null}
+                          </span>
+                          <span className='cs-remoteHostRowMeta'>{sshEntrySummary(entry)}</span>
+                        </div>
+                        {!saved ? <Button size='sm' variant='quiet' icon='plus' loading={savingAlias === entry.alias} aria-label={`添加此主机：${entry.alias}`} disabled={anyBusy || (!!savingAlias && savingAlias !== entry.alias)} onClick={() => addDiscovered(entry)} /> : null}
+                      </div>
+                    );
+                  })}
                 </div>
-                {defaultStatus.message ? (
-                  <Notice tone={defaultStatus.known ? 'warn' : 'info'} icon={defaultStatus.known ? 'alert' : 'info'}>
-                    {defaultStatus.message}{defaultStatus.known && modelDefault ? ' 新对话如果跟随默认模型可能无法使用；请选择可用模型设为默认，或在创作页为对话选择模型。' : ''}
-                  </Notice>
+              ) : null}
+            </div>
+          </aside>
+          <div className='cs-remoteMain'>
+            {!currentHost ? (
+              <Card as='section' className='cs-remoteMainCard' aria-label='当前主机'>
+                <h2 className='cs-srOnly'>当前主机</h2>
+                {hostsLoading ? <InlineLoading label='正在读取远端主机…' /> : (
+                  <EmptyState icon='server' title='还没有当前主机' description='添加一台 SSH 主机，或从左侧 SSH 主机添加。'>
+                    <Button variant='primary' icon='plus' disabled={anyBusy} onClick={openAdd}>手动添加主机</Button>
+                  </EmptyState>
+                )}
+              </Card>
+            ) : (
+              <Card as='section' className='cs-remoteMainCard' aria-label='当前主机'>
+                <h2 className='cs-srOnly'>当前主机</h2>
+                <div className='cs-remoteMainHead'>
+                  <div className='cs-remoteMainHeading'>
+                    <div className='cs-remoteMainTitleRow'>
+                      <span className='cs-remoteMainTitle'>{currentHost.name}</span>
+                      <Badge tone='neutral'>{currentHost.mode === 'managed' ? 'SSH 主机' : '已有受信服务'}</Badge>
+                      <Badge tone={phaseTone}>{phaseLabel}</Badge>
+                    </div>
+                  </div>
+                </div>
+                {view.message ? <Notice tone={ready ? 'info' : 'warn'}>{view.message}</Notice> : null}
+                {phase === 'needs-update' && !view.message ? <Notice>远端运行时版本与当前客户端不一致，请先更新并连接。</Notice> : null}
+                {phase === 'auth-required' && !view.message ? <Notice>远端鉴权失效，请重新连接；已有受信服务请确认访问令牌仍然有效。</Notice> : null}
+                {phase === 'incompatible' && !view.message ? <Notice>远端运行时版本不兼容，请检查并更新后重试。</Notice> : null}
+                {phase === 'error' && !view.message ? <Notice>连接失败，请检查本机 SSH 配置与远端服务后重试。</Notice> : null}
+                {ready || phase === 'needs-update' ? (
+                  <div className='cs-remoteConfigSummary'>
+                    <span>{ready ? '远端运行时已连接' : '远端运行时待更新'}</span>
+                    {view.capabilities ? <span>运行中任务：{activeWorkLabel}</span> : null}
+                  </div>
                 ) : null}
-                {canSetDefault ? (
-                  <Field label='设置默认模型' hint='只影响远端 DSH 的默认模型，不会改动现有会话、Bot 默认或已配置的模型服务。'>
-                    <Select
-                      aria-label='设置默认模型'
-                      value={currentDefaultOption?.usable ? currentDefaultValue : ''}
-                      disabled={anyBusy || modelSyncBusy || modelLoading}
-                      onChange={(event: any) => {
-                        const option = configuredModelOptions.find((item: any) => item.value === event.target.value);
-                        if (option) setConfirm({ type: 'defaultModel', provider: option.provider, model: option.model, modelLabel: option.label });
-                      }}
-                    >
-                      <option value=''>{currentDefaultOption ? '选择其他可用模型' : defaultStatus.available ? '当前默认（由远端提供）' : '选择可用模型作为默认'}</option>
-                      {modelProviderList.map((provider: any) => (provider.models?.length ? (
-                        <optgroup key={provider.id} label={provider.displayName || provider.id}>
-                          {provider.models.map((model: any) => {
-                            const option = configuredModelOptions.find((item: any) => item.value === modelOptionValue(provider.id, model.id));
+                {phase === 'connecting' ? <InlineLoading label='正在连接并预检…' /> : null}
+                <div className='cs-remoteConfigActions'>
+                  {phase === 'disconnected' || phase === 'unconfigured' ? <>
+                    <Button variant='primary' icon='play' loading={busy === 'connect'} disabled={anyBusy} onClick={connectHost}>连接并预检</Button>
+                    {isManaged ? <Button icon='play' disabled={anyBusy} onClick={() => setConfirm({ type: 'prepareConnect' })}>准备环境并连接</Button> : null}
+                  </> : null}
+                  {ready ? <>
+                    {onUseForCreation ? <Button variant='primary' icon='sparkle' disabled={anyBusy} onClick={() => onUseForCreation()}>用此主机创作</Button> : null}
+                    <Button icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgrade' })}>检查并更新</Button>
+                    <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
+                  </> : null}
+                  {phase === 'needs-update' ? <>
+                    <Button variant='primary' icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgradeConnect' })}>更新并连接</Button>
+                    <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
+                  </> : null}
+                  {phase === 'auth-required' ? <>
+                    <Button variant='primary' icon='play' loading={busy === 'connect'} disabled={anyBusy} onClick={connectHost}>重试连接</Button>
+                    {isManaged ? <Button disabled={anyBusy} onClick={() => setConfirm({ type: 'prepareConnect' })}>准备环境并连接</Button> : null}
+                    <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
+                  </> : null}
+                  {phase === 'incompatible' ? <>
+                    <Button variant='primary' icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgradeConnect' })}>更新并连接</Button>
+                    <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
+                  </> : null}
+                  {phase === 'error' ? <>
+                    <Button variant='primary' icon='play' loading={busy === 'connect'} disabled={anyBusy} onClick={connectHost}>重试连接</Button>
+                    {isManaged ? <Button disabled={anyBusy} onClick={() => setConfirm({ type: 'prepareConnect' })}>准备环境并连接</Button> : null}
+                    <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
+                  </> : null}
+                </div>
+                {prepare && prepare.status !== 'idle' ? (
+                  <section className='cs-remotePreparePanel' aria-label='环境准备进度' aria-live='polite'>
+                    <div className='cs-remotePrepareHead'>
+                      <div className='cs-remotePrepareHeading'>
+                        <div className='cs-remotePrepareTitle'>{prepare.status === 'running' ? '正在准备远端环境' : prepare.status === 'done' ? '环境准备完成' : '环境准备失败'}</div>
+                        <div className='cs-remotePrepareHost'>{currentHost.name}</div>
+                      </div>
+                      <Badge tone={prepare.status === 'done' ? 'success' : prepare.status === 'error' ? 'danger' : 'info'}>{prepare.status === 'done' ? '已完成' : prepare.status === 'error' ? '需要处理' : '进行中'}</Badge>
+                    </div>
+                    {prepareRunning ? <p className='cs-remoteConfigHint'>后台继续，可切换页面。</p> : null}
+                    <div className='cs-remotePrepareProgress'>
+                      <div className='cs-remotePrepareBar' role='progressbar' aria-label='环境准备进度' aria-valuemin={0} aria-valuemax={prepare.steps.length} aria-valuenow={prepareCompleted} aria-valuetext={`已完成 ${prepareCompleted} / ${prepare.steps.length} 项`}>
+                        <span style={{ width: `${Math.round((prepareCompleted / Math.max(1, prepare.steps.length)) * 100)}%` }} />
+                      </div>
+                      <span className='cs-remotePrepareCount'>{prepareCompleted} / {prepare.steps.length} 项</span>
+                    </div>
+                    <ol className='cs-remotePrepareSteps'>
+                      {prepare.steps.map((step: any, index: number) => (
+                        <li key={step.key} className={`cs-remotePrepareStep cs-remotePrepareStep--${step.status}`}>
+                          <span className='cs-remotePrepareStepIcon' aria-hidden='true'>
+                            {step.status === 'active' ? <Spinner size={14} /> : step.status === 'done' || step.status === 'skipped' ? <Icon name='check' size={14} /> : step.status === 'error' ? <Icon name='alert' size={14} /> : <span>{index + 1}</span>}
+                          </span>
+                          <div className='cs-remotePrepareStepBody'>
+                            <div className='cs-remotePrepareStepHead'>
+                              <span className='cs-remotePrepareStepLabel'>{step.label}</span>
+                              {step.status === 'active' ? <span className='cs-remotePrepareStepState'>进行中</span> : null}
+                              {step.status === 'done' ? <span className='cs-remotePrepareStepState'>已完成</span> : null}
+                              {step.status === 'skipped' ? <span className='cs-remotePrepareStepState'>已跳过</span> : null}
+                              {step.status === 'error' ? <span className='cs-remotePrepareStepState'>失败</span> : null}
+                            </div>
+                            {step.detail ? <div className='cs-remotePrepareStepDetail'>{step.detail}</div> : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    {prepare.status === 'error' ? <InlineError>{prepare.error}</InlineError> : null}
+                    {prepare.status === 'done' ? <Notice tone='info' icon='check'>远端环境已准备并连接。</Notice> : null}
+                    <div className='cs-remoteConfigActions'>
+                      {prepare.status === 'error' ? <Button size='sm' icon='refresh' disabled={prepareRunning} onClick={() => { void store.startPrepareConnect(); }}>重试准备并连接</Button> : null}
+                      {!prepareRunning ? <Button size='sm' variant='quiet' onClick={() => store.dismissPrepareConnect()}>关闭</Button> : null}
+                    </div>
+                  </section>
+                ) : null}
+                <details className='cs-remoteConfigDetails'>
+                  <summary>技术信息</summary>
+                  <dl>
+                    {view.capabilities ? <>
+                      <dt>运行时版本</dt><dd>{view.capabilities.version}</dd>
+                      <dt>协议</dt><dd>v{view.capabilities.protocol}</dd>
+                      <dt>Node</dt><dd>{view.capabilities.nodeVersion}</dd>
+                      <dt>DSH</dt><dd>{view.capabilities.dshVersion || '未知'}</dd>
+                      <dt>部署身份</dt><dd>{view.capabilities.deploymentId}</dd>
+                      <dt>主机摘要</dt><dd>{view.capabilities.hostHash}</dd>
+                      {view.capabilities.bootId ? <><dt>启动标识</dt><dd>{view.capabilities.bootId}</dd></> : null}
+                    </> : null}
+                    <dt>主机 ID</dt><dd>{currentHost.id}</dd>
+                    <dt>接入方式</dt><dd>{currentHost.mode === 'managed' ? 'SSH 托管' : '已有受信服务'}</dd>
+                    {currentHost.sshAlias ? <><dt>SSH 别名</dt><dd>{currentHost.sshAlias}</dd></> : null}
+                    {currentHost.sshHost ? <><dt>SSH 地址</dt><dd>{`${currentHost.sshUser ? `${currentHost.sshUser}@` : ''}${currentHost.sshHost}${currentHost.sshPort && currentHost.sshPort !== 22 ? `:${currentHost.sshPort}` : ''}`}</dd></> : null}
+                    {currentHost.sshIdentityFile ? <><dt>身份文件</dt><dd>{currentHost.sshIdentityFile}</dd></> : null}
+                    {currentHost.root ? <><dt>远端目录</dt><dd>{currentHost.root}</dd></> : null}
+                    {currentHost.deploymentId ? <><dt>绑定部署</dt><dd>{currentHost.deploymentId}</dd></> : null}
+                  </dl>
+                </details>
+                {ready ? (
+                  <>
+                    <h2 className='cs-srOnly'>远端 Bot 运行副本</h2>
+                    <div className='cs-remoteTabs' role='tablist' aria-label='远端工作区'>
+                      <button type='button' role='tab' id='cs-remote-tab-models' aria-selected={workspaceTab === 'models'} aria-controls='cs-remote-panel-models' className={`cs-remoteTab${workspaceTab === 'models' ? ' cs-remoteTab--active' : ''}`} onClick={() => setWorkspaceTab('models')}>模型</button>
+                      <button type='button' role='tab' id='cs-remote-tab-bots' aria-selected={workspaceTab === 'bots'} aria-controls='cs-remote-panel-bots' className={`cs-remoteTab${workspaceTab === 'bots' ? ' cs-remoteTab--active' : ''}`} onClick={() => setWorkspaceTab('bots')}>Bot 副本</button>
+                    </div>
+                    {workspaceTab === 'models' ? (
+                      <section className='cs-remoteTabPanel cs-remoteModelSection' role='tabpanel' id='cs-remote-panel-models' aria-label='远端模型'>
+                        {modelLoading && !modelConfig ? <InlineLoading label='正在读取远端模型…' /> : null}
+                        {modelError ? <>
+                          <InlineError>{modelError}</InlineError>
+                          <div className='cs-remoteConfigActions'><Button size='sm' icon='refresh' disabled={modelLoading} onClick={refreshModel}>重试读取模型</Button></div>
+                        </> : null}
+                        {modelNotice ? <Notice tone='info' icon='check'>{modelNotice}</Notice> : null}
+                        {modelConfig ? <>
+                          <div className='cs-remoteModelToolbar'>
+                            {modelConfig.available ? (
+                              <div className='cs-remoteModelSummary' aria-label='远端模型概览'>
+                                <span>模型服务 <strong>{modelProviderList.length}</strong></span>
+                                <span>模型 <strong>{remoteModelCount}</strong></span>
+                                <span>凭据就绪 <strong>{credentialReadyCount}/{modelProviderList.length}</strong></span>
+                              </div>
+                            ) : <span />}
+                            <div className='cs-remoteConfigActions'>
+                              <Button size='sm' variant='quiet' icon='refresh' loading={modelLoading} aria-label='刷新模型' disabled={!ready || modelLoading} onClick={refreshModel} />
+                              {modelConfig.available ? <Button size='sm' icon='upload' disabled={anyBusy || modelSyncBusy} onClick={openModelSources}>同步本机模型…</Button> : null}
+                            </div>
+                          </div>
+                          {modelConfig.message && (!modelConfig.available || modelProviderList.length > 0) ? <Notice tone='info' icon='info'>{modelConfig.message}</Notice> : null}
+                          {modelConfig.catalog?.failures?.length ? (
+                            <Notice tone='warn' icon='alert'>部分模型服务读取失败：{modelConfig.catalog.failures.map((failure: any) => failure.name || failure.id || '未知服务').join('、')}。</Notice>
+                          ) : null}
+                          {modelProviderList.length ? (
+                            <div className='cs-remoteConfigList cs-remoteModelProviders'>
+                              {modelProviderList.map((provider: any) => {
+                                const credential = credentialState(provider);
+                                const isDefaultProvider = modelDefault?.provider === provider.id;
+                                return (
+                                  <div className='cs-remoteModelProvider' key={provider.id}>
+                                    <div className='cs-remoteModelProviderHead'>
+                                      <div className='cs-remoteModelProviderTitle'>
+                                        <span className='cs-remoteModelProviderName'>{provider.displayName || provider.id}</span>
+                                        {provider.displayName && provider.displayName !== provider.id ? <span className='cs-remoteModelProviderId'>{provider.id}</span> : null}
+                                        {isDefaultProvider ? <Badge tone='brand'>默认</Badge> : null}
+                                      </div>
+                                      <Badge tone={credential.tone}>{credential.label}</Badge>
+                                    </div>
+                                    {provider.models?.length ? (
+                                      <div className='cs-remoteModelChips' aria-label={`${provider.displayName || provider.id} 的模型`}>
+                                        {provider.models.map((model: any) => {
+                                          const isDefault = modelDefault?.provider === provider.id && modelDefault?.model === model.id;
+                                          return (
+                                            <Chip key={model.id} small dot={isDefault} tone={isDefault ? 'var(--cs-brand)' : undefined} title={model.id}>
+                                              {model.name || model.id}{isDefault ? ' · 默认' : ''}
+                                            </Chip>
+                                          );
+                                        })}
+                                      </div>
+                                    ) : <span className='cs-remoteConfigHint'>未列出模型</span>}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+                          {modelConfig.available && !modelProviderList.length ? (
+                            <EmptyState inline icon='sparkle' title='远端还没有模型服务' description='从本机同步模型服务后即可在远端创作。' />
+                          ) : null}
+                          {defaultStatus ? (
+                            <div className='cs-remoteModelDefault'>
+                              <div className='cs-remoteModelDefaultHead'>
+                                <div className='cs-remoteModelDefaultCopy'>
+                                  <span className='cs-remoteModelDefaultLabel'>默认模型</span>
+                                  <span className='cs-remoteModelDefaultValue'>{modelDefault ? `${modelDefault.provider} / ${modelDefault.model}` : '未设置'}</span>
+                                </div>
+                                <Badge tone={defaultStatus.tone}>{defaultStatus.label}</Badge>
+                              </div>
+                              {defaultStatus.message ? (
+                                <Notice tone={defaultStatus.known ? 'warn' : 'info'} icon={defaultStatus.known ? 'alert' : 'info'}>
+                                  {defaultStatus.message}
+                                </Notice>
+                              ) : null}
+                              {canSetDefault ? (
+                                <Select
+                                  aria-label='设置默认模型'
+                                  value={currentDefaultOption?.usable ? currentDefaultValue : ''}
+                                  disabled={anyBusy || modelSyncBusy || modelLoading}
+                                  onChange={(event: any) => {
+                                    const option = configuredModelOptions.find((item: any) => item.value === event.target.value);
+                                    if (option) setConfirm({ type: 'defaultModel', provider: option.provider, model: option.model, modelLabel: option.label });
+                                  }}
+                                >
+                                  <option value=''>{currentDefaultOption ? '选择其他可用模型' : defaultStatus.available ? '当前默认（由远端提供）' : '选择可用模型作为默认'}</option>
+                                  {modelProviderList.map((provider: any) => (provider.models?.length ? (
+                                    <optgroup key={provider.id} label={provider.displayName || provider.id}>
+                                      {provider.models.map((model: any) => {
+                                        const option = configuredModelOptions.find((item: any) => item.value === modelOptionValue(provider.id, model.id));
+                                        return (
+                                          <option key={model.id} value={modelOptionValue(provider.id, model.id)} disabled={!option?.usable}>{model.name || model.id}{model.name && model.name !== model.id ? `（${model.id}）` : ''}{option && !option.usable ? '（凭据未配置）' : ''}</option>
+                                        );
+                                      })}
+                                    </optgroup>
+                                  ) : null))}
+                                </Select>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </> : null}
+                      </section>
+                    ) : (
+                      <section className='cs-remoteTabPanel' role='tabpanel' id='cs-remote-panel-bots' aria-label='远端 Bot 运行副本'>
+                        <div className='cs-remoteBotToolbar'>
+                          <span className='cs-remoteBotCount'>远端 Bot {roles.length} 个</span>
+                          <div className='cs-remoteConfigActions'>
+                            <Button size='sm' variant='quiet' icon='refresh' loading={snapshotBusy} aria-label='刷新远端 Bot' disabled={snapshotBusy || anyBusy} onClick={() => setSnapshotKey(key => key + 1)} />
+                            <Button size='sm' icon='upload' disabled={snapshotBusy || anyBusy || !!deploymentPending} onClick={openSource}>从本机模板部署</Button>
+                          </div>
+                        </div>
+                        {deployNotice ? <Notice tone={deploymentPending ? 'warn' : 'info'}>{deployNotice}</Notice> : null}
+                        {snapshotError ? <InlineError>{snapshotError}</InlineError> : null}
+                        {snapshotBusy && !snapshot ? <InlineLoading label='正在读取远端 Bot 列表…' /> : null}
+                        {snapshot && roles.length === 0 ? <EmptyState inline icon='role' title='远端还没有 Bot' description='从本机模板部署一个 Bot 到远端。' /> : null}
+                        <div className='cs-remoteConfigBots'>
+                          {roles.map((role: any) => {
+                            const deployment = snapshot?.deployments?.[role.id];
                             return (
-                              <option key={model.id} value={modelOptionValue(provider.id, model.id)} disabled={!option?.usable}>{model.name || model.id}{model.name && model.name !== model.id ? `（${model.id}）` : ''}{option && !option.usable ? '（凭据未配置）' : ''}</option>
+                              <div className='cs-remoteConfigBot' key={role.id}>
+                                <div className='cs-remoteConfigBotName'>{role.name}</div>
+                                {role.description ? <div className='cs-remoteConfigBotMeta'>{role.description}</div> : null}
+                                <div className='cs-remoteConfigBotMeta'>模型：{role.model?.label || '远端 DSH 默认'}</div>
+                                {deployment ? <div className='cs-remoteConfigBotMeta'>来源版本 v{deployment.roleRevision} · {deployment.hash.slice(0, 8)} · Skill：{deployment.skills.map((skill: any) => `${skill.name} v${skill.version}`).join(' · ') || '无'}</div> : null}
+                              </div>
                             );
                           })}
-                        </optgroup>
-                      ) : null))}
-                    </Select>
-                  </Field>
+                        </div>
+                      </section>
+                    )}
+                  </>
                 ) : null}
-              </div>
-            ) : null}
-            {modelConfig.available && modelProviderList.length ? (
-              <div className='cs-remoteModelSyncRow'>
-                <div className='cs-remoteModelSyncCopy'>
-                  <div className='cs-remoteModelSyncTitle'>从本机添加或更新模型服务</div>
-                  <p className='cs-remoteConfigHint'>选择本机 DSH 中已配置的服务，显式同步其模型配置与凭据；只同步所选服务。</p>
-                </div>
-                <Button icon='upload' disabled={modelSyncBusy || anyBusy} onClick={openModelSources}>同步本机模型…</Button>
-              </div>
-            ) : null}
-            <p className='cs-remoteConfigHint'>远端模型与凭据属于远端 DSH，不自动复制；只有你在这里显式同步时，才会发送所选模型服务的配置与本机凭据。</p>
-          </> : null}
-        </Card>
-        <Card as='section' className='cs-remoteConfigCard' aria-label='已保存主机'>
-          <SectionHeader title='已保存主机' actions={<Badge tone='neutral'>{savedHosts.length} 台</Badge>} />
-          <p className='cs-remoteConfigHint'>同一时间只使用一台远端主机；切换只断开旧主机的本地观察，不取消远端任务，也不迁移数据。</p>
-          {hostsLoading ? <InlineLoading label='正在读取已保存主机…' /> : null}
-          {!hostsLoading && !initError && savedHosts.length === 0 ? (
-            <EmptyState inline icon='server' title='还没有保存的主机' description='可以从本机标准 SSH 配置添加，或手动填写地址。'>
-              <Button icon='plus' disabled={anyBusy} onClick={openAdd}>手动添加主机</Button>
-            </EmptyState>
-          ) : null}
-          {savedHosts.length > 0 ? (
-            <div className='cs-remoteConfigList'>
-              {savedHosts.map((entry: { host: RemoteHostConfig; active: boolean }) => {
-                const host = entry.host;
-                const active = !!entry.active || host.id === activeHostId;
-                return (
-                  <div className='cs-remoteConfigHost' key={host.id}>
-                    <div className='cs-remoteConfigHostMain'>
-                      <div className='cs-remoteConfigHostName'>
-                        <span>{host.name}</span>
-                        {active ? <Badge tone='brand'>当前使用</Badge> : null}
-                        <Badge tone='neutral'>{host.mode === 'managed' ? 'SSH 主机' : '已有受信服务'}</Badge>
-                      </div>
-                      <div className='cs-remoteConfigHostMeta'>{hostSummary(host)}</div>
-                    </div>
-                    <div className='cs-remoteConfigActions'>
-                      {!active ? <Button size='sm' disabled={anyBusy} aria-label={`使用此主机：${host.name}`} onClick={() => setConfirm({ type: 'activate', id: host.id, name: host.name })}>使用此主机</Button> : null}
-                      <Button size='sm' variant='danger' disabled={anyBusy} aria-label={`移除主机：${host.name}`} onClick={() => setConfirm({ type: 'remove', id: host.id, name: host.name, active })}>移除</Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-        </Card>
-        <Card as='section' className='cs-remoteConfigCard' aria-label='从本机 SSH 配置发现'>
-          <SectionHeader title='从本机 SSH 配置发现' actions={<Button size='sm' icon='refresh' loading={sshBusy} disabled={sshBusy} onClick={() => reloadSsh(true)}>重新读取 SSH 配置</Button>} />
-          <p className='cs-remoteConfigHint'>只读取本机标准 SSH 配置中的主机别名，不读取私钥或密码，也不会修改 ~/.ssh/config；使用系统 SSH，严格校验主机密钥，不保存密码。</p>
-          {sshError ? <InlineError>{sshError}</InlineError> : null}
-          {!sshConfig && !sshError ? <InlineLoading label='正在读取本机 SSH 配置…' /> : null}
-          {sshConfig && discovered.length === 0 ? (
-            <EmptyState inline icon='server' title='没有发现可用的 SSH 主机' description='本机标准 SSH 配置里还没有主机别名；可以手动填写地址添加，或先在系统 SSH 配置中准备好主机。'>
-              <Button icon='plus' disabled={anyBusy} onClick={openAdd}>手动添加主机</Button>
-            </EmptyState>
-          ) : null}
-          {discovered.length > 0 ? (
-            <div className='cs-remoteConfigList'>
-              {discovered.map((entry: { alias: string; hostName?: string; user?: string; port?: number }) => {
-                const saved = savedHosts.some(item => item.host.mode === 'managed' && item.host.sshAlias === entry.alias);
-                return (
-                  <div className='cs-remoteConfigHost' key={entry.alias}>
-                    <div className='cs-remoteConfigHostMain'>
-                      <div className='cs-remoteConfigHostName'>
-                        <span>{entry.alias}</span>
-                        {saved ? <Badge tone='success'>已保存</Badge> : null}
-                      </div>
-                      <div className='cs-remoteConfigHostMeta'>{sshEntrySummary(entry)}</div>
-                    </div>
-                    <div className='cs-remoteConfigActions'>
-                      {!saved ? <Button size='sm' icon='plus' loading={savingAlias === entry.alias} disabled={anyBusy || (!!savingAlias && savingAlias !== entry.alias)} aria-label={`添加此主机：${entry.alias}`} onClick={() => addDiscovered(entry)}>添加此主机</Button> : null}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-        </Card>
-        {currentHost && ready ? (
-          <Card as='section' className='cs-remoteConfigCard' aria-label='远端 Bot 运行副本'>
-            <SectionHeader title='远端 Bot 运行副本' actions={<div className='cs-remoteConfigActions'>
-              <Button size='sm' icon='refresh' loading={snapshotBusy} disabled={snapshotBusy || anyBusy} onClick={() => setSnapshotKey(key => key + 1)}>刷新远端 Bot</Button>
-              <Button size='sm' icon='upload' disabled={snapshotBusy || anyBusy || !!deploymentPending} onClick={openSource}>从本机模板部署</Button>
-            </div>} />
-            <p className='cs-remoteConfigHint'>仅提供运行副本与版本查看；本机模板不会自动同步，已有会话组成保持固定。</p>
-            {deployNotice ? <Notice tone={deploymentPending ? 'warn' : 'info'}>{deployNotice}</Notice> : null}
-            {snapshotError ? <InlineError>{snapshotError}</InlineError> : null}
-            {snapshotBusy && !snapshot ? <InlineLoading label='正在读取远端 Bot 列表…' /> : null}
-            {snapshot && roles.length === 0 ? <EmptyState inline icon='role' title='远端还没有 Bot' description='从本机模板显式部署一个 Bot 到远端后，会显示在这里。' /> : null}
-            <div className='cs-remoteConfigBots'>
-              {roles.map((role: any) => {
-                const deployment = snapshot?.deployments?.[role.id];
-                return (
-                  <div className='cs-remoteConfigBot' key={role.id}>
-                    <div className='cs-remoteConfigBotName'>{role.name}</div>
-                    {role.description ? <div className='cs-remoteConfigBotMeta'>{role.description}</div> : null}
-                    <div className='cs-remoteConfigBotMeta'>模型：{role.model?.label || '远端 DSH 默认'} · Agent：{role.execution?.agentId || '远端默认'}</div>
-                    {deployment ? <div className='cs-remoteConfigBotMeta'>来源版本 v{deployment.roleRevision} · 内容 {deployment.hash.slice(0, 12)} · Skill：{deployment.skills.map((skill: any) => `${skill.name} v${skill.version}`).join(' · ') || '无'}</div> : null}
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        ) : null}
+              </Card>
+            )}
+          </div>
+        </div>
         {isActive && addOpen ? (
           <Modal
             title='添加远端主机'
-            subtitle='只保存到雕龙阁自己的配置；使用系统 SSH，严格校验主机密钥，不保存密码。'
+            subtitle='保存到本机配置，不保存密码。'
             busy={addBusy}
             onClose={closeAdd}
             footer={<>
@@ -985,18 +988,18 @@ export function createRemoteConfigPage(React: any, core: any) {
                 <Field label='主机地址'><TextInput aria-label='主机地址' value={addForm.host} disabled={addBusy} placeholder='例如 192.168.1.10 或 host.example.com' onChange={(event: any) => setAddForm({ ...addForm, host: event.target.value })} /></Field>
               </FormGrid>
               <FormGrid>
-                <Field label='用户名' hint='留空使用系统 SSH 默认用户。'><TextInput aria-label='用户名' value={addForm.user} disabled={addBusy} onChange={(event: any) => setAddForm({ ...addForm, user: event.target.value })} /></Field>
-                <Field label='端口' hint='1–65535，默认 22。'><TextInput aria-label='端口' inputMode='numeric' value={addForm.port} disabled={addBusy} onChange={(event: any) => setAddForm({ ...addForm, port: event.target.value })} /></Field>
+                <Field label='用户名' hint='留空使用 SSH 默认用户。'><TextInput aria-label='用户名' value={addForm.user} disabled={addBusy} onChange={(event: any) => setAddForm({ ...addForm, user: event.target.value })} /></Field>
+                <Field label='端口' hint='默认 22。'><TextInput aria-label='端口' inputMode='numeric' value={addForm.port} disabled={addBusy} onChange={(event: any) => setAddForm({ ...addForm, port: event.target.value })} /></Field>
               </FormGrid>
-              <Field label='身份文件（可选）' hint='只保存路径引用，不读取私钥内容；留空使用系统 SSH 默认身份。'>
+              <Field label='身份文件（可选）' hint='只保存路径；留空使用 SSH 默认身份。'>
                 <TextInput aria-label='身份文件' value={addForm.identityFile} disabled={addBusy} placeholder='例如 ~/.ssh/id_ed25519' onChange={(event: any) => setAddForm({ ...addForm, identityFile: event.target.value })} />
               </Field>
             </> : <>
               <Field label='显示名称'><TextInput aria-label='显示名称' value={addForm.name} maxLength={80} disabled={addBusy} onChange={(event: any) => setAddForm({ ...addForm, name: event.target.value })} /></Field>
-              <Field label='受信服务地址' hint='已授权的远端 DSH Web 地址（http:// 或 https://）。'>
+              <Field label='受信服务地址' hint='http:// 或 https://'>
                 <TextInput aria-label='受信服务地址' value={addForm.url} disabled={addBusy} placeholder='https://remote.example.com' onChange={(event: any) => setAddForm({ ...addForm, url: event.target.value })} />
               </Field>
-              <Field label='访问令牌' hint='仅送至本地 Host 安全保存，已保存令牌不回显。'>
+              <Field label='访问令牌' hint='仅保存到本机，已保存令牌不回显。'>
                 <TextInput aria-label='访问令牌' type='password' autoComplete='new-password' value={addForm.token} disabled={addBusy} onChange={(event: any) => setAddForm({ ...addForm, token: event.target.value })} />
               </Field>
             </>}
@@ -1006,7 +1009,7 @@ export function createRemoteConfigPage(React: any, core: any) {
         {isActive && sourceOpen ? (
           <Modal
             title='从本机模板部署 Bot'
-            subtitle='仅读取所选本机 Bot 及其绑定的 stable Skill；本机库读取失败只影响这个区域。'
+            subtitle='部署为远端独立副本；不会同步已有会话。'
             busy={confirmBusy}
             onClose={closeSource}
             footer={<>
@@ -1020,7 +1023,7 @@ export function createRemoteConfigPage(React: any, core: any) {
               <div className='cs-remoteConfigActions'><Button size='sm' icon='refresh' disabled={sourceLoading} onClick={() => loadSources()}>重试读取本机模板</Button></div>
             </> : null}
             {!sourceLoading && !sourceError ? (
-              <Field label='本机 Bot 模板' hint='只列出本机已保存的 Bot；部署不会自动同步或覆盖已有远端会话。'>
+              <Field label='本机 Bot 模板' hint='只列出本机已保存的 Bot。'>
                 <Select aria-label='本机 Bot 模板' value={sourceChoice} disabled={confirmBusy} onChange={(event: any) => setSourceChoice(event.target.value)}>
                   <option value=''>选择本机 Bot</option>
                   {(sources || []).map(source => <option key={source.id} value={source.id}>{source.name} · v{source.revision}</option>)}
@@ -1032,7 +1035,7 @@ export function createRemoteConfigPage(React: any, core: any) {
         {isActive && modelSourceOpen ? (
           <Modal
             title='同步本机模型到远端'
-            subtitle='选择一个本机 DSH 模型服务，确认后显式同步；只发送所选服务，不会复制其他模型服务或远端会话，也不会显示 API Key。'
+            subtitle='显式同步所选本机模型服务；不显示 API Key。'
             busy={modelSyncBusy}
             wide
             onClose={closeModelSources}
@@ -1106,7 +1109,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                       {canSyncCredential ? (
                         <div className='cs-remoteModelCredential'>
                           <Switch checked={modelCredentialSync} onChange={setModelCredentialSync} label='同时同步本机凭据' disabled={modelSyncBusy} />
-                          <p className='cs-remoteConfigHint'>凭据只发送到远端 DSH，不显示、不回显；关闭后只同步模型配置。{remoteSelectedProvider?.apiKeyEnv && modelCredentialSync ? '远端已有的同名凭据会被本次同步的本机凭据更新。' : ''}</p>
+                          <p className='cs-remoteConfigHint'>凭据不显示、不回显；关闭后只同步模型配置。{remoteSelectedProvider?.apiKeyEnv && modelCredentialSync ? '远端同名凭据会被更新。' : ''}</p>
                         </div>
                       ) : (
                         <Notice tone='warn' icon='alert'>本机模型服务「{selectedModelSource.displayName}」没有可用凭据；只会同步模型配置，远端仍需配置凭据后才能使用。</Notice>
@@ -1117,7 +1120,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                   ) : null}
                 </>
               ) : (
-                <EmptyState inline icon='sparkle' title='本机没有可同步的模型服务' description='请先在本机 DSH 的模型设置中配置模型服务，再回来同步。' />
+                <EmptyState inline icon='sparkle' title='本机没有可同步的模型服务' description='先在本机 DSH 配置模型服务。' />
               )
             ) : null}
           </Modal>
@@ -1132,7 +1135,7 @@ export function createRemoteConfigPage(React: any, core: any) {
               <Button variant='primary' loading={confirmBusy} loadingLabel='正在保存…' onClick={handleConfirm}>设为默认</Button>
             </>}
           >
-            <p className='cs-remoteConfigHint'>新对话未指定模型时将使用「{confirm.modelLabel}」；不会修改现有会话、Bot 默认或已配置的模型服务。</p>
+            <p className='cs-remoteConfigHint'>新对话未指定模型时使用「{confirm.modelLabel}」；不影响现有会话。</p>
             {confirmError ? <InlineError>{confirmError}</InlineError> : null}
           </Modal>
         ) : isActive && confirm ? (

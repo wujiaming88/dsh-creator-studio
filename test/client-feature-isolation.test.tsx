@@ -221,7 +221,7 @@ describe('unified shell and work location', () => {
     expect(await screen.findByText('开发机')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '已保存主机' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: '从本机 SSH 配置发现' })).toBeTruthy();
-    expect(await screen.findByText('devbox')).toBeTruthy();
+    expect((await screen.findAllByText('devbox')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: '添加主机' }));
     expect(await screen.findByRole('dialog', { name: '添加远端主机' })).toBeTruthy();
     expect(screen.getByLabelText('显示名称')).toBeTruthy();

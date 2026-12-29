@@ -114,6 +114,7 @@ export function createWorkLocationPicker(React: any, core: any) {
             });
           }}
         >
+          <span className="cs-workLocationTriggerLabel">工作位置</span>
           <span className="cs-workLocationTriggerText">
             {isRemote ? 'SSH' : '此计算机'}
             {isRemote && activeHost ? <span className="cs-workLocationTriggerHost"> · {activeHost.name}</span> : null}

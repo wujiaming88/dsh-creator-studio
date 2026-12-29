@@ -442,7 +442,7 @@ describe('direct chat page — retained DSH conversation', () => {
     expect(await screen.findByText('上一轮 Agent 出错')).toBeTruthy();
   });
 
-  it('shows the assistant identity once for consecutive replies and no visual user author', async () => {
+  it('shows an independent identity and spacing for every consecutive assistant reply and no visual user author', async () => {
     const snapshot = activeSnapshot({ sessionId: 'bot-session-1' });
     const chat = chatBinding({
       entries: [
@@ -455,10 +455,13 @@ describe('direct chat page — retained DSH conversation', () => {
     renderPage(snapshot, { chatAccess: chatAccess(chat) });
     await screen.findByText('第二段回复');
     const log = screen.getByRole('log');
-    expect(within(log).getAllByText('大模型研究')).toHaveLength(1);
+    expect(within(log).getAllByText('大模型研究')).toHaveLength(2);
     expect(within(log).queryByText('你')).toBeNull();
     const replies = within(log).getAllByRole('article', { name: '大模型研究 的回复' });
-    expect(replies.map(reply => reply.classList.contains('cs-chatMsg--continued'))).toEqual([false, true]);
+    expect(replies).toHaveLength(2);
+    expect(replies.every(reply => !reply.classList.contains('cs-chatMsg--continued'))).toBe(true);
+    expect(replies.every(reply => reply.querySelector('.cs-chatMeta')?.textContent?.includes('大模型研究'))).toBe(true);
+    expect(replies.map(reply => reply.querySelectorAll('.cs-chatAvatar')).map(nodes => nodes.length)).toEqual([1, 1]);
   });
 
   it('shows loading, unavailable, error and retry states for the retained conversation', async () => {

@@ -2,6 +2,13 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.18：助手输出消息独立展示，不再合并连续回复
+
+- **问题**：连续助手回复被加上 `.cs-chatMsg--continued` 并隐藏 `.cs-chatMeta`，同时使用负 margin 缩小间距，多段 Agent 输出看起来挤压成一整块。
+- **独立展示**：移除 `continued` 合并逻辑与负 margin；每条 `assistant/message` 独立渲染为 `article.cs-chatMsg--assistant`，各自显示 sparkle 头像与 Bot 名，并保持 `.cs-chatStream` 的正常 24px 消息间距。用户消息仍靠右浅品牌气泡，不显示角色名。
+- **版本**：插件版本提升到 `0.27.18`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：未在真实 DSH 窗口重载 / 截图，新消息间距与逐条身份的真实窗口视觉验收待补；连续助手消息独立身份与无 `continued` 类由 jsdom / 设计契约测试覆盖。
+
 ## v0.27.17：优化「任务与交付」抽屉布局
 
 - **问题**：任务与交付抽屉把任务卡作为带边框 / 阴影的独立卡片放在 460px 抽屉里，标题与状态 / 操作挤在同一行并换行；「放弃本次创作」单独浮在卡片下方，大片空白与分离的危险操作让抽屉层级失衡。

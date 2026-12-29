@@ -1,3 +1,17 @@
+# 测试与验证（v0.27.18 · 助手输出消息独立展示）
+
+## v0.27.18 助手输出消息独立展示（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1187 tests** 全部通过；statements **96.03%** / branches **90.15%** / functions **97.56%** / lines **98.54%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-create-chat.test.tsx`：两条连续助手回复各自渲染 `.cs-chatMeta`（sparkle 头像 + Bot 名），不再有 `.cs-chatMsg--continued`；用户消息不显示「你」。
+  - `design-contract.test.ts`：源码与样式均不再包含 `cs-chatMsg--continued`；继续锁定助手正文去边框与正常消息间距。
+  - 既有任务抽屉、远端创作、交付文件与消息加载测试继续通过。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，逐条助手消息的真实窗口视觉验收待补；DOM 结构由 jsdom 与设计契约测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.18`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.17 及更早记录保留当时事实与哈希，不作为 v0.27.18 的自动化结果。
+
 # 测试与验证（v0.27.17 · 任务与交付抽屉布局优化）
 
 ## v0.27.17 任务与交付抽屉布局优化（2026-12-29）

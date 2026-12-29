@@ -6753,24 +6753,23 @@
                       }
                     ) : null,
                     chat.phase === "ready" && chat.hasMore ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-mainChatOlder", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { variant: "quiet", size: "sm", loading: chat.loadingOlder, loadingLabel: "\u52A0\u8F7D\u4E2D\u2026", onClick: chat.loadOlder, children: "\u52A0\u8F7D\u66F4\u65E9\u6D88\u606F" }) }) : null,
-                    chat.messages.map((message, index) => {
-                      const continued = message.role === "assistant" && index > 0 && chat.messages[index - 1]?.role === "assistant";
+                    chat.messages.map((message) => {
                       return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
                         "article",
                         {
-                          className: `cs-chatMsg cs-chatMsg--${message.role}${continued ? " cs-chatMsg--continued" : ""}`,
+                          className: `cs-chatMsg cs-chatMsg--${message.role}`,
                           "aria-label": message.role === "user" ? "\u4F60\u7684\u6D88\u606F" : `${activeName} \u7684\u56DE\u590D`,
                           children: [
-                            message.role === "assistant" && !continued ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-chatMeta", children: [
+                            message.role === "assistant" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-chatMeta", children: [
                               /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-chatAvatar", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "sparkle", size: 13 }) }),
                               /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-chatAuthor", children: activeName })
                             ] }) : null,
                             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-chatBubble", children: [
                               /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Markdown, { text: message.text, className: "cs-chatText" }),
-                              message.attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-chatFiles", "aria-label": "\u6D88\u606F\u4E2D\u7684\u9644\u4EF6", children: message.attachments.map((attachment, index2) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-briefFile", children: [
+                              message.attachments.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-chatFiles", "aria-label": "\u6D88\u606F\u4E2D\u7684\u9644\u4EF6", children: message.attachments.map((attachment, index) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "cs-briefFile", children: [
                                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: attachment.kind === "image" ? "image" : "file", size: 13 }),
                                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: attachment.name })
-                              ] }, `${message.key}-${index2}`)) }) : null
+                              ] }, `${message.key}-${index}`)) }) : null
                             ] })
                           ]
                         },
@@ -11359,7 +11358,6 @@
       .cs-shell .cs-chatAuthor { color: var(--cs-muted); font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em; }
       .cs-shell .cs-chatBubble { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.78; }
       .cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 0 4px 0 34px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-      .cs-shell .cs-chatMsg--assistant.cs-chatMsg--continued { margin-top: -12px; }
       .cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
       .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
       .cs-shell .cs-taskPanel { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }

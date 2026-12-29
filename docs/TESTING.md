@@ -1,3 +1,17 @@
+# 测试与验证（v0.27.21 · 任务抽屉交付区填充）
+
+## v0.27.21 任务抽屉交付区填充（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1187 tests** 全部通过；statements **96.02%** / branches **90.05%** / functions **97.58%** / lines **98.53%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-create-chat.test.tsx`：展开交付文件后任务卡添加 `cs-taskCard--deliverablesOpen`，交付图片 / 文档预览、下载与既有交互继续通过。
+  - `design-contract.test.ts`：保留 `.cs-deliverablesBody` 基础限高规则，并锁定 `.cs-drawerBody .cs-taskCard--deliverablesOpen .cs-deliverablesBody` 取消 `max-height`；既有任务抽屉与交付文件契约继续通过。
+  - 既有远端创作、共享创作与外壳测试继续通过。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，新交付区填充的真实窗口视觉验收待补；展开态状态类、CSS 填充规则与既有交付文件交互由 jsdom / 设计契约测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.21`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.20 及更早记录保留当时事实与哈希，不作为 v0.27.21 的自动化结果。
+
 # 测试与验证（v0.27.20 · 远端技术信息悬浮卡片）
 
 ## v0.27.20 远端技术信息悬浮卡片（2026-12-29）

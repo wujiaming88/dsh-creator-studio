@@ -1,5 +1,7 @@
-# 实现说明 · v0.27.20 远端技术信息悬浮卡片 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.27.21 任务抽屉交付区填充 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.27.21 任务抽屉交付区填充**：`client/pages-create.tsx` 的 `ConversationTaskCard` 在 `deliverablesOpen` 时添加 `cs-taskCard--deliverablesOpen`；`client/styles.ts` 新增 `.cs-drawerBody .cs-taskPanel` / `.cs-taskList` 的 `flex:1 1 auto; min-height:0`，以及 `.cs-taskCard--deliverablesOpen` 下卡片、`.cs-deliverables` 与 `.cs-deliverablesBody` 的填充规则（交付内容 `max-height:none`，继续 `overflow-y:auto`）。`test/client-create-chat.test.tsx` 断言展开状态类，`test/design-contract.test.ts` 锁定填充规则。
+>
 > **v0.27.20 远端技术信息悬浮卡片**：`client/remote/config-page.tsx` 移除 `<details className='cs-remoteConfigDetails'>`，在 `.cs-remoteMainTitleRow` 的主机名后新增 `.cs-remoteTechInfo` 容器、`IconButton` info 图标（`aria-label='查看技术信息'`、`aria-haspopup='dialog'`、`aria-expanded`、`aria-controls`）与 `.cs-remoteTechInfoCard`（`role='dialog' aria-label='技术信息'`）；`onMouseOver` / `onFocus` / `onClick` 打开，`onMouseOut` / `onBlur` / `Escape` / 外部 `pointerdown` / 关闭按钮关闭。`client/remote/styles.ts` 删除 `.cs-remoteConfigDetails` 样式，新增 `.cs-remoteTechInfo*` 浮层（`--cs-overlay`、`--cs-border`、`--cs-shadow-soft`、箭头与移动端单列）。`test/client-remote-config.test.tsx` 与 `test/design-contract.test.ts` 锁定图标位置、悬浮卡片交互与无 `cs-remoteConfigDetails`。
 >
 > **v0.27.19 会话顶部层级优化**：`client/pages-create.tsx` 为任务入口阶段添加 `cs-taskEntryMeta--{tone}` 类；`client/styles.ts` 调整 `.cs-createTop`（底部分隔线）、`.cs-createTitle`（24px，移动端 20px）、`.cs-createEyebrow`（品牌浅底胶囊）、`.cs-createContext`（浅底边框容器 + 直接子项竖线分隔）、`.cs-contextLabel` / `.cs-botPickerLabel`（11px）、Bot / 模型 / Preset 值（13.5px / 600）、`.cs-composerModelTriggerEffort`（品牌浅底胶囊）、`.cs-contextSkillSummary`（去外框）、`.cs-workLocationTrigger`（26px）与 `.cs-taskEntryMeta`（按 tone 着色的胶囊）。

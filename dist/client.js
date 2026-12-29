@@ -6145,7 +6145,7 @@
             if (!link.available || !link.canDownload) return true;
             return artifact.kind !== "other" && !link.canPreview;
           });
-          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Card, { as: "article", className: "cs-taskCard", "aria-label": `\u4EFB\u52A1\uFF1A${title}`, children: [
+          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Card, { as: "article", className: `cs-taskCard${deliverablesOpen ? " cs-taskCard--deliverablesOpen" : ""}`, "aria-label": `\u4EFB\u52A1\uFF1A${title}`, children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskTop", children: [
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskHeading", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskPanelTitle", children: "\u5F53\u524D\u4EFB\u52A1" }),
@@ -11383,6 +11383,11 @@
       .cs-shell .cs-drawerBody .cs-taskPanelTitle { font-size: 12px; letter-spacing: .05em; }
       .cs-shell .cs-drawerBody .cs-taskTitle { overflow: visible; font-family: var(--cs-font-display); font-size: 20px; font-weight: 400; line-height: 1.4; letter-spacing: -.01em; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
       .cs-shell .cs-drawerBody .cs-deliverables { padding-top: 14px; }
+      .cs-shell .cs-drawerBody .cs-taskPanel { flex: 1 1 auto; min-height: 0; }
+      .cs-shell .cs-drawerBody .cs-taskList { flex: 1 1 auto; min-height: 0; }
+      .cs-shell .cs-drawerBody .cs-taskCard--deliverablesOpen { flex: 1 1 auto; min-height: 0; }
+      .cs-shell .cs-drawerBody .cs-taskCard--deliverablesOpen .cs-deliverables { flex: 1 1 auto; min-height: 0; }
+      .cs-shell .cs-drawerBody .cs-taskCard--deliverablesOpen .cs-deliverablesBody { flex: 1 1 auto; min-height: 0; max-height: none; }
       .cs-shell .cs-taskControls { display: flex; flex: 0 0 auto; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
       .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
       .cs-shell .cs-taskActions .cs-btn { min-height: 32px; padding: 0 9px; font-size: 12px; }

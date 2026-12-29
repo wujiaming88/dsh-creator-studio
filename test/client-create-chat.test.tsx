@@ -677,6 +677,7 @@ describe('direct chat page — task books and deliverables', () => {
     expect(within(card).getByText('交付文件')).toBeTruthy();
     expect(within(card).getByText('4', { selector: '.cs-deliverablesCount' })).toBeTruthy();
     openDeliverables(card);
+    expect(card.classList.contains('cs-taskCard--deliverablesOpen')).toBe(true);
     expect(within(card).getByRole('button', { name: '预览图片 封面 01.png' })).toBeTruthy();
     expect(within(card).getByRole('link', { name: '下载图片 封面 01.png' }).getAttribute('download')).toBe('封面 01.png');
     expect(within(card).getByRole('link', { name: '下载 笔记定稿.md' })).toBeTruthy();

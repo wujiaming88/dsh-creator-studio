@@ -1,6 +1,6 @@
 # v0.27.19 远端验收映射与实机证据
 
-> **v0.27.19 会话顶部区域层级优化**：远端创作复用共享 `CreateWorkspace` 顶部：24px 展示标题 + 品牌浅底「创作」眉题胶囊；上下文条浅底边框容器与竖线分组（工作位置 / Bot / 模型 / Skill / 远端 Preset），标签 11px、值 13.5px 半粗，推理等级为品牌胶囊；任务状态按阶段 tone 显示为状态胶囊。未在真实 DSH 窗口重载 / 截图；顶部结构与样式契约由设计契约与共享创作测试覆盖。详见 [TESTING.md](TESTING.md) 的 v0.27.19 段。
+> **v0.27.19 会话顶部区域层级优化**：远端创作复用共享 `CreateWorkspace` 顶部：24px 展示标题 + 品牌浅底「创作」眉题胶囊；上下文条浅底边框容器与竖线分组（工作位置 / Bot / 模型 / Skill / 远端 Preset），标签 11px、值 13.5px 半粗，推理等级为品牌胶囊；任务状态按阶段 tone 显示为状态胶囊。未在真实 DSH 窗口重载 / 截图；顶部结构与样式契约由设计契约与共享创作测试覆盖。发布：PR [#119](https://github.com/wujiaming88/dsh-creator-studio/pull/119)，merge `9caf5dbb56571d82244820e41412667af47545ab`，tag `v0.27.19`，官方 tarball SHA-256 `8bf906f19232b938ba9924e09eae37b102ccc03d3e2a629b0be1bb600b951df8`，desktop profile 已正式安装（plugin `0.27.19`，dist 哈希 `4518b918…` / `aa26d6f6…` / `88b7c729…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.19 段。
 >
 > **v0.27.18 助手输出消息独立展示**：远端创作复用共享 `CreateWorkspace` 消息流，每条助手输出消息独立渲染并各自显示头像 + Bot 名，不再通过 `continued` 类 / 负 margin 合并；用户消息仍靠右浅品牌气泡。未在真实 DSH 窗口重载 / 截图；连续助手消息独立身份与无合并类由 jsdom / 设计契约测试覆盖。发布：PR [#117](https://github.com/wujiaming88/dsh-creator-studio/pull/117)，merge `4b97e4f81fee5fa2429d2ed7c8e41bbe27896cef`，tag `v0.27.18`，官方 tarball SHA-256 `c5586cbda70f6307a7ab9c3f5873c8afa895668aca780d23d4ad96979e1327e0`，desktop profile 已正式安装（plugin `0.27.18`，dist 哈希 `4518b918…` / `2679d8a4…` / `8de2dfa4…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.18 段。
 >

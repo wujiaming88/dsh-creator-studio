@@ -8,6 +8,7 @@
   - `client-create-chat.test.tsx` / `client-create-shared.test.tsx` / `client-remote-create.test.tsx` / `client-composer-model.test.tsx` / `client-work-location.test.tsx`：标题、上下文条、工作位置、Bot 选择、模型 / 推理等级、Skill 摘要、任务入口与 Preset 交互继续通过。
 - **行为边界**：未在真实 DSH 窗口重载 / 截图，新顶部层级与字体的真实窗口视觉验收待补；DOM 与样式契约由 jsdom / 设计契约测试覆盖。远端运行时保持 `0.27.4`。
 - **版本**：插件 `0.27.19`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **官方包与安装（2026-12-29）**：PR [#119](https://github.com/wujiaming88/dsh-creator-studio/pull/119) 合入 main 的合并提交 `9caf5dbb56571d82244820e41412667af47545ab`（CI `verify` 通过；本地 `pnpm verify` exit 0），annotated tag `v0.27.19`；`pnpm release:pack v0.27.19` 生成官方 tarball（SHA-256 `8bf906f19232b938ba9924e09eae37b102ccc03d3e2a629b0be1bb600b951df8`），解包 plugin version `0.27.19`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.27.19` 无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `aa26d6f6…` / `88b7c729…` 与 tag 一致。只读检查用户真实 `remote-primary` 仍为运行时 `0.27.4`、PID 117841 未变、archiveHash `7a162a90…`（未升级 / 未重启）。
 
 以下 v0.27.18 及更早记录保留当时事实与哈希，不作为 v0.27.19 的自动化结果。
 

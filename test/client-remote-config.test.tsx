@@ -1117,8 +1117,61 @@ describe('RemoteControlStore', () => {
     expect(isRetryableConnectError('未知')).toBe(true);
     expect(isRetryableConnectError({ code: 'AUTH_REQUIRED' })).toBe(false);
   });
+  it('dedupes background runtime preparation and records failure or unsupported API safely', async () => {
+    const f = fixture(); const store = new RemoteControlStore(f.api);
+    const original = (f.api.prepareRuntime as any).getMockImplementation();
+    let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+    (f.api.prepareRuntime as any).mockImplementationOnce(async (runtime: string) => { await gate; return original(runtime); });
+    const first = store.startPrepareRuntime('codex', 'Codex');
+    const second = store.startPrepareRuntime('codex', 'Codex');
+    expect(second).toBe(first);
+    expect(store.runtimePrepare).toMatchObject({ status: 'running', runtime: 'codex', name: 'Codex' });
+    release();
+    await expect(first).resolves.toMatchObject({ id: 'codex', available: true });
+    expect(store.runtimePrepare).toMatchObject({ status: 'done', message: 'Codex 运行时已准备，可以在新对话中使用。' });
+    expect(f.api.prepareRuntime).toHaveBeenCalledTimes(1);
+    (f.api.prepareRuntime as any).mockRejectedValueOnce(new Error('准备失败原因'));
+    await expect(store.startPrepareRuntime('claude-code')).resolves.toBeNull();
+    expect(store.runtimePrepare).toMatchObject({ status: 'error', runtime: 'claude-code', name: 'Claude Code', message: '准备运行时失败：准备失败原因' });
+    const unsupported = new RemoteControlStore({ ...f.api, prepareRuntime: undefined } as unknown as RemoteApi);
+    await expect(unsupported.startPrepareRuntime('codex')).resolves.toBeNull();
+    expect(unsupported.runtimePrepare).toMatchObject({ status: 'error', message: '当前远端连接不支持准备执行运行时。' });
+    (f.api.prepareRuntime as any).mockResolvedValueOnce({ id: 'codex', name: 'Codex', available: true, prepared: true });
+    await store.startPrepareRuntime('codex');
+    expect(store.runtimePrepare.name).toBe('Codex');
+    (f.api.prepareRuntime as any).mockResolvedValueOnce({ id: 'other', name: 'Other', available: true, prepared: true });
+    await store.startPrepareRuntime('other');
+    expect(store.runtimePrepare.name).toBe('other');
+    (f.api.prepareRuntime as any).mockResolvedValueOnce({ id: 'codex', name: 'Codex', available: false, prepared: true, message: 'CLI 未登录' });
+    await store.startPrepareRuntime('codex');
+    expect(store.runtimePrepare.message).toBe('Codex 运行时已准备，但当前仍不可用：CLI 未登录');
+    (f.api.prepareRuntime as any).mockResolvedValueOnce({ id: 'claude-code', name: 'Claude Code', available: false, prepared: true });
+    await store.startPrepareRuntime('claude-code');
+    expect(store.runtimePrepare.message).toBe('Claude Code 运行时已准备，但当前仍不可用：请检查远端 CLI 配置。');
+    let releaseLate!: () => void; const late = new Promise<void>(resolve => { releaseLate = resolve; });
+    (f.api.prepareRuntime as any).mockImplementationOnce(async () => { await late; return { id: 'codex', name: 'Codex', available: true, prepared: true }; });
+    const pending = store.startPrepareRuntime('codex', 'Codex');
+    store.dispose();
+    releaseLate();
+    await expect(pending).resolves.toBeNull();
+    expect(store.runtimePrepare.status).toBe('idle');
+    await expect(store.startPrepareRuntime('codex')).resolves.toBeNull();
+  });
+  it('ignores stale runtime preparation results after the active host changes', async () => {
+    const f = fixture(); const store = new RemoteControlStore(f.api);
+    await store.saveHost(hostA); await store.connect();
+    let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+    (f.api.prepareRuntime as any).mockImplementationOnce(async () => { await gate; return { id: 'codex', name: 'Codex', available: true, prepared: true }; });
+    const pending = store.startPrepareRuntime('codex', 'Codex');
+    expect(store.runtimePrepare).toMatchObject({ status: 'running', hostId: hostA.id });
+    f.setView({ host: hostB, phase: 'ready', capabilities });
+    await store.connect();
+    expect(store.runtimePrepare.status).toBe('idle');
+    release();
+    await expect(pending).resolves.toBeNull();
+    expect(store.runtimePrepare.status).toBe('idle');
+  });
 });
-
 describe('remote config page · host configuration', () => {
   it('discovers standard SSH hosts and saves the chosen alias once', async () => {
     const f = fixture({
@@ -1668,6 +1721,60 @@ describe('remote config page · host lifecycle', () => {
 });
 
 describe('remote config page · execution runtimes', () => {
+  it('closes the runtime preparation dialog immediately and keeps preparing in the background across remounts', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    const original = (f.api.prepareRuntime as any).getMockImplementation();
+    let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+    (f.api.prepareRuntime as any).mockImplementationOnce(async (runtime: string) => { await gate; return original(runtime); });
+    const { store, rendered } = renderPage(f);
+    expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
+    await waitFor(() => expect(f.api.runtimes).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
+    const panel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    const codexCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
+    fireEvent.click(within(codexCard).getByRole('button', { name: /准备运行时/ }));
+    const dialog = await screen.findByRole('dialog', { name: '准备「Codex」执行运行时？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备运行时' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(f.api.prepareRuntime).toHaveBeenCalledWith('codex');
+    expect(store.runtimePrepare).toMatchObject({ status: 'running', runtime: 'codex', name: 'Codex' });
+    expect(await within(panel).findByText(/Codex 运行时正在准备/)).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: '刷新执行运行时' })).toHaveProperty('disabled', true);
+    // Switching away unmounts the page; returning with the same shared store restores the background state.
+    rendered.unmount();
+    renderPage(f, { store });
+    expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
+    const resumedPanel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    expect(await within(resumedPanel).findByText(/Codex 运行时正在准备/)).toBeTruthy();
+    release();
+    expect(await screen.findByText('Codex 运行时已准备，可以在新对话中使用。')).toBeTruthy();
+    await waitFor(() => expect(within(resumedPanel).getAllByText('可用')).toHaveLength(3));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('shows a background runtime preparation failure and allows a retry', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    (f.api.prepareRuntime as any).mockRejectedValueOnce(new Error('远端 CLI 未登录'));
+    renderPage(f);
+    expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
+    await waitFor(() => expect(f.api.runtimes).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
+    const panel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    const codexCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
+    fireEvent.click(within(codexCard).getByRole('button', { name: /准备运行时/ }));
+    const dialog = await screen.findByRole('dialog', { name: '准备「Codex」执行运行时？' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备运行时' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('准备运行时失败：远端 CLI 未登录')).toBeTruthy();
+    const retryCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
+    fireEvent.click(within(retryCard).getByRole('button', { name: /准备运行时/ }));
+    const retryDialog = await screen.findByRole('dialog', { name: '准备「Codex」执行运行时？' });
+    fireEvent.click(within(retryDialog).getByRole('button', { name: '准备运行时' }));
+    await waitFor(() => expect(f.api.prepareRuntime).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('Codex 运行时已准备，可以在新对话中使用。')).toBeTruthy();
+    await waitFor(() => expect(within(panel).getAllByText('可用')).toHaveLength(3));
+  });
+
   it('lists Codex and Claude Code runtimes and prepares Codex only after explicit confirmation', async () => {
     const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
     renderPage(f);

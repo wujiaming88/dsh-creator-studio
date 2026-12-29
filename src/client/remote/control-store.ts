@@ -39,6 +39,18 @@ export interface PrepareConnectState {
   startedAt: number | null;
   finishedAt: number | null;
 }
+export interface RuntimePrepareState {
+  status: 'idle' | 'running' | 'done' | 'error';
+  runtime: string;
+  name: string;
+  hostId: string;
+  message: string;
+  startedAt: number | null;
+  finishedAt: number | null;
+}
+function idleRuntimePrepareState(): RuntimePrepareState {
+  return { status: 'idle', runtime: '', name: '', hostId: '', message: '', startedAt: null, finishedAt: null };
+}
 const PREPARE_STEP_DEFS = [
   { key: 'verify', label: '检查运行包与远端环境', detail: '校验雕龙阁运行包，并探测远端专用目录与现有环境' },
   { key: 'node', label: '准备 Node 运行时', detail: '下载 Node 24.22.3 并校验 SHA-256（首次需要一些时间）' },
@@ -140,6 +152,9 @@ export class RemoteControlStore {
   private prepareConnectState: PrepareConnectState = idlePrepareConnectState();
   private prepareConnectRun: Promise<RemoteView | null> | null = null;
   private prepareJob = 0;
+  private runtimePrepareState: RuntimePrepareState = idleRuntimePrepareState();
+  private runtimePrepareRun: Promise<RuntimeInfo | null> | null = null;
+  private runtimePrepareJob = 0;
   private connectRun: Promise<RemoteView> | null = null;
   private connectGeneration = 0;
   private autoRecoveryActive = false;
@@ -163,6 +178,7 @@ export class RemoteControlStore {
   get hosts(): RemoteHostsView | null { return this.currentHosts; }
   get sshConfig(): RemoteSshConfigView | null { return this.currentSshConfig; }
   get prepareConnect(): PrepareConnectState { return this.prepareConnectState; }
+  get runtimePrepare(): RuntimePrepareState { return this.runtimePrepareState; }
 
   private emit(): void {
     this.revision++;
@@ -231,6 +247,11 @@ export class RemoteControlStore {
     this.currentView = view;
     if (this.prepareConnectState.status !== 'running' && this.prepareConnectState.hostId && this.prepareConnectState.hostId !== (view.host?.id ?? '')) {
       this.prepareConnectState = idlePrepareConnectState();
+    }
+    if (this.runtimePrepareState.hostId && this.runtimePrepareState.hostId !== (view.host?.id ?? '')) {
+      this.runtimePrepareJob += 1;
+      this.runtimePrepareState = idleRuntimePrepareState();
+      this.runtimePrepareRun = null;
     }
     this.emit();
     const hosts = await this.api.hosts();
@@ -809,11 +830,51 @@ export class RemoteControlStore {
     return this.api.prepareRuntime(runtime);
   }
 
+  /** Run runtime preparation in the background; state survives page switches via the shared store. */
+  startPrepareRuntime(runtime: string, name?: string): Promise<RuntimeInfo | null> {
+    if (this.disposed) return Promise.resolve(null);
+    const hostId = this.currentView.host?.id ?? '';
+    if (this.runtimePrepareRun && this.runtimePrepareState.status === 'running' && this.runtimePrepareState.hostId === hostId) {
+      return this.runtimePrepareRun;
+    }
+    if (typeof this.api.prepareRuntime !== 'function') {
+      this.runtimePrepareState = { status: 'error', runtime, name: name || runtime, hostId, message: '当前远端连接不支持准备执行运行时。', startedAt: Date.now(), finishedAt: Date.now() };
+      this.emit();
+      return Promise.resolve(null);
+    }
+    const label = name || (runtime === 'codex' ? 'Codex' : runtime === 'claude-code' ? 'Claude Code' : runtime);
+    const job = ++this.runtimePrepareJob;
+    this.runtimePrepareState = { status: 'running', runtime, name: label, hostId, message: '', startedAt: Date.now(), finishedAt: null };
+    this.emit();
+    const run = (async (): Promise<RuntimeInfo | null> => {
+      try {
+        const info = await this.prepareRuntime(runtime);
+        if (job !== this.runtimePrepareJob || this.disposed) return null;
+        const message = `${info.name} 运行时已准备${info.available ? '，可以在新对话中使用。' : `，但当前仍不可用：${info.message || '请检查远端 CLI 配置。'}`}`;
+        this.runtimePrepareState = { ...this.runtimePrepareState, status: 'done', message, finishedAt: Date.now() };
+        this.emit();
+        return info;
+      } catch (error) {
+        if (job !== this.runtimePrepareJob || this.disposed) return null;
+        this.runtimePrepareState = { ...this.runtimePrepareState, status: 'error', message: `准备运行时失败：${prepareErrorMessage(error, '请稍后重试。')}`, finishedAt: Date.now() };
+        this.emit();
+        return null;
+      } finally {
+        if (this.runtimePrepareJob === job) this.runtimePrepareRun = null;
+      }
+    })();
+    this.runtimePrepareRun = run;
+    return run;
+  }
+
   /** Release timers and listeners when the plugin view unmounts. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.prepareJob += 1;
+    this.runtimePrepareJob += 1;
+    this.runtimePrepareState = idleRuntimePrepareState();
+    this.runtimePrepareRun = null;
     this.suspendAutoRecovery();
     this.listeners.clear();
   }

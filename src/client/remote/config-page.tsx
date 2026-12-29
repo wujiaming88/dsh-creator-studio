@@ -159,8 +159,6 @@ export function createRemoteConfigPage(React: any, core: any) {
     const [runtimeLoading, setRuntimeLoading] = useState(false);
     const [runtimeError, setRuntimeError] = useState('');
     const [runtimeKey, setRuntimeKey] = useState(0);
-    const [runtimeBusy, setRuntimeBusy] = useState('');
-    const [runtimeNotice, setRuntimeNotice] = useState('');
     const [techInfoOpen, setTechInfoOpen] = useState(false);
     const techInfoRef = useRef(null as HTMLSpanElement | null);
 
@@ -173,6 +171,10 @@ export function createRemoteConfigPage(React: any, core: any) {
     const progressLabel = upgrading ? '远端更新进度' : '环境准备进度';
     const prepareRunning = prepare?.status === 'running';
     const prepareCompleted = prepare ? prepare.steps.filter((step: any) => step.status === 'done' || step.status === 'skipped').length : 0;
+    const runtimePrepare = store.runtimePrepare;
+    const runtimeBusy = runtimePrepare.status === 'running' ? runtimePrepare.runtime : '';
+    const runtimeNotice = runtimePrepare.status === 'done' ? runtimePrepare.message : '';
+    const runtimePrepareError = runtimePrepare.status === 'error' ? runtimePrepare.message : '';
     const anyBusy = busy !== '' || confirmBusy || addBusy || prepareRunning || runtimeBusy !== '';
     const roles = snapshot?.data?.roles ?? [];
     const conversationCount = snapshot?.data?.conversations?.length ?? 0;
@@ -262,6 +264,10 @@ export function createRemoteConfigPage(React: any, core: any) {
       store.runtimes().then((next: RuntimeCatalog) => { if (!cancelled) setRuntimeCatalog(next); }).catch((error: unknown) => { if (!cancelled) setRuntimeError(messageOf(error, '读取远端执行运行时失败，请重试。')); }).finally(() => { if (!cancelled) setRuntimeLoading(false); });
       return () => { cancelled = true; };
     }, [store, isActive, ready, currentHostId, runtimeKey]);
+
+    useEffect(() => {
+      if (runtimePrepare.status === 'done' || runtimePrepare.status === 'error') setRuntimeKey(key => key + 1);
+    }, [runtimePrepare.status, runtimePrepare.finishedAt]);
 
     useEffect(() => {
       setWorkspaceTab('models');
@@ -620,13 +626,10 @@ export function createRemoteConfigPage(React: any, core: any) {
           setModelError('');
           setConfirm(null);
         } else if (current.type === 'prepareRuntime') {
-          setRuntimeBusy(current.runtime);
-          try {
-            const info = await store.prepareRuntime(current.runtime) as RuntimeInfo;
-            setRuntimeNotice(`${info.name} 运行时已准备${info.available ? '，可以在新对话中使用。' : `，但当前仍不可用：${info.message || '请检查远端 CLI 配置。'}`}`);
-            setRuntimeKey(key => key + 1);
-            setConfirm(null);
-          } finally { setRuntimeBusy(''); }
+          setConfirm(null);
+          setConfirmError('');
+          void store.startPrepareRuntime(current.runtime, current.name);
+          return;
         } else if (current.type === 'deploy') {
           const result = await store.deploy(current.roleId) as any;
           setConfirm(null);
@@ -1034,7 +1037,9 @@ export function createRemoteConfigPage(React: any, core: any) {
                             <Button size='sm' variant='quiet' icon='refresh' aria-label='刷新执行运行时' loading={runtimeLoading} disabled={runtimeLoading || anyBusy} onClick={() => setRuntimeKey(key => key + 1)} />
                           </div>
                         </div>
-                        {runtimeNotice ? <Notice tone='info'>{runtimeNotice}</Notice> : null}
+                        {runtimeNotice ? <Notice tone='info' icon='check'>{runtimeNotice}</Notice> : null}
+                        {runtimePrepareError ? <Notice tone='warn' icon='alert'>{runtimePrepareError}</Notice> : null}
+                        {runtimePrepare.status === 'running' ? <Notice tone='info'>{runtimePrepare.name} 运行时正在准备，通常需要几十秒；可以切换到其他页面，完成后会自动刷新。</Notice> : null}
                         {runtimeError ? <InlineError>{runtimeError}</InlineError> : null}
                         {runtimeLoading && !runtimeCatalog ? <InlineLoading label='正在检查执行运行时…' /> : null}
                         {runtimeCatalog ? (

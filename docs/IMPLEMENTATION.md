@@ -1,5 +1,7 @@
-# 实现说明 · v0.28.0 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.28.1 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.28.1 运行时准备后台化**：`RemoteControlStore` 新增 `runtimePrepare` 状态与 `startPrepareRuntime(runtime, name)`：确认「准备运行时」后弹窗立即关闭，请求在共享 store 中后台执行；同一主机重复点击复用同一任务，切换主机 / dispose 清理状态。配置页「执行运行时」tab 以非模态 `Notice` 展示正在准备 / 已准备（含不可用原因）/ 失败，完成后自动刷新 `/runtimes`；失败可直接重试。插件版本 `0.28.1`，远端运行时保持 `0.28.0`；数据模型、动作、工具与 SQLite schema 不变。
+>
 > **v0.28.0 远端 ACP 2.0 执行运行时**：新增 `src/host/remote/acp/`（`profiles.ts` 配置隔离 / CLI 与适配器检测 / 准备；`probe.ts` ACP 2.0 探测；`session.ts` 真实 CLI 会话；`manager.ts` 会话、队列、权限、事件日志、MCP loopback）与独立 stdio `mcp-server.ts`（`creator_studio_brief_save` / `creator_studio_execution_complete`）。`@agentclientprotocol/sdk@2.16.1` + Codex / Claude Code 适配器固定版本；私有 `HOME` / `CODEX_HOME` / `CLAUDE_CONFIG_DIR`，Skill 挂载到 `.codex/skills` / `.claude/skills`，默认权限模式 Codex `workspace-write`、Claude `acceptEdits`。SQLite 升级到 v6：`conversations.runtime` / `runtime_config`，v4 / v5→v6 无损加列；新增动作 `conversation.runtime.set`（共 26 个动作）。远端新增 `/runtimes`、`/runtime/prepare`、`/session/state|events|follow|queue`、`/interactions`、`/interaction/answer`；`RemoteDshClient`、`LocalRemoteController` 按对话运行时分发，`capabilities().activeWork` 纳入 ACP。远端配置页新增「执行运行时」tab 与显式确认准备；远端创作页上下文条新增运行时选择（开始后锁定）与 ACP 模型 / 推理选择器，ACP 隐藏 DSH Preset。`REMOTE_RUNTIME_VERSION` / `MANAGED_RUNTIME_VERSION` 提升到 `0.28.0`；插件版本 `0.28.0`。
 >
 > **v0.27.29 上下文胶囊整行完整显示**：`client/styles.ts` 将 `.cs-createHeading` 改为 `display: contents`，`.cs-createTitleRow` 设为 `order:1; flex:1 1 auto`、`.cs-createTopActions` 设为 `order:2`，`.cs-createContext` 设为 `order:3; flex:1 0 100%`，让胶囊条独占标题下方整行并移除 `@media (min-width: 1800px)` 强制单行；五个胶囊按内容宽度完整显示，空间不足时自然换行。无数据、动作、工具或组件 API 变更；插件版本 `0.27.29`，远端运行时保持 `0.27.6`。

@@ -1,5 +1,14 @@
-# 测试与验证（v0.28.4 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.28.5 · 远端 ACP 2.0 执行运行时）
 
+## v0.28.5 ACP 会话媒体生成工具（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1301 tests** 全部通过；statements **95.81%** / branches **90.03%** / functions **96.40%** / lines **98.47%**；本次变更可执行行覆盖率 **100%（31 / 31）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **构建产物核对**：`pnpm build` 生成 `dist/remote-mcp-server.js`（含 `createMediaTools` 与 4 个媒体工具 schema）；直接向构建后的脚本发送 `tools/list`，返回 6 个工具：`creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_image_generate`、`creator_studio_audio_generate`、`creator_studio_video_generate`、`creator_studio_3d_generate`。
+- **MCP 桥接测试**：`test/mcp-server.test.ts` 断言 6 个工具、图像工具 `request` schema、视频 `action` 枚举、媒体 `tools/call` 转发名称 / 参数 / `callId` 与 JSON 文本结果；`test/remote-runtime.test.ts` 覆盖 ACP 媒体工具真实执行路径（mock Ark 图像接口与 DSH 模型目录 / 凭据）：产物写入会话 `outputs/`、同 `callId` 同参数返回已提交结果不重复请求、同 `callId` 不同参数 `OPERATION_CONFLICT`、失败后同调用身份 `MEDIA_OPERATION_UNKNOWN` 不重发、终止后迟到结果 `FENCED`、归档后迟到结果 `NOT_FOUND` 且不发布成功。
+- **范围与边界**：自动化中的 Ark 图像接口为 mock，未发起真实付费生成；未在真实 `devbox2` 上更新 / 重启远端运行时（仍为 `0.28.2`），未验证真实 ACP 会话调用 4 个媒体工具的费用与耗时。
+- **版本**：插件 `0.28.5`；远端运行时 `0.28.3`；数据模型、26 个动作、Host 7 个工具、SQLite schema 与组件 API 不变。
+
+以下 v0.28.4 及更早记录保留当时事实与哈希，不作为 v0.28.5 的自动化结果。
 ## v0.28.4 执行运行时卡片展示默认配置（2026-12-29）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1299 tests** 全部通过；statements **95.80%** / branches **90.00%** / functions **96.40%** / lines **98.46%**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

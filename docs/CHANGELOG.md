@@ -2,6 +2,13 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.28.5：ACP 会话支持媒体生成工具
+
+- **问题**：远端 Codex / Claude Code 会话的 Studio MCP Server 只注册任务书保存与完成工具，工具清单缺少 4 个媒体生成工具，ACP 会话无法生成配图 / 视频 / 音频 / 3D 产物。
+- **修复**：`src/host/remote/mcp-server.ts` 的 stdio MCP 工具清单加入 `creator_studio_image_generate` / `creator_studio_video_generate` / `creator_studio_audio_generate` / `creator_studio_3d_generate`（schema 来自 `createMediaTools`）；`RemoteStudioCoordinator.runMcpTool` 将媒体工具调用交给 `runAcpMediaTool`，复用远端 DSH 的生成模型目录与 `ARK_API_KEY` 凭据，产物写入会话 `outputs/`。
+- **幂等与隔离**：ACP 媒体调用与 DSH 原生工具共用 `mediaReceipt` 持久回执（同调用身份同参数返回已提交结果、参数冲突拒绝、`unknown` 不重发付费请求）、`businessRevision` 递增与终止 epoch 隔离；迟到结果不会发布为成功。
+- **范围**：ACP Studio MCP Server 暴露 6 个工具（任务书保存 / 完成 + 4 个媒体工具，不含 `creator_studio_skill_save`）；Host 工具面仍为 7 个，26 个动作、SQLite schema 与 UI 不变。
+- **版本**：插件 `0.28.5`；远端运行时 `0.28.3`；数据模型、26 个动作、SQLite schema 与组件 API 不变。
 ## v0.28.4：执行运行时卡片展示默认配置
 
 - **配置摘要**：远端配置页「执行运行时」tab 的 Codex / Claude Code 卡片新增默认配置：默认模型、默认推理强度、默认权限模式（最大权限直接显示 `agent-full-access` / `bypassPermissions`）；准备完成后可直接看到新对话将使用的默认配置，避免误以为旧对话配置已更新。

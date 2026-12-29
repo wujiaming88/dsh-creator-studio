@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.28.4）
+# 雕龙阁 · 页面验收记录（v0.28.5）
 
+> **v0.28.5（无可见 UI 改动）**：ACP 会话的 Studio MCP Server 补齐图像 / 视频 / 音频 / 3D 四个媒体生成工具，并在远端协调器复用媒体回执与终止隔离语义；无样式 / 组件 / 页面结构变更，当前视觉证据沿用 [v0273-manifest.json](screenshots/v0273-manifest.json)。真实 DSH 窗口未重载 / 截图。
+>
 > **v0.28.4（有条件通过 · 真实窗口截图待补）**：远端配置页执行运行时卡片新增默认配置摘要（默认模型 / 默认推理 / 默认权限），最大权限显示 `agent-full-access` / `bypassPermissions`；复用既有卡片、字体与 token，新增 `.cs-remoteRuntimeConfig` 局部布局类。未在真实 DSH 窗口重载 / 截图；当前视觉证据沿用 [v0273-manifest.json](screenshots/v0273-manifest.json)。渲染与配置文本由 `client-remote-config.test.tsx` 覆盖。发布：v0.28.4 已通过 PR [#150](https://github.com/wujiaming88/dsh-creator-studio/pull/150) 合入 main（merge `dad7a11684de59c24b9f1991162f8fed16b35208`），annotated tag `v0.28.4`；官方 tarball SHA-256 `255bbcac8d29b3fc5169749ac2e4521c48be75fabe217dfdc364dc98c8478bee`，解包 plugin version `0.28.4`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.4`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `b56b39ba…` / `a403987f…` / `f2c4c603…` / `391991cb…` 与 tag 一致；内置远端运行时 manifest `0.28.2`（hostHash `b56b39ba…`、archiveHash `f2c4c603…`）。用户真实 `devbox2` 仍为 `0.28.2`，`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`，未升级未重启。
 >
 > **v0.28.3（无可见 UI 改动）**：停止等待权限确认的 ACP 会话时自动清理待确认权限，避免停止后仍显示「运行中任务：有」；无样式 / 组件 / 页面结构变更，当前视觉证据沿用 [v0273-manifest.json](screenshots/v0273-manifest.json)。

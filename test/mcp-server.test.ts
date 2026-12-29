@@ -44,7 +44,7 @@ async function setup() {
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
 
 describe('Studio MCP server script', () => {
-  it('speaks MCP initialize, ping, tools/list and forwards both Studio tools with metadata call ids', async () => {
+  it('speaks MCP initialize, ping, tools/list and forwards Studio and media tools with metadata call ids', async () => {
     const f = await setup();
     f.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
     expect((await f.next(1)).result).toMatchObject({ protocolVersion: '2024-11-05', serverInfo: { name: 'creator-studio' } });
@@ -55,7 +55,9 @@ describe('Studio MCP server script', () => {
     await settle(); expect(f.messages()).toHaveLength(2);
     f.send({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
     const tools = (await f.next(3)).result.tools;
-    expect(tools.map((tool: any) => tool.name)).toEqual(['creator_studio_brief_save', 'creator_studio_execution_complete']);
+    expect(tools.map((tool: any) => tool.name)).toEqual(['creator_studio_brief_save', 'creator_studio_execution_complete', 'creator_studio_image_generate', 'creator_studio_audio_generate', 'creator_studio_video_generate', 'creator_studio_3d_generate']);
+    expect(tools.find((tool: any) => tool.name === 'creator_studio_image_generate').inputSchema).toMatchObject({ type: 'object', properties: { request: { type: 'object' } }, required: ['request'], additionalProperties: false });
+    expect(tools.find((tool: any) => tool.name === 'creator_studio_video_generate').inputSchema.properties.action.enum).toEqual(['create', 'wait', 'get']);
     f.send({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'creator_studio_brief_save', arguments: { title: '任务', content: '正文' }, _meta: { callId: 'call-1' } } });
     expect((await f.next(4)).result).toMatchObject({ isError: false });
     expect(f.callbacks[0]).toMatchObject({ authorization: 'Bearer secret-token', body: { sessionId: 'creator-studio-s1', name: 'creator_studio_brief_save', args: { title: '任务', content: '正文' }, callId: 'call-1' } });
@@ -66,9 +68,14 @@ describe('Studio MCP server script', () => {
     f.send({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'creator_studio_other', _meta: { progressToken: 'call-3' } } });
     expect((await f.next(6)).result.content[0].text).toBe(JSON.stringify({ title: 'T', deliverableCount: 2 }));
     expect(f.callbacks[2].body).toMatchObject({ name: 'creator_studio_other', args: {}, callId: 'call-3' });
-    f.send({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: {} });
-    await f.next(7);
-    expect(f.callbacks[3].body).toMatchObject({ name: '', args: {}, callId: expect.any(String) });
+    f.setResponse(200, { ok: true, result: { kind: 'image', files: ['/tmp/a.png'], message: '已生成' } });
+    f.send({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'creator_studio_image_generate', arguments: { request: { prompt: '白杯' } }, _meta: { callId: 'call-4' } } });
+    expect((await f.next(7)).result).toMatchObject({ isError: false });
+    expect(f.callbacks[3].body).toMatchObject({ name: 'creator_studio_image_generate', args: { request: { prompt: '白杯' } }, callId: 'call-4' });
+    expect(JSON.parse((await f.next(7)).result.content[0].text)).toEqual({ kind: 'image', files: ['/tmp/a.png'], message: '已生成' });
+    f.send({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: {} });
+    await f.next(8);
+    expect(f.callbacks[4].body).toMatchObject({ name: '', args: {}, callId: expect.any(String) });
   });
   it('reports tool errors, HTTP failures, non-Error throws and unknown methods', async () => {
     const f = await setup();
@@ -96,6 +103,6 @@ describe('Studio MCP server script', () => {
     expect(f.messages()).toHaveLength(6);
     expect(f.messages()[5].error).toEqual({ code: -32601, message: 'Method not found: ' });
     f.send({ jsonrpc: '2.0', id: 7, method: 'tools/list' });
-    expect((await f.next(7)).result.tools).toHaveLength(2);
+    expect((await f.next(7)).result.tools).toHaveLength(6);
   });
 });

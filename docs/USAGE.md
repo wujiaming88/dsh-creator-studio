@@ -1,4 +1,4 @@
-# 雕龙阁 v0.28.4 使用指南 · 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
+# 雕龙阁 v0.28.5 使用指南 · 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
 ## 一个外壳、一个工作位置
 
@@ -166,7 +166,7 @@
 
 - 模型目录、推理等级、Agent preset、凭据都由 DSH 提供；雕龙阁不存密钥、没有全局「配置」页。Bot 默认模型在 Bot 编辑弹窗里（v0.13.2–v0.18 的主 Bot 模型位已删除）；会话级模型在 composer 上下文条里（v0.20.0，首条消息前可改）。
 - Bot 未选模型服务 → 每次启动 / 恢复会话时跟随 DSH 当前默认模型与默认推理等级；选了模型服务与模型但没选 effort → 由 DSH 按模型默认；显式选了 effort 才传该 effort。若 DSH 没有可用默认模型，启动会报 `MODEL_UNAVAILABLE`。
-- 远端会话可在开始前选择 DSH / Codex / Claude Code，开始后锁定；本地仍只支持 DSH 执行环境，`role.save` 传其他 environment 会拒绝。Codex / Claude Code 的模型、推理强度与权限模式来自远端执行运行时目录；新建对话默认使用最大权限（Codex `agent-full-access`、Claude Code `bypassPermissions`，目录不提供时回退原安全默认）；ACP 会话不显示 DSH Preset。
+- 远端会话可在开始前选择 DSH / Codex / Claude Code，开始后锁定；本地仍只支持 DSH 执行环境，`role.save` 传其他 environment 会拒绝。Codex / Claude Code 的模型、推理强度与权限模式来自远端执行运行时目录；新建对话默认使用最大权限（Codex `agent-full-access`、Claude Code `bypassPermissions`，目录不提供时回退原安全默认）；ACP 会话不显示 DSH Preset。ACP 会话的 Studio MCP Server 同样提供图像 / 视频 / 音频 / 3D 四个媒体生成工具（不含 Skill 保存工具）；生成模型与 `ARK_API_KEY` 来自远端 DSH，产物写入当前会话的 `outputs/`，并可按交付文件登记。
 - 会话有效模型按「`Conversation.modelOverride` 显式覆盖 → 否则 Bot 的 `role.model` → 否则 DSH 默认」解析；客户端展示、`conversation.chat` 新建 / 恢复 / 恢复失败重建与 `creation.execute` 都用同一规则。恢复或切换会话时按该有效 route、当前 Bot preset 与 stable Skills 重新装配后续轮次（不会改写已经发生的消息）。模型目录项带 provider / model / reasoningEffort；具体 effort 在模型菜单选。`conversation.model.set` 仅未开始草稿可写，已开始返回 `INVALID_STATE`。
 - Skill 创作 / 迭代 / A/B 统一用 DSH 默认模型与默认推理等级。
 

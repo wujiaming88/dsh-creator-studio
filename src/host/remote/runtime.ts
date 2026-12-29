@@ -10,6 +10,7 @@ import { AgentSessionError, type AgentSessionBridge, type ConversationLaunchCall
 import type { AttachmentBridge } from '../attachments';
 import type { LlmBridge } from '../llm';
 import { createDshExecutionBridge } from '../execution';
+import { createMediaTools } from '../media-tools';
 import { stableSkillFiles, syncBotSkills } from '../skill-mount';
 import { prepareSkillFolder } from '../skill-folder';
 import { buildBotConversationSystemPrompt } from '../session-prompt';
@@ -51,6 +52,7 @@ export class RemoteStudioCoordinator {
   readonly bootId = randomUUID();
   private closed = false;
   private readonly acp: AcpRuntimeManager;
+  private readonly mediaTools: any[];
   constructor(readonly options: RemoteRuntimeOptions) {
     mkdirSync(options.rootDir,{recursive:true});this.rootDir = realpathSync(options.rootDir);
     const bridge: AgentSessionBridge = {
@@ -103,6 +105,7 @@ export class RemoteStudioCoordinator {
       artifactFileInfo:(data,id,p) => this.artifactInfo(data,id,p),
       commit:(_sqlite,next,result,type,payload) => this.lifecycleCommit(next,result,type,payload),
     }});
+    this.mediaTools = createMediaTools({ runtime: { credentials: options.services.credentials, llm: options.services.llm } });
     this.acp = options.acpManager ?? new AcpRuntimeManager({
       rootDir:this.rootDir,
       attachments:options.services.attachments,
@@ -254,11 +257,28 @@ export class RemoteStudioCoordinator {
     const binding=this.acpBinding(sessionId);
     if(!binding.runtimeReady || !this.acp.hasLiveSession(sessionId)) return fail('ACP 会话当前未运行','INVALID_STATE');
     const payload:Record<string,unknown>={sessionId,_tool:{callId,operationId:JSON.stringify([sessionId,name,callId])}};
+    const mediaTool=this.mediaTools.find(tool=>tool.name===name);
     if(name==='creator_studio_brief_save'){const input=record(args);payload.title=input.title;payload.content=input.content;}
     else if(name==='creator_studio_execution_complete'){const input=record(args);if(input.deliverables!==undefined)payload.deliverables=input.deliverables;}
+    else if(mediaTool) return await this.runAcpMediaTool(binding,mediaTool,name,args,callId);
     else return fail('不支持的 Studio 工具','FORBIDDEN');
     const response=await this.engine.dispatch({type:name==='creator_studio_brief_save'?'brief.submit':'execution.complete',payload});
     return response.result;
+  }
+  /** Paid media calls from an ACP session use the same durable receipt/fencing semantics as native tools. */
+  private async runAcpMediaTool(binding:RuntimeBinding,definition:any,name:string,args:unknown,callId:string):Promise<unknown>{
+    const s=this.db(),sessionId=binding.sessionId,id=JSON.stringify([sessionId,name,callId]),hash=digest(args);
+    const previous=s.get<{hash:string;status:string;result?:unknown}>('mediaReceipt',id);
+    if(previous){if(previous.hash!==hash)return fail('同一媒体工具调用身份内容不同','OPERATION_CONFLICT');if(previous.status==='committed')return structuredClone(previous.result);return fail('媒体请求结果未知，不能重复发送付费请求','MEDIA_OPERATION_UNKNOWN');}
+    const epoch=s.termination(binding.creationId).epoch;
+    s.put('mediaReceipt',id,{hash,status:'sending',sessionId,name,callId,epoch,preparedAt:new Date().toISOString()});
+    s.setMeta('businessRevision',String(Number(s.meta('businessRevision')??0)+1));
+    try{
+      const result=await definition.execute(args,{cwd:binding.cwd,callId,agent:{id:sessionId,session:{header:{id:sessionId,cwd:binding.cwd}}}});
+      if(s.termination(binding.creationId).epoch!==epoch)return fail('迟到媒体结果被放弃请求隔离','FENCED');
+      this.acpBinding(sessionId);
+      s.put('mediaReceipt',id,{hash,status:'committed',result,sessionId,name,epoch});return result;
+    }catch(error){s.put('mediaReceipt',id,{hash,status:'unknown',sessionId,name,epoch,error:remoteFailure(error),externalWorkUnknown:true});throw error;}
   }
   private pinnedCall(call:ConversationLaunchCall):ConversationLaunchCall {
     const deployment=this.db().get<RuntimeDeployment>('deployment',call.role.id);

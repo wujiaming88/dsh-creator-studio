@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.28.4（暖纸与墨绿 · 远端 ACP 执行运行时）
+# 雕龙阁 Design System · v0.28.5（暖纸与墨绿 · 远端 ACP 执行运行时）
 
+> **v0.28.5：ACP 会话支持媒体生成工具。** 无界面样式 / 组件 API 变更；远端 Codex / Claude Code 会话的 Studio MCP Server 补齐 4 个媒体生成工具。
+>
 > **v0.28.4：执行运行时卡片展示默认配置。** Codex / Claude Code 卡片新增默认模型、默认推理强度、默认权限模式摘要（最大权限显示 `agent-full-access` / `bypassPermissions`）；复用既有卡片与字体 / 颜色 token，新增 `.cs-remoteRuntimeConfig` 局部布局类，无新 token。
 >
 > **v0.28.3：停止 ACP 会话时清理待确认权限。** 无界面样式 / 组件 API 变更；修复停止后仍被视为活跃任务的问题。

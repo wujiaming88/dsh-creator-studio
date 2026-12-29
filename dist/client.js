@@ -6149,27 +6149,27 @@
             /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskTop", children: [
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskHeading", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskPanelTitle", children: "\u5F53\u524D\u4EFB\u52A1" }),
-                showTitle ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-taskTitle", title, children: title }) : null
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskControls", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Badge, { tone: stage.tone, children: stage.label }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskActions", children: [
-                  creation.brief ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                    Button,
-                    {
-                      size: "sm",
-                      variant: "quiet",
-                      icon: "book",
-                      iconSize: 15,
-                      onClick: () => onPreviewBrief(creation.id),
-                      "aria-label": `\u9884\u89C8\u4EFB\u52A1\u4E66\uFF1A${title}`,
-                      title: "\u9884\u89C8\u4EFB\u52A1\u4E66",
-                      children: "\u4EFB\u52A1\u4E66"
-                    }
-                  ) : null,
-                  creation.brief && !creation.executedAt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { variant: "primary", size: "sm", icon: "check", iconSize: 14, onClick: () => onReviewBrief(creation.id), children: "\u5BA1\u9605\u5E76\u5F00\u59CB" }) : null
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskControls", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Badge, { tone: stage.tone, children: stage.label }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-taskActions", children: [
+                    creation.brief ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                      Button,
+                      {
+                        size: "sm",
+                        variant: "quiet",
+                        icon: "book",
+                        iconSize: 15,
+                        onClick: () => onPreviewBrief(creation.id),
+                        "aria-label": `\u9884\u89C8\u4EFB\u52A1\u4E66\uFF1A${title}`,
+                        title: "\u9884\u89C8\u4EFB\u52A1\u4E66",
+                        children: "\u4EFB\u52A1\u4E66"
+                      }
+                    ) : null,
+                    creation.brief && !creation.executedAt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { variant: "primary", size: "sm", icon: "check", iconSize: 14, onClick: () => onReviewBrief(creation.id), children: "\u5BA1\u9605\u5E76\u5F00\u59CB" }) : null
+                  ] })
                 ] })
-              ] })
+              ] }),
+              showTitle ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-taskTitle", title, children: title }) : null
             ] }),
             listed ? artifacts.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-deliverables", children: [
               /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
@@ -7004,22 +7004,27 @@
                 }
               )
             ] }) }),
-            taskDrawerOpen && taskEntry ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Drawer, { title: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8", onClose: () => setTaskDrawerOpen(false), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-                ConversationTaskPanel,
-                {
-                  tasks,
-                  artifacts: artifactIndex,
-                  onPreviewBrief: setBriefPreviewId,
-                  onReviewBrief: openBriefReview,
-                  onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath }),
-                  stageForCreation: resolveStage,
-                  artifactHref,
-                  artifactAvailable
-                }
-              ),
-              taskExtras ?? null
-            ] }) : null,
+            taskDrawerOpen && taskEntry ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              Drawer,
+              {
+                title: "\u4EFB\u52A1\u4E0E\u4EA4\u4ED8",
+                onClose: () => setTaskDrawerOpen(false),
+                footer: taskExtras ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "cs-taskDrawerFoot", children: taskExtras }) : void 0,
+                children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                  ConversationTaskPanel,
+                  {
+                    tasks,
+                    artifacts: artifactIndex,
+                    onPreviewBrief: setBriefPreviewId,
+                    onReviewBrief: openBriefReview,
+                    onPreviewArtifact: (creationId, artifactPath) => setArtifactPreview({ creationId, path: artifactPath }),
+                    stageForCreation: resolveStage,
+                    artifactHref,
+                    artifactAvailable
+                  }
+                )
+              }
+            ) : null,
             conversationDrawer ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
               Drawer,
               {
@@ -11362,11 +11367,15 @@
       .cs-shell .cs-taskPanelTitle { color: var(--cs-muted); font-family: var(--cs-font-ui); font-size: 11.5px; font-weight: 600; line-height: 1.3; letter-spacing: .04em; white-space: nowrap; }
       .cs-shell .cs-taskList { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
       .cs-shell .cs-taskCard { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 11px 16px; border: 1px solid var(--cs-border); border-radius: 14px; background: color-mix(in srgb, var(--cs-surface) 88%, transparent); box-shadow: var(--cs-shadow-soft); }
-      .cs-shell .cs-taskTop { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; min-width: 0; }
-      .cs-shell .cs-taskHeading { display: flex; flex: 1 1 300px; align-items: center; gap: 10px; min-width: 0; }
-      .cs-shell .cs-taskTitle { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--cs-text); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-      .cs-shell .cs-drawerBody .cs-taskHeading { align-items: flex-start; }
-      .cs-shell .cs-drawerBody .cs-taskTitle { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+      .cs-shell .cs-taskTop { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+      .cs-shell .cs-taskHeading { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+      .cs-shell .cs-taskTitle { display: block; margin: 0; min-width: 0; overflow: hidden; color: var(--cs-text); font-size: 14px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-drawerBody .cs-taskCard { gap: 14px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+      .cs-shell .cs-drawerBody .cs-taskTop { gap: 10px; }
+      .cs-shell .cs-drawerBody .cs-taskHeading { align-items: center; }
+      .cs-shell .cs-drawerBody .cs-taskPanelTitle { font-size: 12px; letter-spacing: .05em; }
+      .cs-shell .cs-drawerBody .cs-taskTitle { overflow: visible; font-family: var(--cs-font-display); font-size: 20px; font-weight: 400; line-height: 1.4; letter-spacing: -.01em; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+      .cs-shell .cs-drawerBody .cs-deliverables { padding-top: 14px; }
       .cs-shell .cs-taskControls { display: flex; flex: 0 0 auto; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
       .cs-shell .cs-taskActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
       .cs-shell .cs-taskActions .cs-btn { min-height: 32px; padding: 0 9px; font-size: 12px; }
@@ -11495,6 +11504,9 @@
       .cs-shell .cs-drawerBody .cs-briefTabs { margin-bottom: 0; }
       .cs-shell .cs-drawerBody .cs-briefTab { padding: 5px 11px; font-size: 12px; }
       .cs-shell .cs-drawerFoot { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 16px; border-top: 1px solid var(--cs-border); }
+      .cs-shell .cs-taskDrawerFoot { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+      .cs-shell .cs-taskDrawerFoot .cs-remoteTaskExtras { width: 100%; margin-top: 0; align-items: stretch; gap: 8px; }
+      .cs-shell .cs-taskDrawerFoot .cs-remoteTaskExtras > .cs-btn { align-self: flex-start; }
 
       .cs-shell .cs-workbenchMemory { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
       .cs-shell .cs-workbenchMemoryTitle { color: var(--cs-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
@@ -11560,7 +11572,7 @@
         .cs-shell .cs-createContext .cs-botSelect { max-width: 170px; }
         .cs-shell .cs-contextSkillPanel { width: min(320px, calc(100vw - 32px)); }
         .cs-shell .cs-taskCard { padding: 11px 12px; }
-        .cs-shell .cs-taskHeading { flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: 3px; }
+        .cs-shell .cs-taskHeading { flex-basis: 100%; align-items: center; }
         .cs-shell .cs-taskTitle { width: 100%; overflow: visible; text-overflow: clip; white-space: normal; }
         .cs-shell .cs-mainChat { min-height: 0; }
         .cs-shell .cs-mainChatLog { padding: 16px 16px 8px; }
@@ -35152,7 +35164,7 @@
           useEffect14(() => {
             if (!showQueueClear) setQueueNotice("");
           }, [showQueueClear]);
-          const taskExtras = creation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteTaskExtras", children: [
+          const taskExtras = creation && (termination?.requestedAt && !termination.abandonedAt || termination?.externalWorkUnknown || !creation.completedAt && !termination?.requestedAt) ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-remoteTaskExtras", children: [
             termination?.requestedAt && !termination.abandonedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "info", icon: "clock", children: "\u653E\u5F03\u8BF7\u6C42\u5DF2\u63D0\u4EA4\uFF0C\u7B49\u5F85\u8FDC\u7AEF\u786E\u8BA4\u7EC8\u6001\uFF1B\u4E0D\u4F1A\u4F2A\u9020\u6210\u5B8C\u6210\u3002" }) : null,
             termination?.externalWorkUnknown ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Notice, { tone: "warning", icon: "alert", children: "\u7B2C\u4E09\u65B9\u540E\u53F0\u4EFB\u52A1\u72B6\u6001\u672A\u77E5\uFF0C\u53EF\u80FD\u4ECD\u5728\u8FD0\u884C\uFF1B\u505C\u6B62\u521B\u4F5C\u4E0D\u64A4\u9500\u5916\u90E8\u52A8\u4F5C\u3002" }) : null,
             !creation.completedAt && !termination?.requestedAt ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(

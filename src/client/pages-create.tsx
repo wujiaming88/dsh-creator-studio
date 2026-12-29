@@ -735,31 +735,31 @@ export function createCreatePages(React: any, core: any) {
         <div className="cs-taskTop">
           <div className="cs-taskHeading">
             <span className="cs-taskPanelTitle">当前任务</span>
-            {showTitle ? <span className="cs-taskTitle" title={title}>{title}</span> : null}
-          </div>
-          <div className="cs-taskControls">
-            <Badge tone={stage.tone}>{stage.label}</Badge>
-            <div className="cs-taskActions">
-              {creation.brief ? (
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  icon="book"
-                  iconSize={15}
-                  onClick={() => onPreviewBrief(creation.id)}
-                  aria-label={`预览任务书：${title}`}
-                  title="预览任务书"
-                >
-                  任务书
-                </Button>
-              ) : null}
-              {creation.brief && !creation.executedAt ? (
-                <Button variant="primary" size="sm" icon="check" iconSize={14} onClick={() => onReviewBrief(creation.id)}>
-                  审阅并开始
-                </Button>
-              ) : null}
+            <div className="cs-taskControls">
+              <Badge tone={stage.tone}>{stage.label}</Badge>
+              <div className="cs-taskActions">
+                {creation.brief ? (
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    icon="book"
+                    iconSize={15}
+                    onClick={() => onPreviewBrief(creation.id)}
+                    aria-label={`预览任务书：${title}`}
+                    title="预览任务书"
+                  >
+                    任务书
+                  </Button>
+                ) : null}
+                {creation.brief && !creation.executedAt ? (
+                  <Button variant="primary" size="sm" icon="check" iconSize={14} onClick={() => onReviewBrief(creation.id)}>
+                    审阅并开始
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </div>
+          {showTitle ? <div className="cs-taskTitle" title={title}>{title}</div> : null}
         </div>
         {listed ? (
           artifacts.length ? (
@@ -1666,7 +1666,9 @@ export function createCreatePages(React: any, core: any) {
         </div>
 
         {taskDrawerOpen && taskEntry ? (
-          <Drawer title="任务与交付" onClose={() => setTaskDrawerOpen(false)}>
+          <Drawer title="任务与交付" onClose={() => setTaskDrawerOpen(false)}
+            footer={taskExtras ? <div className="cs-taskDrawerFoot">{taskExtras}</div> : undefined}
+          >
             <ConversationTaskPanel
               tasks={tasks}
               artifacts={artifactIndex}
@@ -1677,7 +1679,6 @@ export function createCreatePages(React: any, core: any) {
               artifactHref={artifactHref}
               artifactAvailable={artifactAvailable}
             />
-            {taskExtras ?? null}
           </Drawer>
         ) : null}
 

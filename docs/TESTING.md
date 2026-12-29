@@ -1,3 +1,17 @@
+# 测试与验证（v0.27.17 · 任务与交付抽屉布局优化）
+
+## v0.27.17 任务与交付抽屉布局优化（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1187 tests** 全部通过；statements **96.04%** / branches **90.16%** / functions **97.61%** / lines **98.54%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-create-chat.test.tsx`：任务抽屉内任务标题位于 `.cs-taskTitle`；本地任务无 `taskExtras` 时不渲染 `.cs-drawerFoot`；既有任务书预览 / 审阅、交付文件展开、空交付与已完成状态测试继续通过。
+  - `client-remote-create.test.tsx`：远端「放弃本次创作」位于 `.cs-drawerFoot` 且不在 `.cs-drawerBody`；已完成且无提示的远端任务不渲染 `.cs-drawerFoot`；终止 / 外部任务提示、放弃确认与交付预览测试继续通过。
+  - `client-create-shared.test.tsx` / `client-remote-create-edge.test.tsx` / `design-contract.test.ts`：任务抽屉结构、远端任务入口与设计契约继续通过。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，新任务抽屉的真实窗口视觉验收待补；交互与 DOM 结构由 jsdom 测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.17`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.16 及更早记录保留当时事实与哈希，不作为 v0.27.17 的自动化结果。
+
 # 测试与验证（v0.27.16 · 远端配置页 UX 重构）
 
 ## v0.27.16 远端配置页 UX 重构（2026-12-29）

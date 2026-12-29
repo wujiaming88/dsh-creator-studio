@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.27.16）
+# 雕龙阁 · 页面验收记录（v0.27.17）
 
+> **v0.27.17（有条件通过 · 真实窗口截图待补）**：「任务与交付」抽屉重构。任务卡在抽屉内去外框，头部为「当前任务」+ 阶段徽标 + 任务书 / 审阅操作，任务标题在下一行以展示字体显示；交付区保持折叠 / 展开。远端终止 / 外部任务提示与「放弃本次创作」通过 Drawer footer 固定在底部，无提示且无需放弃时不渲染空 footer。复用既有 Drawer / Badge / Button / Icon / Notice 与暖纸墨绿 token，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新任务抽屉的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。结构、底部操作与空 footer 由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.17 段。
+>
 > **v0.27.16（有条件通过 · 真实窗口截图待补）**：远端配置页重构为双栏布局：左侧主机栏合并「已保存主机」与「从本机 SSH 配置发现」，右侧当前主机工作区展示主机名 / 模式与阶段徽标 / 状态摘要 / 按阶段主操作 / 后台准备进度 / 折叠技术信息；就绪后以「模型 / Bot 副本」标签切换，不再纵向堆叠。移除页面说明与重复提示、合并当前主机与已保存主机、收敛模型同步与更新入口；复用既有 `Button` / `IconButton` / `Badge` / `Icon` / `Spinner` / `Notice` / `InlineError` / `EmptyState` 与暖纸墨绿 token，新增 `.cs-remoteWorkspace` / `.cs-remoteHostsPane` / `.cs-remoteHost*` / `.cs-remoteMain*` / `.cs-remoteTabs` / `.cs-remoteTab*` 布局类，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新双栏与标签工作区的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。功能、主机列表、标签切换与边界由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.16 段。
 >
 > **v0.27.15（有条件通过 · 真实窗口截图待补）**：远端配置页的「准备环境并连接」确认后立即关闭弹窗，改为非模态环境准备进度面板：标题 / 状态徽标、进度条与完成计数、6 个关键步骤（检查运行包与远端环境、准备 Node 运行时、上传雕龙阁运行时、安装 DSH 与雕龙阁插件、启动远端服务、连接并预检），每步显示进行中 / 已完成 / 已跳过 / 失败与详情；支持重试与关闭，准备中可切换侧栏页面。复用既有 `Button` / `Badge` / `Icon` / `Spinner` / `Notice` / `InlineError` 与暖纸墨绿 token，新增 `.cs-remotePrepare*` 布局样式，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新进度面板的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。功能、禁用态、错误定位与跨页面行为由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.15 段。

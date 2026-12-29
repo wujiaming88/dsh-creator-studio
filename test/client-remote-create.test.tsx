@@ -423,7 +423,11 @@ describe('remote creation reuses the shared workspace', () => {
     })));
 
     fireEvent.click(screen.getByRole('button', { name: /任务与交付/ }));
-    fireEvent.click(await screen.findByRole('button', { name: '放弃本次创作' }));
+    const taskDialog = await screen.findByRole('dialog', { name: '任务与交付' });
+    const abandonButton = within(taskDialog).getByRole('button', { name: '放弃本次创作' });
+    expect(abandonButton.closest('.cs-drawerFoot')).toBeTruthy();
+    expect(abandonButton.closest('.cs-drawerBody')).toBeNull();
+    fireEvent.click(abandonButton);
     const abandonDialog = await screen.findByRole('dialog', { name: '放弃本次远端创作？' });
     expect(within(abandonDialog).getByText(/仅在远端确证结算后才显示已放弃并允许归档/)).toBeTruthy();
     fireEvent.click(within(abandonDialog).getByRole('button', { name: '取消' }));
@@ -623,6 +627,8 @@ describe('remote creation reuses the shared workspace', () => {
     f.snapshot.artifactRevisions = { [creation.id]: { 'outputs/a.md': digest } };
     await page(f);
     fireEvent.click(screen.getByRole('button', { name: /任务与交付/ }));
+    const completedTaskDialog = await screen.findByRole('dialog', { name: '任务与交付' });
+    expect(completedTaskDialog.querySelector('.cs-drawerFoot')).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: /^交付文件/ }));
     fireEvent.click(await screen.findByRole('button', { name: '预览 a.md' }));
     expect(await screen.findByText('远端交付')).toBeTruthy();

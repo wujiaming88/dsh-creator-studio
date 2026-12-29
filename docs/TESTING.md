@@ -1,4 +1,14 @@
-# 测试与验证（v0.27.27 · 远端更新未知状态处理）
+# 测试与验证（v0.27.28 · 远端更新后台进度）
+
+## v0.27.28 远端更新后台进度（2026-12-29）
+
+- **修复范围**：确认「更新并连接」后弹窗立即关闭，`RemoteControlStore.startUpgrade(ignoreUnknown, connectAfter)` 在共享 store 中后台执行 upgrade（以及可选 connect），复用初始化进度面板（`mode:'upgrade'`、6 步 verify/node/upload/install/start/connect），显示「正在更新远端运行时 / 远端运行时更新完成 / 远端运行时更新失败」，可切换页面；失败保留「重试更新 / 重试更新并连接」，成功且需要连接时自动重新连接。Host 在升级期间维护 `/prepare/progress` 状态并透传 `prepareInternal` 进度；进度面板显示期间隐藏独立 `view.message`，失败步骤详情不重复完整错误。
+- **完整 `pnpm verify` exit 0**：**62 files / 1228 tests** 全部通过；statements **95.92%** / branches **90.00%** / functions **97.23%** / lines **98.48%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增 / 更新测试**：`client-remote-config.test.tsx` 覆盖确认后弹窗立即关闭与后台进度面板、升级成功自动连接、重连失败面板重试、延期错误与重试、后台状态去重 / 销毁 / 进度错误；`remote-service.test.ts` 与 `remote-control.test.ts` 覆盖升级进度回调；`client-shell-coverage.test.tsx` 继续覆盖初始化进度面板。
+- **版本**：插件 `0.27.28`；远端运行时保持 `0.27.6`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+- **边界**：未在真实 DSH 窗口重新加载 / 截图；未对真实远端执行升级 / 重启（`devbox2` 仍 `0.27.4` / PID 304871，`devbox_sg` 的 `remote-primary` 仍 `0.27.4` / PID 117841）；修复后的真实窗口视觉验收待补。
+
+以下 v0.27.27 及更早记录保留当时事实与哈希，不作为 v0.27.28 的自动化结果。
 
 ## v0.27.27 远端更新未知状态处理（2026-12-29）
 

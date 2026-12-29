@@ -31681,12 +31681,12 @@ var RemoteServiceManager = class {
       return null;
     }
   }
-  async upgrade(confirmed, activeWork, ignoreUnknown = false) {
+  async upgrade(confirmed, activeWork, ignoreUnknown = false, onProgress) {
     this.confirm(confirmed);
     if (activeWork === true) return { deferred: true, reason: "\u5B58\u5728\u6D3B\u8DC3\u5DE5\u4F5C\uFF0C\u66F4\u65B0\u5EF6\u671F" };
     if (activeWork === void 0 || activeWork === null && !ignoreUnknown) return { deferred: true, reason: "\u6D3B\u8DC3\u5DE5\u4F5C\u72B6\u6001\u672A\u77E5\uFF0C\u66F4\u65B0\u5EF6\u671F" };
     return this.serial(async () => {
-      const old = await this.serviceInfo(), environment = await this.prepareInternal();
+      const old = await this.serviceInfo(), environment = await this.prepareInternal(onProgress);
       const cut = await this.program("/* IDLE_CHECK */ (async()=>{const i=read(infoPath),pending=read(path.join(root,'pending-service.json'));if(!owned(i)){console.log(owned(pending)?'UNKNOWN':'IDLE');return;}const origin='http://127.0.0.1:'+i.port,u=new URL('/connect',origin);u.searchParams.set('token',i.token);u.searchParams.set('interactions','none');let mux;try{const a=await fetch(u,{redirect:'manual',signal:AbortSignal.timeout(5000)});if(a.status!==302)throw Error('AUTH');const cookie=a.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');if(!cookie)throw Error('AUTH');mux=await openMux(origin,cookie);if(mux.readyState!==1)throw Error('HEALTH');const state=await runtimeWorkState(origin,cookie,i);console.log(state.active===false?'IDLE':state.active===true?'BUSY':'UNKNOWN');}finally{await closeMux(mux);}})().catch(()=>console.log('UNKNOWN'));", 15e3);
       if (cut === "BUSY" || cut !== "IDLE" && !(ignoreUnknown && cut === "UNKNOWN")) return { deferred: true, reason: cut === "BUSY" ? "\u51C6\u5907\u671F\u95F4\u51FA\u73B0\u6D3B\u8DC3\u5DE5\u4F5C\uFF0C\u66F4\u65B0\u5EF6\u671F" : "\u505C\u670D\u524D\u6D3B\u8DC3\u72B6\u6001\u65E0\u6CD5\u786E\u8BA4\uFF0C\u66F4\u65B0\u5EF6\u671F", environment };
       await this.program("function treeDigest(dir){const h=crypto.createHash('sha256');function walk(p){safe(p);if(!fs.existsSync(p))return;const s=fs.lstatSync(p);if(s.isSymbolicLink())throw Error('BACKUP_SYMLINK');if(s.isDirectory()){for(const n of fs.readdirSync(p).sort())walk(path.join(p,n));}else if(s.isFile()){h.update(path.relative(dir,p));h.update(fs.readFileSync(p));}}walk(dir);return h.digest('hex');}mkdir(path.join(root,'backups'));const backup=path.join(root,'backups','upgrade-'+Date.now());mkdir(backup);for(const item of ['studio','home']){const source=path.join(root,'data',item);safe(source);if(fs.existsSync(source))fs.cpSync(source,path.join(backup,item),{recursive:true});}const upgrade={backup,previous:read(path.join(root,'active.json')),next:stageName,studioDigest:treeDigest(path.join(root,'data','studio')),at:Date.now()};json(path.join(backup,'upgrade.json'),upgrade);json(path.join(root,'upgrade.json'),upgrade);console.log('BACKED_UP');", 18e4);
@@ -32564,7 +32564,15 @@ var LocalRemoteController = class {
       } else {
         const unsettled = this.unsettled();
         const active = unsettled ? null : await this.activeWork();
-        const result = await manager.upgrade(true, active, ignoreUnknown && !unsettled && active === null);
+        this.prepareState = { running: true, startedAt: Date.now(), steps: { verify: { status: "pending" }, node: { status: "pending" }, upload: { status: "pending" }, install: { status: "pending" } } };
+        let result;
+        try {
+          result = await manager.upgrade(true, active, ignoreUnknown && !unsettled && active === null, (event) => {
+            this.prepareState = { ...this.prepareState, steps: { ...this.prepareState.steps, [event.step]: { status: event.status, ...event.detail ? { detail: event.detail } : {} } } };
+          });
+        } finally {
+          this.prepareState = { ...this.prepareState, running: false, finishedAt: Date.now() };
+        }
         this.check(epoch);
         this.view.upgradePending = result.deferred;
         const unknown2 = typeof result.reason === "string" && (result.reason.includes("\u672A\u77E5") || result.reason.includes("\u65E0\u6CD5\u786E\u8BA4"));

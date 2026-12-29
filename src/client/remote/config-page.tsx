@@ -162,6 +162,8 @@ export function createRemoteConfigPage(React: any, core: any) {
     const discovered = sshConfig?.hosts ?? [];
     const hostsLoading = hostsView === null && !initError;
     const prepare = store.prepareConnect;
+    const upgrading = prepare?.mode === 'upgrade';
+    const progressLabel = upgrading ? '远端更新进度' : '环境准备进度';
     const prepareRunning = prepare?.status === 'running';
     const prepareCompleted = prepare ? prepare.steps.filter((step: any) => step.status === 'done' || step.status === 'skipped').length : 0;
     const anyBusy = busy !== '' || confirmBusy || addBusy || prepareRunning;
@@ -589,26 +591,10 @@ export function createRemoteConfigPage(React: any, core: any) {
           void store.startPrepareConnect();
           return;
         } else if (current.type === 'upgrade' || current.type === 'upgradeConnect') {
-          const result = await store.upgrade(current.ignoreUnknown === true) as any;
-          const deferred = result?.deferred === true || result?.upgradePending === true || store.view.upgradePending === true;
-          if (deferred) {
-            setConfirm(null);
-            setConfirmError('');
-            return;
-          }
-          if (current.type === 'upgradeConnect') {
-            try {
-              await store.connect();
-            } catch (error) {
-              setConfirmError(`运行时已更新，但重新连接失败：${messageOf(error, '请重试连接。')}`);
-              return;
-            }
-            setConfirm(null);
-            setActionNotice('远端运行时已更新并重新连接。');
-          } else {
-            setConfirm(null);
-            setActionNotice(store.view.message || '远端运行时已更新；请重新连接后继续。');
-          }
+          setConfirm(null);
+          setConfirmError('');
+          void store.startUpgrade(current.ignoreUnknown === true, current.type === 'upgradeConnect');
+          return;
         } else if (current.type === 'defaultModel') {
           const next = await store.setDefaultModel(current.provider, current.model) as any;
           setModelConfig(next);
@@ -790,7 +776,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                     </div>
                   </div>
                 </div>
-                {view.message ? <Notice tone={ready ? 'info' : 'warn'}>{view.message}</Notice> : null}
+                {view.message && (!prepare || prepare.status === 'idle') ? <Notice tone={ready ? 'info' : 'warn'}>{view.message}</Notice> : null}
                 {phase === 'needs-update' && !view.message ? <Notice>远端运行时版本与当前客户端不一致，请先更新并连接。</Notice> : null}
                 {phase === 'auth-required' && !view.message ? <Notice>远端鉴权失效，请重新连接；已有受信服务请确认访问令牌仍然有效。</Notice> : null}
                 {phase === 'incompatible' && !view.message ? <Notice>远端运行时版本不兼容，请检查并更新后重试。</Notice> : null}
@@ -835,17 +821,17 @@ export function createRemoteConfigPage(React: any, core: any) {
                   </> : null}
                 </div>
                 {prepare && prepare.status !== 'idle' ? (
-                  <section className='cs-remotePreparePanel' aria-label='环境准备进度' aria-live='polite'>
+                  <section className='cs-remotePreparePanel' aria-label={progressLabel} aria-live='polite'>
                     <div className='cs-remotePrepareHead'>
                       <div className='cs-remotePrepareHeading'>
-                        <div className='cs-remotePrepareTitle'>{prepare.status === 'running' ? '正在准备远端环境' : prepare.status === 'done' ? '环境准备完成' : '环境准备失败'}</div>
+                        <div className='cs-remotePrepareTitle'>{prepare.status === 'running' ? (upgrading ? '正在更新远端运行时' : '正在准备远端环境') : prepare.status === 'done' ? (upgrading ? '远端运行时更新完成' : '环境准备完成') : (upgrading ? '远端运行时更新失败' : '环境准备失败')}</div>
                         <div className='cs-remotePrepareHost'>{currentHost.name}</div>
                       </div>
                       <Badge tone={prepare.status === 'done' ? 'success' : prepare.status === 'error' ? 'danger' : 'info'}>{prepare.status === 'done' ? '已完成' : prepare.status === 'error' ? '需要处理' : '进行中'}</Badge>
                     </div>
                     {prepareRunning ? <p className='cs-remoteConfigHint'>后台继续，可切换页面。</p> : null}
                     <div className='cs-remotePrepareProgress'>
-                      <div className='cs-remotePrepareBar' role='progressbar' aria-label='环境准备进度' aria-valuemin={0} aria-valuemax={prepare.steps.length} aria-valuenow={prepareCompleted} aria-valuetext={`已完成 ${prepareCompleted} / ${prepare.steps.length} 项`}>
+                      <div className='cs-remotePrepareBar' role='progressbar' aria-label={progressLabel} aria-valuemin={0} aria-valuemax={prepare.steps.length} aria-valuenow={prepareCompleted} aria-valuetext={`已完成 ${prepareCompleted} / ${prepare.steps.length} 项`}>
                         <span style={{ width: `${Math.round((prepareCompleted / Math.max(1, prepare.steps.length)) * 100)}%` }} />
                       </div>
                       <span className='cs-remotePrepareCount'>{prepareCompleted} / {prepare.steps.length} 项</span>
@@ -870,9 +856,9 @@ export function createRemoteConfigPage(React: any, core: any) {
                       ))}
                     </ol>
                     {prepare.status === 'error' ? <InlineError>{prepare.error}</InlineError> : null}
-                    {prepare.status === 'done' ? <Notice tone='info' icon='check'>远端环境已准备并连接。</Notice> : null}
+                    {prepare.status === 'done' ? <Notice tone='info' icon='check'>{upgrading ? (prepare.connectAfter ? '远端运行时已更新并重新连接。' : '远端运行时已更新；请重新连接后继续。') : '远端环境已准备并连接。'}</Notice> : null}
                     <div className='cs-remoteConfigActions'>
-                      {prepare.status === 'error' ? <Button size='sm' icon='refresh' disabled={prepareRunning} onClick={() => { void store.startPrepareConnect(); }}>重试准备并连接</Button> : null}
+                      {prepare.status === 'error' ? <Button size='sm' icon='refresh' disabled={prepareRunning} onClick={() => { void (upgrading ? store.startUpgrade(prepare.ignoreUnknown, prepare.connectAfter) : store.startPrepareConnect()); }}>{upgrading ? (prepare.connectAfter ? '重试更新并连接' : '重试更新') : '重试准备并连接'}</Button> : null}
                       {!prepareRunning ? <Button size='sm' variant='quiet' onClick={() => store.dismissPrepareConnect()}>关闭</Button> : null}
                     </div>
                   </section>

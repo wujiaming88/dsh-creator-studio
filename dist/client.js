@@ -12105,6 +12105,8 @@
           const discovered = sshConfig?.hosts ?? [];
           const hostsLoading = hostsView === null && !initError;
           const prepare = store.prepareConnect;
+          const upgrading = prepare?.mode === "upgrade";
+          const progressLabel = upgrading ? "\u8FDC\u7AEF\u66F4\u65B0\u8FDB\u5EA6" : "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6";
           const prepareRunning = prepare?.status === "running";
           const prepareCompleted = prepare ? prepare.steps.filter((step) => step.status === "done" || step.status === "skipped").length : 0;
           const anyBusy = busy !== "" || confirmBusy || addBusy || prepareRunning;
@@ -12518,26 +12520,10 @@
                 void store.startPrepareConnect();
                 return;
               } else if (current.type === "upgrade" || current.type === "upgradeConnect") {
-                const result = await store.upgrade(current.ignoreUnknown === true);
-                const deferred = result?.deferred === true || result?.upgradePending === true || store.view.upgradePending === true;
-                if (deferred) {
-                  setConfirm(null);
-                  setConfirmError("");
-                  return;
-                }
-                if (current.type === "upgradeConnect") {
-                  try {
-                    await store.connect();
-                  } catch (error62) {
-                    setConfirmError(`\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\uFF0C\u4F46\u91CD\u65B0\u8FDE\u63A5\u5931\u8D25\uFF1A${messageOf(error62, "\u8BF7\u91CD\u8BD5\u8FDE\u63A5\u3002")}`);
-                    return;
-                  }
-                  setConfirm(null);
-                  setActionNotice("\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\u5E76\u91CD\u65B0\u8FDE\u63A5\u3002");
-                } else {
-                  setConfirm(null);
-                  setActionNotice(store.view.message || "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\uFF1B\u8BF7\u91CD\u65B0\u8FDE\u63A5\u540E\u7EE7\u7EED\u3002");
-                }
+                setConfirm(null);
+                setConfirmError("");
+                void store.startUpgrade(current.ignoreUnknown === true, current.type === "upgradeConnect");
+                return;
               } else if (current.type === "defaultModel") {
                 const next = await store.setDefaultModel(current.provider, current.model);
                 setModelConfig(next);
@@ -12742,7 +12728,7 @@
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: currentHost.mode === "managed" ? "SSH \u4E3B\u673A" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: phaseTone, children: phaseLabel })
                 ] }) }) }),
-                view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: ready ? "info" : "warn", children: view.message }) : null,
+                view.message && (!prepare || prepare.status === "idle") ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: ready ? "info" : "warn", children: view.message }) : null,
                 phase === "needs-update" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0E\u5F53\u524D\u5BA2\u6237\u7AEF\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u5148\u66F4\u65B0\u5E76\u8FDE\u63A5\u3002" }) : null,
                 phase === "auth-required" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDC\u7AEF\u9274\u6743\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\uFF1B\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1\u8BF7\u786E\u8BA4\u8BBF\u95EE\u4EE4\u724C\u4ECD\u7136\u6709\u6548\u3002" }) : null,
                 phase === "incompatible" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { children: "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u7248\u672C\u4E0D\u517C\u5BB9\uFF0C\u8BF7\u68C0\u67E5\u5E76\u66F4\u65B0\u540E\u91CD\u8BD5\u3002" }) : null,
@@ -12787,17 +12773,17 @@
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
                   ] }) : null
                 ] }),
-                prepare && prepare.status !== "idle" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remotePreparePanel", "aria-label": "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6", "aria-live": "polite", children: [
+                prepare && prepare.status !== "idle" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remotePreparePanel", "aria-label": progressLabel, "aria-live": "polite", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareHead", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareHeading", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareTitle", children: prepare.status === "running" ? "\u6B63\u5728\u51C6\u5907\u8FDC\u7AEF\u73AF\u5883" : prepare.status === "done" ? "\u73AF\u5883\u51C6\u5907\u5B8C\u6210" : "\u73AF\u5883\u51C6\u5907\u5931\u8D25" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareTitle", children: prepare.status === "running" ? upgrading ? "\u6B63\u5728\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6" : "\u6B63\u5728\u51C6\u5907\u8FDC\u7AEF\u73AF\u5883" : prepare.status === "done" ? upgrading ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u66F4\u65B0\u5B8C\u6210" : "\u73AF\u5883\u51C6\u5907\u5B8C\u6210" : upgrading ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u66F4\u65B0\u5931\u8D25" : "\u73AF\u5883\u51C6\u5907\u5931\u8D25" }),
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareHost", children: currentHost.name })
                     ] }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: prepare.status === "done" ? "success" : prepare.status === "error" ? "danger" : "info", children: prepare.status === "done" ? "\u5DF2\u5B8C\u6210" : prepare.status === "error" ? "\u9700\u8981\u5904\u7406" : "\u8FDB\u884C\u4E2D" })
                   ] }),
                   prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "cs-remoteConfigHint", children: "\u540E\u53F0\u7EE7\u7EED\uFF0C\u53EF\u5207\u6362\u9875\u9762\u3002" }) : null,
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remotePrepareProgress", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareBar", role: "progressbar", "aria-label": "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6", "aria-valuemin": 0, "aria-valuemax": prepare.steps.length, "aria-valuenow": prepareCompleted, "aria-valuetext": `\u5DF2\u5B8C\u6210 ${prepareCompleted} / ${prepare.steps.length} \u9879`, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { width: `${Math.round(prepareCompleted / Math.max(1, prepare.steps.length) * 100)}%` } }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remotePrepareBar", role: "progressbar", "aria-label": progressLabel, "aria-valuemin": 0, "aria-valuemax": prepare.steps.length, "aria-valuenow": prepareCompleted, "aria-valuetext": `\u5DF2\u5B8C\u6210 ${prepareCompleted} / ${prepare.steps.length} \u9879`, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { width: `${Math.round(prepareCompleted / Math.max(1, prepare.steps.length) * 100)}%` } }) }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remotePrepareCount", children: [
                       prepareCompleted,
                       " / ",
@@ -12819,11 +12805,11 @@
                     ] })
                   ] }, step.key)) }),
                   prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: prepare.error }) : null,
-                  prepare.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002" }) : null,
+                  prepare.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: upgrading ? prepare.connectAfter ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\u5E76\u91CD\u65B0\u8FDE\u63A5\u3002" : "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\uFF1B\u8BF7\u91CD\u65B0\u8FDE\u63A5\u540E\u7EE7\u7EED\u3002" : "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002" }) : null,
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigActions", children: [
                     prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "refresh", disabled: prepareRunning, onClick: () => {
-                      void store.startPrepareConnect();
-                    }, children: "\u91CD\u8BD5\u51C6\u5907\u5E76\u8FDE\u63A5" }) : null,
+                      void (upgrading ? store.startUpgrade(prepare.ignoreUnknown, prepare.connectAfter) : store.startPrepareConnect());
+                    }, children: upgrading ? prepare.connectAfter ? "\u91CD\u8BD5\u66F4\u65B0\u5E76\u8FDE\u63A5" : "\u91CD\u8BD5\u66F4\u65B0" : "\u91CD\u8BD5\u51C6\u5907\u5E76\u8FDE\u63A5" }) : null,
                     !prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", onClick: () => store.dismissPrepareConnect(), children: "\u5173\u95ED" }) : null
                   ] })
                 ] }) : null,
@@ -33111,7 +33097,7 @@
         return PREPARE_STEP_DEFS.map((step) => ({ ...step, status: "pending" }));
       }
       function idlePrepareConnectState() {
-        return { status: "idle", hostId: "", steps: prepareConnectSteps(), currentKey: null, error: "", startedAt: null, finishedAt: null };
+        return { status: "idle", mode: "prepare", connectAfter: true, ignoreUnknown: false, hostId: "", steps: prepareConnectSteps(), currentKey: null, error: "", startedAt: null, finishedAt: null };
       }
       function prepareErrorMessage(error62, fallback) {
         return error62 instanceof Error && error62.message ? error62.message : fallback;
@@ -33606,6 +33592,9 @@
           const job = ++this.prepareJob;
           this.prepareConnectState = {
             status: "running",
+            mode: "prepare",
+            connectAfter: true,
+            ignoreUnknown: false,
             hostId,
             steps: prepareConnectSteps(),
             currentKey: "verify",
@@ -33718,16 +33707,112 @@
             if (timer) clearInterval(timer);
           }
         }
+        /**
+         * Run upgrade (and optional reconnect) as one background job using the same
+         * progress panel as prepare-connect. The confirmation modal closes immediately.
+         */
+        startUpgrade(ignoreUnknown = false, connectAfter = true) {
+          if (this.disposed) return Promise.resolve(null);
+          if (this.prepareConnectRun) return this.prepareConnectRun;
+          const hostId = this.currentView.host?.id ?? "";
+          if (!hostId) return Promise.resolve(null);
+          const job = ++this.prepareJob;
+          this.prepareConnectState = {
+            status: "running",
+            mode: "upgrade",
+            connectAfter,
+            ignoreUnknown,
+            hostId,
+            steps: prepareConnectSteps(),
+            currentKey: "verify",
+            error: "",
+            startedAt: Date.now(),
+            finishedAt: null
+          };
+          this.emit();
+          let run;
+          run = this.runUpgrade(job, ignoreUnknown).finally(() => {
+            if (this.prepareConnectRun === run) this.prepareConnectRun = null;
+          });
+          this.prepareConnectRun = run;
+          return run;
+        }
+        async runUpgrade(job, ignoreUnknown) {
+          let timer = null;
+          try {
+            this.suspendAutoRecovery();
+            const upgradePromise = this.api.upgrade(ignoreUnknown);
+            timer = setInterval(() => {
+              void this.pollPrepareProgress(job);
+            }, 500);
+            void this.pollPrepareProgress(job);
+            const result = await upgradePromise;
+            if (timer) {
+              clearInterval(timer);
+              timer = null;
+            }
+            if (job !== this.prepareJob || this.disposed) return null;
+            await this.pollPrepareProgress(job, true);
+            if (job !== this.prepareJob || this.disposed) return null;
+            await this.refresh();
+            if (job !== this.prepareJob || this.disposed) return null;
+            const deferred = result?.deferred === true || result?.upgradePending === true || this.currentView.upgradePending === true;
+            if (deferred) throw new Error(this.currentView.message || result?.message || "\u66F4\u65B0\u5DF2\u5EF6\u671F\uFF1A\u8FDC\u7AEF\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u5DE5\u4F5C\u3002");
+            const serverSteps = this.prepareConnectState.steps.filter((step) => REMOTE_PREPARE_SERVER_STEPS.includes(step.key));
+            if (!serverSteps.some((step) => step.status === "error")) {
+              for (const key of REMOTE_PREPARE_SERVER_STEPS) {
+                const step = this.prepareConnectState.steps.find((item) => item.key === key);
+                if (step && (step.status === "pending" || step.status === "active")) {
+                  this.prepareConnectState = {
+                    ...this.prepareConnectState,
+                    steps: this.prepareConnectState.steps.map((item) => item.key === key ? { ...item, status: "done", detail: item.detail || "\u5DF2\u5B8C\u6210" } : item)
+                  };
+                }
+              }
+              this.emit();
+            }
+            this.updatePrepareStep("start", "done", "\u8FDC\u7AEF\u670D\u52A1\u5DF2\u542F\u52A8");
+            if (this.prepareConnectState.connectAfter) {
+              this.updatePrepareStep("connect", "active", "\u5EFA\u7ACB SSH \u96A7\u9053\uFF0C\u8BFB\u53D6\u8FDC\u7AEF\u80FD\u529B\u4E0E\u5FEB\u7167");
+              const view = await this.connect();
+              if (job !== this.prepareJob || this.disposed) return null;
+              this.updatePrepareStep("connect", "done", "\u5DF2\u8FDE\u63A5\u5E76\u5B8C\u6210\u9884\u68C0");
+              this.prepareConnectState = { ...this.prepareConnectState, status: "done", currentKey: null, error: "", finishedAt: Date.now() };
+              this.emit();
+              return view;
+            }
+            this.updatePrepareStep("connect", "skipped", "\u672A\u8BF7\u6C42\u81EA\u52A8\u91CD\u8FDE\uFF1B\u8BF7\u624B\u52A8\u8FDE\u63A5");
+            this.prepareConnectState = { ...this.prepareConnectState, status: "done", currentKey: null, error: "", finishedAt: Date.now() };
+            this.emit();
+            return this.currentView;
+          } catch (error62) {
+            if (timer) {
+              clearInterval(timer);
+              timer = null;
+            }
+            if (job !== this.prepareJob || this.disposed) return null;
+            await this.pollPrepareProgress(job, true);
+            if (job !== this.prepareJob || this.disposed) return null;
+            await this.refresh().catch(() => void 0);
+            if (job !== this.prepareJob || this.disposed) return null;
+            this.failPrepareConnect(error62, job);
+            return null;
+          } finally {
+            if (timer) clearInterval(timer);
+          }
+        }
         failPrepareConnect(error62, job) {
           if (job !== this.prepareJob || this.disposed) return;
           const message = prepareErrorMessage(error62, "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002");
+          const fallbackLabel = this.prepareConnectState.mode === "upgrade" ? "\u8FDC\u7AEF\u66F4\u65B0" : "\u73AF\u5883\u51C6\u5907";
           const failed = this.prepareConnectState.steps.find((step) => step.status === "error") ?? this.prepareConnectState.steps.find((step) => step.status === "active") ?? this.prepareConnectState.steps.find((step) => step.key === this.prepareConnectState.currentKey);
-          const steps = this.prepareConnectState.steps.map((step) => step === failed ? { ...step, status: "error", detail: message } : step);
+          const stepDetail = this.prepareConnectState.mode === "upgrade" ? "\u66F4\u65B0\u672A\u5B8C\u6210\uFF0C\u8BF7\u67E5\u770B\u4E0B\u65B9\u8BF4\u660E\u3002" : message;
+          const steps = this.prepareConnectState.steps.map((step) => step === failed ? { ...step, status: "error", detail: stepDetail } : step);
           this.prepareConnectState = {
             ...this.prepareConnectState,
             status: "error",
             currentKey: failed?.key ?? null,
-            error: `${failed?.label ?? "\u73AF\u5883\u51C6\u5907"}\u5931\u8D25\uFF1A${message}`,
+            error: `${failed?.label ?? fallbackLabel}\u5931\u8D25\uFF1A${message}`,
             finishedAt: Date.now(),
             steps
           };

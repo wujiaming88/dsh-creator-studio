@@ -731,7 +731,7 @@ export function createCreatePages(React: any, core: any) {
       return artifact.kind !== 'other' && !link.canPreview;
     });
     return (
-      <Card as="article" className="cs-taskCard" aria-label={`任务：${title}`}>
+      <Card as="article" className={`cs-taskCard${deliverablesOpen ? ' cs-taskCard--deliverablesOpen' : ''}`} aria-label={`任务：${title}`}>
         <div className="cs-taskTop">
           <div className="cs-taskHeading">
             <span className="cs-taskPanelTitle">当前任务</span>

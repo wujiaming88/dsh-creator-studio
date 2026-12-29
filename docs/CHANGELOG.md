@@ -2,6 +2,13 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.21：任务与交付抽屉交付区填满剩余高度
+
+- **问题**：任务与交付 Drawer 展开交付文件时，`.cs-deliverablesBody` 固定 `max-height: min(300px, 34vh)`，即使有 25 个交付文件也只显示约两行图片，抽屉下方留下大段空白。
+- **交付区填充**：交付展开时 `.cs-taskCard--deliverablesOpen` 让 Drawer 内任务面板 / 列表 / 卡片 / 交付区以 flex 填满剩余高度；`.cs-deliverablesBody` 取消固定 `max-height` 并内部滚动，交付网格随抽屉高度展示更多图片 / 文档。交付折叠时仍默认收起。
+- **版本**：插件版本提升到 `0.27.21`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+- **边界**：未在真实 DSH 窗口重载 / 截图，新交付区填充的真实窗口视觉验收待补；展开态状态类、CSS 契约与既有交付文件交互由 jsdom / 设计契约测试覆盖。
+
 ## v0.27.20：远端技术信息改为图标悬浮卡片
 
 - **问题**：远端配置页的「技术信息」占用一整行折叠区，信息密度低；展开后还会把下方模型 / Bot 内容推远。

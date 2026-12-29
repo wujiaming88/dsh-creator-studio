@@ -257,7 +257,7 @@ export class LocalRemoteController {
   async disconnect():Promise<RemoteView>{await this.init();this.autoReconnect=false;this.reconnectAttempts=0;await this.cleanup();await this.store.disconnect();this.view={...this.view,phase:this.view.host?'disconnected':'unconfigured',capabilities:undefined,message:'已断开观察；远端任务不会被取消。'};return this.status();}
   private async cleanup(preserveObservation=false){if(this.reconnectTimer){clearTimeout(this.reconnectTimer);this.reconnectTimer=undefined;}this.reconnectScheduled=false;if(!preserveObservation)this.rejectReconnectWaiters(new RemoteClientError('DISCONNECTED'));this.muxReconnect=undefined;++this.generation;if(!preserveObservation){for(const observer of this.observers)observer.abort();this.observers.clear();}this.interactions.clear();this.client?.close();this.client=undefined;const tunnel=this.tunnel;this.tunnel=undefined;const manager=this.manager;this.manager=undefined;await tunnel?.close();await manager?.closeLocal();}
   async close():Promise<void>{if(this.closed)return;this.closed=true;this.autoReconnect=false;this.reconnectAttempts=0;await this.cleanup();this.decisions.clear();await this.writes;}
-  private async lifecycle(kind:'prepare'|'start'|'upgrade',confirmed:boolean){
+  private async lifecycle(kind:'prepare'|'start'|'upgrade',confirmed:boolean,ignoreUnknown=false){
     return this.serial(async()=>{
       await this.init();if(confirmed!==true)fail('CONFIRMATION_REQUIRED');
       const host=this.view.host;if(!host)fail('INVALID_CONFIG');
@@ -312,9 +312,12 @@ export class LocalRemoteController {
         }
       }
       else {
-        const result=await manager.upgrade(true,this.unsettled()?null:await this.activeWork());
+        const unsettled=this.unsettled();
+        const active=unsettled?null:await this.activeWork();
+        const result=await manager.upgrade(true,active,ignoreUnknown&&!unsettled&&active===null);
         this.check(epoch);this.view.upgradePending=result.deferred;
-        this.view.message=result.deferred?'存在活跃工作或状态未知，更新已延期。':'更新完成，请重新连接。';
+        const unknown=typeof result.reason==='string'&&(result.reason.includes('未知')||result.reason.includes('无法确认'));
+        this.view.message=result.deferred?(unknown?'远端存在状态未知的任务，更新已延期；如确认没有需要保留的运行中任务，可在远端配置页选择忽略未知状态更新。':'远端存在运行中的任务，更新已延期；请等待任务结束后再检查。'):'更新完成，请重新连接。';
         if(!result.deferred){
           const service=result.service,identity=this.identities[host!.id];
           const expectedDeployment=host!.deploymentId??identity?.deploymentId;
@@ -334,7 +337,7 @@ export class LocalRemoteController {
       return this.status();
     });
   }
-  prepare(confirmed:boolean){return this.lifecycle('prepare',confirmed);} start(confirmed:boolean){return this.lifecycle('start',confirmed);} upgrade(confirmed:boolean){return this.lifecycle('upgrade',confirmed);}
+  prepare(confirmed:boolean){return this.lifecycle('prepare',confirmed);} start(confirmed:boolean){return this.lifecycle('start',confirmed);} upgrade(confirmed:boolean,ignoreUnknown=false){return this.lifecycle('upgrade',confirmed,ignoreUnknown);}
   prepareProgress():RemotePrepareProgress{this.assert();return structuredClone(this.prepareState);}
   async deploySources(){await this.init();try{return (await this.options.loadLocalData()).roles.map(({id,name,revision})=>({id,name,revision}));}catch{throw new RemoteClientError('LOCAL_SOURCE_UNAVAILABLE');}}
   sources(){return this.deploySources();}
@@ -522,7 +525,7 @@ export function createRemoteControlRoute(controller:LocalRemoteController,connec
   case '/prepare':result=await controller.prepare(b.confirmed===true);break;
   case '/prepare/progress':result=controller.prepareProgress();break;
   case '/start':result=await controller.start(b.confirmed===true);break;
-  case '/upgrade':result=await controller.upgrade(b.confirmed===true);break;
+  case '/upgrade':result=await controller.upgrade(b.confirmed===true,b.ignoreUnknown===true);break;
   case '/deploy/sources':result=await controller.deploySources();break;
   case '/deploy':result=await controller.deploy(id(b.roleId));break;
   case '/snapshot':result=await controller.snapshot(q.get('conversationId')??undefined);break;

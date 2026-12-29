@@ -25,7 +25,7 @@ const { RemoteConfigPage } = createRemoteConfigPage(React, createCore(React));
 const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'managed', sshAlias: 'devbox', sshHost: '10.0.0.2', sshUser: 'dev', sshPort: 2222 };
 const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'external', url: 'https://trusted.example' };
 const capabilities: RemoteCapabilities = {
-  protocol: 1, version: '0.27.5', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
+  protocol: 1, version: '0.27.6', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
   nodeVersion: '24.1.0', dshVersion: '0.4.0', bootId: 'boot-1', runtimeOnly: true, activeWork: false,
 };
 
@@ -1339,13 +1339,15 @@ describe('remote config page · host lifecycle', () => {
     fireEvent.click(await screen.findByRole('button', { name: '用此主机创作' }));
     expect(onUse).toHaveBeenCalledTimes(1);
     (f.api.upgrade as any).mockImplementationOnce(async () => {
-      f.setView({ ...f.view, upgradePending: true });
-      return { ...f.view, upgradePending: true };
+      const message = '远端存在状态未知的任务，更新已延期；如确认没有需要保留的运行中任务，可在远端配置页选择忽略未知状态更新。';
+      f.setView({ ...f.view, upgradePending: true, message });
+      return { ...f.view, upgradePending: true, message };
     });
     fireEvent.click(screen.getByRole('button', { name: '检查并更新' }));
     const deferredDialog = await screen.findByRole('dialog', { name: '检查并更新远端运行时？' });
     fireEvent.click(within(deferredDialog).getByRole('button', { name: '确认更新' }));
     expect(await screen.findByText(/更新已延期/)).toBeTruthy();
+    expect(screen.getAllByText(/更新已延期/)).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(f.api.connect).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '检查并更新' }));
@@ -1370,6 +1372,17 @@ describe('remote config page · host lifecycle', () => {
     await waitFor(() => expect(f.api.upgrade).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(f.api.connect).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('远端运行时已更新并重新连接。')).toBeTruthy();
+  });
+
+  it('offers an explicit ignore-unknown update and confirms the risk once', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'needs-update', capabilities: { ...capabilities, activeWork: null } }, hosts: savedHosts(hostA) });
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('button', { name: '忽略未知状态更新' }));
+    const dialog = await screen.findByRole('dialog', { name: '忽略未知状态并更新远端运行时？' });
+    expect(within(dialog).getByText(/可能中断仍在进行的任务/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '仍然更新' }));
+    await waitFor(() => expect(f.api.upgrade).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(f.api.connect).toHaveBeenCalledTimes(1));
   });
 
   it('shows host action errors without losing the saved host', async () => {

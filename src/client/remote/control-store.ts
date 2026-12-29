@@ -685,7 +685,7 @@ export class RemoteControlStore {
     };
     this.emit();
   }
-  upgrade(): Promise<unknown> { return this.runLifecycle(() => this.api.upgrade()); }
+  upgrade(ignoreUnknown = false): Promise<unknown> { return this.runLifecycle(() => this.api.upgrade(ignoreUnknown)); }
 
   deploy(roleId: string): Promise<RemoteDeploymentResult> {
     return this.api.deploy(roleId) as Promise<RemoteDeploymentResult>;

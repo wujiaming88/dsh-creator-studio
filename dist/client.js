@@ -12134,6 +12134,7 @@
           const phaseLabel = PHASE_LABELS[phase] || phase;
           const phaseTone = PHASE_TONES[phase] || "neutral";
           const activeWorkLabel = view.capabilities ? view.capabilities.activeWork === true ? "\u6709" : view.capabilities.activeWork === false ? "\u65E0" : "\u672A\u77E5" : "";
+          const unknownActiveWork = Boolean(view.capabilities) && view.capabilities?.activeWork !== true && view.capabilities?.activeWork !== false;
           useEffect14(() => {
             if (!isActive) return;
             let cancelled = false;
@@ -12464,7 +12465,7 @@
             if (confirm.type === "remove") return `\u79FB\u9664\u300C${confirm.name}\u300D\uFF1F`;
             if (confirm.type === "addDiscovered") return `\u6DFB\u52A0\u300C${confirm.host.name}\u300D\u5E76\u5207\u6362\uFF1F`;
             if (confirm.type === "prepareConnect") return "\u51C6\u5907\u73AF\u5883\u5E76\u8FDE\u63A5\uFF1F";
-            if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return "\u68C0\u67E5\u5E76\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6\uFF1F";
+            if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return confirm.ignoreUnknown ? "\u5FFD\u7565\u672A\u77E5\u72B6\u6001\u5E76\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6\uFF1F" : "\u68C0\u67E5\u5E76\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6\uFF1F";
             if (confirm.type === "deploy") return "\u90E8\u7F72\u9009\u5B9A\u6A21\u677F\u5230\u8FDC\u7AEF\uFF1F";
             if (confirm.type === "defaultModel") return `\u5C06\u9ED8\u8BA4\u6A21\u578B\u8BBE\u4E3A\u300C${confirm.modelLabel}\u300D\uFF1F`;
             return "";
@@ -12476,7 +12477,7 @@
             else if (confirm.type === "remove") message = `\u53EA\u5220\u9664\u96D5\u9F99\u9601\u672C\u673A\u4FDD\u5B58\u7684\u4E3B\u673A\u914D\u7F6E\uFF0C\u4E0D\u4F1A\u5220\u9664\u8FDC\u7AEF\u6587\u4EF6\u3001\u4EFB\u52A1\u6216\u6570\u636E\u3002${confirm.active ? "\u8FD9\u662F\u5F53\u524D\u4E3B\u673A\uFF0C\u79FB\u9664\u540E\u4F1A\u65AD\u5F00\u672C\u5730\u89C2\u5BDF\u3002" : ""}`;
             else if (confirm.type === "addDiscovered") message = "\u4FDD\u5B58\u5230\u672C\u673A\u914D\u7F6E\u5E76\u8BBE\u4E3A\u5F53\u524D\u4E3B\u673A\uFF1B\u5207\u6362\u53EA\u65AD\u5F00\u65E7\u4E3B\u673A\u7684\u672C\u5730\u89C2\u5BDF\uFF0C\u4E0D\u53D6\u6D88\u8FDC\u7AEF\u4EFB\u52A1\u3002";
             else if (confirm.type === "prepareConnect") message = "\u51C6\u5907\u8FDC\u7AEF\u4E13\u7528\u76EE\u5F55\u4E2D\u7684 Node\u3001DSH \u4E0E\u96D5\u9F99\u9601\u8FD0\u884C\u65F6\uFF0C\u7136\u540E\u542F\u52A8\u4E13\u7528\u670D\u52A1\u5E76\u8FDE\u63A5\uFF1B\u4E0D\u4F1A\u8986\u76D6\u7CFB\u7EDF Node\uFF0C\u4E5F\u4E0D\u4F1A\u542F\u52A8\u6A21\u578B\u4EFB\u52A1\u3002\u4EC5\u8FDE\u63A5\u4E0D\u4F1A\u81EA\u52A8\u5B89\u88C5\u6216\u542F\u52A8\u3002";
-            else if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") message = `\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u4EFB\u52A1\u65F6\uFF0C\u66F4\u65B0\u4F1A\u5EF6\u671F\uFF0C\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\uFF1B\u66F4\u65B0\u5B8C\u6210\u4F1A\u65AD\u5F00\u5F53\u524D\u89C2\u5BDF\u3002${confirm.type === "upgradeConnect" ? "\u66F4\u65B0\u6210\u529F\u540E\u4F1A\u91CD\u65B0\u8FDE\u63A5\u5E76\u9884\u68C0\u3002" : ""}`;
+            else if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") message = confirm.ignoreUnknown ? `\u8FDC\u7AEF\u5B58\u5728\u65E0\u6CD5\u786E\u8BA4\u72B6\u6001\u7684\u4EFB\u52A1\uFF08\u4F8B\u5982\u7ED3\u679C\u672A\u77E5\u7684\u5A92\u4F53\u751F\u6210\uFF09\u3002\u7EE7\u7EED\u4F1A\u91CD\u542F\u8FDC\u7AEF\u670D\u52A1\uFF0C\u53EF\u80FD\u4E2D\u65AD\u4ECD\u5728\u8FDB\u884C\u7684\u4EFB\u52A1\uFF0C\u4E14\u4E0D\u4F1A\u81EA\u52A8\u91CD\u653E\uFF1B\u53EA\u6709\u786E\u8BA4\u6CA1\u6709\u9700\u8981\u4FDD\u7559\u7684\u8FD0\u884C\u4E2D\u4EFB\u52A1\u65F6\u624D\u7EE7\u7EED\u3002\u66F4\u65B0\u5B8C\u6210\u4F1A\u65AD\u5F00\u5F53\u524D\u89C2\u5BDF\u3002${confirm.type === "upgradeConnect" ? "\u66F4\u65B0\u6210\u529F\u540E\u4F1A\u91CD\u65B0\u8FDE\u63A5\u5E76\u9884\u68C0\u3002" : ""}` : `\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u4EFB\u52A1\u65F6\uFF0C\u66F4\u65B0\u4F1A\u5EF6\u671F\uFF0C\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\uFF1B\u66F4\u65B0\u5B8C\u6210\u4F1A\u65AD\u5F00\u5F53\u524D\u89C2\u5BDF\u3002${confirm.type === "upgradeConnect" ? "\u66F4\u65B0\u6210\u529F\u540E\u4F1A\u91CD\u65B0\u8FDE\u63A5\u5E76\u9884\u68C0\u3002" : ""}`;
             else if (confirm.type === "deploy") message = `\u90E8\u7F72\u672C\u673A Bot\u300C${confirm.name || confirm.roleId}\u300D\u53CA\u5176\u7ED1\u5B9A\u7684 stable Skill \u4E3A\u8FDC\u7AEF\u72EC\u7ACB\u526F\u672C\uFF1B\u4E0D\u81EA\u52A8\u8986\u76D6\uFF0C\u4E5F\u4E0D\u4F1A\u540C\u6B65\u5DF2\u6709\u4F1A\u8BDD\u3002`;
             else if (confirm.type === "defaultModel") message = `\u65B0\u5BF9\u8BDD\u672A\u6307\u5B9A\u6A21\u578B\u65F6\u4F7F\u7528\u300C${confirm.modelLabel}\u300D\uFF1B\u4E0D\u5F71\u54CD\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u6A21\u578B\u670D\u52A1\u3002`;
             return confirmError ? `${message} ${confirmError}` : message;
@@ -12487,7 +12488,7 @@
             if (confirm.type === "remove") return "\u79FB\u9664\u4E3B\u673A";
             if (confirm.type === "addDiscovered") return "\u6DFB\u52A0\u5E76\u5207\u6362";
             if (confirm.type === "prepareConnect") return "\u51C6\u5907\u5E76\u8FDE\u63A5";
-            if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return "\u786E\u8BA4\u66F4\u65B0";
+            if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return confirm.ignoreUnknown ? "\u4ECD\u7136\u66F4\u65B0" : "\u786E\u8BA4\u66F4\u65B0";
             if (confirm.type === "deploy") return "\u786E\u8BA4\u90E8\u7F72";
             if (confirm.type === "defaultModel") return "\u8BBE\u4E3A\u9ED8\u8BA4";
             return "\u786E\u8BA4";
@@ -12517,11 +12518,11 @@
                 void store.startPrepareConnect();
                 return;
               } else if (current.type === "upgrade" || current.type === "upgradeConnect") {
-                const result = await store.upgrade();
+                const result = await store.upgrade(current.ignoreUnknown === true);
                 const deferred = result?.deferred === true || result?.upgradePending === true || store.view.upgradePending === true;
                 if (deferred) {
                   setConfirm(null);
-                  setActionNotice("\u66F4\u65B0\u5DF2\u5EF6\u671F\uFF1A\u8FDC\u7AEF\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u5DE5\u4F5C\uFF0C\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\uFF1B\u8BF7\u5728\u4EFB\u52A1\u7ED3\u675F\u540E\u7684\u5B89\u5168\u7A97\u53E3\u518D\u68C0\u67E5\u3002");
+                  setConfirmError("");
                   return;
                 }
                 if (current.type === "upgradeConnect") {
@@ -12762,10 +12763,12 @@
                   ready ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                     onUseForCreation ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "sparkle", disabled: anyBusy, onClick: () => onUseForCreation(), children: "\u7528\u6B64\u4E3B\u673A\u521B\u4F5C" }) : null,
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgrade" }), children: "\u68C0\u67E5\u5E76\u66F4\u65B0" }),
+                    unknownActiveWork && view.upgradePending ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "alert", disabled: anyBusy, onClick: () => setConfirm({ type: "upgrade", ignoreUnknown: true }), children: "\u5FFD\u7565\u672A\u77E5\u72B6\u6001\u66F4\u65B0" }) : null,
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
                   ] }) : null,
                   phase === "needs-update" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgradeConnect" }), children: "\u66F4\u65B0\u5E76\u8FDE\u63A5" }),
+                    unknownActiveWork ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "alert", disabled: anyBusy, onClick: () => setConfirm({ type: "upgradeConnect", ignoreUnknown: true }), children: "\u5FFD\u7565\u672A\u77E5\u72B6\u6001\u66F4\u65B0" }) : null,
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
                   ] }) : null,
                   phase === "auth-required" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
@@ -12775,6 +12778,7 @@
                   ] }) : null,
                   phase === "incompatible" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { variant: "primary", icon: "refresh", disabled: anyBusy, onClick: () => setConfirm({ type: "upgradeConnect" }), children: "\u66F4\u65B0\u5E76\u8FDE\u63A5" }),
+                    unknownActiveWork ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { icon: "alert", disabled: anyBusy, onClick: () => setConfirm({ type: "upgradeConnect", ignoreUnknown: true }), children: "\u5FFD\u7565\u672A\u77E5\u72B6\u6001\u66F4\u65B0" }) : null,
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { disabled: anyBusy, onClick: disconnectHost, children: "\u65AD\u5F00\u89C2\u5BDF" })
                   ] }) : null,
                   phase === "error" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
@@ -33064,7 +33068,7 @@
           prepare: () => request("/prepare", { confirmed: true }, false, 9e5),
           prepareProgress: () => request("/prepare/progress"),
           start: () => request("/start", { confirmed: true }, false, 18e4),
-          upgrade: () => request("/upgrade", { confirmed: true }, false, 6e5),
+          upgrade: (ignoreUnknown = false) => request("/upgrade", { confirmed: true, ...ignoreUnknown ? { ignoreUnknown: true } : {} }, false, 6e5),
           deploy: (roleId) => request("/deploy", { roleId }, false, 18e4),
           deploySources: () => request("/deploy/sources"),
           snapshot: (conversationId) => request("/snapshot" + (conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : "")),
@@ -33729,8 +33733,8 @@
           };
           this.emit();
         }
-        upgrade() {
-          return this.runLifecycle(() => this.api.upgrade());
+        upgrade(ignoreUnknown = false) {
+          return this.runLifecycle(() => this.api.upgrade(ignoreUnknown));
         }
         deploy(roleId) {
           return this.api.deploy(roleId);

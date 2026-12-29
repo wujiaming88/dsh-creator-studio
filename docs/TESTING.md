@@ -1,4 +1,14 @@
-# 测试与验证（v0.27.28 · 远端更新后台进度）
+# 测试与验证（v0.27.29 · 上下文胶囊整行完整显示）
+
+## v0.27.29 上下文胶囊整行完整显示（2026-12-29）
+
+- **修复范围**：`.cs-createHeading` 改为 `display: contents`，标题行与顶部操作同排（`order:1` / `order:2`），胶囊条 `order:3; flex:1 0 100%` 独占标题下方整行；移除 `@media (min-width: 1800px)` 强制单行，五个胶囊按内容宽度完整显示、不压缩截断，空间足够时自然单行、较窄窗口自然换行。
+- **完整 `pnpm verify` exit 0**：**62 files / 1228 tests** 全部通过；statements **95.92%** / branches **90.00%** / functions **97.23%** / lines **98.48%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **布局验证**：设计契约锁定 `display: contents`、标题 `order:1`、操作 `order:2`、胶囊条 `order:3; flex:1 0 100%`、`flex-wrap: wrap`，且不存在 `@media (min-width: 1800px)`。无头 Chrome 模拟：1432px 主区下胶囊条可用宽度 1368px，五个胶囊自然宽度约 1124px，单行且文字完整；970px 主区下自然换行为两行，不压缩截断。
+- **版本**：插件 `0.27.29`；远端运行时保持 `0.27.6`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+- **边界**：未在真实 DSH 窗口重新加载 / 截图，修复后的真实窗口视觉验收待补；本轮未操作真实远端（`devbox2` 已由用户升级到 `0.27.6` / PID 343533，`devbox_sg` 仍 `0.27.4` / PID 117841）。
+
+以下 v0.27.28 及更早记录保留当时事实与哈希，不作为 v0.27.29 的自动化结果。
 
 ## v0.27.28 远端更新后台进度（2026-12-29）
 

@@ -4,6 +4,7 @@ import { RemoteApiError, type RemoteApi, type RemoteEvent } from './api';
 import { RemoteChatWindow, RemoteSessionStore, remoteOperationMemoryKey } from './session-store';
 import { remoteBriefDigest } from './brief-digest';
 import { REMOTE_PHASE_LABELS } from '../work-location';
+import { createConversationModelPicker, createRuntimeModelPicker } from '../composer-model-picker';
 
 const HEX64 = /^[a-f0-9]{64}$/;
 const INITIAL_HISTORY_MESSAGES = 5;
@@ -41,6 +42,8 @@ function isTransportError(error: unknown): boolean {
  */
 export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: any) {
   const { useState, useEffect, useRef, useMemo, useSyncExternalStore } = React;
+  const ConversationModelPicker = createConversationModelPicker(React, core);
+  const RuntimeModelPicker = createRuntimeModelPicker(React, core);
   const {
     Button, IconButton, Field, TextInput, Select, Modal, ConfirmDialog, Notice, InlineError,
     Spinner, Icon, ErrorBoundary,
@@ -226,6 +229,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const ready = view.phase === 'ready' && Boolean(view.host) && Boolean(sessionStore);
     const snapshot = sessionStore?.snapshot || null;
     const data = snapshot?.data;
+    const runtimeCatalog = data?.runtimeCatalog;
     const conversations = data?.conversations || [];
     const conversation = conversations.find((item: any) => item.id === current && !item.archivedAt) || null;
     const creation = conversation ? data?.creations?.find((item: any) => item.conversationId === conversation.id) || null : null;
@@ -959,7 +963,37 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     };
 
     const presetAgents = data?.executionCatalog?.environments?.find((env: any) => env.id === 'dsh')?.agents || [];
-    const presetNode = conversation ? (
+    const currentRuntime = conversation?.runtime ?? 'dsh';
+    const runtimeOptions = Array.isArray(runtimeCatalog?.runtimes) ? runtimeCatalog.runtimes : [];
+    const currentRuntimeInfo = runtimeOptions.find((item: any) => item.id === currentRuntime);
+    const runtimeNode = conversation && runtimeCatalog ? (
+      <div className="cs-contextGroup">
+        <Icon name="server" size={14} />
+        <span className="cs-contextLabel">运行时</span>
+        <Select
+          className="cs-remotePresetSelect cs-remoteRuntimeSelect"
+          aria-label="远端会话执行运行时"
+          value={currentRuntime}
+          title={conversation.sessionId ? '对话已开始，运行时已锁定；如需更换运行时，请新建对话。' : '选择本次会话的执行运行时；开始对话后锁定。'}
+          disabled={!writable || Boolean(conversation.sessionId) || Boolean(sessionStore?.locked(draftKey))}
+          onChange={(event: any) => { void runAction('conversation.runtime.set', { conversationId: conversation.id, runtime: event.target.value }); }}
+        >
+          {runtimeOptions.map((item: any) => (
+            <option key={item.id} value={item.id} disabled={item.available === false && item.id !== currentRuntime}>
+              {item.name}{item.available === false ? ' · 未准备' : ''}
+            </option>
+          ))}
+        </Select>
+      </div>
+    ) : null;
+    const modelPickerNode = conversation && role ? (
+      currentRuntime === 'dsh' ? (
+        <ConversationModelPicker conversation={conversation} role={role} runAction={runAction} busy={specLocked || Boolean(conversation.sessionId)} />
+      ) : (
+        <RuntimeModelPicker conversation={conversation} runtimeInfo={currentRuntimeInfo} runAction={runAction} busy={specLocked || Boolean(conversation.sessionId)} />
+      )
+    ) : null;
+    const presetNode = conversation && currentRuntime === 'dsh' ? (
       <div className="cs-contextGroup">
         <Icon name="settings" size={14} />
         <span className="cs-contextLabel">Preset</span>
@@ -1285,6 +1319,8 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           refreshSnapshot={refreshCurrent}
           locationPicker={locationPicker}
           uploadAttachment={typeof api.uploadAttachment === 'function' ? uploadAttachment : undefined}
+          runtimeContext={runtimeNode}
+          modelPicker={modelPickerNode}
           extraContext={presetNode}
           composerNotices={composerNotices}
           extraComposerActions={composerActions}

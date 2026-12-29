@@ -25,7 +25,7 @@ const { RemoteConfigPage } = createRemoteConfigPage(React, createCore(React));
 const hostA: RemoteHostConfig = { id: 'host-a', name: '开发机', mode: 'managed', sshAlias: 'devbox', sshHost: '10.0.0.2', sshUser: 'dev', sshPort: 2222 };
 const hostB: RemoteHostConfig = { id: 'host-b', name: '受信服务', mode: 'external', url: 'https://trusted.example' };
 const capabilities: RemoteCapabilities = {
-  protocol: 1, version: '0.27.6', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
+  protocol: 1, version: '0.28.0', deploymentId: 'remote-deployment', hostHash: 'host-hash-123',
   nodeVersion: '24.1.0', dshVersion: '0.4.0', bootId: 'boot-1', runtimeOnly: true, activeWork: false,
 };
 
@@ -51,6 +51,7 @@ interface FixtureOptions {
   sources?: Array<{ id: string; name: string; revision: number }>;
   modelConfig?: any;
   modelSources?: any[];
+  runtimeCatalog?: any;
 }
 
 function fixture(options: FixtureOptions = {}) {
@@ -61,6 +62,11 @@ function fixture(options: FixtureOptions = {}) {
   const sources = options.sources ?? [{ id: 'source-1', name: '本机模板', revision: 2 }];
   const modelSources = options.modelSources ?? [];
   let modelConfig = options.modelConfig ?? { available: true, providers: [], catalog: { available: true, providers: [], default: null, failures: [] }, default: null, message: '远端还没有配置模型服务。' };
+  let runtimeCatalog = options.runtimeCatalog ?? { defaultRuntimeId: 'dsh', runtimes: [
+    { id: 'dsh', name: 'DSH', available: true, prepared: true },
+    { id: 'codex', name: 'Codex', available: false, prepared: false, cliVersion: '0.180.0', message: '尚未准备 Codex 运行时；请在远端配置页准备。' },
+    { id: 'claude-code', name: 'Claude Code', available: true, prepared: true, cliVersion: '2.1.358', adapterVersion: '0.120.1', models: [{ id: 'opus', name: 'Opus' }, { id: 'sonnet', name: 'Sonnet' }], efforts: [{ id: 'high' }], modes: [{ id: 'acceptEdits' }], defaultModelId: 'opus', defaultEffort: 'high', defaultMode: 'acceptEdits' },
+  ] };
   const calls: string[] = [];
   let prepareProgress: RemotePrepareProgress = { running: false, steps: { verify: { status: 'pending' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } };
   const api = {
@@ -152,6 +158,12 @@ function fixture(options: FixtureOptions = {}) {
       modelConfig = { ...modelConfig, default: { provider, model }, defaultAvailable: true, defaultMessage: undefined, catalog: { ...modelConfig.catalog, default: { provider, model } } };
       return structuredClone(modelConfig);
     }),
+    runtimes: vi.fn(async () => { calls.push('runtimes'); return structuredClone(runtimeCatalog); }),
+    prepareRuntime: vi.fn(async (runtime: string) => {
+      calls.push(`prepareRuntime:${runtime}`);
+      runtimeCatalog = { ...runtimeCatalog, runtimes: runtimeCatalog.runtimes.map((item: any) => item.id === runtime ? { ...item, available: true, prepared: true, message: undefined, adapterVersion: '2.18.0' } : item) };
+      return structuredClone(runtimeCatalog.runtimes.find((item: any) => item.id === runtime));
+    }),
   };
   return {
     api: api as unknown as RemoteApi,
@@ -165,6 +177,8 @@ function fixture(options: FixtureOptions = {}) {
     sshConfig,
     sources,
     setPrepareProgress(next: RemotePrepareProgress) { prepareProgress = next; },
+    setRuntimeCatalog(next: any) { runtimeCatalog = next; },
+    get runtimeCatalog() { return runtimeCatalog; },
   };
 }
 
@@ -1653,6 +1667,51 @@ describe('remote config page · host lifecycle', () => {
   });
 });
 
+describe('remote config page · execution runtimes', () => {
+  it('lists Codex and Claude Code runtimes and prepares Codex only after explicit confirmation', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    renderPage(f);
+    expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
+    await waitFor(() => expect(f.api.runtimes).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
+    const panel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    expect(await within(panel).findByText('ACP 2.0 执行运行时')).toBeTruthy();
+    expect(within(panel).getByText('Codex')).toBeTruthy();
+    expect(within(panel).getByText('Claude Code')).toBeTruthy();
+    expect(within(panel).getAllByText('可用')).toHaveLength(2);
+    expect(within(panel).getByText('未准备')).toBeTruthy();
+    expect(within(panel).getByText(/CLI v0\.180\.0/)).toBeTruthy();
+    expect(within(panel).getByText(/2 个模型/)).toBeTruthy();
+    expect(within(panel).getByText(/ACP 适配器 v0\.120\.1/)).toBeTruthy();
+    const codexCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
+    fireEvent.click(within(codexCard).getByRole('button', { name: /准备运行时/ }));
+    const dialog = await screen.findByRole('dialog', { name: '准备「Codex」执行运行时？' });
+    expect(dialog.textContent).toContain('ACP 2.0 适配器');
+    expect(f.api.prepareRuntime).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: '准备运行时' }));
+    await waitFor(() => expect(f.api.prepareRuntime).toHaveBeenCalledWith('codex'));
+    expect(await screen.findByText('Codex 运行时已准备，可以在新对话中使用。')).toBeTruthy();
+    await waitFor(() => {
+      const updatedCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
+      expect(within(updatedCard).getByText('重新准备 / 导入配置')).toBeTruthy();
+    });
+    expect(within(panel).getAllByText('可用')).toHaveLength(3);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(f.api.runtimes).toHaveBeenCalledTimes(2));
+    fireEvent.click(within(panel).getByRole('button', { name: '刷新执行运行时' }));
+    await waitFor(() => expect(f.api.runtimes).toHaveBeenCalledTimes(3));
+  });
+  it('shows a runtime load error with a retry action', async () => {
+    const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
+    (f.api.runtimes as any).mockRejectedValueOnce(new Error('运行时目录不可读'));
+    renderPage(f);
+    fireEvent.click(await screen.findByRole('tab', { name: '执行运行时' }));
+    const panel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    expect(await within(panel).findByText('运行时目录不可读')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: '刷新执行运行时' }));
+    await waitFor(() => expect(within(panel).getByText('Codex')).toBeTruthy());
+  });
+});
 describe('remote config page · remote Bot copies', () => {
   it('switches the active host workspace between model and Bot tabs without stacking both sections', async () => {
     const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });

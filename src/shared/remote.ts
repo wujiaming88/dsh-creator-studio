@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CreationArtifact, RoleProfile, Skill, StudioData } from './types';
 
 export const REMOTE_PROTOCOL_VERSION = 1;
-export const REMOTE_RUNTIME_VERSION = '0.27.6';
+export const REMOTE_RUNTIME_VERSION = '0.28.0';
 export const REMOTE_LOCAL_API = '/creator-studio/api/remote';
 export const REMOTE_RUNTIME_API = '/creator-studio/runtime';
 
@@ -68,6 +68,8 @@ export interface RemoteDeploymentPackage { sourceId: string; role: RoleProfile; 
 export interface RemoteInteraction {
   eventId: string; agentId: string; event: string; request: Record<string, unknown>; generation: number;
   bootId?: string;
+  /** Studio-owned ACP interaction (answered through the Studio runtime, not DSH $events). */
+  source?: 'studio';
 }
 export type RemoteEventFrame =
   | {type:'ready'; generation:number; bootId?:string}
@@ -175,6 +177,15 @@ export function remoteFailure(error: unknown, fallback = 'REMOTE_ERROR'): Remote
     CONFIRMATION_REQUIRED:'需要显式确认后才能同步模型配置。',
     QUEUE_ITEM_NOT_FOUND:'这条待发送消息已被处理或移除，请刷新队列。',
     STEER_UNAVAILABLE:'当前轮次已结束，无法立即追加；消息仍在待发送队列。',
+    EXPIRED_EVENT:'这次权限确认已过期，请刷新后重试。',
+    RUNTIME_UNAVAILABLE:'所选执行运行时当前不可用，请先在远端配置页准备运行时。',
+    SESSION_START_FAILED:'无法启动执行运行时会话，请检查远端运行时配置。',
+    SESSION_RESUME_FAILED:'无法恢复原执行会话，请稍后重试或新建对话。',
+    ACP_STOP_UNKNOWN:'未能确认 ACP 轮次已停止，请稍后核对原操作。',
+    MCP_SERVER_UNAVAILABLE:'Studio 工具服务未就绪，无法提供任务书与完成工具。',
+    SKILL_MOUNT_FAILED:'无法把 Bot 绑定的 Skill 挂载到运行时工作区。',
+    OPERATION_UNKNOWN:'原输入结果尚未确认，请先核对原操作。',
+    RUNTIME_NOT_PREPARED:'执行运行时尚未准备，请先在远端配置页准备。',
   };
   return {code, message:messages[code] ?? '远端操作失败，请检查连接状态或查询原操作。'};
 }

@@ -51,6 +51,10 @@ export const actionPayloadSchemas: Record<string, z.ZodType<Record<string, unkno
   'conversation.select': z.looseObject({ conversationId: text }),
   'conversation.bot.set': z.looseObject({ botId: z.string().nullable().optional(), conversationId: text }),
   'conversation.model.set': z.looseObject({ conversationId: text, model: z.union([modelInput, z.null()]).optional() }),
+  'conversation.runtime.set': z.looseObject({
+    conversationId: text, runtime: z.enum(['dsh', 'codex', 'claude-code']),
+    model: text, reasoningEffort: text, mode: text,
+  }),
   'conversation.chat': z.looseObject({ text: z.string(), attachmentIds: textList, botId: text }),
   'conversation.rename': z.looseObject({ conversationId: text, title: text }),
   'conversation.archive': z.looseObject({ conversationId: text }),

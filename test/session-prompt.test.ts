@@ -60,6 +60,25 @@ describe('unified Bot conversation prompt', () => {
     expect(prompt).not.toContain('## 已绑定的 Skill（DSH 原生）');
   });
 
+  it('labels the session runtime and its mounted Skill catalog for Codex and Claude Code', () => {
+    const role = builtinRoles(now)[0];
+    const skills = builtinSkills(now).slice(0, 1);
+    const codex = buildBotConversationSystemPrompt({ role, skills, nativeSkills: true, runtime: 'codex' });
+    expect(codex).toContain('同一条 Codex 会话');
+    expect(codex).toContain('## 已绑定的 Skill（Codex 项目 Skill）');
+    expect(codex).toContain('Codex 项目 Skill（.codex/skills）');
+    expect(codex).toContain('Codex 的 Skill 能力');
+    expect(codex).not.toContain('DSH 原生 Skill');
+    const claude = buildBotConversationSystemPrompt({ role, skills, nativeSkills: true, runtime: 'claude-code' });
+    expect(claude).toContain('同一条 Claude Code 会话');
+    expect(claude).toContain('## 已绑定的 Skill（Claude Code 项目 Skill）');
+    expect(claude).toContain('Claude Code 项目 Skill（.claude/skills）');
+    expect(claude).toContain('Claude Code 的 Skill 能力');
+    const inline = buildBotConversationSystemPrompt({ role, skills, nativeSkills: false, runtime: 'codex' });
+    expect(inline).toContain('## 已绑定的 Skill（stable）');
+    expect(inline).not.toContain('.codex/skills');
+  });
+
   it('degrades gracefully with empty descriptions, no Skills and missing stable content', () => {
     const base = builtinRoles(now)[0];
     const role = { ...base, description: '   ', instructions: '  ' };

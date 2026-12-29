@@ -139,7 +139,7 @@ describe('host plugin entry', () => {
     const action = async (command: any) => { const r = await fetch(base + '/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }); return r.json(); };
     try {
       const cap = await (await fetch(base + '/capabilities')).json() as any;
-      expect(cap).toMatchObject({ runtimeOnly: true, version: '0.27.6', dshVersion: '0.4.0-rc.1' });
+      expect(cap).toMatchObject({ runtimeOnly: true, version: '0.28.0', dshVersion: '0.4.0-rc.1' });
       expect(cap.hostHash).toMatch(/^[a-f0-9]{64}$/);
       const target = 'remote-root-tools';
       const created = await action({ operationId: 'root-create', action: 'conversation.create', conversationId: target, payload: { conversationId: target } }) as any;
@@ -419,7 +419,7 @@ describe('host plugin entry', () => {
       expect(response.status).toBe(200);
       const raw = new Database(path.join(explicit, 'studio.db'));
       try {
-        expect(raw.pragma('user_version', { simple: true })).toBe(5);
+        expect(raw.pragma('user_version', { simple: true })).toBe(6);
       } finally {
         raw.close();
       }

@@ -1,8 +1,20 @@
-# 多执行运行时调研与架构设计（DSH / Codex / Claude Code）
+# 多执行运行时：ACP 2.0 实现与验证（DSH / Codex / Claude Code）
 
-> 状态：调研与设计稿（2026-12-29），**未实施**。本文记录调研结论、在 `devbox_sg` 上的隔离实验、建议架构、可行性判断与分阶段计划。
+> 状态：**已实施（v0.28.0）**。第 1–9 节保留调研与设计背景；最终实现采用 **ACP 2.0（Preview）**、会话级运行时、远端私有配置隔离与真实 CLI 会话，用户要求不依赖 `dsh-remote-ssh`（只参考/拷贝思路），并只在雕龙阁可见。
 >
-> 实验边界：只在 `devbox_sg` 的 `/tmp/cs-acp-exp` 临时目录安装适配器与创建测试工作区，使用本机已有 CLI 登录/配置做了少量真实模型调用；未修改用户真实 DSH 窗口、未升级/重启任何真实远端服务；临时凭据副本已在实验后删除。
+> 实现边界：仅在 `devbox_sg` 隔离目录验证 Codex `0.180.0` / Claude Code `2.1.358`；未升级/重启用户真实 `remote-primary`（0.27.4，PID 117841）或 `devbox2`（0.27.6，PID 343533）；实验凭据副本已清理。
+
+## 0. 实施结果（v0.28.0）
+
+- **协议与版本**：`@agentclientprotocol/sdk@2.16.1`（`experimental/v2/unstable`）；`@agentclientprotocol/codex-acp@2.18.0`、`@agentclientprotocol/claude-agent-acp@0.120.1` 固定版本。初始化协商 `protocolVersion: 2`，使用 `session/new`、`session/resume`、`session/prompt`、`session/cancel`、`_session/steering`、`session/set_config_option`、`session/close`；`session/resume` 不重放历史。
+- **会话级运行时**：`conversation.runtime`（`dsh` / `codex` / `claude-code`）与 `conversation.runtimeConfig`（`model` / `reasoningEffort` / `mode`）持久化到 SQLite v6；`conversation.runtime.set` 仅未开始草稿可改，首条消息后锁定。ACP 对话禁止 DSH 的 `conversation.model.set` / `conversation.preset.set`。
+- **远端隔离**：`AcpRuntimeProfiles` 检测远端 CLI、将适配器安装到 `~/.local/share/dsh-creator-studio/acp/v2`（`CS_ACP_RUNTIME_DIR` 可覆盖），把 `~/.codex` / `~/.claude` 最小配置导入 `<studioRoot>/runtime-profiles/<runtime>`，并以私有 `HOME` / `CODEX_HOME` / `CLAUDE_CONFIG_DIR` 启动；Codex 过滤 hooks/features/MCP 等配置、保留 `model_providers` 与 `env_key`，Claude 只保留 `env` / `permissions` / `effortLevel` / `autoCompactWindow` / `model` / `modelPicker`，并复制 `.credentials.json`。不改系统 CLI、全局配置或密钥。
+- **Skill / Prompt / MCP**：Bot 绑定 stable Skill 挂载到 `.codex/skills` / `.claude/skills`；系统 Prompt 按运行时生成；通过每会话 token 的 loopback MCP 工具服务注入 `creator_studio_brief_save` / `creator_studio_execution_complete`，复用 StudioEngine 的 `brief.submit` / `execution.complete` 语义。
+- **会话管理**：`AcpRuntimeManager` 处理会话启动/恢复、模型/推理/权限模式设置、队列与 `_session/steering`、取消、权限交互与重复回答幂等、适配器退出、事件日志 `.creator-studio/runtime-events.ndjson`、`session/state|events|follow|queue`、`/interactions` 与 `/interaction/answer`；`capabilities().activeWork` 纳入 ACP 活跃会话与待确认权限。
+- **安全默认与用户控制**：Codex 默认 `workspace-write`，Claude Code 默认 `acceptEdits`；权限请求在 UI 中显式回答（`allowed-once` / `rejected`），未回答前会话保持等待；适配器与 CLI 升级需重新准备并显式确认。
+- **UI**：远端配置页新增「执行运行时」tab（DSH / Codex / Claude Code 状态、CLI / 适配器版本、模型数、准备确认弹窗）；远端创作页上下文条新增会话级运行时选择（开始后锁定）与 ACP 模型 / 推理选择器（`createRuntimeModelPicker`）；ACP 对话隐藏 DSH Preset。
+- **验证**：自动化覆盖配置隔离、探测、ACP 会话、管理器、MCP 脚本、远端路由 / 客户端 / 控制层、StudioEngine 运行时动作、Skill 多目录、Prompt 与 UI；真实 `devbox_sg` 隔离 DSH 服务上 Codex / Claude Code 均跑通「运行时选择 → Bot 设定 → Skill → 任务书保存 → 开始创作 → 完成」闭环，详见 `docs/REMOTE-ACCEPTANCE.md` 与 `docs/TESTING.md`。
+- **已知边界**：ACP 2.0 仍为 Preview；仅支持远端会话级 Codex / Claude Code，不支持本地执行环境派发；真实窗口截图验收与最终发布事实见 `docs/UI-ACCEPTANCE.md` / `docs/CHANGELOG.md`。
 
 ## 1. 结论摘要
 
@@ -11,7 +23,7 @@
 3. **Bot 设定用 ACP `systemPrompt`（append）传入，实验已确认两个适配器都生效；** 起任务时在首条 prompt 里写 Bot 设定也可行，但 systemPrompt 更干净，不会把 Bot 设定伪装成用户消息。
 4. **绑定 Skill 通过工作区目录挂载，实验已确认两个 Agent 都会真正读取并执行：** Codex 用 `<cwd>/.codex/skills/<slug>/SKILL.md`，Claude Code 用 `<cwd>/.claude/skills/<slug>/SKILL.md`。但**必须隔离 CLI 的用户级配置目录**，否则用户全局 skills/plugins 会全部进入会话（实测 Codex 暴露 103 个命令、Claude 暴露 160 个命令）；隔离后只保留绑定 Skill 与 CLI 内置命令。
 5. **任务书 / 执行完成工具通过 ACP 会话注入 Studio MCP Server 实现，实验已确认两个 Agent 都会调用 `creator_studio_execution_complete`。** 因此 `creator_studio_brief_save`、`creator_studio_execution_complete` 和交付清单可以复用现有 `StudioEngine` 语义，不需要让 Codex/Claude 通过 prompt 猜完成时机。
-6. **权限审批、取消、跨进程恢复都已实测可行：** 两个适配器都会发 `session/request_permission`，都有 `allow_once` / `reject_once` 类选项；`session/cancel` 返回 `stopReason: cancelled`；在隔离配置目录并优雅 `session/close` 后，`session/load` 可跨适配器进程恢复上下文。Codex 在未优雅关闭时出现过 `session in use by another Codex client`，这是必须处理的恢复边界。
+6. **权限审批、取消、跨进程恢复都已实测可行：** 两个适配器都会发 `session/request_permission`，都有 `allow_once` / `reject_once` 类选项；`session/cancel` 返回 `stopReason: cancelled`；在隔离配置目录并优雅 `session/close` 后，调研阶段用 `session/load`、最终实现用 ACP 2.0 `session/resume` 跨适配器进程恢复上下文（不重放历史）。Codex 在未优雅关闭时出现过 `session in use by another Codex client`，这是必须处理的恢复边界。
 7. **仓库/环境里已有可复用资产：** 桌面 profile 已安装 `@wujiaming88/dsh-remote-ssh`（炼丹炉）3.0.0-rc.219，它已经实现了远端 Codex/Claude Code ACP 会话（持久 worker、权限 broker、steering、fork、侧边对话、统计等），并固定了本次实测同版本的适配器。建议把它的 ACP 核心抽成共享库复用，而不是在雕龙阁里再写一套长期 ACP 栈；`dsh-subagent-codex` / `dsh-subagent-claude-code` 是一次性 subagent，不适合作为 Studio 主会话。
 8. **可行性结论：可行，建议先做远端 MVP。** 主要风险集中在会话持久化/未知结果、技能与凭据隔离、模型配置差异、权限与升级期间的活跃任务保护；这些都有明确的设计对策，详见第 6、7 节。
 
@@ -30,7 +42,7 @@
 
 - 定位：编辑器/客户端与编码 Agent 之间的标准协议，JSON-RPC over stdio（也可用其他传输）；核心方法 `initialize`、`session/new`、`session/prompt`、`session/cancel`、`session/update`，可选 `session/load`、`session/resume`、`session/list`、`session/fork`、`session/close` 等。
 - 对本次需求的关键能力：`session/update` 流式文本/思考/工具调用/计划/用量；`session/request_permission` 权限请求；`session/load` 恢复会话；`session/new` 的 `mcpServers` 注入 MCP；`configOptions` 暴露模型/推理强度/权限模式；`systemPrompt` 追加或覆盖系统指令；`additionalDirectories`。
-- 版本：本次实测使用 ACP v1 稳定面（SDK `2.16.x`）；两个适配器也支持 ACP v2 Preview（`session/resume`、`session/fork`、`idempotencyKey`、子 Agent 会话等）。MVP 建议先锁 v1 稳定面，能力协商后再评估 v2。
+- 版本：调研实验最初使用 ACP v1 稳定面；最终实现按用户要求采用 **ACP v2 Preview**（SDK `2.16.1` 的 `experimental/v2/unstable`，`protocolVersion: 2`），使用 `session/resume`、`_session/steering`、`idempotencyKey` 等 v2 能力，并锁定适配器版本。
 - 适配器：Codex 的官方适配器为 `@agentclientprotocol/codex-acp`（2.18.0），内部启动 Codex App Server；Claude Code 为 `@agentclientprotocol/claude-agent-acp`（0.120.1），内部使用 Claude Agent SDK 与 Claude Code CLI。
 
 ### 3.2 Agent2Agent（A2A）

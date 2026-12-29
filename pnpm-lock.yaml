@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@agentclientprotocol/sdk':
+        specifier: 2.16.1
+        version: 2.16.1(zod@4.6.7)
       better-sqlite3:
         specifier: 13.0.3
         version: 13.0.3
@@ -130,6 +133,15 @@ packages:
   '@adaline/vertex@1.10.0':
     resolution: {integrity: sha512-r1yVldJULs5Rl7hgeV/JwqqESx8z8AHQ30/0Ny4Lvwy03WKfJ57EDTCTT2tZfOckk2jzOKS68oU5Bu9/Pwc1/Q==}
     engines: {node: '>=18.0.0'}
+
+  '@agentclientprotocol/sdk@2.16.1':
+    resolution: {integrity: sha512-3+rJtBJ5DIKW6pqMV1Ny1rLi3SNlnOrvOZleS5TzFHpj/kvzqhrqIjW6duuroxxy0Wluiykw6uOM487Qda78QA==}
+    peerDependencies:
+      '@modelcontextprotocol/server': ^2.4.0
+      zod: ^3.25.76 || ^4.0.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/server':
+        optional: true
 
   '@ai-zen/node-fetch-event-source@2.3.0':
     resolution: {integrity: sha512-XVXr7r29h2nABo+9J4Ts7AnrQExPJcS6ucv/lgAiriPAf58Gc/q32RsfSGTdrJpYkqrjpIGj4iluNfxy1ayGIA==}
@@ -5769,6 +5781,10 @@ snapshots:
       jose: 5.10.0
       zod: 3.25.76
     optional: true
+
+  '@agentclientprotocol/sdk@2.16.1(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
 
   '@ai-zen/node-fetch-event-source@2.3.0':
     dependencies:

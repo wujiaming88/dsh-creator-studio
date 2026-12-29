@@ -6,7 +6,7 @@
 - 旧插件 v0.24.0 的 `engines.dsh = ^0.3.0-rc.2` 不接受 0.4.0-rc.1。当前 desktop profile 的官方管理查询没有雕龙阁安装记录，因此不存在可直接恢复的已安装行。
 - v0.24.1 改为 `^0.3.0-rc.2 || ^0.4.0-rc.1`，保留旧系列，显式接受当前 prerelease；0.5 系列仍拒绝。无需版本豁免，不修改 DSH 安装或 profile 内依赖副本。
 - 修复默认数据根目录：仅当 Desktop profile 没有 `studio.db`、主目录旧库存在时沿用旧目录（其他命名 profile 保持隔离），避免升级后显示为空库；profile 已有库时仍优先 profile，不搬移、不合并数据库，不重写会话与任务书路径。显式 `studioRoot` 配置仍优先。
-- 不改页面、SQLite v5、25 个动作、7 个会话工具、Prompt 或模型选择。SemVer 准入测试守护旧系列、当前 prerelease、0.4 正式版和不支持的边界；根目录测试覆盖旧库沿用、空 profile 目录和两库同时存在。
+- 不改页面、SQLite v6、26 个动作、7 个会话工具、Prompt 或模型选择。SemVer 准入测试守护旧系列、当前 prerelease、0.4 正式版和不支持的边界；根目录测试覆盖旧库沿用、空 profile 目录和两库同时存在。
 
 ## 官方指南核对
 

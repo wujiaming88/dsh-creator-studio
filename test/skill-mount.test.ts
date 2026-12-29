@@ -6,6 +6,7 @@ import { builtinSkills } from '../src/host/seed';
 import { builtinGenerationSkills } from '../src/host/generation-skills';
 import {
   DSH_PROJECT_SKILLS_DIR,
+  PROJECT_SKILLS_DIRS,
   mountBotSkills,
   projectRootIsSessionCwd,
   syncBotSkills,
@@ -101,6 +102,20 @@ describe('DSH native project Skill mounting', () => {
 });
 
 describe('persistent conversation Skill synchronisation', () => {
+  it('mounts and synchronises Codex and Claude Code project Skill directories', async () => {
+    const skill = builtinSkills('2026-03-03T08:00:00.000Z')[0];
+    for (const runtime of ['codex', 'claude-code'] as const) {
+      const cwd = await tempDir();
+      const mounted = await mountBotSkills(cwd, [skill], runtime);
+      expect(mounted).toEqual({ directory: path.join(cwd, PROJECT_SKILLS_DIRS[runtime]), slugs: [skill.slug] });
+      expect(await readFile(path.join(cwd, PROJECT_SKILLS_DIRS[runtime], skill.slug, 'SKILL.md'), 'utf8')).toBe(stableSkillFiles(skill)![0].content);
+      const synced = await syncBotSkills(cwd, [skill], runtime);
+      expect(synced).toEqual({ directory: path.join(cwd, PROJECT_SKILLS_DIRS[runtime]), slugs: [skill.slug] });
+      expect(await syncBotSkills(cwd, [], runtime)).toEqual({ directory: path.join(cwd, PROJECT_SKILLS_DIRS[runtime]), slugs: [] });
+      await expect(access(path.join(cwd, PROJECT_SKILLS_DIRS[runtime], skill.slug))).rejects.toThrow();
+    }
+  });
+
   it('writes once, no-ops for an unchanged binding, and removes or replaces Skills when the binding changes', async () => {
     const cwd = await tempDir();
     const skills = [

@@ -11,7 +11,7 @@ export function canonical(value: unknown): string {
 }
 export function digest(value: unknown): string { return createHash('sha256').update(canonical(value)).digest('hex'); }
 export interface RuntimeOperation { command: RemoteCommand; hash: string; receipt: RemoteReceipt; epoch: number; }
-export interface RuntimeBinding { conversationId: string; creationId: string; sessionId: string; cwd: string; spec: ConversationLaunchCall; epoch: number; nativeReady: boolean; deleted?: boolean; archived?:boolean; }
+export interface RuntimeBinding { conversationId: string; creationId: string; sessionId: string; cwd: string; spec: ConversationLaunchCall; epoch: number; nativeReady: boolean; runtime?: import('../../shared/types').ExecutionRuntimeId; runtimeSessionId?: string; runtimeReady?: boolean; deleted?: boolean; archived?:boolean; }
 export interface RuntimeOutbox { operationId: string; ordinal: number; sessionId: string; inputId: string; text: string; attachments?: ConversationLaunchCall['attachments']; epoch: number; status: 'pending'|'sending'|'admitted'|'unknown'|'cut'; source: 'user'|'creator-studio'; }
 export interface RuntimeFile { kind: 'brief'|'manifest'; key: string; revision: string; absolutePath: string; paths?: string[]; }
 export interface RuntimeDeployment { info: RemoteDeploymentInfo; package: RemoteDeploymentPackage; }

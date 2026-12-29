@@ -1,4 +1,4 @@
-import type { Conversation, RoleProfile, TextModelSelection } from '../shared/types';
+import type { Conversation, RoleProfile, RuntimeInfo, TextModelSelection } from '../shared/types';
 
 /**
  * The per-conversation model control inside the composer, modelled after DSH's
@@ -329,6 +329,130 @@ export function createConversationModelPicker(React: any, core: any) {
                     })}
                   </>
                 )}
+              </>
+            )}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+}
+
+/** Session-level ACP runtime model / reasoning picker. */
+export function createRuntimeModelPicker(React: any, core: any) {
+  const { useState, useEffect, useRef, useId } = React;
+  const { Icon, Spinner } = core;
+
+  return function RuntimeModelPicker({ conversation, runtimeInfo, runAction, busy = false }: any) {
+    const [open, setOpen] = useState(false);
+    const [pane, setPane] = useState('root' as 'root' | 'model' | 'effort');
+    const [saving, setSaving] = useState(false);
+    const rootRef = useRef(null);
+    const triggerRef = useRef(null);
+    const menuId = useId();
+    const runtime = conversation?.runtime;
+    const config = conversation?.runtimeConfig || {};
+    const models: any[] = Array.isArray(runtimeInfo?.models) ? runtimeInfo.models : [];
+    const efforts: any[] = Array.isArray(runtimeInfo?.efforts) ? runtimeInfo.efforts : [];
+    const currentModel = config.model || runtimeInfo?.defaultModelId || models[0]?.id || '';
+    const currentEffort = config.reasoningEffort || runtimeInfo?.defaultEffort || efforts[0]?.id || '';
+    const currentMode = config.mode || runtimeInfo?.defaultMode;
+    const modelLabel = models.find((item: any) => item.id === currentModel)?.name || currentModel || '运行时默认';
+    const effortLabel = efforts.find((item: any) => item.id === currentEffort)?.name || currentEffort || '';
+    const displayLabel = effortLabel ? `${modelLabel} · ${effortLabel}` : modelLabel;
+    const locked = Boolean(busy) || saving || Boolean(conversation?.sessionId);
+    const available = runtimeInfo?.available !== false;
+
+    useEffect(() => {
+      if (!open) return;
+      function handleOutside(event: any) {
+        if (rootRef.current && !rootRef.current.contains(event.target)) { setOpen(false); setPane('root'); }
+      }
+      document.addEventListener('mousedown', handleOutside);
+      document.addEventListener('touchstart', handleOutside);
+      return () => { document.removeEventListener('mousedown', handleOutside); document.removeEventListener('touchstart', handleOutside); };
+    }, [open]);
+
+    function closeMenu(returnFocus = false) { setOpen(false); setPane('root'); if (returnFocus) (triggerRef.current as any)?.focus?.(); }
+    async function saveModel(model: string, reasoningEffort: string) {
+      if (saving || locked) return;
+      setSaving(true);
+      try {
+        const response = await runAction('conversation.runtime.set', {
+          conversationId: conversation.id, runtime, model, reasoningEffort, ...(currentMode ? { mode: currentMode } : {}),
+        }, '本次会话模型已更新。');
+        if (response) closeMenu();
+      } finally { setSaving(false); }
+    }
+    function chooseModel(id: string) { if (id === currentModel) { closeMenu(); return; } void saveModel(id, currentEffort); }
+    function chooseEffort(id: string) { if (id === currentEffort) { closeMenu(); return; } void saveModel(currentModel, id); }
+
+    const lockedHint = conversation?.sessionId ? '对话已开始，模型已锁定；如需更换模型，请新建对话。' : displayLabel;
+    if (!available) {
+      return (
+        <button type="button" className="cs-composerModelTrigger" disabled title={runtimeInfo?.message || '运行时当前不可用'}>
+          <span className="cs-composerModelTriggerIcon"><Icon name="sparkle" size={14} /></span>
+          <span className="cs-composerModelTriggerName">运行时不可用</span>
+        </button>
+      );
+    }
+    return (
+      <div ref={rootRef} className="cs-composerModelPicker">
+        <button
+          type="button" ref={triggerRef} className="cs-composerModelTrigger"
+          aria-label={`本次会话模型：${displayLabel}`} aria-haspopup="menu" aria-expanded={open}
+          aria-controls={open ? menuId : undefined} aria-busy={saving}
+          title={`本次会话模型：${lockedHint}`} disabled={locked}
+          onClick={() => { if (open) closeMenu(); else { setPane('root'); setOpen(true); } }}
+        >
+          <span className="cs-composerModelTriggerIcon">{saving ? <Spinner size={13} /> : <Icon name="sparkle" size={14} />}</span>
+          <span className="cs-composerModelTriggerName">{modelLabel}</span>
+          {effortLabel ? <span className="cs-composerModelTriggerEffort">{effortLabel}</span> : null}
+          <span className={`cs-composerModelChevron${open ? ' cs-composerModelChevron--open' : ''}`}><Icon name="chevronDown" size={12} /></span>
+        </button>
+        {open ? (
+          <div className="cs-composerModelMenu" id={menuId} role="menu" aria-label={`${runtimeInfo?.name || '运行时'} 会话模型设置`}>
+            {pane === 'root' ? (
+              <>
+                <button type="button" role="menuitem" className="cs-composerModelMenuRow" onClick={() => setPane('model')} disabled={locked}>
+                  <span className="cs-composerModelMenuLabel">模型</span>
+                  <span className="cs-composerModelMenuValue">{modelLabel}</span>
+                  <span className="cs-composerModelChevronRight"><Icon name="chevronRight" size={13} /></span>
+                </button>
+                {efforts.length ? (
+                  <button type="button" role="menuitem" className="cs-composerModelMenuRow" onClick={() => setPane('effort')} disabled={locked}>
+                    <span className="cs-composerModelMenuLabel">推理等级</span>
+                    <span className="cs-composerModelMenuValue">{effortLabel || '运行时默认'}</span>
+                    <span className="cs-composerModelChevronRight"><Icon name="chevronRight" size={13} /></span>
+                  </button>
+                ) : null}
+                <div className="cs-composerModelMenuHint cs-composerModelMenuBotDefault"><span>{runtimeInfo?.name || 'ACP'} 运行时提供</span></div>
+              </>
+            ) : (
+              <>
+                <div className="cs-composerModelMenuHead">
+                  <button type="button" role="menuitem" className="cs-composerModelMenuBack" aria-label="返回模型设置" onClick={() => setPane('root')}><Icon name="arrowLeft" size={13} /></button>
+                  <span className="cs-composerModelMenuTitle">{pane === 'model' ? '模型' : '推理等级'}</span>
+                </div>
+                {pane === 'model' ? models.map((item: any) => {
+                  const selected = currentModel === item.id;
+                  return (
+                    <button type="button" role="menuitemradio" key={item.id} aria-checked={selected} className={`cs-composerModelOption${selected ? ' cs-composerModelOption--active' : ''}`} onClick={() => chooseModel(item.id)} disabled={locked}>
+                      <span className="cs-composerModelOptionCheck" aria-hidden="true">{selected ? <Icon name="check" size={13} /> : null}</span>
+                      <span className="cs-composerModelOptionName">{item.name || item.id}</span>
+                    </button>
+                  );
+                }) : efforts.map((item: any) => {
+                  const selected = currentEffort === item.id;
+                  return (
+                    <button type="button" role="menuitemradio" key={item.id} aria-checked={selected} className={`cs-composerModelOption${selected ? ' cs-composerModelOption--active' : ''}`} onClick={() => chooseEffort(item.id)} disabled={locked}>
+                      <span className="cs-composerModelOptionCheck" aria-hidden="true">{selected ? <Icon name="check" size={13} /> : null}</span>
+                      <span className="cs-composerModelOptionName">{item.name || item.id}</span>
+                    </button>
+                  );
+                })}
+                {!models.length && pane === 'model' ? <div className="cs-composerModelMenuHint">运行时没有提供模型选项。</div> : null}
+                {!efforts.length && pane === 'effort' ? <div className="cs-composerModelMenuHint">运行时没有提供推理等级选项。</div> : null}
               </>
             )}
           </div>

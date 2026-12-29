@@ -1,5 +1,6 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type {
+  Conversation,
   ConversationModelOverride,
   CreationAttachment,
   RoleProfile,
@@ -68,6 +69,8 @@ export const conversations = sqliteTable('conversations', {
   sessionId: text('session_id').notNull(),
   agentPreset: text('agent_preset'),
   modelOverride: text('model_override', { mode: 'json' }).$type<ConversationModelOverride>(),
+  runtime: text('runtime'),
+  runtimeConfig: text('runtime_config', { mode: 'json' }).$type<Conversation['runtimeConfig']>(),
   archivedAt: text('archived_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),

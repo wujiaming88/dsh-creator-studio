@@ -60,6 +60,7 @@ export class RemoteDshClient {
   private streams = new Map<string,Stream>(); private listeners = new Set<Inbox<RemoteEvent>>();
   private pending = new Map<string,RemoteInteraction>(); private pendingBytes=0;private clientId?: string; private eventsId?: string; private bootId?:string;
   private requests = new Set<AbortController>(); private connectionAbort?: AbortController;
+  private studioInteractionAbort?: AbortController; private studioInteractionPump?: Promise<void>; private studioPending = new Map<string, RemoteInteraction>();
   private readyResolve?: () => void; private readyReject?: (error:Error) => void;
   constructor(private readonly options: RemoteDshClientOptions) {
     this.base = validateRemoteUrl(options.url); this.fetcher = options.fetch ?? globalThis.fetch; this.timeout = options.timeoutMs ?? 15000;
@@ -100,7 +101,9 @@ export class RemoteDshClient {
       const ready=new Promise<void>((resolve,reject)=>{this.readyResolve=resolve;this.readyReject=reject;});
       this.eventsId=this.openStream('$events',{args:{}},value=>this.event(value));
       await this.deadline(ready,lifetime.signal); this.assertEpoch(epoch);
-      this.capabilities=capabilities; return structuredClone(capabilities);
+      this.capabilities=capabilities; this.bootId=capabilities.bootId;
+      this.startStudioInteractions(epoch);
+      return structuredClone(capabilities);
     } catch(error) { if(this.epoch===epoch) this.invalidate(error instanceof RemoteClientError?error:new RemoteClientError('DISCONNECTED')); throw error instanceof RemoteClientError?error:new RemoteClientError('DISCONNECTED'); }
   }
   private checkCapabilities(value: RemoteCapabilities): void {
@@ -125,22 +128,86 @@ export class RemoteDshClient {
   }
   async operation(id:string):Promise<RemoteReceipt> { this.requireConnection(); const result=await this.json<RemoteReceipt>(`${REMOTE_RUNTIME_API}/operation?operationId=${encodeURIComponent(id)}`); if(result.error) result.error=this.safeFailure(result.error); return result; }
   async modelConfig():Promise<any> { this.requireConnection(); return this.json(`${REMOTE_RUNTIME_API}/model-config`); }
+  async runtimes():Promise<any> { this.requireConnection(); return this.json(`${REMOTE_RUNTIME_API}/runtimes`); }
+  async prepareRuntime(runtime:string):Promise<any> { this.requireConnection(true); return this.postJson(`${REMOTE_RUNTIME_API}/runtime/prepare`,{runtime,confirmed:true},300000); }
+  async studioSessionState(sessionId:string):Promise<any> { this.requireConnection(); return this.json(`${REMOTE_RUNTIME_API}/session/state?sessionId=${encodeURIComponent(sessionId)}`); }
+  async studioSessionEvents(sessionId:string,beforeSeq?:number,maxMessages?:number):Promise<any> { this.requireConnection(); const query=new URLSearchParams({sessionId}); if(beforeSeq!==undefined)query.set('beforeSeq',String(beforeSeq)); if(maxMessages!==undefined)query.set('maxMessages',String(maxMessages)); return this.json(`${REMOTE_RUNTIME_API}/session/events?${query}`); }
+  async studioUpdateQueue(sessionId:string,itemId:string,action:{kind:'steer'|'remove'}):Promise<{accepted:true}> { this.requireConnection(true); return await this.postJson(`${REMOTE_RUNTIME_API}/session/queue`,{sessionId,itemId,action}); }
+  async studioAnswer(eventId:string,outcome:unknown,decisionId:string):Promise<any> { this.requireConnection(true); return await this.postJson(`${REMOTE_RUNTIME_API}/interaction/answer`,{eventId,outcome,decisionId}); }
+  async *studioFollow(sessionId:string,signal?:AbortSignal):AsyncIterable<any> { this.requireConnection(); const response=await this.openSse(`${REMOTE_RUNTIME_API}/session/follow?sessionId=${encodeURIComponent(sessionId)}`,signal); if(!response.ok){await this.cancelBody(response); throw new RemoteClientError(response.status===404?'NOT_FOUND':response.status===403?'AUTH_REQUIRED':'REMOTE_ERROR');} yield* this.readSse(response,signal); }
+  private async *studioInteractions(signal?:AbortSignal):AsyncIterable<any> { const response=await this.openSse(`${REMOTE_RUNTIME_API}/interactions`,signal); if(response.status===404||response.status===405){await this.cancelBody(response);return;} if(!response.ok){await this.cancelBody(response);return;} yield* this.readSse(response,signal); }
+  private startStudioInteractions(epoch:number):void {
+    this.studioInteractionAbort?.abort();
+    const abort=new AbortController(); this.studioInteractionAbort=abort;
+    const pump=(async()=>{
+      while(!abort.signal.aborted && !this.closed && epoch===this.epoch){
+        try{
+          for await(const frame of this.studioInteractions(abort.signal)){
+            if(epoch!==this.epoch||abort.signal.aborted)return;
+            if(frame?.type==='interaction' && frame.interaction){
+              const interaction={...frame.interaction,generation:this.epoch,bootId:frame.interaction.bootId ?? this.bootId};
+              if(this.studioPending.has(interaction.eventId))continue;
+              this.studioPending.set(interaction.eventId,interaction);
+              for(const listener of this.listeners) listener.push({type:'interaction',interaction});
+            }else if(frame?.type==='cancel' && typeof frame.eventId==='string'){
+              this.studioPending.delete(frame.eventId);
+              for(const listener of this.listeners) listener.push({type:'cancel',eventId:frame.eventId,generation:this.epoch});
+            }
+          }
+        }catch{/* reconnect below while this connection generation is still current */}
+        if(abort.signal.aborted||epoch!==this.epoch||this.closed)return;
+        await new Promise(resolve=>setTimeout(resolve,500));
+      }
+    })().catch(()=>{});
+    this.studioInteractionPump=pump;
+  }
+  private async openSse(path:string,signal?:AbortSignal):Promise<Response>{
+    if(this.closed)throw new RemoteClientError('CLOSED');
+    const epoch=this.epoch; const signals=[...(signal?[signal]:[]),...(this.connectionAbort?[this.connectionAbort.signal]:[])];
+    const combined=signals.length>1?AbortSignal.any(signals):signals[0];
+    try{
+      const response=await this.fetcher(new URL(path,this.base),{method:'GET',redirect:'manual',...(combined?{signal:combined}:{}),headers:{Cookie:this.cookie}});
+      this.assertEpoch(epoch);
+      if(response.status>=300&&response.status<400){await this.cancelBody(response);throw new RemoteClientError('INVALID_URL');}
+      if(response.status===401||response.status===403){await this.cancelBody(response);return response;}
+      return response;
+    }catch(error){if(error instanceof RemoteClientError)throw error;throw new RemoteClientError(this.closed?'CLOSED':'DISCONNECTED');}
+  }
+  private async *readSse(response:Response,signal?:AbortSignal):AsyncIterable<any>{
+    const reader=response.body?.getReader(); if(!reader)return;
+    const decoder=new TextDecoder(); let buffer='';
+    const cancel=()=>{void reader.cancel().catch(()=>{});};
+    signal?.addEventListener('abort',cancel,{once:true});
+    try{
+      for(;;){
+        const {done,value}=await reader.read(); if(done)break;
+        buffer+=decoder.decode(value,{stream:true});
+        let index:number;
+        while((index=buffer.indexOf('\n\n'))>=0){
+          const block=buffer.slice(0,index); buffer=buffer.slice(index+2);
+          const data=block.split('\n').filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim()).join('\n');
+          if(!data)continue;
+          try{yield JSON.parse(data);}catch{throw new RemoteClientError('INVALID_RESPONSE');}
+        }
+      }
+    }finally{signal?.removeEventListener('abort',cancel);try{reader.releaseLock();}catch{/* ignore */}}
+  }
   async modelSync(request:unknown):Promise<any> {
     return this.postJson(`${REMOTE_RUNTIME_API}/model-config`,request);
   }
   async modelDefault(request:unknown):Promise<any> {
     return this.postJson(`${REMOTE_RUNTIME_API}/model-default`,request);
   }
-  private async postJson(path:string,request:unknown):Promise<any> {
+  private async postJson(path:string,request:unknown,timeoutMs?:number):Promise<any> {
     this.requireConnection();
     const epoch=this.epoch;
     const text=JSON.stringify(request);
     if(Buffer.byteLength(text)>(this.options.maxResponseBytes ?? 32*1024*1024))throw new RemoteClientError('LIMIT');
-    const response=await this.request(new URL(path,this.base),{method:'POST',headers:{'Content-Type':'application/json'},body:text});
+    const response=await this.request(new URL(path,this.base),{method:'POST',headers:{'Content-Type':'application/json'},body:text},true,timeoutMs);
     if(!response.ok){let value:any;try{value=await this.decode<any>(response,epoch);}catch{throw new RemoteClientError('REMOTE_ERROR');}const code=typeof value?.error?.code==='string' && value.error.code ? value.error.code : 'REMOTE_ERROR';throw new RemoteClientError(code);}
     return this.decode(response,epoch);
   }
-  private safeFailure(value:{code:string}):ReturnType<typeof remoteFailure> {const allowed=['NOT_FOUND','INVALID_STATE','VALIDATION_ERROR','VERSION_MISMATCH','IDENTITY_MISMATCH','AUTH_REQUIRED','AUTH_FAILED','IO_ERROR','UNKNOWN_RESULT','OWNER_REQUIRED','REVISION_CONFLICT','OPERATION_CONFLICT','CONFLICT','FORBIDDEN','CORRUPT_STATE','MODEL_PROVIDER_UNAVAILABLE','MODEL_UNAVAILABLE','MODEL_CAPABILITY_UNAVAILABLE','MODEL_IMAGE_UNAVAILABLE','MODEL_CONFIG_UNAVAILABLE','MODEL_CONFIG_ERROR','MODEL_CONFIG_CONFLICT','LOCAL_MODEL_SOURCE_UNAVAILABLE','MODEL_SYNC_UNAVAILABLE','CONFIRMATION_REQUIRED','REMOTE_ERROR'];return remoteFailure({code:allowed.includes(value.code)?value.code:'REMOTE_ERROR'});}
+  private safeFailure(value:{code:string}):ReturnType<typeof remoteFailure> {const allowed=['NOT_FOUND','INVALID_STATE','VALIDATION_ERROR','VERSION_MISMATCH','IDENTITY_MISMATCH','AUTH_REQUIRED','AUTH_FAILED','IO_ERROR','UNKNOWN_RESULT','OWNER_REQUIRED','REVISION_CONFLICT','OPERATION_CONFLICT','CONFLICT','FORBIDDEN','CORRUPT_STATE','MODEL_PROVIDER_UNAVAILABLE','MODEL_UNAVAILABLE','MODEL_CAPABILITY_UNAVAILABLE','MODEL_IMAGE_UNAVAILABLE','MODEL_CONFIG_UNAVAILABLE','MODEL_CONFIG_ERROR','MODEL_CONFIG_CONFLICT','LOCAL_MODEL_SOURCE_UNAVAILABLE','MODEL_SYNC_UNAVAILABLE','CONFIRMATION_REQUIRED','REMOTE_ERROR','EXPIRED_EVENT','QUEUE_ITEM_NOT_FOUND','STEER_UNAVAILABLE','RUNTIME_UNAVAILABLE','SESSION_START_FAILED','SESSION_RESUME_FAILED','ACP_STOP_UNKNOWN','MCP_SERVER_UNAVAILABLE','SKILL_MOUNT_FAILED','OPERATION_UNKNOWN','RUNTIME_NOT_PREPARED'];return remoteFailure({code:allowed.includes(value.code)?value.code:'REMOTE_ERROR'});}
   async deploy(pkg:RemoteDeploymentPackage):Promise<RemoteDeploymentResult> {
     this.requireConnection(true);const deployment=await this.json<RemoteDeploymentInfo>(`${REMOTE_RUNTIME_API}/deploy`,pkg);
     if(!deployment || typeof deployment.deploymentId!=='string' || deployment.deploymentId!==this.identity?.deploymentId)throw new RemoteClientError('HOST_IDENTITY');
@@ -184,7 +251,7 @@ export class RemoteDshClient {
     try { for await(const value of stream.inbox) yield value as NativeFollowFrame; } finally {signal?.removeEventListener('abort',stop);this.cancelStream(id);}
   }
   async *events(signal?:AbortSignal):AsyncIterable<RemoteEvent> {
-    this.requireConnection(); if(signal?.aborted) return; const inbox=this.inbox<RemoteEvent>(); this.listeners.add(inbox); inbox.push({type:'ready',generation:this.epoch,bootId:this.bootId}); for(const interaction of this.pending.values()) inbox.push({type:'interaction',interaction:structuredClone(interaction)});
+    this.requireConnection(); if(signal?.aborted) return; const inbox=this.inbox<RemoteEvent>(); this.listeners.add(inbox); inbox.push({type:'ready',generation:this.epoch,bootId:this.bootId}); for(const interaction of this.pending.values()) inbox.push({type:'interaction',interaction:structuredClone(interaction)}); for(const interaction of this.studioPending.values()) inbox.push({type:'interaction',interaction:structuredClone(interaction)});
     const stop=()=>inbox.end(); signal?.addEventListener('abort',stop,{once:true});
     try {yield* inbox;} finally {signal?.removeEventListener('abort',stop);this.listeners.delete(inbox);inbox.end();}
   }
@@ -225,8 +292,8 @@ export class RemoteDshClient {
   disconnect():void {this.invalidate(new RemoteClientError('DISCONNECTED'));}
   close():void { if(this.closed)return;this.closed=true;this.invalidate(new RemoteClientError('CLOSED')); }
   private invalidate(error:Error):void {
-    ++this.epoch; this.readyReject?.(error);this.readyReject=undefined;this.readyResolve=undefined;this.connectionAbort?.abort();this.connectionAbort=undefined;
-    this.cookie='';this.capabilities=undefined;this.clientId=undefined;this.eventsId=undefined;this.pending.clear();this.pendingBytes=0;
+    ++this.epoch; this.studioInteractionAbort?.abort();this.studioInteractionAbort=undefined;this.studioPending.clear();this.readyReject?.(error);this.readyReject=undefined;this.readyResolve=undefined;this.connectionAbort?.abort();this.connectionAbort=undefined;
+    this.cookie='';this.capabilities=undefined;this.clientId=undefined;this.eventsId=undefined;this.pending.clear();this.pendingBytes=0;this.studioPending.clear();
     for(const controller of this.requests)controller.abort();for(const stream of this.streams.values())stream.inbox.end(error);this.streams.clear();for(const listener of this.listeners){listener.push({type:'disconnected',generation:this.epoch,message:error.message});listener.end();}this.listeners.clear();
     const socket=this.socket;this.socket=undefined;socket?.terminate();
     if(this.options.onInvalidate){try{this.options.onInvalidate(error);}catch{/* observers must not break transport cleanup */}}

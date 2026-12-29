@@ -38,6 +38,7 @@ function fullState(): StudioData {
     {
       id: 'conversation-2', botId: null, title: '新对话', titleEdited: true, sessionId: '', agentPreset: null,
       archivedAt: NOW, createdAt: NOW, updatedAt: NOW, lastActiveAt: NOW, modelOverride: { mode: 'default' },
+      runtime: 'codex', runtimeConfig: { model: 'deepseek-v4.1', reasoningEffort: 'max', mode: 'workspace-write' },
     },
   ];
   data.activeConversationId = 'conversation-1';
@@ -69,6 +70,7 @@ describe('StudioDatabase terminal Drizzle storage', () => {
       expect(read.conversations[0].modelOverride).toMatchObject({ mode: 'custom', model: { model: 'deterministic' } });
       expect(read.conversations[1]).toMatchObject({ botId: null, archivedAt: NOW });
       expect(read.conversations[1].modelOverride).toEqual({ mode: 'default' });
+      expect(read.conversations[1]).toMatchObject({ runtime: 'codex', runtimeConfig: { model: 'deepseek-v4.1', reasoningEffort: 'max', mode: 'workspace-write' } });
       expect(read.activeConversationId).toBe('conversation-1');
       expect(read.pendingAttachments[0]).toMatchObject({ conversationId: 'conversation-1', name: '草稿资料.txt' });
     } finally {
@@ -98,22 +100,52 @@ describe('StudioDatabase terminal Drizzle storage', () => {
     db.close();
     const raw = new Database(path.join(dir, 'studio.db'));
     raw.exec('ALTER TABLE conversations DROP COLUMN model_override');
+    raw.exec('ALTER TABLE conversations DROP COLUMN runtime');
+    raw.exec('ALTER TABLE conversations DROP COLUMN runtime_config');
     raw.pragma('user_version = 4');
     raw.close();
 
     const migrated = new StudioDatabase(dir);
     try {
-      expect(STUDIO_SCHEMA_VERSION).toBe(5);
-      expect(Number(migrated.sqlite.pragma('user_version', { simple: true }))).toBe(5);
+      expect(STUDIO_SCHEMA_VERSION).toBe(6);
+      expect(Number(migrated.sqlite.pragma('user_version', { simple: true }))).toBe(6);
       const columns = migrated.sqlite.prepare("PRAGMA table_info('conversations')").all() as Array<{ name: string }>;
       expect(columns.some(column => column.name === 'model_override')).toBe(true);
+      expect(columns.some(column => column.name === 'runtime')).toBe(true);
+      expect(columns.some(column => column.name === 'runtime_config')).toBe(true);
       const read = migrated.read();
       expect(read.roles).toEqual(original.roles);
       expect(read.skills).toEqual(original.skills);
       expect(read.creations).toEqual(original.creations);
       expect(read.pendingAttachments).toEqual(original.pendingAttachments);
-      expect(read.conversations).toEqual(original.conversations.map(({ modelOverride: _override, ...conversation }) => conversation));
+      expect(read.conversations).toEqual(original.conversations.map(({ modelOverride: _override, runtime: _runtime, runtimeConfig: _runtimeConfig, ...conversation }) => conversation));
       expect(read.activeConversationId).toBe(original.activeConversationId);
+    } finally {
+      migrated.close();
+    }
+  });
+
+  it('migrates a v5 database to v6 by adding session runtime columns without losing data', async () => {
+    const dir = await tempDir();
+    const original = fullState();
+    const db = new StudioDatabase(dir);
+    db.write(original);
+    db.close();
+    const raw = new Database(path.join(dir, 'studio.db'));
+    raw.exec('ALTER TABLE conversations DROP COLUMN runtime');
+    raw.exec('ALTER TABLE conversations DROP COLUMN runtime_config');
+    raw.pragma('user_version = 5');
+    raw.close();
+    const migrated = new StudioDatabase(dir);
+    try {
+      expect(Number(migrated.sqlite.pragma('user_version', { simple: true }))).toBe(6);
+      const columns = migrated.sqlite.prepare("PRAGMA table_info('conversations')").all() as Array<{ name: string }>;
+      expect(columns.some(column => column.name === 'runtime')).toBe(true);
+      expect(columns.some(column => column.name === 'runtime_config')).toBe(true);
+      const read = migrated.read();
+      expect(read.conversations).toEqual(original.conversations.map(({ runtime: _runtime, runtimeConfig: _runtimeConfig, ...conversation }) => conversation));
+      expect(read.roles).toEqual(original.roles);
+      expect(read.creations).toEqual(original.creations);
     } finally {
       migrated.close();
     }
@@ -122,7 +154,7 @@ describe('StudioDatabase terminal Drizzle storage', () => {
   it('rejects old and unknown SQLite schema versions without migrating them', async () => {
     const dir = await tempDir();
     const db = new StudioDatabase(dir);
-    expect(STUDIO_SCHEMA_VERSION).toBe(5);
+    expect(STUDIO_SCHEMA_VERSION).toBe(6);
     db.close();
     const raw = new Database(path.join(dir, 'studio.db'));
     raw.pragma('user_version = 99');

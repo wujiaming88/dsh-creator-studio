@@ -74,7 +74,7 @@ describe('remote engine transaction and lifecycle boundary', () => {
       db.prepare('INSERT INTO control VALUES (?)').run('runtime');
     });
     const f = await fixture({ commit: runtimeCommit }); const db = await f.engine.controlDatabase();
-    expect(db.pragma('user_version', { simple: true })).toBe(5); db.exec('CREATE TABLE control (id TEXT)');
+    expect(db.pragma('user_version', { simple: true })).toBe(6); db.exec('CREATE TABLE control (id TEXT)');
     const response = await f.engine.dispatch({ type: 'conversation.create' }, { commit(sqlite, next, result: any) {
       expect(sqlite).toBe(db); expect(sqlite.inTransaction).toBe(true);
       expect(next.conversations[0].id).toBe(result.conversationId); sqlite.prepare('INSERT INTO control VALUES (?)').run('operation');

@@ -7,9 +7,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative: string) => readFileSync(path.join(root, relative), 'utf8');
 
 describe('v0.22 Bot 直聊与创作页 design contract', () => {
-  it('ships v0.27.29 metadata and documents the direct-chat model as current behavior', () => {
+  it('ships v0.28.0 metadata and documents the direct-chat model as current behavior', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('0.27.29');
+    expect(pkg.version).toBe('0.28.0');
     expect(pkg.description).toContain('Bot');
     expect(pkg.description).not.toMatch(/主 Bot|子 Bot/);
     expect(read('DESIGN.md')).toMatch(/^version: 0\.27\.0$/m);
@@ -43,10 +43,12 @@ describe('v0.22 Bot 直聊与创作页 design contract', () => {
     expect(changelog).toContain('[README](../README.md)');
   });
 
-  it('uses SQLite schema v5 with the five direct-chat tables and a v4 migration', () => {
+  it('uses SQLite schema v6 with the five direct-chat tables and legacy migrations', () => {
     const database = read('src/host/db/studio-db.ts');
-    expect(database).toContain('export const STUDIO_SCHEMA_VERSION = 5');
-    expect(database).toContain('migrateV4ToV5');
+    expect(database).toContain('export const STUDIO_SCHEMA_VERSION = 6');
+    expect(database).toContain('migrateLegacy');
+    expect(database).toContain("ADD COLUMN runtime TEXT");
+    expect(database).toContain("ADD COLUMN runtime_config TEXT");
     const schema = read('src/host/db/schema.ts');
     for (const table of ['bots', 'skills', 'creations', 'conversations', 'pending_attachments']) {
       expect(schema).toContain(`sqliteTable('${table}'`);

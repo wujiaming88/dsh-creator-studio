@@ -5535,6 +5535,153 @@
           ] });
         };
       }
+      function createRuntimeModelPicker(React31, core) {
+        const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useId: useId2 } = React31;
+        const { Icon, Spinner } = core;
+        return function RuntimeModelPicker({ conversation, runtimeInfo, runAction, busy = false }) {
+          const [open2, setOpen] = useState15(false);
+          const [pane, setPane] = useState15("root");
+          const [saving, setSaving] = useState15(false);
+          const rootRef = useRef15(null);
+          const triggerRef = useRef15(null);
+          const menuId = useId2();
+          const runtime = conversation?.runtime;
+          const config2 = conversation?.runtimeConfig || {};
+          const models = Array.isArray(runtimeInfo?.models) ? runtimeInfo.models : [];
+          const efforts = Array.isArray(runtimeInfo?.efforts) ? runtimeInfo.efforts : [];
+          const currentModel = config2.model || runtimeInfo?.defaultModelId || models[0]?.id || "";
+          const currentEffort = config2.reasoningEffort || runtimeInfo?.defaultEffort || efforts[0]?.id || "";
+          const currentMode = config2.mode || runtimeInfo?.defaultMode;
+          const modelLabel = models.find((item) => item.id === currentModel)?.name || currentModel || "\u8FD0\u884C\u65F6\u9ED8\u8BA4";
+          const effortLabel = efforts.find((item) => item.id === currentEffort)?.name || currentEffort || "";
+          const displayLabel = effortLabel ? `${modelLabel} \xB7 ${effortLabel}` : modelLabel;
+          const locked = Boolean(busy) || saving || Boolean(conversation?.sessionId);
+          const available = runtimeInfo?.available !== false;
+          useEffect14(() => {
+            if (!open2) return;
+            function handleOutside(event) {
+              if (rootRef.current && !rootRef.current.contains(event.target)) {
+                setOpen(false);
+                setPane("root");
+              }
+            }
+            document.addEventListener("mousedown", handleOutside);
+            document.addEventListener("touchstart", handleOutside);
+            return () => {
+              document.removeEventListener("mousedown", handleOutside);
+              document.removeEventListener("touchstart", handleOutside);
+            };
+          }, [open2]);
+          function closeMenu(returnFocus = false) {
+            setOpen(false);
+            setPane("root");
+            if (returnFocus) triggerRef.current?.focus?.();
+          }
+          async function saveModel(model, reasoningEffort) {
+            if (saving || locked) return;
+            setSaving(true);
+            try {
+              const response = await runAction("conversation.runtime.set", {
+                conversationId: conversation.id,
+                runtime,
+                model,
+                reasoningEffort,
+                ...currentMode ? { mode: currentMode } : {}
+              }, "\u672C\u6B21\u4F1A\u8BDD\u6A21\u578B\u5DF2\u66F4\u65B0\u3002");
+              if (response) closeMenu();
+            } finally {
+              setSaving(false);
+            }
+          }
+          function chooseModel(id) {
+            if (id === currentModel) {
+              closeMenu();
+              return;
+            }
+            void saveModel(id, currentEffort);
+          }
+          function chooseEffort(id) {
+            if (id === currentEffort) {
+              closeMenu();
+              return;
+            }
+            void saveModel(currentModel, id);
+          }
+          const lockedHint = conversation?.sessionId ? "\u5BF9\u8BDD\u5DF2\u5F00\u59CB\uFF0C\u6A21\u578B\u5DF2\u9501\u5B9A\uFF1B\u5982\u9700\u66F4\u6362\u6A21\u578B\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD\u3002" : displayLabel;
+          if (!available) {
+            return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", className: "cs-composerModelTrigger", disabled: true, title: runtimeInfo?.message || "\u8FD0\u884C\u65F6\u5F53\u524D\u4E0D\u53EF\u7528", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelTriggerIcon", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "sparkle", size: 14 }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelTriggerName", children: "\u8FD0\u884C\u65F6\u4E0D\u53EF\u7528" })
+            ] });
+          }
+          return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { ref: rootRef, className: "cs-composerModelPicker", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+              "button",
+              {
+                type: "button",
+                ref: triggerRef,
+                className: "cs-composerModelTrigger",
+                "aria-label": `\u672C\u6B21\u4F1A\u8BDD\u6A21\u578B\uFF1A${displayLabel}`,
+                "aria-haspopup": "menu",
+                "aria-expanded": open2,
+                "aria-controls": open2 ? menuId : void 0,
+                "aria-busy": saving,
+                title: `\u672C\u6B21\u4F1A\u8BDD\u6A21\u578B\uFF1A${lockedHint}`,
+                disabled: locked,
+                onClick: () => {
+                  if (open2) closeMenu();
+                  else {
+                    setPane("root");
+                    setOpen(true);
+                  }
+                },
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelTriggerIcon", children: saving ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Spinner, { size: 13 }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "sparkle", size: 14 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelTriggerName", children: modelLabel }),
+                  effortLabel ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelTriggerEffort", children: effortLabel }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: `cs-composerModelChevron${open2 ? " cs-composerModelChevron--open" : ""}`, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "chevronDown", size: 12 }) })
+                ]
+              }
+            ),
+            open2 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-composerModelMenu", id: menuId, role: "menu", "aria-label": `${runtimeInfo?.name || "\u8FD0\u884C\u65F6"} \u4F1A\u8BDD\u6A21\u578B\u8BBE\u7F6E`, children: pane === "root" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", role: "menuitem", className: "cs-composerModelMenuRow", onClick: () => setPane("model"), disabled: locked, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelMenuLabel", children: "\u6A21\u578B" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelMenuValue", children: modelLabel }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelChevronRight", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "chevronRight", size: 13 }) })
+              ] }),
+              efforts.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", role: "menuitem", className: "cs-composerModelMenuRow", onClick: () => setPane("effort"), disabled: locked, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelMenuLabel", children: "\u63A8\u7406\u7B49\u7EA7" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelMenuValue", children: effortLabel || "\u8FD0\u884C\u65F6\u9ED8\u8BA4" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelChevronRight", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "chevronRight", size: 13 }) })
+              ] }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-composerModelMenuHint cs-composerModelMenuBotDefault", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+                runtimeInfo?.name || "ACP",
+                " \u8FD0\u884C\u65F6\u63D0\u4F9B"
+              ] }) })
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composerModelMenuHead", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", role: "menuitem", className: "cs-composerModelMenuBack", "aria-label": "\u8FD4\u56DE\u6A21\u578B\u8BBE\u7F6E", onClick: () => setPane("root"), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "arrowLeft", size: 13 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelMenuTitle", children: pane === "model" ? "\u6A21\u578B" : "\u63A8\u7406\u7B49\u7EA7" })
+              ] }),
+              pane === "model" ? models.map((item) => {
+                const selected = currentModel === item.id;
+                return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", role: "menuitemradio", "aria-checked": selected, className: `cs-composerModelOption${selected ? " cs-composerModelOption--active" : ""}`, onClick: () => chooseModel(item.id), disabled: locked, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelOptionCheck", "aria-hidden": "true", children: selected ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "check", size: 13 }) : null }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelOptionName", children: item.name || item.id })
+                ] }, item.id);
+              }) : efforts.map((item) => {
+                const selected = currentEffort === item.id;
+                return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", role: "menuitemradio", "aria-checked": selected, className: `cs-composerModelOption${selected ? " cs-composerModelOption--active" : ""}`, onClick: () => chooseEffort(item.id), disabled: locked, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelOptionCheck", "aria-hidden": "true", children: selected ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon, { name: "check", size: 13 }) : null }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-composerModelOptionName", children: item.name || item.id })
+                ] }, item.id);
+              }),
+              !models.length && pane === "model" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-composerModelMenuHint", children: "\u8FD0\u884C\u65F6\u6CA1\u6709\u63D0\u4F9B\u6A21\u578B\u9009\u9879\u3002" }) : null,
+              !efforts.length && pane === "effort" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-composerModelMenuHint", children: "\u8FD0\u884C\u65F6\u6CA1\u6709\u63D0\u4F9B\u63A8\u7406\u7B49\u7EA7\u9009\u9879\u3002" }) : null
+            ] }) }) : null
+          ] });
+        };
+      }
 
       // src/client/pages-create.tsx
       var import_jsx_runtime11 = require("react/jsx-runtime");
@@ -6401,7 +6548,7 @@
             creation.id
           )) }) });
         }
-        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }) {
+        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, runtimeContext = null, modelPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }) {
           const roles = snapshot.roles;
           const skills = snapshot.skills ?? [];
           const creations = snapshot.creations;
@@ -6717,11 +6864,12 @@
                       }
                     )
                   ] }),
+                  runtimeContext ?? null,
                   activeConversation && activeRole ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "cs-contextGroup", children: [
                       /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Icon, { name: "sparkle", size: 14 }),
                       /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "cs-contextLabel", children: "\u6A21\u578B" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                      modelPicker ?? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                         ConversationModelPicker,
                         {
                           conversation: activeConversation,
@@ -12095,6 +12243,12 @@
           const [modelSyncError, setModelSyncError] = useState15("");
           const [modelCredentialSync, setModelCredentialSync] = useState15(true);
           const [workspaceTab, setWorkspaceTab] = useState15("models");
+          const [runtimeCatalog, setRuntimeCatalog] = useState15(null);
+          const [runtimeLoading, setRuntimeLoading] = useState15(false);
+          const [runtimeError, setRuntimeError] = useState15("");
+          const [runtimeKey, setRuntimeKey] = useState15(0);
+          const [runtimeBusy, setRuntimeBusy] = useState15("");
+          const [runtimeNotice, setRuntimeNotice] = useState15("");
           const [techInfoOpen, setTechInfoOpen] = useState15(false);
           const techInfoRef = useRef15(null);
           const savedHosts = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
@@ -12106,7 +12260,7 @@
           const progressLabel = upgrading ? "\u8FDC\u7AEF\u66F4\u65B0\u8FDB\u5EA6" : "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6";
           const prepareRunning = prepare?.status === "running";
           const prepareCompleted = prepare ? prepare.steps.filter((step) => step.status === "done" || step.status === "skipped").length : 0;
-          const anyBusy = busy !== "" || confirmBusy || addBusy || prepareRunning;
+          const anyBusy = busy !== "" || confirmBusy || addBusy || prepareRunning || runtimeBusy !== "";
           const roles = snapshot?.data?.roles ?? [];
           const conversationCount = snapshot?.data?.conversations?.length ?? 0;
           const creationCount = snapshot?.data?.creations?.length ?? 0;
@@ -12191,6 +12345,27 @@
             };
           }, [store, isActive, ready, currentHostId, modelKey]);
           useEffect14(() => {
+            if (!isActive || !ready || !currentHostId) {
+              setRuntimeCatalog(null);
+              setRuntimeError("");
+              setRuntimeLoading(false);
+              return;
+            }
+            let cancelled = false;
+            setRuntimeLoading(true);
+            setRuntimeError("");
+            store.runtimes().then((next) => {
+              if (!cancelled) setRuntimeCatalog(next);
+            }).catch((error62) => {
+              if (!cancelled) setRuntimeError(messageOf(error62, "\u8BFB\u53D6\u8FDC\u7AEF\u6267\u884C\u8FD0\u884C\u65F6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+            }).finally(() => {
+              if (!cancelled) setRuntimeLoading(false);
+            });
+            return () => {
+              cancelled = true;
+            };
+          }, [store, isActive, ready, currentHostId, runtimeKey]);
+          useEffect14(() => {
             setWorkspaceTab("models");
           }, [currentHostId]);
           useEffect14(() => {
@@ -12264,7 +12439,10 @@
             await run("refresh", async () => {
               setActionNotice("");
               await store.refresh();
-              if (store.view.phase === "ready") setSnapshotKey((key) => key + 1);
+              if (store.view.phase === "ready") {
+                setSnapshotKey((key) => key + 1);
+                setRuntimeKey((key) => key + 1);
+              }
             });
           }
           async function connectHost() {
@@ -12467,6 +12645,7 @@
             if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return confirm.ignoreUnknown ? "\u5FFD\u7565\u672A\u77E5\u72B6\u6001\u5E76\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6\uFF1F" : "\u68C0\u67E5\u5E76\u66F4\u65B0\u8FDC\u7AEF\u8FD0\u884C\u65F6\uFF1F";
             if (confirm.type === "deploy") return "\u90E8\u7F72\u9009\u5B9A\u6A21\u677F\u5230\u8FDC\u7AEF\uFF1F";
             if (confirm.type === "defaultModel") return `\u5C06\u9ED8\u8BA4\u6A21\u578B\u8BBE\u4E3A\u300C${confirm.modelLabel}\u300D\uFF1F`;
+            if (confirm.type === "prepareRuntime") return `\u51C6\u5907\u300C${confirm.name}\u300D\u6267\u884C\u8FD0\u884C\u65F6\uFF1F`;
             return "";
           }
           function confirmMessage() {
@@ -12479,6 +12658,7 @@
             else if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") message = confirm.ignoreUnknown ? `\u8FDC\u7AEF\u5B58\u5728\u65E0\u6CD5\u786E\u8BA4\u72B6\u6001\u7684\u4EFB\u52A1\uFF08\u4F8B\u5982\u7ED3\u679C\u672A\u77E5\u7684\u5A92\u4F53\u751F\u6210\uFF09\u3002\u7EE7\u7EED\u4F1A\u91CD\u542F\u8FDC\u7AEF\u670D\u52A1\uFF0C\u53EF\u80FD\u4E2D\u65AD\u4ECD\u5728\u8FDB\u884C\u7684\u4EFB\u52A1\uFF0C\u4E14\u4E0D\u4F1A\u81EA\u52A8\u91CD\u653E\uFF1B\u53EA\u6709\u786E\u8BA4\u6CA1\u6709\u9700\u8981\u4FDD\u7559\u7684\u8FD0\u884C\u4E2D\u4EFB\u52A1\u65F6\u624D\u7EE7\u7EED\u3002\u66F4\u65B0\u5B8C\u6210\u4F1A\u65AD\u5F00\u5F53\u524D\u89C2\u5BDF\u3002${confirm.type === "upgradeConnect" ? "\u66F4\u65B0\u6210\u529F\u540E\u4F1A\u91CD\u65B0\u8FDE\u63A5\u5E76\u9884\u68C0\u3002" : ""}` : `\u5B58\u5728\u8FD0\u884C\u4E2D\u6216\u72B6\u6001\u672A\u77E5\u7684\u4EFB\u52A1\u65F6\uFF0C\u66F4\u65B0\u4F1A\u5EF6\u671F\uFF0C\u4E0D\u4F1A\u4E2D\u65AD\u4EFB\u52A1\u6216\u5F3A\u5236\u66F4\u65B0\uFF1B\u66F4\u65B0\u5B8C\u6210\u4F1A\u65AD\u5F00\u5F53\u524D\u89C2\u5BDF\u3002${confirm.type === "upgradeConnect" ? "\u66F4\u65B0\u6210\u529F\u540E\u4F1A\u91CD\u65B0\u8FDE\u63A5\u5E76\u9884\u68C0\u3002" : ""}`;
             else if (confirm.type === "deploy") message = `\u90E8\u7F72\u672C\u673A Bot\u300C${confirm.name || confirm.roleId}\u300D\u53CA\u5176\u7ED1\u5B9A\u7684 stable Skill \u4E3A\u8FDC\u7AEF\u72EC\u7ACB\u526F\u672C\uFF1B\u4E0D\u81EA\u52A8\u8986\u76D6\uFF0C\u4E5F\u4E0D\u4F1A\u540C\u6B65\u5DF2\u6709\u4F1A\u8BDD\u3002`;
             else if (confirm.type === "defaultModel") message = `\u65B0\u5BF9\u8BDD\u672A\u6307\u5B9A\u6A21\u578B\u65F6\u4F7F\u7528\u300C${confirm.modelLabel}\u300D\uFF1B\u4E0D\u5F71\u54CD\u73B0\u6709\u4F1A\u8BDD\u3001Bot \u9ED8\u8BA4\u6216\u6A21\u578B\u670D\u52A1\u3002`;
+            else if (confirm.type === "prepareRuntime") message = `\u5C06\u5728\u8FDC\u7AEF\u96D5\u9F99\u9601\u79C1\u6709\u76EE\u5F55\u5B89\u88C5 ACP 2.0 \u9002\u914D\u5668\uFF0C\u5E76\u4ECE\u8FDC\u7AEF ~/.${confirm.runtime === "codex" ? "codex" : "claude"} \u5BFC\u5165\u6700\u5C0F\u6A21\u578B/\u767B\u5F55\u914D\u7F6E\u5230\u79C1\u6709\u76EE\u5F55\uFF1B\u4E0D\u4F1A\u4FEE\u6539\u7CFB\u7EDF CLI\u3001\u5168\u5C40\u914D\u7F6E\u6216\u5DF2\u6709\u4F1A\u8BDD\uFF0C\u4E5F\u4E0D\u4F1A\u628A\u51ED\u636E\u8FD4\u56DE\u672C\u673A\u3002`;
             return confirmError ? `${message} ${confirmError}` : message;
           }
           function confirmLabel() {
@@ -12490,6 +12670,7 @@
             if (confirm.type === "upgrade" || confirm.type === "upgradeConnect") return confirm.ignoreUnknown ? "\u4ECD\u7136\u66F4\u65B0" : "\u786E\u8BA4\u66F4\u65B0";
             if (confirm.type === "deploy") return "\u786E\u8BA4\u90E8\u7F72";
             if (confirm.type === "defaultModel") return "\u8BBE\u4E3A\u9ED8\u8BA4";
+            if (confirm.type === "prepareRuntime") return "\u51C6\u5907\u8FD0\u884C\u65F6";
             return "\u786E\u8BA4";
           }
           async function handleConfirm() {
@@ -12527,6 +12708,16 @@
                 setModelNotice(`\u5DF2\u5C06\u9ED8\u8BA4\u6A21\u578B\u8BBE\u4E3A ${current.provider} / ${current.model}\u3002`);
                 setModelError("");
                 setConfirm(null);
+              } else if (current.type === "prepareRuntime") {
+                setRuntimeBusy(current.runtime);
+                try {
+                  const info = await store.prepareRuntime(current.runtime);
+                  setRuntimeNotice(`${info.name} \u8FD0\u884C\u65F6\u5DF2\u51C6\u5907${info.available ? "\uFF0C\u53EF\u4EE5\u5728\u65B0\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u3002" : `\uFF0C\u4F46\u5F53\u524D\u4ECD\u4E0D\u53EF\u7528\uFF1A${info.message || "\u8BF7\u68C0\u67E5\u8FDC\u7AEF CLI \u914D\u7F6E\u3002"}`}`);
+                  setRuntimeKey((key) => key + 1);
+                  setConfirm(null);
+                } finally {
+                  setRuntimeBusy("");
+                }
               } else if (current.type === "deploy") {
                 const result = await store.deploy(current.roleId);
                 setConfirm(null);
@@ -12814,7 +13005,8 @@
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "cs-srOnly", children: "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C" }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteTabs", role: "tablist", "aria-label": "\u8FDC\u7AEF\u5DE5\u4F5C\u533A", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", role: "tab", id: "cs-remote-tab-models", "aria-selected": workspaceTab === "models", "aria-controls": "cs-remote-panel-models", className: `cs-remoteTab${workspaceTab === "models" ? " cs-remoteTab--active" : ""}`, onClick: () => setWorkspaceTab("models"), children: "\u6A21\u578B" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", role: "tab", id: "cs-remote-tab-bots", "aria-selected": workspaceTab === "bots", "aria-controls": "cs-remote-panel-bots", className: `cs-remoteTab${workspaceTab === "bots" ? " cs-remoteTab--active" : ""}`, onClick: () => setWorkspaceTab("bots"), children: "Bot \u526F\u672C" })
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", role: "tab", id: "cs-remote-tab-bots", "aria-selected": workspaceTab === "bots", "aria-controls": "cs-remote-panel-bots", className: `cs-remoteTab${workspaceTab === "bots" ? " cs-remoteTab--active" : ""}`, onClick: () => setWorkspaceTab("bots"), children: "Bot \u526F\u672C" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", role: "tab", id: "cs-remote-tab-runtimes", "aria-selected": workspaceTab === "runtimes", "aria-controls": "cs-remote-panel-runtimes", className: `cs-remoteTab${workspaceTab === "runtimes" ? " cs-remoteTab--active" : ""}`, onClick: () => setWorkspaceTab("runtimes"), children: "\u6267\u884C\u8FD0\u884C\u65F6" })
                   ] }),
                   workspaceTab === "models" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remoteTabPanel cs-remoteModelSection", role: "tabpanel", id: "cs-remote-panel-models", "aria-label": "\u8FDC\u7AEF\u6A21\u578B", children: [
                     modelLoading && !modelConfig ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u6A21\u578B\u2026" }) : null,
@@ -12910,7 +13102,7 @@
                         ) : null
                       ] }) : null
                     ] }) : null
-                  ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remoteTabPanel", role: "tabpanel", id: "cs-remote-panel-bots", "aria-label": "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C", children: [
+                  ] }) : workspaceTab === "bots" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remoteTabPanel", role: "tabpanel", id: "cs-remote-panel-bots", "aria-label": "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteBotToolbar", children: [
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "cs-remoteBotCount", children: [
                         "\u8FDC\u7AEF Bot ",
@@ -12945,6 +13137,34 @@
                         ] }) : null
                       ] }, role.id);
                     }) })
+                  ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "cs-remoteTabPanel", role: "tabpanel", id: "cs-remote-panel-runtimes", "aria-label": "\u8FDC\u7AEF\u6267\u884C\u8FD0\u884C\u65F6", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteBotToolbar", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteBotCount", children: "ACP 2.0 \u6267\u884C\u8FD0\u884C\u65F6" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", icon: "refresh", "aria-label": "\u5237\u65B0\u6267\u884C\u8FD0\u884C\u65F6", loading: runtimeLoading, disabled: runtimeLoading || anyBusy, onClick: () => setRuntimeKey((key) => key + 1) }) })
+                    ] }),
+                    runtimeNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", children: runtimeNotice }) : null,
+                    runtimeError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: runtimeError }) : null,
+                    runtimeLoading && !runtimeCatalog ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u68C0\u67E5\u6267\u884C\u8FD0\u884C\u65F6\u2026" }) : null,
+                    runtimeCatalog ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteRuntimeList", children: runtimeCatalog.runtimes.map((info) => {
+                      const badgeTone = info.available ? "success" : info.prepared ? "warning" : "neutral";
+                      const badgeLabel = info.available ? "\u53EF\u7528" : info.prepared ? "\u4E0D\u53EF\u7528" : "\u672A\u51C6\u5907";
+                      return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteRuntimeCard", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteRuntimeHead", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteRuntimeName", children: info.name }),
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: badgeTone, children: badgeLabel })
+                        ] }),
+                        info.id === "dsh" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotMeta", children: "\u5185\u7F6E\u8FD0\u884C\u65F6\uFF0C\u65E0\u9700\u51C6\u5907\uFF1B\u6A21\u578B\u4E0E\u51ED\u636E\u7531\u8FDC\u7AEF DSH \u914D\u7F6E\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteConfigBotMeta", children: [
+                            "CLI ",
+                            info.cliVersion ? `v${info.cliVersion}` : "\u672A\u68C0\u6D4B\u5230",
+                            info.adapterVersion ? ` \xB7 ACP \u9002\u914D\u5668 v${info.adapterVersion}` : "",
+                            info.models?.length ? ` \xB7 ${info.models.length} \u4E2A\u6A21\u578B` : ""
+                          ] }),
+                          info.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotMeta", children: info.message }) : null,
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "download", loading: runtimeBusy === info.id, disabled: anyBusy || runtimeBusy !== "", onClick: () => setConfirm({ type: "prepareRuntime", runtime: info.id, name: info.name }), children: info.prepared ? "\u91CD\u65B0\u51C6\u5907 / \u5BFC\u5165\u914D\u7F6E" : "\u51C6\u5907\u8FD0\u884C\u65F6" }) })
+                        ] })
+                      ] }, info.id);
+                    }) }) : null
                   ] })
                 ] }) : null
               ] }) })
@@ -33072,7 +33292,9 @@
           modelSources: () => request("/model-sources"),
           modelConfig: () => request("/model-config"),
           syncModel: (providerId, includeCredential = true) => request("/model-sync", { providerId, includeCredential, confirmed: true }, false, 12e4),
-          setDefaultModel: (provider, model) => request("/model-default", { provider, model, confirmed: true }, false, 6e4)
+          setDefaultModel: (provider, model) => request("/model-default", { provider, model, confirmed: true }, false, 6e4),
+          runtimes: () => request("/runtimes"),
+          prepareRuntime: (runtime) => request("/runtime/prepare", { runtime, confirmed: true }, false, 3e5)
         };
       }
       var defaultRemoteApi = createRemoteApi();
@@ -33839,6 +34061,14 @@
         setDefaultModel(provider, model) {
           return this.api.setDefaultModel(provider, model);
         }
+        runtimes() {
+          if (typeof this.api.runtimes !== "function") return Promise.reject(new RemoteApiError("\u5F53\u524D\u8FDC\u7AEF\u8FDE\u63A5\u4E0D\u652F\u6301\u6267\u884C\u8FD0\u884C\u65F6\u68C0\u67E5\u3002", "REMOTE_ERROR"));
+          return this.api.runtimes();
+        }
+        prepareRuntime(runtime) {
+          if (typeof this.api.prepareRuntime !== "function") return Promise.reject(new RemoteApiError("\u5F53\u524D\u8FDC\u7AEF\u8FDE\u63A5\u4E0D\u652F\u6301\u51C6\u5907\u6267\u884C\u8FD0\u884C\u65F6\u3002", "REMOTE_ERROR"));
+          return this.api.prepareRuntime(runtime);
+        }
         /** Release timers and listeners when the plugin view unmounts. */
         dispose() {
           if (this.disposed) return;
@@ -34371,6 +34601,8 @@
       }
       function createRemoteCreatePage(React31, core, CreateWorkspace) {
         const { useState: useState15, useEffect: useEffect14, useRef: useRef15, useMemo: useMemo8, useSyncExternalStore: useSyncExternalStore2 } = React31;
+        const ConversationModelPicker = createConversationModelPicker(React31, core);
+        const RuntimeModelPicker = createRuntimeModelPicker(React31, core);
         const {
           Button,
           IconButton,
@@ -34548,6 +34780,7 @@
           const ready = view.phase === "ready" && Boolean(view.host) && Boolean(sessionStore);
           const snapshot = sessionStore?.snapshot || null;
           const data = snapshot?.data;
+          const runtimeCatalog = data?.runtimeCatalog;
           const conversations = data?.conversations || [];
           const conversation = conversations.find((item) => item.id === current && !item.archivedAt) || null;
           const creation = conversation ? data?.creations?.find((item) => item.conversationId === conversation.id) || null : null;
@@ -35252,7 +35485,32 @@
             return { label: "\u5C1A\u672A\u5F00\u59CB", tone: "neutral" };
           };
           const presetAgents = data?.executionCatalog?.environments?.find((env) => env.id === "dsh")?.agents || [];
-          const presetNode = conversation ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-contextGroup", children: [
+          const currentRuntime = conversation?.runtime ?? "dsh";
+          const runtimeOptions = Array.isArray(runtimeCatalog?.runtimes) ? runtimeCatalog.runtimes : [];
+          const currentRuntimeInfo = runtimeOptions.find((item) => item.id === currentRuntime);
+          const runtimeNode = conversation && runtimeCatalog ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-contextGroup", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "server", size: 14 }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-contextLabel", children: "\u8FD0\u884C\u65F6" }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              Select,
+              {
+                className: "cs-remotePresetSelect cs-remoteRuntimeSelect",
+                "aria-label": "\u8FDC\u7AEF\u4F1A\u8BDD\u6267\u884C\u8FD0\u884C\u65F6",
+                value: currentRuntime,
+                title: conversation.sessionId ? "\u5BF9\u8BDD\u5DF2\u5F00\u59CB\uFF0C\u8FD0\u884C\u65F6\u5DF2\u9501\u5B9A\uFF1B\u5982\u9700\u66F4\u6362\u8FD0\u884C\u65F6\uFF0C\u8BF7\u65B0\u5EFA\u5BF9\u8BDD\u3002" : "\u9009\u62E9\u672C\u6B21\u4F1A\u8BDD\u7684\u6267\u884C\u8FD0\u884C\u65F6\uFF1B\u5F00\u59CB\u5BF9\u8BDD\u540E\u9501\u5B9A\u3002",
+                disabled: !writable || Boolean(conversation.sessionId) || Boolean(sessionStore?.locked(draftKey)),
+                onChange: (event) => {
+                  void runAction("conversation.runtime.set", { conversationId: conversation.id, runtime: event.target.value });
+                },
+                children: runtimeOptions.map((item) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("option", { value: item.id, disabled: item.available === false && item.id !== currentRuntime, children: [
+                  item.name,
+                  item.available === false ? " \xB7 \u672A\u51C6\u5907" : ""
+                ] }, item.id))
+              }
+            )
+          ] }) : null;
+          const modelPickerNode = conversation && role ? currentRuntime === "dsh" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(ConversationModelPicker, { conversation, role, runAction, busy: specLocked || Boolean(conversation.sessionId) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RuntimeModelPicker, { conversation, runtimeInfo: currentRuntimeInfo, runAction, busy: specLocked || Boolean(conversation.sessionId) }) : null;
+          const presetNode = conversation && currentRuntime === "dsh" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "cs-contextGroup", children: [
             /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Icon, { name: "settings", size: 14 }),
             /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "cs-contextLabel", children: "Preset" }),
             /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
@@ -35562,6 +35820,8 @@
                 refreshSnapshot: refreshCurrent,
                 locationPicker,
                 uploadAttachment: typeof api.uploadAttachment === "function" ? uploadAttachment : void 0,
+                runtimeContext: runtimeNode,
+                modelPicker: modelPickerNode,
                 extraContext: presetNode,
                 composerNotices,
                 extraComposerActions: composerActions,
@@ -35710,6 +35970,11 @@
         ".cs-remoteConfigBot{display:flex;flex-direction:column;gap:3px;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}",
         ".cs-remoteConfigBotName{font-size:13px;font-weight:650;line-height:1.45}",
         ".cs-remoteConfigBotMeta{color:var(--cs-muted);font-size:12px;line-height:1.55}",
+        ".cs-remoteRuntimeList{display:flex;flex-direction:column;gap:8px;min-width:0}",
+        ".cs-remoteRuntimeCard{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}",
+        ".cs-remoteRuntimeHead{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-width:0}",
+        ".cs-remoteRuntimeName{font-size:13px;font-weight:650;line-height:1.45}",
+        ".cs-remoteRuntimeSelect{max-width:150px}",
         ".cs-remoteModelCard{min-width:0}",
         ".cs-remoteModelSummary{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 35%,transparent);color:var(--cs-muted);font-size:12.5px;line-height:1.5}",
         ".cs-remoteModelSummary strong{color:var(--cs-text);font-weight:650}",

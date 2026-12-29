@@ -1,5 +1,15 @@
-# 测试与验证（v0.27.29 · 上下文胶囊整行完整显示）
+# 测试与验证（v0.28.0 · 远端 ACP 2.0 执行运行时）
 
+## v0.28.0 远端 ACP 2.0 执行运行时（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1294 tests** 全部通过；statements **95.79%** / branches **90.01%** / functions **96.38%** / lines **98.45%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增自动化**：`acp-session.test.ts`（真实 ACP 2.0 握手、session/new/resume、prompt、steer、cancel、配置项、权限、elicitation、未知请求、退出与错误）；`acp-runtime.test.ts`（profiles 配置过滤 / provider.env / Claude 最小设置 / 私有目录 / 适配器安装 / 探测失败 / 模型目录 / 管理器队列、权限幂等、事件日志、MCP 回调、附件、取消、恢复、错误路径）；`acp-probe.test.ts`；`mcp-server.test.ts`（stdio MCP 工具脚本）；`runtime-selection.test.ts`（StudioEngine `conversation.runtime.set`、锁定与回退）；`remote-runtime-routes.test.ts`（`/runtimes`、`/runtime/prepare`、`/session/*`、`/interactions`、`/interaction/answer` 与 SSE）；并扩展 `remote-runtime.test.ts`、`remote-client.test.ts`、`remote-control.test.ts`、`client-remote-config.test.tsx`、`client-remote-create.test.tsx`、`skill-mount.test.ts`、`session-prompt.test.ts`、`studio-db.test.ts`、`design-contract.test.ts`。
+- **覆盖重点**：SQLite v4/v5→v6 迁移与 runtime 字段 round-trip；Skill 三运行时目录；ACP 文案；远端 ACP 协调器分发 / 校验 / 交付 / 会话门面 / 终止 / MCP 工具；配置页运行时 tab 显式确认准备；创作页运行时选择、ACP 模型 / 推理选择、运行时不可用与开始后锁定。
+- **真实远端隔离验收（devbox_sg，`/tmp/cs-remote-final`）**：最新 `0.28.0` 运行时部署到隔离 DSH 服务，`/runtimes` 与 `/runtime/prepare` 返回 Codex `0.180.0` / 适配器 `2.18.0`、Claude Code `2.1.358` / 适配器 `0.120.1`；Codex 默认 `workspace-write`、Claude Code 默认 `acceptEdits`；Claude 模型目录保留 `modelPicker` 自定义模型；Codex 与 Claude Code 分别完成「运行时选择 → Bot 设定 → Skill → 任务书保存 → 开始创作 → 完成」闭环（详见 `docs/REMOTE-ACCEPTANCE.md`）。
+- **版本**：插件 `0.28.0`；远端运行时 `0.28.0`；SQLite schema v6；26 个动作、7 个 Host 工具。
+- **边界**：ACP 2.0 仍为 Preview；仅支持远端执行运行时；真实 DSH 窗口截图待补（用户窗口正在使用，未重载 / 截图）；未升级或重启用户真实 `remote-primary`（0.27.4，PID 117841）与 `devbox2`（0.27.6，PID 343533）。
+
+以下 v0.27.29 及更早记录保留当时事实与哈希，不作为 v0.28.0 的自动化结果。
 ## v0.27.29 上下文胶囊整行完整显示（2026-12-29）
 
 - **修复范围**：`.cs-createHeading` 改为 `display: contents`，标题行与顶部操作同排（`order:1` / `order:2`），胶囊条 `order:3; flex:1 0 100%` 独占标题下方整行；移除 `@media (min-width: 1800px)` 强制单行，五个胶囊按内容宽度完整显示、不压缩截断，空间足够时自然单行、较窄窗口自然换行。

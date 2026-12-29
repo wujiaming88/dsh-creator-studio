@@ -1,4 +1,5 @@
 import type { RemoteHostConfig, RemoteHostsView, RemoteRuntimeSnapshot, RemoteSshConfigView, RemoteView } from '../../shared/remote';
+import type { RuntimeCatalog, RuntimeInfo } from '../../shared/types';
 
 const PHASE_LABELS: Record<string, string> = {
   unconfigured: '未配置',
@@ -153,7 +154,13 @@ export function createRemoteConfigPage(React: any, core: any) {
     const [modelSyncBusy, setModelSyncBusy] = useState(false);
     const [modelSyncError, setModelSyncError] = useState('');
     const [modelCredentialSync, setModelCredentialSync] = useState(true);
-    const [workspaceTab, setWorkspaceTab] = useState('models' as 'models' | 'bots');
+    const [workspaceTab, setWorkspaceTab] = useState('models' as 'models' | 'bots' | 'runtimes');
+    const [runtimeCatalog, setRuntimeCatalog] = useState(null as RuntimeCatalog | null);
+    const [runtimeLoading, setRuntimeLoading] = useState(false);
+    const [runtimeError, setRuntimeError] = useState('');
+    const [runtimeKey, setRuntimeKey] = useState(0);
+    const [runtimeBusy, setRuntimeBusy] = useState('');
+    const [runtimeNotice, setRuntimeNotice] = useState('');
     const [techInfoOpen, setTechInfoOpen] = useState(false);
     const techInfoRef = useRef(null as HTMLSpanElement | null);
 
@@ -166,7 +173,7 @@ export function createRemoteConfigPage(React: any, core: any) {
     const progressLabel = upgrading ? '远端更新进度' : '环境准备进度';
     const prepareRunning = prepare?.status === 'running';
     const prepareCompleted = prepare ? prepare.steps.filter((step: any) => step.status === 'done' || step.status === 'skipped').length : 0;
-    const anyBusy = busy !== '' || confirmBusy || addBusy || prepareRunning;
+    const anyBusy = busy !== '' || confirmBusy || addBusy || prepareRunning || runtimeBusy !== '';
     const roles = snapshot?.data?.roles ?? [];
     const conversationCount = snapshot?.data?.conversations?.length ?? 0;
     const creationCount = snapshot?.data?.creations?.length ?? 0;
@@ -247,6 +254,14 @@ export function createRemoteConfigPage(React: any, core: any) {
       });
       return () => { cancelled = true; };
     }, [store, isActive, ready, currentHostId, modelKey]);
+
+    useEffect(() => {
+      if (!isActive || !ready || !currentHostId) { setRuntimeCatalog(null); setRuntimeError(''); setRuntimeLoading(false); return; }
+      let cancelled = false;
+      setRuntimeLoading(true); setRuntimeError('');
+      store.runtimes().then((next: RuntimeCatalog) => { if (!cancelled) setRuntimeCatalog(next); }).catch((error: unknown) => { if (!cancelled) setRuntimeError(messageOf(error, '读取远端执行运行时失败，请重试。')); }).finally(() => { if (!cancelled) setRuntimeLoading(false); });
+      return () => { cancelled = true; };
+    }, [store, isActive, ready, currentHostId, runtimeKey]);
 
     useEffect(() => {
       setWorkspaceTab('models');
@@ -331,7 +346,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       await run('refresh', async () => {
         setActionNotice('');
         await store.refresh();
-        if (store.view.phase === 'ready') setSnapshotKey(key => key + 1);
+        if (store.view.phase === 'ready') { setSnapshotKey(key => key + 1); setRuntimeKey(key => key + 1); }
       });
     }
 
@@ -536,6 +551,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') return confirm.ignoreUnknown ? '忽略未知状态并更新远端运行时？' : '检查并更新远端运行时？';
       if (confirm.type === 'deploy') return '部署选定模板到远端？';
       if (confirm.type === 'defaultModel') return `将默认模型设为「${confirm.modelLabel}」？`;
+      if (confirm.type === 'prepareRuntime') return `准备「${confirm.name}」执行运行时？`;
       return '';
     }
 
@@ -551,6 +567,7 @@ export function createRemoteConfigPage(React: any, core: any) {
         : `存在运行中或状态未知的任务时，更新会延期，不会中断任务或强制更新；更新完成会断开当前观察。${confirm.type === 'upgradeConnect' ? '更新成功后会重新连接并预检。' : ''}`;
       else if (confirm.type === 'deploy') message = `部署本机 Bot「${confirm.name || confirm.roleId}」及其绑定的 stable Skill 为远端独立副本；不自动覆盖，也不会同步已有会话。`;
       else if (confirm.type === 'defaultModel') message = `新对话未指定模型时使用「${confirm.modelLabel}」；不影响现有会话、Bot 默认或模型服务。`;
+      else if (confirm.type === 'prepareRuntime') message = `将在远端雕龙阁私有目录安装 ACP 2.0 适配器，并从远端 ~/.${confirm.runtime === 'codex' ? 'codex' : 'claude'} 导入最小模型/登录配置到私有目录；不会修改系统 CLI、全局配置或已有会话，也不会把凭据返回本机。`;
       return confirmError ? `${message} ${confirmError}` : message;
     }
 
@@ -563,6 +580,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') return confirm.ignoreUnknown ? '仍然更新' : '确认更新';
       if (confirm.type === 'deploy') return '确认部署';
       if (confirm.type === 'defaultModel') return '设为默认';
+      if (confirm.type === 'prepareRuntime') return '准备运行时';
       return '确认';
     }
 
@@ -601,6 +619,14 @@ export function createRemoteConfigPage(React: any, core: any) {
           setModelNotice(`已将默认模型设为 ${current.provider} / ${current.model}。`);
           setModelError('');
           setConfirm(null);
+        } else if (current.type === 'prepareRuntime') {
+          setRuntimeBusy(current.runtime);
+          try {
+            const info = await store.prepareRuntime(current.runtime) as RuntimeInfo;
+            setRuntimeNotice(`${info.name} 运行时已准备${info.available ? '，可以在新对话中使用。' : `，但当前仍不可用：${info.message || '请检查远端 CLI 配置。'}`}`);
+            setRuntimeKey(key => key + 1);
+            setConfirm(null);
+          } finally { setRuntimeBusy(''); }
         } else if (current.type === 'deploy') {
           const result = await store.deploy(current.roleId) as any;
           setConfirm(null);
@@ -869,6 +895,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                     <div className='cs-remoteTabs' role='tablist' aria-label='远端工作区'>
                       <button type='button' role='tab' id='cs-remote-tab-models' aria-selected={workspaceTab === 'models'} aria-controls='cs-remote-panel-models' className={`cs-remoteTab${workspaceTab === 'models' ? ' cs-remoteTab--active' : ''}`} onClick={() => setWorkspaceTab('models')}>模型</button>
                       <button type='button' role='tab' id='cs-remote-tab-bots' aria-selected={workspaceTab === 'bots'} aria-controls='cs-remote-panel-bots' className={`cs-remoteTab${workspaceTab === 'bots' ? ' cs-remoteTab--active' : ''}`} onClick={() => setWorkspaceTab('bots')}>Bot 副本</button>
+                      <button type='button' role='tab' id='cs-remote-tab-runtimes' aria-selected={workspaceTab === 'runtimes'} aria-controls='cs-remote-panel-runtimes' className={`cs-remoteTab${workspaceTab === 'runtimes' ? ' cs-remoteTab--active' : ''}`} onClick={() => setWorkspaceTab('runtimes')}>执行运行时</button>
                     </div>
                     {workspaceTab === 'models' ? (
                       <section className='cs-remoteTabPanel cs-remoteModelSection' role='tabpanel' id='cs-remote-panel-models' aria-label='远端模型'>
@@ -972,7 +999,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                           ) : null}
                         </> : null}
                       </section>
-                    ) : (
+                    ) : workspaceTab === 'bots' ? (
                       <section className='cs-remoteTabPanel' role='tabpanel' id='cs-remote-panel-bots' aria-label='远端 Bot 运行副本'>
                         <div className='cs-remoteBotToolbar'>
                           <span className='cs-remoteBotCount'>远端 Bot {roles.length} 个</span>
@@ -998,6 +1025,51 @@ export function createRemoteConfigPage(React: any, core: any) {
                             );
                           })}
                         </div>
+                      </section>
+                    ) : (
+                      <section className='cs-remoteTabPanel' role='tabpanel' id='cs-remote-panel-runtimes' aria-label='远端执行运行时'>
+                        <div className='cs-remoteBotToolbar'>
+                          <span className='cs-remoteBotCount'>ACP 2.0 执行运行时</span>
+                          <div className='cs-remoteConfigActions'>
+                            <Button size='sm' variant='quiet' icon='refresh' aria-label='刷新执行运行时' loading={runtimeLoading} disabled={runtimeLoading || anyBusy} onClick={() => setRuntimeKey(key => key + 1)} />
+                          </div>
+                        </div>
+                        {runtimeNotice ? <Notice tone='info'>{runtimeNotice}</Notice> : null}
+                        {runtimeError ? <InlineError>{runtimeError}</InlineError> : null}
+                        {runtimeLoading && !runtimeCatalog ? <InlineLoading label='正在检查执行运行时…' /> : null}
+                        {runtimeCatalog ? (
+                          <div className='cs-remoteRuntimeList'>
+                            {runtimeCatalog.runtimes.map((info: RuntimeInfo) => {
+                              const badgeTone = info.available ? 'success' : info.prepared ? 'warning' : 'neutral';
+                              const badgeLabel = info.available ? '可用' : info.prepared ? '不可用' : '未准备';
+                              return (
+                                <div className='cs-remoteRuntimeCard' key={info.id}>
+                                  <div className='cs-remoteRuntimeHead'>
+                                    <div className='cs-remoteRuntimeName'>{info.name}</div>
+                                    <Badge tone={badgeTone}>{badgeLabel}</Badge>
+                                  </div>
+                                  {info.id === 'dsh' ? (
+                                    <div className='cs-remoteConfigBotMeta'>内置运行时，无需准备；模型与凭据由远端 DSH 配置。</div>
+                                  ) : (
+                                    <>
+                                      <div className='cs-remoteConfigBotMeta'>
+                                        CLI {info.cliVersion ? `v${info.cliVersion}` : '未检测到'}
+                                        {info.adapterVersion ? ` · ACP 适配器 v${info.adapterVersion}` : ''}
+                                        {info.models?.length ? ` · ${info.models.length} 个模型` : ''}
+                                      </div>
+                                      {info.message ? <div className='cs-remoteConfigBotMeta'>{info.message}</div> : null}
+                                      <div className='cs-remoteConfigActions'>
+                                        <Button size='sm' icon='download' loading={runtimeBusy === info.id} disabled={anyBusy || runtimeBusy !== ''} onClick={() => setConfirm({ type: 'prepareRuntime', runtime: info.id, name: info.name })}>
+                                          {info.prepared ? '重新准备 / 导入配置' : '准备运行时'}
+                                        </Button>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : null}
                       </section>
                     )}
                   </>

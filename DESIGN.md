@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.27.29（暖纸与墨绿 · 上下文胶囊整行完整显示）
+# 雕龙阁 Design System · v0.28.0（暖纸与墨绿 · 远端 ACP 执行运行时）
 
+> **v0.28.0：远端 ACP 执行运行时（Codex / Claude Code）。** 远端创作页上下文条新增会话级「运行时」胶囊（开始后锁定）与 ACP 模型 / 推理选择器；远端配置页新增「执行运行时」tab，展示 DSH / Codex / Claude Code 状态、CLI / 适配器版本、模型数与显式确认准备按钮；复用既有 Select、Button、Badge、Notice、Modal 与 `.cs-remote*` 样式，新增 `.cs-remoteRuntimeList` / `.cs-remoteRuntimeCard` / `.cs-remoteRuntimeHead` / `.cs-remoteRuntimeName` / `.cs-remoteRuntimeSelect` 局部布局类，无新 token。真实窗口截图待补，当前视觉证据沿用 v0.27.3。
+>
 > **v0.27.29：上下文胶囊独占整行，完整显示文字。** `.cs-createHeading` 改为 `display: contents`，标题行与顶部操作同排（`order:1` / `order:2`），胶囊条 `order:3; flex:1 0 100%` 独占标题下方整行；移除 `>=1800px` 强制单行，五个胶囊按内容宽度完整显示、不压缩截断，空间足够时自然单行、较窄窗口自然换行。复用既有胶囊样式与 token，无新 token / 组件 / 样式。本版未在真实 DSH 窗口重载 / 截图，当前视觉证据沿用 v0.27.3，修复后的真实窗口视觉验收待补。
 >
 > **v0.27.28：远端更新改为后台进度。** 确认更新后弹窗立即关闭，复用初始化 `.cs-remotePreparePanel` 展示「正在更新远端运行时 / 远端运行时更新完成 / 远端运行时更新失败」、6 步进度、后台提示、失败重试与关闭；面板显示期间不叠加独立 `view.message`。复用既有 Button / Notice / Badge / Spinner 与暖纸墨绿 token，无新 token / 组件 / 样式。本版未在真实 DSH 窗口重载 / 截图，当前视觉证据沿用 v0.27.3，修复后的真实窗口视觉验收待补。

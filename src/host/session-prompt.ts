@@ -1,4 +1,4 @@
-import type { CreationAttachment, RoleProfile, Skill } from '../shared/types';
+import type { CreationAttachment, ExecutionRuntimeId, RoleProfile, Skill } from '../shared/types';
 import {
   BRIEF_SAVE_TOOL_NAME,
   EXECUTION_COMPLETE_TOOL_NAME,
@@ -13,6 +13,8 @@ export interface BotConversationPromptInput {
   skills: Skill[];
   /** The stable Skill folders were mounted as native project Skills. */
   nativeSkills?: boolean;
+  /** Session-level execution runtime; absent means DSH. */
+  runtime?: ExecutionRuntimeId;
 }
 
 export interface ExecutionContextInput {
@@ -44,24 +46,31 @@ function skillsBlock(skills: Skill[]): string {
  * loader. Keep only the binding list and loading instruction here; the full
  * stable folders must be loaded through DSH rather than repeated in the prompt.
  */
-function nativeSkillsBlock(skills: Skill[]): string {
+function nativeSkillsBlock(skills: Skill[], runtime: ExecutionRuntimeId = 'dsh'): string {
   if (!skills.length) return '（本次没有绑定 Skill。）';
   const rows = skills.map(skill => {
     const description = skill.description.trim();
     const missing = stableSkillFiles(skill) ? '' : '（当前没有 stable 正文）';
     return `- \`${skill.slug}\`（${skill.name}）${description ? `：${description}` : ''}${missing}`;
   });
+  const source = runtime === 'codex' ? 'Codex 项目 Skill（.codex/skills）' : runtime === 'claude-code' ? 'Claude Code 项目 Skill（.claude/skills）' : 'DSH 原生 Skill';
+  const loader = runtime === 'codex'
+    ? '开始任务前，先使用 Codex 的 Skill 能力加载本次绑定的全部适用 Skill（可用 `$slug` 或对应的 Skill 工具）。'
+    : runtime === 'claude-code'
+      ? '开始任务前，先使用 Claude Code 的 Skill 能力加载本次绑定的全部适用 Skill（可用 `/slug` 或对应的 Skill 工具）。'
+      : '开始任务前，先调用 DSH 的 `skill` 工具加载本次绑定的全部适用 Skill（`name` 传上面的 slug；可分次或批量加载）。';
   return [
-    '以下 Skill 已由雕龙阁挂载为本次会话的 DSH 原生 Skill：',
+    `以下 Skill 已由雕龙阁挂载为本次会话的 ${source}：`,
     ...rows,
     '',
-    '开始任务前，先调用 DSH 的 `skill` 工具加载本次绑定的全部适用 Skill（`name` 传上面的 slug；可分次或批量加载）。不要只依据目录摘要猜测正文；加载后按其中适用于当前任务的方法执行，需要 references 时按工具给出的路径继续读取。不要把 Skill 正文整段抄进任务书或输出。',
+    `${loader}不要只依据目录摘要猜测正文；加载后按其中适用于当前任务的方法执行，需要 references 时按工具给出的路径继续读取。不要把 Skill 正文整段抄进任务书或输出。`,
   ].join('\n');
 }
 
-function skillSection(skills: Skill[], nativeSkills: boolean): string {
+function skillSection(skills: Skill[], nativeSkills: boolean, runtime: ExecutionRuntimeId = 'dsh'): string {
+  const label = nativeSkills ? (runtime === 'codex' ? 'Codex 项目 Skill' : runtime === 'claude-code' ? 'Claude Code 项目 Skill' : 'DSH 原生') : 'stable';
   return nativeSkills
-    ? `## 已绑定的 Skill（DSH 原生）\n${nativeSkillsBlock(skills)}`
+    ? `## 已绑定的 Skill（${label}）\n${nativeSkillsBlock(skills, runtime)}`
     : `## 已绑定的 Skill（stable）\n${skillsBlock(skills)}`;
 }
 
@@ -97,15 +106,22 @@ function generationSkillsBlock(skills: Skill[]): string {
 export function buildBotConversationSystemPrompt(input: BotConversationPromptInput): string {
   const { role, skills } = input;
   const nativeSkills = input.nativeSkills === true;
+  const runtime = input.runtime ?? 'dsh';
+  const runtimeLabel = runtime === 'codex' ? 'Codex' : runtime === 'claude-code' ? 'Claude Code' : 'DSH';
   const generationBlock = generationSkillsBlock(skills);
   const hasSkills = skills.length > 0;
+  const skillLoader = runtime === 'codex'
+    ? '先使用 Codex 的 Skill 能力（`$slug` 或对应的 Skill 工具）加载与当前任务相关的已绑定 Skill'
+    : runtime === 'claude-code'
+      ? '先使用 Claude Code 的 Skill 能力（`/slug` 或对应的 Skill 工具）加载与当前任务相关的已绑定 Skill'
+      : '先调用 DSH 的 `skill` 工具加载与当前任务相关的已绑定 Skill';
   return [
-    `你是雕龙阁的 Bot「${role.name}」，直接与用户对话。当前会话从头到尾都是同一条 DSH 会话：你与用户交流、提交任务书、确认后执行、继续修改，都由你在这个对话里完成。不要把任务派给其他 Bot，也不要要求用户另开一个执行会话。`,
+    `你是雕龙阁的 Bot「${role.name}」，直接与用户对话。当前会话从头到尾都是同一条 ${runtimeLabel} 会话：你与用户交流、提交任务书、确认后执行、继续修改，都由你在这个对话里完成。不要把任务派给其他 Bot，也不要要求用户另开一个执行会话。`,
     roleBlock(role),
-    skillSection(skills, nativeSkills),
+    skillSection(skills, nativeSkills, runtime),
     hasSkills
       ? (nativeSkills
-        ? '开始任务或做关键取舍前，先调用 DSH 的 `skill` 工具加载与当前任务相关的已绑定 Skill；不要把 Skill 正文整段照抄给用户。'
+        ? `开始任务或做关键取舍前，${skillLoader}；不要把 Skill 正文整段照抄给用户。`
         : '开始任务或做关键取舍前，先阅读上面已绑定 Skill 的内容；不要把 Skill 正文整段照抄给用户。')
       : '',
     '## 对话、任务书与执行的节奏',

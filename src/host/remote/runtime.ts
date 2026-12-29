@@ -4,9 +4,9 @@ import { createReadStream, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { REMOTE_PROTOCOL_VERSION, REMOTE_RUNTIME_VERSION, remoteCommandSchema, resourceRevisionKey, remoteFailure, type RemoteCapabilities, type RemoteCommand, type RemoteRuntimeResponse, type RemoteRuntimeSnapshot, type RemoteDeploymentPackage, type RemoteDeploymentInfo, type RemoteReceipt } from '../../shared/remote';
-import type { StudioData, CreationArtifact, CreationAttachment } from '../../shared/types';
+import type { StudioData, CreationArtifact, CreationAttachment, ExecutionRuntimeId } from '../../shared/types';
 import { StudioEngine, StudioError, briefDigest } from '../studio';
-import type { AgentSessionBridge, ConversationLaunchCall } from '../agent-session';
+import { AgentSessionError, type AgentSessionBridge, type ConversationLaunchCall } from '../agent-session';
 import type { AttachmentBridge } from '../attachments';
 import type { LlmBridge } from '../llm';
 import { createDshExecutionBridge } from '../execution';
@@ -17,14 +17,17 @@ import { classifyArtifact, normalizeArtifactPath, resolveDeclaredArtifacts } fro
 import type { StoredUpload } from '../uploads';
 import { RemoteRuntimeStore, digest, type RuntimeBinding, type RuntimeOperation, type RuntimeOutbox, type RuntimeFile, type RuntimeDeployment } from './runtime-store';
 import { applyRemoteDefaultModel, applyRemoteModelConfig, catalogProvidersOf, describeRemoteModelConfig, remoteModelConfigured } from './model-config';
+import { AcpRuntimeManager } from './acp/manager';
+import type { RuntimeCatalog, RuntimeInfo } from '../../shared/types';
 
 export interface RemoteRuntimeServices { agents?: any; agentPresets?: any; agentDefaultModel?: any; sessionTitle?: any; attachments?: AttachmentBridge|null; llm?: LlmBridge|null; nativeLlm?:{resolveModelInfo(provider:string,model:string):Promise<{inputModalities?:readonly string[]}>}; sessionController?: any; connection?: any; settings?: any; credentials?: any; }
-export interface RemoteRuntimeOptions { rootDir: string; services: RemoteRuntimeServices; onAgent?: (agent:any)=>void; hostHash?: string; dshVersion?: string; runtimeOnly?: boolean; }
+export interface RemoteRuntimeOptions { rootDir: string; services: RemoteRuntimeServices; onAgent?: (agent:any)=>void; hostHash?: string; dshVersion?: string; runtimeOnly?: boolean; acpManager?: AcpRuntimeManager; }
 interface ActionContext { command: RemoteCommand; operation: RuntimeOperation; plans: Map<string,ConversationLaunchCall>; inputs: Array<{sessionId:string;text:string;attachments?:CreationAttachment[]}>; files: RuntimeFile[]; briefChecked?:boolean; }
 interface RuntimeStopCut { sessionId:string; creationId:string; epoch:number; beforeCount:number; openTurn:boolean; queueClearReturned:boolean; }
 const fail = (message:string,code='INVALID_STATE'): never => { throw new StudioError(message,code); };
 const toolId = (payload:Record<string,unknown>): string|undefined => { const m = payload._tool as {operationId?:unknown}|undefined; return typeof m?.operationId === 'string' ? m.operationId : undefined; };
-const supported = new Set(['conversation.create','conversation.select','conversation.bot.set','conversation.model.set','conversation.preset.set','conversation.chat','conversation.rename','conversation.archive','conversation.restore','conversation.delete','attachment.add','attachment.remove','attachment.clear','creation.execute','creation.abandon','conversation.stop','session.cancel','session.queue.clear','model.catalog']);
+const record = (value:unknown):Record<string,unknown> => value && typeof value==='object' && !Array.isArray(value) ? value as Record<string,unknown> : {};
+const supported = new Set(['conversation.create','conversation.select','conversation.bot.set','conversation.model.set','conversation.runtime.set','conversation.preset.set','conversation.chat','conversation.rename','conversation.archive','conversation.restore','conversation.delete','attachment.add','attachment.remove','attachment.clear','creation.execute','creation.abandon','conversation.stop','session.cancel','session.queue.clear','model.catalog']);
 const TERMINAL_SYNC_MEDIA_ERRORS = new Set(['VALIDATION_ERROR','MEDIA_CWD_UNAVAILABLE','MEDIA_AUTH_MISSING','MEDIA_MODEL_UNAVAILABLE','MEDIA_UNAVAILABLE','MEDIA_API_ERROR','MEDIA_DOWNLOAD_FAILED','MEDIA_ABORTED']);
 /** Synchronous image/audio calls that ended with a terminal error are not ongoing external work. */
 function mediaWorkUnknown(value:{status?:string;name?:string;error?:{code?:string}}):boolean {
@@ -47,6 +50,7 @@ export class RemoteStudioCoordinator {
   private fileActionKey?:string;
   readonly bootId = randomUUID();
   private closed = false;
+  private readonly acp: AcpRuntimeManager;
   constructor(readonly options: RemoteRuntimeOptions) {
     mkdirSync(options.rootDir,{recursive:true});this.rootDir = realpathSync(options.rootDir);
     const bridge: AgentSessionBridge = {
@@ -57,6 +61,21 @@ export class RemoteStudioCoordinator {
         const id = call.sessionId || `creator-studio-${randomUUID()}`;
         const binding = this.db().binding(id);
         const pinned = binding?.spec ?? this.pinnedCall(call);
+        const runtime = (binding?.runtime ?? pinned.runtime ?? 'dsh') as ExecutionRuntimeId;
+        if (runtime !== 'dsh') {
+          const catalog = await this.acp.runtimeCatalog();
+          const info = catalog.runtimes.find(item => item.id === runtime);
+          if (!info?.available) throw new AgentSessionError(info?.message || `${runtime} 运行时当前不可用，请先在远端配置页准备运行时。`, 'RUNTIME_UNAVAILABLE');
+          if (binding && (binding.runtime ?? 'dsh') !== runtime) throw new AgentSessionError('会话运行时与已保存绑定不一致。', 'SPEC_CONFLICT');
+          const config = pinned.runtimeConfig ?? call.runtimeConfig;
+          if (config?.model && info.models?.length && !info.models.some(item => item.id === config.model)) throw new AgentSessionError(`模型「${config.model}」不在 ${info.name} 当前提供的选项中。`, 'VALIDATION_ERROR');
+          if (config?.reasoningEffort && info.efforts?.length && !info.efforts.some(item => item.id === config.reasoningEffort)) throw new AgentSessionError(`推理强度「${config.reasoningEffort}」不在 ${info.name} 当前提供的选项中。`, 'VALIDATION_ERROR');
+          if (config?.mode && info.modes?.length && !info.modes.some(item => item.id === config.mode)) throw new AgentSessionError(`权限模式「${config.mode}」不在 ${info.name} 当前提供的选项中。`, 'VALIDATION_ERROR');
+          const spec = {...pinned, runtime, ...(config ? {runtimeConfig: config} : {})};
+          ctx.plans.set(id, spec);
+          if (!call.sessionId) ctx.inputs.push({sessionId:id,text:call.greeting || '你好。',attachments:call.attachments});
+          return {sessionId:id,agentPreset:null,resumed:Boolean(call.sessionId)};
+        }
         const preset = await this.resolvePreset(pinned.agentPreset);
         const route = this.resolveRoute(pinned);
         const spec = {...pinned,...route,agentPreset:preset};
@@ -67,11 +86,13 @@ export class RemoteStudioCoordinator {
       },
       followup: async (sessionId,text,attachments) => {
         const ctx=this.context; if (!ctx) return false;
-        const spec=ctx.plans.get(sessionId) ?? this.db().binding(sessionId)?.spec;if(attachments?.some(a=>a.kind==='image') && !spec)return fail('图片输入没有固定模型 Spec','MODEL_CAPABILITY_UNAVAILABLE');if(spec)await this.ensureImageCapability(attachments,spec);
+        const spec=ctx.plans.get(sessionId) ?? this.db().binding(sessionId)?.spec;
+        if (spec?.runtime && spec.runtime !== 'dsh') { ctx.inputs.push({sessionId,text,attachments}); return true; }
+        if(attachments?.some(a=>a.kind==='image') && !spec)return fail('图片输入没有固定模型 Spec','MODEL_CAPABILITY_UNAVAILABLE');if(spec)await this.ensureImageCapability(attachments,spec);
         ctx.inputs.push({sessionId,text,attachments}); return true;
       },
     };
-    this.engine = new StudioEngine({rootDir:this.rootDir,agentSessions:bridge,attachments:options.services.attachments,llm:options.services.llm,execution:createDshExecutionBridge(options.services.agentPresets),runtime:{
+    this.engine = new StudioEngine({rootDir:this.rootDir,agentSessions:bridge,attachments:options.services.attachments,llm:options.services.llm,execution:createDshExecutionBridge(options.services.agentPresets),runtimeCatalog:async()=>await this.runtimeCatalog(),runtime:{
       allowPresetSelection:true,allowExplicitConversationIds:true,
       assertAction:(data,type,payload) => this.assertAction(data,type,payload),
       replay:(_data,type,payload)=>{const id=toolId(payload);const old=id ? this.db().get<{hash:string;result:unknown}>('toolReceipt',id):undefined;if(!old)return undefined;if(old.hash!==digest({type,payload})) return fail('同一工具调用身份内容不同','OPERATION_CONFLICT');return {result:old.result};},
@@ -82,7 +103,18 @@ export class RemoteStudioCoordinator {
       artifactFileInfo:(data,id,p) => this.artifactInfo(data,id,p),
       commit:(_sqlite,next,result,type,payload) => this.lifecycleCommit(next,result,type,payload),
     }});
+    this.acp = options.acpManager ?? new AcpRuntimeManager({
+      rootDir:this.rootDir,
+      attachments:options.services.attachments,
+      bootId:()=>this.bootId,
+      onBindingUpdate:binding=>{ try { this.db().put('binding',binding.sessionId,binding); } catch { /* binding persistence is best effort here; next delivery retries */ } },
+      onInputCut:inputId=>{ const s=this.store; if(!s) return; for(const input of s.outbox().filter(item=>item.inputId===inputId && item.status!=='cut')){ input.status='cut'; s.saveOutbox(input); } },
+      onToolCall:(sessionId,name,args,callId)=>this.runMcpTool(sessionId,name,args,callId),
+    });
   }
+  private async runtimeCatalog():Promise<RuntimeCatalog>{ return this.acp ? await this.acp.runtimeCatalog() : {defaultRuntimeId:'dsh',runtimes:[{id:'dsh',name:'DSH',available:true,prepared:true}]}; }
+  async runtimes():Promise<RuntimeCatalog>{ await this.init(); return await this.acp.runtimes(); }
+  async prepareRuntime(runtime:string,confirmed:boolean):Promise<RuntimeInfo>{ await this.init(); return await this.acp.prepareRuntime(runtime,confirmed); }
   private db():RemoteRuntimeStore { if (!this.store) return fail('远端尚未初始化'); return this.store; }
   async init():Promise<void> {
     if (this.closed) return fail('远端运行时已关闭');
@@ -90,7 +122,7 @@ export class RemoteStudioCoordinator {
     await this.initializing;
   }
   async saveUploadStream(stream:Readable):Promise<StoredUpload>{ await this.init(); return this.engine.saveUploadStream(stream); }
-  close():void { if (this.closed) return; this.closed=true; this.engine.close(); }
+  close():void { if (this.closed) return; this.closed=true; this.acp?.dispose(); this.engine.close(); }
   private async serial<T>(work:()=>Promise<T>):Promise<T> { const run=this.pending.then(work,work); this.pending=run.then(()=>undefined,()=>undefined); return run; }
   async capabilities():Promise<RemoteCapabilities & {businessRevision:number}> {
     await this.init();
@@ -100,6 +132,7 @@ export class RemoteStudioCoordinator {
     for(const b of bindings){ if(this.db().termination(b.creationId).requestedAt){activeWork=null;break;}const a=this.live.get(b.sessionId)?.agent ?? native?.get?.(b.sessionId); if(!a) continue; if(a.status==='running' || a.inbox?.nextTurn?.length || a.inbox?.nextStep?.length){activeWork=true;break;} }
     if(this.db().outbox().some(x=>{const binding=this.db().binding(x.sessionId);return ['pending','sending','unknown'].includes(x.status) && !(binding?.deleted || (binding && this.db().termination(binding.creationId).abandonedAt));})) activeWork=true;
     const media=Object.values(this.db().list<{status:string;name?:string;error?:{code?:string}}>('mediaReceipt'));if(media.some(m=>m.status==='sending'))activeWork=true;else if(media.some(m=>mediaWorkUnknown(m)))activeWork=null;
+    if(this.acp?.hasActiveWork()) activeWork=true;
     return {protocol:REMOTE_PROTOCOL_VERSION,version:REMOTE_RUNTIME_VERSION,deploymentId:this.db().deploymentId,hostHash:this.options.hostHash ?? 'unverified',nodeVersion:process.version,dshVersion:this.options.dshVersion,runtimeOnly:this.options.runtimeOnly ?? false,activeWork,businessRevision:Number(this.db().meta('businessRevision') ?? 0),bootId:this.bootId};
   }
   async snapshot(conversationId?:string):Promise<RemoteRuntimeSnapshot> {
@@ -167,7 +200,9 @@ export class RemoteStudioCoordinator {
     s.sqlite.transaction(()=>{if(s.termination(cut.creationId).epoch!==cut.epoch)return;if(abandoning)s.put('termination',cut.creationId,{...s.termination(cut.creationId),abandonedAt:new Date().toISOString(),externalWorkUnknown:true});op.receipt={...op.receipt,status:'committed',result:{stopped:true,abandoned:abandoning,externalWorkUnknown:true}};delete op.receipt.error;s.saveOperation(op);})();
   }
   ownsSession(sessionId:string,cwd?:string):boolean {
-    const b=this.store?.binding(sessionId); if(!b || b.deleted || b.archived || !b.nativeReady) return false;
+    const b=this.store?.binding(sessionId); if(!b || b.deleted || b.archived) return false;
+    const acp=b.runtime && b.runtime!=='dsh';
+    if(acp ? !b.runtimeReady : !b.nativeReady) return false;
     const termination=this.store?.termination(b.creationId); if(termination?.requestedAt || termination?.abandonedAt) return false;
     if(cwd){try{if(realpathSync(cwd)!==b.cwd)return false;}catch{return false;}}
     return b.cwd===path.join(this.rootDir,'sessions',sessionId);
@@ -201,6 +236,29 @@ export class RemoteStudioCoordinator {
       if(s.termination(binding.creationId).epoch!==epoch)return fail('迟到媒体结果被放弃请求隔离','FENCED');
       s.put('mediaReceipt',id,{hash,status:'committed',result,sessionId,name,epoch});return result;
     }catch(error){s.put('mediaReceipt',id,{hash,status:'unknown',sessionId,name,epoch,error:remoteFailure(error),externalWorkUnknown:true});throw error;}
+  }
+  private acpBinding(sessionId:string):RuntimeBinding {
+    const b=this.db().binding(sessionId);
+    if(!b || b.deleted || b.archived || (b.runtime ?? 'dsh')==='dsh') return fail('找不到这个 ACP 会话','NOT_FOUND');
+    const t=this.db().termination(b.creationId); if(t.requestedAt || t.abandonedAt) return fail('会话已被终止或放弃','EXPIRED_EVENT');
+    return b;
+  }
+  async sessionState(sessionId:string):Promise<any>{await this.init();this.acpBinding(sessionId);return await this.acp.sessionState(sessionId);}
+  async sessionEvents(sessionId:string,beforeSeq?:number,maxMessages?:number):Promise<any>{await this.init();this.acpBinding(sessionId);return await this.acp.sessionEvents(sessionId,beforeSeq,maxMessages);}
+  async *followSession(sessionId:string,signal?:AbortSignal):AsyncIterable<any>{await this.init();this.acpBinding(sessionId);yield* this.acp.sessionFollow(sessionId,signal);}
+  async updateQueue(sessionId:string,itemId:string,action:{kind:'steer'|'remove'}):Promise<{accepted:true}>{await this.init();this.acpBinding(sessionId);return await this.acp.updateQueue(sessionId,itemId,action);}
+  async *interactionStream(signal?:AbortSignal):AsyncIterable<any>{await this.init();yield* this.acp.interactionStream(signal);}
+  async answerInteraction(eventId:string,outcome:unknown,decisionId:string):Promise<{settled:true}>{await this.init();return await this.acp.answerInteraction(eventId,outcome,decisionId);}
+  async runMcpTool(sessionId:string,name:string,args:unknown,callId:string):Promise<unknown>{
+    await this.init();
+    const binding=this.acpBinding(sessionId);
+    if(!binding.runtimeReady || !this.acp.hasLiveSession(sessionId)) return fail('ACP 会话当前未运行','INVALID_STATE');
+    const payload:Record<string,unknown>={sessionId,_tool:{callId,operationId:JSON.stringify([sessionId,name,callId])}};
+    if(name==='creator_studio_brief_save'){const input=record(args);payload.title=input.title;payload.content=input.content;}
+    else if(name==='creator_studio_execution_complete'){const input=record(args);if(input.deliverables!==undefined)payload.deliverables=input.deliverables;}
+    else return fail('不支持的 Studio 工具','FORBIDDEN');
+    const response=await this.engine.dispatch({type:name==='creator_studio_brief_save'?'brief.submit':'execution.complete',payload});
+    return response.result;
   }
   private pinnedCall(call:ConversationLaunchCall):ConversationLaunchCall {
     const deployment=this.db().get<RuntimeDeployment>('deployment',call.role.id);
@@ -297,7 +355,22 @@ export class RemoteStudioCoordinator {
       const creation=data.creations.find(c=>c.id===command.creationId || c.conversationId===command.conversationId);
       const op:RuntimeOperation={command,hash,epoch:creation ? this.db().termination(creation.id).epoch : 0,receipt:{operationId:command.operationId,action:command.action,status:'prepared'}};
       this.db().saveOperation(op);
-      try{this.validateCommand(data,command);if(command.action==='conversation.chat' || command.action==='creation.execute'){const creation=command.creationId ? data.creations.find(c=>c.id===command.creationId):undefined;const conversation=data.conversations.find(c=>c.id===(command.conversationId ?? creation?.conversationId));await this.assertModelAvailable(this.routeForConversation(data,conversation));}if(command.action==='conversation.chat' && command.conversationId){const conversation=data.conversations.find(c=>c.id===command.conversationId),binding=conversation?.sessionId ? this.db().binding(conversation.sessionId):undefined;if(binding){const tray=(await this.engine.snapshot(command.conversationId)).pendingAttachments,ids=command.payload.attachmentIds;await this.ensureImageCapability(Array.isArray(ids)?tray.filter(a=>ids.includes(a.id)):tray,binding.spec);}}}catch(error){op.receipt={...op.receipt,status:'rejected',error:remoteFailure(error)};this.db().saveOperation(op);return this.response(op.receipt,command.conversationId);}
+      try{
+        this.validateCommand(data,command);
+        const creation=command.creationId ? data.creations.find(c=>c.id===command.creationId):undefined;
+        const conversation=data.conversations.find(c=>c.id===(command.conversationId ?? creation?.conversationId));
+        const runtime=(conversation?.runtime ?? 'dsh') as ExecutionRuntimeId;
+        if(runtime!=='dsh'){
+          const info=(await this.acp.runtimeCatalog()).runtimes.find(item=>item.id===runtime);
+          if(!info?.available) throw new AgentSessionError(info?.message || `${runtime} 运行时当前不可用，请先在远端配置页准备运行时。`,'RUNTIME_UNAVAILABLE');
+        }else{
+          if(command.action==='conversation.chat' || command.action==='creation.execute') await this.assertModelAvailable(this.routeForConversation(data,conversation));
+          if(command.action==='conversation.chat' && command.conversationId){
+            const binding=conversation?.sessionId ? this.db().binding(conversation.sessionId):undefined;
+            if(binding && (binding.runtime ?? 'dsh')==='dsh'){const tray=(await this.engine.snapshot(command.conversationId)).pendingAttachments,ids=command.payload.attachmentIds;await this.ensureImageCapability(Array.isArray(ids)?tray.filter(a=>ids.includes(a.id)):tray,binding.spec);}
+          }
+        }
+      }catch(error){op.receipt={...op.receipt,status:'rejected',error:remoteFailure(error)};this.db().saveOperation(op);return this.response(op.receipt,command.conversationId);}
       if(['creation.abandon','conversation.stop','session.cancel','session.queue.clear'].includes(command.action)){try{return await this.terminate(command,op,data);}catch(error){op.receipt={...op.receipt,status:'rejected',error:remoteFailure(error)};this.db().saveOperation(op);return this.response(op.receipt,command.conversationId);}}
       const ctx:ActionContext={command,operation:op,plans:new Map(),inputs:[],files:[]}; this.context=ctx;
       try{
@@ -309,7 +382,7 @@ export class RemoteStudioCoordinator {
             const convo=next.conversations.find(c=>c.sessionId===id),c=next.creations.find(c=>c.conversationId===convo?.id);
             if(!convo || !c) return fail('计划会话没有唯一业务归属','CORRUPT_STATE');
             const previous=this.db().binding(id);
-            this.db().put('binding',id,previous ?? {sessionId:id,conversationId:convo.id,creationId:c.id,cwd:path.join(this.rootDir,'sessions',id),spec,epoch:op.epoch,nativeReady:false});
+            this.db().put('binding',id,previous ?? {sessionId:id,conversationId:convo.id,creationId:c.id,cwd:path.join(this.rootDir,'sessions',id),spec,epoch:op.epoch,nativeReady:false,runtime:spec.runtime ?? 'dsh',...(spec.runtime && spec.runtime!=='dsh' ? {runtimeReady:false} : {})});
           }
           ctx.inputs.forEach((input,ordinal)=>this.db().addOutbox({...input,operationId:command.operationId,ordinal,inputId:`cs-${digest([this.db().deploymentId,this.db().sourceId,command.operationId,ordinal])}`,epoch:op.epoch,status:'pending',source:command.action==='creation.execute' ? 'creator-studio':'user'}));
           op.receipt={...op.receipt,status:ctx.inputs.length ? 'prepared':'committed',result}; this.db().saveOperation(op);
@@ -402,6 +475,13 @@ export class RemoteStudioCoordinator {
       if(input.status==='admitted' || input.status==='cut') continue;
       const b=this.db().binding(input.sessionId); if(!b) return fail('投递没有会话绑定','CORRUPT_STATE');
       if(this.db().termination(b.creationId).epoch!==input.epoch) return fail('投递已被隔离','FENCED');
+      if(b.runtime && b.runtime!=='dsh'){
+        if(input.status==='unknown' || input.status==='sending'){op.receipt.status='unknown';op.receipt.error=op.receipt.error ?? {code:'UNKNOWN_RESULT',message:'原 ACP 输入结果尚未确认，请先核对原操作。'};this.db().saveOperation(op);return;}
+        input.status='sending';this.db().saveOutbox(input);
+        try{await this.acp.enqueuePrompt(b,input);input.status='admitted';this.db().saveOutbox(input);}
+        catch(error){input.status='unknown';this.db().saveOutbox(input);op.receipt={...op.receipt,status:'unknown',error:remoteFailure(error)};this.db().saveOperation(op);return;}
+        continue;
+      }
       const agent=await this.native(b);
       if(await this.accepted(agent,input)){input.status='admitted';this.db().saveOutbox(input);continue;}
       if(input.status==='unknown' || input.status==='sending'){op.receipt.status='unknown';this.db().saveOperation(op);return;}
@@ -432,6 +512,21 @@ export class RemoteStudioCoordinator {
     if(abandoning && command.payload.queue!=='discard' && command.payload.clearQueue!==true){op.receipt={...op.receipt,status:'rejected',error:{code:'VALIDATION_ERROR',message:'放弃必须明确选择丢弃待发送队列'}};this.db().saveOperation(op);return this.response(op.receipt,convo.id);}
     const s=this.db();
     if(abandoning) s.sqlite.transaction(()=>{const t=s.termination(creation.id),owner=s.get<string>('terminationOperation',creation.id);if(t.requestedAt && owner!==command.operationId)return fail('已有不同放弃操作正在结算','OPERATION_CONFLICT');if(!t.requestedAt){s.put('terminationOperation',creation.id,command.operationId);s.put('termination',creation.id,{...t,epoch:t.epoch+1,requestedAt:new Date().toISOString()});s.bump(`creation:${creation.id}`);}for(const input of s.outbox().filter(i=>i.sessionId===convo.sessionId && i.status!=='admitted')){input.status='cut';s.saveOutbox(input);}})();
+    const acpBinding=s.binding(convo.sessionId);
+    if(acpBinding?.runtime && acpBinding.runtime!=='dsh'){
+      try{
+        if(command.action==='session.queue.clear'){
+          const result=await this.acp.clearQueue(convo.sessionId);
+          op.receipt={...op.receipt,status:'committed',result};s.saveOperation(op);
+        }else{
+          const result=await this.acp.cancel(convo.sessionId,{clearQueue:abandoning});
+          if(!result.stopped) throw new AgentSessionError('未确证 ACP 轮次停止，状态未知，请稍后核对。','ACP_STOP_UNKNOWN');
+          if(abandoning) s.sqlite.transaction(()=>{const t=s.termination(creation.id);s.put('termination',creation.id,{...t,abandonedAt:new Date().toISOString(),externalWorkUnknown:true});})();
+          op.receipt={...op.receipt,status:'committed',result:{stopped:true,abandoned:abandoning,externalWorkUnknown:true}};s.saveOperation(op);
+        }
+      }catch(error){op.receipt={...op.receipt,status:'unknown',error:remoteFailure(error)};s.saveOperation(op);}
+      return this.response(op.receipt,convo.id);
+    }
     try{
       const agent=this.live.get(convo.sessionId)?.agent ?? this.options.services.agents?.get?.(convo.sessionId);
       if(!agent || typeof agent.whenIdle!=='function' || typeof agent.session?.readEvents!=='function') return fail('无法确证 Native 停止，状态未知','NATIVE_STOP_UNKNOWN');

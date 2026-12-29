@@ -2,6 +2,15 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.28.0：远端 ACP 2.0 执行运行时（Codex / Claude Code）
+
+- **会话级运行时**：新对话可在远端创作页上下文条选择 DSH / Codex / Claude Code，开始后锁定；新增 `conversation.runtime.set` 动作（共 26 个动作），`Conversation.runtime` / `runtimeConfig` 持久化模型、推理强度与权限模式。
+- **ACP 2.0 实现**：新增 `src/host/remote/acp/`（profiles / probe / session / manager）与独立 stdio Studio MCP Server；锁定 `@agentclientprotocol/sdk@2.16.1`、Codex 适配器 `2.18.0`、Claude Code 适配器 `0.120.1`。远端私有目录安装适配器与导入最小配置（`HOME` / `CODEX_HOME` / `CLAUDE_CONFIG_DIR` 隔离），不修改系统 CLI / 全局配置，不依赖 `dsh-remote-ssh`。
+- **会话能力**：Bot 设定（systemPrompt append）、绑定 Skill 挂载到 `.codex/skills` / `.claude/skills`、Studio 任务书保存与完成 MCP 工具、权限交互（允许一次 / 拒绝，重复回答幂等）、`session/resume` 恢复、模型 / 推理 / 权限模式切换、待发送队列 / `_session/steering`、取消 / 放弃；Codex 默认 `workspace-write`、Claude Code 默认 `acceptEdits`。
+- **远端路由与 UI**：新增 `/runtimes`、`/runtime/prepare`、`/session/state|events|follow|queue`、`/interactions`、`/interaction/answer`；Host / `RemoteDshClient` / `LocalRemoteController` 按运行时分发，`capabilities().activeWork` 纳入 ACP。远端配置页新增「执行运行时」tab 与显式确认准备；远端创作页新增运行时选择器与 ACP 模型 / 推理选择器，ACP 隐藏 DSH Preset。
+- **数据迁移**：SQLite 升级到 `user_version = 6`，`conversations` 新增 `runtime` / `runtime_config` 可空列；v4 / v5 库通过 `migrateLegacy` 事务内无损加列，业务数据保留。
+- **验证**：自动化覆盖 ACP 配置隔离、探测、真实协议会话、管理器、MCP 脚本、远端路由 / 客户端 / 控制层、StudioEngine 运行时动作、Skill 多目录、Prompt 与 UI；在 `devbox_sg` 隔离 DSH 服务中 Codex / Claude Code 均跑通「运行时选择 → Bot 设定 → Skill → 任务书保存 → 开始创作 → 完成」闭环；未升级 / 重启用户真实 `remote-primary`（0.27.4，PID 117841）与 `devbox2`（0.27.6，PID 343533）。
+- **版本**：插件 `0.28.0`；远端运行时 `0.28.0`；本地 SQLite schema v6；26 个动作、7 个 Host 工具；ACP 2.0 仍为 Preview，仅支持远端执行运行时。
 ## v0.27.29：上下文胶囊独占整行，完整显示文字
 
 - **问题**：上下文胶囊与右侧顶部操作共用一行时，可用宽度被压缩；虽然五个胶囊排成一行，但 Bot、模型等长值被截断（出现省略号或文字被遮挡）。

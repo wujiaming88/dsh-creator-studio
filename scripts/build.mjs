@@ -43,6 +43,17 @@ await build({
   outfile: path.join(outdir, 'index.js'),
 });
 
+// Standalone MCP stdio server injected into ACP 2.0 sessions for the Studio
+// task-brief / execution-complete tools. It has no dependency on DSH services.
+await build({
+  ...shared,
+  entryPoints: [path.join(root, 'src/host/remote/mcp-server.ts')],
+  format: 'esm',
+  platform: 'node',
+  target: ['node22'],
+  outfile: path.join(outdir, 'remote-mcp-server.js'),
+});
+
 // The DSH browser module table owns React and React DOM. Bundle our code as
 // CommonJS with those modules external, then register a lazy factory through
 // __ModuleLoader__. The factory's `require` is the host module table, so Radix
@@ -101,13 +112,14 @@ try {
     name: '@wujiaming88/dsh-creator-studio-runtime', version: runtimeVersion, private: true, type: 'module', license: manifest.license,
     description: '雕龙阁独立远端 Host，无 Client；完整会话与状态在远端保存。',
     main: './index.js', exports: { '.': './index.js', './package.json': './package.json' },
-    files: ['index.js', 'host.js', 'runtime-manifest.json', 'cordis.patch.yml'],
+    files: ['index.js', 'host.js', 'remote-mcp-server.js', 'runtime-manifest.json', 'cordis.patch.yml'],
     engines: { node: '^24.22.3 || >=26.13.1', dsh: '^0.4.0-rc.1' },
     dependencies: Object.fromEntries(['better-sqlite3', 'yaml', 'ws'].map(key => [key, manifest.dependencies[key]])),
     dsh: { bundle: { patch: './cordis.patch.yml' } },
   };
   await writeFile(path.join(packageDir, 'package.json'), JSON.stringify(runtimePackage, null, 2) + NL);
   await writeFile(path.join(packageDir, 'host.js'), host);
+  await writeFile(path.join(packageDir, 'remote-mcp-server.js'), await readFile(path.join(outdir, 'remote-mcp-server.js')));
   await writeFile(path.join(packageDir, 'index.js'), [
     "import { apply as applyHost } from './host.js';",
     "export const name = 'creator-studio-runtime';",

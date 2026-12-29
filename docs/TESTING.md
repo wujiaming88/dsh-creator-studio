@@ -10,6 +10,7 @@
   - `client-shell-coverage.test.tsx`：准备中切换侧栏页面；后台完成 toast；后台失败 toast；准备期间远端创作门禁手动连接被提示拦下，完成后后台任务仍自动连接。
   - `client-remote.test.tsx`：`createRemoteApi.prepareProgress` 调用 `/prepare/progress`。
 - **行为边界**：未在真实 DSH 窗口重载 / 截图，新进度面板的真实窗口视觉验收待补；未对真实远端执行准备 / 启动（会修改远端专用目录并启动服务），以上进度、失败与跨页面行为由自动化覆盖。远端运行时保持 `0.27.4`。
+- **官方包与安装（2026-12-29）**：PR [#111](https://github.com/wujiaming88/dsh-creator-studio/pull/111) 合入 main 的合并提交 `adbc5529f4dfb89cc048f6cc6ced6e8d3d6d11aa`（CI `verify` 通过；本地 `pnpm verify` exit 0），annotated tag `v0.27.15`；`pnpm release:pack v0.27.15` 生成官方 tarball `.releases/v0.27.15/wujiaming88-dsh-creator-studio-0.27.15.tgz`，SHA-256 `2d2c756625359e8ebc09ba2837e88ccb335e7a3e9379eda547563ad982b00b40`。`plugin_manager install_bundle` 返回 `application: applied`、plugin version `0.27.15`；desktop profile 已正式安装（无 `src/`，`dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `d5bcd7e3…` / `6341b1d7…` 与 tag 一致）。远端运行时仍为 `0.27.4`，未升级 / 未重启用户真实 `remote-primary`（PID 117841 未变）。
 - **版本**：插件 `0.27.15`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 
 以下 v0.27.14 及更早记录保留当时事实与哈希，不作为 v0.27.15 的自动化结果。

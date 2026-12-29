@@ -105,6 +105,7 @@ pnpm verify
 - [产品定位与边界](docs/PRODUCT.md) — 产品模型、角色 / 数据对象 / 流程与能力范围
 - [实现说明](docs/IMPLEMENTATION.md) — 架构、SQLite v5、动作 / 工具、同会话 Prompt、Skill 同步与 HTTP API
 - [远端工作位置与配置](docs/REMOTE.md) — SSH 主机、远端运行时、连接 / 更新 / 部署、远端模型与协议安全
+- [多执行运行时调研与设计](docs/EXECUTION-RUNTIMES.md) — DSH / Codex / Claude Code 的 ACP 实验、运行时抽象与可行性分析（设计稿，未实施）
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页与可访问性约定
 - [设计规范](DESIGN.md) — 暖纸与墨绿的视觉规范、token 与布局约束

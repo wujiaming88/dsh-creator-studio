@@ -481,6 +481,7 @@ export function createClientPlugin(React: any) {
             refreshSnapshot={refreshSnapshot}
             locationPicker={locationPicker}
             draftController={localDraftController}
+            uploadAttachment={api.uploadAttachment ? (file: Blob, meta: { name: string; mediaType: string }) => api.uploadAttachment!(file, meta) : undefined}
           />
         );
       } else if (view === 'roles') {
@@ -506,6 +507,7 @@ export function createClientPlugin(React: any) {
             refreshSnapshot={refreshSnapshot}
             locationPicker={locationPicker}
             draftController={localDraftController}
+            uploadAttachment={api.uploadAttachment ? (file: Blob, meta: { name: string; mediaType: string }) => api.uploadAttachment!(file, meta) : undefined}
           />
         );
       }

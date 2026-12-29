@@ -1,4 +1,14 @@
-# 测试与验证（v0.27.24 · 会话顶部轻量胶囊条）
+# 测试与验证（v0.27.25 · 流式附件上传与交付下载）
+
+## v0.27.25 流式附件上传与交付下载（2026-12-29）
+
+- **实现范围**：本地与远端附件上传改为原始流端点 + `<studioRoot>/uploads/` 临时文件 + `attachment.add uploadId`；单文件上限 200 MB（旧 base64 JSON 兼容 20 MB）。远端交付文件下载改为 `RemoteDshClient.artifact` 流式 Response + Host 控制层 pipe；本地 / 远端运行时在开始前校验单文件 2 GB，超限 413 `PAYLOAD_TOO_LARGE`；客户端对声明的 `content-length` 同样校验。远端运行时版本提升到 `0.27.5`（新增上传路由与下载上限）。
+- **完整 `pnpm verify` exit 0**：**62 files / 1216 tests** 全部通过；statements **96.00%** / branches **90.07%** / functions **97.46%** / lines **98.51%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增 / 更新测试**：`test/uploads.test.ts`（流式写临时文件、0600、超限 / 中断清理、24h 过期清理、单次消费）；`lifecycle.test.ts`（uploadId 消费、无效 / 过期 uploadId、旧 base64 20 MB、引擎 IO_ERROR）；`server.test.ts`（本地 `/attachment/upload`、413 / 405、下载 2 GB 限制）；`remote-runtime-server.test.ts`（远端运行时上传路由、owner 拒绝、413）；`remote-runtime.test.ts`（真实 HTTP 上传并消费）；`remote-client.test.ts`（流式上传请求与响应校验、413、连接 / 流错误、artifact 流式与 content-length / content-encoding / cookie 处理）；`remote-control.test.ts`（上传转发、artifact 分块到达、空 body / 上游错误）；`api-client.test.ts` 与 `client-remote.test.tsx`（客户端流式上传、超时、错误映射）；`client-create-chat.test.tsx` 与 `client-remote-create.test.tsx`（先上传取得 uploadId 再 `attachment.add`，不发送 base64 data）。
+- **版本**：插件 `0.27.25`；远端运行时 `0.27.5`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变（`attachment.add` payload 仅新增可选 `uploadId`）。
+- **边界**：未在真实 DSH 窗口重载 / 截图；真实远端 `remote-primary` 仍为 `0.27.4`，未升级 / 未重启；真实远端升级与 200 MB / 2 GB 大文件真机传输待补。自动化覆盖 jsdom、本地 HTTP 与真实 Node HTTP 管道，不等于真实 DSH 窗口或真实远端手测。
+
+以下 v0.27.24 及更早记录保留当时事实与哈希，不作为 v0.27.25 的自动化结果。
 
 ## v0.27.24 会话顶部轻量胶囊条（2026-12-29）
 

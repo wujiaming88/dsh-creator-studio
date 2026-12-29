@@ -1,5 +1,7 @@
-# 雕龙阁（Creator Studio）产品模型 · v0.27.24 会话顶部轻量胶囊条 + 统一工作位置 / 远端配置 + Bot 直聊
+# 雕龙阁（Creator Studio）产品模型 · v0.27.25 流式附件上传与交付下载 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.27.25 流式附件上传与交付下载。** 附件上传改为流式临时文件（`attachment.add` 的 `uploadId`），单文件上限提升到 200 MB；交付文件下载改为真正流式，单文件上限提升到 2 GB；旧 base64 JSON 兼容路径保持 20 MB。远端运行时同步提升到 0.27.5（新增上传端点与下载上限）。
+>
 > **v0.27.24 会话顶部轻量胶囊条（方案 A）。** 上下文条去掉大边框容器与竖线，工作位置、Bot、模型 / 推理等级、Skill 与 Preset 收进等权的浅底胶囊，每项以图标 + 小标签 + 值展示；桌面单行、窄屏自然换行，减少框内留白和换行失衡。
 >
 > **v0.27.23 远端待发送队列图标化。** 待发送队列的整队清空、立即追加与移除改为图标按钮 + 悬停提示，队列 Dock 使用更紧凑的头部、细线分隔与内联操作，减少文字按钮和嵌套卡片带来的视觉负担。
@@ -119,8 +121,8 @@ StudioData  = roles / skills / creations / conversations / activeConversationId 
 - **引用保护**：仍被任一对话（含已归档）引用的 Bot 不能删；至少保留一个 Bot；仍被 Bot 绑定的 Skill 不能删。
 - **工具 / 动作**：Host 工具恰好 7 个（`creator_studio_brief_save`、`creator_studio_execution_complete`、`creator_studio_skill_save` + 4 个媒体工具），只在雕龙阁自己的 Agent scope 可见；动作 25 个（新增 `conversation.model.set`），全部经 `StudioEngine.dispatch`。没有 `main.*`、主控 / 批准 / 执行 / 发布 / 记忆写入工具，也没有旧 draft / attachment alias。
 - **Skill**：Agent Skills 标准文件夹；只有 `role.skillIds` 的 stable 版本进入会话。新建或恢复持久 Bot 会话时用 `.creator-studio/skills.json` manifest signature 同步：无变化 no-op，绑定变化清理旧目录并重建；preset 不支持原生 Skill 时用 stable 全文内联。Skill 写入只来自 Agent 作者会话或上传，UI 只读。
-- **附件**：DSH `attachments` 服务保存二进制与准入；Studio 保存元数据与引用。每个对话最多 8 个待用附件、单个 ≤20 MB，按 `conversationId` 隔离；发送时进入同一 DSH 会话并从未发送列表移除。服务缺失时明确报 `ATTACHMENTS_UNAVAILABLE`。
-- **交付文件**：仅未归档、已执行且已完成的 creation 才索引运行时 `artifacts`（图片 / Markdown / 文本 / other）；清单在 `<会话目录>/.creator-studio/deliverables.json`，字节不进 Studio DB，只通过同源 `/creator-studio/api/artifact` 按已索引相对路径提供预览 / 下载（realpath 不越界）。归档后不展示；删除不删文件。
+- **附件**：DSH `attachments` 服务保存二进制与准入；Studio 保存元数据与引用。每个对话最多 8 个待用附件、单个 ≤200 MB；上传通过流式临时文件 + `attachment.add` 的 `uploadId`，旧 base64 JSON 兼容路径 ≤20 MB；按 `conversationId` 隔离；发送时进入同一 DSH 会话并从未发送列表移除。服务缺失时明确报 `ATTACHMENTS_UNAVAILABLE`。
+- **交付文件**：仅未归档、已执行且已完成的 creation 才索引运行时 `artifacts`（图片 / Markdown / 文本 / other）；清单在 `<会话目录>/.creator-studio/deliverables.json`，字节不进 Studio DB，只通过同源 `/creator-studio/api/artifact` 按已索引相对路径提供流式预览 / 下载（realpath 不越界，单文件下载上限 2 GB）；远端交付文件经 Host 流式透传。归档后不展示；删除不删文件。
 - **记忆与模型**：长期记忆归官方 MemOS 插件；Studio 不维护自研记忆 store / 审核 UI，只在对话 Drawer footer 提供 MemOS Viewer 外链。模型目录 / 推理等级 / 凭据来自 DSH；Bot 模型未配置时跟随 DSH 默认；上下文条的会话覆盖优先于 Bot 默认；Skill 创作 / A/B 用 DSH 默认模型。
 - **数据**：本地 SQLite + Drizzle（WAL），只经 engine 写入；当前 v5，v4→v5 自动无损加法迁移，旧 v1–v3 与旧 JSON 不迁移。`StudioData` 不含旧 mainBot / jobs / approvals / creationDraft / channels / memories / version。
 - **工作位置与远端边界**：每个对话固定属于本地或当前活跃远端，不迁移、不同步、不自动回退；远端配置页可发现 / 手动添加多台主机，但同一时间只连接一个活跃远端。切换主机只断开旧主机的本地观察，不取消旧主机任务；旧主机对话保留在原主机，切回并重新连接后可继续查看。远端配置页读取标准 SSH 配置不读私钥 / 密码、不改写用户 SSH 配置；准备 / 启动 / 更新 / 移除与远端 Bot 部署都需显式确认。

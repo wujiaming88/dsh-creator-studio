@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { createReadStream, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import type { Readable } from 'node:stream';
 import { REMOTE_PROTOCOL_VERSION, REMOTE_RUNTIME_VERSION, remoteCommandSchema, resourceRevisionKey, remoteFailure, type RemoteCapabilities, type RemoteCommand, type RemoteRuntimeResponse, type RemoteRuntimeSnapshot, type RemoteDeploymentPackage, type RemoteDeploymentInfo, type RemoteReceipt } from '../../shared/remote';
 import type { StudioData, CreationArtifact, CreationAttachment } from '../../shared/types';
 import { StudioEngine, StudioError, briefDigest } from '../studio';
@@ -13,6 +14,7 @@ import { stableSkillFiles, syncBotSkills } from '../skill-mount';
 import { prepareSkillFolder } from '../skill-folder';
 import { buildBotConversationSystemPrompt } from '../session-prompt';
 import { classifyArtifact, normalizeArtifactPath, resolveDeclaredArtifacts } from '../artifacts';
+import type { StoredUpload } from '../uploads';
 import { RemoteRuntimeStore, digest, type RuntimeBinding, type RuntimeOperation, type RuntimeOutbox, type RuntimeFile, type RuntimeDeployment } from './runtime-store';
 import { applyRemoteDefaultModel, applyRemoteModelConfig, catalogProvidersOf, describeRemoteModelConfig, remoteModelConfigured } from './model-config';
 
@@ -80,6 +82,7 @@ export class RemoteStudioCoordinator {
     if (!this.initializing) this.initializing=(async () => { this.store=new RemoteRuntimeStore(await this.engine.controlDatabase()); })();
     await this.initializing;
   }
+  async saveUploadStream(stream:Readable):Promise<StoredUpload>{ await this.init(); return this.engine.saveUploadStream(stream); }
   close():void { if (this.closed) return; this.closed=true; this.engine.close(); }
   private async serial<T>(work:()=>Promise<T>):Promise<T> { const run=this.pending.then(work,work); this.pending=run.then(()=>undefined,()=>undefined); return run; }
   async capabilities():Promise<RemoteCapabilities & {businessRevision:number}> {

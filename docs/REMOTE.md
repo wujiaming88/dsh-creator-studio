@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.20）
+# 远端工作位置与配置（v0.27.25）
 
 ## 一个外壳、一个工作位置
 
@@ -129,6 +129,12 @@
 - 手动断开、切换主机、升级、移除或关闭时关闭自动重连；重新连接不重发输入、不取消远端任务。DSH 网关会把未结算的转发事件重放给新的 owner `$events` 流。
 - 浏览器 `/events` 与 `/session/follow` 的 SSE 首帧写入 `retry: 1000`；断流后 3 秒内恢复不显示错误，恢复后清除观察错误；「重新读取」会真正触发重连。
 - 远端运行时版本仍为 `0.27.4`；插件版本 `0.27.5` 仅包含本地观察 / 客户端修复，已有 v0.27.4 远端无需升级。
+## 流式附件上传与交付下载（v0.27.25）
+
+- **附件上传**：浏览器 → 本地 Host `POST /creator-studio/api/attachment/upload`（远端模式经 `POST /creator-studio/api/remote/attachment/upload` 转发到 owner-only `POST /creator-studio/runtime/attachment/upload`）直接流式写入 `<studioRoot>/uploads/` 临时文件，返回 `{uploadId, bytes}`；随后 `attachment.add` 只携带 `uploadId`（旧 base64 JSON 路径上限 20 MB，流式上限 200 MB）。临时文件由 `attachment.add` 消费后删除，未消费文件在后续上传时按 24 小时过期清理。
+- **交付下载**：`RemoteDshClient.artifact()` 不再 `readBytes` 整包缓冲，直接返回流式 Response；Host 控制层把远端 body pipe 到浏览器并转发 `Content-Length` / `X-Creator-Studio-Revision`。本地与远端运行时都在流开始前校验单文件 ≤2 GB，超过返回 413 `PAYLOAD_TOO_LARGE`；客户端对声明的 `content-length` 也做同样校验。
+- **版本要求**：远端运行时提升到 `0.27.5`（新增 `/attachment/upload` 路由与下载上限检查）。`0.27.4` 远端仍可只读观察，但需在远端配置页显式「更新并连接」后才能使用流式附件上传；升级会重启远端服务，活跃 / 未知工作仍按既有规则延期。插件版本 `0.27.25`。
+
 ## 更新保证
 
 本地包内携带精确远端运行时与版本、协议、Host 哈希、压缩包哈希清单。远端版本不匹配可观察历史，但禁止新写动作和部署。远端离线不保证即时更新，只能保证不在未经验证的旧版本上启动新任务。

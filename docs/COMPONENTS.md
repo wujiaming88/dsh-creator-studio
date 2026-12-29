@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.27.24（会话顶部轻量胶囊条：移除上下文条外框与竖线，5 个上下文项改为图标 + 10.5px 小标签 + 13px 值的 32px 浅底胶囊，桌面单行 / 窄屏自然换行；复用既有暖纸墨绿 token 与控件，无 kit 通用 API 变更）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.27.25（流式附件上传与交付下载：无组件 / 样式 / 交互 API 变更，复用既有暖纸墨绿 token 与控件）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.24.0 创作页 Bot 直聊组件组合
 
@@ -193,7 +193,8 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
-- **v0.27.14（当前）**：立即追加后尚未被当前步骤领取的消息以既有用户气泡样式显示在聊天流末尾，持久消息到达后去重；无组件 / 样式 / 交互 API 变更；真实窗口截图待补。
+- **v0.27.25（当前）**：附件改为流式上传（单文件 200 MB），交付文件改为流式下载（单文件 2 GB）；复用既有附件 chip / 错误提示 / 交付预览与下载按钮，无组件 / 样式 / 交互 API 变更；真实窗口截图待补。
+- **v0.27.14**：立即追加后尚未被当前步骤领取的消息以既有用户气泡样式显示在聊天流末尾，持久消息到达后去重；无组件 / 样式 / 交互 API 变更；真实窗口截图待补。
 - **v0.27.13**：远端待发送队列改为 composer 上方的可见 Dock，逐条显示文本 / 附件摘要并提供「立即追加」「移除」，顶部保留整队清空；新增 `.cs-remoteQueueDock*` 布局样式，复用既有 Button / IconButton / Icon，无 kit API 变更；真实窗口截图待补。
 - **v0.27.12**：远端会话首屏只读取最近 5 条消息，更早历史按需分页；Host 只读校验复用已确认快照，缓存窗口重挂载不重复读取；无组件 / 样式 / 交互 API 变更；截图沿用 v0.27.3。
 - **v0.27.11**：远端切换页面时复用会话 store 中缓存的聊天窗口与消息；历史未返回前显示「正在读取对话…」，确认历史为空后才显示空会话提示；无组件 / 样式 / 交互 API 变更；截图沿用 v0.27.3。

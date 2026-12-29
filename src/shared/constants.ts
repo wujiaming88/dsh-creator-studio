@@ -14,4 +14,11 @@ export const VIDEO_GENERATE_TOOL_NAME = 'creator_studio_video_generate';
 export const AUDIO_GENERATE_TOOL_NAME = 'creator_studio_audio_generate';
 export const THREE_D_GENERATE_TOOL_NAME = 'creator_studio_3d_generate';
 export const MAX_CREATION_ATTACHMENTS = 8;
-export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+/** Streaming attachment upload limit (browser → Host / remote runtime → DSH). */
+export const MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;
+/** Legacy base64 JSON action limit; the streaming endpoint is the supported path for larger files. */
+export const MAX_JSON_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+/** Streaming deliverable download limit. */
+export const MAX_ARTIFACT_DOWNLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+/** Long-running upload timeout shared by local and remote clients. */
+export const ATTACHMENT_UPLOAD_TIMEOUT_MS = 30 * 60 * 1000;

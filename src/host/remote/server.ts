@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REMOTE_RUNTIME_API, remoteCommandSchema, remoteFailure } from '../../shared/remote';
+import { MAX_ARTIFACT_DOWNLOAD_BYTES } from '../../shared/constants';
 import { artifactContentDisposition, MAX_BODY_BYTES, type StudioHandler, type StudioWebRoute } from '../server';
 import type { RemoteStudioCoordinator } from './runtime';
 
@@ -25,6 +26,10 @@ export function createRemoteRuntimeHandler(coordinator:RemoteStudioCoordinator,c
       if(req.method==='POST')return json(res,200,await coordinator.setDefaultModel(await body(req,options.maxBodyBytes ?? MAX_BODY_BYTES)));
       res.setHeader('Allow','POST');return error('METHOD_NOT_ALLOWED','请求方法不支持',405);
     }
+    if(route==='/attachment/upload'){
+      if(req.method!=='POST'){res.setHeader('Allow','POST');return error('METHOD_NOT_ALLOWED','请求方法不支持',405);}
+      return json(res,200,await coordinator.saveUploadStream(req));
+    }
     const expected=['/action','/deploy'].includes(route)?'POST':'GET';
     if(req.method!==expected){res.setHeader('Allow',expected);return error('METHOD_NOT_ALLOWED','请求方法不支持',405);}
     if(route==='/capabilities')return json(res,200,await coordinator.capabilities());
@@ -33,9 +38,10 @@ export function createRemoteRuntimeHandler(coordinator:RemoteStudioCoordinator,c
     if(route==='/action'){const raw=await body(req,options.maxBodyBytes ?? MAX_BODY_BYTES),parsed=remoteCommandSchema.safeParse(raw);if(!parsed.success)return error('INVALID_ACTION','远端动作格式不正确');const result=await coordinator.action(parsed.data);const code=result.receipt.error?.code;const status=result.receipt.status==='rejected' && code && /CONFLICT|INVALID_STATE/.test(code)?409:200;return json(res,status,result);}
     if(route==='/deploy')return json(res,200,await coordinator.deploy(await body(req,options.maxBodyBytes ?? MAX_BODY_BYTES)));
     if(route==='/artifact'){const id=url.searchParams.get('creationId'),p=url.searchParams.get('path');if(!id || !p)return error('INVALID_REQUEST','缺少创作或文件路径');const info=await coordinator.artifactFileInfo(id,p,url.searchParams.get('revision') || undefined);
+      if(info.artifact.bytes>MAX_ARTIFACT_DOWNLOAD_BYTES)return error('PAYLOAD_TOO_LARGE',`交付文件超过 ${MAX_ARTIFACT_DOWNLOAD_BYTES / (1024 * 1024 * 1024)} GB 下载上限。`,413);
       const download=url.searchParams.get('download')==='1' || info.artifact.kind==='other';res.statusCode=200;res.setHeader('Content-Type',download?'application/octet-stream':info.artifact.kind==='image'?info.artifact.mediaType:'text/plain; charset=utf-8');res.setHeader('Content-Length',String(info.artifact.bytes));res.setHeader('Content-Disposition',artifactContentDisposition(download?'attachment':'inline',info.artifact.name));res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");res.setHeader('X-Creator-Studio-Revision',info.revision);const stream=createReadStream(info.absolutePath);stream.on('error',()=>res.destroy());stream.pipe(res);return;
     }
     return error('NOT_FOUND','远端接口不存在',404);
-  }catch(e){const f=remoteFailure(e),status=(e as any).status ?? (f.code==='NOT_FOUND'?404:/CONFLICT|INVALID_STATE|ABANDONED|FENCED/.test(f.code)?409:f.code==='FORBIDDEN'?403:f.code==='AUTH_REQUIRED'?401:f.code==='MODEL_CONFIG_ERROR'||f.code==='MODEL_CONFIG_UNAVAILABLE'?400:500);json(res,status,{error:{code:f.code,message:status>=500?'远端运行时暂时不可用':f.message}});}};
+  }catch(e){const f=remoteFailure(e),status=(e as any).status ?? (f.code==='NOT_FOUND'?404:/CONFLICT|INVALID_STATE|ABANDONED|FENCED/.test(f.code)?409:f.code==='FORBIDDEN'?403:f.code==='PAYLOAD_TOO_LARGE'?413:f.code==='AUTH_REQUIRED'?401:f.code==='MODEL_CONFIG_ERROR'||f.code==='MODEL_CONFIG_UNAVAILABLE'?400:500);json(res,status,{error:{code:f.code,message:status>=500?'远端运行时暂时不可用':f.message}});}};
 }
 export function createRemoteRuntimeRoute(coordinator:RemoteStudioCoordinator,connection:RemoteRuntimeAdmission,options:RemoteRuntimeHandlerOptions={}):StudioWebRoute {return {kind:'prefix',path:REMOTE_RUNTIME_API,auth:'required',handler:createRemoteRuntimeHandler(coordinator,connection,options)};}

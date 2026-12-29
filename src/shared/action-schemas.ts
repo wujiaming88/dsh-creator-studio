@@ -43,7 +43,7 @@ export const actionPayloadSchemas: Record<string, z.ZodType<Record<string, unkno
     sessionId: text,
     deliverables: z.array(z.string().max(500)).max(80).optional(),
   }),
-  'attachment.add': z.looseObject({ data: text, mediaType: text, name: text }),
+  'attachment.add': z.looseObject({ data: text, mediaType: text, name: text, uploadId: text }),
   'attachment.remove': z.looseObject({ attachmentId: text }),
   'attachment.clear': z.looseObject({}),
   'model.catalog': z.looseObject({}),

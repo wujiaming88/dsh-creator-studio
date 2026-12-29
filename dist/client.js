@@ -48,7 +48,10 @@
       var PRODUCT_NAME = "\u96D5\u9F99\u9601";
       var DSH_ENVIRONMENT_ID = "dsh";
       var MAX_CREATION_ATTACHMENTS = 8;
-      var MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+      var MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;
+      var MAX_JSON_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+      var MAX_ARTIFACT_DOWNLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+      var ATTACHMENT_UPLOAD_TIMEOUT_MS = 30 * 60 * 1e3;
 
       // src/client/api.ts
       var StudioApiError = class extends Error {
@@ -64,7 +67,8 @@
       var DEFAULT_TIMEOUTS = {
         snapshotMs: 1e4,
         actionMs: 12e4,
-        compareMs: 6e5
+        compareMs: 6e5,
+        uploadMs: ATTACHMENT_UPLOAD_TIMEOUT_MS
       };
       async function parseJson(response) {
         try {
@@ -136,6 +140,22 @@
               timeoutMs,
               `\u64CD\u4F5C\u8D85\u8FC7 ${timeoutLabel(timeoutMs)}\u4ECD\u672A\u5B8C\u6210\uFF0C\u53EF\u80FD\u4ECD\u5728\u5904\u7406\u3002\u8BF7\u70B9\u51FB\u5237\u65B0\u5DE5\u4F5C\u533A\u786E\u8BA4\u6700\u65B0\u72B6\u6001\u540E\u518D\u8BD5\u3002`
             );
+          },
+          async uploadAttachment(file2, meta3) {
+            const uploaded = await request(
+              "/attachment/upload",
+              {
+                method: "POST",
+                headers: { "Content-Type": meta3.mediaType || "application/octet-stream" },
+                body: file2
+              },
+              resolvedTimeouts.uploadMs,
+              `\u4E0A\u4F20\u9644\u4EF6\u8D85\u8FC7 ${timeoutLabel(resolvedTimeouts.uploadMs)}\u4ECD\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u8BD5\u3002`
+            );
+            if (!uploaded || typeof uploaded.uploadId !== "string" || !Number.isSafeInteger(uploaded.bytes) || uploaded.bytes < 0) {
+              throw new StudioApiError("\u4E0A\u4F20\u54CD\u5E94\u65E0\u6548\uFF0C\u8BF7\u91CD\u8BD5\u3002", "INVALID_RESPONSE");
+            }
+            return uploaded;
           }
         };
       }
@@ -6381,7 +6401,7 @@
             creation.id
           )) }) });
         }
-        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked }) {
+        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }) {
           const roles = snapshot.roles;
           const skills = snapshot.skills ?? [];
           const creations = snapshot.creations;
@@ -6627,11 +6647,18 @@
                   setAttachmentError(`\u9644\u4EF6\u300C${uploadFileName(file2, index)}\u300D\u8D85\u8FC7\u5355\u4E2A ${sizeLabel(MAX_ATTACHMENT_BYTES)} \u4E0A\u9650\u3002`);
                   continue;
                 }
-                const data = await fileToBase64(file2);
+                const name = uploadFileName(file2, index);
+                const mediaType = file2.type || "application/octet-stream";
+                let uploadId;
+                if (typeof uploadAttachment === "function") {
+                  const uploaded = await uploadAttachment(file2, { name, mediaType });
+                  if (!uploaded || typeof uploaded.uploadId !== "string") throw new Error("\u9644\u4EF6\u4E0A\u4F20\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+                  uploadId = uploaded.uploadId;
+                }
                 const response = await runAction("attachment.add", {
-                  name: uploadFileName(file2, index),
-                  mediaType: file2.type || "application/octet-stream",
-                  data
+                  name,
+                  mediaType,
+                  ...uploadId ? { uploadId } : { data: await fileToBase64(file2) }
                 });
                 if (!response) break;
                 count3 += 1;
@@ -7339,7 +7366,7 @@
             pendingQuestion ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(BotQuestionDialog, { pending: pendingQuestion, botName: activeName }, pendingQuestion.key) : null
           ] });
         }
-        function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot, locationPicker, draftController }) {
+        function CreatePage({ snapshot, runAction, onOpenSession, chatAccess, dshClient, busy = false, refreshSnapshot, locationPicker, draftController, uploadAttachment }) {
           const conversations = snapshot.conversations ?? [];
           const activeConversation = conversations.find((item) => item.id === snapshot.activeConversationId && !item.archivedAt) ?? null;
           const chat = useConversation(chatAccess, activeConversation?.sessionId ?? "");
@@ -7355,7 +7382,8 @@
               onOpenSession,
               pendingQuestion,
               locationPicker,
-              draftController
+              draftController,
+              uploadAttachment
             }
           );
         }
@@ -32947,6 +32975,27 @@
             clearTimeout(timer);
           }
         }
+        async function upload(path, file2, timeoutMs2) {
+          const controller = new AbortController();
+          let timer;
+          const timeout = new Promise((_, reject) => {
+            timer = setTimeout(() => {
+              controller.abort();
+              reject(new RemoteApiError("\u4E0A\u4F20\u9644\u4EF6\u8D85\u65F6\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002", "TIMEOUT"));
+            }, timeoutMs2);
+          });
+          try {
+            const response = await Promise.race([fetcher(`${REMOTE_LOCAL_API}${path}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file2, signal: controller.signal }), timeout]);
+            const value = await Promise.race([response.json(), timeout]);
+            if (!response.ok) throw new RemoteApiError(value?.error?.message || "\u4E0A\u4F20\u9644\u4EF6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002", value?.error?.code || "REMOTE_ERROR", response.status);
+            return value;
+          } catch (error62) {
+            if (error62 instanceof RemoteApiError) throw error62;
+            throw new RemoteApiError("\u65E0\u6CD5\u5B8C\u6210\u9644\u4EF6\u4E0A\u4F20\uFF1B\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u91CD\u65B0\u8FDE\u63A5\u540E\u91CD\u8BD5\u3002", "NETWORK_ERROR");
+          } finally {
+            clearTimeout(timer);
+          }
+        }
         function stream(path, receive, fail, recover) {
           if (!eventSource) {
             fail(new RemoteApiError("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u8FDC\u7AEF\u5B9E\u65F6\u89C2\u5BDF\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002"));
@@ -33024,6 +33073,7 @@
           follow: (sessionId, frame, error62, recover) => stream(`/session/follow?sessionId=${encodeURIComponent(sessionId)}`, frame, error62, recover),
           events: (event, error62, recover) => stream("/events", event, error62, recover),
           answer: (eventId, outcome, decisionId) => request("/answer", { eventId, outcome, decisionId }),
+          uploadAttachment: (file2, meta3) => upload("/attachment/upload?" + new URLSearchParams({ name: meta3.name, mediaType: meta3.mediaType || "application/octet-stream" }), file2, ATTACHMENT_UPLOAD_TIMEOUT_MS),
           artifactUrl: (creationId, path, revision, download) => `${REMOTE_LOCAL_API}/artifact?${new URLSearchParams({ creationId, path, ...revision ? { revision } : {}, ...download ? { download: "1" } : {} })}`,
           artifactText: (url2) => {
             if (!url2.startsWith(REMOTE_LOCAL_API + "/artifact?")) throw new RemoteApiError("\u4E0D\u80FD\u8BFB\u53D6\u975E\u8FDC\u7AEF\u4EA4\u4ED8\u5730\u5740");
@@ -34855,6 +34905,13 @@
               return null;
             }
           }
+          async function uploadAttachment(file2, meta3) {
+            if (!ready) throw new Error("\u8FDC\u7AEF\u5C1A\u672A\u8FDE\u63A5\uFF0C\u8BF7\u5148\u8FDE\u63A5\u5E76\u9884\u68C0\u3002");
+            if (typeof api.uploadAttachment !== "function") throw new Error("\u5F53\u524D\u8FDC\u7AEF\u5BA2\u6237\u7AEF\u4E0D\u652F\u6301\u6D41\u5F0F\u4E0A\u4F20\u3002");
+            const target = await ensureConversation();
+            if (!target) throw new Error("\u8BF7\u5148\u9009\u62E9 Bot \u6216\u65B0\u5EFA\u5BF9\u8BDD\u3002");
+            return api.uploadAttachment(file2, meta3);
+          }
           async function ensureConversation() {
             const currentId = currentRef.current;
             const store = sessionStoreRef.current;
@@ -35415,6 +35472,7 @@
                 busy,
                 refreshSnapshot: refreshCurrent,
                 locationPicker,
+                uploadAttachment: typeof api.uploadAttachment === "function" ? uploadAttachment : void 0,
                 extraContext: presetNode,
                 composerNotices,
                 extraComposerActions: composerActions,
@@ -36064,7 +36122,8 @@
                   busy,
                   refreshSnapshot,
                   locationPicker,
-                  draftController: localDraftController
+                  draftController: localDraftController,
+                  uploadAttachment: api.uploadAttachment ? (file2, meta3) => api.uploadAttachment(file2, meta3) : void 0
                 }
               );
             } else if (view === "roles") {
@@ -36091,7 +36150,8 @@
                   busy,
                   refreshSnapshot,
                   locationPicker,
-                  draftController: localDraftController
+                  draftController: localDraftController,
+                  uploadAttachment: api.uploadAttachment ? (file2, meta3) => api.uploadAttachment(file2, meta3) : void 0
                 }
               );
             }

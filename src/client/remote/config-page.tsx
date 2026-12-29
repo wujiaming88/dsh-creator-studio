@@ -191,6 +191,7 @@ export function createRemoteConfigPage(React: any, core: any) {
     const activeWorkLabel = view.capabilities
       ? view.capabilities.activeWork === true ? '有' : view.capabilities.activeWork === false ? '无' : '未知'
       : '';
+    const unknownActiveWork = Boolean(view.capabilities) && view.capabilities?.activeWork !== true && view.capabilities?.activeWork !== false;
 
     useEffect(() => {
       if (!isActive) return;
@@ -530,7 +531,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       if (confirm.type === 'remove') return `移除「${confirm.name}」？`;
       if (confirm.type === 'addDiscovered') return `添加「${confirm.host.name}」并切换？`;
       if (confirm.type === 'prepareConnect') return '准备环境并连接？';
-      if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') return '检查并更新远端运行时？';
+      if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') return confirm.ignoreUnknown ? '忽略未知状态并更新远端运行时？' : '检查并更新远端运行时？';
       if (confirm.type === 'deploy') return '部署选定模板到远端？';
       if (confirm.type === 'defaultModel') return `将默认模型设为「${confirm.modelLabel}」？`;
       return '';
@@ -543,7 +544,9 @@ export function createRemoteConfigPage(React: any, core: any) {
       else if (confirm.type === 'remove') message = `只删除雕龙阁本机保存的主机配置，不会删除远端文件、任务或数据。${confirm.active ? '这是当前主机，移除后会断开本地观察。' : ''}`;
       else if (confirm.type === 'addDiscovered') message = '保存到本机配置并设为当前主机；切换只断开旧主机的本地观察，不取消远端任务。';
       else if (confirm.type === 'prepareConnect') message = '准备远端专用目录中的 Node、DSH 与雕龙阁运行时，然后启动专用服务并连接；不会覆盖系统 Node，也不会启动模型任务。仅连接不会自动安装或启动。';
-      else if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') message = `存在运行中或状态未知的任务时，更新会延期，不会中断任务或强制更新；更新完成会断开当前观察。${confirm.type === 'upgradeConnect' ? '更新成功后会重新连接并预检。' : ''}`;
+      else if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') message = confirm.ignoreUnknown
+        ? `远端存在无法确认状态的任务（例如结果未知的媒体生成）。继续会重启远端服务，可能中断仍在进行的任务，且不会自动重放；只有确认没有需要保留的运行中任务时才继续。更新完成会断开当前观察。${confirm.type === 'upgradeConnect' ? '更新成功后会重新连接并预检。' : ''}`
+        : `存在运行中或状态未知的任务时，更新会延期，不会中断任务或强制更新；更新完成会断开当前观察。${confirm.type === 'upgradeConnect' ? '更新成功后会重新连接并预检。' : ''}`;
       else if (confirm.type === 'deploy') message = `部署本机 Bot「${confirm.name || confirm.roleId}」及其绑定的 stable Skill 为远端独立副本；不自动覆盖，也不会同步已有会话。`;
       else if (confirm.type === 'defaultModel') message = `新对话未指定模型时使用「${confirm.modelLabel}」；不影响现有会话、Bot 默认或模型服务。`;
       return confirmError ? `${message} ${confirmError}` : message;
@@ -555,7 +558,7 @@ export function createRemoteConfigPage(React: any, core: any) {
       if (confirm.type === 'remove') return '移除主机';
       if (confirm.type === 'addDiscovered') return '添加并切换';
       if (confirm.type === 'prepareConnect') return '准备并连接';
-      if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') return '确认更新';
+      if (confirm.type === 'upgrade' || confirm.type === 'upgradeConnect') return confirm.ignoreUnknown ? '仍然更新' : '确认更新';
       if (confirm.type === 'deploy') return '确认部署';
       if (confirm.type === 'defaultModel') return '设为默认';
       return '确认';
@@ -586,11 +589,11 @@ export function createRemoteConfigPage(React: any, core: any) {
           void store.startPrepareConnect();
           return;
         } else if (current.type === 'upgrade' || current.type === 'upgradeConnect') {
-          const result = await store.upgrade() as any;
+          const result = await store.upgrade(current.ignoreUnknown === true) as any;
           const deferred = result?.deferred === true || result?.upgradePending === true || store.view.upgradePending === true;
           if (deferred) {
             setConfirm(null);
-            setActionNotice('更新已延期：远端存在运行中或状态未知的工作，不会中断任务或强制更新；请在任务结束后的安全窗口再检查。');
+            setConfirmError('');
             return;
           }
           if (current.type === 'upgradeConnect') {
@@ -807,10 +810,12 @@ export function createRemoteConfigPage(React: any, core: any) {
                   {ready ? <>
                     {onUseForCreation ? <Button variant='primary' icon='sparkle' disabled={anyBusy} onClick={() => onUseForCreation()}>用此主机创作</Button> : null}
                     <Button icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgrade' })}>检查并更新</Button>
+                    {unknownActiveWork && view.upgradePending ? <Button icon='alert' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgrade', ignoreUnknown: true })}>忽略未知状态更新</Button> : null}
                     <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
                   </> : null}
                   {phase === 'needs-update' ? <>
                     <Button variant='primary' icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgradeConnect' })}>更新并连接</Button>
+                    {unknownActiveWork ? <Button icon='alert' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgradeConnect', ignoreUnknown: true })}>忽略未知状态更新</Button> : null}
                     <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
                   </> : null}
                   {phase === 'auth-required' ? <>
@@ -820,6 +825,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                   </> : null}
                   {phase === 'incompatible' ? <>
                     <Button variant='primary' icon='refresh' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgradeConnect' })}>更新并连接</Button>
+                    {unknownActiveWork ? <Button icon='alert' disabled={anyBusy} onClick={() => setConfirm({ type: 'upgradeConnect', ignoreUnknown: true })}>忽略未知状态更新</Button> : null}
                     <Button disabled={anyBusy} onClick={disconnectHost}>断开观察</Button>
                   </> : null}
                   {phase === 'error' ? <>

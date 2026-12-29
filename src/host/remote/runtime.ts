@@ -25,6 +25,13 @@ interface RuntimeStopCut { sessionId:string; creationId:string; epoch:number; be
 const fail = (message:string,code='INVALID_STATE'): never => { throw new StudioError(message,code); };
 const toolId = (payload:Record<string,unknown>): string|undefined => { const m = payload._tool as {operationId?:unknown}|undefined; return typeof m?.operationId === 'string' ? m.operationId : undefined; };
 const supported = new Set(['conversation.create','conversation.select','conversation.bot.set','conversation.model.set','conversation.preset.set','conversation.chat','conversation.rename','conversation.archive','conversation.restore','conversation.delete','attachment.add','attachment.remove','attachment.clear','creation.execute','creation.abandon','conversation.stop','session.cancel','session.queue.clear','model.catalog']);
+const TERMINAL_SYNC_MEDIA_ERRORS = new Set(['VALIDATION_ERROR','MEDIA_CWD_UNAVAILABLE','MEDIA_AUTH_MISSING','MEDIA_MODEL_UNAVAILABLE','MEDIA_UNAVAILABLE','MEDIA_API_ERROR','MEDIA_DOWNLOAD_FAILED','MEDIA_ABORTED']);
+/** Synchronous image/audio calls that ended with a terminal error are not ongoing external work. */
+function mediaWorkUnknown(value:{status?:string;name?:string;error?:{code?:string}}):boolean {
+  if(value.status!=='unknown') return false;
+  if(value.name==='creator_studio_image_generate' || value.name==='creator_studio_audio_generate') return !TERMINAL_SYNC_MEDIA_ERRORS.has(value.error?.code ?? '');
+  return true;
+}
 
 /** Remote owner of business transactions, pinned specs and native admission. No client owns its Agents. */
 export class RemoteStudioCoordinator {
@@ -92,7 +99,7 @@ export class RemoteStudioCoordinator {
     let activeWork:boolean|null=false;
     for(const b of bindings){ if(this.db().termination(b.creationId).requestedAt){activeWork=null;break;}const a=this.live.get(b.sessionId)?.agent ?? native?.get?.(b.sessionId); if(!a) continue; if(a.status==='running' || a.inbox?.nextTurn?.length || a.inbox?.nextStep?.length){activeWork=true;break;} }
     if(this.db().outbox().some(x=>{const binding=this.db().binding(x.sessionId);return ['pending','sending','unknown'].includes(x.status) && !(binding?.deleted || (binding && this.db().termination(binding.creationId).abandonedAt));})) activeWork=true;
-    const media=Object.values(this.db().list<{status:string}>('mediaReceipt'));if(media.some(m=>m.status==='sending'))activeWork=true;else if(media.some(m=>m.status==='unknown'))activeWork=null;
+    const media=Object.values(this.db().list<{status:string;name?:string;error?:{code?:string}}>('mediaReceipt'));if(media.some(m=>m.status==='sending'))activeWork=true;else if(media.some(m=>mediaWorkUnknown(m)))activeWork=null;
     return {protocol:REMOTE_PROTOCOL_VERSION,version:REMOTE_RUNTIME_VERSION,deploymentId:this.db().deploymentId,hostHash:this.options.hostHash ?? 'unverified',nodeVersion:process.version,dshVersion:this.options.dshVersion,runtimeOnly:this.options.runtimeOnly ?? false,activeWork,businessRevision:Number(this.db().meta('businessRevision') ?? 0),bootId:this.bootId};
   }
   async snapshot(conversationId?:string):Promise<RemoteRuntimeSnapshot> {

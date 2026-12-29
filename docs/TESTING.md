@@ -1,4 +1,14 @@
-# 测试与验证（v0.27.26 · 宽屏单行上下文胶囊）
+# 测试与验证（v0.27.27 · 远端更新未知状态处理）
+
+## v0.27.27 远端更新未知状态处理（2026-12-29）
+
+- **修复范围**：同步图片 / 音频媒体调用的终态错误（`VALIDATION_ERROR` / `MEDIA_CWD_UNAVAILABLE` / `MEDIA_AUTH_MISSING` / `MEDIA_MODEL_UNAVAILABLE` / `MEDIA_UNAVAILABLE` / `MEDIA_API_ERROR` / `MEDIA_DOWNLOAD_FAILED` / `MEDIA_ABORTED`）不再视为未知工作；`sending` 与真正未知的异步媒体 / 网络失败仍保持保护。旧运行时只读探测不再把 DSH `session/state` 的 `active:true` 当运行中，只按 `running` / `queue` / `pendingInput` 判断。`upgrade(confirmed, ignoreUnknown)` 仅在 `activeWork===null` 且用户显式确认时跳过未知判定，`true` / `BUSY` 始终延期；配置页移除延期时的 actionNotice，只保留一条状态说明，并新增「忽略未知状态更新」按钮与强确认弹窗。
+- **完整 `pnpm verify` exit 0**：**62 files / 1221 tests** 全部通过；statements **95.98%** / branches **90.04%** / functions **97.36%** / lines **98.48%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增 / 更新测试**：`remote-runtime.test.ts` 覆盖同步图片终态错误不阻塞、网络错误仍为未知；`remote-service.test.ts` 覆盖忽略未知升级、`BUSY` 仍延期、停服前 `UNKNOWN` 可继续；`remote-control.test.ts` 覆盖仅 `activeWork===null` 才传递忽略标记；`client-remote-config.test.tsx` 覆盖延期只显示一条提示、忽略未知按钮与强确认；`client-remote.test.tsx` 覆盖 `upgrade(true)` 的 `ignoreUnknown` 请求体。
+- **版本**：插件 `0.27.27`；远端运行时 `0.27.6`；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+- **真实远端只读核对（devbox2，未修改）**：`devbox2` 托管远端 `0.27.4`（PID 304871）控制库有 1 条 `creator_studio_image_generate` 未知回执（`error.code=MEDIA_API_ERROR`），`capabilities.activeWork=null`；会话 `session/state` 为 `{active:true, running:false, queue:[], pendingInput:[]}`。按新逻辑只读计算：该回执为终态同步错误，`controlWorkState` 返回 `{active:false, unknown:false}`，会话按 `running/queue/pendingInput` 判为空闲，最终 `activeWork=false`。本轮未升级、未重启、未写入真实远端；未在真实 DSH 窗口重新加载 / 截图，修复后的真实窗口视觉验收待补。
+
+以下 v0.27.26 及更早记录保留当时事实与哈希，不作为 v0.27.27 的自动化结果。
 
 ## v0.27.26 宽屏单行上下文胶囊（2026-12-29）
 

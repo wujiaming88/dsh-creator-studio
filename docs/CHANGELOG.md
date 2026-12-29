@@ -2,6 +2,15 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.27：修复远端更新被未知状态阻塞与重复提示
+
+- **问题**：远端配置页在更新延期时同时显示顶部 actionNotice 与卡片内 `view.message`，提示重复；同时一个终态失败的同步图片 / 音频媒体回执（`status:'unknown'`、`error.code:'MEDIA_API_ERROR'`）会永久被视为「运行中任务未知」，导致用户看到待更新却无法更新。
+- **活跃工作判定**：同步图片 / 音频调用以终态错误（`VALIDATION_ERROR` / `MEDIA_CWD_UNAVAILABLE` / `MEDIA_AUTH_MISSING` / `MEDIA_MODEL_UNAVAILABLE` / `MEDIA_UNAVAILABLE` / `MEDIA_API_ERROR` / `MEDIA_DOWNLOAD_FAILED` / `MEDIA_ABORTED`）结束时不再视为未知工作；`sending` 或真正未知的异步媒体 / 网络失败仍保持保护。旧运行时的只读探测不再把 DSH `session/state` 的 `active:true`（当前会话标记）误判为运行中，只看 `running` / `queue` / `pendingInput`。
+- **显式忽略未知状态**：`upgrade(confirmed, ignoreUnknown)` 支持在活跃工作为 `null` 且用户显式确认「忽略未知状态更新」时继续；明确活跃（`true` / `BUSY`）始终延期。确认弹窗说明可能中断仍在进行的任务且不会自动重放。
+- **提示去重**：更新延期后不再写顶部 actionNotice，只保留 Host 状态中的一条说明，并区分「运行中任务」与「状态未知」文案。
+- **版本**：插件 `0.27.27`；远端运行时 `0.27.6`（同步媒体终态分类）；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+- **边界**：未在真实 DSH 窗口重新加载 / 截图；未对用户真实远端执行升级、重启或写入（只读核对 devbox2：1 条 `creator_studio_image_generate` / `MEDIA_API_ERROR` 未知回执按新逻辑为终态，会话 `running:false, queue:[], pendingInput:[]`，计算 `activeWork=false`）。
+
 ## v0.27.26：宽屏上下文胶囊保持单行
 
 - **问题**：远端创作页在宽屏下仍有 5 个上下文胶囊（工作位置 / Bot / 模型 / Skill / Preset），Preset 被挤到第二行，顶部出现一行 + 单个胶囊的失衡布局。

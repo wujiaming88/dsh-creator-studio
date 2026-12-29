@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.27.25）
+# 远端工作位置与配置（v0.27.27）
 
 ## 一个外壳、一个工作位置
 
@@ -134,6 +134,13 @@
 - **附件上传**：浏览器 → 本地 Host `POST /creator-studio/api/attachment/upload`（远端模式经 `POST /creator-studio/api/remote/attachment/upload` 转发到 owner-only `POST /creator-studio/runtime/attachment/upload`）直接流式写入 `<studioRoot>/uploads/` 临时文件，返回 `{uploadId, bytes}`；随后 `attachment.add` 只携带 `uploadId`（旧 base64 JSON 路径上限 20 MB，流式上限 200 MB）。临时文件由 `attachment.add` 消费后删除，未消费文件在后续上传时按 24 小时过期清理。
 - **交付下载**：`RemoteDshClient.artifact()` 不再 `readBytes` 整包缓冲，直接返回流式 Response；Host 控制层把远端 body pipe 到浏览器并转发 `Content-Length` / `X-Creator-Studio-Revision`。本地与远端运行时都在流开始前校验单文件 ≤2 GB，超过返回 413 `PAYLOAD_TOO_LARGE`；客户端对声明的 `content-length` 也做同样校验。
 - **版本要求**：远端运行时提升到 `0.27.5`（新增 `/attachment/upload` 路由与下载上限检查）。`0.27.4` 远端仍可只读观察，但需在远端配置页显式「更新并连接」后才能使用流式附件上传；升级会重启远端服务，活跃 / 未知工作仍按既有规则延期。插件版本 `0.27.25`。
+
+## 未知状态与更新（v0.27.27）
+
+- **活跃工作判定**：同步图片 / 音频调用的终态错误（`VALIDATION_ERROR` / `MEDIA_CWD_UNAVAILABLE` / `MEDIA_AUTH_MISSING` / `MEDIA_MODEL_UNAVAILABLE` / `MEDIA_UNAVAILABLE` / `MEDIA_API_ERROR` / `MEDIA_DOWNLOAD_FAILED` / `MEDIA_ABORTED`）不再视为未知工作；`sending` 或真正未知的异步媒体 / 网络失败仍保持保护。旧运行时的只读探测只按 `running` / `queue` / `pendingInput` 判断会话，不再把 `active:true`（当前会话标记）当作运行中。
+- **显式忽略未知状态**：`upgrade(confirmed, ignoreUnknown)` 仅在 `activeWork === null` 且用户显式确认「忽略未知状态更新」时跳过未知判定；`activeWork === true` 或停服前检查为 `BUSY` 时始终延期。确认弹窗会说明可能中断仍在进行的任务且不会自动重放。
+- **提示去重**：更新延期时只显示一条状态说明，区分「运行中任务」与「状态未知」；不再同时叠加顶部 actionNotice。
+- **版本**：远端运行时 `0.27.6`；插件 `0.27.27`。
 
 ## 更新保证
 

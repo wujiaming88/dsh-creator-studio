@@ -480,6 +480,15 @@ describe('remote HTTP API', () => {
     await pending;
   });
 
+  it('sends explicit ignoreUnknown only for a force upgrade confirmation', async () => {
+    const fetcher = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) })) as any;
+    const api = createRemoteApi(fetcher);
+    await api.upgrade();
+    await api.upgrade(true);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ confirmed: true });
+    expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ confirmed: true, ignoreUnknown: true });
+  });
+
   it('reports bounded timeout even if injected fetch never settles', async () => {
     vi.useFakeTimers();
     const api = createRemoteApi(vi.fn(() => new Promise(() => {})) as any, null, 50);

@@ -32,6 +32,7 @@
 - **对话生命周期**：`conversation.create / select / bot.set / model.set / chat / rename / archive / restore / delete`。`select` 拒绝已归档；`rename` 压空白、最多 60 字、置 `titleEdited`；首条成功消息未手动命名时取前 32 字作标题。归档拒绝 `brief || executedAt` 且未 `completedAt` 的对话；当前对话 `chat.running` 时 UI 禁用归档。归档 active 后按 `lastActiveAt` 回退到其他未归档对话（可为 null）；`restore` 只清 `archivedAt`、不自动选中。删除只对已归档对话开放，只删除 conversation、creation（含附件元数据）与该对话的 `pending_attachments`，绝不删除 DSH 原生会话 / 附件 / briefs 文件 / sessions 目录。
 - **Bot 删除保护**：至少保留一个 Bot；仍被任一对话（含已归档）引用则拒绝删除。
 - **任务与交付 Drawer**：`ConversationTaskCard` 在 Drawer 内去外框，头部为「当前任务」+ 阶段徽标 + 任务书 / 审阅操作，任务标题在其下以展示字体显示；交付区保持折叠 / 展开。远端 `taskExtras`（终止 / 外部任务提示与「放弃本次创作」）通过 `Drawer` footer 渲染在底部；无提示且无需放弃时不渲染空 footer。
+- **消息流**：每条助手输出（`assistant/message`）独立渲染为 `.cs-chatMsg--assistant`，各自显示 `.cs-chatMeta`（sparkle 头像 + Bot 名），使用 `.cs-chatStream` 的 24px 间距；不得用 `cs-chatMsg--continued` / 负 margin 合并连续回复。用户消息不显示角色名。
 - **界面当前状态**：顶栏为小号「创作」眉题 + 当前对话 / 任务书标题 H1；右侧「新对话」、有任务时出现的「任务」入口（阶段 + 交付数）、「对话」、有会话时的「在 DSH 中打开」。标题下上下文条依次为工作位置、必选 Bot、模型 / 推理等级、Skill 摘要；远端当前对话额外显示 Preset。任务卡只在「任务与交付」Drawer 内，不常驻消息流。未开始 session 的空对话在 composer 上方显示 `.cs-startHero`：未选 Bot 时为 Bot 卡片选择；已选 Bot 时为头像、`和 {Bot} 一起创作`、简介与 quiet「更换 Bot」。
 
 ### 远端工作位置与运行时

@@ -7,9 +7,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative: string) => readFileSync(path.join(root, relative), 'utf8');
 
 describe('v0.22 Bot 直聊与创作页 design contract', () => {
-  it('ships v0.27.17 metadata and documents the direct-chat model as current behavior', () => {
+  it('ships v0.27.18 metadata and documents the direct-chat model as current behavior', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('0.27.17');
+    expect(pkg.version).toBe('0.27.18');
     expect(pkg.description).toContain('Bot');
     expect(pkg.description).not.toMatch(/主 Bot|子 Bot/);
     expect(read('DESIGN.md')).toMatch(/^version: 0\.27\.0$/m);
@@ -162,7 +162,8 @@ describe('v0.22 Bot 直聊与创作页 design contract', () => {
     expect(remoteCreate).toContain('cs-composerAbandon');
     expect(css).toContain('cs-composerStop--primary');
     expect(css).toMatch(/\.cs-shell \.cs-chatMsg--assistant \.cs-chatBubble \{[^}]*border: 0/);
-    expect(css).toMatch(/\.cs-shell \.cs-chatMsg--assistant\.cs-chatMsg--continued \{[^}]*margin-top: -12px/);
+    expect(page).not.toContain('cs-chatMsg--continued');
+    expect(css).not.toContain('cs-chatMsg--continued');
     expect(css).toMatch(/\.cs-shell \.cs-mainChatLog \{[^}]*overflow-x: hidden/);
     expect(css).toMatch(/\.cs-shell \.cs-taskPanel \{[^}]*flex: 0 0 auto/);
     expect(css).toMatch(/\.cs-shell \.cs-taskPanel \{[^}]*width: 100%/);

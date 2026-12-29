@@ -2201,7 +2201,6 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-chatAuthor { color: var(--cs-muted); font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em; }
 .cs-shell .cs-chatBubble { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.78; }
 .cs-shell .cs-chatMsg--assistant .cs-chatBubble { width: 100%; padding: 0 4px 0 34px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.cs-shell .cs-chatMsg--assistant.cs-chatMsg--continued { margin-top: -12px; }
 .cs-shell .cs-chatMsg--user .cs-chatBubble { padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--cs-brand) 16%, transparent); border-radius: 16px 16px 4px 16px; background: var(--cs-brand-soft-strong); }
 .cs-shell .cs-chatFiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .cs-shell .cs-taskPanel { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }

@@ -1,5 +1,7 @@
-# 实现说明 · v0.27.17 任务与交付抽屉布局优化 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.27.18 助手输出消息独立展示 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.27.18 助手输出消息独立展示**：`client/pages-create.tsx` 的消息列表移除 `continued` 判定与 `.cs-chatMsg--continued` 类，每条 `assistant/message` 独立渲染 `.cs-chatMsg--assistant` 并始终显示 `.cs-chatMeta`（sparkle 头像 + Bot 名）；`client/styles.ts` 删除 `.cs-chatMsg--assistant.cs-chatMsg--continued` 的 `margin-top: -12px`，由 `.cs-chatStream` 的 24px gap 统一分隔。`test/client-create-chat.test.tsx` 与 `test/design-contract.test.ts` 锁定每条助手消息独立身份且不存在 `cs-chatMsg--continued`。
+>
 > **v0.27.17 任务与交付抽屉布局优化**：`client/pages-create.tsx` 的 `ConversationTaskCard` 将「当前任务」与阶段徽标 / 任务书 / 审阅操作放在 `.cs-taskHeading` 同一行，任务标题移到其下 `.cs-taskTitle`；`CreateWorkspace` 将 `taskExtras` 从 Drawer body 移到 `Drawer footer`（`.cs-taskDrawerFoot`）。`client/remote/create-page.tsx` 的 `taskExtras` 在无终止 / 外部任务提示且无需放弃时返回 `null`，避免空 footer。`client/styles.ts` 调整 `.cs-taskTop` / `.cs-taskHeading` / `.cs-taskTitle`，并在 `.cs-drawerBody` 内去除任务卡边框 / 阴影 / 内边距、放大标题，新增 `.cs-taskDrawerFoot` 底部布局。
 >
 > **v0.27.16 远端配置页 UX 重构**：`client/remote/config-page.tsx` 将原纵向卡片堆叠改为双栏工作区：`aside.cs-remoteHostsPane` 合并已保存主机（`role='region' aria-label='已保存主机'`，当前主机 `aria-current` 高亮、切换确认、移除）与「从本机 SSH 配置发现」；右侧 `cs-remoteMain` 当前主机卡展示主机名、模式 / 阶段徽标、状态摘要、按阶段主操作、后台准备进度与折叠技术信息。就绪后通过 `workspaceTab` 状态在「模型 / Bot 副本」两个 `role='tabpanel'` 间切换；切换主机时重置为模型标签。移除页面说明与重复提示、合并当前主机与已保存主机、移除 needs-update 重复「检查并更新」和不兼容阶段「重试连接」、压缩弹窗文案；`client/remote/styles.ts` 新增 `.cs-remoteWorkspace` / `.cs-remoteHostsPane` / `.cs-remoteHost*` / `.cs-remoteMain*` / `.cs-remoteTabs` / `.cs-remoteTab*`，≤900px 单列堆叠。

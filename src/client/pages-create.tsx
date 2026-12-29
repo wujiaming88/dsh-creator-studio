@@ -1414,15 +1414,14 @@ export function createCreatePages(React: any, core: any) {
                       </Button>
                     </div>
                   ) : null}
-                  {chat.messages.map((message: any, index: number) => {
-                    const continued = message.role === 'assistant' && index > 0 && chat.messages[index - 1]?.role === 'assistant';
+                  {chat.messages.map((message: any) => {
                     return (
                       <article
                         key={message.key}
-                        className={`cs-chatMsg cs-chatMsg--${message.role}${continued ? ' cs-chatMsg--continued' : ''}`}
+                        className={`cs-chatMsg cs-chatMsg--${message.role}`}
                         aria-label={message.role === 'user' ? '你的消息' : `${activeName} 的回复`}
                       >
-                        {message.role === 'assistant' && !continued ? (
+                        {message.role === 'assistant' ? (
                           <div className="cs-chatMeta">
                             <span className="cs-chatAvatar" aria-hidden="true"><Icon name="sparkle" size={13} /></span>
                             <span className="cs-chatAuthor">{activeName}</span>

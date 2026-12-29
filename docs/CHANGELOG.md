@@ -9,6 +9,8 @@
 - **幂等与隔离**：ACP 媒体调用与 DSH 原生工具共用 `mediaReceipt` 持久回执（同调用身份同参数返回已提交结果、参数冲突拒绝、`unknown` 不重发付费请求）、`businessRevision` 递增与终止 epoch 隔离；迟到结果不会发布为成功。
 - **范围**：ACP Studio MCP Server 暴露 6 个工具（任务书保存 / 完成 + 4 个媒体工具，不含 `creator_studio_skill_save`）；Host 工具面仍为 7 个，26 个动作、SQLite schema 与 UI 不变。
 - **版本**：插件 `0.28.5`；远端运行时 `0.28.3`；数据模型、26 个动作、SQLite schema 与组件 API 不变。
+
+v0.28.5 已通过 PR [#152](https://github.com/wujiaming88/dsh-creator-studio/pull/152) 合入 main（merge `17d2121a7b305b1519b769f0e3bdd18e0d20db66`），annotated tag `v0.28.5`；官方 tarball SHA-256 `d22094f2f9b829e9d584e0a891720ee722f782cdcce068b7ba94f7747d5ae21b`，解包 plugin version `0.28.5`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.5`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `bdf49a0d…` / `a403987f…` / `86271891…` / `62cbb771…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `bdf49a0d…`、archiveHash `86271891…`）。用户真实 `devbox2` 仍为 `0.28.2`（上次只读核对 PID 415791），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`，未升级未重启。
 ## v0.28.4：执行运行时卡片展示默认配置
 
 - **配置摘要**：远端配置页「执行运行时」tab 的 Codex / Claude Code 卡片新增默认配置：默认模型、默认推理强度、默认权限模式（最大权限直接显示 `agent-full-access` / `bypassPermissions`）；准备完成后可直接看到新对话将使用的默认配置，避免误以为旧对话配置已更新。

@@ -219,6 +219,8 @@ describe('ACP profiles edge cases', () => {
     await writeFile(path.join(home, '.codex', 'models.json'), '{"models":["m1"]}');
     await writeFile(path.join(home, '.codex', 'auth.json'), '{"token":"codex-auth"}');
     await writeFile(path.join(home, '.config', 'codex', 'provider.env'), 'LOCAL_API_KEY=abc\n');
+    await mkdir(path.join(home, '.local', 'bin'), { recursive: true });
+    const localCli = path.join(home, '.local', 'bin', 'codex'); await writeFile(localCli, '#!/bin/sh\nexit 0\n'); await chmod(localCli, 0o755);
     const profiles = new AcpRuntimeProfiles({ rootDir: root, runtimeDir, homeDir: home, env: { PATH: '' } });
     await profiles.importConfig('codex');
     expect(await readFile(path.join(profiles.profileDir('codex'), 'auth.json'), 'utf8')).toContain('codex-auth');

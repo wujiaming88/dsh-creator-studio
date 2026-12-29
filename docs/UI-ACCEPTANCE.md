@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.28.3）
+# 雕龙阁 · 页面验收记录（v0.28.4）
 
+> **v0.28.4（有条件通过 · 真实窗口截图待补）**：远端配置页执行运行时卡片新增默认配置摘要（默认模型 / 默认推理 / 默认权限），最大权限显示 `agent-full-access` / `bypassPermissions`；复用既有卡片、字体与 token，新增 `.cs-remoteRuntimeConfig` 局部布局类。未在真实 DSH 窗口重载 / 截图；当前视觉证据沿用 [v0273-manifest.json](screenshots/v0273-manifest.json)。渲染与配置文本由 `client-remote-config.test.tsx` 覆盖。
+>
 > **v0.28.3（无可见 UI 改动）**：停止等待权限确认的 ACP 会话时自动清理待确认权限，避免停止后仍显示「运行中任务：有」；无样式 / 组件 / 页面结构变更，当前视觉证据沿用 [v0273-manifest.json](screenshots/v0273-manifest.json)。
 >
 > **v0.28.2（无可见 UI 改动 · 默认权限策略变更）**：新建对话的 Codex 默认 `agent-full-access`、Claude Code 默认 `bypassPermissions`（目录不提供时回退原安全默认）；旧 profile 自动采用新默认，旧对话保留原配置。无样式 / 组件 / 页面结构变更，当前视觉证据继续沿用 [v0273-manifest.json](screenshots/v0273-manifest.json)；真实窗口未重载。权限交互减少的效果在隔离远端验证（0 次交互），见 [TESTING.md](TESTING.md) 的 v0.28.2 段。发布：v0.28.2 已通过 PR [#146](https://github.com/wujiaming88/dsh-creator-studio/pull/146) 合入 main（merge `fab0b73071f3052224c23fc72655ac94818a333a`），annotated tag `v0.28.2`；`pnpm release:pack v0.28.2` 生成官方 tarball（SHA-256 `e02f3fc84dfd448494e144b62a6aaa0ed89b66287f4540d29566a126ce415d58`），解包 plugin version `0.28.2`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.2`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `64767acb…` / `1e3875cf…` / `1ab30b7e…` / `16b6fc46…` 与 tag 一致；内置远端运行时 manifest `0.28.1`（hostHash `64767acb…`、archiveHash `1ab30b7e…`）。用户真实 `devbox2` 仍为 `0.27.6`（PID 343533），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`（PID 117841），未升级未重启。

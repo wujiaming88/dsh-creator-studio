@@ -1,5 +1,13 @@
-# 测试与验证（v0.28.3 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.28.4 · 远端 ACP 2.0 执行运行时）
 
+## v0.28.4 执行运行时卡片展示默认配置（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1299 tests** 全部通过；statements **95.80%** / branches **90.00%** / functions **96.40%** / lines **98.46%**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **改动**：远端配置页执行运行时卡片新增默认配置摘要：默认模型、默认推理强度、默认权限模式；最大权限直接显示 `agent-full-access` / `bypassPermissions`。
+- **测试**：`client-remote-config.test.tsx` 断言 Codex / Claude Code 卡片的默认模型、默认推理、默认权限文本与最大权限模式 ID；设计契约 / 文档同步。
+- **版本**：插件 `0.28.4`；远端运行时保持 `0.28.2`；数据模型、26 个动作、7 个工具、SQLite schema 与组件 API 不变。
+
+以下 v0.28.3 及更早记录保留当时事实与哈希，不作为 v0.28.4 的自动化结果。
 ## v0.28.3 停止 ACP 会话时清理待确认权限（2026-12-29）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1299 tests** 全部通过；statements **95.80%** / branches **90.06%** / functions **96.39%** / lines **98.46%**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

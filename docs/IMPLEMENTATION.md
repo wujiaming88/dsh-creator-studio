@@ -1,5 +1,7 @@
-# 实现说明 · v0.28.3 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.28.4 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.28.4 运行时配置摘要**：`config-page.tsx` 在已准备 Codex / Claude Code 卡片展示 `defaultModelId` / `defaultEffort` / `defaultMode` 的可读名称与模式 ID（最大权限显示 `agent-full-access` / `bypassPermissions`）；`styles.ts` 新增 `.cs-remoteRuntimeConfig`；插件版本 `0.28.4`，远端运行时保持 `0.28.2`。
+>
 > **v0.28.3 停止清理权限**：`AcpRuntimeManager.cancel()` 与 `handleExit()` 通过 `settlePendingPermissions` 结算并删除该会话的待确认权限，广播取消交互；修复停止会话后 `activeWork` 仍为 true、阻塞远端更新的问题。`REMOTE_RUNTIME_VERSION` / `MANAGED_RUNTIME_VERSION` 提升到 `0.28.2`；插件版本 `0.28.3`。
 >
 > **v0.28.2 默认最大权限**：`profiles.ts` 的 `preferredRuntimeMode` 将 Codex 默认设为 `agent-full-access`、Claude Code 默认设为 `bypassPermissions`（目录不提供时回退 `workspace-write` / `acceptEdits`）；`status` / `sessionConfig` 对旧 profile 懒应用新默认，旧对话保留原 `runtimeConfig`。`REMOTE_RUNTIME_VERSION` / `MANAGED_RUNTIME_VERSION` 提升到 `0.28.1`；插件版本 `0.28.2`。

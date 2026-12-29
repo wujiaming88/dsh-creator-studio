@@ -13153,6 +13153,12 @@
                     runtimeCatalog ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteRuntimeList", children: runtimeCatalog.runtimes.map((info) => {
                       const badgeTone = info.available ? "success" : info.prepared ? "warning" : "neutral";
                       const badgeLabel = info.available ? "\u53EF\u7528" : info.prepared ? "\u4E0D\u53EF\u7528" : "\u672A\u51C6\u5907";
+                      const optionLabel = (items, id) => id ? items?.find((item) => item.id === id)?.name || id : "";
+                      const maxMode = info.id === "codex" ? "agent-full-access" : info.id === "claude-code" ? "bypassPermissions" : "";
+                      const modelLabel = optionLabel(info.models, info.defaultModelId);
+                      const effortLabel = optionLabel(info.efforts, info.defaultEffort);
+                      const modeLabel = optionLabel(info.modes, info.defaultMode);
+                      const modeText = info.defaultMode ? info.defaultMode === maxMode ? `\u6700\u5927\u6743\u9650\uFF08${info.defaultMode}\uFF09` : modeLabel : "\u8DDF\u968F CLI \u9ED8\u8BA4";
                       return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteRuntimeCard", children: [
                         /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteRuntimeHead", children: [
                           /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteRuntimeName", children: info.name }),
@@ -13165,6 +13171,20 @@
                             info.adapterVersion ? ` \xB7 ACP \u9002\u914D\u5668 v${info.adapterVersion}` : "",
                             info.models?.length ? ` \xB7 ${info.models.length} \u4E2A\u6A21\u578B` : ""
                           ] }),
+                          info.prepared && (info.defaultModelId || info.defaultEffort || info.defaultMode || info.models?.length || info.modes?.length) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteRuntimeConfig", "aria-label": `${info.name} \u9ED8\u8BA4\u914D\u7F6E`, children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { title: info.defaultModelId || void 0, children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", { children: "\u9ED8\u8BA4\u6A21\u578B" }),
+                              modelLabel || "\u8DDF\u968F CLI \u9ED8\u8BA4"
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { title: info.defaultEffort || void 0, children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", { children: "\u9ED8\u8BA4\u63A8\u7406" }),
+                              effortLabel || "\u8DDF\u968F CLI \u9ED8\u8BA4"
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { title: info.defaultMode || void 0, children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("b", { children: "\u9ED8\u8BA4\u6743\u9650" }),
+                              modeText
+                            ] })
+                          ] }) : null,
                           info.message ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigBotMeta", children: info.message }) : null,
                           /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", icon: "download", loading: runtimeBusy === info.id, disabled: anyBusy || runtimeBusy !== "", onClick: () => setConfirm({ type: "prepareRuntime", runtime: info.id, name: info.name }), children: info.prepared ? "\u91CD\u65B0\u51C6\u5907 / \u5BFC\u5165\u914D\u7F6E" : "\u51C6\u5907\u8FD0\u884C\u65F6" }) })
                         ] })
@@ -36032,6 +36052,8 @@
         ".cs-remoteRuntimeCard{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}",
         ".cs-remoteRuntimeHead{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-width:0}",
         ".cs-remoteRuntimeName{font-size:13px;font-weight:650;line-height:1.45}",
+        ".cs-remoteRuntimeConfig{display:flex;flex-wrap:wrap;gap:4px 18px;min-width:0;font-size:12px;line-height:1.55;color:var(--cs-muted)}",
+        ".cs-remoteRuntimeConfig b{margin-right:5px;font-weight:600;color:var(--cs-text)}",
         ".cs-remoteRuntimeSelect{max-width:150px}",
         ".cs-remoteModelCard{min-width:0}",
         ".cs-remoteModelSummary{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 35%,transparent);color:var(--cs-muted);font-size:12.5px;line-height:1.5}",

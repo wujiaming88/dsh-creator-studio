@@ -2,6 +2,13 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.27.26：宽屏上下文胶囊保持单行
+
+- **问题**：远端创作页在宽屏下仍有 5 个上下文胶囊（工作位置 / Bot / 模型 / Skill / Preset），Preset 被挤到第二行，顶部出现一行 + 单个胶囊的失衡布局。
+- **单行布局**：`.cs-createContext` gap 从 8px 收紧到 6px，直接子项左右内边距从 11px 收紧到 9px；新增 `@media (min-width: 1800px)` 强制 `flex-wrap: nowrap`，空间不足时由 flex 收缩并按既有规则省略长值；较窄窗口仍保留自然换行。
+- **版本**：插件版本提升到 `0.27.26`；远端运行时保持 `0.27.5`。数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
+- **边界**：未在真实 DSH 窗口重新加载 / 截图，修复后的真实窗口视觉验收待补；设计契约锁定 `gap: 6px`、子项 `padding: 0 9px` 与 `>=1800px` 单行规则。
+
 ## v0.27.25：流式附件上传与交付文件流式下载
 
 - **问题**：附件上传仍把整文件 base64 编码进 JSON action（单文件 20 MB、本地 JSON body 30 MB 上限）；远端交付文件下载在客户端与控制层两层整包缓冲；上传 / 下载上限偏小。

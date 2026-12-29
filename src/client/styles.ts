@@ -2133,8 +2133,8 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-createTitleRow { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cs-shell .cs-createEyebrow { flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--cs-brand-soft); color: var(--cs-brand); font-size: 11px; font-weight: 600; line-height: 1.5; letter-spacing: .08em; white-space: nowrap; }
 .cs-shell .cs-createTitle { min-width: 0; margin: 0; overflow: hidden; color: var(--cs-text); font-family: var(--cs-font-display); font-size: 24px; font-weight: 400; line-height: 1.3; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; }
-.cs-shell .cs-createContext { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 13px; line-height: 1.5; }
-.cs-shell .cs-createContext > * { display: flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--cs-border) 85%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--cs-surface) 62%, transparent); transition: border-color .16s ease, background .16s ease; }
+.cs-shell .cs-createContext { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--cs-muted); font-size: 13px; line-height: 1.5; }
+.cs-shell .cs-createContext > * { display: flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 9px; border: 1px solid color-mix(in srgb, var(--cs-border) 85%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--cs-surface) 62%, transparent); transition: border-color .16s ease, background .16s ease; }
 .cs-shell .cs-createContext > *:hover { border-color: color-mix(in srgb, var(--cs-brand) 22%, var(--cs-border)); background: color-mix(in srgb, var(--cs-surface) 86%, transparent); }
 .cs-shell .cs-createContext > * > svg { flex: 0 0 auto; color: var(--cs-muted); }
 .cs-shell .cs-createContext .cs-botPicker { gap: 6px; }
@@ -2428,6 +2428,9 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 
 @keyframes cs-drawerIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
 
+@media (min-width: 1800px) {
+  .cs-shell .cs-createContext { flex-wrap: nowrap; }
+}
 @media (max-width: 1040px) {
   .cs-shell .cs-createTop { padding: 14px 24px 8px; }
   .cs-shell .cs-mainChatLog { padding: 20px 24px 12px; }

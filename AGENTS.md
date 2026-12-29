@@ -22,7 +22,7 @@
 - 创作页上下文条最左是 DSH 风格「工作位置」弹层（此计算机 / SSH / 管理远端…）；可保存 / 发现多台主机，但同一时间只有一个活跃远端。切换主机只断开旧主机的本地观察、不取消远端任务、不迁移数据，旧主机对话保留在原主机。
 - 本地与远端复用共享 `CreateWorkspace`（消息流、上下文条、composer、任务与交付 Drawer、对话 Drawer、任务书审阅与交付预览）；远端只通过 `src/client/remote/create-page.tsx` 适配器接入自己的 API / store / 草稿 / busy / 错误边界。
 - 本地与远端各自保留独立的 API、列表、草稿、忙碌状态与错误边界；本地库错误时外壳、工作位置选择器与远端配置仍可用。
-- 侧栏「远端」配置页负责当前主机引导操作、已保存主机、SSH 配置发现、手动新增 / 已有受信服务、默认折叠技术信息、远端模型配置与远端 Bot 副本部署。
+- 侧栏「远端」配置页负责当前主机引导操作、已保存主机、SSH 配置发现、手动新增 / 已有受信服务、主机名旁 info 图标悬浮 / 聚焦 / 点击显示技术信息卡片、远端模型配置与远端 Bot 副本部署。
 
 ### Bot 直聊与同会话任务
 
@@ -40,7 +40,7 @@
 
 - 零依赖 `dsh-remote-ssh` 使用系统 SSH、严格 host key 与自有回环隧道；自动读取 `~/.ssh/config` 及 Include，或手动添加主机；不保存密码 / 私钥内容、不改写 `~/.ssh/config`。准备 / 启动 / 更新 / 移除等有影响操作显式确认。
 - 远端 DSH 使用专用用户目录内固定的 Node / DSH / runtime，校验官方依赖与精确运行包哈希；远端 Bot 运行副本显式部署，不替换系统环境。永久远端 profile 不得被重启或升级覆盖，只通过官方 CLI 更新自有依赖。
-- **远端配置页布局**：`RemoteConfigPage` 为双栏工作区：左侧 `aside` 主机栏合并「已保存主机」（含当前主机高亮、切换确认、移除）与「从本机 SSH 配置发现」（添加 / 重新读取）；右侧当前主机卡显示主机名、模式 / 阶段徽标、状态摘要、按阶段的主操作、后台准备进度面板与折叠的「技术信息」。就绪后工作区用 `模型` / `Bot 副本` 两个 tabpanel 切换，不再纵向堆叠；模型区只保留概览、刷新 / 同步本机模型、provider 行与默认模型设置，Bot 区只保留计数、刷新 / 部署与运行副本。页面不写大段说明，安全 / 影响说明仅保留在确认弹窗与必要错误提示；窄屏（≤900px）堆叠为单列。
+- **远端配置页布局**：`RemoteConfigPage` 为双栏工作区：左侧 `aside` 主机栏合并「已保存主机」（含当前主机高亮、切换确认、移除）与「从本机 SSH 配置发现」（添加 / 重新读取）；右侧当前主机卡显示主机名、模式 / 阶段徽标、状态摘要、按阶段的主操作、后台准备进度面板，以及主机名旁 info 图标触发的「技术信息」悬浮卡片（不是折叠块）。就绪后工作区用 `模型` / `Bot 副本` 两个 tabpanel 切换，不再纵向堆叠；模型区只保留概览、刷新 / 同步本机模型、provider 行与默认模型设置，Bot 区只保留计数、刷新 / 部署与运行副本。页面不写大段说明，安全 / 影响说明仅保留在确认弹窗与必要错误提示；窄屏（≤900px）堆叠为单列。
 - **环境准备进度**：配置页确认「准备环境并连接」后立即关闭确认弹窗；`RemoteControlStore.startPrepareConnect()` 在共享 store 中后台执行 prepare → start → connect，轮询 Host `GET /prepare/progress`（`LocalRemoteController.prepareProgress()`）更新 verify / node / upload / install 子步骤，并在本地补充 start / connect 步骤。远端配置页用非模态 `.cs-remotePreparePanel` 展示 6 个步骤、进度条、步骤详情、跳过 / 失败状态与重试 / 关闭；准备中禁用冲突的主机操作与工作位置切换，但允许切换侧栏页面，后台任务与结果在 store 中保留，完成后通过 shell toast 提示。失败时标记具体失败步骤并保留错误信息；准备期间从远端创作页手动连接会提示等待后台完成。
 - **连接与自动重连**：应用启动恢复上次远端位置、选择主机、从远端配置进入创作与门禁「连接并预检」走 `RemoteControlStore.autoConnect()`；每轮最多 3 次（首次立即，失败后 1.5s / 4s 退避），耗尽后暂停并保留低频监督，不无限重试。暂停后监听 `online`、窗口 `focus`、页面重新可见并每 30s 只读探测；显式「断开观察」抑制自动连接，手动「连接并预检」立即打断退避。连接状态由应用级 store 持有；创作 / Bot / Skill / 远端之间切换只渲染视图，不调用 connect。
 - **Host 自动重连**：Host 在 mux 重连与全量 `connect(true)` 回退时保留 `/events`、`/session/follow` SSE 与等待者，恢复后同一流继续收到 `ready` / 新快照，并用 `reconnectInProgress` 防重入；自动重连时向浏览器 yield `reconnecting` 而非 `disconnected`。`RemoteDshClient.follow()` 发送 `maxMessages:15` + `turnWindow:{minMessages:5,minTurns:1}`，历史由 `readSession` 分页；默认 ws maxPayload 16MB，逻辑流队列 8MB，单流超限只结束该流并映射为 `LIMIT`。`client/remote/api.ts` 为观察流提供 3 秒宽限期；SSE 首帧写入 `retry: 1000`。
@@ -136,7 +136,7 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/factory.tsx` | 统一应用壳、四项导航、`chatAccess.retainSession`、快照 action / toast / busy 队列、本地草稿 map、远端控制 store 与独立错误边界 |
 | `src/client/work-location.tsx` | 紧凑 DSH 风格工作位置弹层：此计算机 / SSH 主机列表 / 管理远端；多主机候选、单活跃远端；无主机时引导配置；aria / Esc / 外部点击关闭 |
 | `src/client/remote/create-page.tsx` | 远端创作适配器：把远程 API / `RemoteSessionStore` / `RemoteChatWindow` / CAS / 交互事件 / 停止 / 清空队列 / 放弃 / 交付版本接入共享 `CreateWorkspace`；缓存工作区与重连状态 |
-| `src/client/remote/config-page.tsx` | 侧栏「远端」配置页：当前主机引导操作、已保存主机、SSH 配置发现、手动新增 / 已有受信服务、默认折叠技术信息、远端模型与远端 Bot 副本部署 |
+| `src/client/remote/config-page.tsx` | 侧栏「远端」配置页：当前主机引导操作、已保存主机、SSH 配置发现、手动新增 / 已有受信服务、主机名旁 info 图标悬浮技术信息卡片、远端模型与远端 Bot 副本部署 |
 | `src/client/remote/control-store.ts` | 本地 Host 远端观察状态：status / hosts / sshConfig / connect / disconnect / autoConnect（每轮最多 3 次、暂停后由 online / focus / 可见 / 30s 探测恢复的监督器）/ prepare / start / upgrade / save / activate / remove / deploy；init 仍只读 status + hosts，不自动连接；显式 connect 保持单次语义 |
 | `src/client/pages-main.tsx` / `src/host/main-tools.ts` | **已删除，不要恢复**（由设计契约测试断言不存在） |
 | `evals/promptfoo/` / `scripts/eval-promptfoo.ts` | 离线 golden：6 cases / 44 assertions（工具面、Prompt 核心约束、同会话确认执行完成、未选 Bot 拒绝、Skill 校验）；无网络 / 无付费模型 |

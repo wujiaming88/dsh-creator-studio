@@ -6,6 +6,8 @@
 
 - **配置摘要**：远端配置页「执行运行时」tab 的 Codex / Claude Code 卡片新增默认配置：默认模型、默认推理强度、默认权限模式（最大权限直接显示 `agent-full-access` / `bypassPermissions`）；准备完成后可直接看到新对话将使用的默认配置，避免误以为旧对话配置已更新。
 - **版本**：插件 `0.28.4`；远端运行时保持 `0.28.2`；数据模型、26 个动作、7 个工具、SQLite schema 不变。
+
+v0.28.4 已通过 PR [#150](https://github.com/wujiaming88/dsh-creator-studio/pull/150) 合入 main（merge `dad7a11684de59c24b9f1991162f8fed16b35208`），annotated tag `v0.28.4`；官方 tarball SHA-256 `255bbcac8d29b3fc5169749ac2e4521c48be75fabe217dfdc364dc98c8478bee`，解包 plugin version `0.28.4`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.4`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `b56b39ba…` / `a403987f…` / `f2c4c603…` / `391991cb…` 与 tag 一致；内置远端运行时 manifest `0.28.2`（hostHash `b56b39ba…`、archiveHash `f2c4c603…`）。用户真实 `devbox2` 仍为 `0.28.2`，`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`，未升级未重启。
 ## v0.28.3：停止 ACP 会话时清理待确认权限
 
 - **问题**：ACP 会话在等待权限确认时执行「停止当前轮次」，会话已停止但权限请求仍留在管理器；`capabilities().activeWork` 继续为 `true`，导致远端更新仍被判定为存在运行中任务。

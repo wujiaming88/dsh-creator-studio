@@ -6,6 +6,7 @@
 - **改动**：远端配置页执行运行时卡片新增默认配置摘要：默认模型、默认推理强度、默认权限模式；最大权限直接显示 `agent-full-access` / `bypassPermissions`。
 - **测试**：`client-remote-config.test.tsx` 断言 Codex / Claude Code 卡片的默认模型、默认推理、默认权限文本与最大权限模式 ID；设计契约 / 文档同步。
 - **版本**：插件 `0.28.4`；远端运行时保持 `0.28.2`；数据模型、26 个动作、7 个工具、SQLite schema 与组件 API 不变。
+- **官方包与安装（2026-12-29）**：v0.28.4 已通过 PR [#150](https://github.com/wujiaming88/dsh-creator-studio/pull/150) 合入 main（merge `dad7a11684de59c24b9f1991162f8fed16b35208`），annotated tag `v0.28.4`；官方 tarball SHA-256 `255bbcac8d29b3fc5169749ac2e4521c48be75fabe217dfdc364dc98c8478bee`，解包 plugin version `0.28.4`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.4`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `b56b39ba…` / `a403987f…` / `f2c4c603…` / `391991cb…` 与 tag 一致；内置远端运行时 manifest `0.28.2`（hostHash `b56b39ba…`、archiveHash `f2c4c603…`）。用户真实 `devbox2` 仍为 `0.28.2`，`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`，未升级未重启。
 
 以下 v0.28.3 及更早记录保留当时事实与哈希，不作为 v0.28.4 的自动化结果。
 ## v0.28.3 停止 ACP 会话时清理待确认权限（2026-12-29）

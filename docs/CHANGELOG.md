@@ -11,6 +11,8 @@
 - **版本**：插件 `0.27.27`；远端运行时 `0.27.6`（同步媒体终态分类）；数据模型、25 个动作、7 个工具、本地 SQLite schema 与组件 API 不变。
 - **边界**：未在真实 DSH 窗口重新加载 / 截图；未对用户真实远端执行升级、重启或写入（只读核对 devbox2：1 条 `creator_studio_image_generate` / `MEDIA_API_ERROR` 未知回执按新逻辑为终态，会话 `running:false, queue:[], pendingInput:[]`，计算 `activeWork=false`）。
 
+v0.27.27 已通过 PR [#135](https://github.com/wujiaming88/dsh-creator-studio/pull/135) 合入 main（merge `c55d335353b2231444ea7e1b2a6754b72ae18b52`），annotated tag `v0.27.27`；官方 tarball SHA-256 `55190a4a102cad6dd24f16407f6d0cc36eb01ef2e00ca4b301c72649b0ed68be`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.27`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `ceade0f0…` / `4f9aba52…` / `fbf3f3b8…` 与 tag 一致；内置远端运行时 `0.27.6`）。用户当前使用的 `devbox2` 远端仍为 `0.27.4`（PID 304871 未变），`devbox_sg` 的 `remote-primary` 也仍为 `0.27.4`（PID 117841 未变），均未升级、未重启。
+
 ## v0.27.26：宽屏上下文胶囊保持单行
 
 - **问题**：远端创作页在宽屏下仍有 5 个上下文胶囊（工作位置 / Bot / 模型 / Skill / Preset），Preset 被挤到第二行，顶部出现一行 + 单个胶囊的失衡布局。

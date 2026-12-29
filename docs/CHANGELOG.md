@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.20`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，信息卡片的真实窗口视觉验收待补；悬浮 / 聚焦 / 点击 / Esc / 外部点击与字段完整性由 jsdom / 设计契约测试覆盖。
 
+v0.27.20 已通过 PR [#121](https://github.com/wujiaming88/dsh-creator-studio/pull/121) 合入 main（merge `452ffa65677d2da587bf7c9da7f93961e0a1ae86`），annotated tag `v0.27.20`；官方 tarball SHA-256 `76c87ea54455b094ee4358f966dcbfce32afbd117b22804e35fa786c4cecd998`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.20`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `a315ab3c…` / `6b07ed9b…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.19：优化会话顶部区域的层级与字体布局
 
 - **问题**：会话标题与上下文标签字号 / 字重接近，工作位置、Bot、模型、Skill、Preset 平铺在同一行且无分隔；任务状态使用小字，顶部信息缺少主次。

@@ -1,6 +1,6 @@
 # v0.27.19 远端验收映射与实机证据
 
-> **v0.27.20 远端技术信息悬浮卡片**：远端配置页移除折叠技术信息块；主机名右侧 info 图标悬浮 / 聚焦 / 点击显示技术信息卡片（运行时版本、协议、Node、DSH、部署身份、主机摘要、启动标识、主机 ID、接入方式、SSH 别名 / 地址 / 身份文件、远端目录与绑定部署），Esc / 失焦 / 点击外部关闭。未在真实 DSH 窗口重载 / 截图；图标位置、悬浮卡片交互与字段完整性由 jsdom / 设计契约测试覆盖。详见 [TESTING.md](TESTING.md) 的 v0.27.20 段。
+> **v0.27.20 远端技术信息悬浮卡片**：远端配置页移除折叠技术信息块；主机名右侧 info 图标悬浮 / 聚焦 / 点击显示技术信息卡片（运行时版本、协议、Node、DSH、部署身份、主机摘要、启动标识、主机 ID、接入方式、SSH 别名 / 地址 / 身份文件、远端目录与绑定部署），Esc / 失焦 / 点击外部关闭。未在真实 DSH 窗口重载 / 截图；图标位置、悬浮卡片交互与字段完整性由 jsdom / 设计契约测试覆盖。发布：PR [#121](https://github.com/wujiaming88/dsh-creator-studio/pull/121)，merge `452ffa65677d2da587bf7c9da7f93961e0a1ae86`，tag `v0.27.20`，官方 tarball SHA-256 `76c87ea54455b094ee4358f966dcbfce32afbd117b22804e35fa786c4cecd998`，desktop profile 已正式安装（plugin `0.27.20`，dist 哈希 `4518b918…` / `a315ab3c…` / `6b07ed9b…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.20 段。
 >
 > **v0.27.19 会话顶部区域层级优化**：远端创作复用共享 `CreateWorkspace` 顶部：24px 展示标题 + 品牌浅底「创作」眉题胶囊；上下文条浅底边框容器与竖线分组（工作位置 / Bot / 模型 / Skill / 远端 Preset），标签 11px、值 13.5px 半粗，推理等级为品牌胶囊；任务状态按阶段 tone 显示为状态胶囊。未在真实 DSH 窗口重载 / 截图；顶部结构与样式契约由设计契约与共享创作测试覆盖。发布：PR [#119](https://github.com/wujiaming88/dsh-creator-studio/pull/119)，merge `9caf5dbb56571d82244820e41412667af47545ab`，tag `v0.27.19`，官方 tarball SHA-256 `8bf906f19232b938ba9924e09eae37b102ccc03d3e2a629b0be1bb600b951df8`，desktop profile 已正式安装（plugin `0.27.19`，dist 哈希 `4518b918…` / `aa26d6f6…` / `88b7c729…` 与 tag 一致；远端运行时仍为 `0.27.4`）。详见 [TESTING.md](TESTING.md) 的 v0.27.19 段。
 >

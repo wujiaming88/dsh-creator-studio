@@ -1,5 +1,7 @@
-# 雕龙阁 · 页面验收记录（v0.27.18）
+# 雕龙阁 · 页面验收记录（v0.27.19）
 
+> **v0.27.19（有条件通过 · 真实窗口截图待补）**：会话顶部层级重构。标题使用 24px 展示字体（移动端 20px），「创作」眉题改为品牌浅底胶囊；上下文条改为浅底边框容器，工作位置 / Bot / 模型 / Skill / Preset 以竖线分隔，标签 11px muted、值 13.5px 半粗；模型推理等级为品牌浅底胶囊，Skill 摘要去外框，工作位置触发器统一 26px；任务状态改为按阶段 tone 着色的胶囊，顶部操作与标题行对齐。复用既有 Button / Select / 图标 / 暖纸墨绿 token，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新顶部视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。结构、字号与分隔线由设计契约测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.19 段。
+>
 > **v0.27.18（有条件通过 · 真实窗口截图待补）**：助手输出消息独立展示。移除连续助手回复的 `.cs-chatMsg--continued` 合并与负 margin；每条助手消息独立成块，各自显示 sparkle 头像与 Bot 名，保持 `.cs-chatStream` 的 24px 间距。复用既有消息样式与暖纸墨绿 token，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），逐条助手消息间距的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。DOM 与样式由 jsdom / 设计契约测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.18 段。
 >
 > **v0.27.17（有条件通过 · 真实窗口截图待补）**：「任务与交付」抽屉重构。任务卡在抽屉内去外框，头部为「当前任务」+ 阶段徽标 + 任务书 / 审阅操作，任务标题在下一行以展示字体显示；交付区保持折叠 / 展开。远端终止 / 外部任务提示与「放弃本次创作」通过 Drawer footer 固定在底部，无提示且无需放弃时不渲染空 footer。复用既有 Drawer / Badge / Button / Icon / Notice 与暖纸墨绿 token，无新 token / 字体 / 阴影体系。本版未在真实 DSH 窗口重载 / 截图（用户正在使用桌面窗口），新任务抽屉的真实窗口视觉验收待补；当前截图契约仍沿用 v0.27.3 的 [v0273-manifest.json](screenshots/v0273-manifest.json)。结构、底部操作与空 footer 由 jsdom 测试覆盖，见 [TESTING.md](TESTING.md) 的 v0.27.17 段。

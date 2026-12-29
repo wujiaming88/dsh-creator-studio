@@ -33,6 +33,7 @@
 - **Bot 删除保护**：至少保留一个 Bot；仍被任一对话（含已归档）引用则拒绝删除。
 - **任务与交付 Drawer**：`ConversationTaskCard` 在 Drawer 内去外框，头部为「当前任务」+ 阶段徽标 + 任务书 / 审阅操作，任务标题在其下以展示字体显示；交付区保持折叠 / 展开。远端 `taskExtras`（终止 / 外部任务提示与「放弃本次创作」）通过 `Drawer` footer 渲染在底部；无提示且无需放弃时不渲染空 footer。
 - **消息流**：每条助手输出（`assistant/message`）独立渲染为 `.cs-chatMsg--assistant`，各自显示 `.cs-chatMeta`（sparkle 头像 + Bot 名），使用 `.cs-chatStream` 的 24px 间距；不得用 `cs-chatMsg--continued` / 负 margin 合并连续回复。用户消息不显示角色名。
+- **会话顶部**：`.cs-createTop` 底部有细分隔线；标题 `.cs-createTitle` 使用展示字体 24px（移动端 20px），`.cs-createEyebrow` 为品牌浅底胶囊；`.cs-createContext` 为浅底边框容器，直接子项用 `.cs-createContext > *` 竖线分隔，`.cs-contextLabel` 11px、值 13.5px 半粗；模型推理等级 `.cs-composerModelTriggerEffort` 为品牌浅底胶囊；任务入口 `.cs-taskEntryMeta` 按阶段 tone 使用状态胶囊。
 - **界面当前状态**：顶栏为小号「创作」眉题 + 当前对话 / 任务书标题 H1；右侧「新对话」、有任务时出现的「任务」入口（阶段 + 交付数）、「对话」、有会话时的「在 DSH 中打开」。标题下上下文条依次为工作位置、必选 Bot、模型 / 推理等级、Skill 摘要；远端当前对话额外显示 Preset。任务卡只在「任务与交付」Drawer 内，不常驻消息流。未开始 session 的空对话在 composer 上方显示 `.cs-startHero`：未选 Bot 时为 Bot 卡片选择；已选 Bot 时为头像、`和 {Bot} 一起创作`、简介与 quiet「更换 Bot」。
 
 ### 远端工作位置与运行时

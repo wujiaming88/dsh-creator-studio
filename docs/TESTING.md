@@ -1,3 +1,16 @@
+# 测试与验证（v0.27.19 · 会话顶部区域层级优化）
+
+## v0.27.19 会话顶部区域层级优化（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1187 tests** 全部通过；statements **96.04%** / branches **90.15%** / functions **97.61%** / lines **98.54%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `design-contract.test.ts`：锁定 `.cs-createTitle` 24px、`.cs-createContext` 浅底边框容器与直接子项竖线分隔、`.cs-taskEntryMeta--success` 状态胶囊；既有顶部结构、Bot / 模型 / Skill / Preset 契约继续通过。
+  - `client-create-chat.test.tsx` / `client-create-shared.test.tsx` / `client-remote-create.test.tsx` / `client-composer-model.test.tsx` / `client-work-location.test.tsx`：标题、上下文条、工作位置、Bot 选择、模型 / 推理等级、Skill 摘要、任务入口与 Preset 交互继续通过。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，新顶部层级与字体的真实窗口视觉验收待补；DOM 与样式契约由 jsdom / 设计契约测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.19`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.18 及更早记录保留当时事实与哈希，不作为 v0.27.19 的自动化结果。
+
 # 测试与验证（v0.27.18 · 助手输出消息独立展示）
 
 ## v0.27.18 助手输出消息独立展示（2026-12-29）

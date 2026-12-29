@@ -12247,8 +12247,6 @@
           const [runtimeLoading, setRuntimeLoading] = useState15(false);
           const [runtimeError, setRuntimeError] = useState15("");
           const [runtimeKey, setRuntimeKey] = useState15(0);
-          const [runtimeBusy, setRuntimeBusy] = useState15("");
-          const [runtimeNotice, setRuntimeNotice] = useState15("");
           const [techInfoOpen, setTechInfoOpen] = useState15(false);
           const techInfoRef = useRef15(null);
           const savedHosts = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
@@ -12260,6 +12258,10 @@
           const progressLabel = upgrading ? "\u8FDC\u7AEF\u66F4\u65B0\u8FDB\u5EA6" : "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6";
           const prepareRunning = prepare?.status === "running";
           const prepareCompleted = prepare ? prepare.steps.filter((step) => step.status === "done" || step.status === "skipped").length : 0;
+          const runtimePrepare = store.runtimePrepare;
+          const runtimeBusy = runtimePrepare.status === "running" ? runtimePrepare.runtime : "";
+          const runtimeNotice = runtimePrepare.status === "done" ? runtimePrepare.message : "";
+          const runtimePrepareError = runtimePrepare.status === "error" ? runtimePrepare.message : "";
           const anyBusy = busy !== "" || confirmBusy || addBusy || prepareRunning || runtimeBusy !== "";
           const roles = snapshot?.data?.roles ?? [];
           const conversationCount = snapshot?.data?.conversations?.length ?? 0;
@@ -12365,6 +12367,9 @@
               cancelled = true;
             };
           }, [store, isActive, ready, currentHostId, runtimeKey]);
+          useEffect14(() => {
+            if (runtimePrepare.status === "done" || runtimePrepare.status === "error") setRuntimeKey((key) => key + 1);
+          }, [runtimePrepare.status, runtimePrepare.finishedAt]);
           useEffect14(() => {
             setWorkspaceTab("models");
           }, [currentHostId]);
@@ -12709,15 +12714,10 @@
                 setModelError("");
                 setConfirm(null);
               } else if (current.type === "prepareRuntime") {
-                setRuntimeBusy(current.runtime);
-                try {
-                  const info = await store.prepareRuntime(current.runtime);
-                  setRuntimeNotice(`${info.name} \u8FD0\u884C\u65F6\u5DF2\u51C6\u5907${info.available ? "\uFF0C\u53EF\u4EE5\u5728\u65B0\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u3002" : `\uFF0C\u4F46\u5F53\u524D\u4ECD\u4E0D\u53EF\u7528\uFF1A${info.message || "\u8BF7\u68C0\u67E5\u8FDC\u7AEF CLI \u914D\u7F6E\u3002"}`}`);
-                  setRuntimeKey((key) => key + 1);
-                  setConfirm(null);
-                } finally {
-                  setRuntimeBusy("");
-                }
+                setConfirm(null);
+                setConfirmError("");
+                void store.startPrepareRuntime(current.runtime, current.name);
+                return;
               } else if (current.type === "deploy") {
                 const result = await store.deploy(current.roleId);
                 setConfirm(null);
@@ -13142,7 +13142,12 @@
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteBotCount", children: "ACP 2.0 \u6267\u884C\u8FD0\u884C\u65F6" }),
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", icon: "refresh", "aria-label": "\u5237\u65B0\u6267\u884C\u8FD0\u884C\u65F6", loading: runtimeLoading, disabled: runtimeLoading || anyBusy, onClick: () => setRuntimeKey((key) => key + 1) }) })
                     ] }),
-                    runtimeNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", children: runtimeNotice }) : null,
+                    runtimeNotice ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "info", icon: "check", children: runtimeNotice }) : null,
+                    runtimePrepareError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Notice, { tone: "warn", icon: "alert", children: runtimePrepareError }) : null,
+                    runtimePrepare.status === "running" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Notice, { tone: "info", children: [
+                      runtimePrepare.name,
+                      " \u8FD0\u884C\u65F6\u6B63\u5728\u51C6\u5907\uFF0C\u901A\u5E38\u9700\u8981\u51E0\u5341\u79D2\uFF1B\u53EF\u4EE5\u5207\u6362\u5230\u5176\u4ED6\u9875\u9762\uFF0C\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u5237\u65B0\u3002"
+                    ] }) : null,
                     runtimeError ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineError, { children: runtimeError }) : null,
                     runtimeLoading && !runtimeCatalog ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InlineLoading, { label: "\u6B63\u5728\u68C0\u67E5\u6267\u884C\u8FD0\u884C\u65F6\u2026" }) : null,
                     runtimeCatalog ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteRuntimeList", children: runtimeCatalog.runtimes.map((info) => {
@@ -33304,6 +33309,9 @@
       var AUTO_CONNECT_MAX_ATTEMPTS = 3;
       var AUTO_CONNECT_RETRY_DELAYS_MS = [1500, 4e3];
       var AUTO_RECOVERY_INTERVAL_MS = 3e4;
+      function idleRuntimePrepareState() {
+        return { status: "idle", runtime: "", name: "", hostId: "", message: "", startedAt: null, finishedAt: null };
+      }
       var PREPARE_STEP_DEFS = [
         { key: "verify", label: "\u68C0\u67E5\u8FD0\u884C\u5305\u4E0E\u8FDC\u7AEF\u73AF\u5883", detail: "\u6821\u9A8C\u96D5\u9F99\u9601\u8FD0\u884C\u5305\uFF0C\u5E76\u63A2\u6D4B\u8FDC\u7AEF\u4E13\u7528\u76EE\u5F55\u4E0E\u73B0\u6709\u73AF\u5883" },
         { key: "node", label: "\u51C6\u5907 Node \u8FD0\u884C\u65F6", detail: "\u4E0B\u8F7D Node 24.22.3 \u5E76\u6821\u9A8C SHA-256\uFF08\u9996\u6B21\u9700\u8981\u4E00\u4E9B\u65F6\u95F4\uFF09" },
@@ -33410,6 +33418,9 @@
         prepareConnectState = idlePrepareConnectState();
         prepareConnectRun = null;
         prepareJob = 0;
+        runtimePrepareState = idleRuntimePrepareState();
+        runtimePrepareRun = null;
+        runtimePrepareJob = 0;
         connectRun = null;
         connectGeneration = 0;
         autoRecoveryActive = false;
@@ -33437,6 +33448,9 @@
         }
         get prepareConnect() {
           return this.prepareConnectState;
+        }
+        get runtimePrepare() {
+          return this.runtimePrepareState;
         }
         emit() {
           this.revision++;
@@ -33502,6 +33516,11 @@
           this.currentView = view;
           if (this.prepareConnectState.status !== "running" && this.prepareConnectState.hostId && this.prepareConnectState.hostId !== (view.host?.id ?? "")) {
             this.prepareConnectState = idlePrepareConnectState();
+          }
+          if (this.runtimePrepareState.hostId && this.runtimePrepareState.hostId !== (view.host?.id ?? "")) {
+            this.runtimePrepareJob += 1;
+            this.runtimePrepareState = idleRuntimePrepareState();
+            this.runtimePrepareRun = null;
           }
           this.emit();
           const hosts = await this.api.hosts();
@@ -34069,11 +34088,50 @@
           if (typeof this.api.prepareRuntime !== "function") return Promise.reject(new RemoteApiError("\u5F53\u524D\u8FDC\u7AEF\u8FDE\u63A5\u4E0D\u652F\u6301\u51C6\u5907\u6267\u884C\u8FD0\u884C\u65F6\u3002", "REMOTE_ERROR"));
           return this.api.prepareRuntime(runtime);
         }
+        /** Run runtime preparation in the background; state survives page switches via the shared store. */
+        startPrepareRuntime(runtime, name) {
+          if (this.disposed) return Promise.resolve(null);
+          const hostId = this.currentView.host?.id ?? "";
+          if (this.runtimePrepareRun && this.runtimePrepareState.status === "running" && this.runtimePrepareState.hostId === hostId) {
+            return this.runtimePrepareRun;
+          }
+          if (typeof this.api.prepareRuntime !== "function") {
+            this.runtimePrepareState = { status: "error", runtime, name: name || runtime, hostId, message: "\u5F53\u524D\u8FDC\u7AEF\u8FDE\u63A5\u4E0D\u652F\u6301\u51C6\u5907\u6267\u884C\u8FD0\u884C\u65F6\u3002", startedAt: Date.now(), finishedAt: Date.now() };
+            this.emit();
+            return Promise.resolve(null);
+          }
+          const label = name || (runtime === "codex" ? "Codex" : runtime === "claude-code" ? "Claude Code" : runtime);
+          const job = ++this.runtimePrepareJob;
+          this.runtimePrepareState = { status: "running", runtime, name: label, hostId, message: "", startedAt: Date.now(), finishedAt: null };
+          this.emit();
+          const run = (async () => {
+            try {
+              const info = await this.prepareRuntime(runtime);
+              if (job !== this.runtimePrepareJob || this.disposed) return null;
+              const message = `${info.name} \u8FD0\u884C\u65F6\u5DF2\u51C6\u5907${info.available ? "\uFF0C\u53EF\u4EE5\u5728\u65B0\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u3002" : `\uFF0C\u4F46\u5F53\u524D\u4ECD\u4E0D\u53EF\u7528\uFF1A${info.message || "\u8BF7\u68C0\u67E5\u8FDC\u7AEF CLI \u914D\u7F6E\u3002"}`}`;
+              this.runtimePrepareState = { ...this.runtimePrepareState, status: "done", message, finishedAt: Date.now() };
+              this.emit();
+              return info;
+            } catch (error62) {
+              if (job !== this.runtimePrepareJob || this.disposed) return null;
+              this.runtimePrepareState = { ...this.runtimePrepareState, status: "error", message: `\u51C6\u5907\u8FD0\u884C\u65F6\u5931\u8D25\uFF1A${prepareErrorMessage(error62, "\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002")}`, finishedAt: Date.now() };
+              this.emit();
+              return null;
+            } finally {
+              if (this.runtimePrepareJob === job) this.runtimePrepareRun = null;
+            }
+          })();
+          this.runtimePrepareRun = run;
+          return run;
+        }
         /** Release timers and listeners when the plugin view unmounts. */
         dispose() {
           if (this.disposed) return;
           this.disposed = true;
           this.prepareJob += 1;
+          this.runtimePrepareJob += 1;
+          this.runtimePrepareState = idleRuntimePrepareState();
+          this.runtimePrepareRun = null;
           this.suspendAutoRecovery();
           this.listeners.clear();
         }

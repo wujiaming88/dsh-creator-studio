@@ -1,5 +1,14 @@
-# 测试与验证（v0.28.0 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.28.1 · 远端 ACP 2.0 执行运行时）
 
+## v0.28.1 远端执行运行时准备后台化（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1298 tests** 全部通过；statements **95.78%** / branches **90.06%** / functions **96.35%** / lines **98.46%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **修复范围**：`RemoteControlStore.startPrepareRuntime()` 后台执行运行时准备并保存 `runtimePrepare` 状态；配置页确认弹窗立即关闭，执行运行时 tab 以非模态 `Notice` 显示正在准备 / 完成 / 失败，完成后自动刷新 `/runtimes`，失败可重试；同一主机重复点击复用后台任务，切换主机 / dispose 使旧任务结果失效。
+- **新增测试**：`client-remote-config.test.tsx` 覆盖弹窗立即关闭、后台状态跨卸载重挂载保留、准备中禁用冲突操作、失败提示与重试、store 去重、不可用原因 / 默认名称、dispose 后忽略结果、切换主机使旧任务失效；运行时准备不再阻塞页面。
+- **版本**：插件 `0.28.1`；远端运行时保持 `0.28.0`；数据模型、26 个动作、7 个工具、SQLite schema 与组件 API 不变。
+- **边界**：客户端 UI / store 修复，不改远端运行时；真实 DSH 窗口截图待补（用户窗口正在使用）；未升级或重启用户真实 `remote-primary`（0.27.4 / PID 117841）与 `devbox2`（0.27.6 / PID 343533）。
+
+以下 v0.28.0 及更早记录保留当时事实与哈希，不作为 v0.28.1 的自动化结果。
 ## v0.28.0 远端 ACP 2.0 执行运行时（2026-12-29）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1294 tests** 全部通过；statements **95.79%** / branches **90.01%** / functions **96.38%** / lines **98.45%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

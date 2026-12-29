@@ -10,6 +10,8 @@
 - **版本**：插件版本提升到 `0.27.17`；远端运行时保持 `0.27.4`。数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
 - **边界**：未在真实 DSH 窗口重载 / 截图，新任务抽屉的真实窗口视觉验收待补；任务层级、底部放弃入口、空 footer 与交付区由 jsdom 测试覆盖。
 
+v0.27.17 已通过 PR [#115](https://github.com/wujiaming88/dsh-creator-studio/pull/115) 合入 main（merge `9292aa855cf12e401c63ec6945684d7e6c9b1c6e`），annotated tag `v0.27.17`；官方 tarball SHA-256 `ccf173dfb0f5ec87c017a52d81cffd02294bdd5423791b40c92e0b1f40350068`，desktop profile 已从该 tag tarball 正式安装（plugin version `0.27.17`、无 `src/`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` 哈希 `4518b918…` / `71530ef1…` / `c6747ab9…` 与 tag 一致）。远端运行时仍为 `0.27.4`，用户真实 `remote-primary` 未升级、未重启（PID 117841 未变）；刷新 DSH 或重新打开雕龙阁后即可使用。
+
 ## v0.27.16：重构远端配置页 UX：双栏主机管理与标签工作区
 
 - **问题**：配置页将当前主机、远端模型、已保存主机、SSH 配置发现、远端 Bot 运行副本纵向堆叠，夹杂多段说明文字与重复入口；用户在主机操作、模型和 Bot 副本之间需要频繁上下滚动，页面信息噪音大。

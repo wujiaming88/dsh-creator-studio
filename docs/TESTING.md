@@ -1,3 +1,17 @@
+# 测试与验证（v0.27.24 · 会话顶部轻量胶囊条）
+
+## v0.27.24 会话顶部轻量胶囊条（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1193 tests** 全部通过；statements **96.03%** / branches **90.08%** / functions **97.53%** / lines **98.53%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `design-contract.test.ts`：锁定 `.cs-createContext` gap 8px / border 0、直接子项 border 1px solid + border-radius 999px、不存在首项 padding / 竖线规则；锁定工作位置标签 `cs-workLocationTriggerLabel` 与远端 Preset `settings` 图标。
+  - `client-create-chat.test.tsx` / `client-create-shared.test.tsx` / `client-remote-create.test.tsx` / `client-work-location.test.tsx`：上下文条标题、Bot / 模型 / Skill / Preset 交互、工作位置弹层与既有行为继续通过。
+  - 既有远端配置、队列、消息渲染与外壳测试继续通过。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，新胶囊条的真实窗口视觉验收待补；布局、图标、标签与既有交互由 jsdom / 设计契约测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.24`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.23 及更早记录保留当时事实与哈希，不作为 v0.27.24 的自动化结果。
+
 # 测试与验证（v0.27.23 · 远端待发送队列图标化）
 
 ## v0.27.23 远端待发送队列图标化（2026-12-29）

@@ -1,5 +1,7 @@
-# 实现说明 · v0.27.23 远端待发送队列图标化 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.27.24 会话顶部轻量胶囊条 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.27.24 会话顶部轻量胶囊条（方案 A）**：`client/styles.ts` 将 `.cs-createContext` 改为无边框、无底色、无内边距的 flex 胶囊行（gap 8px / 窄屏 6px），直接子项 `.cs-createContext > *` 改为 32px 高、999px 圆角浅底胶囊，移除竖线与首尾 padding 规则；`.cs-contextLabel` / `.cs-botPickerLabel` / `.cs-workLocationTriggerLabel` 统一 10.5px，值 13px / 600；模型触发器内 sparkle 在上下文条隐藏、Spinner 保留。`client/work-location.tsx` 触发器内增加「工作位置」小标签；`client/pages-create.tsx` 为 Bot / 模型 / Skill 标签前补 `role` / `sparkle` / `capability` 图标；`client/remote/create-page.tsx` 为 Preset 标签前补 `settings` 图标。
+>
 > **v0.27.23 远端待发送队列图标化**：`client/ui-kit.tsx` 的 `IconButton` 新增 `loading`（Spinner 替换图标、`disabled`、`aria-busy`）；`client/remote/create-page.tsx` 将清空队列、立即追加、单条移除的 `Button` 替换为 `IconButton`（`trash` / `arrowRight` / `close`，`label` + `title`）；`client/styles.ts` 调整 `.cs-remoteQueueDock` / `.cs-remoteQueueHead` / `.cs-remoteQueueItem` / `.cs-remoteQueueItemActions` 的紧凑间距、发丝分隔与 28px 图标按钮，并移除窄屏操作组换行占满整行的规则。
 >
 > **v0.27.22 消息 Markdown 渲染优化**：`client/markdown.ts` 新增 `safeMarkdownImageUrl`、图片 inline / block 节点、裸 URL 与尖括号自动链接（`AUTOLINK_RE` / `BARE_URL_RE`）；`client/ui-kit.tsx` 的 `Markdown` 渲染 `figure.cs-mdFigure` / `.cs-mdImageWrap` 图片、链接类名与安全属性（`loading="lazy"`、`referrerPolicy="no-referrer"`）；`client/chat-messages.ts` 保留助手附件并从 `url` / `src` / `attachment` 提取安全图片地址；`client/pages-create.tsx` 渲染 `.cs-chatImage` 预览；`client/styles.ts` 调整 `.cs-md` 正文 / 标题 / 列表 / 引用 / 表格 / 代码块 / 链接 / 图片样式并新增 `.cs-chatImage`。

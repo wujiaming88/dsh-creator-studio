@@ -1263,6 +1263,7 @@ export function createCreatePages(React: any, core: any) {
             <div className="cs-createContext" aria-label="当前 Bot 上下文">
               {locationPicker ?? null}
               <label className="cs-botPicker" title={botSelectTitle}>
+                <Icon name="role" size={14} />
                 <span className="cs-botPickerLabel">Bot</span>
                 <Select
                   className={`cs-botSelect${activeRole ? '' : ' cs-botSelect--missing'}`}
@@ -1279,6 +1280,7 @@ export function createCreatePages(React: any, core: any) {
               {activeConversation && activeRole ? (
                 <>
                   <div className="cs-contextGroup">
+                    <Icon name="sparkle" size={14} />
                     <span className="cs-contextLabel">模型</span>
                     <ConversationModelPicker
                       conversation={activeConversation}
@@ -1288,6 +1290,7 @@ export function createCreatePages(React: any, core: any) {
                     />
                   </div>
                   <div className="cs-contextGroup cs-contextSkills" aria-label="Bot 绑定的 Skill">
+                    <Icon name="capability" size={14} />
                     <span className="cs-contextLabel">Skill</span>
                     <details className="cs-contextSkillDetails">
                       <summary className="cs-contextSkillSummary" aria-label={`查看已绑定 Skill：${activeSkills.length} 个`}>

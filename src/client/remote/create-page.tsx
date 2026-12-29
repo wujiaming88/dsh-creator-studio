@@ -953,6 +953,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const presetAgents = data?.executionCatalog?.environments?.find((env: any) => env.id === 'dsh')?.agents || [];
     const presetNode = conversation ? (
       <div className="cs-contextGroup">
+        <Icon name="settings" size={14} />
         <span className="cs-contextLabel">Preset</span>
         <Select
           className="cs-remotePresetSelect"

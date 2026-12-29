@@ -11959,6 +11959,8 @@
           const [modelSyncError, setModelSyncError] = useState15("");
           const [modelCredentialSync, setModelCredentialSync] = useState15(true);
           const [workspaceTab, setWorkspaceTab] = useState15("models");
+          const [techInfoOpen, setTechInfoOpen] = useState15(false);
+          const techInfoRef = useRef15(null);
           const savedHosts = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
           const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
           const discovered = sshConfig?.hosts ?? [];
@@ -12052,6 +12054,17 @@
           useEffect14(() => {
             setWorkspaceTab("models");
           }, [currentHostId]);
+          useEffect14(() => {
+            setTechInfoOpen(false);
+          }, [currentHostId]);
+          useEffect14(() => {
+            if (!techInfoOpen) return;
+            const closeOutside = (event) => {
+              if (!techInfoRef.current?.contains(event.target)) setTechInfoOpen(false);
+            };
+            document.addEventListener("pointerdown", closeOutside);
+            return () => document.removeEventListener("pointerdown", closeOutside);
+          }, [techInfoOpen]);
           useEffect14(() => {
             setDeploymentPending("");
             setDeployNotice("");
@@ -12495,6 +12508,97 @@
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "cs-srOnly", children: "\u5F53\u524D\u4E3B\u673A" }),
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteMainHead", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "cs-remoteMainHeading", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteMainTitleRow", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteMainTitle", children: currentHost.name }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    "span",
+                    {
+                      className: "cs-remoteTechInfo",
+                      ref: techInfoRef,
+                      onMouseOver: () => setTechInfoOpen(true),
+                      onMouseOut: (event) => {
+                        if (techInfoRef.current?.contains(event.relatedTarget)) return;
+                        if (!techInfoRef.current?.contains(document.activeElement)) setTechInfoOpen(false);
+                      },
+                      onFocus: () => setTechInfoOpen(true),
+                      onBlur: (event) => {
+                        if (!techInfoRef.current?.contains(event.relatedTarget)) setTechInfoOpen(false);
+                      },
+                      onKeyDown: (event) => {
+                        if (event.key === "Escape") {
+                          event.stopPropagation();
+                          setTechInfoOpen(false);
+                        }
+                      },
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                          IconButton,
+                          {
+                            icon: "info",
+                            iconSize: 14,
+                            label: "\u67E5\u770B\u6280\u672F\u4FE1\u606F",
+                            title: "\u67E5\u770B\u6280\u672F\u4FE1\u606F",
+                            className: "cs-remoteTechInfoButton",
+                            "aria-haspopup": "dialog",
+                            "aria-expanded": techInfoOpen,
+                            "aria-controls": "cs-remote-tech-info",
+                            onClick: () => setTechInfoOpen(true)
+                          }
+                        ),
+                        techInfoOpen ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { id: "cs-remote-tech-info", className: "cs-remoteTechInfoCard", role: "dialog", "aria-label": "\u6280\u672F\u4FE1\u606F", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteTechInfoHead", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "cs-remoteTechInfoTitle", children: "\u6280\u672F\u4FE1\u606F" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(IconButton, { icon: "close", iconSize: 12, label: "\u5173\u95ED\u6280\u672F\u4FE1\u606F", title: "\u5173\u95ED\u6280\u672F\u4FE1\u606F", onClick: () => setTechInfoOpen(false) })
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dl", { className: "cs-remoteTechInfoList", children: [
+                            view.capabilities ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8FD0\u884C\u65F6\u7248\u672C" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.version }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u534F\u8BAE" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dd", { children: [
+                                "v",
+                                view.capabilities.protocol
+                              ] }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "Node" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.nodeVersion }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "DSH" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.dshVersion || "\u672A\u77E5" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u90E8\u7F72\u8EAB\u4EFD" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.deploymentId }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u4E3B\u673A\u6458\u8981" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.hostHash }),
+                              view.capabilities.bootId ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u542F\u52A8\u6807\u8BC6" }),
+                                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.bootId })
+                              ] }) : null
+                            ] }) : null,
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u4E3B\u673A ID" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.id }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u63A5\u5165\u65B9\u5F0F" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.mode === "managed" ? "SSH \u6258\u7BA1" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" }),
+                            currentHost.sshAlias ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "SSH \u522B\u540D" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.sshAlias })
+                            ] }) : null,
+                            currentHost.sshHost ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "SSH \u5730\u5740" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: `${currentHost.sshUser ? `${currentHost.sshUser}@` : ""}${currentHost.sshHost}${currentHost.sshPort && currentHost.sshPort !== 22 ? `:${currentHost.sshPort}` : ""}` })
+                            ] }) : null,
+                            currentHost.sshIdentityFile ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8EAB\u4EFD\u6587\u4EF6" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.sshIdentityFile })
+                            ] }) : null,
+                            currentHost.root ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8FDC\u7AEF\u76EE\u5F55" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.root })
+                            ] }) : null,
+                            currentHost.deploymentId ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u7ED1\u5B9A\u90E8\u7F72" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.deploymentId })
+                            ] }) : null
+                          ] })
+                        ] }) : null
+                      ]
+                    }
+                  ),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: "neutral", children: currentHost.mode === "managed" ? "SSH \u4E3B\u673A" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Badge, { tone: phaseTone, children: phaseLabel })
                 ] }) }) }),
@@ -12580,56 +12684,6 @@
                     !prepareRunning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Button, { size: "sm", variant: "quiet", onClick: () => store.dismissPrepareConnect(), children: "\u5173\u95ED" }) : null
                   ] })
                 ] }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("details", { className: "cs-remoteConfigDetails", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("summary", { children: "\u6280\u672F\u4FE1\u606F" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dl", { children: [
-                    view.capabilities ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8FD0\u884C\u65F6\u7248\u672C" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.version }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u534F\u8BAE" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("dd", { children: [
-                        "v",
-                        view.capabilities.protocol
-                      ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "Node" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.nodeVersion }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "DSH" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.dshVersion || "\u672A\u77E5" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u90E8\u7F72\u8EAB\u4EFD" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.deploymentId }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u4E3B\u673A\u6458\u8981" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.hostHash }),
-                      view.capabilities.bootId ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u542F\u52A8\u6807\u8BC6" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: view.capabilities.bootId })
-                      ] }) : null
-                    ] }) : null,
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u4E3B\u673A ID" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.id }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u63A5\u5165\u65B9\u5F0F" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.mode === "managed" ? "SSH \u6258\u7BA1" : "\u5DF2\u6709\u53D7\u4FE1\u670D\u52A1" }),
-                    currentHost.sshAlias ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "SSH \u522B\u540D" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.sshAlias })
-                    ] }) : null,
-                    currentHost.sshHost ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "SSH \u5730\u5740" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: `${currentHost.sshUser ? `${currentHost.sshUser}@` : ""}${currentHost.sshHost}${currentHost.sshPort && currentHost.sshPort !== 22 ? `:${currentHost.sshPort}` : ""}` })
-                    ] }) : null,
-                    currentHost.sshIdentityFile ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8EAB\u4EFD\u6587\u4EF6" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.sshIdentityFile })
-                    ] }) : null,
-                    currentHost.root ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u8FDC\u7AEF\u76EE\u5F55" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.root })
-                    ] }) : null,
-                    currentHost.deploymentId ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dt", { children: "\u7ED1\u5B9A\u90E8\u7F72" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("dd", { children: currentHost.deploymentId })
-                    ] }) : null
-                  ] })
-                ] }),
                 ready ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "cs-srOnly", children: "\u8FDC\u7AEF Bot \u8FD0\u884C\u526F\u672C" }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "cs-remoteTabs", role: "tablist", "aria-label": "\u8FDC\u7AEF\u5DE5\u4F5C\u533A", children: [
@@ -35393,11 +35447,17 @@
         ".cs-remoteConfigHost{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent)}",
         ".cs-remoteConfigHostMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 220px}",
         ".cs-remoteConfigSummary{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;color:var(--cs-muted);font-size:12.5px;line-height:1.6}",
-        ".cs-remoteConfigDetails{margin-top:2px;padding-top:10px;border-top:1px solid var(--cs-border)}",
-        ".cs-remoteConfigDetails summary{cursor:pointer;color:var(--cs-muted);font-size:12px;line-height:1.6}",
-        ".cs-remoteConfigDetails dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:10px 0 0;font-size:12px;line-height:1.6}",
-        ".cs-remoteConfigDetails dt{color:var(--cs-muted)}",
-        ".cs-remoteConfigDetails dd{margin:0;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
+        ".cs-remoteTechInfo{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}",
+        ".cs-shell .cs-remoteTechInfoButton{width:24px;height:24px;border-radius:999px;color:var(--cs-muted)}",
+        '.cs-shell .cs-remoteTechInfoButton[aria-expanded="true"]{border-color:color-mix(in srgb,var(--cs-brand) 18%,transparent);background:var(--cs-brand-soft);color:var(--cs-brand)}',
+        ".cs-remoteTechInfoCard{position:absolute;top:calc(100% + 8px);left:-6px;z-index:80;width:min(460px,calc(100vw - 48px));padding:12px 14px;border:1px solid var(--cs-border);border-radius:12px;background:var(--cs-overlay);box-shadow:var(--cs-shadow-soft);color:var(--cs-text);text-align:left;white-space:normal}",
+        '.cs-remoteTechInfoCard::before{content:"";position:absolute;top:-6px;left:12px;width:10px;height:10px;border-left:1px solid var(--cs-border);border-top:1px solid var(--cs-border);background:var(--cs-overlay);transform:rotate(45deg)}',
+        ".cs-remoteTechInfoHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}",
+        ".cs-remoteTechInfoTitle{font-size:12px;font-weight:650;letter-spacing:.02em;color:var(--cs-muted)}",
+        ".cs-shell .cs-remoteTechInfoCard .cs-iconButton{width:24px;height:24px;border-radius:8px}",
+        ".cs-remoteTechInfoList{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;max-height:min(50vh,460px);margin:0;overflow:auto;font-size:12px;line-height:1.6}",
+        ".cs-remoteTechInfoList dt{color:var(--cs-muted)}",
+        ".cs-remoteTechInfoList dd{margin:0;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}",
         ".cs-remoteConfigBots{display:flex;flex-direction:column;gap:8px;min-width:0}",
         ".cs-remoteConfigBot{display:flex;flex-direction:column;gap:3px;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}",
         ".cs-remoteConfigBotName{font-size:13px;font-weight:650;line-height:1.45}",
@@ -35466,7 +35526,7 @@
         ".cs-remotePrepareStep--error .cs-remotePrepareStepState{color:var(--cs-error)}",
         ".cs-remotePrepareStepDetail{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
         "@media(max-width:900px){.cs-remoteWorkspace{grid-template-columns:minmax(0,1fr)}.cs-remoteHostsPane{position:static}}",
-        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteMainCard{padding:16px}.cs-remoteHostsPane{padding:12px}.cs-remotePreparePanel{padding:12px}.cs-remoteConfigDetails dl{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteConfigDetails dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
+        "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteMainCard{padding:16px}.cs-remoteHostsPane{padding:12px}.cs-remotePreparePanel{padding:12px}.cs-remoteTechInfoCard{width:min(360px,calc(100vw - 32px))}.cs-remoteTechInfoList{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteTechInfoList dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
       ].join("\n");
 
       // src/client/factory.tsx

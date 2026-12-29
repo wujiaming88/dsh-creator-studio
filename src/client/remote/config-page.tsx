@@ -154,6 +154,8 @@ export function createRemoteConfigPage(React: any, core: any) {
     const [modelSyncError, setModelSyncError] = useState('');
     const [modelCredentialSync, setModelCredentialSync] = useState(true);
     const [workspaceTab, setWorkspaceTab] = useState('models' as 'models' | 'bots');
+    const [techInfoOpen, setTechInfoOpen] = useState(false);
+    const techInfoRef = useRef(null as HTMLSpanElement | null);
 
     const savedHosts: Array<{ host: RemoteHostConfig; active: boolean }> = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
     const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
@@ -246,6 +248,19 @@ export function createRemoteConfigPage(React: any, core: any) {
     useEffect(() => {
       setWorkspaceTab('models');
     }, [currentHostId]);
+
+    useEffect(() => {
+      setTechInfoOpen(false);
+    }, [currentHostId]);
+
+    useEffect(() => {
+      if (!techInfoOpen) return;
+      const closeOutside = (event: Event) => {
+        if (!techInfoRef.current?.contains(event.target as Node)) setTechInfoOpen(false);
+      };
+      document.addEventListener('pointerdown', closeOutside);
+      return () => document.removeEventListener('pointerdown', closeOutside);
+    }, [techInfoOpen]);
 
     useEffect(() => {
       setDeploymentPending('');
@@ -710,6 +725,63 @@ export function createRemoteConfigPage(React: any, core: any) {
                   <div className='cs-remoteMainHeading'>
                     <div className='cs-remoteMainTitleRow'>
                       <span className='cs-remoteMainTitle'>{currentHost.name}</span>
+                      <span
+                        className='cs-remoteTechInfo'
+                        ref={techInfoRef}
+                        onMouseOver={() => setTechInfoOpen(true)}
+                        onMouseOut={(event: any) => {
+                          if (techInfoRef.current?.contains(event.relatedTarget as Node)) return;
+                          if (!techInfoRef.current?.contains(document.activeElement)) setTechInfoOpen(false);
+                        }}
+                        onFocus={() => setTechInfoOpen(true)}
+                        onBlur={(event: any) => {
+                          if (!techInfoRef.current?.contains(event.relatedTarget as Node)) setTechInfoOpen(false);
+                        }}
+                        onKeyDown={(event: any) => {
+                          if (event.key === 'Escape') {
+                            event.stopPropagation();
+                            setTechInfoOpen(false);
+                          }
+                        }}
+                      >
+                        <IconButton
+                          icon='info'
+                          iconSize={14}
+                          label='查看技术信息'
+                          title='查看技术信息'
+                          className='cs-remoteTechInfoButton'
+                          aria-haspopup='dialog'
+                          aria-expanded={techInfoOpen}
+                          aria-controls='cs-remote-tech-info'
+                          onClick={() => setTechInfoOpen(true)}
+                        />
+                        {techInfoOpen ? (
+                          <div id='cs-remote-tech-info' className='cs-remoteTechInfoCard' role='dialog' aria-label='技术信息'>
+                            <div className='cs-remoteTechInfoHead'>
+                              <span className='cs-remoteTechInfoTitle'>技术信息</span>
+                              <IconButton icon='close' iconSize={12} label='关闭技术信息' title='关闭技术信息' onClick={() => setTechInfoOpen(false)} />
+                            </div>
+                            <dl className='cs-remoteTechInfoList'>
+                              {view.capabilities ? <>
+                                <dt>运行时版本</dt><dd>{view.capabilities.version}</dd>
+                                <dt>协议</dt><dd>v{view.capabilities.protocol}</dd>
+                                <dt>Node</dt><dd>{view.capabilities.nodeVersion}</dd>
+                                <dt>DSH</dt><dd>{view.capabilities.dshVersion || '未知'}</dd>
+                                <dt>部署身份</dt><dd>{view.capabilities.deploymentId}</dd>
+                                <dt>主机摘要</dt><dd>{view.capabilities.hostHash}</dd>
+                                {view.capabilities.bootId ? <><dt>启动标识</dt><dd>{view.capabilities.bootId}</dd></> : null}
+                              </> : null}
+                              <dt>主机 ID</dt><dd>{currentHost.id}</dd>
+                              <dt>接入方式</dt><dd>{currentHost.mode === 'managed' ? 'SSH 托管' : '已有受信服务'}</dd>
+                              {currentHost.sshAlias ? <><dt>SSH 别名</dt><dd>{currentHost.sshAlias}</dd></> : null}
+                              {currentHost.sshHost ? <><dt>SSH 地址</dt><dd>{`${currentHost.sshUser ? `${currentHost.sshUser}@` : ''}${currentHost.sshHost}${currentHost.sshPort && currentHost.sshPort !== 22 ? `:${currentHost.sshPort}` : ''}`}</dd></> : null}
+                              {currentHost.sshIdentityFile ? <><dt>身份文件</dt><dd>{currentHost.sshIdentityFile}</dd></> : null}
+                              {currentHost.root ? <><dt>远端目录</dt><dd>{currentHost.root}</dd></> : null}
+                              {currentHost.deploymentId ? <><dt>绑定部署</dt><dd>{currentHost.deploymentId}</dd></> : null}
+                            </dl>
+                          </div>
+                        ) : null}
+                      </span>
                       <Badge tone='neutral'>{currentHost.mode === 'managed' ? 'SSH 主机' : '已有受信服务'}</Badge>
                       <Badge tone={phaseTone}>{phaseLabel}</Badge>
                     </div>
@@ -799,27 +871,6 @@ export function createRemoteConfigPage(React: any, core: any) {
                     </div>
                   </section>
                 ) : null}
-                <details className='cs-remoteConfigDetails'>
-                  <summary>技术信息</summary>
-                  <dl>
-                    {view.capabilities ? <>
-                      <dt>运行时版本</dt><dd>{view.capabilities.version}</dd>
-                      <dt>协议</dt><dd>v{view.capabilities.protocol}</dd>
-                      <dt>Node</dt><dd>{view.capabilities.nodeVersion}</dd>
-                      <dt>DSH</dt><dd>{view.capabilities.dshVersion || '未知'}</dd>
-                      <dt>部署身份</dt><dd>{view.capabilities.deploymentId}</dd>
-                      <dt>主机摘要</dt><dd>{view.capabilities.hostHash}</dd>
-                      {view.capabilities.bootId ? <><dt>启动标识</dt><dd>{view.capabilities.bootId}</dd></> : null}
-                    </> : null}
-                    <dt>主机 ID</dt><dd>{currentHost.id}</dd>
-                    <dt>接入方式</dt><dd>{currentHost.mode === 'managed' ? 'SSH 托管' : '已有受信服务'}</dd>
-                    {currentHost.sshAlias ? <><dt>SSH 别名</dt><dd>{currentHost.sshAlias}</dd></> : null}
-                    {currentHost.sshHost ? <><dt>SSH 地址</dt><dd>{`${currentHost.sshUser ? `${currentHost.sshUser}@` : ''}${currentHost.sshHost}${currentHost.sshPort && currentHost.sshPort !== 22 ? `:${currentHost.sshPort}` : ''}`}</dd></> : null}
-                    {currentHost.sshIdentityFile ? <><dt>身份文件</dt><dd>{currentHost.sshIdentityFile}</dd></> : null}
-                    {currentHost.root ? <><dt>远端目录</dt><dd>{currentHost.root}</dd></> : null}
-                    {currentHost.deploymentId ? <><dt>绑定部署</dt><dd>{currentHost.deploymentId}</dd></> : null}
-                  </dl>
-                </details>
                 {ready ? (
                   <>
                     <h2 className='cs-srOnly'>远端 Bot 运行副本</h2>

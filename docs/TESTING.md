@@ -1,3 +1,17 @@
+# 测试与验证（v0.27.20 · 远端技术信息悬浮卡片）
+
+## v0.27.20 远端技术信息悬浮卡片（2026-12-29）
+
+- **完整 `pnpm verify` exit 0**：**61 files / 1187 tests** 全部通过；statements **96.02%** / branches **90.04%** / functions **97.58%** / lines **98.53%**；原阈值未放宽（lines ≥98%、functions ≥95%、statements ≥95%、branches ≥90%）；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **自动化范围**：
+  - `client-remote-config.test.tsx`：主机名右侧 `.cs-remoteTechInfo` 内为 `查看技术信息` 图标按钮；页面不再渲染 `<details>`；`mouseOver` / 聚焦显示 `role="dialog"` 技术信息卡片，字段包含运行时版本、协议、Node、DSH、部署身份、主机摘要、启动标识、主机 ID、接入方式、SSH 别名 / 地址 / 身份文件、远端目录与绑定部署；`mouseOut`、Escape、关闭按钮与外部 `pointerdown` 关闭；无可选字段场景字段仍完整。
+  - `design-contract.test.ts`：远端配置页包含 `cs-remoteTechInfo`、不包含 `cs-remoteConfigDetails`；远端样式包含 `.cs-remoteTechInfoCard`；既有顶部 / 消息 / 任务契约继续通过。
+  - 既有远端配置、模型、Bot 副本、主机生命周期与外壳测试继续通过。
+- **行为边界**：未在真实 DSH 窗口重载 / 截图，信息卡片的真实窗口视觉验收待补；悬浮 / 聚焦 / 点击 / Esc / 外部点击与字段完整性由 jsdom / 设计契约测试覆盖。远端运行时保持 `0.27.4`。
+- **版本**：插件 `0.27.20`；远端运行时 `0.27.4`；数据模型、25 个动作、7 个工具与本地 SQLite schema 不变。
+
+以下 v0.27.19 及更早记录保留当时事实与哈希，不作为 v0.27.20 的自动化结果。
+
 # 测试与验证（v0.27.19 · 会话顶部区域层级优化）
 
 ## v0.27.19 会话顶部区域层级优化（2026-12-29）

@@ -1187,7 +1187,7 @@ describe('remote config page · host configuration', () => {
     expect(screen.getByRole('dialog', { name: '添加远端主机' })).toBeTruthy();
   });
 
-  it('renders host summaries without optional fields and folded extra details', async () => {
+  it('renders host summaries without optional fields and technical details in the info card', async () => {
     const bareManaged: RemoteHostConfig = { id: 'bare-m', name: '裸 SSH', mode: 'managed' };
     const bareExternal: RemoteHostConfig = { id: 'bare-e', name: '裸受信', mode: 'external' };
     const richHost: RemoteHostConfig = { ...hostA, root: '/srv/studio', deploymentId: 'deploy-1', sshIdentityFile: '~/.ssh/id_ed25519' };
@@ -1204,12 +1204,14 @@ describe('remote config page · host configuration', () => {
     expect(within(list).getByText('未配置 SSH 地址')).toBeTruthy();
     expect(within(list).getByText('未填写受信服务地址')).toBeTruthy();
     expect(await screen.findByText('运行中任务：未知')).toBeTruthy();
-    expect(screen.getByText('未知')).toBeTruthy();
-    expect(screen.getByText('/srv/studio')).toBeTruthy();
-    expect(screen.getByText('deploy-1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '查看技术信息' }));
+    const card = await screen.findByRole('dialog', { name: '技术信息' });
+    expect(within(card).getByText('未知')).toBeTruthy();
+    expect(within(card).getByText('/srv/studio')).toBeTruthy();
+    expect(within(card).getByText('deploy-1')).toBeTruthy();
+    expect(within(card).getByText('~/.ssh/id_ed25519')).toBeTruthy();
+    expect(within(card).getByText('dev@10.0.0.2:2222')).toBeTruthy();
     expect(within(list).getByText('devbox · dev@10.0.0.2:2222')).toBeTruthy();
-    expect(screen.getByText('~/.ssh/id_ed25519')).toBeTruthy();
-    expect(screen.getByText('dev@10.0.0.2:2222')).toBeTruthy();
   });
 
   it('does not load anything while inactive', async () => {
@@ -1379,15 +1381,43 @@ describe('remote config page · host lifecycle', () => {
     expect(screen.getByRole('button', { name: '连接并预检' })).toBeTruthy();
   });
 
-  it('folds technical details by default', async () => {
+  it('places an info icon next to the host name and shows technical details as a hover card', async () => {
     const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
     renderPage(f);
-    const details = (await screen.findByText('技术信息')).closest('details') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(within(details).getByText('remote-deployment')).toBeTruthy();
-    expect(within(details).getByText('host-hash-123')).toBeTruthy();
-    expect(within(details).getByText('24.1.0')).toBeTruthy();
-    expect(within(details).getByText('0.4.0')).toBeTruthy();
+    await screen.findByRole('button', { name: '查看技术信息' });
+    const title = document.querySelector('.cs-remoteMainTitle') as HTMLElement;
+    expect(title.textContent).toBe(hostA.name);
+    const info = screen.getByRole('button', { name: '查看技术信息' });
+    expect(title.nextElementSibling?.className).toBe('cs-remoteTechInfo');
+    expect(title.nextElementSibling?.querySelector('button')).toBe(info);
+    expect(document.querySelector('details')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '技术信息' })).toBeNull();
+
+    fireEvent.mouseOver(info);
+    const card = await screen.findByRole('dialog', { name: '技术信息' });
+    expect(info.getAttribute('aria-expanded')).toBe('true');
+    expect(within(card).getByText('remote-deployment')).toBeTruthy();
+    expect(within(card).getByText('host-hash-123')).toBeTruthy();
+    expect(within(card).getByText('24.1.0')).toBeTruthy();
+    expect(within(card).getByText('0.4.0')).toBeTruthy();
+
+    fireEvent.mouseOut(info, { relatedTarget: document.body });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '技术信息' })).toBeNull());
+
+    info.focus();
+    expect(await screen.findByRole('dialog', { name: '技术信息' })).toBeTruthy();
+    fireEvent.keyDown(info, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '技术信息' })).toBeNull());
+
+    fireEvent.click(info);
+    expect(await screen.findByRole('dialog', { name: '技术信息' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '关闭技术信息' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '技术信息' })).toBeNull());
+
+    fireEvent.click(info);
+    expect(await screen.findByRole('dialog', { name: '技术信息' })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '技术信息' })).toBeNull());
   });
 
   it('refreshes status and surfaces SSH reload and refresh failures', async () => {

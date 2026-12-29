@@ -61,6 +61,8 @@ export const REMOTE_STUDIO_CSS = [
   '.cs-remoteRuntimeCard{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent);overflow-wrap:anywhere}',
   '.cs-remoteRuntimeHead{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-width:0}',
   '.cs-remoteRuntimeName{font-size:13px;font-weight:650;line-height:1.45}',
+  '.cs-remoteRuntimeConfig{display:flex;flex-wrap:wrap;gap:4px 18px;min-width:0;font-size:12px;line-height:1.55;color:var(--cs-muted)}',
+  '.cs-remoteRuntimeConfig b{margin-right:5px;font-weight:600;color:var(--cs-text)}',
   '.cs-remoteRuntimeSelect{max-width:150px}',
   '.cs-remoteModelCard{min-width:0}',
   '.cs-remoteModelSummary{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 35%,transparent);color:var(--cs-muted);font-size:12.5px;line-height:1.5}',

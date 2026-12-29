@@ -2,6 +2,10 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.28.4：执行运行时卡片展示默认配置
+
+- **配置摘要**：远端配置页「执行运行时」tab 的 Codex / Claude Code 卡片新增默认配置：默认模型、默认推理强度、默认权限模式（最大权限直接显示 `agent-full-access` / `bypassPermissions`）；准备完成后可直接看到新对话将使用的默认配置，避免误以为旧对话配置已更新。
+- **版本**：插件 `0.28.4`；远端运行时保持 `0.28.2`；数据模型、26 个动作、7 个工具、SQLite schema 不变。
 ## v0.28.3：停止 ACP 会话时清理待确认权限
 
 - **问题**：ACP 会话在等待权限确认时执行「停止当前轮次」，会话已停止但权限请求仍留在管理器；`capabilities().activeWork` 继续为 `true`，导致远端更新仍被判定为存在运行中任务。

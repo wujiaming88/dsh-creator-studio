@@ -1047,6 +1047,12 @@ export function createRemoteConfigPage(React: any, core: any) {
                             {runtimeCatalog.runtimes.map((info: RuntimeInfo) => {
                               const badgeTone = info.available ? 'success' : info.prepared ? 'warning' : 'neutral';
                               const badgeLabel = info.available ? '可用' : info.prepared ? '不可用' : '未准备';
+                              const optionLabel = (items: any[] | undefined, id: string | undefined) => id ? (items?.find((item: any) => item.id === id)?.name || id) : '';
+                              const maxMode = info.id === 'codex' ? 'agent-full-access' : info.id === 'claude-code' ? 'bypassPermissions' : '';
+                              const modelLabel = optionLabel(info.models, info.defaultModelId);
+                              const effortLabel = optionLabel(info.efforts, info.defaultEffort);
+                              const modeLabel = optionLabel(info.modes, info.defaultMode);
+                              const modeText = info.defaultMode ? (info.defaultMode === maxMode ? `最大权限（${info.defaultMode}）` : modeLabel) : '跟随 CLI 默认';
                               return (
                                 <div className='cs-remoteRuntimeCard' key={info.id}>
                                   <div className='cs-remoteRuntimeHead'>
@@ -1062,6 +1068,13 @@ export function createRemoteConfigPage(React: any, core: any) {
                                         {info.adapterVersion ? ` · ACP 适配器 v${info.adapterVersion}` : ''}
                                         {info.models?.length ? ` · ${info.models.length} 个模型` : ''}
                                       </div>
+                                      {info.prepared && (info.defaultModelId || info.defaultEffort || info.defaultMode || info.models?.length || info.modes?.length) ? (
+                                        <div className='cs-remoteRuntimeConfig' aria-label={`${info.name} 默认配置`}>
+                                          <span title={info.defaultModelId || undefined}><b>默认模型</b>{modelLabel || '跟随 CLI 默认'}</span>
+                                          <span title={info.defaultEffort || undefined}><b>默认推理</b>{effortLabel || '跟随 CLI 默认'}</span>
+                                          <span title={info.defaultMode || undefined}><b>默认权限</b>{modeText}</span>
+                                        </div>
+                                      ) : null}
                                       {info.message ? <div className='cs-remoteConfigBotMeta'>{info.message}</div> : null}
                                       <div className='cs-remoteConfigActions'>
                                         <Button size='sm' icon='download' loading={runtimeBusy === info.id} disabled={anyBusy || runtimeBusy !== ''} onClick={() => setConfirm({ type: 'prepareRuntime', runtime: info.id, name: info.name })}>

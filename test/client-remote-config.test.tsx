@@ -65,7 +65,7 @@ function fixture(options: FixtureOptions = {}) {
   let runtimeCatalog = options.runtimeCatalog ?? { defaultRuntimeId: 'dsh', runtimes: [
     { id: 'dsh', name: 'DSH', available: true, prepared: true },
     { id: 'codex', name: 'Codex', available: false, prepared: false, cliVersion: '0.180.0', message: '尚未准备 Codex 运行时；请在远端配置页准备。' },
-    { id: 'claude-code', name: 'Claude Code', available: true, prepared: true, cliVersion: '2.1.358', adapterVersion: '0.120.1', models: [{ id: 'opus', name: 'Opus' }, { id: 'sonnet', name: 'Sonnet' }], efforts: [{ id: 'high' }], modes: [{ id: 'acceptEdits' }], defaultModelId: 'opus', defaultEffort: 'high', defaultMode: 'acceptEdits' },
+    { id: 'claude-code', name: 'Claude Code', available: true, prepared: true, cliVersion: '2.1.358', adapterVersion: '0.120.1', models: [{ id: 'opus', name: 'Opus' }, { id: 'sonnet', name: 'Sonnet' }], efforts: [{ id: 'high', name: 'High' }], modes: [{ id: 'acceptEdits', name: 'Accept edits' }, { id: 'bypassPermissions', name: 'Bypass permissions' }], defaultModelId: 'opus', defaultEffort: 'high', defaultMode: 'bypassPermissions' },
   ] };
   const calls: string[] = [];
   let prepareProgress: RemotePrepareProgress = { running: false, steps: { verify: { status: 'pending' }, node: { status: 'pending' }, upload: { status: 'pending' }, install: { status: 'pending' } } };
@@ -161,7 +161,7 @@ function fixture(options: FixtureOptions = {}) {
     runtimes: vi.fn(async () => { calls.push('runtimes'); return structuredClone(runtimeCatalog); }),
     prepareRuntime: vi.fn(async (runtime: string) => {
       calls.push(`prepareRuntime:${runtime}`);
-      runtimeCatalog = { ...runtimeCatalog, runtimes: runtimeCatalog.runtimes.map((item: any) => item.id === runtime ? { ...item, available: true, prepared: true, message: undefined, adapterVersion: '2.18.0' } : item) };
+      runtimeCatalog = { ...runtimeCatalog, runtimes: runtimeCatalog.runtimes.map((item: any) => item.id === runtime ? { ...item, available: true, prepared: true, message: undefined, adapterVersion: '2.18.0', ...(runtime === 'codex' ? { models: [{ id: 'm1', name: 'Model 1' }], efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], modes: [{ id: 'workspace-write', name: 'Workspace write' }, { id: 'agent-full-access', name: 'Full access' }], defaultModelId: 'm1', defaultEffort: 'high', defaultMode: 'agent-full-access' } : {}) } : item) };
       return structuredClone(runtimeCatalog.runtimes.find((item: any) => item.id === runtime));
     }),
   };
@@ -1790,6 +1790,9 @@ describe('remote config page · execution runtimes', () => {
     expect(within(panel).getByText(/CLI v0\.180\.0/)).toBeTruthy();
     expect(within(panel).getByText(/2 个模型/)).toBeTruthy();
     expect(within(panel).getByText(/ACP 适配器 v0\.120\.1/)).toBeTruthy();
+    expect(within(panel).getByLabelText('Claude Code 默认配置').textContent).toContain('默认模型Opus');
+    expect(within(panel).getByLabelText('Claude Code 默认配置').textContent).toContain('默认推理High');
+    expect(within(panel).getByLabelText('Claude Code 默认配置').textContent).toContain('默认权限最大权限（bypassPermissions）');
     const codexCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
     fireEvent.click(within(codexCard).getByRole('button', { name: /准备运行时/ }));
     const dialog = await screen.findByRole('dialog', { name: '准备「Codex」执行运行时？' });
@@ -1801,6 +1804,9 @@ describe('remote config page · execution runtimes', () => {
     await waitFor(() => {
       const updatedCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
       expect(within(updatedCard).getByText('重新准备 / 导入配置')).toBeTruthy();
+      expect(within(updatedCard).getByLabelText('Codex 默认配置').textContent).toContain('默认模型Model 1');
+      expect(within(updatedCard).getByLabelText('Codex 默认配置').textContent).toContain('默认推理High');
+      expect(within(updatedCard).getByLabelText('Codex 默认配置').textContent).toContain('默认权限最大权限（agent-full-access）');
     });
     expect(within(panel).getAllByText('可用')).toHaveLength(3);
     expect(screen.queryByRole('dialog')).toBeNull();

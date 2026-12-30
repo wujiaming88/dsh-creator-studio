@@ -8,6 +8,9 @@
 - **修复**：`factory.tsx` 在 `sidebarCollapsed` 时用共享 `Tooltip`（`side='right'`、`align='center'`、250ms）包裹每个导航按钮；悬停 / 聚焦图标显示入口名，有待处理数量时显示「{label} · {count} 项{unit}」（如「Skill · 2 项待发布」/「创作 · 1 项待确认」）。`aria-label`（含数量）保留；移除导航按钮原生 `title`，避免双提示与浏览器延迟差异。浮层沿用 v0.29.5 的壳内 `.cs-tooltipHost` 深墨主题；展开态不显示提示，按钮点击 / 路由不变。
 - **规范**：AGENTS.md / DESIGN.md / docs/COMPONENTS.md / README.md 同步折叠导航的提示规则与组件选型。
 - **版本**：插件 `0.29.6`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
+
+v0.29.6 已通过 PR [#168](https://github.com/wujiaming88/dsh-creator-studio/pull/168) 合入 main（merge `21cef1281378974e7c1d360fc3be8c3dd5602758`），annotated tag `v0.29.6`；官方 tarball SHA-256 `588f63297c3d78e7b5d99c57ea384ba61841d7d918797dbe735d0048da16e7b3`，解包 plugin version `0.29.6`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.6`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `19cf4635…` / `0480cc8b…` / `28877501…` / `ab637f6b…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `19cf4635…`、archiveHash `28877501…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载）。
+
 ## v0.29.5：提示浮层继承壳内主题
 
 - **问题**：`Tooltip` / `InfoTip` 使用 Radix Portal 直接挂到 `document.body`，脱离了 `.cs-shell` 的 CSS 变量作用域；`--cs-ink` / `--cs-ink-bone` 等变量在浮层上未定义，导致 `.cs-tooltip` 背景透明、文字沿用下层深色，在浅色页面上与标题 / 按钮叠加不可读。

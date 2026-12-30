@@ -253,7 +253,7 @@ describe('remote control recovery and exhaustive route fences',()=>{
      await vi.advanceTimersByTimeAsync(600);
      await untilPhase(f,'ready');
      expect(f.client.connect).toHaveBeenCalledTimes(4);
-     expect(f.manager.serviceInfo).toHaveBeenCalledTimes(infoCalls+2);
+     expect(f.manager.serviceInfo).toHaveBeenCalledTimes(infoCalls+1);
      expect(f.manager.openLoopbackTunnel).toHaveBeenCalledTimes(tunnelCalls+1);
    } finally {vi.useRealTimers();}
  }); it('manual disconnect cancels a pending automatic reconnect',async()=>{

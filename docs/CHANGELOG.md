@@ -2,6 +2,12 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.28.6：缩短托管远端建连耗时
+
+- **诊断**：托管远端每次建连原来要串行发起 6 次独立 SSH（首次 serviceInfo 的 root 校验、环境 probe、service.json 读取，回环隧道，以及 client 首次取 token 时再次 probe + 读取 service.json）；实测 `devbox2` 完整 `connect()` 约 5.0–5.5 秒，其中 SSH 往返约 3.4–3.9 秒。网络本身正常：单次 SSH 约 0.62–0.72 秒，远端本机 `/capabilities` 24–28ms、`/snapshot` 约 0.5 秒。
+- **优化**：`RemoteServiceManager.serviceInfo()` 合并为一次 SSH（解析并校验 root 后直接读取 `service.json`，Node 不存在返回 null）；`LocalRemoteController.connect()` 在首次登录时复用刚刚读取的 `info.token`，之后读取 token 仍重新核验服务状态。快速 mux 重连与失败回退路径不变。
+- **实测**：同一 `devbox2`、同一运行时下，`LocalRemoteController.connect()` 从 5.0–5.5 秒降到 **2.28–2.35 秒**（约 -54%）；剩余约 0.69 秒服务信息 + 0.57 秒隧道 + 0.40 秒客户端握手 + 0.77 秒快照。
+- **版本**：插件 `0.28.6`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与界面不变。
 ## v0.28.5：ACP 会话支持媒体生成工具
 
 - **问题**：远端 Codex / Claude Code 会话的 Studio MCP Server 只注册任务书保存与完成工具，工具清单缺少 4 个媒体生成工具，ACP 会话无法生成配图 / 视频 / 音频 / 3D 产物。

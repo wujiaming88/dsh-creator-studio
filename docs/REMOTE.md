@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.28.5）
+# 远端工作位置与配置（v0.28.6）
 
 ## 一个外壳、一个工作位置
 
@@ -35,6 +35,8 @@
 3. 保存配置不会连接、安装或启动。点击「准备环境并连接」并确认影响范围后，弹窗立即关闭，Host 在专用用户目录初始化固定 Node 24.22.3、DSH 0.4.0-rc.1、pnpm 10.32.1 和精确运行时包，再启动并连接；`GET /prepare/progress` 返回 verify / node / upload / install 阶段状态，客户端补充 start / connect 并显示 6 步进度，可切换到其他页面；不替换系统 Node、不覆盖日常 profile。
 4. 只有认证、协议、版本、部署身份与能力检查成功才报告可运行。连接只创建自有回环隧道与鉴权 Peer，不隐式初始化；独立「连接并预检」不会安装或启动服务。
 5. 已有服务只接受可信 HTTPS 或明确 loopback HTTP，禁止 URL 用户信息、token 查询参数、跳转到其它地址及关闭 TLS 校验。配置里只保存授权引用；令牌由 DSH credentials 保存，不回显。
+
+托管连接不再重复探测环境：`serviceInfo()` 用一次 SSH 完成 root 校验与 `service.json` 读取（Node 不存在返回 null）；`connect()` 的首次登录复用刚读取的 `info.token`，后续 token 读取仍重新核验服务。2026-12-30 在真实 `devbox2` 上实测完整 `connect()` 从 5.0–5.5 秒降至 2.28–2.35 秒；剩余耗时约为一次服务信息 SSH、一次隧道 SSH、客户端登录 / 握手与一次工作区快照。
 
 托管环境首版支持 Linux x64/arm64，需要标准 ssh、curl、tar、GNU realpath 与 SHA-256 工具。默认位于远端用户专用目录，程序、缓存和版本目录与永久 data/home、data/studio 分开。初始化可重试，只复用验证过的阶段。
 

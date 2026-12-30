@@ -236,9 +236,9 @@ describe('work location picker', () => {
     expect(screen.getByRole('heading', { name: '当前主机' })).toBeTruthy();
     expect(screen.getByText('还没有当前主机')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: '手动添加主机' }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: '添加主机' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '添加主机' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '添加主机' }));
+    fireEvent.click(screen.getByRole('button', { name: '手动添加主机' }));
     menu = await screen.findByRole('dialog', { name: '添加远端主机' });
     expect(within(menu).getByLabelText('显示名称')).toBeTruthy();
     expect(within(menu).getByLabelText('主机地址')).toBeTruthy();

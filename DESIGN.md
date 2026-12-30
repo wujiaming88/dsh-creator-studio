@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.29.6（暖纸与墨绿 · 折叠导航提供可读提示）
+# 雕龙阁 Design System · v0.29.7（暖纸与墨绿 · 页头操作去重与就近放置）
 
+> **v0.29.7：页头操作去重。** 远端配置页页头去掉「刷新状态」「添加主机」两个文字按钮：刷新统一使用壳层顶栏刷新图标，配置页在 `refreshToken` 变化时静默重载 Bot 快照 / 模型 / 运行时数据；手动添加入口在有已保存主机时移到左侧主机栏标题右侧的 `+` `IconButton`，无主机时仅保留右侧空卡的「手动添加主机」主按钮，SSH 发现行保留逐条 `+`；左侧主机栏头部新增 `.cs-remotePaneHeadActions` 分组。无新颜色 token；真实窗口截图待补。
+>
 > **v0.29.6：折叠导航提供可读提示。** 侧栏收起为图标轨道后，四个导航按钮用共享 `Tooltip`（`side='right'`、`align='center'`、250ms）在悬停 / 聚焦时显示入口名称；有待处理数量时显示「Skill · 2 项待发布」/「创作 · 1 项待确认」。移除导航按钮的原生 `title`，避免不显示 / 延迟不一致和双提示；`aria-label`（含数量）继续保留。沿用 v0.29.5 的壳内 `.cs-tooltipHost` 深墨浮层，无新 token；真实窗口截图待补。
 >
 > **v0.29.5：提示浮层继承主题 token，不再透明叠加。** `Tooltip` / `InfoTip` 之前用 Radix Portal 直接挂到 `document.body`，脱离了 `.cs-shell` 的 CSS 变量作用域，`background: var(--cs-ink)` 与 `color: var(--cs-ink-bone)` 失效，在浅色内容上呈现透明底并与下层文字 / 按钮叠加。现在两者都渲染一个壳内 `.cs-tooltipHost` 固定图层并把 Portal 挂进去，继承 `--cs-*` token，得到不透明的深墨底与浅纸色文字、阴影和箭头；无新颜色 token；真实窗口截图待补。

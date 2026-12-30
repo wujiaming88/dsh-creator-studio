@@ -5,6 +5,7 @@ export const REMOTE_STUDIO_CSS = [
   '.cs-remoteWorkspace{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start;min-width:0}',
   '.cs-remoteHostsPane{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:1px solid var(--cs-border);border-radius:14px;background:var(--cs-surface);position:sticky;top:12px}',
   '.cs-remotePaneHead{display:flex;align-items:center;justify-content:space-between;gap:8px}',
+  '.cs-remotePaneHeadActions{display:flex;align-items:center;gap:2px;flex:0 0 auto}',
   '.cs-remotePaneTitle{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:650;color:var(--cs-text)}',
   '.cs-remotePaneEmpty{margin:0;color:var(--cs-muted);font-size:12px;line-height:1.55}',
   '.cs-remoteHostList{display:flex;flex-direction:column;gap:4px;min-width:0}',

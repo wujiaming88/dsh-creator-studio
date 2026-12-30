@@ -6,8 +6,9 @@
 - **快照缓存**：`client-remote-create-edge.test.tsx` 新增按 hostId + deploymentId 校验、损坏 JSON 移除、deployment 不匹配拒绝、localStorage 不可用 / 无 storage 不阻塞渲染、超 1.5M 字符移除缓存、quota 错误忽略等测试；`client-shell-coverage.test.tsx` 新增 DSH Host 重启后 status 无 runtime 时从浏览器缓存恢复工作区的测试。
 - **即时展示与后台刷新**：Host `runtime` fallback 立即渲染（不等待 API / store），后台请求未返回时显示「正在后台刷新远端工作区… 当前显示上次确认的内容。」；后台刷新完成后提示消失、快照替换；初始加载期间不因当前会话回退重复调用 `refreshFor`。
 - **冷启动骨架**：无 runtime 且无浏览器缓存时渲染 `.cs-remoteSkeleton`，保留主机名、「正在读取远端工作区」与后台加载标签、上下文胶囊 / 消息 / composer 占位；读取失败显示「没能读取远端工作区」并支持前往远端配置 / 重新读取；无 runtime 的失败与重试用例已同步。
-- **真实窗口**：自动化与 DOM 行为通过；真实 DSH 窗口重载与截图验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.29.1 段。
+- **真实窗口**：自动化与 DOM 行为通过。验收时桌面已解锁，但 DSH 窗口有用户活跃会话与运行中任务；为避免打断未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，当前视觉证据沿用 `v0273`。待 DSH 空闲后补拍：Host / 浏览器缓存即时展示、后台刷新提示与冷启动骨架。
 - **版本**：插件 `0.29.1`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+- **官方包与安装（2026-12-30）**：v0.29.1 已通过 PR [#158](https://github.com/wujiaming88/dsh-creator-studio/pull/158) 合入 main（merge `a7d3925207adc1e520f0c64d49ff03a67d3425f1`），annotated tag `v0.29.1`；官方 tarball SHA-256 `b2069bdc3025d3e62b6f8b81a9765fe95fb09aec228c8607c4a1779ff80aeeb0`，解包 plugin version `0.29.1`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.1`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `fc5ce4c8…` / `601acadc…` / `2da1fa71…` / `fa51627a…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `fc5ce4c8…`、archiveHash `2da1fa71…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口有用户活跃会话 / 运行中任务，未重载）。
 
 以下 v0.29.0 及更早记录保留当时事实与哈希，不作为 v0.29.1 的自动化结果。
 ## v0.29.0 控件优先与图标系统（2026-12-30）

@@ -10796,19 +10796,25 @@
             );
           }) });
         }
-        function Tooltip2({ content, children, side = "top" }) {
+        function TooltipBody({ heading, children }) {
+          return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(import_jsx_runtime18.Fragment, { children: [
+            heading ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "cs-tooltipTitle", children: heading }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "cs-tooltipText", children })
+          ] });
+        }
+        function Tooltip2({ content, children, side = "top", align = "center", heading, delayDuration = 250 }) {
           if (!content) return children;
-          return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipProvider, { delayDuration: 150, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(Tooltip, { children: [
+          return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipProvider, { delayDuration, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(Tooltip, { children: [
             /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "cs-tooltipTrigger", children }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipPortal, { children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(TooltipContent, { className: "cs-tooltip", side, sideOffset: 6, collisionPadding: 8, children: [
-              content,
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipPortal, { children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(TooltipContent, { className: "cs-tooltip", side, align, sideOffset: 6, collisionPadding: 8, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipBody, { heading, children: content }),
               /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipArrow, { className: "cs-tooltipArrow" })
             ] }) })
           ] }) });
         }
-        function InfoTip({ label, children, side = "top", className, iconSize = 13 }) {
+        function InfoTip({ label, children, side = "top", align = "center", heading, className, iconSize = 13, delayDuration = 250 }) {
           const [open2, setOpen] = useState20(false);
-          return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipProvider, { delayDuration: 120, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(Tooltip, { open: open2, onOpenChange: setOpen, children: [
+          return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipProvider, { delayDuration, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(Tooltip, { open: open2, onOpenChange: setOpen, children: [
             /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
               "button",
               {
@@ -10820,8 +10826,8 @@
                 children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Icon2, { name: "info", size: iconSize })
               }
             ) }),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipPortal, { children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(TooltipContent, { className: "cs-tooltip", side, sideOffset: 6, collisionPadding: 8, children: [
-              children,
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipPortal, { children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(TooltipContent, { className: "cs-tooltip", side, align, sideOffset: 6, collisionPadding: 8, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipBody, { heading, children }),
               /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipArrow, { className: "cs-tooltipArrow" })
             ] }) })
           ] }) });
@@ -15890,6 +15896,8 @@
 
       /* v0.28.7: icon-first info, tooltip and stat primitives. */
       .cs-tooltip { z-index: 120; max-width: min(360px, calc(100vw - 24px)); padding: 8px 10px; border: 1px solid var(--cs-border); border-radius: 9px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: var(--cs-shadow); font-size: 12px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; }
+      .cs-tooltipTitle { display: block; margin-bottom: 2px; color: color-mix(in srgb, var(--cs-ink-bone) 66%, transparent); font-size: 11px; font-weight: 650; letter-spacing: .02em; }
+      .cs-tooltipText { display: block; }
       .cs-tooltipArrow { fill: var(--cs-ink); }
       .cs-shell .cs-infoTip { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 999px; color: var(--cs-muted); }
       .cs-shell .cs-infoTip:hover { color: var(--cs-brand); }
@@ -18296,8 +18304,7 @@
           Switch: Switch3,
           TabPanel,
           Tabs: Tabs3,
-          TextInput,
-          Tooltip: Tooltip2
+          TextInput
         } = core;
         function RemoteConfigInner({ store, active = true, onUseForCreation }) {
           useSyncExternalStore2(store.subscribe, store.version, store.version);
@@ -19042,10 +19049,13 @@
                 phase === "error" && !view.message ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { children: "\u8FDE\u63A5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A SSH \u914D\u7F6E\u4E0E\u8FDC\u7AEF\u670D\u52A1\u540E\u91CD\u8BD5\u3002" }) : null,
                 ready || phase === "needs-update" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "cs-remoteConfigSummary", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Chip, { small: true, icon: ready ? "plugZap" : "circleAlert", tone: ready ? "var(--cs-success)" : "var(--cs-warn)", children: ready ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u8FDE\u63A5" : "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5F85\u66F4\u65B0" }),
-                  view.capabilities ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Tooltip2, { content: "\u5F53\u524D\u8FDC\u7AEF\u662F\u5426\u5B58\u5728\u8FD0\u884C\u4E2D\u7684\u4F1A\u8BDD\u3001\u5F85\u5904\u7406\u961F\u5217\u6216\u5C1A\u672A\u7ED3\u7B97\u7684\u64CD\u4F5C\u3002", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(Chip, { small: true, icon: "activity", tone: activeWorkLabel === "\u65E0" ? "var(--cs-success)" : activeWorkLabel === "\u6709" ? "var(--cs-warn)" : "var(--cs-muted)", children: [
-                    "\u8FD0\u884C\u4E2D\u4EFB\u52A1\uFF1A",
-                    activeWorkLabel
-                  ] }) }) : null
+                  view.capabilities ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("span", { className: "cs-remoteWorkStatus", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(Chip, { small: true, icon: "activity", tone: activeWorkLabel === "\u65E0" ? "var(--cs-success)" : activeWorkLabel === "\u6709" ? "var(--cs-warn)" : "var(--cs-muted)", children: [
+                      "\u8FD0\u884C\u4E2D\u4EFB\u52A1\uFF1A",
+                      activeWorkLabel
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InfoTip, { label: "\u8FD0\u884C\u4E2D\u4EFB\u52A1\u8BF4\u660E", side: "right", align: "start", heading: "\u8FD0\u884C\u4E2D\u4EFB\u52A1", children: "\u5305\u542B\u6B63\u5728\u8FD0\u884C\u7684\u4F1A\u8BDD\u3001\u5F85\u5904\u7406\u961F\u5217\u4E0E\u5C1A\u672A\u7ED3\u7B97\u7684\u64CD\u4F5C\u3002" })
+                  ] }) : null
                 ] }) : null,
                 phase === "connecting" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InlineLoading, { label: "\u6B63\u5728\u8FDE\u63A5\u5E76\u9884\u68C0\u2026" }) : null,
                 /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "cs-remoteConfigActions", children: [
@@ -42289,6 +42299,8 @@
         ".cs-remoteConfigHost{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent)}",
         ".cs-remoteConfigHostMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 220px}",
         ".cs-remoteConfigSummary{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;color:var(--cs-muted);font-size:12.5px;line-height:1.6}",
+        ".cs-remoteWorkStatus{display:inline-flex;align-items:center;gap:2px;min-width:0;max-width:100%}",
+        ".cs-shell .cs-remoteWorkStatus .cs-infoTip{width:20px;height:20px;flex-basis:20px}",
         ".cs-remoteTechInfo{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}",
         ".cs-shell .cs-remoteTechInfoButton{width:24px;height:24px;border-radius:999px;color:var(--cs-muted)}",
         '.cs-shell .cs-remoteTechInfoButton[aria-expanded="true"]{border-color:color-mix(in srgb,var(--cs-brand) 18%,transparent);background:var(--cs-brand-soft);color:var(--cs-brand)}',

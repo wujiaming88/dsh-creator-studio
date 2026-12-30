@@ -405,6 +405,8 @@ export const STUDIO_CSS = `
 
 /* v0.28.7: icon-first info, tooltip and stat primitives. */
 .cs-tooltip { z-index: 120; max-width: min(360px, calc(100vw - 24px)); padding: 8px 10px; border: 1px solid var(--cs-border); border-radius: 9px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: var(--cs-shadow); font-size: 12px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; }
+.cs-tooltipTitle { display: block; margin-bottom: 2px; color: color-mix(in srgb, var(--cs-ink-bone) 66%, transparent); font-size: 11px; font-weight: 650; letter-spacing: .02em; }
+.cs-tooltipText { display: block; }
 .cs-tooltipArrow { fill: var(--cs-ink); }
 .cs-shell .cs-infoTip { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 999px; color: var(--cs-muted); }
 .cs-shell .cs-infoTip:hover { color: var(--cs-brand); }

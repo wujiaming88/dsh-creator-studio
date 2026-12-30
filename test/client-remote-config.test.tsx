@@ -1381,6 +1381,12 @@ describe('remote config page · host configuration', () => {
     expect(within(list).getByText('未配置 SSH 地址')).toBeTruthy();
     expect(within(list).getByText('未填写受信服务地址')).toBeTruthy();
     expect(await screen.findByText('运行中任务：未知')).toBeTruthy();
+    expect(screen.getByText('运行中任务：未知').closest('.cs-tooltipTrigger')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '运行中任务说明' }));
+    const statusTip = await screen.findByText('包含正在运行的会话、待处理队列与尚未结算的操作。');
+    expect(screen.getByText('运行中任务')).toBeTruthy();
+    expect(statusTip.closest('.cs-tooltip')?.getAttribute('data-align')).toBe('start');
+    expect(statusTip.closest('.cs-tooltip')?.getAttribute('data-side')).toBe('right');
     fireEvent.click(screen.getByRole('button', { name: '查看技术信息' }));
     const card = await screen.findByRole('dialog', { name: '技术信息' });
     expect(within(card).getByText('未知')).toBeTruthy();

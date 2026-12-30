@@ -382,16 +382,23 @@ export function createUiKit(React: any) {
   }
 
   /** 页内提示条：warn 用暖褐边与警示图标；action 放一个低优先级按钮。 */
+  function TooltipBody({ heading, children }: any) {
+    return <>
+      {heading ? <span className="cs-tooltipTitle">{heading}</span> : null}
+      <span className="cs-tooltipText">{children}</span>
+    </>;
+  }
+
   /** 悬停 / 聚焦提示；简单说明优先用 InfoTip 图标，不把说明常驻为正文。 */
-  function Tooltip({ content, children, side = 'top' }: any) {
+  function Tooltip({ content, children, side = 'top', align = 'center', heading, delayDuration = 250 }: any) {
     if (!content) return children;
     return (
-      <RadixTooltip.Provider delayDuration={150}>
+      <RadixTooltip.Provider delayDuration={delayDuration}>
         <RadixTooltip.Root>
           <RadixTooltip.Trigger asChild><span className="cs-tooltipTrigger">{children}</span></RadixTooltip.Trigger>
           <RadixTooltip.Portal>
-            <RadixTooltip.Content className="cs-tooltip" side={side} sideOffset={6} collisionPadding={8}>
-              {content}
+            <RadixTooltip.Content className="cs-tooltip" side={side} align={align} sideOffset={6} collisionPadding={8}>
+              <TooltipBody heading={heading}>{content}</TooltipBody>
               <RadixTooltip.Arrow className="cs-tooltipArrow" />
             </RadixTooltip.Content>
           </RadixTooltip.Portal>
@@ -401,10 +408,10 @@ export function createUiKit(React: any) {
   }
 
   /** 图标化的说明入口：label 必填作无障碍名；内容在悬停、聚焦或点击时展示。 */
-  function InfoTip({ label, children, side = 'top', className, iconSize = 13 }: any) {
+  function InfoTip({ label, children, side = 'top', align = 'center', heading, className, iconSize = 13, delayDuration = 250 }: any) {
     const [open, setOpen] = useState(false);
     return (
-      <RadixTooltip.Provider delayDuration={120}>
+      <RadixTooltip.Provider delayDuration={delayDuration}>
         <RadixTooltip.Root open={open} onOpenChange={setOpen}>
           <RadixTooltip.Trigger asChild>
             <button
@@ -418,8 +425,8 @@ export function createUiKit(React: any) {
             </button>
           </RadixTooltip.Trigger>
           <RadixTooltip.Portal>
-            <RadixTooltip.Content className="cs-tooltip" side={side} sideOffset={6} collisionPadding={8}>
-              {children}
+            <RadixTooltip.Content className="cs-tooltip" side={side} align={align} sideOffset={6} collisionPadding={8}>
+              <TooltipBody heading={heading}>{children}</TooltipBody>
               <RadixTooltip.Arrow className="cs-tooltipArrow" />
             </RadixTooltip.Content>
           </RadixTooltip.Portal>

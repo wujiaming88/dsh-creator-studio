@@ -109,7 +109,7 @@ export function createRemoteConfigPage(React: any, core: any) {
   const {
     Badge, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBoundary, Field, FieldGroup,
     FormGrid, Icon, IconButton, InfoTip, InlineError, InlineLoading, Modal, Notice, PageHeading,
-    RoleAvatar, SegmentedControl, Select, Spinner, Stat, Switch, TabPanel, Tabs, TextInput, Tooltip,
+    RoleAvatar, SegmentedControl, Select, Spinner, Stat, Switch, TabPanel, Tabs, TextInput,
   } = core;
 
   function RemoteConfigInner({ store, active = true, onUseForCreation }: any) {
@@ -824,7 +824,12 @@ export function createRemoteConfigPage(React: any, core: any) {
                 {ready || phase === 'needs-update' ? (
                   <div className='cs-remoteConfigSummary'>
                     <Chip small icon={ready ? 'plugZap' : 'circleAlert'} tone={ready ? 'var(--cs-success)' : 'var(--cs-warn)'}>{ready ? '远端运行时已连接' : '远端运行时待更新'}</Chip>
-                    {view.capabilities ? <Tooltip content='当前远端是否存在运行中的会话、待处理队列或尚未结算的操作。'><Chip small icon='activity' tone={activeWorkLabel === '无' ? 'var(--cs-success)' : activeWorkLabel === '有' ? 'var(--cs-warn)' : 'var(--cs-muted)'}>运行中任务：{activeWorkLabel}</Chip></Tooltip> : null}
+                    {view.capabilities ? (
+                      <span className='cs-remoteWorkStatus'>
+                        <Chip small icon='activity' tone={activeWorkLabel === '无' ? 'var(--cs-success)' : activeWorkLabel === '有' ? 'var(--cs-warn)' : 'var(--cs-muted)'}>运行中任务：{activeWorkLabel}</Chip>
+                        <InfoTip label='运行中任务说明' side='right' align='start' heading='运行中任务'>包含正在运行的会话、待处理队列与尚未结算的操作。</InfoTip>
+                      </span>
+                    ) : null}
                   </div>
                 ) : null}
                 {phase === 'connecting' ? <InlineLoading label='正在连接并预检…' /> : null}

@@ -500,7 +500,7 @@ describe('UI kit · icon-first controls and explanation', () => {
         <C.Badge tone="success" icon="circleCheck">可用</C.Badge>
         <C.Chip small icon="cpu">模型</C.Chip>
         <C.Stat icon="cloud" label="模型服务" value="3" />
-        <C.InfoTip label="查看当前离线说明">远端当前离线，本地缓存仍可用。</C.InfoTip>
+        <C.InfoTip label="查看当前离线说明" side="right" align="start" heading="离线说明">远端当前离线，本地缓存仍可用。</C.InfoTip>
       </div>,
     );
     expect(screen.getByText('可用')).toBeTruthy();
@@ -509,6 +509,26 @@ describe('UI kit · icon-first controls and explanation', () => {
     expect(screen.getByLabelText('查看当前离线说明')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('查看当前离线说明'));
     await waitFor(() => expect(screen.getByText('远端当前离线，本地缓存仍可用。')).toBeTruthy());
+    expect(screen.getByText('离线说明')).toBeTruthy();
+    const tip = screen.getByText('远端当前离线，本地缓存仍可用。').closest('.cs-tooltip');
+    expect(tip?.getAttribute('data-align')).toBe('start');
+    expect(tip?.getAttribute('data-side')).toBe('right');
+  });
+
+  it('opens a structured tooltip from its focusable child and honours placement', async () => {
+    render(
+      <div>
+        <C.Tooltip content="包含正在运行的会话、待处理队列与尚未结算的操作。" heading="运行中任务" side="right" align="start" delayDuration={0}>
+          <button type="button">查看状态说明</button>
+        </C.Tooltip>
+      </div>,
+    );
+    fireEvent.focus(screen.getByRole('button', { name: '查看状态说明' }));
+    await waitFor(() => expect(screen.getByText('包含正在运行的会话、待处理队列与尚未结算的操作。')).toBeTruthy());
+    expect(screen.getByText('运行中任务')).toBeTruthy();
+    const tip = screen.getByText('包含正在运行的会话、待处理队列与尚未结算的操作。').closest('.cs-tooltip');
+    expect(tip?.getAttribute('data-align')).toBe('start');
+    expect(tip?.getAttribute('data-side')).toBe('right');
   });
 
   it('switches icon tabs with Radix semantics and mounts only the active panel', () => {

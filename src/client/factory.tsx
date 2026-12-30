@@ -9,7 +9,7 @@ import type { ViewKey } from './types';
 import { createRemoteConfigPage } from './remote/config-page';
 import { RemoteControlStore } from './remote/control-store';
 import { createRemoteCreatePage } from './remote/create-page';
-import { RemoteSessionStore } from './remote/session-store';
+import { RemoteSessionStore, readCachedRemoteSnapshot } from './remote/session-store';
 import { REMOTE_STUDIO_CSS } from './remote/styles';
 import { defaultRemoteApi, type RemoteApi } from './remote/api';
 import { createWorkLocationPicker } from './work-location';
@@ -308,13 +308,16 @@ export function createClientPlugin(React: any) {
       if (!store) {
         store = props.__remoteStore && remoteStoresRef.current.size === 0
           ? props.__remoteStore as RemoteSessionStore
-          : new RemoteSessionStore(remoteApi);
+          : new RemoteSessionStore(remoteApi, hostId);
         // Re-entering the plugin remounts the shell. The Host status already
         // carries the last confirmed runtime snapshot; seed the new store with
         // it so the workspace paints immediately while a fresh snapshot loads
         // in the background.
-        if (!store.snapshot && remoteView.runtime && remoteView.host?.id === hostId) {
-          store.replace(remoteView.runtime);
+        if (!store.snapshot && remoteView.host?.id === hostId) {
+          const expectedDeployment = remoteView.capabilities?.deploymentId ?? remoteView.host?.deploymentId;
+          const cached = readCachedRemoteSnapshot(hostId, expectedDeployment);
+          const seed = remoteView.runtime && (!expectedDeployment || remoteView.runtime.deploymentId === expectedDeployment) ? remoteView.runtime : cached;
+          if (seed) store.replace(seed);
         }
         remoteStoresRef.current.set(hostId, store);
       }
@@ -322,7 +325,7 @@ export function createClientPlugin(React: any) {
     }
 
     function resetRemoteSessionStore(hostId: string): RemoteSessionStore {
-      const store = new RemoteSessionStore(remoteApi);
+      const store = new RemoteSessionStore(remoteApi, hostId);
       remoteStoresRef.current.set(hostId, store);
       return store;
     }

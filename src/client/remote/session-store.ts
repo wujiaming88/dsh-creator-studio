@@ -1,6 +1,37 @@
 import { chatMessages } from '../chat-messages';
 import type { RemoteApi } from './api';
 import type { RemoteCommand, RemoteReceipt, RemoteRuntimeSnapshot } from '../../shared/remote';
+const SNAPSHOT_CACHE_PREFIX = 'creator-studio.remote.snapshot.v1.';
+const MAX_CACHED_SNAPSHOT_CHARS = 1_500_000;
+function cacheStorage(): Storage | null {
+  try { return typeof window !== 'undefined' ? window.localStorage : null; } catch { return null; }
+}
+function cacheKey(hostId: string): string { return SNAPSHOT_CACHE_PREFIX + hostId; }
+function validCachedSnapshot(value: any): value is RemoteRuntimeSnapshot {
+  return Boolean(value && typeof value === 'object' && typeof value.deploymentId === 'string' && value.data && typeof value.data === 'object'
+    && Array.isArray(value.data.roles) && Array.isArray(value.data.skills) && Array.isArray(value.data.creations)
+    && Array.isArray(value.data.conversations) && Array.isArray(value.data.pendingAttachments)
+    && value.revisions && typeof value.revisions === 'object' && value.terminations && typeof value.terminations === 'object');
+}
+
+/** 读取浏览器保存的上次确认快照；只接受与当前部署身份一致的数据。 */
+export function readCachedRemoteSnapshot(hostId: string, expectedDeploymentId?: string): RemoteRuntimeSnapshot | null {
+  if (!hostId || !expectedDeploymentId) return null;
+  const storage = cacheStorage(); if (!storage) return null;
+  const key = cacheKey(hostId);
+  try {
+    const raw = storage.getItem(key); if (!raw) return null;
+    const value = JSON.parse(raw);
+    if (!validCachedSnapshot(value) || value.deploymentId !== expectedDeploymentId) { storage.removeItem(key); return null; }
+    return structuredClone(value);
+  } catch { try { storage.removeItem(key); } catch { /* best effort */ } return null; }
+}
+
+/** 清空所有远端快照缓存（测试隔离用）。 */
+export function clearCachedRemoteSnapshots(): void {
+  const storage = cacheStorage(); if (!storage) return;
+  try { for (const key of Object.keys(storage)) if (key.startsWith(SNAPSHOT_CACHE_PREFIX)) storage.removeItem(key); } catch { /* best effort */ }
+}
 function sessionErrorText(failure: any): string {
   const code = typeof failure?.code === 'string' ? failure.code : '';
   const message = typeof failure?.message === 'string' ? failure.message : '';
@@ -23,8 +54,9 @@ export class RemoteSessionStore {
   private windows = new Map<string, RemoteChatWindow>();
   private listeners = new Set<() => void>();
   private revision = 0;
+  private readonly cacheKey?: string;
   snapshot: RemoteRuntimeSnapshot | null = null;
-  constructor(readonly api: RemoteApi) {}
+  constructor(readonly api: RemoteApi, hostId?: string) { this.cacheKey = hostId ? cacheKey(hostId) : undefined; }
   /** Reuse the projected chat window across page switches for the same conversation/session. */
   chatWindow(key: string) {
     let value = this.windows.get(key);
@@ -54,7 +86,16 @@ export class RemoteSessionStore {
       const draft = this.draft(attachment.conversationId);
       if (!draft.attachments.includes(attachment.id)) draft.attachments.push(attachment.id);
     }
-    this.snapshot = structuredClone(snapshot); this.emit();
+    this.snapshot = structuredClone(snapshot); this.persistSnapshot(); this.emit();
+  }
+  private persistSnapshot(): void {
+    if (!this.cacheKey || !this.snapshot) return;
+    const storage = cacheStorage(); if (!storage) return;
+    try {
+      const text = JSON.stringify(this.snapshot);
+      if (text.length > MAX_CACHED_SNAPSHOT_CHARS) { storage.removeItem(this.cacheKey); return; }
+      storage.setItem(this.cacheKey, text);
+    } catch { /* quota / privacy mode: cache is an enhancement only */ }
   }
   async submit(command: RemoteCommand) {
     const target = command.conversationId || command.creationId || command.operationId;

@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createCore } from '../src/client/core';
 import { createCreatePages } from '../src/client/pages-create';
 import { createRemoteCreatePage } from '../src/client/remote/create-page';
-import { RemoteSessionStore } from '../src/client/remote/session-store';
+import { RemoteSessionStore, clearCachedRemoteSnapshots, readCachedRemoteSnapshot } from '../src/client/remote/session-store';
 import type { RemoteApi } from '../src/client/remote/api';
 import type { RemoteRuntimeSnapshot } from '../src/shared/remote';
 import { addCreation, setUiConversation, uiBrief, uiConversation, uiSnapshot } from './client-support';
@@ -254,17 +254,19 @@ describe('remote creation adapter edge coverage', () => {
     expect(f.onConnect).toHaveBeenCalledTimes(1);
   });
 
-  it('shows loading, retries after initial read failure and reports non-Error failures', async () => {
-    const f = fixture();
+  it('shows loading skeleton, retries after initial read failure and reports non-Error failures', async () => {
+    const f = fixture({ view: { host, phase: 'ready' } });
     let resolveSnapshot: any;
     (f.api.snapshot as any).mockImplementationOnce(() => new Promise(r => { resolveSnapshot = r; }));
     renderPage(f);
     expect(screen.getByText('正在读取远端工作区')).toBeTruthy();
+    expect(screen.getByText('合成远端 · 正在同步任务与对话')).toBeTruthy();
+    expect(document.querySelector('.cs-remoteSkeleton')).toBeTruthy();
     await act(async () => resolveSnapshot(structuredClone(f.snapshot)));
     expect(await screen.findByLabelText('给 Bot 发消息')).toBeTruthy();
 
     cleanup();
-    const f2 = fixture();
+    const f2 = fixture({ view: { host, phase: 'ready' } });
     (f2.api.snapshot as any).mockRejectedValueOnce(new Error('远端读取失败')).mockResolvedValue(structuredClone(f2.snapshot));
     renderPage(f2);
     expect(await screen.findByText('没能读取远端工作区')).toBeTruthy();
@@ -275,13 +277,89 @@ describe('remote creation adapter edge coverage', () => {
     expect(await screen.findByLabelText('给 Bot 发消息')).toBeTruthy();
 
     cleanup();
-    const f3 = fixture();
+    const f3 = fixture({ view: { host, phase: 'ready' } });
     (f3.api.snapshot as any).mockRejectedValueOnce('字符串失败');
     renderPage(f3);
     expect(await screen.findByText('没能读取远端工作区')).toBeTruthy();
     expect(screen.getByText('读取远端工作区失败。')).toBeTruthy();
   });
 
+
+
+  it('validates cached snapshots by deployment identity and drops corrupt storage', () => {
+    expect(readCachedRemoteSnapshot('h', undefined)).toBeNull();
+    const f = fixture();
+    const first = new RemoteSessionStore(f.api, 'h');
+    first.replace(f.snapshot);
+    expect(readCachedRemoteSnapshot('h', 'remote-deployment')?.deploymentId).toBe('remote-deployment');
+    expect(readCachedRemoteSnapshot('h', 'other-deployment')).toBeNull();
+    window.localStorage.setItem('creator-studio.remote.snapshot.v1.h', '{broken');
+    expect(readCachedRemoteSnapshot('h', 'remote-deployment')).toBeNull();
+  });
+
+  it('treats unavailable browser storage as an enhancement and never blocks snapshot rendering', () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api, 'h');
+    const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('storage blocked'); });
+    expect(() => store.replace(structuredClone(f.snapshot))).not.toThrow();
+    expect(store.snapshot?.deploymentId).toBe('remote-deployment');
+    expect(readCachedRemoteSnapshot('h', 'remote-deployment')).toBeNull();
+    clearCachedRemoteSnapshots();
+    blocked.mockRestore();
+    const missing = vi.spyOn(window, 'localStorage', 'get').mockReturnValue(null as any);
+    expect(readCachedRemoteSnapshot('h', 'remote-deployment')).toBeNull();
+    clearCachedRemoteSnapshots();
+    const next = structuredClone(f.snapshot);
+    next.revisions['conversation:same-id'] = 2;
+    expect(() => store.replace(next)).not.toThrow();
+    expect(store.snapshot?.revisions['conversation:same-id']).toBe(2);
+    missing.mockRestore();
+  });
+
+  it('drops an oversized snapshot cache and ignores quota failures', () => {
+    const f = fixture();
+    const store = new RemoteSessionStore(f.api, 'h');
+    store.replace(structuredClone(f.snapshot));
+    expect(window.localStorage.getItem('creator-studio.remote.snapshot.v1.h')).toBeTruthy();
+    const huge = structuredClone(f.snapshot);
+    huge.revisions['conversation:same-id'] = 2;
+    huge.data.conversations[0].title = 'x'.repeat(1_500_000);
+    expect(() => store.replace(huge)).not.toThrow();
+    expect(store.snapshot?.data.conversations[0].title.length).toBe(1_500_000);
+    expect(window.localStorage.getItem('creator-studio.remote.snapshot.v1.h')).toBeNull();
+    expect(readCachedRemoteSnapshot('h', 'remote-deployment')).toBeNull();
+    const quotaStore = new RemoteSessionStore(f.api, 'h2');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('QuotaExceededError'); });
+    expect(() => quotaStore.replace(structuredClone(f.snapshot))).not.toThrow();
+    expect(quotaStore.snapshot?.deploymentId).toBe('remote-deployment');
+    setItem.mockRestore();
+  });
+  it('renders the Host-confirmed runtime snapshot immediately while refreshing in the background', async () => {
+    const f = fixture();
+    let resolveSnapshot: any;
+    (f.api.snapshot as any).mockImplementationOnce(() => new Promise(r => { resolveSnapshot = r; }));
+    renderPage(f);
+    expect(await screen.findByLabelText('给 Bot 发消息')).toBeTruthy();
+    expect(screen.queryByText('正在读取远端工作区')).toBeNull();
+    expect(screen.getByText('正在后台刷新远端工作区… 当前显示上次确认的内容。')).toBeTruthy();
+    await act(async () => resolveSnapshot(structuredClone(f.snapshot)));
+    await waitFor(() => expect(screen.queryByText('正在后台刷新远端工作区… 当前显示上次确认的内容。')).toBeNull());
+  });
+
+  it('restores the last confirmed snapshot from the browser cache after the Host loses its runtime', () => {
+    const f = fixture();
+    const first = new RemoteSessionStore(f.api, 'h');
+    first.replace(f.snapshot);
+    const cached = readCachedRemoteSnapshot('h', 'remote-deployment');
+    expect(cached).toMatchObject({ deploymentId: 'remote-deployment' });
+    const store = new RemoteSessionStore(f.api, 'h');
+    store.replace(cached!);
+    (f.api.snapshot as any).mockImplementationOnce(() => new Promise(() => {}));
+    renderPage(f, { store, view: { host, phase: 'connecting', message: '正在自动重新连接…' } });
+    expect(screen.getByLabelText('给 Bot 发消息')).toBeTruthy();
+    expect(screen.getByText('正在自动重新连接… 已显示上次确认的内容。')).toBeTruthy();
+    expect(screen.queryByText('合成远端 · 连接中')).toBeNull();
+  });
   it('falls back from a missing initial conversation and refetches the latest target', async () => {
     const f = fixture();
     (f.api.snapshot as any).mockImplementation(async (id?: string) => {

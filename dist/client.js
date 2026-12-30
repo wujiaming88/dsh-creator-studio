@@ -40294,6 +40294,43 @@
       };
 
       // src/client/remote/session-store.ts
+      var SNAPSHOT_CACHE_PREFIX = "creator-studio.remote.snapshot.v1.";
+      var MAX_CACHED_SNAPSHOT_CHARS = 15e5;
+      function cacheStorage() {
+        try {
+          return typeof window !== "undefined" ? window.localStorage : null;
+        } catch {
+          return null;
+        }
+      }
+      function cacheKey(hostId) {
+        return SNAPSHOT_CACHE_PREFIX + hostId;
+      }
+      function validCachedSnapshot(value) {
+        return Boolean(value && typeof value === "object" && typeof value.deploymentId === "string" && value.data && typeof value.data === "object" && Array.isArray(value.data.roles) && Array.isArray(value.data.skills) && Array.isArray(value.data.creations) && Array.isArray(value.data.conversations) && Array.isArray(value.data.pendingAttachments) && value.revisions && typeof value.revisions === "object" && value.terminations && typeof value.terminations === "object");
+      }
+      function readCachedRemoteSnapshot(hostId, expectedDeploymentId) {
+        if (!hostId || !expectedDeploymentId) return null;
+        const storage = cacheStorage();
+        if (!storage) return null;
+        const key = cacheKey(hostId);
+        try {
+          const raw = storage.getItem(key);
+          if (!raw) return null;
+          const value = JSON.parse(raw);
+          if (!validCachedSnapshot(value) || value.deploymentId !== expectedDeploymentId) {
+            storage.removeItem(key);
+            return null;
+          }
+          return structuredClone(value);
+        } catch {
+          try {
+            storage.removeItem(key);
+          } catch {
+          }
+          return null;
+        }
+      }
       function sessionErrorText(failure2) {
         const code = typeof failure2?.code === "string" ? failure2.code : "";
         const message = typeof failure2?.message === "string" ? failure2.message : "";
@@ -40316,14 +40353,16 @@
         return ["conversation.archive", "conversation.delete", "conversation.restore", "conversation.rename"].includes(action);
       }
       var RemoteSessionStore = class {
-        constructor(api) {
+        constructor(api, hostId) {
           this.api = api;
+          this.cacheKey = hostId ? cacheKey(hostId) : void 0;
         }
         api;
         drafts = /* @__PURE__ */ new Map();
         windows = /* @__PURE__ */ new Map();
         listeners = /* @__PURE__ */ new Set();
         revision = 0;
+        cacheKey;
         snapshot = null;
         /** Reuse the projected chat window across page switches for the same conversation/session. */
         chatWindow(key) {
@@ -40386,7 +40425,22 @@
             if (!draft.attachments.includes(attachment.id)) draft.attachments.push(attachment.id);
           }
           this.snapshot = structuredClone(snapshot);
+          this.persistSnapshot();
           this.emit();
+        }
+        persistSnapshot() {
+          if (!this.cacheKey || !this.snapshot) return;
+          const storage = cacheStorage();
+          if (!storage) return;
+          try {
+            const text = JSON.stringify(this.snapshot);
+            if (text.length > MAX_CACHED_SNAPSHOT_CHARS) {
+              storage.removeItem(this.cacheKey);
+              return;
+            }
+            storage.setItem(this.cacheKey, text);
+          } catch {
+          }
         }
         async submit(command) {
           const target = command.conversationId || command.creationId || command.operationId;
@@ -40953,6 +41007,59 @@
             /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "cs-createStage", children })
           ] });
         }
+        function RemoteWorkspaceSkeleton({ hostName }) {
+          return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeleton", role: "status", "aria-label": "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A", "aria-live": "polite", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonStatus", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Spinner, { size: 16 }),
+              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonStatusCopy", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonTitle", children: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A" }),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonSub", children: hostName ? `${hostName} \xB7 \u6B63\u5728\u540C\u6B65\u4EFB\u52A1\u4E0E\u5BF9\u8BDD` : "\u6B63\u5728\u540C\u6B65\u4EFB\u52A1\u4E0E\u5BF9\u8BDD" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "cs-remoteSkeletonTag", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Icon2, { name: "refresh", size: 12 }),
+                "\u540E\u53F0\u52A0\u8F7D"
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonStage", "aria-hidden": "true", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonContext", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", {}),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", {}),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", {}),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", {})
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonChat", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonMessage", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonAvatar" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonMessageCopy", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonLine cs-remoteSkeletonLine--short" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonLine" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonLine cs-remoteSkeletonLine--medium" })
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "cs-remoteSkeletonMessage cs-remoteSkeletonMessage--user", children: /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonMessageCopy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonLine cs-remoteSkeletonLine--medium" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonLine cs-remoteSkeletonLine--short" })
+                ] }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonMessage", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonAvatar" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonMessageCopy", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonLine cs-remoteSkeletonLine--short" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonLine" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonLine cs-remoteSkeletonLine--medium" })
+                  ] })
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-remoteSkeletonComposer", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonAttach" }),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "cs-remoteSkeletonInput", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", {}),
+                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", {})
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "cs-remoteSkeletonSend" })
+              ] })
+            ] })
+          ] });
+        }
         function RemoteCreateInner(props) {
           const api = props.api;
           const view = props.view;
@@ -40961,15 +41068,18 @@
           };
           const locationPicker = props.locationPicker;
           const onManage = props.onManage;
+          const expectedDeployment = view.capabilities?.deploymentId ?? view.host?.deploymentId;
+          const runtimeFallback = view.phase === "ready" && view.host?.id && view.runtime && (!expectedDeployment || view.runtime.deploymentId === expectedDeployment) ? view.runtime : null;
           const [sessionStore, setSessionStore] = useState20(props.store || null);
-          const [current, setCurrent] = useState20(() => initialConversationId(sessionStore, props.__initialCurrent));
+          const [current, setCurrent] = useState20(() => initialConversationId({ snapshot: sessionStore?.snapshot || runtimeFallback }, props.__initialCurrent));
           const [loading, setLoading] = useState20(() => !sessionStore?.snapshot);
+          const [refreshing, setRefreshing] = useState20(false);
           const [error62, setError] = useState20("");
           const [connection, setConnection] = useState20("connected");
           const [connectionError, setConnectionError] = useState20("");
           const [busy, setBusy] = useState20(false);
           const [confirm, setConfirm] = useState20(null);
-          const initialConversation = sessionStore?.snapshot?.data?.conversations?.find((item) => item.id === current && !item.archivedAt) || null;
+          const initialConversation = (sessionStore?.snapshot?.data?.conversations || runtimeFallback?.data?.conversations || []).find((item) => item.id === current && !item.archivedAt) || null;
           const initialChatKey = `${current || "new"}:${initialConversation?.sessionId || ""}`;
           const [chatWindow, setChatWindow] = useState20(() => sessionStore ? sessionStore.chatWindow(initialChatKey) : new RemoteChatWindow());
           const [chatRevision, setChatRevision] = useState20(0);
@@ -40994,7 +41104,7 @@
           chatWindowRef.current = chatWindow;
           activeRef.current = active;
           const ready = view.phase === "ready" && Boolean(view.host) && Boolean(sessionStore);
-          const snapshot = sessionStore?.snapshot || null;
+          const snapshot = sessionStore?.snapshot || runtimeFallback;
           const data = snapshot?.data;
           const runtimeCatalog = data?.runtimeCatalog;
           const conversations = data?.conversations || [];
@@ -41057,7 +41167,8 @@
               setLoading(false);
               return;
             }
-            setLoading(!store.snapshot);
+            setLoading(!store.snapshot && !runtimeFallback);
+            setRefreshing(true);
             setError("");
             try {
               let target = currentRef.current;
@@ -41087,8 +41198,14 @@
               if (isTransportError(failure2)) return;
               setError(messageOf2(failure2, "\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u5931\u8D25\u3002"));
               setLoading(false);
+            } finally {
+              if (generation === loadGeneration.current) setRefreshing(false);
             }
           }
+          useEffect20(() => {
+            const store = sessionStoreRef.current;
+            if (store && !store.snapshot && runtimeFallback) store.replace(runtimeFallback);
+          }, [sessionStore, runtimeFallback]);
           useEffect20(() => {
             void loadInitial();
             return () => {
@@ -41115,7 +41232,7 @@
               if (next !== current) {
                 currentRef.current = next;
                 setCurrent(next);
-                if (next) void refreshFor(next);
+                if (next && !loading && !refreshing) void refreshFor(next);
               }
             }
           }, [data, current]);
@@ -41781,6 +41898,9 @@
           } else if (view.message) {
             composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "info", icon: "info", children: view.message }, "view-message"));
           }
+          if (refreshing && normalized && !cachedReconnect) {
+            composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "info", icon: "refresh", children: "\u6B63\u5728\u540E\u53F0\u5237\u65B0\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u2026 \u5F53\u524D\u663E\u793A\u4E0A\u6B21\u786E\u8BA4\u7684\u5185\u5BB9\u3002" }, "background-refresh"));
+          }
           if (connection === "reconnecting") composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "info", icon: "refresh", children: "\u8FDC\u7AEF\u89C2\u5BDF\u6682\u65F6\u4E2D\u65AD\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u2026" }, "connection"));
           else if (connection === "disconnected") composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "warning", icon: "alert", action: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Button, { size: "sm", icon: "refresh", onClick: () => {
             void retryChat();
@@ -42008,10 +42128,7 @@
           }
           if (!normalized) {
             if (loading) {
-              return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-loadingScreen", role: "status", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Spinner, { size: 22 }),
-                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "cs-loadingTitle", children: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF\u5DE5\u4F5C\u533A" })
-              ] }) });
+              return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(RemoteWorkspaceSkeleton, { hostName: view.host?.name || "" }) });
             }
             return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(RemotePageFrame, { locationPicker, title: "\u521B\u4F5C", eyebrow: "\u8FDC\u7AEF", onManage, children: /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "cs-loadingScreen", role: "alert", children: [
               /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "cs-emptyIcon", children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Icon2, { name: "alert", size: 21 }) }),
@@ -42268,6 +42385,37 @@
         ".cs-remotePrepareStep--done .cs-remotePrepareStepState{color:var(--cs-success)}",
         ".cs-remotePrepareStep--error .cs-remotePrepareStepState{color:var(--cs-error)}",
         ".cs-remotePrepareStepDetail{color:var(--cs-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}",
+        ".cs-remoteSkeleton{display:flex;flex-direction:column;gap:16px;flex:1 1 auto;min-height:0;width:100%;max-width:1000px;margin:0 auto;padding:4px 0 20px}",
+        ".cs-remoteSkeletonStatus{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:12px;background:color-mix(in srgb,var(--cs-surface) 88%,var(--cs-surface2))}",
+        ".cs-remoteSkeletonStatusCopy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}",
+        ".cs-remoteSkeletonTitle{color:var(--cs-text);font-size:13px;font-weight:650;line-height:1.4}",
+        ".cs-remoteSkeletonSub{color:var(--cs-muted);font-size:11.5px;line-height:1.45;overflow-wrap:anywhere}",
+        ".cs-remoteSkeletonTag{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;color:var(--cs-muted);font-size:11px;white-space:nowrap}",
+        ".cs-remoteSkeletonStage{display:flex;flex-direction:column;gap:16px;width:100%;max-width:820px;min-width:0;margin:0 auto}",
+        ".cs-remoteSkeletonContext{display:flex;gap:8px;flex-wrap:wrap;min-width:0}",
+        ".cs-remoteSkeletonContext span{display:block;height:32px;border-radius:999px;background:color-mix(in srgb,var(--cs-surface2) 84%,var(--cs-surface));animation:cs-skeletonPulse 1.6s ease-in-out infinite}",
+        ".cs-remoteSkeletonContext span:nth-child(1){width:170px}",
+        ".cs-remoteSkeletonContext span:nth-child(2){width:150px}",
+        ".cs-remoteSkeletonContext span:nth-child(3){width:132px}",
+        ".cs-remoteSkeletonContext span:nth-child(4){width:112px}",
+        ".cs-remoteSkeletonChat{display:flex;flex-direction:column;gap:20px;min-width:0;padding:10px 2px 4px}",
+        ".cs-remoteSkeletonMessage{display:flex;align-items:flex-start;gap:10px;min-width:0}",
+        ".cs-remoteSkeletonMessage--user{justify-content:flex-end}",
+        ".cs-remoteSkeletonAvatar{display:block;width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:color-mix(in srgb,var(--cs-brand) 14%,var(--cs-surface2));animation:cs-skeletonPulse 1.6s ease-in-out infinite}",
+        ".cs-remoteSkeletonMessageCopy{display:flex;flex-direction:column;gap:7px;flex:1 1 auto;min-width:0;max-width:78%}",
+        ".cs-remoteSkeletonMessage--user .cs-remoteSkeletonMessageCopy{max-width:58%;align-items:flex-end}",
+        ".cs-remoteSkeletonLine{display:block;width:100%;height:12px;border-radius:999px;background:color-mix(in srgb,var(--cs-surface2) 86%,var(--cs-surface));animation:cs-skeletonPulse 1.6s ease-in-out infinite}",
+        ".cs-remoteSkeletonLine--short{width:34%}",
+        ".cs-remoteSkeletonLine--medium{width:62%}",
+        ".cs-remoteSkeletonComposer{display:flex;align-items:center;gap:10px;min-width:0;margin-top:4px;padding:10px 12px;border:1px solid var(--cs-border);border-radius:16px;background:color-mix(in srgb,var(--cs-surface) 88%,transparent)}",
+        ".cs-remoteSkeletonAttach{display:block;width:16px;height:16px;flex:0 0 16px;border-radius:50%;background:color-mix(in srgb,var(--cs-muted) 22%,transparent);animation:cs-skeletonPulse 1.6s ease-in-out infinite}",
+        ".cs-remoteSkeletonInput{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-width:0}",
+        ".cs-remoteSkeletonInput span{display:block;height:10px;border-radius:999px;background:color-mix(in srgb,var(--cs-surface2) 86%,var(--cs-surface));animation:cs-skeletonPulse 1.6s ease-in-out infinite}",
+        ".cs-remoteSkeletonInput span:first-child{width:46%}",
+        ".cs-remoteSkeletonInput span:last-child{width:28%}",
+        ".cs-remoteSkeletonSend{display:block;width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:color-mix(in srgb,var(--cs-brand) 18%,var(--cs-surface2));animation:cs-skeletonPulse 1.6s ease-in-out infinite}",
+        "@keyframes cs-skeletonPulse{0%,100%{opacity:.58}50%{opacity:1}}",
+        "@media(prefers-reduced-motion:reduce){.cs-remoteSkeletonContext span,.cs-remoteSkeletonAvatar,.cs-remoteSkeletonLine,.cs-remoteSkeletonAttach,.cs-remoteSkeletonInput span,.cs-remoteSkeletonSend{animation:none}}",
         "@media(max-width:900px){.cs-remoteWorkspace{grid-template-columns:minmax(0,1fr)}.cs-remoteHostsPane{position:static}}",
         "@media(max-width:760px){.cs-remoteConfigCard{padding:16px}.cs-remoteMainCard{padding:16px}.cs-remoteHostsPane{padding:12px}.cs-remotePreparePanel{padding:12px}.cs-remoteTechInfoCard{width:min(360px,calc(100vw - 32px))}.cs-remoteTechInfoList{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteTechInfoList dd{margin-bottom:6px}.cs-remoteModelSyncRow{align-items:stretch}.cs-remoteModelPreviewMeta{grid-template-columns:minmax(0,1fr);gap:2px}.cs-remoteModelPreviewMeta dd{margin-bottom:6px}}"
       ].join("\n");
@@ -42548,16 +42696,19 @@
           function getRemoteSessionStore(hostId) {
             let store = remoteStoresRef.current.get(hostId);
             if (!store) {
-              store = props.__remoteStore && remoteStoresRef.current.size === 0 ? props.__remoteStore : new RemoteSessionStore(remoteApi);
-              if (!store.snapshot && remoteView.runtime && remoteView.host?.id === hostId) {
-                store.replace(remoteView.runtime);
+              store = props.__remoteStore && remoteStoresRef.current.size === 0 ? props.__remoteStore : new RemoteSessionStore(remoteApi, hostId);
+              if (!store.snapshot && remoteView.host?.id === hostId) {
+                const expectedDeployment = remoteView.capabilities?.deploymentId ?? remoteView.host?.deploymentId;
+                const cached2 = readCachedRemoteSnapshot(hostId, expectedDeployment);
+                const seed = remoteView.runtime && (!expectedDeployment || remoteView.runtime.deploymentId === expectedDeployment) ? remoteView.runtime : cached2;
+                if (seed) store.replace(seed);
               }
               remoteStoresRef.current.set(hostId, store);
             }
             return store;
           }
           function resetRemoteSessionStore(hostId) {
-            const store = new RemoteSessionStore(remoteApi);
+            const store = new RemoteSessionStore(remoteApi, hostId);
             remoteStoresRef.current.set(hostId, store);
             return store;
           }

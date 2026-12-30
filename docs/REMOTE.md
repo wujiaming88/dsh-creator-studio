@@ -1,5 +1,6 @@
-# 远端工作位置与配置（v0.29.3）
+# 远端工作位置与配置（v0.29.4）
 
+> **提示体系与后台刷新降噪（v0.29.4）**：远端创作页的后台刷新状态从 composer 上方横幅改为页头标题旁的 quiet 状态「正在后台刷新…」（`title` 保留完整说明），不自动朗读、不占输入区；连接与需行动的状态仍按上下文使用 inline / strong 提示。提示的类型、等级、载体与选型规则见 [DESIGN.md](../DESIGN.md)「提示与反馈体系」。
 > **主导航可收起（v0.29.3）**：全局外壳主导航可在展开态与 68px 图标轨道之间切换，远端配置页随之获得更多横向空间；偏好保存于浏览器，窄屏保持顶部横向导航。远端运行时与协议不变。
 > **提示不遮挡主机信息（v0.29.2）**：配置页「运行中任务」胶囊旁使用独立 `InfoTip` 按钮，悬停 / 聚焦 / 点击后在右侧（`side='right'`、`align='start'`）展开带标题的说明，不再把整个状态胶囊包成悬浮触发器；`Tooltip` / `InfoTip` 默认延迟 250ms，避免鼠标扫过时闪现。
 
@@ -61,7 +62,7 @@
 
 - **问题与修复**：Host status 的 `runtime` 只保存在 Host 进程内存，Host 重启后会丢失；store 又只在首次创建时预填，因此打开创作页可能 store 为空而整屏显示加载。v0.29.1 起，`RemoteSessionStore` 在 `replace()` 成功后把最后一次确认快照写入 `localStorage`（key `creator-studio.remote.snapshot.v1.<hostId>`），读取时校验 deploymentId 与基本结构，不匹配 / 损坏则移除；超 1.5M 字符或 quota 错误直接放弃缓存，不保存草稿或密钥。
 - **首帧**：factory 新建 / 部署身份重置后的 store 时，优先用属于当前主机且部署身份一致的 `RemoteView.runtime`，否则读取匹配当前 deploymentId 的浏览器缓存。`RemoteCreatePage` 同时在 `view.phase === 'ready'` 时把 `RemoteView.runtime` 作为只读 fallback 立即渲染（不等待 store / API），把 fallback 同步进 store，并用它初始化当前会话；后台仍请求最新 `api.snapshot()`。
-- **后台刷新提示**：已有快照且后台刷新进行中时，composer 上方显示「正在后台刷新远端工作区… 当前显示上次确认的内容。」；刷新完成或失败后清除刷新状态，保留已确认内容并按既有规则显示错误。
+- **后台刷新提示**：已有快照且后台刷新进行中时，在页头标题旁显示 quiet 状态「正在后台刷新…」（`title` 保留完整说明「正在后台刷新远端工作区… 当前显示上次确认的内容。」），不占 composer 上方、不自动朗读；刷新完成或失败后清除刷新状态，保留已确认内容并按既有规则显示错误。
 - **冷启动骨架**：store / runtime 都没有时渲染 `.cs-remoteSkeleton`：保留主机名、「正在读取远端工作区」与后台加载标签，呈上下文胶囊、消息与 composer 占位；`prefers-reduced-motion` 时关闭脉冲动画。它不是整屏加载门禁，真实内容返回后直接替换。
 - **并发去重**：fallback 数据触发当前会话回退时不额外调用 `refreshFor`，避免同一目标重复请求；`auth-required` / `incompatible` / `needs-update` / `error` 仍走全屏门禁。
 - **边界**：浏览器快照只用于首次展示，后台仍以 Host 最新快照为准；缓存随部署身份变化而失效，不跨主机复用。

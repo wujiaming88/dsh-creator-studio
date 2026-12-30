@@ -10894,12 +10894,43 @@
         function TabPanel({ value, children, className, ...rest }) {
           return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TabsContent, { value, className: cx("cs-tabPanel", className), ...rest, children });
         }
-        function Notice({ tone = "warn", icon, action, children, className }) {
-          const warn = tone === "warn";
-          return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: cx("cs-inlineNotice", warn && "cs-inlineNotice--warn", className), role: "status", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Icon2, { name: icon ?? (warn ? "alert" : "info"), size: 15 }),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children }),
-            action ?? null
+        function normalizeHintTone(tone) {
+          if (tone === "warn" || tone === "warning") return "warning";
+          if (tone === "danger" || tone === "error") return "error";
+          if (tone === "ok" || tone === "success") return "success";
+          if (tone === "neutral") return "neutral";
+          return "info";
+        }
+        function defaultHintIcon(tone) {
+          if (tone === "warning" || tone === "error") return "alert";
+          if (tone === "success") return "check";
+          return "info";
+        }
+        function Notice({ tone = "warning", prominence = "inline", icon, action, children, className, live }) {
+          const normalized = normalizeHintTone(tone);
+          const quiet = prominence === "quiet";
+          const strong = prominence === "strong";
+          const assertive = normalized === "error" || normalized === "warning" && strong;
+          return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+            "div",
+            {
+              className: cx("cs-inlineNotice", `cs-inlineNotice--${normalized}`, quiet && "cs-inlineNotice--quiet", strong && "cs-inlineNotice--strong", className),
+              role: assertive ? "alert" : "status",
+              "aria-live": live ?? (quiet ? "off" : assertive ? "assertive" : "polite"),
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Icon2, { name: icon ?? defaultHintIcon(normalized), size: 15 }),
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children }),
+                action ?? null
+              ]
+            }
+          );
+        }
+        function Toast({ tone = "info", icon, children, className }) {
+          const normalized = normalizeHintTone(tone);
+          const assertive = normalized === "error";
+          return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: cx("cs-toast", `cs-toast--${normalized}`, className), role: assertive ? "alert" : "status", "aria-live": assertive ? "assertive" : "polite", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "cs-toastIcon", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Icon2, { name: icon ?? defaultHintIcon(normalized), size: 12 }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "cs-toastBody", children })
           ] });
         }
         function InlineError({ children, className }) {
@@ -11207,6 +11238,7 @@
           Tabs: Tabs3,
           TabPanel,
           Notice,
+          Toast,
           InlineError,
           InlineLoading,
           ErrorBoundary,
@@ -12650,7 +12682,7 @@
             creation.id
           )) }) });
         }
-        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, runtimeContext = null, modelPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }) {
+        function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, runtimeContext = null, modelPicker = null, extraContext = null, titleStatus = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }) {
           const roles = snapshot.roles;
           const skills = snapshot.skills ?? [];
           const creations = snapshot.creations;
@@ -12941,7 +12973,8 @@
               /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "cs-createHeading", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "cs-createTitleRow", children: [
                   activeConversation ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "cs-createEyebrow", children: "\u521B\u4F5C" }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h1", { className: "cs-createTitle", title: activeConversation ? `\u5F53\u524D\u5BF9\u8BDD\uFF1A${pageTitle}` : void 0, children: pageTitle })
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h1", { className: "cs-createTitle", title: activeConversation ? `\u5F53\u524D\u5BF9\u8BDD\uFF1A${pageTitle}` : void 0, children: pageTitle }),
+                  titleStatus ?? null
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "cs-createContext", "aria-label": "\u5F53\u524D Bot \u4E0A\u4E0B\u6587", children: [
                   locationPicker ?? null,
@@ -16973,7 +17006,7 @@
       /* v0.3 \u2014 brief \u2192 confirm \u2192 execution, Agent-authored Skill */
       .cs-inlineNotice { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--cs-border); border-left: 2px solid var(--cs-muted); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 64%, transparent); color: var(--cs-text); font-size: 12.5px; line-height: 1.55; }
       .cs-inlineNotice > span { flex: 1; min-width: 0; }
-      .cs-inlineNotice--warn { border-left-color: var(--cs-warn); color: var(--cs-warn); }
+      .cs-inlineNotice--warning { border-left-color: var(--cs-warn); color: var(--cs-warn); }
       .cs-inlineNotice--info { border-left-color: var(--cs-blue); }
       .cs-confirmText { color: var(--cs-ink-bone); font-size: 13px; line-height: 1.7; }
       .cs-skillSummary { margin-top: 5px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
@@ -17407,8 +17440,24 @@
       .cs-shell .cs-draftSave { min-height: 40px; border-color: transparent; background: transparent; color: var(--cs-muted); box-shadow: none; font-weight: 500; }
       .cs-shell .cs-draftSave:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 58%, transparent); color: var(--cs-text); }
       .cs-shell .cs-composerSend { min-height: 40px; padding: 0 18px; font-size: 13px; font-weight: 600; }
-      .cs-shell .cs-inlineNotice { display: flex; align-items: center; gap: 10px; margin: 14px 0; padding: 10px 14px; border: 1px solid var(--cs-border); border-left: 3px solid var(--cs-muted); border-radius: 10px; background: color-mix(in srgb, var(--cs-surface) 70%, transparent); color: var(--cs-text); font-size: 12.5px; line-height: 1.55; }
-      .cs-shell .cs-inlineNotice--warn { border-color: color-mix(in srgb, var(--cs-warn) 22%, var(--cs-border)); border-left-color: var(--cs-warn); background: color-mix(in srgb, var(--cs-warn) 5%, var(--cs-surface)); color: var(--cs-warn); }
+      .cs-shell .cs-inlineNotice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0; padding: 10px 14px; border: 1px solid var(--cs-border); border-left: 3px solid var(--cs-muted); border-radius: 10px; background: color-mix(in srgb, var(--cs-surface) 70%, transparent); color: var(--cs-text); font-size: 12.5px; line-height: 1.55; }
+      .cs-shell .cs-inlineNotice > svg { flex: 0 0 15px; }
+      .cs-shell .cs-inlineNotice > span { flex: 1 1 220px; min-width: 0; }
+      .cs-shell .cs-inlineNotice > .cs-btn { flex: 0 0 auto; }
+      .cs-shell .cs-inlineNotice--neutral { border-left-color: var(--cs-muted); }
+      .cs-shell .cs-inlineNotice--info { border-left-color: var(--cs-blue); }
+      .cs-shell .cs-inlineNotice--info > svg { color: var(--cs-blue); }
+      .cs-shell .cs-inlineNotice--success { border-color: color-mix(in srgb, var(--cs-success) 20%, var(--cs-border)); border-left-color: var(--cs-success); background: color-mix(in srgb, var(--cs-success) 4%, var(--cs-surface)); }
+      .cs-shell .cs-inlineNotice--success > svg { color: var(--cs-success); }
+      .cs-shell .cs-inlineNotice--warning { border-color: color-mix(in srgb, var(--cs-warn) 22%, var(--cs-border)); border-left-color: var(--cs-warn); background: color-mix(in srgb, var(--cs-warn) 5%, var(--cs-surface)); color: var(--cs-warn); }
+      .cs-shell .cs-inlineNotice--error { border-color: color-mix(in srgb, var(--cs-error) 26%, var(--cs-border)); border-left-color: var(--cs-error); background: color-mix(in srgb, var(--cs-error) 5%, var(--cs-surface)); color: var(--cs-error); }
+      .cs-shell .cs-inlineNotice--strong { padding: 12px 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); font-weight: 550; }
+      .cs-shell .cs-inlineNotice--quiet { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--cs-muted); font-size: 11.5px; font-weight: 450; line-height: 1.5; }
+      .cs-shell .cs-inlineNotice--quiet > svg { flex: 0 0 13px; width: 13px; height: 13px; }
+      .cs-shell .cs-inlineNotice--quiet > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cs-shell .cs-inlineNotice--quiet.cs-inlineNotice--success { color: var(--cs-success); }
+      .cs-shell .cs-inlineNotice--quiet.cs-inlineNotice--warning { color: var(--cs-warn); }
+      .cs-shell .cs-inlineNotice--quiet.cs-inlineNotice--error { color: var(--cs-error); }
       .cs-shell .cs-waitingStrip { display: flex; align-items: center; gap: 11px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--cs-border); border-left: 3px solid var(--cs-brand); border-radius: 12px; background: color-mix(in srgb, var(--cs-surface) 72%, var(--cs-bg)); box-shadow: var(--cs-shadow-soft); }
       .cs-shell .cs-waitingIcon { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; background: var(--cs-brand-soft); color: var(--cs-brand); }
       .cs-shell .cs-waitingTitle { color: var(--cs-text); font-size: 12.5px; font-weight: 550; }
@@ -17618,6 +17667,14 @@
 
       /* Toast and small utility polish */
       .cs-shell .cs-toast { border: 1px solid var(--cs-ink-border); border-radius: 12px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: var(--cs-shadow); font-size: 13px; }
+      .cs-shell .cs-toast--success { border-color: color-mix(in srgb, var(--cs-success) 52%, var(--cs-ink-border)); }
+      .cs-shell .cs-toast--error { border-color: color-mix(in srgb, var(--cs-error) 62%, var(--cs-ink-border)); }
+      .cs-shell .cs-toast--warning { border-color: color-mix(in srgb, var(--cs-warn) 62%, var(--cs-ink-border)); }
+      .cs-shell .cs-toast--neutral { border-color: var(--cs-ink-border); }
+      .cs-shell .cs-toast--success .cs-toastIcon { color: #b9dcc6; }
+      .cs-shell .cs-toast--error .cs-toastIcon { color: #f2c6bd; }
+      .cs-shell .cs-toast--warning .cs-toastIcon { color: #f0d6b4; }
+      .cs-shell .cs-toastBody { flex: 1; min-width: 0; overflow-wrap: anywhere; }
       .cs-shell .cs-loadingTitle { color: var(--cs-text); font-size: 15px; font-weight: 550; }
       .cs-shell .cs-loadingText { color: var(--cs-muted); font-size: 12.5px; }
 
@@ -18917,7 +18974,7 @@
             ),
             initError ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "warn", action: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { size: "sm", onClick: retryInit, children: "\u91CD\u8BD5\u8BFB\u53D6" }), children: initError }) : null,
             actionError ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InlineError, { children: actionError }) : null,
-            actionNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "info", children: actionNotice }) : null,
+            actionNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "success", children: actionNotice }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "cs-remoteWorkspace", children: [
               /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("aside", { className: "cs-remoteHostsPane", "aria-label": "\u4E3B\u673A\u5217\u8868", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "cs-remotePaneHead", children: [
@@ -19172,7 +19229,7 @@
                     ] })
                   ] }, step.key)) }),
                   prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InlineError, { children: prepare.error }) : null,
-                  prepare.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "info", icon: "check", children: upgrading ? prepare.connectAfter ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\u5E76\u91CD\u65B0\u8FDE\u63A5\u3002" : "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\uFF1B\u8BF7\u91CD\u65B0\u8FDE\u63A5\u540E\u7EE7\u7EED\u3002" : "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002" }) : null,
+                  prepare.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "success", icon: "check", children: upgrading ? prepare.connectAfter ? "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\u5E76\u91CD\u65B0\u8FDE\u63A5\u3002" : "\u8FDC\u7AEF\u8FD0\u884C\u65F6\u5DF2\u66F4\u65B0\uFF1B\u8BF7\u91CD\u65B0\u8FDE\u63A5\u540E\u7EE7\u7EED\u3002" : "\u8FDC\u7AEF\u73AF\u5883\u5DF2\u51C6\u5907\u5E76\u8FDE\u63A5\u3002" }) : null,
                   /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "cs-remoteConfigActions", children: [
                     prepare.status === "error" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { size: "sm", icon: "refresh", disabled: prepareRunning, onClick: () => {
                       void (upgrading ? store.startUpgrade(prepare.ignoreUnknown, prepare.connectAfter) : store.startPrepareConnect());
@@ -19192,7 +19249,7 @@
                       /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InlineError, { children: modelError }),
                       /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { size: "sm", icon: "refresh", disabled: modelLoading, onClick: refreshModel, children: "\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B" }) })
                     ] }) : null,
-                    modelNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "info", icon: "check", children: modelNotice }) : null,
+                    modelNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "success", icon: "check", children: modelNotice }) : null,
                     modelConfig ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
                       /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "cs-remoteModelToolbar", children: [
                         modelConfig.available ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "cs-remoteModelSummary", "aria-label": "\u8FDC\u7AEF\u6A21\u578B\u6982\u89C8", children: [
@@ -19292,7 +19349,7 @@
                         /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { size: "sm", icon: "upload", disabled: snapshotBusy || anyBusy || !!deploymentPending, onClick: openSource, children: "\u4ECE\u672C\u673A\u6A21\u677F\u90E8\u7F72" })
                       ] })
                     ] }),
-                    deployNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: deploymentPending ? "warn" : "info", children: deployNotice }) : null,
+                    deployNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: deploymentPending ? "warning" : "success", children: deployNotice }) : null,
                     snapshotError ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InlineError, { children: snapshotError }) : null,
                     snapshotBusy && !snapshot ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u8FDC\u7AEF Bot \u5217\u8868\u2026" }) : null,
                     snapshot && roles.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(EmptyState, { inline: true, icon: "role", title: "\u8FDC\u7AEF\u8FD8\u6CA1\u6709 Bot", description: "\u4ECE\u672C\u673A\u6A21\u677F\u90E8\u7F72\u4E00\u4E2A Bot \u5230\u8FDC\u7AEF\u3002" }) : null,
@@ -19327,7 +19384,7 @@
                       /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Chip, { icon: "terminal", children: "ACP 2.0 \u6267\u884C\u8FD0\u884C\u65F6" }),
                       /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "cs-remoteConfigActions", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { size: "sm", variant: "quiet", icon: "refresh", "aria-label": "\u5237\u65B0\u6267\u884C\u8FD0\u884C\u65F6", loading: runtimeLoading, disabled: runtimeLoading || anyBusy, onClick: () => setRuntimeKey((key) => key + 1) }) })
                     ] }),
-                    runtimeNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "info", icon: "check", children: runtimeNotice }) : null,
+                    runtimeNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "success", icon: "check", children: runtimeNotice }) : null,
                     runtimePrepareError ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "warn", icon: "alert", children: runtimePrepareError }) : null,
                     runtimePrepare.status === "running" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(Notice, { tone: "info", children: [
                       runtimePrepare.name,
@@ -41935,6 +41992,7 @@
           }), [draft.text, draftKey, sessionStore]);
           const normalized = normalizedSnapshot();
           const cachedReconnect = Boolean(normalized) && Boolean(view.host) && (view.phase === "connecting" || view.phase === "disconnected");
+          const titleStatus = refreshing && normalized && !cachedReconnect ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "neutral", prominence: "quiet", icon: "refresh", className: "cs-remoteRefreshStatus", children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { title: "\u6B63\u5728\u540E\u53F0\u5237\u65B0\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u2026 \u5F53\u524D\u663E\u793A\u4E0A\u6B21\u786E\u8BA4\u7684\u5185\u5BB9\u3002", children: "\u6B63\u5728\u540E\u53F0\u5237\u65B0\u2026" }) }) : null;
           const composerNoticeList = [];
           if (cachedReconnect && view.phase === "connecting") {
             composerNoticeList.push(
@@ -41957,9 +42015,6 @@
             );
           } else if (view.message) {
             composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "info", icon: "info", children: view.message }, "view-message"));
-          }
-          if (refreshing && normalized && !cachedReconnect) {
-            composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "info", icon: "refresh", children: "\u6B63\u5728\u540E\u53F0\u5237\u65B0\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u2026 \u5F53\u524D\u663E\u793A\u4E0A\u6B21\u786E\u8BA4\u7684\u5185\u5BB9\u3002" }, "background-refresh"));
           }
           if (connection === "reconnecting") composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "info", icon: "refresh", children: "\u8FDC\u7AEF\u89C2\u5BDF\u6682\u65F6\u4E2D\u65AD\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u65B0\u8FDE\u63A5\u2026" }, "connection"));
           else if (connection === "disconnected") composerNoticeList.push(/* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "warning", icon: "alert", action: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Button, { size: "sm", icon: "refresh", onClick: () => {
@@ -42216,6 +42271,7 @@
                 runtimeContext: runtimeNode,
                 modelPicker: modelPickerNode,
                 extraContext: presetNode,
+                titleStatus,
                 composerNotices,
                 extraComposerActions: composerActions,
                 onStop: showStop ? () => {
@@ -42307,6 +42363,7 @@
       // src/client/remote/styles.ts
       var REMOTE_STUDIO_CSS = [
         ".cs-remoteConfigPage{display:flex;flex-direction:column;gap:18px;min-width:0}",
+        ".cs-shell .cs-remoteRefreshStatus{flex:0 1 auto;min-width:0;max-width:240px}",
         ".cs-remoteWorkspace{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start;min-width:0}",
         ".cs-remoteHostsPane{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:1px solid var(--cs-border);border-radius:14px;background:var(--cs-surface);position:sticky;top:12px}",
         ".cs-remotePaneHead{display:flex;align-items:center;justify-content:space-between;gap:8px}",
@@ -42564,7 +42621,7 @@
         const core = createCore(React40);
         const studio = createStudioPages(React40, core);
         const create = createCreatePages(React40, core);
-        const { Icon: Icon2, Button, Spinner } = core;
+        const { Icon: Icon2, Button, Spinner, Toast } = core;
         const { RemoteConfigPage } = createRemoteConfigPage(React40, core);
         const { RemoteCreatePage } = createRemoteCreatePage(React40, core, create.CreateWorkspace);
         const { WorkLocationPicker } = createWorkLocationPicker(React40, core);
@@ -42978,7 +43035,6 @@
             else if (view === "roles") page = localUnavailable("Bot");
             else if (view === "skills") page = localUnavailable("Skill");
           }
-          const toastIcon = toast?.kind === "error" ? "alert" : toast?.kind === "success" ? "check" : "info";
           const errorText = (error62) => error62 instanceof Error && error62.message ? error62.message : "\u9875\u9762\u6E32\u67D3\u65F6\u53D1\u751F\u672A\u77E5\u9519\u8BEF\u3002";
           return /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: `cs-shell cs-shell--${view}`, children: [
             /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("style", { children: STUDIO_CSS + REMOTE_STUDIO_CSS }),
@@ -43065,10 +43121,7 @@
                 ) })
               ] })
             ] }),
-            toast ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: `cs-toast cs-toast--${toast.kind}`, role: "status", "aria-live": "polite", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "cs-toastIcon", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Icon2, { name: toastIcon, size: 12 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: toast.message })
-            ] }) : null
+            toast ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Toast, { tone: toast.kind, children: toast.message }) : null
           ] });
         }
         function LocalApp(props = {}) {

@@ -87,7 +87,7 @@ export class AcpV2Session {
     const agent = conn.agent as any;
     const init: any = await withTimeout(agent.request('initialize', {
       protocolVersion: 2,
-      info: { name: 'creator-studio', version: '0.29.3' },
+      info: { name: 'creator-studio', version: '0.29.4' },
       capabilities: {},
     }), 60000, 'ACP initialize');
     this.initialize = init;

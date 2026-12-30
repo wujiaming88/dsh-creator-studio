@@ -475,13 +475,47 @@ export function createUiKit(React: any) {
     return <RadixTabs.Content value={value} className={cx('cs-tabPanel', className)} {...rest}>{children}</RadixTabs.Content>;
   }
 
-  function Notice({ tone = 'warn', icon, action, children, className }: any) {
-    const warn = tone === 'warn';
+  function normalizeHintTone(tone: any) {
+    if (tone === 'warn' || tone === 'warning') return 'warning';
+    if (tone === 'danger' || tone === 'error') return 'error';
+    if (tone === 'ok' || tone === 'success') return 'success';
+    if (tone === 'neutral') return 'neutral';
+    return 'info';
+  }
+
+  function defaultHintIcon(tone: string) {
+    if (tone === 'warning' || tone === 'error') return 'alert';
+    if (tone === 'success') return 'check';
+    return 'info';
+  }
+
+  /** 页内提示：tone 表达类型，prominence 表达重要性（quiet 低干扰状态 / inline 默认上下文提示 / strong 需要行动的高优先级提示）。 */
+  function Notice({ tone = 'warning', prominence = 'inline', icon, action, children, className, live }: any) {
+    const normalized = normalizeHintTone(tone);
+    const quiet = prominence === 'quiet';
+    const strong = prominence === 'strong';
+    const assertive = normalized === 'error' || (normalized === 'warning' && strong);
     return (
-      <div className={cx('cs-inlineNotice', warn && 'cs-inlineNotice--warn', className)} role="status">
-        <Icon name={icon ?? (warn ? 'alert' : 'info')} size={15} />
+      <div
+        className={cx('cs-inlineNotice', `cs-inlineNotice--${normalized}`, quiet && 'cs-inlineNotice--quiet', strong && 'cs-inlineNotice--strong', className)}
+        role={assertive ? 'alert' : 'status'}
+        aria-live={live ?? (quiet ? 'off' : assertive ? 'assertive' : 'polite')}
+      >
+        <Icon name={icon ?? defaultHintIcon(normalized)} size={15} />
         <span>{children}</span>
         {action ?? null}
+      </div>
+    );
+  }
+
+  /** 全局一次性反馈；由壳层计时自动关闭，不承载需要持续阅读或持续操作的内容。 */
+  function Toast({ tone = 'info', icon, children, className }: any) {
+    const normalized = normalizeHintTone(tone);
+    const assertive = normalized === 'error';
+    return (
+      <div className={cx('cs-toast', `cs-toast--${normalized}`, className)} role={assertive ? 'alert' : 'status'} aria-live={assertive ? 'assertive' : 'polite'}>
+        <span className="cs-toastIcon"><Icon name={icon ?? defaultHintIcon(normalized)} size={12} /></span>
+        <span className="cs-toastBody">{children}</span>
       </div>
     );
   }
@@ -886,6 +920,7 @@ export function createUiKit(React: any) {
     Tabs,
     TabPanel,
     Notice,
+    Toast,
     InlineError,
     InlineLoading,
     ErrorBoundary,

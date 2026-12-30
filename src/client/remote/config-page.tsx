@@ -673,7 +673,7 @@ export function createRemoteConfigPage(React: any, core: any) {
         />
         {initError ? <Notice tone='warn' action={<Button size='sm' onClick={retryInit}>重试读取</Button>}>{initError}</Notice> : null}
         {actionError ? <InlineError>{actionError}</InlineError> : null}
-        {actionNotice ? <Notice tone='info'>{actionNotice}</Notice> : null}
+        {actionNotice ? <Notice tone='success'>{actionNotice}</Notice> : null}
         <div className='cs-remoteWorkspace'>
           <aside className='cs-remoteHostsPane' aria-label='主机列表'>
             <div className='cs-remotePaneHead'>
@@ -901,7 +901,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                       ))}
                     </ol>
                     {prepare.status === 'error' ? <InlineError>{prepare.error}</InlineError> : null}
-                    {prepare.status === 'done' ? <Notice tone='info' icon='check'>{upgrading ? (prepare.connectAfter ? '远端运行时已更新并重新连接。' : '远端运行时已更新；请重新连接后继续。') : '远端环境已准备并连接。'}</Notice> : null}
+                    {prepare.status === 'done' ? <Notice tone='success' icon='check'>{upgrading ? (prepare.connectAfter ? '远端运行时已更新并重新连接。' : '远端运行时已更新；请重新连接后继续。') : '远端环境已准备并连接。'}</Notice> : null}
                     <div className='cs-remoteConfigActions'>
                       {prepare.status === 'error' ? <Button size='sm' icon='refresh' disabled={prepareRunning} onClick={() => { void (upgrading ? store.startUpgrade(prepare.ignoreUnknown, prepare.connectAfter) : store.startPrepareConnect()); }}>{upgrading ? (prepare.connectAfter ? '重试更新并连接' : '重试更新') : '重试准备并连接'}</Button> : null}
                       {!prepareRunning ? <Button size='sm' variant='quiet' onClick={() => store.dismissPrepareConnect()}>关闭</Button> : null}
@@ -923,7 +923,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                           <InlineError>{modelError}</InlineError>
                           <div className='cs-remoteConfigActions'><Button size='sm' icon='refresh' disabled={modelLoading} onClick={refreshModel}>重试读取模型</Button></div>
                         </> : null}
-                        {modelNotice ? <Notice tone='info' icon='check'>{modelNotice}</Notice> : null}
+                        {modelNotice ? <Notice tone='success' icon='check'>{modelNotice}</Notice> : null}
                         {modelConfig ? <>
                           <div className='cs-remoteModelToolbar'>
                             {modelConfig.available ? (
@@ -1027,7 +1027,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                             <Button size='sm' icon='upload' disabled={snapshotBusy || anyBusy || !!deploymentPending} onClick={openSource}>从本机模板部署</Button>
                           </div>
                         </div>
-                        {deployNotice ? <Notice tone={deploymentPending ? 'warn' : 'info'}>{deployNotice}</Notice> : null}
+                        {deployNotice ? <Notice tone={deploymentPending ? 'warning' : 'success'}>{deployNotice}</Notice> : null}
                         {snapshotError ? <InlineError>{snapshotError}</InlineError> : null}
                         {snapshotBusy && !snapshot ? <InlineLoading label='正在读取远端 Bot 列表…' /> : null}
                         {snapshot && roles.length === 0 ? <EmptyState inline icon='role' title='远端还没有 Bot' description='从本机模板部署一个 Bot 到远端。' /> : null}
@@ -1062,7 +1062,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                             <Button size='sm' variant='quiet' icon='refresh' aria-label='刷新执行运行时' loading={runtimeLoading} disabled={runtimeLoading || anyBusy} onClick={() => setRuntimeKey(key => key + 1)} />
                           </div>
                         </div>
-                        {runtimeNotice ? <Notice tone='info' icon='check'>{runtimeNotice}</Notice> : null}
+                        {runtimeNotice ? <Notice tone='success' icon='check'>{runtimeNotice}</Notice> : null}
                         {runtimePrepareError ? <Notice tone='warn' icon='alert'>{runtimePrepareError}</Notice> : null}
                         {runtimePrepare.status === 'running' ? <Notice tone='info'>{runtimePrepare.name} 运行时正在准备，通常需要几十秒；可以切换到其他页面，完成后会自动刷新。</Notice> : null}
                         {runtimeError ? <InlineError>{runtimeError}</InlineError> : null}

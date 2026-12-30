@@ -1,6 +1,7 @@
 /** Remote config layout consumes the existing warm-paper / moss design tokens only. */
 export const REMOTE_STUDIO_CSS = [
   '.cs-remoteConfigPage{display:flex;flex-direction:column;gap:18px;min-width:0}',
+  '.cs-shell .cs-remoteRefreshStatus{flex:0 1 auto;min-width:0;max-width:240px}',
   '.cs-remoteWorkspace{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start;min-width:0}',
   '.cs-remoteHostsPane{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:1px solid var(--cs-border);border-radius:14px;background:var(--cs-surface);position:sticky;top:12px}',
   '.cs-remotePaneHead{display:flex;align-items:center;justify-content:space-between;gap:8px}',

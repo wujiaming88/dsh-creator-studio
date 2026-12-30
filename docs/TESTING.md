@@ -8,8 +8,10 @@
 - **添加入口**：无主机测试改用空卡「手动添加主机」；保存主机后由左侧主机栏标题右侧 `IconButton`（`aria-label="添加主机"`）重新打开弹窗；SSH 发现行逐条添加测试保持通过。
 - **真实窗口**：自动化与 DOM 行为通过；DSH 窗口当前仍在用户活跃使用，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：远端配置页页头（无刷新 / 添加文字按钮）、左侧主机栏「主机」标题 + 计数 + 加号按钮、无主机空态，以及 v0.29.6 折叠导航提示与 v0.29.5 运行中任务 InfoTip。
 - **版本**：插件 `0.29.7`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+- **官方包与安装（2026-12-30）**：v0.29.7 已通过 PR [#170](https://github.com/wujiaming88/dsh-creator-studio/pull/170) 合入 main（merge `9128d7920af196aa968b0c52804d5b98354e44b5`），annotated tag `v0.29.7`；官方 tarball SHA-256 `bbd01da7545ccdd6371e65c7871450bc3998a897c89a11aac82ac53431809a5e`，解包 plugin version `0.29.7`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.7`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `adda2fa5…` / `e5b54a24…` / `e3042c2e…` / `f9c3f51a…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `adda2fa5…`、archiveHash `e3042c2e…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载）。
 
 以下 v0.29.6 及更早记录保留当时事实与哈希，不作为 v0.29.7 的自动化结果。
+
 ## v0.29.6 折叠导航图标提供提示（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1315 tests** 全部通过；statements **95.86%** / branches **90.13%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（13 / 13）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

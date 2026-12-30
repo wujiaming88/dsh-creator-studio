@@ -7,6 +7,9 @@
 - **问题**：远端配置页顶部同时有「刷新状态」「添加主机」两个文字按钮：刷新与壳层右上角刷新图标重复；添加主机还与空态「手动添加主机」、SSH 发现行 `+` 形成多处入口；页头操作占用标题区空间且与 220px 侧栏 + 双栏工作区的层级不匹配。
 - **修复**：移除页头两个文字按钮。全局刷新统一由顶栏刷新图标承担：`refreshTopbar` 刷新 Host store 后始终递增 `remoteRefreshToken` 并传给 `RemoteConfigPage`；配置页收到 `refreshToken` 变化时静默重载 Bot 快照、模型配置与运行时目录（模型数据此前也未随刷新重载，本次一并补齐）。手动添加入口移到左侧「主机」标题右侧的 `+` IconButton（`label='添加主机'`、`title='手动添加主机'`，与计数 Badge 放在 `.cs-remotePaneHeadActions`）；没有已保存主机时不渲染该按钮，只保留右侧空卡 `EmptyState` 的「手动添加主机」主按钮以及 SSH 发现行的逐条 `+`，避免重复入口。
 - **版本**：插件 `0.29.7`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
+
+v0.29.7 已通过 PR [#170](https://github.com/wujiaming88/dsh-creator-studio/pull/170) 合入 main（merge `9128d7920af196aa968b0c52804d5b98354e44b5`），annotated tag `v0.29.7`；官方 tarball SHA-256 `bbd01da7545ccdd6371e65c7871450bc3998a897c89a11aac82ac53431809a5e`，解包 plugin version `0.29.7`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.7`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `adda2fa5…` / `e5b54a24…` / `e3042c2e…` / `f9c3f51a…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `adda2fa5…`、archiveHash `e3042c2e…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载）。
+
 ## v0.29.6：折叠导航图标提供提示
 
 - **问题**：侧栏收起为图标轨道后，四个导航按钮只靠原生 `title`，悬停不显示或延迟不一致，用户无法判断图标对应的页面，也看不到待处理数量。

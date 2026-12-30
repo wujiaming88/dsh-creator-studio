@@ -104,7 +104,7 @@ export function createClientPlugin(React: any) {
   const core = createCore(React);
   const studio = createStudioPages(React, core);
   const create = createCreatePages(React, core);
-  const { Icon, Button, Spinner, Toast } = core;
+  const { Icon, Button, Spinner, Toast, Tooltip } = core;
   const { RemoteConfigPage } = createRemoteConfigPage(React, core);
   const { RemoteCreatePage } = createRemoteCreatePage(React, core, create.CreateWorkspace);
   const { WorkLocationPicker } = createWorkLocationPicker(React, core);
@@ -570,15 +570,16 @@ export function createClientPlugin(React: any) {
                   const active = view === item.key;
                   const badge = navBadges[item.key];
                   const badgeCount = badge?.count ?? 0;
-                  return (
+                  const label = badge && badgeCount ? `${item.label} ${badgeCount}` : item.label;
+                  const hint = badge && badgeCount ? `${item.label} · ${badgeCount} 项${badge.unit}` : item.label;
+                  const navButton = (
                     <button
                       type="button"
                       key={item.key}
                       className={`cs-navItem${active ? ' cs-navItem--active' : ''}`}
                       onClick={() => navigate(item.key)}
                       aria-current={active ? 'page' : undefined}
-                      aria-label={badge && badgeCount ? `${item.label} ${badgeCount}` : item.label}
-                      title={sidebarCollapsed ? (badge && badgeCount ? `${item.label} ${badgeCount}` : item.label) : undefined}
+                      aria-label={label}
                     >
                       <span className="cs-navIcon"><Icon name={item.icon} size={18} /></span>
                       <span className="cs-navLabel">{item.label}</span>
@@ -587,6 +588,11 @@ export function createClientPlugin(React: any) {
                       ) : null}
                     </button>
                   );
+                  return sidebarCollapsed ? (
+                    <Tooltip key={item.key} content={hint} side="right" align="center" delayDuration={250}>
+                      {navButton}
+                    </Tooltip>
+                  ) : navButton;
                 })}
               </nav>
             </aside>

@@ -2,6 +2,12 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.29.6：折叠导航图标提供提示
+
+- **问题**：侧栏收起为图标轨道后，四个导航按钮只靠原生 `title`，悬停不显示或延迟不一致，用户无法判断图标对应的页面，也看不到待处理数量。
+- **修复**：`factory.tsx` 在 `sidebarCollapsed` 时用共享 `Tooltip`（`side='right'`、`align='center'`、250ms）包裹每个导航按钮；悬停 / 聚焦图标显示入口名，有待处理数量时显示「{label} · {count} 项{unit}」（如「Skill · 2 项待发布」/「创作 · 1 项待确认」）。`aria-label`（含数量）保留；移除导航按钮原生 `title`，避免双提示与浏览器延迟差异。浮层沿用 v0.29.5 的壳内 `.cs-tooltipHost` 深墨主题；展开态不显示提示，按钮点击 / 路由不变。
+- **规范**：AGENTS.md / DESIGN.md / docs/COMPONENTS.md / README.md 同步折叠导航的提示规则与组件选型。
+- **版本**：插件 `0.29.6`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
 ## v0.29.5：提示浮层继承壳内主题
 
 - **问题**：`Tooltip` / `InfoTip` 使用 Radix Portal 直接挂到 `document.body`，脱离了 `.cs-shell` 的 CSS 变量作用域；`--cs-ink` / `--cs-ink-bone` 等变量在浮层上未定义，导致 `.cs-tooltip` 背景透明、文字沿用下层深色，在浅色页面上与标题 / 按钮叠加不可读。

@@ -42638,7 +42638,7 @@
         const core = createCore(React40);
         const studio = createStudioPages(React40, core);
         const create = createCreatePages(React40, core);
-        const { Icon: Icon2, Button, Spinner, Toast } = core;
+        const { Icon: Icon2, Button, Spinner, Toast, Tooltip: Tooltip2 } = core;
         const { RemoteConfigPage } = createRemoteConfigPage(React40, core);
         const { RemoteCreatePage } = createRemoteCreatePage(React40, core, create.CreateWorkspace);
         const { WorkLocationPicker } = createWorkLocationPicker(React40, core);
@@ -43082,15 +43082,16 @@
                   const active = view === item.key;
                   const badge = navBadges[item.key];
                   const badgeCount = badge?.count ?? 0;
-                  return /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(
+                  const label = badge && badgeCount ? `${item.label} ${badgeCount}` : item.label;
+                  const hint = badge && badgeCount ? `${item.label} \xB7 ${badgeCount} \u9879${badge.unit}` : item.label;
+                  const navButton = /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(
                     "button",
                     {
                       type: "button",
                       className: `cs-navItem${active ? " cs-navItem--active" : ""}`,
                       onClick: () => navigate(item.key),
                       "aria-current": active ? "page" : void 0,
-                      "aria-label": badge && badgeCount ? `${item.label} ${badgeCount}` : item.label,
-                      title: sidebarCollapsed ? badge && badgeCount ? `${item.label} ${badgeCount}` : item.label : void 0,
+                      "aria-label": label,
                       children: [
                         /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "cs-navIcon", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Icon2, { name: item.icon, size: 18 }) }),
                         /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "cs-navLabel", children: item.label }),
@@ -43099,6 +43100,7 @@
                     },
                     item.key
                   );
+                  return sidebarCollapsed ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Tooltip2, { content: hint, side: "right", align: "center", delayDuration: 250, children: navButton }, item.key) : navButton;
                 }) })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "cs-main", children: [

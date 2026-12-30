@@ -8,8 +8,10 @@
 - **样式**：新增 `.cs-sidebarHead` / `.cs-sidebarToggle` / `.cs-sidebarToggleLabel` 与 `@media (min-width:861px)` 下的 `.cs-sidebar--collapsed`（220px → 68px、隐藏品牌与导航文字、图标居中、计数徽标叠加右上角）；≤860px 保持顶部横向导航并隐藏切换按钮；宽度过渡由既有 `prefers-reduced-motion` 规则降级。
 - **真实窗口**：自动化与 DOM 行为通过；当前 DSH 窗口有用户活跃会话与运行中任务，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：展开态（品牌行收起按钮）、收起态（68px 图标轨道、当前项与计数徽标）、刷新后恢复偏好；并补 v0.29.2 的「运行中任务」提示与 v0.29.1 的远端工作区缓存 / 骨架。
 - **版本**：插件 `0.29.3`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+- **官方包与安装（2026-12-30）**：v0.29.3 已通过 PR [#162](https://github.com/wujiaming88/dsh-creator-studio/pull/162) 合入 main（merge `e3b52e9c51d6889a0edf3ad938c4b4ede84851f8`），annotated tag `v0.29.3`；官方 tarball SHA-256 `84b48da78ff32f4114736d80a5bc140969bf950ca1a2497350a0080e3efb0b69`，解包 plugin version `0.29.3`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.3`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `c0b46fd5…` / `a4dade77…` / `560c92a9…` / `f33fb4d2…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `c0b46fd5…`、archiveHash `560c92a9…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口有用户活跃会话与运行中任务，未重载）。
 
 以下 v0.29.2 及更早记录保留当时事实与哈希，不作为 v0.29.3 的自动化结果。
+
 ## v0.29.2 悬停提示不遮挡主机信息（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1312 tests** 全部通过；statements **95.83%** / branches **90.07%** / functions **96.42%** / lines **98.48%**；本次变更可执行行覆盖率 **100%（24 / 24）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

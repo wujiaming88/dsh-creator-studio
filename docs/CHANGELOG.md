@@ -9,6 +9,9 @@
 - **响应式**：≤860px 保持顶部横向导航并隐藏切换按钮；收起态仅在 ≥861px 生效。
 - **图标**：本地图标注册表新增 `sidebarCollapse`（`PanelLeftClose`）/ `sidebarExpand`（`PanelLeftOpen`），仍只从 Lucide 经 `src/client/icons.ts` 暴露。
 - **版本**：插件 `0.29.3`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
+
+v0.29.3 已通过 PR [#162](https://github.com/wujiaming88/dsh-creator-studio/pull/162) 合入 main（merge `e3b52e9c51d6889a0edf3ad938c4b4ede84851f8`），annotated tag `v0.29.3`；官方 tarball SHA-256 `84b48da78ff32f4114736d80a5bc140969bf950ca1a2497350a0080e3efb0b69`，解包 plugin version `0.29.3`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.3`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `c0b46fd5…` / `a4dade77…` / `560c92a9…` / `f33fb4d2…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `c0b46fd5…`、archiveHash `560c92a9…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口有用户活跃会话与运行中任务，未重载）。
+
 ## v0.29.2：悬停提示不遮挡主机信息
 
 - **问题**：「运行中任务」状态胶囊整体被包进 Tooltip，鼠标扫过即弹出；提示从胶囊正上方展开，直接盖住主机名、接入方式和阶段徽标，且悬停触发器没有键盘入口，说明文字只是一整块无标题长句。

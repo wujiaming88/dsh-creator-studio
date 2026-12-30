@@ -9,6 +9,9 @@
 - **组件**：`Notice` 支持 `tone` + `prominence`（quiet / inline / strong）与 `live`，兼容 `warn` → `warning`、`danger` → `error`；quiet 使用 `aria-live="off"`，error 或 strong warning 为 alert。新增 `Toast` 组件，壳层不再手写 toast 结构；全局 Toast 的类型与图标、标题 / 正文样式可复用。
 - **落地**：`CreateWorkspace` 新增 `titleStatus` 插槽；远端创作页的后台刷新从 composer 上方移到页头标题旁，显示 quiet 状态「正在后台刷新…」，`title` 保留完整说明「正在后台刷新远端工作区… 当前显示上次确认的内容。」，不自动朗读；远端配置页的保存 / 部署 / 运行时成功通知改为 success，待更新 / 提示失败使用 warning。
 - **版本**：插件 `0.29.4`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
+
+v0.29.4 已通过 PR [#164](https://github.com/wujiaming88/dsh-creator-studio/pull/164) 合入 main（merge `b95658786db23cd7857efa0ee34d19f425f38422`），annotated tag `v0.29.4`；官方 tarball SHA-256 `63cf94b4f53ece706d787160034c5741ecd2a1ba7f8bb3c25d67f19aeccf3b74`，解包 plugin version `0.29.4`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.4`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `17c1c33b…` / `e28c028e…` / `0ba8db11…` / `47c5e9a3…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `17c1c33b…`、archiveHash `0ba8db11…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载）。
+
 ## v0.29.3：主导航可收起为图标轨道
 
 - **交互**：桌面端侧栏品牌行右侧新增「收起」按钮；点击后 220px 侧栏收起为 68px 图标轨道，只保留品牌标、创作 / Bot / Skill / 远端图标与右上角计数徽标；再点展开图标恢复展开态。偏好保存在浏览器 `creator-studio.sidebar.collapsed`（`'1'` / `'0'`），存储不可用时不影响当前会话切换。
